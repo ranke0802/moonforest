@@ -21,9 +21,17 @@ import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 // opening at the wave's own speed (reveal seconds) and cut short (trim) where the wave ended early.
 // They share the ring of MARK_CAPACITY slots with the heavy's marks.
 //
-// Contact flash: a small billboarded star (core glow and eight rays, premultiplied additive) at the
-// blade-foe contact point, sized by the hit kind, from ONE pooled mesh with FLASH_CAPACITY thin
-// instances. Disabled (zero draws) when no flash is alive.
+// Contact flash: at the blade-foe contact point, sized by the hit kind, from ONE pooled mesh with
+// FLASH_CAPACITY thin instances. Disabled (zero draws) when no flash is alive.
+// 2026-12-23: it was the same small grey star for every blow, turned at random. A blow is now a cut line
+// along the way the blade went (the instance's second row carries that way in the world), splinters flying
+// the same way and, for the strong ones, a torn blot of ink: light: one slim line; heavy: a broad line with a
+// second beside it; counter: a crossed pair in ember; kill: the longest pair with a wide blot; guard: two
+// short lines crossed, steel on steel. Colour only where it says something.
+//
+// Heavy longsword cuts (cut(), same day): in the two-handed stance the plain Judgment does not swing, so no
+// heavy blow marked the ground. The groove now also follows the path of the point over the ground, as wide as
+// the point came near it; a cut that stays high leaves none.
 //
 // Both shaders always carry the cave sight mask (sword-trail.js approach: a uniform branch, one program
 // on every map) and are prepared through prepareModelShaders when this object is made, which boot.js
@@ -44,6 +52,8 @@ export const MARK_HALF_WIDTH=.24,MARK_CUT=.55,MARK_LIFT=.025;
 // Feet this far from the terrain (a bridge, a crate, mid-air) leave no groove; nor does a step
 // this high along the line (it stops before the ledge).
 export const MARK_STAND=.35,MARK_LEDGE=.6;
+// A heavy longsword cut marks the ground where its point passes lower than this (metres).
+export const CUT_NEAR=.85,CUT_SHORT=.9;
 export const MARK_STATIONS=13,MARK_SPARKS=14;
 // How long the cut takes to race from the warrior's end to the far end (the heavy's groove).
 export const MARK_REVEAL=.07;
@@ -67,6 +77,8 @@ export const FLASH_KINDS=Object.freeze({
  wave:Object.freeze({size:.44,seconds:.19,tint:7}),
  waveKill:Object.freeze({size:.56,seconds:.26,tint:7}),
  waveBurst:Object.freeze({size:.32,seconds:.15,tint:5}),
+ // The Chain of Light takes hold (light-chain.js): a small burst of its own gold round the hook.
+ chain:Object.freeze({size:.30,seconds:.24,tint:4}),
  // Blows the warrior takes: compact subdued ink-crimson hurt flash & cool monochrome guard star (zero glare).
  hurt:Object.freeze({size:.38,seconds:.21,tint:9}),
  guard:Object.freeze({size:.34,seconds:.18,tint:10}),
@@ -104,6 +116,7 @@ const markVertex=`
    }else{
      // Spark: thrown from the groove, falls, and never sinks below its own start.
      markLook=vec4(uv.x,clamp(age/life,0.,1.),uv.y,-1.);
+     markCut.x=fract(markInfo.x*37.3+markMotion.w*7.1);
      if(age<0.||age>life){markPoint=p;gl_Position=vec4(2.,2.,2.,1.);return;}
      vec3 g=vec3(0.,-9.,0.);
      vec3 head=p+markMotion.xyz*age+0.5*g*age*age;
@@ -116,8 +129,8 @@ const markVertex=`
      float s2=dot(side,side);
      side=s2>0.000001?side*inversesqrt(s2):vec3(view[0][0],view[1][0],view[2][0]);
      float k=age/life;
-     float len=markMotion.w*(0.08+0.045*speed);
-     float width=(0.02+0.018*(1.-k))*(0.35+0.65*uv.y);
+     float len=markMotion.w*(0.05+0.030*speed);
+     float width=0.022*(1.-0.4*k)*(0.7+0.6*fract(markMotion.w*13.7));
      p=head-dir*len*(1.-uv.y)+side*uv.x*width;
    }
    markPoint=p;
@@ -134,40 +147,40 @@ const markFragment=`
  void main(){
    if(caveFogHidesInk(markPoint))discard;
    if(markLook.w<0.){
-     // Style A velocity-stretched ember spark ribbon: soft glowing teardrop head + flickering tail
-     float k=markLook.y,side=abs(markLook.x),along=markLook.z;
-     float wEnv=smoothstep(0.,0.75,along)*(1.-smoothstep(0.84,1.,along));
-     float dNorm=side/max(0.08,wEnv);
-     float core=exp(-dNorm*dNorm*3.8);
-     float fade=1.-smoothstep(0.35,1.,k);
-     vec3 col=vfxHueRamp(clamp(core*along*(1.-k*0.4),0.,1.),vec3(0.12,0.125,0.14),vec3(0.66,0.68,0.70),vec3(0.92,0.93,0.95));
-     float a=clamp(core*fade*0.76,0.,0.86);
-     gl_FragColor=vec4(col*core*fade*0.95,a);
+     // Clods and splinters thrown along the cut: every third one is a bright fleck of steel.
+     float k=markLook.y,x=markLook.z,kind=markCut.x;
+     float half0=x>0.62?(1.-x)/0.38:0.15+0.85*pow(max(0.,x/0.62),1.2);
+     float side=abs(markLook.x)/max(0.06,half0);
+     if(side>1.)discard;
+     float lit=step(0.66,kind)*(1.-smoothstep(0.30,0.66,side)),fade=1.-smoothstep(0.55,1.,k);
+     vec3 col=mix(vec3(0.050,0.043,0.044),mix(vec3(0.96,0.97,1.),vec3(0.42,0.56,0.80),smoothstep(0.1,0.7,k)),lit);
+     gl_FragColor=vec4(col*fade*0.94,fade*0.94);
      return;
    }
    float along=markLook.y,power=markLook.w,opening=max(markCut.y,0.001);
    float reveal=clamp(markLook.z/opening,0.,1.);
    if(along>min(reveal*1.04+0.001,markCut.x+0.001))discard;
    float age=opening>0.1?max(0.,markLook.z-along*opening):markLook.z;
-   vec4 tex=texture2D(uAtlas,vec2(along*2.4,markLook.x*0.5+0.5));
-   float taper=mix(0.35,1.,smoothstep(0.,0.12,along))*mix(0.2,1.,smoothstep(1.,0.55,along/max(markCut.x,0.05)));
-   float a=abs(markLook.x)/max(taper,0.05);
-   if(a>1.)discard;
-   float g=a/${MARK_CUT.toFixed(2)};
-   float erode=smoothstep(0.25,1.45,age);
-   float level=(1.-smoothstep(0.95,1.5,age))*(0.58+0.42*power);
-   float coreWidth=mix(0.62,0.26,smoothstep(0.,0.75,age));
-   float core=exp(-g*g/(coreWidth*coreWidth)*2.4)*(0.72+0.28*tex.r);
-   float flare=(1.-smoothstep(0.,0.12,age))*exp(-g*g*1.6)*0.58;
-   float front=reveal<1.?exp(-(reveal-along)*(reveal-along)*144.)*core:0.;
-   float cool=smoothstep(0.08,1.10,age);
-   vec3 seamCol=vfxHueRamp(clamp((1.-cool)*0.95,0.,1.),vec3(0.10,0.105,0.12),vec3(0.56,0.58,0.60),vec3(0.90,0.91,0.93));
-   vec3 glow=seamCol*(core*0.72+flare*0.65+front*0.75)*level;
-   // Calligraphic sumi-charcoal scorched ink border cooling organically via uAtlas erosion
-   float fade=(1.-smoothstep(0.95,1.5,age))*(0.62+0.38*power);
-   float brushRim=smoothstep(erode*0.75,erode*0.75+0.18,(1.-smoothstep(0.62,1.18,g))*(0.68+0.42*tex.g));
-   float dark=clamp((0.54*(1.-smoothstep(0.72,1.04,g))+0.26*brushRim)*fade,0.,0.86);
-   gl_FragColor=vec4(vec3(0.07,0.05,0.06)*dark+glow,clamp(dark+core*level*0.42,0.,0.94));
+   // The ground is cut: a dark furrow with torn lips, a thin line of heat in it that is gone in a third of a second,
+   // earth thrown to both sides as dry brush. It closes from its ends.
+   vec4 tex=texture2D(uAtlas,vec2(along*1.7+markPoint.x*0.13,markLook.x*0.42+0.5));
+   vec4 fine=texture2D(uAtlas,vec2(along*4.3,markLook.x*0.9+0.31));
+   float reachable=along/max(markCut.x,0.05),shut=smoothstep(0.55,1.45,age);
+   float taper=smoothstep(0.,0.16,along-shut*0.30)*pow(max(0.,1.-smoothstep(0.52,1.,reachable+shut*0.30)),0.7);
+   if(taper<0.02)discard;
+   float a=abs(markLook.x),g=a/(${MARK_CUT.toFixed(2)}*taper);
+   float jag=(fine.g-0.5)*0.42+(tex.r-0.5)*0.26;
+   float furrow=1.-smoothstep(0.62,0.80,g+jag);
+   float lip=smoothstep(0.62,0.80,g+jag)*(1.-smoothstep(0.92,1.16,g+jag*1.6));
+   float spray=smoothstep(0.50,0.78,tex.r*0.8+fine.g*0.35-a*0.55*(1.+0.8*age))*(1.-smoothstep(0.55,1.,a))*taper;
+   float level=0.55+0.45*power,fade=1.-smoothstep(1.05,1.5,age);
+   float hot=(1.-smoothstep(0.02,0.36,age))*(1.-smoothstep(0.10,0.42,g+jag*0.5))*level;
+   float front=reveal<1.?exp(-(reveal-along)*(reveal-along)*120.)*(1.-smoothstep(0.2,0.6,g)):0.;
+   float dark=clamp(furrow*0.80+spray*0.40*(1.-smoothstep(0.35,1.0,age)),0.,0.86)*fade*(0.62+0.38*power);
+   vec3 heat=vfxHueRamp(clamp(hot+front*0.8,0.,1.),vec3(0.16,0.20,0.28),vec3(0.50,0.62,0.80),vec3(0.95,0.97,1.));
+   float glow=clamp(hot*0.95+front*0.7,0.,1.),edge=lip*fade*0.30*(0.6+0.4*fine.r);
+   vec3 earth=vec3(0.052,0.044,0.046);
+   gl_FragColor=vec4(earth*dark*(1.-glow)+vec3(0.46,0.44,0.42)*edge*(1.-dark)+heat*glow,clamp(max(dark,glow*0.9)+edge*0.7,0.,0.94));
  }`;
 
 const flashVertex=`
@@ -189,14 +202,15 @@ const flashVertex=`
  varying vec3 flashTint;
  void main(){
    #ifdef INSTANCES
-   vec3 center=world3.xyz;float size=world0.x;
+   vec3 center=world3.xyz,sweep=world1.xyz;float size=world0.x;
    #else
-   vec3 center=world[3].xyz;float size=world[0][0];
+   vec3 center=world[3].xyz,sweep=world[1].xyz;float size=world[0][0];
    #endif
    float age=clock-flashInfo.x,life=max(flashInfo.y,0.001),seed=flashInfo.w,tint=flashInfo.z;
    float k=clamp(age/life,0.,1.);
-   // Pure achromatic sumi-e monochrome impact palette (eliminates blinding yellow/orange glare; keeps danger glint readable)
-   flashTint=tint<0.5?vec3(0.84,0.85,0.87):tint<1.5?vec3(0.78,0.79,0.82):tint<2.5?vec3(0.88,0.89,0.91):tint<3.5?vec3(0.74,0.75,0.78):tint<4.5?vec3(0.86,0.87,0.89):tint<8.5?vec3(0.82,0.83,0.85):tint<9.5?vec3(0.74,0.34,0.32):tint<10.5?vec3(0.84,0.85,0.88):tint<11.5?vec3(0.86,0.87,0.89):tint<12.5?vec3(0.92,0.20,0.14):vec3(0.90,0.91,0.93);
+   // Steel and ink; colour only where it means something: ember for the answer to a perfect parry, gold for Starfall and
+   // for the parry itself, crimson for her own wound.
+   flashTint=tint<0.5?vec3(0.62,0.72,0.84):tint<1.5?vec3(0.42,0.58,0.88):tint<2.5?vec3(0.98,0.34,0.09):tint<3.5?vec3(0.58,0.68,0.86):tint<4.5?vec3(0.98,0.62,0.20):tint<5.5?vec3(0.42,0.64,0.94):tint<6.5?vec3(0.86,0.87,0.89):tint<7.5?vec3(0.42,0.64,0.94):tint<8.5?vec3(0.82,0.83,0.85):tint<9.5?vec3(0.78,0.13,0.12):tint<10.5?vec3(0.56,0.68,0.84):tint<11.5?vec3(0.86,0.87,0.89):tint<12.5?vec3(0.92,0.20,0.14):vec3(0.96,0.72,0.30);
    vec3 right=vec3(view[0][0],view[1][0],view[2][0]);
    vec3 up=vec3(view[0][1],view[1][1],view[2][1]);
    // Handedness-independent surgical pull toward camera: clears character surface under LEQUAL
@@ -266,26 +280,49 @@ const flashVertex=`
        q=size*(travel+offset*vec2(.06+.06*noise,.048+.04*noise)*(1.-k*.42));
        flashLook=vec4(local,k,4.+noise);
      }
-   }else if(part<0.5){
-     // The fracture keeps its own frame; every other star's quad also carries the ring that runs outward.
-     bool crack=tint>5.5&&tint<6.5;
-     q=position.xy*size*(crack?0.42+0.35*k:0.95+0.55*k);
-     flashLook=vec4(position.xy,k,crack?2.:0.);
+   }else if(tint>5.5&&tint<6.5){
+     // The seam in a struck wall keeps its own frame.
+     if(part<0.5){q=position.xy*size*(0.42+0.35*k);flashLook=vec4(position.xy,k,2.);}
+     else{q=vec2(0.);flashLook=vec4(0.,1.,1.,3.);}
    }else{
-     float i=part-1.;
-     float angle=6.2831853*(seed+i*0.125)+0.35*sin(seed*91.+i*7.3);
-     float reach=mod(i,2.)<0.5?1.:0.62;
-     float len=size*reach*(0.55+0.9*(1.-(1.-k)*(1.-k)));
-     float width=size*0.13*(1.-0.6*k);
-     vec2 d=vec2(cos(angle),sin(angle)),n=vec2(-d.y,d.x);
-     // Two opposing rays make one tapered cut across the struck body.
-     if(((tint>6.5&&tint<7.5)||(tint>8.5&&tint<9.5))&&i<1.5){
-       float slashAngle=.58+.35*seed;
-       d=vec2(cos(slashAngle),sin(slashAngle))*(i<.5?1.:-1.);
-       n=vec2(-d.y,d.x);len=size*(.95+.65*k);width=size*.2*(1.-.55*k);
+     // A blow: one line along the way the blade went, what it breaks off flying the same way, a torn blot of ink behind.
+     // A point that comes straight at or away from the eye (a thrust) has no way on the screen: it bursts all round.
+     vec2 flat2=vec2(dot(sweep,right),dot(sweep,up));
+     float seen=length(flat2),pierce=1.-smoothstep(0.22,0.46,seen),loose=0.55+0.5*seed;
+     vec2 d=seen>0.22?flat2/seen:vec2(cos(loose),-sin(loose)),n=vec2(-d.y,d.x);
+     bool strong=(tint>0.5&&tint<4.5)||tint>7.5,guarded=tint>9.5,felled=tint>2.5&&tint<3.5;
+     float reach=felled?3.05:tint<0.5?1.75:guarded?1.25:strong?2.45:1.9;
+     float heft=felled?0.30:tint<0.5?0.17:guarded?0.20:strong?0.27:0.18;
+     if(part<0.5){
+       float grow=0.62+0.55*(1.-(1.-k)*(1.-k)*(1.-k));
+       vec2 blot=guarded||!strong?vec2(0.62,0.42):felled?vec2(1.55,0.95):vec2(1.25,0.70);
+       q=(d*position.x*blot.x+n*position.y*blot.y)*size*grow+d*size*0.22*k;
+       flashLook=vec4(position.xy,k,0.);
+     }else if(part<2.5){
+       float second=part-1.;
+       float late=second*0.10,kk=clamp((k-late)/(1.-late),0.,1.);
+       float run=1.-pow(1.-min(1.,kk*5.),3.);
+       bool crossed=guarded||(tint>1.5&&tint<2.5);
+       if(second>0.5){
+         if(tint<0.5||(!strong&&!guarded)){run=0.;}
+         else if(crossed){float t=guarded?1.75:1.25;d=vec2(d.x*cos(t)-d.y*sin(t),d.x*sin(t)+d.y*cos(t));n=vec2(-d.y,d.x);reach*=guarded?0.9:0.72;heft*=0.8;}
+         else{reach*=0.66;heft*=0.55;}
+       }
+       float x=position.x*2.-1.,at=mix(-1.,x,run);
+       q=d*(at*reach*size+size*0.20*kk)+n*position.y*size*heft*(1.-0.55*kk)+(second>0.5&&!crossed?n*size*0.34:vec2(0.));
+       flashLook=run>0.001&&k>=late?vec4(x,position.y,kk,0.7):vec4(0.,2.,1.,0.7);
+     }else{
+       float i=part-3.,h=fract(sin(part*12.77+seed*37.)*1253.7),h2=fract(sin(part*41.3+seed*17.)*917.3);
+       bool gone=i>(tint<0.5?2.5:guarded?3.5:5.5);
+       float off=(h-0.5)*mix(felled?2.1:1.25,6.2832,pierce)+(i>4.5&&felled?3.1416:0.);
+       vec2 w=vec2(d.x*cos(off)-d.y*sin(off),d.x*sin(off)+d.y*cos(off));
+       float out2=1.-(1.-k)*(1.-k),far=size*(strong&&!guarded?2.6:1.7)*(0.45+0.75*h2);
+       vec2 at=w*(size*0.16+far*out2)-vec2(0.,size*(0.50+0.7*h)*k*k);
+       vec2 lie=normalize(w*far*2.*(1.-k)-vec2(0.,size*(1.0+1.4*h)*k)+vec2(0.0001)),aside=vec2(-lie.y,lie.x);
+       float length2=size*(0.26+0.34*h2)*(1.-0.35*k)*(strong?1.25:1.),thick=size*(0.045+0.035*h)*(1.-0.3*k);
+       q=gone?vec2(0.):at+lie*(position.x*2.-1.)*length2+aside*position.y*thick;
+       flashLook=gone?vec4(0.,2.,1.,1.):vec4(position.x*2.-1.,position.y,k,h2>0.46?1.3:1.);
      }
-     q=d*(len*position.x+size*0.08)+n*position.y*width*(1.-position.x*0.9);
-     flashLook=vec4(position.y,position.x,k,tint>5.5&&tint<6.5?3.:1.);
    }
    vec3 p=center+right*q.x+up*q.y;
    flashPoint=p;
@@ -303,8 +340,8 @@ const flashFragment=`
    if(caveFogHidesInk(flashPoint))discard;
    float k=flashLook.z,fade=1.-k*k*(0.4+0.6*k);
    vec3 warmCore=vec3(0.92,0.93,0.95);
-   bool isDanger=flashTint.r>flashTint.g*2.0;
-   vec3 deepInk=isDanger?vec3(0.36,0.06,0.05):vec3(0.05,0.055,0.065);
+   bool isDanger=flashTint.r>flashTint.g*4.0&&flashTint.g>0.15;
+   vec3 deepInk=isDanger?vec3(0.36,0.06,0.05):vec3(0.034,0.036,0.048);
 
    if(flashLook.w>=7.){
      // Style A Parry: crisp hollow monochrome sumi-silver double shockwave ring (zero glare!)
@@ -376,32 +413,39 @@ const flashFragment=`
      return;
    }
    if(flashLook.w<0.5){
-     // Style A Contact Core: compact sumi-ink splash ripple + crisp understated cut line (ZERO blinding glare!)
+     // The blot: a torn patch of ink that eats itself up from the middle; its hem carries the colour of the blow.
      float r=length(flashLook.xy);
      if(r>1.)discard;
-     float ang=atan(flashLook.y,flashLook.x)/6.2831853+0.5;
-     vec4 tex=texture2D(uAtlas,vec2(ang*2.0,r-k*0.45));
-     vec2 diag=vec2(flashLook.x*0.82-flashLook.y*0.57,flashLook.x*0.57+flashLook.y*0.82);
-     float flashEnv=smoothstep(0.,0.10,k)*(1.-smoothstep(0.36,0.84,k));
-     float slashCut=exp(-abs(diag.y)/(0.044*(0.4+0.6*flashEnv)))*smoothstep(0.84,0.,abs(diag.x))*flashEnv;
-     float at=0.36+0.52*(1.-pow(1.-k,2.4)),thick=0.088*(1.-0.55*k)+0.020;
-     float ringBand=(1.-smoothstep(0.,thick,abs(r-at+(tex.g-0.5)*0.03)))*(1.-smoothstep(0.88,1.,r));
-     float cut=mix(0.14,0.92,k*0.88);
-     float brushRing=smoothstep(cut,cut+0.14,ringBand*(0.72*tex.r+0.38*tex.g+0.20))*(1.-k*0.85);
-     vec3 col=vfxHueRamp(clamp(slashCut*0.88+brushRing*0.38,0.,1.),deepInk,flashTint,warmCore);
-     float pigA=clamp(brushRing*0.62+slashCut*0.36,0.,0.82);
-     gl_FragColor=vec4(mix(deepInk,col,0.45)*pigA+col*(slashCut*0.72+brushRing*0.42),clamp(pigA+slashCut*0.24,0.,0.86));
+     float ang=atan(flashLook.y,flashLook.x+0.0001)/6.2831853+0.5;
+     vec4 tex=texture2D(uAtlas,flashLook.xy*0.34+vec2(0.37,0.61)),rim=texture2D(uAtlas,vec2(ang*3.0,0.55));
+     float edge=r+(tex.g-0.5)*0.72+(rim.r-0.5)*0.30;
+     float body=1.-smoothstep(0.58,0.70,edge),hollow=smoothstep(k*1.05-0.12,k*1.05+0.10,edge);
+     float hem=(1.-smoothstep(0.,0.075,abs(edge-0.60)))*(1.-k);
+     float a=body*hollow*(1.-smoothstep(0.45,1.,k))*0.62;
+     gl_FragColor=vec4(mix(deepInk,flashTint*0.55,0.12)*a+flashTint*hem*0.55*(1.-k),clamp(a+hem*0.34,0.,0.86));
      return;
-   }else{
-     // Style A tapered dry-brush ink splatter rays radiating from blade contact (zero glare)
-     float side=abs(flashLook.x),along=flashLook.y;
-     vec4 tex=texture2D(uAtlas,vec2(along*1.5,side*0.5+0.5));
-     float cut=mix(0.10,0.92,k*0.88);
-     float streak=smoothstep(cut,cut+0.16,(1.-side*side)*(1.-along)*(0.70+0.42*tex.r))*fade;
-     vec3 col=vfxHueRamp(clamp((1.-along)*0.75,0.,1.),deepInk,flashTint,warmCore);
-     float inkA=clamp(streak*0.62,0.,0.80);
-     gl_FragColor=vec4(mix(deepInk,col,0.48)*inkA+col*streak*0.48,clamp(inkA+streak*0.16,0.,0.84));
    }
+   if(flashLook.w<0.9){
+     // The line of the cut: thin where the blade came in, widest near the way out, a dark rim round a white heart.
+     float x=flashLook.x,half0=min(1.,1.32*pow(max(0.,(1.+x)*0.5),0.62)*pow(max(0.,1.-x),0.40));
+     float side=abs(flashLook.y)/max(0.04,half0);
+     if(side>1.)discard;
+     float grain=texture2D(uAtlas,vec2(x*0.45+0.2,flashLook.y*0.22+0.62)).r;
+     float heart=(1.-smoothstep(0.16,0.44,side))*(1.-smoothstep(0.30,0.78,k));
+     float glow=(1.-smoothstep(0.30,0.74,side))*(1.-smoothstep(0.42,0.95,k));
+     float torn=smoothstep(k*0.95-0.10,k*0.95+0.16,1.-side*0.55-0.42*(1.-grain));
+     float a=torn*(1.-smoothstep(0.62,1.,k))*0.90;
+     vec3 col=mix(mix(deepInk,flashTint,glow*0.92),warmCore,heart);
+     gl_FragColor=vec4(col*a,a);
+     return;
+   }
+   // Splinters: a sharp nose, a drawn-out tail, a chipped side.
+   float x=flashLook.x,half0=x>0.30?(1.-x)/0.70:0.10+0.90*pow(max(0.,(x+1.)/1.30),1.3);
+   float side=abs(flashLook.y)/max(0.05,half0);
+   if(side>1.)discard;
+   float lit=step(1.15,flashLook.w)*(1.-smoothstep(0.30,0.64,side)),fadeOut=1.-smoothstep(0.60,1.,k);
+   vec3 col=mix(deepInk,mix(warmCore,flashTint,smoothstep(0.10,0.70,k)),lit);
+   gl_FragColor=vec4(col*fadeOut*0.94,fadeOut*0.94);
  }`;
 
 const CAVE_UNIFORMS=['caveFogRect','caveFogActive','caveFogOrigin'];
@@ -556,7 +600,9 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  let live=0,flashEpoch=0,flashSimClock=0,useFlashSim=false;
 
  // ---- strike watch and the last blade (copied; the strike sample is not kept) ----
- const blade=new Float32Array(6),feetAt={x:0,y:0,z:0},lineFrom={x:0,y:0,z:0},lineTo={x:0,y:0,z:0},point={x:0,y:0,z:0};
+ const blade=new Float32Array(6),sweep=new Float32Array(3),PATH=24,path=new Float32Array(PATH*3),stationX=new Float32Array(MARK_STATIONS),stationZ=new Float32Array(MARK_STATIONS);
+ let sweepAt=-Infinity,pathId=null,pathCount=0,pathLow=Infinity,pathDone=true;
+ const feetAt={x:0,y:0,z:0},lineFrom={x:0,y:0,z:0},lineTo={x:0,y:0,z:0},point={x:0,y:0,z:0};
  let bladeAt=-Infinity,watchAction=null,lastClip=Infinity,serial=0,disposed=false;
  const stats={marks:0,skipped:0,flashesMade:0};
 
@@ -633,7 +679,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   if(disposed||!feet)return false;
   const base=ground(feet.x,feet.z);
   if(!Number.isFinite(base)||Math.abs(base-feet.y)>MARK_STAND){stats.skipped++;return false;}
-  const fx=Math.sin(heading),fz=Math.cos(heading),px=fz,pz=-fx;
+  const fx=Math.sin(heading),fz=Math.cos(heading);
   let length=span;
   // Stop before a step or drop along the line.
   for(let i=1;i<MARK_STATIONS;i++){
@@ -651,23 +697,30 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    length*=low;
   }
   if(length<MARK_MIN){stats.skipped++;return false;}
+  for(let i=0;i<MARK_STATIONS;i++){const s=from+length*i/(MARK_STATIONS-1);stationX[i]=feet.x+fx*s;stationZ[i]=feet.z+fz*s;}
+  return openGroove(base,power,MARK_HALF_WIDTH*(.75+.25*power),reveal,sparks);
+ }
+ // Opens a groove along the prepared stations (stationX/Z), its heights read here once.
+ function openGroove(base,power,width,reveal,sparks){
   expireMarks();
   const stamp=now();
   if(!count)markEpoch=stamp;
   if(count===MARK_CAPACITY){head=(head+1)%MARK_CAPACITY;count--;}
-  const slot=(head+count)%MARK_CAPACITY,time=(stamp-markEpoch)/1000,width=MARK_HALF_WIDTH*(.75+.25*power);
+  const slot=(head+count)%MARK_CAPACITY,time=(stamp-markEpoch)/1000,last=MARK_STATIONS-1;
   born[slot]=time;ends[slot]=time+MARK_SECONDS+(reveal>.1?reveal:0);serial++;slotSerial[slot]=serial;
-  let v=slot*MARK_VERTICES,lowY=Infinity,highY=-Infinity;
+  let v=slot*MARK_VERTICES,lowY=Infinity,highY=-Infinity,minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
   for(let i=0;i<MARK_STATIONS;i++){
-   const s=from+length*i/(MARK_STATIONS-1),cx=feet.x+fx*s,cz=feet.z+fz*s;
+   const cx=stationX[i],cz=stationZ[i],a=Math.max(0,i-1),b=Math.min(last,i+1);
+   let tx=stationX[b]-stationX[a],tz=stationZ[b]-stationZ[a];const t=Math.sqrt(tx*tx+tz*tz)||1;tx/=t;tz/=t;
    for(let c=-1;c<=1;c++){
-    const x=cx+px*width*c,z=cz+pz*width*c;let h=ground(x,z);
+    const x=cx+tz*width*c,z=cz-tx*width*c;let h=ground(x,z);
     if(!Number.isFinite(h))h=base;
     positions[3*v]=x;positions[3*v+1]=h+MARK_LIFT;positions[3*v+2]=z;
     markInfo[4*v]=time;markInfo[4*v+1]=power;markInfo[4*v+2]=MARK_SECONDS;markInfo[4*v+3]=0;
     markMotion[4*v]=1;markMotion[4*v+1]=reveal;markMotion[4*v+2]=markMotion[4*v+3]=0;
     lowY=Math.min(lowY,h);highY=Math.max(highY,h);v++;
    }
+   minX=Math.min(minX,cx);maxX=Math.max(maxX,cx);minZ=Math.min(minZ,cz);maxZ=Math.max(maxZ,cz);
   }
   // Sparks follow the cut as it opens: thrown up, forward along the strike, and a little aside.
   const first=slot*MARK_VERTICES;
@@ -676,8 +729,9 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    const station=along*(MARK_STATIONS-1),i0=Math.min(MARK_STATIONS-2,Math.floor(station)),f=station-i0;
    const a=first+i0*3+1,b=a+3;
    const ox=positions[3*a]+(positions[3*b]-positions[3*a])*f,oy=positions[3*a+1]+(positions[3*b+1]-positions[3*a+1])*f,oz=positions[3*a+2]+(positions[3*b+2]-positions[3*a+2])*f;
-   const up=(1.6+1.8*noise(n+1))*(.7+.3*power),side=(noise(n+2)-.5)*2.4,forward=.4+1.4*noise(n+3);
-   const vx=fx*forward+px*side,vz=fz*forward+pz*side;
+   const up=(1.6+1.8*noise(n+1))*(.7+.3*power),side=(noise(n+2)-.5)*2.4,forward=.9+1.9*noise(n+3);
+   let fx=stationX[i0+1]-stationX[i0],fz=stationZ[i0+1]-stationZ[i0];const run=Math.sqrt(fx*fx+fz*fz)||1;fx/=run;fz/=run;
+   const vx=fx*forward+fz*side,vz=fz*forward-fx*side;
    const delay=along*.07+.03*noise(n+4),life=.30+.18*noise(n+5),length=.8+.6*noise(n+6);
    for(let corner=0;corner<4;corner++){
     positions[3*v]=ox;positions[3*v+1]=oy;positions[3*v+2]=oz;
@@ -686,14 +740,45 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    }
   }
   // Bounds: the groove plus the reach of its sparks (about 0.6 m up and 1.4 m aside at most).
-  const x0=feet.x+fx*from,z0=feet.z+fz*from,x1=feet.x+fx*(from+length),z1=feet.z+fz*(from+length),pad=sparks?1.6:.4;
-  slotMin[slot*3]=Math.min(x0,x1)-pad;slotMin[slot*3+1]=lowY-.2;slotMin[slot*3+2]=Math.min(z0,z1)-pad;
-  slotMax[slot*3]=Math.max(x0,x1)+pad;slotMax[slot*3+1]=highY+1.2;slotMax[slot*3+2]=Math.max(z0,z1)+pad;
+  const pad=sparks?1.6:.4;
+  slotMin[slot*3]=minX-pad;slotMin[slot*3+1]=lowY-.2;slotMin[slot*3+2]=minZ-pad;
+  slotMax[slot*3]=maxX+pad;slotMax[slot*3+1]=highY+1.2;slotMax[slot*3+2]=maxZ+pad;
   uploadMark(slot);
   count++;stats.marks++;
   marks.material.setFloat('elapsed',time);
   syncMarks();
   return serial;
+ }
+ // The path of the point over the ground, once per heavy cut: from the first place under CUT_NEAR to the last, clipped
+ // where the ground steps or something stands between it and the feet.
+ function groovePath(feet){
+  if(!pathCount)return false;
+  const base=ground(feet.x,feet.z);
+  if(!Number.isFinite(base)||Math.abs(base-feet.y)>MARK_STAND){stats.skipped++;return false;}
+  feetAt.x=feet.x;feetAt.y=feet.y;feetAt.z=feet.z;
+  const near=unit(1-(pathLow-.12)/(CUT_NEAR-.12));
+  // A cut that comes straight down passes over a hand's breadth of ground: it opens along its own line, away from her.
+  let run=0;for(let i=1;i<pathCount;i++)run+=Math.hypot(path[i*3]-path[i*3-3],path[i*3+1]-path[i*3-2]);
+  if(run<CUT_SHORT){
+   let low=0;for(let i=1;i<pathCount;i++)if(path[i*3+2]<path[low*3+2])low=i;
+   const x=path[low*3],z=path[low*3+1],dx=x-feet.x,dz=z-feet.z,d=Math.hypot(dx,dz);if(d<.2){stats.skipped++;return false;}
+   return mark(feet,Math.atan2(dx,dz),.45+.55*near,Math.max(.3,d-.40),.75+.55*near);
+  }
+  let total=0,use=1;
+  for(let i=1;i<pathCount;i++){
+   const a=i*3,h=ground(path[a],path[a+1]);lineTo.x=path[a];lineTo.y=h;lineTo.z=path[a+1];
+   if(!Number.isFinite(h)||Math.abs(h-base)>MARK_LEDGE||!clear(feetAt,lineTo))break;
+   total+=Math.hypot(path[a]-path[a-3],path[a+1]-path[a-2]);use=i+1;
+  }
+  if(use<2||total<MARK_MIN){stats.skipped++;return false;}
+  let k=0,walked=0,step=Math.hypot(path[3]-path[0],path[4]-path[1]);
+  for(let i=0;i<MARK_STATIONS;i++){
+   const at=total*i/(MARK_STATIONS-1);
+   while(k<use-2&&walked+step<at){walked+=step;k++;step=Math.hypot(path[k*3+3]-path[k*3],path[k*3+4]-path[k*3+1]);}
+   const f=step>1e-6?unit((at-walked)/step):0,a=k*3;
+   stationX[i]=path[a]+(path[a+3]-path[a])*f;stationZ[i]=path[a+1]+(path[a+4]-path[a+1])*f;
+  }
+  return openGroove(base,.35+.65*near,MARK_HALF_WIDTH*(.55+.65*near),MARK_REVEAL,true);
  }
  // A sword wave that ended early: its scar stays only up to `cut` (0..1) of its length.
  function trim(id,cut){
@@ -707,7 +792,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   return false;
  }
 
- function flashAt(kind,x,y,z,scale=1){
+ function flashAt(kind,x,y,z,scale=1,way=true){
   if(disposed||!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))return false;
   const spec=FLASH_KINDS[kind]??FLASH_KINDS.light;
   const mul=Number.isFinite(scale)&&scale>0?scale:1;
@@ -722,7 +807,9 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   }else live++;
   const m=slot*16;
   matrices.fill(0,m,m+16);
-  matrices[m]=matrices[m+5]=matrices[m+10]=spec.size*mul;
+  matrices[m]=spec.size*mul;
+  // The way the blade went, for the cut line (none when no fresh blade: the shader takes a slant of its own).
+  if(way&&(now()-sweepAt)/1000<=BLADE_FRESH){matrices[m+4]=sweep[0];matrices[m+5]=sweep[1];matrices[m+6]=sweep[2];}
   matrices[m+12]=x;matrices[m+13]=y;matrices[m+14]=z;matrices[m+15]=1;
   const i=slot*4;
   flashInfo[i]=clock;flashInfo[i+1]=spec.seconds;flashInfo[i+2]=spec.tint;flashInfo[i+3]=noise(stats.flashesMade*3.7+x*1.3+z*.7);
@@ -733,6 +820,10 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   return true;
  }
 
+ function turn(x,y,z){
+  const d=Math.sqrt(x*x+y*y+z*z);if(!(d>.03))return;
+  sweep[0]=x/d;sweep[1]=y/d;sweep[2]=z/d;sweepAt=now();
+ }
  function dispose(){
   if(disposed)return;disposed=true;
   scene.onDisposeObservable.remove(observer);
@@ -751,6 +842,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    if(disposed||!result)return;
    if(sampleBlade?.[0]&&sampleBlade[1]){
     const a=sampleBlade[0],b=sampleBlade[1];
+    if((now()-bladeAt)/1000<.12)turn(b[0]-blade[3],b[1]-blade[4],b[2]-blade[5]);
     blade[0]=a[0];blade[1]=a[1];blade[2]=a[2];blade[3]=b[0];blade[4]=b[1];blade[5]=b[2];bladeAt=now();
    }
    if(result.state!=='judgment'||result.greatAttack||result.actionId==null){watchAction=null;return;}
@@ -758,6 +850,23 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    if(watchAction!==result.actionId){watchAction=result.actionId;lastClip=clip;}
    if(lastClip<MARK_AT&&clip>=MARK_AT)mark(feet,heading,1);
    lastClip=clip;
+  },
+  // Every frame of a longsword cut (boot.strikeFrame, the trail's own sample; null when none is swung): the way of the
+  // blade for the flash and, for a heavy one, the groove under its point.
+  cut(swing,feet){
+   if(disposed)return;
+   const contact=swing?.contacts?.[0],tip=contact?.blade?.[1],hilt=contact?.blade?.[0],from=contact?.previous?.[1];
+   if(!tip||!feet){if(!pathDone){pathDone=true;if(feet)groovePath(feet);}pathId=null;return;}
+   if(swing.pierces)turn(tip[0]-hilt[0],tip[1]-hilt[1],tip[2]-hilt[2]);
+   else if(from)turn(tip[0]-from[0],tip[1]-from[1],tip[2]-from[2]);
+   if(swing.actionId!==pathId){
+    if(!pathDone&&pathId!==null)groovePath(feet);
+    pathId=swing.actionId;pathCount=0;pathLow=Infinity;pathDone=!(swing.powerTier>=3)||!!swing.pierces;
+   }
+   if(pathDone)return;
+   if(!swing.activeCut){if(pathCount){pathDone=true;groovePath(feet);}return;}
+   const h=ground(tip[0],tip[2]),high=tip[1]-h;
+   if(high<CUT_NEAR&&pathCount<PATH){path[pathCount*3]=tip[0];path[pathCount*3+1]=tip[2];path[pathCount*3+2]=high;pathCount++;if(high<pathLow)pathLow=high;}
   },
   mark,trim,
   // A flash at a point, or at the contact with a foe (combat-feel's onImpact through boot.js).
@@ -778,7 +887,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    expireMarks();expireFlashes();
   },
   reset(){
-   watchAction=null;lastClip=Infinity;bladeAt=-Infinity;flashSimClock=0;
+   watchAction=null;lastClip=Infinity;bladeAt=sweepAt=-Infinity;flashSimClock=0;pathId=null;pathDone=true;pathCount=0;
    if(count){count=0;head=0;syncMarks();}
    if(live){live=0;syncFlash();}
   },

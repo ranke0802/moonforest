@@ -410,7 +410,7 @@ export function setupV03(api){
     lockFoe:()=>combatTarget.chainFoe??combatTarget.foe,noteFoe:foe=>combatTarget.note('enemy',foe),
     findScenery:(world,origin,fx,fz,range,cosHalf)=>findSceneryHook(world,origin,fx,fz,{range,cosHalf}),
     constrainPlayer:api.constrainPlayer??null,playerRadius:()=>api.playerRadius?.()??.34,
-    feel:()=>combatFeel.chain(),sound:(cue,options)=>api.playSound?.(cue,options)});
+    feel:(kind,at)=>{combatFeel.chain();if(at)flashPoint('chain',at.x,at.y,at.z);},sound:(cue,options)=>api.playSound?.(cue,options)});
    chainScene=scene;chainCave=cave;
    // A guard held when the chain went on is let go: the shield is no longer there.
    actions?.cancelShieldInput?.();lightChain.equip(true);
@@ -1349,7 +1349,7 @@ export function setupV03(api){
   // main.js, each warrior frame after the strike sample: the plain heavy's landing leaves a sword mark.
   strikeFrame(result,blade,feet,heading,attackBonus=0,strikeLift=0,facing=heading){
    if(state.screen!=='play'||story.sceneActive)return;
-   if(hitMarks){hitMarks.strike(result,blade,feet,heading);if(hitMarks.active)hitMap=api.world?.mapId??null;}
+   if(hitMarks){hitMarks.cut(api.world?.v03Longsword?.visualTrailSample??null,feet);hitMarks.strike(result,blade,feet,heading);if(hitMarks.active)hitMap=api.world?.mapId??null;}
    // Hit marks use the blade's corrected bearing. The wave takes its own launch bearing from the living targets or the actor.
    const level=waveLevel();
    if(level>0&&(!swordWave||swordWave.scene!==api.world?.scene))prepareSwordWave(level);

@@ -232,7 +232,7 @@ export function createV03LongswordRuntime({
   const trailBlade = [[0, 0, 0], [0, 0, 0]];
   const trailPrev = [[0, 0, 0], [0, 0, 0]];
   const trailContact = { window: strikeWindow, blade: trailBlade, previous: trailPrev, lateral: strikeLateral };
-  const trailSample = { actionId: 0, elapsed: 0, blade: trailBlade, previous: trailPrev, contacts: [trailContact], powerTier: 1, activeCut: false };
+  const trailSample = { actionId: 0, elapsed: 0, blade: trailBlade, previous: trailPrev, contacts: [trailContact], powerTier: 1, activeCut: false, pierces: false };
   let trailValid = false;
 
   // ---------------- Build Unified Label-Free 8-Direction Dynamic Lever Ring ----------------
@@ -1374,6 +1374,7 @@ export function createV03LongswordRuntime({
       trailSample.elapsed = ls.phase;
       trailSample.powerTier = (tr?.arcStyle === 'thrust' || tr?.arcStyle === 'execute_neck') ? Math.max(pTier, 3) : pTier;
       trailSample.activeCut = !!ls.activeCut;
+      trailSample.pierces = tr?.arcStyle === 'thrust' || tr?.arcStyle === 'execute_neck';
       trailValid = true;
     } else {
       trailValid = false;
