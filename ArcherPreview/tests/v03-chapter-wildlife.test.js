@@ -65,7 +65,7 @@ test('chapterCamps=0 skips both chapter libraries while still updating village r
   }
   assert.deepEqual(counts,{camp:0,beast:0,pets:0,reads:0,ticks:0});
   world.mapId='village';await visits.enter('village');visits.update(1/60,true);
-  assert.deepEqual(counts,{camp:0,beast:0,pets:1,reads:2,ticks:2});
+  assert.deepEqual(counts,{camp:0,beast:0,pets:1,reads:3,ticks:2}); // the gate looks where the player is too
   visits.dispose();
 });
 
