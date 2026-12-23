@@ -36,7 +36,7 @@ test('a bite is met on the side it comes from, or rolled away from; a charge is 
 });
 function title({told=false,comes=true}={}){
  const calls=[],actor={position:{x:0,y:0,z:0},enabled:true,setEnabled(on){this.enabled=on;}},state={screen:'title',attract:false,attractFade:1,summoning:false};
- const party={ready:false,members:[],set(row){this.members=row?.members??[];this.row=row;calls.push(row?'set':'gone');if(!row)this.ready=false;},async prepare(){calls.push('prepare '+actor.enabled);this.ready=comes;},update(){calls.push('party');}};
+ const party={ready:false,ally:null,members:[],set(row){this.members=row?.members??[];this.row=row;calls.push(row?'set':'gone');if(!row)this.ready=false;},async prepare(){calls.push('prepare '+actor.enabled);this.ready=comes;},update(){calls.push('party');}};
  const camera={alpha:0,beta:1,radius:10},lever=createLeverController({}),battle={encounters:[],combat:{hp:3,maxHp:9},resetBattle(){},async summon(_p,count){calls.push('wolves '+count);this.encounters=Array.from({length:count},(_,i)=>({active:true,radius:.5,actor:{position:{x:0,y:0,z:3+i}},brain:{hp:1,maxHp:10,mode:'stand'}}));return true;}};
  const controller={maxStamina:100,stamina:4},api={world:{camera,v03Longsword:{lever,reset(){calls.push('lowered');}},villageRenderRecords:[]},getPlayer:()=>actor,getController:()=>controller,longsword:async()=>calls.push('longsword'),dressAgain:()=>{state.dressed=true;}},plain={update(){calls.push('shield pilot');},reset(){}};
  const attract=createTitleAttractController({api,battle,input:{setSuspended(){}},actions:{move(){},dodge(){}},pilot:plain,pilotInput:{},state,titleFoe:{kind:'wolf',count:1,hpFloor:.4},titleFoeFadeSeconds:1,titleCamera:{radius:10,beta:1.2,orbit:.1},titleLookAhead:[0],swordPilot:createSwordPilot({random:seeded(5)}),lines:{update:()=>null,reset(){}},party,pair:()=>told,wait:async()=>{}});
@@ -71,4 +71,11 @@ test('the beast does not stay between the eye and her, and nothing flashes white
  const f=title();await f.attract.startAttract();assert.equal(f.state.dressed,true,'no shield on her arm');f.state.revealed=true;const foe=f.battle.encounters[0],camera=f.attract&&f.camera;let cleared=0;foe.brain.flash=.4;foe.triggerFlash=v=>{cleared++;foe.brain.flash=v;};
  camera.alpha=Math.atan2(3,0)-.1;for(let i=0;i<60*6;i++)f.attract.driveAttract(1/60);
  const to=Math.atan2(foe.actor.position.z-f.actor.position.z,foe.actor.position.x-f.actor.position.x),off=Math.abs(Math.atan2(Math.sin(camera.alpha-to),Math.cos(camera.alpha-to)));assert.ok(off>.95,'off the line by '+off.toFixed(2));assert.equal(cleared,1);
+});
+
+test('the picture holds both of them, right of the menu; Rika alone keeps the camera’s own middle',async()=>{
+ const f=title({told:true});f.party.ally={x:4,z:0};await f.attract.startAttract();for(let i=0;i<90;i++)f.attract.driveAttract(1/60);const at=f.attract.focus,a=f.camera.alpha;assert.equal(at.weight,1);
+ // Right on the screen is (sin a, -cos a): both stand to the right of the point looked at's own middle by the same shift.
+ const right=p=>(p.x-at.x)*Math.sin(a)-(p.z-at.z)*Math.cos(a);assert.ok(Math.abs((right(f.actor.position)+right(f.party.ally))/2-1.5)<.25);f.attract.stopAttract();assert.equal(at.weight,0);
+ const one=title();await one.attract.startAttract();one.attract.driveAttract(1/60);assert.equal(one.attract.focus.weight,0);
 });

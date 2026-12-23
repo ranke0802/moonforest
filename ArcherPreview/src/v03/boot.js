@@ -661,7 +661,7 @@ export function setupV03(api){
  function copyFrameState(from){const s=frameState;s.ready=from.ready;s.failed=from.failed;s.character=from.character;s.mapId=from.mapId;s.pending=from.pending;return s;}
 
  // ----- attract battle (title background, boot-attract.js, R5) -----
- const {ensureSavedCamera,orbitTitleCamera,stopAttract,startAttract,driveAttract}=createTitleAttractController({
+ const {ensureSavedCamera,orbitTitleCamera,stopAttract,startAttract,driveAttract,focus:titleFocus}=createTitleAttractController({
   api,battle,input,actions,pilot,pilotInput,state,
   titleFoe:TITLE_FOE,titleFoeFadeSeconds:TITLE_FOE_FADE_SECONDS,
   titleCamera:TITLE_CAMERA,titleLookAhead:TITLE_LOOK_AHEAD,
@@ -1481,7 +1481,7 @@ export function setupV03(api){
   onBossPostureBreak:handleBossPostureBreak,
   get previewCutActive(){return state.screen==='play'&&cavePreview?.cutActive===true;},
   get cameraFocus(){return state.screen==='play'?(cavePreview?.cameraFocus??story.cameraFocus):null;},
-  get cameraFocusOffset(){return state.screen==='play'&&!story.sceneActive&&!story.cutActive&&!cavePreview?.cutActive?combatFeel.focusOffset:null;},
+  get cameraFocusOffset(){if(state.screen==='title')return state.attract&&titleFocus.weight>0?titleFocus:null;return state.screen==='play'&&!story.sceneActive&&!story.cutActive&&!cavePreview?.cutActive?combatFeel.focusOffset:null;},
   cancelCameraFocusOffset(){combatFeel.cancelFocus();},
   get holdsPlayer(){return state.screen==='play'&&story.holdsPlayer===true;},
   beforeRender(){
