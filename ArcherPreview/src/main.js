@@ -1467,7 +1467,7 @@ async function prepareElenaReview(){
 function updateHealthBars() {
   // 0.3 story shots (the ambush) show no health bars.
   bossBarOptions.playerPosition=actor?.position;
-  bossHealthBars.update(world.scene,world.v03?.story?.sceneActive?EMPTY_LIST:boss.encounters,screenProjection,bossBarOptions);
+  bossHealthBars.update(world.scene,world.v03?.story?.sceneActive||world.scene?.metadata?.toldScene?EMPTY_LIST:boss.encounters,screenProjection,bossBarOptions);
   let nearGiant=ready&&isV2()&&world.cave&&boss.playerHp>0;
   if(nearGiant){nearGiant=false;const list=boss.encounters;for(let i=0;i<list.length;i++){const enemy=list[i];if(enemy.active&&enemy.phase===2&&enemy.brain.hp>0&&enemy.renderVisible!==false&&enemy.fogVisible!==false&&Vector3.DistanceSquared(actor.position,enemy.actor.position)<=6.5*6.5){nearGiant=true;break;}}}
   const markerClear=nearGiant&&cavePlayerMarkerClear(world.terrain,world.camera.globalPosition,actor.position);

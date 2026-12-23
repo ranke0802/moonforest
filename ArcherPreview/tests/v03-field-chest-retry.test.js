@@ -27,6 +27,8 @@ test('failed field chests retry nearby, serialize loads, and ignore late results
   view.clear();view.tick(.1);assert.equal(loads.length,3);
   loads[1].resolve(true);await settle();view.tick(1);assert.equal(updates,0);
   loads[2].resolve(true);await settle();view.tick(.3);assert.equal(updates,1);
+  // A told scene (chapter 2): the field's chests are asked to go once, and are looked at again after it.
+  world.scene={metadata:{toldScene:true}};view.tick(.3);view.tick(.3);assert.equal(updates,2);world.scene.metadata.toldScene=false;view.tick(.3);assert.equal(updates,3);updates=1;
   props.stats.modelFailures++;view.tick(.3);assert.equal(updates,1);
   view.tick(8.1);assert.equal(loads.length,4);
  }finally{view.dispose();}

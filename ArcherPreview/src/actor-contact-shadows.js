@@ -186,7 +186,7 @@ export function createActorContactShadows(scene) {
       if (encounters?.length) {
         for (let i = 0; i < encounters.length && used < MAX_INSTANCES; i++) {
           const foe = encounters[i];
-          if (!foe?.active || foe.corpseGone || foe.renderVisible === false || foe.fogVisible === false) continue;
+          if (!foe?.active || foe.corpseGone || foe.renderVisible === false || foe.fogVisible === false || foe.actor?.isEnabled?.(false) === false) continue;
           const pos = foe.actor?.position;
           if (!pos) continue;
           const [rx, rz] = footprintForFoe(foe);

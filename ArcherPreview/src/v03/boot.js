@@ -1451,7 +1451,7 @@ export function setupV03(api){
     combatFeel.beforeRender();
     api.world?.caveSanctuary?.updateSightlineOcclusion?.(api.getPlayer?.()?.position??null);
     if(attackTelegraph){
-     if(story.sceneActive){if(attackTelegraph.live)attackTelegraph.reset();}
+     if(story.sceneActive||director.active){if(attackTelegraph.live)attackTelegraph.reset();}
      else attackTelegraph.update();
     }
    }else if(attackTelegraph?.live)attackTelegraph.reset();
@@ -1486,7 +1486,7 @@ export function setupV03(api){
    }
    if(s.ready&&(hitMarks?hitMarks.scene!==api.world?.scene:!hitScenes.has(api.world?.scene)))prepareHitMarks();
    if(attackCues){
-    if(!s.ready||state.screen!=='play'||story.sceneActive||(cueMap!==null&&cueMap!==s.mapId)){if(attackCues.live)attackCues.reset();if(attackTelegraph?.live)attackTelegraph.reset();if(lineMarks?.live)lineMarks.reset();if(threatEdge?.showing)threatEdge.reset();attackLines.reset();cueMap=s.mapId??null;}
+    if(!s.ready||state.screen!=='play'||story.sceneActive||director.active||(cueMap!==null&&cueMap!==s.mapId)){if(attackCues.live)attackCues.reset();if(attackTelegraph?.live)attackTelegraph.reset();if(lineMarks?.live)lineMarks.reset();if(threatEdge?.showing)threatEdge.reset();attackLines.reset();cueMap=s.mapId??null;}
     else{
      cueMap=s.mapId??null;attackCues.update();const threat=attackLines.update();
      lineMarks?.update(dt,battle?.encounters??null,api.getPlayer?.()?.position??null,threat);
