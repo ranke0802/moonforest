@@ -355,6 +355,10 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
   // HUD again. Opening it changes its size, which the observer above sees; one with parts the player has moved stays ready.
   const unseen=node=>{const dialog=(node.nodeType===1?node:node.parentElement)?.closest?.('dialog'),own=dialog&&!dialog.open?groups.find(g=>g.node===dialog):null;return !!own&&!Object.keys(draft??committed).some(key=>componentParts(key)?.group===own.id);};
   const mutations=win.MutationObserver?new win.MutationObserver(rows=>{if(!rows?.length||rows.some(row=>!unseen(row.target)))schedule();}):null;for(const g of groups)if(g.node.tagName==='DIALOG')mutations?.observe(g.node,{childList:true,subtree:true});listen(win,'resize',schedule);draw();
+  // A piece that is made later than the last rebind() finds its place too (until 2026-12-23 Elena's healing button, made with the first
+  // frame of chapter 2, could stay on top of the attack button). Only children of the app and the page are watched, not what is in them.
+  const every=HUD_GROUPS.map(g=>selectors[g.id]??g.selector).join(','),arrivals=win.MutationObserver?new win.MutationObserver(rows=>{if(disposed)return;for(const row of rows)for(const node of row.addedNodes??[])if(node.nodeType===1&&(node.matches?.(every)||node.querySelector?.(every))){rebind();return;}}):null;
+  for(const place of new Set([root,doc.body]))if(place)arrivals?.observe(place,{childList:true});
   // Picks up HUD pieces created after setup (the 0.3 story HUD).
   function rebind(){
     const next=resolveGroups();
@@ -365,6 +369,6 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     groups=next;if(!groups.some(g=>g.id===selected))selected=groups[0]?.id;
     select.replaceChildren(...groups.map(g=>{const option=doc.createElement('option');option.value=g.id;option.textContent=g.label;return option;}));select.value=selected;schedule();
   }
-  function dispose(){if(disposed)return;finish(false);releaseDownload();disposed=true;if(scheduled!==null)win.cancelAnimationFrame(scheduled);observer?.disconnect();mutations?.disconnect();for(const stop of cleanups)stop();clearReveal();restoreComponents();for(const g of groups){restore(g);textScale(g.node,1);g.node.removeAttribute('data-hud-selected');}dialog.remove();entry.remove();}
+  function dispose(){if(disposed)return;finish(false);releaseDownload();disposed=true;if(scheduled!==null)win.cancelAnimationFrame(scheduled);observer?.disconnect();mutations?.disconnect();arrivals?.disconnect();for(const stop of cleanups)stop();clearReveal();restoreComponents();for(const g of groups){restore(g);textScale(g.node,1);g.node.removeAttribute('data-hud-selected');}dialog.remove();entry.remove();}
   return {open,rebind,isOpen:()=>editing,close:()=>finish(false),refresh:schedule,inspect:()=>({version:1,items:JSON.parse(JSON.stringify(committed)),editing,storageAvailable:!storageError}),dispose};
 }

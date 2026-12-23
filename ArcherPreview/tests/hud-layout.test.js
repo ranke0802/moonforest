@@ -202,3 +202,10 @@ test('wrestle inherits shield coordinates when missing, is editable in-place, an
  assert.equal(f.ui.inspect().items.wrestle.x,-.2);assert.equal(f.ui.inspect().items.wrestle.scale,1.4);
  f.ui.dispose();
 });
+test('a button made after the last rebind finds the shield\'s place by itself (Elena\'s healing light lay over the attack button)',async()=>{
+ const f=fixture(),heal=f.root.ownerDocument.createElement('button');f.flush();heal.className='v03-party-heal';heal.getBoundingClientRect=()=>({left:720,top:340,right:800,bottom:420,width:80,height:80});
+ f.root.append(heal);for(let i=0;i<4;i++)await new Promise(resolve=>setTimeout(resolve,0));f.flush();
+ assert.ok(heal.style.translate,'placed like the shield');assert.equal(heal.style.scale!=='',true);assert.ok(f.ui.inspect().items.heal);
+ // What is no piece of the HUD measures nothing.
+ const before=f.stats().frameCalls,toast=f.root.ownerDocument.createElement('p');f.root.append(toast);for(let i=0;i<4;i++)await new Promise(resolve=>setTimeout(resolve,0));assert.equal(f.stats().frameCalls,before);f.ui.dispose();
+});
