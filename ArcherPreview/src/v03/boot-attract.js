@@ -2,8 +2,9 @@
 // Owns alpha-wolf soft fade-in, orbit camera crown avoidance, and attract AI pilot loop.
 import {crownBoxes, clearView} from './title-camera.js';
 
-// clear: radians off the line hero → foe within which it hides her; rate, most: how fast the eye leaves it (radians a second).
-const SIGHT = Object.freeze({clear: 1.35, rate: .55, most: .42});
+// turn: radians the eye stands off the line hero → beast; sway, pace: it is never quite still; rate, most: how it goes there. left,
+// right: where the first and the last of them stand in the picture (-1..1). body, beast: half widths, metres. near, back: the arm. up: looked at.
+const VIEW = Object.freeze({turn: 1.02, sway: .16, pace: .22, rate: .7, most: .5, left: -.30, right: .95, body: .55, beast: 2.3, near: 6.5, back: 13, up: 1.05});
 
 export function createTitleAttractController({
  api, battle, input, actions, pilot, pilotInput, state,
@@ -30,13 +31,13 @@ export function createTitleAttractController({
  function orbitTitleCamera(dt, player) {
   const camera = api.world?.camera;
   if (!camera || !player) return;
-  if (state.revealed) camera.alpha += dt * titleCamera.orbit;
+  if (state.revealed && !(focus.weight > 0)) camera.alpha += dt * titleCamera.orbit;
   const spot = player.position, crowns = state.crowns;
   if (!crowns || Math.hypot(spot.x - crowns.x, spot.z - crowns.z) > 6) {
    state.crowns = {x: spot.x, z: spot.z, boxes: crownBoxes(api.world.villageRenderRecords, spot)};
   }
   const lower = camera.lowerRadiusLimit ?? 1, upper = camera.upperRadiusLimit ?? 60;
-  const arm = Math.max(lower, Math.min(upper, titleCamera.radius * (state.pair ? 1.2 : 1))), k = Math.min(1, dt * 1.5);
+  const arm = Math.max(lower, Math.min(upper, focus.weight > 0 ? state.arm : titleCamera.radius)), k = Math.min(1, dt * 1.5);
   let wanted = arm, pitch = titleCamera.beta;
   for (let i = 0; i < titleLookAhead.length; i++) {
    const ahead = titleLookAhead[i];
@@ -49,22 +50,25 @@ export function createTitleAttractController({
   camera.beta += (pitch - camera.beta) * (pitch > camera.beta ? quick : k);
  }
 
- // The beast is four times her size: the eye goes round to where it does not stand before her.
- function keepSight(dt, player, target, camera) {
-  const at = target?.actor.position; if (!at || !state.revealed || !(dt > 0)) return;
-  const dx = at.x - player.position.x, dz = at.z - player.position.z; if (dx * dx + dz * dz > 100) return;
-  const off = Math.atan2(Math.sin(camera.alpha - Math.atan2(dz, dx)), Math.cos(camera.alpha - Math.atan2(dz, dx))), short = SIGHT.clear - Math.abs(off);
-  if (short > 0) camera.alpha += (off < 0 ? -1 : 1) * Math.min(SIGHT.most, short * SIGHT.rate) * Math.min(.1, dt);
- }
-
- // Both of them in the picture, and beside the menu, not behind it: the eye looks between the two, a little to the left of that
- // (she stands back to cast and was off the edge, 2026-12-24). focus: main.js takes it as `cameraFocusOffset`; weight 0: her or him alone.
+ // The picture of the title: whoever fights stands right of the menu with the beast beyond them, wholly in it, and their faces are
+ // seen (2026-12-24: from behind, small, the wolf cut off). The eye goes round to `turn` off the line hero → beast, on its nearer
+ // side where the beast is to the right, and stands as far back as all of them need. focus: main.js takes it as `cameraFocusOffset`.
  const focus = {x: 0, y: 0, z: 0, weight: 0};
- function frameBoth(dt, player, camera) {
-  const ally = state.pair ? party.ally : null; if (!ally) { focus.weight = 0; return; }
-  const p = player.position, dx = ally.x - p.x, dz = ally.z - p.z, far = Math.hypot(dx, dz) || 1, half = Math.min(far, 7) * .5, aside = 1.5;
-  const x = p.x + dx / far * half - Math.sin(camera.alpha) * aside, z = p.z + dz / far * half + Math.cos(camera.alpha) * aside, k = focus.weight > 0 ? 1 - Math.exp(-2.2 * dt) : 1;
-  focus.x += (x - focus.x) * k; focus.z += (z - focus.z) * k; focus.y = p.y + 1; focus.weight = 1;
+ function compose(dt, player, target, camera) {
+  const at = target?.actor.position; if (!at || !state.revealed || !(dt > 0)) return;
+  const p = player.position, dx = at.x - p.x, dz = at.z - p.z, far = Math.hypot(dx, dz); if (!(far > .3) || far > 14) return;
+  const sway = Math.sin((state.sway = (state.sway ?? 0) + dt) * VIEW.pace) * VIEW.sway, off = Math.atan2(dz, dx) + VIEW.turn + sway - camera.alpha, by = Math.atan2(Math.sin(off), Math.cos(off));
+  camera.alpha += Math.sign(by) * Math.min(Math.abs(by) * VIEW.rate, VIEW.most) * Math.min(.1, dt);
+  // Along the picture's right, from the hero: everybody's near and far end.
+  const rx = Math.sin(camera.alpha), rz = -Math.cos(camera.alpha), foe = dx * rx + dz * rz, wide = VIEW.beast * Math.max(1, (target.radius ?? 1) / 1.1), ally = state.pair ? party.ally : null;
+  let low = Math.min(-VIEW.body, foe - wide), high = Math.max(VIEW.body, foe + wide), ax = 0, az = 0;
+  if (ally) { const s = Math.max(-6, Math.min(6, (ally.x - p.x) * rx + (ally.z - p.z) * rz)); low = Math.min(low, s - VIEW.body); high = Math.max(high, s + VIEW.body); ax = ally.x - p.x; az = ally.z - p.z; }
+  const aspect = Math.max(.8, api.world.scene?.getEngine?.()?.getAspectRatio?.(camera) || 1.78), half = (high - low) / (VIEW.right - VIEW.left);
+  state.arm = Math.max(VIEW.near, Math.min(VIEW.back, half / (Math.tan((camera.fov ?? .65) / 2) * aspect) + 1));
+  // In depth between them; across so that the nearest end stands beside the menu.
+  const mid = low - VIEW.left * half, depth = ((dx + ax) * rz - (dz + az) * rx) / (ally ? 3 : 2), k = focus.weight > 0 ? 1 - Math.exp(-2.2 * dt) : 1;
+  const x = p.x + rx * mid + rz * depth, z = p.z + rz * mid - rx * depth;
+  focus.x += (x - focus.x) * k; focus.z += (z - focus.z) * k; focus.y = p.y + VIEW.up; focus.weight = 1;
  }
 
  function showHero(on) { const actor = api.getPlayer?.(); if (state.heroHidden === !on) return; state.heroHidden = !on; actor?.setEnabled?.(on); }
@@ -142,7 +146,7 @@ export function createTitleAttractController({
   if (Number.isFinite(controller.maxStamina)) controller.stamina = controller.maxStamina;
   const camera = api.world.camera;
   orbitTitleCamera(dt, player);
-  keepSight(dt, player, target, camera); frameBoth(dt, player, camera);
+  compose(dt, player, target, camera);
   pilotInput.player = player.position;
   pilotInput.target = target?.actor.position ?? null;
   pilotInput.targetRadius = target?.radius ?? 1;

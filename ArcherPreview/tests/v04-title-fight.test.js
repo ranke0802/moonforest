@@ -40,7 +40,7 @@ function title({told=false,comes=true}={}){
  const camera={alpha:0,beta:1,radius:10},lever=createLeverController({}),battle={encounters:[],combat:{hp:3,maxHp:9},resetBattle(){},async summon(_p,count){calls.push('wolves '+count);this.encounters=Array.from({length:count},(_,i)=>({active:true,radius:.5,actor:{position:{x:0,y:0,z:3+i}},brain:{hp:1,maxHp:10,mode:'stand'}}));return true;}};
  const controller={maxStamina:100,stamina:4},api={world:{camera,v03Longsword:{lever,reset(){calls.push('lowered');}},villageRenderRecords:[]},getPlayer:()=>actor,getController:()=>controller,longsword:async()=>calls.push('longsword'),dressAgain:()=>{state.dressed=true;}},plain={update(){calls.push('shield pilot');},reset(){}};
  const attract=createTitleAttractController({api,battle,input:{setSuspended(){}},actions:{move(){},dodge(){}},pilot:plain,pilotInput:{},state,titleFoe:{kind:'wolf',count:1,hpFloor:.4},titleFoeFadeSeconds:1,titleCamera:{radius:10,beta:1.2,orbit:.1},titleLookAhead:[0],swordPilot:createSwordPilot({random:seeded(5)}),lines:{update:()=>null,reset(){}},party,pair:()=>told,wait:async()=>{}});
- return {attract,calls,actor,state,party,battle,controller,camera};
+ return {attract,calls,actor,state,party,battle,controller,camera,api};
 }
 test('without chapter 1 told: Rika, one wolf, the longsword, nothing of the pair is asked for',async()=>{
  const f=title();await f.attract.startAttract();assert.deepEqual(f.calls,['longsword','wolves 1']);f.attract.driveAttract(1/60);assert.ok(!f.calls.includes('party')&&!f.calls.includes('shield pilot'));assert.equal(f.controller.stamina,100);assert.equal(f.actor.enabled,true);
@@ -67,15 +67,13 @@ test('the title’s two become the record’s two: the same bodies, but whoever 
  party.set({members:['joachim','elena'],active:'joachim',swap:false,title:true});party.set({members:['joachim','elena']});assert.equal(party.active,'elena','the last one played');party.dispose();
 });
 
-test('the beast does not stay between the eye and her, and nothing flashes white behind the title',async()=>{
- const f=title();await f.attract.startAttract();assert.equal(f.state.dressed,true,'no shield on her arm');f.state.revealed=true;const foe=f.battle.encounters[0],camera=f.attract&&f.camera;let cleared=0;foe.brain.flash=.4;foe.triggerFlash=v=>{cleared++;foe.brain.flash=v;};
- camera.alpha=Math.atan2(3,0)-.1;for(let i=0;i<60*6;i++)f.attract.driveAttract(1/60);
- const to=Math.atan2(foe.actor.position.z-f.actor.position.z,foe.actor.position.x-f.actor.position.x),off=Math.abs(Math.atan2(Math.sin(camera.alpha-to),Math.cos(camera.alpha-to)));assert.ok(off>.95,'off the line by '+off.toFixed(2));assert.equal(cleared,1);
-});
-
-test('the picture holds both of them, right of the menu; Rika alone keeps the camera’s own middle',async()=>{
- const f=title({told:true});f.party.ally={x:4,z:0};await f.attract.startAttract();for(let i=0;i<90;i++)f.attract.driveAttract(1/60);const at=f.attract.focus,a=f.camera.alpha;assert.equal(at.weight,1);
- // Right on the screen is (sin a, -cos a): both stand to the right of the point looked at's own middle by the same shift.
- const right=p=>(p.x-at.x)*Math.sin(a)-(p.z-at.z)*Math.cos(a);assert.ok(Math.abs((right(f.actor.position)+right(f.party.ally))/2-1.5)<.25);f.attract.stopAttract();assert.equal(at.weight,0);
- const one=title();await one.attract.startAttract();one.attract.driveAttract(1/60);assert.equal(one.attract.focus.weight,0);
+test('the picture: heroes right of the menu with their faces to the eye, the beast beyond them and whole in it, nothing white',async()=>{
+ for(const told of [false,true])for(const aspect of [1.78,2.16]){
+  const f=title({told});f.camera.fov=.65;f.api.world.scene={getEngine:()=>({getAspectRatio:()=>aspect})};f.party.ally={x:-1.5,z:-4};await f.attract.startAttract();assert.equal(f.state.dressed,true,'no shield on her arm');f.state.revealed=true;
+  const foe=f.battle.encounters[0];let cleared=0;foe.brain.flash=.4;foe.triggerFlash=v=>{cleared++;foe.brain.flash=v;};for(let i=0;i<60*12;i++)f.attract.driveAttract(1/60);assert.equal(cleared,1);
+  const at=f.attract.focus,a=f.camera.alpha,half=f.camera.radius*Math.tan(.325)*aspect,across=p=>((p.x-at.x)*Math.sin(a)-(p.z-at.z)*Math.cos(a))/half,why=(told?'pair ':'Rika ')+aspect;
+  const hero=across(f.actor.position),beast=across(foe.actor.position);assert.equal(at.weight,1);assert.ok(hero>-.32&&hero<beast,why+' hero '+hero.toFixed(2));assert.ok(beast+2.3/half<1.02,why+' beast '+beast.toFixed(2));if(told)assert.ok(across(f.party.ally)>-.32,why+' Elena '+across(f.party.ally).toFixed(2));
+  // The eye is on the beast's side of them: their faces, not their backs.
+  const to=foe.actor.position;assert.ok(Math.cos(a)*(to.x-f.actor.position.x)+Math.sin(a)*(to.z-f.actor.position.z)>0,why);f.attract.stopAttract();assert.equal(at.weight,0);
+ }
 });
