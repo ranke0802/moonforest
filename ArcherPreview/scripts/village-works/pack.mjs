@@ -2,7 +2,7 @@
 // keeps the vertices (as pack-village-lods.mjs), ETC1S KTX2 with mipmaps in three sizes, lossless Meshopt buffers, content-hash names,
 // and one side list public/assets/village-works.json that village-streamed-environment.js adds to the village's.
 // Needs sharp and ktx2-encoder (as scripts/wagon/pack.mjs does): run a copy beside them with GAME=<ArcherPreview>.
-import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';import {existsSync} from 'node:fs';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';
+import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';import {existsSync} from 'node:fs';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';
 import sharp from 'sharp';import {encodeToKTX2} from 'ktx2-encoder';import {MeshoptSimplifier,MeshoptEncoder} from 'meshoptimizer';
 const game=resolve(process.env.GAME??resolve(import.meta.dirname,'../..')),load=p=>import(pathToFileURL(resolve(game,p)).href);
 const {compressMeshopt}=await load('scripts/meshopt-lossless.js'),{hash}=await load('scripts/resource-pack.js');
@@ -47,4 +47,7 @@ for(const [id,[name,category,size,triangles]] of Object.entries(PLAN)){
  log(id,lods.map(l=>`${l.triangles}t/${l.textureSize}px/${(l.bytes/1024).toFixed(0)}KB`).join('  '),'phone near',(mobileNear.bytes/1024).toFixed(0)+'KB',bounds.join('x'));
 }
 out.resources=[...new Set(Object.values(out.assets).flatMap(a=>[...a.lods,a.mobileNear].flatMap(l=>l.resources)))].sort();
-await writeFile(list,JSON.stringify(out,null,1)+'\n');log('files',out.resources.length);
+await writeFile(list,JSON.stringify(out,null,1)+'\n');
+// The list of sizes the loading bar counts with (prepare-download-bundles.mjs writes the same).
+const sizes=resolve(assets,'resource-sizes.json'),known=JSON.parse(await readFile(sizes,'utf8'));for(const r of out.resources)known.files[r.split('/').pop()]=(await stat(resolve(assets,r))).size;
+known.files=Object.fromEntries(Object.entries(known.files).sort(([a],[b])=>a<b?-1:1));await writeFile(sizes,JSON.stringify(known)+'\n');log('files',out.resources.length);
