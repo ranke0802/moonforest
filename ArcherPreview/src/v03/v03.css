@@ -409,7 +409,7 @@ html[data-v03-vital] #player-hud>progress:not(#player-stamina):not(#player-exper
 /* Foes: a red as saturated and light as the player's green (#8df3b1 -> hue 0). */
 .v03-vital-foe .v03-vital-fill{background:#f38d8d;box-shadow:inset 0 -1px #b9545488}
 /* The villagers who fight (militia/militia.js): the foes' bar in the colour of friends. */
-.boss-hud[data-kind="villager"]{width:64px;font-size:8px;color:#d8efe0}
+.boss-hud[data-kind="villager"]{width:64px;color:#d8efe0}
 .boss-hud[data-kind="villager"] .v03-vital-foe .v03-vital-fill{background:#79c69a;box-shadow:inset 0 -1px #3f7d5c88}
 #player-hud .v03-vital-player{grid-column:1;grid-row:1;align-self:center;height:12px}
 html[data-v03-vital] #player-hud #player-stamina{height:4px!important;border:0!important;background:#2c2717!important;box-shadow:0 0 0 1px #0b080c}
@@ -857,7 +857,7 @@ html[data-v03-talk] .v03-place{opacity:0!important}
 .v03-bubble-shade{fill:#0b0f0d;opacity:.3}
 .v03-bubble-ink{fill:#1d1610}
 .v03-bubble-body{position:relative;display:block;box-sizing:border-box;width:max-content;max-width:min(320px,62vw);min-width:74px;padding:11px 19px 12px;font-size:clamp(15px,2.5vmin,21px);line-height:1.4;color:#2a2017;text-align:center;white-space:pre-line;text-wrap:balance}
-.v03-bubble-who{position:absolute;left:12px;top:-12px;padding:1px 10px 2px;font-size:clamp(12px,1.75vmin,15px);line-height:1.35;letter-spacing:.06em;white-space:nowrap;color:#e6cd8c;background:#1d1610;clip-path:polygon(0 12%,3% 0,98% 4%,100% 84%,96% 100%,2% 96%)}
+.v03-bubble-who{position:absolute;left:12px;top:-12px;padding:1px 10px 2px;font-size:clamp(13px,1.75vmin,15px);line-height:1.35;letter-spacing:.06em;white-space:nowrap;color:#e6cd8c;background:#1d1610;clip-path:polygon(0 12%,3% 0,98% 4%,100% 84%,96% 100%,2% 96%)}
 .v03-bubble-who[hidden]{display:none}
 .v03-bubble.is-shout .v03-bubble-body{font-weight:700;font-size:clamp(16px,2.75vmin,23px);padding:12px 20px 13px}
 html[lang=ko] .v03-bubble-body{word-break:keep-all}
