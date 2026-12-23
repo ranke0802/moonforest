@@ -40,18 +40,20 @@ export const PROP_MODELS=Object.freeze({
 
 // Loads one model with its look applied and, unless prepare is false, its programs built
 // (behind whatever cover the caller holds). The caller owns the returned asset.
-export async function loadPropModel(scene,id,{signal,load=loadOwnedModel,prepare=true,preparation}={}){
- const spec=PROP_MODELS[id];if(!spec)throw new Error('Unknown prop model: '+id);
+export async function loadPropModel(scene,id,{signal,load=loadOwnedModel,prepare=true,preparation,spec=PROP_MODELS[id]}={}){
+ if(!spec)throw new Error('Unknown prop model: '+id);
  const asset=await load(scene,spec.url,{signal});
- try{
-  for(const mesh of asset.meshes){mesh.isPickable=false;mesh.receiveShadows=false;}
-  applyMonsterToon(asset);
-  for(const mesh of asset.meshes)if(mesh.material)asset.own(mesh.material);
-  if(spec.outline)attachCharacterOutlines(asset,spec.outline);
-  applyNpcLook(asset,{outlinePixels:spec.pixels??0,interior:false,brightness:spec.brightness??1.2});
-  if(prepare)await prepareModelShaders(asset,{preparation:preparation??createBossPreparation({label:'prop',scene,isCurrent:()=>!scene.isDisposed&&!signal?.aborted})});
-  return asset;
- }catch(error){asset.dispose();throw error;}
+ try{return await dressProp(scene,asset,spec,{signal,prepare,preparation});}catch(error){asset.dispose();throw error;}
+}
+// The look of every prop: painted bands, no PBR, an ink line. asset: {meshes, own(material)} (loadOwnedModel, or shapes made in code).
+export async function dressProp(scene,asset,spec={},{signal,prepare=true,preparation}={}){
+ for(const mesh of asset.meshes){mesh.isPickable=false;mesh.receiveShadows=false;}
+ applyMonsterToon(asset);
+ for(const mesh of asset.meshes)if(mesh.material)asset.own(mesh.material);
+ if(spec.outline)attachCharacterOutlines(asset,spec.outline);
+ applyNpcLook(asset,{outlinePixels:spec.pixels??0,interior:false,brightness:spec.brightness??1.2});
+ if(prepare)await prepareModelShaders(asset,{preparation:preparation??createBossPreparation({label:'prop',scene,isCurrent:()=>!scene.isDisposed&&!signal?.aborted})});
+ return asset;
 }
 
 // A story item drawn by its model (ACTOR_VISUALS entry with `model`). Same shape as a block

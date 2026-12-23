@@ -54,7 +54,8 @@ export function impactIn(foe){
 
 // A foe the story keeps out of sight gives no sign (2026-12-23, user: a red cross and a sound over an empty hill; it was the
 // hidden bear, about to strike). No ground, no mark, no eyes, no sound, no arrow at the edge of the screen.
-export const unseen=foe=>!!foe?.storyHold&&foe.actor?.isEnabled?.(false)===false;
+// Nor one that is meant for somebody else (militia/militia-prey.js): what is shown is what comes to the player.
+export const unseen=foe=>!!foe?.prey||!!foe?.storyHold&&foe.actor?.isEnabled?.(false)===false;
 
 export function tellMinimum(foe){return BIG.has(foe.kind)||foe.brain?.profile?.boss?TELL.heavyMin:TELL.min;}
 

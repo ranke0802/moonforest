@@ -256,6 +256,7 @@ export default {
  },
  story:{
   speakers:{'할리안':'Halian','드라카리':'Drakari','리카':'Rika','발탄':'Sword Instructor · Valtan','제프리':'Jeffrey',
+   '보초병':"Village Guard",
    '대장장이':'Blacksmith · Garrik',
    '양아버지':"Sword Instructor · Valtan",
    '나':"Rika",
@@ -275,6 +276,7 @@ export default {
    "동굴로 이어진 흔적":"Tracks to the Cave",
   },
   dialogues:{
+   'guard-idle-1':["We watch the gate. By day. …By night, too."],'guard-idle-2':["When the bell rings, reach for a spear first. That is how we were taught."],
    'smith-idle':['Bring it in if the edge is hurt. Iron doesn’t lie.'],'smith-menu':['You again. Buying, or need something fixed?'],'herbalist-menu':['Welcome. What do you need today?'],
    'driver-wagon':['Whew… we made it. If you hadn’t been here, me an’ the horse would’ve been wolf chow for sure.','Sorry to ask, but help me set the wagon up, will you? It won’t budge for me alone.','Of course. Get in position and we’ll push together.'],
    'cave-wait':["I should look a little longer for Halian’s trail in the Forest of Fiends. Going into that cave now is too dangerous."],
