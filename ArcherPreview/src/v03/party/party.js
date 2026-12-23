@@ -115,10 +115,11 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  async function build(sceneNow,current){
   const need=everyone().filter(id=>!bodies.has(id));
   magic??=makeMagic({scene:sceneNow,encounters:foesNow,navigation:()=>world()?.navigation,ground:heightAt,warned:()=>world()?.v03?.warningUp===true,onHit:(foe,blow)=>{if(casterNow())ally?.assist(foe);return blowOf(foe,blow);},onSound:(kind,small)=>sound('v04_light_burst',{volume:kind==='burst-heavy'?1.3:small?.6:1,rate:kind==='burst-heavy'?.92:.98+Math.random()*.08})});
-  await Promise.all(need.map(async id=>{
+  // Those a build that was given up had already asked for are waited for too.
+  await Promise.all([...bodies.values()].filter(body=>!body.ready).map(body=>body.load()).concat(need.map(async id=>{
    const spec=PARTY[id],body=makeBody({world:world(),id:dark&&spec.dark||spec.cast,height:spec.height});bodies.set(id,body);if(id==='joachim')body.tie?.(tied);
    try{await body.load();}catch(error){if(bodies.get(id)===body){bodies.delete(id);body.dispose();}throw error;}
-  }).concat(need.includes('joachim')?[getStrokes().then(found=>{strokes=found;}),
+  }),need.includes('joachim')?[getStrokes().then(found=>{strokes=found;}),
    // The longsword he fences with beside the player: the duel's own, on a skeleton nobody sees.
    Promise.resolve(makeFencer({scene:sceneNow,home:world()?.warriorScabbard?.swordHomeInfo??null,base:new URL(BASE+'assets/',doc.defaultView?.location?.href??'http://localhost/'),isCurrent:current,trails:()=>api.swordTrails?.()!==false}))
     .then(made=>{if(!current()){made?.dispose();return;}fencer=made;duelist=made?createDuelist():null;}).catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] fencer unavailable',error);})]:[]));
@@ -127,7 +128,9 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function prepare(){
   if(!wants())return Promise.resolve(false);
   const actor=hero(),sceneNow=world()?.scene;if(!actor||!sceneNow||sceneNow.isDisposed)return Promise.resolve(false);
-  if(owner===actor&&scene===sceneNow&&job)return job;
+  // A build that failed (somebody's model took too long on a slow machine) is taken up where it stopped: whoever stands there stays. Until
+  // 2026-12-23 everybody went and was made anew, and Elena was gone in the middle of her arrival because Joachim, still to come, was late.
+  if(owner===actor&&scene===sceneNow)return job??grow();
   release();owner=actor;scene=sceneNow;
   // Last of all layers: the frame's own animations and the warrior's pose are complete by now.
   watch();return grow();
