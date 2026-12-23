@@ -138,7 +138,9 @@ test('made, cut and let go four times: nothing left behind',async()=>{
 });
 
 // The fight: her model is fed while phase 1 runs; the turn then shows her limbs, three draws.
-test('the turn cut shows her limbs once her model is in',async()=>{
+// 2026-12-24: the turn no longer grows them (the witch's own body crawls out: elena-turn-cut.js); they are the hands that
+// break out of the floor (지옥의 손아귀), cut in phase one all the same.
+test('her limbs are cut in phase one and stay out of the turn',async()=>{
  const {document}=parseHTML('<html><body></body></html>');
  const {engine,scene}=world(),{library,texture}=witchMesh(scene);
  const foe=(phase,hp)=>({kind:'elena',phase,active:true,engaged:true,risesAgain:phase===1,onTransform:phase===1?()=>{}:undefined,brain:{hp,maxHp:hp,idle:'idle'},actor:{position:{x:0,y:0,z:0}},animator:{transition(){},update(){}}});
@@ -157,7 +159,7 @@ test('the turn cut shows her limbs once her model is in',async()=>{
  saint.brain.hp=0;frame();assert.equal(fight.cutActive,true);
  for(let i=0;i<12;i++)frame();
  const shown=scene.meshes.filter(m=>m.isEnabled()&&/^v03-elena-(limbs|arms|hands)/.test(m.name)).map(m=>m.name).sort();
- assert.deepEqual(shown,['v03-elena-limbs-FrontFoot.R','v03-elena-limbs-MidHand.R','v03-elena-limbs-OuterHand.L']);
+ assert.deepEqual(shown,[]);assert.ok(fight.limbs?.ready,'ready for the hands out of the floor');
  fight.update(.1,{mapId:'monster-forest',step,player});assert.equal(scene.getMeshByName('v03-elena-limbs-MidHand.R'),null,'gone with the cave');
  scene.dispose();engine.dispose();
 });

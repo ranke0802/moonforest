@@ -53,7 +53,7 @@ export const turnSeconds=(short=false,cut=TURN_CUT)=>short?cut.short[cut.short.l
 const S=(from,at,a,b,r,fov,sway=0,to=null)=>Object.freeze({from,at,to,a,b,r,fov,sway});
 export const TURN_SHOTS=Object.freeze({
  FACE:   S(0,   [0,.86,.20],[.62,.46],[1.50,1.47],[1.95,1.62],[.60,.56],.004),
- SHADOW: S(1.78,[0,.10,-.35],[2.62,2.78],[.66,.58],[5.3,4.8],[.74,.74],.004),
+ SHADOW: S(1.78,[0,.42,-.35],[2.62,2.78],[.66,.58],[5.3,4.8],[.74,.74],.004),
  BACK:   S(2.86,[0,.95,-.10],[2.42,2.18],[1.34,1.38],[2.75,2.45],[.62,.62],.012),
  SWALLOW:S(4.5, [0,.80,0],[-.52,-.30],[1.54,1.55],[4.1,5.3],[.72,.72],.02,[0,1.10,0]),
  SKIN:   S(6.18,'exit0',[.30,.18],[1.42,1.45],[2.15,1.75],[.62,.62],.012),
@@ -203,9 +203,10 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
  function subject(at,b,u,shot){
   if(typeof at!=='string'){const o=shot.to??at;TO.x=wx(mix(at[0],o[0],u),mix(at[2],o[2],u));TO.y=place.y+mix(at[1],o[1],u);TO.z=wz(mix(at[0],o[0],u),mix(at[2],o[2],u));return;}
   const R=rig.limbs;
-  if(at==='exit0'){const e=exits[0],c=cut.limbs[0],ox=c.out[0]*place.c+c.out[2]*place.s,oz=-c.out[0]*place.s+c.out[2]*place.c,r=mass.shown?skinOf(ox,c.out[1],oz):1.5;TO.x=mass.core[0]+ox*r;TO.y=mass.core[1]+c.out[1]*r;TO.z=mass.core[2]+oz*r;void e;}
+  if(at==='exit0'){const c=cut.limbs[0],ox=c.out[0]*place.c+c.out[2]*place.s,oz=-c.out[0]*place.s+c.out[2]*place.c,r=mass.shown?skinOf(ox,c.out[1],oz):1.5;TO.x=mass.core[0]+ox*r;TO.y=mass.core[1]+c.out[1]*r;TO.z=mass.core[2]+oz*r;}
   else if(at==='hand0'){const h=R[0].home;TO.x=mix(h.x,wx(0,.6),.35);TO.y=place.y+.52;TO.z=mix(h.z,wz(0,.6),.35);}
   else if(at==='foot'){const h=R[2].home;TO.x=mix(h.x,wx(0,.3),.28);TO.y=place.y+.52;TO.z=mix(h.z,wz(0,.3),.28);}
+  else if(!rig.bound){TO.x=wx(.45,.7);TO.y=place.y+mix(.72,4,u);TO.z=wz(.45,.7);}
   else{const h=rig.headAt;const low=ease(span(b,10.86,13.35));TO.x=mix(wx(.1,.2),h.x,low);TO.y=mix(place.y+.72,h.y-.06,low);TO.z=mix(wz(.1,.2),h.z,low);}
  }
  const skinOf=(x,y,z)=>{let best=0;for(let i=0;i<6;i++){const o=i*4,L=mass.lobes,r=L[o+3];if(r<.002)continue;const cx=L[o],cy=L[o+1],cz=L[o+2],d=cx*x+cy*y+cz*z,q=r*r-cx*cx-cy*cy-cz*cz+d*d;if(q>0)best=Math.max(best,d+Math.sqrt(q));}return best;};
@@ -253,4 +254,3 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
 }
 // Moments that are heard: the hush, the silence before she rises, each stretch of the back, the choir, the halo.
 const MARKS=[['hush',.36],['shadow',1.8],['closed',5.6],['silence',10.78],['rise',11.15],['bone',11.95],['bone',12.3],['bone',12.78],['light',13.0],['prayer',14.02],['halo',14.1]];
-void 0;

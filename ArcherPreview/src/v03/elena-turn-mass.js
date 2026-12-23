@@ -175,11 +175,11 @@ export function createTurnMass(scene,{light=false}={}){
  body.material=make('v04-elena-turn-mass',false);
  // Seen from both sides: a skin that folds over itself never shows a hole.
  body.material.backFaceCulling=false;
- const meshes=[body];
+ const meshes=[body],materials=[body.material];
  if(!light){
   const line=body.clone('v04-elena-turn-mass-ink');line.material=make('v04-elena-turn-mass-ink',true);
   // Only the far side of the grown copy: the line round it.
-  line.material.backFaceCulling=true;line.material.cullBackFaces=false;meshes.push(line);
+  line.material.backFaceCulling=true;line.material.cullBackFaces=false;meshes.push(line);materials.push(line.material);
  }
  for(const mesh of meshes){mesh.isPickable=false;mesh.applyFog=false;mesh.alwaysSelectAsActiveMesh=true;mesh.setEnabled(false);}
  let shown=false,disposed=false;
@@ -195,7 +195,7 @@ export function createTurnMass(scene,{light=false}={}){
   depth(x,y,z){const dx=x-core[0],dy=y-core[1],dz=z-core[2],n=Math.hypot(dx,dy,dz);if(n<1e-4)return skinReach(lobes,core[3],0,1,0);return skinReach(lobes,core[3],dx/n,dy/n,dz/n)-n;},
   clear(){lobes.fill(0);holes.fill(0);state.fill(0);core[0]=core[1]=core[2]=0;core[3]=MASS_BLEND;glow[0]=glow[1]=1;glow[2]=glow[3]=0;},
   prepare(){return Promise.all(meshes.map(mesh=>mesh.material.forceCompilationAsync(mesh))).catch(()=>{});},
-  dispose(){if(disposed)return;disposed=true;shown=false;const line=meshes[1];line?.material.dispose(false,false);line?.dispose(false,false);body.material.dispose(false,false);body.dispose(false,false);meshes.length=0;},
+  dispose(){if(disposed)return;disposed=true;shown=false;for(const material of materials)material.dispose(false,false);for(let i=meshes.length-1;i>=0;i--)meshes[i].dispose(false,false);meshes.length=0;},
  };
 }
 

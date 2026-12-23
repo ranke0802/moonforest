@@ -7,6 +7,7 @@ import {NullEngine,Scene,TransformNode} from '@babylonjs/core';
 import {ElenaBrain,ELENA_SPELLS,MOURNING_SPELLS,ELENA_SIZE,MOURNING_SIZE} from '../src/elena-spec.js';
 import {createElenaFight,ELENA_FIGHT} from '../src/v03/elena-fight.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
+import {TURN_CUT,turnSeconds} from '../src/v03/elena-turn-cut.js';
 import * as chapter1 from '../src/v03/data/chapter1.js';
 
 test('0.3 phase one: each spell once in order, then a shuffled bag with no repeat; quicker from half health',()=>{
@@ -50,7 +51,7 @@ function rig(){
  const player={position:{x:29,y:0,z:-20}};
  const frame=(dt=.1,map='witch-cave',s=step)=>fight.update(dt,{mapId:map,step:s,player});
  const tick=async(n,dt=.1)=>{for(let i=0;i<n;i++){frame(dt);for(let k=0;k<4;k++)await Promise.resolve();}};
- return {document,foe,battle,camera,suspended,said,stages,played,fight,step,frame,tick,scene,engine,calls,hidden,ended,close:()=>{closeTalk?.();closeTalk=null;},setIntro:v=>{intro=v;}};
+ return {document,player,foe,battle,camera,suspended,said,stages,played,fight,step,frame,tick,scene,engine,calls,hidden,ended,close:()=>{closeTalk?.();closeTalk=null;},setIntro:v=>{intro=v;}};
 }
 
 test('M08 data: the talk at her altar, two objectives, five-language lines',()=>{
@@ -76,22 +77,24 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  // She falls (2026-11-30): letterbox, arms out of her, a red pulse, then a white flash when the swap is asked for.
  saint.brain.hp=0;r.frame();
  assert.equal(r.fight.cutActive,true);assert.deepEqual(r.suspended,[true]);assert.ok(r.battle.combat.invulnerable>0);assert.ok(r.fight.cameraFocus);
- assert.equal(saint.transformDelay,ELENA_FIGHT.turn.flash,'the swap waits for the arms');assert.ok($('.v03-cine').classList.contains('is-bars'),'letterbox');
- for(let i=0;i<12;i++)r.frame();
- // 2026-12-02 (user): only her own limbs ever grow; the pale stand-in sticks are not made at all.
- assert.equal(r.scene.getMeshByName('v03-elena-arms'),null,'no stand-in arms');assert.equal(r.scene.getMeshByName('v03-elena-hands'),null);assert.ok(r.scene.meshes.some(m=>m.name.startsWith('v03-elena-limbs-')),'her limbs are made for the visit');assert.ok($('.v03-cine-flash').classList.contains('is-shown'),'the red pulse');
- assert.ok(r.camera.radius<6,'close on her');
- for(let i=0;i<Math.ceil((ELENA_FIGHT.turn.flash-1.2)/.1)+1;i++)r.frame();
- assert.equal($('.v03-cine-flash').style.getPropertyValue('--v03-flash'),'#d9cfe6','the pale flash over the swap');
+ assert.ok($('.v03-cine').classList.contains('is-bars'),'letterbox');assert.ok($('.v03-ending-skip'),'it can be skipped like her fall');
+ // 2026-12-24 (user: the finished witch popped out): flesh closes over the kneeling saint; the witch is asked for under it.
+ const enabledMass=()=>r.scene.getMeshByName('v04-elena-turn-mass').isEnabled();let asked=0;saint.onTransform=()=>{asked++;};
+ for(let i=0;i<Math.round((ELENA_FIGHT.turn.lead+TURN_CUT.swell)/.1)-2;i++)r.frame();
+ assert.equal(saint.actor.position.x,29);assert.equal(typeof saint.storyHold,'function','on her knees');assert.equal(enabledMass(),false,'the hush: nothing yet');assert.equal(asked,0);
+ for(let i=0;i<12;i++)r.frame();assert.equal(enabledMass(),true,'it swells');assert.equal(asked,0,'nobody is swapped while she can be seen');
+ while(!asked&&r.fight.parts().cut.seconds<9)r.frame();assert.equal(asked,1);const b0=r.fight.parts().fx.show.beat;assert.ok(b0>=TURN_CUT.swap&&b0<TURN_CUT.swap+.2);
+ assert.notEqual($('.v03-cine-flash').style.getPropertyValue('--v03-flash'),'#d9cfe6','no pale flash');
+ // She is late: the clock waits inside the flesh, it does not run on without her.
+ for(let i=0;i<20;i++)r.frame();assert.ok(r.fight.parts().fx.show.beat<TURN_CUT.gate);assert.equal(asked,1,'asked once');
  assert.equal(r.document.querySelector('.v03-turn-veil'),null,'no dark veil while the witch comes in time');
  // The witch stands (BossBattle swapped them): held in her prayer until the cut ends.
  const witch=r.foe(2,1800);r.battle.encounters.splice(0,1,witch);r.battle.residentPhase=2;
  r.frame();assert.equal(typeof witch.storyHold,'function');witch.storyHold(.1);assert.deepEqual(witch.animator.clips,['idle']);
- // 2026-12-22 (user): the eyes open on her hand on the floor and climb to her face; her words, her title and the
- // whole of her come after it.
- const climb=ELENA_FIGHT.climb,up=climb.face+climb.look;r.frame();assert.ok(r.camera.radius<=climb.near[0]+1e-6,'close on her hand');const low=r.fight.cameraFocus.y;
- for(let i=0;i<Math.ceil(climb.face/.1);i++)r.frame();assert.ok(r.fight.cameraFocus.y>low+2,'up to her face');assert.equal(r.said.some(row=>row[0]==='elena-turn:0'),false,'quiet on the way up');
- for(let i=0;i<Math.ceil((climb.look+ELENA_FIGHT.turn.line)/.1)+1;i++)r.frame();assert.deepEqual(r.said.at(-1),['elena-turn:0',4.5]);
+ const show=()=>r.fight.parts().fx.show;while(show().beat<TURN_CUT.rise+.3)r.frame();const low=r.fight.cameraFocus.y;
+ while(show().beat<TURN_CUT.pray-.2)r.frame();assert.ok(r.fight.cameraFocus.y>low+2,'from the floor up to her face');assert.equal(r.said.some(row=>row[0]==='elena-turn:0'),false,'quiet until the prayer is over');
+ while(show().beat<TURN_CUT.end-.1)r.frame();assert.equal(enabledMass(),false,'the flesh has gone back to shadow');
+ for(let i=0;i<Math.ceil(ELENA_FIGHT.turn.line/.1)+3;i++)r.frame();assert.deepEqual(r.said.at(-1),['elena-turn:0',4.5]);
  for(let i=0;i<14;i++)r.frame();
  assert.ok(r.camera.radius>6,'pulled back to her whole height, past the default zoom limit (Astra 0023)');assert.ok(r.camera.upperRadiusLimit>6);
  assert.ok(!$('.v03-cine-title').hidden&&/cine\.witch/.test($('.v03-cine-title').textContent),'her title');
@@ -102,7 +105,8 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  assert.equal(r.fight.stage,2);assert.equal(r.fight.stepText(r.step),r.step.fight[1]);assert.equal(r.fight.retryPhase(),2,'a restart brings the witch back');
  // Her fall (Vivian's intervention): the saint again where the witch fell, the talk, the rift tearing open
  // and Vivian stepping out of it, the shroud carried out, everything drawn into the rift; then handed back.
- witch.actor.position={x:31,y:0,z:-24};witch.brain.hp=0;await r.tick(1);
+ // (The turn stood the hero out of its shots.)
+ r.player.position.x=29;r.player.position.z=-20;witch.actor.position={x:31,y:0,z:-24};witch.brain.hp=0;await r.tick(1);
  assert.equal(r.fight.cutActive,true);assert.deepEqual(r.suspended.slice(2),[true]);
  assert.equal(r.fight.holdsDefeat(r.step),true,'M08 waits for her fall to play');
  // 2026-11-30: her whole collapse and a while on her before the veil (ELENA_FIGHT.ending; was 2.2 s).
@@ -175,7 +179,7 @@ test('the cut pieces live for the cave visit and leave nothing behind',async()=>
 
 test('the cut ends at its cap when the witch never comes; nothing outside M08 or the cave',()=>{
  const r=rig(),saint=r.foe(1,1200);r.battle.encounters.push(saint);r.setIntro(true);r.frame();
- saint.brain.hp=0;r.frame();assert.equal(r.fight.cutActive,true);for(let i=0;i<Math.ceil(ELENA_FIGHT.turn.cap/.1)+10&&r.fight.cutActive;i++)r.frame();
+ saint.brain.hp=0;r.frame();assert.equal(r.fight.cutActive,true);for(let i=0;i<Math.ceil((ELENA_FIGHT.turn.cap+turnSeconds())/.1)+10&&r.fight.cutActive;i++)r.frame();
  assert.equal(r.fight.cutActive,false);assert.deepEqual(r.suspended,[true,false]);assert.equal(r.camera.radius,6);
  const other=rig(),s2=other.foe(1,1200);other.battle.encounters.push(s2);
  other.frame(.1,'witch-cave',{id:'report',type:'talk'});assert.equal(s2.brain.v03Phases,undefined,'not her fight step');
@@ -202,10 +206,10 @@ test('the witch title sees her from her front with room for all of her, independ
   const r=rig(),saint=r.foe(1,1200);r.camera.alpha=start;r.camera.upperBetaLimit=1.45;
   try{
    r.battle.encounters.push(saint);r.setIntro(true);r.frame();saint.brain.hp=0;r.frame();
-   for(let i=0;i<Math.ceil(ELENA_FIGHT.turn.flash/.1)+2;i++)r.frame();
+   while(r.fight.parts().fx.show.beat<TURN_CUT.swap)r.frame();
    const witch=r.foe(2,1800);witch.actor.rotation={y:yaw};r.battle.encounters.splice(0,1,witch);r.battle.residentPhase=2;
-   for(let i=0;i<Math.ceil((ELENA_FIGHT.climb.face+ELENA_FIGHT.climb.look)/.1)+2;i++)r.frame();// up her body first (climb)
-   for(let i=0;i<44;i++){
+   while(r.fight.parts().cut.after<2)r.frame();// the crawl, the rise, the prayer; then the camera has come round to her front
+   for(let i=0;i<24;i++){
     r.frame();const {alpha,beta,radius}=r.camera,side=Math.atan2(Math.sin(Math.PI/2-yaw-alpha),Math.cos(Math.PI/2-yaw-alpha));
     assert.ok(Math.abs(side)<1e-6,'her front: '+side);assert.equal(beta,ELENA_FIGHT.turn.frontBeta);
     // Her standing size (no hurt capsules in this rig) fits the letterboxed view at this distance.

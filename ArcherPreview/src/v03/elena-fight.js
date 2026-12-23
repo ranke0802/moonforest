@@ -377,7 +377,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    const b=turnBeat(cut.seconds,cut.short);
    // The flesh has closed over her: the saint goes and the witch comes inside it (EncounterElena.updateDeath, which a held foe
    // does not run).
-   if(!cut.asked&&first&&b>=C.swap){cut.asked=true;first.transformRequested=true;first.onTransform?.(first);}
+   if(!cut.asked&&first&&(b>=C.swap||cut.skipped)){cut.asked=true;first.transformRequested=true;first.onTransform?.(first);}
    show?.update(b,turn.t,dt,told);
    const at=cut.at,level=show?.night(b)??0;setMourningNight(witch&&b<C.end+1?(b<C.crawl?1:.93*level+.0001):0,at.y+(b<12.2?.55:.55+4.6*(1-level)),at.y+(b<12.2?1.75:2.1+4.6*(1-level)));
    frame().shade(cut.skipped?1:shadeOf(b));

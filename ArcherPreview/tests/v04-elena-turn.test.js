@@ -1,0 +1,102 @@
+// Elena's turn (0.4, user 2026-12-24): the witch's own body crawls out of the flesh. Run with both real models, the real
+// BossBattle and the real cut on a stepped clock: what must never be seen is measured, not looked at.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ArcRotateCamera,Vector3} from '@babylonjs/core';
+import {parseHTML} from 'linkedom';
+import {elenaFixture} from './helpers/elena-fixture.js';
+import {createElenaFight,ELENA_FIGHT} from '../src/v03/elena-fight.js';
+import {TURN_CUT,TURN_SHOTS,createTurnShow,turnBeat,turnSeconds} from '../src/v03/elena-turn-cut.js';
+import {createTurnMass,createTurnVeil,MASS_LOBES,skinReach} from '../src/v03/elena-turn-mass.js';
+import {createTurnRig,RIG_LIMBS} from '../src/v03/elena-turn-rig.js';
+import {ELENA_TURN_SOUNDS_ON,TURN_SFX,TURN_SOUNDS,ELENA_2P_SFX} from '../src/v03/elena-sfx.js';
+import * as chapter1 from '../src/v03/data/chapter1.js';
+
+const step=chapter1.QUESTS.find(q=>q.id==='M08').steps[0];
+async function stage(t,{seen=false,reduced=false}={}){
+ const f=await elenaFixture(t),{battle,player,world,scene}=f;player.position.set(29,6,-22);
+ const camera=world.camera=new ArcRotateCamera('turn',1,1.2,6,new Vector3(29,7,-25),scene);scene.activeCamera=camera;
+ const {document}=parseHTML('<html><body></body></html>'),sounds=[],marked=[];
+ await battle.activateResident(player);await battle.preloadMourning();
+ const api={battle,world,input:{setSuspended(){}},playSound:key=>sounds.push(key)};
+ const fight=createElenaFight({api,doc:document,line:(id,i)=>id+i,say(){},ground:(x,z)=>world.terrain.heightAt(x,z),introduced:()=>true,turnSeen:()=>seen,onTurnSeen:()=>marked.push(1),reduced:()=>reduced,makeVivian:()=>({root:null,place(){},dispose(){},settled:Promise.resolve()})});
+ fight.prepare('witch-cave');t.after(()=>fight.dispose());
+ const tick=async(dt=1/30)=>{fight.update(dt,{mapId:'witch-cave',step,player});battle.update(dt,player);scene._animate(0);for(let i=0;i<40;i++)await Promise.resolve();};
+ await tick();const saint=battle.encounters[0];return {...f,document,camera,fight,tick,saint,sounds,marked,parts:()=>fight.parts(),witch:()=>battle.mourningPool[0]};
+}
+// The witch's skin in the world now: [x,y,z, joint] of every nth corner.
+function skinOf(witch,every=5){
+ const mesh=witch.asset.meshes.find(m=>m.skeleton&&m.getTotalVertices()>30000);mesh.skeleton.prepare(true);
+ const P=mesh.getPositionData(true,true),W=mesh.computeWorldMatrix(true).m,J=mesh.getVerticesData('matricesIndices'),B=mesh.skeleton.bones,out=[];
+ for(let i=0;i<P.length/3;i+=every){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];out.push([x*W[0]+y*W[4]+z*W[8]+W[12],x*W[1]+y*W[5]+z*W[9]+W[13],x*W[2]+y*W[6]+z*W[10]+W[14],B[J[i*4]].name]);}
+ return out;
+}
+const pose=witch=>witch.asset.transformNodes.map(n=>[n.name,n.position.asArray(),n.rotationQuaternion?.asArray()??n.rotation.asArray(),n.scaling.asArray()]);
+
+test('the clock: long and short run the same beats, forward only, in the order of the story',()=>{
+ const C=TURN_CUT;assert.ok(turnSeconds()>=13&&turnSeconds()<=17,'13 to 17 s');assert.ok(turnSeconds(true)<=5.5,'about 5 s for who has seen it');
+ for(const short of [false,true]){let last=-1;for(let s=0;s<=turnSeconds(short)+1;s+=1/60){const b=turnBeat(s,short);assert.ok(b>=last);last=b;}assert.ok(Math.abs(turnBeat(turnSeconds(short),short)-C.end)<1e-9);}
+ assert.ok(C.swell<C.swap&&C.swap<C.gate&&C.gate<=C.crawl&&C.crawl<C.rise&&C.rise<C.pray&&C.pray<C.end);
+ for(const l of C.limbs)assert.ok(l.press<l.split&&l.split<l.land&&l.land<C.rise&&l.press>=C.crawl);
+ assert.equal(C.limbs.length,RIG_LIMBS.length);let from=-1;for(const s of Object.values(TURN_SHOTS)){assert.ok(s.from>from);from=s.from;}
+});
+
+test('the skin on the CPU: one ball is a ball; a bulge stands out only on its own side',()=>{
+ const lobes=new Float32Array(MASS_LOBES*4);lobes[3]=1;
+ for(const [x,y,z] of [[1,0,0],[0,1,0],[0,0,-1]])assert.ok(Math.abs(skinReach(lobes,.0001,x,y,z)-1)<1e-3);
+ lobes.set([1,0,0,.3],24);assert.ok(skinReach(lobes,.1,1,0,0)>1.25);assert.ok(Math.abs(skinReach(lobes,.1,-1,0,0)-1)<.02);
+});
+
+test('the whole cut with the real witch: nothing pops, hands keep the floor, the fight gets her as her idle has her',async t=>{
+ const s=await stage(t),C=TURN_CUT;s.saint.brain.hp=0;
+ let first=null,seen=null,cutShot=null;const still=new Map(),floorLow=[];
+ for(let i=0;i<900;i++){
+  await s.tick();const {cut,fx}=s.parts();if(!cut.active)break;const w=s.witch(),b=fx.show.beat;
+  if(w?.active&&cut.held===w){
+   first??=b;
+   // While she has not begun to rise, what is out of the flesh is limbs and the edge of her skirts, never her face or chest.
+   if(b>C.gate&&b<C.rise&&i%9===0){let out=0,n=0;for(const [x,y,z,j] of skinOf(w))if(/Head|Neck|Chest/.test(j)&&!/Hair/.test(j)){n++;if(fx.mass.depth(x,y,z)<-.05)out++;}assert.ok(out/n<.04,`her face and chest are inside at ${b.toFixed(2)}: ${out}/${n}`);}
+   // Under the black between the swallowing and the crawl she must be hidden but for a little cloth.
+   if(b>6.05&&b<6.4&&!seen){let out=0,n=0;for(const [x,y,z] of skinOf(w)){n++;if(fx.mass.depth(x,y,z)<-.10)out++;}seen=out/n;}
+   // A planted hand does not slide or lift while the body works over it.
+   for(let k=0;k<4;k++){const l=fx.rig.limbs[k],c=C.limbs[k];if(b>c.land+1.4&&b<C.rise+2){const p=l.wrist.asArray(),q=still.get(k);if(q)assert.ok(Math.hypot(p[0]-q[0],p[2]-q[2])<.05,`${l.spec.name} slides at ${b.toFixed(2)}`);still.set(k,p);}}
+   if(i%15===0&&b>C.gate){let low=9;for(const [x,y,z,j] of skinOf(w,9))if(/Hand|Foot/.test(j))low=Math.min(low,y-s.world.terrain.heightAt(x,z));floorLow.push([b,low]);}
+  }
+  // The camera is where the shot wants it: no rock in the way at her place.
+  if(cut.staged&&b<C.end){cutShot=fx.show.view.shot;assert.ok(s.camera.radius>=fx.show.view.radius*.97,`${cutShot} is free of rock: ${s.camera.radius.toFixed(2)}/${fx.show.view.radius.toFixed(2)}`);}
+ }
+ assert.ok(first!==null&&first<C.gate,'she is brought in while the flesh covers the place: '+first);assert.ok(seen<.06,'hidden: '+seen);
+ for(const [b,low] of floorLow)assert.ok(low>-.05,`no finger under the floor at ${b.toFixed(2)}: ${low.toFixed(3)}`);
+ assert.equal(s.fight.stage,2);assert.equal(s.marked.length,1);assert.equal(s.witch().storyHold,null);
+ for(const slot of ['turnHeart','turnHeave','turnTear','turnSlap','turnBone','turnRise','turnPrayer'])assert.ok(s.sounds.includes(ELENA_2P_SFX[slot][0].key),slot);
+ // Put back exactly: the same joints as an idle sampled at the same moment on her own animator.
+ const w=s.witch(),was=pose(w);w.animator.sample(0);const now=pose(w);let worst=0;
+ for(let i=0;i<was.length;i++)for(let k=1;k<4;k++)for(let c=0;c<was[i][k].length;c++)worst=Math.max(worst,Math.abs(was[i][k][c]-now[i][k][c]));
+ assert.ok(worst<1e-6,'restored: '+worst);
+});
+
+test('the short version for who has seen it, and the skip',async t=>{
+ const s=await stage(t,{seen:true});s.saint.brain.hp=0;let n=0;while(!s.parts().cut.domainFired&&n<400){await s.tick();n++;}
+ assert.ok(n/30<6,'to the domain in '+(n/30).toFixed(1)+' s');assert.equal(s.parts().cut.held,s.witch());s.fight.reset();
+ // Skipped before she is in: the veil holds until she stands there, then the fight.
+ const q=await stage(t);q.saint.brain.hp=0;for(let i=0;i<30;i++)await q.tick();const button=q.document.querySelector('.v03-ending-skip');assert.ok(button);button.click();
+ assert.equal(q.fight.cutActive,true);assert.ok(q.document.querySelector('.v03-turn-veil').classList.contains('is-on'));
+ for(let i=0;i<30&&q.fight.cutActive;i++)await q.tick();
+ assert.equal(q.fight.cutActive,false);assert.equal(q.fight.stage,2);assert.equal(q.witch().active,true);assert.equal(q.saint.actor.isEnabled(),false);assert.equal(q.document.querySelector('.v03-turn-veil'),null);assert.equal(q.document.querySelector('.v03-ending-skip'),null);
+});
+
+test('made and let go four times: nothing stays',async t=>{
+ const {scene}=await elenaFixture(t),count=()=>[scene.meshes.length,scene.materials.length,scene.geometries.length,scene.textures.length,scene.transformNodes.length].join('/');
+ createTurnMass(scene).dispose();const before=count();
+ for(let i=0;i<4;i++){
+  const mass=createTurnMass(scene,{light:i%2===1}),veil=createTurnVeil(scene),show=createTurnShow({mass,veil,rig:createTurnRig()});show.at(0,0,0,0);
+  for(let b=0;b<16;b+=.1)show.update(b,b,.1);const triangles=mass.meshes[0].getTotalIndices()/3;assert.ok(triangles<=6000,'triangles '+triangles);assert.ok(mass.meshes.length+1<=3,'at most three draws');
+  show.reset();mass.dispose();veil.dispose();assert.equal(count(),before);
+ }
+});
+
+test('the generated sounds are there and not connected',()=>{
+ assert.equal(ELENA_TURN_SOUNDS_ON,false,'the user has not heard them yet');
+ for(const slot in TURN_SFX){assert.ok(ELENA_2P_SFX[slot],slot);for(const layer of TURN_SFX[slot])assert.ok(TURN_SOUNDS[layer.key],layer.key);}
+ assert.ok(ELENA_FIGHT.turn.lead<.5);
+});
