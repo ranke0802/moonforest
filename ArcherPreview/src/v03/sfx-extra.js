@@ -24,6 +24,11 @@ export const V03_SOUNDS=Object.freeze({
  // The palisade's bells (0.4, chapter 2). One stroke, all is well: made from sine partials by scripts. The alarm: approved 2026-12-23.
  v03_watch_bell:Object.freeze({url:new URL('./audio/sfx/watch-bell.mp3',import.meta.url).href,volume:.5,priority:3,cooldown:1}),
  v03_alarm_bell:Object.freeze({url:new URL('./audio/sfx/alarm-bell.mp3',import.meta.url).href,volume:.5,priority:3,cooldown:2}),
+ // The doors of the village's north gate (0.4, village-gate.js; ElevenLabs, 2026-12-24, variant A, not yet heard by the user): the creak while they
+ // move, the blow when they meet, and their opening after the fight.
+ v04_gate_creak:Object.freeze({url:new URL('./audio/sfx/gate-creak.mp3',import.meta.url).href,volume:.42,priority:3,cooldown:.6}),
+ v04_gate_slam:Object.freeze({url:new URL('./audio/sfx/gate-slam.mp3',import.meta.url).href,volume:.55,priority:3,cooldown:.4}),
+ v04_gate_open:Object.freeze({url:new URL('./audio/sfx/gate-open.mp3',import.meta.url).href,volume:.45,priority:3,cooldown:.6}),
  // 0.4 (approved 2026-12-23, "어두운 분위기 효과음 묶음"): Elena's light and what it turns into, the longsword, the warning of a coming blow,
  // and four moments of chapter 2. Loudness is set against the cue each one took the place of.
  v04_light_bolt:Object.freeze({url:new URL('./audio/sfx/light-bolt.mp3',import.meta.url).href,volume:0.32,priority:2,cooldown:0.08}),

@@ -1,6 +1,5 @@
 import {createWaveRaid} from './defense-waves.js';
 import {createVillageGate} from './village-gate.js';
-import {VILLAGE_GATE} from './village-works.js';
 
 const supported=new Set(['monster-forest','witch-cave','village']);
 const RETRIES=3,RETRY_SECONDS=5;
@@ -25,7 +24,7 @@ export function createChapterResidentVisits({world,battle,getPlayer,onDefeat,pla
     if(map===next)return preparing;
     leave();map=next;if(!again)failures=0;
     const token=generation;loading=true;
-    if(next==='village')gate=createVillageGate(world,{getPlayer,battle,raid:()=>raid,onSwing:open=>playSound?.('block',{position:{x:VILLAGE_GATE.x,y:0,z:VILLAGE_GATE.z},volume:.7,rate:open?.62:.54})});
+    if(next==='village')gate=createVillageGate(world,{getPlayer,battle,raid:()=>raid,sound:(cue,options)=>playSound?.(cue,options),told:()=>world.v03?.director?.active===true});
     const current=()=>!disposed&&generation===token&&world.mapId===next&&!world.scene.isDisposed;
     preparing=(async()=>{
       if(next==='village'){

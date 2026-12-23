@@ -52,13 +52,11 @@ test('bear respawn, fighting shelf and chest do not have a buried rock collider;
   assert.equal(settlementPlacements('great-plains',plains),plains03);
 });
 
-test('the 0.3 town omits the buried vista rock, keeping its terrain and every visible hill buttress',()=>{
+test('the town shows the lookout hill as the plains have it: without the four cliffs taken away there, with the others and its terrain',()=>{
   const copies=town.filter(p=>p.villagePlainsOutskirts&&p.sourcePlacementId?.startsWith('lookout-rock-'));
   assert.equal(copies.length,7);
-  const hidden=copies.find(p=>p.sourcePlacementId==='lookout-rock-5');
-  assert.equal(hidden.colliderRadius,0);
-  assert.ok(!town03.includes(hidden));
-  for(const visible of copies.filter(p=>p!==hidden))assert.ok(town03.includes(visible),visible.id);
+  const gone=copies.filter(p=>!town03.includes(p)).map(p=>p.sourcePlacementId).sort();
+  assert.deepEqual(gone,['lookout-rock-0','lookout-rock-1','lookout-rock-2','lookout-rock-5']);
   assert.ok(town03.includes(town.find(p=>p.asset==='village-plains-outskirts-ground')));
 });
 
