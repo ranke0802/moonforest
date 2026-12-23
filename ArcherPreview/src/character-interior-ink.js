@@ -176,7 +176,11 @@ export function registerNpcInteriorInk(mesh,{root,look,height=1.85,baseScale=1}=
 export const INTERIOR_INK_KEY='moonforest-interior-ink-v2';
 // v2 (2026-11-18): one switch for all interior lines, off by default.
 let interiorInkEnabled=false;
-export function setInteriorInkEnabled(value){interiorInkEnabled=!!value;if(!interiorInkEnabled)for(const owner of managers)owner.releaseResources?.();}
+const followers=new Set();
+export const interiorInkOn=()=>interiorInkEnabled;
+// fn(on) at every change of the switch → stops following.
+export function followInteriorInk(fn){followers.add(fn);return ()=>followers.delete(fn);}
+export function setInteriorInkEnabled(value){const before=interiorInkEnabled;interiorInkEnabled=!!value;if(before!==interiorInkEnabled)for(const fn of [...followers])fn(interiorInkEnabled);if(!interiorInkEnabled)for(const owner of managers)owner.releaseResources?.();}
 // key: 0.3 reads its own (v3), so the off default also reaches devices that had saved it on (user, 2026-11-22).
 export function setupInteriorInkSettings({host,storage,onChange=()=>{},onToggle=()=>{},key=INTERIOR_INK_KEY}){
  const doc=host.ownerDocument,label=doc.createElement('label'),input=doc.createElement('input'),note=doc.createElement('small');

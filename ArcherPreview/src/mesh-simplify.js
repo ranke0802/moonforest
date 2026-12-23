@@ -1,5 +1,6 @@
-import {Geometry,SubMesh,VertexBuffer} from '@babylonjs/core';
+import {Geometry,Mesh,SubMesh,VertexBuffer} from '@babylonjs/core';
 import {MeshoptSimplifier} from 'meshoptimizer/simplifier';
+import {simplifierCoreReady,simplifyShape} from './mesh-simplify-core.js';
 
 // Index-only simplification (meshoptimizer). Vertices, skin weights, UVs and
 // normals stay exactly as authored; only fewer triangles reference them, so
@@ -29,6 +30,40 @@ export function simplifyOwnMesh(mesh,options){
  const before=mesh.getTotalIndices();mesh.setIndices(reduced,mesh.getTotalVertices());
  mesh.metadata={...mesh.metadata,simplifiedTriangles:[before/3,reduced.length/3]};return true;
 }
+// Fewer triangles for a drawn mesh, worked out beside the game (mesh-simplify-worker.js): one body of 50,000 triangles takes a
+// phone some tenths of a second, and nothing has to wait for it. wants: [{error, painted}] → [Uint32Array | null].
+// Without workers (tests) it is worked out here. The worker lives as long as something is asked of it.
+let worker=null,asked=0;const waiting=new Map();
+function endWorker(error){const rest=[...waiting.values()];waiting.clear();worker?.terminate();worker=null;for(const one of rest)one.reject(error);}
+export async function fewerTriangles(positions,normals,uvs,indices,wants){
+ const shape={positions:Float32Array.from(positions),normals:normals?Float32Array.from(normals):null,uvs:uvs?Float32Array.from(uvs):null,indices:Uint32Array.from(indices)};
+ if(typeof Worker!=='function'){await simplifierCoreReady();return wants.map(want=>simplifyShape(shape,want));}
+ if(!worker){worker=new Worker(new URL('./mesh-simplify-worker.js',import.meta.url),{type:'module'});
+  worker.onmessage=({data})=>{const one=waiting.get(data.id);waiting.delete(data.id);if(!waiting.size){worker?.terminate();worker=null;}if(data.error)one?.reject(new Error(data.error));else one?.resolve(data.lists);};
+  worker.onerror=event=>{event.preventDefault?.();endWorker(new Error(event.message||'mesh simplify worker'));};}
+ const id=++asked;return new Promise((resolve,reject)=>{waiting.set(id,{resolve,reject});worker.postMessage({id,shape,wants},[shape.positions.buffer,shape.indices.buffer,...(shape.normals?[shape.normals.buffer]:[]),...(shape.uvs?[shape.uvs.buffer]:[])]);});
+}
+// The same (non-owned) vertex buffers under another index list: no vertex data is copied.
+function indexGeometry(name,geometry,indices){
+ const scene=geometry.getScene(),engine=scene.getEngine(),own=new Geometry(name,scene),total=geometry.getTotalVertices();
+ for(const kind of geometry.getVerticesDataKinds()){
+  const vb=geometry.getVertexBuffer(kind),buffer=vb?._buffer;if(!buffer)return own.dispose(),null;
+  own.setVerticesBuffer(new VertexBuffer(engine,buffer,kind,false,undefined,vb.byteStride,vb.getIsInstanced(),vb.byteOffset,vb.getSize(),vb.type,vb.normalized,true,vb.getInstanceDivisor(),false),total);
+ }
+ own.setIndices(indices,total);return own;
+}
+// A mesh drawn in the place of `source` with fewer triangles: same skin, material and flags. The caller makes it a level of
+// the source (addLODLevel) or sets its master (a shadow's stand-in): from the master it has its place, and with one it is
+// never drawn on its own. The caller disposes it before the source.
+export function lighterMesh(source,name,indices){
+ if(!source.geometry||source.subMeshes?.length!==1||source.morphTargetManager)return null;
+ const own=indexGeometry(name+' / indices',source.geometry,indices);if(!own)return null;
+ const mesh=new Mesh(name,source.getScene());own.applyToMesh(mesh);
+ mesh.material=source.material;mesh.metadata=source.metadata;mesh.skeleton=source.skeleton;mesh.numBoneInfluencers=source.numBoneInfluencers;mesh.computeBonesUsingShaders=source.computeBonesUsingShaders;
+ mesh.updatePoseMatrix(source.getPoseMatrix());mesh.renderingGroupId=source.renderingGroupId;mesh.alphaIndex=source.alphaIndex;mesh.layerMask=source.layerMask;mesh.receiveShadows=source.receiveShadows;
+ mesh.sideOrientation=source.sideOrientation;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=source.alwaysSelectAsActiveMesh;
+ mesh.releaseSubMeshes();new SubMesh(0,0,source.getTotalVertices(),0,indices.length,mesh);return mesh;
+}
 // A runtime outline shell shares its body's vertex buffers. It gets its own
 // index buffer over the same (non-owned) vertex buffers, so the body keeps
 // every triangle and no vertex data is copied. One reduction per body geometry.
@@ -39,12 +74,8 @@ export function simplifySharedShell(shell,options){
  let reduced=reductions.get(geometry);
  if(reduced===undefined){reduced=simplifyIndices(geometry.getVerticesData(VertexBuffer.PositionKind),geometry.getIndices(),options);reductions.set(geometry,reduced);}
  if(!reduced)return false;
- const scene=shell.getScene(),engine=scene.getEngine(),own=new Geometry(shell.name+' / ink indices',scene),total=geometry.getTotalVertices();
- for(const kind of geometry.getVerticesDataKinds()){
-  const vb=geometry.getVertexBuffer(kind),buffer=vb?._buffer;if(!buffer)return own.dispose(),false;
-  own.setVerticesBuffer(new VertexBuffer(engine,buffer,kind,false,undefined,vb.byteStride,vb.getIsInstanced(),vb.byteOffset,vb.getSize(),vb.type,vb.normalized,true,vb.getInstanceDivisor(),false),total);
- }
- own.setIndices(reduced,total);
+ const own=indexGeometry(shell.name+' / ink indices',geometry,reduced);if(!own)return false;
+ const total=geometry.getTotalVertices();
  const bounds=shell.getBoundingInfo(),min=bounds.minimum.clone(),max=bounds.maximum.clone();
  geometry.releaseForMesh(shell,false);own.applyToMesh(shell);
  shell.releaseSubMeshes();new SubMesh(0,0,total,0,reduced.length,shell);

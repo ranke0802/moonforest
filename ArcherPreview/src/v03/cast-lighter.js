@@ -1,0 +1,62 @@
+// What a story body (cast-direct.js) costs to draw where nobody can tell the difference (0.4, 2026-12-23).
+// Each of the two of chapter 2 is some 40,000 to 50,000 triangles, drawn three times: the body, its ink hull, its shadow;
+// the villagers at the far end of the village are 14,000 to 19,000 each.
+// Nothing here depends on the model files: the copies are made from whatever was loaded.
+//  - Out of the camera's sight a body and its hull are not drawn. (The skin's own bounds are those of the bind pose, so the
+//    models were marked "always draw"; a sphere round the whole figure, wide enough for a fall or a leap, decides now.)
+//  - Phones and PCs without a GPU: the shadow pass takes a copy with an error of SHADOW metres, a sixth of one texel of
+//    their shadow map (56 m over 1024), and from FAR metres on body and hull take a copy whose surface, paint and
+//    normals slide by PAINT metres at most: under half a pixel there on a phone's picture (780 lines). From DISTANT metres on
+//    the same with COARSE: the villagers at the other end of the village are 30 pixels tall.
+// The copies are index lists over the model's own vertex buffers. ?castlod=0 turns them off.
+import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
+import {followInteriorInk,interiorInkOn} from '../character-interior-ink.js';
+import {isRuntimeOutline} from '../character-outlines.js';
+import {fewerTriangles,lighterMesh} from '../mesh-simplify.js';
+
+export const CAST_LIGHTER=Object.freeze({far:7,paint:.003,distant:26,coarse:.012,shadow:.010,smallest:6000,middle:.52,reach:1.45});
+const wanted=()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('castlod')!=='0';}catch{return true;}};
+// Where a finer copy is a loss: touch screens and PCs whose shadow map is the small one (world.js lowShadow).
+export const castLighterFor=world=>!!world?.gameplayV03&&!!(world.touchDevice||world.lighting?.lowShadow)&&wanted();
+
+// The whole figure as one sphere round its middle. root: the node it stands on; height: its size in metres.
+export function cullBody(meshes,root,height){
+ let x=0,y=0,z=0,r=0;
+ const seen=function(planes){
+  root.computeWorldMatrix();const at=root.getAbsolutePosition();x=at.x;y=at.y+height*CAST_LIGHTER.middle;z=at.z;r=height*CAST_LIGHTER.reach;
+  for(let i=0;i<planes.length;i++){const plane=planes[i],n=plane.normal;if(n._x*x+n._y*y+n._z*z+plane.d<-r)return false;}
+  return true;
+ };
+ for(const mesh of meshes)if(mesh.getTotalVertices?.()){mesh.alwaysSelectAsActiveMesh=false;mesh.isInFrustum=seen;}
+}
+// The lists already worked out in this session, by the model's address (a model of the cast is loaded anew on every map).
+const known=new Map();
+// record: what cast-direct.js add() gave, or a villager's (npc-world.js); height: the figure's size in metres; key: names the
+// model; cull: whether its culling is ours. Nothing waits for the copies: they take their places when they are there
+// (settled, for tests). dispose(): before the model itself goes.
+export function lightenCast(world,record,height,{key=null,cull=true}={}){
+ const model=record.encounter.asset,made=[],inked=[];let gone=false;
+ // The interior lines are found in a pass of its own from the model itself: a copy in the picture would not lie on it. While
+ // that switch is on (it is off unless the player turns it on) such a model stays whole at every distance.
+ const whole=on=>{for(const [drawn,level,from] of inked){level.distanceOrScreenCoverage=on?1e9:from;drawn._sortLODLevels();}},unfollow=followInteriorInk(whole);
+ if(cull)cullBody(model.meshes,record.encounter.actor,height);
+ async function copies(){
+  const bodies=model.meshes.filter(mesh=>mesh.getTotalVertices?.()&&mesh.geometry&&mesh.subMeshes?.length===1&&!mesh.morphTargetManager&&!isRuntimeOutline(mesh)),places=new Map();
+  // Some rigs are bound in centimetres: the size of their unit is read from the model's own height.
+  let low=Infinity,high=-Infinity;for(const mesh of bodies){const p=mesh.getVerticesData(VertexBuffer.PositionKind);places.set(mesh,p);for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
+  const metre=(high-low)/height;if(!(metre>0))return;
+  for(const [index,mesh] of bodies.entries()){
+   const triangles=mesh.getTotalIndices()/3;if(triangles<CAST_LIGHTER.smallest)continue;
+   const name=key&&`${key}#${index}#${triangles}`;let lists=known.get(name);
+   if(!lists){lists=await fewerTriangles(places.get(mesh),mesh.getVerticesData(VertexBuffer.NormalKind),mesh.getVerticesData(VertexBuffer.UVKind),mesh.getIndices(),[{error:CAST_LIGHTER.paint*metre,painted:true},{error:CAST_LIGHTER.coarse*metre,painted:true},{error:CAST_LIGHTER.shadow*metre}]);if(name)known.set(name,lists);}
+   if(gone||mesh.isDisposed())return;
+   const [far,distant,shadow]=lists;
+   for(const [list,from,word] of [[far,CAST_LIGHTER.far,'far'],[distant,CAST_LIGHTER.distant,'distant']])if(list)for(const drawn of [mesh,...mesh.getChildMeshes(true).filter(isRuntimeOutline)]){
+    const copy=lighterMesh(drawn,drawn.name+' / '+word,list);if(!copy)continue;drawn.addLODLevel(from,copy);made.push(copy);if(mesh.metadata?.npcLook?.interior)inked.push([drawn,drawn.getLODLevels().find(level=>level.mesh===copy),from]);}
+   if(inked.length&&interiorInkOn())whole(true);
+   const copy=shadow&&lighterMesh(mesh,mesh.name+' / shadow',shadow);if(copy){copy._masterMesh=mesh;(mesh.metadata??={}).shadowStandIn=copy;made.push(copy);}
+  }
+ }
+ const settled=castLighterFor(world)?copies().catch(error=>console.warn('[MoonForest 0.4] cast copies',error)):Promise.resolve();
+ return {settled,get made(){return made.length;},dispose(){gone=true;unfollow();inked.length=0;for(const mesh of made.splice(0))if(!mesh.isDisposed())mesh.dispose(true,false);}};
+}
