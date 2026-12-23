@@ -35,7 +35,7 @@ const known=new Map();
 // model; cull: whether its culling is ours. Nothing waits for the copies: they take their places when they are there
 // (settled, for tests). dispose(): before the model itself goes.
 export function lightenCast(world,record,height,{key=null,cull=true}={}){
- const model=record.encounter.asset,made=[],inked=[];let gone=false;
+ const model=record.encounter.asset,made=[],inked=[],levels=[],shades=[];let gone=false,entire=false;
  // The interior lines are found in a pass of its own from the model itself: a copy in the picture would not lie on it. While
  // that switch is on (it is off unless the player turns it on) such a model stays whole at every distance.
  const whole=on=>{for(const [drawn,level,from] of inked){level.distanceOrScreenCoverage=on?1e9:from;drawn._sortLODLevels();}},unfollow=followInteriorInk(whole);
@@ -55,11 +55,14 @@ export function lightenCast(world,record,height,{key=null,cull=true}={}){
    // told scene looks at a face from there through a long lens (user 2026-12-23: with a fifth of its triangles it was not her face any more).
    const face=/^(elena|joachim)-head/.test(mesh.material?.name??'');
    for(const [list,from,word] of [[face?null:far,CAST_LIGHTER.far,'far'],[distant,CAST_LIGHTER.distant,'distant']])if(list)for(const drawn of [mesh,...mesh.getChildMeshes(true).filter(isRuntimeOutline)]){
-    const copy=lighterMesh(drawn,drawn.name+' / '+word,list);if(!copy)continue;drawn.addLODLevel(from,copy);made.push(copy);if(mesh.metadata?.npcLook?.interior)inked.push([drawn,drawn.getLODLevels().find(level=>level.mesh===copy),from]);}
+    const copy=lighterMesh(drawn,drawn.name+' / '+word,list);if(!copy)continue;drawn.addLODLevel(entire?1e9:from,copy);made.push(copy);levels.push([drawn,drawn.getLODLevels().find(level=>level.mesh===copy),from]);if(mesh.metadata?.npcLook?.interior)inked.push([drawn,drawn.getLODLevels().find(level=>level.mesh===copy),from]);}
    if(inked.length&&interiorInkOn())whole(true);
-   const copy=shadow&&lighterMesh(mesh,mesh.name+' / shadow',shadow);if(copy){copy._masterMesh=mesh;(mesh.metadata??={}).shadowStandIn=copy;made.push(copy);}
+   const copy=shadow&&lighterMesh(mesh,mesh.name+' / shadow',shadow);if(copy){copy._masterMesh=mesh;(mesh.metadata??={}).shadowStandIn=entire?null:copy;made.push(copy);shades.push([mesh,copy]);}
   }
  }
  const settled=castLighterFor(world)?copies().catch(error=>console.warn('[MoonForest 0.4] cast copies',error)):Promise.resolve();
- return {settled,get made(){return made.length;},dispose(){gone=true;unfollow();inked.length=0;for(const mesh of made.splice(0))if(!mesh.isDisposed())mesh.dispose(true,false);}};
+ return {settled,get made(){return made.length;},
+  // on: the model itself at every distance. The copies are lists over the corners as they stand; cloth laid out another way (ride-cloth.js) would be cut across.
+  entire(on){if(on===entire)return;entire=on;for(const [drawn,level,from] of levels){level.distanceOrScreenCoverage=on?1e9:from;drawn._sortLODLevels();}for(const [mesh,copy] of shades)mesh.metadata.shadowStandIn=on?null:copy;},
+  dispose(){gone=true;unfollow();inked.length=levels.length=shades.length=0;for(const mesh of made.splice(0))if(!mesh.isDisposed())mesh.dispose(true,false);}};
 }

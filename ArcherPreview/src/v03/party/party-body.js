@@ -24,7 +24,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  let arm=null,tied=true;
  // Elena: how her skirt lies on the horse (ride-cloth.js).
  let ride=null;
- const astride=(seat,weight)=>{ride?.set(seat,weight);record.cloth?.skirt?.astride?.(ride?.weight??0);};
+ const astride=(seat,weight)=>{ride?.set(seat,weight);lighter?.entire?.((ride?.weight??0)>0);record.cloth?.skirt?.astride?.(ride?.weight??0);};
  const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}],mixed=[{clipId:'',time:0,weight:0},{clipId:'',time:0,weight:1}];
  const root=()=>record?.encounter.actor??null;
  let upright=null,kept=null;
@@ -41,7 +41,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   get clip(){return mode==='clip'?clip:null;},get clipTime(){return clipTime;},get mode(){return mode;},place,get yaw(){return yaw;},get height(){return height;},
   length,
   load(){
-   const sheet=id==='elena'?loadRideCloth():null;
+   const sheet=id==='apprentice-elena'?loadRideCloth():null;
    return job??=direct.add('party-'+id,{position:[0,-60,0]}).then(made=>{
     if(disposed){direct.remove();return null;}
     const lighten=bare=>{lighter=lightenCast(world,made,height,{key:bare?id+'-bare':id});};lighten(false);

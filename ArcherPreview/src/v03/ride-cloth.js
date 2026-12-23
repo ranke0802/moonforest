@@ -7,15 +7,16 @@
 // shadow and its lighter copies (cast-lighter.js), which draw from the same buffers, go along. Written only while the weight changes: a ride costs nothing.
 import '@babylonjs/core/Engines/Extensions/engine.dynamicBuffer.js';
 
-const WORD=0x31435243,SEATS=['saddle','behind'],STEP=1/128;
-// File: word, corners of the mesh, corners of the skirt, size of one step of the places (metres); then the skirt's own numbers in the mesh (u16),
+const WORD=0x32435243,SEATS=['saddle','behind'],STEP=1/128;
+// File: word, corners of the mesh, corners of the skirt, size of one step of the places (metres), how many of the last indices close the
+// skirt from within (a floor at the hem, a disc at the thighs: left out on the horse, where they would span it); then the skirt's own numbers in the mesh (u16),
 // and per seat three i16 per corner (from where it hangs) and three i8 (its normal there).
 export function readRideCloth(buffer){
- const head=new DataView(buffer);if(buffer.byteLength<16||head.getUint32(0,true)!==WORD)throw new Error('ride cloth: not one');
- const total=head.getUint32(4,true),count=head.getUint32(8,true),unit=head.getFloat32(12,true),pad=n=>(n+3)&~3;let at=16;
+ const head=new DataView(buffer);if(buffer.byteLength<20||head.getUint32(0,true)!==WORD)throw new Error('ride cloth: not one');
+ const total=head.getUint32(4,true),count=head.getUint32(8,true),unit=head.getFloat32(12,true),floor=head.getUint32(16,true),pad=n=>(n+3)&~3;let at=20;
  const index=new Uint16Array(buffer,at,count),seats={};at+=pad(count*2);
  for(const name of SEATS){const move=new Int16Array(buffer,at,count*3);at+=pad(count*6);const normal=new Int8Array(buffer,at,count*3);at+=pad(count*3);seats[name]={move,normal};}
- return {total,count,unit,index,seats};
+ return {total,count,unit,floor,index,seats};
 }
 // mesh: the one the skirt is part of. Null when it is another mesh than the file was made for.
 export function createRideCloth(mesh,data){
@@ -25,8 +26,12 @@ export function createRideCloth(mesh,data){
  const {index,count,unit}=data,wide=normals.type===BYTE?normals.byteStride:normals.byteStride/4,full=normals.type===BYTE?127:1;
  const hang=mesh.getVerticesData('position'),turned=mesh.getVerticesData('normal'),P=Float32Array.from(hang),N=normals.type===BYTE?new Int8Array(data.total*wide):new Float32Array(data.total*wide);
  for(let i=0;i<data.total;i++)for(let k=0;k<3;k++)N[i*wide+k]=normals.type===BYTE?Math.round(turned[i*3+k]*127):turned[i*3+k];
- let seat=null,weight=0;
+ let seat=null,weight=0,open=false;
+ // The model and its ink hull, which draws the same list.
+ const lists=[mesh,...mesh.getChildMeshes?.(true)??[]].filter(m=>m.geometry&&m.geometry===mesh.geometry&&m.subMeshes?.length===1).map(m=>m.subMeshes[0]);
+ function opened(on){if(on===open)return;open=on;for(const list of lists)list.indexCount+=on?-data.floor:data.floor;}
  function write(){
+  opened(weight>0);
   const {move,normal}=data.seats[seat],w=weight,u=1-w;
   for(let n=0;n<count;n++){
    const i=index[n],a=n*3,p=i*3,q=i*wide;P[p]=hang[p]+move[a]*unit*w;P[p+1]=hang[p+1]+move[a+1]*unit*w;P[p+2]=hang[p+2]+move[a+2]*unit*w;
