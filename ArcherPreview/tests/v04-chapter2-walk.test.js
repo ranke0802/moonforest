@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {createChapter2,play,useFrameClock} from './helpers/chapter2-fixture.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
 import {STAGE_SETS} from '../src/v03/data/chapter2/stage.js';
+import {SOLO} from '../src/v03/party/stage-lens.js';
 import {rowAt} from '../src/v03/party/chapter-stage.js';
 
 // The models the story asks of the page itself (the wagon, a sign, a bell) are not there: nobody needs to hear of each.
@@ -23,7 +24,9 @@ function pictures(g){
   const row=rowAt(g.content.PARTY,g.quests,g.quest,g.step);
   for(const role of Object.keys(STAGE_SETS[want].people)){
    const one=g.director.person(role);
-   if(one.body){assert.equal(one.body.ready,true,at+' '+role);assert.equal(one.body,g.party.body(ROLE[role]),at+': the body the party has now');assert.equal(one.body.id,role==='j'?'joachim':row.dark?'fallen-elena':'apprentice-elena',at+': in the form of that hour');assert.equal(one.body.shown,true,at+' '+role+' is seen');}
+   if(one.body){assert.equal(one.body.ready,true,at+' '+role);assert.equal(one.body,g.party.body(ROLE[role]),at+': the body the party has now');assert.equal(one.body.id,role==='j'?'joachim':row.dark?'fallen-elena':'apprentice-elena',at+': in the form of that hour');
+    // A shot of one face: whoever would stand before it, or large and askew beside it, steps out (stage-lens.js).
+    if(!SOLO[now.cam]||SOLO[now.cam]===role)assert.equal(one.body.shown,true,at+' '+role+' is seen');}
    else assert.notEqual(one.npc.visual.disposed,true,at+' '+role);
   }
  };

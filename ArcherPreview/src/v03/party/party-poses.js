@@ -104,7 +104,7 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true}
  // Asked for every frame by the scenes (stage-director.js): each name is looked up once.
  const find=name=>{let node=known.get(name);if(node===undefined)known.set(name,node=list.find(one=>one.name===name||one.name.endsWith(' '+name)||one.name.endsWith('.'+name))??null);return node;};
  if(kept&&!createJointLine(root,list).whole)kept=false;
- const neck=find('mixamorig:Neck'),head=find('mixamorig:Head'),built=new Map(),contact=createGroundContact(root,CONTACT,{nodes:list,kept});
+ const neck=find('mixamorig:Neck'),head=find('mixamorig:Head'),front=find('headfront'),built=new Map(),contact=createGroundContact(root,CONTACT,{nodes:list,kept});
  const turn=new Quaternion(),world=new Quaternion(),up=new Quaternion(),side=new Vector3(),axis=new Vector3(0,1,0);
  // Which side of the root the body's left is on.
  const shoulders=[find('mixamorig:LeftArm'),find('mixamorig:RightArm')];let left=1;
@@ -155,14 +155,22 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true}
   Quaternion.RotationAxisToRef(axis,yaw*share,turn);rotate(node,turn);
   const heading=facingNow+yaw;side.set(Math.cos(heading),0,-Math.sin(heading));Quaternion.RotationAxisToRef(side,pitch*share,turn);rotate(node,turn);
  }
+ // How far the face is bowed, in radians (below 0: raised), by the mark in front of it; null on a rig without one.
+ const ahead=new Vector3();
+ function bowed(){
+  if(!front||!head)return null;head.computeWorldMatrix(!kept);front.markAsDirty?.();front.computeWorldMatrix(!kept);front.absolutePosition.subtractToRef(head.absolutePosition,ahead);
+  return ahead.lengthSquared()>1e-12?-Math.asin(clamp(ahead.normalize().y,-1,1)):null;
+ }
+ let held=0;
  return {
+  bowed,
   get head(){return head;},get neck(){return neck;},find,
   get pose(){return now;},get left(){return left;},
   // The next pose; at once (a cut) or over a moment.
   set(pose,{cut=false}={}){if(pose===now)return;was=cut?null:now;now=pose;blend=cut?1:0;if(cut)lift=NaN;},
   // look: a point in the world, or null (ahead). facing: the body's yaw. Returns how far the root must be raised above the
   // ground for the pose to rest on it (0 for a standing clip).
-  apply(dt,{look=null,down=0,facing=0,seconds=.45,reach=null}={}){
+  apply(dt,{look=null,down=0,facing=0,seconds=.45,reach=null,bow=null,cut=false}={}){
    blend=Math.min(1,blend+dt/Math.max(.01,seconds));const k=blend*blend*(3-2*blend);facingNow=facing;line?.freshen();
    if(was&&blend<1)chainsOf(was)?.apply(1);else was=null;
    if(now)chainsOf(now)?.apply(k);
@@ -172,6 +180,8 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true}
    if(now?.asleep){wantYaw=0;wantPitch=0;}
    const rate=1-Math.exp(-dt*5.2);yaw+=(wantYaw-yaw)*rate;pitch+=(wantPitch-pitch)*rate;
    if(Math.abs(yaw)>.002||Math.abs(pitch)>.002){turnHead(neck,HEAD.neck);turnHead(head,1-HEAD.neck);}
+   // A face taken from near by is bowed no more than `bow` (stage-lens.js): the head comes up again by what is too much, the eyes stay down.
+   {const now2=bow===null?null:bowed(),want=now2===null?0:Math.max(0,now2-bow);held=cut||dt===0?want:held+(want-held)*(1-Math.exp(-dt*7));if(held>.004&&now2!==null){const was=pitch;pitch=-held;const turned=yaw;yaw=0;facingNow=facing+turned;turnHead(neck,.35);turnHead(head,.65);pitch=was;yaw=turned;facingNow=facing;}}
    if(reach){if(reach.left)bend(arms[0],reach.left,k);if(reach.right)bend(arms[1],reach.right,k);}
    if(now?.points&&reach){if(now.points.left)point(0,now.points.left,k,now.thumbs?.left);if(now.points.right)point(1,now.points.right,k,now.thumbs?.right);if(now.grip){close(0,now.grip,k);close(1,now.grip,k);}}
    const need=now?.rest?contact.lift(sole*height/1.7):0;
