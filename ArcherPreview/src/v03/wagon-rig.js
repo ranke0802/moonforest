@@ -1,16 +1,17 @@
 // The opening wagon as a story prop (0.3, 2026-11-19): rolls along the road
 // for the ride, tips onto its side in the ambush and is set back upright with
-// the driver. Since the shafted wagon model (covered-wagon-shafts.glb) the rig
+// the driver. The rig
 // moves the story's own wagon node (wagon-model.js), not the map's placed
 // instance: that one stays only for collision, hidden.
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core';
 
 // Where the wagon comes to rest on its side. Measured on the model's cross
-// section (2026-11-20, user: the fallen wagon floated): at a quarter turn only
-// the wheel hubs touched and the canopy hung 0.5 m in the air; it rests on the
-// wheel rim (1.14, 1.28) and the canopy shoulder (0.76, 2.37), 19 degrees
-// further over. The wheels stand 1.14 m out from the centre line.
-export const WAGON_TIP=Object.freeze({angle:1.9,halfWidth:1.14,settleBy:.12});
+// section (scripts/wagon, 2026-12-23; first measured 2026-11-20, user: the
+// fallen wagon floated): at a quarter turn only the wheel hubs touch and the
+// canopy hangs in the air; it rests on the wheel rim (1.18, 1.29) and the
+// canopy shoulder (0.67, 2.47), 23 degrees further over. It turns about the
+// foot of the wheels, 1.14 m out from the centre line.
+export const WAGON_TIP=Object.freeze({angle:1.98,halfWidth:1.14,settleBy:.12});
 const AXIS_Z=new Vector3(0,0,1),local=new Vector3(),moved=new Vector3(),offset=new Vector3(),roll=new Quaternion(),turn=new Matrix();
 let tipSign=0;
 // The wagon's rotation with its top turned `angle` radians toward `side`

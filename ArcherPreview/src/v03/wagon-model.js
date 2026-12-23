@@ -1,23 +1,22 @@
-// The story's own opening wagon (0.3, 2026-11-19): the covered wagon with a
-// pair of shafts (covered-wagon-shafts.glb, made in Blender from the source
-// FBX: the single centre pole removed, two shafts and a cross bar added). The
+// The story's own wagon (0.3, 2026-11-19): both chapters begin in it. The
 // map's placed wagon stays for collision with its meshes hidden.
 // Map lifetime: created by the story when the opening map's cast is built and
 // disposed with it.
-import {Matrix,Mesh,TransformNode,Quaternion,Vector3,VertexData} from '@babylonjs/core';
+import {Matrix,TransformNode,Quaternion,Vector3} from '@babylonjs/core';
 import {loadOwnedModel} from './owned-model.js';
 import {attachCharacterOutlines} from '../character-outlines.js';
 import {applyMonsterToon} from '../monster-toon.js';
 import {createBossPreparation} from '../boss-preparation.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
+import {initializeVillageMeshopt} from '../village-meshopt.js';
+import {initializeVillageKtx2} from '../village-ktx2.js';
 
-// 2026-12-02 (user: the driver stood on the wagon): covered-wagon-shafts.glb with a driver's bench,
-// its side boards and a footboard added in front of the front wall (84 triangles, the wagon's own
-// atlas: a plain wood patch), built by the 2026-12-02 seat script; the wagon's shape is unchanged.
-// 2026-12-08 (user: the wood inside looked smeared with the canopy's colour): -v2 gives the canopy's
-// hem roll and the flaps hanging inside the bed (269 triangles over the rails) their own vertices
-// mapped onto a clean wood patch of the same atlas. Same geometry and texture; the original stays.
-const MODEL=new URL('./models/covered-wagon-seat-v2.glb',import.meta.url);
+// 2026-12-23 (user: the inside of the wagon and its joints looked crude, and it is the game's first picture): a wagon of
+// our own in place of the generated one (covered-wagon-seat-v2.glb and before it stay in the folder). Built and painted by
+// scripts/wagon (build.py, paint.py, pack.mjs): every plank, post, bow and sack is a closed part, one painted 2048 sheet,
+// one material; its light is kept as vertex colour (painted models take none in the game). Same places as before: bed 1.01,
+// bench 1.36, front wall 1.13, footboard .92. Four meshes: the body, the shafts, a pair of wheels with its axle twice.
+const MODEL=new URL('./models/covered-wagon-v3.glb',import.meta.url);
 // Where the seated driver goes, in the root's frame (heading +Z): his feet on the footboard (y .92),
 // the bench top at 1.36, his back at the front wall (z 1.13). hips: the seated clip's hip height over
 // the feet for a 1.73 m driver (Sit_Ride, coachman.glb), scaled by the actor's height.
@@ -32,7 +31,7 @@ export const WAGON_MODEL=Object.freeze({turn:Math.PI/2});
 // apart. They hang on a hinge node there; with the horse down the hinge turns
 // them so the tips lie on the ground beside the horse's back, whatever the
 // wagon does behind them (on its side, half lifted, upright again).
-export const WAGON_SHAFTS=Object.freeze({mesh:'covered_wagon_primitive1',hinge:[0,.74,1.17],reach:2.96,rise:.38,ahead:4.05,aside:.25,asideTipped:1.1,clear:.06});
+export const WAGON_SHAFTS=Object.freeze({mesh:'wagon_shafts',hinge:[0,.74,1.17],reach:2.96,rise:.38,ahead:4.05,aside:.25,asideTipped:1.1,clear:.06});
 const SHAFT_LENGTH=Math.hypot(WAGON_SHAFTS.reach,WAGON_SHAFTS.rise),SHAFT_REST=Math.atan2(WAGON_SHAFTS.rise,WAGON_SHAFTS.reach);
 const AXIS=new Vector3(0,0,1),hingeAt=new Vector3(),aimed=new Quaternion(),blended=new Quaternion(),unroll=new Quaternion();
 let raiseSign=0;
@@ -62,77 +61,35 @@ function outlinePoints(root,meshes){
  return points;
 }
 
-// The wheels (2026-11-30, user: in the opening they never turned). The model is one body mesh, so at
-// load the wheel parts are cut out of it into one mesh per axle that spins on its hub: a rim is a
-// side part (|z| beyond SIDE) about as wide as it is tall and at least RIM across; with it go the
-// side parts whose every vertex lies inside its circle (hub, spokes, caps) and the parts lying on
-// its axis (the axle: every vertex within AXLE of the hub line). Measured on covered-wagon-shafts.glb:
-// front rims r 0.57 at x -0.51, rear r 0.65 at x 1.87 (model units, metres). The first cut (by
-// bounding boxes) left the rims fixed and turned the under-bed brackets through the floor
-// (2026-11-30, user). Done once per load on ~4.5k triangles; the cut meshes share the body's material.
-const WHEEL=Object.freeze({side:.85,rim:.9,square:.25,slack:.03,axle:.13});
-function cutWheels(container,body){
- const positions=body.getVerticesData('position'),indices=body.getIndices();if(!positions||!indices)return [];
- const kinds=body.getVerticesDataKinds(),count=positions.length/3,weld=new Int32Array(count),seen=new Map();
- for(let i=0;i<count;i++){const key=Math.round(positions[i*3]*1e4)+','+Math.round(positions[i*3+1]*1e4)+','+Math.round(positions[i*3+2]*1e4);let id=seen.get(key);if(id===undefined){id=seen.size;seen.set(key,id);}weld[i]=id;}
- const parent=new Int32Array(seen.size).map((_,i)=>i),find=a=>{while(parent[a]!==a){parent[a]=parent[parent[a]];a=parent[a];}return a;};
- for(let t=0;t<indices.length;t+=3){const a=find(weld[indices[t]]);parent[find(weld[indices[t+1]])]=a;parent[find(weld[indices[t+2]])]=a;}
- const parts=new Map();
- for(let t=0;t<indices.length;t+=3){
-  const id=find(weld[indices[t]]);let part=parts.get(id);if(!part){part={tris:[],min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};parts.set(id,part);}
-  part.tris.push(t);for(let k=0;k<3;k++){const v=indices[t+k]*3;for(let c=0;c<3;c++){const x=positions[v+c];if(x<part.min[c])part.min[c]=x;if(x>part.max[c])part.max[c]=x;}}
- }
- // The farthest vertex of a part from a hub line (x,y), in the wheel's plane.
- const reach=(part,x,y)=>{let far=0;for(const t of part.tris)for(let k=0;k<3;k++){const v=indices[t+k]*3,d=Math.hypot(positions[v]-x,positions[v+1]-y);if(d>far)far=d;}return far;};
- const rims=[];
- for(const part of parts.values()){
-  const w=part.max[0]-part.min[0],h=part.max[1]-part.min[1],zc=(part.max[2]+part.min[2])/2;
-  if(Math.abs(zc)>WHEEL.side&&Math.min(w,h)>WHEEL.rim&&Math.abs(w-h)<WHEEL.square*Math.max(w,h))rims.push({x:(part.max[0]+part.min[0])/2,y:(part.max[1]+part.min[1])/2,r:Math.max(w,h)/2});
- }
- // One axle per wheel pair (the two rims at about the same x).
- const axles=[];for(const rim of rims){const same=axles.find(a=>Math.abs(a.x-rim.x)<.2);if(same){same.r=Math.max(same.r,rim.r);}else axles.push({...rim,tris:[]});}
- if(!axles.length)return [];
- const keep=[];
- for(const part of parts.values()){
-  const zc=(part.max[2]+part.min[2])/2;
-  const axle=axles.find(a=>{const far=reach(part,a.x,a.y);return Math.abs(zc)>WHEEL.side?far<=a.r+WHEEL.slack:far<=WHEEL.axle;});
-  if(axle)axle.tris.push(...part.tris);else keep.push(...part.tris);
- }
+// The wheels (2026-11-30, user: in the opening they never turned): one mesh per axle, both its wheels round its own origin,
+// so the mesh is its own hub. The axle lies along the file's z.
+export const WAGON_WHEELS=Object.freeze(['wagon_wheels_front','wagon_wheels_rear']);
+function findWheels(meshes){
  const out=[];
- for(const axle of axles){
-  if(!axle.tris.length)continue;
-  const map=new Map(),data=new VertexData(),local=[];
-  for(const t of axle.tris)for(let k=0;k<3;k++){const v=indices[t+k];let n=map.get(v);if(n===undefined){n=map.size;map.set(v,n);}local.push(n);}
-  for(const kind of kinds){const source=body.getVerticesData(kind),size=source.length/count,values=new Float32Array(map.size*size);for(const [v,n] of map)for(let c=0;c<size;c++)values[n*size+c]=source[v*size+c];data.set(values,kind);}
-  data.indices=local;
-  // hub (the spin node) > wheel mesh, in the body mesh's own frame.
-  const frame=new TransformNode(body.name+'-wheel-frame-'+out.length,body.getScene());frame.parent=body.parent;frame.position.copyFrom(body.position);frame.scaling.copyFrom(body.scaling);
-  frame.rotationQuaternion=body.rotationQuaternion?.clone()??Quaternion.FromEulerVector(body.rotation);
-  const hub=new TransformNode(body.name+'-wheel-hub-'+out.length,body.getScene());hub.parent=frame;hub.position.set(axle.x,axle.y,0);hub.rotationQuaternion=Quaternion.Identity();
-  const mesh=new Mesh(body.name+'-wheels-'+out.length,body.getScene());data.applyToMesh(mesh);mesh.material=body.material;mesh.sideOrientation=body.sideOrientation;mesh.parent=hub;mesh.position.set(-axle.x,-axle.y,0);
-  container.meshes.push(mesh);container.transformNodes.push(frame,hub);
-  out.push({hub,radius:axle.r,x:axle.x,y:axle.y});
+ for(const name of WAGON_WHEELS){
+  const hub=meshes.find(mesh=>mesh.name===name),data=hub?.getVerticesData?.('position');if(!data)continue;
+  let radius=0;for(let i=0;i<data.length;i+=3)radius=Math.max(radius,Math.hypot(data[i],data[i+1]));
+  hub.rotationQuaternion=Quaternion.Identity();out.push({hub,radius});
  }
- body.setIndices(keep.flatMap(t=>[indices[t],indices[t+1],indices[t+2]]));
  return out;
 }
 
-export function createWagonModel({scene,wagon,heightAt=()=>0,shadows=null,signal}){
+const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);
+export function createWagonModel({scene,wagon,heightAt=()=>0,shadows=null,signal,initializeDecoders=initialize}){
  let disposed=false,container=null,root=null,contact=null,hinge=null,dropped=0,wheels=[],spin=1;const casters=[];
  const ready=(async()=>{
+  // The map before it has started them already; if they cannot start, the load below says so.
+  await initializeDecoders().catch(()=>{});if(disposed)return null;
   container=await loadOwnedModel(scene,MODEL,{signal});
   if(disposed){container.dispose();container=null;return null;}
   if(signal&&!container.meshes.some(mesh=>mesh.getTotalVertices?.()>0))throw new Error('Opening wagon has no drawable mesh');
   root=new TransformNode('v03-story-wagon',scene);
   const body=new TransformNode('v03-story-wagon-body',scene);body.parent=root;body.rotation.y=WAGON_MODEL.turn;
   for(const node of container.rootNodes)node.parent=body;
-  // Before the toon, outlines and shadows: those go to the cut wheel meshes as to the rest.
-  try{const main=container.meshes.reduce((best,mesh)=>(mesh.getTotalVertices?.()??0)>(best?.getTotalVertices?.()??0)?mesh:best,null);if(main)wheels=cutWheels(container,main);}catch(error){wheels=[];console.warn('[MoonForest 0.4] wagon wheels stay fixed',error);}
+  wheels=findWheels(container.meshes);
   for(const mesh of container.meshes){mesh.isPickable=false;mesh.receiveShadows=true;}
   // Before the outline shells are added: the model's own vertices only.
   try{contact=outlinePoints(root,container.meshes);}catch(error){console.warn('[MoonForest 0.4] wagon outline points skipped',error);}
-  // The canopy is seen from inside in the opening (the warrior wakes under it).
-  for(const mesh of container.meshes)if(mesh.material)mesh.material.backFaceCulling=false;
   // Painted like the other actors (2026-11-19, user: it had no cartoon shading
   // and no shadow): the monsters' unlit toon material and character bands.
   try{applyMonsterToon(container);for(const mesh of container.meshes){mesh.metadata={...mesh.metadata,characterStyleOverrideGroup:'wolf'};if(mesh.material?.metadata?.moonforestMonsterToon)container.own(mesh.material);}}catch(error){console.warn('[MoonForest 0.4] wagon toon skipped',error);}

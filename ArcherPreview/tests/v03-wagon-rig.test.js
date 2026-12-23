@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core';
 import {createWagonRig,WAGON_TIP} from '../src/v03/wagon-rig.js';
 
-// The wagon's measured cross section (2026-11-20), front and back.
-const SECTION=[[-1.14,0],[1.14,0],[1.3,.6],[1.14,1.28],[.76,2.37],[0,3],[-.76,2.37],[-1.14,1.28],[-1.3,.6]];
+// The wagon's measured cross section (covered-wagon-v3.glb, 2026-12-23), front and back.
+const SECTION=[[-1.176,0],[1.176,0],[1.292,.6],[1.176,1.294],[.669,2.465],[0,2.99],[-.669,2.465],[-1.176,1.294],[-1.292,.6]];
 const contact=new Float32Array(SECTION.flatMap(([x,y])=>[x,y,-2.6,x,y,4.1]));
 const root=()=>({position:new Vector3(10,.5,-4),rotation:new Vector3(0,0,0),rotationQuaternion:Quaternion.RotationYawPitchRoll(.7,0,0),isDisposed:()=>false});
 const lowest=(node,heightAt)=>{
@@ -29,8 +29,8 @@ test('lying on its side the wagon rests on the wheel rim and the canopy shoulder
  const turn=new Matrix(),point=new Vector3();node.rotationQuaternion.toRotationMatrix(turn);
  const height=(x,y)=>{Vector3.TransformCoordinatesFromFloatsToRef(x,y,0,turn,point);return point.y+node.position.y-.5;};
  // wheel rim top and canopy shoulder on the fall side both within 6 cm of the ground
- assert.ok(height(-1.14,1.28)<.06,`rim ${height(-1.14,1.28)}`);
- assert.ok(height(-.76,2.37)<.06,`canopy ${height(-.76,2.37)}`);
+ assert.ok(height(-1.176,1.294)<.06,`rim ${height(-1.176,1.294)}`);
+ assert.ok(height(-.669,2.465)<.06,`canopy ${height(-.669,2.465)}`);
  // set back upright it returns to its placed spot
  rig.upright();
  assert.ok(Vector3.Distance(node.position,new Vector3(10,.5,-4))<1e-6);

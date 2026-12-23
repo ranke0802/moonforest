@@ -429,7 +429,9 @@ test('a slow opening wagon and horse survive the handoff and are released on eac
  try{
   for(let cycle=0;cycle<4;cycle++){
    story.prepare('great-plains');story.start({fresh:false});story.update(0,h.state);
-   assert.deepEqual(imports.splice(0).sort(),['covered-wagon-seat-v2.glb','wagon-horse-rig.glb']);
+   // The wagon's file asks for its decoders first (2026-12-23): one turn later than the horse.
+   for(let i=0;i<20&&imports.length<2;i++)await new Promise(resolve=>setTimeout(resolve,0));
+   assert.deepEqual(imports.splice(0).sort(),['covered-wagon-v3.glb','wagon-horse-rig.glb']);
    for(const finish of pending.splice(0))finish();await settle();
    assert.ok(scene.getTransformNodeByName('v03-story-wagon'));assert.ok(scene.getTransformNodeByName('v03-wagon-horse'));
    story.stop();await new Promise(resolve=>setTimeout(resolve,5));assert.deepEqual(counts(),baseline);
