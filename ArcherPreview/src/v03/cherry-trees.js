@@ -6,8 +6,8 @@
 // Shadows (user 2026-12-23: the same way as the other trees): those near whom the camera follows cast one, fainter towards the
 // edge (village-shadow-policy.js), phones draw them again only when something changed (static-shadow-cache.js). One mesh no camera
 // sees, an outline of 600 triangles (cherry-shade.js) in place of the 1,830 the other oaks cast with. ?cherryshade=0 leaves them out.
-// In a told picture (told()) the trees simply stand: none is seen through, none ends with the fog (user 2026-12-23: "벚꽃나무가 사라졌다
-// 나타났다 하더라": the wagon passes under them, and each crown between the lens and the two on the bench went to 22 % and came back).
+// In a told picture (told()) the trees simply stand: none is seen through, none ends with the fog. What the user saw go and come back in the
+// first scene of chapter 2 (2026-12-23, filmed): at every cut two or three trees some 45 to 60 m off were missing from the first frame.
 // season: 'bloom' in spring (and in chapter 1), 'green' after it.
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';

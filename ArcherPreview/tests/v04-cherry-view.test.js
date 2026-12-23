@@ -36,7 +36,8 @@ test('only a far tree behind the eye is left out, and a cut to the other side br
  assert.deepEqual(PLACES.map(p=>cherries.drawn(p.id)),[true,true,false,true]);assert.equal(seen.far,1);
  cherries.dispose();engine.dispose();
 });
-// User 2026-12-23: "2장 진입 컷씬에서 벚꽃나무가 사라졌다 나타났다 하더라": the crowns between the lens and the wagon went to glass and came back.
+// User 2026-12-23: "2장 진입 컷씬에서 벚꽃나무가 사라졌다 나타났다 하더라. 확인해서 나오게 해줘": filmed, the first frame after a cut lacked two or
+// three trees (the test after this one); and nothing else may take one out of a told picture either.
 test('in a told picture every tree stands: none is seen through, none ends with the fog; in play both are as they were',async()=>{
  let picture=false;const {plainsRenderRange}=await import('../src/plains-view-distance.js'),world={mapId:'great-plains',gameplayV03:true,touchDevice:true,plainsViewDistance:1},{engine,scene,cherries}=await road({world,places:[{id:'lens',x:0,z:-4,yaw:0,scale:1},{id:'fog',x:0,z:140,yaw:0,scale:1}],told:()=>picture});
  scene.fogEnd=plainsRenderRange(world).fogEnd;const ghost=scene.getMeshByName('v04-cherry-ghost');scene.render();cherries.update(1);
