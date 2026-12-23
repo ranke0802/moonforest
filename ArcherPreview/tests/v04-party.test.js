@@ -45,3 +45,10 @@ test('two styles, and every cast’s moment lies inside its clip section',()=>{
  assert.deepEqual([PARTY.elena.style,PARTY.joachim.style],['light','blade']);
  for(const kind of ['quick','lance','heal']){const spec=CAST[kind];assert.ok(spec.from<spec.at&&spec.at<spec.end,kind);}
 });
+test('the light blesses both as a fight begins, once, and heals before it is late',()=>{
+ const light=createAlly({style:'light',random:()=>.5});light.set(0,-2,0);let blessings=0,first=0,unblessed=true;
+ for(let i=0;i<900;i++){const out=light.update(1/60,{leader,foes:[foe(0,6)],unblessed});if(out.act==='bless'){blessings++;first||=i/60;unblessed=false;light.hold(.6);}else if(out.act==='cast')light.hold(.5);}
+ assert.equal(blessings,1);assert.ok(first>1&&first<2.5,'after a breath: '+first);
+ const calm=createAlly({style:'light',random:()=>.5});calm.set(0,-2,0);for(let i=0;i<300;i++)assert.notEqual(calm.update(1/60,{leader,foes:[],alert:false,unblessed:true}).act,'bless','not outside a fight');
+ assert.ok(ALLY.light.heal<=.4);
+});

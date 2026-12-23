@@ -33,11 +33,11 @@ test('together: he gets on first and she follows when his leg is over, whoever w
   const at={x:mount.played.x,z:mount.played.z};let n=0;while(!mount.arrived(DT)&&n++<200)mount.approach(DT,n*DT,mount.played.yaw);
   assert.ok(n*DT<MOUNT.patience.arrive+.1);assert.ok(flat(mount.played,at)<.01,active+' stayed');assert.ok(flat(mount.front,plan.foot)<.01);
   assert.ok(fromHorse(mount.rear,plan.foot,mount.heading)>1.5,'she is clear of his leg');
-  let time=0,first=null;while(time<8){time+=DT;const done=mount.up(DT);if(mount.rear.t>0&&first===null){first=mount.front.t;assert.ok(first>=MOUNT.follow);assert.ok(flat(mount.rear,plan.foot)<=MOUNT.back+.01);}if(done)break;}
-  assert.ok(first!==null);assert.deepEqual([mount.front.t,mount.rear.t,mount.iron],[1,1,0]);assert.ok(time<=MOUNT.up*2+.25,'both up in '+time.toFixed(2));mount.end(true);assert.equal(mount.on,false);
+  let time=0,first=null;while(time<8){time+=DT;const done=mount.up(DT);if(mount.rear.t>0&&first===null){first=mount.front.t;assert.ok(first>=MOUNT.follow);assert.ok(mount.rear.still>=MOUNT.plant,'both her feet stand before one goes into the iron');assert.ok(flat(mount.rear,plan.foot)<=MOUNT.back+.01);}if(done)break;}
+  assert.ok(first!==null);assert.deepEqual([mount.front.t,mount.rear.t,mount.iron],[1,1,0]);assert.ok(time<=MOUNT.up*2+.35,'both up in '+time.toFixed(2));mount.end(true);assert.equal(mount.on,false);
 
-  const down=mount.leaveSaddle(world,{x:5,z:5},.4);assert.ok(down.landing&&down.route);assert.deepEqual([mount.front.t,mount.rear.t],[1,1]);time=0;let order=null;
-  while(time<8){time+=DT;const done=mount.down(DT);if(mount.front.t<1&&order===null)order=mount.rear.t;
+  const down=mount.leaveSaddle(world,{x:5,z:5},.4);assert.ok(down.landing&&down.route);assert.deepEqual([mount.front.t,mount.rear.t],[1,1]);time=0;let order=null,stirred=false;
+  while(time<8){time+=DT;const done=mount.down(DT);if(mount.front.t<1&&order===null)order=mount.rear.t;if(!stirred&&mount.rear.t<1){stirred=true;assert.equal(mount.room,1,'his sheath has swung out of her way first');}
    // His boot comes round her side of the horse from here on.
    if(mount.front.t<.72)assert.ok(fromHorse(mount.rear,down.landing,.4)>1.5,'she has stepped away: '+fromHorse(mount.rear,down.landing,.4));if(done)break;}
   assert.equal(order,0,'he waits until she stands');assert.ok(time<=MOUNT.down*2+.6,'both down in '+time.toFixed(2));assert.ok(flat(mount.front,mount.rear)>.8);assert.ok(flat(mount.front,down.landing)<.01);

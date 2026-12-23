@@ -3,23 +3,23 @@
 // speaker's own. An object between rows is a cue for the stage of the line after it (party/stage-director.js).
 export const ACT1=Object.freeze({
  'c2-wagon':[
-  // Shot for shot the opening of chapter 1 (stage.js ride): from high over the plains, the seat in the bed, the driver, the edge of
+  // Shot for shot the opening of chapter 1 (stage.js ride): from high over the plains, the two on the bench, the driver, the edge of
   // the trees where nobody stands yet. There the wolf came; here a horse goes lame.
   {set:"ride",cam:"plains",hold:5.4,then:"bed"},
   ["마부",0,"아가씨, 다 왔소. 저 언덕만 넘으면 몬트하임이라오.","Nearly there, miss. Mondheim is just over that hill.","お嬢さん、もうすぐだよ。あの丘を越えりゃモントハイムさ。","姑娘，快到了。翻过那座山坡就是蒙特海姆。","Sắp đến rồi cô ơi. Qua ngọn đồi kia là Mondheim đấy."],
   {cam:"driver"},
   ["마부",0,"꽃철에 딱 맞춰 왔소. 이 길은 일 년에 열흘만 이렇다오.","You came right on time for the blossoms. This road only looks like this ten days a year.","ちょうど花の盛りに来なすったね。この道がこうなるのは、年に十日だけだよ。","你来得正是花季。这条路一年里只有十天是这副模样。","Cô đến đúng mùa hoa rồi đấy. Con đường này mỗi năm chỉ được mười ngày như thế thôi."],
-  {cam:"pass"},
+  {cam:"pass",e:{look:"driver"}},
   ["엘레나",1,"열흘이요? 그럼 저는 운이 좋네요.","Ten days? Then I’m lucky.","十日だけ？じゃあ、私は運がいいですね。","只有十天？那我运气真好。","Mười ngày thôi ạ? Vậy là tôi may mắn rồi."],
-  {cam:"trees"},
+  {cam:"trees",e:{look:"out"}},
   ["마부",0,"정작 몬트하임 사람들은 못 본다오. 목책을 비울 수가 없으니. 코앞에 두고도 모르지.","The folk in Mondheim never see it. They can’t leave the palisade. Right under their noses, and they don’t know.","当のモントハイムの連中は見られねえ。柵を空けられんからな。目と鼻の先なのに知らんのさ。","蒙特海姆的人反倒看不到。木栅离不开人，就在眼皮底下也不知道。","Vậy mà dân Mondheim chẳng được ngắm. Họ không bỏ hàng rào được. Ngay trước mũi mà không hay."],
   {cam:"bed2"},
   ["엘레나","spring-wagon","…다음 봄에는 보실 수 있게, 제가 열심히 해 볼게요.","…Then I’ll work hard, so that next spring they can.","…来年の春には見られるように、私、頑張ってみます。","……那我会努力，让他们明年春天能看到。","…Vậy tôi sẽ cố gắng, để mùa xuân tới họ được thấy."],
   {cam:"driver2"},
   ["마부",0,"허허. 난 또 교회에서 억지로 보낸 줄 알았더니.","Ha. And here I thought the church had forced you to go.","はは。てっきり教会に無理やり送られたのかと。","呵呵，我还当你是被教会硬派来的呢。","Ha ha. Tôi cứ tưởng giáo hội ép cô đi."],
-  {cam:"bed2"},
+  {cam:"bed2",e:{look:"driver"}},
   ["엘레나",1,"제가 손 들었어요. 세 번이나요. 아무도 안 뽑아 주셔서.","I raised my hand. Three times. No one would pick me.","自分で手を挙げたんです。三回も。誰も選んでくれなくて。","是我自己举的手。举了三次呢，谁都不肯选我。","Tôi tự giơ tay đấy. Ba lần liền. Vì chẳng ai chịu chọn tôi."],
-  {cam:"limp",halt:1},
+  {cam:"limp",halt:1,e:{look:"out"}},
   ["마부",0,"어이쿠, 워워. 이 녀석이 아까부터 왼쪽 앞다리를 저는구먼.","Whoa, whoa there. This one’s been favouring his left foreleg.","おっと、どうどう。こいつ、さっきから左の前脚を引きずってやがる。","哎哟，吁——这家伙从刚才起左前腿就一瘸一拐的。","Ối, họ, họ. Con này nãy giờ cứ khập khiễng chân trước bên trái."],
   {cam:"stop"},
   ["엘레나",1,"잠깐 세워 주세요. 제가 볼게요.","Please stop for a moment. Let me see.","少し停めてください。私が診ます。","请停一下，让我看看。","Dừng lại một chút đi ạ. Để tôi xem cho."],
@@ -41,12 +41,15 @@ export const ACT1=Object.freeze({
   ["엘레나",1,"지금 볼게요. 어느 쪽이에요?","I’ll see them now. Which way?","今、診ます。どちらですか？","我现在就去看。在哪边？","Tôi xem ngay bây giờ. Lối nào ạ?"],
  ],
  'c2-herbalist':[
-  ["약초사",0,"서, 성녀님! 물을 데워 뒀어요. 붕대는 제가 빨 테니 손대지 마시고요!","S-Saint! I’ve warmed the water. I’ll wash the bandages, please don’t trouble yourself!","せ、聖女様！お湯を沸かしておきました。包帯は私が洗いますから、お手を触れずに！","圣、圣女大人！水已经热好了。绷带我来洗，您千万别动手！","Th-Thánh nữ! Tôi đun nước sẵn rồi ạ. Băng để tôi giặt, xin Thánh nữ đừng đụng tay!"],
-  ["엘레나",1,"같이 해요. 물은 제가… 앗, 뜨거.","Let’s do it together. I’ll take the water… ow, hot.","一緒にやりましょう。お湯は私が…あつっ。","一起做吧。水我来……啊，好烫。","Ta làm cùng nhau đi. Nước để tôi… á, nóng."],
+  // They meet for the first time (user 2026-12-23: Jena spoke like somebody who had worked with her for days). An afternoon goes by in it.
+  ["약초사",0,"내일 오신다고 들었는데… 어, 성녀님이세요? 저, 제나예요. 여기 약초사요.","They told me tomorrow… oh. Are you the Saint? I’m, um, Jena. The apothecary here.","明日いらっしゃるって聞いてたのに…え、聖女様ですか？あの、ジェナです。ここの薬師です。","不是说明天才到吗……啊，您就是圣女大人？那个，我叫婕娜，是这里的药剂师。","Tôi nghe nói mai mới đến mà… Ơ, là Thánh nữ ạ? Tôi, tôi là Jena. Dược sư ở đây ạ."],
+  ["엘레나",1,"엘레나예요. 다친 분들부터 볼게요. 저는 뭘 하면 될까요?","I’m Elena. Let me see the wounded first. What can I do?","エレナです。怪我をした方から診ますね。私は何をすればいいですか？","我是艾莲娜。先看伤员吧。我该做什么？","Tôi là Elena. Cho tôi xem người bị thương trước. Tôi nên làm gì ạ?"],
+  ["약초사",0,"서, 성녀님이 하실 일은 아닌데… 그럼 물만 좀 봐 주세요. 붕대는 제가 빨게요. 손대지 마시고요!","S-Saints shouldn’t have to… just the water, then, please. I’ll wash the bandages. Don’t you touch them!","せ、聖女様のなさることじゃ…じゃあ、お湯だけお願いします。包帯は私が洗いますから。お手を触れずに！","圣、圣女大人哪能干这个……那就请您看着水吧。绷带我来洗，您千万别动手！","V-việc này đâu phải của Thánh nữ… Vậy xin trông giúp nồi nước ạ. Băng để tôi giặt, xin đừng đụng tay!"],
+  ["엘레나",1,"물은 자신 있어요. …앗, 뜨거.","Water I can manage. …Ow, hot.","お湯なら任せてください。…あつっ。","水我还是有把握的。……啊，好烫。","Nước thì tôi làm được. …Á, nóng."],
+  ["",0,"다친 사람을 다 보고 나니 해가 기울어 있었다. 물은 그사이 세 번을 다시 끓였다.","By the time I had seen all the wounded, the sun was low. I had boiled the water over again three times.","怪我人をみんな診終えると、日が傾いていた。お湯は、その間に三回沸かし直した。","看完所有伤员，太阳已经偏西。水在那期间重烧了三次。","Xem xong hết người bị thương thì mặt trời đã xế. Nước thì đã phải đun lại ba lần."],
   ["약초사",0,"손목 안쪽을 먼저 대 보세요. 거기가 괜찮으면 상처에도 괜찮아요.","Try the inside of your wrist first. If it’s fine there, it’s fine for a wound.","先に手首の内側を当ててみてください。そこが平気なら、傷にも大丈夫です。","先用手腕内侧试试。那里受得了，伤口也就受得了。","Thử bằng mặt trong cổ tay trước ạ. Chỗ đó chịu được thì vết thương cũng chịu được."],
-  ["엘레나",1,"…이번에는 식어 버렸네요. 다시 끓일게요.","…Now it’s gone cold. I’ll boil it again.","…今度は冷めちゃいました。もう一度沸かしますね。","……这回又凉了。我再烧一次。","…Lần này lại nguội mất rồi. Để tôi đun lại."],
-  ["약초사",0,"벌써 세 번째예요, 성녀님.","That’s the third time, Saint.","もう三回目ですよ、聖女様。","这已经是第三次了，圣女大人。","Lần thứ ba rồi đấy ạ, thưa Thánh nữ."],
   ["엘레나",1,"기도는 한 번에 되는데, 물은 왜 안 될까요.","My prayers work the first time. Why won’t water?","お祈りは一回で届くのに、お湯はどうして駄目なんでしょう。","祷告一次就灵，水怎么就不行呢。","Cầu nguyện thì một lần là được, sao nước lại không nhỉ."],
+  ["약초사",0,"성녀님도 못 하시는 게 있구나. …아, 죄송해요. 그게 왠지 안심이 돼서요.","So there are things a Saint can’t do. …Oh, I’m sorry. It’s just a relief, somehow.","聖女様にも、できないことがあるんだ。…あ、すみません。なんだか、ほっとして。","原来圣女大人也有做不来的事呀。……啊，对不起。不知怎么，反倒松了口气。","Hóa ra Thánh nữ cũng có việc không làm được. …A, xin lỗi ạ. Tự nhiên tôi thấy nhẹ cả người."],
  ],
  'c2-alarm':[
   ["제프리",0,"성녀님! 목책에 고블린이요! 요아힘 형이 혼자 막고 있어요!","Saint! Goblins at the palisade! Joachim’s holding them alone!","聖女様！柵にゴブリンが！ヨアヒム兄さんがひとりで防いでます！","圣女大人！哥布林到木栅了！约阿希姆哥一个人在挡！","Thánh nữ ơi! Yêu tinh ở hàng rào! Anh Joachim đang chặn một mình!"],
@@ -71,8 +74,8 @@ export const ACT1=Object.freeze({
   {cam:"ej",e:{pose:"kneel",look:"j"}},
   ["요아힘",0,"목책을 비울 수가 없어서. …요아힘입니다. 이렇게 떨리는 목소리로 명령받은 건 처음입니다.","I couldn’t leave the palisade. …I’m Joachim. No one’s ever given me an order in such a shaky voice.","柵を空けられなくて。…ヨアヒムです。こんなに震えた声で命令されたのは初めてです。","木栅离不开人。……我叫约阿希姆。头一回被这么发抖的声音命令。","Tôi không rời hàng rào được. …Tôi là Joachim. Lần đầu tôi nhận lệnh từ một giọng run thế này."],
   ["엘레나",1,"떤 거 아니에요. 뛰어와서 그래요.","I wasn’t shaking. I ran here.","震えてません。走ってきたからです。","我没发抖，是跑过来喘的。","Tôi đâu có run. Tại tôi chạy tới đấy."],
-  {cam:"hands"},
-  ["",0,"붕대가 모자라서 옷깃의 보랏빛 끈을 풀었다. 수련복에 달린 하나뿐인 끈이었다.","I was out of bandages, so I untied the violet ribbon at my collar. It was the only one my habit had.","包帯が足りなくて、襟の紫の紐をほどいた。修道服にひとつきりの紐だった。","绷带不够，我解下了衣领上的紫色带子。那是修行服上唯一的一根。","Hết băng, tôi tháo dải lụa tím nơi cổ áo. Bộ áo tu tập chỉ có một dải ấy thôi."],
+  {cam:"hands",ribbon:1},
+  ["",0,"붕대가 모자라서 가방에 매어 두었던 보랏빛 끈을 풀었다. 하나뿐인 끈이었다.","I was out of bandages, so I untied the violet ribbon from my bag. It was the only one I had.","包帯が足りなくて、鞄に結んでいた紫の紐をほどいた。ひとつきりの紐だった。","绷带不够，我解下了系在包上的紫色带子。那是我唯一的一根。","Hết băng, tôi tháo dải lụa tím buộc trên túi. Tôi chỉ có một dải ấy thôi."],
   {cam:"two"},
   ["엘레나",1,"풀리면 다시 오세요. 제가 묶어 드릴게요.","If it comes loose, come back. I’ll tie it for you.","ほどけたら、また来てください。結び直しますから。","松了就再来找我，我给您系上。","Nếu tuột thì anh quay lại nhé. Tôi buộc lại cho."],
   ["요아힘",0,"…네. 풀리면 오겠습니다.","…Yes. If it comes loose.","…はい。ほどけたら、来ます。","……好。松了我就来。","…Vâng. Nếu tuột thì tôi đến."],

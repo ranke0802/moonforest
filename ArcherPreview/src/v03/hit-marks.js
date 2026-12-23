@@ -26,8 +26,12 @@ import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 // 2026-12-23: it was the same small grey star for every blow, turned at random. A blow is now a cut line
 // along the way the blade went (the instance's second row carries that way in the world), splinters flying
 // the same way and, for the strong ones, a torn blot of ink: light: one slim line; heavy: a broad line with a
-// second beside it; counter: a crossed pair in ember; kill: the longest pair with a wide blot; guard: two
-// short lines crossed, steel on steel. Colour only where it says something.
+// second beside it; counter: the same in ember; kill: the longest pair with a wide blot; guard: one short line,
+// steel on steel. Colour only where it says something. No rings, no crosses, no stars.
+// Perfect parry: a hard thin line where the edges drag over each other and the foe's weapon thrown aside as a short
+// smear of ink, both along the way given to flash(). Its sparks fall in boss-skill-vfx.js.
+// Broken posture (rupture()): a jagged black fissure across the foe's body, light leaking through it, which stays on
+// the foe and smoulders for as long as its own stagger lasts: that, and nothing else, says "strike now".
 //
 // Heavy longsword cuts (cut(), same day): in the two-handed stance the plain Judgment does not swing, so no
 // heavy blow marked the ground. The groove now also follows the path of the point over the ground, as wide as
@@ -85,9 +89,13 @@ export const FLASH_KINDS=Object.freeze({
  // Crisp daylight-readable 4-ray anamorphic eye glints (1-DC pooled mesh, 0 new shaders).
  glint:Object.freeze({size:.56,seconds:.40,tint:11}),
  glintDanger:Object.freeze({size:.78,seconds:.46,tint:12}),
- // Compact high-contrast hollow monochrome sumi-silver double parry ring + 4-ray cross spark.
- parry:Object.freeze({size:.50,seconds:.28,tint:13}),
+ // Edge dragged over edge, and the weapon thrown aside. The same hand draws the plain block (a short scratch, 'guard')
+ // and the guard that is beaten down: the line snaps and the foe's weapon comes through.
+ parry:Object.freeze({size:.57,seconds:.30,tint:13}),
+ guardBreak:Object.freeze({size:.60,seconds:.30,tint:13.25}),
 });
+// The fissure of a broken posture: its row in the shader, seconds it takes to close, the least it is shown.
+export const RUPTURE=Object.freeze({tint:14,close:.28,least:.45,sample:1/12});
 // A copied blade older than this is not used for a contact point (the foe's body is used instead).
 const BLADE_FRESH=.3;
 const GROOVE_VERTICES=MARK_STATIONS*3,SPARK_VERTICES=MARK_SPARKS*4,MARK_VERTICES=GROOVE_VERTICES+SPARK_VERTICES;
@@ -206,28 +214,45 @@ const flashVertex=`
  varying vec3 flashTint;
  void main(){
    #ifdef INSTANCES
-   vec3 center=world3.xyz,sweep=world1.xyz;float size=world0.x;
+   vec3 center=world3.xyz,sweep=world1.xyz,along3=world2.xyz;float size=world0.x;
    #else
-   vec3 center=world[3].xyz,sweep=world[1].xyz;float size=world[0][0];
+   vec3 center=world[3].xyz,sweep=world[1].xyz,along3=world[2].xyz;float size=world[0][0];
    #endif
    float age=clock-flashInfo.x,life=max(flashInfo.y,0.001),seed=flashInfo.w,tint=flashInfo.z;
    float k=clamp(age/life,0.,1.);
    // Steel and ink; colour only where it means something: ember for the answer to a perfect parry, gold for Starfall and
    // for the parry itself, crimson for her own wound.
-   flashTint=tint<0.5?vec3(0.62,0.72,0.84):tint<1.5?vec3(0.42,0.58,0.88):tint<2.5?vec3(0.98,0.34,0.09):tint<3.5?vec3(0.58,0.68,0.86):tint<4.5?vec3(0.98,0.62,0.20):tint<5.5?vec3(0.42,0.64,0.94):tint<6.5?vec3(0.86,0.87,0.89):tint<7.5?vec3(0.42,0.64,0.94):tint<8.5?vec3(0.82,0.83,0.85):tint<9.5?vec3(0.78,0.13,0.12):tint<10.5?vec3(0.56,0.68,0.84):tint<11.5?vec3(0.86,0.87,0.89):tint<12.5?vec3(0.92,0.20,0.14):vec3(0.96,0.72,0.30);
+   flashTint=tint<0.5?vec3(0.62,0.72,0.84):tint<1.5?vec3(0.42,0.58,0.88):tint<2.5?vec3(0.98,0.34,0.09):tint<3.5?vec3(0.58,0.68,0.86):tint<4.5?vec3(0.98,0.62,0.20):tint<5.5?vec3(0.42,0.64,0.94):tint<6.5?vec3(0.86,0.87,0.89):tint<7.5?vec3(0.42,0.64,0.94):tint<8.5?vec3(0.82,0.83,0.85):tint<9.5?vec3(0.78,0.13,0.12):tint<10.5?vec3(0.56,0.68,0.84):tint<11.5?vec3(0.86,0.87,0.89):tint<12.5?vec3(0.92,0.20,0.14):tint<13.1?vec3(0.80,0.86,0.94):vec3(0.86,0.12,0.08);
    vec3 right=vec3(view[0][0],view[1][0],view[2][0]);
    vec3 up=vec3(view[0][1],view[1][1],view[2][1]);
    // Handedness-independent surgical pull toward camera: clears character surface under LEQUAL
    // while STILL properly occluding behind walls, rocks and terrain!
    vec3 eye=-(view[3].xyz*mat3(view));
    vec3 toEye=normalize(eye-center+vec3(0.0001));
-   center+=toEye*min(0.38,size*0.30);
+   center+=toEye*(tint>13.5?sweep.y+0.80*abs(dot(along3,toEye)):min(0.38,size*0.30));
    vec2 q;
    float part=position.z;
-   if(tint>12.5&&part<0.5){
-     // The perfect parry's own ring; its lines and splinters are drawn with the blows below.
-     q=position.xy*size*(0.50+0.95*(1.-(1.-k)*(1.-k)*(1.-k)));
-     flashLook=vec4(position.xy,k,7.5);
+   if(tint>13.5){
+     // The fissure: one card on the foe's body, as wide as that body looks from here. sweep.x: when it began to close (less
+     // than none: still open), sweep.y: half the body's thickness; along3: its length (a beast's), from the chest.
+     float wide=(sweep.y+0.40*abs(dot(along3,right)))/size;
+     q=part<0.5?position.xy*vec2(wide,1.)*size:vec2(0.);
+     flashTint=vec3(seed,sweep.x<0.?0.:clamp((clock-sweep.x)/${RUPTURE.close.toFixed(2)},0.,1.),wide);
+     flashLook=vec4(position.xy,age,part<0.5?9.:3.);
+   }else if(tint>12.5||(tint>9.5&&tint<10.5)){
+     // Steel met steel: everything goes one way (sweep), the way the weapon that gave in was thrown.
+     bool held=tint<12.5,beaten=tint>13.1;
+     vec2 flat2=vec2(dot(sweep,right),dot(sweep,up));
+     float seen=length(flat2);
+     vec2 d=seen>0.12?flat2/seen:vec2(seed>0.5?0.86:-0.86,0.51),n=vec2(-d.y,d.x);
+     if(d.x<0.)n=-n;
+     if(part<0.5&&!held){
+       float u=position.x*0.5+0.5;
+       q=(d*(u*1.50+0.04)+n*(position.y*0.40+0.10))*size*(beaten?1.25:1.);flashLook=vec4(u,position.y,k,7.6);
+     }else if(part>0.5&&part<1.5){
+       float u=position.x;
+       q=(d*(u*1.70-0.60)*(held?0.72:1.)+n*position.y*(beaten?0.110:0.036))*size;flashLook=vec4(u*2.-1.,position.y,k,beaten?7.2:7.1);
+     }else{q=vec2(0.);flashLook=vec4(0.,2.,1.,7.1);}
    }else if(tint>10.5&&tint<12.5){
      // Daylight-readable 4-ray anamorphic eye glint: instant snap -> clear hold (14%-55%) -> crisp vanish.
      float snap=smoothstep(0.,0.14,k);
@@ -275,39 +300,32 @@ const flashVertex=`
      vec2 flat2=vec2(dot(sweep,right),dot(sweep,up));
      float seen=length(flat2),pierce=1.-smoothstep(0.22,0.46,seen),loose=0.55+0.5*seed;
      vec2 d=seen>0.22?flat2/seen:vec2(cos(loose),-sin(loose)),n=vec2(-d.y,d.x);
-     bool strong=(tint>0.5&&tint<4.5)||tint>7.5,guarded=tint>9.5&&tint<10.5,felled=tint>2.5&&tint<3.5,met=tint>12.5;
-     // Steel met exactly: one long level line, whatever way the blades came.
-     if(met){d=vec2(cos(0.16-0.32*seed),sin(0.16-0.32*seed));n=vec2(-d.y,d.x);pierce=1.;}
-     float reach=met?2.35:felled?2.75:tint<0.5?1.70:guarded?1.15:strong?2.30:1.7;
-     float heft=met?0.15:felled?0.27:tint<0.5?0.17:guarded?0.17:strong?0.24:0.18;
+     bool strong=(tint>0.5&&tint<4.5)||tint>7.5,felled=tint>2.5&&tint<3.5;
+     float reach=felled?2.75:tint<0.5?1.70:strong?2.30:1.7;
+     float heft=felled?0.27:tint<0.5?0.17:strong?0.24:0.18;
      if(part<0.5){
        float grow=0.62+0.55*(1.-(1.-k)*(1.-k)*(1.-k));
-       vec2 blot=guarded||!strong?vec2(0.62,0.42):felled?vec2(1.55,0.95):vec2(1.25,0.70);
+       vec2 blot=!strong?vec2(0.62,0.42):felled?vec2(1.55,0.95):vec2(1.25,0.70);
        q=(d*position.x*blot.x+n*position.y*blot.y)*size*grow+d*size*0.22*k;
        flashLook=vec4(position.xy,k,0.);
      }else if(part<2.5){
        float second=part-1.;
        float late=second*0.10,kk=clamp((k-late)/(1.-late),0.,1.);
        float run=1.-pow(1.-min(1.,kk*5.),3.);
-       bool crossed=met||guarded||(tint>1.5&&tint<2.5);
-       if(second>0.5){
-         if(tint<0.5||(!strong&&!guarded)){run=0.;}
-         else if(crossed){float t=met?0.62:guarded?1.75:1.25;d=vec2(d.x*cos(t)-d.y*sin(t),d.x*sin(t)+d.y*cos(t));n=vec2(-d.y,d.x);reach*=met?0.62:guarded?0.9:0.72;heft*=0.8;}
-         else{reach*=0.66;heft*=0.55;}
-       }
+       if(second>0.5){if(!strong)run=0.;else{reach*=0.66;heft*=0.55;}}
        float x=position.x*2.-1.,at=mix(-1.,x,run);
        // Most of it lies on the way out: a line as long behind as ahead ran back over the one who struck.
-       q=d*((at*0.72+0.30)*reach*size+size*0.20*kk)+n*position.y*size*heft*(1.-0.55*kk)+(second>0.5&&!crossed?n*size*0.34:vec2(0.));
-       flashLook=run>0.001&&k>=late?vec4(x,position.y,kk,second>0.5&&!crossed?0.8:0.7):vec4(0.,2.,1.,0.7);
+       q=d*((at*0.72+0.30)*reach*size+size*0.20*kk)+n*position.y*size*heft*(1.-0.55*kk)+(second>0.5?n*size*0.34:vec2(0.));
+       flashLook=run>0.001&&k>=late?vec4(x,position.y,kk,second>0.5?0.8:0.7):vec4(0.,2.,1.,0.7);
      }else{
        float i=part-3.,h=fract(sin(part*12.77+seed*37.)*1253.7),h2=fract(sin(part*41.3+seed*17.)*917.3);
-       bool gone=i>(tint<0.5?2.5:guarded?3.5:5.5);
+       bool gone=i>(tint<0.5?2.5:5.5);
        float off=(h-0.5)*mix(felled?2.1:1.25,6.2832,pierce)+(i>4.5&&felled?3.1416:0.);
        vec2 w=vec2(d.x*cos(off)-d.y*sin(off),d.x*sin(off)+d.y*cos(off));
-       float out2=1.-(1.-k)*(1.-k),far=size*(strong&&!guarded?2.6:1.7)*(0.45+0.75*h2);
+       float out2=1.-(1.-k)*(1.-k),far=size*(strong?2.6:1.7)*(0.45+0.75*h2);
        vec2 at=w*(size*0.16+far*out2)-vec2(0.,size*(0.50+0.7*h)*k*k);
        vec2 lie=normalize(w*far*2.*(1.-k)-vec2(0.,size*(1.0+1.4*h)*k)+vec2(0.0001)),aside=vec2(-lie.y,lie.x);
-       float length2=size*(0.26+0.34*h2)*(1.-0.35*k)*(strong?1.25:1.),thick=size*(0.058+0.040*h)*(1.-0.3*k);
+       float length2=size*(0.26+0.34*h2)*(1.-0.35*k)*(strong?1.25:1.),thick=size*(0.034+0.026*h)*(1.-0.3*k);
        q=gone?vec2(0.):at+lie*(position.x*2.-1.)*length2+aside*position.y*thick;
        flashLook=gone?vec4(0.,2.,1.,1.):vec4(position.x*2.-1.,position.y,k,h2>0.46?1.3:1.);
      }
@@ -324,6 +342,9 @@ const flashFragment=`
  varying vec3 flashTint;
  ${CAVE_FOG_GLSL}
  ${VFX_GLSL_HUE_RAMP}
+ float crackHash(float n){return fract(sin(n*12.9898+4.137)*4375.85453);}
+ // Where the splinter of a cell has its middle. One of them always lies right on the chest (heart): that one is knocked out.
+ vec2 splinterAt(vec2 c,vec2 heart){vec2 own=floor(heart);if(abs(c.x-own.x)+abs(c.y-own.y)<0.5)return heart-own;float n=dot(c,vec2(7.13,13.71));return vec2(0.12)+0.76*vec2(crackHash(n),crackHash(n+3.3));}
  void main(){
    if(caveFogHidesInk(flashPoint))discard;
    float k=flashLook.z,fade=1.-k*k*(0.4+0.6*k);
@@ -331,20 +352,56 @@ const flashFragment=`
    bool isDanger=flashTint.r>flashTint.g*4.0&&flashTint.g>0.15;
    vec3 deepInk=isDanger?vec3(0.36,0.06,0.05):vec3(0.034,0.036,0.048);
 
+   if(flashLook.w>=8.){
+     // The fissure: the chest breaks as plate or bone does, along the straight edges between splinters. Of those edges only
+     // the ones that run outward open, each as far as it likes; the splinter in the middle and one or two beside it are
+     // knocked out. Black; the light is in the holes and in the deepest cracks. All of it ends before the body does.
+     float age=flashLook.z,closing=flashTint.y,seed=floor(flashTint.x*37.),open=1.-pow(1.-min(1.,age*9.),3.);
+     vec2 card=flashLook.xy,p=card*vec2(flashTint.z,1.);
+     float rim=length(card*vec2(1.,0.92)),there=(1.-smoothstep(0.42*open,0.98*open+0.001,rim+0.30*(texture2D(uAtlas,p*0.6+seed*0.21).g-0.5)))*(1.-closing);
+     if(there<0.01)discard;
+     vec4 grain=texture2D(uAtlas,p*1.7+seed*0.37);
+     vec2 pieces=vec2(4.4,3.5)/(0.5+0.5*max(1.,flashTint.z)),heart=vec2(seed*3.7,seed*1.9)+0.31,g=p*pieces+heart+(grain.rg-0.5)*0.09,cell=floor(g),f=g-cell,near=vec2(0.),home=vec2(0.),other=vec2(0.),across=vec2(1.,0.);
+     float best=8.,lip=8.;
+     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=vec2(float(i),float(j)),r=c+splinterAt(cell+c,heart)-f;float d=dot(r,r);if(d<best){best=d;near=r;home=c;}}
+     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=vec2(float(i),float(j)),r=c+splinterAt(cell+c,heart)-f,v=r-near;if(dot(v,v)<0.0001)continue;float d=dot(0.5*(near+r),normalize(v));if(d<lip){lip=d;other=c;across=normalize(v);}}
+     float edge=crackHash(dot(cell+home+cell+other,vec2(5.31,9.17))),out0=abs(dot(vec2(-across.y,across.x),normalize(p+vec2(0.001))));
+     float half0=(0.034+0.105*edge)*(0.30+0.16*pieces.x)*there*step(0.74-0.25*there,out0*0.62+edge*0.55)*(0.30+0.70*there)*(1.-0.20*smoothstep(0.15,0.8,age));
+     float ink=1.-smoothstep(half0-0.022,half0+0.022,lip),depth=(half0-lip)/0.115;
+     vec2 middle=p+near/pieces;float mine=crackHash(dot(cell+home,vec2(3.17,8.31))),hole=step(length(middle),0.105+0.25*step(0.80,mine))*step(0.35,open)*(1.-closing);
+     float coal2At=texture2D(uAtlas,p*2.3+seed*0.19).g;ink=max(ink,hole);depth=max(depth,hole*smoothstep(0.08,0.38,lip+0.26*(grain.g-0.5)+0.16*(coal2At-0.5))*1.12);
+     // The light: hard and hot for a moment, then embers that creep about in the depth and never fill it.
+     vec4 coal=texture2D(uAtlas,p*0.55+vec2(seed*0.13,age*0.045)),coal2=texture2D(uAtlas,p*1.45-vec2(age*0.06,seed*0.21));
+     float burst=1.-smoothstep(0.04,0.34,age),live=smoothstep(0.36,0.62,coal.g*0.50+coal2.g*0.55+0.5*burst),deep=smoothstep(0.60-0.12*burst,0.80-0.12*burst,depth+0.22*(coal2.g-0.5));
+     vec3 light=mix(mix(vec3(0.24,0.010,0.010),vec3(0.84,0.11,0.035),live),vec3(1.,0.60,0.28),(0.75+0.25*burst)*smoothstep(0.70-0.26*burst,1.08-0.26*burst,coal2.a*0.75+0.45*coal.g+0.10*deep));
+     float glow=there*exp(-dot(p,p)*9.)*(0.34*burst+0.04),a=max(ink*0.97,glow*0.4);
+     if(a<0.012)discard;
+     gl_FragColor=vec4(mix(deepInk*0.6,light,deep)*ink*0.97+vec3(0.60,0.050,0.028)*glow*(1.-ink),a);
+     return;
+   }
    if(flashLook.w>=7.){
-     // The ring of a perfect parry: torn into a few brush strokes, ink outside, gold on its inner side.
-     float r=length(flashLook.xy);
-     if(r>1.)discard;
-     float ang=atan(flashLook.y,flashLook.x+0.0001)/6.2831853+0.5;
-     vec4 hair=texture2D(uAtlas,vec2(ang*2.0+0.13,0.40+r*0.5)),tex=texture2D(uAtlas,vec2(ang*1.0+0.31,0.27));
-     float at=0.86+(tex.g-0.5)*0.09,thick=0.170*(1.-0.62*k),d=(at-r)/thick;
-     float whole=smoothstep(0.30+k*0.62,0.36+k*0.62,tex.g*0.72+hair.r*0.42);
-     // Two strokes, never a closed ring: with the lines through it that was a gunsight.
-     float arcs=smoothstep(0.18,0.34,abs(sin((ang+0.09)*6.2831853)));
-     float band=step(-0.55,d)*step(d,arcs)*whole*step(0.05,arcs)*(1.-smoothstep(0.62,1.,k));
-     if(band<0.02)discard;
-     float gold=step(0.05,d)*step(d,0.62+0.30*hair.r),lightIn=step(0.20,d)*step(d,0.42)*step(k,0.55);
-     gl_FragColor=vec4(mix(mix(deepInk,flashTint,gold),warmCore,lightIn)*band*0.95,band*0.95);
+     if(flashLook.w<7.3){
+       // Edge over edge: a hair of white in a hem of ink, there for three frames; the scratch of ink stays a moment longer.
+       float x=flashLook.x,y=flashLook.y;
+       // Beaten down, it snaps: two pieces out of line, a gap between them.
+       if(flashLook.w>7.15){float snapped=x+0.16*y;if(abs(snapped+0.08)<0.045+0.10*k)discard;y=y*3.05+(snapped>-0.08?1.05:-0.95)*(0.55+0.45*min(1.,k*5.));}
+       float half0=pow(max(0.,(1.+x)*0.5),0.70)*pow(max(0.,1.-x),0.30)*1.12,side=abs(y)/max(0.05,half0);
+       if(side>1.||k>0.42)discard;
+       float a=1.-smoothstep(0.24,0.42,k),white=1.-smoothstep(0.56,0.70,side+max(0.,k-0.16)*5.);
+       gl_FragColor=vec4(mix(deepInk,vec3(1.,0.995,0.98),white)*a,a);
+       return;
+     }
+     // The weapon thrown aside: one short swipe of a loaded brush, a band as broad as the blade is, bent a little by the arm:
+     // wet where it starts, split into dry hairs where it ends; it is gone from its beginning on, the way the weapon went.
+     float u=flashLook.x,run=min(1.,0.34+k*7.),bow=0.30-0.95*(u-0.62)*(u-0.62),half0=0.36*(1.-0.42*u),e=(flashLook.y-bow)/half0;
+     if(abs(e)>1.1||u>run)discard;
+     float strandy=texture2D(uAtlas,vec2(u*0.13+0.21,e*0.17+0.62)).r,fine=texture2D(uAtlas,vec2(u*0.22+0.63,e*0.36+0.50)).r,brush=strandy*0.45+fine*0.62;
+     float gone=(k-0.16)*1.75,dry=0.06+0.66*smoothstep(0.22,1.,u)+0.10*e*e+0.9*smoothstep(gone-0.30,gone+0.12,gone+gone-u);
+     float a=smoothstep(dry-0.06,dry+0.06,brush)*(1.-smoothstep(0.80,1.02,abs(e)+0.35*(0.5-fine)))*smoothstep(0.02,0.05,u-0.10*fine-0.05*abs(e))*(1.-smoothstep(0.62,0.90,k))*0.92;
+     if(a<0.02)discard;
+     // A few hairs of the brush carry the steel's light, or nothing of it would be seen at night.
+     float strand=smoothstep(0.66,0.78,fine)*smoothstep(0.10,0.45,u)*(flashTint.g<0.5?0.95:0.50);
+     gl_FragColor=vec4(mix(deepInk,flashTint*0.70,strand)*a,a);
      return;
    }
    if(flashLook.w>=6.){
@@ -569,6 +626,8 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  const flash=new Mesh('v03-contact-flash',scene);
  flashGeometry().applyToMesh(flash,false);
  const matrices=new Float32Array(FLASH_CAPACITY*16),flashInfo=new Float32Array(FLASH_CAPACITY*4),flashEnd=new Float64Array(FLASH_CAPACITY);
+ // The foe a fissure sits on (null: an ordinary flash), its middle against the foe's place and when it was last measured.
+ const torn=new Array(FLASH_CAPACITY).fill(null),tornAt=new Float32Array(FLASH_CAPACITY*4);
  flash.doNotSyncBoundingInfo=true;
  flash.thinInstanceSetBuffer('matrix',matrices,16,false);
  flash.thinInstanceSetBuffer('flashInfo',flashInfo,4,false);
@@ -640,7 +699,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   flashBounds.reConstruct(minimum,maximum,flash.getWorldMatrix());
  }
  function moveFlash(from,to){
-  matrices.copyWithin(to*16,from*16,from*16+16);flashInfo.copyWithin(to*4,from*4,from*4+4);flashEnd[to]=flashEnd[from];
+  matrices.copyWithin(to*16,from*16,from*16+16);flashInfo.copyWithin(to*4,from*4,from*4+4);flashEnd[to]=flashEnd[from];torn[to]=torn[from];tornAt.copyWithin(to*4,from*4,from*4+4);
  }
  function flashNow(){return useFlashSim?flashSimClock:seconds(flashEpoch);}
  function expireFlashes(){
@@ -648,7 +707,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   const clock=flashNow();let changed=false;
   for(let i=0;i<live;i++){
    if(clock<flashEnd[i])continue;
-   live--;if(i<live)moveFlash(live,i);
+   live--;if(i<live)moveFlash(live,i);torn[live]=null;
    i--;changed=true;
   }
   if(changed)syncFlash();
@@ -776,26 +835,28 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   return false;
  }
 
+ // A free slot, or the flash closest to its end.
+ function claim(){
+  expireFlashes();
+  if(!live){flashEpoch=now();if(useFlashSim)flashSimClock=0;}
+  let slot=live;
+  if(live===FLASH_CAPACITY){slot=0;for(let i=1;i<live;i++)if(flashEnd[i]<flashEnd[slot])slot=i;}else live++;
+  torn[slot]=null;return slot;
+ }
+ // way: true (the way of the last blade), false (none) or a direction {x,y,z}.
  function flashAt(kind,x,y,z,scale=1,way=true){
   if(disposed||!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))return false;
   const spec=FLASH_KINDS[kind]??FLASH_KINDS.light;
   const mul=Number.isFinite(scale)&&scale>0?scale:1;
-  expireFlashes();
-  const stamp=now();
-  if(!live){flashEpoch=stamp;if(useFlashSim)flashSimClock=0;}
-  const clock=useFlashSim?flashSimClock:(stamp-flashEpoch)/1000;
-  let slot=live;
-  if(live===FLASH_CAPACITY){
-   // Full: the flash closest to its end gives way.
-   slot=0;for(let i=1;i<live;i++)if(flashEnd[i]<flashEnd[slot])slot=i;
-  }else live++;
+  const slot=claim(),clock=flashNow();
   // Low hits (the finishing thrust) are lifted clear of the ground, which would cut the picture straight across.
   const low=ground(x,z)+spec.size*mul*.8;if(low>y&&low-y<1.2)y=low;
   const m=slot*16;
   matrices.fill(0,m,m+16);
   matrices[m]=spec.size*mul;
   // The way the blade went, for the cut line (none when no fresh blade: the shader takes a slant of its own).
-  if(way&&(now()-sweepAt)/1000<=BLADE_FRESH){matrices[m+4]=sweep[0];matrices[m+5]=sweep[1];matrices[m+6]=sweep[2];}
+  if(way&&way!==true){matrices[m+4]=way.x;matrices[m+5]=way.y;matrices[m+6]=way.z;}
+  else if(way&&(now()-sweepAt)/1000<=BLADE_FRESH){matrices[m+4]=sweep[0];matrices[m+5]=sweep[1];matrices[m+6]=sweep[2];}
   matrices[m+12]=x;matrices[m+13]=y;matrices[m+14]=z;matrices[m+15]=1;
   const i=slot*4;
   flashInfo[i]=clock;flashInfo[i+1]=spec.seconds;flashInfo[i+2]=spec.tint;flashInfo[i+3]=noise(stats.flashesMade*3.7+x*1.3+z*.7);
@@ -806,12 +867,59 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   return true;
  }
 
+ // ---- a broken posture: the fissure on the foe's body ----
+ // The chest bone, or a place on the body where a chest would be; the size from the hurt capsules (a few times a second:
+ // the pose of a staggered foe moves slowly). Kept against the foe's place, so that the fissure goes with it every frame.
+ function measureTorn(slot,foe,clock){
+  const at=foe.actor.position,o=slot*4,m=slot*16,first=tornAt[o+3]<=0;let low=Infinity,high=-Infinity,x=0,z=0,n=0,thick=0,capsules=null;
+  try{capsules=foe.hurtCapsules?.()??null;}catch{capsules=null;}
+  if(capsules)for(let i=0;i<capsules.length;i++){
+   const p=capsules[i]?.points,r=capsules[i]?.radius??0;if(!p?.[0]||!p[1])continue;
+   low=Math.min(low,p[0][1]-r,p[1][1]-r);high=Math.max(high,p[0][1]+r,p[1][1]+r);x+=p[0][0]+p[1][0];z+=p[0][2]+p[1][2];n+=2;thick=Math.max(thick,r);
+  }
+  if(!n){low=at.y;high=at.y+(Number.isFinite(foe.height)?foe.height:1.6);x=at.x;z=at.z;n=1;thick=Number.isFinite(foe.radius)?foe.radius:.4;}
+  x/=n;z/=n;let y=low+(high-low)*.66;
+  const chest=(foe.nodes?.Chest??foe.nodes?.['mixamorig:Spine2']??foe.nodes?.chest)?.getAbsolutePosition?.();
+  if(chest&&Math.abs(chest.y-y)<high-low){x=chest.x;y=Math.min(chest.y,high-(high-low)*.36);z=chest.z;}
+  const mix=first?1:.35;
+  tornAt[o]+=(x-at.x-tornAt[o])*mix;tornAt[o+1]+=(y-at.y-tornAt[o+1])*mix;tornAt[o+2]+=(z-at.z-tornAt[o+2])*mix;tornAt[o+3]=clock+RUPTURE.sample;
+  if(!first)return;
+  const tall=high-low,yaw=foe.actor.rotation?.y??0,fx=Math.sin(yaw),fz=Math.cos(yaw);let long=0;
+  if(capsules)for(let i=0;i<capsules.length;i++){const p=capsules[i]?.points;if(p?.[0]&&p[1])long=Math.max(long,Math.abs((p[0][0]-x)*fx+(p[0][2]-z)*fz),Math.abs((p[1][0]-x)*fx+(p[1][2]-z)*fz));}
+  // Upright: only as wide as the trunk. On four legs: its length counts too, as far as the eye sees it from the side.
+  if(long<tall*.42)long=0;
+  matrices[m]=Math.max(.26,Math.min(1.15,tall*.29));matrices[m+5]=Math.max(.20,Math.min(1,Math.min(thick*1.15,tall*.21)));
+  matrices[m+8]=fx*Math.min(1.6,long);matrices[m+10]=fz*Math.min(1.6,long);
+ }
+ function followTorn(clock){
+  let moved=false;
+  for(let i=0;i<live;i++){
+   const foe=torn[i];if(!foe)continue;
+   const m=i*16,o=i*4,at=foe.actor?.position,brain=foe.brain,started=flashInfo[o],closing=matrices[m+4]>=0;
+   if(!closing&&(!at||!brain||brain.hp<=0||foe.active===false||(!(brain.stagger>0)&&clock-started>RUPTURE.least))){matrices[m+4]=clock;flashInfo[o+1]=clock-started+RUPTURE.close;flashEnd[i]=clock+RUPTURE.close;}
+   if(at){if(clock>=tornAt[o+3]&&!closing)measureTorn(i,foe,clock);matrices[m+12]=at.x+tornAt[o];matrices[m+13]=at.y+tornAt[o+1];matrices[m+14]=at.z+tornAt[o+2];}
+   moved=true;
+  }
+  if(moved)syncFlash();
+ }
+ // The posture of a foe breaks: open until its stagger has run out (the game's own time), then it closes.
+ function rupture(foe){
+  if(disposed||!foe?.actor?.position)return false;
+  let slot=-1;for(let i=0;i<live;i++)if(torn[i]===foe)slot=i;
+  if(slot<0)slot=claim();
+  const clock=flashNow(),m=slot*16,o=slot*4;
+  matrices.fill(0,m,m+16);matrices[m+4]=-1;matrices[m+15]=1;torn[slot]=foe;tornAt.fill(0,o,o+4);
+  flashInfo[o]=clock;flashInfo[o+1]=1e4;flashInfo[o+2]=RUPTURE.tint;flashInfo[o+3]=noise(stats.flashesMade*3.7+foe.actor.position.x*1.3);flashEnd[slot]=clock+1e4;
+  measureTorn(slot,foe,clock);stats.flashesMade++;flash.material.setFloat('clock',clock);followTorn(clock);
+  return true;
+ }
+
  function turn(x,y,z){
   const d=Math.sqrt(x*x+y*y+z*z);if(!(d>.03))return;
   sweep[0]=x/d;sweep[1]=y/d;sweep[2]=z/d;sweepAt=now();
  }
  function dispose(){
-  if(disposed)return;disposed=true;
+  if(disposed)return;disposed=true;torn.fill(null);
   scene.onDisposeObservable.remove(observer);
   for(const mesh of [marks,flash]){const owned=mesh.material;mesh.dispose();owned?.dispose();}
   releaseVfxAtlas(scene);
@@ -854,7 +962,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    const h=ground(tip[0],tip[2]),high=tip[1]-h;
    if(high<CUT_NEAR&&pathCount<PATH){path[pathCount*3]=tip[0];path[pathCount*3+1]=tip[2];path[pathCount*3+2]=high;pathCount++;if(high<pathLow)pathLow=high;}
   },
-  mark,trim,
+  mark,trim,rupture,
   // A flash at a point, or at the contact with a foe (combat-feel's onImpact through boot.js).
   flash:flashAt,
   flashFoe(kind,foe,from){
@@ -870,12 +978,12 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
     useFlashSim=true;
     if(live)flashSimClock+=dt*Math.max(.12,Math.min(2,scale));
    }
-   expireMarks();expireFlashes();
+   expireMarks();expireFlashes();if(live)followTorn(flashNow());
   },
   reset(){
    watchAction=null;lastClip=Infinity;bladeAt=sweepAt=-Infinity;flashSimClock=0;pathId=null;pathDone=true;pathCount=0;
    if(count){count=0;head=0;syncMarks();}
-   if(live){live=0;syncFlash();}
+   torn.fill(null);if(live){live=0;syncFlash();}
   },
   inspect(){
    return {...stats,live:count,flashes:live,ready,marksEnabled:marks.isEnabled(false),flashEnabled:flash.isEnabled(false),

@@ -219,6 +219,17 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   },
   burst,
   // A ring on the ground; follow(): the point it stays under.
+  // The change of hands (user 2026-12-23: no circle on the ground for it): light goes over from the one to the other, a short
+  // stream at breast height, and a few feathers fall where it comes to rest. a, b: {x,y,z} on the ground.
+  pass(a,b,dark=0){
+   const dx=b.x-a.x,dz=b.z-a.z,far=Math.hypot(dx,dz)||1,ux=dx/far,uz=dz/far,n=calm()?5:16;
+   for(let i=0;i<n;i++){
+    const late=i/n*.16,time=.20+late+roll()*.05,side=(roll()-.5)*.34,low=.62+roll()*.75,high=.75+roll()*.7,x=a.x+ux*.18-uz*side,z=a.z+uz*.18+ux*side,ex=b.x-ux*.12+uz*side*.4,ez=b.z-uz*.12-ux*side*.4;
+    // Thrown a little up, it comes down on the other.
+    const fall=-5.5,vy=(b.y+high-a.y-low)/time-fall*time/2;spray(SPARK,x,a.y+low,z,(ex-x)/time,vy,(ez-z)/time,.05+roll()*.035,time,fall,0,dark);
+   }
+   for(let i=0;i<(calm()?2:6);i++){const t=roll()*TAU;spray(dark?SPLINTER:FEATHER,b.x+Math.sin(t)*.22,b.y+1.05+roll()*.5,b.z+Math.cos(t)*.22,Math.sin(t)*.7,.5+roll()*.8,Math.cos(t)*.7,.11+roll()*.05,.75+roll()*.4,dark?-3.2:-1.5,1.9,dark);}
+  },
   ring({x=0,y=0,z=0,radius=1.6,seconds=1,dark=0,follow=null,turn=0,strength=1}){const s=take(KIND.ring);s.x=x;s.y=y+.05;s.z=z;s.size=radius;s.seconds=seconds;s.dark=dark;s.follow=follow;s.turn=turn;s.strength=strength;return s;},
   // Light gathering at a point of a told scene; the caller moves and ends it.
   gather({dark=0}={}){const s=take(KIND.charge);s.seconds=1.1;s.size=.34;s.dark=dark;s.held=true;return s;},

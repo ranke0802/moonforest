@@ -2,12 +2,12 @@
 // Pure decisions over an injected navigation: no scene, no DOM. The party moves the body and lands the blows.
 //
 // - blade: runs at the foe the leader strikes (or the nearest), then fences it (party-duelist.js).
-// - light: keeps its distance, looses a bolt, heals the leader when hurt.
+// - light: keeps its distance, looses a bolt, heals the leader when hurt, blesses both as a fight begins (user 2026-12-23).
 // Foes keep their attention on the player; a companion never draws or takes a blow in play (only the story does that).
 export const ALLY=Object.freeze({
  follow:Object.freeze({start:3.1,stop:2.0,run:4.4,lost:20,walkSpeed:1.75,runSpeed:4.9}),
  blade:Object.freeze({seek:10.5,reach:1.25,wait:[.55,1.15],circle:1.05}),
- light:Object.freeze({seek:13,near:4.2,far:9.5,wait:[1.7,2.6],heal:.5,healWait:18}),
+ light:Object.freeze({seek:13,near:4.2,far:9.5,wait:[1.7,2.6],heal:.38,healWait:15,bless:1.4}),
  assist:Object.freeze({seconds:8,reach:26,run:6.6}),
  radius:.34,repath:.6,stuck:2.6,
 });
@@ -18,7 +18,7 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),flat=(a,b)=>Math.hypot(a.x-b.x
 export function createAlly({style='blade',random=Math.random,duelist=null}={}){
  const self={x:0,z:0,yaw:0},before={x:0,z:0},goal={x:0,z:0};
  const out={gait:'idle',act:null,target:null,speed:0,face:null,placed:false};
- let focus=null,focusFor=0,speed=0,wait=.6,healWait=4,path=null,pathAt=0,clock=0,stuck=0,moving=false,busy=0,side=1,sideFor=0,target=null,post=false;
+ let focus=null,focusFor=0,speed=0,wait=.6,healWait=4,path=null,pathAt=0,clock=0,stuck=0,moving=false,busy=0,side=1,sideFor=0,target=null,post=false,fought=0;
  const between=([a,b])=>a+random()*(b-a);
  const alive=foe=>!!foe?.active&&foe.brain?.hp>0&&foe.renderVisible!==false;
  // Whom to go for: the one the leader has just struck (from anywhere in sight), then whoever is at the leader's throat,
@@ -64,7 +64,8 @@ export function createAlly({style='blade',random=Math.random,duelist=null}={}){
   // Pushed along by a lunge (metres along its heading), kept out of walls.
   lunge(distance,navigation,limit){before.x=self.x;before.z=self.z;self.x+=Math.sin(self.yaw)*distance;self.z+=Math.cos(self.yaw)*distance;navigation?.constrain?.(self,before,ALLY.radius,limit?.(before));},
   // leader: {x,z,yaw,hurt 0..1}; foes: encounters or null outside a fight.
-  update(dt,{leader,foes=null,navigation=null,limit=null,calm=false,alert=true}){
+  // unblessed: her blessing is not on them and she could give it.
+  update(dt,{leader,foes=null,navigation=null,limit=null,calm=false,alert=true,unblessed=false}){
    clock+=dt;focusFor=Math.max(0,focusFor-dt);busy=Math.max(0,busy-dt);wait=Math.max(0,wait-dt);healWait=Math.max(0,healWait-dt);sideFor-=dt;
    out.act=null;out.face=null;out.placed=false;out.speed=0;out.gait='idle';
    const F=ALLY.follow,gap=flat(self,leader);
@@ -77,6 +78,7 @@ export function createAlly({style='blade',random=Math.random,duelist=null}={}){
    if(busy>0){out.target=target;return out;}
    const rule=ALLY[style],foe=calm?(target=null):choose(foes,leader,rule.seek,alert);out.target=foe;if(!foe)duelist?.leave();
    if(style==='light'&&!calm&&foes&&leader.hurt>=rule.heal&&healWait<=0&&gap<12){healWait=rule.healWait;wait=Math.max(wait,.8);out.act='heal';return out;}
+   fought=foe&&alert?fought+dt:0;if(style==='light'&&!calm&&unblessed&&fought>rule.bless&&gap<12){fought=0;wait=Math.max(wait,.5);out.act='bless';return out;}
    if(foe){
     const p=foe.actor.position,d=flat(self,p),toward=Math.atan2(p.x-self.x,p.z-self.z),body=Math.max(.3,foe.bodyRadius??foe.radius??.45);out.face=toward;
     if(style==='blade'&&duelist){

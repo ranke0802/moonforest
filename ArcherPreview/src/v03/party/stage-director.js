@@ -3,7 +3,7 @@
 // and someone to look at, and cuts the camera; a "beat" is the same frame waiting for one key of the player's.
 //
 // Cue (data/chapter2/act*.js): {set, cam, hour, weather, fade, sound, flash, silence, hold, then, halt, e:{pose, look}, j:{…}, h:{…}, c:{…}}
-//   e Elena, j Joachim, h Halian, c the chief, r Rika. look: 'e'|'j'|'h'|'c' that person's face, 'arm' the other's hands, 'down', 'out'.
+//   e Elena, j Joachim, h Halian, c the chief, r Rika. look: 'e'|'j'|'h'|'c' that person's face, 'arm' the other's hands, 'driver' the coachman beside her, 'down', 'out'.
 //
 // The warrior's actor waits at the played one's place; the bodies are the party's (party.js hands them over while a stage
 // is up). Camera: story.js cameraFocus → main.js follows it exactly. Cuts, with a slow drift inside a shot.
@@ -100,6 +100,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const far=new Vector3();
  function lookAt(one){
   const look=one.look;if(!look||look==='down')return null;
+  // The one who drives, beside her.
+  if(look==='driver'){if(!way)return null;const F=carriage().seat.feet,aside=set.ride.aside??0,s=Math.sin(set.yaw),c=Math.cos(set.yaw);return far.set(set.at.x+s*F[2]+c*aside,set.y+F[1]+1.30,set.at.z+c*F[2]-s*aside);}
   if(look==='out'&&way&&set.ride.edge)return far.set(set.at.x+Math.sin(set.yaw)*1.4,set.y+1.8,set.at.z+Math.cos(set.yaw)*1.4);
   if(look==='out'){const yaw=set.out??set.yaw;return far.set(one.head.x+Math.sin(yaw)*9,one.head.y-.35,one.head.z+Math.cos(yaw)*9);}
   if(look==='arm'){const other=people.get(one.role==='e'?'j':'e');if(!other)return null;const own=one.rig&&POSES[one.pose]?.reach,to=own&&own!=='rope'&&own!=='nape'?reachOf(one,own):null;if(to)return far.copyFrom(to.left).addInPlace(to.right).scaleInPlace(.5);return handsOf(other,far);}
@@ -234,10 +236,11 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   for(const role in set.people){const one=people.get(role);if(!one||one.npc)continue;const [right,ahead,turn=0,up=0]=set.people[role];Object.assign(one,spot([right,ahead,turn,up+(way.speed>.05?Math.abs(Math.sin(way.time*6.3+.4))*.010:0)]));}
  }
  function rideShot(name){
-  const W=set.at,g=set.y,fx=Math.sin(set.yaw),fz=Math.cos(set.yaw),rx=fz,rz=-fx,t=shotAge,car=carriage(),F=car.seat.feet,B=car.bed,see=(out,ahead,right,up)=>out.set(W.x+fx*ahead+rx*right,g+up,W.z+fz*ahead+rz*right);
+  const W=set.at,g=set.y,fx=Math.sin(set.yaw),fz=Math.cos(set.yaw),rx=fz,rz=-fx,t=shotAge,car=carriage(),F=car.seat.feet,see=(out,ahead,right,up)=>out.set(W.x+fx*ahead+rx*right,g+up,W.z+fz*ahead+rz*right);
   if(name==='plains'){const k=ease(t/2.6),hold=Math.min(1.6,Math.max(0,t-2.6)/3);see(eye,-(48-26*k-1.6*hold),24-13*k-.8*hold,42-29*k-.8*hold);see(aim,14-8*k,0,1);}
-  else if(name==='bed'){const near=1.5-.35*ease(t/3.2);see(eye,near-car.back,.3,B+1.02);see(aim,-car.back,0,B+.62);}
-  else if(name==='bed2'){const near=1.12-.14*ease(t/5);see(eye,near-car.back,-.42,B+.92);see(aim,-car.back,0,B+.70);}
+  // The two on the bench, from ahead and her side, the canopy behind them (the painting 'spring-wagon'); then she alone.
+  else if(name==='bed'){const k=ease(t/6);see(eye,3.35-.25*k,-1.55+.12*k,2.12);see(aim,F[2]-.05,-.02,1.86);}
+  else if(name==='bed2'){const near=1.22-.12*ease(t/5);see(eye,F[2]+near*.86,-.28-near*.62,2.10);see(aim,F[2]-.06,-.24,1.94);}
   else if(name==='driver'||name==='driver2'){const near=(name==='driver'?1.55:1.25)-.16*ease(t/5);see(eye,F[2]+near*.68,near*.74,F[1]+1.02);see(aim,F[2],0,F[1]+.92);}
   else if(set.ride.edge&&(name==='over'||name==='over2'||name==='eface'||name==='far'||name==='near')){
    // By her: over her shoulder to the road, her face, the wagon as she sees it.
@@ -266,7 +269,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   camera.lowerRadiusLimit=.3;camera.upperRadiusLimit=Math.max(camera.upperRadiusLimit??0,40);camera.minZ=Math.min(camera.minZ,.08);
   const changed=setId!==id;if(way&&changed){way=null;carriage()?.end();}
   set=next.ride?{...next,at:{x:0,z:0}}:next;setId=id;active=true;mark(true);api.input?.setSuspended?.(true);
-  if(next.ride&&!way){way={along:next.ride.from,speed:0,halt:false,time:0,fixed:null,edge:null};carriage().begin(next.ride.from);travel(0);camera.upperRadiusLimit=Math.max(camera.upperRadiusLimit,90);}
+  if(next.ride&&!way){way={along:next.ride.from,speed:0,halt:false,time:0,fixed:null,edge:null};carriage().begin(next.ride.from,next.ride.aside??0);travel(0);camera.upperRadiusLimit=Math.max(camera.upperRadiusLimit,90);}
   late.length=0;
   if(changed)for(const role of ROLES){if(next.people[role]){if(!stand(role,next.people[role]))late.push(role);}else{const old=people.get(role);if(old){letGo(old);people.delete(role);}}}
   for(const one of people.values())if(changed||!one.pose)dress(one);
@@ -360,6 +363,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   // Each line as it is shown (dialogue.js onLine).
   line(line,first=false){
    let cue=line?.cue;if(!cue)return;
+   if(cue.ribbon)party.tie?.(true);
    if(cue.sound)sound(cue.sound);if(cue.silence)sound('silence');
    if(missed){
     if(cue.black||cue.set&&cue.set!==missed.set)missed=null;
