@@ -68,7 +68,7 @@ export const POSES=Object.freeze({
  ring:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[.05,1,.12],[.5,.9,-.06])),reach:'rope'}),
  hold:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(arms([-.8,.56,.14],[.02,1,-.56]))}),
  // The dart: a hand to the neck, the back giving way.
- hit:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.2,.04],[1,.3,.06],[1,.32,.06],[.9,.5,.16]),limb('Right','arm',[.12,.34,-.92],[.62,-.72,.46]),limb('Left','arm',[-1,.24,.3],[-.6,.9,.1])),reach:'nape'}),
+ hit:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.2,.04],[1,.3,.06],[1,.32,.06],[.9,.5,.16]),limb('Right','arm',[.12,.34,-.92],[.62,-.72,.46]),limb('Left','arm',[-1,.24,.3],[-.6,.9,.1])),reach:'nape',points:Object.freeze({right:Object.freeze([-.22,-.58,.78])})}),
  // On his back where he fell, and on the stone bed (the whole body laid down: `lay`; story-poses.js LIE_CHAINS' frame).
  lying:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,chains:L([[m('Spine'),m('Spine1'),[1,.02,.02]],[m('Spine1'),m('Spine2'),[1,.03,.03]],[m('Spine2'),m('Neck'),[1,.05,.04]],[m('Neck'),m('Head'),[1,.1,.16]]],
   limb('Left','arm',[-.93,-.26,.34],[-.9,0,.18]),limb('Right','arm',[-.9,-.26,-.5],[-.2,.42,1]),limb('Left','leg',[-1,-.03,.24],[-1,-.05,.05]),limb('Right','leg',[-1,.2,-.2],[-1,-.22,.02]),[foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])])}),
@@ -117,6 +117,13 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true}
   elbow.absolutePosition.subtractToRef(hand.absolutePosition,lower);lower.scaleInPlace(-1);lower.normalize();S.addToRef(want.scaleToRef(d,V),spot);spot.subtractToRef(elbow.absolutePosition,aim);aim.normalize();
   Quaternion.FromUnitVectorsToRef(lower,aim,turn);rotate(elbow,turn);hand.computeWorldMatrix(!kept);
  }
+ // Which way a hand that has come to its place points (a pose's `points`: [up, front, left] in the body's frame).
+ const tips=['Left','Right'].map(side=>find(m(side+'HandMiddle1'))),flat=new Vector3();
+ function point(i,row,weight){
+  const {hand}=arms[i],tip=tips[i];if(!hand||!tip)return;hand.computeWorldMatrix(!kept);tip.markAsDirty?.();tip.computeWorldMatrix(!kept);tip.absolutePosition.subtractToRef(hand.absolutePosition,flat);if(flat.lengthSquared()<1e-8)return;flat.normalize();
+  const s=Math.sin(facingNow),c=Math.cos(facingNow);aim.set(s*row[1]+c*left*row[2],row[0],c*row[1]-s*left*row[2]);aim.normalize();Vector3.LerpToRef(flat,aim,weight,aim);aim.normalize();
+  Quaternion.FromUnitVectorsToRef(flat,aim,turn);rotate(hand,turn);
+ }
  // Every joint any pose, the head's turn, the hands or the ground ask for.
  const line=kept?createJointLine(root,[neck,head,...arms.flatMap(arm=>[arm.shoulder,arm.elbow,arm.hand]),...contact.joints(),...CHAIN_JOINTS.map(find)]):null;
  function turnHead(node,share){
@@ -141,6 +148,7 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true}
    const rate=1-Math.exp(-dt*5.2);yaw+=(wantYaw-yaw)*rate;pitch+=(wantPitch-pitch)*rate;
    if(Math.abs(yaw)>.002||Math.abs(pitch)>.002){turnHead(neck,HEAD.neck);turnHead(head,1-HEAD.neck);}
    if(reach){if(reach.left)bend(arms[0],reach.left,k);if(reach.right)bend(arms[1],reach.right,k);}
+   if(now?.points&&reach){if(now.points.left)point(0,now.points.left,k);if(now.points.right)point(1,now.points.right,k);}
    const need=now?.rest?contact.lift(sole*height/1.7):0;
    if(!Number.isFinite(lift))lift=need;else lift+=(need-lift)*(was||blend<1?1-Math.exp(-dt*9):1);
    return lift;
