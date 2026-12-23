@@ -1,13 +1,13 @@
-// Foes that strike from outside the picture (0.4): a splinter of ink with an ember in it at the edge of the screen, pointing to
-// their side, while they wind up; the ember burns bright as the blow lands. Nothing is drawn for a foe that can be seen. DOM only: at most MAX arrows, moved by transform and opacity.
+// Foes that strike from outside the picture (0.4): a red splinter at the edge of the screen, pointing to their side, while
+// they wind up, brighter as the blow lands: the same red as the way of the blow (foresight-fx.js) and the sword ring. Nothing is drawn for a foe that can be seen. DOM only: at most MAX arrows, moved by transform and opacity.
 import {unseen} from './attack-tells.js';
 export const MAX_ARROWS=3;
 const STYLE_ID='v03-threat-edge-style',CSS=`
 .v03-threat-edge{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:23}
 .v03-threat-edge>i{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;opacity:0;transition:opacity .1s linear}
-.v03-threat-edge>i>svg{width:100%;height:100%;display:block;fill:#140b09;stroke:#a5300f;stroke-width:.5}
-.v03-threat-edge>i>svg>path+path{fill:#e2500f;stroke:none}
-.v03-threat-edge>i.is-near>svg>path+path{fill:#ffc872}
+.v03-threat-edge>i>svg{width:100%;height:100%;display:block;fill:#1a0508;stroke:rgb(196,30,34);stroke-width:.5}
+.v03-threat-edge>i>svg>path+path{fill:rgb(196,30,34);stroke:none}
+.v03-threat-edge>i.is-near>svg>path+path{fill:rgb(255,58,48)}
 `;
 // Where a point stands in the camera's picture: out.x/out.y in -1..1 (y up), out.behind when it is behind the eye.
 export function screenSide(m,x,y,z,out){

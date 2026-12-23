@@ -84,9 +84,9 @@ const fragment=`
   float dead=1.-strength;
   float cut=mix(0.12,0.92,pow(dead,0.85));
   float body=smoothstep(cut,cut+0.10,edge*(0.72*tex.r+0.38*tex.g))*smoothstep(0.,0.16,strength);
-  // Ink that the limb drags behind it, with a coal in its middle as long as the blow is hot (as the marks that told of it).
+  // Ink that the limb drags behind it, red in its middle while the blow is on: the real one, passing where the red stroke (foresight-fx.js) was.
   float vein=smoothstep(0.62,0.92,edge+0.30*(tex.g-0.5))*smoothstep(0.35,0.85,strength)*(0.35+0.65*cueLook.z);
-  vec3 ember=mix(mix(vec3(0.36,0.030,0.012),vec3(0.95,0.24,0.045),smoothstep(0.10,0.55,vein)),vec3(1.0,0.78,0.38),smoothstep(0.70,1.0,vein));
+  vec3 ember=mix(mix(vec3(0.30,0.018,0.034),vec3(1.,0.227,0.188),smoothstep(0.10,0.55,vein)),vec3(1.0,0.78,0.74),smoothstep(0.70,1.0,vein));
   float a=body*0.88;if(a<0.012)discard;
   // A hem of dull red, or the ink is lost at night.
   vec3 ink=mix(vec3(0.045,0.028,0.028),vec3(0.42,0.045,0.020),0.65*(1.-smoothstep(0.10,0.42,edge)));
