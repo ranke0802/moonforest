@@ -639,7 +639,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if(playing)rest(dt);
    magic?.update(dt);shine(dt);watch();
    hud??=createPartyHud({doc,host:root,onPick:id=>{if(id!==active)ask();},onSkill:held=>skillHeld(held)});
-   const b=battle();face.members=members;face.active=active;face.shown=playing;face.heals=casterNow();face.fresh=playing?fresh:null;face.ghost=ghost;face.call=call;face.swap=mayswap;hud.set(face);if(playing)fresh=null;
+   const b=battle();face.members=members;face.active=active;face.shown=playing;face.heals=casterNow()&&!world().riding?.active;face.fresh=playing?fresh:null;face.ghost=ghost;face.call=call;face.swap=mayswap;hud.set(face);if(playing)fresh=null;
    for(const id of members){hud.life(id,id===active?(b?.playerHp??1)/(b?.playerMaxHp||1):health.get(id)??1);hud.breath(id,breathOf(id));}hud.cooldown(healWait/CAST.heal.wait);hud.blessing(blessed/CAST.bless.seconds);
   },
   // A map trip or the title: bodies and light go with the player model that is leaving.

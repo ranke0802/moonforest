@@ -8,7 +8,7 @@ export const HUD_GROUPS=Object.freeze([
   ['tools','.top-actions','상단 도구',false,1,1.25],
   ['map','#dot-minimap','미니맵',false,.85,1.4],
   ['diagnostics','#frame-diagnostics','성능 진단',false,1,1.4],
-  ['shield','#guard-button','방패 밀치기',false,.85,1.25],
+  ['shield','#guard-button','방패 밀치기 · 말에서 내리기',false,.85,1.25],
   ['potion','#potion-button','물약',false,.85,1.25],
   ['dodge','#dodge-button','회피',false,.85,1.25],
   ['attack','#attack-button','검 공격',false,.85,1.25],
@@ -124,8 +124,10 @@ export function resolveHudBox(group,value,box,viewport,responsiveScale=1){
 // orientation (stored under HUD_LAYOUT_KEY+':landscape' / ':portrait'), with
 // that default for landscape and the authored default for portrait.
 export const POTION_SLOTS_HUD_SELECTOR='#app[data-potion-slots][data-hud-input=pc] .mf-potion-bar, #app:not([data-potion-slots]) #potion-button, #app:not([data-hud-input=pc]) #potion-button';
+// ridingPlace (0.4): in the saddle the shield's button is the way down, and stands where the skill it takes the place of stands:
+// returns that group's id ('heal', 'wrestle') or null.
 // readableText (0.4): a group drawn smaller than authored gets --hud-text = 1/scale, which its words are multiplied by.
-export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{},onPauseChange=()=>{},onClose=()=>{},selectors={},orientationDefaults=null,readableText=false}){
+export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{},onPauseChange=()=>{},onClose=()=>{},selectors={},orientationDefaults=null,readableText=false,ridingPlace=null}){
   const doc=root.ownerDocument,win=doc.defaultView;
   const resolveGroups=()=>HUD_GROUPS.map(g=>({...g,selector:selectors[g.id]??g.selector})).map(g=>({...g,node:root.querySelector(g.selector)??doc.querySelector(g.selector)})).filter(g=>g.node);
   let groups=resolveGroups();
@@ -225,10 +227,11 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     boxes={};
     if(previewNode){previewNode.style.translate='';previewNode.style.scale='';}
     const items=draft??committed,fit=g=>{if(!responsiveGroups.has(g.id))return 1;const zoom=cssZoom(g.node);return responsiveHudScale({width:view.width/zoom,height:view.height/zoom});};
+    const lent=!editing&&root.dataset.v03Riding==='mounted'?ridingPlace?.():null,placed=g=>g.id==='shield'&&items[lent]?items[lent]:items[g.id];
     // Before measuring: larger words can make the group's box larger.
-    if(readableText)for(const g of groups){textScale(g.node,clamp(items[g.id].scale,g.min,g.max)*fit(g));if(displayNode(g)!==g.node)textScale(displayNode(g),clamp(items[g.id].scale,g.min,g.max)*fit(g));}
+    if(readableText)for(const g of groups){textScale(g.node,clamp(placed(g).scale,g.min,g.max)*fit(g));if(displayNode(g)!==g.node)textScale(displayNode(g),clamp(items[g.id].scale,g.min,g.max)*fit(g));}
     for(const g of groups){const r=displayNode(g).getBoundingClientRect();boxes[g.id]={x:r.left-view.left,y:r.top-view.top,width:r.width,height:r.height};}
-    for(const g of groups){const value=resolveHudBox(g,items[g.id],boxes[g.id],view,fit(g));for(const node of new Set([g.node,displayNode(g)])){if(value.x||value.y||value.scale!==1){const own=cssZoom(node);node.style.translate=`${value.x*view.width/own}px ${value.y*view.height/own}px`;node.style.scale=String(value.scale);node.style.transformOrigin='50% 50%';}node.toggleAttribute('data-hud-selected',editing&&g.id===selected);}}
+    for(const g of groups){const value=resolveHudBox(g,placed(g),boxes[g.id],view,fit(g));for(const node of new Set([g.node,displayNode(g)])){if(value.x||value.y||value.scale!==1){const own=cssZoom(node);node.style.translate=`${value.x*view.width/own}px ${value.y*view.height/own}px`;node.style.scale=String(value.scale);node.style.transformOrigin='50% 50%';}node.toggleAttribute('data-hud-selected',editing&&g.id===selected);}}
     previewNode?.querySelectorAll('[data-hud-component-selected]').forEach(node=>node.removeAttribute('data-hud-component-selected'));
     for(const [key,value] of Object.entries(items)){const parts=componentParts(key);if(!parts)continue;const owner=groups.find(g=>g.id===parts.group);if(!owner)continue;applyComponent(componentNode(owner.node,parts),value);if(previewNode&&owner.id===selected){const node=componentNode(previewNode,parts);applyComponent(node,value);if(editing&&key===selectedComponent)node?.setAttribute('data-hud-component-selected','');}}
     if(editing)controls();
@@ -364,7 +367,7 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
   // A closed dialog has no box: what changes in it (the frame rate in the settings, twice a second) must not measure the whole
   // HUD again. Opening it changes its size, which the observer above sees; one with parts the player has moved stays ready.
   const unseen=node=>{const dialog=(node.nodeType===1?node:node.parentElement)?.closest?.('dialog'),own=dialog&&!dialog.open?groups.find(g=>g.node===dialog):null;return !!own&&!Object.keys(draft??committed).some(key=>componentParts(key)?.group===own.id);};
-  const mutations=win.MutationObserver?new win.MutationObserver(rows=>{if(!rows?.length||rows.some(row=>!unseen(row.target)))schedule();}):null;for(const g of groups)if(g.node.tagName==='DIALOG')mutations?.observe(g.node,{childList:true,subtree:true});listen(win,'resize',schedule);draw();
+  const mutations=win.MutationObserver?new win.MutationObserver(rows=>{if(!rows?.length||rows.some(row=>!unseen(row.target)))schedule();}):null;for(const g of groups)if(g.node.tagName==='DIALOG')mutations?.observe(g.node,{childList:true,subtree:true});listen(win,'resize',schedule);if(ridingPlace)listen(root,'v03ridingchange',schedule);draw();
   // A piece that is made later than the last rebind() finds its place too (until 2026-12-23 Elena's healing button, made with the first
   // frame of chapter 2, could stay on top of the attack button). Only children of the app and the page are watched, not what is in them.
   const every=HUD_GROUPS.map(g=>selectors[g.id]??g.selector).join(','),arrivals=win.MutationObserver?new win.MutationObserver(rows=>{if(disposed)return;for(const row of rows)for(const node of row.addedNodes??[])if(node.nodeType===1&&(node.matches?.(every)||node.querySelector?.(every))){rebind();return;}}):null;

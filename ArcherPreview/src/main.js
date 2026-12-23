@@ -2669,7 +2669,8 @@ try {
     }
     hudLayout=setupHudLayout({root:$('#app'),storage:equipmentStorage,getReady:()=>ready&&!loadingAsset&&!mapTransition?.busy&&!frameLoop?.failed&&!controller?.dead,resetInput:()=>{input?.reset();cancelAttackInput();},onPauseChange:()=>reconcilePlayback(),onClose:message=>{world.v03Longsword?.invalidateAnchor?.();toast(message);},
       // 0.3: its own quest panel, and a reviewed landscape layout (portrait keeps the authored default).
-      ...(versionRoute.edition?{selectors:{quest:'.v03-quest',potion:POTION_SLOTS_HUD_SELECTOR},orientationDefaults:{landscape:hudLandscapeV03},readableText:true}:{})});
+      ...(versionRoute.edition?{selectors:{quest:'.v03-quest',potion:POTION_SLOTS_HUD_SELECTOR},orientationDefaults:{landscape:hudLandscapeV03},readableText:true,
+        ridingPlace:()=>world?.v03?.party?.casting?'heal':noShieldArm()?'wrestle':null}:{})});
     if(import.meta.hot)import.meta.hot.dispose(()=>{hudLayout?.dispose();commercialUi?.dispose();});
   }
   if(releaseEnabled&&new URLSearchParams(location.search).get('actorLab')==='1'){
