@@ -46,7 +46,7 @@ export const STAGE_SETS=Object.freeze({
  // The heart of the cave: the way in is ahead, the stone bed behind her.
  altar:Object.freeze({at:{x:29,z:-26},yaw:deg(0),side:-1,people:{e:[0,-1.4,0],r:[0,2.6,180]},look:{e:'r'},reach:1.25,cams:{stance:{eye:[-1.15,-.75,.62],aim:[.12,2.5,.92],drift:.03}}}),
  // She falls reaching for the altar, where he lies (the slab of cave-15-resurrection-altar is 2.12 m above the floor).
- altarFall:Object.freeze({at:{x:29,z:-34.2},needs:'cave-15-resurrection-altar',yaw:deg(180),side:-1,people:{e:[0,0,0],j:[0,5.35,90,2.12]},pose:{j:'lying'},cams:{low:{eye:[-.55,-2.3,1.0],aim:[.1,1.6,.85],drift:.03}}}),
- // The stone bed in the inner room: she has climbed up beside him.
- room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.10,-.25,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
+ altarFall:Object.freeze({at:{x:29,z:-34.2},needs:'cave-15-resurrection-altar',yaw:deg(180),side:-1,people:{e:[0,1.3,180],j:[0,5.35,90,2.12]},pose:{j:'lying'},cams:{low:{eye:[-4.6,.5,.95],aim:[.0,2.55,.14],drift:.03}}}),
+ // The stone bed in the inner room: she has climbed up beside him (the Fallen Saint's body, whose skirt is the wider one).
+ room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.06,-.34,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
 });
