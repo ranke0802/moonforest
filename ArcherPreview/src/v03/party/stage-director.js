@@ -356,7 +356,10 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
    if(first)return;
    // Said in the dark, the picture gone; it stays dark until the next one is up.
    if(cue.black){const mine=turn();cover(true);night=true;void later(FADE_MS+20).then(()=>{if(mine===turnAt&&!disposed)end(true);});return;}
-   if(coming||cue.fade&&active||cue.set&&(cue.set!==setId||!active))void change(cue,GATHER_LINE_MS);
+   if(coming||cue.fade&&active||cue.set&&(cue.set!==setId||!active)){
+    // The picture comes after its first line (its models were late): it still goes on to the shot the line is said in.
+    void change(cue,GATHER_LINE_MS).then(async up=>{if(!up||!cue.then)return;await later(Math.min(2.4,cue.hold??0)*1000);if(active&&setId===cue.set&&cam===cue.cam)cut(cue.then);});
+   }
    else if(active)apply(cue,false);
   },
   // The scene is over. The stage stays a moment: the next step may go on in the same picture.
