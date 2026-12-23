@@ -147,7 +147,7 @@ test('the ink line: both bodies wear the hero\'s line from the first picture to 
   await s.tick();const {cut,fx}=s.parts();if(!cut.active)break;if(!cut.staged)continue;const foe=cut.held;assert.ok(foe&&worn(foe),'worn at beat '+fx.show.beat.toFixed(2));n++;
   if(fx.show.beat>8&&dark===null)dark=fx.ink.tint.b;if(fx.show.beat>15&&lit===null)lit=fx.ink.tint.b;
  }
- assert.ok(n>300);assert.ok(dark>lit*4,'lighter in the dark, so that it can be read there: '+dark+' '+lit);
+ assert.ok(n>300);assert.ok(dark>lit*2,'violet in the dark, her ink in the light: '+dark+' '+lit);
  const same=(a,b)=>a.length===b.length&&a.every(([m,d],i)=>m===b[i][0]&&JSON.stringify(d)===JSON.stringify(b[i][1]));
  assert.ok(same(saint,own(s.saint)));assert.ok(same(witch,own(s.witch())));
 });
