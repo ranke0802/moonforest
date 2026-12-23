@@ -2,10 +2,9 @@ import {BoundingInfo, Mesh, Vector3, VertexData} from '@babylonjs/core';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {hitMarkMaterial} from './hit-marks.js';
-import {tellState} from './attack-tells.js';
+import {tellState,unseen} from './attack-tells.js';
 import {beastVoice} from '../action-audio.js';
 import {playElenaSfx} from './elena-sfx.js';
-import {VFX_GLSL_HUE_RAMP} from './vfx-palette.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 // Monster attack cues (2026-12-03, user): the strike shows as a swing trail, the way the warrior's own
@@ -77,7 +76,6 @@ const fragment=`
  varying vec4 cueLook;
  varying vec3 cuePoint;
  ${CAVE_FOG_GLSL}
- ${VFX_GLSL_HUE_RAMP}
  void main(){
   if(caveFogHidesInk(cuePoint)||cueLook.x<=0.003)discard;
   // x: strength (0 tail .. 1 fresh head), y: across (-1..1), z: heat (1 at contact), w: world arc-length u
@@ -85,14 +83,14 @@ const fragment=`
   vec4 tex=texture2D(uAtlas,vec2(cueLook.w*0.72,cueLook.y*0.5+0.5));
   float dead=1.-strength;
   float cut=mix(0.12,0.92,pow(dead,0.85));
-  float body=smoothstep(cut,cut+0.12,edge*(0.72*tex.r+0.38*tex.g))*smoothstep(0.,0.16,strength);
-  float spine=exp(-pow((1.-edge)/0.24,2.0))*body;
-  vec3 coreC=vec3(1.0,0.96,0.84);
-  vec3 midC=mix(vec3(0.96,0.22,0.14),vec3(0.98,0.52,0.16),cueLook.z);
-  vec3 deepC=vec3(0.42,0.05,0.06);
-  vec3 col=vfxHueRamp(clamp(spine*0.92+body*0.45,0.,1.),deepC,midC,coreC);
-  float pigA=clamp(body*0.64,0.,0.86);
-  gl_FragColor=vec4(col*pigA+col*(body*0.55+spine*1.45),clamp(pigA+spine*0.38,0.,0.92));
+  float body=smoothstep(cut,cut+0.10,edge*(0.72*tex.r+0.38*tex.g))*smoothstep(0.,0.16,strength);
+  // Ink that the limb drags behind it, with a coal in its middle as long as the blow is hot (as the marks that told of it).
+  float vein=smoothstep(0.62,0.92,edge+0.30*(tex.g-0.5))*smoothstep(0.35,0.85,strength)*(0.35+0.65*cueLook.z);
+  vec3 ember=mix(mix(vec3(0.36,0.030,0.012),vec3(0.95,0.24,0.045),smoothstep(0.10,0.55,vein)),vec3(1.0,0.78,0.38),smoothstep(0.70,1.0,vein));
+  float a=body*0.88;if(a<0.012)discard;
+  // A hem of dull red, or the ink is lost at night.
+  vec3 ink=mix(vec3(0.045,0.028,0.028),vec3(0.42,0.045,0.020),0.65*(1.-smoothstep(0.10,0.42,edge)));
+  gl_FragColor=vec4(mix(ink,ember,smoothstep(0.04,0.30,vein))*a,a);
  }`;
 
 function geometry(){
@@ -242,7 +240,7 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPo
    if(disposed)return;
    const list=encounters(),clock=seconds();
    if(list)for(let i=0;i<list.length;i++){
-    const foe=list[i];if(!foe?.active||!foe.brain)continue;
+    const foe=list[i];if(!foe?.active||!foe.brain||unseen(foe))continue;
     // 0.3 Mourning Elena 2P curated danger glint & warning cue for charge and Death Ray / Infernal Hands
     // (reuses the pooled 1-DC hit-marks glintDanger sprite: 0 new meshes, 0 new shaders).
     if(foe.kind==='elena'&&foe.phase===2&&foe.brain.chapterMagic&&foe.brain.hp>0&&!foe.storyHold&&!(foe.brain.stagger>0)){

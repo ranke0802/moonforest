@@ -9,7 +9,7 @@
 // (LineBook), so from the second time on the same attack is marked as soon as it begins. An attack whose keys are
 // written by hand (chapter-boss-attacks.js hits, chapter-enemy-brain.js profiles) says its line itself.
 // No allocation per frame: one reading object per foe (foe.attackLine), refilled per attack.
-import {tellState} from './attack-tells.js';
+import {tellState,unseen} from './attack-tells.js';
 
 export const LINES=Object.freeze(['center','high_left','high_right','low_left','low_right']);
 // Direction of each line on the ring (x right, y up); the straight blow is met in the middle.
@@ -93,7 +93,7 @@ export function createAttackLines({encounters,player,book=createLineBook()}){
    clear();const me=player();if(!me)return threat;
    let soonest=Infinity;
    for(const foe of encounters()??[]){
-    if(!foe?.active||foe.corpseGone||!(foe.brain?.hp>0)||!foe.actor?.position||foe.kind==='elena')continue;
+    if(!foe?.active||foe.corpseGone||!(foe.brain?.hp>0)||!foe.actor?.position||foe.kind==='elena'||unseen(foe))continue;
     const s=foe.tellState;if(!s?.windup||!(s.remaining>=0))continue;
     // A charge is not met with the blade: the marked ground says to leave it.
     if(s.charge){if(foe.attackLine)foe.attackLine.line=null;continue;}

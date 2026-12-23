@@ -97,6 +97,12 @@ test('on the horse nobody runs before them: he says so and is at the forest firs
  assert.ok(s.said.includes(J.DIALOGUES['c2-lead-ride'][0].text));assert.equal(s.guide.mode,'there');assert.ok(flat(s.at,way.at(-1))<1.5);
 });
 
+test('they come to stand right by him: he makes room, for his hands',()=>{
+ const s=stage('village',{hero:{x:3.4,z:52}});for(let i=0;i<900&&s.guide.mode!=='there';i++){s.tick();if(flat(s.player.position,s.at)>3)s.toward(s.at,4.4);}
+ for(let i=0;i<60;i++){s.tick();if(flat(s.player.position,s.at)>.7&&i<20)s.toward(s.at,4.4);}
+ assert.ok(flat(s.player.position,s.at)>=GUIDE.elbow-.06,'still at his elbow '+flat(s.player.position,s.at));assert.equal(s.guide.mode,'there');
+});
+
 test('small sums: his pace, and a place along a way',()=>{
  assert.ok(guidePace(6,4.4)>4.3&&guidePace(6,4.4)<4.5);assert.ok(guidePace(2,4.4)>guidePace(6,4.4));assert.equal(guidePace(12,0),GUIDE.slow);assert.equal(guidePace(-4,6),GUIDE.rush);
  const way={points:[{x:0,z:0},{x:10,z:0},{x:10,z:10}],at:[0,10,20]};assert.equal(alongWay(way,4,1),4);assert.equal(alongWay(way,11,5),15);assert.deepEqual(wayPoint(way,15),{x:10,z:5});assert.equal(alongWay(way,4,1,12,20),12);

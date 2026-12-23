@@ -1,7 +1,7 @@
 // The mark that says which way a blow comes (0.4, attack-lines.js), painted anew 2026-12-23 (user: "애들 장난감 같지 않음?" of the
 // closing ring with a dot, which together with the star on the head made a gun sight). Cuts of ink on the foe, from the side the
 // limb is drawn back to through its middle: one for a weapon, three claws for a beast. Embers run through them the way the blow
-// will go and reach the point as it lands. A straight blow: a beast's fangs close from above and below, a weapon's is one narrow cut.
+// will go and reach the point as it lands. A straight blow is one narrow cut, almost upright.
 // A sword already held to meet it turns the embers to pale steel, so the answer is seen before it lands.
 //
 // Cost: one mesh of SLOTS quads, one draw call while a blow is coming, off otherwise; its 4*SLOTS vertices are
@@ -12,6 +12,7 @@ import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {hitMarkMaterial} from './hit-marks.js';
 import {LINE_VECTOR} from './attack-lines.js';
+import {unseen} from './attack-tells.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 export const LINE_MARK=Object.freeze({slots:3,size:1.04,forward:.42,jaws:.30,side:.15,up:.12,appear:.14,after:.12});
@@ -30,7 +31,7 @@ const fragment=`
  precision highp float;
  uniform sampler2D uAtlas;
  varying vec4 vCue; // xy: the card (-1..1), zw: the side of the blow (0,0 straight)
- varying vec4 vLook; // progress, strength, met, 0 weapon · 1 claws · 2 straight weapon · 3 fangs
+ varying vec4 vLook; // progress, strength, met, 0 weapon · 1 claws · 2 straight
  varying vec3 vPoint;
  ${CAVE_FOG_GLSL}
  void main(){
@@ -43,17 +44,12 @@ const fragment=`
    vec2 d=normalize(vCue.zw+vec2(1e-5)),n=vec2(-d.y,d.x)*(d.x*d.y<0.?1.:-1.);float l=dot(p,d),w=dot(p,n);
    if(kind<.5){x=(.22-l)/.74;side=abs(w-.15*(1.-x*x)+.06)/max(.004,.088*pow(max(0.,(1.+x)*.5),.80)*pow(max(0.,1.-x),.45)*1.32);}
    else{float row=clamp(floor(w/.21+.5),-1.,1.),own=row*.5+.5;seed=own*.37;x=(.20-.13*row-l)/(.66-.10*abs(row-.3));side=abs(w-.21*row-.07*(1.-x*x)+.03)/max(.004,.060*pow(max(0.,(1.+x)*.5),.75)*pow(max(0.,1.-x),.45)*1.35);}
-  }else if(kind<2.5){
-   // One narrow cut, almost upright: the embers run from both its ends to the middle.
-   vec2 q=vec2(p.x+.17*p.y,p.y)/.86;x=1.-2.*abs(q.y);seed=step(0.,q.y)*.4;side=abs(q.x+.05*q.y*q.y)/max(.004,.088*pow(max(0.,1.-abs(q.y)),.72));
   }else{
-   // Fangs: three from above, two from below, broad at the root and bent, they close as it bites.
-   float s=p.y>0.?1.:-1.,upper=step(0.,p.y),cell=upper>.5?clamp(floor(p.x/.25+.5),-1.,1.):clamp(floor(p.x/.25),-1.,0.)+.5,mid=cell*.25;
-   float gap=mix(.17,-.09,t*t),long0=(upper>.5?.24+.12*abs(cell):.28),h=(abs(p.y)-gap)/long0;seed=cell*.29+s*.1;
-   x=1.-2.*h;float bend=cell*.12*h*h-cell*.04;side=h<0.||h>1.?9.:abs(p.x-mid-bend)/max(.004,.072*pow(h,.80)*pow(max(0.,1.-h),.28)*1.45);
+   // Straight at her: one narrow cut, almost upright. The embers run from both its ends to the middle.
+   vec2 q=vec2(p.x+.17*p.y,p.y)/.70;x=1.-2.*abs(q.y);seed=step(0.,q.y)*.4;side=abs(q.x+.05*q.y*q.y)/max(.004,.092*pow(max(0.,1.-abs(q.y)),.72));
   }
   if(side>1.6||abs(x)>1.)discard;
-  float grown=kind>2.5?1.2:mix(.05,1.15,smoothstep(0.,.80,t));
+  float grown=mix(.05,1.15,smoothstep(0.,.80,t));
   vec4 hair=texture2D(uAtlas,vec2(x*.34+seed+.13,side*.20*sign(p.y+p.x)+.62)),fine=texture2D(uAtlas,p*.9+seed);
   // The stroke grows the way the blow will go: half of it at once, its point with the embers. Its tail is dry.
   float dry=smoothstep(-.25,-1.,x)*.62,ragged=side+(fine.g-.5)*.42,ink=(1.-smoothstep(.90,1.02,ragged))*smoothstep(dry-.10,dry+.10,hair.r*.8+.22)*(1.-smoothstep(grown-.10,grown,x+(fine.g-.5)*.20));
@@ -69,7 +65,7 @@ const fragment=`
   gl_FragColor=vec4(mix(body,ember,glow)*alpha,alpha);
  }`;
 
-// Claws and fangs, or a weapon.
+// Claws, or a weapon.
 const BEASTS=new Set(['bear','wolf','boar','fox','ghoul-warrior','zombie']),beastly=foe=>!!foe.v02ContactParts||!!foe.regularWolfId||BEASTS.has(foe.kind);
 
 export function createAttackLineMarks({scene,camera=()=>scene.activeCamera,met=()=>false}){
@@ -97,7 +93,7 @@ export function createAttackLineMarks({scene,camera=()=>scene.activeCamera,met=(
    const eye=camera()?.globalPosition;
    if(encounters&&player)for(const foe of encounters){
     const line=foe?.attackLine,s=foe?.tellState;
-    if(!foe?.active||!s?.windup||!line?.line)continue;
+    if(!foe?.active||!s?.windup||!line?.line||unseen(foe))continue;
     let slot=slots.find(row=>row.foe===foe);
     if(!slot){slot=slots.find(row=>!row.foe);if(!slot)continue;slot.foe=foe;slot.serial=-1;}
     if(slot.serial!==line.serial){slot.serial=line.serial;slot.age=0;}
@@ -105,13 +101,15 @@ export function createAttackLineMarks({scene,camera=()=>scene.activeCamera,met=(
    }
    for(let i=0;i<N;i++){
     const slot=slots[i],foe=slot.foe;if(!foe)continue;
-    const line=foe.attackLine,s=foe.tellState,coming=foe.active&&foe.brain?.hp>0&&!(foe.brain.stagger>0)&&s?.windup&&line?.line;
+    const line=foe.attackLine,s=foe.tellState,coming=foe.active&&foe.brain?.hp>0&&!(foe.brain.stagger>0)&&s?.windup&&line?.line&&!unseen(foe);
     slot.age+=dt;if(!coming){slot.gone+=dt;if(slot.gone>=LINE_MARK.after||!foe.active){slot.foe=null;hide(i);continue;}}
     if(!line?.line||!eye||!player){hide(i);continue;}
     const jaws=foe.nodes?.head??null,p=foe.actor.position,body=foe.attackBodyHeight??1.5,v=LINE_VECTOR[line.line],dx=player.x-p.x,dz=player.z-p.z,d=Math.hypot(dx,dz)||1;
     // Right of the warrior who faces the foe, as in attack-lines.js.
     const rx=dz/d,rz=-dx/d,scale=Math.min(1.55,body)*LINE_MARK.size*.5;
-    centre.set(p.x+dx/d*LINE_MARK.forward+rx*v[0]*LINE_MARK.side*body,p.y+body*.62+v[1]*LINE_MARK.up*body,p.z+dz/d*LINE_MARK.forward+rz*v[0]*LINE_MARK.side*body);
+    // Clear of a broad body: it stood in the ogre's shoulder.
+    const ahead=LINE_MARK.forward+Math.max(0,(foe.radius??.42)-.42)*1.15;
+    centre.set(p.x+dx/d*ahead+rx*v[0]*LINE_MARK.side*body,p.y+body*.62+v[1]*LINE_MARK.up*body,p.z+dz/d*ahead+rz*v[0]*LINE_MARK.side*body);
     // On four legs it strikes with its head, which is a good way before its middle: the mark is at the jaws.
     if(jaws){const h=jaws.getAbsolutePosition(),out=LINE_MARK.jaws,wide=LINE_MARK.side;centre.set(h.x+dx/d*out+rx*v[0]*wide,h.y-.05+v[1]*LINE_MARK.up,h.z+dz/d*out+rz*v[0]*wide);}
     toEye.set(eye.x-centre.x,eye.y-centre.y,eye.z-centre.z);const len=toEye.length()||1;toEye.scaleInPlace(1/len);
@@ -119,7 +117,7 @@ export function createAttackLineMarks({scene,camera=()=>scene.activeCamera,met=(
     // The line is told in the warrior's left and right: seen from the front, the picture is mirrored with it.
     const facing=right.x*rx+right.z*rz>=0?1:-1;
     const progress=coming?1-s.remaining/Math.max(line.full,s.remaining,.05):1,strength=Math.min(1,slot.age/LINE_MARK.appear)*(1-slot.gone/LINE_MARK.after)*(foe===threat?.foe?1:.62);
-    const answered=foe===threat?.foe&&met(line.line)?1:0,look=(line.line==='center'?2:0)+(beastly(foe)?1:0);
+    const answered=foe===threat?.foe&&met(line.line)?1:0,look=line.line==='center'?2:beastly(foe)?1:0;
     for(let k=0;k<4;k++){
      const q=i*4+k,x=CORNER[k][0]*scale,y=CORNER[k][1]*scale;
      positions[q*3]=centre.x+right.x*x+up.x*y;positions[q*3+1]=centre.y+right.y*x+up.y*y;positions[q*3+2]=centre.z+right.z*x+up.z*y;

@@ -4,7 +4,7 @@ import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {BOSS_HEAVY_ATTACKS} from '../boss-spec.js';
 import {playerHurtBonus} from '../player-dimensions.js';
 import {hitMarkMaterial} from './hit-marks.js';
-import {tellState} from './attack-tells.js';
+import {tellState,unseen} from './attack-tells.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 // Where and when a foe's blow lands, told by the ground itself (2026-12-07; painted anew 2026-12-23, user: "이상한 소리와 함께
@@ -104,55 +104,61 @@ const fragment = `
  varying vec4 vTeleB; // metres (radius, run: half width), seed, furrows, danger (0, 1 heavy or charge, 2 witchcraft)
  ${CAVE_FOG_GLSL}
  float dice(float n){return fract(sin(n*12.9898+4.137)*4375.85453);}
+ // A straight ramp from a to b (a smoothstep costs three more steps a pixel, and there are many here).
+ float up(float a,float b,float x){return clamp((x-a)/(b-a),0.,1.);}
  void main(){
   float strength=vTeleA.z,shape=vTeleA.x;
-  if(strength<=0.004||caveFogHidesInk(vWorld))discard;
+  if(strength<=0.004)discard;
   float prog=clamp(vTeleA.y,0.,1.),struck=max(0.,vTeleA.y-1.),metres=max(0.2,vTeleB.x),seed=vTeleB.y,many=max(1.,vTeleB.z),kind=vTeleB.w;
-  vec4 earth=texture2D(uAtlas,vWorld.xz*0.21+seed*0.37),grit=texture2D(uAtlas,vWorld.zx*0.79-seed*0.21);
-  float wander=(earth.g-0.5)*0.34+(grit.g-0.5)*0.12;
   // hem: metres to the border. go: 0 at the foe, 1 where the blow ends. span: metres from the one to the other.
   // lane: which furrow, and how far beside its middle, in furrows. gap: metres between two of them here.
   float hem,go,span,lane,gap;
-  if(shape<0.5){
-   float r=length(vUV);if(r>1.)discard;
-   go=r;span=metres;hem=(1.-r)*metres;lane=(atan(vUV.x,vUV.y)/6.2831853+0.5)*many;gap=6.2831853*r*metres/many;
-  }else if(shape<1.5){
-   float r=length(vUV),turn=atan(vUV.x,vUV.y),half0=max(0.2,vTeleA.w);if(r>1.||abs(turn)>half0)discard;
-   go=r;span=metres;hem=min((1.-r)*metres,r*metres*sin(min(1.5707,half0-abs(turn))));
-   float bend=(go-0.55)*(go-0.55)*0.42*(seed>0.5?1.:-1.);lane=(turn/half0*0.86+bend)*0.5*many+0.5*(many-1.);gap=2.*half0*r*metres/(0.86*many);
-  }else{
+  if(shape>1.5){
    if(abs(vUV.x)>1.||vUV.y<0.||vUV.y>1.)discard;
-   span=max(0.6,vTeleA.w)*2.*metres;go=vUV.y;hem=min((1.-abs(vUV.x))*metres,(1.-go)*span);
-   hem=min(hem,go*span+0.10);lane=vUV.x*0.5*many+0.5*(many-1.);gap=2.*metres/many;
+   span=max(0.6,vTeleA.w)*2.*metres;go=vUV.y;hem=min(min((1.-abs(vUV.x))*metres,(1.-go)*span),go*span+0.10);
+   lane=vUV.x*0.5*many+0.5*(many-1.);gap=2.*metres/many;
+  }else{
+   float r=length(vUV);if(r>1.)discard;
+   float turn=atan(vUV.x,vUV.y);go=r;span=metres;hem=(1.-r)*metres;
+   if(shape<0.5){lane=(turn/6.2831853+0.5)*many;gap=6.2831853*r*metres/many;}
+   else{
+    float half0=max(0.2,vTeleA.w),in0=half0-abs(turn);if(in0<0.)discard;
+    hem=min(hem,r*metres*(in0<1.5707?sin(in0):1.));
+    lane=(turn/half0*0.86+(go-0.55)*(go-0.55)*(seed>0.5?0.42:-0.42))*0.5*many+0.5*(many-1.);gap=2.*half0*r*metres/(0.86*many);
+   }
   }
+  if(caveFogHidesInk(vWorld))discard;
+  vec4 earth=texture2D(uAtlas,vWorld.xz*0.21+seed*0.37),grit=texture2D(uAtlas,vWorld.zx*0.79-seed*0.21);
+  float wander=(earth.g-0.5)*0.34+(grit.g-0.5)*0.12;
   // The hem is torn, never beyond the reach: what the picture shows is where it hurts.
-  float torn=hem-0.015-0.16*max(0.,earth.g-0.42)-0.10*max(0.,grit.g-0.45),inside=smoothstep(0.,0.035,torn);
-  if(inside<=0.002)discard;
+  float torn=hem-0.015-0.16*max(0.,earth.g-0.42)-0.10*max(0.,grit.g-0.45),there=up(0.,0.035,torn)*strength;
+  if(there<=0.002)discard;
   // The front: metres it has still to go here (less than none: it has passed).
-  float ahead=(go-prog)*span+wander*0.9,burnt=smoothstep(0.06,-0.06,ahead),lock=smoothstep(0.80,0.97,prog);
+  float ahead=(go-prog)*span+wander*0.9,burnt=up(0.06,-0.06,ahead),lock=up(0.80,0.97,prog),cooled=1./(1.+1.9*max(0.,-ahead));
+  // Soot: thin in the open, thick at the hem, in the furrows and where the front has been.
+  float a=min(0.74,(0.15+0.27*burnt+0.44*up(0.34,0.02,torn+0.10*(grit.g-0.5)))*(0.62+0.62*earth.a)),heat=0.,core=0.,thrown=0.,near=0.;
   // The furrows: pointed at both ends, each with its own beginning and end.
   float cell=floor(lane+0.5);cell=shape<0.5?mod(cell,many):clamp(cell,0.,many-1.);
-  float own=dice(cell+seed*31.),own2=dice(cell*3.1+seed*17.),from=shape>1.5?0.02+0.10*own:shape<0.5?0.05+0.10*own:0.13+0.13*own,to=shape<0.5?0.62+0.36*own2:0.84+0.14*own2;
-  float off=(shape<0.5?(fract(lane+0.5)-0.5)-(own-0.5)*0.55-(own2-0.5)*0.9*(go-0.3):lane-cell-(own-0.5)*0.34)*gap+wander*(shape<0.5?1.05:shape<1.5?0.34:0.62)+(shape<0.5?(grit.g-0.5)*0.13:0.),deepest=(kind>0.5&&kind<1.5?0.075:0.055)*(many<3.5?1.35:1.)*(0.55+0.75*own2);
-  float wide=min(gap*0.42,deepest)*smoothstep(from,from+0.20,go)*(1.-smoothstep(to-0.42,to,go))*(0.60+0.80*grit.r);
-  float beside=abs(off),cut=(1.-smoothstep(wide*0.80,wide+0.012,beside))*step(0.004,wide),core=(1.-smoothstep(wide*0.30,wide*0.62,beside))*step(0.010,wide);
-  float thrown=cut<0.5?(1.-smoothstep(wide*1.1,wide*2.3+0.02,abs(off+wide*0.6)))*step(0.004,wide)*smoothstep(0.42,0.62,grit.a):0.;
-  // Embers: in the furrows behind the front, along the front, in the hem, as crumbs on burnt ground.
-  float trail=burnt*exp(min(0.,ahead)*1.7),line=(1.-smoothstep(0.012,0.050+0.045*grit.r,abs(ahead)))*smoothstep(0.30,0.52,grit.g*0.6+earth.r*0.55)*smoothstep(0.03,0.10,prog)*(1.-struck);
-  float rim=(1.-smoothstep(0.010,0.045+0.03*grit.r,torn-0.012))*smoothstep(0.24-0.22*lock,0.52-0.22*lock,earth.a*0.55+grit.r*0.5);
-  float crumb=smoothstep(0.80,0.92,grit.b*0.5+grit.g*0.75)*burnt*exp(min(0.,ahead)*2.4);
-  float heat=max(max(core*max(trail*0.95+0.12*burnt,lock*burnt),line*0.92),max(rim*(0.40+0.14*prog+0.60*lock),crumb*0.55));
-  heat=max(heat,struck*max(core,rim*0.8));heat=clamp(heat,0.,1.);
-  vec3 low=kind>1.5?vec3(0.20,0.03,0.24):vec3(0.34,0.030,0.012),mid=kind>1.5?vec3(0.62,0.15,0.58):vec3(0.93,0.23,0.045),hot=kind>1.5?vec3(1.,0.74,0.93):vec3(1.,0.76,0.36);
-  vec3 ember=mix(mix(low,mid,smoothstep(0.10,0.52,heat)),hot,smoothstep(0.66,1.,heat));
-  // Soot: thin in the open, thick at the hem, in the furrows and where the front has been.
-  float soot=0.15+0.27*burnt+0.44*(1.-smoothstep(0.02,0.34,torn+0.10*(grit.g-0.5)));soot*=0.62+0.62*earth.a;
-  soot=max(min(0.74,soot)*(1.-0.35*thrown),cut*0.90);
-  vec3 ground0=mix(vec3(0.050,0.036,0.032),vec3(0.30,0.22,0.16),thrown*0.55*(1.-cut));
-  float glow=smoothstep(0.08,0.40,heat),near=(1.-smoothstep(0.,0.24,beside-wide))*step(0.01,wide)*max(trail,struck)*0.17+(1.-smoothstep(0.,0.30,abs(ahead)))*0.11*step(0.03,prog)*(1.-struck);
-  float a=max(soot,glow*0.94);
-  vec3 col=mix(ground0*a,ember*a,glow)+mid*near*(1.-glow)*(1.+0.9*struck);
-  float there=inside*strength;
+  float own=dice(cell+seed*31.),own2=dice(cell*3.1+seed*17.);
+  float off=(shape<0.5?fract(lane+0.5)-0.5-(own-0.5)*0.55-(own2-0.5)*0.9*(go-0.3):lane-cell-(own-0.5)*0.34)*gap+wander*(shape<0.5?1.05:shape<1.5?0.34:0.62)+(shape<0.5?(grit.g-0.5)*0.13:0.),beside=abs(off);
+  if(beside<0.40){
+   float from=shape>1.5?0.02+0.10*own:shape<0.5?0.05+0.10*own:0.13+0.13*own,to=shape<0.5?0.62+0.36*own2:0.84+0.14*own2,deepest=(kind>0.5&&kind<1.5?0.075:0.055)*(many<3.5?1.35:1.)*(0.55+0.75*own2);
+   float ends=clamp((go-from)*5.,0.,1.)*clamp((to-go)*2.4,0.,1.),wide=min(gap*0.42,deepest)*ends*(2.-ends)*(0.60+0.80*grit.r);
+   if(wide>0.004){
+    float cut=clamp((wide+0.012-beside)*(1./(0.20*wide+0.012)),0.,1.);core=clamp((wide*0.62-beside)/(wide*0.32),0.,1.)*step(0.010,wide);
+    thrown=(1.-cut)*clamp((wide*2.3+0.02-abs(off+wide*0.6))/(wide*1.2+0.02),0.,1.)*up(0.42,0.62,grit.a);
+    a=max(a*(1.-0.35*thrown),cut*0.90);heat=core*max(burnt*cooled*0.95+0.12*burnt,lock*burnt);near=up(0.24,0.,beside-wide)*max(burnt*cooled,struck)*0.17;
+   }
+  }
+  // Embers along the front, in the hem, and as crumbs on burnt ground.
+  float line=up(0.050+0.045*grit.r,0.012,abs(ahead))*up(0.30,0.52,grit.g*0.6+earth.r*0.55)*up(0.03,0.10,prog)*(1.-struck);
+  float rim=up(0.045+0.03*grit.r,0.010,torn-0.012)*clamp((earth.a*0.55+grit.r*0.5-0.24+0.22*lock)*3.6,0.,1.);
+  heat=max(max(heat,line*0.92),max(rim*(0.40+0.14*prog+0.60*lock),up(0.80,0.92,grit.b*0.5+grit.g*0.75)*burnt*cooled*0.5));
+  heat=clamp(max(heat,struck*max(core,rim*0.8)),0.,1.);near+=up(0.30,0.,abs(ahead))*0.11*step(0.03,prog)*(1.-struck);
+  bool witch=kind>1.5;vec3 low=witch?vec3(0.20,0.03,0.24):vec3(0.34,0.030,0.012),mid=witch?vec3(0.62,0.15,0.58):vec3(0.93,0.23,0.045),hot=witch?vec3(1.,0.74,0.93):vec3(1.,0.76,0.36);
+  vec3 ember=mix(mix(low,mid,up(0.13,0.50,heat)),hot,up(0.68,0.98,heat));
+  float glow=up(0.10,0.38,heat);a=max(a,glow*0.94);
+  vec3 col=mix(mix(vec3(0.050,0.036,0.032),vec3(0.30,0.22,0.16),thrown*0.55)*a,ember*a,glow)+mid*near*(1.-glow)*(1.+0.9*struck);
   gl_FragColor=vec4(col*there,clamp(a,0.,0.96)*there);
  }`;
 
@@ -184,6 +190,7 @@ function buildGeometry() {
 
 // Classify an active foe's attack into a reusable descriptor (writes into `out`, zero allocations).
 export function classifyFoeTelegraph(foe, out) {
+  if (unseen(foe)) return false;
   const b = foe?.brain;
   // A story-driven attack (story.js, the first fight's wolf drills): the story says where the zone is.
   // foe.storyTell = {shape,x,y,z,yaw,width,length,startOffset,radius,halfAngle,progress,danger,serial} or null.

@@ -12,7 +12,7 @@
 // Moves the member of the story's cast who is there anyway (cast-models.js walkTo); owns no scene object, only a crouch over
 // his standing pose, given back in drop().
 import {livingFoe} from '../chain-ray.js';
-import {createCrouchPose} from '../story-poses.js';
+import {createBonePose} from '../bone-pose.js';
 import {inSight,openSpot,roadWay} from './party-ground.js';
 
 // ahead: the metres he keeps before them. wait: with more between them he stops (still: while they stand about); near: and goes
@@ -20,8 +20,18 @@ import {inSight,openSpot,roadWay} from './party-ground.js';
 // danger: he goes no nearer to a beast; flee: and backs away from one inside this; calm: seconds after it is over. skip: how
 // long one straight leg of his way may be. call: seconds between his calls. lost: metres behind them at which he is set down
 // farther on, unseen. there: at the end of his way; hand: they are with him there. away: out of their company. room: his width.
-export const GUIDE=Object.freeze({ahead:6,wait:13,still:9,near:7,slow:1.7,top:5.4,rush:6.7,home:4.2,danger:11,flee:6.5,calm:1.1,skip:7,call:[5.5,8],lost:28,there:1.1,hand:7.5,away:15,room:.34});
+// elbow: nearer than this to somebody he makes room: he talks with his hands.
+export const GUIDE=Object.freeze({ahead:6,wait:13,still:9,near:7,slow:1.7,top:6,rush:6.9,home:4.2,danger:8.8,flee:5.2,calm:1.1,skip:7,call:[5.5,8],lost:28,there:1.1,hand:7.5,away:15,room:.34,elbow:1.2});
 
+// Low on bent knees, his eyes on what is ahead: the direction of each bone [up, ahead, to his left] (bone-pose.js). No deeper:
+// his trousers and boots are not made for a knee on the ground (looked at 2026-12-23). The soles stay flat.
+export const LOW=Object.freeze([
+ ['mixamorig:Spine','mixamorig:Spine1',[1,.36,0]],['mixamorig:Spine1','mixamorig:Spine2',[1,.42,0]],['mixamorig:Spine2','mixamorig:Neck',[1,.36,0]],['mixamorig:Neck','mixamorig:Head',[1,.16,0]],['mixamorig:Head','mixamorig:HeadTop_End',[1,-.10,0]],
+ ['mixamorig:LeftArm','mixamorig:LeftForeArm',[-.92,.36,.16]],['mixamorig:LeftForeArm','mixamorig:LeftHand',[-.55,.86,-.14]],
+ ['mixamorig:RightArm','mixamorig:RightForeArm',[-.96,.20,-.18]],['mixamorig:RightForeArm','mixamorig:RightHand',[-.70,.72,.06]],
+ ['mixamorig:LeftUpLeg','mixamorig:LeftLeg',[-.80,.58,.12]],['mixamorig:LeftLeg','mixamorig:LeftFoot',[-.95,-.30,0]],['mixamorig:LeftFoot','mixamorig:LeftToeBase',[-.67,.74,.06]],
+ ['mixamorig:RightUpLeg','mixamorig:RightLeg',[-.90,.38,-.12]],['mixamorig:RightLeg','mixamorig:RightFoot',[-.86,-.50,0]],['mixamorig:RightFoot','mixamorig:RightToeBase',[-.67,.74,-.12]],
+].map(row=>Object.freeze(row)));
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // His pace: what the player makes, more when he has less than `ahead` before them. lead: metres he is ahead (below nothing: behind).
 export function guidePace(lead,speed){return Math.max(GUIDE.slow,Math.min(lead<0?GUIDE.rush:GUIDE.top,speed+(GUIDE.ahead-lead)*.85));}
@@ -39,7 +49,8 @@ export function wayPoint(way,s,out={x:0,z:0}){
  out.x=a.x+(b.x-a.x)*k;out.z=a.z+(b.z-a.z)*k;return out;
 }
 
-export function createPartyGuide({api,story,chat=null,lines=()=>null,random=Math.random}){
+// other(): where the one beside the player stands ({x,z}), or null.
+export function createPartyGuide({api,story,chat=null,lines=()=>null,other=()=>null,random=Math.random}){
  const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,ahead={x:0,z:0};
  let member=null,step=null,mapId=null,way=null,mode='idle',me=0,you=0,clock=0,retry=0,hidden=0,lastX=0,lastZ=0,speed=0;
  // told: what has been said here ('start', 'end', 'hand'). cut: he has taken the short cut. sent: he goes home; away: he has gone.
@@ -81,7 +92,9 @@ export function createPartyGuide({api,story,chat=null,lines=()=>null,random=Math
  function crouch(on){
   if(on===!!duck)return;if(!on){duck.over=true;duck=null;return;}
   const mine=duck={pose:null,over:false},body=member.visual;
-  body.overlay?.((root,asset,dt)=>{mine.pose??=createCrouchPose(root);low=Math.max(0,Math.min(1,low+(mine.over?-dt:dt)*2.6));mine.pose.apply(low*low*(3-2*low));if(mine.over&&low<=0)body.overlay(null);});
+  body.overlay?.((root,asset,dt)=>{const pose=mine.pose??=createBonePose(root,LOW),rest=pose.feetAbove();low=Math.max(0,Math.min(1,low+(mine.over?-dt:dt)*2.6));pose.apply(low*low*(3-2*low));
+   // The body comes down as far as the bent leg lets it: the foot stays on the ground.
+   root.position.y-=pose.feetAbove()-rest;if(mine.over&&low<=0)body.overlay(null);});
  }
  function stand(){if(duck||low>0)member.visual.overlay?.(null);duck=null;low=0;}
  function flight(from){
@@ -103,9 +116,19 @@ export function createPartyGuide({api,story,chat=null,lines=()=>null,random=Math
  function drop(){if(member)stand();member=null;way=null;mode='idle';}
  function wait(h){mode='wait';callIn=1.1;face(h);}
  function arrive(h){mode='there';hidden=0;callIn=GUIDE.call[0];face(h);}
+ // Somebody has come to stand right by him: a step back, his face to them.
+ function makeRoom(at,h){
+  const o=other(),by=o&&flat(o,at)<flat(h,at)?o:h,d=flat(by,at);if(d>=GUIDE.elbow)return false;
+  const turn=d>.01?Math.atan2(at.x-by.x,at.z-by.z):0,nav=api.world?.navigation;
+  for(const to of [0,.7,-.7,1.4,-1.4]){const p={x:at.x+Math.sin(turn+to)*(GUIDE.elbow+.25-d),z:at.z+Math.cos(turn+to)*(GUIDE.elbow+.25-d)};
+   try{if(nav?.segmentClear?.(at,p,GUIDE.room)===false)continue;}catch{/* open ground */}
+   if(flat(p,h)<GUIDE.elbow-.05||o&&flat(p,o)<GUIDE.elbow-.05)continue;walk(p.x,p.z,1.5,Math.atan2(by.x-p.x,by.z-p.z));turned=clock;return true;}
+  return false;
+ }
  // He keeps his face to them, and calls now and then.
  function look(dt,h,gap){
   const at=self(),yaw=member.visual.yaw??0;if(member.visual.walking)return;
+  if(clock-turned>.8&&makeRoom(at,h))return;
   if(clock-turned>2.4&&Math.abs(wrap(Math.atan2(h.x-at.x,h.z-at.z)-yaw))>.6){face(h);return;}
   if((callIn-=dt)>0)return;callIn=GUIDE.call[0]+random()*(GUIDE.call[1]-GUIDE.call[0]);if(gap>45)return;
   const calls=step.lead.calls;if(calls?.length&&!chat?.active)shout(calls[called++%calls.length]);member.visual.gesture?.('Big_Wave_Hello');

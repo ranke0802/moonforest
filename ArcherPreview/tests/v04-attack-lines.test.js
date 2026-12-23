@@ -4,7 +4,8 @@ import {createAttackLines,createLineBook,lineFor,guardMeetsLine,LINES,LINE_GUARD
 import {evaluateSwordParry,SWORD_PARRY_CONFIG} from '../src/v03/sword-parry.js';
 import {parseHTML} from 'linkedom';
 import {createThreatEdge,screenSide} from '../src/v03/threat-edge.js';
-import {tellBrainDt,tellState,impactIn,TELL} from '../src/v03/attack-tells.js';
+import {tellBrainDt,tellState,impactIn,unseen,TELL} from '../src/v03/attack-tells.js';
+import {classifyFoeTelegraph} from '../src/v03/attack-telegraph-fx.js';
 import {ChapterEnemyBrain,CHAPTER_COMBAT} from '../src/v03/chapter-enemy-brain.js';
 
 const node=(x,y,z)=>({getAbsolutePosition:()=>({x,y,z}),isDisposed:()=>false});
@@ -79,4 +80,13 @@ test('every blow of a combination is told, the follow-up with a floor of its own
  }
  assert.ok(first>=TELL.min-.03,'first blow after '+first);assert.ok(second>=TELL.followMin-.03,'second blow '+second+' after the first');
  assert.equal(impactIn({kind:'elena',brain}),-1);assert.ok(tellState(f));
+});
+
+// The hidden bear of the herb hill (user, 2026-12-23: a red cross and a sound where nobody stood).
+test('a foe the story keeps out of sight announces nothing; one it holds in sight does',()=>{
+ const f=foe({tip:[-.6,1.3,2]});f.actor.isEnabled=()=>f.shown;f.shown=true;f.storyHold=()=>{};f.actor.rotation={y:0};
+ assert.equal(unseen(f),false);assert.ok(watch([f]).update().foe,'the lesson\'s wolf is held and still shows its blow');assert.equal(classifyFoeTelegraph(f,{}),true);
+ f.shown=false;assert.equal(unseen(f),true);
+ assert.equal(watch([f]).update().foe,null);assert.equal(classifyFoeTelegraph(f,{}),false);
+ f.storyHold=null;assert.equal(unseen(f),false,'only the story hides a foe for good');
 });

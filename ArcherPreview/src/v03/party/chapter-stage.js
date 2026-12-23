@@ -39,7 +39,7 @@ export function raidPlan(step,done){
 
 export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},makeRival=null}){
  let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,disposed=false;
- const guide=createPartyGuide({api,story,chat,lines:id=>content.DIALOGUES[id]??null});
+ const guide=createPartyGuide({api,story,chat,lines:id=>content.DIALOGUES[id]??null,other:()=>party.ally??null});
  const place={quest:null,step:null},later=ms=>new Promise(resolve=>setTimeout(resolve,ms)),lines=id=>content.DIALOGUES[id]??null;
  const heroAt=()=>api.getPlayer?.()?.position??null,within=at=>{const p=heroAt();return !!p&&(!at||(p.x-at.x)**2+(p.z-at.z)**2<=(at.radius??4)**2);};
  // The hour or the company of the next step is another one.

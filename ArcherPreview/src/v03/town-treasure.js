@@ -20,7 +20,7 @@ export const CHEST_VANISH_SECONDS=5;
 export const PICKUP_RADIUS=1.3;
 export const MAGNET_RADIUS=3.8;
 const MAGNET_COLLECT_RADIUS=.72,MAGNET_RELEASE_RADIUS=6.5,MAGNET_START_SPEED=4.2,MAGNET_ACCEL=26,MAGNET_MAX_SPEED=16,MAGNET_LIFT=.65,MAGNET_TIMEOUT=1.8;
-export function createTownTreasure({root,world,economy,canInteract,player,sound,equip=null,props=createQuestProps(world,{vanishOpenedAfter:CHEST_VANISH_SECONDS}),makeDrops=createItemDropView,gear=null,fieldChestsEnabled=new URLSearchParams(globalThis.location?.search).get('fieldChests')!=='0'}){
+export function createTownTreasure({root,world,economy,canInteract,player,sound,equip=null,wearer=null,props=createQuestProps(world,{vanishOpenedAfter:CHEST_VANISH_SECONDS}),makeDrops=createItemDropView,gear=null,fieldChestsEnabled=new URLSearchParams(globalThis.location?.search).get('fieldChests')!=='0'}){
  let drops=null,map=null,points=[],nearest=null,nearDrops=[],stamp=-1,clock=0,nextScan=0,loaded=false,hadVisibleDrops=false,domainSuppressed=false;
  // The scan (every .22 s) refills these two lists in place: written by index, then cut to length,
  // so a steady count keeps its storage. nearList holds save rows (plain data, emptied by clear());
@@ -36,7 +36,8 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
  let labelTier=0,labelLang='',pendingChest=null;
  const vanishingAuthored=new Map();
  let lastAuthoredRuntime=null;
- const doc=root.ownerDocument,button=doc.createElement('button'),pickup=createPickupNotice(root,{equip,compare:id=>{
+ const doc=root.ownerDocument,button=doc.createElement('button'),pickup=createPickupNotice(root,{equip,wearer,compare:id=>{
+  if(wearer?.()===false)return null;
   // A picked-up piece of gear better than the one worn in its slot: by how much (attack or defence).
   const item=TOWN_ITEMS[id];if(!item?.slot||item.chain)return null;
   const worn=economy.state.equipped[item.slot];if(worn===id)return null;

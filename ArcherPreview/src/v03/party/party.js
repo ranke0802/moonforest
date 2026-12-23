@@ -13,7 +13,7 @@
 // cover (prepare()). Nothing runs while the chapter has no party. No allocation in the frame path.
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {t} from '../i18n.js';
-import {createAlly} from './party-ally.js';
+import {ALLY,createAlly} from './party-ally.js';
 import {createDuelist} from './party-duelist.js';
 import {createPartyFencer} from './party-fencer.js';
 import {createPartyBody} from './party-body.js';
@@ -79,7 +79,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  const waiting=()=>post!==null&&!met,atPost=()=>waiting()&&(!post.map||post.map===world()?.mapId);
  const face={members:null,active:null,shown:false,heals:false,fresh:null,ghost:null,call:null,swap:true}; // the HUD's row, rewritten each frame
  const struck={id:-1,set:new Set()},aim=new Vector3(),vfx=()=>world()?.v03?.bossSkillVfx??null;
- const leader={x:0,z:0,yaw:0,hurt:0},hand={x:0,y:0,z:0},here={x:0,y:0,z:0};
+ const leader={x:0,z:0,yaw:0,hurt:0},beforeAlly={x:0,z:0},hand={x:0,y:0,z:0},here={x:0,y:0,z:0};
  const on=()=>members.length>0;
  const casterNow=()=>on()&&PARTY[active]?.style==='light';
  const heightAt=(x,z)=>world()?.terrain?.heightAt?.(x,z)??0;
@@ -244,12 +244,13 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(blessed<CAST.bless.seconds-CAST.bless.circle)circles.length=0; // their slots go back to the pool: somebody else's circle next
   for(const {id,slots} of circles){const at=placeOf(id);if(at)for(const slot of slots)if(slot.active)slot.mesh.position.set(at.x,heightAt(at.x,at.z)+.055,at.z);}
  }
- // lit: the moment after a change of hands, on the one who is played now: the outline alone lights up and goes.
+ // lit: the moment after a change of hands, on the one who is played now: the outline alone lights up as the light arrives
+ // (a quarter of a second: 1.4 down to 1) and goes.
  let lit=0;
  // The light on them: comes and goes softly, breathes slowly, and is not worn in a told scene.
  function shine(dt){
   const want=blessed>0&&!stageAct?Math.min(1,blessed/2):0;lit=Math.max(0,lit-dt*1.7);
-  for(const [id,body] of bodies){const aura=body.aura;if(!aura)continue;const to=members.includes(id)?want:0;aura.calm=(aura.calm??0)+(to-(aura.calm??0))*Math.min(1,dt*2.4);if(aura.calm<.004&&!to)aura.calm=0;aura.strength=id===active&&!stageAct?Math.max(aura.calm,lit*lit):aura.calm;aura.phase=(aura.phase+dt*1.5)%(Math.PI*2);}
+  for(const [id,body] of bodies){const aura=body.aura;if(!aura)continue;const to=members.includes(id)?want:0;aura.calm=(aura.calm??0)+(to-(aura.calm??0))*Math.min(1,dt*2.4);if(aura.calm<.004&&!to)aura.calm=0;aura.strength=id===active&&!stageAct?Math.max(aura.calm,lit>1?(1.4-lit)*2.5:lit*lit):aura.calm;aura.phase=(aura.phase+dt*1.5)%(Math.PI*2);}
  }
  // Each has a breath of their own: the one who is played has the controller's, the other one's comes back behind.
  const breathOf=id=>{const c=controller();return id===active&&Number.isFinite(c?.stamina)?c.stamina/(c.maxStamina||100):breath.get(id)??1;};
@@ -297,7 +298,9 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function stepAlly(dt,inFight){
   if(!ally)return;const body=bodies.get(allyId),w=world(),nav=w.navigation,actor=hero(),b=battle();
   leader.x=actor.position.x;leader.z=actor.position.z;leader.yaw=heading();leader.hurt=1-(b?.playerHp??1)/(b?.playerMaxHp||1);around.unblessed=blessed<=0&&blessWait<=0&&!numb;
-  const limit=api.movementLimit??null;around.foes=b?.encounters??null;around.alert=inFight;around.navigation=nav;around.limit=limit;around.regards=regards();const out=ally.update(dt,around);
+  const limit=api.movementLimit??null;around.foes=b?.encounters??null;around.alert=inFight;around.navigation=nav;around.limit=limit;around.regards=regards();beforeAlly.x=ally.self.x;beforeAlly.z=ally.self.z;const out=ally.update(dt,around);
+  // Nor does the one beside her walk through a villager, or through whoever leads them (body-block.js).
+  if(!out.placed&&w.v03?.blockBodies?.(ally.self,beforeAlly,ALLY.radius,false)>0)nav?.constrain?.(ally.self,beforeAlly,ALLY.radius,limit?.(beforeAlly));
   fencing=out.gait==='duel'&&!!fencer&&!!duelist;
   const blade=PARTY[allyId].style==='blade';
   if(fencing){
@@ -384,7 +387,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   actor.position.x=free.x;actor.position.z=free.z;world().terrain?.place?.(actor.position);actor.rotation.y=spot.yaw+(api.forwardYaw?.()??0);
   active=next;allyId=previous;ally=makeAlly(previous);ally.set(old.x,old.z,old.yaw);
   swapWait=SWAP_WAIT;settle();collect();hideHero();applyMode();lastX=actor.position.x;lastZ=actor.position.z;
-  magic?.pass?.({x:old.x,y:heightAt(old.x,old.z),z:old.z},{x:free.x,y:heightAt(free.x,free.z),z:free.z},dark?1:0);lit=1;sound('v04_party_swap',{volume:1});
+  magic?.pass?.({x:old.x,y:heightAt(old.x,old.z),z:old.z},{x:free.x,y:heightAt(free.x,free.z),z:free.z},dark?1:0);lit=1.4;sound('v04_party_swap',{volume:1});
   played?.set(active);b?.onChange?.(b);api.onPartySwap?.(active);onEvent({type:'swap',to:active});return true;
  }
  function applyMode(){if(root)root.dataset.party=on()?PARTY[active].style:'';if(root&&!on())delete root.dataset.party;wear();}
@@ -397,10 +400,15 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // picture (user 2026-12-23); she stands in hers as well (character-menu-camera.js). In the saddle the sword on his hip is hers and
  // sits in her pose: for the picture he has the copy, until the game's next frame.
  let posing=false;
- function figure(){
-  const body=on()?bodies.get(active):null,actor=hero();if(!actor||!body?.ready||!body.root)return null;
+ // id: the other one (character-menu.js, a page for each): that body stands where the played one is, for the picture only.
+ function figure(id=active){
+  const own=id===active,body=on()?bodies.get(id):null,actor=hero();if(!actor||!body?.ready||!body.root)return null;
+  if(!own)return {meshes:body.root.getChildMeshes(false),height:body.height,stand:render=>{const seen=body.shown,at=actor.position;if(!seen)body.show(true);try{return body.stood(at.x,at.y,at.z,heading(),render);}finally{if(!seen)body.show(false);}}};
   const riding=mount.on||!!world().riding?.active;if(riding&&!posing&&active==='joachim'){posing=true;attachSword();sword?.saddle(0);}
-  return {meshes:body.root.getChildMeshes(false),height:body.height,stand:riding?render=>{const at=actor.position;return body.stood(at.x,at.y,at.z,heading(),render);}:null};
+  const meshes=body.root.getChildMeshes(false);
+  // On his feet the blade and the sheath are hers, in his hands and at his hip: nothing else of hers is visible (collect).
+  if(!riding&&active==='joachim')meshes.push(...actor.getChildMeshes(false));
+  return {meshes,height:body.height,stand:riding?render=>{const at=actor.position;return body.stood(at.x,at.y,at.z,heading(),render);}:null};
  }
 
  // Right before the frame is drawn, after every layer of the warrior's own pose.
@@ -458,7 +466,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // From the whistle on his body moves by itself, so his sword is the copy on his own hip; until he has settled into the
  // warrior's stance again when he is played (settling, seconds). Before the whistle he puts the real one away.
  let lent=false,settling=0;function climbing(){return settling>0||mount.on&&world()?.riding?.phase!=='sheathing';}
- const seat={dt:0,front:{carrier:null,forwardYaw:0,saddle:FRONT,shared:false},behind:{carrier:null,forwardYaw:0,saddle:PILLION,lean:PILLION.lean,hold:PILLION.hold}},climb={saddle:null,seated:null,down:false,heading:0};
+ const seat={dt:0,front:{carrier:null,forwardYaw:0,saddle:FRONT,shared:false,mounted:1},behind:{carrier:null,forwardYaw:0,saddle:PILLION,mounted:1,lean:PILLION.lean,hold:PILLION.hold}},climb={saddle:null,seated:null,down:false,heading:0};
  function climber(one){
   let made=climbers.get(one.id);const second=one===mount.rear;if(made&&made.second===second)return made;made?.dispose();
   const body=bodies.get(one.id);made=createClimber(body,{scene,pillion:second?PILLION:null,whistle:WHISTLE[one.id]});made.second=second;
@@ -491,7 +499,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function drawRider(one,dt,enabled,riding){
   const body=bodies.get(one.id);if(!body)return;body.show(enabled);const made=climber(one);
   if(one.t>0&&riding.saddle){
-   seat.dt=dt;seat.front.shared=mount.duo&&mount.rear.t>.45;climb.saddle=riding.saddle;climb.seated=made.seated;climb.down=one.down;climb.heading=mount.heading;made.draw(one.t,climb);
+   seat.dt=dt;(one===mount.rear?seat.behind:seat.front).mounted=ease(.80,.97,one.t);seat.front.shared=mount.duo&&mount.rear.t>.45;climb.saddle=riding.saddle;climb.seated=made.seated;climb.down=one.down;climb.heading=mount.heading;made.draw(one.t,climb);
    if(one===mount.front){
     if(mount.iron>0&&one.t>=1)made.lend(ease(0,1,mount.iron),riding.saddle);
     const grips=made.reins(ease(.16,.30,one.t),riding.saddle);riding.holdReins?.(grips[0],grips[1]);
@@ -556,6 +564,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
   get ally(){return ally&&allyId?{id:allyId,x:ally.self.x,z:ally.self.z,yaw:ally.self.yaw}:null;},
   body:id=>bodies.get(id)??null,figure,
+  // What is left to somebody of theirs, played or not: health and breath, 0..1.
+  vitals:id=>({hp:id===active?(battle()?.playerHp??1)/(battle()?.playerMaxHp||1):health.get(id)??1,breath:breathOf(id)}),
   // The round shadows of the lowest quality (actor-contact-shadows.js): everyone who stands there beside the played one,
   // whose own is where the player is. On one horse the horse has it.
   forEachShadow(fn){

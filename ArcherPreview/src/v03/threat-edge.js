@@ -1,11 +1,13 @@
-// Foes that strike from outside the picture (0.4): an arrow at the edge of the screen, on their side, while they wind
-// up. Nothing is drawn for a foe that can be seen. DOM only: at most MAX arrows, moved by transform and opacity.
+// Foes that strike from outside the picture (0.4): a splinter of ink with an ember in it at the edge of the screen, pointing to
+// their side, while they wind up; the ember burns bright as the blow lands. Nothing is drawn for a foe that can be seen. DOM only: at most MAX arrows, moved by transform and opacity.
+import {unseen} from './attack-tells.js';
 export const MAX_ARROWS=3;
 const STYLE_ID='v03-threat-edge-style',CSS=`
 .v03-threat-edge{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:23}
 .v03-threat-edge>i{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;opacity:0;transition:opacity .1s linear}
-.v03-threat-edge>i>svg{width:100%;height:100%;display:block;fill:#ffb35a;stroke:#3a1408;stroke-width:1.4;filter:drop-shadow(0 0 5px #ff7a2ab0)}
-.v03-threat-edge>i.is-near>svg{fill:#ff5a3c}
+.v03-threat-edge>i>svg{width:100%;height:100%;display:block;fill:#140b09;stroke:#a5300f;stroke-width:.5}
+.v03-threat-edge>i>svg>path+path{fill:#e2500f;stroke:none}
+.v03-threat-edge>i.is-near>svg>path+path{fill:#ffc872}
 `;
 // Where a point stands in the camera's picture: out.x/out.y in -1..1 (y up), out.behind when it is behind the eye.
 export function screenSide(m,x,y,z,out){
@@ -15,7 +17,7 @@ export function screenSide(m,x,y,z,out){
 export function createThreatEdge({doc,host}){
  if(!doc.getElementById(STYLE_ID)){const style=doc.createElement('style');style.id=STYLE_ID;style.textContent=CSS;doc.head.append(style);}
  const layer=doc.createElement('div');layer.className='v03-threat-edge';layer.setAttribute('aria-hidden','true');
- const arrows=Array.from({length:MAX_ARROWS},()=>{const node=doc.createElement('i');node.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 5l18 7-18 7 5-7z"/></svg>';layer.append(node);return {node,shown:false,near:false,x:NaN,y:NaN};});
+ const arrows=Array.from({length:MAX_ARROWS},()=>{const node=doc.createElement('i');node.innerHTML='<svg viewBox="0 0 24 24"><path d="M1 4.6 8.6 9 23.4 12 9.6 14.7 .6 19.8 5.4 13.2 3.2 11.4z"/><path d="M6.4 9.9 11 11.1 20.4 12 11.6 12.9 5 15.8 7.8 12.3z"/></svg>';layer.append(node);return {node,shown:false,near:false,x:NaN,y:NaN};});
  host.append(layer);
  const side={x:0,y:0,behind:false,seen:false};let any=false;
  // A layer of its own only while it points at somebody.
@@ -28,7 +30,7 @@ export function createThreatEdge({doc,host}){
    if(encounters&&matrix&&box)for(const foe of encounters){
     if(used>=MAX_ARROWS)break;
     const s=foe?.tellState;// A charge has no line to parry, but it is the one to know about when it starts behind the warrior.
-    if(!foe?.active||!s?.windup||!(foe.brain?.hp>0)||!foe.attackLine?.line&&!s.charge)continue;
+    if(!foe?.active||!s?.windup||!(foe.brain?.hp>0)||unseen(foe)||!foe.attackLine?.line&&!s.charge)continue;
     const p=foe.actor.position;screenSide(matrix,p.x,p.y+.9,p.z,side);if(side.seen)continue;
     if(!width){width=box.clientWidth;height=box.clientHeight;if(!(width>0))break;}
     // A point behind the eye projects mirrored through the middle; it is shown toward the bottom edge.
