@@ -2,14 +2,15 @@
 //
 // While a foe winds up, the limb it will strike with is already drawn back to one side. That side, seen from the
 // warrior, is the line of the blow: upper left/right, lower left/right, or straight on. The ring lights the guard
-// that meets it, a mark hangs on the foe on the same side (attack-line-fx.js), and a sword held that way turns
-// the blow (sword-parry.js). The line is read from the pose, so it always agrees with what the foe does.
+// that meets it, a red stroke stands in the air along the way it will go (foresight-fx.js), and a sword held that way
+// turns the blow (sword-parry.js). The line is read from the attack's own clip (foresight-path.js), else from the pose.
 //
 // The pose needs a moment to form: the line is settled at SETTLE of the wind-up. What was read is kept per attack
 // (LineBook), so from the second time on the same attack is marked as soon as it begins. An attack whose keys are
 // written by hand (chapter-boss-attacks.js hits, chapter-enemy-brain.js profiles) says its line itself.
 // No allocation per frame: one reading object per foe (foe.attackLine), refilled per attack.
 import {tellState,unseen} from './attack-tells.js';
+import {attackPath,pathLine} from './foresight-path.js';
 
 export const LINES=Object.freeze(['center','high_left','high_right','low_left','low_right']);
 // Direction of each line on the ring (x right, y up); the straight blow is met in the middle.
@@ -103,7 +104,9 @@ export function createAttackLines({encounters,player,book=createLineBook()}){
     const r=reading(foe),serial=s.serial*16+(s.pass??foe.brain.nextHit??0);
     if(r.serial!==serial||r.brain!==foe.brain){r.brain=foe.brain;r.serial=serial;r.full=Math.max(.05,s.remaining);r.key=attackKey(foe);
      // An arrow or a bolt comes straight; so does the bite the first lesson teaches (its pose is held by the story).
-     const straight=!!(foe.brain.profile?.missile||foe.storyHold),written=straight?null:writtenLine(foe,s.pass);r.line=straight?'center':written??book.get(r.key);r.settled=straight||!!written;}
+     const straight=!!(foe.brain.profile?.missile||foe.storyHold),path=straight?null:attackPath(foe),written=straight?null:path?pathLine(path,bodyHeight(foe)):writtenLine(foe,s.pass);
+     // The red stroke that is shown and the guard that is lit are one thing: both come from the way itself (foresight-path.js).
+     r.line=straight?'center':written??book.get(r.key);r.settled=straight||!!written;}
     const progress=1-s.remaining/Math.max(r.full,s.remaining);
     if(!r.settled&&(s.held||progress>=READ.settle)){
      const line=readLine(foe,me)??'center';r.line=line;r.settled=true;book.set(r.key,line);

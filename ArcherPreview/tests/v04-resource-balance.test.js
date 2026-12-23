@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {RawTexture,StandardMaterial,TransformNode,Vector3} from '@babylonjs/core';
 import {readBinaryMapContainer} from '../src/map-container.js';
-import {createAttackLineMarks} from '../src/v03/attack-line-fx.js';
+import {createForesight} from '../src/v03/foresight-fx.js';
 import {createBossSkillVfx} from '../src/v03/boss-skill-vfx.js';
 import {createCherryRoad} from '../src/v03/cherry-trees.js';
 import {createElenaRites} from '../src/v03/elena-rites.js';
@@ -28,7 +28,8 @@ async function rounds(scene,once,name){
 test('light, warnings, omen and rites: made and let go four times',async t=>{
  const {scene}=bareStage(t),foe={active:true,brain:{hp:9},attackLine:{line:'high_left',serial:1,full:1},tellState:{windup:true,remaining:.4},actor:{position:new Vector3(0,0,3)}};
  await rounds(scene,async()=>{const magic=createPartyMagic({scene,prepare:async()=>{}});await magic.preparation;magic.cast({from:{x:0,y:1,z:0},target:foe});magic.ring({});for(let i=0;i<30;i++){magic.update(1/60);scene.render();}magic.dispose();},'party magic');
- await rounds(scene,async()=>{const marks=createAttackLineMarks({scene});for(let i=0;i<10;i++){marks.update(1/60,[foe],{x:0,z:0},null);scene.render();}marks.dispose();},'attack lines');
+ const striker={active:true,kind:'goblin-warrior',radius:.4,actor:{position:new Vector3(0,0,3),rotation:{y:0}},attackRange:()=>1.8,brain:{hp:9,mode:'attack',state:'Attack',impacted:false,stagger:0,serial:3,elapsed:.2,profile:{windup:.5,reach:1.8}}};
+ await rounds(scene,async()=>{const fore=createForesight({scene,encounters:()=>[striker],ground:()=>0});await fore.preparation;for(let i=0;i<10;i++){fore.update();scene.render();}assert.equal(fore.live,1);fore.dispose();},'the way of a blow');
  await rounds(scene,async()=>{const omen=createOmen({scene,figureUrl:null});omen.crows({x:0,z:0,toward:{x:5,z:5}});const head=new TransformNode('head',scene);omen.taint(head,[Vector3.Zero(),Vector3.Up()]);for(let i=0;i<20;i++){omen.update(1/60);scene.render();}omen.dispose();head.dispose();},'omen');
  const atlas=RawTexture.CreateRGBATexture(new Uint8Array(4),1,1,scene);
  await rounds(scene,async()=>{const rites=createElenaRites({scene,witch:true,atlas});rites.update(1/60,{x:0,z:2});for(const kind of ['pillars','shards','swords','wail'])rites.begin(kind,{origin:{x:0,y:0,z:0},aimAt:{x:0,z:2},yaw:0});for(let i=0;i<90;i++){rites.update(1/30,{x:0,z:2});scene.render();}rites.dispose();},'rites');

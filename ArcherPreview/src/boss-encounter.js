@@ -527,7 +527,7 @@ export class BossEncounter {
       proof.token=this._battleUpdateToken;proof.generation=this._battleUpdateToken.generation;proof.actor=this.actor;proof.scene=this.world.scene;proof.mapId=this.world.mapId;proof.navigation=navigation;proof.obstacles=navigation?.obstacles;proof.cells=navigation?.cells;proof.terrain=this.world.terrain;proof.heights=this.world.terrain?.heights;proof.size=this.world.terrain?.size;proof.subdivisions=this.world.terrain?.subdivisions;proof.radius=this.radius;proof.x=p.x;proof.y=p.y;proof.z=p.z;
     }
     const spec=this.motionSpec(this.brain.state);
-    // 0.3 draws the shaped ground warning instead (v03/attack-telegraph-fx.js); the old circle doubled it.
+    // 0.3 and 0.4 show the way of the blow instead (v03/foresight-fx.js); the old circle doubled it.
     this.ring.isVisible=!dialoguePaused&&!this.world.gameplayV03&&this.kind!=='elena'&&this.brain.mode==='attack'&&!this.brain.impacted&&!this.brain.stagger;
     this.warningRing.update(this.actor.position,this.attackRange(spec)+playerHurtBonus(this.player));
     if(this.world.gameplayV03){

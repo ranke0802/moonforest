@@ -19,11 +19,10 @@ import {
   SHAPE_CONE,
   SHAPE_RECT,
   classifyFoeTelegraph,
-  createAttackTelegraph,
-  plainGround,
   pointInTelegraph,
   syncFoeTelegraphZone,
 } from '../src/v03/attack-telegraph-fx.js';
+import {createForesight} from '../src/v03/foresight-fx.js';
 import {WolfV02Telegraph} from '../src/wolf-v02-telegraph.js';
 import {WolfV02RunRamLayer} from '../src/wolf-v02-run-ram.js';
 
@@ -130,7 +129,7 @@ test('RPG attack telegraph classifies rect charge, cone cleave, and circle AOE/r
   const beforeMeshes = scene.meshes.length;
   const beforeMats = scene.materials.length;
   let list = [wolfCharge, bearSpin, goblinSlash, shamanRanged];
-  const telegraph = createAttackTelegraph({
+  const telegraph = createForesight({
     scene,
     encounters: () => list,
     ground: (x, z) => terrain.heightAt(x, z),
@@ -142,15 +141,18 @@ test('RPG attack telegraph classifies rect charge, cone cleave, and circle AOE/r
   telegraph.update();
   assert.equal(telegraph.live, 4);
   assert.equal(telegraph.mesh.isEnabled(), true);
-  assert.equal(wolfCharge.ring.isVisible, false, 'legacy single-line ring hidden while RPG telegraph renders');
+  assert.equal(wolfCharge.ring.isVisible, false, 'the old single-line ring is hidden while the way of the blow is shown');
   assert.equal(bearSpin.ring.isVisible, false);
 
-  // Verify vertices conform to terrain height + 0.045
-  const posData = telegraph.mesh.getVerticesData('position');
-  for (let i = 0; i < 49; i++) {
+  // The charge's stroke lies on the ground, whatever its shape.
+  const posData = telegraph.mesh.getVerticesData('position'), cue = telegraph.mesh.getVerticesData('cue');
+  let lying = 0;
+  for (let i = 0; i < 48; i++) {
     const x = posData[i * 3], y = posData[i * 3 + 1], z = posData[i * 3 + 2];
-    assert.ok(Math.abs(y - (terrain.heightAt(x, z) + 0.045)) < 1e-4, 'vertex wraps terrain height');
+    assert.equal(cue[i * 4 + 3], 0, 'the wolf that charges comes first: a straight line');
+    if (Math.abs(y - (terrain.heightAt(x, z) + 0.06)) < 1e-4) lying++;
   }
+  assert.equal(lying, 48, 'its line wraps terrain height');
 
   // Impact flash triggers when a high-progress attack completes cleanly
   goblinSlash.brain.elapsed = 0.48;
@@ -484,25 +486,4 @@ test('0.3 differentiates fox & regular wolf combat personality while keeping 0.2
   packWolf.beginStalk();
   assert.equal(packWolf.behavior, 'flank', 'waiting pack wolf enters outer encirclement flank');
   assert.ok(packWolf.orbitTargetRadius >= 3.6 * packWolf.spatialScale, `waiting pack wolf circles outside combat ring (got ${packWolf.orbitTargetRadius})`);
-});
-
-// The ground warning covers much of the picture: a machine without a graphics chip gets the cheap painting of the same thing.
-test('the cheap ground warning goes to software and the weakest chips, and takes the same shapes and times', async t => {
-  const engineOf = renderer => ({getGlInfo: () => ({renderer}), getCaps: () => ({maxTextureSize: 8192})});
-  assert.equal(plainGround(engineOf('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)')), true);
-  assert.equal(plainGround(engineOf('ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)')), true);
-  assert.equal(plainGround(engineOf('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)')), false);
-  assert.equal(plainGround(engineOf('ANGLE')), false, 'a masked name keeps the full painting');
-  const engine = new NullEngine(), scene = new Scene(engine);
-  caveFogFallback(scene).getInternalTexture().isReady = true;
-  const foe = {active: true, kind: 'bear', radius: 1.2, actor: {position: new Vector3(-2, 0.3, 1), rotation: {y: 0}},
-    motionSpec: () => ({kind: 'spin', impact: 0.5}), attackRange: () => 2.8,
-    brain: {hp: 500, mode: 'attack', state: 'Skill_01', impacted: false, stagger: 0, serial: 2, time: 0.4, durations: {Skill_01: 1.6}}};
-  const [full, plain] = [false, true].map(plain => createAttackTelegraph({scene, encounters: () => [foe], ground: () => 0, now: () => 1000, plain}));
-  t.after(() => { full.dispose(); plain.dispose(); scene.dispose(); engine.dispose(); });
-  await Promise.all([full.preparation, plain.preparation]);
-  full.update(); plain.update();
-  assert.equal(full.plain, false); assert.equal(plain.plain, true);
-  for (const kind of ['position', 'localUV', 'teleA']) assert.deepEqual(plain.mesh.getVerticesData(kind), full.mesh.getVerticesData(kind), kind);
-  assert.notEqual(plain.mesh.material._shaderPath.fragmentSource, full.mesh.material._shaderPath.fragmentSource);
 });
