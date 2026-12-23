@@ -27,7 +27,7 @@ void main(void){gl_FragColor=vec4(tint,vAlpha);}`;
 export function createGateDust(scene,{x,y,z,half=1.85,random=Math.random}){
  const position=[],normal=[],uv=[],color=[],index=[];
  for(let k=0;k<PUFFS;k++){
-  const side=k%2?1:-1,px=(random()*2-1)*half,middle=k<4,cx=middle?0:px,size=.34+random()*.3,late=random(),strong=.34+random()*.22,at=position.length/3;
+  const side=k%2?1:-1,px=(random()*2-1)*half,middle=k<4,cx=middle?0:px,size=.42+random()*.36,late=random(),strong=.62+random()*.26,at=position.length/3;
   const way=[(random()-.5)*.7,middle?.9+random()*.9:.18+random()*.4,side*(.5+random()*1.1)];
   for(let c=0;c<9;c++){const a=(c-1)/8*Math.PI*2;position.push(cx,middle?.3+k*.55:.08,side*.12);normal.push(...way);uv.push(c?Math.cos(a):0,c?Math.sin(a)*.72:0);color.push(size,strong,c?0:1,late);if(c)index.push(at,at+c,at+1+c%8);}
  }
