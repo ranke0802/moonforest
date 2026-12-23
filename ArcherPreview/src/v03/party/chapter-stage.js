@@ -85,6 +85,14 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   if(step.arrival&&!story.log.snapshot().count)story.flash?.(step.arrival);return true;
  }
  const done=s=>{if(!disposed&&story.log?.step?.()===s)story.chapterEvent?.({type:s.type,id:s.id});};
+ // In a told picture no beast wanders and no blow is announced (one stood in the rain behind the two of them, its red
+ // glint over the trees): every living one on the map is held where it is, unseen, and goes on when the picture comes down.
+ const hushed=new Map();
+ function hush(on){
+  if(!on){if(hushed.size){hushed.forEach((hold,foe)=>{if(foe.storyHold!==hold)return;foe.storyHold=null;if(foe.active&&!foe.actor?.isDisposed?.())foe.actor?.setEnabled?.(true);});hushed.clear();}return;}
+  const foes=api.battle?.encounters;if(!foes)return;
+  for(let i=0;i<foes.length;i++){const foe=foes[i];if(!foe.active||foe.storyHold||!(foe.brain?.hp>0)||!foe.actor)continue;const hold=()=>{};foe.storyHold=hold;hushed.set(foe,hold);foe.actor.setEnabled?.(false);}
+ }
 
  // ---- a key inside the picture ----
  const ACTS={
@@ -198,7 +206,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(state.mapId!==mapId){mapId=state.mapId;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;if(!director?.opens?.(mapId))director?.leave();paintSky();}
    // Where the chapter wants no beasts (content.PEACE): they are out of sight, and it is nobody's fight.
    const calm=content.PEACE;if(calm&&calm.map===state.mapId)for(const foe of api.battle?.encounters??[]){const at=foe.active&&!foe.storyHold?foe.actor?.position:null;if(at&&Math.hypot(at.x-calm.x,at.z-calm.z)<calm.radius)foe.storyHold=()=>{foe.actor.setEnabled?.(false);foe.actor.position.y=-40;};}
-   director?.update(dt);chat?.update(dt,story.dialogueOpen||!state.ready);stepChat(dt,s,state);
+   director?.update(dt);hush(director?.active===true);chat?.update(dt,story.dialogueOpen||!state.ready);stepChat(dt,s,state);
    // The clock runs on by itself (a game hour a minute): the story's hour is put back now and then.
    if(row?.hour!=null&&(held+=dt)>20)paintSky();
    // A step may carry her to where it happens (she does not walk there herself).
@@ -227,8 +235,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   rested(){if(!row)return;party.revive?.();paintSky();},
   // Up to where a raid's foes may come from (tests, and a guard for data).
   limit:ENEMY_ARENA_RADIUS,
-  leave(){left++;director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
-  dispose(){disposed=true;rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
+  leave(){left++;hush(false);director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
+  dispose(){disposed=true;hush(false);rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
   inspect:()=>({row:row?.at??null,raid:raid?{left:raid.left,alive:raid.alive}:null,numb:numb?{...numb}:null,beat:beating?.id??null,chat:chat?.id??null,rival:rival?.inspect()??null,stage:director?.inspect()??null}),
  };
 }

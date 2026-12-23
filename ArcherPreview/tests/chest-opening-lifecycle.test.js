@@ -189,6 +189,12 @@ test('0.3 looted authored chests release their own visual, outline, streaming an
  for(let i=0;i<16;i++)runtime.update(.2,{position:new Vector3(3,0,0)});
  assert.equal(runtime.visibility.shadowCandidates({x:3,z:0}).includes(one),false);
  assert.equal(one.root.isEnabled(),false);assert.equal(runtime.setLootedChests([ids[0]]),false);assert.equal(world.placementRevision,revision+1);
+ // A told scene of chapter 2: every chest out of the picture, nothing opened, no route decided anew, and back as they were.
+ const told=world.placementRevision,navigation=world.navigation;
+ assert.equal(runtime.hideChests(true),true);assert.equal(two.root.isEnabled(),false);assert.equal(two.chestOpening.state.opened,false);assert.deepEqual(world.authoredPlacementRecords,[]);
+ assert.equal(runtime.hideChests(true),false);assert.equal(runtime.setLootedChests([ids[0]]),false);assert.equal(two.root.isEnabled(),false);
+ assert.equal(world.placementRevision,told);assert.equal(world.navigation,navigation);
+ assert.equal(runtime.hideChests(false),true);assert.equal(two.root.isEnabled(),true);assert.equal(one.root.isEnabled(),false,'the looted one stays away');assert.deepEqual(world.authoredPlacementRecords,[two]);
  runtime.openChest(ids[1]);assert.equal(two.chestOpening.state.active,true);
  assert.equal(runtime.setLootedChests([],{resetOpenState:true}),true);
  assert.equal(freeAt(3),false);assert.equal(freeAt(7),false);assert.equal(one.root.isEnabled(),true);

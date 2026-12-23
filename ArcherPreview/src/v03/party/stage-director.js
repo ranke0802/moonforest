@@ -57,7 +57,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const later=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const height=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  const cover=on=>{covered=on;veil.classList.toggle('is-on',on);};
- const mark=on=>{const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v04Stage='';else delete data.v04Stage;const now=api.world?.scene?.metadata;if(now)now.toldScene=on;}; // faces keep more of their light in a told scene (character-air.js)
+ const mark=on=>{const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v04Stage='';else delete data.v04Stage;const now=api.world?.scene?.metadata;if(now)now.toldScene=on;api.world?.authoredPlacements?.hideChests?.(on);}; // faces keep more of their light in a told scene (character-air.js), and no treasure stands in it (town-treasure.js)
 
  // ---- people ----
  // A place in the set's own frame: metres to its right and ahead, a turn from its heading, and metres up from its floor.
@@ -108,13 +108,14 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   return people.get(look)?.head??null;
  }
  const bed={x:0,y:0,z:0,yaw:0};
- // Her hands on his forearm: one near the elbow, one at the wrist, laid on from her side.
+ // Her hands on his forearm: one near the elbow, one at the wrist, laid on from her side (the wrists beside it and a little over it,
+ // the fingers down on it: party-poses.js kneel.points; measured, both touch and neither goes in deeper than 1 cm).
  const grip={left:new Vector3(),right:new Vector3()},lay=new Vector3();
  // upper: at the ribbon on his upper arm instead.
  function armOf(one,upper=false){
   const other=people.get(one.role==='e'?'j':'e');if(!other?.rig)return null;const elbow=other.rig.find(upper?'mixamorig:LeftArm':'mixamorig:LeftForeArm'),wrist=other.rig.find(upper?'mixamorig:LeftForeArm':'mixamorig:LeftHand');if(!elbow||!wrist)return null;
-  elbow.computeWorldMatrix(true);wrist.computeWorldMatrix(true);const E=elbow.absolutePosition,W=wrist.absolutePosition;lay.set(one.x-(E.x+W.x)/2,0,one.z-(E.z+W.z)/2).normalize().scaleInPlace(upper?.135:.072);
-  for(const [side,k] of upper?[['left',.72],['right',.42]]:[['left',.86],['right',.34]]){const at=grip[side];Vector3.LerpToRef(E,W,k,at);at.addInPlace(lay);at.y+=upper?.01:.07;}
+  elbow.computeWorldMatrix(true);wrist.computeWorldMatrix(true);const E=elbow.absolutePosition,W=wrist.absolutePosition;lay.set(one.x-(E.x+W.x)/2,0,one.z-(E.z+W.z)/2).normalize().scaleInPlace(upper?.135:.105);
+  for(const [side,k] of upper?[['left',.72],['right',.42]]:[['left',.86],['right',.34]]){const at=grip[side];Vector3.LerpToRef(E,W,k,at);at.addInPlace(lay);at.y+=upper?.01:.088;}
   // Each hand takes the end on its own side (rig.left: which way along the body's x its left is), so her arms never cross.
   const rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw);if(((grip.left.x-grip.right.x)*rx+(grip.left.z-grip.right.z)*rz)*one.rig.left<0){lay.copyFrom(grip.left);grip.left.copyFrom(grip.right);grip.right.copyFrom(lay);}
   return grip;
@@ -128,10 +129,10 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // The bell's rope (the set's own), in her left hand: it hangs on that side of her, and her arm is not before her face.
  const rope={left:new Vector3(),right:null};
  function ropeOf(){if(!set?.rope)return null;const [r,f,u]=set.rope,s=Math.sin(set.yaw),c=Math.cos(set.yaw);rope.left.set(set.at.x+c*r+s*f,(set.y??0)+u,set.at.z-s*r+c*f);return rope;}
- // Both hands on his breast, as he lies.
+ // Both hands on his breast, as he lies: on her side of it (measured: they lie on him, her knees and her skirt do not reach him).
  function chestOf(one){
   const other=people.get(one.role==='e'?'j':'e'),spine=other?.rig?.find('mixamorig:Spine2');if(!spine||!POSES[other.pose]?.lay)return null;
-  spine.computeWorldMatrix(true);const p=spine.absolutePosition,rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw),s=one.rig.left;grip.left.set(p.x+rx*.07*s,p.y+.185,p.z+rz*.07*s);grip.right.set(p.x-rx*.05*s,p.y+.205,p.z-rz*.05*s);return grip;
+  spine.computeWorldMatrix(true);const p=spine.absolutePosition,rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw),s=one.rig.left,near=set.breast??.18,nx=-Math.sin(one.yaw)*near,nz=-Math.cos(one.yaw)*near;grip.left.set(p.x+rx*.07*s+nx,p.y+.105,p.z+rz*.07*s+nz);grip.right.set(p.x-rx*.05*s+nx,p.y+.105,p.z-rz*.05*s+nz);return grip;
  }
  // A hand to his own neck, where the dart went in: the wrist beside it (metres to his right, up from the head, ahead), the fingers on it (party-poses.js points).
  const NAPE=Object.freeze([.205,-.05,0]);

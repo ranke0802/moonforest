@@ -60,6 +60,8 @@ const JOACHIM_AT_POST=['E22/bell','E23/valtan','E27/soup'],POST=Object.freeze({m
 // Where he fell, as the stage has him (data/chapter2/stage.js fallen).
 const STAY=['E22/gate','E22/wound','E22/tend','E22/meet','E22/cover'];
 const FALLEN_LIE=Object.freeze({map:'village',x:.6,z:59.7,yaw:Math.PI/2});
+// And where he lies in the cave, from the day he was brought there: on the slab of the altar she guards (stage.js altar, altarFall; up: metres over the floor).
+const ALTAR_LIE=Object.freeze({map:'witch-cave',x:29,z:-39.55,up:2.12,yaw:Math.PI*1.5});
 const TENDER='v03_elena_saint';
 const NPCS=Object.freeze([
  {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:52,yaw:.5,roam:false,idle:'c2-idle-youth',absent:[...ABED,...STAY]},
@@ -117,7 +119,7 @@ export function elenaJournal(lang){
    ['alarm',scene('village','c2-alarm',{wait:1.6,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.4}]})],
    ['gate',{type:'defeat',map:'village',count:3,at:PALISADE,arrival:word('gate'),raid:raid([GOBLIN,GOBLIN,GOBLIN],{maxAlive:3,hp:.4,damage:.5})}],
    ['wound',scene('village','c2-wound',{wait:1.2})],
-   ['tend',{type:'tend',map:'village',beat:beat('F','close','heal',{cue:{set:'gate',cam:'hands',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'arm',at:[-.04,.76,165]}}})}],
+   ['tend',{type:'tend',map:'village',beat:beat('F','close','heal',{cue:{set:'gate',cam:'hands',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'arm',at:[-.02,.72,170]}}})}],
    ['meet',scene('village','c2-meet',{wait:1})],
    ['cover',scene('village','c2-cover',{wait:.6})],
    ['bell',scene('village','c2-bell-first',{at:near(PLACES.ward,6),wait:.6})],
@@ -251,10 +253,10 @@ export function elenaJournal(lang){
    {at:'E30/run',members:['elena'],ghost:'joachim',ghostAt:FALLEN_LIE,from:PLACES.inside,hour:21,weather:'cloudy',music:'none'},
    {at:'E31/door',members:['elena'],ghost:'joachim',hour:23.6,weather:'rain',music:'none'},
    {at:'E31/woods',members:['elena'],ghost:'joachim',hour:.6,weather:'cloudy',music:'none'},
-   {at:'E32/lab',members:['elena'],ghost:'joachim',dark:true,hour:1},
+   {at:'E32/lab',members:['elena'],ghost:'joachim',ghostAt:ALTAR_LIE,dark:true,hour:1},
    {at:'E32/road',members:['elena'],ghost:'joachim',dark:true,from:{x:-88.6,z:-14.0,yaw:2.2},hour:9.5,weather:'clear',music:'none'},
-   {at:'E33/rika',members:['elena'],ghost:'joachim',dark:true,hour:1},
-   {at:'E34/table',members:['elena'],dark:true,ghost:'joachim',hour:1,music:'none'},
+   {at:'E33/rika',members:['elena'],ghost:'joachim',ghostAt:ALTAR_LIE,dark:true,hour:1},
+   {at:'E34/table',members:['elena'],dark:true,ghost:'joachim',ghostAt:ALTAR_LIE,hour:1,music:'none'},
    {at:'#end',members:both,hour:10,weather:'clear'},
   ]};
 }

@@ -392,7 +392,7 @@ export class AuthoredPlacementRuntime {
   if(terrainChanged)try{publishEditedTerrain(this.world,terrain);this.terrainEdited=!!next.terrainPatches?.length;}catch(error){preparedOutlines?.dispose();for(const record of created)this._disposeRecord(record);throw error;}
   this.outlines?.dispose();this.outlines=null;this.visibility?.dispose();this.visibility=null;
   for(const instance of next.instances){const record=staged.get(instance.instanceId);this._setTransform(record,instance);
-   record.authoredSuppressed=!!(record.chestOpening&&this.lootedChests.has(instance.instanceId));record.root.setEnabled(!record.authoredSuppressed&&!this.world.elenaDomainActive);}
+   record.authoredSuppressed=!!(record.chestOpening&&(this.chestsAway===true||this.lootedChests.has(instance.instanceId)));record.root.setEnabled(!record.authoredSuppressed&&!this.world.elenaDomainActive);}
   for(const [id,record]of this.records)if(staged.get(id)!==record)this._disposeRecord(record);
   this._disposeRecord(this.previewRecord);this.previewRecord=null;this.previewRequest=(this.previewRequest??0)+1;
   this.records=staged;this.document=next;this.applied=true;this._refreshRecords();
@@ -452,7 +452,7 @@ export class AuthoredPlacementRuntime {
   if(!resetOpenState&&hidden.size===this.lootedChests.size&&[...hidden].every(id=>this.lootedChests.has(id)))return false;
   const changed=[];
   for(const [id,record] of this.records)if(record.chestOpening){
-   if(!record.destructionHidden&&hidden.has(id)!==!!record.authoredSuppressed)changed.push(record);
+   if(!record.destructionHidden&&(this.chestsAway===true||hidden.has(id))!==!!record.authoredSuppressed)changed.push(record);
    else if(resetOpenState&&!hidden.has(id)&&record.chestOpening.state.opened){
     this.openingChests.delete(record.chestOpening);record.chestOpening.setOpened(false);
    }
@@ -462,28 +462,47 @@ export class AuthoredPlacementRuntime {
   this.lootedChests=hidden;
   if(!changed.length)return false;
   for(const record of changed){
-   const id=record.instance.instanceId,hide=hidden.has(id),opening=record.chestOpening;
-   record.authoredSuppressed=hide;
+   const hide=hidden.has(record.instance.instanceId),opening=record.chestOpening;
    this.openingChests.delete(opening);opening.setOpened(hide);
-   record.root.setEnabled(caveFogRootEnabled(record));
-   if(hide){
-    this.visibility?.shadowFade.active.delete(record);this.visibility?.shadowFade.desired.delete(record);
-    this.visibility?.castRecords.delete(record);record.shadowCaster=false;
-    for(const mesh of record.meshes){
-     this.visibility?.cast.delete(mesh);this.world.shadows?.removeShadowCaster(mesh,false);
-     mesh.instancedBuffers?.villageInk?.set(0,0);
-     this.outlines?.selectedMeshes?.delete(mesh);
-    }
-   }
+   this._withdrawChest(record,hide||this.chestsAway===true);
   }
-  this._refreshRecords();
-  const visible=[...this.records.values()].filter(record=>!record.authoredSuppressed);
+  const visible=this._chestsMoved();
   const revision=(this.world.placementRevision??0)+1;
   if(collision)this._publishNavigation(visible.flatMap(record=>record.obstacles??[]),revision,clearance);
-  this.world.authoredPlacementRecords=visible;this.world.placementRevision=revision;
+  this.world.placementRevision=revision;
+  return true;
+ }
+ _withdrawChest(record,hide){
+  record.authoredSuppressed=hide;
+  record.root.setEnabled(caveFogRootEnabled(record));
+  if(!hide)return;
+  this.visibility?.shadowFade.active.delete(record);this.visibility?.shadowFade.desired.delete(record);
+  this.visibility?.castRecords.delete(record);record.shadowCaster=false;
+  for(const mesh of record.meshes){
+   this.visibility?.cast.delete(mesh);this.world.shadows?.removeShadowCaster(mesh,false);
+   mesh.instancedBuffers?.villageInk?.set(0,0);
+   this.outlines?.selectedMeshes?.delete(mesh);
+  }
+ }
+ _chestsMoved(){
+  this._refreshRecords();
+  const visible=[...this.records.values()].filter(record=>!record.authoredSuppressed);
+  this.world.authoredPlacementRecords=visible;
   if(this.visibility){this.visibility.shadowTimer=0;this.visibility.timer=0;this.visibility.shadowStateReady=false;}
   if(this.outlines)this.outlines.next=0;
-  return true;
+  return visible;
+ }
+ // A told scene of chapter 2 has no treasure in its picture (v03/party/stage-director.js): every chest steps out of it, and
+ // back when it is over. Only what is drawn: none opens or closes, and no route is decided anew.
+ hideChests(on){
+  if(!this._current()||!!on===!!this.chestsAway)return false;
+  this.chestsAway=!!on;let moved=false;
+  for(const [id,record] of this.records){
+   if(!record.chestOpening||record.destructionHidden||this.lootedChests.has(id)||!!record.authoredSuppressed===this.chestsAway)continue;
+   this._withdrawChest(record,this.chestsAway);moved=true;
+  }
+  if(moved)this._chestsMoved();
+  return moved;
  }
  chestInteractionPoint(instanceId,from){
   const record=this.records.get(instanceId);

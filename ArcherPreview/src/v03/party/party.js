@@ -466,7 +466,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // He lies where he fell, as the told scenes have him.
  function lie(body,dt){
   if(lying?.body!==body)lying={body,rig:createActorPose(body.root,{nodes:body.rig.joints.map(joint=>joint.node),height:body.height}),raise:0,one:{x:0,z:0,y:0,yaw:0,height:body.height,raise:0}};
-  const one=lying.one;one.x=ghostAt.x;one.z=ghostAt.z;one.y=heightAt(ghostAt.x,ghostAt.z);one.yaw=ghostAt.yaw??0;one.raise=lying.raise;
+  const one=lying.one;one.x=ghostAt.x;one.z=ghostAt.z;one.y=heightAt(ghostAt.x,ghostAt.z)+(ghostAt.up??0);one.yaw=ghostAt.yaw??0;one.raise=lying.raise;
   body.at(one.x,one.y,one.z,one.yaw);body.play(POSES.lying.clip,{rate:0,loop:false,time:0});lying.rig.set(POSES.lying,{cut:true});body.pose(dt);const living=body.record?.living;if(living){living.set({look:false,breath:0});living.shut(1);}layBody(one,body.root);lying.raise=lying.rig.apply(dt,{facing:one.yaw});
  }
  const onKey=event=>{

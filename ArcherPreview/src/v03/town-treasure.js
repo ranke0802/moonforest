@@ -202,10 +202,12 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
    if(!world.v03?.playing){if(map)clear();return;}
    const me=player();if(!me)return;if(map!==world.mapId)enter();
    // Rewards are already in the save. Present them when the altar is playable again;
-   // during Elena 2P Domain Expansion keep every field chest, marker, drop, and open prompt hidden.
-   if(world.v03.story?.endingActive||world.elenaDomainActive){
+   // during Elena 2P Domain Expansion keep every field chest, marker, drop, and open prompt hidden; the same in a told
+   // scene of chapter 2 (party/stage-director.js): no treasure shines behind the two of them.
+   const told=world.scene?.metadata?.toldScene===true;
+   if(world.v03.story?.endingActive||world.elenaDomainActive||told){
     if(hadVisibleDrops){drops?.sync([],0);hadVisibleDrops=false;}
-    if(world.elenaDomainActive&&loaded&&!domainSuppressed){domainSuppressed=true;props.update(points,me,EVERY_POINT);}
+    if((world.elenaDomainActive||told)&&loaded&&!domainSuppressed){domainSuppressed=true;props.update(points,me,EVERY_POINT);}
     nearest=null;hidePrompt();nextScan=0;return;
    }
    if(domainSuppressed){domainSuppressed=false;nextScan=0;}

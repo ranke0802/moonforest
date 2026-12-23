@@ -33,9 +33,10 @@ export const POSES=Object.freeze({
  // Holding a hurt arm.
  lean:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.05,0],[1,.09,.02],[1,.1,.04],[1,.2,.03]),limb('Left','arm',[-1,.18,.2],[-.12,.95,-.5]),limb('Right','arm',[-.9,.42,-.12],[-.1,.7,.85]))}),
  // Down on her heels at his side, both hands busy at the arm he holds out.
- kneel:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.18,0],[1,.27,0],[1,.32,0],[1,.40,0]),legs([-.13,1,.14],[-.11,-1,-.02]),feet([-.3,-1,0]),arms([-.80,.62,.14],[-.30,1,-.26])),reach:'arm'}),
- // Both knees down beside someone who lies there.
- kneelLow:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.85,0],[1,1.15,0],[1,1.20,0],[1,.75,0]),legs([-.14,1,.16],[-.12,-1,-.02]),feet([-.32,-1,0]),arms([-.82,.62,.12],[-.5,1,-.22])),reach:'chest'}),
+ kneel:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.18,0],[1,.27,0],[1,.32,0],[1,.40,0]),legs([-.13,1,.14],[-.11,-1,-.02]),feet([-.3,-1,0]),arms([-.80,.62,.14],[-.30,1,-.26])),reach:'arm',points:Object.freeze({left:Object.freeze([-.42,1,-.2]),right:Object.freeze([-.3,1,.2])}),thumbs:Object.freeze({left:Object.freeze([.45,0,-1]),right:Object.freeze([.45,0,1])})}),
+ // Both knees down beside someone who lies there, bowed low over him: her knees stay clear of his side, her hands lie on his breast.
+ kneelLow:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,1.9,0],[1,2.8,0],[1,3.0,0],[1,.75,0]),legs([-.5,1,.14],[-.12,-1,-.02]),feet([-.32,-1,0]),arms([-.82,.62,.12],[-.5,1,-.22])),reach:'chest',
+  points:Object.freeze({left:Object.freeze([-.55,1,-.2]),right:Object.freeze([-.55,1,.2])}),thumbs:Object.freeze({left:Object.freeze([.3,0,-1]),right:Object.freeze([.3,0,1])})}),
  // On the ground, back against something, one arm given.
  sitGround:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.12,0],[1,-.04,0],[1,.1,0],[1,.16,0]),seated(.72,.2),feet([-.18,1,.08]),limb('Left','arm',[-.5,.84,.34],[-.02,1,.02]),limb('Right','arm',[-.8,.55,-.28],[-.16,1,.14]))}),
  // Side by side on the ground, arms round the knees.
@@ -73,7 +74,7 @@ export const POSES=Object.freeze({
  hit:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.2,.04],[1,.3,.06],[1,.32,.06],[.9,.5,.16]),limb('Right','arm',[.12,.34,-.92],[.62,-.72,.46]),limb('Left','arm',[-1,.24,.3],[-.6,.9,.1])),reach:'nape',points:Object.freeze({right:Object.freeze([-.22,-.58,.78])})}),
  // On his back where he fell, and on the stone bed (the whole body laid down: `lay`; story-poses.js LIE_CHAINS' frame).
  lying:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,chains:L([[m('Spine'),m('Spine1'),[1,.02,.02]],[m('Spine1'),m('Spine2'),[1,.03,.03]],[m('Spine2'),m('Neck'),[1,.05,.04]],[m('Neck'),m('Head'),[1,.1,.16]]],
-  limb('Left','arm',[-.93,-.26,.34],[-.9,0,.18]),limb('Right','arm',[-.9,-.26,-.5],[-.2,.42,1]),limb('Left','leg',[-1,-.03,.24],[-1,-.05,.05]),limb('Right','leg',[-1,.2,-.2],[-1,-.22,.02]),[foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])])}),
+  limb('Left','arm',[-.97,-.16,.13],[-.98,.05,.02]),limb('Right','arm',[-.9,-.26,-.5],[-.2,.42,1]),limb('Left','leg',[-1,-.03,.24],[-1,-.05,.05]),limb('Right','leg',[-1,.2,-.2],[-1,-.22,.02]),[foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])])}),
  // Awake on her back in the leaves, unable to move: legs together, one hand on her breast.
  lyingWake:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,eyes:.3,chains:L([[m('Spine'),m('Spine1'),[1,.02,.01]],[m('Spine1'),m('Spine2'),[1,.03,.01]],[m('Spine2'),m('Neck'),[1,.05,.02]],[m('Neck'),m('Head'),[1,.1,.2]]],
   limb('Left','arm',[-.86,-.22,.46],[-.7,.02,.42]),limb('Right','arm',[-.88,-.1,-.42],[.12,.62,.86]),limb('Left','leg',[-1,.02,.05],[-1,-.04,.02]),limb('Right','leg',[-1,.1,-.04],[-1,-.14,.04]),[foot('Left',[-.5,.9,.2]),foot('Right',[-.5,.9,-.16])])}),
@@ -119,13 +120,19 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true}
   elbow.absolutePosition.subtractToRef(hand.absolutePosition,lower);lower.scaleInPlace(-1);lower.normalize();S.addToRef(want.scaleToRef(d,V),spot);spot.subtractToRef(elbow.absolutePosition,aim);aim.normalize();
   Quaternion.FromUnitVectorsToRef(lower,aim,turn);rotate(elbow,turn);hand.computeWorldMatrix(!kept);
  }
- // Which way a hand that has come to its place points (a pose's `points`: [up, front, left] in the body's frame).
- const tips=['Left','Right'].map(side=>find(m(side+'HandMiddle1'))),flat=new Vector3();
- function point(i,row,weight){
+ // Which way a hand that has come to its place points (a pose's `points`: [up, front, left] in the body's frame), and where
+ // its thumb then lies (`thumbs`, the same frame): thumbs up the two palms face each other, thumbs inward they lie flat.
+ const tips=['Left','Right'].map(side=>find(m(side+'HandMiddle1'))),roots=['Left','Right'].map(side=>find(m(side+'HandThumb1'))),flat=new Vector3(),along=new Vector3();
+ function point(i,row,weight,thumb=null){
   const {hand}=arms[i],tip=tips[i];if(!hand||!tip)return;hand.computeWorldMatrix(!kept);tip.markAsDirty?.();tip.computeWorldMatrix(!kept);tip.absolutePosition.subtractToRef(hand.absolutePosition,flat);if(flat.lengthSquared()<1e-8)return;flat.normalize();
   const s=Math.sin(facingNow),c=Math.cos(facingNow);aim.set(s*row[1]+c*left*row[2],row[0],c*row[1]-s*left*row[2]);aim.normalize();Vector3.LerpToRef(flat,aim,weight,aim);aim.normalize();
   Quaternion.FromUnitVectorsToRef(flat,aim,turn);rotate(hand,turn);
+  const root=thumb?roots[i]:null;if(!root)return;along.copyFrom(aim);root.markAsDirty?.();root.computeWorldMatrix(!kept);root.absolutePosition.subtractToRef(hand.absolutePosition,flat);
+  if(!square(flat))return;aim.set(s*thumb[1]+c*left*thumb[2],thumb[0],c*thumb[1]-s*left*thumb[2]);if(!square(aim))return;
+  Vector3.LerpToRef(flat,aim,weight,aim);if(!square(aim))return;Quaternion.FromUnitVectorsToRef(flat,aim,turn);rotate(hand,turn);
  }
+ // What of a direction is square to `along`, of length one; false when nothing is.
+ function square(v){const d=v.x*along.x+v.y*along.y+v.z*along.z;v.x-=along.x*d;v.y-=along.y*d;v.z-=along.z*d;if(v.lengthSquared()<1e-8)return false;v.normalize();return true;}
  // Every joint any pose, the head's turn, the hands or the ground ask for.
  const line=kept?createJointLine(root,[neck,head,...arms.flatMap(arm=>[arm.shoulder,arm.elbow,arm.hand]),...contact.joints(),...CHAIN_JOINTS.map(find)]):null;
  function turnHead(node,share){
@@ -150,7 +157,7 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true}
    const rate=1-Math.exp(-dt*5.2);yaw+=(wantYaw-yaw)*rate;pitch+=(wantPitch-pitch)*rate;
    if(Math.abs(yaw)>.002||Math.abs(pitch)>.002){turnHead(neck,HEAD.neck);turnHead(head,1-HEAD.neck);}
    if(reach){if(reach.left)bend(arms[0],reach.left,k);if(reach.right)bend(arms[1],reach.right,k);}
-   if(now?.points&&reach){if(now.points.left)point(0,now.points.left,k);if(now.points.right)point(1,now.points.right,k);}
+   if(now?.points&&reach){if(now.points.left)point(0,now.points.left,k,now.thumbs?.left);if(now.points.right)point(1,now.points.right,k,now.thumbs?.right);}
    const need=now?.rest?contact.lift(sole*height/1.7):0;
    if(!Number.isFinite(lift))lift=need;else lift+=(need-lift)*(was||blend<1?1-Math.exp(-dt*9):1);
    return lift;
