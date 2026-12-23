@@ -164,7 +164,7 @@ export default {
   'spar.desc.novice':'Không dùng thế · lặp hai nhát thường','spar.desc.beginner':'Có dùng thế, nhưng vụng và chậm','spar.desc.intermediate':'Hiểu kiếm thuật, công thủ cân bằng',
   'spar.desc.advanced':'Nắm trọn kiếm thuật · thủ, phá và phản đòn theo tình thế','spar.desc.master':'Thông thạo mọi kỹ thuật · đọc trước, chém đối, lao Vom Tag, xoay 360°, Winden và Umschlagen',
   'spar.toast.village':'Hãy nói chuyện với Valtan trong làng để đấu tập với bản sao.','spar.toast.loading':'Đang gọi bản sao…',
-  'spar.toast.plainStart':'Bắt đầu đấu tập! (Mẹo: bật kiếm thuật trường kiếm trong Cài đặt và tháo khiên để chiến đấu bằng các thế.)','spar.toast.start':'⚔ Bắt đầu đấu tập với bản sao [{level}]!',
+  'spar.toast.plainStart':'Bắt đầu đấu tập! Tháo khiên và bật “Thế trường kiếm” trong Cài đặt để chiến đấu bằng tám thế.','spar.toast.start':'⚔ Bắt đầu đấu tập với bản sao [{level}]!',
   'spar.toast.failed':'Không thể chuẩn bị buổi đấu tập.','spar.toast.ended':'Buổi đấu tập đã kết thúc.','spar.toast.reset':'Đã đặt lại vị trí và máu.','spar.toast.level':'Cấp độ bản sao [{level}] · {desc}',
   'spar.toast.grappleWait':'Vật lại sau {s} giây','spar.toast.grappleNear':'Áp sát đến khi chạm người! ({m} m / trong 0.96 m)','spar.toast.noStamina':'Không đủ thể lực!','spar.toast.again':'Máu đã hồi lại. Bắt đầu lại!',
   'spar.toast.round':'Hiệp đấu kết thúc. Hồi máu và thể lực cho cả hai, bắt đầu hiệp mới!','spar.lost':'💀 Bạn đã ngã! Khi đứng dậy, cả hai hồi máu và đấu lại','spar.won':'🏆 Đã hạ bản sao! Lát nữa cả hai hồi máu và đấu lại',

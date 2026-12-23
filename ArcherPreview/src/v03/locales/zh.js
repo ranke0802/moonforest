@@ -152,7 +152,7 @@ export default {
   'spar.guard.ochs_right':'右牛位','spar.guard.zwerch_right':'右横击','spar.guard.pflug_right':'右犁位','spar.guard.alber':'愚者位','spar.guard.pflug_left':'左犁位','spar.guard.zwerch_left':'左横击','spar.guard.ochs_left':'左牛位',
   'spar.guard.zwerch_hub':'横击','spar.guard.side':'侧面','spar.guard.blade':'剑','spar.cut.first':'普通第一击','spar.cut.second':'普通第二击','spar.cut.thrust':'深刺','spar.cut.line':'{from}→{to}','spar.cut.zwerch':'横击横斩',
   'spar.cut.fall':'顶位→愚者位重击','spar.desc.novice':'不用架势 · 重复普通两连击','spar.desc.beginner':'会用剑术，但生疏迟缓','spar.desc.intermediate':'理解剑术，攻守均衡','spar.desc.advanced':'完全掌握 · 因势防御、破解与反击','spar.desc.master':'精通一切技法 · 先读、对斩、顶位突进、360°回旋斩、绞剑与翻斩',
-  'spar.toast.village':'在村中与瓦尔坦交谈，才能开始与分身对练。','spar.toast.loading':'正在召来分身……','spar.toast.plainStart':'对练开始！（提示：在设置中开启中世纪剑术并卸下盾牌，即可使用架势剑术）','spar.toast.start':'⚔ 与分身的对练开始【{level}】！','spar.toast.failed':'未能准备好对练。',
+  'spar.toast.village':'在村中与瓦尔坦交谈，才能开始与分身对练。','spar.toast.loading':'正在召来分身……','spar.toast.plainStart':'对练开始！卸下盾牌并在设置中开启“长剑架势”，即可用八种架势战斗。','spar.toast.start':'⚔ 与分身的对练开始【{level}】！','spar.toast.failed':'未能准备好对练。',
   'spar.toast.ended':'与分身的对练已结束。','spar.toast.reset':'已重置位置与生命。','spar.toast.level':'分身难度【{level}】· {desc}','spar.toast.grappleWait':'摔技冷却中（{s}秒）','spar.toast.grappleNear':'再贴近一些，直到身体相触！（{m}米／0.96米以内）',
   'spar.toast.noStamina':'体力不足！','spar.toast.again':'生命已恢复，再来一次！','spar.toast.round':'胜负已分。双方生命与体力恢复，新一回合开始！','spar.lost':'💀 对练落败！起身后双方恢复生命，再次交手','spar.won':'🏆 击败分身！稍后双方恢复生命，再次交手','spar.rolledOut':'💨 翻滚脱离缠剑！',
   'spar.shieldHeld':'🛡 盾牌挡下分身的斩击！','spar.intro':'⚔ 一对一，同样的剑士 · 贴身按[F]摔投 → 攻击倒地者可插剑（HP-50%）！','spar.rivalDown':'🏆 对手生命耗尽倒下！2秒后双方恢复生命再战！','spar.meDown':'💀 生命耗尽，你倒下了！稍后双方恢复生命再战！','spar.grappleCountered':'🩸 对手挥剑时冲入摔投，遭到反制！（-{n} HP）',

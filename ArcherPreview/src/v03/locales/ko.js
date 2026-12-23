@@ -158,7 +158,7 @@ export default {
   'spar.guard.ochs_left':'좌 옥스','spar.guard.zwerch_hub':'즈버크','spar.guard.side':'측면','spar.guard.blade':'검','spar.cut.first':'일반 1타','spar.cut.second':'일반 2타','spar.cut.thrust':'깊은 찌르기','spar.cut.line':'{from}→{to}',
   'spar.cut.zwerch':'즈버크 횡참','spar.cut.fall':'폼탁→알버 강타','spar.desc.novice':'검술 미사용 · 일반공격 1·2타 반복','spar.desc.beginner':'검술을 쓰지만 어설프고 느린 대응','spar.desc.intermediate':'검술을 이해하고 균형 있게 공방 대응',
   'spar.desc.advanced':'검술 완전 이해 · 상황별 맞춤 방어·파훼·반격','spar.desc.master':'모든 검술 운용 마스터 · 선제 간파·맞베기·폼탁 4배 돌진·360° 회전참·빈덴·움슐라겐 완벽 구사','spar.toast.village':'마을에서 발탄과 대화해야 도플갱어 대련을 시작할 수 있습니다.','spar.toast.loading':'도플갱어를 불러오는 중…',
-  'spar.toast.plainStart':'도플갱어 대련 시작! (팁: 설정→중세 검술 모드 ON + 방패 해제 시 다이나믹 레버 검술 발동)','spar.toast.start':'⚔ 도플갱어 검술 대련 시작 [{level}]!','spar.toast.failed':'도플갱어 대련을 준비하지 못했습니다.','spar.toast.ended':'도플갱어 검술 대련을 종료했습니다.',
+  'spar.toast.plainStart':'도플갱어 대련 시작! 방패를 벗고 설정의 ‘장검 자세’를 켜면 여덟 자세로 싸울 수 있습니다.','spar.toast.start':'⚔ 도플갱어 검술 대련 시작 [{level}]!','spar.toast.failed':'도플갱어 대련을 준비하지 못했습니다.','spar.toast.ended':'도플갱어 검술 대련을 종료했습니다.',
   'spar.toast.reset':'대련 위치와 체력을 초기화했습니다.','spar.toast.level':'도플갱어 난이도 [{level}] · {desc}','spar.toast.grappleWait':'레슬링 재사용 대기 ({s}초)','spar.toast.grappleNear':'몸이 맞닿을 만큼 더 밀착하세요! ({m}m / 0.96m 이내)',
   'spar.toast.noStamina':'스태미나가 부족합니다!','spar.toast.again':'대련 체력 초기화 — 다시 시작합니다!','spar.toast.round':'승부 종료 — 양측 HP·스태미나를 초기화해 새 라운드를 시작합니다!','spar.lost':'💀 대련 패배! 쓰러졌다가 일어나면 양측 체력을 초기화해 재대결합니다',
   'spar.won':'🏆 도플갱어 격파! 잠시 후 양측 체력을 초기화해 재대결합니다','spar.rolledOut':'💨 회피 구르기로 검 경합 이탈!','spar.shieldHeld':'🛡 방패로 도플갱어 검격 방어!','spar.intro':'⚔ 1:1 동일 검사 대전 · 몸 밀착 [F] 레슬링 메치기 → 넘어진 적 공격 시 검 꽂기(-50% HP)!',

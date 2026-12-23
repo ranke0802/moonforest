@@ -154,7 +154,7 @@ export default {
   'spar.guard.ochs_left':'左オクス','spar.guard.zwerch_hub':'ツヴェルク','spar.guard.side':'横','spar.guard.blade':'剣','spar.cut.first':'通常1撃目','spar.cut.second':'通常2撃目','spar.cut.thrust':'深い突き','spar.cut.line':'{from}→{to}',
   'spar.cut.zwerch':'ツヴェルクの横薙ぎ','spar.cut.fall':'フォム・ターク→アルバーの強打','spar.desc.novice':'構えなし · 通常攻撃1・2撃の繰り返し','spar.desc.beginner':'剣術を使うが、ぎこちなく遅い','spar.desc.intermediate':'剣術を理解し、攻守の均衡がとれている',
   'spar.desc.advanced':'剣術を完全に理解 · 状況に応じた防御・崩し・反撃','spar.desc.master':'全剣術を極める · 先読み・合わせ斬り・フォム・ターク突進・360°回転斬り・ヴィンデン・ウムシュラーゲン','spar.toast.village':'村でヴァルタンに話しかけると、分身との手合わせを始められます。','spar.toast.loading':'分身を呼び出しています…',
-  'spar.toast.plainStart':'手合わせ開始！（ヒント：設定で中世剣術をオンにし、盾を外すと構えの剣術が使えます）','spar.toast.start':'⚔ 分身との手合わせ開始【{level}】！','spar.toast.failed':'手合わせの準備ができませんでした。','spar.toast.ended':'分身との手合わせを終えました。','spar.toast.reset':'位置と体力を初期化しました。',
+  'spar.toast.plainStart':'手合わせ開始！ 盾を外し、設定の「長剣の構え」をオンにすると、八つの構えで戦えます。','spar.toast.start':'⚔ 分身との手合わせ開始【{level}】！','spar.toast.failed':'手合わせの準備ができませんでした。','spar.toast.ended':'分身との手合わせを終えました。','spar.toast.reset':'位置と体力を初期化しました。',
   'spar.toast.level':'分身の難易度【{level}】· {desc}','spar.toast.grappleWait':'組み技まであと{s}秒','spar.toast.grappleNear':'体が触れるまで詰めてください！（{m}m／0.96m以内）','spar.toast.noStamina':'スタミナが足りません！','spar.toast.again':'体力を戻しました。もう一度！',
   'spar.toast.round':'勝負あり。両者のHPとスタミナを戻して新しいラウンドへ！','spar.lost':'💀 敗北！起き上がると両者の体力が戻り、再戦します','spar.won':'🏆 分身を倒した！まもなく両者の体力が戻り、再戦します','spar.rolledOut':'💨 回避でバインドから離脱！','spar.shieldHeld':'🛡 盾で分身の斬撃を防いだ！',
   'spar.intro':'⚔ 同じ剣士との一対一 · 密着して[F]で投げ → 倒れた相手を攻撃すると突き刺し（HP-50%）！','spar.rivalDown':'🏆 相手のHPが尽きて倒れた！2秒後に両者の体力を戻して再戦！','spar.meDown':'💀 HPが尽きて倒れた！まもなく両者の体力を戻して再戦！','spar.grappleCountered':'🩸 相手が振っている最中に組みにいき、返された！（-{n} HP）',

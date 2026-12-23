@@ -164,7 +164,7 @@ export default {
   'spar.desc.novice':'No guards · repeats the plain two-cut combo','spar.desc.beginner':'Uses the guards, but slow and clumsy','spar.desc.intermediate':'Knows the guards, balanced attack and defence',
   'spar.desc.advanced':'Full command · parries, breaks and answers what you do','spar.desc.master':'Every technique · reads you first, counter-cuts, Vom Tag rush, full turn, winding and Umschlagen',
   'spar.toast.village':'Talk to Valtan in the village to spar with your double.','spar.toast.loading':'Your double is on the way…',
-  'spar.toast.plainStart':'Sparring begins! (Tip: turn on longsword guards in Settings and take off the shield to fight from guard to guard.)','spar.toast.start':'⚔ Sparring with your double begins [{level}]!',
+  'spar.toast.plainStart':'Sparring begins! Take off the shield and turn on ‘Longsword guards’ in Settings to fight from eight guards.','spar.toast.start':'⚔ Sparring with your double begins [{level}]!',
   'spar.toast.failed':'The sparring could not be prepared.','spar.toast.ended':'The sparring is over.','spar.toast.reset':'Places and health have been reset.','spar.toast.level':'Double’s level [{level}] · {desc}',
   'spar.toast.grappleWait':'Grapple ready in {s} s','spar.toast.grappleNear':'Close in until you touch! ({m} m, within 0.96 m)','spar.toast.noStamina':'Not enough stamina!','spar.toast.again':'Health restored. Once more!',
   'spar.toast.round':'The bout is over. Health and stamina return, and a new round begins!','spar.lost':'💀 You are down! Once you stand, both are healed and the bout starts again',

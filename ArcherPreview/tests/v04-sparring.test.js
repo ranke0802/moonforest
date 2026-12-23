@@ -92,3 +92,11 @@ test('Baltan speaks for the longsword before the first bout, in five languages, 
  assert.match(story,/if\(!sparringTold\)\{sparringTold=true;if\(!await dialogue\.play\(\[\{who:[^}]*text:t\('talk\.doppelgangerSchool'\)\}\]\)/);
  assert.match(story,/startDoppelgangerDuel\?\.\(\{difficulty:diff,origin:seat,watcher:\{x:seat\.x,z:seat\.z,yaw:member\.npc\.yaw\?\?0,watch:at=>member\.visual\.watch\?\.\(at\)\}\}\)/);
 });
+
+// The tip still told the player to turn on "중세 검술 모드", which is what the switch was called before 0.4.
+test('the tip of a bout without the guards names the switch as Settings does',async()=>{
+ for(const id of ['ko','en','ja','vi','zh']){
+  const {ui}=(await import(`../src/v03/locales/${id}.js`)).default;
+  assert.ok(ui['spar.toast.plainStart'].includes(ui['settings.swordsmanship']),id);
+ }
+});
