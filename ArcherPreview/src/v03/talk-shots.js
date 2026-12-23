@@ -13,6 +13,7 @@
 //
 // Nothing is made per frame: update() writes the camera and one held point (main.js follows it exactly, `cameraFocus`).
 import {reducedMotion} from './accessibility.js';
+import {askew} from './party/stage-lens.js';
 
 // gap: how far apart the two stand, metres. single/two: the eye behind the listener (back) or off the middle (off), beside the
 // line (side), each in the order they are tried. drop: the point looked at, below the top of the head. eye: the eye's own height
@@ -21,10 +22,12 @@ export const TALK=Object.freeze({
  gap:Object.freeze([1.4,1.8]),
  single:Object.freeze([[.34,.52],[.55,.56],[.18,.50],[.85,.62],[.34,.38],[1.05,.46]].map(row=>Object.freeze(row))),
  two:Object.freeze([2.75,3.1,2.45]),
- // A face this near is seen from before it, never at a slant (user 2026-12-24: "클로즈업 45도 측면이 문제"): degrees off its own line.
- front:20,turn:.5,
+ // turn: radians off his own front from which somebody who sits is still talked to. fov: the play's lens (world.js).
+ turn:.5,fov:.65,
  drop:.46,eye:.10,twoDrop:.52,twoEye:.16,near:.42,clear:.34,shoulder:.20,aside:.16,push:.05,seconds:8,room:.10,opening:4,
 });
+// A near face is seen from before it, by the one rule of chapter 2's scenes (party/stage-lens.js). They face each other.
+const slanted=(who,other,x,z)=>askew({role:null,head:{x:who.x,y:0,z:who.z},face:Math.atan2(other.x-who.x,other.z-who.z)},{x,y:0,z},TALK.fov);
 // How near (x,z) comes to the way from a to b.
 const beside=(x,z,ax,az,bx,bz)=>{const vx=bx-ax,vz=bz-az,k=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/(vx*vx+vz*vz||1)));return Math.hypot(ax+vx*k-x,az+vz*k-z);};
 
@@ -34,8 +37,7 @@ export function singleEye(who,other,sign,{clear,others=[]}){
  const d=Math.hypot(who.x-other.x,who.z-other.z)||1,ux=(who.x-other.x)/d,uz=(who.z-other.z)/d;
  for(const [back,side] of TALK.single){
   // The same half of the ground for both: the way across is that of the line hero → partner, whoever is seen.
-  if(Math.atan2(side,d+back)*180/Math.PI>TALK.front)continue;
-  const x=other.x-ux*back+sign.x*side,z=other.z-uz*back+sign.z*side;if(!clear(who,{x,z}))continue;
+  const x=other.x-ux*back+sign.x*side,z=other.z-uz*back+sign.z*side;if(slanted(who,other,x,z)||!clear(who,{x,z}))continue;
   if(beside(other.x,other.z,x,z,who.x,who.z)<TALK.shoulder)continue;
   let free=true;for(const one of others)if(Math.hypot(one.x-x,one.z-z)<TALK.near||beside(one.x,one.z,x,z,who.x,who.z)<TALK.clear){free=false;break;}
   if(free)return {x,z};
@@ -45,7 +47,7 @@ export function singleEye(who,other,sign,{clear,others=[]}){
 export function twoEye(a,b,sign,{clear,others=[]}){
  const mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
  for(const off of TALK.two){
-  const x=mx+sign.x*off,z=mz+sign.z*off;if(!clear(a,{x,z})||!clear(b,{x,z}))continue;
+  const x=mx+sign.x*off,z=mz+sign.z*off;if(slanted(a,b,x,z)||slanted(b,a,x,z)||!clear(a,{x,z})||!clear(b,{x,z}))continue;
   let free=true;for(const one of others)if(Math.hypot(one.x-x,one.z-z)<TALK.near||beside(one.x,one.z,x,z,mx,mz)<TALK.clear+.25){free=false;break;}
   if(free)return {x,z};
  }

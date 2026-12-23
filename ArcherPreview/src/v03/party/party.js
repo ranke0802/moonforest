@@ -583,6 +583,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   get active(){return on()?active:null;},get members(){return members;},get on(){return on();},get ready(){return ready();},/** Their bodies are still on the way (not: given up twice). */get coming(){return on()&&!ready()&&fails<2;},get casting(){return casterNow();},get striking(){return striking;},get dark(){return dark;},
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
   get ally(){return ally&&allyId?{id:allyId,x:ally.self.x,z:ally.self.z,yaw:ally.self.yaw}:null;},
+  /** Where the one who is not played stands ({x, z, yaw}, the same object every frame), or null. */get companion(){return ally&&allyId?ally.self:null;},
   body:id=>bodies.get(id)??null,figure,
   // What is left to somebody of theirs, played or not: health and breath, 0..1.
   vitals:id=>({hp:id===active?(battle()?.playerHp??1)/(battle()?.playerMaxHp||1):health.get(id)??1,breath:breathOf(id)}),

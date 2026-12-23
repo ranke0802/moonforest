@@ -31,7 +31,8 @@ const KIND=Object.freeze({bolt:LIGHT.shard,burst:LIGHT.burst,ring:LIGHT.ring,cha
 const hitSpec={id:'party',damage:0,heavy:false,stun:.11,interruptsBoss:false},push=new Vector3();
 // One blow of a companion on a foe, through the foe's own brain and callbacks (numbers, sounds, defeat, rewards),
 // like the sword's crescent (sword-wave.js). onBefore/onAfter bracket it so hit feel can tell it from the player's.
-export function strikeFoe(foe,{damage,heavy=false,stun=.11,x=0,z=0,force=3.2}={}){
+// quiet: no number and nothing of the player's own feel of a blow (a villager's, militia/militia.js).
+export function strikeFoe(foe,{damage,heavy=false,stun=.11,x=0,z=0,force=3.2,quiet=false}={}){
  const brain=foe?.brain;
  if(!foe?.active||!(brain?.hp>0)||!(damage>0))return 'missed';
  if(brain.defense)return brain.defense==='block'?'blocked':'passed';
@@ -43,7 +44,7 @@ export function strikeFoe(foe,{damage,heavy=false,stun=.11,x=0,z=0,force=3.2}={}
  if(alive)foe.animator?.reactToHit?.();
  foe.hitCount=(foe.hitCount??0)+1;applyHitFlash(foe.asset?.meshes,brain.flash,brain.flashDuration);
  foe.lastHit='동료의 공격';
- foe.onDamage?.(foe.damageNumberPosition?.()??foe.actor.position,hitSpec.damage,false,'enemy',0,false,foe);foe.onChange?.(foe);
+ if(!quiet)foe.onDamage?.(foe.damageNumberPosition?.()??foe.actor.position,hitSpec.damage,false,'enemy',0,false,foe);foe.onChange?.(foe);
  return 'hit';
 }
 export const foeChest=(foe,out)=>{const p=foe.actor.position;out.x=p.x;out.y=p.y+(foe.attackBodyHeight??1.5)*.58;out.z=p.z;return out;};

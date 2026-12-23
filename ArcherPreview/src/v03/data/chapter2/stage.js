@@ -17,7 +17,9 @@ export const STAGE_SETS=Object.freeze({
  // camera: she kneels there (act1.js), and both faces are seen over it.
  gate:Object.freeze({at:{x:-1.9,z:52.4},yaw:deg(0),side:1,people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},cams:{ej:{eye:[.30,-.95,1.02],aim:[-.10,.52,.70],drift:.03},
   // The ribbon on his left arm: over her shoulder with his face, then past the arm to hers.
-  ribbon:{eye:[-.80,-.42,1.00],aim:[.22,.27,.68],drift:.02},ribbon2:{eye:[-.46,-.74,1.06],aim:[.18,.34,.70],drift:.02}}}),
+  ribbon:{eye:[-.80,-.42,1.00],aim:[.22,.27,.68],drift:.02},ribbon2:{eye:[-.46,-.74,1.06],aim:[.18,.34,.70],drift:.02},
+  // Her hands on the wound: past her, both of them whole. The common one stood behind his shoulder plate here.
+  hands:{eye:[-.62,-.86,1.12],aim:[.14,.30,.64],drift:.02}}}),
  gateHalian:Object.freeze({at:{x:-1.9,z:52.4},yaw:deg(180),side:1,people:{j:[1.2,.2,-70],e:[.1,.5,-60],h:[-1.3,-.2,75]},look:{e:'h',j:'h',h:'j'},cams:{boots:{eye:[-2.25,-1.15,.50],aim:[-.95,.05,.14],drift:.02}}}),
  // The palisade at night, looking out over it.
  gateNight:Object.freeze({at:{x:-1.2,z:54.2},yaw:deg(0),out:deg(0),side:1,people:{e:[.55,0,-70],j:[-.55,.1,70]},look:{e:'j',j:'e'}}),

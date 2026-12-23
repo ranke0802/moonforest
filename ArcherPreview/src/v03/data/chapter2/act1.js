@@ -63,7 +63,7 @@ export const ACT1=Object.freeze({
   ["엘레나",1,"견습이에요. 빗나갈 뻔했어요. …팔에서 피가 나는데요.","Only an apprentice. I nearly missed. …Your arm is bleeding.","見習いです。外すところでした。…腕から血が出てますけど。","我只是见习，差点打偏。……你的手臂在流血。","Tôi mới học việc thôi, suýt nữa bắn trượt. …Tay anh đang chảy máu kìa."],
   ["요아힘",0,"제 피 아닙니다. 고블린… 아. 제 거네요.","That’s not mine. It’s a goblin’s… oh. It is mine.","俺の血じゃありません。ゴブリンの…あ。俺のですね。","这不是我的，是哥布林的……啊，是我的。","Không phải máu tôi. Của yêu tinh… à. Của tôi thật."],
   {cam:"j",j:{pose:"sitOffer",look:"e"},e:{pose:"kneel",look:"arm",at:[-.02,.72,170]}},
-  ["엘레나",1,"앉으세요. 명령이에요.","Sit down. That’s an order.","座ってください。命令です。","坐下。这是命令。","Ngồi xuống. Đây là mệnh lệnh."],
+  ["엘레나",1,"…저, 앉아 보세요. 제가 봐 드릴게요.","…Um, please sit down. Let me take a look at it.","…あの、座ってもらえますか。私が診ますから。","……那个，请坐下。让我看看伤口。","…Anh ngồi xuống đi ạ. Để tôi xem cho."],
  ],
  'c2-meet':[
   {set:"gate",cam:"two",j:{pose:"sitOffer",look:"e"},e:{pose:"kneel",look:"arm",at:[-.02,.72,170]}},
@@ -72,8 +72,8 @@ export const ACT1=Object.freeze({
   ["요아힘","first-aid","해 뜰 때쯤요.","Around sunrise.","日の出の頃です。","太阳出来那会儿。","Khoảng lúc mặt trời mọc."],
   ["엘레나","first-aid","지금 저녁이에요.","It’s evening.","もう夕方です。","现在都傍晚了。","Bây giờ là chiều tối rồi."],
   {cam:"ej",e:{pose:"kneel",look:"j"}},
-  ["요아힘",0,"목책을 비울 수가 없어서. …요아힘입니다. 이렇게 떨리는 목소리로 명령받은 건 처음입니다.","I couldn’t leave the palisade. …I’m Joachim. No one’s ever given me an order in such a shaky voice.","柵を空けられなくて。…ヨアヒムです。こんなに震えた声で命令されたのは初めてです。","木栅离不开人。……我叫约阿希姆。头一回被这么发抖的声音命令。","Tôi không rời hàng rào được. …Tôi là Joachim. Lần đầu tôi nhận lệnh từ một giọng run thế này."],
-  ["엘레나",1,"떤 거 아니에요. 뛰어와서 그래요.","I wasn’t shaking. I ran here.","震えてません。走ってきたからです。","我没发抖，是跑过来喘的。","Tôi đâu có run. Tại tôi chạy tới đấy."],
+  ["요아힘",0,"목책을 비울 수가 없어서. …요아힘입니다. 이렇게 떨리는 손으로 치료받는 건 처음입니다.","I couldn’t leave the palisade. …I’m Joachim. I’ve never been treated by hands that shook this much.","柵を空けられなくて。…ヨアヒムです。こんなに震えた手で手当てされたのは初めてです。","木栅离不开人。……我叫约阿希姆。头一回有人用这么抖的手给我治伤。","Tôi không rời hàng rào được. …Tôi là Joachim. Lần đầu tôi được chữa bởi đôi tay run thế này."],
+  ["엘레나",1,"떤 거 아니에요. 뛰어와서 그래요.","I wasn’t shaking. I ran here.","震えてません。走ってきたからです。","我才没抖，是跑过来的缘故。","Tôi đâu có run. Tại tôi chạy tới đấy."],
   // The token of their whole story: seen on his arm, her hands at it, both faces.
   {cam:"ribbon",ribbon:1,e:{pose:"kneelTie",look:"arm",at:[0,.62,166]}},
   ["",0,"붕대가 모자라서 가방에 매어 두었던 보랏빛 끈을 풀었다. 하나뿐인 끈이었다.","I was out of bandages, so I untied the violet ribbon from my bag. It was the only one I had.","包帯が足りなくて、鞄に結んでいた紫の紐をほどいた。ひとつきりの紐だった。","绷带不够，我解下了系在包上的紫色带子。那是我唯一的一根。","Hết băng, tôi tháo dải lụa tím buộc trên túi. Tôi chỉ có một dải ấy thôi."],

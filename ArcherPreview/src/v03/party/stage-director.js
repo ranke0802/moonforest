@@ -12,6 +12,7 @@ import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {openSpot} from './party-ground.js';
 import {POSES,createActorPose,layBody} from './party-poses.js';
 import {STAGE_SETS} from '../data/chapter2/stage.js';
+import {LENS,SOLO,alone,face,seen,standBack} from './stage-lens.js';
 
 const STYLE='v04-stage-style',CSS=`
 .v04-fade{position:fixed;inset:0;z-index:840;background:#07060a;opacity:0;pointer-events:none;transition:opacity .28s ease}
@@ -54,7 +55,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const dim=doc.createElement('div');dim.className='v04-numb';dim.setAttribute('aria-hidden','true');dim.hidden=true;doc.body?.append(dim);let dimmed=0;
  const button=doc.createElement('button');button.type='button';button.className='v04-beat';button.hidden=true;const key=doc.createElement('kbd'),label=doc.createElement('span');button.append(key,label);doc.body?.append(button);
  const people=new Map(),focus={x:0,y:0,z:0,snap:true},eye=new Vector3(),aim=new Vector3(),eye0=new Vector3(),aim0=new Vector3(),a=new Vector3(),b=new Vector3();
- let home=null,set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,missed=null,way=null,settle=false;const late=[];
+ let home=null,set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,missed=null,way=null,settle=false,close1=null;const veiled=new Set();const late=[];
  const later=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const height=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  const cover=on=>{covered=on;veil.classList.toggle('is-on',on);};
@@ -178,15 +179,15 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
    for(const one of people.values())if(one.body)embody(one);
    for(const body of bodies.values()){let held=false;for(const one of people.values())if(one.body===body)held=true;if(!held)body.show(false);}
    for(const one of people.values()){
-    if(!one.body?.ready)continue;const body=one.body,pose=POSES[one.pose]??POSES.stand;body.show(true);
+    if(!one.body?.ready)continue;const body=one.body,pose=POSES[one.pose]??POSES.stand,near=one.role===close1;body.show(!veiled.has(one.role));
     if(one.leave){one.x+=Math.sin(one.yaw)*dt*1.25;one.z+=Math.cos(one.yaw)*dt*1.25;one.y=set?.y??height(one.x,one.z);body.play('Casual_Walk',{rate:.95});}
     else if(one.clip!==pose){one.clip=pose;const from=pose.at??0;body.play(pose.clip,{rate:pose.at!==undefined?0:1,loop:!pose.once&&pose.at===undefined,restart:pose.at!==undefined||pose.once===true,time:from>0&&from<=1?from*body.length(pose.clip)*.999:from});}
     body.at(one.x,one.y+one.raise,one.z,one.yaw);body.pose(dt);
     // A scene says where they look. Eyes: shut in sleep and in death (nobody breathes there who should not), half lowered over what the hands do.
-    const living=body.record?.living;if(living){living.set({look:false,breath:one.id==='joachim'&&pose.lay?0:.8});living.shut(pose.eyes??(pose.asleep?1:one.look==='down'?.3:0));}
+    const living=body.record?.living;if(living){living.set({look:false,breath:one.id==='joachim'&&pose.lay?0:.8});living.shut(pose.eyes??(pose.asleep?1:one.look==='down'||near&&one.look==='arm'?.3:0));}
     if(pose.lay)layBody(one,body.root);
     const look=one.leave?null:lookAt(one);
-    const ask={look,down:one.look==='down'?.42:0,facing:one.yaw,reach:pose.reach?reachOf(one,pose.reach):null},height0=one.raise;one.raise=one.rig.apply(dt,ask);
+    const ask={look,down:one.look==='down'?.42:0,facing:one.yaw,reach:pose.reach?reachOf(one,pose.reach):null,bow:near&&!pose.lay&&!pose.asleep?LENS.bow:null,cut:shotAge<.05},height0=one.raise;one.raise=one.rig.apply(dt,ask);
     // Down in this very frame (a cut): the hands had reached from the height before and were 40 cm off. Once more from where she kneels.
     if(ask.reach&&Math.abs(one.raise-height0)>.02){body.at(one.x,one.y+one.raise,one.z,one.yaw);body.pose(0);one.raise=one.rig.apply(0,ask);}
     if(!pose.lay&&Math.abs(body.root.position.y-(one.y+one.raise))>1e-4){body.root.position.y=one.y+one.raise;body.root.computeWorldMatrix(true);}
@@ -201,15 +202,29 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // ---- the camera ----
  const dirOf=(from,to,out)=>{out.set(to.x-from.x,0,to.z-from.z);if(out.lengthSquared()<1e-6)out.set(Math.sin(set.yaw),0,Math.cos(set.yaw));return out.normalize();};
  // The camera stays on one side of the line between them (the set's `side`: 1 = behind it, -1 = ahead).
- function close(one,other,distance=1.32,open=.6){
+ function close(one,other,distance=1.32,open=LENS.stand){
   if(other)dirOf(one.head,other.head,a);else a.set(Math.sin(one.yaw),0,Math.cos(one.yaw));
   const sx=-Math.sin(set.yaw)*(set.side??1),sz=-Math.cos(set.yaw)*(set.side??1);let best=1,score=-Infinity;
   for(const sign of [1,-1]){const x=a.x*Math.cos(open)+a.z*Math.sin(open)*sign,z=a.z*Math.cos(open)-a.x*Math.sin(open)*sign,v=x*sx+z*sz;if(v>score){score=v;best=sign;}}
   const c=Math.cos(open),s=Math.sin(open)*best;eye.set(one.head.x+(a.x*c+a.z*s)*distance,one.head.y+.03,one.head.z+(a.z*c-a.x*s)*distance);aim.copyFrom(one.head);aim.y-=.17;
  }
  function middle(out){let n=0;out.set(0,0,0);for(const one of people.values()){if(set.people&&!set.people[one.role])continue;out.addInPlace(one.head);n++;}if(n)out.scaleInPlace(1/n);else out.set(set.at.x,(set.y??0)+1.5,set.at.z);return out;}
+ // The way somebody's head looks once it has turned to what they look at (party-poses.js turns it no further than this).
+ function faceOf(one){const look=one.leave?null:lookAt(one);return look?one.yaw+Math.max(-1.15,Math.min(1.15,wrapped(Math.atan2(look.x-one.head.x,look.z-one.head.z)-one.yaw))):one.yaw;}
+ const wrapped=v=>Math.atan2(Math.sin(v),Math.cos(v)),faces=[];
+ // Every shot goes through here before it is taken: no large face askew (stage-lens.js).
+ function lens(name){
+  veiled.clear();close1=null;const fov=api.world?.camera?.fov??.8,solo=people.get(SOLO[name]);faces.length=0;
+  for(const one of people.values()){const pose=POSES[one.pose];if(one.body&&(pose?.lay||pose?.asleep)||one.leave)continue;one.face=faceOf(one);faces.push(one);}
+  if(solo&&faces.includes(solo)){
+   face(solo,eye,aim,fov);if(seen(solo,eye,fov).share>=LENS.large)close1=solo.role;
+   for(const one of alone(solo,faces.filter(one=>one!==solo&&one.body),eye,aim,fov))veiled.add(one.role);
+  }else if(!way&&!STILL.has(name))standBack(faces,eye,aim,{fov});
+ }
+ // Pictures of a place, from the air or of the ground: nobody's face is what they show.
+ const STILL=new Set(['boots','high','high2','moonwide','back','back2','jback','wide','low','stance']);
  function shoot(name){
-  if(way){rideShot(name);eye0.copyFrom(eye);aim0.copyFrom(aim);return;}
+  if(way){rideShot(name);lens(name);eye0.copyFrom(eye);aim0.copyFrom(aim);return;}
   const e=people.get('e'),j=people.get('j'),h=people.get('h'),mid=middle(b),fx=Math.sin(set.yaw),fz=Math.cos(set.yaw),side=set.side??1,ox=Math.sin(set.out??set.yaw),oz=Math.cos(set.out??set.yaw);
   const own=set.cams?.[name];drift=.03;
   if(own){const put=(row,out)=>{const [r,f,u]=row;out.set(set.at.x+fz*r+fx*f,(set.y??height(set.at.x,set.at.z))+u,set.at.z-fx*r+fz*f);};put(own.eye,eye);put(own.aim,aim);drift=own.drift??.03;}
@@ -224,7 +239,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   else if(name==='moonwide'){eye.set(mid.x+ox*6.4+oz*2.6,mid.y-1.5,mid.z+oz*6.4-ox*2.6);aim.set(mid.x,mid.y+.15,mid.z);drift=.02;}
   else if(name==='high'||name==='high2'){const up=name==='high'?4.4:2.5,low=set.low??0;eye.set(mid.x-fx*(1.1+low),mid.y+up,mid.z-fz*(1.1+low));aim.set(mid.x-fx*low,mid.y-.1,mid.z-fz*low);}
   else{const away=(name==='wide'?5.2:2.75)*(set.reach??1);eye.set(mid.x-fx*side*away+fz*(name==='wide'?1.3:.25),mid.y+(name==='wide'?.45:.02),mid.z-fz*side*away-fx*(name==='wide'?1.3:.25));aim.set(mid.x,mid.y-(name==='wide'?.55:.46),mid.z);}
-  eye0.copyFrom(eye);aim0.copyFrom(aim);
+  lens(name);eye0.copyFrom(eye);aim0.copyFrom(aim);
  }
  function frame(dt){
   const camera=api.world?.camera;if(!camera||!set)return;shotAge+=dt;
@@ -346,7 +361,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const lead=party.active==='joachim'?'j':'e',other=people.get(lead==='j'?'e':'j');
   for(const one of people.values())letGo(one);
   letBack();if(way){way=null;carriage()?.end();}
-  party.stage?.(null,other&&set&&!set.y&&!other.leave?{x:other.x,z:other.z,yaw:other.yaw}:null);people.clear();late.length=0;set=null;setId=null;mark(false);cover(dark||night);
+  party.stage?.(null,other&&set&&!set.y&&!other.leave?{x:other.x,z:other.z,yaw:other.yaw}:null);people.clear();late.length=0;veiled.clear();close1=null;set=null;setId=null;mark(false);cover(dark||night);
   if(camera&&saved){camera.lowerRadiusLimit=saved.lower;camera.upperRadiusLimit=saved.upper;camera.minZ=saved.minZ;camera.radius=saved.radius;camera.beta=saved.beta;camera.alpha=saved.alpha;}
   saved=null;api.input?.setSuspended?.(false);
  }
@@ -447,6 +462,6 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   // A map trip, the title: everything as it was, at once.
   leave(){this.numb(0);if(beat){const now=beat;beat=null;button.hidden=true;now.resolve(false);}turn();end();people.clear();cover(night);},
   dispose(){if(disposed)return;night=false;this.leave();disposed=true;doc.removeEventListener('keydown',press,true);veil.remove();button.remove();dim.remove();},
-  inspect:()=>({active,set:setId,cam,people:[...people.values()].map(one=>({role:one.role,pose:one.pose,look:one.look,x:+one.x.toFixed(2),y:+(one.y+one.raise).toFixed(2),z:+one.z.toFixed(2)})),beat:!!beat,late:[...late]}),
+  inspect:()=>({active,set:setId,cam,people:[...people.values()].map(one=>({role:one.role,pose:one.pose,look:one.look,x:+one.x.toFixed(2),y:+(one.y+one.raise).toFixed(2),z:+one.z.toFixed(2)})),beat:!!beat,late:[...late],lens:{eye:{x:eye.x,y:eye.y,z:eye.z},aim:{x:aim.x,y:aim.y,z:aim.z},free:!!way||STILL.has(cam),faces:active?faces.filter(one=>!veiled.has(one.role)).map(one=>({role:one.role,face:one.face,head:{x:one.head.x,y:one.head.y,z:one.head.z}})):[]}}),
  };
 }

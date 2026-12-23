@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
 import {createTalkShots,TALK} from '../src/v03/talk-shots.js';
+import {LENS,askew} from '../src/v03/party/stage-lens.js';
 import {createDialogue} from '../src/v03/dialogue.js';
 import {setTypewriterEnabled} from '../src/v03/typewriter.js';
 
@@ -31,7 +32,7 @@ test('a near face is seen from before it, not at a slant, nor from above',()=>{
   const g=place({from,others});if(!g.shots.begin(g.member))continue;
   for(const [who,at,to] of [['촌장',{x:0,z:from},g.player.position],['나',g.player.position,{x:0,z:from}]]){
    g.shots.line(who,1,3);if(g.shots.shot!==(who==='나'?'hero':'them'))continue;const e=g.eye(),a=Math.atan2(e.x-at.x,e.z-at.z)-Math.atan2(to.x-at.x,to.z-at.z),off=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))*180/Math.PI,far=Math.hypot(e.x-at.x,e.z-at.z);
-   assert.ok(off<=20.01,who+' from '+off.toFixed(0)+' degrees aside');assert.ok(Math.atan2(e.y-1.58,far)*180/Math.PI<10,'level');
+   assert.ok(off<=LENS.front*180/Math.PI+.01,who+' from '+off.toFixed(0)+' degrees aside');assert.equal(askew({role:null,head:{x:at.x,y:1.58,z:at.z},face:Math.atan2(to.x-at.x,to.z-at.z)},e,.65),false,'the rule of chapter 2’s scenes');assert.ok(Math.atan2(e.y-1.58,far)*180/Math.PI<10,'level');
   }
  }
 });
