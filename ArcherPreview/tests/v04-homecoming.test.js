@@ -31,7 +31,7 @@ test('wherever she stops inside the gate, the speaker’s face is in the clear p
   const s=stage(x,z);s.gather.begin(STEP);
   LINES.forEach((line,i)=>{
    s.gather.line(i);const at=`${line.who} (${i}) with her at ${x},${z}`,who=WHO[line.who],p=who==='hero'?s.hero.position:spot(s,who),head=(who==='hero'?1.6:HEIGHT[who])-.13,seen=shown(s,p.x,head,p.z);
-   assert.ok(seen.far>.9&&seen.x>-.28&&seen.x<.8,`${at}: x ${seen.x.toFixed(2)}`);
+   assert.ok(seen.far>.9&&Math.abs(seen.x)<.55,`${at}: x ${seen.x.toFixed(2)}`);
    if(!STEP.shots[i].wide){assert.ok(seen.y>.12&&seen.y<.86,`${at}: y ${seen.y.toFixed(2)}`);
     for(const id of Object.keys(HEIGHT)){if(id===who||STEP.shots[i].wide)continue;const q=spot(s,id),e=seen.eye;assert.ok(Math.hypot(e[0]-q.x,e[2]-q.z)>.42,`${at}: the eye stands in ${id}`);}}
    else for(const id of Object.keys(HEIGHT)){const q=spot(s,id),v=shown(s,q.x,HEIGHT[id]*.8,q.z);assert.ok(Math.abs(v.x)<.98&&v.y<.9&&v.y>-.6,`${at}: ${id} is in the wide picture (${v.x.toFixed(2)}, ${v.y.toFixed(2)})`);}

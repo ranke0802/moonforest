@@ -1,0 +1,65 @@
+// Chapter 1's talks told as chapter 2's scenes (user 2026-12-24): the camera on whoever speaks, a caption, no painting of the speaker.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {parseHTML} from 'linkedom';
+import {createTalkShots,TALK} from '../src/v03/talk-shots.js';
+import {createDialogue} from '../src/v03/dialogue.js';
+import {setTypewriterEnabled} from '../src/v03/typewriter.js';
+
+const VIEW={radius:11.37,alpha:-1.234,beta:1.02,lowerRadiusLimit:4,upperRadiusLimit:22,upperBetaLimit:1.45,minZ:.2};
+function place({wall=()=>false,others=[],from=2.4,reduced=false,riding=false,hero='나'}={}){
+ const camera={...VIEW},player={position:{x:0,y:0,z:0},rotation:{y:0}},member={npc:{id:'chief',name:'촌장'},visual:{position:{x:0,y:0,z:from},height:1.7}};
+ // wall(x,z): whether ground is built over; a way is clear when no step of it is.
+ const segmentClear=(a,b)=>{for(let i=0;i<=20;i++){const k=i/20;if(wall(a.x+(b.x-a.x)*k,a.z+(b.z-a.z)*k))return false;}return true;};
+ const api={world:{camera,riding:{active:riding},terrain:{heightAt:()=>0,place(){}},navigation:{segmentClear,free:p=>!wall(p.x,p.z)}},getPlayer:()=>player,forwardYaw:()=>0};
+ const shots=createTalkShots({api,people:()=>others,heroName:()=>hero,reduced:()=>reduced}),eye=()=>{const f=shots.cameraFocus,o=camera.radius*Math.sin(camera.beta);return {x:f.x+Math.cos(camera.alpha)*o,y:f.y+camera.radius*Math.cos(camera.beta),z:f.z+Math.sin(camera.alpha)*o};};
+ return {api,camera,player,member,shots,eye,same(){for(const key of Object.keys(VIEW))assert.equal(camera[key],VIEW[key],key);assert.equal(shots.cameraFocus,null);}};
+}
+const side=(p,g)=>Math.sign(p.x-(g.player.position.x)); // the line between them runs along z here
+
+test('each speaker has their own shot, both from one side of the line, close enough for a face and never a tight one',()=>{
+ const g=place();assert.equal(g.shots.begin(g.member),true);const d=Math.hypot(g.player.position.x-0,g.player.position.z-2.4);
+ assert.ok(d>=TALK.gap[0]-1e-6&&d<=TALK.gap[1]+1e-6,'talking distance '+d);assert.ok(Math.abs(g.player.rotation.y)<1e-6,'she faces him');
+ g.shots.line('촌장',0,3);const them=g.eye(),r1=g.camera.radius;assert.equal(g.shots.shot,'them');assert.ok(them.z<g.player.position.z+.3,'from behind her shoulder');assert.ok(r1>1.5&&r1<2.7,'medium: '+r1);assert.ok(g.shots.cameraFocus.y>1.05&&g.shots.cameraFocus.y<1.4);
+ g.shots.line('나',1,3);const her=g.eye();assert.equal(g.shots.shot,'hero');assert.ok(her.z>g.player.position.z+1,'from his side');assert.equal(side(her,g),side(them,g),'180 degrees');
+ g.shots.line('촌장',2,3);assert.equal(g.shots.shot,'them');g.shots.end();g.same();
+});
+test('a cut where the speaker changes, a slow push inside a shot, and none with reduced motion',()=>{
+ for(const reduced of [false,true]){
+  const g=place({reduced});g.shots.begin(g.member);g.shots.line('촌장',0,3);const alpha=g.camera.alpha,r=g.camera.radius;for(let i=0;i<60;i++)g.shots.update(1/30);
+  assert.equal(g.camera.alpha,alpha);if(reduced)assert.equal(g.camera.radius,r);else assert.ok(g.camera.radius<r&&g.camera.radius>r*.94);
+  const now=g.camera.radius;g.shots.line('촌장',1,3);assert.equal(g.camera.radius,now,'the same speaker keeps the shot');g.shots.end();g.same();
+ }
+});
+test('a longer talk begins with both; what the chapter calls the one who is played is her own shot',()=>{
+ const g=place({hero:'엘레나'});g.shots.begin(g.member);g.shots.line('촌장',0,6);assert.equal(g.shots.shot,'two');assert.ok(Math.abs(g.eye().x)>1.8,'from beside');
+ g.shots.line('엘레나',1,6);assert.equal(g.shots.shot,'hero');g.shots.line('제프리',2,6);assert.equal(g.shots.shot,'hero','a voice from beside: the picture stays');g.shots.line('촌장',3,6);assert.equal(g.shots.shot,'them');g.shots.end();g.same();
+});
+test('never through a wall or another person: the other side, or the play’s own view',()=>{
+ for(const s of [1,-1]){
+  const g=place({wall:(x,z)=>x*s>.3});assert.equal(g.shots.begin(g.member),true);g.shots.line('촌장',0,2);assert.ok(g.eye().x*s<0,'the open side');g.shots.end();g.same();
+  const busy=place({others:[{x:.62*s,z:.35},{x:.5*s,z:.9}]});assert.equal(busy.shots.begin(busy.member),true);busy.shots.line('촌장',0,2);const e=busy.eye();assert.ok(Math.hypot(e.x-.62*s,e.z-.35)>=TALK.near-.06);busy.shots.end();
+ }
+ // A lane as wide as they are: nothing is moved, not even her.
+ const shut=place({wall:x=>Math.abs(x)>.25});assert.equal(shut.shots.begin(shut.member),false);shut.shots.line('촌장',0,2);shut.shots.update(.1);assert.deepEqual(shut.player.position,{x:0,y:0,z:0});shut.same();
+ const saddle=place({riding:true});assert.equal(saddle.shots.begin(saddle.member),false);saddle.same();
+});
+test('the camera comes back number for number however the talk ends, and never onto another map',()=>{
+ const g=place();g.shots.begin(g.member);g.shots.line('나',0,1);g.shots.update(.5);g.shots.end();g.same();g.shots.end();g.same();
+ // Again in the same visit (after a shop), then the map is gone under it.
+ assert.equal(g.shots.begin(g.member),true);const other={...VIEW,radius:7,alpha:2};g.api.world={...g.api.world,camera:other};g.shots.update(.1);assert.equal(g.shots.active,false);g.shots.end();assert.equal(other.radius,7);assert.equal(other.alpha,2);
+ const h=place();h.shots.begin(h.member);h.api.world={...h.api.world,camera:other};h.shots.end();assert.equal(other.radius,7);
+});
+test('no painting of a speaker beside the words or the choices; a painting of the story stays, the buttons stay',async t=>{
+ setTypewriterEnabled(false);t.after(()=>setTypewriterEnabled(true));const {document,window}=parseHTML('<html><body></body></html>'),told=[],dialogue=createDialogue({doc:document,portraitFor:()=>'face.webp',faceFor:()=>'saint.webp',faces:false,onLine:(index,line,total)=>told.push([line.who,index,total]),later:fn=>{fn();return ()=>{};}});t.after(()=>dialogue.dispose());
+ const art=document.querySelector('.v03-dialogue-portrait'),click=selector=>document.querySelector(selector).dispatchEvent(new window.Event('click',{bubbles:true}));
+ const run=dialogue.play([{who:'촌장',text:'하나'},{who:'나',text:'둘',illustration:'page.webp'},{who:'나',text:'셋',face:'saint'}]);assert.equal(art.hidden,true);click('.v03-dialogue-next');assert.equal(art.hidden,false);assert.match(art.getAttribute('src'),/page/);click('.v03-dialogue-next');assert.equal(art.hidden,true);click('.v03-dialogue-next');await run;
+ assert.deepEqual(told,[['촌장',0,3],['나',1,3],['나',2,3]]);
+ const pick=dialogue.choose([{id:'a',label:'대화하기'},{id:'leave',label:'그만두기'}],{who:'촌장',line:'왔나.'});assert.equal(art.hidden,true);assert.equal(document.querySelectorAll('.v03-dialogue-choice').length,2);dialogue.cancel();assert.equal(await pick,null);
+});
+test('one look for every talk: the caption’s rules are shared, not copied',()=>{
+ const stage=readFileSync(new URL('../src/v03/party/stage-director.js',import.meta.url),'utf8'),css=readFileSync(new URL('../src/v03/v03.css',import.meta.url),'utf8');
+ for(const part of ['.v03-dialogue-portrait:not(.is-journal){display:none','.v03-dialogue-box{min-height:0','.v03-dialogue-text{min-height:0'])assert.equal(stage.split(part).length,2,part);
+ assert.match(stage,/html:is\(\[data-v04-stage\],\[data-v03-talk\]\) \.v03-dialogue-box\{/);assert.match(css,/html:is\(\[data-v04-stage\],\[data-v03-talk\]\) \.v03-dialogue,/);
+});
