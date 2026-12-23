@@ -14,11 +14,11 @@ import {prepareModelShaders} from '../boss-shader-warmup.js';
 
 const baked=new Map(),COPIES=3,HERD=4,LAG=[0,.17,.34],WEIGHT=[1,.55,.30],BIGGER=1.13;
 const kindOf=foe=>foe.regularWolfId??foe.kind;
-// The body as it is posed now, in the actor's space.
+// The body as it is posed now, in metres from where the actor stands: the actor's own size (a wolf's is about two) is in it.
 export function bakeForesightShape(foe,key=kindOf(foe)){
  if(baked.has(key))return baked.get(key);let shape=null;
  try{
-  foe.actor.computeWorldMatrix(true);const inverse=Matrix.Invert(foe.actor.getWorldMatrix()),positions=[],normals=[],indices=[],skin=new Matrix(),part=new Matrix(),at=new Vector3(),n=new Vector3();
+  foe.actor.computeWorldMatrix(true);const own=foe.actor.scaling,inverse=Matrix.Invert(foe.actor.getWorldMatrix()).multiply(Matrix.Scaling(own?.x??1,own?.y??1,own?.z??1)),positions=[],normals=[],indices=[],skin=new Matrix(),part=new Matrix(),at=new Vector3(),n=new Vector3();
   for(const mesh of foe.asset.meshes){
    if(!(mesh.getTotalVertices?.()>0)||/outline|ink/i.test(mesh.name))continue;
    const p=mesh.getVerticesData('position'),m=mesh.getVerticesData('normal'),index=mesh.getIndices();if(!p||!m||!index)continue;

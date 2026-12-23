@@ -43,6 +43,9 @@ test('a wolf: its bites pass in their strokes, its charge and its leap end where
    stepWolfHunt(f,e,DT);f.scene.render();if(e.brain.ramStage==='charge'&&e.brain.ramContactTime>=e.brain.action.contactStart){struck++;least=Math.min(least,Math.hypot(stand[0]-e.actor.position.x,stand[2]-e.actor.position.z));}}
   assert.ok(struck&&least<.2,`from ${d.toFixed(1)} m: the body comes ${least.toFixed(2)} m from the red one`);assert.ok(Math.hypot(stand[0]-f.player.position.x,stand[2]-f.player.position.z)>=e.radius+.3,'and it does not stand in her');
  }
+ // As big as the beast and a little more, in metres.
+ {const red=f.scene.meshes.find(mesh=>/^v03-foresight-shape-(?!probe)/.test(mesh.name)),span=(points,c)=>{let low=1e9,high=-1e9;for(const p of points){low=Math.min(low,p[c]);high=Math.max(high,p[c]);}return high-low;},drawn=red.getVerticesData('position'),rows=[];for(let i=0;i<drawn.length;i+=3)rows.push([drawn[i],drawn[i+1],drawn[i+2]]);
+  const e=f.battle.encounters[0];assert.ok(e.actor.scaling.x!==1);assert.ok(Math.abs(span(rows,1)/e.config.height-1)<.3,`${span(rows,1).toFixed(2)} m high, the wolf ${e.config.height}`);}
  // The leap that pins: the red body stands where the real one comes down.
  {
   const e=await beginWolfHunt(f,'pin');let stand=null,at=null;
