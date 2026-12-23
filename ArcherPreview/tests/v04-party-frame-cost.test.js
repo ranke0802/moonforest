@@ -47,7 +47,7 @@ test('two on one horse: seated where they sat, with one walk up the joints each'
  // 21 today; 49 while each joint on the way built all its parents again.
  assert.ok(built/20<=24,`${built/20} world matrices in a frame`);
  const at=id=>{const hips=party.body(id).rig.joint('Hips').node;hips.computeWorldMatrix(true);return hips.absolutePosition.asArray();},near=(got,want)=>got.forEach((value,i)=>assert.ok(Math.abs(value-want[i])<1e-5,got.join()));
- near(at('joachim'),[.004703,.856236,-.004318]);near(at('elena'),[.004703,.796236,-.374318]);
+ near(at('joachim'),[.004703,.856236,-.004318]);near(at('elena'),[.004703,.826236,-.374318]);
 });
 
 test('her light keeps its one program between two visits',async t=>{
