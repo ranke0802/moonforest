@@ -96,6 +96,14 @@ const YARDS=[CLINIC,WARD,APOTHECARY,SMITHY,TRAINING,BELL_TOWER,...DUMMIES,...STO
  Object.freeze({id:'v04-smithy-wood',asset:'firewood',x:16.75,z:5.2,yaw:EAST,scale:.82,kind:'prop',colliderFootprint:[2.22,1.08],colliderHeight:1.2}),Object.freeze({id:'v04-ward-wood',asset:'firewood',x:-10.2,z:-10.7,yaw:0,scale:.7,kind:'prop',colliderFootprint:[2.22,1.08],colliderHeight:1.2})];
 export const VILLAGE_WORKS=Object.freeze([...GATES,...PALISADE_RING,...SPIKES,...YARDS]);
 
+// Paved or boarded ground, half-sizes in the building's own axes: no grass comes up through it (nature-meadow.js).
+const FLOORS=[[CLINIC,2.9,2.7],[WARD,3.2,1.8],[APOTHECARY,1.6,.85],[SMITHY,3,2.7],[TRAINING,3.7,2.1],...STONES.map(p=>[p,1.85,1.15]),[GATES[0],2.3,2.1],[GATES[3],2.3,2.1]]
+ .map(([p,w,d])=>Object.freeze({x:p.x,z:p.z,c:Math.cos(p.yaw),s:Math.sin(p.yaw),w,d,r:Math.hypot(w,d)}));
+export function onVillageFloor(x,z){
+ for(let i=0;i<FLOORS.length;i++){const f=FLOORS[i],dx=x-f.x,dz=z-f.z;if(dx>f.r||dx<-f.r||dz>f.r||dz<-f.r)continue;if(Math.abs(dx*f.c-dz*f.s)<f.w&&Math.abs(dx*f.s+dz*f.c)<f.d)return true;}
+ return false;
+}
+
 // ----- places for people (data for the story, the militia and the trainees to come) -----
 const cot=(place,x,z)=>Object.freeze({...worksPoint(place,x,z),up:place===CLINIC?.52:.5});
 // Six cots: where a body lies (its middle; yaw: from the head at the wall to the feet), up: the bedding over the ground.

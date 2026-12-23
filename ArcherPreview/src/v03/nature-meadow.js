@@ -15,6 +15,7 @@ import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
 import {PLAINS_CLEARINGS,PLAINS_ROUTES,PLAINS_STREAM} from '../great-plains-layout-base.js';
 import {FOREST_CLEARINGS,FOREST_ROUTES} from '../monster-forest-layout.js';
 import {VILLAGE_GROUND_ROUTES,sampleGroundCurve} from '../village-ground-layout.js';
+import {onVillageFloor} from './village-works.js';
 import {createBossPreparation} from '../boss-preparation.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 
@@ -595,7 +596,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
       const inTown=x*x+z*z<=58*58;
       const inNorthExit=z>=40&&z<=79.5&&Math.abs(x)<=44;
       if(!inTown&&!inNorthExit)return NaN;
-      if(onVillageRoad(x,z))return NaN;
+      if(onVillageRoad(x,z)||onVillageFloor(x,z))return NaN;
     }else{
       if(x*x+z*z>54*54)return NaN;
     }

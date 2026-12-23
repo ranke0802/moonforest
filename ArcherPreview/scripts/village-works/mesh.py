@@ -29,8 +29,8 @@ class Mesh:
         for q,m in ((((0,1,2),(0,2,3)),n),(((2,1,0),(3,2,0)),-n))[:2 if both else 1]:
             o=len(s.P);s.P=np.vstack([s.P,p]);s.N=np.vstack([s.N,np.tile(m,(4,1))]);s.U=np.vstack([s.U,uv]);s.F=np.vstack([s.F,np.array(q)+o]);s.lab=np.append(s.lab,[s.lab.max()+1]*2)
     def uvat(s,faces):
-        # a patch of the picture inside the largest of these faces
-        a=s.area()*faces;i=int(a.argmax());c=s.U[s.F[i]].mean(0);return c+(s.U[s.F[i]]-c)*.35
+        # a patch of the picture inside the largest of these faces: four corners of a parallelogram, for quad()
+        i=int((s.area()*faces).argmax());a,b,c=s.U[s.F[i]];m=(a+b+c)/3;q=np.array([a,(a+b)/2,(b+c)/2,(a+c)/2]);return m+(q-m)*.9
     def lining(s,faces,inset=.02,sink=.02,along=0,trim=(0,0,0,0)):
         # A plane under a roof slope of loose shingles: no sky through its joints (the game draws one side of every face). along: the axis of the
         # ridge; the slope's edge is read at both of its ends, since these ridges are not straight.
@@ -38,7 +38,7 @@ class Mesh:
         for e,m,u,v in ((lo,1,*trim[:2]),(hi,-1,*trim[2:])):
             q=a[abs(a[:,along]-e)<(hi-lo)*.12];x=e+m*inset
             for z in (q[:,b].min()+inset+u,q[:,b].max()-inset-v):p=[0,0,0];p[along],p[b],p[1]=x,z,k[0]+k[1]*x+k[2]*z-sink;C.append(p)
-        s.quad([C[0],C[1],C[3],C[2]],[t[0],t[1],t[2],t[0]])
+        s.quad([C[0],C[1],C[3],C[2]],t)
     def complete(s,i,b):
         # the missing half of a wall panel: face i mirrored over the edge opposite its corner b
         f=s.F[i];p,q,r=f[(b+1)%3],f[(b+2)%3],f[b];o=len(s.P);s.P=np.vstack([s.P,s.P[p]+s.P[q]-s.P[r]]);s.U=np.vstack([s.U,s.U[r]]);s.N=np.vstack([s.N,s.N[r]]);s.F=np.vstack([s.F,[q,p,o]]);s.lab=np.append(s.lab,s.lab[i])

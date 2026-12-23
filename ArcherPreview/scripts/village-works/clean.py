@@ -2,13 +2,15 @@
 # out, holes lined, blank paint filled, the gate's two leaves cut out as one leaf with its hinge at the origin. pack.mjs packs the result.
 import sys,os,numpy as np;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));from mesh import Mesh
 src,out=sys.argv[1:3];only=sys.argv[3:]
-def tone(m,gain=1.,gamma=1.,sat=1.):
-    c=(m.tex/255.)**gamma*gain;l=c.mean(2,keepdims=True);m.tex=np.clip((l+(c-l)*sat)*255,0,255).astype('u1')
+def roofs(m,lift=1.5,gain=1.):
+    # The slates came out nearly black and blue beside the village's roofs: lifted, and warmed to their grey brown. gain: the rest of the paint.
+    c=m.tex.astype('f4');l=c.mean(2);k=np.clip((84-l)/26,0,1)*np.clip((c[:,:,2]-c[:,:,0]+7)/9,0,1);import cv2;k=cv2.GaussianBlur(k,(0,0),1.2)[:,:,None]
+    r=((c-l[:,:,None])*.45+l[:,:,None])*lift*np.array([1.09,1.,.96]);m.tex=np.clip(c*gain*(1-k)+r*k,0,255).astype('u1')
 def gatehouse(m):
-    m.drop(np.isin(m.lab,[i for i in range(m.k) if (m.lab==i).sum()<12 and abs(m.lo[i,0]+m.hi[i,0])>.5 and m.lo[i,1]>.02 and m.hi[i,1]<.25 and m.hi[i,0]-m.lo[i,0]>.2]))  # sheets of grey in the towers' openings
+    roofs(m,1.4);m.drop(np.isin(m.lab,[i for i in range(m.k) if (m.lab==i).sum()<12 and abs(m.lo[i,0]+m.hi[i,0])>.5 and m.lo[i,1]>.02 and m.hi[i,1]<.25 and m.hi[i,0]-m.lo[i,0]>.2]))  # sheets of grey in the towers' openings
     leaf=lambda s:[i for i in range(m.k) if m.lo[i,1]>=-.397 and m.hi[i,1]<=-.009 and abs(m.lo[i,2])<.083 and abs(m.hi[i,2])<.083 and ((m.lo[i,0]>=-.206 and m.hi[i,0]<=.002) if s<0 else (m.lo[i,0]>=-.002 and m.hi[i,0]<=.206))]
     L=m.take(np.isin(m.lab,leaf(-1)));m.drop(np.isin(m.lab,leaf(-1)+leaf(1)))
-    z=L.P[:,2];L.P[:,2]=np.where(abs(z)>.0585,np.sign(z)*(.0125+abs(z)-.0585),z*.0125/.0585)
+    z=L.P[:,2];L.P[:,2]=np.where(abs(z)>.0585,np.sign(z)*(.007+abs(z)-.0585),z*.007/.0585)
     k=11/.9536;s=(k,k,k*.82);L.place((k,k,k),(-.2045,-.3953,0));rebake(L,1024);m.place(s,(0,-.3953,0));return {'gatehouse':m,'gate-leaf':L}
 def clinic(m):
     f=(m.normals()[:,1]>.8)&(m.P[m.F].mean(1)[:,1]<-.375)&(m.area()>.0002);X,I=m.raster(f);c=m.tex[I[:,1],I[:,0]].astype(float);bad=c.min(1)>188
@@ -22,17 +24,17 @@ def clinic(m):
     d,j=good.query(q[todo]);new[todo]=gc[j];m.tex[I[bad][:,1],I[bad][:,0]]=new.clip(0,255).astype('u1')
     n=m.normals();q=m.P[m.F].mean(1);m.quad([(-.12,-.26,-.387),(.2,-.26,-.387),(.2,-.045,-.387),(-.12,-.045,-.387)],m.uvat((n[:,2]>.9)&(q[:,2]<-.36)&(q[:,1]>-.3)))   # round the back window
     m.twosided(np.isin(m.lab,[i for i in m.open_parts() if m.lo[i,1]>-.2 and m.hi[i,1]<.0 and abs(m.lo[i,0])<.3 and m.lo[i,2]>.05]))   # the herbs on their string
-    m.place(7.4/.947,(0,-.4031,-.055));return {'clinic':m}
+    roofs(m,1.75,1.1);m.place(7.4/.947,(0,-.4031,-.055));return {'clinic':m}
 def slope(m,sign,y0,x=.6):n=m.normals();c=m.P[m.F].mean(1);return (n[:,1]>.35)&(n[:,2]*sign>.25)&(c[:,2]*sign>.01)&(c[:,1]>y0)&(abs(c[:,0])<x)
 def smithy(m):
     # Its ridge runs askew: the lining's corners and the open gable are read off the roof's height, not fitted.
     slate=m.uvat(slope(m,-1,-.09));n=m.normals();q=m.P[m.F].mean(1);wall=m.uvat((n[:,2]>.9)&(q[:,2]<-.28)&(q[:,1]<-.07))
     m.quad([(-.37,-.095,-.345),(.29,-.025,-.36),(.29,.16,-.165),(-.37,.12,-.075)],slate);m.quad([(-.37,-.13,-.326),(.33,-.13,-.326),(.33,.035,-.285),(-.37,-.005,-.265)],wall)
-    m.quad([(-.338,-.1,-.32),(-.338,-.1,.09),(-.338,.17,.03),(-.338,.17,-.02)],wall)
-    m.place(7.4/.9575,(0,-.3772,-.04));return {'smithy':m}
+    m.quad([(-.345,-.145,-.335),(-.345,-.1,.09),(-.345,.17,.03),(-.345,.17,-.02)],wall)
+    roofs(m,1.5,1.12);m.place(7.4/.9575,(0,-.3772,-.04));return {'smithy':m}
 def training(m):
     for s in (1,-1):m.lining(slope(m,s,.05),.03,.02)
-    f=(m.normals()[:,1]>.9)&(m.P[m.F].mean(1)[:,1]<-.28);t=m.uvat(f);y=-.2985;m.quad([(-.44,y,.245),(.44,y,.245),(.44,y,-.25),(-.44,y,-.25)],[t[0],t[1],t[2],t[0]],False)
+    f=(m.normals()[:,1]>.9)&(m.P[m.F].mean(1)[:,1]<-.28);t=m.uvat(f);y=-.2985;m.quad([(-.44,y,.245),(.44,y,.245),(.44,y,-.25),(-.44,y,-.25)],t,False)
     m.place(7.6/.952,(0,-.3015,0));return {'training':m}
 def tower(m):
     # The bell is the game's own (scenery-items.js watch-bell: it swings and has a rope): the model's stands down.
@@ -42,10 +44,10 @@ def tower(m):
 def ward(m):
     c=m.P[m.F]
     for i,b in ((884,1),(3479,1)):assert abs(np.dot(c[i,(b+1)%3]-c[i,b],c[i,(b+2)%3]-c[i,b]))<.004;m.complete(i,b)
-    f=(m.normals()[:,1]>.95)&(m.P[m.F].mean(1)[:,1]<-.2);t=m.uvat(f);y=-.2112;m.quad([(-.4,y,.07),(.4,y,.07),(.4,y,-.155),(-.4,y,-.155)],[t[0],t[1],t[2],t[0]],False)
+    f=(m.normals()[:,1]>.95)&(m.P[m.F].mean(1)[:,1]<-.2);t=m.uvat(f);y=-.2112;m.quad([(-.4,y,.07),(.4,y,.07),(.4,y,-.155),(-.4,y,-.155)],t,False)
     # its floor once more as loose flagstones for the yard and the ring; the cots came out short: the whole is drawn deeper
     s=m.take(np.isin(m.lab,[i for i in range(m.k) if m.hi[i,1]<-.2]));k=6.6/.955;s.place((k*.62,k*.62,k*.9),(-.007,-.241,.012));rebake(s,512)
-    m.place((k,k,k*1.24),(0,m.P[:,1].min(),0));return {'ward':m,'flagstones':s}
+    roofs(m,1.55);m.place((k,k,k*1.24),(0,m.P[:,1].min(),0));return {'ward':m,'flagstones':s}
 def apothecary(m):
     k=[i for i in range(m.k) if m.lo[i,1]>.05 and m.hi[i,1]<.27 and m.hi[i,2]<-.08 and m.lo[i,2]>-.3 and m.hi[i,0]-m.lo[i,0]<.12];m.twosided(np.isin(m.lab,k));m.place(3.1/.96,(0,m.P[:,1].min(),0));return {'apothecary':m}
 def rebake(m,size):
