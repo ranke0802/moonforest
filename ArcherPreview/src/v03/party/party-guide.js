@@ -20,8 +20,8 @@ import {inSight,openSpot,roadWay} from './party-ground.js';
 // danger: he goes no nearer to a beast; flee: and backs away from one inside this; calm: seconds after it is over. skip: how
 // long one straight leg of his way may be. call: seconds between his calls. lost: metres behind them at which he is set down
 // farther on, unseen. there: at the end of his way; hand: they are with him there. away: out of their company. room: his width.
-// elbow: nearer than this to somebody he makes room: he talks with his hands.
-export const GUIDE=Object.freeze({ahead:6,wait:13,still:9,near:7,slow:1.7,top:6,rush:6.9,home:4.2,danger:8.8,flee:5.2,calm:1.1,skip:7,call:[5.5,8],lost:28,there:1.1,hand:7.5,away:15,room:.34,elbow:1.2});
+// elbow: nearer than this to somebody he makes room: he talks with his hands. pass/horse: how wide he goes round somebody.
+export const GUIDE=Object.freeze({ahead:6,wait:13,still:9,near:7,slow:1.7,top:6,rush:6.9,home:4.2,danger:8.8,flee:5.2,calm:1.1,skip:7,call:[5.5,8],lost:28,there:1.1,hand:7.5,away:15,room:.34,elbow:1.2,pass:.8,horse:1.5});
 
 // Low on bent knees, his eyes on what is ahead: the direction of each bone [up, ahead, to his left] (bone-pose.js). No deeper:
 // his trousers and boots are not made for a knee on the ground (looked at 2026-12-23). The soles stay flat.
@@ -73,7 +73,12 @@ export function createPartyGuide({api,story,chat=null,lines=()=>null,other=()=>n
  }
  // From where he is now: he has left the way he was on.
  function again(){const h=hero(),left=way.goals.filter(goal=>goal.s>me+1);way=lay(self(),left.length?left:[way.goals.at(-1)]);me=0;you=h?alongWay(way,h.x,h.z):0;}
- function walk(x,z,pace,yaw,via=null){member.visual.walkTo?.(x,z,{yaw,heightAt:ground,speed:pace,via});}
+ // Whoever stands in his way (cast-models.js walkTo): he runs round them, wider round a horse.
+ function around(list){
+  const h=hero(),o=other(),wide=api.world?.riding?.active===true?GUIDE.horse:GUIDE.pass;let n=0;
+  if(h){list[0]=h.x;list[1]=h.z;list[2]=wide;n=1;}if(o&&wide===GUIDE.pass){list[n*3]=o.x;list[n*3+1]=o.z;list[n*3+2]=wide;n++;}return n;
+ }
+ function walk(x,z,pace,yaw,via=null){member.visual.walkTo?.(x,z,{yaw,heightAt:ground,speed:pace,via,around});}
  function go(){
   const at=self(),rest=[];let i=1;while(i<way.points.length-1&&way.at[i]<me+.3)i++;
   for(;i<way.points.length;i++)rest.push(way.points[i]);const goal=rest.pop();
