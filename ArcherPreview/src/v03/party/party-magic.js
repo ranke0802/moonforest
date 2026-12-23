@@ -47,8 +47,8 @@ export function strikeFoe(foe,{damage,heavy=false,stun=.11,x=0,z=0,force=3.2}={}
 export const foeChest=(foe,out)=>{const p=foe.actor.position;out.x=p.x;out.y=p.y+(foe.attackBodyHeight??1.5)*.58;out.z=p.z;return out;};
 export const foeRadius=foe=>Math.max(.3,foe.bodyRadius??foe.config?.radius??foe.radius??.45);
 
-export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters=()=>null,navigation=()=>null,ground=()=>NaN,onHit=()=>{},onSound=()=>{},prepare=prepareModelShaders,calm=reducedMotion}){
- const N=MAGIC.slots,M=MAGIC.motes,atlas=acquireVfxAtlas(scene),light=createPartyLight({scene,atlas}),circles=createPartyCircles({scene,ground,atlas,runes:acquireRuneStrip(scene),calm});
+export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters=()=>null,navigation=()=>null,ground=()=>NaN,onHit=()=>{},onSound=()=>{},prepare=prepareModelShaders,calm=reducedMotion,warned=()=>false}){
+ const N=MAGIC.slots,M=MAGIC.motes,atlas=acquireVfxAtlas(scene),light=createPartyLight({scene,atlas}),circles=createPartyCircles({scene,ground,atlas,runes:acquireRuneStrip(scene),calm,warned});
  let ready=false,disposed=false,live=0,serial=0,noise=.37;
  const preparation=Promise.resolve(prepare({meshes:[light.mesh,circles.mesh]},{includeInstanceVariants:false,keepPrograms:true})).then(()=>{ready=!disposed;}).catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.4] party magic preparation',error);});
  const slot=()=>({on:false,held:false,kind:0,dark:0,age:0,seconds:1,seed:0,size:1,strength:1,x:0,y:0,z:0,vx:0,vy:0,vz:0,follow:null,turn:0});

@@ -42,6 +42,11 @@ test('nobody says that it is still held: the circle and the light in the hand go
  down=.23;run(.3,()=>magic.charge(0,at,0,hand,down+=DT));magic.drop(0);run(.6);assert.equal(magic.live,0);assert.equal(magic.circles.mesh.isEnabled(false),false);assert.equal(magic.light.mesh.isEnabled(false),false);
 });
 
+test('a foe’s warning is up: her circle on the ground steps back so that the red is read first, and comes back after it',async t=>{
+ let up=false;const {scene}=bareStage(t),magic=createPartyMagic({scene,ground:()=>0,prepare:async()=>{},warned:()=>up});await magic.preparation;t.after(()=>magic.dispose());
+ const at={x:0,y:0,z:0},hand={x:0,y:1.1,z:.4},life=()=>magic.circles.mesh.material._vectors4Arrays.uLife[3],run=n=>{for(let i=0;i<n;i++){magic.charge(0,at,0,hand,1,0);magic.update(1/60);}};
+ run(20);assert.ok(life()>.95);up=true;run(20);assert.ok(life()<.40&&life()>.3,'dimmed '+life());up=false;run(80);assert.ok(life()>.95);
+});
 test('light before her fall, the witch after it',async t=>{
  const {scene,magic,run}=await magicOn(t),tones=()=>scene.getMaterialByName('v03-party-circles')._vectors4Arrays.uTone;
  magic.tap(0,at,0,hand,0);run(.1);assert.deepEqual([...tones().slice(0,2)],[0,3]);

@@ -1310,6 +1310,8 @@ export function setupV03(api){
   // prologue's own animation get the frame time.
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
   get bossSkillVfx(){return bossSkillVfx;},
+  // A foe's danger zone is on the ground now (attack-telegraph-fx.js).
+  get warningUp(){return (attackTelegraph?.live??0)>0;},
   get elenaLimbs(){return story?.elenaLimbs??null;},
   emitSteelSparks(origin,opts){if(state.screen==='play')bossSkillVfx?.emitSteelSparks(origin,opts);},
   // The blow to answer next, or an empty line (attack-lines.js).

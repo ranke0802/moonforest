@@ -27,6 +27,7 @@ export const SIGN=Object.freeze({
  // stages: seconds the button is down when each part is complete (the first is party.js CAST.hold: the lance is ready).
  hold:Object.freeze({radius:2.05,hand:.66,from:.23,stages:Object.freeze([.42,.66,.90,1.12]),leave:.46,lost:.4}),
  chain:.95,spin:.42,
+ yield:.36, // of its light a circle on the ground keeps while a foe's warning is up: the red of the warning is read first
 });
 
 // Colours of both tones, and the ramp every part of her light takes (party-light.js too).
@@ -146,7 +147,7 @@ const fragment=`
 
 const ease=v=>{const k=v<0?0:v>1?1:v;return k*k*(3-2*k);},unit=v=>v<0?0:v>1?1:v;
 
-export function createPartyCircles({scene,ground=()=>NaN,atlas=null,runes=null,calm=()=>false}){
+export function createPartyCircles({scene,ground=()=>NaN,atlas=null,runes=null,calm=()=>false,warned=()=>false}){
  const mesh=new Mesh('v03-party-circles',scene),data=new VertexData(),cells=(GRID-1)*(GRID-1),corners=new Float32Array(SLOTS*VERTS*3),heights=new Float32Array(SLOTS*VERTS),index=new Uint16Array(SLOTS*cells*6);
  for(let s=0,v=0,n=0;s<SLOTS;s++){
   for(let z=0;z<GRID;z++)for(let x=0;x<GRID;x++){corners[v++]=x/(GRID-1)*2-1;corners[v++]=z/(GRID-1)*2-1;corners[v++]=s;}
@@ -182,7 +183,7 @@ export function createPartyCircles({scene,ground=()=>NaN,atlas=null,runes=null,c
 
  // ---- who draws: the one played (0), the companion (1) ----
  const casters=[0,1].map(who=>({who,mode:'off',t:0,since:9,chain:0,down:0,quiet:0,stage:0,x:0,y:0,z:0,yaw:0,hx:0,hy:0,hz:0,aim:0,pitch:0,radius:1,want:1,hand:.4,dark:0,gone:0,flare:0,spark:0,spin:0,lines:new Float32Array(4),shown:0}));
- const marks=Array.from({length:PLACE.marks},()=>({on:false,t:0,seconds:1}));let clock=0,mark=0,live=0,pooled=false;
+ const marks=Array.from({length:PLACE.marks},()=>({on:false,t:0,seconds:1}));let clock=0,mark=0,live=0,pooled=false,give=1;
  const seat=(c,at,yaw,hand,dark)=>{c.x=at.x;c.y=at.y;c.z=at.z;c.yaw=yaw;c.dark=dark;if(hand){c.hx=hand.x;c.hy=hand.y;c.hz=hand.z;c.aim=yaw;c.pitch=0;}};
  const wipe=c=>{c.lines.fill(0);c.gone=0;c.flare=0;c.spark=0;c.stage=0;c.shown=0;};
  function tap(who,at,yaw,hand,dark=0){
@@ -231,7 +232,7 @@ export function createPartyCircles({scene,ground=()=>NaN,atlas=null,runes=null,c
   if(!still)c.spin+=dt*SIGN.spin*(c.mode==='hold'?1+.5*c.stage:1.5)*(1+c.flare*2.2);
   const sides=c.dark?4:3,o=g*4,q=h*4;
   lay(g,c.x,c.y,c.z,c.radius);put(g,KIND.ground,c.x,c.y,c.z,c.radius,c.yaw,0,c.dark,sides,0);
-  forms[o+3]=c.spin;draws[o]=L[0];draws[o+1]=L[1];draws[o+2]=L[2];draws[o+3]=L[3];lives[o]=c.gone;lives[o+1]=c.flare;lives[o+2]=1+.9*unit((2-c.radius)/.9);lives[o+3]=c.who?.72:1;
+  forms[o+3]=c.spin;draws[o]=L[0];draws[o+1]=L[1];draws[o+2]=L[2];draws[o+3]=L[3];lives[o]=c.gone;lives[o+1]=c.flare;lives[o+2]=1+.9*unit((2-c.radius)/.9);lives[o+3]=(c.who?.72:1)*give;
   // The one at the hand: whole at once, wider with the charge; let go it springs open and is gone.
   const grown=c.mode==='hold'?.62+.38*unit(c.down/SIGN.hold.stages[3]):1,burst=1+.22*(1-c.spark)*(c.mode==='leave'?1:0),fwd=c.radius>1.5?.24:.10;
   // Too near the eye (first person) it would be all one sees.
@@ -244,7 +245,7 @@ export function createPartyCircles({scene,ground=()=>NaN,atlas=null,runes=null,c
   mesh,casters,tap,charge,loose,drop,strike,pool,
   get live(){return live;},
   update(dt,view){
-   clock+=dt;const still=!!calm();if(view)eye.copyFrom(view);live=0;
+   clock+=dt;const still=!!calm();if(view)eye.copyFrom(view);live=0;const to=warned()?SIGN.yield:1;give+=(to-give)*Math.min(1,dt*(to<give?16:5));
    for(let i=0;i<2;i++)live+=step(casters[i],dt,still);
    for(let i=0;i<PLACE.marks;i++){const m=marks[i],o=(PLACE.mark+i)*4;if(!m.on)continue;m.t+=dt;if(m.t>=m.seconds){m.on=false;hide(PLACE.mark+i);continue;}draws[o]=m.t/m.seconds;live++;}
    if(pooled)live++;else hide(PLACE.pool);pooled=false;
