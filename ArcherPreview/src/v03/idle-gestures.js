@@ -15,7 +15,8 @@ export const WAIT=Object.freeze({first:3.5,firstSpread:4.5,next:9,spread:9,own:.
 export const WEIGHT=Object.freeze({over:.036,tip:.070,turn:.055,back:1.30,neck:.30,seconds:1.5,dip:.005,least:.75,knee:.05,straight:.9992});
 // hand: side; on: the joint that carries the thing; at: from that joint to the wrist (left, up, ahead) as they stand; move: how far the hand goes on while
 // it is there; first: seconds the forearm rises before the upper arm swings in and falls after it has swung out, clear: radians the arm goes out on the way (round a bag,
-// a sheath); fingers, palm: which way they point; elbow: which way it points; curl, thumb: how much further the hand closes, close: [from, to, …] over the hold.
+// a sheath); fingers, palm: which way they point; elbow: which way it points; curl, thumb: how much further the hand closes, turn: [from, to, …]: the hand is
+// turned about its own fingers while it is there (his are of one piece with the glove: they do not close).
 // head: a turn (left), a nod, a tilt (to the right); lids: how far the eyes are lowered.
 export const GESTURES=Object.freeze({
  elena:Object.freeze({
@@ -24,7 +25,7 @@ export const GESTURES=Object.freeze({
  }),
  joachim:Object.freeze({
   shoulder:Object.freeze({in:.35,hold:1.35,out:.45,roll:Object.freeze({side:'Right',up:.20,back:.20,hang:.8}),head:Object.freeze([.05,.02,-.07]),lids:0}),
-  gloves:Object.freeze({in:.95,hold:2.4,out:1.0,hand:Object.freeze({side:'Right',on:'Spine2',at:Object.freeze([-.110,-.235,.300]),move:Object.freeze([.008,.012,0]),fingers:Object.freeze([.42,.34,.62]),palm:Object.freeze([.20,.72,-.62]),elbow:Object.freeze([-.45,-.85,-.10]),first:.20,clear:.35,curl:0,thumb:0,close:Object.freeze([-.15,.85,-.10])}),head:Object.freeze([-.12,.34,0]),lids:.3}),
+  gloves:Object.freeze({in:.95,hold:2.4,out:1.0,hand:Object.freeze({side:'Right',on:'Spine2',at:Object.freeze([-.110,-.235,.300]),move:Object.freeze([.008,.012,0]),fingers:Object.freeze([.42,.34,.62]),palm:Object.freeze([.20,.72,-.62]),elbow:Object.freeze([-.45,-.85,-.10]),first:.20,clear:.35,curl:0,thumb:0,turn:Object.freeze([-.30,.75,-.20])}),head:Object.freeze([-.12,.34,0]),lids:.3}),
   pommel:Object.freeze({in:.9,hold:4.2,out:1.0,hand:Object.freeze({side:'Left',on:'Hips',at:Object.freeze([.200,.130,.130]),move:Object.freeze([0,0,0]),fingers:Object.freeze([-.45,-.30,.80]),palm:Object.freeze([-.25,-.92,-.25]),elbow:Object.freeze([.70,-.35,-.60]),first:.15,clear:.20,curl:.35,thumb:.2}),head:Object.freeze([.06,0,0]),lids:0}),
  }),
 });
@@ -32,7 +33,7 @@ export const GESTURES=Object.freeze({
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,ease=t=>t<=0?0:t>=1?1:t*t*t*(t*(t*6-15)+10);
 // How far into it they are (0..1) at `t` seconds; nothing before and after. by: begins so much later and is over so much sooner.
 export function envelope(t,g,by=0){return t<g.in?ease((t-by)/(g.in-by)):t<g.in+g.hold?1:ease((g.in+g.hold+g.out-by-t)/(g.out-by));}
-// The hand closes and opens over the hold: values at even distances, softly from one to the next.
+// How far a hand is turned over the hold: values at even distances, softly from one to the next.
 export function along(list,t){if(!list?.length)return 0;const x=clamp(t,0,1)*(list.length-1),i=Math.min(list.length-2,Math.floor(x));return list.length<2?list[0]:list[i]+(list[i+1]-list[i])*ease(x-i);}
 
 const FORWARD=new Vector3(0,0,1),UP=Vector3.UpReadOnly,ahead=new Vector3(),side=new Vector3(),step=new Vector3(),wrist=new Vector3(),reach=new Vector3(),pole=new Vector3(),bend=new Vector3(),from=new Vector3(),to=new Vector3(),F=new Vector3(),P=new Vector3(),T=new Vector3(),axis=new Vector3();
@@ -119,6 +120,7 @@ export function createGestures({nodes,root,id,random=Math.random}){
   on.node.absoluteRotationQuaternion.multiplyToRef(carried.get(on),frame);frame.normalize();
   wrist.copyFromFloats(h.at[0]+h.move[0]*way,h.at[1]+h.move[1]*way,h.at[2]+h.move[2]*way).scaleInPlace(size).rotateByQuaternionToRef(frame,wrist);wrist.addInPlace(on.node.getAbsolutePosition());
   F.copyFromFloats(h.fingers[0],h.fingers[1],h.fingers[2]).rotateByQuaternionToRef(frame,F);F.normalize();P.copyFromFloats(h.palm[0],h.palm[1],h.palm[2]).rotateByQuaternionToRef(frame,P);P.subtractInPlace(axis.copyFrom(F).scaleInPlace(Vector3.Dot(P,F))).normalize();
+  const over=o.sign*along(h.turn,clamp((t-g.in*.9)/g.hold,0,1));if(over){Quaternion.RotationAxisToRef(F,over,swing);P.rotateByQuaternionToRef(swing,P);}
   if(o.sign>0)Vector3.CrossToRef(P,F,T);else Vector3.CrossToRef(F,P,T);T.normalize();Vector3.CrossToRef(F,T,axis);Quaternion.RotationQuaternionFromAxisToRef(F,T,axis,want);want.multiplyToRef(o.local,want);
   // the whole way first, then each joint as much of it as it is time for
   const S=arm.node.getAbsolutePosition(),E=fore.node.getAbsolutePosition(),W=palm.node.getAbsolutePosition(),a=Vector3.Distance(S,E),b=Vector3.Distance(E,W);
@@ -127,7 +129,7 @@ export function createGestures({nodes,root,id,random=Math.random}){
   Quaternion.InverseToRef(palm.node.absoluteRotationQuaternion,inverse);want.multiplyToRef(inverse,delta);if(delta.w<0)delta.scaleInPlace(-1);axis.copyFrom(palm.node.getAbsolutePosition()).subtractInPlace(fore.node.getAbsolutePosition()).normalize();
   about(fore,axis,clamp(2*Math.atan2(delta.x*axis.x+delta.y*axis.y+delta.z*axis.z,delta.w),-2.2,2.2)*.6);fresh(palm.node);face(palm,want);
   part(arm,swung);about(arm,ahead,o.sign*h.clear*4*weight*(1-weight));fresh(fore.node);part(fore,weight);part(palm,late);
-  const shut=along(h.close,clamp((t-g.in*.9)/g.hold,0,1)),closed=(h.curl+shut)*late,thumb=(h.thumb+shut*.6)*late;
+  const closed=h.curl*late,thumb=h.thumb*late;
   for(const f of o.fingers){take(f.o);const {node}=f.o;Quaternion.RotationAxisToRef(f.axis,(f.thumb?thumb:closed)*f.share,swing);swing.multiplyToRef(node.rotationQuaternion,node.rotationQuaternion);fresh(node);}
  }
  // A shoulder goes up, back and down again; the arm hangs from it.

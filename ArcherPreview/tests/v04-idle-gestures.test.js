@@ -20,7 +20,7 @@ for(const [id,height] of [['apprentice-elena',1.6],['joachim',1.8]]){
 const own=one=>one.living.gestures,length=g=>g.in+g.hold+g.out,apart=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y),Math.abs(a.z-b.z),Math.abs(a.w-b.w));
 test.after(()=>{for(const {body} of cast)body.dispose();scene.dispose();engine.dispose();});
 
-test('in and out softly; a hand closes and opens again',()=>{
+test('in and out softly; a hand is turned over and back again',()=>{
  const g={in:1,hold:2,out:1};assert.equal(envelope(-1,g),0);assert.equal(envelope(0,g),0);assert.equal(envelope(1.5,g),1);assert.equal(envelope(4,g),0);assert.ok(envelope(.05,g)<.01&&envelope(3.95,g)<.01);
  assert.equal(envelope(.2,g,.2),0);assert.equal(envelope(3.8,g,.2),0);assert.equal(envelope(2,g,.2),1);
  assert.equal(along(null,.5),0);assert.equal(along([.4],.5),.4);assert.equal(along([0,1,0],.5),1);assert.equal(along([0,1,0],1),0);
