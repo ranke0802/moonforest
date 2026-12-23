@@ -92,6 +92,15 @@ test('a popup component is editable in the preview and never applied to a differ
 test('neutral layout scales with the viewport without scheduling continuous frame work',()=>{
  const f=fixture();assert.equal(Number(f.root.querySelector('#player-hud').style.scale),.8);assert.equal(f.stats().frameCalls,0);f.resize();f.resize();assert.equal(f.stats().frameCalls,1);f.flush();assert.equal(f.stats().frameCalls,1);f.ui.dispose();
 });
+// 2026-12-23: the settings dialog shows the frame rate; its text changed twice a second and each time, with the dialog closed,
+// every group was put back, measured and placed again.
+test('what changes in a closed dialog measures nothing; in an open one it does',async()=>{
+ const f=fixture(),settings=f.root.querySelector('#motion-speed-dialog'),status=settings.ownerDocument.createElement('output');settings.append(status);
+ const says=async text=>{status.replaceChildren(status.ownerDocument.createTextNode(text));await new Promise(resolve=>setTimeout(resolve,5));return f.stats().frameCalls;};
+ assert.equal(await says('60 FPS'),0);assert.equal(await says('59 FPS'),0);
+ settings.setAttribute('open','');assert.equal(await says('58 FPS'),1);f.flush();
+ settings.removeAttribute('open');assert.equal(await says('57 FPS'),1);f.ui.dispose();
+});
 // 0.4 (2026-12-22): on phones and small windows the groups are drawn at 0.8 and their 13 px words came out at 9-10 px.
 test('a group drawn smaller tells its words by how much, only when asked, and forgets it at full size',()=>{
  const text=(f,id='#player-hud')=>f.root.querySelector(id).style.getPropertyValue('--hud-text')||'';

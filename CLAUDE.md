@@ -253,6 +253,7 @@ NPC·등장인물
 
 상시 프레임 비용
 - 2026-12-23 · 칼집 자세(쉬는 자세·겨눈 자세)도 뼈대를 한 번만 새로 만든다(`v03/scabbard-stance.js`, `pose-matrices.js` `createJointLine`): 자세 한 번에 행렬 583 → 49개, 자세는 비트까지 같다(`tests/v04-scabbard-pose-cost.test.js`). 엘레나를 할 때 보이지 않는 리카도 매 프레임 이 자세를 풀고 있었다(마을 한 프레임 행렬 1,600개 중 460개). 칼을 뽑고 넣는 동안은 예전 방식이다. 쓰는 곳이 하나뿐이던 `v03/arm-ik.js` 사본은 지웠다. 끄기 `?swordpose=full`. 실기기 미측정.
+- 2026-12-23 · 닫힌 창 안의 글자가 바뀌어도 HUD 전체를 다시 재지 않는다(`hud-layout.js`). 닫혀 있는 설정 창의 FPS 글자가 0.5초마다 바뀌면서 HUD 20여 묶음을 원위치 → 측정 → 재배치하고 있었다(강제 레이아웃 초당 2회 → 0회). 창이 열리면 크기 관찰자가 다시 배치한다. 스위치 없음.
 - 2026-12-23 · 0.4 장검 자세: 관절을 돌릴 때마다 뿌리까지 전부 다시 만들던 행렬을 한 번만 만든다(`src/pose-matrices.js` `createJointLine`, `motion-review/arm-ik.js`, `longsword-review/longsword-biomechanics.js`). 자세 한 번에 행렬 2,586 → 152개, Node 0.56~0.83 → 0.10~0.13ms, 자세는 비트까지 같다(`tests/v04-sword-pose-cost.test.js`). 리카·요아힘·라이벌·도플갱어에 모두 걸린다. 끄기 `?swordpose=full`. 실기기 미측정. **관절을 여러 번 돌리는 새 자세 코드는 `computeWorldMatrix(true)`를 관절마다 부르지 않고 이것을 쓴다.**
 - 2026-12-23 · 0.4 2장 장면 자세도 같은 방식(`v03/bone-pose.js`, `v03/party/party-poses.js`): 장면 프레임당 행렬 1,707 → 684개, 할당 36 → 28KB(`tests/alloc-party-probe.mjs`, 천 제외). 둘이 말 타기 49 → 21개(`party-body.js`). 스위치 없음. 실기기 미측정.
 - 2026-12-23 · 긴 동작의 키 찾기를 마지막 자리부터 한다(`cinematic-pose-sampler.js`). 키 222개 동작의 끝부분에서 한 번 0.147 → 0.069ms(Node). 스위치 없음.
