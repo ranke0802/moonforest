@@ -59,7 +59,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,turn=0,built=0,visit=0,again=0,disposed=false,shownHero=true,fresh=null;
  let magic=null,hud=null,strokes=null,sword=null,ally=null,allyId=null,swapWait=0,collectIn=0,playing=false,striking=false;
  const bodies=new Map(),health=new Map(),hidden=[];
- let casting=null,press=null,gather=false,healWait=0,blessWait=0,blessed=0,skill=null,circles=[],queued=false,lastX=0,lastZ=0,pace=0,ahead=1,allyStroke=null,strokeAt=0,post=null,met=true,observer=null,drawDt=0,fencer=null,duelist=null,fencing=false,pillion=false,cutId=-1;
+ let casting=null,press=null,gather=false,healWait=0,blessWait=0,blessed=0,skill=null,circles=[],queued=false,holding=0,lastX=0,lastZ=0,pace=0,ahead=1,allyStroke=null,strokeAt=0,post=null,met=true,observer=null,drawDt=0,fencer=null,duelist=null,fencing=false,pillion=false,cutId=-1;
  // What the story asks besides who is there: roster.swap false keeps the played one; ghost: a companion who is gone (a
  // picture without light; ghostAt: where he lies); call: someone who can be called and does not stand here. stageAct:
  // party/stage-director.js draws both bodies. numb 0..1: his last fight. performing: one clip of its own (a herb pulled).
@@ -182,7 +182,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // ---- Elena played: light instead of the blade ----
  const canAct=()=>{const c=controller(),b=battle();return playing&&ready()&&!!c&&!c.dead&&!c.captured&&!c.groggy&&!(c.staggerRemaining>0)&&!c.airborne&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive);};
  // gather: light is drawn together at her hand and the wide circle grows (party-magic.js charge), until it is let go.
- function endCast(){if(gather||casting)magic?.drop(0);gather=false;casting=null;press=null;queued=false;}
+ function endCast(){if(gather||casting)magic?.drop(0);gather=false;casting=null;press=null;queued=false;holding=0;}
  function begin(kind){
   const spec=CAST[kind],body=bodies.get(active);if(!body)return false;
   if(spec.stamina&&controller()?.spendStamina?.('slash',spec.stamina)===false)return false;
@@ -229,7 +229,10 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function attackHeld(source,held){
   if(!casterNow())return false;
   if(!playing||!ready())return true;
-  if(held){if(!canAct())return true;if(casting&&!casting.loosed){queued=true;return true;}if(casting&&casting.t<casting.spec.end-.22){queued=true;return true;}press={t:0,source};return true;}
+  // holding: seconds the button has been down since it was pressed in the middle of a cast. Still down when that cast ends, it is
+  // an attack held, not one more tap (until 2026-12-23 tap, tap, tap, then hold did nothing).
+  if(held){if(!canAct())return true;if(casting&&(!casting.loosed||casting.t<casting.spec.end-.22)){queued=true;holding=1e-4;return true;}holding=0;press={t:0,source};return true;}
+  holding=0;
   if(!press)return true;const long=press.t>=CAST.hold;press=null;
   if(!canAct()){endCast();return true;}
   if(long){if(!begin('lance'))endCast();}else begin('quick');
@@ -246,9 +249,9 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   }
   if(!casting)return;
   if(!canAct()){endCast();return;}
-  casting.t+=dt*casting.spec.rate;
+  casting.t+=dt*casting.spec.rate;if(holding>0)holding+=dt;
   if(!casting.loosed&&casting.t>=casting.spec.at)loose();
-  if(casting.t>=casting.spec.end){casting=null;if(queued){queued=false;begin('quick');}}
+  if(casting.t>=casting.spec.end){casting=null;if(queued){queued=false;if(holding>0){press={t:Math.min(holding,CAST.hold*.55),source:null};holding=0;}else begin('quick');}}
  }
 
  // ---- the one who is not played ----

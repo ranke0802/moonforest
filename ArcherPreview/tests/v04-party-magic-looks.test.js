@@ -87,6 +87,20 @@ test('played: the button draws the circle, a dodge breaks it off',async t=>{
  party.attackHeld('key',true);for(let i=0;i<40;i++)frame();party.attackHeld('key',false);for(let i=0;i<20;i++)frame();assert.equal(party.inspect().magic.cast,2);assert.equal(mine().mode,'leave');
 });
 
+test('tap, tap, tap, then hold: the hold is a charge, however early the button goes down',async t=>{
+ const {party,frame,battle}=await partyStage(t);battle.encounters[0].actor.position.z=6;
+ party.set({members:['elena'],active:'elena'});assert.equal(await party.prepare(),true);for(let i=0;i<5;i++)frame();const seen=()=>party.inspect();
+ const tap=(wait=10)=>{party.attackHeld('key',true);for(let i=0;i<4;i++)frame();party.attackHeld('key',false);for(let i=0;i<wait;i++)frame();};
+ for(const early of [2,12,24]){
+  for(let i=0;i<120;i++)frame();const cast=seen().magic.cast;tap();tap(early);const before=seen();assert.equal(before.casting,'quick');
+  party.attackHeld('key',true);let ready=0;for(let i=0;i<110;i++){frame();if(!ready&&seen().magic.signs[0].stage>=1)ready=i;}
+  assert.equal(seen().magic.signs[0].mode,'hold',`pressed ${early} frames into the cast`);assert.ok(ready>0);const loosed=seen().magic.cast;
+  party.attackHeld('key',false);for(let i=0;i<3;i++)frame();assert.equal(seen().casting,'lance');for(let i=0;i<30;i++)frame();assert.equal(seen().magic.cast,loosed+1);assert.ok(loosed-cast>=1);
+ }
+ // Let go before the cast is over, it is the next tap of the chain, as ever.
+ for(let i=0;i<120;i++)frame();const cast=seen().magic.cast;tap(2);tap(2);for(let i=0;i<120;i++)frame();assert.equal(seen().magic.cast,cast+2);assert.equal(seen().magic.signs[0].mode,'off');
+});
+
 test('played after her fall: the witch\'s circle',async t=>{
  // The fallen body is not among the bare models: the same skeleton stands in for it.
  const {party,frame}=await partyStage(t,{options:{bodies:more=>createPartyBody({...more,id:'apprentice-elena',makeWorld:(target,spec)=>createDirectCastWorld(target,spec,bareCast)})}});
