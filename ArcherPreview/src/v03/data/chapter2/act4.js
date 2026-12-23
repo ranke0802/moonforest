@@ -5,6 +5,7 @@ export const ACT4=Object.freeze({
  'c2-door':[
   {black:1},
   ["","empty-door","그날 밤, 문 앞에는 아무도 없었다.","That night, there was no one at the door.","その夜、扉の前には誰もいなかった。","那天夜里，门前没有人。","Đêm ấy, trước cửa không có ai."],
+  {sound:"shatter"},
   ["","empty-door","성표가 깨지는 소리를 들었다. 그다음은 적지 않는다.","I heard my emblem break. What came after, I will not write.","聖印の割れる音を聞いた。その先は、書かない。","我听见圣印碎裂的声音。之后的事，我不写。","Tôi nghe tiếng thánh ấn vỡ. Những gì sau đó, tôi không viết."],
   ["","broken-emblem","내 잘못이 아니다. 이 한 줄을 적는 데 아주 오래 걸렸다.","It was not my fault. That one line took me a very long time.","私のせいではない。この一行を書くのに、とても長くかかった。","那不是我的错。写下这一行，我用了很久很久。","Đó không phải lỗi của tôi. Tôi mất rất lâu mới viết được dòng này."],
  ],
@@ -25,6 +26,7 @@ export const ACT4=Object.freeze({
   ["엘레나","bargain","요아힘을 돌려줘.","Give Joachim back.","ヨアヒムを、返して。","把约阿希姆还给我。","Trả Joachim lại cho tôi."],
   ["비비앙","bargain","장담은 못 해. 길은 알아. 대신 네게 남은 걸 받을게. 잠, 그리고 웃는 얼굴부터.","I promise nothing. But I know a road. In return I’ll take what you have left. Your sleep, and then your smile.","約束はできない。道は知ってる。代わりに、あなたに残ったものをもらうわ。眠りと、笑った顔から。","我不敢保证，但我知道一条路。作为交换，我要你剩下的东西。先是睡眠，然后是笑容。","Ta không hứa chắc. Nhưng ta biết đường. Đổi lại, ta lấy những gì ngươi còn. Trước hết là giấc ngủ, và nụ cười."],
   ["엘레나","bargain","…가져가.","…Take them.","…持っていって。","……拿去吧。","…Lấy đi."],
+  {sound:"bargain"},
   ["","bargain","내민 손을 잡고서야, 나는 일어섰다.","Only when I took the hand she held out could I stand.","差し出された手を取って、やっと私は立ち上がった。","握住她伸来的手，我才站了起来。","Nắm lấy bàn tay chìa ra, tôi mới đứng dậy được."],
  ],
  'c2-lab':[
@@ -109,6 +111,7 @@ export const ACT4=Object.freeze({
   {sound:"bellsoft"},
   ["엘레나","hand","교대하러 왔어요, 요아힘.","I came to relieve you, Joachim.","交代しに来ました、ヨアヒム。","我来换你的岗了，约阿希姆。","Em đến đổi ca cho anh đây, Joachim."],
   ["","hand","종이 한 번 울렸다. 마계에는 종이 없는데.","A bell rang, once. There are no bells in the demon realm.","鐘が一度、鳴った。魔界に、鐘はないのに。","钟响了一声。魔界明明没有钟。","Chuông vang lên một tiếng. Ma giới vốn không có chuông."],
+  {sound:"heart"},
   ["","hand","그의 손가락이, 끈 끝을 붙잡았다.","His fingers closed on the end of the ribbon.","彼の指が、紐の端をつかんだ。","他的手指，抓住了带子的一端。","Ngón tay anh, nắm lấy đầu dải lụa."],
  ],
 });

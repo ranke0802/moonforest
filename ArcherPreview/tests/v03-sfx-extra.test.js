@@ -161,3 +161,13 @@ test('the open shop keeps the sound (trade chimes, the fire)',()=>{
  const services=readFileSync(new URL('../src/v03/town-services.js',import.meta.url),'utf8');
  assert.match(services,/get shopAudible\(\)\{return !!shop\?\.open;\}/);
 });
+
+// 0.4 (approved 2026-12-23): every new cue is played by somebody, and nobody asks for a cue that is not there.
+test('the dark set of 0.4: each cue has its place, each place its cue',()=>{
+ const read=name=>readFileSync(new URL('../src/v03/'+name,import.meta.url),'utf8'),users=['boot.js','v03-longsword-runtime.js','combat-feel.js','attack-cue-fx.js','party/party.js','party/party-magic.js','party/party-rival.js','party/chapter-stage.js'].map(read).join('\n');
+ const known=Object.keys(V03_SOUNDS).filter(key=>key.startsWith('v04_')),used=new Set(users.match(/v04_[a-z_]+/g));
+ for(const key of used)assert.ok(V03_SOUNDS[key],key+' is asked for');
+ // Elena's own five and the change of hands are wired with her magic (party.js).
+ for(const key of known)if(!/light|dark_bolt|heal|party_swap/.test(key))assert.ok(used.has(key),key+' is heard');
+ const act=read('data/chapter2/act4.js');for(const cue of ['shatter','bargain','heart'])assert.match(act,new RegExp('\\{sound:"'+cue+'"\\}'));
+});
