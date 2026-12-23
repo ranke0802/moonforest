@@ -33,7 +33,7 @@ for(const [at,id] of [['E21/wagon','v04-spring-wagon'],['E32/road','v04-rika-wag
   // What it says and where the wagon, the horse and the driver are, is one place.
   g.body().computeWorldMatrix(true);g.horse().computeWorldMatrix(true);
   assert.ok(gap(flat(g.body().getAbsolutePosition()),at)<.01,'the wagon');assert.ok(Math.abs(gap(flat(g.horse().getAbsolutePosition()),at)-3.55)<.01,'the horse in its shafts');
-  const driver=g.wagon.driver;assert.ok(gap(driver,at)<2,'the driver on his bench');assert.equal(driver.visual.holding,'Sit_Ride');
+  const driver=g.wagon.driver;assert.ok(gap(driver,at)<2,'the driver on his bench');assert.equal(driver.visual.holding,'Sit_Ride');assert.equal(typeof driver.visual.over,'function','the reins in his hands');
   assert.ok(Math.abs((prop.x-at.x)*dir.x+(prop.z-at.z)*dir.z-at.along)<1e-6,'on the line of the road');
   if(last&&last.cam===cam){const step=last.along-at.along;assert.ok(step>=-1e-9,`${cam}: back by ${-step}`);assert.ok(step<=.85*dt+1e-6,`${cam}: ${step/dt} m/s`);moved+=Math.max(0,step);}
   last={cam,along:at.along};
@@ -52,7 +52,7 @@ for(const [at,id] of [['E21/wagon','v04-spring-wagon'],['E32/road','v04-rika-wag
  assert.ok(await g.until(()=>g.key()!==at,300));await g.until(()=>!g.wagon.on,120);
  // Over: it stands on its place, he is himself again.
  assert.equal(g.wagon.on,false);
- if(at==='E21/wagon'){await g.frames(30);g.body().computeWorldMatrix(true);assert.ok(gap(flat(g.body().getAbsolutePosition()),prop)<.01);assert.equal(g.wagon.driver.visual.holding,null);assert.equal(g.director.active,false);assert.equal(g.director.covered,false);assert.equal(g.api.input.suspended,false);}
+ if(at==='E21/wagon'){await g.frames(30);g.body().computeWorldMatrix(true);assert.ok(gap(flat(g.body().getAbsolutePosition()),prop)<.01);assert.equal(g.wagon.driver.visual.holding,null);assert.equal(g.wagon.driver.visual.over,null);assert.equal(g.director.active,false);assert.equal(g.director.covered,false);assert.equal(g.api.input.suspended,false);}
 });
 
 test('one wagon on the road: the story’s own instead of the placed one, and no other chapter’s beside it',async t=>{

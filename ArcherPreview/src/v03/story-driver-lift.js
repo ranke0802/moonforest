@@ -21,12 +21,14 @@ const LIFT_ALONG = Object.freeze({player: -.7, helper: .9});
 const HELPER_OUT_CLEARANCE = .18;
 const COUNT_KEYS = Object.freeze(['lift.one', 'lift.two', 'lift.three']);
 const CHEER_SECONDS = 1.6;
+// Seconds until the arms that held the reins have left them (wagon-reins.js).
+const LET_GO = .35;
 
 export function createDriverLiftController({
  api, hud, log, getLog, scene, wagonRig, wagonFall, driverDown, ease,
  openingWagon, heightAt, freeNear, getWagonModel, getDriverMember,
  isDisposed, isTalking, isDialogueOpen, setNearAndInteract,
- setPrompt, sayOver, clearBubble, emit,
+ setPrompt, sayOver, clearBubble, emit, easeHands = null,
 }) {
  const activeLog = typeof getLog === 'function' ? getLog : () => log;
  const fallen = {
@@ -108,6 +110,7 @@ export function createDriverLiftController({
    if (time >= feetAt) F.rise.feet.apply(1, feet);
    if (stand > 0) F.rise.fade.release(stand);
   } else {
+   if (F.state === 'thrown' && time < LET_GO) easeHands?.(root, asset, 1 - ease(time / LET_GO));
    if (flail > 0) F.flail.apply(flail);
    if (lie > 0) F.lie.apply(lie, Math.max(F.groan, jolt));
   }

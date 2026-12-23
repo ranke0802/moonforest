@@ -11,6 +11,7 @@ import {HorseCoat} from './horse-coat.js';
 import {applyMonsterToon} from '../monster-toon.js';
 import {createBossPreparation} from '../boss-preparation.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
+import {createWagonReins} from './wagon-reins.js';
 import {prepareShadowFade,shadowFadeAttribute} from '../village-shadow-fade.js';
 
 const MODEL=new URL('./models/wagon-horse-rig.glb',import.meta.url);
@@ -53,7 +54,7 @@ function forgetMountNodes(list,owned){
  }
 }
 export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounted=false,initialOpacity=1,signal}){
- let disposed=false,container=null,root=null,observer=null,chest=null,stirTime=0,breathing=false;const casters=[],stirBones=[];
+ let disposed=false,container=null,root=null,observer=null,reins=null,chest=null,stirTime=0,breathing=false;const casters=[],stirBones=[];
  const groups=new Map();let current=null,previous=null,fade=0,wanted='Horse_Idle';
  const loadController=mounted?new AbortController():null,saddle=[];
  const fadingMeshes=[],fadingCasters=[];
@@ -125,7 +126,9 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   root.position=new Vector3(x,heightAt(x,z),z);root.rotation.y=yaw;
   root.computeWorldMatrix(true);
   start(wanted,{loop:!ONCE.has(wanted)});
-  const warmMeshes=container.meshes.filter(mesh=>mesh.isEnabled(false)&&mesh.getTotalVertices?.()>0&&mesh.material);
+  // The bridle and the driver's reins (wagon-reins.js); the ridden horse has its own (riding-reins.js).
+  if(!mounted)try{reins=createWagonReins({scene,root,nodes:container.transformNodes,like:container.meshes.find(mesh=>mesh.name==='harness'),heightAt});}catch(error){console.warn('[MoonForest 0.4] wagon reins skipped',error);}
+  const warmMeshes=container.meshes.filter(mesh=>mesh.isEnabled(false)&&mesh.getTotalVertices?.()>0&&mesh.material);if(reins)warmMeshes.push(reins.mesh);
   if(!disposed&&!scene?.isDisposed&&warmMeshes.length){
    const warmSignal=loadController?.signal??signal;
    const job=createBossPreparation({label:mounted?'riding-horse':'opening-horse',scene,signal:warmSignal,isCurrent:()=>!disposed&&!scene.isDisposed&&!warmSignal?.aborted});
@@ -133,7 +136,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
    try{await prepareModelShaders({meshes:warmMeshes},{preparation:job,shadows,includeInstanceVariants:false,keepPrograms:true});}catch(error){if(disposed||warmSignal?.aborted)return null;console.warn('[MoonForest 0.4] horse shader warm skipped',error);}
    finally{if(!disposed&&mounted)for(const mesh of fadingMeshes)mesh.isVisible=opacity>0;}
   }
-  if(disposed){container.dispose();container=null;root?.dispose();root=null;return null;}
+  if(disposed){reins?.dispose();reins=null;container.dispose();container=null;root?.dispose();root=null;return null;}
   observer=scene.onBeforeRenderObservable.add(()=>{
    const dt=Math.min(.1,scene.getEngine().getDeltaTime()/1000);
    if(current&&fade<1){
@@ -154,7 +157,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
  return {
   ready,
   get root(){return root;},
-  get clip(){return wanted;},
+  get clip(){return wanted;},get reins(){return reins;},
   setOpacity,
   setCoat(value){coatPaint?.setCoat(value);},
   saddleContactToRef(out){
@@ -178,7 +181,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   dispose(){
    disposed=true;coatPaint=null;loadController?.abort();saddle.length=fadingMeshes.length=fadingCasters.length=0;
    for(const mesh of casters)try{shadows?.removeShadowCaster(mesh,false);}catch{}
-   casters.length=0;
+   casters.length=0;reins?.dispose();reins=null;
    if(observer){scene.onBeforeRenderObservable.remove(observer);observer=null;}
    for(const group of groups.values())group.stop();groups.clear();current=previous=null;chest=null;stirBones.length=0;
    // Meshes, outline shells, clips, loader materials and the toon copies all go with the model.

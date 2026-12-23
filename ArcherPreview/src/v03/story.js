@@ -28,6 +28,7 @@ import {SERVICE_MENUS,STORY_SERVICES,serviceMenu,smithingMenu,baltanMenu,doppelg
 import {clearAlpha} from './title-camera.js';
 import {createAuthoredPlacementNavigation} from '../authored-placement-navigation.js';
 import {createWagonHorse} from './wagon-horse.js';
+import {createReinsman} from './wagon-reins.js';
 import {horseRate} from './horse-gait.js';
 import {createWagonRig} from './wagon-rig.js';
 import {createCaveGate} from './cave-gate.js';
@@ -965,7 +966,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function warmLoot(){try{const job=api.world?.goldLootView?.prepare?.();job?.catch?.(()=>{});}catch{/* built on first use instead */}}
  let wagonHorse=null,wagonModel=null,driverMember=null;const hiddenWagons=new Set();
  let wagonMap=null,wagonScene=null,openingCast=null;
- const hiddenWagonMeshes=[];
+ const hiddenWagonMeshes=[],reinsman=createReinsman(()=>wagonHorse?.reins);
  function clearWagon(){
   for(const mesh of hiddenWagonMeshes)if(!mesh.isDisposed?.())mesh.isVisible=true;
   hiddenWagonMeshes.length=0;
@@ -997,7 +998,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function blink(){
   if(typeof document==='undefined')return;const veil=document.createElement('div');veil.className='v03-blink';veil.setAttribute('aria-hidden','true');veil.addEventListener('animationend',()=>veil.remove());document.body.append(veil);setTimeout(()=>veil.remove(),700);
  }
- function clearCast(keepWagon=false){gather.clear();if(!keepWagon)dropOmen();clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;cherries?.dispose();cherries=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
+ function clearCast(keepWagon=false){gather.clear();reinsman.letGo();if(!keepWagon)dropOmen();clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;cherries?.dispose();cherries=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
  function placeProps(id,signal){
   const props=(content.PROPS??[]).filter(prop=>prop.map===id&&(!prop.quests||prop.quests.includes(log.quest()?.id)));
   // The wolf's hiding place: a bush clump on open ground with a clear run to
@@ -1455,7 +1456,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     const yaw=prop.yaw??0,fx=Math.sin(yaw),fz=Math.cos(yaw);beat+=dt;at.x=prop.x-fx*along;at.z=prop.z-fz*along;at.y=heightAt(at.x,at.z);at.yaw=yaw;at.along=along;
     rigPose.along=along;rigPose.tip=0;rigPose.side=WAGON_FALL;rigRest.rest=false;wagonRig.pose(rigPose,rigRest);wagonModel.roll?.(total-along);
     if(wagonHorse){wagonHorse.place(at.x+fx*3.55,at.z+fz*3.55,yaw);const walks=speed>.06,play=clip??(walks?'Horse_Walk':'Horse_Idle');wagonHorse.play(play);if(play==='Horse_Walk')wagonHorse.speed?.(horseRate(play,speed));}
-    const member=driver(),F=WAGON_SEAT.feet;if(member){const x=at.x+fx*F[2]+fz*aside,z=at.z+fz*F[2]-fx*aside;member.x=x;member.z=z;member.visual.hold?.('Sit_Ride',0);member.visual.place(x,at.y+F[1]+(speed>.05?Math.abs(Math.sin(beat*6.3))*.014:0),z,yaw);}
+    const member=driver(),F=WAGON_SEAT.feet;if(member){const x=at.x+fx*F[2]+fz*aside,z=at.z+fz*F[2]-fx*aside;member.x=x;member.z=z;member.visual.hold?.('Sit_Ride',0);reinsman.drive(member,speed);member.visual.place(x,at.y+F[1]+(speed>.05?Math.abs(Math.sin(beat*6.3))*.014:0),z,yaw);}
     return at;
    },
    // The edge of the trees where the driver of the warrior's wagon will see the Witch of Grief (omenSpot above).
@@ -1463,9 +1464,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    end(){
     if(!on)return;on=false;const prop=openingWagon(),member=driver();
     if(prop&&wagonModel?.root&&!wagonModel.root.isDisposed?.()){const yaw=prop.yaw??0;rigPose.along=0;rigPose.tip=0;rigPose.side=WAGON_FALL;rigRest.rest=true;wagonRig.pose(rigPose,rigRest);wagonHorse?.place(prop.x+Math.sin(yaw)*3.55,prop.z+Math.cos(yaw)*3.55,yaw);}
-    if(member){member.visual.hold?.(null);rehome(member);}
+    reinsman.leave();if(member){member.visual.hold?.(null);rehome(member);}
    },
-   drop(){on=false;},
+   drop(){on=false;reinsman.letGo();},
   };
  })();
  // The shafts go down with the horse and come back up as it stands
@@ -1714,7 +1715,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   if(now<SCENE.throw){
    // On the bench he rides the wagon's jolts (a small bounce while it rolls), still once it stops.
    const F=WAGON_SEAT.feet,x=W0.x+fx*F[2],z=W0.z+fz*F[2],bob=rideSpeed(now)>.05?Math.abs(Math.sin(now*6.3))*.014:0;
-   scene.driver.x=x;scene.driver.z=z;scene.driver.visual.hold?.('Sit_Ride',0);scene.driver.visual.place(x,ground+F[1]+bob,z,P.yaw);
+   scene.driver.x=x;scene.driver.z=z;scene.driver.visual.hold?.('Sit_Ride',0);reinsman.drive(scene.driver,rideSpeed(now));scene.driver.visual.place(x,ground+F[1]+bob,z,P.yaw);
   }
   else if(!scene.thrown){scene.thrown=true;throwDriver();}
   // The warrior: asleep in the bed, sits up after the scream, thrown out in the fall.
@@ -1842,8 +1843,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  }
  // Off the bench as the wagon goes over (story-driver-lift.js); without his skeleton he stands where he would have landed.
  function throwDriver(){
-  const P=scene.points,member=scene.driver;if(layDriver(member,'thrown'))return;
-  member.visual.hold?.(null);member.x=P.D.x;member.z=P.D.z;member.visual.place(P.D.x,heightAt(P.D.x,P.D.z),P.D.z,Math.atan2(P.charge.x-P.D.x,P.charge.z-P.D.z));
+  const P=scene.points,member=scene.driver;reinsman.letGo();if(layDriver(member,'thrown'))return;
+  member.visual.overlay?.(null);member.visual.hold?.(null);member.x=P.D.x;member.z=P.D.z;member.visual.place(P.D.x,heightAt(P.D.x,P.D.z),P.D.z,Math.atan2(P.charge.x-P.D.x,P.charge.z-P.D.z));
  }
  function endScene(){
   const camera=api.world.camera;scene.active=false;scene.leaving=false;sceneSkip.close();scene.cameraFocus=null;wakeVeil(false);
@@ -1967,7 +1968,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   api,hud,getLog:()=>log,scene,wagonRig,wagonFall:WAGON_FALL,driverDown:DRIVER_DOWN,ease,
   openingWagon,heightAt,freeNear,getWagonModel:()=>wagonModel,getDriverMember:()=>driverMember,
   isDisposed:()=>disposed,isTalking:()=>talking,isDialogueOpen:()=>dialogue.open,
-  setNearAndInteract:member=>{near=member;void interact();},setPrompt,sayOver,clearBubble,emit,
+  setNearAndInteract:member=>{near=member;void interact();},setPrompt,sayOver,clearBubble,emit,easeHands:reinsman.ease,
  });
  const {fallen,route,lift,thanks,resetDriver,layDriver,sendDriver,stopRoute,followRoute,driverMotion,endLift,startLift,nearLift,push}=driverLift;
  function updateLift(dt,player){
