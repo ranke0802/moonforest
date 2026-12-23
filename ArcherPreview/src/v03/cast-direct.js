@@ -10,6 +10,7 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {applyMonsterToon} from '../monster-toon.js';
 import {applyNpcLook} from '../npc-look.js';
 import {createClothTrail} from './cloth-trail.js';
+import {createLids,createLiving} from './living-face.js';
 import {attachCharacterOutlinesAsync,isRuntimeOutline} from '../character-outlines.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {prepareNpcInteriorInk} from '../character-interior-ink.js';
@@ -33,14 +34,14 @@ export const DIRECT_CAST=Object.freeze({
  'chief-son':Object.freeze({id:'moonforest-halian',url:new URL('./models/halian.glb',import.meta.url),height:1.8,look:RESIDENT_LOOK}),
  // Elena as an apprentice saint (2026-12-02, 15 clips): flashbacks and chapter 2 (user: she is the player there).
  // height: the model's own; size: Elena stands 160 cm (user 2026-12-22).
- 'apprentice-elena':Object.freeze({id:'moonforest-apprentice-elena',url:new URL('./models/apprentice-elena.glb',import.meta.url),height:1.65,size:1.60/1.65,look:PAINTED_LOOK}),
+ 'apprentice-elena':Object.freeze({id:'moonforest-apprentice-elena',url:new URL('./models/apprentice-elena.glb',import.meta.url),lids:Object.freeze({id:'elena',url:new URL('./models/apprentice-elena-lids.webp',import.meta.url).href}),height:1.65,size:1.60/1.65,look:PAINTED_LOOK}),
  // Joachim (0.4, 2026-12-22, Tripo + Meshy rig, 13 clips kept): chapter 2, played and as a companion (party/).
  // The Fallen Saint, as the cave's boss has her (public/assets/elena.json: the same file), for the acts Elena is played
  // after her fall. clips: her own names for the cast's words.
  'fallen-elena':Object.freeze({id:'moonforest-fallen-elena',file:'elena.json',height:1.6,look:RESIDENT_LOOK,clips:Object.freeze({Elena_Idle:'Idle_Stand',Walking:'Casual_Walk'}),
   stands:Object.freeze({mage_soell_cast:'mage_soell_cast_4',falling_down:'Knock_Down',Prone_Reach_Help:'Knock_Down',Pull_Radish:'mage_soell_cast_5'})}),
  // clips: his file's Idle_Stand is a long stretch with both hands over his head; he stands as he listens.
- joachim:Object.freeze({id:'moonforest-joachim',url:new URL('./models/joachim.glb',import.meta.url),height:1.7,look:PAINTED_LOOK,clips:Object.freeze({Listening_Gesture:'Idle_Stand',Idle_Stand:'Stretch'})}),
+ joachim:Object.freeze({id:'moonforest-joachim',url:new URL('./models/joachim.glb',import.meta.url),lids:Object.freeze({id:'joachim',url:new URL('./models/joachim-lids.webp',import.meta.url).href}),height:1.7,look:PAINTED_LOOK,clips:Object.freeze({Listening_Gesture:'Idle_Stand',Idle_Stand:'Stretch'})}),
 });
 const IDLE='Idle_Stand';
 const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);
@@ -49,10 +50,10 @@ const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKt
 async function assetUrl(file){const base=new URL((import.meta.env?.BASE_URL??'./')+'assets/',globalThis.location?.href??'http://localhost/'),response=await fetch(new URL(file,base));if(!response.ok)throw new Error('cast '+file+' '+response.status);return new URL((await response.json()).model,base);}
 export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initializeDecoders=initialize}={}){
  const scene=world.scene;
- let record=null,asset=null,root=null,job=null,removed=false,cloth=null;const casters=[];
+ let record=null,asset=null,root=null,job=null,removed=false,cloth=null,living=null;const casters=[];
  function release(){
   for(const mesh of casters.splice(0))try{world.shadows?.removeShadowCaster(mesh,false);}catch{}
-  cloth?.dispose();cloth=null;asset?.dispose();asset=null;root?.dispose();root=null;record=null;
+  living?.dispose();living=null;cloth?.dispose();cloth=null;asset?.dispose();asset=null;root?.dispose();root=null;record=null;
  }
  return {
   async add(instanceId,{position=[0,0,0],rotation=[0,0,0,1],scale=spec.size??1,clipId=IDLE}={}){
@@ -84,11 +85,13 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    if(first)sampler.sample([{clipId:first,time:0,weight:1}],0);
    await prepareModelShaders(model,{preparation:job,shadows:world.shadows,includeInstanceVariants:false});
    await prepareNpcInteriorInk(model,job);job.check();
+   // Life first, then the cloth on what it did.
+   if(spec.lids){const nodes=model.transformNodes??model.meshes.flatMap(m=>m.getChildTransformNodes?.()??[]),skin=model.meshes.find(m=>m.getTotalVertices()&&!isRuntimeOutline(m)),lids=createLids({scene,nodes,skin,...spec.lids});living=createLiving({scene,nodes,root,lids});await lids?.ready().catch(()=>{});}
    if(removed){release();throw mapLoadAbortError();}
    root.setEnabled(true);
    cloth=createClothTrail(scene,model.transformNodes??model.meshes.flatMap(m=>m.getChildTransformNodes?.()??[]),root);
    for(const mesh of model.meshes)if(mesh.getTotalVertices()&&!isRuntimeOutline(mesh)&&world.shadows){world.shadows.addShadowCaster(mesh,false);casters.push(mesh);}
-   record={ready:true,clipId,clock:0,loop:true,entry:{assetId:spec.id,geometry:{clipDurations}},encounter,sampler,cloth};
+   record={ready:true,clipId,clock:0,loop:true,entry:{assetId:spec.id,geometry:{clipDurations}},encounter,sampler,cloth,living};
    return record;
   },
   get(){return record;},

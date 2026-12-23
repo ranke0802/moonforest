@@ -159,6 +159,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
     if(one.leave){one.x+=Math.sin(one.yaw)*dt*1.25;one.z+=Math.cos(one.yaw)*dt*1.25;one.y=set?.y??height(one.x,one.z);body.play('Casual_Walk',{rate:.95});}
     else if(one.clip!==pose){one.clip=pose;const from=pose.at??0;body.play(pose.clip,{rate:pose.at!==undefined?0:1,loop:!pose.once&&pose.at===undefined,restart:pose.at!==undefined||pose.once===true,time:from>0&&from<=1?from*body.length(pose.clip)*.999:from});}
     body.at(one.x,one.y+one.raise,one.z,one.yaw);body.pose(dt);
+    // A scene says where they look. Eyes: shut in sleep and in death (nobody breathes there who should not), half lowered over what the hands do.
+    const living=body.record?.living;if(living){living.set({look:false,breath:one.id==='joachim'&&pose.lay?0:.8});living.shut(pose.eyes??(pose.asleep?1:one.look==='down'?.3:0));}
     if(pose.lay)layBody(one,body.root);
     const look=one.leave?null:lookAt(one);
     one.raise=one.rig.apply(dt,{look,down:one.look==='down'?.42:0,facing:one.yaw,reach:pose.reach?reachOf(one,pose.reach):null});

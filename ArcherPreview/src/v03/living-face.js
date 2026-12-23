@@ -1,0 +1,107 @@
+// Small signs of life on the two of chapter 2 (user 2026-12-23: "대기 상태일 때 이런 생체반응"): they blink, breathe, and now and then look aside.
+//  - Lids: their eyes are painted on the face, so a lid is a thin sheet on it, painted out of the face's own skin and lash
+//    (scripts/cast-rig/eyelids.py: three stages, shut the last). It hangs from the Head joint and is drawn only while the
+//    eye is not open: a blink is a fifth of a second every four seconds, the rest of the time it costs nothing.
+//  - Breath: chest and shoulders, a few millimetres; quicker and deeper after a run, calm again after a while.
+//  - A look aside when nobody has asked for one. Whoever poses the body (a scene, the warrior's own pose) turns that off.
+// Breath and look are put on the pose of this frame; a pose that is held still is not turned twice.
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {applyCharacterSurfaceStyle} from '../character-style.js';
+import {NpcToonBands} from '../npc-look.js';
+import sheets from './data/eyelids.json' with {type:'json'};
+
+// Seconds and metres; angles in radians. wait: between two blinks, spread added at random; twice: how often a second one follows at once.
+export const BLINK=Object.freeze({close:.07,shut:.04,open:.12,wait:2.3,spread:3.8,twice:.15,again:.13,settle:.32,near:18});
+export const BREATH=Object.freeze({rate:.26,fast:.62,chest:.011,chestFast:.024,shoulder:.017,shoulderFast:.034,run:2.6,rise:4.5,fall:9,near:16});
+export const GLANCE=Object.freeze({wait:5.5,spread:8,hold:1.3,holdSpread:2.2,yaw:.26,pitch:.07,ease:4.2,neck:.55,blink:.7});
+
+// How far shut (0..1) at `t` seconds into a blink.
+export function lidAt(t,b=BLINK){if(t<0)return 0;if(t<b.close)return t/b.close;t-=b.close;if(t<b.shut)return 1;t-=b.shut;return t<b.open?1-t/b.open:0;}
+// Which painted stage that is; -1: open, nothing drawn.
+export const lidStage=(shut,frames=3)=>shut<.18?-1:Math.min(frames-1,shut<.53?0:shut<.86?1:2);
+
+// A sheet: the face's own triangles round each eye. The atlas has the stages across and the eyes down.
+export function lidData({frames,eyes}){
+ const data=new VertexData(),positions=[],normals=[],uvs=[],indices=[];
+ eyes.forEach((eye,e)=>{const first=positions.length/3;positions.push(...eye.p);normals.push(...eye.n);for(let i=0;i<eye.u.length;i+=2)uvs.push(eye.u[i]/frames,(e+eye.u[i+1])/eyes.length);for(const i of eye.i)indices.push(first+i);});
+ Object.assign(data,{positions,normals,uvs,indices});return data;
+}
+
+// skin: the drawn mesh whose look the lids share. Gives null for a body without painted lids.
+export function createLids({scene,nodes,skin,id,url}){
+ const sheet=sheets[id],head=nodes.find(node=>/(^|:)Head$/.test(node.name));if(!sheet||!head||!url)return null;
+ const mesh=new Mesh(id+' / lids',scene);lidData(sheet).applyToMesh(mesh);mesh.parent=head;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;
+ const paint=new PBRMaterial(id+' / lids-painted-unlit',scene),texture=new Texture(url,scene,{invertY:false,samplingMode:Texture.TRILINEAR_SAMPLINGMODE});
+ texture.hasAlpha=true;texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;texture.uOffset=0;
+ paint.albedoTexture=texture;paint.useAlphaFromAlbedoTexture=true;paint.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;paint.unlit=true;paint.disableLighting=true;paint.metallic=0;paint.roughness=1;
+ paint.backFaceCulling=false;paint.disableDepthWrite=true;paint.zOffset=-2;paint.zOffsetUnits=-2;
+ if(skin?.material){paint.albedoColor=skin.material.albedoColor.clone();paint.imageProcessingConfiguration=skin.material.imageProcessingConfiguration;}
+ mesh.material=paint;applyCharacterSurfaceStyle({meshes:[mesh]},'npc');new NpcToonBands(paint);
+ mesh.metadata={...mesh.metadata,characterStyleGroup:'npc',npcLook:skin?.metadata?.npcLook,npcCharacterStyle:skin?.metadata?.npcCharacterStyle};
+ mesh.isVisible=false;let stage=-1;
+ return {mesh,paint,get stage(){return stage;},
+  show(shut){const next=lidStage(shut,sheet.frames);if(next===stage)return;stage=next;mesh.isVisible=stage>=0;if(stage>=0)texture.uOffset=stage/sheet.frames;},
+  ready:()=>paint.forceCompilationAsync(mesh),
+  dispose(){mesh.dispose(false,false);texture.dispose();paint.dispose();}};
+}
+
+const spot=new Vector3(),side=new Vector3(),up=new Vector3(),ahead=new Vector3(),FORWARD=new Vector3(0,0,1),inverse=new Quaternion(),turn=new Quaternion(),mix=new Quaternion();
+export function createLiving({scene,nodes,root,lids=null,random=Math.random}){
+ const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node])),line=[];
+ const joint=name=>{const node=named.get(name);if(!node)return null;node.rotationQuaternion??=node.rotation.toQuaternion();return {node,base:new Quaternion(),wrote:new Quaternion(),set:false};};
+ const chest=joint('Spine2'),neck=joint('Neck'),head=joint('Head'),left=joint('LeftShoulder'),right=joint('RightShoulder'),worn=[chest,left,right,neck,head].filter(Boolean);
+ for(let node=head?.node;node?.computeWorldMatrix;node=node.parent)line.unshift(node);
+ let clock=random()*6.28,wind=0,blinkAt=1+random()*3,blinking=-1,more=0,held=0,wanted=0,glance=null,rest=2+random()*GLANCE.wait,yaw=0,pitch=0,free=true,breathing=1,seen=false;const last=new Vector3();
+ const undo=o=>{if(o.set&&o.node.rotationQuaternion.equals(o.wrote))o.node.rotationQuaternion.copyFrom(o.base);o.set=false;};
+ // turned about an axis of the world, on top of the pose
+ function lean(o,axis,angle){
+  if(!o||!angle)return;const {node}=o;if(!o.set){o.base.copyFrom(node.rotationQuaternion);o.set=true;}
+  node.parent.computeWorldMatrix();Quaternion.RotationAxisToRef(axis,angle,turn);Quaternion.InverseToRef(node.parent.absoluteRotationQuaternion,inverse);
+  node.computeWorldMatrix();turn.multiplyToRef(node.absoluteRotationQuaternion,mix);inverse.multiplyToRef(mix,node.rotationQuaternion);node.rotationQuaternion.normalize();o.wrote.copyFrom(node.rotationQuaternion);node.markAsDirty();node.computeWorldMatrix();
+ }
+ const blink=()=>{if(blinking<0)blinking=0;};
+ function eyes(seconds){
+  held+=(wanted-held)*(1-Math.exp(-seconds/BLINK.settle*2.2));if(Math.abs(wanted-held)<.01)held=wanted;
+  let shut=held;
+  if(blinking>=0){blinking+=seconds;shut=Math.max(shut,lidAt(blinking));if(blinking>=BLINK.close+BLINK.shut+BLINK.open){blinking=-1;if(more>0){more--;blinkAt=BLINK.again;}else{blinkAt=BLINK.wait+random()*BLINK.spread;more=random()<BLINK.twice?1:0;}}}
+  else if((blinkAt-=seconds)<=0&&wanted<.9)blink();
+  lids?.show(shut);
+ }
+ function look(seconds,pace){
+  if(!free||held>.5||pace>.4){glance=null;rest=Math.max(rest,1.5);}
+  else if(glance){if((glance.left-=seconds)<=0){glance=null;rest=GLANCE.wait+random()*GLANCE.spread;if(random()<GLANCE.blink)blink();}}
+  else if((rest-=seconds)<=0){glance={yaw:(random()<.5?-1:1)*GLANCE.yaw*(.45+.55*random()),pitch:GLANCE.pitch*(random()*1.6-.6),left:GLANCE.hold+random()*GLANCE.holdSpread};if(random()<GLANCE.blink)blink();}
+  const k=1-Math.exp(-seconds*GLANCE.ease);yaw+=((glance?.yaw??0)-yaw)*k;pitch+=((glance?.pitch??0)-pitch)*k;if(!glance&&Math.abs(yaw)<2e-4&&Math.abs(pitch)<2e-4)yaw=pitch=0;
+ }
+ function update(seconds){
+  for(const o of worn)undo(o);
+  if(!(seconds>0)||!root.isEnabled())return;seconds=Math.min(seconds,.1);
+  const at=root.getAbsolutePosition(),eye=scene.activeCamera?.globalPosition,far=eye?Vector3.Distance(eye,at):0,pace=seen?Vector3.Distance(last,at)/seconds:0;last.copyFrom(at);seen=true;
+  // out of breath after running, not after being put somewhere else
+  if(pace<20)wind+=(pace>BREATH.run?(1-wind)*(1-Math.exp(-seconds/BREATH.rise)):-wind*(1-Math.exp(-seconds/BREATH.fall)));
+  if(far<BLINK.near)eyes(seconds);else lids?.show(held);
+  look(seconds,pace);clock+=seconds*6.2832*(BREATH.rate+(BREATH.fast-BREATH.rate)*wind);
+  if(far>BREATH.near||!chest||!line.length)return;
+  const standing=1-Math.min(1,pace/1.2)*.6,wave=Math.sin(clock)+.18*Math.sin(clock*2+.6),b=breathing*standing,deep=(BREATH.chest+(BREATH.chestFast-BREATH.chest)*wind)*b*wave,lift=(BREATH.shoulder+(BREATH.shoulderFast-BREATH.shoulder)*wind)*b*wave;
+  if(!b&&!yaw&&!pitch)return;
+  // the pose is newer than what the last frame left there
+  line[0].computeWorldMatrix(true);for(let i=1;i<line.length;i++){line[i].markAsDirty();line[i].computeWorldMatrix();}
+  root.getDirectionToRef(FORWARD,ahead);ahead.normalize();Vector3.CrossToRef(Vector3.UpReadOnly,ahead,side);side.normalize();up.copyFrom(Vector3.UpReadOnly);
+  lean(chest,side,-deep);neck&&lean(neck,side,deep*.8);
+  if(lift){left?.node.markAsDirty();right?.node.markAsDirty();lean(left,ahead,lift);lean(right,ahead,-lift);}
+  if(yaw||pitch){lean(neck,up,yaw*GLANCE.neck);lean(head,up,yaw*(1-GLANCE.neck));if(pitch)lean(head,spot.copyFrom(side),pitch);}
+ }
+ const observer=scene.onBeforeRenderObservable?.add(()=>update((scene.getEngine?.().getDeltaTime?.()??16)/1000));
+ return {lids,update,blink,
+  // eyes: 0 open … 1 shut, held until told otherwise (asleep, praying, gone)
+  shut(amount=0){wanted=Math.max(0,Math.min(1,amount));if(!seen)held=wanted;},
+  // free: may look about as it likes; breath: 0..1
+  set({look:may=free,breath=breathing}={}){free=may;breathing=breath;},
+  get state(){return {held,wanted,blinking,wind,yaw,pitch,stage:lids?.stage??-1};},
+  rest(){for(const o of worn)undo(o);lids?.show(0);blinking=-1;yaw=pitch=0;glance=null;wind=0;held=wanted;seen=false;},
+  dispose(){if(observer)scene.onBeforeRenderObservable.remove(observer);lids?.dispose();}};
+}

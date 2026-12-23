@@ -22,10 +22,11 @@ window.studio={
   // pace: she has been running for two seconds and a half at so many metres a second (the cloth and the plait are where they would be)
   if(o.pace!=null){
    const T=record.entry.geometry.clipDurations[o.clip]??1,end=(o.time??0)+T*Math.ceil(2.5/T)+(o.at??0),h=1/60,go=new Vector3(Math.sin(yaw),0,Math.cos(yaw));hold=true;if(!o.keep)record.cloth?.rest();
-   for(let t=o.keep?end-1/(o.fps??30)+h:end-2.5;t<=end+1e-6;t+=h){record.sampler.sample([{clipId:o.clip,time:((t%T)+T)%T,weight:1}],0);root.position.copyFrom(go).scaleInPlace((t-end+(o.at??0))*o.pace);root.computeWorldMatrix(true);record.cloth?.update(h);}
+   for(let t=o.keep?end-1/(o.fps??30)+h:end-2.5;t<=end+1e-6;t+=h){record.sampler.sample([{clipId:o.clip,time:((t%T)+T)%T,weight:1}],0);root.position.copyFrom(go).scaleInPlace((t-end+(o.at??0))*o.pace);root.computeWorldMatrix(true);record.living?.update(h);record.cloth?.update(h);}
   }else hold=false;
   if(!hold)for(let i=0;i<(o.frames??3);i++){scene.render();record.cloth?.arms?.update(9);record.cloth?.skirt?.rest();record.cloth?.skirt?.update(9);}
   if(o.at){cam.position.addInPlace(root.position);cam.setTarget(new Vector3(o.dx??0,y,0).add(root.position));}
+  if(o.eyes!=null){record.living?.lids?.show(o.eyes);}
   for(let i=0;i<100&&!scene.isReady();i++){await new Promise(r=>setTimeout(r,50));scene.render();}
   scene.render();window.studio.ends=record.cloth?.braid?.ends?.();return canvas.toDataURL('image/jpeg',o.q??.93);
  },
