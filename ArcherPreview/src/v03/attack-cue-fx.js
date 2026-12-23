@@ -2,7 +2,7 @@ import {BoundingInfo, Mesh, Vector3, VertexData} from '@babylonjs/core';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {hitMarkMaterial} from './hit-marks.js';
-import {tellState} from './attack-tells.js';
+import {tellState,unseen} from './attack-tells.js';
 import {beastVoice} from '../action-audio.js';
 import {playElenaSfx} from './elena-sfx.js';
 import {VFX_GLSL_HUE_RAMP} from './vfx-palette.js';
@@ -242,7 +242,7 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPo
    if(disposed)return;
    const list=encounters(),clock=seconds();
    if(list)for(let i=0;i<list.length;i++){
-    const foe=list[i];if(!foe?.active||!foe.brain)continue;
+    const foe=list[i];if(!foe?.active||!foe.brain||unseen(foe))continue;
     // 0.3 Mourning Elena 2P curated danger glint & warning cue for charge and Death Ray / Infernal Hands
     // (reuses the pooled 1-DC hit-marks glintDanger sprite: 0 new meshes, 0 new shaders).
     if(foe.kind==='elena'&&foe.phase===2&&foe.brain.chapterMagic&&foe.brain.hp>0&&!foe.storyHold&&!(foe.brain.stagger>0)){

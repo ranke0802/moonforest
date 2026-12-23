@@ -1,5 +1,6 @@
 // Foes that strike from outside the picture (0.4): an arrow at the edge of the screen, on their side, while they wind
 // up. Nothing is drawn for a foe that can be seen. DOM only: at most MAX arrows, moved by transform and opacity.
+import {unseen} from './attack-tells.js';
 export const MAX_ARROWS=3;
 const STYLE_ID='v03-threat-edge-style',CSS=`
 .v03-threat-edge{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:23}
@@ -28,7 +29,7 @@ export function createThreatEdge({doc,host}){
    if(encounters&&matrix&&box)for(const foe of encounters){
     if(used>=MAX_ARROWS)break;
     const s=foe?.tellState;// A charge has no line to parry, but it is the one to know about when it starts behind the warrior.
-    if(!foe?.active||!s?.windup||!(foe.brain?.hp>0)||!foe.attackLine?.line&&!s.charge)continue;
+    if(!foe?.active||!s?.windup||!(foe.brain?.hp>0)||unseen(foe)||!foe.attackLine?.line&&!s.charge)continue;
     const p=foe.actor.position;screenSide(matrix,p.x,p.y+.9,p.z,side);if(side.seen)continue;
     if(!width){width=box.clientWidth;height=box.clientHeight;if(!(width>0))break;}
     // A point behind the eye projects mirrored through the middle; it is shown toward the bottom edge.

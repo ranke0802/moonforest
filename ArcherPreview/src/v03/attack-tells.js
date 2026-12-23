@@ -52,6 +52,10 @@ export function impactIn(foe){
  return Math.max(0,(b.durations[b.state]*spec.impact-b.time)/specRate(foe,spec));
 }
 
+// A foe the story keeps out of sight gives no sign (2026-12-23, user: a red cross and a sound over an empty hill; it was the
+// hidden bear, about to strike). No ground, no mark, no eyes, no sound, no arrow at the edge of the screen.
+export const unseen=foe=>!!foe?.storyHold&&foe.actor?.isEnabled?.(false)===false;
+
 export function tellMinimum(foe){return BIG.has(foe.kind)||foe.brain?.profile?.boss?TELL.heavyMin:TELL.min;}
 
 function freshState(){return {brain:null,serial:-1,pass:0,charge:false,windup:false,total:0,hold:0,creep:0,held:false,factor:1,remaining:-1,since:0,impactSerial:-1};}

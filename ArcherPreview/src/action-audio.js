@@ -81,10 +81,12 @@ export class ActionAudio {
     memory.hp=b.hp;
     if(b.hp<=0){memory.key=key;memory.time=b.time;return;}
     if(changed){
-      if(b.mode==='attack')this.audio.play(kind+'_attack',{position,rate:voice});
+      // A great blow is told by the throat too, deeper: the old clang of metal run backwards came from no beast.
+      const great=/Skill|Flying|Spin/.test(b.state),throat=!isGoblin&&!!encounter.world?.gameplayV03;
+      if(b.mode==='attack')this.audio.play(kind+'_attack',{position,rate:throat&&great?voice*.8:voice});
       if(b.mode==='evade')this.audio.play('roll',{position,rate:.8});
       if(b.mode==='guard')this.audio.play('shield_up',{position,rate:.8});
-      if(b.mode==='attack'&&/Skill|Flying|Spin/.test(b.state))this.audio.play('boss_warning',{position});
+      if(b.mode==='attack'&&great&&!throat)this.audio.play('boss_warning',{position});
     }
     if(b.mode==='attack'&&!b.stagger){
       const at=Math.max(0,duration*((encounter.motionSpec?.(b.state)??BOSS_BY_NAME[b.state])?.impact??.45)-.10);
