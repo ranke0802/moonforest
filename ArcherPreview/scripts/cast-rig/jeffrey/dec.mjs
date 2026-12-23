@@ -1,4 +1,0 @@
-// dec.mjs in.bin out.bin target : fewer triangles, corners of the old mesh; colour of skin and hair and the turn of the surface count
-import fs from 'node:fs';import {createRequire} from 'node:module';const T='/home/claude/work/tools/node_modules/';const {MeshoptSimplifier:S}=await import(T+'meshoptimizer/index.js').catch(()=>createRequire(T)('meshoptimizer'));await S.ready;
-const [,,a,b,t]=process.argv,B=fs.readFileSync(a),h=new Uint32Array(B.buffer.slice(B.byteOffset,B.byteOffset+12)),[n,m,k]=h;let o=12;const f=(c,K)=>{const r=new K(B.buffer.slice(B.byteOffset+o,B.byteOffset+o+c*4));o+=c*4;return r;};
-const P=f(n*3,Float32Array),A=f(n*k,Float32Array),I=f(m*3,Uint32Array),w=f(k,Float32Array);const [r,e]=S.simplifyWithAttributes(I,P,3,A,k,Array.from(w),null,+t*3,.05,[]);console.log('to',r.length/3,'error',e);fs.writeFileSync(b,Buffer.from(Uint32Array.from(r).buffer));

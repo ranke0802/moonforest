@@ -6,7 +6,7 @@ const models = {
   "moonforest-tripo-herbalist": "d1ab763ce8cc78a17c58253e5a4c85fab4e04bb71de1ab917490e5252c67d926",
   "moonforest-tripo-merchant": "58553f5d380b7efc39986419cd08116c43670a2071e48c9beba4b7fe3bc7268e",
   "moonforest-tripo-vigilante": "f3b2dfcf8813ebf476b26b9484b64fc558d67f31ef97a66e36152c5074224491",
-  "moonforest-tripo-youth": "8a49430689bfb1f7f45e5d1b022d02277e8c185ca8cba5f631c9b24695d4b79b",
+  "moonforest-tripo-youth": "e6708b5f8921ef0f06b0896b937f076dff403ecd37d63d8b0171bc317197ea1d",
   "moonforest-resident2-blacksmith": "8f4e414a7cf06a1b85c816b663c49d432a66356c79259a290fc6cce6cf29d18f"
 };
 // r1: cheeks freed from the shoulders. r3 (over r2, the whole heads of the three women): legs on their own bones; the chief's, the innkeeper's and the
@@ -18,7 +18,7 @@ const tags = {
   "moonforest-tripo-herbalist": "-neck-face-r3",
   "moonforest-tripo-merchant": "-face-r3",
   "moonforest-tripo-vigilante": "-face-r3",
-  "moonforest-tripo-youth": "-face-r3",
+  "moonforest-tripo-youth": "-head-face-r3",
   "moonforest-resident2-blacksmith": "-face-r3"
 };
 export function withResidentFaceRig(entry) {
