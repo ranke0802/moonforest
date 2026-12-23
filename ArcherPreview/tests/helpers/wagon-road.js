@@ -7,7 +7,8 @@ import '@babylonjs/loaders/glTF/index.js';
 export function boxModels(t,{fail=()=>false}={}){
  t.mock.method(globalThis,'fetch',async url=>{const path=String(url.pathname??url),kind=path.includes('wagon-horse')?1:/wagon/.test(path)?0:null;if(kind===null)return new Promise(()=>{});return new Response(Uint8Array.of(kind));});
  t.mock.method(SceneLoader,'ImportMeshAsync',async(_filter,_base,bytes,scene)=>{
-  const kind=bytes[0]?'horse':'wagon';if(fail(kind))throw new Error('offline '+kind);
+  // The opening hands the bytes over, a later visit the file's name (owned-model.js).
+  const kind=(typeof bytes==='string'?bytes.includes('horse'):bytes[0])?'horse':'wagon';if(fail(kind))throw new Error('offline '+kind);
   return {meshes:[MeshBuilder.CreateBox('imported '+kind,{},scene)],animationGroups:[],transformNodes:[],skeletons:[]};
  });
 }

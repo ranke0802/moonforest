@@ -53,7 +53,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const dim=doc.createElement('div');dim.className='v04-numb';dim.setAttribute('aria-hidden','true');dim.hidden=true;doc.body?.append(dim);let dimmed=0;
  const button=doc.createElement('button');button.type='button';button.className='v04-beat';button.hidden=true;const key=doc.createElement('kbd'),label=doc.createElement('span');button.append(key,label);doc.body?.append(button);
  const people=new Map(),focus={x:0,y:0,z:0,snap:true},eye=new Vector3(),aim=new Vector3(),eye0=new Vector3(),aim0=new Vector3(),a=new Vector3(),b=new Vector3();
- let home=null,set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,way=null;const late=[];
+ let home=null,set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,missed=null,way=null;const late=[];
  const later=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const height=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  const cover=on=>{covered=on;veil.classList.toggle('is-on',on);};
@@ -284,13 +284,16 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // Somebody who was late for the picture steps into it.
  function admit(){for(let i=late.length-1;i>=0;i--){const role=late[i],one=people.has(role)?null:stand(role,set.people[role]);if(!one&&!people.has(role))continue;late.splice(i,1);if(one)dress(one);}}
  // Whoever else had the picture last gives way to this one.
- const turn=()=>{coming=null;return ++turnAt;};
+ const turn=()=>{coming=missed=null;return ++turnAt;};
+ // missed: what a scene opened with and was waited for in vain. The talk goes on in the plain window and in the light, not in
+ // the dark once more at every line; the picture comes with the first line that finds everybody there.
  // The picture changes in the dark: covered, everybody there, the new one, light again. A line that asks for something
- // meanwhile (the reader is quick) has it added, so no set, pose or shot of an earlier line is lost.
+ // meanwhile (the reader is quick) has it added, so no set, pose or shot of an earlier line is lost. Resolves with whether it
+ // is up, null when something else took its turn.
  async function change(cue,ms){
   coming=joined(coming,cue);home=api.world?.mapId??null;const mine=++turnAt;cover(true);await later(FADE_MS+20);
   if(!disposed&&mine===turnAt&&coming.set)await gathered(coming.set,ms);
-  if(disposed||mine!==turnAt)return false;
+  if(disposed||mine!==turnAt)return null;
   const now=coming;coming=null;if(now.set)night=false;apply(now,true);await later(140);if(mine===turnAt)cover(false);return active;
  }
  function end(dark=false){
@@ -333,12 +336,16 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
    if(!sets[cue.set]||party.on===false){turn();night=false;if(active)end();else cover(false);return false;}
    if(active&&cue.set===setId&&bodied(setId)){turn();cover(false);apply(cue,false);return true;}
    // hold: seconds of the picture alone before the first line; then: the shot the line begins in.
-   night=false;const up=await change(cue,GATHER_MS);if(up&&cue.hold&&!disposed){await later(cue.hold*1000);if(active&&setId===cue.set&&cue.then)cut(cue.then);}return up&&active;
+   night=false;missed=null;const up=await change(cue,GATHER_MS);if(up===false&&!disposed)missed=cue;if(up&&cue.hold&&!disposed){await later(cue.hold*1000);if(active&&setId===cue.set&&cue.then)cut(cue.then);}return up&&active;
   },
   // Each line as it is shown (dialogue.js onLine).
   line(line,first=false){
-   const cue=line?.cue;if(!cue)return;
+   let cue=line?.cue;if(!cue)return;
    if(cue.sound)sound(cue.sound);if(cue.silence)sound('silence');
+   if(missed){
+    if(cue.black||cue.set&&cue.set!==missed.set)missed=null;
+    else{cue=joined(missed,cue);if(!bodied(cue.set)){missed=cue;return;}missed=null;}
+   }
    if(first)return;
    // Said in the dark, the picture gone; it stays dark until the next one is up.
    if(cue.black){const mine=turn();cover(true);night=true;void later(FADE_MS+20).then(()=>{if(mine===turnAt&&!disposed)end(true);});return;}
@@ -347,7 +354,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   },
   // The scene is over. The stage stays a moment: the next step may go on in the same picture.
   // A picture that was still coming does not go up over the play.
-  close(wait=.5){if(coming){turn();cover(night);}if(active)closing=wait;},
+  close(wait=.5){missed=null;if(coming){turn();cover(night);}if(active)closing=wait;},
   // The rest of the scene is passed over (scene-skip.js): what its lines leave behind them stays, the hour and the weather, and
   // the dark where the last picture of it is told in the dark.
   pass(lines){

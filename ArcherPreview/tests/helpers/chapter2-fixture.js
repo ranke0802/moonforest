@@ -66,7 +66,7 @@ function createFoes(battle){
   fell(){let n=0;for(const row of made)if(!row.disposed&&row.encounter.brain.hp>0){row.encounter.brain.hp=0;row.encounter.active=false;report({id:row.id,kind:row.kind,position:row.encounter.actor.position});row.encounter.corpseGone=true;n++;}return n;}};
 }
 
-export function createChapter2({lang='ko',at=null,local=null,load,member=null,warn=false,touch=false,fencer=async()=>({pose(){},trail(){},cloth(){},dispose(){}})}={}){
+export function createChapter2({lang='ko',at=null,local=null,ownWagon=false,records=null,load,member=null,warn=false,touch=false,fencer=async()=>({pose(){},trail(){},cloth(){},dispose(){}})}={}){
  setTypewriterEnabled(false);
  const {document,window}=parseHTML('<html><body><main id="app"></main></body></html>'),root=document.getElementById('app'),engine=new NullEngine(),scene=new Scene(engine);
  window.matchMedia=query=>({matches:touch&&query.includes('coarse'),addEventListener(){},removeEventListener(){}});
@@ -76,7 +76,8 @@ export function createChapter2({lang='ko',at=null,local=null,load,member=null,wa
  const battle={encounters:[],combat:{hp:500,maxHp:500,invulnerable:0},playerMaxHp:500,get playerHp(){return this.combat.hp;},playerAlive:true,active:false,get combatCount(){return this.encounters.filter(foe=>foe.active).length;},onChange(){},resetBattle(){}};
  const controller={state:'idle',dead:false,captured:false,groggy:false,airborne:false,staggerRemaining:0,stamina:100,maxStamina:100,spendStamina:()=>true};
  const state={ready:true,failed:false,mapId:'great-plains',character:'warrior-plains'};
- const world={camera,scene,mapId:state.mapId,cave:false,terrain:{heightAt:()=>0,place(){}},navigation:{obstacles:[],grids:new Map(),free:()=>true,findFree:p=>({x:p.x,z:p.z}),constrain(){},path:(from,to)=>[{x:to.x,z:to.z}]},v03Remaster:sky,chapterResidents:null};
+ // records: the wagons the map itself has placed (story.js hidePlacedWagon). ownWagon: the story's real one rolls (story.js carriage).
+ const world={camera,scene,mapId:state.mapId,...records&&{authoredPlacements:{records}},cave:false,terrain:{heightAt:()=>0,place(){}},navigation:{obstacles:[],grids:new Map(),free:()=>true,findFree:p=>({x:p.x,z:p.z}),constrain(){},path:(from,to)=>[{x:to.x,z:to.z}]},v03Remaster:sky,chapterResidents:null};
  const foes=battle.foes=createFoes(battle);let raid=null,shell=null,director=null;const errors=[],sounds=[],marks=[];
  world.chapterResidents={raid:()=>raid??=createWaveRaid({world,battle,getPlayer:()=>hero,onDefeat:event=>story.defeat(event),loadEnemies:async()=>foes.module,onError:(...a)=>errors.push(a)})};
  // local: the browser's own storage, for what no record holds (scene-skip.js).
@@ -95,12 +96,13 @@ export function createChapter2({lang='ko',at=null,local=null,load,member=null,wa
  const wagon=content.PROPS.find(prop=>prop.asset==='covered-wagon'),carriage={at:{x:0,y:0,z:0,yaw:wagon.yaw,along:0},seat:{feet:[0,.94,1.34]},bed:1.01,back:1.05,on:false,rides:0,settled:async()=>{},
   get ready(){return world.mapId===wagon.map&&!!story.member('driver');},get driver(){return story.member('driver');},edge:()=>({x:-88,z:-12}),
   begin(from){this.on=true;this.rides++;this.roll(from,0,0);return true;},roll(along){const at=this.at;at.along=along;at.x=wagon.x-Math.sin(wagon.yaw)*along;at.z=wagon.z-Math.cos(wagon.yaw)*along;return at;},end(){this.on=false;}};
- director=createStageDirector({doc:document,api,party,carriage:()=>carriage,member:id=>id==='rika'?stage?.rival?.member??null:story.member(id),rehome:one=>story.rehome(one),others:()=>story.people,sound:name=>sounds.push('stage:'+name),sky:cue=>stage?.cueSky(cue)});
+ director=createStageDirector({doc:document,api,party,carriage:()=>ownWagon?story.carriage:carriage,member:id=>id==='rika'?stage?.rival?.member??null:story.member(id),rehome:one=>story.rehome(one),others:()=>story.people,sound:name=>sounds.push('stage:'+name),sky:cue=>stage?.cueSky(cue)});
  stage=createChapterStage({api,story,party,director,chat,content,sound:name=>sounds.push(name),makeRival:()=>createPartyRival({api,doc:document,host:root,makeFencer:fencer,random:()=>.5})});
  story.attach({stage:director,party,use:npc=>stage.use(npc),part:event=>stage.part(event),rested:()=>stage.rested(),get busy(){return stage.busy;}});
  function go(map){state.mapId=world.mapId=map;state.character=CHARACTER[map];world.cave=map==='witch-cave';if(raid){raid.dispose();raid=null;}battle.encounters.length=0;}
  const quests=content.QUESTS;
- shell={document,window,scene,engine,wagon:carriage,content,story,party,director,stage,chat,battle,controller,hero,state,world,api,foes,bodies,sky,sounds,errors,marks,go,quests,
+ shell={document,window,scene,engine,content,story,party,director,stage,chat,battle,controller,hero,state,world,api,foes,bodies,sky,sounds,errors,marks,go,quests,
+  get wagon(){return ownWagon?story.carriage:carriage;},
   get step(){return story.log.step();},get quest(){return story.log.quest();},key(){return this.quest?this.quest.id+'/'+this.step.id:'#end';},
   // One frame of the game, as boot.js runs it (story, chapter stage, party), and whatever was waiting.
   frame(dt=1/30){passTime(dt*1000);story.update(dt,state);stage.update(dt,state);party.update(dt,{playing:!story.sceneActive,blocked:story.dialogueOpen||api.input.suspended===true,ready:state.ready});raid?.update(dt);scene.onBeforeRenderObservable.notifyObservers(scene);},
