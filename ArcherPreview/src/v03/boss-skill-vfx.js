@@ -190,7 +190,8 @@ const RITE_BLOOD = Object.freeze({ deep: Object.freeze([0.22, 0.02, 0.05]), mid:
 
 // Steel on steel (parry, block, a guard beaten down): ink first, the metal's colour inside it.
 const STEEL_INK = Object.freeze([0.045, 0.036, 0.040]);
-const STEEL_BLOOD = Object.freeze([0.62, 0.12, 0.10]);
+const BROKEN_EARTH = Object.freeze([0.13, 0.10, 0.09]);
+const BROKEN_LIP = Object.freeze([0.40, 0.33, 0.26]);
 
 // ============================================================================================
 // 1. INK ARC SLASH — Sculpted 3D Curved Calligraphic Ribbon
@@ -1318,10 +1319,15 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     swordParrySparks(origin, { clash = false, broken = false, guardBreak = false, blockOnly = false } = {}) {
       if (!origin || !Number.isFinite(origin.x)) return;
       const fy = floorAt(origin.x, origin.z, origin.y - 1.0);
-      // Her guard is beaten down: splinters, and the ground under her takes it.
+      // Her guard is beaten down: many splinters and a puff of ink where the blades were. No ring on the ground: red
+      // circles there are the foe's warnings.
       if (guardBreak) {
-        this.emitSteelSparks(origin, { count: 18, speedMul: 1.1, gold: false });
-        spawnSeal({ x: origin.x, y: fy, z: origin.z, radius: 1.15, dur: 0.80, kind: 2, deep: STEEL_INK, mid: STEEL_BLOOD, core: VFX_PALETTE.coreCool, accent: STEEL_BLOOD });
+        this.emitSteelSparks(origin, { count: 20, speedMul: 1.15, gold: false });
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU + Math.random() * 0.6;
+          wisp.x = origin.x; wisp.y = origin.y; wisp.z = origin.z; wisp.vx = Math.cos(a) * 1.7; wisp.vz = Math.sin(a) * 1.7; wisp.vy = 0.5 - Math.random() * 1.6;
+          wisp.size = 0.20 + Math.random() * 0.14; wisp.dur = 0.42 + Math.random() * 0.2; wisp.floorY = fy; spawnParticle(wisp);
+        }
         return;
       }
       // Turned by a held guard: a few splinters, nothing more.
@@ -1329,24 +1335,18 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
         this.emitSteelSparks(origin, { count: 9, speedMul: 0.85, gold: false });
         return;
       }
-      // A perfect parry rings out in one thin torn circle; one that breaks the foe's posture throws a second along the
-      // ground and cracks it.
+      // A perfect parry: a crescent whips round the two blades; one that breaks the foe's posture also cracks the ground
+      // under it, in earth and ink.
       const count = broken ? 24 : clash ? 20 : 17;
       this.emitSteelSparks(origin, { count, speedMul: broken ? 1.35 : 1.15, gold: true });
       spawnArc({
         x: origin.x, y: origin.y, z: origin.z,
-        yaw: Math.random() * TAU, pitch: 0.12, roll: (Math.random() - 0.5) * 0.5,
-        radius: broken ? 1.15 : 0.86, width: broken ? 0.22 : 0.15,
-        sweep: TAU * 0.90, dur: broken ? 0.36 : 0.26, spinRate: clash ? 5.2 : 3.4,
-        intensity: 1.12, deep: STEEL_INK, mid: VFX_PALETTE.parryMid, core: VFX_PALETTE.coreWarm,
-      });
-      if (!broken) return;
-      spawnArc({
-        x: origin.x, y: fy + 0.10, z: origin.z, yaw: Math.random() * TAU, pitch: 0, roll: 0,
-        radius: 1.95, width: 0.46, sweep: TAU * 0.94, dur: 0.46, spinRate: 1.2,
+        yaw: Math.random() * TAU, pitch: 0.12, roll: (Math.random() - 0.5) * 0.7,
+        radius: broken ? 1.40 : 0.95, width: broken ? 0.46 : 0.30,
+        sweep: TAU * 0.52, dur: broken ? 0.42 : 0.30, spinRate: clash ? 7.5 : 6.0,
         intensity: 1.05, deep: STEEL_INK, mid: VFX_PALETTE.parryMid, core: VFX_PALETTE.coreWarm,
       });
-      spawnSeal({ x: origin.x, y: fy, z: origin.z, radius: 1.75, dur: 0.95, kind: 2, deep: STEEL_INK, mid: VFX_PALETTE.parryMid, core: VFX_PALETTE.coreWarm, accent: VFX_PALETTE.parryMid });
+      if (broken) spawnSeal({ x: origin.x, y: fy, z: origin.z, radius: 1.65, dur: 0.95, kind: 2, deep: STEEL_INK, mid: BROKEN_EARTH, core: BROKEN_LIP, accent: BROKEN_EARTH });
     },
 
     // A puff of thin ink off the edge of a shadow figure (ink-shadow-look.js), called many times a second:
