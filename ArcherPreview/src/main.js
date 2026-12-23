@@ -2904,12 +2904,14 @@ try {
     }
     const NON_SWORDSMANSHIP_TROPHIES=new Set(['trophy:goblin-archer-bow','trophy:goblin-shaman-staff','trophy:hobgoblin-club']);
     const isSwordsmanshipEligible=()=>{
-      if(!world.gameplayV03||!world.v03?.playing||!swordsmanshipMode())return false;
+      // The title's fight is the longsword's whatever the record wears or the settings say (boot-attract.js).
+      const title=world.v03?.titleFight===true;
+      if(!world.gameplayV03||!title&&(!world.v03?.playing||!swordsmanshipMode()))return false;
       // With a shield the held attack still takes a stance (combatStyle 'shield'); the Chain of Light keeps its own rules.
       if(!townServices||world.v03?.chainEquipped||world.v03?.party?.casting)return false;
-      if(NON_SWORDSMANSHIP_TROPHIES.has(equipment?.slots?.sword?.profile??''))return false;
+      if(!title&&NON_SWORDSMANSHIP_TROPHIES.has(equipment?.slots?.sword?.profile??''))return false;
       if(!ready||loadingAsset||mapTransition?.busy||world.riding?.active||world.v03.story?.sceneActive||world.v03.story?.dialogueOpen)return false;
-      if(townServices?.open||characterMenu?.open||document.querySelector('dialog[open]'))return false;
+      if(!title&&(townServices?.open||characterMenu?.open||document.querySelector('dialog[open]')))return false;
       if(!controller||controller.dead||controller.airborne||controller.captured||controller.groggy||(boss?.active&&!boss.playerAlive))return false;
       return true;
     };
@@ -2925,14 +2927,14 @@ try {
           doc:document,root:$('#app'),canvas,
           getWorld:()=>world,getPlayer:()=>actor,getAnimator:()=>animator,getController:()=>controller,
           getCamera:()=>world.camera,getBattle:()=>boss,getScabbard:()=>warriorScabbard,
-          getMoveInput:()=>input?.value?.(),getBaseRunSpeed:()=>controller?.speeds?.run??4.4371,
+          getMoveInput:()=>world.v03?.pilotMovement??input?.value?.(),getBaseRunSpeed:()=>controller?.speeds?.run??4.4371,
           isEligible:isSwordsmanshipEligible,getDoppelganger:()=>world.villageDoppelganger,
           getSprintHeld:()=>!!(input?.dodgeSprintGesture?.sprinting||controller?.sprintHeld),
-          getThreat:()=>world.v03?.attackThreat??null,getStyle:()=>world.v03?.party?.on||townServices?.shieldSlotEmpty?'longsword':'shield',getAlways:()=>world.v03?.party?.on===true,
+          getThreat:()=>world.v03?.attackThreat??null,getStyle:()=>world.v03?.party?.on||world.v03?.titleFight||townServices?.shieldSlotEmpty?'longsword':'shield',getAlways:()=>world.v03?.party?.on===true,
           onTapAttack:()=>actions.attack(),onDodgeRoll:()=>actions.dodge(),
           constrainPlayer:prev=>constrainPlayerPosition(prev),
           playSound:(cue,opts)=>{try{audio.play(cue,opts);}catch{}},
-          showDamageNumber:(pos,dmg,heavy,kind)=>{try{damageNumbers?.show?.(pos,dmg,heavy,kind);}catch{}},
+          showDamageNumber:(pos,dmg,heavy,kind)=>{if(world.v03?.titleFight)return;try{damageNumbers?.show?.(pos,dmg,heavy,kind);}catch{}},
           toast,
         });
         hudLayout?.rebind?.();
@@ -2972,6 +2974,8 @@ try {
     const v03HealPoint=new Vector3();
     world.v03=setupV03({root:$('#app'),save:v03Save,trialChapter:v03Trial?.chapter??null,world,input,actions,battle:boss,toast,thermalGuard,
       // How the warrior fights now: the longsword's guards, sword and shield, or plain swings (guards turned off).
+      // The title's fight: the longsword is there and in her hands (no shield), or the record's own things again.
+      longsword:()=>ensureV03Longsword(),dressAgain:()=>townServices?.apply?.(),
       combatStyle:()=>world.v03?.party?.style??(townServices?.shieldSlotEmpty?(swordsmanshipMode()?'longsword':'plain'):'shield'),
       shieldWorn:()=>!world.v03?.party?.on&&!!townServices?.shieldWorn,
       // Chapter 2 (v03/party): the player's model to hide and to copy, what a blow is worth, how far one may go.
@@ -2985,7 +2989,7 @@ try {
       },
       stopDoppelgangerDuel:()=>world.villageDoppelganger?.stop?.({silent:true}),
       forwardYaw:()=>config?.forwardYaw??0,
-      showHealNumber:amount=>{if(!actor||!(amount>0)||!damageNumbers)return;v03HealPoint.copyFrom(actor.position);v03HealPoint.y+=playerDimensions(actor).feedbackHeight;damageNumbers.show(v03HealPoint,`+${amount}`,false,'heal');},
+      showHealNumber:amount=>{if(world.v03?.titleFight||!actor||!(amount>0)||!damageNumbers)return;v03HealPoint.copyFrom(actor.position);v03HealPoint.y+=playerDimensions(actor).feedbackHeight;damageNumbers.show(v03HealPoint,`+${amount}`,false,'heal');},
       projectFeet:point=>screenProjection?.transform?screenProjection.project(point):null,
       offerMount:()=>world.riding?.offer(),ownsMount:()=>world.riding?.owned??null,
       // U48: trees between the camera and the one being talked to fade like those before the hero.

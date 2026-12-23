@@ -56,8 +56,9 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   }
  }
  function apply(){
-  const e=appearance(),s=items(),sword=TOWN_ITEMS[s.equipped.sword],shield=s.equipped.shield?TOWN_ITEMS[s.equipped.shield]:null;
-  const gearKey=`${s.equipped.sword}/${s.equipped.shield??'none'}`;
+  // At the title it is the longsword in both hands, whatever the record wears (user 2026-12-24); play puts its own things on again.
+  const title=world.v03?.titleFight===true,e=appearance(),s=items(),sword=TOWN_ITEMS[title&&TOWN_ITEMS[s.equipped.sword]?.profile?.startsWith?.('trophy:')?'field-sword':s.equipped.sword],shield=!title&&s.equipped.shield?TOWN_ITEMS[s.equipped.shield]:null;
+  const gearKey=`${s.equipped.sword}/${s.equipped.shield??'none'}${title?'/title':''}`;
   if(e&&(lastGear!==gearKey||appliedTo!==e)){
    e.selectTrophy(sword.finish,sword.profile);
    if(shield)e.select('shield',shield.finish);
@@ -65,7 +66,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    lastGear=gearKey;appliedTo=e;
   }
   // The shield slot may hold the Chain of Light (boot.js, light-chain.js) or be unequipped (null -> enables Swordsmanship mode).
-  world.v03?.setOffhand?.(s.equipped.shield??null);
+  world.v03?.setOffhand?.(title?null:s.equipped.shield??null);
   const progress=economy.progression;syncExperience(progress);levelBonus=levelAttack(progress.level);
   const b=battle();if(b){b.combat.defense=economy.defense;fitHealth(b.combat,progress.level);}
   const c=controls();

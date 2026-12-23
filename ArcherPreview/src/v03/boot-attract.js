@@ -5,7 +5,10 @@ import {crownBoxes, clearView} from './title-camera.js';
 export function createTitleAttractController({
  api, battle, input, actions, pilot, pilotInput, state,
  titleFoe, titleFoeFadeSeconds, titleCamera, titleLookAhead,
+ swordPilot = null, lines = null, party = null, pair = () => false, wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
 }) {
+ const partyFrame = {playing: true, blocked: false, ready: true, talking: false};
+ const lever = () => api.world?.v03Longsword?.lever ?? null;
  function setFoeVisibility(foe, alpha) {
   const value = alpha >= .999 ? 1 : Math.max(0, Math.min(1, alpha));
   const meshes = foe?.actor?.getChildMeshes?.(false) ?? [];
@@ -43,9 +46,26 @@ export function createTitleAttractController({
   camera.beta += (pitch - camera.beta) * (pitch > camera.beta ? quick : k);
  }
 
+ function showHero(on) { const actor = api.getPlayer?.(); if (state.heroHidden === !on) return; state.heroHidden = !on; actor?.setEnabled?.(on); }
+ // Joachim and Elena once chapter 1 has been told (user 2026-12-24). Their bodies come after the title stands, never before it:
+ // the way to the first picture is as long as it was. Until they are there nobody stands on the road; without them it is Rika.
+ async function gatherPair() {
+  if (!party || !pair()) return false;
+  showHero(false);
+  try {
+   party.set({members: ['joachim', 'elena'], active: 'joachim', swap: false, title: true});
+   for (let i = 0; i < 3 && !party.ready && state.screen === 'title'; i++) await Promise.race([Promise.resolve(party.prepare()).catch(() => {}).then(() => party.ready ? null : wait(1500)), wait(20000)]);
+  } catch (error) { console.warn('[MoonForest 0.4] title pair unavailable', error); }
+  if (state.screen !== 'title') return false;
+  if (party.ready) return true;
+  party.set(null); showHero(true); return false;
+ }
+
  function stopAttract() {
   for (const foe of battle.encounters ?? []) setFoeVisibility(foe, 1);
-  state.attract = false; state.attractFade = 1; state.crowns = null; pilot.reset();
+  if (state.attract && swordPilot) { api.world?.v03Longsword?.reset?.(); lines?.reset(); }
+  state.attract = false; state.attractFade = 1; state.crowns = null; pilot.reset(); swordPilot?.reset();
+  state.pair = false; showHero(true);
   if (state.savedCamera) {
    const camera = api.world.camera, saved = state.savedCamera;
    camera.alpha = saved.alpha; camera.beta = saved.beta; camera.radius = saved.radius;
@@ -58,7 +78,9 @@ export function createTitleAttractController({
   state.summoning = true;
   try {
    input.setSuspended(true);
-   const ok = await battle.summon(api.getPlayer(), titleFoe.count, titleFoe.kind);
+   if (swordPilot) { await api.longsword?.(); }
+   const two = await gatherPair();
+   const ok = state.screen === 'title' && await battle.summon(api.getPlayer(), two ? titleFoe.pair ?? titleFoe.count : titleFoe.count, titleFoe.kind);
    if (state.screen !== 'title' || state.disposed) {
     if (ok) {
      for (const foe of battle.encounters ?? []) setFoeVisibility(foe, 1);
@@ -70,7 +92,7 @@ export function createTitleAttractController({
     ensureSavedCamera();
     state.attractFade = 0;
     for (const foe of battle.encounters ?? []) setFoeVisibility(foe, .02);
-    state.attract = true;
+    state.pair = two; showHero(true); state.attract = true;
    }
   } catch (error) { console.warn('[MoonForest 0.4] title battle unavailable', error); }
   finally { state.summoning = false; }
@@ -94,6 +116,7 @@ export function createTitleAttractController({
    if (brain.hp < floor) brain.hp = floor;
    target ??= foe;
   }
+  if (Number.isFinite(controller.maxStamina)) controller.stamina = controller.maxStamina;
   const camera = api.world.camera;
   orbitTitleCamera(dt, player);
   pilotInput.player = player.position;
@@ -106,7 +129,12 @@ export function createTitleAttractController({
   pilotInput.captured = controller.captured === true;
   pilotInput.busy = controller.groggy === true || controller.dead === true;
   pilotInput.actions = actions;
-  pilot.update(dt, pilotInput);
+  const hold = swordPilot ? lever() : null;
+  if (hold) {
+   pilotInput.lever = hold; pilotInput.foe = target; pilotInput.threat = lines?.update() ?? null;
+   swordPilot.update(dt, pilotInput); pilotInput.lever = pilotInput.foe = pilotInput.threat = null;
+  } else pilot.update(dt, pilotInput);
+  if (state.pair) party.update(dt, partyFrame);
   pilotInput.player = null;
   pilotInput.target = null;
  }

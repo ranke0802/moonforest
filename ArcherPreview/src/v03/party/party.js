@@ -544,8 +544,10 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   const one=lying.one;one.x=ghostAt.x;one.z=ghostAt.z;one.y=heightAt(ghostAt.x,ghostAt.z)+(ghostAt.up??0);one.yaw=ghostAt.yaw??0;one.raise=lying.raise;
   body.at(one.x,one.y,one.z,one.yaw);body.play(POSES.lying.clip,{rate:0,loop:false,time:0});lying.rig.set(POSES.lying,{cut:true});body.pose(dt);const living=body.record?.living;if(living){living.set({look:false,breath:0});living.shut(1);}layBody(one,body.root);lying.raise=lying.rig.apply(dt,{facing:one.yaw});
  }
+ // At the title they fight by themselves: Tab belongs to its menu.
+ let deaf=false;
  const onKey=event=>{
-  if(event.code!=='Tab'||event.repeat||event.altKey||event.ctrlKey||event.metaKey||!playing||members.length<2&&!ghost&&!call)return;
+  if(deaf||event.code!=='Tab'||event.repeat||event.altKey||event.ctrlKey||event.metaKey||!playing||members.length<2&&!ghost&&!call)return;
   if(doc.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName??''))return;
   event.preventDefault();event.stopPropagation();ask();
  };
@@ -554,7 +556,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  return {
   // roster: {members, active?, dark?, soon?} or null. Called whenever the story's place changes.
   set(roster){
-   const list=roster?.members??[];wanted=list.length?{members:list,soon:roster.soon??[]}:null;const had=ghost;mayswap=roster?.swap!==false;ghost=roster?.ghost??null;ghostAt=roster?.ghostAt??null;call=roster?.call??null;numb=0;performing=null;
+   deaf=roster?.title===true;const list=roster?.members??[];wanted=list.length?{members:list,soon:roster.soon??[]}:null;const had=ghost;mayswap=roster?.swap!==false;ghost=roster?.ghost??null;ghostAt=roster?.ghostAt??null;call=roster?.call??null;numb=0;performing=null;
    const place=roster?.place??null;if(place!==post){post=place;met=!place;}
    if(!wanted){if(blessed>0)endBless();if(on()||owner){members=[];active=null;release();hud?.set({members:[],active:null,shown:false,heals:false});applyMode();}return;}
    const same=list.length===members.length&&list.every((id,i)=>id===members[i]);const joined=same?null:list.find(id=>members.length&&!members.includes(id))??null;

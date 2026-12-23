@@ -1281,3 +1281,5 @@ html[data-mf-motion="reduce"] .v03-chapter-news{animation:none}
 @keyframes v03-caption-on{50%{transform:translateY(3px) rotate(45deg);opacity:.55}}
 @media (prefers-reduced-motion:reduce){.v03-dialogue-next::after{animation:none!important}}
 html[data-mf-motion="reduce"] .v03-dialogue-next::after{animation:none!important}
+/* A lesson of the two of chapter 2 on a phone (party-lessons.js): above the middle, clear of the thumb's buttons and their ring. */
+html[data-v03-lesson] #app[data-hud-input=touch] .v03-hint{top:36%}

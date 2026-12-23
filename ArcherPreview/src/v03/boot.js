@@ -12,7 +12,8 @@ import {createRewardCelebration} from './reward-celebration.js';
 import {playRewardCue} from './reward-cues.js';
 import {createGallery} from './gallery.js';
 import {createOpening} from './opening.js';
-import {createAttractPilot} from './attract-pilot.js';
+import {createAttractPilot,createSwordPilot} from './attract-pilot.js';
+import {SLOT_COUNT} from './save-slots.js';
 import {createTitleAttractController} from './boot-attract.js';
 import {createStory} from './story.js';
 import {createConfirmDialog} from './confirm-dialog.js';
@@ -95,7 +96,7 @@ import {LANGUAGES,readLanguage,writeLanguage,useLanguage,startLanguage,language,
 export const PLACE_NAMES=Object.freeze({'warrior-v3':'숲의 경계 마을','warrior-plains':'대평원','warrior-v4':'마물의 숲','warrior-v5':'마녀의 동굴'});
 // Session flag: a language change reloads the page straight to the title.
 export const SKIP_LOGO_KEY='moonforest-0.4:skip-logo';
-export const TITLE_FOE=Object.freeze({kind:'wolf',count:1,hpFloor:.45});
+export const TITLE_FOE=Object.freeze({kind:'wolf',count:1,pair:2,hpFloor:.45});
 export const TITLE_FOE_FADE_SECONDS=1.35;
 // The first fight is one wolf: enough to learn every basic without pressure.
 export const AMBUSH=Object.freeze({kind:'gray-wolf',count:1});
@@ -132,6 +133,7 @@ export function setupV03(api){
   }
  }
  const pilot=createAttractPilot({random:api.random});
+ const swordPilot=createSwordPilot({random:api.random});
  // The pilot's per-frame input, rewritten each title frame; the positions are let go after the call.
  const pilotInput={player:null,target:null,targetRadius:1,targetAttacking:false,targetRam:false,cameraAlpha:0,captured:false,busy:false,actions:null};
  const appleTouch=isIos(view);
@@ -611,7 +613,7 @@ export function setupV03(api){
  // other screen, on failure and on dispose.
  let releaseTitleCover=(()=>{try{return new URLSearchParams(view?.location?.search??'').get('loadfast')==='0';}catch{return false;}})()?null:coverPreparation();
  const uncoverTitle=()=>{releaseTitleCover?.();releaseTitleCover=null;api.titleProbe?.('drop');};
- const screen=value=>{state.screen=value;if(value!=='boot'&&value!=='title')uncoverTitle();if(value==='play')prologueVoice.release();trail.mark(value);if(value==='title'){loadTrace.mark('title:screen');funnel.mark('title_seen');void checkTitleUpdate(false);}else if(value!=='boot')loadTrace.abandon();if(value==='play')funnel.mark('play_start');html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
+ const screen=value=>{const before=state.screen==='title'||state.screen==='boot';state.screen=value;if(before!==(value==='title'||value==='boot'))api.dressAgain?.();if(value!=='boot'&&value!=='title')uncoverTitle();if(value==='play')prologueVoice.release();trail.mark(value);if(value==='title'){loadTrace.mark('title:screen');funnel.mark('title_seen');void checkTitleUpdate(false);}else if(value!=='boot')loadTrace.abandon();if(value==='play')funnel.mark('play_start');html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
  const questTitle=id=>content.QUESTS?.find(quest=>quest.id===(LEGACY_TITLE_IDS[id]??id))?.title;
  // Records written before keys were saved carry Korean text only: map it back.
  const describe=meta=>{
@@ -659,7 +661,10 @@ export function setupV03(api){
   api,battle,input,actions,pilot,pilotInput,state,
   titleFoe:TITLE_FOE,titleFoeFadeSeconds:TITLE_FOE_FADE_SECONDS,
   titleCamera:TITLE_CAMERA,titleLookAhead:TITLE_LOOK_AHEAD,
+  swordPilot,lines:attackLines,party,wait,pair:()=>chapterOneTold(),
  });
+ // Whether any record here has told chapter 1: the same mark that opens chapter 2 in the chapter list.
+ function chapterOneTold(){for(let slot=1;slot<=SLOT_COUNT;slot++){const journey=save.inspectSlot?.(slot)??(slot===save.slot?save.journey:null);if(journey&&chaptersFor(journey).done.has(1))return true;}return false;}
 
  // ----- starting a game -----
  // While a record is being continued on another map (state.arriving) the page still stands on
@@ -1458,7 +1463,9 @@ export function setupV03(api){
   get aimReach(){return state.screen==='play'?combatTarget.reach:0;},
   get chainFoe(){return state.screen==='play'?combatTarget.chainFoe:null;},
   story,
-  get pilotMovement(){return state.attract?pilot.movement:null;},
+  get pilotMovement(){return state.attract?(api.world?.v03Longsword?swordPilot:pilot).movement:null;},
+  // The page stands at the title, before play: the longsword in both hands, no shield (main.js, town-services.js).
+  get titleFight(){return !duel&&!cavePreview&&(state.screen==='title'||state.screen==='boot');},
   // Tutorial gate for main.js actions; everything is allowed outside play and in duel mode.
   allows(kind){
    return !!duel||!!cavePreview||state.screen!=='play'||story.allows(kind);

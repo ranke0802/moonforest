@@ -2097,7 +2097,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  });
  const {strike,lessonWolf,allows,showLocks,directWolf,coach}=coachDrill;
  // The lessons of a chapter played by the two (content.LESSONS) stand where the first fight's stand in chapter 1.
- const lessons=createPartyLessons({api,hud,touch,rows:()=>content.LESSONS??null,party:()=>told?.party??null}),lessonState={ready:false,engaged:false};
+ const lessons=createPartyLessons({api,hud,touch,html:doc.documentElement,rows:()=>content.LESSONS??null,party:()=>told?.party??null}),lessonState={ready:false,engaged:false};
  function teach(dt){
   if(!content.LESSONS){coach(dt);return;}
   lessonState.ready=!talking&&!dialogue.open&&!scene.active&&told?.stage?.active!==true;lessonState.engaged=tips.engaged===true;

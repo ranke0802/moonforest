@@ -15,12 +15,12 @@
 // Nothing here can stop the game: a lesson not done goes away by itself, comes back once in a later fight, and that was it.
 export const LESSON=Object.freeze({seconds:24,tries:2,breath:.8,again:4,hold:45,look:.5,floor:.3,safe:.35});
 
-export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>null}){
+export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>null,html=null}){
  let store=null,key='',known=new Set(),tries={},list=null,step=null,stepKey='',due=[],now=null,shown=0,from=0,pause=0,held=0,look=0,wasDodge=false,dodges=0,up=false;
  function load(){known=new Set();tries={};try{const value=JSON.parse(store?.getItem(key)??'null');for(const id of value?.known??[])if(typeof id==='string')known.add(id);for(const [id,n] of Object.entries(value?.tries??{}))if(Number.isInteger(n))tries[id]=n;}catch{/* taught anew */}}
  function keep(){try{store?.setItem(key,JSON.stringify({known:[...known],tries}));}catch{/* learnt anyway */}}
  const learnt=id=>known.has(id)||(tries[id]??0)>=LESSON.tries;
- function clear(){if(!up)return;up=false;hud.setHint(null);hud.setRing(null);}
+ function clear(){if(!up)return;up=false;if(html)delete html.dataset.v03Lesson;hud.setHint(null);hud.setRing(null);}
  function drop(){now=null;clear();}
  const count=until=>until==='dodge'?dodges:party()?.deeds?.[until]??0;
  const met=row=>row.until.startsWith('who:')?party()?.active===row.until.slice(4):count(row.until)-from>=(row.times??1);
@@ -59,7 +59,7 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
    if(!now)return true;
    shown+=dt;held+=dt;if(now.fight&&held<LESSON.hold&&step?.school)school();
    if(!now.needs&&shown>(now.seconds??LESSON.seconds)){finish(now,false);return true;}
-   if(!up){up=true;hud.setHint(now.text,touch?now.touch:now.keys);hud.setRing(now.target??null);}
+   if(!up){up=true;if(html)html.dataset.v03Lesson='';hud.setHint(now.text,touch?now.touch:now.keys);hud.setRing(now.target??null);}
    else if((look-=dt)<=0){look=LESSON.look;hud.keepRing?.();} // the button may have come after the word
    return true;
   },
