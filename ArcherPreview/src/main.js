@@ -808,7 +808,7 @@ function updateButtons() {
   current[15]=!!liveTown;
   current[16]=boss?.potions.pulsesLeft;
   current[17]=rejected;
-  current[18]=!!townServices?.shieldSlotEmpty;
+  current[18]=noShieldArm();
   current[19]=!!world?.v03?.chainEquipped;
   current[20]=!!world?.riding?.active;
   let i=0;
@@ -823,7 +823,7 @@ function updateButtons() {
   }
   if(!world?.riding?.active)$('#guard-button').setAttribute('aria-pressed',String(isV2()?!!controller?.guarding:!!controller?.guardToggled));
   if(world?.gameplayV03&&isV2()){
-    const noOffhand=!!townServices?.shieldSlotEmpty&&!world.v03?.chainEquipped&&!world.riding?.active;
+    const noOffhand=noShieldArm()&&!world.v03?.chainEquipped&&!world.riding?.active;
     $('#guard-button').hidden=noOffhand;
   }
   for (const button of buttons) button.disabled = !ready || controller?.captured || controller?.groggy || (dead && button.id !== 'death-button') || (boss?.active && !boss.playerAlive);
@@ -848,6 +848,8 @@ function updateButtons() {
 // Movement while the tutorial locks it: a zero intent (render uses frameMovement in its place before adding fields).
 const NO_MOVEMENT=Object.freeze({x:0,y:0,run:false});
 const allowed=kind=>(kind==='camera'||!world?.riding?.locksRider)&&world?.v03?.allows?.(kind)!==false;
+// No shield to raise: none is worn, or Joachim fights (chapter 2: both hands on the sword, whatever lies in his shield slot).
+function noShieldArm(){return world?.v03?.party?.on===true||!!townServices?.shieldSlotEmpty;}
 const actions = {
   move() { if(ready&&isV2())controller.requestMovement(); },
   guard() {
@@ -855,7 +857,7 @@ const actions = {
     if(world?.riding?.active){world.riding.dismount();return;}
     // 0.3 Chain of Light worn in the shield slot: the button throws it (no guard, no push).
     if(world?.v03?.chainEquipped){world.v03.castChain();updateButtons();return;}
-    if(world?.gameplayV03&&townServices?.shieldSlotEmpty)return;
+    if(world?.gameplayV03&&noShieldArm())return;
     if(isV2())startDefense('shieldPush');else controller.toggleGuard?.();
     updateButtons();
   },
@@ -868,7 +870,7 @@ const actions = {
     // a guard already held when it went on still gets its release.
     if(!held&&source==='keyboard')world?.v03Longsword?.releaseDefence();
     if(world?.v03?.chainEquipped&&!shieldInput.sources.size)return held?world.v03.chainPress(source)===true:(world.v03.chainRelease(source),false);
-    if(held&&world?.gameplayV03&&townServices?.shieldSlotEmpty){
+    if(held&&world?.gameplayV03&&noShieldArm()){
       if(source==='keyboard'&&world?.v03Longsword?.eligible){world.v03Longsword.pressDefence();return true;}
       return false;
     }

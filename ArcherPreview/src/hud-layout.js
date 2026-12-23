@@ -50,6 +50,8 @@ export const HUD_GROUPS=Object.freeze([
   // 0.3 only (moonforest-0.4.html): absent elsewhere, so nothing is placed there.
   ['jump','#jump-button','점프',false,.85,1.25],
   ['wrestle','#v03-ls-wrestle','검 막기 · 레슬링',false,.85,1.25],
+  // With the mouse the ring of guards stands on its own; on touch it opens round the thumb and goes with that button.
+  ['ring','.v03-ls-pad:not(.is-touch-ring)','검술 링 (자세 8방향)',false,.6,2.5],
   // Chapter 2 (party/). Rule (CLAUDE.md, user 2026-12-22): whatever is put on the play screen gets its row here.
   ['heal','.v03-party-heal','엘레나의 빛 (힐 · 축복)',false,.85,1.25],
   ['party','.v03-party','동료 얼굴 (교대)',false,.85,1.4],

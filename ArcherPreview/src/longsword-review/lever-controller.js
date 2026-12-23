@@ -99,7 +99,9 @@ export function computeSteeredStep(stepSpec, moveRight = 0, moveFwd = 0, out = {
   return out;
 }
 
-export function createLeverController({ clipDurations = { slash: 1.08, attack: 1.50 }, onConsumeStrikeStamina = null } = {}) {
+// answerShift(from, to, plain): what a change of guard becomes while a blow is on its way (0.4, v03/guard-answer.js); null
+// or absent: the change stays what classifyTransition makes of it. Only the player's own controller has it.
+export function createLeverController({ clipDurations = { slash: 1.08, attack: 1.50 }, onConsumeStrikeStamina = null, answerShift = null } = {}) {
   let durations = { slash: clipDurations.slash ?? 1.08, attack: clipDurations.attack ?? 1.50 };
   let activeMaxRadiusPx = LEVER_CONFIG.maxRadiusPx;
   let activeOuterEnterR = LEVER_CONFIG.outerEnterR;
@@ -235,8 +237,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
       ((isOchsFrom && (currentGuard === 'vom_tag' || currentGuard === 'zwerch_hub') && (isOppFromLeft || isOppFromRight)) || isVomTagCircle)) {
       departId = fromGuard;
     }
-    const candidate = defensiveOnly
-      ? {
+    const bareShift = () => ({
           kind: 'parry_shift',
           arcStyle: 'direct',
           label: `방어 전환 (${GUARDS[departId]?.short ?? ''}→${GUARDS[nextGuardId]?.short ?? ''})`,
@@ -253,8 +254,17 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
           step: { fwd: 0, right: 0, leadFoot: 'keep', lift: 0 },
           damage: 0,
           counters: [],
-        }
-      : classifyTransition(departId, nextGuardId, { inBind });
+        });
+    let candidate = defensiveOnly ? bareShift() : classifyTransition(departId, nextGuardId, { inBind });
+    let paid = false;
+    // Into the guard that meets the coming blow: guard and cut in one. Too soon after the last cut, or out of breath, the
+    // blade still gets there, as the bare guard: a defence is never refused for want of a cut.
+    const answer = defensiveOnly || !answerShift ? null : answerShift(departId, nextGuardId, candidate);
+    if (answer) {
+      const ready = strikeCooldown <= 1e-4 && (!onConsumeStrikeStamina || onConsumeStrikeStamina(answer));
+      if (ready) { candidate = answer; paid = true; }
+      else if (candidate.isStrike) candidate = bareShift();
+    }
     // Enforce mandatory 0.30s inter-attack delay!
     // Exception: intentional Bind-escape Umschlagen (`breaksBind`) from a standard clash (<= 0.31s; excludes 0.44s blocked-thrust penalty)
     // fires responsively without feeling stuck in a sword bind!
@@ -263,7 +273,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
       queuedGuard = nextGuardId;
       return false;
     }
-    if (candidate.isStrike && onConsumeStrikeStamina && !onConsumeStrikeStamina(candidate)) {
+    if (candidate.isStrike && !paid && onConsumeStrikeStamina && !onConsumeStrikeStamina(candidate)) {
       queuedGuard = null;
       return false;
     }
@@ -1061,8 +1071,12 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
       const quickOchsUpgrade = !activeTransition.isStrike && queuedGuard &&
         ((inBind && (queuedGuard === 'ochs_left' || queuedGuard === 'ochs_right')) ||
          ((currentGuard === 'vom_tag' || currentGuard === 'zwerch_hub') && isOppTarget));
-      if (!activeTransition.isStrike && queuedGuard && queuedGuard !== currentGuard && (p >= 0.45 || quickOchsUpgrade)) {
-        beginGuardTransition(queuedGuard, moveRight, moveFwd, inBind);
+      // A cut that answered one blow leaves for the next guard once its edge has passed, as the bare shift would have.
+      const answered = activeTransition.answers && activeTransition.isStrike && p >= activeTransition.activeWindow[1];
+      if (answered && queuedGuard && queuedGuard !== currentGuard) strikeCooldown = Math.max(strikeCooldown, LEVER_CONFIG.strikeCooldownSec);
+      if ((!activeTransition.isStrike && (p >= 0.45 || quickOchsUpgrade) || answered) && queuedGuard && queuedGuard !== currentGuard &&
+        beginGuardTransition(queuedGuard, moveRight, moveFwd, inBind)) {
+        // Under way to the next guard.
       } else if (p >= 1) {
         if (activeTransition.isStrike) {
           strikeCooldown = Math.max(LEVER_CONFIG.strikeCooldownSec, activeTransition.cooldownSec ?? LEVER_CONFIG.strikeCooldownSec);
