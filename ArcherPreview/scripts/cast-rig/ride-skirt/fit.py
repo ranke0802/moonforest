@@ -4,6 +4,7 @@ from scipy.ndimage import map_coordinates as mc
 from cloth import comps
 from cage import lay,net,HB
 import floor
+SLIDE=np.radians(float(os.environ.get('SLIDE',62)))
 F=np.load('fine.npz');Q=F['Q'].astype(float);weld=F['weld'];P=F['P'].astype(float);Nr=F['N'].astype(float)/127;I=F['I'];wsk=np.zeros(len(Q));np.maximum.at(wsk,weld,F['wsk']);W=weld[I];W=W[(W[:,0]!=W[:,1])&(W[:,1]!=W[:,2])&(W[:,0]!=W[:,2])]
 full=comps(W,len(Q));disc=[np.where(full==g)[0] for g in np.unique(full[wsk>0]) if 40<(full==g).sum()<900 and Q[full==g][:,1].max()<.70][0]
 FL=floor.deep[W].any(1)|floor.disc[W].all(1);sv=np.where(wsk>0)[0];act=wsk>0;T=W[act[W].all(1)];c=comps(T,len(Q));ids,cnt=np.unique(c[np.unique(T)],return_counts=True);main=ids[cnt.argmax()];TA=W[act[W].any(1)&~FL]
@@ -11,12 +12,26 @@ FL=floor.deep[W].any(1)|floor.disc[W].all(1);sv=np.where(wsk>0)[0];act=wsk>0;T=W
 def solve(tag):
     S=np.load(f'scene-{tag}.npz');D=np.load(f'out-{tag}.npz');X=D['X']+HB;o,h,n=S['o'],float(S['h']),S['n'];G=[S[k].reshape(n[2],n[1],n[0]) for k in('H','J')]
     away=np.zeros(0,int);x=Q.copy();L=lay(X,Q[sv],net);k=np.clip(wsk[sv]*4,0,1)[:,None];x[sv]=Q[sv]*(1-k)+L*k
-    for g in np.unique(c[sv]):
-        m=sv[c[sv]==g]
-        if g==main or len(m)<3:continue
-        y=Q[m]
-        if np.isin(m,disc).all():continue
-        a,b=y-y.mean(0),x[m]-x[m].mean(0);u,_,vt=np.linalg.svd(a.T@b);d=np.sign(np.linalg.det(u@vt));R=u@np.diag([1,1,d])@vt;x[m]=a@R+x[m].mean(0);
+    # the bag and what hangs on it keep their shape: turned as the cloth under them is, and lifted off it
+    own=[sv[c[sv]==g] for g in np.unique(c[sv]) if g!=main and (c[sv]==g).sum()>=3];own=[m for m in own if not np.isin(m,disc).all()]
+    if own:
+        allm=np.where(np.isin(full,np.unique(full[np.concatenate(own)]))&(full!=full[np.argmax(c==main)]))[0]
+        m=allm;y=Q[m]
+        # slid round to the back of her hip, off the thigh
+        import cage as cg
+        rad=lambda q,ang:np.array([cg.R[int(round(np.clip((cg.TOP-h_)/(cg.TOP-cg.LOW)*(cg.M-1),0,cg.M-1))),int(round(t_/(2*np.pi)*cg.C))%cg.C] for h_,t_ in zip(q[:,1],ang)])
+        ang=np.arctan2(y[:,0]-cg.MID[0],y[:,2]-cg.MID[1]);r=np.hypot(y[:,0]-cg.MID[0],y[:,2]-cg.MID[1])-rad(y,ang)+rad(y,ang+SLIDE);ys=y.copy();ys[:,0]=cg.MID[0]+r*np.sin(ang+SLIDE);ys[:,2]=cg.MID[1]+r*np.cos(ang+SLIDE)
+        l=lay(X,ys,net);a=y-y.mean(0);u,_,vt=np.linalg.svd(a.T@(l-l.mean(0)));d=np.sign(np.linalg.det(u@vt));R=u@np.diag([1,1,d])@vt;top=y[:,1]>np.quantile(y[:,1],.85)
+        z=a@R;z+=(l[top]-z[top]).mean(0);skin=np.where((c==main)&(wsk>.5)&~floor.hidden)[0]
+        from scipy.spatial import cKDTree
+        def gap(P0,V,Nn,pts):
+            _,i=cKDTree(P0).query(pts);return ((pts-P0[i])*Nn[i]).sum(1),Nn[i]
+        n0,n1=normals(Q),normals(x)
+        for it in range(40):
+            g1,nn=gap(x[skin],None,n1[skin],z);g0,_=gap(Q[skin],None,n0[skin],y);short=np.maximum(0,np.maximum(g0,-.004)-g1);k=short.argmax()
+            if short[k]<.002:break
+            z+=nn[k]*short[k]*.5
+        x[m]=z;print(tag,'bag moved out in',it,'steps by',np.linalg.norm(z.mean(0)-l.mean(0)).round(3))
     away=np.where(floor.hidden)[0]
     import drape2_caps as dc;C_=dc.caps(D['legs'])
     def field(p):
@@ -46,7 +61,8 @@ def normals(x):
 def turn(n0,a,b): # n0 turned as a is to b
     v=np.cross(a,b);c_=(a*b).sum(1);k=1/np.maximum(1e-3,1+c_);return n0*c_[:,None]+np.cross(v,n0)+v*((v*n0).sum(1)*k)[:,None]
 if __name__=='__main__':
-    idx=np.where((F['wsk']>0)|np.isin(weld,disc))[0];unit=1/40000;out=bytearray(struct.pack('<IIIfI',0x32435243,len(P),len(idx),unit,int(open('floor.txt').read())));pad=lambda b:b+bytes((-len(b))%4);out+=pad(idx.astype('<u2').tobytes());n0=normals(Q);res={}
+    bagc=np.unique(full[(wsk>0)&(full!=full[np.argmax(c==main)])]);
+    idx=np.where((F['wsk']>0)|np.isin(full[weld],bagc))[0];unit=1/40000;out=bytearray(struct.pack('<IIIfI',0x32435243,len(P),len(idx),unit,int(open('floor.txt').read())));pad=lambda b:b+bytes((-len(b))%4);out+=pad(idx.astype('<u2').tobytes());n0=normals(Q);res={}
     for tag in('solo','duo'):
         x,S=solve(tag);mv=x[weld[idx]]-Q[weld[idx]];n1=normals(x);nn=turn(Nr[idx],n0[weld[idx]],n1[weld[idx]]);bad=~(np.linalg.norm(nn,axis=1)>.2);nn[bad]=n1[weld[idx]][bad];nn[~(np.linalg.norm(nn,axis=1)>.2)]=[0,1,0];nn/=np.linalg.norm(nn,axis=1,keepdims=True)
         print(tag,'farthest move %.2f m'%np.abs(mv).max());out+=pad(np.round(mv/unit).clip(-32767,32767).astype('<i2').tobytes());out+=pad(np.round(nn*127).astype('i1').tobytes());res[tag]=(x,S)

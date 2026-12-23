@@ -1,7 +1,7 @@
 # scene.py TAG: from the game's own bodies to one box round her hips: horse and front rider over all moments, her legs, the skirt.
 import numpy as np,json,subprocess,struct,sys
 from load import load
-tag=sys.argv[1];MOM=['stand']+['walk%d'%i for i in range(8)]+['gallop%d'%i for i in range(10)]
+tag=sys.argv[1];MOM=['stand']+['walk%d'%i for i in range(8)]+['gallop%d'%i for i in range(10)]+['idle%d'%i for i in range(14)]
 def wr(f,a,t):a=np.ascontiguousarray(np.asarray(a),dtype=t).ravel();f.write(struct.pack('i',len(a)));f.write(a.tobytes())
 a=load(tag,'stand')
 def frame(d):
