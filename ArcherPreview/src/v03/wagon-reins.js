@@ -102,7 +102,7 @@ export function createWagonReins({scene,root,nodes,like=null,heightAt=()=>0}){
  function sew(first,count,closed,color){
   for(let i=0;i<count;i++)for(let j=0;j<SIDES;j++)for(let hull=0;hull<2;hull++){const v=((first+i)*SIDES*2+hull*SIDES+j)*4,c=hull?INK:color;colors[v]=c[0];colors[v+1]=c[1];colors[v+2]=c[2];colors[v+3]=1;}
   for(let i=0;i<(closed?count:count-1);i++){const p=(first+i)*SIDES*2,q=(first+(i+1)%count)*SIDES*2;
-   for(let j=0;j<SIDES;j++){const k=(j+1)%SIDES;indices.push(p+j,q+j,p+k,p+k,q+j,q+k);const h=SIDES;indices.push(p+h+j,p+h+k,q+h+j,p+h+k,q+h+k,q+h+j);}}
+   for(let j=0;j<SIDES;j++){const k=(j+1)%SIDES;indices.push(p+j,p+k,q+j,p+k,q+k,q+j);const h=SIDES;indices.push(p+h+j,q+h+j,p+h+k,p+h+k,q+h+j,q+h+k);}}
  }
  for(const one of rigid){
   const {rows,closed=false}=one,count=rows.length;one.first=ring0;
@@ -153,7 +153,8 @@ export function createWagonReins({scene,root,nodes,like=null,heightAt=()=>0}){
     const a0=Math.atan2((x-cx)*behind,y-cy),a1=Math.atan2((gx-cx)*behind,gy-cy),r0=Math.hypot(x-cx,y-cy),r1=Math.hypot(gx-cx,gy-cy),turn=a0+(a1-a0)*down,on=Math.min(1,Math.min(down,1-down)*8),far=Math.max(Math.min(r0+(r1-r0)*down,REINS.body+(1-on)*2+Math.max(0,Math.abs(turn)-1.2)*2),on*REINS.body*(i>2?.95:i?.8:0));
     x=cx+Math.sin(turn)*far*behind;y=cy+Math.cos(turn)*far;z+=(gz-z)*down;if(i>0)y=Math.max(y,ground(x,z)+.012);
    }
-   if(drop<1){const o=(at+FRONT)*3+w;x=held[o]+(x-held[o])*drop;y=held[o+1]+(y-held[o+1])*drop;z=held[o+2]+(z-held[o+2])*drop;}
+   // By the pad they are with it at once, at their ends last.
+   if(drop<1){const o=(at+FRONT)*3+w,k=1-(1-drop)*Math.min(1,i/5);x=held[o]+(x-held[o])*k;y=held[o+1]+(y-held[o+1])*k;z=held[o+2]+(z-held[o+2])*k;}
    put(at+FRONT+i,x,y,z);
   }
  }

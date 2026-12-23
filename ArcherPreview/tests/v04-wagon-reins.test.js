@@ -66,6 +66,9 @@ test('off his hands they fall over the shafts; with the horse down they lie on t
 
 test('one mesh, one paint, and nothing left when it goes',async t=>{
  const s=await stage(t),{scene,before}=s;assert.equal(scene.meshes.length,before.meshes+1);assert.equal(scene.materials.length,before.materials+1);assert.equal(s.reins.mesh.subMeshes.length,1);assert.ok(s.reins.mesh.getTotalIndices()/3<2200);
+ // The leather shows its outside, wound as the horse's own skin is; the ink line about it only its inside (filmed: it was all ink).
+ s.reins.update();const mesh=s.reins.mesh,facing=(one,keep)=>{const p=one.getVerticesData('position'),n=one.getVerticesData('normal'),I=one.getIndices(),v=(a,i)=>new Vector3(a[i*3],a[i*3+1],a[i*3+2]);let out=0,all=0;for(let k=0;k<I.length;k+=3){if(!keep(I[k]))continue;const a=v(p,I[k]);all++;if(Vector3.Dot(Vector3.Cross(v(p,I[k+1]).subtract(a),v(p,I[k+2]).subtract(a)),v(n,I[k]).add(v(n,I[k+1])).add(v(n,I[k+2])))>0)out++;}return out/all;},ink=i=>(i%8)>3;
+ assert.ok(facing(s.skin,()=>true)>.95);assert.ok(facing(mesh,i=>!ink(i))>.95,'leather '+facing(mesh,i=>!ink(i)));assert.ok(facing(mesh,ink)<.05,'ink '+facing(mesh,ink));
  s.reins.dispose();assert.equal(scene.meshes.length,before.meshes);assert.equal(scene.materials.length,before.materials);assert.equal(scene.onBeforeCameraRenderObservable.observers.filter(one=>!one._willBeUnregistered).length,before.watchers);s.reins.update();s.reins.dispose();
 });
 
