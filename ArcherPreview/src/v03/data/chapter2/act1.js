@@ -74,9 +74,10 @@ export const ACT1=Object.freeze({
   {cam:"ej",e:{pose:"kneel",look:"j"}},
   ["요아힘",0,"목책을 비울 수가 없어서. …요아힘입니다. 이렇게 떨리는 목소리로 명령받은 건 처음입니다.","I couldn’t leave the palisade. …I’m Joachim. No one’s ever given me an order in such a shaky voice.","柵を空けられなくて。…ヨアヒムです。こんなに震えた声で命令されたのは初めてです。","木栅离不开人。……我叫约阿希姆。头一回被这么发抖的声音命令。","Tôi không rời hàng rào được. …Tôi là Joachim. Lần đầu tôi nhận lệnh từ một giọng run thế này."],
   ["엘레나",1,"떤 거 아니에요. 뛰어와서 그래요.","I wasn’t shaking. I ran here.","震えてません。走ってきたからです。","我没发抖，是跑过来喘的。","Tôi đâu có run. Tại tôi chạy tới đấy."],
-  {cam:"hands",ribbon:1},
+  // The token of their whole story: seen on his arm, her hands at it, both faces.
+  {cam:"ribbon",ribbon:1,e:{pose:"kneelTie",look:"arm",at:[0,.62,166]}},
   ["",0,"붕대가 모자라서 가방에 매어 두었던 보랏빛 끈을 풀었다. 하나뿐인 끈이었다.","I was out of bandages, so I untied the violet ribbon from my bag. It was the only one I had.","包帯が足りなくて、鞄に結んでいた紫の紐をほどいた。ひとつきりの紐だった。","绷带不够，我解下了系在包上的紫色带子。那是我唯一的一根。","Hết băng, tôi tháo dải lụa tím buộc trên túi. Tôi chỉ có một dải ấy thôi."],
-  {cam:"two"},
+  {cam:"ribbon2",e:{look:"j"}},
   ["엘레나",1,"풀리면 다시 오세요. 제가 묶어 드릴게요.","If it comes loose, come back. I’ll tie it for you.","ほどけたら、また来てください。結び直しますから。","松了就再来找我，我给您系上。","Nếu tuột thì anh quay lại nhé. Tôi buộc lại cho."],
   ["요아힘",0,"…네. 풀리면 오겠습니다.","…Yes. If it comes loose.","…はい。ほどけたら、来ます。","……好。松了我就来。","…Vâng. Nếu tuột thì tôi đến."],
  ],
