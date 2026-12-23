@@ -32,7 +32,7 @@ export class CameraFollow {
   focus(actor,head,enemyPosition=null,radius=Infinity,mounted=false){
     const size=playerDimensions(actor);this.stableFocusHeight=size.stableFocusHeight;
     // The closer the view, the more it looks at the chest instead of the head (user 2026-12-23, an option): from a distance nothing changes.
-    const lower=this.settings.zoomUpperBody?(size.stableFocusHeight-(size.upperBodyHeight??size.stableFocusHeight))*near(radius,UPPER_BODY.from,UPPER_BODY.full):0;
+    const lower=this.settings.zoomUpperBody?(size.stableFocusHeight-(size.upperBodyHeight??size.stableFocusHeight))*near(radius,UPPER_BODY.from,UPPER_BODY.full):0;this.lowered=lower;
     if(this.settings.followMotion){const focus=combatFocus(playerHeadTarget(actor,head),enemyPosition,radius);focus.y-=lower;return focus;}
     this.center.copyFrom(actor.position);this.center.y+=this.stableFocusHeight;
     if(mounted&&head&&radius<8.5){

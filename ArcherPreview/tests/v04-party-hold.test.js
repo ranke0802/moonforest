@@ -39,3 +39,16 @@ test('fingers are soft when nothing is held, and cloth keeps its own turn on a m
  readPose(from);carry.apply(1,{});assert.ok(1-Math.abs(Quaternion.Dot(second.node('cloth_svL').rotationQuaternion,turn))<1e-9);
  const hand=at(second,'LeftHand'),one=at(second,'hand_f1L'),two=at(second,'hand_f2L'),bend=Math.acos(Vector3.Dot(one.subtract(hand).normalize(),two.subtract(one).normalize()));assert.ok(bend>.2&&bend<1.2,'bend '+bend);engine.dispose();
 });
+test('in her saddle a longer or a shorter rider has both feet in the irons and both hands at the reins (2026-12-23)',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;const her=body(scene,false),his=body(scene,true),from=readRig(her.asset),to=readRig(his.asset),carry=createRetarget(from,to);
+ // She sits: thighs out and ahead, shins down, both hands before her.
+ for(const [s,o] of [['Left',1],['Right',-1]]){her.node(s+'UpLeg').rotationQuaternion=Quaternion.RotationYawPitchRoll(0,-.9,.35*o);her.node(s+'Leg').rotationQuaternion=Quaternion.RotationYawPitchRoll(0,1.05,-.1*o);her.node(s+'Arm').rotationQuaternion=Quaternion.RotationYawPitchRoll(0,-.5,0);her.node(s+'ForeArm').rotationQuaternion=Quaternion.RotationYawPitchRoll(0,-1.2,0);}
+ for(const fit of [1.08,.94]){
+  carry.fit=fit;readPose(from);carry.apply(1,{irons:true});
+  const want=name=>at(her,name).subtract(at(her,'Hips')),have=name=>at(his,name).subtract(at(his,'Hips')).scale(fit);
+  for(const s of ['Left','Right']){assert.ok(Vector3.Distance(want(s+'Hand'),have(s+'Hand'))<.004,`${fit} ${s} hand`);const a=want(s+'Foot'),b=have(s+'Foot');
+   // The ankle is as much higher as his boot is, so the soles stand on the same tread.
+   assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.004,`${fit} ${s} foot`);assert.ok(Math.abs(b.y-a.y-.1*(fit-1))<.004,`${fit} ${s} height ${b.y-a.y}`);}
+  carry.apply(1,{});assert.ok(Math.abs(at(his,'LeftFoot').subtract(at(his,'Hips')).scale(fit).y-want('LeftFoot').y)>.02,'without it they hang where the leg ends');
+ }engine.dispose();
+});
