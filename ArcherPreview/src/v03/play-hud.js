@@ -4,6 +4,7 @@ import {reducedMotion} from './accessibility.js';
 import {createInteractButton} from './interact-button.js';
 import {releaseFocusAfterPointer} from './hud-focus.js';
 import {createQuestPager,writeStep} from './quest-pages.js';
+import {createBalloon,toneOf,REACH,TAIL} from './speech-balloon.js';
 // a short banner. Text nodes are written only when their value changes.
 // The focus-line picture: FOCUS_LINES wedges with their points toward the
 // middle, in a fixed pseudo-random order (the same picture every visit).
@@ -128,7 +129,8 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  const ring=make('div','v03-ring');ring.hidden=true;
  // A speech bubble over a speaker in the world (the driver's shouts). One
  // element, reused; the story moves it with the speaker (transform only).
- const bubble=make('div','v03-bubble'),bubbleBody=make('span','v03-bubble-body');bubble.append(bubbleBody);bubble.hidden=true;
+ const bubble=make('div','v03-bubble'),bubbleBox=make('div','v03-bubble-box'),bubbleBody=make('span','v03-bubble-body'),bubbleWho=make('span','v03-bubble-who'),balloon=createBalloon(doc);
+ bubbleBox.append(balloon.element,bubbleBody,bubbleWho);bubble.append(bubbleBox);bubble.hidden=true;
  // Focus lines for the slow-motion beat (2026-11-20, user: light, a little
  // like a comic). One small canvas drawn once here, stretched over the screen:
  // wedges from the edge toward the middle, the middle left clear. Showing it
@@ -147,7 +149,7 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  const releasePrompt=releaseFocusAfterPointer(prompt);
  // Touch: the attack button stands in for the prompt while one can be acted on (interact-button.js).
  const interactButton=createInteractButton({doc,onInteract});
- const last={title:null,objective:null,hint:null,hintHow:null,prompt:null,ring:null,bubble:null,bubbleX:NaN,bubbleY:NaN,bubbleHalf:0,bubbleTall:0};
+ const last={title:null,objective:null,hint:null,hintHow:null,prompt:null,ring:null,bubble:null,bubbleX:NaN,bubbleY:NaN,bubbleHalf:0,bubbleTall:0,bubbleTone:'say'};
  // The guide line in the middle of the screen (2026-11-30, user: what the player must do or why an
  // action failed is a yellow line at the centre, not a notice). It shows the step's lesson (setHint)
  // or, for a few seconds, a passing guide (guide()): a stamina shortfall, the first ride, no room for
@@ -160,6 +162,13 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   hint.hidden=!text;hintWhat.textContent=text??'';hintHow.textContent=text&&how?how:'';hintHow.hidden=!(text&&how);
   // The pop animates `scale` on its own: the line's place (its CSS transform) stays.
   if(text&&fresh&&!reducedMotion())try{hint.animate?.([{opacity:0,scale:.86},{opacity:1,scale:1.06,offset:.6},{opacity:1,scale:1}],{duration:420,easing:'ease-out'});}catch{}
+ }
+ // A line that broke leaves its box at the widest it may be: the balloon closes in on the words.
+ const bubbleWords=doc.createRange?.()??null;
+ function fitBubble(){
+  bubbleBody.style.width='';if(!bubbleWords?.getBoundingClientRect||!view?.getComputedStyle)return;
+  bubbleWords.selectNodeContents(bubbleBody);const words=bubbleWords.getBoundingClientRect().width,style=view.getComputedStyle(bubbleBody),room=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight);
+  if(words>0&&room>=0&&words+room+3<bubbleBody.offsetWidth)bubbleBody.style.width=Math.ceil(words+room+2)+'px';
  }
  // Steps from the bubble's place toward the screen's middle when the HUD covers it (U40).
  const BUBBLE_STEPS=16;
@@ -240,31 +249,36 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   setFocus(on){on=!!on;if(last.focus===on)return;last.focus=on;focus.classList.toggle('is-on',on);},
   // The bubble's line (null hides it). A new line pops in.
   // float: no balloon, the text drifts up over the head (2026-12-08, user: the dozing "z z Z").
-  setBubble(text,{float=false}={}){
-   if(last.bubble===text&&last.bubbleFloat===float)return;last.bubble=text;last.bubbleFloat=float;bubble.classList.toggle('is-float',float);bubble.hidden=!text;bubbleBody.textContent=text??'';
+  // who: the speaker's name on the small plate. tone: 'say'|'shout' (null: read from the line).
+  setBubble(text,{float=false,who=null,tone=null}={}){
+   if(last.bubble===text&&last.bubbleFloat===float)return;last.bubble=text;last.bubbleFloat=float;bubble.classList.toggle('is-float',float);
+   last.bubbleTone=tone??toneOf(text);bubble.classList.toggle('is-shout',!!text&&!float&&last.bubbleTone==='shout');bubbleWho.textContent=float?'':who??'';bubbleWho.hidden=float||!who;bubble.hidden=!text;bubbleBody.textContent=text??'';
    if(!text){last.bubbleX=last.bubbleY=NaN;return;}
    // U40 (2026-11-29): its size, read once per line (not per frame), keeps the whole bubble on screen.
-   last.bubbleHalf=(bubbleBody.offsetWidth||0)/2;last.bubbleTall=bubbleBody.offsetHeight||0;last.bubbleX=last.bubbleY=NaN;
-   if(!reducedMotion())try{bubbleBody.animate?.([{opacity:0,transform:'scale(.8)'},{opacity:1,transform:'scale(1.05)',offset:.6},{opacity:1,transform:'scale(1)'}],{duration:260,easing:'ease-out'});}catch{}
+   fitBubble();last.bubbleHalf=(bubbleBody.offsetWidth||0)/2;last.bubbleTall=bubbleBody.offsetHeight||0;last.bubbleX=last.bubbleY=NaN;
+   // It opens out of its tail (the box's origin, v03.css); a shout shakes once as it lands.
+   if(!reducedMotion())try{bubbleBox.animate?.(last.bubbleTone==='shout'&&!float?[{opacity:0,transform:'scale(.6)'},{opacity:1,transform:'scale(1.12) rotate(-1.6deg)',offset:.4},{transform:'scale(1) rotate(1.2deg)',offset:.62},{transform:'scale(1.03) rotate(-.6deg)',offset:.8},{opacity:1,transform:'none'}]:[{opacity:0,transform:'scale(.72) rotate(-1.5deg)'},{opacity:1,transform:'scale(1.04)',offset:.62},{opacity:1,transform:'none'}],{duration:last.bubbleTone==='shout'?340:240,easing:'ease-out'});}catch{}
   },
   // Where the speaker's head is on screen (CSS pixels), kept inside the view
   // (width, height). Written only when it moved.
   // space: the HUD's measured boxes (v03/hud-occupancy.js), or null. U40 (2026-11-29): the driver's bubble,
   // pinned to the left edge while he was off screen, was cut in half there and lay on the quest panel.
   moveBubble(x,y,width,height,space=null){
-   const half=Math.max(90,last.bubbleHalf+10),lift=last.bubbleTall+9;
+   const half=Math.max(90,last.bubbleHalf+REACH),lift=last.bubbleTall+TAIL+10;
    let px=Math.max(half,Math.min(width-half,x)),py=Math.max(Math.max(64,lift+10),Math.min(height-40,y));
    if(space&&width>0&&height>0&&space.covers){
     // The whole body, not only its middle: slide toward the screen's middle until no corner is on a HUD box.
-    const cx=px/width*2-1,cy=1-(py-9-last.bubbleTall/2)/height*2,hx=(last.bubbleHalf+6)/width*2,hy=(last.bubbleTall/2+6)/height*2;
+    const cx=px/width*2-1,cy=1-(py-TAIL-last.bubbleTall/2)/height*2,hx=(last.bubbleHalf+6)/width*2,hy=(last.bubbleTall/2+6)/height*2;
     for(let i=0;i<=BUBBLE_STEPS;i++){
      const k=1-i/BUBBLE_STEPS,x=cx*k,y=cy*k;
      if(space.covers(x-hx,y+hy)||space.covers(x+hx,y+hy)||space.covers(x-hx,y-hy)||space.covers(x+hx,y-hy)||space.covers(x,y))continue;
-     if(i){px=Math.max(half,Math.min(width-half,(x+1)/2*width));py=Math.max(lift+10,Math.min(height-40,(1-y)/2*height+9+last.bubbleTall/2));}
+     if(i){px=Math.max(half,Math.min(width-half,(x+1)/2*width));py=Math.max(lift+10,Math.min(height-40,(1-y)/2*height+TAIL+last.bubbleTall/2));}
      break;
     }
    }
    px=Math.round(px);py=Math.round(py);
+   // Moved in from the edge or off the HUD, its tail still points to the speaker.
+   if(!last.bubbleFloat)balloon.draw(last.bubbleHalf*2,last.bubbleTall,{tip:Number.isFinite(x)?x-px:0,tone:last.bubbleTone,text:last.bubble??''});
    if(px===last.bubbleX&&py===last.bubbleY)return;last.bubbleX=px;last.bubbleY=py;
    bubble.style.transform=`translate3d(${px}px,${py}px,0)`;
   },
