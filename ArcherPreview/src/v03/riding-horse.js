@@ -298,7 +298,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     try{audio?.play?.('v03_horse_whinny',{volume:.85});audio?.play?.('land',{volume:.75});}catch{/* sound is optional */}
     if(poseObserver)world.scene.onBeforeRenderObservable.remove(poseObserver);
     poseObserver=null;
-    releaseRider(true);
+    leaveCrew();releaseRider(true);
     // The saddle normally follows the moving pelvis each frame. Attach it
     // at its current world pose so it tips onto its side with this horse.
     if(saddle){

@@ -54,7 +54,7 @@ const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}}
 // What the warrior does that a caster has no clip for.
 const BORROWED=/^(dodge|jump|air|land|plunge|fall|hit|stagger|knock|down|dead|death|groggy|grab|captured)/i;
 const SWAP_WAIT=.7,SHADE=.56,KEEP=/oathblade|longsword|scabbard|sword/i;
-const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),ease=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
 
 export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{},played=null}){
  const world=()=>api.world,battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,controller=()=>api.getController?.()??null;
@@ -407,9 +407,9 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(one.t>0&&riding.saddle){
    seat.dt=dt;seat.front.shared=mount.duo&&mount.rear.t>.45;climb.saddle=riding.saddle;climb.seated=made.seated;climb.down=one.down;climb.heading=mount.heading;made.draw(one.t,climb);
    if(one===mount.front){
-    if(mount.iron>0&&one.t>=1){const k=mount.iron;made.lend(k*k*(3-2*k),riding.saddle);}
-    if(one.t>.18)riding.holdReins?.(made.hands[0],made.hands[1]);
-    sword?.saddle(one.t>(one.down?.62:.80));
+    if(mount.iron>0&&one.t>=1)made.lend(ease(0,1,mount.iron),riding.saddle);
+    const grips=made.reins(ease(.16,.30,one.t),riding.saddle);riding.holdReins?.(grips[0],grips[1]);
+    sword?.saddle(ease(.60,.86,one.t),ease(0,1,mount.room));
    }
    return;
   }

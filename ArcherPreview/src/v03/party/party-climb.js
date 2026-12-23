@@ -9,7 +9,7 @@ import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createBonePose} from '../bone-pose.js';
 import {createRiderTransferPose} from '../riding-transfer-pose.js';
 
-const m=name=>'mixamorig:'+name,smooth=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
+const REST=new Vector3(),m=name=>'mixamorig:'+name,smooth=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
 // The whistle: upper arm and forearm [up, front, left], the warrior's own (riding-horse.js) turned to where each one's mouth is.
 export const WHISTLE=Object.freeze({
  elena:Object.freeze([[-.62,.72,-.20],[.86,-.32,.41]]),
@@ -29,11 +29,17 @@ export function createClimber(body,{scene,pillion=null,whistle=WHISTLE.elena}){
  }};
  const transfer=createRiderTransferPose(anchor,{lift,joints,also,pillion});
  const arm=createBonePose(root,[[m('RightArm'),m('RightForeArm'),whistle[0]],[m('RightForeArm'),m('RightHand'),whistle[1]]],{nodes:body.rig.joints.map(joint=>joint.node)});
- const hands=[joints.get(m('LeftHandMiddle1')),joints.get(m('RightHandMiddle1'))];
+ // The reins: in his hands, or laid over the pommel before he has them (0) and when he lets go.
+ const hands=['LeftHandMiddle1','RightHandMiddle1'].map(name=>joints.get(m(name))),grips=['left','right'].map(side=>new TransformNode('party-mount-rein-'+side,scene));
  let seat=null,yaw=0;
- const settle=()=>{seat();base.copyFrom(root.rotationQuaternion);from.copyFrom(root.position);lift.position.setAll(0);lift.rotation.setAll(0);};
+ const settle=()=>{seat();root.markAsDirty();base.copyFrom(root.rotationQuaternion);from.copyFrom(root.position);lift.position.setAll(0);lift.rotation.setAll(0);};
  return {
-  body,hands,get ready(){return transfer.ready;},
+  body,grips,get ready(){return transfer.ready;},
+  // held 0..1; saddle: whose pommel they lie on.
+  reins(held,saddle){
+   for(let i=0;i<2;i++){hands[i].computeWorldMatrix(true);REST.copyFromFloats(i?-.055:.055,.19,.17);Vector3.TransformCoordinatesToRef(REST,saddle.getWorldMatrix(),REST);Vector3.LerpToRef(REST,hands[i].absolutePosition,held,grips[i].position);}
+   return grips;
+  },
   // Over whatever the body does on the ground.
   whistle(weight){if(weight>0)arm.apply(weight);},
   // The pose it stands in right now, at `spot`, facing `heading`: the climb begins there, the way down ends there.
@@ -47,6 +53,6 @@ export function createClimber(body,{scene,pillion=null,whistle=WHISTLE.elena}){
   },
   // The near foot out of the iron and ahead of it, for the one who climbs up behind.
   lend(weight,saddle){transfer.lend(weight,saddle);},
-  dispose(){anchor.dispose();},
+  dispose(){anchor.dispose();for(const grip of grips)grip.dispose();},
  };
 }

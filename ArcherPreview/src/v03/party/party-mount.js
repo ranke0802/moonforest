@@ -8,17 +8,17 @@
 import {CALL_TURNS,along,findHorseDismount,free,planHorseApproach,planHorseCall,planHorseDeparture,walkable} from '../riding-horse-path.js';
 
 export const MOUNT=Object.freeze({
- // Seconds of one climb, one descent (riding-horse.js: the warrior's own).
- up:1.45,down:1.30,
+ // Seconds of one climb, one descent (riding-horse.js: the warrior's own); the second rider's, who has a hand to hold on to.
+ up:1.45,down:1.30,follows:1.35,leads:1.20,
  // The second rider's place on the ground is this far back along the horse from the first one's.
  back:.34,
  // Where the second one waits, from the first one's place: [ahead, away from the horse]. His leg comes round at 1.1 m from the
  // horse's middle; she stands clear of that. The first of them that is free.
  aside:Object.freeze([[-.62,.84],[-.95,.62],[-.30,1.10],[.62,.92],[.98,.66],[-1.35,.30],[0,1.45],[1.35,.30]]),
  // Shares of the first climb at which she walks up to the horse, and at which she may put her foot in the iron.
- near:.70,follow:.93,
+ near:.68,follow:.90,
  // On the way down: how far she has walked before he follows.
- clear:.46,
+ clear:.14,
  walk:1.9,run:4.3,accel:7,turn:8,iron:5.5,radius:.32,
  patience:Object.freeze({hold:1.8,arrive:2.4,step:1.1}),
  // Whoever is farther off than this comes from just behind the one who called.
@@ -31,7 +31,8 @@ const makeRider=()=>({id:null,played:false,x:0,z:0,yaw:0,t:0,down:false,gait:'id
 // openSpot(point): somewhere near it they can stand. onStage(name): call, up, near, follow, seated; down, aside, last; off.
 export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
  const front=makeRider(),rear=makeRider(),people=[front,rear],foot={x:0,y:0,z:0},horse={x:0,z:0};
- let who=null,on=false,duo=false,stage='',heading=0,world=null,held=0,late=0,iron=0,played=front;
+ let who=null,on=false,duo=false,stage='',heading=0,world=null,held=0,late=0,iron=0,room=0,played=front;
+ const toward01=(value,to,step)=>value<to?Math.min(to,value+step):Math.max(to,value-step);
  const go=next=>{stage=next;onStage(next);};
  const floor=p=>world?.terrain?.heightAt?.(p.x,p.z)??0;
  // ---- walking ----
@@ -71,13 +72,15 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
  const behind=(at,yaw)=>{for(const back of [MOUNT.back,MOUNT.back*.5]){const p=along(at,yaw,-back,0);if(standable(at,p))return p;}return {x:at.x,z:at.z};};
  const beside=yaw=>{const saddle=along(foot,yaw,.0,-.94);horse.x=saddle.x;horse.z=saddle.z;};
  function begin(w){
-  const {members,active,ally=null}=who;world=w;on=true;duo=members.length>1&&!!ally;iron=held=late=0;
+  const {members,active,ally=null}=who;world=w;on=true;duo=members.length>1&&!!ally;iron=room=held=late=0;
   const first=duo?'joachim':active;front.id=first;rear.id=duo?members.find(id=>id!==first):null;
   for(const one of people){one.played=one.id===active;one.t=0;one.down=false;one.speed=0;one.walking=false;one.path.length=0;one.gait='idle';one.went=0;one.ready=false;}
   played=front.played?front:rear;
  }
  return {
-  front,rear,get on(){return on;},get duo(){return duo;},get stage(){return stage;},get heading(){return heading;},get iron(){return iron;},get played(){return played;},
+  front,rear,get on(){return on;},get duo(){return duo;},get stage(){return stage;},get heading(){return heading;},
+  // 0..1: his foot is out of the iron for her; his sheath is swung out of her way.
+  get iron(){return iron;},get room(){return room;},get played(){return played;},
   // Joachim has a sword to put away before he whistles; she has not.
   get armed(){return played.id==='joachim';},
   // How far up the one who is played sits (the camera goes with them).
@@ -137,10 +140,10 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
    if(rear.t<=0){
     if(stage==='up'&&front.t>=MOUNT.near){const spot=behind(foot,heading);send(rear,spot.x,spot.z,heading+.35);go('near');}
     walk(rear,dt);
-    if(stage==='near'&&front.t>=MOUNT.follow){late+=dt;if(!rear.walking||late>MOUNT.patience.step){put(rear);rear.t=Math.min(1,dt/MOUNT.up);go('follow');}}
-   }else rear.t=Math.min(1,rear.t+dt/MOUNT.up);
-   const lent=front.t>=1&&(stage==='near'||rear.t>0&&rear.t<.70);iron=Math.max(0,Math.min(1,iron+(lent?1:-1)*dt*MOUNT.iron));
-   return rear.t>=1&&front.t>=1&&iron<=0;
+    if(stage==='near'&&front.t>=MOUNT.follow){late+=dt;if(!rear.walking||late>MOUNT.patience.step){put(rear);rear.t=Math.min(1,dt/MOUNT.follows);go('follow');}}
+   }else rear.t=Math.min(1,rear.t+dt/MOUNT.follows);
+   const there=front.t>=1&&(stage==='near'||rear.t>0);iron=toward01(iron,there&&rear.t<.72?1:0,dt*MOUNT.iron);room=toward01(room,there&&rear.t<.90?1:0,dt*MOUNT.iron);
+   return rear.t>=1&&front.t>=1&&iron<=0&&room<=0;
   },
   // ---- the way down ----
   // {landing, route} or null when there is no room. The horse's own way off passes both.
@@ -154,10 +157,10 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
   },
   // True when both stand.
   down(dt){
-   if(duo&&rear.t>0){rear.t=Math.max(0,rear.t-dt/MOUNT.down);if(rear.t<=0){late=0;send(rear,rear.wait.x,rear.wait.z,toward(rear.wait,foot));go('aside');}}
+   if(duo&&rear.t>0){rear.t=Math.max(0,rear.t-dt/MOUNT.leads);if(rear.t<=0){late=0;send(rear,rear.wait.x,rear.wait.z,toward(rear.wait,foot));go('aside');}}
    else if(duo)walk(rear,dt);
    if(stage==='aside'){late+=dt;if(rear.went>=MOUNT.clear||!rear.walking||late>MOUNT.patience.step)go('last');}
-   const lent=duo&&rear.t>.52&&front.t>=1;iron=Math.max(0,Math.min(1,iron+(lent?1:-1)*dt*MOUNT.iron));
+   iron=toward01(iron,duo&&rear.t>.52?1:0,dt*MOUNT.iron);room=toward01(room,duo&&rear.t>.22?1:0,dt*MOUNT.iron);
    if(stage==='last'&&front.t>0)front.t=Math.max(0,front.t-dt/MOUNT.down);
    return front.t<=0&&(!duo||rear.t<=0);
   },
@@ -167,7 +170,7 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
   // air and nobody stands inside the other.
   end(seated=false){
    if(!on)return;
-   if(!seated&&duo){for(const one of people)put(one);const other=played===front?rear:front;if(flat(played,other)<.75){const spot=rear.wait??along(foot,heading,...MOUNT.aside[0]);other.x=spot.x;other.z=spot.z;}}
+   if(!seated&&duo){const other=played===front?rear:front,d=flat(played,other);if(d<.75){const to=d>.05?toward(played,other):heading,spot=openSpot({x:played.x+Math.sin(to)*.9,z:played.z+Math.cos(to)*.9});other.x=spot.x;other.z=spot.z;}}
    on=false;for(const one of people){one.t=0;one.walking=false;one.path.length=0;}go(seated?'seated':'off');
   },
   foot,

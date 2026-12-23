@@ -47,14 +47,14 @@ function curve(rows,t,out){
 
 // A second rider climbs up behind the first one (0.4, chapter 2: party/party-climb.js): the whole way is shifted back
 // along the horse, {behind, raise} metres, but the near boot uses the same iron, so the hips stay nearer to it (near:
-// how much nearer) until the far leg is over. Saddle-local rows [time, x, y, z] like the tracks above, unshifted.
+// how much nearer) until the far leg is over, and the chest does not bend forward over whoever sits there (fore). Saddle-local rows [time, x, y, z] like the tracks above, unshifted.
 export const PILLION_WAY=Object.freeze({
- near:.17,until:.62,over:.84,
+ near:.13,until:.60,over:.82,fore:-.06,
  LeftFoot:[[.16,.76,-1.26,.0],[.25,.60,-.81,.10],[.36,.462,-.31,.065],[.58,.462,-.31,.065],[.70,.52,-.40,-.06],[.81,.50,-.36,-.16],[.91,.47,-.34,-.22]],
 });
 
 // Metres on the first rider's near foot while the second one uses his iron.
-const LEND=Object.freeze({out:.03,up:.07,ahead:.24});
+const LEND=Object.freeze({out:.0,up:.16,ahead:.38});
 // A two-link solve rotates the original bones. No bone translations, scales
 // or mesh vertices are changed. Targets outside anatomical reach are clamped.
 // lift, joints: another body than the warrior's own (party/party-climb.js): what carries it, and its joints by her names.
@@ -187,7 +187,7 @@ export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffse
    Quaternion.RotationAxisToRef(up,-.74*reach*share,turn);
    turn.multiplyToRef(joint.absoluteRotationQuaternion,worldRot);joint.parent.absoluteRotationQuaternion.conjugateToRef(parentInv);
    parentInv.multiplyToRef(worldRot,joint.rotationQuaternion);joint.markAsDirty();joint.computeWorldMatrix();
-   local.set(-lean,1,.19*press);Vector3.TransformNormalToRef(local,seat,p);p.addInPlace(joint.absolutePosition);rotateTo(joint,bones[b],p);
+   local.set(-lean,1,(pillion?PILLION_WAY.fore:.19)*press);Vector3.TransformNormalToRef(local,seat,p);p.addInPlace(joint.absolutePosition);rotateTo(joint,bones[b],p);
   }
   bones.Neck.computeWorldMatrix();local.set(-.09*press,1,.15*reach);Vector3.TransformNormalToRef(local,seat,p);
   p.addInPlace(bones.Neck.absolutePosition);rotateTo(bones.Neck,bones.Head,p);
