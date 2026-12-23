@@ -87,7 +87,7 @@ const GATES=[put('gatehouse-north','gatehouse',GATE.x,GATE.z,0,'building'),...GA
 const SPIKES=[[6.6,61.4,.2],[10.3,60.2,.42],[-8.9,61.4,-.2],[-12.6,60.2,-.42]].map(([x,z,yaw],i)=>put('spikes-'+(i+1),'spikes',x,z,yaw,'prop'));
 
 // ----- the yards -----
-const DUMMIES=[[10.5,12.4,-EAST],[10.3,14.7,-EAST],[3.75,14.9,EAST]].map(([x,z,yaw],i)=>put('dummy-'+(i+1),'training-dummy',x,z,yaw,'prop'));
+const DUMMIES=[[10.5,11.8,-EAST],[3.95,11.5,EAST],[3.95,15,EAST]].map(([x,z,yaw],i)=>put('dummy-'+(i+1),'training-dummy',x,z,yaw,'prop'));
 const STONES=[[-6.3,-6.9,0],[-6.2,-9,Math.PI],[-3.9,-6.2,EAST],[6.7,16.3,0]].map(([x,z,yaw],i)=>put('stones-'+(i+1),'flagstones',x,z,yaw,'ground-detail',{decorative:true}));
 const bed=(i,x,z,yaw,scale)=>Object.freeze({id:'v04-herbs-'+i,asset:'garden-bed',x,z,yaw,scale,kind:'garden'});
 const fence=(i,x,z,yaw)=>Object.freeze({id:'v04-yard-fence-'+i,asset:'rail-fence',x,z,yaw,scale:1,kind:'fence',length:3.8,colliderFootprint:[3.8,.38]});
@@ -112,7 +112,7 @@ export const bellPlace=Object.freeze({x:7.9,z:46.9,yaw:0,tower:Object.freeze({x:
 // Where the fighters gather before they go out: two files inside the gate, clear of its leaves.
 export const musterPlaces=Object.freeze([[-1.6,51],[1,51],[-1.6,49.2],[1,49.2],[-1.6,47.4],[1,47.4],[-3.4,50.2],[2.9,49.8]].map(([x,z])=>Object.freeze({x,z,yaw:0})));
 // Before the dummies and at the shelter's bench: children training under Baltan (models to come).
-export const traineePlaces=Object.freeze([{x:9.2,z:12.4,yaw:EAST},{x:9,z:14.7,yaw:EAST},{x:5.05,z:14.9,yaw:-EAST},{...worksPoint(TRAINING,.4,2.1)}].map(Object.freeze));
+export const traineePlaces=Object.freeze([{x:9.25,z:11.8,yaw:EAST},{x:5.2,z:15,yaw:-EAST},{x:5.2,z:11.5,yaw:-EAST},{...worksPoint(TRAINING,.4,2.1)}].map(Object.freeze));
 
 // ----- what makes room -----
 const GONE=new Set(['watchtower-27','market-stall-22','v03-herbalist-garden','v03-herbalist-crates','v03-smith-firewood','v03-smith-crates','v03-smith-cart']);
