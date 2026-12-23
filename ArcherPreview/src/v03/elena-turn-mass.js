@@ -58,7 +58,9 @@ vec3 skin(vec3 d){
  float r=reach(d),t=massState.x,size=min(1.,r*1.1);
  // Lumps in the lumps, a slow crawl under the skin, and the heave running over it from the back forward.
  float n=mNoise(d*3.1+vec3(0.,t*.10,0.))-.5,m=mNoise(d*7.3-vec3(t*.16,0.,t*.11))-.5;
- r*=1.+(n*.17+m*.034)*(1.-.55*stretch);
+ // Nodules: small round growths that sit on the large ones, never the same height.
+ float knob=smoothstep(.56,.80,mNoise(d*5.4+11.));
+ r*=1.+(n*.19+m*.036+knob*.085)*(1.-.55*stretch);
  r+=size*massState.z*.10*(.5+.5*sin(d.z*3.2+d.x*1.7+t*6.5));
  vec3 p=massCore.xyz+d*r;
  // It rests on the floor: what would go under it is pressed out sideways; the whole hangs a little.
@@ -102,6 +104,9 @@ void main(){
  col=mix(col,pale,smoothstep(.80,.87,lit)*.85*massLight.y);
  // Old bruises: patches that keep the colour of a day-old blow.
  float patchy=smoothstep(.34,.80,mNoise(q*1.5+3.));col=mix(col,col*vec3(.66,.50,.84),patchy*.62);
+ // Folds: long dark creases where the skin sags over itself.
+ float fold=smoothstep(.88,.985,1.-abs(2.*mNoise(vec3(q.x*1.25,q.y*2.6,q.z*1.25)+31.)-1.));
+ col=mix(col,vec3(.20,.085,.25),fold*.58*(1.-stretch));
  // Drawn tight over what pushes from inside: paler, thin, light behind it.
  col=mix(col,mix(vec3(.46,.30,.54),mix(vec3(.68,.50,.68),vec3(.93,.82,.90),smoothstep(.74,.80,lit)),smoothstep(.50,.56,lit)),stretch*.55);
  // Veins: ridges of noise, thick ones branching into hair. The magic runs through them with the heart.
@@ -116,8 +121,8 @@ void main(){
  col+=vec3(.30,.09,.62)*crease*(.10+.42*massLight.w)*massLight.x;
  col+=vec3(.36,.16,.66)*stretch*(.16+.34*massLight.w)*massLight.x;
  // Wet: a hard moonlit gloss and a cold rim.
- vec3 h=normalize(moon+e);float gloss=pow(max(0.,dot(n,h)),70.);
- col+=vec3(.80,.84,1.)*smoothstep(.42,.60,gloss*(.75+.5*f2))*.46*massLight.y;
+ vec3 h=normalize(moon+e);float gloss=pow(max(0.,dot(normalize(n+bend*.22),h)),84.);
+ col+=vec3(.80,.84,1.)*smoothstep(.46,.62,gloss*(.55+.75*f2))*.40*massLight.y;
  float rim=1.-max(0.,dot(normalize(vNormal),e));
  col+=vec3(.26,.24,.52)*smoothstep(.62,.80,rim)*.42*massLight.y;
  col=mix(col,vec3(.045,.022,.075),smoothstep(.83,.96,rim)*.85);

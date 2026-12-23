@@ -393,14 +393,15 @@ test('0.3 cave & 2P domain preview routes parse safely, auto-play 1P->2P turn + 
     assert.equal(activated[0].phase, 1, 'elena2p preview opens on Phase 1 Saint for the 1P->2P transformation');
     assert.equal(ctrl.cutActive, true);
     assert.ok(ctrl.cameraFocus, 'cutscene exposes scripted cameraFocus');
-    // Advance through lead (0.35s) + gather/blackout/flash (3.46s) -> auto-swaps to Phase 2 Witch
-    for (let i = 0; i < 82; i++) {
+    // The game's own turn (elena-turn-cut.js): the witch is asked for when the flesh has closed over the saint.
+    saint.onTransform = () => { void battle.activateResident(player, { phase: 2 }); };
+    for (let i = 0; i < 140 && activated.length < 2; i++) {
       ctrl.update(0.05);
       await Promise.resolve();
     }
     assert.equal(activated.at(-1).phase, 2, 'preview automatically transforms into Mourning Elena Phase 2');
-    // Advance through 0.55s silhouette beat + 2.2s Domain Expansion + reveal hold -> enters free fight
-    for (let i = 0; i < 72; i++) ctrl.update(0.05);
+    // The crawl, the rise, the prayer, then the domain -> enters free fight
+    for (let i = 0; i < 420 && ctrl.inspect().stage === 'turn'; i++) ctrl.update(0.05);
     assert.equal(ctrl.inspect().stage, 'fight');
     assert.equal(ctrl.cutActive, false, 'control returns automatically when Domain Expansion completes');
     assert.equal(ctrl.inspect().expanded, true);

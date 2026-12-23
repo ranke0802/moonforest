@@ -6,11 +6,11 @@
 import {CAVE_BOSS} from '../witch-cave-layout.js';
 import {CAVE_SPAWN} from '../map-route.js';
 import {caveSafeCameraRadius} from '../witch-cave-camera.js';
-import {ELENA_SIZE,MOURNING_SIZE} from '../elena-spec.js';
+import {ELENA_SIZE} from '../elena-spec.js';
 import {createElenaDomain,DOMAIN_CRACK_SECONDS} from './elena-domain.js';
 import {createCaveDungeon} from './cave-dungeon.js';
-import {createCinemaFrame,createRift} from './elena-cinema.js';
-import {createTurnArms} from './elena-limbs.js';
+import {createCinemaFrame} from './elena-cinema.js';
+import {createElenaFight,ELENA_FIGHT} from './elena-fight.js';
 import {playElenaSfx} from './elena-sfx.js';
 import {reducedMotion} from './accessibility.js';
 import {t} from './i18n.js';
@@ -22,19 +22,10 @@ export const CAVE_PREVIEW_MODES=Object.freeze({
 
 const clamp01=v=>v<0?0:v>1?1:v;
 const ease=v=>{v=clamp01(v);return v*v*(3-2*v);};
-const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
-export const PREVIEW_TURN_TIMING=Object.freeze({
- lead:.35,
- pulse:1.0,
- pulse2:2.1,
- blackout:3.18,
- flash:3.46,
- domainDelay:.55,
- title:1.15,
- revealHold:3.1,
- finishSeconds:3.0,
-});
+// Seconds of the shatter finish. The turn itself is the game's own cut (elena-fight.js, elena-turn-cut.js), run here as it is.
+export const PREVIEW_TURN_TIMING=Object.freeze({finishSeconds:3.0});
+const TURN_STEP=Object.freeze({id:ELENA_FIGHT.step,kind:'elena'});
 
 export function parseCavePreview(search=''){
  try{
@@ -59,10 +50,9 @@ function buildSwitchHref(href,nextPreview){
 export function createCavePreviewController({doc,view,root,battle,combatFeel=null,api,mode}){
  const info=CAVE_PREVIEW_MODES[mode]??CAVE_PREVIEW_MODES.cave;
  let domain=null,dungeon=null,dungeonUnlocked=false,keyHandler=null,clueBtn=null,banner=null,disposed=false;
- let arms=null,rift=null,cinema=null,heldFoe=null;
- let stage='idle'; // 'idle' | 'lead' | 'turn-gather' | 'turn-reveal' | 'fight' | 'finish' | 'done'
- let stageT=0,expanded=false,shattered=false,swapRequested=false,runSerial=0;
- let pulsed=false,pulsed2=false,blackedOut=false,flashed=false,domainFired=false,titled=false,shake=0;
+ let cinema=null,turn=null;
+ let stage='idle'; // 'idle' | 'turn' | 'fight' | 'finish' | 'done'
+ let stageT=0,expanded=false,shattered=false,runSerial=0,shake=0;
  let savedCam=null,savedFov=null,finishFromAlpha=0,finishBaseBeta=1.24,finishBaseRadius=8.2;
  const focus={x:CAVE_BOSS.x,y:CAVE_BOSS.height+1.6,z:CAVE_BOSS.z,snap:false};
  const viewFocus={x:CAVE_BOSS.x,y:CAVE_BOSS.height+1.6,z:CAVE_BOSS.z,snap:false};
@@ -72,27 +62,6 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   if(!el)return;
   if(on)el.dataset.v03Cinema='';
   else delete el.dataset.v03Cinema;
- }
-
- function releaseHold(){
-  if(heldFoe?.storyHold)heldFoe.storyHold=null;
-  heldFoe=null;
- }
-
- function holdFoe(foe){
-  if(!foe||heldFoe===foe)return;
-  releaseHold();
-  heldFoe=foe;
-  let clock=0;
-  const motion={clipTime:0,actionId:'preview-turn',loop:true};
-  foe.storyHold=dt=>{
-   clock+=dt;
-   const clip=foe.brain?.idle??'idle';
-   const dur=Math.max(.1,foe.animator?.durations?.[clip]??foe.brain?.durations?.[clip]??4);
-   motion.clipTime=clock%dur;
-   foe.animator?.transition?.(clip,motion);
-   foe.animator?.update?.(dt);
-  };
  }
 
  function activeElena(phase=null){
@@ -138,9 +107,6 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
  }
 
  function endCut({restoreBehind=false}={}){
-  releaseHold();
-  arms?.hide?.();
-  rift?.hide?.();
   cinema?.bars?.(false);
   setCinemaAttr(false);
   const camera=api.world?.camera;
@@ -165,13 +131,7 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
  }
 
  function ensureElenaVisuals(){
-  const scene=api.world?.scene;
-  const hasRealScene=!!scene&&!scene.isDisposed&&typeof scene.getClassName==='function';
   if(!cinema&&doc?.createElement)cinema=createCinemaFrame(doc);
-  if(hasRealScene){
-   if(!arms)arms=createTurnArms(scene);
-   if(!rift)rift=createRift(scene);
-  }
   const ios=doc?.documentElement?.dataset?.v03Ios==='1';
   if(!domain){
    domain=createElenaDomain(api.world,{ios,touch:!!api.world?.touchDevice,doc,onEvent:kind=>{
@@ -191,11 +151,22 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
  }
 
  function disposeElenaVisuals(){
-  releaseHold();
-  arms?.dispose?.();arms=null;
-  rift?.dispose?.();rift=null;
+  endTurn();
   cinema?.dispose?.();cinema=null;
   domain?.dispose?.();domain=null;
+ }
+ // The turn as the game plays it: the fight of M08 with nothing after it (no Vivian, no lines).
+ function beginTurn(){
+  endTurn();
+  const heightAt=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??CAVE_BOSS.height;
+  turn=createElenaFight({api:Object.create(api,{battle:{value:battle}}),doc,line:()=>'',say:()=>{},t,ground:heightAt,introduced:()=>true,
+   makeVivian:()=>({root:null,place(){},dispose(){},settled:Promise.resolve(true)})});
+  return turn.prepare(ELENA_FIGHT.map);
+ }
+ function endTurn(){
+  // Its domain may have become this preview's own (update, stage 'turn'): it goes with the turn's pieces.
+  if(turn&&domain&&turn.parts().fx?.domain===domain)domain=null;
+  turn?.dispose();turn=null;
  }
 
  function syncViewFocus(clock){
@@ -240,6 +211,7 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   const serial=++runSerial;
   mountBanner();
   bindKeys();
+  endTurn();
   endCut({restoreBehind:false});
   const bx=CAVE_BOSS.x,bz=CAVE_BOSS.z;
   const px=bx,pz=bz+7.2;
@@ -365,9 +337,7 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
     return;
    }
    if(mode==='elena2p'&&ev.code==='Escape'&&!ev.repeat){
-    if(stage==='lead'||stage==='turn-gather'||stage==='turn-reveal'){
-     ev.preventDefault();ev.stopPropagation();void jumpToPhase2Fight();
-    }else if(stage==='finish'){
+    if(stage==='finish'){
      ev.preventDefault();ev.stopPropagation();
      domain?.reset?.();endCut({restoreBehind:true});stage='done';
     }
@@ -395,25 +365,21 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
    }
    if(disposed)return false;
    if(serial!==runSerial)return true;
-   ensureElenaVisuals();
+   endTurn();ensureElenaVisuals();
    domain?.reset?.();
    const eng=api.world?.scene?.getEngine?.();
    const hasWebGL=!!eng?._gl&&eng?.constructor?.name!=='NullEngine';
-   await Promise.all([
-    Promise.resolve(preload).catch(()=>false),
-    domain?.prepare?.(),
-    ...(hasWebGL?[arms?.prepare?.(),rift?.prepare?.()]:[]),
-   ]);
+   const ready=beginTurn();
+   await Promise.all([Promise.resolve(preload).catch(()=>false),domain?.prepare?.(),...(hasWebGL?[ready]:[])]);
    if(disposed)return false;
    if(serial!==runSerial)return true;
-   arms?.feed?.(battle?.mourningModels);
    const saint=activeElena(1)??activeElena();
    if(saint){
     if(saint.actor?.rotation)saint.actor.rotation.y=Math.atan2(px-bx,pz-bz);
-    holdFoe(saint);
+    // Her last blow has just landed: the cut begins with the next frame.
+    saint.brain.hp=0;if(saint.risesAgain===undefined)saint.risesAgain=true;
    }
-   stage='lead';stageT=0;expanded=false;shattered=false;swapRequested=false;
-   pulsed=false;pulsed2=false;blackedOut=false;flashed=false;domainFired=false;titled=false;shake=0;
+   stage='turn';stageT=0;expanded=false;shattered=false;shake=0;
    beginCut();
    const p=saint?.actor?.position??{x:bx,y:CAVE_BOSS.height,z:bz};
    setFocus(0,p.x,(p.y??CAVE_BOSS.height)+ELENA_SIZE.bodyHeight*.68,p.z,true);
@@ -469,122 +435,15 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   const T=PREVIEW_TURN_TIMING;
   const saint=activeElena(1),witch=activeElena(2);
 
-  if(stage==='lead'){
+  if(stage==='turn'){
    stageT+=step;
-   if(saint)holdFoe(saint);
-   const p=saint?.actor?.position??{x:CAVE_BOSS.x,y:CAVE_BOSS.height,z:CAVE_BOSS.z};
-   setFocus(step,p.x,(p.y??CAVE_BOSS.height)+1.15,p.z,false,6);
-   syncViewFocus(stageT);
-   if(stageT>=T.lead){stage='turn-gather';stageT=0;}
-   domain.update(step,{player,boss:saint});
-   return;
-  }
-
-  if(stage==='turn-gather'){
-   stageT+=step;
-   arms?.feed?.(battle?.mourningModels);
-   if(battle?.combat)battle.combat.invulnerable=Math.max(battle.combat.invulnerable??0,.5);
-   const p=saint?.actor?.position??{x:CAVE_BOSS.x,y:CAVE_BOSS.height,z:CAVE_BOSS.z};
-   const yaw=saint?.actor?.rotation?.y??0;
-   const grow=clamp01((stageT-.3)/2.7),eg=ease(grow);
-   const surge=ease(clamp01((stageT-3.0)/Math.max(.18,T.flash-3.0)));
-   arms?.update?.(p.x,p.y??CAVE_BOSS.height,p.z,.95+.55*eg,grow,stageT,yaw);
-   rift?.setPillar?.(p.x,p.y??CAVE_BOSS.height,p.z,Math.min(1,ease(stageT/.85)*.55+eg*.45+surge*.3),{
-    height:2.4+eg*2.2+surge*1.6,radius:1.0+eg*.75+surge*.4,glow:1.15+.75*surge,time:stageT,crimson:true,seal:true,
-   });
-   if(camera){
-    const rawRad=stageT<1.0?(5.6-1.4*ease(stageT)):(4.2+1.8*eg+.7*surge);
-    const targetBeta=1.42-.14*eg-.04*surge;
-    const k=1-Math.exp(-2.4*step);
-    if(Number.isFinite(camera.alpha))camera.alpha+=.24*step;
-    if(Number.isFinite(camera.beta))camera.beta+=(targetBeta-camera.beta)*k;
-    const targetRad=safePreviewRadius(camera.alpha,camera.beta,rawRad);
-    if(Number.isFinite(camera.radius))camera.radius+=(targetRad-camera.radius)*k;
-   }
-   setFocus(step,p.x,(p.y??CAVE_BOSS.height)+1.15+.3*eg,p.z,false,5);
-   shake=Math.max(shake,.022+.095*ease(stageT/T.flash));
-   if(!pulsed&&stageT>=T.pulse){pulsed=true;cinema?.flash?.('#6a0716',.36,640);playElenaSfx(api.playSound,'turnGather',{position:p});}
-   if(!pulsed2&&stageT>=T.pulse2){pulsed2=true;cinema?.flash?.('#8f0a28',.46,660);shake=Math.max(shake,.13);playElenaSfx(api.playSound,'turnPulse',{position:p});}
-   if(!blackedOut&&stageT>=T.blackout){blackedOut=true;cinema?.flash?.('#07020e',.95,340);shake=Math.max(shake,.17);}
-   if(!flashed&&stageT>=T.flash){
-    flashed=true;
-    cinema?.flash?.('#ffffff',.88,520);
-    shake=.26;
-    playElenaSfx(api.playSound,'turnReveal',{position:p});
-   }
-   if(flashed&&!swapRequested){
-    swapRequested=true;
-    const serial=runSerial;
-    const bx=p.x,bz=p.z;
-    void Promise.resolve(battle?.activateResident?.(player,{reset:true,phase:2,home:{x:bx,z:bz}})).then(()=>{
-     if(disposed||serial!==runSerial)return;
-     const nextWitch=activeElena(2);
-     if(nextWitch?.actor?.rotation&&player?.position){
-      nextWitch.actor.rotation.y=Math.atan2(player.position.x-nextWitch.actor.position.x,player.position.z-nextWitch.actor.position.z);
-     }
-    }).catch(()=>{});
-   }
-   if(flashed&&witch){
-    stage='turn-reveal';stageT=0;domainFired=false;titled=false;
-    holdFoe(witch);
-    const wp=witch.actor.position;
-    setFocus(0,wp.x,(wp.y??CAVE_BOSS.height)+MOURNING_SIZE.bodyHeight*.52,wp.z,true);
-    if(camera&&Number.isFinite(witch.actor?.rotation?.y)){
-     camera.alpha=Math.PI/2-witch.actor.rotation.y;
-     camera.beta=1.54;
-     camera.radius=7.8;
-    }
-   }
-   syncViewFocus(stageT);
-   domain.update(step,{player,boss:witch??saint});
-   return;
-  }
-
-  if(stage==='turn-reveal'){
-   stageT+=step;
-   if(battle?.combat)battle.combat.invulnerable=Math.max(battle.combat.invulnerable??0,.5);
-   const boss=witch??activeElena();
-   if(boss)holdFoe(boss);
-   const p=boss?.actor?.position??{x:CAVE_BOSS.x,y:CAVE_BOSS.height,z:CAVE_BOSS.z};
-   const yaw=boss?.actor?.rotation?.y??0;
-   const baseY=p.y??CAVE_BOSS.height;
-   // 0.55 s silent silhouette beat before Mirror of Sorrow explodes outward.
-   if(!domainFired&&stageT>=T.domainDelay){
-    domainFired=true;expanded=true;
-    domain.expand(p);
-    playElenaSfx(api.playSound,'domainOpen',{position:p});
-    shake=Math.max(shake,.15);
-   }
-   if(!titled&&stageT>=T.title){
-    titled=true;
-    cinema?.title?.(t('cine.witch'),t('cine.elena'));
-   }
-   arms?.update?.(p.x,baseY,p.z,1.45,clamp01(1-stageT/1.85),stageT+4,yaw);
-   rift?.setPillar?.(p.x,baseY,p.z,clamp01(1-stageT/1.4)*.88,{
-    height:5.2,radius:2.1+ease(stageT/1.2)*.9,glow:1.4,time:stageT+4,crimson:true,seal:true,
-   });
-   setFocus(step,p.x,baseY+MOURNING_SIZE.bodyHeight*.52,p.z,false,5);
-   if(camera){
-    const e=ease(stageT/T.revealHold);
-    const goalAlpha=Math.PI/2-yaw;
-    const goalBeta=1.54-.14*e;
-    const rawRad=7.8+2.4*e;
-    const k=1-Math.exp(-3.6*step);
-    if(Number.isFinite(camera.alpha))camera.alpha+=wrap(goalAlpha-camera.alpha)*k;
-    if(Number.isFinite(camera.beta))camera.beta+=(goalBeta-camera.beta)*k;
-    const goalRad=safePreviewRadius(camera.alpha,camera.beta,rawRad);
-    if(Number.isFinite(camera.radius))camera.radius+=(goalRad-camera.radius)*k;
-    // Brief breath-in FOV compression right before domain burst, then open slightly as the sky reveals.
-    if(savedFov!==null&&Number.isFinite(camera.fov)&&!reducedMotion()){
-     const breath=stageT<T.domainDelay?1-.055*ease(stageT/T.domainDelay):1-.055*(1-ease((stageT-T.domainDelay)/.55));
-     camera.fov=savedFov*breath;
-    }
-   }
-   syncViewFocus(stageT+4);
-   domain.update(step,{player,boss});
-   if(stageT>=T.revealHold&&(domain.mode==='active'||!domain.active)){
-    endCut({restoreBehind:true});
-    stage='fight';stageT=0;
+   const was=turn?.cutActive===true;
+   turn?.update(step,{mapId:currentMap,step:TURN_STEP,player});
+   if(was&&!turn.cutActive){
+    // The fight goes on in the domain the turn opened.
+    const opened=turn.parts().fx?.domain;if(opened&&opened!==domain){domain?.dispose?.();domain=opened;}
+    if(!domain.active)domain.activateImmediate?.(witch?.actor?.position??null,1,{player,boss:witch});
+    expanded=true;endCut({restoreBehind:true});stage='fight';stageT=0;
    }
    return;
   }
@@ -639,7 +498,7 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   banner?.remove?.();banner=null;
  }
 
- const cutActive=()=>stage==='lead'||stage==='turn-gather'||stage==='turn-reveal'||stage==='finish';
+ const cutActive=()=>stage==='turn'||stage==='finish';
 
  return {
   mode,
@@ -647,7 +506,7 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   update,
   dispose,
   get cutActive(){return cutActive();},
-  get cameraFocus(){return cutActive()?viewFocus:null;},
+  get cameraFocus(){return stage==='turn'?turn?.cameraFocus??viewFocus:cutActive()?viewFocus:null;},
   triggerDomainShockwave(pos=null,options=undefined){domain?.triggerShockwave?.(pos,options);},
   jumpToPhase2Fight,
   triggerFinishPreview,

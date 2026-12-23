@@ -53,7 +53,7 @@ export const turnSeconds=(short=false,cut=TURN_CUT)=>short?cut.short[cut.short.l
 const S=(from,at,a,b,r,fov,sway=0,to=null)=>Object.freeze({from,at,to,a,b,r,fov,sway});
 export const TURN_SHOTS=Object.freeze({
  FACE:   S(0,   'back',[.80,.56],[1.44,1.42],[1.85,1.55],[.58,.54],.004),
- SHADOW: S(1.78,[0,.42,-.20],[2.62,2.78],[.60,.52],[5.4,4.9],[.74,.74],.004),
+ SHADOW: S(1.78,[0,.42,-.20],[2.62,2.82],[.62,.52],[4.9,4.3],[.74,.74],.004),
  BACK:   S(2.86,'back',[2.02,1.80],[1.33,1.37],[2.6,2.45],[.62,.62],.012),
  SWALLOW:S(4.5, [0,.66,0],[-.52,-.30],[1.52,1.54],[3.7,6.0],[.72,.72],.02,[0,1.12,0]),
  SKIN:   S(6.18,'exit0',[-.16,-.34],[1.40,1.45],[3.5,3.0],[.62,.62],.012),
@@ -157,12 +157,12 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
   // Each limb that finds the floor heaves her up a little; she sags back.
   for(let i=0;i<4;i++){const u=b-L[i].land;if(u>0)lift+=.13*push(u/.5)*(1-.55*ease((u-.5)/.7));}
   const up=.30*ease(span(b,11.05,11.75))+.70*ease(span(b,11.95,13.35)),shudder=.012*Math.sin(t*23)*Math.exp(-Math.max(0,b-11.05)*2.2)*(b>11.05?1:0);
-  B.scale=scale(b);B.torso=torso(b);B.strands=b<9.2?.06:b<10.86?.16:mix(.28,1,ease(span(b,11.6,13.2)));B.y=mix(-1.20+lift*.6,0,up)+shudder;B.z=mix(.02,0,up);B.x=.05*Math.sin(t*1.3)*(1-up);
+  B.scale=scale(b);B.torso=torso(b);B.strands=b<9.2?.06:b<10.86?.16:mix(.18,1,ease(span(b,12.25,13.5)));B.y=mix(-1.20+lift*.6,0,up)+shudder;B.z=mix(.02,0,up);B.x=.05*Math.sin(t*1.3)*(1-up);
   B.pitch=mix(.30,0,ease(span(b,11.6,13.0)));B.roll=(1-up)*(.07*Math.sin(b*2.6)+.05*Math.sin(b*5.3+1));B.turn=0;
   // The back straightens from below: spine, chest, neck; the head stays bowed until the prayer.
   const j=(from,to)=>{const u=span(b,from,to);return 1-(.86*push(u*.9)+.14*ease(u));};
   const spine=b<11.9?1:j(11.9,12.75),chest=b<12.25?1:j(12.25,13.1),neck=b<12.75?1:j(12.75,13.5),lifted=ease(span(b,14.35,15.15));
-  W.spine=.88*spine;W.chest=.72*chest;W.neck=mix(.50*neck+.22,0,lifted);W.head=mix(.42*neck+.26,-.20*(1-ease(span(b,cut.end+.4,cut.end+1.6))),lifted);
+  W.spine=.80*spine;W.chest=.62*chest;W.neck=mix(.40*neck+.22,0,lifted);W.head=mix(.34*neck+.26,-.20*(1-ease(span(b,cut.end+.4,cut.end+1.6))),lifted);
   W.side=.14*(1-lifted)*Math.sin(b*1.9);W.hang=clamp(.92*Math.max(spine,chest)+.25*neck);
   rig.halo=b<13.7?.001:push(span(b,13.7,14.9));
   rig.arms.open=0;
@@ -170,7 +170,7 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
  function floorAndAir(b,t,dt,pulse){
   veil.show(b<cut.end+1.2);if(!veil.shown)return;const gone=1-ease(span(b,cut.end-.1,cut.end+.9));
   veil.time(t,dt);
-  veil.floor[0]=(1-.75*ease(span(b,4.4,6)))*gone+.65*ease(span(b,12.4,14))*gone;
+  veil.floor[0]=(1-.75*ease(span(b,4.4,6)))*gone+.95*ease(span(b,12.4,14))*gone;
   veil.floor[1]=ease(span(b,1.45,2.7))*(1-ease(span(b,3.3,4.6)));
   veil.floor[2]=ease(span(b,3.0,5.2))*(1-.35*ease(span(b,12.8,14.4)))*gone;veil.floor[3]=mix(.9,3.3,ease(span(b,3.0,5.9)));
   veil.air[0]=(.55*ease(span(b,.8,2.6))+.45*ease(span(b,3.5,6))-.86*ease(span(b,12.2,13.4)))*gone*(1+.25*pulse);veil.air[1]=mix(1.5,3.6,ease(span(b,3.5,6)));veil.air[2]=mix(.42,1.85,ease(span(b,3.4,5.8)));
