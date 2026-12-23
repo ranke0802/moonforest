@@ -148,7 +148,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{if(next===2)save.journey.setItem(elenaPhaseKey,'2');else save.journey.removeItem(elenaPhaseKey);}catch{/* kept in memory */}
  }
  // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
- const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,onLine:(index,said)=>{elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
+ const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,onLine:(index,said)=>{gather?.line(index);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
  // Warm the art cache through dialogue.warm() so decodedArts stays populated before the first line.
  void dialogue.warm?.([portraitFor('나'),...(content.NPCS??[]).map(npc=>portraitFor(npc.name))]);
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
@@ -2163,7 +2163,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   get sceneActive(){return scene.active;},
   // True while a new game's opening scene has not been able to start yet.
   get scenePending(){return scene.pending;},
-  get cameraFocus(){return scene.active?scene.cameraFocus:told?.stage?.cameraFocus??elenaFight.cameraFocus;},
+  get cameraFocus(){return scene.active?scene.cameraFocus:gather.cameraFocus??told?.stage?.cameraFocus??elenaFight.cameraFocus;},
   // boot.js: {stage, party, use(npc), busy} of a chapter played by two (party/chapter-stage.js); its steps' own events.
   attach(hands){told=hands;},
   chapterEvent(event){return started&&!disposed?emit(event):null;},
@@ -2175,7 +2175,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // Not in chapter two either (no M08 there): its replayed fight summons her itself (stageFight).
   elenaResidentWanted:()=>elenaFight.residentWanted(!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest)),
   resetCombatTransient(){told?.party?.revive?.();slow.left=0;restoreSlowZoom();elenaFight.resetCombat?.();},
-  get cutActive(){return elenaFight.cutActive||told?.stage?.active===true;},
+  get cutActive(){return elenaFight.cutActive||gather.shotUp||told?.stage?.active===true;},
   get endingActive(){return elenaFight.endingActive;},
   // The warrior lies in the wagon bed during the opening: main.js keeps him off the ground snap.
   get holdsPlayer(){return scene.active&&scene.sleeping===true;},
@@ -2342,7 +2342,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // Elena's turn plays as a short cut: captions and lines only, nothing else moves on.
    elenaInput.mapId=mapId;elenaInput.step=log.step();elenaInput.player=api.getPlayer?.()??null;
    elenaFight.update(dt,elenaInput);elenaInput.step=null;elenaInput.player=null;
-   cinema(elenaFight.cutActive||told?.stage?.active===true);
+   cinema(elenaFight.cutActive||gather.shotUp||told?.stage?.active===true);
    if(elenaFight.cutActive){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}
