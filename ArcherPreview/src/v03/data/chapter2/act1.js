@@ -113,7 +113,7 @@ export const ACT1=Object.freeze({
   ["요아힘",0,"종이에 베였습니다.","I cut myself on paper.","紙で切りました。","被纸划伤了。","Tôi bị giấy cứa."],
   ["엘레나",1,"목책에 종이가 있어요?","There’s paper on the palisade?","柵に紙があるんですか？","木栅上还有纸？","Trên hàng rào có giấy sao?"],
   ["요아힘",0,"…근무표요.","…The duty roster.","…当番表です。","……值班表。","…Bảng phân ca ạ."],
-  {fade:1,hour:18.2,cam:"two"},
+  {fade:1,hour:18.2,cam:"two",j:{pose:"stand"},e:{look:"j"}},
   ["",0,"열흘째.","The tenth day.","十日目。","第十天。","Ngày thứ mười."],
   ["엘레나",1,"오늘은 어디예요?","Where is it today?","今日はどこですか？","今天又是哪儿？","Hôm nay là chỗ nào đây?"],
   ["요아힘",0,"오늘은 안 다쳤습니다.","I’m not hurt today.","今日は怪我してません。","今天没受伤。","Hôm nay tôi không bị thương."],
