@@ -4,6 +4,7 @@
 //    eye is not open: a blink is a fifth of a second every four seconds, the rest of the time it costs nothing.
 //  - Breath: chest and shoulders, a few millimetres; quicker and deeper after a run, calm again after a while.
 //  - A look aside when nobody has asked for one. Whoever poses the body (a scene, the warrior's own pose) turns that off.
+//  - Small things they do while they wait (idle-gestures.js), only when whoever poses the body says that they stand still.
 // Breath and look are put on the pose of this frame; a pose that is held still is not turned twice.
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
@@ -12,6 +13,7 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {applyCharacterSurfaceStyle} from '../character-style.js';
 import {NpcToonBands} from '../npc-look.js';
+import {createGestures} from './idle-gestures.js';
 import sheets from './data/eyelids.json' with {type:'json'};
 
 // Seconds and metres; angles in radians. wait: between two blinks, spread added at random; twice: how often a second one follows at once.
@@ -43,19 +45,20 @@ export function createLids({scene,nodes,skin,id,url}){
  mesh.material=paint;applyCharacterSurfaceStyle({meshes:[mesh]},'npc');new NpcToonBands(paint);
  mesh.metadata={...mesh.metadata,characterStyleGroup:'npc',npcLook:skin?.metadata?.npcLook,npcCharacterStyle:skin?.metadata?.npcCharacterStyle};
  mesh.isVisible=false;let stage=-1;
- return {mesh,paint,get stage(){return stage;},
+ return {id,mesh,paint,get stage(){return stage;},
   show(shut){const next=lidStage(shut,sheet.frames);if(next===stage)return;stage=next;mesh.isVisible=stage>=0;if(stage>=0)texture.uOffset=stage/sheet.frames;},
   ready:()=>paint.forceCompilationAsync(mesh),
   dispose(){mesh.dispose(false,false);texture.dispose();paint.dispose();}};
 }
 
 const spot=new Vector3(),side=new Vector3(),up=new Vector3(),ahead=new Vector3(),FORWARD=new Vector3(0,0,1),inverse=new Quaternion(),turn=new Quaternion(),mix=new Quaternion();
-export function createLiving({scene,nodes,root,lids=null,random=Math.random}){
+// id: whose own gestures (idle-gestures.js); the lids know it.
+export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math.random}){
  const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node])),line=[];
  const joint=name=>{const node=named.get(name);if(!node)return null;node.rotationQuaternion??=node.rotation.toQuaternion();return {node,base:new Quaternion(),wrote:new Quaternion(),set:false};};
  const chest=joint('Spine2'),neck=joint('Neck'),head=joint('Head'),left=joint('LeftShoulder'),right=joint('RightShoulder'),worn=[chest,left,right,neck,head].filter(Boolean);
  for(let node=head?.node;node?.computeWorldMatrix;node=node.parent)line.unshift(node);
- let clock=random()*6.28,wind=0,blinkAt=1+random()*3,blinking=-1,more=0,held=0,wanted=0,glance=null,rest=2+random()*GLANCE.wait,yaw=0,pitch=0,free=true,breathing=1,seen=false;const last=new Vector3();
+ let clock=random()*6.28,wind=0,blinkAt=1+random()*3,blinking=-1,more=0,held=0,wanted=0,glance=null,rest=2+random()*GLANCE.wait,yaw=0,pitch=0,free=true,still=false,carried=false,breathing=1,seen=false;const last=new Vector3(),gestures=createGestures({nodes,root,id,random});
  const undo=o=>{if(o.set&&o.node.rotationQuaternion.equals(o.wrote))o.node.rotationQuaternion.copyFrom(o.base);o.set=false;};
  // turned about an axis of the world, on top of the pose
  function lean(o,axis,angle){
@@ -66,42 +69,49 @@ export function createLiving({scene,nodes,root,lids=null,random=Math.random}){
  const blink=()=>{if(blinking<0)blinking=0;};
  function eyes(seconds){
   held+=(wanted-held)*(1-Math.exp(-seconds/BLINK.settle*2.2));if(Math.abs(wanted-held)<.01)held=wanted;
-  let shut=held;
+  let shut=Math.max(held,gestures?.lids??0);
   if(blinking>=0){blinking+=seconds;shut=Math.max(shut,lidAt(blinking));if(blinking>=BLINK.close+BLINK.shut+BLINK.open){blinking=-1;if(more>0){more--;blinkAt=BLINK.again;}else{blinkAt=BLINK.wait+random()*BLINK.spread;more=random()<BLINK.twice?1:0;}}}
   else if((blinkAt-=seconds)<=0&&wanted<.9)blink();
   lids?.show(shut);
  }
  function look(seconds,pace){
-  if(!free||held>.5||pace>.4){glance=null;rest=Math.max(rest,1.5);}
+  if(!free||held>.5||pace>.4||gestures?.busy){glance=null;rest=Math.max(rest,1.5);}
   else if(glance){if((glance.left-=seconds)<=0){glance=null;rest=GLANCE.wait+random()*GLANCE.spread;if(random()<GLANCE.blink)blink();}}
   else if((rest-=seconds)<=0){glance={yaw:(random()<.5?-1:1)*GLANCE.yaw*(.45+.55*random()),pitch:GLANCE.pitch*(random()*1.6-.6),left:GLANCE.hold+random()*GLANCE.holdSpread};if(random()<GLANCE.blink)blink();}
   const k=1-Math.exp(-seconds*GLANCE.ease);yaw+=((glance?.yaw??0)-yaw)*k;pitch+=((glance?.pitch??0)-pitch)*k;if(!glance&&Math.abs(yaw)<2e-4&&Math.abs(pitch)<2e-4)yaw=pitch=0;
  }
  function update(seconds){
-  for(const o of worn)undo(o);
-  if(!(seconds>0)||!root.isEnabled())return;seconds=Math.min(seconds,.1);
+  // A pose on its way from another one has the last frame's life in it: that stays there, and is not put on it once more.
+  if(carried){for(const o of worn)o.set=false;gestures?.forget();}else{for(const o of worn)undo(o);gestures?.undo();}
+  // (a frame that took no time is a frame all the same: what they were doing is still to be seen in it)
+  if(!root.isEnabled()){gestures?.update(0,false,true);return;}seconds=Math.min(Math.max(seconds||0,1e-4),.1);
   const at=root.getAbsolutePosition(),eye=scene.activeCamera?.globalPosition,far=eye?Vector3.Distance(eye,at):0,pace=seen?Vector3.Distance(last,at)/seconds:0;last.copyFrom(at);seen=true;
   // out of breath after running, not after being put somewhere else
   if(pace<20)wind+=(pace>BREATH.run?(1-wind)*(1-Math.exp(-seconds/BREATH.rise)):-wind*(1-Math.exp(-seconds/BREATH.fall)));
+  if(carried){yaw=pitch=0;glance=null;}
+  gestures?.update(seconds,still&&far<BREATH.near&&pace<.05&&held<.5,carried);carried=false;
   if(far<BLINK.near)eyes(seconds);else lids?.show(held);
   look(seconds,pace);clock+=seconds*6.2832*(BREATH.rate+(BREATH.fast-BREATH.rate)*wind);
   if(far>BREATH.near||!chest||!line.length)return;
   const standing=1-Math.min(1,pace/1.2)*.6,wave=Math.sin(clock)+.18*Math.sin(clock*2+.6),b=breathing*standing,deep=(BREATH.chest+(BREATH.chestFast-BREATH.chest)*wind)*b*wave,lift=(BREATH.shoulder+(BREATH.shoulderFast-BREATH.shoulder)*wind)*b*wave;
-  if(!b&&!yaw&&!pitch)return;
+  const aside=yaw+(gestures?.yaw??0),nod=pitch+(gestures?.pitch??0),tilt=gestures?.tilt??0;
+  if(!b&&!aside&&!nod&&!tilt)return;
   // the pose is newer than what the last frame left there
   line[0].computeWorldMatrix(true);for(let i=1;i<line.length;i++){line[i].markAsDirty();line[i].computeWorldMatrix();}
   root.getDirectionToRef(FORWARD,ahead);ahead.normalize();Vector3.CrossToRef(Vector3.UpReadOnly,ahead,side);side.normalize();up.copyFrom(Vector3.UpReadOnly);
   lean(chest,side,-deep);neck&&lean(neck,side,deep*.8);
   if(lift){left?.node.markAsDirty();right?.node.markAsDirty();lean(left,ahead,lift);lean(right,ahead,-lift);}
-  if(yaw||pitch){lean(neck,up,yaw*GLANCE.neck);lean(head,up,yaw*(1-GLANCE.neck));if(pitch)lean(head,spot.copyFrom(side),pitch);}
+  if(aside||nod||tilt){lean(neck,up,aside*GLANCE.neck);if(tilt)lean(neck,ahead,tilt*.5);lean(head,up,aside*(1-GLANCE.neck));if(tilt)lean(head,ahead,tilt*.5);if(nod)lean(head,spot.copyFrom(side),nod);}
  }
  const observer=scene.onBeforeRenderObservable?.add(()=>update((scene.getEngine?.().getDeltaTime?.()??16)/1000));
  return {lids,update,blink,
   // eyes: 0 open … 1 shut, held until told otherwise (asleep, praying, gone)
   shut(amount=0){wanted=Math.max(0,Math.min(1,amount));if(!seen)held=wanted;},
-  // free: may look about as it likes; breath: 0..1
-  set({look:may=free,breath=breathing}={}){free=may;breathing=breath;},
+  // free: may look about as it likes; breath: 0..1. still: stands and waits, nothing is asked of it (said anew every time, or it is not so);
+  // blend: the pose is on its way from another one.
+  set({look:may=free,breath=breathing,still:waits=false,blend=false}={}){free=may;breathing=breath;still=waits;carried=blend;},
+  gestures,
   get state(){return {held,wanted,blinking,wind,yaw,pitch,stage:lids?.stage??-1};},
-  rest(){for(const o of worn)undo(o);lids?.show(0);blinking=-1;yaw=pitch=0;glance=null;wind=0;held=wanted;seen=false;},
+  rest(){for(const o of worn)undo(o);gestures?.undo();gestures?.reset();lids?.show(0);blinking=-1;yaw=pitch=0;glance=null;wind=0;held=wanted;seen=false;},
   dispose(){if(observer)scene.onBeforeRenderObservable.remove(observer);lids?.dispose();}};
 }
