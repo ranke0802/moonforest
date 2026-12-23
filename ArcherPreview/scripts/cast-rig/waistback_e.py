@@ -29,7 +29,7 @@ def best(w0,h0,least=.45):
         if r:return r[0],r[1],w,h
         k*=.94
     raise SystemExit('no room')
-x0,y0=room(16,96);belt_=best(540,46);blouse_=best(480,104);print('room: inside',(x0,y0),'belt',belt_,'blouse',blouse_);ins=np.zeros((96,16,3),'f4');cream=np.array([186,200,222.]);t=np.linspace(0,1,96)[:,None,None];ins[:]=cream*(.50+.42*ss(.15,.90,t));T[y0:y0+96,x0:x0+16]=ins
+x0,y0=room(16,96);belt_=best(540,46);blouse_=best(480,104);print('room: inside',(x0,y0),'belt',belt_,'blouse',blouse_);ins=np.zeros((96,16,3),'f4');cream=np.array([177,191,225.]);t=np.linspace(0,1,96)[:,None,None];ins[:]=cream*(.80+.12*ss(.15,.90,t));T[y0:y0+96,x0:x0+16]=ins
 nv=I[inner];base=len(P);ri=np.hypot(*(P[nv].reshape(-1,3)[:,[0,2]]-C[[0,2]]).T);add=dict(uv=np.c_[np.full(nv.size,(x0+8)/W),(y0+3+88*np.clip(ri/.245,0,1))/W])
 new={q:S[q][nv.ravel()].copy() for q in('P','N','rest','W','clean','syn','part','capeout')};new['uv']=add['uv'].astype(S['uv'].dtype)
 I=I.copy();I[inner]=base+np.arange(nv.size).reshape(-1,3);print('inside of the skirt',inner.sum(),'faces on one strip')
