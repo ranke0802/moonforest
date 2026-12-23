@@ -69,9 +69,9 @@ export const ELENA_FIGHT=Object.freeze({
  // The turn (elena-turn-cut.js has its beats; the long version is 16.6 s to the domain, the one for those who have seen it 5.1 s).
  // lead: seconds in which the picture goes black over her last fall; under the black she is set on her knees at her own place
  // before the altar (kneel: the clip and the moment of it), the hero `hero` metres from her, `aside` radians off her front.
- // wait: seconds the flesh goes on heaving for a witch who is late before the dark veil; cap: the longest wait.
+ // wait: seconds the flesh goes on heaving for a witch who is late before the dark veil; cap: the longest wait (it was 12.5 s in the old turn).
  // domainDelay, line, title, hold: seconds after the prayer.
- turn:Object.freeze({lead:.3,kneel:Object.freeze({clip:'Stand_Up9',time:1.16}),hero:7.2,aside:.86,wait:3,cap:22,domainDelay:.05,near:.92,back:.12,crane:3.2,frontBeta:1.54,line:.75,title:1.85,hold:4.6}),
+ turn:Object.freeze({lead:.3,kneel:Object.freeze({clip:'Stand_Up9',time:1.16}),hero:7.2,aside:.86,wait:3,cap:16,domainDelay:.05,near:.92,back:.12,crane:3.2,frontBeta:1.54,line:.75,title:1.85,hold:4.6}),
  // Her fall: the witch's collapse before the veil is `ending` below (it was collapse: 2.2 s); the longest
  // wait for the saint, the pauses before the rift and the shroud, the vanishing.
  // The swap is asked for only once the veil is dark (its fade is .35 s: Astra 0024 saw opacity 0).
@@ -148,7 +148,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  const cut={active:false,done:false,kind:null,time:0,revealAt:null,radius:null,limit:null,lower:null,beta:null,betaLimit:null,alpha:null,veil:null,veilOn:false,held:null,lineSaid:false,introShot:-1,
   focus:{x:0,y:0,z:0,snap:false},view:{x:0,y:0,z:0,snap:false},shake:0,applied:0,at:{x:0,y:0,z:0},
   camera:null,fov:null,target:{x:0,y:0,z:0},aimed:false,
-  pulsed:false,flashed:false,domainFired:false,titled:false,opened:false,skipped:false,short:false,staged:false,asked:false,wiped:false,seconds:0,late:0,after:0,saint:null,introLine:-1,introWho:null,introDone:false};
+  pulsed:false,flashed:false,domainFired:false,titled:false,opened:false,skipped:false,short:false,asking:0,staged:false,asked:false,wiped:false,seconds:0,late:0,after:0,saint:null,introLine:-1,introWho:null,introDone:false};
  // end: the opening turn about the falling witch (planEnding, updateEnding); halo holds her nodes only while the cut plays.
  const fall={revision:0,line:0,lineAt:0,shot:null,phase:null,done:false,at:{x:0,z:0},away:{x:0,z:1},summoned:null,talking:false,blocks:[],rift:{x:0,y:0,z:0},vivian:null,shroud:null,from:{x:0,z:0},to:{x:0,z:0},flashed:false,step2:false,
   staged:false,pose:null,posed:null,poseScene:null,reach:0,plea:0,altar:{x:0,z:-1},warmed:false,saint:{foe:null,x:0,y:0,z:0,sx:1,sy:1,sz:1},
@@ -387,7 +387,10 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(!cut.asked&&first&&(b>=C.swap||cut.skipped)){
     cut.asked=true;first.transformRequested=true;
     // She is folded up in the same breath that brings her in, not a frame later: no picture may ever show her standing there.
-    Promise.resolve(first.onTransform?.(first)).then(()=>{if(cut.active&&cut.kind==='turn')takeWitch(findWitch());},()=>{});
+    // Not to be had (the network, a slow phone's loader giving up): asked for twice more while the flesh goes on heaving.
+    const revision=++cut.asking,mine=()=>cut.active&&cut.kind==='turn'&&cut.asking===revision;
+    const ask=(asking,left)=>Promise.resolve(asking).then(ok=>{if(!mine())return;const witch=findWitch();if(witch)takeWitch(witch);else if(ok===false&&left>0)ask(api.battle?.activateResident?.(player),left-1);},()=>{});
+    ask(first.onTransform?.(first),2);
    }
    if(!witch&&first){const spine=first.nodes?.['mixamorig:Spine2']?.getAbsolutePosition?.();if(spine&&Number.isFinite(spine.y))show?.root(spine.x,spine.y,spine.z);}
    show?.update(b,turn.t,dt,told);
@@ -407,7 +410,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    }else if(show)shootTurn(show.shoot(b,turn.t,reduced()===true));
   }else frame().shade(shadeOf(0));
   made?.domain?.update?.(dt,{player,boss:second??first});
-  if(cut.time>=T.cap+turnSeconds(cut.short)){end(true);setStage(2);}
+  if(cut.late>=T.cap||cut.time>=T.cap*2+turnSeconds(cut.short)){end(true);setStage(2);}
  }
  function takeWitch(witch){if(witch?.brain?.hp>0&&cut.held!==witch){hold(witch,'rise');cut.revealAt=cut.time;}}
  function findWitch(){const foes=api.battle?.encounters;if(foes)for(let i=0;i<foes.length;i++){const foe=foes[i];if(foe.kind==='elena'&&foe.phase===2&&foe.active&&foe.brain)return foe;}return null;}

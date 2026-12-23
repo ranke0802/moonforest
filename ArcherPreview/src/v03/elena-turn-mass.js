@@ -11,7 +11,7 @@
 //   of violet magic. Premultiplied: it can darken and light at once.
 // - skinReach(): the same surface on the CPU without its noise: where along a line a limb leaves the skin.
 //
-// Cost: 5,120 triangles (1,620 on the light profile) + the veil's 1,000; two draws and the ink. No texture.
+// Cost: 5,120 triangles (2,880 on the light profile) + the veil's 1,000; two draws and the ink. No texture.
 // Lifetime: the witch's cave visit (elena-fight.js effects/disposeEffects); compiled in prepare() behind the loading
 // picture; disabled outside the cut. Uniform arrays are written in place: nothing is allocated per frame.
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
@@ -175,7 +175,7 @@ export function createTurnMass(scene,{light=false}={}){
   });
   return material;
  };
- const data=CreateIcoSphereVertexData({radius:1,subdivisions:light?9:16,flat:false}),body=new Mesh('v04-elena-turn-mass',scene);
+ const data=CreateIcoSphereVertexData({radius:1,subdivisions:light?12:16,flat:false}),body=new Mesh('v04-elena-turn-mass',scene);
  const shape=new VertexData();shape.positions=data.positions;shape.indices=data.indices;shape.applyToMesh(body);
  body.material=make('v04-elena-turn-mass',false);
  // Seen from both sides: a skin that folds over itself never shows a hole.

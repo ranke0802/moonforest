@@ -87,6 +87,17 @@ test('the short version for who has seen it, and the skip',async t=>{
  assert.equal(q.fight.cutActive,false);assert.equal(q.fight.stage,2);assert.equal(q.witch().active,true);assert.equal(q.saint.actor.isEnabled(),false);assert.equal(q.document.querySelector('.v03-turn-veil'),null);assert.equal(q.document.querySelector('.v03-ending-skip'),null);
 });
 
+test('a witch who cannot be had is asked for again while the flesh waits; the cut never hangs',async t=>{
+ const s=await stage(t),real=s.battle.activateResident.bind(s.battle);let asked=0;
+ s.battle.activateResident=(...a)=>{asked++;return asked<3?Promise.reject(new Error('offline')).catch(()=>false):real(...a);};
+ const warn=console.error;console.error=()=>{};t.after(()=>{console.error=warn;});
+ s.saint.brain.hp=0;for(let i=0;i<330&&s.parts().cut.held!==s.witch();i++)await s.tick();
+ assert.equal(asked,3);assert.equal(s.parts().cut.held,s.witch());
+ // Never at all: given up after the cap.
+ const q=await stage(t);q.battle.activateResident=()=>Promise.resolve(false);q.saint.brain.hp=0;let n=0;while(n<1500&&(n<5||q.fight.cutActive)){await q.tick();n++;}
+ assert.equal(q.fight.cutActive,false);assert.ok(n/30<ELENA_FIGHT.turn.cap+8,'given up after '+(n/30).toFixed(1)+' s');assert.equal(q.document.querySelector('.v03-turn-veil'),null);
+});
+
 test('made and let go four times: nothing stays',async t=>{
  const {scene}=await elenaFixture(t),count=()=>[scene.meshes.length,scene.materials.length,scene.geometries.length,scene.textures.length,scene.transformNodes.length].join('/');
  createTurnMass(scene).dispose();const before=count();
