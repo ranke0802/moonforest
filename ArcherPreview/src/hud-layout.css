@@ -10,6 +10,7 @@
 #app[data-hud-editing] .v03-ls-wrestle-btn[data-hud-edit-reveal]{display:grid!important}
 #app[data-hud-editing] .action-button[data-hud-edit-reveal]{display:block!important}
 #app[data-hud-editing] :is(.v03-party-heal,.v03-party)[data-hud-edit-reveal]{display:grid!important}
+#app[data-hud-editing] .v03-ls-pad[data-hud-edit-reveal]{display:block!important}
 html:has(#app[data-hud-editing]) .v04-beat[data-hud-edit-reveal]{display:flex!important}
 html:has(#app[data-hud-editing]) .v04-scene-skip[data-hud-edit-reveal]{display:block!important}
 #app[data-hud-editing] .v03-dop-hud[data-hud-edit-reveal]{display:flex!important}

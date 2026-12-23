@@ -87,8 +87,8 @@ export const FLASH_KINDS=Object.freeze({
  hurt:Object.freeze({size:.38,seconds:.21,tint:9}),
  guard:Object.freeze({size:.34,seconds:.18,tint:10}),
  // The eyes of a foe that has drawn back to strike: they catch fire and the flame is torn upward (2026-12-23; a four-pointed
- // star with a ring until then, which with the mark of a straight blow made a red gun sight). Bone pale for a blow a guard
- // meets, ember red for a charge or a heavy one. The direction given is half the way from one eye to the other.
+ // star with a ring until then, which with the mark of a straight blow made a red gun sight). The red of the way the blow will go
+ // (foresight-fx.js), brighter and larger for a charge or a heavy one. The direction given is half the way from one eye to the other.
  glint:Object.freeze({size:.15,seconds:.42,tint:11}),
  glintDanger:Object.freeze({size:.21,seconds:.50,tint:12}),
  // Edge dragged over edge, and the weapon thrown aside. The same hand draws the plain block (a short scratch, 'guard')
@@ -231,7 +231,7 @@ const flashVertex=`
    // while STILL properly occluding behind walls, rocks and terrain!
    vec3 eye=-(view[3].xyz*mat3(view));
    vec3 toEye=normalize(eye-center+vec3(0.0001));
-   center+=toEye*(tint>13.5?sweep.y+0.80*abs(dot(along3,toEye)):min(0.38,size*0.30));
+   center+=toEye*(tint>13.5?sweep.y+0.25*abs(dot(along3,toEye)):min(0.38,size*0.30));
    vec2 q;
    float part=position.z;
    if(tint>13.5){
@@ -400,8 +400,8 @@ const flashFragment=`
      float out1=clamp((p.x-0.02)/(0.30+0.62*smoothstep(0.02,0.40,k)),0.,1.),at=0.05+0.36*out1*out1+0.16*out1+(smoke.g-0.5)*0.34*out1,wide=0.105*(1.-out1)*smoothstep(-0.02,0.10,p.x)*open;
      float lick=(1.-smoothstep(0.60,1.,abs(p.y-at)/(wide+0.001)))*smoothstep(k*0.95-0.22,k*0.95+0.03,fine.g*0.70+0.42*(1.-out1));
      float halo=exp(-dot(p,p)*16.)*open;
-     vec3 low=flashTint.r>flashTint.g*2.?vec3(0.40,0.030,0.015):vec3(0.24,0.20,0.17),hot=flashTint.r>flashTint.g*2.?vec3(1.,0.80,0.46):vec3(1.,0.98,0.92);
-     vec3 mid=flashTint.r>flashTint.g*2.?vec3(0.98,0.24,0.05):vec3(0.90,0.84,0.72);
+     vec3 low=vec3(0.30,0.018,0.034),hot=vec3(1.,0.74,0.70);
+     vec3 mid=mix(vec3(0.769,0.118,0.133),vec3(1.,0.227,0.188),step(flashTint.g*2.,flashTint.r));
      vec3 flame=mix(low,mid,smoothstep(0.75,0.20,out1+0.35*(0.5-fine.r)));
      float a=clamp(max(slit,lick*0.92),0.,1.);
      // Dark round the flame, or a pale one is lost on a bright meadow.
@@ -869,6 +869,8 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   x/=n;z/=n;let y=low+(high-low)*.66;
   const chest=(foe.nodes?.Chest??foe.nodes?.['mixamorig:Spine2']??foe.nodes?.chest)?.getAbsolutePosition?.();
   if(chest&&Math.abs(chest.y-y)<high-low){x=chest.x;y=Math.min(chest.y,high-(high-low)*.36);z=chest.z;}
+  // On four legs the head stands before the chest: there it looked scratched across the face. The breach is on the withers.
+  if(foe.nodes?.chest&&foe.nodes?.head){const w=foe.actor.rotation?.y??0;y=Math.min(high-(high-low)*.26,y+(high-low)*.08);x-=Math.sin(w)*(high-low)*.14;z-=Math.cos(w)*(high-low)*.14;}
   const mix=first?1:.35;
   tornAt[o]+=(x-at.x-tornAt[o])*mix;tornAt[o+1]+=(y-at.y-tornAt[o+1])*mix;tornAt[o+2]+=(z-at.z-tornAt[o+2])*mix;tornAt[o+3]=clock+RUPTURE.sample;
   if(!first)return;

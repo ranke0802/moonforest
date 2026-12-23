@@ -25,7 +25,7 @@ const LOOK=Object.freeze({
  lance:Object.freeze({long:1.05,wide:.50,trail:9.5,band:.34,gap:.5,fade:.38,ring:2.7}),
 });
 // The light that goes over at a change of hands: seconds in all and on the way, threads, pieces of each, half width in metres.
-const PASS=Object.freeze({seconds:.58,over:.42,threads:5,pieces:16,band:.031});
+const PASS=Object.freeze({seconds:.58,over:.42,threads:5,pieces:16,band:.060});
 const KIND=Object.freeze({bolt:LIGHT.shard,burst:LIGHT.burst,ring:LIGHT.ring,charge:LIGHT.glow,strike:LIGHT.strike,shock:LIGHT.shock}),SPARK=0,FEATHER=1,SPLINTER=2,POINTS=26,NODES=64,TAU=Math.PI*2;
 
 const hitSpec={id:'party',damage:0,heavy:false,stun:.11,interruptsBoss:false},push=new Vector3();
@@ -205,12 +205,12 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
    // Each lets go a moment after the one before it; the head slows as it arrives and the tail comes after.
    const t=(c.t-i*.026)/PASS.over;if(t<=0)continue;
    const head=1-Math.pow(1-Math.min(1,t),1.9),tail=Math.max(0,1-Math.pow(1-Math.max(0,Math.min(1,(t-.56)/.86)),1.7));if(head-tail<.015)continue;
-   const band=PASS.band*(i===0?1.7:1.05-.12*i),strength=Math.min(1,t*6)*(i===0?1:.86);let px=0,py=0,pz=0,wx=0,wy=0,wz=0,pm=0;
+   const band=PASS.band*(i===0?1.25:1-.10*i),strength=Math.min(1,t*6)*(i===0?1:.86);let px=0,py=0,pz=0,wx=0,wy=0,wz=0,pm=0;
    for(let j=0;j<=PASS.pieces;j++){
     const e=j/PASS.pieces,s=tail+(head-tail)*e;threadAt(i,s,aim);const x=aim.x,y=aim.y,z=aim.z;threadAt(i,Math.min(1,s+.02),to);dir.set(to.x-x,to.y-y,to.z-z);
     eye.set(light.eye.x-x,light.eye.y-y,light.eye.z-z);Vector3.CrossToRef(eye,dir,right);const l=right.length();if(l>1e-6)right.scaleInPlace(band/l);else right.set(0,band,0);
     const m=pm+(j?Math.hypot(x-px,y-py,z-pz):0);
-    if(j)light.piece(x,y,z,right.x,right.y,right.z,m,e,px,py,pz,wx,wy,wz,pm,(j-1)/PASS.pieces,LIGHT.trail,c.dark,0,strength,i*.23+c.seed);
+    if(j)light.piece(x,y,z,right.x,right.y,right.z,m,e,px,py,pz,wx,wy,wz,pm,(j-1)/PASS.pieces,LIGHT.thread,c.dark,0,strength,i*.23+c.seed);
     px=x;py=y;pz=z;wx=right.x;wy=right.y;wz=right.z;pm=m;
    }
    // What shakes off it on the way.

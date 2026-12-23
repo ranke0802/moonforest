@@ -9,7 +9,7 @@ export function guideRows({hint,tip}){
  const shield=(name,row)=>[t('guide.withShield',{name}),row],both=key=>({keys:t(key),touch:t(key)});
  return [
   from(hint('move')),from(hint('camera')),[t('guide.dodge'),hint('dodge')],from(tip('sprint')),own('jump'),own('air'),
-  [t('guide.combo'),hint('attack')],from(hint('cut')),own('thrust'),from(tip('lines')),from(tip('heavy-hunt')),from(tip('grapple')),
+  [t('guide.combo'),hint('attack')],from(hint('cut')),own('thrust'),from(tip('lines')),own('answer'),from(tip('heavy-hunt')),from(tip('grapple')),
   from(tip('stamina')),from(tip('potion')),from(tip('talk')),own('menus'),
   own('swap'),own('light'),
   shield(t('guide.guard'),hint('guard')),shield(t('guide.justGuard'),both('guide.justGuardText')),shield(hint('push')?.text,hint('push')),shield(hint('heavy')?.text,hint('heavy')),

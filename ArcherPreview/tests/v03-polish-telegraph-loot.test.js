@@ -19,10 +19,10 @@ import {
   SHAPE_CONE,
   SHAPE_RECT,
   classifyFoeTelegraph,
-  createAttackTelegraph,
   pointInTelegraph,
   syncFoeTelegraphZone,
 } from '../src/v03/attack-telegraph-fx.js';
+import {createForesight} from '../src/v03/foresight-fx.js';
 import {WolfV02Telegraph} from '../src/wolf-v02-telegraph.js';
 import {WolfV02RunRamLayer} from '../src/wolf-v02-run-ram.js';
 
@@ -129,7 +129,7 @@ test('RPG attack telegraph classifies rect charge, cone cleave, and circle AOE/r
   const beforeMeshes = scene.meshes.length;
   const beforeMats = scene.materials.length;
   let list = [wolfCharge, bearSpin, goblinSlash, shamanRanged];
-  const telegraph = createAttackTelegraph({
+  const telegraph = createForesight({
     scene,
     encounters: () => list,
     ground: (x, z) => terrain.heightAt(x, z),
@@ -141,15 +141,18 @@ test('RPG attack telegraph classifies rect charge, cone cleave, and circle AOE/r
   telegraph.update();
   assert.equal(telegraph.live, 4);
   assert.equal(telegraph.mesh.isEnabled(), true);
-  assert.equal(wolfCharge.ring.isVisible, false, 'legacy single-line ring hidden while RPG telegraph renders');
+  assert.equal(wolfCharge.ring.isVisible, false, 'the old single-line ring is hidden while the way of the blow is shown');
   assert.equal(bearSpin.ring.isVisible, false);
 
-  // Verify vertices conform to terrain height + 0.045
-  const posData = telegraph.mesh.getVerticesData('position');
-  for (let i = 0; i < 49; i++) {
+  // The charge's stroke lies on the ground, whatever its shape.
+  const posData = telegraph.mesh.getVerticesData('position'), cue = telegraph.mesh.getVerticesData('cue');
+  let lying = 0;
+  for (let i = 0; i < 48; i++) {
     const x = posData[i * 3], y = posData[i * 3 + 1], z = posData[i * 3 + 2];
-    assert.ok(Math.abs(y - (terrain.heightAt(x, z) + 0.045)) < 1e-4, 'vertex wraps terrain height');
+    assert.equal(cue[i * 4 + 3], 0, 'the wolf that charges comes first: a straight line');
+    if (Math.abs(y - (terrain.heightAt(x, z) + 0.06)) < 1e-4) lying++;
   }
+  assert.equal(lying, 48, 'its line wraps terrain height');
 
   // Impact flash triggers when a high-progress attack completes cleanly
   goblinSlash.brain.elapsed = 0.48;

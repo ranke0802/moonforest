@@ -17,6 +17,7 @@ import {createAttackLines,createLineBook,LINES} from '../src/v03/attack-lines.js
 import {TELL,tellBrainDt} from '../src/v03/attack-tells.js';
 import {pointInTelegraph} from '../src/v03/attack-telegraph-fx.js';
 import {createThreatEdge} from '../src/v03/threat-edge.js';
+import {createForesight,foreseen} from '../src/v03/foresight-fx.js';
 
 async function readRig(scene,url){
  // NullEngine has no image codec: the real rig, clips and weapon without their pictures.
@@ -42,17 +43,23 @@ async function fight(kind){
   // side: to the right of the warrior, who looks back along -z.
   const spot=node=>{for(const n of [...chain(node)].reverse())n.computeWorldMatrix(true);const p=node.getAbsolutePosition(),c=foe.actor.position;return {side:p.x-c.x,up:p.y-c.y,out:p.z-c.z};};
   const chain=function*(node){for(let n=node;n;n=n.parent)yield n;};
-  let serial=-1,began=0,lastAt=0;
+  let serial=-1,began=0,lastAt=0,clock=0,stroke=null;
+  // The red stroke that shows the way (foresight-fx.js), as the game draws it: before the foe moves.
+  const fore=createForesight({scene,encounters:()=>[foe],ground:()=>0,camera:()=>scene.activeCamera,now:()=>clock,plain:true});await fore.preparation;
+  // Its middle line and half its width, in the world.
+  const shown=()=>{const slot=fore.inspect().slots.find(one=>one.kind===1&&!one.flashing);if(!slot)return null;const p=fore.mesh.getVerticesData('position'),rows=[];for(let k=0;k<24;k++){const a=k*6,mid=[0,1,2].map(c=>p[a+c]*.575+p[a+3+c]*.425);rows.push([...mid,Math.hypot(p[a]-p[a+3],p[a+1]-p[a+4],p[a+2]-p[a+5])/2]);}return {rows,drawn:slot.drawn,wipe:slot.wipe};};
   for(let i=0;i<60*30&&!(blows.length>=want&&i>blows[want-1].frame+12);i++){
    // The game's order: the marks are read first, then the foe moves, then its blow is weighed.
-   lines.update();const told={remaining:foe.tellState?.remaining,line:foe.attackLine?.line,fill:foe.v03TelegraphZone?.active?foe.v03TelegraphZone.progress:0};
+   lines.update();clock+=DT*1000;fore.update();const now=shown();if(now){stroke??={frames:0};stroke.frames++;if(now.drawn>=1&&!(now.wipe>0))stroke.waiting=now.rows;stroke.last=now;}
+   const told={remaining:foe.tellState?.remaining,line:foe.attackLine?.line,fill:foe.v03TelegraphZone?.active?foe.v03TelegraphZone.progress:0};
    battle.combat.reset();battle.combat.update?.(DT,player,()=>{});foe.update(DT,player);scene.render();
    if(foe.brain.serial!==serial){serial=foe.brain.serial;if(foe.brain.mode==='attack'){began=i;lastAt=i;}}
-   const hand=spot(foe.nodes['Hand.R']),tip=foe.weaponTipNode?spot(foe.weaponTipNode):hand;track.push({hand,out:Math.max(hand.out,tip.out)});
+   const hand=spot(foe.nodes['Hand.R']),tip=foe.weaponTipNode?spot(foe.weaponTipNode):hand;track.push({hand,out:Math.max(hand.out,tip.out)});const at=foe.actor.position,point=[tip.side+at.x,tip.up+at.y,tip.out+at.z];
    const [event]=foe.pendingEvents;let hurt=0;if(event){const hit=foe.receiveBossHit;foe.receiveBossHit=()=>{hurt++;return true;};const zone={...foe.v03TelegraphZone};foe.poseAndContacts(player,{state:'idle'},null,null);foe.receiveBossHit=hit;
-    blows.push({frame:i,name:event.name??kind,pass:event.pass??1,after:(i-(event.pass>1?lastAt:began)+1)*DT,told,hurt,zone});lastAt=i;
+    blows.push({frame:i,name:event.name??kind,pass:event.pass??1,after:(i-(event.pass>1?lastAt:began)+1)*DT,told,hurt,zone,stroke,point});stroke=null;lastAt=i;
    }else foe.poseAndContacts(player,{state:'idle'},null,null);
   }
+  fore.reset();assert.equal(fore.live,0);assert.equal(fore.mesh.isEnabled(false),false);fore.dispose();
   return {blows:blows.slice(0,want),track,want,foeKind:kind};
  }finally{factory.dispose();scene.dispose();engine.dispose();}
 }
@@ -63,7 +70,7 @@ for(const kind of ['goblin-warrior','hobgoblin-boss','ghoul-warrior','zombie'])t
  for(const blow of blows){
   const name=`${blow.name} ${blow.pass}`;
   assert.ok(blow.told.remaining<=.05,name+' lands with '+blow.told.remaining.toFixed(2)+' s still shown');
-  assert.ok(blow.told.fill>=.9,name+': the ground mark is filled to '+blow.told.fill.toFixed(2));
+  assert.ok(blow.told.fill>=.9,name+': the zone is counted to '+blow.told.fill.toFixed(2));
   assert.ok(blow.after>=(blow.pass>1?TELL.followMin:floor)-.04,name+' comes after '+blow.after.toFixed(2)+' s');
   assert.equal(blow.hurt,1,name+' reaches who stands in its mark');
   // Out: near the farthest the hand or the blade gets around the blow, and well in front of the body.
@@ -73,6 +80,15 @@ for(const kind of ['goblin-warrior','hobgoblin-boss','ghoul-warrior','zombie'])t
   assert.ok(LINES.includes(blow.told.line)&&blow.told.line!=='center',name+' is told');
   const before=track[blow.frame-6].hand.side,after=track[Math.min(track.length-1,blow.frame+6)].hand.side,from=before>after?'right':'left';
   assert.ok(Math.abs(before-after)>.08,name+' crosses');assert.ok(blow.told.line.endsWith(from),`${name}: lit ${blow.told.line}, comes from the ${from}`);
+  // Others than goblins and the hobgoblin: on the ground, from the lit side.
+  if(!foreseen({kind})){const rows=blow.stroke?.waiting??blow.stroke?.last.rows;assert.ok(rows,name+' is shown');const over=rows.at(-2)[0]-rows[2][0];assert.ok(blow.told.line.endsWith(over<0?'right':'left'),`${name}: lit ${blow.told.line}, drawn over ${over.toFixed(2)}`);continue;}
+  // The stroke itself, seen as she sees it, goes from the side that is lit.
+  {const rows=blow.stroke.waiting,side=from==='right'?-1:1;assert.ok((rows.at(-1)[0]-rows[0][0])*side>-.35,`${name}: lit ${blow.told.line}, drawn from ${rows[0][0].toFixed(2)} to ${rows.at(-1)[0].toFixed(2)}`);}
+  // The red stroke: there in time, whole before the blow, and the blow passes in it (user 2026-12-23: "공격하는 라인을 미리").
+  const off=(rows,p)=>{let least=9;for(let k=0;k<rows.length-1;k++){const a=rows[k],b=rows[k+1],v=[0,1,2].map(c=>b[c]-a[c]),l=v[0]**2+v[1]**2+v[2]**2||1,t=Math.max(0,Math.min(1,v.reduce((sum,x,c)=>sum+x*(p[c]-a[c]),0)/l));least=Math.min(least,Math.hypot(...v.map((x,c)=>a[c]+x*t-p[c]))-(a[3]+b[3])/2);}return least;};
+  assert.ok(blow.stroke?.waiting,name+': its way is shown whole before it sets out');assert.ok(blow.stroke.frames*DT>=(blow.pass>1?TELL.followMin:floor)-.1,`${name}: shown for ${(blow.stroke.frames*DT).toFixed(2)} s`);
+  assert.ok(off(blow.stroke.last.rows,blow.point)<.12,`${name}: the weapon passes ${off(blow.stroke.last.rows,blow.point).toFixed(2)} m beside the stroke`);assert.ok(off(blow.stroke.waiting,blow.point)<.25,`${name}: ${off(blow.stroke.waiting,blow.point).toFixed(2)} m beside where it was told`);
+  assert.ok(blow.stroke.last.wipe>.2&&blow.stroke.last.wipe<1,`${name}: wiped to ${blow.stroke.last.wipe.toFixed(2)} as it lands`);
   // The mark on the ground is where it hits: a step beyond it is safe.
   const z=blow.zone,far=(z.shape===2?z.length+z.startOffset:z.radius)+.3;assert.equal(pointInTelegraph({...z,active:true},z.cx+Math.sin(z.yaw)*far,z.cz+Math.cos(z.yaw)*far),false);
  }

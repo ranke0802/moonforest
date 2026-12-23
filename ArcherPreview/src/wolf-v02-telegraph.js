@@ -4,6 +4,7 @@ import {WolfEncounter} from './wolf-encounter.js';
 import {WOLF_CLIPS} from './wolf-spec.js';
 import {wolfContactShape} from './wolf-v02-contact-shapes.js';
 import {hitScale} from './hit-scale.js';
+import {bakeForesightShape} from './v03/foresight-shape.js';
 
 const cache=new WeakMap(),amber=new Color3(1,.55,.08),red=new Color3(1,.08,.025),blue=new Color3(.18,.55,1);
 const delta=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
@@ -33,6 +34,8 @@ export async function prepareWolfV02Telegraph(e,preparation){
     profiles.set(action.id,{clip,phases});
    });
   }
+  // 0.4: its shape as it is when a charge strikes, for the red one that runs ahead (v03/foresight-fx.js).
+  if(e.world?.gameplayV03){const ram=Object.values(e.runtimeProfile?.actions??WOLF_V02_ACTIONS).find(action=>action.momentumRam);if(ram)await preparation.step('wolf-foresight-shape',()=>{e.animator.transition(ram.sourceClip,{clipTime:ram.impact,actionId:-1,blendDuration:0});e.animator.update(0);WolfEncounter.prototype.alignPose.call(e);bakeForesightShape(e);});}
   e.animator.transition(WOLF_CLIPS.rest,{clipTime:0,actionId:null,blendDuration:0});e.animator.update(0);WolfEncounter.prototype.alignPose.call(e);cache.set(key,profiles);
  }
  e.v02Telegraph=new WolfV02Telegraph(e,profiles);e.warningRing.update=()=>e.v02Telegraph.update();

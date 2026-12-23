@@ -40,9 +40,8 @@ import {setupGuideLight,mountGuideLightSettings} from './guide-light-mode.js';
 import {setupSwordsmanshipMode,mountSwordsmanshipSettings} from './swordsmanship-mode.js';
 import {createAttackCues,mountAttackTrailSettings} from './attack-cue-fx.js';
 import {createAttackLines} from './attack-lines.js';
-import {createAttackLineMarks} from './attack-line-fx.js';
 import {createThreatEdge} from './threat-edge.js';
-import {createAttackTelegraph} from './attack-telegraph-fx.js';
+import {createForesight} from './foresight-fx.js';
 import {createBossSkillVfx} from './boss-skill-vfx.js';
 import {setupAccessibility,disposeAccessibility,mountAccessibilitySettings} from './accessibility.js';
 import {mountPlayerTextureSettings} from './player-texture-choice.js';
@@ -178,23 +177,22 @@ export function setupV03(api){
  // Until it has been judged on screen it runs on the development server and with ?cape=1 only (2026-11-20).
  let cape=null, greatAttackFx=null, greatAttackMap=null;
  let starfallAura=null,parryTrailAction=null; // The whole warrior glows while Starfall charges (starfall-aura.js).
- function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;attackCues?.reset();attackTelegraph?.reset();lineMarks?.reset();threatEdge?.reset();attackLines.reset();bossSkillVfx?.reset();cueMap=null;swordWave?.reset();waveMap=null;parryTrailAction=null;}
+ function resetGreatAttackFx(){greatAttackFx?.reset();starfallAura?.reset();greatAttackMap=null;hitMarks?.reset();hitMap=null;attackCues?.reset();foresight?.reset();threatEdge?.reset();attackLines.reset();bossSkillVfx?.reset();cueMap=null;swordWave?.reset();waveMap=null;parryTrailAction=null;}
  // Sword marks and the contact flash (hit-marks.js): scene-scoped, made when a scene first becomes
  // ready and checked again behind every map-loading cover (main.js calls prepareHitMarks next to
  // prepareGreatAttack), so both programs exist before the first blow. Every warrior has a heavy attack,
  // so unlike Starfall this does not wait for a skill. Emptied on map leave (resetGreatAttackFx),
  // released with the scene.
- let hitMarks=null,hitMap=null,attackCues=null,attackTelegraph=null,bossSkillVfx=null,cueMap=null;
- // Which way the next blow comes (attack-lines.js): the ring, the mark on the foe and the screen edge read one threat.
+ let hitMarks=null,hitMap=null,attackCues=null,foresight=null,bossSkillVfx=null,cueMap=null;
+ // Which way the next blow comes (attack-lines.js): the ring, the red stroke in the air and the screen edge read one threat.
  const attackLines=createAttackLines({encounters:()=>battle?.encounters??null,player:()=>api.getPlayer?.()?.position??null});
- let lineMarks=null,threatEdge=null;
+ let threatEdge=null;
  const hitFrom={x:0,y:0,z:0},hitScenes=new WeakSet(); // one attempt per scene, without keeping it
  function prepareHitMarks(){
   const scene=api.world?.scene;
   if(hitMarks&&(hitMarks.scene!==scene||scene?.isDisposed)){hitMarks.dispose();hitMarks=null;hitMap=null;}
   if(attackCues&&(attackCues.scene!==scene||scene?.isDisposed)){attackCues.dispose();attackCues=null;}
-  if(attackTelegraph&&(attackTelegraph.scene!==scene||scene?.isDisposed)){attackTelegraph.dispose();attackTelegraph=null;}
-  if(lineMarks&&(lineMarks.scene!==scene||scene?.isDisposed)){lineMarks.dispose();lineMarks=null;}
+  if(foresight&&(foresight.scene!==scene||scene?.isDisposed)){foresight.dispose();foresight=null;}
   if(bossSkillVfx&&(bossSkillVfx.scene!==scene||scene?.isDisposed)){bossSkillVfx.dispose();bossSkillVfx=null;}
   if(hitMarks||!scene?.getEngine||scene.isDisposed||hitScenes.has(scene))return;
   hitScenes.add(scene);
@@ -203,12 +201,9 @@ export function setupV03(api){
    attackCues??=createAttackCues({scene,encounters:()=>battle?.encounters??null,sound:(cue,options)=>api.playSound?.(cue,options),flashPoint,onHowl:foe=>onEnemyHowl(foe)});
   }catch(error){console.warn('[MoonForest 0.4] attack cues unavailable',error);}
   try{
-   // RPG ground attack telegraph (attack-telegraph-fx.js): prepared behind the same cover (0 in-play shaders).
-   attackTelegraph??=createAttackTelegraph({scene,encounters:()=>battle?.encounters??null,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)});
-  }catch(error){console.warn('[MoonForest 0.4] attack telegraph unavailable',error);}
-  try{
-   lineMarks??=createAttackLineMarks({scene,met:line=>api.world?.v03Longsword?.meetsLine?.(line)===true});
-  }catch(error){console.warn('[MoonForest 0.4] attack line marks unavailable',error);}
+   // The way the coming blow will go, in red (foresight-fx.js): prepared behind the same cover (0 in-play shaders).
+   foresight??=createForesight({scene,encounters:()=>battle?.encounters??null,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)});
+  }catch(error){console.warn('[MoonForest 0.4] foresight unavailable',error);}
   try{
    // Style A calligraphic boss/monster skill & steel-parry VFX (boss-skill-vfx.js): 6 programs pre-compiled behind cover.
    bossSkillVfx??=createBossSkillVfx({scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)});
@@ -1342,8 +1337,8 @@ export function setupV03(api){
   // prologue's own animation get the frame time.
   prepareGreatAttack,greatAttackFrame,resetGreatAttackFx,prepareHitMarks,
   get bossSkillVfx(){return bossSkillVfx;},
-  // A foe's danger zone is on the ground now (attack-telegraph-fx.js).
-  get warningUp(){return (attackTelegraph?.live??0)>0;},
+  // A blow is on its way and shown (foresight-fx.js).
+  get warningUp(){return (foresight?.live??0)>0;},
   get elenaLimbs(){return story?.elenaLimbs??null;},
   emitSteelSparks(origin,opts){if(state.screen==='play')bossSkillVfx?.emitSteelSparks(origin,opts);},
   // The blow to answer next, or an empty line (attack-lines.js).
@@ -1482,11 +1477,11 @@ export function setupV03(api){
     story.syncFov?.();
     combatFeel.beforeRender();
     api.world?.caveSanctuary?.updateSightlineOcclusion?.(api.getPlayer?.()?.position??null);
-    if(attackTelegraph){
-     if(story.sceneActive||director.active){if(attackTelegraph.live)attackTelegraph.reset();}
-     else attackTelegraph.update();
+    if(foresight){
+     if(story.sceneActive||director.active){if(foresight.live)foresight.reset();}
+     else foresight.update();
     }
-   }else if(attackTelegraph?.live)attackTelegraph.reset();
+   }else if(foresight?.live)foresight.reset();
   },
   afterRender(){combatFeel.afterRender();},
   get hitStopRemaining(){return state.screen==='play'?combatFeel.hitStopRemaining:0;},
@@ -1494,7 +1489,7 @@ export function setupV03(api){
   // main.js: added to the sword's attack (heavy attack, dodge counter).
   get strikeBonus(){return state.screen==='play'?combatFeel.strikeBonus:0;},
   get parryCounterOpen(){return state.screen==='play'&&combatFeel.parryCounterOpen;},
-  resetCombatTransient(){combatFeel.reset();api.world?.v03Remaster?.clearTonePulse?.();swordWave?.reset();hitMarks?.reset();attackTelegraph?.reset();attackCues?.reset();bossSkillVfx?.reset();resetGreatAttackFx();story.resetCombatTransient?.();delete html.dataset.v03ParryCounter;},
+  resetCombatTransient(){combatFeel.reset();api.world?.v03Remaster?.clearTonePulse?.();swordWave?.reset();hitMarks?.reset();foresight?.reset();attackCues?.reset();bossSkillVfx?.reset();resetGreatAttackFx();story.resetCombatTransient?.();delete html.dataset.v03ParryCounter;},
   swordTrailTier,
   // town-services defeat(): a heavy attack's finishing blow on this kind earns more experience (once).
   finishBonus(kind){return state.screen==='play'&&combatFeel.takeFinish(kind);},
@@ -1520,10 +1515,9 @@ export function setupV03(api){
    }
    if(s.ready&&(hitMarks?hitMarks.scene!==api.world?.scene:!hitScenes.has(api.world?.scene)))prepareHitMarks();
    if(attackCues){
-    if(!s.ready||state.screen!=='play'||story.sceneActive||director.active||(cueMap!==null&&cueMap!==s.mapId)){if(attackCues.live)attackCues.reset();if(attackTelegraph?.live)attackTelegraph.reset();if(lineMarks?.live)lineMarks.reset();if(threatEdge?.showing)threatEdge.reset();attackLines.reset();cueMap=s.mapId??null;}
+    if(!s.ready||state.screen!=='play'||story.sceneActive||director.active||(cueMap!==null&&cueMap!==s.mapId)){if(attackCues.live)attackCues.reset();if(foresight?.live)foresight.reset();if(threatEdge?.showing)threatEdge.reset();attackLines.reset();cueMap=s.mapId??null;}
     else{
-     cueMap=s.mapId??null;attackCues.update();const threat=attackLines.update();
-     lineMarks?.update(dt,battle?.encounters??null,api.getPlayer?.()?.position??null,threat);
+     cueMap=s.mapId??null;attackCues.update();attackLines.update();
      threatEdge??=api.viewProjection?createThreatEdge({doc,host:api.root}):null;
      threatEdge?.update(battle?.encounters??null,api.viewProjection?.(),api.root);
     }
@@ -1659,6 +1653,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();stage2.dispose();party.dispose();delete html.dataset.v03ParryCounter;uncoverTitle();lineMarks?.dispose();lineMarks=null;threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;attackTelegraph?.dispose();attackTelegraph=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();stage2.dispose();party.dispose();delete html.dataset.v03ParryCounter;uncoverTitle();threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;foresight?.dispose();foresight=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

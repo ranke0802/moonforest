@@ -21,11 +21,16 @@ import { guardMeetsLine, LINE_GUARD } from './attack-lines.js';
 import { POINTER_LOCK_GRACE_MS } from '../longsword-review/lever-pad-ui.js';
 import { t } from './i18n.js';
 import { guardCutDamage } from './strike-power.js';
+import { answerArrow, answerShift, keyedGuard, pushedGuard, ANSWER } from './guard-answer.js';
+import { screenSide } from './threat-edge.js';
 import { SWORD_GUARD_ICON } from './swordsmanship-mode.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// How far the thumb travels from the guard button to the rim of the ring.
+const PUSH_PX = 44;
 
 const STYLE_ID = 'v03-longsword-style';
 const STYLE_CSS = `
@@ -37,17 +42,29 @@ const STYLE_CSS = `
 .v03-ls-pad .ls-wedge{fill:rgba(44,39,29,.42);stroke:rgba(223,180,129,.44);stroke-width:1.15;transition:fill .07s ease,stroke .07s ease,opacity .07s ease}
 .v03-ls-pad .ls-wedge.is-active{fill:rgba(244,209,122,.82);stroke:#fff4cc;stroke-width:1.8;filter:drop-shadow(0 0 6px rgba(255,224,132,.78))}
 .v03-ls-pad .ls-hub-ring{fill:rgba(30,26,20,.38);stroke:rgba(223,180,129,.46);stroke-width:1.4;transition:fill .07s ease,stroke .07s ease}
-.v03-ls-pad .ls-hub-ring.is-active{fill:rgba(235,198,112,.30);stroke:#fff3c8;stroke-width:2.1;filter:drop-shadow(0 0 5px rgba(255,224,132,.65))}
+.v03-ls-pad .ls-hub-ring.is-active:not(.is-threat){fill:rgba(235,198,112,.30);stroke:#fff3c8;stroke-width:2.1;filter:drop-shadow(0 0 5px rgba(255,224,132,.65))}
 .v03-ls-pad .ls-hub-center-guide{fill:none;stroke:rgba(235,209,170,.24);stroke-dasharray:2.2 2.4;stroke-width:1}
 .v03-ls-pad .ls-lever-line{stroke:#f7e2a4;stroke-width:1.6;stroke-linecap:round;opacity:.62;pointer-events:none}
 .v03-ls-pad .ls-lever-knob{fill:#f7e2a4;stroke:#241e14;stroke-width:1.5;opacity:.88;pointer-events:none}
 /* Sword and shield: four striking stances and the middle. */
 .v03-ls-pad.is-heavy-set .ls-wedge.is-guard{display:none}
-/* The guard that meets the coming blow (attack-lines.js): amber while it comes, bright just before it lands, blue once the sword is there. */
-.v03-ls-pad .ls-wedge.is-threat{fill:rgba(255,148,48,.50);stroke:#ffd08a;stroke-width:2.2}
-.v03-ls-pad .ls-hub-ring.is-threat{fill:rgba(255,148,48,.34);stroke:#ffd08a;stroke-width:3}
-.v03-ls-pad.is-threat-near .is-threat{fill:rgba(255,92,40,.78);stroke:#fff0c4}
-.v03-ls-pad .is-threat.is-active{fill:rgba(120,196,255,.72);stroke:#e6f6ff;stroke-width:2.6}
+/* The guard that meets the coming blow (attack-lines.js): red while it comes, bright red just before it lands, blue once the sword is there. */
+.v03-ls-pad .ls-wedge{transform-origin:100px 100px}
+.v03-ls-pad .ls-wedge.is-threat{fill:rgba(196,30,34,.9);stroke:#ffd9d2;stroke-width:2.6;transform:scale(1.09)}
+.v03-ls-pad .ls-hub-ring.is-threat{fill:rgba(196,30,34,.42);stroke:rgb(196,30,34);stroke-width:7}
+.v03-ls-pad.is-threat-near .ls-wedge.is-threat{fill:rgb(255,58,48);stroke:#fff}
+.v03-ls-pad.is-threat-near .ls-hub-ring.is-threat{fill:rgba(255,58,48,.55);stroke:rgb(255,58,48)}
+.v03-ls-pad.is-met .ls-wedge.is-threat{fill:rgba(120,196,255,.72);stroke:#e6f6ff;transform:none}
+.v03-ls-pad.is-met .ls-hub-ring.is-threat{fill:rgba(120,196,255,.40);stroke:#a8dcff;stroke-width:4}
+/* Where to move the blade, and (outside the ring) where a foe out of the picture stands. */
+.v03-ls-pad .ls-answer,.v03-ls-pad .ls-unseen{fill:rgb(196,30,34);stroke:#1c0506;stroke-width:4;stroke-linejoin:round;paint-order:stroke;pointer-events:none}
+.v03-ls-pad.is-threat-near .ls-answer,.v03-ls-pad.is-threat-near .ls-unseen{fill:rgb(255,58,48);stroke:#2a0204}
+.v03-ls-pad.is-met .ls-answer{display:none}
+.v03-ls-pad:not(.has-threat) .ls-answer,.v03-ls-pad:not(.is-unseen) .ls-unseen{display:none}
+.v03-ls-pad:not(.is-touch-ring){transform-origin:100% 100%}
+.v03-ls-pad.has-threat:not(.is-touch-ring){opacity:1;transform:scale(1.3)}
+html[data-v03-zoom] .v03-ls-pad:not(.is-touch-ring){zoom:var(--v03-ui,1)}
+.v03-ls-pad.is-touch-ring{translate:none!important;scale:none!important}
 .v03-ls-pad.is-parry-ready .ls-hub-ring{stroke:#ffe57a;stroke-width:2.4;filter:drop-shadow(0 0 7px rgba(255,214,92,.88))}
 body.v03-ls-cursor-hidden,body.v03-ls-cursor-hidden *{cursor:none!important}
 /* Touch / Mobile: keep native #attack-button visible and pop ONLY the 8-direction ring around its outer rim on hold/drag! */
@@ -56,11 +73,12 @@ body.v03-ls-cursor-hidden,body.v03-ls-cursor-hidden *{cursor:none!important}
 #app[data-hud-input=touch] .v03-ls-pad.is-lever-open,
 .v03-ls-pad.is-touch-ring.is-lever-open{transform:translate(-50%,-50%) scale(1);opacity:.94}
 /* A blow is coming and no finger is on the button yet: the ring shows where to drag. */
-.v03-ls-pad.is-touch-ring.has-threat:not(.is-lever-open){opacity:.8;transform:translate(-50%,-50%) scale(1)}
+.v03-ls-pad.is-touch-ring.has-threat{opacity:1!important}
+.v03-ls-pad.is-touch-ring.has-threat:not(.is-lever-open){transform:translate(-50%,-50%) scale(1)}
 #app[data-hud-input=touch] .v03-ls-pad .ls-hub-ring:not(.is-threat),
 .v03-ls-pad.is-touch-ring .ls-hub-ring:not(.is-threat){fill:transparent;stroke:rgba(223,180,129,.35);stroke-width:1.4}
-#app[data-hud-input=touch] .v03-ls-pad .ls-hub-ring.is-active,
-.v03-ls-pad.is-touch-ring .ls-hub-ring.is-active{fill:rgba(244,209,122,.16);stroke:#fff3c8;stroke-width:2.4}
+#app[data-hud-input=touch] .v03-ls-pad .ls-hub-ring.is-active:not(.is-threat),
+.v03-ls-pad.is-touch-ring .ls-hub-ring.is-active:not(.is-threat){fill:rgba(244,209,122,.16);stroke:#fff3c8;stroke-width:2.4}
 #app[data-hud-input=touch] .v03-ls-pad .ls-hub-center-guide,
 #app[data-hud-input=touch] .v03-ls-pad .ls-lever-line,
 #app[data-hud-input=touch] .v03-ls-pad .ls-lever-knob,
@@ -160,6 +178,13 @@ export function createV03LongswordRuntime({
       const ctrl = getController?.();
       return ctrl ? ctrl.spendStamina('slash', V2_STAMINA_COST.slash) : true;
     },
+    // Into the guard that is lit: guard and cut in one (guard-answer.js). The J key takes its stances to strike from
+    // them later, and behind a shield no guard is lit.
+    answerShift: (from, to, plain) => {
+      if (style === 'shield' || key.down) return null;
+      const threat = getThreat?.(), a = getPlayer?.()?.position, b = threat?.foe?.actor?.position;
+      return answerShift(from, to, plain, threat, a && b ? Math.hypot(b.x - a.x, b.z - a.z) - (threat.foe.bodyRadius ?? threat.foe.radius ?? 0.45) : 0);
+    },
   });
   const walkState = { blend: 0, sprintBlend: 0, useClipRun: false, mode: 'walk_fb', stride: 0.34, clipTimeScale: 1.5, phase: 0, localFwd: 0, localRight: 0 };
 
@@ -167,7 +192,7 @@ export function createV03LongswordRuntime({
   let boundScene = null;
   let biomech = null;
   let disposed = false;
-  let wasEligible = false;
+  let wasEligible = false, wasEditing = false;
   let lastStrikeSoundId = -1;
   let lastWaveStrikeId = -1;
   let pendingDrawAction = null; // null | { kind: 'thrust' } | { kind: 'tap' }
@@ -258,7 +283,7 @@ export function createV03LongswordRuntime({
 
   const padHost = doc.createElement('div');
   padHost.id = 'v03-ls-pad';
-  padHost.className = 'v03-ls-pad';
+  padHost.className = isTouchHud() ? 'v03-ls-pad is-touch-ring' : 'v03-ls-pad'; // before the HUD editor sees it
   padHost.dataset.ui = '';
   padHost.hidden = true;
   padHost.setAttribute('aria-label', 'Swordsmanship 8-direction ring');
@@ -308,6 +333,15 @@ export function createV03LongswordRuntime({
   knob.setAttribute('class', 'ls-lever-knob');
   svg.appendChild(knob);
 
+  // The red arrow from the guard held now to the lit one, and the mark outside the ring for a foe out of the picture.
+  const answerMark = doc.createElementNS(SVG_NS, 'path');
+  answerMark.setAttribute('class', 'ls-answer');
+  svg.appendChild(answerMark);
+  const unseenMark = doc.createElementNS(SVG_NS, 'path');
+  unseenMark.setAttribute('class', 'ls-unseen');
+  unseenMark.setAttribute('d', 'M 84 -7 L 100 -21 L 116 -7 L 116 2 L 100 -11 L 84 2 Z');
+  svg.appendChild(unseenMark);
+
   const vCursor = doc.createElementNS(SVG_NS, 'path');
   vCursor.setAttribute('d', 'M 0 0 L 0 13 L 3.8 9.8 L 7 15.5 L 9.2 14.3 L 6 8.6 L 10.6 8.6 Z');
   vCursor.setAttribute('fill', '#ffffff');
@@ -334,6 +368,8 @@ export function createV03LongswordRuntime({
     root.appendChild(wrestleBtn);
   }
 
+  // The guard held with F or its button (stepDefence): the push of the thumb or the mouse, -1..1; button: held by its button.
+  const aim = { x: 0, y: 0, button: false, startX: 0, startY: 0, moved: false, side: '', since: 9, serial: -1, lit: 9, quiet: 0 };
   let anchorDirty = true;
   let lastRingLeft = '', lastRingTop = '', lastRingSize = '';
   let lastKx = NaN, lastKy = NaN;
@@ -356,9 +392,11 @@ export function createV03LongswordRuntime({
     if (!force && !anchorDirty) return;
     const attackBtn = doc.getElementById('attack-button');
     if (!attackBtn) return;
-    const rect = attackBtn.getBoundingClientRect();
-    if (rect.width > 12 && rect.height > 12) {
-      const btnDiam = Math.min(rect.width, rect.height);
+    // Round the thumb that is down: the hand on the guard button would cover a ring at the attack button.
+    const size = attackBtn.getBoundingClientRect(), own = aim.button ? wrestleBtn.getBoundingClientRect() : null;
+    const rect = own?.width > 12 && own.height > 12 ? own : size;
+    if (size.width > 12 && size.height > 12) {
+      const btnDiam = Math.min(size.width, size.height);
       const padSize = `${Math.round(btnDiam * 1.92)}px`;
       const ax = `${(rect.left + rect.width * 0.5).toFixed(1)}px`;
       const ay = `${(rect.top + rect.height * 0.5).toFixed(1)}px`;
@@ -382,7 +420,8 @@ export function createV03LongswordRuntime({
   let deferredInfo = null;
   let pressStartMs = 0;
   let lastGuardHl = '';
-  let lastThreatLine = null, lastThreatNear = false;
+  let lastThreatLine = null, lastThreatNear = false, lastMet = false, lastArrow = '', lastUnseen = '';
+  const foeSide = { x: 0, y: 0, behind: false, seen: true };
 
   const isPointerLocked = () => {
     const el = doc.pointerLockElement;
@@ -546,8 +585,10 @@ export function createV03LongswordRuntime({
 
   // F, or the guard button: a foe in arm's reach that is not about to strike is grappled; otherwise the blade comes
   // up. Pressed just before a blow lands it turns it whatever its line; held, it stays up and takes half.
+  // While it is held the blade goes where it is pushed: the thumb dragged from the button, the mouse moved, or the
+  // movement keys toward the lit side (guard-answer.js). Into the lit guard that push is guard and cut in one.
   let defenceHeld = false;
-  function pressDefence() {
+  function pressDefence(button = null) {
     if (!isEligible() || isFinisherActive() || style === 'shield') return false;
     if (getDoppelganger?.()?.active && triggerWrestle()) return true;
     const threat = getThreat?.();
@@ -555,13 +596,52 @@ export function createV03LongswordRuntime({
     if (!struckSoon && triggerWrestle()) return true;
     if (!triggerParryTap()) return false;
     defenceHeld = true;
+    aim.x = aim.y = 0; aim.moved = false; aim.quiet = 0; aim.side = ''; aim.since = 9;
+    if (aim.button !== !!button) { aim.button = !!button; anchorDirty = true; }
+    if (button) { aim.startX = button.clientX; aim.startY = button.clientY; }
     if (leverPointerId === null) lever.triggerGuard('zwerch_hub', { keepHolding: true, defensiveOnly: true });
     return true;
   }
+  function dropDefence() {
+    defenceHeld = false;
+    if (aim.button) { aim.button = false; anchorDirty = true; }
+  }
   function releaseDefence() {
     if (!defenceHeld) return;
-    defenceHeld = false;
-    if (leverPointerId === null && lever.state.mode !== 'lever_move') lever.releaseToIdle();
+    dropDefence();
+    if (leverPointerId !== null) return;
+    // A cut under way is finished, then the blade comes down.
+    if (lever.state.mode === 'lever_move') dropStance = true;
+    else lever.releaseToIdle();
+  }
+  function pushDefence(x, y) {
+    const r = Math.hypot(x, y), k = r > 1 ? 1 / r : 1;
+    aim.x = x * k; aim.y = y * k; aim.moved = true;
+  }
+  function stepDefence(dt) {
+    if (!defenceHeld || leverPointerId !== null || isFinisherActive()) return;
+    const threat = getThreat?.(), line = threat?.line ?? null, s = lever.state;
+    // Raised again after the ring was let go, a roll or a blow: held means held.
+    if (s.mode === 'idle' || s.mode === 'lever_exit') {
+      const act = getController?.()?.action?.state;
+      if (!act || act === 'idle') lever.triggerGuard('zwerch_hub', { keepHolding: true, defensiveOnly: true });
+      return;
+    }
+    if (s.stanceGraceRemain > 0) lever.triggerGuard(s.currentGuard, { keepHolding: true });
+    let want = '';
+    if (aim.moved) { aim.moved = false; want = pushedGuard(aim.x, aim.y, line, s.currentGuard); }
+    if (!aim.button) {
+      // A key pressed for this blow, or a moment before it was lit: one that was down for walking asks for nothing.
+      const mv = currentMoveLocal(), side = (mv.x > 0.3 ? 'r' : mv.x < -0.3 ? 'l' : '') + (mv.y > 0.3 ? 'u' : mv.y < -0.3 ? 'd' : '');
+      if (side !== aim.side) { aim.side = side; aim.since = 0; } else aim.since += dt;
+      const serial = line ? threat.serial : -1;
+      if (serial !== aim.serial) { aim.serial = serial; aim.lit = 0; } else aim.lit += dt;
+      if (side && aim.since <= aim.lit + ANSWER.early) want = keyedGuard(mv.x, mv.y, line) || want;
+    }
+    // Back to the middle, from where every side is as near, once nothing comes any more.
+    aim.quiet = line ? 0 : aim.quiet + dt;
+    if (!want && aim.quiet > ANSWER.quiet && s.mode === 'lever_hold' && s.currentGuard !== 'zwerch_hub' && Math.hypot(aim.x, aim.y) < ANSWER.push) want = 'zwerch_hub';
+    if (want && want !== s.currentGuard && want !== s.queuedGuard) lever.triggerGuard(want, { keepHolding: true });
   }
 
   function currentMoveLocal() {
@@ -790,7 +870,16 @@ export function createV03LongswordRuntime({
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
     try { wrestleBtn.setPointerCapture?.(e.pointerId); } catch { /* the release below still arrives */ }
-    pressDefence();
+    pressDefence(e);
+  }, sig);
+  wrestleBtn.addEventListener('pointermove', e => {
+    if (defenceHeld && aim.button) pushDefence((e.clientX - aim.startX) / PUSH_PX, -(e.clientY - aim.startY) / PUSH_PX);
+  }, sig);
+  // F is down and no button of the mouse is: moving it moves the blade.
+  win?.addEventListener('pointermove', e => {
+    if (!defenceHeld || aim.button || leverPointerId !== null || e.pointerType !== 'mouse' || e.buttons) return;
+    const px = lever.config?.maxRadiusPx ?? 30;
+    if (e.movementX || e.movementY) pushDefence(aim.x + e.movementX / px, aim.y - e.movementY / px);
   }, sig);
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) wrestleBtn.addEventListener(type, releaseDefence, sig);
 
@@ -919,7 +1008,7 @@ export function createV03LongswordRuntime({
 
   win?.addEventListener('resize', invalidateAnchor, sig);
   win?.addEventListener('blur', () => {
-    cancelPointer(); releaseKeyAttack(false);
+    cancelPointer(); releaseKeyAttack(false); dropDefence();
     lever.releaseToIdle();
   }, sig);
 
@@ -968,15 +1057,32 @@ export function createV03LongswordRuntime({
     return vTarget;
   }
 
-  function showThreat(line, near) {
+  // from: the guard held now ('zwerch_hub' while the blade is down); met: it turns this blow already.
+  function showThreat(line, near, from = 'zwerch_hub', met = false) {
+    const lit = line ? LINE_GUARD[line] : '';
     if (line !== lastThreatLine) {
       lastThreatLine = line;
-      const lit = line ? LINE_GUARD[line] : '';
       hubCircle.classList.toggle('is-threat', lit === 'zwerch_hub');
       for (const [id, el] of wedgeEls) el.classList.toggle('is-threat', id === lit);
       padHost.classList.toggle('has-threat', !!line);
     }
     if (near !== lastThreatNear) { lastThreatNear = near; padHost.classList.toggle('is-threat-near', near); }
+    if (met !== lastMet) { lastMet = met; padHost.classList.toggle('is-met', met); }
+    const way = line && !met ? from + lit : '';
+    if (way !== lastArrow) { lastArrow = way; if (way) answerMark.setAttribute('d', answerArrow(from, lit)); }
+  }
+  // A foe behind the eye or beside the picture: its side, in steps of ten degrees, outside the ring.
+  function showUnseen(foe) {
+    const m = foe ? getCamera?.()?.getTransformationMatrix?.()?.m : null, p = foe?.actor?.position;
+    let turn = '';
+    if (m && p) {
+      screenSide(m, p.x, p.y + 0.9, p.z, foeSide);
+      // As the arrow at the edge of the picture (threat-edge.js): what is behind the eye points down.
+      if (!foeSide.seen) turn = `rotate(${Math.round(Math.atan2(foeSide.x, foeSide.behind ? -Math.abs(foeSide.y) - 0.6 : foeSide.y) * 5.73) * 10} 100 100)`;
+    }
+    if (turn === lastUnseen) return;
+    if (!turn !== !lastUnseen) padHost.classList.toggle('is-unseen', !!turn);
+    lastUnseen = turn; if (turn) unseenMark.setAttribute('transform', turn);
   }
 
   function syncHud(ls, eligible, isRolling = false) {
@@ -990,7 +1096,7 @@ export function createV03LongswordRuntime({
         if (!root?.hasAttribute?.('data-hud-editing')) wrestleBtn.hidden = true;
       }
     }
-    if (!eligible) { if (lastThreatLine) showThreat(null, false); return; }
+    if (!eligible) { if (defenceHeld) dropDefence(); if (lastThreatLine) { showThreat(null, false); showUnseen(null); } return; }
 
     const touchMode = isTouchHud();
     if (touchMode !== padHost.classList.contains('is-touch-ring')) {
@@ -1010,16 +1116,20 @@ export function createV03LongswordRuntime({
     const heldLongEnough = leverPointerId !== null && (performance.now() - pressStartMs) >= 140;
     const openWheel = !touchMode
       ? (active || inLockGrace)
-      : ((leverPointerId !== null && (active || engagedThisPress || heldLongEnough)) || inLockGrace);
-    if (touchMode && openWheel && anchorDirty) syncTouchRingAnchor(false);
+      : ((leverPointerId !== null && (active || engagedThisPress || heldLongEnough)) || inLockGrace || defenceHeld);
+    // The HUD editor moves the buttons without a resize.
+    const editing = !!root?.hasAttribute?.('data-hud-editing');
+    if (editing !== wasEditing) { wasEditing = editing; anchorDirty = true; }
+    if (touchMode && anchorDirty && (openWheel || lastThreatLine)) syncTouchRingAnchor(false);
     padHost.classList.toggle('is-lever-open', openWheel);
     padHost.classList.toggle('is-stance-grace', isStanceGrace);
     const parryReady = Boolean(parryFlashRemain > 0 || getWorld?.()?.v03?.parryCounterOpen);
     padHost.classList.toggle('is-parry-ready', parryReady);
 
     if (!touchMode) {
-      const nx = (inLockGrace && leverPointerId === null) ? graceNx : (ls?.leverNx ?? 0);
-      const ny = (inLockGrace && leverPointerId === null) ? graceNy : (ls?.leverNy ?? 0);
+      const free = leverPointerId === null;
+      const nx = free && defenceHeld ? aim.x : free && inLockGrace ? graceNx : (ls?.leverNx ?? 0);
+      const ny = free && defenceHeld ? aim.y : free && inLockGrace ? graceNy : (ls?.leverNy ?? 0);
       const kx = Math.round((cx + nx * rVis) * 10) * 0.1;
       const ky = Math.round((cy - ny * rVis) * 10) * 0.1;
       if (kx !== lastKx || ky !== lastKy) {
@@ -1043,7 +1153,8 @@ export function createV03LongswordRuntime({
     // The blow to answer (attack-lines.js): its guard lights up, brighter in the last quarter second.
     const threat = getThreat?.() ?? null;
     const threatLine = style === 'shield' ? null : threat?.line ?? null;
-    showThreat(threatLine, !!threatLine && threat.remaining < 0.26);
+    showThreat(threatLine, !!threatLine && threat.remaining < 0.26, active ? ls.currentGuard : 'zwerch_hub', !!threatLine && meetsLine(threatLine));
+    if (threatLine || lastUnseen) showUnseen(threatLine ? threat.foe : null);
 
     // Wrestle / Execute button: unified icon-only disc (no Korean labels), shown during Doppelganger duel or close combat
     const dop = getDoppelganger?.();
@@ -1143,6 +1254,7 @@ export function createV03LongswordRuntime({
 
     if (style === 'shield' && lever.state.active && lever.state.mode !== 'lever_move' && shieldRaised()) { cancelPointer(); releaseKeyAttack(false); lever.releaseToIdle(); }
     stepKeyAttack();
+    stepDefence(dt);
     const ls = lever.step(dt, { moveRight: localRight, moveFwd: localFwd, inBind: getInBind() });
     if (dropStance && ls.mode === 'lever_hold') { dropStance = false; if (leverPointerId === null && !key.down && !defenceHeld) lever.releaseToIdle(); }
 
@@ -1443,7 +1555,7 @@ export function createV03LongswordRuntime({
   // Whether the guard held now would turn a blow along this line (the mark on the foe turns blue).
   function meetsLine(line) {
     const s = lever.state;
-    return Boolean(style !== 'shield' && line && s.active && !(s.mode === 'lever_move' && s.transition?.isStrike) && guardMeetsLine(s.currentGuard, line));
+    return Boolean(style !== 'shield' && line && s.active && !(s.mode === 'lever_move' && s.transition?.isStrike && !s.transition.answers) && guardMeetsLine(s.currentGuard, line));
   }
 
   function evaluateIncomingHit({ foe = null, source = null, grab = false, ignoresGuard = false, line = null } = {}) {
@@ -1465,7 +1577,7 @@ export function createV03LongswordRuntime({
     }, parryOutScratch);
     if (res.outcome === 'timing_parry' || res.outcome === 'clash_parry') {
       parryTapRemain = 0;
-      if (res.outcome === 'clash_parry') clashCooldown = SWORD_PARRY_CONFIG.clashCooldownSec;
+      if (res.outcome === 'clash_parry' && res.reason !== 'answering_cut') clashCooldown = SWORD_PARRY_CONFIG.clashCooldownSec;
       parryFlashRemain = 0.45;
       lever.clearStrikeCooldown();
     } else if (res.outcome === 'guard_break') {
@@ -1494,7 +1606,7 @@ export function createV03LongswordRuntime({
 
   function reset() {
     wasRolling = false;
-    defenceHeld = false; dropStance = false; releaseKeyAttack(false);
+    dropDefence(); dropStance = false; releaseKeyAttack(false);
     lastWaveStrikeId = -1;
     savedGuardForDodge = null;
     parryTapRemain = 0;
@@ -1544,6 +1656,7 @@ export function createV03LongswordRuntime({
     triggerWrestle,
     pressDefence,
     releaseDefence,
+    get defending() { return defenceHeld; },
     keyAttack,
     get style() { return style; },
     triggerParryTap,

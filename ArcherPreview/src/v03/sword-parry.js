@@ -12,7 +12,8 @@
 //
 // 0.4: a blow comes along a line (upper/lower left/right, or straight). A guard taken toward that line turns it
 // (`timing_parry`, reason `line_met`) without the timing window; one that has been held for long stops it whole
-// for a little stamina; one held the wrong way lets half through.
+// for a little stamina; one held the wrong way lets half through. A guard taken while the blow is lit is a cut as well
+// (guard-answer.js); it is told as `clash_parry`, reason `answering_cut`, and turns what the bare guard would have turned.
 //
 // Unparryable attacks (`grab`, `ignoresGuard`, or rear ambushes) remain dodge-roll territory.
 
@@ -134,7 +135,10 @@ export function evaluateSwordParry({
   const guardId = lsState?.currentGuard ?? 'zwerch_hub';
   const isDefGuard = PARRY_GUARD_IDS.has(guardId);
   const tr = lsState?.transition ?? null;
-  const isStriking = mode === 'lever_move' && !!tr?.isStrike && tr.arcStyle !== 'wrestle_throw';
+  const cutting = mode === 'lever_move' && !!tr?.isStrike && tr.arcStyle !== 'wrestle_throw';
+  // Guard and cut in one (guard-answer.js): the cut that takes the lit guard defends as the bare guard shift would.
+  const answering = cutting && tr.answers === true;
+  const isStriking = cutting && !answering;
   const isTapSwinging = mode === 'tap_combo' && !!lsState?.tapAttack;
 
   // 1. Timing Parry: quick blade-parry tap OR freshly entered/shifted defensive guard within timing window
@@ -146,8 +150,8 @@ export function evaluateSwordParry({
     return out;
   }
   if (lsState?.active && !isStriking && isDefGuard && guardChangeAge <= SWORD_PARRY_CONFIG.timingWindowSec) {
-    out.outcome = 'timing_parry';
-    out.reason = 'fresh_guard_shift';
+    out.outcome = answering ? 'clash_parry' : 'timing_parry';
+    out.reason = answering ? 'answering_cut' : 'fresh_guard_shift';
     out.damageScale = 0;
     out.staminaDelta = SWORD_PARRY_CONFIG.parryStaminaGain;
     return out;
@@ -156,8 +160,8 @@ export function evaluateSwordParry({
   const meets = !!line && !!lsState?.active && !isStriking && mode !== 'tap_combo' && guardMeetsLine(guardId, line);
   if (meets) {
     const fresh = guardChangeAge <= SWORD_PARRY_CONFIG.lineFreshSec;
-    out.outcome = fresh ? 'timing_parry' : 'blade_block';
-    out.reason = fresh ? 'line_met' : 'line_held';
+    out.outcome = !fresh ? 'blade_block' : answering ? 'clash_parry' : 'timing_parry';
+    out.reason = !fresh ? 'line_held' : answering ? 'answering_cut' : 'line_met';
     out.damageScale = 0;
     out.staminaDelta = fresh ? SWORD_PARRY_CONFIG.parryStaminaGain : -Math.min(SWORD_PARRY_CONFIG.lineHoldStaminaCost, Math.max(0, stamina));
     return out;
@@ -165,7 +169,7 @@ export function evaluateSwordParry({
 
   // 2. Clash-Cut Parry (Meisterhau counter): blade meets incoming attack mid-swing
   if (clashCooldown <= 1e-4) {
-    if (isStriking) {
+    if (cutting) {
       const p = Number(lsState.phase ?? 0);
       if (p >= SWORD_PARRY_CONFIG.clashPhaseMin && p <= SWORD_PARRY_CONFIG.clashPhaseMax) {
         out.outcome = 'clash_parry';
