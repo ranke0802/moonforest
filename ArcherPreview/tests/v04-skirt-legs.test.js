@@ -107,7 +107,7 @@ test('a heel thrown up behind goes under the cloth, not through it',()=>{
 // out to its flank. Metres, measured on the ridden horse standing, walking and galloping: from the saddle (its cantle first) and from the bare
 // back behind it.
 const BACK=Object.freeze({
- saddle:Object.freeze([[0,.31],[.10,.22],[.15,.17],[.21,.19],[.30,.28],[.40,.26],[.50,.265],[.60,.295],[.70,.33],[.80,.36],[.90,.46],[1,.62],[1.15,.95]]),
+ saddle:Object.freeze([[0,.31],[.10,.22],[.15,.17],[.21,.19],[.30,.28],[.40,.245],[.50,.24],[.60,.262],[.70,.30],[.80,.34],[.90,.46],[1,.62],[1.15,.95]]),
  behind:Object.freeze([[0,.23],[.10,.23],[.20,.25],[.30,.285],[.40,.315],[.50,.36],[.60,.46],[.70,.61],[.85,.92]]),
  flank:Object.freeze([[0,0],[.12,.01],[.18,.025],[.24,.065],[.30,.15],[.34,.34],[.40,.75]]),air:.018,
 });
