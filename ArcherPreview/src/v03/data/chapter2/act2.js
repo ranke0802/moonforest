@@ -70,7 +70,7 @@ export const ACT2=Object.freeze({
   {set:"tree",cam:"wide",weather:"rain",e:{pose:"stand",look:"j"},j:{pose:"stand",look:"e"}},
   ["엘레나",1,"이쪽이요! 나무 아래!","Over here! Under the tree!","こっちです！木の下！","这边！到树下来！","Lại đây! Dưới gốc cây!"],
   ["요아힘",0,"이거 쓰십시오. 저는 젖어도 됩니다.","Take this. I don’t mind the rain.","これを使ってください。俺は濡れても平気です。","您用这个。我淋湿没关系。","Cô dùng cái này đi. Tôi ướt cũng không sao."],
-  ["엘레나",1,"둘이 써요. 이리 와요. 명령이에요.","We’ll share. Come here. That’s an order.","二人で使いましょう。こっちに来て。命令です。","一起用。过来。这是命令。","Dùng chung đi. Lại đây. Mệnh lệnh đấy."],
+  ["엘레나",1,"둘이 써요. 이리 와요. 감기 걸려요.","We’ll share. Come here. You’ll catch cold.","二人で使いましょう。こっちに来て。風邪ひきますよ。","一起用。过来，会着凉的。","Dùng chung đi. Lại đây. Anh cảm lạnh mất."],
   {fade:1,e:{pose:"sitHeels",look:"out"},j:{pose:"sitGroundB",look:"out"}},
   ["","rain-tree","우리는 스카프 한 장을 머리 위로 들고 나란히 앉았다. 빗소리가 커서, 작게 말해도 될 것 같았다.","We sat side by side with one scarf held over our heads. The rain was so loud that it felt safe to speak softly.","私たちは一枚のスカーフを頭の上に掲げて、並んで座った。雨音が大きくて、小さな声で話してもいい気がした。","我们把一条围巾举在头顶，并肩坐着。雨声很大，好像小声说话也没关系。","Chúng tôi giơ một tấm khăn trên đầu, ngồi cạnh nhau. Tiếng mưa to đến mức có thể nói thật khẽ."],
   ["요아힘","rain-tree","스승님이 제 얘기를 하셨죠.","My master told you about me, didn’t he.","師匠が俺の話をしたでしょう。","师父跟您说起过我吧。","Thầy đã kể về tôi rồi, phải không."],
