@@ -59,7 +59,7 @@ const CHEST=Object.freeze({
 });
 // degrees from rest, walking, running, casting, as it was before
 const LONG=Object.freeze({cloth_cape:[20.45,38.33,2.21],cloth_lockL:[20.9,29.2,2.99],cloth_bag:[7.55,7.8,0],cloth_pouch:[7.79,8.65,0],cloth_tieL:[2.94,5.58,1.36],cloth_hood:[10.01,10.73,1.58],cloth_waist:[6.06,6.5,1.31],cloth_scarf1:[28.16,43.27,3.23]});
-function swung(name,{pace,loop,mm}){
+function mostSwing(name,{pace,loop,mm}){
  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;const root=new TransformNode('elena',scene),spine=new TransformNode('mixamorig:Spine2',scene),node=new TransformNode(name,scene);
  spine.parent=root;spine.position.set(0,1.26,0);node.parent=spine;node.position.set(0,0,.1);const trail=createClothTrail(scene,[spine,node],root,{random:()=>0});
  const n=mm.length,height=t=>{const k=t*20,i=Math.floor(k),f=k-i,at=q=>mm[loop?q%n:Math.min(n-1,q)];return (at(i)+(at(i+1)-at(i))*f)/1000;};let most=0;
@@ -70,9 +70,9 @@ function swung(name,{pace,loop,mm}){
 }
 test('a short cord never swings up to its own knot, walking, running or casting; longer ones go as they went',()=>{
  const short=Object.keys(CLOTH).filter(name=>CLOTH[name].length<.08);assert.deepEqual(short,['cloth_cross','cloth_band']);
- for(const name of short)for(const [way,path] of Object.entries(CHEST)){const most=swung(name,path);assert.ok(most<35,`${name}, ${way}: ${most.toFixed(0)} degrees`);}
+ for(const name of short)for(const [way,path] of Object.entries(CHEST)){const most=mostSwing(name,path);assert.ok(most<35,`${name}, ${way}: ${most.toFixed(0)} degrees`);}
  // as they went before the short ones were held back
- for(const [name,was] of Object.entries(LONG)){const now=Object.values(CHEST).map(path=>swung(name,path));now.forEach((v,i)=>assert.ok(Math.abs(v-was[i])<.05,`${name}: ${v.toFixed(2)}, was ${was[i]}`));}
+ for(const [name,was] of Object.entries(LONG)){const now=Object.values(CHEST).map(path=>mostSwing(name,path));now.forEach((v,i)=>assert.ok(Math.abs(v-was[i])<.05,`${name}: ${v.toFixed(2)}, was ${was[i]}`));}
 });
 
 // ----- the cape over the arms (cape-arms.js) -----
