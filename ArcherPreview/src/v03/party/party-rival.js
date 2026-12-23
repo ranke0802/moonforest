@@ -12,7 +12,7 @@ import {createPartyFencer} from './party-fencer.js';
 
 export const RIVAL=Object.freeze({hp:640,ends:.34,playerEnds:.24,longest:95,parry:.46,reach:22,radius:.36,damage:15,seek:3.4});
 const STYLE='v04-rival-style',CSS=`
-.v04-rival{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:26;width:min(460px,52vw);text-align:center;color:#f7e8c9;pointer-events:none;opacity:0;transition:opacity .5s ease}
+.v04-rival{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:26;width:min(460px,calc(52vw / var(--v03-ui,1)));text-align:center;color:#f7e8c9;pointer-events:none;opacity:0;transition:opacity .5s ease}
 .v04-rival.is-in{opacity:1}
 .v04-rival b{display:block;font:600 16px/1.3 var(--v03-font,inherit);letter-spacing:.18em;margin-bottom:5px;text-shadow:0 2px 6px #000}
 .v04-rival i{display:block;height:9px;border:1px solid #dfb48199;border-radius:5px;background:#17110cd0;overflow:hidden}

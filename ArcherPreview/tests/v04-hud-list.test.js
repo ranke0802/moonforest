@@ -35,3 +35,17 @@ test('the guide light keeps clear of the companions and the cave’s line; nothi
  // These two are only faded out, so they keep a box on the screen when there is nothing to see.
  for(const selector of ['.v04-chat','.v04-rival'])assert.ok(!HUD_SELECTORS.includes(selector),selector);
 });
+// User, 2026-12-23 (a 846-wide and a 2530-wide window): the faces and the healing button kept their pixel size while everything round them grew.
+test('chapter 2’s pieces grow and shrink with the rest of the screen, their viewport units divided by the same factor',()=>{
+ const css=readFileSync(new URL('v03.css',root),'utf8'),zoomed=css.slice(css.indexOf('html[data-v03-zoom] :is(.v03-quest'),css.indexOf('{zoom:var(--v03-ui,1)}'));
+ for(const name of ['.v03-party','.v03-party-heal','.v03-ls-wrestle-btn','.v04-beat','.v04-scene-skip','.v04-chat','.v04-rival','.v03-dungeon-hud'])assert.ok(zoomed.includes(name),name);
+ for(const file of ['party/party-hud.js','party/party-chat.js','party/party-rival.js','party/stage-director.js']){
+  const text=readFileSync(new URL(file,root),'utf8');
+  for(const rule of text.match(/\.(?:v03-party(?:-heal)?|v04-(?:beat|chat|rival))\{[^}]*\}/g)??[])assert.doesNotMatch(rule,/\d(?:vw|vh|vmin|vmax)(?! \/ var\(--v03-ui,1\))/,file+': '+rule.slice(0,80));
+ }
+});
+test('the faces stand below the minimap at every height of the window',()=>{
+ const css=readFileSync(new URL('party/party-hud.js',root),'utf8'),map=readFileSync(new URL('../hud-raster-v1.css',root),'utf8');
+ assert.match(css,/\.v03-party\{--map-end:[^;]*124px \+ clamp\(96px,calc\(11vw \/ var\(--v03-ui,1\)\),140px\)\);[^}]*top:max\(calc\(50% - 80px\),var\(--map-end\)\)/);
+ assert.match(map,/#dot-minimap\{top:calc\(env\(safe-area-inset-top\) \+ 83px\)[^}]*width:clamp\(96px,calc\(11vw \/ var\(--v03-ui,1\)\),140px\)/); // the box it is reckoned from
+});
