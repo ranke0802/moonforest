@@ -6,6 +6,7 @@ import {prepareModelShaders} from './boss-shader-warmup.js';
 export function strikeMaterial(p, id=p.asset) {
   if (p.background || p.decorative) return null;
   if (p.kind==='tree') return 'tree';
+  if (/^(palisade|gatehouse|gate-leaf|spikes|training|apothecary)/.test(id)) return 'wood';
   if (p.kind==='rock' || p.kind==='building' || id==='well' || id==='chapel' || id.startsWith('house-')) return 'stone';
   if (p.kind==='fence' || p.kind==='tower' || /^(wood-|rail-fence|waypost|firewood|forest-03-fallen-log|handcart|covered-wagon|crate-barrel|market-stall)/.test(id)) return 'wood';
   return p.kind==='wall'?'stone':null;

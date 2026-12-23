@@ -2885,7 +2885,7 @@ try {
     }
     if(needGameplayV03){
       const {createChapterResidentVisits}=chapterResidentsMod,{createRidingHorse}=ridingHorseMod;
-      world.chapterResidents=createChapterResidentVisits({world,battle:boss,getPlayer:()=>actor,onDefeat:event=>{
+      world.chapterResidents=createChapterResidentVisits({world,battle:boss,getPlayer:()=>actor,playSound:(cue,options)=>{try{audio.play(cue,options);}catch{/* sound is optional */}},onDefeat:event=>{
         townServices?.defeat(event);world.v03?.defeat(event);
         goldLoot.drop(event.kind,event.position,{canLand:(_from,to)=>world.navigation.free(to,.09),heightAt:(x,z)=>world.terrain.heightAt(x,z)});
       }});

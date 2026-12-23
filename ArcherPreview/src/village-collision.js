@@ -11,6 +11,7 @@ function boxNormal(p,delta,box){
 /** Signed distance to the actual solid, not its broad-phase enclosing circle. */
 // The box point in local axes and its rounded-box distance, on numbers (no object per call on the movement path).
 export function obstacleClearance(p,obstacle){
+  if(obstacle.passable===true)return Infinity; // an open door (v03/village-gate.js)
   if(obstacle.shape!=='box')return Math.hypot(p.x-obstacle.x,p.z-obstacle.z)-obstacle.radius;
   const c=Math.cos(obstacle.yaw),s=Math.sin(obstacle.yaw),x=p.x-obstacle.x,z=p.z-obstacle.z;
   const bx=Math.abs(x*c-z*s)-obstacle.halfWidth,bz=Math.abs(x*s+z*c)-obstacle.halfDepth;
@@ -24,6 +25,7 @@ export function obstacleClearance(p,obstacle){
 // Written out on numbers with the original arithmetic and candidate order (faces -1/+1, then
 // corners): no closures, arrays or per-candidate hits (measured 744 -> 80 bytes per box sweep).
 export function sweepObstacle(from,delta,obstacle,radius=0){
+  if(obstacle.passable===true)return null;
   if(obstacle.shape!=='box'){
     // Circle sweep (the former circleContact helper).
     const r=obstacle.radius+radius,rx=from.x-obstacle.x,rz=from.z-obstacle.z,a=delta.x**2+delta.z**2;

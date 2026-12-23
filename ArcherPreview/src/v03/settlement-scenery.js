@@ -1,6 +1,7 @@
 import {villageToPlains,VILLAGE_PLAINS_BOUNDARY} from '../village-plains-boundary.js';
 import {villageHeight} from '../village-terrain.js';
-import vistaModels from './gate-vista-assets.json' with {type:'json'};
+import worksManifest from '../../public/assets/village-works.json' with {type:'json'};
+import {VILLAGE_WORKS,keepsPlace} from './village-works.js';
 import campModels from './forest-camp-assets.json' with {type:'json'};
 import {COLLIDER_SHAPES} from '../village-layout-base.js';
 import {FOREST_CAVE} from '../monster-forest-layout.js';
@@ -28,40 +29,22 @@ function structure(id,asset,x,z,yaw,kind,scale=1,extra={}) {
   return {id,asset,x,z,yaw,kind,scale,...COLLIDER_SHAPES[asset],...extra};
 }
 
-export const villageGate = [];
-for (const side of [-1,1]) {
-  const wing = side < 0 ? 'west' : 'east';
-  villageGate.push(structure('v03-gate-'+wing+'-tower','watchtower',side*5.4,55.7,
-    side*.13,'tower',.94));
-  // Two slightly angled lengths turn back towards the forest and existing wall.
-  for (const [index,distance,z,angle] of [[1,8.8,55.6,.15],[2,12.55,54.67,.33]]) {
-    const section=structure('v03-gate-'+wing+'-stockade-'+index,'wood-01-palisade',
-      side*distance,z,side*angle,'wall');
-    section.length=4;
-    section.footprint=[4,.64];
-    villageGate.push(section);
-  }
-}
+// What the traveller sees of the new wall from outside (0.4, village-works.js): the gatehouse with its doors, the bell tower and
+// the sections of the forecourt. The rest of the ring stands behind them and the trees.
+export const villageGate = Object.freeze(VILLAGE_WORKS.filter(p=>p.z>47&&p.asset!=='flagstones'));
+export const villageWorksAssets = worksManifest.assets;
 
 // The tall timber house becomes the guest wing of home-18's existing broad,
 // low workshop roof. Its east-facing frontage opens onto the innkeeper's lane.
 const inn = structure('v03-moonlight-inn-guest-wing','house-02-tall-home',-8.65,11.45,
   Math.PI/2,'building',1.05);
 
-// 0.3 Montheim Village environmental storytelling: sealed mountain-pass framing at
-// the closed south gate (0,-42) plus thematic blacksmith & herbalist work nooks.
+// The south gate over the mountain pass has been shut for years (village-works.js: barred): stores piled up before its doors.
 export const villagePolish = Object.freeze([
-  structure('v03-south-gate-barricade-w','wood-02-cross-barricade',-3.2,-40.2,.35,'wall',.95),
-  structure('v03-south-gate-barricade-e','wood-02-cross-barricade',3.2,-40.2,-.35,'wall',.95),
-  structure('v03-south-gate-crates','crate-barrel-cluster',-5.4,-39.8,.2,'prop',.78),
-  structure('v03-south-gate-firewood','firewood',5.3,-39.9,-.15,'prop',.82),
-  structure('v03-south-gate-rock-w','rock-01-mossy-boulder',-7.2,-40.3,.9,'rock',.44,{yOffset:-.18}),
-  structure('v03-south-gate-rock-e','rock-01-mossy-boulder',7.2,-40.3,2.3,'rock',.42,{yOffset:-.16}),
-  structure('v03-smith-firewood','firewood',10.6,3.5,.25,'prop',.82),
-  structure('v03-smith-crates','crate-barrel-cluster',11.8,5.1,-.4,'prop',.75),
-  structure('v03-smith-cart','handcart',13.6,3.1,1.7,'prop',.72),
-  {id:'v03-herbalist-garden',asset:'garden-bed',x:-8.6,z:-3.2,yaw:.88,scale:.82,kind:'garden'},
-  structure('v03-herbalist-crates','crate-barrel-cluster',-5.4,-7.4,.4,'prop',.62),
+  structure('v03-south-gate-crates','crate-barrel-cluster',-3.1,-39.3,.2,'prop',.78),
+  structure('v03-south-gate-firewood','firewood',3.1,-39.2,-.15,'prop',.82),
+  structure('v03-south-gate-rock-w','rock-01-mossy-boulder',-7.4,-39.4,.9,'rock',.44,{yOffset:-.18}),
+  structure('v03-south-gate-rock-e','rock-01-mossy-boulder',7.4,-39.4,2.3,'rock',.42,{yOffset:-.16}),
 ]);
 
 // 0.3 Montheim Village -> Great Plains north-gate true 3D continuity: reuse existing
@@ -234,9 +217,9 @@ export function forestSettlementObstacles(placements) {
 
 // The plains only ever instantiates the existing far meshes. Identical URLs
 // at all three demand tiers are coalesced by hasVillageGeometry().
-export const plainsGateAssets=Object.fromEntries(Object.entries(vistaModels).map(([id,{far,...shape}])=>{
-  const lods=[0,1,2].map(level=>({...far,level}));
-  return [id,{...shape,category:'background',geometryLod:true,lods,mobileNear:lods[0]}];
+export const plainsGateAssets=Object.fromEntries([...new Set(villageGate.map(p=>p.asset))].map(id=>{
+  const {lods:[,,far],height,bounds,frontYawOffset}=worksManifest.assets[id],lods=[0,1,2].map(level=>({...far,level}));
+  return [id,{height,bounds,frontYawOffset,category:'background',geometryLod:true,lods,mobileNear:lods[0]}];
 }));
 const farGate = villageGate.map(p=>{
   const {x,z}=villageToPlains(p);
@@ -257,7 +240,7 @@ export function settlementPlacements(mapId,base) {
   }else if(mapId==='monster-forest'){
     placements=[...base.map(clampForestOuterTree),...forestGoblinCamp,...forestCaveApproach];
   }else if(mapId==='village'){
-    placements=[...base.filter(p=>!excludedVillagePlacements.has(p.id)),inn,...villageGate,...villagePolish,...villagePlainsVistaProps];
+    placements=[...base.filter(p=>!excludedVillagePlacements.has(p.id)&&keepsPlace(p)),inn,...VILLAGE_WORKS,...villagePolish,...villagePlainsVistaProps];
   }else{
     placements=[...base.filter(p=>!summitRocks.has(p.id)).map(besideRoad),...farGate,...plainsFords,...plainsRuins];
   }

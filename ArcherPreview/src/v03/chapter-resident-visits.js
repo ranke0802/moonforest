@@ -1,28 +1,31 @@
 import {createWaveRaid} from './defense-waves.js';
+import {createVillageGate} from './village-gate.js';
+import {VILLAGE_GATE} from './village-works.js';
 
 const supported=new Set(['monster-forest','witch-cave','village']);
 const RETRIES=3,RETRY_SECONDS=5;
 
 // Each import and its scene objects belong to exactly one visit. Starting a
 // new game, returning to title or changing map invalidates outstanding work.
-export function createChapterResidentVisits({world,battle,getPlayer,onDefeat,
+export function createChapterResidentVisits({world,battle,getPlayer,onDefeat,playSound,
   petsEnabled=new URLSearchParams(globalThis.location?.search).get('pets')!=='0',
   loadVillage=()=>import('./village-pets.js'),
   campsEnabled=new URLSearchParams(globalThis.location?.search).get('chapterCamps')!=='0',
   loadCamp=()=>Promise.all([import('./chapter-wildlife.js'),import('./chapter-enemy-encounter.js')]),
   loadBeasts=()=>import('./corrupted-beasts.js'),onError=console.warn}) {
-  let map=null, generation=0, actors=null, preparing=null, disposed=false, raid=null;
+  let map=null, generation=0, actors=null, preparing=null, disposed=false, raid=null, gate=null;
   // A visit whose residents failed to load (a module or model that did not arrive) tries
   // again a few times instead of staying empty for the rest of the visit (2026-11-27).
   let loading=false, failedAt=-1, failures=0, clock=0, lastError=null;
   function leave(){
-    generation++;map=null;preparing=null;loading=false;failedAt=-1;actors?.dispose();actors=null;raid?.dispose();raid=null;
+    generation++;map=null;preparing=null;loading=false;failedAt=-1;actors?.dispose();actors=null;raid?.dispose();raid=null;gate?.dispose();gate=null;
   }
   function enter(next,again=false){
     if(!supported.has(next)||disposed){if(map)leave();return;}
     if(map===next)return preparing;
     leave();map=next;if(!again)failures=0;
     const token=generation;loading=true;
+    if(next==='village')gate=createVillageGate(world,{getPlayer,battle,raid:()=>raid,onSwing:open=>playSound?.('block',{position:{x:VILLAGE_GATE.x,y:0,z:VILLAGE_GATE.z},volume:.7,rate:open?.62:.54})});
     const current=()=>!disposed&&generation===token&&world.mapId===next&&!world.scene.isDisposed;
     preparing=(async()=>{
       if(next==='village'){
@@ -51,13 +54,13 @@ export function createChapterResidentVisits({world,battle,getPlayer,onDefeat,
   }
   // Diagnostics for the frame recording (main.js probe): what this visit's residents are doing.
   function inspect(){return map?{map,loading,ready:!!actors,failures,lastError,...(actors?.inspect?.()??{})}:null;}
-  return {enter,leave,inspect,raid:raidFor,summonWitchDead:(...args)=>actors?.summonWitchDead?.(...args),update(dt,playing,paused=false){
+  return {enter,leave,inspect,raid:raidFor,get gate(){return gate;},summonWitchDead:(...args)=>actors?.summonWitchDead?.(...args),update(dt,playing,paused=false){
     if(!playing){if(map)leave();return;}
     if(paused)return;
     clock+=dt;
     if(world.mapId!==map){if(map||supported.has(world.mapId))enter(world.mapId);return;}
     if(!actors&&!loading&&failedAt>=0&&failures<=RETRIES&&clock-failedAt>=RETRY_SECONDS){const next=map;leave();enter(next,true);return;}
     if(actors){const player=getPlayer();if(player)actors.update(dt,player.position);}
-    raid?.update(dt);
+    raid?.update(dt);gate?.update(dt);
   },dispose(){disposed=true;leave();}};
 }
