@@ -67,7 +67,7 @@ const ALTAR_LIE=Object.freeze({map:'witch-cave',x:29,z:-39.55,up:2.12,yaw:Math.P
 const LEAD=Object.freeze({id:'youth',calls:['c2-lead-call-1','c2-lead-call-2','c2-lead-call-3'],ride:'c2-lead-ride',ahead:'c2-lead-beast',ways:Object.freeze({
  village:Object.freeze({start:'c2-lead-go',to:[{x:.3,z:57.5},{x:.35,z:66},{x:1.9,z:72.4}]}),
  'great-plains':Object.freeze({to:[[-77.8,-29.4],[-69.8,-25.1],[-61.7,-20.4],[-53.7,-15.8],[-45.6,-11],[-37.8,-5.8],[-30.3,-.2],[-23,6],[-16.3,12.7],[-10.2,19.3],[-3.8,24],[3.6,18.3],[10.9,12.2],[17.8,6],[24.5,-.4],[31.1,-7.3],[37.3,-14.6],[43,-22],[48.2,-29.6],[53.1,-37.6],[56.2,-45.9],[63.7,-50.5],[62.4,-59.7],[60.4,-66.6]].map(([x,z])=>Object.freeze({x,z}))}),
- 'monster-forest':Object.freeze({start:'c2-lead-forest',handover:'c2-lead-camp',home:Object.freeze({x:0,z:50.5}),to:[{x:3.5,z:36.9},{x:5.1,z:30.8},{x:4.4,z:24.7},{x:3.4,z:19.6}]}),
+ 'monster-forest':Object.freeze({start:'c2-lead-forest',handover:'c2-lead-camp',home:Object.freeze({x:0,z:56.2}),to:[{x:3.5,z:36.9},{x:5.1,z:30.8},{x:4.4,z:24.7},{x:3.4,z:19.6}]}),
 })});
 const LEADING=['E28/forest','E28/camp'];
 const TENDER='v03_elena_saint';
