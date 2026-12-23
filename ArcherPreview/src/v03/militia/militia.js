@@ -128,9 +128,11 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
 
  // ---- the call ----
  // The raid that is on now: a key of CALLS, or null.
+ const asked={step:null,quest:null,name:null};
  function raidOn(){
   if(api.world?.mapId!=='village')return null;if(story.waves?.phase==='fight')return 'W01';
-  const log=story.log,step=log?.step?.(),quest=log?.quest?.();if(!step?.raid||step.map!=='village'||!quest)return null;const name=quest.id+'/'+step.id;return calls[name]?name:null;
+  const log=story.log,step=log?.step?.(),quest=log?.quest?.();if(!step?.raid||step.map!=='village'||!quest)return null;
+  if(step!==asked.step||quest!==asked.quest){asked.step=step;asked.quest=quest;const name=quest.id+'/'+step.id;asked.name=calls[name]?name:null;}return asked.name;
  }
  function begin(name){
   key=name;call=calls[name];phase='fight';yours=ours=0;ringing=null;searched=false;restLeft=0;down=false;for(const foe of foes())foe.militiaHp=undefined;
@@ -168,12 +170,12 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  const postOf=f=>{spot.x=GATE.x+f.spec.post[0];spot.z=GATE.z+f.spec.post[1];return spot;};
  function turn(f,yaw,dt,rate=8){const by=wrap(yaw-f.yaw);f.yaw=wrap(f.yaw+Math.max(-rate*dt,Math.min(rate*dt,by)));return Math.abs(by);}
  // Whoever stands about: nobody goes through anybody.
+ let count=0;function near(f,p,r){if(!p||Math.abs(p.x-f.x)>3||Math.abs(p.z-f.z)>3)return;bodies[count*3]=p.x;bodies[count*3+1]=p.z;bodies[count*3+2]=r;count++;}
  function others(f){
-  let n=0;const add=(x,z,r)=>{bodies[n*3]=x;bodies[n*3+1]=z;bodies[n*3+2]=r;n++;},near=p=>Math.abs(p.x-f.x)<3&&Math.abs(p.z-f.z)<3;
-  for(let i=0;i<line.length;i++){const o=line[i];if(o!==f&&near(o))add(o.x,o.z,.62);}
-  const h=hero();if(h&&near(h))add(h.x,h.z,.72);const by=ally();if(by&&near(by))add(by.x,by.z,.7);
-  const list=foes();for(let i=0;i<list.length;i++){const foe=list[i],p=foe.actor?.position;if(p&&free(foe)&&near(p))add(p.x,p.z,(foe.radius??.4)+.36);}
-  return n;
+  count=0;for(let i=0;i<line.length;i++)if(line[i]!==f)near(f,line[i],.62);
+  near(f,hero(),.72);near(f,ally(),.7);
+  const list=foes();for(let i=0;i<list.length;i++)if(free(list[i]))near(f,list[i].actor?.position,(list[i].radius??.4)+.36);
+  return count;
  }
  // One step toward a place; round corners by a way that is looked for once per goal (one search a frame at most). Returns what is left.
  function go(f,x,z,pace,dt,look=null){
