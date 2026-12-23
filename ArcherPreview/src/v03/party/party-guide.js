@@ -12,7 +12,7 @@
 // Moves the member of the story's cast who is there anyway (cast-models.js walkTo); owns no scene object, only a crouch over
 // his standing pose, given back in drop().
 import {livingFoe} from '../chain-ray.js';
-import {createCrouchPose} from '../story-poses.js';
+import {createBonePose} from '../bone-pose.js';
 import {inSight,openSpot,roadWay} from './party-ground.js';
 
 // ahead: the metres he keeps before them. wait: with more between them he stops (still: while they stand about); near: and goes
@@ -20,8 +20,18 @@ import {inSight,openSpot,roadWay} from './party-ground.js';
 // danger: he goes no nearer to a beast; flee: and backs away from one inside this; calm: seconds after it is over. skip: how
 // long one straight leg of his way may be. call: seconds between his calls. lost: metres behind them at which he is set down
 // farther on, unseen. there: at the end of his way; hand: they are with him there. away: out of their company. room: his width.
-export const GUIDE=Object.freeze({ahead:6,wait:13,still:9,near:7,slow:1.7,top:5.4,rush:6.7,home:4.2,danger:11,flee:6.5,calm:1.1,skip:7,call:[5.5,8],lost:28,there:1.1,hand:7.5,away:15,room:.34});
+// elbow: nearer than this to somebody he makes room: he talks with his hands. pass/horse: how wide he goes round somebody.
+export const GUIDE=Object.freeze({ahead:6,wait:13,still:9,near:7,slow:1.7,top:6,rush:6.9,home:4.2,danger:8.8,flee:5.2,calm:1.1,skip:7,call:[5.5,8],lost:28,there:1.1,hand:7.5,away:15,room:.34,elbow:1.2,pass:.8,horse:1.5});
 
+// Low on bent knees, his eyes on what is ahead: the direction of each bone [up, ahead, to his left] (bone-pose.js). No deeper:
+// his trousers and boots are not made for a knee on the ground (looked at 2026-12-23). The soles stay flat.
+export const LOW=Object.freeze([
+ ['mixamorig:Spine','mixamorig:Spine1',[1,.36,0]],['mixamorig:Spine1','mixamorig:Spine2',[1,.42,0]],['mixamorig:Spine2','mixamorig:Neck',[1,.36,0]],['mixamorig:Neck','mixamorig:Head',[1,.16,0]],['mixamorig:Head','mixamorig:HeadTop_End',[1,-.10,0]],
+ ['mixamorig:LeftArm','mixamorig:LeftForeArm',[-.92,.36,.16]],['mixamorig:LeftForeArm','mixamorig:LeftHand',[-.55,.86,-.14]],
+ ['mixamorig:RightArm','mixamorig:RightForeArm',[-.96,.20,-.18]],['mixamorig:RightForeArm','mixamorig:RightHand',[-.70,.72,.06]],
+ ['mixamorig:LeftUpLeg','mixamorig:LeftLeg',[-.80,.58,.12]],['mixamorig:LeftLeg','mixamorig:LeftFoot',[-.95,-.30,0]],['mixamorig:LeftFoot','mixamorig:LeftToeBase',[-.67,.74,.06]],
+ ['mixamorig:RightUpLeg','mixamorig:RightLeg',[-.90,.38,-.12]],['mixamorig:RightLeg','mixamorig:RightFoot',[-.86,-.50,0]],['mixamorig:RightFoot','mixamorig:RightToeBase',[-.67,.74,-.12]],
+].map(row=>Object.freeze(row)));
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // His pace: what the player makes, more when he has less than `ahead` before them. lead: metres he is ahead (below nothing: behind).
 export function guidePace(lead,speed){return Math.max(GUIDE.slow,Math.min(lead<0?GUIDE.rush:GUIDE.top,speed+(GUIDE.ahead-lead)*.85));}
@@ -39,8 +49,9 @@ export function wayPoint(way,s,out={x:0,z:0}){
  out.x=a.x+(b.x-a.x)*k;out.z=a.z+(b.z-a.z)*k;return out;
 }
 
-export function createPartyGuide({api,story,chat=null,lines=()=>null,random=Math.random}){
- const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,ahead={x:0,z:0};
+// other(): where the one beside the player stands ({x,z}), or null.
+export function createPartyGuide({api,story,chat=null,lines=()=>null,other=()=>null,random=Math.random}){
+ const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,ahead={x:0,z:0},spare={x:0,z:0};
  let member=null,step=null,mapId=null,way=null,mode='idle',me=0,you=0,clock=0,retry=0,hidden=0,lastX=0,lastZ=0,speed=0;
  // told: what has been said here ('start', 'end', 'hand'). cut: he has taken the short cut. sent: he goes home; away: he has gone.
  let told='',callIn=0,called=0,turned=0,calm=0,riding=0,cut=false,sent=false,away=false,duck=null,low=0;
@@ -62,7 +73,12 @@ export function createPartyGuide({api,story,chat=null,lines=()=>null,random=Math
  }
  // From where he is now: he has left the way he was on.
  function again(){const h=hero(),left=way.goals.filter(goal=>goal.s>me+1);way=lay(self(),left.length?left:[way.goals.at(-1)]);me=0;you=h?alongWay(way,h.x,h.z):0;}
- function walk(x,z,pace,yaw,via=null){member.visual.walkTo?.(x,z,{yaw,heightAt:ground,speed:pace,via});}
+ // Whoever stands in his way (cast-models.js walkTo): he runs round them, wider round a horse.
+ function around(list){
+  const h=hero(),o=other(),wide=api.world?.riding?.active===true?GUIDE.horse:GUIDE.pass;let n=0;
+  if(h){list[0]=h.x;list[1]=h.z;list[2]=wide;n=1;}if(o&&wide===GUIDE.pass){list[n*3]=o.x;list[n*3+1]=o.z;list[n*3+2]=wide;n++;}return n;
+ }
+ function walk(x,z,pace,yaw,via=null){member.visual.walkTo?.(x,z,{yaw,heightAt:ground,speed:pace,via,around});}
  function go(){
   const at=self(),rest=[];let i=1;while(i<way.points.length-1&&way.at[i]<me+.3)i++;
   for(;i<way.points.length;i++)rest.push(way.points[i]);const goal=rest.pop();
@@ -81,18 +97,32 @@ export function createPartyGuide({api,story,chat=null,lines=()=>null,random=Math
  function crouch(on){
   if(on===!!duck)return;if(!on){duck.over=true;duck=null;return;}
   const mine=duck={pose:null,over:false},body=member.visual;
-  body.overlay?.((root,asset,dt)=>{mine.pose??=createCrouchPose(root);low=Math.max(0,Math.min(1,low+(mine.over?-dt:dt)*2.6));mine.pose.apply(low*low*(3-2*low));if(mine.over&&low<=0)body.overlay(null);});
+  body.overlay?.((root,asset,dt)=>{const pose=mine.pose??=createBonePose(root,LOW),rest=pose.feetAbove();low=Math.max(0,Math.min(1,low+(mine.over?-dt:dt)*2.6));pose.apply(low*low*(3-2*low));
+   // The body comes down as far as the bent leg lets it: the foot stays on the ground.
+   root.position.y-=pose.feetAbove()-rest;if(mine.over&&low<=0)body.overlay(null);});
  }
  function stand(){if(duck||low>0)member.visual.overlay?.(null);duck=null;low=0;}
- function flight(from){
-  const at=self(),turn=Math.atan2(at.x-from.x,at.z-from.z),nav=api.world?.navigation;
-  for(const by of [0,.6,-.6,1.2,-1.2])for(const far of [6,3.5]){const p={x:at.x+Math.sin(turn+by)*far,z:at.z+Math.cos(turn+by)*far};try{if(nav?.free?.(p,GUIDE.room)===false||nav?.segmentClear?.(at,p,GUIDE.room)===false)continue;}catch{continue;}return p;}
-  return null;
+ // How far the nearest beast is from a place, and how far a place lies off his way.
+ const clearance=p=>{const near=foeNear(p,16);return near?flat(near,p):16;},offWay=p=>flat(wayPoint(way,alongWay(way,p.x,p.z),spare),p);
+ const straight=(a,b)=>{const nav=api.world?.navigation;try{return nav?.free?.(b,GUIDE.room)!==false&&nav?.segmentClear?.(a,b,GUIDE.room)!==false;}catch{return false;}};
+ // Out of a beast's reach: back the way they came if he can, else anywhere that is farther from every beast there is, not only
+ // from this one (he ran off the road to the bear that sleeps beside it, 2026-12-23). null: he is as well off where he is.
+ function flight(){
+  const at=self();let best=null,most=clearance(at)+.8;const weigh=(p,off)=>{const worth=clearance(p)-off*.6;if(worth>most&&straight(at,p)){most=worth;best=p;}};
+  for(const back of [5,8,11])if(me>1)weigh(wayPoint(way,Math.max(0,me-back)),0);
+  for(let i=0;i<8;i++)for(const far of [6,3.5]){const p={x:at.x+Math.sin(i*Math.PI/4)*far,z:at.z+Math.cos(i*Math.PI/4)*far};weigh(p,offWay(p));}
+  return best;
+ }
+ // The fight is over, or was never his, and he stands off the road: back to it, where no beast is near.
+ function toRoad(){
+  let best=wayPoint(way,me),most=clearance(best);for(let s=me-3;most<GUIDE.danger&&s>me-16&&s>0;s-=3){const p=wayPoint(way,s),room=clearance(p);if(room>most){most=room;best=p;}}
+  const at=self();stand();walk(best.x,best.z,GUIDE.home,Math.atan2(best.x-at.x,best.z-at.z),roadWay(api,at,best,GUIDE.room)??null);
  }
  function hide(dt,threat,h,lead,busy){
   calm=0;if(mode!=='hide'){mode='hide';retry=0;if(!busy&&lead>0)shout(step.lead.ahead);face(threat??h);}
   if((retry-=dt)>0||clock-turned<.7)return;retry=.8;
-  const at=self(),near=foeNear(at,GUIDE.flee),out=near&&flight(near);
+  const at=self();if(!busy&&offWay(at)>2.5){if(!member.visual.walking)toRoad();return;}
+  const near=foeNear(at,GUIDE.flee),out=near&&flight();
   if(out){stand();walk(out.x,out.z,GUIDE.home,Math.atan2(near.x-out.x,near.z-out.z));retry=1.6;}else if(!member.visual.walking)crouch(true);
  }
  // ---- them ----
@@ -103,9 +133,19 @@ export function createPartyGuide({api,story,chat=null,lines=()=>null,random=Math
  function drop(){if(member)stand();member=null;way=null;mode='idle';}
  function wait(h){mode='wait';callIn=1.1;face(h);}
  function arrive(h){mode='there';hidden=0;callIn=GUIDE.call[0];face(h);}
+ // Somebody has come to stand right by him: a step back, his face to them.
+ function makeRoom(at,h){
+  const o=other(),by=o&&flat(o,at)<flat(h,at)?o:h,d=flat(by,at);if(d>=GUIDE.elbow)return false;
+  const turn=d>.01?Math.atan2(at.x-by.x,at.z-by.z):0,nav=api.world?.navigation;
+  for(const to of [0,.7,-.7,1.4,-1.4]){const p={x:at.x+Math.sin(turn+to)*(GUIDE.elbow+.25-d),z:at.z+Math.cos(turn+to)*(GUIDE.elbow+.25-d)};
+   try{if(nav?.segmentClear?.(at,p,GUIDE.room)===false)continue;}catch{/* open ground */}
+   if(flat(p,h)<GUIDE.elbow-.05||o&&flat(p,o)<GUIDE.elbow-.05)continue;walk(p.x,p.z,1.5,Math.atan2(by.x-p.x,by.z-p.z));turned=clock;return true;}
+  return false;
+ }
  // He keeps his face to them, and calls now and then.
  function look(dt,h,gap){
   const at=self(),yaw=member.visual.yaw??0;if(member.visual.walking)return;
+  if(clock-turned>.8&&makeRoom(at,h))return;
   if(clock-turned>2.4&&Math.abs(wrap(Math.atan2(h.x-at.x,h.z-at.z)-yaw))>.6){face(h);return;}
   if((callIn-=dt)>0)return;callIn=GUIDE.call[0]+random()*(GUIDE.call[1]-GUIDE.call[0]);if(gap>45)return;
   const calls=step.lead.calls;if(calls?.length&&!chat?.active)shout(calls[called++%calls.length]);member.visual.gesture?.('Big_Wave_Hello');

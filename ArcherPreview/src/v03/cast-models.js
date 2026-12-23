@@ -17,6 +17,7 @@ import {DIRECT_CAST,createDirectCastWorld} from './cast-direct.js';
 import {lightenCast} from './cast-lighter.js';
 import {STANCES,createStance} from './villager-stance.js';
 import {createRunStep} from './cast-run.js';
+import {blockBodies} from './body-block.js';
 
 // The driver (coachman), Halian (chief-son) and young Elena have models of their own (cast-direct.js,
 // 2026-12-02); they used to borrow the blacksmith and the vigilante sheets.
@@ -69,6 +70,8 @@ export const CAST_PROFILES=Object.freeze({
 });
 // Who runs when the pace asks for it (cast-run.js), instead of a walk played ever faster.
 const RUNNERS=new Set(['youth']);
+// Going round somebody: how much of each step goes to the side, and how near a corner that is taken counts as reached.
+const PASS=Object.freeze({aside:.35,near:.95}),crowd=[],stepTo={x:0,z:0},stepFrom={x:0,z:0};
 const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});
 const STANCE_FADE=.45,NO_STANCE=Object.freeze({apply(){}});
 const RETRY_LIMIT=3,RETRY_MS=2500;
@@ -186,7 +189,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   // once its map bookkeeping moves on, and this actor is owned by the story.
   const apply=record=>{const root=record.encounter.actor,yaw=pose.yaw,p=pose.position;root.position.copyFromFloats(p[0],p[1],p[2]);root.rotationQuaternion?.copyFromFloats(0,Math.sin(yaw/2),0,Math.cos(yaw/2));root.computeWorldMatrix(true);};
   // Behaviour state (all per actor, no per-frame allocation).
-  const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,actualSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',turning:false,clip:IDLE,from:null,fromTime:0,fade:0,fromStill:false,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},roam:null,talking:false,talkIndex:0,yaw:null,face:null};
+  const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,actualSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',turning:false,clip:IDLE,from:null,fromTime:0,fade:0,fromStill:false,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},around:null,pushed:false,roam:null,talking:false,talkIndex:0,yaw:null,face:null};
   const skip=SKIP_CLIPS[assetId];
   const profile=CAST_PROFILES[key]??DEFAULT_PROFILE;
   const notice=profile.notice??NOTICE;
@@ -312,14 +315,18 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    settleFidget(record);
    if(live.gestureLeft>0){live.gestureLeft-=dt;if(live.gestureLeft<=0)chooseIdle(record);return;}
    if(live.mode==='walk'){
-    const tx=live.target.x-pose.position[0],tz=live.target.z-pose.position[2],gap=Math.hypot(tx,tz);
+    // Somebody stands where the way goes: near enough is there (around, below).
+    const tx=live.target.x-pose.position[0],tz=live.target.z-pose.position[2],far=Math.hypot(tx,tz)||1e-6,gap=far-(live.pushed?PASS.near:0);live.pushed=false;
     // A route (walkTo via): the next corner follows on without stopping.
-    if(gap<.15&&live.route&&++live.routeIndex<live.route.length){const p=live.route[live.routeIndex];live.target.x=p.x;live.target.z=p.z;live.next=20;return;}
+    if(gap<.15&&live.route&&++live.routeIndex<live.route.length){const p=live.route[live.routeIndex];live.target.x=p.x;live.target.z=p.z;live.next=20;if(!(run?.weight>.5))return;return behave(record,dt);}
     if(gap<.15||live.next<=0){live.route=null;if(live.walkYaw!==null){live.yaw=live.walkYaw;pose.yaw=live.walkYaw;live.walkYaw=null;}scriptedWalk=false;chooseIdle(record);return;}
     const aligned=turnToward(Math.atan2(tx,tz),dt);const pace=live.walkYaw!==null?live.walkSpeed:WALK_SPEED*profile.walkRate,
      // A runner takes a bend without slowing down to a creep.
-     speed=aligned||run?.weight>.5&&Math.abs(wrap(Math.atan2(tx,tz)-live.yaw))<.9?pace:pace*.35,step=Math.min(gap,speed*dt);
-    const x=pose.position[0]+tx/gap*step,z=pose.position[2]+tz/gap*step;
+     speed=aligned||run?.weight>.5&&Math.abs(wrap(Math.atan2(tx,tz)-live.yaw))<.9?pace:pace*.35,step=Math.min(far,speed*dt);
+    let x=pose.position[0]+tx/far*step,z=pose.position[2]+tz/far*step;
+    // He goes round whoever stands in his way (walkTo around): out on the edge of their place, always a little to one side.
+    const n=live.around?live.around(crowd):0;stepTo.x=x;stepTo.z=z;stepFrom.x=pose.position[0];stepFrom.z=pose.position[2];
+    if(n>0&&blockBodies(stepTo,stepFrom,crowd,n)>0){stepTo.x=x+tz/far*PASS.aside*step;stepTo.z=z-tx/far*PASS.aside*step;blockBodies(stepTo,stepFrom,crowd,n);x=stepTo.x;z=stepTo.z;live.pushed=true;}
     if(live.walkYaw===null&&!scriptedWalk&&live.roam?.free&&!live.roam.free(x,z)){chooseIdle(record);return;}
     pose.position[0]=x;pose.position[2]=z;pose.position[1]=(live.walkHeight??live.roam?.heightAt)?.(x,z)??pose.position[1];
     live.actualSpeed=dt>1e-5?step/dt:pace;
@@ -429,8 +436,9 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // Story moves: walk to a spot (then face yaw), or play one gesture.
    // speed: metres a second (the clip keeps step with it).
    // via: corners ({x,z}) to pass on the way, in order (a navigation path).
-   walkTo(x,z,{yaw=null,heightAt=null,speed=WALK_SPEED,via=null}={}){
-    if(!pose)return;
+   // around(list): fills list with (x, z, radius) of people to go round and returns how many (body-block.js); asked every step.
+   walkTo(x,z,{yaw=null,heightAt=null,speed=WALK_SPEED,via=null,around=null}={}){
+    if(!pose)return;live.around=around;live.pushed=false;
     if(sleeping)actor.tick(0,true);
     live.route=via?.length?[...via,{x,z}]:null;live.routeIndex=0;
     const first=live.route?.[0];

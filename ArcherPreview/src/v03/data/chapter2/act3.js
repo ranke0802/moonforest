@@ -84,7 +84,7 @@ export const ACT3=Object.freeze({
   {cam:"e",e:{look:"j"}},
   ["엘레나",1,"하루만요?","Only one?","一日だけ？","就一天？","Chỉ một ngày thôi ạ?"],
   ["요아힘",0,"열흘을 다 달라고 하면 여신님이 화내실 것 같아서.","If I asked for all ten, I think the goddess would be angry.","十日ぜんぶくれと言ったら、女神様に怒られそうなので。","要是十天都想要，我怕女神会生气。","Nếu xin cả mười ngày, tôi sợ nữ thần giận."],
-  {cam:"palms",e:{look:"down"},j:{look:"out"}},
+  {cam:"palms",e:{look:"down"},j:{look:"e"}},
   ["엘레나",1,"…하루는 제가 말해 볼게요. 여신님께.","…I’ll ask her for the one day.","…一日分は、私が女神様に話してみます。","……那一天，我去跟女神说说看。","…Một ngày ấy, để em thưa với nữ thần."],
   {cam:"back",e:{look:"out"}},
   ["","one-day","우리는 손을 잡지 않았다. 손등이 두 번 스쳤고, 둘 다 사과하지 않았다.","We did not hold hands. The backs of our hands brushed twice, and neither of us apologised.","私たちは手をつながなかった。手の甲が二度触れて、どちらも謝らなかった。","我们没有牵手。手背碰了两次，谁都没有道歉。","Chúng tôi không nắm tay. Mu bàn tay chạm nhau hai lần, và chẳng ai xin lỗi."],

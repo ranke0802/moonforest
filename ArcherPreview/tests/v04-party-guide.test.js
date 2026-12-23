@@ -97,6 +97,26 @@ test('on the horse nobody runs before them: he says so and is at the forest firs
  assert.ok(s.said.includes(J.DIALOGUES['c2-lead-ride'][0].text));assert.equal(s.guide.mode,'there');assert.ok(flat(s.at,way.at(-1))<1.5);
 });
 
+test('chased about in the fight he runs back along the road, not off to another beast, and finds his way again',()=>{
+ const s=stage('monster-forest',{hero:{x:0,z:46}}),foe={active:true,brain:{hp:50},actor:{position:{x:3,z:27}},kind:'goblin'},bear={active:true,brain:{hp:90},actor:{position:{x:17,z:26}},kind:'corrupted-bear'};s.battle.encounters=[foe,bear];
+ for(let i=0;i<120;i++){s.tick(.05,step('camp'));if(flat(s.player.position,s.at)>3)s.toward(s.at,4.4);}
+ // The goblin goes for him, from this side and that, for half a minute.
+ s.battle.combatCount=1;let least=Infinity;for(let i=0;i<600;i++){const a=Math.floor(i/150)*1.9,g=foe.actor.position;if(i%150===0){g.x=s.at.x+Math.sin(a)*3.2;g.z=s.at.z+Math.cos(a)*3.2;}s.tick(.05,step('camp'));least=Math.min(least,flat(s.at,bear.actor.position));}
+ assert.ok(least>8.5,'he ran to the bear: '+least);foe.brain.hp=0;s.battle.combatCount=0;
+ for(let i=0;i<1200&&s.guide.mode!=='there';i++){s.tick(.05,step('camp'));if(flat(s.player.position,s.at)>4)s.toward(s.at,4.4);}
+ assert.equal(s.guide.mode,'there',JSON.stringify(s.guide.inspect()));
+ // Even when a fight has left him at the bear's side (it sleeps on): he comes back to the road and goes on.
+ const t=stage('monster-forest',{hero:{x:0,z:46}});t.battle.encounters=[bear];for(let i=0;i<60;i++)t.tick(.05,step('camp'));t.visual.path=[];t.at.x=12.8;t.at.z=24.4;t.player.position.x=10.4;t.player.position.z=26;
+ for(let i=0;i<1200&&t.guide.mode!=='there'&&!t.guide.inspect().sent;i++){t.tick(.05,step('camp'));if(flat(t.player.position,t.at)>4)t.toward(t.at,4.4);}
+ assert.ok(t.guide.mode==='there'||t.guide.inspect().sent,JSON.stringify(t.guide.inspect()));
+});
+
+test('they come to stand right by him: he makes room, for his hands',()=>{
+ const s=stage('village',{hero:{x:3.4,z:52}});for(let i=0;i<900&&s.guide.mode!=='there';i++){s.tick();if(flat(s.player.position,s.at)>3)s.toward(s.at,4.4);}
+ for(let i=0;i<60;i++){s.tick();if(flat(s.player.position,s.at)>.7&&i<20)s.toward(s.at,4.4);}
+ assert.ok(flat(s.player.position,s.at)>=GUIDE.elbow-.06,'still at his elbow '+flat(s.player.position,s.at));assert.equal(s.guide.mode,'there');
+});
+
 test('small sums: his pace, and a place along a way',()=>{
  assert.ok(guidePace(6,4.4)>4.3&&guidePace(6,4.4)<4.5);assert.ok(guidePace(2,4.4)>guidePace(6,4.4));assert.equal(guidePace(12,0),GUIDE.slow);assert.equal(guidePace(-4,6),GUIDE.rush);
  const way={points:[{x:0,z:0},{x:10,z:0},{x:10,z:10}],at:[0,10,20]};assert.equal(alongWay(way,4,1),4);assert.equal(alongWay(way,11,5),15);assert.deepEqual(wayPoint(way,15),{x:10,z:5});assert.equal(alongWay(way,4,1,12,20),12);

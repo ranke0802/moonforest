@@ -111,7 +111,10 @@ export default {
   'char.aria':'キャラクターメニュー','char.pages':'キャラクター画面','char.tab.Status':'ステータス','char.tab.Inventory':'所持品','char.tab.Skills':'スキル','char.warrior':'戦士','char.health':'体力',
   'char.stamina':'スタミナ','char.attack':'攻撃力','char.defense':'防御力','char.critical':'クリティカル','char.criticalRule':'背後から攻撃（1.3倍）','char.blow.quick':'連続斬りダメージ','char.blow.guard':'構え斬りダメージ','char.blow.heavy':'強攻撃ダメージ','char.blow.bolt':'光のダメージ','char.blow.lance':'溜めた光のダメージ','char.view':'戦士の姿。ドラッグで回転し、ピンチかホイールで拡大します。キーボード：矢印キーと＋または−。',
   'char.worn':'装備中の品','char.slot.sword':'剣','char.slot.shield':'盾','char.slot.helmet':'兜','char.slot.armor':'鎧','char.slot.gloves':'籠手','char.slot.boots':'ブーツ',
-  'char.slot.charm1':'お守り I','char.slot.charm2':'お守り II','char.filter.All':'すべて','char.type.Gear':'装備','char.type.Supplies':'消耗品','char.type.Materials':'素材','char.sort':'所持品の並べ替え',
+  'char.slot.charm1':'お守り I',
+  // A chapter played by two (party-gear.js, 2026-12-23): whose things are whose.
+  'char.slot.emblem':'聖印','char.slot.robe':'服','item.saint-emblem':'聖印','item.saint-emblem-broken':'割れた聖印','item.saint-robe':'聖女の服','item.note.saint-emblem':'光を集める聖印。ヨアヒムの剣とともに強くなります。','item.note.saint-emblem-broken':'割れた聖印。手放せずにいます。','item.note.saint-robe':'教会から着てきた服。ヨアヒムの鎧とともに丈夫になります。','char.wornBy':'{who}が装備中','char.equipFor':'{who}に装備','char.unfit':'{who}には合いません。','char.playing':'操作中','char.people':'誰の状態を見るか選ぶ','char.branch.light':'光','char.branch.prayer':'祈り','char.skill.lightBolt':'小さな光','char.skillText.lightBolt':'近くの敵に小さな光を飛ばします。','pickup.wearFor':'+{n} {who}に装備',
+  'char.slot.charm2':'お守り II','char.filter.All':'すべて','char.type.Gear':'装備','char.type.Supplies':'消耗品','char.type.Materials':'素材','char.sort':'所持品の並べ替え',
   'char.sort.Type':'種類順','char.sort.Name':'名前順','char.noReplacement':'交換できる装備がありません','char.empty':'アイテムがありません','char.change':'変化','char.swap':'変更','char.equipped':'装備中','char.equip':'装備する','char.unequip':'装備を外す','char.quickSet':'クイックスロットに登録済み',
   'char.use':'使う','char.quickAssign':'クイックスロットに登録','char.usePotion':'回復薬を飲む','char.durability':'耐久 {hp} / {max}','char.materialNote':'村で売ったり製作に使ったりできる素材です。','char.skills':'戦闘スキル',
   'char.locked':'この練習ではまだ使えません','char.skill.combo':'連続攻撃','char.skill.heavy':'強攻撃','char.skill.guard':'防御の構え','char.skill.push':'盾で押す','char.skill.justGuard':'ジャストガード',

@@ -8,7 +8,8 @@ const SHOW_MS=4800,MIN_UPDATE_MS=1200,REWARD_MS=6000,REWARD_WAITING=3,FADE_MS=50
 // compare(id): how much a picked-up piece of gear beats the one worn in its slot (a number > 0), or null.
 // equip(id): wears it. A better piece's row gets a "+N 착용" button (2026-12-08, user); a press wears it and the
 // row says so. The row keeps its time; the button is the only control in the stack.
-export function createPickupNotice(root,{compare=null,equip=null}={}){
+// wearer(): the name of the one it goes on, where that is not always the player (chapter 2: party-gear.js).
+export function createPickupNotice(root,{compare=null,equip=null,wearer=null}={}){
  const doc=root.ownerDocument,stack=doc.createElement('div');
  stack.className='acquisition-stack mf-pickup-notice';
  stack.setAttribute('role','status');stack.setAttribute('aria-live','polite');stack.setAttribute('aria-atomic','false');
@@ -43,7 +44,7 @@ export function createPickupNotice(root,{compare=null,equip=null}={}){
    const row=createAcquisitionRow(doc,id,name(id,count),t('pickup.received'),townItemIcon);
    const better=compare&&equip?compare(id):null;
    if(better>0){
-    const wear=doc.createElement('button');wear.type='button';wear.className='mf-pickup-wear';wear.textContent=t('pickup.wear',{n:better});
+    const wear=doc.createElement('button');wear.type='button';wear.className='mf-pickup-wear';const who=wearer?.()||null;wear.textContent=who?t('pickup.wearFor',{n:better,who}):t('pickup.wear',{n:better});
     wear.addEventListener('click',event=>{event.stopPropagation();if(!(compare(id)>0)){wear.disabled=true;return;}if(equip(id)){wear.textContent=t('pickup.worn');wear.disabled=true;}});
     row.append(wear);row.classList.add('has-wear');
    }

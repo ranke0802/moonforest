@@ -139,7 +139,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // The wrists beside the rope, metres before it and to the hand’s own side: measured on her hands, the rope goes through both fists.
  const FIST=Object.freeze([.043,.027]);
  function ropeOf(one){
-  if(!set?.bell)return null;const [r,f,u]=set.bell.at,at=spot([r,f,0,u]),fx=Math.sin(one.yaw),fz=Math.cos(one.yaw),lx=Math.cos(one.yaw)*one.rig.left,lz=-Math.sin(one.yaw)*one.rig.left;
+  if(!set?.bell)return null;const [r,f,known]=set.bell.at,own=api.world?.scene?.getTransformNodeByName?.(set.bell.node),u=own?own.position.y-(set.y??0):known,at=spot([r,f,0,u]),fx=Math.sin(one.yaw),fz=Math.cos(one.yaw),lx=Math.cos(one.yaw)*one.rig.left,lz=-Math.sin(one.yaw)*one.rig.left;
   let dx=one.x-at.x,dz=one.z-at.z;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;
   for(let i=0;i<2;i++){const side=i?rope.right:rope.left,s=i?-1:1,down=u-set.bell.hands[i],out=Math.sin(lean)*down;side.set(at.x+dx*out-fx*FIST[0]+lx*FIST[1]*s,at.y-Math.cos(lean)*down,at.z+dz*out-fz*FIST[0]+lz*FIST[1]*s);}
   return rope;
@@ -253,10 +253,12 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  function rideShot(name){
   const W=set.at,g=set.y,fx=Math.sin(set.yaw),fz=Math.cos(set.yaw),rx=fz,rz=-fx,t=shotAge,car=carriage(),F=car.seat.feet,see=(out,ahead,right,up)=>out.set(W.x+fx*ahead+rx*right,g+up,W.z+fz*ahead+rz*right);
   if(name==='plains'){const k=ease(t/2.6),hold=Math.min(1.6,Math.max(0,t-2.6)/3);see(eye,-(48-26*k-1.6*hold),24-13*k-.8*hold,42-29*k-.8*hold);see(aim,14-8*k,0,1);}
-  // The two on the bench, from ahead and her side, the canopy behind them (the painting 'spring-wagon'); then she alone.
-  else if(name==='bed'){const k=ease(t/6);see(eye,3.35-.25*k,-1.55+.12*k,2.12);see(aim,F[2]-.05,-.02,1.86);}
-  else if(name==='bed2'){const near=1.22-.12*ease(t/5);see(eye,F[2]+near*.86,-.28-near*.62,2.10);see(aim,F[2]-.06,-.24,1.94);}
-  else if(name==='driver'||name==='driver2'){const near=(name==='driver'?1.55:1.25)-.16*ease(t/5);see(eye,F[2]+near*.68,near*.74,F[1]+1.02);see(aim,F[2],0,F[1]+.92);}
+  // The two on the bench, from ahead over the horse's back, the canopy behind them: she looks at him as he talks, and from her own side that
+  // showed the back of her head. bed2: she alone, looking ahead (the painting 'spring-wagon'); bed3: she alone, turned to him.
+  else if(name==='bed'){const k=ease(t/6);see(eye,3.25-.25*k,.50-.10*k,2.18);see(aim,F[2]-.05,.0,1.84);}
+  else if(name==='bed2'){const near=1.22-.12*ease(t/5);see(eye,F[2]+near*.86,-.31-near*.62,2.10);see(aim,F[2]-.06,-.27,1.94);}
+  else if(name==='bed3'){const near=1.20-.12*ease(t/5);see(eye,F[2]+near*.90,-.31+near*.42,2.12);see(aim,F[2]-.06,-.27,1.93);}
+  else if(name==='driver'||name==='driver2'){const near=(name==='driver'?1.55:1.25)-.16*ease(t/5);see(eye,F[2]+near*.68,near*.74,F[1]+1.02);see(aim,F[2],0,F[1]+(name==='driver'?.99:1.02));}
   else if(set.ride.edge&&(name==='over'||name==='over2'||name==='eface'||name==='far'||name==='near')){
    // By her: over her shoulder to the road, her face, the wagon as she sees it.
    const O=way.edge??=car.edge(),y=height(O.x,O.z),tx=W.x+fx*1.6,tz=W.z+fz*1.6,dx=tx-O.x,dz=tz-O.z,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d,k=ease(t/6);

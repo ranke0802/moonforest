@@ -4,7 +4,7 @@ import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {createSkirtLegs,giveWay,SKIRT,TASSET} from '../src/v03/skirt-legs.js';
+import {BED,createSkirtLegs,giveWay,SKIRT,TASSET} from '../src/v03/skirt-legs.js';
 
 const N=8;
 // Hips, two legs of three joints and the eight strips, set up as the model has them (scripts/cast-rig/skirtw.py).
@@ -101,4 +101,49 @@ test('a heel thrown up behind goes under the cloth, not through it',()=>{
    for(const u of [.35,.6,.85,1]){const p=Vector3.Lerp(knee,foot,u),q=[side(p)-a[0],up(p)-a[1]],along=(q[0]*d[0]+q[1]*d[1])/len;if(along<0||along>len)continue;seen++;
     const outside=(q[0]*-d[1]+q[1]*d[0])/len;assert.ok(outside<-.035*scale,`${scale}x thigh ${thigh} shin ${shin} at ${u}: ${(outside*100).toFixed(1)} cm`);}}
   assert.ok(seen>=8,'the calf was behind the cloth in '+seen+' places');l.engine.dispose();}
+});
+
+// What somebody in the saddle sits on: how far below her hips the horse's back is, by the way behind them, and how much farther down by the way
+// out to its flank. Metres, measured on the ridden horse standing, walking and galloping: from the saddle (its cantle first) and from the bare
+// back behind it.
+const BACK=Object.freeze({
+ saddle:Object.freeze([[0,.31],[.10,.22],[.15,.17],[.21,.19],[.30,.28],[.40,.245],[.50,.24],[.60,.262],[.70,.30],[.80,.34],[.90,.46],[1,.62],[1.15,.95]]),
+ behind:Object.freeze([[0,.23],[.10,.23],[.20,.25],[.30,.285],[.40,.315],[.50,.36],[.60,.46],[.70,.61],[.85,.92]]),
+ flank:Object.freeze([[0,0],[.12,.01],[.18,.025],[.24,.065],[.30,.15],[.34,.34],[.40,.75]]),air:.018,
+});
+const DIR=Array.from({length:8},(_,i)=>{const f=i*Math.PI/4;return [Math.sin(f),Math.cos(f)];});
+const read=(rows,x)=>{let i=0;while(i<rows.length-2&&x>rows[i+1][0])i++;const [x0,y0]=rows[i],[x1,y1]=rows[i+1];return y0+(y1-y0)*Math.max(0,(x-x0)/(x1-x0));};
+// How far below her hips that back is, at a place x to her side and z ahead of her.
+const backUnder=(seat,x,z)=>read(BACK[seat],Math.max(0,-z))+read(BACK.flank,Math.abs(x));
+// The two angles at which each strip lies on it, [upper, lower], or null for what hangs before her. First every strip by itself; then the cloth
+// between two of them, which is drawn halfway from one to the other and would cut through a round rump: the one that hangs steeper is raised.
+function layOver(seat,{at,knee,hem,heights:[y0,y1,y2]}){
+ const long=y0-y1,longer=y1-y2,A1=at.map((r,i)=>Math.atan2(knee[i]-r,long)),A2=hem.map((r,i)=>Math.atan2(r-knee[i],longer)),L1=at.map((r,i)=>Math.hypot(knee[i]-r,long)),L2=hem.map((r,i)=>Math.hypot(r-knee[i],longer));
+ const deep=([dx,dz],r)=>backUnder(seat,dx*r,dz*r)-BACK.air;
+ const half=(way,r0,d0,l,from)=>{let a=from;for(let o=.01;o<l;o+=.01){const d=deep(way,r0+o)-d0;if(o*o+d*d<l*l)a=Math.max(a,Math.atan2(o,d));}while(a<1.7&&d0+l*Math.cos(a)>deep(way,r0+l*Math.sin(a)))a+=.01;return a;};
+ const bed=DIR.map((way,i)=>{if(way[1]>.01)return null;const a=half(way,at[i],0,L1[i],A1[i]);return [a,half(way,at[i]+L1[i]*Math.sin(a),L1[i]*Math.cos(a),L2[i],-.2)];});
+ // where strip i takes a point that hangs `out` from the middle in the direction `way`, `down` below the waist: [x, down, z]
+ const taken=(i,way,out,down)=>{const [dx,dz]=DIR[i],turn=(px,py,ox,oy,a)=>{const c=Math.cos(a),n=Math.sin(a);return [ox+(px-ox)*c+(py-oy)*n,oy+(py-oy)*c-(px-ox)*n];},side=out*(way[0]*dz-way[1]*dx);
+  let r=out*(way[0]*dx+way[1]*dz),d=down;if(down>long){const [kr,kd]=turn(knee[i],long,at[i],0,bed[i][0]-A1[i]);[r,d]=turn(r,down,knee[i],long,bed[i][1]-A2[i]);r+=kr-knee[i];d+=kd-long;}else [r,d]=turn(r,down,at[i],0,bed[i][0]-A1[i]);
+  return [r*dx+side*dz,d,r*dz-side*dx];};
+ for(let pass=0;pass<120;pass++){let moved=false;for(let i=0;i<DIR.length;i++){const j=(i+1)%DIR.length;if(!bed[i]||!bed[j])continue;
+  const f=(i+.5)*2*Math.PI/DIR.length,way=[Math.sin(f),Math.cos(f)];let up=0,low=0;
+  for(let t=.1;t<=2.001;t+=.1){const u=Math.min(1,t),v=Math.max(0,t-1),mean=k=>(k[i]+k[j])/2,out=mean(at)+(mean(knee)-mean(at))*u+(mean(hem)-mean(knee))*v,down=long*u+longer*v,p=taken(i,way,out,down),q=taken(j,way,out,down),into=(p[1]+q[1])/2-backUnder(seat,(p[0]+q[0])/2,(p[2]+q[2])/2)+BACK.air*.5;if(t<=1.001)up=Math.max(up,into);else low=Math.max(low,into);}
+  if(up>0){const k=bed[i][0]<bed[j][0]?i:j;bed[k][0]=Math.min(1.5,bed[k][0]+.02);moved=true;}if(low>0){const k=bed[i][1]<bed[j][1]?i:j;bed[k][1]=Math.min(1.42,bed[k][1]+.03);if(up<=0&&bed[k][1]>=1.4)bed[k][0]+=.02;moved=true;}}
+  if(!moved)break;}
+ return bed;
+}
+
+test('the bed of the skirt on the horse is the one its measured back asks for',()=>{for(const seat of ['saddle','behind']){const want=layOver(seat,SKIRT);want.forEach((row,i)=>{if(!row){assert.equal(BED[seat][i],null);return;}row.forEach((v,k)=>assert.ok(Math.abs(v-BED[seat][i][k])<.04,seat+' '+i+' '+want.map(r=>r&&r.map(n=>n.toFixed(2)).join('/'))));});}});
+test('in the saddle and behind it the back of the skirt lies on the horse, wherever along it one looks; on her feet it hangs again',()=>{
+ for(const seat of ['saddle','behind']){
+  const l=lady();l.run(60);const home=[l.at('cloth_sk4B'),l.at('hem4')];for(const [s,o] of [['Left',1],['Right',-1]])l.legs[s].hip.rotationQuaternion=Quaternion.RotationAxis(new Vector3(0,0,1),.62*o).multiply(Quaternion.RotationAxis(Vector3.Right(),-.7));
+  const hips=l.at('mixamorig:Hips'),under=p=>backUnder(seat,p.x-hips.x,p.z-hips.z);
+  let worst=0;for(let i=0;i<=20;i++){l.skirt.astride(seat,i/20);l.skirt.update(1/30);}l.run(30);
+  // the cloth between two strips as well
+  for(const [i,j] of [[3,4],[4,5]]){const mid=(m,n)=>Vector3.Lerp(l.at(m),l.at(n),.5),a=mid('cloth_sk'+i+'A','cloth_sk'+j+'A'),b=mid('cloth_sk'+i+'B','cloth_sk'+j+'B'),c=mid('hem'+i,'hem'+j);for(let t=0;t<=1;t+=.1)for(const p of [Vector3.Lerp(a,b,t),Vector3.Lerp(b,c,t)])worst=Math.max(worst,(hips.y-p.y)-under(p));}
+  for(const i of [3,4,5]){const a=l.at('cloth_sk'+i+'A'),b=l.at('cloth_sk'+i+'B'),c=l.at('hem'+i);for(let t=0;t<=1;t+=.1)for(const p of [Vector3.Lerp(a,b,t),Vector3.Lerp(b,c,t)])worst=Math.max(worst,(hips.y-p.y)-under(p));}
+  assert.ok(worst<.012,seat+' into the horse '+worst.toFixed(3));assert.ok(hips.y-l.at('cloth_sk4B').y>under(l.at('cloth_sk4B'))-.12,'nor does it stand in the air');
+  l.skirt.astride(null);for(const s of ['Left','Right'])l.swing(s,0,0);l.run(150);assert.ok(Vector3.Distance(l.at('cloth_sk4B'),home[0])<.012);assert.ok(Vector3.Distance(l.at('hem4'),home[1])<.02);l.engine.dispose();
+ }
 });

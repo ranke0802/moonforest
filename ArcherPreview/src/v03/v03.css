@@ -1263,7 +1263,8 @@ html[data-mf-motion="reduce"] .v03-chapter-news{animation:none}
 @keyframes v03-paint-right{from{transform:translate(1.7%,0) scale(1.045)}to{transform:translate(-1.7%,-.4%) scale(1.055)}}
 @keyframes v03-paint-left{from{transform:translate(-1.7%,.3%) scale(1.05)}to{transform:translate(1.7%,-.3%) scale(1.045)}}
 @media (prefers-reduced-motion:reduce){.v03-dialogue-portrait.is-journal.is-in{animation:none!important}}
-.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-box{min-height:0;background:none;border-color:transparent;box-shadow:none;max-width:min(880px,92vw);padding-bottom:4px}
+/* A soft dark behind the words alone: over the bright hands of "first-aid" they could hardly be read (2026-12-23). */
+.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-box{min-height:0;background:radial-gradient(closest-side,#070509b8 0%,#07050996 45%,#07050900 100%);border-color:transparent;box-shadow:none;max-width:min(880px,92vw);padding-bottom:4px}
 .v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-box::before,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-box::after{display:none}
 .v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-head{justify-content:center}
 .v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden])) .v03-dialogue-text{min-height:0;text-align:center;font-size:clamp(17px,2.7vmin,23px);text-shadow:0 2px 6px #000,0 0 14px #000}
@@ -1276,7 +1277,7 @@ html[data-mf-motion="reduce"] .v03-chapter-news{animation:none}
 :is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))).is-written .v03-dialogue-next{opacity:.85}
 :is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,#0000,#d9bd84 34%,#0000 44%,#0000 56%,#d9bd84 66%,#0000);filter:drop-shadow(0 1px 2px #000)}
 :is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-5px 0 0 -4px;background:#f0d9a4;transform:rotate(45deg);box-shadow:0 0 0 1px #2a1f10,0 0 8px #000;animation:v03-caption-on 1.8s ease-in-out infinite}
-:is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next:focus-visible{outline:1px solid #f0d9a4aa!important;outline-offset:0}
+:is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next:focus-visible{outline:0!important}
 @keyframes v03-caption-on{50%{transform:translateY(3px) rotate(45deg);opacity:.55}}
 @media (prefers-reduced-motion:reduce){.v03-dialogue-next::after{animation:none!important}}
 html[data-mf-motion="reduce"] .v03-dialogue-next::after{animation:none!important}

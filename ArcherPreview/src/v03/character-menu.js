@@ -1,6 +1,8 @@
 import {statusEquipment} from './status-equipment.js';
 import {forgeHistory} from './forge-history.js';
-import {bagContents,characterItems,combatSkills,PASSIVE_CELLS,SKILL_BRANCHES,SKILL_COLUMNS,SKILL_OPEN,SLOTS} from './character-menu-data.js';
+import {bagContents,characterItems,combatSkills,PASSIVE_CELLS,SAINT_BRANCHES,SAINT_PASSIVES,saintSkills,SKILL_BRANCHES,SKILL_COLUMNS,SKILL_OPEN,SLOTS} from './character-menu-data.js';
+import {personName} from './party-gear.js';
+import {TIP_TEXT} from './data/chapter2/text.js';
 import {PASSIVE_LIMITS,SKILL_REFUND_GOLD} from './character-progression.js';
 import {swordWaveText} from './sword-wave-data.js';
 import {createCharacterPortrait,PORTRAIT_PITCH} from './character-menu-camera.js';
@@ -23,7 +25,10 @@ const ORBIT_KEYS=new Map([['ArrowLeft',[-36,0]],['ArrowRight',[36,0]],['ArrowUp'
 const BRANCH_ART=Object.freeze({
   sword:['M19 3l-9.5 9.5M9 11l4 4M5 19l3.5-3.5M19 3v3l-8 8-3-3 8-8z'],
   shield:['M12 3l7 2.5v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V5.5z','M12 7v9M8.5 11h7'],
-  footwork:['M9 4h5v9l5 3v4H9z','M9 16h10']
+  footwork:['M9 4h5v9l5 3v4H9z','M9 16h10'],
+  // Elena's: a light with its rays, and two hands laid together.
+  light:['M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z','M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1'],
+  prayer:['M12 3.5c-1.6 3-2.6 6-2.6 9.2L6 16.5V20h5.2l.8-1.6.8 1.6H18v-3.5l-3.4-3.8c0-3.2-1-6.2-2.6-9.2z','M12 3.5v14.9']
 });
 
 export function createCharacterMenu({root,read,equip,equipItem,unequipItem,registerItem,unregisterItem,usePotion,subject,mount,onPause,learnSkill,refundSkills}){
@@ -54,6 +59,8 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
   const warriorView={alpha:0,beta:PORTRAIT_PITCH,zoom:STATUS_ZOOM},horseView={alpha:HORSE_DEFAULT_ALPHA,beta:PORTRAIT_PITCH,zoom:1};
   let orbit=warriorView,mountPage=null,mountModel=null;
   let page='Status',filter='All',sort='Type',selected='',poseFrame=null,bagScrollTop=0,restoreBagFocus=false;
+  // Whose pages these are in a chapter played by two (party-gear.js): the one who is played, until the other is asked for.
+  let viewed=null,shownPerson=null;
   let slotPicker=null;
   let pendingDraw=0,disposed=false,portrait=null,portraitScene=null,retryDraw=0,lessons=null,lessonLang='',skillPick='';
   const lang=()=>doc.documentElement.lang||'ko';
@@ -63,7 +70,7 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
   }
   function drawPortrait(){
       pendingDraw=0;
-      const live=subject();
+      const live=subject(viewed);
       if(!live||!dialog.open||!poseFrame||doc.hidden||disposed)return;
       if(portraitScene!==live.scene){portrait?.dispose();portrait=createCharacterPortrait(live.scene);portraitScene=live.scene;}
       const model=page==='Mount'?mountModel:live;
@@ -114,9 +121,22 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
     const frame=make('div','mf-menu-pose');frame.tabIndex=0;frame.setAttribute('role','group');frame.setAttribute('aria-label',label);
     attachGestures(frame);return frame;
   }
+  // The two of them, side by side, over their page. Alone, or in a chapter of one: nothing.
+  function people(state,page){
+    if(!(state.people?.length>1))return null;
+    const row=make('div','mf-menu-people');row.setAttribute('role','group');row.setAttribute('aria-label',t('char.people'));
+    for(const one of state.people){
+      const entry=button('',()=>{viewed=one.id;show(page);body.querySelector('.mf-menu-people [aria-pressed=true]')?.focus();});
+      entry.dataset.person=one.id;entry.setAttribute('aria-pressed',String(one.id===state.person));
+      entry.append(make('span','',speaker(one.name)));if(one.playing)entry.append(make('small','',t('char.playing')));row.append(entry);
+    }
+    return row;
+  }
   function status(state,items){
-    const stats=make('section','mf-menu-card mf-menu-stats'),details=make('dl');
-    stats.append(make('h2','',state.name?speaker(state.name):t('char.warrior')),details);
+    // Only what goes on this one.
+    if(state.fits)items=items.filter(state.fits);
+    const stats=make('section','mf-menu-card mf-menu-stats'),details=make('dl'),two=people(state,'Status');
+    if(two)stats.append(two,details);else stats.append(make('h2','',state.name?speaker(state.name):t('char.warrior')),details);
     const progress=state.progression;
     if(progress){
       stat(details,t('char.progressLevel'),progress.level>=progress.cap?progress.level+' (MAX)':progress.level);
@@ -140,8 +160,8 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
       const result=unequipItem(slot);
       if(result!==false){show('Status');body.querySelector('[data-gear-slot="'+slot+'"]')?.focus();}
     }):null});
-    for(const [index,slot] of SLOTS.entries()){
-      const label=t('char.slot.'+slot);
+    for(const [index,slot] of (state.slots??SLOTS).entries()){
+      const label=t(state.slotLabels?.[slot]??'char.slot.'+slot);
       const worn=items.find(row=>row.slot===slot&&row.worn);
       const entry=make('button');entry.type='button';entry.dataset.gearSlot=slot;
       if(worn?.quality)entry.dataset.quality=worn.quality;
@@ -190,13 +210,15 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
       if(row.note)detail.append(make('p','',row.note));
       if(row.forgeGrades!==undefined)detail.append(forgeHistory(root.ownerDocument,row.level,row.forgeGrades));
       if(row.worn){
-        detail.append(make('span','mf-menu-equipped',t('char.equipped')));
-        if(unequipItem&&(row.slot==='shield'||row.slot==='armor')){
+        detail.append(make('span','mf-menu-equipped',row.wearer?t('char.wornBy',{who:personName(row.wearer)}):t('char.equipped')));
+        if(unequipItem&&!row.fixed&&(row.slot==='shield'||row.slot==='armor')){
           detail.append(button(t('char.unequip'),()=>{restoreBagFocus=true;unequipItem(row.slot);show('Inventory');}));
         }
         return;
       }
-      if(row.tradeId&&row.slot){detail.append(button(t('char.equip'),()=>{restoreBagFocus=true;equipItem?.(row.tradeId);show('Inventory');}));return;}
+      // His to wear, and he is not here: it stays in the bag.
+      if(row.person&&row.slot&&!state.equipFor){detail.append(make('p','',t('char.unfit',{who:personName(state.person)})));return;}
+      if(row.tradeId&&row.slot){detail.append(button(row.person?t('char.equipFor',{who:personName(row.person)}):t('char.equip'),()=>{restoreBagFocus=true;equipItem?.(row.tradeId);show('Inventory');}));return;}
       if(row.quick){
         const targets=make('div','mf-menu-potion-slots');
         targets.setAttribute('role','group');targets.setAttribute('aria-label',t('char.quickAssign'));
@@ -226,7 +248,7 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
     for(const row of list){
       const tile=button('',()=>inspect(row));
       const labels=[row.level===0?row.name+' +0':row.name];
-      if(row.worn)labels.push(t('char.equipped'));
+      if(row.worn)labels.push(row.wearer?t('char.wornBy',{who:personName(row.wearer)}):t('char.equipped'));
       if(row.broken)labels.push(t('char.gearBroken'));
       if(row.quantity>1)labels.push(t('shop.inBag',{n:row.quantity}));
       tile.title=row.broken?row.name+' · '+t('char.gearBroken'):row.name;
@@ -264,19 +286,20 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
   function skills(state){
     // The lesson hints in the chosen language: localized once per language.
     if(!lessons||lessonLang!==language()){lessons=localizeChapter(cloneChapter(LESSONS),LESSONS);lessonLang=language();}
-    const list=combatSkills(lessons,state.touch,state.allows),progress=state.progression;
-    if(progress)for(const passive of PASSIVE_CELLS){
+    const saint=state.light===true,BRANCHES=saint?SAINT_BRANCHES:SKILL_BRANCHES,cells=saint?PASSIVE_CELLS.filter(cell=>SAINT_PASSIVES.includes(cell.id)):PASSIVE_CELLS;
+    const list=saint?saintSkills(lessons,state.touch,state.allows,TIP_TEXT,language()):combatSkills(lessons,state.touch,state.allows),progress=state.progression;
+    if(progress)for(const passive of cells){
       const rank=progress.skills[passive.id]??0,limit=PASSIVE_LIMITS[passive.id];
       list.push({...passive,name:t('char.skill.'+passive.id),rank,limit,need:passive.need??[],available:rank>0});
     }
     const byId=new Map(list.map(skill=>[skill.id,skill]));
-    const rows=SKILL_BRANCHES.length*2;
+    const rows=BRANCHES.length*2;
     const tree=make('section','mf-menu-card mf-skill-tree'),detail=make('section','mf-menu-card mf-skill-detail');
     tree.setAttribute('aria-label',t('char.skill.tree'));
     const branches=make('div','mf-skill-branches');
-    for(const branch of SKILL_BRANCHES)branches.append(make('span','',t('char.branch.'+branch)));
+    for(const branch of BRANCHES)branches.append(make('span','',t('char.branch.'+branch)));
     if(progress){
-      const bar=make('div','mf-skill-training');
+      const bar=make('div','mf-skill-training'),two=people(state,'Skills');
       const points=make('output','',t('char.skill.points',{n:progress.points}));
       const reset=button(t('char.skill.reset',{gold:SKILL_REFUND_GOLD}),()=>{
         if(!bar.isConnected||reset.disabled)return;
@@ -288,13 +311,13 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
           if(!saved)trainingMessage(t('toast.failed'));
           treeFocus();
         });
-        const cancel=button(t('confirm.cancel'),()=>{bar.replaceChildren(points,reset);reset.focus();});
+        const cancel=button(t('confirm.cancel'),()=>{bar.replaceChildren(...(two?[two]:[]),points,reset);reset.focus();});
         bar.replaceChildren(make('span','',t('char.skill.refundConfirm',{n:progress.spent,gold:SKILL_REFUND_GOLD})),confirm,cancel);
         cancel.focus();
       });
       reset.disabled=!refundSkills||progress.spent===0||state.gold<SKILL_REFUND_GOLD;
       if(reset.disabled&&refundSkills)reset.title=progress.spent===0?t('char.skill.points',{n:progress.points}):t('shop.noGold');
-      bar.append(points,reset);tree.classList.add('has-training');tree.append(bar);
+      bar.append(...(two?[two]:[]),points,reset);tree.classList.add('has-training');tree.append(bar);
     }
     function treeFocus(){
       body.querySelector('.mf-skill-node[aria-pressed=true]')?.focus();
@@ -368,14 +391,14 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
       label.append(make('b','',skill.name),make('em','',state));node.append(branchIcon(skill.branch),label);
       nodes.set(skill.id,node);grid.append(node);
     }
-    for(const [row,col] of SKILL_OPEN){
-      if(progress&&PASSIVE_CELLS.some(skill=>skill.row===row&&skill.col===col))continue;
+    for(const [row,col] of saint?[]:SKILL_OPEN){
+      if(progress&&cells.some(skill=>skill.row===row&&skill.col===col))continue;
       // U59 (2026-11-29): an empty dashed place keeps the tree's shape; it no longer reads "추후 추가".
       const slot=make('i','mf-skill-node is-open');slot.style.gridArea=row+' / '+col;
       slot.setAttribute('aria-hidden','true');grid.append(slot);
     }
     tree.append(branches,grid);body.append(tree,detail);
-    inspect(byId.get(skillPick)??byId.get('weaponCare')??list[0]);
+    inspect(byId.get(skillPick)??byId.get(saint?'lance':'weaponCare')??list[0]);
   }
   function show(name){
     if(disposed)return;
@@ -384,11 +407,12 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
     if(pendingDraw)win.cancelAnimationFrame(pendingDraw);pendingDraw=0;
     slotPicker?.dispose();slotPicker=null;clearMount();page=name;poseFrame=null;delete root.dataset.characterPortrait;relabel();
     if(!dialog.open){
-      filter='All';Object.assign(warriorView,{alpha:0,beta:PORTRAIT_PITCH,zoom:STATUS_ZOOM});
+      filter='All';viewed=null;Object.assign(warriorView,{alpha:0,beta:PORTRAIT_PITCH,zoom:STATUS_ZOOM});
       Object.assign(horseView,{alpha:HORSE_DEFAULT_ALPHA,beta:PORTRAIT_PITCH,zoom:1});dialog.showModal();root.dataset.characterMenu='';onPause();
     }
     orbit=name==='Mount'?horseView:warriorView;
-    const state=read();
+    const state=read(viewed);dialog.dataset.person=state.person??'';
+    if(shownPerson!==(state.person??null)){shownPerson=state.person??null;Object.assign(warriorView,{alpha:0,beta:PORTRAIT_PITCH,zoom:STATUS_ZOOM});}
     gold.textContent=state.gold.toLocaleString(lang())+' G';dialog.dataset.page=name;
     bagTitle.textContent=t('char.tab.Inventory');
     if(name==='Inventory'){

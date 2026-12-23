@@ -65,10 +65,7 @@ export class HorseCoat extends MaterialPluginBase {
         float tail=1.0-smoothstep(tailEdge-.55,tailEdge+.55,p.x);
         float mane=smoothstep(-2.0,2.0,p.x)*smoothstep(57.0+.48*p.x,61.0+.48*p.x,p.y);
         float strands=max(tail,mane)*(1.0-smoothstep(.051,.093,lightness));
-        // The floor under a dark coat keeps its paint readable. A pure bright colour goes without: it came out as brick (#DB3E00).
-        float strongest=max(horseCoat.r,max(horseCoat.g,horseCoat.b)),weakest=min(horseCoat.r,min(horseCoat.g,horseCoat.b));
-        float pure=smoothstep(.9,1.0,1.0-weakest/max(strongest,.001))*smoothstep(.02,.2,strongest);
-        vec3 dye=mix(vec3(.043*(1.0-pure)),vec3(.86),horseCoat.rgb);
+        vec3 dye=mix(vec3(.043),vec3(.86),horseCoat.rgb);
         vec3 painted=dye*clamp(pow(max(lightness,.001)/.115,.76),.16,1.35);
         float dyeLight=dot(horseCoat.rgb,vec3(.2126,.7152,.0722));
         vec3 hair=mix(surfaceAlbedo,vec3(lightness),.7)*mix(.32,.84,sqrt(dyeLight));
