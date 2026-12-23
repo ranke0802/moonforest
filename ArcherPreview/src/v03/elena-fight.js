@@ -52,7 +52,7 @@ import {createTurnArms} from './elena-limbs.js';
 import {createTurnMass,createTurnVeil} from './elena-turn-mass.js';
 import {createTurnRig} from './elena-turn-rig.js';
 import {TURN_CUT,createTurnShow,turnBeat,turnSeconds} from './elena-turn-cut.js';
-import {setMourningNight} from '../mourning-elena-look.js';
+import {setMourningNight} from '../mourning-night.js';
 import {createSaintFallPose} from './elena-fall-pose.js';
 import {createElenaDomain,DOMAIN_CRACK_SECONDS} from './elena-domain.js';
 import {playElenaSfx} from './elena-sfx.js';

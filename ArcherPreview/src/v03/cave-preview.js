@@ -10,7 +10,6 @@ import {ELENA_SIZE} from '../elena-spec.js';
 import {createElenaDomain,DOMAIN_CRACK_SECONDS} from './elena-domain.js';
 import {createCaveDungeon} from './cave-dungeon.js';
 import {createCinemaFrame} from './elena-cinema.js';
-import {createElenaFight,ELENA_FIGHT} from './elena-fight.js';
 import {playElenaSfx} from './elena-sfx.js';
 import {reducedMotion} from './accessibility.js';
 import {t} from './i18n.js';
@@ -25,7 +24,8 @@ const ease=v=>{v=clamp01(v);return v*v*(3-2*v);};
 
 // Seconds of the shatter finish. The turn itself is the game's own cut (elena-fight.js, elena-turn-cut.js), run here as it is.
 export const PREVIEW_TURN_TIMING=Object.freeze({finishSeconds:3.0});
-const TURN_STEP=Object.freeze({id:ELENA_FIGHT.step,kind:'elena'});
+// (elena-fight.js comes with the story's chunk: imported when a turn begins, never with the first load.)
+const TURN_STEP=Object.freeze({id:'saint',kind:'elena'});
 
 export function parseCavePreview(search=''){
  try{
@@ -50,7 +50,7 @@ function buildSwitchHref(href,nextPreview){
 export function createCavePreviewController({doc,view,root,battle,combatFeel=null,api,mode}){
  const info=CAVE_PREVIEW_MODES[mode]??CAVE_PREVIEW_MODES.cave;
  let domain=null,dungeon=null,dungeonUnlocked=false,keyHandler=null,clueBtn=null,banner=null,disposed=false;
- let cinema=null,turn=null;
+ let cinema=null,turn=null,turnReady=null;
  let stage='idle'; // 'idle' | 'turn' | 'fight' | 'finish' | 'done'
  let stageT=0,expanded=false,shattered=false,runSerial=0,shake=0;
  let savedCam=null,savedFov=null,finishFromAlpha=0,finishBaseBeta=1.24,finishBaseRadius=8.2;
@@ -156,17 +156,17 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   domain?.dispose?.();domain=null;
  }
  // The turn as the game plays it: the fight of M08 with nothing after it (no Vivian, no lines).
- function beginTurn(){
-  endTurn();
+ async function beginTurn(serial){
+  endTurn();const {createElenaFight}=await import('./elena-fight.js');if(disposed||serial!==runSerial)return;
   const heightAt=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??CAVE_BOSS.height;
   turn=createElenaFight({api:Object.create(api,{battle:{value:battle}}),doc,line:()=>'',say:()=>{},t,ground:heightAt,introduced:()=>true,
    makeVivian:()=>({root:null,place(){},dispose(){},settled:Promise.resolve(true)})});
-  return turn.prepare(ELENA_FIGHT.map);
+  turnReady=turn.prepare('witch-cave');
  }
  function endTurn(){
   // Its domain may have become this preview's own (update, stage 'turn'): it goes with the turn's pieces.
   if(turn&&domain&&turn.parts().fx?.domain===domain)domain=null;
-  turn?.dispose();turn=null;
+  turn?.dispose();turn=turnReady=null;
  }
 
  function syncViewFocus(clock){
@@ -369,8 +369,8 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
    domain?.reset?.();
    const eng=api.world?.scene?.getEngine?.();
    const hasWebGL=!!eng?._gl&&eng?.constructor?.name!=='NullEngine';
-   const ready=beginTurn();
-   await Promise.all([Promise.resolve(preload).catch(()=>false),domain?.prepare?.(),...(hasWebGL?[ready]:[])]);
+   await beginTurn(serial);
+   await Promise.all([Promise.resolve(preload).catch(()=>false),domain?.prepare?.(),hasWebGL?turnReady:null]);
    if(disposed)return false;
    if(serial!==runSerial)return true;
    const saint=activeElena(1)??activeElena();

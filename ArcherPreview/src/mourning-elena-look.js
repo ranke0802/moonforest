@@ -7,16 +7,12 @@ import {configureCharacterExteriorStencil} from './character-ink-stencil.js';
 import {registerNpcInteriorInk} from './character-interior-ink.js';
 import {CAVE_FOG_GLSL} from './cave-fog-cover.js';
 import {bindCaveFogMaterial,caveFogFallback,readyShaderEffect} from './cave-fog-binding.js';
+import {mourningNight as night} from './mourning-night.js';
 import '@babylonjs/core/Shaders/ShadersInclude/fogVertexDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/fogVertex.js';
 import '@babylonjs/core/Shaders/ShadersInclude/fogFragmentDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/fogFragment.js';
 
-// The dark she rises out of in her turn (v03/elena-turn-cut.js): x how dark 0..1, y..z the heights in the world between which the
-// light gives way to it. All zero outside that cut: her approved colour comes out bit for bit.
-const night=new Float32Array(4);
-// below: what is left of the dark under that height.
-export function setMourningNight(amount=0,from=0,to=1,below=0){night[0]=amount;night[1]=from;night[2]=Math.max(from+.01,to);night[3]=Math.min(amount,below);}
 export const MOURNING_REFERENCE_LOOK=Object.freeze({...CHARACTER_STYLE_DEFAULTS.mourning,pbr:false});
 const vertexSource=`precision highp float;
 attribute vec3 position;attribute vec3 normal;
