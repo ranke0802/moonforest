@@ -74,7 +74,7 @@ class TreeCoverage extends MaterialPluginBase {
 
 // Props tall and wide enough to hide the player: they fade like trees and
 // buildings when they stand between the camera and the player.
-export const TALL_PROPS=new Set(['watchtower','well','market-stall','covered-wagon','wood-03-plank-gate']);
+export const TALL_PROPS=new Set(['watchtower','well','market-stall','covered-wagon','wood-03-plank-gate','gate-leaf','palisade','bell-tower']);
 // 0.3 (2026-11-29, user, checklist U04): low roadside props also fade when they come
 // between the camera and the hero (the firewood after a dodge covered half the screen).
 // Their meshes already carry the coverage plugin; this only lists them for the check.
