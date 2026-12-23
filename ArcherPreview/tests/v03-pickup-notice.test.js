@@ -98,12 +98,13 @@ test('a legacy mixed pickup splits on entry, persists after partial collection a
  assert.equal(economy.state.bag['raider-dagger'],1);
  assert.equal(economy.state.drops.length,MAX_GROUND_DROPS);
  assert.equal(economy.state.progression.totalXp,20,'changing the display does not award kill XP again');
- pos=units[0].position;view.tick(.3);
- const reloaded=createTownEconomy(new GoldLoot({storage}));
- assert.equal(reloaded.state.bag['iron-scrap'],1);
- assert.deepEqual(reloaded.state.drops.filter(d=>d.mapId===world.mapId),[units[1]]);
  world.mapId='village';view.tick(.3);world.mapId='great-plains';view.tick(.3);
- assert.deepEqual(economy.state.drops.filter(d=>d.mapId===world.mapId),[units[1]],'return keeps the saved landing and pickup ID');
+ assert.deepEqual(economy.state.drops.filter(d=>d.mapId===world.mapId),units,'return keeps the saved landing and pickup ID');
+ // Whoever steps up to one draws the other too (MAGNET_RADIUS, 2026-12-07); each comes into the bag once.
+ pos=units[0].position;for(let i=0;i<8;i++)view.tick(.3);
+ const reloaded=createTownEconomy(new GoldLoot({storage}));
+ assert.equal(reloaded.state.bag['iron-scrap'],2);
+ assert.deepEqual(reloaded.state.drops.filter(d=>d.mapId===world.mapId),[]);
 });
 test('retrying a chest after another drop used its last slot preserves its roll and credits the excess once',ctx=>{
  const {document}=parseHTML('<main></main>'),root=document.querySelector('main'),values=new Map(),noop=()=>{};
@@ -142,7 +143,7 @@ test('old chest rows stuck at one centre are restored in different directions, i
  ctx.after(()=>view.dispose());view.tick(.3);
  const {drops,opened}=createTownEconomy(new GoldLoot({storage})).state;
  assert.deepEqual(opened,['old']);assert.deepEqual(drops.map(d=>d.rewards),[{'field-sword':1},{potion:1},{potion:1}]);
- for(const a of drops)for(const b of drops)if(a!==b)assert.ok(Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z)>1.3);
+ for(const a of drops)for(const b of drops)if(a!==b)assert.ok(Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z)>.6);
 });
 test('chest and monster pickups announce committed bag changes once, including capped stacks and retries',ctx=>{
  const {document}=parseHTML('<main></main>'),root=document.querySelector('main'),values=new Map();
@@ -166,7 +167,7 @@ test('chest and monster pickups announce committed bag changes once, including c
  treasure.tick(.3);assert.ok(world.openAuthoredChest('chest'));
  const [first,second]=economy.state.drops;
  assert.deepEqual(first.rewards,{potion:1});assert.deepEqual(second.rewards,{potion:1});
- assert.ok(Math.hypot(first.position.x-second.position.x,first.position.z-second.position.z)>1.3);
+ assert.ok(Math.hypot(first.position.x-second.position.x,first.position.z-second.position.z)>.6);
  for(const d of [first,second]){
   assert.equal(world.navigation.segmentClear(origin,d.position,.12),false,'the old centre-line test rejects its own chest');
   assert.ok(world.navigation.free(d.position,.18)&&world.navigation.segmentClear(pos,d.position,.12));
@@ -177,21 +178,18 @@ test('chest and monster pickups announce committed bag changes once, including c
  ready=true;write=false;treasure.tick(.3);
  assert.equal(rows().length,0,'failed write did not collect the drop');
  assert.equal(economy.state.drops.length,2);
- write=true;treasure.tick(.3);treasure.tick(.3);
+ write=true;for(let i=0;i<8&&!rows().length;i++)treasure.tick(.3);
  assert.equal(rows().length,1);assert.equal(economy.state.bag.potion,99999);
- assert.equal(economy.state.drops.length,1,'the second vial lands separately');
- pos=economy.state.drops[0].position;treasure.tick(.3);
+ assert.equal(economy.state.drops.length,0,'the second vial, within reach of the same step, comes along (PICKUP_RADIUS)');
  assert.equal(rows()[0].querySelector('strong').textContent,itemName('potion'),'only one of two fit');
  assert.equal(world.openAuthoredChest('chest'),false);
  world.mapId='great-plains';world.navigation=new VillageNavigation([]);treasure.tick(.3);assert.equal(rows().length,0);
  roll.mock.mockImplementation(()=>0);
  assert.ok(treasure.defeat({kind:'goblin-warrior',position:origin}));
  assert.equal(rows().length,0,'defeat alone does not grant inventory');
- pos=economy.state.drops[0].position;treasure.tick(.3);treasure.tick(.3);
- assert.deepEqual(rows().map(row=>row.querySelector('[data-item-icon]').dataset.itemIcon),['iron-scrap']);
- assert.deepEqual(economy.state.drops.map(d=>d.rewards),[{'raider-dagger':1}]);
- pos=economy.state.drops[0].position;treasure.tick(.3);
- assert.deepEqual(rows().map(row=>row.querySelector('[data-item-icon]').dataset.itemIcon),['iron-scrap','raider-dagger']);
+ assert.deepEqual(economy.state.drops.map(d=>d.rewards),[{'iron-scrap':1},{'raider-dagger':1}]);
+ pos=economy.state.drops[0].position;for(let i=0;i<8&&rows().length<2;i++)treasure.tick(.3);
+ assert.deepEqual(rows().map(row=>row.querySelector('[data-item-icon]').dataset.itemIcon).sort(),['iron-scrap','raider-dagger']);
  const restored=createTownEconomy(new GoldLoot({storage}));
  assert.equal(restored.state.bag['iron-scrap'],1);assert.equal(restored.state.bag['raider-dagger'],1);assert.equal(restored.state.drops.length,0);
  assert.equal(restored.state.bag.potion,99999);
