@@ -10,8 +10,8 @@ import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
 // points: of a path; raw: moments read; before, after: seconds round the contact; idle: share of its top speed under which the
 // limb is not striking yet; longer: how far both ends go on; least: metres; beyond: of the way after the contact; wider: round the body;
-// most: metres before the contact.
-export const PATH=Object.freeze({points:24,raw:48,before:.36,after:.15,idle:.3,longer:.15,least:.95,beyond:.34,wider:1.1,most:4.2});
+// most: metres before the contact; body: round the warrior.
+export const PATH=Object.freeze({points:24,raw:48,before:.36,after:.15,idle:.3,longer:.15,least:.95,beyond:.34,wider:1.1,most:4.2,body:.32});
 const LIMBS=['mixamorig:RightHand','mixamorig:LeftHand','mixamorig:RightFoot','mixamorig:LeftFoot'];
 const known=new Map(),tables=new WeakMap(),done=new WeakSet();
 

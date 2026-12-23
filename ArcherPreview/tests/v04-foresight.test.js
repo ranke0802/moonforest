@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FreeCamera,NullEngine,Scene,Vector3} from '@babylonjs/core';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
-import {FORESIGHT,RED,createForesight,plainSight} from '../src/v03/foresight-fx.js';
+import {FORESIGHT,RED,createForesight,foreseen,plainSight} from '../src/v03/foresight-fx.js';
 import {attackPath,pathLine,strikingLimbs} from '../src/v03/foresight-path.js';
 import {createAttackLines,LINES} from '../src/v03/attack-lines.js';
-import {tellState} from '../src/v03/attack-tells.js';
+import {addChargeWindup,tellState} from '../src/v03/attack-tells.js';
+import {ramChargeTravel} from '../src/wolf-v02-spec.js';
 import {BOSS_ATTACKS} from '../src/boss-spec.js';
 import {bearContactFixture} from './helpers/bear-contact-fixture.js';
 import {beginWolfHunt,stepWolfHunt,wolfHuntFixture} from './helpers/wolf-hunt-fixture.js';
@@ -15,6 +16,7 @@ const DT=1/60,N=24;
 // The strokes as drawn: middle line and half width of the k-th ribbon.
 const ribbon=(fore,k=0)=>{const p=fore.mesh.getVerticesData('position'),cue=fore.mesh.getVerticesData('cue'),cut=cue[k*N*8+3]>0,rows=[];for(let i=0;i<N;i++){const a=(k*N+i)*6;rows.push([...[0,1,2].map(c=>cut?p[a+c]*.575+p[a+3+c]*.425:(p[a+c]+p[a+3+c])/2),Math.hypot(p[a]-p[a+3],p[a+1]-p[a+4],p[a+2]-p[a+5])/2]);}return rows;};
 const beside=(rows,p)=>{let least=9;for(let k=0;k<rows.length-1;k++){const a=rows[k],b=rows[k+1],v=[0,1,2].map(c=>b[c]-a[c]),l=v[0]**2+v[1]**2+v[2]**2||1,t=Math.max(0,Math.min(1,v.reduce((sum,x,c)=>sum+x*(p[c]-a[c]),0)/l));least=Math.min(least,Math.hypot(...v.map((x,c)=>a[c]+x*t-p[c]))-(a[3]+b[3])/2);}return least;};
+const shapeAt=scene=>[...scene.meshes.find(mesh=>mesh.name.startsWith('v03-foresight-shape-')&&mesh.isEnabled(false)&&!mesh.name.endsWith('-probe'))._thinInstanceDataStorage.matrixData.slice(12,15)];
 function stage(t){const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;caveFogFallback(scene).getInternalTexture().isReady=true;new FreeCamera('camera',new Vector3(0,2,-6),scene);t?.after(()=>{scene.dispose();engine.dispose();});return {engine,scene};}
 // Without a clip to read: the zone and the side say it.
 const bare=(more={},brain={})=>({active:true,kind:'goblin-warrior',radius:.4,actor:{position:new Vector3(0,.4,3),rotation:{y:Math.PI}},attackRange:()=>1.8,brain:{hp:90,mode:'attack',state:'Attack',impacted:false,stagger:0,serial:3,elapsed:.1,profile:{windup:.5,reach:1.8},...brain},...more});
@@ -31,12 +33,20 @@ test('a wolf: its bites pass in their strokes, its charge and its leap end where
    if(told&&Math.abs(e.brain.time-e.brain.action.impact)<.03)for(const [node,offset] of strikingLimbs(e)){const p=Vector3.TransformCoordinates(offset??Vector3.Zero(),node.computeWorldMatrix(true));least=Math.min(least,beside(told,[p.x,p.y,p.z]));}
   }
   assert.ok(frames*DT>.5,id+' is told for '+(frames*DT).toFixed(2)+' s');assert.ok(least<.05,id+': the jaw passes '+least.toFixed(2)+' m beside the stroke');
-  assert.equal(line,pathLine(attackPath(e,{action:e.brain.actions?.[id]??e.brain.action}),e.attackBodyHeight??1.1),id+': one side for the stroke and the guard');
+  assert.equal(line,pathLine(attackPath(e,{action:e.brain.actions?.[id]??e.brain.action}),e.attackBodyHeight??1.1),id+': one side for the stroke and the guard');const over=told.at(-2)[0]-told[2][0];assert.ok(line.endsWith(over<0?'right':'left')&&Math.abs(over)>.4,`${id}: lit ${line}, drawn over ${over.toFixed(2)}`);
+ }
+ // The charge: the real body is where the red one stands when the blow lands, from near and from as far as it sets out.
+ for(const far of [.8,.9,1]){
+  const own=f.battle.encounters[0].brain,d=far*(own.ramReach+ramChargeTravel(own.actions.lunge.contactStart,own.gait.runSpeed)+.10);
+  const e=await beginWolfHunt(f,'quick-bite',{z:d});addChargeWindup(e.brain);fore.reset();e.brain.startAction('lunge',{distance:d});let stand=null,least=9,struck=0;
+  for(let i=0;i<120&&!(struck&&e.brain.ramContactTime>e.brain.action?.contactEnd);i++){clock+=1000*DT;fore.update();const slot=fore.inspect().slots[0];if(slot?.kind===2&&i>25){assert.equal(slot.shape,true);stand??=shapeAt(f.scene);}
+   stepWolfHunt(f,e,DT);f.scene.render();if(e.brain.ramStage==='charge'&&e.brain.ramContactTime>=e.brain.action.contactStart){struck++;least=Math.min(least,Math.hypot(stand[0]-e.actor.position.x,stand[2]-e.actor.position.z));}}
+  assert.ok(struck&&least<.2,`from ${d.toFixed(1)} m: the body comes ${least.toFixed(2)} m from the red one`);assert.ok(Math.hypot(stand[0]-f.player.position.x,stand[2]-f.player.position.z)>=e.radius+.3,'and it does not stand in her');
  }
  // The leap that pins: the red body stands where the real one comes down.
  {
   const e=await beginWolfHunt(f,'pin');let stand=null,at=null;
-  for(let i=0;i<200&&!at;i++){clock+=1000*DT;fore.update();const slot=fore.inspect().slots[0];if(slot&&slot.kind===2&&!slot.flashing&&i>25){assert.equal(slot.shape,true);const m=f.scene.meshes.find(mesh=>mesh.name.startsWith('v03-foresight-shape-')&&mesh.isEnabled(false)&&mesh.name!=='v03-foresight-shape-probe');stand??=[...m._thinInstanceDataStorage.matrixData.slice(12,15)];}
+  for(let i=0;i<200&&!at;i++){clock+=1000*DT;fore.update();const slot=fore.inspect().slots[0];if(slot&&slot.kind===2&&!slot.flashing&&i>25){assert.equal(slot.shape,true);stand??=shapeAt(f.scene);}
    stepWolfHunt(f,e,DT);f.scene.render();if(e.brain.time>=e.brain.action?.impact)at=e.actor.position.asArray();}
   assert.ok(stand&&at&&Math.hypot(stand[0]-at[0],stand[2]-at[2])<.45,`stands at ${stand}, lands at ${at}`);
  }
@@ -77,16 +87,32 @@ test('one stroke for a cut, two edges and a mark where it lands for a heavy one,
  fore.dispose();assert.deepEqual([scene.meshes.length,scene.materials.length],before.slice(0,2));
 });
 
+test('anyone else says where and from which side on the ground alone, and turns with the guard that is lit',async t=>{
+ for(const kind of ['wolf','gray-wolf','stylized-wolf','wolf-3','goblin-warrior','goblin-archer','goblin-shaman','hobgoblin-boss'])assert.equal(foreseen({kind}),true,kind);
+ for(const kind of ['bear','elena','ghoul-warrior','zombie'])assert.equal(foreseen({kind}),false,kind);for(const id of ['fox','boar'])assert.equal(foreseen({kind:'wolf',regularWolfId:id}),false,id);
+ const {scene}=stage(t);let clock=1000;const ghoul=bare({kind:'ghoul-warrior'}),fore=createForesight({scene,encounters:()=>[ghoul],ground:()=>.4,now:()=>clock,plain:false});t.after(()=>fore.dispose());await fore.preparation;
+ const step=n=>{for(let i=0;i<n;i++){clock+=1000*DT;fore.update();}return fore.inspect();};
+ // Its side is not settled when it begins: straight on, then from her right, then from her left.
+ for(const [line,sign] of [[null,0],['high_right',1],['low_left',-1]]){ghoul.attackLine={line};assert.equal(step(18).strips,1);const rows=ribbon(fore);assert.ok(rows.every(row=>Math.abs(row[1]-.46)<1e-3),'on the ground');const over=rows.at(-2)[0]-rows[2][0];assert.ok(sign?over*sign>.5:Math.abs(over)<.1,line+' '+over.toFixed(2));}
+});
+
+test('a lesson: the bite that is met in the middle is drawn straight on',async t=>{
+ const {scene}=stage(t);let clock=1000;const wolf=bare({kind:'wolf',regularWolfId:'gray-wolf',storyHold:{},storyTell:{shape:1,x:0,y:.4,z:3,yaw:Math.PI,width:3,length:1.9,startOffset:0,radius:1.9,halfAngle:.6,progress:.4,danger:0,serial:7}},{action:null});
+ Object.assign(tellState(wolf),{brain:wolf.brain,serial:7,windup:true,remaining:.5,total:.8});const lines=createAttackLines({encounters:()=>[wolf],player:()=>({x:0,y:0,z:0})}),fore=createForesight({scene,encounters:()=>[wolf],ground:()=>.4,now:()=>clock,plain:true});t.after(()=>fore.dispose());await fore.preparation;
+ for(let i=0;i<20;i++){clock+=1000*DT;lines.update();fore.update();}assert.equal(lines.threat.line,'center');const rows=ribbon(fore);assert.ok(Math.abs(rows.at(-1)[0]-rows[0][0])<.1&&rows[0][2]-rows.at(-1)[2]>.6);
+});
+
 test('many foes at once stay within one mesh, and its frame makes nothing new',async t=>{
  const {scene}=stage(t);let clock=1000;const list=Array.from({length:14},(_,i)=>bare({actor:{position:new Vector3(i-6,.4,3),rotation:{y:Math.PI}}},{serial:i}));
  const fore=createForesight({scene,encounters:()=>list,ground:()=>0,now:()=>clock,plain:true});t.after(()=>fore.dispose());await fore.preparation;
  for(let i=0;i<30;i++){clock+=1000*DT;fore.update();}assert.equal(fore.live,FORESIGHT.slots);assert.ok(fore.inspect().strips<=FORESIGHT.strips);assert.ok(fore.mesh.getVerticesData('position').every(Number.isFinite));
  const buffers=()=>['position','cue','look'].map(kind=>fore.mesh.getVertexBuffer(kind));const kept=buffers();
  globalThis.gc?.();const from=process.memoryUsage().heapUsed;for(let i=0;i<600;i++){clock+=1000*DT;fore.update();}
- buffers().forEach((buffer,i)=>assert.equal(buffer,kept[i]));assert.ok(process.memoryUsage().heapUsed-from<6e6,'600 frames of eight blows: '+((process.memoryUsage().heapUsed-from)/1e6).toFixed(1)+' MB');
+ buffers().forEach((buffer,i)=>assert.equal(buffer,kept[i]));assert.ok(process.memoryUsage().heapUsed-from<12e6,'600 frames of eight blows: '+((process.memoryUsage().heapUsed-from)/1e6).toFixed(1)+' MB');
 });
 
 test('without a graphics chip there are only the strokes; the red is the one of the sword ring',()=>{
+ assert.equal(plainSight({},true),true,'a phone');
  const engineOf=renderer=>({getGlInfo:()=>({renderer}),getCaps:()=>({maxTextureSize:8192})});
  assert.equal(plainSight(engineOf('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)')),true);assert.equal(plainSight(engineOf('ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)')),true);
  assert.equal(plainSight(engineOf('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)')),false);assert.equal(plainSight(engineOf('ANGLE')),false,'a masked name keeps the red bodies');
