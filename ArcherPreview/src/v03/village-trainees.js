@@ -21,15 +21,18 @@ export function createTrainees({api,story,drill:getDrill=loadDrill,makeBody=crea
   f={id,spec:DRILL[id],member,visual:member.visual,body:null,sword:null,seated:false,mode:'wait',left:between(DRILL[id].wait),row:Math.round(between(DRILL[id].row)),at:0,cut:null,next:0,run:false,seen:0,
    what:{pose:null,stroke:null,at:0,arms:true,speed:0,yaw:0,reach:null},layer:null};
   f.layer=(root,asset,dt)=>draw(f,root,asset,dt);rows.set(id,f);
-  const made=shape(api.world.scene,'v04-waster-'+id,waster());f.sword=made;made.mesh.rotationQuaternion=new Quaternion();made.mesh.setEnabled(false);
-  Promise.resolve(dress(api.world.scene,made,{outline:'sword',pixels:.4},{})).catch(error=>{if(!disposed)console.warn('[MoonForest 0.4] practice sword',error);});
   f.visual.layer?.(f.layer);return f;
+ }
+ // His sword is made with his body, when he is first seen in it.
+ function arm(f){
+  if(f.sword)return;const made=shape(api.world.scene,'v04-waster-'+f.id,waster());f.sword=made;made.mesh.rotationQuaternion=new Quaternion();made.mesh.setEnabled(false);
+  Promise.resolve(dress(api.world.scene,made,{outline:'sword',pixels:.4},{})).catch(error=>{if(!disposed)console.warn('[MoonForest 0.4] practice sword',error);});
  }
  function forget(f){rows.delete(f.id);if(f.sword){f.sword.mesh.parent=null;f.sword.dispose();}f.sword=null;f.body=null;f.visual.layer?.(null);}
  function draw(f,root,asset,dt){
   if(!drill||disposed)return false;
   if(!f.body||f.body.root!==root){
-   try{f.body=makeBody({drill,root,asset,height:f.visual.height??1.31});}catch(error){f.visual.layer?.(null);console.warn('[MoonForest 0.4] trainee body',f.id,error);return false;}
+   try{f.body=makeBody({drill,root,asset,height:f.visual.height??1.31});arm(f);}catch(error){f.visual.layer?.(null);console.warn('[MoonForest 0.4] trainee body',f.id,error);return false;}
    const seat=f.body.seats.hand(WASTER),mesh=f.sword.mesh;mesh.parent=seat.node;mesh.position.copyFrom(seat.place);mesh.rotationQuaternion.copyFrom(seat.turn);mesh.scaling.setAll(seat.size);mesh.setEnabled(true);
   }
   if(f.seen>.35)f.body.forget();f.seen=0;return f.body.draw(f.what,dt);
