@@ -4,12 +4,6 @@
 //
 // Chapter 1 is told after chapter 2: Halian is gone by then. The foster father cannot walk and never fights.
 
-// The guards' body. When models/village-guard.glb is there (mixamorig rig, 1.75 m, Idle_Stand and Casual_Walk), this one line:
-// export const GUARD_GLB=new URL('../models/village-guard.glb',import.meta.url);
-export const GUARD_GLB=null;
-// Until then: the militiaman nobody else in the village wears (npc-moonforest-tripo-vigilante, "자경단 전사").
-export const GUARD_MODEL='moonforest-tripo-vigilante';
-
 // weapon: militia/militia-arms.js WEAPONS. hp: beside a blow of 68 (a goblin's, before the raid's own scale). power: of the
 // share they do together. post: where he holds the line, [to the right of the gate, ahead of it] in metres from GATE.
 // always: carries it in daily life too. rear: stays behind the line and meets only what comes through.
@@ -73,13 +67,13 @@ export const IDLE_LINES=Object.freeze({
 });
 // Called out in the fight; one voice at a time.
 export const SHOUTS=Object.freeze({
- bell:[['고블린이다! 종을 쳐!','Goblins! Ring the bell!','ゴブリンだ！鐘を鳴らせ！','是哥布林！敲钟！','Goblin! Đánh chuông!'],['목책으로! 다들 목책으로!','To the palisade! Everyone!','柵へ！みんな柵へ！','去木栅！都去木栅！','Ra hàng rào! Mọi người ra hàng rào!']],
- chief:[['한 걸음도 물러서지 말게!','Not one step back!','一歩も下がるな！','一步也别退！','Không lùi một bước!']],
- innkeeper:[['우리 집 문 앞까지는 못 와!','You’re not getting to my door!','うちの店先までは来させないよ！','别想到我家门口！','Đừng hòng tới cửa quán ta!']],
- smith:[['이놈들, 달군 쇠 맛을 봐라!','Have a taste of iron!','鉄の味を教えてやる！','尝尝铁的滋味！','Nếm mùi sắt đi!']],
+ bell:[['고블린이다!! 종을 울려라!!','Goblins!! Ring the bell!!','ゴブリンだ！！鐘を鳴らせ！！','哥布林来了！！敲钟！！','Goblin!! Đánh chuông mau!!'],['목책으로!! 다들 목책으로!!','To the palisade!! Everyone!!','柵へ！！みんな柵へ！！','去木栅！！都去木栅！！','Ra hàng rào!! Mọi người ra hàng rào!!']],
+ chief:[['한 걸음도 물러서지 말게!!','Not one step back!!','一歩も下がるな！！','一步也别退！！','Không lùi một bước!!']],
+ innkeeper:[['우리 집 문 앞까지는 못 와!!','You’re not getting to my door!!','うちの店先までは来させないよ！！','别想到我家门口！！','Đừng hòng tới cửa quán ta!!']],
+ smith:[['이놈들, 달군 쇠 맛을 봐라!!','Have a taste of iron!!','鉄の味を教えてやる！！','尝尝铁的滋味！！','Nếm mùi sắt đi!!']],
  youth:[['저도 싸울 수 있어요!','I can fight, too!','俺だって戦えます！','我也能打！','Em cũng đánh được!']],
  halian:[['…뒤는 내가 본다.','…I’ll watch the rear.','…後ろは俺が見る。','……后面我来看。','…Phía sau để ta.']],
- 'guard-1':[['옆을 비우지 마!','Close the gap!','脇を空けるな！','别空出侧面！','Đừng để hở sườn!']],
+ 'guard-1':[['옆을 비우지 마!!','Close the gap!!','脇を空けるな！！','别空出侧面！！','Đừng để hở sườn!!']],
  'guard-2':[['여기는 막았습니다!','This side holds!','こっちは抑えました！','这边守住了！','Bên này giữ được rồi!']],
  down:[['윽… 난 됐어, 앞을 봐!','Ugh… I’m fine. Eyes front!','くっ…俺はいい、前を見ろ！','呃……别管我，看前面！','Ự… Kệ tôi, nhìn phía trước!'],['다리가… 말을 안 듣네.','My leg… it won’t listen.','足が…言うことを聞かない。','腿……不听使唤了。','Chân… không nghe lời nữa.']],
  healed:[['고맙습니다. 한결 낫네요.','Thank you. That’s much better.','ありがとうございます。だいぶ楽になりました。','谢谢。好多了。','Cảm ơn. Đỡ nhiều rồi.']],

@@ -25,7 +25,7 @@ async function geometryOnly(scene,model){
  return readMapContainer(scene,g,'file:///',{skipMaterials:true});
 }
 
-test('six shipped cast rigs load sparse cheek weights in Babylon; non-face channels, textures and mesh streams stay identical',async()=>{
+test('five shipped cast rigs load sparse cheek weights in Babylon; non-face channels, textures and mesh streams stay identical',async()=>{
  const engine=new NullEngine(),scene=new Scene(engine);
  try {
   let correctedRoles=0,total=0,bytes=0;
@@ -82,7 +82,7 @@ test('six shipped cast rigs load sparse cheek weights in Babylon; non-face chann
    container.dispose();correctedRoles++;
   }
   // Two of the first seven have models of their own by now.
-  assert.equal(correctedRoles,6);assert.ok(total>2000&&bytes<80*1024,total+' '+bytes);
+  assert.equal(correctedRoles,5);assert.ok(total>2000&&bytes<80*1024,total+' '+bytes);
  }finally{scene.dispose();engine.dispose();}
 });
 

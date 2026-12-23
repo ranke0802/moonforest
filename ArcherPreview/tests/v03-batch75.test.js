@@ -14,12 +14,10 @@ const assets = new URL('../public/assets/', import.meta.url);
 const json = name => JSON.parse(readFileSync(new URL(name, assets), 'utf8'));
 
 test('dead manifests and >2048 outskirts / 4K village-approach files are excluded from 0.3 edition scan', () => {
-  for (const name of ['audio-creatures-r1.json', 'npc-moonforest-tripo-blacksmith.json']) {
+  for (const name of ['audio-creatures-r1.json', 'npc-moonforest-tripo-blacksmith.json', 'npc-moonforest-tripo-vigilante.json']) {
     assert.ok(RETIRED_MANIFESTS.includes(name), name);
   }
-  assert.equal(CAST_ENTRIES.some(e => e.assetId === 'moonforest-tripo-blacksmith'), false);
-  // The village's two guards wear it since 2026-12-24 (militia).
-  assert.ok(CAST_ENTRIES.some(e => e.assetId === 'moonforest-tripo-vigilante'));
+  assert.equal(CAST_ENTRIES.some(e => e.assetId === 'moonforest-tripo-blacksmith' || e.assetId === 'moonforest-tripo-vigilante'), false);
   assert.equal(VIVIAN_CAST.look.toon, true);
 
   const gp = editionScan('great-plains.json', json('great-plains.json'));

@@ -18,8 +18,7 @@ import {lightenCast} from './cast-lighter.js';
 import {STANCES,createStance} from './villager-stance.js';
 import {createRunStep} from './cast-run.js';
 import {blockBodies} from './body-block.js';
-import {GUARD_GLB,GUARD_MODEL} from './data/militia.js';
-import {CAST_DEFAULT_LOOK} from './cast-catalog.js';
+import {loadSharedPaint} from './shared-paint.js';
 
 // The driver (coachman), Halian (chief-son) and young Elena have models of their own (cast-direct.js,
 // 2026-12-02); they used to borrow the blacksmith and the vigilante sheets.
@@ -30,10 +29,7 @@ export const CAST_MODELS=Object.freeze({
  herbalist:'moonforest-tripo-herbalist',
  youth:'moonforest-tripo-youth',
  chief:'moonforest-tripo-merchant',
- guard:GUARD_MODEL,
 });
-// The guards' own model once it is there (data/militia.js GUARD_GLB); until then they wear GUARD_MODEL.
-const GUARD_CAST=GUARD_GLB?Object.freeze({id:'moonforest-village-guard',url:GUARD_GLB,height:1.75,look:CAST_DEFAULT_LOOK}):null;
 const MODEL_HEIGHT=1.85,IDLE='Idle_Stand',GAZE_IN=.35,GAZE_OUT=.8,GAZE_LINGER=1.2,EYE_HEIGHT=1.45;
 // Living cast (2026-11-19, user: NPCs stood frozen): idle fidgets, a short
 // stroll around home when given room (roam), a stop and a look when the player
@@ -170,7 +166,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
  function create(scene,key,{id=key,requireModel=false}={}){
   if(key==='sword-instructor')return createSeatedInstructor(scene);
   // A role with a model of its own (cast-direct.js) loads it per actor; the rest share the NPC runtime.
-  const direct=DIRECT_CAST[key]??(key==='guard'?GUARD_CAST:null),assetId=direct?.id??CAST_MODELS[key];
+  const direct=DIRECT_CAST[key]??null,assetId=direct?.id??CAST_MODELS[key];
   if(!assetId)return fallback(scene,key,{id});
   const spec=ACTOR_VISUALS[key]??{label:key,height:1.7},scale=(spec.height??1.7)/(direct?.height??MODEL_HEIGHT);
   let directWorld=null,lighter=null;
@@ -417,7 +413,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    },
   };
   let pendingSpawn=null;
-  const runtimeFor=()=>direct?Promise.resolve().then(()=>{const world=getWorld();watchScene(world);return directWorld??=createDirectCastWorld(world,direct,directOptions);}):ensure();
+  const runtimeFor=()=>direct?Promise.resolve().then(()=>{const world=getWorld();watchScene(world);return directWorld??=createDirectCastWorld(world,direct,direct.shared?{load:loadSharedPaint,...directOptions}:directOptions);}):ensure();
   const spawn=()=>pendingSpawn??=runtimeFor().then(async world=>{
    npc=world;if(disposed)return;if(!pose)await new Promise(resolve=>{wake=resolve;});
    if(disposed)return;

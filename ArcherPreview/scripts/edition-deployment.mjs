@@ -26,7 +26,7 @@ export const RETIRED_MANIFESTS=Object.freeze([
  'boar.json','boar-r2.json','fox.json','gray-wolf.json','stylized-wolf.json','wolf-3.json', // replaced by -r2 / -r3
  'v03-seated-instructor-r1.json', // replaced by -r2
  'audio-creatures-r1.json', // rolled back unapproved creature audio review manifest
- 'npc-moonforest-tripo-blacksmith.json', // unused by the cast
+ 'npc-moonforest-tripo-blacksmith.json','npc-moonforest-tripo-vigilante.json', // unused by 0.3 cast
  'npc-v03-resident-face-rig-r1.json', // replaced by -r2 (the three women's whole heads, 2026-12-09)
 ]);
 const CONTENT=/[a-f0-9]{64}\.(?:gltf|bin|png|jpg|jpeg|webp|ktx2|js|wasm|wav|mp3)/g;

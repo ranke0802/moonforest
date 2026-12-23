@@ -15,9 +15,9 @@ import {readStrokes} from '../src/v03/party/party-strokes.js';
 
 const file=path=>readFileSync(new URL(path,import.meta.url)),json=path=>JSON.parse(file(path));
 const drill=()=>({rig:numbersRig(json('../src/v03/data/militia-rig.json')),strokes:readStrokes(json('../src/v03/data/party-strokes.json'))});
-const KEY={'guard-1':'guard','guard-2':'guard',youth:'youth',chief:'chief',innkeeper:'innkeeper',smith:'smith',halian:null};
+const KEY={'guard-1':null,'guard-2':null,youth:'youth',chief:'chief',innkeeper:'innkeeper',smith:'smith',halian:null};
 async function villager(scene,id){
- if(!KEY[id])return bareModel(scene,new URL('../src/v03/models/halian.glb',import.meta.url));
+ if(!KEY[id])return bareModel(scene,new URL(`../src/v03/models/${id==='halian'?'halian':'village-guard'}.glb`,import.meta.url));
  const entry=withResidentFaceRig(CAST_ENTRIES.find(row=>row.assetId===CAST_MODELS[KEY[id]])??{assetId:CAST_MODELS[KEY[id]],runtime:{model:json(`../public/assets/npc-${CAST_MODELS[KEY[id]]}.json`).assets[CAST_MODELS[KEY[id]]].model.replace('./','assets/')}}),g=json('../public/'+entry.runtime.model);
  for(const b of g.buffers)b.uri='data:application/octet-stream;base64,'+file('../public/assets/content/'+b.uri).toString('base64');for(const m of g.meshes)for(const p of m.primitives)delete p.material;
  for(const key of ['extensionsRequired','extensionsUsed','images','materials','textures'])delete g[key];return readMapContainer(scene,g,'file:///',{skipMaterials:true});
@@ -73,4 +73,11 @@ test('arms made and let go four times leave nothing behind; the weapon outlives 
   }
   assert.deepEqual(after.slice(0,1),start.slice(0,1));assert.equal(after[4],start[4]);
  }finally{scene.dispose();engine.dispose();}
+});
+test('two guards, one picture: the later one refers to the first one’s upload, and the last one lets it go',async()=>{
+ let refs=0,id=0;const texture=(internal={n:++id})=>({internal,live:true,getInternalTexture(){return this.live?this.internal:null;},clone(){refs++;return texture(this.internal);},dispose(){if(this.live){this.live=false;refs--;}}});
+ const load=async()=>{const t=texture();refs++;const owned=[t],material={albedoTexture:t};return {meshes:[{material}],own(m){for(const x of m.getActiveTextures?.()??[])owned.push(x);},dispose(){for(const x of owned)x.dispose();}};},{loadSharedPaint}=await import('../src/v03/shared-paint.js'),scene={},url=new URL('file:///guard.glb');
+ const a=await loadSharedPaint(scene,url,{},load),b=await loadSharedPaint(scene,url,{},load);assert.equal(a.meshes[0].material.albedoTexture.internal,b.meshes[0].material.albedoTexture.internal);assert.equal(refs,2);
+ a.dispose();const c=await loadSharedPaint(scene,url,{},load);assert.equal(c.meshes[0].material.albedoTexture.internal,b.meshes[0].material.albedoTexture.internal);b.dispose();c.dispose();assert.equal(refs,0);
+ const d=await loadSharedPaint(scene,url,{},load);assert.ok(d.meshes[0].material.albedoTexture.live);d.dispose();assert.equal(refs,0);
 });
