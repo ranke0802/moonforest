@@ -69,11 +69,12 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   get strokeTime(){return mode==='stroke'?clipTime:0;},
   // Once per rendered frame, after the warrior's own pose is complete.
   // carrier: the node the warrior's model hangs from (jump height, saddle), read when the body follows her.
+  // mounted 0..1: how far they are in that saddle (a skirt lies on the horse: skirt-legs.js), while they get on or off.
   // shared: somebody sits close behind, so what hangs down this back lies flat on it.
   // saddle: {behind, raise, open} sits this body where her own hips are in the saddle (metres back and up from there for a
   // second rider), whatever its proportions, its hands and feet where hers are from there (irons), its thighs turned out by `open`, its feet hanging by `limp`; lean: the upper body bent forward by this angle; hold: where both hands go instead (party-rig.js apply).
-  pose(dt,{carrier=null,forwardYaw=0,hands=true,saddle=null,hold=null,lean=0,shared=false}={}){
-   if(!record||!shown)return;record.cloth?.hold?.(shared);
+  pose(dt,{carrier=null,forwardYaw=0,hands=true,saddle=null,hold=null,lean=0,shared=false,mounted=1}={}){
+   if(!record||!shown)return;record.cloth?.hold?.(shared);record.cloth?.skirt?.astride?.(saddle?saddle.behind>0?'behind':'saddle':null,mounted);
    // Under the warrior's own pose it looks where she looks; on its own feet it may look about. A scene that wants more says so after this.
    // It stands and waits (idle-gestures.js) in its own standing clip, and not while there is a fight.
    const living=record.living;if(living){living.set({look:mode==='clip'&&clipLoop,breath:mode==='clip'?1:.5,still:mode==='clip'&&clipLoop&&clip===real('Idle_Stand')&&!world?.v03?.combatLocksTravel,blend:fade>0});living.shut(0);}
@@ -111,7 +112,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
     node.position.copyFromFloats(x,y,z);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,heading,node.rotationQuaternion);node.scaling.setAll(scale);
     if(!upright){
      one[0].clipId=real('Idle_Stand');one[0].time=0;record.sampler.sample(one,0,false);
-     const cloth=record.cloth;if(cloth?.update){cloth.hold?.(false);cloth.rest();for(let i=0;i<48;i++){settled(node);cloth.update(1/60);}}
+     const cloth=record.cloth;if(cloth?.update){cloth.hold?.(false);cloth.skirt?.astride?.(null);cloth.rest();for(let i=0;i<48;i++){settled(node);cloth.update(1/60);}}
      // It has moved farther than cloth can follow: after this it begins at rest, wherever the body is.
      upright=createStill(rig);upright.store();cloth?.rest?.();
     }

@@ -423,7 +423,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // From the whistle on his body moves by itself, so his sword is the copy on his own hip; until he has settled into the
  // warrior's stance again when he is played (settling, seconds). Before the whistle he puts the real one away.
  let lent=false,settling=0;function climbing(){return settling>0||mount.on&&world()?.riding?.phase!=='sheathing';}
- const seat={dt:0,front:{carrier:null,forwardYaw:0,saddle:FRONT,shared:false},behind:{carrier:null,forwardYaw:0,saddle:PILLION,lean:PILLION.lean,hold:PILLION.hold}},climb={saddle:null,seated:null,down:false,heading:0};
+ const seat={dt:0,front:{carrier:null,forwardYaw:0,saddle:FRONT,shared:false,mounted:1},behind:{carrier:null,forwardYaw:0,saddle:PILLION,mounted:1,lean:PILLION.lean,hold:PILLION.hold}},climb={saddle:null,seated:null,down:false,heading:0};
  function climber(one){
   let made=climbers.get(one.id);const second=one===mount.rear;if(made&&made.second===second)return made;made?.dispose();
   const body=bodies.get(one.id);made=createClimber(body,{scene,pillion:second?PILLION:null,whistle:WHISTLE[one.id]});made.second=second;
@@ -456,7 +456,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function drawRider(one,dt,enabled,riding){
   const body=bodies.get(one.id);if(!body)return;body.show(enabled);const made=climber(one);
   if(one.t>0&&riding.saddle){
-   seat.dt=dt;seat.front.shared=mount.duo&&mount.rear.t>.45;climb.saddle=riding.saddle;climb.seated=made.seated;climb.down=one.down;climb.heading=mount.heading;made.draw(one.t,climb);
+   seat.dt=dt;(one===mount.rear?seat.behind:seat.front).mounted=ease(.80,.97,one.t);seat.front.shared=mount.duo&&mount.rear.t>.45;climb.saddle=riding.saddle;climb.seated=made.seated;climb.down=one.down;climb.heading=mount.heading;made.draw(one.t,climb);
    if(one===mount.front){
     if(mount.iron>0&&one.t>=1)made.lend(ease(0,1,mount.iron),riding.saddle);
     const grips=made.reins(ease(.16,.30,one.t),riding.saddle);riding.holdReins?.(grips[0],grips[1]);
