@@ -95,6 +95,7 @@ export const TIP_TEXT=Object.freeze({
 });
 // The lessons of play (party-lessons.js): what to do; how, with keys; how, by touch.
 export const LESSON_TEXT=Object.freeze({
+ walk:[["말에게 다가가기","Go to the horse","馬に近づく","走到马旁边","Đến bên con ngựa"],["W A S D","W A S D","W A S D","W A S D","W A S D"],["왼쪽 스틱","The left stick","左スティック","左摇杆","Cần trái"]],
  heal:[["말의 상처 치유하기","Heal the horse","馬の傷を癒やす","治好马的伤","Chữa vết thương cho ngựa"],["F 짧게","Tap F","Fを短く押す","短按F","Nhấn nhanh F"],["빛 버튼 짧게","Tap the light button","光のボタンを短く押す","短按光之按钮","Nhấn nhanh nút ánh sáng"]],
  bolt:[["빛을 쏘기","Throw light","光を放つ","射出光","Bắn ánh sáng"],["J · 좌클릭 짧게","Tap J or left click","J · 左クリックを短く","短按J · 左键","Nhấn nhanh J · chuột trái"],["공격 버튼 짧게","Tap the attack button","攻撃ボタンを短く押す","短按攻击按钮","Nhấn nhanh nút tấn công"]],
  lance:[["빛을 모아 꿰뚫기","Gather the light and pierce","光をためて貫く","聚光贯穿","Tích ánh sáng để xuyên thủng"],["J · 좌클릭을 길게 눌렀다 놓기","Hold J or left click, then let go","J · 左クリックを長押しして離す","长按J · 左键后松开","Giữ J · chuột trái rồi thả"],["공격 버튼을 길게 눌렀다 놓기","Hold the attack button, then let go","攻撃ボタンを長押しして離す","长按攻击按钮后松开","Giữ nút tấn công rồi thả"]],

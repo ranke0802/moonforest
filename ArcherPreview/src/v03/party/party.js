@@ -231,11 +231,24 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
  // How often she has done each of these herself (party-lessons.js).
  const deeds={quick:0,lance:0,heal:0,bless:0,swap:0};
+ // Who the light has reached: it closes round the body, the outline lights up, the number stands over the head and the picture's
+ // bar flashes (user 2026-12-24: one could not tell). got: health given back; nobody is told of nothing.
+ const mends=new Map(),MEND=1.15;
+ function mend(id,got){
+  const at=placeOf(id);if(!at)return;const y=heightAt(at.x,at.z);
+  mends.set(id,{t:0,slots:dark?[]:vfx()?.mended?.({x:at.x,y,z:at.z})??[]});hud?.mended?.(id);
+  if(got>0)api.showHealNumber?.(got,id===active?null:{x:at.x,y:y+(bodies.get(id)?.height??1.75)+.25,z:at.z});
+ }
+ function stepMends(dt){
+  for(const [id,row] of mends){row.t+=dt;const at=placeOf(id);if(row.t>=MEND||!at){mends.delete(id);continue;}for(const slot of row.slots)if(slot.active)slot.mesh.position.set(at.x,heightAt(at.x,at.z),at.z);}
+ }
+ // Up at once, down slowly.
+ const mendLight=id=>{const row=mends.get(id);if(!row)return 0;const k=row.t/MEND;return k<.12?k/.12:(1-k)*(1-k)*1.3;};
  function healAll(){
   const b=battle(),max=b?.playerMaxHp??1,gain=Math.round(max*CAST.heal_);healWait=CAST.heal.wait;
-  if(b?.combat){const before=b.combat.hp;b.combat.hp=Math.min(max,before+gain);const got=Math.round(b.combat.hp-before);if(got>0)api.showHealNumber?.(got);}
-  for(const id of members)if(id!==active)health.set(id,Math.min(1,(health.get(id)??1)+CAST.heal_));
-  const actor=hero();if(!vfx()?.blessing?.(actor.position,{kind:'heal'})?.length)magic.ring({radius:1.9,seconds:1.5,dark:dark?1:0,follow:()=>actor.position});if(ally)magic.ring({x:ally.self.x,y:heightAt(ally.self.x,ally.self.z),z:ally.self.z,radius:1.3,seconds:1.3,dark:dark?1:0,turn:1});
+  if(b?.combat){const before=b.combat.hp;b.combat.hp=Math.min(max,before+gain);mend(active,Math.round(b.combat.hp-before));}
+  for(const id of members)if(id!==active){const before=health.get(id)??1,now=Math.min(1,before+CAST.heal_);health.set(id,now);mend(id,Math.round((now-before)*max));}
+  const actor=hero();if(!vfx()?.blessing?.(actor.position,{kind:'heal'})?.length)magic.ring({radius:1.9,seconds:1.5,dark:dark?1:0,follow:()=>actor.position});if(ally&&!mends.has(allyId))magic.ring({x:ally.self.x,y:heightAt(ally.self.x,ally.self.z),z:ally.self.z,radius:1.3,seconds:1.3,dark:dark?1:0,turn:1});
   sound('v04_heal_prayer',{volume:1});b?.onChange?.(b);onEvent({type:'tend',x:actor.position.x,z:actor.position.z});
  }
  // The blessing (user 2026-12-23: ninety seconds, for both of them): stamina comes back twice as fast, to whoever is played and to
@@ -261,7 +274,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // The light on them: comes and goes softly, breathes slowly, and is not worn in a told scene.
  function shine(dt){
   const want=blessed>0&&!stageAct?Math.min(1,blessed/2):0;lit=Math.max(0,lit-dt*1.7);
-  for(const [id,body] of bodies){const aura=body.aura;if(!aura)continue;const to=members.includes(id)?want:0;aura.calm=(aura.calm??0)+(to-(aura.calm??0))*Math.min(1,dt*2.4);if(aura.calm<.004&&!to)aura.calm=0;aura.strength=id===active&&!stageAct?Math.max(aura.calm,lit>1?(1.4-lit)*2.5:lit*lit):aura.calm;aura.phase=(aura.phase+dt*1.5)%(Math.PI*2);}
+  for(const [id,body] of bodies){const aura=body.aura;if(!aura)continue;const to=members.includes(id)?want:0;aura.calm=(aura.calm??0)+(to-(aura.calm??0))*Math.min(1,dt*2.4);if(aura.calm<.004&&!to)aura.calm=0;aura.strength=Math.max(Math.min(1,mendLight(id)),id===active&&!stageAct?Math.max(aura.calm,lit>1?(1.4-lit)*2.5:lit*lit):aura.calm);aura.phase=(aura.phase+dt*1.5)%(Math.PI*2);}
  }
  // Each has a breath of their own: the one who is played has the controller's, the other one's comes back behind.
  const breathOf=id=>{const c=controller();return id===active&&Number.isFinite(c?.stamina)?c.stamina/(c.maxStamina||100):breath.get(id)??1;};
@@ -336,7 +349,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    }else{
     const lead=(s.cast.at-s.cast.from)/s.cast.rate;
     if(!s.hit&&strokeAt>=lead){s.hit=true;const yaw=ally.self.yaw;if(s.bless)bless();
-     else if(s.heal){const max=b.playerMaxHp??1,before=b.combat.hp;if(before>0){b.combat.hp=Math.min(max,before+Math.round(max*.18));const got=Math.round(b.combat.hp-before);if(got>0)api.showHealNumber?.(got);b.onChange?.(b);}magic.ring({radius:1.7,seconds:1.4,dark:dark?1:0,follow:()=>actor.position});sound('v04_heal_prayer',{volume:.6});}
+     else if(s.heal){const max=b.playerMaxHp??1,before=b.combat.hp;if(before>0){b.combat.hp=Math.min(max,before+Math.round(max*.18));mend(active,Math.round(b.combat.hp-before));b.onChange?.(b);}magic.ring({radius:1.7,seconds:1.4,dark:dark?1:0,follow:()=>actor.position});sound('v04_heal_prayer',{volume:.6});}
      else if(s.target?.active){magic.cast({from:handOf(body,yaw,.5,1.18),yaw,target:s.target,damage:allyBolt(attack()),dark:dark?1:0,who:1});sound(dark?'v04_dark_bolt':'v04_light_bolt',{volume:.6,rate:.97+Math.random()*.07,position:body.place});}}
     if(strokeAt>=(s.cast.end-s.cast.from)/s.cast.rate)allyStroke=null;
    }
@@ -629,7 +642,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if(state?.ready&&(owner!==actor||scene!==world()?.scene||!job&&(again-=dt)<=0)){again=5;void prepare();}
    if(performing&&(performing.left-=dt)<=0)performing=null;
    if(numb>0){const c=controller();if(c&&Number.isFinite(c.stamina))c.stamina=Math.min(c.stamina,(c.maxStamina??100)*Math.max(.06,1-numb*1.05));}
-   swapWait=Math.max(0,swapWait-dt);healWait=Math.max(0,healWait-dt);stepBless(dt);
+   swapWait=Math.max(0,swapWait-dt);healWait=Math.max(0,healWait-dt);stepBless(dt);stepMends(dt);
    if(!ready()){face.members=members;face.active=active;face.shown=face.heals=false;face.fresh=face.ghost=face.call=null;face.swap=true;hud?.set(face);return;}
    const dx=actor.position.x-lastX,dz=actor.position.z-lastZ,went=Math.hypot(dx,dz);lastX=actor.position.x;lastZ=actor.position.z;if(dt>0&&went<2){pace+=(went/dt-pace)*Math.min(1,dt*14);if(went>1e-3){const yaw=heading();ahead+=((dx*Math.sin(yaw)+dz*Math.cos(yaw))/went-ahead)*Math.min(1,dt*12);}}
    const inFight=(battle()?.combatCount??0)>0;

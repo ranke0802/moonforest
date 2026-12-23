@@ -796,6 +796,19 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const fx=aim.x-eye.x,fz=aim.z-eye.z,dx=guidePoint.x-player.x,dz=guidePoint.z-player.z,size=Math.hypot(fx,fz)*Math.hypot(dx,dz);
   return size>1e-6?(fx*dx+fz*dz)/size:1;
  }
+ // Chapter 2 (red team 2026-12-24): a talk or a told scene gave the play back with the camera where it had been, five times out of six
+ // with its back to the way on. Once for every new goal of a step the view comes round to the way ahead, softly; a hand on the camera
+ // ends it. Never on the horse or in first person, and not for somebody already looking about where it lies.
+ const LOOK=Object.freeze({off:1.05,near:.16,rate:3.4,top:2.7,seconds:1.8}),lookOn={key:null,left:0,alpha:0};
+ function lookAhead(dt,player){
+  const camera=api.world?.camera;if(!content.PARTY||!camera||!Number.isFinite(camera.alpha)||api.world.riding?.active||api.world.firstPerson?.active){lookOn.left=0;return;}
+  const id=stepKey(log.quest(),log.step()),way=guide.track.ahead,dx=way.x-player.x,dz=way.z-player.z;if(dx*dx+dz*dz<.8)return;
+  const want=Math.atan2(-dz,-dx),off=Math.atan2(Math.sin(want-camera.alpha),Math.cos(want-camera.alpha));
+  if(lookOn.key!==id){lookOn.key=id;lookOn.left=Math.abs(off)>LOOK.off?LOOK.seconds:0;lookOn.alpha=camera.alpha;}
+  if(!(lookOn.left>0))return;
+  if(Math.abs(camera.inertialAlphaOffset??0)>1e-4||Math.abs(camera.alpha-lookOn.alpha)>.02||Math.abs(off)<LOOK.near){lookOn.left=0;return;}
+  lookOn.left-=dt;const most=LOOK.top*dt;camera.alpha+=Math.max(-most,Math.min(most,off*(1-Math.exp(-dt*LOOK.rate))));lookOn.alpha=camera.alpha;
+ }
  function updateGuide(dt,player){
   guide.time+=dt;
   // While a quest is open the light never leaves: with a goal it leads the
@@ -842,7 +855,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const before=guide.track.distance;
   trackInput.stopShort=target.stopShort;trackInput.mounted=api.world.riding?.active;trackInput.lead=guideLead(player,blend,time);
   const arrived=guide.track.update(dt,player,trackInput),moving=guide.track.distance-before>dt*1.5;
-  const p=guide.track.position;
+  const p=guide.track.position;lookAhead(dt,player);
   // Every wobble blends in and out; nothing switches in one frame.
   guide.sway+=((moving?GUIDE_DRIFT.moving:GUIDE_DRIFT.waiting)-guide.sway)*blend;guide.lift+=((arrived?1.7:1.35)-guide.lift)*blend;
   guide.waitSpin+=((moving?0:1)-guide.waitSpin)*(1-Math.exp(-dt*(moving?4.5:2.2)));

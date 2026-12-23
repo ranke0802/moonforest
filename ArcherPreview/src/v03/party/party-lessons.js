@@ -7,7 +7,7 @@
 //
 // Data (data/chapter2.js LESSONS), in the order they are taught: {id, at:['quest/step'], until, times, who, fight, near, after, needs,
 // holds, seconds, target, text, keys, touch}.
-//   until: a deed of party.js (deeds), 'dodge', or 'who:<id>' (that one is played now). times: how often it has to be done.
+//   until: a deed of party.js (deeds), 'dodge', 'near' (at the step's place), or 'who:<id>' (that one is played now). times: how often it has to be done.
 //   who: only while this one is played. fight: only while a fight is on. near: only where the step wants them. after: not before that
 //   lesson is known. needs: the step waits for it itself, so it is shown there whatever is known, for as long as it takes.
 //   holds: the step's raid waits for it (chapter-stage.js), HOLD seconds at most.
@@ -23,10 +23,11 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
  function clear(){if(!up)return;up=false;if(html)delete html.dataset.v03Lesson;hud.setHint(null);hud.setRing(null);}
  function drop(){now=null;clear();}
  const count=until=>until==='dodge'?dodges:party()?.deeds?.[until]??0;
- const met=row=>row.until.startsWith('who:')?party()?.active===row.until.slice(4):count(row.until)-from>=(row.times??1);
+ const there=()=>{const p=api.getPlayer?.()?.position,at=step?.at;return !!p&&!!at&&(p.x-at.x)**2+(p.z-at.z)**2<=(at.radius??4)**2;};
+ const met=row=>row.until==='near'?there():row.until.startsWith('who:')?party()?.active===row.until.slice(4):count(row.until)-from>=(row.times??1);
  function fits(row,engaged){
   if(row.who&&party()?.active!==row.who||row.fight&&!engaged||row.after&&!learnt(row.after))return false;
-  if(row.near){const p=api.getPlayer?.()?.position,at=step?.at;if(!p||at&&(p.x-at.x)**2+(p.z-at.z)**2>(at.radius??4)**2)return false;}
+  if(row.near&&!there())return false;
   return true;
  }
  function begin(row){now=row;shown=0;from=row.until.startsWith('who:')?0:count(row.until);look=0;party()?.freshen?.();}

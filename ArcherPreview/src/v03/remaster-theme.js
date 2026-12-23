@@ -1056,7 +1056,7 @@ export function createV03Remaster({
   function advanceClock(dt){
     if(!(dt>0))return;
     const hours=dt*24/V03_DAY_SECONDS;
-    if(prefs.time==='auto'){
+    if(prefs.time==='auto'&&!clock.held){
       clock.hour=wrapHour(clock.hour+hours);
     }
     if(weatherSetting()==='auto'){
@@ -1173,6 +1173,9 @@ export function createV03Remaster({
       apply();notify();
     },
     get hour(){return effectiveHour();},
+    // A told chapter has an hour of its own for every step (party/chapter-stage.js): its clock stands meanwhile. Until 2026-12-24 it ran
+    // on and was put back every twenty seconds: 09:30, 09:45, 09:30 on the screen.
+    holdHour(on){clock.held=on===true;},
     setHour(hour){
       clock.hour=wrapHour(hour);
       clock.refreshTimer=CLOCK_REFRESH_SECONDS;

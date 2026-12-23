@@ -1559,6 +1559,19 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       return made;
     },
 
+    // On whoever the healing reaches (user 2026-12-24: "힐 받았는지 몰라"): a narrow turning light round the body itself and leaves of
+    // fresh green climbing it, feet to head. The big circle is hers who prays; this one says who was mended. Returns the column, to be
+    // kept on them (party.js).
+    mended(at) {
+      const fy = floorAt(at.x, at.z, at.y ?? 0), deep = [0.08, 0.42, 0.20], mid = [0.46, 1.0, 0.56], core = [0.94, 1.0, 0.90], made = [];
+      const column = spawnColumn({ x: at.x, y: fy, z: at.z, radius: 0.46, height: 1.95, dur: 1.15, kind: 0, rotSpeed: 2.4, additive: true, deep, mid, core, accent: [1.0, 0.92, 0.62] }); if (column) made.push(column);
+      for (let i = 0; i < 14; i++) {
+        const a = i * 2.4, r = 0.34 + (i % 3) * 0.09;
+        spawnParticle({ x: at.x + Math.cos(a) * r, y: fy + 0.05 + (i % 7) * 0.16, z: at.z + Math.sin(a) * r, vx: 0, vy: 1.25 + (i % 4) * 0.2, vz: 0, mode: 0, grav: -0.2, swirl: 2.6, cx: at.x, cz: at.z, size: i % 4 === 0 ? 0.13 : 0.085, dur: 1.05, color: i % 4 === 0 ? core : mid, floorY: fy });
+      }
+      return made;
+    },
+
     // A pillar of blood-red light: a hot spear up through the circle, a wall of runes turning around it, the floor split.
     ritePillar(at, radius, height, isWitch = false) {
       const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : RITE_BLOOD, fy = floorAt(at.x, at.z, at.y);

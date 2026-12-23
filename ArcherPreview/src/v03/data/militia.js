@@ -27,11 +27,11 @@ export const BELL=Object.freeze({node:'v03-scenery-watch-bell',x:9.3,z:48.35,top
 // Who comes to which fight. share: what the villagers do together beside what everyone the player brings does (measured while
 // the fight goes on). ring: who runs to the bell. spare: they wear a foe down and leave the last blow: the two of the story count
 // theirs themselves ("넷. 성녀님은요?" "셋이요").
-//  E22: he holds the gate alone when she comes, and the watch comes running from the west fence. E24: the guards are in bed, Jeffrey
+//  E22: nobody. He holds the gate alone when she comes: that is what the act is about (two guards beside him and in the picture of
+//  their first words, seen 2026-12-24); the watch is out at the west fence, as he says for Halian afterwards. E24: the guards are in bed, Jeffrey
 //  sees the lights. E28 is not in the village, and from E30 on nobody comes: that is the story.
 export const CALLS=Object.freeze({
  W01:Object.freeze({who:['guard-1','guard-2','youth','chief','innkeeper','smith'],ring:'guard-1',share:.40}),
- 'E22/gate':Object.freeze({who:['guard-1','guard-2'],ring:'guard-1',share:.22}),
  'E24/hold':Object.freeze({who:['youth','guard-1','guard-2'],ring:'youth',share:.26,spare:true}),
  'E26/raid':Object.freeze({who:['guard-1','guard-2','youth','chief','innkeeper','smith','halian'],ring:'guard-1',share:.30}),
 });

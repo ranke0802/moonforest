@@ -40,6 +40,17 @@ export const ACT1=Object.freeze({
   ["촌장",0,"다친 사람들은 여관 옆 약초사 집에 있습니다. 오늘은 쉬시고 내일부터…","The wounded are at the apothecary’s, beside the inn. Rest today, and tomorrow…","怪我人は宿の隣、薬師の家におります。今日はお休みになって、明日から…","伤员都在旅店旁的药剂师家里。您今天先歇息，明天再……","Người bị thương ở nhà dược sư, cạnh quán trọ. Hôm nay xin cứ nghỉ, mai hẵng…"],
   ["엘레나",1,"지금 볼게요. 어느 쪽이에요?","I’ll see them now. Which way?","今、診ます。どちらですか？","我现在就去看。在哪边？","Tôi xem ngay bây giờ. Lối nào ạ?"],
  ],
+ // Halian goes before her with the bags. He means every word of it, that morning.
+ 'c2-halian-go':[
+  ["할리안",0,"이쪽입니다. 발밑을 조심하십시오, 성녀님.","This way. Mind your step, Saint.","こちらです。足元にお気をつけて、聖女様。","这边请。圣女大人，小心脚下。","Lối này. Thánh nữ coi chừng dưới chân."],
+  ["엘레나",1,"다친 분이 많아요?","Are there many wounded?","怪我人は多いんですか？","伤员多吗？","Có nhiều người bị thương không?"],
+  ["할리안",0,"사흘에 한 번은 옵니다. …걱정 마십시오. 목책은 제가 지킵니다.","They come every three days or so. …Don’t worry. I hold the palisade.","三日に一度は来ます。…ご心配なく。柵は俺が守ります。","差不多三天来一回。……请放心，木栅有我守着。","Cứ ba ngày chúng lại đến một lần. …Xin đừng lo. Hàng rào có tôi giữ."],
+  ["엘레나",1,"든든하네요.","That’s good to know.","心強いです。","真让人安心。","Nghe yên tâm quá."],
+ ],
+ 'c2-halian-here':[
+  ["할리안",0,"여깁니다. 짐은 안에 두겠습니다.","Here it is. I’ll put your bags inside.","ここです。荷物は中に置いておきます。","就是这里。行李我放到里面。","Đến rồi. Tôi để hành lý bên trong."],
+ ],
+ 'c2-halian-call':[["할리안",0,"이쪽입니다, 성녀님.","This way, Saint.","こちらです、聖女様。","这边，圣女大人。","Lối này, thưa Thánh nữ."]],
  'c2-herbalist':[
   // They meet for the first time (user 2026-12-23: Jena spoke like somebody who had worked with her for days). An afternoon goes by in it.
   ["약초사",0,"내일 오신다고 들었는데… 어, 성녀님이세요? 저, 제나예요. 여기 약초사요.","They told me tomorrow… oh. Are you the Saint? I’m, um, Jena. The apothecary here.","明日いらっしゃるって聞いてたのに…え、聖女様ですか？あの、ジェナです。ここの薬師です。","不是说明天才到吗……啊，您就是圣女大人？那个，我叫婕娜，是这里的药剂师。","Tôi nghe nói mai mới đến mà… Ơ, là Thánh nữ ạ? Tôi, tôi là Jena. Dược sư ở đây ạ."],

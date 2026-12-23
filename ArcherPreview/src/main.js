@@ -2989,7 +2989,8 @@ try {
       },
       stopDoppelgangerDuel:()=>world.villageDoppelganger?.stop?.({silent:true}),
       forwardYaw:()=>config?.forwardYaw??0,
-      showHealNumber:amount=>{if(world.v03?.titleFight||!actor||!(amount>0)||!damageNumbers)return;v03HealPoint.copyFrom(actor.position);v03HealPoint.y+=playerDimensions(actor).feedbackHeight;damageNumbers.show(v03HealPoint,`+${amount}`,false,'heal');},
+      // at: over somebody else's head ({x,y,z}, chapter 2); without it over the player's.
+      showHealNumber:(amount,at=null)=>{if(world.v03?.titleFight||!actor||!(amount>0)||!damageNumbers)return;if(at)v03HealPoint.set(at.x,at.y,at.z);else{v03HealPoint.copyFrom(actor.position);v03HealPoint.y+=playerDimensions(actor).feedbackHeight;}damageNumbers.show(v03HealPoint,`+${amount}`,false,'heal');},
       projectFeet:point=>screenProjection?.transform?screenProjection.project(point):null,
       offerMount:()=>world.riding?.offer(),ownsMount:()=>world.riding?.owned??null,
       // U48: trees between the camera and the one being talked to fade like those before the hero.

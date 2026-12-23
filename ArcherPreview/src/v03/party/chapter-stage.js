@@ -75,7 +75,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  // The hour of a scene: the game's own day and weather (remaster-theme.js), held where the story wants them.
  let cueHour=null,cueWeather=null;
  function paintSky(instant=true){
-  const sky=api.world?.v03Remaster;if(!sky?.setHour||row?.hour==null)return;
+  const sky=api.world?.v03Remaster;if(!sky?.setHour)return;sky.holdHour?.(row?.hour!=null);if(row?.hour==null)return;
   sky.setHour(cueHour??row.hour);sky.setAutoWeather?.(cueWeather??row.weather??"clear",4,{instant});held=0;
  }
  // A line's own hour (stage-director.js): kept until the step is over.
@@ -202,7 +202,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(next?.members?.length&&!!next.dark===!!row?.dark)party.expect?.([...next.members,...joining(content.PARTY,next)]);
   },
   update(dt,state){
-   if(!story.started||!content.PARTY){guide.reset();if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
+   if(!story.started||!content.PARTY){if(row)api.world?.v03Remaster?.holdHour?.(false);guide.reset();if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
    if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
    if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;party.tie?.(tied(log));endChat(s);needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;taught=0;
