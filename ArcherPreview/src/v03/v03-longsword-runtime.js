@@ -183,6 +183,7 @@ export function createV03LongswordRuntime({
   let rightTapDownAt = 0, rightTapX = 0, rightTapY = 0, rightTapMoved = false;
   const parryOutScratch = { outcome: 'none', reason: 'none', damageScale: 1, staminaDelta: 0 };
   const bladeMidScratch = { x: 0, y: 0, z: 0 };
+  const bladeWayScratch = { x: 0, y: 0, z: 0 };
 
   // Reusable scratch buffers (0-alloc per frame!)
   const vBefore = new Vector3();
@@ -1478,6 +1479,8 @@ export function createV03LongswordRuntime({
       bladeMidScratch.y = (m.guardWorld.y + m.tipWorld.y) * 0.5;
       bladeMidScratch.z = (m.guardWorld.z + m.tipWorld.z) * 0.5;
       point = bladeMidScratch;
+      // The way of her blade, hilt to point: the edges drag along it (looks only).
+      bladeWayScratch.x = m.tipWorld.x - m.guardWorld.x; bladeWayScratch.y = m.tipWorld.y - m.guardWorld.y; bladeWayScratch.z = m.tipWorld.z - m.guardWorld.z;
     }
     return {
       outcome: res.outcome,
@@ -1485,6 +1488,7 @@ export function createV03LongswordRuntime({
       damageScale: res.damageScale,
       staminaDelta: res.staminaDelta,
       point,
+      way: point ? bladeWayScratch : null,
     };
   }
 

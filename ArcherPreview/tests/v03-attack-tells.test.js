@@ -78,7 +78,7 @@ test('a gallop ram crouches for the charge wind-up first, then rams from the car
 
 test('the player gets a hurt cut and a guard star from the same flash program',()=>{
  assert.equal(FLASH_KINDS.hurt.tint,9);assert.equal(FLASH_KINDS.guard.tint,10);
- const tints=new Set(Object.values(FLASH_KINDS).map(k=>k.tint));assert.equal(tints.size,14,'every look has a tint of its own (the glints and the parry came later)');
+ const tints=new Set(Object.values(FLASH_KINDS).map(k=>k.tint));assert.equal(tints.size,15,'every look has a tint of its own (the glints, the parry and the broken guard came later)');
 });
 
 test('attack trails: one mesh, one draw while live, off when idle, setting turns them off, released on dispose',async()=>{

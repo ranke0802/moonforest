@@ -20,6 +20,7 @@ import { bindCaveFogMaterial } from '../cave-fog-binding.js';
 import { VFX_GLSL_HUE_RAMP, VFX_PALETTE } from './vfx-palette.js';
 import { acquireVfxAtlas, releaseVfxAtlas } from './vfx-atlas.js';
 import { CIRCLE_GLSL, acquireRuneStrip, releaseRuneStrip } from './vfx-runes.js';
+import { earthLight } from './earth-light.js';
 
 const TAU = Math.PI * 2;
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -101,8 +102,8 @@ export const BOSS_SKILL_THEMES = Object.freeze({
 // The saint's rites burn in blood, not in the violet of her rays.
 const RITE_BLOOD = Object.freeze({ deep: Object.freeze([0.22, 0.02, 0.05]), mid: Object.freeze([0.90, 0.16, 0.14]), accent: Object.freeze([0.98, 0.62, 0.30]), core: Object.freeze([1.0, 0.94, 0.82]) });
 
-// Steel on steel (parry, block, a guard beaten down): ink first, the metal's colour inside it.
-const STEEL_INK = Object.freeze([0.045, 0.036, 0.040]);
+// What a broken posture sheds: plate, bone, the earth under its feet.
+const SHARD_STEEL = Object.freeze([0.44, 0.43, 0.47]), SHARD_BONE = Object.freeze([0.72, 0.66, 0.56]), SHARD_DUST = Object.freeze([0.50, 0.42, 0.30]);
 
 // ============================================================================================
 // 1. INK ARC SLASH — Sculpted 3D Curved Calligraphic Ribbon
@@ -632,7 +633,7 @@ function buildVerticalCardGeo() {
 }
 
 // ============================================================================================
-// 5. POOLED CALLIGRAPHIC PARTICLES (Steel Sparks, Embers, Toxic Drops, Dust Puffs — 1 DC)
+// 5. POOLED CALLIGRAPHIC PARTICLES (Steel Sparks, Shards, Embers, Toxic Drops, Dust — 1 DC)
 // ============================================================================================
 const PART_VS = `
 precision highp float;
@@ -657,20 +658,43 @@ varying vec2 vUv;
 varying vec4 vCol;
 varying vec3 vWorldPos;
 ${CAVE_FOG_GLSL}
+float chip(float n) { return fract(sin(n * 12.9898 + 2.31) * 4375.85453); }
 void main() {
   if (caveFogHidesInk(vWorldPos)) discard;
-  float mode = floor(vUv.x);
-  vec2 lu = vec2(vUv.x - mode, vUv.y);
+  float mode = floor(vUv.x), shape = floor(vUv.y * 0.5);
+  vec2 lu = vec2(vUv.x - mode, vUv.y - shape * 2.0);
   vec4 at = texture2D(uAtlas, lu);
   vec2 c = lu * 2.0 - 1.0;
   float r = length(c);
   float mask = 0.0;
+  if (mode > 4.5) {
+    // Earth dust that stays low and drifts (its foot at the bottom of the card): two flat tones, torn above and thinning out.
+    float old = 1.0 - vCol.a, sx = lu.x * 0.95 + shape * 0.31;
+    vec4 puff = texture2D(uAtlas, vec2(sx * 0.62 - old * 0.16, lu.y * 0.46 + shape * 0.37)), fine = texture2D(uAtlas, vec2(sx * 1.15 - old * 0.30, lu.y * 1.25 + shape * 0.17));
+    float flank = 1.0 - pow(abs(c.x), 2.2), rise = lu.y > 0.36 ? (lu.y - 0.36) / 0.64 : (0.36 - lu.y) / 0.30, thin = 0.18 + 0.52 * rise * rise + 0.46 * (1.0 - flank) + 0.36 * old, mist = puff.a * 0.40 + puff.g * 0.34 + fine.g * 0.34;
+    float a5 = smoothstep(thin - 0.05, thin + 0.05, mist) * min(1.0, vCol.a * 1.8) * smoothstep(0.0, 0.12, flank) * 0.37;
+    if (a5 < 0.02) discard;
+    gl_FragColor = vec4(vCol.rgb * mix(0.93, 1.06, step(thin + 0.07, mist + 0.20 * (lu.y - 0.4))), a5);
+    return;
+  }
+  if (mode > 3.5) {
+    // A shard of plate or bone: a broken flat piece with one lit face and a hem of ink.
+    float d = 0.0;
+    for (int i = 0; i < 5; i++) {
+      float n = float(i), h = chip(n + shape * 7.0), t = (n + 0.75 * (h - 0.5)) * 1.2566;
+      d = max(d, dot(c, vec2(cos(t), sin(t))) / (0.42 + 0.50 * chip(n + shape * 7.0 + 3.7)));
+    }
+    if (d > 1.0) discard;
+    float face = step(0.05 + 0.3 * chip(shape + 1.3), c.x * 0.6 + c.y * 0.8);
+    gl_FragColor = vec4(mix(mix(vCol.rgb * 0.34, vCol.rgb, face), vec3(0.030, 0.027, 0.032), step(0.82, d)), min(1.0, vCol.a * 1.6));
+    return;
+  }
   if (mode > 2.5) {
-    // A splinter of steel: a sharp nose, a drawn-out tail, an ink line round a bright heart.
-    float x = lu.x, half0 = x > 0.70 ? (1.0 - x) / 0.30 : 0.08 + 0.92 * pow(x / 0.70, 1.5);
-    float side = abs(c.y) / max(0.05, half0);
+    // A spark: hottest at its point, cooling along its own tail to a dark thread; a hair of ink round it for bright ground.
+    float x = lu.x, half0 = x > 0.90 ? sqrt(max(0.0, (1.0 - x) / 0.10)) : 0.14 + 0.86 * pow(x / 0.90, 1.5), side = abs(c.y) / max(0.05, half0);
     if (side > 1.0) discard;
-    gl_FragColor = vec4(mix(vec3(0.045, 0.040, 0.046), vCol.rgb, 1.0 - smoothstep(0.34, 0.66, side)), vCol.a);
+    vec3 heat = mix(vec3(0.30, 0.035, 0.022), vCol.rgb, smoothstep(0.12, 0.66, x));
+    gl_FragColor = vec4(mix(vec3(0.050, 0.022, 0.020), heat, 1.0 - smoothstep(0.62, 0.86, side)), vCol.a * smoothstep(0.0, 0.25, x));
     return;
   }
   if (mode > 1.5) {
@@ -879,7 +903,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     active: false, age: 0, dur: 0.6, mode: 2,
     px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0,
     grav: -6, drag: 1.5, size: 0.14, swirl: 0,
-    cx: 0, cz: 0, r: 1, g: 0.8, b: 0.4, a: 1, bounce: false, floorY: 0.04,
+    cx: 0, cz: 0, r: 1, g: 0.8, b: 0.4, a: 1, bounce: false, floorY: 0.04, stretch: 1, hot: false, spin: 0, turn: 0, rest: 0.42, shape: 0,
   }));
   let partCursor = 0;
   let activeParticleCount = 0;
@@ -1084,6 +1108,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     const col = cfg.color ?? VFX_PALETTE.rewardGoldMid;
     p.r = col[0]; p.g = col[1]; p.b = col[2]; p.a = cfg.alpha ?? 1;
     p.bounce = !!cfg.bounce;
+    p.hot = !!cfg.hot; p.stretch = cfg.stretch ?? 1; p.spin = cfg.spin ?? 0; p.turn = cfg.turn ?? 0; p.rest = cfg.rest ?? 0.42; p.shape = cfg.shape ?? 0;
     p.floorY = (cfg.floorY !== undefined ? cfg.floorY : floorAt(p.px, p.pz, p.py - 0.5)) + 0.04;
   }
 
@@ -1137,7 +1162,18 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
   }
   const disposeObserver = scene.onDisposeObservable?.addOnce(dispose) ?? null;
   // One request for every puff of shadowWisp(): spawnParticle copies it.
-  const spark = { mode: 3, grav: -11.5, drag: 2.4, size: 0.015, dur: 0.3, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: VFX_PALETTE.coreWarm, alpha: 0.98, bounce: true, floorY: 0 };
+  const spark = { mode: 3, grav: -12, drag: 1.3, size: 0.015, dur: 0.3, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: VFX_PALETTE.coreWarm, alpha: 0.98, bounce: true, floorY: 0, stretch: 1, hot: true };
+  const shard = { mode: 4, grav: -15, drag: 0.5, size: 0.05, dur: 1.1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: SHARD_STEEL, alpha: 1, bounce: true, floorY: 0, spin: 0, turn: 0, rest: 0.20, shape: 0 };
+  const bank = { mode: 5, grav: 0, drag: 2.6, size: 0.5, dur: 0.9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: SHARD_DUST, alpha: 1, floorY: 0, shape: 0 };
+  const heading = { x: 0, y: 0, z: 0 }, hour = { r: 1, g: 1, b: 1 }, plate = [0, 0, 0], bone3 = [0, 0, 0], dust3 = [0, 0, 0];
+  const lit = (paint, out) => { out[0] = paint[0] * hour.r; out[1] = paint[1] * hour.g; out[2] = paint[2] * hour.b; return out; };
+  // The one way steel throws its sparks: the way given, or to one side and up.
+  function headingOf(way) {
+    if (way && Number.isFinite(way.x) && Number.isFinite(way.y) && Number.isFinite(way.z)) { heading.x = way.x; heading.y = way.y; heading.z = way.z; return heading; }
+    const a = Math.random() * TAU, up = 0.35 + Math.random() * 0.25, flat = Math.sqrt(1 - up * up);
+    heading.x = Math.cos(a) * flat; heading.y = up; heading.z = Math.sin(a) * flat;
+    return heading;
+  }
   const wisp = { mode: 1, grav: 0.30, drag: 1.3, size: 0.2, dur: 0.8, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: VFX_PALETTE.sumiInk, alpha: 0.42, floorY: 0 };
 
   const api = {
@@ -1152,63 +1188,62 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     // ========================================================================================
     // SWORDSMANSHIP & DOPPELGANGER CALLIGRAPHIC STEEL SPARKS (Replaces 24 legacy CreateBox!)
     // ========================================================================================
-    emitSteelSparks(origin, { count = 14, speedMul = 1.0, gold = true } = {}) {
+    // One spray, all of it to one side (way), as edges throw it: a dense fast heart, slow heavy drops round it. The sparks
+    // are heavy, fall in an arc and hop once or twice on the ground while they cool.
+    emitSteelSparks(origin, { count = 14, speedMul = 1.0, way = null } = {}) {
       if (!origin || !Number.isFinite(origin.x)) return;
-      const fy = floorAt(origin.x, origin.z, origin.y - 1.0);
-      const primary = gold ? VFX_PALETTE.parryMid : VFX_PALETTE.guardMid;
-      const core = gold ? VFX_PALETTE.coreWarm : VFX_PALETTE.coreCool;
-      const n = Math.min(24, Math.max(4, count | 0));
-      // Steel on steel throws its splinters out along one line, to both sides, and a few anywhere.
-      const line = Math.random() * TAU, lift = 0.15 + Math.random() * 0.45;
+      const fy = floorAt(origin.x, origin.z, origin.y - 1.0), d = headingOf(way), n = Math.min(46, Math.max(4, count | 0));
+      // Two directions across the spray: level, and up over it.
+      const flat = Math.sqrt(d.x * d.x + d.z * d.z) || 1, sx = -d.z / flat, sz = d.x / flat, ux = -d.x * d.y / flat, uy = flat, uz = -d.z * d.y / flat;
       for (let i = 0; i < n; i++) {
-        const wild = i % 4 === 3, th = wild ? Math.random() * TAU : line + (i % 2 ? Math.PI : 0) + (Math.random() - 0.5) * 0.75;
-        const el = wild ? (Math.random() - 0.10) * 1.5 : (i % 2 ? -lift * 0.35 : lift) + (Math.random() - 0.5) * 0.55;
-        const spd = (3.4 + Math.random() * 6.2) * speedMul, ce = Math.cos(el);
+        // Three kinds: streaks off the heart of it, a crowd of small ones, and heavy drops that go down first and hop.
+        const kind = i % 7 < 2 ? 0 : i % 7 < 5 ? 1 : 2, wide = kind === 0 ? 0.20 : kind === 1 ? 0.46 : 0.70;
+        const a = (Math.random() + Math.random() - 1) * wide * 1.5, b = (Math.random() + Math.random() - 1) * wide - (kind === 2 ? 0.25 : 0);
+        const spd = (kind === 0 ? 6.0 + Math.random() * 5.5 : kind === 1 ? 2.2 + Math.random() * 4.2 : 1.0 + Math.random() * 2.2) * speedMul;
         spark.x = origin.x; spark.y = origin.y; spark.z = origin.z;
-        spark.vx = Math.cos(th) * ce * spd; spark.vy = Math.sin(el) * spd + 0.9 * speedMul; spark.vz = Math.sin(th) * ce * spd;
-        spark.size = 0.011 + Math.random() * 0.012; spark.dur = 0.20 + Math.random() * 0.26;
-        spark.color = i % 3 === 0 ? core : i % 3 === 1 ? primary : VFX_PALETTE.sumiInk; spark.floorY = fy;
+        spark.vx = (d.x + sx * a + ux * b) * spd; spark.vy = (d.y + uy * b) * spd; spark.vz = (d.z + sz * a + uz * b) * spd;
+        spark.size = kind === 0 ? 0.0060 + Math.random() * 0.0035 : kind === 1 ? 0.0042 + Math.random() * 0.0038 : 0.0070 + Math.random() * 0.0055;
+        spark.stretch = 0.55 + Math.random() * 0.95;
+        spark.dur = kind === 0 ? 0.26 + Math.random() * 0.24 : kind === 1 ? 0.34 + Math.random() * 0.46 : 0.75 + Math.random() * 0.50; spark.floorY = fy;
         spawnParticle(spark);
       }
     },
 
-    swordParrySparks(origin, { clash = false, broken = false, guardBreak = false, blockOnly = false } = {}) {
+    swordParrySparks(origin, { clash = false, broken = false, guardBreak = false, blockOnly = false, way = null } = {}) {
       if (!origin || !Number.isFinite(origin.x)) return;
-      const fy = floorAt(origin.x, origin.z, origin.y - 1.0);
-      // Her guard is beaten down: many splinters and a puff of ink where the blades were. No ring on the ground: red
-      // circles there are the foe's warnings.
-      if (guardBreak) {
-        this.emitSteelSparks(origin, { count: 20, speedMul: 1.15, gold: false });
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * TAU + Math.random() * 0.6;
-          wisp.x = origin.x; wisp.y = origin.y; wisp.z = origin.z; wisp.vx = Math.cos(a) * 1.7; wisp.vz = Math.sin(a) * 1.7; wisp.vy = 0.5 - Math.random() * 1.6;
-          wisp.size = 0.20 + Math.random() * 0.14; wisp.dur = 0.42 + Math.random() * 0.2; wisp.floorY = fy; spawnParticle(wisp);
-        }
-        return;
+      // Her guard is beaten down: the sparks go the way her own blade was driven. No ring on the ground: red circles there
+      // are the foe's warnings.
+      if (guardBreak) { this.emitSteelSparks(origin, { count: 26, speedMul: 0.85, way }); return; }
+      // A held guard: a few sparks. A perfect parry: the whole spray (2026-12-23: with a gold crescent round it, it looked
+      // like a toy; the line and the thrown weapon are in hit-marks.js).
+      this.emitSteelSparks(origin, { count: blockOnly ? 12 : broken || clash ? 44 : 38, speedMul: blockOnly ? 0.62 : broken ? 1.08 : 1, way });
+    },
+
+    // The posture of a foe breaks (its fissure: hit-marks.js rupture): dark pieces of plate and bone drop off the front of
+    // the body, heavily, and dust runs out low to one side from under the knee that gives way.
+    // toward: where she stands. side: 1 or -1, the side the dust runs to.
+    postureShards(at, { toward = null, side = 1, height = 1.3, radius = 0.4, bone = false } = {}) {
+      if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.z)) return;
+      const fy = floorAt(at.x, at.z, at.y);
+      let fx = toward ? toward.x - at.x : 0, fz = toward ? toward.z - at.z : 1;
+      const far = Math.sqrt(fx * fx + fz * fz) || 1; fx /= far; fz /= far;
+      const rx = fz * side, rz = -fx * side;
+      earthLight(scene, hour); lit(SHARD_STEEL, plate); lit(SHARD_BONE, bone3); bank.color = lit(SHARD_DUST, dust3);
+      for (let i = 0; i < 16; i++) {
+        const across = (Math.random() - 0.5) * 1.5, big = i % 4 === 0, spd = 0.5 + Math.random() * 1.5;
+        shard.x = at.x + fx * radius * 0.85 + rx * across * radius; shard.z = at.z + fz * radius * 0.85 + rz * across * radius;
+        shard.y = fy + height * (0.48 + Math.random() * 0.42);
+        shard.vx = fx * spd + rx * (across * 1.1 + 0.25); shard.vz = fz * spd + rz * (across * 1.1 + 0.25); shard.vy = 0.2 + Math.random() * 1.3;
+        shard.size = big ? 0.070 + Math.random() * 0.035 : 0.028 + Math.random() * 0.034;
+        shard.dur = 0.95 + Math.random() * 0.45; shard.spin = (Math.random() - 0.5) * 17; shard.turn = Math.random() * TAU;
+        shard.shape = i % 6; shard.color = (i % 3 === 0) === bone ? plate : bone3; shard.floorY = fy + shard.size * 0.35;
+        spawnParticle(shard);
       }
-      // Turned by a held guard: a few splinters, nothing more.
-      if (blockOnly) {
-        this.emitSteelSparks(origin, { count: 9, speedMul: 0.85, gold: false });
-        return;
-      }
-      // A perfect parry: a crescent whips round the two blades; one that breaks the foe's posture also throws up
-      // the earth all round it.
-      const count = broken ? 24 : clash ? 20 : 17;
-      this.emitSteelSparks(origin, { count, speedMul: broken ? 1.35 : 1.15, gold: true });
-      spawnArc({
-        x: origin.x, y: origin.y, z: origin.z,
-        yaw: Math.random() * TAU, pitch: 0.12, roll: (Math.random() - 0.5) * 0.7,
-        radius: broken ? 1.40 : 0.95, width: broken ? 0.46 : 0.30,
-        sweep: TAU * 0.52, dur: broken ? 0.42 : 0.30, spinRate: clash ? 7.5 : 6.0,
-        intensity: 1.05, deep: STEEL_INK, mid: VFX_PALETTE.parryMid, core: VFX_PALETTE.coreWarm,
-      });
-      if (!broken) return;
-      // Clods, thrown low and wide (the soft puffs show the brush picture's net at this size).
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * TAU + Math.random() * 0.4, spd = 2.4 + Math.random() * 3.2;
-        spark.x = origin.x + Math.cos(a) * 0.3; spark.y = fy + 0.06; spark.z = origin.z + Math.sin(a) * 0.3;
-        spark.vx = Math.cos(a) * spd; spark.vz = Math.sin(a) * spd; spark.vy = 1.6 + Math.random() * 2.6;
-        spark.size = 0.018 + Math.random() * 0.024; spark.dur = 0.42 + Math.random() * 0.30; spark.color = i % 3 ? VFX_PALETTE.sumiInk : VFX_PALETTE.dustPlains; spark.floorY = fy; spawnParticle(spark);
+      for (let i = 0; i < 4; i++) {
+        const out = i / 3, spd = 0.7 + out * 2.0;
+        bank.x = at.x + fx * radius * 0.5 + rx * radius * (0.1 + out * 0.9); bank.z = at.z + fz * radius * 0.5 + rz * radius * (0.1 + out * 0.9); bank.y = fy;
+        bank.vx = rx * spd + fx * (0.3 + Math.random() * 0.5); bank.vz = rz * spd + fz * (0.3 + Math.random() * 0.5);
+        bank.size = (0.30 + 0.28 * Math.random()) * (1.1 - out * 0.35); bank.dur = 0.80 + Math.random() * 0.45; bank.shape = i; bank.floorY = fy; spawnParticle(bank);
       }
     },
 
@@ -1780,11 +1815,17 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
           }
           p.px += p.vx * step; p.py += p.vy * step; p.pz += p.vz * step;
           if (p.bounce && p.py < p.floorY) {
-            p.py = p.floorY; p.vy = Math.abs(p.vy) * 0.42; p.vx *= 0.72; p.vz *= 0.72;
+            p.py = p.floorY; p.vy = Math.abs(p.vy) * p.rest; p.vx *= 0.72; p.vz *= 0.72; p.spin *= 0.35;
           }
 
           const snapSize = p.size * (p.mode === 1 ? (0.45 + 0.85 * Math.sqrt(u)) : (1.0 - 0.55 * u));
-          const alpha = p.a * smoothSnapFade(u);
+          let alpha = p.a * smoothSnapFade(u);
+          if (p.hot) {
+            // Struck steel cools as it flies: white, orange, a dark red coal.
+            alpha = p.a * (u < 0.78 ? 1 : (1 - u) / 0.22);
+            const w = u < 0.14 ? 0 : u < 0.36 ? (u - 0.14) / 0.22 : 1, k = u < 0.42 ? 0 : u < 0.80 ? (u - 0.42) / 0.38 : 1;
+            p.r = 1 - 0.56 * k; p.g = (0.98 - 0.44 * w) * (1 - k) + 0.07 * k; p.b = (0.90 - 0.76 * w) * (1 - k) + 0.04 * k;
+          }
           let ax = tmpRight.x * snapSize, ay = tmpRight.y * snapSize, az = tmpRight.z * snapSize;
           let bx = tmpUp.x * snapSize, by = tmpUp.y * snapSize, bz = tmpUp.z * snapSize;
           if (p.mode === 2) {
@@ -1796,23 +1837,38 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
             }
           } else if (p.mode === 3) {
             // Lies in its flight, its flat side to the eye.
-            const spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz) || 1, len = p.size * (3.2 + Math.min(7, spd * 0.95)) * (1 - 0.35 * u) / spd;
+            // As long as the way it goes in a blink: fast ones are streaks, slow ones coals.
+            const spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz) || 1, len = (p.size * 1.5 + Math.min(0.20, spd * 0.0125 * p.stretch)) * (1 - 0.30 * u) / spd;
             ax = p.vx * len; ay = p.vy * len; az = p.vz * len;
             const nx = tmpRight.y * tmpUp.z - tmpRight.z * tmpUp.y, ny = tmpRight.z * tmpUp.x - tmpRight.x * tmpUp.z, nz = tmpRight.x * tmpUp.y - tmpRight.y * tmpUp.x;
             bx = ay * nz - az * ny; by = az * nx - ax * nz; bz = ax * ny - ay * nx;
             const w = p.size * (1 - 0.35 * u) / (Math.sqrt(bx * bx + by * by + bz * bz) || 1);
             bx *= w; by *= w; bz *= w;
           }
+          let my = p.py;
+          if (p.mode === 4) {
+            // Tumbles: turned in the plane of the eye, and seen edge-on now and then.
+            p.turn += p.spin * step;
+            const c = Math.cos(p.turn) * p.size, s = Math.sin(p.turn) * p.size, thin = (0.40 + 0.09 * (p.shape % 4)) * (0.55 + 0.45 * Math.abs(Math.cos(p.turn * 0.7 + p.shape)));
+            ax = tmpRight.x * c + tmpUp.x * s; ay = tmpRight.y * c + tmpUp.y * s; az = tmpRight.z * c + tmpUp.z * s;
+            bx = (tmpUp.x * c - tmpRight.x * s) * thin; by = (tmpUp.y * c - tmpRight.y * s) * thin; bz = (tmpUp.z * c - tmpRight.z * s) * thin;
+            alpha = p.a * (u < 0.80 ? 1 : (1 - u) / 0.20);
+          } else if (p.mode === 5) {
+            // Stands on the ground and spreads along it.
+            const grow = 0.45 + 0.75 * Math.sqrt(u), wide = p.size * grow * 2.1, tall = p.size * grow * 0.52, flat = Math.sqrt(tmpRight.x * tmpRight.x + tmpRight.z * tmpRight.z) || 1;
+            ax = tmpRight.x / flat * wide; ay = 0; az = tmpRight.z / flat * wide; bx = 0; by = tall; bz = 0; my = p.floorY - 0.03 + tall * 0.90;
+            alpha = p.a * Math.min(1, 0.25 + u * 9) * (1 - Math.max(0, (u - 0.18) / 0.82));
+          }
           const vo = i * 12;
-          partPos[vo] = p.px - ax - bx; partPos[vo + 1] = p.py - ay - by; partPos[vo + 2] = p.pz - az - bz;
-          partPos[vo + 3] = p.px + ax - bx; partPos[vo + 4] = p.py + ay - by; partPos[vo + 5] = p.pz + az - bz;
-          partPos[vo + 6] = p.px + ax + bx; partPos[vo + 7] = p.py + ay + by; partPos[vo + 8] = p.pz + az + bz;
-          partPos[vo + 9] = p.px - ax + bx; partPos[vo + 10] = p.py - ay + by; partPos[vo + 11] = p.pz - az + bz;
+          partPos[vo] = p.px - ax - bx; partPos[vo + 1] = my - ay - by; partPos[vo + 2] = p.pz - az - bz;
+          partPos[vo + 3] = p.px + ax - bx; partPos[vo + 4] = my + ay - by; partPos[vo + 5] = p.pz + az - bz;
+          partPos[vo + 6] = p.px + ax + bx; partPos[vo + 7] = my + ay + by; partPos[vo + 8] = p.pz + az + bz;
+          partPos[vo + 9] = p.px - ax + bx; partPos[vo + 10] = my - ay + by; partPos[vo + 11] = p.pz - az + bz;
           const uo = i * 8;
-          partUv[uo] = p.mode; partUv[uo + 1] = 0;
-          partUv[uo + 2] = p.mode + 0.99; partUv[uo + 3] = 0;
-          partUv[uo + 4] = p.mode + 0.99; partUv[uo + 5] = 1;
-          partUv[uo + 6] = p.mode; partUv[uo + 7] = 1;
+          partUv[uo] = p.mode; partUv[uo + 1] = p.shape * 2;
+          partUv[uo + 2] = p.mode + 0.99; partUv[uo + 3] = p.shape * 2;
+          partUv[uo + 4] = p.mode + 0.99; partUv[uo + 5] = p.shape * 2 + 1;
+          partUv[uo + 6] = p.mode; partUv[uo + 7] = p.shape * 2 + 1;
           for (let k = 0; k < 4; k++) {
             const co = i * 16 + k * 4;
             partCol[co] = p.r; partCol[co + 1] = p.g; partCol[co + 2] = p.b; partCol[co + 3] = alpha;
