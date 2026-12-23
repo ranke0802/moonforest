@@ -71,6 +71,7 @@ class Head:
             A=np.stack([x+90,s.top-y],1).astype('f4');sure=(sk>.8)&up&(M.head[F].min(1)>.5)&(np.abs(x)<75)&(c[:,2]>.0);w=np.zeros((int(s.top+s.bot),180),'f4');q=w.copy();ij=np.clip(A.astype(int),0,[179,w.shape[0]-1])
             np.add.at(w,(ij[sure,1],ij[sure,0]),1);np.add.at(q,(ij[sure,1],ij[sure,0]),c[sure,2]*1000);g=cv2.GaussianBlur(q,(0,0),7)/np.maximum(cv2.GaussianBlur(w,(0,0),7),1e-6);like=(sk<.6) if 'plain' not in s.keep else (np.linalg.norm(col-np.array(s.keep['hair'],'f4'),axis=-1)<s.keep['plain']).mean(1)>=.6;s.on&=~(like&(c[:,2]*1000>g[ij[:,1],ij[:,0]]+s.keep['locks'])&(y>-12-30*('plain' in s.keep))&(np.abs(x)<56+20*('plain' in s.keep)))
         if 'also' in s.keep:s.on[s.keep['also']]=1
+        if 'never' in s.keep:s.on[s.keep['never']]=0
         if 'drop' in s.keep:s.on&=~s.keep['drop'](x,y,c[:,2]*1000)
         return s
     def isskin(s,c):
