@@ -23,7 +23,8 @@ const LANE=Object.freeze({side:1.05,back:.4,least:-.3,most:.55});
 const LEAN=Object.freeze({radius:9.6,beta:1.12,rate:1.6,back:2.4});
 const SHOT=Object.freeze({
  on:{beta:1.44,back:1.55,sides:[.34,-.34,.55,-.55,.18],y:.62,shift:.34},
- hero:{beta:1.47,radius:2.05,sides:[.30,-.30,.62,-.62,.95,-.95,0],y:.70,shift:.24},
+ /* Her face is near here: from before it, never at a slant (user 2026-12-24). */
+ hero:{beta:1.47,radius:2.05,sides:[.30,-.30,.16,-.16,.35,-.35,0],y:.70,shift:.24},
  two:{beta:1.45,radius:3.5,sides:[1.5708,-1.5708,1.25,-1.25,1.9,-1.9],y:.58,shift:.36},
  wide:{beta:1.25,radius:5.4,sides:[.42,-.42,.75,-.75,0],y:.50,shift:.5},
 });

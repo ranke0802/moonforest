@@ -733,7 +733,7 @@ export const COMBAT_HINTS=Object.freeze([
  // roll through), snap (a marked bite to meet), stand (stays in reach and takes the blows).
  // done.evade / done.block: the wolf's own strike has to be rolled through / met with the blade or the shield.
  // done.cuts: cuts from one guard to another.
- {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 스틱',target:'#joystick',allow:['move'],wolf:'feed',done:{moved:1.8}},
+ {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 스틱',target:'#joystick-hint',allow:['move'],wolf:'feed',done:{moved:1.8}},
  {id:'camera',text:'시점 돌리기',keys:'우클릭 드래그',touch:'화면 드래그',allow:['camera'],wolf:'feed',done:{camera:.3}},
  {id:'dodge',text:'돌진을 회피',keys:'Shift',touch:'장화 버튼',target:'#dodge-button',allow:['move','camera','dodge'],wolf:'charge',done:{evade:true}},
  {id:'attack',text:'가볍게 두 번 베기',keys:'J · 좌클릭 짧게 2번',touch:'검 버튼 짧게 2번',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['attack'],combo:2}},

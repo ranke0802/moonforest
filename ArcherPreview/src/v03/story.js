@@ -2177,7 +2177,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    tips.yieldFor=Math.max(tips.yieldFor,seconds);
   },
   get dialogueOpen(){return dialogue.open;},
-  get teaching(){return content.LESSONS?lessons.holds:false;},get lessons(){return lessons;},
+  get teaching(){return content.LESSONS?lessons.holds:false;},get lessons(){return lessons;},get shots(){return shots;},
   get near(){return near!==null||lift.active||caveGate.near||caveDungeon.near;},
   get caveDungeon(){return caveDungeon;},
   configureCombat,

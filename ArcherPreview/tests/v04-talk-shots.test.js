@@ -25,6 +25,16 @@ test('each speaker has their own shot, both from one side of the line, close eno
  g.shots.line('나',1,3);const her=g.eye();assert.equal(g.shots.shot,'hero');assert.ok(her.z>g.player.position.z+1,'from his side');assert.equal(side(her,g),side(them,g),'180 degrees');
  g.shots.line('촌장',2,3);assert.equal(g.shots.shot,'them');g.shots.end();g.same();
 });
+// User, 2026-12-24: "클로즈업 45도 측면이 문제": near by a face is seen from before it (20 degrees at most) and about level with it.
+test('a near face is seen from before it, not at a slant, nor from above',()=>{
+ for(const from of [1.2,1.5,2.4])for(const others of [[],[{x:.62,z:.35}],[{x:.62,z:.35},{x:-.62,z:.35}]]){
+  const g=place({from,others});if(!g.shots.begin(g.member))continue;
+  for(const [who,at,to] of [['촌장',{x:0,z:from},g.player.position],['나',g.player.position,{x:0,z:from}]]){
+   g.shots.line(who,1,3);if(g.shots.shot!==(who==='나'?'hero':'them'))continue;const e=g.eye(),a=Math.atan2(e.x-at.x,e.z-at.z)-Math.atan2(to.x-at.x,to.z-at.z),off=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))*180/Math.PI,far=Math.hypot(e.x-at.x,e.z-at.z);
+   assert.ok(off<=20.01,who+' from '+off.toFixed(0)+' degrees aside');assert.ok(Math.atan2(e.y-1.58,far)*180/Math.PI<10,'level');
+  }
+ }
+});
 test('a cut where the speaker changes, a slow push inside a shot, and none with reduced motion',()=>{
  for(const reduced of [false,true]){
   const g=place({reduced});g.shots.begin(g.member);g.shots.line('촌장',0,3);const alpha=g.camera.alpha,r=g.camera.radius;for(let i=0;i<60;i++)g.shots.update(1/30);
@@ -62,4 +72,8 @@ test('one look for every talk: the caption’s rules are shared, not copied',()=
  const stage=readFileSync(new URL('../src/v03/party/stage-director.js',import.meta.url),'utf8'),css=readFileSync(new URL('../src/v03/v03.css',import.meta.url),'utf8');
  for(const part of ['.v03-dialogue-portrait:not(.is-journal){display:none','.v03-dialogue-box{min-height:0','.v03-dialogue-text{min-height:0'])assert.equal(stage.split(part).length,2,part);
  assert.match(stage,/html:is\(\[data-v04-stage\],\[data-v03-talk\]\) \.v03-dialogue-box\{/);assert.match(css,/html:is\(\[data-v04-stage\],\[data-v03-talk\]\) \.v03-dialogue,/);
+});
+test('somebody who sits is talked to from where his face is',()=>{
+ const g=place();g.member.visual.seated=true;g.member.npc.yaw=Math.PI/2;assert.equal(g.shots.begin(g.member),true);
+ const p=g.player.position,off=Math.atan2(p.x,p.z-2.4)-Math.PI/2;assert.ok(Math.abs(Math.atan2(Math.sin(off),Math.cos(off)))<=TALK.turn+1e-6);g.shots.end();g.same();
 });

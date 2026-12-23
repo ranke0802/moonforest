@@ -3,7 +3,8 @@
 // the speaker. This file is the camera of a talk with somebody who stands there: story.js interact().
 //
 // A shot belongs to a speaker, not to a line: over the listener's shoulder, from the head to about the waist, never a tight face.
-// Every eye of one talk is on the same side of the line between the two (180°). A cut where the speaker changes; inside a shot a
+// The eye is nearly on the line between the two, just beside the listener's head, level with the face: the speaker looks a little past
+// the lens. Every eye of one talk is on the same side of the line between the two (180°). A cut where the speaker changes; inside a shot a
 // slow push. A longer talk begins with both of them from the side.
 //
 // Only a clean picture is taken: a place for the eye that can be walked up to, no wall or trunk between it and the speaker, nobody
@@ -18,8 +19,10 @@ import {reducedMotion} from './accessibility.js';
 // below that of the speaker's head. near: nobody nearer to the eye; clear: nor to the way it looks. push: share of the way in.
 export const TALK=Object.freeze({
  gap:Object.freeze([1.4,1.8]),
- single:Object.freeze([[.34,.52],[.15,.62],[.55,.46],[0,.78],[.75,.60],[-.25,.80]].map(row=>Object.freeze(row))),
- two:Object.freeze([2.75,2.4,3.1,2.1]),
+ single:Object.freeze([[.34,.52],[.55,.56],[.18,.50],[.85,.62],[.34,.38],[1.05,.46]].map(row=>Object.freeze(row))),
+ two:Object.freeze([2.75,3.1,2.45]),
+ // A face this near is seen from before it, never at a slant (user 2026-12-24: "클로즈업 45도 측면이 문제"): degrees off its own line.
+ front:20,turn:.5,
  drop:.46,eye:.10,twoDrop:.52,twoEye:.16,near:.42,clear:.34,shoulder:.20,aside:.16,push:.05,seconds:8,room:.10,opening:4,
 });
 // How near (x,z) comes to the way from a to b.
@@ -31,6 +34,7 @@ export function singleEye(who,other,sign,{clear,others=[]}){
  const d=Math.hypot(who.x-other.x,who.z-other.z)||1,ux=(who.x-other.x)/d,uz=(who.z-other.z)/d;
  for(const [back,side] of TALK.single){
   // The same half of the ground for both: the way across is that of the line hero → partner, whoever is seen.
+  if(Math.atan2(side,d+back)*180/Math.PI>TALK.front)continue;
   const x=other.x-ux*back+sign.x*side,z=other.z-uz*back+sign.z*side;if(!clear(who,{x,z}))continue;
   if(beside(other.x,other.z,x,z,who.x,who.z)<TALK.shoulder)continue;
   let free=true;for(const one of others)if(Math.hypot(one.x-x,one.z-z)<TALK.near||beside(one.x,one.z,x,z,who.x,who.z)<TALK.clear){free=false;break;}
@@ -69,12 +73,15 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
   alpha=Math.atan2(dz,dx);beta=Math.acos(Math.max(-1,Math.min(1,dy/r)));radius=r;time=0;shot=name;
   camera.lowerRadiusLimit=Math.min(saved.lower??.3,.3);camera.upperRadiusLimit=Math.max(saved.upper??0,8);camera.upperBetaLimit=Math.max(saved.betaUpper??0,1.7);camera.minZ=Math.min(saved.minZ??.1,.1);write(camera);
  }
- function plan(partner){
+ // facing: the way somebody sits who does not turn round for a talk, or null.
+ function plan(partner,facing=null){
   const hero=api.getPlayer?.()?.position;if(!hero||!partner)return null;
-  const dx=partner.x-hero.x,dz=partner.z-hero.z,d=Math.hypot(dx,dz);if(!(d>.2))return null;
+  let dx=partner.x-hero.x,dz=partner.z-hero.z;const d=Math.hypot(dx,dz);if(!(d>.2))return null;
+  // She comes round to where his face is.
+  let round=false;if(facing!==null){const off=Math.atan2(-dx,-dz)-facing,by=Math.atan2(Math.sin(off),Math.cos(off));if(Math.abs(by)>TALK.turn){const to=facing+Math.sign(by)*TALK.turn;dx=-Math.sin(to)*d;dz=-Math.cos(to)*d;round=true;}}
   const ux=dx/d,uz=dz/d,gap=Math.max(TALK.gap[0],Math.min(TALK.gap[1],d)),others=people().filter(one=>one&&Math.hypot(one.x-partner.x,one.z-partner.z)>.3&&Math.hypot(one.x-hero.x,one.z-hero.z)>.3);
   // Nearer or a step back, if there is ground for it and nobody on it.
-  let me={x:hero.x,z:hero.z};if(Math.abs(gap-d)>.04){const to={x:partner.x-ux*gap,z:partner.z-uz*gap};if(clear(hero,to)&&api.world?.navigation?.free?.(to,.35)!==false&&!others.some(one=>Math.hypot(one.x-to.x,one.z-to.z)<.6))me=to;else if(d<1||d>2.8)return null;}
+  let me={x:hero.x,z:hero.z};if(round||Math.abs(gap-d)>.04){const to={x:partner.x-ux*gap,z:partner.z-uz*gap};if(clear(hero,to)&&api.world?.navigation?.free?.(to,.35)!==false&&!others.some(one=>Math.hypot(one.x-to.x,one.z-to.z)<.6))me=to;else if(round||d<1||d>2.8)return null;}
   const base=api.world?.camera,side=base?Math.sign(Math.sin(base.alpha)*ux-Math.cos(base.alpha)*uz)||1:1;let best=null;
   // The side the player already looks from, unless the other one has more room.
   for(const s of [side,-side]){
@@ -89,7 +96,7 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
    if(talk?.member===member)return true;if(talk)this.end();
    const camera=api.world?.camera,at=member?.visual?.position,actor=api.getPlayer?.();
    if(!camera||!Number.isFinite(camera.radius)||!Number.isFinite(camera.alpha)||!at||!actor?.position||api.world?.riding?.active||api.world?.firstPerson?.active)return false;
-   const partner={x:at.x,z:at.z},made=plan(partner);if(!made)return false;
+   const partner={x:at.x,z:at.z},made=plan(partner,member.visual.seated===true?member.npc?.yaw??0:null);if(!made)return false;
    talk={member,partner,...made,height:member.visual.height??1.7,tall:heroHeight()??1.7,lines:0};
    saved={camera,radius:camera.radius,beta:camera.beta,alpha:camera.alpha,upper:camera.upperRadiusLimit,lower:camera.lowerRadiusLimit,betaUpper:camera.upperBetaLimit,minZ:camera.minZ};
    if(made.me.x!==actor.position.x||made.me.z!==actor.position.z){actor.position.x=made.me.x;actor.position.z=made.me.z;api.world?.terrain?.place?.(actor.position);}
