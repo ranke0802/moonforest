@@ -28,7 +28,7 @@ const L=(...rows)=>Object.freeze(rows.flat());
 
 // rest: what carries the weight ('all': the lowest joint; 'seat': the hips; null: the clip's own feet). clip: what plays
 // under it. still: no breathing sway of the clip's arms matters (the chains hold them).
-export const POSES=Object.freeze({
+export const POSES=globalThis.__poses=({
  stand:Object.freeze({clip:'Idle_Stand',chains:null,rest:null}),
  // Holding a hurt arm.
  lean:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.05,0],[1,.09,.02],[1,.1,.04],[1,.2,.03]),limb('Left','arm',[-1,.18,.2],[-.12,.95,-.5]),limb('Right','arm',[-.9,.42,-.12],[-.1,.7,.85]))}),
