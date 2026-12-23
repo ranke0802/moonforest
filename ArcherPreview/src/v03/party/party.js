@@ -229,8 +229,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   magic.cast({from:handOf(body,c.yaw,lance?.62:.5,1.18),yaw:c.yaw,target:c.target,damage:lance?lightLance(attack()):lightBolt(attack()),heavy:lance,dark:dark?1:0,pierce:lance?1:0});
   sound(dark?'v04_dark_bolt':lance?'v04_light_lance':'v04_light_bolt',{volume:1,rate:lance?dark?.93:1:.97+Math.random()*.07});
  }
- // How often she has done each of these herself (the lessons of the first fights, story.js runTips).
- const deeds={lance:0,heal:0,bless:0};
+ // How often she has done each of these herself (party-lessons.js).
+ const deeds={quick:0,lance:0,heal:0,bless:0,swap:0};
  function healAll(){
   const b=battle(),max=b?.playerMaxHp??1,gain=Math.round(max*CAST.heal_);healWait=CAST.heal.wait;
   if(b?.combat){const before=b.combat.hp;b.combat.hp=Math.min(max,before+gain);const got=Math.round(b.combat.hp-before);if(got>0)api.showHealNumber?.(got);}
@@ -397,7 +397,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   const radius=api.playerRadius?.()??.35,free=openSpot(api,spot,radius);
   actor.position.x=free.x;actor.position.z=free.z;world().terrain?.place?.(actor.position);actor.rotation.y=spot.yaw+(api.forwardYaw?.()??0);
   active=next;allyId=previous;ally=makeAlly(previous);ally.set(old.x,old.z,old.yaw);
-  swapWait=SWAP_WAIT;settle();collect();hideHero();applyMode();lastX=actor.position.x;lastZ=actor.position.z;
+  swapWait=SWAP_WAIT;deeds.swap++;settle();collect();hideHero();applyMode();lastX=actor.position.x;lastZ=actor.position.z;
   magic?.pass?.({x:old.x,y:heightAt(old.x,old.z),z:old.z},{x:free.x,y:heightAt(free.x,free.z),z:free.z},dark?1:0);lit=1.4;sound('v04_party_swap',{volume:1});
   played?.set(active);b?.onChange?.(b);api.onPartySwap?.(active);onEvent({type:'swap',to:active});return true;
  }
@@ -614,8 +614,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if(close){const k=vain?Math.max(.25,1.1-fade*.34):1,s=magic.gather({dark:dark?1:0});s.held=false;s.x=chest?.x??at.x;s.y=(chest?.y??(at.y??y)+.9)+.12;s.z=chest?.z??at.z;s.size=.30+.34*k;s.seconds=vain?.7+.5*k:1.7;s.strength=k;
     magic.ring({x:s.x,y:at.y??y,z:s.z,radius:vain?.5+.35*k:1.15,seconds:s.seconds+.1,dark:dark?1:0,strength:vain?.45*k:.8});sound('v04_heal_prayer',{volume:vain?.32+.4*k:1,rate:vain?.92+.04*k:1});return;}
    magic.ring({x:at.x,y:at.y??y,z:at.z,radius:vain?1.25:1.7,seconds:vain?1.1:1.8,dark:dark?1:0,strength:vain?.8:1});magic.burst(at.x,(at.y??y)+.55,at.z,{size:vain?.9:1.35,dark:dark?1:0,seconds:vain?.7:.9});if(!vain)vfx()?.blessing?.({x:at.x,y:at.y??y,z:at.z},{kind:'heal'});sound('v04_heal_prayer',{volume:vain?.68:1,rate:vain?.92:1});},
-  // The next heal is there at once (a step that asks for it).
-  freshen(){healWait=0;},
+  // The next heal and blessing are there at once (a step or a lesson that asks for one).
+  freshen(){healWait=blessWait=0;},
   // Once per game frame. state: {playing, blocked}.
   update(dt,state){
    playing=!!state?.playing&&!state.blocked;drawDt=Math.min(.1,drawDt+Math.max(0,dt));

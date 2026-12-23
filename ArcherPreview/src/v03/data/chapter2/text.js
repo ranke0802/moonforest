@@ -93,6 +93,16 @@ export const TIP_TEXT=Object.freeze({
  'c2-bless':[["활력의 축복","Blessing of vigour","活力の祝福","活力祝福","Phước lành sinh lực"],["F를 길게 눌러 보세요.","Hold F.","Fを長押ししてみてください。","长按F。","Giữ F."],["치유 버튼을 길게 눌러 보세요.","Hold the healing button.","癒やしボタンを長押ししてみてください。","长按治愈按钮。","Giữ nút hồi máu."],["90초 동안 두 사람의 스태미나가 두 배로 빨리 찹니다.","For 90 seconds stamina returns twice as fast, for both of you.","90秒間、二人のスタミナが二倍の速さで回復します。","90秒内，两个人的体力恢复加倍。","Trong 90 giây, thể lực của cả hai hồi nhanh gấp đôi."]],
  'c2-relief':[["교대","Relief","交代","换岗","Đổi ca"],["Tab을 누르면 앞에 서는 사람이 바뀝니다.","Tab: the other steps in front.","Tabで前に立つ人が替わります。","按Tab更换站在前面的人。","Tab: đổi người đứng trước."],["오른쪽 얼굴을 누르면 바뀝니다.","Tap the portrait on the right.","右の顔を押すと替わります。","点击右侧头像更换。","Chạm chân dung bên phải để đổi."],["지친 사람은 뒤에서 조금씩 회복합니다.","Whoever steps back recovers a little.","下がった人は少しずつ回復します。","退到后面的人会慢慢恢复。","Người lùi lại sẽ hồi phục dần."]],
 });
+// The lessons of play (party-lessons.js): what to do; how, with keys; how, by touch.
+export const LESSON_TEXT=Object.freeze({
+ heal:[["말의 상처 치유하기","Heal the horse","馬の傷を癒やす","治好马的伤","Chữa vết thương cho ngựa"],["F 짧게","Tap F","Fを短く押す","短按F","Nhấn nhanh F"],["빛 버튼 짧게","Tap the light button","光のボタンを短く押す","短按光之按钮","Nhấn nhanh nút ánh sáng"]],
+ bolt:[["빛을 쏘기","Throw light","光を放つ","射出光","Bắn ánh sáng"],["J · 좌클릭 짧게","Tap J or left click","J · 左クリックを短く","短按J · 左键","Nhấn nhanh J · chuột trái"],["공격 버튼 짧게","Tap the attack button","攻撃ボタンを短く押す","短按攻击按钮","Nhấn nhanh nút tấn công"]],
+ lance:[["빛을 모아 꿰뚫기","Gather the light and pierce","光をためて貫く","聚光贯穿","Tích ánh sáng để xuyên thủng"],["J · 좌클릭을 길게 눌렀다 놓기","Hold J or left click, then let go","J · 左クリックを長押しして離す","长按J · 左键后松开","Giữ J · chuột trái rồi thả"],["공격 버튼을 길게 눌렀다 놓기","Hold the attack button, then let go","攻撃ボタンを長押しして離す","长按攻击按钮后松开","Giữ nút tấn công rồi thả"]],
+ dodge:[["공격을 피하기","Dodge the blow","攻撃を避ける","躲开攻击","Né đòn"],["Shift","Shift","Shift","Shift","Shift"],["장화 버튼","The boot button","ブーツのボタン","靴子按钮","Nút chiếc ủng"]],
+ relief:[["교대하기","Change places","交代する","换岗","Đổi ca"],["Tab","Tab","Tab","Tab","Tab"],["옆 사람 얼굴 누르기","Tap the other’s portrait","もう一人の顔を押す","点另一人的头像","Chạm chân dung người kia"]],
+ back:[["다시 엘레나로 교대","Back to Elena","もう一度エレナに交代","换回艾莲娜","Đổi lại sang Elena"],["Tab","Tab","Tab","Tab","Tab"],["엘레나 얼굴 누르기","Tap Elena’s portrait","エレナの顔を押す","点艾莲娜的头像","Chạm chân dung Elena"]],
+ bless:[["활력의 축복 · 둘 다 스태미나 회복 2배","Blessing · stamina twice as fast for both","活力の祝福 · 二人のスタミナ回復2倍","活力祝福 · 两人体力恢复加倍","Phước lành · cả hai hồi thể lực gấp đôi"],["F 길게","Hold F","Fを長押し","长按F","Giữ F"],["빛 버튼 길게","Hold the light button","光のボタンを長押し","长按光之按钮","Giữ nút ánh sáng"]],
+});
 export const WORDS=Object.freeze({
  gate:["요아힘이 혼자 목책을 막고 있다","Joachim holds the palisade alone","ヨアヒムがひとりで柵を守っている","约阿希姆一个人守着木栅","Joachim giữ hàng rào một mình"],
  call:["교대","Relief","交代","换岗","Đổi ca"],

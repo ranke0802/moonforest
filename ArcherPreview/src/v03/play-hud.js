@@ -333,6 +333,8 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    if(last.ring===selector)return;last.ring=selector;
    placeRing(selector);
   },
+  // The control it points at was not there yet, or has another place now.
+  keepRing(){if(last.ring&&ring.hidden)placeRing(last.ring);},
   dispose(){for(const puff of puffs)clearTimeout(puff.timer);clearTimeout(guideTimer);guideTimer=0;guideText=null;questSize?.disconnect();html.style.removeProperty('--v03-quest-end');view?.removeEventListener?.('resize',onResize);clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
  };
  function placeRing(selector){

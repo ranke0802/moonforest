@@ -36,6 +36,7 @@ import {createCaveDungeon} from './cave-dungeon.js';
 import {createWagonModel,WAGON_SEAT} from './wagon-model.js';
 import {createSitPose} from './sit-pose.js';
 import {createCoachDrillController} from './story-coach-drill.js';
+import {createPartyLessons} from './party/party-lessons.js';
 import {SIGNATURE_SFX} from './combat-feel.js';
 import {createWagonCoverController} from './story-wagon-cover.js';
 import {createDriverLiftController,LIFT_PUSHES} from './story-driver-lift.js';
@@ -2095,6 +2096,13 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   isCameraControlled:()=>!!(api.input?.cameraPointers?.size>0||api.input?.mousePointer!=null),
  });
  const {strike,lessonWolf,allows,showLocks,directWolf,coach}=coachDrill;
+ // The lessons of a chapter played by the two (content.LESSONS) stand where the first fight's stand in chapter 1.
+ const lessons=createPartyLessons({api,hud,touch,rows:()=>content.LESSONS??null,party:()=>told?.party??null}),lessonState={ready:false,engaged:false};
+ function teach(dt){
+  if(!content.LESSONS){coach(dt);return;}
+  lessonState.ready=!talking&&!dialogue.open&&!scene.active&&told?.stage?.active!==true;lessonState.engaged=tips.engaged===true;
+  lessons.update(dt,log.quest(),log.step(),lessonState);
+ }
  // 'step:quest/step' for the tips, built when the step changes.
  let tipQuest=null,tipStep=null,tipKey=null;
  function contextTips(){
@@ -2159,6 +2167,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    tips.yieldFor=Math.max(tips.yieldFor,seconds);
   },
   get dialogueOpen(){return dialogue.open;},
+  get teaching(){return content.LESSONS?lessons.holds:false;},get lessons(){return lessons;},
   get near(){return near!==null||lift.active||caveGate.near||caveDungeon.near;},
   get caveDungeon(){return caveDungeon;},
   configureCombat,
@@ -2240,7 +2249,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // An old save read in the 11/27 order (quest-migration.js): settle the errand that took
    // over a main quest, then write the cursor in the new format.
    if(!fresh&&log.migration){const moved=log.migration.errand;if(moved)errands.adopt(moved.id,moved.state);log.save();}
-   waves.bind(errands,key,replay,fresh);
+   waves.bind(errands,key,replay,fresh);lessons.bind(save.journey,key??'v03-story-v1',fresh);
    if(!fresh&&!replay&&api.hasSettledQuest){
     if(log.recoverSettled(api.hasSettledQuest)&&log.finished)onChapterEnd?.();
     errands.recoverSettled(api.hasSettledQuest);
@@ -2276,7 +2285,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   stop(){
    cancelOpeningCast();
    if(!started)return false;
-   cancelRaidWarning();
+   cancelRaidWarning();lessons.leave();
    if(scene.active){try{endScene();}catch(error){console.warn('[MoonForest 0.4] scene left open',error);scene.active=false;showPlayer(true);api.input.setSuspended(false);}}
    scene.pending=false;scene.pendingFor=0;
    try{dialogue.cancel();}catch{/* nothing open */}sceneSkip.close();talking=false;life++;gather.end();
@@ -2417,7 +2426,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     }else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?caveGate.prompt:api.world?.treasureInteract?.prompt??null;setPrompt(alt&&api.battle.combatCount===0?alt:null);}
    }
    if((errandPoll-=dt)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
-   updateBubble(dt);shieldTalk();coach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,told?.stage?.active===true?null:player);updateMarkers(player);
+   updateBubble(dt);shieldTalk();teach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,told?.stage?.active===true?null:player);updateMarkers(player);
   },
   // main.js, after the warrior's own step and before the map's solids: people and living monsters are
   // bodies (body-block.js). Not in a scene that places him itself, at the wagon lift, or under a gallop
