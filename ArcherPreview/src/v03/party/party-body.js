@@ -39,10 +39,10 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   load(){
    return job??=direct.add('party-'+id,{position:[0,-60,0]}).then(made=>{
     if(disposed){direct.remove();return null;}
-    lighter=lightenCast(world,made,height,{key:id});
+    const lighten=bare=>{lighter=lightenCast(world,made,height,{key:bare?id+'-bare':id});};lighten(false);
     record=made;made.living?.lead?.();made.cloth?.lead?.();rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);root().setEnabled(false);
     for(const mesh of made.encounter.asset.meshes??[])mesh.metadata={...mesh.metadata,aura};
-    if(id==='joachim'){arm=createBareArm(made.encounter.asset);arm.set(!tied);}
+    if(id==='joachim'){arm=createBareArm(made.encounter.asset,{before(){lighter?.dispose();lighter=null;},after:lighten});arm.set(!tied);}
     scale=height/spec.height;return made;
    });
   },
