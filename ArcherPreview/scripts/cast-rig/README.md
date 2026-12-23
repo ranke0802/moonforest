@@ -33,7 +33,8 @@
 2. `plain.py e|j`: 가려지는 옷깃과 후드를 잘라 내고, 크기와 자리를 맞추고(`SEAT`), 목과 땋은 머리를 이어 2048 그림 한 장으로 다시 편다. `crumbs.py`: 남은 옷깃 조각. `stubble_j.py`: 요아힘 턱의 잔수염(획 65개).
 3. `mount_plain.py e|j out.glb`: 지금 뼈대에 붙인다. 옛 머리가 가리던 옷깃·후드 그림은 `body_e.py`/`body_j.py`가 몸 쪽에서 메운다. `jaw_line.py`: 옆에서 보이는 턱선(`src/v03/data/face-line-joachim.json`).
 4. `../head-swap.mjs 지금.glb 머리.glb 결과.glb elena|joachim 몸그림.png`: 게임의 지금 몸에 머리와 몸 그림만 바꿔 넣는다. **몸이 바뀌면 이 단계만 다시 한다.**
-5. `same_face.py e j`로 승인본과 견준 뒤 `lock_heads.py`가 `tests/fixtures/heads-approved.json`을 쓴다. 그 뒤로 얼굴이 0.02 mm라도 움직이면 `tests/v04-new-heads.test.js`가 막는다.
+5. 표정(`src/v03/face-sheet.js`, 사용자: "엘레나 표정 100점!!!"): `express.py`가 **승인된 얼굴의 그림 자체**에서 눈꺼풀·눈썹·입선만 움직여 만들고(새로 그린 것은 눈물·홍조·벌린 입뿐), `film.py e|j 이름,…`이 얼굴 바로 앞의 얇은 막(그림 한 장, 그리기 한 번)으로 묶는다. `../face-atlas.mjs`로 KTX2. 세기는 승인된 값(`PE`)이니 바꾸지 않는다. 표정이 없으면 막은 그려지지 않는다.
+6. `same_face.py e j`로 승인본과 견준 뒤 `lock_heads.py`가 `tests/fixtures/heads-approved.json`을 쓴다. 그 뒤로 얼굴이 0.02 mm라도 움직이면 `tests/v04-new-heads.test.js`가 막는다.
 
 ## 확인
 - `studio/`: **모델을 고칠 때는 이것으로 본다.** `cast-direct.js` 그대로(카툰, 외곽선, 천) 두 모델만 띄우는 화면이라 한 번에 20초가 안 걸린다(게임 전체는 8분). `build.sh` 한 번, 그다음 `COLS=4 node st.mjs out.jpg e=e55.glb j=j41.glb e:Running:.05:-35:.75:1.28 …`(누구:동작:시각:각도:높이 폭:가운데 높이). `cape-arms.js`를 바꾸면 `build.sh` 뒤 `RELOAD=1`.

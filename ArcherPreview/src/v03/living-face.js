@@ -95,7 +95,7 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
   const k=1-Math.exp(-seconds*GLANCE.ease);yaw+=((glance?.yaw??0)-yaw)*k;pitch+=((glance?.pitch??0)-pitch)*k;if(!glance&&Math.abs(yaw)<2e-4&&Math.abs(pitch)<2e-4)yaw=pitch=0;
  }
  function update(seconds){
-  if(!(seconds>=0))return;   // 0: no time has gone by, but the pose may be a new one (the world stands still under an open menu)
+  if(!(seconds>=0))return;lids?.step?.(seconds);   // 0: no time has gone by, but the pose may be a new one (the world stands still under an open menu)
   // A pose on its way from another one has the last frame's life in it: that stays there, and is not put on it once more.
   if(carried){for(const o of worn)o.set=false;gestures?.forget();}else{for(const o of worn)undo(o);gestures?.undo();}
   if(!root.isEnabled()){gestures?.update(0,false,true);return;}seconds=Math.min(seconds,.1);
@@ -135,6 +135,8 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
  }
  let observer=scene.onBeforeRenderObservable?.add(()=>update((scene.getEngine?.().getDeltaTime?.()??16)/1000));
  return {lids,update,blink,
+  // An expression (face-sheet.js FACES), over `blend` seconds; vowel: the mouth alone, for speaking. A body with painted lids only keeps its face.
+  face(name='neutral',o){lids?.set?.(name,o);},say(vowel=null,o){lids?.say?.(vowel,o);},
   // eyes: 0 open … 1 shut, held until told otherwise (asleep, praying, gone)
   shut(amount=0){wanted=Math.max(0,Math.min(1,amount));if(!seen)held=wanted;},
   // free: may look about as it likes; breath: 0..1. still: stands and waits, nothing is asked of it (said anew every time, or it is not so);
@@ -147,6 +149,6 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
   watch(at){marked=!!at;if(at)mark.copyFromFloats(at.x,at.y,at.z);},
   gestures,
   get state(){return {held,wanted,blinking,wind,yaw,pitch,stage:lids?.stage??-1,marked,follow,faceYaw,facePitch};},
-  rest(){for(const o of worn)undo(o);gestures?.undo();gestures?.reset();lids?.show(0);blinking=-1;yaw=pitch=0;glance=null;wind=0;held=wanted;seen=false;marked=false;follow=faceYaw=facePitch=0;},
+  rest(){for(const o of worn)undo(o);gestures?.undo();gestures?.reset();lids?.show(0);lids?.rest?.();blinking=-1;yaw=pitch=0;glance=null;wind=0;held=wanted;seen=false;marked=false;follow=faceYaw=facePitch=0;},
   dispose(){if(observer)scene.onBeforeRenderObservable.remove(observer);lids?.dispose();}};
 }

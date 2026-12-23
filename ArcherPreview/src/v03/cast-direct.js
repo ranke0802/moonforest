@@ -11,6 +11,7 @@ import {applyMonsterToon} from '../monster-toon.js';
 import {applyNpcLook} from '../npc-look.js';
 import {createClothTrail} from './cloth-trail.js';
 import {createLids,createLiving} from './living-face.js';
+import {createFaceSheet} from './face-sheet.js';
 import {createFaceLine} from './face-line.js';
 import {attachCharacterOutlinesAsync,isRuntimeOutline} from '../character-outlines.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
@@ -34,8 +35,8 @@ const PAINTED_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels
 // (or globalThis.moonforestNewHeads=true before they are loaded) shows them. Without it nothing of this is loaded.
 export const newHeads=()=>globalThis.moonforestNewHeads??/[?&]heads=new\b/.test(globalThis.location?.search??'');
 const HEAD2=Object.freeze({
- elena:Object.freeze({url:new URL('./models/apprentice-elena-head2.glb',import.meta.url)}),
- joachim:Object.freeze({url:new URL('./models/joachim-head2.glb',import.meta.url),line:()=>import('./data/face-line-joachim.json')}),
+ elena:Object.freeze({url:new URL('./models/apprentice-elena-head2.glb',import.meta.url),faces:Object.freeze({id:'elena',url:new URL('./models/apprentice-elena-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-elena.json')})}),
+ joachim:Object.freeze({url:new URL('./models/joachim-head2.glb',import.meta.url),faces:Object.freeze({id:'joachim',url:new URL('./models/joachim-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-joachim.json')}),line:()=>import('./data/face-line-joachim.json')}),
 });
 export const DIRECT_CAST=Object.freeze({
  driver:Object.freeze({id:'moonforest-coachman',url:new URL('./models/coachman.glb',import.meta.url),height:1.73,look:RESIDENT_LOOK}),
@@ -100,7 +101,7 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    await prepareModelShaders(model,{preparation:job,shadows:world.shadows,includeInstanceVariants:false});
    await prepareNpcInteriorInk(model,job);job.check();
    // Life first, then the cloth on what it did.
-   if(spec.lids){const nodes=model.transformNodes??model.meshes.flatMap(m=>m.getChildTransformNodes?.()??[]),skin=model.meshes.find(m=>m.getTotalVertices()&&!isRuntimeOutline(m)),lids=head2?null:createLids({scene,nodes,skin,...spec.lids});living=createLiving({scene,nodes,root,lids});await lids?.ready().catch(()=>{});
+   if(spec.lids){const nodes=model.transformNodes??model.meshes.flatMap(m=>m.getChildTransformNodes?.()??[]),skin=model.meshes.find(m=>m.getTotalVertices()&&!isRuntimeOutline(m)),lids=head2?head2.faces&&createFaceSheet({scene,nodes,skin,...head2.faces,data:(m=>m.default??m)(await head2.faces.data())}):createLids({scene,nodes,skin,...spec.lids});living=createLiving({scene,nodes,root,lids});await lids?.ready().catch(()=>{});
     if(head2?.line){line=createFaceLine({scene,head:nodes.find(node=>/(^|:)Head$/.test(node.name)),skin,id:spec.lids.id,spec:(m=>m.default??m)(await head2.line())});await line?.ready().catch(()=>{});}}
    if(removed){release();throw mapLoadAbortError();}
    root.setEnabled(true);
