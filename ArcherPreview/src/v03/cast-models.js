@@ -56,7 +56,7 @@ export const CAST_PROFILES=Object.freeze({
  innkeeper:Object.freeze({animRate:.92,walkRate:1,fidgetChance:.40,roamChance:.55,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
  // The chief stands with his arms crossed, whether he is spoken to or not (villager-stance.js; user 2026-12-23), and does nothing else with them.
  chief:Object.freeze({animRate:.88,walkRate:.92,stance:'crossed',fidgetChance:0,roamChance:.38,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
- herbalist:Object.freeze({neck:.46,animRate:.94,walkRate:.94,fidgetChance:.36,roamChance:.45,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
+ herbalist:Object.freeze({animRate:.94,walkRate:.94,fidgetChance:.36,roamChance:.45,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
  smith:Object.freeze({animRate:.95,walkRate:.95,fidgetChance:.30,roamChance:.32,fidgets:Object.freeze(['Stand_and_Chat','Listening_Gesture']),talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
  youth:Object.freeze({animRate:1.06,walkRate:1.08,fidgetChance:.52,roamChance:.65,fidgets:FIDGETS,talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
  // On watch: they look about, they do not chat with their hands.
@@ -122,19 +122,17 @@ function createGaze(asset){
 // leans the head 34 degrees, twice what she holds standing, while the neck stays where it is, so the throat looked
 // broken. After each sample the neck and the head go part of the way back to the standing pose's own angles.
 const CALM=Object.freeze({gesture:.66,rest:.28});
-// neck: the share of the head joint's distance from the neck that is kept. The villagers share one skeleton, but the
-// herbalist's chin sits 2.4 % of her height above the others' (4 cm; the skin measured), which reads as a stretched
-// throat (user: "지금도 좀 목이 긴거 같지 않아"): her head is set down onto her collar.
-function createCalmHead(asset,neck=1){
+// Nothing here moves a joint: the herbalist's long neck is shortened in her model (scripts/cast-rig/neck/shorten.py, user 2026-12-24). It used to
+// be set down here after each sample, and a held pose, which returns before this, stood with the long one.
+function createCalmHead(asset){
  const find=name=>asset.transformNodes.find(node=>node.name===name||node.name.endsWith(' '+name)||node.name.endsWith('.'+name));
  const joints=[find('mixamorig:Neck'),find('mixamorig:Head')].filter(node=>node?.rotationQuaternion).map(node=>({node,rest:node.rotationQuaternion.clone()}));
- const head=neck===1?null:find('mixamorig:Head'),set=head?.position.scale(neck)??null;
  let known=false;
  return {
   get known(){return known;},
   // The pose on the nodes right now is the standing one.
   learn(){for(const joint of joints)joint.rest.copyFrom(joint.node.rotationQuaternion);known=true;},
-  apply(weight){if(set){head.position.copyFrom(set);head.markAsDirty();}if(!known||!(weight>0))return;for(const {node,rest} of joints){Quaternion.SlerpToRef(node.rotationQuaternion,rest,weight,node.rotationQuaternion);node.markAsDirty();}},
+  apply(weight){if(!known||!(weight>0))return;for(const {node,rest} of joints){Quaternion.SlerpToRef(node.rotationQuaternion,rest,weight,node.rotationQuaternion);node.markAsDirty();}},
  };
 }
 
@@ -395,7 +393,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     record.clipId=live.clip;record.clock=clock;record.loop=true;
     apply(record);
     try{
-     calm??=createCalmHead(record.encounter.asset,profile.neck);
+     calm??=createCalmHead(record.encounter.asset);
      if(!calm.known){oneClip[0].clipId=baseIdle;oneClip[0].time=0;oneClip[0].weight=1;record.sampler.sample(oneClip,clock,false);calm.learn();}
      if(w<1&&live.from){const prev=length(record,live.from)||4,a=twoClips[0],b=twoClips[1];a.clipId=live.from;a.time=live.fromTime%prev;a.weight=1-w;b.clipId=live.clip;b.time=live.clipTime%cur;b.weight=w;record.sampler.sample(twoClips,clock,false);}
      else{const a=oneClip[0];a.clipId=live.clip;a.time=live.clipTime%cur;a.weight=1;record.sampler.sample(oneClip,clock,false);}

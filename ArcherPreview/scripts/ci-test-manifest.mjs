@@ -322,18 +322,29 @@ export function listTierTests(tier = 'all') {
  return [...CI_TEST_TIERS[tier]];
 }
 
+// `--shard=2/3`: every third file from the second on. Each file is in exactly one shard, so the jobs of the workflow that
+// run side by side (pages.yml, 2026-12-24) together run the whole tier.
+export function shardOf(tests, shard) {
+ if (shard === null) return tests;
+ const match = /^(\d+)\/(\d+)$/.exec(shard), part = Number(match?.[1]), of = Number(match?.[2]);
+ if (!match || part < 1 || part > of) throw new Error(`Bad shard: ${shard} (expected 1/3, 2/3, 3/3)`);
+ return tests.filter((_, index) => index % of === part - 1);
+}
+
 function runCli(argv) {
  let tier = 'all';
  let concurrency = null;
  let exposeGc = false;
  let listOnly = false;
+ let shard = null;
  for (const arg of argv) {
   if (arg === '--list') listOnly = true;
   else if (arg === '--expose-gc') exposeGc = true;
   else if (arg.startsWith('--tier=')) tier = arg.slice('--tier='.length);
+  else if (arg.startsWith('--shard=')) shard = arg.slice('--shard='.length);
   else if (arg.startsWith('--concurrency=')) concurrency = Number(arg.slice('--concurrency='.length));
  }
- const tests = listTierTests(tier);
+ const tests = shardOf(listTierTests(tier), shard);
  if (listOnly) {
   console.log(JSON.stringify({tier, count: tests.length, tiers: {core: CI_TEST_TIERS.core.length, playable: CI_TEST_TIERS.playable.length}, tests}, null, 2));
   return 0;
