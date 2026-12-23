@@ -1,3 +1,4 @@
+import {staticShadowCasters} from '../src/static-shadow-cache.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
@@ -60,17 +61,19 @@ test('the far trees are drawn from their own places, not from those of the crown
  cherries.dispose();engine.dispose();
 });
 
-// 2026-12-23: the trees were in the shadow pass without the share per instance it reads: all they drew there was thrown away.
-test('the trees stay out of the shadow pass; asked for, one lighter mesh casts for the trees round her and no camera sees it',async()=>{
- const {shadesMap}=await import('../src/v03/cherry-trees.js'),casters=[],lighting={key:{direction:new Vector3(.65,-1,-.45),shadowFrustumSize:56},focus:new Vector3(0,0,0)};
+// User 2026-12-23: shadows the way the other trees have them. One outline mesh casts for the trees near her, fainter towards the edge.
+test('the trees near her cast shadows, one light outline mesh for all of them, and no camera sees it',async()=>{
+ const {shadesMap,shadeShare}=await import('../src/v03/cherry-trees.js'),casters=[],calls={stale:0},lighting={key:{direction:new Vector3(.65,-1,-.45),shadowFrustumSize:56},focus:new Vector3(0,0,0),shadowsActive:true,invalidateStaticShadows(){calls.stale++;}};
  const map={addShadowCaster:mesh=>casters.push(mesh),removeShadowCaster:mesh=>casters.splice(casters.indexOf(mesh),1)};
- const at=(x,z)=>({id:x+':'+z,x,z,yaw:0,scale:1}),plain=await road({world:{shadows:map,lighting}});assert.equal(casters.length,0);plain.scene.render();plain.cherries.update(1);assert.equal(plain.cherries.inspect().shades,0);plain.cherries.dispose();plain.engine.dispose();
- const {engine,scene,camera,cherries}=await road({world:{shadows:map,lighting},shadows:true,places:[at(3,70),at(3,6),at(-3,20),at(4,96)]});
+ const at=(x,z)=>({id:x+':'+z,x,z,yaw:0,scale:1}),plain=await road({world:{shadows:map,lighting},shadows:false});assert.equal(casters.length,0);plain.scene.render();plain.cherries.update(1);assert.equal(plain.cherries.inspect().shades,0);plain.cherries.dispose();plain.engine.dispose();
+ const {engine,scene,camera,cherries}=await road({world:{shadows:map,lighting},places:[at(3,70),at(3,6),at(-3,20),at(4,96)]});
  assert.deepEqual(casters.map(mesh=>mesh.name),['v04-cherry-shade']);const [shade]=casters,far=scene.getMeshByName('cherry-far');
- assert.equal(shade.layerMask&camera.layerMask,0);assert.equal(shade.getTotalIndices(),far.getTotalIndices());assert.ok(shade.getBoundingInfo().boundingSphere.radiusWorld>1e3,'the culling lets it through');
+ assert.equal(shade.layerMask&camera.layerMask,0);assert.ok(shade.getTotalIndices()<=600*3&&shade.getTotalIndices()*2.9<1830*3,'a third of the drawn one');assert.ok(staticShadowCasters.has(shade),'phones keep it between frames');assert.ok(shade.getBoundingInfo().boundingSphere.radiusWorld>1e3,'the culling lets it through');
  assert.ok(shade.isVerticesDataPresent('villageShadowFade'),'the share the pass reads');
  const places=()=>Array.from({length:shade.thinInstanceCount},(_,i)=>shade._thinInstanceDataStorage.matrixData[i*16+14]).sort((a,b)=>a-b);
- scene.render();cherries.update(1);assert.deepEqual(places(),[6,20]);assert.equal(cherries.inspect().shades,2);
+ scene.render();cherries.update(1);assert.deepEqual(places(),[6,20]);assert.equal(cherries.inspect().shades,2);const stale=calls.stale;assert.ok(stale>0);cherries.update(1);assert.equal(calls.stale,stale,'nothing moved: the kept map stands');
+ lighting.shadowsActive=false;cherries.update(1);assert.equal(shade.isEnabled(false),false,'shadows turned off');lighting.shadowsActive=true;cherries.update(1);assert.equal(shade.thinInstanceCount,2);
+ assert.equal(shadeShare(0,1),1);assert.equal(shadeShare(40,1),0);assert.ok(shadeShare(29,1)<1&&shadeShare(29,1)>0);assert.ok(shadeShare(26,1,true)<shadeShare(26,1),'nearer on a phone');let last=1;for(let d=0;d<40;d+=.25){const v=shadeShare(d,1);assert.ok(v<=last&&last-v<=.125);last=v;}
  camera.target.z=70;lighting.focus.z=70;scene.render();cherries.update(1);assert.deepEqual(places(),[70,96],'far from the middle of the map too');
  camera.target.z=200;lighting.focus.z=200;scene.render();cherries.update(1);assert.equal(shade.isEnabled(false),false,'nobody near: no draw');
  assert.equal(shadesMap(null,{x:0,y:0,z:0,scale:1}),true);cherries.dispose();assert.equal(casters.length,0);assert.equal(scene.getMeshByName('v04-cherry-shade'),null);engine.dispose();

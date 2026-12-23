@@ -155,11 +155,25 @@ test('closed before the resume settles, or paused again: it never sounds late',a
  a.dispose();
 });
 
+// Until 2026-12-16 main.js asked townServices.shopAudible; since then an open shop is simply not one of the windows that
+// stop the sound. The words changed, what the player hears did not: so main.js's own lines are run here, not read.
 test('the open shop keeps the sound (trade chimes, the fire)',()=>{
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(main,/settingsOpen&&!\(townServices\?\.shopAudible\|\|townServices\?\.forgeAudible\)/);
- const services=readFileSync(new URL('../src/v03/town-services.js',import.meta.url),'utf8');
- assert.match(services,/get shopAudible\(\)\{return !!shop\?\.open;\}/);
+ const states=/const summonOpen=\$\('#summon-dialog'\)\.open,[^\n]*?blocked===true;/.exec(main)?.[0],silent=/audio\.setSuspended\((hiddenPause\|\|optionDialogOpen\|\|[^\n]*)\);/.exec(main)?.[1];
+ assert.ok(states&&silent,'the lines of syncPlayback() that decide it');
+ const NAMES=['$','hudLayout','uiTest','world','motionSpeedControls','townServices','characterMenuOpening','characterMenu','minimapTravel','playsHidden','document','deathScreen','frameLoop','mapTransition','contextRecovery'];
+ const decide=new Function(...NAMES,states+'return {paused:!!paused,silent:!!('+silent+')};');
+ const shut={isOpen:()=>false};
+ const play=({dialogs=[],shop=false,forging=false,menu=false,hidden=false}={})=>decide(id=>({open:dialogs.includes(id)}),shut,shut,{authoredInteractions:shut,gameExited:false,toolLease:null},{isOpen:()=>dialogs.includes('#motion-speed-dialog')},
+  {get open(){return shop||forging;}},false,{open:menu},shut,()=>false,{hidden},shut,{failed:false,loadingFailed:false},{failed:false},{blocked:false});
+ assert.deepEqual(play(),{paused:false,silent:false});
+ assert.deepEqual(play({shop:true}),{paused:true,silent:false},'a purchase is heard while the world waits');
+ assert.deepEqual(play({forging:true}),{paused:true,silent:false},'so are the bench and its fire');
+ assert.deepEqual(play({menu:true}),{paused:true,silent:false},'and the bag');
+ assert.deepEqual(play({dialogs:['#motion-speed-dialog']}),{paused:true,silent:true},'settings are quiet');
+ assert.deepEqual(play({shop:true,hidden:true}),{paused:true,silent:true},'a page out of sight is quiet, shop or not');
+ // The shop counts as open for all of it: the counter and the bench are one dialog.
+ assert.match(readFileSync(new URL('../src/v03/town-services.js',import.meta.url),'utf8'),/get open\(\)\{return !!shop\?\.open;\}/);
 });
 
 // 0.4 (approved 2026-12-23): every new cue is played by somebody, and nobody asks for a cue that is not there.

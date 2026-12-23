@@ -2,6 +2,7 @@ import { Vector3 } from '@babylonjs/core';
 import { projectBossHealth } from './boss-health-bar.js';
 import {markerScreenAngle} from './combat-readability.js';
 import {playerDimensions} from './player-dimensions.js';
+import {tr} from './v03/i18n.js';
 
 export class PlayerHealthBar {
   constructor(label) {
@@ -9,12 +10,12 @@ export class PlayerHealthBar {
     this.element.id = 'player-hud';
     this.element.className = 'player-hud';
     this.element.dataset.hud='fixed';
-    this.element.setAttribute('aria-label', '플레이어 체력');
+    this.element.setAttribute('aria-label', tr('플레이어 체력'));
     this.element.hidden = true;
     this.progress = document.createElement('progress');
-    this.progress.setAttribute('aria-label', '플레이어 HP');
+    this.progress.setAttribute('aria-label', tr('플레이어 HP'));
     this.stamina=document.createElement('progress');this.stamina.id='player-stamina';
-    this.stamina.setAttribute('aria-label','플레이어 스태미나');this.stamina.max=100;this.stamina.value=100;
+    this.stamina.setAttribute('aria-label',tr('플레이어 스태미나'));this.stamina.max=100;this.stamina.value=100;
     this.label = label;
     this.element.append(this.progress,this.stamina,label);
     document.querySelector('#app').append(this.element);

@@ -79,9 +79,9 @@ export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.rando
     j.end.x+=j.speed.x*dt;j.end.y+=j.speed.y*dt;j.end.z+=j.speed.z*dt;
    }
    j.last.copyFrom(home);
-   // within its room, measured from the body
+   // within its room, measured from the body; a cord of a few centimetres (a cross on its chain) rises by its own measure, or its end goes over its own knot
    off.copyFrom(j.end).subtractInPlace(home);
-   const free=1-(spec.held?held*.85:0),f=clamp(Vector3.Dot(off,forward),-spec.back*free*size,spec.front*size),r=clamp(Vector3.Dot(off,right),-spec.side*free*size,spec.side*free*size),u=clamp(off.y,-.02*size,.08*size);
+   const short=spec.length<.08,free=1-(spec.held?held*.85:0),f=clamp(Vector3.Dot(off,forward),-spec.back*free*size,spec.front*size),r=clamp(Vector3.Dot(off,right),-spec.side*free*size,spec.side*free*size),u=clamp(off.y,-(short?spec.length*.35:.02)*size,(short?spec.length*.35:.08)*size);
    off.set(forward.x*f+right.x*r,u,forward.z*f+right.z*r);j.end.copyFrom(home).addInPlace(off);
    from.copyFrom(down).normalize();to.copyFrom(j.end).subtractInPlace(pivot).normalize();
    Quaternion.FromUnitVectorsToRef(from,to,turn);

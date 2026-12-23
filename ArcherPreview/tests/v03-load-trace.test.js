@@ -165,7 +165,8 @@ test('phones enter through the shell: the time before this document is carried; 
 
 test('the marks are wired where a first-time player waits',()=>{
  const scripts=[...page.matchAll(/<script id="([^"]+)"/g)].map(m=>m[1]);
- assert.deepEqual(scripts.slice(0,2),['moonforest-shell-redirect','moonforest-load-marks'],'before every other script and stylesheet');
+ // 0.4 copies the records of 0.3 first (once): whatever reads the storage comes after it.
+ assert.deepEqual(scripts.slice(0,3),['moonforest-shell-redirect','moonforest-save-import','moonforest-load-marks'],'before every other script and stylesheet');
  assert.ok(page.indexOf('id="moonforest-load-marks"')<page.indexOf('<link rel="stylesheet"'));
  assert.match(inline('moonforest-shell-redirect'),/sessionStorage\.setItem\('moonforest:entry-at:v1',String\(Math\.round\(performance\.timeOrigin\)\)\);\}catch\(error\)\{\}\s*location\.replace\(/);
  const splash=inline('moonforest-v03-splash');
@@ -176,6 +177,6 @@ test('the marks are wired where a first-time player waits',()=>{
  assert.match(main,/if\(globalThis\.__moonforestLoadMark\)globalThis\.__moonforestLoadSample=\(\)=>\[/);
  const boot=read('../src/v03/boot.js');
  assert.match(boot,/state\.revealed=true;title\.setSceneReady\(true\);loadTrace\.finish\(api\.loadTraceContext\?\.\(\)\?\?null\);/,'the measurement ends when the menu appears');
- assert.match(boot,/if\(value==='title'\)loadTrace\.mark\('title:screen'\);else if\(value!=='boot'\)loadTrace\.abandon\(\);/);
- assert.match(boot,/recordMetadata\(\)\{return \{\.\.\.hudBlur\.metadata\(\),\.\.\.loadTrace\.metadata\(\)\};\}/);
+ assert.match(boot,/if\(value==='title'\)\{?loadTrace\.mark\('title:screen'\);[^\n]*?else if\(value!=='boot'\)\{?loadTrace\.abandon\(\);/);
+ assert.match(boot,/recordMetadata\(\)\{return \{\.\.\.hudBlur\.metadata\(\),\.\.\.loadTrace\.metadata\(\)[^{}]*\};\}/);
 });
