@@ -17,10 +17,12 @@ export const ANSWER=Object.freeze({reach:2.8,soon:.5,push:.5,back:.36,snap:.5,ke
 // The cut that takes `to` from `from`. Named by the way it travels, as classifyTransition names the longer ones.
 export function answerCut(from,to){
  const a=GUARDS[from],b=GUARDS[to],dx=b.x-a.x,dy=b.y-a.y,right=Math.abs(dx)>.1?dx>0:b.x>=0,side=right?1:-1,upright=Math.abs(dx)<.4;
- const [kind,label]=dy<=-.55?(upright?['scheitel','샤이텔하우']:[right?'zorn_right':'zorn_left','존하우'])
-  :dy>=.55?['unterhau','운터하우']:Math.abs(dx)>=.95?[right?'zwerch_right':'zwerch_left','즈버크하우']:[right?'krump_right':'krump_left','크럼프하우'];
+ const kind=dy<=-.55?(upright?'scheitel':right?'zorn_right':'zorn_left'):dy>=.55?'unterhau':Math.abs(dx)>=.95?(right?'zwerch_right':'zwerch_left'):right?'krump_right':'krump_left';
+ // Out of the coil behind the back, and down beside the hip, the straight way bends the wrist too far and brushes the body
+ // (measured on her skeleton): there the blade goes round crooked, as in the Krumphau.
+ const whip=from==='vom_tag'?-1:a.y===0&&!a.isHub&&dy<=-.55?-Math.sign(b.x):0;
  return {
-  kind,arcStyle:'langort',label:label+' (막으며 베기)',isStrike:true,answers:true,breaksBind:false,stopAtEnemy:true,
+  kind,arcStyle:whip?'krumphau':'langort',whipDir:whip||side,label:kind,isStrike:true,answers:true,breaksBind:false,stopAtEnemy:true,
   stepDist:1,powerTier:1,lungeScale:.48,arcScale:1.12,
   attackZone:upright?(dy>0?'low_center':'high_center'):dy>=.55?(right?'low_left':'low_right'):(right?'high_left':'high_right'),
   edgeSign:upright?1:-side,duration:.30,activeWindow:[.22,.74],cooldownSec:.20,poiseDamage:28,interruptible:false,
@@ -32,8 +34,9 @@ export function answerCut(from,to){
 export function answerShift(from,to,plain,threat,gap=0){
  if(!threat?.line||!guardMeetsLine(to,threat.line))return null;
  if(plain.isStrike){plain.answers=true;return plain;}
- // An arrow is turned, not cut at; a foe still out of reach is waited for.
- if(threat.foe?.brain?.profile?.missile||gap>ANSWER.reach&&threat.remaining>ANSWER.soon)return null;
+ // Up behind the back (Vom Tag) the blade is drawn, not cut with. An arrow is turned, not cut at; a foe still out of
+ // reach is waited for.
+ if(to==='vom_tag'||threat.foe?.brain?.profile?.missile||gap>ANSWER.reach&&threat.remaining>ANSWER.soon)return null;
  return answerCut(from,to);
 }
 

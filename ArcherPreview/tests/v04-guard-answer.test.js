@@ -3,7 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {ArcRotateCamera,NullEngine,Scene,Vector3} from '@babylonjs/core';
+import {createLongswordBiomechanics} from '../src/longsword-review/longsword-biomechanics.js';
+import {createWarriorRig} from './helpers/warrior-rig.js';
 import {createV03LongswordRuntime} from '../src/v03/v03-longsword-runtime.js';
 import {createLeverController} from '../src/longsword-review/lever-controller.js';
 import {classifyTransition,GUARDS} from '../src/longsword-review/meisterhau-data.js';
@@ -20,6 +22,7 @@ test('the cut that takes the lit guard is the plain cut: its damage, its time, a
  for(const line of LINES)for(const from of IDS)for(const to of IDS){
   if(from===to)continue;const plain=classifyTransition(from,to),answer=answerShift(from,to,plain,threatOf(line));
   if(!guardMeetsLine(to,line)){assert.equal(answer,null,`${from}>${to} ${line}`);assert.equal(plain.answers,undefined);continue;}
+  if(to==='vom_tag'&&!classifyTransition(from,to).isStrike){assert.equal(answer,null,'drawn back, not cut');continue;}
   assert.ok(answer.isStrike&&answer.answers,`${from}>${to}`);
   if(!classifyTransition(from,to).isStrike){assert.equal(guardCutDamage(answer),GUARD_CUT.plain);assert.ok(answer.duration<=.31&&answer.stopAtEnemy);assert.ok(answer.activeWindow[0]*answer.duration<.1,'the edge is there within a tenth of a second');}
   else assert.equal(guardCutDamage(answer),guardCutDamage(classifyTransition(from,to)),'a longer cut stays the cut it is');
@@ -163,4 +166,18 @@ test('while a blow stays lit the ring is not written again every frame',()=>{
  const r=ring();r.foe.actor.position.z=5;r.blow('high_left',.9);r.run(DT*2);let writes=0;
  for(const node of [r.pad,...r.pad.querySelectorAll('*')]){const own=node.setAttribute.bind(node);node.setAttribute=(...args)=>{writes++;own(...args);};}
  r.run(.3);assert.equal(writes,0);assert.equal(ANSWER.reach>2,true);r.rt.dispose();
+});
+
+// Seen on her skeleton: no answering cut brushes the body (CLAUDE.md, no model through a model) or misses a foe two steps away.
+test('every answering cut keeps the blade and the arms off the body and reaches',async t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>{scene.dispose();engine.dispose();});scene.useRightHandedSystem=true;scene.activeCamera=new ArcRotateCamera('c',0,1,5,Vector3.Zero(),scene);
+ const rig=await createWarriorRig(scene),bio=createLongswordBiomechanics({scene,actor:rig.root,nodes:rig.nodes,applyInitialScale:false}),aim=new Vector3(0,1.1,1.9),walk={blend:0,phase:0,mode:'walk_fb',stride:.34,localFwd:1,localRight:0,useClipRun:false,sprintBlend:0};bio.setSwordScale(1.15);let cuts=0;
+ for(const from of IDS)for(const to of IDS){
+  const line=LINES.find(l=>guardMeetsLine(to,l));if(from===to||!line||to==='vom_tag'||classifyTransition(from,to).isStrike)continue;
+  let on=false,near=Infinity,far=0,bend=0;const lever=createLeverController({answerShift:(a,b,plain)=>on?answerShift(a,b,plain,threatOf(line)):null});
+  const frames=(n,look)=>{for(let i=0;i<n;i++){lever.step(DT,{});bio.restore();rig.animator.update(DT);rig.root.computeWorldMatrix(true);bio.apply({leverState:lever.state,floorY:0,targetWorldPos:aim,walk,bindPull:null});if(!look)continue;const m=bio.metrics;near=Math.min(near,m.minBodyClearanceMm);bend=Math.max(bend,m.leftWristDeg,m.rightWristDeg);if(lever.state.activeCut)far=Math.max(far,m.tipWorld.z);}};
+  lever.triggerGuard(from,{keepHolding:true});frames(36);on=true;lever.clearStrikeCooldown();lever.triggerGuard(to,{keepHolding:true});assert.equal(lever.state.transition.answers,true);frames(20,true);cuts++;
+  assert.ok(near>20,`${from}>${to}: ${near.toFixed(0)} mm`);assert.ok(far>1.2,`${from}>${to} reaches ${far.toFixed(2)} m`);assert.ok(bend<112,`${from}>${to} bends ${bend.toFixed(0)}`);
+ }
+ assert.ok(cuts>24);
 });
