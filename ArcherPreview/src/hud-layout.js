@@ -59,6 +59,10 @@ export const HUD_GROUPS=Object.freeze([
   ['rival','.v04-rival','상대 체력 (2장 대결)',false,.6,2],
   // Built at the first bout with Baltan's double (village-doppelganger.js); it joins the list then.
   ['sparring','#v03-doppelganger-hud','도플갱어 대련 정보',false,.6,2],
+  // Older than the rule, found missing on 2026-12-23. The cave's line is built in the cave.
+  ['tip','.v03-tip','조작 팁',false,.6,2],
+  ['prompt','.v03-prompt','말 걸기 안내',false,.6,2],
+  ['caveProgress','.v03-dungeon-hud','동굴 진행 표시',false,.6,2],
 ].map(([id,selector,label,locked,min])=>Object.freeze({id,selector,label,locked,min,max:5})));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // 0.3 enlarges HUD panels with CSS zoom on large PC windows (v03/ui-scale.js).

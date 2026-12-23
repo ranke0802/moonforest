@@ -22,7 +22,8 @@ test('music, ambience and effects each go through their own gain under the maste
  for(const kind of ['music','ambience','sfx'])assert.equal(audio.bus(kind).to,audio.master,kind+' bus feeds the master');
  assert.ok(audio.play('slash'));const effectGain=ctx.gains.find(g=>g.to===audio.bus('sfx'));assert.ok(effectGain,'an effect voice goes through the effects bus');
  audio.beds.request('ambience','wind');for(let i=0;i<20&&!audio.beds.voices.size;i++)await new Promise(r=>setTimeout(r,5));assert.ok(audio.beds.voices.size>0,'the ambience bed plays');
- for(const voice of audio.beds.voices)assert.equal(voice.gain.to,audio.bus(voice.channel),voice.channel+' bed goes through its bus');
+ // Between the two stands a bed's duck gain (audio-beds.js).
+ for(const voice of audio.beds.voices){let node=voice.gain;while(node.to&&node.to!==audio.bus(voice.channel)&&node.to!==audio.master)node=node.to;assert.equal(node.to,audio.bus(voice.channel),voice.channel+' bed goes through its bus');}
  audio.setMix({sfx:false});assert.equal(audio.bus('sfx').gain.value,0);assert.equal(audio.bus('music').gain.value,1);assert.equal(audio.master.gain.value,.75);
  audio.setMix({all:false});assert.equal(audio.master.gain.value,0);
  audio.setMix({all:true,sfx:true});assert.equal(audio.master.gain.value,.75);assert.equal(audio.bus('sfx').gain.value,1);

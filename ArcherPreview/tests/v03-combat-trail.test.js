@@ -23,7 +23,7 @@ test('a freeze without pagehide survives tab close, title-only visits, and anoth
   const title=start(store());
   const last=title.previous.events.at(-1);
   assert.deepEqual([last.at,last.map,last.event,last.opponent.name,last.opponent.motion,last.opponent.hp,last.playerHp],
-    [12500,map,'hit-player','수호 곰','Claw',820,460]);
+    [12500,map,'hit-player','그리즐리 베어','Claw',820,460]);
   assert.equal(title.current,null);
   const next=start(store());
   assert.deepEqual(next.previous,title.previous);

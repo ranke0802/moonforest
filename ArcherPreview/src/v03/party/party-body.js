@@ -63,7 +63,8 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   pose(dt,{carrier=null,forwardYaw=0,hands=true,saddle=null,hold=null,lean=0,shared=false}={}){
    if(!record||!shown)return;record.cloth?.hold?.(shared);
    // Under the warrior's own pose it looks where she looks; on its own feet it may look about. A scene that wants more says so after this.
-   const living=record.living;if(living){living.set({look:mode==='clip'&&clipLoop,breath:mode==='clip'?1:.5});living.shut(0);}
+   // It stands and waits (idle-gestures.js) in its own standing clip, and not while there is a fight.
+   const living=record.living;if(living){living.set({look:mode==='clip'&&clipLoop,breath:mode==='clip'?1:.5,still:mode==='clip'&&clipLoop&&clip===real('Idle_Stand')&&!world?.v03?.combatLocksTravel,blend:fade>0});living.shut(0);}
    const node=root();
    if(mode==='hero'&&carrier){
     carrier.computeWorldMatrix(true);carrier.getWorldMatrix().decompose(scaling,rootQ,position);

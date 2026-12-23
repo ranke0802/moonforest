@@ -1652,7 +1652,7 @@ function render(dt) {
     if(boss?.active&&!boss.playerAlive)cancelAttackInput();
     input.dodgeSprintGesture?.advance(dt);
     movement.alive=!controller.dead&&boss.playerHp>0;
-    movement.backpedal=!!(world.gameplayV03&&isV2()&&!world.riding?.active&&!world.v03?.pilotMovement&&!elenaReview&&!controller.sprintHeld&&isBackpedalInput(movement.x,movement.y));
+    movement.backpedal=!!(world.gameplayV03&&isV2()&&!world.riding?.active&&!world.v03?.pilotMovement&&!elenaReview&&!controller.sprintHeld&&cameraFollow.settings.backpedal&&isBackpedalInput(movement.x,movement.y));
     movement.backpedalPeaceful=!(boss?.combatCount>0||world.villageDoppelganger?.active||world.v03?.party?.active==='elena');
     // 0.3 jump: the stick in world axes (the same mapping as the run below), for air steering.
     if(controller.jump){const a=world.camera.alpha,mx=movement.x||0,my=movement.y||0;movement.worldX=-Math.cos(a)*my+Math.sin(a)*mx;movement.worldZ=-Math.sin(a)*my-Math.cos(a)*mx;}

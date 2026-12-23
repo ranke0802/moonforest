@@ -142,7 +142,7 @@ test('story: the talk prompt is rebuilt when the person or the language changes,
   player.position.x=40;frame();assert.equal(prompt(),null,'out of reach');
   player.position.x=4.0;frame();assert.match(prompt(),new RegExp('^'+koName+'\\|'),'back in reach');
   const smith=NPCS.find(npc=>npc.id==='smith');player.position.x=smith.x+.3;player.position.z=smith.z;frame();
-  assert.match(prompt(),new RegExp('^'+smith.name+'\\|'),'another person');
+  assert.match(prompt(),new RegExp('^'+(ko.story?.speakers?.[smith.name]??smith.name)+'\\|'),'another person');
   story.dispose?.();
  }finally{setPack('ko',ko);bscene.dispose();engine.dispose();}
 });

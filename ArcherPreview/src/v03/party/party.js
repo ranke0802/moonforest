@@ -267,10 +267,10 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   const blade=PARTY[allyId].style==='blade';
   if(fencing){
    allyStroke=null;const now=duelist.state,moving=duelist.cutting;
-   if(moving&&now.strikeId!==cutId){cutId=now.strikeId;const heavy=(now.transition?.powerTier??1)>=3;sound(heavy?'slash_heavy':'slash',{volume:heavy?.34:.3,rate:(heavy?1:.98)+Math.random()*.14,position:body.place});}
+   if(moving&&now.strikeId!==cutId){cutId=now.strikeId;const heavy=(now.transition?.powerTier??1)>=3;sound(heavy?'v04_sword_heavy':'v04_sword_swing',{volume:heavy?.34:.3,rate:(heavy?1:.98)+Math.random()*.14,position:body.place});}
    duelist.blows(b?.encounters,ally.self,struck,fenced);
   }else if(out.act==='strike'&&strokes){
-   const cut=strokes.cuts[Math.floor(Math.random()*strokes.cuts.length)];allyStroke={cut,target:out.target,hit:false};strokeAt=0;ally.hold(cut.seconds*.92);body.stroke(cut.write,{restart:true});placeSword(true);sound('slash',{volume:.3,rate:.94+Math.random()*.12,position:actor.position});
+   const cut=strokes.cuts[Math.floor(Math.random()*strokes.cuts.length)];allyStroke={cut,target:out.target,hit:false};strokeAt=0;ally.hold(cut.seconds*.92);body.stroke(cut.write,{restart:true});placeSword(true);sound('v04_sword_swing',{volume:.3,rate:.94+Math.random()*.12,position:actor.position});
   }else if(out.act==='cast'){
    const spec=CAST.quick;allyStroke={cast:spec,target:out.target,hit:false};strokeAt=0;ally.hold((spec.end-spec.from)/spec.rate);body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});
   }else if(out.act==='heal'){

@@ -23,7 +23,7 @@ function rng(seed){let s=seed>>>0;return ()=>{s=(Math.imul(s,1664525)+1013904223
 function referenceTrail(now){
   const events=[];let signature='',engaged=false,lastSampleAt=-Infinity,nextSample=0;
   const info=foe=>{const kind=foe.summonKind??foe.regularWolfId??foe.actorDefinitionId??foe.kind;
-    return {kind,id:foe.actorId??foe.id??null,name:foe.displayName??(kind==='bear'?'수호 곰':kind),mode:foe.brain?.mode??null,motion:foe.brain?.state??null,hp:foe.brain?.hp??null,phase:foe.phase??null};};
+    return {kind,id:foe.actorId??foe.id??null,name:foe.displayName??(kind==='bear'?'그리즐리 베어':kind),mode:foe.brain?.mode??null,motion:foe.brain?.state??null,hp:foe.brain?.hp??null,phase:foe.phase??null};};
   const append=(map,event,foe,playerHp,detail=null)=>{const at=now();if(events.length>=16)events.shift();
     events.push({at,map,event,playerHp,...(foe?{opponent:info(foe)}:{}),...(detail?{detail}:{})});};
   return {events,
