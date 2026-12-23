@@ -532,7 +532,7 @@ test('Unified swordsmanship HUD keeps native #attack-button, removes duplicate d
   rt.dispose();
 });
 
-test('Swordsmanship air-swings play approved normal slash/slash_heavy SFX cues (never silent non-existent keys)', () => {
+test('Swordsmanship air-swings play the approved longsword swing cues (never silent non-existent keys)', () => {
   const { document, window } = parseHTML('<!doctype html><html><body><div id="app" data-hud-input="pc"><button id="attack-button"></button><button id="guard-button"></button></div><canvas id="c"></canvas></body></html>');
   const root = document.getElementById('app');
   const canvas = document.getElementById('c');
@@ -556,7 +556,7 @@ test('Swordsmanship air-swings play approved normal slash/slash_heavy SFX cues (
   rt.lever.triggerThrust();
   rt.stepBeforeAnim(0.02, { x: 0, y: 0 });
   assert.ok(played.length >= 2, `air swings trigger audio cues, got ${played.length}`);
-  assert.ok(played.every(c => c === 'slash' || c === 'slash_heavy'), `expected approved slash/slash_heavy cues, got: ${played.join(',')}`);
+  assert.ok(played.every(c => c === 'v04_sword_swing' || c === 'v04_sword_heavy'), `expected approved slash/slash_heavy cues, got: ${played.join(',')}`);
   rt.dispose();
 });
 
