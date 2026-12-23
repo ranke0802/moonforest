@@ -1556,7 +1556,7 @@ export function setupV03(api){
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.4] sounds unavailable',error);}}
    if(state.screen==='title'){
-    if(s.ready&&!state.sceneShown){state.sceneShown=true;state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');funnel.mark('map_ready');}
+    if(s.ready&&!state.sceneShown){state.sceneShown=true;api.dressAgain?.();state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');funnel.mark('map_ready');}
     if(state.sceneShown&&!state.revealed){
      state.prepareTime+=dt;
      const wallElapsed=state.worldReadyAt>0?(performance.now()-state.worldReadyAt)/1000:state.prepareTime;

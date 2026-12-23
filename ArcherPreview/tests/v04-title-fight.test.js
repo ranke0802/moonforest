@@ -38,9 +38,9 @@ function title({told=false,comes=true}={}){
  const calls=[],actor={position:{x:0,y:0,z:0},enabled:true,setEnabled(on){this.enabled=on;}},state={screen:'title',attract:false,attractFade:1,summoning:false};
  const party={ready:false,members:[],set(row){this.members=row?.members??[];this.row=row;calls.push(row?'set':'gone');if(!row)this.ready=false;},async prepare(){calls.push('prepare '+actor.enabled);this.ready=comes;},update(){calls.push('party');}};
  const camera={alpha:0,beta:1,radius:10},lever=createLeverController({}),battle={encounters:[],combat:{hp:3,maxHp:9},resetBattle(){},async summon(_p,count){calls.push('wolves '+count);this.encounters=Array.from({length:count},(_,i)=>({active:true,radius:.5,actor:{position:{x:0,y:0,z:3+i}},brain:{hp:1,maxHp:10,mode:'stand'}}));return true;}};
- const controller={maxStamina:100,stamina:4},api={world:{camera,v03Longsword:{lever,reset(){calls.push('lowered');}},villageRenderRecords:[]},getPlayer:()=>actor,getController:()=>controller,longsword:async()=>calls.push('longsword')},plain={update(){calls.push('shield pilot');},reset(){}};
+ const controller={maxStamina:100,stamina:4},api={world:{camera,v03Longsword:{lever,reset(){calls.push('lowered');}},villageRenderRecords:[]},getPlayer:()=>actor,getController:()=>controller,longsword:async()=>calls.push('longsword'),dressAgain:()=>{state.dressed=true;}},plain={update(){calls.push('shield pilot');},reset(){}};
  const attract=createTitleAttractController({api,battle,input:{setSuspended(){}},actions:{move(){},dodge(){}},pilot:plain,pilotInput:{},state,titleFoe:{kind:'wolf',count:1,pair:2,hpFloor:.4},titleFoeFadeSeconds:1,titleCamera:{radius:10,beta:1.2,orbit:.1},titleLookAhead:[0],swordPilot:createSwordPilot({random:seeded(5)}),lines:{update:()=>null,reset(){}},party,pair:()=>told,wait:async()=>{}});
- return {attract,calls,actor,state,party,battle,controller};
+ return {attract,calls,actor,state,party,battle,controller,camera};
 }
 test('without chapter 1 told: Rika, one wolf, the longsword, nothing of the pair is asked for',async()=>{
  const f=title();await f.attract.startAttract();assert.deepEqual(f.calls,['longsword','wolves 1']);f.attract.driveAttract(1/60);assert.ok(!f.calls.includes('party')&&!f.calls.includes('shield pilot'));assert.equal(f.controller.stamina,100);assert.equal(f.actor.enabled,true);
@@ -65,4 +65,10 @@ test('the title’s two become the record’s two: the same bodies, but whoever 
  assert.equal(party.active,'joachim');assert.equal(tab(),false,'Tab belongs to the title’s menu');assert.equal(kept.id,null,'nothing is written into the record');
  party.set({members:['elena','joachim']});assert.equal(party.active,'elena');assert.ok(made.every(body=>!body.gone));
  party.set({members:['joachim','elena'],active:'joachim',swap:false,title:true});party.set({members:['joachim','elena']});assert.equal(party.active,'elena','the last one played');party.dispose();
+});
+
+test('the beast does not stay between the eye and her, and nothing flashes white behind the title',async()=>{
+ const f=title();await f.attract.startAttract();assert.equal(f.state.dressed,true,'no shield on her arm');f.state.revealed=true;const foe=f.battle.encounters[0],camera=f.attract&&f.camera;let cleared=0;foe.brain.flash=.4;foe.triggerFlash=v=>{cleared++;foe.brain.flash=v;};
+ camera.alpha=Math.atan2(3,0)-.1;for(let i=0;i<60*6;i++)f.attract.driveAttract(1/60);
+ const to=Math.atan2(foe.actor.position.z-f.actor.position.z,foe.actor.position.x-f.actor.position.x),off=Math.abs(Math.atan2(Math.sin(camera.alpha-to),Math.cos(camera.alpha-to)));assert.ok(off>.95,'off the line by '+off.toFixed(2));assert.equal(cleared,1);
 });
