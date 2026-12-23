@@ -4,6 +4,7 @@
 // Lifetime: one per companion and map visit. load() builds the model, dispose() releases it with everything it made.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {DIRECT_CAST,createDirectCastWorld} from '../cast-direct.js';
+import {lightenCast} from '../cast-lighter.js';
 import {createPoseMemory,createRetarget,readPose,readRig} from './party-rig.js';
 
 const FADE=.16,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -11,7 +12,7 @@ const FADE=.16,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld}){
  const spec=DIRECT_CAST[id];if(!spec)throw new Error('party body: '+id);
  const direct=makeWorld(world,spec),rootQ=new Quaternion(),scaling=new Vector3(),position=new Vector3(),turned=new Quaternion(),back=new Vector3();
- let record=null,rig=null,memory=null,followed=null,disposed=false,shown=false,job=null;const binds=new WeakMap();
+ let record=null,lighter=null,rig=null,memory=null,followed=null,disposed=false,shown=false,job=null;const binds=new WeakMap();
  let clip=null,clipTime=0,clipRate=1,clipLoop=true,mode=null,fade=0,yaw=0,scale=1;
  // A joint in the world right now: this frame's pose is not drawn yet (a forced matrix makes every parent's first).
  const jointAt=joint=>{joint.computeWorldMatrix(true);return joint.absolutePosition;};
@@ -30,6 +31,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   load(){
    return job??=direct.add('party-'+id,{position:[0,-60,0]}).then(made=>{
     if(disposed){direct.remove();return null;}
+    lighter=lightenCast(world,made,height,{key:id});
     record=made;rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);root().setEnabled(false);
     scale=height/spec.height;return made;
    });
@@ -77,14 +79,14 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
     if(mode==='clip'){
      clipTime+=dt*clipRate;const end=length(clip);
      if(clipLoop)clipTime%=Math.max(end,1e-3);else clipTime=Math.min(clipTime,end);
-     one[0].clipId=clip;one[0].time=clipTime;record.sampler.sample(one,0);
+     one[0].clipId=clip;one[0].time=clipTime;record.sampler.sample(one,0,false);
     }else if(mode==='stroke'){clipTime+=dt*clipRate;clip(rig,clipTime);}
    }
    if(fade>0){memory.blend(fade/FADE);fade=Math.max(0,fade-dt);}
    node.computeWorldMatrix(true);
   },
   turnToward(target,rate,dt){const step=wrap(target-yaw);yaw+=Math.max(-rate*dt,Math.min(rate*dt,step));return Math.abs(step);},
-  dispose(){if(disposed)return;disposed=true;record=null;rig=memory=followed=null;direct.remove();},
+  dispose(){if(disposed)return;disposed=true;record=null;rig=memory=followed=null;lighter?.dispose();lighter=null;direct.remove();},
  };
  function retargetFit(value){const r=followed.retarget;if(Math.abs(r.fit-value)>1e-4)r.fit=value;}
 }

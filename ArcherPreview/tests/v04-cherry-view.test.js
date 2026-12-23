@@ -10,12 +10,12 @@ import {CHERRY_VIEW,behindEye,createCherryRoad} from '../src/v03/cherry-trees.js
 
 // A road that runs along z: a tree by the player, one close behind the eye, one far ahead, one far behind.
 const PLACES=[{x:3,z:6,yaw:0,scale:1},{x:-3,z:-20,yaw:1,scale:1},{x:3,z:80,yaw:2,scale:1},{x:-3,z:-80,yaw:3,scale:1}].map((p,i)=>({...p,id:'t'+i}));
-async function road({world={},places=PLACES,season='green'}={}){
+async function road({world={},places=PLACES,season='green',shadows}={}){
  const engine=new NullEngine({renderWidth:800,renderHeight:400}),scene=new Scene(engine);scene.useRightHandedSystem=true;
  // Behind the player, looking up the road (+z).
  const camera=new ArcRotateCamera('c',-Math.PI/2,1.3,8,new Vector3(0,1.4,0),scene);
  const load=async()=>{const meshes=['cherry-near','cherry-far','cherry-swatch'].map(name=>{const mesh=CreateBox(name,{size:1},scene);mesh.material=new StandardMaterial(name,scene);return mesh;});return {meshes,materials:[],transformNodes:[],own(){},dispose(){for(const mesh of meshes)mesh.dispose();}};};
- const cherries=createCherryRoad({world:{terrain:{heightAt:()=>0},...world},scene,places,season,random:()=>.5,load});await cherries.settled;
+ const cherries=createCherryRoad({world:{terrain:{heightAt:()=>0},...world},scene,places,season,random:()=>.5,load,shadows});await cherries.settled;
  return {engine,scene,camera,cherries};
 }
 test('a tree behind the eye is told from one ahead, whichever way the scene is handed',()=>{
@@ -58,4 +58,20 @@ test('the far trees are drawn from their own places, not from those of the crown
  assert.equal(cherries.inspect().far,1);assert.notEqual(far.geometry,ghost.geometry,'thin instances keep their matrices in the geometry');
  assert.equal(far.getVertexBuffer('world0').getWrapperBuffer?.()??far.getVertexBuffer('world0')._buffer,far._thinInstanceDataStorage.matrixBuffer);
  cherries.dispose();engine.dispose();
+});
+
+// 2026-12-23: the trees were in the shadow pass without the share per instance it reads: all they drew there was thrown away.
+test('the trees stay out of the shadow pass; asked for, one lighter mesh casts for the trees round her and no camera sees it',async()=>{
+ const {shadesMap}=await import('../src/v03/cherry-trees.js'),casters=[],lighting={key:{direction:new Vector3(.65,-1,-.45),shadowFrustumSize:56},focus:new Vector3(0,0,0)};
+ const map={addShadowCaster:mesh=>casters.push(mesh),removeShadowCaster:mesh=>casters.splice(casters.indexOf(mesh),1)};
+ const at=(x,z)=>({id:x+':'+z,x,z,yaw:0,scale:1}),plain=await road({world:{shadows:map,lighting}});assert.equal(casters.length,0);plain.scene.render();plain.cherries.update(1);assert.equal(plain.cherries.inspect().shades,0);plain.cherries.dispose();plain.engine.dispose();
+ const {engine,scene,camera,cherries}=await road({world:{shadows:map,lighting},shadows:true,places:[at(3,70),at(3,6),at(-3,20),at(4,96)]});
+ assert.deepEqual(casters.map(mesh=>mesh.name),['v04-cherry-shade']);const [shade]=casters,far=scene.getMeshByName('cherry-far');
+ assert.equal(shade.layerMask&camera.layerMask,0);assert.equal(shade.getTotalIndices(),far.getTotalIndices());assert.ok(shade.getBoundingInfo().boundingSphere.radiusWorld>1e3,'the culling lets it through');
+ assert.ok(shade.isVerticesDataPresent('villageShadowFade'),'the share the pass reads');
+ const places=()=>Array.from({length:shade.thinInstanceCount},(_,i)=>shade._thinInstanceDataStorage.matrixData[i*16+14]).sort((a,b)=>a-b);
+ scene.render();cherries.update(1);assert.deepEqual(places(),[6,20]);assert.equal(cherries.inspect().shades,2);
+ camera.target.z=70;lighting.focus.z=70;scene.render();cherries.update(1);assert.deepEqual(places(),[70,96],'far from the middle of the map too');
+ camera.target.z=200;lighting.focus.z=200;scene.render();cherries.update(1);assert.equal(shade.isEnabled(false),false,'nobody near: no draw');
+ assert.equal(shadesMap(null,{x:0,y:0,z:0,scale:1}),true);cherries.dispose();assert.equal(casters.length,0);assert.equal(scene.getMeshByName('v04-cherry-shade'),null);engine.dispose();
 });

@@ -21,9 +21,13 @@ import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {
- createBodyClearance,ensureQuat,quatFromWorldAxesToRef,rotateBoneWorld,
+ createBodyClearance,ensureQuat,keepWalking,quatFromWorldAxesToRef,rotateBoneWorld,
  setNodeWorldQuaternion,solveArmIK,
-} from './arm-ik.js';
+} from '../motion-review/arm-ik.js';
+import {createJointLine} from '../pose-matrices.js';
+
+// Off with ?swordpose=full, as the two-handed sword's (longsword-biomechanics.js).
+const FRESH_ONCE=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('swordpose')!=='full';}catch{return true;}})();
 
 export const SCABBARD_NORMALIZE=Object.freeze({
  // Exact pure-sheath-tube alignment of warrior-scabbard.glb (fitted strictly to raw Y in [0.05..0.56]
@@ -388,7 +392,7 @@ function cubicBezierToRef(p0,p1,p2,p3,t,out){
  return out;
 }
 
-export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=null,scabbardConfig=DEFAULT_SCABBARD_CONFIG,backShieldConfig=DEFAULT_BACK_SHIELD_CONFIG}={}){
+export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=null,scabbardConfig=DEFAULT_SCABBARD_CONFIG,backShieldConfig=DEFAULT_BACK_SHIELD_CONFIG,freshOnce=FRESH_ONCE}={}){
  const list=nodes??actor?.getDescendants?.(false)??[];
  const hips=findNode(list,'mixamorig:Hips');
  const spine=findNode(list,'mixamorig:Spine');
@@ -422,6 +426,10 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
  // All bones this controller may rotate (restored cleanly before every clip sample).
  const touchedBones=[spine,spine1,spine2,neck,head,rShoulder,rArm,rFore,rHand,lShoulder,lArm,lFore,lHand].filter(Boolean);
  const savedQuats=touchedBones.map(()=>new Quaternion());
+ // The joints a pose reads, brought up to date once (pose-matrices.js); asked one by one, each of them built the whole way up
+ // to the root again: 450 of the 1,600 matrices of a frame in the village (2026-12-23), also under a warrior nobody sees.
+ const jointLine=freshOnce?createJointLine(hips,[...touchedBones,lUpLeg,lLeg,lFoot,rUpLeg,rLeg,rFoot]):null;let walkUp=true;
+ function freshen(){if(!jointLine?.whole)return;jointLine.freshen();jointLine.branch(swordNode);walkUp=false;keepWalking(false);}
  let applied=false;
 
  const swordHome=swordNode?{
@@ -751,7 +759,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
 
  function readHandWorldScale(){
   if(!rHand)return 1.6337;
-  const hm=rHand.computeWorldMatrix(true);
+  const hm=rHand.computeWorldMatrix(walkUp);
   return Math.max(0.5,Math.hypot(hm.m[0],hm.m[1],hm.m[2]));
  }
 
@@ -760,8 +768,8 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
  function applyHandWithForearmTwist(wantHandQuat,weight=1,twistShare=0.82){
   if(!rFore||!rHand||!(weight>1e-4))return;
   if(twistShare>1e-4){
-   rFore.computeWorldMatrix(true);
-   rHand.computeWorldMatrix(true);
+   rFore.computeWorldMatrix(walkUp);
+   rHand.computeWorldMatrix(walkUp);
    rFore.absoluteRotationQuaternion.conjugateToRef(qForeParentInv);
    qForeParentInv.multiplyToRef(wantHandQuat,qHandLocalChk);
    qHandLocalChk.normalize();
@@ -817,7 +825,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   // During free-air mid-sweep (u in (0,1)), smoothly align blade roll around its axis with the actual
   // solved forearm direction so the wrist stays anatomically straight (<35 deg) with 0mm endpoint pop!
   if(alignEdgeWeight>1e-3&&rFore&&rHand){
-   rFore.computeWorldMatrix(true);rHand.computeWorldMatrix(true);
+   rFore.computeWorldMatrix(walkUp);rHand.computeWorldMatrix(walkUp);
    rHand.getAbsolutePosition().subtractToRef(rFore.getAbsolutePosition(),vForeDir);
    if(vForeDir.lengthSquared()>1e-8){
     vForeDir.normalize();
@@ -856,14 +864,14 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   }
   applyHandWithForearmTwist(qHandW,handRotWeight,twistShare);
   syncSwordInHandSpin(hiltSpinRad);
-  swordNode?.computeWorldMatrix(true);
+  if(swordNode){swordNode.markAsDirty();swordNode.computeWorldMatrix(walkUp);}
  }
 
  function refreshScabbardWorld(){
   if(!scabbardAnchor)return false;
-  hips?.computeWorldMatrix(true);
-  scabbardAnchor.computeWorldMatrix(true);
-  swordSocket?.computeWorldMatrix(true);
+  hips?.computeWorldMatrix(walkUp);
+  scabbardAnchor.computeWorldMatrix(walkUp);
+  swordSocket?.computeWorldMatrix(walkUp);
   const m=scabbardAnchor.getWorldMatrix();
   vTmp.set(swordSocket?.position.x??0,cfg.swordDepth,swordSocket?.position.z??0);
   Vector3.TransformCoordinatesToRef(vTmp,m,vMouth);
@@ -879,7 +887,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
  // or the clip's native sword pose when running) so Draw ends & Sheathe starts with ZERO snap!
  function computeCombatReadyTargets(moving,bodyScale,breathLift){
   if(!moving&&hips){
-   hips.computeWorldMatrix(true);
+   hips.computeWorldMatrix(walkUp);
    vHipsPos.copyFrom(hips.getAbsolutePosition());
    // Centered Knight's Middle-High Guard (Golden_Oathblade +X = CUTTING EDGE, +Z = FLAT FACE):
    //   - Crossguard sits naturally in front of right-center waist (right +0.21m, front +0.33m, up +0.10m)
@@ -892,7 +900,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   }
   // Running: capture native Run_03 sword pose directly without mutating parent.
   if(!swordNode||!rHand||!swordHome)return false;
-  rHand.computeWorldMatrix(true);
+  rHand.computeWorldMatrix(walkUp);
   if(swordInScabbard){
    const hs=readHandWorldScale();
    rHand.absoluteRotationQuaternion.multiplyToRef(swordHome.rot,qSwordW);
@@ -902,7 +910,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
    UNIT_NEG_Y.rotateByQuaternionToRef(qSwordW,vReadyBlade);vReadyBlade.normalize();
    Vector3.RightReadOnly.rotateByQuaternionToRef(qSwordW,vReadyEdge);vReadyEdge.normalize();
   }else{
-   swordNode.computeWorldMatrix(true);
+   swordNode.computeWorldMatrix(walkUp);
    const sm=swordNode.getWorldMatrix();
    Vector3.TransformCoordinatesFromFloatsToRef(0,BLADE_GUARD_LOCAL_Y,0,sm,vReadyGuard);
    Vector3.TransformNormalToRef(UNIT_NEG_Y,sm,vReadyBlade);vReadyBlade.normalize();
@@ -911,7 +919,8 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   return true;
  }
 
- function apply(context={}){
+ function apply(context={}){try{return solve(context);}finally{walkUp=true;keepWalking(true);}}
+ function solve(context){
   const dt=Number.isFinite(context.dt)?Math.max(0,Math.min(0.1,context.dt)):0;
   const enabled=context.enabled!==false;
   const state=context.state??'idle';
@@ -983,8 +992,10 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   if(!(relaxWeight>1e-4)&&!(combatGuardWeight>1e-4)&&!hasDrawMotion)return false;
   if(!actor||actor.isDisposed?.()||!rArm||!rFore||!rHand)return false;
 
+  // Drawing and sheathing move the sockets too and keep the full walk up the skeleton; the steady poses only turn joints.
+  if(!hasDrawMotion)freshen();
   // Actor world basis: +Y up, +Z front, +X left, -X right.
-  const m=actor.computeWorldMatrix(true);
+  const m=actor.computeWorldMatrix(walkUp);
   Vector3.TransformNormalToRef(Vector3.UpReadOnly,m,vUp);vUp.normalize();
   Vector3.TransformNormalToRef(UNIT_FWD,m,vFront);vFront.normalize();
   Vector3.TransformNormalToRef(Vector3.RightReadOnly,m,vLeft);vLeft.normalize();
@@ -1010,7 +1021,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   // ---------------- 1. COAXIAL IN-TUBE DRAW & SHEATHE ----------------
   if(hasDrawMotion&&refreshScabbardWorld()){
    const p=clamp01(transition.time/transition.duration);
-   hips.computeWorldMatrix(true);
+   hips.computeWorldMatrix(walkUp);
    vHipsPos.copyFrom(hips.getAbsolutePosition());
 
    if(transition.kind==='draw'){
@@ -1063,14 +1074,14 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
       setBodyDir(vPoleL,-0.25,-0.55,-0.80);
       solveArmIK(leftChain,vTargetL,vPoleL,{weight:lEnv*0.92,clearance,handMargin:0.03,elbowMargin:0.05});
      }else{
-      lArm.computeWorldMatrix(true);vShL.copyFrom(lArm.getAbsolutePosition());
+      lArm.computeWorldMatrix(walkUp);vShL.copyFrom(lArm.getAbsolutePosition());
       setBodyOffset(vTargetL,vShL,-0.20,-0.20,-0.36);
       setBodyDir(vPoleL,-0.22,-0.75,-0.62);
       solveArmIK(leftChain,vTargetL,vPoleL,{weight:lEnv*0.88,clearance,handMargin:0.05,elbowMargin:0.05});
      }
     }
 
-    rArm.computeWorldMatrix(true);vShR.copyFrom(rArm.getAbsolutePosition());
+    rArm.computeWorldMatrix(walkUp);vShR.copyFrom(rArm.getAbsolutePosition());
     vScabAxis.scaleToRef(-1,vWantBlade);
     if(p<gAt){
      const u=smooth(p/gAt);
@@ -1174,14 +1185,14 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
      setBodyDir(vPoleL,-0.25,-0.55,-0.80);
      solveArmIK(leftChain,vTargetL,vPoleL,{weight:lW*0.90,clearance,handMargin:0.03,elbowMargin:0.05});
     }else{
-     lArm.computeWorldMatrix(true);vShL.copyFrom(lArm.getAbsolutePosition());
+     lArm.computeWorldMatrix(walkUp);vShL.copyFrom(lArm.getAbsolutePosition());
      setBodyOffset(vTargetL,vShL,-0.18,-0.24,-0.38);
      setBodyDir(vPoleL,-0.22,-0.75,-0.62);
      solveArmIK(leftChain,vTargetL,vPoleL,{weight:lW*0.90,clearance,handMargin:0.05,elbowMargin:0.05});
     }
    }
 
-   rArm.computeWorldMatrix(true);vShR.copyFrom(rArm.getAbsolutePosition());
+   rArm.computeWorldMatrix(walkUp);vShR.copyFrom(rArm.getAbsolutePosition());
    vScabAxis.scaleToRef(-1,vWantBlade);
    if(p<tAt){
     // Phase 1 (0 -> sheatheTipAt): Start seamlessly from Centered Combat Guard, roll cylindrical hilt
@@ -1255,7 +1266,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
 
    // Left shield arm: gently bring shield slightly closer to protect left-front centerline.
    if(lArm&&lFore&&lHand&&!shieldOnBack){
-    lArm.computeWorldMatrix(true);vShL.copyFrom(lArm.getAbsolutePosition());
+    lArm.computeWorldMatrix(walkUp);vShL.copyFrom(lArm.getAbsolutePosition());
     setBodyOffset(vTargetL,vShL,(-0.24-breathLift*0.6)*bodyScale,0.22*bodyScale,-0.19*bodyScale);
     setBodyDir(vPoleL,-0.32,-0.68,-0.66);
     solveArmIK(leftChain,vTargetL,vPoleL,{weight:gw*0.58,clearance,handMargin:0.06,elbowMargin:0.055,clavicleShare:0.12});
@@ -1268,19 +1279,19 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   if(moving){
    let stride=0;
    if(lFoot&&rFoot){
-    lFoot.computeWorldMatrix(true);rFoot.computeWorldMatrix(true);
+    lFoot.computeWorldMatrix(walkUp);rFoot.computeWorldMatrix(walkUp);
     vFootL.copyFrom(lFoot.getAbsolutePosition());vFootR.copyFrom(rFoot.getAbsolutePosition());
     vFootL.subtractToRef(vFootR,vTmp);
     stride=clamp(Vector3.Dot(vTmp,vFront)/0.58,-1,1);
    }else if(lUpLeg&&lLeg&&rUpLeg&&rLeg){
-    lUpLeg.computeWorldMatrix(true);lLeg.computeWorldMatrix(true);rUpLeg.computeWorldMatrix(true);rLeg.computeWorldMatrix(true);
+    lUpLeg.computeWorldMatrix(walkUp);lLeg.computeWorldMatrix(walkUp);rUpLeg.computeWorldMatrix(walkUp);rLeg.computeWorldMatrix(walkUp);
     const lF=Vector3.Dot(lLeg.getAbsolutePosition().subtractToRef(lUpLeg.getAbsolutePosition(),vTmp),vFront);
     const rF=Vector3.Dot(rLeg.getAbsolutePosition().subtractToRef(rUpLeg.getAbsolutePosition(),vScale),vFront);
     stride=clamp((lF-rF)*3.5,-1,1);
    }
 
    if(spine2){
-    spine2.computeWorldMatrix(true);
+    spine2.computeWorldMatrix(walkUp);
     Vector3.TransformNormalToRef(Vector3.RightReadOnly,spine2.getWorldMatrix(),vSpFwd);
     const dotF=Vector3.Dot(vSpFwd,vFront),dotL=Vector3.Dot(vSpFwd,vLeft);
     const bakedYaw=Math.atan2(dotL,dotF);
@@ -1296,7 +1307,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
    const rSwing=stride*amp;
    const lSwing=-stride*amp;
 
-   rArm.computeWorldMatrix(true);vShR.copyFrom(rArm.getAbsolutePosition());
+   rArm.computeWorldMatrix(walkUp);vShR.copyFrom(rArm.getAbsolutePosition());
    setBodyOffset(
     vTargetR,vShR,
     -0.23+0.10*rSwing-0.02*rSwing*rSwing,
@@ -1311,7 +1322,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
    rHandQ.normalize();rHand.markAsDirty();
 
    if(lArm&&lFore&&lHand){
-    lArm.computeWorldMatrix(true);vShL.copyFrom(lArm.getAbsolutePosition());
+    lArm.computeWorldMatrix(walkUp);vShL.copyFrom(lArm.getAbsolutePosition());
     if(shieldNonCombat==='back'){
      setBodyOffset(
       vTargetL,vShL,
@@ -1333,7 +1344,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
     }
    }
   }else{
-   rArm.computeWorldMatrix(true);vShR.copyFrom(rArm.getAbsolutePosition());
+   rArm.computeWorldMatrix(walkUp);vShR.copyFrom(rArm.getAbsolutePosition());
    setBodyOffset(vTargetR,vShR,-0.38,0.06,0.125);
    setBodyDir(vPoleR,-0.22,-0.82,0.52);
    solveArmIK(rightChain,vTargetR,vPoleR,{weight:w,clearance,handMargin:0.05,elbowMargin:0.045,clavicleShare:0.04,twistRad:-0.14});
@@ -1343,7 +1354,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
    rHandQ.normalize();rHand.markAsDirty();
 
    if(lArm&&lFore&&lHand){
-    lArm.computeWorldMatrix(true);vShL.copyFrom(lArm.getAbsolutePosition());
+    lArm.computeWorldMatrix(walkUp);vShL.copyFrom(lArm.getAbsolutePosition());
     if(shieldNonCombat==='back'){
      setBodyOffset(vTargetL,vShL,-0.39,0.06,-0.105);
      setBodyDir(vPoleL,-0.22,-0.82,-0.52);

@@ -30,7 +30,10 @@ export function selectShadowLodMesh(source){
 }
 
 export function selectShadowLod(mesh){
-  if(!mesh?.isAnInstance||!mesh.sourceMesh)return mesh;
+  if(!mesh?.isAnInstance||!mesh.sourceMesh){
+    // A story body with a lighter copy of itself for this pass (v03/cast-lighter.js).
+    const standIn=mesh?.metadata?.shadowStandIn;return standIn&&!standIn.isDisposed()?standIn:mesh;
+  }
   const source=mesh.sourceMesh,chosen=selectShadowLodMesh(source);
   mesh._currentLOD=chosen;
   if(chosen!==source){

@@ -14,6 +14,7 @@ import {AmbientView} from '../ambient-view.js';
 import {createSeatedInstructor} from './seated-instructor.js';
 import {withResidentFaceRig} from './resident-face-models.js';
 import {DIRECT_CAST,createDirectCastWorld} from './cast-direct.js';
+import {lightenCast} from './cast-lighter.js';
 
 // The driver (coachman), Halian (chief-son) and young Elena have models of their own (cast-direct.js,
 // 2026-12-02); they used to borrow the blacksmith and the vigilante sheets.
@@ -149,7 +150,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   const direct=DIRECT_CAST[key]??null,assetId=direct?.id??CAST_MODELS[key];
   if(!assetId)return fallback(scene,key,{id});
   const spec=ACTOR_VISUALS[key]??{label:key,height:1.7},scale=(spec.height??1.7)/(direct?.height??MODEL_HEIGHT);
-  let directWorld=null;
+  let directWorld=null,lighter=null;
   const instanceId=`v03-cast-${String(id).replace(/[^A-Za-z0-9._:-]/g,'-')}-${++serial}`;
   let pose=null,ready=false,disposed=false,npc=null,block=null,wake=null,overlay=null,overlayEvery=0;
   let clock=Math.random()*4,watch=null,gaze=null,calm=null,calmWeight=CALM.rest,gazeWeight=0,releaseAt=0,time=0,pending=0;const eye=new Vector3();
@@ -351,7 +352,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     }
     if(holding){
      apply(record);
-     if(!heldSampled||overlay){record.clipId=held.clip;record.clock=clock;record.loop=false;try{record.sampler.sample(heldSample,clock);}catch{return;}heldSampled=true;}
+     if(!heldSampled||overlay){record.clipId=held.clip;record.clock=clock;record.loop=false;try{record.sampler.sample(heldSample,clock,false);}catch{return;}heldSampled=true;}
      if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.4] cast pose stopped',error);}}
      return;
     }
@@ -360,9 +361,9 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     apply(record);
     try{
      calm??=createCalmHead(record.encounter.asset,profile.neck);
-     if(!calm.known){oneClip[0].clipId=baseIdle;oneClip[0].time=0;oneClip[0].weight=1;record.sampler.sample(oneClip,clock);calm.learn();}
-     if(w<1&&live.from){const prev=length(record,live.from)||4,a=twoClips[0],b=twoClips[1];a.clipId=live.from;a.time=live.fromTime%prev;a.weight=1-w;b.clipId=live.clip;b.time=live.clipTime%cur;b.weight=w;record.sampler.sample(twoClips,clock);}
-     else{const a=oneClip[0];a.clipId=live.clip;a.time=live.clipTime%cur;a.weight=1;record.sampler.sample(oneClip,clock);}
+     if(!calm.known){oneClip[0].clipId=baseIdle;oneClip[0].time=0;oneClip[0].weight=1;record.sampler.sample(oneClip,clock,false);calm.learn();}
+     if(w<1&&live.from){const prev=length(record,live.from)||4,a=twoClips[0],b=twoClips[1];a.clipId=live.from;a.time=live.fromTime%prev;a.weight=1-w;b.clipId=live.clip;b.time=live.clipTime%cur;b.weight=w;record.sampler.sample(twoClips,clock,false);}
+     else{const a=oneClip[0];a.clipId=live.clip;a.time=live.clipTime%cur;a.weight=1;record.sampler.sample(oneClip,clock,false);}
      calmWeight+=((live.clip===baseIdle||live.clip===WALK?CALM.rest:CALM.gesture)-calmWeight)*Math.min(1,dt*6);calm.apply(calmWeight);
     }catch{return;}
     if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.4] cast pose stopped',error);}return;}
@@ -378,12 +379,13 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   const spawn=()=>pendingSpawn??=runtimeFor().then(async world=>{
    npc=world;if(disposed)return;if(!pose)await new Promise(resolve=>{wake=resolve;});
    if(disposed)return;
-   try{world.remove(instanceId,{persist:false});}catch{}
+   lighter?.dispose();lighter=null;try{world.remove(instanceId,{persist:false});}catch{}
    await world.add(assetId,{instanceId,...transform(),clipId:IDLE,loop:true,persist:false});
    if(disposed){world.remove(instanceId,{persist:false});return;}
    if(block){block.dispose();block=null;}
    world.setTransform(instanceId,transform());
    const rec=world.get(instanceId);if(rec?.ready&&!length(rec,live.clip))live.clip=idleClip(rec);
+   if(rec?.encounter?.asset)lighter=lightenCast(getWorld(),rec,spec.height??1.7,{key:assetId,cull:!!direct});
    ready=true;actors.add(actor);
   }).catch(swapToBlock).finally(()=>{pendingSpawn=null;});
   // Resolves once the model stands there (its textures uploaded) or the block took its place.
@@ -461,7 +463,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    dispose(){
     disposed=true;actors.delete(actor);block?.dispose();
     if(wake){const resolve=wake;wake=null;resolve();}
-    if(npc)try{npc.remove(instanceId,{persist:false});}catch{}
+    lighter?.dispose();lighter=null;if(npc)try{npc.remove(instanceId,{persist:false});}catch{}
    },
   };
  }
