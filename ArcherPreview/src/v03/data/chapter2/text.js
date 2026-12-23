@@ -101,7 +101,7 @@ export const LESSON_TEXT=Object.freeze({
  dodge:[["공격을 피하기","Dodge the blow","攻撃を避ける","躲开攻击","Né đòn"],["Shift","Shift","Shift","Shift","Shift"],["장화 버튼","The boot button","ブーツのボタン","靴子按钮","Nút chiếc ủng"]],
  relief:[["교대하기","Change places","交代する","换岗","Đổi ca"],["Tab","Tab","Tab","Tab","Tab"],["옆 사람 얼굴 누르기","Tap the other’s portrait","もう一人の顔を押す","点另一人的头像","Chạm chân dung người kia"]],
  back:[["다시 엘레나로 교대","Back to Elena","もう一度エレナに交代","换回艾莲娜","Đổi lại sang Elena"],["Tab","Tab","Tab","Tab","Tab"],["엘레나 얼굴 누르기","Tap Elena’s portrait","エレナの顔を押す","点艾莲娜的头像","Chạm chân dung Elena"]],
- bless:[["활력의 축복 · 둘 다 스태미나 회복 2배","Blessing · stamina twice as fast for both","活力の祝福 · 二人のスタミナ回復2倍","活力祝福 · 两人体力恢复加倍","Phước lành · cả hai hồi thể lực gấp đôi"],["F 길게","Hold F","Fを長押し","长按F","Giữ F"],["빛 버튼 길게","Hold the light button","光のボタンを長押し","长按光之按钮","Giữ nút ánh sáng"]],
+ bless:[["둘 다 스태미나 회복 2배","Both recover stamina twice as fast","二人のスタミナ回復2倍","两人体力恢复加倍","Cả hai hồi thể lực gấp đôi"],["F 길게","Hold F","Fを長押し","长按F","Giữ F"],["빛 버튼 길게","Hold the light button","光のボタンを長押し","长按光之按钮","Giữ nút ánh sáng"]],
 });
 export const WORDS=Object.freeze({
  gate:["요아힘이 혼자 목책을 막고 있다","Joachim holds the palisade alone","ヨアヒムがひとりで柵を守っている","约阿希姆一个人守着木栅","Joachim giữ hàng rào một mình"],

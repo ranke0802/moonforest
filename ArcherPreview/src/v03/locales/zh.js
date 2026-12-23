@@ -358,7 +358,7 @@ export default {
    dodge:{text:'闪避冲撞',keys:'Shift',touch:'靴子按钮'},
    guard:{text:'防御撕咬',keys:'长按 F · 闪光瞬间格挡反击',touch:'长按盾牌 · 闪光瞬间弹反'},
    attack:{text:'轻斩两次',keys:'短按 J · 左键 2 次',touch:'短按剑键 2 次'},
-   cut:{text:'由架势下劈',keys:'按住左键向上拖，再向下拖',touch:'按住剑键向上拖，再向下拖'},
+   cut:{text:'由架势下劈',keys:'按住左键向上拖，再向下拖 · 或按住J：W，再S',touch:'按住剑键向上拖，再向下拖'},
    parry:{text:'格开撕咬',keys:'拖向红色架势 · 或在命中前按 F',touch:'按住剑键拖向红色架势'},
    push:{text:'盾牌推击',keys:'短按 F',touch:'短按盾牌按钮'},
    heavy:{text:'重击',keys:'长按 J · 左键',touch:'长按剑按钮'},

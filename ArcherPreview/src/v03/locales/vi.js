@@ -390,7 +390,7 @@ export default {
    dodge:{text:'Né cú lao tới',keys:'Shift',touch:'Nút giày'},
    guard:{text:'Đỡ cú cắn',keys:'Giữ F · Chặn đúng lúc để phản',touch:'Giữ khiên · Chặn đúng lúc để phản'},
    attack:{text:'Chém nhẹ hai lần',keys:'Nhấn nhanh J · chuột trái 2 lần',touch:'Chạm nhanh nút kiếm 2 lần'},
-   cut:{text:'Chém từ thế thủ',keys:'Giữ chuột trái: kéo lên rồi kéo xuống',touch:'Giữ nút kiếm: kéo lên rồi kéo xuống'},
+   cut:{text:'Chém từ thế thủ',keys:'Giữ chuột trái: kéo lên rồi kéo xuống · hoặc giữ J: W rồi S',touch:'Giữ nút kiếm: kéo lên rồi kéo xuống'},
    parry:{text:'Gạt cú cắn',keys:'Kéo tới thế màu đỏ · hoặc F ngay trước đòn',touch:'Giữ nút kiếm: kéo tới thế màu đỏ'},
    push:{text:'Đẩy khiên',keys:'Nhấn nhanh F',touch:'Nhấn nhanh nút khiên'},
    heavy:{text:'Đòn mạnh',keys:'Giữ J · chuột trái',touch:'Giữ nút kiếm'},

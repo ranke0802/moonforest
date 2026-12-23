@@ -395,7 +395,7 @@ export default {
    dodge:{text:'Dodge the charge',keys:'Shift',touch:'Boot button'},
    guard:{text:'Block the bite',keys:'Hold F · Tap on glint to parry',touch:'Hold shield · Tap on glint to parry'},
    attack:{text:'Two light cuts',keys:'Tap J · left click twice',touch:'Tap the sword twice'},
-   cut:{text:'Cut from a guard',keys:'Hold left click: drag up, then down',touch:'Hold the sword: drag up, then down'},
+   cut:{text:'Cut from a guard',keys:'Hold left click: drag up, then down · or hold J: W, then S',touch:'Hold the sword: drag up, then down'},
    parry:{text:'Turn the bite',keys:'Drag to the red guard · or F just before it lands',touch:'Hold the sword: drag to the red guard'},
    push:{text:'Shield shove',keys:'Tap F',touch:'Tap the shield button'},
    heavy:{text:'Heavy attack',keys:'Hold J · left click',touch:'Hold the sword button'},

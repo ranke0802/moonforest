@@ -365,7 +365,7 @@ export default {
    dodge:{text:'突進を回避',keys:'Shift',touch:'ブーツボタン'},
    guard:{text:'噛みつきを防御',keys:'F 長押し · 直前でパリィ',touch:'盾長押し · 直前でパリィ'},
    attack:{text:'軽く二度斬る',keys:'J・左クリック 短く2回',touch:'剣ボタン 短く2回'},
-   cut:{text:'構えから斬り下ろす',keys:'左クリックを押したまま上、続けて下へ',touch:'剣ボタンを押したまま上、続けて下へ'},
+   cut:{text:'構えから斬り下ろす',keys:'左クリックを押したまま上、続けて下へ · またはJを押したままW、S',touch:'剣ボタンを押したまま上、続けて下へ'},
    parry:{text:'噛みつきを受け流す',keys:'赤い構えへドラッグ・または直前にF',touch:'剣ボタンを押したまま赤い構えへ'},
    push:{text:'盾で押し返す',keys:'F 短押し',touch:'盾ボタン短押し'},
    heavy:{text:'強攻撃',keys:'J・左クリック 長押し',touch:'剣ボタン長押し'},
