@@ -25,6 +25,7 @@ if who=='e' and S['body'].get('arms'):
     # her sleeves on her arms, and her fingers (sleevew.py)
     import sleevew
     J_=sleevew.joints(D['BB'],D['name']);f0=len(D['name']);D['BB']=np.array(list(D['BB'])+[m for _,_,m in J_]);D['CL']=list(D['CL'])+[(n,p,None) for n,p,_ in J_];D['name']=list(D['name'])+[n for n,_,_ in J_];z_=lambda W:np.c_[W,np.zeros((len(W),len(J_)))];S['head']['W']=z_(S['head']['W']);S['body']['W']=sleevew.weights(S['body'],z_(S['body']['W']),D['BB'],D['name'],f0)
+    import sleevefit;sleevefit.fit(S['body'],D['BB'],D['name'])
 if who=='j':
     # his leather skirt (tassetw.py)
     import tassetw

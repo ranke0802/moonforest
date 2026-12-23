@@ -4,7 +4,7 @@
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
 // Metres on a body 1.65 high: air between hand and cloth, and round the forearm in its sleeve. sleeve: how much sooner it meets a bag. most: radians; ease: 1/s, how softly it comes back.
-export const ROOM=Object.freeze({hand:.034,wrist:.046,fore:.060,sleeve:.040,most:.62,ease:9,turns:3});
+export const ROOM=Object.freeze({hand:.046,wrist:.050,fore:.066,sleeve:.056,most:.62,ease:9,turns:3});
 const shoulder=new Vector3(),away=new Vector3(),out=new Vector3(),arm=new Vector3(),axis=new Vector3(),spot=new Vector3(),turn=new Quaternion(),whole=new Quaternion(),inverse=new Quaternion(),mix=new Quaternion();
 export function createArmRoom(nodes,root,skirt,{spec=ROOM}={}){
  if(!skirt?.inside)return null;const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node])),sides=[];
