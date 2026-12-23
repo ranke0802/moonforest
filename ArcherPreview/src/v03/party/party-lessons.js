@@ -64,7 +64,7 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
    return true;
   },
   // The raid of this step waits while the two are shown something first.
-  get holds(){if(held>=LESSON.hold)return false;for(let i=0;i<due.length;i++)if(due[i].holds&&(now===due[i]||pause>0||fits(due[i],false)))return true;return false;},
+  get holds(){if(held>=LESSON.hold||!party()?.ready)return false;for(let i=0;i<due.length;i++)if(due[i].holds&&(now===due[i]||pause>0||fits(due[i],false)))return true;return false;},
   leave(){step=null;stepKey='';due=[];pause=0;drop();},
   inspect:()=>({now:now?.id??null,due:due.map(row=>row.id),known:[...known],tries:{...tries},held:+held.toFixed(1)}),
  };
