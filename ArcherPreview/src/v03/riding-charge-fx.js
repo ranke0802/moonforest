@@ -9,8 +9,8 @@ import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 //   bursts and the slowing dust. Idle cards are disabled (no draw).
 //   2026-12-23: they were flat orange rings and eight-pointed stars added onto
 //   the light (a toy's bang). Now ink and earth from the scene's brush picture,
-//   turned the way the horse goes: a torn horseshoe of earth thrown back from
-//   the hooves, a fan of turf kicked up, a broken blot with splinters on the ram.
+//   turned the way the horse goes: gouges, a low broad bank of dust and heavy clods
+//   thrown to the sides and back, a broken blot with splinters on the ram.
 // - a camera kick: an additive FOV offset on the existing camera, restored on dispose.
 // - screen-edge speed lines: one DOM layer, opacity only (hidden at rest).
 // Driven by the rider's frame (update); no timers, RAF or render targets.
@@ -35,29 +35,40 @@ const fragmentSource=`
     float kind=look.x,age=look.y,seed=look.z,ease=1.0-pow(1.0-age,3.0);
     vec2 p=vec2(at.x*way.y-at.y*way.x,at.x*way.x+at.y*way.y);
     float r=length(p),turn=atan(p.x,-p.y);
-    if(r>1.0)discard;
+    if(r>1.0&&abs(kind-1.0)>0.5)discard;
     vec4 brush=texture2D(uAtlas,vec2(turn*0.48+seed,r*0.62-age*0.22)),cloud=texture2D(uAtlas,p*0.38+vec2(seed,seed*1.7)-vec2(0.0,age*0.10));
     vec4 result=vec4(0.0);
     if(kind<0.5){
-      // The kick-off: a horseshoe torn open ahead, clods drawn out behind it.
-      float at0=0.26+0.62*ease,open=1.0-smoothstep(0.80,1.75,abs(turn)+(cloud.g-0.5)*1.1);
-      float back=1.0-smoothstep(0.0,mix(0.34,0.16,age),at0-r),front=1.0-smoothstep(0.0,0.055,r-at0);
-      float band=back*front*step(r,at0+0.06)*open;
-      float torn=smoothstep(0.24+age*0.62,0.31+age*0.62,band*(0.50+0.62*brush.r)+0.10*cloud.a*band);
-      float rays=pow(max(0.0,texture2D(uAtlas,vec2(turn*1.9+seed,0.62+r*0.10)).r-0.38)*1.7,1.5)*open*smoothstep(at0*0.40,at0*0.95,r)*(1.0-smoothstep(at0*0.95,at0,r));
-      float lip=(1.0-smoothstep(0.012,0.026,abs(r-at0+(cloud.g-0.5)*0.07)))*open*(1.0-age)*smoothstep(0.40,0.50,brush.r+0.25-age*0.3);
-      float fade=1.0-smoothstep(0.50,1.0,age),a=clamp(torn*0.78+rays*0.45,0.0,0.86)*fade;
-      vec3 col=mix(INK,tint,0.35+0.55*cloud.a);
-      result=vec4(col*a+vec3(0.80,0.74,0.62)*lip*0.55*fade,clamp(a+lip*0.42*fade,0.0,0.92));
+      // The kick-off from above: dust shoved out to both sides and behind (hardly any ahead), four gouges where the hooves dug in.
+      float behind=smoothstep(-0.55,0.75,-p.y/max(0.001,r)),spread=(0.22+0.70*ease)*mix(0.42,1.0,behind);
+      float edge=r+(cloud.g-0.5)*0.46+(cloud.a-0.5)*0.22;
+      float body=1.0-smoothstep(spread-0.035,spread+0.035,edge),gone=age*1.25-0.42;
+      body*=smoothstep(gone-0.06,gone+0.06,cloud.a*0.75+(1.0-r)*0.30);
+      float crest=smoothstep(spread*0.50,spread*0.50+0.05,edge+(cloud.a-0.5)*0.30);
+      float a=body*mix(0.46,0.74,crest)*(1.0-smoothstep(0.62,1.0,age));
+      result=vec4(mix(tint*0.52,tint,crest)*a,a);
+      vec2 g=vec2(abs(p.x)-0.105,p.y+0.10+0.13*sign(p.x));g.y=abs(g.y)-0.20;
+      vec4 scrape=texture2D(uAtlas,vec2(p.x*2.6+seed,p.y*0.55+seed));
+      float cut=1.0-smoothstep(0.80,1.0,abs(g.x)/0.052+pow(abs(g.y)/0.17,2.0)*0.75+(0.5-scrape.r)*0.9);
+      float dug=cut*(1.0-smoothstep(0.55,1.0,age))*0.88;
+      result=mix(result,vec4(INK*dug,dug),dug);
     }else if(kind<1.5){
-      // Earth and turf kicked up from under the hooves: a fan of torn strokes that leaps and falls back.
-      vec2 q=vec2(p.x,p.y+0.86);
-      float reach=length(q),fan=atan(q.x,max(0.001,q.y)),leap=0.80+0.95*(1.0-pow(1.0-min(1.0,age*1.5),2.0))-0.25*age*age;
-      float cell=fan*3.6+seed*9.0,id=floor(cell),h=fract(sin(id*17.3+seed*51.0)*915.7),mid=abs(fract(cell)-0.5)*2.0;
-      float top=leap*(0.45+0.65*h),along=reach/max(0.05,top),foot=top*0.55*age*age*1.4;
-      float body=(1.0-smoothstep(0.72,0.80,mid+along*along*0.70+(0.5-brush.r)*0.7))*step(foot,reach)*step(along,1.0)*step(abs(fan),1.25);
-      float a=body*(1.0-smoothstep(0.55,1.0,age))*0.92;
-      result=vec4(mix(INK,tint,step(0.34,h+cloud.a*0.20)*0.90)*a,a);
+      // The same kick from the side: heavy clods thrown low to both sides over a broad bank of dust. Metres from the ground under the card.
+      vec2 m=vec2(p.x*2.30,(p.y+0.92)*0.80);
+      float wide=0.55+1.55*ease,along=m.x/wide,rise=(0.30+0.62*ease)*max(0.0,1.0-along*along)*(0.55+0.45*smoothstep(0.05,0.45,abs(along)));
+      vec4 puff=texture2D(uAtlas,vec2(m.x*0.34-m.x/(abs(m.x)+0.20)*ease*0.20+seed,m.y*0.50-age*0.10+seed*1.7));
+      float top=rise*(0.62+1.20*puff.a)+(puff.g-0.5)*0.12-0.06,inside=smoothstep(0.0,0.10+0.16*puff.g,m.y)*(1.0-smoothstep(top-0.035,top+0.035,m.y)),gone=age*1.30-0.45;
+      inside*=smoothstep(gone-0.06,gone+0.06,puff.a*0.70+(1.0-m.y)*0.30);
+      float lit=smoothstep(top*0.52,top*0.52+0.05,m.y+(puff.g-0.5)*0.22),a=inside*mix(0.62,0.72,lit)*(1.0-smoothstep(0.58,1.0,age));
+      result=vec4(mix(tint*0.60,tint*1.06,lit)*a,a);
+      float t=age*0.62,late=1.0-smoothstep(0.72,1.0,age);
+      for(int i=0;i<11;i++){
+        float n=float(i),side=mod(n,2.0)*2.0-1.0,h=fract(sin(n*17.3+seed*51.0)*915.7),k=fract(h*57.31),e=fract(k*83.17);
+        float size=0.070+0.105*k*k,up=1.7+2.1*h,out0=side*(0.7+2.7*e)*(1.15-k*0.45),land=2.0*up/9.8,f=min(t,land);
+        vec2 q=m-vec2(side*(0.08+0.22*k)+out0*f+out0*0.12*min(0.12,t-f),size*0.6+up*f-4.9*f*f);
+        float bend=atan(q.y,q.x)+h*6.28+f*(4.0+5.0*e)*side,d=length(q)/size*(1.0+0.11*sin(bend*3.0)+0.07*sin(bend*5.0+k*6.0));
+        if(d<1.0){float face=step(0.10,q.y/size+0.35*sin(bend*3.0+1.0));vec3 lump=mix(tint*0.42,tint*0.86,face);lump=mix(lump,INK,step(0.82,d));result=mix(result,vec4(lump*late,late),late);}
+      }
     }else if(kind<2.5){
       // The ram: a broad cut across, splinters all round it and a torn blot behind.
       float edge=r+(cloud.g-0.5)*1.15+(brush.r-0.5)*0.45,grow=0.30+0.28*ease;
@@ -87,8 +98,9 @@ function cardGeometry(){
 
 // Kinds: number in the shader, size (m), seconds, colour, placement.
 export const PULSE_KINDS=Object.freeze({
-  launchRing:{look:0,size:2.7,seconds:.55,tint:[.56,.47,.35],ground:true},
-  launchFlash:{look:1,size:1.25,seconds:.46,tint:[.50,.41,.30],ground:false},
+  launchRing:{look:0,size:2.5,seconds:.80,tint:[.55,.46,.34],ground:true},
+  // Stands on the ground, turned to the eye: 4.6 m wide, 1.6 m high (the numbers the shader counts in).
+  launchFlash:{look:1,size:2.30,high:.80,seconds:.80,tint:[.55,.46,.34],ground:false},
   impact:{look:2,size:1.35,seconds:.34,tint:[.42,.58,.88],ground:false},
   dust:{look:3,size:2.1,seconds:.75,tint:[.60,.50,.38],ground:true},
 });
@@ -135,9 +147,11 @@ export function createRidingChargeFx({scene,camera=()=>scene?.activeCamera,root=
     slot??=pulses[cursor];
     cursor=(pulses.indexOf(slot)+1)%PULSE_CAPACITY;
     const {mesh,material}=slot;
-    mesh.position.set(x,y,z);
-    mesh.scaling.setAll(spec.size*(reduced&&!spec.ground?.7:1));
+    const scale=spec.size*(reduced&&!spec.ground?.7:1);
+    mesh.scaling.set(scale,spec.high?scale*spec.high/spec.size:scale,scale);
+    mesh.position.set(x,spec.high?y+mesh.scaling.y*.92:y,z);
     if(spec.ground){mesh.billboardMode=Mesh.BILLBOARDMODE_NONE;mesh.rotation.set(Math.PI/2,Math.atan2(goX,goZ),0);slot.way.set(0,1);}
+    else if(spec.high){mesh.billboardMode=Mesh.BILLBOARDMODE_Y;mesh.rotation.set(0,0,0);slot.way.set(0,1);}
     else{mesh.billboardMode=Mesh.BILLBOARDMODE_ALL;mesh.rotation.set(0,0,0);screenWay(slot.way);}
     if(!slot.busy)busy++;
     slot.time=0;slot.seconds=spec.seconds;slot.busy=true;
@@ -178,8 +192,8 @@ export function createRidingChargeFx({scene,camera=()=>scene?.activeCamera,root=
     launch(x,y,z,fx,fz){
       launched++;if(Number.isFinite(fx)&&Number.isFinite(fz)){goX=fx;goZ=fz;}
       spawn('launchRing',x,y+.06,z);
-      // Behind her, from the ground up; its foot stays level whichever way the horse goes.
-      const kicked=spawn('launchFlash',x-fx*1.0,y+.98,z-fz*1.0);if(kicked){kicked.way.set(0,1);kicked.material.setVector2('way',kicked.way);}
+      // Behind her, on the ground.
+      spawn('launchFlash',x-fx*.9,y,z-fz*.9);
       kicks.launch=0;
     },
     impact(x,y,z){
