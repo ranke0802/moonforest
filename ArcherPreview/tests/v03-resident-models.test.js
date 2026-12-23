@@ -53,17 +53,19 @@ test('r3 of the cast: legs on their own bones, heads as r2 left them, clips, bon
    const row=json(variant.runtime.manifest.replace('assets/','')).assets[variant.assetId];
    assert.equal(row.model.replace('./','assets/'),variant.runtime.model);
    assert.deepEqual([...row.resources].sort(),[...out.images,...out.buffers].map(r=>'./content/'+r.uri).sort(),'the manifest names what the model asks for');
-   assert.deepEqual(out.nodes,before.nodes);assert.deepEqual(out.skins[0].joints,before.skins[0].joints);assert.deepEqual(values(out,out.skins[0].inverseBindMatrices),values(before,before.skins[0].inverseBindMatrices));assert.deepEqual(clips(out),clips(before));
+   // The herbalist's neck is shorter (the test below): her Head joint and what it carries moved; all else is as it was.
+   const neck=role==='herbalist',still=nodes=>nodes.map(n=>neck&&n.name==='mixamorig:Head'?{...n,translation:null}:n);
+   assert.deepEqual(still(out.nodes),still(before.nodes));assert.deepEqual(out.skins[0].joints,before.skins[0].joints);if(!neck)assert.deepEqual(values(out,out.skins[0].inverseBindMatrices),values(before,before.skins[0].inverseBindMatrices));assert.deepEqual(clips(out),clips(before));
    const face=['merchant','farmer','moonforest-resident2-blacksmith'].includes(role);
    assert.equal(out.meshes[0].primitives.length,face?2:1,role+': a face of its own only where the user chose the new one');
    // The innkeeper's body picture lost the skin-coloured specks on her locks; everybody else keeps the file that was there.
    if(role!=='farmer')assert.deepEqual(out.images[0],before.images[0]);assert.equal(out.images.length,face?2:1);
    const sort=(p,q)=>p.x-q.x||p.y-q.y||p.z-q.z,A=joined(before),B=joined(out);assert.equal(A.length,B.length,'no triangle more or less');
-   if(!face)A.forEach((p,i)=>assert.ok(p.x===B[i].x&&p.y===B[i].y&&p.z===B[i].z,role+' keeps its shape'));
+   if(!face)A.forEach((p,i)=>assert.ok(neck&&p.y>1.40||p.x===B[i].x&&p.y===B[i].y&&p.z===B[i].z,role+' keeps its shape'));
    // Heads and arms: held as r2 held them.
-   const upper=list=>list.filter(p=>p.y>1.1&&p.y<1.45).sort(sort);const U=upper(A),V=upper(B);assert.equal(U.length,V.length);
+   const upper=list=>list.filter(p=>p.y>1.1&&p.y<(neck?1.4:1.45)).sort(sort);const U=upper(A),V=upper(B);assert.equal(U.length,V.length);
    U.forEach((p,i)=>{if(i%7)return;for(const bone of [/^Head$/,/Arm$/,/^Spine/])assert.ok(Math.abs(p.on(bone)-V[i].on(bone))<1e-5,role+' '+bone);});
-   const chin=list=>{const h=list.filter(p=>p.y>1.56);return h.reduce((s,p)=>s+p.on(/^Head$/),0)/h.length;};assert.ok(Math.abs(chin(A)-chin(B))<.002,'the head is held as before');
+   const chin=list=>{const h=list.filter((p,i)=>neck?A[i].y>1.6:p.y>1.56);return h.reduce((s,p)=>s+p.on(/^Head$/),0)/h.length;};assert.ok(Math.abs(chin(A)-chin(B))<.002,'the head is held as before');
    // The shins: under the knee and over the boot (.52 and .16 m of 1.85).
    if(role!=='moonforest-resident2-blacksmith'){
     const skirt=['herbalist','elder-woman','farmer'].includes(role),shin=(list,bone)=>{const s=list.filter(p=>p.y>.2&&p.y<.3&&Math.abs(p.x)<.3&&(!skirt||Math.hypot(Math.abs(p.x)-.12,p.z-.03)<.085));return s.reduce((n,p)=>n+p.on(bone),0)/s.length;};
@@ -81,6 +83,19 @@ test('r3 of the cast: legs on their own bones, heads as r2 left them, clips, bon
   }
   assert.equal(seen,6);
  }finally{scene.dispose();engine.dispose();}
+});
+
+// 2026-12-24, user: "제나 목 진짜 너무 길어 너무 무서워". The neck is shorter in the model, so that no pose can bring the long one back.
+test('the herbalist: her head 6.3 cm lower on her neck, whole, and no clip that could move it back',()=>{
+ const id='moonforest-tripo-herbalist',before=modelFile(R2[id].model.replace('./','assets/')),out=modelFile(withResidentFaceRig(CAST_ENTRIES.find(e=>e.assetId===id)).runtime.model),head=m=>m.nodes.find(n=>n.name==='mixamorig:Head').translation;
+ assert.ok(Math.abs(Math.hypot(...head(before))-Math.hypot(...head(out))-.063)<1e-4);
+ const A=joined(before),B=joined(out),way=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),on=A.map((p,i)=>i).filter(i=>A[i].on(/^Head|headfront/)>.9999&&A[i].y>1.62);assert.ok(on.length>2500);
+ for(const i of on)assert.ok(Math.abs(way(A[i],B[i])-.063)<2e-4,'face and hair come down as one piece');
+ // A joint that a clip moves would win over the model: these only turn it.
+ for(const a of out.animations)for(const c of a.channels)if(/Neck$|Head$/.test(out.nodes[c.target.node].name))assert.equal(c.target.path,'rotation',a.name);
+ // Standing as bound, every joint's bind matrix undoes its own place: nothing is pulled out of shape by the move.
+ const joints=out.skins[0].joints,parent=new Map(out.nodes.flatMap((n,i)=>(n.children??[]).map(c=>[c,i]))),inv=values(out,out.skins[0].inverseBindMatrices),was=values(before,before.skins[0].inverseBindMatrices);
+ joints.forEach((j,k)=>{let under=false;for(let n=j;n!==undefined;n=parent.get(n))if(out.nodes[n].name==='mixamorig:Head')under=true;const d=Math.hypot(inv[k*16+12]-was[k*16+12],inv[k*16+13]-was[k*16+13],inv[k*16+14]-was[k*16+14]);assert.ok(Math.abs(d*Math.hypot(...[0,1,2].map(q=>was[k*16+q]))**-1-(under?.063:0))<2e-3,out.nodes[j].name+' '+d);});
 });
 
 test('the seated instructor has two native clips, five joints, a face of his own, a shared body picture and a walkable conversation position',async()=>{
