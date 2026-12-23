@@ -6,6 +6,7 @@ import {playerHurtBonus} from '../player-dimensions.js';
 import {hitMarkMaterial} from './hit-marks.js';
 import {tellState,unseen} from './attack-tells.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
+import {classifyGpuTier,readRendererInfo} from '../renderer-diagnostics.js';
 
 // Where and when a foe's blow lands, told by the ground itself (2026-12-07; painted anew 2026-12-23, user: "이상한 소리와 함께
 // 허접한 이펙트", "애들 장난감 같지 않음?" of the flat orange fans and rings).
@@ -86,8 +87,10 @@ const vertex = `
  varying vec2 vUV;
  varying vec4 vTeleA;
  varying vec4 vTeleB;
+ varying vec2 vEdge;
  void main(){
   vWorld = position;
+  vEdge = vec2(sin(teleA.w), cos(teleA.w));
   vUV = localUV;
   vTeleA = teleA;
   vTeleB = teleB;
@@ -160,6 +163,47 @@ const fragment = `
   float glow=up(0.10,0.38,heat);a=max(a,glow*0.94);
   vec3 col=mix(mix(vec3(0.050,0.036,0.032),vec3(0.30,0.22,0.16),thrown*0.55)*a,ember*a,glow)+mid*near*(1.-glow)*(1.+0.9*struck);
   gl_FragColor=vec4(col*there,clamp(a,0.,0.96)*there);
+ }`;
+
+// The same warning for a machine that paints without a graphics chip (and the weakest chips): the same shape, hem, front and
+// times, with one reading of the grain, no angle asked for, straight ramps, and fewer cracks under a slam.
+const plainFragment = `
+ precision highp float;
+ uniform sampler2D uAtlas;
+ varying vec3 vWorld;
+ varying vec2 vUV;
+ varying vec4 vTeleA;
+ varying vec4 vTeleB;
+ varying vec2 vEdge;
+ ${CAVE_FOG_GLSL}
+ void main(){
+  float shape=vTeleA.x,metres=vTeleB.x,hem,go,span=metres,beside=0.;
+  if(shape>1.5){
+   span=vTeleA.w*2.*metres;go=vUV.y;hem=min((1.-abs(vUV.x))*metres,min(1.-go,go+0.03)*span);
+  }else{
+   go=length(vUV);hem=1.-go;
+   if(shape>0.5)hem=min(hem,vUV.y*vEdge.x-abs(vUV.x)*vEdge.y);
+   hem*=metres;
+  }
+  if(hem<=0.015||vTeleA.z<=0.004||caveFogHidesInk(vWorld))discard;
+  vec4 grain=texture2D(uAtlas,vWorld.xz*0.34+vTeleB.y*0.37);
+  float n=grain.g-0.5,torn=hem-0.015-0.16*max(0.,n);
+  if(torn<=0.)discard;
+  float prog=vTeleA.y,ahead=(go-min(1.,prog))*span+n*0.36,near=abs(ahead),lock=clamp(prog*5.9-4.7,0.,1.),burnt=step(ahead,0.),wide;
+  // Furrows: evenly over the width of a run, fanned out over a blow. A slam: four crooked cracks through its middle.
+  if(shape<0.5){vec2 q=vUV*metres+vec2(n,grain.r-0.5)*0.42*go;beside=min(min(abs(q.x*0.97-q.y*0.24),abs(q.x*0.42+q.y*0.91)),min(abs(q.x*0.80+q.y*0.60),abs(q.x*0.50-q.y*0.87)));wide=(0.030+0.050*grain.r)*(1.-0.75*go);}
+  else{
+   float many=vTeleB.z,half0=shape>1.5?metres:metres*vUV.y*vEdge.x/vEdge.y,at=vUV.x*metres/half0*0.5*many+0.5*many;
+   beside=abs((fract(at)-0.5)*2.*half0/many+n*0.30);
+   wide=(many<3.5?0.070:0.050)*(0.55+0.9*grain.r)*min(1.,min(go*5.-0.5,2.5-go*2.6));
+  }
+  float cut=step(beside,wide),struck=step(1.0001,prog);
+  float line=step(near+0.07*(1.-grain.r),0.075)*step(0.04,prog)*(1.-struck)*0.95,rim=step(torn,0.045)*step(0.30-0.30*lock,grain.r*0.5+grain.a*0.45)*(0.42+0.58*lock);
+  float heat=max(max(cut*burnt*(0.52+0.48*lock),line),rim),a=max((0.13+0.25*burnt+0.42*max(0.,1.-torn*3.))*(0.68+0.52*grain.a),cut*0.88);
+  bool witch=vTeleB.w>1.5;vec3 mid=witch?vec3(0.62,0.15,0.58):vec3(0.93,0.23,0.045);
+  float lit=step(0.10,heat);a=max(a,lit*0.94);
+  vec3 col=mix(vec3(0.050,0.036,0.032),mix(mid*(0.25+heat),witch?vec3(1.,0.74,0.93):vec3(1.,0.76,0.36),clamp(heat*3.3-2.3,0.,0.78)),lit)*a+mid*max(0.,0.11-near*0.37);
+  gl_FragColor=vec4(col,a)*(min(1.,torn*28.)*vTeleA.z);
  }`;
 
 function buildGeometry() {
@@ -564,7 +608,10 @@ function furrowsOf(foe, zone) {
   return foe?.v02ContactParts || foe?.regularWolfId || CLAWED.has(foe?.kind) ? 5 : 3;
 }
 
-export function createAttackTelegraph({scene, encounters = () => null, ground = () => null, now = () => performance.now()} = {}) {
+// plain: the cheap painting; without a word, by the machine (renderer-diagnostics.js: software and the weakest chips).
+export const plainGround = engine => /^(software|integrated-low)$/.test(classifyGpuTier(readRendererInfo(engine), engine?.getCaps?.()));
+
+export function createAttackTelegraph({scene, encounters = () => null, ground = () => null, now = () => performance.now(), plain = plainGround(scene.getEngine())} = {}) {
   const mesh = new Mesh('v03-attack-telegraph', scene);
   buildGeometry().applyToMesh(mesh, true);
 
@@ -583,7 +630,7 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
     scene,
     'v03-attack-telegraph',
     vertex,
-    fragment,
+    plain ? plainFragment : fragment,
     ['position', 'localUV', 'teleA', 'teleB'],
     ['uTime'],
     ['uAtlas'],
@@ -824,6 +871,7 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
   return {
     scene,
     mesh,
+    plain,
     preparation,
     get live() { return liveCount; },
     get ready() { return ready; },
