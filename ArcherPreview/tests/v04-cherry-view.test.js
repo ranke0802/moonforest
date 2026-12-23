@@ -52,3 +52,10 @@ test('the fallen petals go with the last tree that is drawn, and come back with 
  camera.alpha=Math.PI/2;scene.render();cherries.update(1);assert.equal(cherries.drawn('a'),false);assert.equal(fallen.isEnabled(false),false);
  camera.alpha=-Math.PI/2;scene.render();cherries.update(1);assert.equal(fallen.isEnabled(false),true);cherries.dispose();engine.dispose();
 });
+test('the far trees are drawn from their own places, not from those of the crown that is seen through',async()=>{
+ const {engine,scene,cherries}=await road();scene.render();cherries.update(1);
+ const far=scene.getMeshByName('cherry-far'),ghost=scene.getMeshByName('v04-cherry-ghost');
+ assert.equal(cherries.inspect().far,1);assert.notEqual(far.geometry,ghost.geometry,'thin instances keep their matrices in the geometry');
+ assert.equal(far.getVertexBuffer('world0').getWrapperBuffer?.()??far.getVertexBuffer('world0')._buffer,far._thinInstanceDataStorage.matrixBuffer);
+ cherries.dispose();engine.dispose();
+});

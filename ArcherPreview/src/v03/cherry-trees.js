@@ -43,7 +43,10 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   if(season==='green'&&swatch?.material)near.material=far.material=swatch.material;swatch?.setEnabled(false);
   for(const [mesh,key] of [[near,'near'],[far,'far']]){mesh.parent=null;mesh.position.setAll(0);mesh.rotationQuaternion=Quaternion.Identity();mesh.scaling.setAll(1);mesh.isPickable=false;mesh.receiveShadows=false;mesh.alwaysSelectAsActiveMesh=true;mesh.doNotSyncBoundingInfo=true;mesh.thinInstanceSetBuffer('matrix',buffers[key],16,false);}
   // A crown between the camera and whom it follows is seen through (one more draw, only while it happens).
-  ghost=far.clone('v04-cherry-ghost',null);ghost.material=far.material.clone('v04-cherry-ghost');model.own(ghost.material);ghost.material.alpha=.99;ghost.material.needDepthPrePass=true;ghost.thinInstanceSetBuffer('matrix',buffers.ghost,16,false);ghost.thinInstanceCount=0;ghost.setEnabled(false);ghost.alwaysSelectAsActiveMesh=true;
+  ghost=far.clone('v04-cherry-ghost',null);
+  // A clone shares its source's geometry, and the matrices of thin instances live in the geometry: with the ghost's (empty) ones
+  // put there, no far tree was drawn at all (2026-12-23: only the trees within 30 m stood along the road).
+  ghost.makeGeometryUnique();ghost.material=far.material.clone('v04-cherry-ghost');model.own(ghost.material);ghost.material.alpha=.99;ghost.material.needDepthPrePass=true;ghost.thinInstanceSetBuffer('matrix',buffers.ghost,16,false);ghost.thinInstanceCount=0;ghost.setEnabled(false);ghost.alwaysSelectAsActiveMesh=true;
   sort(true);await prepareModelShaders(model,{preparation:createBossPreparation({label:'cherry',scene,isCurrent:()=>!disposed&&!scene.isDisposed}),includeInstanceVariants:false}).catch(error=>{if(error?.name!=='AbortError')throw error;});
   if(disposed)return;
   for(const mesh of [near,far])try{world.shadows?.addShadowCaster?.(mesh,false);casters.push(mesh);}catch{/* no shadows on this device */}

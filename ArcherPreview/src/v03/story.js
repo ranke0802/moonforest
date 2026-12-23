@@ -2454,7 +2454,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const cut=id===ELENA_FIGHT.map&&!log.isDone(ELENA_FIGHT.quest)?elenaFight.prepare(id):null,castReady=castMap===id?castSettled:null;
    // The quest marks read this map's variant behind the same cover (2026-12-01: built in play, 48 ms).
    let marks=null;try{if(createMarkers&&api.world?.scene){markers??=createMarkers(api.world.scene);marks=markers.warm?.()??null;}}catch{/* built on first use instead */}
-   const parts=[castReady,portraits,cut,marks].filter(Boolean);
+   // A step told on a wagon: the wagon, its horse and its driver come behind the same cover (the first line waited for them in the dark).
+   const prop=openingWagon(),wagon=prop?.quests?.includes(log.quest()?.id)&&prop.map===id&&(wagonModel||wagonHorse)?carriage.settled():null;
+   const parts=[castReady,portraits,cut,marks,wagon].filter(Boolean);
    return parts.length>1?Promise.all(parts).then(([settled])=>settled):parts[0]??null;
   },
   inspectDialogueOpen:()=>dialogue.inspectOpen(),
