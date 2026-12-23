@@ -144,7 +144,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
  const load=loadRuntime??(async world=>{
   const [{createNpcWorld},{ASSET_CATALOG}]=await Promise.all([import('../npc-world.js'),import('../asset-catalog.js')]);
   const own=new Set(CAST_ENTRIES.map(entry=>entry.assetId));
-  const catalog={...ASSET_CATALOG,entries:[...ASSET_CATALOG.entries.filter(entry=>!own.has(entry.assetId)),...CAST_ENTRIES.map(withResidentFaceRig)]};
+  const catalog={...ASSET_CATALOG,entries:[...[...ASSET_CATALOG.entries.filter(entry=>!own.has(entry.assetId)),...CAST_ENTRIES].map(withResidentFaceRig)]};
   const npc=createNpcWorld({world,catalog,getCatalog:()=>catalog,hydrate:async()=>[],storage:null,onError:error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] cast model',error);}});
   npc.setPaused(true);// this module samples the clips itself
   return npc;
