@@ -60,7 +60,7 @@ export default {
   'settings.guideLight':'Ánh sáng dẫn đường','settings.guideLightAlways':'Luôn hiện','settings.guideLightBrief':'Chỉ khi cần','settings.guideLightOff':'Tắt','settings.guideLightNote':'Chỉ khi cần: ánh sáng dẫn đường một lúc khi bạn đến nơi mới, khi mục tiêu thay đổi và khi bạn đứng yên một thời gian. Không xuất hiện trong lúc chiến đấu hay cảnh truyện.',
   'toast.failed':'Không thể tiếp tục. Vui lòng thử lại.','toast.newBuild':'Đã có phiên bản mới. Đang tải lại để chơi tiếp…','toast.noStorage':'Không dùng được bộ nhớ trình duyệt nên không mở được dữ liệu.','toast.wipeFailed':'Không xóa được dữ liệu.','toast.preparing':'Thế giới đang được chuẩn bị. Vui lòng chờ một chút.','toast.domainBarrier':'Kết giới ma lực chặn lối, không thể đi ra ngoài.',
   'meta.dream':'Giấc mơ',
-  'party.name.elena':'Elena','party.name.joachim':'Joachim','party.swap':'Đổi người','party.heal':'Ánh sáng chữa lành · giữ: phước lành sinh lực','place.warrior-v3':'Làng Mondheim','place.warrior-plains':'Đại Bình Nguyên Windmourn','place.warrior-v4':'Rừng Ma Vật','place.warrior-v5':'Hang Phù Thủy',
+  'party.name.elena':'Elena','party.name.joachim':'Joachim','party.swap':'Đổi người','party.blessed':'Hồi thể lực nhanh gấp đôi','party.heal':'Ánh sáng chữa lành · giữ: phước lành sinh lực','place.warrior-v3':'Làng Mondheim','place.warrior-plains':'Đại Bình Nguyên Windmourn','place.warrior-v4':'Rừng Ma Vật','place.warrior-v5':'Hang Phù Thủy',
   'dialogue.next':'Tiếp','dialogue.close':'Đóng',
   'opening.skip':'Bỏ qua',
   'opening.tapLead':'…Giấc mơ ấy lại đến.',

@@ -60,7 +60,7 @@ export default {
   'settings.guideLight':'導きの光','settings.guideLightAlways':'常に表示','settings.guideLightBrief':'必要なときだけ','settings.guideLightOff':'オフ','settings.guideLightNote':'必要なときだけ：地域に着いたとき、目標が変わったとき、しばらく立ち止まったときに少しの間だけ先導します。戦闘中と物語の場面では現れません。',
   'toast.failed':'進められませんでした。もう一度お試しください。','toast.newBuild':'新しいバージョンが公開されました。続きから読み込み直します。','toast.noStorage':'ストレージが使えないため、記録を開けません。','toast.wipeFailed':'記録を消せませんでした。','toast.preparing':'世界を準備しています。少々お待ちください。','toast.domainBarrier':'魔力障壁に阻まれて外へ出られません。',
   'meta.dream':'夢',
-  'party.name.elena':'エレナ','party.name.joachim':'ヨアヒム','party.swap':'交代する','party.heal':'癒やしの光・長押しで活力の祝福','place.warrior-v3':'モントハイム村','place.warrior-plains':'ウィンドモーン大平原','place.warrior-v4':'魔物の森','place.warrior-v5':'魔女の洞窟',
+  'party.name.elena':'エレナ','party.name.joachim':'ヨアヒム','party.swap':'交代する','party.blessed':'スタミナ回復2倍','party.heal':'癒やしの光・長押しで活力の祝福','place.warrior-v3':'モントハイム村','place.warrior-plains':'ウィンドモーン大平原','place.warrior-v4':'魔物の森','place.warrior-v5':'魔女の洞窟',
   'dialogue.next':'次へ','dialogue.close':'閉じる',
   'opening.skip':'スキップ',
   'opening.tapLead':'…また、あの夢が来る。',

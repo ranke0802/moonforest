@@ -6,7 +6,6 @@ import {applyHitFlash} from '../hit-feedback.js';
 import {boostSwordStrike} from '../equipment-stats.js';
 import {PLAYER_STRIKES} from '../player-strikes.js';
 import {SWORD_WAVE_CAPACITY,WAVE_FLIGHT,WAVE_SWINGS,swordWaveStats,waveDamage} from './sword-wave-data.js';
-import {VFX_GLSL_HUE_RAMP} from './vfx-palette.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 // The slash, thrust, follow-cut and each ordinary Judgment hit send a crescent along
@@ -21,9 +20,8 @@ import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 // foe's own brain and callbacks (damage numbers, sounds, defeat, rewards and quests), like the mounted
 // ram (riding-charge.js); the sword is not worn by them.
 //
-// Look: ONE mesh with SWORD_WAVE_CAPACITY thin instances and one additive (premultiplied, alpha 0)
-// crescent material: a bright leading edge, a moonlit trail fading behind it, a thin upright sheet for
-// thickness. The cave sight mask is always bound (hit-marks.js approach). The mesh is disabled when no
+// Look: ONE mesh with SWORD_WAVE_CAPACITY thin instances and one premultiplied crescent material: an
+// inked contour, a white cutting edge, torn brush hairs behind it, a thin upright sheet for thickness. The cave sight mask is always bound (hit-marks.js approach). The mesh is disabled when no
 // wave flies: zero draws. A low wave leaves a short glowing scar on the ground through hit-marks.js
 // (onScar / onScarTrim), and a wall burst uses its contact flash (onBurst): no second mesh for either.
 //
@@ -82,34 +80,36 @@ const waveFragment=`
  varying vec4 waveLook;
  varying vec3 waveSeed;
  ${CAVE_FOG_GLSL}
- ${VFX_GLSL_HUE_RAMP}
  void main(){
    if(caveFogHidesInk(wavePoint))discard;
-   float u=abs(waveLook.x),vRaw=waveLook.y,alpha=waveLook.w;
-   float v=vRaw*0.5+0.5; // 0 wake tail .. 1 leading razor edge
-   float horns=1.-smoothstep(0.54,1.,u);
-   float rankMix=smoothstep(2.0,5.0,waveSeed.z)*0.72;
-   vec3 coreC=vec3(1.00,0.98,0.90);
-   vec3 midC=mix(vec3(0.38,0.76,1.00),vec3(1.00,0.72,0.24),rankMix);
-   vec3 deepC=mix(vec3(0.12,0.24,0.56),vec3(0.62,0.18,0.06),rankMix);
+   // A flying cut of ink and steel (2026-12-23): it was a sheet of blue light added onto the world. A dark contour, a
+   // white edge just behind it, then brush hairs drawn out against the flight. Higher ranks carry a second edge inside,
+   // the highest two a thread of gold in it.
+   float u=abs(waveLook.x),vRaw=waveLook.y,alpha=waveLook.w,rank=waveSeed.z;
+   float v=vRaw*0.5+0.5; // 0 torn wake .. 1 cutting edge
+   float horns=1.-smoothstep(0.62,1.,u),gild=smoothstep(3.4,4.4,rank);
+   const vec3 INK=vec3(0.030,0.032,0.044);
+   vec3 steel=vec3(0.32,0.50,0.80),white=vec3(0.95,0.97,1.0);
    if(waveLook.z>=0.5){
-     // Thin upright leading-edge highlight rib (keeps edge-on angles crisp!)
-     float rib=exp(-vRaw*vRaw*5.5)*0.85*horns;
-     vec3 ribC=mix(midC,coreC,0.72);
-     gl_FragColor=vec4(ribC*rib*1.45*alpha,clamp(rib*0.52*alpha,0.,0.85));
+     // The upright rib keeps the cut readable when the eye lies in its plane.
+     float d=abs(vRaw),rib=(1.-smoothstep(0.20,0.50,d))*horns,rim=(1.-smoothstep(0.55,0.95,d))*horns;
+     float a=clamp(rim*0.72,0.,0.85)*alpha;
+     gl_FragColor=vec4(mix(INK,mix(steel,white,0.75),rib)*a,a);
      return;
    }
-   // Style A Calligraphic Dry-Brush Crescent Wave (zero neon violet electrical zig-zags!)
-   vec4 tex=texture2D(uAtlas,vec2(waveLook.x*0.75+0.5+waveSeed.x,v*1.15-waveSeed.y*2.2));
-   float leadSpine=exp(-pow((v-0.90)/0.088,2.0))*horns;
-   float cut=mix(0.12,0.92,(1.-alpha)*0.62+(1.-v)*0.62);
-   float body=smoothstep(cut,cut+0.11,(tex.r*0.78+tex.g*0.34)*horns)*smoothstep(0.,0.28,v);
-   // Higher ranks add a clean gilded calligraphic secondary crescent arc instead of neon zig-zags
-   float rankArc=waveSeed.z>=3.0?exp(-pow((v-0.54)/0.075,2.0))*horns*(0.65+0.35*tex.r)*(waveSeed.z>=4.5?0.92:0.58):0.0;
-   vec3 col=vfxHueRamp(clamp(leadSpine*0.95+body*0.45+rankArc*0.52,0.,1.),deepC,midC,coreC);
-   float pigA=clamp(body*0.56,0.,0.84);
-   vec3 rgb=(col*pigA+col*(body*0.55+leadSpine*1.72+rankArc*1.12))*alpha;
-   gl_FragColor=vec4(rgb,clamp((pigA+leadSpine*0.46+rankArc*0.26)*alpha,0.,0.92));
+   vec4 hair=texture2D(uAtlas,vec2(v*0.55-waveSeed.y*1.6,waveLook.x*0.62+0.5+waveSeed.x)),fine=texture2D(uAtlas,vec2(v*1.1-waveSeed.y*2.6,waveLook.x*1.7+waveSeed.x*3.));
+   float edge=(1.-smoothstep(0.085,0.105,abs(v-0.83)))*step(u,0.93)*smoothstep(0.02,0.14,hair.r+0.45-u*0.35-(1.-alpha)*0.5),contour=smoothstep(0.925,0.945,v)*(1.-smoothstep(0.985,1.,v))*(1.-smoothstep(0.90,1.,u));
+   float tear=mix(0.86,0.12,smoothstep(0.,0.80,v))+(1.-alpha)*0.55+u*u*0.22;
+   float body=smoothstep(tear,tear+0.07,hair.r*0.58+fine.r*0.28+hair.g*0.30)*(1.-smoothstep(0.90,0.94,v));
+   float inner=rank>=3.?(1.-smoothstep(0.030,0.042,abs(v-0.56)))*step(u,0.86)*smoothstep(0.35,0.42,hair.r+0.25*fine.g):0.;
+   float sheen=step(0.40,v)*step(v,0.76)*smoothstep(0.52,0.58,fine.r)*0.55;
+   float inkA=clamp(body*0.86+contour*0.86,0.,0.90);
+   vec3 line=mix(white,vec3(1.0,0.80,0.42),gild);
+   vec3 col=mix(INK,steel,sheen);
+   float bright=clamp(edge+inner*0.80,0.,1.);
+   col=mix(col,edge>inner?white:line,bright);
+   float a=clamp(max(inkA,bright*0.95),0.,0.94)*alpha;
+   gl_FragColor=vec4(col*a,a);
  }`;
 
 const CAVE_UNIFORMS=['caveFogRect','caveFogActive','caveFogOrigin'];

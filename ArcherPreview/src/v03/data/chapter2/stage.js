@@ -34,7 +34,7 @@ export const STAGE_SETS=Object.freeze({
  council:Object.freeze({at:{x:.4,z:49.4},yaw:deg(180),side:1,people:{j:[.85,-.55,-14],e:[-.85,-.10,24],c:[.1,1.25,180],h:[2.45,.35,-118]},look:{e:'c',j:'c',c:'j',h:'j'},cams:{j:{eye:[.60,.80,1.62],aim:[.88,-.55,1.50]},wide:{eye:[-1.1,-4.3,2.35],aim:[.35,.2,.95],drift:.02}}}),
  backs:Object.freeze({at:{x:-.4,z:51.6},yaw:deg(0),out:deg(0),side:1,people:{j:[.35,.9,0],h:[-.75,-.6,15]},look:{j:'h',h:'out'}}),
  // The shaman's camp in the rain: Halian over the jars, the two of them behind him.
- camp:Object.freeze({at:{x:3.0,z:3.7},yaw:deg(35),out:deg(35),side:-1,people:{h:[.1,1.15,15],j:[-.62,-.35,12],e:[.45,-.55,-6]},look:{e:'h',j:'h',h:'down'},reach:1.1}),
+ camp:Object.freeze({at:{x:3.0,z:3.7},yaw:deg(35),out:deg(35),side:-1,people:{h:[.95,.85,-20],j:[-.62,-.35,12],e:[.15,-.62,10]},look:{e:'h',j:'h',h:'down'},reach:1.1}),
  // The last evening: outside the gate, the road down to the plains.
  road:Object.freeze({at:{x:0,z:57.6},yaw:deg(0),out:deg(0),side:1,people:{e:[.36,0,0],j:[-.36,0,0]},look:{e:'out',j:'out'},cams:{e:{eye:[-.30,1.42,1.52],aim:[.34,0,1.40],drift:.02},j:{eye:[.34,1.46,1.62],aim:[-.34,0,1.56],drift:.02},palms:{eye:[.05,1.05,.96],aim:[.02,-1,.70],drift:.03}}}),
  dart:Object.freeze({at:{x:0,z:57.2},yaw:deg(0),out:deg(0),side:1,people:{j:[0,1.4,0],h:[.9,-3.6,-10]},look:{j:'h',h:'j'}}),
@@ -42,7 +42,8 @@ export const STAGE_SETS=Object.freeze({
  fallen:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,people:{j:[0,.5,90],e:[-.12,-.16,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[-.35,2.05,.92],aim:[-.06,.05,.46],drift:.03},high:{eye:[0,-.7,3.4],aim:[0,.2,.1],drift:.03}}}),
  // He lies where he fell (fallen), between the reader and the two of them.
  rage:Object.freeze({at:{x:1.4,z:56.6},yaw:deg(180),side:1,people:{e:[-1.0,-.4,70],h:[1.0,.2,-80],j:[.8,-3.1,-90]},pose:{j:'lying'},look:{e:'h',h:'e'},clear:11,cams:{e:{eye:[.26,-.80,1.47],aim:[-1.0,-.4,1.30]},wide:{eye:[-1.1,-6.0,1.15],aim:[.05,-.6,.62],drift:.02}}}),
- woods:Object.freeze({at:{x:2.2,z:5.4},yaw:deg(30),side:1,people:{e:[0,0,0]},pose:{e:'lyingWake'},low:.5}),
+ // Seen from right above, her face the right way up and over the words, her length away into the leaves.
+ woods:Object.freeze({at:{x:2.2,z:5.4},yaw:deg(30),side:1,people:{e:[0,0,152]},pose:{e:'lyingWake'},cams:{high:{eye:[.10,-1.05,4.3],aim:[.10,-.42,0],drift:.02},high2:{eye:[-.10,-.32,1.95],aim:[-.10,.06,.1],drift:.02}}}),
  // The heart of the cave: the way in is ahead, the stone bed behind her.
  altar:Object.freeze({at:{x:29,z:-26},yaw:deg(0),side:-1,people:{e:[0,-1.4,0],r:[0,2.6,180]},look:{e:'r'},reach:1.25,cams:{stance:{eye:[-1.15,-.75,.62],aim:[.12,2.5,.92],drift:.03}}}),
  // She falls reaching for the altar, where he lies (the slab of cave-15-resurrection-altar is 2.12 m above the floor).

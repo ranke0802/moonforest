@@ -148,7 +148,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{if(next===2)save.journey.setItem(elenaPhaseKey,'2');else save.journey.removeItem(elenaPhaseKey);}catch{/* kept in memory */}
  }
  // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
- const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,onLine:(index,said)=>{elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
+ const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,onLine:(index,said)=>{gather?.line(index);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
  // Warm the art cache through dialogue.warm() so decodedArts stays populated before the first line.
  void dialogue.warm?.([portraitFor('나'),...(content.NPCS??[]).map(npc=>portraitFor(npc.name))]);
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
@@ -1373,7 +1373,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  // The wagon falls to its left, away from the road side where the driver and
  // the warrior end up; the wolf comes from the right.
  const WAGON_FALL=-1,WOLF_SIDE=1;
- const scene={active:false,pending:false,time:0,beat:0,shot:-1,driver:null,wolf:null,points:null,rolled:false,rollWindow:false,radius:0,beta:0,focus:{x:0,y:0,z:0,snap:true},cameraFocus:null,hidden:null,shake:0};
+ const scene={active:false,pending:false,time:0,beat:0,shot:-1,driver:null,wolf:null,points:null,rolled:false,rollWindow:false,radius:0,beta:0,focus:{x:0,y:0,z:0,snap:true},cameraFocus:null,last:{shot:-1,alpha:0,beta:0,radius:0,x:0,y:0,z:0},hidden:null,shake:0};
  const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
  const heightAt=(x,z)=>api.world.terrain?.heightAt?.(x,z)??0;
  const alphaFrom=(from,to)=>Math.atan2(from.z-to.z,from.x-to.x);// camera on `from`'s side looking at `to`
@@ -1575,7 +1575,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   holdWolf(foe);
   // The shots need a longer arm than play allows; restored at the end.
   scene.upper=camera.upperRadiusLimit;camera.upperRadiusLimit=Math.max(camera.upperRadiusLimit??0,80);
-  Object.assign(scene,{active:true,time:0,beat:0,shot:-1,rolled:false,rollWindow:false,radius:camera.radius,beta:camera.beta,shake:0,thrown:false,placed:false,landed:false,sleeping:true,doze:1,horse:null,snore:0,ride:null,inside:null,woke:false,tensed:false,bitten:false});
+  scene.last.shot=-1;Object.assign(scene,{active:true,time:0,beat:0,shot:-1,rolled:false,rollWindow:false,radius:camera.radius,beta:camera.beta,shake:0,thrown:false,placed:false,landed:false,sleeping:true,doze:1,horse:null,snore:0,ride:null,inside:null,woke:false,tensed:false,bitten:false});
   // The warrior sleeps in the wagon bed (held off the ground by holdsPlayer).
   showPlayer(true);startSleepPose();
   api.world?.v03Remaster?.apply?.({instantWeather:true});
@@ -1782,14 +1782,16 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const seat=seatAt(W0),B=ground+BED;
    frameEye(seat.x+fx*1.1+rx*.4,B+1.08+jolt,seat.z+fz*1.1+rz*.4,seat.x,B+.78+jolt*.5,seat.z);
   }else if(shot===6){
-   // Wide from the front quarter, high enough that horse and wolf stay in the frame: the horse goes down,
-   // the driver is thrown clear ahead and the wagon goes over.
-   const mx=(P.S.x+P.H.x)/2,mz=(P.S.z+P.H.z)/2,g=heightAt(mx,mz);
-   frameEye(mx+fx*10+rx*WOLF_SIDE*8,g+6+jolt,mz+fz*10+rz*WOLF_SIDE*8,mx+fx*.6,g+.5+jolt,mz+fz*.6);
+   // From the front quarter: the horse goes down, the driver is thrown clear ahead and the wagon goes over.
+   // 2026-12-23: it was seen from 13 m off and 6 m up by a camera that stood still, the wagon a fifth of the picture high,
+   // the one moment the scene is about. Now low, near enough to loom, and closing in as it falls.
+   const mx=(P.S.x+P.H.x)/2,mz=(P.S.z+P.H.z)/2,g=heightAt(mx,mz),k=ease((now-SCENE.crash)/(SCENE.heroShot-SCENE.crash)),near=1-.15*k;
+   frameEye(mx+(fx*8.2+rx*WOLF_SIDE*5.9)*near,g+2.7-.3*k+jolt,mz+(fz*8.2+rz*WOLF_SIDE*5.9)*near,mx-fx*.2,g+1.15+jolt,mz-fz*.2);
   }else if(shot===7){
    // The warrior rolls directly out from behind the fallen wagon's open tail without exposing an upright idle pose inside the wreck.
    if(player&&!scene.placed){scene.placed=true;const p=player.position;p.x=P.emerge.x;p.z=P.emerge.z;p.y=heightAt(p.x,p.z);if(player.rotation)player.rotation.y=Math.atan2(P.guard.x-p.x,P.guard.z-p.z);}
-   {const mx=(P.emerge.x+P.guard.x)/2,mz=(P.emerge.z+P.guard.z)/2,g=heightAt(mx,mz);frameEye(P.S.x-fx*8+rx*WOLF_SIDE*6.2,g+2.3+jolt,P.S.z-fz*8+rz*WOLF_SIDE*6.2,mx,g+.9,mz);}
+   // Two thirds of the old distance, at the height of her shoulders, a little closer as she comes up.
+   {const mx=(P.emerge.x+P.guard.x)/2,mz=(P.emerge.z+P.guard.z)/2,g=heightAt(mx,mz),near=.72-.08*ease((now-SCENE.heroShot)/(SCENE.settle-SCENE.heroShot));frameEye(mx+(P.S.x-fx*8+rx*WOLF_SIDE*6.2-mx)*near,g+1.55+jolt,mz+(P.S.z-fz*8+rz*WOLF_SIDE*6.2-mz)*near,mx,g+.9,mz);}
    if(!scene.rolled&&now>=SCENE.rollAt&&player){
     scene.rolled=true;const p=player.position;p.x=P.emerge.x;p.z=P.emerge.z;p.y=heightAt(p.x,p.z);
     if(player.rotation)player.rotation.y=Math.atan2(P.guard.x-p.x,P.guard.z-p.z);
@@ -1801,10 +1803,12 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    showPlayer(true);
    const camera=api.world.camera;
    if(player){const p=player.position,k=Math.min(1,dt*6);p.x+=(P.guard.x-p.x)*k;p.z+=(P.guard.z-p.z)*k;p.y=heightAt(p.x,p.z);if(player.rotation)player.rotation.y=Math.atan2(Wf.x-p.x,Wf.z-p.z);}
-   const k=ease((now-SCENE.settle)/1.3),behind=clearAlpha(alphaFrom(P.guard,Wf),P.guard,propsOnMap(mapId));
-   scene.cameraFocus=null;
-   let turn=behind-camera.alpha;turn=Math.atan2(Math.sin(turn),Math.cos(turn));camera.alpha+=turn*Math.min(1,dt*4);
-   camera.beta+=(scene.beta-camera.beta)*Math.min(1,dt*3);camera.radius+=(scene.radius-camera.radius)*k*Math.min(1,dt*3);
+   // One move from where the last shot stood to the play's own view: it used to let go of the last shot's point at once
+   // (the picture jumped 1.7 m by a turn of 6 degrees) and then whip round behind her.
+   const from=scene.last;if(from.shot!==shot){from.shot=shot;from.alpha=camera.alpha;from.beta=camera.beta;from.radius=camera.radius;from.x=scene.focus.x;from.y=scene.focus.y;from.z=scene.focus.z;}
+   const k=ease((now-SCENE.settle)/(SCENE.end-SCENE.settle-.1)),behind=clearAlpha(alphaFrom(P.guard,Wf),P.guard,propsOnMap(mapId)),turn=Math.atan2(Math.sin(behind-from.alpha),Math.cos(behind-from.alpha));
+   camera.alpha=from.alpha+turn*k;camera.beta=from.beta+(scene.beta-from.beta)*k;camera.radius=from.radius+(scene.radius-from.radius)*k;
+   scene.focus.x=from.x+(P.guard.x-from.x)*k;scene.focus.y=from.y+(heightAt(P.guard.x,P.guard.z)+1.45-from.y)*k;scene.focus.z=from.z+(P.guard.z-from.z)*k;scene.cameraFocus=scene.focus;
   }
   if(now>=SCENE.end){sceneSkip.close(true);endScene();}
  }
@@ -2159,7 +2163,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   get sceneActive(){return scene.active;},
   // True while a new game's opening scene has not been able to start yet.
   get scenePending(){return scene.pending;},
-  get cameraFocus(){return scene.active?scene.cameraFocus:told?.stage?.cameraFocus??elenaFight.cameraFocus;},
+  get cameraFocus(){return scene.active?scene.cameraFocus:gather.cameraFocus??told?.stage?.cameraFocus??elenaFight.cameraFocus;},
   // boot.js: {stage, party, use(npc), busy} of a chapter played by two (party/chapter-stage.js); its steps' own events.
   attach(hands){told=hands;},
   chapterEvent(event){return started&&!disposed?emit(event):null;},
@@ -2171,7 +2175,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // Not in chapter two either (no M08 there): its replayed fight summons her itself (stageFight).
   elenaResidentWanted:()=>elenaFight.residentWanted(!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest)),
   resetCombatTransient(){told?.party?.revive?.();slow.left=0;restoreSlowZoom();elenaFight.resetCombat?.();},
-  get cutActive(){return elenaFight.cutActive||told?.stage?.active===true;},
+  get cutActive(){return elenaFight.cutActive||gather.shotUp||told?.stage?.active===true;},
   get endingActive(){return elenaFight.endingActive;},
   // The warrior lies in the wagon bed during the opening: main.js keeps him off the ground snap.
   get holdsPlayer(){return scene.active&&scene.sleeping===true;},
@@ -2338,7 +2342,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // Elena's turn plays as a short cut: captions and lines only, nothing else moves on.
    elenaInput.mapId=mapId;elenaInput.step=log.step();elenaInput.player=api.getPlayer?.()??null;
    elenaFight.update(dt,elenaInput);elenaInput.step=null;elenaInput.player=null;
-   cinema(elenaFight.cutActive||told?.stage?.active===true);
+   cinema(elenaFight.cutActive||gather.shotUp||told?.stage?.active===true);
    if(elenaFight.cutActive){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}

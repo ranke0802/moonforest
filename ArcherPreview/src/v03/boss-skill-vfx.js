@@ -11,7 +11,7 @@
 //   - Zero per-frame heap allocations in `update(dt)`; terrain floor height cached per particle at spawn
 //   - Full `CAVE_FOG_GLSL` integration so corridor fog hides unseen spells with 1 shader variant across all maps
 import {
-  BoundingInfo, Color3, Constants, Mesh, RawTexture, ShaderMaterial, Texture,
+  BoundingInfo, Color3, Constants, Mesh, ShaderMaterial,
   Vector3, VertexBuffer, VertexData,
 } from '@babylonjs/core';
 import { prepareModelShaders } from '../boss-shader-warmup.js';
@@ -19,6 +19,7 @@ import { CAVE_FOG_GLSL } from '../cave-fog-cover.js';
 import { bindCaveFogMaterial } from '../cave-fog-binding.js';
 import { VFX_GLSL_HUE_RAMP, VFX_PALETTE } from './vfx-palette.js';
 import { acquireVfxAtlas, releaseVfxAtlas } from './vfx-atlas.js';
+import { CIRCLE_GLSL, acquireRuneStrip, releaseRuneStrip } from './vfx-runes.js';
 
 const TAU = Math.PI * 2;
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -34,94 +35,6 @@ const RIB_SEG = 18;
 
 const LARGE_MIN = new Vector3(-1e4, -1e4, -1e4);
 const LARGE_MAX = new Vector3(1e4, 1e4, 1e4);
-
-// ============================================================================================
-// PROCEDURAL ARCANE RUNE STRIP TEXTURE (512x128 RGBA — 256 KB VRAM, cached CPU buffer)
-// ============================================================================================
-const RUNE_W = 512;
-const RUNE_H = 128;
-
-const RUNE_GLYPHS = [
-  [[0.50, 0.14, 0.50, 0.86], [0.50, 0.18, 0.80, 0.42], [0.50, 0.46, 0.78, 0.66]],
-  [[0.50, 0.14, 0.50, 0.86], [0.50, 0.24, 0.80, 0.50], [0.80, 0.50, 0.50, 0.76]],
-  [[0.26, 0.16, 0.26, 0.84], [0.26, 0.22, 0.76, 0.46], [0.26, 0.46, 0.72, 0.72]],
-  [[0.28, 0.14, 0.28, 0.86], [0.28, 0.16, 0.74, 0.36], [0.74, 0.36, 0.32, 0.54], [0.32, 0.54, 0.76, 0.84]],
-  [[0.50, 0.14, 0.50, 0.86], [0.20, 0.38, 0.50, 0.14], [0.80, 0.38, 0.50, 0.14]],
-  [[0.22, 0.20, 0.78, 0.80], [0.78, 0.20, 0.22, 0.80], [0.50, 0.14, 0.50, 0.86]],
-  [[0.50, 0.14, 0.50, 0.86], [0.50, 0.30, 0.22, 0.50], [0.50, 0.30, 0.78, 0.50], [0.22, 0.50, 0.50, 0.70], [0.78, 0.50, 0.50, 0.70]],
-  [[0.26, 0.16, 0.26, 0.84], [0.74, 0.16, 0.74, 0.84], [0.26, 0.38, 0.74, 0.64]],
-  [[0.50, 0.14, 0.50, 0.86], [0.24, 0.48, 0.76, 0.48], [0.34, 0.22, 0.66, 0.22]],
-  [[0.50, 0.14, 0.50, 0.86], [0.20, 0.38, 0.50, 0.18], [0.80, 0.38, 0.50, 0.18], [0.24, 0.64, 0.76, 0.64]],
-  [[0.28, 0.16, 0.72, 0.44], [0.72, 0.44, 0.28, 0.56], [0.28, 0.56, 0.72, 0.84]],
-  [[0.26, 0.16, 0.26, 0.84], [0.26, 0.18, 0.72, 0.40], [0.72, 0.40, 0.26, 0.62]],
-  [[0.24, 0.16, 0.76, 0.84], [0.76, 0.16, 0.24, 0.84], [0.24, 0.16, 0.24, 0.84], [0.76, 0.16, 0.76, 0.84]],
-  [[0.50, 0.16, 0.78, 0.44], [0.78, 0.44, 0.50, 0.72], [0.50, 0.72, 0.22, 0.44], [0.22, 0.44, 0.50, 0.16], [0.50, 0.72, 0.50, 0.88]],
-  [[0.26, 0.16, 0.50, 0.42], [0.74, 0.16, 0.50, 0.42], [0.50, 0.42, 0.50, 0.86], [0.26, 0.64, 0.74, 0.64]],
-  [[0.50, 0.14, 0.50, 0.86], [0.24, 0.30, 0.76, 0.70], [0.76, 0.30, 0.24, 0.70]],
-];
-
-function distToSeg(px, py, ax, ay, bx, by) {
-  const vx = bx - ax, vy = by - ay;
-  const l2 = vx * vx + vy * vy;
-  let t = l2 > 1e-6 ? ((px - ax) * vx + (py - ay) * vy) / l2 : 0;
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
-}
-
-let cachedRunePixels = null;
-function getRuneStripPixels() {
-  if (cachedRunePixels) return cachedRunePixels;
-  const data = new Uint8Array(RUNE_W * RUNE_H * 4);
-  const halfH = RUNE_H >> 1;
-
-  function drawBand(yOffset, glyphCount, strokeR, haloR, isSecondary) {
-    const cellW = RUNE_W / glyphCount;
-    for (let i = 0; i < glyphCount; i++) {
-      const segs = RUNE_GLYPHS[(i * (isSecondary ? 5 : 1) + (isSecondary ? 3 : 0)) % RUNE_GLYPHS.length];
-      const x0 = Math.floor(i * cellW);
-      const x1 = Math.ceil((i + 1) * cellW);
-      for (let py = 0; py < halfH; py++) {
-        const ny = (py + 0.5) / halfH;
-        for (let px = x0; px < x1 && px < RUNE_W; px++) {
-          const nx = ((px + 0.5) - i * cellW) / cellW;
-          let minD = 9;
-          for (let s = 0; s < segs.length; s++) {
-            const g = segs[s];
-            const d = distToSeg(nx, ny, g[0], g[1], g[2], g[3]);
-            if (d < minD) minD = d;
-          }
-          if (isSecondary) {
-            const dotD = Math.hypot((nx - 0.06) * 1.4, ny - 0.50);
-            if (dotD < minD) minD = dotD;
-          }
-          const core = clamp01(1 - (minD - strokeR * 0.55) / (strokeR * 0.65));
-          const halo = clamp01(1 - minD / haloR);
-          const idx = ((yOffset + py) * RUNE_W + px) * 4;
-          data[idx] = Math.round(core * 255);
-          data[idx + 1] = Math.round(halo * halo * 255);
-          data[idx + 2] = Math.round(clamp01(core * 1.15) * 255);
-          data[idx + 3] = Math.round(Math.max(core, halo * 0.55) * 255);
-        }
-      }
-    }
-  }
-
-  drawBand(0, 16, 0.065, 0.16, false);
-  drawBand(halfH, 24, 0.072, 0.17, true);
-  cachedRunePixels = data;
-  return data;
-}
-
-function createRuneStripTexture(scene) {
-  const px = getRuneStripPixels();
-  const tex = RawTexture.CreateRGBATexture(px, RUNE_W, RUNE_H, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
-  tex.name = 'v03-bs-rune-strip';
-  tex.wrapU = Texture.WRAP_ADDRESSMODE;
-  tex.wrapV = Texture.CLAMP_ADDRESSMODE;
-  tex.anisotropicFilteringLevel = 4;
-  if (tex._texture) tex._texture.isReady = true;
-  return tex;
-}
 
 // Unified Style A 3-stop boss & monster color themes
 export const BOSS_SKILL_THEMES = Object.freeze({
@@ -187,6 +100,9 @@ export const BOSS_SKILL_THEMES = Object.freeze({
 
 // The saint's rites burn in blood, not in the violet of her rays.
 const RITE_BLOOD = Object.freeze({ deep: Object.freeze([0.22, 0.02, 0.05]), mid: Object.freeze([0.90, 0.16, 0.14]), accent: Object.freeze([0.98, 0.62, 0.30]), core: Object.freeze([1.0, 0.94, 0.82]) });
+
+// Steel on steel (parry, block, a guard beaten down): ink first, the metal's colour inside it.
+const STEEL_INK = Object.freeze([0.045, 0.036, 0.040]);
 
 // ============================================================================================
 // 1. INK ARC SLASH — Sculpted 3D Curved Calligraphic Ribbon
@@ -418,62 +334,7 @@ varying vec3 vWorldPos;
 ${CAVE_FOG_GLSL}
 ${VFX_GLSL_HUE_RAMP}
 
-// One screen pixel in circle units: no line is thinner than that, so a small or distant circle (a phone, a low render
-// scale) stays a drawing instead of turning into dots.
-float gPx = 0.0;
-float inkLine(float d, float a, float b) {
-  float k = max(b, gPx * 1.15);
-  return (1.0 - smoothstep(a * k / b, k, d)) * mix(0.52, 1.0, clamp(b / k, 0.0, 1.0));
-}
-float hash12s(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
-
-float voronoiEdge(vec2 p) {
-  vec2 g = floor(p), f = fract(p);
-  float d1 = 8.0, d2 = 8.0;
-  for (int y = -1; y <= 1; y++) {
-    for (int x = -1; x <= 1; x++) {
-      vec2 o = vec2(float(x), float(y));
-      vec2 cell = g + o;
-      vec2 h = vec2(hash12s(cell), hash12s(cell + 19.7));
-      vec2 r = o + (0.2 + 0.6 * h) - f;
-      float d = dot(r, r);
-      if (d < d1) { d2 = d1; d1 = d; }
-      else if (d < d2) { d2 = d; }
-    }
-  }
-  return sqrt(d2) - sqrt(d1);
-}
-
-float sdRegularPolyOutline(vec2 p, float rad, float sides, float rot) {
-  float ca = cos(rot), sa = sin(rot);
-  vec2 q = vec2(p.x * ca - p.y * sa, p.x * sa + p.y * ca);
-  float a = atan(q.y, q.x) + 3.14159265;
-  float seg = 6.2831853 / sides;
-  float halfSeg = seg * 0.5;
-  float d = cos(floor(0.5 + a / seg) * seg - a) * length(q) - rad * cos(halfSeg);
-  return abs(d);
-}
-
-float polyVertices(vec2 p, float rad, float sides, float rot, float dotR) {
-  float ca = cos(rot), sa = sin(rot);
-  vec2 q = vec2(p.x * ca - p.y * sa, p.x * sa + p.y * ca);
-  float a = atan(q.y, q.x);
-  float seg = 6.2831853 / sides;
-  float snapped = floor(a / seg + 0.5) * seg;
-  vec2 vtx = vec2(cos(snapped), sin(snapped)) * rad;
-  float dist = length(q - vtx);
-  return inkLine(dist, dotR * 0.35, dotR);
-}
-
-float crispRing(float r, float rad, float w) {
-  return inkLine(abs(r - rad), w * 0.32, w);
-}
-
-vec3 evalMagicCircle(vec2 p, float r, float t, float prog, float sides) {
+${CIRCLE_GLSL}vec3 evalMagicCircle(vec2 p, float r, float t, float prog, float sides) {
   float snap = 1.0 - pow(1.0 - min(1.0, prog * 5.0), 3.0);
   float sr = r / max(0.25, 0.35 + 0.65 * snap);
   if (sr > 1.0) return vec3(0.0);
@@ -804,6 +665,14 @@ void main() {
   vec2 c = lu * 2.0 - 1.0;
   float r = length(c);
   float mask = 0.0;
+  if (mode > 2.5) {
+    // A splinter of steel: a sharp nose, a drawn-out tail, an ink line round a bright heart.
+    float x = lu.x, half0 = x > 0.70 ? (1.0 - x) / 0.30 : 0.08 + 0.92 * pow(x / 0.70, 1.5);
+    float side = abs(c.y) / max(0.05, half0);
+    if (side > 1.0) discard;
+    gl_FragColor = vec4(mix(vec3(0.045, 0.040, 0.046), vCol.rgb, 1.0 - smoothstep(0.34, 0.66, side)), vCol.a);
+    return;
+  }
   if (mode > 1.5) {
     mask = smoothstep(1.0, 0.15, abs(c.y)) * smoothstep(1.0, 0.05, abs(c.x)) * (0.45 + 0.65 * at.r);
   } else if (mode > 0.5) {
@@ -866,7 +735,7 @@ function smoothSnapFade(u) {
 
 export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } = {}) {
   const atlas = acquireVfxAtlas(scene);
-  const runeTex = createRuneStripTexture(scene);
+  const runeTex = acquireRuneStrip(scene);
   const ownedMeshes = [];
   const ownedMaterials = [];
   let simTime = 0;
@@ -1263,11 +1132,12 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     reset();
     for (let i = 0; i < ownedMeshes.length; i++) ownedMeshes[i].dispose();
     for (let i = 0; i < ownedMaterials.length; i++) ownedMaterials[i].dispose();
-    runeTex.dispose();
+    releaseRuneStrip(scene);
     releaseVfxAtlas(scene);
   }
   const disposeObserver = scene.onDisposeObservable?.addOnce(dispose) ?? null;
   // One request for every puff of shadowWisp(): spawnParticle copies it.
+  const spark = { mode: 3, grav: -11.5, drag: 2.4, size: 0.015, dur: 0.3, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: VFX_PALETTE.coreWarm, alpha: 0.98, bounce: true, floorY: 0 };
   const wisp = { mode: 1, grav: 0.30, drag: 1.3, size: 0.2, dur: 0.8, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: VFX_PALETTE.sumiInk, alpha: 0.42, floorY: 0 };
 
   const api = {
@@ -1288,46 +1158,57 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       const primary = gold ? VFX_PALETTE.parryMid : VFX_PALETTE.guardMid;
       const core = gold ? VFX_PALETTE.coreWarm : VFX_PALETTE.coreCool;
       const n = Math.min(24, Math.max(4, count | 0));
+      // Steel on steel throws its splinters out along one line, to both sides, and a few anywhere.
+      const line = Math.random() * TAU, lift = 0.15 + Math.random() * 0.45;
       for (let i = 0; i < n; i++) {
-        const th = Math.random() * TAU;
-        const el = (Math.random() - 0.18) * Math.PI * 0.65;
-        const spd = (2.8 + Math.random() * 4.6) * speedMul;
-        const ce = Math.cos(el);
-        spawnParticle({
-          x: origin.x, y: origin.y, z: origin.z,
-          vx: Math.cos(th) * ce * spd,
-          vy: Math.sin(el) * spd + 1.3 * speedMul,
-          vz: Math.sin(th) * ce * spd,
-          grav: -11.5, drag: 2.2, mode: 2,
-          size: 0.085 + Math.random() * 0.045,
-          dur: 0.24 + Math.random() * 0.22,
-          color: i % 3 === 0 ? core : primary,
-          alpha: 0.96, bounce: true, floorY: fy,
-        });
+        const wild = i % 4 === 3, th = wild ? Math.random() * TAU : line + (i % 2 ? Math.PI : 0) + (Math.random() - 0.5) * 0.75;
+        const el = wild ? (Math.random() - 0.10) * 1.5 : (i % 2 ? -lift * 0.35 : lift) + (Math.random() - 0.5) * 0.55;
+        const spd = (3.4 + Math.random() * 6.2) * speedMul, ce = Math.cos(el);
+        spark.x = origin.x; spark.y = origin.y; spark.z = origin.z;
+        spark.vx = Math.cos(th) * ce * spd; spark.vy = Math.sin(el) * spd + 0.9 * speedMul; spark.vz = Math.sin(th) * ce * spd;
+        spark.size = 0.011 + Math.random() * 0.012; spark.dur = 0.20 + Math.random() * 0.26;
+        spark.color = i % 3 === 0 ? core : i % 3 === 1 ? primary : VFX_PALETTE.sumiInk; spark.floorY = fy;
+        spawnParticle(spark);
       }
     },
 
     swordParrySparks(origin, { clash = false, broken = false, guardBreak = false, blockOnly = false } = {}) {
       if (!origin || !Number.isFinite(origin.x)) return;
+      const fy = floorAt(origin.x, origin.z, origin.y - 1.0);
+      // Her guard is beaten down: many splinters and a puff of ink where the blades were. No ring on the ground: red
+      // circles there are the foe's warnings.
       if (guardBreak) {
-        this.emitSteelSparks(origin, { count: 16, speedMul: 1.15, gold: false });
+        this.emitSteelSparks(origin, { count: 20, speedMul: 1.15, gold: false });
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU + Math.random() * 0.6;
+          wisp.x = origin.x; wisp.y = origin.y; wisp.z = origin.z; wisp.vx = Math.cos(a) * 1.7; wisp.vz = Math.sin(a) * 1.7; wisp.vy = 0.5 - Math.random() * 1.6;
+          wisp.size = 0.20 + Math.random() * 0.14; wisp.dur = 0.42 + Math.random() * 0.2; wisp.floorY = fy; spawnParticle(wisp);
+        }
         return;
       }
+      // Turned by a held guard: a few splinters, nothing more.
       if (blockOnly) {
-        this.emitSteelSparks(origin, { count: 11, speedMul: 0.92, gold: false });
+        this.emitSteelSparks(origin, { count: 9, speedMul: 0.85, gold: false });
         return;
       }
-      const th = BOSS_SKILL_THEMES.steelParry;
-      const count = broken ? 22 : clash ? 18 : 15;
+      // A perfect parry: a crescent whips round the two blades; one that breaks the foe's posture also throws up
+      // the earth all round it.
+      const count = broken ? 24 : clash ? 20 : 17;
       this.emitSteelSparks(origin, { count, speedMul: broken ? 1.35 : 1.15, gold: true });
       spawnArc({
         x: origin.x, y: origin.y, z: origin.z,
-        yaw: Math.random() * TAU, pitch: 0.12, roll: (Math.random() - 0.5) * 0.5,
-        radius: broken ? 1.15 : 0.78, width: broken ? 0.34 : 0.22,
-        sweep: TAU * 0.92, dur: broken ? 0.34 : 0.24, spinRate: clash ? 5.2 : 3.4,
-        intensity: broken ? 1.65 : 1.45, additive: true,
-        deep: th.deep, mid: th.mid, core: th.core,
+        yaw: Math.random() * TAU, pitch: 0.12, roll: (Math.random() - 0.5) * 0.7,
+        radius: broken ? 1.40 : 0.95, width: broken ? 0.46 : 0.30,
+        sweep: TAU * 0.52, dur: broken ? 0.42 : 0.30, spinRate: clash ? 7.5 : 6.0,
+        intensity: 1.05, deep: STEEL_INK, mid: VFX_PALETTE.parryMid, core: VFX_PALETTE.coreWarm,
       });
+      if (!broken) return;
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TAU + Math.random() * 0.4, spd = 2.0 + Math.random() * 2.6;
+        wisp.x = origin.x + Math.cos(a) * 0.35; wisp.y = fy + 0.12; wisp.z = origin.z + Math.sin(a) * 0.35; wisp.vx = Math.cos(a) * spd; wisp.vz = Math.sin(a) * spd; wisp.vy = 0.5 + Math.random() * 0.9;
+        wisp.size = 0.30 + Math.random() * 0.24; wisp.dur = 0.55 + Math.random() * 0.35; wisp.floorY = fy; wisp.color = i % 2 ? VFX_PALETTE.dustPlains : VFX_PALETTE.sumiInk; spawnParticle(wisp);
+      }
+      wisp.color = VFX_PALETTE.sumiInk;
     },
 
     // A puff of thin ink off the edge of a shadow figure (ink-shadow-look.js), called many times a second:
@@ -1912,6 +1793,14 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
               ax = p.vx * inv * len; ay = p.vy * inv * len; az = p.vz * inv * len;
               bx = tmpUp.x * snapSize * 0.55; by = tmpUp.y * snapSize * 0.55; bz = tmpUp.z * snapSize * 0.55;
             }
+          } else if (p.mode === 3) {
+            // Lies in its flight, its flat side to the eye.
+            const spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz) || 1, len = p.size * (3.2 + Math.min(7, spd * 0.95)) * (1 - 0.35 * u) / spd;
+            ax = p.vx * len; ay = p.vy * len; az = p.vz * len;
+            const nx = tmpRight.y * tmpUp.z - tmpRight.z * tmpUp.y, ny = tmpRight.z * tmpUp.x - tmpRight.x * tmpUp.z, nz = tmpRight.x * tmpUp.y - tmpRight.y * tmpUp.x;
+            bx = ay * nz - az * ny; by = az * nx - ax * nz; bz = ax * ny - ay * nx;
+            const w = p.size * (1 - 0.35 * u) / (Math.sqrt(bx * bx + by * by + bz * bz) || 1);
+            bx *= w; by *= w; bz *= w;
           }
           const vo = i * 12;
           partPos[vo] = p.px - ax - bx; partPos[vo + 1] = p.py - ay - by; partPos[vo + 2] = p.pz - az - bz;

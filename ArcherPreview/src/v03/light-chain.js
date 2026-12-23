@@ -84,9 +84,17 @@ uniform vec3 cameraPosition;uniform vec3 chainColor;uniform float chainTime;unif
 ${cave?CAVE_FOG_GLSL:''}
 void main(void){
  ${cave?'if(caveFogHidesInk(vWorld))discard;':''}
+ // 2026-12-23: flat yellow with a white rim read as plastic. Now light inside worked metal: a white-gold heart where a
+ // link faces the eye, amber toward its sides, an ink line round it like everything else in this world, and a short
+ // bright run of light that travels out along the chain.
  vec3 n=normalize(vNormal),v=normalize(cameraPosition-vWorld);
- float rim=1.0-abs(dot(n,v)),pulse=0.5+0.5*sin(fract(dot(vWorld,vec3(2.3,1.7,2.9))*0.4775-chainTime*1.4324)*6.2832);
- gl_FragColor=vec4(chainColor*(0.82+0.42*pulse*chainGlow)+vec3(1.0,0.97,0.86)*rim*rim*0.85,1.0);
+ float facing=abs(dot(n,v)),beat=0.5+0.5*sin(fract(dot(vWorld,vec3(2.3,1.7,2.9))*0.4775-chainTime*1.4324)*6.2832);
+ float run=beat*beat*beat*beat*beat,top=0.5+0.5*n.y;
+ vec3 amber=vec3(0.50,0.25,0.07)+vec3(0.14,0.09,0.03)*top;
+ vec3 c=mix(amber,chainColor*(0.80+0.20*top),smoothstep(0.30,0.62,facing));
+ c=mix(c,vec3(1.0,0.97,0.86),smoothstep(0.62,0.98,facing)*(0.30+0.55*run+0.25*chainGlow));
+ c+=chainColor*run*(0.16+0.22*chainGlow);
+ gl_FragColor=vec4(mix(vec3(0.075,0.045,0.035),c,smoothstep(0.16,0.36,facing)),1.0);
 }`;
 function chainMaterial(scene,cave){
  const material=new ShaderMaterial('v03-light-chain',scene,{vertexSource,fragmentSource:fragmentSource(cave)},{
@@ -458,14 +466,14 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
    const foe=line.foe,bind=foeBind(foe);
    line.held=bind>0&&foe.holdExternally?.(bind)===true;line.anchored=!line.held;
    try{noteFoe(foe);}catch{}
-   feel('chain');sound('block',{position:line.head,volume:.6});
+   feel('chain',line.head);sound('block',{position:line.head,volume:.6});
    if(line.held){rings.foe=foe;rings.phase='tighten';rings.t=0;}
    line.phase='bite';line.timer=rules.wrap;
    releaseOthers(index);
    return;
   }
   if(line.kind==='hook'){
-   feel('chain');sound(line.material==='tree'||line.material==='ground'?'land':'parry',{position:line.head,volume:.55});
+   feel('chain',line.head);sound(line.material==='tree'||line.material==='ground'?'land':'parry',{position:line.head,volume:.55});
    line.phase='bite';line.timer=rules.bite;
    releaseOthers(index);
    return;

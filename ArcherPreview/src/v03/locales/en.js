@@ -60,7 +60,7 @@ export default {
   'settings.guideLight':'Guiding light','settings.guideLightAlways':'Always','settings.guideLightBrief':'Only when needed','settings.guideLightOff':'Off','settings.guideLightNote':'Only when needed: it leads the way for a while when you arrive somewhere, when your goal changes and when you have stood still for a time. It never shows in fights or story scenes.',
   'toast.failed':'Something went wrong. Please try again.','toast.newBuild':'A new version is out. Reloading where you left off…','toast.noStorage':'Storage is unavailable, so records cannot be opened.','toast.wipeFailed':'Could not erase the record.','toast.preparing':'The world is still being prepared. Please wait a moment.','toast.domainBarrier':'A magic barrier blocks the way out.',
   'meta.dream':'Dream',
-  'party.name.elena':'Elena','party.name.joachim':'Joachim','party.swap':'Switch','party.heal':'Healing light · hold: blessing of vigour','place.warrior-v3':'Mondheim Village','place.warrior-plains':'Windmourn Plains','place.warrior-v4':'Forest of Fiends','place.warrior-v5':"Witch's Cave",
+  'party.name.elena':'Elena','party.name.joachim':'Joachim','party.swap':'Switch','party.blessed':'Stamina returns twice as fast','party.heal':'Healing light · hold: blessing of vigour','place.warrior-v3':'Mondheim Village','place.warrior-plains':'Windmourn Plains','place.warrior-v4':'Forest of Fiends','place.warrior-v5':"Witch's Cave",
   'dialogue.next':'Next','dialogue.close':'Close',
   'opening.skip':'Skip',
   'opening.tapLead':'The dream is coming back…',

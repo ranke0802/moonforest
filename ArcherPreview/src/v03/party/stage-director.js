@@ -131,9 +131,10 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const other=people.get(one.role==='e'?'j':'e'),spine=other?.rig?.find('mixamorig:Spine2');if(!spine||!POSES[other.pose]?.lay)return null;
   spine.computeWorldMatrix(true);const p=spine.absolutePosition,rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw),s=one.rig.left;grip.left.set(p.x+rx*.07*s,p.y+.185,p.z+rz*.07*s);grip.right.set(p.x-rx*.05*s,p.y+.205,p.z-rz*.05*s);return grip;
  }
- // A hand to his own neck, where the dart went in.
+ // A hand to his own neck, where the dart went in: the wrist beside it (metres to his right, up from the head, ahead), the fingers on it (party-poses.js points).
+ const NAPE=Object.freeze([.205,-.05,0]);
  const nape={left:null,right:new Vector3()};
- function napeOf(one){const s=Math.sin(one.yaw),c=Math.cos(one.yaw),l=one.rig.left;nape.right.set(one.head.x-c*l*.15-s*.07,one.head.y-.17,one.head.z+s*l*.15-c*.07);return nape;}
+ function napeOf(one){const s=Math.sin(one.yaw),c=Math.cos(one.yaw),l=one.rig.left;nape.right.set(one.head.x-c*l*NAPE[0]+s*NAPE[2],one.head.y+NAPE[1],one.head.z+s*l*NAPE[0]+c*NAPE[2]);return nape;}
  // Where a pose's hands go: the two of hers (what they are at is also what she looks at: look 'arm').
  const reachOf=(one,kind)=>kind==='rope'?ropeOf():kind==='chest'?chestOf(one):kind==='palm'?palmOf(one):kind==='nape'?napeOf(one):armOf(one,kind==='ribbon');
  function handsOf(one,out){

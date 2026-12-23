@@ -632,7 +632,9 @@ export const QUESTS=Object.freeze([
  // Home: told at the gate (gather: who stands there waiting, story.js), then at her father's chair.
  {id:'M14',reward:{},title:'다녀왔습니다',steps:[
   {id:'home',text:'몬트하임으로 돌아가기',type:'scene',map:'village',scene:'home-again',at:{x:.3,z:59.5,radius:3.6},wait:.25,
-   gather:[{id:'youth',x:-.9,z:56.4,near:1.5,pace:3.2},{id:'herbalist',x:1.9,z:55.6,near:1.45,pace:1.9},{id:'elder',x:.7,z:54.4,near:2.1,pace:1.1},{id:'smith',x:3.3,z:54.2,near:2.7,pace:1.4}]},
+   gather:[{id:'youth',x:-.9,z:56.4,near:1.5,pace:3.2},{id:'herbalist',x:1.9,z:55.6,near:1.45,pace:1.9},{id:'elder',x:.7,z:54.4,near:2.1,pace:1.1},{id:'smith',x:3.3,z:54.2,near:2.7,pace:1.4}],
+   // One shot a line of 'home-again' (story-gather.js).
+   shots:[{wide:true},{on:'herbalist'},{on:'smith',side:-1},{on:'elder'},{on:'youth',near:.88},{on:'hero',from:'youth'},{two:'elder'}]},
   {id:'father',text:'발탄에게 돌아왔다고 알리기',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'home-father'}},
  ]},
  {id:'M09',reward:{gold:100},title:'남겨진 방',steps:[
