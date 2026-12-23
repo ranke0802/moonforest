@@ -804,6 +804,11 @@ html[data-v03-early-dream] #loading:not(.error){opacity:0;pointer-events:none}
 .v03-cine-flash{position:absolute;inset:0;background:var(--v03-flash,#fff);opacity:0}
 .v03-cine-flash.is-shown{animation:v03-cine-flash var(--v03-flash-ms,420ms) ease-out forwards}
 @keyframes v03-cine-flash{0%{opacity:0}16%{opacity:var(--v03-flash-peak,1)}100%{opacity:0}}
+.v03-cine-shade{position:absolute;inset:0;background:#04030a}
+.v03-cine-wipe{position:absolute;top:0;bottom:0;left:0;width:60%;background:linear-gradient(100deg,transparent 4%,rgba(150,166,232,.30) 38%,rgba(228,232,255,.62) 52%,rgba(150,166,232,.30) 66%,transparent 96%);opacity:0;transform:translateX(-110%)}
+.v03-cine-wipe.is-shown{animation:v03-cine-wipe .82s cubic-bezier(.35,.05,.45,1) forwards}
+@keyframes v03-cine-wipe{0%{opacity:1;transform:translateX(-110%)}100%{opacity:1;transform:translateX(180%)}}
+.v03-cine-shade[hidden],.v03-cine-wipe[hidden]{display:none}
 .v03-turn-veil{position:fixed;inset:0;z-index:850;pointer-events:none;background:#000;opacity:0;transition:opacity .35s ease-in}
 .v03-turn-veil.is-on{opacity:.9}
 .v03-turn-veil:not(.is-on){transition:opacity .55s ease-out}

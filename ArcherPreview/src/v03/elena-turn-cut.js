@@ -1,0 +1,256 @@
+// The turn of Elena, the first climax of the game (0.4, user 2026-12-24): hush, swelling, the crawl, the rise, the prayer.
+// One clock of beats (seconds of the long version) drives everything: the flesh (elena-turn-mass.js), her joints
+// (elena-turn-rig.js), the floor and the air, the shots, the sounds. The short version (a turn seen before) runs over
+// the same clock in leaps, so there is one choreography.
+//
+// Places are metres from her place on the floor, in her own frame: side (her left is +), up, forward.
+import {MASS_BLEND,MASS_HOLES} from './elena-turn-mass.js';
+
+const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,ease=v=>{v=clamp(v);return v*v*(3-2*v);},span=(b,from,to)=>clamp((b-from)/(to-from)),mix=(a,b,u)=>a+(b-a)*u;
+// A push that sticks and gives: fast, over its goal, back.
+const push=u=>{u=clamp(u);return 1-Math.exp(-6*u)*Math.cos(8.5*u)*(1-u);};
+
+export const TURN_CUT=Object.freeze({
+ // Beats: she kneels in the hush; the swelling; it has closed over her (the witch is brought into it here and the
+ // clock waits for her if she is late); the crawl; the rise; the prayer; the domain bursts.
+ dark:.34,hush:.34,swell:2.9,swap:5.45,gate:6.0,crawl:6.2,rise:10.75,pray:14.0,end:15.7,
+ // The heart in the hush (beats at which it is heard and seen), then faster as the flesh takes it over.
+ heart:Object.freeze([.95,2.15,3.02,3.62,4.12,4.66,5.14,5.62,6.0,6.45,7.0,7.6]),
+ // The swelling comes in heaves, never evenly: [when, how large it is after it].
+ heaves:Object.freeze([[2.85,.07],[3.5,.13],[4.02,.17],[4.58,.34],[5.06,.52],[5.52,.84],[5.95,1]].map(Object.freeze)),
+ // What comes out, one after another: press (it pushes the skin from inside), split (the skin gives), land (the floor).
+ // out: which way it leaves (side, up, forward); jerk: comes at once instead of by pushing.
+ limbs:Object.freeze([
+  {press:6.3,split:7.05,land:7.95,out:[-.30,.38,.87]},   // front hand
+  {press:7.75,split:8.4,land:9.0,out:[.84,.42,.34],jerk:true}, // middle hand, her other side
+  {press:8.75,split:9.25,land:9.8,out:[.62,.30,.72]},    // the front foot
+  {press:9.3,split:9.72,land:10.05,out:[-.86,.40,.30],jerk:true},
+  {press:9.5,split:9.92,land:10.22,out:[.90,.34,-.26]},
+  {press:9.62,split:10.02,land:10.32,out:[-.92,.34,-.18],jerk:true},
+  {press:9.72,split:10.14,land:10.46,out:[.52,.44,-.73]},
+  {press:9.82,split:10.24,land:10.54,out:[-.50,.44,-.74]},
+  {press:9.9,split:10.34,land:10.62,out:[.10,.42,-.90]},
+  {press:9.9,split:10.36,land:10.66,out:[-.70,.20,.10]},
+ ].map(l=>Object.freeze({...l,out:Object.freeze(l.out)}))),
+ // The arms that open behind her in the prayer: index in the list above, where the wrist goes (side, up, forward).
+ retable:Object.freeze([{i:4,at:[2.75,4.15,-1.35]},{i:5,at:[-2.05,4.10,-1.35]},{i:6,at:[1.75,5.05,-1.75]},{i:7,at:[-1.10,5.00,-1.80]}].map(l=>Object.freeze({...l,at:Object.freeze(l.at)}))),
+ // The short version: [seconds, beat] corners of its clock; between them the beats run evenly.
+ short:Object.freeze([[0,4.5],[1.25,6.2],[1.3,9.35],[2.4,10.75],[2.45,11.35],[4.1,14.0],[5.1,15.7]].map(Object.freeze)),
+});
+
+// Seconds of the cut to its beat. The long version is the clock itself.
+export function turnBeat(seconds,short=false,cut=TURN_CUT){
+ if(!short)return seconds;const rows=cut.short;
+ for(let i=1;i<rows.length;i++)if(seconds<=rows[i][0]){const a=rows[i-1],b=rows[i];return mix(a[1],b[1],(seconds-a[0])/(b[0]-a[0]));}
+ return rows[rows.length-1][1]+(seconds-rows[rows.length-1][0]);
+}
+export const turnSeconds=(short=false,cut=TURN_CUT)=>short?cut.short[cut.short.length-1][0]:cut.end;
+
+// ── the shots ──────────────────────────────────────────────────────────────────────────────────────────────────
+// at: what it looks at: a place [side,up,forward] or a live point ('exit0' where the first hand comes through, 'hand0' its
+// wrist, 'foot', 'head'); a: radians round her from her front (+ toward her right hand, screen left); b: 90° is level;
+// r: metres; fov; two values: from, to over the shot. sway: the hand that holds the camera (metres).
+const S=(from,at,a,b,r,fov,sway=0,to=null)=>Object.freeze({from,at,to,a,b,r,fov,sway});
+export const TURN_SHOTS=Object.freeze({
+ FACE:   S(0,   [0,.86,.20],[.62,.46],[1.50,1.47],[1.95,1.62],[.60,.56],.004),
+ SHADOW: S(1.78,[0,.10,-.35],[2.62,2.78],[.66,.58],[5.3,4.8],[.74,.74],.004),
+ BACK:   S(2.86,[0,.95,-.10],[2.42,2.18],[1.34,1.38],[2.75,2.45],[.62,.62],.012),
+ SWALLOW:S(4.5, [0,.80,0],[-.52,-.30],[1.54,1.55],[4.1,5.3],[.72,.72],.02,[0,1.10,0]),
+ SKIN:   S(6.18,'exit0',[.30,.18],[1.42,1.45],[2.15,1.75],[.62,.62],.012),
+ SLAP:   S(7.62,'hand0',[-.42,-.50],[1.50,1.52],[2.75,2.5],[.80,.80],.018),
+ DRAG:   S(8.36,[1.05,.80,.15],[-1.02,-1.12],[1.46,1.48],[3.5,3.1],[.72,.72],.02),
+ FOOT:   S(9.24,'foot',[.30,.36],[1.50,1.52],[3.0,2.7],[.78,.78],.02),
+ SWARM:  S(9.86,[.1,1.05,-.35],[-.55,-.40],[1.20,1.26],[7.0,6.2],[.76,.76],.022),
+ CLIMB:  S(10.86,'climb',[.42,.10],[1.53,1.62],[4.6,3.0],[.76,.66],.006),
+ PRAYER: S(14.02,[.42,3.05,-.4],[.0,.0],[1.60,1.60],[8.2,7.5],[.80,.80],.003),
+});
+const ORDER=Object.values(TURN_SHOTS),NAMES=Object.keys(TURN_SHOTS);
+
+export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
+ const place={x:0,y:0,z:0,yaw:0,s:0,c:1};
+ const exits=cut.limbs.map(()=>({x:0,y:1,z:0,on:false})),view={x:0,y:0,z:0,alpha:0,beta:1.5,radius:4,fov:.7,cut:false,sway:0,shot:null};
+ let last=-1,shotIndex=-1,landed=0,split=0,beaten=0,events=null;
+ const ev={kind:'',limb:-1,x:0,y:0,z:0};
+ const wx=(s,f)=>place.x+s*place.c+f*place.s,wz=(s,f)=>place.z-s*place.s+f*place.c;
+ function tell(kind,limb,x,y,z){if(!events)return;ev.kind=kind;ev.limb=limb;ev.x=x;ev.y=y;ev.z=z;events(ev);}
+ // How large the flesh is (0..1): the heaves, each with its overshoot and the sag after it. late: a lump that follows.
+ function size(b,late=0){
+  const H=cut.heaves;let v=0;b-=late;
+  for(let i=0;i<H.length;i++){const u=(b-H[i][0])/.46;if(u<=0)break;const before=i?H[i-1][1]:0;v=mix(before,H[i][1],push(u));if(u>1)v-=(H[i][1]-before)*.10*ease((u-1)*.8);}
+  return v;
+ }
+ function heart(b){let v=0;for(let i=0;i<cut.heart.length;i++){const u=b-cut.heart[i];if(u>=0&&u<.7)v=Math.max(v,Math.exp(-u*7.5)+.55*Math.exp(-Math.abs(u-.24)*16));}return Math.min(1,v);}
+ // ── the flesh ──
+ // The six lumps at their full size, from the core (side, up, forward, radius), and how late each swells.
+ const LUMPS=[[0,.05,-.10,1.24,0],[-1.02,-.24,-.05,.96,.10],[1.0,-.30,-.30,1.0,.20],[.18,.66,-.22,.94,.06],[-.30,-.06,-1.06,1.0,.16],[.22,-.22,.80,.98,.12]];
+ // How much of it is left as things leave it, and as she rises out of it.
+ function left(b){return 1-.05*ease(span(b,7.0,8.4))-.06*ease(span(b,8.8,10.0))-.07*ease(span(b,10,10.75));}
+ function flesh(b,t,pulse){
+  const show=b>=cut.heaves[0][0]&&b<13.75;mass.show(show);if(!show)return;
+  const melt=ease(span(b,12.0,13.7)),grown=size(b),rest=left(b),out=ease(span(b,11.1,12.6));
+  // It begins on her back, under the nape, and takes its place over her.
+  const seat=ease(span(b,3.9,5.7)),h=mix(.98,1.02,seat)*(1-.22*(1-rest))*(1-.62*out),f=mix(-.30,-.35,seat);
+  mass.core[0]=wx(0,f);mass.core[1]=place.y+h;mass.core[2]=wz(0,f);mass.core[3]=MASS_BLEND*Math.max(.12,grown);
+  for(let i=0;i<LUMPS.length;i++){
+   const l=LUMPS[i],g=size(b,l[4])*rest*(1-.42*out),breath=1+.035*Math.sin(t*2.1+i*1.9)*(1-melt)+.05*pulse*(i===3?1:.5);
+   // Pushed out of place while something works inside it.
+   const r=l[3]*g*breath,side=l[0]*g,up=(l[1]*(1-.5*out))*g,fwd=l[2]*g;
+   mass.lobe(i,side*place.c+fwd*place.s,up,-side*place.s+fwd*place.c,r);
+  }
+  mass.state[0]=t;mass.state[1]=place.y;mass.state[2]=(.35+.65*pulse)*(1-melt);mass.state[3]=melt*.96;
+  mass.glow[0]=mix(.75,1.15,ease(span(b,5,7)))*(1-melt);mass.glow[1]=1-.4*melt;mass.glow[2]=ease(span(b,11.6,13.2));mass.glow[3]=pulse;
+ }
+ // Where the line from her shoulder to the fingertips goes through the skin: along the hand, the forearm, the upper arm.
+ function crossing(l,exit){
+  let px=l.tip.x,py=l.tip.y,pz=l.tip.z,pd=mass.depth(px,py,pz);if(pd>=0){exit.on=false;return pd;}
+  for(let k=0;k<3;k++){
+   const q=k===0?l.wrist:k===1?l.elbow:l.shoulder;
+   for(let n=1;n<=4;n++){
+    const from=k===0?l.tip:k===1?l.wrist:l.elbow,u=n/4,x=mix(from.x,q.x,u),y=mix(from.y,q.y,u),z=mix(from.z,q.z,u),d=mass.depth(x,y,z);
+    if(d>=0){const w=pd/(pd-d);exit.x=mix(px,x,w);exit.y=mix(py,y,w);exit.z=mix(pz,z,w);exit.on=true;return d;}
+    px=x;py=y;pz=z;pd=d;
+   }
+  }
+  exit.on=false;return pd;
+ }
+ // ── her limbs ──
+ // Her body is folded small while the flesh hides it (nobody can see its size); her limbs come out nearly at theirs. Sizes
+ // change under a cut of the picture, or inside.
+ const scale=b=>b<7.62?.56:b<8.36?.58:b<9.24?.62:b<9.86?.66:mix(.70,1,ease(span(b,10.9,12.5)));
+ const limbScale=b=>b<7.62?.80:b<8.36?.84:b<9.24?.88:b<9.86?.92:mix(.95,1,ease(span(b,10.9,12.5)));
+ const torso=b=>mix(.62,1,ease(span(b,10.7,11.7)));
+ function limbs(b,t){
+  const R=rig.limbs,S0=limbScale(b),grow=S0/rig.body.scale,open=ease(span(b,13.55,14.75))*(1-ease(span(b,cut.end+.25,cut.end+1.7)));
+  for(let i=0;i<R.length;i++){
+   const l=R[i],w=l.want,c=cut.limbs[i];if(!c)continue;
+   const inside=span(b,c.press,c.split),out=span(b,c.split,c.land);
+   // Which way it goes out (the world), and how far its own skin is that way.
+   const ox=c.out[0]*place.c+c.out[2]*place.s,oz=-c.out[0]*place.s+c.out[2]*place.c,oy=c.out[1];
+   const skin=mass.shown?mass.reach(ox,oy,oz):0,hand=l.spec.hand*S0;
+   w.size=grow;w.own=0;w.bend=0;
+   if(b<c.split){
+    // Folded inside; then it presses: push, stick, push.
+    const force=c.jerk?ease(inside*1.6-.6):.55*push(inside*2.1)*(inside<.47?1:.82)+.45*ease((inside-.5)*2),deep=mix(.10,Math.max(.12,skin-hand*.90),force);
+    w.x=mass.core[0]+ox*deep;w.y=mass.core[1]+oy*deep;w.z=mass.core[2]+oz*deep;w.reach=1;w.claw=.75*(1-force*.6);w.size=grow*mix(.5,1,ease(inside*1.3));w.bend=.35;continue;
+   }
+   // Out through the tear, up and over, down on the floor: three pushes with a stop between (a jerk has none).
+   const u=c.jerk?1-Math.pow(1-out,2.6):(out<.42?.40*push(out/.42):out<.58?.40+.03*(out-.42)/.16:.43+.57*Math.pow((out-.58)/.42,1.7));
+   const from=Math.max(.12,skin-hand*.90),mx=mass.core[0]+ox*(skin+hand*.75),mz=mass.core[2]+oz*(skin+hand*.75),my=mass.core[1]+oy*(skin+hand*.75)+.38;
+   const ax=mass.core[0]+ox*from,ay=mass.core[1]+oy*from,az=mass.core[2]+oz*from,hx=l.home.x,hz=l.home.z,hy=place.y+(l.home.y-place.y)*S0;
+   if(out<1){const v=1-u;w.x=v*v*ax+2*v*u*mx+u*u*hx;w.y=v*v*ay+2*v*u*my+u*u*hy;w.z=v*v*az+2*v*u*mz+u*u*hz;w.reach=1-ease((u-.55)/.4);w.claw=-.30*Math.sin(Math.PI*clamp(u*1.2))+.25*(1-u);w.bend=.55*Math.sin(Math.PI*u);}
+   else{
+    // Planted. It drags once (the weight behind it), then holds; the raised ones leave the floor for the prayer.
+    const since=b-c.land,drag=.16*Math.exp(-since*1.3)*(i<4?1:.5);w.own=1;w.x=hx+ox*drag;w.y=hy;w.z=hz+oz*drag;w.own=since>2.6?1:1-Math.exp(-since*2.2);if(since<2.6)w.own=ease(since/1.2);
+    w.reach=0;w.claw=.22*Math.exp(-since*3);w.bend=.25*(1-ease(since/1.6));
+   }
+  }
+  if(open>0)for(let k=0;k<cut.retable.length;k++){
+   const row=cut.retable[k],l=R[row.i];if(!l)continue;const w=l.want,o=ease(clamp(open*1.35-k*.11)),arc=Math.sin(Math.PI*o)*.9*Math.sign(row.at[0]);
+   const s=row.at[0]+arc,f=row.at[2]-.25*Math.sin(Math.PI*o),x=wx(s,f),z=wz(s,f),y=place.y+row.at[1]+.04*Math.sin(t*1.1+k);
+   w.x=mix(l.home.x,x,o);w.y=mix(l.home.y,y,o);w.z=mix(l.home.z,z,o);w.own=0;w.reach=ease(o*1.5);w.bend=.35*o;w.claw=-.22*o;
+  }
+ }
+ // ── her body ──
+ function body(b,t){
+  const B=rig.body,W=rig.bow,L=cut.limbs;let lift=0;
+  // Each limb that finds the floor heaves her up a little; she sags back.
+  for(let i=0;i<4;i++){const u=b-L[i].land;if(u>0)lift+=.13*push(u/.5)*(1-.55*ease((u-.5)/.7));}
+  const up=.30*ease(span(b,11.05,11.75))+.70*ease(span(b,11.95,13.35)),shudder=.012*Math.sin(t*23)*Math.exp(-Math.max(0,b-11.05)*2.2)*(b>11.05?1:0);
+  B.scale=scale(b);B.torso=torso(b);B.y=mix(-1.20+lift*.6,0,up)+shudder;B.z=mix(.02,0,up);B.x=.05*Math.sin(t*1.3)*(1-up);
+  B.pitch=mix(.30,0,ease(span(b,11.6,13.0)));B.roll=(1-up)*(.07*Math.sin(b*2.6)+.05*Math.sin(b*5.3+1));B.turn=0;
+  // The back straightens from below: spine, chest, neck; the head stays bowed until the prayer.
+  const j=(from,to)=>{const u=span(b,from,to);return 1-(.86*push(u*.9)+.14*ease(u));};
+  const spine=b<11.9?1:j(11.9,12.75),chest=b<12.25?1:j(12.25,13.1),neck=b<12.75?1:j(12.75,13.5),lifted=ease(span(b,14.35,15.15));
+  W.spine=.88*spine;W.chest=.72*chest;W.neck=mix(.50*neck+.22,0,lifted);W.head=mix(.42*neck+.26,-.20*(1-ease(span(b,cut.end+.4,cut.end+1.6))),lifted);
+  W.side=.14*(1-lifted)*Math.sin(b*1.9);W.hang=clamp(.92*Math.max(spine,chest)+.25*neck);
+  rig.halo=b<13.7?.001:push(span(b,13.7,14.9));
+  rig.arms.open=0;
+ }
+ function floorAndAir(b,t,dt,pulse){
+  veil.show(b<cut.end+1.2);if(!veil.shown)return;const gone=1-ease(span(b,cut.end-.1,cut.end+.9));
+  veil.time(t,dt);
+  veil.floor[0]=(1-.75*ease(span(b,4.4,6)))*gone+.65*ease(span(b,12.4,14))*gone;
+  veil.floor[1]=ease(span(b,1.45,2.7))*(1-ease(span(b,3.3,4.6)));
+  veil.floor[2]=ease(span(b,3.0,5.2))*(1-.35*ease(span(b,12.8,14.4)))*gone;veil.floor[3]=mix(.9,3.3,ease(span(b,3.0,5.9)));
+  veil.air[0]=(.55*ease(span(b,.8,2.6))+.55*ease(span(b,3.5,6))-.55*ease(span(b,13,14.4)))*gone*(1+.25*pulse);veil.air[1]=mix(1.5,3.6,ease(span(b,3.5,6)));veil.air[2]=mix(.42,1.85,ease(span(b,3.4,5.8)));
+  veil.air[3]=((1-ease(span(b,4.4,5.6)))+.95*ease(span(b,11.6,13.6)))*gone;
+  veil.stain(2.55*ease(span(b,11.6,13.2))*(1-.25*ease(span(b,14.4,15.4)))*gone);
+ }
+ // ── what is torn ──
+ function tears(b){
+  for(let i=0;i<MASS_HOLES;i++)mass.hole(i,0,0,0,0);
+  for(let i=6;i<14;i++)mass.lobe(i,0,0,0,0);
+  if(!mass.shown||!rig.bound)return;let n=0,bulge=6;
+  for(let i=0;i<rig.limbs.length;i++){
+   const l=rig.limbs[i],c=cut.limbs[i],e=exits[i];if(b<c.press-.05){e.on=false;continue;}
+   crossing(l,e);const thick=l.spec.thick*limbScale(b);
+   if(b<c.split+.06){
+    // Pushing from inside: the skin stands up over the knuckles.
+    const f=ease(span(b,c.press,c.split));if(bulge<14)mass.lobe(bulge++,l.tip.x-mass.core[0],l.tip.y-mass.core[1],l.tip.z-mass.core[2],mix(.12,.25,f)*limbScale(b)*1.1);
+    if(!e.on){const ox=c.out[0]*place.c+c.out[2]*place.s,oz=-c.out[0]*place.s+c.out[2]*place.c,r=mass.reach(ox,c.out[1],oz);e.x=mass.core[0]+ox*r;e.y=mass.core[1]+c.out[1]*r;e.z=mass.core[2]+oz*r;}
+    if(b>c.split-.12&&n<MASS_HOLES)mass.hole(n++,e.x,e.y,e.z,.10*span(b,c.split-.12,c.split+.06)*limbScale(b)*1.3);
+   }else if(e.on){
+    const wide=1+.55*Math.exp(-(b-c.split)*2.4);
+    if(n<MASS_HOLES)mass.hole(n++,e.x,e.y,e.z,thick*1.12*wide);
+    if(bulge<14)mass.lobe(bulge++,(e.x-mass.core[0])*.90,(e.y-mass.core[1])*.90,(e.z-mass.core[2])*.90,thick*1.55);
+   }
+  }
+  // Her back coming through the crown of it.
+  if(b>11&&n<MASS_HOLES){const a=rig.headAt,k=ease(span(b,11,11.6))*(1-ease(span(b,12.8,13.5)));mass.hole(n++,mix(mass.core[0],a.x,.30),mass.core[1]+mass.reach(0,1,0)*.96,mix(mass.core[2],a.z,.30),.62*k);}
+ }
+ // ── the shots ──
+ const TO={x:0,y:0,z:0};
+ function subject(at,b,u,shot){
+  if(typeof at!=='string'){const o=shot.to??at;TO.x=wx(mix(at[0],o[0],u),mix(at[2],o[2],u));TO.y=place.y+mix(at[1],o[1],u);TO.z=wz(mix(at[0],o[0],u),mix(at[2],o[2],u));return;}
+  const R=rig.limbs;
+  if(at==='exit0'){const e=exits[0],c=cut.limbs[0],ox=c.out[0]*place.c+c.out[2]*place.s,oz=-c.out[0]*place.s+c.out[2]*place.c,r=mass.shown?skinOf(ox,c.out[1],oz):1.5;TO.x=mass.core[0]+ox*r;TO.y=mass.core[1]+c.out[1]*r;TO.z=mass.core[2]+oz*r;void e;}
+  else if(at==='hand0'){const h=R[0].home;TO.x=mix(h.x,wx(0,.6),.35);TO.y=place.y+.52;TO.z=mix(h.z,wz(0,.6),.35);}
+  else if(at==='foot'){const h=R[2].home;TO.x=mix(h.x,wx(0,.3),.28);TO.y=place.y+.52;TO.z=mix(h.z,wz(0,.3),.28);}
+  else{const h=rig.headAt;const low=ease(span(b,10.86,13.35));TO.x=mix(wx(.1,.2),h.x,low);TO.y=mix(place.y+.72,h.y-.06,low);TO.z=mix(wz(.1,.2),h.z,low);}
+ }
+ const skinOf=(x,y,z)=>{let best=0;for(let i=0;i<6;i++){const o=i*4,L=mass.lobes,r=L[o+3];if(r<.002)continue;const cx=L[o],cy=L[o+1],cz=L[o+2],d=cx*x+cy*y+cz*z,q=r*r-cx*cx-cy*cy-cz*cz+d*d;if(q>0)best=Math.max(best,d+Math.sqrt(q));}return best;};
+ function shoot(b,t,still){
+  let i=0;while(i+1<ORDER.length&&b>=ORDER[i+1].from)i++;
+  const shot=ORDER[i],until=i+1<ORDER.length?ORDER[i+1].from:cut.end,raw=span(b,shot.from,until),u=still?.7:shot===TURN_SHOTS.CLIMB?ease(span(b,11.1,13.5)):ease(raw);
+  view.cut=i!==shotIndex;shotIndex=i;view.shot=NAMES[i];subject(shot.at,b,u,shot);
+  view.x=TO.x;view.y=TO.y;view.z=TO.z;view.alpha=Math.PI/2-place.yaw+mix(shot.a[0],shot.a[1],u);view.beta=mix(shot.b[0],shot.b[1],u);view.radius=mix(shot.r[0],shot.r[1],u);view.fov=mix(shot.fov[0],shot.fov[1],u);view.sway=still?0:shot.sway;
+  if(!still&&shot.sway){const s=shot.sway;view.x+=Math.sin(t*2.3)*s+Math.sin(t*5.9+1)*s*.4;view.y+=Math.sin(t*2.9+2)*s+Math.sin(t*7.1)*s*.35;view.z+=Math.sin(t*1.9+4)*s;}
+  return view;
+ }
+ return {
+  place,view,exits,
+  get beat(){return last;},
+  // Her place on the floor and which way she looks.
+  at(x,y,z,yaw){place.x=x;place.y=y;place.z=z;place.yaw=yaw;place.s=Math.sin(yaw);place.c=Math.cos(yaw);veil.lay(x,y,z,heightAt);},
+  // The whole picture at beat b (t: seconds that never leap, for what crawls and breathes). onEvent: heart, press, split, land, heave.
+  update(b,t,dt,onEvent=null){
+   events=onEvent;const pulse=heart(b);
+   flesh(b,t,pulse);
+   if(rig.bound){body(b,t);limbs(b,t);}
+   floorAndAir(b,t,dt,pulse);
+   if(last>=0&&b>last)cues(last,b);
+   last=b;events=null;return pulse;
+  },
+  // After her joints are set (they are set in the boss's own turn of the frame): the tears where they really are.
+  settle(b){tears(b);},
+  shoot,
+  heart,size,
+  // 0..1: how much of her is still in the dark, from the floor up; the moonlight finds her face last.
+  night(b){return b<12.2?1:1-ease(span(b,12.2,13.9));},
+  reset(){last=-1;shotIndex=-1;for(const e of exits)e.on=false;mass.clear();mass.show(false);veil.clear();veil.show(false);rig.rest();},
+ };
+ function cues(a,b){
+  for(let i=0;i<cut.heart.length;i++)if(cut.heart[i]>a&&cut.heart[i]<=b)tell('heart',i,place.x,place.y+1,place.z);
+  for(let i=0;i<cut.heaves.length;i++)if(cut.heaves[i][0]>a&&cut.heaves[i][0]<=b)tell('heave',i,place.x,place.y+1,place.z);
+  for(let i=0;i<cut.limbs.length;i++){
+   const c=cut.limbs[i],l=rig.limbs[i];
+   if(c.press>a&&c.press<=b)tell('press',i,place.x,place.y+1,place.z);
+   if(c.split>a&&c.split<=b)tell('split',i,exits[i].x,exits[i].y,exits[i].z);
+   if(c.land>a&&c.land<=b){veil.shock(l.home.x,l.home.z,i<3?1:.55);tell('land',i,l.home.x,place.y,l.home.z);}
+  }
+  for(const [kind,at] of MARKS)if(at>a&&at<=b)tell(kind,-1,place.x,place.y+2,place.z);
+ }
+}
+// Moments that are heard: the hush, the silence before she rises, each stretch of the back, the choir, the halo.
+const MARKS=[['hush',.36],['shadow',1.8],['closed',5.6],['silence',10.78],['rise',11.15],['bone',11.95],['bone',12.3],['bone',12.78],['light',13.0],['prayer',14.02],['halo',14.1]];
+void 0;

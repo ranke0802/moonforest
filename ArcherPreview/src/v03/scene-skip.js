@@ -28,6 +28,8 @@ export function createSceneSkip({doc,save=null,label=()=>'',now=()=>doc.defaultV
  button.addEventListener('click',click);const target=doc.defaultView?.addEventListener?doc.defaultView:doc;target.addEventListener('keydown',keys,true);
  return {
   element:button,seen:id=>seen().includes(id),
+  // Remembered as seen without a button of this kind (a cut that has its own: Elena's turn).
+  mark(id){const ids=seen();if(ids.includes(id))return;try{store?.setItem(SEEN_KEY,JSON.stringify([...ids,id].slice(-32)));}catch{/* storage is full or off */}},
   // run: ends the scene in the state watching it leaves.
   open(id,run){if(disposed)return;scene={id,run,known:seen().includes(id)};if(!scene.known){hide();return;}shownAt=now();button.textContent=label();button.hidden=false;},
   // The scene is over. whole: it was watched to its end.

@@ -630,7 +630,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // are translated like the rest. The cut holds the input; a scene talk does not hand it back.
  const elenaFight=createElenaFight({api,doc,t,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
   say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);},onStage:()=>refresh(),playScene:sceneTalk,cancelScene:()=>dialogue.cancel(),ground:(x,z)=>heightAt(x,z),onCutEnd:fallEnded,
-  introduced:()=>staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step),
+  introduced:()=>staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step),turnSeen:()=>sceneSkip.seen('elena-turn'),onTurnSeen:()=>sceneSkip.mark('elena-turn'),
   savedPhase:()=>log.isDone(ELENA_FIGHT.quest)?1:savedElenaPhase,savePhase:storeElenaPhase});
  // Her fall has played: the held defeat finishes M08 now; the level-up waits for the quest card
  // and the rewards (Astra 0024: all three started together when control came back).

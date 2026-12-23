@@ -80,6 +80,7 @@ import {mountControlsGuide} from './controls-guide.js';
 import {CHAPTER_END_DELAY,chapterEndWords,chapterSoonWords,createChapterEnd} from './chapter-end.js';
 import {PORTRAITS} from './portraits.js';
 import {V03_SOUNDS} from './sfx-extra.js';
+import {ELENA_TURN_SOUNDS_ON,TURN_SOUNDS} from './elena-sfx.js';
 import {watchTranslations,translateLabels} from './live-translate.js';
 import {createRunTrail} from './run-trail.js';
 import {createLoadTrace} from './load-trace.js';
@@ -1547,7 +1548,7 @@ export function setupV03(api){
    if(lightChain?.engaged&&!chainCan())resetChainHold();
    chainHud.update(!!lightChain?.equipped,lightChain?.cooldownRatio??0,dt,!!lightChain?.aiming&&chainCan(),lightChain?.aimHook??'miss',lightChain?.aimScreenY);
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
-   if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.4] sounds unavailable',error);}}
+   if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(ELENA_TURN_SOUNDS_ON?{...V03_SOUNDS,...TURN_SOUNDS}:V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.4] sounds unavailable',error);}}
    if(state.screen==='title'){
     if(s.ready&&!state.sceneShown){state.sceneShown=true;state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');funnel.mark('map_ready');}
     if(state.sceneShown&&!state.revealed){

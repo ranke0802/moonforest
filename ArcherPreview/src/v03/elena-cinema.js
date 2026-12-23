@@ -27,12 +27,14 @@ export const ARM_COUNT=22;
 
 // ── DOM: bars, title, flash ───────────────────────────────────────────────────────────────────
 export function createCinemaFrame(doc=globalThis.document){
- if(!doc?.createElement)return {bars(){},title(){},flash(){},get barsOn(){return false;},dispose(){}};
+ if(!doc?.createElement)return {bars(){},title(){},flash(){},shade(){},wipe(){},ending(){},get barsOn(){return false;},dispose(){}};
  const root=doc.createElement('div');root.className='v03-cine';root.setAttribute('aria-hidden','true');
  const top=doc.createElement('i'),bottom=doc.createElement('i');top.className='v03-cine-bar is-top';bottom.className='v03-cine-bar is-bottom';
  const card=doc.createElement('div'),kicker=doc.createElement('small'),name=doc.createElement('strong');card.className='v03-cine-title';card.hidden=true;card.append(kicker,name);
  const flash=doc.createElement('i');flash.className='v03-cine-flash';flash.hidden=true;
- root.append(top,bottom,card,flash);root.hidden=true;doc.body?.append(root);
+ // The black a cut breathes through, and a band of moonlight that crosses the picture (0.4, Elena's turn).
+ const black=doc.createElement('i'),moon=doc.createElement('i');black.className='v03-cine-shade';black.hidden=true;moon.className='v03-cine-wipe';moon.hidden=true;let shade=0;
+ root.append(black,moon,top,bottom,card,flash);root.hidden=true;doc.body?.append(root);
  let on=false,skip=null,finishEnding=null;
  const onEscape=event=>{
   if(event.code!=='Escape'||event.repeat||!finishEnding)return;
@@ -47,9 +49,10 @@ export function createCinemaFrame(doc=globalThis.document){
   doc.defaultView?.addEventListener?.('keydown',onEscape,true);
  }
  // Bars slide in and out (CSS transition on transform); the root hides once they are out.
- top.addEventListener('transitionend',()=>{if(!on&&card.hidden&&flash.hidden)root.hidden=true;});
+ top.addEventListener('transitionend',()=>{if(!on&&card.hidden&&flash.hidden&&!shade)root.hidden=true;});
  card.addEventListener('animationend',()=>{card.hidden=true;card.classList.remove('is-shown');if(!on&&flash.hidden)root.hidden=true;});
  flash.addEventListener('animationend',()=>{flash.hidden=true;flash.classList.remove('is-shown');if(!on&&card.hidden)root.hidden=true;});
+ moon.addEventListener('animationend',()=>{moon.hidden=true;moon.classList.remove('is-shown');});
  const restart=node=>{node.classList.remove('is-shown');void node.offsetWidth;node.classList.add('is-shown');};
  return {
   get barsOn(){return on;},
@@ -57,6 +60,9 @@ export function createCinemaFrame(doc=globalThis.document){
   title(small,big){kicker.textContent=small??'';name.textContent=big??'';root.hidden=false;card.hidden=false;restart(card);},
   // color: a CSS colour; strength 0..1; ms: the whole flash.
   flash(color='#fff',strength=1,ms=420){root.hidden=false;flash.hidden=false;flash.style.setProperty('--v03-flash',color);flash.style.setProperty('--v03-flash-peak',String(strength));flash.style.setProperty('--v03-flash-ms',ms+'ms');restart(flash);},
+  // 0..1, written only when it changes; out of the page at 0.
+  shade(v){v=v<=.004?0:v>=.996?1:Math.round(v*50)/50;if(v===shade)return;if(!shade)root.hidden=black.hidden=false;shade=v;black.style.opacity=String(v);if(!v)black.hidden=true;},
+  wipe(){root.hidden=moon.hidden=false;restart(moon);},
   ending,dispose(){ending(null,null);root.remove();},
  };
 }

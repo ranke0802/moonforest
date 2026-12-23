@@ -12,6 +12,10 @@ import '@babylonjs/core/Shaders/ShadersInclude/fogVertex.js';
 import '@babylonjs/core/Shaders/ShadersInclude/fogFragmentDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/fogFragment.js';
 
+// The dark she rises out of in her turn (v03/elena-turn-cut.js): x how dark 0..1, y..z the heights in the world between which the
+// light gives way to it. All zero outside that cut: her approved colour comes out bit for bit.
+const night=new Float32Array(4);
+export function setMourningNight(amount=0,from=0,to=1){night[0]=amount;night[1]=from;night[2]=Math.max(from+.01,to);}
 export const MOURNING_REFERENCE_LOOK=Object.freeze({...CHARACTER_STYLE_DEFAULTS.mourning,pbr:false});
 const vertexSource=`precision highp float;
 attribute vec3 position;attribute vec3 normal;
@@ -52,7 +56,7 @@ varying vec3 paintNormal;varying vec2 paintUV;varying vec3 paintPosition;
 varying vec4 paintColor;
 #endif
 uniform sampler2D paintSampler;uniform vec3 paintBase;
-uniform float paintHasMap,paintHardwareSRGB,paintExposure,paintOpacity,paintHitFlash,paintCrisp;
+uniform float paintHasMap,paintHardwareSRGB,paintExposure,paintOpacity,paintHitFlash,paintCrisp;uniform vec4 paintNight;
 #include<fogFragmentDeclaration>
 ${CAVE_FOG_GLSL}
 vec3 paintToLinear(vec3 x){return mix(x/12.92,pow((x+.055)/1.055,vec3(2.4)),step(vec3(.04045),x));}
@@ -99,6 +103,7 @@ void main(){
  vec3 over=max(softLit-vec3(.62),vec3(0.));
  vec3 toned=clamp(min(softLit,vec3(.62))+.38*(over/(over+vec3(.38))),0.,1.);
  vec4 color=vec4(paintToSRGB(mix(rawLit,toned,paintCrisp)),alpha);
+ if(paintNight.x>0.)color.rgb*=mix(vec3(1.),vec3(.115,.085,.20),paintNight.x*smoothstep(paintNight.y,paintNight.z,paintPosition.y));
  #include<fogFragment>
  color.rgb=mix(color.rgb,vec3(1.),paintHitFlash);
  color.rgb=caveFogShadeSurface(color.rgb,paintPosition,0.);
@@ -116,7 +121,7 @@ function paintMaterial(source,scene){
     texture.updateSamplingMode?.(Texture.TRILINEAR_SAMPLINGMODE);
     texture.anisotropicFilteringLevel=Math.min(8,scene.getEngine?.()?.getCaps?.()?.maxAnisotropy??8);
   }
-  const material=new ShaderMaterial('mourning-reference-'+source.name,scene,{vertexSource,fragmentSource},{attributes:texture?['position','normal','uv']:['position','normal'],defines:texture?['#define NORMAL','#define HASPAINTMAP']:['#define NORMAL'],uniforms:['world','view','viewProjection','paintMatrix','paintBase','paintHasMap','paintHardwareSRGB','paintExposure','paintOpacity','paintHitFlash','paintCrisp','vFogInfos','vFogColor','caveFogRect','caveFogActive','caveFogOrigin'],samplers:['paintSampler','caveFogMap']});
+  const material=new ShaderMaterial('mourning-reference-'+source.name,scene,{vertexSource,fragmentSource},{attributes:texture?['position','normal','uv']:['position','normal'],defines:texture?['#define NORMAL','#define HASPAINTMAP']:['#define NORMAL'],uniforms:['world','view','viewProjection','paintMatrix','paintBase','paintHasMap','paintHardwareSRGB','paintExposure','paintOpacity','paintHitFlash','paintCrisp','paintNight','vFogInfos','vFogColor','caveFogRect','caveFogActive','caveFogOrigin'],samplers:['paintSampler','caveFogMap']});
   material.backFaceCulling=false;material.disableDepthWrite=false;material.alpha=source.alpha??1;
   material.setColor3('paintBase',(source.albedoColor??source.diffuseColor??Color3.White()).clone());
   const isV03=()=>scene.metadata?.gameplayV03===true||scene.metadata?.caveFogRuntime?.world?.edition==='moonforest-0.4';
@@ -130,7 +135,7 @@ function paintMaterial(source,scene){
     effect.setFloat('paintExposure',characterStyleFor(mesh).brightness);
     effect.setFloat('paintOpacity',material.alpha*mesh.visibility);
     effect.setFloat('paintHitFlash',canInlineHitFlash(mesh)?mesh.overlayAlpha??0:0);
-    effect.setFloat('paintCrisp',isV03()?1:0);
+    effect.setFloat('paintCrisp',isV03()?1:0);effect.setFloat4('paintNight',night[0],night[1],night[2],night[3]);
     effect.setFloat('paintHardwareSRGB',texture?.getInternalTexture?.()?._useSRGBBuffer?1:0);
     if(texture){effect.setTexture('paintSampler',texture);effect.setMatrix('paintMatrix',texture.getTextureMatrix());}
   });

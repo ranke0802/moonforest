@@ -1,0 +1,177 @@
+// The witch of lament crawling out of Elena (0.4, user 2026-12-24): her own skinned body, posed by its joints. There is
+// no swap to hide: she is there, folded up inside the flesh (elena-turn-mass.js), and what comes out of it is her.
+//
+// Laid over her prayer idle, every frame, after her animator has sampled it: the pelvis carried low, tipped and
+// smaller while she is inside; the back bent joint by joint; the hair hanging from a bowed head; each limb set by two
+// bones to where its hand is to be (planted hands stay where they are on the floor while the body moves over them).
+// At the end of the cut every weight is 1 / 0 and the pose is the idle itself, so the fight begins without a step.
+//
+// Nothing of hers is changed: what her clips do not write every frame (scales, every channel that never varies) is kept
+// on bind() and put back by release(). No allocation per frame.
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+
+// The order they are listed in is the order of TURN_LIMBS in the cut (elena-turn-cut.js). hand: metres (at her full
+// size) from the wrist joint to the fingertips; thick: the radius of the limb where it goes through the skin.
+export const RIG_LIMBS=Object.freeze([
+ Object.freeze({name:'FrontHand.L',hand:.62,thick:.17}),Object.freeze({name:'MidHand.R',hand:.74,thick:.17}),
+ Object.freeze({name:'FrontFoot.R',hand:.52,thick:.23,foot:true}),Object.freeze({name:'MidHand.L',hand:.58,thick:.17}),
+ Object.freeze({name:'OuterHand.R',hand:.60,thick:.16}),Object.freeze({name:'OuterHand.L',hand:.55,thick:.16}),
+ Object.freeze({name:'RearOuterHand.R',hand:.50,thick:.15}),Object.freeze({name:'RearHand.L',hand:.52,thick:.15}),
+ Object.freeze({name:'RearInnerHand.R',hand:.48,thick:.14}),Object.freeze({name:'InnerHand.L',hand:.50,thick:.14}),
+]);
+const BACK=Object.freeze(['DEF_Spine','DEF_Chest','DEF_Neck','DEF_Head']);
+const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
+
+export function createTurnRig(){
+ const limbs=RIG_LIMBS.map(spec=>({spec,upper:null,fore:null,palm:null,volume:null,fingers:[],l1:1,l2:1,
+  // What the cut asks for: at: how far the hand is on its way (0 the idle's own place .. see place()), x,y,z the wrist's
+  // wanted place in the world, own: 1 = the idle's own hand, reach: 1 = the hand in line with the forearm, claw: how the fingers hook,
+  // size: the limb's own scale, bend: which way the elbow goes (0 its own .. 1 up and out).
+  want:{x:0,y:0,z:0,own:1,reach:0,claw:0,size:1,bend:0},
+  // What came of it (world): the shoulder, the elbow, the wrist, the fingertips, and the idle's own wrist.
+  shoulder:new Vector3(),elbow:new Vector3(),wrist:new Vector3(),tip:new Vector3(),home:new Vector3(),homeElbow:new Vector3(),homeQ:new Quaternion(),upperQ:new Quaternion(),foreQ:new Quaternion()}));
+ const back=BACK.map(()=>({node:null,q:new Quaternion(),parentQ:new Quaternion()})),hair=[],cloth=[],kept=[];
+ const body={scale:1,torso:1,x:0,y:0,z:0,pitch:0,roll:0,turn:0},bow={spine:0,chest:0,neck:0,head:0,side:0,hang:0},arms={open:0,node:[null,null]};
+ let foe=null,animator=null,abdomen=null,halo=null,haloSize=1,head=null,clasp=null;
+ // Work values.
+ const m=new Matrix(),inv=new Matrix(),a=new Vector3(),b=new Vector3(),c=new Vector3(),d=new Vector3(),axisX=new Vector3(),axisY=new Vector3(),axisZ=new Vector3(),q=new Quaternion(),q2=new Quaternion(),q3=new Quaternion(),bodyQ=new Quaternion(),headAt=new Vector3(),at=new Vector3(),turnQ=new Quaternion(),up=new Vector3(0,1,0),down=new Vector3(0,-1,0),one=new Vector3(1,1,1);
+ function keep(node){if(node&&!kept.some(k=>k.node===node))kept.push({node,p:node.position.clone(),s:node.scaling.clone(),q:node.rotationQuaternion?.clone()??null});}
+ function restore(){for(let i=0;i<kept.length;i++){const k=kept[i];k.node.position.copyFrom(k.p);k.node.scaling.copyFrom(k.s);if(k.q)k.node.rotationQuaternion.copyFrom(k.q);}}
+ // from, to: unit vectors; the shortest turn between them.
+ function swing(from,to,out){
+  const dot=from.x*to.x+from.y*to.y+from.z*to.z;
+  if(dot<-.99995){Quaternion.RotationAxisToRef(Math.abs(from.y)<.9?Vector3.CrossToRef(from,up,d).normalize():Vector3.CrossToRef(from,axisX,d).normalize(),Math.PI,out);return out;}
+  out.copyFromFloats(from.y*to.z-from.z*to.y,from.z*to.x-from.x*to.z,from.x*to.y-from.y*to.x,1+dot);out.normalize();return out;
+ }
+ // Writes a joint's own turn from its wanted turn in the world and its parent's.
+ function local(node,parentQ,worldQ){parentQ.conjugateToRef(q3);q3.multiplyToRef(worldQ,node.rotationQuaternion);}
+ // A strand of three joints: hung toward the floor by `hang`, and turned out along the floor where it would go through it.
+ function strand(line,parent,hang,k0,S){
+  const floor=foe.actor.position.y+.07,HS=S*animator.actor.scaling.y;let low=false;
+  turnQ.copyFrom(parent.absoluteRotationQuaternion);Vector3.TransformCoordinatesToRef(line[0].position,parent.getWorldMatrix(),at);
+  if(hang<=0&&at.y-floor>1.75*HS*(line[1]?.position.y??0)+HS*(line[2]?.position.y??0))return;
+  for(let k=0;k<line.length;k++){
+   const n=line[k],long=(k+1<line.length?line[k+1].position.y:line[k].position.y)*HS;
+   turnQ.multiplyToRef(n.rotationQuaternion,q);a.copyFrom(up).applyRotationQuaternionInPlace(q);c.copyFrom(a);
+   if(k===0&&hang>0){Vector3.LerpToRef(a,down,hang,c);if(c.lengthSquared()<1e-6)c.copyFrom(down);}
+   c.normalize();const least=(floor-at.y)/Math.max(.05,long);
+   if(c.y<least){low=true;const y=Math.max(-.98,Math.min(.6,least)),fx=c.x+axisZ.x*.35+k0*.12*axisX.x,fz=c.z+axisZ.z*.35+k0*.12*axisX.z,flat=Math.hypot(fx,fz)||1,w=Math.sqrt(1-y*y);c.copyFromFloats(fx/flat*w,y,fz/flat*w);}
+   if(low||hang>0){swing(a,c,q2);q2.multiplyToRef(q,q);local(n,turnQ,q);}
+   turnQ.copyFrom(q);at.x+=c.x*long;at.y+=c.y*long;at.z+=c.z*long;
+  }
+ }
+ return {
+  limbs,body,bow,arms,
+  get bound(){return foe;},
+  get headAt(){return headAt;},
+  get claspAt(){return clasp?.getAbsolutePosition?.()??headAt;},
+  set halo(v){haloSize=v;},get halo(){return haloSize;},
+  get abdomenAt(){return b;},
+  bind(next){
+   if(foe===next)return !!abdomen;this.release();
+   const nodes=next?.nodes,anim=next?.animator;
+   if(!nodes?.DEF_Abdomen||typeof anim?.refreshPose!=='function'||typeof anim.sample!=='function')return false;
+   foe=next;animator=anim;abdomen=nodes.DEF_Abdomen;halo=nodes.CTRL_Halo_Orbit??null;clasp=nodes.DEF_Prayer_Clasp??null;
+   for(let i=0;i<BACK.length;i++)back[i].node=nodes[BACK[i]]??null;head=back[3].node;
+   hair.length=0;for(const name in nodes)if(/^DEF_Hair_\d_1$/.test(name)){const line=name.slice(0,-1);hair.push([nodes[name],nodes[line+2],nodes[line+3]].filter(Boolean));}
+   cloth.length=0;for(let i=1;i<=3;i++){const line=[1,2,3].map(k=>nodes['DEF_Cloth_'+i+'_'+k]).filter(Boolean);if(line.length===3)cloth.push(line);}
+   arms.node[0]=nodes['DEF_Prayer_UpperArm.L']??null;arms.node[1]=nodes['DEF_Prayer_UpperArm.R']??null;
+   for(const limb of limbs){
+    const id='DEF_'+limb.spec.name,foot=limb.spec.foot;
+    limb.upper=nodes[id+(foot?'_Thigh':'_UpperArm')]??null;limb.fore=nodes[id+(foot?'_Shin':'_Forearm')]??null;limb.palm=nodes[id+(foot?'_Foot':'_Palm')]??null;limb.volume=nodes[id+'_Forearm_Volume']??null;
+    limb.fingers.length=0;for(let f=1;f<=5;f++)for(let k=1;k<=3;k++){const node=nodes[id+(foot?'_Toe':'_Finger')+f+'_'+k];if(node)limb.fingers.push({node,k});}
+    keep(limb.upper);keep(limb.fore);keep(limb.palm);keep(limb.volume);for(const f of limb.fingers)keep(f.node);
+   }
+   keep(abdomen);keep(halo);for(const j of back)keep(j.node);for(const list of [hair,cloth])for(const line of list)for(const n of line)keep(n);keep(arms.node[0]);keep(arms.node[1]);
+   return true;
+  },
+  // Her idle for this moment, then the cut's pose over it.
+  apply(dt){
+   if(!foe||!abdomen)return false;
+   restore();animator.sampleInterval=0;animator.transition(foe.brain?.idle??'idle');animator.update(Math.max(dt,1e-4));
+   const actorQ=foe.actor.absoluteRotationQuaternion??Quaternion.IdentityReadOnly;
+   axisX.copyFromFloats(1,0,0).applyRotationQuaternionInPlace(actorQ);axisY.copyFromFloats(0,1,0);axisZ.copyFromFloats(0,0,1).applyRotationQuaternionInPlace(actorQ);
+   const S=body.scale;
+   // 1 · what the idle has: every hand's own place and turn, the back's turns.
+   for(let i=0;i<limbs.length;i++){
+    const l=limbs[i];if(!l.upper||!l.fore||!l.palm)continue;
+    l.home.copyFrom(l.palm.getAbsolutePosition());l.homeElbow.copyFrom(l.fore.getAbsolutePosition());l.shoulder.copyFrom(l.upper.getAbsolutePosition());
+    l.homeQ.copyFrom(l.palm.absoluteRotationQuaternion);l.upperQ.copyFrom(l.upper.absoluteRotationQuaternion);l.foreQ.copyFrom(l.fore.absoluteRotationQuaternion);
+    l.l1=Vector3.Distance(l.shoulder,l.homeElbow);l.l2=Vector3.Distance(l.homeElbow,l.home);
+   }
+   for(let i=0;i<back.length;i++){const j=back[i];if(!j.node)continue;j.q.copyFrom(j.node.absoluteRotationQuaternion);j.parentQ.copyFrom((i?back[i-1].node:abdomen).absoluteRotationQuaternion);}
+   // 2 · the pelvis: carried, tipped, smaller.
+   a.copyFrom(abdomen.getAbsolutePosition());a.x+=axisX.x*body.x+axisZ.x*body.z;a.y+=body.y;a.z+=axisX.z*body.x+axisZ.z*body.z;
+   abdomen.parent.getWorldMatrix().invertToRef(inv);Vector3.TransformCoordinatesToRef(a,inv,abdomen.position);
+   abdomen.scaling.scaleInPlace(S);
+   Quaternion.RotationAxisToRef(axisX,body.pitch,q);Quaternion.RotationAxisToRef(axisZ,body.roll,q2);q.multiplyToRef(q2,q);Quaternion.RotationAxisToRef(axisY,body.turn,q2);q2.multiplyToRef(q,q);
+   q2.copyFrom(abdomen.absoluteRotationQuaternion);q.multiplyToRef(q2,bodyQ);
+   abdomen.parent.absoluteRotationQuaternion.conjugateToRef(q3);q3.multiplyToRef(bodyQ,abdomen.rotationQuaternion);
+   // 3 · the back, joint by joint: each adds its own turn about her side.
+   for(let i=0;i<back.length;i++){
+    const j=back[i];if(!j.node)continue;const turn=i===0?bow.spine:i===1?bow.chest:i===2?bow.neck:bow.head;
+    Quaternion.RotationAxisToRef(axisX,turn,q);
+    if(i>=2&&bow.side){Quaternion.RotationAxisToRef(axisZ,bow.side*.5,q2);q.multiplyToRef(q2,q);}
+    q.multiplyToRef(j.q,q2);local(j.node,j.parentQ,q2);
+   }
+   // 4 · her own two arms opened from the clasp (0: as she always holds them).
+   if(arms.open)for(let i=0;i<2;i++){const n=arms.node[i];if(!n)continue;Quaternion.RotationAxisToRef(axisZ,(i?1:-1)*arms.open,q);n.parent.absoluteRotationQuaternion.conjugateToRef(q3);q3.multiplyToRef(q,q2);q2.multiplyToRef(n.absoluteRotationQuaternion,n.rotationQuaternion);}
+   if(body.torso!==1&&back[0].node)back[0].node.scaling.scaleInPlace(Math.max(.05,body.torso));
+   if(halo)halo.scaling.scaleInPlace(Math.max(.001,haloSize));
+   abdomen.markAsDirty();abdomen.computeWorldMatrix(true);
+   for(let i=0;i<back.length;i++){const n=back[i].node;if(n){n.markAsDirty();n.computeWorldMatrix(true);}}
+   // 5 · the hair hangs from a bowed head, her cloths from the hips; both lie down on the floor.
+   if(head)for(let i=0;i<hair.length;i++)strand(hair[i],head,bow.hang,i-2,S*body.torso);
+   for(let i=0;i<cloth.length;i++)strand(cloth[i],abdomen,0,i-1,S);
+   // 6 · the limbs.
+   const world=abdomen.getWorldMatrix(),bq=abdomen.absoluteRotationQuaternion;
+   for(let i=0;i<limbs.length;i++){
+    const l=limbs[i],w=l.want;if(!l.upper||!l.fore||!l.palm)continue;
+    const size=Math.max(.02,w.size),s=S*size;l.upper.scaling.scaleInPlace(size);
+    Vector3.TransformCoordinatesToRef(l.upper.position,world,l.shoulder);
+    const l1=l.l1*s,l2=l.l2*s,o=w.own;
+    // Where the wrist is to be: the idle's own place (lower for a smaller hand), or the cut's.
+    const hx=l.home.x,hy=foe.actor.position.y+(l.home.y-foe.actor.position.y)*s,hz=l.home.z;
+    a.copyFromFloats(w.x+(hx-w.x)*o,w.y+(hy-w.y)*o,w.z+(hz-w.z)*o);
+    // Never farther than the limb is long: along the floor first, then straight at it.
+    const most=(l1+l2)*.985;let dx=a.x-l.shoulder.x,dy=a.y-l.shoulder.y,dz=a.z-l.shoulder.z;const far=Math.hypot(dx,dy,dz);
+    if(far>most){const flat=Math.hypot(dx,dz),room=Math.sqrt(Math.max(0,most*most-dy*dy));if(Math.abs(dy)<most*.95&&flat>1e-4){const k=Math.min(1,room/flat);dx*=k;dz*=k;}else{const k=most/far;dx*=k;dy*=k;dz*=k;}a.copyFromFloats(l.shoulder.x+dx,l.shoulder.y+dy,l.shoulder.z+dz);}
+    const dist=Math.max(1e-3,Math.hypot(dx,dy,dz)),near=Math.abs(l1-l2)*1.02,D=Math.max(dist,near+1e-3);
+    // The elbow: on the side the idle's own elbow is, or up and away from her.
+    b.copyFromFloats(dx/dist,dy/dist,dz/dist);
+    c.copyFrom(l.homeElbow).subtractInPlace(l.home);d.copyFromFloats(l.homeElbow.x-foe.actor.position.x,2.6,l.homeElbow.z-foe.actor.position.z);
+    c.normalize();d.normalize();Vector3.LerpToRef(c,d,w.bend,c);
+    let k=c.x*b.x+c.y*b.y+c.z*b.z;c.x-=b.x*k;c.y-=b.y*k;c.z-=b.z*k;if(c.lengthSquared()<1e-5)c.copyFromFloats(-b.z,0,b.x);c.normalize();
+    const along=clamp((l1*l1-l2*l2+D*D)/(2*D),-l1,l1),high=Math.sqrt(Math.max(0,l1*l1-along*along));
+    l.elbow.copyFromFloats(l.shoulder.x+b.x*along+c.x*high,l.shoulder.y+b.y*along+c.y*high,l.shoulder.z+b.z*along+c.z*high);
+    // Upper bone: the idle's turn swung onto the new line (so the skin twists no more than it must).
+    d.copyFrom(up).applyRotationQuaternionInPlace(l.upperQ);a.copyFrom(l.elbow).subtractInPlace(l.shoulder).normalize();
+    swing(d,a,q);q.multiplyToRef(l.upperQ,q2);l.upperQ.copyFrom(q2);local(l.upper,bq,l.upperQ);
+    // Forearm.
+    l.wrist.copyFromFloats(l.shoulder.x+dx,l.shoulder.y+dy,l.shoulder.z+dz);
+    d.copyFrom(up).applyRotationQuaternionInPlace(l.foreQ);a.copyFrom(l.wrist).subtractInPlace(l.elbow).normalize();
+    swing(d,a,q);q.multiplyToRef(l.foreQ,q2);l.foreQ.copyFrom(q2);local(l.fore,l.upperQ,l.foreQ);
+    if(l.volume)l.volume.rotationQuaternion.copyFrom(l.fore.rotationQuaternion);
+    // The hand: its own way of standing, or in line with the forearm.
+    if(w.reach>0){d.copyFrom(up).applyRotationQuaternionInPlace(l.homeQ);swing(d,a,q);q.multiplyToRef(l.homeQ,q2);Quaternion.SlerpToRef(l.homeQ,q2,clamp(w.reach),l.homeQ);}
+    local(l.palm,l.foreQ,l.homeQ);
+    d.copyFrom(up).applyRotationQuaternionInPlace(l.homeQ);l.tip.copyFromFloats(l.wrist.x+d.x*l.spec.hand*s,l.wrist.y+d.y*l.spec.hand*s,l.wrist.z+d.z*l.spec.hand*s);
+    if(w.claw)for(let f=0;f<l.fingers.length;f++){const g=l.fingers[f];Quaternion.RotationAxisToRef(axisUnit,w.claw*(g.k===1?.55:.9),q);g.node.rotationQuaternion.multiplyToRef(q,g.node.rotationQuaternion);}
+   }
+   animator.refreshPose();animator.applyCloth?.(Math.max(dt,1e-4));
+   if(head)headAt.copyFrom(head.getAbsolutePosition());b.copyFrom(abdomen.getAbsolutePosition());
+   return true;
+  },
+  // The whole pose back to the idle's own.
+  rest(){
+   body.scale=body.torso=1;body.x=body.y=body.z=body.pitch=body.roll=body.turn=0;bow.spine=bow.chest=bow.neck=bow.head=bow.side=bow.hang=0;arms.open=0;haloSize=1;
+   for(let i=0;i<limbs.length;i++){const w=limbs[i].want;w.own=1;w.reach=w.claw=w.bend=0;w.size=1;}
+  },
+  release(){
+   if(foe){restore();if(!foe.actor?.isDisposed?.()&&animator&&!animator.disposed){animator.sample(0);}}
+   kept.length=0;hair.length=cloth.length=0;for(const l of limbs){l.upper=l.fore=l.palm=l.volume=null;l.fingers.length=0;}for(const j of back)j.node=null;
+   arms.node[0]=arms.node[1]=null;foe=animator=abdomen=halo=head=clasp=null;this.rest();
+  },
+ };
+}
+const axisUnit=new Vector3(1,0,0);
