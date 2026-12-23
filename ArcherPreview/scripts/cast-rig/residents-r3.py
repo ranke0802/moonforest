@@ -1,13 +1,14 @@
 # residents-r3.py : the sheet villagers' third rig revision (2026-12-24, both approved by the user).
 #  legs   (merchant, youth, farmer, herbalist, elder-woman, vigilante): the auto-rig had given the shins to the thigh and hip bones; bone heat on the
-#         model's own skeleton (relegs.py) gives them back. Only corners below the hips change; the r2 heads stay as they are.
+#         model's own skeleton (legs/relegs.py) gives them back: whole legs for the men, only what is under the hem for the women (farmer: under .46 .60 .155 .19; herbalist: under .36 .46 .08 .10 hem;
+#         elder-woman: under .20 .30 .085 .11 hem). Only corners below the hips change; the r2 heads stay as they are.
 #  faces  (merchant, farmer, the blacksmith of resident2, the foster father): drawn anew on a sheet of their own (faces/people.py).
 # Reads what those tools left (WEIGHTS/w-ROLE.npz, FACES/NAME-new.pkl, MODELS/NAME.glb for the KTX2 pictures); writes content files, the r3 manifests,
 # src/v03/resident-face-models.js and src/v03/seated-instructor-asset.js. Clips, bones, triangles and the other pictures are the files that were there.
 import json,struct,hashlib,pickle,copy,sys
 from pathlib import Path
 import numpy as np
-WEIGHTS,FACES,MODELS=(Path(a) for a in(sys.argv[1:4] or('/home/claude/wt/out-rig','/home/claude/faces','/home/claude/wt/out-faces/models')))
+WEIGHTS,FACES,MODELS=(Path(a) for a in(sys.argv[1:4] or('/home/claude/faces/legs','/home/claude/faces','/home/claude/wt/out-faces/models')))
 ROOT=Path(__file__).resolve().parents[2];A=ROOT/'public/assets';C=A/'content'
 K={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16};T={5121:'u1',5123:'<u2',5125:'<u4',5126:'<f4'}
 def put(b,ext):n=hashlib.sha256(b).hexdigest()+ext;(C/n).write_bytes(b);return n

@@ -66,9 +66,12 @@ test('r3 of the cast: legs on their own bones, heads as r2 left them, clips, bon
    const chin=list=>{const h=list.filter(p=>p.y>1.56);return h.reduce((s,p)=>s+p.on(/^Head$/),0)/h.length;};assert.ok(Math.abs(chin(A)-chin(B))<.002,'the head is held as before');
    // The shins: under the knee and over the boot (.52 and .16 m of 1.85).
    if(role!=='moonforest-resident2-blacksmith'){
-    const skirt=['herbalist','elder-woman'].includes(role),shin=(list,bone)=>{const s=list.filter(p=>p.y>.2&&p.y<.3&&Math.abs(p.x)<.3);return s.reduce((n,p)=>n+p.on(bone),0)/s.length;};
-    if(skirt){assert.ok(shin(B,/(Left|Right)(Leg|Foot)$/)>shin(A,/(Left|Right)(Leg|Foot)$/),role);A.forEach((p,i)=>{if(p.y>.5&&i%5===0)assert.ok(Math.abs(p.on(/Hips|UpLeg/)-B[i].on(/Hips|UpLeg/))<1e-5,role+': the skirt hangs as it did');});}
-    else assert.ok(shin(B,/(Left|Right)(Leg|Foot)$/)>.8,role+' '+shin(B,/(Left|Right)(Leg|Foot)$/).toFixed(2)+' (was '+shin(A,/(Left|Right)(Leg|Foot)$/).toFixed(2)+')');
+    const skirt=['herbalist','elder-woman','farmer'].includes(role),shin=(list,bone)=>{const s=list.filter(p=>p.y>.2&&p.y<.3&&Math.abs(p.x)<.3&&(!skirt||Math.hypot(Math.abs(p.x)-.12,p.z-.03)<.085));return s.reduce((n,p)=>n+p.on(bone),0)/s.length;};
+    if(skirt){assert.ok(shin(B,/(Left|Right)(Leg|Foot)$/)>shin(A,/(Left|Right)(Leg|Foot)$/),role);const cloth=list=>list.filter(p=>p.y>.71&&p.y<1.1).sort(sort),C=cloth(A),D=cloth(B);assert.equal(C.length,D.length);C.forEach((p,i)=>{if(i%5===0)assert.ok(Math.abs(p.on(/Hips|UpLeg/)-D[i].on(/Hips|UpLeg/))<1e-5,role+': skirt and apron hang as they did');});
+     // Out from the legs a hem is cloth: no corner of it goes with a boot. (Before: up to a whole one, which tore scraps out of it at every step.)
+     if(role!=='farmer')for(const p of B)if(p.y>.24&&p.y<.7&&Math.hypot(Math.abs(p.x)-.12,p.z-.03)>.2)assert.ok(p.on(/(Left|Right)(Leg|Foot|ToeBase|Toe_End)$/)<.05,role+' '+[p.x,p.y,p.z,p.on(/Leg$|Foot$/)]);
+    }
+    if(!skirt||role==='farmer')assert.ok(shin(B,/(Left|Right)(Leg|Foot)$/)>.8,role+' '+shin(B,/(Left|Right)(Leg|Foot)$/).toFixed(2)+' (was '+shin(A,/(Left|Right)(Leg|Foot)$/).toFixed(2)+')');
    }
    for(const p of out.meshes[0].primitives){const w=values(out,p.attributes.WEIGHTS_0);for(let i=0;i<w.length;i+=4)assert.ok(Math.abs(w[i]+w[i+1]+w[i+2]+w[i+3]-1)<1e-4);}
    // Babylon reads the same numbers.
