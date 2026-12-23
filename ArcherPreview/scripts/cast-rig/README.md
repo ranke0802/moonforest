@@ -27,6 +27,15 @@
    엘레나 몸 손질은 `body_back.sh`(뒤·옆모습, 가방 뒤 치마, 치마 안감)와 `sleevefit.py`(소매 안쪽을 팔과 치마 사이로 눕히고, 소매 속 팔과 망토 밑 소매를 가늘게), 요아힘은 `jclean.py`. 재는 도구(묶기 전 GLB로): `holes.py`(치마 사이로 보이는 다리), `poke.py`(소매를 뚫는 팔, 망토를 뚫는 소매), `sleevecape.py`, `studio/body.mjs`(손·소매가 치마에 든 깊이), 그림은 `see5.py`.
    **멈춘 사진만으로는 모자란다.** 천이 다리보다 한 박자 늦어 무릎이 비치는 것은 영상에서만 보였다. `studio/film.mjs`로 움직임을 찍어 본다.
 
+## 새 머리 (2026-12-24, `head2/`, 사용자 승인: 엘레나 "내가 생각하던 엘레나야!!", 요아힘 B)
+생성된 머리를 **생긴 그대로** 지금 몸에 얹는다. 휘거나 원화를 다시 투영하지 않는다(그렇게 한 판은 "모양 다 망가짐"으로 반려됐다). 게임에서는 `?heads=new`로만 켜진다(`cast-direct.js`).
+1. `cheek.py e`(엘레나 볼만 다른 시안의 둥근 볼로), `stains.py`/`stains_j.py`(진짜 얼룩만 4096 원본에서), `even.py`(피부의 넓은 얼룩), `hairpaint_j.py`(요아힘 머리카락에 묻은 살색).
+2. `plain.py e|j`: 가려지는 옷깃과 후드를 잘라 내고, 크기와 자리를 맞추고(`SEAT`), 목과 땋은 머리를 이어 2048 그림 한 장으로 다시 편다. `crumbs.py`: 남은 옷깃 조각. `stubble_j.py`: 요아힘 턱의 잔수염(획 65개).
+3. `mount_plain.py e|j out.glb`: 지금 뼈대에 붙인다. 옛 머리가 가리던 옷깃·후드 그림은 `body_e.py`/`body_j.py`가 몸 쪽에서 메운다. `jaw_line.py`: 옆에서 보이는 턱선(`src/v03/data/face-line-joachim.json`).
+4. `../head-swap.mjs 지금.glb 머리.glb 결과.glb elena|joachim 몸그림.png`: 게임의 지금 몸에 머리와 몸 그림만 바꿔 넣는다. **몸이 바뀌면 이 단계만 다시 한다.**
+5. 표정(`src/v03/face-sheet.js`, 사용자: "엘레나 표정 100점!!!"): `express.py`가 **승인된 얼굴의 그림 자체**에서 눈꺼풀·눈썹·입선만 움직여 만들고(새로 그린 것은 눈물·홍조·벌린 입뿐), `film.py e|j 이름,…`이 얼굴 바로 앞의 얇은 막(그림 한 장, 그리기 한 번)으로 묶는다. `../face-atlas.mjs`로 KTX2. 세기는 승인된 값(`PE`)이니 바꾸지 않는다. 표정이 없으면 막은 그려지지 않는다.
+6. `same_face.py e j`로 승인본과 견준 뒤 `lock_heads.py`가 `tests/fixtures/heads-approved.json`을 쓴다. 그 뒤로 얼굴이 0.02 mm라도 움직이면 `tests/v04-new-heads.test.js`가 막는다.
+
 ## 확인
 - `studio/`: **모델을 고칠 때는 이것으로 본다.** `cast-direct.js` 그대로(카툰, 외곽선, 천) 두 모델만 띄우는 화면이라 한 번에 20초가 안 걸린다(게임 전체는 8분). `build.sh` 한 번, 그다음 `COLS=4 node st.mjs out.jpg e=e55.glb j=j41.glb e:Running:.05:-35:.75:1.28 …`(누구:동작:시각:각도:높이 폭:가운데 높이). `cape-arms.js`를 바꾸면 `build.sh` 뒤 `RELOAD=1`.
 - `studio/film.mjs OUT.mp4 e:Running:5:-35:1.85:.86:2.1 …`(누구:동작:초속:각도:화면 높이:가운데 높이:초): 움직이는 모습을 영상으로. `st.mjs`의 여덟째 칸도 초속이다(그 속도로 2.5초 달린 뒤의 천).
