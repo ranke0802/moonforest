@@ -1629,7 +1629,7 @@ export function setupV03(api){
     }
     state.playSeconds+=dt;state.sinceSave+=dt;story.update(dt,s);stage2.update(dt,s);
     chapterEndFrame(dt);
-    partyFrame.playing=!story.sceneActive&&!story.cutActive;partyFrame.blocked=story.dialogueOpen||input.suspended===true||gate.active===true||!s.ready;partyFrame.ready=s.ready&&!state.arriving;party.update(dt*story.timeScale*combatFeel.timeScale,partyFrame);
+    partyFrame.playing=!story.sceneActive&&!story.cutActive;partyFrame.blocked=story.dialogueOpen||input.suspended===true||gate.active===true||!s.ready;partyFrame.talking=story.dialogueOpen;partyFrame.ready=s.ready&&!state.arriving;party.update(dt*story.timeScale*combatFeel.timeScale,partyFrame);
     combatTarget.update(dt,api.getController()?.state,api.getPlayer()?.position,s.mapId);
     if(story.sceneActive!==state.trailScene){state.trailScene=story.sceneActive;state.wagonShown=false;trail.mark(state.trailScene?'play:opening-scene':'play');}
     if(story.sceneActive&&!state.wagonShown&&!opening.covering&&!doc.hidden){gallery.scene('wagon');state.wagonShown=true;}

@@ -14,14 +14,14 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  const spec=DIRECT_CAST[id];if(!spec)throw new Error('party body: '+id);
  const direct=makeWorld(world,spec),rootQ=new Quaternion(),scaling=new Vector3(),position=new Vector3(),turned=new Quaternion(),back=new Vector3();
  let record=null,lighter=null,rig=null,memory=null,followed=null,disposed=false,shown=false,job=null;const binds=new WeakMap();
- let clip=null,clipTime=0,clipRate=1,clipLoop=true,mode=null,fade=0,yaw=0,scale=1;
+ let clip=null,clipTime=0,clipRate=1,clipLoop=true,clipShare=1,mode=null,fade=0,yaw=0,scale=1;
  // A joint in the world right now: this frame's pose is not drawn yet (a forced matrix makes every parent's first).
  const jointAt=joint=>{joint.computeWorldMatrix(true);return joint.absolutePosition;};
  // The gold light of a blessing on this body (character-aura.js), written by the party.
  const aura={strength:0,phase:0};
  // Joachim: whether Elena's ribbon is on his arm yet (bare-arm.js).
  let arm=null,tied=true;
- const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}];
+ const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}],mixed=[{clipId:'',time:0,weight:0},{clipId:'',time:0,weight:1}];
  const root=()=>record?.encounter.actor??null;
  // A clip this model does not have, by one that stands in for it (cast-direct.js stands).
  const real=name=>record&&!record.entry.geometry.clipDurations[name]&&spec.stands?.[name]||name;
@@ -37,7 +37,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
    return job??=direct.add('party-'+id,{position:[0,-60,0]}).then(made=>{
     if(disposed){direct.remove();return null;}
     lighter=lightenCast(world,made,height,{key:id});
-    record=made;rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);root().setEnabled(false);
+    record=made;made.living?.lead?.();made.cloth?.lead?.();rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);root().setEnabled(false);
     for(const mesh of made.encounter.asset.meshes??[])mesh.metadata={...mesh.metadata,aura};
     if(id==='joachim'){arm=createBareArm(made.encounter.asset);arm.set(!tied);}
     scale=height/spec.height;return made;
@@ -47,12 +47,12 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   get shown(){return shown;},
   at(x,y,z,heading=yaw){place.x=x;place.y=y;place.z=z;yaw=heading;},
   // Its own clip: name, speed, loop or once. The same clip goes on unless it is asked to start again.
-  // cut: at once, without the short cross-fade.
-  play(name,{rate=1,loop=true,restart=false,time=0,cut=false}={}){
+  // cut: at once, without the short cross-fade. share: how much of it, over its own standing pose (small steps on the spot).
+  play(name,{rate=1,loop=true,restart=false,time=0,cut=false,share=1}={}){
    if(!length(name))return false;name=real(name);
    clipRate=rate;clipLoop=loop;
-   if(mode==='clip'&&clip===name&&!restart)return true;
-   if(cut)fade=0;else fadeFrom();mode='clip';clip=name;clipTime=time;return true;
+   if(mode==='clip'&&clip===name&&clipShare===share&&!restart)return true;
+   if(cut)fade=0;else fadeFrom();mode='clip';clip=name;clipShare=share;clipTime=time;return true;
   },
   get done(){return mode==='clip'&&!clipLoop&&clipTime>=length(clip)-1e-3;},
   // Whatever comes next grows out of the pose it has right now (off the horse and at once in the warrior's stance).
@@ -73,7 +73,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
    if(!record||!shown)return;record.cloth?.hold?.(shared);
    // Under the warrior's own pose it looks where she looks; on its own feet it may look about. A scene that wants more says so after this.
    // It stands and waits (idle-gestures.js) in its own standing clip, and not while there is a fight.
-   const living=record.living;if(living){living.set({look:mode==='clip'&&clipLoop,breath:mode==='clip'?1:.5,still:mode==='clip'&&clipLoop&&clip===real('Idle_Stand')&&!world?.v03?.combatLocksTravel,blend:fade>0});living.shut(0);}
+   const living=record.living;if(living){living.set({look:mode==='clip'&&clipLoop,breath:mode==='clip'?1:.5,still:mode==='clip'&&clipLoop&&clip===real('Idle_Stand')&&!world?.v03?.combatLocksTravel,blend:fade>0});living.shut(0);living.watch?.(null);}
    const node=root();
    if(mode==='hero'&&carrier){
     carrier.computeWorldMatrix(true);carrier.getWorldMatrix().decompose(scaling,rootQ,position);
@@ -93,12 +93,17 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
      clipTime+=dt*clipRate;const end=length(clip);
      // a clip may run backwards (rate below nothing: her steps when she backs away)
      if(clipLoop){clipTime%=Math.max(end,1e-3);if(clipTime<0)clipTime+=end;}else clipTime=Math.max(0,Math.min(clipTime,end));
-     one[0].clipId=clip;one[0].time=clipTime;record.sampler.sample(one,0,false);
+     if(clipShare<1){const [still,step]=mixed;still.clipId=real('Idle_Stand');still.weight=1-clipShare;step.clipId=clip;step.time=clipTime;step.weight=clipShare;record.sampler.sample(mixed,0,false);}
+     else{one[0].clipId=clip;one[0].time=clipTime;record.sampler.sample(one,0,false);}
     }else if(mode==='stroke'){clipTime+=dt*clipRate;clip(rig,clipTime);}
    }
    if(fade>0){memory.blend(fade/FADE);fade=Math.max(0,fade-dt);}
    node.computeWorldMatrix(true);
   },
+  // Life (living-face.js), then cloth (cloth-trail.js), on the finished pose of this frame, whoever wrote it: the party asks for both after its
+  // last layer. By their own observers (taken off in load) they came before it: the breath was written over, and the skirt made room for the
+  // legs of the frame before (seen through it at 15 pictures a second: 384 dots of leg against 191 now, 2026-12-23).
+  live(dt){if(!shown||!record)return;record.living?.update(dt);record.cloth?.update(dt);},
   turnToward(target,rate,dt){const step=wrap(target-yaw);yaw+=Math.max(-rate*dt,Math.min(rate*dt,step));return Math.abs(step);},
   dispose(){if(disposed)return;disposed=true;record=null;rig=memory=followed=null;lighter?.dispose();lighter=null;arm?.dispose();arm=null;direct.remove();},
  };

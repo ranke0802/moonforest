@@ -371,7 +371,7 @@ export function createCoachDrillController({
     strike.foe = foe; strike.play = 'feed'; strike.phase = 'feed';
    } else if ((play === 'charge' || play === 'snap' || play === 'stand') && !scene.active) {
     drillWolf(foe, play, dt, hurt);
-   } else if (!scene.active && (foe.storyHold || foe.storyTell)) {
+   } else if (!scene.active && (foe.storyHold && !foe.storyHold.told || foe.storyTell)) {
     strike.foe = null; strike.play = null; syncDrillTell(foe, false); cancelSoftGaze();
     foe.triggerFlash?.(0);
     releaseWolf(foe);

@@ -158,8 +158,9 @@ export const ACT2=Object.freeze({
   {cam:"eside",e:{pose:"sit",look:"out"}},
   ["엘레나",1,"요아힘. 저는 더 가까이는 못 가요. 가고 싶어도요.","Joachim. I can’t come any closer than this. Even if I want to.","ヨアヒム。私、これ以上は近づけません。近づきたくても。","约阿希姆，我不能再靠近了。就算想，也不行。","Joachim. Em không thể đến gần hơn nữa. Dù có muốn."],
   {cam:"jsit",j:{look:"e"}},
-  ["요아힘",0,"압니다. 방앗간 집 막내가 오늘 저한테 돌을 던졌어요. 아주 건강하더군요.","I know. The miller’s youngest threw a stone at me today. He’s in very good health.","わかっています。粉屋の末っ子が今日、俺に石を投げました。とても元気でした。","我知道。磨坊家的小儿子今天朝我扔石头了。身体好得很。","Tôi biết. Hôm nay thằng út nhà cối xay ném đá vào tôi. Nó khỏe lắm."],
-  ["요아힘",0,"그 약속으로 그 애가 살았습니다. 그러니까 저는 문 앞에 있겠습니다. 열어 달라고는 안 할 겁니다.","Your promise is why he’s alive. So I’ll stay outside your door. I won’t ask you to open it.","あなたの約束で、あの子は生きています。だから俺は扉の前にいます。開けてくれとは言いません。","他是因为你的约定才活下来的。所以我就待在门前，不会求你开门。","Nhờ lời hứa ấy mà nó sống. Nên tôi sẽ ở trước cửa thôi. Tôi sẽ không xin em mở."],
+  // Out of the day behind them: the chief's "한 사람도 잃지 않았네" (c2-captain) and his own "나는 앞만 봐서" (c2-your-back).
+  ["요아힘",0,"압니다. 오늘 한 사람도 안 잃었잖아요. 저는 앞만 막았고, 다친 사람들은 그 빛이 살렸습니다.","I know. We didn’t lose anyone today. I only held the front. The wounded are alive because of your light.","わかっています。今日、ひとりも失いませんでした。俺は前を防いだだけで、怪我人を救ったのはその光です。","我知道。今天一个人都没少。我只是挡在前面，救活伤员的是那道光。","Tôi biết. Hôm nay không mất một ai. Tôi chỉ chặn phía trước, còn cứu người bị thương là ánh sáng ấy."],
+  ["요아힘",0,"그 약속으로 다들 살았습니다. 그러니까 저는 문 앞에 있겠습니다. 열어 달라고는 안 할 겁니다.","It was your promise that saved them. So I’ll stay outside your door. I won’t ask you to open it.","その約束で、みんな生きています。だから俺は扉の前にいます。開けてくれとは言いません。","大家是因为你的约定才活下来的。所以我就待在门前，不会求你开门。","Nhờ lời hứa ấy mà mọi người còn sống. Nên tôi sẽ ở trước cửa thôi. Tôi sẽ không xin em mở."],
   {cam:"two"},
   ["엘레나","moon-talk","평생 문 앞이면요?","What if it’s the door all your life?","一生、扉の前だったら？","要是一辈子都在门前呢？","Nếu cả đời chỉ ở trước cửa thì sao?"],
   ["요아힘","moon-talk","전망이 좋던데요.","The view’s been good so far.","眺めは、いいですよ。","那里风景不错。","Ở đó ngắm cảnh đẹp lắm."],
@@ -175,7 +176,7 @@ export const ACT2=Object.freeze({
   ["","palisade-moon","나는 움직이지 않았다. 달이 목책을 다 넘어갈 때까지.","I did not move. Not until the moon had crossed the whole palisade.","私は動かなかった。月が柵を越えきるまで。","我一动也没动，直到月亮越过整道木栅。","Tôi không nhúc nhích. Cho đến khi trăng đi hết hàng rào."],
  ],
  'c2-ring':[
-  {set:"tower",cam:"bell",e:{pose:"ring",look:"j",at:[.24,-.24,215]},j:{pose:"sleepWall",at:[-.46,.42,175]}},
+  {set:"tower",cam:"bell",e:{pose:"ring",look:"j",at:[.215,-.275,215]},j:{pose:"sleepWall",at:[-.46,.42,175]}},
   ["",0,"종을 한 번 쳤다. 되도록 작게.","I rang the bell once. As softly as I could.","鐘を一度だけ鳴らした。できるだけ小さく。","我敲了一下钟。尽量轻。","Tôi đánh một tiếng chuông. Khẽ hết sức."],
   {cam:"moonwide"},
   ["엘레나",1,"오늘도 모두 무사해요. …당신도요.","Everyone is safe tonight. …You too.","今日もみんな無事です。…あなたも。","今天大家也都平安。……你也是。","Hôm nay mọi người đều bình an. …Cả anh nữa."],

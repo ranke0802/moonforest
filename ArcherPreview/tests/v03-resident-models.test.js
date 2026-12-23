@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {NullEngine,Scene,StandardMaterial,VertexBuffer} from '@babylonjs/core';
+import {NullEngine,Quaternion,Scene,StandardMaterial,TransformNode,Vector3,VertexBuffer} from '@babylonjs/core';
 import {readMapContainer} from '../src/map-container.js';
 import {withResidentFaceRig} from '../src/v03/resident-face-models.js';
 import {CAST_ENTRIES} from '../src/v03/cast-catalog.js';
@@ -137,5 +137,24 @@ test('the seated instructor has two native clips, five joints, two draws, a shar
   visual.talk(true,ref);visual.talk(false);update();assert.ok(Math.abs(head.rotationQuaternion.toEulerAngles().y)>.5);
   visual.watch(null);update();assert.ok(Math.abs(head.rotationQuaternion.toEulerAngles().y)<.03);
   visual.dispose();assert.equal(scene.animationGroups.length,0);
+ }finally{scene.dispose();engine.dispose();}
+});
+
+// User 2026-12-23: "촌장 기본 자세가 너무 엉거주춤함. 팔짱 끼고 방어적인 자세였으면 좋겠음."
+test('the chief stands with his arms crossed all through his standing clip, and a walk has his arms back',async()=>{
+ const {createStance,STANCES}=await import('../src/v03/villager-stance.js'),{createCinematicPoseSampler}=await import('../src/cinematic-pose-sampler.js'),{CAST_MODELS,CAST_PROFILES}=await import('../src/v03/cast-models.js');
+ const profile=CAST_PROFILES.chief;assert.equal(profile.stance,'crossed');assert.deepEqual([profile.fidgetChance,...profile.talk],[0,'Idle_Stand'],'nothing takes his arms apart while he stands or talks');
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
+ try{
+  const entry=CAST_ENTRIES.find(row=>row.assetId===CAST_MODELS.chief),c=await geometryOnly(scene,modelFile(entry.runtime.model));c.addAllToScene();const actor=new TransformNode('chief',scene);actor.rotationQuaternion=new Quaternion();for(const node of c.rootNodes)node.parent=actor;for(const group of c.animationGroups)group.stop();
+  const sampler=createCinematicPoseSampler({actor,asset:c,config:{}}),stance=createStance(actor,c.transformNodes,STANCES.crossed),node=name=>c.transformNodes.find(n=>n.name==='mixamorig:'+name),at=name=>{const n=node(name);n.computeWorldMatrix(true);return n.getAbsolutePosition().clone();};
+  const clip=c.animationGroups.find(group=>group.name==='Idle_Stand'),seconds=(clip.to-clip.from)/60,gap=(a,b,p,q)=>{let best=9;for(let i=0;i<=20;i++)for(let j=0;j<=20;j++)best=Math.min(best,Vector3.Distance(Vector3.Lerp(a,b,i/20),Vector3.Lerp(p,q,j/20)));return best;};
+  for(let k=0;k<12;k++){
+   sampler.sample([{clipId:'Idle_Stand',time:seconds*k/12,weight:1}],0,false);actor.computeWorldMatrix(true);const free=node('LeftArm').rotationQuaternion.clone();stance.apply(0);assert.ok(free.equals(node('LeftArm').rotationQuaternion));stance.apply(1);
+   const [ls,le,lw,lf,rs,re,rw]=['LeftArm','LeftForeArm','LeftHand','LeftHandMiddle1','RightArm','RightForeArm','RightHand'].map(at),chest=at('Spine2');
+   assert.ok(lf.x<rs.x+.14&&lw.x<chest.x,'his left hand on his right arm: '+lf.x.toFixed(2));assert.ok(rw.x>chest.x-.03,'his right hand under the left one: '+rw.x.toFixed(2));
+   assert.ok(gap(le,lw,re,rw)>.045,'forearm in forearm: '+gap(le,lw,re,rw).toFixed(3));for(const w of [lw,rw])assert.ok(w.z-chest.z>.13&&w.y<chest.y&&w.y>chest.y-.22,'before the chest: '+(w.z-chest.z).toFixed(2)+' '+(w.y-chest.y).toFixed(2));
+   for(const [s,e] of [[ls,le],[rs,re]])assert.ok(e.y<s.y-.08,'elbows down');
+  }
  }finally{scene.dispose();engine.dispose();}
 });

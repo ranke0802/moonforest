@@ -8,6 +8,8 @@
 import {ENEMY_ARENA_RADIUS} from '../../world-limits.js';
 import {openSpot} from './party-ground.js';
 
+// How a beast is held while a scene is told: it does nothing. told: the lessons' own release (story-coach-drill.js) leaves it alone.
+const STILL=Object.assign(()=>{},{told:true});
 export function placeIndex(quests,at){
  const [quest,step]=at.split('/'),q=quests.findIndex(row=>row.id===quest);if(q<0)return -1;
  const s=step?quests[q].steps.findIndex(row=>row.id===step):0;return s<0?-1:q*1000+s;
@@ -87,18 +89,18 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  const done=s=>{if(!disposed&&story.log?.step?.()===s)story.chapterEvent?.({type:s.type,id:s.id});};
  // In a told picture no beast wanders and no blow is announced (one stood in the rain behind the two of them, its red
  // glint over the trees): every living one on the map is held where it is, unseen, and goes on when the picture comes down.
- const hushed=new Map();
+ const hushed=new Set(),wake=foe=>{if(foe.storyHold!==STILL)return;foe.storyHold=null;if(foe.active&&!foe.actor?.isDisposed?.())foe.actor?.setEnabled?.(true);};
  function hush(on){
-  if(!on){if(hushed.size){hushed.forEach((hold,foe)=>{if(foe.storyHold!==hold)return;foe.storyHold=null;if(foe.active&&!foe.actor?.isDisposed?.())foe.actor?.setEnabled?.(true);});hushed.clear();}return;}
+  if(!on){if(hushed.size){hushed.forEach(wake);hushed.clear();}return;}
   const foes=api.battle?.encounters;if(!foes)return;
-  for(let i=0;i<foes.length;i++){const foe=foes[i];if(!foe.active||foe.storyHold||!(foe.brain?.hp>0)||!foe.actor)continue;const hold=()=>{};foe.storyHold=hold;hushed.set(foe,hold);foe.actor.setEnabled?.(false);}
+  for(let i=0;i<foes.length;i++){const foe=foes[i];if(!foe.active||foe.storyHold||!(foe.brain?.hp>0)||!foe.actor)continue;foe.storyHold=STILL;hushed.add(foe);foe.actor.setEnabled?.(false);}
  }
 
  // ---- a key inside the picture ----
  const ACTS={
   // Her light into a wound: it closes, or it comes and does not hold.
   async heal(b){const at=director.person('j')??director.person('e')??heroAt();const chest=at?.rig?.find?.('mixamorig:Spine2')?.absolutePosition;if(at)party.glow(at,{vain:b.vain===true,fade:Number(/(\d)$/.exec(b.say??'')?.[1]??1),chest,close:true});director.cue({e:{pose:b.pose??'kneel',look:'arm'}});await later(b.vain?1250:1700);},
-  async bell(){sound('v03_watch_bell',{volume:.6});await later(2400);},
+  async bell(){await director.pull?.();sound('v03_watch_bell',{volume:.6});await later(2400);},
   async swap(b){if(b.vain)await later(900);else sound('charge_ready',{volume:.3,rate:1.1});},
  };
  async function runBeat(s){

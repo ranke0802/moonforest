@@ -9,6 +9,9 @@ export const ALLY=Object.freeze({
  blade:Object.freeze({seek:10.5,reach:1.25,wait:[.55,1.15],circle:1.05}),
  light:Object.freeze({seek:13,near:4.2,far:9.5,wait:[1.7,2.6],heal:.38,healWait:15,bless:1.4}),
  assist:Object.freeze({seconds:8,reach:26,run:6.6}),
+ // Standing, he turns to whom he looks at (party.js) once they have been further aside than a neck goes for a moment:
+ // start, stop: radians aside; wait: seconds; rate: radians a second.
+ regard:Object.freeze({start:.95,stop:.12,wait:.55,rate:2.3}),
  radius:.34,repath:.6,stuck:2.6,
 });
 import {DUEL,foeBody} from './party-duelist.js';
@@ -18,7 +21,7 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),flat=(a,b)=>Math.hypot(a.x-b.x
 export function createAlly({style='blade',random=Math.random,duelist=null}={}){
  const self={x:0,z:0,yaw:0},before={x:0,z:0},goal={x:0,z:0};
  const out={gait:'idle',act:null,target:null,speed:0,face:null,placed:false};
- let focus=null,focusFor=0,speed=0,wait=.6,healWait=4,path=null,pathAt=0,clock=0,stuck=0,moving=false,busy=0,side=1,sideFor=0,target=null,post=false,fought=0;
+ let focus=null,focusFor=0,speed=0,wait=.6,healWait=4,path=null,pathAt=0,clock=0,stuck=0,moving=false,busy=0,side=1,sideFor=0,target=null,post=false,fought=0,aside=0,turning=false;
  const between=([a,b])=>a+random()*(b-a);
  const alive=foe=>!!foe?.active&&foe.brain?.hp>0&&foe.renderVisible!==false;
  // Whom to go for: the one the leader has just struck (from anywhere in sight), then whoever is at the leader's throat,
@@ -50,8 +53,16 @@ export function createAlly({style='blade',random=Math.random,duelist=null}={}){
   const went=Math.hypot(self.x-before.x,self.z-before.z);stuck=went<step*.25?stuck+dt:Math.max(0,stuck-dt*2);
   out.face=Math.atan2(dx,dz);return went/Math.max(dt,1e-4);
  }
+ // On the spot, step by step, to a place in the world; the body plays its steps while out.gait says 'turn'.
+ function regard(dt,at){
+  const R=ALLY.regard,off=at&&flat(self,at)>.3?wrap(Math.atan2(at.x-self.x,at.z-self.z)-self.yaw):0,far=Math.abs(off);
+  if(turning?far<=R.stop:far<R.start){aside=0;turning=false;}else if(!turning&&(aside+=dt)>=R.wait)turning=true;
+  if(!turning)return false;self.yaw=wrap(self.yaw+Math.max(-R.rate*dt,Math.min(R.rate*dt,off)));out.gait='turn';return true;
+ }
  return {
-  self,get target(){return target;},get busy(){return busy>0;},get style(){return style;},
+  // Nobody plays (somebody is talking in the plain window): he stands, and turns to `at`.
+  stay(dt,at=null){out.act=null;out.face=null;out.placed=false;out.speed=0;out.gait='idle';moving=false;speed=0;stuck=0;if(at)regard(dt,at);return out;},
+  self,get target(){return target;},get busy(){return busy>0;},get style(){return style;},get pace(){return out.gait==='turn'?0:out.speed;},
   // At a post of their own until the leader comes near (a companion met on the way).
   stand(){post=true;},get posted(){return post;},
   set(x,z,yaw){duelist?.reset();post=false;self.x=x;self.z=z;self.yaw=yaw;speed=0;path=null;stuck=0;moving=false;busy=0;target=null;wait=.5;},
@@ -65,7 +76,8 @@ export function createAlly({style='blade',random=Math.random,duelist=null}={}){
   lunge(distance,navigation,limit){before.x=self.x;before.z=self.z;self.x+=Math.sin(self.yaw)*distance;self.z+=Math.cos(self.yaw)*distance;navigation?.constrain?.(self,before,ALLY.radius,limit?.(before));},
   // leader: {x,z,yaw,hurt 0..1}; foes: encounters or null outside a fight.
   // unblessed: her blessing is not on them and she could give it.
-  update(dt,{leader,foes=null,navigation=null,limit=null,calm=false,alert=true,unblessed=false}){
+  // regards: a place in the world he looks at while there is nothing to do, or null.
+  update(dt,{leader,foes=null,navigation=null,limit=null,calm=false,alert=true,unblessed=false,regards=null}){
    clock+=dt;focusFor=Math.max(0,focusFor-dt);busy=Math.max(0,busy-dt);wait=Math.max(0,wait-dt);healWait=Math.max(0,healWait-dt);sideFor-=dt;
    out.act=null;out.face=null;out.placed=false;out.speed=0;out.gait='idle';
    const F=ALLY.follow,gap=flat(self,leader);
@@ -108,7 +120,8 @@ export function createAlly({style='blade',random=Math.random,duelist=null}={}){
    }else{
     if(moving?gap<F.stop:gap>F.start)moving=!moving;
     if(moving){out.speed=walk(leader,gap>F.run?F.runSpeed*(gap>8?1.25:1):F.walkSpeed,dt,navigation,limit);out.gait=out.speed>2.6?'run':out.speed>.25?'walk':'idle';}
-    else{speed=0;stuck=0;}
+    else{speed=0;stuck=0;if(regards)regard(dt,regards);}
+    if(moving||!regards){aside=0;turning=false;}
    }
    if(out.face!==null){const turn=wrap(out.face-self.yaw),rate=(out.gait==='duel'?(duelist.cutting?6:13):foe?9:7)*dt;self.yaw=wrap(self.yaw+Math.max(-rate,Math.min(rate,turn)));}
    return out;

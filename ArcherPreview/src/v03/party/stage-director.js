@@ -8,7 +8,7 @@
 // The warrior's actor waits at the played one's place; the bodies are the party's (party.js hands them over while a stage
 // is up). Camera: story.js cameraFocus → main.js follows it exactly. Cuts, with a slow drift inside a shot.
 // Lifetime: one per game; a stage belongs to one map visit (leave()).
-import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {openSpot} from './party-ground.js';
 import {POSES,createActorPose,layBody} from './party-poses.js';
 import {STAGE_SETS} from '../data/chapter2/stage.js';
@@ -126,9 +126,24 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const other=people.get(one.role==='e'?'j':'e');if(!other?.rig)return null;handsOf(other,palm);lay.set(one.x-palm.x,0,one.z-palm.z).normalize();palm.addInPlace(lay.scaleInPlace(.185));
   const rx=Math.cos(one.yaw)*one.rig.left,rz=-Math.sin(one.yaw)*one.rig.left;grip.left.set(palm.x+rx*.065,palm.y-.005,palm.z+rz*.065);grip.right.set(palm.x-rx*.065,palm.y-.035,palm.z-rz*.065);return grip;
  }
- // The bell's rope (the set's own), in her left hand: it hangs on that side of her, and her arm is not before her face.
- const rope={left:new Vector3(),right:null};
- function ropeOf(){if(!set?.rope)return null;const [r,f,u]=set.rope,s=Math.sin(set.yaw),c=Math.cos(set.yaw);rope.left.set(set.at.x+c*r+s*f,(set.y??0)+u,set.at.z-s*r+c*f);return rope;}
+ // The bell (the set's own): it swings as she pulls, and its rope with it; her hands stay on the rope, the left one over the right.
+ // toll: seconds since the pull began, below 0 while it hangs still. pull: radians toward her; draw: seconds of the pull; beat, die: how it swings out.
+ const TOLL=Object.freeze({pull:.125,draw:.55,beat:1.55,die:.95,strike:.72,over:5}),rope={left:new Vector3(),right:new Vector3()},axis=new Vector3();let toll=-1,lean=0;
+ const swung=t=>t<0||t>TOLL.over?0:t<TOLL.draw?TOLL.pull*ease(t/TOLL.draw):TOLL.pull*Math.cos((t-TOLL.draw)/TOLL.beat*Math.PI*2)*Math.exp(-(t-TOLL.draw)*TOLL.die);
+ function hang(angle){
+  lean=angle;const node=set?.bell&&api.world?.scene?.getTransformNodeByName?.(set.bell.node);if(!node)return;
+  if(!angle)node.rotationQuaternion=null;else{const one=people.get('e'),[r,f]=set.bell.at,at=spot([r,f]);if(!one)return;axis.set(at.z-one.z,0,one.x-at.x).normalize();Quaternion.RotationAxisToRef(axis,angle,node.rotationQuaternion??=new Quaternion());}
+  // It is still scenery: its matrices stand unless it swings (scenery-items.js).
+  node.computeWorldMatrix(true);for(const mesh of node.getChildMeshes?.()??[])mesh.freezeWorldMatrix?.();
+ }
+ // The wrists beside the rope, metres before it and to the hand’s own side: measured on her hands, the rope goes through both fists.
+ const FIST=Object.freeze([.043,.027]);
+ function ropeOf(one){
+  if(!set?.bell)return null;const [r,f,u]=set.bell.at,at=spot([r,f,0,u]),fx=Math.sin(one.yaw),fz=Math.cos(one.yaw),lx=Math.cos(one.yaw)*one.rig.left,lz=-Math.sin(one.yaw)*one.rig.left;
+  let dx=one.x-at.x,dz=one.z-at.z;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;
+  for(let i=0;i<2;i++){const side=i?rope.right:rope.left,s=i?-1:1,down=u-set.bell.hands[i],out=Math.sin(lean)*down;side.set(at.x+dx*out-fx*FIST[0]+lx*FIST[1]*s,at.y-Math.cos(lean)*down,at.z+dz*out-fz*FIST[0]+lz*FIST[1]*s);}
+  return rope;
+ }
  // Both hands on his breast, as he lies: on her side of it (measured: they lie on him, her knees and her skirt do not reach him).
  function chestOf(one){
   const other=people.get(one.role==='e'?'j':'e'),spine=other?.rig?.find('mixamorig:Spine2');if(!spine||!POSES[other.pose]?.lay)return null;
@@ -139,7 +154,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const nape={left:null,right:new Vector3()};
  function napeOf(one){const s=Math.sin(one.yaw),c=Math.cos(one.yaw),l=one.rig.left;nape.right.set(one.head.x-c*l*NAPE[0]+s*NAPE[2],one.head.y+NAPE[1],one.head.z+s*l*NAPE[0]+c*NAPE[2]);return nape;}
  // Where a pose's hands go: the two of hers (what they are at is also what she looks at: look 'arm').
- const reachOf=(one,kind)=>kind==='rope'?ropeOf():kind==='chest'?chestOf(one):kind==='palm'?palmOf(one):kind==='nape'?napeOf(one):armOf(one,kind==='ribbon');
+ const reachOf=(one,kind)=>kind==='rope'?ropeOf(one):kind==='chest'?chestOf(one):kind==='palm'?palmOf(one):kind==='nape'?napeOf(one):armOf(one,kind==='ribbon');
  function handsOf(one,out){
   const left=one.rig?.find('mixamorig:LeftHand'),right=one.rig?.find('mixamorig:RightHand');if(!left||!right)return out.set(one.x,one.y+1,one.z);
   // The hand that is held out: the one farther from the hips.
@@ -393,6 +408,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
    closing=null;turn();cover(false);if(cue)apply(cue,false);key.textContent=shown;key.hidden=!shown;label.textContent=text;button.hidden=false;
    return new Promise(resolve=>{beat={codes,resolve};});
   },
+  // She pulls the bell's rope. Resolves as the bell strikes.
+  async pull(){toll=0;await later(TOLL.strike*1000);},
   // Still dark between two told scenes (chapter-stage.js lets go of it when the story goes on by itself).
   get night(){return night;},day(){if(!night)return;night=false;turn();cover(false);},
   cue:(cue,cutting=false)=>apply(cue,cutting),
@@ -412,6 +429,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
    if(!active)return;if(api.world?.scene!==scene){this.leave();return;}
    if(api.input&&api.input.suspended!==true)api.input.setSuspended(true);
    if(late.length)admit();
+   if(toll>=0){toll+=dt;if(toll>TOLL.over)toll=-1;hang(swung(toll));}
    if(way)travel(dt);frame(dt);
    if(closing!==null&&(closing-=dt)<=0){closing=null;const mine=turn();cover(true);void later(FADE_MS+20).then(()=>{if(mine===turnAt&&!disposed)end();});}
   },
