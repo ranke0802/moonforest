@@ -139,7 +139,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // The wrists beside the rope, metres before it and to the hand’s own side: measured on her hands, the rope goes through both fists.
  const FIST=Object.freeze([.043,.027]);
  function ropeOf(one){
-  if(!set?.bell)return null;const [r,f,u]=set.bell.at,at=spot([r,f,0,u]),fx=Math.sin(one.yaw),fz=Math.cos(one.yaw),lx=Math.cos(one.yaw)*one.rig.left,lz=-Math.sin(one.yaw)*one.rig.left;
+  if(!set?.bell)return null;const [r,f,known]=set.bell.at,own=api.world?.scene?.getTransformNodeByName?.(set.bell.node),u=own?own.position.y-(set.y??0):known,at=spot([r,f,0,u]),fx=Math.sin(one.yaw),fz=Math.cos(one.yaw),lx=Math.cos(one.yaw)*one.rig.left,lz=-Math.sin(one.yaw)*one.rig.left;
   let dx=one.x-at.x,dz=one.z-at.z;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;
   for(let i=0;i<2;i++){const side=i?rope.right:rope.left,s=i?-1:1,down=u-set.bell.hands[i],out=Math.sin(lean)*down;side.set(at.x+dx*out-fx*FIST[0]+lx*FIST[1]*s,at.y-Math.cos(lean)*down,at.z+dz*out-fz*FIST[0]+lz*FIST[1]*s);}
   return rope;

@@ -4,7 +4,7 @@ import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {createSkirtLegs,giveWay,SKIRT,TASSET} from '../src/v03/skirt-legs.js';
+import {BACK,createSkirtLegs,giveWay,SKIRT,TASSET} from '../src/v03/skirt-legs.js';
 
 const N=8;
 // Hips, two legs of three joints and the eight strips, set up as the model has them (scripts/cast-rig/skirtw.py).
@@ -101,4 +101,16 @@ test('a heel thrown up behind goes under the cloth, not through it',()=>{
    for(const u of [.35,.6,.85,1]){const p=Vector3.Lerp(knee,foot,u),q=[side(p)-a[0],up(p)-a[1]],along=(q[0]*d[0]+q[1]*d[1])/len;if(along<0||along>len)continue;seen++;
     const outside=(q[0]*-d[1]+q[1]*d[0])/len;assert.ok(outside<-.035*scale,`${scale}x thigh ${thigh} shin ${shin} at ${u}: ${(outside*100).toFixed(1)} cm`);}}
   assert.ok(seen>=8,'the calf was behind the cloth in '+seen+' places');l.engine.dispose();}
+});
+
+test('in the saddle and behind it the back of the skirt lies on the horse, wherever along it one looks; on her feet it hangs again',()=>{
+ const read=(rows,x)=>{let i=0;while(i<rows.length-2&&x>rows[i+1][0])i++;const [x0,y0]=rows[i],[x1,y1]=rows[i+1];return y0+(y1-y0)*Math.max(0,(x-x0)/(x1-x0));};
+ for(const seat of ['saddle','behind']){
+  const l=lady();l.run(60);const home=[l.at('cloth_sk4B'),l.at('hem4')];for(const [s,o] of [['Left',1],['Right',-1]])l.legs[s].hip.rotationQuaternion=Quaternion.RotationAxis(new Vector3(0,0,1),.62*o).multiply(Quaternion.RotationAxis(Vector3.Right(),-.7));
+  const hips=l.at('mixamorig:Hips'),under=p=>read(BACK[seat],Math.max(0,hips.z-p.z))+read(BACK.flank,Math.abs(p.x-hips.x));
+  let worst=0;for(let i=0;i<=20;i++){l.skirt.astride(seat,i/20);l.skirt.update(1/30);}l.run(30);
+  for(const i of [3,4,5]){const a=l.at('cloth_sk'+i+'A'),b=l.at('cloth_sk'+i+'B'),c=l.at('hem'+i);for(let t=0;t<=1;t+=.1)for(const p of [Vector3.Lerp(a,b,t),Vector3.Lerp(b,c,t)])worst=Math.max(worst,(hips.y-p.y)-under(p));}
+  assert.ok(worst<.012,seat+' into the horse '+worst.toFixed(3));assert.ok(hips.y-l.at('cloth_sk4B').y>under(l.at('cloth_sk4B'))-.12,'nor does it stand in the air');
+  l.skirt.astride(null);for(const s of ['Left','Right'])l.swing(s,0,0);l.run(150);assert.ok(Vector3.Distance(l.at('cloth_sk4B'),home[0])<.012);assert.ok(Vector3.Distance(l.at('hem4'),home[1])<.02);l.engine.dispose();
+ }
 });

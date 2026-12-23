@@ -17,8 +17,9 @@ const PLAYER_REACH={radius:0},ON_AXIS=Object.freeze({radius:0});
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const RITE_SPELLS=new Set(['pillars','shards','drain','swords','wail']);
 
-// Unified 0.3 Style A Crimson-Red Cast-Time Telegraph Shader (matches attack-telegraph-fx.js wolf/bear concept):
-// crisp crimson perimeter + subtle organic brush fill + real-time advancing cast-time wave + warm ivory-gold lock-on.
+// Where the witch's spell will land, told by the ground as a beast's blow is (attack-telegraph-fx.js, painted anew 2026-12-23):
+// soot with a torn hem on the true border, cracks in it, a front of embers that arrives with the spell. Hers burn cold:
+// from dried blood to rose, with a breath of violet over them.
 const ELENA_TELEGRAPH_VERTEX=`
  precision highp float;
  attribute vec3 position;
@@ -45,81 +46,57 @@ const ELENA_TELEGRAPH_FRAGMENT=`
   float domainBoost = uState.z;
   float isRim = uState.w;
 
-  // 0Hz monotonic warm ivory-gold snap-lock at 84%..100% + impact flash (same timing as wolf/bear telegraph)
-  float lock = smoothstep(0.84, 0.94, prog);
-  float hot = max(lock, impactFlash);
-
-  vec3 midC = vec3(0.84, 0.22, 0.16);
-  vec3 rimC = vec3(0.58, 0.11, 0.09);
-  vec3 lockC = vec3(1.0, 0.92, 0.72);
-
+  float lock = smoothstep(0.80, 0.97, prog), hot0 = max(lock, impactFlash);
+  vec3 low = vec3(0.30, 0.020, 0.050), mid = vec3(0.86, 0.12, 0.17), hot = vec3(1.0, 0.72, 0.62);
+  vec4 grit = texture2D(uAtlas, vWorld.zx * 0.79);
   if(isRim > 0.5){
-   vec3 edgeCol = mix(rimC, lockC, hot * 0.68);
-   float rimA = clamp((mix(0.62, 0.88, prog) + hot * 0.12) * (1.0 + domainBoost * 0.14), 0.0, 0.94);
-   gl_FragColor = vec4(edgeCol * rimA, rimA);
+   // The hem: a line of embers with gaps in it that closes as the spell comes.
+   float there = smoothstep(0.20 - 0.24 * hot0, 0.48 - 0.24 * hot0, grit.r * 0.55 + grit.a * 0.5), heat = clamp(0.40 + 0.16 * prog + 0.60 * hot0, 0.0, 1.0);
+   vec3 ember = mix(mix(low, mid, smoothstep(0.10, 0.52, heat)), hot, smoothstep(0.66, 1.0, heat));
+   float a = mix(0.62, 0.95, there) * (1.0 + domainBoost * 0.05);
+   gl_FragColor = vec4(mix(vec3(0.040, 0.020, 0.030), ember, there) * a, min(0.96, a));
    return;
   }
 
   float kind = uShape.x;
   vec2 origin = uShape.yz;
   float span = max(0.05, uShape.w);
-  float fillCoord = 0.0;
-  float edgeDist = 1.0;
-
+  // go: 0 where the spell starts, 1 where it ends. hem: metres to the border. reach: metres from the one to the other.
+  float go, hem, reach = span;
   if(kind < 0.5){
-   // CIRCLE (Poison / Infernal Hands / Summon): expands radially outward from center to crimson outer border
    float d = length(vWorld.xz - origin);
-   fillCoord = clamp(d / span, 0.0, 1.0);
-   edgeDist = max(0.0, 1.0 - fillCoord);
+   go = clamp(d / span, 0.0, 1.0);hem = span - d;
   } else if(kind < 1.5){
-   // CORRIDOR RECT (Death Ray / Mourning Charge): sweeps forward along corridor from Elena toward far end
-   vec2 rel = vWorld.xz - origin;
-   vec2 dir = uExtra.xy;
-   float halfW = max(0.15, uExtra.z);
-   float along = dot(rel, dir);
-   float across = abs(rel.x * dir.y - rel.y * dir.x);
-   fillCoord = clamp(along / span, 0.0, 1.0);
-   float dSide = clamp((halfW - across) / halfW, 0.0, 1.0);
-   float dEnd = min(fillCoord, 1.0 - fillCoord) * 2.0;
-   edgeDist = min(dSide, dEnd);
+   // From her to the far end of the lane.
+   vec2 rel = vWorld.xz - origin, dir = uExtra.xy;
+   float along = dot(rel, dir), across = abs(rel.x * dir.y - rel.y * dir.x);
+   go = clamp(along / span, 0.0, 1.0);hem = min(max(0.15, uExtra.z) - across, min(along + 0.12, span - along));
   } else if(kind < 2.5){
-   // RING (Ring of Loss): expands outward from inner safe rim to outer crimson border
-   float innerR = uExtra.x;
-   float d = length(vWorld.xz - origin);
-   fillCoord = clamp((d - innerR) / max(0.05, span - innerR), 0.0, 1.0);
-   edgeDist = min(fillCoord, 1.0 - fillCoord) * 2.0;
+   // A ring, from the safe place in it outward.
+   float d = length(vWorld.xz - origin), inner = uExtra.x;
+   reach = max(0.05, span - inner);go = clamp((d - inner) / reach, 0.0, 1.0);hem = min(d - inner, span - d);
   } else {
-   // CLUSTER / FALLBACK (up to 3 radial zones)
-   float d = length(vWorld.xz - origin);
-   d = min(d, length(vWorld.xz - uExtra.xy));
-   d = min(d, length(vWorld.xz - uExtra.zw));
-   fillCoord = clamp(d / span, 0.0, 1.0);
-   edgeDist = max(0.0, 1.0 - fillCoord);
+   // Up to three places at once.
+   float d = min(length(vWorld.xz - origin), min(length(vWorld.xz - uExtra.xy), length(vWorld.xz - uExtra.zw)));
+   go = clamp(d / span, 0.0, 1.0);hem = span - d;
   }
-
-  vec4 tex = texture2D(uAtlas, vWorld.xz * 0.22 - vec2(0.0, fillCoord * 0.14));
-  float fillEdge = max(0.02, prog);
-  float filled = 1.0 - smoothstep(fillEdge - 0.045, fillEdge + 0.018, fillCoord + (tex.r - 0.5) * 0.032);
-  float wave = exp(-pow((fillCoord - fillEdge) / 0.036, 2.0)) * smoothstep(0.04, 0.14, prog);
-  float softInner = (1.0 - smoothstep(0.0, 0.10, edgeDist + (tex.g - 0.5) * 0.02)) * 0.16;
-
-  float baseA = mix(0.11, 0.15, domainBoost);
-  float fillA = filled * (0.21 + 0.07 * prog) * (0.76 + 0.24 * tex.a) * (1.0 + domainBoost * 0.12);
-  float waveA = wave * (0.34 + domainBoost * 0.08);
-
-  vec3 fillCol = mix(midC, vec3(0.92, 0.44, 0.20), prog * 0.35);
-  vec3 edgeCol = mix(rimC, lockC, hot * 0.65);
-  vec3 waveCol = mix(vec3(0.96, 0.68, 0.34), lockC, 0.45 + 0.55 * hot);
-
-  vec3 premul = fillCol * (baseA + fillA)
-              + edgeCol * softInner
-              + waveCol * waveA
-              + lockC * impactFlash * 0.36;
-  float outA = clamp(baseA + fillA + softInner * 0.85 + waveA * 0.65 + impactFlash * 0.28, 0.0, 0.72);
-  gl_FragColor = vec4(premul, outA);
+  vec4 earth = texture2D(uAtlas, vWorld.xz * 0.21);
+  float wander = (earth.g - 0.5) * 0.34 + (grit.g - 0.5) * 0.12;
+  float ahead = (go - prog) * reach + wander * 0.9, burnt = smoothstep(0.06, -0.06, ahead);
+  // Cracks where the noise of the ground folds, wider toward where the spell comes from.
+  float fold = abs(earth.g + 0.35 * (grit.g - 0.5) - 0.5), wide = 0.030 * (1.15 - 0.55 * go), cut = 1.0 - smoothstep(wide * 0.75, wide, fold), core = 1.0 - smoothstep(wide * 0.20, wide * 0.55, fold);
+  float line = (1.0 - smoothstep(0.012, 0.055 + 0.05 * grit.r, abs(ahead))) * smoothstep(0.30, 0.52, grit.g * 0.6 + earth.r * 0.55) * smoothstep(0.03, 0.10, prog) * (1.0 - impactFlash);
+  float trail = burnt * exp(min(0.0, ahead) * 1.1), heat = clamp(max(max(core * max(trail * 0.95 + 0.14 * burnt, hot0 * burnt), line * 0.92), impactFlash * core), 0.0, 1.0);
+  vec3 ember = mix(mix(low, mid, smoothstep(0.10, 0.52, heat)), hot, smoothstep(0.66, 1.0, heat));
+  float soot = 0.17 + 0.25 * burnt + 0.40 * (1.0 - smoothstep(0.02, 0.42, hem + 0.12 * (grit.g - 0.5)));
+  soot = max(min(0.74, soot * (0.62 + 0.62 * earth.a)), cut * 0.86);
+  float glow = smoothstep(0.08, 0.40, heat), near = (1.0 - smoothstep(0.0, 0.34, abs(ahead))) * 0.12 * step(0.03, prog) * (1.0 - impactFlash) + (0.05 + 0.05 * domainBoost) * burnt + 0.16 * impactFlash;
+  float a = max(soot, glow * 0.94);
+  vec3 col = mix(vec3(0.042, 0.022, 0.036) * a, ember * a, glow) + mix(mid, vec3(0.44, 0.14, 0.62), 0.45) * near * (1.0 - glow);
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.96));
  }`;
 
-function makeCrimsonTelegraphMaterial(scene,name,atlas,emissive){
+export function makeCrimsonTelegraphMaterial(scene,name,atlas,emissive){
   const mat=hitMarkMaterial(scene,name,ELENA_TELEGRAPH_VERTEX,ELENA_TELEGRAPH_FRAGMENT,['position'],['uState','uShape','uExtra'],['uAtlas']);
   mat.setTexture('uAtlas',atlas);
   mat.emissiveColor=emissive;
