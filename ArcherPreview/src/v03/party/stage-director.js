@@ -53,7 +53,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const dim=doc.createElement('div');dim.className='v04-numb';dim.setAttribute('aria-hidden','true');dim.hidden=true;doc.body?.append(dim);let dimmed=0;
  const button=doc.createElement('button');button.type='button';button.className='v04-beat';button.hidden=true;const key=doc.createElement('kbd'),label=doc.createElement('span');button.append(key,label);doc.body?.append(button);
  const people=new Map(),focus={x:0,y:0,z:0,snap:true},eye=new Vector3(),aim=new Vector3(),eye0=new Vector3(),aim0=new Vector3(),a=new Vector3(),b=new Vector3();
- let set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,way=null;const late=[];
+ let home=null,set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,way=null;const late=[];
  const later=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const height=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  const cover=on=>{covered=on;veil.classList.toggle('is-on',on);};
@@ -288,7 +288,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // The picture changes in the dark: covered, everybody there, the new one, light again. A line that asks for something
  // meanwhile (the reader is quick) has it added, so no set, pose or shot of an earlier line is lost.
  async function change(cue,ms){
-  coming=joined(coming,cue);const mine=++turnAt;cover(true);await later(FADE_MS+20);
+  coming=joined(coming,cue);home=api.world?.mapId??null;const mine=++turnAt;cover(true);await later(FADE_MS+20);
   if(!disposed&&mine===turnAt&&coming.set)await gathered(coming.set,ms);
   if(disposed||mine!==turnAt)return false;
   const now=coming;coming=null;if(now.set)night=false;apply(now,true);await later(140);if(mine===turnAt)cover(false);return active;
@@ -376,6 +376,9 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
    if(way)travel(dt);frame(dt);
    if(closing!==null&&(closing-=dt)<=0){closing=null;const mine=turn();cover(true);void later(FADE_MS+20).then(()=>{if(mine===turnAt&&!disposed)end();});}
   },
+  // Whether a picture is on its way up on this map: a scene may open in the very first frame there (wait 0), before the
+  // chapter stage has seen the new map.
+  opens:map=>!!coming&&home===map,
   // A map trip, the title: everything as it was, at once.
   leave(){this.numb(0);if(beat){const now=beat;beat=null;button.hidden=true;now.resolve(false);}turn();end();people.clear();cover(night);},
   dispose(){if(disposed)return;night=false;this.leave();disposed=true;doc.removeEventListener('keydown',press,true);veil.remove();button.remove();dim.remove();},

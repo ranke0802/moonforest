@@ -57,3 +57,14 @@ test('the light of the day does not jump before the player’s eyes',async t=>{
  while(g.step){step=g.step;arrived=0;if(!await play(g,step))break;}
  assert.equal(g.story.log.finished,true);assert.deepEqual(jumps,[]);
 });
+// Found 2026-12-23: the wagon's two scenes open without a breath (wait 0), in the first frame on their map. The chapter stage
+// saw the new map only after that and put the picture away: the first line was read in the dark, the road from above never came.
+test('a scene that opens in the first frame on its map shows its picture first, for as long as it is held',async t=>{
+ quiet(t);const restore=useFrameClock();t.after(restore);
+ for(const [from,key,set] of [[null,'E21/wagon','ride'],['E32/road','E32/road','watch'],['E32/sleepless','E32/road','watch']]){
+  const g=createChapter2({at:from});if(g.key()!==key)assert.ok(await play(g));assert.equal(g.key(),key);
+  const hold=g.content.DIALOGUES[g.step.scene][0].cue.hold;assert.ok(hold>3);let seen=0;
+  assert.ok(await g.until(()=>{if(g.director.active&&!g.director.covered)seen++;return g.story.dialogueOpen;}),key);
+  assert.equal(g.director.set,set,`${key} from ${from??'the start'}: the picture is up as the first line is said`);assert.equal(g.director.covered,false);assert.ok(seen/30>hold-.5,`${key}: held ${seen/30} s of ${hold}`);g.dispose();
+ }
+});
