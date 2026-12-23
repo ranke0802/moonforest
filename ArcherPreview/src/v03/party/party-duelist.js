@@ -20,7 +20,7 @@ export const DUEL=Object.freeze({
  power:Object.freeze({1:.86,2:1,3:1.3}),
 });
 // Where the blade may go from each guard: strikes that keep it moving. The first of a list is the favoured one.
-const FLOW=Object.freeze({
+export const FLOW=Object.freeze({
  zwerch_hub:[],
  vom_tag:['alber','pflug_left','pflug_right'],
  alber:['vom_tag','ochs_right','ochs_left','zwerch_left'],

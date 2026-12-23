@@ -5,7 +5,7 @@ export const TITLES=Object.freeze({
  E23:["핑계","Excuses","口実","借口","Cái cớ"],
  E24:["교대","Relief","交代","换岗","Đổi ca"],
  E25:["약초 언덕","The Herb Hill","薬草の丘","药草坡","Đồi thảo dược"],
- E26:["수비대장","Captain of the Guard","守備隊長","守备队长","Đội trưởng"],
+ E26:["보름날의 약속","A Promise for the Full Moon","満月の日の約束","月圆之约","Lời hẹn ngày rằm"],
  E27:["목책 위의 달","Moon over the Palisade","柵の上の月","木栅上的月亮","Trăng trên hàng rào"],
  E28:["숲의 그림자","Shadows in the Forest","森の影","林中暗影","Bóng tối trong rừng"],
  E29:["하루만","Only One Day","一日だけ","就一天","Chỉ một ngày"],
@@ -93,6 +93,16 @@ export const TIP_TEXT=Object.freeze({
  'c2-bless':[["활력의 축복","Blessing of vigour","活力の祝福","活力祝福","Phước lành sinh lực"],["F를 길게 눌러 보세요.","Hold F.","Fを長押ししてみてください。","长按F。","Giữ F."],["치유 버튼을 길게 눌러 보세요.","Hold the healing button.","癒やしボタンを長押ししてみてください。","长按治愈按钮。","Giữ nút hồi máu."],["90초 동안 두 사람의 스태미나가 두 배로 빨리 찹니다.","For 90 seconds stamina returns twice as fast, for both of you.","90秒間、二人のスタミナが二倍の速さで回復します。","90秒内，两个人的体力恢复加倍。","Trong 90 giây, thể lực của cả hai hồi nhanh gấp đôi."]],
  'c2-relief':[["교대","Relief","交代","换岗","Đổi ca"],["Tab을 누르면 앞에 서는 사람이 바뀝니다.","Tab: the other steps in front.","Tabで前に立つ人が替わります。","按Tab更换站在前面的人。","Tab: đổi người đứng trước."],["오른쪽 얼굴을 누르면 바뀝니다.","Tap the portrait on the right.","右の顔を押すと替わります。","点击右侧头像更换。","Chạm chân dung bên phải để đổi."],["지친 사람은 뒤에서 조금씩 회복합니다.","Whoever steps back recovers a little.","下がった人は少しずつ回復します。","退到后面的人会慢慢恢复。","Người lùi lại sẽ hồi phục dần."]],
 });
+// The lessons of play (party-lessons.js): what to do; how, with keys; how, by touch.
+export const LESSON_TEXT=Object.freeze({
+ heal:[["말의 상처 치유하기","Heal the horse","馬の傷を癒やす","治好马的伤","Chữa vết thương cho ngựa"],["F 짧게","Tap F","Fを短く押す","短按F","Nhấn nhanh F"],["빛 버튼 짧게","Tap the light button","光のボタンを短く押す","短按光之按钮","Nhấn nhanh nút ánh sáng"]],
+ bolt:[["빛을 쏘기","Throw light","光を放つ","射出光","Bắn ánh sáng"],["J · 좌클릭 짧게","Tap J or left click","J · 左クリックを短く","短按J · 左键","Nhấn nhanh J · chuột trái"],["공격 버튼 짧게","Tap the attack button","攻撃ボタンを短く押す","短按攻击按钮","Nhấn nhanh nút tấn công"]],
+ lance:[["빛을 모아 꿰뚫기","Gather the light and pierce","光をためて貫く","聚光贯穿","Tích ánh sáng để xuyên thủng"],["J · 좌클릭을 길게 눌렀다 놓기","Hold J or left click, then let go","J · 左クリックを長押しして離す","长按J · 左键后松开","Giữ J · chuột trái rồi thả"],["공격 버튼을 길게 눌렀다 놓기","Hold the attack button, then let go","攻撃ボタンを長押しして離す","长按攻击按钮后松开","Giữ nút tấn công rồi thả"]],
+ dodge:[["공격을 피하기","Dodge the blow","攻撃を避ける","躲开攻击","Né đòn"],["Shift","Shift","Shift","Shift","Shift"],["장화 버튼","The boot button","ブーツのボタン","靴子按钮","Nút chiếc ủng"]],
+ relief:[["교대하기","Change places","交代する","换岗","Đổi ca"],["Tab","Tab","Tab","Tab","Tab"],["옆 사람 얼굴 누르기","Tap the other’s portrait","もう一人の顔を押す","点另一人的头像","Chạm chân dung người kia"]],
+ back:[["다시 엘레나로 교대","Back to Elena","もう一度エレナに交代","换回艾莲娜","Đổi lại sang Elena"],["Tab","Tab","Tab","Tab","Tab"],["엘레나 얼굴 누르기","Tap Elena’s portrait","エレナの顔を押す","点艾莲娜的头像","Chạm chân dung Elena"]],
+ bless:[["둘 다 스태미나 회복 2배","Both recover stamina twice as fast","二人のスタミナ回復2倍","两人体力恢复加倍","Cả hai hồi thể lực gấp đôi"],["F 길게","Hold F","Fを長押し","长按F","Giữ F"],["빛 버튼 길게","Hold the light button","光のボタンを長押し","长按光之按钮","Giữ nút ánh sáng"]],
+});
 export const WORDS=Object.freeze({
  gate:["요아힘이 혼자 목책을 막고 있다","Joachim holds the palisade alone","ヨアヒムがひとりで柵を守っている","约阿希姆一个人守着木栅","Joachim giữ hàng rào một mình"],
  call:["교대","Relief","交代","换岗","Đổi ca"],
@@ -113,7 +123,7 @@ export const IDLE=Object.freeze({
  'c2-idle-chief':[L("촌장","불편하신 데는 없으십니까, 성녀님. 필요하신 것이 있으면 무엇이든 말씀하십시오.","Is there anything you lack, Saint? Whatever you need, you have only to say.","ご不便はございませんか、聖女様。必要なものは何なりとお申しつけください。","圣女大人，可有什么不便之处？需要什么，请尽管吩咐。","Thánh nữ có gì bất tiện không ạ? Cần gì xin cứ dạy.")],
  'c2-idle-chief~2':[L("촌장","성녀님, 밤에는 좀 주무십시오. 부탁입니다. 온 마을이 그 창문 불빛만 봅니다.","Saint, please, sleep at night. I beg you. The whole village watches for the light in your window.","聖女様、夜は少しお休みください。お願いです。村じゅうがあの窓の灯りを見ております。","圣女大人，夜里请好歹睡一会儿。算我求您。全村人都望着您窗里的灯呢。","Thánh nữ ơi, đêm xin hãy ngủ một chút. Tôi xin đấy. Cả làng cứ nhìn ánh đèn nơi cửa sổ ấy.")],
  'c2-idle-chief@joachim':[L("촌장","자네, 어제도 목책에서 잤나? 쯧. 여관에 방이 있대도.","Slept at the palisade again, did you? Tsk. I told you there’s a room at the inn.","お前、昨日も柵で寝たのか。やれやれ。宿に部屋があると言っただろう。","你昨晚又睡在木栅上了？啧。跟你说了旅店有房间。","Hôm qua cháu lại ngủ ở hàng rào à? Chậc. Đã bảo quán trọ có phòng mà.")],
- 'c2-idle-chief@joachim~2':[L("촌장","대장이 되더니 얼굴이 폈구먼. …아니, 대장이라서가 아닌가?","You’ve had a better colour since you made captain. …Or is it not the captaincy?","隊長になって顔が明るくなったな。…いや、隊長だからではないのか？","当了队长，气色好多了嘛。……还是说，不是因为当了队长？","Làm đội trưởng xong mặt mày tươi hẳn. …Hay không phải vì chức đội trưởng?")],
+ 'c2-idle-chief@joachim~2':[L("촌장","요즘 얼굴이 폈구먼. …내가 한 말 때문은 아닌 것 같고.","You’ve had a better colour lately. …And not because of what I told you, I think.","近頃、顔が明るくなったな。…わしの話のせいではなさそうだ。","最近气色好多了嘛。……看来不是因为我说的那件事。","Dạo này mặt mày tươi hẳn. …Chắc không phải vì chuyện ta nói.")],
  'c2-idle-inn':[L("여관 주인","성녀님, 방은 이쪽이에요. 물이 차면 꼭 말씀해 주세요. 꼭이요.","Saint, your room is this way. If the water’s cold, please tell me. Please do.","聖女様、お部屋はこちらです。お湯がぬるかったら必ず言ってくださいね。必ずですよ。","圣女大人，您的房间在这边。水要是凉了请一定告诉我。一定哦。","Thánh nữ ơi, phòng ở lối này ạ. Nước có nguội thì nhớ bảo tôi nhé. Nhớ đấy ạ.")],
  'c2-idle-inn~2':[L("여관 주인","성녀님, 오늘은 두 분 몫으로 담았어요. …아뇨, 아무 뜻 없어요.","Saint, I packed for two today. …No, I don’t mean anything by it.","聖女様、今日は二人分詰めておきました。…いえ、深い意味はありません。","圣女大人，今天给您装了两人份。……没有，我没别的意思。","Thánh nữ, hôm nay tôi gói phần hai người. …Không, tôi có ý gì đâu ạ.")],
  'c2-idle-inn@joachim':[L("여관 주인","또 저녁을 목책으로 싸 가게? 식는다니까.","Taking your supper to the palisade again? It’ll go cold, I tell you.","また夕飯を柵に持ってくの？冷めるってば。","又要把晚饭带去木栅？都说会凉了。","Lại mang cơm tối ra hàng rào à? Nguội hết cho xem.")],
@@ -150,7 +160,7 @@ export const IDLE=Object.freeze({
  'c2-idle-halian':[L("할리안","제가 들겠습니다, 성녀님. …아, 그냥 지나가시는 길이었군요.","Let me carry that, Saint. …Ah. You were only passing.","お持ちします、聖女様。…ああ、通りかかっただけでしたか。","我来拿吧，圣女大人。……啊，您只是路过。","Để tôi xách cho, thưa Thánh nữ. …À, người chỉ đi ngang thôi.")],
  'c2-idle-halian~2':[L("할리안","…바쁘시죠. 별일 아닙니다. 가 보세요.","…You must be busy. It’s nothing. Please, go on.","…お忙しいでしょう。何でもありません。どうぞ行ってください。","……您忙吧。没什么事，请便。","…Người bận mà. Không có gì đâu. Người cứ đi đi.")],
  'c2-idle-halian@joachim':[L("할리안","어. 왔냐.","Oh. You.","ああ。来たか。","哦，来了。","Ờ. Đến à.")],
- 'c2-idle-halian@joachim~2':[L("할리안","…대장님이 여긴 웬일이야.","…What brings the captain here?","…隊長様が何の用だ。","……队长大人来这儿干什么。","…Ngài đội trưởng đến đây làm gì.")],
+ 'c2-idle-halian@joachim~2':[L("할리안","…나한테 할 말 없어? …됐다.","…Nothing you want to tell me? …Forget it.","…俺に言うことはないのか。…もういい。","……你没有话要跟我说吗？……算了。","…Mày không có gì muốn nói với tao à? …Thôi, bỏ đi.")],
  'c2-idle-halian-watch':[L("할리안","…앞이나 봐. 뒤는… 내가 볼 테니까.","…Eyes front. The back… I’ve got the back.","…前だけ見てろ。後ろは…俺が見るから。","……看前面。后面……有我看着。","…Lo nhìn phía trước đi. Phía sau… để tôi.")],
  'c2-idle-joachim':[L("요아힘","끈은 아직 안 풀렸습니다. …아직은요.","The ribbon hasn’t come loose yet. …Not yet.","紐はまだほどけてません。…まだ、です。","带子还没松。……暂时还没。","Dải lụa chưa tuột ạ. …Chưa thôi.")],
  'smith-menu':[L("대장장이","무엇이든 말씀하십시오. 손질할 것이 있습니까.","Tell me what you need. Something to mend?","何なりと。直すものはありますか。","您尽管说。有什么要修的吗？","Cần gì xin cứ nói. Có gì cần sửa không ạ?")],

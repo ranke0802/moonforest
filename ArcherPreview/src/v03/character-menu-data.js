@@ -92,15 +92,21 @@ export const PASSIVE_CELLS=Object.freeze([
 // The controls come from the lessons the same combat runtime already teaches.
 // content: the chapter's COMBAT_HINTS and TIPS, already in the player's language
 // (cloneChapter + localizeChapter). control is the current input mode's line.
-export function combatSkills(content,touch,allows){
+// shield: worn or not. Without one the middle row is the blade's: the same places (the training beside them keeps its lines), other names.
+export function combatSkills(content,touch,allows,shield=true){
   const lesson=id=>content.COMBAT_HINTS.find(row=>row.id===id);
   const sprint=content.TIPS.find(row=>row.id==='sprint');
   const controls={combo:lesson('attack'),heavy:lesson('heavy'),guard:lesson('guard'),push:lesson('push'),
     justGuard:{keys:t('char.skill.justGuardKeys'),touch:t('char.skill.justGuardTouch')},dodge:lesson('dodge'),sprint};
   const text={combo:'guide.comboText',justGuard:'guide.justGuardText'};
+  const grapple=content.TIPS.find(row=>row.id==='grapple'),blade=shield?{}:{
+    heavy:{name:t('char.skill.stanceCut'),text:t('char.skillText.stanceCut'),keys:lesson('cut').keys,touch:lesson('cut').touch},
+    guard:{name:t('char.skill.bladeGuard'),text:t('char.skillText.bladeGuard'),keys:'F',touch:t('char.skill.bladeGuardTouch')},
+    justGuard:{name:t('guide.answer'),text:t('char.skillText.bladeAnswer'),keys:t('guide.answerKeys'),touch:t('guide.answerTouch')},
+    push:{name:grapple.title,text:grapple.text,keys:grapple.keys,touch:grapple.touch}};
   return SKILL_TREE.map(node=>{
-    const {keys,touch:tap}=controls[node.id];
-    return {...node,name:t('char.skill.'+node.id),text:t(text[node.id]??'char.skillText.'+node.id),
+    const own=blade[node.id],{keys,touch:tap}=own??controls[node.id];
+    return {...node,name:own?.name??t('char.skill.'+node.id),text:own?.text??t(text[node.id]??'char.skillText.'+node.id),
       keys,touch:tap,control:touch?tap:keys,available:allows(node.action)};
   });
 }

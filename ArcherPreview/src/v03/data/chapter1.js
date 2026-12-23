@@ -125,8 +125,8 @@ export const DIALOGUES=Object.freeze({
 
  'chief-report':[
   {who:'촌장',text:'길이 한결 조용해졌군. 고맙네. 약속대로 말하지.'},
-  {who:'촌장',text:'성녀님은 요아힘이라는 젊은이와 가까웠네. 자네 아버지 제자였고, 우리 마을 수비대장이었지.'},
-  {who:'촌장',text:'검이라면 이 마을에서 그 아이를 당할 사람이 없었네. 그래서 내가 목책 지휘를 그 아이에게 맡겼어.'},
+  {who:'촌장',text:'성녀님은 요아힘이라는 젊은이와 가까웠네. 자네 아버지 제자였고, 우리 마을에서 검을 제일 잘 쓰는 젊은이였지.'},
+  {who:'촌장',text:'사람들도 그 아이를 보고 버텼네. 그래서 보름날 수비대장 자리를 맡길 생각이었네. …그 아이 말고는 아무에게도 말한 적이 없네만.'},
   {who:'촌장',text:'그날 고블린 무리가 목책으로 몰려왔네. 요아힘이 막다가 쓰러졌고, 성녀님은 그 곁을 떠나지 못했지.'},
   // In the order chapter 2 tells it (user 2026-12-23): she was gone that same night, Halian some days later.
   {who:'촌장',text:'그리고 그날 밤, 성녀님이 사라지셨네. 어디로 가셨는지는 아무도 모르네.'},
@@ -161,7 +161,8 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(목책을 넘던 놈들도 여기서 왔겠지.)'},
  ],
  // After M08 (2026-11-30, user; rewritten 2026-12-04 from the user's brief above chief-request): the chief hears what
- // Elena said of Halian and stops pretending. The note in Halian's armour (M07, "목책 지휘는 요아힘에게 맡긴다") is his own.
+ // Elena said of Halian and stops pretending. The note in Halian's armour (M07, "목책 지휘는 요아힘에게 맡긴다") is his own: the post was
+ // meant for Joachim and never given (user 2026-12-24); Halian had found out before the day came.
  // The truth of that day stays for Elena's journal (chapter 2).
  // The way home after the cave (0.4, user 2026-12-22: "리카가 마을로 돌아와서 마을 사람들과 해우하고, 편지쓰는 원화로 1장이 마무리"):
  // the village waits at its gate, then her father in his chair. The chief and Milona follow as before (M09).
@@ -195,7 +196,7 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'성녀님이 할리안을 구울 전사로 만들었다고 했어요. 동굴에는 정말 구울 전사들이 있었어요.'},
   {who:'촌장',text:'…구울이라니. 그 아이는 마물들이 끌고 간 거야. 다들 그렇게…'},
   {who:'촌장',text:'……아니. 이제 그만두세. 남은 게 나 하나뿐인데, 누굴 더 속이겠나.'},
-  {who:'촌장',text:'목책 지휘를 요아힘에게 맡긴 날부터 그 아이가 달라졌네. 나를 보는 눈에는 원망이 가득했지.'},
+  {who:'촌장',text:'수비대장 자리를 요아힘에게 맡기려던 무렵부터 그 아이가 달라졌네. 나를 보는 눈에는 원망이 가득했지.'},
   {who:'촌장',text:'요아힘을 볼 때는 살기가 비쳤고, 성녀님을 보는 눈빛은… 아비로서 입에 담기도 부끄러운 것이었네.'},
   {who:'촌장',text:'다 보고 있었네. 보면서도 모른 척했어. 어릴 적 그 총명하고 겁 없던 아이가 아직 그 안에 있다고 믿고 싶어서.'},
   {who:'촌장',text:'요아힘이 고블린 몇 마리에 그렇게 쓰러질 사람이 아니란 것도, 나는 누구보다 잘 알았네. 그런데도 묻지 않았어. 답이 무서워서.'},
@@ -749,12 +750,12 @@ export const COMBAT_HINTS=Object.freeze([
  // roll through), snap (a marked bite to meet), stand (stays in reach and takes the blows).
  // done.evade / done.block: the wolf's own strike has to be rolled through / met with the blade or the shield.
  // done.cuts: cuts from one guard to another.
- {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 스틱',target:'#joystick',allow:['move'],wolf:'feed',done:{moved:1.8}},
+ {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 스틱',target:'#joystick-hint',allow:['move'],wolf:'feed',done:{moved:1.8}},
  {id:'camera',text:'시점 돌리기',keys:'우클릭 드래그',touch:'화면 드래그',allow:['camera'],wolf:'feed',done:{camera:.3}},
  {id:'dodge',text:'돌진을 회피',keys:'Shift',touch:'장화 버튼',target:'#dodge-button',allow:['move','camera','dodge'],wolf:'charge',done:{evade:true}},
  {id:'attack',text:'가볍게 두 번 베기',keys:'J · 좌클릭 짧게 2번',touch:'검 버튼 짧게 2번',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['attack'],combo:2}},
- {id:'cut',style:'longsword',text:'자세를 잡고 내려 베기',keys:'좌클릭을 누른 채 위로, 이어서 아래로',touch:'검 버튼을 누른 채 위로, 이어서 아래로',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{cuts:1}},
- {id:'parry',style:'longsword',text:'물기를 받아치기',keys:'붉은 칸으로 자세 잡기 · 또는 직전에 F',touch:'붉은 칸으로 자세 잡기',target:'#attack-button',allow:['move','camera','attack','guard'],wolf:'snap',done:{block:true}},
+ {id:'cut',style:'longsword',text:'자세를 잡고 내려 베기',keys:'좌클릭을 누른 채 위로, 이어서 아래로 · 또는 J를 누른 채 W, S',touch:'검 버튼을 누른 채 위로, 이어서 아래로',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{cuts:1}},
+ {id:'parry',style:'longsword',text:'물기를 받아치기',keys:'좌클릭을 누른 채 붉은 칸으로 · 또는 직전에 F',touch:'검 버튼을 누른 채 붉은 칸으로',target:'#attack-button',allow:['move','camera','attack','guard'],wolf:'snap',done:{block:true}},
  {id:'guard',style:'shield',text:'물기를 방어',keys:'F 길게 · 직전 방어 시 패링',touch:'방패 길게 · 직전 방어 시 패링',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{block:true}},
  {id:'push',style:'shield',text:'방패 밀치기',keys:'F 짧게',touch:'방패 버튼 짧게',target:'#guard-button',allow:['move','camera','guard'],wolf:'stand',done:{states:['shieldPush']}},
  {id:'heavy',style:'shield',text:'강공격',keys:'J · 좌클릭 길게',touch:'검 버튼 길게',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['judgment'],charged:true}},

@@ -6,7 +6,7 @@ import {ACT1} from './chapter2/act1.js';
 import {ACT2} from './chapter2/act2.js';
 import {ACT3} from './chapter2/act3.js';
 import {ACT4} from './chapter2/act4.js';
-import {IDLE,OBJECTIVES,TIP_TEXT,TITLES,WORDS} from './chapter2/text.js';
+import {IDLE,OBJECTIVES,TIP_TEXT,LESSON_TEXT,TITLES,WORDS} from './chapter2/text.js';
 
 // Chapter 2 (0.4, new synopsis 2026-12-22): Elena's spring in Mondheim. "The one who rang the bell once every night, and
 // the one who could only sleep once she had heard it." What binds it: "Relief" (교대, the Tab key), one stroke of the
@@ -117,8 +117,9 @@ export function elenaJournal(lang){
  const scene=(map,line,more)=>({type:'scene',map,scene:line,...more});
  const raid=(queue,more)=>({queue,from:FROM,maxAlive:4,...more});
  const tip=(id,when,more)=>{const [title,keys,touch,text]=TIP_TEXT[id];return {id,when,title:title[i],keys:keys[i],touch:touch[i],text:text[i],...more};};
- // A lesson stays until it is done (until: party.js deeds); a fight that is over first leaves it for the next one.
- const lessons=when=>[tip('c2-light',when,{until:'lance',target:'#attack-button'}),tip('c2-heal',when,{until:'heal',target:'.v03-party-heal'}),tip('c2-bless',when,{until:'bless',target:'.v03-party-heal'})].map(row=>({...row,combat:true,seconds:28}));
+ // What she and he can do, taught where it is first needed (party-lessons.js).
+ const lesson=(id,at,more)=>{const [text,keys,touch]=LESSON_TEXT[id];return {id,at,text:text[i],keys:keys[i],touch:touch[i],...more};};
+ const LIGHT='.v03-party-heal',FIGHTS=['E22/gate','E24/hold','E26/raid','E28/camp'],LATER=FIGHTS.slice(1);
  // A key inside the picture (party/chapter-stage.js ACTS).
  const beat=(key,word,act,more)=>({key,codes:[key==='Tab'?'Tab':'Key'+key,'Enter'],word,act,...more});
  const vain=(cam,say)=>beat('F','close','heal',{vain:true,pose:'kneelLow',say,cue:{set:'fallen',cam,e:{pose:'kneelLow',look:'arm'}}});
@@ -136,7 +137,7 @@ export function elenaJournal(lang){
     shots:[{wide:true},{on:'hero',from:'chief'},{on:'chief'},{on:'halian'},{on:'hero',from:'halian'},{on:'halian'},{two:'chief'},{on:'hero',from:'chief'}]})],
    ['herbalist',talk('herbalist','c2-herbalist')],
    ['alarm',scene('village','c2-alarm',{wait:1.6,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.4}],shots:[{on:'youth',near:.88},{on:'hero',from:'youth'},{on:'youth',near:.88},{on:'hero',from:'youth'}]})],
-   ['gate',{type:'defeat',map:'village',count:3,at:PALISADE,arrival:word('gate'),raid:raid([GOBLIN,GOBLIN,GOBLIN],{maxAlive:3,hp:.4,damage:.5})}],
+   ['gate',{type:'defeat',map:'village',count:3,school:true,at:PALISADE,arrival:word('gate'),raid:raid([GOBLIN,GOBLIN,GOBLIN],{maxAlive:3,hp:.4,damage:.5})}],
    ['wound',scene('village','c2-wound',{wait:1.2})],
    ['tend',{type:'tend',map:'village',beat:beat('F','close','heal',{cue:{set:'gate',cam:'hands',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'arm',at:[-.02,.72,170]}}})}],
    ['meet',scene('village','c2-meet',{wait:1})],
@@ -238,11 +239,22 @@ export function elenaJournal(lang){
   PEACE:{map:'great-plains',x:-27,z:-19,radius:14,dens:Object.freeze(['plains-lookout-bear','plains-riverbank-bear'])},
   RIVAL_AT:PLACES.rival,
   FAMILIAR:'E26/captain',
+  // Elena is the apprentice saint until the night she gives herself away (E32), and again once all is told and it is spring.
+  CALLED:(name,log)=>name==='엘레나'&&(!log||log.finished||!log.hasReached('E32'))?'견습성녀 엘레나':null,
   // From here on the ribbon is on Joachim's arm; she ties it in the scene before (act1.js c2-meet, cue ribbon).
   RIBBON:'E22/cover',
   // Tab after that evening.
   SILENCE:'c2-no-answer',
-  TIPS:[...lessons('step:E22/gate'),...lessons('step:E24/hold'),...lessons('step:E26/raid'),tip('c2-relief','step:E24/swap')],
+  TIPS:[tip('c2-relief','step:E26/plan')],
+  LESSONS:[
+   lesson('heal',['E21/horse'],{until:'heal',near:true,needs:true,target:LIGHT}),
+   lesson('relief',['E24/swap'],{until:'swap',needs:true,target:'.v03-party button:not(.is-active)'}),
+   lesson('back',LATER,{until:'who:elena',holds:true,target:'.v03-party button[data-member=elena]'}),
+   lesson('bless',LATER,{until:'bless',who:'elena',after:'back',holds:true,target:LIGHT}),
+   lesson('bolt',FIGHTS,{until:'quick',times:2,who:'elena',fight:true,target:'#attack-button'}),
+   lesson('lance',FIGHTS,{until:'lance',who:'elena',fight:true,target:'#attack-button'}),
+   lesson('dodge',FIGHTS,{until:'dodge',who:'elena',fight:true,target:'#dodge-button'}),
+  ],
   PARTY:[
    {at:'E21/wagon',members:['elena'],hour:9.5,from:{x:-85.2,z:-32.2,yaw:1.35}},
    {at:'E22/arrive',members:['elena'],hour:11},
