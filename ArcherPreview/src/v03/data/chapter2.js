@@ -152,7 +152,7 @@ export function elenaJournal(lang){
   quest('E27',60,[
    ['soup',talk('elder','c2-soup')],
    ['moon',scene('village','c2-moon',{at:near(PLACES.tower,3.2),wait:.3})],
-   ['ring',{type:'use',map:'village',beat:beat('E','ring','bell',{cue:{set:'tower',cam:'bell',e:{pose:'ring',look:'j',at:[.24,-.24,215]},j:{pose:'sleepWall',at:[-.46,.42,175]}}})}],
+   ['ring',{type:'use',map:'village',beat:beat('E','ring','bell',{cue:{set:'tower',cam:'bell',e:{pose:'ring',look:'j',at:[.215,-.275,215]},j:{pose:'sleepWall',at:[-.46,.42,175]}}})}],
    ['wish',scene('village','c2-ring',{wait:.2})],
   ]),
   quest('E28',160,[

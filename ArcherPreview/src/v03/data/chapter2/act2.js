@@ -176,7 +176,7 @@ export const ACT2=Object.freeze({
   ["","palisade-moon","나는 움직이지 않았다. 달이 목책을 다 넘어갈 때까지.","I did not move. Not until the moon had crossed the whole palisade.","私は動かなかった。月が柵を越えきるまで。","我一动也没动，直到月亮越过整道木栅。","Tôi không nhúc nhích. Cho đến khi trăng đi hết hàng rào."],
  ],
  'c2-ring':[
-  {set:"tower",cam:"bell",e:{pose:"ring",look:"j",at:[.24,-.24,215]},j:{pose:"sleepWall",at:[-.46,.42,175]}},
+  {set:"tower",cam:"bell",e:{pose:"ring",look:"j",at:[.215,-.275,215]},j:{pose:"sleepWall",at:[-.46,.42,175]}},
   ["",0,"종을 한 번 쳤다. 되도록 작게.","I rang the bell once. As softly as I could.","鐘を一度だけ鳴らした。できるだけ小さく。","我敲了一下钟。尽量轻。","Tôi đánh một tiếng chuông. Khẽ hết sức."],
   {cam:"moonwide"},
   ["엘레나",1,"오늘도 모두 무사해요. …당신도요.","Everyone is safe tonight. …You too.","今日もみんな無事です。…あなたも。","今天大家也都平安。……你也是。","Hôm nay mọi người đều bình an. …Cả anh nữa."],

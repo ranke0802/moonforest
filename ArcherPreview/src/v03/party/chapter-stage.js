@@ -100,7 +100,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  const ACTS={
   // Her light into a wound: it closes, or it comes and does not hold.
   async heal(b){const at=director.person('j')??director.person('e')??heroAt();const chest=at?.rig?.find?.('mixamorig:Spine2')?.absolutePosition;if(at)party.glow(at,{vain:b.vain===true,fade:Number(/(\d)$/.exec(b.say??'')?.[1]??1),chest,close:true});director.cue({e:{pose:b.pose??'kneel',look:'arm'}});await later(b.vain?1250:1700);},
-  async bell(){sound('v03_watch_bell',{volume:.6});await later(2400);},
+  async bell(){await director.pull?.();sound('v03_watch_bell',{volume:.6});await later(2400);},
   async swap(b){if(b.vain)await later(900);else sound('charge_ready',{volume:.3,rate:1.1});},
  };
  async function runBeat(s){

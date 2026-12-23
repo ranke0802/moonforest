@@ -1,6 +1,7 @@
 // Where the told scenes of chapter 2 stand (party/stage-director.js). A set: at (its middle), yaw (its heading), people
 // [metres to the right, metres ahead, turn from the heading in degrees], side (which side of them the camera keeps: 1
-// behind the heading, -1 ahead of it), out (the way "out" looks), y (a floor above the ground), wait (where the warrior's
+// behind the heading, -1 ahead of it), out (the way "out" looks), y (a floor above the ground), bell (a bell of scenery-items.js: what it hangs from
+// and how high over the floor her hands take its rope), wait (where the warrior's
 // actor stands meanwhile, when the floor is not hers to walk on), pose/look (what they start with), cams (shots of its own:
 // eye and aim as [right, ahead, up] in the set's frame), stay (who of the village is not sent out of the picture).
 const deg=v=>v*Math.PI/180;
@@ -24,14 +25,14 @@ export const STAGE_SETS=Object.freeze({
  // Under the old oak on the lookout hill, its trunk at their backs, the plains and the village road below.
  tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-10],j:[-.36,0,10]},look:{e:'j',j:'e'},cams:{e:{eye:[-.02,1.10,1.02],aim:[.35,.02,.76],drift:.03}}}),
  // Up in the east watchtower: its boards are 4.68 m up, a rail on every side.
- tower:Object.freeze({at:TOWER,y:4.70,rope:[0,-.59,1.5],yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
+ tower:Object.freeze({at:TOWER,y:4.70,bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.16],hands:[1.47,1.33]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
   // From the ground outside, the moon of that hour behind them (remaster-theme.js moonDirectionForHour 21.2).
   // Every other picture up here is taken from inside or over the rails: none of them may cut the two in half.
   cams:{moonwide:{eye:[-3.55,5.75,-3.0],aim:[1.05,1.12,1.45],drift:.01},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},two:{eye:[.12,1.95,1.62],aim:[0,0,.72],drift:.02},hands:{eye:[.10,.98,1.12],aim:[-.02,.08,.62],drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},
    // Seated: past her to him, his face, hers.
    eside:{eye:[1.05,.62,.98],aim:[-.02,-.02,.70],drift:.02},jsit:{eye:[.10,1.0,.98],aim:[-.42,.04,.76],drift:.02},esit:{eye:[.02,.98,.94],aim:[.32,-.06,.70],drift:.02},
    // She rings; he sleeps on.
-   bell:{eye:[-.92,-.56,1.44],aim:[.10,-.20,1.24],drift:.02}}}),
+   bell:{eye:[-1.10,-.44,1.50],aim:[.05,-.29,1.29],drift:.02}}}),
  council:Object.freeze({at:{x:.4,z:49.4},yaw:deg(180),side:1,people:{j:[.85,-.55,-14],e:[-.85,-.10,24],c:[.1,1.25,180],h:[2.45,.35,-118]},look:{e:'c',j:'c',c:'j',h:'j'},cams:{j:{eye:[.60,.80,1.62],aim:[.88,-.55,1.50]},wide:{eye:[-1.1,-4.3,2.35],aim:[.35,.2,.95],drift:.02}}}),
  backs:Object.freeze({at:{x:-.4,z:51.6},yaw:deg(0),out:deg(0),side:1,people:{j:[.35,.9,0],h:[-.75,-.6,15]},look:{j:'h',h:'out'}}),
  // The shaman's camp in the rain: Halian over the jars, the two of them behind him.

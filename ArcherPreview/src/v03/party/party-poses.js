@@ -68,7 +68,10 @@ export const POSES=Object.freeze({
  tieStand:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.06,0],[1,.1,0],[1,.12,0],[1,.28,0]),arms([-.76,.62,.14],[.1,1,-.34])),reach:'ribbon'}),
  tie:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.05,-.05],[1,.1,-.1],[1,.14,-.12],[1,.22,-.14]),onHeels(),limb('Left','arm',[-.72,.64,-.12],[.04,.8,-.72]),limb('Right','arm',[-.72,.5,-.44],[.04,.86,-.52])),reach:'ribbon'}),
  watch:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-.86,.5,-.2],[-.2,1,.1]))}),
- ring:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[.05,1,.12],[.5,.9,-.06])),reach:'rope'}),
+ // Both hands round the bell's rope, one over the other, thumbs up (user 2026-12-23: "성녀가 종을 잡고 있지 않음"): the palms face each other, the rope
+ // goes through the fists (stage-director.js ropeOf sets the wrists beside it, grip closes the fingers: first joint, second, thumb).
+ ring:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.03,0],[1,.05,0],[1,.06,0],[1,.10,0]),limb('Left','arm',[-.35,1,.30],[.62,.9,-.20]),limb('Right','arm',[-.62,.90,-.30],[.42,1,.30])),reach:'rope',
+  points:Object.freeze({left:Object.freeze([.16,1,-.10]),right:Object.freeze([.16,1,.10])}),thumbs:Object.freeze({left:Object.freeze([1,-.1,0]),right:Object.freeze([1,-.1,0])}),grip:Object.freeze([1.05,1.25,.7])}),
  hold:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(arms([-.8,.56,.14],[.02,1,-.56]))}),
  // The dart: a hand to the neck, the back giving way.
  hit:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.2,.04],[1,.3,.06],[1,.32,.06],[.9,.5,.16]),limb('Right','arm',[.12,.34,-.92],[.62,-.72,.46]),limb('Left','arm',[-1,.24,.3],[-.6,.9,.1])),reach:'nape',points:Object.freeze({right:Object.freeze([-.22,-.58,.78])})}),
@@ -131,6 +134,17 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true}
   if(!square(flat))return;aim.set(s*thumb[1]+c*left*thumb[2],thumb[0],c*thumb[1]-s*left*thumb[2]);if(!square(aim))return;
   Vector3.LerpToRef(flat,aim,weight,aim);if(!square(aim))return;Quaternion.FromUnitVectorsToRef(flat,aim,turn);rotate(hand,turn);
  }
+ // The fingers closed round what goes through the hand (a pose's `grip`: radians for the first joint, the second and the thumb), about the hand's own width.
+ const fingers=['L','R'].map(s=>['hand_f1'+s,'hand_f2'+s,'hand_th'+s].map(find)),across=new Vector3();
+ function close(i,grip,weight){
+  const {hand}=arms[i],tip=tips[i],root=roots[i];if(!hand||!tip||!root)return;
+  hand.computeWorldMatrix(!kept);for(const node of [tip,root]){node.markAsDirty?.();node.computeWorldMatrix(!kept);}
+  tip.absolutePosition.subtractToRef(hand.absolutePosition,along);along.normalize();root.absolutePosition.subtractToRef(hand.absolutePosition,flat);if(!square(flat))return;
+  // flat: the thumb's side of the hand; across: where its palm looks. The fingers turn about the one, the thumb goes over them to the other.
+  Vector3.CrossToRef(along,flat,across);across.scaleInPlace(i?-1:1);const [one,two,thumb]=fingers[i];Vector3.CrossToRef(flat,across.addInPlace(V.copyFrom(along).scaleInPlace(.4)),V);V.normalize();flat.scaleInPlace(i?1:-1);
+  for(let k=0;k<2;k++){const node=k?two:one;if(!node)continue;node.markAsDirty?.();Quaternion.RotationAxisToRef(flat,grip[k]*weight,turn);rotate(node,turn);}
+  if(thumb){thumb.markAsDirty?.();Quaternion.RotationAxisToRef(V,grip[2]*weight,turn);rotate(thumb,turn);}
+ }
  // What of a direction is square to `along`, of length one; false when nothing is.
  function square(v){const d=v.x*along.x+v.y*along.y+v.z*along.z;v.x-=along.x*d;v.y-=along.y*d;v.z-=along.z*d;if(v.lengthSquared()<1e-8)return false;v.normalize();return true;}
  // Every joint any pose, the head's turn, the hands or the ground ask for.
@@ -157,7 +171,7 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true}
    const rate=1-Math.exp(-dt*5.2);yaw+=(wantYaw-yaw)*rate;pitch+=(wantPitch-pitch)*rate;
    if(Math.abs(yaw)>.002||Math.abs(pitch)>.002){turnHead(neck,HEAD.neck);turnHead(head,1-HEAD.neck);}
    if(reach){if(reach.left)bend(arms[0],reach.left,k);if(reach.right)bend(arms[1],reach.right,k);}
-   if(now?.points&&reach){if(now.points.left)point(0,now.points.left,k,now.thumbs?.left);if(now.points.right)point(1,now.points.right,k,now.thumbs?.right);}
+   if(now?.points&&reach){if(now.points.left)point(0,now.points.left,k,now.thumbs?.left);if(now.points.right)point(1,now.points.right,k,now.thumbs?.right);if(now.grip){close(0,now.grip,k);close(1,now.grip,k);}}
    const need=now?.rest?contact.lift(sole*height/1.7):0;
    if(!Number.isFinite(lift))lift=need;else lift+=(need-lift)*(was||blend<1?1-Math.exp(-dt*9):1);
    return lift;
