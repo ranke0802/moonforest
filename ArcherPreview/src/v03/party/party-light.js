@@ -6,7 +6,7 @@ import {CAVE_FOG_GLSL} from '../../cave-fog-cover.js';
 import {hitMarkMaterial} from '../hit-marks.js';
 import {LIGHT_INK} from './party-circle.js';
 
-export const LIGHT=Object.freeze({shard:0,burst:1,ring:2,glow:3,trail:4,ray:5,mote:6,strike:7,shock:8,orb:9});
+export const LIGHT=Object.freeze({shard:0,burst:1,ring:2,glow:3,trail:4,ray:5,mote:6,strike:7,shock:8,orb:9,thread:10});
 const QUADS=340,PARTS=4;
 const vertex=`
  precision highp float;
@@ -94,6 +94,11 @@ const fragment=`
   }else if(kind<8.5){
    // A ring pushed out round the way of the lance.
    float r=length(p),open=1.-pow(1.-t,2.6),R=mix(.24,.93,open),w=mix(.16,.022,open),d=abs(r-R)/w;a=(1.-smoothstep(.25,1.,d))*smoothstep(t*.75,t*.75+.30,n.r*.6+n.g*.5)*(1.-t);col=vfxHueRamp((1.-d*.6)*(1.-t*.5),deep,mix(mid,accent,.5),core)*1.2;
+  }else if(kind>9.5){
+   // A thread of light: a hair of white in a breath of gold (of violet, after the fall), which is only added to what lies behind
+   // it. extra: 0 at its end .. 1 at its head.
+   float w=.25+.75*pow(extra,.6),y=abs(p.y)/w,flow=.72+.42*sin(p.x*9.-uTime*26.+seed*7.),hair=(1.-smoothstep(.10,.24,y))*flow,air=pow(max(0.,1.-y),2.2);
+   float keep=smoothstep(0.,.30,extra);a=clamp(hair*.80+air*.10,0.,1.)*keep;col=(core*1.1*hair*.80+mix(mid,accent,.25)*1.25*air*.55)*keep/max(.02,a);
   }else{
    // Light drawn together at the hand. t: how far; extra: a pulse.
    float r=length(p),size=mix(.34,.78,t)*(1.+.12*extra),k=mix(.62,.50,t),s=star(p/size,k),o=star(vec2(p.x*.7071-p.y*.7071,p.x*.7071+p.y*.7071)*1.5/size,k),hot=max(1.-smoothstep(.50,.72,s),1.-smoothstep(.10,.22,r/size)),lit=max(1.-smoothstep(.80,1.02,s),(1.-smoothstep(.80,1.02,o))*.8);
