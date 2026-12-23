@@ -171,8 +171,14 @@ export async function buildEditionGraph(publicRoot,files){
  return {index,audit};
 }
 
-const rootPage=`<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MoonForest</title><meta http-equiv="refresh" content="0;url=./ArcherPreviewSite/moonforest-0.4.html"><style>body{background:#000;color:#ece0bc;font:18px system-ui;padding:3rem}a{color:#e6cf8f}</style></head><body><p><a href="./ArcherPreviewSite/moonforest-0.4.html">MoonForest</a></p><script>const url=new URL('./ArcherPreviewSite/moonforest-0.4.html',location.href);url.search=location.search;url.hash=location.hash;location.replace(url.href)</script></body></html>
+// Files of public/ that no list and no module names, only a page (the build copies nothing of public/ by itself).
+// The share picture was missing here until 2026-12-23: the preview tags pointed at a picture that was never published.
+export const EDITION_PAGE_FILES=Object.freeze(['moonforest-0.4.webmanifest','resource-cache-0.4-r1.js','v03/horse-audio-r1/AUDIO_CREDITS.txt','v03/share-0.4.jpg']);
+// The bare address of the site is the shortest link to pass on: it carries the preview of moonforest-0.4.html too
+// (tests/v04-share-preview.test.js keeps the pages the same).
+const SHARE_TAGS=`<meta name="description" content="MoonForest — 사라진 성녀를 찾아 숲의 경계 마을로 향하는 3D 액션 RPG."><meta property="og:type" content="website"><meta property="og:site_name" content="MoonForest"><meta property="og:title" content="MoonForest"><meta property="og:description" content="사라진 성녀를 찾아 숲의 경계 마을로. 브라우저에서 바로 시작하는 다크 판타지 액션 RPG."><meta property="og:url" content="https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.4.html"><meta property="og:image" content="https://ranke0802.github.io/moonforest/ArcherPreviewSite/v03/share-0.4.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;
+export const rootPage=`<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MoonForest</title>${SHARE_TAGS}<meta http-equiv="refresh" content="0;url=./ArcherPreviewSite/moonforest-0.4.html"><style>body{background:#000;color:#ece0bc;font:18px system-ui;padding:3rem}a{color:#e6cf8f}</style></head><body><p><a href="./ArcherPreviewSite/moonforest-0.4.html">MoonForest</a></p><script>const url=new URL('./ArcherPreviewSite/moonforest-0.4.html',location.href);url.search=location.search;url.hash=location.hash;location.replace(url.href)</script></body></html>
 `;
 // Copies the release named by the build's inventory into the Pages folder: built files from dist, content and
 // bundles from public. Every file is checked against its descriptor; nothing else is published.
