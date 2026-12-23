@@ -231,7 +231,7 @@ const flashVertex=`
    // while STILL properly occluding behind walls, rocks and terrain!
    vec3 eye=-(view[3].xyz*mat3(view));
    vec3 toEye=normalize(eye-center+vec3(0.0001));
-   center+=toEye*(tint>13.5?sweep.y+0.80*abs(dot(along3,toEye)):min(0.38,size*0.30));
+   center+=toEye*(tint>13.5?sweep.y+0.25*abs(dot(along3,toEye)):min(0.38,size*0.30));
    vec2 q;
    float part=position.z;
    if(tint>13.5){
@@ -869,6 +869,8 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   x/=n;z/=n;let y=low+(high-low)*.66;
   const chest=(foe.nodes?.Chest??foe.nodes?.['mixamorig:Spine2']??foe.nodes?.chest)?.getAbsolutePosition?.();
   if(chest&&Math.abs(chest.y-y)<high-low){x=chest.x;y=Math.min(chest.y,high-(high-low)*.36);z=chest.z;}
+  // On four legs the head stands before the chest: there it looked scratched across the face. The breach is on the withers.
+  if(foe.nodes?.chest&&foe.nodes?.head){const w=foe.actor.rotation?.y??0;y=Math.min(high-(high-low)*.26,y+(high-low)*.08);x-=Math.sin(w)*(high-low)*.14;z-=Math.cos(w)*(high-low)*.14;}
   const mix=first?1:.35;
   tornAt[o]+=(x-at.x-tornAt[o])*mix;tornAt[o+1]+=(y-at.y-tornAt[o+1])*mix;tornAt[o+2]+=(z-at.z-tornAt[o+2])*mix;tornAt[o+3]=clock+RUPTURE.sample;
   if(!first)return;
