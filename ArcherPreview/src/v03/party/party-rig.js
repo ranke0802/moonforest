@@ -75,6 +75,7 @@ export function createRetarget(source,target,{fit:startFit=1}={}){
  }
  const hips=target.joint('Hips'),fromHips=source.joint('Hips'),grow=(hips.restP.y||1)/((fromHips.restP.y||1));
  const arms=['Right','Left'].map(side=>({shoulder:target.joint(side+'Arm'),elbow:target.joint(side+'ForeArm'),hand:target.joint(side+'Hand'),from:source.joint(side+'Hand')}));
+ const legs=['Right','Left'].map(side=>({shoulder:target.joint(side+'UpLeg'),elbow:target.joint(side+'Leg'),hand:target.joint(side+'Foot'),from:source.joint(side+'Foot')}));
  const inverse=new Quaternion(),delta=new Quaternion(),want=new Vector3(),upper=new Vector3(),lower=new Vector3(),reach=new Vector3(),pole=new Vector3(),aimU=new Vector3(),aimL=new Vector3(),n=new Vector3();
  // Model-space chain of one joint from its parent's (positions follow the target's own proportions).
  const place=joint=>{
@@ -109,9 +110,11 @@ export function createRetarget(source,target,{fit:startFit=1}={}){
  }
  const own=new Set(grips.flatMap(g=>g?[g.one,g.two]:[])),AHEAD=new Vector3(0,0,1),thighs=[target.joint('RightUpLeg'),target.joint('LeftUpLeg')],feet=new Set(['LeftFoot','RightFoot','LeftToeBase','RightToeBase'].map(name=>target.joint(name)));
  // hold: {out, up, fwd} from the chest: both hands go there (a second rider's arms round the first).
- function solve(arm,hold){
+ // seated: hers are measured from the hips, which are in the same place in the saddle; rise: an ankle higher than hers.
+ function solve(arm,hold,seated=false,rise=0){
   const {shoulder,elbow,hand}=arm;if(!shoulder||!elbow||!hand||!arm.from)return;
   if(hold&&chest)want.copyFromFloats(chest.p.x+hold.out*leftward*(arm===arms[1]?1:-1),chest.p.y+hold.up,chest.p.z+hold.fwd*ahead);
+  else if(seated){arm.from.p.subtractToRef(fromHips.p,want);want.scaleInPlace(1/fit).addInPlace(hips.p);want.y+=rise;}
   else want.copyFrom(arm.from.p).scaleInPlace(1/fit);
   elbow.p.subtractToRef(shoulder.p,upper);hand.p.subtractToRef(elbow.p,lower);want.subtractToRef(shoulder.p,reach);
   const a=upper.length(),b=lower.length(),d=Math.min(reach.length(),(a+b)*.999);if(!(a>1e-5&&b>1e-5&&d>1e-5))return;
@@ -134,7 +137,8 @@ export function createRetarget(source,target,{fit:startFit=1}={}){
   // The source's pose (readPose) written over the target's nodes; weight 0..1 over whatever they hold now.
   // hands: 0..1, how firmly both hands are brought to hers. open: both thighs turned outward by this angle (a broad back between them).
   // limp: feet that stand on nothing hang from the ankle, toes down by this angle (user 2026-12-23: no stirrup behind the saddle, so no bent ankle).
-  apply(weight=1,{hands=true,hold=null,lean=0,open=0,limp=0}={}){
+  // irons: seated where she sits, both feet and hands are brought to hers (stirrups and reins), whatever the length of a leg.
+  apply(weight=1,{hands=true,hold=null,lean=0,open=0,limp=0,irons=false}={}){
    if(!(weight>0))return;if(lean)Quaternion.RotationAxisToRef(SIDE,lean*ahead,tilt);
    for(const joint of target.joints){
     const parent=joint.parent<0?null:target.joints[joint.parent];
@@ -148,7 +152,8 @@ export function createRetarget(source,target,{fit:startFit=1}={}){
      fromHips.p.subtractToRef(fromHips.restP,want);want.scaleInPlace(grow);joint.p.copyFrom(joint.restP).addInPlace(want);
     }else place(joint);
    }
-   if(hands||hold)for(const arm of arms)solve(arm,hold);
+   if(hands||hold)for(const arm of arms)solve(arm,hold,irons);
+   if(irons)for(const leg of legs)if(leg.hand?.restP&&leg.from?.restP)solve(leg,null,true,leg.hand.restP.y-leg.from.restP.y/fit);
    for(let i=0;i<2;i++){if(hold?.wrap!==undefined)lay(i,hold);close(i,hold?.curl??.32);}
    for(const joint of target.joints){
     const parent=joint.parent<0?null:target.joints[joint.parent],node=joint.node;

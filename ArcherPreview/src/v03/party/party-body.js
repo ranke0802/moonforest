@@ -16,6 +16,8 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  let clip=null,clipTime=0,clipRate=1,clipLoop=true,mode=null,fade=0,yaw=0,scale=1;
  // A joint in the world right now: this frame's pose is not drawn yet (a forced matrix makes every parent's first).
  const jointAt=joint=>{joint.computeWorldMatrix(true);return joint.absolutePosition;};
+ // The gold light of a blessing on this body (character-aura.js), written by the party.
+ const aura={strength:0,phase:0};
  const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}];
  const root=()=>record?.encounter.actor??null;
  // A clip this model does not have, by one that stands in for it (cast-direct.js stands).
@@ -25,7 +27,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  function bind(asset){const key=asset.skeletons?.[0];let row=binds.get(key);if(!row){const from=readRig(asset);row={from,retarget:createRetarget(from,rig,{fit:1})};binds.set(key,row);}return row;}
  function fadeFrom(){if(memory&&shown){memory.store();fade=FADE;}}
  return {
-  id,spec,get ready(){return !!record&&!disposed;},get record(){return record;},get root(){return root();},get rig(){return rig;},
+  id,spec,aura,get ready(){return !!record&&!disposed;},get record(){return record;},get root(){return root();},get rig(){return rig;},
   get clip(){return mode==='clip'?clip:null;},get clipTime(){return clipTime;},get mode(){return mode;},place,get yaw(){return yaw;},get height(){return height;},
   length,
   load(){
@@ -33,6 +35,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
     if(disposed){direct.remove();return null;}
     lighter=lightenCast(world,made,height,{key:id});
     record=made;rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);root().setEnabled(false);
+    for(const mesh of made.encounter.asset.meshes??[])mesh.metadata={...mesh.metadata,aura};
     scale=height/spec.height;return made;
    });
   },
@@ -59,7 +62,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   // carrier: the node the warrior's model hangs from (jump height, saddle), read when the body follows her.
   // shared: somebody sits close behind, so what hangs down this back lies flat on it.
   // saddle: {behind, raise, open} sits this body where her own hips are in the saddle (metres back and up from there for a
-  // second rider), whatever its proportions, its thighs turned out by `open`, its feet hanging by `limp`; lean: the upper body bent forward by this angle; hold: where both hands go instead (party-rig.js apply).
+  // second rider), whatever its proportions, its hands and feet where hers are from there (irons), its thighs turned out by `open`, its feet hanging by `limp`; lean: the upper body bent forward by this angle; hold: where both hands go instead (party-rig.js apply).
   pose(dt,{carrier=null,forwardYaw=0,hands=true,saddle=null,hold=null,lean=0,shared=false}={}){
    if(!record||!shown)return;record.cloth?.hold?.(shared);
    // Under the warrior's own pose it looks where she looks; on its own feet it may look about. A scene that wants more says so after this.
@@ -72,7 +75,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
     // Her model stands `scaling` high per unit; this one is sized so that both have the height asked for.
     const own=scale;retargetFit(own/scaling.x);
     node.position.copyFrom(position);node.scaling.setAll(own);
-    readPose(followed.from);followed.retarget.apply(1,{hands,hold,lean,open:saddle?.open??0,limp:saddle?.limp??0});
+    readPose(followed.from);followed.retarget.apply(1,{hands,hold,lean,open:saddle?.open??0,limp:saddle?.limp??0,irons:!!saddle?.irons});
     if(saddle){
      back.copyFromFloats(0,saddle.raise??0,-(saddle.behind??0)).rotateByQuaternionToRef(node.rotationQuaternion,back);
      back.addInPlace(jointAt(followed.from.joint('Hips').node)).subtractInPlace(jointAt(rig.joint('Hips').node));node.position.addInPlace(back);position.addInPlace(back);

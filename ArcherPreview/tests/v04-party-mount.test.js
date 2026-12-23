@@ -86,7 +86,8 @@ function together(active){
 test('with the horse: both up, both down, and the unseen warrior ends where the played one stands',async()=>{
  for(const active of both){
   const {mount,partner}=together(active),h=stable({partner});await h.button.onclick();assert.equal(h.ride.phase,'approaching');assert.ok(h.ride.crew===mount&&h.ride.locksRider);
-  h.run(()=>h.ride.phase==='mounting');assert.equal(h.ride.active,false);const up=h.run(()=>h.ride.active);assert.ok(up<MOUNT.up*2+.3,'up '+up);assert.equal(h.ride.crew,null);assert.equal(mount.on,false);
+  h.run(()=>h.ride.phase==='mounting');assert.equal(h.ride.active,false);// The camera goes up with the one who is played: never back, never in one step.
+  let raised=0;const up=h.run(()=>{const now=h.ride.raised;assert.ok(now>=raised-1e-9&&now-raised<.09,active+' raised '+raised+' > '+now);raised=now;return h.ride.active;});assert.equal(raised,1);assert.ok(up<MOUNT.up*2+.3,'up '+up);assert.equal(h.ride.crew,null);assert.equal(mount.on,false);
   const saddle={x:h.actor.position.x,z:h.actor.position.z};await h.button.onclick();assert.equal(h.ride.phase,'dismounting');assert.ok(h.ride.locksRider);const down=h.run(()=>h.ride.phase==='departing');assert.ok(down<MOUNT.down*2+.7,'down '+down);
   assert.ok(flat(h.actor.position,mount.played)<.001);assert.ok(Math.abs(h.actor.rotation.y-mount.played.yaw)<1e-9);assert.ok(flat(h.actor.position,saddle)>.8);assert.equal(h.ride.crew,null);assert.ok(!h.ride.locksRider);
   h.run(()=>h.ride.phase==='on-foot');h.ride.dispose();
@@ -108,5 +109,6 @@ test('on the way down too: whoever is hit stands where they were landing',async(
 });
 test('no crew: the warrior gets on and off as she always did',async()=>{
  const h=stable();await h.button.onclick();const at={...h.actor.position};assert.equal(h.ride.crew,null);h.run(()=>h.ride.phase==='mounting');assert.deepEqual({...h.actor.position},at);
+ h.ride.afterMove({state:'idle'},0,DT);assert.equal(h.ride.raised,0,'her camera changes when she sits, as before');
  const up=h.run(()=>h.ride.active);assert.ok(Math.abs(up-1.45)<.08);await h.button.onclick();const down=h.run(()=>h.ride.phase==='departing');assert.ok(Math.abs(down-1.30)<.08);h.ride.dispose();
 });

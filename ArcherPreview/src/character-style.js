@@ -2,6 +2,7 @@ import {Material,MaterialPluginBase,VertexBuffer} from '@babylonjs/core';
 import {firstPersonCut,firstPersonCoverage,firstPersonFlashes} from './first-person-surface.js';
 import {CHARACTER_STYLE_DEFAULTS} from './character-style-settings.js';
 import {AIR_CODE,characterAir} from './character-air.js';
+import {AURA_CODE,auraPhase,auraStrength} from './character-aura.js';
 import {INK_FADE,inkScreenFade,inkScreenFadeEnabled} from './character-ink-shaders.js';
 
 const scenes=new WeakMap(),surfacePlugins=new WeakMap(),inkPlugins=new WeakMap();
@@ -72,7 +73,7 @@ function creaseFade(mesh,engine){
 export class CharacterSurfaceStyle extends MaterialPluginBase{
   constructor(material){super(material,'MoonforestCharacterStyle',335,{MOONFOREST_CHARACTER_STYLE:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestCharacterSurfaceStyle';}
-  getUniforms(){return {ubo:[{name:'characterPaint',size:2,type:'vec2'},{name:'firstPersonNear',size:1,type:'float'},{name:'firstPersonFlash',size:1,type:'float'},{name:'characterAir',size:4,type:'vec4'}],fragment:'uniform vec4 characterAir; uniform vec2 characterPaint; uniform float firstPersonNear; uniform float firstPersonFlash;'};}
+  getUniforms(){return {ubo:[{name:'characterPaint',size:2,type:'vec2'},{name:'firstPersonNear',size:1,type:'float'},{name:'firstPersonFlash',size:1,type:'float'},{name:'characterAir',size:4,type:'vec4'},{name:'characterAura',size:2,type:'vec2'}],fragment:'uniform vec4 characterAir; uniform vec2 characterAura; uniform vec2 characterPaint; uniform float firstPersonNear; uniform float firstPersonFlash;'};}
   hardBindForSubMesh(buffer,scene,engine,subMesh){
     const mesh=subMesh.getRenderingMesh(),air=characterAir(scene,mesh),style=mesh.metadata?.elenaInlineFlash?neutral:characterStyleFor(mesh);
     const boss=mesh.metadata?.characterStyleGroup==='boss'&&!mesh.metadata?.elenaInlineFlash;
@@ -81,11 +82,12 @@ export class CharacterSurfaceStyle extends MaterialPluginBase{
     const drawInterior=interiorLines&&style.internal&&!mesh.metadata?.exteriorInkOnly;
     const near=firstPersonCoverage(mesh);
     buffer.updateFloat4('characterAir',air[0],air[1],air[2],air[3]);
+    buffer.updateFloat2('characterAura',auraStrength(mesh),auraPhase(mesh));
     buffer.updateFloat('firstPersonNear',near);
     buffer.updateFloat('firstPersonFlash',near&&!mesh.metadata?.elenaInlineFlash?(firstPersonFlashes.get(mesh)??0):0);
     buffer.updateFloat2('characterPaint',style.brightness/(boss?1.4:1),drawInterior?Math.max(0,style.internalStrength-(boss ? .26 : 0))*creaseFade(mesh,engine):0);
   }
-  getCustomCode(type){if(type!=='fragment')return null;return {CUSTOM_FRAGMENT_MAIN_BEGIN:firstPersonCut,CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'finalColor.rgb = mix(finalColor.rgb, vec3(1.0), firstPersonFlash);',CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
+  getCustomCode(type){if(type!=='fragment')return null;return {CUSTOM_FRAGMENT_MAIN_BEGIN:firstPersonCut,CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:AURA_CODE+'\n    finalColor.rgb = mix(finalColor.rgb, vec3(1.0), firstPersonFlash);',CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
     float characterPaintFactor = characterPaint.x;
     if (characterPaint.y > 0.0) {
       float characterCrease = clamp(length(fwidth(normalW))*2.0,0.0,1.0);

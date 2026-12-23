@@ -11,6 +11,7 @@ import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
+import {Material} from '@babylonjs/core/Materials/material.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {BoundingInfo} from '@babylonjs/core/Culling/boundingInfo.js';
@@ -63,9 +64,10 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   for(const [mesh,key] of [[near,'near'],[far,'far']]){mesh.parent=null;mesh.position.setAll(0);mesh.rotationQuaternion=Quaternion.Identity();mesh.scaling.setAll(1);mesh.isPickable=false;mesh.receiveShadows=false;mesh.alwaysSelectAsActiveMesh=true;mesh.doNotSyncBoundingInfo=true;mesh.thinInstanceSetBuffer('matrix',buffers[key],16,false);}
   // A crown between the camera and whom it follows is seen through (one more draw, only while it happens).
   ghost=far.clone('v04-cherry-ghost',null);
+  // The file's paint says 'opaque', and then alpha counts for nothing: until 2026-12-23 the tree in front of the one played stayed solid.
   // A clone shares its source's geometry, and the matrices of thin instances live in the geometry: with the ghost's (empty) ones
   // put there, no far tree was drawn at all (2026-12-23: only the trees within 30 m stood along the road).
-  ghost.makeGeometryUnique();ghost.material=far.material.clone('v04-cherry-ghost');model.own(ghost.material);applyNpcLook({meshes:[ghost]},look);ghost.metadata.scenery=true;ghost.material.alpha=.99;ghost.material.needDepthPrePass=true;ghost.thinInstanceSetBuffer('matrix',buffers.ghost,16,false);ghost.thinInstanceCount=0;ghost.setEnabled(false);ghost.alwaysSelectAsActiveMesh=true;
+  ghost.makeGeometryUnique();ghost.material=far.material.clone('v04-cherry-ghost');model.own(ghost.material);applyNpcLook({meshes:[ghost]},look);ghost.metadata.scenery=true;ghost.material.transparencyMode=Material.MATERIAL_ALPHABLEND;ghost.material.alpha=.99;ghost.material.needDepthPrePass=true;ghost.thinInstanceSetBuffer('matrix',buffers.ghost,16,false);ghost.thinInstanceCount=0;ghost.setEnabled(false);ghost.alwaysSelectAsActiveMesh=true;
   // Layer mask 0: no camera sees it, the shadow map takes it all the same (it keeps no mask).
   if(shadows&&world.shadows){shade=shadeMesh(scene);shade.material=far.material;shade.layerMask=0;shade.alwaysSelectAsActiveMesh=true;shade.setBoundingInfo(new BoundingInfo(new Vector3(-1e4,-1e4,-1e4),new Vector3(1e4,1e4,1e4)));
    shade.thinInstanceSetBuffer('matrix',buffers.shade,16,false);shade.thinInstanceSetBuffer(shadowFadeAttribute,shares,1,false);shade.thinInstanceCount=0;shade.setEnabled(false);}

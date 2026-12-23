@@ -54,7 +54,7 @@ export const PILLION_WAY=Object.freeze({
 });
 
 // Metres on the first rider's near foot while the second one uses his iron.
-const LEND=Object.freeze({out:.0,up:.16,ahead:.38});
+const LEND=Object.freeze({out:.0,up:.08,ahead:.38});
 // A two-link solve rotates the original bones. No bone translations, scales
 // or mesh vertices are changed. Targets outside anatomical reach are clamped.
 // lift, joints: another body than the warrior's own (party/party-climb.js): what carries it, and its joints by her names.

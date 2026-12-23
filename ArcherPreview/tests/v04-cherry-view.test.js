@@ -57,6 +57,7 @@ test('the far trees are drawn from their own places, not from those of the crown
  const {engine,scene,cherries}=await road();scene.render();cherries.update(1);
  const far=scene.getMeshByName('cherry-far'),ghost=scene.getMeshByName('v04-cherry-ghost');
  assert.equal(cherries.inspect().far,1);assert.notEqual(far.geometry,ghost.geometry,'thin instances keep their matrices in the geometry');
+ assert.equal(ghost.material.transparencyMode,2,'the file says opaque; the crown in front of her must be seen through');assert.equal(ghost.material.needAlphaBlending(),true);
  assert.equal(far.getVertexBuffer('world0').getWrapperBuffer?.()??far.getVertexBuffer('world0')._buffer,far._thinInstanceDataStorage.matrixBuffer);
  cherries.dispose();engine.dispose();
 });
