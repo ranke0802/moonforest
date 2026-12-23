@@ -26,8 +26,9 @@ test('shipped direct cast models: KTX2 colour, Meshopt, one skin, the cast clip 
   const doc=json(spec.url);
   assert.deepEqual(new Set(doc.extensionsRequired),new Set(['KHR_texture_basisu','EXT_meshopt_compression']),key);
   assert.equal(doc.skins.length,1,key);
-  // Chapter 2's two wear their own paintings (0.4): a sheet of their own for the face, 2048 at most.
-  assert.equal(doc.images.length,spec.look.painted?2:1,key);
+  // Chapter 2's two wear their own paintings (0.4): a sheet of their own for the face, 2048 at most. The coachman's and Halian's
+  // faces were drawn anew on a sheet of 1024 (2026-12-24).
+  assert.equal(doc.images.length,spec.look.painted||['driver','chief-son'].includes(key)?2:1,key);
   const clips=new Set(doc.animations.map(a=>a.name));
   for(const clip of BASE)assert.ok(clips.has(clip),`${key}: ${clip}`);
   // Push_Wagon (2026-12-02, user): both hands on the wagon when it is righted.
