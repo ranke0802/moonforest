@@ -1080,6 +1080,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   member.walkingIn=null;const {x,z}=walk.spot;
   member.visual.place(x,api.world.terrain?.heightAt?.(x,z)??0,z,member.npc.yaw??0);member.x=x;member.z=z;
  }
+ // A scene has the camera (the opening, a gathering's shot, a told picture of chapter 2): the blossom trees just stand there.
+ const inPicture=()=>scene.active||gather.shotUp||told?.stage?.active===true;
  function buildCast(id,openingSignal){
   // The prologue may have imported both GLBs already, or still be importing
   // them on a skip. Transfer ownership for this map visit in either case.
@@ -1093,7 +1095,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   }
   // Decoration only: a failure (or a stand-in scene) never stops the cast.
   // The blossom road of the plains (cherry-trees.js), in the season the chapter is told in.
-  cherries?.dispose();cherries=null;if(id==='great-plains'&&typeof scene?.getUniqueId==='function')try{cherries=createCherryRoad({world,scene,places:cherryPlaces(world.placements??[]),season:content.season?.(log)??'bloom',day:()=>daylight(world)});}catch(error){console.warn('[MoonForest 0.4] cherry trees skipped',error);}
+  cherries?.dispose();cherries=null;if(id==='great-plains'&&typeof scene?.getUniqueId==='function')try{cherries=createCherryRoad({world,scene,places:cherryPlaces(world.placements??[]),season:content.season?.(log)??'bloom',day:()=>daylight(world),told:inPicture});}catch(error){console.warn('[MoonForest 0.4] cherry trees skipped',error);}
   scenery?.dispose();scenery=null;try{scenery=createSceneryItems(scene,id,{heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0});}catch(error){if(typeof scene?.getUniqueId==='function')console.warn('[MoonForest 0.4] map scenery skipped',error);}
   castMap=id;castSettled=settleCast();
  }
