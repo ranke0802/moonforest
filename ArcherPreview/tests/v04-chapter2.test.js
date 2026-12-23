@@ -148,3 +148,8 @@ test('five languages in every row: none empty, none in another’s letters',()=>
  for(const table of [TITLES,OBJECTIVES,WORDS])for(const [id,texts] of Object.entries(table))check(id,texts);
  for(const [id,rows] of Object.entries(TIP_TEXT))for(const texts of rows)check(id,texts);
 });
+test('no grizzly is on the plains in chapter 2: every den of one stays empty (user 2026-12-23)',async()=>{
+ const {PLAINS_MONSTER_GROUPS}=await import('../src/plains-monster-spawns.js'),bears=PLAINS_MONSTER_GROUPS.filter(group=>group.members.some(([id])=>id.startsWith('guardian-bear'))).map(group=>group.id);
+ assert.ok(bears.length>=2);assert.deepEqual([...elenaJournal('ko').PEACE.dens].sort(),bears.sort());
+ const one=await import('../src/v03/data/chapter1.js');assert.equal(one.PEACE,undefined,'chapter 1 keeps its bear');
+});

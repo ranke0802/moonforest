@@ -893,6 +893,9 @@ html[data-v03-screen="opening"] #loading .v03-lore,html[data-v03-screen="opening
 html[data-v03-zoom] :is(.v03-quest,.v03-hint,.v03-banner,.v03-place,.v03-tip,.v03-prompt,.v03-caption,.v03-dialogue-box,.v03-title-inner,.v03-panel-box,.v03-opening-line,.v03-opening-skip,.hud-layout-panel),
 html[data-v03-zoom] #app>:is(.topbar,#gold-balance,#dot-minimap,.right-tools,.boss-hud[data-hud="fixed"],.keyboard-hint,.action-controls,#player-hud,#map-travel),
 html[data-v03-zoom][data-world] #app>.boss-hud[data-hud="world"],
+/* Chapter 2's pieces and the longsword's button (user 2026-12-23: they kept their pixel size, so on a big window the healing
+   button lay over the dodge). tests/v04-hud-list.test.js: whatever is fixed on the play screen is enlarged with the rest. */
+html[data-v03-zoom] :is(.v03-party,.v03-party-heal,.v03-ls-wrestle-btn,.v04-beat,.v04-scene-skip,.v03-ending-skip,.v04-chat,.v04-rival,.v03-dungeon-hud),
 html[data-v03-zoom] :is(.motion-speed-dialog,.help-dialog,.minimap-travel-dialog,.death-screen){zoom:var(--v03-ui,1)}
 /* The shops, the character menu and its horse palette, and confirmations too (2026-12-08, user: on a
    small window the smith's rows overlapped; every screen should fit its size). */
@@ -1185,12 +1188,12 @@ html[data-edition="moonforest-0.4"] #dot-minimap:has(.v03-sky-chip){contain:none
 @media (orientation:portrait) and (max-width:600px){.v03-sky-chip{top:18px;right:calc(100% + 6px);padding:2px 7px}}
 
 /* 0.3 Witch Cave 4-chamber dungeon objective chip & Saint Elena relic discovery modal */
-.v03-dungeon-hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:22;max-width:min(88vw,456px);padding:5px 14px;border-radius:999px;border:1px solid #c9a6f280;background:linear-gradient(180deg,#1a1428dc,#100d1ae6);color:#f3e9ff;font:500 13px/1.35 var(--v03-font,MoonforestUI,sans-serif);letter-spacing:.03em;text-align:center;text-shadow:0 1px 3px #000;box-shadow:0 4px 16px #0007;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v03-dungeon-hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:22;max-width:min(calc(88vw / var(--v03-ui,1)),456px);padding:5px 14px;border-radius:999px;border:1px solid #c9a6f280;background:linear-gradient(180deg,#1a1428dc,#100d1ae6);color:#f3e9ff;font:500 13px/1.35 var(--v03-font,MoonforestUI,sans-serif);letter-spacing:.03em;text-align:center;text-shadow:0 1px 3px #000;box-shadow:0 4px 16px #0007;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v03-dungeon-hud[hidden]{display:none}
 .v03-dungeon-hud[data-stage="3"]{border-color:#e6c77899;color:#fff2cc}
 body:has(.v03-preview-bar) .v03-dungeon-hud{top:max(48px,calc(env(safe-area-inset-top) + 42px))}
 /* On a phone the line is longer than its place in English, Vietnamese and Japanese: it breaks into two instead of losing the clue count. */
-@media (max-height:540px){.v03-dungeon-hud{top:max(6px,env(safe-area-inset-top));padding:3px 14px;max-width:min(65vw,392px);white-space:normal;text-wrap:balance;border-radius:14px}}
+@media (max-height:540px){.v03-dungeon-hud{top:max(6px,env(safe-area-inset-top));padding:3px 14px;max-width:min(calc(65vw / var(--v03-ui,1)),392px);white-space:normal;text-wrap:balance;border-radius:14px}}
 
 .v03-relic-modal{position:fixed;inset:0;z-index:64;display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 45%,#1c132cd6,#08070eed);backdrop-filter:blur(4px);animation:v03-exit-in .24s ease both}
 .v03-relic-modal[hidden]{display:none}

@@ -71,8 +71,14 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // the responsive scale is taken on the window as the zoomed panels see it.
 const cssZoom=node=>{const zoom=node?.currentCSSZoom;return zoom>0&&Number.isFinite(zoom)?zoom:1;};
 const combatControls=new Set(['shield','potion','dodge','attack','jump','wrestle','heal']);
-// The left-hand skill of whoever is played stands in one place: where the shield's button was put.
+// The left-hand skill of whoever is played stands in one place: where the shield's button was put. A player who moved the
+// attack and the dodge while there was no shield to move finds it halfway between the two, not under one of them.
 const likeShield=new Set(['wrestle','heal']);
+const besideSword=({shield,attack,dodge})=>shield.x||shield.y||shield.scale!==1?{...shield}:{x:(attack.x+dodge.x)/2,y:(attack.y+dodge.y)/2,scale:clamp((attack.scale+dodge.scale)/2,.85,5)};
+const alwaysSeen=new Set(['heal','party']);
+// In the list to choose from, what is under the thumb comes together (chapter 2's two were at the end of fifty rows, 2026-12-23).
+const LIST_FIRST=['attack','dodge','shield','wrestle','heal','party','potion','jump','joystick','health','map','quest'];
+const listOrder=rows=>{const at=g=>{const i=LIST_FIRST.indexOf(g.id);return i<0?LIST_FIRST.length:i;};return [...rows].sort((a,b)=>at(a)-at(b));};
 // Nested elements inherit their parent's responsive scale. The saved scale is
 // still an independent multiplier so an edited HUD follows later resizes.
 const responsiveGroups=new Set(['health','gold','quest','tools','map','diagnostics','shield','potion','dodge','attack','boss','brand','jump','wrestle','heal','party']);
@@ -90,7 +96,7 @@ export function parseHudLayout(raw){
   if(value?.version!==1||!value.items||Array.isArray(value.items)||Object.keys(value.items).length>256||Object.keys(value.items).some(id=>!HUD_GROUPS.some(g=>g.id===id)&&(!componentParts(id)||!HUD_GROUPS.some(g=>g.id===componentParts(id).group))))throw Error('올바른 HUD 배치 파일이 아닙니다.');
   const result={};
   for(const [index,g] of HUD_GROUPS.entries()){
-    const v=value.items[g.id]??(likeShield.has(g.id)&&result.shield?{...result.shield}:index>=10?{x:0,y:0,scale:1}:null);
+    const v=value.items[g.id]??(likeShield.has(g.id)&&result.shield&&result.attack&&result.dodge?besideSword(result):index>=10?{x:0,y:0,scale:1}:null);
     if(!v||Object.keys(v).length!==3||!['x','y','scale'].every(k=>typeof v[k]==='number'&&Number.isFinite(v[k]))||Math.abs(v.x)>1||Math.abs(v.y)>1||v.scale<g.min||v.scale>g.max)throw Error('HUD 위치 또는 크기 범위를 확인해 주세요.');
     result[g.id]={x:g.locked?0:v.x,y:g.locked?0:v.y,scale:v.scale};
   }
@@ -130,7 +136,7 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
   const orientedDefault=()=>orientationDefaults?.[orientation]?parseHudLayout(orientationDefaults[orientation]):defaultHudLayout();
   function loadCommitted(){let value=orientedDefault();try{const raw=storage?.getItem(storageKey());if(raw)value=parseHudLayout(raw);}catch{storageError=true;}return value;}
   const dialog=doc.createElement('dialog');dialog.id='hud-layout-dialog';dialog.dataset.ui='';dialog.setAttribute('aria-label','HUD 위치와 크기 편집');
-  dialog.innerHTML=`<section class="hud-layout-panel"><header><strong>UI 편집</strong><span id="hud-layout-current"></span><button type="button" class="hud-layout-collapse" data-hud-collapse aria-expanded="true" title="편집 창 접기">▾</button><button type="button" data-hud-command="reset-all">초기화</button><button type="button" data-hud-command="cancel">취소</button><button type="button" data-hud-command="save">저장</button></header><p>화면의 UI를 선택해 드래그하세요. PC는 가장자리, 모바일은 두 손가락으로 크기를 조절합니다.</p><details class="hud-layout-options"><summary>다른 항목 · 세부 설정</summary><label>편집할 항목<select id="hud-layout-selection">${groups.map(g=>`<option value="${g.id}">${g.label}</option>`).join('')}</select></label><p id="hud-layout-note"></p><div class="hud-layout-fields">${[['x','가로 위치'],['y','세로 위치'],['scale','크기']].map(([key,label])=>`<label>${label}<input type="range" data-hud-field="${key}" aria-label="${label}" step="1"><output data-hud-output="${key}"></output></label>`).join('')}</div><div class="hud-layout-actions"><button type="button" data-hud-command="reset">선택 초기화</button></div><details><summary>배치 내보내기 · 가져오기</summary><textarea id="hud-layout-json" aria-label="HUD 배치 데이터" spellcheck="false"></textarea><div class="hud-layout-actions"><button type="button" data-hud-command="export">내보내기</button><button type="button" data-hud-command="import">가져오기</button></div></details></details><p id="hud-layout-status" role="status" aria-live="polite"></p></section>`;
+  dialog.innerHTML=`<section class="hud-layout-panel"><header><strong>UI 편집</strong><span id="hud-layout-current"></span><button type="button" class="hud-layout-collapse" data-hud-collapse aria-expanded="true" title="편집 창 접기">▾</button><button type="button" data-hud-command="reset-all">초기화</button><button type="button" data-hud-command="cancel">취소</button><button type="button" data-hud-command="save">저장</button></header><p>화면의 UI를 선택해 드래그하세요. PC는 가장자리, 모바일은 두 손가락으로 크기를 조절합니다.</p><details class="hud-layout-options"><summary>다른 항목 · 세부 설정</summary><label>편집할 항목<select id="hud-layout-selection">${listOrder(groups).map(g=>`<option value="${g.id}">${g.label}</option>`).join('')}</select></label><p id="hud-layout-note"></p><div class="hud-layout-fields">${[['x','가로 위치'],['y','세로 위치'],['scale','크기']].map(([key,label])=>`<label>${label}<input type="range" data-hud-field="${key}" aria-label="${label}" step="1"><output data-hud-output="${key}"></output></label>`).join('')}</div><div class="hud-layout-actions"><button type="button" data-hud-command="reset">선택 초기화</button></div><details><summary>배치 내보내기 · 가져오기</summary><textarea id="hud-layout-json" aria-label="HUD 배치 데이터" spellcheck="false"></textarea><div class="hud-layout-actions"><button type="button" data-hud-command="export">내보내기</button><button type="button" data-hud-command="import">가져오기</button></div></details></details><p id="hud-layout-status" role="status" aria-live="polite"></p></section>`;
   root.append(dialog);
   // The editor panel folds down to its header so the HUD behind stays visible.
   dialog.addEventListener('click',event=>{const button=event.target.closest?.('[data-hud-collapse]');if(!button)return;event.stopPropagation();const panel=dialog.querySelector('.hud-layout-panel'),folded=panel.classList.toggle('is-collapsed');button.textContent=folded?'▴':'▾';button.title=folded?'편집 창 펼치기':'편집 창 접기';button.setAttribute('aria-expanded',String(!folded));});
@@ -169,6 +175,8 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
       const shieldHidden=!shieldGroup||shieldGroup.node.hidden||shieldGroup.node.getBoundingClientRect().width===0;
       if(g.id==='wrestle'||shieldHidden)wrestleGroup.node.setAttribute('data-hud-edit-reveal','');
     }
+    // Chapter 2's faces and healing button stand there from the first look, not only when they are found in the list.
+    for(const row of groups)if(alwaysSeen.has(row.id)&&row.node.hidden)row.node.setAttribute('data-hud-edit-reveal','');
     if(isCombat){
       const rect=g.node.getBoundingClientRect();
       if(!rect.width||!rect.height)g.node.setAttribute('data-hud-edit-reveal','');
@@ -367,7 +375,7 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     for(const g of groups)if(!next.some(row=>row.id===g.id&&row.node===g.node))restore(g);
     for(const g of next)if(!original.has(g.id)||groups.find(row=>row.id===g.id)?.node!==g.node)original.set(g.id,{translate:g.node.style.translate||'',scale:g.node.style.scale||'',origin:g.node.style.transformOrigin||''});
     groups=next;if(!groups.some(g=>g.id===selected))selected=groups[0]?.id;
-    select.replaceChildren(...groups.map(g=>{const option=doc.createElement('option');option.value=g.id;option.textContent=g.label;return option;}));select.value=selected;schedule();
+    select.replaceChildren(...listOrder(groups).map(g=>{const option=doc.createElement('option');option.value=g.id;option.textContent=g.label;return option;}));select.value=selected;schedule();
   }
   function dispose(){if(disposed)return;finish(false);releaseDownload();disposed=true;if(scheduled!==null)win.cancelAnimationFrame(scheduled);observer?.disconnect();mutations?.disconnect();arrivals?.disconnect();for(const stop of cleanups)stop();clearReveal();restoreComponents();for(const g of groups){restore(g);textScale(g.node,1);g.node.removeAttribute('data-hud-selected');}dialog.remove();entry.remove();}
   return {open,rebind,isOpen:()=>editing,close:()=>finish(false),refresh:schedule,inspect:()=>({version:1,items:JSON.parse(JSON.stringify(committed)),editing,storageAvailable:!storageError}),dispose};

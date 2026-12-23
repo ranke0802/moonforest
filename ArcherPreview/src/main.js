@@ -2715,7 +2715,7 @@ try {
       if(world.scene.isDisposed)throw new Error('맵을 다시 열어 주세요.');
       // Refilled on every call (before and after the battle each frame); the runtime reads it at once.
       const authoredMonsterState={ready:false,dead:false,paused:false};
-      const runtime=createAuthoredMonsterRuntime({world,battle:boss,active,getPlayer:()=>actor,getFocus:()=>world.v03?.questSpot??null,storage:journeyStorage,defaultDocument:defaults?.PLAINS_MONSTER_SPAWNS,defaultRevision:defaults?.PLAINS_MONSTER_SPAWNS_REVISION,getState:()=>{const s=authoredMonsterState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.dead=controller?.dead||boss.playerHp<=0;s.paused=(document.hidden&&!playsHidden())||!!document.querySelector('dialog[open]')||!!world.toolLease?.active||!!world.storyboardOpening?.blocksGame;return s;},onDefeat:(event,row)=>{if(row.rewardEnabled)townServices?.defeat(event);if(chapterQuests)chapterQuests.defeat(event,{rewardEnabled:row.rewardEnabled,dropAssetId:row.drop.assetId,dropEffectEnabled:row.drop.effectEnabled});else if(row.rewardEnabled)goldLoot.drop(event.kind,event.position);world.developmentStoryboardLive?.defeat(event);try{world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.4]',error);}},onError:error=>console.error('[몬스터 배치]',error)});
+      const runtime=createAuthoredMonsterRuntime({world,battle:boss,active,getPlayer:()=>actor,getFocus:()=>world.v03?.questSpot??null,barred:id=>world.v03?.denAway?.(id)===true,storage:journeyStorage,defaultDocument:defaults?.PLAINS_MONSTER_SPAWNS,defaultRevision:defaults?.PLAINS_MONSTER_SPAWNS_REVISION,getState:()=>{const s=authoredMonsterState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.dead=controller?.dead||boss.playerHp<=0;s.paused=(document.hidden&&!playsHidden())||!!document.querySelector('dialog[open]')||!!world.toolLease?.active||!!world.storyboardOpening?.blocksGame;return s;},onDefeat:(event,row)=>{if(row.rewardEnabled)townServices?.defeat(event);if(chapterQuests)chapterQuests.defeat(event,{rewardEnabled:row.rewardEnabled,dropAssetId:row.drop.assetId,dropEffectEnabled:row.drop.effectEnabled});else if(row.rewardEnabled)goldLoot.drop(event.kind,event.position);world.developmentStoryboardLive?.defeat(event);try{world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.4]',error);}},onError:error=>console.error('[몬스터 배치]',error)});
       world.authoredMonsters=runtime;world.scene.onDisposeObservable.addOnce(()=>runtime.dispose());return runtime;
     }).catch(error=>{authoredMonsterTask=null;throw error;});world.authoredMonstersTask=authoredMonsterTask;return authoredMonsterTask.then(runtime=>{if(active)runtime.activate?.();return runtime;});
   };
@@ -3110,9 +3110,8 @@ try {
           if(!canOpen()||!launch.isConnected||startingMap!==world.mapId||actor!==startingActor||startingGeneration!==world.toolGeneration)return;
           characterMenu??=createCharacterMenu({root,mount:()=>world.riding?.wardrobe,onPause:()=>{input.reset();cancelAttackInput();reconcilePlayback();},
             // Chapter 2: whoever is played stands where the warrior would (party.js); the portrait is of that body.
-            subject:()=>{const party=world.v03?.party,body=party?.on?party.body?.(party.active):null;
-              if(actor&&body?.ready&&body.root)return {camera:world.camera,scene,actor,meshes:body.root.getChildMeshes(false),royalCape:null,height:body.height,
-                standingIdle:null,ridingEquipment:world.riding?.riderEquipment,canvasRect:canvas.getBoundingClientRect()};
+            subject:()=>{const party=world.v03?.party,figure=party?.on?party.figure?.():null;
+              if(actor&&figure)return {camera:world.camera,scene,actor,royalCape:null,standingIdle:null,ridingEquipment:null,canvasRect:canvas.getBoundingClientRect(),...figure};
               return actor&&({camera:world.camera,scene,actor,
               meshes:world.royalCape?.portraitMeshes?[...(container?.meshes??[]),...world.royalCape.portraitMeshes]:container?.meshes,
               royalCape:world.royalCape??null,height:playerDimensions(actor).height,

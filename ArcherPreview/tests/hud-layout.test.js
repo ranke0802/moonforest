@@ -209,3 +209,13 @@ test('a button made after the last rebind finds the shield\'s place by itself (E
  // What is no piece of the HUD measures nothing.
  const before=f.stats().frameCalls,toast=f.root.ownerDocument.createElement('p');f.root.append(toast);for(let i=0;i<4;i++)await new Promise(resolve=>setTimeout(resolve,0));assert.equal(f.stats().frameCalls,before);f.ui.dispose();
 });
+
+test('who moved the attack and the dodge without a shield to move finds the left-hand skill halfway between them; the list begins with what is under the thumb',()=>{
+ const raw=defaultHudLayout(),items=JSON.parse(JSON.stringify(raw));delete items.heal;delete items.wrestle;
+ assert.deepEqual(parseHudLayout({version:1,items}).heal,{x:0,y:0,scale:1});
+ items.attack={x:.03,y:-.02,scale:1.2};items.dodge={x:.01,y:0,scale:1};
+ const beside=parseHudLayout({version:1,items});assert.deepEqual(beside.heal,{x:.02,y:-.01,scale:1.1});assert.deepEqual(beside.wrestle,beside.heal);
+ items.shield={x:-.1,y:0,scale:1};assert.deepEqual(parseHudLayout({version:1,items}).heal,{x:-.1,y:0,scale:1});
+ items.heal={x:.2,y:.1,scale:1};assert.deepEqual(parseHudLayout({version:1,items}).heal,{x:.2,y:.1,scale:1});
+ const f=fixture();assert.equal(f.dialog.querySelector('#hud-layout-selection option').value,'attack');
+});

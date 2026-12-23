@@ -478,6 +478,8 @@ export function setupV03(api){
  const chaptersFor=storage=>chapterProgress(storage,questSets);
  function setStoryChapter(id){
   const chapter=chapterContent.get(id);
+  // What only the other chapter has does not stay behind (the empty dens, the silent first meetings) when the title leads to this one.
+  for(const key of Object.keys(sharedStory))if(!(key in content)&&!(chapter&&key in chapter))delete sharedStory[key];
   if(chapter)Object.assign(sharedStory,content,chapter,{DIALOGUES:{...content.DIALOGUES,...chapter.DIALOGUES}});
   else Object.assign(sharedStory,content);
  }
@@ -597,7 +599,7 @@ export function setupV03(api){
  const director=createStageDirector({doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>stage2?.cueSky(cue)});
  const partyChat=createPartyChat({doc,host:root});
  stage2=createChapterStage({api,story,party,director,chat:partyChat,content:sharedStory,sound:stageSound,makeRival:()=>createPartyRival({api,doc,host:root,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
- story.attach({stage:director,party,use:npc=>stage2.use(npc),part:event=>stage2.part(event),rested:()=>stage2.rested(),get busy(){return stage2.busy;}});
+ story.attach({stage:director,party,use:npc=>stage2.use(npc),part:event=>stage2.part(event),rested:()=>stage2.rested(),gone:npc=>stage2.gone(npc),get leading(){return stage2.leading;},get busy(){return stage2.busy;}});
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
  const REVEAL_QUIET=.15,REVEAL_LIMIT=1.0;
@@ -1499,6 +1501,8 @@ export function setupV03(api){
   // With the sword wave the light combo glides forward between foes (strike-approach.js SWORD_WAVE_LUNGE).
   get lunge(){const lunge=state.screen==='play'?story.lunge:null;return lunge&&waveLevel()>0?SWORD_WAVE_LUNGE:lunge;},
   get questSpot(){return state.screen==='play'?story.questSpot:null;},
+  // A den of the plains that the chapter being told keeps empty (data/chapter2.js PEACE).
+  denAway:id=>sharedStory.PEACE?.dens?.includes(id)===true,
   get playing(){return state.screen==='play';},
   // town-services.js announceLevel: true when the 0.3 level-up moment takes the event.
   celebrateLevel(event){return rewards.levelUp(event);},

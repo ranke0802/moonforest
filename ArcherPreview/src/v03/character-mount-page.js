@@ -1,4 +1,4 @@
-const coats=[['original','original'],['cream','#edcc9f'],['chestnut','#a25638'],['bay','#714735'],['black','#342e2c'],['grey','#9b9a98'],['white','#ffffff']];
+const coats=[['original','original'],['cream','#edcc9f'],['chestnut','#a25638'],['bay','#714735'],['black','#342e2c'],['grey','#9b9a98'],['white','#ffffff'],['red','#db3e00']];
 function colour(value){return /^#[\da-f]{6}$/i.test(value)?value.toLowerCase():'original';}
 function chip(node,value){
  node.style.setProperty('--mf-coat',value==='original'?'#9d7553':value);

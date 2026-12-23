@@ -16,7 +16,7 @@ import {STAGE_SETS} from '../data/chapter2/stage.js';
 const STYLE='v04-stage-style',CSS=`
 .v04-fade{position:fixed;inset:0;z-index:840;background:#07060a;opacity:0;pointer-events:none;transition:opacity .28s ease}
 .v04-fade.is-on{opacity:1}
-.v04-beat{all:unset;box-sizing:border-box;position:fixed;left:50%;bottom:clamp(64px,17vh,150px);transform:translateX(-50%);z-index:850;display:flex;align-items:center;gap:12px;padding:12px 24px 12px 14px;border-radius:999px;cursor:pointer;color:#fff4d6;font:600 clamp(15px,2.3vmin,19px)/1.3 var(--v03-font,inherit);background:linear-gradient(180deg,#2d2418e8,#17120ce8);border:1px solid #dfb48199;box-shadow:0 8px 26px #000a;touch-action:manipulation;-webkit-tap-highlight-color:transparent;animation:v04-beat-in .5s ease both}
+.v04-beat{all:unset;box-sizing:border-box;position:fixed;left:50%;bottom:clamp(64px,calc(17vh / var(--v03-ui,1)),150px);transform:translateX(-50%);z-index:850;display:flex;align-items:center;gap:12px;padding:12px 24px 12px 14px;border-radius:999px;cursor:pointer;color:#fff4d6;font:600 clamp(15px,calc(2.3vmin / var(--v03-ui,1)),19px)/1.3 var(--v03-font,inherit);background:linear-gradient(180deg,#2d2418e8,#17120ce8);border:1px solid #dfb48199;box-shadow:0 8px 26px #000a;touch-action:manipulation;-webkit-tap-highlight-color:transparent;animation:v04-beat-in .5s ease both}
 .v04-beat[hidden]{display:none}
 .v04-beat kbd{min-width:34px;height:34px;padding:0 8px;box-sizing:border-box;display:grid;place-items:center;border-radius:9px;font:700 15px/1 var(--v03-font,inherit);color:#241a0c;background:#f0cf94}
 .v04-beat:active{transform:translateX(-50%) scale(.96)}
@@ -33,7 +33,7 @@ html[data-v04-stage] .v03-dialogue-text{min-height:0;text-align:center;font-size
 html[data-v04-stage] .v03-dialogue-head{justify-content:center}
 html[data-v04-stage] .v03-dialogue-hint{display:none}
 html[data-v04-stage] #stream-loading{display:none!important}
-html[data-v04-stage] .v04-chat{bottom:clamp(20px,6vh,60px)}
+html[data-v04-stage] .v04-chat{bottom:clamp(20px,calc(6vh / var(--v03-ui,1)),60px)}
 @media (prefers-reduced-motion:reduce){.v04-fade{transition:none}.v04-beat{animation:none}}
 `;
 const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika'});

@@ -6,7 +6,7 @@ import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {DIRECT_CAST,createDirectCastWorld} from '../cast-direct.js';
 import {lightenCast} from '../cast-lighter.js';
 import {createBareArm} from './bare-arm.js';
-import {createPoseMemory,createRetarget,readPose,readRig} from './party-rig.js';
+import {createPoseMemory,createRetarget,createStill,readPose,readRig} from './party-rig.js';
 
 const FADE=.16,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
@@ -23,6 +23,9 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  let arm=null,tied=true;
  const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}],mixed=[{clipId:'',time:0,weight:0},{clipId:'',time:0,weight:1}];
  const root=()=>record?.encounter.actor??null;
+ let upright=null,kept=null;
+ // Every matrix under it from the joints as they are now, whatever this frame has worked out already; skin: and what the skin is drawn with.
+ const settled=(node,skin=false)=>{node.computeWorldMatrix(true);for(const child of node.getDescendants(false))child.computeWorldMatrix?.(true);if(skin)for(const skeleton of record.encounter.asset.skeletons??[])skeleton.prepare(true);};
  // A clip this model does not have, by one that stands in for it (cast-direct.js stands).
  const real=name=>record&&!record.entry.geometry.clipDurations[name]&&spec.stands?.[name]||name;
  const length=name=>record?.entry.geometry.clipDurations[real(name)]??0;
@@ -104,8 +107,24 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   // last layer. By their own observers (taken off in load) they came before it: the breath was written over, and the skirt made room for the
   // legs of the frame before (seen through it at 15 pictures a second: 384 dots of leg against 191 now, 2026-12-23).
   live(dt){if(!shown||!record)return;record.living?.update(dt);record.cloth?.update(dt);},
+  // A picture of it while it does something else (the character window of a rider): it stands at that place in its own standing clip, cloth
+  // and all, for as long as `render` takes, and is then joint for joint as it was. The standing pose is worked out once and kept.
+  stood(x,y,z,heading,render){
+   if(!record||!shown)return render();
+   const node=root();kept??=createStill(rig);kept.store();position.copyFrom(node.position);rootQ.copyFrom(node.rotationQuaternion);const size=node.scaling.x;
+   try{
+    node.position.copyFromFloats(x,y,z);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,heading,node.rotationQuaternion);node.scaling.setAll(scale);
+    if(!upright){
+     one[0].clipId=real('Idle_Stand');one[0].time=0;record.sampler.sample(one,0,false);
+     const cloth=record.cloth;if(cloth?.update){cloth.hold?.(false);cloth.rest();for(let i=0;i<48;i++){settled(node);cloth.update(1/60);}}
+     // It has moved farther than cloth can follow: after this it begins at rest, wherever the body is.
+     upright=createStill(rig);upright.store();cloth?.rest?.();
+    }
+    upright.set();settled(node,true);return render();
+   }finally{node.position.copyFrom(position);node.rotationQuaternion.copyFrom(rootQ);node.scaling.setAll(size);kept.set();settled(node,true);}
+  },
   turnToward(target,rate,dt){const step=wrap(target-yaw);yaw+=Math.max(-rate*dt,Math.min(rate*dt,step));return Math.abs(step);},
-  dispose(){if(disposed)return;disposed=true;record=null;rig=memory=followed=null;lighter?.dispose();lighter=null;arm?.dispose();arm=null;direct.remove();},
+  dispose(){if(disposed)return;disposed=true;record=null;rig=memory=followed=upright=kept=null;lighter?.dispose();lighter=null;arm?.dispose();arm=null;direct.remove();},
  };
  function retargetFit(value){const r=followed.retarget;if(Math.abs(r.fit-value)>1e-4)r.fit=value;}
 }
