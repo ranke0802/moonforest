@@ -1276,7 +1276,7 @@ html[data-mf-motion="reduce"] .v03-chapter-news{animation:none}
 :is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))).is-written .v03-dialogue-next{opacity:.85}
 :is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,#0000,#d9bd84 34%,#0000 44%,#0000 56%,#d9bd84 66%,#0000);filter:drop-shadow(0 1px 2px #000)}
 :is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-5px 0 0 -4px;background:#f0d9a4;transform:rotate(45deg);box-shadow:0 0 0 1px #2a1f10,0 0 8px #000;animation:v03-caption-on 1.8s ease-in-out infinite}
-:is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next:focus-visible{outline:1px solid #f0d9a4aa!important;outline-offset:0}
+:is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next:focus-visible{outline:0!important}
 @keyframes v03-caption-on{50%{transform:translateY(3px) rotate(45deg);opacity:.55}}
 @media (prefers-reduced-motion:reduce){.v03-dialogue-next::after{animation:none!important}}
 html[data-mf-motion="reduce"] .v03-dialogue-next::after{animation:none!important}

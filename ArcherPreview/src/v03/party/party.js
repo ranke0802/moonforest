@@ -241,12 +241,13 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(blessed<CAST.bless.seconds-CAST.bless.circle)circles.length=0; // their slots go back to the pool: somebody else's circle next
   for(const {id,slots} of circles){const at=placeOf(id);if(at)for(const slot of slots)if(slot.active)slot.mesh.position.set(at.x,heightAt(at.x,at.z)+.055,at.z);}
  }
- // lit: the moment after a change of hands, on the one who is played now: the outline alone lights up and goes.
+ // lit: the moment after a change of hands, on the one who is played now: the outline alone lights up as the light arrives
+ // (a quarter of a second: 1.4 down to 1) and goes.
  let lit=0;
  // The light on them: comes and goes softly, breathes slowly, and is not worn in a told scene.
  function shine(dt){
   const want=blessed>0&&!stageAct?Math.min(1,blessed/2):0;lit=Math.max(0,lit-dt*1.7);
-  for(const [id,body] of bodies){const aura=body.aura;if(!aura)continue;const to=members.includes(id)?want:0;aura.calm=(aura.calm??0)+(to-(aura.calm??0))*Math.min(1,dt*2.4);if(aura.calm<.004&&!to)aura.calm=0;aura.strength=id===active&&!stageAct?Math.max(aura.calm,lit*lit):aura.calm;aura.phase=(aura.phase+dt*1.5)%(Math.PI*2);}
+  for(const [id,body] of bodies){const aura=body.aura;if(!aura)continue;const to=members.includes(id)?want:0;aura.calm=(aura.calm??0)+(to-(aura.calm??0))*Math.min(1,dt*2.4);if(aura.calm<.004&&!to)aura.calm=0;aura.strength=id===active&&!stageAct?Math.max(aura.calm,lit>1?(1.4-lit)*2.5:lit*lit):aura.calm;aura.phase=(aura.phase+dt*1.5)%(Math.PI*2);}
  }
  // Each has a breath of their own: the one who is played has the controller's, the other one's comes back behind.
  const breathOf=id=>{const c=controller();return id===active&&Number.isFinite(c?.stamina)?c.stamina/(c.maxStamina||100):breath.get(id)??1;};
@@ -383,7 +384,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   actor.position.x=free.x;actor.position.z=free.z;world().terrain?.place?.(actor.position);actor.rotation.y=spot.yaw+(api.forwardYaw?.()??0);
   active=next;allyId=previous;ally=makeAlly(previous);ally.set(old.x,old.z,old.yaw);
   swapWait=SWAP_WAIT;settle();collect();hideHero();applyMode();lastX=actor.position.x;lastZ=actor.position.z;
-  magic?.pass?.({x:old.x,y:heightAt(old.x,old.z),z:old.z},{x:free.x,y:heightAt(free.x,free.z),z:free.z},dark?1:0);lit=1;sound('v04_party_swap',{volume:1});
+  magic?.pass?.({x:old.x,y:heightAt(old.x,old.z),z:old.z},{x:free.x,y:heightAt(free.x,free.z),z:free.z},dark?1:0);lit=1.4;sound('v04_party_swap',{volume:1});
   played?.set(active);b?.onChange?.(b);api.onPartySwap?.(active);onEvent({type:'swap',to:active});return true;
  }
  function applyMode(){if(root)root.dataset.party=on()?PARTY[active].style:'';if(root&&!on())delete root.dataset.party;wear();}
