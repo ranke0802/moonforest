@@ -100,7 +100,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   if(foe){
    foeChest(foe,aim);const flat=Math.hypot(s.vx,s.vz)||1,result=onHit(foe,{damage:s.damage,heavy:s.heavy,stun:s.heavy?.3:.12,x:s.vx/flat,z:s.vz/flat});
    strike(aim.x-s.vx*.25,aim.y,aim.z-s.vz*.25,s,ground(aim.x,aim.z));stats.hits++;if(!(foe.brain?.hp>0))stats.kills++;
-   onSound(s.heavy?'burst-heavy':'burst');s.last=foe;s.damage*=.7;
+   onSound(s.heavy?'burst-heavy':'burst',s.small);s.last=foe;s.damage*=.7;
    if(result==='blocked'||s.pierce--<=0){land(s);return;}
    s.target=null;
   }

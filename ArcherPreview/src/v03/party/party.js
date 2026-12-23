@@ -103,7 +103,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // current(): this is still the visit the build was asked for (the roster may turn dark while the bodies are on their way).
  async function build(sceneNow,current){
   const need=everyone().filter(id=>!bodies.has(id));
-  magic??=makeMagic({scene:sceneNow,encounters:foesNow,navigation:()=>world()?.navigation,ground:heightAt,onHit:(foe,blow)=>{if(casterNow())ally?.assist(foe);return blowOf(foe,blow);},onSound:kind=>sound(kind==='burst-heavy'?'critical':'arrow_hit',{volume:kind==='burst-heavy'?.5:.32,rate:kind==='burst-heavy'?1.2:1.65})});
+  magic??=makeMagic({scene:sceneNow,encounters:foesNow,navigation:()=>world()?.navigation,ground:heightAt,onHit:(foe,blow)=>{if(casterNow())ally?.assist(foe);return blowOf(foe,blow);},onSound:(kind,small)=>sound('v04_light_burst',{volume:kind==='burst-heavy'?1.3:small?.6:1,rate:kind==='burst-heavy'?.92:.98+Math.random()*.08})});
   await Promise.all(need.map(async id=>{
    const spec=PARTY[id],body=makeBody({world:world(),id:dark&&spec.dark||spec.cast,height:spec.height});bodies.set(id,body);
    try{await body.load();}catch(error){if(bodies.get(id)===body){bodies.delete(id);body.dispose();}throw error;}
@@ -200,14 +200,14 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(c.kind==='bless'){bless();return;}
   const lance=c.kind==='lance';if(c.target&&!(c.target.active&&c.target.brain?.hp>0))c.target=nearestFoe(hero().position,CAST.reach,c.yaw);
   magic.cast({from:handOf(body,c.yaw,lance?.62:.5,1.18),yaw:c.yaw,target:c.target,damage:lance?lightLance(attack()):lightBolt(attack()),heavy:lance,dark:dark?1:0,pierce:lance?1:0});
-  sound(lance?'slash_heavy':'bow_release',{volume:lance?.42:.3,rate:lance?1.55:1.9});
+  sound(dark?'v04_dark_bolt':lance?'v04_light_lance':'v04_light_bolt',{volume:1,rate:lance?dark?.93:1:.97+Math.random()*.07});
  }
  function healAll(){
   const b=battle(),max=b?.playerMaxHp??1,gain=Math.round(max*CAST.heal_);healWait=CAST.heal.wait;
   if(b?.combat){const before=b.combat.hp;b.combat.hp=Math.min(max,before+gain);const got=Math.round(b.combat.hp-before);if(got>0)api.showHealNumber?.(got);}
   for(const id of members)if(id!==active)health.set(id,Math.min(1,(health.get(id)??1)+CAST.heal_));
   const actor=hero();if(!vfx()?.blessing?.(actor.position,{kind:'heal'})?.length)magic.ring({radius:1.9,seconds:1.5,dark:dark?1:0,follow:()=>actor.position});if(ally)magic.ring({x:ally.self.x,y:heightAt(ally.self.x,ally.self.z),z:ally.self.z,radius:1.3,seconds:1.3,dark:dark?1:0,turn:1});
-  sound('heal_start',{volume:.5,rate:1.12});b?.onChange?.(b);onEvent({type:'tend',x:actor.position.x,z:actor.position.z});
+  sound('v04_heal_prayer',{volume:1});b?.onChange?.(b);onEvent({type:'tend',x:actor.position.x,z:actor.position.z});
  }
  // The blessing: stamina comes back twice as fast for as long as the circle turns under whoever is played.
  function bless(){
@@ -240,7 +240,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(skill&&!skill.done){skill.t+=dt;if(!canAct())skill=null;else if(skill.t>=CAST.skillHold){skill.done=true;if(blessWait>0)sound('ui_error',{volume:.3});else{press=null;if(gather){magic.drop(0);gather=false;}begin('bless');}}}
   const body=bodies.get(active);if(press){
    press.t+=dt;if(!canAct()){endCast();return;}
-   if(press.t>=CAST.hold*.55&&!gather){const spec=CAST.charge;body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});gather=true;sound('charge_ready',{volume:.2,rate:1.5});}
+   if(press.t>=CAST.hold*.55&&!gather){const spec=CAST.charge;body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});gather=true;sound('v04_light_gather',{volume:1});}
    if(gather){const spec=CAST.charge;casting=null;if(body.clipTime>spec.hold)body.play(spec.clip,{rate:0,loop:false});magic.charge(0,hero().position,heading(),handOf(body,heading(),.40,1.15),press.t,dark?1:0);const foe=nearestFoe(hero().position,CAST.reach,cameraYaw());if(foe){const want=Math.atan2(foe.actor.position.x-hero().position.x,foe.actor.position.z-hero().position.z)+(api.forwardYaw?.()??0);hero().rotation.y+=wrap(want-hero().rotation.y)*Math.min(1,dt*10);}}
    return;
   }
@@ -283,8 +283,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
     if(strokeAt>=s.cut.seconds)allyStroke=null;
    }else{
     const lead=(s.cast.at-s.cast.from)/s.cast.rate;
-    if(!s.hit&&strokeAt>=lead){s.hit=true;const yaw=ally.self.yaw;if(s.heal){const max=b.playerMaxHp??1,before=b.combat.hp;if(before>0){b.combat.hp=Math.min(max,before+Math.round(max*.18));const got=Math.round(b.combat.hp-before);if(got>0)api.showHealNumber?.(got);b.onChange?.(b);}magic.ring({radius:1.7,seconds:1.4,dark:dark?1:0,follow:()=>actor.position});sound('heal_start',{volume:.4,rate:1.1});}
-     else if(s.target?.active){magic.cast({from:handOf(body,yaw,.5,1.18),yaw,target:s.target,damage:allyBolt(attack()),dark:dark?1:0,who:1});sound('bow_release',{volume:.2,rate:1.9,position:actor.position});}}
+    if(!s.hit&&strokeAt>=lead){s.hit=true;const yaw=ally.self.yaw;if(s.heal){const max=b.playerMaxHp??1,before=b.combat.hp;if(before>0){b.combat.hp=Math.min(max,before+Math.round(max*.18));const got=Math.round(b.combat.hp-before);if(got>0)api.showHealNumber?.(got);b.onChange?.(b);}magic.ring({radius:1.7,seconds:1.4,dark:dark?1:0,follow:()=>actor.position});sound('v04_heal_prayer',{volume:.6});}
+     else if(s.target?.active){magic.cast({from:handOf(body,yaw,.5,1.18),yaw,target:s.target,damage:allyBolt(attack()),dark:dark?1:0,who:1});sound(dark?'v04_dark_bolt':'v04_light_bolt',{volume:.6,rate:.97+Math.random()*.07,position:body.place});}}
     if(strokeAt>=(s.cast.end-s.cast.from)/s.cast.rate)allyStroke=null;
    }
   }
@@ -314,7 +314,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   actor.position.x=free.x;actor.position.z=free.z;world().terrain?.place?.(actor.position);actor.rotation.y=spot.yaw+(api.forwardYaw?.()??0);
   active=next;allyId=previous;ally=makeAlly(previous);ally.set(old.x,old.z,old.yaw);
   swapWait=SWAP_WAIT;settle();collect();hideHero();applyMode();lastX=actor.position.x;lastZ=actor.position.z;
-  magic?.ring({radius:1.25,seconds:.7,dark:dark?1:0,follow:()=>actor.position});sound('charge_ready',{volume:.34,rate:1.25});
+  magic?.ring({radius:1.25,seconds:.7,dark:dark?1:0,follow:()=>actor.position});sound('v04_party_swap',{volume:1});
   played?.set(active);b?.onChange?.(b);api.onPartySwap?.(active);onEvent({type:'swap',to:active});return true;
  }
  function applyMode(){if(root)root.dataset.party=on()?PARTY[active].style:'';if(root&&!on())delete root.dataset.party;wear();}
@@ -432,8 +432,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    // A picture taken near the two (close): the light is under her hands, not a sign over their faces. It has less left each
    // time it is asked for in vain.
    if(close){const k=vain?Math.max(.25,1.1-fade*.34):1,s=magic.gather({dark:dark?1:0});s.held=false;s.x=chest?.x??at.x;s.y=(chest?.y??(at.y??y)+.9)+.12;s.z=chest?.z??at.z;s.size=.30+.34*k;s.seconds=vain?.7+.5*k:1.7;s.strength=k;
-    magic.ring({x:s.x,y:at.y??y,z:s.z,radius:vain?.5+.35*k:1.15,seconds:s.seconds+.1,dark:dark?1:0,strength:vain?.45*k:.8});sound('heal_start',{volume:vain?.16+.2*k:.5,rate:vain?.7+.14*k:1.1});return;}
-   magic.ring({x:at.x,y:at.y??y,z:at.z,radius:vain?1.25:1.7,seconds:vain?1.1:1.8,dark:dark?1:0,strength:vain?.8:1});magic.burst(at.x,(at.y??y)+.55,at.z,{size:vain?.9:1.35,dark:dark?1:0,seconds:vain?.7:.9});if(!vain)vfx()?.blessing?.({x:at.x,y:at.y??y,z:at.z},{kind:'heal'});sound('heal_start',{volume:vain?.34:.5,rate:vain?.82:1.1});},
+    magic.ring({x:s.x,y:at.y??y,z:s.z,radius:vain?.5+.35*k:1.15,seconds:s.seconds+.1,dark:dark?1:0,strength:vain?.45*k:.8});sound('v04_heal_prayer',{volume:vain?.32+.4*k:1,rate:vain?.92+.04*k:1});return;}
+   magic.ring({x:at.x,y:at.y??y,z:at.z,radius:vain?1.25:1.7,seconds:vain?1.1:1.8,dark:dark?1:0,strength:vain?.8:1});magic.burst(at.x,(at.y??y)+.55,at.z,{size:vain?.9:1.35,dark:dark?1:0,seconds:vain?.7:.9});if(!vain)vfx()?.blessing?.({x:at.x,y:at.y??y,z:at.z},{kind:'heal'});sound('v04_heal_prayer',{volume:vain?.68:1,rate:vain?.92:1});},
   // The next heal is there at once (a step that asks for it).
   freshen(){healWait=0;},
   // Once per game frame. state: {playing, blocked}.
