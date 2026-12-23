@@ -169,12 +169,16 @@ const markFragment=`
    float taper=smoothstep(0.,0.16,along-shut*0.30)*pow(max(0.,1.-smoothstep(0.52,1.,reachable+shut*0.30)),0.7);
    if(taper<0.02)discard;
    float a=abs(markLook.x),g=a/(${MARK_CUT.toFixed(2)}*taper);
-   float jag=(fine.g-0.5)*0.42+(tex.r-0.5)*0.26;
-   float furrow=1.-smoothstep(0.62,0.80,g+jag);
-   float lip=smoothstep(0.62,0.80,g+jag)*(1.-smoothstep(0.92,1.16,g+jag*1.6));
+   vec4 stone=texture2D(uAtlas,markPoint.xz*0.62);
+   float jag=(fine.g-0.5)*1.05+(tex.g-0.5)*0.55+(tex.r-0.5)*0.30;
+   float furrow=1.-smoothstep(0.52,0.62,g*1.25+jag);
+   // Cracks run out of it into the ground and close with it.
+   float vein=smoothstep(0.62,0.80,stone.b)*(1.-smoothstep(0.25,0.95,a+(tex.g-0.5)*0.5+shut*0.6))*taper;
+   furrow=max(furrow,vein*0.85);
+   float lip=smoothstep(0.52,0.62,g*1.25+jag)*(1.-smoothstep(0.70,0.92,g*1.25+jag));
    float spray=smoothstep(0.50,0.78,tex.r*0.8+fine.g*0.35-a*0.55*(1.+0.8*age))*(1.-smoothstep(0.55,1.,a))*taper;
    float level=0.55+0.45*power,fade=1.-smoothstep(1.05,1.5,age);
-   float hot=(1.-smoothstep(0.02,0.36,age))*(1.-smoothstep(0.10,0.42,g+jag*0.5))*level;
+   float hot=(1.-smoothstep(0.02,0.36,age))*(1.-smoothstep(0.16,0.26,g+jag*0.45))*level;
    float front=reveal<1.?exp(-(reveal-along)*(reveal-along)*120.)*(1.-smoothstep(0.2,0.6,g)):0.;
    float dark=clamp(furrow*0.80+spray*0.40*(1.-smoothstep(0.35,1.0,age)),0.,0.86)*fade*(0.62+0.38*power);
    vec3 heat=vfxHueRamp(clamp(hot+front*0.8,0.,1.),vec3(0.16,0.20,0.28),vec3(0.50,0.62,0.80),vec3(0.95,0.97,1.));
@@ -220,30 +224,11 @@ const flashVertex=`
    center+=toEye*min(0.38,size*0.30);
    vec2 q;
    float part=position.z;
-   if(tint>12.5){
-     // Single high-contrast parry double shockwave ring (hollow center so hero/foe silhouette stays clean) + 4-ray cross spark.
-     float snap=smoothstep(0.,0.12,k);
-     float hold=1.-smoothstep(0.42,1.,k);
-     if(part<0.5){
-       float expand=0.45+0.78*(1.-(1.-k)*(1.-k));
-       q=position.xy*size*expand;
-       flashLook=vec4(position.xy,k,7.5);
-     }else{
-       float i=part-1.;
-       if(mod(i,2.)>0.5){
-         q=vec2(0.);
-         flashLook=vec4(0.,1.,1.,6.5);
-       }else{
-         float angle=i*0.78539816+0.35+(seed-0.5)*0.22;
-         bool major=mod(i,4.)<0.5;
-         float len=size*(major?1.58:1.10)*(0.35+0.65*snap)*(0.22+0.78*hold);
-         float width=size*0.098*(0.30+0.70*hold);
-         vec2 d=vec2(cos(angle),sin(angle)),n=vec2(-d.y,d.x);
-         q=d*(len*position.x+size*0.06)+n*position.y*width*(1.-position.x*0.86);
-         flashLook=vec4(position.y,position.x,k,6.5);
-       }
-     }
-   }else if(tint>10.5){
+   if(tint>12.5&&part<0.5){
+     // The perfect parry's own ring; its lines and splinters are drawn with the blows below.
+     q=position.xy*size*(0.50+0.95*(1.-(1.-k)*(1.-k)*(1.-k)));
+     flashLook=vec4(position.xy,k,7.5);
+   }else if(tint>10.5&&tint<12.5){
      // Daylight-readable 4-ray anamorphic eye glint: instant snap -> clear hold (14%-55%) -> crisp vanish.
      float snap=smoothstep(0.,0.14,k);
      float hold=1.-smoothstep(0.55,1.,k);
@@ -290,9 +275,11 @@ const flashVertex=`
      vec2 flat2=vec2(dot(sweep,right),dot(sweep,up));
      float seen=length(flat2),pierce=1.-smoothstep(0.22,0.46,seen),loose=0.55+0.5*seed;
      vec2 d=seen>0.22?flat2/seen:vec2(cos(loose),-sin(loose)),n=vec2(-d.y,d.x);
-     bool strong=(tint>0.5&&tint<4.5)||tint>7.5,guarded=tint>9.5,felled=tint>2.5&&tint<3.5;
-     float reach=felled?3.05:tint<0.5?1.75:guarded?1.25:strong?2.45:1.9;
-     float heft=felled?0.30:tint<0.5?0.17:guarded?0.20:strong?0.27:0.18;
+     bool strong=(tint>0.5&&tint<4.5)||tint>7.5,guarded=tint>9.5&&tint<10.5,felled=tint>2.5&&tint<3.5,met=tint>12.5;
+     // Steel met exactly: one long level line, whatever way the blades came.
+     if(met){d=vec2(cos(0.16-0.32*seed),sin(0.16-0.32*seed));n=vec2(-d.y,d.x);pierce=1.;}
+     float reach=met?2.35:felled?2.75:tint<0.5?1.70:guarded?1.15:strong?2.30:1.7;
+     float heft=met?0.15:felled?0.27:tint<0.5?0.17:guarded?0.17:strong?0.24:0.18;
      if(part<0.5){
        float grow=0.62+0.55*(1.-(1.-k)*(1.-k)*(1.-k));
        vec2 blot=guarded||!strong?vec2(0.62,0.42):felled?vec2(1.55,0.95):vec2(1.25,0.70);
@@ -302,15 +289,16 @@ const flashVertex=`
        float second=part-1.;
        float late=second*0.10,kk=clamp((k-late)/(1.-late),0.,1.);
        float run=1.-pow(1.-min(1.,kk*5.),3.);
-       bool crossed=guarded||(tint>1.5&&tint<2.5);
+       bool crossed=met||guarded||(tint>1.5&&tint<2.5);
        if(second>0.5){
          if(tint<0.5||(!strong&&!guarded)){run=0.;}
-         else if(crossed){float t=guarded?1.75:1.25;d=vec2(d.x*cos(t)-d.y*sin(t),d.x*sin(t)+d.y*cos(t));n=vec2(-d.y,d.x);reach*=guarded?0.9:0.72;heft*=0.8;}
+         else if(crossed){float t=met?1.5708:guarded?1.75:1.25;d=vec2(d.x*cos(t)-d.y*sin(t),d.x*sin(t)+d.y*cos(t));n=vec2(-d.y,d.x);reach*=met?0.46:guarded?0.9:0.72;heft*=0.8;}
          else{reach*=0.66;heft*=0.55;}
        }
        float x=position.x*2.-1.,at=mix(-1.,x,run);
-       q=d*(at*reach*size+size*0.20*kk)+n*position.y*size*heft*(1.-0.55*kk)+(second>0.5&&!crossed?n*size*0.34:vec2(0.));
-       flashLook=run>0.001&&k>=late?vec4(x,position.y,kk,0.7):vec4(0.,2.,1.,0.7);
+       // Most of it lies on the way out: a line as long behind as ahead ran back over the one who struck.
+       q=d*((at*0.72+0.30)*reach*size+size*0.20*kk)+n*position.y*size*heft*(1.-0.55*kk)+(second>0.5&&!crossed?n*size*0.34:vec2(0.));
+       flashLook=run>0.001&&k>=late?vec4(x,position.y,kk,second>0.5&&!crossed?0.8:0.7):vec4(0.,2.,1.,0.7);
      }else{
        float i=part-3.,h=fract(sin(part*12.77+seed*37.)*1253.7),h2=fract(sin(part*41.3+seed*17.)*917.3);
        bool gone=i>(tint<0.5?2.5:guarded?3.5:5.5);
@@ -319,7 +307,7 @@ const flashVertex=`
        float out2=1.-(1.-k)*(1.-k),far=size*(strong&&!guarded?2.6:1.7)*(0.45+0.75*h2);
        vec2 at=w*(size*0.16+far*out2)-vec2(0.,size*(0.50+0.7*h)*k*k);
        vec2 lie=normalize(w*far*2.*(1.-k)-vec2(0.,size*(1.0+1.4*h)*k)+vec2(0.0001)),aside=vec2(-lie.y,lie.x);
-       float length2=size*(0.26+0.34*h2)*(1.-0.35*k)*(strong?1.25:1.),thick=size*(0.045+0.035*h)*(1.-0.3*k);
+       float length2=size*(0.26+0.34*h2)*(1.-0.35*k)*(strong?1.25:1.),thick=size*(0.058+0.040*h)*(1.-0.3*k);
        q=gone?vec2(0.):at+lie*(position.x*2.-1.)*length2+aside*position.y*thick;
        flashLook=gone?vec4(0.,2.,1.,1.):vec4(position.x*2.-1.,position.y,k,h2>0.46?1.3:1.);
      }
@@ -344,25 +332,17 @@ const flashFragment=`
    vec3 deepInk=isDanger?vec3(0.36,0.06,0.05):vec3(0.034,0.036,0.048);
 
    if(flashLook.w>=7.){
-     // Style A Parry: crisp hollow monochrome sumi-silver double shockwave ring (zero glare!)
+     // The ring of a perfect parry: torn into a few brush strokes, ink outside, gold on its inner side.
      float r=length(flashLook.xy);
      if(r>1.)discard;
-     float ang=atan(flashLook.y,flashLook.x)/6.2831853+0.5;
-     vec4 tex=texture2D(uAtlas,vec2(ang*2.0,r-k*0.55));
-     float easeOut=1.-pow(1.-k,2.8);
-     float ringAt=0.30+0.62*easeOut;
-     float thick=0.084*(1.-0.42*k)+0.020;
-     float dist=abs(r-ringAt+(tex.g-0.5)*0.032);
-     float cut=mix(0.14,0.92,k*0.90);
-     float band=(1.-smoothstep(0.,thick,dist))*(1.-smoothstep(0.90,1.,r));
-     float brushRing=smoothstep(cut,cut+0.14,band*(0.74*tex.r+0.38*tex.g+0.25))*(1.-k*k);
-     float innerAt=max(0.18,ringAt-0.22);
-     float innerDist=abs(r-innerAt);
-     float innerLine=(1.-smoothstep(0.,thick*0.56,innerDist))*(1.-k)*(1.-smoothstep(0.84,1.,r))*0.60*(0.68+0.32*tex.r);
-     float hot=exp(-(dist*dist)/(thick*thick*0.24))*(1.-k*0.8);
-     vec3 col=vfxHueRamp(clamp(hot*0.85+brushRing*0.40,0.,1.),deepInk,flashTint,warmCore);
-     float inkRim=clamp((brushRing*0.58+innerLine*0.36),0.,0.82);
-     gl_FragColor=vec4(mix(deepInk,col,0.55)*inkRim+col*(brushRing*0.62+innerLine*0.48),clamp(inkRim+hot*0.24,0.,0.86));
+     float ang=atan(flashLook.y,flashLook.x+0.0001)/6.2831853+0.5;
+     vec4 hair=texture2D(uAtlas,vec2(ang*2.0+0.13,0.40+r*0.5)),tex=texture2D(uAtlas,vec2(ang*1.0+0.31,0.27));
+     float at=0.86+(tex.g-0.5)*0.05,thick=0.115*(1.-0.62*k),d=(at-r)/thick;
+     float whole=smoothstep(0.30+k*0.62,0.36+k*0.62,tex.g*0.72+hair.r*0.42);
+     float band=step(-0.55,d)*step(d,1.)*whole*(1.-smoothstep(0.62,1.,k));
+     if(band<0.02)discard;
+     float gold=step(0.05,d)*step(d,0.62+0.30*hair.r),lightIn=step(0.20,d)*step(d,0.42)*step(k,0.55);
+     gl_FragColor=vec4(mix(mix(deepInk,flashTint,gold),warmCore,lightIn)*band*0.95,band*0.95);
      return;
    }
    if(flashLook.w>=6.){
@@ -426,16 +406,17 @@ const flashFragment=`
      return;
    }
    if(flashLook.w<0.9){
-     // The line of the cut: thin where the blade came in, widest near the way out, a dark rim round a white heart.
+     // The line of the cut, one stroke of a loaded brush: thin where the blade came in, widest near the way out, paper
+     // white inside, a tone of the blow, ink round it. Flat tones with torn borders.
      float x=flashLook.x,half0=min(1.,1.32*pow(max(0.,(1.+x)*0.5),0.62)*pow(max(0.,1.-x),0.40));
-     float side=abs(flashLook.y)/max(0.04,half0);
-     if(side>1.)discard;
-     float grain=texture2D(uAtlas,vec2(x*0.45+0.2,flashLook.y*0.22+0.62)).r;
-     float heart=(1.-smoothstep(0.16,0.44,side))*(1.-smoothstep(0.30,0.78,k));
-     float glow=(1.-smoothstep(0.30,0.74,side))*(1.-smoothstep(0.42,0.95,k));
-     float torn=smoothstep(k*0.95-0.10,k*0.95+0.16,1.-side*0.55-0.42*(1.-grain));
-     float a=torn*(1.-smoothstep(0.62,1.,k))*0.90;
-     vec3 col=mix(mix(deepInk,flashTint,glow*0.92),warmCore,heart);
+     vec4 hair=texture2D(uAtlas,vec2(x*0.42+0.2,flashLook.y*0.30+0.60)),fine=texture2D(uAtlas,vec2(x*0.9+0.4,flashLook.y*0.8+0.3));
+     float brush=hair.r*0.6+fine.r*0.4,side=abs(flashLook.y)/max(0.04,half0)+(brush-0.55)*0.34;
+     if(abs(flashLook.y)>half0*1.15)discard;
+     float life=1.-k,a=(1.-smoothstep(0.86,0.94,side))*smoothstep(k*1.05-0.16,k*1.05-0.06,brush*0.72+life*0.46);
+     float heart=1.-smoothstep(0.36*life+0.02,0.36*life+0.08,side+(x<-0.2?0.10:0.)),mid=1.-smoothstep(0.62,0.68,side+k*0.25);
+     vec3 col=mix(mix(deepInk,flashTint,mid),warmCore,heart*step(k,0.72)*step(flashLook.w,0.75));
+     a*=0.95*(1.-smoothstep(0.80,1.,k));
+     if(a<0.02)discard;
      gl_FragColor=vec4(col*a,a);
      return;
    }
@@ -443,7 +424,7 @@ const flashFragment=`
    float x=flashLook.x,half0=x>0.30?(1.-x)/0.70:0.10+0.90*pow(max(0.,(x+1.)/1.30),1.3);
    float side=abs(flashLook.y)/max(0.05,half0);
    if(side>1.)discard;
-   float lit=step(1.15,flashLook.w)*(1.-smoothstep(0.30,0.64,side)),fadeOut=1.-smoothstep(0.60,1.,k);
+   float lit=step(1.15,flashLook.w)*(1.-smoothstep(0.62,0.74,side)),fadeOut=1.-smoothstep(0.70,1.,k);
    vec3 col=mix(deepInk,mix(warmCore,flashTint,smoothstep(0.10,0.70,k)),lit);
    gl_FragColor=vec4(col*fadeOut*0.94,fadeOut*0.94);
  }`;
@@ -753,6 +734,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
  // where the ground steps or something stands between it and the feet.
  function groovePath(feet){
   if(!pathCount)return false;
+  const deep=pathLow<.12;
   const base=ground(feet.x,feet.z);
   if(!Number.isFinite(base)||Math.abs(base-feet.y)>MARK_STAND){stats.skipped++;return false;}
   feetAt.x=feet.x;feetAt.y=feet.y;feetAt.z=feet.z;
@@ -762,7 +744,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
   if(run<CUT_SHORT){
    let low=0;for(let i=1;i<pathCount;i++)if(path[i*3+2]<path[low*3+2])low=i;
    const x=path[low*3],z=path[low*3+1],dx=x-feet.x,dz=z-feet.z,d=Math.hypot(dx,dz);if(d<.2){stats.skipped++;return false;}
-   return mark(feet,Math.atan2(dx,dz),.45+.55*near,Math.max(.3,d-.40),.75+.55*near);
+   return mark(feet,Math.atan2(dx,dz),.45+.55*near,Math.max(.3,d-.40),(deep?1.05:.75)+.55*near);
   }
   let total=0,use=1;
   for(let i=1;i<pathCount;i++){
@@ -805,6 +787,8 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    // Full: the flash closest to its end gives way.
    slot=0;for(let i=1;i<live;i++)if(flashEnd[i]<flashEnd[slot])slot=i;
   }else live++;
+  // Low hits (the finishing thrust) are lifted clear of the ground, which would cut the picture straight across.
+  const low=ground(x,z)+spec.size*mul*.8;if(low>y&&low-y<1.2)y=low;
   const m=slot*16;
   matrices.fill(0,m,m+16);
   matrices[m]=spec.size*mul;
@@ -861,7 +845,7 @@ export function createHitMarks({scene,ground=()=>NaN,clear=()=>true,now=()=>perf
    else if(from)turn(tip[0]-from[0],tip[1]-from[1],tip[2]-from[2]);
    if(swing.actionId!==pathId){
     if(!pathDone&&pathId!==null)groovePath(feet);
-    pathId=swing.actionId;pathCount=0;pathLow=Infinity;pathDone=!(swing.powerTier>=3)||!!swing.pierces;
+    pathId=swing.actionId;pathCount=0;pathLow=Infinity;pathDone=!(swing.powerTier>=3)||(!!swing.pierces&&!swing.finishes);
    }
    if(pathDone)return;
    if(!swing.activeCut){if(pathCount){pathDone=true;groovePath(feet);}return;}

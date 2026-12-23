@@ -2,12 +2,11 @@
 // Strictly isolated from 0.2 (`src/sword-trail.js` remains untouched for 0.2).
 // 2026-12-23 (user: "기존 스킬들은 퀄리티 업이 필요함"): before, a grey fan reached from the guard to half a blade past the
 // tip, over her own body, through the wind-up as well, and a light cut and a heavy one looked alike. Now:
-//   - a crescent on the path of the blade's point: a point at its tail, a belly, a short head; its inner side closes
-//     on the edge as it ages. It reaches a few centimetres past the steel, not half a blade.
+//   - a crescent on the path of the blade's point, pointed at both ends, broadest a third of the way back: 0.9 of the
+//     blade for a light cut, 1.45 for a heavy one (it was 1.6 and 1.95 all the way along, from the guard outward).
 //   - it is drawn as strongly as the point is quick and only faintly outside the live part of the cut.
-//   - a thin dark contour, a bright edge that lives in the newest third, torn dry-brush ink behind it.
-//   - light: a slim pale-steel cut. attack: wider. heavy: a broad split stroke with a moonlit edge. ember (the answer
-//     to a perfect parry): the same with a glowing edge.
+//   - the agreed Style A: a white cutting edge outside, torn dry-brush ink inside it, no colour; a heavy cut drags two
+//     more brush strokes behind the first. It dissolves in patches from its tail and never shrinks to a wire.
 //   - a thrust, whose point runs along the blade, is a needle turned to the eye.
 //   - steel flecks and ink splinters leave the point along the cut and lie in their own flight.
 // Two draws while a blade cuts, none otherwise; fixed rings, no allocation per frame; shares the scene's brush atlas.
@@ -15,19 +14,29 @@ import { Constants, Mesh, ShaderMaterial, VertexBuffer, VertexData } from '@baby
 import { CAVE_FOG_GLSL } from '../cave-fog-cover.js';
 import { bindCaveFogMaterial } from '../cave-fog-binding.js';
 import { SWORD_TRAIL_TIERS, resolveSwordTrailTier } from '../sword-trail.js';
-import { VFX_GLSL_HUE_RAMP } from './vfx-palette.js';
 import { acquireVfxAtlas, releaseVfxAtlas } from './vfx-atlas.js';
 
-const TRAIL_SEGS = 64;
+const TRAIL_SEGS = 96;
 const SAMPLE_CAP = 48;
 const SPLASH_CAP = 96;
 const EPSILON = 1e-8;
+// How broad a stroke is, in blade lengths: from the point toward her hands, and past the point.
+const BREADTH_IN = Object.freeze([0.68, 0.80, 0.93, 0.99]), BREADTH_PAST = Object.freeze([0.21, 0.31, 0.51, 0.60]);
 const NO_VIEW = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); // before the first drawn frame
 
 const catmull = (p0, p1, p2, p3, t) => {
   const t2 = t * t, t3 = t2 * t;
   return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
 };
+
+// Turns the unit direction (ax,ay,az) toward (bx,by,bz) by f of the angle between them (f may lie outside 0..1).
+const turned = new Float64Array(3);
+function turn(ax, ay, az, bx, by, bz, f) {
+  const d = Math.max(-1, Math.min(1, ax * bx + ay * by + az * bz)), angle = Math.acos(d), s = Math.sin(angle);
+  const p = s > 1e-3 ? Math.sin((1 - f) * angle) / s : 1 - f, q = s > 1e-3 ? Math.sin(f * angle) / s : f;
+  const x = ax * p + bx * q, y = ay * p + by * q, z = az * p + bz * q, n = Math.sqrt(x * x + y * y + z * z) || 1;
+  turned[0] = x / n; turned[1] = y / n; turned[2] = z / n;
+}
 
 // Deterministic pseudo-random helper (0-alloc, test-reproducible scatter)
 const fract = x => x - Math.floor(x);
@@ -63,7 +72,6 @@ const fragmentSource = `
   varying vec3 vShape;    // x: strength (speed of the point, live part of the cut), y: place from the head (0) to the tail (1), z: 1 for a thrust
   varying vec3 vWorldPos;
   ${CAVE_FOG_GLSL}
-  ${VFX_GLSL_HUE_RAMP}
   void main(void){
     if (caveFogHidesInk(vWorldPos)) discard;
     float dead = vMeta.x, power = vShape.x;
@@ -73,41 +81,46 @@ const fragmentSource = `
     // A thrust has its bright line in the middle and an ink side on either hand.
     float across = mix(vUV.y, 1.0 - abs(vUV.y - 0.5) * 2.0, needle);
 
-    vec4 flow = texture2D(uAtlas, vec2(along * 0.33, across * 0.60 + 0.20));
-    vec4 hair = texture2D(uAtlas, vec2(along * 0.62 + (flow.g - 0.5) * 0.10, 0.34 + across * 0.52));
-    vec4 fine = texture2D(uAtlas, vec2(along * 1.30, across * 1.70 + flow.g * 0.10));
-    float bristle = hair.r * 0.72 + fine.r * 0.28;
+    // Style A as it was agreed: ink, ash, paper white, nothing else. Flat tones with torn borders, as a loaded brush
+    // leaves them (smooth shading turned the stroke into a chrome tube).
+    vec4 flow = texture2D(uAtlas, vec2(along * 0.31, across * 0.55 + 0.20));
+    vec4 hair = texture2D(uAtlas, vec2(along * 0.40 + (flow.g - 0.5) * 0.08, 0.30 + across * 0.58));
+    vec4 fine = texture2D(uAtlas, vec2(along * 0.95, across * 1.90 + flow.g * 0.10));
+    float bristle = clamp(hair.r * 0.62 + fine.r * 0.38 + (flow.g - 0.5) * 0.30, 0.0, 1.0);
+    float wobble = (flow.g - 0.5) * 0.07;
 
-    float fade = 1.0 - smoothstep(0.42, 1.0, dead);
-    float edgeAt = mix(0.88, 1.0, needle), contour = mix(smoothstep(0.945, 0.965, across) * (1.0 - smoothstep(0.985, 1.0, across)), 0.0, needle);
+    // It goes from its tail: patches lift off, then the rest. Its breadth stays, so it never ends as a wire.
+    float patchy = clamp((flow.g - 0.28) * 1.55, 0.0, 1.0) * 0.58 + bristle * 0.42;
+    float gone = clamp(dead * 1.18 + behind * 0.26 - 0.24, 0.0, 1.3);
+    float left0 = smoothstep(gone - 0.02, gone + 0.09, patchy + 0.06);
 
-    // The ink: thick beside the edge, torn into hairs on its inner side and toward its tail.
-    float depth = smoothstep(0.0, 0.86, across);
-    float tear = mix(0.92, 0.10, depth) + behind * 0.34 + dead * 0.62 - heavy * 0.16;
-    float ink = smoothstep(tear, tear + 0.20, bristle * 0.80 + flow.g * 0.36) * (1.0 - smoothstep(0.93, 0.97, across) * (1.0 - needle));
-    // A broad stroke splits: two channels of paper run through it.
-    float split = 1.7 - smoothstep(0.0, 0.030, abs(across - 0.60 - (flow.g - 0.5) * 0.10)) - 0.7 * smoothstep(0.0, 0.022, abs(across - 0.36 - (flow.g - 0.5) * 0.12));
-    ink *= 1.0 - heavy * clamp(split, 0.0, 1.0) * smoothstep(0.10, 0.45, behind + dead) * 0.85;
-    ink *= fade;
+    // One stroke beside the edge, whole at first, hairy inside; a heavy blow drags two more behind it, each a brush
+    // stroke of its own that starts and ends in a point.
+    float edgeAt = mix(0.885, 1.0, needle), inner = mix(mix(0.34, 0.47, heavy), 0.35, needle);
+    float hem = inner + (0.55 - bristle) * 0.36 + behind * 0.12;
+    float ink = smoothstep(hem, hem + 0.05, across) * (1.0 - smoothstep(0.985, 1.0, across) * (1.0 - needle));
+    float t1 = clamp((behind - 0.04) / 0.58, 0.0, 1.0), t2 = clamp((behind - 0.16) / 0.40, 0.0, 1.0);
+    float w1 = 0.092 * pow(max(0.0, sin(t1 * 3.14159)), 0.7), w2 = 0.064 * pow(max(0.0, sin(t2 * 3.14159)), 0.7);
+    float lane = max(1.0 - smoothstep(0.75, 1.0, abs(across - 0.31 + wobble) / max(0.001, w1) + (0.55 - bristle) * 0.9),
+                     1.0 - smoothstep(0.75, 1.0, abs(across - 0.13 + wobble) / max(0.001, w2) + (0.55 - bristle) * 0.9));
+    ink = max(ink, lane * heavy * (1.0 - needle));
+    // Dry places in the main stroke let the world through, more of them toward the tail.
+    ink *= 1.0 - (1.0 - smoothstep(0.0, 0.10, bristle - 0.06 - behind * 0.16)) * step(across, edgeAt - 0.10);
+    float ash = step(across, edgeAt) * smoothstep(0.58, 0.66, bristle + (across - edgeAt) * 0.9) * (0.55 + 0.45 * heavy);
 
-    // The edge: narrow, white where the steel has just passed, gone behind the newest part of the cut.
-    float width = mix(0.034, 0.060, heavy) + needle * 0.10;
-    float d = (across - edgeAt) / width;
-    float fresh = (1.0 - smoothstep(0.05, mix(0.46, 0.66, heavy), behind)) * (1.0 - smoothstep(0.10, 0.62, dead));
-    float edge = exp(-d * d) * fresh * (0.80 + 0.20 * bristle);
-    float gleam = exp(-d * d * 0.16) * step(across, edgeAt + 0.03) * fresh * mix(0.16, 0.42, heavy) * (0.45 + 0.75 * fine.r);
+    // The cutting edge: broad and white where the steel has just passed, thinner and broken behind.
+    float width = mix(0.058, 0.074, heavy) * (1.0 - 0.35 * behind) + needle * 0.10;
+    float edge = (1.0 - smoothstep(width * 0.80, width, abs(across - edgeAt))) * smoothstep(0.10, 0.18, bristle + 0.40 - behind * 0.30 - dead * 0.45);
 
-    vec3 pigment = vec3(0.026, 0.028, 0.038);
-    vec3 steel = mix(vec3(0.44, 0.52, 0.62), vec3(0.30, 0.46, 0.74), heavy);
-    steel = mix(steel, vec3(0.92, 0.27, 0.08), ember);
-    vec3 white = mix(vec3(0.93, 0.95, 0.98), vec3(1.0, 0.88, 0.68), ember);
-    float inkA = clamp(ink * mix(0.50, 0.80, heavy) + contour * fade * mix(0.42, 0.66, heavy), 0.0, 0.86) * power;
-    // A breath of steel in the ink keeps the stroke visible at night.
-    vec3 body = mix(pigment, steel, 0.10 + 0.16 * heavy * bristle + 0.20 * ember);
-    float lightA = clamp(edge + gleam * 0.7, 0.0, 1.0) * power;
-    vec3 lit = vfxHueRamp(clamp(edge * 1.05 + gleam * 0.35, 0.0, 1.0), steel * 0.75, mix(steel, white, 0.35), white);
-    float a = clamp(inkA + lightA * (1.0 - inkA) * 0.92, 0.0, 0.95);
-    gl_FragColor = vec4(body * inkA * (1.0 - lightA) + lit * lightA, a);
+    vec3 pigment = vec3(0.030, 0.032, 0.042), grey = vec3(0.30, 0.31, 0.34), white = vec3(0.96, 0.965, 0.975);
+    // The way into a cut is painted with thin ink.
+    float full = smoothstep(0.30, 0.75, power), strength = smoothstep(0.04, 0.34, power);
+    vec3 col = mix(mix(grey, pigment, 0.35 + 0.65 * full), grey, ash * full);
+    col = mix(col, white, edge * (0.35 + 0.65 * full));
+    float body = ink * mix(mix(0.74, 0.86, heavy), 0.90, ember) * (0.42 + 0.58 * full);
+    float a = max(body, edge * 0.97 * (0.45 + 0.55 * full)) * left0 * strength * (1.0 - smoothstep(0.86, 1.0, dead));
+    if (a < 0.01) discard;
+    gl_FragColor = vec4(col * a, a);
   }
 `;
 
@@ -282,11 +295,11 @@ export function createSwordTrailV03(scene, { shown = null, enabled = shown?.() ?
 
   // Pre-allocated fixed ring buffer of blade stations (0 per-frame object allocations!)
   const ring = Array.from({ length: SAMPLE_CAP }, () => ({
-    gx: 0, gy: 0, gz: 0, tx: 0, ty: 0, tz: 0, bladeLen: 1.0,
+    gx: 0, gy: 0, gz: 0, tx: 0, ty: 0, tz: 0, ux: 0, uy: 1, uz: 0, bladeLen: 1.0,
     born: 0, life: 0.24, arcLen: 0, tierNum: 0, power: 0, needle: 0,
   }));
   // The cut being drawn: whether its live part has been seen, and the strength of the last station (it never jumps).
-  let cutAction = null, cutLive = false, lastPower = 0;
+  let cutAction = null, cutLive = false, lastPower = 0, finishing = false;
   let head = 0, count = 0, cumArc = 0;
   let lastTime = null, lastTier = null;
   let disposed = false, prepared = !prepare, preparing = null, failed = false;
@@ -304,7 +317,7 @@ export function createSwordTrailV03(scene, { shown = null, enabled = shown?.() ?
   function clear() {
     if (!count && !liveSplashes && lastTime === null && lastTier === null) return;
     head = 0; count = 0; cumArc = 0; lastTime = null; lastTier = null;
-    cutAction = null; cutLive = false; lastPower = 0;
+    cutAction = null; cutLive = false; lastPower = 0; finishing = false;
     liveSplashes = 0;
     for (let i = 0; i < SPLASH_CAP; i++) splashes[i].active = false;
     mesh.setEnabled(false);
@@ -437,8 +450,9 @@ export function createSwordTrailV03(scene, { shown = null, enabled = shown?.() ?
     s.tx = tx; s.ty = ty; s.tz = tz;
     const bx = tx - gx, by = ty - gy, bz = tz - gz, reach = Math.sqrt(bx * bx + by * by + bz * bz);
     s.bladeLen = Math.max(0.25, reach);
+    if (reach > 1e-6) { s.ux = bx / reach; s.uy = by / reach; s.uz = bz / reach; }
     s.born = time;
-    s.life = tierNum >= 2 ? Math.max(0.30, spec.life + 0.10) : Math.max(0.20, spec.life + 0.05);
+    s.life = tierNum >= 2 ? Math.max(0.32, spec.life + 0.10) : Math.max(0.24, spec.life + 0.07);
     s.arcLen = cumArc;
     s.tierNum = tierNum;
     // As strong as the point is quick (3 m/s nothing, 11 m/s all of it), rising and falling over two or three frames.
@@ -478,8 +492,9 @@ export function createSwordTrailV03(scene, { shown = null, enabled = shown?.() ?
       const action = sample.actionId ?? null;
       if (action !== cutAction) { cutAction = action; cutLive = false; }
       if (sample.activeCut !== false) cutLive = true;
+      finishing = !!sample.finishes;
       // A thrust is quick on its way out, before its point counts: it is drawn from the start.
-      const live = sample.activeCut !== false ? 1 : cutLive ? 0.80 : sample.pierces ? 1 : 0.30;
+      const live = sample.activeCut !== false ? 1 : cutLive ? 0.80 : sample.pierces ? 1 : tierNum >= 2 ? 0.50 : 0.32;
       for (let c = 0; c < sample.contacts.length; c++) {
         const contact = sample.contacts[c];
         if (!count && contact?.previous?.length === 2) {
@@ -498,40 +513,39 @@ export function createSwordTrailV03(scene, { shown = null, enabled = shown?.() ?
     }
 
     if (count >= 2) {
-      // The crescent: its outer side a hand past the path of the point, its inner side as far up the blade as the stroke is
-      // broad there. Constant blade length keeps a quick turn round instead of flattening into chords.
+      // The crescent: a point at either end, broadest a third of the way back. Stations lie at even steps along the path
+      // (a spin passes 1.7 m between two frames: even steps in time left corners there), and the blade is turned about her
+      // hands between frames, not drawn straight from point to point.
       const newest = ring[(head + count - 1) % SAMPLE_CAP], oldest = ring[head];
       const total = Math.max(0.05, newest.arcLen - oldest.arcLen), eye = (scene.activeCamera ?? null)?.globalPosition ?? null;
+      let i1 = count - 1;
       for (let i = 0; i <= TRAIL_SEGS; i++) {
-        const k = i / TRAIL_SEGS;
-        const fIdx = (1 - k) * (count - 1);
-        const i1 = Math.min(count - 1, Math.floor(fIdx));
-        const i0 = Math.max(0, i1 - 1), i2 = Math.min(count - 1, i1 + 1), i3 = Math.min(count - 1, i1 + 2);
-        const frac = fIdx - i1;
-        const s0 = ring[(head + i0) % SAMPLE_CAP];
-        const s1 = ring[(head + i1) % SAMPLE_CAP];
-        const s2 = ring[(head + i2) % SAMPLE_CAP];
-        const s3 = ring[(head + i3) % SAMPLE_CAP];
-
-        const gx0 = catmull(s0.gx, s1.gx, s2.gx, s3.gx, frac);
-        const gy0 = catmull(s0.gy, s1.gy, s2.gy, s3.gy, frac);
-        const gz0 = catmull(s0.gz, s1.gz, s2.gz, s3.gz, frac);
-        let bx = catmull(s0.tx, s1.tx, s2.tx, s3.tx, frac) - gx0, by = catmull(s0.ty, s1.ty, s2.ty, s3.ty, frac) - gy0, bz = catmull(s0.tz, s1.tz, s2.tz, s3.tz, frac) - gz0;
-        const curLen = Math.sqrt(bx * bx + by * by + bz * bz), targetLen = s1.bladeLen + (s2.bladeLen - s1.bladeLen) * frac;
-        if (curLen > 1e-4 && curLen < targetLen * 0.995) {
-          const radScale = targetLen / curLen;
-          bx *= radScale; by *= radScale; bz *= radScale;
-        }
+        const at = newest.arcLen - total * (i / TRAIL_SEGS);
+        while (i1 > 0 && ring[(head + i1) % SAMPLE_CAP].arcLen > at) i1--;
+        const i2 = Math.min(count - 1, i1 + 1), i0 = Math.max(0, i1 - 1), i3 = Math.min(count - 1, i1 + 2);
+        const s0 = ring[(head + i0) % SAMPLE_CAP], s1 = ring[(head + i1) % SAMPLE_CAP], s2 = ring[(head + i2) % SAMPLE_CAP], s3 = ring[(head + i3) % SAMPLE_CAP];
+        const span = s2.arcLen - s1.arcLen, frac = span > 1e-6 ? Math.max(0, Math.min(1, (at - s1.arcLen) / span)) : 0;
+        const gx0 = catmull(s0.gx, s1.gx, s2.gx, s3.gx, frac), gy0 = catmull(s0.gy, s1.gy, s2.gy, s3.gy, frac), gz0 = catmull(s0.gz, s1.gz, s2.gz, s3.gz, frac);
+        // Catmull-Rom on the sphere of the blade's directions; at the ends of the path plain turning.
+        turn(s1.ux, s1.uy, s1.uz, s2.ux, s2.uy, s2.uz, frac);
+        let ux = turned[0], uy = turned[1], uz = turned[2];
+        const mx = ux, my = uy, mz = uz;
+        let px = mx, py = my, pz = mz, qx = mx, qy = my, qz = mz;
+        if (i0 !== i1) { turn(s0.ux, s0.uy, s0.uz, s1.ux, s1.uy, s1.uz, 1 + frac); turn(turned[0], turned[1], turned[2], mx, my, mz, (1 + frac) / 2); px = turned[0]; py = turned[1]; pz = turned[2]; }
+        if (i3 !== i2) { turn(s2.ux, s2.uy, s2.uz, s3.ux, s3.uy, s3.uz, frac - 1); turn(mx, my, mz, turned[0], turned[1], turned[2], frac / 2); qx = turned[0]; qy = turned[1]; qz = turned[2]; }
+        turn(px, py, pz, qx, qy, qz, frac); ux = turned[0]; uy = turned[1]; uz = turned[2];
+        const long0 = s1.bladeLen + (s2.bladeLen - s1.bladeLen) * frac, bx = ux * long0, by = uy * long0, bz = uz * long0;
         const tierInterp = s1.tierNum + (s2.tierNum - s1.tierNum) * frac;
         const born = s1.born + (s2.born - s1.born) * frac, life = s1.life + (s2.life - s1.life) * frac;
-        const arcLen = s1.arcLen + (s2.arcLen - s1.arcLen) * frac;
+        const arcLen = at;
         const dead = Math.max(0, Math.min(1, (time - born) / Math.max(0.01, life)));
         const power = s1.power + (s2.power - s1.power) * frac, needle = s1.needle + (s2.needle - s1.needle) * frac;
-        const fromHead = newest.arcLen - arcLen, behind = fromHead / total;
-        // How far up the blade: 0.40 of it for a light cut, 0.76 for a heavy one, less at the short head, none at the tail.
-        const headIn = Math.min(1, 0.42 + fromHead * 1.45), tailIn = Math.min(1, (1 - behind) * 2.1);
-        const wide = Math.min(0.76, 0.40 + 0.12 * tierInterp + 0.12 * Math.max(0, tierInterp - 1)) * headIn * Math.sqrt(tailIn) * Math.pow(1 - dead, 0.75) * (0.35 + 0.65 * power);
-        const past = (0.045 + 0.022 * Math.min(2, tierInterp)) * (1 - 0.6 * dead);
+        const behind = (newest.arcLen - at) / total;
+        // Breadth in blade lengths, inward and past the point: light .68+.21, medium .80+.31, heavy .93+.51, ember .99+.60.
+        const T = Math.max(0, Math.min(3, tierInterp)), k0 = Math.floor(T), k1 = Math.min(3, k0 + 1), kf = T - k0;
+        const inward = BREADTH_IN[k0] + (BREADTH_IN[k1] - BREADTH_IN[k0]) * kf, past0 = BREADTH_PAST[k0] + (BREADTH_PAST[k1] - BREADTH_PAST[k0]) * kf;
+        const bow = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(0.005 + 0.995 * behind, 0.68))), 0.72), breadth = bow * (0.45 + 0.55 * power) * (1 - 0.18 * dead);
+        const wide = inward * breadth, past = past0 * breadth;
         const gx = gx0 + bx, gy = gy0 + by, gz = gz0 + bz, flat = 1 - needle;
         let ix = gx - bx * wide * flat, iy = gy - by * wide * flat, iz = gz - bz * wide * flat;
         let ox = gx + bx * past, oy = gy + by * past, oz = gz + bz * past;
@@ -539,7 +553,7 @@ export function createSwordTrailV03(scene, { shown = null, enabled = shown?.() ?
           // Beside the line of the thrust, turned to the eye.
           const ex = (eye ? eye.x : gx) - gx, ey = (eye ? eye.y : gy + 5) - gy, ez = (eye ? eye.z : gz) - gz;
           let nx = by * ez - bz * ey, ny = bz * ex - bx * ez, nz = bx * ey - by * ex;
-          const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, half = 0.105 * needle * tailIn * headIn * (1 - 0.7 * dead) / nl;
+          const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, half = (finishing ? 0.30 : 0.17) * needle * breadth / nl;
           nx *= half; ny *= half; nz *= half;
           ix -= nx; iy -= ny; iz -= nz; ox += nx; oy += ny; oz += nz;
         }

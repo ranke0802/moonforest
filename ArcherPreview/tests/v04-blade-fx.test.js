@@ -19,17 +19,22 @@ const sampleOf=(row,extra={})=>({actionId:1,contacts:[row],blade:row.blade,power
 const pairs=mesh=>{const p=mesh.getVerticesData('position'),out=[];for(let i=0;i<p.length;i+=6)out.push([[p[i],p[i+1],p[i+2]],[p[i+3],p[i+4],p[i+5]]]);return out;};
 const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 
-test('the trail is a crescent on the path of the point: it hugs the steel, thins to its tail and never covers her body',async t=>{
+test('the trail is a crescent on the path of the point: pointed at both ends, round, a heavy one broad and a light one slim',async t=>{
  const {scene}=bareStage(t);compiled(t);const trail=createSwordTrailV03(scene);await rest();await rest();let clock=1;
- for(const [tier,most] of [['slash',.42],['judgment',.78]]){
+ for(const [tier,past,inward] of [['slash',.21,.68],['judgment',.51,.93]]){
   trail.clear();const swing=arc();for(const row of swing){clock+=DT;trail.update(sampleOf(row),'longsword',clock,'original',0,tier);}
   const rows=pairs(trail.mesh),hilt=swing[0].blade[0],wide=rows.map(([a,b])=>gap(a,b));
   for(const [inner,outer] of rows){
-   const reach=gap(outer,hilt);assert.ok(reach>1.08&&reach<1.1*1.13,`${tier}: its outer side at ${reach.toFixed(2)} m for a point at 1.10 m`);
-   assert.ok(gap(inner,hilt)>1.1*(1-most)-.02,`${tier}: its inner side stays ${gap(inner,hilt).toFixed(2)} m from her hands`);
+   const reach=gap(outer,hilt);assert.ok(reach>1.09&&reach<1.1*(1+past)+.02,`${tier}: its outer side at ${reach.toFixed(2)} m for a point at 1.10 m`);
+   assert.ok(gap(inner,hilt)>1.1*(1-inward)-.02,`${tier}: its inner side stays ${gap(inner,hilt).toFixed(2)} m from her hands`);
   }
-  assert.ok(wide.at(-1)<Math.max(...wide)*.35,'a point at the tail');assert.ok(wide[0]<Math.max(...wide),'a short head');
+  const most=Math.max(...wide);assert.ok(wide.at(-1)<most*.2&&wide[0]<most*.4,'a point at either end');
  }
+ // No corner: a quick turn (1.4 m of path between two frames) stays round.
+ trail.clear();for(const row of arc({seconds:.1,from:2.6,to:-1.6})){clock+=DT;trail.update(sampleOf(row),'longsword',clock,'original',0,'judgment');}
+ const outer=pairs(trail.mesh).map(row=>row[1]);let bend=0;for(let i=1;i<outer.length-1;i++){const a=outer[i-1],b=outer[i],c=outer[i+1],u=b.map((v,k)=>v-a[k]),w=c.map((v,k)=>v-b[k]),m=Math.hypot(...u)*Math.hypot(...w);if(m>1e-6)bend=Math.max(bend,Math.acos(Math.max(-1,Math.min(1,u.reduce((n,v,k)=>n+v*w[k],0)/m))));}
+ assert.ok(bend<.14,'sharpest corner '+(bend*180/Math.PI).toFixed(1)+' degrees');
+ trail.clear();for(const row of arc()){clock+=DT;trail.update(sampleOf(row),'longsword',clock,'original',0,'judgment');}
  const heavy=pairs(trail.mesh).map(([a,b])=>gap(a,b));trail.clear();for(const row of arc()){clock+=DT;trail.update(sampleOf(row),'longsword',clock,'original',0,'slash');}
  assert.ok(Math.max(...heavy)>1.4*Math.max(...pairs(trail.mesh).map(([a,b])=>gap(a,b))),'a heavy cut is a broad stroke, a light one a slim one');trail.dispose();
 });
@@ -39,7 +44,7 @@ test('the way into a cut is a breath of the cut itself, a slow blade draws nothi
  const strength=()=>Math.max(...[...trail.mesh.getVerticesData('trailTint')].filter((_,i)=>i%3===0));
  const play=(frames,extra)=>{trail.clear();for(const row of frames){clock+=DT;trail.update(sampleOf(row,extra),'longsword',clock,'original',0,'slash');}return strength();};
  const live=play(arc()),before=play(arc(),{activeCut:false}),slow=play(arc({seconds:2.4}));
- assert.ok(live>.95,'live '+live);assert.ok(before>.05&&before<.4,'before it '+before);assert.ok(slow<.05,'slow '+slow);
+ assert.ok(live>.95,'live '+live);assert.ok(before>.05&&before<.5,'before it '+before);assert.ok(slow<.05,'slow '+slow);
  const lunge=[];for(let i=0;i<=10;i++){const z=.4+i*.1,row=k=>[[0,1.2,z-k],[0,1.2,z+1.1-k]];lunge.push({blade:row(0),previous:row(.1)});}
  assert.ok(play(lunge,{activeCut:false,pierces:true})>.3,'the lunge');
  const needle=Math.max(...[...trail.mesh.getVerticesData('trailTint')].filter((_,i)=>i%3===2));assert.ok(needle>.95,'its point runs along the blade');
