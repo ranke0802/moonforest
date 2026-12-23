@@ -36,15 +36,12 @@ export const PROP_MODELS=Object.freeze({
  'forge-leather-coat':Object.freeze({url:new URL('./models/props/forge-leather-coat.glb',import.meta.url),outline:null}),
  'forge-hunter-coat':Object.freeze({url:new URL('./models/props/forge-hunter-coat.glb',import.meta.url),outline:null}),
  'forge-guard-armor':Object.freeze({url:new URL('./models/props/forge-guard-armor.glb',import.meta.url),outline:null}),
- // The village's own arms (militia/militia-arms.js, 2026-12-24): the two swords a warrior may carry, on somebody else's back.
- 'arms-longsword':Object.freeze({url:new URL('./models/basic-longsword.glb',import.meta.url),outline:'sword',pixels:.4}),
- 'arms-soldier-sword':Object.freeze({url:new URL('./models/soldier-sword.glb',import.meta.url),outline:'sword',pixels:.4}),
 });
 
 // Loads one model with its look applied and, unless prepare is false, its programs built
 // (behind whatever cover the caller holds). The caller owns the returned asset.
-export async function loadPropModel(scene,id,{signal,load=loadOwnedModel,prepare=true,preparation}={}){
- const spec=PROP_MODELS[id];if(!spec)throw new Error('Unknown prop model: '+id);
+export async function loadPropModel(scene,id,{signal,load=loadOwnedModel,prepare=true,preparation,spec=PROP_MODELS[id]}={}){
+ if(!spec)throw new Error('Unknown prop model: '+id);
  const asset=await load(scene,spec.url,{signal});
  try{return await dressProp(scene,asset,spec,{signal,prepare,preparation});}catch(error){asset.dispose();throw error;}
 }

@@ -27,6 +27,11 @@ export const WEAPONS=Object.freeze({
  'chief-spear':Object.freeze({shape:'boar-spear',axis:[0,1,0],edge:[1,0,0],grip:[0,0,0],size:1,reach:1.2,foot:.22}),
  fork:Object.freeze({shape:'fork',axis:[0,1,0],edge:[1,0,0],grip:[0,0,0],size:1,reach:1.1,foot:.22}),
 });
+// The two swords a warrior may carry, on somebody else's back; the hammer and Halian's sword are prop-models.js's own.
+const MODELS=Object.freeze({
+ 'arms-longsword':Object.freeze({url:new URL('../models/basic-longsword.glb',import.meta.url),outline:'sword',pixels:.4}),
+ 'arms-soldier-sword':Object.freeze({url:new URL('../models/soldier-sword.glb',import.meta.url),outline:'sword',pixels:.4}),
+});
 const GLIDE=.26;
 const WOOD='#7b5a3b',DARK='#5a4230',IRON='#9aa0a6',EDGE='#c9ced2',WRAP='#6e3f35',LINEN='#d9cfb8';
 
@@ -73,7 +78,7 @@ export function createArms({scene,wanted=null,rack=RACK,bell=BELL,heightAt=()=>0
  const controller=new AbortController(),assets=[],weapons=new Map(),signal=controller.signal;let disposed=false,stand=null,rope=null;
  async function bring(id){
   const spec=WEAPONS[id];let asset;
-  if(spec.model)asset=await loadPropModel(scene,spec.model,{signal,load,prepare});else{asset=buildShape(scene,'v04-arms-'+id,SHAPES[spec.shape]());await dressProp(scene,asset,{outline:'sword',pixels:.4},{signal,prepare});}
+  if(spec.model)asset=await loadPropModel(scene,spec.model,{signal,load,prepare,...(MODELS[spec.model]?{spec:MODELS[spec.model]}:{})});else{asset=buildShape(scene,'v04-arms-'+id,SHAPES[spec.shape]());await dressProp(scene,asset,{outline:'sword',pixels:.4},{signal,prepare});}
   if(disposed){asset.dispose();return;}
   assets.push(asset);const node=new TransformNode('v04-arms-'+id,scene);node.rotationQuaternion=new Quaternion();for(const root of asset.rootNodes)root.parent=node;node.setEnabled(false);
   weapons.set(id,createWeapon(id,spec,node));
