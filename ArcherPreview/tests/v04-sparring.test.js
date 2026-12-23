@@ -106,3 +106,11 @@ test('a guard has one name in Korean, on the wheel and in every banner',async()=
  const {ui}=await pack('ko'),hub=Object.values(GUARDS).find(guard=>guard.id==='zwerch_right').short.split(' ').at(-1);
  for(const [key,text] of Object.entries(ui))for(const word of String(text).match(/즈.크/g)??[])assert.equal(word,hub,key+': '+text);
 });
+
+// The report of 2026-12-22: emoji stood out of the pixel lettering and the square frames of the rest of the game.
+test('no emoji in what the bout says, in five languages',async()=>{
+ for(const id of LANGS){
+  const {ui}=await pack(id),keys=Object.keys(ui).filter(key=>key.startsWith('spar.')||key==='talk.menu.duel-doppelganger');assert.ok(keys.length>100);
+  for(const key of keys){assert.doesNotMatch(String(ui[key]),/\p{Extended_Pictographic}/u,id+' '+key);assert.ok(String(ui[key]).trim(),id+' '+key);}
+ }
+});
