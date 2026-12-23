@@ -57,7 +57,7 @@ function shoulders(){
  for(const [side,letter,s] of [['Left','L',1],['Right','R',-1]]){
   // bones lie as bones do: turned, so that nothing rests on their being upright
   const bone=Quaternion.RotationYawPitchRoll(.7*s,.4,1.1*s),un=bone.clone().invert(),shoulder=add('mixamorig:'+side+'Shoulder',spine,s*.036,.045,.008,bone),arm=add('mixamorig:'+side+'Arm',shoulder,0,0,0,un.clone());
-  arm.position=new Vector3(s*.062,-.011,0).rotateByQuaternionToRef(un,new Vector3());const elbow=add('mixamorig:'+side+'ForeArm',arm,s*.058,-.212,-.003);
+  arm.position=new Vector3(s*.100,-.025,-.008).rotateByQuaternionToRef(un,new Vector3());const elbow=add('mixamorig:'+side+'ForeArm',arm,s*.0265,-.201,-.001);
   for(const k of ['F','B']){const c=add('cloth_cape'+letter+k,shoulder,0,0,0,un.clone());c.position=arm.position.clone();by[letter+k]=c;nodes.push(c);}
   nodes.push(shoulder,arm,elbow);by[side]={arm,un};
  }
@@ -75,7 +75,7 @@ test('an arm swung forward takes the cloth before it, one swung back the cloth b
  b.pose('Right',swung(-.8));near(b.hang('RB').ahead,-.76,.08);near(b.hang('RF').ahead,0);b.engine.dispose();
 });
 test('the arm’s twist about its own length moves no cloth; raised to the side it takes both halves out',()=>{
- const b=shoulders(),along=new Vector3(.058,-.212,-.003).normalize();b.pose('Left',Quaternion.RotationAxis(along,1.2));for(const n of ['LF','LB']){near(b.hang(n).ahead,0,.02);near(b.hang(n).out,0,.02);}
+ const b=shoulders(),along=new Vector3(.0265,-.201,-.001).normalize();b.pose('Left',Quaternion.RotationAxis(along,1.2));for(const n of ['LF','LB']){near(b.hang(n).ahead,0,.02);near(b.hang(n).out,0,.02);}
  b.pose('Left',Quaternion.RotationAxis(new Vector3(0,0,1),.6));for(const n of ['LF','LB'])near(b.hang(n).out,.54,.08);
  b.pose('Right',Quaternion.RotationAxis(new Vector3(0,0,1),-.6));for(const n of ['RF','RB'])near(b.hang(n).out,-.54,.08);b.engine.dispose();
 });

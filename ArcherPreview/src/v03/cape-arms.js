@@ -4,12 +4,16 @@
 // own length moves no cloth. So no sleeve comes through, and no shoulder puffs up when she runs.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
-// How much of the arm's way the cloth goes, how far at most (radians), and how soon it is there (1/s).
-export const CAPE_ARMS=Object.freeze({forward:.95,back:.95,out:.9,mostForward:1.2,mostBack:1.25,mostOut:1.1,quick:60});
+// How much of the arm's way the cloth goes, how far at most (radians), and how soon it is there (1/s). slack: the arm's first
+// degrees move under the cloth without it; near the body the cloth goes a part of the way (she keeps her shoulders when she
+// runs), with an arm held far out nearly all of it (far). Sleeves counted in scripts/cast-rig/capetune.py.
+export const CAPE_ARMS=Object.freeze({forward:.75,back:.70,far:.95,slack:.04,out:.9,mostForward:1.2,mostBack:1.25,mostOut:1.1,quick:60});
 const SIDES=Object.freeze([['Left','L',1],['Right','R',-1]]);
 // The upper arms as the model was bound: hanging, a little out from the body.
-const HUNG=Object.freeze({swing:-.014,out:.267});
+// Joints at her own shoulders, 13 cm from the middle (user 2026-12-23; they had sat under the hood's edge).
+const HUNG=Object.freeze({swing:-0.005,out:0.131});
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const share=(near,far,way)=>{const t=clamp((Math.abs(way)-.35)/.6,0,1);return near+(far-near)*t*t*(3-2*t);};
 const RIGHT=new Vector3(1,0,0),AHEAD=new Vector3(0,0,1);   // the characters face +z, their left is +x
 
 const frame=new Quaternion(),inverse=new Quaternion(),swing=new Quaternion(),out=new Quaternion(),mix=new Quaternion(),direction=new Vector3(),goal=[0,0,0];
@@ -46,7 +50,7 @@ export function createCapeArms(nodes,{ways=CAPE_ARMS}={}){
     direction.scaleInPlace(1/long);Quaternion.InverseToRef(frame,inverse);direction.rotateByQuaternionToRef(inverse,direction);
     // an arm above the shoulder counts as one held level
     const way=Math.atan2(direction.z,Math.max(.22,-direction.y))-HUNG.swing,side=Math.asin(clamp(direction.x*a.sign,-1,1))-HUNG.out;
-    goal[0]=clamp(way,0,ways.mostForward)*ways.forward;goal[1]=clamp(way,-ways.mostBack,0)*ways.back;goal[2]=clamp(side,0,ways.mostOut)*ways.out;
+    goal[0]=clamp(way-ways.slack,0,ways.mostForward)*share(ways.forward,ways.far,way);goal[1]=clamp(way+ways.slack,-ways.mostBack,0)*share(ways.back,ways.far,way);goal[2]=clamp(side,0,ways.mostOut)*ways.out;
     if(a.now){const k=1-Math.exp(-Math.max(0,seconds)*ways.quick);for(let i=0;i<3;i++)a.now[i]+=(goal[i]-a.now[i])*k;}else a.now=[...goal];
     turn(a.front,a.now[0],a.sign*a.now[2]);turn(a.back,a.now[1],a.sign*a.now[2]);
    }

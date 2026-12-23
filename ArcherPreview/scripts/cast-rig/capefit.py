@@ -3,8 +3,8 @@ import sys;sys.path.insert(0,'/home/claude/work/rig')
 import numpy as np
 from g import *
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
-R=Rig('e29.glb');g=R.g;pr=g.j['meshes'][0]['primitives'][1];A=pr['attributes'];P=g.acc(A['POSITION']);J=g.acc(A['JOINTS_0']).astype(int);W=g.acc(A['WEIGHTS_0']);I=g.acc(pr['indices']).astype(int).reshape(-1,3)
-import pickle;S=pickle.load(open('e-mesh.pkl','rb'))['body'];rest=S['rest'];part=np.rint(S['part']).astype(int);W62=S['W'];ix=R.ix
+import os;R=Rig(os.environ.get('GLB','e29.glb'));g=R.g;pr=g.j['meshes'][0]['primitives'][1];A=pr['attributes'];P=g.acc(A['POSITION']);J=g.acc(A['JOINTS_0']).astype(int);W=g.acc(A['WEIGHTS_0']);I=g.acc(pr['indices']).astype(int).reshape(-1,3)
+import pickle;S=pickle.load(open('e-mesh.pkl','rb'))['body'];rest=S['rest'];part=np.rint(S['part']).astype(int);W62=S['W'][:,:62];ix=R.ix
 bind=np.array([np.linalg.inv(m) for m in R.ibm]);US=np.linalg.norm(rest-rest.mean(0))/np.linalg.norm(P-P.mean(0))
 if __name__=='__main__':
     print('US',US,[ (n,(bind[ix[n]][:3,3]).round(3)) for n in('LeftArm','LeftForeArm','LeftShoulder')])
@@ -36,7 +36,7 @@ def rays(o,d,T,far):
         ok=(u>=-1e-4)&(v>=-1e-4)&(u+v<=1.0001)&(t>1e-5)&(t<far);out[s:s+64]=np.where(ok,t,np.inf).min(1)
     return out
 def skin(S_,ex,wt):
-    M=np.einsum('vj,jab->vab',wt[:,:62],S_)
+    M=np.einsum('vj,jab->vab',wt[:,:62],S_[:62])
     if wt.shape[1]>62:M+=np.einsum('v,ab->vab',wt[:,62],ex['LeftM'])+np.einsum('v,ab->vab',wt[:,63],ex['RightM'])
     H=np.c_[P,np.ones(len(P))];return np.einsum('vab,vb->va',M,H)[:,:3],M[:,:3,:3]
 def score(wt,clip,t):

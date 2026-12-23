@@ -138,9 +138,52 @@ def upright(clip,ks,kh,ka=1.,lim=None):
     for n_ in('Neck','Head'):
         if (n_,'rotation') in ch:nd=r.joints[r.ix[n_]];ti,o=src[(nd,'rotation')];put(n_,_sl(np.tile(np.asarray(restq[nd],float),(len(o),1)),o/np.linalg.norm(o,axis=1,keepdims=True),kh))
     print('upright',clip,ks,kh)
+def carry(clip,kl=1.,hp=0.,kb=1.,lim=None):
+    # The neck keeps its length when he or she runs (user 2026-12-23): the chest leans forward by a share kl of the clip's lean, and the face
+    # looks hp degrees down instead of being held upright on a leaning chest (that pushes the chin forward and stretches the throat).
+    # kb: the share kept of the head's own nodding.
+    from scipy.spatial.transform import Rotation as Q
+    an=[q for q in j['animations'] if q['name']==clip]
+    if not an:return
+    an=an[0];ch={(r.name[r.joints.index(c['target']['node'])],c['target']['path']):c for c in an['channels'] if c['target']['node'] in r.joints}
+    def rd(i):
+        a=ac[i];v=bv[a['bufferView']];ty={5126:'f4',5122:'i2',5120:'i1'}[a['componentType']];x=np.frombuffer(bytes(bin[v['byteOffset']+a.get('byteOffset',0):]),ty,a['count']*4).reshape(-1,4).astype(float);return x/{'f4':1,'i2':32767,'i1':127}[ty]
+    ln='Hips Spine Spine1 Spine2 Neck Head'.split();ks={n_:r.clips[clip][(r.joints[r.ix[n_]],'rotation')][0] for n_ in ln if (n_,'rotation') in ch};T=ks['Spine'];L_={}
+    for n_ in ln:
+        if n_ in ks:L_[n_]=Q.from_quat(_at(ks[n_],rd(an['samplers'][ch[(n_,'rotation')]['sampler']]['output']),T))
+        else:L_[n_]=Q.from_quat(np.tile(restq[r.joints[r.ix[n_]]],(len(T),1)))
+    def W_():
+        w,o={},None
+        for n_ in ln:o=L_[n_] if o is None else o*L_[n_];w[n_]=o
+        return w
+    R_={n_:Q.from_matrix(nr(BB[r.ix[n_]])) for n_ in ln}
+    def lean(w,n_):u=(w[n_]*R_[n_].inv()).apply([0,1.,0]);return np.degrees(np.arctan2(u[:,2],u[:,1]))
+    def tilt(n_,dg):
+        # turn everything from n_ upward about the world's side axis
+        w=W_();pa=ln[ln.index(n_)-1];L_[n_]=w[pa].inv()*Q.from_rotvec(np.c_[np.radians(dg),0*dg,0*dg])*w[n_]
+    if lim:
+        # any other clip: how far the face may be raised against the chest (degrees), measured in the chest's own frame
+        w=W_();up=(w['Spine2']*R_['Spine2'].inv());rel=up.inv()*(w['Head']*R_['Head'].inv());u=rel.apply([0,1.,0]);e_=-np.degrees(np.arctan2(u[:,2],u[:,1]))
+        if e_.max()<lim*.8:return
+        cut=np.where(e_>0,e_-lim*np.tanh(e_/lim),0);ax=up.apply([1.,0,0])
+        for n_,k_ in(('Neck',.6),('Head',.4)):
+            w=W_();pa=ln[ln.index(n_)-1];L_[n_]=w[pa].inv()*Q.from_rotvec(ax*np.radians(cut*k_)[:,None])*w[n_]
+        for n_ in('Neck','Head'):
+            if (n_,'rotation') not in ch:continue
+            c=ch[(n_,'rotation')];o=L_[n_].as_quat();sg=np.cumprod(np.r_[1,np.where((o[1:]*o[:-1]).sum(1)<0,-1,1)]);o=o*sg[:,None];an['samplers'].append(dict(an['samplers'][c['sampler']],input=an['samplers'][ch[('Spine','rotation')]['sampler']]['input'],output=add(o.astype('f4'),5126,'VEC4')));c['sampler']=len(an['samplers'])-1
+        print('throat',clip,'raised up to',e_.max().round(),'->',(e_-cut).max().round());return
+    w=W_();l0,h0=lean(w,'Spine2'),lean(w,'Head');tilt('Spine',-(1-kl)*l0*.5);tilt('Spine1',-(1-kl)*l0*.5)
+    w=W_();l1,h1=lean(w,'Spine2'),lean(w,'Head');want=hp+kb*(h0-h0.mean());nk=lean(w,'Neck');tilt('Neck',(l1+want)*.5+1-nk);w=W_();tilt('Head',want-lean(w,'Head'));w=W_()
+    for n_ in('Spine','Spine1','Neck','Head'):
+        c=ch[(n_,'rotation')];o=L_[n_].as_quat();sg=np.cumprod(np.r_[1,np.where((o[1:]*o[:-1]).sum(1)<0,-1,1)]);o=o*sg[:,None];an['samplers'].append(dict(an['samplers'][c['sampler']],input=an['samplers'][ch[('Spine','rotation')]['sampler']]['input'],output=add(o.astype('f4'),5126,'VEC4')));c['sampler']=len(an['samplers'])-1
+    print('carry',clip,'chest',l0.round().tolist()[::6],'->',lean(w,'Spine2').round().tolist()[::6],'head',h0.round().tolist()[::6],'->',lean(w,'Head').round().tolist()[::6])
 for c_ in list(r.clips):
-    if c_ in('Running','Casual_Walk') or 'Run' in c_ or 'Walk' in c_:upright(c_,.15,.62,1.,((32,26,7,.62) if who=='e' else (48,46,12,.9)) if 'Run' in c_ else (26,24,7,.85) if who=='e' else None)
+    if c_ in('Running','Casual_Walk') or 'Run' in c_ or 'Walk' in c_:upright(c_,.15,.62,1.,((30,19,3,.55) if who=='e' else (48,46,12,.9)) if 'Run' in c_ else (26,20,3,.8) if who=='e' else None)
     elif c_ not in('Idle_Stand','Listening_Gesture','Stand_and_Chat'):upright(c_,.45,1.)
+CARRY={'e':{'Running':(.55,6.,.5),'Casual_Walk':(.5,3.,.5)},'j':{'Running':(.7,6.,.5),'Casual_Walk':(.7,3.,.5)}}[who]
+for c_,a_ in CARRY.items():carry(c_,*a_)
+for c_ in list(r.clips):
+    if c_ not in CARRY and c_ not in('Idle_Stand' if who=='e' else 'Listening_Gesture','Stand_and_Chat') and (r.joints[r.ix['Spine']],'rotation') in r.clips[c_]:carry(c_,lim=10. if who=='e' else 14.)
 if who=='e':calm('Idle_Stand',.72,.90);calm('Stand_and_Chat',0.,.80)
 else:calm('Listening_Gesture',.72,.90);calm('Stand_and_Chat',0.,.80)
 j['meshes']=[{'name':nmm,'primitives':prims}];j['materials']=mats;j['images']=imgs;j['textures']=tex;j['samplers']=[{'magFilter':9729,'minFilter':9987,'wrapS':33071,'wrapT':33071}];j['accessors']=ac;j['bufferViews']=bv

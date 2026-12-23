@@ -2,19 +2,21 @@
 from capefit import *
 import sys,cv2
 rx=lambda a:np.array([[1,0,0],[0,np.cos(a),-np.sin(a)],[0,np.sin(a),np.cos(a)]]);rz=lambda a:np.array([[np.cos(a),-np.sin(a),0],[np.sin(a),np.cos(a),0],[0,0,1]])
-G_=dict(gb=.95,gf=.95,ga=.9,mb=1.25,mf=1.2)
+G_=dict(gb=.95,gf=.95,ga=.9,mb=1.25,mf=1.2,sl=0.,far=0.)
+# near the body the cloth goes a part of the way, with an arm held far out nearly all of it
+wy=lambda ph,a,g:a+(max(g['far'],a)-a)*float(ss(.35,.95,abs(ph)))
 def swingpose(clip,t,g=G_):
     w=R.world(clip,t);S_=np.einsum('jab,jbc->jac',w,R.ibm);T=nrm(w[ix['Spine2']])@nrm(bind[ix['Spine2']]).T;sc=np.linalg.norm(S_[ix['Spine2']][:3,:3],axis=0).mean();E={}
     for sd,sg in(('Left',1),('Right',-1)):
         ar,fo=ix[sd+'Arm'],ix[sd+'ForeArm'];a=lambda d:(np.arctan2(d[2],-d[1] if -d[1]>.05 else .05),np.arcsin(np.clip(d[0]*sg/np.linalg.norm(d),-1,1)))
         d0=bind[fo][:3,3]-bind[ar][:3,3];d1=T.T@(w[fo][:3,3]-w[ar][:3,3]);p0,a0=a(d0);p1,a1=a(d1);ph=p1-p0;al=a1-a0;al=np.clip(al,0,1.1)*g['ga']
-        for nm,f in(('F',np.clip(ph,0,g['mf'])*g['gf']),('B',np.clip(ph,-g['mb'],0)*g['gb'])):
+        for nm,f in(('F',np.clip(ph-g['sl'],0,g['mf'])*wy(ph,g['gf'],g)),('B',np.clip(ph+g['sl'],-g['mb'],0)*wy(ph,g['gb'],g))):
             M=np.eye(4);M[:3,:3]=T@rz(sg*al)@rx(-f)*sc;M[:3,3]=w[ar][:3,3]-M[:3,:3]@bind[ar][:3,3];E[sd+nm]=M
         E[sd]=(np.degrees(ph).round(),np.degrees(a1-a0).round())
     return S_,E
 KS=('LeftF','LeftB','RightF','RightB')
 def skin2(S_,E,wt):
-    M=np.einsum('vj,jab->vab',wt[:,:62],S_)
+    M=np.einsum('vj,jab->vab',wt[:,:62],S_[:62])
     for k,n in enumerate(KS):M+=np.einsum('v,ab->vab',wt[:,62+k],E[n])
     H=np.c_[P,np.ones(len(P))];return np.einsum('vab,vb->va',M,H)[:,:3],M[:,:3,:3]
 def capeW_old(fr=(24,52),bk=(24,50),h=(1.325,1.262,1.262,1.165),top=.60,low=.38,z0=.045):
