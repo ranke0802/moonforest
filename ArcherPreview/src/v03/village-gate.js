@@ -16,18 +16,18 @@ export function createGateWatch(){
   get amount(){return amount;},get target(){return target;},get raid(){return raid;},
   // Passable from the first quarter of the swing on, and until the doors are all but shut.
   get passable(){return target===1?amount>.22:amount>.1;},
-  step(dt,{fighting=false,x=NaN,z=NaN,waiting=false,pressed=false,crowded=false}={}){
+  step(dt,{fighting=false,x=NaN,z=NaN,waiting=false,pressed=false,crowded=false,mate=false}={}){
    if(fighting!==raid){raid=fighting;since=0;shutOnce=false;}
    since+=dt;linger=Math.max(0,linger-dt);
    const dx=x-GATE.x,dz=z-GATE.z,vz=dt>0&&lastZ===lastZ?(z-lastZ)/dt:0,vx=dt>0&&lastX===lastX?(x-lastX)/dt:0;lastX=x;lastZ=z;
    let open=1;
    if(raid){
-    const outside=dz>1.9,within=Math.abs(dx)<GATE.half+.6&&Math.abs(dz)<2.2,near=Math.hypot(dx,dz)<4;
-    // He comes at the doors: towards them, and at the opening rather than along the wall (4 m a second is a run: a jump by a scene is not one).
+    const outside=dz>1.9,within=Math.abs(dx)<GATE.half+.6&&Math.abs(dz)<2.2,near=Math.hypot(dx,dz)<4+Math.min(4,Math.abs(vz)*.4);
+    // He comes at the doors: towards them, and at the opening rather than along the wall (a jump by a scene is not one); a rider is seen from further off.
     if(within||near&&Math.abs(dx+vx*.4)<GATE.half+.9&&vz*Math.sign(-dz)>.5&&Math.abs(vz)<30)linger=LINGER;
     // waiting: somebody of the village is still on his way out to the line.
     const held=waiting&&since<PATIENCE;if(!shutOnce&&!held&&(outside||pressed||since>LATEST))shutOnce=true;
-    open=!shutOnce||held||linger>0||crowded?1:0;
+    open=!shutOnce||held||linger>0||crowded||mate?1:0;
    }
    target=open;
    const step=dt/SWING;amount=target>amount?Math.min(target,amount+step):Math.max(target,amount-step);
@@ -37,7 +37,7 @@ export function createGateWatch(){
 }
 
 export function createVillageGate(world,{getPlayer,battle,raid=()=>null,onSwing=()=>{}}){
- const watch=createGateWatch(),leaves=[],input={fighting:false,x:NaN,z:NaN,waiting:false,pressed:false,crowded:false};
+ const watch=createGateWatch(),leaves=[],input={fighting:false,x:NaN,z:NaN,waiting:false,pressed:false,crowded:false,mate:false};
  let door=null,shown=1,ready=false,look=0,moving=false;
  const map=world.mapId;
  // Everybody whom the leaves would sweep: they turn inwards.
@@ -71,10 +71,11 @@ export function createVillageGate(world,{getPlayer,battle,raid=()=>null,onSwing=
     const run=raid(),foes=battle?.encounters;input.fighting=!!run?.running&&run.left>0;input.pressed=false;
     if(input.fighting&&foes)for(const foe of foes){const p=foe?.actor?.position;if(p&&foe.brain?.hp>0&&(p.x-GATE.x)**2+(p.z-GATE.z)**2<PRESSED*PRESSED)input.pressed=true;}
    }
-   const p=getPlayer()?.position,foes=battle?.encounters;input.x=p?.x??NaN;input.z=p?.z??NaN;input.waiting=this.waiting?.()===true;input.crowded=false;
-   if(watch.raid&&watch.amount>0){
-    input.crowded=swept(p)||swept(world.v03?.party?.ally);
-    if(foes)for(const foe of foes)if(foe?.brain?.hp>0&&swept(foe.actor?.position))input.crowded=true;
+   const p=getPlayer()?.position,foes=battle?.encounters;input.x=p?.x??NaN;input.z=p?.z??NaN;input.waiting=this.waiting?.()===true;input.crowded=input.mate=false;
+   if(watch.raid){
+    // The companion on the other side of the doors has come up to them: he is let through too.
+    const mate=world.v03?.party?.companion??null;input.mate=!!mate&&!!p&&(mate.z-GATE.z)*(p.z-GATE.z)<0&&Math.hypot(mate.x-GATE.x,mate.z-GATE.z)<4;input.crowded=swept(p)||swept(mate);
+    if(foes&&watch.amount>0)for(const foe of foes)if(foe?.brain?.hp>0&&swept(foe.actor?.position))input.crowded=true;
    }
    const before=watch.target;watch.step(dt,input);
    if(door)door.passable=watch.passable;
