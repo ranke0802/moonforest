@@ -107,7 +107,9 @@ export function createAttackLineMarks({scene,camera=()=>scene.activeCamera,met=(
     const jaws=foe.nodes?.head??null,p=foe.actor.position,body=foe.attackBodyHeight??1.5,v=LINE_VECTOR[line.line],dx=player.x-p.x,dz=player.z-p.z,d=Math.hypot(dx,dz)||1;
     // Right of the warrior who faces the foe, as in attack-lines.js.
     const rx=dz/d,rz=-dx/d,scale=Math.min(1.55,body)*LINE_MARK.size*.5;
-    centre.set(p.x+dx/d*LINE_MARK.forward+rx*v[0]*LINE_MARK.side*body,p.y+body*.62+v[1]*LINE_MARK.up*body,p.z+dz/d*LINE_MARK.forward+rz*v[0]*LINE_MARK.side*body);
+    // Clear of a broad body: it stood in the ogre's shoulder.
+    const ahead=LINE_MARK.forward+Math.max(0,(foe.radius??.42)-.42)*1.15;
+    centre.set(p.x+dx/d*ahead+rx*v[0]*LINE_MARK.side*body,p.y+body*.62+v[1]*LINE_MARK.up*body,p.z+dz/d*ahead+rz*v[0]*LINE_MARK.side*body);
     // On four legs it strikes with its head, which is a good way before its middle: the mark is at the jaws.
     if(jaws){const h=jaws.getAbsolutePosition(),out=LINE_MARK.jaws,wide=LINE_MARK.side;centre.set(h.x+dx/d*out+rx*v[0]*wide,h.y-.05+v[1]*LINE_MARK.up,h.z+dz/d*out+rz*v[0]*wide);}
     toEye.set(eye.x-centre.x,eye.y-centre.y,eye.z-centre.z);const len=toEye.length()||1;toEye.scaleInPlace(1/len);
