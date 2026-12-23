@@ -13,6 +13,8 @@ import {CAST_ENTRIES} from './cast-catalog.js';
 import {AmbientView} from '../ambient-view.js';
 import {createSeatedInstructor} from './seated-instructor.js';
 import {withResidentFaceRig} from './resident-face-models.js';
+import {createFaceLine} from './face-line.js';
+import jeffreyLines from './data/face-line-jeffrey.json' with {type:'json'};
 import {DIRECT_CAST,createDirectCastWorld} from './cast-direct.js';
 import {lightenCast} from './cast-lighter.js';
 import {STANCES,createStance} from './villager-stance.js';
@@ -75,6 +77,8 @@ export const CAST_PROFILES=Object.freeze({
 });
 // Who runs when the pace asks for it (cast-run.js), instead of a walk played ever faster.
 const RUNNERS=new Set(['youth','trainee-boy','trainee-girl']);
+// Lines that depend on where a face is seen from (face-line.js): the edge of the jaw on the camera's side, the ridge of the nose on the other. Only for a head of its own.
+const LINES=Object.freeze({youth:jeffreyLines});
 // Going round somebody: how much of each step goes to the side, and how near a corner that is taken counts as reached.
 const PASS=Object.freeze({aside:.35,near:.95}),crowd=[],stepTo={x:0,z:0},stepFrom={x:0,z:0};
 const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});
@@ -169,7 +173,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   const direct=DIRECT_CAST[key]??null,assetId=direct?.id??CAST_MODELS[key];
   if(!assetId)return fallback(scene,key,{id});
   const spec=ACTOR_VISUALS[key]??{label:key,height:1.7},scale=(spec.height??1.7)/(direct?.height??MODEL_HEIGHT);
-  let directWorld=null,lighter=null;
+  let directWorld=null,lighter=null,line=null;
   const instanceId=`v03-cast-${String(id).replace(/[^A-Za-z0-9._:-]/g,'-')}-${++serial}`;
   let pose=null,ready=false,disposed=false,npc=null,block=null,wake=null,overlay=null,overlayEvery=0;
   let clock=Math.random()*4,watch=null,gaze=null,calm=null,run=null,calmWeight=CALM.rest,stance=null,stanceWeight=1,gazeWeight=0,releaseAt=0,time=0,pending=0;const eye=new Vector3();
@@ -417,13 +421,17 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   const spawn=()=>pendingSpawn??=runtimeFor().then(async world=>{
    npc=world;if(disposed)return;if(!pose)await new Promise(resolve=>{wake=resolve;});
    if(disposed)return;
-   lighter?.dispose();lighter=null;run=null;try{world.remove(instanceId,{persist:false});}catch{}
+   line?.dispose();line=null;lighter?.dispose();lighter=null;run=null;try{world.remove(instanceId,{persist:false});}catch{}
    await world.add(assetId,{instanceId,...transform(),clipId:IDLE,loop:true,persist:false});
    if(disposed){world.remove(instanceId,{persist:false});return;}
    if(block){block.dispose();block=null;}
    world.setTransform(instanceId,transform());
    const rec=world.get(instanceId);if(rec?.ready&&!length(rec,live.clip))live.clip=idleClip(rec);
    if(rec?.encounter?.asset)lighter=lightenCast(getWorld(),rec,spec.height??1.7,{key:assetId,cull:!!direct});
+   if(rec?.ready&&LINES[key]){
+    const model=rec.encounter.asset,head=(model?.transformNodes??[]).find(node=>/(^|:)Head$/.test(node.name)),skin=(model?.meshes??[]).find(mesh=>/-head/.test(mesh.material?.name??''));
+    line=skin?createFaceLine({scene:skin.getScene(),head,spec:LINES[key],skin,id:instanceId}):null;await line?.ready().catch(()=>{});if(disposed){line?.dispose();line=null;return;}
+   }
    ready=true;actors.add(actor);
   }).catch(swapToBlock).finally(()=>{pendingSpawn=null;});
   // Resolves once the model stands there (its textures uploaded) or the block took its place.
@@ -508,7 +516,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     else if(!on)releaseAt=time+GAZE_LINGER;
    },
    dispose(){
-    disposed=true;actors.delete(actor);block?.dispose();
+    disposed=true;actors.delete(actor);block?.dispose();line?.dispose();line=null;
     if(wake){const resolve=wake;wake=null;resolve();}
     lighter?.dispose();lighter=null;if(npc)try{npc.remove(instanceId,{persist:false});}catch{}
    },
