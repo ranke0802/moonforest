@@ -87,11 +87,14 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const body=party.body?.(one.id);if(!body?.ready)return false;if(body===one.body)return true;
   one.body=body;one.height=body.height;one.rig=rigOf(body);one.rig.set(POSES[one.pose]??POSES.stand,{cut:true});one.rig.reset();one.clip=null;return true;
  }
+ // What of the other one the hands are at; the nape is his own (E30: the dart, his hand flies up).
+ const held=pose=>pose.reach==='nape'?undefined:pose.reach;
  function give(role,cue,cut,cuts=false){
   // Nobody comes on without a mark.
   const one=people.get(role)??(cue.at&&stand(role,cue.at));if(!one)return;if(!one.pose)dress(one);
-  // Nobody is seen sinking to the ground inside a new shot: with a cut he is down already.
-  if(cue.pose!==undefined){const name=cue.pose,pose=POSES[name]??POSES.stand;if(cuts&&pose.rest!==(POSES[one.pose]??POSES.stand).rest)cut=true;one.pose=name;if(one.body){one.rig.set(pose,{cut});one.clip=null;if(cut)settle=true;}}
+  // Nobody is seen sinking to the ground inside a new shot: with a cut he is down already. So are her hands where they hold the
+  // other one: on their way there from the last pose they went up through his arm (the ribbon, filmed 2026-12-23).
+  if(cue.pose!==undefined){const name=cue.pose,pose=POSES[name]??POSES.stand,was=POSES[one.pose]??POSES.stand;if(cuts&&(pose.rest!==was.rest||held(pose)!==held(was)))cut=true;one.pose=name;if(one.body){one.rig.set(pose,{cut});one.clip=null;if(cut)settle=true;}}
   if(cue.at)stand(role,cue.at);
   if(cue.look!==undefined)one.look=cue.look;
   if(cue.leave)one.leave=1;
@@ -182,7 +185,9 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
     const living=body.record?.living;if(living){living.set({look:false,breath:one.id==='joachim'&&pose.lay?0:.8});living.shut(pose.eyes??(pose.asleep?1:one.look==='down'?.3:0));}
     if(pose.lay)layBody(one,body.root);
     const look=one.leave?null:lookAt(one);
-    one.raise=one.rig.apply(dt,{look,down:one.look==='down'?.42:0,facing:one.yaw,reach:pose.reach?reachOf(one,pose.reach):null});
+    const ask={look,down:one.look==='down'?.42:0,facing:one.yaw,reach:pose.reach?reachOf(one,pose.reach):null},height0=one.raise;one.raise=one.rig.apply(dt,ask);
+    // Down in this very frame (a cut): the hands had reached from the height before and were 40 cm off. Once more from where she kneels.
+    if(ask.reach&&Math.abs(one.raise-height0)>.02){body.at(one.x,one.y+one.raise,one.z,one.yaw);body.pose(0);one.raise=one.rig.apply(0,ask);}
     if(!pose.lay&&Math.abs(body.root.position.y-(one.y+one.raise))>1e-4){body.root.position.y=one.y+one.raise;body.root.computeWorldMatrix(true);}
     const head=one.rig.head;if(head){head.computeWorldMatrix(true);one.head.copyFrom(head.absolutePosition);one.head.y+=.06;}
    }

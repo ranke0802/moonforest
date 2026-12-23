@@ -10,7 +10,7 @@ export const STAGE_SETS=Object.freeze({
  // The first road, in the wagon (user 2026-12-23: chapter 2 begins as chapter 1 does). ride: metres to go when it starts, when a
  // reader has let it come too near its place, and where it is as a shot begins. She sits beside the driver, on his right, as in the
  // painting (user 2026-12-23): the bench is 1.2 m wide, its top at 1.36, the footboard at .92 (wagon-model.js). aside: the room he makes.
- ride:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[-.31,1.27,0,.955]},pose:{e:'bench'},look:{e:'driver'},ride:Object.freeze({from:17.9,again:15,aside:.29,at:Object.freeze({pass:16,trees:9.2,limp:1.05})})}),
+ ride:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[-.345,1.27,0,.955]},pose:{e:'bench'},look:{e:'driver'},ride:Object.freeze({from:17.9,again:15,aside:.33,at:Object.freeze({pass:16,trees:9.2,limp:1.05})})}),
  // A year later at the edge of the trees by the same road: she stands where the warrior's driver sees her (story.js omenSpot).
  watch:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[0,0,0]},look:{e:'out'},ride:Object.freeze({from:17.9,again:12,edge:true,at:Object.freeze({over:15.5,far:10.5,near:8.3})})}),
  // Inside the gate, by the west post: the evening of the first fight. His hurt arm is the left, on the far side from the

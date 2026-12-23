@@ -42,3 +42,14 @@ test('the chief and Halian walk abreast to her and home again',()=>{
   assert.ok(home.back[0]>.1&&home.back[1]<.7,`${at}: half a step back (${home.back.map(v=>v.toFixed(2))})`);
  }
 });
+
+test('seen from the side, Halian does not stand straight behind the chief',()=>{
+ const step=steps.find(one=>one.shots?.some(shot=>shot.two)),line=step.shots.findIndex(shot=>shot.two==='chief');assert.ok(line>0);
+ for(const [x,z] of [[.4,46],[.2,52],[-.6,54.6],[1.2,47.5],[0,57]]){
+  const hero={position:{x,y:0,z},rotation:{y:Math.PI}},camera={alpha:.7,beta:1.02,radius:12,lowerRadiusLimit:4,upperRadiusLimit:18,upperBetaLimit:1.5,minZ:.2,fov:.8};
+  const cast=step.gather.map(row=>({npc:{id:row.id,x:HOME[row.id][0],z:HOME[row.id][1],yaw:0},visual:walker(row.x,row.z)})),gather=createGather({api:{world:{mapId:'village',camera,terrain:{heightAt:()=>0},navigation:nav},getPlayer:()=>hero},cast,log:{step:()=>step}});
+  gather.begin(step);for(let t=0;t<360;t++){gather.update(1/30);for(const one of cast)one.visual.step(1/30);}gather.line(line);
+  const F=gather.cameraFocus,away=camera.radius*Math.sin(camera.beta),ex=F.x+away*Math.cos(camera.alpha),ez=F.z+away*Math.sin(camera.alpha),[a,b]=['chief','halian'].map(id=>cast.find(one=>one.npc.id===id).visual.position),turn=p=>Math.atan2(p.x-ex,p.z-ez),apart=Math.abs(wrap(turn(a)-turn(b)))*Math.hypot(a.x-ex,a.z-ez);
+  assert.ok(apart>.38,`with her at ${x},${z}: ${apart.toFixed(2)} m beside him in the picture`);assert.ok(Math.hypot(b.x-ex,b.z-ez)>1,'and the eye is not in him');
+ }
+});

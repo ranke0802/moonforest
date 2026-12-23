@@ -25,11 +25,12 @@ export function createStance(root,nodes,pose=STANCES.crossed){
  const fresh=node=>{node.markAsDirty();node.computeWorldMatrix(true);};
  const rotate=node=>{turn.multiplyToRef(node.absoluteRotationQuaternion,world);Quaternion.InverseToRef(node.parent.absoluteRotationQuaternion,inverse);inverse.multiplyToRef(world,node.rotationQuaternion);node.rotationQuaternion.normalize();fresh(node);};
  return {
-  // weight 0..1 over the clip that has just been sampled.
-  apply(weight){
+  // weight 0..1 over the clip that has just been sampled. sway: radians both arms are swung ahead (the driver's, by the reins).
+  apply(weight,sway=0){
    if(!(weight>0))return;
    for(const j of joints)j.base.copyFrom(j.node.rotationQuaternion);
    chains.apply(1);const w=root.getWorldMatrix();Vector3.TransformNormalToRef(Vector3.UpReadOnly,w,up);up.normalize();Vector3.TransformNormalToRef(FRONT,w,front);front.normalize();Vector3.TransformNormalToRef(Vector3.RightReadOnly,w,left);left.normalize();
+   if(sway){Quaternion.RotationAxisToRef(left,-sway,turn);for(let i=0;i<sides.length;i++){fresh(sides[i].arm);rotate(sides[i].arm);fresh(sides[i].fore);}Quaternion.RotationAxisToRef(left,sway*.6,turn);for(let i=0;i<sides.length;i++)rotate(sides[i].fore);}
    for(let i=0;i<sides.length;i++){
     const s=sides[i],t=s.row.thumb,sign=i?-1:1;fresh(s.hand);fresh(s.tip);fresh(s.thumb);s.tip.absolutePosition.subtractToRef(s.hand.absolutePosition,along);along.normalize();s.thumb.absolutePosition.subtractToRef(s.hand.absolutePosition,has);
     want.set(up.x*t[0]+front.x*t[1]+left.x*t[2],up.y*t[0]+front.y*t[1]+left.y*t[2],up.z*t[0]+front.z*t[1]+left.z*t[2]);

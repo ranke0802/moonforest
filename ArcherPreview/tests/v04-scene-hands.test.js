@@ -47,6 +47,13 @@ for(const [name,cue] of [
   assert.ok(worst(e,j,/^(hand|arm)/)<=.022,moment+": hands in him");assert.ok(worst(e,j,/^(head|body|leg)/)<=.012,moment+": she in him");
  }
 });
+// Filmed 2026-12-23: in the first moments of the ribbon's shot her hands came up through his forearm from the pose before.
+test('the ribbon’s shot begins with her hands at the ribbon, not on their way there through his arm',async t=>{
+ const s=await scene(t),e=s.bodies.get('elena'),j=s.bodies.get('joachim');
+ await Promise.all([s.director.open({set:'gate',cam:'ej',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'j',at:[-.02,.72,170]}}),wait(0)]);assert.ok(s.director.active);s.frames(60);
+ s.director.line({cue:{cam:'ribbon',ribbon:1,e:{pose:'kneelTie',look:'arm',at:[0,.62,166]}}});
+ for(let i=0;i<6;i++){s.frames(i?2:1);const hands=['Left','Right'].map(side=>reach(e,j,side));for(const d of hands)assert.ok(d<.02,i+': '+hands.map(v=>(v*100).toFixed(1)+' cm').join(', '));assert.ok(worst(e,j,/^(hand|arm)/)<=.022,i+': hands in him');}
+});
 // User 2026-12-23: "성녀가 종을 잡고 있지 않음."
 test('both her hands hold the bell’s rope, before the pull, all through it and after',async t=>{
  const s=await scene(t),e=s.bodies.get('elena'),bell=new TransformNode('v03-scenery-watch-bell',root(e).getScene());bell.position.set(5.35,6.86,54.86);
