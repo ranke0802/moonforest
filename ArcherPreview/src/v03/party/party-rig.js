@@ -109,6 +109,19 @@ export function createRetarget(source,target,{fit:startFit=1}={}){
   Quaternion.RotationAxisToRef(g.close,curl*1.9,bend);bend.multiplyToRef(g.two.restQ,Q);g.turn.multiplyToRef(Q,g.two.q);
  }
  const own=new Set(grips.flatMap(g=>g?[g.one,g.two]:[])),AHEAD=new Vector3(0,0,1),thighs=[target.joint('RightUpLeg'),target.joint('LeftUpLeg')],feet=new Set(['LeftFoot','RightFoot','LeftToeBase','RightToeBase'].map(name=>target.joint(name)));
+ // A seat astride (user 2026-12-23): how each leg points, told once for both. The knee bends in the plane of the two, so the knee cap looks up and ahead.
+ const astride=['Right','Left'].map((side,i)=>{
+  const a=target.joint(side+'UpLeg'),b=target.joint(side+'Leg'),c=target.joint(side+'Foot'),d=target.joint(side+'ToeBase');if(!a?.restP||!b?.restP||!c?.restP)return null;
+  const t=b.restP.subtract(a.restP).normalize(),s=c.restP.subtract(b.restP).normalize(),square=v=>{const h=new Vector3(ahead,0,0);return h.subtractInPlace(v.scale(Vector3.Dot(h,v))).normalize();};
+  return {thigh:a,shin:b,foot:c,toe:d,out:leftward*(i===1?1:-1),t,s,ht:square(t),hs:square(s)};
+ }),sitting=new Map(astride.flatMap(l=>l?[[l.thigh,l],[l.shin,l]]:[]));
+ // {out, down}: the thigh, turned out from straight ahead and down from level; {shinOut, shinBack}: the shin from straight down; toe: the foot turned out.
+ function sat(joint,l,sit){
+  const d=Math.cos(sit.down),o=Math.cos(sit.shinOut);
+  aimU.copyFromFloats(l.out*Math.sin(sit.out)*d,-Math.sin(sit.down),ahead*Math.cos(sit.out)*d);aimL.copyFromFloats(l.out*Math.sin(sit.shinOut),-o*Math.cos(sit.shinBack),-ahead*o*Math.sin(sit.shinBack));
+  Vector3.CrossToRef(aimU,aimL,pole);pole.normalize();const thigh=joint===l.thigh;
+  frame(thigh?l.t:l.s,thigh?l.ht:l.hs,had);frame(thigh?aimU:aimL,pole,bend);had.conjugateInPlace();bend.multiplyToRef(had,Q);Q.multiplyToRef(joint.restQ,bend);joint.q.copyFrom(bend).normalize();
+ }
  // hold: {out, up, fwd} from the chest: both hands go there (a second rider's arms round the first).
  // seated: hers are measured from the hips, which are in the same place in the saddle; rise: an ankle higher than hers.
  function solve(arm,hold,seated=false,rise=0){
@@ -137,8 +150,9 @@ export function createRetarget(source,target,{fit:startFit=1}={}){
   // The source's pose (readPose) written over the target's nodes; weight 0..1 over whatever they hold now.
   // hands: 0..1, how firmly both hands are brought to hers. open: both thighs turned outward by this angle (a broad back between them).
   // limp: feet that stand on nothing hang from the ankle, toes down by this angle (user 2026-12-23: no stirrup behind the saddle, so no bent ankle).
-  // irons: seated where she sits, both feet and hands are brought to hers (stirrups and reins), whatever the length of a leg.
-  apply(weight=1,{hands=true,hold=null,lean=0,open=0,limp=0,irons=false}={}){
+  // sit: the legs as they lie on the horse (see sat), whatever hers do.
+ // irons: seated where she sits, both feet and hands are brought to hers (stirrups and reins), whatever the length of a leg.
+  apply(weight=1,{hands=true,hold=null,lean=0,open=0,limp=0,irons=false,sit=null}={}){
    if(!(weight>0))return;if(lean)Quaternion.RotationAxisToRef(SIDE,lean*ahead,tilt);
    for(const joint of target.joints){
     const parent=joint.parent<0?null:target.joints[joint.parent];
@@ -147,13 +161,14 @@ export function createRetarget(source,target,{fit:startFit=1}={}){
     else joint.q.copyFrom(joint.node.rotationQuaternion);
     if(lean&&joint.pair>=0&&carried.has(joint)){tilt.multiplyToRef(joint.q,Q);joint.q.copyFrom(Q);}
     if(open&&(joint===thighs[0]||joint===thighs[1])){Quaternion.RotationAxisToRef(AHEAD,open*leftward*(joint===thighs[1]?1:-1),bend);bend.multiplyToRef(joint.q,Q);joint.q.copyFrom(Q);}
+    if(sit){const l=sitting.get(joint);if(l)sat(joint,l,sit);else if(sit.toe&&feet.has(joint)){Quaternion.RotationAxisToRef(Vector3.UpReadOnly,sit.toe*ahead*leftward*(joint===astride[1]?.foot||joint===astride[1]?.toe?1:-1),bend);bend.multiplyToRef(joint.q,Q);joint.q.copyFrom(Q);}}
     if(limp&&feet.has(joint)){Quaternion.RotationAxisToRef(SIDE,limp*ahead,bend);bend.multiplyToRef(joint.q,Q);joint.q.copyFrom(Q);}
     if(joint===hips){
      fromHips.p.subtractToRef(fromHips.restP,want);want.scaleInPlace(grow);joint.p.copyFrom(joint.restP).addInPlace(want);
     }else place(joint);
    }
    if(hands||hold)for(const arm of arms)solve(arm,hold,irons);
-   if(irons)for(const leg of legs)if(leg.hand?.restP&&leg.from?.restP)solve(leg,null,true,leg.hand.restP.y-leg.from.restP.y/fit);
+   if(irons&&!sit)for(const leg of legs)if(leg.hand?.restP&&leg.from?.restP)solve(leg,null,true,leg.hand.restP.y-leg.from.restP.y/fit);
    for(let i=0;i<2;i++){if(hold?.wrap!==undefined)lay(i,hold);close(i,hold?.curl??.32);}
    for(const joint of target.joints){
     const parent=joint.parent<0?null:target.joints[joint.parent],node=joint.node;

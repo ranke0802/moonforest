@@ -18,7 +18,7 @@ export function placeRidingSaddle(horse,saddle,contact,inverse){
 
 export function createRidingSaddle(root) {
   const scene=root.getScene(), mesh=new Mesh('v03-riding-saddle',scene);
-  const points=[], indices=[], colors=[], normals=[];
+  const points=[], indices=[], colors=[], normals=[], hung=[];
   const leather=[.30,.17,.105], pad=[.25,.18,.22], piping=[.46,.30,.18], iron=[.46,.42,.34];
   function strip(rows, color) {
     const start=points.length/3, width=rows[0].length;
@@ -78,18 +78,29 @@ export function createRidingSaddle(root) {
   for(const side of [-1,1]){
     strip([[-.17,.154,.012],[-.03,.199,-.028],[.09,.272,-.084],[.16,.306,-.14],[.20,.328,-.206]].map(([a,x,y])=>
       [[side*x,y,a-.11],[side*(x+.014),y+.004,a+.026],[side*x,y,a+.07]]),leather);
-    const strap=(x,y,z,w)=>[[side*x,y,z-w],[side*x,y,z+w]];
+    const strap=(x,y,z,w)=>[[side*x,y,z-w],[side*x,y,z+w]],from=points.length/3;
     strip([strap(.25,-.03,.045,.013),strap(.333,-.13,.08,.012),strap(.413,-.263,.153,.010)],leather);
     // The iron opens fore/aft, with a tread under the ball of the boot.
     const loop=[[.401,-.26],[.355,-.294],[.351,-.385],[.364,-.405],
       [.459,-.405],[.476,-.388],[.472,-.299],[.426,-.26],[.401,-.26]];
     strip(loop.map(([x,y])=>[[side*x,y,.145],[side*x,y,.188]]),iron);
+    for(let i=from;i<points.length/3;i++)hung.push(i);
   }
   VertexData.ComputeNormals(points,indices,normals,{useRightHandedSystem:scene.useRightHandedSystem});
-  const data=new VertexData();data.positions=points;data.indices=indices;data.normals=normals;data.colors=colors;data.applyToMesh(mesh);
+  const data=new VertexData();data.positions=points;data.indices=indices;data.normals=normals;data.colors=colors;data.applyToMesh(mesh,true);
+  mesh.metadata={...mesh.metadata,leathers:{hung,points,up:0,out:0}};
   const material=new StandardMaterial('v03-riding-leather',scene);
   material.diffuseColor=Color3.White();material.specularColor=Color3.Black();material.emissiveColor=new Color3(.16,.14,.13);
   material.backFaceCulling=false;mesh.material=material;mesh.receiveShadows=true;mesh.isPickable=false;mesh.parent=root;
   mesh.onDisposeObservable.addOnce(()=>material.dispose());
   return mesh;
+}
+
+// The irons hung shorter for shorter legs (0.4: Elena alone, party/party.js LADY): `up` and `out` metres, along the straps from nothing at the saddle
+// to all of it at the irons. Nothing is written while nothing changes.
+export function setLeathers(saddle,up=0,out=0){
+  const own=saddle?.metadata?.leathers;if(!own||Math.abs(own.up-up)<1e-4&&Math.abs(own.out-out)<1e-4)return;
+  own.up=up;own.out=out;const {points,hung}=own,now=own.now??=Float32Array.from(points);
+  for(const i of hung){const t=Math.min(1,Math.max(0,(-.03-points[i*3+1])/.23));now[i*3]=points[i*3]+Math.sign(points[i*3])*out*t;now[i*3+1]=points[i*3+1]+up*t;}
+  saddle.updateVerticesData('position',now);
 }

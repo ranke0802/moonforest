@@ -24,13 +24,9 @@ export const TASSET=Object.freeze({
  thigh:Object.freeze([[.12,.090],[.25,.104],[.4,.117],[.52,.123],[.66,.121],[.8,.110]]),shin:Object.freeze([[.0,.09]]),boot:Object.freeze([]),sole:Object.freeze([]),
  taken:.06,least:.05,blow:.008,blowMost:.05,out:34,back:14,hemOut:34,hemBack:12,hemMost:1.75,level:.55,stiff:true,follow:1,
 });
-// How the strips lie on what somebody in the saddle sits on (user 2026-12-22: cloth goes through nothing, a horse either; the rump had stood in
-// her skirt): [upper, lower] angle of each, nothing for those that hang before her. In the saddle, and behind it on the bare back. Worked out
-// from the measured back of the horse in tests/v04-skirt-legs.test.js, which holds them to it: change them there.
-export const BED=Object.freeze({
- saddle:Object.freeze([null,null,[.48,.22],[.98,1.36],[1.09,1.36],[.98,1.36],[.48,.22],null]),
- behind:Object.freeze([null,null,[.46,.10],[.84,1.07],[.84,1.07],[.84,1.07],[.46,.10],null]),
-});
+// On a horse the cloth lies as ride-cloth.js has it, and the strips only stir it: how far the wind of the ride and the seat's rise and fall lift what
+// hangs beside and behind her (radians), and how much more its lower half. Only ever off the horse, never into it; the front lies between two people.
+export const STIR=Object.freeze({wind:.011,windMost:.085,fall:.085,fallMost:.085,follow:11,low:1.7});
 const N=8,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 const hipsTurn=new Quaternion(),frame=new Quaternion(),inverse=new Quaternion(),parent=new Quaternion(),lean=new Quaternion(),mix=new Quaternion();
 const up=new Vector3(),want=new Vector3(),axis=new Vector3(),centre=new Vector3(),point=new Vector3(),before=new Vector3(),along=new Vector3(),under=new Vector3();
@@ -59,18 +55,18 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  const S=[],need1=new Float64Array(N),need2=new Float64Array(N);for(let i=0;i<2*(spec.thigh.length+spec.shin.length+boot.length+sole.length);i++)S.push([0,0,0,0]);
  const sat=[0,0],aim=[[0,1],[0,1]];   // stiff strips: how far each thigh is raised over level (somebody sits on the ground), and which way it points
  let live=false,vx=0,vz=0,ready=false;const seat=new Vector3(),facing=new Quaternion(),unfacing=new Quaternion();let scale=1;
- // astride(seat, weight): in the saddle ('saddle'), behind it ('behind') or on her feet (null); 0..1 while she gets on and off.
- let laid=null,ridden=0;
- function astride(seat,weight=1){ridden=seat&&!spec.stiff?clamp(weight,0,1):0;if(ridden)laid=BED[seat];}
+ // astride(weight): 0 on her feet .. 1 on the horse, where the cloth itself has the shape (ride-cloth.js) and the strips stand still under it.
+ let ridden=0,vy=0;const stir=new Float64Array(N);
+ function astride(weight=0){ridden=spec.stiff?0:clamp(weight,0,1);}
  const over=(a,s,i,dx,dz,apart,top)=>giveWay(a,reach(s,dx,dz,apart)-s[3]-spec.at[i],top-s[1],s[3]*(.80+(dz>0?.20:-.14)*dz*dz),L1[i]+L2[i]);
- function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.x=s.y=0;}live=false;vx=vz=0;}
+ function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.x=s.y=0;}stir.fill(0);live=false;vx=vy=vz=0;}
  function update(seconds){
   if(!(seconds>0))return;
   line[0].computeWorldMatrix(true);for(let i=1;i<line.length;i++){line[i].markAsDirty();line[i].computeWorldMatrix();}
   const size=Math.abs(root.absoluteScaling.y)||1;
   // The strips' own frame: at the hips, facing as they face, and upright however they tip, until she lies or kneels right over.
   hips.absoluteRotationQuaternion.multiplyToRef(strips[0].restA,hipsTurn);Vector3.UpReadOnly.rotateByQuaternionToRef(hipsTurn,up);
-  const w=spec.level*(1-smooth(.45,1.05,Math.acos(clamp(up.y,-1,1))));want.copyFromFloats(up.x*(1-w),up.y+(1-up.y)*w,up.z*(1-w)).normalize();Quaternion.FromUnitVectorsToRef(up,want,lean);lean.multiplyToRef(hipsTurn,frame);Quaternion.InverseToRef(frame,inverse);
+  const w=(1-ridden)*spec.level*(1-smooth(.45,1.05,Math.acos(clamp(up.y,-1,1))));want.copyFromFloats(up.x*(1-w),up.y+(1-up.y)*w,up.z*(1-w)).normalize();Quaternion.FromUnitVectorsToRef(up,want,lean);lean.multiplyToRef(hipsTurn,frame);Quaternion.InverseToRef(frame,inverse);
   point.copyFromFloats(spec.middle[0]*size,0,spec.middle[1]*size).rotateByQuaternionToRef(hipsTurn,centre);centre.addInPlace(hips.getAbsolutePosition());
   // the legs, as beads in that frame
   let k=0;const bead=(from,to,rows)=>{const p=from.getAbsolutePosition(),q=to.getAbsolutePosition();for(const [t,r] of rows){point.copyFromFloats(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t,p.z+(q.z-p.z)*t).subtractInPlace(centre);point.rotateByQuaternionToRef(inverse,point);const s=S[k++];s[0]=point.x/size;s[1]=point.y/size;s[2]=point.z/size;s[3]=r;}};
@@ -84,7 +80,7 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
   const n1=spec.thigh.length,n2=spec.shin.length+boot.length+sole.length,ka=S[n1-1],kb=S[2*n1+n2-1],apart=smooth(.30,.46,Math.hypot(ka[0]-kb[0],ka[2]-kb[2])*(Math.sign(ka[0]-kb[0])>0?Math.abs(ka[0]-kb[0])/Math.max(1e-6,Math.hypot(ka[0]-kb[0],ka[2]-kb[2])):0));
   // how fast she goes, seen from herself: the front lies on the legs, the back trails
   const c=hips.getAbsolutePosition();if(!live){before.copyFrom(c);}
-  point.copyFrom(c).subtractInPlace(before);before.copyFrom(c);const jump=point.lengthSquared()>1.44;point.rotateByQuaternionToRef(inverse,point);const f=1-Math.exp(-seconds*6);if(jump)vx=vz=0;else{vx+=(clamp(point.x/seconds/size,-7,7)-vx)*f;vz+=(clamp(point.z/seconds/size,-7,7)-vz)*f;}
+  point.copyFrom(c).subtractInPlace(before);before.copyFrom(c);const jump=point.lengthSquared()>1.44;point.rotateByQuaternionToRef(inverse,point);const f=1-Math.exp(-seconds*6);if(jump)vx=vy=vz=0;else{vx+=(clamp(point.x/seconds/size,-7,7)-vx)*f;vy+=(clamp(point.y/seconds/size,-3,3)-vy)*(1-Math.exp(-seconds*18));vz+=(clamp(point.z/seconds/size,-7,7)-vz)*f;}
   const top=y0-spec.hips;let push=0;
   for(let i=0;i<N;i++){
    const [dx,dz]=DIR[i];let a=-1;if(spec.stiff){a=A1[i];
@@ -97,8 +93,6 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
     // past the upper half's end (a calf kicked back, or under her when she kneels): it leans as far as the lower half, laid as level as it goes, needs to pass over that
     else if(far<L1[i]+L2[i]+.02)a=Math.max(a,spec.hemMost+Math.asin(clamp((s[3]+out*Math.cos(spec.hemMost)-depth*Math.sin(spec.hemMost))/L1[i],-1,1)));}
    need1[i]=a;push+=Math.max(0,a-A1[i]);
-   // on the horse, and lifted off it a little by the wind of a gallop
-   if(ridden&&laid[i])need1[i]=Math.max(a,A1[i]+(laid[i][0]-A1[i])*ridden+Math.max(0,-(vx*dx+vz*dz)*spec.blow)*.4*ridden);
   }
   const drawn=Math.min(spec.least,push/N*spec.taken*N/3);
   const ka1=1-Math.exp(-seconds*spec.out),kb1=1-Math.exp(-seconds*spec.back),ka2=1-Math.exp(-seconds*spec.hemOut),kb2=1-Math.exp(-seconds*spec.hemBack);
@@ -111,15 +105,15 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
    for(const q of S){const depth=top-q[1]-dy;if(depth<-.14||depth>spec.deep)continue;const out=reach(q,dx,dz,apart)-q[3]-rx,down=Math.max(depth,.035),far=Math.hypot(out,down);
     // over the calf, not only past it: a shin kicked back lies nearly level, and its thickness is to be cleared upward
     if(out>-q[3])b=Math.max(b,Math.atan2(out,down)+Math.asin(Math.min(1,q[3]/far)));}
-   if(ridden&&laid[i])b=Math.max(b,A2[i]+(laid[i][1]-A2[i])*ridden);
    need2[i]=b;const hang=(spec.stiff?stiffly:A2[i]*(1-.6*smooth(.15,.8,s.x)))+blow*1.4,a2=clamp(Math.max(b,hang),-.35,spec.hemMost),y=a2-A2[i];s.y=live&&!jump?s.y+(y-s.y)*(y>s.y?ka2:kb2):y;if(b>-1)s.y=Math.max(s.y,Math.min(spec.hemMost,b)-A2[i]);
   }
   live=ready=true;seat.copyFrom(centre);facing.copyFrom(frame);unfacing.copyFrom(inverse);scale=size;
   for(let i=0;i<N;i++){
-   const [dx,dz]=DIR[i],s=strips[i];axis.copyFromFloats(-dz,0,dx);
-   Quaternion.InverseToRef(hips.absoluteRotationQuaternion,parent);Quaternion.RotationAxisToRef(axis,s.x,lean);parent.multiplyToRef(frame,mix);mix.multiplyToRef(lean,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();
+   const [dx,dz]=DIR[i],s=strips[i];axis.copyFromFloats(-dz,0,dx);let x=s.x,y=s.y;
+   if(ridden){const to=dz>.01?0:clamp(-(vx*dx+vz*dz)*STIR.wind,0,STIR.windMost)+clamp(-vy*STIR.fall,0,STIR.fallMost)*(.4-.6*dz);stir[i]+=(to-stir[i])*(1-Math.exp(-seconds*STIR.follow));x+=(stir[i]-x)*ridden;y+=(stir[i]*STIR.low-y)*ridden;}
+   Quaternion.InverseToRef(hips.absoluteRotationQuaternion,parent);Quaternion.RotationAxisToRef(axis,x,lean);parent.multiplyToRef(frame,mix);mix.multiplyToRef(lean,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();
    // the second joint against the first, both about the same line
-   Quaternion.RotationAxisToRef(axis,s.y-s.x,s.b.rotationQuaternion);
+   Quaternion.RotationAxisToRef(axis,y-x,s.b.rotationQuaternion);
    s.a.markAsDirty();s.b.markAsDirty();
   }
  }
@@ -128,7 +122,7 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  const spot=new Vector3();
  // girth: what is round the point (a sleeve) meets a bag sooner.
  function inside(at,away,girth=0){
-  if(!ready)return -1;spot.copyFrom(at).subtractInPlace(seat);spot.rotateByQuaternionToRef(unfacing,spot);spot.scaleInPlace(1/scale);const r=Math.hypot(spot.x,spot.z),low=y0-spec.hips-spot.y;if(low<-.03||r<1e-4)return -1;
+  if(!ready||ridden>.5)return -1;spot.copyFrom(at).subtractInPlace(seat);spot.rotateByQuaternionToRef(unfacing,spot);spot.scaleInPlace(1/scale);const r=Math.hypot(spot.x,spot.z),low=y0-spec.hips-spot.y;if(low<-.03||r<1e-4)return -1;
   const round=Math.atan2(spot.x,spot.z),q=((round/(2*Math.PI)*N)%N+N)%N,i0=Math.floor(q)%N,t=q-Math.floor(q);let wide=0,turn=0,sum=0;
   for(const [i,w] of [[i0,1-t],[(i0+1)%N,t]]){const s=strips[i],a=clamp(A1[i]+s.x,-.2,1.45),d=L1[i]*Math.cos(a);let lean,R;
    if(low<=d||L1[i]*Math.sin(a)+spec.at[i]>r&&low<d+.02){lean=a;R=spec.at[i]+Math.max(0,low)*Math.tan(a);}else{lean=clamp(A2[i]+s.y,-.3,1.45);const e=low-d;if(e>L2[i]*Math.cos(lean)+.01)continue;R=spec.at[i]+L1[i]*Math.sin(a)+e*Math.tan(lean);}

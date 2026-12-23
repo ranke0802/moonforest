@@ -5,7 +5,7 @@ import {Scene} from '@babylonjs/core/scene.js';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createRetarget,readPose,readRig} from '../src/v03/party/party-rig.js';
-import {PILLION} from '../src/v03/party/party.js';
+import {LADY,PILLION} from '../src/v03/party/party.js';
 
 // A body that stands with its arms hanging, palms to its thighs; `hands`: with the palm, finger row and thumb of the new hand.
 function body(scene,hands){
@@ -19,7 +19,7 @@ const at=(b,name)=>{for(let n=b.node(name),l=[];;){l.unshift(n);n=n.parent;if(!n
 function ride(options){const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;const her=body(scene,false),second=body(scene,true),from=readRig(her.asset),to=readRig(second.asset),carry=createRetarget(from,to);readPose(from);carry.apply(1,options);return {engine,second,carry,from};}
 
 test('the second rider’s palms lie against the first one’s sides, thumbs up, fingers ahead and closing inward',()=>{
- const {engine,second}=ride({hands:true,hold:PILLION.hold,open:PILLION.open});
+ const {engine,second}=ride({hands:true,hold:PILLION.hold,sit:PILLION.sit});
  for(const [l,s,o] of [['L','Left',1],['R','Right',-1]]){
   const hand=at(second,s+'Hand'),one=at(second,'hand_f1'+l),two=at(second,'hand_f2'+l),thumb=at(second,'hand_th'+l),f=one.subtract(hand).normalize(),g=two.subtract(one).normalize();
   assert.ok(Math.abs(hand.x-PILLION.hold.out*o)<.02,s+' '+hand.x);assert.ok(f.z>.75,'ahead '+f.z);assert.ok(f.x*o<-.3,'turned in '+f.x);assert.ok(thumb.y>hand.y+.01,'thumb up');assert.ok(g.x*o<f.x*o-.1,'the fingers close: '+f.x+' '+g.x);
@@ -51,4 +51,11 @@ test('in her saddle a longer or a shorter rider has both feet in the irons and b
    assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.004,`${fit} ${s} foot`);assert.ok(Math.abs(b.y-a.y-.1*(fit-1))<.004,`${fit} ${s} height ${b.y-a.y}`);}
   carry.apply(1,{});assert.ok(Math.abs(at(his,'LeftFoot').subtract(at(his,'Hips')).scale(fit).y-want('LeftFoot').y)>.02,'without it they hang where the leg ends');
  }engine.dispose();
+});
+// User 2026-12-23: the thigh goes forward round the horse, so the skirt can show its line; until then both stood straight out.
+test('a seat astride: thighs out, ahead and down, shins at the horse’s sides, both the same',()=>{
+ for(const sit of [PILLION.sit,LADY.sit]){const {engine,second}=ride({sit});
+  for(const [s,o] of [['Left',1],['Right',-1]]){const h=at(second,s+'UpLeg'),k=at(second,s+'Leg'),f=at(second,s+'Foot'),t=k.subtract(h).normalize(),n=f.subtract(k).normalize();
+   assert.ok(Math.abs(Math.atan2(t.x*o,t.z)-sit.out)<.02);assert.ok(Math.abs(Math.asin(-t.y)-sit.down)<.02);assert.ok(n.y<-.88&&n.x*o>.2&&n.z<0,s+' '+n);}
+  engine.dispose();}
 });
