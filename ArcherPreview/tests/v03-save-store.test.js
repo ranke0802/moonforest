@@ -141,6 +141,14 @@ test('SaveStore slot backup skips identical snapshots, refuses corrupt overwrite
  const preserved=JSON.parse(raw.getItem(slotPreservedKey(edition,1)));
  assert.equal(preserved.data[GOLD_LEDGER_KEY],'{broken-json');
 
+ // The story of chapter 2 has a key of its own (0.4): a broken one must not replace the good copy either.
+ const spring=`${edition}:slot1:v04-story-chapter-2`;
+ raw.setItem(spring,'{"v":2,"id":"E25","quest":4,"step":1}');assert.equal(store.captureSlotBackup(1).ok,true);
+ raw.setItem(spring,'{"v":2,"id":"E2');
+ assert.deepEqual(store.auditSlot(1).corruptKeys,['v04-story-chapter-2']);
+ assert.equal(store.captureSlotBackup(1).code,'corrupt-source');
+ assert.equal(store.recoverSlotFromBackup(1).ok,true);assert.equal(JSON.parse(raw.getItem(spring)).id,'E25');
+
  // Clearing backup removes backup key
  assert.equal(store.clearSlotBackup(1),true);
  assert.equal(raw.getItem(slotBackupKey(edition,1)),null);
