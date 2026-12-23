@@ -38,16 +38,16 @@ export const STAGE_SETS=Object.freeze({
  // The last evening: outside the gate, the road down to the plains.
  road:Object.freeze({at:{x:0,z:57.6},yaw:deg(0),out:deg(0),side:1,people:{e:[.36,0,0],j:[-.36,0,0]},look:{e:'out',j:'out'},cams:{e:{eye:[-.30,1.42,1.52],aim:[.34,0,1.40],drift:.02},j:{eye:[.34,1.46,1.62],aim:[-.34,0,1.56],drift:.02},palms:{eye:[.05,1.05,.96],aim:[.02,-1,.70],drift:.03}}}),
  dart:Object.freeze({at:{x:0,z:57.2},yaw:deg(0),out:deg(0),side:1,people:{j:[0,1.4,0],h:[.9,-3.6,-10]},look:{j:'h',h:'j'}}),
- // Where he fell.
- fallen:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,people:{j:[0,.5,90],e:[-.12,-.16,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[-.35,2.05,.92],aim:[-.06,.05,.46],drift:.03},high:{eye:[0,-.7,3.4],aim:[0,.2,.1],drift:.03}}}),
+ // Where he fell. Nobody stands about and watches (clear: who of the village is sent out of the picture, in metres; 4.2 unless said).
+ fallen:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,people:{j:[0,.5,90],e:[-.12,-.28,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},clear:40,cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[-.35,2.05,.92],aim:[-.06,.05,.46],drift:.03},high:{eye:[0,-.7,3.4],aim:[0,.2,.1],drift:.03}}}),
  // He lies where he fell (fallen), between the reader and the two of them.
- rage:Object.freeze({at:{x:1.4,z:56.6},yaw:deg(180),side:1,people:{e:[-1.0,-.4,70],h:[1.0,.2,-80],j:[.8,-3.1,-90]},pose:{j:'lying'},look:{e:'h',h:'e'},clear:11,cams:{e:{eye:[.26,-.80,1.47],aim:[-1.0,-.4,1.30]},wide:{eye:[-1.1,-6.0,1.15],aim:[.05,-.6,.62],drift:.02}}}),
+ rage:Object.freeze({at:{x:1.4,z:56.6},yaw:deg(180),side:1,people:{e:[-1.0,-.4,70],h:[1.0,.2,-80],j:[.8,-3.1,-90]},pose:{j:'lying'},look:{e:'h',h:'e'},clear:40,cams:{e:{eye:[.26,-.80,1.47],aim:[-1.0,-.4,1.30]},wide:{eye:[-1.1,-6.0,1.35],aim:[.05,-.6,.14],drift:.02}}}),
  // Seen from right above, her face the right way up and over the words, her length away into the leaves.
  woods:Object.freeze({at:{x:2.2,z:5.4},yaw:deg(30),side:1,people:{e:[0,0,152]},pose:{e:'lyingWake'},cams:{high:{eye:[.10,-1.05,4.3],aim:[.10,-.42,0],drift:.02},high2:{eye:[-.10,-.32,1.95],aim:[-.10,.06,.1],drift:.02}}}),
- // The heart of the cave: the way in is ahead, the stone bed behind her.
- altar:Object.freeze({at:{x:29,z:-26},yaw:deg(0),side:-1,people:{e:[0,-1.4,0],r:[0,2.6,180]},look:{e:'r'},reach:1.25,cams:{stance:{eye:[-1.15,-.75,.62],aim:[.12,2.5,.92],drift:.03}}}),
+ // The heart of the cave: the way in is ahead, the stone bed behind her, and he on it: it is him she stands before.
+ altar:Object.freeze({at:{x:29,z:-26},yaw:deg(0),side:-1,people:{e:[0,-1.4,0],r:[0,2.6,180],j:[0,-13.55,270,2.12]},pose:{j:'lying'},look:{e:'r'},cams:{wide:{eye:[1.3,7.1,1.92],aim:[0,.6,.92],drift:.03},e:{eye:[.75,-.31,1.50],aim:[0,-1.4,1.30],drift:.03},stance:{eye:[-1.15,-.75,.62],aim:[.12,2.5,.92],drift:.03}}}),
  // She falls reaching for the altar, where he lies (the slab of cave-15-resurrection-altar is 2.12 m above the floor).
  altarFall:Object.freeze({at:{x:29,z:-34.2},needs:'cave-15-resurrection-altar',yaw:deg(180),side:-1,people:{e:[0,1.3,180],j:[0,5.35,90,2.12]},pose:{j:'lying'},cams:{low:{eye:[-4.6,.5,.95],aim:[.0,2.55,.14],drift:.03}}}),
  // The stone bed in the inner room: she has climbed up beside him (the Fallen Saint's body, whose skirt is the wider one).
- room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.06,-.34,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
+ room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.06,-.31,0]},breast:.24,pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
 });

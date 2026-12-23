@@ -45,8 +45,9 @@ test('the Fallen Saint’s body loads as the page loads it, with every clip and 
 test('E33: her dark body is long on its way; the altar stays dark until she is there',async t=>{
  quiet(t);const restore=useFrameClock();let came=false;
  const g=createChapter2({at:'E33/rika',load:async id=>{if(id==='fallen-elena'){await wait(5200);came=true;}}});t.after(()=>{g.dispose();restore();});
- let alone=0;await g.until(()=>{const now=g.director.inspect();if(now.active&&(!came||roles(g)!=='er'))alone++;return g.story.dialogueOpen;},600);
- assert.equal(came,true);assert.equal(alone,0);assert.equal(roles(g),'er');assert.equal(g.director.person('e').body.id,'fallen-elena');await g.frames(1);assert.equal(g.director.person('e').body.shown,true);
+ let alone=0;await g.until(()=>{const now=g.director.inspect();if(now.active&&(!came||roles(g)!=='ejr'))alone++;return g.story.dialogueOpen;},600);
+ // He lies on the altar behind her: it is him she stands before.
+ assert.equal(came,true);assert.equal(alone,0);assert.equal(roles(g),'ejr');assert.equal(g.director.person('j').pose,'lying');assert.equal(g.director.person('e').body.id,'fallen-elena');await g.frames(1);assert.equal(g.director.person('e').body.shown,true);
  assert.ok(await play(g));
 });
 test('her fall before the altar: the picture waits for the stone he lies on, and whoever is played is taken near it',async t=>{
@@ -109,4 +110,16 @@ test('whoever the next step has no place for leaves with the picture, not out of
 test('Rika’s model does not come: the story goes on without the bout',async t=>{
  quiet(t);const restore=useFrameClock(),g=createChapter2({at:'E33/duel',fencer:async()=>{throw new Error('offline');}});t.after(()=>{g.dispose();restore();});
  assert.ok(await g.until(()=>g.key()==='E33/fall',2400));
+});
+// A wolf stood in the rain behind the two of them, the red glint of its blow over the trees, and a chest shone beside them (seen in the game 2026-12-23).
+test('no beast, no chest and no sign of a fight stands in a told picture; all are back when it is over',async t=>{
+ quiet(t);const restore=useFrameClock(),g=createChapter2({at:'E25/rain'});t.after(()=>{g.dispose();restore();});
+ const chests=[],wolf={active:true,kind:'wolf',brain:{hp:40},actor:{position:{x:60,y:0,z:60},shown:true,setEnabled(on){this.shown=on;}}},own=()=>{},held={active:true,kind:'wolf',brain:{hp:40},storyHold:own,actor:{position:{x:61,y:0,z:60},shown:true,setEnabled(on){this.shown=on;}}};
+ g.api.world.authoredPlacements={hideChests:on=>chests.push(on)};
+ const at=g.story.log.step().at,p=g.api.getPlayer().position;p.x=at.x;p.z=at.z;
+ assert.ok(await g.until(()=>g.director.active&&g.story.dialogueOpen,600));g.battle.encounters.push(wolf,held);await g.frames(2);
+ assert.equal(wolf.actor.shown,false);assert.equal(typeof wolf.storyHold,'function');assert.equal(chests.at(-1),true);assert.equal(g.api.world.scene.metadata.toldScene,true);
+ assert.equal(held.storyHold,own);assert.equal(held.actor.shown,true); // whom the story holds by itself stays as the story has it
+ g.director.end();await g.frames(2);
+ assert.equal(wolf.actor.shown,true);assert.equal(wolf.storyHold,null);assert.equal(chests.at(-1),false);assert.equal(held.storyHold,own);
 });
