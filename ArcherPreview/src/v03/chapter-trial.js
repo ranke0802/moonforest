@@ -4,6 +4,9 @@
 // that space once: the chapters before are written as told, and what the newest real record has learnt (hints seen)
 // comes along. What Rika carries does not: the chapter's people have their own (data/chapter-kits.js).
 //
+// …?chapter=2&new=1 begins that chapter anew whatever was played before (user 2026-12-24: only a private window did, and there a phone takes no
+// pictures): the space is emptied and filled again. `new` is then taken off the address (anewDone), so a reload goes on from where one is.
+//
 // Pure storage logic: no DOM, no engine. Reloads keep the address, and with it the space.
 import {CHAPTER_KITS} from './data/chapter-kits.js';
 import {readSlotIndex,slotPrefix,editionPrefix,chapterOwns,plainKey} from './save-slots.js';
@@ -26,11 +29,18 @@ export function blankRecord(chapter=null){
  const rows=new Map(),store={setItem:(key,value)=>rows.set(key,value),removeItem:key=>rows.delete(key)};if(chapter)tellEarlierChapters(store,chapter);else openNewGame(store);
  return Object.freeze({getItem:key=>rows.get(key)??null,setItem(){},removeItem(){}});
 }
+const anew=search=>new URLSearchParams(search??'').get('new')==='1';
+function emptySpace(raw,space){const prefix=editionPrefix(space),keys=[];for(let i=0;i<raw.length;i++){const key=raw.key(i);if(typeof key==='string'&&key.startsWith(prefix))keys.push(key);}for(const key of keys)raw.removeItem(key);}
+// Takes `new` off this page's address and off the shell's round it (moonforest-shell.html holds the game in a frame on phones).
+export function anewDone(view=globalThis){
+ for(const w of new Set([view,view?.parent]))try{const url=new URL(w.location.href);if(!url.searchParams.has('new'))continue;url.searchParams.delete('new');w.history.replaceState(w.history.state,'',url);}catch{/* another site's frame */}
+}
 // Returns {chapter,edition,fresh} with the space ready, or null when the address asks for nothing (or storage is shut).
 export function openChapterTrial({raw,edition,search,now=()=>Date.now()}){
  const chapter=trialChapter(search);if(!chapter||!raw||typeof raw.setItem!=='function')return null;
  const space=edition+'-ch'+chapter,index=editionPrefix(space)+'slots:v1';
  try{
+  if(anew(search))emptySpace(raw,space);
   if(raw.getItem(index)!==null)return {chapter,edition:space,fresh:false};
   const from=readSlotIndex(raw,edition).filter(meta=>meta.used).sort((a,b)=>(b.savedAt??0)-(a.savedAt??0))[0]??null,to=slotPrefix(space,1),rows=[];
   if(from){const prefix=slotPrefix(edition,from.slot);for(let i=0;i<raw.length;i++){const key=raw.key(i);if(typeof key!=='string'||!key.startsWith(prefix))continue;const name=key.slice(prefix.length);if(!STORY.test(plainKey(name))&&!chapterOwns(plainKey(name)))rows.push([name,raw.getItem(key)]);}}

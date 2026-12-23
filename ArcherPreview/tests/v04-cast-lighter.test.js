@@ -19,7 +19,7 @@ await MeshoptDecoder.ready;
 MeshoptCompression._Default={decodeGltfBufferAsync:async(input,count,stride,mode,filter)=>{const out=new Uint8Array(count*stride);MeshoptDecoder.decodeGltfBuffer(out,count,stride,input,mode,filter);return out;},dispose(){}};
 async function load(scene,url){
  const container=await readBinaryMapContainer(scene,readFileSync(fileURLToPath(url)),'',{skipMaterials:true,fileName:'cast.glb'}),extra=new Set();
- for(const mesh of container.meshes)if(mesh.getTotalVertices()>0){const paint=new PBRMaterial('headless paint',scene);mesh.material=paint;extra.add(paint);}
+ for(const mesh of container.meshes)if(mesh.getTotalVertices()>0){const who=/(elena|joachim)\.glb/.exec(String(url))?.[1],paint=new PBRMaterial(who?who+(/primitive0$/.test(mesh.name)?'-head':'-body'):'paint',scene);mesh.material=paint;extra.add(paint);}
  container.addAllToScene();const nodes=new Set([...container.meshes,...container.transformNodes]),meshes=container.meshes.slice();
  return {meshes,transformNodes:container.transformNodes,skeletons:container.skeletons,animationGroups:container.animationGroups,rootNodes:[...nodes].filter(node=>!nodes.has(node.parent)),own:m=>extra.add(m),
   dispose(){for(const g of container.animationGroups)g.dispose();for(const m of meshes)if(!m.isDisposed())m.dispose(false,false);container.dispose();for(const m of extra)m.dispose(false,false);extra.clear();}};
@@ -39,6 +39,8 @@ for(const id of ['apprentice-elena','joachim'])test(id+': whatever stands in for
  s.camera.radius=3;s.camera.getViewMatrix(true);for(const mesh of s.drawn)assert.equal(mesh.getLOD(s.camera),mesh,'near: the model itself');
  s.camera.radius=CAST_LIGHTER.far+3;s.camera.getViewMatrix(true);
  const near=s.drawn.map(mesh=>[mesh,mesh.getLOD(s.camera)]);s.camera.radius=CAST_LIGHTER.distant+4;s.camera.getViewMatrix(true);const off=s.drawn.map(mesh=>[mesh,mesh.getLOD(s.camera)]);off.forEach(([mesh,other],i)=>assert.ok(other.getTotalIndices()<=near[i][1].getTotalIndices(),mesh.name));
+ // User 2026-12-23: seven metres off, with a fifth of its triangles, her face was not hers any more.
+ const face=s.drawn.filter(mesh=>/-head/.test(mesh.material?.name??'')&&!isRuntimeOutline(mesh));assert.equal(face.length,1,s.drawn.map(m=>m.name+'/'+m.material?.name).join(' '));for(const [mesh,other] of near)if(face.includes(mesh)||face.includes(mesh.parent))assert.equal(other,mesh,'the head stays whole');
  const swaps=[...near,...off,...s.bodies.map(mesh=>[mesh,selectShadowLod(mesh)])].filter(([mesh,other])=>other!==mesh);
  assert.equal(swaps.length,s.lighter.made);
  for(const [mesh,other] of swaps){

@@ -16,7 +16,7 @@ import {uiTestRoute,uiTestSelectionUrl,uiTestStorage} from './ui-test-route.js';
 import {releaseRoute,releaseSelectionUrl,releaseSelectionValue,isMoonforestRelease} from './release-route.js';
 import {releaseStorage} from './release-storage.js';
 import {editionStorage,createSaveSession,memoryStorage} from './v03/save-slots.js';
-import {openChapterTrial} from './v03/chapter-trial.js';
+import {anewDone,openChapterTrial} from './v03/chapter-trial.js';
 import {CHAPTER_KITS} from './v03/data/chapter-kits.js';
 import {loadAuthoredMap,preloadAuthoredMap} from './authored-map-loader.js';
 import {authoringCharacter,setupAuthoringNavigation} from './authoring-navigation.js';
@@ -483,6 +483,7 @@ function gameplayTrail() {
 }
 // ?chapter=2 opens that chapter in a save space of its own (v03/chapter-trial.js).
 const v03Trial=versionRoute.edition&&!cavePreviewOpts.enabled?openChapterTrial({raw:v03RawStorage,edition:versionRoute.edition,search:location.search}):null;
+if(v03Trial)anewDone(window);
 // ?preview=… keeps its record in memory: it used to boot into the first empty slot and leave gold and gear there (2026-12-22).
 const v03Save=!versionRoute.edition?null:cavePreviewOpts.enabled?createSaveSession({local:memoryStorage(),session:memoryStorage(),edition:versionRoute.edition+'-preview'})
   :createSaveSession({local:v03RawStorage,session:travelStorage,edition:v03Trial?.edition??versionRoute.edition});
@@ -620,8 +621,8 @@ const mapWorkDiagnostics=()=>({
   }:null,
 });
 const refreshMeter=createRefreshMeter(window);
-// The frame and memory meter is a measuring tool: ?fps=1 or ?dev=1, never on a player's screen (2026-12-22).
-const compactMeterEnabled = !!versionRoute.edition&&(devToolsWanted()||new URLSearchParams(location.search).get('fps')==='1');
+// The frame and memory meter stays on the screen while the game is made (user 2026-12-22: "개발용 설정은 아직 숨기지마"; 2026-12-24: it was gone). ?fps=0 takes it off.
+const compactMeterEnabled = !!versionRoute.edition&&new URLSearchParams(location.search).get('fps')!=='0';
 const sampleTextureMemory = createTextureMemoryMeter();
 // Once a second while a long recording runs: what the scene holds, a fixed CPU
 // reference, the browser refresh rate and the monster cost of the last frame.

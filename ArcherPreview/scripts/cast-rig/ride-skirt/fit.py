@@ -4,6 +4,7 @@ from scipy.ndimage import map_coordinates as mc
 from cloth import comps
 from cage import lay,net,HB
 F=np.load('fine.npz');Q=F['Q'].astype(float);weld=F['weld'];P=F['P'].astype(float);Nr=F['N'].astype(float)/127;I=F['I'];wsk=np.zeros(len(Q));np.maximum.at(wsk,weld,F['wsk']);W=weld[I];W=W[(W[:,0]!=W[:,1])&(W[:,1]!=W[:,2])&(W[:,0]!=W[:,2])]
+full=comps(W,len(Q));disc=[np.where(full==g)[0] for g in np.unique(full[wsk>0]) if 40<(full==g).sum()<900 and Q[full==g][:,1].max()<.70][0]
 sv=np.where(wsk>0)[0];act=wsk>0;T=W[act[W].all(1)];c=comps(T,len(Q));ids,cnt=np.unique(c[np.unique(T)],return_counts=True);main=ids[cnt.argmax()];TA=W[act[W].any(1)]
 # corners inside or outside: the lining and the folded hem keep under the cloth they lie under
 def solve(tag):
@@ -13,9 +14,9 @@ def solve(tag):
         m=sv[c[sv]==g]
         if g==main or len(m)<3:continue
         y=Q[m]
-        if y[:,1].max()<.70 and len(m)>40:x[m]=np.array([0,-.10,-.02])+HB+(y-y.mean(0))*.12;away=m;continue
+        if np.isin(m,disc).all():continue
         a,b=y-y.mean(0),x[m]-x[m].mean(0);u,_,vt=np.linalg.svd(a.T@b);d=np.sign(np.linalg.det(u@vt));R=u@np.diag([1,1,d])@vt;x[m]=a@R+x[m].mean(0);
-    cap=[]
+    x[disc]=np.array([0,-.10,-.02])+HB+(Q[disc]-Q[disc].mean(0))*.12;away=disc
     import drape2_caps as dc;C_=dc.caps(D['legs'])
     def field(p):
         q=(p-HB-o)/h;best=np.full(len(p),9.);nr=np.zeros_like(p)
@@ -44,7 +45,7 @@ def normals(x):
 def turn(n0,a,b): # n0 turned as a is to b
     v=np.cross(a,b);c_=(a*b).sum(1);k=1/np.maximum(1e-3,1+c_);return n0*c_[:,None]+np.cross(v,n0)+v*((v*n0).sum(1)*k)[:,None]
 if __name__=='__main__':
-    idx=np.where(F['wsk']>0)[0];unit=1/40000;out=bytearray(struct.pack('<IIIf',0x31435243,len(P),len(idx),unit));pad=lambda b:b+bytes((-len(b))%4);out+=pad(idx.astype('<u2').tobytes());n0=normals(Q);res={}
+    idx=np.where((F['wsk']>0)|np.isin(weld,disc))[0];unit=1/40000;out=bytearray(struct.pack('<IIIf',0x31435243,len(P),len(idx),unit));pad=lambda b:b+bytes((-len(b))%4);out+=pad(idx.astype('<u2').tobytes());n0=normals(Q);res={}
     for tag in('solo','duo'):
         x,S=solve(tag);mv=x[weld[idx]]-Q[weld[idx]];n1=normals(x);nn=turn(Nr[idx],n0[weld[idx]],n1[weld[idx]]);nn/=np.maximum(1e-6,np.linalg.norm(nn,axis=1,keepdims=True))
         print(tag,'farthest move %.2f m'%np.abs(mv).max());out+=pad(np.round(mv/unit).clip(-32767,32767).astype('<i2').tobytes());out+=pad(np.round(nn*127).astype('i1').tobytes());res[tag]=(x,S)
