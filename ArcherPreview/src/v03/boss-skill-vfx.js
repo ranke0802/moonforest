@@ -1203,12 +1203,13 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
         intensity: 1.05, deep: STEEL_INK, mid: VFX_PALETTE.parryMid, core: VFX_PALETTE.coreWarm,
       });
       if (!broken) return;
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * TAU + Math.random() * 0.4, spd = 2.0 + Math.random() * 2.6;
-        wisp.x = origin.x + Math.cos(a) * 0.35; wisp.y = fy + 0.12; wisp.z = origin.z + Math.sin(a) * 0.35; wisp.vx = Math.cos(a) * spd; wisp.vz = Math.sin(a) * spd; wisp.vy = 0.5 + Math.random() * 0.9;
-        wisp.size = 0.30 + Math.random() * 0.24; wisp.dur = 0.55 + Math.random() * 0.35; wisp.floorY = fy; wisp.color = i % 2 ? VFX_PALETTE.dustPlains : VFX_PALETTE.sumiInk; spawnParticle(wisp);
+      // Clods, thrown low and wide (the soft puffs show the brush picture's net at this size).
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * TAU + Math.random() * 0.4, spd = 2.4 + Math.random() * 3.2;
+        spark.x = origin.x + Math.cos(a) * 0.3; spark.y = fy + 0.06; spark.z = origin.z + Math.sin(a) * 0.3;
+        spark.vx = Math.cos(a) * spd; spark.vz = Math.sin(a) * spd; spark.vy = 1.6 + Math.random() * 2.6;
+        spark.size = 0.018 + Math.random() * 0.024; spark.dur = 0.42 + Math.random() * 0.30; spark.color = i % 3 ? VFX_PALETTE.sumiInk : VFX_PALETTE.dustPlains; spark.floorY = fy; spawnParticle(spark);
       }
-      wisp.color = VFX_PALETTE.sumiInk;
     },
 
     // A puff of thin ink off the edge of a shadow figure (ink-shadow-look.js), called many times a second:
