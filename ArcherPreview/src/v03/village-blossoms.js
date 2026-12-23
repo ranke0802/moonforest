@@ -7,6 +7,7 @@
 import {createCherryRoad} from './cherry-trees.js';
 import {greatPlainsHeight} from '../great-plains-terrain.js';
 import {villageToPlains} from '../village-plains-boundary.js';
+import {sceneryFeatureEnabled} from './scenery-diagnostics.js';
 export const VILLAGE_BLOSSOMS=Object.freeze([
  [-4.793,76.116,0.12,2.758,1.108], [5.968,76.648,0.12,0.013,1.077], [-4.323,81.453,0.12,3.979,1.014],
  [-3.802,87.903,0.12,0.274,1.065], [4.872,103.414,0.188,2.635,1.187], [-4.982,105.682,0.478,1.352,0.927],
@@ -19,7 +20,7 @@ export const VILLAGE_BLOSSOMS=Object.freeze([
 export const BLOSSOMS_AFTER=3; // seconds of play in the village, or at once for who stands in its northern half
 const ground=(x,z)=>{const p=villageToPlains({x,z});return greatPlainsHeight(p.x,p.z);};
 export function createVillageBlossoms({world,scene,season='bloom',day,told,make=createCherryRoad}){
- let road=null,left=BLOSSOMS_AFTER,disposed=false;
+ let road=null,left=BLOSSOMS_AFTER,disposed=!sceneryFeatureEnabled(world,'vista'); // ?vista=0: none of the plains
  return {
   get road(){return road;},
   update(dt,z=0){

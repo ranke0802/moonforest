@@ -88,6 +88,9 @@ test('the gate of a visit turns its own two leaves, moves its body in the map, i
  raid=null;for(let i=0;i<60;i++)g.update(.1);assert.ok(Math.abs(a.root.rotation.y-GATE_OPEN)<1e-6&&Math.abs(b.root.rotation.y-(Math.PI-GATE_OPEN))<1e-6);assert.equal(heard.at(-1),'v04_gate_open');assert.deepEqual([made,gone],[1,1]);
  // A guard is at the rope: the gate rings nothing itself and waits for his first stroke.
  heard.length=0;g.ringer=()=>true;raid={running:true,left:3};for(let i=0;i<40;i++)g.update(.1);assert.deepEqual(heard,[]);g.rung();for(let i=0;i<40;i++)g.update(.1);assert.deepEqual(heard,['v04_gate_creak','v04_gate_slam']);
+ // E22: he fights alone outside and she comes from inside: nothing shuts and nothing rings.
+ raid=null;for(let i=0;i<60;i++)g.update(.1);heard.length=0;g.ringer=null;world.v03={story:{log:{quest:()=>({id:'E22'})}}};raid={running:true,left:3};for(let i=0;i<250;i++)g.update(.1);assert.equal(g.amount,1);assert.equal(door(n).passable,true);assert.deepEqual(heard,[]);world.v03=undefined;
+ raid=null;g.update(1);raid={running:true,left:3};for(let i=0;i<60;i++)g.update(.1);assert.equal(g.amount,0);
  // A told picture: open at once and without a sound.
  heard.length=0;told=true;raid=null;for(let i=0;i<20;i++)g.update(.1);assert.equal(g.amount,1);assert.deepEqual(heard,[]);told=false;
  raid={running:true,left:3};for(let i=0;i<60;i++)g.update(.1);g.dispose();assert.equal(door(n).passable,true);assert.equal(made,gone);

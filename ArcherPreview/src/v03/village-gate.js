@@ -12,6 +12,8 @@ export const GATE_OPEN=1.4; // radians: the leaves lie along the passage, 3.7 m 
 // Seconds. close: until the leaves meet (as long as the creak lasts); reopen: after a fight, begun lead after the bar is heard; quick: for
 // the player. calm: from the end of a fight until they open. bell: how long they wait for its first stroke. glance: how much longer for the player's look.
 export const GATE_TIMES=Object.freeze({close:2,reopen:2.65,lead:.35,quick:.95,calm:1.2,bell:6,glance:2.5,settle:.62});
+// Fights in which the doors stay as they are: E22, he holds the gate alone outside and she comes to him from inside.
+export const STAYS_OPEN=Object.freeze(['E22']);
 const LINGER=1.1,LATEST=16,PRESSED=4,PATIENCE=40,HELD=7;
 const smooth=t=>t*t*(3-2*t);
 
@@ -28,7 +30,7 @@ export function createGateWatch(){
   // Passable from the first third of the swing on, and until the doors are all but shut.
   get passable(){return target===1?amount>.3:amount>.1;},
   // rung: the bell has been heard. seen: the player has the gate before him.
-  step(dt,{fighting=false,x=NaN,z=NaN,waiting=false,pressed=false,crowded=false,mate=false,rung=true,seen=true}={}){
+  step(dt,{fighting=false,x=NaN,z=NaN,waiting=false,pressed=false,crowded=false,mate=false,rung=true,seen=true,stay=false}={}){
    event='';if(fighting!==raid){raid=fighting;since=0;shutOnce=false;glance=0;}
    since+=dt;linger=Math.max(0,linger-dt);
    const dx=x-GATE.x,dz=z-GATE.z,vz=dt>0&&lastZ===lastZ?(z-lastZ)/dt:0,vx=dt>0&&lastX===lastX?(x-lastX)/dt:0;lastX=x;lastZ=z;
@@ -36,12 +38,12 @@ export function createGateWatch(){
    const outside=dz>1.9,within=Math.abs(dx)<GATE.half+.6&&Math.abs(dz)<2.2,near=Math.hypot(dx,dz)<4+Math.min(4,Math.abs(vz)*.4);
    if((raid||target===0||amount<1)&&(within||near&&Math.abs(dx+vx*.4)<GATE.half+.9&&vz*Math.sign(-dz)>.5&&Math.abs(vz)<30))linger=LINGER;
    let open=1;
-   if(raid){
+   if(raid&&!stay){
     // waiting: somebody of the village is still on his way out to the line.
     const patient=waiting&&since<PATIENCE;
     if(!shutOnce&&!patient&&(pressed||since>LATEST||outside&&(rung||since>GATE_TIMES.bell))){if(!seen&&!pressed&&(glance+=dt)<GATE_TIMES.glance)open=1;else shutOnce=true;}
     open=!shutOnce||patient||linger>0||mate?1:0;
-   }else if(target===0&&linger<=0&&since<GATE_TIMES.calm)open=0;
+   }else if(!raid&&target===0&&linger<=0&&since<GATE_TIMES.calm)open=0;
    if(open!==target){turn(open,open===1&&(linger>0||mate||raid));event=open?quick?'let':'open':'close';}
    else if(open===1&&!quick&&amount<1&&linger>0){turn(1,true);event='let';}
    if(target!==amount){
@@ -59,7 +61,7 @@ export function createGateWatch(){
 // sound(cue,{position,volume,rate}). told(): a told scene has the screen: no sound of the gate goes into it, and the doors are where they
 // have to be without a swing.
 export function createVillageGate(world,{getPlayer,battle,raid=()=>null,sound=()=>{},told=()=>false,makeDust=createGateDust}){
- const watch=createGateWatch(),leaves=[],input={fighting:false,x:NaN,z:NaN,waiting:false,pressed:false,crowded:false,mate:false,rung:true,seen:true};
+ const watch=createGateWatch(),leaves=[],input={fighting:false,x:NaN,z:NaN,waiting:false,pressed:false,crowded:false,mate:false,rung:true,seen:true,stay:false};
  let door=null,shown=1,ready=false,look=0,moving=false,dust=null,raiding=false,quietly=0,times=0;
  const map=world.mapId,at={x:GATE.x,y:0,z:GATE.z},bell={x:BELL_TOWER.x,y:0,z:BELL_TOWER.z},play=(cue,options)=>{if(!told())sound(cue,options);};
  // Everybody whom the leaves would sweep: they turn inwards.
@@ -106,8 +108,8 @@ export function createVillageGate(world,{getPlayer,battle,raid=()=>null,sound=()
     if(input.fighting&&foes)for(const foe of foes){const p=foe?.actor?.position;if(p&&foe.brain?.hp>0&&(p.x-GATE.x)**2+(p.z-GATE.z)**2<PRESSED*PRESSED)input.pressed=true;}
    }
    if(input.fighting!==raiding){
-    raiding=input.fighting;quietly=0;times=0;input.rung=!raiding;
-    if(raiding&&!dust&&typeof world.scene?.getUniqueId==='function')try{dust=makeDust(world.scene,{x:GATE.x,y:world.terrain?.heightAt?.(GATE.x,GATE.z)??0,z:GATE.z,half:GATE.half});}catch(error){console.warn('[MoonForest 0.4] gate dust',error);}
+    raiding=input.fighting;quietly=0;times=0;input.stay=raiding&&STAYS_OPEN.includes(world.v03?.story?.log?.quest?.()?.id);input.rung=!raiding||input.stay;
+    if(raiding&&!input.stay&&!dust&&typeof world.scene?.getUniqueId==='function')try{dust=makeDust(world.scene,{x:GATE.x,y:world.terrain?.heightAt?.(GATE.x,GATE.z)??0,z:GATE.z,half:GATE.half});}catch(error){console.warn('[MoonForest 0.4] gate dust',error);}
    }
    // Nobody of the village runs to the bell: it is rung all the same.
    if(raiding&&!input.rung&&!told()&&this.ringer?.()!==true&&(quietly+=dt)>.9){input.rung=true;play('v03_alarm_bell',{position:bell,volume:.8});}
