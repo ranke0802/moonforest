@@ -34,7 +34,7 @@ html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue-box::before,html:is([dat
 html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue-text{min-height:0;text-align:center;font-size:clamp(17px,2.7vmin,23px);text-shadow:0 2px 6px #000,0 0 14px #000}
 html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue-head{justify-content:center}
 html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue-hint{display:none}
-html[data-v04-stage] #stream-loading{display:none!important}
+html:is([data-v04-stage],[data-v03-talk]) #stream-loading{display:none!important}
 html[data-v04-stage] .v04-chat{bottom:clamp(20px,calc(6vh / var(--v03-ui,1)),60px)}
 @media (prefers-reduced-motion:reduce){.v04-fade{transition:none}.v04-beat{animation:none}}
 `;
