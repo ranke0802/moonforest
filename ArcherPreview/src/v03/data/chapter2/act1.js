@@ -17,7 +17,7 @@ export const ACT1=Object.freeze({
   ["엘레나","spring-wagon","…다음 봄에는 보실 수 있게, 제가 열심히 해 볼게요.","…Then I’ll work hard, so that next spring they can.","…来年の春には見られるように、私、頑張ってみます。","……那我会努力，让他们明年春天能看到。","…Vậy tôi sẽ cố gắng, để mùa xuân tới họ được thấy."],
   {cam:"driver2"},
   ["마부",0,"허허. 난 또 교회에서 억지로 보낸 줄 알았더니.","Ha. And here I thought the church had forced you to go.","はは。てっきり教会に無理やり送られたのかと。","呵呵，我还当你是被教会硬派来的呢。","Ha ha. Tôi cứ tưởng giáo hội ép cô đi."],
-  {cam:"bed2",e:{look:"driver"}},
+  {cam:"bed3",e:{look:"driver"}},
   ["엘레나",1,"제가 손 들었어요. 세 번이나요. 아무도 안 뽑아 주셔서.","I raised my hand. Three times. No one would pick me.","自分で手を挙げたんです。三回も。誰も選んでくれなくて。","是我自己举的手。举了三次呢，谁都不肯选我。","Tôi tự giơ tay đấy. Ba lần liền. Vì chẳng ai chịu chọn tôi."],
   {cam:"limp",halt:1,e:{look:"out"}},
   ["마부",0,"어이쿠, 워워. 이 녀석이 아까부터 왼쪽 앞다리를 저는구먼.","Whoa, whoa there. This one’s been favouring his left foreleg.","おっと、どうどう。こいつ、さっきから左の前脚を引きずってやがる。","哎哟，吁——这家伙从刚才起左前腿就一瘸一拐的。","Ối, họ, họ. Con này nãy giờ cứ khập khiễng chân trước bên trái."],
