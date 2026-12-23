@@ -147,6 +147,7 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/actor-source-cache.test.js',
   'ArcherPreview/tests/authored-monster-runtime.test.js',
   'ArcherPreview/tests/edition-deployment.test.js',
+  'ArcherPreview/tests/stage-beside.test.js',
   'ArcherPreview/tests/edition-png-pruning.test.js',
   'ArcherPreview/tests/texture-replacements.test.js',
   'ArcherPreview/tests/v03-player-texture.test.js',
