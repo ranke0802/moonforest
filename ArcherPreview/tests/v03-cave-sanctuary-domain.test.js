@@ -406,7 +406,7 @@ test('0.3 cave & 2P domain preview routes parse safely, auto-play 1P->2P turn + 
     assert.equal(ctrl.cutActive, false, 'control returns automatically when Domain Expansion completes');
     assert.equal(ctrl.inspect().expanded, true);
     assert.equal(world.elenaDomainActive, true, '2P preview auto-expands Mirror of Sorrow domain');
-    assert.ok(sounds.some(s => s.key === 'boss_appear') && sounds.some(s => s.key === 'portal_arrive'), 'approved open-license SFX cues fire during turn & domain open');
+    assert.ok(sounds.some(s => s.key === 'v04_turn_choir') && sounds.some(s => s.key === 'portal_arrive'), 'the approved cues fire during turn & domain open');
     // Defeat -> 3.0s auto finish (1.4s glass crack -> shatter peak cave restoration -> 1.6s cave orbit)
     witch.brain.hp = 0;
     ctrl.update(0.05);

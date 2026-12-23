@@ -2,7 +2,7 @@
 // Uses approved open-license audio.json cues as temporary placeholders until
 // custom ElevenLabs assets are reviewed via HTML comparison and swapped in 1:1.
 export const ELENA_2P_SFX = Object.freeze({
-  // The turn (elena-turn-cut.js): its own sounds (sfx-extra.js v04_turn_*), approved by the user 2026-12-24. The heart is the one
+  // The turn (elena-turn-cut.js): its own sounds (sfx-extra.js v04 turn), approved by the user 2026-12-24. The heart is the one
   // chapter 2 has. The choir is played a fourth lower, in the key of the piece that rises with it (Lament of the Fallen Saint,
   // on E), and steady: the small random detuning of the other effects would make it beat against the music.
   turnHeart: Object.freeze([
