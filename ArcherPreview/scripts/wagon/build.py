@@ -240,7 +240,7 @@ def sack(k, at, r, h, lean=(0, 0), squeeze=1., yaw=0., tint=(1, 1, 1), tie=True)
         x, z = d[0] * bump, d[2] * bump * squeeze; o = np.array([x * cy + z * sy, d[1] * (1 + .03 * np.sin(an + seedp[3])), -x * sy + z * cy]); return c + o + np.array([lean[0], 0, lean[1]]) * t * t
     pr = [(0, 0, a['burlap'], .1, .8, .7), (0, r * .80, W, 1, .90, .78), (h * .10, r * .99, W, .90, .66, .92), (h * .34, r * 1.04, W, .66, .44), (h * .58, r * .93, W, .44, .24, 1.03), (h * .76, r * .62, W, .24, .13, 1.04)]
     pr += [(h * .85, r * .25, a['rope'], .1, .9, .95), (h * .89, r * .25, W, .10, .02, .9), (h, r * .36, a['burlap'], .5, .1, .7), (h * .955, 0, a['burlap'], 0, 0)] if tie else [(h * .84, r * .20, a['burlap'], .4, 0), (h * .85, 0, a['burlap'], 0, 0)]
-    k.lathe(c, [0, 1, 0], [1, 0, 0], pr, 8, tint=np.array(tint) * k.shade(.03), squash=slump)
+    k.lathe(c, [0, 1, 0], [1, 0, 0], pr, 9, tint=np.array(tint) * k.shade(.03), squash=slump)
 
 def goods(k):
     """What he carries: kept clear of the place where the warrior sleeps (her back at z -1.25, her feet at 0) and of the camera before her."""
