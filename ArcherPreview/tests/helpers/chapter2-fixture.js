@@ -52,7 +52,7 @@ export function createBodies(scene,{load=async()=>{}}={}){
  }
  return {made,makeBody};
 }
-const magicStub=()=>({reset(){},dispose(){},ring:()=>({}),burst:()=>({}),cast:()=>({}),gather:()=>({x:0,y:0,z:0}),release(){},update(){},inspect:()=>null});
+const magicStub=()=>({reset(){},tap(){},charge(){},drop(){},dispose(){},ring:()=>({}),burst:()=>({}),cast:()=>({}),gather:()=>({x:0,y:0,z:0}),release(){},update(){},inspect:()=>null});
 
 // ----- the foes of the raids (as tests/v03-playthrough.test.js has them) -----
 function createFoes(battle){

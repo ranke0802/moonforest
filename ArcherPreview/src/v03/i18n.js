@@ -74,7 +74,11 @@ export function tr(text){
  if(patterns)for(let i=0;i<patterns.length;i++){const row=patterns[i],pattern=row[0];if(pattern.test(text))return text.replace(pattern,row[1]);}
  return text;
 }
-export const speaker=name=>pack.story?.speakers?.[name]??name;
+// Somebody who is called otherwise in this part of the story: the chapter's word (data/chapter2.js CALLED), another key of the
+// same table, or null. Portraits, voices and data keep the speaker's own key.
+let called=null;
+export const setCalled=fn=>{called=typeof fn==='function'?fn:null;};
+export const speaker=name=>{const names=pack.story?.speakers,other=called?.(name);return other&&names?.[other]||(names?.[name]??name);};
 
 // Plain deep copy of chapter data so translations can be laid over it in
 // place (the quest log keeps references to the same objects).

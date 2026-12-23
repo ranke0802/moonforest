@@ -12,7 +12,8 @@ import {createRewardCelebration} from './reward-celebration.js';
 import {playRewardCue} from './reward-cues.js';
 import {createGallery} from './gallery.js';
 import {createOpening} from './opening.js';
-import {createAttractPilot} from './attract-pilot.js';
+import {createAttractPilot,createSwordPilot} from './attract-pilot.js';
+import {SLOT_COUNT} from './save-slots.js';
 import {createTitleAttractController} from './boot-attract.js';
 import {createStory} from './story.js';
 import {createConfirmDialog} from './confirm-dialog.js';
@@ -135,6 +136,7 @@ export function setupV03(api){
   }
  }
  const pilot=createAttractPilot({random:api.random});
+ const swordPilot=createSwordPilot({random:api.random});
  // The pilot's per-frame input, rewritten each title frame; the positions are let go after the call.
  const pilotInput={player:null,target:null,targetRadius:1,targetAttacking:false,targetRam:false,cameraAlpha:0,captured:false,busy:false,actions:null};
  const appleTouch=isIos(view);
@@ -617,7 +619,7 @@ export function setupV03(api){
  // other screen, on failure and on dispose.
  let releaseTitleCover=(()=>{try{return new URLSearchParams(view?.location?.search??'').get('loadfast')==='0';}catch{return false;}})()?null:coverPreparation();
  const uncoverTitle=()=>{releaseTitleCover?.();releaseTitleCover=null;api.titleProbe?.('drop');};
- const screen=value=>{state.screen=value;if(value!=='boot'&&value!=='title')uncoverTitle();if(value==='play')prologueVoice.release();trail.mark(value);if(value==='title'){loadTrace.mark('title:screen');funnel.mark('title_seen');void checkTitleUpdate(false);}else if(value!=='boot')loadTrace.abandon();if(value==='play')funnel.mark('play_start');html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
+ const screen=value=>{const before=state.screen==='title'||state.screen==='boot';state.screen=value;if(before!==(value==='title'||value==='boot'))api.dressAgain?.();if(value!=='boot'&&value!=='title')uncoverTitle();if(value==='play')prologueVoice.release();trail.mark(value);if(value==='title'){loadTrace.mark('title:screen');funnel.mark('title_seen');void checkTitleUpdate(false);}else if(value!=='boot')loadTrace.abandon();if(value==='play')funnel.mark('play_start');html.dataset.v03Screen=value;if(value!=='title')delete html.dataset.v03Veil;try{api.setScore?.(scoreOf(value));api.setSfxMuted?.(value==='boot'||value==='title'||value==='resume');}catch{}};
  const questTitle=id=>content.QUESTS?.find(quest=>quest.id===(LEGACY_TITLE_IDS[id]??id))?.title;
  // Records written before keys were saved carry Korean text only: map it back.
  const describe=meta=>{
@@ -661,11 +663,14 @@ export function setupV03(api){
  function copyFrameState(from){const s=frameState;s.ready=from.ready;s.failed=from.failed;s.character=from.character;s.mapId=from.mapId;s.pending=from.pending;return s;}
 
  // ----- attract battle (title background, boot-attract.js, R5) -----
- const {ensureSavedCamera,orbitTitleCamera,stopAttract,startAttract,driveAttract}=createTitleAttractController({
+ const {ensureSavedCamera,orbitTitleCamera,stopAttract,startAttract,driveAttract,focus:titleFocus}=createTitleAttractController({
   api,battle,input,actions,pilot,pilotInput,state,
   titleFoe:TITLE_FOE,titleFoeFadeSeconds:TITLE_FOE_FADE_SECONDS,
   titleCamera:TITLE_CAMERA,titleLookAhead:TITLE_LOOK_AHEAD,
+  swordPilot,lines:attackLines,party,wait,pair:()=>chapterOneTold(),
  });
+ // Whether any record here has told chapter 1: the same mark that opens chapter 2 in the chapter list.
+ function chapterOneTold(){for(let slot=1;slot<=SLOT_COUNT;slot++){const journey=save.inspectSlot?.(slot)??(slot===save.slot?save.journey:null);if(journey&&chaptersFor(journey).done.has(1))return true;}return false;}
 
  // ----- starting a game -----
  // While a record is being continued on another map (state.arriving) the page still stands on
@@ -1466,7 +1471,9 @@ export function setupV03(api){
   get aimReach(){return state.screen==='play'?combatTarget.reach:0;},
   get chainFoe(){return state.screen==='play'?combatTarget.chainFoe:null;},
   story,
-  get pilotMovement(){return state.attract?pilot.movement:null;},
+  get pilotMovement(){return state.attract?(api.world?.v03Longsword?swordPilot:pilot).movement:null;},
+  // The page stands at the title, before play: the longsword in both hands, no shield (main.js, town-services.js).
+  get titleFight(){return !duel&&!cavePreview&&(state.screen==='title'||state.screen==='boot');},
   // Tutorial gate for main.js actions; everything is allowed outside play and in duel mode.
   allows(kind){
    return !!duel||!!cavePreview||state.screen!=='play'||story.allows(kind);
@@ -1476,7 +1483,7 @@ export function setupV03(api){
   onBossPostureBreak:handleBossPostureBreak,
   get previewCutActive(){return state.screen==='play'&&cavePreview?.cutActive===true;},
   get cameraFocus(){return state.screen==='play'?(cavePreview?.cameraFocus??story.cameraFocus):null;},
-  get cameraFocusOffset(){return state.screen==='play'&&!story.sceneActive&&!story.cutActive&&!cavePreview?.cutActive?combatFeel.focusOffset:null;},
+  get cameraFocusOffset(){if(state.screen==='title')return state.attract&&titleFocus.weight>0?titleFocus:null;return state.screen==='play'&&!story.sceneActive&&!story.cutActive&&!cavePreview?.cutActive?combatFeel.focusOffset:null;},
   cancelCameraFocusOffset(){combatFeel.cancelFocus();},
   get holdsPlayer(){return state.screen==='play'&&story.holdsPlayer===true;},
   beforeRender(){
@@ -1557,7 +1564,7 @@ export function setupV03(api){
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.4] sounds unavailable',error);}}
    if(state.screen==='title'){
-    if(s.ready&&!state.sceneShown){state.sceneShown=true;state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');funnel.mark('map_ready');}
+    if(s.ready&&!state.sceneShown){state.sceneShown=true;api.dressAgain?.();state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');funnel.mark('map_ready');}
     if(state.sceneShown&&!state.revealed){
      state.prepareTime+=dt;
      const wallElapsed=state.worldReadyAt>0?(performance.now()-state.worldReadyAt)/1000:state.prepareTime;

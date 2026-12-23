@@ -111,15 +111,15 @@ export const ACT2=Object.freeze({
   ["촌장",0,"…두 분 말투가 언제 그렇게 닮으셨습니까.","…When did you two start sounding so alike?","…お二人の話し方、いつの間にそんなに似たのですか。","……二位说话的口气，什么时候变得这么像了？","…Hai người nói chuyện giống nhau từ bao giờ thế ạ?"],
  ],
  'c2-captain':[
+  // What Halian must not hear (user 2026-12-24): nobody is named captain here. The chief means to, and says so to Joachim alone.
   {set:"council",cam:"wide",e:{look:"c"},j:{look:"c"}},
   ["촌장",0,"한 사람도 잃지 않았네. 한 사람도!","Not one life lost. Not one!","ひとりも失わなんだ。ひとりもだ！","一个人都没少。一个都没有！","Không mất một ai. Không một ai!"],
-  ["촌장",0,"요아힘. 오늘부터 목책 지휘를 자네에게 맡기겠네.","Joachim. From today, the palisade is under your command.","ヨアヒム。今日から柵の指揮をお前に任せる。","约阿希姆，从今天起，木栅由你指挥。","Joachim. Từ hôm nay, ta giao hàng rào cho cháu chỉ huy."],
-  {cam:"j",j:{look:"h"}},
-  ["요아힘",0,"할리안이 맡아 온 자리입니다. 저는…","That post is Halian’s. I…","ハリアンが務めてきた役目です。俺は…","那一直是哈利安的位置。我……","Đó là vị trí của Halian. Tôi…"],
-  ["촌장",0,"사람들이 자네를 보고 버텼어. 할리안, 너도 봤을 게다.","People held because they could see you. Halian, you saw it too.","皆、お前を見て踏みとどまった。ハリアン、お前も見ただろう。","大家是看着你才撑住的。哈利安，你也看见了吧。","Mọi người nhìn cháu mà trụ được. Halian, con cũng thấy đấy."],
+  {cam:"aside",c:{at:[.12,.10,115],look:"j"},j:{at:[.86,-.22,-65],look:"c"},h:{at:[2.05,1.75,-140],look:"j"}},
+  ["촌장",0,"요아힘, 잠깐 이리 오게. …가을 보름날, 마을 사람들 앞에서 수비대장 자리를 자네에게 맡길 생각이네.","Joachim, over here a moment. …At the autumn full moon, before the whole village, I mean to make you captain of the guard.","ヨアヒム、ちょっとこっちへ。…秋の満月の日、村の皆の前で、守備隊長の役目をお前に任せるつもりだ。","约阿希姆，过来一下。……秋天月圆那天，我打算当着全村人的面，把守备队长的位子交给你。","Joachim, lại đây một chút. …Đến rằm mùa thu, trước mặt cả làng, ta định giao chức đội trưởng cho cháu."],
+  ["요아힘",0,"할리안이 맡아 온 자리입니다.","That post is Halian’s.","ハリアンが務めてきた役目です。","那一直是哈利安的位子。","Đó là vị trí của Halian ạ."],
+  ["촌장",0,"사람들은 벌써 자네를 보고 버티고 있어. 할리안에게는 그날 내가 말하지. 그때까지는 자네만 알고 있게.","They hold because they can see you. I’ll tell Halian myself, that day. Until then, keep it to yourself.","皆はもう、お前を見て踏みとどまっておる。ハリアンにはその日、わしから話す。それまではお前の胸にしまっておけ。","大家早就是看着你才撑住的。哈利安那边，到那天我来说。在那之前，你一个人知道就好。","Mọi người giờ nhìn cháu mà trụ được. Hôm đó ta sẽ tự nói với Halian. Từ giờ đến lúc ấy, chỉ mình cháu biết thôi."],
   {cam:"h"},
-  ["할리안",0,"…네, 아버지.","…Yes, Father.","…はい、父さん。","……是，父亲。","…Vâng, thưa cha."],
-  ["엘레나",1,"(모두가 박수를 쳤다. 할리안도 쳤다. 검에 감긴 붉은 끈이 반쯤 풀려 있었다.)","(Everyone clapped. Halian clapped too. The red cord on his sword had come half undone.)","（みんなが拍手した。ハリアンもした。剣の赤い紐が、半分ほどけていた。）","（大家都在鼓掌。哈利安也在鼓掌。剑上的红绳松开了一半。）","(Mọi người vỗ tay. Halian cũng vỗ. Sợi dây đỏ trên kiếm anh ta đã tuột mất một nửa.)"],
+  ["엘레나",1,"(할리안이 박수를 멈추고 이쪽을 보고 있었다. 들리지 않을 거리였다. 그렇게 믿었다.)","(Halian had stopped clapping and was looking our way. Too far to hear. So I believed.)","（ハリアンが拍手をやめて、こちらを見ていた。聞こえない距離だった。そう信じた。）","（哈利安停下鼓掌，正看着这边。隔得那么远，听不见的。我是这么相信的。）","(Halian đã ngừng vỗ tay, nhìn về phía này. Xa thế thì không nghe được. Tôi đã tin như vậy.)"],
  ],
  'c2-your-back':[
   {set:"backs",cam:"wide"},
@@ -131,6 +131,7 @@ export const ACT2=Object.freeze({
   {j:{leave:1}},
   ["할리안",0,"…","…","…","……","…"],
   ["할리안",0,"(욕을 했어야지. 그 말만은 하지 말았어야지.)","(You should have cursed me. Anything but that.)","（罵ってくれればよかった。あの言葉だけは、言わないでほしかった。）","（你该骂我的。唯独那句话，你不该说。）","(Mày phải chửi tao chứ. Riêng câu đó thì đừng nói.)"],
+  ["할리안",0,"(보름이면 이 자리는 네 것이 된다. …그런데 그 말은 끝까지 안 하는구나.)","(Come the full moon, this place is yours. …And still you won’t say it.)","（満月になれば、この場所はお前のものになる。…なのに、最後まで言わないんだな。）","（到了月圆那天，这个位子就是你的了。……可你到最后也没提。）","(Đến rằm, chỗ này sẽ là của mày. …Vậy mà mày nhất định không nói ra.)"],
  ],
  'c2-soup':[
   ["할머니",0,"성녀님, 또 빈속이시지요. 앉아요, 앉아.","Saint, you haven’t eaten again, have you. Sit, sit.","聖女様、また何も召し上がってないんでしょう。お座りなさいな。","圣女大人，您又空着肚子吧。快坐，快坐。","Thánh nữ lại để bụng đói rồi chứ gì. Ngồi xuống, ngồi xuống."],

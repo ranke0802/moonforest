@@ -473,7 +473,7 @@ test('first run: logo → title → attract battle → new game without reload �
  assert.equal(h.shell.pilotMovement!==null,true);
  // The showcase cannot end: player topped up, foe floored, camera orbits.
  const alpha=h.camera.alpha;for(let i=0;i<120;i++)h.shell.update(.016);
- assert.equal(h.battle.combat.hp,500);assert.equal(h.battle.encounters[0].brain.hp,900*TITLE_FOE.hpFloor);assert.ok(h.camera.alpha>alpha);assert.ok(h.camera.radius<17);
+ assert.equal(h.battle.combat.hp,500);assert.equal(h.battle.encounters[0].brain.hp,900*TITLE_FOE.hpFloor);assert.notEqual(h.camera.alpha,alpha);assert.ok(h.camera.radius<17);
  assert.equal(h.save.meta().used,false,'title writes nothing');
  await newGame(h);await settle(40);
  assert.equal(h.shell.screen,'play');assert.equal(h.shell.blocksProgress,false);assert.equal(h.shell.blocksGame,false);assert.equal(h.shell.pilotMovement,null);
@@ -859,7 +859,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  assert.ok(h.shell.inspect().story.tips.includes('guide'),'the guide light appears after the fight, and its card with it');
  const potionKey=[];h.window.addEventListener('keydown',()=>potionKey.push('game'));
  key('KeyE');await settle();assert.deepEqual(potionKey,[],'E near an NPC talks and never reaches the potion key');assert.equal(h.shell.blocksGame,false,'the world keeps moving while talking');assert.equal(h.log.at(-1),'suspend:true','input is held instead');
- const portrait=hud('.v03-dialogue-portrait');assert.equal(portrait.hidden,false);assert.match(portrait.src,/portraits\/coachman\.webp$/);assert.equal(hud('.v03-dialogue-who').textContent,'마부 · 군타');assert.ok(h.log.filter(x=>x==='suspend:true').length>=2);
+ const portrait=hud('.v03-dialogue-portrait');assert.equal(portrait.hidden,true,'the camera is on him (talk-shots.js): no painting beside the words');assert.equal(hud('.v03-dialogue-who').textContent,'마부 · 군타');assert.ok(h.log.filter(x=>x==='suspend:true').length>=2);
  // E advances every line and closes the last one without reopening the talk.
  // Three lines; then the driver goes to the wagon and the warrior pushes it
  // up with him (E three times at the roof side); his thanks follow.
@@ -1102,7 +1102,7 @@ test('title keeps world population, extra sounds, score prefetch and camera orbi
  assert.ok(h.log.some(row=>row.startsWith('prefetch:')),'opening score prefetches after reveal');
  assert.equal(soundsAdded,1,'extra 0.3 sounds load once revealed');
  const alphaAfter=h.camera.alpha;for(let i=0;i<30;i++)h.shell.update(.016);
- assert.ok(h.camera.alpha>alphaAfter,'camera orbits once revealed');
+ assert.notEqual(h.camera.alpha,alphaAfter,'camera orbits once revealed (either way: it keeps the beast from before her, boot-attract.js)');
 });
 
 test('completed tutorial never replays on reload; mid-tutorial reload restarts at post-ambush move step with feeding wolf',async t=>{

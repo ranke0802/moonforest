@@ -26,14 +26,15 @@ html:has(#app[data-hud-input=touch]) .v04-beat kbd{display:none}
 html:has(#app[data-hud-input=touch]) .v04-beat{padding:14px 28px}
 .v04-numb{position:fixed;inset:0;z-index:24;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 48%,#0000 22%,#120a1ab0 62%,#07040bf5 100%)}
 @keyframes v04-beat-in{from{opacity:0}to{opacity:1}}
-html[data-v04-stage] .v03-dialogue-portrait:not(.is-journal){display:none!important}
-html[data-v04-stage] .v03-dialogue{background:linear-gradient(0deg,#050408d9 0%,#05040899 15%,#0000 38%)}
-html[data-v04-stage] .v03-dialogue-box{min-height:0;background:none;border-color:transparent;box-shadow:none;max-width:min(880px,92vw);padding-bottom:4px}
-html[data-v04-stage] .v03-dialogue-box::before,html[data-v04-stage] .v03-dialogue-box::after{display:none}
-html[data-v04-stage] .v03-dialogue-text{min-height:0;text-align:center;font-size:clamp(17px,2.7vmin,23px);text-shadow:0 2px 6px #000,0 0 14px #000}
-html[data-v04-stage] .v03-dialogue-head{justify-content:center}
-html[data-v04-stage] .v03-dialogue-hint{display:none}
-html[data-v04-stage] #stream-loading{display:none!important}
+/* The words as a caption: in a told scene, and since 2026-12-24 in every talk (talk-shots.js holds the camera there). */
+html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue-portrait:not(.is-journal){display:none!important}
+html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue{background:linear-gradient(0deg,#050408d9 0%,#05040899 15%,#0000 38%)}
+html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue-box{min-height:0;background:none;border-color:transparent;box-shadow:none;max-width:min(880px,92vw);padding-bottom:4px}
+html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue-box::before,html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue-box::after{display:none}
+html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue-text{min-height:0;text-align:center;font-size:clamp(17px,2.7vmin,23px);text-shadow:0 2px 6px #000,0 0 14px #000}
+html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue-head{justify-content:center}
+html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue-hint{display:none}
+html:is([data-v04-stage],[data-v03-talk]) #stream-loading{display:none!important}
 html[data-v04-stage] .v04-chat{bottom:clamp(20px,calc(6vh / var(--v03-ui,1)),60px)}
 @media (prefers-reduced-motion:reduce){.v04-fade{transition:none}.v04-beat{animation:none}}
 `;

@@ -23,10 +23,13 @@ const LANE=Object.freeze({side:1.05,back:.4,least:-.3,most:.55});
 const LEAN=Object.freeze({radius:9.6,beta:1.12,rate:1.6,back:2.4});
 const SHOT=Object.freeze({
  on:{beta:1.44,back:1.55,sides:[.34,-.34,.55,-.55,.18],y:.62,shift:.34},
- hero:{beta:1.47,radius:2.05,sides:[.30,-.30,.62,-.62,.95,-.95,0],y:.70,shift:.24},
+ /* Her face is near here: from before it, never at a slant (user 2026-12-24). */
+ hero:{beta:1.47,radius:2.05,sides:[.30,-.30,.16,-.16,.35,-.35,0],y:.70,shift:.24},
  two:{beta:1.45,radius:3.5,sides:[1.5708,-1.5708,1.25,-1.25,1.9,-1.9],y:.58,shift:.36},
  wide:{beta:1.25,radius:5.4,sides:[.42,-.42,.75,-.75,0],y:.50,shift:.5},
 });
+// Since the painting of the speaker is gone from beside the words (2026-12-24) the people stand near the middle again.
+const LOOSE=.4;
 const NEARER=[1,.8,1.25],CLEAR=.55,PASS=.40,ASIDE=.6,PUSH=.055,PUSH_SECONDS=7;
 // How near (x,z) comes to the line from a to b.
 const beside=(x,z,ax,az,bx,bz)=>{const vx=bx-ax,vz=bz-az,k=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/(vx*vx+vz*vz||1)));return Math.hypot(ax+vx*k-x,az+vz*k-z);};
@@ -123,7 +126,7 @@ export function createGather({api,cast,log}){
   // The talk's line `index` is up (dialogue.js onLine): its shot. A line without one keeps the picture.
   line(index){
    const shot=view.shots?.[index],hero=api.getPlayer?.()?.position,camera=api.world?.camera;if(!shot||!hero||!camera||index===view.line)return;
-   const S=shot.wide?SHOT.wide:shot.two?SHOT.two:shot.on==='hero'?SHOT.hero:SHOT.on,who=spots.find(spot=>spot.id===(shot.two??(shot.on==='hero'?shot.from:shot.on)))??spots[0];
+   const S=shot.wide?SHOT.wide:shot.two?SHOT.two:shot.on==='hero'?SHOT.hero:SHOT.on,SHIFT=S.shift*LOOSE,who=spots.find(spot=>spot.id===(shot.two??(shot.on==='hero'?shot.from:shot.on)))??spots[0];
    let mx=0,mz=0;for(const spot of spots){mx+=spot.x/spots.length;mz+=spot.z/spots.length;}
    const face=S===SHOT.hero,two=S===SHOT.two,wide=S===SHOT.wide,d=Math.hypot(who.x-hero.x,who.z-hero.z)||1;
    // What is looked at, and the side the eye is on when nothing is in the way.
@@ -131,7 +134,7 @@ export function createGather({api,cast,log}){
    const from=face?Math.atan2(who.z-hero.z,who.x-hero.x):wide?Math.atan2(hero.z-mz,hero.x-mx):Math.atan2(hero.z-who.z,hero.x-who.x),wanted=(S.radius??d+S.back)*(shot.near??1);
    let best=null,radius=wanted,least=-Infinity;const nav=api.world?.navigation;
    for(let j=0;j<NEARER.length;j++)for(let i=0;i<S.sides.length;i++){
-    const alpha=from+(shot.side??1)*S.sides[i],off=wanted*NEARER[j]*Math.sin(S.beta),ex=tx+Math.cos(alpha)*off-Math.sin(alpha)*S.shift,ez=tz+Math.sin(alpha)*off+Math.cos(alpha)*S.shift;let score=-i*.05-j*.12;
+    const alpha=from+(shot.side??1)*S.sides[i],off=wanted*NEARER[j]*Math.sin(S.beta),ex=tx+Math.cos(alpha)*off-Math.sin(alpha)*SHIFT,ez=tz+Math.sin(alpha)*off+Math.cos(alpha)*SHIFT;let score=-i*.05-j*.12;
     for(const spot of spots){score+=Math.min(0,Math.hypot(ex-spot.x,ez-spot.z)-CLEAR)*4;if(!wide&&spot!==who||face)score+=Math.min(0,beside(spot.x,spot.z,ex,ez,tx,tz)-PASS)*4;}
     // From the side he who came along is not straight behind the one she talks with (filmed 2026-12-23: one outline with two heads).
     if(two){const f=1.6/(Math.hypot(who.x-ex,who.z-ez)||1);for(const spot of spots)if(spot!==who&&spot.beside)score+=Math.min(0,beside(spot.x,spot.z,who.x,who.z,who.x+(who.x-ex)*f,who.z+(who.z-ez)*f)-ASIDE)*3;}
@@ -141,7 +144,7 @@ export function createGather({api,cast,log}){
    }
    const height=face||wide?1.62:two?1.62:who.height;
    // Screen left is (-sin alpha, cos alpha): the point looked at moves there, the people to the right of the portrait.
-   focus.x=tx-Math.sin(best)*S.shift;focus.z=tz+Math.cos(best)*S.shift;focus.y=ground(tx,tz)+height*S.y;focus.snap=true;
+   focus.x=tx-Math.sin(best)*SHIFT;focus.z=tz+Math.cos(best)*SHIFT;focus.y=ground(tx,tz)+height*S.y;focus.snap=true;
    view.line=index;view.time=0;view.on=true;view.alpha=best;view.beta=S.beta;view.radius=radius;
    camera.lowerRadiusLimit=Math.min(view.saved.lower??.3,.3);camera.upperBetaLimit=Math.max(camera.upperBetaLimit??0,1.6);camera.minZ=Math.min(camera.minZ??.1,.1);
    api.viewPartner?.(face?null:{x:who.x,y:ground(who.x,who.z),z:who.z},who.height);frame(camera);

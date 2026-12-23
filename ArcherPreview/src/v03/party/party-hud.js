@@ -1,6 +1,7 @@
 // Who is being played (0.4, chapter 2): the two companions' pictures with their health, and the saint's healing button.
 // A tap on the other picture, or Tab, changes hands. Text and styles are written only when they change.
 import {t} from '../i18n.js';
+import {personTitle} from '../party-gear.js';
 import {PORTRAITS} from '../portraits.js';
 
 const FACE=Object.freeze({elena:'saint',joachim:'joachim',rika:'hero'});
@@ -60,13 +61,13 @@ html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loa
 #app[data-hud-input=touch] .v03-party button.is-active{transform:scale(1.1)}
 #app[data-hud-input=touch] .v03-party button{width:48px;height:48px}
 @media (max-height:540px){.v03-party{--map-end:calc(env(safe-area-inset-top) + 184px);gap:20px}.v03-party button{width:46px;height:46px}#app[data-hud-input=touch] .v03-party button{width:44px;height:44px}}
-/* Elena throws light: her attack button shows it instead of the sword. */
-#app[data-party=light] #attack-button>.hud-v1-sprite{visibility:hidden}
-#app[data-party=light] #attack-button::before,#app[data-party=light] #attack-button::after{content:""!important;position:absolute;pointer-events:none;box-sizing:border-box;left:0;top:0;width:100%;height:100%}
-#app[data-party=light] #attack-button::before{border-radius:50%;background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);opacity:var(--mf-touch-art,.62)}
-#app[data-party=light] #attack-button::after{background:#fff1c4;opacity:.92;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6 3.6 8.7 9.6 9.6v1.8c-6 .9-8.7 3.6-9.6 9.6-.9-6-3.6-8.7-9.6-9.6v-1.8c6-.9 8.7-3.6 9.6-9.6Z'/%3E%3Ccircle cx='19.2' cy='4.8' r='1.5'/%3E%3Ccircle cx='4.6' cy='19' r='1.2'/%3E%3C/svg%3E") center/52% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6 3.6 8.7 9.6 9.6v1.8c-6 .9-8.7 3.6-9.6 9.6-.9-6-3.6-8.7-9.6-9.6v-1.8c6-.9 8.7-3.6 9.6-9.6Z'/%3E%3Ccircle cx='19.2' cy='4.8' r='1.5'/%3E%3Ccircle cx='4.6' cy='19' r='1.2'/%3E%3C/svg%3E") center/52% no-repeat}
-#app[data-party=light] #attack-button:is([data-hud-sprite-state=press],[data-hud-sprite-state=held])::before{opacity:.95;border-color:#ffe7a6}
-#app[data-hud-input=pc][data-party=light] #attack-button::before,#app[data-hud-input=pc][data-party=light] #attack-button::after{width:40px;height:40px}
+/* Elena throws light: her attack button shows it instead of the sword. In the saddle it is the horse's charge, for her as for everyone. */
+#app[data-party=light]:not([data-v03-riding=mounted]) #attack-button>.hud-v1-sprite{visibility:hidden}
+#app[data-party=light]:not([data-v03-riding=mounted]) #attack-button::before,#app[data-party=light]:not([data-v03-riding=mounted]) #attack-button::after{content:""!important;position:absolute;pointer-events:none;box-sizing:border-box;left:0;top:0;width:100%;height:100%}
+#app[data-party=light]:not([data-v03-riding=mounted]) #attack-button::before{border-radius:50%;background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);opacity:var(--mf-touch-art,.62)}
+#app[data-party=light]:not([data-v03-riding=mounted]) #attack-button::after{background:#fff1c4;opacity:.92;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6 3.6 8.7 9.6 9.6v1.8c-6 .9-8.7 3.6-9.6 9.6-.9-6-3.6-8.7-9.6-9.6v-1.8c6-.9 8.7-3.6 9.6-9.6Z'/%3E%3Ccircle cx='19.2' cy='4.8' r='1.5'/%3E%3Ccircle cx='4.6' cy='19' r='1.2'/%3E%3C/svg%3E") center/52% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6 3.6 8.7 9.6 9.6v1.8c-6 .9-8.7 3.6-9.6 9.6-.9-6-3.6-8.7-9.6-9.6v-1.8c6-.9 8.7-3.6 9.6-9.6Z'/%3E%3Ccircle cx='19.2' cy='4.8' r='1.5'/%3E%3Ccircle cx='4.6' cy='19' r='1.2'/%3E%3C/svg%3E") center/52% no-repeat}
+#app[data-party=light]:not([data-v03-riding=mounted]) #attack-button:is([data-hud-sprite-state=press],[data-hud-sprite-state=held])::before{opacity:.95;border-color:#ffe7a6}
+#app[data-hud-input=pc][data-party=light]:not([data-v03-riding=mounted]) #attack-button::before,#app[data-hud-input=pc][data-party=light]:not([data-v03-riding=mounted]) #attack-button::after{width:40px;height:40px}
 html:has(.v03-party:not([hidden])) .v03-tip{right:max(118px,env(safe-area-inset-right))}
 @media (pointer:coarse){html:has(.v03-party:not([hidden])) .v03-tip{right:auto}}
 @media (prefers-reduced-motion:reduce){.v03-party button,.v03-party .life i,.v03-party .wind i{transition:none}.v03-party button.is-new,.v03-party button.is-called,.v03-party.is-fading .buff{animation:none}}
@@ -109,8 +110,10 @@ export function createPartyHud({doc,host,onPick=()=>{},onSkill=()=>{}}){
    if(key!==names){names=key;for(const [id,item] of rows)if(!list.includes(id)){item.button.remove();rows.delete(id);}for(const id of list)if(!rows.has(id))rows.set(id,row(id));active=null;}
    // One companion alone needs no pictures to choose from.
    const hide=!shown||list.length<2;if(root.hidden!==hide)root.hidden=hide;
-   if(who!==active){active=who;for(const [id,item] of rows){item.button.classList.toggle('is-active',id===who);item.button.setAttribute('aria-pressed',String(id===who));item.button.setAttribute('aria-label',t('party.name.'+id)+(id===who?'':' · '+t('party.swap')));item.button.title=item.button.getAttribute('aria-label');}}
-   for(const [id,item] of rows){const mode=id===ghost?'gone':id===call?'called':!swap?'shut':'';if(item.mode!==mode){item.mode=mode;for(const name of ['gone','called','shut'])item.button.classList.toggle('is-'+name,mode===name);if(mode==='gone'||mode==='called')item.button.setAttribute('aria-label',t('party.name.'+id));}}
+   if(who!==active){active=who;for(const [id,item] of rows){item.button.classList.toggle('is-active',id===who);item.button.setAttribute('aria-pressed',String(id===who));}}
+   for(const [id,item] of rows){const mode=id===ghost?'gone':id===call?'called':!swap?'shut':'';if(item.mode!==mode){item.mode=mode;for(const name of ['gone','called','shut'])item.button.classList.toggle('is-'+name,mode===name);}
+    // What they are called goes with the story (i18n.js speaker).
+    const label=(personTitle(id)??id)+(mode||id===who?'':' · '+t('party.swap'));if(item.label!==label){item.label=label;item.button.setAttribute('aria-label',label);item.button.title=label;}}
    if(fresh&&rows.has(fresh)){const button=rows.get(fresh).button;button.classList.remove('is-new');void button.offsetWidth;button.classList.add('is-new');}
    const noHeal=!shown||!heals;if(heal.hidden!==noHeal){heal.hidden=noHeal;heal.title=t('party.heal');heal.setAttribute('aria-label',t('party.heal'));}
   },

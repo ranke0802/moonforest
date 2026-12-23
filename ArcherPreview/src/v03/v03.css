@@ -533,7 +533,7 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
 
 /* ----- While a conversation is open the play HUD steps back: only the
    speaker, the line and the top-right menu remain. ----- */
-html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud,html[data-v03-talk] #app #frame-diagnostics{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
+html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app .keyboard-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud,html[data-v03-talk] #app #frame-diagnostics{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
 /* 0.3 play HUD: keep live frame diagnostics clear of the left quest panel (bottom centre, between joystick and action cluster). */
 /* Its two lines stay inside the box: a saved layout had moved them out of it and left an empty panel (user's screen, 2026-12-22). */
 html[data-edition="moonforest-0.4"] #app > #frame-diagnostics > :is(strong,span){translate:none!important;scale:none!important}
@@ -1282,12 +1282,19 @@ html[data-mf-motion="reduce"] .v03-chapter-news{animation:none}
 /* Over a painting or a told scene the words are a caption, and what goes on is a small sign under them, not a button in the
    picture (user 2026-12-23: the boxed button lay over the last words). It comes when the line stands whole. The whole screen
    goes on (dialogue.js), the button keeps its name for screen readers and its keys. */
-:is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-box:not(.is-choosing) .v03-dialogue-actions{position:static;justify-content:center;margin-top:2px}
-:is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next{position:relative;width:120px;min-height:26px!important;height:26px;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;font-size:0!important;opacity:0;transition:opacity .35s ease}
-:is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))).is-written .v03-dialogue-next{opacity:.85}
-:is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,#0000,#d9bd84 34%,#0000 44%,#0000 56%,#d9bd84 66%,#0000);filter:drop-shadow(0 1px 2px #000)}
-:is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-5px 0 0 -4px;background:#f0d9a4;transform:rotate(45deg);box-shadow:0 0 0 1px #2a1f10,0 0 8px #000;animation:v03-caption-on 1.8s ease-in-out infinite}
-:is(html[data-v04-stage] .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next:focus-visible{outline:0!important}
+:is(html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-box:not(.is-choosing) .v03-dialogue-actions{position:static;justify-content:center;margin-top:2px}
+:is(html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next{position:relative;width:120px;min-height:26px!important;height:26px;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;font-size:0!important;opacity:0;transition:opacity .35s ease}
+:is(html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))).is-written .v03-dialogue-next{opacity:.85}
+:is(html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,#0000,#d9bd84 34%,#0000 44%,#0000 56%,#d9bd84 66%,#0000);filter:drop-shadow(0 1px 2px #000)}
+:is(html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-5px 0 0 -4px;background:#f0d9a4;transform:rotate(45deg);box-shadow:0 0 0 1px #2a1f10,0 0 8px #000;animation:v03-caption-on 1.8s ease-in-out infinite}
+:is(html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue,.v03-dialogue:has(.v03-dialogue-portrait.is-journal:not([hidden]))) .v03-dialogue-next:focus-visible{outline:0!important}
 @keyframes v03-caption-on{50%{transform:translateY(3px) rotate(45deg);opacity:.55}}
 @media (prefers-reduced-motion:reduce){.v03-dialogue-next::after{animation:none!important}}
 html[data-mf-motion="reduce"] .v03-dialogue-next::after{animation:none!important}
+/* A lesson of the two of chapter 2 on a phone (party-lessons.js): above the middle, clear of the thumb's buttons and their ring. */
+@media (pointer:coarse){html[data-v03-lesson] .v03-hint{top:30%}}
+/* The choices of a talk under its caption: buttons in a row in the middle, dark behind each, over the picture (user 2026-12-24). */
+.v03-dialogue-box.is-choosing .v03-dialogue-actions{position:static;justify-content:center;margin-top:10px}
+.v03-dialogue-box.is-choosing .v03-dialogue-choices{justify-content:center}
+.v03-dialogue-box.is-choosing .v03-dialogue-choice{background:#0b090ed9!important;text-shadow:0 1px 3px #000}
+.v03-dialogue-box.is-choosing .v03-dialogue-choices.is-keyed .v03-dialogue-choice.is-selected{background:#3a2f1ce6!important}
