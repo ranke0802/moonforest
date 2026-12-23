@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {openChapterTrial,trialChapter} from '../src/v03/chapter-trial.js';
+import {anewDone,openChapterTrial,trialChapter} from '../src/v03/chapter-trial.js';
 import {createSaveSession,readSlotIndex,slotStorage} from '../src/v03/save-slots.js';
 import {CHAPTER_KITS} from '../src/v03/data/chapter-kits.js';
 import {createTownEconomy} from '../src/v03/town-economy.js';
@@ -33,6 +33,17 @@ test('?chapter=2 opens the chapter in a space of its own: the real records stay 
  assert.equal(progress.id,2);assert.equal(progress.available(2),true);assert.equal(save.journey.getItem(questKey(2)),null,'from its first step');
  save.journey.setItem(questKey(2),'{"quest":4}');
  assert.equal(openChapterTrial({raw,edition:E,search:'?chapter=2'}).fresh,false);assert.equal(save.journey.getItem(questKey(2)),'{"quest":4}','a reload goes on');
+});
+// User 2026-12-24: "특정링크로 들어가면 기존 저장 관계없이 이어하기로 2장 처음부터 플레이 가능하게 해줘".
+test('?chapter=2&new=1 begins the chapter again over whatever was played there, once',()=>{
+ const raw=memory({[E+':slot1:v03-story-v1']:'{"quest":3}'});openChapterTrial({raw,edition:E,search:'?chapter=2'});
+ const save=createSaveSession({local:raw,session:memory(),edition:E+'-ch2'});save.bindTo(1);save.journey.setItem(questKey(2),'{"quest":4}');raw.setItem(E+'-ch2:slot2:v03-story-v1','x');
+ const again=openChapterTrial({raw,edition:E,search:'?chapter=2&new=1'});assert.equal(again.fresh,true);
+ assert.equal(raw.getItem(E+'-ch2:slot2:v03-story-v1'),null);assert.equal(save.journey.getItem(questKey(2)),null,'from its first step');assert.equal(raw.getItem(E+':slot1:v03-story-v1'),'{"quest":3}','the real record stays');
+ const win=href=>({location:{href},history:{state:null,replaceState(_s,_t,url){win.last=String(url);this.owner.location.href=String(url);}}}),game=win('https://x.y/moonforest-0.4.html?chapter=2&new=1&rev=a'),shell=win('https://x.y/moonforest-shell.html?chapter=2&new=1&game=g');
+ game.history.owner=game;shell.history.owner=shell;game.parent=shell;anewDone(game);
+ assert.equal(game.location.href,'https://x.y/moonforest-0.4.html?chapter=2&rev=a');assert.equal(shell.location.href,'https://x.y/moonforest-shell.html?chapter=2&game=g');
+ save.journey.setItem(questKey(2),'{"quest":1}');assert.equal(openChapterTrial({raw,edition:E,search:new URL(game.location.href).search}).fresh,false,'a reload goes on');
 });
 test('a browser without a record gets one that starts the chapter',()=>{
  const raw=memory(),trial=openChapterTrial({raw,edition:E,search:'?chapter=2'});
