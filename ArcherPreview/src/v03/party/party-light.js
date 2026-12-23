@@ -68,11 +68,11 @@ const fragment=`
    float heart=pow(max(0.,k),2.4)*(.35+.65*extra);a=clamp(stroke*1.25,0.,1.)*in_*(1.-t)*smoothstep(0.,.16,extra);col=vfxHueRamp(clamp(heart*.95+stroke*.35,0.,1.),deep,mix(mid,accent,.35),core)*1.12;
   }else if(kind<5.5){
    // The lance: a hot spear inside a sheath of torn light that winds along it. extra: 0 where it lets go .. 1 at its point.
-   float open=smoothstep(0.,.20,extra),face=sqrt(max(0.,1.-p.y*p.y)),thin=mix(.30,.50,open)*(1.-.75*t),c=abs(p.y)/thin,cf=sqrt(max(0.,1.-c*c));
+   float open=smoothstep(0.,.20,extra),face=sqrt(max(0.,1.-p.y*p.y)),thin=mix(.22,.38,open)*(1.-.75*t),c=abs(p.y)/thin,cf=sqrt(max(0.,1.-c*c));
    vec4 fast=n;float heat=clamp(pow(cf,1.6)*.96+(n.g-.5)*.62+(m.g-.5)*.30-t*.30,0.,1.),ca=step(c,1.)*smoothstep(.05,.42,cf+(n.g-.5)*.3)*(1.-t*t);
-   float torn=smoothstep(.24+t*.55+(1.-open)*.4,.84,m.r*.66+m.g*.44)*(1.05-.42*face)*smoothstep(0.,.30,face)*(1.-t);
+   float torn=smoothstep(.20+t*.55+(1.-open)*.4,.62,m.r*.62+m.g*.46)*(1.05-.35*face)*smoothstep(.10,.42,face)*(1.-t);
    vec3 inner=mix(deep*1.4,mid*1.28,smoothstep(.02,.32,heat));inner=mix(inner,core*1.32,smoothstep(.44,.80,heat));
-   vec3 outer=vfxHueRamp(m.r*.74,deep,mix(mid,accent,.45),core)*1.22;a=max(ca,torn);col=mix(outer,inner,ca);a*=smoothstep(0.,.10,extra+(n.g-.5)*.06);
+   vec3 outer=vfxHueRamp(.16+m.r*.42+face*.12,deep,mid,core)*1.2;a=max(ca,torn);col=mix(outer,inner,ca);a*=smoothstep(0.,.10,extra+(n.g-.5)*.06);
   }else if(kind<6.5){
    // Loose light. extra 0: a spark drawn out along its way; 1: a feather; 2: a splinter of the dark, lit along its edge.
    if(extra<.5){float leaf=1.-smoothstep(.30,.95,abs(p.y)*1.5+pow(abs(p.x),1.6));a=leaf*(.7+.4*n.r);col=vfxHueRamp(leaf*.9,deep,mid,core)*1.15;}
@@ -84,11 +84,13 @@ const fragment=`
   }else if(kind<7.5){
    // Where it strikes: a cross of light thrown open, thinning to lines as it goes, petals torn off round it. extra: heavy.
    float r=length(p),open=1.-pow(1.-t,3.),tilt=(seed-.5)*.7,c=cos(tilt),s_=sin(tilt);vec2 q=vec2(p.x*c-p.y*s_,p.x*s_+p.y*c),o=vec2(q.x*.7071-q.y*.7071,q.x*.7071+q.y*.7071);
-   float size=.42+.62*open,k=mix(.60,.30,t),main=star(q*vec2(1.55,1.)/size,k),less=star(o*1.55/size,k*.92),lit=max(1.-smoothstep(.72,1.,main),(1.-smoothstep(.72,1.,less))*.8)*(1.-smoothstep(.45,.95,t));
-   float hot=max(1.-smoothstep(.45,.74,main),1.-smoothstep(.15,.34,r/size*(1.+t*2.)))*(1.-smoothstep(.35,.8,t));
-   float cells=mix(9.,13.,extra),cell=fract((turn+.5)*cells+seed)-.5,R=mix(.20,.90,open),petal=1.-smoothstep(.55,1.,length(vec2(cell*r*5.6/cells*2.6/max(.05,.20*(1.-t*.6)),(r-R)/mix(.26,.07,open))));
-   petal*=(1.-smoothstep(.35,.95,t))*(.55+.5*n.r);float band=(1.-smoothstep(.2,1.,abs(r-R*.82)/mix(.10,.018,open)))*(.25+.9*n.r)*(1.-smoothstep(.3,.8,t));
-   float heat=max(hot,max(lit*.72,max(petal*.62,band*.55)));a=max(max(hot,lit),max(petal,band*.9));col=vfxHueRamp(heat,deep,mix(mid,accent,petal*.7),core)*1.18;
+   float size=.55+.50*open,k=mix(.46,.27,t),main=star(q*vec2(1.7,1.)/size,k),less=star(o*2.1/size,k),lit=max(1.-smoothstep(.80,1.02,main),(1.-smoothstep(.80,1.02,less))*.8)*(1.-smoothstep(.40,.85,t));
+   float hot=max(1.-smoothstep(.58,.84,main),1.-smoothstep(.10,.24,r/size*(1.+t*3.)))*(1.-smoothstep(.40,.85,t));
+   // Splinters torn off outwards, no two as long, some missing; the ring between them is a torn stroke.
+   float cells=mix(11.,17.,extra),id=floor((turn+.5)*cells+seed),h=fract(sin(id*12.99+seed*78.2)*43758.5),cell=abs(fract((turn+.5)*cells+seed)-.5),R=mix(.12,.62,open),out_=(r-R)/(mix(.10,.40,h)*(1.-.45*t));
+   float petal=step(0.,out_)*step(out_,1.)*(1.-smoothstep(.55,1.,cell*r/max(.004,.050*(1.-out_)*(1.-t*.5))))*step(.22,h)*(1.-smoothstep(.45,1.,t));
+   float band=(1.-smoothstep(.2,1.,abs(r-R)/mix(.09,.016,open)))*smoothstep(.30+t*.45,.60+t*.45,n.r*.55+n.g*.6)*(1.-smoothstep(.35,.85,t));
+   float heat=max(hot,max(lit*.72,max(petal*(.80-.35*out_),band*.60)));a=max(max(hot,lit),max(petal,band*.9));col=vfxHueRamp(heat,deep,mix(mid,accent,petal*.7),core)*1.18;
   }else if(kind<8.5){
    // A ring pushed out round the way of the lance.
    float r=length(p),open=1.-pow(1.-t,2.6),R=mix(.24,.93,open),w=mix(.16,.022,open),d=abs(r-R)/w;a=(1.-smoothstep(.25,1.,d))*smoothstep(t*.75,t*.75+.30,n.r*.6+n.g*.5)*(1.-t);col=vfxHueRamp((1.-d*.6)*(1.-t*.5),deep,mix(mid,accent,.5),core)*1.2;

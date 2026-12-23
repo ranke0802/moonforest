@@ -23,7 +23,7 @@ const PLACE=Object.freeze({ground:0,hand:2,mark:4,marks:3,pool:7}),SLOTS=8;
 const KIND=Object.freeze({ground:0,hand:1,mark:2,pool:3});
 export const SIGN=Object.freeze({
  lift:.04,pull:.05,step:.55, // metres above the ground, towards the eye, and the most one circle climbs over a ledge
- tap:Object.freeze({radius:1.12,small:.84,hand:.40,draw:.17,stay:.52,leave:.30}),
+ tap:Object.freeze({radius:1.28,small:.92,hand:.42,draw:.17,stay:.52,leave:.30}),
  // stages: seconds the button is down when each part is complete (the first is party.js CAST.hold: the lance is ready).
  hold:Object.freeze({radius:2.05,hand:.66,from:.23,stages:Object.freeze([.42,.66,.90,1.12]),leave:.46,lost:.4}),
  chain:.95,spin:.42,
@@ -86,7 +86,7 @@ const fragment=`
   if(caveFogHidesInk(vPoint)||vLife.w<=.004)discard;
   float r=length(vLocal);if(r>1.)discard;
   gPx=length(vec2(length(dFdx(vLocal)),length(dFdy(vLocal))))*.72;
-  float dark=vTone.x,kind=vForm.z,gone=vLife.x,flare=vLife.y,ang=atan(vLocal.x,vLocal.y),turn=ang/6.2831853;
+  float dark=vTone.x,kind=vForm.z,gone=vLife.x,flare=vLife.y,fat=vLife.z,ang=atan(vLocal.x,vLocal.y),turn=ang/6.2831853;
   vec3 deep=inkDeep(dark),mid=inkMid(dark),core=inkCore(dark),accent=inkAccent(dark);
   if(kind>2.5){
    // Light thrown on the ground, in three flat steps.
@@ -111,16 +111,16 @@ const fragment=`
   float sides=vTone.y,spin=vForm.w,way=1.-abs(turn)*2.,brush=.72+.36*grain.r;
   float L0=vDraw.x,L1=vDraw.y,L2=vDraw.z,L3=vDraw.w,on0=drawn(way,L0),on2=drawn(way,L2),on3=drawn(way,L3);
   float pens=tip(way,L0)*(1.-smoothstep(.02,.06,abs(sr-.93)));
-  float rings=crispRing(sr,.945,.016)*brush*on0;
-  rings=max(rings,crispRing(sr,.910,.008)*.78*drawn(1.-way,L0));
-  rings=max(rings,max(crispRing(sr,.735,.011)*brush,crispRing(sr,.680,.009)*.7)*on2);
-  rings=max(rings,crispRing(sr,.460,.010)*brush*on3);
-  rings=max(rings,crispRing(sr,.195,.010)*.85*smoothstep(0.,.5,L1));
+  float rings=crispRing(sr,.940,.017*fat)*brush*on0;
+  rings=max(rings,crispRing(sr,.908,.008*fat)*.78*drawn(1.-way,L0));
+  rings=max(rings,max(crispRing(sr,.735,.011*fat)*brush,crispRing(sr,.680,.009*fat)*.7)*on2);
+  rings=max(rings,crispRing(sr,.460,.010*fat)*brush*on3);
+  rings=max(rings,crispRing(sr,.195,.010*fat)*.85*smoothstep(0.,.5,L1));
   // The aureole: small flames outwards; after the fall thorns, bent the way it turns.
-  float rise=(sr-.952)/.046,leaf=abs(fract(turn*mix(36.,28.,dark)+spin*.6+mix(0.,.45,dark)*rise)-.5)*2.,crown=step(0.,rise)*(1.-smoothstep(.0,.22,leaf-(1.-rise)*.55))*drawn(way,max(L2,L3));
+  float cell=turn*mix(36.,28.,dark)+spin*.6,rise=(sr-.955)/(.045*mix(1.,.55,step(.5,fract(floor(cell)*.5+.25)))),leaf=abs(fract(cell+mix(0.,.45,dark)*rise)-.5)*2.,crown=step(0.,rise)*step(rise,1.)*(1.-smoothstep(.0,.16,leaf-(1.-rise)*.34))*(1.-.55*rise)*drawn(way,max(L2,L3));
   float rotA=spin,rotB=-spin*1.28+3.14159265/sides,rotC=spin*2.;
   float wA=edgeWay(p,sides,rotA),wB=edgeWay(p,sides,rotB),inA=step(sr,.74);
-  float figA=inkLine(sdRegularPolyOutline(p,.725,sides,rotA),.004,.015)*inA,figB=inkLine(sdRegularPolyOutline(p,.725,sides,rotB),.004,.015)*inA;
+  float figA=inkLine(sdRegularPolyOutline(p,.725,sides,rotA),.004*fat,.015*fat)*inA,figB=inkLine(sdRegularPolyOutline(p,.725,sides,rotB),.004*fat,.015*fat)*inA;
   pens=max(pens,max(figA*tip(wA,L1),figB*tip(wB,L3)));
   figA*=drawn(wA,L1);figB*=drawn(wB,L3);
   float figC=inkLine(sdRegularPolyOutline(p,.455,sides,rotC),.003,.012)*step(sr,.465)*L3;
@@ -135,12 +135,13 @@ const fragment=`
   // Let go: a wave of light from the heart to the rim.
   float wave=(1.-smoothstep(0.,.10,abs(sr-(1.-flare)*1.02)))*flare*(.35+.65*grain.r)*L0;
   float line=max(max(rings,max(figA,figB)),max(figC*.85,max(heart,crown*.85))),bright=clamp(max(max(line,max(runes,inner)),max(knots,wave)),0.,1.);
-  float tinted=clamp(inner*.85+figB*.8+knots*.8+crown*.5+heart*.6*dark,0.,1.),wash=(1.-smoothstep(.12,.95,sr))*(.12+.07*grain.g)*(.35+.65*L1)*on0;
+  float tinted=clamp(inner*.85+figB*.8+knots*.8+crown*.5+heart*.6*dark,0.,1.),wash=(1.-smoothstep(.30,.97,sr))*(.17+.12*grain.g)*(.35+.65*L1)*on0;
   float crumble=smoothstep(gone*1.25-.30,gone*1.25,grain.g*.62+grain.r*.30+.10),a=clamp(bright*.95+wash+pens,0.,1.)*mix(1.,crumble,step(.001,gone))*(1.-gone*gone)*vLife.w;
-  if(a<.014)discard;
-  float heat=clamp(bright*.88+flare*.30*line+pens,0.,1.);vec3 body=mix(mid,accent,tinted*.72),col=vfxHueRamp(heat,deep,body,mix(body,core,.72+.28*max(flare,pens)));
+  // Lines of its own colour, not white: only the pens, the signs and what flares burn brighter. Round them the ground is lit.
+  float hot=max(flare,pens),heat=clamp(bright*mix(.62,.90,hot)+.16*max(runes,inner)*(.6+.6*grain.r)+pens,0.,1.);vec3 body=mix(mid,accent,tinted*.72),col=vfxHueRamp(heat,deep,body,mix(body,core,.72+.28*hot));
   col=mix(deep*.50,col*1.16,smoothstep(.05,.35,max(bright,pens)));
-  gl_FragColor=vec4(col*a,a);
+  float lit=(exp(-abs(sr-.92)*17.)*on0+exp(-abs(sr-.80)*9.)*.45*on2+exp(-abs(sr-.56)*8.)*.35*on3+.8*flare*exp(-abs(sr-(1.-flare))*7.)*L0)*(1.-smoothstep(.96,1.,sr))*(1.-gone)*vLife.w*mix(.22,.40,hot);
+  gl_FragColor=vec4(col*a+mix(mid,accent,.3)*lit*(1.-a),a+lit*.10*dark);
  }`;
 
 const ease=v=>{const k=v<0?0:v>1?1:v;return k*k*(3-2*k);},unit=v=>v<0?0:v>1?1:v;
@@ -214,8 +215,9 @@ export function createPartyCircles({scene,ground=()=>NaN,atlas=null,runes=null,c
   c.t+=dt;c.flare=Math.max(0,c.flare-dt*(still?6:2.7));c.spark=Math.max(0,c.spark-dt*3.6);
   if(c.mode==='tap'){
    const k=c.t/SIGN.tap.draw;L[0]=Math.max(L[0],unit(k));L[1]=Math.max(L[1],unit(k*1.1-.25));
-   // A chain writes on: the second tap its other figure, the third the runes.
-   if(c.chain%3>=1)L[3]=Math.max(L[3],unit(k-.2));if(c.chain%3>=2)L[2]=Math.max(L[2],unit(k-.1));
+   L[2]=Math.max(L[2],unit(k*1.1-.4));
+   // A chain writes on: the other figure and the heart.
+   if(c.chain%3>=1)L[3]=Math.max(L[3],unit(k-.2));
    c.gone=Math.max(0,c.gone-dt*9);if(c.t>SIGN.tap.stay){c.mode='leave';c.t=0;}
   }else if(c.mode==='hold'){
    const S=SIGN.hold.stages;let from=SIGN.hold.from,done=0;for(let i=0;i<4;i++){L[i]=Math.max(L[i],unit((c.down-from)/(S[i]-from)));if(c.down>=S[i])done=i+1;from=S[i];}
@@ -229,13 +231,13 @@ export function createPartyCircles({scene,ground=()=>NaN,atlas=null,runes=null,c
   if(!still)c.spin+=dt*SIGN.spin*(c.mode==='hold'?1+.5*c.stage:1.5)*(1+c.flare*2.2);
   const sides=c.dark?4:3,o=g*4,q=h*4;
   lay(g,c.x,c.y,c.z,c.radius);put(g,KIND.ground,c.x,c.y,c.z,c.radius,c.yaw,0,c.dark,sides,0);
-  forms[o+3]=c.spin;draws[o]=L[0];draws[o+1]=L[1];draws[o+2]=L[2];draws[o+3]=L[3];lives[o]=c.gone;lives[o+1]=c.flare;lives[o+3]=c.who?.72:1;
+  forms[o+3]=c.spin;draws[o]=L[0];draws[o+1]=L[1];draws[o+2]=L[2];draws[o+3]=L[3];lives[o]=c.gone;lives[o+1]=c.flare;lives[o+2]=1+.9*unit((2-c.radius)/.9);lives[o+3]=c.who?.72:1;
   // The one at the hand: whole at once, wider with the charge; let go it springs open and is gone.
   const grown=c.mode==='hold'?.62+.38*unit(c.down/SIGN.hold.stages[3]):1,burst=1+.22*(1-c.spark)*(c.mode==='leave'?1:0),fwd=c.radius>1.5?.24:.10;
   // Too near the eye (first person) it would be all one sees.
   const dx=eye.x-c.hx,dy=eye.y-c.hy,dz=eye.z-c.hz,near=unit((Math.sqrt(dx*dx+dy*dy+dz*dz)-.8)/1.2),cp=Math.cos(c.pitch);
   put(h,KIND.hand,c.hx+Math.sin(c.aim)*cp*fwd,c.hy+Math.sin(c.pitch)*fwd,c.hz+Math.cos(c.aim)*cp*fwd,c.hand*grown*burst*(.55+.45*ease(c.shown)),c.aim,c.pitch,c.dark,sides,0);
-  forms[q+3]=-c.spin*1.7;const all=c.mode==='hold'?1:ease(c.shown);draws[q]=all;draws[q+1]=all;draws[q+2]=c.radius>1.5?Math.max(L[2],.001):0;draws[q+3]=Math.max(c.chain%3?1:0,L[3])*all;lives[q]=c.gone;lives[q+1]=c.flare*.8;lives[q+3]=(c.who?.8:1)*near*ease(c.shown);
+  forms[q+3]=-c.spin*1.7;const all=c.mode==='hold'?1:ease(c.shown);draws[q]=all;draws[q+1]=all;draws[q+2]=L[2];draws[q+3]=Math.max(c.chain%3?1:0,L[3])*all;lives[q]=c.gone;lives[q+1]=c.flare*.8;lives[q+2]=1.15;lives[q+3]=(c.who?.8:1)*near*ease(c.shown);
   return 1;
  }
  return {

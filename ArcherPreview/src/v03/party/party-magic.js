@@ -22,9 +22,9 @@ export const MAGIC=Object.freeze({bolts:8,slots:20,motes:72,bolt:Object.freeze({
 // way, seconds the trail stays after the bolt; ring: metres between the rings a lance pushes out.
 const LOOK=Object.freeze({
  bolt:Object.freeze({long:.66,wide:.34,trail:2.3,band:.15,gap:.1,fade:.20}),
- lance:Object.freeze({long:1.05,wide:.50,trail:9.5,band:.40,gap:.5,fade:.38,ring:2.7}),
+ lance:Object.freeze({long:1.05,wide:.50,trail:9.5,band:.34,gap:.5,fade:.38,ring:2.7}),
 });
-const KIND=Object.freeze({bolt:LIGHT.shard,burst:LIGHT.burst,ring:LIGHT.ring,charge:LIGHT.glow,strike:LIGHT.strike,shock:LIGHT.shock}),SPARK=0,FEATHER=1,SPLINTER=2,POINTS=26,TAU=Math.PI*2;
+const KIND=Object.freeze({bolt:LIGHT.shard,burst:LIGHT.burst,ring:LIGHT.ring,charge:LIGHT.glow,strike:LIGHT.strike,shock:LIGHT.shock}),SPARK=0,FEATHER=1,SPLINTER=2,POINTS=26,NODES=64,TAU=Math.PI*2;
 
 const hitSpec={id:'party',damage:0,heavy:false,stun:.11,interruptsBoss:false},push=new Vector3();
 // One blow of a companion on a foe, through the foe's own brain and callbacks (numbers, sounds, defeat, rewards),
@@ -57,7 +57,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
  const bolts=Array.from({length:MAGIC.bolts},()=>({...slot(),target:null,damage:0,heavy:false,pierce:0,last:null,rule:null,look:null,figure:0,small:false,way:new Float32Array(POINTS*4),points:0,head:0,flown:0,span:9,rung:0,fade:0}));
  const orbs=[0,1].map(()=>({on:false,x:0,y:0,z:0,t:0,dark:0,quiet:0,due:0,age:0}));
  const motes=Array.from({length:M},()=>({on:false,age:0,seconds:1,x:0,y:0,z:0,vx:0,vy:0,vz:0,ox:0,oy:0,oz:0,size:.1,fall:0,drag:1,shape:0,dark:0,seed:0,orb:-1}));let mote=0;
- const from={x:0,y:0,z:0},to={x:0,y:0,z:0},aim={x:0,y:0,z:0},eye=new Vector3(),right=new Vector3(),up=new Vector3(),dir=new Vector3(),screen=new Vector3(),nodes=new Float32Array((POINTS+1)*4);
+ const from={x:0,y:0,z:0},to={x:0,y:0,z:0},aim={x:0,y:0,z:0},eye=new Vector3(),right=new Vector3(),up=new Vector3(),dir=new Vector3(),screen=new Vector3(),nodes=new Float32Array(NODES*4);
  const flash={t:0,x:0,y:0,z:0,r:1,dark:0},stats={cast:0,hits:0,kills:0};
  // Looks only, so never the game's own dice.
  const roll=()=>(noise=(noise*97.13+.4177)%1);
@@ -73,10 +73,10 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
  // on the ground under it.
  function strike(x,y,z,s,floor,strength=1){
   const heavy=s.heavy,dark=s.dark,few=(s.small?.6:1)*(calm()?.5:1),flat=Math.hypot(s.vx,s.vz)||1,bx=s.vx/flat,bz=s.vz/flat,f=take(KIND.strike);
-  f.x=x;f.y=y;f.z=z;f.size=(heavy?1.30:.78)*(s.small?.8:1)*strength;f.seconds=heavy?.44:.32;f.dark=dark;f.turn=heavy?1:0;
+  f.x=x;f.y=y;f.z=z;f.size=(heavy?1.75:1.15)*(s.small?.8:1)*strength;f.seconds=heavy?.44:.32;f.dark=dark;f.turn=heavy?1:0;
   for(let i=0,n=Math.round((heavy?15:8)*few);i<n;i++){const a=(roll()-.5)*2.7,c=Math.cos(a),q=Math.sin(a),v=(heavy?4.6:3.4)*(.55+roll()*.9);spray(SPARK,x,y,z,(bx*c+bz*q)*v,(roll()-.22)*(heavy?5.2:3.9),(bz*c-bx*q)*v,heavy?.085:.066,.26+roll()*.24,-9,2.6,dark);}
   for(let i=0,n=Math.round((heavy?8:4)*few);i<n;i++){const a=roll()*TAU,c=Math.cos(a),q=Math.sin(a),v=.7+roll()*(heavy?1.8:1.1);spray(dark?SPLINTER:FEATHER,x+q*.12,y+roll()*.2,z+c*.12,q*v,.7+roll()*1.5,c*v,(heavy?.17:.135)*(.8+roll()*.4),.65+roll()*.45,dark?-3.6:-1.7,1.7,dark);}
-  if(Number.isFinite(floor)&&y-floor<2.4){circles.strike(x,floor,z,{radius:(heavy?1.55:.78)*(s.small?.8:1),seconds:heavy?1.05:.6,heavy,dark});flash.t=heavy?.22:.14;flash.x=x;flash.y=floor;flash.z=z;flash.r=heavy?2.8:1.7;flash.dark=dark;}
+  if(Number.isFinite(floor)&&y-floor<2.4){circles.strike(x,floor,z,{radius:(heavy?1.6:.95)*(s.small?.8:1),seconds:heavy?1.05:.6,heavy,dark});flash.t=heavy?.22:.14;flash.x=x;flash.y=floor;flash.z=z;flash.r=heavy?2.8:1.7;flash.dark=dark;}
  }
  // The live foe a step crossed, nearest first.
  function crossed(s,bx,by,bz){
@@ -99,7 +99,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   const foe=crossed(s,bx,by,bz);
   if(foe){
    foeChest(foe,aim);const flat=Math.hypot(s.vx,s.vz)||1,result=onHit(foe,{damage:s.damage,heavy:s.heavy,stun:s.heavy?.3:.12,x:s.vx/flat,z:s.vz/flat});
-   strike(aim.x-s.vx*.25,aim.y,aim.z-s.vz*.25,s,ground(aim.x,aim.z));stats.hits++;if(!(foe.brain?.hp>0))stats.kills++;
+   const skin=foeRadius(foe)*.8;strike(aim.x-s.vx*skin,aim.y,aim.z-s.vz*skin,s,ground(aim.x,aim.z));stats.hits++;if(!(foe.brain?.hp>0))stats.kills++;
    onSound(s.heavy?'burst-heavy':'burst',s.small);s.last=foe;s.damage*=.7;
    if(result==='blocked'||s.pierce--<=0){land(s);return;}
    s.target=null;
@@ -124,12 +124,16 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
  }
  // One strand from its head back along the way: a strip that keeps its width to the eye.
  function strand(s,which,length,band,kind,strength,t){
-  const flat=Math.hypot(s.vx,s.vz)||1,sx=s.vz/flat,sz=-s.vx/flat;let n=0;
+  const flat=Math.hypot(s.vx,s.vz)||1,sx=s.vz/flat,sz=-s.vx/flat,winds=which>=0&&(s.heavy||s.figure===2);let n=0,px=0,py=0,pz=0,pm=0;
   for(let i=-1;i<s.points;i++){
    let x=s.x,y=s.y,z=s.z,m=s.flown;if(i>=0){const o=((s.head-i+POINTS)%POINTS)*4;x=s.way[o];y=s.way[o+1];z=s.way[o+2];m=s.way[o+3];if(i===0&&s.flown-m<.02)continue;}
-   const a=aside(s,which,m,0),b=aside(s,which,m,1),o=n*4,p=o-4;x+=sx*a;y+=b;z+=sz*a;
-   if(n&&s.flown-m>length){const k=Math.max(0,Math.min(1,(length-(s.flown-nodes[p+3]))/Math.max(1e-4,nodes[p+3]-m)));nodes[o]=nodes[p]+(x-nodes[p])*k;nodes[o+1]=nodes[p+1]+(y-nodes[p+1])*k;nodes[o+2]=nodes[p+2]+(z-nodes[p+2])*k;nodes[o+3]=s.flown-length;n++;break;}
-   nodes[o]=x;nodes[o+1]=y;nodes[o+2]=z;nodes[o+3]=m;n++;
+   // Between two points of the way the strand winds on: a bend every quarter of a metre, so that it stays a bend.
+   const steps=n&&winds?Math.min(8,Math.ceil((pm-m)/.24)):1;let over=false;
+   for(let j=1;j<=steps&&n<NODES;j++){
+    let k=j/steps,at=pm+(m-pm)*k;if(n&&s.flown-at>length){k=Math.max(0,Math.min(1,(pm-s.flown+length)/Math.max(1e-4,pm-m)));at=s.flown-length;over=true;}
+    if(!n){k=1;at=m;}const a=aside(s,which,at,0),b=aside(s,which,at,1),o=n*4;nodes[o]=px+(x-px)*k+sx*a;nodes[o+1]=py+(y-py)*k+b;nodes[o+2]=pz+(z-pz)*k+sz*a;nodes[o+3]=at;n++;if(over)break;
+   }
+   px=x;py=y;pz=z;pm=m;if(over||n>=NODES)break;
   }
   if(n<2)return;const reach=Math.max(.01,s.flown-nodes[(n-1)*4+3]);let wx=0,wy=0,wz=0;
   for(let i=0;i<n;i++){
@@ -164,6 +168,9 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   const u=Math.min(1,s.age/s.seconds);let strength=s.strength;
   if(s.kind===KIND.ring){strength*=u<.7?1:1-(u-.7)/.3;light.quad(s.x,s.y,s.z,s.size,0,0,0,0,s.size,s.kind,s.dark,u,strength,s.seed,s.turn);return;}
   if(s.kind===KIND.shock){const flat=Math.hypot(s.vx,s.vz)||1;right.set(s.vz/flat,0,-s.vx/flat);dir.set(s.vx,s.vy,s.vz);Vector3.CrossToRef(dir,right,up);}
+  else if(s.kind===KIND.strike){facing(s.x,s.y,s.z);
+   // On the body, not in it.
+   light.quad(s.x+eye.x*.4,s.y+eye.y*.4,s.z+eye.z*.4,right.x*s.size,right.y*s.size,right.z*s.size,up.x*s.size,up.y*s.size,up.z*s.size,s.kind,s.dark,u,strength,s.seed,s.turn);return;}
   else{facing(s.x,s.y,s.z);if(s.kind===KIND.burst||s.kind===KIND.charge&&!s.held)strength*=1-u*u;}
   light.quad(s.x,s.y,s.z,right.x*s.size,right.y*s.size,right.z*s.size,up.x*s.size,up.y*s.size,up.z*s.size,s.kind,s.dark,u,strength,s.seed,s.turn);
  }
@@ -173,7 +180,10 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   if(!calm())for(o.due+=dt*(16+20*o.t);o.due>=1;o.due-=1){
    const m=spray(SPARK,o.x,o.y,o.z,0,0,0,.045+roll()*.03,.38+roll()*.22,0,0,o.dark),a=roll()*TAU,low=roll()<.55,r=low?1.0+roll()*.75:.55+roll()*.55;m.orb=who;m.ox=Math.sin(a)*r;m.oz=Math.cos(a)*r;m.oy=low?-1.05+roll()*.25:(roll()-.35)*1.1;
   }
-  const size=.20+.20*o.t,beat=Math.max(0,Math.sin(o.age*7))*.5;facing(o.x,o.y,o.z);light.quad(o.x,o.y,o.z,right.x*size,right.y*size,right.z*size,up.x*size,up.y*size,up.z*size,LIGHT.orb,o.dark,o.t,Math.min(1,o.age/.08),who*.4,beat);return 1;
+  const size=.20+.20*o.t,beat=Math.max(0,Math.sin(o.age*7))*.5;facing(o.x,o.y,o.z);light.quad(o.x,o.y,o.z,right.x*size,right.y*size,right.z*size,up.x*size,up.y*size,up.z*size,LIGHT.orb,o.dark,o.t,Math.min(1,o.age/.08),who*.4,beat);
+  // Once its first figure stands, thin veils of light rise from the circle's rim.
+  if(o.t>.3){const c=circles.casters[who],r=c.radius*.93;for(let i=0;i<6;i++){const a=i/6*TAU+(calm()?0:o.age*.5),x=c.x+Math.sin(a)*r,z=c.z+Math.cos(a)*r,h=(.45+.95*Math.abs(Math.sin(i*2.4+o.age*1.7)))*o.t;light.piece(x,c.y+h,z,right.x*.13,right.y*.13,right.z*.13,h,0,x,c.y+.02,z,right.x*.13,right.y*.13,right.z*.13,0,1,LIGHT.trail,o.dark,0,.55*(o.t-.3)/.7,i*.17);}}
+  return 1;
  }
  function stepMote(m,dt){
   m.age+=dt;const u=m.age/m.seconds;if(u>=1){m.on=false;return 0;}
