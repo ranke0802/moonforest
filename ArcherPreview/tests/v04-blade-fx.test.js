@@ -32,8 +32,8 @@ test('the trail is a crescent on the path of the point: pointed at both ends, ro
  }
  // No corner: a quick turn (1.4 m of path between two frames) stays round.
  trail.clear();for(const row of arc({seconds:.1,from:2.6,to:-1.6})){clock+=DT;trail.update(sampleOf(row),'longsword',clock,'original',0,'judgment');}
- const outer=pairs(trail.mesh).map(row=>row[1]);let bend=0;for(let i=1;i<outer.length-1;i++){const a=outer[i-1],b=outer[i],c=outer[i+1],u=b.map((v,k)=>v-a[k]),w=c.map((v,k)=>v-b[k]),m=Math.hypot(...u)*Math.hypot(...w);if(m>1e-6)bend=Math.max(bend,Math.acos(Math.max(-1,Math.min(1,u.reduce((n,v,k)=>n+v*w[k],0)/m))));}
- assert.ok(bend<.14,'sharpest corner '+(bend*180/Math.PI).toFixed(1)+' degrees');
+ const outer=pairs(trail.mesh).map(row=>row[1]).slice(6,-6);let bend=0;for(let i=1;i<outer.length-1;i++){const a=outer[i-1],b=outer[i],c=outer[i+1],u=b.map((v,k)=>v-a[k]),w=c.map((v,k)=>v-b[k]),m=Math.hypot(...u)*Math.hypot(...w);if(m>1e-6)bend=Math.max(bend,Math.acos(Math.max(-1,Math.min(1,u.reduce((n,v,k)=>n+v*w[k],0)/m))));}
+ assert.ok(bend<.12,'sharpest corner between its pointed ends '+(bend*180/Math.PI).toFixed(1)+' degrees');
  trail.clear();for(const row of arc()){clock+=DT;trail.update(sampleOf(row),'longsword',clock,'original',0,'judgment');}
  const heavy=pairs(trail.mesh).map(([a,b])=>gap(a,b));trail.clear();for(const row of arc()){clock+=DT;trail.update(sampleOf(row),'longsword',clock,'original',0,'slash');}
  assert.ok(Math.max(...heavy)>1.4*Math.max(...pairs(trail.mesh).map(([a,b])=>gap(a,b))),'a heavy cut is a broad stroke, a light one a slim one');trail.dispose();
