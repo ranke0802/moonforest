@@ -39,6 +39,9 @@ test('the jobs that run side by side run every test file of both tiers once, and
   assert.deepEqual([...run].sort(), [...listTierTests(tier)].sort(), tier);
  }
  assert.throws(() => shardOf(listTierTests('core'), '3/2'));
+ // The five languages of the long walk: each in exactly one of its three files.
+ const spoken = ['a', 'b'].flatMap(part => [...readFileSync(resolve(REPO_ROOT, `ArcherPreview/tests/v03-playthrough-words-${part}.test.js`), 'utf8').matchAll(/'(\w\w)'/g)].map(([, lang]) => lang));
+ assert.deepEqual(['ko', ...spoken], ['ko', 'en', 'ja', 'vi', 'zh']);
 });
 
 test('entire ArcherPreview/src/ ESM module graph has zero static circular import cycles', () => {
