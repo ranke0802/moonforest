@@ -37,3 +37,8 @@ test('parts lie in the order they are drawn: eyes, tears and blush, lids, mouth;
 test('lowered eyes: an expression keeps its own lids, a blink goes over them, and the approved face is back when all is over',()=>{
  const b=body(),s=b.sheet;s.show(.3);assert.equal(s.stage,0);s.set('sad');for(let i=0;i<30;i++)s.step(.016);s.show(.3);assert.equal(s.stage,-1);s.show(1);assert.equal(s.stage,2);s.show(0);s.rest();assert.equal(s.mesh.isVisible,false);assert.equal(s.face,'neutral');b.engine.dispose();
 });
+test('chapter 2 asks only for faces that exist, and only of the two who have them',async()=>{
+ const acts=await Promise.all([1,2,3,4].map(n=>import(`../src/v03/data/chapter2/act${n}.js`)));let asked=0;
+ for(const act of acts)for(const [id,rows] of Object.entries(Object.values(act)[0]))for(const cue of rows)if(!Array.isArray(cue))for(const [role,of] of Object.entries(cue))if(of?.face!==undefined){asked++;assert.ok(role==='e'||role==='j',id);assert.ok(FACES[of.face],id+' '+of.face);}
+ assert.ok(asked>60);
+});
