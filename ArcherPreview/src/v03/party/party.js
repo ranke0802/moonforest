@@ -362,7 +362,10 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function figure(){
   const body=on()?bodies.get(active):null,actor=hero();if(!actor||!body?.ready||!body.root)return null;
   const riding=mount.on||!!world().riding?.active;if(riding&&!posing&&active==='joachim'){posing=true;attachSword();sword?.saddle(0);}
-  return {meshes:body.root.getChildMeshes(false),height:body.height,stand:riding?render=>{const at=actor.position;return body.stood(at.x,at.y,at.z,heading(),render);}:null};
+  const meshes=body.root.getChildMeshes(false);
+  // On his feet the blade and the sheath are hers, in his hands and at his hip: nothing else of hers is visible (collect).
+  if(!riding&&active==='joachim')meshes.push(...actor.getChildMeshes(false));
+  return {meshes,height:body.height,stand:riding?render=>{const at=actor.position;return body.stood(at.x,at.y,at.z,heading(),render);}:null};
  }
 
  // Right before the frame is drawn, after every layer of the warrior's own pose.
