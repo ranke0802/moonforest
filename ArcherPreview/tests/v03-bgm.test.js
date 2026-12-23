@@ -86,7 +86,8 @@ test('a looped track plays between its loop points through the music gain',async
  await audio.unlock();await audio.loading;audio.setEnvironment('warrior-v4');await settle(audio,'v03_forest');
  const voice=audio.music,[start,end]=V03_MUSIC.v03_forest.loop;
  assert.equal(voice.source.loop,true);assert.equal(voice.source.loopStart,start);assert.equal(voice.source.loopEnd,end);assert.deepEqual(voice.source.started,[0,start]);
- assert.equal(voice.gain.to,audio.bus('music'),'the settings can switch it off (audio.bus)');
+ // Between the two stands a bed's duck gain (audio-beds.js).
+ assert.equal(voice.duckGain.to,audio.bus('music'),'the settings can switch it off (audio.bus)');assert.equal(voice.gain.to,voice.duckGain);
  audio.dispose?.();
 });
 

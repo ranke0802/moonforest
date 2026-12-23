@@ -35,7 +35,7 @@ export function raidPlan(step,done){
 }
 
 export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},makeRival=null}){
- let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,disposed=false;
+ let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,disposed=false;
  const place={quest:null,step:null},later=ms=>new Promise(resolve=>setTimeout(resolve,ms)),lines=id=>content.DIALOGUES[id]??null;
  const heroAt=()=>api.getPlayer?.()?.position??null,within=at=>{const p=heroAt();return !!p&&(!at||(p.x-at.x)**2+(p.z-at.z)**2<=(at.radius??4)**2);};
  // The hour or the company of the next step is another one.
@@ -94,14 +94,16 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   async swap(b){if(b.vain)await later(900);else sound('charge_ready',{volume:.3,rate:1.1});},
  };
  async function runBeat(s){
-  const b=s.beat;beating=s;let ok=false;
+  // Left for the title or another map meanwhile: nothing of it is told, and the step waits as it did.
+  const b=s.beat,visit=left,gone=()=>disposed||left!==visit||story.log?.step?.()!==s;beating=s;let ok=false;
   try{
    if(b.cue)await director.open(b.cue);
-   if(disposed||story.log?.step?.()!==s)return;
+   if(gone())return;
    ok=await director.beat({codes:b.codes,key:b.key,label:content.WORDS?.[b.word]??''});
    if(!ok||disposed)return;
    await ACTS[b.act]?.(b);
-   if(b.say&&chat&&lines(b.say))await new Promise(resolve=>{if(!chat.play(b.say,lines(b.say),{end:resolve}))resolve();});
+   if(gone()){ok=false;return;}
+   if(b.say&&chat&&lines(b.say)){const whole=await new Promise(resolve=>{if(!chat.play(b.say,lines(b.say),{end:resolve}))resolve(true);});ok=whole&&!gone();}
   }finally{beating=null;if(ok)done(s);director.close(.7);}
  }
 
@@ -116,11 +118,11 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   if(numb.t>26)callOver(s);
  }
  async function callOver(s){
-  if(numb?.over||story.log?.step?.()!==s)return;numb??={t:0};numb.over=true;chat?.stop();
+  if(numb?.over||story.log?.step?.()!==s)return;numb??={t:0};numb.over=true;chat?.stop();const visit=left;
   const last=lines(s.chat)?.slice(-1);if(last)chat?.play(s.chat+'-last',[{...last[0],seconds:2.6}]);
-  await later(1500);director?.black(true);sound('heart',{});await later(1700);if(disposed)return;
+  await later(1500);if(disposed||left!==visit)return;director?.black(true);sound('heart',{});await later(1700);if(disposed||left!==visit)return;
   chat?.stop();stopRaid();const b=api.battle;if(b?.combat)b.combat.hp=b.playerMaxHp??b.combat.maxHp;b?.onChange?.(b);party.numb=0;director?.numb(0);numb=null;done(s);
-  await later(900);director?.black(false);
+  await later(900);if(left===visit)director?.black(false);
  }
 
  // ---- the one who comes in with a sword (E33) ----
@@ -146,7 +148,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   if(!bout&&!within(s.at))return;
   if(!bout){bout={over:false};party.rival=rival;rival.begin();api.holdCombatMusic?.(true);if(s.chat&&chat)chat.play(s.chat,lines(s.chat));return;}
   if(bout.over)return;const end=rival.update(dt,state.ready&&!story.dialogueOpen);if(!end)return;
-  bout.over=true;void (async()=>{sound('heart',{});await later(700);director?.black(true);await later(900);if(disposed)return;rival?.end();party.rival=null;api.holdCombatMusic?.(false);bout=null;done(s);await later(500);director?.black(false);})();
+  // Left meanwhile (the title): the picture is not darkened behind it, and the bout is fought again.
+  bout.over=true;const visit=left;void (async()=>{sound('heart',{});await later(700);if(disposed||left!==visit)return;director?.black(true);await later(900);if(disposed||left!==visit)return;rival?.end();party.rival=null;api.holdCombatMusic?.(false);bout=null;done(s);await later(500);if(left===visit)director?.black(false);})();
  }
 
  // ---- what the party tells ----
@@ -222,7 +225,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   rested(){if(!row)return;party.revive?.();paintSky();},
   // Up to where a raid's foes may come from (tests, and a guard for data).
   limit:ENEMY_ARENA_RADIUS,
-  leave(){director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
+  leave(){left++;director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
   dispose(){disposed=true;rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
   inspect:()=>({row:row?.at??null,raid:raid?{left:raid.left,alive:raid.alive}:null,numb:numb?{...numb}:null,beat:beating?.id??null,chat:chat?.id??null,rival:rival?.inspect()??null,stage:director?.inspect()??null}),
  };

@@ -28,5 +28,5 @@ test('the settings row writes the choice in every language and main.js turns onl
  assert.equal(mountCameraTurnSettings({doc:document,host,t:key=>key}),null,'one row');row.dispose();assert.equal(host.querySelector('[data-camera-turn]'),null);
  for(const lang of ['ko','en','ja','vi','zh']){const src=readFileSync(new URL(`../src/v03/locales/${lang}.js`,import.meta.url),'utf8');for(const key of ['settings.cameraTurn','settings.cameraTurnFixed','settings.cameraTurnFollow','settings.cameraTurnNote'])assert.ok(src.includes(`'${key}':`),lang+' '+key);}
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(main,/if\(world\.gameplayV03&&!input\.cameraPointers\?\.size&&input\.mousePointer==null&&!world\.v03\?\.cameraFocus\)followTurn\(world\.camera,movement\.x,movement\.y,/);
+ assert.match(main,/if\(world\.gameplayV03&&[^;{}]*?!input\.cameraPointers\?\.size&&input\.mousePointer==null&&!world\.v03\?\.cameraFocus\)followTurn\(world\.camera,movement\.x,movement\.y,/);
 });

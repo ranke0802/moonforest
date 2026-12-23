@@ -177,16 +177,16 @@ test('town services hand a level-up to the 0.3 moment, and keep the old message 
   ctx.after(()=>town.dispose());return {town,notes,events};
  };
  const a=open(()=>true);
- assert.ok(a.town.creditQuestExperience(['M03'])>0);
- assert.equal(a.events.length,1);// M03: 100 XP from level 1 (40 for level 2, 90 for level 3).
+ assert.ok(a.town.creditQuestExperience(['M08'])>0);
+ assert.equal(a.events.length,1);// M08: 300 XP from level 1 (120 for level 2, 270 for level 3).
  assert.equal(a.events[0].level,3);assert.equal(a.events[0].points,2);
  assert.equal(a.events[0].cap,20);assert.ok(a.events[0].ratio>=0&&a.events[0].ratio<1);
  assert.deepEqual(a.notes,[]);
- const b=open(null);b.town.creditQuestExperience(['M03']);
+ const b=open(null);b.town.creditQuestExperience(['M08']);
  assert.deepEqual(b.notes,[t('reward.levelUp',{level:3})]);
- const c=open(()=>false);c.town.creditQuestExperience(['M00']);
+ const c=open(()=>false);c.town.creditQuestExperience(['M04']);
  assert.deepEqual(c.notes,[t('reward.levelUp',{level:2})],'a refused moment falls back to the message');
- assert.equal(c.town.creditQuestExperience(['M00']),0);
+ assert.equal(c.town.creditQuestExperience(['M04']),0);
 });
 
 test('every banner word exists in the five languages',async()=>{
