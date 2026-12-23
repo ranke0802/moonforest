@@ -4,17 +4,19 @@ import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {BOSS_HEAVY_ATTACKS} from '../boss-spec.js';
 import {playerHurtBonus} from '../player-dimensions.js';
 import {hitMarkMaterial} from './hit-marks.js';
-import {tellState} from './attack-tells.js';
+import {tellState,unseen} from './attack-tells.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
-// RPG / Brawl-style ground attack telegraph renderer for 0.3 (2026-12-07).
+// Where and when a foe's blow lands, told by the ground itself (2026-12-07; painted anew 2026-12-23, user: "이상한 소리와 함께
+// 허접한 이펙트", "애들 장난감 같지 않음?" of the flat orange fans and rings).
 //
-// Draws terrain-conforming danger zones with crisp outer boundaries, subtle hazard hatching,
-// a real-time fill wave synchronized to impact timing, leading-edge glow, parry-window pulse,
-// and animated chevrons for directional charges:
-//   - SHAPE_CIRCLE (0): AOE slams/spins, mauls, ranged arrow/ember landing zones (with target ticks)
-//   - SHAPE_CONE   (1): directional melee cleaves/bites/swipes matching monster yaw & reach
-//   - SHAPE_RECT   (2): straight charge lanes (wolf gallop-ram crouch/charge, boar charge, leap kicks)
+// The earth in the blow's reach is singed: soot with a torn hem that lies exactly on the reach, and furrows torn along the
+// way the blow goes (a beast's claws: five narrow ones; a weapon: three; a charge: the ruts of its run; an arrow: one; a slam: cracks
+// from its middle). A front of embers eats its way from the foe to the hem and arrives with the blow: how far it still has to
+// go is how long there is. At the last moment the hem itself burns. Then the furrows flare up and the soot blows away.
+//   - SHAPE_CIRCLE (0): slams, spins, mauls, the landing place of the shaman's spell (violet embers)
+//   - SHAPE_CONE   (1): bites, claws, cleaves; the foe's yaw and reach
+//   - SHAPE_RECT   (2): charges, leaping kicks, the lane of an arrow
 //
 // Cost: ONE batched mesh (TELEGRAPH_SLOTS × 7×7 grid = 392 verts / 576 tris max), ONE draw call
 // while any telegraph is visible, disabled (0 draws) otherwise. Zero per-frame heap allocations.
@@ -31,7 +33,7 @@ const VERTS_PER_SLOT = GRID * GRID;
 const QUADS_PER_SLOT = (GRID - 1) * (GRID - 1);
 const TOTAL_VERTS = TELEGRAPH_SLOTS * VERTS_PER_SLOT;
 const LIFT = 0.045;
-const IMPACT_FLASH_SECONDS = 0.14;
+const IMPACT_FLASH_SECONDS = 0.30;
 
 const RECT_BOSS_STATES = new Set(['Lunge_Spin_Kick', 'Flying_Fist_Kick', 'Rising_Flying_Kick']);
 
@@ -98,98 +100,60 @@ const fragment = `
  uniform float uTime;
  varying vec3 vWorld;
  varying vec2 vUV;
- varying vec4 vTeleA;
- varying vec4 vTeleB;
+ varying vec4 vTeleA; // shape, progress (1..2: the blow has landed), strength, cone: half angle, run: length over width
+ varying vec4 vTeleB; // metres (radius, run: half width), seed, furrows, danger (0, 1 heavy or charge, 2 witchcraft)
  ${CAVE_FOG_GLSL}
-
+ float dice(float n){return fract(sin(n*12.9898+4.137)*4375.85453);}
  void main(){
-  float masterAlpha = vTeleA.z;
-  if(masterAlpha <= 0.004 || caveFogHidesInk(vWorld)) discard;
-
-  float shape = vTeleA.x;
-  float rawProg = vTeleA.y;
-  float param = vTeleA.w;
-  float prog = clamp(rawProg, 0.0, 1.0);
-  float impactFlash = max(0.0, rawProg - 1.0);
-  vec3 baseColor = vTeleB.rgb;
-  float dangerKind = vTeleB.w; // 0 normal, 1 heavy/charge, 2 arcane/ranged
-
-  float inside = 0.0;
-  float edgeDist = 1.0;
-  float fillCoord = 0.0;
-
-  if(shape < 0.5){
-   // CIRCLE AOE / RANGED TARGET
-   float r = length(vUV);
-   if(r > 1.02) discard;
-   inside = 1.0 - smoothstep(0.985, 1.015, r);
-   edgeDist = max(0.0, 1.0 - r);
-   fillCoord = r;
-  } else if(shape < 1.5){
-   // CONE / ARC CLEAVE (forward is +vUV.y)
-   float r = length(vUV);
-   if(r > 1.02) discard;
-   float halfAngle = max(0.2, param);
-   float ang = r > 0.001 ? abs(atan(vUV.x, vUV.y)) : 0.0;
-   float angMargin = halfAngle - ang;
-   float sideDist = r * sin(clamp(angMargin, -1.57, 1.57));
-   float arcDist = 1.0 - r;
-   if(sideDist < -0.025 || r < 0.02) discard;
-   inside = (1.0 - smoothstep(0.985, 1.015, r)) * smoothstep(-0.02, 0.015, sideDist);
-   edgeDist = max(0.0, min(arcDist, max(0.0, sideDist)));
-   fillCoord = r;
-  } else {
-   // RECTANGULAR CHARGE LANE (vUV.x in [-1,1], vUV.y in [0,1] forward) — ZERO >>> chevrons, ZERO stripes!
-   float ax = abs(vUV.x);
-   float ay = vUV.y;
-   if(ax > 1.03 || ay < -0.03 || ay > 1.03) discard;
-   float aspect = max(0.6, param);
-   float dx = 1.0 - ax;
-   float dyFront = (1.0 - ay) * aspect * 2.0;
-   float dyBack = ay * aspect * 2.0;
-   inside = (1.0 - smoothstep(0.97, 1.02, ax)) * smoothstep(-0.02, 0.015, ay) * (1.0 - smoothstep(0.985, 1.02, ay));
-   edgeDist = max(0.0, min(dx, min(dyFront, dyBack)));
-   fillCoord = ay;
+  float strength=vTeleA.z,shape=vTeleA.x;
+  if(strength<=0.004||caveFogHidesInk(vWorld))discard;
+  float prog=clamp(vTeleA.y,0.,1.),struck=max(0.,vTeleA.y-1.),metres=max(0.2,vTeleB.x),seed=vTeleB.y,many=max(1.,vTeleB.z),kind=vTeleB.w;
+  vec4 earth=texture2D(uAtlas,vWorld.xz*0.21+seed*0.37),grit=texture2D(uAtlas,vWorld.zx*0.79-seed*0.21);
+  float wander=(earth.g-0.5)*0.34+(grit.g-0.5)*0.12;
+  // hem: metres to the border. go: 0 at the foe, 1 where the blow ends. span: metres from the one to the other.
+  // lane: which furrow, and how far beside its middle, in furrows. gap: metres between two of them here.
+  float hem,go,span,lane,gap;
+  if(shape<0.5){
+   float r=length(vUV);if(r>1.)discard;
+   go=r;span=metres;hem=(1.-r)*metres;lane=(atan(vUV.x,vUV.y)/6.2831853+0.5)*many;gap=6.2831853*r*metres/many;
+  }else if(shape<1.5){
+   float r=length(vUV),turn=atan(vUV.x,vUV.y),half0=max(0.2,vTeleA.w);if(r>1.||abs(turn)>half0)discard;
+   go=r;span=metres;hem=min((1.-r)*metres,r*metres*sin(min(1.5707,half0-abs(turn))));
+   float bend=(go-0.55)*(go-0.55)*0.42*(seed>0.5?1.:-1.);lane=(turn/half0*0.86+bend)*0.5*many+0.5*(many-1.);gap=2.*half0*r*metres/(0.86*many);
+  }else{
+   if(abs(vUV.x)>1.||vUV.y<0.||vUV.y>1.)discard;
+   span=max(0.6,vTeleA.w)*2.*metres;go=vUV.y;hem=min((1.-abs(vUV.x))*metres,(1.-go)*span);
+   hem=min(hem,go*span+0.10);lane=vUV.x*0.5*many+0.5*(many-1.);gap=2.*metres/many;
   }
-
-  if(inside <= 0.002) discard;
-
-  // Approved Style A Calligraphic Telegraph: soft organic brush perimeter matching fill hue (slightly deeper/richer, NO glaring tape!)
-  vec4 tex = texture2D(uAtlas, vUV * 0.55 + vec2(0.5, 0.5 - fillCoord * 0.14));
-  float eD = max(0.0, edgeDist + (tex.g - 0.5) * 0.022);
-  float bw = shape > 1.5 ? 0.048 : 0.034;
-
-  float rimLine = 1.0 - smoothstep(bw * 0.12, bw, eD);
-  float softInner = (1.0 - smoothstep(0.0, bw * 2.4, eD)) * 0.14;
-
-  // Clean advancing ink-brush tension wave synchronized to impact timing
-  float fillEdge = max(0.02, prog);
-  float filled = 1.0 - smoothstep(fillEdge - 0.042, fillEdge + 0.018, fillCoord + (tex.r - 0.5) * 0.032);
-  float wave = exp(-pow((fillCoord - fillEdge) / 0.034, 2.0)) * smoothstep(0.04, 0.14, prog);
-
-  // 0Hz single monotonic warm ivory-gold snap-lock at 84%..100% (ZERO 28Hz strobe!)
-  float lock = smoothstep(0.84, 0.94, prog);
-  float hot = max(lock, impactFlash);
-
-  vec3 midC = dangerKind > 1.5 ? vec3(0.76, 0.24, 0.56) : mix(vec3(0.82, 0.28, 0.18), baseColor, 0.30);
-  vec3 rimC = mix(midC * 0.78, vec3(0.54, 0.12, 0.09), 0.35);
-  vec3 lockC = vec3(1.0, 0.92, 0.72);
-
-  float baseA = 0.11;
-  float fillA = filled * (0.20 + 0.06 * prog) * (0.76 + 0.24 * tex.a);
-  float rimA = rimLine * 0.28 + softInner * 0.55;
-  float waveA = wave * 0.32;
-
-  vec3 fillCol = mix(midC, vec3(0.92, 0.44, 0.20), prog * 0.35);
-  vec3 edgeCol = mix(rimC, lockC, hot * 0.65);
-  vec3 waveCol = mix(vec3(0.96, 0.68, 0.34), lockC, 0.45 + 0.55 * hot);
-
-  vec3 premul = fillCol * (baseA + fillA)
-              + edgeCol * rimA
-              + waveCol * waveA
-              + lockC * impactFlash * 0.36;
-  float outA = clamp((baseA + fillA + rimA * 0.88 + waveA * 0.65 + impactFlash * 0.28) * inside * masterAlpha, 0.0, 0.68);
-  gl_FragColor = vec4(premul * inside * masterAlpha, outA);
+  // The hem is torn, never beyond the reach: what the picture shows is where it hurts.
+  float torn=hem-0.015-0.16*max(0.,earth.g-0.42)-0.10*max(0.,grit.g-0.45),inside=smoothstep(0.,0.035,torn);
+  if(inside<=0.002)discard;
+  // The front: metres it has still to go here (less than none: it has passed).
+  float ahead=(go-prog)*span+wander*0.9,burnt=smoothstep(0.06,-0.06,ahead),lock=smoothstep(0.80,0.97,prog);
+  // The furrows: pointed at both ends, each with its own beginning and end.
+  float cell=floor(lane+0.5);cell=shape<0.5?mod(cell,many):clamp(cell,0.,many-1.);
+  float own=dice(cell+seed*31.),own2=dice(cell*3.1+seed*17.),from=shape>1.5?0.02+0.10*own:shape<0.5?0.05+0.10*own:0.13+0.13*own,to=shape<0.5?0.62+0.36*own2:0.84+0.14*own2;
+  float off=(shape<0.5?(fract(lane+0.5)-0.5)-(own-0.5)*0.55-(own2-0.5)*0.9*(go-0.3):lane-cell-(own-0.5)*0.34)*gap+wander*(shape<0.5?1.05:shape<1.5?0.34:0.62)+(shape<0.5?(grit.g-0.5)*0.13:0.),deepest=(kind>0.5&&kind<1.5?0.075:0.055)*(many<3.5?1.35:1.)*(0.55+0.75*own2);
+  float wide=min(gap*0.42,deepest)*smoothstep(from,from+0.20,go)*(1.-smoothstep(to-0.42,to,go))*(0.60+0.80*grit.r);
+  float beside=abs(off),cut=(1.-smoothstep(wide*0.80,wide+0.012,beside))*step(0.004,wide),core=(1.-smoothstep(wide*0.30,wide*0.62,beside))*step(0.010,wide);
+  float thrown=cut<0.5?(1.-smoothstep(wide*1.1,wide*2.3+0.02,abs(off+wide*0.6)))*step(0.004,wide)*smoothstep(0.42,0.62,grit.a):0.;
+  // Embers: in the furrows behind the front, along the front, in the hem, as crumbs on burnt ground.
+  float trail=burnt*exp(min(0.,ahead)*1.7),line=(1.-smoothstep(0.012,0.050+0.045*grit.r,abs(ahead)))*smoothstep(0.30,0.52,grit.g*0.6+earth.r*0.55)*smoothstep(0.03,0.10,prog)*(1.-struck);
+  float rim=(1.-smoothstep(0.010,0.045+0.03*grit.r,torn-0.012))*smoothstep(0.24-0.22*lock,0.52-0.22*lock,earth.a*0.55+grit.r*0.5);
+  float crumb=smoothstep(0.80,0.92,grit.b*0.5+grit.g*0.75)*burnt*exp(min(0.,ahead)*2.4);
+  float heat=max(max(core*max(trail*0.95+0.12*burnt,lock*burnt),line*0.92),max(rim*(0.40+0.14*prog+0.60*lock),crumb*0.55));
+  heat=max(heat,struck*max(core,rim*0.8));heat=clamp(heat,0.,1.);
+  vec3 low=kind>1.5?vec3(0.20,0.03,0.24):vec3(0.34,0.030,0.012),mid=kind>1.5?vec3(0.62,0.15,0.58):vec3(0.93,0.23,0.045),hot=kind>1.5?vec3(1.,0.74,0.93):vec3(1.,0.76,0.36);
+  vec3 ember=mix(mix(low,mid,smoothstep(0.10,0.52,heat)),hot,smoothstep(0.66,1.,heat));
+  // Soot: thin in the open, thick at the hem, in the furrows and where the front has been.
+  float soot=0.15+0.27*burnt+0.44*(1.-smoothstep(0.02,0.34,torn+0.10*(grit.g-0.5)));soot*=0.62+0.62*earth.a;
+  soot=max(min(0.74,soot)*(1.-0.35*thrown),cut*0.90);
+  vec3 ground0=mix(vec3(0.050,0.036,0.032),vec3(0.30,0.22,0.16),thrown*0.55*(1.-cut));
+  float glow=smoothstep(0.08,0.40,heat),near=(1.-smoothstep(0.,0.24,beside-wide))*step(0.01,wide)*max(trail,struck)*0.17+(1.-smoothstep(0.,0.30,abs(ahead)))*0.11*step(0.03,prog)*(1.-struck);
+  float a=max(soot,glow*0.94);
+  vec3 col=mix(ground0*a,ember*a,glow)+mid*near*(1.-glow)*(1.+0.9*struck);
+  float there=inside*strength;
+  gl_FragColor=vec4(col*there,clamp(a,0.,0.96)*there);
  }`;
 
 function buildGeometry() {
@@ -220,6 +184,7 @@ function buildGeometry() {
 
 // Classify an active foe's attack into a reusable descriptor (writes into `out`, zero allocations).
 export function classifyFoeTelegraph(foe, out) {
+  if (unseen(foe)) return false;
   const b = foe?.brain;
   // A story-driven attack (story.js, the first fight's wolf drills): the story says where the zone is.
   // foe.storyTell = {shape,x,y,z,yaw,width,length,startOffset,radius,halfAngle,progress,danger,serial} or null.
@@ -585,11 +550,13 @@ export function syncFoeTelegraphZone(foe) {
   return zone;
 }
 
-const DANGER_COLORS = [
-  [0.98, 0.24, 0.14], // 0: standard melee / arrow — vivid crimson-vermilion
-  [1.0, 0.14, 0.12],  // 1: heavy / charge / boss — intense scarlet-amber
-  [0.95, 0.20, 0.52], // 2: arcane / shaman — crimson-magenta
-];
+// How many furrows a blow tears: the claws of a beast, the ruts of a charge, the shaft of an arrow, the cracks of a slam.
+const CLAWED = new Set(['bear', 'wolf', 'boar', 'fox', 'ghoul-warrior', 'zombie']);
+function furrowsOf(foe, zone) {
+  if (zone.shape === SHAPE_CIRCLE) return zone.radius > 1.7 ? 11 : 8;
+  if (zone.shape === SHAPE_RECT) return zone.width < 1 ? 1 : 4;
+  return foe?.v02ContactParts || foe?.regularWolfId || CLAWED.has(foe?.kind) ? 5 : 3;
+}
 
 export function createAttackTelegraph({scene, encounters = () => null, ground = () => null, now = () => performance.now()} = {}) {
   const mesh = new Mesh('v03-attack-telegraph', scene);
@@ -646,13 +613,15 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
     progress: 0,
     danger: 0,
     alpha: 0,
+    seed: 0,
+    furrows: 3,
   }));
   const scratch = {
     shape: 0, cx: 0, cy: 0, cz: 0, yaw: 0, radius: 1, width: 1, length: 1,
     startOffset: 0, halfAngle: 1, progress: 0, danger: 0, serial: 0, lockKey: 0,
   };
 
-  let ready = false, disposed = false, liveCount = 0, lastClock = now() / 1000;
+  let ready = false, disposed = false, liveCount = 0, serial = 0.23, lastClock = now() / 1000;
   const preparation = prepareModelShaders({meshes: [mesh]}, {includeInstanceVariants: false, keepPrograms: false})
     .then(() => { ready = !disposed; })
     .catch(error => { if (!disposed && !scene.isDisposed) console.warn('[MoonForest 0.4] attack telegraph preparation', error); });
@@ -669,8 +638,7 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
     const sinY = Math.sin(slot.yaw), cosY = Math.cos(slot.yaw);
     const rightX = cosY, rightZ = -sinY;
     const fwdX = sinY, fwdZ = cosY;
-    const rgb = DANGER_COLORS[slot.danger] ?? DANGER_COLORS[0];
-    const halfW = slot.width * 0.5;
+    const halfW = slot.width * 0.5, metres = shape === SHAPE_RECT ? halfW : slot.radius;
     const param = shape === SHAPE_RECT
       ? slot.length / Math.max(0.5, slot.width)
       : shape === SHAPE_CONE ? slot.halfAngle : 0;
@@ -707,9 +675,9 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
         teleA[p4 + 1] = slot.progress;
         teleA[p4 + 2] = slot.alpha;
         teleA[p4 + 3] = param;
-        teleB[p4] = rgb[0];
-        teleB[p4 + 1] = rgb[1];
-        teleB[p4 + 2] = rgb[2];
+        teleB[p4] = metres;
+        teleB[p4 + 1] = slot.seed;
+        teleB[p4 + 2] = slot.furrows;
         teleB[p4 + 3] = slot.danger;
         v++;
       }
@@ -799,6 +767,8 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
           slot.length = zone.length;
           slot.startOffset = zone.startOffset;
           slot.halfAngle = zone.halfAngle;
+          slot.furrows = furrowsOf(foe, zone);
+          slot.seed = (serial = (serial + 0.381966) % 1);
         }
         slot.progress = zone.progress;
         slot.danger = zone.danger;
@@ -806,7 +776,7 @@ export function createAttackTelegraph({scene, encounters = () => null, ground = 
       }
     }
 
-    // Step 3: convert just-impacted slots into a crisp 0.14s impact flash; drop interrupted ones
+    // Step 3: convert just-impacted slots into a short flare; drop interrupted ones
     let activeNow = 0;
     for (let s = 0; s < TELEGRAPH_SLOTS; s++) {
       const slot = slots[s];

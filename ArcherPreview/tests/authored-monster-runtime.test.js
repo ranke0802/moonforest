@@ -28,3 +28,15 @@ test('0.3 releases off-map held species on map departure and title return, while
  assert.equal(held.size,0);
  runtime.dispose();
 });
+
+test('a den the story keeps empty is neither fetched nor filled, and fills once the story lets it (chapter 2: no bear on the plains)',async()=>{
+ const world={mapId:'great-plains',gameplayV03:true,terrain:{heightAt:()=>0},navigation:{free:()=>true}},battle={encounters:[]},player={position:new Vector3(0,0,0)},state={ready:true,dead:false,paused:false},held=[],spawned=[];let away=new Set(['g2']);
+ const Factory=()=>{const f=()=>{};f.retain=def=>{held.push(def.actorDefinitionId);return {ready:Promise.resolve(),release(){}};};f.dispose=()=>{};return f;};
+ class Pop{constructor(){this.entries=[];}setPaused(){}update(){}observe(){}recycle(){}leaveMap(){}dispose(){}diagnostics(){return {entries:0};}async spawn(id,context){spawned.push(context.row.groupId);const record={state:'active',flags:{death:false},spawnContext:context,definition:{actorDefinitionId:id},adapter:{encounter:{active:true,actor:{position:new Vector3(0,0,0),setEnabled(){}},brain:{hp:1}}}};this.entries.push(record);return record;}}
+ const doc=emptyMonsterSpawns();doc.maps['great-plains']=[row('w1',{definitionId:'alpha-wolf.r8',groupId:'g1'}),row('b1',{definitionId:'guardian-bear.standard',groupId:'g2'})];
+ const runtime=createAuthoredMonsterRuntime({world,battle,getPlayer:()=>player,getState:()=>state,storage:{getItem:()=>null,setItem(){}},defaultDocument:doc,defaultRevision:'r-test',barred:id=>away.has(id),Factory,Population:Pop});
+ await runtime.preload();assert.deepEqual(held,['alpha-wolf.r8']);
+ const play=async n=>{for(let i=0;i<n;i++){runtime.beforeBattle(.5,player,'great-plains');runtime.afterBattle?.(.5,player,'great-plains');await tick();await tick();}};
+ await play(20);assert.deepEqual([...new Set(spawned)],['g1']);
+ away=new Set();await play(20);assert.ok(spawned.includes('g2'));runtime.dispose();
+});

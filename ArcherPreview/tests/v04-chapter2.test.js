@@ -38,7 +38,7 @@ test('chapter 2: fourteen quests in order, the same steps, lines and paintings i
 test('every cue stands: its set, its people, its poses, its camera',()=>{
  const sets=new Set(Object.keys(STAGE_SETS)),cams=new Set(['two','wide','e','j','h','r','ej','hands','jback','back','back2','moonwide','high','high2']),looks=new Set(['e','j','h','c','r','arm','out','down','driver']);
  // The wagon's own shots (stage-director.js rideShot).
- const ride=new Set(['plains','bed','bed2','driver','driver2','trees','pass','limp','stop','over','over2','eface','far','near']);
+ const ride=new Set(['plains','bed','bed2','bed3','driver','driver2','trees','pass','limp','stop','over','over2','eface','far','near']);
  const story=elenaJournal('ko'),cues=[];for(const [id,lines] of Object.entries(story.DIALOGUES)){let set=null;for(const line of lines)if(line.cue){set=line.cue.set??set;cues.push([id,line.cue,set]);}}
  for(const quest of story.QUESTS)for(const step of quest.steps)if(step.beat)cues.push([step.id,step.beat.cue,step.beat.cue.set]);
  assert.ok(cues.length>60);
@@ -147,4 +147,9 @@ test('five languages in every row: none empty, none in another’s letters',()=>
  for(const [id,rows] of Object.entries(LINES))for(const row of rows)if(Array.isArray(row))check(id,row.slice(2));
  for(const table of [TITLES,OBJECTIVES,WORDS])for(const [id,texts] of Object.entries(table))check(id,texts);
  for(const [id,rows] of Object.entries(TIP_TEXT))for(const texts of rows)check(id,texts);
+});
+test('no grizzly is on the plains in chapter 2: every den of one stays empty (user 2026-12-23)',async()=>{
+ const {PLAINS_MONSTER_GROUPS}=await import('../src/plains-monster-spawns.js'),bears=PLAINS_MONSTER_GROUPS.filter(group=>group.members.some(([id])=>id.startsWith('guardian-bear'))).map(group=>group.id);
+ assert.ok(bears.length>=2);assert.deepEqual([...elenaJournal('ko').PEACE.dens].sort(),bears.sort());
+ const one=await import('../src/v03/data/chapter1.js');assert.equal(one.PEACE,undefined,'chapter 1 keeps its bear');
 });

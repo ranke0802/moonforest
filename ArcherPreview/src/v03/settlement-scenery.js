@@ -6,6 +6,7 @@ import {COLLIDER_SHAPES} from '../village-layout-base.js';
 import {FOREST_CAVE} from '../monster-forest-layout.js';
 import {isSoftVegetation} from '../scenery-collision-policy.js';
 import {CAVE_BREACH_PLACEMENT} from './data/destructibles.js';
+import {PLAINS_ROUTES} from '../great-plains-layout-base.js';
 
 // Seven cliff buttresses were planted at sea level. These four either pierce
 // the bear's fighting shelf or place an invisible solid underneath its path.
@@ -184,6 +185,17 @@ function clampForestOuterTree(p) {
   return next;
 }
 
+// The trees of the forest's edge come from the forest map's own scatter: a few stood at the very edge of the road, one in the side
+// track to the resting place. They step back until a horse with its rider passes beside the track (user 2026-12-23).
+export const TREE_ROAD_ROOM=.9;
+function roadEdge(x,z){let best=null,least=Infinity;for(const route of PLAINS_ROUTES)for(const [px,pz] of route.samples){const d=Math.hypot(x-px,z-pz)-route.width/2;if(d<least){least=d;best=[px,pz];}}return {gap:least,x:best[0],z:best[1]};}
+function besideRoad(p){
+  if(p.kind!=='tree'||p.decorative||!p.colliderRadius)return p;
+  let {x,z}=p,edge=roadEdge(x,z);if(edge.gap-p.colliderRadius>=TREE_ROAD_ROOM)return p;
+  for(let i=0;i<8&&edge.gap-p.colliderRadius<TREE_ROAD_ROOM;i++){const dx=x-edge.x,dz=z-edge.z,d=Math.hypot(dx,dz)||1,step=TREE_ROAD_ROOM+.01-(edge.gap-p.colliderRadius);x+=dx/d*step;z+=dz/d*step;edge=roadEdge(x,z);}
+  return {...p,x,z};
+}
+
 // 0.3 monster-forest obstacle builder that honors goblin camp box footprints and
 // clamped outer trees while leaving monster-forest-layout.js untouched for 0.2.
 export function forestSettlementObstacles(placements) {
@@ -247,7 +259,7 @@ export function settlementPlacements(mapId,base) {
   }else if(mapId==='village'){
     placements=[...base.filter(p=>!excludedVillagePlacements.has(p.id)),inn,...villageGate,...villagePolish,...villagePlainsVistaProps];
   }else{
-    placements=[...base.filter(p=>!summitRocks.has(p.id)),...farGate,...plainsFords,...plainsRuins];
+    placements=[...base.filter(p=>!summitRocks.has(p.id)).map(besideRoad),...farGate,...plainsFords,...plainsRuins];
   }
   extensions.set(base,{mapId,placements});
   immutableBases.set(placements,base);

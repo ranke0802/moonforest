@@ -8,7 +8,7 @@
 // The warrior's actor waits at the played one's place; the bodies are the party's (party.js hands them over while a stage
 // is up). Camera: story.js cameraFocus → main.js follows it exactly. Cuts, with a slow drift inside a shot.
 // Lifetime: one per game; a stage belongs to one map visit (leave()).
-import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {openSpot} from './party-ground.js';
 import {POSES,createActorPose,layBody} from './party-poses.js';
 import {STAGE_SETS} from '../data/chapter2/stage.js';
@@ -16,7 +16,7 @@ import {STAGE_SETS} from '../data/chapter2/stage.js';
 const STYLE='v04-stage-style',CSS=`
 .v04-fade{position:fixed;inset:0;z-index:840;background:#07060a;opacity:0;pointer-events:none;transition:opacity .28s ease}
 .v04-fade.is-on{opacity:1}
-.v04-beat{all:unset;box-sizing:border-box;position:fixed;left:50%;bottom:clamp(64px,17vh,150px);transform:translateX(-50%);z-index:850;display:flex;align-items:center;gap:12px;padding:12px 24px 12px 14px;border-radius:999px;cursor:pointer;color:#fff4d6;font:600 clamp(15px,2.3vmin,19px)/1.3 var(--v03-font,inherit);background:linear-gradient(180deg,#2d2418e8,#17120ce8);border:1px solid #dfb48199;box-shadow:0 8px 26px #000a;touch-action:manipulation;-webkit-tap-highlight-color:transparent;animation:v04-beat-in .5s ease both}
+.v04-beat{all:unset;box-sizing:border-box;position:fixed;left:50%;bottom:clamp(64px,calc(17vh / var(--v03-ui,1)),150px);transform:translateX(-50%);z-index:850;display:flex;align-items:center;gap:12px;padding:12px 24px 12px 14px;border-radius:999px;cursor:pointer;color:#fff4d6;font:600 clamp(15px,calc(2.3vmin / var(--v03-ui,1)),19px)/1.3 var(--v03-font,inherit);background:linear-gradient(180deg,#2d2418e8,#17120ce8);border:1px solid #dfb48199;box-shadow:0 8px 26px #000a;touch-action:manipulation;-webkit-tap-highlight-color:transparent;animation:v04-beat-in .5s ease both}
 .v04-beat[hidden]{display:none}
 .v04-beat kbd{min-width:34px;height:34px;padding:0 8px;box-sizing:border-box;display:grid;place-items:center;border-radius:9px;font:700 15px/1 var(--v03-font,inherit);color:#241a0c;background:#f0cf94}
 .v04-beat:active{transform:translateX(-50%) scale(.96)}
@@ -33,7 +33,7 @@ html[data-v04-stage] .v03-dialogue-text{min-height:0;text-align:center;font-size
 html[data-v04-stage] .v03-dialogue-head{justify-content:center}
 html[data-v04-stage] .v03-dialogue-hint{display:none}
 html[data-v04-stage] #stream-loading{display:none!important}
-html[data-v04-stage] .v04-chat{bottom:clamp(20px,6vh,60px)}
+html[data-v04-stage] .v04-chat{bottom:clamp(20px,calc(6vh / var(--v03-ui,1)),60px)}
 @media (prefers-reduced-motion:reduce){.v04-fade{transition:none}.v04-beat{animation:none}}
 `;
 const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika'});
@@ -126,9 +126,24 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const other=people.get(one.role==='e'?'j':'e');if(!other?.rig)return null;handsOf(other,palm);lay.set(one.x-palm.x,0,one.z-palm.z).normalize();palm.addInPlace(lay.scaleInPlace(.185));
   const rx=Math.cos(one.yaw)*one.rig.left,rz=-Math.sin(one.yaw)*one.rig.left;grip.left.set(palm.x+rx*.065,palm.y-.005,palm.z+rz*.065);grip.right.set(palm.x-rx*.065,palm.y-.035,palm.z-rz*.065);return grip;
  }
- // The bell's rope (the set's own), in her left hand: it hangs on that side of her, and her arm is not before her face.
- const rope={left:new Vector3(),right:null};
- function ropeOf(){if(!set?.rope)return null;const [r,f,u]=set.rope,s=Math.sin(set.yaw),c=Math.cos(set.yaw);rope.left.set(set.at.x+c*r+s*f,(set.y??0)+u,set.at.z-s*r+c*f);return rope;}
+ // The bell (the set's own): it swings as she pulls, and its rope with it; her hands stay on the rope, the left one over the right.
+ // toll: seconds since the pull began, below 0 while it hangs still. pull: radians toward her; draw: seconds of the pull; beat, die: how it swings out.
+ const TOLL=Object.freeze({pull:.125,draw:.55,beat:1.55,die:.95,strike:.72,over:5}),rope={left:new Vector3(),right:new Vector3()},axis=new Vector3();let toll=-1,lean=0;
+ const swung=t=>t<0||t>TOLL.over?0:t<TOLL.draw?TOLL.pull*ease(t/TOLL.draw):TOLL.pull*Math.cos((t-TOLL.draw)/TOLL.beat*Math.PI*2)*Math.exp(-(t-TOLL.draw)*TOLL.die);
+ function hang(angle){
+  lean=angle;const node=set?.bell&&api.world?.scene?.getTransformNodeByName?.(set.bell.node);if(!node)return;
+  if(!angle)node.rotationQuaternion=null;else{const one=people.get('e'),[r,f]=set.bell.at,at=spot([r,f]);if(!one)return;axis.set(at.z-one.z,0,one.x-at.x).normalize();Quaternion.RotationAxisToRef(axis,angle,node.rotationQuaternion??=new Quaternion());}
+  // It is still scenery: its matrices stand unless it swings (scenery-items.js).
+  node.computeWorldMatrix(true);for(const mesh of node.getChildMeshes?.()??[])mesh.freezeWorldMatrix?.();
+ }
+ // The wrists beside the rope, metres before it and to the hand’s own side: measured on her hands, the rope goes through both fists.
+ const FIST=Object.freeze([.043,.027]);
+ function ropeOf(one){
+  if(!set?.bell)return null;const [r,f,u]=set.bell.at,at=spot([r,f,0,u]),fx=Math.sin(one.yaw),fz=Math.cos(one.yaw),lx=Math.cos(one.yaw)*one.rig.left,lz=-Math.sin(one.yaw)*one.rig.left;
+  let dx=one.x-at.x,dz=one.z-at.z;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;
+  for(let i=0;i<2;i++){const side=i?rope.right:rope.left,s=i?-1:1,down=u-set.bell.hands[i],out=Math.sin(lean)*down;side.set(at.x+dx*out-fx*FIST[0]+lx*FIST[1]*s,at.y-Math.cos(lean)*down,at.z+dz*out-fz*FIST[0]+lz*FIST[1]*s);}
+  return rope;
+ }
  // Both hands on his breast, as he lies: on her side of it (measured: they lie on him, her knees and her skirt do not reach him).
  function chestOf(one){
   const other=people.get(one.role==='e'?'j':'e'),spine=other?.rig?.find('mixamorig:Spine2');if(!spine||!POSES[other.pose]?.lay)return null;
@@ -139,7 +154,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const nape={left:null,right:new Vector3()};
  function napeOf(one){const s=Math.sin(one.yaw),c=Math.cos(one.yaw),l=one.rig.left;nape.right.set(one.head.x-c*l*NAPE[0]+s*NAPE[2],one.head.y+NAPE[1],one.head.z+s*l*NAPE[0]+c*NAPE[2]);return nape;}
  // Where a pose's hands go: the two of hers (what they are at is also what she looks at: look 'arm').
- const reachOf=(one,kind)=>kind==='rope'?ropeOf():kind==='chest'?chestOf(one):kind==='palm'?palmOf(one):kind==='nape'?napeOf(one):armOf(one,kind==='ribbon');
+ const reachOf=(one,kind)=>kind==='rope'?ropeOf(one):kind==='chest'?chestOf(one):kind==='palm'?palmOf(one):kind==='nape'?napeOf(one):armOf(one,kind==='ribbon');
  function handsOf(one,out){
   const left=one.rig?.find('mixamorig:LeftHand'),right=one.rig?.find('mixamorig:RightHand');if(!left||!right)return out.set(one.x,one.y+1,one.z);
   // The hand that is held out: the one farther from the hips.
@@ -238,10 +253,12 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  function rideShot(name){
   const W=set.at,g=set.y,fx=Math.sin(set.yaw),fz=Math.cos(set.yaw),rx=fz,rz=-fx,t=shotAge,car=carriage(),F=car.seat.feet,see=(out,ahead,right,up)=>out.set(W.x+fx*ahead+rx*right,g+up,W.z+fz*ahead+rz*right);
   if(name==='plains'){const k=ease(t/2.6),hold=Math.min(1.6,Math.max(0,t-2.6)/3);see(eye,-(48-26*k-1.6*hold),24-13*k-.8*hold,42-29*k-.8*hold);see(aim,14-8*k,0,1);}
-  // The two on the bench, from ahead and her side, the canopy behind them (the painting 'spring-wagon'); then she alone.
-  else if(name==='bed'){const k=ease(t/6);see(eye,3.35-.25*k,-1.55+.12*k,2.12);see(aim,F[2]-.05,-.02,1.86);}
-  else if(name==='bed2'){const near=1.22-.12*ease(t/5);see(eye,F[2]+near*.86,-.28-near*.62,2.10);see(aim,F[2]-.06,-.24,1.94);}
-  else if(name==='driver'||name==='driver2'){const near=(name==='driver'?1.55:1.25)-.16*ease(t/5);see(eye,F[2]+near*.68,near*.74,F[1]+1.02);see(aim,F[2],0,F[1]+.92);}
+  // The two on the bench, from ahead over the horse's back, the canopy behind them: she looks at him as he talks, and from her own side that
+  // showed the back of her head. bed2: she alone, looking ahead (the painting 'spring-wagon'); bed3: she alone, turned to him.
+  else if(name==='bed'){const k=ease(t/6);see(eye,3.25-.25*k,.50-.10*k,2.18);see(aim,F[2]-.05,.0,1.84);}
+  else if(name==='bed2'){const near=1.22-.12*ease(t/5);see(eye,F[2]+near*.86,-.31-near*.62,2.10);see(aim,F[2]-.06,-.27,1.94);}
+  else if(name==='bed3'){const near=1.20-.12*ease(t/5);see(eye,F[2]+near*.90,-.31+near*.42,2.12);see(aim,F[2]-.06,-.27,1.93);}
+  else if(name==='driver'||name==='driver2'){const near=(name==='driver'?1.55:1.25)-.16*ease(t/5);see(eye,F[2]+near*.68,near*.74,F[1]+1.02);see(aim,F[2],0,F[1]+(name==='driver'?.99:1.02));}
   else if(set.ride.edge&&(name==='over'||name==='over2'||name==='eface'||name==='far'||name==='near')){
    // By her: over her shoulder to the road, her face, the wagon as she sees it.
    const O=way.edge??=car.edge(),y=height(O.x,O.z),tx=W.x+fx*1.6,tz=W.z+fz*1.6,dx=tx-O.x,dz=tz-O.z,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d,k=ease(t/6);
@@ -393,6 +410,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
    closing=null;turn();cover(false);if(cue)apply(cue,false);key.textContent=shown;key.hidden=!shown;label.textContent=text;button.hidden=false;
    return new Promise(resolve=>{beat={codes,resolve};});
   },
+  // She pulls the bell's rope. Resolves as the bell strikes.
+  async pull(){toll=0;await later(TOLL.strike*1000);},
   // Still dark between two told scenes (chapter-stage.js lets go of it when the story goes on by itself).
   get night(){return night;},day(){if(!night)return;night=false;turn();cover(false);},
   cue:(cue,cutting=false)=>apply(cue,cutting),
@@ -412,6 +431,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
    if(!active)return;if(api.world?.scene!==scene){this.leave();return;}
    if(api.input&&api.input.suspended!==true)api.input.setSuspended(true);
    if(late.length)admit();
+   if(toll>=0){toll+=dt;if(toll>TOLL.over)toll=-1;hang(swung(toll));}
    if(way)travel(dt);frame(dt);
    if(closing!==null&&(closing-=dt)<=0){closing=null;const mine=turn();cover(true);void later(FADE_MS+20).then(()=>{if(mine===turnAt&&!disposed)end();});}
   },

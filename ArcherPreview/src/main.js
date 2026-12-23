@@ -103,6 +103,7 @@ import {createWarriorScabbard} from './v03/warrior-scabbard.js';
 import {createBackpedalPose,isBackpedalInput} from './v03/backpedal-pose.js';
 import {swordsmanshipMode,onSwordsmanshipModeChange,SWORD_GUARD_ICON} from './v03/swordsmanship-mode.js';
 import {blowsOf} from './v03/strike-power.js';
+import {personState} from './v03/party-gear.js';
 import {createFootDust} from './v03/foot-dust.js';
 import {JumpSurfaces} from './v03/jump-surfaces.js';
 import {createSwordTrail,setupSwordTrailSettings} from './sword-trail.js';
@@ -2715,7 +2716,7 @@ try {
       if(world.scene.isDisposed)throw new Error('맵을 다시 열어 주세요.');
       // Refilled on every call (before and after the battle each frame); the runtime reads it at once.
       const authoredMonsterState={ready:false,dead:false,paused:false};
-      const runtime=createAuthoredMonsterRuntime({world,battle:boss,active,getPlayer:()=>actor,getFocus:()=>world.v03?.questSpot??null,storage:journeyStorage,defaultDocument:defaults?.PLAINS_MONSTER_SPAWNS,defaultRevision:defaults?.PLAINS_MONSTER_SPAWNS_REVISION,getState:()=>{const s=authoredMonsterState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.dead=controller?.dead||boss.playerHp<=0;s.paused=(document.hidden&&!playsHidden())||!!document.querySelector('dialog[open]')||!!world.toolLease?.active||!!world.storyboardOpening?.blocksGame;return s;},onDefeat:(event,row)=>{if(row.rewardEnabled)townServices?.defeat(event);if(chapterQuests)chapterQuests.defeat(event,{rewardEnabled:row.rewardEnabled,dropAssetId:row.drop.assetId,dropEffectEnabled:row.drop.effectEnabled});else if(row.rewardEnabled)goldLoot.drop(event.kind,event.position);world.developmentStoryboardLive?.defeat(event);try{world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.4]',error);}},onError:error=>console.error('[몬스터 배치]',error)});
+      const runtime=createAuthoredMonsterRuntime({world,battle:boss,active,getPlayer:()=>actor,getFocus:()=>world.v03?.questSpot??null,barred:id=>world.v03?.denAway?.(id)===true,storage:journeyStorage,defaultDocument:defaults?.PLAINS_MONSTER_SPAWNS,defaultRevision:defaults?.PLAINS_MONSTER_SPAWNS_REVISION,getState:()=>{const s=authoredMonsterState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.dead=controller?.dead||boss.playerHp<=0;s.paused=(document.hidden&&!playsHidden())||!!document.querySelector('dialog[open]')||!!world.toolLease?.active||!!world.storyboardOpening?.blocksGame;return s;},onDefeat:(event,row)=>{if(row.rewardEnabled)townServices?.defeat(event);if(chapterQuests)chapterQuests.defeat(event,{rewardEnabled:row.rewardEnabled,dropAssetId:row.drop.assetId,dropEffectEnabled:row.drop.effectEnabled});else if(row.rewardEnabled)goldLoot.drop(event.kind,event.position);world.developmentStoryboardLive?.defeat(event);try{world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.4]',error);}},onError:error=>console.error('[몬스터 배치]',error)});
       world.authoredMonsters=runtime;world.scene.onDisposeObservable.addOnce(()=>runtime.dispose());return runtime;
     }).catch(error=>{authoredMonsterTask=null;throw error;});world.authoredMonstersTask=authoredMonsterTask;return authoredMonsterTask.then(runtime=>{if(active)runtime.activate?.();return runtime;});
   };
@@ -2909,7 +2910,8 @@ try {
       return true;
     };
     // How the played character strikes with what is worn now (the status window's damage rows; isSwordsmanshipEligible without its moment-to-moment part).
-    const strikeStyle=()=>world.v03?.party?.casting?'light':!swordsmanshipMode()||world.v03?.chainEquipped||NON_SWORDSMANSHIP_TROPHIES.has(equipment?.slots?.sword?.profile??'')?'plain':townServices?.shieldSlotEmpty?'longsword':'shield';
+    // light: whether the blow is Elena's; asked for the one of the two who is not played as well (the status window).
+    const strikeStyle=(light=!!world.v03?.party?.casting)=>light?'light':!swordsmanshipMode()||world.v03?.chainEquipped||NON_SWORDSMANSHIP_TROPHIES.has(equipment?.slots?.sword?.profile??'')?'plain':townServices?.shieldSlotEmpty?'longsword':'shield';
     let longswordTask=null,doppelgangerTask=null;
     const ensureV03Longsword=async()=>{
       if(world.v03Longsword||!world.gameplayV03||world.scene.isDisposed)return world.v03Longsword??null;
@@ -3110,20 +3112,22 @@ try {
           if(!canOpen()||!launch.isConnected||startingMap!==world.mapId||actor!==startingActor||startingGeneration!==world.toolGeneration)return;
           characterMenu??=createCharacterMenu({root,mount:()=>world.riding?.wardrobe,onPause:()=>{input.reset();cancelAttackInput();reconcilePlayback();},
             // Chapter 2: whoever is played stands where the warrior would (party.js); the portrait is of that body.
-            subject:()=>{const party=world.v03?.party,figure=party?.on?party.figure?.():null;
+            subject:who=>{const party=world.v03?.party,figure=party?.on?party.figure?.(who??undefined):null;
               if(actor&&figure)return {camera:world.camera,scene,actor,royalCape:null,standingIdle:null,ridingEquipment:null,canvasRect:canvas.getBoundingClientRect(),...figure};
               return actor&&({camera:world.camera,scene,actor,
               meshes:world.royalCape?.portraitMeshes?[...(container?.meshes??[]),...world.royalCape.portraitMeshes]:container?.meshes,
               royalCape:world.royalCape??null,height:playerDimensions(actor).height,
               standingIdle:world.riding?.riderEquipment?animator?.clips.idle:null,ridingEquipment:world.riding?.riderEquipment,canvasRect:canvas.getBoundingClientRect()});},
-            read:()=>{
+            read:who=>{
               const stats=equipmentStats(equipmentChoices),defense=playerDefense();
-              return {name:world.v03?.playing?({elena:'엘레나',joachim:'요아힘'})[world.v03.party?.active]??'리카':null,equipment:townServices?.equippedFinishes??{...equipmentChoices},tradeBag:townServices?.bag(),attackBonus:townServices?.attackPower??stats.attackBonus,blows:townServices?blowsOf({style:strikeStyle(),attack:townServices.attackPower}):null,rearCritical:!world.v03?.party?.casting,defense,armorDefense:townServices?.armorDefense??defense-stats.defense,
+              const base={name:world.v03?.playing?({elena:'엘레나',joachim:'요아힘'})[world.v03.party?.active]??'리카':null,equipment:townServices?.equippedFinishes??{...equipmentChoices},tradeBag:townServices?.bag(),attackBonus:townServices?.attackPower??stats.attackBonus,blows:townServices?blowsOf({style:strikeStyle(),attack:townServices.attackPower}):null,rearCritical:!world.v03?.party?.casting,defense,armorDefense:townServices?.armorDefense??defense-stats.defense,
                 progression:townServices?.economy.progression,quickSlots:townServices?.economy.state.quickSlots,
                 canUseSlot:slot=>allowed('potion')&&!controller.captured&&!controller.groggy&&townServices?.canDrink(slot),
                 hp:boss.playerHp,maxHp:boss.playerMaxHp,stamina:controller.stamina,maxStamina:controller.maxStamina,
                 gold:goldLoot.balance,potions:townServices?.remaining??boss.potions.remaining,canUsePotion:allowed('potion')&&!controller.captured&&!controller.groggy&&(townServices?townServices.canDrink():boss.canUsePotion),
                 touch:root.dataset.hudInput==='touch',allows:allowed};
+              // Two people, two pages (party-gear.js).
+              return townServices&&world.v03?.party?.on?personState(base,{party:world.v03.party,who,worth:townServices.worth,blowsFor:light=>blowsOf({style:strikeStyle(light),attack:townServices.attackPower})}):base;
             },
             equip:(slot,id)=>{const select=$('#'+slot+'-select');select.value=id;select.dispatchEvent(new Event('change'));},
             equipItem:id=>{const ok=townServices?.equip(id);if(ok){if(swordsmanshipMode()&&townServices?.shieldSlotEmpty)void ensureV03Longsword();updateButtons();}return ok;},

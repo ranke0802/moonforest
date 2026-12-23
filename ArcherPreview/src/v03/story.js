@@ -799,7 +799,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // overdraw around the player where the combat effects already are.
   const opening=log.quest()?.id==='M00'&&log.step()?.id==='fight';
   // A sparring with the ink shadow is a fight too, though no monster is counted.
-  if(!createGuide||guide.failed||talking||dialogue.open||!player||!(log.step()||questPage||afterLine())||opening||combatLocksTravel()||api.world?.villageDoppelganger?.active){restGuide();guideCue.block();return;}
+  if(!createGuide||guide.failed||talking||dialogue.open||!player||!(log.step()||questPage||afterLine())||opening||combatLocksTravel()||api.world?.villageDoppelganger?.active
+   // Somebody goes before them himself (chapter 2: Jeffrey, party/party-guide.js); the light comes when they have lost him.
+   ||told?.leading===true){restGuide();guideCue.block();return;}
   // The player's choice (guide-light-mode.js). While the light is away no way is looked for.
   const mode=guideLight(),target=mode==='off'?null:guideTarget(player);
   if(!guideCue.update(dt,mode,player,mapId,target?.key??null,target?Math.hypot(guidePoint.x-player.x,guidePoint.z-player.z):0,mode==='brief'&&target?guideFacing(player):1)){restGuide();return;}
@@ -1029,6 +1031,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // here for, as Jeffrey at the cave mouth for the M07 report.
  function npcHere(npc){
   if(!npc.during&&!npc.absent)return true;
+  // He has shown them the way and gone home (party/party-guide.js).
+  if(npc.guide&&told?.gone?.(npc))return false;
   const quest=log.quest(),step=log.step(),key=quest&&step?stepKey(quest,step):'';
   return (!npc.during||npc.during.includes(key))&&!npc.absent?.includes(key);
  }
@@ -1080,6 +1084,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   member.walkingIn=null;const {x,z}=walk.spot;
   member.visual.place(x,api.world.terrain?.heightAt?.(x,z)??0,z,member.npc.yaw??0);member.x=x;member.z=z;
  }
+ // A scene has the camera (the opening, a gathering's shot, a told picture of chapter 2): the blossom trees just stand there.
+ const inPicture=()=>scene.active||gather.shotUp||told?.stage?.active===true;
  function buildCast(id,openingSignal){
   // The prologue may have imported both GLBs already, or still be importing
   // them on a skip. Transfer ownership for this map visit in either case.
@@ -1093,7 +1099,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   }
   // Decoration only: a failure (or a stand-in scene) never stops the cast.
   // The blossom road of the plains (cherry-trees.js), in the season the chapter is told in.
-  cherries?.dispose();cherries=null;if(id==='great-plains'&&typeof scene?.getUniqueId==='function')try{cherries=createCherryRoad({world,scene,places:cherryPlaces(world.placements??[]),season:content.season?.(log)??'bloom',day:()=>daylight(world)});}catch(error){console.warn('[MoonForest 0.4] cherry trees skipped',error);}
+  cherries?.dispose();cherries=null;if(id==='great-plains'&&typeof scene?.getUniqueId==='function')try{cherries=createCherryRoad({world,scene,places:cherryPlaces(world.placements??[]),season:content.season?.(log)??'bloom',day:()=>daylight(world),told:inPicture});}catch(error){console.warn('[MoonForest 0.4] cherry trees skipped',error);}
   scenery?.dispose();scenery=null;try{scenery=createSceneryItems(scene,id,{heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0});}catch(error){if(typeof scene?.getUniqueId==='function')console.warn('[MoonForest 0.4] map scenery skipped',error);}
   castMap=id;castSettled=settleCast();
  }
@@ -1237,7 +1243,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    // before the quest or errand line when there is one (service folk hear it before their menu).
    const greeting=content.REUNIONS!==false&&!greeted.has(npc)&&!member.npc.clue&&!services?content.DIALOGUES[member.npc.greet]:null;
    const main=content.DIALOGUES[questLine??errand?.dialogue];
-   return {questLine,errand,lines:main&&greeting?[...greeting,...main]:main??greeting??voiced(member.npc.idle)};
+   return {questLine,errand,lines:main&&greeting?[...greeting,...main]:main??greeting??voiced(member.npc.idleAt&&log.step()&&member.npc.idleAt[stepKey(log.quest(),log.step())]||member.npc.idle)};
   };
   if(!services&&!script().lines)return member.npc.clue&&log.isTarget(npc)&&told?.use?useSpot(member):false;
   if(member===driverMember){thanks.done=true;if(route.member===member)stopRoute();}
@@ -2177,7 +2183,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // boot.js: {stage, party, use(npc), busy} of a chapter played by two (party/chapter-stage.js); its steps' own events.
   attach(hands){told=hands;},
   chapterEvent(event){return started&&!disposed?emit(event):null;},
-  member:id=>cast.find(member=>member.npc.id===id)??null,
+  member:id=>castMember(id)??null,
+  // A word over somebody's head in play, and one of the cast who goes for good.
+  say(member,text,seconds){if(cast.includes(member))sayOver(member,text,seconds);},dismiss:member=>dropMember(member),
   homeOf:id=>npcHome(id)??null,get people(){return cast;},rehome,carriage,
   // main.js death restart: Elena's phase to bring back (2 once she has turned in M08).
   elenaRetryPhase:()=>elenaFight.retryPhase(),
@@ -2328,7 +2336,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // A place to walk to on this map, and a told scene (0.4, chapter 2): at its spot when it has one, after a breath.
    const here=api.getPlayer?.()?.position??null,onSpot=!reading?.at||!!here&&(reading.at.x-here.x)**2+(reading.at.z-here.z)**2<=(reading.at.radius??3)**2;
    if(reading?.type==='reach'&&reading.at&&!reading.reading&&reading.map===mapId&&onSpot&&!talking&&!dialogue.open)emit({type:'reach',map:mapId,at:reading.id});
-   if(api.battle.combatCount>0){afterFight.left=AFTER_FIGHT;afterFight.map=mapId;}else if(afterFight.left>0)afterFight.left=afterFight.map===mapId?afterFight.left-dt:0;
+   if(tips.engaged){afterFight.left=AFTER_FIGHT;afterFight.map=mapId;}else if(afterFight.left>0)afterFight.left=afterFight.map===mapId?afterFight.left-dt:0;
    if(reading?.type!=='scene'||reading!==sceneWait.step){sceneWait.step=reading?.type==='scene'?reading:null;sceneWait.left=reading?.wait??.6;}
    const isTold=reading?.type==='scene'&&!told?.busy&&(!reading.map||reading.map===mapId)&&onSpot&&s.ready&&(sceneWait.left-=dt)<=0;
    if((isTold||reading?.reading&&reading.type==='reach'&&reading.map===mapId&&onSpot)&&!talking&&!dialogue.open&&api.battle.combatCount===0){

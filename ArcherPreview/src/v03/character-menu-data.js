@@ -55,6 +55,27 @@ export const SKILL_TREE=Object.freeze([
 ]);
 export const SKILL_OPEN=Object.freeze([[1,2],[2,3],[3,3],[4,2],[5,2],[6,2]]);
 export const SKILL_COLUMNS=3;
+// Elena's own page (chapter 2): light, prayer, and the same footwork. The words of the three lessons come from her chapter
+// (data/chapter2/text.js TIP_TEXT), so the page and the lesson never say two things.
+export const SAINT_BRANCHES=Object.freeze(['light','prayer','footwork']);
+export const SAINT_TREE=Object.freeze([
+  {id:'lightBolt',action:'attack',branch:'light',row:1,col:1,need:[]},
+  {id:'lance',tip:'c2-light',action:'attack',branch:'light',row:2,col:2,need:['lightBolt']},
+  {id:'heal',tip:'c2-heal',action:'guard',branch:'prayer',row:3,col:1,need:[]},
+  {id:'bless',tip:'c2-bless',action:'guard',branch:'prayer',row:4,col:2,need:['heal']},
+  {id:'dodge',action:'dodge',branch:'footwork',row:5,col:1,need:[]},
+  {id:'sprint',action:'dodge',branch:'footwork',row:6,col:1,need:['dodge']}
+]);
+// What the shared training gives her as well: breath and the second leap. The blade's and the shield's are on Joachim's page.
+export const SAINT_PASSIVES=Object.freeze(['endurance','doubleJump']);
+// tips: TIP_TEXT; lang: its column (ko, en, ja, zh, vi).
+export function saintSkills(content,touch,allows,tips,lang){
+  const lesson=id=>content.COMBAT_HINTS.find(row=>row.id===id),attack=lesson('attack'),column=Math.max(0,['ko','en','ja','zh','vi'].indexOf(lang));
+  return SAINT_TREE.map(node=>{
+    const said=node.tip?tips[node.tip].map(row=>row[column]):null,plain=node.id==='lightBolt'?attack:node.id==='dodge'?lesson('dodge'):content.TIPS.find(row=>row.id==='sprint'),keys=said?said[1]:plain.keys,tap=said?said[2]:plain.touch;
+    return {...node,name:said?said[0]:t('char.skill.'+node.id),text:said?said[3]:t('char.skillText.'+node.id),keys,touch:tap,control:touch?tap:keys,available:allows(node.action)};
+  });
+}
 
 // Optional training occupies the existing empty cells. Unlike the seven
 // tutorial controls, players may train these immediately and refund them.

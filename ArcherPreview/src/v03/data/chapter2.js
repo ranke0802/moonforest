@@ -62,9 +62,20 @@ const STAY=['E22/gate','E22/wound','E22/tend','E22/meet','E22/cover'];
 const FALLEN_LIE=Object.freeze({map:'village',x:.6,z:59.7,yaw:Math.PI/2});
 // And where he lies in the cave, from the day he was brought there: on the slab of the altar she guards (stage.js altar, altarFall; up: metres over the floor).
 const ALTAR_LIE=Object.freeze({map:'witch-cave',x:29,z:-39.55,up:2.12,yaw:Math.PI*1.5});
+// Jeffrey leads to the smoke he saw (party/party-guide.js, user 2026-12-23): out of the gate, along the road of the plains, to the
+// edge of the shaman's camp. There Joachim sends him home: he does not see the poison, as chapter 1 has him tell it.
+const LEAD=Object.freeze({id:'youth',calls:['c2-lead-call-1','c2-lead-call-2','c2-lead-call-3'],ride:'c2-lead-ride',ahead:'c2-lead-beast',ways:Object.freeze({
+ village:Object.freeze({start:'c2-lead-go',to:[{x:.3,z:57.5},{x:.35,z:66},{x:1.9,z:72.4}]}),
+ 'great-plains':Object.freeze({to:[[-77.8,-29.4],[-69.8,-25.1],[-61.7,-20.4],[-53.7,-15.8],[-45.6,-11],[-37.8,-5.8],[-30.3,-.2],[-23,6],[-16.3,12.7],[-10.2,19.3],[-3.8,24],[3.6,18.3],[10.9,12.2],[17.8,6],[24.5,-.4],[31.1,-7.3],[37.3,-14.6],[43,-22],[48.2,-29.6],[53.1,-37.6],[56.2,-45.9],[63.7,-50.5],[62.4,-59.7],[60.4,-66.6]].map(([x,z])=>Object.freeze({x,z}))}),
+ 'monster-forest':Object.freeze({start:'c2-lead-forest',handover:'c2-lead-camp',home:Object.freeze({x:0,z:50.5}),to:[{x:3.5,z:36.9},{x:5.1,z:30.8},{x:4.4,z:24.7},{x:3.4,z:19.6}]}),
+})});
+const LEADING=['E28/forest','E28/camp'];
 const TENDER='v03_elena_saint';
 const NPCS=Object.freeze([
- {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:52,yaw:.5,roam:false,idle:'c2-idle-youth',absent:[...ABED,...STAY]},
+ {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:52,yaw:.5,roam:false,idle:'c2-idle-youth',idleAt:Object.fromEntries(LEADING.map(key=>[key,'c2-idle-youth-lead'])),absent:[...ABED,...STAY]},
+ // On the way to the smoke: a little ahead of where they come in.
+ {id:'youth',name:'제프리',visual:'youth',map:'great-plains',x:-81.4,z:-30.6,yaw:-1.9,roam:false,idle:'c2-idle-youth-lead',during:LEADING,guide:true},
+ {id:'youth',name:'제프리',visual:'youth',map:'monster-forest',x:.9,z:40.6,yaw:-.2,roam:false,idle:'c2-idle-youth-lead',during:LEADING,guide:true},
  // "여기 있어요. 알았죠?": he stays where she told him to (c2-alarm), not at the gate he ran from.
  {id:'youth',name:'제프리',visual:'youth',map:'village',x:-1.4,z:12,yaw:.1,roam:false,idle:'c2-idle-youth-stay',during:STAY},
  {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'c2-idle-inn',absent:ABED},
@@ -114,9 +125,11 @@ export function elenaJournal(lang){
    ['village',{type:'reach',map:'village'}],
   ]),
   quest('E22',80,[
-   ['arrive',scene('village','c2-arrive',{at:{x:.4,z:46,radius:9},wait:.8,gather:[{id:'chief',x:1.6,z:40,near:1.9,pace:1.5},{id:'halian',x:3.2,z:39,near:2.6,pace:1.5}]})],
+   ['arrive',scene('village','c2-arrive',{at:{x:.4,z:46,radius:9},wait:.8,gather:[{id:'chief',x:1.6,z:40,near:1.9,pace:1.5},{id:'halian',x:3.2,z:39,near:2.6,pace:1.5}],
+    // Who speaks is in the picture, and her face when it is she (story-gather.js).
+    shots:[{wide:true},{on:'hero',from:'chief'},{on:'chief'},{on:'halian'},{on:'hero',from:'halian'},{on:'halian'},{two:'chief'},{on:'hero',from:'chief'}]})],
    ['herbalist',talk('herbalist','c2-herbalist')],
-   ['alarm',scene('village','c2-alarm',{wait:1.6,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.4}]})],
+   ['alarm',scene('village','c2-alarm',{wait:1.6,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.4}],shots:[{on:'youth',near:.88},{on:'hero',from:'youth'},{on:'youth',near:.88},{on:'hero',from:'youth'}]})],
    ['gate',{type:'defeat',map:'village',count:3,at:PALISADE,arrival:word('gate'),raid:raid([GOBLIN,GOBLIN,GOBLIN],{maxAlive:3,hp:.4,damage:.5})}],
    ['wound',scene('village','c2-wound',{wait:1.2})],
    ['tend',{type:'tend',map:'village',beat:beat('F','close','heal',{cue:{set:'gate',cam:'hands',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'arm',at:[-.02,.72,170]}}})}],
@@ -152,12 +165,12 @@ export function elenaJournal(lang){
   quest('E27',60,[
    ['soup',talk('elder','c2-soup')],
    ['moon',scene('village','c2-moon',{at:near(PLACES.tower,3.2),wait:.3})],
-   ['ring',{type:'use',map:'village',beat:beat('E','ring','bell',{cue:{set:'tower',cam:'bell',e:{pose:'ring',look:'j',at:[.24,-.24,215]},j:{pose:'sleepWall',at:[-.46,.42,175]}}})}],
+   ['ring',{type:'use',map:'village',beat:beat('E','ring','bell',{cue:{set:'tower',cam:'bell',e:{pose:'ring',look:'j',at:[.215,-.275,215]},j:{pose:'sleepWall',at:[-.46,.42,175]}}})}],
    ['wish',scene('village','c2-ring',{wait:.2})],
   ]),
   quest('E28',160,[
-   ['forest',{type:'reach',map:'monster-forest',chat:'c2-autumn',chatWhen:'moving'}],
-   ['camp',{type:'defeat',map:'monster-forest',kind:'goblin',count:5,at:{x:0,z:1,radius:12},raid:raid([SHAMAN,GOBLIN,GOBLIN,ARCHER,GOBLIN],{from:{x:0,z:9},maxAlive:3,hp:.55,damage:.65})}],
+   ['forest',{type:'reach',map:'monster-forest',chat:'c2-autumn',chatWhen:'moving',lead:LEAD}],
+   ['camp',{type:'defeat',map:'monster-forest',lead:LEAD,kind:'goblin',count:5,at:{x:0,z:1,radius:12},raid:raid([SHAMAN,GOBLIN,GOBLIN,ARCHER,GOBLIN],{from:{x:0,z:9},maxAlive:3,hp:.55,damage:.65})}],
    ['vial',scene('monster-forest','c2-vial',{wait:1.6})],
    ['home',{type:'reach',map:'village'}],
   ]),
@@ -214,8 +227,9 @@ export function elenaJournal(lang){
   // Idle talk changes once the summer has been spent together (user 2026-12-22: careful at first).
   // The blossom road of the plains: in flower when she comes and once all is told, green through the summer between.
   season:log=>!log||log.finished||!log.hasReached('E23')||log.hasReached('E32')?'bloom':'green',
-  // The hill of the old oak: the bear of chapter 1 has not come to it yet.
-  PEACE:{map:'great-plains',x:-27,z:-19,radius:14},
+  // The hill of the old oak: the bear of chapter 1 has not come to it yet, nor the one by the river at the forest's road
+  // (user 2026-12-23: "그리즐리 베어 뜨네"). dens: groups of plains-monster-spawns.js that stay empty; the circle: no beast stands in it.
+  PEACE:{map:'great-plains',x:-27,z:-19,radius:14,dens:Object.freeze(['plains-lookout-bear','plains-riverbank-bear'])},
   RIVAL_AT:PLACES.rival,
   FAMILIAR:'E26/captain',
   // From here on the ribbon is on Joachim's arm; she ties it in the scene before (act1.js c2-meet, cue ribbon).

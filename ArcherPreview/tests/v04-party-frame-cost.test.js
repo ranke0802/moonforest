@@ -43,9 +43,14 @@ test('two on one horse: seated where they sat, with one walk up the joints each'
  const {party,frame,world}=await partyStage(t);party.set({members:['elena','joachim'],active:'elena'});assert.equal(await party.prepare(),true);
  world.riding={active:true};for(let i=0;i<30;i++)frame();assert.equal(party.inspect().pillion,true);
  let built=0;const compose=Matrix.ComposeToRef;Matrix.ComposeToRef=(...args)=>{built++;return compose(...args);};t.after(()=>{Matrix.ComposeToRef=compose;});
- for(let i=0;i<20;i++)frame();Matrix.ComposeToRef=compose;
+ // Breath and cloth are asked for by the party, on the finished pose: counted apart.
+ const two=['elena','joachim'].map(id=>party.body(id)),live=two.map(body=>body.live);for(const body of two)body.live=()=>{};
+ for(let i=0;i<20;i++)frame();
  // 21 today; 49 while each joint on the way built all its parents again.
  assert.ok(built/20<=24,`${built/20} world matrices in a frame`);
+ // Breath and the head: once up the spine. The cloth has its own count (v04-cloth-trail).
+ const posed=built;two.forEach((body,i)=>{body.live=live[i];body.record.cloth.update=()=>{};});for(let i=0;i<20;i++)frame();Matrix.ComposeToRef=compose;
+ assert.ok((built-posed*2)/40<=20,`${(built-posed*2)/40} world matrices a body for breath and look`);
  const at=id=>{const hips=party.body(id).rig.joint('Hips').node;hips.computeWorldMatrix(true);return hips.absolutePosition.asArray();},near=(got,want)=>got.forEach((value,i)=>assert.ok(Math.abs(value-want[i])<1e-5,got.join()));
  near(at('joachim'),[.004703,.856236,-.004318]);near(at('elena'),[.004703,.826236,-.374318]);
 });

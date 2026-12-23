@@ -1,7 +1,24 @@
 // Chapter 2, act 3 · autumn: "Only one day" (하루만). Rows and cues as in act1.js.
 export const ACT3=Object.freeze({
+ // Jeffrey goes before them, from the palisade to the edge of the camp (party/party-guide.js).
+ 'c2-lead-go':[
+  ["제프리",0,"연기 난 데, 제가 알아요. 저만 따라오세요!","I know where the smoke was. Just follow me!","煙が上がった場所、ぼく知ってます。ついてきてください！","冒烟的地方我知道。跟着我就行！","Chỗ bốc khói em biết. Cứ đi theo em nhé!"],
+ ],
+ 'c2-lead-forest':[
+  ["제프리",0,"연기는 저 안쪽이었어요. 성녀님, 발밑 조심하세요.","The smoke was farther in. Mind your step, Saint.","煙はあの奥でした。聖女様、足元に気をつけて。","烟是从里面冒出来的。圣女大人，小心脚下。","Khói ở phía trong kia. Thánh nữ coi chừng dưới chân ạ."],
+ ],
+ 'c2-lead-camp':[
+  ["제프리",0,"저기예요. 연기가 저 앞에서 났어요.","There. That’s where the smoke was.","あそこです。煙はあの先から上がってました。","就是那儿。烟是从那前面冒出来的。","Kia ạ. Khói bốc lên từ phía trước đó."],
+  ["요아힘",0,"잘했다. 여기부터는 우리가 갈게. 넌 마을로 돌아가.","Good work. We’ll go on from here. You head back to the village.","よくやった。ここからは俺たちが行く。お前は村に戻れ。","干得好。接下来我们去。你回村里吧。","Giỏi lắm. Từ đây để bọn anh. Em về làng đi."],
+  ["제프리",0,"네! …둘 다 조심하세요.","Right! …Be careful, both of you.","はい！…二人とも、気をつけてください。","好！……你们俩都要小心。","Vâng! …Hai người cẩn thận nhé."],
+ ],
+ 'c2-lead-call-1':[["제프리",0,"이쪽이에요!","This way!","こっちです！","这边！","Lối này ạ!"]],
+ 'c2-lead-call-2':[["제프리",0,"천천히 오세요. 기다릴게요.","Take your time. I’ll wait.","ゆっくりでいいですよ。待ってます。","慢慢来，我等着。","Cứ từ từ ạ. Em chờ."]],
+ 'c2-lead-call-3':[["제프리",0,"여기예요, 여기!","Over here!","ここです、ここ！","在这儿呢！","Ở đây, ở đây ạ!"]],
+ 'c2-lead-ride':[["제프리",0,"말이면 금방이죠. 전 지름길로 가 있을게요!","You’ll be quick on the horse. I’ll take the short cut!","馬ならすぐですね。ぼくは近道で先に行ってます！","骑马很快的。我抄近路先过去！","Có ngựa thì nhanh lắm. Em đi đường tắt tới trước nhé!"]],
+ 'c2-lead-beast':[["제프리",0,"쉿… 앞에 뭐가 있어요.","Shh… something’s up ahead.","しっ…前に何かいます。","嘘……前面有东西。","Suỵt… phía trước có gì đó."]],
  'c2-autumn':[
-  ["요아힘",0,"제프리가 본 연기는 이쪽입니다. 뒤는 할리안이 봐 주기로 했습니다.","The smoke Jeffrey saw was this way. Halian has agreed to watch our backs.","ジェフリーが見た煙はこっちです。後ろはハリアンが見てくれることになっています。","杰弗里看到的烟就在这边。后面由哈利安替我们看着。","Khói Jeffrey thấy là ở phía này. Phía sau đã có Halian trông giúp."],
+  ["요아힘",0,"제프리, 너무 앞서가지 마라. 뒤는 할리안이 봐 주기로 했으니까.","Jeffrey, don’t get too far ahead. Halian has agreed to watch our backs.","ジェフリー、あまり先に行くな。後ろはハリアンが見てくれることになってる。","杰弗里，别走得太靠前。后面有哈利安替我们看着。","Jeffrey, đừng đi xa quá. Phía sau đã có Halian trông giúp rồi."],
   ["요아힘",0,"…벌써 잎이 떨어지네요.","…The leaves are falling already.","…もう葉が落ちてますね。","……叶子已经开始落了。","…Lá đã rụng rồi này."],
   ["엘레나",1,"겨울만 지나면 봄이에요.","One winter, and then it’s spring.","冬さえ越せば、春ですよ。","过了冬天就是春天了。","Qua mùa đông là đến xuân thôi."],
   ["요아힘",0,"기다리는 건 잘합니다.","I’m good at waiting.","待つのは得意です。","等待我很擅长。","Tôi giỏi chờ đợi lắm."],
@@ -67,7 +84,7 @@ export const ACT3=Object.freeze({
   {cam:"e",e:{look:"j"}},
   ["엘레나",1,"하루만요?","Only one?","一日だけ？","就一天？","Chỉ một ngày thôi ạ?"],
   ["요아힘",0,"열흘을 다 달라고 하면 여신님이 화내실 것 같아서.","If I asked for all ten, I think the goddess would be angry.","十日ぜんぶくれと言ったら、女神様に怒られそうなので。","要是十天都想要，我怕女神会生气。","Nếu xin cả mười ngày, tôi sợ nữ thần giận."],
-  {cam:"palms",e:{look:"down"},j:{look:"out"}},
+  {cam:"palms",e:{look:"down"},j:{look:"e"}},
   ["엘레나",1,"…하루는 제가 말해 볼게요. 여신님께.","…I’ll ask her for the one day.","…一日分は、私が女神様に話してみます。","……那一天，我去跟女神说说看。","…Một ngày ấy, để em thưa với nữ thần."],
   {cam:"back",e:{look:"out"}},
   ["","one-day","우리는 손을 잡지 않았다. 손등이 두 번 스쳤고, 둘 다 사과하지 않았다.","We did not hold hands. The backs of our hands brushed twice, and neither of us apologised.","私たちは手をつながなかった。手の甲が二度触れて、どちらも謝らなかった。","我们没有牵手。手背碰了两次，谁都没有道歉。","Chúng tôi không nắm tay. Mu bàn tay chạm nhau hai lần, và chẳng ai xin lỗi."],

@@ -3,12 +3,12 @@
 // a loading screen holds it back; it goes on afterwards.
 import {speaker} from '../i18n.js';
 const STYLE='v04-chat-style',CSS=`
-.v04-chat{position:fixed;left:50%;bottom:clamp(92px,19vh,170px);transform:translateX(-50%);z-index:846;max-width:min(680px,82vw);padding:9px 28px 11px;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s ease;background:linear-gradient(90deg,#0000,#0a080cb8 18%,#0a080cb8 82%,#0000);color:#fff4d6;font-size:clamp(16px,2.5vmin,21px);line-height:1.5;text-shadow:0 2px 6px #000;word-break:keep-all;overflow-wrap:anywhere}
+.v04-chat{position:fixed;left:50%;bottom:clamp(92px,calc(19vh / var(--v03-ui,1)),170px);transform:translateX(-50%);z-index:846;max-width:min(680px,calc(82vw / var(--v03-ui,1)));padding:9px 28px 11px;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s ease;background:linear-gradient(90deg,#0000,#0a080cb8 18%,#0a080cb8 82%,#0000);color:#fff4d6;font-size:clamp(16px,calc(2.5vmin / var(--v03-ui,1)),21px);line-height:1.5;text-shadow:0 2px 6px #000;word-break:keep-all;overflow-wrap:anywhere}
 .v04-chat.is-in{opacity:1}
 .v04-chat b{display:block;font-size:13px;letter-spacing:.12em;font-weight:600;color:var(--v03-gold,#e8c484);margin-bottom:2px}
 .v04-chat b:empty{display:none}
 html[data-v03-talk] .v04-chat,html[data-loading] .v04-chat{visibility:hidden}
-@media (max-height:480px){.v04-chat{bottom:clamp(64px,24vh,110px);font-size:16px}}
+@media (max-height:480px){.v04-chat{bottom:clamp(64px,calc(24vh / var(--v03-ui,1)),110px);font-size:16px}}
 `;
 export const readingTime=text=>Math.max(1.9,Math.min(6.5,1.25+[...String(text)].length*(/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(text)?.105:.055)));
 

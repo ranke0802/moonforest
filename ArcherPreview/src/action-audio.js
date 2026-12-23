@@ -7,6 +7,10 @@ const attacks={slash:[[.30,'slash']],attack:[[.48,'slash'],[1.04,'slash']],judgm
 const NO_ENCOUNTERS=[],EQUIP_SOFT=Object.freeze({volume:.5}),LAND_SOFT=Object.freeze({volume:.4});
 // boss()'s tests as module functions (no closure per frame).
 const heardBoss=b=>b.kind!=='elena'||b.engaged||(!b.corpseGone&&b.brain?.hp<=0),livingBoss=boss=>boss.active&&boss.brain.hp>0,scoreBoss=b=>b.kind!=='goblin'&&!b.regularWolfId;
+// One recorded growl serves every beast; its pitch goes with the size of the throat (0.4, 2026-12-23, user: "이상한 소리와 함께" of
+// the hollow thump that warned of a wolf: a fox and a wolf spoke with the bear's voice, and a tone was laid over it).
+export const BEAST_VOICE=Object.freeze({fox:1.6,'wolf-3':1.34,'gray-wolf':1.3,'stylized-wolf':1.26,boar:1.08,wolf:.94,'hobgoblin-boss':.86,'ghoul-warrior':.8,zombie:1.12});
+export const beastVoice=foe=>BEAST_VOICE[foe.regularWolfId??foe.kind]??1;
 export class ActionAudio {
   constructor(audio){this.audio=audio;this.reset();}
   reset(){this.playerKey=null;this.keyCharacter=this.keyPart=undefined;this.keyFor=false;this.playerTime=0;this.bossStates=new WeakMap();this.musicGate=new CombatMusicGate();this.footDistance=0;this.foot=0;this.charged=false;this.bossDefeated=false;this.combatHold=0;this.heldBoss=false;this.lowHealth=false;}
@@ -72,15 +76,17 @@ export class ActionAudio {
     }
     const duration=b.durations[b.state],phase=b.time/duration;
     const isGoblin=encounter.kind==='goblin'||String(encounter.kind).startsWith('goblin-');
-    const kind=isGoblin?'goblin':'bear';
-    if(b.hp<memory.hp)this.audio.play(`${kind}_${b.hp<=0?'death':'hurt'}`,{position});
+    const kind=isGoblin?'goblin':'bear',voice=!isGoblin&&encounter.world?.gameplayV03?beastVoice(encounter):1;
+    if(b.hp<memory.hp)this.audio.play(`${kind}_${b.hp<=0?'death':'hurt'}`,{position,rate:voice});
     memory.hp=b.hp;
     if(b.hp<=0){memory.key=key;memory.time=b.time;return;}
     if(changed){
-      if(b.mode==='attack')this.audio.play(kind+'_attack',{position});
+      // A great blow is told by the throat too, deeper: the old clang of metal run backwards came from no beast.
+      const great=/Skill|Flying|Spin/.test(b.state),throat=!isGoblin&&!!encounter.world?.gameplayV03;
+      if(b.mode==='attack')this.audio.play(kind+'_attack',{position,rate:throat&&great?voice*.8:voice});
       if(b.mode==='evade')this.audio.play('roll',{position,rate:.8});
       if(b.mode==='guard')this.audio.play('shield_up',{position,rate:.8});
-      if(b.mode==='attack'&&/Skill|Flying|Spin/.test(b.state))this.audio.play('boss_warning',{position});
+      if(b.mode==='attack'&&great&&!throat)this.audio.play('boss_warning',{position});
     }
     if(b.mode==='attack'&&!b.stagger){
       const at=Math.max(0,duration*((encounter.motionSpec?.(b.state)??BOSS_BY_NAME[b.state])?.impact??.45)-.10);
