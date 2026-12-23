@@ -59,7 +59,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,turn=0,built=0,visit=0,again=0,disposed=false,shownHero=true,fresh=null;
  let magic=null,hud=null,strokes=null,sword=null,ally=null,allyId=null,swapWait=0,collectIn=0,playing=false,striking=false;
  const bodies=new Map(),health=new Map(),hidden=[];
- let casting=null,press=null,gather=null,healWait=0,blessWait=0,blessed=0,skill=null,circles=[],queued=false,lastX=0,lastZ=0,pace=0,ahead=1,allyStroke=null,strokeAt=0,post=null,met=true,observer=null,drawDt=0,fencer=null,duelist=null,fencing=false,pillion=false,cutId=-1;
+ let casting=null,press=null,gather=false,healWait=0,blessWait=0,blessed=0,skill=null,circles=[],queued=false,lastX=0,lastZ=0,pace=0,ahead=1,allyStroke=null,strokeAt=0,post=null,met=true,observer=null,drawDt=0,fencer=null,duelist=null,fencing=false,pillion=false,cutId=-1;
  // What the story asks besides who is there: roster.swap false keeps the played one; ghost: a companion who is gone (a
  // picture without light; ghostAt: where he lies); call: someone who can be called and does not stand here. stageAct:
  // party/stage-director.js draws both bodies. numb 0..1: his last fight. performing: one clip of its own (a herb pulled).
@@ -181,7 +181,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
 
  // ---- Elena played: light instead of the blade ----
  const canAct=()=>{const c=controller(),b=battle();return playing&&ready()&&!!c&&!c.dead&&!c.captured&&!c.groggy&&!(c.staggerRemaining>0)&&!c.airborne&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive);};
- function endCast(){if(gather){magic?.release(gather);gather=null;}casting=null;press=null;queued=false;}
+ // gather: light is drawn together at her hand and the wide circle grows (party-magic.js charge), until it is let go.
+ function endCast(){if(gather||casting)magic?.drop(0);gather=false;casting=null;press=null;queued=false;}
  function begin(kind){
   const spec=CAST[kind],body=bodies.get(active);if(!body)return false;
   if(spec.stamina&&controller()?.spendStamina?.('slash',spec.stamina)===false)return false;
@@ -190,10 +191,11 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(!calm)actor.rotation.y=yaw+(api.forwardYaw?.()??0);
   // He goes for what she aims at, before the light has even landed.
   if(target)ally?.assist(target);
-  casting={kind,spec,target,yaw,t:spec.from,loosed:false};body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});return true;
+  casting={kind,spec,target,yaw,t:spec.from,loosed:false};body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});
+  if(kind==='quick')magic.tap(0,actor.position,yaw,handOf(body,yaw,.5,1.18),dark?1:0);return true;
  }
  function loose(){
-  const c=casting,body=bodies.get(active);c.loosed=true;if(gather){magic.release(gather);gather=null;}
+  const c=casting,body=bodies.get(active);c.loosed=true;gather=false;
   if(c.kind==='heal'){healAll();return;}
   if(c.kind==='bless'){bless();return;}
   const lance=c.kind==='lance';if(c.target&&!(c.target.active&&c.target.brain?.hp>0))c.target=nearestFoe(hero().position,CAST.reach,c.yaw);
@@ -233,13 +235,13 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(long){if(!begin('lance'))endCast();}else begin('quick');
   return true;
  }
- function heal(){if(!casterNow()||!canAct()||casting&&!casting.loosed)return false;if(healWait>0){sound('ui_error',{volume:.3});return false;}press=null;if(gather){magic.release(gather);gather=null;}return begin('heal');}
+ function heal(){if(!casterNow()||!canAct()||casting&&!casting.loosed)return false;if(healWait>0){sound('ui_error',{volume:.3});return false;}press=null;if(gather){magic.drop(0);gather=false;}return begin('heal');}
  function stepCast(dt){
-  if(skill&&!skill.done){skill.t+=dt;if(!canAct())skill=null;else if(skill.t>=CAST.skillHold){skill.done=true;if(blessWait>0)sound('ui_error',{volume:.3});else{press=null;if(gather){magic.release(gather);gather=null;}begin('bless');}}}
+  if(skill&&!skill.done){skill.t+=dt;if(!canAct())skill=null;else if(skill.t>=CAST.skillHold){skill.done=true;if(blessWait>0)sound('ui_error',{volume:.3});else{press=null;if(gather){magic.drop(0);gather=false;}begin('bless');}}}
   const body=bodies.get(active);if(press){
    press.t+=dt;if(!canAct()){endCast();return;}
-   if(press.t>=CAST.hold*.55&&!gather){const spec=CAST.charge;body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});gather=magic.gather({dark:dark?1:0});sound('charge_ready',{volume:.2,rate:1.5});}
-   if(gather){const spec=CAST.charge;casting=null;if(body.clipTime>spec.hold)body.play(spec.clip,{rate:0,loop:false});const p=handOf(body,heading(),.34,1.12);gather.x=p.x;gather.y=p.y;gather.z=p.z;gather.size=.2+.26*Math.min(1,press.t/1.1);const foe=nearestFoe(hero().position,CAST.reach,cameraYaw());if(foe){const want=Math.atan2(foe.actor.position.x-hero().position.x,foe.actor.position.z-hero().position.z)+(api.forwardYaw?.()??0);hero().rotation.y+=wrap(want-hero().rotation.y)*Math.min(1,dt*10);}}
+   if(press.t>=CAST.hold*.55&&!gather){const spec=CAST.charge;body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});gather=true;sound('charge_ready',{volume:.2,rate:1.5});}
+   if(gather){const spec=CAST.charge;casting=null;if(body.clipTime>spec.hold)body.play(spec.clip,{rate:0,loop:false});magic.charge(0,hero().position,heading(),handOf(body,heading(),.40,1.15),press.t,dark?1:0);const foe=nearestFoe(hero().position,CAST.reach,cameraYaw());if(foe){const want=Math.atan2(foe.actor.position.x-hero().position.x,foe.actor.position.z-hero().position.z)+(api.forwardYaw?.()??0);hero().rotation.y+=wrap(want-hero().rotation.y)*Math.min(1,dt*10);}}
    return;
   }
   if(!casting)return;
@@ -269,7 +271,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   }else if(out.act==='strike'&&strokes){
    const cut=strokes.cuts[Math.floor(Math.random()*strokes.cuts.length)];allyStroke={cut,target:out.target,hit:false};strokeAt=0;ally.hold(cut.seconds*.92);body.stroke(cut.write,{restart:true});placeSword(true);sound('slash',{volume:.3,rate:.94+Math.random()*.12,position:actor.position});
   }else if(out.act==='cast'){
-   const spec=CAST.quick;allyStroke={cast:spec,target:out.target,hit:false};strokeAt=0;ally.hold((spec.end-spec.from)/spec.rate);body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});
+   const spec=CAST.quick;allyStroke={cast:spec,target:out.target,hit:false};strokeAt=0;ally.hold((spec.end-spec.from)/spec.rate);body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});magic.tap(1,body.place,ally.self.yaw,handOf(body,ally.self.yaw,.5,1.18),dark?1:0);
   }else if(out.act==='heal'){
    const spec=CAST.heal;allyStroke={cast:spec,heal:true,hit:false};strokeAt=0;ally.hold((spec.end-spec.from)/spec.rate);body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});
   }
@@ -282,7 +284,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    }else{
     const lead=(s.cast.at-s.cast.from)/s.cast.rate;
     if(!s.hit&&strokeAt>=lead){s.hit=true;const yaw=ally.self.yaw;if(s.heal){const max=b.playerMaxHp??1,before=b.combat.hp;if(before>0){b.combat.hp=Math.min(max,before+Math.round(max*.18));const got=Math.round(b.combat.hp-before);if(got>0)api.showHealNumber?.(got);b.onChange?.(b);}magic.ring({radius:1.7,seconds:1.4,dark:dark?1:0,follow:()=>actor.position});sound('heal_start',{volume:.4,rate:1.1});}
-     else if(s.target?.active){magic.cast({from:handOf(body,yaw,.5,1.18),yaw,target:s.target,damage:allyBolt(attack()),dark:dark?1:0});sound('bow_release',{volume:.2,rate:1.9,position:actor.position});}}
+     else if(s.target?.active){magic.cast({from:handOf(body,yaw,.5,1.18),yaw,target:s.target,damage:allyBolt(attack()),dark:dark?1:0,who:1});sound('bow_release',{volume:.2,rate:1.9,position:actor.position});}}
     if(strokeAt>=(s.cast.end-s.cast.from)/s.cast.rate)allyStroke=null;
    }
   }
