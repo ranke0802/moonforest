@@ -76,6 +76,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  function bind(f,root,asset){
   f.bands.push({dispose(){}});const scene=api.world.scene,mine=f.bands;
   for(const [joint,most,...slabs] of LINEN){
+   if(joint==='Head'&&f.spec.helmet)continue;
    const row=f.body.rig.joint(joint);if(!row)continue;const unit=row.scale||1;let band=null;
    // Where the arm is slimmest: not over a rolled sleeve or the cuff of a glove.
    try{for(const [from,to] of slabs){const made=wrapJoint(scene,asset,row.node,{from,to,unit,name:'v04-bandage-'+f.id+'-'+joint});if(!made)continue;if(made.wide>most||band&&band.wide<=made.wide)made.dispose();else{band?.dispose();band=made;}}}catch(error){console.warn('[MoonForest 0.4] bandage',error);}
