@@ -355,6 +355,9 @@ export function createCoachDrillController({
  }
 
  function directWolf(dt = 0) {
+  // Lessons of the opening fight only. A chapter without them holds beasts for reasons of its own (chapter 2: the hill
+  // without its bear, a told picture): this let them go again every frame, with a snarl, and the bear stood there (user 2026-12-23).
+  if (!getContent().COMBAT_HINTS?.length) { wolfPlay = null; return; }
   const lesson = lessonActive() ? getContent().COMBAT_HINTS[coachState.index] : null;
   const play = scene.active ? 'hold' : lesson?.wolf ?? null;
   for (const foe of api.battle.encounters ?? []) {

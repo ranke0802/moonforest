@@ -16,6 +16,7 @@ import {withResidentFaceRig} from './resident-face-models.js';
 import {DIRECT_CAST,createDirectCastWorld} from './cast-direct.js';
 import {lightenCast} from './cast-lighter.js';
 import {STANCES,createStance} from './villager-stance.js';
+import {createRunStep} from './cast-run.js';
 
 // The driver (coachman), Halian (chief-son) and young Elena have models of their own (cast-direct.js,
 // 2026-12-02); they used to borrow the blacksmith and the vigilante sheets.
@@ -66,6 +67,8 @@ export const CAST_PROFILES=Object.freeze({
  joachim:Object.freeze({animRate:1,walkRate:1,fidgetChance:0,roamChance:0,notice:9,watches:true,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
  'chief-son':Object.freeze({animRate:.96,walkRate:1,fidgetChance:0,roamChance:.4,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
 });
+// Who runs when the pace asks for it (cast-run.js), instead of a walk played ever faster.
+const RUNNERS=new Set(['youth']);
 const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});
 const STANCE_FADE=.45,NO_STANCE=Object.freeze({apply(){}});
 const RETRY_LIMIT=3,RETRY_MS=2500;
@@ -159,7 +162,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   let directWorld=null,lighter=null;
   const instanceId=`v03-cast-${String(id).replace(/[^A-Za-z0-9._:-]/g,'-')}-${++serial}`;
   let pose=null,ready=false,disposed=false,npc=null,block=null,wake=null,overlay=null,overlayEvery=0;
-  let clock=Math.random()*4,watch=null,gaze=null,calm=null,calmWeight=CALM.rest,stance=null,stanceWeight=1,gazeWeight=0,releaseAt=0,time=0,pending=0;const eye=new Vector3();
+  let clock=Math.random()*4,watch=null,gaze=null,calm=null,run=null,calmWeight=CALM.rest,stance=null,stanceWeight=1,gazeWeight=0,releaseAt=0,time=0,pending=0;const eye=new Vector3();
   const stagger=(serial*.61803398875)%1;
   let sleeping=false,hiddenInterval=0,scriptedWalk=false;
   // A held pose (hold()): one clip at one time, sampled once; the story moves the root (the driver on the
@@ -313,7 +316,9 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     // A route (walkTo via): the next corner follows on without stopping.
     if(gap<.15&&live.route&&++live.routeIndex<live.route.length){const p=live.route[live.routeIndex];live.target.x=p.x;live.target.z=p.z;live.next=20;return;}
     if(gap<.15||live.next<=0){live.route=null;if(live.walkYaw!==null){live.yaw=live.walkYaw;pose.yaw=live.walkYaw;live.walkYaw=null;}scriptedWalk=false;chooseIdle(record);return;}
-    const aligned=turnToward(Math.atan2(tx,tz),dt);const pace=live.walkYaw!==null?live.walkSpeed:WALK_SPEED*profile.walkRate,speed=aligned?pace:pace*.35,step=Math.min(gap,speed*dt);
+    const aligned=turnToward(Math.atan2(tx,tz),dt);const pace=live.walkYaw!==null?live.walkSpeed:WALK_SPEED*profile.walkRate,
+     // A runner takes a bend without slowing down to a creep.
+     speed=aligned||run?.weight>.5&&Math.abs(wrap(Math.atan2(tx,tz)-live.yaw))<.9?pace:pace*.35,step=Math.min(gap,speed*dt);
     const x=pose.position[0]+tx/gap*step,z=pose.position[2]+tz/gap*step;
     if(live.walkYaw===null&&!scriptedWalk&&live.roam?.free&&!live.roam.free(x,z)){chooseIdle(record);return;}
     pose.position[0]=x;pose.position[2]=z;pose.position[1]=(live.walkHeight??live.roam?.heightAt)?.(x,z)??pose.position[1];
@@ -374,6 +379,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      calmWeight+=((live.clip===baseIdle||live.clip===WALK?CALM.rest:CALM.gesture)-calmWeight)*Math.min(1,dt*6);calm.apply(calmWeight);
      // Its own stance over the standing clip; a walk or a gesture (a wave) has the arms.
      if(profile.stance){stance??=createStance(record.encounter.actor,record.encounter.asset.transformNodes??[],STANCES[profile.stance])??NO_STANCE;const to=live.clip===baseIdle?1:0;stanceWeight+=Math.max(-dt/STANCE_FADE,Math.min(dt/STANCE_FADE,to-stanceWeight));stance.apply(ease(stanceWeight));}
+     if(RUNNERS.has(key)&&(run||live.mode==='walk')){run??=createRunStep(record.encounter.asset);run?.update(live.mode==='walk'&&!live.turning?live.actualSpeed:0,dt,scale);}
     }catch{return;}
     if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.4] cast pose stopped',error);}return;}
     if(releaseAt&&time>=releaseAt){watch=null;releaseAt=0;}
@@ -389,7 +395,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   const spawn=()=>pendingSpawn??=runtimeFor().then(async world=>{
    npc=world;if(disposed)return;if(!pose)await new Promise(resolve=>{wake=resolve;});
    if(disposed)return;
-   lighter?.dispose();lighter=null;try{world.remove(instanceId,{persist:false});}catch{}
+   lighter?.dispose();lighter=null;run=null;try{world.remove(instanceId,{persist:false});}catch{}
    await world.add(assetId,{instanceId,...transform(),clipId:IDLE,loop:true,persist:false});
    if(disposed){world.remove(instanceId,{persist:false});return;}
    if(block){block.dispose();block=null;}
@@ -432,6 +438,9 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     live.walkHeight=heightAt;live.mode='walk';live.next=20;live.gestureLeft=0;
     const record=npc?.get?.(instanceId);if(record?.ready)play(record,WALK);else live.clip=WALK;
    },
+   // Another pace on the way he is on.
+   pace(speed){live.walkSpeed=speed;},
+   get walking(){return live.mode==='walk'&&live.walkYaw!==null;},get yaw(){return pose?.yaw;},
    gesture(clip){const record=npc?.get?.(instanceId);if(record?.ready&&!length(record,clip)&&STAND_IN[clip])clip=STAND_IN[clip];if(!record?.ready||!length(record,clip))return;if(sleeping)actor.tick(0,true);live.mode='idle';live.turning=false;play(record,clip);live.gestureLeft=Math.min(2.2,length(record,clip));},
    // A story pose over the idle clip (lying thrown, pushing the wagon):
    // fn(root, asset, dt) runs each frame after the clip is sampled and may

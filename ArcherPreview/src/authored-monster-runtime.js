@@ -14,7 +14,7 @@ export function orderMonsterSpawnPreparation(rows,player,{defaults=[]}={}){
  const ordered=[...groups.values()].map(group=>{const first=group.rows[0],x=first.territory?.x??group.rows.reduce((n,row)=>n+row.x,0)/group.rows.length,z=first.territory?.z??group.rows.reduce((n,row)=>n+row.z,0)/group.rows.length;return {...group,priority:defaults.length&&!group.rows.some(isDefault)?1:0,distance:player?Math.hypot(x-player.x,z-player.z):0};});
  ordered.sort((a,b)=>a.priority-b.priority||a.distance-b.distance||a.index-b.index);return ordered.flatMap(group=>group.rows);
 }
-export function createAuthoredMonsterRuntime({world,battle,getPlayer,getState,storage,defaultDocument,defaultRevision,onDefeat=()=>{},onError=()=>{},getFocus=null,active:startActive=true,random=Math.random,Factory=createActorEncounterFactory,Population=ActorPopulation}){
+export function createAuthoredMonsterRuntime({world,battle,getPlayer,getState,storage,defaultDocument,defaultRevision,onDefeat=()=>{},onError=()=>{},getFocus=null,barred=null,active:startActive=true,random=Math.random,Factory=createActorEncounterFactory,Population=ActorPopulation}){
  let active=startActive!==false,disposed=false,mapId=null,document=emptyMonsterSpawns(),dead={},scheduler,savedUnreadable=false,defaultMigration=null;
  try{const raw=storage?.getItem(MONSTER_SPAWN_STORAGE);if(raw){const checked=validateMonsterSpawns(raw);if(checked.valid)document=checked.document;else{savedUnreadable=true;onError(Error('저장된 몬스터 배치를 읽지 못했습니다.'));}}}catch(error){savedUnreadable=true;onError(error);}
  if(defaultDocument){
@@ -28,6 +28,8 @@ export function createAuthoredMonsterRuntime({world,battle,getPlayer,getState,st
  function occupied(){const result=new Map();for(const e of battle.encounters??[])if(e.active&&e.actor?.position)result.set(e,{position:e.actor.position,radius:e.radius??.8});for(const record of population.entries??[]){const e=record.adapter?.encounter;if(record.state==='active'&&e?.actor?.position)result.set(e,{position:e.actor.position,radius:e.radius??.8});}return [...result.values()];}
  function positionFor(row,player){const def=definitions[row.definitionId],used=occupied();for(let i=0;i<24;i++){const radius=row.spawnMode==='random'?Math.sqrt(random())*row.randomRadius:0,angle=random()*Math.PI*2,x=row.x+Math.cos(angle)*radius,z=row.z+Math.sin(angle)*radius,requested=new Vector3(x,world.terrain.heightAt(x,z),z),accept=position=>validateActorSpawn(def,world,{position,player,occupied:used}).valid,point=safeMonsterSceneryHome(world,row,requested,accept);if(point)return {position:new Vector3(point.x,point.y,point.z),player,occupied:used};if(!radius)break;}throw Error(row.id+': 안전한 등장 위치가 없습니다.');}
  function canLaunch(rows){
+  // A den the story keeps empty for now (0.4, chapter 2: the bears of the plains come a year later). Asked again on every update.
+  if(barred?.(rows[0].groupId)===true)return 'story';
   const requested=[...[...admissions.values()].flat(),...rows],ids=new Set(requested.map(row=>row.id)),limits=population.limits??{total:20,active:20,estimatedMemoryBytes:512*1024*1024};let reservedBytes=0,extraEntries=0;const counts=new Map();
   for(const row of requested){const def=definitions[row.definitionId];counts.set(row.definitionId,(counts.get(row.definitionId)??0)+1);reservedBytes+=def.population.estimatedBytes;}
   for(const record of population.entries??[]){if(record.state==='dormant'&&!record.operation)continue;const row=record.operation?.context?.row??record.spawnContext?.row,expected=row&&ids.has(row.id)?definitions[row.definitionId]?.population.estimatedBytes??0:0;if(!expected)extraEntries++;reservedBytes+=Math.max(0,(record.estimatedBytes??expected)-expected);}
@@ -45,7 +47,7 @@ export function createAuthoredMonsterRuntime({world,battle,getPlayer,getState,st
  const frameContext={player:null,mapId:null},frameSchedule={paused:false};
  function mapSpecies(targetMap){
   const gone=Array.isArray(dead[targetMap])?dead[targetMap]:[];
-  return new Set((document.maps[targetMap]??[]).filter(row=>!gone.includes(row.id)&&definitions[row.definitionId]).map(row=>row.definitionId));
+  return new Set((document.maps[targetMap]??[]).filter(row=>!gone.includes(row.id)&&definitions[row.definitionId]&&barred?.(row.groupId)!==true).map(row=>row.definitionId));
  }
  function releaseUnusedSpecies(keepIds){
   for(const [id,handle] of held)if(!keepIds.has(id)){held.delete(id);try{handle.release();}catch(error){onError(error);}}

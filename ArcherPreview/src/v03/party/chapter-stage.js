@@ -7,6 +7,7 @@
 // the village's own raid factory (defense-waves.js) and what already fell stays fallen after a retry.
 import {ENEMY_ARENA_RADIUS} from '../../world-limits.js';
 import {openSpot} from './party-ground.js';
+import {createPartyGuide} from './party-guide.js';
 
 // How a beast is held while a scene is told: it does nothing. told: the lessons' own release (story-coach-drill.js) leaves it alone.
 const STILL=Object.assign(()=>{},{told:true});
@@ -38,6 +39,7 @@ export function raidPlan(step,done){
 
 export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},makeRival=null}){
  let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,disposed=false;
+ const guide=createPartyGuide({api,story,chat,lines:id=>content.DIALOGUES[id]??null});
  const place={quest:null,step:null},later=ms=>new Promise(resolve=>setTimeout(resolve,ms)),lines=id=>content.DIALOGUES[id]??null;
  const heroAt=()=>api.getPlayer?.()?.position??null,within=at=>{const p=heroAt();return !!p&&(!at||(p.x-at.x)**2+(p.z-at.z)**2<=(at.radius??4)**2);};
  // The hour or the company of the next step is another one.
@@ -186,6 +188,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  }
  return {
   heard,cueSky,part,
+  // Somebody goes before them on this step (party-guide.js); gone: whether he has left for home.
+  get leading(){return guide.leading;},gone:npc=>guide.gone(npc),guide,
   get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady||lingers();},get rival(){return rival;},
   // A herb out of the ground, in play.
   async use(npc){if(npc.word==='herb'){const time=party.perform('Pull_Radish',{seconds:2.1,rate:1.5});sound('herb',{});await later(Math.max(500,time*900));}},
@@ -198,7 +202,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(next?.members?.length&&!!next.dark===!!row?.dark)party.expect?.([...next.members,...joining(content.PARTY,next)]);
   },
   update(dt,state){
-   if(!story.started||!content.PARTY){if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
+   if(!story.started||!content.PARTY){guide.reset();if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
    if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
    if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;party.tie?.(tied(log));endChat(s);needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;
@@ -208,7 +212,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(state.mapId!==mapId){mapId=state.mapId;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;if(!director?.opens?.(mapId))director?.leave();paintSky();}
    // Where the chapter wants no beasts (content.PEACE): they are out of sight, and it is nobody's fight.
    const calm=content.PEACE;if(calm&&calm.map===state.mapId)for(const foe of api.battle?.encounters??[]){const at=foe.active&&!foe.storyHold?foe.actor?.position:null;if(at&&Math.hypot(at.x-calm.x,at.z-calm.z)<calm.radius)foe.storyHold=()=>{foe.actor.setEnabled?.(false);foe.actor.position.y=-40;};}
-   director?.update(dt);hush(director?.active===true);chat?.update(dt,story.dialogueOpen||!state.ready);stepChat(dt,s,state);
+   director?.update(dt);hush(director?.active===true);chat?.update(dt,story.dialogueOpen||!state.ready);
+   if(s?.lead||guide.member)guide.update(dt,s,state.mapId,state.ready&&!story.dialogueOpen&&!story.sceneActive&&director?.active!==true);stepChat(dt,s,state);
    // The clock runs on by itself (a game hour a minute): the story's hour is put back now and then.
    if(row?.hour!=null&&(held+=dt)>20)paintSky();
    // A step may carry her to where it happens (she does not walk there herself).
@@ -237,7 +242,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   rested(){if(!row)return;party.revive?.();paintSky();},
   // Up to where a raid's foes may come from (tests, and a guard for data).
   limit:ENEMY_ARENA_RADIUS,
-  leave(){left++;hush(false);director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
+  leave(){left++;guide.leave();hush(false);director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
   dispose(){disposed=true;hush(false);rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
   inspect:()=>({row:row?.at??null,raid:raid?{left:raid.left,alive:raid.alive}:null,numb:numb?{...numb}:null,beat:beating?.id??null,chat:chat?.id??null,rival:rival?.inspect()??null,stage:director?.inspect()??null}),
  };

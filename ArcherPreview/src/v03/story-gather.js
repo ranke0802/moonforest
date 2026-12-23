@@ -12,7 +12,7 @@
 // left are kept clear: heads high in the picture, right of its middle. Of a few places for the eye the one is taken from which
 // nobody stands in the way and no wall lies between (posts of the gate, the palisade).
 import {reducedMotion} from './accessibility.js';
-import {guideRoadWeight} from './guide-roads.js';
+import {inSight,roadWay} from './party/party-ground.js';
 // room: the width a walker keeps from walls (the guide light's own, so its grid is there already). seen: metres within which a
 // resident is not simply set down at his post. brisk: his pace on the way there. close: nobody begins to speak from farther off.
 const WAY=Object.freeze({room:.34,seen:30,brisk:2.6,close:6.5});
@@ -35,19 +35,9 @@ export function createGather({api,cast,log}){
   if(typeof member.visual.walkTo==='function')member.visual.walkTo(x,z,{yaw,heightAt:ground,speed,via});
   else member.visual.place(x,ground(x,z),z,yaw);
  }
- // The corners between two places, by the roads and round the houses; null: no way. Until 2026-12-23 the width was not given, the
- // straight line counted as free, and people went home through the houses (user).
- function way(from,to){
-  const nav=api.world?.navigation;if(!nav)return [];
-  try{
-   const roads=nav.pathPreferring?guideRoadWeight(api.world.mapId):null,a={x:from.x,z:from.z},path=roads?nav.pathPreferring(a,to,WAY.room,roads):nav.path?.(a,to,WAY.room);
-   if(!nav.path)return [];return path?.length?path.slice(0,-1).map(p=>({x:p.x,z:p.z})):null;
-  }catch{return [];}
- }
- const seen=(x,z)=>{
-  const camera=api.world?.camera,eye=camera?.globalPosition??camera?.position,aim=camera?.target;if(!eye||!aim)return false;
-  const dx=x-eye.x,dz=z-eye.z,d=Math.hypot(dx,dz),fx=aim.x-eye.x,fz=aim.z-eye.z,f=Math.hypot(fx,fz)||1;return d<WAY.seen&&(d<2||(dx*fx+dz*fz)/(d*f)>.55);
- };
+ // By the roads and round the houses (party-ground.js); null: no way. Until 2026-12-23 the width was not given, the straight line
+ // counted as free, and people went home through the houses (user).
+ const way=(from,to)=>roadWay(api,from,to,WAY.room),seen=(x,z)=>inSight(api,x,z,WAY.seen);
  // The step that waits for them has begun, in the middle of a visit or as she comes in (user 2026-12-23: she was greeted at the
  // gate by two who stood in front of their house): they are at their posts. In her sight they walk there.
  function toPosts(now){
