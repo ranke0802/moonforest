@@ -32,7 +32,7 @@ export const POSES=Object.freeze({
  // Down on her heels at his side, both hands busy at the arm he holds out.
  kneel:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.18,0],[1,.27,0],[1,.32,0],[1,.40,0]),legs([-.13,1,.14],[-.11,-1,-.02]),feet([-.3,-1,0]),arms([-.80,.62,.14],[-.30,1,-.26])),reach:'arm'}),
  // Both knees down beside someone who lies there.
- kneelLow:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.34,0],[1,.52,0],[1,.6,0],[1,.6,0]),legs([-.14,1,.16],[-.12,-1,-.02]),feet([-.32,-1,0]),arms([-.82,.62,.12],[-.5,1,-.22])),reach:'chest'}),
+ kneelLow:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.85,0],[1,1.15,0],[1,1.20,0],[1,.75,0]),legs([-.14,1,.16],[-.12,-1,-.02]),feet([-.32,-1,0]),arms([-.82,.62,.12],[-.5,1,-.22])),reach:'chest'}),
  // On the ground, back against something, one arm given.
  sitGround:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.12,0],[1,-.04,0],[1,.1,0],[1,.16,0]),seated(.72,.2),feet([-.18,1,.08]),limb('Left','arm',[-.5,.84,.34],[-.02,1,.02]),limb('Right','arm',[-.8,.55,-.28],[-.16,1,.14]))}),
  // Side by side on the ground, arms round the knees.
@@ -57,7 +57,7 @@ export const POSES=Object.freeze({
  show:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-.62,.78,-.18],[.42,1,.2]))}),
  // Both hands held out to be looked over; hers round one of them.
  palms:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(arms([-.72,.70,.10],[.06,1,-.10]))}),
- check:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.05,0],[1,.08,0],[1,.10,0],[1,.24,0]),arms([-.84,.5,.12],[-.02,1,-.3])),reach:'palm'}),
+ check:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.05,0],[1,.08,0],[1,.10,0],[1,.06,0]),arms([-.84,.5,.12],[-.02,1,-.3])),reach:'palm'}),
  giveArm:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[-.62,.78,.2],[.02,1,-.06]))}),
  tieStand:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.06,0],[1,.1,0],[1,.12,0],[1,.28,0]),arms([-.76,.62,.14],[.1,1,-.34])),reach:'ribbon'}),
  tie:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.05,-.05],[1,.1,-.1],[1,.14,-.12],[1,.22,-.14]),seated(.95,.12),feet([-.18,1,.06]),limb('Left','arm',[-.72,.64,-.12],[.04,.8,-.72]),limb('Right','arm',[-.72,.5,-.44],[.04,.86,-.52])),reach:'ribbon'}),
@@ -65,7 +65,7 @@ export const POSES=Object.freeze({
  ring:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[.05,1,.12],[.5,.9,-.06])),reach:'rope'}),
  hold:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(arms([-.8,.56,.14],[.02,1,-.56]))}),
  // The dart: a hand to the neck, the back giving way.
- hit:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.2,.04],[1,.3,.06],[1,.32,.06],[.9,.5,.16]),limb('Right','arm',[-.02,.62,-.78],[.52,-.62,.60]),limb('Left','arm',[-1,.24,.3],[-.6,.9,.1])),reach:'nape'}),
+ hit:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.2,.04],[1,.3,.06],[1,.32,.06],[.9,.5,.16]),limb('Right','arm',[.12,.34,-.92],[.62,-.72,.46]),limb('Left','arm',[-1,.24,.3],[-.6,.9,.1])),reach:'nape'}),
  // On his back where he fell, and on the stone bed (the whole body laid down: `lay`; story-poses.js LIE_CHAINS' frame).
  lying:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,chains:L([[m('Spine'),m('Spine1'),[1,.02,.02]],[m('Spine1'),m('Spine2'),[1,.03,.03]],[m('Spine2'),m('Neck'),[1,.05,.04]],[m('Neck'),m('Head'),[1,.1,.16]]],
   limb('Left','arm',[-.93,-.26,.34],[-.9,0,.18]),limb('Right','arm',[-.9,-.26,-.5],[-.2,.42,1]),limb('Left','leg',[-1,-.03,.24],[-1,-.05,.05]),limb('Right','leg',[-1,.2,-.2],[-1,-.22,.02]),[foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])])}),

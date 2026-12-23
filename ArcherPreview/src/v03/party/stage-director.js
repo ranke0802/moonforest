@@ -133,7 +133,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  }
  // A hand to his own neck, where the dart went in.
  const nape={left:null,right:new Vector3()};
- function napeOf(one){const s=Math.sin(one.yaw),c=Math.cos(one.yaw),l=one.rig.left;nape.right.set(one.head.x-c*l*.115+s*.03,one.head.y-.20,one.head.z+s*l*.115+c*.03);return nape;}
+ function napeOf(one){const s=Math.sin(one.yaw),c=Math.cos(one.yaw),l=one.rig.left;nape.right.set(one.head.x-c*l*.15-s*.07,one.head.y-.17,one.head.z+s*l*.15-c*.07);return nape;}
  // Where a pose's hands go: the two of hers (what they are at is also what she looks at: look 'arm').
  const reachOf=(one,kind)=>kind==='rope'?ropeOf():kind==='chest'?chestOf(one):kind==='palm'?palmOf(one):kind==='nape'?napeOf(one):armOf(one,kind==='ribbon');
  function handsOf(one,out){
