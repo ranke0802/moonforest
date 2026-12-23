@@ -478,6 +478,8 @@ export function setupV03(api){
  const chaptersFor=storage=>chapterProgress(storage,questSets);
  function setStoryChapter(id){
   const chapter=chapterContent.get(id);
+  // What only the other chapter has does not stay behind (the empty dens, the silent first meetings) when the title leads to this one.
+  for(const key of Object.keys(sharedStory))if(!(key in content)&&!(chapter&&key in chapter))delete sharedStory[key];
   if(chapter)Object.assign(sharedStory,content,chapter,{DIALOGUES:{...content.DIALOGUES,...chapter.DIALOGUES}});
   else Object.assign(sharedStory,content);
  }
@@ -1499,6 +1501,8 @@ export function setupV03(api){
   // With the sword wave the light combo glides forward between foes (strike-approach.js SWORD_WAVE_LUNGE).
   get lunge(){const lunge=state.screen==='play'?story.lunge:null;return lunge&&waveLevel()>0?SWORD_WAVE_LUNGE:lunge;},
   get questSpot(){return state.screen==='play'?story.questSpot:null;},
+  // A den of the plains that the chapter being told keeps empty (data/chapter2.js PEACE).
+  denAway:id=>sharedStory.PEACE?.dens?.includes(id)===true,
   get playing(){return state.screen==='play';},
   // town-services.js announceLevel: true when the 0.3 level-up moment takes the event.
   celebrateLevel(event){return rewards.levelUp(event);},
