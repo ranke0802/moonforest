@@ -1211,7 +1211,7 @@ body:has(.v03-preview-bar) .v03-dungeon-hud{top:max(48px,calc(env(safe-area-inse
 
 
 /* ----- The end of a chapter (chapter-end.js) and the way on in the quest panel ----- */
-.v03-chapter-end{width:auto;max-width:none;max-height:none;margin:auto;padding:16px;border:0;background:none;color:#e8dfc8;overflow:visible}
+.v03-chapter-end{width:fit-content;max-width:none;max-height:none;margin:auto;padding:16px;border:0;background:none;color:#e8dfc8;overflow:visible}
 .v03-chapter-end::backdrop{background:radial-gradient(circle at 50% 42%,#0a0d12b8,#050608ec)}
 .v03-chapter-end[open]{animation:v03-chapter-end .5s cubic-bezier(.2,.8,.3,1) both}
 @keyframes v03-chapter-end{from{opacity:0;transform:translateY(10px)}}
@@ -1222,6 +1222,7 @@ body:has(.v03-preview-bar) .v03-dungeon-hud{top:max(48px,calc(env(safe-area-inse
 .v03-chapter-end-note{margin:10px 0 0;font-size:13px;color:#b9b299}
 .v03-chapter-end-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
 .v03-chapter-end-actions>button{min-height:46px;margin:0;padding:0 20px;flex:0 1 auto}
+.v03-chapter-end-actions>.v03-panel-back{background:#ffffff0d;color:#e8dfc8}
 .v03-quest-onward{pointer-events:auto;display:block;min-height:36px;margin-top:9px;padding:0 16px;font:inherit;font-size:14px;font-weight:700;color:#14100a;background:linear-gradient(180deg,#f2dc9c,#cfb77b);border:0;border-radius:3px;cursor:pointer;touch-action:manipulation}
 .v03-quest-onward[hidden]{display:none}
 .v03-quest-onward:hover,.v03-quest-onward:focus-visible{filter:brightness(1.1)}
