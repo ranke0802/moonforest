@@ -292,7 +292,7 @@ const flashVertex=`
        bool crossed=met||guarded||(tint>1.5&&tint<2.5);
        if(second>0.5){
          if(tint<0.5||(!strong&&!guarded)){run=0.;}
-         else if(crossed){float t=met?1.5708:guarded?1.75:1.25;d=vec2(d.x*cos(t)-d.y*sin(t),d.x*sin(t)+d.y*cos(t));n=vec2(-d.y,d.x);reach*=met?0.46:guarded?0.9:0.72;heft*=0.8;}
+         else if(crossed){float t=met?0.62:guarded?1.75:1.25;d=vec2(d.x*cos(t)-d.y*sin(t),d.x*sin(t)+d.y*cos(t));n=vec2(-d.y,d.x);reach*=met?0.62:guarded?0.9:0.72;heft*=0.8;}
          else{reach*=0.66;heft*=0.55;}
        }
        float x=position.x*2.-1.,at=mix(-1.,x,run);
@@ -337,9 +337,11 @@ const flashFragment=`
      if(r>1.)discard;
      float ang=atan(flashLook.y,flashLook.x+0.0001)/6.2831853+0.5;
      vec4 hair=texture2D(uAtlas,vec2(ang*2.0+0.13,0.40+r*0.5)),tex=texture2D(uAtlas,vec2(ang*1.0+0.31,0.27));
-     float at=0.86+(tex.g-0.5)*0.05,thick=0.115*(1.-0.62*k),d=(at-r)/thick;
+     float at=0.86+(tex.g-0.5)*0.09,thick=0.170*(1.-0.62*k),d=(at-r)/thick;
      float whole=smoothstep(0.30+k*0.62,0.36+k*0.62,tex.g*0.72+hair.r*0.42);
-     float band=step(-0.55,d)*step(d,1.)*whole*(1.-smoothstep(0.62,1.,k));
+     // Two strokes, never a closed ring: with the lines through it that was a gunsight.
+     float arcs=smoothstep(0.18,0.34,abs(sin((ang+0.09)*6.2831853)));
+     float band=step(-0.55,d)*step(d,arcs)*whole*step(0.05,arcs)*(1.-smoothstep(0.62,1.,k));
      if(band<0.02)discard;
      float gold=step(0.05,d)*step(d,0.62+0.30*hair.r),lightIn=step(0.20,d)*step(d,0.42)*step(k,0.55);
      gl_FragColor=vec4(mix(mix(deepInk,flashTint,gold),warmCore,lightIn)*band*0.95,band*0.95);

@@ -98,12 +98,12 @@ const waveFragment=`
      return;
    }
    vec4 hair=texture2D(uAtlas,vec2(v*0.55-waveSeed.y*1.6,waveLook.x*0.62+0.5+waveSeed.x)),fine=texture2D(uAtlas,vec2(v*1.1-waveSeed.y*2.6,waveLook.x*1.7+waveSeed.x*3.));
-   float edge=exp(-pow((v-0.87)/0.050,2.))*horns,contour=smoothstep(0.915,0.945,v)*(1.-smoothstep(0.975,1.,v))*(1.-smoothstep(0.80,1.,u));
+   float edge=(1.-smoothstep(0.085,0.105,abs(v-0.83)))*step(u,0.93)*smoothstep(0.02,0.14,hair.r+0.45-u*0.35-(1.-alpha)*0.5),contour=smoothstep(0.925,0.945,v)*(1.-smoothstep(0.985,1.,v))*(1.-smoothstep(0.90,1.,u));
    float tear=mix(0.86,0.12,smoothstep(0.,0.80,v))+(1.-alpha)*0.55+u*u*0.22;
-   float body=smoothstep(tear,tear+0.20,hair.r*0.58+fine.r*0.28+hair.g*0.30)*(1.-smoothstep(0.90,0.94,v));
-   float inner=rank>=3.?exp(-pow((v-0.60)/0.030,2.))*horns*smoothstep(0.35,0.65,hair.r+0.25*fine.g):0.;
-   float sheen=smoothstep(0.30,0.86,v)*(1.-smoothstep(0.86,0.92,v))*(0.25+0.75*fine.r)*horns*0.42;
-   float inkA=clamp(body*0.74+contour*0.72,0.,0.88);
+   float body=smoothstep(tear,tear+0.07,hair.r*0.58+fine.r*0.28+hair.g*0.30)*(1.-smoothstep(0.90,0.94,v));
+   float inner=rank>=3.?(1.-smoothstep(0.030,0.042,abs(v-0.56)))*step(u,0.86)*smoothstep(0.35,0.42,hair.r+0.25*fine.g):0.;
+   float sheen=step(0.40,v)*step(v,0.76)*smoothstep(0.52,0.58,fine.r)*0.55;
+   float inkA=clamp(body*0.86+contour*0.86,0.,0.90);
    vec3 line=mix(white,vec3(1.0,0.80,0.42),gild);
    vec3 col=mix(INK,steel,sheen);
    float bright=clamp(edge+inner*0.80,0.,1.);

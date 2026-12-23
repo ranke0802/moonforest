@@ -190,8 +190,6 @@ const RITE_BLOOD = Object.freeze({ deep: Object.freeze([0.22, 0.02, 0.05]), mid:
 
 // Steel on steel (parry, block, a guard beaten down): ink first, the metal's colour inside it.
 const STEEL_INK = Object.freeze([0.045, 0.036, 0.040]);
-const BROKEN_EARTH = Object.freeze([0.13, 0.10, 0.09]);
-const BROKEN_LIP = Object.freeze([0.40, 0.33, 0.26]);
 
 // ============================================================================================
 // 1. INK ARC SLASH — Sculpted 3D Curved Calligraphic Ribbon
@@ -1335,8 +1333,8 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
         this.emitSteelSparks(origin, { count: 9, speedMul: 0.85, gold: false });
         return;
       }
-      // A perfect parry: a crescent whips round the two blades; one that breaks the foe's posture also cracks the ground
-      // under it, in earth and ink.
+      // A perfect parry: a crescent whips round the two blades; one that breaks the foe's posture also throws up
+      // the earth all round it.
       const count = broken ? 24 : clash ? 20 : 17;
       this.emitSteelSparks(origin, { count, speedMul: broken ? 1.35 : 1.15, gold: true });
       spawnArc({
@@ -1346,7 +1344,13 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
         sweep: TAU * 0.52, dur: broken ? 0.42 : 0.30, spinRate: clash ? 7.5 : 6.0,
         intensity: 1.05, deep: STEEL_INK, mid: VFX_PALETTE.parryMid, core: VFX_PALETTE.coreWarm,
       });
-      if (broken) spawnSeal({ x: origin.x, y: fy, z: origin.z, radius: 1.65, dur: 0.95, kind: 2, deep: STEEL_INK, mid: BROKEN_EARTH, core: BROKEN_LIP, accent: BROKEN_EARTH });
+      if (!broken) return;
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TAU + Math.random() * 0.4, spd = 2.0 + Math.random() * 2.6;
+        wisp.x = origin.x + Math.cos(a) * 0.35; wisp.y = fy + 0.12; wisp.z = origin.z + Math.sin(a) * 0.35; wisp.vx = Math.cos(a) * spd; wisp.vz = Math.sin(a) * spd; wisp.vy = 0.5 + Math.random() * 0.9;
+        wisp.size = 0.30 + Math.random() * 0.24; wisp.dur = 0.55 + Math.random() * 0.35; wisp.floorY = fy; wisp.color = i % 2 ? VFX_PALETTE.dustPlains : VFX_PALETTE.sumiInk; spawnParticle(wisp);
+      }
+      wisp.color = VFX_PALETTE.sumiInk;
     },
 
     // A puff of thin ink off the edge of a shadow figure (ink-shadow-look.js), called many times a second:
