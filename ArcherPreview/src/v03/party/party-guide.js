@@ -12,7 +12,7 @@
 // Moves the member of the story's cast who is there anyway (cast-models.js walkTo); owns no scene object, only a crouch over
 // his standing pose, given back in drop().
 import {livingFoe} from '../chain-ray.js';
-import {createCrouchPose} from '../story-poses.js';
+import {createBonePose} from '../bone-pose.js';
 import {inSight,openSpot,roadWay} from './party-ground.js';
 
 // ahead: the metres he keeps before them. wait: with more between them he stops (still: while they stand about); near: and goes
@@ -20,8 +20,17 @@ import {inSight,openSpot,roadWay} from './party-ground.js';
 // danger: he goes no nearer to a beast; flee: and backs away from one inside this; calm: seconds after it is over. skip: how
 // long one straight leg of his way may be. call: seconds between his calls. lost: metres behind them at which he is set down
 // farther on, unseen. there: at the end of his way; hand: they are with him there. away: out of their company. room: his width.
-export const GUIDE=Object.freeze({ahead:6,wait:13,still:9,near:7,slow:1.7,top:5.4,rush:6.7,home:4.2,danger:11,flee:6.5,calm:1.1,skip:7,call:[5.5,8],lost:28,there:1.1,hand:7.5,away:15,room:.34});
+export const GUIDE=Object.freeze({ahead:6,wait:13,still:9,near:7,slow:1.7,top:6,rush:6.9,home:4.2,danger:8.8,flee:5.2,calm:1.1,skip:7,call:[5.5,8],lost:28,there:1.1,hand:7.5,away:15,room:.34});
 
+// Low on bent knees, his eyes on what is ahead: the direction of each bone [up, ahead, to his left] (bone-pose.js). No deeper:
+// his trousers and boots are not made for a knee on the ground (looked at 2026-12-23). The soles stay flat.
+export const LOW=Object.freeze([
+ ['mixamorig:Spine','mixamorig:Spine1',[1,.36,0]],['mixamorig:Spine1','mixamorig:Spine2',[1,.42,0]],['mixamorig:Spine2','mixamorig:Neck',[1,.36,0]],['mixamorig:Neck','mixamorig:Head',[1,.16,0]],['mixamorig:Head','mixamorig:HeadTop_End',[1,-.10,0]],
+ ['mixamorig:LeftArm','mixamorig:LeftForeArm',[-.92,.36,.16]],['mixamorig:LeftForeArm','mixamorig:LeftHand',[-.55,.86,-.14]],
+ ['mixamorig:RightArm','mixamorig:RightForeArm',[-.96,.20,-.18]],['mixamorig:RightForeArm','mixamorig:RightHand',[-.70,.72,.06]],
+ ['mixamorig:LeftUpLeg','mixamorig:LeftLeg',[-.80,.58,.12]],['mixamorig:LeftLeg','mixamorig:LeftFoot',[-.95,-.30,0]],['mixamorig:LeftFoot','mixamorig:LeftToeBase',[-.67,.74,.06]],
+ ['mixamorig:RightUpLeg','mixamorig:RightLeg',[-.90,.38,-.12]],['mixamorig:RightLeg','mixamorig:RightFoot',[-.86,-.50,0]],['mixamorig:RightFoot','mixamorig:RightToeBase',[-.67,.74,-.12]],
+].map(row=>Object.freeze(row)));
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // His pace: what the player makes, more when he has less than `ahead` before them. lead: metres he is ahead (below nothing: behind).
 export function guidePace(lead,speed){return Math.max(GUIDE.slow,Math.min(lead<0?GUIDE.rush:GUIDE.top,speed+(GUIDE.ahead-lead)*.85));}
@@ -81,7 +90,9 @@ export function createPartyGuide({api,story,chat=null,lines=()=>null,random=Math
  function crouch(on){
   if(on===!!duck)return;if(!on){duck.over=true;duck=null;return;}
   const mine=duck={pose:null,over:false},body=member.visual;
-  body.overlay?.((root,asset,dt)=>{mine.pose??=createCrouchPose(root);low=Math.max(0,Math.min(1,low+(mine.over?-dt:dt)*2.6));mine.pose.apply(low*low*(3-2*low));if(mine.over&&low<=0)body.overlay(null);});
+  body.overlay?.((root,asset,dt)=>{const pose=mine.pose??=createBonePose(root,LOW),rest=pose.feetAbove();low=Math.max(0,Math.min(1,low+(mine.over?-dt:dt)*2.6));pose.apply(low*low*(3-2*low));
+   // The body comes down as far as the bent leg lets it: the foot stays on the ground.
+   root.position.y-=pose.feetAbove()-rest;if(mine.over&&low<=0)body.overlay(null);});
  }
  function stand(){if(duck||low>0)member.visual.overlay?.(null);duck=null;low=0;}
  function flight(from){
