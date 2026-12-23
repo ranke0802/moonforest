@@ -83,7 +83,9 @@ FS=np.vstack([T_,T_[:,::-1]+n0,np.c_[bd[:,1],bd[:,0],bd[:,0]+n0],np.c_[bd[:,1],b
 import fast_simplification as fs
 v2,f2=fs.simplify(VS.astype('f4'),FS.astype('i4'),target_count=9000,agg=2);print('shell',len(FS),'->',len(f2))
 # ---- loose strands: v(front), x px(front), z px(side), width px
-ST=['54 119 128 3;59 109 133 8.5;66 98.5 138 7.6;73 90 141 5.8;80 82.5 142 4.4;87 77 142 3.6;95 75.6 142 3;102 76.4 142 2.2;109 80.5 143 .8',
+ST=['106 112.5 150 2;112 106.5 149.5 7.5;119 100.8 148 10;126.5 98.6 146.5 10.5;134 101.4 143.5 10.5;141 107 139 10;149 112.6 134 7.5;157 115.6 130 3.4;162 116.6 128 .8',
+ '109 115.5 154 2;115 111 153.5 8;122.5 109 151 12.5;131 110.6 147.5 13.5;140 115 143 12.5;149 119.6 137.5 9.5;157 122.4 133 5;163 123.6 130 .8',
+ '54 119 128 3;59 109 133 8.5;66 98.5 138 7.6;73 90 141 5.8;80 82.5 142 4.4;87 77 142 3.6;95 75.6 142 3;102 76.4 142 2.2;109 80.5 143 .8',
  '89 107 128 3;94 98 132 8;99 92 136 7.6;104 88 138 6.6;111 80 140 5;118 76 141 4;128 73.4 141 3.6;137 73.2 139 3.4;145 75.6 134 3.2;151 80 128 2.8;155 87 121 2.4;157 95 117 2;158 103 114 1',
  '125 91 130 .8;129 88 130 2.2;134 87 129 2.4;140 86.6 127 2.4;148 88.4 122 2.2;154 93 117 1.8;157.5 101 114 .8',
  '35 116 125 .6;44 105.5 128 1.6;53 98.5 130 1.8;61 94.6 131 1.6;67 95.5 132 .8',
@@ -91,22 +93,33 @@ ST=['54 119 128 3;59 109 133 8.5;66 98.5 138 7.6;73 90 141 5.8;80 82.5 142 4.4;8
  '88 192 165 2;93 201 170 5;99 209 176 7;104 214.8 181 7;111 221.5 189 5.4;118 227.6 194 4.2;126 231 195 3.4;134 231 194 2.8;141 228 191 2;146.5 221.5 188 .8',
  '110 212 194 .8;118 218.6 197 2.6;128 220.8 199 2.8;138 221.2 199 2.6;147 219.8 197 2.4;154 216.4 194 2;159 210.5 189 1.8;162 202 182 .8',
  '113 214 200 .8;119 213 203 1.6;126 212 205 1.6;133 209 205 .8']
-SD=['91 181 131 2;97 187 133.4 5.4;103 191.4 137 6.4;110 192.6 140.4 6.2;118 192 142.4 5.6;126 190.8 143 4.8;134 190 142 3.8;142 189 139.6 2.6;150 187.4 136 .8',
- '97 187 137 1.4;103 191.4 142 2.6;110 193 146.4 2.8;117 192.6 149 2.4;125 191.4 150 1.8;133 190.6 149.4 .8',
- '113 182 160 .8;119 186 157.4 2.6;130 185.6 157 3;138 185 154 2.6;146 184.4 151.6 2.2;151 184 151.5 .8',
+SD=['98 188 133 3;103 191 136.5 8;108 193 138.5 10;114 193.6 140 9.8;121 193 140.4 8;128 191.6 139.8 6.2;135 190 138.4 4.6;142 188.4 136.2 3;148 187 134 1.7;153 186 132.4 .7',
+ '99 186 128 2;104 189.4 131.4 4;110 191.6 134.2 4;117 192.4 135.8 3.2;125 191.8 135.6 2.2;132 190.4 134 .8',
+ '112 200 158 2;118 200 160 4.6;125 198 160 4.4;132 194 157.6 3.8;139 190 154.6 3;146 187 152.4 2;153 185.5 151 .7',
  '80 165 202 2;86 172 207 5.5;92 181 213.5 5;99 187 219 4.4;107 191 222.6 3.8;115 191 223 3.4;123 188 220.6 2.8;131 183 212 .8']
 VT=[];FT=[];NS=8;ph=np.linspace(0,2*np.pi,NS+1)[:-1]
 # locks that lie on the form along the painted edge of her fringe, from the brow back over the ear: v(side), z px(side), width px
-SH=['80 103 1;88 109 3.6;94 115 5;99.5 123 5.6;102.5 133 5.4;105.5 144 4.6;108 155 3;110 165 .8','96 118 1;101.5 126 3;105.5 136 3.6;109 147 3;113 157 2;117.5 166 .8']
+SH=['78 100 .3;83 104.5 1.6;88 109 3.4;94 115 5;99.5 123 5.6;102.5 133 5.4;105.5 144 4.6;108 155 3;110 165 .8','96 118 1;101.5 126 3;105.5 136 3.6;109 147 3;113 157 2;117.5 166 .8']
 def onform(v_,u_):
     y=float(ys(v_));i=int(np.abs(ry-y).argmin());z=-(u_-C9)/S9;hf=th>=0;zz=(Z0[i]+Rr[i]*c[i])[hf];xx=(X0[i]+Rr[i]*s[i])[hf];o=np.argsort(zz);return float(np.interp(z,zz[o],xx[o]))+.0012
 SH=[';'.join('%g %g %g %g'%(q_[0],C0+onform(q_[0],q_[1])*S0,q_[1],q_[2]) for q_ in P(sx)) for sx in SH]
+from scipy.interpolate import LinearNDInterpolator as LN
+fq=D['rest'][D['part']==7];fk=(fq[:,0]>.022)&(fq[:,2]>-.02);xsf=LN(np.c_[fq[fk,2],fq[fk,1]],fq[fk,0])
+def oncheek(sx):
+    q=P(sx);y=ys(q[:,0]);z=-(q[:,2]-C9)/S9;xx=xsf(z,y);last=np.nan;o=[]
+    for i in range(len(q)):
+        v_=float(xx[i]);jaw=y[i]<np.interp(z[i],[-.02,0,.03,.065],[1.440,1.428,1.405,1.3915])+.004
+        if np.isfinite(v_) and not jaw:last=v_+.0032
+        elif np.isfinite(last):last=max(last-.0016,.040)
+        o.append(last)
+    o=np.array(o);g=np.isfinite(o);o=np.interp(np.arange(len(o)),np.flatnonzero(g),o[g]);o=np.convolve(np.pad(o,1,'edge'),np.ones(3)/3,'valid');return ';'.join('%g %g %g %g'%(q[i,0],C0+o[i]*S0,q[i,2],q[i,3]) for i in range(len(q)))
+SD[0],SD[1]=oncheek(SD[0]),oncheek(SD[1]);print('lock x mm',[round((float(q_.split()[1])-C0)/S0*1000,1) for q_ in SD[0].split(';')])
 for kind,LS in(('f',ST),('s',SD),('h',SH)):
     for sx in LS:
         q=P(sx);y=yf(q[:,0]) if kind=='f' else ys(q[:,0]);c3=np.c_[(q[:,1]-C0)/S0,y,-(q[:,2]-C9)/S9];d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(c3,axis=0),axis=1))];from scipy.interpolate import CubicSpline as CS;m=max(10,int(d[-1]/.0075));tt=np.linspace(0,d[-1],m);cc=np.c_[[CS(d,c3[:,k])(tt) for k in range(3)]].T;wd=np.maximum(PC(d,q[:,3])(tt),.5)/S0/2
         tg=np.gradient(cc,axis=0);tg/=np.linalg.norm(tg,axis=1,keepdims=True);ot=cc-np.array([0,1.47,0]);ot[:,1]=0;ot/=np.linalg.norm(ot,axis=1,keepdims=True)
         if kind in'sh' and q[0,2]<190:ot=np.tile([1.,0,0],(m,1))
-        bi=np.cross(tg,ot);bi/=np.linalg.norm(bi,axis=1,keepdims=True);nm=np.cross(bi,tg);o=sum(map(len,VT));VT.append(np.vstack([cc[i]+np.outer(np.cos(ph),bi[i])*wd[i]+np.outer(np.sin(ph),nm[i])*np.minimum(wd[i]*.75,.0036) for i in range(m)]));f=[]
+        bi=np.cross(tg,ot);bi/=np.linalg.norm(bi,axis=1,keepdims=True);nm=np.cross(bi,tg);o=sum(map(len,VT));VT.append(np.vstack([cc[i]+np.outer(np.cos(ph),bi[i])*wd[i]+np.outer(np.sin(ph),nm[i])*np.minimum(wd[i]*.75,.0036 if kind=='f' else .0020) for i in range(m)]));f=[]
         for i in range(m-1):
             for k in range(NS):a_,b_,c_,d_=i*NS+k,i*NS+(k+1)%NS,(i+1)*NS+k,(i+1)*NS+(k+1)%NS;f+=[[a_,c_,b_],[b_,c_,d_]]
         f+=[[(m-1)*NS,(m-1)*NS+k,(m-1)*NS+k+1] for k in range(1,NS-1)];f=np.array(f);vv=VT[-1];nn=np.cross(vv[f[:,1]]-vv[f[:,0]],vv[f[:,2]]-vv[f[:,0]]);mc=cc[np.minimum(f.min(1)//NS,m-1)]
@@ -125,5 +138,9 @@ FS_=np.asarray(F['sleeve']);ks=(D['rest'][FS_][:,:,1]<1.215).any(1);F['sleeve']=
 wc=D['W'][:,J('cloth_cape')];isc=cp&((wc>.12)|(rb_<22)|(q_[:,1]>1.20))
 for sd_,nm_ in((1,'LeftArm'),(-1,'RightArm')):
     m_=isc&(q_[:,0]*sd_>.03);x_=q_[m_,0]*sd_;ang=np.degrees(np.arctan2(x_,np.abs(q_[m_,2]+.01)));yy_=q_[m_,1];bk_=ss(.02,-.03,q_[m_,2]);fa=(ss(24,52,ang)*(1-bk_)+ss(28,56,ang)*bk_)*(.55*ss(1.315,1.25,yy_)+.40*ss(1.255,1.16,yy_));w0=D['W'][m_].copy();w0[:,J(nm_)]=0;w0/=np.maximum(w0.sum(1,keepdims=True),1e-6);w0*=(1-fa)[:,None];w0[:,J(nm_)]=fa;D['W'][m_]=w0;print('cape with',nm_,m_.sum(),fa.mean().round(2))
+# the cheek's line is free on both sides: what of the braid and the hair behind lay over it goes back behind the jaw
+cy_=(Y0-np.array([100,112,121,130,140,145.5,147.6]))/S0;cx_=np.array([.0640,.0628,.0592,.0498,.0330,.0152,.0]);bq=D['rest'];bp=np.isin(D['part'],(9,12))&(bq[:,1]>1.392)&(bq[:,1]<1.475);lim=np.interp(bq[:,1],cy_[::-1],cx_[::-1])+.0035;zb=np.interp(bq[:,1],[1.392,1.41,1.43,1.45,1.475],[.030,.018,.004,-.006,-.012]);inn=ss(.0,.010,lim-np.abs(bq[:,0]))*bp*ss(1.390,1.402,bq[:,1]);zt=np.where(bq[:,2]>zb,zb+.10*(bq[:,2]-zb),bq[:,2]);dz=(zt-bq[:,2])*inn
+for A_ in('rest','Q'):D[A_][:,2]+=dz
+print('braid root behind the cheek',int((dz<-.002).sum()),'most mm',(1000*dz.min()).round(1))
 F['hair']=F['hair'][:0];add('shell',v2,f2,[214,202,206],13);add('strand',VT,FT,[231,219,221],11);pickle.dump(D,open('e-rig.pkl','wb'))
 pickle.dump(dict(Rr=Rr,th=th,ry=ry,L=L,R=R,B=B,x0=(np.array([yf(40),yf(28),yf(20),ytop]),np.array([0,-.004,-.006,-.0150])),z0=(np.array([ys(30),ys(22),ys(16.6)]),np.array([.012,.006,.0]))),open('e-shell.pkl','wb'))

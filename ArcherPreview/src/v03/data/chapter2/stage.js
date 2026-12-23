@@ -6,6 +6,11 @@
 const deg=v=>v*Math.PI/180;
 const TOWER=Object.freeze({x:5.35,z:55.45});
 export const STAGE_SETS=Object.freeze({
+ // The first road, in the wagon (user 2026-12-23: chapter 2 begins as chapter 1 does). ride: metres to go when it starts, when a
+ // reader has let it come too near its place, and where it is as a shot begins. She sits where the warrior will doze.
+ ride:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[0,-1.05,0,1.01]},pose:{e:'sit'},look:{e:'out'},ride:Object.freeze({from:17.9,again:15,at:Object.freeze({pass:16,trees:9.2,limp:1.05})})}),
+ // A year later at the edge of the trees by the same road: she stands where the warrior's driver sees her (story.js omenSpot).
+ watch:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[0,0,0]},look:{e:'out'},ride:Object.freeze({from:17.9,again:12,edge:true,at:Object.freeze({over:15.5,far:10.5,near:6.5})})}),
  // Inside the gate, by the west post: the evening of the first fight.
  gate:Object.freeze({at:{x:-1.9,z:52.4},yaw:deg(0),side:1,people:{e:[.42,-.1,-90],j:[-.42,0,90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'}}),
  gateHalian:Object.freeze({at:{x:-1.9,z:52.4},yaw:deg(180),side:1,people:{j:[1.2,.2,-70],e:[.1,.5,-60],h:[-1.3,-.2,75]},look:{e:'h',j:'h',h:'j'}}),

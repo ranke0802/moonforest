@@ -32,6 +32,21 @@ if (pt_==7).any():fs=pt_==7
 else:
     sk=np.load(who+'h-skin.npy');d_,i_=cKDTree(D['Q'][D['off'][0]:D['off'][0]+len(sk)]).query(hd['P'],k=3);fs=(sk[i_].mean(1)>.6)&(d_[:,0]<.01)
 cf=dict(e=np.array([0,1.475,-.01]),j=np.array([.004,1.53,.0]))[who];q_=(hd['P']-cf)*[1,.75,1];q_/=np.linalg.norm(q_,axis=1,keepdims=True);w_=(fs&(hd['P'][:,1]>dict(e=1.395,j=1.455)[who])).astype(float)[:,None];n_=hd['N']*(1-w_)+q_*w_;hd['N']=n_/np.linalg.norm(n_,axis=1,keepdims=True);print('face normals',int(w_.sum()))
+# the whole face hangs on the head bone, down to the jaw line: half on the neck, the chin stayed behind when the head turned (user 2026-12-23)
+_ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1));nmx={n:i for i,n in enumerate(D['name'])};JAW=dict(e=([-.02,0,.03,.065,.1],[1.440,1.428,1.405,1.3915,1.3915]),j=([-.02,0,.047,.085,.12],[1.487,1.475,1.4425,1.430,1.430]))[who]
+for sh_ in('head','body'):
+    q=S[sh_];R_=q['rest'];pj=np.rint(q['part']).astype(int);W_=q['W']
+    if sh_=='head':sel=(pj==7) if who=='e' else ((pj==7)|((pj==0)&((W_[:,nmx['Neck']]>.02)|(R_[:,1]<1.50))&(R_[:,2]>-.03)&(np.hypot(R_[:,0],R_[:,2]-.03)<.105)))
+    else:sel=np.isin(pj,(4,5)) if who=='e' else np.zeros(len(pj),bool)
+    if not sel.any():continue
+    yj=np.interp(R_[sel,2],*JAW);dy=R_[sel,1]-yj
+    if sh_=='head':h_=_ss(-.030,-.003,dy)
+    else:h_=np.where(pj[sel]==5,.55*_ss(1.352,1.408,R_[sel,1]),0.)
+    w=W_[sel].copy();old=w[:,nmx['Head']].copy();w[:,nmx['Head']]=0;su=w.sum(1);bare=su<1e-4;w[bare,nmx['Neck']]=1;w/=np.maximum(w.sum(1,keepdims=True),1e-9);w*=(1-h_)[:,None];w[:,nmx['Head']]+=h_
+    if sh_=='body':
+        # the neck in the collar turns half way; the collar itself a little
+        nk=(pj[sel]==5);mv=(w[:,nmx['Spine2']]*np.where(nk,_ss(1.345,1.385,R_[sel,1]),.35*_ss(1.345,1.40,R_[sel,1])));w[:,nmx['Spine2']]-=mv;w[:,nmx['Neck']]+=mv
+    W_[sel]=w;q['W']=W_;print('face on the head',sh_,int(sel.sum()),'was',old.mean().round(2),'now',w[:,nmx['Head']].mean().round(2))
 prims=[];mats=[];imgs=[];tex=[]
 for k,nm in enumerate(('head','body')):
     q=S[nm];P=q['P']/US;Wt=q['W'];o=np.argsort(-Wt,1)[:,:4];V=np.take_along_axis(Wt,o,1);V[V<.004]=0;V/=V.sum(1,keepdims=True)
@@ -88,6 +103,44 @@ def calm(clip,k_all,k_leg):
             tr=BB[r.joints.index(nd)][:3,3];o=(o-o.mean(0))*.6+tr if k_all else o*(1-k)+tr*k;acc=add(o.astype('f4'),5126,'VEC3')
         a['samplers'].append(dict(a['samplers'][c['sampler']],output=acc));c['sampler']=len(a['samplers'])-1
     print('calm',clip,k_all,k_leg)
+_mul=lambda a,b_:np.stack([a[...,3]*b_[...,0]+a[...,0]*b_[...,3]+a[...,1]*b_[...,2]-a[...,2]*b_[...,1],a[...,3]*b_[...,1]-a[...,0]*b_[...,2]+a[...,1]*b_[...,3]+a[...,2]*b_[...,0],a[...,3]*b_[...,2]+a[...,0]*b_[...,1]-a[...,1]*b_[...,0]+a[...,2]*b_[...,3],a[...,3]*b_[...,3]-a[...,0]*b_[...,0]-a[...,1]*b_[...,1]-a[...,2]*b_[...,2]],-1)
+_inv=lambda q:q*np.array([-1,-1,-1,1.])
+def _sl(a,b,k):
+    d=(a*b).sum(-1,keepdims=True);b=np.where(d<0,-b,b);d=np.abs(d).clip(0,1);t=np.arccos(d);s_=np.sin(t);o=np.where(s_<1e-5,a+(b-a)*k,(np.sin((1-k)*t)*a+np.sin(k*t)*b)/np.maximum(s_,1e-9));return o/np.linalg.norm(o,axis=-1,keepdims=True)
+def _at(ti,o,t):
+    k=np.clip(np.searchsorted(ti,t)-1,0,len(ti)-2);f=((t-ti[k])/(ti[k+1]-ti[k]))[:,None];a,b=o[k],o[k+1];b=np.where((a*b).sum(1,keepdims=True)<0,-b,b);q=a+(b-a)*f.clip(0,1);return q/np.linalg.norm(q,axis=1,keepdims=True)
+def upright(clip,ks,kh,ka=1.,lim=None):
+    # ks: how much of the shoulders' own way is kept; the arms point where they pointed. kh: the same for neck and head
+    an=[q for q in j['animations'] if q['name']==clip]
+    if not an:return
+    an=an[0];src=r.clips[clip];ch={(r.name[r.joints.index(c['target']['node'])],c['target']['path']):c for c in an['channels'] if c['target']['node'] in r.joints}
+    def put(n,o):c=ch[(n,'rotation')];an['samplers'].append(dict(an['samplers'][c['sampler']],output=add(o.astype('f4'),5126,'VEC4')));c['sampler']=len(an['samplers'])-1
+    for sd in('Left','Right'):
+        a_,b_=sd+'Shoulder',sd+'Arm'
+        if (a_,'rotation') not in ch or (b_,'rotation') not in ch:continue
+        na,nb=r.joints[r.ix[a_]],r.joints[r.ix[b_]];ta,oa=src[(na,'rotation')];tb,ob=src[(nb,'rotation')];rq=np.asarray(restq[na],float);new=_sl(np.tile(rq,(len(oa),1)),oa/np.linalg.norm(oa,axis=1,keepdims=True),ks);put(a_,new)
+        oab=_at(ta,oa,tb);nab=_at(ta,new,tb);ob_=_mul(_mul(_inv(nab),oab),ob/np.linalg.norm(ob,axis=1,keepdims=True))
+        # she runs with quieter arms: their swing about its own middle is drawn in, so the cape stays on the shoulders
+        if ka<1:
+            sg=np.sign((ob_*ob_[:1]).sum(1,keepdims=True));sg[sg==0]=1;mq=(ob_*sg).mean(0);mq/=np.linalg.norm(mq);ob_=_sl(np.tile(mq,(len(ob_),1)),ob_*sg,ka)
+        # the upper arm in the chest's own upright frame: ahead and back, and out from the side. lim: (most ahead, most back, most out, share kept)
+        R0=nr(BB[r.ix['Spine2']]);v_=np.asarray(r.loc[r.joints[r.ix[sd+'ForeArm']]][0],float);v_=v_/np.linalg.norm(v_);sg_=1. if sd=='Left' else -1.
+        rot=lambda q,v:v+2*np.cross(q[...,:3],np.cross(q[...,:3],np.broadcast_to(v,q[...,:3].shape))+q[...,3:4]*v)
+        ang=lambda d_:(np.arctan2(d_[...,2],np.maximum(.05,-d_[...,1])),np.arcsin(np.clip(d_[...,0]*sg_,-1,1)))
+        qs=_mul(nab,ob_);dm=rot(qs,v_)@R0.T;ph,al=ang(dm);p0,a0=ang(rot(_mul(restq[na][None],restq[nb][None]),v_)@R0.T)
+        if 'Run' in clip or 'Walk' in clip:print(clip,sd,'swing',np.degrees([ph.min(),ph.max()]).round(),'out',np.degrees([al.min(),al.max()]).round(),'at rest',np.degrees([p0[0],a0[0]]).round())
+        if lim:
+            fw,bk,ou,sh=np.radians(lim[0]),np.radians(lim[1]),np.radians(lim[2]),lim[3];soft=lambda x,m_:m_*np.tanh(x/m_)
+            p2=np.where(ph>0,soft(ph*sh,fw),-soft(-ph*sh,bk));a2=a0+np.where(al>a0,soft((al-a0)*.6,ou),(al-a0)*.6);d2=np.stack([np.sin(a2)*sg_,-np.cos(a2)*np.cos(p2),np.cos(a2)*np.sin(p2)],-1)
+            u1,u2=dm/np.linalg.norm(dm,axis=1,keepdims=True)@R0,d2@R0;c_=np.cross(u1,u2);w_=1+(u1*u2).sum(1,keepdims=True);tq=np.c_[c_,w_];tq/=np.linalg.norm(tq,axis=1,keepdims=True);ob_=_mul(_inv(nab),_mul(tq,qs))
+            ph,al=ang(rot(_mul(nab,ob_),v_)@R0.T);print('   now swing',np.degrees([ph.min(),ph.max()]).round(),'out',np.degrees([al.min(),al.max()]).round())
+        put(b_,ob_)
+    for n_ in('Neck','Head'):
+        if (n_,'rotation') in ch:nd=r.joints[r.ix[n_]];ti,o=src[(nd,'rotation')];put(n_,_sl(np.tile(np.asarray(restq[nd],float),(len(o),1)),o/np.linalg.norm(o,axis=1,keepdims=True),kh))
+    print('upright',clip,ks,kh)
+for c_ in list(r.clips):
+    if c_ in('Running','Casual_Walk') or 'Run' in c_ or 'Walk' in c_:upright(c_,.15,.62,1.,((32,26,7,.62) if who=='e' else (48,46,12,.9)) if 'Run' in c_ else (26,24,7,.85) if who=='e' else None)
+    elif c_ not in('Idle_Stand','Listening_Gesture','Stand_and_Chat'):upright(c_,.45,1.)
 if who=='e':calm('Idle_Stand',.72,.90);calm('Stand_and_Chat',0.,.80)
 else:calm('Listening_Gesture',.72,.90);calm('Stand_and_Chat',0.,.80)
 j['meshes']=[{'name':nmm,'primitives':prims}];j['materials']=mats;j['images']=imgs;j['textures']=tex;j['samplers']=[{'magFilter':9729,'minFilter':9987,'wrapS':33071,'wrapT':33071}];j['accessors']=ac;j['bufferViews']=bv

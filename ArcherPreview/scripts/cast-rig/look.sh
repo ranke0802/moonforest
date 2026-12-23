@@ -1,0 +1,16 @@
+#!/bin/bash
+# look.sh e|j : paint, flat picture (/tmp/c1.jpg: model over uncovered map) 
+pkill -f "node d.mjs"; cd /home/claude/work/head; W(){ for i in $(seq 1 60); do [ $(free -m | awk "NR==2{print \$7}") -gt 5900 ] && break; sleep 4; done; }
+for s in ${SH:-head body}; do for t in 1 2 3; do touch /tmp/paint.lock; W; ONLY=$s python3 paint2.py $1 > /tmp/p2-$1-$s.log 2>&1 && break; echo "paint $s failed, again"; tail -2 /tmp/p2-$1-$s.log; sleep 5; done; tail -${2:-4} /tmp/p2-$1-$s.log; done; rm -f /tmp/paint.lock;
+ python3 - $1 <<'P'
+import cv2,numpy as np,sys
+w=sys.argv[1]
+for s in('head','body'):
+    a=cv2.imread(f'{w}-tex-{s}.png').astype('f4');c=cv2.imread(f'{w}-cov-{s}.png',0).astype('f4')[...,None]/255
+    cv2.imwrite(f'dbg-{s}.png',(a*c+np.array([0,200,0])*(1-c)).astype('u1'))
+P
+python3 flat.py $1 /tmp/f$1.jpg; python3 flat.py $1 /tmp/fd.jpg dbg; python3 - $1 <<'P'
+import cv2,numpy as np,sys
+a=cv2.imread(f'/tmp/f{sys.argv[1]}.jpg');b=cv2.imread('/tmp/fd.jpg');h=a.shape[0]//2
+cv2.imwrite('/tmp/c1.jpg',cv2.resize(np.vstack([a[h:],b[h:]]),None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA))
+P

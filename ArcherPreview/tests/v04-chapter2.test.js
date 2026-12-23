@@ -37,12 +37,14 @@ test('chapter 2: fourteen quests in order, the same steps, lines and paintings i
 });
 test('every cue stands: its set, its people, its poses, its camera',()=>{
  const sets=new Set(Object.keys(STAGE_SETS)),cams=new Set(['two','wide','e','j','h','r','ej','hands','jback','back','back2','moonwide','high','high2']),looks=new Set(['e','j','h','c','r','arm','out','down']);
+ // The wagon's own shots (stage-director.js rideShot).
+ const ride=new Set(['plains','bed','bed2','driver','driver2','trees','pass','limp','stop','over','over2','eface','far','near']);
  const story=elenaJournal('ko'),cues=[];for(const [id,lines] of Object.entries(story.DIALOGUES)){let set=null;for(const line of lines)if(line.cue){set=line.cue.set??set;cues.push([id,line.cue,set]);}}
  for(const quest of story.QUESTS)for(const step of quest.steps)if(step.beat)cues.push([step.id,step.beat.cue,step.beat.cue.set]);
  assert.ok(cues.length>60);
  for(const [id,cue,set] of cues){
   if(cue.set)assert.ok(sets.has(cue.set),id+' set '+cue.set);
-  if(cue.cam)assert.ok(cams.has(cue.cam)||STAGE_SETS[set]?.cams?.[cue.cam],id+' cam '+cue.cam);
+  for(const cam of [cue.cam,cue.then])if(cam)assert.ok(STAGE_SETS[set]?.ride?ride.has(cam):cams.has(cam)||STAGE_SETS[set]?.cams?.[cam],id+' cam '+cam);
   for(const role of ['e','j','h','c','r'])if(cue[role]){if(cue[role].pose)assert.ok(POSES[cue[role].pose],id+' pose '+cue[role].pose);if(cue[role].look)assert.ok(looks.has(cue[role].look),id+' look '+cue[role].look);assert.ok(!set||STAGE_SETS[set].people[role],`${id}: ${role} stands in ${set}`);}
  }
 });
@@ -102,12 +104,12 @@ test('everybody a set names is in the story at that step: in the party (or the o
  assert.ok(sets>20,'sets '+sets);
 });
 test('who speaks: in the picture or a voice from beside it, never the one who has fallen, and the saint’s face only until the cave',()=>{
- // Said from outside the picture: Jeffrey from the tower, Jena from her door, the driver, Vivian.
+ // Said from outside the picture: Jeffrey from the tower, Jena from her door, Vivian; the driver from his bench.
  const AWAY=new Set(['제프리','약초사','비비앙']),STAGED={엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r'};let fallen=false;
  for(const {key,step,row,lines,story} of steps()){
   let set=null;for(const line of story.DIALOGUES[step.scene]??[]){
    if(line.cue?.black)set=null;set=line.cue?.set??set;if(!line.who||!set||line.illustration)continue;
-   const role=STAGED[line.who];assert.ok(role?STAGE_SETS[set].people[role]:AWAY.has(line.who),`${key}: ${line.who} speaks in ${set}`);
+   const role=STAGED[line.who];assert.ok(role?STAGE_SETS[set].people[role]:AWAY.has(line.who)||line.who==='마부'&&STAGE_SETS[set].ride,`${key}: ${line.who} speaks in ${set}`);
   }
   for(const line of lines){
    assert.ok(!(fallen&&line.who==='요아힘'),`${key}: ${line.text}`);

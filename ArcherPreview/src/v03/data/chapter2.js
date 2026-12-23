@@ -48,7 +48,7 @@ export const PLACES=Object.freeze({
 // On the lookout hill of the plains (great-plains-layout-base.js PLAINS_LOOKOUT), under and past its old oak.
 const HERBS=Object.freeze([{x:-29.2,z:-15.4},{x:-22.6,z:-18.2},{x:-25.4,z:-23.6}]);
 const SPRING_SUMMER_ONLY=['E30/bell','E30/stand','E30/dart','E30/numb','E30/run','E30/reach','E30/close1','E30/close2','E30/close3','E30/farewell','E30/silence','E30/rage'];
-const DARK=['E31/door','E31/woods','E31/cave','E32/lab','E32/dark','E32/halian','E32/sleepless','E33/rika','E33/duel','E33/fall','E34/table','E34/room','E34/relief','E34/hand'];
+const DARK=['E31/door','E31/woods','E31/cave','E32/lab','E32/dark','E32/halian','E32/sleepless','E32/road','E33/rika','E33/duel','E33/fall','E34/table','E34/room','E34/relief','E34/hand'];
 const HALIAN_AWAY=['E22/alarm','E22/gate','E22/wound','E22/tend','E22/meet','E22/cover','E28/forest','E28/camp','E28/vial',...SPRING_SUMMER_ONLY,...DARK];
 // From the last alarm on the village is behind its doors (he sends the wounded to the inn), and it knows nothing yet of
 // that evening: nobody stands in the street with a summer day's talk while he lies at the gate, nor when she comes by later.
@@ -73,6 +73,7 @@ const NPCS=Object.freeze([
  {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:PLACES.ward.x,z:PLACES.ward.z,yaw:.9,idle:'c2-idle-herbalist',absent:INDOORS,menu:'herbalist-menu'},
  {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'c2-idle-elder',absent:ABED},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-79.6,z:-26.9,yaw:-2.4,roam:false,during:['E21/wagon','E21/horse','E21/thanks','E21/village']},
+ {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-72.6,z:-23.4,yaw:-2.4,roam:false,during:['E32/road']},
  {id:'joachim',name:'요아힘',visual:'joachim',...POST,roam:false,idle:'c2-idle-joachim',during:JOACHIM_AT_POST},
  {id:'halian',name:'할리안',visual:'chief-son',map:'monster-forest',x:3.4,z:4.6,yaw:-2.4,roam:false,walkIn:true,idle:'c2-idle-halian',during:['E28/vial']},
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian',during:['E22/cover','E30/silence','E30/rage']},
@@ -103,7 +104,7 @@ export function elenaJournal(lang){
  const near=(p,radius)=>({x:p.x,z:p.z,radius});
  const QUESTS=[
   quest('E21',40,[
-   ['wagon',scene('great-plains','c2-wagon',{wait:1})],
+   ['wagon',scene('great-plains','c2-wagon',{wait:0})],
    ['horse',{type:'tend',map:'great-plains',at:PLACES.horse}],
    ['thanks',scene('great-plains','c2-horse',{wait:1.3})],
    ['village',{type:'reach',map:'village'}],
@@ -186,9 +187,11 @@ export function elenaJournal(lang){
    ['dark',{type:'defeat',map:'witch-cave',count:4,at:{x:-35,z:-18,radius:15},raid:raid([RISEN,RISEN,GHOUL,RISEN],{from:{x:-35,z:-6},maxAlive:3,hp:.6,damage:.7})}],
    ['halian',scene('witch-cave','c2-halian',{wait:1.2})],
    ['sleepless',scene('witch-cave','c2-sleepless',{wait:.8})],
+   // The spring they had spoken of, and the wagon chapter 1 begins with, seen from where its driver sees her.
+   ['road',scene('great-plains','c2-road',{carry:'warrior-plains',wait:0})],
   ]),
   quest('E33',0,[
-   ['rika',scene('witch-cave','c2-rika',{wait:1.6})],
+   ['rika',scene('witch-cave','c2-rika',{carry:'warrior-v5',wait:1.6})],
    ['duel',{type:'duel',map:'witch-cave',at:near(PLACES.rival,14),chat:'c2-duel'}],
    ['fall',scene('witch-cave','c2-fall',{wait:.2})],
   ]),
@@ -200,11 +203,13 @@ export function elenaJournal(lang){
   ]),
  ];
  const both=['elena','joachim'];
- return {PROPS:[{id:'v04-spring-wagon',asset:'covered-wagon',map:'great-plains',...PLACES.wagon,collision:'none',quests:['E21']}],COMBAT_HINTS:[],REUNIONS:false,ERRANDS:[],NPCS,ROUTES,QUESTS,DIALOGUES,CHAPTER_END_NOTE:word('end'),
+ return {PROPS:[{id:'v04-spring-wagon',asset:'covered-wagon',map:'great-plains',...PLACES.wagon,collision:'none',quests:['E21']},
+  // The warrior's wagon a year later (data/chapter1.js PROPS v03-opening-wagon), on its way.
+  {id:'v04-rika-wagon',asset:'covered-wagon',map:'great-plains',x:-71.49,z:-25.83,yaw:-2.078,collision:'none',quests:['E32']}],COMBAT_HINTS:[],REUNIONS:false,ERRANDS:[],NPCS,ROUTES,QUESTS,DIALOGUES,CHAPTER_END_NOTE:word('end'),
   WORDS:Object.fromEntries(Object.keys(WORDS).map(key=>[key,word(key)])),
   // Idle talk changes once the summer has been spent together (user 2026-12-22: careful at first).
   // The blossom road of the plains: in flower when she comes and once all is told, green through the summer between.
-  season:log=>!log||log.finished||!log.hasReached('E23')?'bloom':'green',
+  season:log=>!log||log.finished||!log.hasReached('E23')||log.hasReached('E32')?'bloom':'green',
   // The hill of the old oak: the bear of chapter 1 has not come to it yet.
   PEACE:{map:'great-plains',x:-27,z:-19,radius:14},
   RIVAL_AT:PLACES.rival,
@@ -243,6 +248,8 @@ export function elenaJournal(lang){
    {at:'E31/door',members:['elena'],ghost:'joachim',hour:23.6,weather:'rain',music:'none'},
    {at:'E31/woods',members:['elena'],ghost:'joachim',hour:.6,weather:'cloudy',music:'none'},
    {at:'E32/lab',members:['elena'],ghost:'joachim',dark:true,hour:1},
+   {at:'E32/road',members:['elena'],ghost:'joachim',dark:true,from:{x:-88.6,z:-14.0,yaw:2.2},hour:9.5,weather:'clear',music:'none'},
+   {at:'E33/rika',members:['elena'],ghost:'joachim',dark:true,hour:1},
    {at:'E34/table',members:['elena'],dark:true,ghost:'joachim',hour:1,music:'none'},
    {at:'#end',members:both,hour:10,weather:'clear'},
   ]};

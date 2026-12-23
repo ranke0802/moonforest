@@ -48,6 +48,25 @@ export const ACT4=Object.freeze({
   ["",0,"겨울이 갔다. 그의 목소리가 생각나지 않는 날이 생겼다.","The winter passed. There came days when I could not remember his voice.","冬が過ぎた。彼の声を思い出せない日が、出てきた。","冬天过去了。有些日子，我想不起他的声音。","Mùa đông qua đi. Đã có những ngày tôi không nhớ nổi giọng anh."],
   ["",0,"“교대.” 벽을 보고 몇 번이나 말해 보았다. 그 높낮이가 아니었다.","“Relief.” I said it to the wall, over and over. It never sounded the way he said it.","「交代」。壁に向かって何度も言ってみた。あの抑揚には、ならなかった。","“换岗。”我对着墙说了一遍又一遍。都不是他的语调。","“Đổi ca.” Tôi nói với bức tường bao nhiêu lần. Vẫn không phải âm điệu của anh."],
  ],
+ // The spring they had meant to walk in together. The driver says what he said to her (act1.js c2-wagon), and what she
+ // answered him then comes back to her.
+ 'c2-road':[
+  {set:"watch",cam:"plains",hold:3.4,then:"over"},
+  ["",0,"봄이 왔다. 열흘만 피는 길이었다.","Spring came. The road that blooms for only ten days.","春が来た。十日だけ咲く道だった。","春天来了。那条一年只开十天花的路。","Xuân đến. Con đường chỉ nở mười ngày."],
+  {cam:"eface"},
+  ["",0,"하루만 같이 걷자고 했었다. 그래서 혼자 나와 보았다.","He had asked me to walk it with him, for just one day. So I came out alone.","一日だけ一緒に歩こうと言っていた。だから、ひとりで来てみた。","他说过，只要一天，一起走走。所以我一个人出来看看。","Anh từng rủ tôi cùng đi, chỉ một ngày thôi. Nên tôi ra đây một mình."],
+  {cam:"far"},
+  ["마부",0,"리카야, 다 왔다. 저 언덕만 넘으면 몬트하임이다.","Nearly there, Rika. Mondheim is just over that hill.","リカ、もうすぐだぞ。あの丘を越えりゃモントハイムだ。","莉卡，快到了。翻过那座山坡就是蒙特海姆。","Rika à, sắp đến rồi. Qua ngọn đồi kia là Mondheim."],
+  {cam:"over2"},
+  ["",0,"같은 마차였다. 같은 마부가 같은 말을 했다.","It was the same wagon. The same driver said the same words.","同じ馬車だった。同じ御者が、同じことを言った。","是同一辆马车。同一个车夫，说着同样的话。","Vẫn cỗ xe ấy. Vẫn bác đánh xe ấy, nói câu ấy."],
+  ["",0,"그 말을 듣던 날, 나는 운이 좋다고 했다.","The day I heard those words, I said I was lucky.","あの言葉を聞いた日、私は運がいいと言った。","听到那句话的那天，我说我运气真好。","Ngày nghe câu ấy, tôi đã bảo mình may mắn."],
+  {cam:"eface",e:{look:"out"}},
+  ["엘레나",0,"…오지 마.","…Don’t come.","…来ないで。","……别过来。","…Đừng đến."],
+  {cam:"near"},
+  ["",0,"돌려보내려고만 했다. 겁만 주면 될 줄 알았다.","I only meant to turn them back. I thought a fright would be enough.","ただ追い返すつもりだった。脅かせば済むと思っていた。","我只是想让他们回去。以为吓一吓就够了。","Tôi chỉ định đuổi họ về. Tưởng dọa một chút là đủ."],
+  {black:1,sound:"whinny"},
+  ["",0,"늑대는 내 말을 끝까지 듣지 않았다.","The wolf did not listen to the end.","狼は、最後まで私の言うことを聞かなかった。","狼没有听我把话说完。","Con sói đã không nghe tôi đến cùng."],
+ ],
  'c2-rika':[
   {set:"altar",cam:"wide",e:{look:"r"}},
   ["",0,"검을 든 사람이 성소까지 들어왔다. 교회가 보낸 사람이었다.","Someone with a sword came as far as the sanctuary. The church had sent her.","剣を持った人が、聖所まで入ってきた。教会が寄こした人だった。","一个带剑的人闯进了圣所。是教会派来的。","Một người cầm kiếm vào tận thánh sở. Người do giáo hội cử đến."],

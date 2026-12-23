@@ -77,6 +77,7 @@ export const OBJECTIVES=Object.freeze({
  "E32/dark":["일어난 것들 잠재우기","Put the risen to rest","起き上がったものを眠らせる","让起来的东西安息","Cho những kẻ sống dậy yên nghỉ"],
  "E32/halian":["할리안을 일으키기","Raise Halian","ハリアンを起こす","唤起哈利安","Dựng Halian dậy"],
  "E32/sleepless":["잠들지 못하는 밤","The nights without sleep","眠れない夜","无眠的夜","Những đêm không ngủ"],
+ "E32/road":["꽃 핀 길에 나가 보기","Out to the blossom road","花の咲いた道へ","去看开花的路","Ra con đường hoa nở"],
  "E33/rika":["성소에 들어온 사람","Someone in the sanctuary","聖所に来た人","闯进圣所的人","Người vào thánh sở"],
  "E33/duel":["요아힘 곁을 지키기","Guard Joachim’s side","ヨアヒムのそばを守る","守在约阿希姆身边","Giữ bên cạnh Joachim"],
  "E33/fall":["무너지다","Falling","崩れる","崩溃","Gục ngã"],

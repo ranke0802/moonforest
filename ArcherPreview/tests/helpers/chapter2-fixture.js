@@ -90,7 +90,11 @@ export function createChapter2({lang='ko',at=null,load,member=null,warn=false,to
  let stage=null;const chat=createPartyChat({doc:document,host:root});
  let last=null;const played={get:()=>last,set:id=>{last=id;}};
  const party=createParty({api,doc:document,root,bodies:bodies.makeBody,magic:magicStub,strokes:async()=>null,sword:()=>null,fencer:async()=>null,played,onEvent:event=>stage?.heard(event)});
- director=createStageDirector({doc:document,api,party,member:id=>id==='rika'?stage?.rival?.member??null:story.member(id),rehome:one=>story.rehome(one),others:()=>story.people,sound:name=>sounds.push('stage:'+name),sky:cue=>stage?.cueSky(cue)});
+ // The wagon of the first road (story.js carriage), without its models: a point that rolls to its place.
+ const wagon=content.PROPS.find(prop=>prop.asset==='covered-wagon'),carriage={at:{x:0,y:0,z:0,yaw:wagon.yaw,along:0},seat:{feet:[0,.94,1.34]},bed:1.01,back:1.05,on:false,rides:0,settled:async()=>{},
+  get ready(){return world.mapId===wagon.map&&!!story.member('driver');},get driver(){return story.member('driver');},edge:()=>({x:-88,z:-12}),
+  begin(from){this.on=true;this.rides++;this.roll(from,0,0);return true;},roll(along){const at=this.at;at.along=along;at.x=wagon.x-Math.sin(wagon.yaw)*along;at.z=wagon.z-Math.cos(wagon.yaw)*along;return at;},end(){this.on=false;}};
+ director=createStageDirector({doc:document,api,party,carriage:()=>carriage,member:id=>id==='rika'?stage?.rival?.member??null:story.member(id),rehome:one=>story.rehome(one),others:()=>story.people,sound:name=>sounds.push('stage:'+name),sky:cue=>stage?.cueSky(cue)});
  stage=createChapterStage({api,story,party,director,chat,content,sound:name=>sounds.push(name),makeRival:()=>createPartyRival({api,doc:document,host:root,makeFencer:fencer,random:()=>.5})});
  story.attach({stage:director,party,use:npc=>stage.use(npc),part:event=>stage.part(event),rested:()=>stage.rested(),get busy(){return stage.busy;}});
  function go(map){state.mapId=world.mapId=map;state.character=CHARACTER[map];world.cave=map==='witch-cave';if(raid){raid.dispose();raid=null;}battle.encounters.length=0;}

@@ -3,13 +3,25 @@
 // speaker's own. An object between rows is a cue for the stage of the line after it (party/stage-director.js).
 export const ACT1=Object.freeze({
  'c2-wagon':[
-  ["마부","spring-wagon","꽃철에 딱 맞춰 왔소, 아가씨. 이 길은 일 년에 열흘만 이렇다오.","You came right on time for the blossoms, miss. This road only looks like this ten days a year.","ちょうど花の盛りに来なすったね、お嬢さん。この道がこうなるのは、年に十日だけだよ。","姑娘，你来得正是花季。这条路一年里只有十天是这副模样。","Cô đến đúng mùa hoa rồi đấy. Con đường này mỗi năm chỉ được mười ngày như thế thôi."],
-  ["엘레나","spring-wagon","열흘이요? 그럼 저는 운이 좋네요.","Ten days? Then I’m lucky.","十日だけ？じゃあ、私は運がいいですね。","只有十天？那我运气真好。","Mười ngày thôi ạ? Vậy là tôi may mắn rồi."],
-  ["마부","spring-wagon","정작 몬트하임 사람들은 못 본다오. 목책을 비울 수가 없으니. 코앞에 두고도 모르지.","The folk in Mondheim never see it. They can’t leave the palisade. Right under their noses, and they don’t know.","当のモントハイムの連中は見られねえ。柵を空けられんからな。目と鼻の先なのに知らんのさ。","蒙特海姆的人反倒看不到。木栅离不开人，就在眼皮底下也不知道。","Vậy mà dân Mondheim chẳng được ngắm. Họ không bỏ hàng rào được. Ngay trước mũi mà không hay."],
+  // Shot for shot the opening of chapter 1 (stage.js ride): from high over the plains, the seat in the bed, the driver, the edge of
+  // the trees where nobody stands yet. There the wolf came; here a horse goes lame.
+  {set:"ride",cam:"plains",hold:5.4,then:"bed"},
+  ["마부",0,"아가씨, 다 왔소. 저 언덕만 넘으면 몬트하임이라오.","Nearly there, miss. Mondheim is just over that hill.","お嬢さん、もうすぐだよ。あの丘を越えりゃモントハイムさ。","姑娘，快到了。翻过那座山坡就是蒙特海姆。","Sắp đến rồi cô ơi. Qua ngọn đồi kia là Mondheim đấy."],
+  {cam:"driver"},
+  ["마부",0,"꽃철에 딱 맞춰 왔소. 이 길은 일 년에 열흘만 이렇다오.","You came right on time for the blossoms. This road only looks like this ten days a year.","ちょうど花の盛りに来なすったね。この道がこうなるのは、年に十日だけだよ。","你来得正是花季。这条路一年里只有十天是这副模样。","Cô đến đúng mùa hoa rồi đấy. Con đường này mỗi năm chỉ được mười ngày như thế thôi."],
+  {cam:"pass"},
+  ["엘레나",1,"열흘이요? 그럼 저는 운이 좋네요.","Ten days? Then I’m lucky.","十日だけ？じゃあ、私は運がいいですね。","只有十天？那我运气真好。","Mười ngày thôi ạ? Vậy là tôi may mắn rồi."],
+  {cam:"trees"},
+  ["마부",0,"정작 몬트하임 사람들은 못 본다오. 목책을 비울 수가 없으니. 코앞에 두고도 모르지.","The folk in Mondheim never see it. They can’t leave the palisade. Right under their noses, and they don’t know.","当のモントハイムの連中は見られねえ。柵を空けられんからな。目と鼻の先なのに知らんのさ。","蒙特海姆的人反倒看不到。木栅离不开人，就在眼皮底下也不知道。","Vậy mà dân Mondheim chẳng được ngắm. Họ không bỏ hàng rào được. Ngay trước mũi mà không hay."],
+  {cam:"bed2"},
   ["엘레나","spring-wagon","…다음 봄에는 보실 수 있게, 제가 열심히 해 볼게요.","…Then I’ll work hard, so that next spring they can.","…来年の春には見られるように、私、頑張ってみます。","……那我会努力，让他们明年春天能看到。","…Vậy tôi sẽ cố gắng, để mùa xuân tới họ được thấy."],
-  ["마부","spring-wagon","허허. 난 또 교회에서 억지로 보낸 줄 알았더니.","Ha. And here I thought the church had forced you to go.","はは。てっきり教会に無理やり送られたのかと。","呵呵，我还当你是被教会硬派来的呢。","Ha ha. Tôi cứ tưởng giáo hội ép cô đi."],
-  ["엘레나","spring-wagon","제가 손 들었어요. 세 번이나요. 아무도 안 뽑아 주셔서.","I raised my hand. Three times. No one would pick me.","自分で手を挙げたんです。三回も。誰も選んでくれなくて。","是我自己举的手。举了三次呢，谁都不肯选我。","Tôi tự giơ tay đấy. Ba lần liền. Vì chẳng ai chịu chọn tôi."],
-  ["마부","spring-wagon","어이쿠, 워워. 이 녀석이 아까부터 왼쪽 앞다리를 저는구먼.","Whoa, whoa there. This one’s been favouring his left foreleg.","おっと、どうどう。こいつ、さっきから左の前脚を引きずってやがる。","哎哟，吁——这家伙从刚才起左前腿就一瘸一拐的。","Ối, họ, họ. Con này nãy giờ cứ khập khiễng chân trước bên trái."],
+  {cam:"driver2"},
+  ["마부",0,"허허. 난 또 교회에서 억지로 보낸 줄 알았더니.","Ha. And here I thought the church had forced you to go.","はは。てっきり教会に無理やり送られたのかと。","呵呵，我还当你是被教会硬派来的呢。","Ha ha. Tôi cứ tưởng giáo hội ép cô đi."],
+  {cam:"bed2"},
+  ["엘레나",1,"제가 손 들었어요. 세 번이나요. 아무도 안 뽑아 주셔서.","I raised my hand. Three times. No one would pick me.","自分で手を挙げたんです。三回も。誰も選んでくれなくて。","是我自己举的手。举了三次呢，谁都不肯选我。","Tôi tự giơ tay đấy. Ba lần liền. Vì chẳng ai chịu chọn tôi."],
+  {cam:"limp",halt:1},
+  ["마부",0,"어이쿠, 워워. 이 녀석이 아까부터 왼쪽 앞다리를 저는구먼.","Whoa, whoa there. This one’s been favouring his left foreleg.","おっと、どうどう。こいつ、さっきから左の前脚を引きずってやがる。","哎哟，吁——这家伙从刚才起左前腿就一瘸一拐的。","Ối, họ, họ. Con này nãy giờ cứ khập khiễng chân trước bên trái."],
+  {cam:"stop"},
   ["엘레나",1,"잠깐 세워 주세요. 제가 볼게요.","Please stop for a moment. Let me see.","少し停めてください。私が診ます。","请停一下，让我看看。","Dừng lại một chút đi ạ. Để tôi xem cho."],
  ],
  'c2-horse':[

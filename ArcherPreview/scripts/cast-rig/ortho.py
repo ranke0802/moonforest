@@ -10,6 +10,6 @@ tr=A[I];ok=(tr[:,:,0].max(1)>x0)&(tr[:,:,0].min(1)<x1)&(tr[:,:,1].max(1)>y0)&(tr
 ar=np.linalg.norm(np.cross(tr[:,1]-tr[:,0],tr[:,2]-tr[:,0]),axis=1)/2;n=np.maximum((ar*k*k*4).astype(int),6);id_=np.repeat(np.arange(len(I)),n);r=rng.rand(len(id_),2);f=r.sum(1)>1;r[f]=1-r[f];b=np.c_[1-r.sum(1),r]
 q=(tr[id_]*b[:,:,None]).sum(1);t2=(uv[I][id_]*b[:,:,None]).sum(1);c=T[np.clip((t2[:,1]*H).astype(int),0,H-1),np.clip((t2[:,0]*W).astype(int),0,W-1)]
 x=((q[:,0]-x0)*k).astype(int);y=((y1-q[:,1])*k).astype(int);g=(x>=0)&(x<w_)&(y>=0)&(y<h_);x,y,z,c=x[g],y[g],q[g,2],c[g];o=np.argsort(z);C[y[o],x[o]]=c[o]
-for gx in np.arange(np.ceil(x0*100)/100,x1,.01):cv2.putText(C,'%g'%round(gx*1000),(int((gx-x0)*k),12),0,.4,(0,0,0),1);C[14:20,int((gx-x0)*k)]=0
+for gx in np.arange(np.ceil(x0*100)/100,x1,.01):cv2.putText(C,'%g'%round(gx*1000),(int((gx-x0)*k),12),0,.4,(0,0,0),1);C[14:20,min(int((gx-x0)*k),w_-1)]=0
 for gy in np.arange(np.ceil(y0*100)/100,y1,.01):cv2.putText(C,'%g'%round(gy*1000),(0,int((y1-gy)*k)),0,.4,(0,0,0),1);C[min(int((y1-gy)*k),h_-1),0:8]=0
 cv2.imwrite(out,C)

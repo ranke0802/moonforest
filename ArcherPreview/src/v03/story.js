@@ -951,14 +951,14 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // variant used in play differed and was built in the frame of the first kill
  // (measured 2026-11-20). Prepared again here, behind the prologue or cover.
  function warmLoot(){try{const job=api.world?.goldLootView?.prepare?.();job?.catch?.(()=>{});}catch{/* built on first use instead */}}
- let wagonHorse=null,wagonModel=null,hiddenWagon=null,driverMember=null;
+ let wagonHorse=null,wagonModel=null,driverMember=null;const hiddenWagons=new Set();
  let wagonMap=null,wagonScene=null,openingCast=null;
  const hiddenWagonMeshes=[];
  function clearWagon(){
   for(const mesh of hiddenWagonMeshes)if(!mesh.isDisposed?.())mesh.isVisible=true;
   hiddenWagonMeshes.length=0;
   wagonHorse?.dispose();wagonHorse=null;wagonModel?.dispose();wagonModel=null;
-  wagonMap=null;wagonScene=null;hiddenWagon=null;wagonRig.dispose();
+  carriage.drop();wagonMap=null;wagonScene=null;hiddenWagons.clear();wagonRig.dispose();
  }
  // ----- the omen of the Witch of Grief (omen.js): on the first road and at the mouth of her cave -----
  let omen=null,omenScene=null;
@@ -1343,7 +1343,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const SHOT_STARTS=Object.freeze([SCENE.sleepShot,SCENE.driverShot,SCENE.wolfShot,SCENE.attack,SCENE.joltShot,SCENE.crash,SCENE.heroShot,SCENE.settle]);
  const RIDE=(()=>{const speed=.85,ease=2.2,stop=SCENE.attack;return Object.freeze({speed,ease,stop,length:speed*(stop-ease/2)});})();
  // In time order. line: index into DIALOGUES['ambush-scene'].
- const SCENE_LINES=Object.freeze([{at:SCENE.tense+.05,line:5},{at:SCENE.attack+.1,line:2},{at:SCENE.bite+.05,line:0},{at:SCENE.joltShot+.05,line:1},{at:SCENE.crash+.9,line:3},{at:SCENE.heroShot+1.1,line:4}]);
+ // The first one is said over the sleeping warrior; chapter 2 begins and turns on the same words (data/chapter2 c2-wagon, c2-road).
+ const SCENE_LINES=Object.freeze([{at:SCENE.sleepShot+.9,line:6,voice:true},{at:SCENE.tense+.05,line:5},{at:SCENE.attack+.1,line:2},{at:SCENE.bite+.05,line:0},{at:SCENE.joltShot+.05,line:1},{at:SCENE.crash+.9,line:3},{at:SCENE.heroShot+1.1,line:4}]);
  // Nodding off: one slow, long floating "..zzZZ" rising gently near the hero's face (2026-12-11, user).
 const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  const faces=new WeakMap(),facePoint=new Vector3(),faceScreen=new Vector3();
@@ -1376,12 +1377,14 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  function freeNear(point){const nav=api.world.navigation;try{return nav?.free?.(point,.6)?point:nav?.findFree?.(point,.6)??point;}catch{return point;}}
  // The story wagon's prop on this map (read many times a frame in the opening): looked up again only
  // when the map or the chapter's PROPS list changes (the rows are chapter data, never edited).
- let wagonProps=null,wagonPropsMap=null,wagonProp=null;
+ let wagonProps=null,wagonPropsMap=null,wagonProp=null,wagonQuest=null;
  const openingWagon=()=>{
   const list=content.PROPS??NO_ROWS,map=api.world?.mapId??mapId;
-  if(list!==wagonProps||map!==wagonPropsMap){
-   let found=null;for(let i=0;i<list.length;i++){const prop=list[i];if(prop.asset==='covered-wagon'&&prop.map===map){found=prop;break;}}
-   wagonProps=list;wagonPropsMap=map;wagonProp=found;
+  const quest=log.quest()?.id;
+  if(list!==wagonProps||map!==wagonPropsMap||quest!==wagonQuest){
+   // Two wagons on one road (chapter 2: hers in E21, the warrior's in E32): the one of the quest that is on.
+   let found=null;for(let i=0;i<list.length;i++){const prop=list[i];if(prop.asset!=='covered-wagon'||prop.map!==map)continue;if(!prop.quests||prop.quests.includes(quest)){found=prop;break;}found??=prop;}
+   wagonProps=list;wagonPropsMap=map;wagonQuest=quest;wagonProp=found;
   }
   return wagonProp;
  };
@@ -1393,25 +1396,61 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   return shotPropsList;
  }
  const wagonRig=createWagonRig({getRoot:()=>wagonModel?.root??null,getContact:()=>wagonModel?.contact??null,heightAt:(x,z)=>heightAt(x,z)});
- // The map's placed wagon stays for collision; the shafted story wagon is drawn instead.
+ // The map's placed wagon stays for collision; the shafted story wagon is drawn instead. The other chapter's own wagon,
+ // left on the map when the player went from one chapter to the other on this page, belongs to nobody here.
+ const STORY_WAGONS=Object.freeze(['v03-opening-wagon','v04-spring-wagon','v04-rika-wagon']);
  function hidePlacedWagon(){
-  if(!wagonModel?.root)return;
-  const id=openingWagon()?.id;if(!id)return;
-  const record=api.world?.authoredPlacements?.records?.get?.(id);if(!record||record===hiddenWagon)return;
-  for(const mesh of record.meshes??[])if(mesh.isVisible){mesh.isVisible=false;hiddenWagonMeshes.push(mesh);}
-  hiddenWagon=record;
+  const records=api.world?.authoredPlacements?.records;if(!records?.get)return;const own=openingWagon(),due=!!own&&(!own.quests||own.quests.includes(log.quest()?.id));
+  for(let i=0;i<STORY_WAGONS.length;i++){
+   const id=STORY_WAGONS[i],record=records.get(id);if(!record||hiddenWagons.has(record)||id===own?.id&&due&&!wagonModel?.root)continue;
+   if(!record.meshes?.length)continue;for(const mesh of record.meshes)if(mesh.isVisible){mesh.isVisible=false;hiddenWagonMeshes.push(mesh);}
+   hiddenWagons.add(record);
+  }
  }
  // The horse: gallops on the ride, rears at the wolf, stays nervous while the
  // wagon is down, calm again once it stands.
  // Outside the scene: down while the wagon is, then up on its feet and calm.
  const horseState={down:false,rising:0};
  function horseMotion(dt=0){
-  if(!wagonHorse||scene.active)return;
+  if(!wagonHorse||scene.active||carriage.on)return;
   if(wagonDown()){horseState.down=true;horseState.rising=0;wagonHorse.play('Horse_Down');return;}
   if(horseState.down){horseState.down=false;horseState.rising=4.4;wagonHorse.play('Horse_GetUp');}
   if(horseState.rising>0){horseState.rising-=dt;if(horseState.rising>0)return;}
   wagonHorse.play('Horse_Idle');
  }
+ // ----- the wagon driven by a told scene (0.4, user 2026-12-23: Elena comes by the same road, in the same wagon, half a
+ // year before the warrior; party/stage-director.js, a set with `ride`) -----
+ // The opening's own wagon, horse and driver: how far it still has to go before its place is all the scene has to say.
+ const FIRST_ROAD=Object.freeze({x:-71.49,z:-25.83,yaw:-2.078});
+ const carriage=(()=>{
+  const at={x:0,y:0,z:0,yaw:0,along:0};let on=false,total=0,beat=0;
+  const driver=()=>cast.find(member=>member.npc.id==='driver')??null;
+  return {
+   at,seat:WAGON_SEAT,get bed(){return BED;},get back(){return SEAT_BACK;},get on(){return on;},get driver(){return driver();},
+   get ready(){return !!(openingWagon()&&wagonModel?.root&&!wagonModel.root.isDisposed?.()&&wagonHorse?.root&&driver());},
+   // Whether it can still come: a map with the wagon in its story, on an engine that loads models.
+   get comes(){return !!openingWagon()&&typeof api.world?.scene?.addPendingData==='function';},
+   settled:()=>Promise.all([wagonModel?.ready,wagonHorse?.ready,driver()?.visual?.settled]),
+   begin(from){if(!this.ready)return false;on=true;total=from;beat=0;this.roll(from,0,0);return true;},
+   // along: metres still to go; speed: metres a second; clip: the horse's own when it does not walk.
+   roll(along,speed,dt,clip=null){
+    const prop=openingWagon();if(!on||!prop||!wagonModel?.root)return at;
+    const yaw=prop.yaw??0,fx=Math.sin(yaw),fz=Math.cos(yaw);beat+=dt;at.x=prop.x-fx*along;at.z=prop.z-fz*along;at.y=heightAt(at.x,at.z);at.yaw=yaw;at.along=along;
+    rigPose.along=along;rigPose.tip=0;rigPose.side=WAGON_FALL;rigRest.rest=false;wagonRig.pose(rigPose,rigRest);wagonModel.roll?.(total-along);
+    if(wagonHorse){wagonHorse.place(at.x+fx*3.55,at.z+fz*3.55,yaw);const walks=speed>.06,play=clip??(walks?'Horse_Walk':'Horse_Idle');wagonHorse.play(play);if(play==='Horse_Walk')wagonHorse.speed?.(horseRate(play,speed));}
+    const member=driver(),F=WAGON_SEAT.feet;if(member){const x=at.x+fx*F[2],z=at.z+fz*F[2];member.x=x;member.z=z;member.visual.hold?.('Sit_Ride',0);member.visual.place(x,at.y+F[1]+(speed>.05?Math.abs(Math.sin(beat*6.3))*.014:0),z,yaw);}
+    return at;
+   },
+   // The edge of the trees where the driver of the warrior's wagon will see the Witch of Grief (omenSpot above).
+   edge(){const yaw=FIRST_ROAD.yaw;return omenSpot(FIRST_ROAD,{x:Math.sin(yaw),z:Math.cos(yaw)},{x:Math.cos(yaw),z:-Math.sin(yaw)});},
+   end(){
+    if(!on)return;on=false;const prop=openingWagon(),member=driver();
+    if(prop&&wagonModel?.root&&!wagonModel.root.isDisposed?.()){const yaw=prop.yaw??0;rigPose.along=0;rigPose.tip=0;rigPose.side=WAGON_FALL;rigRest.rest=true;wagonRig.pose(rigPose,rigRest);wagonHorse?.place(prop.x+Math.sin(yaw)*3.55,prop.z+Math.cos(yaw)*3.55,yaw);}
+    if(member){member.visual.hold?.(null);rehome(member);}
+   },
+   drop(){on=false;},
+  };
+ })();
  // The shafts go down with the horse and come back up as it stands
  // (2026-11-20, user: they hung in the air over the fallen horse).
  const SHAFTS_FALL=Object.freeze({after:.1,seconds:1.1}),SHAFTS_RISE=Object.freeze({after:.9,seconds:1.6,clip:4.4});
@@ -1618,7 +1657,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  function updateScene(dt){
   const lines=content.DIALOGUES['ambush-scene'],P=scene.points,wolf=scene.wolf,player=api.getPlayer();scene.time+=dt;const now=scene.time;
   // The driver's shouts go over his head; the warrior's thoughts stay a caption.
-  while(scene.beat<SCENE_LINES.length&&now>=SCENE_LINES[scene.beat].at){const line=lines[SCENE_LINES[scene.beat++].line];if(!line)continue;if(line.who==='마부'&&scene.driver?.visual?.position){hud.setCaption(null);sayOver(scene.driver,line.text,2.6);}else hud.setCaption({who:speaker(line.who),text:line.text});}
+  while(scene.beat<SCENE_LINES.length&&now>=SCENE_LINES[scene.beat].at){const cue=SCENE_LINES[scene.beat++],line=lines[cue.line];if(!line)continue;if(line.who==='마부'&&!cue.voice&&scene.driver?.visual?.position){hud.setCaption(null);sayOver(scene.driver,line.text,2.6);}else hud.setCaption({who:speaker(line.who),text:line.text});scene.voice=cue.voice?now+3:0;}
+  if(scene.voice&&now>=scene.voice){scene.voice=0;hud.setCaption(null);}
   let shot=0;while(shot<SHOT_STARTS.length&&now>=SHOT_STARTS[shot])shot++;
   if(shot!==scene.shot){
    scene.shot=shot;
@@ -2100,7 +2140,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   attach(hands){told=hands;},
   chapterEvent(event){return started&&!disposed?emit(event):null;},
   member:id=>cast.find(member=>member.npc.id===id)??null,
-  homeOf:id=>npcHome(id)??null,get people(){return cast;},rehome,
+  homeOf:id=>npcHome(id)??null,get people(){return cast;},rehome,carriage,
   // main.js death restart: Elena's phase to bring back (2 once she has turned in M08).
   elenaRetryPhase:()=>elenaFight.retryPhase(),
   // main.js cave arrival: Vivian took her at the end of M08; the saint no longer waits at the altar.
@@ -2276,7 +2316,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}
    const playerActor=api.getPlayer?.()??null,player=playerActor?.position;
-   if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active?null:wagonDown()||lift.active?'down':'up');
+   if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active||carriage.on?null:wagonDown()||lift.active?'down':'up');
    driverMotion();
    // The relics of the lost saint belong to the search for her: in chapter two she stands there herself.
    const search=content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest),caveCleared=!search||log.isDone(ELENA_FIGHT.quest);

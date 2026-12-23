@@ -249,11 +249,13 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
   await back();await panel();assert.ok(h.document.querySelector('.v03-chapter-news'));
   assert.equal(h.document.querySelector('[data-chapter="2"]').disabled,false);
   assert.equal(h.document.querySelector('[data-chapter="3"]'),null,'chapters that cannot be played are not listed');
+  h.api.world.scene.addPendingData=null; // no models here: the wagon of the first scene never comes
   h.click('[data-chapter="2"]');await settle(40);tick();assert.equal(h.save.meta().chapter,2);
-  // The spring opens with a painting over the wagon road.
+  // The spring opens on the wagon road (without the wagon's model, as here, in the plain window).
   assert.equal(h.shell.story.log.quest().id,'E21');assert.equal(h.document.querySelector('.v03-quest-onward').hidden,true);
-  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();
-  assert.match(h.document.querySelector('.v03-dialogue-portrait').getAttribute('src'),/spring-wagon\.webp/);await finishDialogue();
+  const said=()=>h.shell.story.dialogueOpen&&/몬트하임/.test(h.document.querySelector('.v03-dialogue-text').textContent);
+  for(let i=0;i<800&&!said();i++){tick();if(i%10===0)await new Promise(r=>setTimeout(r,10));}
+  assert.ok(said());await finishDialogue();
   // The lame horse waits for her light, wherever else she goes; then the driver speaks.
   assert.equal(h.shell.story.log.step().id,'horse');h.shell.story.chapterEvent({type:'swap',id:'horse'});assert.equal(h.shell.story.log.step().id,'horse');
   h.shell.story.chapterEvent({type:'tend',id:'horse'});assert.equal(h.shell.story.log.step().id,'thanks');
@@ -776,7 +778,9 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  assert.ok('v03Cinema' in h.document.documentElement.dataset,'U26: the play HUD steps back while the scene plays');
  // The plains, the dozing warrior and the driver come first; the driver's first word is when he stiffens
  // (10.1 s, 2026-12-03 shots). Without a model to hang a bubble on, his lines are captions here.
- for(let i=0;i<620;i++)h.shell.update(.016);assert.equal(hud('.v03-caption').hidden,true,'no line over the opening shots');
+ for(let i=0;i<380;i++)h.shell.update(.016);assert.equal(hud('.v03-caption').hidden,true,'no line over the plains');
+ for(let i=0;i<60;i++)h.shell.update(.016);assert.match(hud('.v03-caption-text').textContent,/저 언덕만 넘으면 몬트하임/,'said over the sleeping warrior; chapter 2 opens on the same words (2026-12-23)');
+ for(let i=0;i<180;i++)h.shell.update(.016);assert.equal(hud('.v03-caption').hidden,true,'gone before the driver stiffens');
  for(let i=0;i<30;i++)h.shell.update(.016);assert.match(hud('.v03-caption-text').textContent,/응\?/);
  for(let i=0;i<190;i++)h.shell.update(.016);assert.match(hud('.v03-caption-text').textContent,/늑대다/,'the wolf breaks out (13 s)');
  for(let i=0;i<120;i++)h.shell.update(.016);assert.match(hud('.v03-caption-text').textContent,/으아악/,'its bite on the horse (14.75 s)');

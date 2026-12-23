@@ -53,7 +53,15 @@ def add(key,v,f,w,col,part):
     for k_ in('floor','sat','braid'):D[k_]=np.r_[D[k_],np.zeros(len(v),bool)]
     F[key]=f+o
 add('sleeve',np.vstack(V),np.vstack(FF),np.vstack(WV),[232,212,199],2);add('lining',np.vstack(LV),np.vstack(LF),np.vstack(LW),[176,150,140],8)
-F['hand']=FA[keep];F['arm']=FA[:0]
+# HANDS=old keeps the generated hands (user 2026-12-23: they may come back after the review)
+import os
+if os.environ.get('HANDS','new')=='old':F['hand']=FA[keep]
+else:
+    import hand as HND
+    hV,hF=HND.both(1150);hq=HND.local(hV*np.where(hV[:,:1]<0,[-1,1,1],[1,1,1]));hW=np.zeros((len(hV),W.shape[1]));fo_=ss(6,-24,hq[:,1])
+    for sg_,s_ in((1,'Left'),(-1,'Right')):m_=hV[:,0]*sg_>0;hW[m_,J(s_+'Hand')]=(1-fo_)[m_];hW[m_,J(s_+'ForeArm')]=fo_[m_]
+    add('hand',hV,hF,hW,[244,208,196],10)
+F['arm']=FA[:0]
 # the scroll a little further into the bag, as painted
 k=D['sat'].copy();qq=D['Q'];sc=k&(qq[:,1]>.905)&(qq[:,0]>.150)&(D['COL'].min(1)>120);D['Q'][sc,0]+=.0075;D['rest'][sc,0]+=.0075;print('scroll',sc.sum())
 pickle.dump(D,open('e-rig.pkl','wb'));print({a:len(f) for a,f in F.items()})

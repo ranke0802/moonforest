@@ -57,16 +57,24 @@ if who=='e':
     X_=np.r_[np.c_[pa,pe],np.c_[aa,ee][nm],an[:,:2]];r0_=np.r_[pr,md[nm],an[:,2]];sm_=np.r_[np.full(len(pr),.02),np.full(nm.sum(),6.),np.full(len(an),2.)]
     # the brow and temple as broad as both views want them
     tp=np.array([[s_*x_,y_,z_] for s_ in(1,-1) for x_,y_,z_ in((.038,1.508,.0845),(.050,1.494,.068),(.0615,1.482,.044))]);ta,te,tr=pol(tp);X_=np.r_[X_,np.c_[ta,te]];r0_=np.r_[r0_,tr];sm_=np.r_[sm_,np.full(len(ta),1.)]
+    # the jaw as both views have it (user 2026-12-23): chin, corner, lobe; before, its back part hung two centimetres too low
+    jl=np.array([(.0,1.3912,.075),(.013,1.3925,.0735),(.025,1.3965,.068),(.036,1.4045,.058),(.0445,1.4135,.046),(.0505,1.4235,.034),(.0550,1.4335,.0215),(.0580,1.4425,.0085),(.0595,1.4490,-.002),(.0600,1.4530,-.020)]);ja,_,_=pol(jl);JAWL=(ja,jl[:,1])
+    jt=np.array([[s_*x_,y_+.0035,z_] for s_ in(1,-1) for x_,y_,z_ in jl[5:]]);ta,te,tr=pol(jt);X_=np.r_[X_,np.c_[ta,te]];r0_=np.r_[r0_,tr];sm_=np.r_[sm_,np.full(len(ta),2.)]
     # a degree across counts for less high and low; the nose is narrow
     sc=np.array([1/1.0,1/1.0]);f_=RBF(X_*sc,r0_,kernel='thin_plate_spline',smoothing=sm_)
-    gz=np.unique(np.r_[np.arange(-96,-24,6.),np.arange(-24,25,2.5),np.arange(30,97,6.),-24,24]);gl=np.r_[np.arange(-72,-48,5.),np.arange(-48,14,2.),np.arange(14,69,5.)];ga,ge=np.meshgrid(gz,gl,indexing='ij');G=np.c_[ga.ravel(),ge.ravel()];r_=f_(G*sc)/1000
+    gz=np.r_[np.arange(0,23,2.5),24,np.arange(30,97,6.)];gz=np.unique(np.r_[-gz,gz]);gl=np.r_[np.arange(-72,-48,5.),np.arange(-48,14,2.),np.arange(14,69,5.)];ga,ge=np.meshgrid(gz,gl,indexing='ij');G=np.c_[ga.ravel(),ge.ravel()];r_=f_(G*sc)/1000
     a_,e_=np.radians(G).T;dr=np.c_[np.sin(a_)*np.cos(e_),np.sin(e_),np.cos(a_)*np.cos(e_)];uu=lambda a_,p_,vi:cv2.remap(a_.astype('f4'),(((C0+p_[:,0]*S0_) if vi==0 else (C9-p_[:,2]*S9))*4).astype('f4')[None],(((Y0-p_[:,1]*S0_) if vi==0 else (Y9-p_[:,1]*S9))*4).astype('f4')[None],cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)[0]
-    J=np.interp(np.abs(G[:,0]),[0,8,15,32,55,80,100],[1.3912,1.3922,1.3945,1.405,1.4235,1.437,1.445]);dn_=dr[:,1]<-.02;r_[dn_]=np.minimum(r_[dn_],(hc[1]-J[dn_])/-dr[dn_,1])
+    r_=r_.copy()
+    J=np.interp(np.abs(G[:,0]),*JAWL);dn_=dr[:,1]<-.02;r_[dn_]=np.minimum(r_[dn_],(hc[1]-J[dn_])/-dr[dn_,1])
     # under the hair never through it
     for q_ in range(len(G)):
         if G[q_,1]<12 and abs(G[q_,0])<70 or uu(s0_,(hc+dr[q_]*r_[q_])[None],0)[0]<.003:continue
         tt=np.arange(.03,.16,.001);pq=hc+dr[q_]*tt[:,None];ii=((pq-lo)/vx).astype(int);ok=((ii>=0)&(ii<dim)).all(1);v_=np.full(len(tt),-1.);v_[ok]=solid0[tuple(ii[ok].T)]
         if (v_>0).any():r_[q_]=min(r_[q_],tt[v_>0].max()-.006)
+    # both halves of the face alike (user 2026-12-23)
+    r2=r_.reshape(ga.shape);print('face halves differ mm, median',(np.median(np.abs(r2-r2[::-1]))*1000).round(2),'most',(np.abs(r2-r2[::-1]).max()*1000).round(1));r_=((r2+r2[::-1])/2).ravel()
+    # the jaw's edge without steps: along the row the cap is met smoothly
+    r3=r_.reshape(ga.shape);rs3=gf(r3,(1.6,1.0),mode='nearest');wj=(ss(-9,-20,ge)*ss(9,20,np.abs(ga)));r_=(r3*(1-wj)+rs3*wj).ravel()
     sv=hc+dr*r_[:,None];na,ne=ga.shape;q0=np.array([[i_*ne+j_,(i_+1)*ne+j_,(i_+1)*ne+j_+1,i_*ne+j_+1] for i_ in range(na-1) for j_ in range(ne-1)]);sf=np.vstack([q0[:,[0,1,2]],q0[:,[0,2,3]]]);nn=np.cross(sv[sf[:,1]]-sv[sf[:,0]],sv[sf[:,2]]-sv[sf[:,0]]);sf=sf if (nn*(sv[sf].mean(1)-hc)).sum()>0 else sf[:,::-1]
 if who=='e':
     # the painted fringe: where the painting has hair before the face, there is hair, at the depth of the generated strands
@@ -122,14 +130,12 @@ for k_ in('floor','sat','braid'):
 D['hair0']=o
 if who=='e':
     # ears of one plain form each
-    ev=[];ef=[];mu,mv=10,8
-    for sg in(1,-1):
-        o3=sum(len(q_) for q_ in ev);uu_,vv_=np.meshgrid(np.linspace(0,2*np.pi,mu+1)[:-1],np.linspace(.12,np.pi-.12,mv),indexing='ij');lob=1-.35*np.clip(-np.cos(vv_),0,1)*0
-        p_=np.c_[(.0042*np.cos(uu_)*np.sin(vv_)).ravel(),(.0215*np.cos(vv_)).ravel(),(.0125*np.sin(uu_)*np.sin(vv_)*(1-.30*(np.cos(vv_)<0)*np.abs(np.cos(vv_)))).ravel()];t_=np.radians(-34);ct,st2=np.cos(t_),np.sin(t_);p_=np.c_[p_[:,0]*ct+p_[:,2]*st2,p_[:,1],-p_[:,0]*st2+p_[:,2]*ct];tz_=np.radians(-10);p_=np.c_[p_[:,0]*np.cos(tz_)-p_[:,1]*np.sin(tz_),p_[:,0]*np.sin(tz_)+p_[:,1]*np.cos(tz_),p_[:,2]]
-        p_=p_*[sg,1,1]+[sg*.0655,1.4605,-.004];q0=np.array([[i_*mv+j_,((i_+1)%mu)*mv+j_,((i_+1)%mu)*mv+j_+1,i_*mv+j_+1] for i_ in range(mu) for j_ in range(mv-1)]);f_=np.vstack([q0[:,[0,1,2]],q0[:,[0,2,3]]]);nn=np.cross(p_[f_[:,1]]-p_[f_[:,0]],p_[f_[:,2]]-p_[f_[:,0]]);f_=f_ if (nn*(p_[f_].mean(1)-p_.mean(0))).sum()>0 else f_[:,::-1];ev.append(p_);ef.append(f_+o3)
-    sf=np.vstack([sf]+[f_+len(sv) for f_ in ef]);sv=np.vstack([sv]+ev);D['F']['head']=Fs[:0];D['FHi']=D['FHi'][:0];Fs=Fs[:0];D['F']['cap']=D['F']['cap'][:0]
+    import ear as EAR;eV,eF=EAR.both()
+    D['F']['head']=Fs[:0];D['FHi']=D['FHi'][:0];Fs=Fs[:0];D['F']['cap']=D['F']['cap'][:0]
     o2=len(D['Q']);W2=np.zeros((len(sv),D['W'].shape[1]));hd_=ss(1.392,1.412,sv[:,1]);W2[:,D['name'].index('Head')]=1;D['F']['skull']=sf+o2;D['Q']=np.vstack([D['Q'],sv]);D['rest']=np.vstack([D['rest'],sv]);D['W']=np.vstack([D['W'],W2]);D['COL']=np.vstack([D['COL'],np.tile([226,190,178.],(len(sv),1))]);D['part']=np.r_[D['part'],np.full(len(sv),7,D['part'].dtype)];D['clean']=np.r_[D['clean'],np.zeros(len(sv))]
     for k_ in('floor','sat','braid'):D[k_]=np.r_[D[k_],np.zeros(len(sv),bool)]
+    o2=len(D['Q']);D['F']['ear']=eF+o2;W2=np.zeros((len(eV),D['W'].shape[1]));W2[:,D['name'].index('Head')]=1;D['Q']=np.vstack([D['Q'],eV]);D['rest']=np.vstack([D['rest'],eV]);D['W']=np.vstack([D['W'],W2]);D['COL']=np.vstack([D['COL'],np.tile([240,205,193.],(len(eV),1))]);D['part']=np.r_[D['part'],np.full(len(eV),15,D['part'].dtype)];D['clean']=np.r_[D['clean'],np.zeros(len(eV))]
+    for k_ in('floor','sat','braid'):D[k_]=np.r_[D[k_],np.zeros(len(eV),bool)]
 if who=='e':
     # collar and neck to the painting's measures, and the ragged rim of the generated collar gone
     th=np.linspace(0,2*np.pi,33)[:-1];put=lambda key,rows:np.vstack([np.c_[cx0+rx*np.sin(th),yf+(yb-yf)*(1-np.cos(th))/2,cz+rz*np.cos(th)] for yf,yb,rx,rz,cx0,cz in rows])

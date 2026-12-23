@@ -88,6 +88,8 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(일단 마부부터 지키자.)'},
   // 2026-12-03: the driver stiffens on the bench before the wolf breaks out.
   {who:'마부',text:'…응?'},
+  // 2026-12-23 (user: chapter 2 is to begin with Elena in the wagon, as an echo): said to both of them on the same road.
+  {who:'마부',text:'리카야, 다 왔다. 저 언덕만 넘으면 몬트하임이다.'},
  ],
  'driver-idle':[
   {who:'마부',text:'길 조심하거라. 요즘 평원 짐승들이 예전 같지 않다.'},
@@ -121,9 +123,10 @@ export const DIALOGUES=Object.freeze({
   {who:'촌장',text:'성녀님은 요아힘이라는 젊은이와 가까웠네. 자네 아버지 제자였고, 우리 마을 수비대장이었지.'},
   {who:'촌장',text:'검이라면 이 마을에서 그 아이를 당할 사람이 없었네. 그래서 내가 목책 지휘를 그 아이에게 맡겼어.'},
   {who:'촌장',text:'그날 고블린 무리가 목책으로 몰려왔네. 요아힘이 막다가 쓰러졌고, 성녀님은 그 곁을 떠나지 못했지.'},
-  {who:'촌장',text:'그리고 며칠 뒤엔… 내 아들 할리안도 마물들에게 당했네. 시신조차 찾지 못했어.'},
+  // In the order chapter 2 tells it (user 2026-12-23): she was gone that same night, Halian some days later.
+  {who:'촌장',text:'그리고 그날 밤, 성녀님이 사라지셨네. 어디로 가셨는지는 아무도 모르네.'},
+  {who:'촌장',text:'며칠 뒤엔… 내 아들 할리안도 마물들에게 당했네. 시신조차 찾지 못했어.'},
   {who:'나',text:'할리안까지요… 몰랐어요.'},
-  {who:'촌장',text:'성녀님이 사라진 건 그 뒤일세. 어디로 갔는지는 아무도 모르네.'},
   {who:'나',text:'요아힘은 어쩌다 쓰러진 거예요? 그렇게 강한 사람이었다면서요.'},
   {who:'촌장',text:'…나는 목책 위에 있지 않았네. 본 사람한테 듣는 게 낫겠지. 오늘은 여기까지 하세.'},
   {who:'나',text:'(요아힘 얘기만 나오면 말끝이 흐려지셔. 아버지께 다시 여쭤봐야겠어.)'},
@@ -204,7 +207,7 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'성녀 엘레나는 동굴 깊은 곳에 있었어. …마녀가 되어 있었어.'},
   {who:'나',text:'겨우 쓰러뜨렸는데, 비비앙이라는 여자가 나타나 성녀님을 데려갔어. 천에 싸인 누군가도 같이.'},
   {who:'여관 주인',text:'비비앙… 처음 듣는 이름이야.'},
-  {who:'여관 주인',text:'그분 사라지기 전날 밤, 방에 늦게까지 불이 켜져 있었어. 내가 본 건 그게 다야.'},
+  {who:'여관 주인',text:'요아힘이 쓰러진 그날 밤, 그분 방에 늦게까지 불이 켜져 있었어. 아침에 올라가 보니 안 계셨고. 내가 본 건 그게 다야.'},
   {who:'여관 주인',text:'그 방은 그대로 뒀어. 일지가 한 권 남아 있을 거야. 읽고 말고는 네가 정해.'},
   {who:'나',text:'(그녀가 왜 그렇게 됐는지, 그리고 어디로 갔는지. 남긴 걸 읽어 봐야겠어.)'},
  ],
