@@ -155,11 +155,9 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   // The potion choice strip is not a pause (potion-hud.js): only the shop counts as open.
   get open(){return !!shop?.open;},
   get potionChoicesOpen(){return !!potionHud?.open;},
-  // The smith's bench keeps the game's sound while the world is paused (2026-11-27).
-  get forgeAudible(){return !!shop?.forging;},
-  // The whole shop keeps the game's sound (Astra 0018, 2026-11-29: a purchase's chime and the forge's fire
-  // were lost while the open shop paused the audio).
-  get shopAudible(){return !!shop?.open;},get armorDefense(){return economy.gear(items().equipped.armor)?.defense??0;},
+  // The world waits while the shop is open, the sound does not (Astra 0018, 2026-11-29: a purchase's chime and the
+  // forge's fire): main.js syncPlayback() leaves the shop out of the windows that stop it (tests/v03-sfx-extra.test.js).
+  get armorDefense(){return economy.gear(items().equipped.armor)?.defense??0;},
   get equippedFinishes(){const e=items().equipped;return {sword:TOWN_ITEMS[e.sword].finish,shield:e.shield&&TOWN_ITEMS[e.shield]?TOWN_ITEMS[e.shield].finish:null};},
   get shieldSlotEmpty(){return !items().equipped.shield;},
   get shieldWorn(){const id=items().equipped.shield;return !!id&&!TOWN_ITEMS[id]?.chain;},
