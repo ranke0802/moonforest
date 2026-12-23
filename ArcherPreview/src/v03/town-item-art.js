@@ -1,11 +1,13 @@
 import {TOWN_ITEMS,itemPicture} from './town-items.js';
 
 const enabled=new URLSearchParams(globalThis.location?.search??'').get('itemIcons')!=='0';
-let stylesheet;
+let stylesheet;const SAINT_ART=new Set(['saint-emblem','saint-emblem-broken','saint-robe']);
 
 export function townItemIcon(doc,id){
  const el=doc.createElement('span');
  el.setAttribute('aria-hidden','true');
+ // Elena's own two things (party-gear.js): not in the catalog, drawn with pictures of their own (character-menu.css).
+ if(enabled&&SAINT_ART.has(id)){el.className='mf-town-item-icon';el.dataset.itemIcon=el.dataset.itemId=id;return el;}
  const item=TOWN_ITEMS[id];
  if(!enabled||!item){
   const glyph=item?.slot==='sword'?'sword':item?.slot==='shield'?'shield':item?.quick?'potion':null;

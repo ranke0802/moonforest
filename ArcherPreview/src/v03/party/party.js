@@ -13,7 +13,7 @@
 // cover (prepare()). Nothing runs while the chapter has no party. No allocation in the frame path.
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {t} from '../i18n.js';
-import {createAlly} from './party-ally.js';
+import {ALLY,createAlly} from './party-ally.js';
 import {createDuelist} from './party-duelist.js';
 import {createPartyFencer} from './party-fencer.js';
 import {createPartyBody} from './party-body.js';
@@ -79,7 +79,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  const waiting=()=>post!==null&&!met,atPost=()=>waiting()&&(!post.map||post.map===world()?.mapId);
  const face={members:null,active:null,shown:false,heals:false,fresh:null,ghost:null,call:null,swap:true}; // the HUD's row, rewritten each frame
  const struck={id:-1,set:new Set()},aim=new Vector3(),vfx=()=>world()?.v03?.bossSkillVfx??null;
- const leader={x:0,z:0,yaw:0,hurt:0},hand={x:0,y:0,z:0},here={x:0,y:0,z:0};
+ const leader={x:0,z:0,yaw:0,hurt:0},beforeAlly={x:0,z:0},hand={x:0,y:0,z:0},here={x:0,y:0,z:0};
  const on=()=>members.length>0;
  const casterNow=()=>on()&&PARTY[active]?.style==='light';
  const heightAt=(x,z)=>world()?.terrain?.heightAt?.(x,z)??0;
@@ -294,7 +294,9 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function stepAlly(dt,inFight){
   if(!ally)return;const body=bodies.get(allyId),w=world(),nav=w.navigation,actor=hero(),b=battle();
   leader.x=actor.position.x;leader.z=actor.position.z;leader.yaw=heading();leader.hurt=1-(b?.playerHp??1)/(b?.playerMaxHp||1);around.unblessed=blessed<=0&&blessWait<=0&&!numb;
-  const limit=api.movementLimit??null;around.foes=b?.encounters??null;around.alert=inFight;around.navigation=nav;around.limit=limit;around.regards=regards();const out=ally.update(dt,around);
+  const limit=api.movementLimit??null;around.foes=b?.encounters??null;around.alert=inFight;around.navigation=nav;around.limit=limit;around.regards=regards();beforeAlly.x=ally.self.x;beforeAlly.z=ally.self.z;const out=ally.update(dt,around);
+  // Nor does the one beside her walk through a villager, or through whoever leads them (body-block.js).
+  if(!out.placed&&w.v03?.blockBodies?.(ally.self,beforeAlly,ALLY.radius,false)>0)nav?.constrain?.(ally.self,beforeAlly,ALLY.radius,limit?.(beforeAlly));
   fencing=out.gait==='duel'&&!!fencer&&!!duelist;
   const blade=PARTY[allyId].style==='blade';
   if(fencing){
@@ -394,8 +396,10 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // picture (user 2026-12-23); she stands in hers as well (character-menu-camera.js). In the saddle the sword on his hip is hers and
  // sits in her pose: for the picture he has the copy, until the game's next frame.
  let posing=false;
- function figure(){
-  const body=on()?bodies.get(active):null,actor=hero();if(!actor||!body?.ready||!body.root)return null;
+ // id: the other one (character-menu.js, a page for each): that body stands where the played one is, for the picture only.
+ function figure(id=active){
+  const own=id===active,body=on()?bodies.get(id):null,actor=hero();if(!actor||!body?.ready||!body.root)return null;
+  if(!own)return {meshes:body.root.getChildMeshes(false),height:body.height,stand:render=>{const seen=body.shown,at=actor.position;if(!seen)body.show(true);try{return body.stood(at.x,at.y,at.z,heading(),render);}finally{if(!seen)body.show(false);}}};
   const riding=mount.on||!!world().riding?.active;if(riding&&!posing&&active==='joachim'){posing=true;attachSword();sword?.saddle(0);}
   return {meshes:body.root.getChildMeshes(false),height:body.height,stand:riding?render=>{const at=actor.position;return body.stood(at.x,at.y,at.z,heading(),render);}:null};
  }
@@ -553,6 +557,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
   get ally(){return ally&&allyId?{id:allyId,x:ally.self.x,z:ally.self.z,yaw:ally.self.yaw}:null;},
   body:id=>bodies.get(id)??null,figure,
+  // What is left to somebody of theirs, played or not: health and breath, 0..1.
+  vitals:id=>({hp:id===active?(battle()?.playerHp??1)/(battle()?.playerMaxHp||1):health.get(id)??1,breath:breathOf(id)}),
   // The round shadows of the lowest quality (actor-contact-shadows.js): everyone who stands there beside the played one,
   // whose own is where the player is. On one horse the horse has it.
   forEachShadow(fn){
