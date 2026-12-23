@@ -20,7 +20,7 @@ export const LEDGER_PERSON='joachim';
 
 // Her two things. attack, defense: what the ledger's worn pieces are worth now. dark: after her emblem broke (chapter 2, E31 on).
 export function saintGear({attack=0,defense=0,dark=false}={}){
- const emblem=dark?'saint-emblem-broken':'saint-emblem',row=(id,slot,stat,value)=>({id,name:t('item.'+id),type:'Gear',icon:id,quantity:1,slot,worn:true,fixed:true,person:'elena',wearer:'elena',stat,value,delta:0,note:t('item.note.'+id)});
+ const emblem=dark?'saint-emblem-broken':'saint-emblem',row=(id,slot,stat,value)=>({id,name:t('item.'+id),type:'Gear',icon:id,slot,worn:true,fixed:true,person:'elena',wearer:'elena',stat,value,delta:0,note:t('item.note.'+id)});
  return [row(emblem,'sword','attack',attack),row('saint-robe','armor','defense',defense)];
 }
 // The rows of a person's page. rows: town-services.js bag(). gear: only what goes on a body (the status page) or the whole bag.
