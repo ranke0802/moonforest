@@ -73,14 +73,15 @@ html:has(.v03-party:not([hidden])) .v03-tip{right:max(118px,env(safe-area-inset-
 `;
 // Two strokes going up: breath that comes back faster.
 const RISE='M12 2.500 20 10.500H15.200V13.500H8.800V10.500H4ZM8.800 15.500H15.200V18H8.800ZM8.800 20H15.200V21.500H8.800Z';
-const LEAF='M12 2c2.6 2.7 2.6 5.5 0 8.2C9.4 7.500 9.400 4.700 12 2Zm0 20c-2.600-2.700-2.600-5.500 0-8.200 2.600 2.700 2.600 5.500 0 8.200ZM2 12c2.700-2.600 5.500-2.600 8.200 0C7.500 14.600 4.700 14.600 2 12Zm20 0c-2.700 2.600-5.500 2.600-8.200 0 2.700-2.600 5.500-2.600 8.200 0Z';
+// The plain healing cross every player knows (user, 2026-12-24).
+const CROSS='M9.7 2.5h4.6a1.3 1.3 0 0 1 1.3 1.3v4.6h4.6a1.3 1.3 0 0 1 1.3 1.3v4.6a1.3 1.3 0 0 1-1.3 1.3h-4.6v4.6a1.3 1.3 0 0 1-1.3 1.3H9.7a1.3 1.3 0 0 1-1.3-1.3v-4.6H3.8a1.3 1.3 0 0 1-1.3-1.3V9.7a1.3 1.3 0 0 1 1.3-1.3h4.6V3.8a1.3 1.3 0 0 1 1.3-1.3Z';
 
 // onSkill(held): the light's button goes down and up (a tap heals, a hold blesses).
 export function createPartyHud({doc,host,onPick=()=>{},onSkill=()=>{}}){
  if(!doc.getElementById(STYLE_ID)){const style=doc.createElement('style');style.id=STYLE_ID;style.textContent=CSS;doc.head.append(style);}
  const root=doc.createElement('div');root.className='v03-party';root.hidden=true;
  const heal=doc.createElement('button');heal.type='button';heal.className='v03-party-heal';heal.hidden=true;
- heal.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${LEAF}"/></svg><span class="cool"></span><span class="bless"></span><kbd>F</kbd>`;
+ heal.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CROSS}"/></svg><span class="cool"></span><span class="bless"></span><kbd>F</kbd>`;
  const press=event=>{event.preventDefault();event.stopPropagation();try{heal.setPointerCapture?.(event.pointerId);}catch{/* a finger already gone */}heal.classList.add('is-held');onSkill(true);};heal.addEventListener('pointerdown',press);
  const let_go=event=>{if(!heal.classList.contains('is-held'))return;event.preventDefault();event.stopPropagation();heal.classList.remove('is-held');onSkill(false);};
  for(const kind of ['pointerup','pointercancel','lostpointercapture'])heal.addEventListener(kind,let_go);
