@@ -81,10 +81,10 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
   const k=1-Math.exp(-seconds*GLANCE.ease);yaw+=((glance?.yaw??0)-yaw)*k;pitch+=((glance?.pitch??0)-pitch)*k;if(!glance&&Math.abs(yaw)<2e-4&&Math.abs(pitch)<2e-4)yaw=pitch=0;
  }
  function update(seconds){
+  if(!(seconds>0))return;   // no time has gone by: what the last frame put on is still there
   // A pose on its way from another one has the last frame's life in it: that stays there, and is not put on it once more.
   if(carried){for(const o of worn)o.set=false;gestures?.forget();}else{for(const o of worn)undo(o);gestures?.undo();}
-  // (a frame that took no time is a frame all the same: what they were doing is still to be seen in it)
-  if(!root.isEnabled()){gestures?.update(0,false,true);return;}seconds=Math.min(Math.max(seconds||0,1e-4),.1);
+  if(!root.isEnabled()){gestures?.update(0,false,true);return;}seconds=Math.min(seconds,.1);
   const at=root.getAbsolutePosition(),eye=scene.activeCamera?.globalPosition,far=eye?Vector3.Distance(eye,at):0,pace=seen?Vector3.Distance(last,at)/seconds:0;last.copyFrom(at);seen=true;
   // out of breath after running, not after being put somewhere else
   if(pace<20)wind+=(pace>BREATH.run?(1-wind)*(1-Math.exp(-seconds/BREATH.rise)):-wind*(1-Math.exp(-seconds/BREATH.fall)));
