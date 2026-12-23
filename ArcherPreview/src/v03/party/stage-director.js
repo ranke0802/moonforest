@@ -348,6 +348,12 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   // The scene is over. The stage stays a moment: the next step may go on in the same picture.
   // A picture that was still coming does not go up over the play.
   close(wait=.5){if(coming){turn();cover(night);}if(active)closing=wait;},
+  // The rest of the scene is passed over (scene-skip.js): what its lines leave behind them stays, the hour and the weather, and
+  // the dark where the last picture of it is told in the dark.
+  pass(lines){
+   let last=null;for(const line of lines){const cue=line.cue;if(!cue)continue;if(cue.hour!=null||cue.weather)sky(cue);if(cue.set||cue.black)last=cue;}
+   if(last?.black)this.line({cue:{black:1}});
+  },
   end,
   // One key of the player's inside the picture. codes: KeyboardEvent codes; the button does it on a touch screen.
   beat({codes,key:shown,label:text,cue=null}){

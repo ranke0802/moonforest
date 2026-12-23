@@ -54,6 +54,7 @@ export const HUD_GROUPS=Object.freeze([
   ['heal','.v03-party-heal','엘레나의 빛 (힐 · 축복)',false,.85,1.25],
   ['party','.v03-party','동료 얼굴 (교대)',false,.85,1.4],
   ['sceneKey','.v04-beat','장면 행동 버튼',false,.6,2],
+  ['sceneSkip','.v04-scene-skip','장면 건너뛰기 버튼',false,.6,2],
   ['partyChat','.v04-chat','이동 중 대사',false,.6,2],
   ['rival','.v04-rival','상대 체력 (2장 대결)',false,.6,2],
   // Built at the first bout with Baltan's double (village-doppelganger.js); it joins the list then.

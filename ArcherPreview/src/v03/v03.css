@@ -1116,8 +1116,9 @@ html[data-v03-combat] .v03-quest-held{display:-webkit-box;-webkit-box-orient:ver
 #app #jump-button:disabled .jump-face{opacity:calc(var(--mf-touch-art) * .55)}
 
 /* M08 ending: the usual dialogue box and portrait (2026-12-04, user: the subtitle strip on the lower matte was not wanted). */
-.v03-ending-skip{position:fixed;z-index:20009;top:max(4px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
+.v03-ending-skip,.v04-scene-skip{position:fixed;z-index:20009;top:max(4px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
  min-height:44px;padding:4px 14px;border:1px solid #d7c89d70;border-radius:4px;color:#f3e7c8;background:#121113dc;font:inherit;cursor:pointer}
+.v03-ending-skip:focus-visible,.v04-scene-skip:focus-visible{outline:2px solid #fff2ce;outline-offset:3px}
 /* The potion choice strip (potion-hud.js, 2026-12-02 / 2026-12-09): opens above the potion button so a mobile
    thumb never hides it (below only when there is no room above); no modal. Placed once when it opens (left/top). */
 .mf-potion-choices{position:fixed;z-index:960;display:flex;gap:4px;padding:4px;width:max-content;max-width:calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));box-sizing:border-box;background:#15251bf2;border:1px solid #988963;border-radius:6px;pointer-events:auto;font:14px var(--v03-font)}

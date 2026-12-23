@@ -10,7 +10,7 @@ import {IDLE,OBJECTIVES,TIP_TEXT,TITLES,WORDS} from './chapter2/text.js';
 // the one who could only sleep once she had heard it." What binds it: "Relief" (교대, the Tab key), one stroke of the
 // bell, showing a wound, the blossom road.
 //
-// Step types beside chapter 1's: scene {scene, at?, wait?} is told in the dialogue window (a line with a painting fills
+// Step types beside chapter 1's: scene {scene, at?, wait?, skip?} is told in the dialogue window (skip: once seen to its end it can be passed over, scene-skip.js) (a line with a painting fills
 // the screen; cues before a line set the stage, party/stage-director.js); reach may name a place on the map ({at});
 // tend {at} waits for her healing (F) near a place; swap waits for Tab; numb is his last fight (party/chapter-stage.js).
 // A defeat step with `raid` brings its foes to the palisade. chat: lines said over the play (party/party-chat.js).
@@ -104,7 +104,7 @@ export function elenaJournal(lang){
  const near=(p,radius)=>({x:p.x,z:p.z,radius});
  const QUESTS=[
   quest('E21',40,[
-   ['wagon',scene('great-plains','c2-wagon',{wait:0})],
+   ['wagon',scene('great-plains','c2-wagon',{wait:0,skip:true})],
    ['horse',{type:'tend',map:'great-plains',at:PLACES.horse}],
    ['thanks',scene('great-plains','c2-horse',{wait:1.3})],
    ['village',{type:'reach',map:'village'}],
@@ -188,7 +188,7 @@ export function elenaJournal(lang){
    ['halian',scene('witch-cave','c2-halian',{wait:1.2})],
    ['sleepless',scene('witch-cave','c2-sleepless',{wait:.8})],
    // The spring they had spoken of, and the wagon chapter 1 begins with, seen from where its driver sees her.
-   ['road',scene('great-plains','c2-road',{carry:'warrior-plains',wait:0})],
+   ['road',scene('great-plains','c2-road',{carry:'warrior-plains',wait:0,skip:true})],
   ]),
   quest('E33',0,[
    ['rika',scene('witch-cave','c2-rika',{carry:'warrior-v5',wait:1.6})],

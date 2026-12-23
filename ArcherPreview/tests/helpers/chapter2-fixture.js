@@ -66,7 +66,7 @@ function createFoes(battle){
   fell(){let n=0;for(const row of made)if(!row.disposed&&row.encounter.brain.hp>0){row.encounter.brain.hp=0;row.encounter.active=false;report({id:row.id,kind:row.kind,position:row.encounter.actor.position});row.encounter.corpseGone=true;n++;}return n;}};
 }
 
-export function createChapter2({lang='ko',at=null,load,member=null,warn=false,touch=false,fencer=async()=>({pose(){},trail(){},cloth(){},dispose(){}})}={}){
+export function createChapter2({lang='ko',at=null,local=null,load,member=null,warn=false,touch=false,fencer=async()=>({pose(){},trail(){},cloth(){},dispose(){}})}={}){
  setTypewriterEnabled(false);
  const {document,window}=parseHTML('<html><body><main id="app"></main></body></html>'),root=document.getElementById('app'),engine=new NullEngine(),scene=new Scene(engine);
  window.matchMedia=query=>({matches:touch&&query.includes('coarse'),addEventListener(){},removeEventListener(){}});
@@ -79,7 +79,8 @@ export function createChapter2({lang='ko',at=null,load,member=null,warn=false,to
  const world={camera,scene,mapId:state.mapId,cave:false,terrain:{heightAt:()=>0,place(){}},navigation:{obstacles:[],grids:new Map(),free:()=>true,findFree:p=>({x:p.x,z:p.z}),constrain(){},path:(from,to)=>[{x:to.x,z:to.z}]},v03Remaster:sky,chapterResidents:null};
  const foes=battle.foes=createFoes(battle);let raid=null,shell=null,director=null;const errors=[],sounds=[],marks=[];
  world.chapterResidents={raid:()=>raid??=createWaveRaid({world,battle,getPlayer:()=>hero,onDefeat:event=>story.defeat(event),loadEnemies:async()=>foes.module,onError:(...a)=>errors.push(a)})};
- const api={root,save:{journey,touch(){}},world,battle,input:{suspended:false,setSuspended(on){this.suspended=on;}},actions:{},toast(){},setMapMarkers(rows){marks.splice(0,marks.length,...rows);},placeProps:async()=>true,getPlayer:()=>hero,getController:()=>controller,getState:()=>state,playerModel:()=>({}),forwardYaw:()=>0,attackPower:()=>10,playerRadius:()=>.35,
+ // local: the browser's own storage, for what no record holds (scene-skip.js).
+ const api={root,save:{journey,touch(){},...local&&{local,edition:'moonforest-0.4'}},world,battle,input:{suspended:false,setSuspended(on){this.suspended=on;}},actions:{},toast(){},setMapMarkers(rows){marks.splice(0,marks.length,...rows);},placeProps:async()=>true,getPlayer:()=>hero,getController:()=>controller,getState:()=>state,playerModel:()=>({}),forwardYaw:()=>0,attackPower:()=>10,playerRadius:()=>.35,
   playSound(name){sounds.push(name);},settleQuest:()=>true,hasSettledQuest:()=>false,creditGold:()=>0,setScore(){},setQuiet(){},holdCombatMusic(){},cancelAttack(){},showHealNumber(){},
   travel:async character=>{go(MAPS[character]);return true;}};
  // Villagers: a place, and a model that settles (member: their own stand-in).
@@ -99,7 +100,7 @@ export function createChapter2({lang='ko',at=null,load,member=null,warn=false,to
  story.attach({stage:director,party,use:npc=>stage.use(npc),part:event=>stage.part(event),rested:()=>stage.rested(),get busy(){return stage.busy;}});
  function go(map){state.mapId=world.mapId=map;state.character=CHARACTER[map];world.cave=map==='witch-cave';if(raid){raid.dispose();raid=null;}battle.encounters.length=0;}
  const quests=content.QUESTS;
- shell={document,window,scene,engine,content,story,party,director,stage,chat,battle,controller,hero,state,world,api,foes,bodies,sky,sounds,errors,marks,go,quests,
+ shell={document,window,scene,engine,wagon:carriage,content,story,party,director,stage,chat,battle,controller,hero,state,world,api,foes,bodies,sky,sounds,errors,marks,go,quests,
   get step(){return story.log.step();},get quest(){return story.log.quest();},key(){return this.quest?this.quest.id+'/'+this.step.id:'#end';},
   // One frame of the game, as boot.js runs it (story, chapter stage, party), and whatever was waiting.
   frame(dt=1/30){passTime(dt*1000);story.update(dt,state);stage.update(dt,state);party.update(dt,{playing:!story.sceneActive,blocked:story.dialogueOpen||api.input.suspended===true,ready:state.ready});raid?.update(dt);scene.onBeforeRenderObservable.notifyObservers(scene);},

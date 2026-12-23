@@ -45,6 +45,7 @@ import {pinScreenArea,unpinScreenArea} from './zoom-lod-pin.js';
 import {MapLoadLifetime,mapLoadAbortError} from '../map-load-lifetime.js';
 import {createElenaFight,ELENA_FIGHT} from './elena-fight.js';
 import {createOmen} from './omen.js';
+import {createSceneSkip} from './scene-skip.js';
 import {createSceneryItems} from './scenery-items.js';
 
 const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
@@ -151,6 +152,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // Warm the art cache through dialogue.warm() so decodedArts stays populated before the first line.
  void dialogue.warm?.([portraitFor('나'),...(content.NPCS??[]).map(npc=>portraitFor(npc.name))]);
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
+ // "Skip" on a wagon scene that was watched to its end before: the opening below, and told scenes whose step says so (QUESTS skip).
+ const sceneSkip=createSceneSkip({doc,save,label:()=>t('opening.skip')});
  // Every prompt goes through setPrompt. The talk and wagon prompts are rebuilt only when what they show
  // changes (who, which line, the push count, the language); until then the shown one is the same text,
  // which hud.setPrompt skips anyway. Showing any other prompt forgets them (and the person).
@@ -1577,6 +1580,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   showPlayer(true);startSleepPose();
   api.world?.v03Remaster?.apply?.({instantWeather:true});
   api.input.setSuspended(true);
+  scene.leaving=false;sceneSkip.open('ambush-scene',()=>{const P=scene.points,pass=()=>{if(scene.active&&scene.points===P)skipScene();};if(told?.stage?.through)void told.stage.through(pass);else pass();});
   return true;
  }
  // Camera at an eye point looking at a target point (both in world units).
@@ -1655,6 +1659,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   if(player){player.rotationQuaternion=own;if(player.rotation){player.rotation.x=0;player.rotation.z=0;}}
  }
  function updateScene(dt){
+  if(scene.leaving){endScene();return;}
   const lines=content.DIALOGUES['ambush-scene'],P=scene.points,wolf=scene.wolf,player=api.getPlayer();scene.time+=dt;const now=scene.time;
   // The driver's shouts go over his head; the warrior's thoughts stay a caption.
   while(scene.beat<SCENE_LINES.length&&now>=SCENE_LINES[scene.beat].at){const cue=SCENE_LINES[scene.beat++],line=lines[cue.line];if(!line)continue;if(line.who==='마부'&&!cue.voice&&scene.driver?.visual?.position){hud.setCaption(null);sayOver(scene.driver,line.text,2.6);}else hud.setCaption({who:speaker(line.who),text:line.text});scene.voice=cue.voice?now+3:0;}
@@ -1697,7 +1702,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const F=WAGON_SEAT.feet,x=W0.x+fx*F[2],z=W0.z+fz*F[2],bob=rideSpeed(now)>.05?Math.abs(Math.sin(now*6.3))*.014:0;
    scene.driver.x=x;scene.driver.z=z;scene.driver.visual.hold?.('Sit_Ride',0);scene.driver.visual.place(x,ground+F[1]+bob,z,P.yaw);
   }
-  else if(!scene.thrown){scene.thrown=true;if(!layDriver(scene.driver,'thrown')){scene.driver.visual.hold?.(null);scene.driver.x=P.D.x;scene.driver.z=P.D.z;scene.driver.visual.place(P.D.x,heightAt(P.D.x,P.D.z),P.D.z,Math.atan2(P.charge.x-P.D.x,P.charge.z-P.D.z));}}
+  else if(!scene.thrown){scene.thrown=true;throwDriver();}
   // The warrior: asleep in the bed, sits up after the scream, thrown out in the fall.
   if(player&&now<SCENE.tipStart){
    // Nodding off (the head sinks slowly, comes up with a start), then awake with a jolt as the horse screams.
@@ -1801,10 +1806,29 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    let turn=behind-camera.alpha;turn=Math.atan2(Math.sin(turn),Math.cos(turn));camera.alpha+=turn*Math.min(1,dt*4);
    camera.beta+=(scene.beta-camera.beta)*Math.min(1,dt*3);camera.radius+=(scene.radius-camera.radius)*k*Math.min(1,dt*3);
   }
-  if(now>=SCENE.end)endScene();
+  if(now>=SCENE.end){sceneSkip.close(true);endScene();}
+ }
+ // Past the rest of it (scene-skip.js), in the dark: everything where the last shot leaves it, without its sounds and words.
+ // One frame is drawn from the play's own view before it is over, so the camera does not travel there from the shot.
+ function skipScene(){
+  const P=scene.points,wolf=scene.wolf,player=api.getPlayer(),camera=api.world.camera,W=P.feed;
+  cueCombat(true);hud.setCaption(null);clearBubble();hud.clearPuffs?.();
+  if(!scene.thrown){scene.thrown=true;throwDriver();}
+  wagonModel?.roll?.(RIDE.length);wagonHorse?.place(P.H.x,P.H.z,P.yaw);
+  wolf.actor.position.x=W.x;wolf.actor.position.z=W.z;wolf.actor.position.y=heightAt(W.x,W.z);
+  if(wolf.actor.rotation)wolf.actor.rotation.y=Math.atan2(P.bite.x-W.x,P.bite.z-W.z);
+  leaveWagon(player);
+  if(player){const p=player.position;p.x=P.guard.x;p.z=P.guard.z;p.y=heightAt(p.x,p.z);if(player.rotation)player.rotation.y=Math.atan2(W.x-p.x,W.z-p.z);}
+  camera.alpha=clearAlpha(alphaFrom(P.guard,W),P.guard,propsOnMap(mapId));camera.beta=scene.beta;camera.radius=scene.radius;
+  scene.focus.x=P.guard.x;scene.focus.z=P.guard.z;scene.focus.y=heightAt(P.guard.x,P.guard.z)+1.45;scene.cameraFocus=scene.focus;scene.leaving=true;
+ }
+ // Off the bench as the wagon goes over (story-driver-lift.js); without his skeleton he stands where he would have landed.
+ function throwDriver(){
+  const P=scene.points,member=scene.driver;if(layDriver(member,'thrown'))return;
+  member.visual.hold?.(null);member.x=P.D.x;member.z=P.D.z;member.visual.place(P.D.x,heightAt(P.D.x,P.D.z),P.D.z,Math.atan2(P.charge.x-P.D.x,P.charge.z-P.D.z));
  }
  function endScene(){
-  const camera=api.world.camera;scene.active=false;scene.cameraFocus=null;wakeVeil(false);
+  const camera=api.world.camera;scene.active=false;scene.leaving=false;sceneSkip.close();scene.cameraFocus=null;wakeVeil(false);
   if(camera&&scene.upper!==undefined){camera.upperRadiusLimit=scene.upper;scene.upper=undefined;}
   if(camera){camera.radius=scene.radius;camera.beta=scene.beta;}
   const player=api.getPlayer?.();leaveWagon(player);scene.inside=null;if(player?.rotation){player.rotation.x=0;player.rotation.z=0;}scene.sleeping=false;stopSleepPose();
@@ -2231,7 +2255,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    cancelRaidWarning();
    if(scene.active){try{endScene();}catch(error){console.warn('[MoonForest 0.4] scene left open',error);scene.active=false;showPlayer(true);api.input.setSuspended(false);}}
    scene.pending=false;scene.pendingFor=0;
-   try{dialogue.cancel();}catch{/* nothing open */}talking=false;life++;gather.end();
+   try{dialogue.cancel();}catch{/* nothing open */}sceneSkip.close();talking=false;life++;gather.end();
    elenaFight.reset();heldDefeat=null;
    clearCast();caveGate.release();caveDungeon.release();mapId=null;started=false;gateGreeted=false;
    api.onTownEvent?.(null);hud.setQuestPages(null);errandMarks.clear();waves.stop();
@@ -2298,11 +2322,14 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     const line=isTold?reading.scene:reading.reading,lines=content.DIALOGUES[line],lead=isTold?lines?.[0]?.cue:null,stage=told?.stage??null;
     // A scene with a set of its own is played on the stage (its people are put there); else the villagers come up.
     const staged=!!stage&&(!!lead?.set||!!lead?.black||stage.active);if(isTold&&!lead?.set)gather.begin(reading);if(told)told.opened=!!lead?.set;
-    const say=()=>{const run=dialogue.play(lines);if(dialogue.open)onScene?.(line);return run;};
-    const playing=staged?stage.open(lead).then(up=>{if(told)told.opened=up;return disposed||!started||mine!==life?null:say();}):say();
+    // skip: seen before, the rest is passed over (scene-skip.js) as if its last line had been read, also while the picture is still coming.
+    let passed=false,leave=null;const say=()=>{const run=dialogue.play(lines);if(dialogue.open)onScene?.(line);return run;};
+    const watched=staged?stage.open(lead).then(up=>{if(passed)return null;if(told)told.opened=up;return disposed||!started||mine!==life?null:say();}):say();
+    const playing=reading.skip&&isTold?Promise.race([watched,new Promise(resolve=>{leave=resolve;})]):watched;
+    if(leave)sceneSkip.open(line,()=>{if(passed||mine!==life)return;passed=true;stage?.pass?.(lines);if(!dialogue.pass())onScene?.(line);leave(lines);});
     // The picture may have to go dark before the story steps on (party/chapter-stage.js part).
     const event=isTold?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined},over=()=>{if(started&&!disposed&&mine===life&&log.step()===reading)emit(event);};
-    void playing.then(async played=>{if(!played||!started||mine!==life||log.step()!==reading)return;const light=await (told?.part?.(event)??null);over();light?.();}).finally(()=>{if(mine!==life)return;gather.end();stage?.close();talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
+    void playing.then(async played=>{if(!played||!started||mine!==life||log.step()!==reading)return;if(leave)sceneSkip.close(!passed);const light=await (told?.part?.(event)??null);over();light?.();}).finally(()=>{if(mine!==life)return;if(leave)sceneSkip.close();gather.end();stage?.close(passed?0:undefined);talking=false;if(started&&!disposed){api.input.setSuspended(false);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
    }else if(pendingPlaceName){hud.showPlace(pendingPlaceName);}
    clueItems(dt);gather.update(dt);
    waves.update(dt,mapId,talking||dialogue.open);
@@ -2432,6 +2459,6 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   },
   inspectDialogueOpen:()=>dialogue.inspectOpen(),
   inspect:()=>({sceneTime:scene.active?+scene.time.toFixed(2):null,driver:fallen.state,lift:lift.active?{x:lift.spot.x,z:lift.spot.z,count:lift.count}:null,started,mapId,cast:cast.map(member=>({id:member.npc.id,x:member.x,z:member.z})),near:near?.npc.id??null,quest:log.quest()?.id??null,step:log.step()?.id??null,objective:log.objective(),dialogue:dialogue.open,hint:coachState.index,guideVisible:guide.visual?.visible===true,guide:guide.key,guideAt:guide.key?{x:+guide.track.position.x.toFixed(1),z:+guide.track.position.z.toFixed(1)}:null,tips:[...tips.seen],tip:tips.showing?.id??null,justGuards:combatState.justCount}),
-  dispose(){if(disposed)return;cueCombat(false);disposed=true;caveGate.dispose();caveDungeon.dispose();elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
+  dispose(){if(disposed)return;cueCombat(false);disposed=true;sceneSkip.dispose();caveGate.dispose();caveDungeon.dispose();elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
  };
 }

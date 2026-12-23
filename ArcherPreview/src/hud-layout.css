@@ -11,6 +11,7 @@
 #app[data-hud-editing] .action-button[data-hud-edit-reveal]{display:block!important}
 #app[data-hud-editing] :is(.v03-party-heal,.v03-party)[data-hud-edit-reveal]{display:grid!important}
 html:has(#app[data-hud-editing]) .v04-beat[data-hud-edit-reveal]{display:flex!important}
+html:has(#app[data-hud-editing]) .v04-scene-skip[data-hud-edit-reveal]{display:block!important}
 #app[data-hud-editing] .v03-dop-hud[data-hud-edit-reveal]{display:flex!important}
 html:has(#app[data-hud-editing]) :is(.v04-chat,.v04-rival)[data-hud-edit-reveal]{opacity:1!important}
 /* Shared base layout for 0.3 wrestle button (aligned pixel-for-pixel to #guard-button on both PC & touch) */

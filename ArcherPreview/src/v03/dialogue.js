@@ -173,8 +173,9 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   if(typewriter.complete())return;
   if(held(event))return;
   if(++index<lines.length){show();return;}
-  typewriter.stop();const done=finish,played=lines;lines=null;finish=null;close();done?.(played);
+  over();
  }
+ function over(){typewriter.stop();const done=finish,played=lines;lines=null;finish=null;close();done?.(played);}
  next.addEventListener('click',event=>step(event));
  // Touching anywhere on the box advances too (thumb-friendly on phones); the
  // button keeps its own click, so one tap never advances twice.
@@ -226,6 +227,8 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
    recordOpen('play',openStart);
    return new Promise(resolve=>{finish=resolve;});
   },
+  // The talk is over now, as if its last line had been dismissed (a scene seen before, scene-skip.js). False when none is on.
+  pass(){if(!lines)return false;over();return true;},
   // options: [{id,label,mark?}]. line: what the speaker says above the choices (typed like
   // any line; none leaves only the name). Resolves with the picked id (null when cancelled).
   // selected: the entry highlighted first (story: the one after what was just done, U22).
