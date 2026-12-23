@@ -33,7 +33,11 @@ export const TURN_CUT=Object.freeze({
   {press:9.9,split:10.36,land:10.66,out:[-.70,.20,.10]},
  ].map(l=>Object.freeze({...l,out:Object.freeze(l.out)}))),
  // The arms that open behind her in the prayer: index in the list above, where the wrist goes (side, up, forward).
- retable:Object.freeze([{i:4,at:[2.75,4.15,-1.35]},{i:5,at:[-2.05,4.10,-1.35]},{i:6,at:[1.75,5.05,-1.75]},{i:7,at:[-1.10,5.00,-1.80]}].map(l=>Object.freeze({...l,at:Object.freeze(l.at)}))),
+ // elbow: the side it stands out to (side, up, forward), so that every one folds as an arm does: upper arm, elbow, forearm, wrist.
+ retable:Object.freeze([
+  {i:4,at:[2.55,4.20,-1.15],elbow:[1,0,-.1]},{i:5,at:[-2.30,4.00,-1.10],elbow:[-1,.3,.3]},
+  {i:6,at:[1.55,4.75,-1.70],elbow:[1,.3,-.4]},{i:7,at:[-.95,4.80,-1.70],elbow:[-1,.5,-.2]},
+ ].map(l=>Object.freeze({...l,at:Object.freeze(l.at),elbow:Object.freeze(l.elbow)}))),
  // The long version: the clock itself, but the crawl and the rise are heavier than their beats (nine tenths of the speed).
  long:Object.freeze([[0,0],[6.2,6.2],[11.256,10.75],[14.867,14],[16.567,15.7]].map(Object.freeze)),
  // The short version: [seconds, beat] corners of its clock; between them the beats run evenly.
@@ -121,7 +125,7 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
  // change under a cut of the picture, or inside.
  const scale=b=>b<6.14?.36:b<7.62?.56:b<8.36?.58:b<9.24?.62:b<9.86?.66:mix(.70,1,ease(span(b,10.9,12.5)));
  const limbScale=b=>b<7.62?.80:b<8.36?.84:b<9.24?.88:b<9.86?.92:mix(.95,1,ease(span(b,10.9,12.5)));
- const torso=b=>b<6.14?.45:mix(.62,1,ease(span(b,10.7,11.7)));
+ const torso=b=>b<6.14?.45:b>=9.86&&b<10.86?.47:mix(.62,1,ease(span(b,10.7,11.7)));
  function limbs(b,t){
   const R=rig.limbs,S0=limbScale(b),grow=S0/rig.body.scale,open=ease(span(b,13.55,14.75))*(1-ease(span(b,cut.end+.25,cut.end+1.7)));
   for(let i=0;i<R.length;i++){
@@ -130,7 +134,7 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
    // Which way it goes out (the world), and how far its own skin is that way.
    const ox=c.out[0]*place.c+c.out[2]*place.s,oz=-c.out[0]*place.s+c.out[2]*place.c,oy=c.out[1];
    const skin=mass.shown?mass.reach(ox,oy,oz):0,hand=l.spec.hand*S0;
-   w.size=grow;w.own=0;w.bend=0;
+   w.size=grow;w.own=0;w.bend=w.px=w.py=w.pz=0;
    if(b<c.split){
     // Folded inside; then it presses: push, stick, push.
     const force=c.jerk?ease(inside*1.6-.6):.55*push(inside*2.1)*(inside<.47?1:.82)+.45*ease((inside-.5)*2),deep=mix(.10,Math.max(.12,skin-hand*.90),force);
@@ -150,7 +154,9 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
   if(open>0)for(let k=0;k<cut.retable.length;k++){
    const row=cut.retable[k],l=R[row.i];if(!l)continue;const w=l.want,o=ease(clamp(open*1.35-k*.11)),arc=Math.sin(Math.PI*o)*.9*Math.sign(row.at[0]);
    const s=row.at[0]+arc,f=row.at[2]-.25*Math.sin(Math.PI*o),x=wx(s,f),z=wz(s,f),y=place.y+row.at[1]+.04*Math.sin(t*1.1+k);
-   w.x=mix(l.home.x,x,o);w.y=mix(l.home.y,y,o);w.z=mix(l.home.z,z,o);w.own=0;w.reach=ease(o*1.5);w.bend=.35*o;w.claw=-.22*o;
+   w.x=mix(l.home.x,x,o);w.y=mix(l.home.y,y,o);w.z=mix(l.home.z,z,o);w.own=0;w.reach=ease(o*1.5);w.claw=-.22*o;
+   // The elbow's side: named (row.elbow), so that the arm folds as an arm does.
+   const e=row.elbow;w.px=e[0]*place.c+e[2]*place.s;w.py=e[1];w.pz=-e[0]*place.s+e[2]*place.c;w.bend=o;
   }
  }
  // ── her body ──
@@ -159,7 +165,7 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
   // Each limb that finds the floor heaves her up a little; she sags back.
   for(let i=0;i<4;i++){const u=b-L[i].land;if(u>0)lift+=.13*push(u/.5)*(1-.55*ease((u-.5)/.7));}
   const up=.30*ease(span(b,11.05,11.75))+.70*ease(span(b,11.95,13.35)),shudder=.012*Math.sin(t*23)*Math.exp(-Math.max(0,b-11.05)*2.2)*(b>11.05?1:0);
-  B.scale=scale(b);B.torso=torso(b);B.strands=b<9.2?.06:b<10.86?.14:mix(.13,1,ease(span(b,12.2,13.5)));B.y=mix(-1.20+lift*.6,0,up)+shudder;B.z=mix(.02,0,up);B.x=.05*Math.sin(t*1.3)*(1-up);
+  B.scale=scale(b);B.torso=torso(b);B.strands=b<10.86?.06:mix(.13,1,ease(span(b,12.2,13.5)));B.y=mix(-1.20+lift*.6,0,up)+shudder;B.z=mix(.02,0,up);B.x=.05*Math.sin(t*1.3)*(1-up);
   B.pitch=mix(.30,0,ease(span(b,11.6,13.0)));B.roll=(1-up)*(.07*Math.sin(b*2.6)+.05*Math.sin(b*5.3+1));B.turn=0;
   // The back straightens from below: spine, chest, neck; the head stays bowed until the prayer.
   const j=(from,to)=>{const u=span(b,from,to);return 1-(.86*push(u*.9)+.14*ease(u));};
@@ -269,4 +275,4 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
  }
 }
 // Moments that are heard: the hush, the silence before she rises, each stretch of the back, the choir, the halo.
-const MARKS=[['hush',.36],['shadow',1.8],['closed',5.6],['silence',10.78],['rise',11.15],['bone',11.95],['bone',12.3],['bone',12.78],['light',13.0],['prayer',14.02],['halo',14.1]];
+const MARKS=[['hush',.36],['shadow',1.8],['closed',5.6],['silence',10.78],['rise',11.15],['bone',11.95],['bone',12.3],['bone',12.78],['light',13.0],['moon',13.45],['prayer',14.02],['halo',14.1]];

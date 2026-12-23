@@ -41,5 +41,12 @@ export const V03_SOUNDS=Object.freeze({
  v04_emblem_shatter:Object.freeze({url:new URL('./audio/sfx/emblem-shatter.mp3',import.meta.url).href,volume:0.6,priority:3,cooldown:1}),
  v04_dark_bargain:Object.freeze({url:new URL('./audio/sfx/dark-bargain.mp3',import.meta.url).href,volume:0.4,priority:3,cooldown:1}),
  v04_heartbeat:Object.freeze({url:new URL('./audio/sfx/heartbeat.mp3',import.meta.url).href,volume:0.55,priority:3,cooldown:1}),
+ // Elena's turn (approved 2026-12-24, elena-turn-cut.js): the flesh, the skin that tears, a hand on the stone, her back, the choir. Made with ElevenLabs.
+ v04_turn_heave:Object.freeze({url:new URL('./audio/sfx/turn-heave.mp3',import.meta.url).href,volume:0.7,priority:3,cooldown:0.2}),
+ v04_turn_tear:Object.freeze({url:new URL('./audio/sfx/turn-tear.mp3',import.meta.url).href,volume:0.7,priority:3,cooldown:0.12}),
+ v04_turn_slap:Object.freeze({url:new URL('./audio/sfx/turn-slap.mp3',import.meta.url).href,volume:0.8,priority:3,cooldown:0.1}),
+ v04_turn_bone:Object.freeze({url:new URL('./audio/sfx/turn-bone.mp3',import.meta.url).href,volume:0.7,priority:3,cooldown:1}),
+ v04_turn_rise:Object.freeze({url:new URL('./audio/sfx/turn-rise.mp3',import.meta.url).href,volume:0.7,priority:3,cooldown:1}),
+ v04_turn_choir:Object.freeze({url:new URL('./audio/sfx/turn-choir.mp3',import.meta.url).href,volume:0.7,priority:3,cooldown:1}),
  v03_ride_ram_impact:Object.freeze({url:new URL('./audio/sfx/ride-ram-impact.mp3',import.meta.url).href,volume:.7,priority:3,cooldown:.15}),
 });

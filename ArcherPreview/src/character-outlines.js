@@ -173,7 +173,8 @@ export function outlineMaterial(scene,exterior=false) {
       : (group==='player'||(boss&&pixelOutline)?style.outlineWidth:mesh.metadata.outlinePixels??0);
     // hero: a share of her line (1), not a width of its own.
     effect?.setFloat('outlinePixels',(hero?1:exteriorInkPixels(mesh,cssPixels))*(1+AURA.line*auraStrength(mesh)));
-    if(hero)effect.setFloat3('heroLine',scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth,INK_FADE.hullMetres,INK_FADE.hullFloor*(scene.getEngine().getHardwareScalingLevel?.()||1));
+    // heroLineAdd: css pixels more than hers (Elena's turn, v03/elena-turn-ink.js).
+    if(hero)effect.setFloat3('heroLine',(scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth)+(mesh.metadata.heroLineAdd??0),INK_FADE.hullMetres,INK_FADE.hullFloor*(scene.getEngine().getHardwareScalingLevel?.()||1));
     const css=canvasCss(scene.getEngine());
     effect?.setFloat2('outlineViewport',css.width,css.height);
     effect?.setFloat('outlineOpacity', mesh.visibility);
@@ -197,7 +198,7 @@ export function outlineMaterial(scene,exterior=false) {
       effect.setFloat2('mourningDepthBias',opaque ? .035 : 0,-projection[14]);
     }
     if(painted){const projection=scene.getProjectionMatrix().m;effect.setFloat2('mourningDepthBias',projection[15]===0?PAINTED_INK_GAP:0,-projection[14]);}
-    effect?.setFloat('hitFlash', !caveWitch&&source&&(source.renderOverlay||source.metadata?.elenaInlineFlash) ? source.overlayAlpha : 0);
+    effect?.setFloat('hitFlash', !caveWitch&&source&&(source.renderOverlay||source.metadata?.elenaInlineFlash) ? Math.max(0,source.overlayAlpha) : 0); // below zero: her veins (elena-style.js), not a flash
   });
   cache.set(exterior, material);
   return material;

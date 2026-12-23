@@ -3035,6 +3035,7 @@ try {
       // The reverse: the roaming monsters leave (back to the title on the same page). A runtime still loading is stopped once it arrives.
       stopWorld:()=>{world.firstPerson?.exit();if(world.authoredMonsters)world.authoredMonsters.deactivate?.();else void world.authoredMonstersTask?.then(runtime=>runtime.deactivate?.(),()=>{});},
       setScore:(key,fade)=>audio?.setScore?.(key,fade),setQuiet:(on,fade)=>audio?.setQuiet?.(on,fade),holdCombatMusic:on=>audio?.holdCombat?.(on),
+      takeMusic:options=>audio?.takeMusic?.(options),enterMusic:(key,options)=>audio?.enterMusic?.(key,options),giveMusicBack:now=>audio?.giveMusicBack?.(now),
       prefetchScore:key=>audio?.prefetchScore?.(key),
       setSfxMuted:value=>audio?.setSfxMuted?.(value),
       setAudioMix:mix=>audio?.setMix?.(mix),

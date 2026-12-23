@@ -2,27 +2,29 @@
 // BossBattle and the real cut on a stepped clock: what must never be seen is measured, not looked at.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ArcRotateCamera,Vector3} from '@babylonjs/core';
+import {ArcRotateCamera,Quaternion,Vector3} from '@babylonjs/core';
 import {parseHTML} from 'linkedom';
 import {elenaFixture} from './helpers/elena-fixture.js';
 import {createElenaFight,ELENA_FIGHT} from '../src/v03/elena-fight.js';
 import {TURN_CUT,TURN_SHOTS,createTurnShow,turnBeat,turnSeconds} from '../src/v03/elena-turn-cut.js';
 import {createTurnMass,createTurnVeil,MASS_LOBES,skinReach} from '../src/v03/elena-turn-mass.js';
 import {createTurnRig,RIG_LIMBS} from '../src/v03/elena-turn-rig.js';
-import {ELENA_TURN_SOUNDS_ON,TURN_SFX,TURN_SOUNDS,ELENA_2P_SFX} from '../src/v03/elena-sfx.js';
+import {ELENA_2P_SFX} from '../src/v03/elena-sfx.js';
+import {V03_SOUNDS} from '../src/v03/sfx-extra.js';
+import {isRuntimeOutline} from '../src/character-outlines.js';
 import * as chapter1 from '../src/v03/data/chapter1.js';
 
 const step=chapter1.QUESTS.find(q=>q.id==='M08').steps[0];
 async function stage(t,{seen=false,reduced=false}={}){
  const f=await elenaFixture(t),{battle,player,world,scene}=f;player.position.set(29,6,-22);
  const camera=world.camera=new ArcRotateCamera('turn',1,1.2,6,new Vector3(29,7,-25),scene);scene.activeCamera=camera;
- const {document}=parseHTML('<html><body></body></html>'),sounds=[],marked=[];
+ const {document}=parseHTML('<html><body></body></html>'),sounds=[],marked=[],music=[];
  await battle.activateResident(player);await battle.preloadMourning();
- const api={battle,world,input:{setSuspended(){}},playSound:key=>sounds.push(key)};
+ const api={battle,world,input:{setSuspended(){}},playSound:key=>sounds.push(key),takeMusic:o=>music.push(['take',o.next]),enterMusic:(key,o)=>music.push(['enter',key,o,fight.parts().fx.show.beat]),giveMusicBack:now=>music.push(['give',now])};
  const fight=createElenaFight({api,doc:document,line:(id,i)=>id+i,say(){},ground:(x,z)=>world.terrain.heightAt(x,z),introduced:()=>true,turnSeen:()=>seen,onTurnSeen:()=>marked.push(1),reduced:()=>reduced,makeVivian:()=>({root:null,place(){},dispose(){},settled:Promise.resolve()})});
  fight.prepare('witch-cave');t.after(()=>fight.dispose());
  const tick=async(dt=1/30)=>{fight.update(dt,{mapId:'witch-cave',step,player});battle.update(dt,player);scene._animate(0);for(let i=0;i<40;i++)await Promise.resolve();};
- await tick();const saint=battle.encounters[0];return {...f,document,camera,fight,tick,saint,sounds,marked,parts:()=>fight.parts(),witch:()=>battle.mourningPool[0]};
+ await tick();const saint=battle.encounters[0];return {...f,document,camera,fight,tick,saint,sounds,marked,music,parts:()=>fight.parts(),witch:()=>battle.mourningPool[0]};
 }
 // The witch's skin in the world now: [x,y,z, joint] of every nth corner.
 function skinOf(witch,every=5){
@@ -112,8 +114,51 @@ test('made and let go four times: nothing stays',async t=>{
  }
 });
 
-test('the generated sounds are there and not connected',()=>{
- assert.equal(ELENA_TURN_SOUNDS_ON,false,'the user has not heard them yet');
- for(const slot in TURN_SFX){assert.ok(ELENA_2P_SFX[slot],slot);for(const layer of TURN_SFX[slot])assert.ok(TURN_SOUNDS[layer.key],layer.key);}
- assert.ok(ELENA_FIGHT.turn.lead<.5);
+test('an elbow is a hinge: no arm that bursts out or is raised in prayer bends in any other way',async t=>{
+ // 2026-12-24, user: a raised arm bent "like a pipe" (its bend went across the modelled elbow and the skin took it up all along the limb).
+ const s=await stage(t),rad=180/Math.PI;let idle=null;const seen=new Map();s.saint.brain.hp=0;
+ const turnOf=l=>l.upper.absoluteRotationQuaternion.conjugate().multiply(l.fore.absoluteRotationQuaternion);
+ for(let i=0;i<900;i++){
+  await s.tick();const {cut,fx}=s.parts();if(!cut.active)break;const w=s.witch();if(!w?.active||cut.held!==w)continue;const b=fx.show.beat,R=fx.rig;
+  if(!idle){
+   // Her idle as modelled: how each forearm lies in its upper arm, and the line the elbow turns about, seen from the upper arm.
+   const want=R.limbs.map(l=>({...l.want}));w.animator.sample(0);for(const l of R.limbs)l.palm.computeWorldMatrix(true);
+   idle=R.limbs.map(l=>{const a=l.upper.getAbsolutePosition(),e=l.fore.getAbsolutePosition(),h=l.palm.getAbsolutePosition(),n=Vector3.Cross(e.subtract(a),h.subtract(e)).normalize();return {turn:turnOf(l),hinge:n.applyRotationQuaternion(l.upper.absoluteRotationQuaternion.conjugate())};});
+   R.limbs.forEach((l,k)=>Object.assign(l.want,want[k]));continue;
+  }
+  if(b<TURN_CUT.crawl||b>TURN_CUT.end||i%4)continue;
+  R.limbs.forEach((l,k)=>{
+   if(b<TURN_CUT.limbs[k].split)return;const d=turnOf(l).multiply(idle[k].turn.conjugate()),v=new Vector3(d.x,d.y,d.z).scale(d.w<0?-1:1),along=Vector3.Dot(v,idle[k].hinge);
+   const across=2*Math.asin(Math.min(1,v.subtract(idle[k].hinge.scale(along)).length()))*rad;assert.ok(across<8,`${l.spec.name} at ${b.toFixed(2)}: ${across.toFixed(0)} degrees across the hinge`);
+   const u=l.elbow.subtract(l.shoulder).normalize(),f=l.wrist.subtract(l.elbow).normalize(),h=l.tip.subtract(l.wrist).normalize();
+   seen.set(k,{b,elbow:Math.acos(Math.min(1,Vector3.Dot(u,f)))*rad,wrist:Math.acos(Math.min(1,Vector3.Dot(f,h)))*rad});
+  });
+ }
+ assert.equal(seen.size,RIG_LIMBS.length);
+ for(const {i} of TURN_CUT.retable){const r=seen.get(i);assert.ok(r.b>15&&r.elbow>15&&r.elbow<115,`${RIG_LIMBS[i].name} shows an elbow: ${r.elbow.toFixed(0)}`);assert.ok(r.wrist<50,`${RIG_LIMBS[i].name} holds its hand on: ${r.wrist.toFixed(0)}`);}
+});
+
+test('the ink line: both bodies wear the hero\'s line from the first picture to the last, and get their own back',async t=>{
+ const s=await stage(t),hulls=foe=>foe.asset.meshes.filter(isRuntimeOutline),own=foe=>hulls(foe).map(m=>[m.material,{...m.metadata}]);
+ for(let i=0;i<20;i++)await s.tick();const saint=own(s.saint),witch=own(s.witch());assert.ok(saint.length&&witch.length);
+ const worn=foe=>hulls(foe).every(m=>m.material.name==='moonforest-character-outline-painted-hero-exterior'&&m.metadata.outlineTint===s.parts().fx.ink.tint);
+ s.saint.brain.hp=0;let dark=null,lit=null,n=0;
+ for(let i=0;i<900;i++){
+  await s.tick();const {cut,fx}=s.parts();if(!cut.active)break;if(!cut.staged)continue;const foe=cut.held;assert.ok(foe&&worn(foe),'worn at beat '+fx.show.beat.toFixed(2));n++;
+  if(fx.show.beat>8&&dark===null)dark=fx.ink.tint.b;if(fx.show.beat>15&&lit===null)lit=fx.ink.tint.b;
+ }
+ assert.ok(n>300);assert.ok(dark>lit*4,'lighter in the dark, so that it can be read there: '+dark+' '+lit);
+ const same=(a,b)=>a.length===b.length&&a.every(([m,d],i)=>m===b[i][0]&&JSON.stringify(d)===JSON.stringify(b[i][1]));
+ assert.ok(same(saint,own(s.saint)));assert.ok(same(witch,own(s.witch())));
+});
+
+test('her sounds are registered; the music of the fight comes in with the moonlight and is handed on',async t=>{
+ for(const slot in ELENA_2P_SFX)if(slot.startsWith('turn')&&slot!=='turnHeart')for(const layer of ELENA_2P_SFX[slot])assert.ok(V03_SOUNDS[layer.key]?.url,layer.key);
+ const s=await stage(t);s.saint.brain.hp=0;for(let i=0;i<900;i++){await s.tick();if(!s.parts().cut.active)break;}
+ assert.deepEqual(s.music.map(m=>m[0]),['take','enter','give']);const [take,enter,give]=s.music;
+ assert.equal(take[1],'elena_mourning');assert.equal(enter[1],'elena_mourning');assert.ok(enter[3]>13.3&&enter[3]<13.7,'with the light on her face: '+enter[3]);assert.equal(give[1],false,'it goes on into the fight');
+ // Skipped before that: it comes in with the fight, once. Left in the middle: the map has its music back.
+ const q=await stage(t);q.saint.brain.hp=0;for(let i=0;i<30;i++)await q.tick();q.document.querySelector('.v03-ending-skip').click();for(let i=0;i<30&&q.fight.cutActive;i++)await q.tick();
+ assert.deepEqual(q.music.map(m=>m[0]),['take','enter','give']);assert.equal(q.music[2][1],false);
+ const r=await stage(t);r.saint.brain.hp=0;for(let i=0;i<60;i++)await r.tick();r.fight.reset();assert.deepEqual(r.music.map(m=>m[0]),['take','give']);assert.equal(r.music[1][1],true);
 });

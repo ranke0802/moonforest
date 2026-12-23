@@ -4,8 +4,7 @@
 // - createTurnMass(scene): one closed lumpy skin. A sphere of directions; its vertex shader walks out from a core
 //   to the smooth union of up to MASS_LOBES balls (lumps, and the bulges of what pushes from inside), flattens on
 //   the floor and sags. Bruised, pale flesh in painted bands, violet magic in its veins, wet moonlight; where a limb
-//   comes through (holes) the skin is torn with a violet rim. A second draw of the same geometry is its ink line
-//   (left out on the light profile). Opaque and depth-tested: what is inside it is hidden by it, nothing is clipped.
+//   comes through (holes) the skin is torn with a violet rim. A second draw of the same geometry is its ink line. Opaque and depth-tested: what is inside it is hidden by it, nothing is clipped.
 // - createTurnVeil(scene): everything flat and airy in one mesh, one draw: the floor under her (the shadow with too
 //   many arms, shadow smoke, the pool of moonlight, the shock of a hand that lands), the shaft of moonlight, threads
 //   of violet magic. Premultiplied: it can darken and light at once.
@@ -19,6 +18,9 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {CreateIcoSphereVertexData} from '@babylonjs/core/Meshes/Builders/icoSphereBuilder.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
+import {INK_FADE} from '../character-ink-shaders.js';
+import {CHARACTER_STYLE_DEFAULTS} from '../character-style-settings.js';
+import {TURN_INK} from './elena-turn-ink.js';
 import {bindCaveFogMaterial,caveFogFallback,readyShaderEffect} from '../cave-fog-binding.js';
 
 export const MASS_LOBES=14,MASS_HOLES=9,VEIL_SHOCKS=3;
@@ -87,7 +89,7 @@ ${CAVE_FOG_GLSL}
 ${NOISE}
 void main(){
  #ifdef MASSINK
- vec3 col=mix(vec3(.055,.028,.085),vec3(.01,.006,.02),massLight.z);
+ vec3 col=mix(vec3(.075,.040,.130),vec3(.01,.006,.02),massLight.z);
  #else
  vec3 n=normalize(vNormal),e=normalize(cameraAt-vWorld),q=vSkin*2.4;float t=massState.x;
  // Fine bumps bend the light: pores and folds, never a texture.
@@ -157,6 +159,14 @@ export function skinReach(lobes,blend,x,y,z){
  return Math.max(.004,second+(best-second)*h+blend*h*(1-h));
 }
 
+// The hero's line (character-outlines.js HERO_LINE) in metres on the flesh: a set width and the thickness of her hull, never
+// less than the picture holds.
+function inkMetres(scene,core){
+ const camera=scene.activeCamera,eye=camera?.globalPosition;if(!eye)return .008;const engine=scene.getEngine(),css=engine.getHardwareScalingLevel?.()||1;
+ const perMetre=engine.getRenderHeight()*css*.5/Math.tan((camera.fov||.8)/2)/Math.max(.5,Math.hypot(eye.x-core[0],eye.y-core[1],eye.z-core[2]));
+ return Math.min(.04,Math.max(TURN_INK.add+CHARACTER_STYLE_DEFAULTS.player.outlineWidth+INK_FADE.hullMetres*perMetre,INK_FADE.hullFloor*css)/perMetre);
+}
+
 export function createTurnMass(scene,{light=false}={}){
  const lobes=new Float32Array(MASS_LOBES*4),holes=new Float32Array(MASS_HOLES*4);
  const core=new Float32Array([0,0,0,MASS_BLEND]),state=new Float32Array(4),glow=new Float32Array([1,1,0,0]);
@@ -169,8 +179,7 @@ export function createTurnMass(scene,{light=false}={}){
    effect.setFloatArray4('lobes',lobes);effect.setFloatArray4('holes',holes);
    effect.setFloat4('massCore',core[0],core[1],core[2],core[3]);effect.setFloat4('massState',state[0],state[1],state[2],state[3]);effect.setFloat4('massLight',glow[0],glow[1],glow[2],glow[3]);
    const eye=scene.activeCamera?.globalPosition;if(eye)effect.setFloat3('cameraAt',eye.x,eye.y,eye.z);
-   // The line keeps its width on the picture: metres grow with the distance.
-   if(ink)effect.setFloat('inkWidth',eye?Math.min(.03,.0021*Math.hypot(eye.x-core[0],eye.y-core[1],eye.z-core[2])):.008);
+   if(ink)effect.setFloat('inkWidth',inkMetres(scene,core));
    bindCaveFogMaterial(scene,material,effect);
   });
   return material;
@@ -181,7 +190,7 @@ export function createTurnMass(scene,{light=false}={}){
  // Seen from both sides: a skin that folds over itself never shows a hole.
  body.material.backFaceCulling=false;
  const meshes=[body],materials=[body.material];
- if(!light){
+ {
   const line=body.clone('v04-elena-turn-mass-ink');line.material=make('v04-elena-turn-mass-ink',true);
   // Only the far side of the grown copy: the line round it.
   line.material.backFaceCulling=true;line.material.cullBackFaces=false;meshes.push(line);materials.push(line.material);

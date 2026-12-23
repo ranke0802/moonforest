@@ -51,6 +51,7 @@ import {createCinemaFrame,createRift} from './elena-cinema.js';
 import {createTurnArms} from './elena-limbs.js';
 import {createTurnMass,createTurnVeil} from './elena-turn-mass.js';
 import {createTurnRig} from './elena-turn-rig.js';
+import {createTurnInk} from './elena-turn-ink.js';
 import {TURN_CUT,createTurnShow,turnBeat,turnSeconds} from './elena-turn-cut.js';
 import {setMourningNight} from '../mourning-night.js';
 import {createSaintFallPose} from './elena-fall-pose.js';
@@ -114,6 +115,9 @@ export const ELENA_FIGHT=Object.freeze({
  ending:Object.freeze({clip:5.2,hold:2.4,orbit:6.2,arc:1.1,near:.6,side:.55,close:.93,eye:.5,lookMax:.5,push:.12,
   bars:.78,margin:1.08,pad:.3,halo:.85,focusFloor:1.6,fov:.8,fovMax:1.08,after:1.8,gentle:Object.freeze({sweep:.3})}),
 });
+// The witch's own piece (bgm.js: Lament of the Fallen Saint, a loop of 24 s) under the end of her turn. It comes in as the
+// moonlight reaches her face; offset: where in the piece, so that its swell (its 8th second) meets the full prayer.
+export const TURN_MUSIC=Object.freeze({key:'elena_mourning',long:Object.freeze({fade:3.6,offset:6.3}),short:Object.freeze({fade:2,offset:7.1}),skip:Object.freeze({fade:.8,offset:8})});
 const clamp01=v=>v<0?0:v>1?1:v,ease=v=>{v=clamp01(v);return v*v*(3-2*v);};
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const shot=(along,side,y,angle,beta,r,fov)=>Object.freeze({along,side,y,angle,beta,r,fov});
@@ -148,7 +152,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  const cut={active:false,done:false,kind:null,time:0,revealAt:null,radius:null,limit:null,lower:null,beta:null,betaLimit:null,alpha:null,veil:null,veilOn:false,held:null,lineSaid:false,introShot:-1,
   focus:{x:0,y:0,z:0,snap:false},view:{x:0,y:0,z:0,snap:false},shake:0,applied:0,at:{x:0,y:0,z:0},
   camera:null,fov:null,target:{x:0,y:0,z:0},aimed:false,
-  pulsed:false,flashed:false,domainFired:false,titled:false,opened:false,skipped:false,short:false,asking:0,staged:false,asked:false,wiped:false,seconds:0,late:0,after:0,saint:null,introLine:-1,introWho:null,introDone:false};
+  pulsed:false,flashed:false,domainFired:false,titled:false,opened:false,scored:false,skipped:false,short:false,asking:0,staged:false,asked:false,wiped:false,seconds:0,late:0,after:0,saint:null,introLine:-1,introWho:null,introDone:false};
  // end: the opening turn about the falling witch (planEnding, updateEnding); halo holds her nodes only while the cut plays.
  const fall={revision:0,line:0,lineAt:0,shot:null,phase:null,done:false,at:{x:0,z:0},away:{x:0,z:1},summoned:null,talking:false,blocks:[],rift:{x:0,y:0,z:0},vivian:null,shroud:null,from:{x:0,z:0},to:{x:0,z:0},flashed:false,step2:false,
   staged:false,pose:null,posed:null,poseScene:null,reach:0,plea:0,altar:{x:0,z:-1},warmed:false,saint:{foe:null,x:0,y:0,z:0,sx:1,sy:1,sz:1},
@@ -198,11 +202,11 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    }
   }});
   const light=!!(api.world?.touchDevice||api.world?.lighting?.lowShadow),mass=createTurnMass(scene,{light}),veilMesh=createTurnVeil(scene);
-  fx={arms:createTurnArms(scene),rift:createRift(scene),domain,mass,veil:veilMesh,rig:createTurnRig(),show:null};
+  fx={arms:createTurnArms(scene),rift:createRift(scene),domain,mass,veil:veilMesh,rig:createTurnRig(),ink:createTurnInk(scene),show:null};
   fx.show=createTurnShow({mass:fx.mass,veil:fx.veil,rig:fx.rig,heightAt:ground});
   return fx;
  }
- function disposeEffects(){if(fxReady)dropped=true;fx?.domain?.dispose();fx?.vivian?.dispose();fx?.shroud?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx?.show?.reset();fx?.rig?.release();fx?.mass?.dispose();fx?.veil?.dispose();fx=null;fxScene=null;fxReady=null;}
+ function disposeEffects(){if(fxReady)dropped=true;fx?.domain?.dispose();fx?.vivian?.dispose();fx?.shroud?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx?.show?.reset();fx?.rig?.release();fx?.ink?.dispose();fx?.mass?.dispose();fx?.veil?.dispose();fx=null;fxScene=null;fxReady=null;}
  function setStage(next){if(next===2)savePhase(2);if(next!==stage){stage=next;onStage(stage);}}
  function hold(foe,pose){
   if(cut.held===foe)return;release();cut.held=foe;
@@ -245,7 +249,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  }
  function start(kind,x,y,z){
   const camera=api.world?.camera;
-  cut.active=true;cut.kind=kind;cut.time=0;cut.revealAt=null;cut.opened=false;cut.staged=cut.asked=cut.wiped=false;cut.seconds=cut.late=cut.after=0;cut.lineSaid=false;cut.pulsed=false;cut.flashed=false;cut.domainFired=false;cut.titled=false;cut.shake=0;
+  cut.active=true;cut.kind=kind;cut.time=0;cut.revealAt=null;cut.opened=cut.scored=false;cut.staged=cut.asked=cut.wiped=false;cut.seconds=cut.late=cut.after=0;cut.lineSaid=false;cut.pulsed=false;cut.flashed=false;cut.domainFired=false;cut.titled=false;cut.shake=0;
   if(kind==='turn'){savePhase(2);turn.t=0;cut.short=turnSeen()===true||reduced()===true;}
   cut.radius=camera?.radius??null;cut.limit=camera?.upperRadiusLimit??null;cut.lower=camera?.lowerRadiusLimit??null;cut.beta=camera?.beta??null;cut.betaLimit=camera?.upperBetaLimit??null;cut.alpha=camera?.alpha??null;
   cut.camera=camera??null;cut.fov=Number.isFinite(camera?.fov)?camera.fov:null;
@@ -268,7 +272,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  // complete: the cut played to its end (a reset or a stop is not: nothing is counted then, Astra 0026).
  function end(complete=false){
   if(!cut.active)return;
-  const kind=cut.kind;cut.active=false;cut.kind=null;release();
+  const kind=cut.kind,risen=kind==='turn'&&complete&&cut.held?.phase===2;cut.active=false;cut.kind=null;release();
   if(kind==='fall'){
    fall.revision++;fall.shot=null;fall.talking=false;
    if(doc?.documentElement)delete doc.documentElement.dataset.elenaEnding;
@@ -284,7 +288,9 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   }
   cut.radius=null;cut.limit=null;cut.lower=null;cut.beta=null;cut.betaLimit=null;cut.alpha=null;cut.shake=0;cut.applied=0;cut.camera=null;cut.fov=null;cut.aimed=false;fall.end.halo.length=0;
   cut.veil?.remove();cut.veil=null;cut.veilOn=false;anchor.foe=null;
-  if(kind==='turn'){if(cut.saint){cut.saint.transformDelay=undefined;veins(cut.saint,0);}cut.saint=null;if(complete)onTurnSeen();frameDom?.ending?.(null,null);frameDom?.shade(0);setMourningNight(0);fx?.show?.reset();fx?.rig?.release();}
+  // The piece goes on into the fight as it is; skipped before it came in: it comes in now.
+  if(risen){if(!cut.scored)api.enterMusic?.(TURN_MUSIC.key,TURN_MUSIC.skip);api.giveMusicBack?.(false);}else if(kind==='turn')api.giveMusicBack?.(true);
+  if(kind==='turn'){if(cut.saint){cut.saint.transformDelay=undefined;veins(cut.saint,0);}cut.saint=null;if(complete)onTurnSeen();frameDom?.ending?.(null,null);frameDom?.shade(0);setMourningNight(0);fx?.ink?.release();fx?.show?.reset();fx?.rig?.release();}
   unshrink();unpose();
   for(const block of fall.blocks)block.dispose();fall.blocks.length=0;fall.vivian=null;fall.shroud=null;
   fx?.arms.hide();fx?.rift.hide();if(kind==='fall')fx?.domain?.reset?.();frameDom?.bars(false);
@@ -350,19 +356,23 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(api.world?.navigation?.free?.(spot,F.stage.clear)===false)continue;
    hero.x=spot.x;hero.z=spot.z;hero.y=ground(spot.x,spot.z);if(player.rotation)player.rotation.y=Math.atan2(x-hero.x,z-hero.z);break;
   }
+  made?.ink.wear(first?.asset);
   made?.show.reset();made?.show.at(cut.at.x,cut.at.y,cut.at.z,0);
-  api.hush?.(turnSeconds(cut.short)+T.domainDelay-.2);
+  // Quiet but for her: the fight's music goes, the cave falls silent; the piece of the fight to come is made ready.
+  api.hush?.(turnSeconds(cut.short)+T.domainDelay-.2);api.takeMusic?.({fade:.9,next:TURN_MUSIC.key});
  }
  // What the beats tell: sounds, and the camera's start at a blow.
+ // (Heard where the camera is, not where the hero stands seven metres off.)
  function told(event){
   const gentle=reduced()===true,kind=event.kind;
-  if(kind==='land'){const hard=event.limb<3;if(!gentle)cut.shake=Math.max(cut.shake,hard?.055:.032);playElenaSfx(api.playSound,'turnSlap',{position:event,volumeScale:hard?1:.55});}
-  else if(kind==='split'){if(!gentle)cut.shake=Math.max(cut.shake,.03);if(event.limb<5||!(event.limb&1))playElenaSfx(api.playSound,'turnTear',{position:event,volumeScale:event.limb<3?1:.6});}
-  else if(kind==='heave'){if(!gentle)cut.shake=Math.max(cut.shake,.012+.005*event.limb);playElenaSfx(api.playSound,'turnHeave',{position:event,volumeScale:.45+.09*event.limb});}
-  else if(kind==='heart')playElenaSfx(api.playSound,'turnHeart',{position:event,volumeScale:event.limb<2?1:.7});
-  else if(kind==='bone')playElenaSfx(api.playSound,'turnBone',{position:event});
-  else if(kind==='rise')playElenaSfx(api.playSound,'turnRise',{position:event});
-  else if(kind==='prayer')playElenaSfx(api.playSound,'turnPrayer',{position:event});
+  if(kind==='moon'){const M=cut.short?TURN_MUSIC.short:TURN_MUSIC.long;cut.scored=true;api.enterMusic?.(TURN_MUSIC.key,M);}
+  if(kind==='land'){const hard=event.limb<3;if(!gentle)cut.shake=Math.max(cut.shake,hard?.055:.032);playElenaSfx(api.playSound,'turnSlap',{volumeScale:hard?1:.55});}
+  else if(kind==='split'){if(!gentle)cut.shake=Math.max(cut.shake,.03);if(event.limb<5||!(event.limb&1))playElenaSfx(api.playSound,'turnTear',{volumeScale:event.limb<3?1:.6});}
+  else if(kind==='heave'){if(!gentle)cut.shake=Math.max(cut.shake,.012+.005*event.limb);playElenaSfx(api.playSound,'turnHeave',{volumeScale:.45+.09*event.limb});}
+  else if(kind==='heart')playElenaSfx(api.playSound,'turnHeart',{volumeScale:event.limb<2?1:.7});
+  else if(kind==='bone')playElenaSfx(api.playSound,'turnBone');
+  else if(kind==='rise')playElenaSfx(api.playSound,'turnRise');
+  else if(kind==='prayer')playElenaSfx(api.playSound,'turnPrayer');
  }
  // The black the cut breathes through: over the staging, between the swallowing and the skin, before she rises.
  const dip=(b,a,z,open)=>b<a?0:b<z?(b-a)/(z-a):b<open?1-(b-z)/(open-z):0;
@@ -396,11 +406,13 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    show?.update(b,turn.t,dt,told);
    // In the dark until the moon climbs from the floor to her face, which it finds last.
    const at=cut.at,level=show?.night(b)??0;if(!witch)setMourningNight(0);else if(level>0)setMourningNight(.94,at.y-1.6+7*(1-level),at.y-.2+7*(1-level),show.dusk(b));else setMourningNight(show?.dusk(b)??0,-1e6,-1e6+1,1);
+   // Her line: just lighter than the dark, the hero's ink once the moon has her; at the end it thins to the fight's own.
+   if(made){if(witch&&!made.ink.has(witch.asset))made.ink.wear(witch.asset);made.ink.shade(level*(witch?1:.6),1-ease((b-C.end)/1.8));}
    frame().shade(cut.skipped?1:shadeOf(b));
    if(!cut.wiped&&b>=13.72&&!cut.short&&reduced()!==true){cut.wiped=true;frame().wipe?.();}
    if(witch&&b>=C.end){
     const after=cut.after;cut.after+=dt;const p=witch.actor.position;
-    if(!cut.domainFired&&after>=T.domainDelay){cut.domainFired=true;made?.domain?.expand?.(p);playElenaSfx(api.playSound,'domainOpen',{position:p});cut.shake=Math.max(cut.shake,.14);}
+    if(!cut.domainFired&&after>=T.domainDelay){cut.domainFired=true;made?.domain?.expand?.(p);playElenaSfx(api.playSound,'domainOpen',{position:p,volumeScale:.8});cut.shake=Math.max(cut.shake,.14);}
     if(!cut.opened){cut.opened=true;fall.end.floor=Number.isFinite(p?.y)?p.y:ground(p.x,p.z);haloOf(witch);}
     // Out from the prayer to all of her, without a cut: the domain opens behind her.
     wholeBody(dt,witch,Math.PI/2-(witch.actor.rotation?.y??0),T.frontBeta,false,T.near+T.back*ease(clamp01(after/T.crane)),after<1.6?ease(after/1.6):1);
@@ -412,7 +424,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   made?.domain?.update?.(dt,{player,boss:second??first});
   if(cut.late>=T.cap||cut.time>=T.cap*2+turnSeconds(cut.short)){end(true);setStage(2);}
  }
- function takeWitch(witch){if(witch?.brain?.hp>0&&cut.held!==witch){hold(witch,'rise');cut.revealAt=cut.time;}}
+ function takeWitch(witch){if(witch?.brain?.hp>0&&cut.held!==witch){hold(witch,'rise');fx?.ink.wear(witch.asset);cut.revealAt=cut.time;}}
  function findWitch(){const foes=api.battle?.encounters;if(foes)for(let i=0;i<foes.length;i++){const foe=foes[i];if(foe.kind==='elena'&&foe.phase===2&&foe.active&&foe.brain)return foe;}return null;}
  // A shot of the turn: the camera is put where it says, never into rock.
  function shootTurn(v){
@@ -863,7 +875,9 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    if(fightStep&&(dropped||(second&&second.engaged))&&!fxReady&&!fall.done)this.prepare(mapId);
    if(fightStep&&stage<2){
     if(!fall.warmed){fall.warmed=true;api.battle?.preloadMourning?.();}
-    effects()?.arms.feed(api.battle?.mourningModels);
+    const made=effects();made?.arms.feed(api.battle?.mourningModels);
+    // The turn's line on both of them, built while the fight goes on (once each): nothing is compiled in the cut.
+    if(made){if(first)made.ink.warm(first.asset);if(api.battle?.mourningWarmStatus==='prepared')made.ink.warm(api.battle.mourningPool?.[0]?.asset);}
    }
    if(first&&stage===1){
     const hp=first.brain.hp;

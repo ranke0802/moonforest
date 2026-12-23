@@ -26,15 +26,16 @@ export function createTurnRig(){
  const limbs=RIG_LIMBS.map(spec=>({spec,upper:null,fore:null,palm:null,volume:null,fingers:[],l1:1,l2:1,
   // What the cut asks for: at: how far the hand is on its way (0 the idle's own place .. see place()), x,y,z the wrist's
   // wanted place in the world, own: 1 = the idle's own hand, reach: 1 = the hand in line with the forearm, claw: how the fingers hook,
-  // size: the limb's own scale, bend: which way the elbow goes (0 its own .. 1 up and out).
-  want:{x:0,y:0,z:0,own:1,reach:0,claw:0,size:1,bend:0},
+  // size: the limb's own scale, bend: which way the elbow goes (0 its own .. 1 up and out);
+  // px,py,pz: a wanted side for the elbow (the world), when it is not all zero.
+  want:{x:0,y:0,z:0,own:1,reach:0,claw:0,size:1,bend:0,px:0,py:0,pz:0},
   // What came of it (world): the shoulder, the elbow, the wrist, the fingertips, and the idle's own wrist.
-  shoulder:new Vector3(),elbow:new Vector3(),wrist:new Vector3(),tip:new Vector3(),home:new Vector3(),homeElbow:new Vector3(),homeQ:new Quaternion(),upperQ:new Quaternion(),foreQ:new Quaternion()}));
+  shoulder:new Vector3(),idleShoulder:new Vector3(),elbow:new Vector3(),wrist:new Vector3(),tip:new Vector3(),home:new Vector3(),homeElbow:new Vector3(),homeQ:new Quaternion(),hinge:new Vector3(),pole:new Vector3(),reachDir:new Vector3(),line:new Vector3(0,1,0),upperQ:new Quaternion(),foreQ:new Quaternion()}));
  const back=BACK.map(()=>({node:null,q:new Quaternion(),parentQ:new Quaternion()})),hair=[],cloth=[],kept=[];
  const body={scale:1,torso:1,strands:1,x:0,y:0,z:0,pitch:0,roll:0,turn:0},bow={spine:0,chest:0,neck:0,head:0,side:0,hang:0},arms={open:0,node:[null,null]};
  let foe=null,animator=null,abdomen=null,halo=null,haloSize=1,head=null,clasp=null;
  // Work values.
- const m=new Matrix(),inv=new Matrix(),a=new Vector3(),b=new Vector3(),c=new Vector3(),d=new Vector3(),axisX=new Vector3(),axisY=new Vector3(),axisZ=new Vector3(),q=new Quaternion(),q2=new Quaternion(),q3=new Quaternion(),bodyQ=new Quaternion(),headAt=new Vector3(),at=new Vector3(),turnQ=new Quaternion(),up=new Vector3(0,1,0),down=new Vector3(0,-1,0),one=new Vector3(1,1,1);
+ const m=new Matrix(),inv=new Matrix(),a=new Vector3(),b=new Vector3(),c=new Vector3(),d=new Vector3(),axisX=new Vector3(),axisY=new Vector3(),axisZ=new Vector3(),q=new Quaternion(),q2=new Quaternion(),q3=new Quaternion(),bodyQ=new Quaternion(),headAt=new Vector3(),at=new Vector3(),turnQ=new Quaternion(),axisN=new Vector3(),h1=new Vector3(),d2=new Vector3(),fore=new Vector3(),keepQ=new Quaternion(),handQ=new Quaternion(),turn2=new Quaternion(),turn3=new Quaternion(),rest0=new Quaternion(),up=new Vector3(0,1,0),down=new Vector3(0,-1,0),one=new Vector3(1,1,1);
  function keep(node){if(node&&!kept.some(k=>k.node===node))kept.push({node,p:node.position.clone(),s:node.scaling.clone(),q:node.rotationQuaternion?.clone()??null});}
  function restore(){for(let i=0;i<kept.length;i++){const k=kept[i];k.node.position.copyFrom(k.p);k.node.scaling.copyFrom(k.s);if(k.q)k.node.rotationQuaternion.copyFrom(k.q);}}
  // from, to: unit vectors; the shortest turn between them.
@@ -42,6 +43,12 @@ export function createTurnRig(){
   const dot=from.x*to.x+from.y*to.y+from.z*to.z;
   if(dot<-.99995){Quaternion.RotationAxisToRef(Math.abs(from.y)<.9?Vector3.CrossToRef(from,up,d).normalize():Vector3.CrossToRef(from,axisX,d).normalize(),Math.PI,out);return out;}
   out.copyFromFloats(from.y*to.z-from.z*to.y,from.z*to.x-from.x*to.z,from.x*to.y-from.y*to.x,1+dot);out.normalize();return out;
+ }
+ // The turn that takes a bone's line u and its hinge n to a new line and hinge (unit vectors, n square to u).
+ function hinged(u,n,u2,n2,out){
+  swing(u,u2,out);h1.copyFrom(n).applyRotationQuaternionInPlace(out);
+  const sin=(h1.y*n2.z-h1.z*n2.y)*u2.x+(h1.z*n2.x-h1.x*n2.z)*u2.y+(h1.x*n2.y-h1.y*n2.x)*u2.z,cos=h1.x*n2.x+h1.y*n2.y+h1.z*n2.z;
+  Quaternion.RotationAxisToRef(u2,Math.atan2(sin,cos),turn2);turn2.multiplyToRef(out,turn3);out.copyFrom(turn3);return out;
  }
  // Writes a joint's own turn from its wanted turn in the world and its parent's.
  function local(node,parentQ,worldQ){parentQ.conjugateToRef(q3);q3.multiplyToRef(worldQ,node.rotationQuaternion);}
@@ -87,6 +94,12 @@ export function createTurnRig(){
     limb.fingers.length=0;for(let f=1;f<=5;f++)for(let k=1;k<=3;k++){const node=nodes[id+(foot?'_Toe':'_Finger')+f+'_'+k];if(node)limb.fingers.push({node,k});}
     keep(limb.upper);keep(limb.fore);keep(limb.palm);keep(limb.volume);for(const f of limb.fingers)keep(f.node);
    }
+   // Which way each hand really points (its palm bone does not always lie along the fingers): from the wrist to the fingers' ends.
+   for(const limb of limbs){
+    limb.line.setAll(0);if(!limb.palm){limb.line.y=1;continue;}limb.palm.getWorldMatrix().invertToRef(inv);let n=0;
+    for(const g of limb.fingers)if(g.k===3){Vector3.TransformCoordinatesToRef(g.node.getAbsolutePosition(),inv,a);if(a.lengthSquared()>1e-8){limb.line.addInPlace(a.normalize());n++;}}
+    if(n)limb.line.normalize();else limb.line.y=1;
+   }
    keep(abdomen);keep(halo);for(const j of back)keep(j.node);for(const list of [hair,cloth])for(const line of list)for(const n of line)keep(n);keep(arms.node[0]);keep(arms.node[1]);
    return true;
   },
@@ -100,9 +113,12 @@ export function createTurnRig(){
    // 1 · what the idle has: every hand's own place and turn, the back's turns.
    for(let i=0;i<limbs.length;i++){
     const l=limbs[i];if(!l.upper||!l.fore||!l.palm)continue;
-    l.home.copyFrom(l.palm.getAbsolutePosition());l.homeElbow.copyFrom(l.fore.getAbsolutePosition());l.shoulder.copyFrom(l.upper.getAbsolutePosition());
+    l.home.copyFrom(l.palm.getAbsolutePosition());l.homeElbow.copyFrom(l.fore.getAbsolutePosition());l.shoulder.copyFrom(l.upper.getAbsolutePosition());l.idleShoulder.copyFrom(l.shoulder);
     l.homeQ.copyFrom(l.palm.absoluteRotationQuaternion);l.upperQ.copyFrom(l.upper.absoluteRotationQuaternion);l.foreQ.copyFrom(l.fore.absoluteRotationQuaternion);
     l.l1=Vector3.Distance(l.shoulder,l.homeElbow);l.l2=Vector3.Distance(l.homeElbow,l.home);
+    // The hinge her elbow was modelled with: the line the two bones turn about, and the side the elbow stands out to.
+    a.copyFrom(l.homeElbow).subtractInPlace(l.shoulder);b.copyFrom(l.home).subtractInPlace(l.homeElbow);Vector3.CrossToRef(a,b,l.hinge);l.hinge.normalize();
+    l.reachDir.copyFrom(l.home).subtractInPlace(l.shoulder).normalize();Vector3.CrossToRef(l.reachDir,l.hinge,l.pole);l.pole.normalize();if(Vector3.Dot(l.pole,a)<0)l.pole.scaleInPlace(-1);
    }
    for(let i=0;i<back.length;i++){const j=back[i];if(!j.node)continue;j.q.copyFrom(j.node.absoluteRotationQuaternion);j.parentQ.copyFrom((i?back[i-1].node:abdomen).absoluteRotationQuaternion);}
    // 2 · the pelvis: carried, tipped, smaller.
@@ -142,23 +158,28 @@ export function createTurnRig(){
     const most=(l1+l2)*.985;let dx=a.x-l.shoulder.x,dy=a.y-l.shoulder.y,dz=a.z-l.shoulder.z;const far=Math.hypot(dx,dy,dz);
     if(far>most){const flat=Math.hypot(dx,dz),room=Math.sqrt(Math.max(0,most*most-dy*dy));if(Math.abs(dy)<most*.95&&flat>1e-4){const k=Math.min(1,room/flat);dx*=k;dz*=k;}else{const k=most/far;dx*=k;dy*=k;dz*=k;}a.copyFromFloats(l.shoulder.x+dx,l.shoulder.y+dy,l.shoulder.z+dz);}
     const dist=Math.max(1e-3,Math.hypot(dx,dy,dz)),near=Math.abs(l1-l2)*1.02,D=Math.max(dist,near+1e-3);
-    // The elbow: on the side the idle's own elbow is, or up and away from her.
+    // The elbow stands out to the side it does when the whole limb is swung over to its new line as it is (nothing twists);
+    // the cut may ask for another side: up and away from her, or one it names.
     b.copyFromFloats(dx/dist,dy/dist,dz/dist);
-    c.copyFrom(l.homeElbow).subtractInPlace(l.home);d.copyFromFloats(l.homeElbow.x-foe.actor.position.x,2.6,l.homeElbow.z-foe.actor.position.z);
+    swing(l.reachDir,b,q);c.copyFrom(l.pole).applyRotationQuaternionInPlace(q);
+    if(w.px||w.py||w.pz)d.copyFromFloats(w.px,w.py,w.pz);else d.copyFromFloats(l.homeElbow.x-foe.actor.position.x,2.6,l.homeElbow.z-foe.actor.position.z);
     c.normalize();d.normalize();Vector3.LerpToRef(c,d,w.bend,c);
     let k=c.x*b.x+c.y*b.y+c.z*b.z;c.x-=b.x*k;c.y-=b.y*k;c.z-=b.z*k;if(c.lengthSquared()<1e-5)c.copyFromFloats(-b.z,0,b.x);c.normalize();
     const along=clamp((l1*l1-l2*l2+D*D)/(2*D),-l1,l1),high=Math.sqrt(Math.max(0,l1*l1-along*along));
     l.elbow.copyFromFloats(l.shoulder.x+b.x*along+c.x*high,l.shoulder.y+b.y*along+c.y*high,l.shoulder.z+b.z*along+c.z*high);
-    // Upper bone: the idle's turn swung onto the new line (so the skin twists no more than it must).
-    d.copyFrom(up).applyRotationQuaternionInPlace(l.upperQ);a.copyFrom(l.elbow).subtractInPlace(l.shoulder).normalize();
-    swing(d,a,q);q.multiplyToRef(l.upperQ,q2);l.upperQ.copyFrom(q2);local(l.upper,bq,l.upperQ);
-    // Forearm.
+    // An elbow is a hinge: both bones keep the line it turns about square to the new bend, so the joint opens and closes in the
+    // plane it was modelled in and in no other (2026-12-24, user: an arm bent "like a pipe": the bend went across the
+    // modelled one, and the skin took it up all along the limb). What twist is left is the shoulder's.
     l.wrist.copyFromFloats(l.shoulder.x+dx,l.shoulder.y+dy,l.shoulder.z+dz);
-    d.copyFrom(up).applyRotationQuaternionInPlace(l.foreQ);a.copyFrom(l.wrist).subtractInPlace(l.elbow).normalize();
-    swing(d,a,q);q.multiplyToRef(l.foreQ,q2);l.foreQ.copyFrom(q2);local(l.fore,l.upperQ,l.foreQ);
+    keepQ.copyFrom(l.foreQ);a.copyFrom(l.elbow).subtractInPlace(l.shoulder);fore.copyFrom(l.wrist).subtractInPlace(l.elbow);Vector3.CrossToRef(a,fore,axisN);axisN.normalize();a.normalize();fore.normalize();
+    d2.copyFrom(l.homeElbow).subtractInPlace(l.idleShoulder).normalize();hinged(d2,l.hinge,a,axisN,q);q.multiplyToRef(l.upperQ,q2);l.upperQ.copyFrom(q2);local(l.upper,bq,l.upperQ);
+    d2.copyFrom(l.home).subtractInPlace(l.homeElbow).normalize();hinged(d2,l.hinge,fore,axisN,q);q.multiplyToRef(l.foreQ,q2);l.foreQ.copyFrom(q2);local(l.fore,l.upperQ,l.foreQ);
     if(l.volume)l.volume.rotationQuaternion.copyFrom(l.fore.rotationQuaternion);
-    // The hand: its own way of standing, or in line with the forearm.
-    if(w.reach>0){d.copyFrom(up).applyRotationQuaternionInPlace(l.homeQ);swing(d,a,q);q.multiplyToRef(l.homeQ,q2);Quaternion.SlerpToRef(l.homeQ,q2,clamp(w.reach),l.homeQ);}
+    // The hand: planted as the idle has it, or carried by the forearm (the wrist straightened by `reach`).
+    if(w.reach>0){
+     const k1=clamp(w.reach);keepQ.conjugateInPlace();l.foreQ.multiplyToRef(keepQ,q);q.multiplyToRef(l.homeQ,handQ);
+     d2.copyFrom(l.line).applyRotationQuaternionInPlace(handQ);swing(d2,fore,q);Quaternion.SlerpToRef(rest0,q,.75*k1,q);q.multiplyToRef(handQ,q2);keepQ.copyFrom(l.homeQ);Quaternion.SlerpToRef(keepQ,q2,k1,l.homeQ);
+    }
     local(l.palm,l.foreQ,l.homeQ);
     d.copyFrom(up).applyRotationQuaternionInPlace(l.homeQ);l.tip.copyFromFloats(l.wrist.x+d.x*l.spec.hand*s,l.wrist.y+d.y*l.spec.hand*s,l.wrist.z+d.z*l.spec.hand*s);
     if(w.claw)for(let f=0;f<l.fingers.length;f++){const g=l.fingers[f];Quaternion.RotationAxisToRef(axisUnit,w.claw*(g.k===1?.55:.9),q);g.node.rotationQuaternion.multiplyToRef(q,g.node.rotationQuaternion);}
@@ -170,7 +191,7 @@ export function createTurnRig(){
   // The whole pose back to the idle's own.
   rest(){
    body.scale=body.torso=body.strands=1;body.x=body.y=body.z=body.pitch=body.roll=body.turn=0;bow.spine=bow.chest=bow.neck=bow.head=bow.side=bow.hang=0;arms.open=0;haloSize=1;
-   for(let i=0;i<limbs.length;i++){const w=limbs[i].want;w.own=1;w.reach=w.claw=w.bend=0;w.size=1;}
+   for(let i=0;i<limbs.length;i++){const w=limbs[i].want;w.own=1;w.reach=w.claw=w.bend=w.px=w.py=w.pz=0;w.size=1;}
   },
   release(){
    if(foe){restore();if(!foe.actor?.isDisposed?.()&&animator&&!animator.disposed){animator.sample(0);}}

@@ -20,6 +20,8 @@ export class AudioBeds {
     }
     return added;
   }
+  // Where in its piece the next start of `key` comes in (seconds after its loop's beginning); once (GameAudio.enterMusic).
+  enterAt(key,offset){this.entry={key,offset:Math.max(0,Number.isFinite(offset)?offset:0)};}
   request(channel,key,fade=1.2){
     if(this.disposed)return;
     if(this.desired[channel]===key)return;
@@ -135,7 +137,9 @@ export class AudioBeds {
     }};
     source.onended=voice.cleanup;this.voices.add(voice);this.current[channel]=voice;
     // Touch LRU without retaining redundant promises/ArrayBuffers.
-    this.cache.delete(id);this.cache.set(id,buffer);if(looped)source.start(0,definition.intro===true?0:loop[0]);else source.start();
+    this.cache.delete(id);this.cache.set(id,buffer);
+    const entry=channel==='music'&&this.entry?.key===key?this.entry:null;if(entry){this.entry=null;const from=looped?loop[0]:0,to=looped?loop[1]:buffer.duration??0;source.start(0,to>from?from+entry.offset%(to-from):from);}
+    else if(looped)source.start(0,definition.intro===true?0:loop[0]);else source.start();
   }
   duck(now){
     const voice=this.current.music;if(!voice||voice.ending)return;
