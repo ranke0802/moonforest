@@ -24,13 +24,12 @@ export const TASSET=Object.freeze({
  thigh:Object.freeze([[.12,.090],[.25,.104],[.4,.117],[.52,.123],[.66,.121],[.8,.110]]),shin:Object.freeze([[.0,.09]]),boot:Object.freeze([]),sole:Object.freeze([]),
  taken:.06,least:.05,blow:.008,blowMost:.05,out:34,back:14,hemOut:34,hemBack:12,hemMost:1.75,level:.55,stiff:true,follow:1,
 });
-// What somebody in the saddle sits on (user 2026-12-22: cloth goes through nothing, a horse either; the rump had stood in her skirt): how far
-// below her hips the horse's back is, by the way behind them, and how much farther down by the way out to its flank. Metres, measured on the
-// ridden horse standing, walking and galloping: from the saddle (its cantle first) and from the bare back behind it.
-export const BACK=Object.freeze({
- saddle:Object.freeze([[0,.31],[.10,.22],[.15,.17],[.21,.19],[.30,.28],[.40,.26],[.50,.265],[.60,.295],[.70,.33],[.80,.36],[.90,.46],[1,.62],[1.15,.95]]),
- behind:Object.freeze([[0,.23],[.10,.23],[.20,.25],[.30,.285],[.40,.32],[.50,.39],[.60,.51],[.70,.66],[.85,.95]]),
- flank:Object.freeze([[0,0],[.12,.01],[.18,.025],[.24,.065],[.30,.15],[.34,.34],[.40,.75]]),air:.018,
+// How the strips lie on what somebody in the saddle sits on (user 2026-12-22: cloth goes through nothing, a horse either; the rump had stood in
+// her skirt): [upper, lower] angle of each, nothing for those that hang before her. In the saddle, and behind it on the bare back. Worked out
+// from the measured back of the horse in tests/v04-skirt-legs.test.js, which holds them to it: change them there.
+export const BED=Object.freeze({
+ saddle:Object.freeze([null,null,[.48,.22],[.94,1.29],[1.03,1.31],[.94,1.29],[.48,.22],null]),
+ behind:Object.freeze([null,null,[.46,.10],[.84,1.07],[.84,1.07],[.84,1.07],[.46,.10],null]),
 });
 const N=8,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 const hipsTurn=new Quaternion(),frame=new Quaternion(),inverse=new Quaternion(),parent=new Quaternion(),lean=new Quaternion(),mix=new Quaternion();
@@ -51,14 +50,6 @@ export function giveWay(at,out,down,r,long){
  return at>to-half&&at<to+half?to+half:at;
 }
 
-const read=(rows,x)=>{let i=0;while(i<rows.length-2&&x>rows[i+1][0])i++;const [x0,y0]=rows[i],[x1,y1]=rows[i+1];return y0+(y1-y0)*Math.max(0,(x-x0)/(x1-x0));};
-// The two angles at which a strip in the direction (dx,dz), hung `at` out from the middle, lies on that back and hangs down behind it: both halves pass over it.
-export function layOver(seat,dx,dz,at,long,rest,longer){
- const deep=r=>read(BACK[seat],Math.max(0,-dz*r))+read(BACK.flank,Math.abs(dx*r))-BACK.air;
- const half=(r0,d0,l,from)=>{let a=from;for(let o=.01;o<l;o+=.01){const d=deep(r0+o)-d0;if(o*o+d*d<l*l)a=Math.max(a,Math.atan2(o,d));}while(a<1.7&&d0+l*Math.cos(a)>deep(r0+l*Math.sin(a)))a+=.01;return a;};
- const a=half(at,0,long,rest);return [a,half(at+long*Math.sin(a),long*Math.cos(a),longer,-.2)];
-}
-
 export function createSkirtLegs(nodes,root,{spec=null}={}){
  const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node]));spec??=named.has(TASSET.name+'0A')?TASSET:SKIRT;const hips=named.get('Hips'),strips=[];
  for(let i=0;i<N;i++){const a=named.get(spec.name+i+'A'),b=named.get(spec.name+i+'B');if(!a||!b)return null;for(const n of [a,b])n.rotationQuaternion=n.rotationQuaternion??n.rotation.toQuaternion();strips.push({a,b,restA:a.rotationQuaternion.clone(),restB:b.rotationQuaternion.clone(),x:0,y:0});}
@@ -69,11 +60,8 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  const sat=[0,0],aim=[[0,1],[0,1]];   // stiff strips: how far each thigh is raised over level (somebody sits on the ground), and which way it points
  let live=false,vx=0,vz=0,ready=false;const seat=new Vector3(),facing=new Quaternion(),unfacing=new Quaternion();let scale=1;
  // astride(seat, weight): in the saddle ('saddle'), behind it ('behind') or on her feet (null); 0..1 while she gets on and off.
- let laid=null,ridden=0;const beds=new Map();
- function astride(seat,weight=1){
-  ridden=seat&&!spec.stiff?clamp(weight,0,1):0;if(!ridden)return;laid=beds.get(seat);
-  if(!laid)beds.set(seat,laid=DIR.map(([dx,dz],i)=>dz>.01?null:layOver(seat,dx,dz,spec.at[i],L1[i],A1[i],L2[i])));
- }
+ let laid=null,ridden=0;
+ function astride(seat,weight=1){ridden=seat&&!spec.stiff?clamp(weight,0,1):0;if(ridden)laid=BED[seat];}
  const over=(a,s,i,dx,dz,apart,top)=>giveWay(a,reach(s,dx,dz,apart)-s[3]-spec.at[i],top-s[1],s[3]*(.80+(dz>0?.20:-.14)*dz*dz),L1[i]+L2[i]);
  function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.x=s.y=0;}live=false;vx=vz=0;}
  function update(seconds){

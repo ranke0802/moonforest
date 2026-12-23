@@ -38,7 +38,7 @@ export function raidPlan(step,done){
 }
 
 export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},makeRival=null}){
- let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,disposed=false;
+ let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,absent=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,disposed=false;
  const guide=createPartyGuide({api,story,chat,lines:id=>content.DIALOGUES[id]??null,other:()=>party.ally??null});
  const place={quest:null,step:null},later=ms=>new Promise(resolve=>setTimeout(resolve,ms)),lines=id=>content.DIALOGUES[id]??null;
  const heroAt=()=>api.getPlayer?.()?.position??null,within=at=>{const p=heroAt();return !!p&&(!at||(p.x-at.x)**2+(p.z-at.z)**2<=(at.radius??4)**2);};
@@ -236,7 +236,10 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(raid&&s.type==='defeat'&&raid.done){if((lost+=dt)>3){lost=0;stopRaid();rest=.8;}return;}lost=0;
    if(raid||story.dialogueOpen||story.sceneActive||director?.active)return;
    if(!p||(p.x-s.at.x)**2+(p.z-s.at.z)**2>(s.at.radius??10)**2)return;
-   if((rest-=dt)<=0){rest=2;startRaid();}
+   // The two are there first: on a slow machine the goblins came and struck while her body was still on its way (seen 2026-12-23).
+   // Nobody waits for ever for a model that does not come.
+   if(party.coming&&(absent+=dt)<45)return;
+   if((rest-=dt)<=0){rest=2;absent=0;startRaid();}
   },
   // A night at the inn (story.js): everybody is rested, and the story's hour stays what it is.
   rested(){if(!row)return;party.revive?.();paintSky();},

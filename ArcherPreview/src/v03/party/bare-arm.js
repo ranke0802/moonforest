@@ -22,20 +22,22 @@ export function bareArm(given,row,arm=null){
  if(arm!==null&&out.joints&&out.weights)for(let i=0;i<more;i++)if(row.arm[i])for(let c=0;c<4;c++){out.joints[(count+i)*4+c]=c?0:arm;out.weights[(count+i)*4+c]=c?0:1;}
  return out;
 }
-export function createBareArm(asset,{read=data}={}){
+// before/after: whatever was made from the body's buffers (its lighter copies, cast-lighter.js) goes before they are exchanged and is
+// made anew: a copy is an index list over the old ones.
+export function createBareArm(asset,{read=data,before=()=>{},after=()=>{}}={}){
  let bare=false,wanted=false,kept=null,busy=false,disposed=false;
  function lay(mesh,set){for(const [name,kind,size] of KINDS)if(set[name])mesh.geometry.setVerticesData(kind,set[name],false,size);mesh.geometry.setIndices(set.indices,set.position.length/3);}
  async function change(){
   if(busy||disposed)return;busy=true;
   try{
    while(!disposed&&bare!==wanted){
-    if(!wanted){lay(kept.mesh,kept.given);kept=null;bare=false;continue;}
+    if(!wanted){before();lay(kept.mesh,kept.given);kept=null;bare=false;after(false);continue;}
     const row=await read();if(disposed||!wanted)continue;
     const mesh=(asset.meshes??[]).find(one=>!one.metadata?.moonforestOutline&&one.getTotalIndices?.()===row.triangles*3&&one.getTotalVertices()===row.vertices);
     if(!mesh?.geometry){console.warn('[MoonForest 0.4] the bare arm does not fit this model');wanted=bare;break;}
     const given={indices:Array.from(mesh.getIndices())};for(const [name,kind] of KINDS){const values=mesh.getVerticesData(kind,true);if(values)given[name]=Float32Array.from(values);}
     const arm=mesh.skeleton?.bones.findIndex(bone=>/LeftArm$/.test(bone.name))??-1;
-    lay(mesh,bareArm(given,row,arm>=0?arm:null));kept={mesh,given};bare=true;
+    before();lay(mesh,bareArm(given,row,arm>=0?arm:null));kept={mesh,given};bare=true;after(true);
    }
   }catch(error){if(!disposed)console.warn('[MoonForest 0.4] the bare arm',error);wanted=bare;}
   finally{busy=false;}

@@ -37,6 +37,7 @@ async function scene(t){
 const root=body=>body.record.encounter.actor,worst=(a,b,parts)=>Math.max(0,...checkPenetration(root(a),root(b)).parts.filter(row=>parts.test(row.part)).map(row=>row.depth));
 for(const [name,cue] of [
  ['on the arm he holds out (E22)',{set:'gate',cam:'hands',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'arm',at:[-.02,.72,170]}}],
+ ['at the ribbon on his upper arm (E22)',{set:'gate',cam:'ribbon',j:{pose:'sitOffer',look:'e'},e:{pose:'kneelTie',look:'arm',at:[0,.62,166]}}],
  ['on his breast where he fell (E30)',{set:'fallen',cam:'near',e:{pose:'kneelLow',look:'arm'}}],
 ])test('her hands lie '+name+', and she is nowhere in him',async t=>{
  const s=await scene(t),e=s.bodies.get('elena'),j=s.bodies.get('joachim');await Promise.all([s.director.open(cue),wait(0)]);assert.ok(s.director.active);s.frames(90);

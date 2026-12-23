@@ -35,6 +35,15 @@ test('a companion who failed to load is asked for again the next time, the other
   assert.equal(f.party.ready,true);f.hold.delete('joachim');f.party.set({members:['elena','joachim']});await tick();await tick();
   assert.equal(f.party.ready,true);assert.equal(f.made[0].disposed,false);assert.equal(f.party.ally.id,'joachim');}finally{console.warn=warn;f.party.dispose();}
 });
+// Seen in the game 2026-12-23 on a slow machine: Joachim, who only comes at the gate, took too long, and Elena was gone from her own arrival.
+test('while one who is still to come fails again and again, whoever stands there stays and is not made anew',async()=>{
+ const f=field(),warn=console.warn;console.warn=()=>{};const late=Promise.reject(new Error('too slow'));late.catch(()=>{});f.hold.set('joachim',late);const state={playing:true,blocked:false,ready:true};
+ try{f.party.set({members:['elena'],soon:['joachim']});await f.party.prepare();await tick();const her=f.made[0];assert.equal(her.ready,true);
+  for(let i=0;i<4;i++){f.party.update(6,state);await tick();await tick();assert.equal(f.party.ready,true);assert.equal(f.party.body('elena'),her);assert.equal(her.disposed,false);}
+  assert.equal(f.ids().filter(id=>id==='apprentice-elena').length,1);assert.ok(f.ids().filter(id=>id==='joachim').length>=3,'he is asked for each time');
+  f.hold.delete('joachim');f.party.update(6,state);await tick();await tick();f.party.set({members:['elena','joachim']});await tick();assert.equal(f.party.ready,true);assert.equal(f.party.ally.id,'joachim');
+ }finally{console.warn=warn;f.party.dispose();}
+});
 test('the first trip to the village already knows that Joachim joins there',async()=>{
  const {PARTY,QUESTS}=elenaJournal('ko'),quest=QUESTS.find(row=>row.id==='E21'),walk=quest.steps.at(-1),row=rowOnArrival(PARTY,QUESTS,quest,walk,'village');
  assert.equal(row.at,'E22/arrive');assert.deepEqual([...row.members,...joining(PARTY,row)],['elena','joachim']);
