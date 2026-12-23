@@ -4,7 +4,7 @@ import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {BOSS_HEAVY_ATTACKS} from '../boss-spec.js';
 import {playerHurtBonus} from '../player-dimensions.js';
 import {hitMarkMaterial} from './hit-marks.js';
-import {tellState} from './attack-tells.js';
+import {tellState,unseen} from './attack-tells.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 // Where and when a foe's blow lands, told by the ground itself (2026-12-07; painted anew 2026-12-23, user: "이상한 소리와 함께
@@ -184,6 +184,7 @@ function buildGeometry() {
 
 // Classify an active foe's attack into a reusable descriptor (writes into `out`, zero allocations).
 export function classifyFoeTelegraph(foe, out) {
+  if (unseen(foe)) return false;
   const b = foe?.brain;
   // A story-driven attack (story.js, the first fight's wolf drills): the story says where the zone is.
   // foe.storyTell = {shape,x,y,z,yaw,width,length,startOffset,radius,halfAngle,progress,danger,serial} or null.

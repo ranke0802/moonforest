@@ -12,6 +12,7 @@ import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {hitMarkMaterial} from './hit-marks.js';
 import {LINE_VECTOR} from './attack-lines.js';
+import {unseen} from './attack-tells.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 export const LINE_MARK=Object.freeze({slots:3,size:1.04,forward:.42,jaws:.30,side:.15,up:.12,appear:.14,after:.12});
@@ -97,7 +98,7 @@ export function createAttackLineMarks({scene,camera=()=>scene.activeCamera,met=(
    const eye=camera()?.globalPosition;
    if(encounters&&player)for(const foe of encounters){
     const line=foe?.attackLine,s=foe?.tellState;
-    if(!foe?.active||!s?.windup||!line?.line)continue;
+    if(!foe?.active||!s?.windup||!line?.line||unseen(foe))continue;
     let slot=slots.find(row=>row.foe===foe);
     if(!slot){slot=slots.find(row=>!row.foe);if(!slot)continue;slot.foe=foe;slot.serial=-1;}
     if(slot.serial!==line.serial){slot.serial=line.serial;slot.age=0;}
@@ -105,7 +106,7 @@ export function createAttackLineMarks({scene,camera=()=>scene.activeCamera,met=(
    }
    for(let i=0;i<N;i++){
     const slot=slots[i],foe=slot.foe;if(!foe)continue;
-    const line=foe.attackLine,s=foe.tellState,coming=foe.active&&foe.brain?.hp>0&&!(foe.brain.stagger>0)&&s?.windup&&line?.line;
+    const line=foe.attackLine,s=foe.tellState,coming=foe.active&&foe.brain?.hp>0&&!(foe.brain.stagger>0)&&s?.windup&&line?.line&&!unseen(foe);
     slot.age+=dt;if(!coming){slot.gone+=dt;if(slot.gone>=LINE_MARK.after||!foe.active){slot.foe=null;hide(i);continue;}}
     if(!line?.line||!eye||!player){hide(i);continue;}
     const jaws=foe.nodes?.head??null,p=foe.actor.position,body=foe.attackBodyHeight??1.5,v=LINE_VECTOR[line.line],dx=player.x-p.x,dz=player.z-p.z,d=Math.hypot(dx,dz)||1;
