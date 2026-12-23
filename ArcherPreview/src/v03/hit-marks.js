@@ -30,7 +30,7 @@ import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 // steel on steel. Colour only where it says something. No rings, no crosses, no stars.
 // Perfect parry: a hard thin line where the edges drag over each other and the foe's weapon thrown aside as a short
 // smear of ink, both along the way given to flash(). Its sparks fall in boss-skill-vfx.js.
-// Broken posture (rupture()): a jagged black fissure across the foe's body, light leaking through it, which stays on
+// Broken posture (rupture()): a thin black gash torn across the foe's guard, embers in its depth for a moment, which stays on
 // the foe and smoulders for as long as its own stagger lasts: that, and nothing else, says "strike now".
 //
 // Heavy longsword cuts (cut(), same day): in the two-handed stance the plain Judgment does not swing, so no
@@ -250,7 +250,8 @@ const flashVertex=`
      if(d.x<0.)n=-n;
      if(part<0.5&&!held){
        float u=position.x*0.5+0.5;
-       q=(d*(u*1.50+0.04)+n*(position.y*0.40+0.10))*size*(beaten?1.25:1.);flashLook=vec4(u,position.y,k,7.6);
+       // The sweep of the thrown weapon starts outside the face of the one who held it.
+       q=(d*(u*(beaten?1.50:1.24)+(beaten?0.04:0.52))+n*(position.y*(beaten?0.40:0.32)+(beaten?0.10:0.22)))*size*(beaten?1.25:1.);flashLook=vec4(u,position.y,k,7.6);
      }else if(part>0.5&&part<1.5){
        float u=position.x;
        q=(d*(u*1.70-0.60)*(held?0.72:1.)+n*position.y*(beaten?0.110:0.036))*size;flashLook=vec4(u*2.-1.,position.y,k,beaten?7.2:7.1);
@@ -330,8 +331,6 @@ const flashFragment=`
  ${CAVE_FOG_GLSL}
  ${VFX_GLSL_HUE_RAMP}
  float crackHash(float n){return fract(sin(n*12.9898+4.137)*4375.85453);}
- // Where the splinter of a cell has its middle. One of them always lies right on the chest (heart): that one is knocked out.
- vec2 splinterAt(vec2 c,vec2 heart){vec2 own=floor(heart);if(abs(c.x-own.x)+abs(c.y-own.y)<0.5)return heart-own;float n=dot(c,vec2(7.13,13.71));return vec2(0.12)+0.76*vec2(crackHash(n),crackHash(n+3.3));}
  void main(){
    if(caveFogHidesInk(flashPoint))discard;
    float k=flashLook.z,fade=1.-k*k*(0.4+0.6*k);
@@ -340,30 +339,28 @@ const flashFragment=`
    vec3 deepInk=isDanger?vec3(0.36,0.06,0.05):vec3(0.034,0.036,0.048);
 
    if(flashLook.w>=8.){
-     // The fissure: the chest breaks as plate or bone does, along the straight edges between splinters. Of those edges only
-     // the ones that run outward open, each as far as it likes; the splinter in the middle and one or two beside it are
-     // knocked out. Black; the light is in the holes and in the deepest cracks. All of it ends before the body does.
-     float age=flashLook.z,closing=flashTint.y,seed=floor(flashTint.x*37.),open=1.-pow(1.-min(1.,age*9.),3.);
-     vec2 card=flashLook.xy,p=card*vec2(flashTint.z,1.);
-     float rim=length(card*vec2(1.,0.92)),there=(1.-smoothstep(0.42*open,0.98*open+0.001,rim+0.30*(texture2D(uAtlas,p*0.6+seed*0.21).g-0.5)))*(1.-closing);
-     if(there<0.01)discard;
-     vec4 grain=texture2D(uAtlas,p*1.7+seed*0.37);
-     vec2 pieces=vec2(4.4,3.5)/(0.5+0.5*max(1.,flashTint.z)),heart=vec2(seed*3.7,seed*1.9)+0.31,g=p*pieces+heart+(grain.rg-0.5)*0.09,cell=floor(g),f=g-cell,near=vec2(0.),home=vec2(0.),other=vec2(0.),across=vec2(1.,0.);
-     float best=8.,lip=8.;
-     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=vec2(float(i),float(j)),r=c+splinterAt(cell+c,heart)-f;float d=dot(r,r);if(d<best){best=d;near=r;home=c;}}
-     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=vec2(float(i),float(j)),r=c+splinterAt(cell+c,heart)-f,v=r-near;if(dot(v,v)<0.0001)continue;float d=dot(0.5*(near+r),normalize(v));if(d<lip){lip=d;other=c;across=normalize(v);}}
-     float edge=crackHash(dot(cell+home+cell+other,vec2(5.31,9.17))),out0=abs(dot(vec2(-across.y,across.x),normalize(p+vec2(0.001))));
-     float half0=(0.034+0.105*edge)*(0.30+0.16*pieces.x)*there*step(0.74-0.25*there,out0*0.62+edge*0.55)*(0.30+0.70*there)*(1.-0.20*smoothstep(0.15,0.8,age));
-     float ink=1.-smoothstep(half0-0.022,half0+0.022,lip),depth=(half0-lip)/0.115;
-     vec2 middle=p+near/pieces;float mine=crackHash(dot(cell+home,vec2(3.17,8.31))),hole=step(length(middle),0.105+0.25*step(0.80,mine))*step(0.35,open)*(1.-closing);
-     float coal2At=texture2D(uAtlas,p*2.3+seed*0.19).g;ink=max(ink,hole);depth=max(depth,hole*smoothstep(0.08,0.38,lip+0.26*(grain.g-0.5)+0.16*(coal2At-0.5))*1.12);
-     // The light: hard and hot for a moment, then embers that creep about in the depth and never fill it.
-     vec4 coal=texture2D(uAtlas,p*0.55+vec2(seed*0.13,age*0.045)),coal2=texture2D(uAtlas,p*1.45-vec2(age*0.06,seed*0.21));
-     float burst=1.-smoothstep(0.04,0.34,age),live=smoothstep(0.36,0.62,coal.g*0.50+coal2.g*0.55+0.5*burst),deep=smoothstep(0.60-0.12*burst,0.80-0.12*burst,depth+0.22*(coal2.g-0.5));
-     vec3 light=mix(mix(vec3(0.24,0.010,0.010),vec3(0.84,0.11,0.035),live),vec3(1.,0.60,0.28),(0.75+0.25*burst)*smoothstep(0.70-0.26*burst,1.08-0.26*burst,coal2.a*0.75+0.45*coal.g+0.10*deep));
-     float glow=there*exp(-dot(p,p)*9.)*(0.34*burst+0.04),a=max(ink*0.97,glow*0.4);
-     if(a<0.012)discard;
-     gl_FragColor=vec4(mix(deepInk*0.6,light,deep)*ink*0.97+vec3(0.60,0.050,0.028)*glow*(1.-ink),a);
+     // The breach: its guard is torn open. One ragged gash across the chest and three short tears that leave it, thin and black.
+     // For a breath the edge of a coal glows in the depth, then it is only dark, and it is gone long before a long stagger is.
+     // (2026-12-23: until then plates of a cracked shell with a glowing hole, which on fur looked stuck on.)
+     float age=flashLook.z,closing=flashTint.y,seed=floor(flashTint.x*37.),open=1.-pow(1.-min(1.,age*11.),3.),gone=max(closing,smoothstep(0.80,1.25,age));
+     vec2 p=flashLook.xy*vec2(flashTint.z,1.);
+     vec4 grain=texture2D(uAtlas,p*0.55+seed*0.37),fine=texture2D(uAtlas,p*1.6-seed*0.21);
+     float lean=mix(0.62,1.02,crackHash(seed))*(crackHash(seed+2.)>0.5?1.:-1.),depth=0.,glow=0.;
+     vec2 d=vec2(sin(lean),cos(lean)),q=p+vec2(grain.g-0.5,grain.r-0.5)*0.20+(fine.gr-0.5)*0.07;
+     float along=dot(q,d),across=dot(q,vec2(d.y,-d.x))-0.10*along*along;
+     for(int i=0;i<4;i++){
+       float n=float(i),h=crackHash(seed+n*3.7),x,y,wide;
+       if(i==0){x=along/(0.74*open+0.001);y=across;wide=0.066;}
+       else{float at=-0.52+0.34*n+0.16*h,turn=(mod(n,2.)<0.5?1.:-1.)*(0.62+0.5*h),u=(along-at)*cos(turn)+across*sin(turn),len=(0.24+0.18*h)*open;y=across*cos(turn)-(along-at)*sin(turn);x=u<0.?9.:u*1.8/(len+0.001)-0.80;wide=0.036;}
+       float half0=wide*sqrt(max(0.,1.-x*x))*(0.62+0.75*fine.r)*(1.-0.72*gone);
+       if(abs(x)<1.&&half0>0.003)depth=max(depth,1.-abs(y)/half0);
+       if(i==0)glow=exp(-y*y*60.)*max(0.,1.-x*x);
+     }
+     float ink=smoothstep(0.02,0.26,depth),burst=1.-smoothstep(0.03,0.26,age),coal=(0.55*(1.-smoothstep(0.35,1.05,age))+0.45*burst)*smoothstep(0.34,0.60,grain.a*0.6+fine.g*0.5+0.3*burst);
+     float lit=smoothstep(0.52,0.95,depth+0.22*(fine.g-0.5))*coal,a=ink*(1.-gone)*0.94,halo=glow*0.20*burst;
+     if(max(a,halo)<0.012)discard;
+     vec3 light=mix(vec3(0.62,0.070,0.026),vec3(1.,0.66,0.34),burst*smoothstep(0.62,1.,depth));
+     gl_FragColor=vec4(mix(deepInk*0.55,light,lit)*a+vec3(0.60,0.060,0.028)*halo*(1.-a),max(a,halo*0.4));
      return;
    }
    if(flashLook.w>=7.){
