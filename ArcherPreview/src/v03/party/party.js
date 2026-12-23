@@ -29,6 +29,7 @@ import {allyBolt,allyCut,allySwing,lightBolt,lightLance} from '../strike-power.j
 import {POSES,createActorPose,layBody} from './party-poses.js';
 import {createPartyMount} from './party-mount.js';
 import {WHISTLE,createClimber} from './party-climb.js';
+import {prepareSwordPrograms} from '../sword-programs.js';
 
 export const PARTY=Object.freeze({
  // dark: the body she has once Vivian has taken her in (chapter 2 from E32).
@@ -69,7 +70,7 @@ const SWAP_WAIT=.7,SHADE=.56,KEEP=/oathblade|longsword|scabbard|sword/i;
 export const SIGHT=Object.freeze({near:9,foe:11,straight:.55,run:1.0,back:1.75,ahead:1.3,aheadMore:1.5,glance:1.1,glanceMore:.8,eyes:.05,foeUp:.62});
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),ease=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
 
-export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{},played=null}){
+export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,programs:makePrograms=prepareSwordPrograms,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{},played=null}){
  const world=()=>api.world,battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,controller=()=>api.getController?.()??null;
  let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,turn=0,built=0,visit=0,again=0,fails=0,disposed=false,shownHero=true,fresh=null;
  let magic=null,hud=null,strokes=null,sword=null,ally=null,allyId=null,swapWait=0,collectIn=0,playing=false,striking=false;
@@ -129,6 +130,11 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    Promise.resolve(makeFencer({scene:sceneNow,home:world()?.warriorScabbard?.swordHomeInfo??null,base:new URL(BASE+'assets/',doc.defaultView?.location?.href??'http://localhost/'),isCurrent:current,trails:()=>api.swordTrails?.()!==false}))
     .then(made=>{if(!current()){made?.dispose();return;}fencer=made;duelist=made?createDuelist():null;}).catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] fencer unavailable',error);})]:[]));
  }
+ // His sword's programs, whoever is played and whatever the shadows do later (sword-programs.js). A failure leaves them to the first drawing.
+ async function warmSword(current){
+  const worn=world()?.warriorScabbard;await worn?.ready;if(!current())return;const roots=[hero()?.getDescendants?.(false).find(node=>node.name==='Golden_Oathblade'),worn?.scabbardAnchor,worn?.beltHarnessMesh].filter(Boolean);
+  try{await makePrograms(new Set(roots.flatMap(node=>[node,...node.getDescendants(false)])),{current});}catch(error){if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] sword programs',error);}
+ }
  // Both bodies stand ready (models, programs, light); joined by the arrival cover.
  function prepare(){
   if(!wants())return Promise.resolve(false);
@@ -144,7 +150,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // A build given up for a newer visit leaves that one alone: both belong to the same actor (light, then dark).
  function grow(){
   const mine=visit,now=++turn,current=()=>visit===mine&&!disposed;
-  return job=Promise.all([job,build(scene,current)]).then(()=>{if(!current())return false;if(now===turn){built=now;fails=0;settle();}return true;})
+  return job=Promise.all([job,build(scene,current)]).then(async()=>{if(!current())return false;if(now===turn){built=now;fails=0;settle();if(members.includes('joachim'))await warmSword(current);}return true;})
    .catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] party unavailable',error);if(current()&&now===turn){job=null;built=now;fails++;}return false;});
  }
  const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);if(!on()||disposed)return;behold(dt);for(const body of bodies.values())body.live?.(dt);};

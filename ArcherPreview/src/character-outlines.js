@@ -6,6 +6,8 @@ import { CAVE_FOG_GLSL } from './cave-fog-cover.js';
 import { bindCaveFogMaterial,readyShaderEffect } from './cave-fog-binding.js';
 import {AURA,auraInk,auraPhase,auraStrength} from './character-aura.js';
 import {characterStyleFor,exteriorInkPixels,registerCharacterInk} from './character-style.js';
+import {CHARACTER_STYLE_DEFAULTS} from './character-style-settings.js';
+import {INK_FADE} from './character-ink-shaders.js';
 import {configureCharacterExteriorStencil} from './character-ink-stencil.js';
 import {orderCharacterInkAfterSurfaces,trimEmptyBoneSlots,trimEmptyBoneSlotsAsync} from './character-render-cost.js';
 import {prepareMourningCameraCulling,prepareMourningCameraCullingAsync} from './mourning-camera-culling.js';
@@ -29,6 +31,10 @@ uniform mat4 viewProjection;
 uniform float outlineWidth;
 uniform float outlinePixels;
 uniform vec2 outlineViewport;
+#ifdef HERO_LINE
+uniform vec3 heroLine;
+varying float vHeroThin;
+#endif
 #ifdef MOURNING_HULL
 uniform vec2 mourningDepthBias;
 #endif
@@ -47,11 +53,20 @@ void main(void) {
   caveInkPosition = worldPosition.xyz;
   vec3 worldNormal = normalize(mat3(finalWorld) * normalUpdated);
   worldPosition.xyz += worldNormal * outlineWidth;
-  if (outlinePixels != 0.0) {
+  float linePixels = outlinePixels;
+  #ifdef HERO_LINE
+  // The hero's own line (character-style.js AuthoredCharacterInk): the width set for her and the thickness of her hull at this distance;
+  // where that is less than the picture can hold, it is held and its ink is thinned by what was added.
+  float heroPerMetre = length(vec3(viewProjection[0][1],viewProjection[1][1],viewProjection[2][1]))*outlineViewport.y*0.5/max((viewProjection*worldPosition).w,0.001);
+  float heroWidth = max(0.0,heroLine.x+heroLine.y*heroPerMetre);
+  linePixels = max(heroWidth,heroLine.z)*outlinePixels;
+  vHeroThin = heroLine.z > heroWidth ? heroWidth/heroLine.z : 1.0;
+  #endif
+  if (linePixels != 0.0) {
     gl_Position = viewProjection * worldPosition;
     vec4 displaced = viewProjection * (worldPosition + vec4(worldNormal,0.0));
     vec2 delta = (displaced.xy / displaced.w - gl_Position.xy / gl_Position.w) * outlineViewport;
-    if (dot(delta,delta) > .000001) gl_Position.xy += normalize(delta) * outlinePixels * 2.0 / outlineViewport * gl_Position.w;
+    if (dot(delta,delta) > .000001) gl_Position.xy += normalize(delta) * linePixels * 2.0 / outlineViewport * gl_Position.w;
   } else {
     gl_Position = viewProjection * worldPosition;
   }
@@ -70,11 +85,18 @@ uniform float outlineOpacity;
 uniform float firstPersonNear;
 uniform float hitFlash;
 varying vec3 caveInkPosition;
+#ifdef HERO_LINE
+varying float vHeroThin;
+#endif
 ${CAVE_FOG_GLSL}
 void main(void) {
   ${firstPersonCut}
   if (caveFogHidesInk(caveInkPosition)) discard;
-  gl_FragColor = vec4(mix(outlineColor, vec3(1.0), hitFlash), outlineOpacity);
+  float inkOpacity = outlineOpacity;
+  #ifdef HERO_LINE
+  inkOpacity *= vHeroThin;
+  #endif
+  gl_FragColor = vec4(mix(outlineColor, vec3(1.0), hitFlash), inkOpacity);
 }`;
 const materials = new WeakMap(),auraLine=new Color3();
 // Stencil bits 1, 2 and 4 belong to Mourning, fading enemies and scenery.
@@ -101,12 +123,15 @@ export const PAINTED_INK_GAP=.012;
 export function outlineMaterial(scene,exterior=false) {
   let cache=materials.get(scene);if(!cache){cache=new Map();materials.set(scene,cache);}
   if(cache.has(exterior))return cache.get(exterior);
+  // 'hero', 'painted-hero' (applyNpcLook): the people around her, in her line. Blended, for that thinned ink.
+  const hero=exterior==='hero'||exterior==='painted-hero',painted=exterior==='painted'||exterior==='painted-hero';
   const suffix = exterior===true ? '-mourning-exterior' : exterior ? `-${exterior}-exterior` : '';
   const material = new ShaderMaterial('moonforest-character-outline'+suffix, scene,
     { vertexSource, fragmentSource }, {
       attributes: ['position', 'normal'],
-      defines: exterior===true||exterior==='painted'?['#define NORMAL','#define MOURNING_HULL']:['#define NORMAL'],
-      uniforms: ['world', 'viewProjection', 'outlineWidth', 'outlinePixels', 'outlineViewport', 'outlineColor', 'outlineOpacity', 'firstPersonNear', 'hitFlash', 'caveFogRect', 'caveFogActive','caveFogOrigin',...(exterior===true||exterior==='painted'?['mourningDepthBias']:[])],
+      ...(hero?{needAlphaBlending:true}:{}),
+      defines: ['#define NORMAL',...(exterior===true||painted?['#define MOURNING_HULL']:[]),...(hero?['#define HERO_LINE']:[])],
+      uniforms: ['world', 'viewProjection', 'outlineWidth', 'outlinePixels', 'outlineViewport', 'outlineColor', 'outlineOpacity', 'firstPersonNear', 'hitFlash', 'caveFogRect', 'caveFogActive','caveFogOrigin',...(hero?['heroLine']:[]),...(exterior===true||painted?['mourningDepthBias']:[])],
       samplers: ['caveFogMap'],
     });
   material.backFaceCulling = true;
@@ -117,11 +142,11 @@ export function outlineMaterial(scene,exterior=false) {
   // body along every edge and showed as black dots and slashes over faces and hair.
   // A painted model has its folds and strands drawn on it. Its hull only draws
   // where the next surface lies clearly behind, or every small fold gets a second line.
-  if(!exterior||exterior==='painted'){material.zOffset=2;material.zOffsetUnits=4;}
+  if(!exterior||painted||hero){material.zOffset=2;material.zOffsetUnits=4;}
   const srgb=x=>x<=.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-.055;
   const inkColor=exterior===true?new Color3(...[.028,.022,.030].map(srgb)):new Color3(.035,.025,.035);
   material.setColor3('outlineColor', inkColor);
-  if(exterior&&exterior!=='painted')configureCharacterExteriorStencil(null,material,exterior==='pet'?PET_STENCIL_BIT:exterior==='enemy'?2:1);
+  if(exterior&&!painted&&!hero)configureCharacterExteriorStencil(null,material,exterior==='pet'?PET_STENCIL_BIT:exterior==='enemy'?2:1);
   material.setFloat('outlineWidth', .004);
   material.setFloat('outlineOpacity', 1);
   material.setFloat('hitFlash', 0);
@@ -145,7 +170,9 @@ export function outlineMaterial(scene,exterior=false) {
     const cssPixels=weapon
       ? Math.max(0, (mesh.metadata.outlinePixels ?? 0.04) + style.outlineWidth)
       : (group==='player'||(boss&&pixelOutline)?style.outlineWidth:mesh.metadata.outlinePixels??0);
-    effect?.setFloat('outlinePixels',exteriorInkPixels(mesh,cssPixels)*(1+AURA.line*auraStrength(mesh)));
+    // hero: a share of her line (1), not a width of its own.
+    effect?.setFloat('outlinePixels',(hero?1:exteriorInkPixels(mesh,cssPixels))*(1+AURA.line*auraStrength(mesh)));
+    if(hero)effect.setFloat3('heroLine',scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth,INK_FADE.hullMetres,INK_FADE.hullFloor*(scene.getEngine().getHardwareScalingLevel?.()||1));
     const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
     effect?.setFloat2('outlineViewport',canvas?.clientWidth||engine.getRenderWidth(),canvas?.clientHeight||engine.getRenderHeight());
     effect?.setFloat('outlineOpacity', mesh.visibility);
@@ -168,7 +195,7 @@ export function outlineMaterial(scene,exterior=false) {
       material.stencil.func=material.stencil.backFunc=opaque?Constants.ALWAYS:Constants.NOTEQUAL;
       effect.setFloat2('mourningDepthBias',opaque ? .035 : 0,-projection[14]);
     }
-    if(exterior==='painted'){const projection=scene.getProjectionMatrix().m;effect.setFloat2('mourningDepthBias',projection[15]===0?PAINTED_INK_GAP:0,-projection[14]);}
+    if(painted){const projection=scene.getProjectionMatrix().m;effect.setFloat2('mourningDepthBias',projection[15]===0?PAINTED_INK_GAP:0,-projection[14]);}
     effect?.setFloat('hitFlash', !caveWitch&&source&&(source.renderOverlay||source.metadata?.elenaInlineFlash) ? source.overlayAlpha : 0);
   });
   cache.set(exterior, material);

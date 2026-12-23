@@ -16,9 +16,11 @@ import { applyCharacterSurfaceStyle } from '../character-style.js';
 import { attachCharacterOutlines } from '../character-outlines.js';
 import { applyPlayerDetail } from '../player-detail.js';
 import { compactRetainedTextureBuffer, releaseRetainedUrlTextureBuffer } from '../texture-memory.js';
+import { initializeVillageKtx2 } from '../village-ktx2.js';
 import { createScabbardStance, DEFAULT_SCABBARD_CONFIG, STANCE_TIMING } from './scabbard-stance.js';
 
-const SCABBARD_GLB_URL = new URL('./models/props/warrior-scabbard.glb', import.meta.url);
+// -v2 (2026-12-24): the same model with its picture compressed (scripts/cast-rig/pack-sheath.mjs), 5.3 MB of graphics memory for 21.3.
+const SCABBARD_GLB_URL = new URL('./models/props/warrior-scabbard-v2.glb', import.meta.url);
 const NON_SCABBARD_TROPHIES = new Set(['trophy:goblin-archer-bow', 'trophy:goblin-shaman-staff', 'trophy:hobgoblin-club']);
 
 // 0.3 sword length standard: all swords are 1.15x longer in combat EXCEPT Alpha Fangblade (already 1.5x) & non-sword trophies.
@@ -85,7 +87,7 @@ export function createWarriorScabbard({
   // Load the 730-triangle stationary scabbard GLB asynchronously (safe no-op on NullEngine/test mocks).
   const hasRealWebGL = !!(scene && !scene.isDisposed && scene.getEngine?.()?._gl);
   const ready = (loadModel || hasRealWebGL)
-    ? Promise.resolve().then(() => loadGlb(SCABBARD_GLB_URL, scene)).then(container => {
+    ? (loadModel ? Promise.resolve() : initializeVillageKtx2().catch(() => {})).then(() => loadGlb(SCABBARD_GLB_URL, scene)).then(container => {
       if (disposed || !container || scene?.isDisposed) {
         container?.dispose?.();
         return false;
@@ -110,7 +112,8 @@ export function createWarriorScabbard({
         if (mesh.material) {
           // Match warrior-v3's painted anime unlit body/belt material (Warrior_Body_Mesh uses unlit=true + albedoTexture)
           // so the scabbard and leather belt straps blend seamlessly with her brown waist belt under every lighting/weather state.
-          if ('unlit' in mesh.material) mesh.material.unlit = true;
+          // Unlit, it needs no light either: with them the programs (each light, with and without shadows) were all built, in play.
+          if ('unlit' in mesh.material) { mesh.material.unlit = true; mesh.material.disableLighting = true; }
           if ('backFaceCulling' in mesh.material) mesh.material.backFaceCulling = false;
           if (!scabbardMaterial) scabbardMaterial = mesh.material;
         }

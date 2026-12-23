@@ -87,12 +87,16 @@ function createGaze(asset){
  const neck=find('mixamorig:Neck'),head=find('mixamorig:Head'),front=find('headfront');
  if(!neck||!head||!front)return null;
  const origin=new Vector3(),forward=new Vector3(),right=new Vector3(),delta=new Quaternion(),desired=new Quaternion(),parent=new Quaternion();
- const direction=()=>{head.computeWorldMatrix(true);front.computeWorldMatrix(true);origin.copyFrom(head.getAbsolutePosition());forward.copyFrom(front.getAbsolutePosition()).subtractInPlace(origin);return forward.lengthSquared()>1e-10;};
+ // The sampler has just built every matrix of the body, parents first; what is turned after it is marked. So a plain
+ // computeWorldMatrix() is right here and builds only what hangs from the neck (pose-matrices.js createJointLine): forced, each call
+ // built the whole way up to the root again, a fifth of what the villagers cost a frame (2026-12-24).
+ const below=neck.getDescendants(false);
+ const direction=()=>{head.computeWorldMatrix();front.computeWorldMatrix();origin.copyFrom(head.getAbsolutePosition());forward.copyFrom(front.getAbsolutePosition()).subtractInPlace(origin);return forward.lengthSquared()>1e-10;};
  const rotate=(node,axis,radians)=>{
   if(Math.abs(radians)<1e-6||!node.rotationQuaternion||!node.parent)return;
-  node.computeWorldMatrix(true);Quaternion.RotationAxisToRef(axis,radians,delta);delta.multiplyToRef(node.absoluteRotationQuaternion,desired);
-  node.parent.computeWorldMatrix(true);parent.copyFrom(node.parent.absoluteRotationQuaternion).conjugateInPlace();parent.multiplyToRef(desired,node.rotationQuaternion);node.rotationQuaternion.normalize();
-  node.markAsDirty();for(const child of node.getDescendants(false))child.computeWorldMatrix?.(true);
+  node.computeWorldMatrix();Quaternion.RotationAxisToRef(axis,radians,delta);delta.multiplyToRef(node.absoluteRotationQuaternion,desired);
+  node.parent.computeWorldMatrix();parent.copyFrom(node.parent.absoluteRotationQuaternion).conjugateInPlace();parent.multiplyToRef(desired,node.rotationQuaternion);node.rotationQuaternion.normalize();
+  node.markAsDirty();
  };
  const aim=(node,target,weight,yawLimit,pitchLimit)=>{
   if(!direction())return;
@@ -106,7 +110,7 @@ function createGaze(asset){
  // The turn sits mostly on the neck: on these rigs the chin is skinned to the
  // neck, so a head-only turn pulled the jaw long (user, 2026-11-19). The body
  // turns for anything wider (see tick), so the limits stay small.
- return {apply(target,weight){if(weight<=0)return;aim(neck,target,weight*.85,.42,.14);aim(head,target,weight*.25,.12,.08);}};
+ return {apply(target,weight){if(weight<=0)return;aim(neck,target,weight*.85,.42,.14);aim(head,target,weight*.25,.12,.08);for(let i=0;i<below.length;i++)below[i].computeWorldMatrix?.();}};
 }
 
 // The head stays on the shoulders (2026-12-22, user: "제나 목 왜저래 무섭다"). Measured on her model: Listening_Gesture

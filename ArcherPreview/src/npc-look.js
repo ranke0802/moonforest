@@ -1,5 +1,6 @@
 import {applyCharacterSurfaceStyle,registerCharacterInk} from './character-style.js';
-import {isRuntimeOutline} from './character-outlines.js';
+import {isRuntimeOutline,outlineMaterial} from './character-outlines.js';
+import {inkScreenFadeEnabled} from './character-ink-shaders.js';
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
@@ -67,6 +68,9 @@ export function applyNpcLook(asset,value={}, {root,referenceHeight=1.85,baseScal
   if(isRuntimeOutline(mesh)){
    mesh.metadata.outlinePixels=look.outlinePixels;
    mesh.metadata.outlineTint=look.ink?new Color3(...look.ink):npcOutline;
+   // 0.4 (user 2026-12-24: everybody else's line was heavier than Rika's): their hull takes her line, as wide and as pale as hers at the same
+   // distance. A width of its own (.4 to .6 px whatever the distance, in full ink) was two to three times hers in play.
+   if(inkScreenFadeEnabled()&&look.outlinePixels>0&&/^moonforest-character-outline(-painted-exterior)?$/.test(mesh.material?.name??''))mesh.material=outlineMaterial(mesh.getScene(),/painted/.test(mesh.material.name)?'painted-hero':'hero');
    registerCharacterInk(mesh,'npc');mesh.setEnabled(style.outline);
   }else if(mesh.getTotalVertices?.()>0){
    if(mesh.material?.getClassName()==='PBRMaterial'&&!plugins.has(mesh.material))plugins.set(mesh.material,new NpcToonBands(mesh.material));
