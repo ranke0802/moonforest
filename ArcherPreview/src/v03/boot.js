@@ -1105,7 +1105,7 @@ export function setupV03(api){
  // Resolves false when a part is missing or it fails: the caller reloads as before.
  async function returnToTitle(){
   if(state.busy||state.screen!=='play'||state.disposed)return false;
-  stage2.leave();party.set(null);
+  stage2.leave();stage2.guide?.reset();party.set(null);
   if(typeof story.stop!=='function'||typeof api.stopWorld!=='function'||typeof api.resetStage!=='function')return false;
   api.stopDoppelgangerDuel?.();
   resetGreatAttackFx();

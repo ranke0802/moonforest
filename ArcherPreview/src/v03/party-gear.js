@@ -24,7 +24,7 @@ export function saintGear({attack=0,defense=0,dark=false}={}){
  return [row(emblem,'sword','attack',attack),row('saint-robe','armor','defense',defense)];
 }
 // The rows of a person's page. rows: town-services.js bag(). gear: only what goes on a body (the status page) or the whole bag.
-// together: Joachim is there (his things can be put on him from her page too).
+// together: the other one is there: Joachim (his things can be put on him from her page too), or Elena (what she wears is with her).
 export function personRows(id,rows,{attack=0,defense=0,dark=false,together=true}={}){
  const his=rows.map(row=>row.slot?{...row,person:LEDGER_PERSON,wearer:row.worn?LEDGER_PERSON:null}:row);
  if(id!=='elena')return together?[...his,...saintGear({attack,defense,dark})]:his;
@@ -36,10 +36,10 @@ export function personRows(id,rows,{attack=0,defense=0,dark=false,together=true}
 export function personState(base,{party,who=null,worth,blowsFor}){
  if(!party?.on||!party.active)return base;
  const people=party.members.filter(id=>PEOPLE[id]),id=people.includes(who)?who:party.active,row=PEOPLE[id];if(!row)return base;
- const own=id===party.active,life=own?null:party.vitals(id),together=people.includes(LEDGER_PERSON);
+ const own=id===party.active,life=own?null:party.vitals(id),his=people.includes(LEDGER_PERSON),together=people.length>1;
  return {...base,name:row.name,person:id,people:people.map(one=>({id:one,name:PEOPLE[one].name,playing:one===party.active})),
   slots:row.slots,slotLabels:row.labels,light:row.light,fits:item=>item.person===undefined||item.person===id,
   hp:life?Math.max(1,Math.round(base.maxHp*life.hp)):base.hp,stamina:life?base.maxStamina*life.breath:base.stamina,
   tradeBag:base.tradeBag?personRows(id,base.tradeBag,{...worth,dark:party.dark,together}):base.tradeBag,
-  blows:blowsFor?blowsFor(row.light):base.blows,rearCritical:!row.light,equipFor:together?LEDGER_PERSON:null};
+  blows:blowsFor?blowsFor(row.light):base.blows,rearCritical:!row.light,equipFor:his?LEDGER_PERSON:null};
 }
