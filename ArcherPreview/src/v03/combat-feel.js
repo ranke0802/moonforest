@@ -95,7 +95,7 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
  const killSubAudioOpt={position:null,volume:.55,rate:.65};
  const riposteAudioOpt={position:null,volume:.75};
  const dirScratch={x:0,y:0};
- function warn(position){warning.position=position;try{sound('boss_warning',warning);}finally{warning.position=null;}}
+ function warn(position){warning.position=position;try{sound('v04_line_warning',warning);}finally{warning.position=null;}}
  function playSignatureKillAudio(position,skipCrit=false){
   if(!skipCrit&&SIGNATURE_SFX.signatureKill){
    killAudioOpt.position=position;

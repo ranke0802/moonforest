@@ -505,7 +505,7 @@ export function setupV03(api){
    justGuardRing(foe,parry?.point??null);
    bossSkillVfx?.swordParrySparks(parry?.point??shieldPoint,{clash:parry?.outcome==='clash_parry',broken:false});
   }
-  try{api.playSound?.('shield_block',{position:parry?.point??foe?.actor?.position,volume:.82,rate:parry?.outcome==='clash_parry'?1.28:1.18});}catch{/* optional sfx */}
+  try{api.playSound?.('v04_sword_parry',{position:parry?.point??foe?.actor?.position,rate:parry?.outcome==='clash_parry'?1.06:1});}catch{/* optional sfx */}
   duel?.noteCombat?.();
   funnel.mark('first_parry');
   return {...posture,broken};
@@ -561,7 +561,7 @@ export function setupV03(api){
  const PLAYED='v04-played-v1',played={get(){try{return save?.journey?.getItem(PLAYED)??null;}catch{return null;}},set(id){try{save?.journey?.setItem(PLAYED,id);}catch{/* storage is full: Elena is played after the next reload */}}};
  const party=createParty({api,doc,root,played,sound:(cue,options)=>api.playSound?.(cue,options),onEvent:event=>stage2?.heard(event)});
  // The scenes' own sounds by name (data/chapter2/act*.js cues).
- const STAGE_SOUNDS={bell:['v03_watch_bell',{volume:1}],bellsoft:['v03_watch_bell',{volume:.45,rate:.97}],alarm:['v03_alarm_bell',{volume:.9}],dart:['bow_release',{volume:.32,rate:2.3}],heart:['low_health',{volume:1.2,rate:.72}],herb:['gold_pickup',{volume:.35,rate:1.35}],whinny:['v03_horse_whinny',{volume:.8}]};
+ const STAGE_SOUNDS={bell:['v03_watch_bell',{volume:1}],bellsoft:['v03_watch_bell',{volume:.45,rate:.97}],alarm:['v03_alarm_bell',{volume:.9}],dart:['v04_poison_dart'],heart:['v04_heartbeat'],shatter:['v04_emblem_shatter'],bargain:['v04_dark_bargain'],herb:['gold_pickup',{volume:.35,rate:1.35}],whinny:['v03_horse_whinny',{volume:.8}]};
  const stageSound=(cue,options)=>{if(cue==='silence'){api.setQuiet?.(true,.8);return;}const row=STAGE_SOUNDS[cue];if(row)api.playSound?.(row[0],row[1]);else api.playSound?.(cue,options);};
  const director=createStageDirector({doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>stage2?.cueSky(cue)});
  const partyChat=createPartyChat({doc,host:root});

@@ -114,8 +114,8 @@ test('only plain hits after the first fight bring the heavy-attack tip, once',()
 
 test('a telegraphed heavy blow sounds its warning once',()=>{
  const r=rig(),f=foe();f.brain.state='Weapon_Combo';r.battle.encounters.push(f);
- f.brain.telegraphSerial=1;r.feel.update(1/60);r.feel.update(1/60);assert.deepEqual(r.sounds,['boss_warning']);
- f.brain.state='Skill_01';f.brain.telegraphSerial=2;r.feel.update(1/60);assert.deepEqual(r.sounds,['boss_warning'],'the game already warns for these');
+ f.brain.telegraphSerial=1;r.feel.update(1/60);r.feel.update(1/60);assert.deepEqual(r.sounds,['v04_line_warning']);
+ f.brain.state='Skill_01';f.brain.telegraphSerial=2;r.feel.update(1/60);assert.deepEqual(r.sounds,['v04_line_warning'],'the game already warns for these');
 });
 
 test('the bear tune: heavy blows hold before contact, rest between blows; untuned brains keep their timing',()=>{
