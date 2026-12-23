@@ -50,9 +50,9 @@ import {createSceneSkip} from './scene-skip.js';
 import {createSceneryItems} from './scenery-items.js';
 
 const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
-// Village north palisade gate (watchtowers at x=±5.4, z=55.7; Jeffrey at x=-2.6, z=55):
+// Village north gate (village-works.js VILLAGE_GATE; Jeffrey inside it at x=-2.4, z=51.5):
 // when M01/jeffrey is active, walking past Jeffrey through the gate triggers his greeting automatically.
-const JEFFREY_GATE=Object.freeze({passZ:53.8,sideZ:55.2,minZ:44,halfX:6.2});
+const JEFFREY_GATE=Object.freeze({passZ:50.4,sideZ:51.8,minZ:41,halfX:6.2});
 // Per-frame helpers read these instead of building them (allocation audit 2026-12-02).
 const NO_ROWS=Object.freeze([]),NO_FIELDS=Object.freeze({});
 // The shops in key order (townHost): STOCK and RECIPES gain no shop at run time.
@@ -193,7 +193,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const caveDungeon=createCaveDungeon({api,hud,t,storage:()=>save.journey,touch,doc,onModalChange:open=>api.input?.setSuspended?.(open)});
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
  // The told chapter's own hands (0.4, party/): stage (stage-director.js), party (who is played), set by boot.js.
- let told=null;
+ let told=null,recordKey=null;
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false,sparringTold=false,life=0; // life: one per start(), so a scene left at the title does not come back into the next
  const gather=createGather({api,cast,log:{step:()=>log.step()}});
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
@@ -1093,7 +1093,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   clearCast(wagonMap===id&&wagonScene===api.world?.scene);placeProps(id,openingSignal);
   const world=api.world,scene=world.scene;if(!scene||scene.isDisposed)return;
   for(const npc of content.NPCS){
-   if(npc.map!==id||npc.clue&&!log.isTarget(npc.id)||!npcHere(npc))continue;
+   if(npc.map!==id||npc.near||npc.clue&&!log.isTarget(npc.id)||!npcHere(npc))continue;
    try{
     const member=addMember(npc,world,scene,openingSignal);if(npc.id==='driver')driverMember=member;
    }catch(error){console.warn('[MoonForest 0.4] cast member unavailable',npc.id,error);}
@@ -1113,7 +1113,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function syncClues(){
   const world=api.world,scene=world?.scene;if(!castMap||castMap!==mapId||!scene||scene.isDisposed)return;
   for(const npc of content.NPCS){
-   if(!npc.clue&&!npc.during&&!npc.absent||npc.map!==castMap)continue;
+   if(!npc.clue&&!npc.during&&!npc.absent||npc.near||npc.map!==castMap)continue;
    const index=cast.findIndex(member=>member.npc===npc),want=npc.clue?log.isTarget(npc.id):npcHere(npc);
    if(want&&index<0){
     try{const member=addMember(npc,world,scene);if(npc.walkIn)walkIn(member,world);}
@@ -1122,6 +1122,18 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     // Somebody who is gone from the next step stays in the picture until it is down (rehome).
     if(!told?.stage?.keeps?.(cast[index]))dropMember(cast[index]);
    }
+  }
+ }
+ // People who are only there while the player is about (NPCS near, metres: Baltan's pupils, data/trainees.js): made when he comes,
+ // let go when he is well past, and kept at home by whoever plays them (a raid; told.away).
+ let nearAt=0;
+ function syncNear(dt){
+  if((nearAt-=dt)>0)return;nearAt=.5;const world=api.world,scene=world?.scene,p=api.getPlayer?.()?.position;if(!castMap||castMap!==mapId||!scene||scene.isDisposed||!p)return;
+  for(let i=0;i<content.NPCS.length;i++){
+   const npc=content.NPCS[i];if(!npc.near||npc.map!==castMap)continue;let member=null;for(let k=0;k<cast.length;k++)if(cast[k].npc===npc){member=cast[k];break;}
+   const far=Math.hypot(p.x-npc.x,p.z-npc.z),want=npcHere(npc)&&far<npc.near+(member?9:0)&&told?.away?.(npc.id,member)!==true;
+   if(want&&!member)try{addMember(npc,world,scene);}catch(error){console.warn('[MoonForest 0.4] cast member unavailable',npc.id,error);}
+   else if(!want&&member&&!talking)dropMember(member);
   }
  }
  function unbindOpening(owner){
@@ -1243,8 +1255,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    // The first meeting in a save is a reunion (NPCS greet, 2026-11-27): it comes once,
    // before the quest or errand line when there is one (service folk hear it before their menu).
    const greeting=content.REUNIONS!==false&&!greeted.has(npc)&&!member.npc.clue&&!services?content.DIALOGUES[member.npc.greet]:null;
-   const main=content.DIALOGUES[questLine??errand?.dialogue];
-   return {questLine,errand,lines:main&&greeting?[...greeting,...main]:main??greeting??voiced(member.npc.idleAt&&log.step()&&member.npc.idleAt[stepKey(log.quest(),log.step())]||member.npc.idle)};
+   const main=content.DIALOGUES[questLine??errand?.dialogue],sore=main||greeting?null:told?.sore?.(member)??null;
+   return {questLine,errand,lines:main&&greeting?[...greeting,...main]:main??greeting??sore??voiced(member.npc.idleAt&&log.step()&&member.npc.idleAt[stepKey(log.quest(),log.step())]||member.npc.idle)};
   };
   if(!services&&!script().lines)return member.npc.clue&&log.isTarget(npc)&&told?.use?useSpot(member):false;
   if(member===driverMember){thanks.done=true;if(route.member===member)stopRoute();}
@@ -1292,7 +1304,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     markGreeted(npc);
     const waiting=script();
     // The same window as any talk: the speaker's art, one greeting line, the choices below it.
-    const hello=voiced(member.npc.menu)?.[0];
+    // Somebody who is hurt says so first (militia/militia.js).
+    const hello=told?.sore?.(member)?.[0]??voiced(member.npc.menu)?.[0];
     // Back from a talk, the next entry is highlighted, not the talk again: pressing E through the
     // lines no longer replays the same chat (checklist U22, 2026-11-29).
     const options=isBaltanSparring?baltanMenu(waiting.questLine||waiting.errand):serviceMenu(npc,waiting.questLine||waiting.errand),at=after?options.findIndex(option=>option.id===after):-1;
@@ -2226,13 +2239,13 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   get replaying(){return replaying;},
   // The chapter is told to its end: a button in the quest panel that leads on (boot.js).
   setOnward(label,act){hud.setOnward?.(label,act);},
-  get log(){return log;},
+  get log(){return log;},/** The key this record of the chapter is kept under, or null for the first one. */get storeKey(){return recordKey;},
   start({fresh=false,key,replay=false,onComplete=null}={}){
    if(api.world)api.world.ridingBlockers=castBlocks;
    if(openingCast){
     if(fresh){unbindOpening(openingCast);openingCast=null;}else cancelOpeningCast();
    }
-   replaying=replay;onChapterEnd=onComplete;const settle=!replay&&api.settleQuest?settleQuest:null;
+   replaying=replay;onChapterEnd=onComplete;recordKey=key??null;if(fresh)told?.fresh?.(recordKey);const settle=!replay&&api.settleQuest?settleQuest:null;
    log=createQuestLog({quests:content.QUESTS,storage:save.journey,key,settle});
    if(fresh||!log.load())log.reset();
    // Errands and greetings follow the same record (a replay keeps its own under its key).
@@ -2368,6 +2381,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(elenaFight.cutActive){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}
+   syncNear(dt);
    const playerActor=api.getPlayer?.()??null,player=playerActor?.position;
    if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active||carriage.on?null:wagonDown()||lift.active?'down':'up');
    driverMotion();
@@ -2379,7 +2393,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(told?.stage?.active&&near){near=null;setPrompt(null);}
    if(player&&!talking&&!dialogue.open&&!lift.active&&told?.stage?.active!==true){
     let best=null,bestSq=TALK_RANGE_SQ,inRange=0;
-    for(const member of cast){if(member===fallen.member)continue;const dx=member.x-player.x,dz=member.z-player.z,sq=dx*dx+dz*dz;if(sq<TALK_RANGE_SQ){inRange++;if(sq<bestSq){best=member;bestSq=sq;}}}
+    for(const member of cast){if(member===fallen.member||told?.fighting?.(member))continue;const dx=member.x-player.x,dz=member.z-player.z,sq=dx*dx+dz*dz;if(sq<TALK_RANGE_SQ){inRange++;if(sq<bestSq){best=member;bestSq=sq;}}}
     // When two NPCs stand inside TALK_RANGE (e.g. Halifa and Valtan, 2.5 m apart), prefer the one
     // the player/camera is actually facing so standing in front of one never talks to the one behind.
     if(inRange>1){
@@ -2390,7 +2404,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
      if(hasFacing){
       let bestScore=Infinity;
       for(const member of cast){
-       if(member===fallen.member)continue;
+       if(member===fallen.member||told?.fighting?.(member))continue;
        const dx=member.x-player.x,dz=member.z-player.z,sq=dx*dx+dz*dz;
        if(sq>=TALK_RANGE_SQ)continue;
        const dist=Math.sqrt(sq),dot=dist>1e-4?(dx*fx+dz*fz)/dist:1;

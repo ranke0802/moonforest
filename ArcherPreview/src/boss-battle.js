@@ -521,7 +521,8 @@ export class BossBattle {
       // What the slowest foe of the frame did (recorder only): path work, animations started, a wake from the off-screen pause.
       const navBefore=profile?navigationWork.gridMs+navigationWork.pathMs:0,animatablesBefore=profile?this.world.scene?._activeAnimatables?.length??0:0,wokeBefore=profile?!!boss._ambientWake:false,modeBefore=profile?boss.brain?.mode??'':'';
       boss._battleUpdateToken=updateToken;boss._ambientLogicalOnly=!!(managed&&boss._ambientSleeping);
-      try{boss.update(step, player);}finally{boss._battleUpdateToken=null;boss._ambientLogicalOnly=false;boss._ambientWake=false;}
+      // prey (0.4, v03/militia/militia-prey.js): somebody of the village this foe has turned to, a stand-in with the player's fields.
+      try{boss.update(step, boss.prey??player);}finally{boss._battleUpdateToken=null;boss._ambientLogicalOnly=false;boss._ambientWake=false;}
       if(held)boss.pinExternalHold();
       if(profile){const spent=clock()-began;if(far||boss._ambientSleeping){profile.farMs+=spent;profile.far++;}else{profile.nearMs+=spent;profile.near++;}if(boss.brain?.mode==='attack'||boss.brain?.mode==='chase'||boss.engaged)profile.engaged++;if(spent>profile.maxMs){profile.maxMs=spent;profile.maxKind=boss.summonKind??boss.kind??'';profile.maxFrom=stateBefore??'';profile.maxState=boss.brain?.state??'';profile.maxNavMs=navigationWork.gridMs+navigationWork.pathMs-navBefore;profile.maxAnimatables=(this.world.scene?._activeAnimatables?.length??0)-animatablesBefore;profile.maxWoke=wokeBefore;profile.maxFar=!!far;profile.maxModeFrom=modeBefore;profile.maxMode=boss.brain?.mode??'';}}
     }

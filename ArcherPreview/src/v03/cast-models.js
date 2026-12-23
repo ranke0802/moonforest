@@ -18,6 +18,7 @@ import {lightenCast} from './cast-lighter.js';
 import {STANCES,createStance} from './villager-stance.js';
 import {createRunStep} from './cast-run.js';
 import {blockBodies} from './body-block.js';
+import {loadSharedPaint} from './shared-paint.js';
 
 // The driver (coachman), Halian (chief-son) and young Elena have models of their own (cast-direct.js,
 // 2026-12-02); they used to borrow the blacksmith and the vigilante sheets.
@@ -55,9 +56,13 @@ export const CAST_PROFILES=Object.freeze({
  innkeeper:Object.freeze({animRate:.92,walkRate:1,fidgetChance:.40,roamChance:.55,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
  // The chief stands with his arms crossed, whether he is spoken to or not (villager-stance.js; user 2026-12-23), and does nothing else with them.
  chief:Object.freeze({animRate:.88,walkRate:.92,stance:'crossed',fidgetChance:0,roamChance:.38,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
- herbalist:Object.freeze({neck:.46,animRate:.94,walkRate:.94,fidgetChance:.36,roamChance:.45,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
+ herbalist:Object.freeze({animRate:.94,walkRate:.94,fidgetChance:.36,roamChance:.45,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
  smith:Object.freeze({animRate:.95,walkRate:.95,fidgetChance:.30,roamChance:.32,fidgets:Object.freeze(['Stand_and_Chat','Listening_Gesture']),talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
  youth:Object.freeze({animRate:1.06,walkRate:1.08,fidgetChance:.52,roamChance:.65,fidgets:FIDGETS,talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
+ // On watch: they look about, they do not chat with their hands.
+ 'trainee-boy':Object.freeze({animRate:1.08,walkRate:1.12,fidgetChance:.4,roamChance:0,fidgets:FIDGETS,talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
+ 'trainee-girl':Object.freeze({animRate:1,walkRate:1.08,fidgetChance:.3,roamChance:0,fidgets:FIDGETS,talk:Object.freeze(['Stand_and_Chat','Listening_Gesture'])}),
+ guard:Object.freeze({animRate:.96,walkRate:1,fidgetChance:.12,roamChance:.5,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
  // The coachman's rig has no Listening_Gesture: with the shared pool he raised his right hand on every
  // line (2026-12-08, user). He alternates the open-handed talk with his own calmer chat.
  driver:Object.freeze({animRate:.97,walkRate:.97,fidgetChance:.35,roamChance:.45,fidgets:FIDGETS,talk:Object.freeze(['Stand_and_Chat','Talk_with_Hands_Open','Stand_and_Chat','Listening_Gesture'])}),
@@ -69,7 +74,7 @@ export const CAST_PROFILES=Object.freeze({
  'chief-son':Object.freeze({animRate:.96,walkRate:1,fidgetChance:0,roamChance:.4,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
 });
 // Who runs when the pace asks for it (cast-run.js), instead of a walk played ever faster.
-const RUNNERS=new Set(['youth']);
+const RUNNERS=new Set(['youth','trainee-boy','trainee-girl']);
 // Going round somebody: how much of each step goes to the side, and how near a corner that is taken counts as reached.
 const PASS=Object.freeze({aside:.35,near:.95}),crowd=[],stepTo={x:0,z:0},stepFrom={x:0,z:0};
 const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});
@@ -117,19 +122,17 @@ function createGaze(asset){
 // leans the head 34 degrees, twice what she holds standing, while the neck stays where it is, so the throat looked
 // broken. After each sample the neck and the head go part of the way back to the standing pose's own angles.
 const CALM=Object.freeze({gesture:.66,rest:.28});
-// neck: the share of the head joint's distance from the neck that is kept. The villagers share one skeleton, but the
-// herbalist's chin sits 2.4 % of her height above the others' (4 cm; the skin measured), which reads as a stretched
-// throat (user: "지금도 좀 목이 긴거 같지 않아"): her head is set down onto her collar.
-function createCalmHead(asset,neck=1){
+// Nothing here moves a joint: the herbalist's long neck is shortened in her model (scripts/cast-rig/neck/shorten.py, user 2026-12-24). It used to
+// be set down here after each sample, and a held pose, which returns before this, stood with the long one.
+function createCalmHead(asset){
  const find=name=>asset.transformNodes.find(node=>node.name===name||node.name.endsWith(' '+name)||node.name.endsWith('.'+name));
  const joints=[find('mixamorig:Neck'),find('mixamorig:Head')].filter(node=>node?.rotationQuaternion).map(node=>({node,rest:node.rotationQuaternion.clone()}));
- const head=neck===1?null:find('mixamorig:Head'),set=head?.position.scale(neck)??null;
  let known=false;
  return {
   get known(){return known;},
   // The pose on the nodes right now is the standing one.
   learn(){for(const joint of joints)joint.rest.copyFrom(joint.node.rotationQuaternion);known=true;},
-  apply(weight){if(set){head.position.copyFrom(set);head.markAsDirty();}if(!known||!(weight>0))return;for(const {node,rest} of joints){Quaternion.SlerpToRef(node.rotationQuaternion,rest,weight,node.rotationQuaternion);node.markAsDirty();}},
+  apply(weight){if(!known||!(weight>0))return;for(const {node,rest} of joints){Quaternion.SlerpToRef(node.rotationQuaternion,rest,weight,node.rotationQuaternion);node.markAsDirty();}},
  };
 }
 
@@ -141,7 +144,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
  const load=loadRuntime??(async world=>{
   const [{createNpcWorld},{ASSET_CATALOG}]=await Promise.all([import('../npc-world.js'),import('../asset-catalog.js')]);
   const own=new Set(CAST_ENTRIES.map(entry=>entry.assetId));
-  const catalog={...ASSET_CATALOG,entries:[...ASSET_CATALOG.entries.filter(entry=>!own.has(entry.assetId)),...CAST_ENTRIES.map(withResidentFaceRig)]};
+  const catalog={...ASSET_CATALOG,entries:[...[...ASSET_CATALOG.entries.filter(entry=>!own.has(entry.assetId)),...CAST_ENTRIES].map(withResidentFaceRig)]};
   const npc=createNpcWorld({world,catalog,getCatalog:()=>catalog,hydrate:async()=>[],storage:null,onError:error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] cast model',error);}});
   npc.setPaused(true);// this module samples the clips itself
   return npc;
@@ -174,7 +177,10 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   let sleeping=false,hiddenInterval=0,scriptedWalk=false;
   // A held pose (hold()): one clip at one time, sampled once; the story moves the root (the driver on the
   // wagon bench). An overlay still runs over it. heldSample is the sampler's input, reused.
-  let held=null,heldSampled=false;const heldSample=[{clipId:IDLE,time:0,weight:1}];
+  let held=null,heldSampled=false;
+  // drive: somebody else moves this body ({x,y,z,yaw,speed}, militia/militia.js); it only steps in time. layer: a pose of its own over
+  // whatever clip plays, every drawn frame; true: the head is its own too. easy: 1, or a slower walk (a wound).
+  let drive=null,layer=null,easy=1;const heldSample=[{clipId:IDLE,time:0,weight:1}];
   // The sampler's input for one clip and for a fade between two (it reads them during the call only),
   // and the point position returns: rewritten in place each time.
   const oneClip=[{clipId:IDLE,time:0,weight:1}],twoClips=[{clipId:IDLE,time:0,weight:0},{clipId:IDLE,time:0,weight:1}],where={x:0,z:0};
@@ -324,7 +330,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     // A route (walkTo via): the next corner follows on without stopping.
     if(gap<.15&&live.route&&++live.routeIndex<live.route.length){const p=live.route[live.routeIndex];live.target.x=p.x;live.target.z=p.z;live.next=20;if(!(run?.weight>.5))return;return behave(record,dt);}
     if(gap<.15||live.next<=0){live.route=null;if(live.walkYaw!==null){live.yaw=live.walkYaw;pose.yaw=live.walkYaw;live.walkYaw=null;}scriptedWalk=false;chooseIdle(record);return;}
-    const aligned=turnToward(Math.atan2(tx,tz),dt);const pace=live.walkYaw!==null?live.walkSpeed:WALK_SPEED*profile.walkRate,
+    const aligned=turnToward(Math.atan2(tx,tz),dt);const pace=live.walkYaw!==null?live.walkSpeed:WALK_SPEED*profile.walkRate*easy,
      // A runner takes a bend without slowing down to a creep.
      speed=aligned||run?.weight>.5&&Math.abs(wrap(Math.atan2(tx,tz)-live.yaw))<.9?pace:pace*.35,step=Math.min(far,speed*dt);
     let x=pose.position[0]+tx/far*step,z=pose.position[2]+tz/far*step;
@@ -345,12 +351,14 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   const actor={
    tick(dt,force=false){
     if(!ready||disposed)return;const record=npc.get(instanceId);if(!record?.ready)return;
+    if(drive){const p=pose.position;p[0]=drive.x;p[1]=drive.y;p[2]=drive.z;pose.yaw=live.yaw=drive.yaw;}
     // Presentation tiers (CLAUDE.md): near or talking every frame, mid range
     // at 30 Hz, far at 15 Hz; behaviour and walking still advance by the
     // accumulated time (2026-11-20: five village folk sampled every frame).
     pending+=dt;
     const cam=scene.activeCamera?.globalPosition;let interval=0;
     if(overlay)interval=overlayEvery;
+    else if(drive)interval=0;
     else if(cam&&!watch&&live.mode!=='talk'){const dx=cam.x-pose.position[0],dz=cam.z-pose.position[2],d2=dx*dx+dz*dz;interval=d2<144?0:d2<900?1/30:1/15;}
     const p=pose.position,player=live.roam?.player?.();
     const hidden=!force&&!overlay&&!watch&&!releaseAt&&!live.gestureLeft&&!scriptedWalk&&
@@ -365,8 +373,10 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     // A story pose owns the body (see overlay): no strolling, fidgets or gaze under it.
     const holding=held&&length(record,held.clip)>0;
     const baseIdle=idleClip(record);
-    if(overlay||holding){if(!holding&&live.clip!==baseIdle)play(record,baseIdle);live.mode='idle';live.turning=false;live.gestureLeft=0;}else behave(record,dt);
-    const clipRate=live.turning?(live.mode==='talk'?.85:.72)*profile.walkRate:live.mode==='walk'?Math.min(2.1,Math.max(.35,(live.actualSpeed??WALK_SPEED)/WALK_SPEED)):profile.animRate;
+    if(overlay||holding){if(!holding&&live.clip!==baseIdle)play(record,baseIdle);live.mode='idle';live.turning=false;live.gestureLeft=0;}
+    else if(drive){play(record,drive.speed>.15?WALK:baseIdle);live.mode='idle';live.turning=false;live.gestureLeft=0;live.next=2;live.face=null;}
+    else behave(record,dt);
+    const clipRate=drive?drive.speed>.15?Math.min(2.1,Math.max(.6,drive.speed/WALK_SPEED)):profile.animRate:live.turning?(live.mode==='talk'?.85:.72)*profile.walkRate:live.mode==='walk'?Math.min(2.1,Math.max(.35,(live.actualSpeed??WALK_SPEED)/WALK_SPEED)):profile.animRate;
     live.clipTime+=dt*clipRate;if(!live.fromStill)live.fromTime+=dt*profile.animRate;live.fade=Math.max(0,live.fade-dt);
     if(hidden){
      hiddenInterval=live.mode==='walk' ? .5 : 1;
@@ -383,14 +393,15 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     record.clipId=live.clip;record.clock=clock;record.loop=true;
     apply(record);
     try{
-     calm??=createCalmHead(record.encounter.asset,profile.neck);
+     calm??=createCalmHead(record.encounter.asset);
      if(!calm.known){oneClip[0].clipId=baseIdle;oneClip[0].time=0;oneClip[0].weight=1;record.sampler.sample(oneClip,clock,false);calm.learn();}
      if(w<1&&live.from){const prev=length(record,live.from)||4,a=twoClips[0],b=twoClips[1];a.clipId=live.from;a.time=live.fromTime%prev;a.weight=1-w;b.clipId=live.clip;b.time=live.clipTime%cur;b.weight=w;record.sampler.sample(twoClips,clock,false);}
      else{const a=oneClip[0];a.clipId=live.clip;a.time=live.clipTime%cur;a.weight=1;record.sampler.sample(oneClip,clock,false);}
      calmWeight+=((live.clip===baseIdle||live.clip===WALK?CALM.rest:CALM.gesture)-calmWeight)*Math.min(1,dt*6);calm.apply(calmWeight);
      // Its own stance over the standing clip; a walk or a gesture (a wave) has the arms.
      if(profile.stance){stance??=createStance(record.encounter.actor,record.encounter.asset.transformNodes??[],STANCES[profile.stance])??NO_STANCE;const to=live.clip===baseIdle?1:0;stanceWeight+=Math.max(-dt/STANCE_FADE,Math.min(dt/STANCE_FADE,to-stanceWeight));stance.apply(ease(stanceWeight));}
-     if(RUNNERS.has(key)&&(run||live.mode==='walk')){run??=createRunStep(record.encounter.asset);run?.update(live.mode==='walk'&&!live.turning?live.actualSpeed:0,dt,scale);}
+     if(drive?run||drive.speed>2:RUNNERS.has(key)&&(run||live.mode==='walk')||run){run??=createRunStep(record.encounter.asset);run?.update(drive?drive.speed:live.mode==='walk'&&!live.turning&&RUNNERS.has(key)?live.actualSpeed:0,dt,scale);}
+     if(layer){let own=false;try{own=layer(record.encounter.actor,record.encounter.asset,dt)===true;}catch(error){layer=null;console.warn('[MoonForest 0.4] cast layer stopped',error);}if(own)return;}
     }catch{return;}
     if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.4] cast pose stopped',error);}return;}
     if(releaseAt&&time>=releaseAt){watch=null;releaseAt=0;}
@@ -402,7 +413,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    },
   };
   let pendingSpawn=null;
-  const runtimeFor=()=>direct?Promise.resolve().then(()=>{const world=getWorld();watchScene(world);return directWorld??=createDirectCastWorld(world,direct,directOptions);}):ensure();
+  const runtimeFor=()=>direct?Promise.resolve().then(()=>{const world=getWorld();watchScene(world);return directWorld??=createDirectCastWorld(world,direct,direct.shared?{load:loadSharedPaint,...directOptions}:directOptions);}):ensure();
   const spawn=()=>pendingSpawn??=runtimeFor().then(async world=>{
    npc=world;if(disposed)return;if(!pose)await new Promise(resolve=>{wake=resolve;});
    if(disposed)return;
@@ -460,6 +471,11 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // the seconds until it needs to run again (a slow pose: 1/30), else it
    // runs every frame.
    overlay(fn){if(sleeping)actor.tick(0,true);overlay=typeof fn==='function'?fn:null;overlayEvery=0;},
+   // See `drive` and `layer` above; null gives the body back. A stroll goes on from where it was left.
+   drive(d){if(drive===d)return;if(sleeping)actor.tick(0,true);drive=d??null;live.route=null;live.walkYaw=null;scriptedWalk=false;live.turning=false;if(live.mode==='walk')live.mode='idle';live.next=1.5;},
+   get driven(){return drive!==null;},
+   layer(fn){layer=typeof fn==='function'?fn:null;},get layered(){return layer!==null;},
+   slow(rate=1){easy=rate;},
    // Holds one clip at one time (the seated driver: 'Sit_Ride', 0), or null to let go. A model without
    // that clip ignores it. Repeated calls with the same pose cost nothing.
    // hold(null,true) lets go over the usual clip fade, the held pose standing still under it (2026-12-02:

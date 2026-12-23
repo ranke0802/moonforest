@@ -1,0 +1,931 @@
+{
+ "version": 1,
+ "assets": {
+  "gatehouse": {
+   "name": "성문",
+   "category": "building",
+   "height": 9.0908,
+   "bounds": [
+    11.0002,
+    9.0908,
+    3.8473
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/1daf5877e5e88163e4ca546fe83fe66524169ffd4d88db8a8e1ed11a6f17963e.gltf",
+     "resources": [
+      "./content/e45cd12ec65085716b84a63ffb4e1f029b3a885c0e2e5e38204df63bafcac809.bin",
+      "./content/0c568b79a04885886e928467e17b7ef75e4c3a4eeb48e9777105bc13bd0128af.ktx2",
+      "./content/1daf5877e5e88163e4ca546fe83fe66524169ffd4d88db8a8e1ed11a6f17963e.gltf"
+     ],
+     "triangles": 7600,
+     "textureSize": 2048,
+     "normalMap": false,
+     "bytes": 1053758
+    },
+    {
+     "level": 1,
+     "model": "./content/7fcb3c4d55537700e2a8cbb22980196595e5d3cb9bbb421701b291b8205df186.gltf",
+     "resources": [
+      "./content/5975fb8bd231c6bd3355f8798b10cad2e0339e34736075c5441b1e3217e3c83b.bin",
+      "./content/76f51fd868cd867a6a1563b5ff5625fb4c5afdfa98e12106214596e65178557e.ktx2",
+      "./content/7fcb3c4d55537700e2a8cbb22980196595e5d3cb9bbb421701b291b8205df186.gltf"
+     ],
+     "triangles": 3599,
+     "textureSize": 1024,
+     "normalMap": false,
+     "bytes": 398078
+    },
+    {
+     "level": 2,
+     "model": "./content/6a09fa2d3954cfcf8315a367b4de63369c8619199472b4ace277eb9e775a2e1b.gltf",
+     "resources": [
+      "./content/b5088576a0fb742a044c1ed6796495d5ebae7f84acd926cf7b9f51f75a892bd0.bin",
+      "./content/263d9ae1614468a4e0a18b7f3d732807665af89a63dedcab34dda837f2ba9dda.ktx2",
+      "./content/6a09fa2d3954cfcf8315a367b4de63369c8619199472b4ace277eb9e775a2e1b.gltf"
+     ],
+     "triangles": 1639,
+     "textureSize": 512,
+     "normalMap": false,
+     "bytes": 186611
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/6f960c64ee1c4eafec69e5fab1be907f419a3632cf6b67af94c976840012ff4b.gltf",
+    "resources": [
+     "./content/e45cd12ec65085716b84a63ffb4e1f029b3a885c0e2e5e38204df63bafcac809.bin",
+     "./content/76f51fd868cd867a6a1563b5ff5625fb4c5afdfa98e12106214596e65178557e.ktx2",
+     "./content/6f960c64ee1c4eafec69e5fab1be907f419a3632cf6b67af94c976840012ff4b.gltf"
+    ],
+    "triangles": 7600,
+    "textureSize": 1024,
+    "normalMap": false,
+    "bytes": 501821
+   }
+  },
+  "gate-leaf": {
+   "name": "성문 문짝",
+   "category": "defense",
+   "height": 4.4158,
+   "bounds": [
+    2.3487,
+    4.4158,
+    0.6706
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/5973e23a18a8150f67dc9154df5337638e45a3e57718c4cab4dbc9cd3657870d.gltf",
+     "resources": [
+      "./content/9a4fa51404f0f73d613d78a9f020515a98d4cc80aaa3f1a4e307d32f2ea1a8a3.bin",
+      "./content/0c7367785661f4fec321fc21bfe4f82b92354687c7823be4a56d4a2ab2f643df.ktx2",
+      "./content/5973e23a18a8150f67dc9154df5337638e45a3e57718c4cab4dbc9cd3657870d.gltf"
+     ],
+     "triangles": 700,
+     "textureSize": 1024,
+     "normalMap": false,
+     "bytes": 200185
+    },
+    {
+     "level": 1,
+     "model": "./content/ce18323e378014ddc1e4df7a015f1430af23439bd79da3fc1eb7d33cb579e184.gltf",
+     "resources": [
+      "./content/ed4a14ccea23fea3f4dc64553c44357305944d745ad3e0db6974b2c0f69f9c6d.bin",
+      "./content/ecf3a272a863897b1c704e09b4619291487d163ebfce6afe46aebc3e447b1b56.ktx2",
+      "./content/ce18323e378014ddc1e4df7a015f1430af23439bd79da3fc1eb7d33cb579e184.gltf"
+     ],
+     "triangles": 422,
+     "textureSize": 512,
+     "normalMap": false,
+     "bytes": 85723
+    },
+    {
+     "level": 2,
+     "model": "./content/38beead5c9d9e971161bd3350ebeb6effed6e4a9405839c7afab733049f2fbf2.gltf",
+     "resources": [
+      "./content/16dd17905d94074343c1132499cd51cfb5b7c3a16ea526b34797ed3f4fa5d542.bin",
+      "./content/def10d20b935ea16efff4f557d35e06f8afddb37ad62fe230f6b60525769697a.ktx2",
+      "./content/38beead5c9d9e971161bd3350ebeb6effed6e4a9405839c7afab733049f2fbf2.gltf"
+     ],
+     "triangles": 325,
+     "textureSize": 256,
+     "normalMap": false,
+     "bytes": 38249
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/7b2a45ecf05e0c27943e38fb5ef5253992d44cfa58e50bd90718cf6ed731fce7.gltf",
+    "resources": [
+     "./content/9a4fa51404f0f73d613d78a9f020515a98d4cc80aaa3f1a4e307d32f2ea1a8a3.bin",
+     "./content/ecf3a272a863897b1c704e09b4619291487d163ebfce6afe46aebc3e447b1b56.ktx2",
+     "./content/7b2a45ecf05e0c27943e38fb5ef5253992d44cfa58e50bd90718cf6ed731fce7.gltf"
+    ],
+    "triangles": 700,
+    "textureSize": 512,
+    "normalMap": false,
+    "bytes": 93174
+   }
+  },
+  "palisade": {
+   "name": "통나무 목책",
+   "category": "defense",
+   "height": 3.4,
+   "bounds": [
+    4.0854,
+    3.4,
+    0.9629
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/78820ec894d1f5129f140380189737e946a4da5219b9c9f8aedb65c73bb6c29f.gltf",
+     "resources": [
+      "./content/f06ab8034029b92db3fbdc02d57dcf29ef23e11a992db954b36bbbffa5b61884.bin",
+      "./content/eb4aa9489d215bd7ded71c5310bcf34d92966ff35140a3bf5961da34d39a1401.ktx2",
+      "./content/78820ec894d1f5129f140380189737e946a4da5219b9c9f8aedb65c73bb6c29f.gltf"
+     ],
+     "triangles": 1300,
+     "textureSize": 1024,
+     "normalMap": false,
+     "bytes": 251197
+    },
+    {
+     "level": 1,
+     "model": "./content/183ad3b3fd8bc1df912fdf7509fe4b0d9a66bb2e6369c998928bbbe74d35d5b7.gltf",
+     "resources": [
+      "./content/51a749e5e31f95a9edfaa56c710a22c913ccd1c3aedb974c47ec4cfc3bae7035.bin",
+      "./content/7fa9980350414c8ece598bbb672fae5a5ccd7e45b1f7cd8fc1ad91f8bc636aa3.ktx2",
+      "./content/183ad3b3fd8bc1df912fdf7509fe4b0d9a66bb2e6369c998928bbbe74d35d5b7.gltf"
+     ],
+     "triangles": 620,
+     "textureSize": 512,
+     "normalMap": false,
+     "bytes": 104578
+    },
+    {
+     "level": 2,
+     "model": "./content/88dfa590953d799e4370524ac8663bf3a36da37eff6a8cae851ccf8b232cba1d.gltf",
+     "resources": [
+      "./content/4014ca410416d48d5f9cc30c314769e3d40ca2f45a673e618790647f546cff67.bin",
+      "./content/3b00a3277f17de116c879b7899f71f5f0fc033fd16c4817e656f4f0a6ffa0880.ktx2",
+      "./content/88dfa590953d799e4370524ac8663bf3a36da37eff6a8cae851ccf8b232cba1d.gltf"
+     ],
+     "triangles": 526,
+     "textureSize": 256,
+     "normalMap": false,
+     "bytes": 53755
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/69e8c4b6473add1389fd412fcd93846f236b8dd5c8ef093f49c8c159769912aa.gltf",
+    "resources": [
+     "./content/f06ab8034029b92db3fbdc02d57dcf29ef23e11a992db954b36bbbffa5b61884.bin",
+     "./content/7fa9980350414c8ece598bbb672fae5a5ccd7e45b1f7cd8fc1ad91f8bc636aa3.ktx2",
+     "./content/69e8c4b6473add1389fd412fcd93846f236b8dd5c8ef093f49c8c159769912aa.gltf"
+    ],
+    "triangles": 1300,
+    "textureSize": 512,
+    "normalMap": false,
+    "bytes": 122729
+   }
+  },
+  "spikes": {
+   "name": "뾰족말뚝",
+   "category": "defense",
+   "height": 1.0074,
+   "bounds": [
+    3.4001,
+    1.0074,
+    0.8218
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/80cc3e32830ea4488d6e50b52855fb0d8d31e5b465cac98938d2e813448c13fa.gltf",
+     "resources": [
+      "./content/ed52ddc4a99089e795c2cd7a36d759821f6339d754323c9d17a13072d625c9b3.bin",
+      "./content/5f7435a60739c738938e70f155ad81e5f715c870af0d9cf00d5931bf95769f4d.ktx2",
+      "./content/80cc3e32830ea4488d6e50b52855fb0d8d31e5b465cac98938d2e813448c13fa.gltf"
+     ],
+     "triangles": 899,
+     "textureSize": 512,
+     "normalMap": false,
+     "bytes": 95238
+    },
+    {
+     "level": 1,
+     "model": "./content/7dbd5db73c6dd35472a0841baecf160da83149f17457afd7de4a63cac810c176.gltf",
+     "resources": [
+      "./content/c3b10d06cc1c9f8ae72d412c64af946dfdaf48f41f145308ec27536837dba577.bin",
+      "./content/0eb0411251e6dda14988f166b16a824d8ba57e6bde997bd546ed8c5b731e0033.ktx2",
+      "./content/7dbd5db73c6dd35472a0841baecf160da83149f17457afd7de4a63cac810c176.gltf"
+     ],
+     "triangles": 419,
+     "textureSize": 256,
+     "normalMap": false,
+     "bytes": 40775
+    },
+    {
+     "level": 2,
+     "model": "./content/dba58ae070a8eccb96a41392c298e67891c49d261183da6f2d9b6e29aefbbdab.gltf",
+     "resources": [
+      "./content/866d7cda4b610c4fcb310473d181103882a56b4f9f624acffe1b3dfcf6626a75.bin",
+      "./content/b2c3ee59b848e15b98866fc1620ae92acbd993f5a441a0622478d6b4691a5ded.ktx2",
+      "./content/dba58ae070a8eccb96a41392c298e67891c49d261183da6f2d9b6e29aefbbdab.gltf"
+     ],
+     "triangles": 234,
+     "textureSize": 128,
+     "normalMap": false,
+     "bytes": 21666
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/955f81c8be99470f7161892fcbe373a760482806853edece99a3fa09ab9bf24e.gltf",
+    "resources": [
+     "./content/ed52ddc4a99089e795c2cd7a36d759821f6339d754323c9d17a13072d625c9b3.bin",
+     "./content/0eb0411251e6dda14988f166b16a824d8ba57e6bde997bd546ed8c5b731e0033.ktx2",
+     "./content/955f81c8be99470f7161892fcbe373a760482806853edece99a3fa09ab9bf24e.gltf"
+    ],
+    "triangles": 899,
+    "textureSize": 256,
+    "normalMap": false,
+    "bytes": 52952
+   }
+  },
+  "clinic": {
+   "name": "치료소",
+   "category": "building",
+   "height": 6.3375,
+   "bounds": [
+    7.3983,
+    6.3375,
+    7.4479
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/6161f188d80bd039aed5c6d64f7be4e1820c58633b677db250120949196d7c1e.gltf",
+     "resources": [
+      "./content/0fc81305f6482554f799c94016f502056599f65dad86bb7d236fa3d81ee97879.bin",
+      "./content/417ec204d0a116cbf03494366b1ce1b7e84c1b3dc19e53ce379ebe3260aec0cf.ktx2",
+      "./content/6161f188d80bd039aed5c6d64f7be4e1820c58633b677db250120949196d7c1e.gltf"
+     ],
+     "triangles": 7800,
+     "textureSize": 2048,
+     "normalMap": false,
+     "bytes": 1079922
+    },
+    {
+     "level": 1,
+     "model": "./content/6bf7d6d1c5930985da8fbf23f72d0a05d1ebc0adafabd02e40d9209b6252f7d2.gltf",
+     "resources": [
+      "./content/45e1b0ed714fab6dd0c2dfe58ca3ee65bfd5522ebac6e350336456af76a9e0d0.bin",
+      "./content/921806342a8db68a56cdfa22959af99ce931e91a3badb76361cfc9d46eb32c75.ktx2",
+      "./content/6bf7d6d1c5930985da8fbf23f72d0a05d1ebc0adafabd02e40d9209b6252f7d2.gltf"
+     ],
+     "triangles": 3600,
+     "textureSize": 1024,
+     "normalMap": false,
+     "bytes": 388882
+    },
+    {
+     "level": 2,
+     "model": "./content/378c6d54f6ca8859d9ab6a52a074e5d28f76956a6e2288b2ba697cab9afb075a.gltf",
+     "resources": [
+      "./content/635d40f23171b6447e47d3200b1924867a955efaf068e00b1186fcce4603fad9.bin",
+      "./content/b1926d2f03a42c4391bffb874edff545a73d02a1621b73f66a416655c5e574f7.ktx2",
+      "./content/378c6d54f6ca8859d9ab6a52a074e5d28f76956a6e2288b2ba697cab9afb075a.gltf"
+     ],
+     "triangles": 1801,
+     "textureSize": 512,
+     "normalMap": false,
+     "bytes": 172946
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/f759f4dc67922724f5cd6ec21b379daa6d3a656e232b9d486d960088c6c745ce.gltf",
+    "resources": [
+     "./content/0fc81305f6482554f799c94016f502056599f65dad86bb7d236fa3d81ee97879.bin",
+     "./content/921806342a8db68a56cdfa22959af99ce931e91a3badb76361cfc9d46eb32c75.ktx2",
+     "./content/f759f4dc67922724f5cd6ec21b379daa6d3a656e232b9d486d960088c6c745ce.gltf"
+    ],
+    "triangles": 7800,
+    "textureSize": 1024,
+    "normalMap": false,
+    "bytes": 516713
+   }
+  },
+  "ward": {
+   "name": "병동",
+   "category": "building",
+   "height": 3.3441,
+   "bounds": [
+    6.6174,
+    3.3441,
+    3.5986
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/1f4348431caa5fd558a343b223489f65ccbe808cfe2b0278101380e3e89145f6.gltf",
+     "resources": [
+      "./content/ab83cc65d6273c9789abb36ec4e3efe9ace27c5f7b2dced5d6bba5efe11fd855.bin",
+      "./content/2afba70ccd433dbc17fa4cfee0c67d255f9d297051124b804d3fb2e43f0e76a1.ktx2",
+      "./content/1f4348431caa5fd558a343b223489f65ccbe808cfe2b0278101380e3e89145f6.gltf"
+     ],
+     "triangles": 5600,
+     "textureSize": 2048,
+     "normalMap": false,
+     "bytes": 960028
+    },
+    {
+     "level": 1,
+     "model": "./content/50b1cb427e4da8f6edeb87c2907a4db75e081111c45589e1fc7d60c0152d8a70.gltf",
+     "resources": [
+      "./content/b3254c60a60b0c0573aa624061cd68ebdbadc7987b209bd2efee86c410b1bc45.bin",
+      "./content/dd422b07c9ac53a956c703dd9461f9512c5f60a53959c1f65375ade332eb4124.ktx2",
+      "./content/50b1cb427e4da8f6edeb87c2907a4db75e081111c45589e1fc7d60c0152d8a70.gltf"
+     ],
+     "triangles": 2899,
+     "textureSize": 1024,
+     "normalMap": false,
+     "bytes": 349440
+    },
+    {
+     "level": 2,
+     "model": "./content/e88fd1943e3e9aaa1216d38f7991498496128059ccd5c4557f599b77bfe1e915.gltf",
+     "resources": [
+      "./content/6fdb8bd9802fc34a9dda328d6f6adbacc11427a39fac09dbe4eace9f97f6225f.bin",
+      "./content/6b80b14974155782a4bf8df124acc18e4c0d55b272c6451ff1ccddb61a8454e7.ktx2",
+      "./content/e88fd1943e3e9aaa1216d38f7991498496128059ccd5c4557f599b77bfe1e915.gltf"
+     ],
+     "triangles": 1260,
+     "textureSize": 512,
+     "normalMap": false,
+     "bytes": 153136
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/083d0525aab05427a8d24045c4c837f80c6974998fd206a682ba87008b18b571.gltf",
+    "resources": [
+     "./content/ab83cc65d6273c9789abb36ec4e3efe9ace27c5f7b2dced5d6bba5efe11fd855.bin",
+     "./content/dd422b07c9ac53a956c703dd9461f9512c5f60a53959c1f65375ade332eb4124.ktx2",
+     "./content/083d0525aab05427a8d24045c4c837f80c6974998fd206a682ba87008b18b571.gltf"
+    ],
+    "triangles": 5600,
+    "textureSize": 1024,
+    "normalMap": false,
+    "bytes": 416184
+   }
+  },
+  "apothecary": {
+   "name": "약 짓는 작업대",
+   "category": "prop",
+   "height": 2.4235,
+   "bounds": [
+    3.092,
+    2.4235,
+    1.5294
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/72d692fd636368d9f9abaa0cdb9d41e14d866bb00d6fee5b03d647beff368d11.gltf",
+     "resources": [
+      "./content/bec9c8a9dcb00c39e25cd7f867c20ea861d5b94b53d3c8c8aa49acd9138c627c.bin",
+      "./content/0889e5d4dfc8c8de2abb24c852409b6a9c509734fb047e4b1eef1d89dad06363.ktx2",
+      "./content/72d692fd636368d9f9abaa0cdb9d41e14d866bb00d6fee5b03d647beff368d11.gltf"
+     ],
+     "triangles": 4799,
+     "textureSize": 1024,
+     "normalMap": false,
+     "bytes": 424128
+    },
+    {
+     "level": 1,
+     "model": "./content/ac9fe8d1c8f30a5595ee402ee693cb6961983bffb704ca01851145a0785baf03.gltf",
+     "resources": [
+      "./content/9096529a52b160eda5100dd7a085d905fd9ebf19a6a1b2ee7bf5f95d7a8f0cff.bin",
+      "./content/62fbc5175cc9d844876c2da09e2a756f351671e0dd29b53beb6d80d07f8f671d.ktx2",
+      "./content/ac9fe8d1c8f30a5595ee402ee693cb6961983bffb704ca01851145a0785baf03.gltf"
+     ],
+     "triangles": 2325,
+     "textureSize": 512,
+     "normalMap": false,
+     "bytes": 188630
+    },
+    {
+     "level": 2,
+     "model": "./content/2c9c419cb816209387db6a8afe7957b9821eff6b9297bcb60e49cfe2e46e783e.gltf",
+     "resources": [
+      "./content/5c460708ac01e244f1e08d9ca97c03690774fe8aeae87452a0ecdb2720196da2.bin",
+      "./content/b6c89384186de5e4586171b40e0c67e3b5e6bd1513d9efada8c4d83c332ddb81.ktx2",
+      "./content/2c9c419cb816209387db6a8afe7957b9821eff6b9297bcb60e49cfe2e46e783e.gltf"
+     ],
+     "triangles": 2325,
+     "textureSize": 256,
+     "normalMap": false,
+     "bytes": 132208
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/4ac3e866ac943f310e77bd52c5523fb2be3ca2e446bb17196d6b88f4fd5b88fb.gltf",
+    "resources": [
+     "./content/bec9c8a9dcb00c39e25cd7f867c20ea861d5b94b53d3c8c8aa49acd9138c627c.bin",
+     "./content/62fbc5175cc9d844876c2da09e2a756f351671e0dd29b53beb6d80d07f8f671d.ktx2",
+     "./content/4ac3e866ac943f310e77bd52c5523fb2be3ca2e446bb17196d6b88f4fd5b88fb.gltf"
+    ],
+    "triangles": 4799,
+    "textureSize": 512,
+    "normalMap": false,
+    "bytes": 268325
+   }
+  },
+  "smithy": {
+   "name": "대장간",
+   "category": "building",
+   "height": 5.7963,
+   "bounds": [
+    7.4002,
+    5.7963,
+    6.3888
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/2a0067ee08307b03f66bc2012010cb764a627860df07274672545978e1d0c042.gltf",
+     "resources": [
+      "./content/b9df88048647f033e7d435078ef2d721280d3ed74cded162e0ea5137f1f29a2a.bin",
+      "./content/aaa7816ec77ea9fb302377ddef89ba8e5ed2bea93306b8963f5ba96b7d7ce707.ktx2",
+      "./content/2a0067ee08307b03f66bc2012010cb764a627860df07274672545978e1d0c042.gltf"
+     ],
+     "triangles": 7999,
+     "textureSize": 2048,
+     "normalMap": false,
+     "bytes": 1050780
+    },
+    {
+     "level": 1,
+     "model": "./content/117ab14b6a57fc90a2ec975493c3d45cc3f10d3acefbb1427b07bde9434f85fe.gltf",
+     "resources": [
+      "./content/bc0bf8e17c2aaf73c8fb9ff38548014f0cb669f460e05d2764fc18fb892ba209.bin",
+      "./content/ab9e6d6da9337fac3677d6f58c2e5d1505c5f150fffa8dc741cd89fbdd87ad21.ktx2",
+      "./content/117ab14b6a57fc90a2ec975493c3d45cc3f10d3acefbb1427b07bde9434f85fe.gltf"
+     ],
+     "triangles": 3800,
+     "textureSize": 1024,
+     "normalMap": false,
+     "bytes": 381147
+    },
+    {
+     "level": 2,
+     "model": "./content/813bc942be7965412e70eee93055562c3eb477df56d1e5824235bdede0d19b32.gltf",
+     "resources": [
+      "./content/0549dcbd2e559e47bebd28e363402b22eab6a14421d709a09df5184262d61af0.bin",
+      "./content/171b61aa9bc1aaf1060b76441b03fc696e4ead94c1c6b3e01f20f4db5e7c0e46.ktx2",
+      "./content/813bc942be7965412e70eee93055562c3eb477df56d1e5824235bdede0d19b32.gltf"
+     ],
+     "triangles": 1600,
+     "textureSize": 512,
+     "normalMap": false,
+     "bytes": 168115
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/a93044997cd794e3224407ca13f98c6e94237025c012b13225619e0439844d44.gltf",
+    "resources": [
+     "./content/b9df88048647f033e7d435078ef2d721280d3ed74cded162e0ea5137f1f29a2a.bin",
+     "./content/ab9e6d6da9337fac3677d6f58c2e5d1505c5f150fffa8dc741cd89fbdd87ad21.ktx2",
+     "./content/a93044997cd794e3224407ca13f98c6e94237025c012b13225619e0439844d44.gltf"
+    ],
+    "triangles": 7999,
+    "textureSize": 1024,
+    "normalMap": false,
+    "bytes": 491461
+   }
+  },
+  "training": {
+   "name": "훈련장 막사",
+   "category": "building",
+   "height": 4.7829,
+   "bounds": [
+    7.6012,
+    4.7829,
+    5.1961
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/08b815f9f5ad9d6d935a1c33bc6b5818ee925e1f9fe96c65cfbc6c7583b3195c.gltf",
+     "resources": [
+      "./content/02c0a0a55792bd38dc0cf5915e3db2fc4e2d2edba513c87699f75213b1193a80.bin",
+      "./content/2f3ce4510e60540d481a7e236997c84c34a97ab12954655bb0a45262a8eb365e.ktx2",
+      "./content/08b815f9f5ad9d6d935a1c33bc6b5818ee925e1f9fe96c65cfbc6c7583b3195c.gltf"
+     ],
+     "triangles": 5600,
+     "textureSize": 1024,
+     "normalMap": false,
+     "bytes": 428404
+    },
+    {
+     "level": 1,
+     "model": "./content/2fdf351307ad264fc2b82b77a9b1adbec458cd9a84b3e0de14093846da4ae807.gltf",
+     "resources": [
+      "./content/5ac7afe98653e0b23f1f96c7346acf091fb41ae26c585ee95c3c966007b375fc.bin",
+      "./content/1e455b4a50010d67fe19297f81973c878989f10f117e7afbea948dc43cb37535.ktx2",
+      "./content/2fdf351307ad264fc2b82b77a9b1adbec458cd9a84b3e0de14093846da4ae807.gltf"
+     ],
+     "triangles": 2699,
+     "textureSize": 512,
+     "normalMap": false,
+     "bytes": 212147
+    },
+    {
+     "level": 2,
+     "model": "./content/f9ff44fecb2556d946e578a7f4d284f82b44b03fc51a5b8cdef8a7f21a06ac8c.gltf",
+     "resources": [
+      "./content/5779fb016d9908fecab7b221f88908f1b971e88756c110569d906d036ef992f2.bin",
+      "./content/8039757106364189cbf941f936ff3d5112bf693a92ffe1b59156c147e844c567.ktx2",
+      "./content/f9ff44fecb2556d946e578a7f4d284f82b44b03fc51a5b8cdef8a7f21a06ac8c.gltf"
+     ],
+     "triangles": 1360,
+     "textureSize": 256,
+     "normalMap": false,
+     "bytes": 108150
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/03488b4803a77d7953f8d5f8aeaf63602d797731ceb8048d02294b298731a6b1.gltf",
+    "resources": [
+     "./content/02c0a0a55792bd38dc0cf5915e3db2fc4e2d2edba513c87699f75213b1193a80.bin",
+     "./content/1e455b4a50010d67fe19297f81973c878989f10f117e7afbea948dc43cb37535.ktx2",
+     "./content/03488b4803a77d7953f8d5f8aeaf63602d797731ceb8048d02294b298731a6b1.gltf"
+    ],
+    "triangles": 5600,
+    "textureSize": 512,
+    "normalMap": false,
+    "bytes": 290717
+   }
+  },
+  "training-dummy": {
+   "name": "훈련용 허수아비",
+   "category": "prop",
+   "height": 1.85,
+   "bounds": [
+    1.4353,
+    1.85,
+    1.1181
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/a880e017fef959f27ae2319be704a5774f084b56a63cafe64b938627eb85de64.gltf",
+     "resources": [
+      "./content/d680fd68e8cf8f4bb87ec279594925d1b70deea3f65e81226a7704ca17f9a4b0.bin",
+      "./content/569d156c35e870d9b0f677edc8e9a1bf5e1be9a676f51042e49b24a9967744d9.ktx2",
+      "./content/a880e017fef959f27ae2319be704a5774f084b56a63cafe64b938627eb85de64.gltf"
+     ],
+     "triangles": 1500,
+     "textureSize": 512,
+     "normalMap": false,
+     "bytes": 131674
+    },
+    {
+     "level": 1,
+     "model": "./content/99db036854969cd720fcc3a4fe9817550e94d92d895c979ce6a6b6a98e7f91fb.gltf",
+     "resources": [
+      "./content/aa2be18d4415d938208447f2d8766ee723e1df510723de3417da5965b7b2d0ed.bin",
+      "./content/4f7b52837396abbbe1667adae947892511c8354ceef7e57c44acd6b09725e275.ktx2",
+      "./content/99db036854969cd720fcc3a4fe9817550e94d92d895c979ce6a6b6a98e7f91fb.gltf"
+     ],
+     "triangles": 699,
+     "textureSize": 256,
+     "normalMap": false,
+     "bytes": 56973
+    },
+    {
+     "level": 2,
+     "model": "./content/1eab2b4c7d2c75c3c413e202c64a4ac236fe2434a7483587a2677b0e9c7ccb83.gltf",
+     "resources": [
+      "./content/dac19dd40d28c87e667a0fde02f5512beb5ed8a438de2e8dc033850c1bd4adb4.bin",
+      "./content/bb759835ee919a447d8fd06e8e1cb99c7f5a9d3078ba1ee042aab2f84b518aea.ktx2",
+      "./content/1eab2b4c7d2c75c3c413e202c64a4ac236fe2434a7483587a2677b0e9c7ccb83.gltf"
+     ],
+     "triangles": 484,
+     "textureSize": 128,
+     "normalMap": false,
+     "bytes": 34766
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/84b60d8da8ec5751e0ec9256cc05a9eaf40fa9350aaba12b33f986528c1d2212.gltf",
+    "resources": [
+     "./content/d680fd68e8cf8f4bb87ec279594925d1b70deea3f65e81226a7704ca17f9a4b0.bin",
+     "./content/4f7b52837396abbbe1667adae947892511c8354ceef7e57c44acd6b09725e275.ktx2",
+     "./content/84b60d8da8ec5751e0ec9256cc05a9eaf40fa9350aaba12b33f986528c1d2212.gltf"
+    ],
+    "triangles": 1500,
+    "textureSize": 256,
+    "normalMap": false,
+    "bytes": 78693
+   }
+  },
+  "bell-tower": {
+   "name": "종탑",
+   "category": "tower",
+   "height": 9.9945,
+   "bounds": [
+    3.5453,
+    9.9945,
+    4.3046
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/33d90c1dc22060bd6dfaa10cf3ed3d02d9c6ac7a16a3421038f11e384b499da4.gltf",
+     "resources": [
+      "./content/212fbd9c0b5bbee28cbb94b83eb7229da3c1d240925906ffaea4a738aee94b69.bin",
+      "./content/c11fec6cc18d37995af91d22194ed09a3bb7d85b1c0b7e95eafff30b16d51e45.ktx2",
+      "./content/33d90c1dc22060bd6dfaa10cf3ed3d02d9c6ac7a16a3421038f11e384b499da4.gltf"
+     ],
+     "triangles": 4600,
+     "textureSize": 1024,
+     "normalMap": false,
+     "bytes": 387819
+    },
+    {
+     "level": 1,
+     "model": "./content/27d56a93a4599257a37e4e5b3f88e4fa1e1181cebe0a886943d6e4387dd1c35d.gltf",
+     "resources": [
+      "./content/2616421cd8a6516c3e909157723e896b6fc32e64e1f2f4839df50c2198e36812.bin",
+      "./content/c1c2c1e65d8f7b7e1084496b337e2c7b20aeb86954bcad0e42bdcba0b2d89f14.ktx2",
+      "./content/27d56a93a4599257a37e4e5b3f88e4fa1e1181cebe0a886943d6e4387dd1c35d.gltf"
+     ],
+     "triangles": 2299,
+     "textureSize": 512,
+     "normalMap": false,
+     "bytes": 187047
+    },
+    {
+     "level": 2,
+     "model": "./content/7f10e3dafa62b1fc4b38d720c5aad88c7b8da1df9bfc70564b9db7f1e7aeffae.gltf",
+     "resources": [
+      "./content/63ed73cdb11540aab3b7a2a9cdc9fc35572f0f60b54faf993d47706e0a3daa6d.bin",
+      "./content/3af7e807ce602822daef4ecdef923f9d2728795215bcdbbd63faa68f09c3ab30.ktx2",
+      "./content/7f10e3dafa62b1fc4b38d720c5aad88c7b8da1df9bfc70564b9db7f1e7aeffae.gltf"
+     ],
+     "triangles": 1209,
+     "textureSize": 256,
+     "normalMap": false,
+     "bytes": 101181
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/592132aefa9d57a7950ad11c263e99678c6201369015eafd73c58da3a3698bf8.gltf",
+    "resources": [
+     "./content/212fbd9c0b5bbee28cbb94b83eb7229da3c1d240925906ffaea4a738aee94b69.bin",
+     "./content/c1c2c1e65d8f7b7e1084496b337e2c7b20aeb86954bcad0e42bdcba0b2d89f14.ktx2",
+     "./content/592132aefa9d57a7950ad11c263e99678c6201369015eafd73c58da3a3698bf8.gltf"
+    ],
+    "triangles": 4600,
+    "textureSize": 512,
+    "normalMap": false,
+    "bytes": 245073
+   }
+  },
+  "flagstones": {
+   "name": "판석",
+   "category": "ground",
+   "height": 0.1506,
+   "bounds": [
+    3.6718,
+    0.1506,
+    2.2383
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/ff1978f74a6c95687917783b9fb843346513bfd430b4bf5ba0c6ce9641673f37.gltf",
+     "resources": [
+      "./content/494068c0f2737a03836bdb60d47efab0569d1d9e995f9bf8fe60379f7f5216f9.bin",
+      "./content/b952b37b58ce591afebd48888f422a14d8503bd7239f8e8d28aedea376010ee7.ktx2",
+      "./content/ff1978f74a6c95687917783b9fb843346513bfd430b4bf5ba0c6ce9641673f37.gltf"
+     ],
+     "triangles": 436,
+     "textureSize": 512,
+     "normalMap": false,
+     "bytes": 92424
+    },
+    {
+     "level": 1,
+     "model": "./content/59d0bd4d3cf7c6a7c01c262e14a88b155a7fb09bf387132a4ec1f2324bc167d4.gltf",
+     "resources": [
+      "./content/d191a9e4ee2f5f85a77c17fecb1c6e1f5f1e1c886a0d1a2d50195c00ca3c0d41.bin",
+      "./content/18e069ad16ae7b8d526508a0c1655d8f11d9263b447d405a856c9478aa19a768.ktx2",
+      "./content/59d0bd4d3cf7c6a7c01c262e14a88b155a7fb09bf387132a4ec1f2324bc167d4.gltf"
+     ],
+     "triangles": 436,
+     "textureSize": 256,
+     "normalMap": false,
+     "bytes": 46104
+    },
+    {
+     "level": 2,
+     "model": "./content/00556464107eb7246d4dc5d22332579430fba001845410148a86b36f55d3ba55.gltf",
+     "resources": [
+      "./content/20793c363364b1c401fae236f1d805edfc76153d3965ae9b6e4b00fac62fbe81.bin",
+      "./content/805f455553bf4f3c726b4b9c867e304416dd070e73c1984905ae4def52840c48.ktx2",
+      "./content/00556464107eb7246d4dc5d22332579430fba001845410148a86b36f55d3ba55.gltf"
+     ],
+     "triangles": 436,
+     "textureSize": 128,
+     "normalMap": false,
+     "bytes": 32492
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/95770281410938e749cf45a5aeb4828ecbc0133558a4a7dca89afec92312af93.gltf",
+    "resources": [
+     "./content/494068c0f2737a03836bdb60d47efab0569d1d9e995f9bf8fe60379f7f5216f9.bin",
+     "./content/18e069ad16ae7b8d526508a0c1655d8f11d9263b447d405a856c9478aa19a768.ktx2",
+     "./content/95770281410938e749cf45a5aeb4828ecbc0133558a4a7dca89afec92312af93.gltf"
+    ],
+    "triangles": 436,
+    "textureSize": 256,
+    "normalMap": false,
+    "bytes": 46096
+   }
+  }
+ },
+ "resources": [
+  "./content/00556464107eb7246d4dc5d22332579430fba001845410148a86b36f55d3ba55.gltf",
+  "./content/02c0a0a55792bd38dc0cf5915e3db2fc4e2d2edba513c87699f75213b1193a80.bin",
+  "./content/03488b4803a77d7953f8d5f8aeaf63602d797731ceb8048d02294b298731a6b1.gltf",
+  "./content/0549dcbd2e559e47bebd28e363402b22eab6a14421d709a09df5184262d61af0.bin",
+  "./content/083d0525aab05427a8d24045c4c837f80c6974998fd206a682ba87008b18b571.gltf",
+  "./content/0889e5d4dfc8c8de2abb24c852409b6a9c509734fb047e4b1eef1d89dad06363.ktx2",
+  "./content/08b815f9f5ad9d6d935a1c33bc6b5818ee925e1f9fe96c65cfbc6c7583b3195c.gltf",
+  "./content/0c568b79a04885886e928467e17b7ef75e4c3a4eeb48e9777105bc13bd0128af.ktx2",
+  "./content/0c7367785661f4fec321fc21bfe4f82b92354687c7823be4a56d4a2ab2f643df.ktx2",
+  "./content/0eb0411251e6dda14988f166b16a824d8ba57e6bde997bd546ed8c5b731e0033.ktx2",
+  "./content/0fc81305f6482554f799c94016f502056599f65dad86bb7d236fa3d81ee97879.bin",
+  "./content/117ab14b6a57fc90a2ec975493c3d45cc3f10d3acefbb1427b07bde9434f85fe.gltf",
+  "./content/16dd17905d94074343c1132499cd51cfb5b7c3a16ea526b34797ed3f4fa5d542.bin",
+  "./content/171b61aa9bc1aaf1060b76441b03fc696e4ead94c1c6b3e01f20f4db5e7c0e46.ktx2",
+  "./content/183ad3b3fd8bc1df912fdf7509fe4b0d9a66bb2e6369c998928bbbe74d35d5b7.gltf",
+  "./content/18e069ad16ae7b8d526508a0c1655d8f11d9263b447d405a856c9478aa19a768.ktx2",
+  "./content/1daf5877e5e88163e4ca546fe83fe66524169ffd4d88db8a8e1ed11a6f17963e.gltf",
+  "./content/1e455b4a50010d67fe19297f81973c878989f10f117e7afbea948dc43cb37535.ktx2",
+  "./content/1eab2b4c7d2c75c3c413e202c64a4ac236fe2434a7483587a2677b0e9c7ccb83.gltf",
+  "./content/1f4348431caa5fd558a343b223489f65ccbe808cfe2b0278101380e3e89145f6.gltf",
+  "./content/20793c363364b1c401fae236f1d805edfc76153d3965ae9b6e4b00fac62fbe81.bin",
+  "./content/212fbd9c0b5bbee28cbb94b83eb7229da3c1d240925906ffaea4a738aee94b69.bin",
+  "./content/2616421cd8a6516c3e909157723e896b6fc32e64e1f2f4839df50c2198e36812.bin",
+  "./content/263d9ae1614468a4e0a18b7f3d732807665af89a63dedcab34dda837f2ba9dda.ktx2",
+  "./content/27d56a93a4599257a37e4e5b3f88e4fa1e1181cebe0a886943d6e4387dd1c35d.gltf",
+  "./content/2a0067ee08307b03f66bc2012010cb764a627860df07274672545978e1d0c042.gltf",
+  "./content/2afba70ccd433dbc17fa4cfee0c67d255f9d297051124b804d3fb2e43f0e76a1.ktx2",
+  "./content/2c9c419cb816209387db6a8afe7957b9821eff6b9297bcb60e49cfe2e46e783e.gltf",
+  "./content/2f3ce4510e60540d481a7e236997c84c34a97ab12954655bb0a45262a8eb365e.ktx2",
+  "./content/2fdf351307ad264fc2b82b77a9b1adbec458cd9a84b3e0de14093846da4ae807.gltf",
+  "./content/33d90c1dc22060bd6dfaa10cf3ed3d02d9c6ac7a16a3421038f11e384b499da4.gltf",
+  "./content/378c6d54f6ca8859d9ab6a52a074e5d28f76956a6e2288b2ba697cab9afb075a.gltf",
+  "./content/38beead5c9d9e971161bd3350ebeb6effed6e4a9405839c7afab733049f2fbf2.gltf",
+  "./content/3af7e807ce602822daef4ecdef923f9d2728795215bcdbbd63faa68f09c3ab30.ktx2",
+  "./content/3b00a3277f17de116c879b7899f71f5f0fc033fd16c4817e656f4f0a6ffa0880.ktx2",
+  "./content/4014ca410416d48d5f9cc30c314769e3d40ca2f45a673e618790647f546cff67.bin",
+  "./content/417ec204d0a116cbf03494366b1ce1b7e84c1b3dc19e53ce379ebe3260aec0cf.ktx2",
+  "./content/45e1b0ed714fab6dd0c2dfe58ca3ee65bfd5522ebac6e350336456af76a9e0d0.bin",
+  "./content/494068c0f2737a03836bdb60d47efab0569d1d9e995f9bf8fe60379f7f5216f9.bin",
+  "./content/4ac3e866ac943f310e77bd52c5523fb2be3ca2e446bb17196d6b88f4fd5b88fb.gltf",
+  "./content/4f7b52837396abbbe1667adae947892511c8354ceef7e57c44acd6b09725e275.ktx2",
+  "./content/50b1cb427e4da8f6edeb87c2907a4db75e081111c45589e1fc7d60c0152d8a70.gltf",
+  "./content/51a749e5e31f95a9edfaa56c710a22c913ccd1c3aedb974c47ec4cfc3bae7035.bin",
+  "./content/569d156c35e870d9b0f677edc8e9a1bf5e1be9a676f51042e49b24a9967744d9.ktx2",
+  "./content/5779fb016d9908fecab7b221f88908f1b971e88756c110569d906d036ef992f2.bin",
+  "./content/592132aefa9d57a7950ad11c263e99678c6201369015eafd73c58da3a3698bf8.gltf",
+  "./content/5973e23a18a8150f67dc9154df5337638e45a3e57718c4cab4dbc9cd3657870d.gltf",
+  "./content/5975fb8bd231c6bd3355f8798b10cad2e0339e34736075c5441b1e3217e3c83b.bin",
+  "./content/59d0bd4d3cf7c6a7c01c262e14a88b155a7fb09bf387132a4ec1f2324bc167d4.gltf",
+  "./content/5ac7afe98653e0b23f1f96c7346acf091fb41ae26c585ee95c3c966007b375fc.bin",
+  "./content/5c460708ac01e244f1e08d9ca97c03690774fe8aeae87452a0ecdb2720196da2.bin",
+  "./content/5f7435a60739c738938e70f155ad81e5f715c870af0d9cf00d5931bf95769f4d.ktx2",
+  "./content/6161f188d80bd039aed5c6d64f7be4e1820c58633b677db250120949196d7c1e.gltf",
+  "./content/62fbc5175cc9d844876c2da09e2a756f351671e0dd29b53beb6d80d07f8f671d.ktx2",
+  "./content/635d40f23171b6447e47d3200b1924867a955efaf068e00b1186fcce4603fad9.bin",
+  "./content/63ed73cdb11540aab3b7a2a9cdc9fc35572f0f60b54faf993d47706e0a3daa6d.bin",
+  "./content/69e8c4b6473add1389fd412fcd93846f236b8dd5c8ef093f49c8c159769912aa.gltf",
+  "./content/6a09fa2d3954cfcf8315a367b4de63369c8619199472b4ace277eb9e775a2e1b.gltf",
+  "./content/6b80b14974155782a4bf8df124acc18e4c0d55b272c6451ff1ccddb61a8454e7.ktx2",
+  "./content/6bf7d6d1c5930985da8fbf23f72d0a05d1ebc0adafabd02e40d9209b6252f7d2.gltf",
+  "./content/6f960c64ee1c4eafec69e5fab1be907f419a3632cf6b67af94c976840012ff4b.gltf",
+  "./content/6fdb8bd9802fc34a9dda328d6f6adbacc11427a39fac09dbe4eace9f97f6225f.bin",
+  "./content/72d692fd636368d9f9abaa0cdb9d41e14d866bb00d6fee5b03d647beff368d11.gltf",
+  "./content/76f51fd868cd867a6a1563b5ff5625fb4c5afdfa98e12106214596e65178557e.ktx2",
+  "./content/78820ec894d1f5129f140380189737e946a4da5219b9c9f8aedb65c73bb6c29f.gltf",
+  "./content/7b2a45ecf05e0c27943e38fb5ef5253992d44cfa58e50bd90718cf6ed731fce7.gltf",
+  "./content/7dbd5db73c6dd35472a0841baecf160da83149f17457afd7de4a63cac810c176.gltf",
+  "./content/7f10e3dafa62b1fc4b38d720c5aad88c7b8da1df9bfc70564b9db7f1e7aeffae.gltf",
+  "./content/7fa9980350414c8ece598bbb672fae5a5ccd7e45b1f7cd8fc1ad91f8bc636aa3.ktx2",
+  "./content/7fcb3c4d55537700e2a8cbb22980196595e5d3cb9bbb421701b291b8205df186.gltf",
+  "./content/8039757106364189cbf941f936ff3d5112bf693a92ffe1b59156c147e844c567.ktx2",
+  "./content/805f455553bf4f3c726b4b9c867e304416dd070e73c1984905ae4def52840c48.ktx2",
+  "./content/80cc3e32830ea4488d6e50b52855fb0d8d31e5b465cac98938d2e813448c13fa.gltf",
+  "./content/813bc942be7965412e70eee93055562c3eb477df56d1e5824235bdede0d19b32.gltf",
+  "./content/84b60d8da8ec5751e0ec9256cc05a9eaf40fa9350aaba12b33f986528c1d2212.gltf",
+  "./content/866d7cda4b610c4fcb310473d181103882a56b4f9f624acffe1b3dfcf6626a75.bin",
+  "./content/88dfa590953d799e4370524ac8663bf3a36da37eff6a8cae851ccf8b232cba1d.gltf",
+  "./content/9096529a52b160eda5100dd7a085d905fd9ebf19a6a1b2ee7bf5f95d7a8f0cff.bin",
+  "./content/921806342a8db68a56cdfa22959af99ce931e91a3badb76361cfc9d46eb32c75.ktx2",
+  "./content/955f81c8be99470f7161892fcbe373a760482806853edece99a3fa09ab9bf24e.gltf",
+  "./content/95770281410938e749cf45a5aeb4828ecbc0133558a4a7dca89afec92312af93.gltf",
+  "./content/99db036854969cd720fcc3a4fe9817550e94d92d895c979ce6a6b6a98e7f91fb.gltf",
+  "./content/9a4fa51404f0f73d613d78a9f020515a98d4cc80aaa3f1a4e307d32f2ea1a8a3.bin",
+  "./content/a880e017fef959f27ae2319be704a5774f084b56a63cafe64b938627eb85de64.gltf",
+  "./content/a93044997cd794e3224407ca13f98c6e94237025c012b13225619e0439844d44.gltf",
+  "./content/aa2be18d4415d938208447f2d8766ee723e1df510723de3417da5965b7b2d0ed.bin",
+  "./content/aaa7816ec77ea9fb302377ddef89ba8e5ed2bea93306b8963f5ba96b7d7ce707.ktx2",
+  "./content/ab83cc65d6273c9789abb36ec4e3efe9ace27c5f7b2dced5d6bba5efe11fd855.bin",
+  "./content/ab9e6d6da9337fac3677d6f58c2e5d1505c5f150fffa8dc741cd89fbdd87ad21.ktx2",
+  "./content/ac9fe8d1c8f30a5595ee402ee693cb6961983bffb704ca01851145a0785baf03.gltf",
+  "./content/b1926d2f03a42c4391bffb874edff545a73d02a1621b73f66a416655c5e574f7.ktx2",
+  "./content/b2c3ee59b848e15b98866fc1620ae92acbd993f5a441a0622478d6b4691a5ded.ktx2",
+  "./content/b3254c60a60b0c0573aa624061cd68ebdbadc7987b209bd2efee86c410b1bc45.bin",
+  "./content/b5088576a0fb742a044c1ed6796495d5ebae7f84acd926cf7b9f51f75a892bd0.bin",
+  "./content/b6c89384186de5e4586171b40e0c67e3b5e6bd1513d9efada8c4d83c332ddb81.ktx2",
+  "./content/b952b37b58ce591afebd48888f422a14d8503bd7239f8e8d28aedea376010ee7.ktx2",
+  "./content/b9df88048647f033e7d435078ef2d721280d3ed74cded162e0ea5137f1f29a2a.bin",
+  "./content/bb759835ee919a447d8fd06e8e1cb99c7f5a9d3078ba1ee042aab2f84b518aea.ktx2",
+  "./content/bc0bf8e17c2aaf73c8fb9ff38548014f0cb669f460e05d2764fc18fb892ba209.bin",
+  "./content/bec9c8a9dcb00c39e25cd7f867c20ea861d5b94b53d3c8c8aa49acd9138c627c.bin",
+  "./content/c11fec6cc18d37995af91d22194ed09a3bb7d85b1c0b7e95eafff30b16d51e45.ktx2",
+  "./content/c1c2c1e65d8f7b7e1084496b337e2c7b20aeb86954bcad0e42bdcba0b2d89f14.ktx2",
+  "./content/c3b10d06cc1c9f8ae72d412c64af946dfdaf48f41f145308ec27536837dba577.bin",
+  "./content/ce18323e378014ddc1e4df7a015f1430af23439bd79da3fc1eb7d33cb579e184.gltf",
+  "./content/d191a9e4ee2f5f85a77c17fecb1c6e1f5f1e1c886a0d1a2d50195c00ca3c0d41.bin",
+  "./content/d680fd68e8cf8f4bb87ec279594925d1b70deea3f65e81226a7704ca17f9a4b0.bin",
+  "./content/dac19dd40d28c87e667a0fde02f5512beb5ed8a438de2e8dc033850c1bd4adb4.bin",
+  "./content/dba58ae070a8eccb96a41392c298e67891c49d261183da6f2d9b6e29aefbbdab.gltf",
+  "./content/dd422b07c9ac53a956c703dd9461f9512c5f60a53959c1f65375ade332eb4124.ktx2",
+  "./content/def10d20b935ea16efff4f557d35e06f8afddb37ad62fe230f6b60525769697a.ktx2",
+  "./content/e45cd12ec65085716b84a63ffb4e1f029b3a885c0e2e5e38204df63bafcac809.bin",
+  "./content/e88fd1943e3e9aaa1216d38f7991498496128059ccd5c4557f599b77bfe1e915.gltf",
+  "./content/eb4aa9489d215bd7ded71c5310bcf34d92966ff35140a3bf5961da34d39a1401.ktx2",
+  "./content/ecf3a272a863897b1c704e09b4619291487d163ebfce6afe46aebc3e447b1b56.ktx2",
+  "./content/ed4a14ccea23fea3f4dc64553c44357305944d745ad3e0db6974b2c0f69f9c6d.bin",
+  "./content/ed52ddc4a99089e795c2cd7a36d759821f6339d754323c9d17a13072d625c9b3.bin",
+  "./content/f06ab8034029b92db3fbdc02d57dcf29ef23e11a992db954b36bbbffa5b61884.bin",
+  "./content/f759f4dc67922724f5cd6ec21b379daa6d3a656e232b9d486d960088c6c745ce.gltf",
+  "./content/f9ff44fecb2556d946e578a7f4d284f82b44b03fc51a5b8cdef8a7f21a06ac8c.gltf",
+  "./content/ff1978f74a6c95687917783b9fb843346513bfd430b4bf5ba0c6ce9641673f37.gltf"
+ ]
+}

@@ -1471,7 +1471,7 @@ async function prepareElenaReview(){
 function updateHealthBars() {
   // 0.3 story shots (the ambush) show no health bars.
   bossBarOptions.playerPosition=actor?.position;
-  bossHealthBars.update(world.scene,world.v03?.story?.sceneActive||world.scene?.metadata?.toldScene?EMPTY_LIST:boss.encounters,screenProjection,bossBarOptions);
+  bossHealthBars.update(world.scene,world.v03?.story?.sceneActive||world.scene?.metadata?.toldScene?EMPTY_LIST:world.v03?.healthBars?.(boss.encounters)??boss.encounters,screenProjection,bossBarOptions);
   let nearGiant=ready&&isV2()&&world.cave&&boss.playerHp>0;
   if(nearGiant){nearGiant=false;const list=boss.encounters;for(let i=0;i<list.length;i++){const enemy=list[i];if(enemy.active&&enemy.phase===2&&enemy.brain.hp>0&&enemy.renderVisible!==false&&enemy.fogVisible!==false&&Vector3.DistanceSquared(actor.position,enemy.actor.position)<=6.5*6.5){nearGiant=true;break;}}}
   const markerClear=nearGiant&&cavePlayerMarkerClear(world.terrain,world.camera.globalPosition,actor.position);
@@ -2885,7 +2885,7 @@ try {
     }
     if(needGameplayV03){
       const {createChapterResidentVisits}=chapterResidentsMod,{createRidingHorse}=ridingHorseMod;
-      world.chapterResidents=createChapterResidentVisits({world,battle:boss,getPlayer:()=>actor,onDefeat:event=>{
+      world.chapterResidents=createChapterResidentVisits({world,battle:boss,getPlayer:()=>actor,playSound:(cue,options)=>{try{audio.play(cue,options);}catch{/* sound is optional */}},onDefeat:event=>{
         townServices?.defeat(event);world.v03?.defeat(event);
         goldLoot.drop(event.kind,event.position,{canLand:(_from,to)=>world.navigation.free(to,.09),heightAt:(x,z)=>world.terrain.heightAt(x,z)});
       }});

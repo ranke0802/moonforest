@@ -87,6 +87,9 @@ export async function loadAuthoredMap(world,{storage,registry=index,onCommit=()=
  if(world.mapId!==mapId||world.toolGeneration!==generation)throw Object.assign(new Error('배치 로딩 중 지역이 변경되었습니다.'),{name:'AbortError'});
  if(reference.kind==='project-file'&&(document.revision!==reference.revision||document.baseRevision!==reference.baseRevision))throw new Error('배치 파일 revision/baseRevision이 레지스트리와 다릅니다.');
  document=validatePlacementDocument(document,{catalog:ASSET_CATALOG,baseManifest:createBasePlacementManifest(mapId,{catalog:ASSET_CATALOG,placements:world.placements})});
+ // 0.4: the village's new wall and yards take the place of a few edited props too (v03/village-works.js).
+ if(world.gameplayV03&&mapId==='village'){const {keepsPlace}=await import('./v03/village-works.js');document={...document,instances:document.instances.filter(row=>keepsPlace({id:row.instanceId,asset:row.assetId,kind:row.assetId.startsWith('tree')?'tree':row.assetId==='rail-fence'?'fence':'shrub',x:row.transform.position[0],z:row.transform.position[2]}))};}
+ if(world.mapId!==mapId||world.toolGeneration!==generation)throw Object.assign(new Error('배치 로딩 중 지역이 변경되었습니다.'),{name:'AbortError'});
  const existing=world.authoredPlacements,reuse=existing&&!existing.disposed&&existing.mapId===mapId;
  const runtime=reuse?existing:new AuthoredPlacementRuntime(world,{...runtimeOptions,catalog:ASSET_CATALOG,onCommit});
  try{await runtime.apply(document);world.authoredPlacements=runtime;return runtime;}catch(error){if(!reuse)runtime.dispose();throw error;}

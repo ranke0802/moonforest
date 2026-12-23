@@ -461,7 +461,8 @@ export class BossEncounter {
     // 0.3: one attacker at a time (2026-12-08, user: two or more foes struck at once). The turn belongs
     // to the foe whose attack is under way; the others wait. A brain that can hold a step outside its
     // reach (permit, the chapter foes) keeps closing in to that ring; the others stop advancing.
-    const turn=this.world.gameplayV03&&this.kind!=='elena'?(this.world.attackTurn??={holder:null}):null,holder=turn?.holder;
+    // Whoever has turned to a villager waits for a turn of that villager's own (player.attackTurn), never for the player's.
+    const turn=this.world.gameplayV03&&this.kind!=='elena'?(player.attackTurn??(this.world.attackTurn??={holder:null})):null,holder=turn?.holder;
     const holderWindup=!!(holder?.brain?.chargeWindup?.pending||holder?.brain?.boarPreparation);
     const holderTooFar=!!(holder?.actor?.position&&player?.position&&Vector3.DistanceSquared(holder.actor.position,player.position)>324);
     const turnFree=!dialoguePaused&&(!turn||!holder||holder===this||!holder.active||holder.corpseGone||!(holder.brain?.hp>0)||holderTooFar||(holder.brain.mode!=='attack'&&!holderWindup));
@@ -598,6 +599,8 @@ export class BossEncounter {
   }
   poseAndContacts(player,result,sample,shield){
     if(!this.active||this.corpseGone)return;
+    // Its blow goes to the villager it has turned to, not to the player; the player's own blade still finds it below.
+    if(this.prey&&this.pendingEvents.length){this.prey.struckBy(this,this.pendingEvents);this.pendingEvents.length=0;}
     let hitStop=0;
     const distance=this.prepareContactPose(player,result);
     if(this.kind==='bear'&&this.bearCombatContact){this.bearCombatContact.applyPose(player);this.bearCombatContact.sample();}

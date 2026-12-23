@@ -32,6 +32,11 @@ export const DIRECT_CAST=Object.freeze({
  driver:Object.freeze({id:'moonforest-coachman',url:new URL('./models/coachman.glb',import.meta.url),height:1.73,look:RESIDENT_LOOK}),
  // Halian (2026-12-02, Tripo + Meshy rig, 18 clips): the chief's son, before the cave (flashbacks).
  'chief-son':Object.freeze({id:'moonforest-halian',url:new URL('./models/halian.glb',import.meta.url),height:1.8,look:RESIDENT_LOOK}),
+ // The two guards of the village (user 2026-12-24, Tripo and our own rig, 7 clips): one picture for both (shared-paint.js).
+ // Baltan's two pupils (user 2026-12-24, Tripo and our own rig, 7 clips; data/trainees.js).
+ 'trainee-boy':Object.freeze({id:'moonforest-trainee-boy',url:new URL('./models/village-trainee-boy.glb',import.meta.url),height:1.32,look:RESIDENT_LOOK}),
+ 'trainee-girl':Object.freeze({id:'moonforest-trainee-girl',url:new URL('./models/village-trainee-girl.glb',import.meta.url),height:1.30,look:RESIDENT_LOOK}),
+ guard:Object.freeze({id:'moonforest-village-guard',url:new URL('./models/village-guard.glb',import.meta.url),height:1.78,look:RESIDENT_LOOK,shared:true}),
  // Elena as an apprentice saint (2026-12-02, 15 clips): flashbacks and chapter 2 (user: she is the player there).
  // height: the model's own; size: Elena stands 160 cm (user 2026-12-22).
  'apprentice-elena':Object.freeze({id:'moonforest-apprentice-elena',url:new URL('./models/apprentice-elena.glb',import.meta.url),lids:Object.freeze({id:'elena',url:new URL('./models/apprentice-elena-lids.webp',import.meta.url).href}),height:1.65,size:1.60/1.65,look:PAINTED_LOOK}),

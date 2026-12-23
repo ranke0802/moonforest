@@ -251,6 +251,8 @@ export default {
  },
  story:{
   speakers:{'할리안':'Halian','드라카리':'Drakari','리카':'Rika','발탄':'Giáo quan kiếm thuật · Valtan','제프리':'Jeffrey',
+   '꼬마 훈련병':"Lính tập nhí",
+   '보초병':"Lính gác làng",
    '대장장이':'Thợ rèn · Garrik',
    '양아버지':"Giáo quan kiếm thuật · Valtan",
    '나':"Rika",
@@ -270,6 +272,8 @@ export default {
    "동굴로 이어진 흔적":"Dấu vết dẫn tới hang",
   },
   dialogues:{
+   'trainee-boy-idle':["Một, hai! …Ba thì cháu chưa học."],'trainee-girl-idle':["Chú Valtan bảo nhìn chân trước. Kiếm để sau ạ."],
+   'guard-idle-1':["Cổng để chúng tôi canh. Ban ngày. …Ban đêm cũng vậy."],'guard-idle-2':["Nghe chuông là chộp lấy giáo trước đã. Chúng tôi được dạy vậy."],
    'smith-idle':['Lưỡi mẻ thì mang tới. Sắt không biết nói dối.'],'smith-menu':['Tới rồi à. Mua đồ hay sửa đồ?'],'herbalist-menu':['Mời vào. Hôm nay cô cần gì ạ?'],
    'driver-wagon':['Phù… sống rồi. Không có cháu thì cả chú lẫn con ngựa đã thành mồi cho sói.','Ngại quá, nhưng giúp chú dựng xe lên nhé. Một mình chú không nhúc nhích nổi.','Dạ được. Chú vào chỗ rồi mình cùng đẩy.'],
    'cave-wait':["Tìm thêm dấu vết của Halian trong Rừng Ma Vật đã. Vào hang lúc này nguy hiểm lắm."],

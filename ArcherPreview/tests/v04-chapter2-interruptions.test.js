@@ -41,7 +41,7 @@ test('from another map, whatever the step asks for, the light and the minimap le
 });
 test('he waits at his post until she comes: after a load, and after a trip in between, never at her side before',async t=>{
  quiet(t);const restore=useFrameClock();t.after(restore);
- for(const [key,post] of [['E22/gate',[.6,58.5]],['E23/excuse',[-2.4,-.4]],['E24/night',[1.4,54.4]],['E27/moon',[1.4,54.4]]]){
+ for(const [key,post] of [['E22/gate',[.6,58.5]],['E23/excuse',[-2.4,-.4]],['E24/night',[2.5,52.1]],['E27/moon',[2.5,52.1]]]){
   const g=createChapter2({at:key});
   try{
    stand(g,20,-20);await g.frames(20);let he=g.ally();assert.deepEqual([he.id,he.x,he.z],['joachim',...post],key);assert.ok(he.gap>9);

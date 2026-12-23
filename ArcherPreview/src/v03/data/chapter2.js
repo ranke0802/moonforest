@@ -1,5 +1,7 @@
 import {JOURNAL_QUEST_IDS} from '../chapter-progress.js';
 import {ROUTES} from './chapter1.js';
+import {guards2} from './militia.js';
+import {trainees2} from './trainees.js';
 import {ACT1} from './chapter2/act1.js';
 import {ACT2} from './chapter2/act2.js';
 import {ACT3} from './chapter2/act3.js';
@@ -41,7 +43,7 @@ const GOBLIN='goblin-warrior',ARCHER='goblin-archer',HOB='hobgoblin-boss',SHAMAN
 const PALISADE={x:0,z:57,radius:15},FROM={x:0,z:68};
 export const PLACES=Object.freeze({
  wagon:Object.freeze({x:-78.4,z:-29.4,yaw:-2.078}),horse:Object.freeze({x:-81.8,z:-31.4,radius:3.4}),
- ward:Object.freeze({x:-4.4,z:-2.8}),gate:Object.freeze({x:.4,z:53.2}),tower:Object.freeze({x:3.4,z:53.6}),
+ ward:Object.freeze({x:-4.4,z:-2.8}),gate:Object.freeze({x:.2,z:52.9}),tower:Object.freeze({x:7,z:47}),
  fallen:Object.freeze({x:.6,z:59.2}),inside:Object.freeze({x:-1.4,z:30,yaw:.05}),
  hill:Object.freeze({x:-33.3,z:-21.3}),rival:Object.freeze({x:29,z:-21,yaw:Math.PI}),
 });
@@ -56,7 +58,7 @@ const INDOORS=Object.freeze([...SPRING_SUMMER_ONLY.filter(key=>key!=='E30/bell')
 // The first evening, past ten: only the sickroom is still up.
 const ABED=Object.freeze([...INDOORS,'E22/bell']);
 // Where Joachim is while he is not beside her: at his palisade. She goes there to him (PARTY place): he waits until she comes.
-const JOACHIM_AT_POST=['E22/bell','E23/valtan','E27/soup'],POST=Object.freeze({map:'village',x:1.4,z:54.4,yaw:.1});
+const JOACHIM_AT_POST=['E22/bell','E23/valtan','E27/soup'],POST=Object.freeze({map:'village',x:2.5,z:52.1,yaw:-.5});
 // Where he fell, as the stage has him (data/chapter2/stage.js fallen).
 const STAY=['E22/gate','E22/wound','E22/tend','E22/meet','E22/cover'];
 const FALLEN_LIE=Object.freeze({map:'village',x:.6,z:59.7,yaw:Math.PI/2});
@@ -65,25 +67,29 @@ const ALTAR_LIE=Object.freeze({map:'witch-cave',x:29,z:-39.55,up:2.12,yaw:Math.P
 // Jeffrey leads to the smoke he saw (party/party-guide.js, user 2026-12-23): out of the gate, along the road of the plains, to the
 // edge of the shaman's camp. There Joachim sends him home: he does not see the poison, as chapter 1 has him tell it.
 const LEAD=Object.freeze({id:'youth',calls:['c2-lead-call-1','c2-lead-call-2','c2-lead-call-3'],ride:'c2-lead-ride',ahead:'c2-lead-beast',ways:Object.freeze({
- village:Object.freeze({start:'c2-lead-go',to:[{x:.3,z:57.5},{x:.35,z:66},{x:1.9,z:72.4}]}),
+ village:Object.freeze({start:'c2-lead-go',to:[{x:-.2,z:58},{x:.35,z:66},{x:1.9,z:72.4}]}),
  'great-plains':Object.freeze({to:[[-77.8,-29.4],[-69.8,-25.1],[-61.7,-20.4],[-53.7,-15.8],[-45.6,-11],[-37.8,-5.8],[-30.3,-.2],[-23,6],[-16.3,12.7],[-10.2,19.3],[-3.8,24],[3.6,18.3],[10.9,12.2],[17.8,6],[24.5,-.4],[31.1,-7.3],[37.3,-14.6],[43,-22],[48.2,-29.6],[53.1,-37.6],[56.2,-45.9],[63.7,-50.5],[62.4,-59.7],[60.4,-66.6]].map(([x,z])=>Object.freeze({x,z}))}),
  'monster-forest':Object.freeze({start:'c2-lead-forest',handover:'c2-lead-camp',home:Object.freeze({x:0,z:56.2}),to:[{x:3.5,z:36.9},{x:5.1,z:30.8},{x:4.4,z:24.7},{x:3.4,z:19.6}]}),
 })});
 const LEADING=['E28/forest','E28/camp'];
 const TENDER='v03_elena_saint';
 const NPCS=Object.freeze([
- {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:52,yaw:.5,roam:false,idle:'c2-idle-youth',idleAt:Object.fromEntries(LEADING.map(key=>[key,'c2-idle-youth-lead'])),absent:[...ABED,...STAY]},
+ {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.4,z:51.5,yaw:.5,roam:false,idle:'c2-idle-youth',idleAt:Object.fromEntries(LEADING.map(key=>[key,'c2-idle-youth-lead'])),absent:[...ABED,...STAY]},
  // On the way to the smoke: a little ahead of where they come in.
  {id:'youth',name:'제프리',visual:'youth',map:'great-plains',x:-81.4,z:-30.6,yaw:-1.9,roam:false,idle:'c2-idle-youth-lead',during:LEADING,guide:true},
  {id:'youth',name:'제프리',visual:'youth',map:'monster-forest',x:.9,z:40.6,yaw:-.2,roam:false,idle:'c2-idle-youth-lead',during:LEADING,guide:true},
  // "여기 있어요. 알았죠?": he stays where she told him to (c2-alarm), not at the gate he ran from.
  {id:'youth',name:'제프리',visual:'youth',map:'village',x:-1.4,z:12,yaw:.1,roam:false,idle:'c2-idle-youth-stay',during:STAY},
  {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'c2-idle-inn',absent:ABED},
- {id:'foster-father',name:'발탄',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'c2-idle-valtan',absent:ABED},
+ {id:'foster-father',name:'발탄',visual:'sword-instructor',map:'village',x:6.7,z:16.9,yaw:Math.PI,roam:false,idle:'c2-idle-valtan',absent:ABED},
  {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'c2-idle-chief',absent:ABED},
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:9.1,z:10.6,yaw:-2.0,roam:false,idle:'c2-idle-halian',absent:HALIAN_AWAY},
- {id:'smith',name:'대장장이',visual:'smith',map:'village',x:7.4,z:3.5,yaw:-1.4,idle:'c2-idle-smith',absent:ABED,menu:'smith-menu'},
- {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:PLACES.ward.x,z:PLACES.ward.z,yaw:.9,idle:'c2-idle-herbalist',absent:INDOORS,menu:'herbalist-menu'},
+ {id:'smith',name:'대장장이',visual:'smith',map:'village',x:10.55,z:4.6,yaw:-1.35,roam:false,idle:'c2-idle-smith',absent:ABED,menu:'smith-menu'},
+ // The watch of the palisade (data/militia.js): not at night, when he stands there alone, nor from the last evening on.
+ ...guards2(ABED),
+ // Baltan's pupils (data/trainees.js): by day; at night and from the last evening on they are at home.
+ ...trainees2([...new Set([...ABED,...STAY,'E24/night','E24/hold','E24/swap','E24/after','E24/count','E26/raid','E27/soup','E27/moon','E27/ring','E27/wish','E29/promise','E30/water'])]),
+ {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:PLACES.ward.x,z:PLACES.ward.z,yaw:.9,roam:1.1,idle:'c2-idle-herbalist',absent:INDOORS,menu:'herbalist-menu'},
  {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'c2-idle-elder',absent:ABED},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-79.6,z:-26.9,yaw:-2.4,roam:false,during:['E21/wagon','E21/horse','E21/thanks','E21/village']},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-72.6,z:-23.4,yaw:-2.4,roam:false,during:['E32/road']},
