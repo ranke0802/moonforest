@@ -187,11 +187,13 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
   for(let i=0;i<rig.limbs.length;i++){
    const l=rig.limbs[i],c=cut.limbs[i],e=exits[i];if(b<c.press-.05){e.on=false;continue;}
    crossing(l,e);const thick=l.spec.thick*limbScale(b);
+   // Not out yet: a knee or an elbow that would come through stands up under the skin instead.
+   if(b<c.split+.02&&bulge<14){const d=mass.depth(l.elbow.x,l.elbow.y,l.elbow.z);if(d<thick*1.7)mass.lobe(bulge++,l.elbow.x-mass.core[0],l.elbow.y-mass.core[1],l.elbow.z-mass.core[2],thick*1.75);}
    if(b<c.split+.06){
     // Pushing from inside: the skin stands up over the knuckles.
     const f=ease(span(b,c.press,c.split));if(bulge<14)mass.lobe(bulge++,l.tip.x-mass.core[0],l.tip.y-mass.core[1],l.tip.z-mass.core[2],mix(.12,.25,f)*limbScale(b)*1.1);
     if(!e.on){const ox=c.out[0]*place.c+c.out[2]*place.s,oz=-c.out[0]*place.s+c.out[2]*place.c,r=mass.reach(ox,c.out[1],oz);e.x=mass.core[0]+ox*r;e.y=mass.core[1]+c.out[1]*r;e.z=mass.core[2]+oz*r;}
-    if(b>c.split-.12&&n<MASS_HOLES)mass.hole(n++,e.x,e.y,e.z,.10*span(b,c.split-.12,c.split+.06)*limbScale(b)*1.3);
+    if(b>c.split-.24&&n<MASS_HOLES)mass.hole(n++,e.x,e.y,e.z,.11*span(b,c.split-.24,c.split+.06)*limbScale(b)*1.3);
    }else if(e.on){
     const wide=1+.55*Math.exp(-(b-c.split)*2.4);
     if(n<MASS_HOLES)mass.hole(n++,e.x,e.y,e.z,thick*1.12*wide);

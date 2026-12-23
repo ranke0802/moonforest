@@ -49,7 +49,7 @@ test('the skin on the CPU: one ball is a ball; a bulge stands out only on its ow
 
 test('the whole cut with the real witch: nothing pops, hands keep the floor, the fight gets her as her idle has her',async t=>{
  const s=await stage(t),C=TURN_CUT;s.saint.brain.hp=0;
- let first=null,seen=null,cutShot=null;const still=new Map(),floorLow=[];
+ let first=null,seen=null,cutShot=null;const still=new Map(),floorLow=[],early=[];
  for(let i=0;i<900;i++){
   await s.tick();const {cut,fx}=s.parts();if(!cut.active)break;const w=s.witch(),b=fx.show.beat;
   // Whatever frame is drawn from here on: if she is there at all, she is in the cut's hands and folded up small.
@@ -58,6 +58,8 @@ test('the whole cut with the real witch: nothing pops, hands keep the floor, the
    first??=b;
    // While she has not begun to rise, what is out of the flesh is limbs and the edge of her skirts, never her face or chest.
    if(b>C.gate&&b<C.rise&&i%9===0){let out=0,n=0;for(const [x,y,z,j] of skinOf(w))if(/Head|Neck|Chest/.test(j)&&!/Hair/.test(j)){n++;if(fx.mass.depth(x,y,z)<-.05)out++;}assert.ok(out/n<.04,`her face and chest are inside at ${b.toFixed(2)}: ${out}/${n}`);}
+   // Nothing of a limb shows before the skin has torn for it.
+   if(b>C.gate+.3&&b<C.rise&&i%6===0){const count={};for(const [x,y,z,j] of skinOf(w)){const k=fx.rig.limbs.findIndex(l=>j.includes(l.spec.name+'_'));if(k<0||b>C.limbs[k].split-.04)continue;const row=count[k]??=[0,0];row[0]++;if(fx.mass.depth(x,y,z)<-.05)row[1]++;}for(const k in count)early.push([b,C.limbs[k]&&fx.rig.limbs[k].spec.name,count[k][1]/count[k][0]]);}
    // Under the black between the swallowing and the crawl she must be hidden but for a little cloth.
    if(b>6.05&&b<6.4&&!seen){let out=0,n=0;for(const [x,y,z] of skinOf(w)){n++;if(fx.mass.depth(x,y,z)<-.10)out++;}seen=out/n;}
    // A planted hand does not slide or lift while the body works over it.
@@ -68,6 +70,8 @@ test('the whole cut with the real witch: nothing pops, hands keep the floor, the
   if(cut.staged&&b<C.end){cutShot=fx.show.view.shot;assert.ok(s.camera.radius>=fx.show.view.radius*.97,`${cutShot} is free of rock: ${s.camera.radius.toFixed(2)}/${fx.show.view.radius.toFixed(2)}`);}
  }
  assert.ok(first!==null&&first<C.gate,'she is brought in while the flesh covers the place: '+first);assert.ok(seen<.06,'hidden: '+seen);
+ if(process.env.SHOW)console.log(early.filter(r=>r[2]>.02).map(r=>r[1]+' '+r[0].toFixed(2)+' '+(r[2]*100).toFixed(0)+'%').join('\n'));
+ for(const [b,name,part] of early)assert.ok(part<.10,`${name} shows before its tear at ${b.toFixed(2)}: ${(part*100).toFixed(0)} %`);
  for(const [b,low] of floorLow)assert.ok(low>-.05,`no finger under the floor at ${b.toFixed(2)}: ${low.toFixed(3)}`);
  assert.equal(s.fight.stage,2);assert.equal(s.marked.length,1);assert.equal(s.witch().storyHold,null);
  for(const slot of ['turnHeart','turnHeave','turnTear','turnSlap','turnBone','turnRise','turnPrayer'])assert.ok(s.sounds.includes(ELENA_2P_SFX[slot][0].key),slot);
