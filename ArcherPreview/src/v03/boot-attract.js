@@ -91,7 +91,7 @@ export function createTitleAttractController({
    input.setSuspended(true);
    if (swordPilot) { api.dressAgain?.(); await api.longsword?.(); }
    const two = await gatherPair();
-   const ok = state.screen === 'title' && await battle.summon(api.getPlayer(), two ? titleFoe.pair ?? titleFoe.count : titleFoe.count, titleFoe.kind);
+   const ok = state.screen === 'title' && await battle.summon(api.getPlayer(), titleFoe.count, titleFoe.kind);
    if (state.screen !== 'title' || state.disposed) {
     if (ok) {
      for (const foe of battle.encounters ?? []) setFoeVisibility(foe, 1);

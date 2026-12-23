@@ -96,7 +96,7 @@ import {LANGUAGES,readLanguage,writeLanguage,useLanguage,startLanguage,language,
 export const PLACE_NAMES=Object.freeze({'warrior-v3':'숲의 경계 마을','warrior-plains':'대평원','warrior-v4':'마물의 숲','warrior-v5':'마녀의 동굴'});
 // Session flag: a language change reloads the page straight to the title.
 export const SKIP_LOGO_KEY='moonforest-0.4:skip-logo';
-export const TITLE_FOE=Object.freeze({kind:'wolf',count:1,pair:2,hpFloor:.45});
+export const TITLE_FOE=Object.freeze({kind:'wolf',count:1,hpFloor:.45});
 export const TITLE_FOE_FADE_SECONDS=1.35;
 // The first fight is one wolf: enough to learn every basic without pressure.
 export const AMBUSH=Object.freeze({kind:'gray-wolf',count:1});

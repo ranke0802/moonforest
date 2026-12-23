@@ -39,15 +39,15 @@ function title({told=false,comes=true}={}){
  const party={ready:false,members:[],set(row){this.members=row?.members??[];this.row=row;calls.push(row?'set':'gone');if(!row)this.ready=false;},async prepare(){calls.push('prepare '+actor.enabled);this.ready=comes;},update(){calls.push('party');}};
  const camera={alpha:0,beta:1,radius:10},lever=createLeverController({}),battle={encounters:[],combat:{hp:3,maxHp:9},resetBattle(){},async summon(_p,count){calls.push('wolves '+count);this.encounters=Array.from({length:count},(_,i)=>({active:true,radius:.5,actor:{position:{x:0,y:0,z:3+i}},brain:{hp:1,maxHp:10,mode:'stand'}}));return true;}};
  const controller={maxStamina:100,stamina:4},api={world:{camera,v03Longsword:{lever,reset(){calls.push('lowered');}},villageRenderRecords:[]},getPlayer:()=>actor,getController:()=>controller,longsword:async()=>calls.push('longsword'),dressAgain:()=>{state.dressed=true;}},plain={update(){calls.push('shield pilot');},reset(){}};
- const attract=createTitleAttractController({api,battle,input:{setSuspended(){}},actions:{move(){},dodge(){}},pilot:plain,pilotInput:{},state,titleFoe:{kind:'wolf',count:1,pair:2,hpFloor:.4},titleFoeFadeSeconds:1,titleCamera:{radius:10,beta:1.2,orbit:.1},titleLookAhead:[0],swordPilot:createSwordPilot({random:seeded(5)}),lines:{update:()=>null,reset(){}},party,pair:()=>told,wait:async()=>{}});
+ const attract=createTitleAttractController({api,battle,input:{setSuspended(){}},actions:{move(){},dodge(){}},pilot:plain,pilotInput:{},state,titleFoe:{kind:'wolf',count:1,hpFloor:.4},titleFoeFadeSeconds:1,titleCamera:{radius:10,beta:1.2,orbit:.1},titleLookAhead:[0],swordPilot:createSwordPilot({random:seeded(5)}),lines:{update:()=>null,reset(){}},party,pair:()=>told,wait:async()=>{}});
  return {attract,calls,actor,state,party,battle,controller,camera};
 }
 test('without chapter 1 told: Rika, one wolf, the longsword, nothing of the pair is asked for',async()=>{
  const f=title();await f.attract.startAttract();assert.deepEqual(f.calls,['longsword','wolves 1']);f.attract.driveAttract(1/60);assert.ok(!f.calls.includes('party')&&!f.calls.includes('shield pilot'));assert.equal(f.controller.stamina,100);assert.equal(f.actor.enabled,true);
  f.attract.stopAttract();assert.ok(f.calls.includes('lowered'));
 });
-test('chapter 1 told: nobody stands there until both have come, then two wolves; leaving the title gives the warrior back',async()=>{
- const f=title({told:true});await f.attract.startAttract();assert.deepEqual(f.calls,['longsword','set','prepare false','wolves 2']);assert.deepEqual(f.party.row,{members:['joachim','elena'],active:'joachim',swap:false,title:true});assert.equal(f.actor.enabled,true);
+test('chapter 1 told: nobody stands there until both have come, then the wolf (a second one hid Elena, 2026-12-24); leaving the title gives the warrior back',async()=>{
+ const f=title({told:true});await f.attract.startAttract();assert.deepEqual(f.calls,['longsword','set','prepare false','wolves 1']);assert.deepEqual(f.party.row,{members:['joachim','elena'],active:'joachim',swap:false,title:true});assert.equal(f.actor.enabled,true);
  f.attract.driveAttract(1/60);assert.ok(f.calls.includes('party'));f.attract.stopAttract();assert.equal(f.actor.enabled,true);
  const none=title({told:true,comes:false});await none.attract.startAttract();assert.ok(none.calls.includes('gone')&&none.calls.includes('wolves 1'),'their models did not come: Rika');assert.equal(none.actor.enabled,true);
 });
