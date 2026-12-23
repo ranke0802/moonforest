@@ -77,6 +77,7 @@ import {createPartyChat} from './party/party-chat.js';
 import {createPartyRival} from './party/party-rival.js';
 import {createStageDirector} from './party/stage-director.js';
 import {chapterWords} from './chapter-select.js';
+import {mountControlsGuide} from './controls-guide.js';
 import {CHAPTER_END_DELAY,chapterEndWords,chapterSoonWords,createChapterEnd} from './chapter-end.js';
 import {PORTRAITS} from './portraits.js';
 import {V03_SOUNDS} from './sfx-extra.js';
@@ -614,7 +615,7 @@ export function setupV03(api){
  let liveText=null;
  const skipSplashLang=!!(duel||cavePreview);
  const langReady=(skipSplashLang?useLanguage(readLanguage(languageStore)??'ko',{doc}).finally(()=>{try{view?.__moonforestSplash?.packReady?.();}catch{/* the splash is gone */}}):api.languageStorage?Promise.resolve(view?.__moonforestSplash?.picked??view?.__moonforestSplash?.done).then(()=>useLanguage(readLanguage(languageStore)??'ko',{doc})).finally(()=>{try{view?.__moonforestSplash?.packReady?.();}catch{/* the splash is gone */}}):startLanguage(view)).then(()=>{
-  if(state.disposed)return;localizeChapter(content,source);title.relabel();transfer?.mount();mountLanguageSetting();gate.enable();translateTree(doc.getElementById('app'));translateTree(doc.getElementById('loading'));translateLabels(doc.getElementById('app'));liveText=watchTranslations(doc,{selectors:['#motion-speed-dialog','#minimap-travel-dialog','#hud-layout-dialog','#diagnostic-detail-dialog']});mountControlsGuide();loadingLore??=createLoadingLore({doc,t});state.langReady=true;
+  if(state.disposed)return;localizeChapter(content,source);title.relabel();transfer?.mount();mountLanguageSetting();gate.enable();translateTree(doc.getElementById('app'));translateTree(doc.getElementById('loading'));translateLabels(doc.getElementById('app'));liveText=watchTranslations(doc,{selectors:['#motion-speed-dialog','#minimap-travel-dialog','#hud-layout-dialog','#diagnostic-detail-dialog']});mountControlsGuide(doc,content);loadingLore??=createLoadingLore({doc,t});state.langReady=true;
  }).catch(error=>{console.warn('[MoonForest 0.4] language setup failed',error);state.langReady=true;});
  const splash=view?.__moonforestSplash;
  function report(error){console.error('[MoonForest 0.4]',error);api.toast?.(t('toast.failed'));state.busy=false;}
@@ -991,27 +992,6 @@ export function setupV03(api){
   upgradeSelects(dialog);
   const toggleBtn=doc.getElementById('motion-speed-toggle');
   if(toggleBtn&&!toggleBtn.dataset.v03PickerSync){toggleBtn.dataset.v03PickerSync='1';toggleBtn.addEventListener('click',()=>upgradeSelects(dialog));}
- }
- // Controls guide for players, built from the lesson and tip text already
- // written per language. It replaces the review-era help text (v03.css).
- function mountControlsGuide(){
-  const dialog=doc.getElementById('help-dialog');if(!dialog||dialog.querySelector('.v03-guide'))return;
-  const hint=id=>content.COMBAT_HINTS?.find(row=>row.id===id),tip=id=>content.TIPS?.find(row=>row.id===id);
-  const both=key=>({touch:t(key),keys:t(key)});
-  const rows=[
-   [hint('move')?.text,hint('move')],[hint('camera')?.text,hint('camera')],
-   [t('guide.dodge'),hint('dodge')],[tip('sprint')?.title,tip('sprint')],
-   [t('guide.jump'),{touch:t('guide.jumpTouch'),keys:t('guide.jumpKeys')}],[t('guide.air'),{touch:t('guide.airTouch'),keys:t('guide.airKeys')}],
-   [t('guide.guard'),hint('guard')],[t('guide.justGuard'),both('guide.justGuardText')],
-   [t('guide.combo'),hint('attack')],
-   [hint('push')?.text,hint('push')],[hint('heavy')?.text,hint('heavy')],
-   [tip('stamina')?.title,tip('stamina')],[tip('potion')?.title,tip('potion')],[tip('talk')?.title,tip('talk')],
-  ].filter(([name,row])=>name&&row);
-  const make=(tag,className,text)=>{const node=doc.createElement(tag);node.className=className;if(text!==undefined)node.textContent=text;return node;};
-  const guide=make('section','v03-guide'),list=make('dl','v03-guide-list');
-  guide.append(make('h2','v03-guide-title',t('settings.controls')),make('p','v03-guide-mode is-touch',t('guide.touch')),make('p','v03-guide-mode is-keys',t('guide.keys')));
-  for(const [name,row] of rows){const item=make('div','v03-guide-row');item.append(make('dt','',name),make('dd','is-touch',row.touch),make('dd','is-keys',row.keys));list.append(item);}
-  guide.append(list);dialog.append(guide);
  }
  function tidySettings(dialog){
   const host=dialog.querySelector('.settings-sections');if(!host)return;
@@ -1571,7 +1551,7 @@ export function setupV03(api){
      if(!state.disposed){
       if(started){
        title.hide();input.setSuspended(false);screen('play');
-       mountLanguageSetting();mountControlsGuide();
+       mountLanguageSetting();mountControlsGuide(doc,content);
       }else{
        report(new Error('Duel start failed'));
        screen('title');title.setEnabled('load',canLoad());title.show();
@@ -1588,7 +1568,7 @@ export function setupV03(api){
      if(!state.disposed){
       if(started){
        title.hide();input.setSuspended(false);screen('play');
-       mountLanguageSetting();mountControlsGuide();
+       mountLanguageSetting();mountControlsGuide(doc,content);
       }else{
        screen('title');title.setEnabled('load',canLoad());title.show();
       }

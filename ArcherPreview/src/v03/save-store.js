@@ -19,6 +19,7 @@ const FORBIDDEN_KEYS=new Set(['__proto__','constructor','prototype']);
 const JSON_AUDIT_KEYS=Object.freeze([
  'moonforest-gold-ledger-v1',
  'v03-story-v1',
+ 'v04-story-chapter-2',
  'v03-chapters-v1',
  'v03-errands-v1',
  'v03-tips-v1',

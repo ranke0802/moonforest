@@ -63,3 +63,34 @@ test('the paused meter comes in the player\'s language; a critical hit reads Cri
  assert.doesNotMatch(main,/'Paused'/);assert.doesNotMatch(main,/criticalLabel/,'the damage numbers keep their own word, Critical');
  assert.equal(typeof createDamageNumbers,'function');
 });
+
+// 2026-12-23: two tables for the same words. The shared game's list had "몬트하임 마을" twice; the later one won without
+// a word, and the map said "Monthaim Village" where the menus say "Mondheim Village".
+test('a key stands once in a locale file, and a place has one name everywhere',async()=>{
+ const doubled=(source)=>{
+  // Keys of every object literal; strings, comments and regular expressions are stepped over.
+  const stack=[],out=[];let i=0;
+  const text=quote=>{let k=i+1;while(source[k]!==quote){if(source[k]==='\\')k++;k++;}const value=source.slice(i+1,k).replace(/\\(.)/g,'$1');i=k+1;return value;};
+  const key=name=>{let k=i;while(/\s/.test(source[k]))k++;const own=stack.at(-1);if(source[k]!==':'||!own)return;if(own.has(name))out.push(name);own.add(name);};
+  while(i<source.length){
+   const c=source[i];
+   if(c==='/'&&source[i+1]==='/'){while(i<source.length&&source[i]!=='\n')i++;}
+   else if(c==='/'&&source[i-1]==='['){let k=i+1,set=false;while(source[k]!=='/'||set){if(source[k]==='\\')k++;else if(source[k]==='[')set=true;else if(source[k]===']')set=false;k++;}i=k+1;}
+   else if(c==="'"||c==='"'||c==='`')key(text(c));
+   else if(c==='{'){stack.push(new Set());i++;}
+   else if(c==='['||c==='('){stack.push(null);i++;}
+   else if(c==='}'||c===']'||c===')'){stack.pop();i++;}
+   else if(/[A-Za-z_$]/.test(c)){const word=/^[\w$]+/.exec(source.slice(i,i+80))[0];i+=word.length;key(word);}
+   else i++;
+  }
+  return out;
+ };
+ assert.deepEqual(doubled("export default {a:1,b:[{a:2}],'a':3}"),['a'],'the reader finds one');
+ for(const {id} of LANGUAGES){
+  assert.deepEqual(doubled(readFileSync(new URL(`../src/v03/locales/${id}.js`,import.meta.url),'utf8')),[],id);
+  if(id==='ko')continue;
+  const pack=(await import(`../src/v03/locales/${id}.js`)).default;
+  for(const place of ['village','plains','v3','v4','v5'].map(end=>'place.warrior-'+end).filter(name=>ko.ui[name]))assert.equal(pack.legacy[ko.ui[place]],pack.ui[place],id+' '+place);
+ }
+ for(const id of ['en','vi'])assert.doesNotMatch(readFileSync(new URL(`../src/v03/locales/${id}.js`,import.meta.url),'utf8'),/Montheim|Monthaim|Halion/,id);
+});
