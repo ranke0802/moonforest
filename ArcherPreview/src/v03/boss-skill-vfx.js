@@ -188,6 +188,10 @@ export const BOSS_SKILL_THEMES = Object.freeze({
 // The saint's rites burn in blood, not in the violet of her rays.
 const RITE_BLOOD = Object.freeze({ deep: Object.freeze([0.22, 0.02, 0.05]), mid: Object.freeze([0.90, 0.16, 0.14]), accent: Object.freeze([0.98, 0.62, 0.30]), core: Object.freeze([1.0, 0.94, 0.82]) });
 
+// Steel on steel (parry, block, a guard beaten down): ink first, the metal's colour inside it.
+const STEEL_INK = Object.freeze([0.045, 0.036, 0.040]);
+const STEEL_BLOOD = Object.freeze([0.62, 0.12, 0.10]);
+
 // ============================================================================================
 // 1. INK ARC SLASH — Sculpted 3D Curved Calligraphic Ribbon
 // ============================================================================================
@@ -804,6 +808,14 @@ void main() {
   vec2 c = lu * 2.0 - 1.0;
   float r = length(c);
   float mask = 0.0;
+  if (mode > 2.5) {
+    // A splinter of steel: a sharp nose, a drawn-out tail, an ink line round a bright heart.
+    float x = lu.x, half0 = x > 0.70 ? (1.0 - x) / 0.30 : 0.08 + 0.92 * pow(x / 0.70, 1.5);
+    float side = abs(c.y) / max(0.05, half0);
+    if (side > 1.0) discard;
+    gl_FragColor = vec4(mix(vec3(0.045, 0.040, 0.046), vCol.rgb, 1.0 - smoothstep(0.34, 0.66, side)), vCol.a);
+    return;
+  }
   if (mode > 1.5) {
     mask = smoothstep(1.0, 0.15, abs(c.y)) * smoothstep(1.0, 0.05, abs(c.x)) * (0.45 + 0.65 * at.r);
   } else if (mode > 0.5) {
@@ -1268,6 +1280,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
   }
   const disposeObserver = scene.onDisposeObservable?.addOnce(dispose) ?? null;
   // One request for every puff of shadowWisp(): spawnParticle copies it.
+  const spark = { mode: 3, grav: -11.5, drag: 2.4, size: 0.015, dur: 0.3, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: VFX_PALETTE.coreWarm, alpha: 0.98, bounce: true, floorY: 0 };
   const wisp = { mode: 1, grav: 0.30, drag: 1.3, size: 0.2, dur: 0.8, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: VFX_PALETTE.sumiInk, alpha: 0.42, floorY: 0 };
 
   const api = {
@@ -1288,46 +1301,52 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       const primary = gold ? VFX_PALETTE.parryMid : VFX_PALETTE.guardMid;
       const core = gold ? VFX_PALETTE.coreWarm : VFX_PALETTE.coreCool;
       const n = Math.min(24, Math.max(4, count | 0));
+      // Steel on steel throws its splinters out along one line, to both sides, and a few anywhere.
+      const line = Math.random() * TAU, lift = 0.15 + Math.random() * 0.45;
       for (let i = 0; i < n; i++) {
-        const th = Math.random() * TAU;
-        const el = (Math.random() - 0.18) * Math.PI * 0.65;
-        const spd = (2.8 + Math.random() * 4.6) * speedMul;
-        const ce = Math.cos(el);
-        spawnParticle({
-          x: origin.x, y: origin.y, z: origin.z,
-          vx: Math.cos(th) * ce * spd,
-          vy: Math.sin(el) * spd + 1.3 * speedMul,
-          vz: Math.sin(th) * ce * spd,
-          grav: -11.5, drag: 2.2, mode: 2,
-          size: 0.085 + Math.random() * 0.045,
-          dur: 0.24 + Math.random() * 0.22,
-          color: i % 3 === 0 ? core : primary,
-          alpha: 0.96, bounce: true, floorY: fy,
-        });
+        const wild = i % 4 === 3, th = wild ? Math.random() * TAU : line + (i % 2 ? Math.PI : 0) + (Math.random() - 0.5) * 0.75;
+        const el = wild ? (Math.random() - 0.10) * 1.5 : (i % 2 ? -lift * 0.35 : lift) + (Math.random() - 0.5) * 0.55;
+        const spd = (3.4 + Math.random() * 6.2) * speedMul, ce = Math.cos(el);
+        spark.x = origin.x; spark.y = origin.y; spark.z = origin.z;
+        spark.vx = Math.cos(th) * ce * spd; spark.vy = Math.sin(el) * spd + 0.9 * speedMul; spark.vz = Math.sin(th) * ce * spd;
+        spark.size = 0.011 + Math.random() * 0.012; spark.dur = 0.20 + Math.random() * 0.26;
+        spark.color = i % 3 === 0 ? core : i % 3 === 1 ? primary : VFX_PALETTE.sumiInk; spark.floorY = fy;
+        spawnParticle(spark);
       }
     },
 
     swordParrySparks(origin, { clash = false, broken = false, guardBreak = false, blockOnly = false } = {}) {
       if (!origin || !Number.isFinite(origin.x)) return;
+      const fy = floorAt(origin.x, origin.z, origin.y - 1.0);
+      // Her guard is beaten down: splinters, and the ground under her takes it.
       if (guardBreak) {
-        this.emitSteelSparks(origin, { count: 16, speedMul: 1.15, gold: false });
+        this.emitSteelSparks(origin, { count: 18, speedMul: 1.1, gold: false });
+        spawnSeal({ x: origin.x, y: fy, z: origin.z, radius: 1.15, dur: 0.80, kind: 2, deep: STEEL_INK, mid: STEEL_BLOOD, core: VFX_PALETTE.coreCool, accent: STEEL_BLOOD });
         return;
       }
+      // Turned by a held guard: a few splinters, nothing more.
       if (blockOnly) {
-        this.emitSteelSparks(origin, { count: 11, speedMul: 0.92, gold: false });
+        this.emitSteelSparks(origin, { count: 9, speedMul: 0.85, gold: false });
         return;
       }
-      const th = BOSS_SKILL_THEMES.steelParry;
-      const count = broken ? 22 : clash ? 18 : 15;
+      // A perfect parry rings out in one thin torn circle; one that breaks the foe's posture throws a second along the
+      // ground and cracks it.
+      const count = broken ? 24 : clash ? 20 : 17;
       this.emitSteelSparks(origin, { count, speedMul: broken ? 1.35 : 1.15, gold: true });
       spawnArc({
         x: origin.x, y: origin.y, z: origin.z,
         yaw: Math.random() * TAU, pitch: 0.12, roll: (Math.random() - 0.5) * 0.5,
-        radius: broken ? 1.15 : 0.78, width: broken ? 0.34 : 0.22,
-        sweep: TAU * 0.92, dur: broken ? 0.34 : 0.24, spinRate: clash ? 5.2 : 3.4,
-        intensity: broken ? 1.65 : 1.45, additive: true,
-        deep: th.deep, mid: th.mid, core: th.core,
+        radius: broken ? 1.15 : 0.86, width: broken ? 0.22 : 0.15,
+        sweep: TAU * 0.90, dur: broken ? 0.36 : 0.26, spinRate: clash ? 5.2 : 3.4,
+        intensity: 1.12, deep: STEEL_INK, mid: VFX_PALETTE.parryMid, core: VFX_PALETTE.coreWarm,
       });
+      if (!broken) return;
+      spawnArc({
+        x: origin.x, y: fy + 0.10, z: origin.z, yaw: Math.random() * TAU, pitch: 0, roll: 0,
+        radius: 1.95, width: 0.46, sweep: TAU * 0.94, dur: 0.46, spinRate: 1.2,
+        intensity: 1.05, deep: STEEL_INK, mid: VFX_PALETTE.parryMid, core: VFX_PALETTE.coreWarm,
+      });
+      spawnSeal({ x: origin.x, y: fy, z: origin.z, radius: 1.75, dur: 0.95, kind: 2, deep: STEEL_INK, mid: VFX_PALETTE.parryMid, core: VFX_PALETTE.coreWarm, accent: VFX_PALETTE.parryMid });
     },
 
     // A puff of thin ink off the edge of a shadow figure (ink-shadow-look.js), called many times a second:
@@ -1912,6 +1931,14 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
               ax = p.vx * inv * len; ay = p.vy * inv * len; az = p.vz * inv * len;
               bx = tmpUp.x * snapSize * 0.55; by = tmpUp.y * snapSize * 0.55; bz = tmpUp.z * snapSize * 0.55;
             }
+          } else if (p.mode === 3) {
+            // Lies in its flight, its flat side to the eye.
+            const spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz) || 1, len = p.size * (3.2 + Math.min(7, spd * 0.95)) * (1 - 0.35 * u) / spd;
+            ax = p.vx * len; ay = p.vy * len; az = p.vz * len;
+            const nx = tmpRight.y * tmpUp.z - tmpRight.z * tmpUp.y, ny = tmpRight.z * tmpUp.x - tmpRight.x * tmpUp.z, nz = tmpRight.x * tmpUp.y - tmpRight.y * tmpUp.x;
+            bx = ay * nz - az * ny; by = az * nx - ax * nz; bz = ax * ny - ay * nx;
+            const w = p.size * (1 - 0.35 * u) / (Math.sqrt(bx * bx + by * by + bz * bz) || 1);
+            bx *= w; by *= w; bz *= w;
           }
           const vo = i * 12;
           partPos[vo] = p.px - ax - bx; partPos[vo + 1] = p.py - ay - by; partPos[vo + 2] = p.pz - az - bz;
