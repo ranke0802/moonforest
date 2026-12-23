@@ -396,8 +396,10 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // picture (user 2026-12-23); she stands in hers as well (character-menu-camera.js). In the saddle the sword on his hip is hers and
  // sits in her pose: for the picture he has the copy, until the game's next frame.
  let posing=false;
- function figure(){
-  const body=on()?bodies.get(active):null,actor=hero();if(!actor||!body?.ready||!body.root)return null;
+ // id: the other one (character-menu.js, a page for each): that body stands where the played one is, for the picture only.
+ function figure(id=active){
+  const own=id===active,body=on()?bodies.get(id):null,actor=hero();if(!actor||!body?.ready||!body.root)return null;
+  if(!own)return {meshes:body.root.getChildMeshes(false),height:body.height,stand:render=>{const seen=body.shown,at=actor.position;if(!seen)body.show(true);try{return body.stood(at.x,at.y,at.z,heading(),render);}finally{if(!seen)body.show(false);}}};
   const riding=mount.on||!!world().riding?.active;if(riding&&!posing&&active==='joachim'){posing=true;attachSword();sword?.saddle(0);}
   return {meshes:body.root.getChildMeshes(false),height:body.height,stand:riding?render=>{const at=actor.position;return body.stood(at.x,at.y,at.z,heading(),render);}:null};
  }
@@ -555,6 +557,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
   get ally(){return ally&&allyId?{id:allyId,x:ally.self.x,z:ally.self.z,yaw:ally.self.yaw}:null;},
   body:id=>bodies.get(id)??null,figure,
+  // What is left to somebody of theirs, played or not: health and breath, 0..1.
+  vitals:id=>({hp:id===active?(battle()?.playerHp??1)/(battle()?.playerMaxHp||1):health.get(id)??1,breath:breathOf(id)}),
   // The round shadows of the lowest quality (actor-contact-shadows.js): everyone who stands there beside the played one,
   // whose own is where the player is. On one horse the horse has it.
   forEachShadow(fn){

@@ -11,7 +11,7 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
    if(candidate)equip(candidate);
  });
  const unwear=button(t('char.unequip'),()=>{
-   if(unequip&&current&&(current.slot==='shield'||current.slot==='armor')&&current.worn)unequip(current.slot);
+   if(unequip&&current&&(current.slot==='shield'||current.slot==='armor')&&current.worn&&!current.worn.fixed)unequip(current.slot);
  });
  unwear.className='mf-gear-swap';unwear.hidden=true;
  const swap=button(t('char.swap'),()=>{
@@ -51,7 +51,7 @@ export function statusEquipment({doc,win,dialog,stats,model,left,right,items,mak
  function describe(row,selectable=false){
    candidate=selectable?row:null;info.replaceChildren();wear.hidden=!candidate;
    swap.hidden=!!candidate||pinned||!(current?.alternatives?.length>0);
-   unwear.hidden=!!candidate||!unequip||!current?.worn||(current.slot!=='shield'&&current.slot!=='armor');
+   unwear.hidden=!!candidate||!unequip||!current?.worn||current.worn.fixed||(current.slot!=='shield'&&current.slot!=='armor');
    info.append(make('strong','',row?.name??current.label));
    if(!row)info.append(make('p','',t('char.empty')));
    if(row?.stat){

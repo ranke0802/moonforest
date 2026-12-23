@@ -6,6 +6,7 @@ import {FINISH_XP} from './combat-feel.js';
 import {createTownTreasure} from './town-treasure.js';
 import {createWeaponConditionHud} from './weapon-condition-hud.js';
 import {createPotionHud} from './potion-hud.js';
+import {LEDGER_PERSON,personName} from './party-gear.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 
 // random: the economy's dice (temper wear, blessed crafting); tests fix it.
@@ -16,9 +17,14 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  if(xpBar){xpBar.id='player-experience';xpBar.max=1;xpBar.value=0;healthHud.append(xpBar);}
  let shop=null,generation=0,disposed=false,wasPlaying=false,lastGear=null,appliedTo=null,treasure=null,levelBonus=0;
  const items=()=>economy.state;
+ // Elena is played: the sword by the health bar is not hers (party-gear.js). Checked every tick, written when hands change.
+ let bladeShown=true;
  function syncDurability(){
-  if(durabilityHud){const id=items().equipped.sword;durabilityHud.update(id,economy.gear(id));}
+  bladeShown=world.v03?.party?.casting!==true;
+  if(durabilityHud){const id=bladeShown?items().equipped.sword:null;durabilityHud.update(id,id?economy.gear(id):null);}
  }
+ // In a chapter played by two whatever is bought or found is Joachim's to wear. null: one person's chapter; false: he is not there.
+ function wearer(){const party=world.v03?.party;return party?.on?party.members.includes(LEDGER_PERSON)?personName(LEDGER_PERSON):false:null;}
  // The worn sword's and shield's ink in their crafted quality's colour (2026-12-08, user: the soft green,
  // red and gold frames also on the worn gear and in the status window, which shows the same meshes).
  // Their outline hulls take it through character-outlines.js outlineTint; plain and lower keep the ink.
@@ -129,7 +135,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  function reset(keepOld){generation++;xpRatio=null;shop?.close();potionHud?.clear();treasure?.clear();economy.reset(keepOld?legacy():{});lastGear=null;wasPlaying=false;apply();}
  // A sword or shield on the ground is the real piece (drop-looks.js): an owned copy from the equipment.
  const gearPiece=id=>{const item=TOWN_ITEMS[id],gear=appearance();return item&&gear?.piece?gear.piece(item.slot,item.finish,item.profile):null;};
- function getTreasure(){return treasure??=createTownTreasure({root,world,economy,player,canInteract,sound,gear:gearPiece,equip:id=>equipGear(id)});}
+ function getTreasure(){return treasure??=createTownTreasure({root,world,economy,player,canInteract,sound,gear:gearPiece,equip:id=>equipGear(id),wearer});}
  function equipGear(id){if(!economy.equip(id))return false;apply();sound('equip');return true;}
  function unequipGear(slot){if(!economy.unequip(slot))return false;apply();sound('equip');return true;}
  // The 3D smith's bench: the game's scene and camera, and the piece: the worn mesh when it is
@@ -162,6 +168,8 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
   get shieldSlotEmpty(){return !items().equipped.shield;},
   get shieldWorn(){const id=items().equipped.shield;return !!id&&!TOWN_ITEMS[id]?.chain;},
   get equippedSwordId(){return items().equipped.sword;},
+  // What the worn pieces alone are worth, without the level and the training (party-gear.js).
+  get worth(){return {attack:economy.attack,defense:economy.defense-items().progression.skills.guardTraining};},
   drink(slot=items().selectedQuickSlot){
    if(!canDrink(slot))return false;
    const b=battle(),id=items().quickSlots[slot],boost=BOOSTS[id];if(!economy.drink(slot))return false;
@@ -249,6 +257,7 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
    inkWorn();
    if(!world.v03?.playing){if(wasPlaying){treasure?.clear();flush();}wasPlaying=false;return;}
    if(!wasPlaying||appearance()!==appliedTo){wasPlaying=true;apply();}
+   if(bladeShown===(world.v03?.party?.casting===true))syncDurability();
    economy.tick(dt);const c=controls();if(c&&c.staminaRecoveryScale!==economy.regen)c.staminaRecoveryScale=economy.regen;
    getTreasure().tick(dt);
   },
