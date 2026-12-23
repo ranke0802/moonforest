@@ -343,7 +343,8 @@ const flashFragment=`
  ${CAVE_FOG_GLSL}
  ${VFX_GLSL_HUE_RAMP}
  float crackHash(float n){return fract(sin(n*12.9898+4.137)*4375.85453);}
- vec2 splinterAt(vec2 c){float n=dot(c,vec2(7.13,13.71));return vec2(0.12)+0.76*vec2(crackHash(n),crackHash(n+3.3));}
+ // Where the splinter of a cell has its middle. One of them always lies right on the chest (heart): that one is knocked out.
+ vec2 splinterAt(vec2 c,vec2 heart){vec2 own=floor(heart);if(abs(c.x-own.x)+abs(c.y-own.y)<0.5)return heart-own;float n=dot(c,vec2(7.13,13.71));return vec2(0.12)+0.76*vec2(crackHash(n),crackHash(n+3.3));}
  void main(){
    if(caveFogHidesInk(flashPoint))discard;
    float k=flashLook.z,fade=1.-k*k*(0.4+0.6*k);
@@ -360,19 +361,19 @@ const flashFragment=`
      float rim=length(card*vec2(1.,0.92)),there=(1.-smoothstep(0.42*open,0.98*open+0.001,rim+0.30*(texture2D(uAtlas,p*0.6+seed*0.21).g-0.5)))*(1.-closing);
      if(there<0.01)discard;
      vec4 grain=texture2D(uAtlas,p*1.7+seed*0.37);
-     vec2 pieces=vec2(4.4,3.5)/(0.5+0.5*max(1.,flashTint.z)),g=p*pieces+vec2(seed*3.7,seed*1.9)+(grain.rg-0.5)*0.09,cell=floor(g),f=g-cell,near=vec2(0.),home=vec2(0.),other=vec2(0.),across=vec2(1.,0.);
+     vec2 pieces=vec2(4.4,3.5)/(0.5+0.5*max(1.,flashTint.z)),heart=vec2(seed*3.7,seed*1.9)+0.31,g=p*pieces+heart+(grain.rg-0.5)*0.09,cell=floor(g),f=g-cell,near=vec2(0.),home=vec2(0.),other=vec2(0.),across=vec2(1.,0.);
      float best=8.,lip=8.;
-     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=vec2(float(i),float(j)),r=c+splinterAt(cell+c)-f;float d=dot(r,r);if(d<best){best=d;near=r;home=c;}}
-     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=vec2(float(i),float(j)),r=c+splinterAt(cell+c)-f,v=r-near;if(dot(v,v)<0.0001)continue;float d=dot(0.5*(near+r),normalize(v));if(d<lip){lip=d;other=c;across=normalize(v);}}
+     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=vec2(float(i),float(j)),r=c+splinterAt(cell+c,heart)-f;float d=dot(r,r);if(d<best){best=d;near=r;home=c;}}
+     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=vec2(float(i),float(j)),r=c+splinterAt(cell+c,heart)-f,v=r-near;if(dot(v,v)<0.0001)continue;float d=dot(0.5*(near+r),normalize(v));if(d<lip){lip=d;other=c;across=normalize(v);}}
      float edge=crackHash(dot(cell+home+cell+other,vec2(5.31,9.17))),out0=abs(dot(vec2(-across.y,across.x),normalize(p+vec2(0.001))));
-     float half0=(0.034+0.105*edge)*there*step(0.74-0.25*there,out0*0.62+edge*0.55)*(0.30+0.70*there)*(1.-0.20*smoothstep(0.15,0.8,age));
+     float half0=(0.034+0.105*edge)*(0.30+0.16*pieces.x)*there*step(0.74-0.25*there,out0*0.62+edge*0.55)*(0.30+0.70*there)*(1.-0.20*smoothstep(0.15,0.8,age));
      float ink=1.-smoothstep(half0-0.022,half0+0.022,lip),depth=(half0-lip)/0.115;
      vec2 middle=p+near/pieces;float mine=crackHash(dot(cell+home,vec2(3.17,8.31))),hole=step(length(middle),0.105+0.25*step(0.80,mine))*step(0.35,open)*(1.-closing);
-     ink=max(ink,hole);depth=max(depth,hole*smoothstep(0.05,0.26,lip+0.10*(grain.b-0.5))*1.12);
+     float coal2At=texture2D(uAtlas,p*2.3+seed*0.19).g;ink=max(ink,hole);depth=max(depth,hole*smoothstep(0.08,0.38,lip+0.26*(grain.g-0.5)+0.16*(coal2At-0.5))*1.12);
      // The light: hard and hot for a moment, then embers that creep about in the depth and never fill it.
      vec4 coal=texture2D(uAtlas,p*0.55+vec2(seed*0.13,age*0.045)),coal2=texture2D(uAtlas,p*1.45-vec2(age*0.06,seed*0.21));
      float burst=1.-smoothstep(0.04,0.34,age),live=smoothstep(0.36,0.62,coal.g*0.50+coal2.g*0.55+0.5*burst),deep=smoothstep(0.60-0.12*burst,0.80-0.12*burst,depth+0.22*(coal2.g-0.5));
-     vec3 light=mix(mix(vec3(0.24,0.010,0.010),vec3(0.84,0.11,0.035),live),vec3(1.,0.60,0.28),(0.75+0.25*burst)*smoothstep(0.62-0.26*burst,0.98-0.26*burst,coal2.a*0.75+0.45*coal.g+0.10*deep));
+     vec3 light=mix(mix(vec3(0.24,0.010,0.010),vec3(0.84,0.11,0.035),live),vec3(1.,0.60,0.28),(0.75+0.25*burst)*smoothstep(0.70-0.26*burst,1.08-0.26*burst,coal2.a*0.75+0.45*coal.g+0.10*deep));
      float glow=there*exp(-dot(p,p)*9.)*(0.34*burst+0.04),a=max(ink*0.97,glow*0.4);
      if(a<0.012)discard;
      gl_FragColor=vec4(mix(deepInk*0.6,light,deep)*ink*0.97+vec3(0.60,0.050,0.028)*glow*(1.-ink),a);

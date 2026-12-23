@@ -1216,7 +1216,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       if (guardBreak) { this.emitSteelSparks(origin, { count: 26, speedMul: 0.85, way }); return; }
       // A held guard: a few sparks. A perfect parry: the whole spray (2026-12-23: with a gold crescent round it, it looked
       // like a toy; the line and the thrown weapon are in hit-marks.js).
-      this.emitSteelSparks(origin, { count: blockOnly ? 10 : broken || clash ? 44 : 38, speedMul: blockOnly ? 0.62 : broken ? 1.08 : 1, way });
+      this.emitSteelSparks(origin, { count: blockOnly ? 12 : broken || clash ? 44 : 38, speedMul: blockOnly ? 0.62 : broken ? 1.08 : 1, way });
     },
 
     // The posture of a foe breaks (its fissure: hit-marks.js rupture): dark pieces of plate and bone drop off the front of
