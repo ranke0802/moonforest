@@ -50,9 +50,9 @@ import {createSceneSkip} from './scene-skip.js';
 import {createSceneryItems} from './scenery-items.js';
 
 const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
-// Village north palisade gate (watchtowers at x=±5.4, z=55.7; Jeffrey at x=-2.6, z=55):
+// Village north gate (village-works.js VILLAGE_GATE; Jeffrey inside it at x=-2.4, z=51.5):
 // when M01/jeffrey is active, walking past Jeffrey through the gate triggers his greeting automatically.
-const JEFFREY_GATE=Object.freeze({passZ:53.8,sideZ:55.2,minZ:44,halfX:6.2});
+const JEFFREY_GATE=Object.freeze({passZ:50.4,sideZ:51.8,minZ:41,halfX:6.2});
 // Per-frame helpers read these instead of building them (allocation audit 2026-12-02).
 const NO_ROWS=Object.freeze([]),NO_FIELDS=Object.freeze({});
 // The shops in key order (townHost): STOCK and RECIPES gain no shop at run time.
