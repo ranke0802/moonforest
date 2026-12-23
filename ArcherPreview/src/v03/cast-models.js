@@ -30,7 +30,7 @@ const MODEL_HEIGHT=1.85,IDLE='Idle_Stand',GAZE_IN=.35,GAZE_OUT=.8,GAZE_LINGER=1.
 // Living cast (2026-11-19, user: NPCs stood frozen): idle fidgets, a short
 // stroll around home when given room (roam), a stop and a look when the player
 // comes close, and the whole body turning to face whoever talks to them.
-const WALK='Casual_Walk',WALK_SPEED=.95,TURN_RATE=3.2,FADE=.3,NOTICE=3.4,NOTICE_SQ=NOTICE*NOTICE;
+const WALK='Casual_Walk',WALK_SPEED=.95,TURN_RATE=3.2,FADE=.3,NOTICE=3.4;
 // Natural in-place turn thresholds (radians): small angles use neck/head gaze only
 // so boots stay planted; wider turns step around with Casual_Walk until aligned.
 const PROXIMITY_TURN_START=.48,TALK_TURN_START=.42,TURN_STEP_STOP=.08;
@@ -59,6 +59,9 @@ export const CAST_PROFILES=Object.freeze({
  driver:Object.freeze({animRate:.97,walkRate:.97,fidgetChance:.35,roamChance:.45,fidgets:FIDGETS,talk:Object.freeze(['Stand_and_Chat','Talk_with_Hands_Open','Stand_and_Chat','Listening_Gesture'])}),
  // Halian's Stand_and_Chat is a long stretch with both hands over his head (measured 2026-12-23: 1.87 m, his head at 1.52):
  // he had it while Elena accused him. He stands still, whether he is spoken to or not.
+ // Joachim at his post (chapter 2): his eyes are on Elena from as far as he does it beside her (party.js SIGHT, user 2026-12-23), by
+ // the same neck (living-face.js watch).
+ joachim:Object.freeze({animRate:1,walkRate:1,fidgetChance:0,roamChance:0,notice:9,watches:true,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
  'chief-son':Object.freeze({animRate:.96,walkRate:1,fidgetChance:0,roamChance:.4,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
 });
 const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});
@@ -180,6 +183,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,actualSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',turning:false,clip:IDLE,from:null,fromTime:0,fade:0,fromStill:false,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},roam:null,talking:false,talkIndex:0,yaw:null,face:null};
   const skip=SKIP_CLIPS[assetId];
   const profile=CAST_PROFILES[key]??DEFAULT_PROFILE;
+  const notice=profile.notice??NOTICE;
   const roleFidgets=profile.fidgets??FIDGETS,roleTalk=profile.talk??TALK_CLIPS;
   const length=(record,clip)=>skip?.has(clip)?0:record.entry.geometry.clipDurations?.[clip]??0;
   // Some resident rigs (e.g. resident2-blacksmith) use Idle_02 instead of Idle_Stand; resolving
@@ -267,7 +271,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    if(live.mode==='talk'){live.turning=false;if(live.walkYaw!==null){live.mode='walk';play(record,WALK);live.next=20;}else{scriptedWalk=false;play(record,base);live.mode='idle';live.next=2.5;}}
    // Someone close by: stop strolling, look over with neck/head gaze, and step-turn with Casual_Walk
    // only when the player is wide enough to need a body turn (never sliding rigid feet in Idle_Stand).
-   const dx=player?player.x-pose.position[0]:0,dz=player?player.z-pose.position[2]:0,close=player&&dx*dx+dz*dz<NOTICE_SQ;
+   const dx=player?player.x-pose.position[0]:0,dz=player?player.z-pose.position[2]:0,close=player&&dx*dx+dz*dz<notice*notice;
    live.face=close?player:null;
    if(close&&live.walkYaw===null&&live.gestureLeft<=0){
     const wantYaw=Math.atan2(dx,dz),diff=Math.abs(wrap(wantYaw-live.yaw));
@@ -331,7 +335,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     else if(cam&&!watch&&live.mode!=='talk'){const dx=cam.x-pose.position[0],dz=cam.z-pose.position[2],d2=dx*dx+dz*dz;interval=d2<144?0:d2<900?1/30:1/15;}
     const p=pose.position,player=live.roam?.player?.();
     const hidden=!force&&!overlay&&!watch&&!releaseAt&&!live.gestureLeft&&!scriptedWalk&&
-      (!player||(p[0]-player.x)**2+(p[2]-player.z)**2>(NOTICE+1)**2)&&view.hidden(p[0],p[1]+1,p[2],3);
+      (!player||(p[0]-player.x)**2+(p[2]-player.z)**2>(notice+1)**2)&&view.hidden(p[0],p[1]+1,p[2],3);
     if(hidden){
      if(!sleeping)hiddenInterval=(live.mode==='walk' ? .5 : 1)*(.25+.75*stagger);
      sleeping=true;
@@ -371,7 +375,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     const at=watch?.()??live.face;
     gazeWeight=at?Math.min(1,gazeWeight+dt/GAZE_IN):Math.max(0,gazeWeight-dt/GAZE_OUT);
     if(at)eye.set(at.x,(at.y??pose.position[1])+EYE_HEIGHT,at.z);
-    if(gazeWeight>0){gaze??=createGaze(record.encounter.asset);gaze?.apply(eye,ease(gazeWeight)*(watch?1:.7));}
+    if(profile.watches&&record.living)record.living.watch(at?eye:null);
+    else if(gazeWeight>0){gaze??=createGaze(record.encounter.asset);gaze?.apply(eye,ease(gazeWeight)*(watch?1:.7));}
    },
   };
   let pendingSpawn=null;
