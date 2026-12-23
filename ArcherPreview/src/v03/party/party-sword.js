@@ -11,7 +11,11 @@ import {DEFAULT_SCABBARD_CONFIG} from '../scabbard-stance.js';
 export const SWORD_SEAT=Object.freeze({out:.024,up:-.062,fwd:.048,swing:-.54,splay:-.2});
 // In the saddle she sits behind him: the sheath swings clear of her lap.
 export const SWORD_SADDLE=Object.freeze({out:.07,up:0,fwd:.05,swing:-.54,splay:.06});
-const turnOf=at=>Quaternion.RotationAxis(new Vector3(0,0,1),at.swing).multiply(Quaternion.RotationAxis(new Vector3(1,0,0),at.splay));
+// While she climbs past it, or down: swung this far forward, along the horse's shoulder (the sheath only, not its belt).
+export const SWORD_ASIDE=1.55;
+const AXIS_Z=new Vector3(0,0,1),AXIS_X=new Vector3(1,0,0),half=new Quaternion(),mix=(a,b,k)=>a+(b-a)*k;
+const turnTo=(swing,splay,out)=>{Quaternion.RotationAxisToRef(AXIS_Z,swing,out);Quaternion.RotationAxisToRef(AXIS_X,splay,half);return out.multiplyToRef(half,out);};
+const turnOf=at=>turnTo(at.swing,at.splay,new Quaternion());
 // The same seat for the warrior's own scabbard while he is the one being played (warrior-scabbard.js wear()).
 export function wornSeat(at=SWORD_SEAT,rest=DEFAULT_SCABBARD_CONFIG){
  const angles=turnOf(at).multiply(Quaternion.RotationYawPitchRoll(rest.rotY,rest.rotX,rest.rotZ)).toEulerAngles();
@@ -25,13 +29,18 @@ export function createPartySword({scene,actor,scabbard,body,heroAsset,heroScale=
  // Joint space of her hips: +x forward, +y up, -z to the left. Sheath and straps turn together about the throat.
  const throat=(scabbard.scabbardAnchor??find('v03-scabbard-anchor'))?.position.clone(),worn=[],arm=new Vector3();
  const seat=node=>{if(throat)worn.push({node,from:node.position.subtract(throat),turn:(node.rotationQuaternion??=Quaternion.FromEulerVector(node.rotation)).clone()});return node;};
- const hang=at=>{const swing=turnOf(at);for(const {node,from,turn} of worn){from.rotateByQuaternionToRef(swing,arm);node.position.copyFromFloats(throat.x+arm.x+at.fwd,throat.y+arm.y+at.up,throat.z+arm.z-at.out);swing.multiplyToRef(turn,node.rotationQuaternion);}};
+ const swung=new Quaternion();
+ // k: from the hip of one who stands to the saddle; aside: and out of her way. Nothing is allocated: he may be moving.
+ const hang=(k,aside=0)=>{
+  const a=SWORD_SEAT,b=SWORD_SADDLE,out=mix(a.out,b.out,k),up=mix(a.up,b.up,k),fwd=mix(a.fwd,b.fwd,k),swing=mix(a.swing,b.swing,k),splay=mix(a.splay,b.splay,k);
+  for(const {node,from,turn} of worn){turnTo(swing+(node===anchor?SWORD_ASIDE*aside:0),splay,swung);from.rotateByQuaternionToRef(swung,arm);node.position.copyFromFloats(throat.x+arm.x+fwd,throat.y+arm.y+up,throat.z+arm.z-out);swung.multiplyToRef(turn,node.rotationQuaternion);}
+ };
  const show=node=>{for(const mesh of [node,...node.getDescendants(false)]){mesh.setEnabled?.(true);if(mesh.getTotalVertices){mesh.isVisible=true;mesh.isPickable=false;}}return node;};
  const blade=show(source.clone('party-blade',hand)),anchorSource=scabbard.scabbardAnchor??find('v03-scabbard-anchor'),beltSource=scabbard.beltHarnessMesh??find('v03-scabbard-belt-harness');
  // The scabbard's own blade socket may hold the original sword right now: only the sheath itself is copied.
  let anchor=null;if(anchorSource){const inside=source.parent!==home.parent?source.parent:null;if(inside)source.parent=null;anchor=show(anchorSource.clone('party-scabbard',hip));if(inside)source.parent=inside;seat(anchor);}
  if(beltSource&&anchor)seat(show(beltSource.clone('party-belt',hip)));
- hang(SWORD_SEAT);let riding=false;
+ hang(0);let riding=0,away=0;
  // Taken off and laid on the ground beside him while he sits: the sheath flat, its mouth along `yaw`.
  const ground=new TransformNode('party-sword-laid',scene),along=new Vector3(),side=new Vector3();ground.rotationQuaternion=new Quaternion();const belt=worn.find(row=>row.node!==anchor)?.node??null;
  const rested=scabbard.sheathedPose,size=scabbard.combatSwordScale??1;let place=null,gone=false;
@@ -44,12 +53,12 @@ export function createPartySword({scene,actor,scabbard,body,heroAsset,heroScale=
    along.copyFromFloats(Math.sin(spot.yaw),0,Math.cos(spot.yaw));Vector3.CrossToRef(along,Vector3.UpReadOnly,side);Quaternion.RotationQuaternionFromAxisToRef(side,along,Vector3.UpReadOnly,ground.rotationQuaternion);ground.position.copyFromFloats(spot.x,spot.y,spot.z);
   },
   put(where){
-   if(gone||where===place)return;if(place==='laid'){anchor.parent=hip;belt?.setEnabled(true);hang(riding?SWORD_SADDLE:SWORD_SEAT);}place=where;
+   if(gone||where===place)return;if(place==='laid'){anchor.parent=hip;belt?.setEnabled(true);hang(riding,away);}place=where;
    if(where==='hand'||!anchor||!rested){blade.parent=hand;blade.position.copyFrom(home.pos);blade.rotationQuaternion.copyFrom(home.rot);blade.scaling.copyFrom(home.scale).scaleInPlace(size);}
    else{blade.parent=anchor;blade.position.copyFromFloats(...rested.position);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,rested.spin,blade.rotationQuaternion);blade.scaling.copyFromFloats(...rested.scaling);}
   },
-  // She rides behind him, or not.
-  saddle(on){if(!gone&&on!==riding){riding=on;hang(on?SWORD_SADDLE:SWORD_SEAT);}},
+  // She rides behind him, or not; 0..1 while he gets on, and aside 0..1 while she does.
+  saddle(on,aside=0){const k=Number(on);if(!gone&&(k!==riding||aside!==away)){riding=k;away=aside;if(place!=='laid')hang(k,aside);}},
   // Where another blade stands right now (the fencer's, party-fencer.js), in the world.
   follow(node){
    if(gone||!node)return;if(place!=='free'){place='free';blade.parent=null;}

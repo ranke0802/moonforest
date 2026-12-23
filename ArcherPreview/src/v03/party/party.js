@@ -25,6 +25,8 @@ import {PASSIVE_HEALTH_REGEN} from '../../passive-health-regen.js';
 import {SWORD_SADDLE,SWORD_SEAT,createPartySword,wornSeat} from './party-sword.js';
 import {allyBolt,allyCut,allySwing,lightBolt,lightLance} from '../strike-power.js';
 import {POSES,createActorPose,layBody} from './party-poses.js';
+import {createPartyMount} from './party-mount.js';
+import {WHISTLE,createClimber} from './party-climb.js';
 
 export const PARTY=Object.freeze({
  // dark: the body she has once Vivian has taken her in (chapter 2 from E32).
@@ -47,12 +49,12 @@ export const CAST=Object.freeze({
 export const PILLION=Object.freeze({behind:.37,raise:-.06,open:.24,limp:.85,lean:.05,hold:Object.freeze({out:.20,up:-.20,fwd:.22,wrap:.5,drop:.2,curl:.42})});
 // Metres a second her walk covers when it is played backwards at its own speed: the steps are shorter than forward.
 const BACKWARD=1.3;
-const FRONT=Object.freeze({});
+const FRONT=Object.freeze({}),CUT=Object.freeze({cut:true});
 const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})();
 // What the warrior does that a caster has no clip for.
 const BORROWED=/^(dodge|jump|air|land|plunge|fall|hit|stagger|knock|down|dead|death|groggy|grab|captured)/i;
 const SWAP_WAIT=.7,SHADE=.56,KEEP=/oathblade|longsword|scabbard|sword/i;
-const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),ease=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
 
 export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{},played=null}){
  const world=()=>api.world,battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,controller=()=>api.getController?.()??null;
@@ -78,7 +80,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
 
  // ---- the warrior's own model steps out of sight ----
  function collect(){
-  const actor=hero();if(!actor)return;const keep=active==='joachim'&&!stageAct;
+  const actor=hero();if(!actor)return;const keep=active==='joachim'&&!stageAct&&!climbing();
   for(const mesh of actor.getChildMeshes?.(false)??[]){
    if(!mesh.getTotalVertices?.()||bodyOwns(mesh))continue;
    let node=mesh,held=false;if(keep)for(;node&&node!==actor;node=node.parent)if(KEEP.test(node.name)&&!/shield/i.test(node.name)){held=true;break;}
@@ -93,6 +95,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
 
  // ---- bodies ----
  function release(){
+  for(const one of climbers.values())one.dispose();climbers.clear();
   job=null;owner=null;visit++;if(observer){scene?.onBeforeRenderObservable?.remove(observer);observer=null;}endCast();magic?.reset();magic?.dispose();magic=null;
   sword?.dispose();sword=null;fencer?.dispose();fencer=null;duelist=null;fencing=false;pillion=false;endBless();for(const body of bodies.values())body.dispose();bodies.clear();ally=null;allyId=null;allyStroke=null;lying=null;struck.id=-1;struck.set.clear();both.length=0;around.foes=null;
   if(!shownHero)showHero();
@@ -151,7 +154,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // Told scenes show the copy whoever is played: the original waits with the warrior out of the picture.
  function attachSword(){
   wear();
-  const body=bodies.get('joachim'),show=allyId==='joachim'||!!stageAct?.holds?.('joachim');if(!body?.ready){return;}
+  const body=bodies.get('joachim'),show=allyId==='joachim'||!!stageAct?.holds?.('joachim')||climbing()&&mount.front.id==='joachim';if(!body?.ready){return;}
   if(!show){sword?.show(false);return;}
   const actor=hero(),source=world().warriorScabbard;
   if(sword&&sword.source!==source?.swordHomeInfo){sword.dispose();sword=null;}
@@ -180,7 +183,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function handOf(body,yaw,forward=.55,up=1.2){hand.x=body.place.x+Math.sin(yaw)*forward;hand.y=body.place.y+up;hand.z=body.place.z+Math.cos(yaw)*forward;return hand;}
 
  // ---- Elena played: light instead of the blade ----
- const canAct=()=>{const c=controller(),b=battle();return playing&&ready()&&!!c&&!c.dead&&!c.captured&&!c.groggy&&!(c.staggerRemaining>0)&&!c.airborne&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive);};
+ const canAct=()=>{const c=controller(),b=battle();return playing&&!mount.on&&ready()&&!!c&&!c.dead&&!c.captured&&!c.groggy&&!(c.staggerRemaining>0)&&!c.airborne&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive);};
  function endCast(){if(gather){magic?.release(gather);gather=null;}casting=null;press=null;queued=false;}
  function begin(kind){
   const spec=CAST[kind],body=bodies.get(active);if(!body)return false;
@@ -302,7 +305,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // what the hint of the first change of hands says.
  function rest(dt){const max=battle()?.playerMaxHp||1;for(const id of members){if(id===active)continue;const left=health.get(id)??1;if(left<1)health.set(id,Math.min(1,left+dt*PASSIVE_HEALTH_REGEN.amount/PASSIVE_HEALTH_REGEN.interval/max));}}
  // ---- change of hands ----
- function canSwap(){const c=controller(),b=battle();return playing&&mayswap&&ready()&&members.length>1&&swapWait<=0&&!waiting()&&!ally?.posted&&!!c&&!c.dead&&!c.captured&&!c.groggy&&!c.airborne&&!(c.staggerRemaining>0)&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive)&&!world().riding?.active;}
+ function canSwap(){const c=controller(),b=battle();return playing&&!mount.on&&mayswap&&ready()&&members.length>1&&swapWait<=0&&!waiting()&&!ally?.posted&&!!c&&!c.dead&&!c.captured&&!c.groggy&&!c.airborne&&!(c.staggerRemaining>0)&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive)&&!world().riding?.active;}
  function swap(to=null){
   if(!canSwap())return false;const next=to??members.find(id=>id!==active);if(!next||next===active||!members.includes(next))return false;
   const actor=hero(),b=battle(),spot={x:ally?.self.x??actor.position.x,z:ally?.self.z??actor.position.z,yaw:ally?.self.yaw??heading()},old={x:actor.position.x,z:actor.position.z,yaw:heading()},previous=active;
@@ -328,6 +331,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if(ghost){const gone=bodies.get(ghost);if(gone&&!stageAct?.holds?.(ghost)){const here=!!ghostAt&&(!ghostAt.map||ghostAt.map===world()?.mapId);gone.show(enabled&&here);if(here)lie(gone,dt);}}
    // A told scene: the director sets them down.
    if(stageAct){if(!sword&&stageAct.holds('joachim'))attachSword();sword?.show(stageAct.holds('joachim')&&!stageAct.lying?.('joachim'));const laid=stageAct.laid?.('joachim');if(laid)sword?.lay(laid);else sword?.put('hip');fencer?.rest();stageAct.draw(dt,bodies);return;}
+   if(mount.on){drawRiders(dt,enabled);if(!mount.duo)drawAlly(dt,enabled);return;}
    if(pillion){
     // One horse, two riders: her riding pose on both, he where she sits, she behind him.
     const first=bodies.get('joachim'),second=bodies.get('elena'),model=api.playerModel(),yaw=api.forwardYaw?.()??0;
@@ -336,9 +340,10 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    }
    body.show(enabled);
    const state=controller()?.state??'idle',c=controller();
+   const riding=!!world().riding?.active;
    if(PARTY[active].style==='blade')body.follow(api.playerModel());
    else{
-    const borrowed=BORROWED.test(state)||c?.airborne||c?.captured||c?.dead||c?.staggerRemaining>0||c?.groggy||world().riding?.active;
+    const borrowed=BORROWED.test(state)||c?.airborne||c?.captured||c?.dead||c?.staggerRemaining>0||c?.groggy||riding;
     if(borrowed)body.follow(api.playerModel());
     else{
      here.x=actor.position.x;here.y=actor.position.y;here.z=actor.position.z;body.at(here.x,here.y,here.z,heading());
@@ -351,7 +356,10 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
      else body.play('Idle_Stand');
     }
    }
-   body.pose(dt,{carrier:carrier(),forwardYaw:api.forwardYaw?.()??0,hands:!/^(dodge|death|dead)/.test(state)});
+   body.pose(dt,{carrier:carrier(),forwardYaw:api.forwardYaw?.()??0,hands:!/^(dodge|death|dead)/.test(state),saddle:riding?FRONT:null});
+   drawAlly(dt,enabled);
+  }
+ function drawAlly(dt,enabled){
    if(ally){
     const other=bodies.get(allyId);other.show(enabled);
     if(fencing&&enabled){
@@ -360,6 +368,62 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
     }else{fencer?.rest();other.pose(dt);}
    }
   }
+
+ // ---- on and off the horse: party-mount.js says who, when and where; each body climbs by itself (party-climb.js) ----
+ const mount=createPartyMount({openSpot:p=>openSpot(api,p),onStage:mountStage}),climbers=new Map();
+ // His sword is the copy on his own hip as soon as he has a foot in the iron.
+ function climbing(){return mount.on&&mount.stage!=='call';}
+ const seat={dt:0,front:{carrier:null,forwardYaw:0,saddle:FRONT,shared:false},behind:{carrier:null,forwardYaw:0,saddle:PILLION,lean:PILLION.lean,hold:PILLION.hold}},climb={saddle:null,seated:null,down:false,heading:0};
+ function climber(one){
+  let made=climbers.get(one.id);const second=one===mount.rear;if(made&&made.second===second)return made;made?.dispose();
+  const body=bodies.get(one.id);made=createClimber(body,{scene,pillion:second?PILLION:null,whistle:WHISTLE[one.id]});made.second=second;
+  const at=second?seat.behind:seat.front;made.seated=()=>{at.carrier=carrier();at.forwardYaw=api.forwardYaw?.()??0;body.follow(api.playerModel(),CUT);body.pose(seat.dt,at);};
+  climbers.set(one.id,made);return made;
+ }
+ // Its place and pose at the foot of the horse: where a climb begins and a descent ends.
+ function stands(one,{idle=false}={}){
+  const body=bodies.get(one.id),y=heightAt(one.x,one.z);if(idle)body.play('Idle_Stand',CUT);
+  body.at(one.x,y,one.z,one.yaw);if(body.mode==='clip')body.pose(0);here.x=one.x;here.y=y;here.z=one.z;climber(one).stand(here,one.yaw);
+ }
+ function mountStage(stage){
+  if(!ready())return;
+  if(stage==='call'){
+   endCast();allyStroke=null;fencing=false;duelist?.leave();performing=null;placeSword(false);
+  }else if(stage==='up'){stands(mount.front);attachSword();collectIn=0;}
+  else if(stage==='follow')stands(mount.rear);
+  else if(stage==='down'||stage==='last'&&mount.rear.id===null){
+   // Both ends of the way are known at once: they are seated again before anything is drawn.
+   endCast();pillion=false;stands(mount.front,{idle:true});if(mount.duo)stands(mount.rear,{idle:true});attachSword();sword?.saddle(true);collectIn=0;
+  }else if(stage==='seated'){if(mount.duo)ride(true);attachSword();collectIn=0;}
+  else if(stage==='off'){
+   if(mount.duo&&ally){const other=mount.played===mount.front?mount.rear:mount.front;ally.set(other.x,other.z,other.yaw);}
+   attachSword();collectIn=0;
+  }
+ }
+ // Two in the saddle, or not any more.
+ function ride(two){pillion=two;sword?.saddle(two);wear();fencing=false;duelist?.leave();allyStroke=null;if(two)placeSword(false);}
+ function drawRider(one,dt,enabled,riding){
+  const body=bodies.get(one.id);if(!body)return;body.show(enabled);const made=climber(one);
+  if(one.t>0&&riding.saddle){
+   seat.dt=dt;seat.front.shared=mount.duo&&mount.rear.t>.45;climb.saddle=riding.saddle;climb.seated=made.seated;climb.down=one.down;climb.heading=mount.heading;made.draw(one.t,climb);
+   if(one===mount.front){
+    if(mount.iron>0&&one.t>=1)made.lend(ease(0,1,mount.iron),riding.saddle);
+    const grips=made.reins(ease(.16,.30,one.t),riding.saddle);riding.holdReins?.(grips[0],grips[1]);
+    sword?.saddle(ease(.60,.86,one.t),ease(0,1,mount.room));
+   }
+   return;
+  }
+  // He keeps the stance he had until he walks; she has her own.
+  if(one.played&&PARTY[one.id].style==='blade'&&mount.stage==='call'&&!one.walking){body.follow(api.playerModel());seat.dt=dt;body.pose(dt,{carrier:carrier(),forwardYaw:api.forwardYaw?.()??0});}
+  else{
+   if(one.gait==='run')body.play('Running',{rate:Math.max(.8,Math.min(1.3,one.speed/4.2))});
+   else if(one.gait==='walk')body.play('Casual_Walk',{rate:Math.max(.8,Math.min(1.6,one.speed/1.25))});
+   else body.play('Idle_Stand');
+   body.at(one.x,heightAt(one.x,one.z),one.z,one.yaw);body.pose(dt);
+  }
+  if(one.played)made.whistle(riding.whistling??0);
+ }
+ function drawRiders(dt,enabled){const riding=world().riding;fencer?.rest();drawRider(mount.front,dt,enabled,riding);if(mount.duo)drawRider(mount.rear,dt,enabled,riding);}
 
  // Tab, or the other picture: hands change; one who is not here is called; one who is gone does not answer.
  function ask(){if(!playing)return;if(call)onEvent({type:'call',to:call});else if(ghost&&members.length<2)onEvent({type:'silence',to:ghost});else swap();}
@@ -397,6 +461,11 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   // Who is about to join: the next prepare() builds them too.
   expect(ids){if(wanted)wanted.soon=[...new Set([...wanted.soon,...ids.filter(id=>!wanted.members.includes(id))])];},
   prepare,release,swap,heal,skillHeld,attackHeld,
+  // Who gets on the horse that is called now (riding-horse.js `partner`), or null: nobody of theirs is here.
+  mountCrew(){
+   if(!on()||disposed||stageAct||!ready())return null;const duo=!!ally&&members.length>1&&!waiting()&&!ally.posted;
+   return mount.with({members,active,ally:duo?ally.self:null});
+  },
   get active(){return on()?active:null;},get members(){return members;},get on(){return on();},get ready(){return ready();},get casting(){return casterNow();},get striking(){return striking;},get dark(){return dark;},
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
   get ally(){return ally&&allyId?{id:allyId,x:ally.self.x,z:ally.self.z,yaw:ally.self.yaw}:null;},
@@ -404,7 +473,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   // The round shadows of the lowest quality (actor-contact-shadows.js): everyone who stands there beside the played one,
   // whose own is where the player is. On one horse the horse has it.
   forEachShadow(fn){
-   if(!pillion||stageAct)for(const id of members)shade(id,fn);if(ghost)shade(ghost,fn);
+   if(!pillion||stageAct)for(const id of members)if(!mount.on||!mount.duo||(id===mount.front.id?mount.front:mount.rear).t<.3)shade(id,fn);if(ghost)shade(ghost,fn);
    if(rival?.active)fn(rival.self.x,heightAt(rival.self.x,rival.self.z),rival.self.z,SHADE,SHADE,rival.self.yaw);
   },
   // Movement of the played one: a caster stands to cast (a roll breaks it off).
@@ -447,10 +516,11 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if(!ready()){face.members=members;face.active=active;face.shown=face.heals=false;face.fresh=face.ghost=face.call=null;face.swap=true;hud?.set(face);return;}
    const dx=actor.position.x-lastX,dz=actor.position.z-lastZ,went=Math.hypot(dx,dz);lastX=actor.position.x;lastZ=actor.position.z;if(dt>0&&went<2){pace+=(went/dt-pace)*Math.min(1,dt*14);if(went>1e-3){const yaw=heading();ahead+=((dx*Math.sin(yaw)+dz*Math.cos(yaw))/went-ahead)*Math.min(1,dt*12);}}
    const inFight=(battle()?.combatCount??0)>0;
-   const both=ally&&members.includes('elena')&&members.includes('joachim')&&!ally.posted&&!!world().riding?.active;
-   if(both!==pillion){pillion=!!both;sword?.saddle(pillion);wear();fencing=false;duelist?.leave();allyStroke=null;if(pillion)placeSword(false);else if(ally){const yaw=heading(),spot={x:actor.position.x+Math.cos(yaw)*1.15,z:actor.position.z-Math.sin(yaw)*1.15},free=openSpot(api,spot);ally.set(free.x,free.z,yaw);}}
+   const both=!!ally&&members.includes('elena')&&members.includes('joachim')&&!ally.posted&&!!world().riding?.active;
+   if(both!==pillion&&!mount.on){ride(both);if(!pillion&&ally){const yaw=heading(),spot={x:actor.position.x+Math.cos(yaw)*1.15,z:actor.position.z-Math.sin(yaw)*1.15},free=openSpot(api,spot);ally.set(free.x,free.z,yaw);}}
    if(pillion){ally.self.x=actor.position.x;ally.self.z=actor.position.z;ally.self.yaw=heading();}
-   if(playing){if(casterNow())stepCast(dt);if(!pillion)stepAlly(dt,inFight);}
+   if(mount.on&&mount.duo&&ally){const other=mount.played===mount.front?mount.rear:mount.front;ally.self.x=other.x;ally.self.z=other.z;ally.self.yaw=other.yaw;}
+   if(playing){if(casterNow())stepCast(dt);if(!pillion&&!(mount.on&&mount.duo))stepAlly(dt,inFight);}
    if(!met&&ally&&!ally.posted)met=true;
    if(playing)rest(dt);
    magic?.update(dt);watch();
@@ -461,7 +531,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   // A map trip or the title: bodies and light go with the player model that is leaving.
   leave(){endCast();endBless();stageAct=null;performing=null;release();hud?.set({members,active,shown:false,heals:false});},
   revive(){for(const id of members)health.set(id,1);endCast();},
-  inspect:()=>({members:[...members],active,ready:ready(),pace,casting:casting?.kind??null,ally:ally?{id:allyId,...ally.self,busy:ally.busy}:null,hidden:hidden.length,magic:magic?.inspect()??null,healWait,blessed,blessWait,pillion,fencing,ghost,call,numb,staged:!!stageAct,fencer:!!fencer,target:ally?.target?.id??ally?.target?.kind??null}),
+  inspect:()=>({members:[...members],active,ready:ready(),pace,casting:casting?.kind??null,ally:ally?{id:allyId,...ally.self,busy:ally.busy}:null,hidden:hidden.length,magic:magic?.inspect()??null,healWait,blessed,blessWait,pillion,mount:mount.on?mount.stage:null,fencing,ghost,call,numb,staged:!!stageAct,fencer:!!fencer,target:ally?.target?.id??ally?.target?.kind??null}),
   dispose(){if(disposed)return;this.leave();disposed=true;doc.removeEventListener('keydown',onKey,true);hud?.dispose();hud=null;},
  };
 }

@@ -40,15 +40,16 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   get shown(){return shown;},
   at(x,y,z,heading=yaw){place.x=x;place.y=y;place.z=z;yaw=heading;},
   // Its own clip: name, speed, loop or once. The same clip goes on unless it is asked to start again.
-  play(name,{rate=1,loop=true,restart=false,time=0}={}){
+  // cut: at once, without the short cross-fade.
+  play(name,{rate=1,loop=true,restart=false,time=0,cut=false}={}){
    if(!length(name))return false;name=real(name);
    clipRate=rate;clipLoop=loop;
    if(mode==='clip'&&clip===name&&!restart)return true;
-   fadeFrom();mode='clip';clip=name;clipTime=time;return true;
+   if(cut)fade=0;else fadeFrom();mode='clip';clip=name;clipTime=time;return true;
   },
   get done(){return mode==='clip'&&!clipLoop&&clipTime>=length(clip)-1e-3;},
   // The warrior's pose from now on. heroAsset: {skeletons} of the player's model.
-  follow(asset){const row=bind(asset);if(mode==='hero'&&followed===row)return;fadeFrom();followed=row;mode='hero';},
+  follow(asset,{cut=false}={}){const row=bind(asset);if(mode==='hero'&&followed===row)return;if(cut)fade=0;else fadeFrom();followed=row;mode='hero';},
   // Where a joint of hers sits on this body: turn and size of a holder for things made for her joint (a blade, a scabbard).
   seat(name,heroAsset,heroScale=1){const own=rig.joint(name),hers=bind(heroAsset).from.joint(name);return {node:own.node,turn:own.carry.clone().conjugateInPlace(),size:hers.scale*heroScale/(own.scale*scale)};},
   // A baked stroke (party-strokes.js): write(rig,time) sets the joints.

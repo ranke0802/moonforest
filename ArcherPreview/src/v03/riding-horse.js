@@ -110,12 +110,14 @@ for(const [strand,spread] of [['L',.12],['C',0],['R',-.12]]){
 }
 
 export function createRidingHorse({ world, root, storage, player, ridingAllowed, riderAlive=()=>true, tell, guide=tell, forwardYaw, diagnostics, audio, makeHorse = createWagonHorse, pose = createBonePose,
+  // Who gets on besides the warrior, or in her place (0.4, party/party-mount.js): its steps are asked for here. Null: she alone.
+  partner=()=>null,
   battle=()=>null, canRam=()=>true, random=Math.random, makeChargeFx=createRidingChargeFx, now:clock=clockSeconds, scabbard=()=>world?.warriorScabbard??null,
   enabled = new URLSearchParams(globalThis.location?.search).get('riding') !== '0' }) {
   // A URL-only comparison: no horse load, listeners or reads/writes to the player's save.
   if(!enabled){
     const noop=()=>{};
-    return {owned:false,root:null,offer:()=>false,grant:noop,reload:noop,leave:noop,beginTravel:noop,finishTravel:noop,updateAvailability:noop,afterMove:noop,active:false,phase:'on-foot',
+    return {owned:false,root:null,crew:null,offer:()=>false,grant:noop,reload:noop,leave:noop,beginTravel:noop,finishTravel:noop,updateAvailability:noop,afterMove:noop,active:false,phase:'on-foot',
       inspect:()=>({state:'disabled',mounts:0,gait:null}),dispose:noop};
   }
   const doc = root.ownerDocument;
@@ -155,6 +157,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   let checkedMap=null, nextOfferCheck=0, mounts=0;
   let travellingTo=null, parked=false;
   let phase='on-foot', travel=null, standing=null, transfer=null, transferTime=0, preMountSheathing=false, callSoundPlayed=false;
+  let crew=null;const focus=new Vector3();
   let whistleRig=null, whistleTime=0, route=null, departRoute=null, savedPrograms=false, turning=null;
   const transferring=()=>phase==='mounting'||phase==='dismounting';
   const locksRider=()=>phase==='approaching'||transferring();
@@ -211,8 +214,17 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     controls.show(travellingTo ? 'on-foot' : phase, owned && available && !travellingTo, labels);
     controls.setCooldown?.(chargeRatio());
   };
+  // The unseen warrior stands where the one who is played stands; while the seat is drawn from her pose, in the horse's line.
+  function carry(actor,ownYaw){
+    const at=crew.played;actor.position.x=at.x;actor.position.z=at.z;actor.position.y=world.terrain.heightAt(at.x,at.z);
+    actor.rotation.y=(ownYaw?at.yaw:crew.heading)+forwardYaw();
+  }
+  function leaveCrew(){
+    if(!crew)return;const actor=player(),stayed=!!actor&&!crew.strayed(actor);crew.end();if(stayed)carry(actor,true);crew=null;
+  }
   function leave(keepPrograms=true) {
     sounds?.stop();wardrobe.closePreview();
+    leaveCrew();
     ++generation;travellingTo=null;parked=false;
     if(keepPrograms&&active&&saddle&&!savedPrograms)keepRenderedMountPrograms(saddle,horse.root);
     stopGallop();runHeld=false;runStrength=0;
@@ -254,9 +266,11 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   function dismount() {
     if (travellingTo || phase!=='mounted' || !riderAlive() || !ridingAllowed()) return;
     const heading=rider.rotation.y-forwardYaw();
-    const landing=findHorseDismount(world,rider.position,heading);
-    if(!landing){guide(labels.space);return;}
-    departRoute=planHorseDeparture(world,rider.position,heading);
+    crew=partner()??null;
+    const down=crew?.leaveSaddle(world,rider.position,heading);
+    const landing=crew?down?.landing:findHorseDismount(world,rider.position,heading);
+    if(!landing){crew=null;guide(labels.space);return;}
+    departRoute=crew?down.route:planHorseDeparture(world,rider.position,heading);
     if(!departRoute){guide(labels.space);return;}
     standing=landing;transferTime=DISMOUNT_SECONDS;phase='dismounting';active=false;
     // Retain the opaque draw before the rider leaves and the horse fades.
@@ -284,7 +298,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     try{audio?.play?.('v03_horse_whinny',{volume:.85});audio?.play?.('land',{volume:.75});}catch{/* sound is optional */}
     if(poseObserver)world.scene.onBeforeRenderObservable.remove(poseObserver);
     poseObserver=null;
-    releaseRider(true);
+    leaveCrew();releaseRider(true);
     // The saddle normally follows the moving pelvis each frame. Attach it
     // at its current world pose so it tips onto its side with this horse.
     if(saddle){
@@ -336,16 +350,17 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
         world.firstPerson?.exit();
         // The horse may need another facing than the caller's (a tree at that flank): the
         // caller turns to it while whistling (2026-11-26, user: calls were refused on open ground).
-        const call=planHorseCall(world,actor,actor.rotation.y-forwardYaw());
-        if(!call){leave();guide(labels.space);return;}
+        crew=partner()??null;
+        const call=crew?crew.call(world,actor,actor.rotation.y-forwardYaw()):planHorseCall(world,actor,actor.rotation.y-forwardYaw());
+        if(!call){crew=null;leave();guide(labels.space);return;}
         route=call.route;turning=call.turn?{actor,from:actor.rotation.y,by:call.turn}:null;
         standing={x:actor.position.x,y:actor.position.y??world.terrain.heightAt(actor.position.x,actor.position.z),z:actor.position.z};
-        const scab=scabbard();
+        const scab=crew&&!crew.armed?null:scabbard();
         preMountSheathing=!!(scab&&!scab.swordInScabbard&&scab.beginPreMountSheathe?.());
         callSoundPlayed=!preMountSheathing;
         if(!preMountSheathing)sounds?.call();
         whistleTime=0;
-        if(actor.getDescendants)whistleRig=pose(actor,WHISTLE_ARM,{reuseHierarchy:true});
+        if(actor.getDescendants&&!crew)whistleRig=pose(actor,WHISTLE_ARM,{reuseHierarchy:true});
         hideEquipment(actor);
         if(world.scene)poseObserver=world.scene.onBeforeRenderObservable.add(drawMountedPose);
       }
@@ -369,7 +384,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       rig = pose(actor, REINS, {reuseHierarchy:true});
       if (!rig.ready || !rig.hips) { leave(); tell(ridingLabels(doc).poseError); return; }
       travellingTo=null;parked=false;available=true;
-      if(actor.getDescendants)transfer=createRiderTransferPose(actor);
+      if(actor.getDescendants&&!crew)transfer=createRiderTransferPose(actor);
       riderContact=createRiderContact(actor);
       // The ground gait twists the pelvis and ankles differently on each
       // stride. The horse carries the pelvis; the rider balances with the torso.
@@ -469,30 +484,36 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
         if(k>=1)turning=null;
       }
       const actor=player();
-      if(standing&&(!actor||Math.hypot(actor.position.x-standing.x,actor.position.z-standing.z)>.15)){
+      if(crew?crew.strayed(actor):standing&&(!actor||Math.hypot(actor.position.x-standing.x,actor.position.z-standing.z)>.15)){
         leave();return;
       }
+      if(crew){crew.approach(delta,whistleTime,actor.rotation.y-forwardYaw());carry(actor,true);}
       if(phase==='approaching'){
+        // Out of sight until nobody crosses its way any more.
+        if(crew&&travel.progress===0&&crew.hold(delta,route))return;
         const arrived=travel.update(delta);
         sounds?.run(travel.speed,.15+.85*travel.progress);
-        if(!arrived||preMountSheathing)return;
+        if(!arrived||preMountSheathing||crew&&!crew.arrived(delta))return;
         sounds?.arrive();
         phase='mounting';transferTime=0;travel=null;clip='Horse_Idle';horse.speed(1);display();
+        if(crew)carry(actor,false);
       }
       return;
     }
     if(phase==='mounting'){
-      transferTime+=delta;
+      if(crew){transferTime=crew.up(delta)?MOUNT_SECONDS:0;carry(rider,false);}else transferTime+=delta;
       if(transferTime>=MOUNT_SECONDS){
+        if(crew){crew.end(true);crew=null;}
         rider.position.x=route.end.x;rider.position.z=route.end.z;
         rider.position.y=world.terrain.heightAt(route.end.x,route.end.z);
         phase='mounted';active=true;++mounts;display();teach();
         afterMove({state:'idle'},0);
       }
     }else if(phase==='dismounting'){
-      transferTime-=delta;
+      if(crew){transferTime=crew.down(delta)?0:DISMOUNT_SECONDS;carry(rider,false);}else transferTime-=delta;
       if(transferTime<=0){
-        Object.assign(rider.position,standing);releaseRider();
+        if(crew){carry(rider,true);crew.end();crew=null;}else Object.assign(rider.position,standing);
+        releaseRider();
         phase='departing';travel=startHorseTravel(horse,departRoute,{departing:true,saddle});
         clip=departRoute.stationary?'Horse_Idle':'Horse_Gallop';display();
       }
@@ -624,6 +645,8 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   }
   function drawRider(){
     if(phase==='mounted'){fitSaddle();updateReins?.();return;}
+    // The bodies of the crew are drawn after this, from the seat she shows them (party/party.js).
+    if(crew){if(transferring())fitSaddle();else if(saddle)placeSaddle();return;}
     if(transferring()){
       const t=phase==='mounting'?transferTime/MOUNT_SECONDS:transferTime/DISMOUNT_SECONDS;
       if(transfer&&saddle)transfer.apply(t,saddle,standing,fitSaddle,phase==='dismounting');
@@ -650,6 +673,18 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   return { get owned(){return owned;}, get root(){return horse?.root??null;}, wardrobe, offer, grant, reload, leave, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},
     // The gallop charge is under way (story.js blockBodies: it rams monsters instead of stopping at them).
     get galloping(){return gallopRemaining>0;},get locksRider(){return locksRider()&&!travellingTo;},
+    // While a crew gets on or off: its steps, the saddle, the whistle (0..1) and the reins between two hands (0.4, party/party.js).
+    get crew(){return crew;},get saddle(){return saddle;},
+    get whistling(){return preMountSheathing||phase!=='loading'&&phase!=='approaching'||whistleTime>=.85?0:Math.max(0,Math.min(1,whistleTime/.12,(.85-whistleTime)/.18));},
+    holdReins(left,right){if(crew&&transferring())updateReins?.(left,right);},
+    // The camera goes up and down with the one who is played (main.js syncCameraFocus). Written over `target`, on which it stood.
+    easeFocus(target,head,radius,height){
+      if(!crew||!transferring()||!rider||!horse?.root)return;
+      const k=crew.raised,at=rider.position,h=horse.root.position;target.copyFromFloats(at.x,at.y+height,at.z);if(!(k>0))return;
+      focus.copyFromFloats(h.x,h.y+height,h.z);
+      if(head&&radius<8.5){const w=Math.min(1,(8.5-radius)/5);head.computeWorldMatrix(true);Vector3.LerpToRef(focus,head.absolutePosition,w*w*(3-2*w),focus);}
+      Vector3.LerpToRef(target,focus,k,target);
+    },
     // A bound rider may have no visible weapons. Null means the field pose is already on foot.
     get riderEquipment(){return rider?hiddenArms:null;},
     get blocksFirstPerson(){return phase!=='on-foot'&&phase!=='departing'&&phase!=='falling'&&phase!=='downed'&&phase!=='rising';},
