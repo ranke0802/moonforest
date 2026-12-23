@@ -38,14 +38,15 @@ export function createRidingReins(horse,rider,material){
   mesh.parent=horse;mesh.material=material;mesh.receiveShadows=true;mesh.isPickable=false;mesh.setEnabled(false);
   mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1,0,-.65),new Vector3(1,3.2,1.75)));
   let visible=false;
-  return function update(){
+  // left, right: other hands than the rider's own (0.4, a companion getting on).
+  return function update(left=hands[0],right=hands[1]){
     horse.computeWorldMatrix().invertToRef(inverse);
     head.computeWorldMatrix().multiplyToRef(inverse,headLocal);
     for(let side=0;side<2;side++){
       const sign=side===0?1:-1;
       // The seat and transfer poses dirty the joints they move. Both hands
       // share the same freshly updated spine after the first grip is sampled.
-      const hm=hands[side].computeWorldMatrix().m;
+      const hm=(side===0?left:right).computeWorldMatrix().m;
       Vector3.TransformCoordinatesFromFloatsToRef(hm[12],hm[13],hm[14],inverse,grip);
       Vector3.TransformCoordinatesFromFloatsToRef(sign*CHEEK_X,CHEEK_Y-.53,CHEEK_Z+.53,headLocal,bit);
       const sag=Math.min(.095,Vector3.Distance(grip,bit)*.10);

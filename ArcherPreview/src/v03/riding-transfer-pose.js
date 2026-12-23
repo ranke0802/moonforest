@@ -45,35 +45,59 @@ function curve(rows,t,out){
  return out.set(hermite(a,b,prev,next,span,u,u2,u3,1),hermite(a,b,prev,next,span,u,u2,u3,2),hermite(a,b,prev,next,span,u,u2,u3,3));
 }
 
+// A second rider climbs up behind the first one (0.4, chapter 2: party/party-climb.js): the whole way is shifted back
+// along the horse, {behind, raise} metres, but the near boot uses the same iron, so the hips stay nearer to it (near:
+// how much nearer) until the far leg is over. Saddle-local rows [time, x, y, z] like the tracks above, unshifted.
+export const PILLION_WAY=Object.freeze({
+ near:.17,until:.62,over:.84,
+ LeftFoot:[[.16,.76,-1.26,.0],[.25,.60,-.81,.10],[.36,.462,-.31,.065],[.58,.462,-.31,.065],[.70,.52,-.40,-.06],[.81,.50,-.36,-.16],[.91,.47,-.34,-.22]],
+});
+
+// Metres on the first rider's near foot while the second one uses his iron.
+const LEND=Object.freeze({out:.03,up:.07,ahead:.24});
 // A two-link solve rotates the original bones. No bone translations, scales
 // or mesh vertices are changed. Targets outside anatomical reach are clamped.
-export function createRiderTransferPose(actor){
- const lift=actor?.metadata?.saddleOffset;
- const byName=new Map((actor?.getDescendants?.(false)??[]).map(n=>[n.name,n]));
+// lift, joints: another body than the warrior's own (party/party-climb.js): what carries it, and its joints by her names.
+// also: joints of that body the seat turns besides those named here. pillion: {behind, raise}, a second rider's place.
+export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffset,joints=null,also=[],pillion=null}={}){
+ const byName=joints??new Map((actor?.getDescendants?.(false)??[]).map(n=>[n.name,n]));
  const bones={},initial=new Map(),seated=new Map(),ground={};
  const names=['Hips','Spine','Spine1','Spine2','Neck','Head',...sides.flatMap(side=>['Arm','ForeArm','Hand','UpLeg','Leg','Foot','ToeBase'].map(n=>side+n))];
  for(const name of names)bones[name]=byName.get('mixamorig:'+name);
  if(!lift||!actor.computeWorldMatrix||names.some(n=>!bones[n]?.rotationQuaternion)){
-  return {ready:false,apply(_amount,_saddle,_standing,fitSeat){fitSeat?.();},reset(){}};
+  return {ready:false,apply(_amount,_saddle,_standing,fitSeat){fitSeat?.();},reset(){},capture(){},lend(){}};
  }
  // These are the only joints changed by the ordinary seat or this transfer.
  for(const n of byName.values())if(n.rotationQuaternion&&(names.includes(n.name.replace('mixamorig:',''))||/^DEF-Cape\.0[1-3]\.[LCR]$/.test(n.name))){
   initial.set(n,n.rotationQuaternion.clone());seated.set(n,Quaternion.Identity());
  }
+ for(const n of also)if(n.rotationQuaternion&&!initial.has(n)){initial.set(n,n.rotationQuaternion.clone());seated.set(n,Quaternion.Identity());}
  for(const side of sides)bones[side+'Fingers']=byName.get('mixamorig:'+side+'HandMiddle1');
  const sweep=new Vector3(),sweptFoot=new Vector3(),sweptPole=new Vector3();
  const armEnd=new Vector3(),up=new Vector3(),wristLine=new Vector3();
- const seatInv=new Matrix(),actorInv=new Matrix(),p=new Vector3(),goal=new Vector3(),pole=new Vector3(),
+ const seatInv=new Matrix(),actorInv=new Matrix(),place=pillion?Matrix.Translation(0,pillion.raise,-pillion.behind):null,placed=pillion?new Matrix():null,p=new Vector3(),goal=new Vector3(),pole=new Vector3(),
   delta=new Vector3(),local=new Vector3(),axis=new Vector3(),axis2=new Vector3(),mid=new Vector3(),unit=new Vector3(),bend=new Vector3(),
   rootPos=new Vector3(),worldRot=new Quaternion(),turn=new Quaternion(),parentInv=new Quaternion();
  const path=Object.fromEntries(Object.entries(tracks).map(([k,keys])=>[k,track(keys)])),pathNames=Object.keys(path);
  const descent=Object.fromEntries(Object.entries(landing).map(([name,keys])=>[name,track(keys)]));
  const landingNames=Object.keys(descent);
  const startPole=new Vector3(),startToe=new Vector3(),landingTarget=new Vector3();
- actor.computeWorldMatrix(true).invertToRef(actorInv);
- for(const name of [...pathNames,...sides.flatMap(s=>[s+'Leg',s+'ForeArm',s+'ToeBase'])]){
-  const n=bones[name];n.computeWorldMatrix(true);ground[name]=Vector3.TransformCoordinates(n.absolutePosition,actorInv);
+ if(pillion){
+  // Everything below is told in a saddle of their own, `behind` the real one. The iron is where it always was.
+  const W=PILLION_WAY,near=t=>W.near*(1-smooth((t-W.until)/(W.over-W.until)));
+  path.LeftFoot=track(W.LeftFoot);
+  for(const row of path.LeftFoot){row[3]+=pillion.behind;row[2]-=pillion.raise;}
+  for(const rows of [path.Hips,descent.Hips,descent.RightFoot])for(const row of rows)if(row[0]>0&&row[0]<1)row[3]+=near(row[0]);
+  for(const row of descent.LeftFoot)if(row[0]>0&&row[0]<1)row[3]+=row[0]>.62?pillion.behind:near(row[0]);
  }
+ // The pose they stand in, and where its joints are from the ground anchor.
+ function capture(){
+  actor.computeWorldMatrix(true).invertToRef(actorInv);
+  for(const [node,q] of initial)q.copyFrom(node.rotationQuaternion);
+  for(const name in ground){const n=bones[name];n.computeWorldMatrix(true);Vector3.TransformCoordinatesToRef(n.absolutePosition,actorInv,ground[name]);}
+ }
+ for(const name of [...pathNames,...sides.flatMap(s=>[s+'Leg',s+'ForeArm',s+'ToeBase'])])ground[name]=new Vector3();
+ capture();
  let changed=false,landingCape;
  function rotateTo(bone,child,target){
   bone.computeWorldMatrix();child.computeWorldMatrix();
@@ -117,7 +141,8 @@ export function createRiderTransferPose(actor){
   }
   Vector3.TransformCoordinatesToRef(local,seat,out);
  }
- function apply(amount,saddle,standing,fitSeat,dismounting=false){
+ // askew: they stood turned this much from the horse's line (radians, eased out by the caller).
+ function apply(amount,saddle,standing,fitSeat,dismounting=false,askew=0){
   const t=clamp(amount);changed=true;
   if(!dismounting||t===0||t>=.46)landingCape?.reset();
   actor.computeWorldMatrix().invertToRef(actorInv);
@@ -126,7 +151,7 @@ export function createRiderTransferPose(actor){
   // arm/leg/cape pose. Keep this exact result at progress 1 and in normal ride.
   lift.rotation.set(0,0,0);lift.markAsDirty();fitSeat();
   if(t===1||!saddle)return;
-  const seat=saddle.computeWorldMatrix(true);seat.invertToRef(seatInv);
+  let seat=saddle.computeWorldMatrix(true);if(placed){place.multiplyToRef(seat,placed);seat=placed;}seat.invertToRef(seatInv);
   for(const [n,q] of seated)q.copyFrom(n.rotationQuaternion);
   for(const name of pathNames){
    const rows=path[name];standingPoint(name,standing,p);Vector3.TransformCoordinatesToRef(p,seatInv,p);endpoint(rows[0],p);
@@ -151,7 +176,7 @@ export function createRiderTransferPose(actor){
   const fromStand=1-smooth(t/.18),toSeat=smooth((t-.88)/.12);
   if(fromStand)for(const [node,start] of initial){Quaternion.SlerpToRef(node.rotationQuaternion,start,fromStand,node.rotationQuaternion);node.markAsDirty();}
   const reach=smooth(t/.25)*(1-smooth((t-.69)/.26));
-  lift.rotation.y=-.62*reach;lift.markAsDirty();
+  lift.rotation.y=-.62*reach+askew;lift.markAsDirty();
   // Turn the chest to face the saddle before taking weight. Distribute the
   // turn along the ribcage so reaching forward does not tip one shoulder
   // up beside the ear. Forward inclination builds as the rider pushes up.
@@ -242,5 +267,14 @@ export function createRiderTransferPose(actor){
    landingCape?.apply(t);
   }
  }
- return {ready:true,apply,reset};
+ // Seated: the near foot leaves the iron, forward and up along the shoulder, while somebody else steps into it.
+ function lend(weight,saddle){
+  if(!(weight>0))return;const seat=saddle.computeWorldMatrix(true),hip=bones.LeftUpLeg,knee=bones.LeftLeg,ankle=bones.LeftFoot;
+  ankle.computeWorldMatrix(true);knee.computeWorldMatrix();goal.copyFrom(ankle.absolutePosition);pole.copyFrom(knee.absolutePosition);
+  local.set(LEND.out*weight,LEND.up*weight,LEND.ahead*weight);Vector3.TransformNormalToRef(local,seat,p);goal.addInPlace(p);
+  local.set(.10,.30,.10);Vector3.TransformNormalToRef(local,seat,p);pole.addInPlace(p);
+  bones.LeftToeBase.computeWorldMatrix();bones.LeftToeBase.absolutePosition.subtractToRef(ankle.absolutePosition,startToe);
+  ik(hip,knee,ankle,goal,pole);ankle.computeWorldMatrix();startToe.addInPlace(ankle.absolutePosition);rotateTo(ankle,bones.LeftToeBase,startToe);
+ }
+ return {ready:true,apply,reset,capture,lend};
 }

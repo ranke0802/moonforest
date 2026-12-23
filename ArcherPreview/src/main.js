@@ -1520,6 +1520,7 @@ function syncCameraFocus(dt,options){
   else{
     const enemy=(!world.v03Longsword?.active&&cameraFollow.settings.followMotion)?boss?.nearestTarget(actor.position):null;
     target.copyFrom(cameraFollow.focus(actor,playerHead,enemy?.actor.position,world.camera.radius,world.riding?.active));
+    world.riding?.easeFocus?.(target,playerHead,world.camera.radius,cameraFollow.stableFocusHeight);
     // 0.3 cave lake jumping: keep camera horizon steady when feet cross deep water gaps
     // (actor.position.y drops to lakebed while jump.height holds the true world foot altitude).
     if(world.gameplayV03&&world.cavePlatforms?.active&&controller?.jump?.flying&&controller.jump.height>1.8){
@@ -2884,6 +2885,7 @@ try {
       }});
       world.scene.onDisposeObservable.addOnce(()=>world.chapterResidents.dispose());
       world.riding=createRidingHorse({world,audio,root:$('#app'),storage:v03Save.journey,player:()=>actor,diagnostics:frameDiagnostics,
+        partner:()=>world.v03?.party?.mountCrew?.()??null,
         battle:()=>boss,canRam:()=>!!(world.v03?.playing&&!world.v03.story?.sceneActive&&boss.playerAlive&&!mapTransition?.busy),
         forwardYaw:()=>config?.forwardYaw??0,tell:text=>{if(world.v03?.playing&&world.v03.story?.flash)world.v03.story.flash(text);else toast(text);},
         guide:text=>{if(world.v03?.playing&&world.v03.story?.guide)world.v03.story.guide(text,{seconds:text.includes('\n')?5:2.8});else toast(text);},riderAlive:()=>!controller?.dead&&boss.playerHp>0,
