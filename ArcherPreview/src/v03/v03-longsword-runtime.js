@@ -1189,11 +1189,11 @@ export function createV03LongswordRuntime({
       ctrl.staminaSpent = true;
     }
 
-    // Play the same approved normal sword swing SFX ('slash' / 'slash_heavy') when a fresh guard-to-guard strike initiates (including air swings!)
+    // Play the longsword's own swing SFX (approved 2026-12-23, sfx-extra.js) when a fresh guard-to-guard strike initiates (including air swings!)
     if (ls.mode === 'lever_move' && ls.transition?.isStrike && ls.strikeId !== lastStrikeSoundId) {
       lastStrikeSoundId = ls.strikeId;
       const heavyCut = ls.transition.powerTier >= 3 || ls.transition.arcStyle === 'execute_neck';
-      playSound?.(heavyCut ? 'slash_heavy' : 'slash', { position: actor.position });
+      playSound?.(heavyCut ? 'v04_sword_heavy' : 'v04_sword_swing', { position: actor.position });
     }
 
     syncHud(ls, true, false);

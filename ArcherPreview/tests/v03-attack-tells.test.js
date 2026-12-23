@@ -114,7 +114,7 @@ test('attack trails: one mesh, one draw while live, off when idle, setting turns
  }
  assert.ok(lit>0,'the trail was drawn');
  assert.ok(farthest<3,`a trail vertex ${farthest.toFixed(1)} m from the limb`);
- assert.ok(opened,'a trail followed the strike');assert.deepEqual(sounds,['boss_warning'],'the wolf’s warning (attack-cue-fx.js ALERTS)');
+ assert.ok(opened,'a trail followed the strike');assert.deepEqual(sounds,['v04_line_warning'],'the wolf’s warning (attack-cue-fx.js ALERTS)');
  assert.equal(cues.live,0);assert.equal(cues.inspect().enabled,false);
  setAttackTrails(false);assert.equal(values.get(ATTACK_TRAIL_KEY),'off');
  brain.startAction('quick-bite');

@@ -75,12 +75,13 @@ test('the berserk background preparation clones in a task of its own, not in the
   assert.equal(clones.length,1,'one clone for the hidden berserk actor');
   assert.deepEqual(clones,[{inKtxTask:false}],'the clone ran after the completion task, not in its microtask checkpoint');
   const end=events.find(event=>event.type==='prefetch-end');
-  const names=end.preparationStats.steps.map(step=>step.name);
-  assert.equal(names[0],'model-clone');assert.equal(names[1],'node-collection');
-  assert.equal(names.filter(name=>name==='model-clone').length,1,'the clone is counted once');
+  // Since the clone is cut into slices (boss-models.js instantiateBossModelAsync) each slice has a name of its own.
+  const steps=end.preparationStats.steps,names=steps.map(step=>step.name);
+  assert.deepEqual(names.slice(0,2),['clone-source-prep','independent-actor-clone']);assert.ok(names.indexOf('node-collection')>1);
+  assert.equal(names.filter(name=>name==='independent-actor-clone').length,1,'the clone is counted once');
   const budget=frameWorkSnapshot(scene);
-  assert.ok(budget.overrunsByStep.some(row=>row.step==='model-clone'),'a clone over the shared budget is named in the record (was folded into the next boundary)');
-  t.diagnostic(`berserk preparation ${end.status}${prepared?'':' (hidden preparation stopped after the clone in Node)'}; model-clone ${end.preparationStats.steps[0].ms.toFixed(1)} ms (Node, NullEngine)`);
+  assert.ok(budget.overrunsByStep.some(row=>row.step==='independent-actor-clone'),'a clone over the shared budget is named in the record (was folded into the next boundary)');
+  t.diagnostic(`berserk preparation ${end.status}${prepared?'':' (hidden preparation stopped after the clone in Node)'}; clone ${steps[1].ms.toFixed(1)} ms (Node, NullEngine)`);
 });
 
 test('a cold library clone (actor factories) also starts in a new task after the load settles',async t=>{
@@ -191,7 +192,9 @@ test('cave arrival: every camp kind, cave beasts included, is shader-prepared be
   assert.equal(f.battle.encounters.length,0,'warm actors never join the battle');
   const behind=f.builds.filter(build=>build.covered).length;assert.ok(behind>0);
   const spawned=await visitCamps(f);
-  assert.deepEqual(spawned,[{kind:'zombie',builds:0},{kind:'corrupted-wolf',builds:0},{kind:'corrupted-bear',builds:0},{kind:'ghoul-warrior',builds:0}]);
+  // Where the camps stand is the layout's business (cave-dungeon.js moved them): every kind is met, and none builds.
+  assert.deepEqual([...new Set(spawned.map(row=>row.kind))].sort(),['corrupted-bear','corrupted-wolf','ghoul-warrior','zombie']);
+  assert.deepEqual(spawned.filter(row=>row.builds),[]);
   const inPlay=f.builds.filter(build=>!build.covered);
   assert.deepEqual(inPlay,[],'no program is built after the cover lifts');
   assert.deepEqual(f.beasts.libraries.map(library=>library.id),['gray-wolf','guardian-bear'],'each beast model was loaded once, behind the cover, and held for the visit');

@@ -71,12 +71,14 @@ for(const keepPrograms of [true,false])test(`after warm (keepPrograms ${keepProg
 });
 
 test('a camp visit warms every camp kind, cave beasts included, nearest first, before the first proximity spawn',async()=>{
-  const {createChapterWildlife}=await import('../src/v03/chapter-wildlife.js');
+  const {CHAPTER_CAMPS,createChapterWildlife}=await import('../src/v03/chapter-wildlife.js');
+  // The order is the layout's (it was redrawn since this was written): each kind once, as the camps are listed.
+  const listed=[...new Set(CHAPTER_CAMPS['witch-cave'].map(row=>row.kind))];assert.deepEqual([...listed].sort(),['corrupted-bear','corrupted-wolf','ghoul-warrior','zombie']);
   const calls=[];const world={mapId:'witch-cave',scene:{isDisposed:false}};let player=null;
   const warmer=label=>()=>({warm:async(kinds)=>{calls.push([label,...kinds]);return [...new Set(kinds)];},create:async()=>null,dispose(){}});
   const wildlife=createChapterWildlife({world,battle:{},getPlayer:()=>player,makeEnemies:warmer('foe'),makeBeasts:warmer('beast')});
-  assert.deepEqual(await wildlife.prepare(),['zombie','corrupted-wolf','corrupted-bear','ghoul-warrior'],'without a player: camp order');
-  assert.deepEqual(calls,[['foe','zombie'],['beast','corrupted-wolf'],['beast','corrupted-bear'],['foe','ghoul-warrior']]);
+  assert.deepEqual(await wildlife.prepare(),listed,'without a player: camp order');
+  assert.deepEqual(calls,listed.map(kind=>[kind.startsWith('corrupted-')?'beast':'foe',kind]));
   // The cave arrival of the 2026-11-30 record (-42,43): wolf 28.2 m, zombie 28.5 m, bear 61 m, ghoul 80 m.
   calls.length=0;player={position:{x:-42,z:43}};
   assert.deepEqual(await wildlife.prepare(),['corrupted-wolf','zombie','corrupted-bear','ghoul-warrior']);

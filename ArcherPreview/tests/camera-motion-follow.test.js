@@ -6,7 +6,8 @@ import {NullEngine,Scene,ArcRotateCamera,TransformNode,Vector3} from '@babylonjs
 import {GLTFFileLoader} from '@babylonjs/loaders/glTF/glTFFileLoader.js';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import '@babylonjs/loaders/glTF/2.0/Extensions/index.js';
-import {CameraFollow,STABLE_PLAYER_FOCUS_HEIGHT,setupCameraFollowControls,playerHeadTarget,combatFocus} from '../src/camera-follow.js';
+import {CameraFollow,STABLE_PLAYER_FOCUS_HEIGHT,UPPER_BODY,setupCameraFollowControls,playerHeadTarget,combatFocus} from '../src/camera-follow.js';
+import {WARRIOR_DIMENSIONS} from '../src/player-dimensions.js';
 import {CameraPitch} from '../src/camera-pitch.js';
 import {CameraZoom} from '../src/camera-zoom.js';
 import {CaveCameraGuard,caveCameraBlocked,prepareCaveCameraField} from '../src/witch-cave-camera.js';
@@ -66,6 +67,18 @@ test('real camera option defaults unchecked, persists independently and updates 
  input.checked=false;input.dispatchEvent(new dom.window.Event('change'));near(camera.target.y,1.5);assert.equal(new CameraFollow({storage:saved}).settings.followMotion,false);assert.equal(invalidations,2);near(camera.radius,radius);near(camera.alpha,alpha);near(camera.beta,beta);controls.sync();
  for(const value of ['bad','null','{}','{"followMotion":"true"}'])assert.equal(new CameraFollow({storage:{getItem:()=>value}}).settings.followMotion,false);
  const denied=new CameraFollow({storage:{getItem(){throw Error('denied');},setItem(){throw Error('denied');}}});denied.update({followMotion:true});assert.equal(denied.settings.followMotion,true);assert.throws(()=>denied.update({followMotion:1}),TypeError);
+});
+
+test('zoomed in on the upper body: an option, off by default, gradual, and nothing from a distance',t=>{
+ const dom=parseHTML(readFileSync(new URL('../index.html',import.meta.url),'utf8')),previous=globalThis.document;globalThis.document=dom.document;t.after(()=>{globalThis.document=previous;});setupSettingsPanel();
+ const engine=new NullEngine(),scene=new Scene(engine),actor=new TransformNode('zoom-player',scene),saved=storage(),follow=new CameraFollow({storage:saved});t.after(()=>{scene.dispose();engine.dispose();});actor.metadata={playerDimensions:WARRIOR_DIMENSIONS};
+ const at=radius=>follow.focus(actor,null,null,radius).y,head=WARRIOR_DIMENSIONS.stableFocusHeight;let changed=0;setupCameraFollowControls(follow,{doc:dom.document,onChange:()=>changed++});
+ const input=dom.document.getElementById('camera-zoom-upper-body');assert.equal(input.checked,false);near(at(1.7),head);
+ input.checked=true;input.dispatchEvent(new dom.window.Event('change'));assert.equal(changed,1);assert.deepEqual(new CameraFollow({storage:saved}).settings,{followMotion:false,zoomUpperBody:true,backpedal:true});
+ const back=dom.document.getElementById('move-backpedal');assert.equal(back.checked,true);back.checked=false;back.dispatchEvent(new dom.window.Event('change'));assert.equal(new CameraFollow({storage:saved}).settings.backpedal,false);
+ near(at(17),head);near(at(UPPER_BODY.from),head);near(at(UPPER_BODY.full),WARRIOR_DIMENSIONS.upperBodyHeight);near(at(1.7),WARRIOR_DIMENSIONS.upperBodyHeight);
+ let last=at(UPPER_BODY.from);for(let r=UPPER_BODY.from;r>=UPPER_BODY.full;r-=.1){const y=at(r);assert.ok(y<=last+1e-9&&last-y<.02,'no step at '+r);last=y;}
+ follow.update({followMotion:true});const chin=playerHeadTarget(actor,null).y;near(at(17),chin);near(at(2),chin-(head-WARRIOR_DIMENSIONS.upperBodyHeight));assert.throws(()=>follow.update({nothing:true}),TypeError);
 });
 
 test('village, forest and cave round trips preserve the chosen mode, orbit, magnification and ground-relative focus',t=>{

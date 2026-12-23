@@ -8,6 +8,8 @@ export const HUD_SELECTORS=Object.freeze([
  '#attack-button','#guard-button','#dodge-button','#potion-button','#run-button','.mf-potion-bar','#joystick',
  '#map-travel','.chapter-story','.chapter-context','.keyboard-hint','.camera-hint','#joystick-hint',
  '.v03-quest','.v03-tip','.v03-hint','.v03-prompt','.v03-caption','.mf-pickup-notice','#v03-doppelganger-hud',
+ // 0.4: the companions, the left-hand skills, the jump, the skip button, the cave's line (all without a box while hidden).
+ '.v03-party','.v03-party-heal','#v03-ls-wrestle','#jump-button','.v04-scene-skip','.v03-dungeon-hud',
 ]);
 const STEPS=12;
 export function createHudOccupancy({doc,canvas,selectors=HUD_SELECTORS,margin=14,Observer=doc?.defaultView?.ResizeObserver}={}){

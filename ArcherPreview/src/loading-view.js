@@ -75,8 +75,8 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
   const resetError=()=>{generation++;report=null;moduleFailure=null;reloadRequested=false;if(detail){detail.hidden=true;const disclosure=detail.querySelector('details');if(disclosure)disclosure.open=false;}if(summary)summary.textContent='';if(stack)stack.textContent='';if(copy){copy.hidden=true;copy.disabled=false;}if(status)status.textContent='';if(fallback){fallback.hidden=true;fallback.value='';}};
   const copyReport=async()=>{
     if(!failed||!report||copy?.disabled)return;const id=generation,value=report;if(copy)copy.disabled=true;
-    try{if(!clipboard?.writeText)throw Error('Clipboard unavailable');await clipboard.writeText(value);if(id!==generation)return;if(fallback)fallback.hidden=true;if(status)status.textContent='진단을 복사했습니다. 채팅에 붙여 주세요.';}
-    catch{if(id!==generation)return;if(fallback){fallback.value=value;fallback.hidden=false;fallback.focus();fallback.select?.();}if(status)status.textContent='자동 복사가 제한됐습니다. 아래 내용을 선택해 복사해 주세요.';}
+    try{if(!clipboard?.writeText)throw Error('Clipboard unavailable');await clipboard.writeText(value);if(id!==generation)return;if(fallback)fallback.hidden=true;if(status)status.textContent=tr('진단을 복사했습니다. 채팅에 붙여 주세요.');}
+    catch{if(id!==generation)return;if(fallback){fallback.value=value;fallback.hidden=false;fallback.focus();fallback.select?.();}if(status)status.textContent=tr('자동 복사가 제한됐습니다. 아래 내용을 선택해 복사해 주세요.');}
     finally{if(id===generation&&copy)copy.disabled=false;}
   };
   copy?.addEventListener?.('click',copyReport);
@@ -172,7 +172,7 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
       }catch{/* Storage can be unavailable in private browsing. */}
       get('loading-title').textContent=tr(title);get('loading-text').textContent=tr(message);
       get('retry-load').hidden=!retry;get('retry-load').textContent=tr(retryLabel);get('loading-progress').style.width='0%';track.setAttribute('aria-valuenow','0');
-      if(detail)detail.hidden=false;if(summary)summary.textContent=`${failure.name}: ${failure.message}`+(failure.code?`\n코드: ${failure.code}`:'')+(failure.stage||phase?`\n단계: ${failure.stage??phase}`:'')+(failure.loaderMessage?`\n상세: ${failure.loaderMessage}`:'');if(stack)stack.textContent=[failure.stack,failure.cause?.stack].filter(Boolean).join('\n\n원인:\n')||'추가 호출 기록이 없습니다.';if(copy)copy.hidden=false;
+      if(detail)detail.hidden=false;if(summary)summary.textContent=`${failure.name}: ${failure.message}`+(failure.code?`\n${tr('코드')}: ${failure.code}`:'')+(failure.stage||phase?`\n${tr('단계')}: ${failure.stage??phase}`:'')+(failure.loaderMessage?`\n${tr('상세')}: ${failure.loaderMessage}`:'');if(stack)stack.textContent=[failure.stack,failure.cause?.stack].filter(Boolean).join(`\n\n${tr('원인')}:\n`)||tr('추가 호출 기록이 없습니다.');if(copy)copy.hidden=false;
     },
     stream(state){
       get('stream-loading').hidden=state.complete||state.total===0||state.unavailable;

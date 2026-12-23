@@ -92,3 +92,25 @@ test('Baltan speaks for the longsword before the first bout, in five languages, 
  assert.match(story,/if\(!sparringTold\)\{sparringTold=true;if\(!await dialogue\.play\(\[\{who:[^}]*text:t\('talk\.doppelgangerSchool'\)\}\]\)/);
  assert.match(story,/startDoppelgangerDuel\?\.\(\{difficulty:diff,origin:seat,watcher:\{x:seat\.x,z:seat\.z,yaw:member\.npc\.yaw\?\?0,watch:at=>member\.visual\.watch\?\.\(at\)\}\}\)/);
 });
+
+// The tip still told the player to turn on "중세 검술 모드", which is what the switch was called before 0.4.
+test('the tip of a bout without the guards names the switch as Settings does',async()=>{
+ for(const id of ['ko','en','ja','vi','zh']){
+  const {ui}=(await import(`../src/v03/locales/${id}.js`)).default;
+  assert.ok(ui['spar.toast.plainStart'].includes(ui['settings.swordsmanship']),id);
+ }
+});
+
+// The wheel says 즈버크; nine of the banners said 즈바크, as if it were another guard.
+test('a guard has one name in Korean, on the wheel and in every banner',async()=>{
+ const {ui}=await pack('ko'),hub=Object.values(GUARDS).find(guard=>guard.id==='zwerch_right').short.split(' ').at(-1);
+ for(const [key,text] of Object.entries(ui))for(const word of String(text).match(/즈.크/g)??[])assert.equal(word,hub,key+': '+text);
+});
+
+// The report of 2026-12-22: emoji stood out of the pixel lettering and the square frames of the rest of the game.
+test('no emoji in what the bout says, in five languages',async()=>{
+ for(const id of LANGS){
+  const {ui}=await pack(id),keys=Object.keys(ui).filter(key=>key.startsWith('spar.')||key==='talk.menu.duel-doppelganger');assert.ok(keys.length>100);
+  for(const key of keys){assert.doesNotMatch(String(ui[key]),/\p{Extended_Pictographic}/u,id+' '+key);assert.ok(String(ui[key]).trim(),id+' '+key);}
+ }
+});

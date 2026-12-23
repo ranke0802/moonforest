@@ -58,6 +58,21 @@ test('sitting, both knees up, the lap stays over the thighs',()=>{
  const knee=l.at('mixamorig:LeftLeg'),cloth=l.at('cloth_sk0B');assert.ok(cloth.y>knee.y-.02||cloth.z>knee.z,'cloth '+cloth+' knee '+knee);l.engine.dispose();
 });
 
+// Kneeling, her boots stand on their toes behind her: the heel is what reaches furthest (user 2026-12-23).
+test('kneeling, the heels stay under the cloth; in a stride they are not felt',()=>{
+ const l=lady();for(const s of ['Left','Right']){const f=l.legs[s].foot,t=new TransformNode('mixamorig:'+s+'ToeBase',l.scene);t.parent=f;t.position.set(0,.128,0);
+  // the foot's own frame as the model has it: y to the toes, z to the sole
+  f.rotationQuaternion=Quaternion.RotationAxis(Vector3.Right(),2.25);l.by.set(t.name,t);}
+ const nodes=[...l.by.values()],skirt=createSkirtLegs(nodes,l.root),plain=createSkirtLegs(nodes,l.root,{spec:{...SKIRT,sole:[]}}),run=(s,n)=>{s.rest();for(let i=0;i<n;i++)s.update(1/60);return s.strips.map(q=>[q.x,q.y]);};
+ l.swing('Left',.35,.9);l.swing('Right',-.3,.5);assert.deepEqual(run(skirt,60),run(plain,60),'a stride: as if there were no heel');
+ for(const s of ['Left','Right'])l.swing(s,.05,1.62);run(skirt,90);
+ const foot=l.at('mixamorig:LeftFoot'),sole=new Vector3(0,.04,.105).rotateByQuaternionToRef(l.by.get('mixamorig:LeftFoot').absoluteRotationQuaternion,new Vector3()).add(foot),back=['cloth_sk4A','cloth_sk4B','hem4'].map(l.at);
+ assert.ok(sole.z<foot.z&&sole.y>foot.y-.02,'the heel stands up behind '+sole);
+ // over the heel the cloth: it is on the inner side of the line it falls in
+ const i=sole.z<back[1].z?1:0,a=back[i],b=back[i+1],len=Math.hypot(b.z-a.z,b.y-a.y),out=(-(sole.z-a.z)*-(b.y-a.y)+(sole.y-a.y)*-(b.z-a.z))/len;assert.ok(out<-.005,'heel '+(out*100).toFixed(1)+' cm outside');
+ l.engine.dispose();
+});
+
 test('a stiff strip gives way over what stands in its way, and only then',()=>{
  assert.equal(giveWay(.1,.3,.1,.05,.12),.1,'out of its reach');assert.equal(giveWay(.1,-.2,.1,.05,.3),.1,'behind it');
  const a=giveWay(0,.02,.15,.08,.24);assert.ok(Math.abs(a-(Math.atan2(.02,.15)+Math.asin(.08/Math.hypot(.02,.15))))<1e-9,'it lies on it');
@@ -75,4 +90,15 @@ test('the leather skirt of the swordsman: his thigh lifts it, and it stays one b
   const hip=at('mixamorig:LeftUpLeg'),knee=at('mixamorig:LeftLeg'),along=knee.subtract(hip).normalize(),mid=hip.add(along.scale(.15)),A=at('cloth_ts0A'),H=at('hem0'),board=H.subtract(A).normalize(),d=mid.subtract(A);d.x=0;const off=Math.abs(d.y*board.z-d.z*board.y);assert.ok(off>.085,lift+': '+off);
   const B=at('cloth_ts0B'),b1=B.subtract(A).normalize(),b2=H.subtract(B).normalize();assert.ok(Vector3.Dot(b1,b2)>.97,'one board '+Vector3.Dot(b1,b2));}
  assert.ok(at('hem0').y>rest.y+.05);assert.ok(Vector3.Distance(at('hem4'),back)<.04,'the back hangs');engine.dispose();
+});
+
+// User 2026-12-23: running, seen from behind, the boots came straight up through the skirt.
+test('a heel thrown up behind goes under the cloth, not through it',()=>{
+ for(const [scale,fps] of [[1,60],[1.1,30]]){const l=lady(scale);l.run(fps);let seen=0;
+  for(const thigh of [-.45,-.25,0,.25])for(const shin of [.5,.94]){l.swing('Left',thigh,shin);l.run(Math.round(fps*.8),fps);
+   const knee=l.at('mixamorig:LeftLeg'),foot=l.at('mixamorig:LeftFoot'),line=['cloth_sk4B','hem4'].map(l.at),side=(p,i)=>p.z*-1,up=p=>p.y;
+   const a=[side(line[0]),up(line[0])],b=[side(line[1]),up(line[1])],d=[b[0]-a[0],b[1]-a[1]],len=Math.hypot(...d);
+   for(const u of [.35,.6,.85,1]){const p=Vector3.Lerp(knee,foot,u),q=[side(p)-a[0],up(p)-a[1]],along=(q[0]*d[0]+q[1]*d[1])/len;if(along<0||along>len)continue;seen++;
+    const outside=(q[0]*-d[1]+q[1]*d[0])/len;assert.ok(outside<-.035*scale,`${scale}x thigh ${thigh} shin ${shin} at ${u}: ${(outside*100).toFixed(1)} cm`);}}
+  assert.ok(seen>=8,'the calf was behind the cloth in '+seen+' places');l.engine.dispose();}
 });

@@ -18,18 +18,21 @@ export function createPartyChat({doc,host=doc.body}){
  let lines=null,index=0,left=0,gap=0,id=null,onEnd=null,onEach=null;
  const hide=()=>box.classList.remove('is-in');
  function show(){const line=lines[index];who.textContent=line.who?speaker(line.who):'';text.textContent=line.text;left=line.seconds??readingTime(line.text);box.classList.add('is-in');onEach?.(index,line);}
+ function over(whole){const done=onEnd;lines=null;id=null;onEnd=onEach=null;done?.(whole);}
  return {
   element:box,get active(){return lines!==null;},get id(){return id;},get index(){return lines?index:-1;},
-  play(name,rows,{end=null,each=null}={}){if(!rows?.length)return false;lines=rows;id=name;index=0;gap=0;onEnd=end;onEach=each;show();return true;},
+  // end(whole): called once, always: true when the last line has been read, false when the talk was broken off (whoever waits
+  // for it would wait for ever otherwise).
+  play(name,rows,{end=null,each=null}={}){if(!rows?.length)return false;const before=onEnd;lines=rows;id=name;index=0;gap=0;onEnd=end;onEach=each;show();before?.(false);return true;},
   // Asked every frame while the chapter has no party (chapter-stage.js): silent already, it touches nothing.
-  stop(){if(!lines)return;lines=null;id=null;onEnd=onEach=null;hide();},
+  stop(){if(!lines)return;hide();over(false);},
   update(dt,held=false){
    if(!lines||held)return;
    if(gap>0){gap-=dt;if(gap<=0)show();return;}
    if((left-=dt)>0)return;hide();
    if(++index<lines.length){gap=lines[index].pause??.45;return;}
-   const done=onEnd;lines=null;id=null;onEnd=onEach=null;done?.();
+   over(true);
   },
-  dispose(){box.remove();lines=null;},
+  dispose(){box.remove();if(lines)over(false);},
  };
 }

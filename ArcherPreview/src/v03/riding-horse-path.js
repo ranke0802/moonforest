@@ -8,7 +8,7 @@ import {horseRate} from './horse-gait.js';
 const FLANK=.94, SEAT_Z=-.09, RIDER_RADIUS=.32, HORSE_RADIUS=.64, BODY_RADIUS=.47;
 const TAIL=1.44, NOSE=.91;
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
-const along=(p,heading,forward,left=0)=>({
+export const along=(p,heading,forward,left=0)=>({
   x:p.x+Math.sin(heading)*forward+Math.cos(heading)*left,
   z:p.z+Math.cos(heading)*forward-Math.sin(heading)*left,
 });
@@ -16,12 +16,12 @@ const floor=(world,p)=>world.terrain?.heightAt?world.terrain.heightAt(p.x,p.z):0
 
 // world.ridingBlockers(p,radius): people standing about (0.3 story cast, U47 2026-11-29: a called horse
 // arrived inside the driver). Not in the navigation grid because they move.
-function free(world,p,radius){
+export function free(world,p,radius){
   if(world.ridingBlockers?.(p,radius)===true)return false;
   const limit=world.mapId==='village'?villageTravelLimit(p,ARENA_RADIUS):ARENA_RADIUS;
   return Math.hypot(p.x,p.z)<=limit&&world.navigation?.free?.(p,radius,limit)!==false;
 }
-function walkable(world,a,b,radius){
+export function walkable(world,a,b,radius){
   if(world.navigation?.segmentClear?.(a,b,radius)===false)return false;
   const length=distance(a,b),steps=Math.max(1,Math.ceil(length/.55));
   let previous=floor(world,a);
@@ -33,8 +33,10 @@ function walkable(world,a,b,radius){
   return true;
 }
 
+// rider: whoever stands beside the horse; with rider.also a second one (0.4, two on one horse).
 function clearsRider(a,b,rider){
   if(!rider)return true;
+  if(rider.also&&!clearsRider(a,b,rider.also))return false;
   const dx=b.x-a.x,dz=b.z-a.z;
   const t=Math.max(0,Math.min(1,((rider.x-a.x)*dx+(rider.z-a.z)*dz)/(dx*dx+dz*dz||1)));
   return Math.hypot(a.x+t*dx-rider.x,a.z+t*dz-rider.z)>=BODY_RADIUS+RIDER_RADIUS;
@@ -94,8 +96,8 @@ function cameraFade(world,plan){
   }
   return plan;
 }
-export function planHorseApproach(world,actor,heading){
-  const foot=actor.position??actor,end=along(foot,heading,-SEAT_Z,-FLANK);
+export function planHorseApproach(world,actor,heading,also=null){
+  const at=actor.position??actor,foot=also?{x:at.x,z:at.z,also}:at,end=along(foot,heading,-SEAT_Z,-FLANK);
   if(!walkable(world,end,foot,RIDER_RADIUS)||Math.abs(floor(world,end)-floor(world,foot))>.4)return null;
   let stage=along(end,heading,-1.8);
   if(!canTravel(world,stage,end,heading,foot)){
@@ -158,7 +160,7 @@ export function planHorseApproach(world,actor,heading){
 // A call tries the caller's facing first, then the nearest other facings, and the caller
 // turns to the horse (shipped layouts near the village exit: 74% of facings pass as they
 // stand, 97.5% of standable spots have one that does). {route,turn} or null.
-const CALL_TURNS=Object.freeze([0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI]);
+export const CALL_TURNS=Object.freeze([0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI]);
 export function planHorseCall(world,actor,heading){
   for(const turn of CALL_TURNS){
     const route=planHorseApproach(world,actor,heading+turn);
@@ -166,9 +168,10 @@ export function planHorseCall(world,actor,heading){
   }
   return null;
 }
-export function planHorseDeparture(world,position,heading){
+export function planHorseDeparture(world,position,heading,also=null){
   const start={x:position.x,z:position.z},rider=findHorseDismount(world,start,heading);
   if(!rider)return null;
+  if(also)rider.also=also;
   const lead=along(start,heading,1.45);
   if(canTravel(world,start,lead,heading,rider)){
     for(const turn of [0,.35,-.35,.65,-.65])for(const run of [7.5,4.5,2.2]){
