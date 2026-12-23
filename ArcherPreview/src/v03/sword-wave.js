@@ -92,9 +92,10 @@ const waveFragment=`
    vec3 steel=vec3(0.32,0.50,0.80),white=vec3(0.95,0.97,1.0);
    if(waveLook.z>=0.5){
      // The upright rib keeps the cut readable when the eye lies in its plane.
-     float d=abs(vRaw),rib=(1.-smoothstep(0.20,0.50,d))*horns,rim=(1.-smoothstep(0.55,0.95,d))*horns;
-     float a=clamp(rim*0.72,0.,0.85)*alpha;
-     gl_FragColor=vec4(mix(INK,mix(steel,white,0.75),rib)*a,a);
+     // From behind, where the player mostly is, this rib is the wave: white, with ink on either side of it.
+     float d=abs(vRaw)/max(0.05,1.-u*u*0.75);
+     float a=(1.-smoothstep(0.88,0.98,d))*alpha*0.96;
+     gl_FragColor=vec4(mix(INK,mix(white,vec3(1.0,0.86,0.56),gild),1.-smoothstep(0.58,0.66,d))*a,a);
      return;
    }
    vec4 hair=texture2D(uAtlas,vec2(v*0.55-waveSeed.y*1.6,waveLook.x*0.62+0.5+waveSeed.x)),fine=texture2D(uAtlas,vec2(v*1.1-waveSeed.y*2.6,waveLook.x*1.7+waveSeed.x*3.));
