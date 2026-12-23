@@ -15,7 +15,7 @@ function field(){
  const blessing=(at,{dur})=>{const slot={active:true,age:0,dur,mesh:{position:{x:at.x,y:0,z:at.z,set(x,y,z){Object.assign(this,{x,y,z});}}}};circles.push(slot);return [slot];};
  const api={world:{scene,terrain:{heightAt:()=>0},navigation:{segmentClear:()=>true,constrain(){},findFree:p=>p},v03:{bossSkillVfx:{blessing}}},battle:{encounters:[],combat:{hp:5},playerHp:5,playerMaxHp:5,playerAlive:true},getPlayer:()=>actor,getController:()=>controller,playerModel:()=>null,forwardYaw:()=>0};
  const made=new Map(),body=({id})=>{const b={id,ready:false,shown:false,clipTime:0,place:{x:0,y:0,z:0},yaw:0,aura:{strength:0,phase:0},load:async()=>{b.ready=true;},show(on){b.shown=on;},play(){},stroke(){},at(x,y,z){b.place.x=x;b.place.z=z;},follow(){},pose(){},attach(){},joint:()=>null,dispose(){}};made.set(id,b);return b;};
- const party=createParty({api,doc,root:doc.getElementById('app'),strokes:async()=>null,sword:()=>null,fencer:async()=>null,magic:()=>({update(){},ring(){},charge(){},drop(){},reset(){},dispose(){},inspect:()=>null}),bodies:body});
+ const party=createParty({api,doc,root:doc.getElementById('app'),strokes:async()=>null,sword:()=>null,fencer:async()=>null,magic:()=>({update(){},ring(){},pass(){},charge(){},drop(){},reset(){},dispose(){},inspect:()=>null}),bodies:body});
  const run=(seconds,state={})=>{for(let i=0;i<Math.round(seconds*30);i++)party.update(1/30,{playing:true,blocked:false,ready:true,...state});};
  return {party,made,controller,circles,doc,run};
 }

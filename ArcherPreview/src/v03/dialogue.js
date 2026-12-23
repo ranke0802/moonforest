@@ -51,7 +51,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  // Speaker art on the left, behind the box. Swapped only when the speaker changes.
  const portrait=doc.createElement('img');portrait.className='v03-dialogue-portrait';portrait.alt='';portrait.decoding='async';portrait.draggable=false;portrait.hidden=true;
  layer.append(portrait,box);mount.append(layer);
- let shownArt=null,shownHero=false,shownJournal=false,artToken=0,artFallbackTimer=null,disposed=false;
+ let writing=0,shownArt=null,shownHero=false,shownJournal=false,artToken=0,artFallbackTimer=null,disposed=false;
  const decodedArts=new Set(),warmedImages=new Map(),warmingPromises=new Map(),warmTimers=new Set(),view=doc.defaultView;
  const canAsyncDecode=typeof portrait.decode==='function'&&typeof view?.Image==='function';
  function warmArt(art){
@@ -158,7 +158,10 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  const faceOf=line=>(line.face?faceFor(line.face):null)??portraitFor(line.who);
  const talking=on=>{const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v03Talk='';else delete data.v03Talk;};
  function show(enter=true){
-  const line=lines[index];shownAt=now();who.textContent=line.who?speaker(line.who):'';who.hidden=!line.who;said.textContent=line.text;typewriter.start(text,line.text,{who:line.who??null});
+  const line=lines[index];shownAt=now();who.textContent=line.who?speaker(line.who):'';who.hidden=!line.who;said.textContent=line.text;
+  // is-written: the line stands whole (the sign of a caption that goes on comes up then, v03.css).
+  const mine=++writing;layer.classList.remove('is-written');void Promise.resolve(typewriter.start(text,line.text,{who:line.who??null})).then(()=>{if(mine===writing&&lines)layer.classList.add('is-written');});
+ 
   text.scrollTop=0;
   box.classList.toggle('is-self',line.who==='나'||line.self===true);
   const hero=line.who==='나'&&!line.illustration,journal=!!line.illustration;

@@ -51,6 +51,8 @@ export const POSES=Object.freeze({
  sit:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,0],[1,.08,0],[1,.12,0],[1,.12,0]),onHeels(),arms([-.84,.5,.1],[-.42,1,-.5]))}),
  sitB:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.08,0],[1,0,0],[1,.1,0],[1,.14,0]),seated(.7,.26),feet([-.18,1,.1]),limb('Left','arm',[-.7,.72,.24],[-.14,1,-.1]),limb('Right','arm',[-.7,.72,-.24],[-.14,1,.1]))}),
  sitGive:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.06,0],[1,.02,0],[1,.1,0],[1,.16,0]),seated(.7,.26),feet([-.18,1,.1]),limb('Left','arm',[-.66,.62,.5],[.02,.8,.72]),limb('Right','arm',[-.7,.72,-.24],[-.14,1,.1]))}),
+ // On a bench, feet on the board (the wagon's): the thighs a little below level, so that her skirt lies over them; hands in her lap.
+ bench:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.03,0],[1,.08,0],[1,.11,0],[1,.1,0]),legs([-.15,1,.07],[-1,.10,.02]),feet([-.18,1,.05]),arms([-.86,.46,.07],[-.40,1,-.52]))}),
  // Asleep against her shoulder (she sits at his left).
  sleep:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',asleep:true,chains:L(back([1,.18,.28],[1,.32,.54],[1,.38,.68],[.85,.4,1]),seated(.6,.28),feet([-.18,1,.14]),limb('Left','arm',[-.9,.44,.12],[-.3,1,-.42]),limb('Right','arm',[-.9,.44,-.16],[-.3,1,.42]))}),
  // Her head tipped toward his, on her right.

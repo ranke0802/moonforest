@@ -5,6 +5,7 @@
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {DIRECT_CAST,createDirectCastWorld} from '../cast-direct.js';
 import {lightenCast} from '../cast-lighter.js';
+import {createBareArm} from './bare-arm.js';
 import {createPoseMemory,createRetarget,readPose,readRig} from './party-rig.js';
 
 const FADE=.16,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -18,6 +19,8 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  const jointAt=joint=>{joint.computeWorldMatrix(true);return joint.absolutePosition;};
  // The gold light of a blessing on this body (character-aura.js), written by the party.
  const aura={strength:0,phase:0};
+ // Joachim: whether Elena's ribbon is on his arm yet (bare-arm.js).
+ let arm=null,tied=true;
  const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}];
  const root=()=>record?.encounter.actor??null;
  // A clip this model does not have, by one that stands in for it (cast-direct.js stands).
@@ -27,7 +30,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  function bind(asset){const key=asset.skeletons?.[0];let row=binds.get(key);if(!row){const from=readRig(asset);row={from,retarget:createRetarget(from,rig,{fit:1})};binds.set(key,row);}return row;}
  function fadeFrom(){if(memory&&shown){memory.store();fade=FADE;}}
  return {
-  id,spec,aura,get ready(){return !!record&&!disposed;},get record(){return record;},get root(){return root();},get rig(){return rig;},
+  id,spec,aura,tie(on){tied=on!==false;arm?.set(!tied);},get bareArm(){return arm?.bare===true;},get ready(){return !!record&&!disposed;},get record(){return record;},get root(){return root();},get rig(){return rig;},
   get clip(){return mode==='clip'?clip:null;},get clipTime(){return clipTime;},get mode(){return mode;},place,get yaw(){return yaw;},get height(){return height;},
   length,
   load(){
@@ -36,6 +39,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
     lighter=lightenCast(world,made,height,{key:id});
     record=made;rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);root().setEnabled(false);
     for(const mesh of made.encounter.asset.meshes??[])mesh.metadata={...mesh.metadata,aura};
+    if(id==='joachim'){arm=createBareArm(made.encounter.asset);arm.set(!tied);}
     scale=height/spec.height;return made;
    });
   },
@@ -94,7 +98,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
    node.computeWorldMatrix(true);
   },
   turnToward(target,rate,dt){const step=wrap(target-yaw);yaw+=Math.max(-rate*dt,Math.min(rate*dt,step));return Math.abs(step);},
-  dispose(){if(disposed)return;disposed=true;record=null;rig=memory=followed=null;lighter?.dispose();lighter=null;direct.remove();},
+  dispose(){if(disposed)return;disposed=true;record=null;rig=memory=followed=null;lighter?.dispose();lighter=null;arm?.dispose();arm=null;direct.remove();},
  };
  function retargetFit(value){const r=followed.retarget;if(Math.abs(r.fit-value)>1e-4)r.fit=value;}
 }

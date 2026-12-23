@@ -97,7 +97,9 @@ export function elenaJournal(lang){
  const talk=(npc,line,more)=>({type:'talk',targets:[npc],dialogues:{[npc]:line},...more});
  const scene=(map,line,more)=>({type:'scene',map,scene:line,...more});
  const raid=(queue,more)=>({queue,from:FROM,maxAlive:4,...more});
- const tip=(id,when)=>{const [title,keys,touch,text]=TIP_TEXT[id];return {id,when,title:title[i],keys:keys[i],touch:touch[i],text:text[i]};};
+ const tip=(id,when,more)=>{const [title,keys,touch,text]=TIP_TEXT[id];return {id,when,title:title[i],keys:keys[i],touch:touch[i],text:text[i],...more};};
+ // A lesson stays until it is done (until: party.js deeds); a fight that is over first leaves it for the next one.
+ const lessons=when=>[tip('c2-light',when,{until:'lance',target:'#attack-button'}),tip('c2-heal',when,{until:'heal',target:'.v03-party-heal'}),tip('c2-bless',when,{until:'bless',target:'.v03-party-heal'})].map(row=>({...row,combat:true,seconds:28}));
  // A key inside the picture (party/chapter-stage.js ACTS).
  const beat=(key,word,act,more)=>({key,codes:[key==='Tab'?'Tab':'Key'+key,'Enter'],word,act,...more});
  const vain=(cam,say)=>beat('F','close','heal',{vain:true,pose:'kneelLow',say,cue:{set:'fallen',cam,e:{pose:'kneelLow',look:'arm'}}});
@@ -214,9 +216,11 @@ export function elenaJournal(lang){
   PEACE:{map:'great-plains',x:-27,z:-19,radius:14},
   RIVAL_AT:PLACES.rival,
   FAMILIAR:'E26/captain',
+  // From here on the ribbon is on Joachim's arm; she ties it in the scene before (act1.js c2-meet, cue ribbon).
+  RIBBON:'E22/cover',
   // Tab after that evening.
   SILENCE:'c2-no-answer',
-  TIPS:[tip('c2-light','step:E22/gate'),tip('c2-relief','step:E24/swap')],
+  TIPS:[...lessons('step:E22/gate'),...lessons('step:E24/hold'),...lessons('step:E26/raid'),tip('c2-relief','step:E24/swap')],
   PARTY:[
    {at:'E21/wagon',members:['elena'],hour:9.5,from:{x:-85.2,z:-32.2,yaw:1.35}},
    {at:'E22/arrive',members:['elena'],hour:11},

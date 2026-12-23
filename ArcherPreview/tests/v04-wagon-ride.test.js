@@ -44,7 +44,7 @@ for(const [at,id] of [['E21/wagon','v04-spring-wagon'],['E32/road','v04-rika-wag
  for(let i=0;i<lines.length&&g.director.active&&!lines[i].cue?.black;i++){
   halted||=!!lines[i].cue?.halt;await g.frames(600);
   if(halted)assert.ok(g.wagon.at.along<.03,'told to stop it comes to rest on its place: '+g.wagon.at.along);else assert.ok(g.wagon.at.along>=1.4-1e-9,'still on its way');
-  if(id==='v04-spring-wagon'){const e=g.director.person('e');assert.ok(gap(e,g.wagon.at)<1.2,'she sits in the bed');}
+  if(id==='v04-spring-wagon'){const e=g.director.person('e');assert.ok(gap(e,g.wagon.at)<1.45&&e.pose==='bench','she sits on the bench');}
   g.click('.v03-dialogue-next');
  }
  assert.ok(moved>10,'it rolled '+moved);assert.equal(halted,id==='v04-spring-wagon');

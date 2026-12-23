@@ -203,7 +203,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const settleCast=()=>Promise.allSettled([...cast.map(member=>member.visual.settled),scenery?.settled,cherries?.settled].filter(Boolean));
  // Tutorial state: sequential fight coaching and one-time tips (saved per slot).
  const TIP_KEY='v03-tips-v1',TIP_SECONDS=7.5;
- const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0,nudge:0,nudgeFrom:null,evaded:false,blocked:false},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0,questDoneWait:0};
+ const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0,nudge:0,nudgeFrom:null,evaded:false,blocked:false},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0,questDoneWait:0,deeds:Infinity};
  // The quest's end card is shorter than a lesson: it says one thing (U15, 2026-11-29).
  const QUEST_DONE_SECONDS=5;
  // A queued end card holds the level-up back at most this long (a boss, a cutscene or a
@@ -213,7 +213,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  function trigger(when){
   for(const tip of content.TIPS??[]){
    if(tip.when!==when||tips.seen.has(tip.id))continue;
-   tips.seen.add(tip.id);tips.queue.push(tip);
+   tips.queue.push(tip);
+   // A lesson that is learnt by doing it is known when it was done, not when it was due.
+   if(tip.until)continue;tips.seen.add(tip.id);
    try{save.journey.setItem(TIP_KEY,JSON.stringify([...tips.seen]));}catch{/* shown anyway */}
   }
  }
@@ -234,12 +236,17 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   const engaged=tips.engaged===true,boss=engaged&&(tips.showing!==null||tips.queue.length>0)&&hud.bossBarUp?.()===true;
   if(tips.showing){
    if(boss||engaged&&tips.showing.combat!==true){tips.queue.unshift(tips.showing);tips.showing=null;hud.setTip(null);hud.setRing(null);return;}
+   const until=tips.showing.until;if(until&&(told?.party?.deeds?.[until]??0)>tips.deeds){
+    // Done: a breath, and the next one.
+    tips.seen.add(tips.showing.id);try{save.journey.setItem(TIP_KEY,JSON.stringify([...tips.seen]));}catch{/* learnt anyway */}
+    tips.deeds=Infinity;tips.left=Math.min(tips.left,.9);
+   }
    tips.left-=dt;if(tips.left<=0){tips.showing=null;hud.setTip(null);hud.setRing(null);}return;
   }
   if(!tips.queue.length||dialogue.open||boss)return;
   let at=0;
   if(engaged){at=-1;for(let i=0;i<tips.queue.length;i++)if(tips.queue[i].combat===true){at=i;break;}if(at<0)return;}
-  const tip=at?tips.queue.splice(at,1)[0]:tips.queue.shift();tips.showing=tip;tips.left=tip.seconds??TIP_SECONDS;hud.setTip({title:tip.title,lead:touch?tip.touch:tip.keys,text:tip.text,seconds:tips.left});if(touch&&tip.target)hud.setRing(tip.target);
+  const tip=at?tips.queue.splice(at,1)[0]:tips.queue.shift();tips.showing=tip;tips.deeds=tip.until?told?.party?.deeds?.[tip.until]??0:Infinity;tips.left=tip.seconds??TIP_SECONDS;hud.setTip({title:tip.title,lead:touch?tip.touch:tip.keys,text:tip.text,seconds:tips.left});if(touch&&tip.target)hud.setRing(tip.target);
  }
  // Commit the 0.3 reward (and any final delivery) before advancing the log.
  // If the log write is interrupted its wallet receipt restores the completion.
@@ -695,7 +702,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // Kinds felled on this map visit (QUESTS defeat early).
  const visitKills=new Set();
  // The breath before a told scene opens (QUESTS type 'scene').
- const sceneWait={step:null,left:0};
+ const sceneWait={step:null,left:0},AFTER_FIGHT=3,afterFight={left:0,map:null};
  let raidWarning=null;
  function cancelRaidWarning(){
   if(!raidWarning)return;
@@ -1426,7 +1433,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  // The opening's own wagon, horse and driver: how far it still has to go before its place is all the scene has to say.
  const FIRST_ROAD=Object.freeze({x:-71.49,z:-25.83,yaw:-2.078});
  const carriage=(()=>{
-  const at={x:0,y:0,z:0,yaw:0,along:0};let on=false,total=0,beat=0;
+  const at={x:0,y:0,z:0,yaw:0,along:0};let on=false,total=0,beat=0,aside=0;
   const driver=()=>cast.find(member=>member.npc.id==='driver')??null;
   return {
    at,seat:WAGON_SEAT,get bed(){return BED;},get back(){return SEAT_BACK;},get on(){return on;},get driver(){return driver();},
@@ -1434,14 +1441,15 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // Whether it can still come: a map with the wagon in its story, on an engine that loads models.
    get comes(){return !!openingWagon()&&typeof api.world?.scene?.addPendingData==='function';},
    settled:()=>Promise.all([wagonModel?.ready,wagonHorse?.ready,driver()?.visual?.settled]),
-   begin(from){if(!this.ready)return false;on=true;total=from;beat=0;this.roll(from,0,0);return true;},
+   // aside: metres the driver makes room on his bench, to his left (somebody sits beside him).
+   begin(from,room=0){if(!this.ready)return false;on=true;total=from;beat=0;aside=room;this.roll(from,0,0);return true;},
    // along: metres still to go; speed: metres a second; clip: the horse's own when it does not walk.
    roll(along,speed,dt,clip=null){
     const prop=openingWagon();if(!on||!prop||!wagonModel?.root)return at;
     const yaw=prop.yaw??0,fx=Math.sin(yaw),fz=Math.cos(yaw);beat+=dt;at.x=prop.x-fx*along;at.z=prop.z-fz*along;at.y=heightAt(at.x,at.z);at.yaw=yaw;at.along=along;
     rigPose.along=along;rigPose.tip=0;rigPose.side=WAGON_FALL;rigRest.rest=false;wagonRig.pose(rigPose,rigRest);wagonModel.roll?.(total-along);
     if(wagonHorse){wagonHorse.place(at.x+fx*3.55,at.z+fz*3.55,yaw);const walks=speed>.06,play=clip??(walks?'Horse_Walk':'Horse_Idle');wagonHorse.play(play);if(play==='Horse_Walk')wagonHorse.speed?.(horseRate(play,speed));}
-    const member=driver(),F=WAGON_SEAT.feet;if(member){const x=at.x+fx*F[2],z=at.z+fz*F[2];member.x=x;member.z=z;member.visual.hold?.('Sit_Ride',0);member.visual.place(x,at.y+F[1]+(speed>.05?Math.abs(Math.sin(beat*6.3))*.014:0),z,yaw);}
+    const member=driver(),F=WAGON_SEAT.feet;if(member){const x=at.x+fx*F[2]+fz*aside,z=at.z+fz*F[2]-fx*aside;member.x=x;member.z=z;member.visual.hold?.('Sit_Ride',0);member.visual.place(x,at.y+F[1]+(speed>.05?Math.abs(Math.sin(beat*6.3))*.014:0),z,yaw);}
     return at;
    },
    // The edge of the trees where the driver of the warrior's wagon will see the Witch of Grief (omenSpot above).
@@ -2119,7 +2127,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   }
   return null;
  }
- function travelBlocked(destination){return !!roadGate(destination);}
+ // After the last foe has fallen no road is open for a moment, nor while a told scene is about to begin on this map (user
+ // 2026-12-23: with the last blow she stepped into the road and the scene that follows the fight was left behind).
+ function travelBlocked(destination){const step=log.step();return !!roadGate(destination)||afterFight.left>0||step?.type==='scene'&&step.map===mapId&&!step.at;}
  return {
   travelBlocked,
   // The hero's own line in the dialogue window (not a toast); the road is disarmed by map-travel.
@@ -2318,6 +2328,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // A place to walk to on this map, and a told scene (0.4, chapter 2): at its spot when it has one, after a breath.
    const here=api.getPlayer?.()?.position??null,onSpot=!reading?.at||!!here&&(reading.at.x-here.x)**2+(reading.at.z-here.z)**2<=(reading.at.radius??3)**2;
    if(reading?.type==='reach'&&reading.at&&!reading.reading&&reading.map===mapId&&onSpot&&!talking&&!dialogue.open)emit({type:'reach',map:mapId,at:reading.id});
+   if(api.battle.combatCount>0){afterFight.left=AFTER_FIGHT;afterFight.map=mapId;}else if(afterFight.left>0)afterFight.left=afterFight.map===mapId?afterFight.left-dt:0;
    if(reading?.type!=='scene'||reading!==sceneWait.step){sceneWait.step=reading?.type==='scene'?reading:null;sceneWait.left=reading?.wait??.6;}
    const isTold=reading?.type==='scene'&&!told?.busy&&(!reading.map||reading.map===mapId)&&onSpot&&s.ready&&(sceneWait.left-=dt)<=0;
    if((isTold||reading?.reading&&reading.type==='reach'&&reading.map===mapId&&onSpot)&&!talking&&!dialogue.open&&api.battle.combatCount===0){

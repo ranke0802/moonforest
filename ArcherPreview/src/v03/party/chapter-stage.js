@@ -165,6 +165,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  // called out in a run or a fight, it is over with it, and never comes up again over a later picture.
  const lingers=()=>!!said&&said!==step&&chat?.active===true&&chat.id===said.chat;
  function endChat(next){if(lingers()&&((said.chatWhen??'now')==='now'||next?.map!==said.map))chat.stop();}
+ // Whether Elena's ribbon is on Joachim's arm yet (content.RIBBON 'quest/step'); the line in which she ties it says so itself.
+ const tied=log=>{if(!content.RIBBON)return true;const [quest,step]=content.RIBBON.split('/');return log.hasReached(quest,step);};
  // Lines over the play: when the step starts, while they ride, or once they are on their way.
  function stepChat(dt,s,state){
   if(!s?.chat||s.type==='numb'||!chat||said===s||chat.active||!lines(s.chat))return;
@@ -189,7 +191,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(!story.started||!content.PARTY){if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
    if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
-   if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;endChat(s);needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;
+   if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;party.tie?.(tied(log));endChat(s);needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;
     // A fight or a key of the player's led here: the hour turns behind the fade the next scene opens with. A map trip has hidden it already.
     if(led==='defeat'||led==='tend')turnRow(s);else syncRow();
     if(s?.type==='tend'||s?.beat)party.freshen?.();}

@@ -12,7 +12,7 @@ function field(){
  const node=()=>({position:{x:0,y:0,z:0},rotation:{y:0},metadata:{},isEnabled:()=>true,getChildMeshes:()=>[],computeWorldMatrix(){},absoluteScaling:{x:1}}),actor=node(),scene={isDisposed:false,onBeforeRenderObservable:line};
  const api={world:{scene,terrain:{heightAt:()=>0}},battle:{encounters:[],combat:{hp:5},playerHp:5,playerMaxHp:5},getPlayer:()=>actor,getController:()=>({state:'idle'}),playerModel:()=>null};
  const made=[],hold=new Map();
- const party=createParty({api,doc,root:doc.getElementById('app'),strokes:async()=>null,sword:()=>null,fencer:async()=>null,magic:()=>({update(){},ring(){},reset(){},dispose(){},inspect:()=>null}),
+ const party=createParty({api,doc,root:doc.getElementById('app'),strokes:async()=>null,sword:()=>null,fencer:async()=>null,magic:()=>({update(){},ring(){},pass(){},reset(){},dispose(){},inspect:()=>null}),
   bodies:({id})=>{const body={id,ready:false,disposed:false,shown:false,load:async()=>{const wait=hold.get(id);if(wait)await wait;if(body.disposed)throw Object.assign(new Error('gone'),{name:'AbortError'});body.ready=true;},show(on){body.shown=on;},play(){},at(){},follow(){},pose(){},dispose(){body.disposed=true;body.ready=false;}};made.push(body);return body;}});
  return {party,made,hold,ids:()=>made.map(body=>body.id)};
 }
