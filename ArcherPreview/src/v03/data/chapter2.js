@@ -1,6 +1,7 @@
 import {JOURNAL_QUEST_IDS} from '../chapter-progress.js';
 import {ROUTES} from './chapter1.js';
 import {guards2} from './militia.js';
+import {trainees2} from './trainees.js';
 import {ACT1} from './chapter2/act1.js';
 import {ACT2} from './chapter2/act2.js';
 import {ACT3} from './chapter2/act3.js';
@@ -86,6 +87,8 @@ const NPCS=Object.freeze([
  {id:'smith',name:'대장장이',visual:'smith',map:'village',x:10.55,z:4.6,yaw:-1.35,roam:false,idle:'c2-idle-smith',absent:ABED,menu:'smith-menu'},
  // The watch of the palisade (data/militia.js): not at night, when he stands there alone, nor from the last evening on.
  ...guards2(ABED),
+ // Baltan's pupils (data/trainees.js): by day; at night and from the last evening on they are at home.
+ ...trainees2([...new Set([...ABED,...STAY,'E24/night','E24/hold','E24/swap','E24/after','E24/count','E26/raid','E27/soup','E27/moon','E27/ring','E27/wish','E29/promise','E30/water'])]),
  {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:PLACES.ward.x,z:PLACES.ward.z,yaw:.9,roam:1.1,idle:'c2-idle-herbalist',absent:INDOORS,menu:'herbalist-menu'},
  {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'c2-idle-elder',absent:ABED},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-79.6,z:-26.9,yaw:-2.4,roam:false,during:['E21/wagon','E21/horse','E21/thanks','E21/village']},

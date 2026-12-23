@@ -8,6 +8,7 @@
 // crossroads on the road's centre line, heading along it (yaw -2.078); the
 // ride before it runs over ground between 0.64 and 0.21 m.
 import {GUARDS_1} from './militia.js';
+import {TRAINEES_1} from './trainees.js';
 export const OPENING_STAGE=Object.freeze({map:'great-plains',x:-69.6,z:-21,yaw:-2.078});
 // Scenery the story adds to a map (real assets, placed through the map's own
 // placement runtime so streaming, collision and outlines work as usual).
@@ -50,6 +51,7 @@ export const NPCS=Object.freeze([
  {id:'youth',name:'제프리',visual:'youth',map:'monster-forest',x:22,z:-34,yaw:.8,roam:false,waves:false,walkIn:true,idle:'youth-cave-wait',greet:'youth-greet',during:['M07/report','M12/cave']},
  // The watch of the palisade (user 2026-12-24): they ring the bell and fight with the village (data/militia.js).
  ...GUARDS_1,
+ ...TRAINEES_1,
  // clue: things to look at in the forest (M07). They stand only while their step waits on
  // them; temporary blocks from placeholder-actor.js until models exist (ASSETS.md).
  // 2026-12-04 (user): the poison, Halian's sword and his armour are no longer things to look at in the camp: they
@@ -225,6 +227,12 @@ export const DIALOGUES=Object.freeze({
  ],
  'guard-idle-2':[
   {who:'보초병',text:'종소리가 나면 창부터 잡으세요. 저희는 그렇게 배웠습니다.'},
+ ],
+ 'trainee-boy-idle':[
+  {who:'꼬마 훈련병',text:'하나, 둘! …셋은 아직 안 배웠어요.'},
+ ],
+ 'trainee-girl-idle':[
+  {who:'꼬마 훈련병',text:'발탄 아저씨가 발부터 보래요. 검은 그다음이래요.'},
  ],
  'smith-idle':[
   {who:'대장장이',text:'날 상했으면 가져와라. 쇠는 거짓말 안 한다.'},

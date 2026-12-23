@@ -60,6 +60,8 @@ export const CAST_PROFILES=Object.freeze({
  smith:Object.freeze({animRate:.95,walkRate:.95,fidgetChance:.30,roamChance:.32,fidgets:Object.freeze(['Stand_and_Chat','Listening_Gesture']),talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
  youth:Object.freeze({animRate:1.06,walkRate:1.08,fidgetChance:.52,roamChance:.65,fidgets:FIDGETS,talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
  // On watch: they look about, they do not chat with their hands.
+ 'trainee-boy':Object.freeze({animRate:1.08,walkRate:1.12,fidgetChance:.4,roamChance:0,fidgets:FIDGETS,talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
+ 'trainee-girl':Object.freeze({animRate:1,walkRate:1.08,fidgetChance:.3,roamChance:0,fidgets:FIDGETS,talk:Object.freeze(['Stand_and_Chat','Listening_Gesture'])}),
  guard:Object.freeze({animRate:.96,walkRate:1,fidgetChance:.12,roamChance:.5,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
  // The coachman's rig has no Listening_Gesture: with the shared pool he raised his right hand on every
  // line (2026-12-08, user). He alternates the open-handed talk with his own calmer chat.
@@ -72,7 +74,7 @@ export const CAST_PROFILES=Object.freeze({
  'chief-son':Object.freeze({animRate:.96,walkRate:1,fidgetChance:0,roamChance:.4,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
 });
 // Who runs when the pace asks for it (cast-run.js), instead of a walk played ever faster.
-const RUNNERS=new Set(['youth']);
+const RUNNERS=new Set(['youth','trainee-boy','trainee-girl']);
 // Going round somebody: how much of each step goes to the side, and how near a corner that is taken counts as reached.
 const PASS=Object.freeze({aside:.35,near:.95}),crowd=[],stepTo={x:0,z:0},stepFrom={x:0,z:0};
 const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});

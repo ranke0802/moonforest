@@ -76,6 +76,7 @@ import {createPartyChat} from './party/party-chat.js';
 import {createPartyRival} from './party/party-rival.js';
 import {createStageDirector} from './party/stage-director.js';
 import {createMilitia} from './militia/militia.js';
+import {createTrainees} from './village-trainees.js';
 import {WOUND_KEY} from './militia/militia-wounds.js';
 import {chapterWords} from './chapter-select.js';
 import {mountControlsGuide} from './controls-guide.js';
@@ -586,7 +587,7 @@ export function setupV03(api){
   if(battle?.combat)battle.combat.onJustGuard=handleJustGuard;
  }
  // Chapter 2 (0.4): the two companions, and what the chapter's steps ask of the stage (scenes, raids, the hour of the day).
- let stage2=null,militia=null;
+ let stage2=null,militia=null,trainees=null;
  // Who was played last, kept with the record: an own small key, so older and newer saves read each other.
  const PLAYED='v04-played-v1',played={get(){try{return save?.journey?.getItem(PLAYED)??null;}catch{return null;}},set(id){try{save?.journey?.setItem(PLAYED,id);}catch{/* storage is full: Elena is played after the next reload */}}};
  const party=createParty({api,doc,root,played,sound:(cue,options)=>api.playSound?.(cue,options),onEvent:event=>{stage2?.heard(event);militia?.heard(event);}});
@@ -598,7 +599,8 @@ export function setupV03(api){
  stage2=createChapterStage({api,story,party,director,chat:partyChat,content:sharedStory,sound:stageSound,makeRival:()=>createPartyRival({api,doc,host:root,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
  // The village's own fighters (0.4, user 2026-12-24): both chapters. Wounds are kept per chapter, beside the chapter's record.
  militia=createMilitia({api,story,content:sharedStory,language,storage:()=>save.journey,chapterKey:()=>story.storeKey?story.storeKey+':militia':WOUND_KEY,ally:()=>party.companion,sound:(cue,options)=>api.playSound?.(cue,options)});
- story.attach({sore:member=>militia.sore(member),fighting:member=>militia.fighting(member),fresh:key=>militia.fresh(key?key+':militia':WOUND_KEY),stage:director,party,use:npc=>stage2.use(npc),part:event=>stage2.part(event),rested:()=>stage2.rested(),gone:npc=>stage2.gone(npc),get leading(){return stage2.leading;},get busy(){return stage2.busy;}});
+ trainees=createTrainees({api,story});
+ story.attach({away:(id,member)=>trainees.away(id,member),sore:member=>militia.sore(member),fighting:member=>militia.fighting(member),fresh:key=>militia.fresh(key?key+':militia':WOUND_KEY),stage:director,party,use:npc=>stage2.use(npc),part:event=>stage2.part(event),rested:()=>stage2.rested(),gone:npc=>stage2.gone(npc),get leading(){return stage2.leading;},get busy(){return stage2.busy;}});
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
  const REVEAL_QUIET=.15,REVEAL_LIMIT=1.0;
@@ -1104,7 +1106,7 @@ export function setupV03(api){
  // Resolves false when a part is missing or it fails: the caller reloads as before.
  async function returnToTitle(){
   if(state.busy||state.screen!=='play'||state.disposed)return false;
-  stage2.leave();militia.leave();stage2.guide?.reset();party.set(null);
+  stage2.leave();militia.leave();trainees.leave();stage2.guide?.reset();party.set(null);
   if(typeof story.stop!=='function'||typeof api.stopWorld!=='function'||typeof api.resetStage!=='function')return false;
   api.stopDoppelgangerDuel?.();
   resetGreatAttackFx();
@@ -1394,7 +1396,7 @@ export function setupV03(api){
   runningThrowPose(result,animator){lightChain?.runningThrowPose(result,animator);},
   leaveChainMap(){dropChain();},
   // The player's model is about to go (a map trip, a reload): the companions bound to it go first.
-  leaveParty(){stage2.leave();militia.leave();party.leave();},
+  leaveParty(){stage2.leave();militia.leave();trainees.leave();party.leave();},
   prepareChain(){syncChain();},
   // main.js, after the melee aim and before the strike sample: the whip and the elbow limit of the
   // light combo, with the sword wave learned (strike-whip.js).
@@ -1634,7 +1636,7 @@ export function setupV03(api){
     state.playSeconds+=dt;state.sinceSave+=dt;story.update(dt,s);stage2.update(dt,s);
     chapterEndFrame(dt);
     partyFrame.playing=!story.sceneActive&&!story.cutActive;partyFrame.blocked=story.dialogueOpen||input.suspended===true||gate.active===true||!s.ready;partyFrame.talking=story.dialogueOpen;partyFrame.ready=s.ready&&!state.arriving;party.update(dt*story.timeScale*combatFeel.timeScale,partyFrame);
-    militia.update(dt*story.timeScale*combatFeel.timeScale,s);
+    militia.update(dt*story.timeScale*combatFeel.timeScale,s);trainees.update(dt*story.timeScale*combatFeel.timeScale,s);
     combatTarget.update(dt,api.getController()?.state,api.getPlayer()?.position,s.mapId);
     if(story.sceneActive!==state.trailScene){state.trailScene=story.sceneActive;state.wagonShown=false;trail.mark(state.trailScene?'play:opening-scene':'play');}
     if(story.sceneActive&&!state.wagonShown&&!opening.covering&&!doc.hidden){gallery.scene('wagon');state.wagonShown=true;}
@@ -1660,6 +1662,6 @@ export function setupV03(api){
    foes:()=>(battle.encounters??[]).map(foe=>({kind:foe.summonKind??foe.kind,active:!!foe.active,hp:Math.round(foe.brain?.hp??0),x:+(foe.actor?.position.x??0).toFixed(1),z:+(foe.actor?.position.z??0).toFixed(1)})),
   },
   inspect:()=>({story:story.inspect(),combat:combatTarget.inspect(),feel:combatFeel.inspect(),chain:lightChain?.inspect()??null,duel:duel?.inspect()??null,funnel:funnel.inspect(),screen:state.screen,attract:state.attract,slot:save.slot,intent:save.intent,playSeconds:Math.floor(state.playSeconds),worldStarted:state.worldStarted}),
-  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();stage2.dispose();militia.dispose();party.dispose();delete html.dataset.v03ParryCounter;uncoverTitle();threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;foresight?.dispose();foresight=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
+  dispose(){if(state.disposed)return;state.disposed=true;unwatchStorageError?.();stage2.dispose();militia.dispose();trainees.dispose();party.dispose();delete html.dataset.v03ParryCounter;uncoverTitle();threatEdge?.dispose();threatEdge=null;if(battle?.combat){battle.combat.isParryRiposte=null;if(battle.combat.onJustGuard===handleJustGuard)battle.combat.onJustGuard=null;if(battle.combat.onSwordParry===handleSwordParry)battle.combat.onSwordParry=null;if(battle.combat.onSwordBlock===handleSwordBlock)battle.combat.onSwordBlock=null;}duel?.dispose();duel=null;cavePreview?.dispose();cavePreview=null;dropChain();chainHud.dispose();combatFeel.dispose();hudBlur.dispose();loadTrace.dispose();disposeAccessibility();audioMix.dispose();staleBuild.dispose();greatAttackFx?.dispose();greatAttackFx=null;attackCues?.dispose();attackCues=null;foresight?.dispose();foresight=null;bossSkillVfx?.dispose();bossSkillVfx=null;hitMarks?.dispose();hitMarks=null;swordWave?.dispose();swordWave=null;strikeWhip?.dispose();strikeWhip=null;starfallAura?.dispose();starfallAura=null;openingAttempt?.abort();returnQuestion?.dispose();returnQuestion=null;cancelTap?.();endEarlyLine();clearCape();liveText?.dispose();liveText=null;loadingLore?.dispose();loadingLore=null;state.bench?.dispose();selection.dispose();stopAttract();loadingWatch?.disconnect();downloadWatch?.disconnect();view?.removeEventListener?.('pagehide',onPageHide);doc.removeEventListener?.('visibilitychange',onVisibility);story.dispose();rewards.dispose();cursors.dispose();gate.dispose();uiScale?.dispose();vitality.dispose();transfer?.dispose();title.dispose();opening.dispose();delete html.dataset.v03Screen;delete html.dataset.v03Veil;delete html.dataset.v03Ios;},
  };
 }

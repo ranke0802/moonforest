@@ -1093,7 +1093,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   clearCast(wagonMap===id&&wagonScene===api.world?.scene);placeProps(id,openingSignal);
   const world=api.world,scene=world.scene;if(!scene||scene.isDisposed)return;
   for(const npc of content.NPCS){
-   if(npc.map!==id||npc.clue&&!log.isTarget(npc.id)||!npcHere(npc))continue;
+   if(npc.map!==id||npc.near||npc.clue&&!log.isTarget(npc.id)||!npcHere(npc))continue;
    try{
     const member=addMember(npc,world,scene,openingSignal);if(npc.id==='driver')driverMember=member;
    }catch(error){console.warn('[MoonForest 0.4] cast member unavailable',npc.id,error);}
@@ -1113,7 +1113,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function syncClues(){
   const world=api.world,scene=world?.scene;if(!castMap||castMap!==mapId||!scene||scene.isDisposed)return;
   for(const npc of content.NPCS){
-   if(!npc.clue&&!npc.during&&!npc.absent||npc.map!==castMap)continue;
+   if(!npc.clue&&!npc.during&&!npc.absent||npc.near||npc.map!==castMap)continue;
    const index=cast.findIndex(member=>member.npc===npc),want=npc.clue?log.isTarget(npc.id):npcHere(npc);
    if(want&&index<0){
     try{const member=addMember(npc,world,scene);if(npc.walkIn)walkIn(member,world);}
@@ -1122,6 +1122,18 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     // Somebody who is gone from the next step stays in the picture until it is down (rehome).
     if(!told?.stage?.keeps?.(cast[index]))dropMember(cast[index]);
    }
+  }
+ }
+ // People who are only there while the player is about (NPCS near, metres: Baltan's pupils, data/trainees.js): made when he comes,
+ // let go when he is well past, and kept at home by whoever plays them (a raid; told.away).
+ let nearAt=0;
+ function syncNear(dt){
+  if((nearAt-=dt)>0)return;nearAt=.5;const world=api.world,scene=world?.scene,p=api.getPlayer?.()?.position;if(!castMap||castMap!==mapId||!scene||scene.isDisposed||!p)return;
+  for(let i=0;i<content.NPCS.length;i++){
+   const npc=content.NPCS[i];if(!npc.near||npc.map!==castMap)continue;let member=null;for(let k=0;k<cast.length;k++)if(cast[k].npc===npc){member=cast[k];break;}
+   const far=Math.hypot(p.x-npc.x,p.z-npc.z),want=npcHere(npc)&&far<npc.near+(member?9:0)&&told?.away?.(npc.id,member)!==true;
+   if(want&&!member)try{addMember(npc,world,scene);}catch(error){console.warn('[MoonForest 0.4] cast member unavailable',npc.id,error);}
+   else if(!want&&member&&!talking)dropMember(member);
   }
  }
  function unbindOpening(owner){
@@ -2369,6 +2381,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(elenaFight.cutActive){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}
+   syncNear(dt);
    const playerActor=api.getPlayer?.()??null,player=playerActor?.position;
    if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active||carriage.on?null:wagonDown()||lift.active?'down':'up');
    driverMotion();

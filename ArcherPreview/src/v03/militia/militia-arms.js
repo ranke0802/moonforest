@@ -51,6 +51,7 @@ export function buildShape(scene,name,parts){
  return {mesh,meshes:[mesh],skeletons:[],transformNodes:[],animationGroups:[],rootNodes:[mesh],own(material){if(material)materials.add(material);},
   dispose(){if(gone)return;gone=true;for(const one of this.meshes.slice())if(!one.isDisposed())one.dispose(false,false);for(const material of materials)material.dispose(false,false);this.meshes.length=0;}};
 }
+export const shapeParts=Object.freeze({at,rod,box});
 const SHAPES={
  // A leaf blade on an ash shaft, bound where the hands lie.
  spear:()=>[[rod(1.12,.016,.014),WOOD,at(0,.35,0)],[rod(.26,.0195,.0195),WRAP,at(0,-.05,0)],[rod(.04,.02,.018),DARK,at(0,-.20,0)],[rod(.09,.021,.017),IRON,at(0,.93,0)],
