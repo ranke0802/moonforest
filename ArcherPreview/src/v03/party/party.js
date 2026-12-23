@@ -49,7 +49,7 @@ export const CAST=Object.freeze({
 export const PILLION=Object.freeze({behind:.37,raise:-.06,open:.24,limp:.85,lean:.05,hold:Object.freeze({out:.20,up:-.20,fwd:.22,wrap:.5,drop:.2,curl:.42})});
 // Metres a second her walk covers when it is played backwards at its own speed: the steps are shorter than forward.
 const BACKWARD=1.3;
-const FRONT=Object.freeze({}),CUT=Object.freeze({cut:true});
+const FRONT=Object.freeze({irons:true}),CUT=Object.freeze({cut:true}),BUSY=Object.freeze({still:false});
 const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})();
 // What the warrior does that a caster has no clip for.
 const BORROWED=/^(dodge|jump|air|land|plunge|fall|hit|stagger|knock|down|dead|death|groggy|grab|captured)/i;
@@ -152,9 +152,10 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
  // ---- the sword of the one who is not played: in his hand in a fight, else at his hip ----
  // Told scenes show the copy whoever is played: the original waits with the warrior out of the picture.
+ function copied(){return allyId==='joachim'||!!stageAct?.holds?.('joachim')||climbing()&&mount.front.id==='joachim';}
  function attachSword(){
   wear();
-  const body=bodies.get('joachim'),show=allyId==='joachim'||!!stageAct?.holds?.('joachim')||climbing()&&mount.front.id==='joachim';if(!body?.ready){return;}
+  const body=bodies.get('joachim'),show=copied();if(!body?.ready){return;}
   if(!show){sword?.show(false);return;}
   const actor=hero(),source=world().warriorScabbard;
   if(sword&&sword.source!==source?.swordHomeInfo){sword.dispose();sword=null;}
@@ -320,11 +321,13 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
  function applyMode(){if(root)root.dataset.party=on()?PARTY[active].style:'';if(root&&!on())delete root.dataset.party;wear();}
  // Her scabbard sits on his hip while he is played, and is hers again before anyone copies it (party-sword.js).
- let worn=null,wornAt=null;function wear(){const scabbard=world()?.warriorScabbard,at=on()&&active==='joachim'?pillion?SWORD_SADDLE:SWORD_SEAT:null;if(!scabbard?.wear||(worn===scabbard?wornAt:null)===at)return;scabbard.wear(at?wornSeat(at):null);worn=scabbard;wornAt=at;}
+ // The copy shares the belt's shape, which is cut anew for each seat: while the copy is shown, the original hangs as it is hers.
+ let worn=null,wornAt=null;function wear(){const scabbard=world()?.warriorScabbard,at=on()&&active==='joachim'&&!copied()?pillion?SWORD_SADDLE:SWORD_SEAT:null;if(!scabbard?.wear||(worn===scabbard?wornAt:null)===at)return;scabbard.wear(at?wornSeat(at):null);worn=scabbard;wornAt=at;}
 
  // Right before the frame is drawn, after every layer of the warrior's own pose.
  function pose(dt){
    if(!on()||disposed)return;
+   const own=climbing();if(own!==lent){lent=own;attachSword();sword?.saddle(pillion||own&&mount.front.t>.6);collectIn=0;}
    if((collectIn-=dt)<=0||hidden.length===0){collectIn=.5;collect();}hideHero();
    const actor=hero();if(!actor||!ready())return;
    const body=bodies.get(active),enabled=actor.isEnabled?.()!==false;
@@ -371,8 +374,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
 
  // ---- on and off the horse: party-mount.js says who, when and where; each body climbs by itself (party-climb.js) ----
  const mount=createPartyMount({openSpot:p=>openSpot(api,p),onStage:mountStage}),climbers=new Map();
- // His sword is the copy on his own hip as soon as he has a foot in the iron.
- function climbing(){return mount.on&&mount.stage!=='call';}
+ // From the whistle on his body moves by itself, so his sword is the copy on his own hip. Before it he puts the real one away.
+ let lent=false;function climbing(){return mount.on&&world()?.riding?.phase!=='sheathing';}
  const seat={dt:0,front:{carrier:null,forwardYaw:0,saddle:FRONT,shared:false},behind:{carrier:null,forwardYaw:0,saddle:PILLION,lean:PILLION.lean,hold:PILLION.hold}},climb={saddle:null,seated:null,down:false,heading:0};
  function climber(one){
   let made=climbers.get(one.id);const second=one===mount.rear;if(made&&made.second===second)return made;made?.dispose();
@@ -389,15 +392,14 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(!ready())return;
   if(stage==='call'){
    endCast();allyStroke=null;fencing=false;duelist?.leave();performing=null;placeSword(false);
-  }else if(stage==='up'){stands(mount.front);attachSword();collectIn=0;}
+  }else if(stage==='up')stands(mount.front);
   else if(stage==='follow')stands(mount.rear);
   else if(stage==='down'||stage==='last'&&mount.rear.id===null){
    // Both ends of the way are known at once: they are seated again before anything is drawn.
-   endCast();pillion=false;stands(mount.front,{idle:true});if(mount.duo)stands(mount.rear,{idle:true});attachSword();sword?.saddle(true);collectIn=0;
-  }else if(stage==='seated'){if(mount.duo)ride(true);attachSword();collectIn=0;}
+   endCast();pillion=false;stands(mount.front,{idle:true});if(mount.duo)stands(mount.rear,{idle:true});
+  }else if(stage==='seated'){if(mount.duo)ride(true);}
   else if(stage==='off'){
    if(mount.duo&&ally){const other=mount.played===mount.front?mount.rear:mount.front;ally.set(other.x,other.z,other.yaw);}
-   attachSword();collectIn=0;
   }
  }
  // Two in the saddle, or not any more.
@@ -413,13 +415,13 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    }
    return;
   }
-  // He keeps the stance he had until he walks; she has her own.
-  if(one.played&&PARTY[one.id].style==='blade'&&mount.stage==='call'&&!one.walking){body.follow(api.playerModel());seat.dt=dt;body.pose(dt,{carrier:carrier(),forwardYaw:api.forwardYaw?.()??0});}
+  // While the blade goes home the motion is the warrior's; else each stands as they stand, the arms at their sides.
+  if(one.played&&riding.phase==='sheathing'){body.follow(api.playerModel());seat.dt=dt;body.pose(dt,{carrier:carrier(),forwardYaw:api.forwardYaw?.()??0});}
   else{
    if(one.gait==='run')body.play('Running',{rate:Math.max(.8,Math.min(1.3,one.speed/4.2))});
    else if(one.gait==='walk')body.play('Casual_Walk',{rate:Math.max(.8,Math.min(1.6,one.speed/1.25))});
    else body.play('Idle_Stand');
-   body.at(one.x,heightAt(one.x,one.z),one.z,one.yaw);body.pose(dt);
+   body.at(one.x,heightAt(one.x,one.z),one.z,one.yaw);body.pose(dt);body.record?.living?.set(BUSY);
   }
   if(one.played)made.whistle(riding.whistling??0);
  }

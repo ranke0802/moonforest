@@ -678,13 +678,15 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     get whistling(){return preMountSheathing||phase!=='loading'&&phase!=='approaching'||whistleTime>=.85?0:Math.max(0,Math.min(1,whistleTime/.12,(.85-whistleTime)/.18));},
     holdReins(left,right){if(crew&&transferring())updateReins?.(left,right);},
     // The camera goes up and down with the one who is played (main.js syncCameraFocus). Written over `target`, on which it stood.
-    easeFocus(target,head,radius,height){
+    easeFocus(target,head,radius,height,lowered=0){
       if(!crew||!transferring()||!rider||!horse?.root)return;
-      const k=crew.raised,at=rider.position,h=horse.root.position;target.copyFromFloats(at.x,at.y+height,at.z);if(!(k>0))return;
+      const k=crew.raised,at=rider.position,h=horse.root.position;target.copyFromFloats(at.x,at.y+height-lowered,at.z);if(!(k>0))return;
       focus.copyFromFloats(h.x,h.y+height,h.z);
       if(head&&radius<8.5){const w=Math.min(1,(8.5-radius)/5);head.computeWorldMatrix(true);Vector3.LerpToRef(focus,head.absolutePosition,w*w*(3-2*w),focus);}
-      Vector3.LerpToRef(target,focus,k,target);
+      focus.y-=lowered;Vector3.LerpToRef(target,focus,k,target);
     },
+    // How far up whoever is played is: 1 in the saddle.
+    get raised(){return active&&!travellingTo?1:crew&&transferring()?crew.raised:0;},
     // A bound rider may have no visible weapons. Null means the field pose is already on foot.
     get riderEquipment(){return rider?hiddenArms:null;},
     get blocksFirstPerson(){return phase!=='on-foot'&&phase!=='departing'&&phase!=='falling'&&phase!=='downed'&&phase!=='rising';},

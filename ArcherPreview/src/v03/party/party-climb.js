@@ -12,8 +12,9 @@ import {createRiderTransferPose} from '../riding-transfer-pose.js';
 const REST=new Vector3(),m=name=>'mixamorig:'+name,smooth=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
 // The whistle: upper arm and forearm [up, front, left], the warrior's own (riding-horse.js) turned to where each one's mouth is.
 export const WHISTLE=Object.freeze({
- elena:Object.freeze([[-.62,.72,-.20],[.86,-.32,.41]]),
- joachim:Object.freeze([[-.62,.72,-.20],[.86,-.32,.41]]),
+ elena:Object.freeze([[-.62,.62,-.34],[.865,-.11,.49]]),
+ // His shoulders are broader and his face is farther ahead of them.
+ joachim:Object.freeze([[-.68,.60,-.16],[.76,.10,.70]]),
 });
 
 // pillion: {behind, raise} of the one who sits behind; whistle: the two directions above.

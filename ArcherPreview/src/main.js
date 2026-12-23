@@ -324,10 +324,12 @@ function syncLowerFraming(dt,snap=false){
   const opts=lowerFramingOptions;
   opts.active=active;opts.snap=snap;opts.scene=world.scene;
   if(active){
-    const dims=playerDimensions(actor),mounted=!!world.riding?.active;
+    // raised: 0 on the ground, 1 in the saddle, between them while the two of chapter 2 get on or off.
+    const dims=playerDimensions(actor),raised=world.riding?.raised??0;
     const lift=cameraPitch?upwardFocusLift(cam,cameraPitch.warrior,dims.ratio):0;
-    opts.focusHeight=mounted?Math.max(dims.stableFocusHeight,Math.min(2.6*dims.ratio,cam.target.y-actor.position.y)):dims.stableFocusHeight+lift;
-    opts.headHeight=mounted?2.45*dims.ratio:dims.height;
+    const ground=dims.stableFocusHeight+lift;
+    opts.focusHeight=raised?ground+(Math.max(dims.stableFocusHeight,Math.min(2.6*dims.ratio,cam.target.y-actor.position.y))-ground)*raised:ground;
+    opts.headHeight=raised?dims.height+(2.45*dims.ratio-dims.height)*raised:dims.height;
     opts.bodyScale=dims.ratio;
   }
   lowerFraming.update(cam,opts,dt);
@@ -1520,7 +1522,7 @@ function syncCameraFocus(dt,options){
   else{
     const enemy=(!world.v03Longsword?.active&&cameraFollow.settings.followMotion)?boss?.nearestTarget(actor.position):null;
     target.copyFrom(cameraFollow.focus(actor,playerHead,enemy?.actor.position,world.camera.radius,world.riding?.active));
-    world.riding?.easeFocus?.(target,playerHead,world.camera.radius,cameraFollow.stableFocusHeight);
+    world.riding?.easeFocus?.(target,playerHead,world.camera.radius,cameraFollow.stableFocusHeight,cameraFollow.lowered);
     // 0.3 cave lake jumping: keep camera horizon steady when feet cross deep water gaps
     // (actor.position.y drops to lakebed while jump.height holds the true world foot altitude).
     if(world.gameplayV03&&world.cavePlatforms?.active&&controller?.jump?.flying&&controller.jump.height>1.8){
