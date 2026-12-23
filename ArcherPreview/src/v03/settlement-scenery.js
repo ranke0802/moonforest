@@ -1,6 +1,7 @@
 import {villageToPlains,VILLAGE_PLAINS_BOUNDARY} from '../village-plains-boundary.js';
 import {villageHeight} from '../village-terrain.js';
 import worksManifest from '../../public/assets/village-works.json' with {type:'json'};
+import exteriorManifest from '../../public/assets/village-exterior-works.json' with {type:'json'};
 import {VILLAGE_WORKS,keepsPlace} from './village-works.js';
 import campModels from './forest-camp-assets.json' with {type:'json'};
 import {COLLIDER_SHAPES} from '../village-layout-base.js';
@@ -15,8 +16,8 @@ import {PLAINS_ROUTES} from '../great-plains-layout-base.js';
 const summitRocks = new Set(['lookout-rock-0','lookout-rock-1','lookout-rock-2','lookout-rock-5']);
 const excludedVillagePlacements = new Set([
   'tree-01-round-oak-129','rail-fence-533','handcart-553', // Footprint of the inn addition.
-  // All four shipped meshes of this vista copy are at least 2.57m below the outskirts terrain.
-  'village-plains-outskirts-lookout-rock-5',
+  // The plains took these four of the lookout's cliffs away (summitRocks), and so does its picture in the village.
+  ...[...summitRocks].map(id=>'village-plains-outskirts-'+id),
 ]);
 const extensions = new WeakMap();
 const immutableBases = new WeakMap();
@@ -30,7 +31,7 @@ function structure(id,asset,x,z,yaw,kind,scale=1,extra={}) {
 }
 
 // What the traveller sees of the new wall from outside (0.4, village-works.js): the gatehouse with its doors, the bell tower and
-// the sections of the forecourt. The rest of the ring stands behind them and the trees.
+// the sections of the forecourt, in the far models of the village itself.
 export const villageGate = Object.freeze(VILLAGE_WORKS.filter(p=>p.z>47&&p.asset!=='flagstones'));
 export const villageWorksAssets = worksManifest.assets;
 
@@ -217,11 +218,14 @@ export function forestSettlementObstacles(placements) {
 
 // The plains only ever instantiates the existing far meshes. Identical URLs
 // at all three demand tiers are coalesced by hasVillageGeometry().
-export const plainsGateAssets=Object.fromEntries([...new Set(villageGate.map(p=>p.asset))].map(id=>{
+// Its shell of houses comes without the old low walls (scripts/village-works/exterior.mjs), so its entry here replaces the plains' own.
+export const plainsGateAssets={...exteriorManifest.assets,...Object.fromEntries([...new Set(villageGate.map(p=>p.asset))].map(id=>{
   const {lods:[,,far],height,bounds,frontYawOffset}=worksManifest.assets[id],lods=[0,1,2].map(level=>({...far,level}));
   return [id,{height,bounds,frontYawOffset,category:'background',geometryLod:true,lods,mobileNear:lods[0]}];
-}));
-const farGate = villageGate.map(p=>{
+}))};
+// The rest of the ring stands there in the lightest section of all; from the lookout hill it is seen all round.
+const farRing = VILLAGE_WORKS.filter(p=>p.asset==='palisade'&&p.z<=47).map(p=>({...p,asset:'palisade-vista'}));
+const farGate = [...villageGate,...farRing].map(p=>{
   const {x,z}=villageToPlains(p);
   const half=(p.length??0)/2,dx=Math.cos(p.yaw)*half,dz=-Math.sin(p.yaw)*half;
   const elevation=Math.min(villageHeight(p.x,p.z),villageHeight(p.x+dx,p.z+dz),villageHeight(p.x-dx,p.z-dz));

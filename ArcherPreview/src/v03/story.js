@@ -4,6 +4,7 @@
 import {createGather} from './story-gather.js';
 import {cherryPlaces} from './cherry-layout.js';
 import {createCherryRoad} from './cherry-trees.js';
+import {createVillageBlossoms} from './village-blossoms.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {STRIKE_LUNGE} from './strike-approach.js';
 import {WOLF_V02_BRACE,WOLF_V02_SNAP} from '../wolf-v02-spec.js';
@@ -202,7 +203,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const PLAYED={elena:'엘레나',joachim:'요아힘'},bystanders=()=>{const out=cast.filter(member=>member.npc.clue!==true).map(member=>member.visual.position??member),beside=told?.party?.ally;if(beside)out.push(beside);return out;};
  const shots=createTalkShots({api,people:bystanders,heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??1.7});
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
- let castMap=null,castSettled=null,scenery=null,cherries=null;
+ let castMap=null,castSettled=null,scenery=null,cherries=null,blossoms=null;
  // How light it is, 0..1, for things drawn without the scene's lamps.
  const daylight=world=>{const hour=world?.v03Remaster?.hour;if(!Number.isFinite(hour))return 1;const h=(hour%24+24)%24;return h<5||h>20.5?.3:h<7?.3+(h-5)*.35:h>18?1-(h-18)*.28:1;};
  // The cast's models and the map's story scenery (scenery-items.js) settle together behind the arrival cover.
@@ -1016,7 +1017,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function blink(){
   if(typeof document==='undefined')return;const veil=document.createElement('div');veil.className='v03-blink';veil.setAttribute('aria-hidden','true');veil.addEventListener('animationend',()=>veil.remove());document.body.append(veil);setTimeout(()=>veil.remove(),700);
  }
- function clearCast(keepWagon=false){gather.clear();reinsman.letGo();if(!keepWagon)dropOmen();clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;cherries?.dispose();cherries=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
+ function clearCast(keepWagon=false){gather.clear();reinsman.letGo();if(!keepWagon)dropOmen();clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;cherries?.dispose();cherries=null;blossoms?.dispose();blossoms=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
  function placeProps(id,signal){
   const props=(content.PROPS??[]).filter(prop=>prop.map===id&&(!prop.quests||prop.quests.includes(log.quest()?.id)));
   // The wolf's hiding place: a bush clump on open ground with a clear run to
@@ -1119,6 +1120,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // Decoration only: a failure (or a stand-in scene) never stops the cast.
   // The blossom road of the plains (cherry-trees.js), in the season the chapter is told in.
   cherries?.dispose();cherries=null;if(id==='great-plains'&&typeof scene?.getUniqueId==='function')try{cherries=createCherryRoad({world,scene,places:cherryPlaces(world.placements??[]),season:content.season?.(log)??'bloom',day:()=>daylight(world),told:inPicture});}catch(error){console.warn('[MoonForest 0.4] cherry trees skipped',error);}
+  blossoms?.dispose();blossoms=id==='village'&&typeof scene?.getUniqueId==='function'?createVillageBlossoms({world,scene,season:content.season?.(log)??'bloom',day:()=>daylight(world),told:inPicture}):null;
   scenery?.dispose();scenery=null;try{scenery=createSceneryItems(scene,id,{heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0});}catch(error){if(typeof scene?.getUniqueId==='function')console.warn('[MoonForest 0.4] map scenery skipped',error);}
   castMap=id;castSettled=settleCast();
  }
@@ -2412,7 +2414,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(elenaFight.cutActive){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}
-   syncNear(dt);
+   syncNear(dt);blossoms?.update(dt,api.getPlayer?.()?.position?.z??0);
    const playerActor=api.getPlayer?.()??null,player=playerActor?.position;
    if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active||carriage.on?null:wagonDown()||lift.active?'down':'up');
    driverMotion();

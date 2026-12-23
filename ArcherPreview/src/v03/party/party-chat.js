@@ -16,8 +16,15 @@ export function createPartyChat({doc,host=doc.body}){
  if(doc.head&&!doc.getElementById(STYLE)){const style=doc.createElement('style');style.id=STYLE;style.textContent=CSS;doc.head.append(style);}
  const box=doc.createElement('div'),who=doc.createElement('b'),text=doc.createElement('span');box.className='v04-chat';box.setAttribute('role','status');box.append(who,text);host?.append(box);
  let lines=null,index=0,left=0,gap=0,id=null,onEnd=null,onEach=null;
+ // The button to talk or pick up (.v03-prompt) stands where the thumb expects it: while it is there, the line stands over it (until
+ // 2026-12-24 the two were written into each other on a phone). Measured when it comes, when it goes and with every new line only.
+ let prompt=null,raised=null;
+ function clear(again=false){
+  if(!prompt?.isConnected)prompt=doc.querySelector?.('.v03-prompt')??null;const there=!!prompt&&prompt.hidden!==true&&prompt.classList.contains('is-in');if(there===raised&&!again)return;raised=there;
+  const at=there?parseFloat(doc.defaultView?.getComputedStyle?.(prompt).bottom):NaN,own=there?prompt.offsetHeight:0;box.style.bottom=Number.isFinite(at)&&own>0?Math.round(at+own+10)+'px':'';
+ }
  const hide=()=>box.classList.remove('is-in');
- function show(){const line=lines[index];who.textContent=line.who?speaker(line.who):'';text.textContent=line.text;left=line.seconds??readingTime(line.text);box.classList.add('is-in');onEach?.(index,line);}
+ function show(){const line=lines[index];who.textContent=line.who?speaker(line.who):'';text.textContent=line.text;left=line.seconds??readingTime(line.text);clear(true);box.classList.add('is-in');onEach?.(index,line);}
  function over(whole){const done=onEnd;lines=null;id=null;onEnd=onEach=null;done?.(whole);}
  return {
   element:box,get active(){return lines!==null;},get id(){return id;},get index(){return lines?index:-1;},
@@ -29,7 +36,7 @@ export function createPartyChat({doc,host=doc.body}){
   update(dt,held=false){
    if(!lines||held)return;
    if(gap>0){gap-=dt;if(gap<=0)show();return;}
-   if((left-=dt)>0)return;hide();
+   if((left-=dt)>0){clear();return;}hide();
    if(++index<lines.length){gap=lines[index].pause??.45;return;}
    over(true);
   },

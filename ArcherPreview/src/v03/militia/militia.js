@@ -202,6 +202,8 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   try{api.world?.navigation?.constrain?.(f,before,MILITIA.room,api.movementLimit?.(before));}catch{/* off the grid */}
   f.goalX=NaN;sync(f,dt>0?Math.hypot(f.x-before.x,f.z-before.z)/dt:0);
  }
+ // For its doors: a guard is on his way to the bell or pulls its rope; where everybody stands.
+ const atBell=()=>ringing?.mode==='bell',standing=()=>line;
  // The doors of the north gate wait while somebody is on his way out to the line (village-gate.js).
  const outbound=()=>{if(!call||phase==='rest')return false;for(let i=0;i<line.length;i++){const f=line[i];if(!f.spec.rear&&f.mode!=='down'&&f.z<VILLAGE_GATE.z+.9)return true;}return false;};
  // Out of the player's way, and never inside anybody.
@@ -250,7 +252,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
     // At the rope: it is pulled every beat, and the bell answers.
     go(f,BELL.stand.x,BELL.stand.z,1,dt,Math.atan2(BELL.x-f.x,BELL.z-f.z));f.left-=dt;const beat=(BELL.strokes*BELL.every-f.left)/BELL.every,down2=beat%1>.38;w.pose=down2?'pull':'reachUp';
     const rope=arms?.rope;if(rope){f.reach.right.set(BELL.x,rope.position.y-rope.metadata.length+(down2?.22:.55),BELL.z);w.reach=f.reach;}
-    if(down2&&f.strokes<=Math.floor(beat)){f.strokes=Math.floor(beat)+1;tolling=0;if(f.strokes%2===1)sound('v03_alarm_bell',{volume:.8,position:f.prey.position});}
+    if(down2&&f.strokes<=Math.floor(beat)){f.strokes=Math.floor(beat)+1;tolling=0;api.world?.chapterResidents?.gate?.rung?.();if(f.strokes%2===1)sound('v03_alarm_bell',{volume:.8,position:f.prey.position});}
     if(f.left<=0){w.pose=null;w.reach=null;f.mode=weapon?.where==='rack'?'rack':'draw';f.left=0;}
     return;}
    case 'rack':{
@@ -335,7 +337,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
    const battle=api.battle;if((battle?.playerHp??1)<=0){if(!down){down=true;dropPrey(foes());}return;}
    // The player has got up again: so has everybody else, and the raid begins anew.
    if(down){down=false;yours=ours=0;for(const f of line){f.hp=f.maxHp;f.bar.brain.hp=f.hp;f.what.pose=f.what.stroke=f.what.reach=null;f.foe=null;if(f.mode==='down'||f.mode==='reel'){f.mode='post';f.want='hand';f.what.arms=true;}}}
-   const doors=api.world?.chapterResidents?.gate;if(doors)doors.waiting=outbound;
+   const doors=api.world?.chapterResidents?.gate;if(doors){doors.waiting=outbound;doors.ringer=atBell;doors.others=standing;}
    advance(dt);tally();for(let i=0;i<line.length;i++)stepOne(line[i],dt);
    if((dealAt-=dt)<=0&&phase==='fight'){dealAt=MILITIA.share;preys.length=0;for(let i=0;i<line.length;i++)preys.push(line[i].prey);const h=hero();if(h)shareFoes(foes(),preys,h,clock);}
   },
