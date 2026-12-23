@@ -30,7 +30,12 @@ const VERTS=SLOTS*SAMPLES*2;
 const WIDTH={quadruped:.36,humanoid:.34,bear:.56};
 // Alert cues: the approved warning (sfx-extra.js, 2026-12-23) and audio.json's own voices (species-specific R1 cues were withdrawn on 2026-11-17).
 const ALERTS={wolf:'v04_line_warning','gray-wolf':'v04_line_warning','stylized-wolf':'v04_line_warning','wolf-3':'v04_line_warning',fox:'v04_line_warning',boar:'v04_line_warning',bear:'bear_attack',goblin:'goblin_attack','goblin-warrior':'goblin_attack','goblin-archer':'goblin_attack','goblin-shaman':'goblin_attack','hobgoblin-boss':'v04_line_warning','ghoul-warrior':'v04_line_warning',zombie:'goblin_attack'};
-const LIMB_MAX=4;
+// Where the eyes are in the space of the head bone, measured on each body (its own metres): half the way between them, up, forward.
+export const EYES=Object.freeze({
+ 'gray-wolf':[.041,.081,.012],'stylized-wolf':[.040,.078,.017],'wolf-3':[.046,.069,.012],wolf:[.087,.175,.036],fox:[.032,.065,.001],boar:[.068,.020,-.044],bear:[.060,.155,.192],
+ 'goblin-warrior':[.043,.018,.111],'goblin-shaman':[.053,.046,.128],'goblin-archer':[.041,.065,.087],'hobgoblin-boss':[.057,.095,.117],'ghoul-warrior':[.027,.056,.122],zombie:[.035,.055,.133],
+});
+const LIMB_MAX=4,gaze={x:0,y:0,z:0,node:null,eyes:null};
 const kindOf=foe=>foe.regularWolfId??foe.kind;
 const shapeOf=foe=>foe.kind==='bear'?'bear':foe.v02ContactParts?'quadruped':'humanoid';
 const LIMBS=['mixamorig:RightHand','mixamorig:LeftHand','mixamorig:RightFoot','mixamorig:LeftFoot'];
@@ -137,12 +142,13 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPo
   }
   const yaw=foe.actor.rotation?.y??0,fx=Math.sin(yaw),fz=Math.cos(yaw);
   const head=foe.nodes?.head??foe.nodes?.jaw??foe.nodes?.['mixamorig:Head']??foe.nodes?.Head??(foe.weaponTipNode&&!foe.weaponTipNode.isDisposed?.()?foe.weaponTipNode:null);
-  const abs=head?.getAbsolutePosition?.();
+  const abs=head?.getAbsolutePosition?.(),eyes=EYES[kindOf(foe)]??null;
+  gaze.node=eyes&&head!==foe.weaponTipNode?head:null;gaze.eyes=eyes;const half=(foe.kind==='elena'?.13:.055);gaze.x=fz*half;gaze.z=-fx*half;
   if(abs&&Number.isFinite(abs.x)&&Number.isFinite(abs.y)&&Number.isFinite(abs.z)){
-   return flashPoint(danger?'glintDanger':'glint',abs.x+fx*.18,abs.y+.10,abs.z+fz*.18);
+   return flashPoint(danger?'glintDanger':'glint',abs.x+fx*.18,abs.y+.10,abs.z+fz*.18,gaze);
   }
   const lift=Math.min(1.8,Math.max(.75,(foe.radius??.6)*1.15));
-  return flashPoint(danger?'glintDanger':'glint',pos.x+fx*.45,pos.y+lift,pos.z+fz*.45);
+  return flashPoint(danger?'glintDanger':'glint',pos.x+fx*.45,pos.y+lift,pos.z+fz*.45,gaze);
  }
 
  // The nodes a foe can hit with (made once per attack, not per frame); the trail follows the one that has
