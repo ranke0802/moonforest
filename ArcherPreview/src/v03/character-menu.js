@@ -23,6 +23,8 @@ const SVG='http://www.w3.org/2000/svg';
 const ORBIT_KEYS=new Map([['ArrowLeft',[-36,0]],['ArrowRight',[36,0]],['ArrowUp',[0,-36]],['ArrowDown',[0,36]]]);
 // Line art for the three skill branches (the mockup's sword, shield and boot).
 const BRANCH_ART=Object.freeze({
+  // Two blades met.
+  parry:['M4 20 18.500 5.500M16 4h4v4','M20 20 5.500 5.500M8 4H4v4M3.500 16.500l4 4M20.500 16.500l-4 4'],
   sword:['M19 3l-9.5 9.5M9 11l4 4M5 19l3.5-3.5M19 3v3l-8 8-3-3 8-8z'],
   shield:['M12 3l7 2.5v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V5.5z','M12 7v9M8.5 11h7'],
   footwork:['M9 4h5v9l5 3v4H9z','M9 16h10'],
@@ -286,12 +288,14 @@ export function createCharacterMenu({root,read,equip,equipItem,unequipItem,regis
   function skills(state){
     // The lesson hints in the chosen language: localized once per language.
     if(!lessons||lessonLang!==language()){lessons=localizeChapter(cloneChapter(LESSONS),LESSONS);lessonLang=language();}
-    const saint=state.light===true,BRANCHES=saint?SAINT_BRANCHES:SKILL_BRANCHES,cells=saint?PASSIVE_CELLS.filter(cell=>SAINT_PASSIVES.includes(cell.id)):PASSIVE_CELLS;
-    const list=saint?saintSkills(lessons,state.touch,state.allows,TIP_TEXT,language()):combatSkills(lessons,state.touch,state.allows),progress=state.progression;
+    const saint=state.light===true,blade=!saint&&state.shield===false,BRANCHES=saint?SAINT_BRANCHES:blade?SKILL_BRANCHES.map(branch=>branch==='shield'?'parry':branch):SKILL_BRANCHES,cells=saint?PASSIVE_CELLS.filter(cell=>SAINT_PASSIVES.includes(cell.id)):PASSIVE_CELLS;
+    const list=saint?saintSkills(lessons,state.touch,state.allows,TIP_TEXT,language()):combatSkills(lessons,state.touch,state.allows,state.shield!==false),progress=state.progression;
     if(progress)for(const passive of cells){
       const rank=progress.skills[passive.id]??0,limit=PASSIVE_LIMITS[passive.id];
       list.push({...passive,name:t('char.skill.'+passive.id),rank,limit,need:passive.need??[],available:rank>0});
     }
+    // No shield, no picture of one: the row belongs to the blade.
+    if(blade)for(const skill of list)if(skill.branch==='shield')skill.branch='parry';
     const byId=new Map(list.map(skill=>[skill.id,skill]));
     const rows=BRANCHES.length*2;
     const tree=make('section','mf-menu-card mf-skill-tree'),detail=make('section','mf-menu-card mf-skill-detail');

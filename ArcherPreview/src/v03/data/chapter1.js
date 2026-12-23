@@ -738,7 +738,7 @@ export const COMBAT_HINTS=Object.freeze([
  {id:'dodge',text:'돌진을 회피',keys:'Shift',touch:'장화 버튼',target:'#dodge-button',allow:['move','camera','dodge'],wolf:'charge',done:{evade:true}},
  {id:'attack',text:'가볍게 두 번 베기',keys:'J · 좌클릭 짧게 2번',touch:'검 버튼 짧게 2번',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['attack'],combo:2}},
  {id:'cut',style:'longsword',text:'자세를 잡고 내려 베기',keys:'좌클릭을 누른 채 위로, 이어서 아래로',touch:'검 버튼을 누른 채 위로, 이어서 아래로',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{cuts:1}},
- {id:'parry',style:'longsword',text:'물기를 받아치기',keys:'붉은 칸으로 자세 잡기 · 또는 직전에 F',touch:'붉은 칸으로 자세 잡기',target:'#attack-button',allow:['move','camera','attack','guard'],wolf:'snap',done:{block:true}},
+ {id:'parry',style:'longsword',text:'물기를 받아치기',keys:'좌클릭을 누른 채 붉은 칸으로 · 또는 직전에 F',touch:'검 버튼을 누른 채 붉은 칸으로',target:'#attack-button',allow:['move','camera','attack','guard'],wolf:'snap',done:{block:true}},
  {id:'guard',style:'shield',text:'물기를 방어',keys:'F 길게 · 직전 방어 시 패링',touch:'방패 길게 · 직전 방어 시 패링',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{block:true}},
  {id:'push',style:'shield',text:'방패 밀치기',keys:'F 짧게',touch:'방패 버튼 짧게',target:'#guard-button',allow:['move','camera','guard'],wolf:'stand',done:{states:['shieldPush']}},
  {id:'heavy',style:'shield',text:'강공격',keys:'J · 좌클릭 길게',touch:'검 버튼 길게',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['judgment'],charged:true}},

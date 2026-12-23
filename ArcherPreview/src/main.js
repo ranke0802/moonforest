@@ -3125,7 +3125,8 @@ try {
             read:who=>{
               const stats=equipmentStats(equipmentChoices),defense=playerDefense();
               const base={name:world.v03?.playing?({elena:'엘레나',joachim:'요아힘'})[world.v03.party?.active]??'리카':null,equipment:townServices?.equippedFinishes??{...equipmentChoices},tradeBag:townServices?.bag(),attackBonus:townServices?.attackPower??stats.attackBonus,blows:townServices?blowsOf({style:strikeStyle(),attack:townServices.attackPower}):null,rearCritical:!world.v03?.party?.casting,defense,armorDefense:townServices?.armorDefense??defense-stats.defense,
-                progression:townServices?.economy.progression,quickSlots:townServices?.economy.state.quickSlots,
+                // The skills page teaches the blade alone unless a shield is worn (character-menu-data.js combatSkills).
+                shield:townServices?!noShieldArm():undefined,progression:townServices?.economy.progression,quickSlots:townServices?.economy.state.quickSlots,
                 canUseSlot:slot=>allowed('potion')&&!controller.captured&&!controller.groggy&&townServices?.canDrink(slot),
                 hp:boss.playerHp,maxHp:boss.playerMaxHp,stamina:controller.stamina,maxStamina:controller.maxStamina,
                 gold:goldLoot.balance,potions:townServices?.remaining??boss.potions.remaining,canUsePotion:allowed('potion')&&!controller.captured&&!controller.groggy&&(townServices?townServices.canDrink():boss.canUsePotion),
