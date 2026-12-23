@@ -47,3 +47,19 @@ test('a joint is looked up by its name once, however often a scene asks',async t
  const rig=createActorPose(root,{nodes});assert.equal(rig.find('mixamorig:LeftHand'),nodes[2]);assert.equal(rig.find('mixamorig:Nobody'),null);const before=asked;
  for(let i=0;i<50;i++){rig.find('mixamorig:LeftHand');rig.find('mixamorig:Nobody');}assert.equal(asked,before);
 });
+// 2026-12-23: with her knees drawn up they came through her long skirt; and the leather behind a seated man stood out like a plate.
+test('who sits: her knees stay under her skirt, the leather behind him hangs',async t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>{scene.dispose();engine.dispose();});scene.useRightHandedSystem=true;scene.activeCamera=new ArcRotateCamera('c',0,1,5,Vector3.Zero(),scene);
+ const {ACT1}=await import('../src/v03/data/chapter2/act1.js'),{ACT2}=await import('../src/v03/data/chapter2/act2.js'),{ACT3}=await import('../src/v03/data/chapter2/act3.js'),{ACT4}=await import('../src/v03/data/chapter2/act4.js'),{STAGE_SETS}=await import('../src/v03/data/chapter2/stage.js');
+ const taken={e:new Set(),j:new Set()};for(const set of Object.values(STAGE_SETS))for(const role of ['e','j'])if(set.pose?.[role])taken[role].add(set.pose[role]);
+ for(const act of [ACT1,ACT2,ACT3,ACT4])for(const rows of Object.values(act))for(const row of rows)if(!Array.isArray(row))for(const role of ['e','j'])if(row[role]?.pose)taken[role].add(row[role].pose);
+ for(const [role,id,height] of [['e','apprentice-elena',1.6],['j','joachim',1.8]]){
+  const body=createPartyBody({world:{scene},id,height,makeWorld:(world,spec)=>createDirectCastWorld(world,spec,bareCast)});await body.load();body.show(true);const rig=createActorPose(body.root,{nodes:body.rig.joints.map(joint=>joint.node),height}),at=name=>{const {node}=body.rig.joint(name);node.computeWorldMatrix(true);return node.getAbsolutePosition().clone();};let sat=0;
+  for(const name of taken[role]){const pose=POSES[name];if(pose.rest!=='all'||pose.lay)continue;rig.set(pose,{cut:true});rig.reset();let raise=0;
+   for(let i=0;i<60;i++){body.at(0,raise,0,0);body.play('Idle_Stand');body.pose(1/60);raise=rig.apply(1/60,{facing:0});body.root.position.y=raise;body.root.computeWorldMatrix(true);body.record.cloth.update(1/60);}
+   const hips=at('Hips');if(role==='e'){assert.ok(Math.max(at('LeftLeg').y,at('RightLeg').y)<hips.y+.03,name+': a knee over the waist of her skirt');sat++;continue;}
+   if(!pose.sits)continue;sat++;const lean=i=>{const a=at('cloth_ts'+i+'A'),b=at('cloth_ts'+i+'B');return Math.atan2(Math.hypot(b.x-a.x,b.z-a.z),a.y-b.y);};
+   for(const i of [3,4,5])assert.ok(lean(i)<.75,`${name}: strip ${i} behind him leans ${lean(i).toFixed(2)}`);assert.ok(lean(0)>1.2,name+': in front it lies on his thighs');}
+  assert.ok(sat>=3,role+' sits in '+sat+' poses');body.dispose();
+ }
+});
