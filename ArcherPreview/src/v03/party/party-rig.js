@@ -185,3 +185,12 @@ export function createPoseMemory(rig){
   },
  };
 }
+
+// A whole pose, kept and given back: the turn and the place of every joint.
+export function createStill(rig){
+ const rows=rig.joints.map(({node})=>({node,q:new Quaternion(),p:new Vector3()}));
+ return {
+  store(){for(const {node,q,p} of rows){q.copyFrom(node.rotationQuaternion);p.copyFrom(node.position);}},
+  set(){for(const {node,q,p} of rows){node.rotationQuaternion.copyFrom(q);node.position.copyFrom(p);node.markAsDirty?.();}},
+ };
+}

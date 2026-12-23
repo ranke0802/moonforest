@@ -3,7 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
+import {ArcRotateCamera,NullEngine,Quaternion,Scene} from '@babylonjs/core';
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {createDirectCastWorld} from '../src/v03/cast-direct.js';
+import {createPartyBody} from '../src/v03/party/party-body.js';
+import {bareCast} from './helpers/cast-rig.js';
 import {MOUNT,createPartyMount} from '../src/v03/party/party-mount.js';
 import {createRidingHorse} from '../src/v03/riding-horse.js';
 
@@ -111,4 +115,24 @@ test('no crew: the warrior gets on and off as she always did',async()=>{
  const h=stable();await h.button.onclick();const at={...h.actor.position};assert.equal(h.ride.crew,null);h.run(()=>h.ride.phase==='mounting');assert.deepEqual({...h.actor.position},at);
  h.ride.afterMove({state:'idle'},0,DT);assert.equal(h.ride.raised,0,'her camera changes when she sits, as before');
  const up=h.run(()=>h.ride.active);assert.ok(Math.abs(up-1.45)<.08);await h.button.onclick();const down=h.run(()=>h.ride.phase==='departing');assert.ok(Math.abs(down-1.30)<.08);h.ride.dispose();
+});
+
+test('the character window of a rider: they stand on the ground, whole, and sit again joint for joint afterwards',async t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;scene.activeCamera=new ArcRotateCamera('c',0,1,5,Vector3.Zero(),scene);t.after(()=>{scene.dispose();engine.dispose();});
+ for(const [id,height] of [['apprentice-elena',1.6],['joachim',1.8]]){
+  const body=createPartyBody({world:{scene},id,height,makeWorld:(w,spec)=>createDirectCastWorld(w,spec,bareCast)});await body.load();body.show(true);body.at(0,0,0,.7);body.play('Idle_Stand');body.pose(1/60);
+  const node=name=>body.rig.joint(name).node,at=name=>node(name).getAbsolutePosition().clone();
+  // Up in the saddle: the seat high, both legs drawn up.
+  body.root.position.y=.9;for(const side of ['Left','Right'])node(side+'UpLeg').rotationQuaternion.multiplyInPlace(Quaternion.RotationAxis(Vector3.Right(),1.2));
+  for(let i=0;i<12;i++){body.root.getDescendants(false).forEach(n=>n.computeWorldMatrix?.(true));body.record.cloth?.update(1/60);}
+  const all=()=>body.rig.joints.flatMap(({node:n})=>[...n.rotationQuaternion.asArray(),...n.position.asArray()]),before=all(),place=body.root.position.clone();let first=null;
+  for(let round=0;round<2;round++){
+   const said=body.stood(3,0,4,-.4,()=>{
+    for(const n of ['LeftFoot','RightFoot']){const p=at(n);assert.ok(p.y>.02&&p.y<.2,`${id} ${n} ${p.y}`);assert.ok(Math.hypot(p.x-3,p.z-4)<.45);}
+    assert.ok(at('Head').y>height*.80,id+' head '+at('Head').y);assert.ok(at('LeftLeg').y>height*.2&&at('LeftLeg').y<height*.36,id+' knee');
+    if(first)assert.deepEqual(all(),first,'the same picture each time');else first=all();return 'drawn';});
+   assert.equal(said,'drawn');assert.deepEqual(all(),before);assert.ok(body.root.position.equals(place));
+  }
+  assert.throws(()=>body.stood(0,0,0,0,()=>{throw new Error('lost');}),/lost/);assert.deepEqual(all(),before,'also when the picture fails');body.dispose();
+ }
 });
