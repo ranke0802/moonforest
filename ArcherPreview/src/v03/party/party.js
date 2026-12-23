@@ -45,9 +45,11 @@ export const CAST=Object.freeze({
  hold:.42,skillHold:.40,reach:15,heal_:.26,
 });
 // Two on one horse (user 2026-12-22): he sits in front with the reins, she behind with her hands at his waist. Measured
-// with scripts/check-penetration.js: body and head 0, hands under 2 cm into him. Measure again before changing. open: her thighs go round the horse's back;
+// with scripts/check-penetration.js, standing, walking and galloping. Measure again before changing.
+// raise, open: her seat pressed 2 cm into the horse's back, no more and no air under it, and her thighs round it: 1 to 5 cm
+// (with -.06 and .24 it was 11 and 14 cm, 2026-12-23).
 // wrap, drop, curl: her palms lie against his sides and her fingers close on them (until then her flat hands stood in the air beside him).
-export const PILLION=Object.freeze({behind:.37,raise:-.06,open:.24,limp:.85,lean:.05,hold:Object.freeze({out:.20,up:-.20,fwd:.22,wrap:.5,drop:.2,curl:.42})});
+export const PILLION=Object.freeze({behind:.37,raise:-.03,open:.70,limp:.85,lean:.05,hold:Object.freeze({out:.20,up:-.20,fwd:.22,wrap:.5,drop:.2,curl:.42})});
 // Metres a second her walk covers when it is played backwards at its own speed: the steps are shorter than forward.
 const BACKWARD=1.3;
 const FRONT=Object.freeze({irons:true}),CUT=Object.freeze({cut:true}),BUSY=Object.freeze({still:false});
@@ -97,7 +99,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // ---- bodies ----
  function release(){
   for(const one of climbers.values())one.dispose();climbers.clear();
-  job=null;owner=null;visit++;if(observer){scene?.onBeforeRenderObservable?.remove(observer);observer=null;}endCast();magic?.reset();magic?.dispose();magic=null;
+  job=null;owner=null;visit++;settling=0;if(observer){scene?.onBeforeRenderObservable?.remove(observer);observer=null;}endCast();magic?.reset();magic?.dispose();magic=null;
   sword?.dispose();sword=null;fencer?.dispose();fencer=null;duelist=null;fencing=false;pillion=false;dropCircles();for(const body of bodies.values())body.dispose();bodies.clear();ally=null;allyId=null;allyStroke=null;lying=null;struck.id=-1;struck.set.clear();both.length=0;around.foes=null;
   if(!shownHero)showHero();
  }
@@ -355,7 +357,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // Right before the frame is drawn, after every layer of the warrior's own pose.
  function pose(dt){
    if(!on()||disposed)return;
-   const own=climbing();if(own!==lent){lent=own;attachSword();sword?.saddle(pillion||own&&mount.front.t>.6);collectIn=0;}
+   if(settling>0&&((settling-=dt)<=0||!/^(idle|walk|run)$/.test(controller()?.state??'idle')))settling=0;
+   const own=climbing();if(own!==lent){lent=own;attachSword();sword?.saddle(pillion||own&&mount.duo&&mount.front.t>.6);collectIn=0;}
    if((collectIn-=dt)<=0||hidden.length===0){collectIn=.5;collect();}hideHero();
    const actor=hero();if(!actor||!ready())return;
    const body=bodies.get(active),enabled=actor.isEnabled?.()!==false;
@@ -402,8 +405,9 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
 
  // ---- on and off the horse: party-mount.js says who, when and where; each body climbs by itself (party-climb.js) ----
  const mount=createPartyMount({openSpot:p=>openSpot(api,p),onStage:mountStage}),climbers=new Map();
- // From the whistle on his body moves by itself, so his sword is the copy on his own hip. Before it he puts the real one away.
- let lent=false;function climbing(){return mount.on&&world()?.riding?.phase!=='sheathing';}
+ // From the whistle on his body moves by itself, so his sword is the copy on his own hip; until he has settled into the
+ // warrior's stance again when he is played (settling, seconds). Before the whistle he puts the real one away.
+ let lent=false,settling=0;function climbing(){return settling>0||mount.on&&world()?.riding?.phase!=='sheathing';}
  const seat={dt:0,front:{carrier:null,forwardYaw:0,saddle:FRONT,shared:false},behind:{carrier:null,forwardYaw:0,saddle:PILLION,lean:PILLION.lean,hold:PILLION.hold}},climb={saddle:null,seated:null,down:false,heading:0};
  function climber(one){
   let made=climbers.get(one.id);const second=one===mount.rear;if(made&&made.second===second)return made;made?.dispose();
@@ -428,6 +432,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   }else if(stage==='seated'){if(mount.duo)ride(true);}
   else if(stage==='off'){
    if(mount.duo&&ally){const other=mount.played===mount.front?mount.rear:mount.front;ally.set(other.x,other.z,other.yaw);}
+   // He stood with his arms at his sides, sheath and all; the warrior's stance follows without a jump.
+   if(active==='joachim'&&bodies.get(active)?.shown)settling=bodies.get(active).settle?.()??0;
   }
  }
  // Two in the saddle, or not any more.
@@ -439,7 +445,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if(one===mount.front){
     if(mount.iron>0&&one.t>=1)made.lend(ease(0,1,mount.iron),riding.saddle);
     const grips=made.reins(ease(.16,.30,one.t),riding.saddle);riding.holdReins?.(grips[0],grips[1]);
-    sword?.saddle(ease(.60,.86,one.t),ease(0,1,mount.room));
+    sword?.saddle(mount.duo?ease(.60,.86,one.t):0,ease(0,1,mount.room));
    }
    return;
   }

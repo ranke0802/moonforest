@@ -9,10 +9,11 @@ import {DEFAULT_SCABBARD_CONFIG} from '../scabbard-stance.js';
 // up and forward from her place; the sheath swung further back about its throat and its tip turned in behind the hand
 // (radians). Measured with scripts/check-penetration.js in nine moments of standing, walking and running.
 export const SWORD_SEAT=Object.freeze({out:.024,up:-.062,fwd:.048,swing:-.54,splay:-.2});
-// In the saddle she sits behind him: the sheath swings clear of her lap.
-export const SWORD_SADDLE=Object.freeze({out:.07,up:0,fwd:.05,swing:-.54,splay:.06});
-// While she climbs past it, or down: swung this far forward, along the horse's shoulder (the sheath only, not its belt).
-export const SWORD_ASIDE=1.55;
+// In the saddle she sits behind him, her knee where the sheath pointed (it stood 6 to 10 cm in her thigh and came out through
+// her skirt, 2026-12-23): it hangs down between his boot and hers. Measured standing, walking and galloping: 0 in her, 1 cm at his calf.
+export const SWORD_SADDLE=Object.freeze({out:.07,up:0,fwd:.05,swing:.30,splay:.12});
+// While she climbs past it, or down: swung this much farther forward, along the horse's shoulder (the sheath only, not its belt).
+export const SWORD_ASIDE=.71;
 const AXIS_Z=new Vector3(0,0,1),AXIS_X=new Vector3(1,0,0),half=new Quaternion(),mix=(a,b,k)=>a+(b-a)*k;
 const turnTo=(swing,splay,out)=>{Quaternion.RotationAxisToRef(AXIS_Z,swing,out);Quaternion.RotationAxisToRef(AXIS_X,splay,half);return out.multiplyToRef(half,out);};
 const turnOf=at=>turnTo(at.swing,at.splay,new Quaternion());
