@@ -238,7 +238,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(!p||(p.x-s.at.x)**2+(p.z-s.at.z)**2>(s.at.radius??10)**2)return;
    // The two are there first: on a slow machine the goblins came and struck while her body was still on its way (seen 2026-12-23).
    // Nobody waits for ever for a model that does not come.
-   if(party.on&&!party.ready&&(absent+=dt)<45)return;
+   if(party.coming&&(absent+=dt)<45)return;
    if((rest-=dt)<=0){rest=2;absent=0;startRaid();}
   },
   // A night at the inn (story.js): everybody is rested, and the story's hour stays what it is.
