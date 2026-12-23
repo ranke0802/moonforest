@@ -10,7 +10,7 @@ export const STAGE_SETS=Object.freeze({
  // reader has let it come too near its place, and where it is as a shot begins. She sits where the warrior will doze.
  ride:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[0,-1.05,0,1.01]},pose:{e:'sit'},look:{e:'out'},ride:Object.freeze({from:17.9,again:15,at:Object.freeze({pass:16,trees:9.2,limp:1.05})})}),
  // A year later at the edge of the trees by the same road: she stands where the warrior's driver sees her (story.js omenSpot).
- watch:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[0,0,0]},look:{e:'out'},ride:Object.freeze({from:17.9,again:12,edge:true,at:Object.freeze({over:15.5,far:10.5,near:6.5})})}),
+ watch:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[0,0,0]},look:{e:'out'},ride:Object.freeze({from:17.9,again:12,edge:true,at:Object.freeze({over:15.5,far:10.5,near:8.3})})}),
  // Inside the gate, by the west post: the evening of the first fight. His hurt arm is the left, on the far side from the
  // camera: she kneels there (act1.js), and both faces are seen over it.
  gate:Object.freeze({at:{x:-1.9,z:52.4},yaw:deg(0),side:1,people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},cams:{ej:{eye:[.30,-.95,1.02],aim:[-.10,.52,.70],drift:.03}}}),
@@ -21,7 +21,7 @@ export const STAGE_SETS=Object.freeze({
  ward:Object.freeze({at:{x:-3.4,z:-1.4},yaw:deg(180),side:1,people:{e:[0,0,160]},look:{e:'out'},out:deg(0),stay:['herbalist']}),
  ward2:Object.freeze({at:{x:-3.2,z:-1.2},yaw:deg(180),side:1,people:{e:[-.5,0,85],j:[.5,.05,-85]},look:{e:'j',j:'e'},cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03},palms:{eye:[.74,-.74,1.64],aim:[-.10,.03,1.28],drift:.03}}}),
  // Under the old oak on the lookout hill, its trunk at their backs, the plains and the village road below.
- tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-10],j:[-.36,0,10]},look:{e:'j',j:'e'}}),
+ tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-10],j:[-.36,0,10]},look:{e:'j',j:'e'},cams:{e:{eye:[-.02,1.10,1.02],aim:[.35,.02,.76],drift:.03}}}),
  // Up in the east watchtower: its boards are 4.68 m up, a rail on every side.
  tower:Object.freeze({at:TOWER,y:4.70,rope:[0,-.59,1.5],yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
   // From the ground outside, the moon of that hour behind them (remaster-theme.js moonDirectionForHour 21.2).

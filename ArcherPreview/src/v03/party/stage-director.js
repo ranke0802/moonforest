@@ -246,7 +246,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   else if(name==='trees'){const O=way.edge??=car.edge(),k=ease(t/4);see(eye,F[2]-.19+.12*k,-1.2+.10*k,F[1]+1.14);aim.set(O.x,height(O.x,O.z)+2.1,O.z);}
   else if(name==='pass'){way.fixed??=new Vector3(W.x+fx*12.5+rx*4.6,height(W.x+fx*12.5+rx*4.6,W.z+fz*12.5+rz*4.6)+1.25,W.z+fz*12.5+rz*4.6);eye.copyFrom(way.fixed);see(aim,2.3,0,1.75);}
   else if(name==='limp'){see(eye,5.3,2.5,.8);see(aim,4.35,0,.62);}
-  else{const k=ease(t/6);see(eye,1.775+10-1.2*k,8-1*k,6-.7*k);see(aim,2.375,0,.5);}
+  // It has stopped: low and near, on this side of the blossom tree that stands where chapter 1's own shot is taken from.
+  else{const k=ease(t/6);see(eye,7.8-.9*k,4.6-.5*k,2.4-.2*k);see(aim,1.9,0,1.05);}
  }
 
  // ---- a set goes up and comes down ----
