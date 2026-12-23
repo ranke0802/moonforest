@@ -114,8 +114,8 @@ test('Rika’s model does not come: the story goes on without the bout',async t=
 // A wolf stood in the rain behind the two of them, the red glint of its blow over the trees, and a chest shone beside them (seen in the game 2026-12-23).
 test('no beast, no chest and no sign of a fight stands in a told picture; all are back when it is over',async t=>{
  quiet(t);const restore=useFrameClock(),g=createChapter2({at:'E25/rain'});t.after(()=>{g.dispose();restore();});
- const chests=[],wolf={active:true,kind:'wolf',brain:{hp:40},actor:{position:{x:60,y:0,z:60},shown:true,setEnabled(on){this.shown=on;}}},own=()=>{},held={active:true,kind:'wolf',brain:{hp:40},storyHold:own,actor:{position:{x:61,y:0,z:60},shown:true,setEnabled(on){this.shown=on;}}};
- g.api.world.authoredPlacements={hideChests:on=>chests.push(on)};
+ const chests=[],wolf={active:true,kind:'wolf',brain:{hp:40},actor:{position:{x:60,y:0,z:60},shown:true,setEnabled(on){this.shown=on;}}},own=()=>{},held={active:true,kind:'bear',brain:{hp:40},storyHold:own,actor:{position:{x:61,y:0,z:60},shown:true,setEnabled(on){this.shown=on;}}};
+ g.api.world.scene.metadata={};g.api.world.authoredPlacements={hideChests:on=>chests.push(on)};
  const at=g.story.log.step().at,p=g.api.getPlayer().position;p.x=at.x;p.z=at.z;
  assert.ok(await g.until(()=>g.director.active&&g.story.dialogueOpen,600));g.battle.encounters.push(wolf,held);await g.frames(2);
  assert.equal(wolf.actor.shown,false);assert.equal(typeof wolf.storyHold,'function');assert.equal(chests.at(-1),true);assert.equal(g.api.world.scene.metadata.toldScene,true);
