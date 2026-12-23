@@ -112,3 +112,7 @@ test('the bars: foes first, then the villagers in the fight; nobody after it; ev
  const foes=horde(4),g=raid({foes});assert.equal(g.militia.bars(foes),foes);await g.run(20);const list=g.militia.bars(foes);assert.deepEqual(list.slice(0,4),foes);assert.ok(list.length>4&&list.slice(4).every(b=>b.kind==='villager'&&b.minorEnemy&&b.actor.position));
  g.militia.leave();assert.equal(g.militia.bars(foes),foes);assert.equal(g.arms.disposed,1);assert.equal(g.militia.line.length,0);assert.ok(foes.every(f=>!f.prey));assert.ok(g.cast.every(m=>!m.visual.driven&&!m.visual.layered));
 });
+test('the line goes out with the player and comes back; the one behind it stays at the gate',async()=>{
+ const g=raid({foes:horde(4).map(f=>{f.actor.position.z+=60;return f;}),playerDps:0});g.player.position.z=66;await g.run(26);const z=id=>g.militia.line.find(f=>f.id===id).z;assert.ok(z('guard-1')>62,'out '+z('guard-1'));assert.ok(z('halian')<54,'rear '+z('halian'));
+ g.player.position.z=50;await g.run(12);assert.ok(z('guard-1')<59.5,'back '+z('guard-1'));
+});

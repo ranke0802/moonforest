@@ -22,9 +22,9 @@ import {WOUND_KEY,createWounds} from './militia-wounds.js';
 import {dressProp} from '../prop-models.js';
 
 // run, stride, step: metres a second to the rack and the line, in the line, a step aside. leash: metres from his place he goes for a
-// foe; rear: the one behind the line. room: his width. armour: what of a blow he feels. wait: seconds between two blows of his.
+// foe; out: how far before the gate the whole line goes with the player; rear: the one behind the line. room: his width. armour: what of a blow he feels. wait: seconds between two blows of his.
 // ease: how much of a blow is left once they have done their share. first: what they may do before the player has done anything.
-export const MILITIA=Object.freeze({run:4.7,stride:1.7,step:2.5,leash:7,rear:2.6,room:.34,elbow:.86,armour:.62,wait:Object.freeze([.8,1.7]),ease:.02,first:140,take:.52,draw:.42,reel:.36,rest:16,share:.25,say:6.5,home:1.35});
+export const MILITIA=Object.freeze({run:4.7,stride:1.7,step:2.5,leash:7,out:7,rear:2.6,room:.34,elbow:.86,armour:.62,wait:Object.freeze([.8,1.7]),ease:.02,first:140,take:.52,draw:.42,reel:.36,rest:16,share:.25,say:6.5,home:1.35});
 // joint, how wide at most, and where along it (metres).
 const LINEN=Object.freeze([['Head',.2,[.15,.2]],['LeftForeArm',.1,[.09,.165],[.12,.19],[.15,.215]]]);
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -135,7 +135,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   if(step!==asked.step||quest!==asked.quest){asked.step=step;asked.quest=quest;const name=quest.id+'/'+step.id;asked.name=calls[name]?name:null;}return asked.name;
  }
  function begin(name){
-  key=name;call=calls[name];phase='fight';yours=ours=0;ringing=null;searched=false;restLeft=0;down=false;for(const foe of foes())foe.militiaHp=undefined;
+  front=0;  key=name;call=calls[name];phase='fight';yours=ours=0;ringing=null;searched=false;restLeft=0;down=false;for(const foe of foes())foe.militiaHp=undefined;
   enlist();if(line.length)say(line.find(f=>f.id===call.ring)??line[0],SHOUTS.bell,true);
  }
  function enlist(){
@@ -167,7 +167,9 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
 
  // ---- in the line ----
  function sync(f,speed){const d=f.drive;d.x=f.x;d.z=f.z;d.y=ground(f.x,f.z);d.yaw=f.yaw;d.speed=f.what.speed=speed;f.what.yaw=f.yaw;f.prey.position.set(f.x,d.y,f.z);f.prey.rotation.y=f.yaw;f.member.x=f.x;f.member.z=f.z;}
- const postOf=f=>{spot.x=GATE.x+f.spec.post[0];spot.z=GATE.z+f.spec.post[1];return spot;};
+ // The line goes out with the player, as far as `out` metres before the gate, and comes back with them.
+ let front=0;const advance=dt=>{const h=hero(),to=h?Math.max(0,Math.min(MILITIA.out,h.z-GATE.z-1.2)):0;front+=Math.max(-dt*1.6,Math.min(dt*2.4,to-front));};
+ const postOf=f=>{spot.x=GATE.x+f.spec.post[0];spot.z=GATE.z+f.spec.post[1]+(f.spec.rear?0:front);return spot;};
  function turn(f,yaw,dt,rate=8){const by=wrap(yaw-f.yaw);f.yaw=wrap(f.yaw+Math.max(-rate*dt,Math.min(rate*dt,by)));return Math.abs(by);}
  // Whoever stands about: nobody goes through anybody.
  let count=0;function near(f,p,r){if(!p||Math.abs(p.x-f.x)>3||Math.abs(p.z-f.z)>3)return;bodies[count*3]=p.x;bodies[count*3+1]=p.z;bodies[count*3+2]=r;count++;}
@@ -329,7 +331,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
    const battle=api.battle;if((battle?.playerHp??1)<=0){if(!down){down=true;dropPrey(foes());}return;}
    // The player has got up again: so has everybody else, and the raid begins anew.
    if(down){down=false;yours=ours=0;for(const f of line){f.hp=f.maxHp;f.bar.brain.hp=f.hp;f.what.pose=f.what.stroke=f.what.reach=null;f.foe=null;if(f.mode==='down'||f.mode==='reel'){f.mode='post';f.want='hand';f.what.arms=true;}}}
-   tally();for(let i=0;i<line.length;i++)stepOne(line[i],dt);
+   advance(dt);tally();for(let i=0;i<line.length;i++)stepOne(line[i],dt);
    if((dealAt-=dt)<=0&&phase==='fight'){dealAt=MILITIA.share;preys.length=0;for(let i=0;i<line.length;i++)preys.push(line[i].prey);const h=hero();if(h)shareFoes(foes(),preys,h,clock);}
   },
   // The bars over the field: the foes', and those of the villagers who are in it (main.js updateHealthBars).
