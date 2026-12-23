@@ -8,6 +8,8 @@ import {createParty} from '../src/v03/party/party.js';
 import {HUD_LAYOUT_KEY,setupHudLayout,parseHudLayout} from '../src/hud-layout.js';
 import landscape from '../src/v03/data/hud-landscape.json' with {type:'json'};
 
+// linkedom has no select setter (tests/hud-layout.test.js).
+const selects=document=>Object.defineProperty(Object.getPrototypeOf(document.createElement('select')),'value',{configurable:true,get(){return this.getAttribute('data-value');},set(value){this.setAttribute('data-value',value);}});
 test('Elena’s light goes from the screen while she rides and is back when she stands, time after time, and with him',async()=>{
  const {document:doc}=parseHTML('<html><head></head><body><div id="app"></div></body></html>'),line={add(){return this;},remove(){}};
  const actor={position:{x:0,y:0,z:0,set(x,y,z){Object.assign(this,{x,y,z});}},rotation:{y:0},metadata:{},isEnabled:()=>true,getChildMeshes:()=>[],computeWorldMatrix(){},absoluteScaling:{x:1}},controller={state:'idle',stamina:100,maxStamina:100,spendStamina:()=>true},riding={active:false};
@@ -24,7 +26,7 @@ test('Elena’s light goes from the screen while she rides and is back when she 
 });
 test('the way down stands where the skill stood that it takes the place of, and the shield’s button is back in its own place after',()=>{
  const {document,window}=parseHTML('<html><body><main id="app" data-hud-input="touch"><section class="top-actions"></section><button id="attack-button"></button><button id="guard-button"></button><button id="dodge-button"></button><button class="v03-party-heal"></button><button id="v03-ls-wrestle"></button><dialog id="motion-speed-dialog"><div class="settings-sections"></div></dialog></main></body></html>'),root=document.querySelector('#app');
- const create=document.createElement.bind(document);document.createElement=tag=>{const node=create(tag);if(tag==='select')Object.defineProperty(node,'value',{configurable:true,writable:true,value:''});return node;};
+ selects(document);
  const spots={'attack-button':[800,300],'guard-button':[700,250],'dodge-button':[700,350],'v03-ls-wrestle':[700,250]};for(const node of root.querySelectorAll('button')){const at=spots[node.id]??(node.className==='v03-party-heal'?[700,250]:null);if(at)node.getBoundingClientRect=()=>({x:at[0],y:at[1],left:at[0],top:at[1],width:60,height:60});}
  root.getBoundingClientRect=()=>({left:0,top:0,width:900,height:420,right:900,bottom:420});
  const queue=[];window.requestAnimationFrame=fn=>queue.push(fn);window.cancelAnimationFrame=()=>{};window.ResizeObserver=undefined;
@@ -41,4 +43,16 @@ test('the way down stands where the skill stood that it takes the place of, and 
 test('in the saddle her attack button is the horse’s charge again, not the light',()=>{
  const css=readFileSync(new URL('../src/v03/party/party-hud.js',import.meta.url),'utf8');
  for(const rule of css.match(/#app[^{}\n]*#attack-button[^{}\n]*\{/g))for(const part of rule.split(/,(?=#app)/))assert.match(part,/:not\(\[data-v03-riding=mounted\]\)/,part);
+});
+test('a button that is made late or was hidden comes up in its own place, not on the attack button',()=>{
+ const {document,window}=parseHTML('<html><body><main id="app" data-hud-input="touch"><section class="top-actions"></section><button id="attack-button"></button><button id="guard-button"></button><button id="dodge-button"></button><dialog id="motion-speed-dialog"><div class="settings-sections"></div></dialog></main></body></html>'),root=document.querySelector('#app');
+ selects(document);
+ const at=(node,x,y)=>{node.getBoundingClientRect=()=>node.hidden?{x:0,y:0,left:0,top:0,width:0,height:0}:{x,y,left:x,top:y,width:60,height:60};};
+ at(document.getElementById('attack-button'),645,219);at(document.getElementById('guard-button'),675,250);at(document.getElementById('dodge-button'),600,300);root.getBoundingClientRect=()=>({left:0,top:0,width:844,height:390,right:844,bottom:390});
+ const queue=[],watched=new Set();let seen=null;window.requestAnimationFrame=fn=>queue.push(fn);window.cancelAnimationFrame=()=>{};window.ResizeObserver=class{constructor(fn){seen=fn;}observe(node){watched.add(node);}disconnect(){}};
+ const ui=setupHudLayout({root,storage:null,orientationDefaults:{landscape},ridingPlace:()=>'heal'}),flush=()=>{while(queue.length)queue.shift()();};flush();
+ const heal=document.createElement('button');heal.className='v03-party-heal';heal.hidden=true;at(heal,675,250);root.append(heal);ui.rebind();flush();assert.ok(watched.has(heal),'its coming is seen');
+ heal.hidden=false;seen();flush();const place=heal.style.translate+heal.style.scale;assert.ok(place.length>4);
+ heal.hidden=true;ui.refresh();flush();assert.equal(heal.style.translate+heal.style.scale,place,'hidden, it keeps its place: nothing flashes when it comes back');
+ heal.hidden=false;ui.refresh();flush();assert.equal(heal.style.translate+heal.style.scale,place);ui.dispose();
 });

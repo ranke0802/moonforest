@@ -223,6 +223,9 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     // Turning the device swaps to that orientation's own layout.
     if(orientationDefaults&&!editing){const next=orientationOf(viewport);if(next!==orientation){orientation=next;committed=loadCommitted();}}
     // Restore all authored transforms before measuring. No per-frame work.
+    // What is hidden now keeps its place for when it comes back: a button without a box was put back to where the style sheet has it, and
+    // Elena's light came up on top of the attack button after a ride (user 2026-12-24).
+    const kept=new Map();for(const g of groups)if(g.node.hidden)kept.set(g,{translate:g.node.style.translate,scale:g.node.style.scale,origin:g.node.style.transformOrigin});
     restoreComponents();for(const g of groups)restore(g);
     boxes={};
     if(previewNode){previewNode.style.translate='';previewNode.style.scale='';}
@@ -231,7 +234,8 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     // Before measuring: larger words can make the group's box larger.
     if(readableText)for(const g of groups){textScale(g.node,clamp(placed(g).scale,g.min,g.max)*fit(g));if(displayNode(g)!==g.node)textScale(displayNode(g),clamp(items[g.id].scale,g.min,g.max)*fit(g));}
     for(const g of groups){const r=displayNode(g).getBoundingClientRect();boxes[g.id]={x:r.left-view.left,y:r.top-view.top,width:r.width,height:r.height};}
-    for(const g of groups){const value=resolveHudBox(g,placed(g),boxes[g.id],view,fit(g));for(const node of new Set([g.node,displayNode(g)])){if(value.x||value.y||value.scale!==1){const own=cssZoom(node);node.style.translate=`${value.x*view.width/own}px ${value.y*view.height/own}px`;node.style.scale=String(value.scale);node.style.transformOrigin='50% 50%';}node.toggleAttribute('data-hud-selected',editing&&g.id===selected);}}
+    for(const g of groups){const was=kept.get(g);if(was&&!boxes[g.id].width&&!boxes[g.id].height){g.node.style.translate=was.translate;g.node.style.scale=was.scale;g.node.style.transformOrigin=was.origin;continue;}
+      const value=resolveHudBox(g,placed(g),boxes[g.id],view,fit(g));for(const node of new Set([g.node,displayNode(g)])){if(value.x||value.y||value.scale!==1){const own=cssZoom(node);node.style.translate=`${value.x*view.width/own}px ${value.y*view.height/own}px`;node.style.scale=String(value.scale);node.style.transformOrigin='50% 50%';}node.toggleAttribute('data-hud-selected',editing&&g.id===selected);}}
     previewNode?.querySelectorAll('[data-hud-component-selected]').forEach(node=>node.removeAttribute('data-hud-component-selected'));
     for(const [key,value] of Object.entries(items)){const parts=componentParts(key);if(!parts)continue;const owner=groups.find(g=>g.id===parts.group);if(!owner)continue;applyComponent(componentNode(owner.node,parts),value);if(previewNode&&owner.id===selected){const node=componentNode(previewNode,parts);applyComponent(node,value);if(editing&&key===selectedComponent)node?.setAttribute('data-hud-component-selected','');}}
     if(editing)controls();
@@ -379,6 +383,8 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     // Restore the outgoing node before treating its successor as the authored layout.
     for(const g of groups)if(!next.some(row=>row.id===g.id&&row.node===g.node))restore(g);
     for(const g of next)if(!original.has(g.id)||groups.find(row=>row.id===g.id)?.node!==g.node)original.set(g.id,{translate:g.node.style.translate||'',scale:g.node.style.scale||'',origin:g.node.style.transformOrigin||''});
+    // And its coming and going is seen, like that of everything that was there from the start.
+    for(const g of next)if(!groups.some(row=>row.node===g.node))observer?.observe(g.node);
     groups=next;if(!groups.some(g=>g.id===selected))selected=groups[0]?.id;
     select.replaceChildren(...listOrder(groups).map(g=>{const option=doc.createElement('option');option.value=g.id;option.textContent=g.label;return option;}));select.value=selected;schedule();
   }

@@ -55,3 +55,14 @@ test('left while the two are still on their way: no fight begins behind the next
  const f=title({told:true});const load=f.party.prepare;f.party.prepare=async function(){await load.call(this);f.state.screen='resume';f.attract.stopAttract();};await f.attract.startAttract();
  assert.ok(!f.calls.some(call=>call.startsWith('wolves')));assert.equal(f.state.attract,false);assert.equal(f.actor.enabled,true);
 });
+test('the title’s two become the record’s two: the same bodies, but whoever the record plays',async()=>{
+ const {createParty}=await import('../src/v03/party/party.js'),{parseHTML}=await import('linkedom'),{document:doc,window}=parseHTML('<html><head></head><body><div id="app"></div></body></html>'),line={add(){return this;},remove(){}};
+ const actor={position:{x:0,y:0,z:0,set(x,y,z){Object.assign(this,{x,y,z});}},rotation:{y:0},metadata:{},isEnabled:()=>true,getChildMeshes:()=>[],computeWorldMatrix(){},absoluteScaling:{x:1}},made=[],kept={id:null};
+ const api={world:{scene:{isDisposed:false,onBeforeRenderObservable:line},terrain:{heightAt:()=>0},navigation:{segmentClear:()=>true,constrain(){},findFree:p=>p},v03:{}},battle:{encounters:[],combat:{hp:5},playerHp:5,playerMaxHp:5,playerAlive:true},getPlayer:()=>actor,getController:()=>({state:'idle',stamina:100,maxStamina:100}),playerModel:()=>null,forwardYaw:()=>0};
+ const party=createParty({api,doc,root:doc.getElementById('app'),played:{get:()=>kept.id,set:id=>{kept.id=id;}},strokes:async()=>null,sword:()=>null,fencer:async()=>null,magic:()=>({update(){},ring(){},pass(){},charge(){},drop(){},reset(){},dispose(){},inspect:()=>null}),bodies:({id})=>{const b={id,ready:false,place:{x:0,y:0,z:0},yaw:0,load:async()=>{b.ready=true;},show(){},play(){},stroke(){},at(){},follow(){},pose(){},attach(){},joint:()=>null,dispose(){b.gone=true;}};made.push(b);return b;}});
+ party.set({members:['joachim','elena'],active:'joachim',swap:false,title:true});await party.prepare();party.update(1/30,{playing:true,blocked:false,ready:true});
+ const tab=()=>{const event=Object.assign(new window.Event('keydown',{bubbles:true,cancelable:true}),{code:'Tab'});doc.dispatchEvent(event);return event.defaultPrevented;};
+ assert.equal(party.active,'joachim');assert.equal(tab(),false,'Tab belongs to the title’s menu');assert.equal(kept.id,null,'nothing is written into the record');
+ party.set({members:['elena','joachim']});assert.equal(party.active,'elena');assert.ok(made.every(body=>!body.gone));
+ party.set({members:['joachim','elena'],active:'joachim',swap:false,title:true});party.set({members:['joachim','elena']});assert.equal(party.active,'elena','the last one played');party.dispose();
+});

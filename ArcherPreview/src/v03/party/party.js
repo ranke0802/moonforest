@@ -556,13 +556,14 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  return {
   // roster: {members, active?, dark?, soon?} or null. Called whenever the story's place changes.
   set(roster){
-   deaf=roster?.title===true;const list=roster?.members??[];wanted=list.length?{members:list,soon:roster.soon??[]}:null;const had=ghost;mayswap=roster?.swap!==false;ghost=roster?.ghost??null;ghostAt=roster?.ghostAt??null;call=roster?.call??null;numb=0;performing=null;
+   // Out of the title's fight into a record: the bodies stay, who is played and how they are is the record's.
+   if(deaf&&roster&&roster.title!==true){active=null;health.clear();breath.clear();}deaf=roster?.title===true;const list=roster?.members??[];wanted=list.length?{members:list,soon:roster.soon??[]}:null;const had=ghost;mayswap=roster?.swap!==false;ghost=roster?.ghost??null;ghostAt=roster?.ghostAt??null;call=roster?.call??null;numb=0;performing=null;
    const place=roster?.place??null;if(place!==post){post=place;met=!place;}
    if(!wanted){if(blessed>0)endBless();if(on()||owner){members=[];active=null;release();hud?.set({members:[],active:null,shown:false,heals:false});applyMode();}return;}
    const same=list.length===members.length&&list.every((id,i)=>id===members[i]);const joined=same?null:list.find(id=>members.length&&!members.includes(id))??null;
    // Light or dark is another body: everybody is built anew, on the same places.
    const turned=dark!==!!roster.dark&&!!owner;dark=!!roster.dark;
-   if(same&&!turned){if(owner&&lacking())void grow();else if(ghost!==had&&owner&&built===turn)settle();return;}
+   if(same&&!turned&&active){if(owner&&lacking())void grow();else if(ghost!==had&&owner&&built===turn)settle();return;}
    members=[...list];if(joined)fresh=joined;
    if(!active||!members.includes(active)){const last=mayswap?played?.get():null,next=roster.active&&members.includes(roster.active)?roster.active:last&&members.includes(last)?last:members[0];if(active&&battle()?.combat){health.set(active,battle().combat.hp/(battle().playerMaxHp||1));}if(active&&next&&next!==active)changeBreath(active,next);active=next;}
    // Whoever is played is played again after a reload (played: boot.js keeps it with the record).
