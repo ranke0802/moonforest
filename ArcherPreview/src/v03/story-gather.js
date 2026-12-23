@@ -1,6 +1,6 @@
 // People who come together around the hero for a told scene (0.4, user 2026-12-22: the village meets Rika as she comes
 // home). A 'scene' step may carry `gather`: [{id, x, z, near, pace}]. While that step waits, those residents stand at
-// (x,z) instead of their own place, looking up the road; as the scene opens they come up to her (near: metres, pace:
+// (x,z) instead of their own place, looking up the road (`beside`: he comes with that one, abreast); as the scene opens they come up to her (near: metres, pace:
 // metres a second) and face her; when it closes they walk home by the roads and stroll there as before.
 //
 // Owns nothing: it moves members of the story's cast (story.js) and leans the camera in while the scene is told.
@@ -13,9 +13,13 @@
 // nobody stands in the way and no wall lies between (posts of the gate, the palisade).
 import {reducedMotion} from './accessibility.js';
 import {inSight,roadWay} from './party/party-ground.js';
+import {guideRoadWeight} from './guide-roads.js';
 // room: the width a walker keeps from walls (the guide light's own, so its grid is there already). seen: metres within which a
 // resident is not simply set down at his post. brisk: his pace on the way there. close: nobody begins to speak from farther off.
 const WAY=Object.freeze({room:.34,seen:30,brisk:2.6,close:6.5});
+// Two who come together (`beside`: the other's id; user 2026-12-23: their sleeves touched): this one keeps a lane `side` metres
+// beside the other's line and half a step back, there and home again. Both aimed at her, so they closed in on each other.
+const LANE=Object.freeze({side:1.05,back:.4,least:-.3,most:.55});
 const LEAN=Object.freeze({radius:9.6,beta:1.12,rate:1.6,back:2.4});
 const SHOT=Object.freeze({
  on:{beta:1.44,back:1.55,sides:[.34,-.34,.55,-.55,.18],y:.62,shift:.34},
@@ -28,7 +32,7 @@ const NEARER=[1,.8,1.25],CLEAR=.55,PASS=.40,PUSH=.055,PUSH_SECONDS=7;
 const beside=(x,z,ax,az,bx,bz)=>{const vx=bx-ax,vz=bz-az,k=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/(vx*vx+vz*vz||1)));return Math.hypot(ax+vx*k-x,az+vz*k-z);};
 export function createGather({api,cast,log}){
  const view={on:false,shots:null,line:-1,time:0,alpha:0,beta:0,radius:0,turn:null,saved:null},focus={x:0,y:0,z:0,snap:false},spots=[];
- const lean={on:false,radius:null,beta:null,left:0};let rows=null,step=null,waiting=null;
+ const lean={on:false,radius:null,beta:null,left:0};let rows=null,step=null,waiting=null,pair=null;
  const post=(npc,now=log.step())=>now?.gather?.find(row=>row.id===npc.id)??null;
  const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  function send(member,x,z,{yaw,speed,via=null}){
@@ -38,6 +42,31 @@ export function createGather({api,cast,log}){
  // By the roads and round the houses (party-ground.js); null: no way. Until 2026-12-23 the width was not given, the straight line
  // counted as free, and people went home through the houses (user).
  const way=(from,to)=>roadWay(api,from,to,WAY.room),seen=(x,z)=>inSight(api,x,z,WAY.seen);
+ // The lane beside a walk (`line`: its corners with both ends) as far as no wall is in it; sign: which side.
+ function laneOf(line,sign){
+  const nav=api.world?.navigation,out=[];
+  for(let i=0;i<line.length;i++){
+   const p=line[i],a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;
+   out.push({x:p.x-dz/l*sign*LANE.side,z:p.z+dx/l*sign*LANE.side});if(i&&nav?.segmentClear?.(out[i-1],out[i],WAY.room)===false){out.pop();break;}
+  }
+  return out;
+ }
+ const sideOf=(a,b,p)=>(b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x)<0?-1:1;
+ // Up to her: his own side, unless the road is on the other one. {from, to}, half a step back; null: no room for two abreast.
+ function laneUp(line,at){
+  const [a,b]=line,d=Math.hypot(b.x-a.x,b.z-a.z);if(d<.25)return null;
+  const own=sideOf(a,b,at),road=guideRoadWeight(api.world?.mapId),bx=(b.x-a.x)/d*LANE.back,bz=(b.z-a.z)/d*LANE.back;let best=null,least=Infinity;
+  for(const sign of [own,-own]){const lane=laneOf(line,sign);if(lane.length<2)continue;const cost=(road?road(lane[0].x,lane[0].z)+road(lane[1].x,lane[1].z):0)+(sign===own?0:.3);if(cost<least){least=cost;best=lane;}}
+  return best&&{from:{x:best[0].x-bx,z:best[0].z-bz},to:{x:best[1].x-bx,z:best[1].z-bz}};
+ }
+ // His pace follows the other's, bends included.
+ function abreast(){
+  const {one,lead,speed}=pair;if(!one.visual.walking){pair=null;return;}
+  if(!lead.visual.walking){one.visual.pace?.(speed);return;}
+  const a=lead.visual.position,b=one.visual.position;if(!a||!b){pair=null;return;}
+  const yaw=lead.visual.yaw,ahead=(b.x-a.x)*Math.sin(yaw)+(b.z-a.z)*Math.cos(yaw)+LANE.back;
+  one.visual.pace?.(speed*(1-Math.max(LANE.least,Math.min(LANE.most,ahead))));
+ }
  // The step that waits for them has begun, in the middle of a visit or as she comes in (user 2026-12-23: she was greeted at the
  // gate by two who stood in front of their house): they are at their posts. In her sight they walk there.
  function toPosts(now){
@@ -63,19 +92,26 @@ export function createGather({api,cast,log}){
   // Where a resident stands while the step waits: his post (no strolling), or his own place.
   place(npc){const row=post(npc);return row?{...npc,x:row.x,z:row.z,yaw:row.yaw??0,roam:false}:npc;},
   begin(now){
-   if(!now?.gather)return;const hero=api.getPlayer?.()?.position;if(!hero)return;step=now;rows=[];spots.length=0;
+   if(!now?.gather)return;const hero=api.getPlayer?.()?.position;if(!hero)return;step=now;rows=[];spots.length=0;pair=null;const lines=new Map();
    for(const row of now.gather){
     const member=cast.find(one=>one.npc.id===row.id);if(!member)continue;
     member.visual.roam?.(null);
-    let from=member.visual.position??member,dx=from.x-hero.x,dz=from.z-hero.z,d=Math.hypot(dx,dz)||1;const near=Math.min(d,row.near??1.6);
+    let from=member.visual.position??member,dx=from.x-hero.x,dz=from.z-hero.z,d=Math.hypot(dx,dz)||1;const near=Math.min(d,row.near??1.6),set=d>WAY.close;
     // Still on his way: he is there for his first word, not a street away.
-    if(d>WAY.close){
+    if(set){
      const nav=api.world?.navigation,k=WAY.close/d,spot={x:hero.x+dx*k,z:hero.z+dz*k};let to=spot;
      if(nav?.segmentClear?.({x:hero.x,z:hero.z},spot,WAY.room)===false){const line=way(hero,from)??[];let left=WAY.close,at=hero;to={x:hero.x+dx/d*near,z:hero.z+dz/d*near};for(const p of line){const l=Math.hypot(p.x-at.x,p.z-at.z);if(l>=left){to={x:at.x+(p.x-at.x)*left/l,z:at.z+(p.z-at.z)*left/l};break;}left-=l;at=p;to={x:p.x,z:p.z};}}
      member.visual.place(to.x,ground(to.x,to.z),to.z,Math.atan2(hero.x-to.x,hero.z-to.z));member.x=to.x;member.z=to.z;from=to;dx=to.x-hero.x;dz=to.z-hero.z;d=Math.hypot(dx,dz)||1;
     }
-    const x=hero.x+dx/d*near,z=hero.z+dz/d*near;rows.push(member);spots.push({id:row.id,x,z,height:member.visual.height??1.65});
-    if(d-near>.25)send(member,x,z,{yaw:Math.atan2(hero.x-x,hero.z-z),speed:row.pace??1.6});
+    let x=hero.x+dx/d*near,z=hero.z+dz/d*near,speed=row.pace??1.6;const lead=lines.get(row.beside),lane=lead?laneUp(lead.line,from):null;
+    if(lane){
+     x=lane.to.x;z=lane.to.z;speed=lead.speed;
+     // Set down anyway, or the first shot is a cut: he is in his lane from the start.
+     if(set||now.shots){const s=lane.from;member.visual.place(s.x,ground(s.x,s.z),s.z,Math.atan2(hero.x-s.x,hero.z-s.z));member.x=s.x;member.z=s.z;}
+     pair={one:member,lead:lead.member,speed};
+    }
+    lines.set(row.id,{member,speed,line:[{x:from.x,z:from.z},{x,z}]});rows.push(member);spots.push({id:row.id,x,z,height:member.visual.height??1.65});
+    if(lane||d-near>.25)send(member,x,z,{yaw:Math.atan2(hero.x-x,hero.z-z),speed});
    }
    const camera=api.world?.camera;
    if(camera&&now.shots&&spots.length&&Number.isFinite(camera.radius)){
@@ -109,21 +145,26 @@ export function createGather({api,cast,log}){
    api.viewPartner?.(face?null:{x:who.x,y:ground(who.x,who.z),z:who.z},who.height);frame(camera);
   },
   end(){
-   endView();if(!rows)return;const was=step;
+   endView();if(!rows)return;const was=step,lines=new Map();pair=null;
    for(const member of rows){
     if(!cast.includes(member))continue;const {npc}=member,from=member.visual.position??member,home={x:npc.x,z:npc.z},far=Math.hypot(home.x-from.x,home.z-from.z);
-    const row=was.gather.find(one=>one.id===npc.id),speed=Math.min(1.9,Math.max(1.2,row?.pace??1.4));
-    const via=way(from,home);
+    const row=was.gather.find(one=>one.id===npc.id);let speed=Math.min(1.9,Math.max(1.2,row?.pace??1.4));
+    let via=way(from,home);const lead=lines.get(row?.beside);
+    // Home as they came: abreast, on the side he is on, until the other turns in at his door or a wall comes between.
+    if(via&&lead&&far>=.4){
+     const line=lead.line,lane=laneOf(line,sideOf(line[0],line[1],from)).slice(1,line.length-1),rest=lane.length?way(lane.at(-1),home):null;
+     if(rest){via=[...lane,...rest];speed=lead.speed;pair={one:member,lead:lead.member,speed};}
+    }
     // No way there on foot: he is at home when she looks again, not walking through a wall.
     if(!via&&far>=.4){member.visual.place(home.x,ground(home.x,home.z),home.z,npc.yaw??0);member.x=home.x;member.z=home.z;continue;}
     let distance=0,at=from;for(const p of [...(via??[]),home]){distance+=Math.hypot(p.x-at.x,p.z-at.z);at=p;}
-    if(far<.4)continue;
+    if(far<.4)continue;lines.set(npc.id,{member,speed,line:[{x:from.x,z:from.z},...via,home]});
     send(member,home.x,home.z,{yaw:npc.yaw??0,speed,via});member.walkingIn={spot:home,left:distance/speed+8,ready:true,home:true};
    }
    rows=null;step=null;if(lean.on){lean.on=false;lean.left=1.2;}
   },
   update(dt){
-   const now=log.step();if(now!==waiting&&cast.length){waiting=now;if(now?.gather&&!rows)toPosts(now);}
+   if(pair&&dt>0)abreast();const now=log.step();if(now!==waiting&&cast.length){waiting=now;if(now?.gather&&!rows)toPosts(now);}
    if(view.shots&&dt>0){
     const player=api.getPlayer?.();if(view.turn!==null&&player?.rotation){const by=Math.atan2(Math.sin(view.turn-player.rotation.y),Math.cos(view.turn-player.rotation.y));player.rotation.y+=by*(1-Math.exp(-6*dt));if(Math.abs(by)<.01)view.turn=null;}
     if(view.on&&api.world?.camera){view.time+=dt;frame(api.world.camera);}
@@ -132,7 +173,7 @@ export function createGather({api,cast,log}){
    if(lean.on){const k=1-Math.exp(-LEAN.rate*dt);camera.radius+=(Math.min(lean.radius,LEAN.radius)-camera.radius)*k;camera.beta+=(Math.max(lean.beta,LEAN.beta)-camera.beta)*k;}
    else if(lean.left>0){lean.left-=dt;const k=1-Math.exp(-LEAN.back*dt);camera.radius+=(lean.radius-camera.radius)*k;camera.beta+=(lean.beta-camera.beta)*k;if(lean.left<=0){lean.radius=lean.beta=null;}}
   },
-  clear(){endView();spots.length=0;const camera=api.world?.camera;if(camera&&lean.radius!==null){camera.radius=lean.radius;camera.beta=lean.beta;}lean.on=false;lean.radius=lean.beta=null;lean.left=0;rows=null;step=null;waiting=null;},
+  clear(){endView();spots.length=0;const camera=api.world?.camera;if(camera&&lean.radius!==null){camera.radius=lean.radius;camera.beta=lean.beta;}lean.on=false;lean.radius=lean.beta=null;lean.left=0;rows=null;step=null;waiting=null;pair=null;},
   get active(){return !!rows;},
   // The point main.js follows exactly while a shot is up; null: the play's own view.
   get cameraFocus(){return view.on?focus:null;},get shotUp(){return view.on;},
