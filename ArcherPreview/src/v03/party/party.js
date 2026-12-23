@@ -160,7 +160,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
  // ---- the sword of the one who is not played: in his hand in a fight, else at his hip ----
  // Told scenes show the copy whoever is played: the original waits with the warrior out of the picture.
- function copied(){return allyId==='joachim'||!!stageAct?.holds?.('joachim')||climbing()&&mount.front.id==='joachim';}
+ function copied(){return posing||allyId==='joachim'||!!stageAct?.holds?.('joachim')||climbing()&&mount.front.id==='joachim';}
  function attachSword(){
   wear();
   const body=bodies.get('joachim'),show=copied();if(!body?.ready){return;}
@@ -389,8 +389,20 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // The copy shares the belt's shape, which is cut anew for each seat: while the copy is shown, the original hangs as it is hers.
  let worn=null,wornAt=null;function wear(){const scabbard=world()?.warriorScabbard,at=on()&&active==='joachim'&&!copied()?pillion?SWORD_SADDLE:SWORD_SEAT:null;if(!scabbard?.wear||(worn===scabbard?wornAt:null)===at)return;scabbard.wear(at?wornSeat(at):null);worn=scabbard;wornAt=at;}
 
+ // ---- the character window ----
+ // Whoever is played, whole and standing. Their body follows the warrior into the saddle, so while they rode only the legs were in the
+ // picture (user 2026-12-23); she stands in hers as well (character-menu-camera.js). In the saddle the sword on his hip is hers and
+ // sits in her pose: for the picture he has the copy, until the game's next frame.
+ let posing=false;
+ function figure(){
+  const body=on()?bodies.get(active):null,actor=hero();if(!actor||!body?.ready||!body.root)return null;
+  const riding=mount.on||!!world().riding?.active;if(riding&&!posing&&active==='joachim'){posing=true;attachSword();sword?.saddle(0);}
+  return {meshes:body.root.getChildMeshes(false),height:body.height,stand:riding?render=>{const at=actor.position;return body.stood(at.x,at.y,at.z,heading(),render);}:null};
+ }
+
  // Right before the frame is drawn, after every layer of the warrior's own pose.
  function pose(dt){
+   if(posing){posing=false;attachSword();}
    if(!on()||disposed)return;
    if(settling>0&&((settling-=dt)<=0||!/^(idle|walk|run)$/.test(controller()?.state??'idle')))settling=0;
    const own=climbing();if(own!==lent){lent=own;attachSword();sword?.saddle(pillion||own&&mount.duo&&mount.front.t>.6);collectIn=0;}
@@ -540,7 +552,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   get active(){return on()?active:null;},get members(){return members;},get on(){return on();},get ready(){return ready();},get casting(){return casterNow();},get striking(){return striking;},get dark(){return dark;},
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
   get ally(){return ally&&allyId?{id:allyId,x:ally.self.x,z:ally.self.z,yaw:ally.self.yaw}:null;},
-  body:id=>bodies.get(id)??null,
+  body:id=>bodies.get(id)??null,figure,
   // The round shadows of the lowest quality (actor-contact-shadows.js): everyone who stands there beside the played one,
   // whose own is where the player is. On one horse the horse has it.
   forEachShadow(fn){

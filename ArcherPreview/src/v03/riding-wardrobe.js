@@ -4,29 +4,33 @@ import {WAGON_HORSE} from './wagon-horse.js';
 import {createRidingSaddle,placeRidingSaddle} from './riding-saddle.js';
 
 const COLOR_KEY='v03:stable:coat';
+// The coat a called horse comes in until the player picks one (user 2026-12-23): white for Rika, a red chestnut for the
+// two of chapter 2. A picked one is kept, and each chapter keeps its own (save-slots.js).
+export const FIRST_COAT=Object.freeze({warrior:'#ffffff',party:'#db3e00'});
 // 2026-11-27: the held run (×1.35 the riding pace) and the charge (attack input)
 // are separate; the charge is at least 1.45× the full run (riding-horse.js travelSpeed).
 export const RIDING_STATS=Object.freeze({speedMultiplier:1.7,runMultiplier:1.35,gallopSpeed:15,gallopOverRun:1.45,gallopSeconds:2.4});
 
 export function createRidingWardrobe({world,storage,owned,fieldHorse,canBorrow=()=>true,makeHorse}){
-  let coat='original',session=null;
+  let picked=null,session=null;
+  const coat=()=>picked??(storage?.chapter>1?FIRST_COAT.party:FIRST_COAT.warrior);
   function reload(){
     closePreview();
-    try{coat=validHorseCoat(storage.getItem(COLOR_KEY))??'original';}catch{coat='original';}
+    try{picked=validHorseCoat(storage.getItem(COLOR_KEY));}catch{picked=null;}
   }
   function closePreview(only=session){
     if(!only||session!==only)return;
     session=null;
-    if(only.borrowed)only.horse.setCoat?.(coat);
+    if(only.borrowed)only.horse.setCoat?.(coat());
     else only.horse.dispose();
   }
   function setCoat(value){
     const next=validHorseCoat(value);
     if(!owned()||!next)return false;
     try{storage.setItem(COLOR_KEY,next);}catch{return false;}
-    coat=next;
-    const field=fieldHorse();field?.setCoat?.(coat);
-    if(session?.horse&&session.horse!==field)session.horse.setCoat?.(coat);
+    picked=next;
+    const field=fieldHorse();field?.setCoat?.(next);
+    if(session?.horse&&session.horse!==field)session.horse.setCoat?.(next);
     return true;
   }
   function preview(){
@@ -45,7 +49,7 @@ export function createRidingWardrobe({world,storage,owned,fieldHorse,canBorrow=(
         const saddle=createRidingSaddle(root);
         placeRidingSaddle(horse,saddle,new Vector3(),new Matrix());
       }
-      horse.setCoat(coat);
+      horse.setCoat(coat());
       const meshes=root.getChildMeshes(false,m=>m.name!=='v03-riding-reins'&&m.name!=='v03-riding-gallop-trail'&&m.isEnabled());
       return {actor:root,meshes,height:WAGON_HORSE.height,width:borrowed&&horse.clip==='Horse_Gallop'?3.55:2.55,
         setCoat(value){const next=validHorseCoat(value);if(next&&session===entry)horse.setCoat(next);},
@@ -53,5 +57,5 @@ export function createRidingWardrobe({world,storage,owned,fieldHorse,canBorrow=(
     }).catch(()=>{closePreview(entry);return null;});
     return entry.ready;
   }
-  return {get owned(){return owned();},get coat(){return coat;},stats:RIDING_STATS,reload,setCoat,preview,closePreview};
+  return {get owned(){return owned();},get coat(){return coat();},stats:RIDING_STATS,reload,setCoat,preview,closePreview};
 }

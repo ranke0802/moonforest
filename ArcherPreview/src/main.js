@@ -3110,9 +3110,8 @@ try {
           if(!canOpen()||!launch.isConnected||startingMap!==world.mapId||actor!==startingActor||startingGeneration!==world.toolGeneration)return;
           characterMenu??=createCharacterMenu({root,mount:()=>world.riding?.wardrobe,onPause:()=>{input.reset();cancelAttackInput();reconcilePlayback();},
             // Chapter 2: whoever is played stands where the warrior would (party.js); the portrait is of that body.
-            subject:()=>{const party=world.v03?.party,body=party?.on?party.body?.(party.active):null;
-              if(actor&&body?.ready&&body.root)return {camera:world.camera,scene,actor,meshes:body.root.getChildMeshes(false),royalCape:null,height:body.height,
-                standingIdle:null,ridingEquipment:world.riding?.riderEquipment,canvasRect:canvas.getBoundingClientRect()};
+            subject:()=>{const party=world.v03?.party,figure=party?.on?party.figure?.():null;
+              if(actor&&figure)return {camera:world.camera,scene,actor,royalCape:null,standingIdle:null,ridingEquipment:null,canvasRect:canvas.getBoundingClientRect(),...figure};
               return actor&&({camera:world.camera,scene,actor,
               meshes:world.royalCape?.portraitMeshes?[...(container?.meshes??[]),...world.royalCape.portraitMeshes]:container?.meshes,
               royalCape:world.royalCape??null,height:playerDimensions(actor).height,
