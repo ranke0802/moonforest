@@ -253,7 +253,7 @@ test('mount ownership, cancelled loads, disposal and timeouts follow the selecte
   root.querySelector('.mf-mount-notice button').click();menu.close();assert.equal(closed.length,4);
   loads[3]({dispose(){released++;}});await Promise.resolve();assert.equal(released,3);assert.ok(!root.hasAttribute('data-character-portrait'));
   for(const iso of ['ko','en','ja','zh-Hans','vi']){
-   const terms=mountMenuLabels(iso);assert.equal(Object.values(terms).filter(Boolean).length,28);
+   const terms=mountMenuLabels(iso);assert.equal(Object.values(terms).filter(Boolean).length,29);
    assert.ok(terms.locked&&terms.tab&&terms.change&&terms.saveError&&terms.white);
   }
  }finally{menu.dispose();setPack('ko',ko);}
@@ -273,8 +273,9 @@ test('the live horse portrait orbits, fits a narrow frame and previews or commit
   image.getInternalTexture().isReady=true;assign(image);return Promise.resolve(image);
  });
  let failSave=false,horse=null,sample=null;const writes=[],paints=[];
- const wardrobe=createRidingWardrobe({world:{scene},owned:()=>true,storage:{getItem:()=>null,setItem(_key,value){if(failSave)throw Error('quota');writes.push(value);}},
+ const wardrobe=createRidingWardrobe({world:{scene},owned:()=>true,storage:{getItem:()=>'original',setItem(_key,value){if(failSave)throw Error('quota');writes.push(value);}},
   fieldHorse:()=>null,makeHorse(args){horse=createWagonHorse(args);const paint=horse.setCoat.bind(horse);horse.setCoat=v=>{paints.push(v);paint(v);};return horse;}});
+ wardrobe.reload();
  const {root,menu,flush,window}=mountMenuHarness({wardrobe,subject:()=>({scene,camera,actor:body,meshes:[body],height:1.6,canvasRect})});
  const labels=mountMenuLabels('en'),named=(host,label)=>[...host.querySelectorAll('button')].find(b=>b.textContent===label);
  setPack('en',en);
