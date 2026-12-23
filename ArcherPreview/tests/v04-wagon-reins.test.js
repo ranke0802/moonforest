@@ -10,7 +10,7 @@ import {createPartyBody} from '../src/v03/party/party-body.js';
 import {WAGON_SEAT} from '../src/v03/wagon-model.js';
 import {createReinsGrip,createReinsman,createWagonReins} from '../src/v03/wagon-reins.js';
 import {createWagonHorse} from '../src/v03/wagon-horse.js';
-import {bareCast} from './helpers/cast-rig.js';
+import {bareCast,decoders} from './helpers/cast-rig.js';
 
 const AHEAD=3.55,FRONT=9,BACK=11,POINTS=25;
 async function stage(t){
@@ -65,6 +65,14 @@ test('off his hands they fall over the shafts; with the horse down they lie on t
  s.at('Horse_Idle',.2);frames(3);loose();
  s.at('Horse_Down',.4);frames(3);for(let side=0;side<2;side++)for(let i=FRONT+4;i<POINTS;i++){const p=s.point(side*POINTS+i);assert.ok(p.y>0&&p.y<.05,'on the ground: '+p.y);}
  s.at('Horse_Idle',.6);frames(3);loose();
+});
+
+test('clear of the wagon itself: its front, the bench and the footboard while he drives, the shafts when they lie over them',async t=>{
+ await decoders();const s=await stage(t),{scene,driver,reins}=s,wagon=await bareCast.load(scene,new URL('../src/v03/models/covered-wagon-v3.glb',import.meta.url)),turned=new TransformNode('wagon',scene),faces=[];turned.rotation.y=Math.PI/2;for(const node of wagon.rootNodes)node.parent=turned;
+ for(const mesh of wagon.meshes){if(!mesh.getTotalVertices())continue;const m=mesh.computeWorldMatrix(true),p=mesh.getVerticesData('position'),I=mesh.getIndices(),at=i=>Vector3.TransformCoordinates(new Vector3(p[i*3],p[i*3+1],p[i*3+2]),m);for(let i=0;i<I.length;i+=3){const face=[at(I[i]),at(I[i+1]),at(I[i+2])];if(Math.max(...face.map(v=>v.z))>1.1)faces.push(face);}}
+ const q=new Vector3(),nearest=()=>{let least=9;for(let i=0;i<POINTS*2;i++){const P=s.point(i),points=i%POINTS<POINTS-1?[P,P.add(s.point(i+1)).scaleInPlace(.5)]:[P];for(const one of points)for(const [a,b,c] of faces){if(Math.min(a.y,b.y,c.y)>one.y+least||Math.max(a.y,b.y,c.y)<one.y-least||Math.min(a.z,b.z,c.z)>one.z+least||Math.max(a.z,b.z,c.z)<one.z-least)continue;least=Math.min(least,Vector3.ProjectOnTriangleToRef(one,a,b,c,q));}}return least;};
+ const grip=createReinsGrip(driver.root,driver.record.encounter.asset.transformNodes);grip.apply(1);reins.hold(grip);for(const [clip,k] of [['Horse_Walk',.25],['Horse_Nervous',.5],['Horse_Rear',.6]]){s.at(clip,k);reins.update();const d=nearest();assert.ok(d>.25&&d<1,clip+': '+d.toFixed(3));}
+ reins.hold(null);s.at('Horse_Idle',.2);for(let i=0;i<30;i++){reins.update();if(i%5===0||i===29){const d=nearest();assert.ok(d>.015,'let go, frame '+i+': '+d.toFixed(3));}}
 });
 
 test('one mesh, one paint, and nothing left when it goes',async t=>{

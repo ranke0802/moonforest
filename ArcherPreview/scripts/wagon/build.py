@@ -86,15 +86,15 @@ def tailgate(k):
         for p in (p0, p1): k.bolt(p + np.array([0, 0, .012 if p is p0 else .008]), [0, 0, -1], .018, .014)
 
 def seat(k):
-    a = k.a; B = a['beams']; k.name = 'bench'
-    k.board([-.80, BENCH - .0175, 1.246], [.80, BENCH - .0175, 1.246], .212, .035, [0, 0, 1], a['planks'][2], .008, (0, .5, 1), True, rough=.0012, dark=(.95, .95))
-    k.board([-.80, BENCH - .0175, 1.475], [.80, BENCH - .0175, 1.475], .236, .035, [0, 0, 1], a['planks'][4], .008, (0, .5, 1), True, rough=.0012, dark=(.95, .95))
-    k.board([-.755, 1.287, 1.556], [.755, 1.287, 1.556], .074, .030, [0, 1, 0], B[2], .007, both=False)
+    a = k.a; B = a['beams']; k.name = 'bench'   # no wider than her skirt hangs over: its corner came through at .80
+    k.board([-.70, BENCH - .0175, 1.246], [.70, BENCH - .0175, 1.246], .212, .035, [0, 0, 1], a['planks'][2], .008, (0, .5, 1), True, rough=.0012, dark=(.95, .95))
+    k.board([-.70, BENCH - .0175, 1.475], [.70, BENCH - .0175, 1.475], .236, .035, [0, 0, 1], a['planks'][4], .008, (0, .5, 1), True, rough=.0012, dark=(.95, .95))
+    k.board([-.66, 1.287, 1.556], [.66, 1.287, 1.556], .074, .030, [0, 1, 0], B[2], .007, both=False)
     for s in (1, -1):
-        k.board([s * .715, .92, 1.225], [s * .715, 1.325, 1.225], .19, .036, [0, 0, 1], a['planks'][1], 0, both=False, name='bench', dark=(.75, .85))
-        k.board([s * .715, .92, 1.41], [s * .715, 1.325, 1.45], .17, .036, [0, 0, 1], a['planks'][3], 0, both=False, name='bench', dark=(.75, .85))
-        for z in (1.225, 1.42): k.nail([s * .715, BENCH, z], [0, 1, 0], .010, .005)
-        for z in (1.17, 1.55): k.nail([s * .60, BENCH, z], [0, 1, 0], .008, .004)
+        k.board([s * .62, .92, 1.225], [s * .62, 1.325, 1.225], .19, .036, [0, 0, 1], a['planks'][1], 0, both=False, name='bench', dark=(.75, .85))
+        k.board([s * .62, .92, 1.41], [s * .62, 1.325, 1.45], .17, .036, [0, 0, 1], a['planks'][3], 0, both=False, name='bench', dark=(.75, .85))
+        for z in (1.225, 1.42): k.nail([s * .62, BENCH, z], [0, 1, 0], .010, .005)
+        for z in (1.17, 1.55): k.nail([s * .50, BENCH, z], [0, 1, 0], .008, .004)
     # The footboard on its two bearers, with a low kerb for the heels to brace against.
     k.name = 'footboard'
     for i, (z, w) in enumerate(((1.268, .272), (1.543, .268), (1.812, .260))): k.board([-.80, FOOT - .0175, z], [.80, FOOT - .0175, z], w - .006, .035, [0, 0, 1], a['planks'][(i * 2 + 5) % 6], .008, (0, .5, 1), False, rough=.0015, dark=(.93, .93), face=1)

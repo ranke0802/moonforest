@@ -43,7 +43,9 @@ test('in a told picture every tree stands: none is seen through, none ends with 
  scene.fogEnd=plainsRenderRange(world).fogEnd;const ghost=scene.getMeshByName('v04-cherry-ghost');scene.render();cherries.update(1);
  assert.equal(ghost.isEnabled(false),true);assert.equal(cherries.drawn('fog'),false);
  picture=true;cherries.update(1);assert.equal(ghost.isEnabled(false),false);assert.deepEqual(cherries.inspect().near+cherries.inspect().far,2);assert.equal(cherries.drawn('fog'),true);
- picture=false;cherries.update(1);assert.equal(ghost.isEnabled(false),true);cherries.dispose();engine.dispose();
+ // The opening's last move goes to the play's view through a crown (filmed: it filled the picture).
+ picture='leaving';cherries.update(1);assert.equal(ghost.isEnabled(false),true);assert.equal(cherries.drawn('fog'),true);
+ picture=false;cherries.update(1);assert.equal(ghost.isEnabled(false),true);assert.equal(cherries.drawn('fog'),false);cherries.dispose();engine.dispose();
 });
 test('at a cut the trees of the new picture are there in its first frame',async()=>{
  const {engine,scene,camera,cherries}=await road({told:()=>true});for(let i=0;i<4;i++)scene.render();assert.deepEqual(PLACES.map(p=>cherries.drawn(p.id)),[true,true,true,false]);

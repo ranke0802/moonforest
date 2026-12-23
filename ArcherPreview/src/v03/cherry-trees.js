@@ -8,6 +8,7 @@
 // sees, an outline of 600 triangles (cherry-shade.js) in place of the 1,830 the other oaks cast with. ?cherryshade=0 leaves them out.
 // In a told picture (told()) the trees simply stand: none is seen through, none ends with the fog. What the user saw go and come back in the
 // first scene of chapter 2 (2026-12-23, filmed): at every cut two or three trees some 45 to 60 m off were missing from the first frame.
+// 'leaving': the same, but a crown the camera passes through on its way to the play's own view is seen through (the end of the opening).
 // season: 'bloom' in spring (and in chapter 1), 'green' after it.
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
@@ -95,8 +96,8 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
  function fogEnd(){const own=scene.fogEnd;if(!world.mapId||world.villageOverview||!(own>0))return Infinity;const end=plainsRenderRange(world).fogEnd;return end>own?end:own;}
  function show(mesh,n){if(!mesh)return;mesh.thinInstanceCount=n;if(n)mesh.thinInstanceBufferUpdated('matrix');mesh.setEnabled(n>0);}
  function sort(force=false){
-  const camera=scene.activeCamera,eye=camera?.globalPosition;if(!eye||!near)return;const at=camera.target??eye,m=scene.getTransformMatrix?.()?.m??null;const picture=told()===true,end=picture?Infinity:fogEnd(),casts=!!shade&&world.lighting?.shadowsActive!==false;let a=0,b=0,c=0,changed=force,moved=force;if(m){aheadX=m[3];aheadZ=m[11];}
-  for(const row of rows){const d=Math.hypot(row.x-eye.x,row.z-eye.z),how=d>end+5*row.scale||d>CHERRY_VIEW.shade&&behindEye(m,row)?3:!picture&&d<26&&hides(row,eye,at)?2:(row.how===1?d<CHERRY_VIEW.back:d<CHERRY_VIEW.near)?1:0;const share=casts&&how!==3&&shadesMap(world.lighting,row)?shadeShare(Math.hypot(row.x-at.x,row.z-at.z),row.scale,world.villageVisibility?.touch===true):0;if(share!==row.share){row.share=share;moved=true;}if(how!==row.how){row.how=how;changed=true;}}
+  const camera=scene.activeCamera,eye=camera?.globalPosition;if(!eye||!near)return;const at=camera.target??eye,m=scene.getTransformMatrix?.()?.m??null;const view=told(),picture=view===true||view==='leaving',end=picture?Infinity:fogEnd(),casts=!!shade&&world.lighting?.shadowsActive!==false;let a=0,b=0,c=0,changed=force,moved=force;if(m){aheadX=m[3];aheadZ=m[11];}
+  for(const row of rows){const d=Math.hypot(row.x-eye.x,row.z-eye.z),how=d>end+5*row.scale||d>CHERRY_VIEW.shade&&behindEye(m,row)?3:view!==true&&d<26&&hides(row,eye,at)?2:(row.how===1?d<CHERRY_VIEW.back:d<CHERRY_VIEW.near)?1:0;const share=casts&&how!==3&&shadesMap(world.lighting,row)?shadeShare(Math.hypot(row.x-at.x,row.z-at.z),row.scale,world.villageVisibility?.touch===true):0;if(share!==row.share){row.share=share;moved=true;}if(how!==row.how){row.how=how;changed=true;}}
   if(moved&&shade){let e=0;for(const row of rows)if(row.share>0){buffers.shade.set(row.matrix,16*e);shares[e++]=row.share;}show(shade,e);if(e)shade.thinInstanceBufferUpdated(shadowFadeAttribute);world.lighting?.invalidateStaticShadows?.();}
   if(!changed)return;for(const row of rows){if(row.how===2)buffers.ghost.set(row.matrix,16*c++);else if(row.how===1)buffers.near.set(row.matrix,16*a++);else if(row.how===0)buffers.far.set(row.matrix,16*b++);}
   if(c&&!ghost.thinInstanceCount)ghostAlpha=.9;

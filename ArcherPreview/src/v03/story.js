@@ -1086,7 +1086,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   member.visual.place(x,api.world.terrain?.heightAt?.(x,z)??0,z,member.npc.yaw??0);member.x=x;member.z=z;
  }
  // A scene has the camera (the opening, a gathering's shot, a told picture of chapter 2): the blossom trees just stand there.
- const inPicture=()=>scene.active||gather.shotUp||told?.stage?.active===true;
+ const inPicture=()=>scene.active?(scene.time>=SCENE.settle?'leaving':true):gather.shotUp||told?.stage?.active===true;
  function buildCast(id,openingSignal){
   // The prologue may have imported both GLBs already, or still be importing
   // them on a skip. Transfer ownership for this map visit in either case.
