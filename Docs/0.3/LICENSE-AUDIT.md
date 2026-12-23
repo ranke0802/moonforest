@@ -38,3 +38,6 @@
 ## 3. 감사 이력 기록란
 
 - `2026-12-07`: 1차 전수 스캔 완료 (`package.json`, `public/*CREDITS*/*NOTICE*/*LICENSES*`, `source-inputs.json` 3,760항목 확인). 사용자 측 유료 플랜·Freesound 개별 라이선스 최종 확인 대기.
+
+### 확인 기록
+- 2026-12-23: ElevenLabs 계정은 **유료 플랜**이다(사용자 확인). 0.4의 효과음 16개(`src/v03/audio/sfx`, `sfx-extra.js` `v04_*`와 `v03_alarm_bell`)는 2026-12-22에 이 계정으로 만들었고 2026-12-23에 사용자가 승인했다.
