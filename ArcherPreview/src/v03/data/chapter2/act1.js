@@ -117,7 +117,7 @@ export const ACT1=Object.freeze({
   ["엘레나",1,"그럼 왜 오셨어요?","Then why are you here?","じゃあ、どうして来たんですか？","那您来做什么？","Vậy anh đến làm gì?"],
   {cam:"j"},
   ["요아힘",0,"안 다쳤다는 걸 보여 드리려고요.","To show you that I’m not.","怪我してないのを、見せに来ました。","来给您看看，我没受伤。","Để cho cô thấy là tôi không bị thương."],
-  {cam:"palms",j:{pose:"palms"},e:{pose:"check",look:"arm",at:[-.16,.02,87]}},
+  {cam:"palms",j:{pose:"palms"},e:{pose:"check",look:"arm",at:[-.28,.02,87]}},
   ["",0,"손을 내밀고 선 얼굴이 너무 진지해서, 나는 열 손가락을 하나하나 다 살폈다.","He held out his hands with such a serious face that I checked all ten fingers, one by one.","手を差し出す顔があまりに真剣だったので、私は十本の指を一本ずつ、全部確かめた。","他伸着手，神情太认真，我便把十根手指一根一根都看了一遍。","Anh chìa tay ra với vẻ mặt nghiêm túc quá, nên tôi xem kỹ từng ngón một, đủ cả mười."],
   {cam:"e",j:{pose:"stand"},e:{pose:"stand",look:"j",at:[-.44,0,85]}},
   ["엘레나",1,"정말이네요. 합격이에요.","So you are. You pass.","本当ですね。合格です。","真的呢。合格。","Đúng thật. Anh đạt rồi."],

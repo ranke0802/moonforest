@@ -102,7 +102,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const look=one.look;if(!look||look==='down')return null;
   if(look==='out'&&way&&set.ride.edge)return far.set(set.at.x+Math.sin(set.yaw)*1.4,set.y+1.8,set.at.z+Math.cos(set.yaw)*1.4);
   if(look==='out'){const yaw=set.out??set.yaw;return far.set(one.head.x+Math.sin(yaw)*9,one.head.y-.35,one.head.z+Math.cos(yaw)*9);}
-  if(look==='arm'){const other=people.get(one.role==='e'?'j':'e');if(!other)return null;const own=one.rig&&POSES[one.pose]?.reach,to=own&&own!=='rope'?reachOf(one,own):null;if(to)return far.copyFrom(to.left).addInPlace(to.right).scaleInPlace(.5);return handsOf(other,far);}
+  if(look==='arm'){const other=people.get(one.role==='e'?'j':'e');if(!other)return null;const own=one.rig&&POSES[one.pose]?.reach,to=own&&own!=='rope'&&own!=='nape'?reachOf(one,own):null;if(to)return far.copyFrom(to.left).addInPlace(to.right).scaleInPlace(.5);return handsOf(other,far);}
   return people.get(look)?.head??null;
  }
  const bed={x:0,y:0,z:0,yaw:0};
@@ -131,8 +131,11 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const other=people.get(one.role==='e'?'j':'e'),spine=other?.rig?.find('mixamorig:Spine2');if(!spine||!POSES[other.pose]?.lay)return null;
   spine.computeWorldMatrix(true);const p=spine.absolutePosition,rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw),s=one.rig.left;grip.left.set(p.x+rx*.07*s,p.y+.185,p.z+rz*.07*s);grip.right.set(p.x-rx*.05*s,p.y+.205,p.z-rz*.05*s);return grip;
  }
+ // A hand to his own neck, where the dart went in.
+ const nape={left:null,right:new Vector3()};
+ function napeOf(one){const s=Math.sin(one.yaw),c=Math.cos(one.yaw),l=one.rig.left;nape.right.set(one.head.x-c*l*.115+s*.03,one.head.y-.20,one.head.z+s*l*.115+c*.03);return nape;}
  // Where a pose's hands go: the two of hers (what they are at is also what she looks at: look 'arm').
- const reachOf=(one,kind)=>kind==='rope'?ropeOf():kind==='chest'?chestOf(one):kind==='palm'?palmOf(one):armOf(one,kind==='ribbon');
+ const reachOf=(one,kind)=>kind==='rope'?ropeOf():kind==='chest'?chestOf(one):kind==='palm'?palmOf(one):kind==='nape'?napeOf(one):armOf(one,kind==='ribbon');
  function handsOf(one,out){
   const left=one.rig?.find('mixamorig:LeftHand'),right=one.rig?.find('mixamorig:RightHand');if(!left||!right)return out.set(one.x,one.y+1,one.z);
   // The hand that is held out: the one farther from the hips.

@@ -65,7 +65,7 @@ export const POSES=Object.freeze({
  ring:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[.05,1,.12],[.5,.9,-.06])),reach:'rope'}),
  hold:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(arms([-.8,.56,.14],[.02,1,-.56]))}),
  // The dart: a hand to the neck, the back giving way.
- hit:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.2,.04],[1,.3,.06],[1,.32,.06],[.9,.5,.16]),limb('Right','arm',[-.02,.62,-.78],[.52,-.62,.60]),limb('Left','arm',[-1,.24,.3],[-.6,.9,.1]))}),
+ hit:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.2,.04],[1,.3,.06],[1,.32,.06],[.9,.5,.16]),limb('Right','arm',[-.02,.62,-.78],[.52,-.62,.60]),limb('Left','arm',[-1,.24,.3],[-.6,.9,.1])),reach:'nape'}),
  // On his back where he fell, and on the stone bed (the whole body laid down: `lay`; story-poses.js LIE_CHAINS' frame).
  lying:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,chains:L([[m('Spine'),m('Spine1'),[1,.02,.02]],[m('Spine1'),m('Spine2'),[1,.03,.03]],[m('Spine2'),m('Neck'),[1,.05,.04]],[m('Neck'),m('Head'),[1,.1,.16]]],
   limb('Left','arm',[-.93,-.26,.34],[-.9,0,.18]),limb('Right','arm',[-.9,-.26,-.5],[-.2,.42,1]),limb('Left','leg',[-1,-.03,.24],[-1,-.05,.05]),limb('Right','leg',[-1,.2,-.2],[-1,-.22,.02]),[foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])])}),

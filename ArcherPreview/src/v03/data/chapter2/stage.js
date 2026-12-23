@@ -19,7 +19,7 @@ export const STAGE_SETS=Object.freeze({
  gateNight:Object.freeze({at:{x:-1.2,z:54.2},yaw:deg(0),out:deg(0),side:1,people:{e:[.55,0,-70],j:[-.55,.1,70]},look:{e:'j',j:'e'}}),
  // The sickroom's front.
  ward:Object.freeze({at:{x:-3.4,z:-1.4},yaw:deg(180),side:1,people:{e:[0,0,160]},look:{e:'out'},out:deg(0),stay:['herbalist']}),
- ward2:Object.freeze({at:{x:-3.2,z:-1.2},yaw:deg(180),side:1,people:{e:[-.5,0,85],j:[.5,.05,-85]},look:{e:'j',j:'e'},cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03},palms:{eye:[.16,-1.35,1.30],aim:[.15,.05,1.17],drift:.03}}}),
+ ward2:Object.freeze({at:{x:-3.2,z:-1.2},yaw:deg(180),side:1,people:{e:[-.5,0,85],j:[.5,.05,-85]},look:{e:'j',j:'e'},cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03},palms:{eye:[.74,-.74,1.64],aim:[-.10,.03,1.28],drift:.03}}}),
  // Under the old oak on the lookout hill, its trunk at their backs, the plains and the village road below.
  tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-10],j:[-.36,0,10]},look:{e:'j',j:'e'}}),
  // Up in the east watchtower: its boards are 4.68 m up, a rail on every side.
@@ -30,8 +30,8 @@ export const STAGE_SETS=Object.freeze({
    // Seated: past her to him, his face, hers.
    eside:{eye:[1.05,.62,.98],aim:[-.02,-.02,.70],drift:.02},jsit:{eye:[.10,1.0,.98],aim:[-.42,.04,.76],drift:.02},esit:{eye:[.02,.98,.94],aim:[.32,-.06,.70],drift:.02},
    // She rings; he sleeps on.
-   bell:{eye:[.58,-1.68,1.50],aim:[.0,.0,1.04],drift:.02}}}),
- council:Object.freeze({at:{x:.4,z:49.4},yaw:deg(180),side:1,people:{j:[.85,-.55,-14],e:[-.75,-.65,14],c:[.1,1.25,180],h:[2.45,.35,-118]},look:{e:'c',j:'c',c:'j',h:'j'},cams:{wide:{eye:[-1.1,-4.3,2.35],aim:[.35,.2,.95],drift:.02}}}),
+   bell:{eye:[-.88,-.62,1.46],aim:[.14,-.02,1.20],drift:.02}}}),
+ council:Object.freeze({at:{x:.4,z:49.4},yaw:deg(180),side:1,people:{j:[.85,-.55,-14],e:[-.85,-.10,24],c:[.1,1.25,180],h:[2.45,.35,-118]},look:{e:'c',j:'c',c:'j',h:'j'},cams:{j:{eye:[.60,.80,1.62],aim:[.88,-.55,1.50]},wide:{eye:[-1.1,-4.3,2.35],aim:[.35,.2,.95],drift:.02}}}),
  backs:Object.freeze({at:{x:-.4,z:51.6},yaw:deg(0),out:deg(0),side:1,people:{j:[.35,.9,0],h:[-.75,-.6,15]},look:{j:'h',h:'out'}}),
  // The shaman's camp in the rain: Halian over the jars, the two of them behind him.
  camp:Object.freeze({at:{x:3.0,z:3.7},yaw:deg(35),out:deg(35),side:-1,people:{h:[.1,1.15,15],j:[-.62,-.35,12],e:[.45,-.55,-6]},look:{e:'h',j:'h',h:'down'},reach:1.1}),
@@ -39,7 +39,7 @@ export const STAGE_SETS=Object.freeze({
  road:Object.freeze({at:{x:0,z:57.6},yaw:deg(0),out:deg(0),side:1,people:{e:[.36,0,0],j:[-.36,0,0]},look:{e:'out',j:'out'},cams:{e:{eye:[-.30,1.42,1.52],aim:[.34,0,1.40],drift:.02},j:{eye:[.34,1.46,1.62],aim:[-.34,0,1.56],drift:.02},palms:{eye:[.05,1.05,.96],aim:[.02,-1,.70],drift:.03}}}),
  dart:Object.freeze({at:{x:0,z:57.2},yaw:deg(0),out:deg(0),side:1,people:{j:[0,1.4,0],h:[.9,-3.6,-10]},look:{j:'h',h:'j'}}),
  // Where he fell.
- fallen:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,people:{j:[0,.5,90],e:[0,-.45,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02},high:{eye:[0,-.7,3.4],aim:[0,.2,.1],drift:.03}}}),
+ fallen:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,people:{j:[0,.5,90],e:[-.10,-.20,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[-.35,2.05,.92],aim:[-.06,.05,.46],drift:.03},high:{eye:[0,-.7,3.4],aim:[0,.2,.1],drift:.03}}}),
  // He lies where he fell (fallen), between the reader and the two of them.
  rage:Object.freeze({at:{x:1.4,z:56.6},yaw:deg(180),side:1,people:{e:[-1.0,-.4,70],h:[1.0,.2,-80],j:[.8,-3.1,-90]},pose:{j:'lying'},look:{e:'h',h:'e'},clear:11,cams:{e:{eye:[.26,-.80,1.47],aim:[-1.0,-.4,1.30]},wide:{eye:[-1.1,-6.0,1.15],aim:[.05,-.6,.62],drift:.02}}}),
  woods:Object.freeze({at:{x:2.2,z:5.4},yaw:deg(30),side:1,people:{e:[0,0,0]},pose:{e:'lyingWake'},low:.5}),
@@ -48,5 +48,5 @@ export const STAGE_SETS=Object.freeze({
  // She falls reaching for the altar, where he lies (the slab of cave-15-resurrection-altar is 2.12 m above the floor).
  altarFall:Object.freeze({at:{x:29,z:-34.2},needs:'cave-15-resurrection-altar',yaw:deg(180),side:-1,people:{e:[0,0,0],j:[0,5.35,90,2.12]},pose:{j:'lying'},cams:{low:{eye:[-.55,-2.3,1.0],aim:[.1,1.6,.85],drift:.03}}}),
  // The stone bed in the inner room: she has climbed up beside him.
- room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[0,-.5,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
+ room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.10,-.25,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
 });
