@@ -29,7 +29,7 @@ export const TASSET=Object.freeze({
 // ridden horse standing, walking and galloping: from the saddle (its cantle first) and from the bare back behind it.
 export const BACK=Object.freeze({
  saddle:Object.freeze([[0,.31],[.10,.22],[.15,.17],[.21,.19],[.30,.28],[.40,.26],[.50,.265],[.60,.295],[.70,.33],[.80,.36],[.90,.46],[1,.62],[1.15,.95]]),
- behind:Object.freeze([[0,.23],[.10,.23],[.20,.25],[.30,.285],[.40,.32],[.50,.39],[.60,.51],[.70,.66],[.85,.95]]),
+ behind:Object.freeze([[0,.23],[.10,.23],[.20,.25],[.30,.285],[.40,.315],[.50,.36],[.60,.46],[.70,.61],[.85,.92]]),
  flank:Object.freeze([[0,0],[.12,.01],[.18,.025],[.24,.065],[.30,.15],[.34,.34],[.40,.75]]),air:.018,
 });
 const N=8,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
