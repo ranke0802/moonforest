@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs';
 import {dirname, join, relative, resolve} from 'node:path';
-import {CI_TEST_TIERS, REPO_ROOT, listTierTests} from '../scripts/ci-test-manifest.mjs';
+import {CI_TEST_TIERS, REPO_ROOT, listTierTests, shardOf} from '../scripts/ci-test-manifest.mjs';
 
 test('CI test manifest entries all exist on disk, contain no duplicates, and cover both tiers', () => {
  const all = listTierTests('all');
@@ -28,6 +28,20 @@ test('GitHub Actions workflow invokes ci-test-manifest.mjs for both core and pla
  assert.match(yml, /node ArcherPreview\/scripts\/ci-test-manifest\.mjs --tier=playable --expose-gc --concurrency=2/);
  // Preserves existing staging contract verified by edition-deployment.test.js
  assert.ok(yml.includes('node ArcherPreview/scripts/stage-edition-pages.mjs _site'));
+});
+
+test('the jobs that run side by side run every test file of both tiers once, and nothing is published without all of them', () => {
+ const yml = readFileSync(resolve(REPO_ROOT, '.github/workflows/pages.yml'), 'utf8');
+ assert.match(yml, /deploy:\n    needs: \[build, test\]/);
+ const rows = [...yml.matchAll(/\{tier: (\w+), shard: (\d+\/\d+)\}/g)].map(([, tier, shard]) => ({tier, shard}));
+ for (const tier of Object.keys(CI_TEST_TIERS)) {
+  const run = rows.filter(row => row.tier === tier).flatMap(row => shardOf(listTierTests(tier), row.shard));
+  assert.deepEqual([...run].sort(), [...listTierTests(tier)].sort(), tier);
+ }
+ assert.throws(() => shardOf(listTierTests('core'), '3/2'));
+ // The five languages of the long walk: each in exactly one of its three files.
+ const spoken = ['a', 'b'].flatMap(part => [...readFileSync(resolve(REPO_ROOT, `ArcherPreview/tests/v03-playthrough-words-${part}.test.js`), 'utf8').matchAll(/'(\w\w)'/g)].map(([, lang]) => lang));
+ assert.deepEqual(['ko', ...spoken], ['ko', 'en', 'ja', 'vi', 'zh']);
 });
 
 test('entire ArcherPreview/src/ ESM module graph has zero static circular import cycles', () => {

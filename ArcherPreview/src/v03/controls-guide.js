@@ -12,7 +12,7 @@ export function guideRows({hint,tip}){
   [t('guide.combo'),hint('attack')],from(hint('cut')),own('thrust'),from(tip('lines')),own('answer'),from(tip('heavy-hunt')),from(tip('grapple')),
   from(tip('stamina')),from(tip('potion')),from(tip('talk')),own('menus'),
   own('swap'),own('light'),
-  shield(t('guide.guard'),hint('guard')),shield(t('guide.justGuard'),both('guide.justGuardText')),shield(hint('push')?.text,hint('push')),shield(hint('heavy')?.text,hint('heavy')),
+  shield(t('guide.guard'),hint('guard')),shield(t('guide.justGuard'),both('guide.justGuardText')),shield(t('guide.airGuard'),{keys:t('guide.airGuardKeys'),touch:t('guide.airGuardTouch')}),shield(hint('push')?.text,hint('push')),shield(hint('heavy')?.text,hint('heavy')),
  ].filter(([name,row])=>name&&row?.keys&&row.touch);
 }
 export function mountControlsGuide(doc,content){

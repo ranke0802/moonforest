@@ -288,7 +288,7 @@ test('the smith offers talk, shop and tempering, the herbalist talk, shop and br
 
 const tick=async(n=4)=>{for(let i=0;i<n;i++)await new Promise(resolve=>setTimeout(resolve,0));};
 const armed=()=>new Promise(resolve=>setTimeout(resolve,CHOICE_ARM_MS+30));
-function village(npc,{met=true,errands=false}={}){
+function village(npc,{met=true,errands=false,camera=null,away=0}={}){
  const {document}=parseHTML('<html><body><main id="app"></main></body></html>');
  const values=new Map(),journey={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
  // On the way to the forest (no one in the village waits to be talked to); met: everyone was greeted once already.
@@ -296,7 +296,7 @@ function village(npc,{met=true,errands=false}={}){
  journey.setItem('v03-story-v1',JSON.stringify({v:2,id:'M07',quest:index,step:0,count:0,done:errands?QUESTS.slice(0,index).map(q=>q.id):[]}));
  if(met)journey.setItem('v03-greeted-v1',JSON.stringify(NPCS.map(row=>row.id)));
  const player={position:{x:0,z:0}},visits=[],suspended=[];let leaveShop=null;
- const world={scene:{isDisposed:false},mapId:'village',terrain:{heightAt:()=>0},navigation:{free:()=>true,path:()=>null}};
+ const world={scene:{isDisposed:false},mapId:'village',terrain:{heightAt:()=>0},navigation:{free:()=>true,path:()=>null},...camera&&{camera}};
  const api={world,battle:{encounters:[],combatCount:0},input:{setSuspended:on=>suspended.push(on)},getPlayer:()=>player,getController:()=>null,
   creditGold:(_source,n)=>n,addPotions:n=>n,toast(){},
   openTownShop:(id,view)=>{visits.push([id,view]);return new Promise(resolve=>{leaveShop=resolve;});}};
@@ -306,10 +306,10 @@ function village(npc,{met=true,errands=false}={}){
  story.start();
  const frame=()=>story.update(1/60,{ready:true,mapId:'village',character:'warrior-v3'});
  frame();
- const stand=story.castVisual(npc);Object.assign(player.position,{x:stand.position.x,z:stand.position.z});frame();
+ const stand=story.castVisual(npc);Object.assign(player.position,{x:stand.position.x,z:stand.position.z+away});frame();
  const menu=()=>document.querySelector('.v03-dialogue-choices');
  const townEvent=event=>onTown?.(event);
- return {document,story,townEvent,visits,suspended,menu,entries:()=>[...menu().querySelectorAll('.v03-dialogue-choice')],closeShop:next=>leaveShop?.(next)};
+ return {document,story,townEvent,frame,world,visits,suspended,menu,entries:()=>[...menu().querySelectorAll('.v03-dialogue-choice')],closeShop:next=>leaveShop?.(next)};
 }
 
 // 2026-11-29 (checklist U22/U23): closing the shop or the forge ends the visit, and back from a
@@ -325,7 +325,7 @@ test('the smith: shop and tempering end the visit when closed; after a talk the 
   const hello=DIALOGUES['smith-menu'][0].text,said=()=>v.document.querySelector('.v03-sr-only').textContent;
   assert.equal(said(),hello,'the greeting is said above the buttons');assert.equal(v.document.querySelector('.v03-dialogue-text').hidden,false);
   assert.equal(v.document.querySelector('.v03-dialogue-who').textContent,'대장장이 · 가릭');
-  assert.match(v.document.querySelector('.v03-dialogue-portrait').getAttribute('src')??'',/portraits\/driver\.webp$/,'the smith is pictured');
+  assert.equal(v.document.querySelector('.v03-dialogue-portrait').hidden,true,'no painting: he stands there himself (talk-shots.js)');
   assert.deepEqual(v.suspended,[true],'play input waits while the menu is up');assert.deepEqual(v.visits,[],'no shop opens by itself');
   // Shop: closing it ends the visit (no second "end the talk").
   await armed();v.entries()[1].click();await tick();
@@ -459,4 +459,20 @@ test('dialogue open instrumentation measures play and choose latency and reports
  const stats=dialogue.inspectOpen();
  assert.equal(stats.opens,2);assert.equal(stats.over16ms,2);assert.ok(stats.maxMs>=18);
  dialogue.dispose();
+});
+
+// Every way out of a talk gives the camera back (2026-12-24, talk-shots.js): the menu's end, a shop, the title, cancel.
+test('the camera stands with whoever is talked to and comes back exactly: menu, shop, a plain talk, the title in the middle',async()=>{
+ setPack('ko',ko);const view=()=>({radius:11.5,alpha:.7,beta:1.03,lowerRadiusLimit:4,upperRadiusLimit:22,upperBetaLimit:1.4,minZ:.2});
+ const same=(camera,why)=>{for(const [key,value] of Object.entries(view()))assert.equal(camera[key],value,why+' '+key);};
+ for(const [why,npc,out] of [
+  ['the menu is left','smith',async v=>{await armed();v.entries().at(-1).click();await tick();}],
+  ['a shop opens','smith',async v=>{await armed();v.entries()[1].click();await tick();assert.equal(v.visits.length,1);}],
+  ['a talk is read to its end','elder',async v=>{for(let i=0;i<30&&v.story.dialogueOpen;i++){v.document.querySelector('.v03-dialogue-next').click();await tick(1);}await tick();}],
+  ['back to the title','elder',async v=>{v.story.stop();await tick();}],
+ ]){
+  const camera=view(),v=village(npc,{camera,away:1.6});v.document.querySelector('.v03-prompt').click();await tick(1);
+  assert.equal(v.story.dialogueOpen,true,why);assert.ok(v.story.cameraFocus,why+': the camera is there');assert.ok(camera.radius<3,why+' '+camera.radius);assert.equal(v.document.querySelector('.v03-dialogue-portrait').hidden,true);
+  v.frame();assert.ok(v.story.cameraFocus);await out(v);assert.equal(v.story.cameraFocus,null,why);same(camera,why);v.closeShop();await tick();v.story.dispose();
+ }
 });

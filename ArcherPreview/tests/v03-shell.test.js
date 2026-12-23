@@ -473,7 +473,7 @@ test('first run: logo → title → attract battle → new game without reload �
  assert.equal(h.shell.pilotMovement!==null,true);
  // The showcase cannot end: player topped up, foe floored, camera orbits.
  const alpha=h.camera.alpha;for(let i=0;i<120;i++)h.shell.update(.016);
- assert.equal(h.battle.combat.hp,500);assert.equal(h.battle.encounters[0].brain.hp,900*TITLE_FOE.hpFloor);assert.ok(h.camera.alpha>alpha);assert.ok(h.camera.radius<17);
+ assert.equal(h.battle.combat.hp,500);assert.equal(h.battle.encounters[0].brain.hp,900*TITLE_FOE.hpFloor);assert.notEqual(h.camera.alpha,alpha);assert.ok(h.camera.radius<17);
  assert.equal(h.save.meta().used,false,'title writes nothing');
  await newGame(h);await settle(40);
  assert.equal(h.shell.screen,'play');assert.equal(h.shell.blocksProgress,false);assert.equal(h.shell.blocksGame,false);assert.equal(h.shell.pilotMovement,null);
@@ -615,7 +615,7 @@ test('a map trip builds the next place\'s cast behind the loading picture',async
  r.state.ready=false;r.state.mapId='village';r.state.character='warrior-v3';r.shell.update(.016);
  assert.equal(r.made.length,before,'nothing is built from the frame update during the trip');
  assert.equal(await r.shell.arrival(50),true,'the cast settles behind the cover');
- const folk=r.made.slice(before);assert.deepEqual(folk.map(v=>v.id),NPCS.filter(npc=>npc.map==='village').map(npc=>npc.id));assert.ok(folk.every(v=>v.placed&&!v.disposed));
+ const folk=r.made.slice(before);assert.deepEqual(folk.map(v=>v.id),NPCS.filter(npc=>npc.map==='village'&&!npc.near).map(npc=>npc.id));assert.ok(folk.every(v=>v.placed&&!v.disposed));
  r.state.ready=true;r.shell.update(.016);r.shell.update(.016);
  assert.equal(r.made.length,before+folk.length,'the first frame in play does not build it again');assert.ok(folk.every(v=>!v.disposed));
  assert.equal(r.document.querySelector('.v03-place-name').textContent,'몬트하임 마을','the place name still comes with the first frame');
@@ -859,7 +859,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  assert.ok(h.shell.inspect().story.tips.includes('guide'),'the guide light appears after the fight, and its card with it');
  const potionKey=[];h.window.addEventListener('keydown',()=>potionKey.push('game'));
  key('KeyE');await settle();assert.deepEqual(potionKey,[],'E near an NPC talks and never reaches the potion key');assert.equal(h.shell.blocksGame,false,'the world keeps moving while talking');assert.equal(h.log.at(-1),'suspend:true','input is held instead');
- const portrait=hud('.v03-dialogue-portrait');assert.equal(portrait.hidden,false);assert.match(portrait.src,/portraits\/coachman\.webp$/);assert.equal(hud('.v03-dialogue-who').textContent,'마부 · 군타');assert.ok(h.log.filter(x=>x==='suspend:true').length>=2);
+ const portrait=hud('.v03-dialogue-portrait');assert.equal(portrait.hidden,true,'the camera is on him (talk-shots.js): no painting beside the words');assert.equal(hud('.v03-dialogue-who').textContent,'마부 · 군타');assert.ok(h.log.filter(x=>x==='suspend:true').length>=2);
  // E advances every line and closes the last one without reopening the talk.
  // Three lines; then the driver goes to the wagon and the warrior pushes it
  // up with him (E three times at the roof side); his thanks follow.
@@ -892,15 +892,16 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  // The homecoming line plays on arrival; the road step ends when it closes (2026-11-27).
  h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,false,'one line on arriving home');assert.equal(hud('.v03-quest-title').textContent,'늑대와 마차');
  key('KeyE');await settle();h.shell.update(.016);
- assert.equal(hud('.v03-quest-title').textContent,'달빛 여관');assert.ok(h.log.includes('startWorld'),'the world wakes after the opening quest');assert.equal(h.made[0].disposed,true);assert.deepEqual(h.made.slice(1).map(v=>v.id),NPCS.filter(npc=>npc.map==='village').map(npc=>npc.id));
- assert.deepEqual(h.marks.at(-1),[{x:-2.6,z:55,glyph:'?'}],'Jeffrey at the gate carries the ? first (2026-11-30)');
+ assert.equal(hud('.v03-quest-title').textContent,'달빛 여관');assert.ok(h.log.includes('startWorld'),'the world wakes after the opening quest');assert.equal(h.made[0].disposed,true);assert.deepEqual(h.made.slice(1).map(v=>v.id),NPCS.filter(npc=>npc.map==='village'&&!npc.near).map(npc=>npc.id));
+ const youth=NPCS.find(npc=>npc.id==='youth'&&npc.map==='village'); // inside the new gate (2026-12-24)
+ assert.deepEqual(h.marks.at(-1),[{x:youth.x,z:youth.z,glyph:'?'}],'Jeffrey at the gate carries the ? first (2026-11-30)');
  assert.equal(h.save.meta().title,'달빛 여관');
  // The quest's end is a guide card (not the banner in the middle): title, the quest, what comes next.
  h.shell.update(.016);assert.equal(hud('.v03-tip-title').textContent,'퀘스트 완료');assert.equal(hud('.v03-tip-lead').textContent,'늑대와 마차');assert.equal(hud('.v03-tip-text').textContent,'다음 · 달빛 여관');assert.doesNotMatch(hud('.v03-banner').textContent,/완료/);
  // Arriving in the village shows its name in the middle of the screen.
  assert.equal(hud('.v03-place-name').textContent,'몬트하임 마을');assert.equal(hud('.v03-place').hidden,false);assert.ok(hud('.v03-place').classList.contains('is-shown'));
  // A light hello at the gate first: his reunion, then the pointer to the inn (2026-11-30).
- h.player.position={x:-2.6,z:55};h.shell.update(.016);assert.match(hud('.v03-prompt').getAttribute('aria-label'),/제프리/);
+ h.player.position={x:youth.x,z:youth.z};h.shell.update(.016);assert.match(hud('.v03-prompt').getAttribute('aria-label'),/제프리/);
  key('KeyE');await settle();
  for(let i=0;i<DIALOGUES['youth-greet'].length+DIALOGUES['jeffrey-gate'].length;i++){key('KeyE');await settle(2);}await settle();
  h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,true);assert.equal(hud('.v03-quest-objective').textContent,'밀로나와 대화');
@@ -1101,7 +1102,7 @@ test('title keeps world population, extra sounds, score prefetch and camera orbi
  assert.ok(h.log.some(row=>row.startsWith('prefetch:')),'opening score prefetches after reveal');
  assert.equal(soundsAdded,1,'extra 0.3 sounds load once revealed');
  const alphaAfter=h.camera.alpha;for(let i=0;i<30;i++)h.shell.update(.016);
- assert.ok(h.camera.alpha>alphaAfter,'camera orbits once revealed');
+ assert.notEqual(h.camera.alpha,alphaAfter,'camera orbits once revealed (either way: it keeps the beast from before her, boot-attract.js)');
 });
 
 test('completed tutorial never replays on reload; mid-tutorial reload restarts at post-ambush move step with feeding wolf',async t=>{
@@ -1178,10 +1179,11 @@ test('village palisade gate: trying to walk past Jeffrey during M01/jeffrey auto
  assert.equal(h.shell.story.log.step().id,'jeffrey');
  assert.equal(h.document.querySelector('.v03-dialogue').hidden,true,'does not fire at the far north entrance road');
 
- // Walk past Jeffrey down the middle/right of the palisade watchtowers without pressing E
- h.player.position={x:1.2,z:55.0};
- h.shell.update(.016);await settle(2);
- assert.equal(h.document.querySelector('.v03-dialogue').hidden,false,'Jeffrey automatically calls out when passing between the palisades');
+ // In through the new north gate (doors at z 55.2) on its far side, without pressing E: he stands inside of it since 2026-12-24
+ // (x -2.4, z 51.5) and calls out as he is passed, before the first house is reached.
+ const jeffrey=NPCS.find(npc=>npc.id==='youth'&&npc.map==='village');let called=NaN;
+ for(let z=58;z>46&&Number.isNaN(called);z-=.25){h.player.position={x:1.2,z};h.shell.update(.016);await settle(2);if(!h.document.querySelector('.v03-dialogue').hidden)called=z;}
+ assert.ok(called<55.2&&called>jeffrey.z-.5,'Jeffrey calls out by himself to who walks past him: '+called);
 
  const key=code=>h.document.dispatchEvent(Object.assign(new h.window.Event('keydown',{bubbles:true,cancelable:true}),{code}));
  for(let i=0;i<DIALOGUES['youth-greet'].length+DIALOGUES['jeffrey-gate'].length;i++){key('KeyE');await settle(2);}await settle();

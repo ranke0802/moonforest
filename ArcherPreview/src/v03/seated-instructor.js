@@ -94,7 +94,7 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   if(!disposed)console.warn('[MoonForest 0.4] seated instructor could not load',error);
  });
  return {
-  id:'foster-father',height:1.46,settled,
+  id:'foster-father',height:1.46,/* he turns his head, not his chair (talk-shots.js) */seated:true,settled,
   place(x,y,z,yaw=0){root.position.set(x,y,z);root.rotation.y=yaw;head?.parent.computeWorldMatrix(true);},
   get position(){where.x=root.position.x;where.z=root.position.z;return where;},
   talk(on,playerPosition){talking=Boolean(on);target=talking?playerPosition:onlooker;if(talking)visible=true;play();},

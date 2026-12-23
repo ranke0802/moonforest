@@ -26,6 +26,7 @@ import {villageOutskirtsSkirtHeight} from './village-outskirts-skirt.js';
 import {createGreatPlainsTerrain,createGreatPlainsV03Terrain} from './great-plains-terrain.js';
 import {configurePlainsDecor} from './great-plains-decor.js';
 import {settlementPlacements,forestSettlementObstacles} from './v03/settlement-scenery.js';
+import {gateDoorObstacles} from './v03/village-works.js';
 import {CAVE_BREACH_OBSTACLE,createCaveBreachOccluder} from './v03/data/destructibles.js';
 import {fitOutdoorRockBodies} from './scenery-rock-bodies.js';
 import {retainMapEffect} from './map-shader-cache.js';
@@ -79,6 +80,8 @@ export function mapNavigation({cave,forest,plains,village,placements,gameplayV03
   if(gameplayV03&&placements&&!cave)fitOutdoorRockBodies(obstacles,placements);
   const Navigation=cave?CaveNavigation:village?VillageNavigation:ArenaNavigation;
   if(gameplayV03&&cave)obstacles.push(CAVE_BREACH_OBSTACLE);
+  // The gate's doors are a body while they are shut (0.4, v03/village-gate.js); the route grids see them open.
+  if(gameplayV03&&village&&!plains&&!forest&&!cave&&placements)obstacles.push(...gateDoorObstacles());
   const navigation=new Navigation([...obstacles,...training]);
   // 0.3 builds its route grids on the faster, byte-identical path (village-navigation.js).
   if(gameplayV03)navigation.fastRouteGrids=true;

@@ -9,7 +9,7 @@
 // came up on black before the art). Text comes from the UI locale (load.*). Only opacity and
 // transform of these small blocks animate (v03.css).
 export const LOAD_PLACES=Object.freeze(['village','great-plains','monster-forest','witch-cave']);
-export const LOAD_TIPS=Object.freeze(['combo','justGuard','sprint','stamina','potion','guide','rest','beast','heavy','dodge']);
+export const LOAD_TIPS=Object.freeze(['combo','answer','sprint','stamina','potion','guide','rest','beast','heavy','dodge']);
 export const LOAD_STORIES=Object.freeze(['elena','remember','joachim','eyes','water','ledger','trust','fence']);
 
 export function shuffled(count,random=Math.random){

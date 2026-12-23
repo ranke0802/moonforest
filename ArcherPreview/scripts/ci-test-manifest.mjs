@@ -61,6 +61,13 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/v04-guard-answer.test.js',
   'ArcherPreview/tests/v04-homecoming.test.js',
   'ArcherPreview/tests/v04-party-guide.test.js',
+  'ArcherPreview/tests/v04-village-works.test.js',
+  'ArcherPreview/tests/v04-trainees.test.js',
+  'ArcherPreview/tests/v04-riding-buttons.test.js',
+  'ArcherPreview/tests/v04-names.test.js',
+  'ArcherPreview/tests/v04-party-lessons.test.js',
+  'ArcherPreview/tests/v04-title-fight.test.js',
+  'ArcherPreview/tests/v04-talk-shots.test.js',
   'ArcherPreview/tests/v04-party-gear.test.js',
   'ArcherPreview/tests/v04-cherry-road.test.js',
   'ArcherPreview/tests/v04-cloth-trail.test.js',
@@ -73,6 +80,8 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/v04-bare-arm.test.js',
   'ArcherPreview/tests/v04-after-fight.test.js',
   'ArcherPreview/tests/v04-party-mount.test.js',
+  'ArcherPreview/tests/v04-militia.test.js',
+  'ArcherPreview/tests/v04-militia-body.test.js',
   'ArcherPreview/tests/v04-party-magic-looks.test.js',
   'ArcherPreview/tests/v04-idle-gestures.test.js',
   'ArcherPreview/tests/v04-living-face.test.js',
@@ -147,6 +156,7 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/actor-source-cache.test.js',
   'ArcherPreview/tests/authored-monster-runtime.test.js',
   'ArcherPreview/tests/edition-deployment.test.js',
+  'ArcherPreview/tests/stage-beside.test.js',
   'ArcherPreview/tests/edition-png-pruning.test.js',
   'ArcherPreview/tests/texture-replacements.test.js',
   'ArcherPreview/tests/v03-player-texture.test.js',
@@ -162,6 +172,8 @@ export const CI_TEST_TIERS = Object.freeze({
  ]),
  playable: Object.freeze([
   'ArcherPreview/tests/v03-playthrough.test.js',
+  'ArcherPreview/tests/v03-playthrough-words-a.test.js',
+  'ArcherPreview/tests/v03-playthrough-words-b.test.js',
   'ArcherPreview/tests/camera-motion-follow.test.js',
   'ArcherPreview/tests/v03-combat-feel.test.js',
   'ArcherPreview/tests/v03-opening-cast.test.js',
@@ -320,18 +332,29 @@ export function listTierTests(tier = 'all') {
  return [...CI_TEST_TIERS[tier]];
 }
 
+// `--shard=2/3`: every third file from the second on. Each file is in exactly one shard, so the jobs of the workflow that
+// run side by side (pages.yml, 2026-12-24) together run the whole tier.
+export function shardOf(tests, shard) {
+ if (shard === null) return tests;
+ const match = /^(\d+)\/(\d+)$/.exec(shard), part = Number(match?.[1]), of = Number(match?.[2]);
+ if (!match || part < 1 || part > of) throw new Error(`Bad shard: ${shard} (expected 1/3, 2/3, 3/3)`);
+ return tests.filter((_, index) => index % of === part - 1);
+}
+
 function runCli(argv) {
  let tier = 'all';
  let concurrency = null;
  let exposeGc = false;
  let listOnly = false;
+ let shard = null;
  for (const arg of argv) {
   if (arg === '--list') listOnly = true;
   else if (arg === '--expose-gc') exposeGc = true;
   else if (arg.startsWith('--tier=')) tier = arg.slice('--tier='.length);
+  else if (arg.startsWith('--shard=')) shard = arg.slice('--shard='.length);
   else if (arg.startsWith('--concurrency=')) concurrency = Number(arg.slice('--concurrency='.length));
  }
- const tests = listTierTests(tier);
+ const tests = shardOf(listTierTests(tier), shard);
  if (listOnly) {
   console.log(JSON.stringify({tier, count: tests.length, tiers: {core: CI_TEST_TIERS.core.length, playable: CI_TEST_TIERS.playable.length}, tests}, null, 2));
   return 0;

@@ -389,7 +389,8 @@ class ChapterEncounter extends BossEncounter {
     const stop=super.poseAndContacts(player,action,sample,shield);
     if(this.shotHit){
       this.shotHit=false;
-      if(this.brain.hp>0&&sight(this.world,this.origin,player.position))this.receiveBossHit({
+      if(this.prey)this.prey.shotBy(this);
+      else if(this.brain.hp>0&&sight(this.world,this.origin,player.position))this.receiveBossHit({
         source:this.origin,damage:this.profile.damage,push:this.profile.push,action,bodyContact:true,shieldContact:shieldIntercepts(this.origin,this.shotAim,shield)
       });
     }

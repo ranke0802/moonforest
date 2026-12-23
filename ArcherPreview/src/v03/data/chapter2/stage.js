@@ -5,7 +5,7 @@
 // actor stands meanwhile, when the floor is not hers to walk on), pose/look (what they start with), cams (shots of its own:
 // eye and aim as [right, ahead, up] in the set's frame), stay (who of the village is not sent out of the picture).
 const deg=v=>v*Math.PI/180;
-const TOWER=Object.freeze({x:5.35,z:55.45});
+const TOWER=Object.freeze({x:8.6,z:50.1});   // village-works.js BELL_TOWER
 export const STAGE_SETS=Object.freeze({
  // The first road, in the wagon (user 2026-12-23: chapter 2 begins as chapter 1 does). ride: metres to go when it starts, when a
  // reader has let it come too near its place, and where it is as a shot begins. She sits beside the driver, on his right, as in the
@@ -15,10 +15,12 @@ export const STAGE_SETS=Object.freeze({
  watch:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[0,0,0]},look:{e:'out'},ride:Object.freeze({from:17.9,again:12,edge:true,at:Object.freeze({over:15.5,far:10.5,near:8.3})})}),
  // Inside the gate, by the west post: the evening of the first fight. His hurt arm is the left, on the far side from the
  // camera: she kneels there (act1.js), and both faces are seen over it.
- gate:Object.freeze({at:{x:-1.9,z:52.4},yaw:deg(0),side:1,people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},cams:{ej:{eye:[.30,-.95,1.02],aim:[-.10,.52,.70],drift:.03},
+ gate:Object.freeze({at:{x:-1.9,z:51.7},yaw:deg(0),side:1,people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},cams:{ej:{eye:[.30,-.95,1.02],aim:[-.10,.52,.70],drift:.03},
   // The ribbon on his left arm: over her shoulder with his face, then past the arm to hers.
-  ribbon:{eye:[-.80,-.42,1.00],aim:[.22,.27,.68],drift:.02},ribbon2:{eye:[-.46,-.74,1.06],aim:[.18,.34,.70],drift:.02}}}),
- gateHalian:Object.freeze({at:{x:-1.9,z:52.4},yaw:deg(180),side:1,people:{j:[1.2,.2,-70],e:[.1,.5,-60],h:[-1.3,-.2,75]},look:{e:'h',j:'h',h:'j'},cams:{boots:{eye:[-2.25,-1.15,.50],aim:[-.95,.05,.14],drift:.02}}}),
+  ribbon:{eye:[-.80,-.42,1.00],aim:[.22,.27,.68],drift:.02},ribbon2:{eye:[-.46,-.74,1.06],aim:[.18,.34,.70],drift:.02},
+  // Her hands on the wound: past her, both of them whole. The common one stood behind his shoulder plate here.
+  hands:{eye:[-.62,-.86,1.12],aim:[.14,.30,.64],drift:.02}}}),
+ gateHalian:Object.freeze({at:{x:-1.9,z:51.7},yaw:deg(180),side:1,people:{j:[1.2,.2,-70],e:[.1,.5,-60],h:[-1.3,-.2,75]},look:{e:'h',j:'h',h:'j'},cams:{boots:{eye:[-2.25,-1.15,.50],aim:[-.95,.05,.14],drift:.02}}}),
  // The palisade at night, looking out over it.
  gateNight:Object.freeze({at:{x:-1.2,z:54.2},yaw:deg(0),out:deg(0),side:1,people:{e:[.55,0,-70],j:[-.55,.1,70]},look:{e:'j',j:'e'}}),
  // The sickroom's front.
@@ -26,26 +28,28 @@ export const STAGE_SETS=Object.freeze({
  ward2:Object.freeze({at:{x:-3.2,z:-1.2},yaw:deg(180),side:1,people:{e:[-.5,0,85],j:[.5,.05,-85]},look:{e:'j',j:'e'},cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03},palms:{eye:[.74,-.74,1.64],aim:[-.10,.03,1.28],drift:.03}}}),
  // Under the old oak on the lookout hill, its trunk at their backs, the plains and the village road below.
  tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-10],j:[-.36,0,10]},look:{e:'j',j:'e'},cams:{e:{eye:[-.02,1.10,1.02],aim:[.35,.02,.76],drift:.03}}}),
- // Up in the east watchtower: its boards are 4.68 m up, a rail on every side.
- tower:Object.freeze({at:TOWER,y:4.70,bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.16],hands:[1.47,1.33]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
-  // From the ground outside, the moon of that hour behind them (remaster-theme.js moonDirectionForHour 21.2).
+ // Up in the bell tower: its boards are 5.82 m up, a rail on every side.
+ tower:Object.freeze({at:TOWER,y:5.84,bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.16],hands:[1.47,1.33]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
+  // From outside, over the points of the palisade, the moon of that hour behind them (remaster-theme.js moonDirectionForHour 21.2).
   // Every other picture up here is taken from inside or over the rails: none of them may cut the two in half.
-  cams:{moonwide:{eye:[-3.55,5.75,-3.0],aim:[1.05,1.12,1.45],drift:.01},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},two:{eye:[.12,1.95,1.62],aim:[0,0,.72],drift:.02},hands:{eye:[.10,.98,1.12],aim:[-.02,.08,.62],drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},
+  cams:{moonwide:{eye:[-3.55,6.1,-1.35],aim:[1.05,1.12,1.55],drift:.01},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},two:{eye:[.12,1.95,1.62],aim:[0,0,.72],drift:.02},hands:{eye:[.10,.98,1.12],aim:[-.02,.08,.62],drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},
    // Seated: past her to him, his face, hers.
    eside:{eye:[1.05,.62,.98],aim:[-.02,-.02,.70],drift:.02},jsit:{eye:[.10,1.0,.98],aim:[-.42,.04,.76],drift:.02},esit:{eye:[.02,.98,.94],aim:[.32,-.06,.70],drift:.02},
    // She rings; he sleeps on.
    bell:{eye:[-1.10,-.44,1.50],aim:[.05,-.29,1.29],drift:.02}}}),
- council:Object.freeze({at:{x:.4,z:49.4},yaw:deg(180),side:1,people:{j:[.85,-.55,-14],e:[-.85,-.10,24],c:[.1,1.25,180],h:[2.45,.35,-118]},look:{e:'c',j:'c',c:'j',h:'j'},cams:{j:{eye:[.60,.80,1.62],aim:[.88,-.55,1.50]},wide:{eye:[-1.1,-4.3,2.35],aim:[.35,.2,.95],drift:.02}}}),
+ council:Object.freeze({at:{x:.4,z:49.4},yaw:deg(180),side:1,people:{j:[.85,-.55,-14],e:[-.85,-.10,24],c:[.1,1.25,180],h:[2.45,.35,-118]},look:{e:'c',j:'c',c:'j',h:'j'},cams:{j:{eye:[.60,.80,1.62],aim:[.88,-.55,1.50]},wide:{eye:[-1.1,-4.3,2.35],aim:[.35,.2,.95],drift:.02},
+  // The chief and Joachim apart from the rest, and Halian behind them, nearer than they think.
+  aside:{eye:[-.55,-1.55,1.62],aim:[1.0,.55,1.36],drift:.02}}}),
  backs:Object.freeze({at:{x:-.4,z:51.6},yaw:deg(0),out:deg(0),side:1,people:{j:[.35,.9,0],h:[-.75,-.6,15]},look:{j:'h',h:'out'}}),
  // The shaman's camp in the rain: Halian over the jars, the two of them behind him.
  camp:Object.freeze({at:{x:3.0,z:3.7},yaw:deg(35),out:deg(35),side:-1,people:{h:[.95,.85,-20],j:[-.62,-.35,12],e:[.15,-.62,10]},look:{e:'h',j:'h',h:'down'},reach:1.1}),
  // The last evening: outside the gate, the road down to the plains.
- road:Object.freeze({at:{x:0,z:57.6},yaw:deg(0),out:deg(0),side:1,people:{e:[.36,0,0],j:[-.36,0,0]},look:{e:'out',j:'out'},cams:{e:{eye:[-.30,1.42,1.52],aim:[.34,0,1.40],drift:.02},j:{eye:[.34,1.46,1.62],aim:[-.34,0,1.56],drift:.02},palms:{eye:[.05,1.05,.96],aim:[.02,-1,.70],drift:.03}}}),
- dart:Object.freeze({at:{x:0,z:57.2},yaw:deg(0),out:deg(0),side:1,people:{j:[0,1.4,0],h:[.9,-3.6,-10]},look:{j:'h',h:'j'}}),
+ road:Object.freeze({at:{x:-.3,z:58.5},yaw:deg(0),out:deg(0),side:1,people:{e:[.36,0,0],j:[-.36,0,0]},look:{e:'out',j:'out'},cams:{e:{eye:[-.30,1.42,1.52],aim:[.34,0,1.40],drift:.02},j:{eye:[.34,1.46,1.62],aim:[-.34,0,1.56],drift:.02},palms:{eye:[.05,1.05,.96],aim:[.02,-1,.70],drift:.03}}}),
+ dart:Object.freeze({at:{x:-.3,z:58},yaw:deg(0),out:deg(0),side:1,people:{j:[0,1.4,0],h:[.9,-3.6,-10]},look:{j:'h',h:'j'}}),
  // Where he fell. Nobody stands about and watches (clear: who of the village is sent out of the picture, in metres; 4.2 unless said).
  fallen:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,people:{j:[0,.5,90],e:[-.12,-.28,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},clear:40,cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[-.35,2.05,.92],aim:[-.06,.05,.46],drift:.03},high:{eye:[0,-.7,3.4],aim:[0,.2,.1],drift:.03}}}),
  // He lies where he fell (fallen), between the reader and the two of them.
- rage:Object.freeze({at:{x:1.4,z:56.6},yaw:deg(180),side:1,people:{e:[-1.0,-.4,70],h:[1.0,.2,-80],j:[.8,-3.1,-90]},pose:{j:'lying'},look:{e:'h',h:'e'},clear:40,cams:{e:{eye:[.26,-.80,1.47],aim:[-1.0,-.4,1.30]},wide:{eye:[-1.1,-6.0,1.35],aim:[.05,-.6,.14],drift:.02}}}),
+ rage:Object.freeze({at:{x:-.1,z:57},yaw:deg(180),side:1,people:{e:[-1.0,-.4,70],h:[1.0,.2,-80],j:[-.7,-2.7,-90]},pose:{j:'lying'},look:{e:'h',h:'e'},clear:40,cams:{e:{eye:[.26,-.80,1.47],aim:[-1.0,-.4,1.30]},wide:{eye:[-1.1,-6.0,1.35],aim:[.05,-.6,.14],drift:.02}}}),
  // Seen from right above, her face the right way up and over the words, her length away into the leaves.
  woods:Object.freeze({at:{x:2.2,z:5.4},yaw:deg(30),side:1,people:{e:[0,0,152]},pose:{e:'lyingWake'},cams:{high:{eye:[.10,-1.05,4.3],aim:[.10,-.42,0],drift:.02},high2:{eye:[-.10,-.32,1.95],aim:[-.10,.06,.1],drift:.02}}}),
  // The heart of the cave: the way in is ahead, the stone bed behind her, and he on it: it is him she stands before.

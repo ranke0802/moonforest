@@ -7,6 +7,8 @@
 // lookout crossroads (-61,-20) -> (-79,-30). The wagon stops 12 m past the
 // crossroads on the road's centre line, heading along it (yaw -2.078); the
 // ride before it runs over ground between 0.64 and 0.21 m.
+import {GUARDS_1} from './militia.js';
+import {TRAINEES_1} from './trainees.js';
 export const OPENING_STAGE=Object.freeze({map:'great-plains',x:-69.6,z:-21,yaw:-2.078});
 // Scenery the story adds to a map (real assets, placed through the map's own
 // placement runtime so streaming, collision and outlines work as usual).
@@ -33,20 +35,23 @@ export const NPCS=Object.freeze([
  // Village arrival order (2026-12-07): place the gate scout (Jeffrey, M01 step 1) and innkeeper (M01 step 2)
  // first so the arrival cover always loads the player's immediate greeting cast before distant plaza NPCs.
  // The village scout (was "청년" until 2026-11-27). The id stays youth (saves, errands, portraits).
- // 2026-11-30 (user): the scout keeps the village gate, at the foot of its west tower (v03 gate,
- // settlement-scenery.js -5.4,55.7), facing the gate's opening (free ground 1.2 and 2 m ahead); he keeps
+ // 2026-11-30 (user): the scout keeps the village gate, inside by its west tower (village-works.js
+ // VILLAGE_GATE), facing the gate's opening (free ground 1.2 and 2 m ahead); he keeps
  // his post (roam:false). The first greeting of the homecoming (M01).
- {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.6,z:55,yaw:.5,roam:false,idle:'youth-idle',greet:'youth-greet',absent:['M07/report','M12/cave']},
+ {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.4,z:51.5,yaw:.5,roam:false,idle:'youth-idle',greet:'youth-greet',absent:['M07/report','M12/cave']},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-72.87,z:-30.14,yaw:.42,idle:'driver-idle'},
  {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'inn-idle',greet:'inn-greet',menu:'inn-menu'},
- // 2026-11-30 (user): 7.3,-7.5 sat behind the oak at 5,-6 from the well and the road; now at the chapel's
- // north-west corner, facing the well, in sight from the plaza and the north road.
- {id:'foster-father',name:'양아버지',visual:'sword-instructor',map:'village',x:6.3,z:-1.2,yaw:-1.38,roam:false,idle:'instructor-idle',greet:'instructor-greet'},
+ // 2026-12-24 (user: "제대로된 교육 장소가 필요"): in his training ground north of the plaza (village-works.js TRAINING), before the
+ // shelter, facing the ring, the dummies and the well beyond; in sight from the plaza and the north road.
+ {id:'foster-father',name:'양아버지',visual:'sword-instructor',map:'village',x:6.7,z:16.9,yaw:Math.PI,roam:false,idle:'instructor-idle',greet:'instructor-greet'},
  {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'chief-idle',greet:'chief-greet'},
- {id:'smith',name:'대장장이',visual:'smith',map:'village',x:7.4,z:3.5,yaw:-1.4,idle:'smith-idle',greet:'smith-greet',menu:'smith-menu'},
- {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:-4.4,z:-2.8,yaw:.9,idle:'herbalist-idle',greet:'herbalist-greet',menu:'herbalist-menu'},
+ {id:'smith',name:'대장장이',visual:'smith',map:'village',x:10.55,z:4.6,yaw:-1.35,roam:false,idle:'smith-idle',greet:'smith-greet',menu:'smith-menu'},
+ {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:-4.4,z:-2.8,yaw:.9,roam:1.1,idle:'herbalist-idle',greet:'herbalist-greet',menu:'herbalist-menu'},
  {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'elder-idle',greet:'elder-greet'},
  {id:'youth',name:'제프리',visual:'youth',map:'monster-forest',x:22,z:-34,yaw:.8,roam:false,waves:false,walkIn:true,idle:'youth-cave-wait',greet:'youth-greet',during:['M07/report','M12/cave']},
+ // The watch of the palisade (user 2026-12-24): they ring the bell and fight with the village (data/militia.js).
+ ...GUARDS_1,
+ ...TRAINEES_1,
  // clue: things to look at in the forest (M07). They stand only while their step waits on
  // them; temporary blocks from placeholder-actor.js until models exist (ASSETS.md).
  // 2026-12-04 (user): the poison, Halian's sword and his armour are no longer things to look at in the camp: they
@@ -120,8 +125,8 @@ export const DIALOGUES=Object.freeze({
 
  'chief-report':[
   {who:'촌장',text:'길이 한결 조용해졌군. 고맙네. 약속대로 말하지.'},
-  {who:'촌장',text:'성녀님은 요아힘이라는 젊은이와 가까웠네. 자네 아버지 제자였고, 우리 마을 수비대장이었지.'},
-  {who:'촌장',text:'검이라면 이 마을에서 그 아이를 당할 사람이 없었네. 그래서 내가 목책 지휘를 그 아이에게 맡겼어.'},
+  {who:'촌장',text:'성녀님은 요아힘이라는 젊은이와 가까웠네. 자네 아버지 제자였고, 우리 마을에서 검을 제일 잘 쓰는 젊은이였지.'},
+  {who:'촌장',text:'사람들도 그 아이를 보고 버텼네. 그래서 보름날 수비대장 자리를 맡길 생각이었네. …그 아이 말고는 아무에게도 말한 적이 없네만.'},
   {who:'촌장',text:'그날 고블린 무리가 목책으로 몰려왔네. 요아힘이 막다가 쓰러졌고, 성녀님은 그 곁을 떠나지 못했지.'},
   // In the order chapter 2 tells it (user 2026-12-23): she was gone that same night, Halian some days later.
   {who:'촌장',text:'그리고 그날 밤, 성녀님이 사라지셨네. 어디로 가셨는지는 아무도 모르네.'},
@@ -156,7 +161,8 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(목책을 넘던 놈들도 여기서 왔겠지.)'},
  ],
  // After M08 (2026-11-30, user; rewritten 2026-12-04 from the user's brief above chief-request): the chief hears what
- // Elena said of Halian and stops pretending. The note in Halian's armour (M07, "목책 지휘는 요아힘에게 맡긴다") is his own.
+ // Elena said of Halian and stops pretending. The note in Halian's armour (M07, "목책 지휘는 요아힘에게 맡긴다") is his own: the post was
+ // meant for Joachim and never given (user 2026-12-24); Halian had found out before the day came.
  // The truth of that day stays for Elena's journal (chapter 2).
  // The way home after the cave (0.4, user 2026-12-22: "리카가 마을로 돌아와서 마을 사람들과 해우하고, 편지쓰는 원화로 1장이 마무리"):
  // the village waits at its gate, then her father in his chair. The chief and Milona follow as before (M09).
@@ -190,7 +196,7 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'성녀님이 할리안을 구울 전사로 만들었다고 했어요. 동굴에는 정말 구울 전사들이 있었어요.'},
   {who:'촌장',text:'…구울이라니. 그 아이는 마물들이 끌고 간 거야. 다들 그렇게…'},
   {who:'촌장',text:'……아니. 이제 그만두세. 남은 게 나 하나뿐인데, 누굴 더 속이겠나.'},
-  {who:'촌장',text:'목책 지휘를 요아힘에게 맡긴 날부터 그 아이가 달라졌네. 나를 보는 눈에는 원망이 가득했지.'},
+  {who:'촌장',text:'수비대장 자리를 요아힘에게 맡기려던 무렵부터 그 아이가 달라졌네. 나를 보는 눈에는 원망이 가득했지.'},
   {who:'촌장',text:'요아힘을 볼 때는 살기가 비쳤고, 성녀님을 보는 눈빛은… 아비로서 입에 담기도 부끄러운 것이었네.'},
   {who:'촌장',text:'다 보고 있었네. 보면서도 모른 척했어. 어릴 적 그 총명하고 겁 없던 아이가 아직 그 안에 있다고 믿고 싶어서.'},
   {who:'촌장',text:'요아힘이 고블린 몇 마리에 그렇게 쓰러질 사람이 아니란 것도, 나는 누구보다 잘 알았네. 그런데도 묻지 않았어. 답이 무서워서.'},
@@ -216,6 +222,18 @@ export const DIALOGUES=Object.freeze({
  ],
  'elder-idle':[
   {who:'할머니',text:'목책 밖은 요즘 해만 지면 무섭다우. 일찍 들어오너라.'},
+ ],
+ 'guard-idle-1':[
+  {who:'보초병',text:'성문은 저희가 봅니다. 낮에는요. …밤에도 보고요.'},
+ ],
+ 'guard-idle-2':[
+  {who:'보초병',text:'종소리가 나면 창부터 잡으세요. 저희는 그렇게 배웠습니다.'},
+ ],
+ 'trainee-boy-idle':[
+  {who:'꼬마 훈련병',text:'하나, 둘! …셋은 아직 안 배웠어요.'},
+ ],
+ 'trainee-girl-idle':[
+  {who:'꼬마 훈련병',text:'발탄 아저씨가 발부터 보래요. 검은 그다음이래요.'},
  ],
  'smith-idle':[
   {who:'대장장이',text:'날 상했으면 가져와라. 쇠는 거짓말 안 한다.'},
@@ -632,7 +650,7 @@ export const QUESTS=Object.freeze([
  // Home: told at the gate (gather: who stands there waiting, story.js), then at her father's chair.
  {id:'M14',reward:{},title:'다녀왔습니다',steps:[
   {id:'home',text:'몬트하임으로 돌아가기',type:'scene',map:'village',scene:'home-again',at:{x:.3,z:59.5,radius:3.6},wait:.25,
-   gather:[{id:'youth',x:-.9,z:56.4,near:1.5,pace:3.2},{id:'herbalist',x:1.9,z:55.6,near:1.45,pace:1.9},{id:'elder',x:.7,z:54.4,near:2.1,pace:1.1},{id:'smith',x:3.3,z:54.2,near:2.7,pace:1.4}],
+   gather:[{id:'youth',x:-.9,z:56.4,near:1.5,pace:3.2},{id:'herbalist',x:.9,z:55.6,near:1.45,pace:1.9},{id:'elder',x:.2,z:54.2,near:2.1,pace:1.1},{id:'smith',x:-.9,z:52.9,near:2.7,pace:1.4}],
    // One shot a line of 'home-again' (story-gather.js).
    shots:[{wide:true},{on:'herbalist'},{on:'smith',side:-1},{on:'elder'},{on:'youth',near:.88},{on:'hero',from:'youth'},{two:'elder'}]},
   {id:'father',text:'발탄에게 돌아왔다고 알리기',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'home-father'}},
@@ -732,12 +750,12 @@ export const COMBAT_HINTS=Object.freeze([
  // roll through), snap (a marked bite to meet), stand (stays in reach and takes the blows).
  // done.evade / done.block: the wolf's own strike has to be rolled through / met with the blade or the shield.
  // done.cuts: cuts from one guard to another.
- {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 스틱',target:'#joystick',allow:['move'],wolf:'feed',done:{moved:1.8}},
+ {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 스틱',target:'#joystick-hint',allow:['move'],wolf:'feed',done:{moved:1.8}},
  {id:'camera',text:'시점 돌리기',keys:'우클릭 드래그',touch:'화면 드래그',allow:['camera'],wolf:'feed',done:{camera:.3}},
  {id:'dodge',text:'돌진을 회피',keys:'Shift',touch:'장화 버튼',target:'#dodge-button',allow:['move','camera','dodge'],wolf:'charge',done:{evade:true}},
  {id:'attack',text:'가볍게 두 번 베기',keys:'J · 좌클릭 짧게 2번',touch:'검 버튼 짧게 2번',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['attack'],combo:2}},
- {id:'cut',style:'longsword',text:'자세를 잡고 내려 베기',keys:'좌클릭을 누른 채 위로, 이어서 아래로',touch:'검 버튼을 누른 채 위로, 이어서 아래로',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{cuts:1}},
- {id:'parry',style:'longsword',text:'물기를 받아치기',keys:'붉은 칸으로 자세 잡기 · 또는 직전에 F',touch:'붉은 칸으로 자세 잡기',target:'#attack-button',allow:['move','camera','attack','guard'],wolf:'snap',done:{block:true}},
+ {id:'cut',style:'longsword',text:'자세를 잡고 내려 베기',keys:'좌클릭을 누른 채 위로, 이어서 아래로 · 또는 J를 누른 채 W, S',touch:'검 버튼을 누른 채 위로, 이어서 아래로',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{cuts:1}},
+ {id:'parry',style:'longsword',text:'물기를 받아치기',keys:'좌클릭을 누른 채 붉은 칸으로 · 또는 직전에 F',touch:'검 버튼을 누른 채 붉은 칸으로',target:'#attack-button',allow:['move','camera','attack','guard'],wolf:'snap',done:{block:true}},
  {id:'guard',style:'shield',text:'물기를 방어',keys:'F 길게 · 직전 방어 시 패링',touch:'방패 길게 · 직전 방어 시 패링',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{block:true}},
  {id:'push',style:'shield',text:'방패 밀치기',keys:'F 짧게',touch:'방패 버튼 짧게',target:'#guard-button',allow:['move','camera','guard'],wolf:'stand',done:{states:['shieldPush']}},
  {id:'heavy',style:'shield',text:'강공격',keys:'J · 좌클릭 길게',touch:'검 버튼 길게',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['judgment'],charged:true}},

@@ -45,10 +45,12 @@ export function lightenCast(world,record,height,{key=null,cull=true}={}){
   // Some rigs are bound in centimetres: the size of their unit is read from the model's own height.
   let low=Infinity,high=-Infinity;for(const mesh of bodies){const p=mesh.getVerticesData(VertexBuffer.PositionKind);places.set(mesh,p);for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
   const metre=(high-low)/height;if(!(metre>0))return;
+  // A face on a sheet of its own (…-face) is a hole in the head round it: the edge of that hole stays, or it would open in the lighter copies.
+  const rim=bodies.some(mesh=>(mesh.material?.name??'').includes('-face'));
   for(const [index,mesh] of bodies.entries()){
    const triangles=mesh.getTotalIndices()/3;if(triangles<CAST_LIGHTER.smallest)continue;
    const name=key&&`${key}#${index}#${triangles}`;let lists=known.get(name);
-   if(!lists){lists=await fewerTriangles(places.get(mesh),mesh.getVerticesData(VertexBuffer.NormalKind),mesh.getVerticesData(VertexBuffer.UVKind),mesh.getIndices(),[{error:CAST_LIGHTER.paint*metre,painted:true},{error:CAST_LIGHTER.coarse*metre,painted:true},{error:CAST_LIGHTER.shadow*metre}]);if(name)known.set(name,lists);}
+   if(!lists){lists=await fewerTriangles(places.get(mesh),mesh.getVerticesData(VertexBuffer.NormalKind),mesh.getVerticesData(VertexBuffer.UVKind),mesh.getIndices(),[{error:CAST_LIGHTER.paint*metre,painted:true,rim},{error:CAST_LIGHTER.coarse*metre,painted:true,rim},{error:CAST_LIGHTER.shadow*metre}]);if(name)known.set(name,lists);}
    if(gone||mesh.isDisposed())return;
    const [far,distant,shadow]=lists;
    // A head of its own (Elena, Joachim) stays whole until it is a few pixels tall: seven metres is where the player stands behind them, and a
@@ -64,5 +66,11 @@ export function lightenCast(world,record,height,{key=null,cull=true}={}){
  return {settled,get made(){return made.length;},
   // on: the model itself at every distance. The copies are lists over the corners as they stand; cloth laid out another way (ride-cloth.js) would be cut across.
   entire(on){if(on===entire)return;entire=on;for(const [drawn,level,from] of levels){level.distanceOrScreenCoverage=on?1e9:from;drawn._sortLODLevels();}for(const [mesh,copy] of shades)mesh.metadata.shadowStandIn=on?null:copy;},
-  dispose(){gone=true;unfollow();inked.length=levels.length=shades.length=0;for(const mesh of made.splice(0))if(!mesh.isDisposed())mesh.dispose(true,false);}};
+  dispose(){
+   gone=true;unfollow();
+   // Babylon keeps a disposed level in its master's list, and beyond that distance draws it: nothing. A body that lives on (the ribbon is
+   // tied, bare-arm.js) was then a head and a sword from seven metres on (user, 2026-12-24).
+   for(const [drawn,level] of levels)if(level&&!drawn.isDisposed())drawn.removeLODLevel(level.mesh);
+   for(const [mesh,copy] of shades)if(mesh.metadata?.shadowStandIn===copy)mesh.metadata.shadowStandIn=null;
+   inked.length=levels.length=shades.length=0;for(const mesh of made.splice(0))if(!mesh.isDisposed())mesh.dispose(true,false);}};
 }

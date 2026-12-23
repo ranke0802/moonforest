@@ -5,6 +5,7 @@ import {NullEngine,Quaternion,Scene,StandardMaterial,TransformNode,Vector3,Verte
 import {readMapContainer} from '../src/map-container.js';
 import {withResidentFaceRig} from '../src/v03/resident-face-models.js';
 import {CAST_ENTRIES} from '../src/v03/cast-catalog.js';
+import {ASSET_CATALOG} from '../src/asset-catalog.js';
 import {NPCS,DIALOGUES} from '../src/v03/data/chapter1.js';
 import {createSeatedInstructor} from '../src/v03/seated-instructor.js';
 import {INSTRUCTOR_MODEL} from '../src/v03/seated-instructor-asset.js';
@@ -25,75 +26,86 @@ async function geometryOnly(scene,model){
  return readMapContainer(scene,g,'file:///',{skipMaterials:true});
 }
 
-test('five shipped cast rigs load sparse cheek weights in Babylon; non-face channels, textures and mesh streams stay identical',async()=>{
+// One accessor as the numbers a loader sees: sparse rows laid over the stored ones.
+function values(model,index){
+ const a=model.accessors[index],width={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[a.type],kind={5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
+ const part=(viewIndex,offset,count,size,Kind)=>{const v=model.bufferViews[viewIndex],b=read('content/'+model.buffers[v.buffer].uri),bytes=size*Kind.BYTES_PER_ELEMENT,stride=v.byteStride??bytes,out=Buffer.alloc(count*bytes);for(let i=0;i<count;i++)b.copy(out,i*bytes,(v.byteOffset??0)+offset+i*stride,(v.byteOffset??0)+offset+i*stride+bytes);return new Kind(out.buffer.slice(out.byteOffset,out.byteOffset+out.length));};
+ const base=part(a.bufferView,a.byteOffset??0,a.count,width,kind[a.componentType]),s=a.sparse;
+ if(s){const rows=part(s.indices.bufferView,s.indices.byteOffset??0,s.count,1,kind[s.indices.componentType]),v=part(s.values.bufferView,s.values.byteOffset??0,s.count,width,kind[a.componentType]);rows.forEach((row,i)=>{for(let k=0;k<width;k++)base[row*width+k]=v[i*width+k];});}
+ return base;
+}
+const joined=model=>{// every corner of the first mesh, triangle by triangle: its place and what holds it
+ const names=model.skins[0].joints.map(i=>model.nodes[i].name.replace('mixamorig:','')),out=[];
+ for(const p of model.meshes[0].primitives){const at=p.attributes,P=values(model,at.POSITION),J=values(model,at.JOINTS_0),W=values(model,at.WEIGHTS_0);for(const i of values(model,p.indices))out.push({x:P[i*3],y:P[i*3+1],z:P[i*3+2],on:name=>{let w=0;for(let k=0;k<4;k++)if(name.test(names[J[i*4+k]]))w+=W[i*4+k];return w;}});}
+ return out;
+};
+const clips=model=>model.animations.map(a=>[a.name,a.channels.map(c=>[c.target,a.samplers[c.sampler].interpolation??'LINEAR',Buffer.from(values(model,a.samplers[c.sampler].input).buffer).toString('base64'),Buffer.from(values(model,a.samplers[c.sampler].output).buffer).toString('base64')])]);
+const R2=json('npc-v03-resident-face-rig-r2.json').assets,SMITH=ASSET_CATALOG.entries.find(entry=>entry.assetId==='moonforest-resident2-blacksmith');
+
+// r3 (user 2026-12-24): the auto-rig had given the sheet villagers' shins to their thighs and hips; and four faces drawn anew.
+test('r3 of the cast: legs on their own bones, heads as r2 left them, clips, bones and body pictures untouched',async()=>{
  const engine=new NullEngine(),scene=new Scene(engine);
- try {
-  let correctedRoles=0,total=0,bytes=0;
-  for(const source of CAST_ENTRIES){
-   const variant=withResidentFaceRig(source);
-   if(source===variant)continue;
-   const old=modelFile(source.runtime.model),out=modelFile(variant.runtime.model);
+ try{
+  let seen=0;
+  for(const source of [...CAST_ENTRIES,SMITH]){
+   const variant=withResidentFaceRig(source);assert.notEqual(variant,source,source.assetId);assert.ok(variant.version.endsWith('-face-r3'));
+   const role=source.assetId.replace('moonforest-tripo-',''),before=modelFile(R2[source.assetId]?.model.replace('./','assets/')??source.runtime.model),out=modelFile(variant.runtime.model);
    const row=json(variant.runtime.manifest.replace('assets/','')).assets[variant.assetId];
    assert.equal(row.model.replace('./','assets/'),variant.runtime.model);
-   assert.deepEqual(out.animations,old.animations);assert.deepEqual(out.nodes,old.nodes);
-   assert.deepEqual(out.images,old.images);assert.deepEqual(out.meshes,old.meshes);
-   assert.deepEqual(out.buffers.slice(0,-1),old.buffers);
-   const attr=out.meshes[0].primitives[0].attributes,idx=attr.WEIGHTS_0;
-   const sparse=out.accessors[idx].sparse,blob=read('content/'+out.buffers.at(-1).uri);
-   assert.ok(sparse.count>100);
-   bytes+=blob.length;total+=sparse.count;
-   const container=await geometryOnly(scene,out),mesh=container.meshes.find(m=>m.getTotalVertices()>0);
-   const wp=mesh.getVerticesData(VertexBuffer.MatricesWeightsKind),original=old.accessors[idx];
-   const oldView=old.bufferViews[original.bufferView],oldBytes=read('content/'+old.buffers[oldView.buffer].uri);
-   const recomputed=new Set();
-   for(let j=0;j<sparse.count;j++){
-    const i=blob.readUInt16LE(j*2);
-    recomputed.add(i);
-    for(let k=0;k<4;k++)assert.equal(wp[i*4+k],blob.readFloatLE(out.bufferViews[sparse.values.bufferView].byteOffset+(4*j+k)*4));
-    assert.ok(Math.abs(wp.slice(i*4,i*4+4).reduce((a,b)=>a+b,0)-1)<1e-5);
-   }
-   for(let i=0;i<original.count;i+=29)if(!recomputed.has(i)){
-    const offset=(oldView.byteOffset??0)+(original.byteOffset??0)+i*16;
-    for(let k=0;k<4;k++)assert.equal(wp[i*4+k],oldBytes.readFloatLE(offset+k*4));
-   }
-   // r2 (the three women): the chin and the hanging locks had no head slot, so the joints of the same
-   // rows are overridden too. Babylon must read both overrides; every other row keeps its bones.
-   const bound=out.accessors[attr.JOINTS_0].sparse,whole=['elder-woman','farmer','herbalist'].some(role=>variant.assetId.endsWith(role));
-   assert.equal(!!bound,whole,variant.assetId);assert.equal(variant.version.endsWith(whole?'-face-r2':'-face-r1'),true);
-   if(bound){
-    assert.equal(bound.count,sparse.count);assert.equal(bound.indices.bufferView,sparse.indices.bufferView);
-    const ip=mesh.getVerticesData(VertexBuffer.MatricesIndicesKind),view=out.bufferViews[bound.values.bufferView];
-    const head=out.skins[0].joints.findIndex(node=>out.nodes[node].name==='mixamorig:Head');
-    const oldJoints=old.accessors[attr.JOINTS_0],jointView=old.bufferViews[oldJoints.bufferView],jointBytes=read('content/'+old.buffers[jointView.buffer].uri);
-    let gained=0;
-    for(let j=0;j<bound.count;j++){
-     const i=blob.readUInt16LE(j*2);let headWeight=0,before=0;
-     for(let k=0;k<4;k++){
-      assert.equal(ip[i*4+k],blob.readUInt16LE(view.byteOffset+(4*j+k)*2));
-      if(ip[i*4+k]===head)headWeight+=wp[i*4+k];
-      if(jointBytes.readUInt16LE((jointView.byteOffset??0)+(oldJoints.byteOffset??0)+i*8+k*2)===head)before+=oldBytes.readFloatLE((oldView.byteOffset??0)+(original.byteOffset??0)+i*16+k*4);
-     }
-     assert.ok(headWeight>before,'a corrected vertex only ever moves toward the head');gained+=headWeight-before;
+   assert.deepEqual([...row.resources].sort(),[...out.images,...out.buffers].map(r=>'./content/'+r.uri).sort(),'the manifest names what the model asks for');
+   // The herbalist's neck is shorter (the test below): her Head joint and what it carries moved; all else is as it was.
+   const neck=role==='herbalist',still=nodes=>nodes.map(n=>neck&&n.name==='mixamorig:Head'?{...n,translation:null}:n);
+   assert.deepEqual(still(out.nodes),still(before.nodes));assert.deepEqual(out.skins[0].joints,before.skins[0].joints);if(!neck)assert.deepEqual(values(out,out.skins[0].inverseBindMatrices),values(before,before.skins[0].inverseBindMatrices));assert.deepEqual(clips(out),clips(before));
+   const face=['merchant','farmer','moonforest-resident2-blacksmith'].includes(role);
+   assert.equal(out.meshes[0].primitives.length,face?2:1,role+': a face of its own only where the user chose the new one');
+   // The innkeeper's body picture lost the skin-coloured specks on her locks; everybody else keeps the file that was there.
+   if(role!=='farmer')assert.deepEqual(out.images[0],before.images[0]);assert.equal(out.images.length,face?2:1);
+   const sort=(p,q)=>p.x-q.x||p.y-q.y||p.z-q.z,A=joined(before),B=joined(out);assert.equal(A.length,B.length,'no triangle more or less');
+   if(!face)A.forEach((p,i)=>assert.ok(neck&&p.y>1.40||p.x===B[i].x&&p.y===B[i].y&&p.z===B[i].z,role+' keeps its shape'));
+   // Heads and arms: held as r2 held them.
+   const upper=list=>list.filter(p=>p.y>1.1&&p.y<(neck?1.4:1.45)).sort(sort);const U=upper(A),V=upper(B);assert.equal(U.length,V.length);
+   U.forEach((p,i)=>{if(i%7)return;for(const bone of [/^Head$/,/Arm$/,/^Spine/])assert.ok(Math.abs(p.on(bone)-V[i].on(bone))<1e-5,role+' '+bone);});
+   const chin=list=>{const h=list.filter((p,i)=>neck?A[i].y>1.6:p.y>1.56);return h.reduce((s,p)=>s+p.on(/^Head$/),0)/h.length;};assert.ok(Math.abs(chin(A)-chin(B))<.002,'the head is held as before');
+   // The shins: under the knee and over the boot (.52 and .16 m of 1.85).
+   if(role!=='moonforest-resident2-blacksmith'){
+    const skirt=['herbalist','elder-woman','farmer'].includes(role),shin=(list,bone)=>{const s=list.filter(p=>p.y>.2&&p.y<.3&&Math.abs(p.x)<.3&&(!skirt||Math.hypot(Math.abs(p.x)-.12,p.z-.03)<.085));return s.reduce((n,p)=>n+p.on(bone),0)/s.length;};
+    if(skirt){assert.ok(shin(B,/(Left|Right)(Leg|Foot)$/)>shin(A,/(Left|Right)(Leg|Foot)$/),role);const cloth=list=>list.filter(p=>p.y>.71&&p.y<1.1).sort(sort),C=cloth(A),D=cloth(B);assert.equal(C.length,D.length);C.forEach((p,i)=>{if(i%5===0)assert.ok(Math.abs(p.on(/Hips|UpLeg/)-D[i].on(/Hips|UpLeg/))<1e-5,role+': skirt and apron hang as they did');});
+     // Out from the legs a hem is cloth: no corner of it goes with a boot. (Before: up to a whole one, which tore scraps out of it at every step.)
+     if(role!=='farmer')for(const p of B)if(p.y>.24&&p.y<.7&&Math.hypot(Math.abs(p.x)-.12,p.z-.03)>.2)assert.ok(p.on(/(Left|Right)(Leg|Foot|ToeBase|Toe_End)$/)<.05,role+' '+[p.x,p.y,p.z,p.on(/Leg$|Foot$/)]);
     }
-    assert.ok(gained/bound.count>.15,'the rebound rows gain real head weight');// measured: .26 (innkeeper) to .50 (grandmother)
-    for(let i=0;i<oldJoints.count;i+=29)if(!recomputed.has(i))for(let k=0;k<4;k++)
-     assert.equal(ip[i*4+k],jointBytes.readUInt16LE((jointView.byteOffset??0)+(oldJoints.byteOffset??0)+i*8+k*2));
+    if(!skirt||role==='farmer')assert.ok(shin(B,/(Left|Right)(Leg|Foot)$/)>.8,role+' '+shin(B,/(Left|Right)(Leg|Foot)$/).toFixed(2)+' (was '+shin(A,/(Left|Right)(Leg|Foot)$/).toFixed(2)+')');
    }
-   container.dispose();correctedRoles++;
+   for(const p of out.meshes[0].primitives){const w=values(out,p.attributes.WEIGHTS_0);for(let i=0;i<w.length;i+=4)assert.ok(Math.abs(w[i]+w[i+1]+w[i+2]+w[i+3]-1)<1e-4);}
+   // Babylon reads the same numbers.
+   const container=await geometryOnly(scene,out),meshes=container.meshes.filter(m=>m.getTotalVertices()>0);assert.equal(meshes.length,face?2:1);
+   meshes.forEach((mesh,i)=>{assert.deepEqual(Array.from(mesh.getVerticesData(VertexBuffer.MatricesWeightsKind)),Array.from(values(out,out.meshes[0].primitives[i].attributes.WEIGHTS_0)));assert.ok(mesh.skeleton);});
+   container.dispose();seen++;
   }
-  // Two of the first seven have models of their own by now.
-  assert.equal(correctedRoles,5);assert.ok(total>2000&&bytes<80*1024,total+' '+bytes);
+  assert.equal(seen,6);
  }finally{scene.dispose();engine.dispose();}
 });
 
-test('the seated instructor has two native clips, five joints, two draws, a shared texture and a walkable conversation position',async()=>{
+// 2026-12-24, user: "제나 목 진짜 너무 길어 너무 무서워". The neck is shorter in the model, so that no pose can bring the long one back.
+test('the herbalist: her head 6.3 cm lower on her neck, whole, and no clip that could move it back',()=>{
+ const id='moonforest-tripo-herbalist',before=modelFile(R2[id].model.replace('./','assets/')),out=modelFile(withResidentFaceRig(CAST_ENTRIES.find(e=>e.assetId===id)).runtime.model),head=m=>m.nodes.find(n=>n.name==='mixamorig:Head').translation;
+ assert.ok(Math.abs(Math.hypot(...head(before))-Math.hypot(...head(out))-.063)<1e-4);
+ const A=joined(before),B=joined(out),way=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),on=A.map((p,i)=>i).filter(i=>A[i].on(/^Head|headfront/)>.9999&&A[i].y>1.62);assert.ok(on.length>2500);
+ for(const i of on)assert.ok(Math.abs(way(A[i],B[i])-.063)<2e-4,'face and hair come down as one piece');
+ // A joint that a clip moves would win over the model: these only turn it.
+ for(const a of out.animations)for(const c of a.channels)if(/Neck$|Head$/.test(out.nodes[c.target.node].name))assert.equal(c.target.path,'rotation',a.name);
+ // Standing as bound, every joint's bind matrix undoes its own place: nothing is pulled out of shape by the move.
+ const joints=out.skins[0].joints,parent=new Map(out.nodes.flatMap((n,i)=>(n.children??[]).map(c=>[c,i]))),inv=values(out,out.skins[0].inverseBindMatrices),was=values(before,before.skins[0].inverseBindMatrices);
+ joints.forEach((j,k)=>{let under=false;for(let n=j;n!==undefined;n=parent.get(n))if(out.nodes[n].name==='mixamorig:Head')under=true;const d=Math.hypot(inv[k*16+12]-was[k*16+12],inv[k*16+13]-was[k*16+13],inv[k*16+14]-was[k*16+14]);assert.ok(Math.abs(d*Math.hypot(...[0,1,2].map(q=>was[k*16+q]))**-1-(under?.063:0))<2e-3,out.nodes[j].name+' '+d);});
+});
+
+test('the seated instructor has two native clips, five joints, a face of his own, a shared body picture and a walkable conversation position',async()=>{
  const config=NPCS.find(n=>n.id==='foster-father');
  assert.equal(config.roam,false);assert.equal(DIALOGUES[config.idle][0].who,'양아버지');
  const nav=mapNavigation({village:true,gameplayV03:true,placements:settlementPlacements('village',villagePlacements())});
  assert.ok(nav.free(config,.6,90));assert.ok(nav.free({x:config.x-1,z:config.z+.7},.34,90));
  const model=modelFile(INSTRUCTOR_MODEL),chief=json('npc-moonforest-tripo-merchant.json').assets['moonforest-tripo-merchant'];
  assert.ok(chief.resources.includes('./content/'+model.images[0].uri));
- assert.equal(model.skins[0].joints.length,5);assert.equal(model.meshes.reduce((s,m)=>s+m.primitives.length,0),2);
+ assert.equal(model.skins[0].joints.length,5);assert.equal(model.meshes.reduce((s,m)=>s+m.primitives.length,0),3);
  const engine=new NullEngine(),scene=new Scene(engine);
  try{
   const asset=await geometryOnly(scene,model);
@@ -110,10 +122,10 @@ test('the seated instructor has two native clips, five joints, two draws, a shar
   // 2026-12-01 phone record: these four programs were built in play on the village arrival (368 ms).
   // `settled` holds the arrival cover, so the body, chair and both silhouettes are ready before it.
   const pass=cameraRenderPass(scene),drawn=wrap.meshes.filter(m=>m.getTotalVertices()&&m.material);
-  assert.equal(drawn.length,4);
+  assert.equal(drawn.length,6);
   for(const mesh of drawn)for(const sub of mesh.subMeshes)assert.ok(sub._getDrawWrapper(pass,false)?.effect?.isReady(),mesh.name+' was not prepared before settled');
   const hulls=wrap.meshes.filter(m=>m.metadata?.moonforestOutline);
-  assert.equal(hulls.length,2,'body and chair both get a silhouette');
+  assert.equal(hulls.length,3,'body, face and chair all get a silhouette');
   for(const shell of hulls){
    assert.equal(shell.metadata.outlinePixels,chief.npc.look.outlinePixels);assert.ok(shell.isEnabled());
    assert.equal(shell.skeleton,shell.parent.skeleton);assert.equal(shell.metadata.characterStyleGroup,'npc');

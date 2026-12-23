@@ -2,7 +2,7 @@ import {instantiateStaticMap} from './static-map-instances.js';
 import {loadMapContainer} from './map-container.js';
 import {readMapManifest} from './map-manifests.js';
 import {villagePlacements} from './fixed-layouts.js';
-import {plainsGateAssets,forestCampAssets} from './v03/settlement-scenery.js';
+import {plainsGateAssets,forestCampAssets,villageWorksAssets} from './v03/settlement-scenery.js';
 import {vistaRenderPlacements} from './v03/scenery-diagnostics.js';
 import outskirtsManifest from '../public/assets/village-plains-outskirts.json' with {type:'json'};
 import {applyVillagePlainsOutskirtsGround,isVillagePlainsOutskirtsGround} from './village-plains-outskirts-ground.js';
@@ -72,7 +72,7 @@ export function caveStructuralRecord(record,asset){return record.placement.kind=
 // name the same files before that map exists.
 export function sceneryManifestFor(world,original){
   if(world.duelArena)return original;
-  return world.mapId==='village'?{...original,assets:{...original.assets,...outskirtsManifest.assets}}:
+  return world.mapId==='village'?{...original,assets:{...original.assets,...outskirtsManifest.assets,...(world.gameplayV03?villageWorksAssets:null)}}:
     world.gameplayV03&&world.plains?{...original,assets:{...original.assets,...plainsGateAssets}}:
     world.gameplayV03&&world.forest?{...original,assets:{...original.assets,...forestCampAssets}}:original;
 }

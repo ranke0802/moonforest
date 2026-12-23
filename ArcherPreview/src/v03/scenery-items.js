@@ -10,11 +10,11 @@ import {loadPropModel} from './prop-models.js';
 // It hangs by the south corner (local x 1.45 → z 9.93), 1.95-2.75 m above the house's ground.
 export const SCENERY_ITEMS=Object.freeze([
  Object.freeze({id:'inn-sign',model:'inn-sign',map:'village',x:-6.844+.264,z:9.93,yaw:0,lift:2.35,groundAt:Object.freeze([-8.65,11.45])}),
- // The bell of the east watchtower (settlement-scenery.js v03-gate-east-tower): under its roof, over the rail on the
- // inner side; the boards are 4.68 m up, the roof's beam 6.7. Its yoke lies on that beam (2026-12-23: it hung 12 cm above it, by the height of the ground).
- Object.freeze({id:'watch-bell',model:'watch-bell',map:'village',x:5.35,z:54.86,yaw:0,lift:6.74,groundAt:Object.freeze([5.4,55.7])}),
+ // The bell of the bell tower inside the gate (village-works.js BELL_TOWER): under its roof, over the rail on the
+ // inner side; the boards are 5.82 m up. Its yoke lies on that beam (2026-12-23: it hung 12 cm above it, by the height of the ground).
+ Object.freeze({id:'watch-bell',model:'watch-bell',map:'village',x:8.6,z:49.51,yaw:0,lift:7.88,groundAt:Object.freeze([8.6,50.1])}),
  // The blanket the watch sits on, in the same tower: wool over boards whose paint has run blue at the edges.
- Object.freeze({id:'watch-blanket',model:'watch-blanket',map:'village',x:5.35,z:55.68,yaw:0,lift:4.69,groundAt:Object.freeze([5.4,55.7])}),
+ Object.freeze({id:'watch-blanket',model:'watch-blanket',map:'village',x:8.6,z:50.33,yaw:0,lift:5.83,groundAt:Object.freeze([8.6,50.1])}),
 ]);
 
 export function createSceneryItems(scene,mapId,{heightAt=()=>0,load,items=SCENERY_ITEMS}={}){
