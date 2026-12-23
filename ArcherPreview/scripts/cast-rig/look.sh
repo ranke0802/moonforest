@@ -2,7 +2,10 @@
 # look.sh e|j : paint, flat picture (/tmp/c1.jpg: model over uncovered map) 
 pkill -f "node d.mjs 9414"; cd /home/claude/work/head; W(){ for i in $(seq 1 60); do [ $(free -m | awk "NR==2{print \$7}") -gt 5900 ] && break; sleep 4; done; }
 for s in ${SH:-head body}; do for t in 1 2 3; do touch /tmp/paint.lock; W; ONLY=$s python3 paint2.py $1 > /tmp/p2-$1-$s.log 2>&1 && break; echo "paint $s failed, again"; tail -2 /tmp/p2-$1-$s.log; sleep 5; done; tail -${2:-4} /tmp/p2-$1-$s.log; done; rm -f /tmp/paint.lock;
-[ $1 = e ] && case "${SH:-head body}" in *body*) python3 capemap.py; cp e-tex-body.png e-tex-body-raw.png; python3 cape_clean.py e-tex-body-raw.png e-tex-body.png;; esac
+[ $1 = e ] && case "${SH:-head body}" in *head*) cp e-tex-head.png e-tex-head-raw.png; python3 hair_side.py e-tex-head-raw.png e-tex-head.png; python3 face_e.py; python3 braidclean_e.py; python3 braidtail_e.py; python3 eyeside_e.py;; esac
+[ $1 = e ] && case "${SH:-head body}" in *body*) python3 capemap.py; cp e-tex-body.png e-tex-body-raw.png; python3 cape_clean.py e-tex-body-raw.png e-tex-body.png; python3 waist_e.py; python3 backskirt_e.py; python3 plug_e.py; python3 sleevetop_e.py; python3 undercape_e.py; python3 legs_e.py; python3 cape_right.py; python3 arms_e.py;; esac
+[ $1 = j ] && case "${SH:-head body}" in *head*) cp j-tex-head.png j-tex-head-raw.png; cp j-mesh.pkl j-mesh-painted.pkl; ./jhead.sh;; esac
+[ $1 = j ] && case "${SH:-head body}" in *body*) cp j-tex-body.png j-tex-body-raw.png; python3 j_touch.py body; python3 boots_j.py; python3 handtip_j.py;; esac
  python3 - $1 <<'P'
 import cv2,numpy as np,sys
 w=sys.argv[1]

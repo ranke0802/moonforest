@@ -43,7 +43,7 @@ export const CAST=Object.freeze({
 });
 // Two on one horse (user 2026-12-22): he sits in front with the reins, she behind with her hands at his waist. Measured
 // with scripts/check-penetration.js: body and head 0, hands and thighs under 1 cm into him. Measure again before changing.
-export const PILLION=Object.freeze({behind:.37,raise:-.11,lean:.05,hold:Object.freeze({out:.205,up:-.20,fwd:.24})});
+export const PILLION=Object.freeze({behind:.37,raise:-.11,lean:.05,hold:Object.freeze({out:.215,up:-.12,fwd:.22})});
 const FRONT=Object.freeze({});
 const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})();
 // What the warrior does that a caster has no clip for.

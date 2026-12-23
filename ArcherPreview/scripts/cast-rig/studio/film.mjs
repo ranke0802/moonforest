@@ -1,0 +1,5 @@
+// film.mjs OUT.mp4 who:clip:pace:yaw:span:y:seconds ... : the views side by side, 30 frames a second
+import fs from 'node:fs';import {execFileSync} from 'node:child_process';const [out,...A]=process.argv.slice(2);const q=async o=>JSON.parse(await(await fetch('http://127.0.0.1:9714/',{method:'POST',body:JSON.stringify(o)})).text());
+const D='/tmp/film';fs.rmSync(D,{recursive:true,force:true});fs.mkdirSync(D);
+for(const [k,a] of A.entries()){const [w,clip,pace,yaw,span,y,seconds]=a.split(':');const o={who:{e:'elena',j:'joachim'}[w],clip,pace:+pace,yaw:+yaw,span:+span,y:+y,fps:30};const n=Math.round(+seconds*30);for(let i=0;i<n;i++){const r=await q({js:`studio.shot(${JSON.stringify({...o,at:i/30,keep:i>0,q:.9})})`});if(!r.v?.startsWith?.('data:')){console.log(JSON.stringify(r).slice(0,200));process.exit(1);}fs.writeFileSync(`${D}/${k}-${String(i).padStart(3,'0')}.jpg`,Buffer.from(r.v.split(',')[1],'base64'));}}
+execFileSync('ffmpeg',['-y','-loglevel','error',...A.flatMap((_,k)=>['-framerate','30','-i',`${D}/${k}-%03d.jpg`]),...(A.length>1?['-filter_complex',`hstack=inputs=${A.length}`]:[]),'-c:v','libx264','-pix_fmt','yuv420p','-crf','20',out]);

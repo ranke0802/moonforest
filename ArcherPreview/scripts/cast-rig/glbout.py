@@ -11,9 +11,29 @@ for a in j['animations']:
 if who=='e':
     # the cape's four shoulder joints
     import capew
-    S['body']['W']=capew.weights(S['body']['rest'],S['body']['part'],S['body']['W'],D['name']);S['head']['W']=np.c_[S['head']['W'],np.zeros((len(S['head']['W']),4))];BB_=list(D['BB']);up_=BB_[D['name'].index('cloth_cape')]
+    S['body']['W']=capew.weights(S['body']['rest'],S['body']['part'],S['body']['W'],D['name'],mesh=S['body']);S['head']['W']=np.c_[S['head']['W'],np.zeros((len(S['head']['W']),4))];BB_=list(D['BB']);up_=BB_[D['name'].index('cloth_cape')]
     for n_,pa_,at_ in capew.JOINTS:M_=up_.copy();M_[:3,3]=BB_[D['name'].index(at_)][:3,3];BB_.append(M_);D['CL']=list(D['CL'])+[(n_,pa_,None)]
     D['BB']=np.array(BB_);D['name']=list(D['name'])+[j_[0] for j_ in capew.JOINTS]
+if who=='e' and S['body'].get('legs'):
+    # the skirt's strips (skirtw.py)
+    import skirtw
+    J_=skirtw.joints(D['BB'],D['name']);f0=len(D['name']);D['BB']=np.array(list(D['BB'])+[m for _,_,m in J_]);D['CL']=list(D['CL'])+[(n,p,None) for n,p,_ in J_];D['name']=list(D['name'])+[n for n,_,_ in J_];z_=lambda W:np.c_[W,np.zeros((len(W),len(J_)))];S['head']['W']=z_(S['head']['W']);S['body']['W']=skirtw.weights(S['body'],z_(S['body']['W']),D['name'],f0)
+    # the plait's links and the loose locks (braidw.py)
+    import braidw
+    J_=braidw.joints(D['name']);f0=len(D['name']);D['BB']=np.array(list(D['BB'])+[m for _,_,m in J_]);D['CL']=list(D['CL'])+[(n,p,None) for n,p,_ in J_];D['name']=list(D['name'])+[n for n,_,_ in J_];S['body']['W']=z_(S['body']['W']);S['head']['W']=braidw.weights(S['head'],z_(S['head']['W']),D['name'],f0)
+if who=='e' and S['body'].get('arms'):
+    # her sleeves on her arms, and her fingers (sleevew.py)
+    import sleevew
+    J_=sleevew.joints(D['BB'],D['name']);f0=len(D['name']);D['BB']=np.array(list(D['BB'])+[m for _,_,m in J_]);D['CL']=list(D['CL'])+[(n,p,None) for n,p,_ in J_];D['name']=list(D['name'])+[n for n,_,_ in J_];z_=lambda W:np.c_[W,np.zeros((len(W),len(J_)))];S['head']['W']=z_(S['head']['W']);S['body']['W']=sleevew.weights(S['body'],z_(S['body']['W']),D['BB'],D['name'],f0)
+if who=='j':
+    # his leather skirt (tassetw.py)
+    import tassetw
+    J_=tassetw.joints(S['body'],S['body']['W'],D['name'],US);f0=len(D['name']);D['BB']=np.array(list(D['BB'])+[m for _,_,m in J_]);D['CL']=list(D['CL'])+[(n,p,None) for n,p,_ in J_];D['name']=list(D['name'])+[n for n,_,_ in J_];z_=lambda W:np.c_[W,np.zeros((len(W),len(J_)))];S['head']['W']=z_(S['head']['W']);S['body']['W']=tassetw.weights(S['body'],z_(S['body']['W']),D['name'],f0)
+    # his fingertips had been joined hands and hem: a triangle between the two is nothing
+    W_=S['body']['W'];h_=sum(W_[:,i] for i,n in enumerate(D['name']) if 'Hand' in n)>.5;l_=(sum(W_[:,i] for i,n in enumerate(D['name']) if n.startswith('cloth_ts') or 'UpLeg' in n or n=='Hips')>.5);I_=S['body']['i'];bad=h_[I_].any(1)&l_[I_].any(1);S['body']['i']=I_[~bad];print('between hand and hem',int(bad.sum()))
+if who=='j' or S['body'].get('arms'):
+    import trinketw
+    trinketw.rig(S['body'],S['head'],D,who,US)
 bin=bytearray();bv=[];ac=[];mp={}
 def raw(b):
     while len(bin)%4:bin.append(0)
@@ -109,7 +129,8 @@ def _sl(a,b,k):
     d=(a*b).sum(-1,keepdims=True);b=np.where(d<0,-b,b);d=np.abs(d).clip(0,1);t=np.arccos(d);s_=np.sin(t);o=np.where(s_<1e-5,a+(b-a)*k,(np.sin((1-k)*t)*a+np.sin(k*t)*b)/np.maximum(s_,1e-9));return o/np.linalg.norm(o,axis=-1,keepdims=True)
 def _at(ti,o,t):
     k=np.clip(np.searchsorted(ti,t)-1,0,len(ti)-2);f=((t-ti[k])/(ti[k+1]-ti[k]))[:,None];a,b=o[k],o[k+1];b=np.where((a*b).sum(1,keepdims=True)<0,-b,b);q=a+(b-a)*f.clip(0,1);return q/np.linalg.norm(q,axis=1,keepdims=True)
-def upright(clip,ks,kh,ka=1.,lim=None):
+def upright(clip,ks,kh,ka=1.,lim=None,top=None):
+    # top: how high the upper arm may go against level (degrees); what is over it the elbow bends, so the hand still goes up and the cape stays on
     # ks: how much of the shoulders' own way is kept; the arms point where they pointed. kh: the same for neck and head
     an=[q for q in j['animations'] if q['name']==clip]
     if not an:return
@@ -134,6 +155,14 @@ def upright(clip,ks,kh,ka=1.,lim=None):
             p2=np.where(ph>0,soft(ph*sh,fw),-soft(-ph*sh,bk));a2=a0+np.where(al>a0,soft((al-a0)*.6,ou),(al-a0)*.6);d2=np.stack([np.sin(a2)*sg_,-np.cos(a2)*np.cos(p2),np.cos(a2)*np.sin(p2)],-1)
             u1,u2=dm/np.linalg.norm(dm,axis=1,keepdims=True)@R0,d2@R0;c_=np.cross(u1,u2);w_=1+(u1*u2).sum(1,keepdims=True);tq=np.c_[c_,w_];tq/=np.linalg.norm(tq,axis=1,keepdims=True);ob_=_mul(_inv(nab),_mul(tq,qs))
             ph,al=ang(rot(_mul(nab,ob_),v_)@R0.T);print('   now swing',np.degrees([ph.min(),ph.max()]).round(),'out',np.degrees([al.min(),al.max()]).round())
+        if top is not None:
+            qs=_mul(nab,ob_);dm=rot(qs,v_)@R0.T;dm/=np.linalg.norm(dm,axis=1,keepdims=True);el=np.degrees(np.arcsin(np.clip(dm[:,1],-1,1)));t0=top-22.;e2=np.where(el>t0,t0+22*np.tanh((el-t0)/22),el)
+            if (el-e2).max()>1.5:
+                hz=dm*[1,0,1];hz=hz+np.array([sg_*.25,0,.1])*np.clip((np.abs(el)-55)/25,0,1)[:,None];hz/=np.maximum(np.linalg.norm(hz,axis=1,keepdims=True),1e-6);er=np.radians(e2)[:,None];d2=np.where((el>t0)[:,None],hz*np.cos(er)+np.array([0,1.,0])*np.sin(er),dm)
+                u1,u2=dm@R0,d2@R0;c_=np.cross(u1,u2);w_=1+(u1*u2).sum(1,keepdims=True);tq=np.c_[c_,w_];tq/=np.linalg.norm(tq,axis=1,keepdims=True);old_=ob_;ob_=_mul(_inv(nab),_mul(tq,qs));fc=sd+'ForeArm'
+                if (fc,'rotation') in ch:
+                    nf=r.joints[r.ix[fc]];tf,of=src[(nf,'rotation')];of=of/np.linalg.norm(of,axis=1,keepdims=True);nf_=_mul(_mul(_inv(_at(tb,ob_,tf)),_at(tb,old_,tf)),of);nf_*=np.cumprod(np.r_[1,np.where((nf_[1:]*nf_[:-1]).sum(1)<0,-1,1)])[:,None];put(fc,nf_)
+                print('raised arm',clip,sd,'up to',el.max().round(),'->',e2.max().round())
         put(b_,ob_)
     for n_ in('Neck','Head'):
         if (n_,'rotation') in ch:nd=r.joints[r.ix[n_]];ti,o=src[(nd,'rotation')];put(n_,_sl(np.tile(np.asarray(restq[nd],float),(len(o),1)),o/np.linalg.norm(o,axis=1,keepdims=True),kh))
@@ -179,13 +208,21 @@ def carry(clip,kl=1.,hp=0.,kb=1.,lim=None):
     print('carry',clip,'chest',l0.round().tolist()[::6],'->',lean(w,'Spine2').round().tolist()[::6],'head',h0.round().tolist()[::6],'->',lean(w,'Head').round().tolist()[::6])
 for c_ in list(r.clips):
     if c_ in('Running','Casual_Walk') or 'Run' in c_ or 'Walk' in c_:upright(c_,.15,.62,1.,((30,19,3,.55) if who=='e' else (48,46,12,.9)) if 'Run' in c_ else (26,20,3,.8) if who=='e' else None)
-    elif c_ not in('Idle_Stand','Listening_Gesture','Stand_and_Chat'):upright(c_,.45,1.)
+    elif c_ not in('Idle_Stand','Listening_Gesture','Stand_and_Chat'):upright(c_,.45,1.,top=-8. if who=='e' and not c_.startswith(('falling','Prone','Stand_Up')) else None)
 CARRY={'e':{'Running':(.55,6.,.5),'Casual_Walk':(.5,3.,.5)},'j':{'Running':(.7,6.,.5),'Casual_Walk':(.7,3.,.5)}}[who]
 for c_,a_ in CARRY.items():carry(c_,*a_)
 for c_ in list(r.clips):
     if c_ not in CARRY and c_ not in('Idle_Stand' if who=='e' else 'Listening_Gesture','Stand_and_Chat') and (r.joints[r.ix['Spine']],'rotation') in r.clips[c_]:carry(c_,lim=10. if who=='e' else 14.)
 if who=='e':calm('Idle_Stand',.72,.90);calm('Stand_and_Chat',0.,.80)
 else:calm('Listening_Gesture',.72,.90);calm('Stand_and_Chat',0.,.80)
+if who=='e' and S['body'].get('arms'):
+    # the fingers close as far as each clip wants
+    at_={x.get('name'):i for i,x in enumerate(j['nodes'])};qm=lambda a,b_:np.array([a[3]*b_[0]+a[0]*b_[3]+a[1]*b_[2]-a[2]*b_[1],a[3]*b_[1]-a[0]*b_[2]+a[1]*b_[3]+a[2]*b_[0],a[3]*b_[2]+a[0]*b_[1]-a[1]*b_[0]+a[2]*b_[3],a[3]*b_[3]-a[0]*b_[0]-a[1]*b_[1]-a[2]*b_[2]])
+    for a in j['animations']:
+        end=max(ac[q['input']]['max'][0] for q in a['samplers']);ti=add(np.array([0,end],'f4'),5126,'SCALAR',min=[0.],max=[float(end)])
+        for l in'LR':
+            for n_,q_ in sleevew.curl(a['name'],l).items():
+                v=qm(np.array(j['nodes'][at_[n_]]['rotation']),q_);a['samplers'].append({'input':ti,'output':add(np.array([v,v],'f4'),5126,'VEC4'),'interpolation':'LINEAR'});a['channels'].append({'sampler':len(a['samplers'])-1,'target':{'node':at_[n_],'path':'rotation'}})
 j['meshes']=[{'name':nmm,'primitives':prims}];j['materials']=mats;j['images']=imgs;j['textures']=tex;j['samplers']=[{'magFilter':9729,'minFilter':9987,'wrapS':33071,'wrapT':33071}];j['accessors']=ac;j['bufferViews']=bv
 while len(bin)%4:bin.append(0)
 j['buffers']=[{'byteLength':len(bin)}];j.pop('extensionsUsed',None);j.pop('extensionsRequired',None);js=json.dumps(j,separators=(',',':')).encode();js+=b' '*(-len(js)%4)

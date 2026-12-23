@@ -6,8 +6,9 @@ import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
 // How much of the arm's way the cloth goes, how far at most (radians), and how soon it is there (1/s). slack: the arm's first
 // degrees move under the cloth without it; near the body the cloth goes a part of the way (she keeps her shoulders when she
-// runs), with an arm held far out nearly all of it (far). Sleeves counted in scripts/cast-rig/capetune.py.
-export const CAPE_ARMS=Object.freeze({forward:.75,back:.70,far:.95,slack:.04,out:.9,mostForward:1.2,mostBack:1.25,mostOut:1.1,quick:60});
+// runs), with an arm held far out nearly all of it (far), but the cloth itself is never lifted past some 45 degrees: higher it folded back on itself in shreds when she casts, and what
+// comes over it there is the upper sleeve, which is of the cape's own colour (sleevetop_e.py). Sleeves counted in scripts/cast-rig/capetune.py.
+export const CAPE_ARMS=Object.freeze({forward:.75,back:.70,far:.95,slack:.04,out:.9,mostForward:.75,mostBack:1.0,mostOut:.8,quick:60});
 const SIDES=Object.freeze([['Left','L',1],['Right','R',-1]]);
 // The upper arms as the model was bound: hanging, a little out from the body.
 // Joints at her own shoulders, 13 cm from the middle (user 2026-12-23; they had sat under the hood's edge).

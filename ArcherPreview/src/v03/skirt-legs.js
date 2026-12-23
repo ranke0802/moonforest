@@ -1,0 +1,95 @@
+// A long skirt over legs that move (user 2026-12-23: the skirt hung on the thigh bones and bent with them like a hose: "골격과
+// 근육은 골격과 근육대로, 옷은 옷대로"). The model has eight strips of cloth round the hips, each of two joints: waist to knee
+// (cloth_sk0A … ) and knee to hem (cloth_sk0B … ; scripts/cast-rig/skirtw.py). A strip hangs straight down as it was cut. Where a
+// leg reaches it, it leans out as far as the leg needs and no further, so a stride pushes the front out in one plane and the back
+// hangs; what the legs take up is drawn in on the other sides; it goes out with the leg and falls back a little later.
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+
+// Lengths in the model's own metres (it stands 1.65), angles in radians. at/knee/hem: how far out a strip is at those heights,
+// ahead first, then round by her left. thigh/shin: how thick the leg is there, with a finger's breadth of air.
+export const SKIRT=Object.freeze({
+ name:'cloth_sk',follow:0,level:.85,deep:.34, // how far it hangs plumb when the hips tip; how far below its middle a strip feels the leg
+ heights:Object.freeze([.965,.505,.31]),middle:Object.freeze([-.0032,-.0161]),hips:.957,
+ at:Object.freeze([.098,.1066,.118,.1066,.098,.1066,.118,.1066]),knee:Object.freeze([.212,.226,.243,.238,.214,.236,.240,.210]),hem:Object.freeze([.214,.242,.274,.270,.246,.262,.276,.236]),
+ thigh:Object.freeze([[.35,.082],[.55,.085],[.75,.084],[.9,.080],[1,.076]]),shin:Object.freeze([[.15,.074],[.35,.068],[.6,.056],[.8,.046]]),
+ taken:.32,least:.17,blow:.030,blowMost:.15,out:26,back:9,hemOut:22,hemBack:6.5,hemMost:1.15,
+});
+// Joachim's leather skirt with its pouches (scripts/cast-rig/tassetw.py): the same, two hands long, heavier, and it keeps its shape.
+export const TASSET=Object.freeze({
+ ...SKIRT,name:'cloth_ts',heights:Object.freeze([1.005,.885,.778]),middle:Object.freeze([0,-.029]),hips:.974,
+ at:Object.freeze([.152, .17, .133, .095, .121, .147, .173, .181]),knee:Object.freeze([.161, .182, .183, .155, .104, .128, .195, .189]),hem:Object.freeze([.164, .19, .212, .171, .117, .17, .201, .194]),
+ thigh:Object.freeze([[.12,.090],[.25,.104],[.4,.117],[.52,.123],[.66,.121],[.8,.110]]),shin:Object.freeze([[.0,.09]]),
+ taken:.06,least:.05,blow:.008,blowMost:.05,out:34,back:14,hemOut:34,hemBack:12,hemMost:1.75,level:.55,stiff:true,follow:1,
+});
+const N=8,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
+const hipsTurn=new Quaternion(),frame=new Quaternion(),inverse=new Quaternion(),parent=new Quaternion(),lean=new Quaternion(),mix=new Quaternion();
+const up=new Vector3(),want=new Vector3(),axis=new Vector3(),centre=new Vector3(),point=new Vector3(),before=new Vector3();
+const DIR=Array.from({length:N},(_,i)=>{const f=i*2*Math.PI/N;return [Math.sin(f),Math.cos(f)];});
+
+// How far out a strip has to be for a bead of the leg. The strips on either side of it share the load (their cloth is one), so a
+// bead that is not more than NEXT round from a strip counts for it in full; between two legs far apart the cloth sinks.
+const NEXT=.50;
+function reach(bead,dx,dz,apart){const x=bead[0],z=bead[2],far=Math.hypot(x,z);if(far<1e-5)return bead[3];const round=Math.acos(clamp((x*dx+z*dz)/far,-1,1)),past=Math.max(0,round-NEXT+.16*apart);return far*Math.cos(Math.min(Math.PI,past*(1+.7*apart)))+bead[3];}
+
+// Where a strip of length `long`, hung at the origin at the angle `at`, comes to lie when a round thing stands in its way: `out` and `down` to
+// the middle of that, `r` its half thickness (a thigh is thicker fore and aft). It gives way outward, over it; what it does not touch leaves it
+// as it hangs. For short stiff strips on a lifted thigh.
+export function giveWay(at,out,down,r,long){
+ const far=Math.hypot(out,down);if(far<=r)return Math.max(at,Math.PI/2);if(far>=long+r)return at;
+ const to=Math.atan2(out,down),touch=Math.sqrt(far*far-r*r),half=touch<=long?Math.asin(r/far):Math.acos(clamp((long*long+far*far-r*r)/(2*long*far),-1,1));
+ return at>to-half&&at<to+half?to+half:at;
+}
+
+export function createSkirtLegs(nodes,root,{spec=null}={}){
+ const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node]));spec??=named.has(TASSET.name+'0A')?TASSET:SKIRT;const hips=named.get('Hips'),strips=[];
+ for(let i=0;i<N;i++){const a=named.get(spec.name+i+'A'),b=named.get(spec.name+i+'B');if(!a||!b)return null;for(const n of [a,b])n.rotationQuaternion=n.rotationQuaternion??n.rotation.toQuaternion();strips.push({a,b,restA:a.rotationQuaternion.clone(),restB:b.rotationQuaternion.clone(),x:0,y:0});}
+ const legs=['Left','Right'].map(s=>['UpLeg','Leg','Foot'].map(b=>named.get(s+b)));if(!hips||legs.some(l=>l.some(n=>!n)))return null;
+ const [y0,y1,y2]=spec.heights,L1=[],L2=[],A1=[],A2=[];for(let i=0;i<N;i++){const r=spec.knee[i]-spec.at[i];L1.push(Math.hypot(r,y0-y1));A1.push(Math.atan2(r,y0-y1));A2.push(Math.atan2(spec.hem[i]-spec.knee[i],y1-y2));L2.push(Math.hypot(spec.hem[i]-spec.knee[i],y1-y2));}
+ const line=[];for(const end of legs.map(l=>l[2])){const own=[];for(let n=end;n?.computeWorldMatrix;n=n.parent)own.unshift(n);for(const n of own)if(!line.includes(n))line.push(n);}
+ const S=[],need1=new Float64Array(N),need2=new Float64Array(N);for(let i=0;i<2*(spec.thigh.length+spec.shin.length);i++)S.push([0,0,0,0]);
+ let live=false,vx=0,vz=0;
+ function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.x=s.y=0;}live=false;vx=vz=0;}
+ function update(seconds){
+  if(!(seconds>0))return;
+  line[0].computeWorldMatrix(true);for(let i=1;i<line.length;i++){line[i].markAsDirty();line[i].computeWorldMatrix();}
+  const size=Math.abs(root.absoluteScaling.y)||1;
+  // The strips' own frame: at the hips, facing as they face, and upright however they tip, until she lies or kneels right over.
+  hips.absoluteRotationQuaternion.multiplyToRef(strips[0].restA,hipsTurn);Vector3.UpReadOnly.rotateByQuaternionToRef(hipsTurn,up);
+  const w=spec.level*(1-smooth(.45,1.05,Math.acos(clamp(up.y,-1,1))));want.copyFromFloats(up.x*(1-w),up.y+(1-up.y)*w,up.z*(1-w)).normalize();Quaternion.FromUnitVectorsToRef(up,want,lean);lean.multiplyToRef(hipsTurn,frame);Quaternion.InverseToRef(frame,inverse);
+  point.copyFromFloats(spec.middle[0]*size,0,spec.middle[1]*size).rotateByQuaternionToRef(hipsTurn,centre);centre.addInPlace(hips.getAbsolutePosition());
+  // the legs, as beads in that frame
+  let k=0;const bead=(from,to,rows)=>{const p=from.getAbsolutePosition(),q=to.getAbsolutePosition();for(const [t,r] of rows){point.copyFromFloats(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t,p.z+(q.z-p.z)*t).subtractInPlace(centre);point.rotateByQuaternionToRef(inverse,point);const s=S[k++];s[0]=point.x/size;s[1]=point.y/size;s[2]=point.z/size;s[3]=r;}};
+  for(const [hip,knee,foot] of legs){bead(hip,knee,spec.thigh);bead(knee,foot,spec.shin);}
+  // knees far apart (in the saddle): the cloth falls between them instead of being drawn from knee to knee
+  const n1=spec.thigh.length,n2=spec.shin.length,ka=S[n1-1],kb=S[2*n1+n2-1],apart=smooth(.30,.46,Math.hypot(ka[0]-kb[0],ka[2]-kb[2])*(Math.sign(ka[0]-kb[0])>0?Math.abs(ka[0]-kb[0])/Math.max(1e-6,Math.hypot(ka[0]-kb[0],ka[2]-kb[2])):0));
+  // how fast she goes, seen from herself: the front lies on the legs, the back trails
+  const c=hips.getAbsolutePosition();if(!live){before.copyFrom(c);}
+  point.copyFrom(c).subtractInPlace(before);before.copyFrom(c);const jump=point.lengthSquared()>1.44;point.rotateByQuaternionToRef(inverse,point);const f=1-Math.exp(-seconds*6);if(jump)vx=vz=0;else{vx+=(clamp(point.x/seconds/size,-7,7)-vx)*f;vz+=(clamp(point.z/seconds/size,-7,7)-vz)*f;}
+  const top=y0-spec.hips;let push=0;
+  for(let i=0;i<N;i++){
+   const [dx,dz]=DIR[i];let a=-1;if(spec.stiff){a=A1[i];for(let turn=0;turn<2;turn++)for(const s of S)a=giveWay(a,reach(s,dx,dz,apart)-s[3]-spec.at[i],top-s[1],s[3]*(.80+(dz>0?.20:-.14)*dz*dz),L1[i]+L2[i]);if(a<=A1[i])a=-1;}else
+   for(const s of S){const depth=top-s[1];if(depth<-.12)continue;const out=reach(s,dx,dz,apart)-spec.at[i];if(out<=0||Math.hypot(out,depth)>L1[i]+.05)continue;a=Math.max(a,Math.atan2(out,Math.max(depth,.01)));}
+   need1[i]=a;push+=Math.max(0,a-A1[i]);
+  }
+  const drawn=Math.min(spec.least,push/N*spec.taken*N/3);
+  const ka1=1-Math.exp(-seconds*spec.out),kb1=1-Math.exp(-seconds*spec.back),ka2=1-Math.exp(-seconds*spec.hemOut),kb2=1-Math.exp(-seconds*spec.hemBack);
+  for(let i=0;i<N;i++){
+   const [dx,dz]=DIR[i],s=strips[i],blow=clamp(-(vx*dx+vz*dz)*spec.blow,-spec.blowMost,spec.blowMost);
+   const a1=clamp(Math.max(need1[i],A1[i]-drawn+blow),-.1,1.75),x=a1-A1[i];s.x=live&&!jump?s.x+(x-s.x)*(x>s.x?ka1:kb1):x;if(need1[i]>0)s.x=Math.max(s.x,Math.min(1.75,need1[i])-A1[i]); // a leg does not wait for the cloth
+   // the lower half hangs from where the upper one ends, and lies on the shin if that is further out
+   const t=A1[i]+s.x,rx=spec.at[i]+L1[i]*Math.sin(t),dy=L1[i]*Math.cos(t);let b=-1;const stiffly=A2[i]+spec.follow*s.x;
+   if(!spec.stiff)
+   for(const q of S){const depth=top-q[1]-dy;if(depth<.0||depth>spec.deep)continue;const out=reach(q,dx,dz,apart)-rx;b=Math.max(b,Math.atan2(out,Math.max(depth,.035)));}
+   need2[i]=b;const hang=(spec.stiff?stiffly:A2[i]*(1-.6*smooth(.15,.8,s.x)))+blow*1.4,a2=clamp(Math.max(b,hang),-.35,spec.hemMost),y=a2-A2[i];s.y=live&&!jump?s.y+(y-s.y)*(y>s.y?ka2:kb2):y;if(b>-1)s.y=Math.max(s.y,Math.min(spec.hemMost,b)-A2[i]);
+  }
+  live=true;
+  for(let i=0;i<N;i++){
+   const [dx,dz]=DIR[i],s=strips[i];axis.copyFromFloats(-dz,0,dx);
+   Quaternion.InverseToRef(hips.absoluteRotationQuaternion,parent);Quaternion.RotationAxisToRef(axis,s.x,lean);parent.multiplyToRef(frame,mix);mix.multiplyToRef(lean,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();
+   // the second joint against the first, both about the same line
+   Quaternion.RotationAxisToRef(axis,s.y-s.x,s.b.rotationQuaternion);
+   s.a.markAsDirty();s.b.markAsDirty();
+  }
+ }
+ return {strips,rest,update,get need(){return [Array.from(need1),Array.from(need2)];}};
+}

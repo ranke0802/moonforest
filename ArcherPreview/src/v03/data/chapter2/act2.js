@@ -79,7 +79,7 @@ export const ACT2=Object.freeze({
   ["요아힘",0,"그날 망루에 있던 사람이 저였습니다.","The one on watch that night was me.","あの日、見張り台にいたのは俺です。","那天在望楼上的人，是我。","Người trên chòi canh đêm ấy là tôi."],
   ["요아힘",0,"사흘을 혼자 섰습니다. 교대해 줄 사람이 없었어요.","I’d stood three days alone. There was no one to relieve me.","三日間、ひとりで立っていました。交代してくれる人がいなかった。","我一个人站了三天。没有人来换我的岗。","Tôi đứng một mình suốt ba ngày. Không có ai đổi ca cho tôi."],
   {cam:"two"},
-  ["엘레나",1,"(그래서 이 사람은 매일 밤 종을 친다. 그날 못 친 종을, 지금까지 치고 있다.)","(So that is why he rings the bell every night. He is still ringing the one he missed.)","（だからこの人は毎晩鐘を鳴らす。あの日鳴らせなかった鐘を、今も鳴らし続けている。）","（所以他每晚都敲钟。那天没能敲响的钟，他一直敲到现在。）","(Vì thế mà đêm nào anh cũng đánh chuông. Hồi chuông lỡ mất ngày ấy, anh vẫn đánh đến tận bây giờ.)"],
+  ["엘레나",1,"(그날 못 친 종을, 지금까지 치고 있다.)","(He is still ringing the bell he missed that day.)","（あの日鳴らせなかった鐘を、今も鳴らし続けている。）","（那天没能敲响的钟，他一直敲到现在。）","(Hồi chuông lỡ mất ngày ấy, anh vẫn đánh đến tận bây giờ.)"],
   ["엘레나",1,"저는 고아원에서 자랐어요. 역병이 돌던 겨울에, 동생들이 하나씩 못 일어났고요.","I grew up in an orphanage. The winter of the plague, my little ones stopped getting up. One by one.","私は孤児院で育ちました。疫病の冬に、弟や妹がひとりずつ起きられなくなって。","我是在孤儿院长大的。闹瘟疫的那个冬天，弟弟妹妹一个接一个起不来了。","Tôi lớn lên ở trại trẻ mồ côi. Mùa đông có dịch, mấy đứa em lần lượt không dậy nổi nữa."],
   {cam:"e",e:{look:"down"}},
   ["엘레나",1,"저를 다 드릴 테니 살려 달라고 빌었어요. 그날 처음 빛이 났어요.","I prayed: take all of me, only let them live. That was the first time the light came.","私を全部あげるから助けてって、祈りました。その日、初めて光が出たんです。","我祷告说，把我整个人都给您，请救救他们。那天，光第一次出现了。","Tôi cầu xin: con dâng hết bản thân, xin cứu các em. Hôm đó ánh sáng lần đầu xuất hiện."],

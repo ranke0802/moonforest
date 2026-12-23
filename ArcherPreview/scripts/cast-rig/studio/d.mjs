@@ -1,0 +1,5 @@
+// d.mjs : the studio's browser. POST {js} | {goto} to 9714
+import http from 'node:http';import fs from 'node:fs';import {createRequire} from 'node:module';const require=createRequire('/opt/npm-tools/node_modules/');const {chromium}=require('playwright');
+const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium-1243/chrome-linux64/chrome',args:['--no-sandbox','--use-angle=swiftshader','--use-gl=angle','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--disable-gpu-watchdog']});
+const p=await (await b.newContext({viewport:{width:800,height:800}})).newPage();p.setDefaultTimeout(170000);const log=[];p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GL Driver/.test(m.text()))log.push(m.text().slice(0,300))});p.on('pageerror',e=>log.push('PE: '+(e.stack||e.message).slice(0,600)));
+http.createServer((q,r)=>{let s='';q.on('data',d=>s+=d);q.on('end',async()=>{let o={};try{const m=JSON.parse(s);if(m.goto)await p.goto(m.goto,{waitUntil:'load'});if(m.js)o.v=await p.evaluate(m.js);}catch(e){o.err=e.message.slice(0,500);}if(log.length)o.log=log.splice(0);r.end(JSON.stringify(o));});}).listen(9714,'127.0.0.1',()=>console.log('up'));

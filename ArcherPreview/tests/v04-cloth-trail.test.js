@@ -5,6 +5,7 @@ import {Scene} from '@babylonjs/core/scene.js';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createClothTrail,CLOTH} from '../src/v03/cloth-trail.js';
+import {createPlates} from '../src/v03/plates.js';
 
 function body(scale=1){
  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
@@ -82,4 +83,25 @@ test('the arm’s twist about its own length moves no cloth; raised to the side 
 test('wherever she faces and however she leans, the cape keeps to her body',()=>{
  const b=shoulders();b.pose('Left',swung(.8));b.root.rotationQuaternion=Quaternion.RotationYawPitchRoll(2.2,0,0);for(let i=0;i<60;i++)b.trail.update(1/60);
  const f=b.root.getDirection(new Vector3(0,0,1)),c=b.root.getScene().transformNodes.find(n=>n.name==='cloth_capeLF');c.computeWorldMatrix(true);const v=Vector3.Down().rotateByQuaternionToRef(c.absoluteRotationQuaternion,new Vector3());near(Math.atan2(v.x*f.x+v.z*f.z,-v.y),.76,.08);b.engine.dispose();
+});
+
+test('each thing swings as its stuff would: a bag slowly and far, a cross quickly and little, a hood hardly',()=>{
+ const run=name=>{const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;const root=new TransformNode('r',scene),body=new TransformNode('mixamorig:Spine2',scene),j=new TransformNode(name,scene);body.parent=root;body.position.y=1.2;j.parent=body;
+  const trail=createClothTrail(scene,[body,j],root,{random:()=>0}),l=CLOTH[name].length,x=()=>{const e=end(j,l),p=j.getAbsolutePosition();return e.x-p.x;};for(let i=0;i<30;i++)trail.update(1/60);
+  // a step to the side, then stillness: how far it goes, and how often it passes the middle in the first second and a half
+  root.position.x+=.12;let far=0,cross=0,was=0;for(let i=0;i<90;i++){trail.update(1/60);const v=x();far=Math.max(far,Math.abs(v));if(v*was<0&&Math.abs(v-was)>2e-4)cross++;was=v;}engine.dispose();return {far,cross};};
+ const bag=run('cloth_bag'),chain=run('cloth_cross'),hood=run('cloth_hood');assert.ok(bag.far>.02&&bag.far<=CLOTH.cloth_bag.side+.004,'bag '+bag.far);assert.ok(chain.far<=CLOTH.cloth_cross.side+.002&&hood.far<=CLOTH.cloth_hood.side+.002);assert.ok(chain.cross>bag.cross,'cross '+chain.cross+' bag '+bag.cross);
+});
+
+test('what hangs on a skirt goes after the skirt',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;const root=new TransformNode('r',scene),strip=new TransformNode('cloth_sk1A',scene),bag=new TransformNode('cloth_bag',scene);strip.parent=root;strip.position.y=1;bag.parent=strip;
+ const trail=createClothTrail(scene,[strip,bag],root,{random:()=>0});assert.equal(trail.joints.find(j=>j.node===bag).late,true);for(let i=0;i<120;i++)trail.update(1/60);
+ strip.rotationQuaternion=Quaternion.RotationAxis(Vector3.Right(),-.6);for(let i=0;i<120;i++)trail.update(1/60);const d=end(bag,1).subtract(bag.getAbsolutePosition());assert.ok(Math.abs(Math.atan2(d.z,-d.y)-.6)<.08,'it leans with the cloth it lies on');engine.dispose();
+});
+
+test('a shoulder plate stays one piece and turns half as far as the arm',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;const add=(name,parent,q)=>{const n=new TransformNode(name,scene);n.parent=parent;n.rotationQuaternion=q??new Quaternion();return n;};
+ const a=Quaternion.RotationYawPitchRoll(.5,.2,-.4),b=Quaternion.RotationYawPitchRoll(-.3,.6,.1),shoulder=add('mixamorig:LeftShoulder',null,a.clone()),arm=add('mixamorig:LeftArm',shoulder,Quaternion.Inverse(a).multiply(b)),plate=add('cloth_plL',shoulder,Quaternion.Inverse(a)),ghost=add('cloth_pgL',arm,Quaternion.Inverse(b));
+ const plates=createPlates([shoulder,arm,plate,ghost]);plates.update();plate.computeWorldMatrix(true);assert.ok(Math.abs(Quaternion.Dot(plate.absoluteRotationQuaternion,new Quaternion()))>1-1e-6,'at rest as it was made');
+ arm.rotationQuaternion=Quaternion.Inverse(a).multiply(Quaternion.RotationAxis(Vector3.Forward(),1.4)).multiply(b);plates.update();plate.computeWorldMatrix(true);const turned=2*Math.acos(Math.min(1,Math.abs(plate.absoluteRotationQuaternion.w)));assert.ok(Math.abs(turned-.7)<1e-3,String(turned));plates.rest();assert.equal(createPlates([shoulder,arm]),null);engine.dispose();
 });

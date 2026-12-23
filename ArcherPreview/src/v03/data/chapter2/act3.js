@@ -1,7 +1,7 @@
 // Chapter 2, act 3 · autumn: "Only one day" (하루만). Rows and cues as in act1.js.
 export const ACT3=Object.freeze({
  'c2-autumn':[
-  ["요아힘",0,"제프리가 본 연기는 이쪽입니다. 주술사겠죠.","The smoke Jeffrey saw was this way. A shaman’s, I’d say.","ジェフリーが見た煙はこっちです。呪術師でしょう。","杰弗里看到的烟就在这边。应该是萨满。","Khói Jeffrey thấy là ở phía này. Chắc là pháp sư."],
+  ["요아힘",0,"제프리가 본 연기는 이쪽입니다. 뒤는 할리안이 봐 주기로 했습니다.","The smoke Jeffrey saw was this way. Halian has agreed to watch our backs.","ジェフリーが見た煙はこっちです。後ろはハリアンが見てくれることになっています。","杰弗里看到的烟就在这边。后面由哈利安替我们看着。","Khói Jeffrey thấy là ở phía này. Phía sau đã có Halian trông giúp."],
   ["요아힘",0,"…벌써 잎이 떨어지네요.","…The leaves are falling already.","…もう葉が落ちてますね。","……叶子已经开始落了。","…Lá đã rụng rồi này."],
   ["엘레나",1,"겨울만 지나면 봄이에요.","One winter, and then it’s spring.","冬さえ越せば、春ですよ。","过了冬天就是春天了。","Qua mùa đông là đến xuân thôi."],
   ["요아힘",0,"기다리는 건 잘합니다.","I’m good at waiting.","待つのは得意です。","等待我很擅长。","Tôi giỏi chờ đợi lắm."],
@@ -36,7 +36,7 @@ export const ACT3=Object.freeze({
  'c2-day-valtan':[
   ["발탄",0,"성녀님, 저 녀석이 요즘 누워서 잡니다.","Saint, that boy lies down to sleep these days.","聖女様、あいつが近頃、横になって寝ております。","圣女大人，那小子最近躺着睡觉了。","Thánh nữ ạ, dạo này thằng bé đã nằm xuống ngủ."],
   ["엘레나",1,"정말요?","Really?","本当ですか？","真的吗？","Thật ạ?"],
-  ["발탄",0,"코도 곱니다. …고맙습니다. 이 늙은이가 오 년 동안 못 한 일입니다.","He snores, too. …Thank you. In five years, this old man could not manage it.","いびきまでかきます。…ありがとうございます。この年寄りが五年かけてもできなんだことです。","还打呼噜呢。……谢谢您。这是我这老头子五年都没做到的事。","Còn ngáy nữa. …Cảm ơn Thánh nữ. Việc này lão già tôi năm năm không làm nổi."],
+  ["발탄",0,"코도 곱니다. …고맙습니다. 이 늙은이가 사 년 동안 못 한 일입니다.","He snores, too. …Thank you. In four years, this old man could not manage it.","いびきまでかきます。…ありがとうございます。この年寄りが四年かけてもできなんだことです。","还打呼噜呢。……谢谢您。这是我这老头子四年都没做到的事。","Còn ngáy nữa. …Cảm ơn Thánh nữ. Việc này lão già tôi bốn năm không làm nổi."],
   ["요아힘",0,"스승님, 다 들립니다.","Master, I can hear you.","師匠、全部聞こえてます。","师父，我都听见了。","Thầy ơi, con nghe thấy hết đấy."],
   ["발탄",0,"들으라고 한 소리다.","You were meant to.","聞こえるように言ったんだ。","就是说给你听的。","Thầy nói cho con nghe mà."],
  ],

@@ -11,7 +11,7 @@ export const ACT4=Object.freeze({
  'c2-woods':[
   {set:"woods",cam:"high",e:{pose:"lyingWake"}},
   ["",0,"눈을 뜨니 마물의 숲이었다. 누가 두고 갔는지는 안다. 몸이 움직이지 않았다.","When I opened my eyes I was in the Forest of Fiends. I know who left me there. My body would not move.","目を開けると魔物の森だった。誰が置いていったのかは、わかっている。体が動かなかった。","睁开眼，是魔物之森。是谁把我丢在这里，我知道。身体动弹不得。","Khi mở mắt, tôi đang ở Rừng Ma Vật. Tôi biết ai đã bỏ tôi lại đó. Cơ thể không cử động được."],
-  ["",0,"종이 울릴 시간이었다. 나는 기다렸다.","It was time for the bell. I waited.","鐘の鳴る時間だった。私は待った。","到了该敲钟的时候。我等着。","Đã đến giờ chuông vang. Tôi chờ."],
+  ["",0,"종이 울릴 시간은 벌써 지나 있었다. 그래도 나는 기다렸다.","The hour of the bell was long past. Still I waited.","鐘の鳴る時間は、もう過ぎていた。それでも私は待った。","敲钟的时候早就过了。我还是等着。","Giờ chuông đã qua từ lâu. Vậy mà tôi vẫn chờ."],
   {cam:"high2",silence:1},
   ["",0,"…울리지 않았다.","…It did not ring.","…鳴らなかった。","……没有响。","…Chuông không vang."],
   ["엘레나",1,"여신님. 그 사람을 돌려주세요.","Goddess. Give him back to me.","女神様。あの人を、返してください。","女神大人。请把他还给我。","Nữ thần ơi. Xin trả anh ấy lại cho con."],
@@ -35,7 +35,7 @@ export const ACT4=Object.freeze({
  ],
  'c2-halian':[
   ["","laboratory","할리안이 일어섰다. 눈은 비어 있었고, 제 이름도 몰랐다.","Halian stood up. His eyes were empty, and he did not know his own name.","ハリアンが立ち上がった。目は空っぽで、自分の名前も知らなかった。","哈利安站了起来。眼睛空洞洞的，连自己的名字都不知道。","Halian đứng dậy. Đôi mắt trống rỗng, chẳng biết cả tên mình."],
-  ["","laboratory","붉은 끈이 손에서 풀려 떨어졌다. 다시 감는 사람은 없었다.","The red cord slipped from his hand and fell. No one wound it back.","赤い紐が手からほどけて落ちた。巻き直す人は、いなかった。","红绳从他手里松开，掉在地上。没有人再把它缠回去。","Sợi dây đỏ tuột khỏi tay rơi xuống. Không ai quấn nó lại nữa."],
+  ["","laboratory","빈손이 허리춤을 더듬었다. 검도, 붉은 끈도 거기 없었다.","His empty hand felt at his hip. Neither the sword nor the red cord was there.","空の手が腰のあたりを探った。剣も、赤い紐も、そこにはなかった。","他空着的手摸向腰间。剑和红绳，都不在那里。","Bàn tay trống lần tìm bên hông. Thanh kiếm lẫn sợi dây đỏ đều không còn ở đó."],
   ["비비앙","laboratory","속은 시원해?","Do you feel better?","気は晴れた？","心里痛快了？","Hả dạ chưa?"],
   ["엘레나","laboratory","…아니.","…No.","…いいえ。","……没有。","…Không."],
   ["엘레나","laboratory","이게 아니야. 이런 걸로 그 사람을 깨우면 안 돼. 다시. 처음부터.","This isn’t it. I can’t wake him with something like this. Again. From the beginning.","これじゃない。こんなもので、あの人を起こしちゃいけない。もう一度。最初から。","不是这样。不能用这种东西叫醒他。重来，从头开始。","Không phải thế này. Không thể đánh thức anh ấy bằng thứ này. Lại lần nữa. Từ đầu."],

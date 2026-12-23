@@ -6,7 +6,9 @@
 // the nearest wall. Open shells (a skirt, a cape of B) say "inside" on one axis only and do not count.
 // Limits: body, head and hips 1 cm; hands and arms 2 cm; check at least 8 moments of the motion (a gallop, a turn).
 globalThis.checkPenetration=function checkPenetration(rootA,rootB,{cell=.03,min=.003,skip=null}={}){
- const partOf=name=>/Head|Neck/.test(name)?'head':/(Left|Right)(Hand|ForeArm|Arm)/.test(name)?(/Hand/.test(name)?'hand':'arm')+(/Left/.test(name)?'L':'R'):/(Left|Right)(UpLeg|Leg|Foot|Toe)/.test(name)?'leg'+(/Left/.test(name)?'L':'R'):'body';
+ // the fingers (hand_…L) and the sleeves (cloth_sv…L, cloth_elL) count as hand and arm
+ const partOf=raw=>{const n=raw.replace(/^hand_\w+([LR])$/,(_,s)=>(s==='L'?'Left':'Right')+'Hand').replace(/^cloth_(?:sv|el)(L|R)\w?$/,(_,s)=>(s==='L'?'Left':'Right')+'ForeArm');return partOfBone(n);};
+ const partOfBone=name=>/Head|Neck/.test(name)?'head':/(Left|Right)(Hand|ForeArm|Arm)/.test(name)?(/Hand/.test(name)?'hand':'arm')+(/Left/.test(name)?'L':'R'):/(Left|Right)(UpLeg|Leg|Foot|Toe)/.test(name)?'leg'+(/Left/.test(name)?'L':'R'):'body';
  function collect(root,wantTriangles){
   const points=[],triangles=[];root.computeWorldMatrix(true);
   for(const mesh of [root,...root.getChildMeshes(false)]){
