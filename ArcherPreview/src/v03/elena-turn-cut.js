@@ -196,6 +196,8 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
     const wide=1+.55*Math.exp(-(b-c.split)*2.4);
     if(n<MASS_HOLES)mass.hole(n++,e.x,e.y,e.z,thick*1.12*wide);
     if(bulge<14)mass.lobe(bulge++,(e.x-mass.core[0])*.90,(e.y-mass.core[1])*.90,(e.z-mass.core[2])*.90,thick*1.55);
+    // An elbow that would graze out through the skin lifts it instead.
+    if(i<4&&b<10.4&&bulge<14){const d=mass.depth(l.elbow.x,l.elbow.y,l.elbow.z);if(d<thick*1.5&&d>-.34)mass.lobe(bulge++,(l.elbow.x-mass.core[0])*.97,(l.elbow.y-mass.core[1])*.97,(l.elbow.z-mass.core[2])*.97,thick*1.75);}
    }
   }
   // Her head and back coming through the crown of it.

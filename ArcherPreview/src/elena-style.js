@@ -36,6 +36,14 @@ export class ElenaPaint extends MaterialPluginBase{
     // The legacy white overlay blends after fog and image processing. Opaque
     // Elena meshes produce the same final RGB in their existing body pass.
     if (elenaHitFlash > 0.0) finalColor.rgb = mix(finalColor.rgb, vec3(1.0), elenaHitFlash);
+    // Below zero, only in her turn (v03/elena-fight.js): the magic runs in violet veins under her skin and cloth.
+    else if (elenaHitFlash < 0.0) {
+      vec3 veinAt = vPositionW*vec3(13.0,11.0,13.0);
+      float veinA = sin(veinAt.x+2.1*sin(veinAt.y*0.9+0.8*sin(veinAt.z*1.3)))+sin(veinAt.y*1.2+1.8*sin(veinAt.z*0.8+veinAt.x*0.6));
+      float veinB = sin(veinAt.z*2.3+1.6*sin(veinAt.y*1.9))+sin(veinAt.x*2.6+1.4*sin(veinAt.z*1.7+1.3));
+      float veinLine = max(1.0-smoothstep(0.02,0.17,abs(veinA)),0.55*(1.0-smoothstep(0.02,0.15,abs(veinB)))*(1.0-smoothstep(0.15,0.8,abs(veinA))));
+      finalColor.rgb = mix(finalColor.rgb*mix(vec3(1.0),vec3(0.74,0.66,0.98),-elenaHitFlash*0.6),vec3(0.44,0.14,0.98),veinLine*min(0.92,-elenaHitFlash));
+    }
   `,
     };
   }

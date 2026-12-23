@@ -57,8 +57,7 @@ import {createSaintFallPose} from './elena-fall-pose.js';
 import {createElenaDomain,DOMAIN_CRACK_SECONDS} from './elena-domain.js';
 import {playElenaSfx} from './elena-sfx.js';
 import {reducedMotion} from './accessibility.js';
-import {applyHitFlash} from '../hit-feedback.js';
-import {Color3} from '@babylonjs/core/Maths/math.color.js';
+
 
 export const ELENA_FIGHT=Object.freeze({
  quest:'M08',step:'saint',map:'witch-cave',
@@ -115,7 +114,6 @@ export const ELENA_FIGHT=Object.freeze({
  ending:Object.freeze({clip:5.2,hold:2.4,orbit:6.2,arc:1.1,near:.6,side:.55,close:.93,eye:.5,lookMax:.5,push:.12,
   bars:.78,margin:1.08,pad:.3,halo:.85,focusFloor:1.6,fov:.8,fovMax:1.08,after:1.8,gentle:Object.freeze({sweep:.3})}),
 });
-const VEIN=new Color3(.42,.12,1);
 const clamp01=v=>v<0?0:v>1?1:v,ease=v=>{v=clamp01(v);return v*v*(3-2*v);};
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const shot=(along,side,y,angle,beta,r,fov)=>Object.freeze({along,side,y,angle,beta,r,fov});
@@ -220,7 +218,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    foe.storyHold=dt=>{const b=fx?.show?.beat??0,H=TURN_CUT.heaves;let start=0;for(let i=0;i<H.length;i++){const u=b-H[i][0];if(u>0&&u<.8)start=Math.max(start,Math.exp(-u*5)*(.4+.6*H[i][1]));}
     motion.clipTime=K.time+.035*Math.sin(turn.t*2.4)-.16*start;
     // The magic shows through her with every beat of the heart.
-    if(foe.asset?.meshes)applyHitFlash(foe.asset.meshes,.42*(fx?.show?.heart(b)??0),1,VEIN);foe.animator?.transition?.(K.clip,motion);foe.animator?.update?.(Math.max(dt,.3));};return;
+    veins(foe,ease((b-.55)/1.6)*(.42+.5*(fx?.show?.heart(b)??0)));foe.animator?.transition?.(K.clip,motion);foe.animator?.update?.(Math.max(dt,.3));};return;
   }
   let clock=0;
   // The boss loop skips a held foe's own AI (BossBattle storyHold): the witch prays; the fallen
@@ -236,6 +234,8 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    foe.animator?.transition?.(clip,motion);foe.animator?.update?.(dt);
   };
  }
+ // The magic under her skin and cloth (elena-style.js reads a flash below zero as its veins).
+ function veins(foe,v){const list=foe?.asset?.meshes;if(list)for(let i=0;i<list.length;i++)if(list[i].metadata?.elenaInlineFlash)list[i].overlayAlpha=v>.004?-v:0;}
  function release(){const foe=cut.held;cut.held=null;if(foe?.storyHold)foe.storyHold=null;}
  // Written only when it changes; the element goes when the cut ends (its fade is over by then).
  function veil(on){
@@ -284,7 +284,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   }
   cut.radius=null;cut.limit=null;cut.lower=null;cut.beta=null;cut.betaLimit=null;cut.alpha=null;cut.shake=0;cut.applied=0;cut.camera=null;cut.fov=null;cut.aimed=false;fall.end.halo.length=0;
   cut.veil?.remove();cut.veil=null;cut.veilOn=false;anchor.foe=null;
-  if(kind==='turn'){if(cut.saint){cut.saint.transformDelay=undefined;if(cut.saint.asset?.meshes)applyHitFlash(cut.saint.asset.meshes,0,1);}cut.saint=null;if(complete)onTurnSeen();frameDom?.ending?.(null,null);frameDom?.shade(0);setMourningNight(0);fx?.show?.reset();fx?.rig?.release();}
+  if(kind==='turn'){if(cut.saint){cut.saint.transformDelay=undefined;veins(cut.saint,0);}cut.saint=null;if(complete)onTurnSeen();frameDom?.ending?.(null,null);frameDom?.shade(0);setMourningNight(0);fx?.show?.reset();fx?.rig?.release();}
   unshrink();unpose();
   for(const block of fall.blocks)block.dispose();fall.blocks.length=0;fall.vivian=null;fall.shroud=null;
   fx?.arms.hide();fx?.rift.hide();if(kind==='fall')fx?.domain?.reset?.();frameDom?.bars(false);

@@ -103,7 +103,7 @@ void main(){
  if(paintNight.x>0.){
   // In the dark only the moon draws her: two painted steps on the sides turned to it, violet dark on the others.
   float moon=dot(normalize(paintNormal)*(gl_FrontFacing?1.:-1.),vec3(-.3401,.8602,.3801));
-  vec3 shade=mix(mix(vec3(.15,.10,.24),vec3(.42,.38,.60),smoothstep(-.12,-.02,moon)),vec3(.90,.89,1.02),smoothstep(.40,.50,moon));
+  vec3 shade=mix(mix(vec3(.15,.10,.24),vec3(.42,.38,.60),smoothstep(-.30,.10,moon)),vec3(.90,.89,1.02),smoothstep(.26,.60,moon));
   color.rgb*=mix(vec3(1.),shade,mix(paintNight.w,paintNight.x,smoothstep(paintNight.y,paintNight.z,paintPosition.y)));
  }
  #include<fogFragment>
