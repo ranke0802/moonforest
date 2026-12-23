@@ -24,6 +24,14 @@ export const TASSET=Object.freeze({
  thigh:Object.freeze([[.12,.090],[.25,.104],[.4,.117],[.52,.123],[.66,.121],[.8,.110]]),shin:Object.freeze([[.0,.09]]),boot:Object.freeze([]),sole:Object.freeze([]),
  taken:.06,least:.05,blow:.008,blowMost:.05,out:34,back:14,hemOut:34,hemBack:12,hemMost:1.75,level:.55,stiff:true,follow:1,
 });
+// What somebody in the saddle sits on (user 2026-12-22: cloth goes through nothing, a horse either; the rump had stood in her skirt): how far
+// below her hips the horse's back is, by the way behind them, and how much farther down by the way out to its flank. Metres, measured on the
+// ridden horse standing, walking and galloping: from the saddle (its cantle first) and from the bare back behind it.
+export const BACK=Object.freeze({
+ saddle:Object.freeze([[0,.31],[.10,.22],[.15,.17],[.21,.19],[.30,.28],[.40,.26],[.50,.265],[.60,.295],[.70,.33],[.80,.36],[.90,.46],[1,.62],[1.15,.95]]),
+ behind:Object.freeze([[0,.23],[.10,.23],[.20,.25],[.30,.285],[.40,.32],[.50,.39],[.60,.51],[.70,.66],[.85,.95]]),
+ flank:Object.freeze([[0,0],[.12,.01],[.18,.025],[.24,.065],[.30,.15],[.34,.34],[.40,.75]]),air:.018,
+});
 const N=8,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 const hipsTurn=new Quaternion(),frame=new Quaternion(),inverse=new Quaternion(),parent=new Quaternion(),lean=new Quaternion(),mix=new Quaternion();
 const up=new Vector3(),want=new Vector3(),axis=new Vector3(),centre=new Vector3(),point=new Vector3(),before=new Vector3(),along=new Vector3(),under=new Vector3();
@@ -43,6 +51,14 @@ export function giveWay(at,out,down,r,long){
  return at>to-half&&at<to+half?to+half:at;
 }
 
+const read=(rows,x)=>{let i=0;while(i<rows.length-2&&x>rows[i+1][0])i++;const [x0,y0]=rows[i],[x1,y1]=rows[i+1];return y0+(y1-y0)*Math.max(0,(x-x0)/(x1-x0));};
+// The two angles at which a strip in the direction (dx,dz), hung `at` out from the middle, lies on that back and hangs down behind it: both halves pass over it.
+export function layOver(seat,dx,dz,at,long,rest,longer){
+ const deep=r=>read(BACK[seat],Math.max(0,-dz*r))+read(BACK.flank,Math.abs(dx*r))-BACK.air;
+ const half=(r0,d0,l,from)=>{let a=from;for(let o=.01;o<l;o+=.01){const d=deep(r0+o)-d0;if(o*o+d*d<l*l)a=Math.max(a,Math.atan2(o,d));}while(a<1.7&&d0+l*Math.cos(a)>deep(r0+l*Math.sin(a)))a+=.01;return a;};
+ const a=half(at,0,long,rest);return [a,half(at+long*Math.sin(a),long*Math.cos(a),longer,-.2)];
+}
+
 export function createSkirtLegs(nodes,root,{spec=null}={}){
  const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node]));spec??=named.has(TASSET.name+'0A')?TASSET:SKIRT;const hips=named.get('Hips'),strips=[];
  for(let i=0;i<N;i++){const a=named.get(spec.name+i+'A'),b=named.get(spec.name+i+'B');if(!a||!b)return null;for(const n of [a,b])n.rotationQuaternion=n.rotationQuaternion??n.rotation.toQuaternion();strips.push({a,b,restA:a.rotationQuaternion.clone(),restB:b.rotationQuaternion.clone(),x:0,y:0});}
@@ -52,6 +68,12 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  const S=[],need1=new Float64Array(N),need2=new Float64Array(N);for(let i=0;i<2*(spec.thigh.length+spec.shin.length+boot.length+sole.length);i++)S.push([0,0,0,0]);
  const sat=[0,0],aim=[[0,1],[0,1]];   // stiff strips: how far each thigh is raised over level (somebody sits on the ground), and which way it points
  let live=false,vx=0,vz=0,ready=false;const seat=new Vector3(),facing=new Quaternion(),unfacing=new Quaternion();let scale=1;
+ // astride(seat, weight): in the saddle ('saddle'), behind it ('behind') or on her feet (null); 0..1 while she gets on and off.
+ let laid=null,ridden=0;const beds=new Map();
+ function astride(seat,weight=1){
+  ridden=seat&&!spec.stiff?clamp(weight,0,1):0;if(!ridden)return;laid=beds.get(seat);
+  if(!laid)beds.set(seat,laid=DIR.map(([dx,dz],i)=>dz>.01?null:layOver(seat,dx,dz,spec.at[i],L1[i],A1[i],L2[i])));
+ }
  const over=(a,s,i,dx,dz,apart,top)=>giveWay(a,reach(s,dx,dz,apart)-s[3]-spec.at[i],top-s[1],s[3]*(.80+(dz>0?.20:-.14)*dz*dz),L1[i]+L2[i]);
  function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.x=s.y=0;}live=false;vx=vz=0;}
  function update(seconds){
@@ -87,6 +109,8 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
     // past the upper half's end (a calf kicked back, or under her when she kneels): it leans as far as the lower half, laid as level as it goes, needs to pass over that
     else if(far<L1[i]+L2[i]+.02)a=Math.max(a,spec.hemMost+Math.asin(clamp((s[3]+out*Math.cos(spec.hemMost)-depth*Math.sin(spec.hemMost))/L1[i],-1,1)));}
    need1[i]=a;push+=Math.max(0,a-A1[i]);
+   // on the horse, and lifted off it a little by the wind of a gallop
+   if(ridden&&laid[i])need1[i]=Math.max(a,A1[i]+(laid[i][0]-A1[i])*ridden+Math.max(0,-(vx*dx+vz*dz)*spec.blow)*.4*ridden);
   }
   const drawn=Math.min(spec.least,push/N*spec.taken*N/3);
   const ka1=1-Math.exp(-seconds*spec.out),kb1=1-Math.exp(-seconds*spec.back),ka2=1-Math.exp(-seconds*spec.hemOut),kb2=1-Math.exp(-seconds*spec.hemBack);
@@ -99,6 +123,7 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
    for(const q of S){const depth=top-q[1]-dy;if(depth<-.14||depth>spec.deep)continue;const out=reach(q,dx,dz,apart)-q[3]-rx,down=Math.max(depth,.035),far=Math.hypot(out,down);
     // over the calf, not only past it: a shin kicked back lies nearly level, and its thickness is to be cleared upward
     if(out>-q[3])b=Math.max(b,Math.atan2(out,down)+Math.asin(Math.min(1,q[3]/far)));}
+   if(ridden&&laid[i])b=Math.max(b,A2[i]+(laid[i][1]-A2[i])*ridden);
    need2[i]=b;const hang=(spec.stiff?stiffly:A2[i]*(1-.6*smooth(.15,.8,s.x)))+blow*1.4,a2=clamp(Math.max(b,hang),-.35,spec.hemMost),y=a2-A2[i];s.y=live&&!jump?s.y+(y-s.y)*(y>s.y?ka2:kb2):y;if(b>-1)s.y=Math.max(s.y,Math.min(spec.hemMost,b)-A2[i]);
   }
   live=ready=true;seat.copyFrom(centre);facing.copyFrom(frame);unfacing.copyFrom(inverse);scale=size;
@@ -124,5 +149,5 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
   for(const b of spec.bumps){const off=Math.abs(Math.atan2(Math.sin(round-b.at),Math.cos(round-b.at)));wide+=(b.out+(b.wide<3?girth:0))*(1-smooth(b.wide*.75,b.wide*1.25,off))*smooth(b.from-.02,b.from+.01,low)*(1-smooth(b.to-.01,b.to+.02,low));}
   const c=Math.cos(turn),deep=(wide-r)*c;if(!(deep>-.2))return -1;away.copyFromFloats(spot.x/r*c,Math.sin(turn),spot.z/r*c).rotateByQuaternionToRef(facing,away);return deep*scale;
  }
- return {strips,rest,update,inside,get need(){return [Array.from(need1),Array.from(need2)];}};
+ return {strips,rest,update,inside,astride,get need(){return [Array.from(need1),Array.from(need2)];}};
 }
