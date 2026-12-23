@@ -52,6 +52,8 @@ test('the whole cut with the real witch: nothing pops, hands keep the floor, the
  let first=null,seen=null,cutShot=null;const still=new Map(),floorLow=[];
  for(let i=0;i<900;i++){
   await s.tick();const {cut,fx}=s.parts();if(!cut.active)break;const w=s.witch(),b=fx.show.beat;
+  // Whatever frame is drawn from here on: if she is there at all, she is in the cut's hands and folded up small.
+  if(w?.active&&w.actor.isEnabled()){assert.equal(cut.held,w,'held the moment she is in: '+b);if(b<C.crawl)assert.ok(fx.rig.headAt.y-cut.at.y<1.6,'folded: '+(fx.rig.headAt.y-cut.at.y).toFixed(2));}
   if(w?.active&&cut.held===w){
    first??=b;
    // While she has not begun to rise, what is out of the flesh is limbs and the edge of her skirts, never her face or chest.

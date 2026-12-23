@@ -67,7 +67,7 @@ export const ELENA_FIGHT=Object.freeze({
  // Speaker stands center-right facing the foreground listener on the far right, keeping the speaker's face
  // clear of both the left 2D portrait and the listener.
  intro:Object.freeze({burst:3,last:5,body:.78,heroEye:1.22,face:4.8,close:3.9,hero:4.7,side:.52,beta:1.38,shift:.82,stand:3.7,blend:.28}),
- // The turn (elena-turn-cut.js has its beats; the long version is 15.7 s to the domain, the one for those who have seen it 5.1 s).
+ // The turn (elena-turn-cut.js has its beats; the long version is 16.6 s to the domain, the one for those who have seen it 5.1 s).
  // lead: seconds in which the picture goes black over her last fall; under the black she is set on her knees at her own place
  // before the altar (kneel: the clip and the moment of it), the hero `hero` metres from her, `aside` radians off her front.
  // wait: seconds the flesh goes on heaving for a witch who is late before the dark veil; cap: the longest wait.
@@ -211,7 +211,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   if(pose==='still'){foe.storyHold=still;return;}
   if(pose==='rise'){
    // The witch: her idle, and the turn's pose over it (elena-turn-rig.js); then the tears where her limbs really are.
-   const made=fx;if(made?.rig.bind(foe)){made.rig.apply(1/60);foe.storyHold=dt=>{if(!made.rig.bound)return;made.rig.apply(dt);made.show.settle(made.show.beat);};return;}
+   const made=fx;if(made?.rig.bind(foe)){made.show.pose(turn.t);made.rig.apply(1/60);made.rig.apply(1/60);foe.storyHold=dt=>{if(!made.rig.bound)return;made.rig.apply(dt);made.show.settle(made.show.beat);};return;}
    pose='pray';
   }
   if(pose==='kneel'){
@@ -377,14 +377,18 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   common(dt);const T=F.turn,made=effects(),show=made?.show,C=TURN_CUT;turn.t+=dt;
   if(cut.time>=T.lead)stageTurn(first,made);
   if(cut.staged){
-   if(second?.brain?.hp>0&&cut.held!==second){hold(second,'rise');cut.revealAt=cut.time;if(cut.skipped){veil(false);end(true);setStage(2);return;}}
+   takeWitch(second);if(cut.skipped&&cut.held?.phase===2){veil(false);end(true);setStage(2);return;}
    const witch=cut.held?.phase===2?cut.held:null;
    if(witch||turnBeat(cut.seconds+dt,cut.short)<C.gate)cut.seconds+=dt;else{cut.late+=dt;if(cut.late>=T.wait)veil(true);}
    if(witch&&cut.veilOn)veil(false);
    const b=turnBeat(cut.seconds,cut.short);
    // The flesh has closed over her: the saint goes and the witch comes inside it (EncounterElena.updateDeath, which a held foe
    // does not run).
-   if(!cut.asked&&first&&(b>=C.swap||cut.skipped)){cut.asked=true;first.transformRequested=true;first.onTransform?.(first);}
+   if(!cut.asked&&first&&(b>=C.swap||cut.skipped)){
+    cut.asked=true;first.transformRequested=true;
+    // She is folded up in the same breath that brings her in, not a frame later: no picture may ever show her standing there.
+    Promise.resolve(first.onTransform?.(first)).then(()=>{if(cut.active&&cut.kind==='turn')takeWitch(findWitch());},()=>{});
+   }
    if(!witch&&first){const spine=first.nodes?.['mixamorig:Spine2']?.getAbsolutePosition?.();if(spine&&Number.isFinite(spine.y))show?.root(spine.x,spine.y,spine.z);}
    show?.update(b,turn.t,dt,told);
    // In the dark until the moon climbs from the floor to her face, which it finds last.
@@ -405,6 +409,8 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   made?.domain?.update?.(dt,{player,boss:second??first});
   if(cut.time>=T.cap+turnSeconds(cut.short)){end(true);setStage(2);}
  }
+ function takeWitch(witch){if(witch?.brain?.hp>0&&cut.held!==witch){hold(witch,'rise');cut.revealAt=cut.time;}}
+ function findWitch(){const foes=api.battle?.encounters;if(foes)for(let i=0;i<foes.length;i++){const foe=foes[i];if(foe.kind==='elena'&&foe.phase===2&&foe.active&&foe.brain)return foe;}return null;}
  // A shot of the turn: the camera is put where it says, never into rock.
  function shootTurn(v){
   const camera=cut.camera;if(!camera)return;const f=cut.focus;f.x=v.x;f.y=v.y;f.z=v.z;if(v.cut)f.snap=true;

@@ -1,5 +1,5 @@
 // The turn of Elena, the first climax of the game (0.4, user 2026-12-24): hush, swelling, the crawl, the rise, the prayer.
-// One clock of beats (seconds of the long version) drives everything: the flesh (elena-turn-mass.js), her joints
+// One clock of beats (near enough the seconds of the long version) drives everything: the flesh (elena-turn-mass.js), her joints
 // (elena-turn-rig.js), the floor and the air, the shots, the sounds. The short version (a turn seen before) runs over
 // the same clock in leaps, so there is one choreography.
 //
@@ -34,17 +34,19 @@ export const TURN_CUT=Object.freeze({
  ].map(l=>Object.freeze({...l,out:Object.freeze(l.out)}))),
  // The arms that open behind her in the prayer: index in the list above, where the wrist goes (side, up, forward).
  retable:Object.freeze([{i:4,at:[2.75,4.15,-1.35]},{i:5,at:[-2.05,4.10,-1.35]},{i:6,at:[1.75,5.05,-1.75]},{i:7,at:[-1.10,5.00,-1.80]}].map(l=>Object.freeze({...l,at:Object.freeze(l.at)}))),
+ // The long version: the clock itself, but the crawl and the rise are heavier than their beats (nine tenths of the speed).
+ long:Object.freeze([[0,0],[6.2,6.2],[11.256,10.75],[14.867,14],[16.567,15.7]].map(Object.freeze)),
  // The short version: [seconds, beat] corners of its clock; between them the beats run evenly.
  short:Object.freeze([[0,4.5],[1.25,6.2],[1.3,9.35],[2.4,10.75],[2.45,11.35],[4.1,14.0],[5.1,15.7]].map(Object.freeze)),
 });
 
-// Seconds of the cut to its beat. The long version is the clock itself.
+// Seconds of the cut to its beat, by the version's corners.
 export function turnBeat(seconds,short=false,cut=TURN_CUT){
- if(!short)return seconds;const rows=cut.short;
+ const rows=short?cut.short:cut.long;
  for(let i=1;i<rows.length;i++)if(seconds<=rows[i][0]){const a=rows[i-1],b=rows[i];return mix(a[1],b[1],(seconds-a[0])/(b[0]-a[0]));}
  return rows[rows.length-1][1]+(seconds-rows[rows.length-1][0]);
 }
-export const turnSeconds=(short=false,cut=TURN_CUT)=>short?cut.short[cut.short.length-1][0]:cut.end;
+export const turnSeconds=(short=false,cut=TURN_CUT)=>{const rows=short?cut.short:cut.long;return rows[rows.length-1][0];};
 
 // ── the shots ──────────────────────────────────────────────────────────────────────────────────────────────────
 // at: what it looks at: a place [side,up,forward] or a live point ('exit0' where the first hand comes through, 'hand0' its
@@ -62,7 +64,7 @@ export const TURN_SHOTS=Object.freeze({
  FOOT:   S(9.24,'foot',[-.22,-.16],[1.49,1.51],[4.2,3.8],[.74,.74],.02),
  SWARM:  S(9.86,[.1,1.10,-.25],[.50,.36],[1.18,1.26],[7.8,6.9],[.76,.76],.022),
  // In profile while the back is bent (its line is the picture), then round to her front as she straightens.
- CLIMB:  S(10.86,'climb',[1.36,.10],[1.47,1.62],[6.6,3.0],[.72,.66],.006),
+ CLIMB:  S(10.86,'climb',[1.36,.10],[1.47,1.62],[7.4,3.3],[.72,.66],.006),
  PRAYER: S(14.02,[.42,3.12,-.4],[.0,.0],[1.60,1.60],[8.2,7.3],[.80,.80],.003),
 });
 const ORDER=Object.values(TURN_SHOTS),NAMES=Object.keys(TURN_SHOTS);
@@ -238,6 +240,8 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
   },
   // After her joints are set (they are set in the boss's own turn of the frame): the tears where they really are.
   settle(b){tears(b);},
+  // Her pose for the beat it is now, before her joints are first set (she has just been brought in).
+  pose(t){const b=Math.max(0,last);body(b,t);limbs(b,t);},
   shoot,
   heart,size,
   // 0..1: how much of her is still in the dark, from the floor up; the moonlight finds her face last.
