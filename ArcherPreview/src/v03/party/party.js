@@ -229,8 +229,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   magic.cast({from:handOf(body,c.yaw,lance?.62:.5,1.18),yaw:c.yaw,target:c.target,damage:lance?lightLance(attack()):lightBolt(attack()),heavy:lance,dark:dark?1:0,pierce:lance?1:0});
   sound(dark?'v04_dark_bolt':lance?'v04_light_lance':'v04_light_bolt',{volume:1,rate:lance?dark?.93:1:.97+Math.random()*.07});
  }
- // How often she has done each of these herself (the lessons of the first fights, story.js runTips).
- const deeds={lance:0,heal:0,bless:0};
+ // How often she has done each of these herself (party-lessons.js).
+ const deeds={quick:0,lance:0,heal:0,bless:0,swap:0};
  function healAll(){
   const b=battle(),max=b?.playerMaxHp??1,gain=Math.round(max*CAST.heal_);healWait=CAST.heal.wait;
   if(b?.combat){const before=b.combat.hp;b.combat.hp=Math.min(max,before+gain);const got=Math.round(b.combat.hp-before);if(got>0)api.showHealNumber?.(got);}
@@ -397,7 +397,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   const radius=api.playerRadius?.()??.35,free=openSpot(api,spot,radius);
   actor.position.x=free.x;actor.position.z=free.z;world().terrain?.place?.(actor.position);actor.rotation.y=spot.yaw+(api.forwardYaw?.()??0);
   active=next;allyId=previous;ally=makeAlly(previous);ally.set(old.x,old.z,old.yaw);
-  swapWait=SWAP_WAIT;settle();collect();hideHero();applyMode();lastX=actor.position.x;lastZ=actor.position.z;
+  swapWait=SWAP_WAIT;deeds.swap++;settle();collect();hideHero();applyMode();lastX=actor.position.x;lastZ=actor.position.z;
   magic?.pass?.({x:old.x,y:heightAt(old.x,old.z),z:old.z},{x:free.x,y:heightAt(free.x,free.z),z:free.z},dark?1:0);lit=1.4;sound('v04_party_swap',{volume:1});
   played?.set(active);b?.onChange?.(b);api.onPartySwap?.(active);onEvent({type:'swap',to:active});return true;
  }
@@ -544,8 +544,10 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   const one=lying.one;one.x=ghostAt.x;one.z=ghostAt.z;one.y=heightAt(ghostAt.x,ghostAt.z)+(ghostAt.up??0);one.yaw=ghostAt.yaw??0;one.raise=lying.raise;
   body.at(one.x,one.y,one.z,one.yaw);body.play(POSES.lying.clip,{rate:0,loop:false,time:0});lying.rig.set(POSES.lying,{cut:true});body.pose(dt);const living=body.record?.living;if(living){living.set({look:false,breath:0});living.shut(1);}layBody(one,body.root);lying.raise=lying.rig.apply(dt,{facing:one.yaw});
  }
+ // At the title they fight by themselves: Tab belongs to its menu.
+ let deaf=false;
  const onKey=event=>{
-  if(event.code!=='Tab'||event.repeat||event.altKey||event.ctrlKey||event.metaKey||!playing||members.length<2&&!ghost&&!call)return;
+  if(deaf||event.code!=='Tab'||event.repeat||event.altKey||event.ctrlKey||event.metaKey||!playing||members.length<2&&!ghost&&!call)return;
   if(doc.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT/.test(event.target?.tagName??''))return;
   event.preventDefault();event.stopPropagation();ask();
  };
@@ -554,13 +556,14 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  return {
   // roster: {members, active?, dark?, soon?} or null. Called whenever the story's place changes.
   set(roster){
-   const list=roster?.members??[];wanted=list.length?{members:list,soon:roster.soon??[]}:null;const had=ghost;mayswap=roster?.swap!==false;ghost=roster?.ghost??null;ghostAt=roster?.ghostAt??null;call=roster?.call??null;numb=0;performing=null;
+   // Out of the title's fight into a record: the bodies stay, who is played and how they are is the record's.
+   if(deaf&&roster&&roster.title!==true){active=null;health.clear();breath.clear();}deaf=roster?.title===true;const list=roster?.members??[];wanted=list.length?{members:list,soon:roster.soon??[]}:null;const had=ghost;mayswap=roster?.swap!==false;ghost=roster?.ghost??null;ghostAt=roster?.ghostAt??null;call=roster?.call??null;numb=0;performing=null;
    const place=roster?.place??null;if(place!==post){post=place;met=!place;}
    if(!wanted){if(blessed>0)endBless();if(on()||owner){members=[];active=null;release();hud?.set({members:[],active:null,shown:false,heals:false});applyMode();}return;}
    const same=list.length===members.length&&list.every((id,i)=>id===members[i]);const joined=same?null:list.find(id=>members.length&&!members.includes(id))??null;
    // Light or dark is another body: everybody is built anew, on the same places.
    const turned=dark!==!!roster.dark&&!!owner;dark=!!roster.dark;
-   if(same&&!turned){if(owner&&lacking())void grow();else if(ghost!==had&&owner&&built===turn)settle();return;}
+   if(same&&!turned&&active){if(owner&&lacking())void grow();else if(ghost!==had&&owner&&built===turn)settle();return;}
    members=[...list];if(joined)fresh=joined;
    if(!active||!members.includes(active)){const last=mayswap?played?.get():null,next=roster.active&&members.includes(roster.active)?roster.active:last&&members.includes(last)?last:members[0];if(active&&battle()?.combat){health.set(active,battle().combat.hp/(battle().playerMaxHp||1));}if(active&&next&&next!==active)changeBreath(active,next);active=next;}
    // Whoever is played is played again after a reload (played: boot.js keeps it with the record).
@@ -615,8 +618,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if(close){const k=vain?Math.max(.25,1.1-fade*.34):1,s=magic.gather({dark:dark?1:0});s.held=false;s.x=chest?.x??at.x;s.y=(chest?.y??(at.y??y)+.9)+.12;s.z=chest?.z??at.z;s.size=.30+.34*k;s.seconds=vain?.7+.5*k:1.7;s.strength=k;
     magic.ring({x:s.x,y:at.y??y,z:s.z,radius:vain?.5+.35*k:1.15,seconds:s.seconds+.1,dark:dark?1:0,strength:vain?.45*k:.8});sound('v04_heal_prayer',{volume:vain?.32+.4*k:1,rate:vain?.92+.04*k:1});return;}
    magic.ring({x:at.x,y:at.y??y,z:at.z,radius:vain?1.25:1.7,seconds:vain?1.1:1.8,dark:dark?1:0,strength:vain?.8:1});magic.burst(at.x,(at.y??y)+.55,at.z,{size:vain?.9:1.35,dark:dark?1:0,seconds:vain?.7:.9});if(!vain)vfx()?.blessing?.({x:at.x,y:at.y??y,z:at.z},{kind:'heal'});sound('v04_heal_prayer',{volume:vain?.68:1,rate:vain?.92:1});},
-  // The next heal is there at once (a step that asks for it).
-  freshen(){healWait=0;},
+  // The next heal and blessing are there at once (a step or a lesson that asks for one).
+  freshen(){healWait=blessWait=0;},
   // Once per game frame. state: {playing, blocked}.
   update(dt,state){
    playing=!!state?.playing&&!state.blocked;drawDt=Math.min(.1,drawDt+Math.max(0,dt));
@@ -640,7 +643,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if(playing)rest(dt);
    magic?.update(dt);shine(dt);watch();
    hud??=createPartyHud({doc,host:root,onPick:id=>{if(id!==active)ask();},onSkill:held=>skillHeld(held)});
-   const b=battle();face.members=members;face.active=active;face.shown=playing;face.heals=casterNow();face.fresh=playing?fresh:null;face.ghost=ghost;face.call=call;face.swap=mayswap;hud.set(face);if(playing)fresh=null;
+   const b=battle();face.members=members;face.active=active;face.shown=playing;face.heals=casterNow()&&!world().riding?.active;face.fresh=playing?fresh:null;face.ghost=ghost;face.call=call;face.swap=mayswap;hud.set(face);if(playing)fresh=null;
    for(const id of members){hud.life(id,id===active?(b?.playerHp??1)/(b?.playerMaxHp||1):health.get(id)??1);hud.breath(id,breathOf(id));}hud.cooldown(healWait/CAST.heal.wait);hud.blessing(blessed/CAST.bless.seconds);
   },
   // A map trip or the title: bodies and light go with the player model that is leaving.

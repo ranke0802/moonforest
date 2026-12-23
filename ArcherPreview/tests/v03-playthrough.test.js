@@ -34,7 +34,10 @@ import {elenaJournal} from '../src/v03/data/chapter2.js';
 import {LEGACY_ORDER} from '../src/v03/quest-migration.js';
 
 // Another test may play with this page and this player (v04-chapter1-end.test.js): it takes them without the runs below.
-const test=globalThis.playthroughLibrary?()=>{}:nodeTest;
+// playthroughWords: only the walks of these languages (v03-playthrough-words-*.test.js), so that the five run beside each
+// other in the workflow; this file by itself keeps Korean and everything that is not about words.
+const WORDS=globalThis.playthroughWords??null,LANGUAGES=WORDS??['ko'];
+const test=globalThis.playthroughLibrary||WORDS?()=>{}:nodeTest,wordTest=globalThis.playthroughLibrary?()=>{}:nodeTest;
 setTypewriterEnabled(false);
 // The bodies of chapter 2 are models: there is no page to load them from.
 globalThis.fetch=async()=>{throw new Error('no network in the playthrough');};
@@ -598,8 +601,8 @@ function foreignText(seen,lang){
  }
  return out;
 }
-for(const lang of ['ko','en','ja','vi','zh']){
- test(`${lang}: 1장(의뢰 포함)과 2장을 끝까지, 보이는 문구가 모두 ${lang}`,{timeout:240000},async()=>{
+for(const lang of LANGUAGES){
+ wordTest(`${lang}: 1장(의뢰 포함)과 2장을 끝까지, 보이는 문구가 모두 ${lang}`,{timeout:240000},async()=>{
   const notes=[],h=harness({lang}),p=createPlayer(h,{notes});
   try{
    await playChapterOne(h,p,{errands:true});
@@ -616,8 +619,8 @@ for(const lang of ['ko','en','ja','vi','zh']){
 }
 
 // 0.4: chapter 2 by itself, from a record that has cleared chapter 1.
-for(const lang of ['ko','en','ja','vi','zh']){
- test(`${lang}: 2장을 처음부터 끝까지, 보이는 문구가 모두 ${lang}`,{timeout:120000},async()=>{
+for(const lang of LANGUAGES){
+ wordTest(`${lang}: 2장을 처음부터 끝까지, 보이는 문구가 모두 ${lang}`,{timeout:120000},async()=>{
   const seeded=seedSlot({cursor:{v:2,id:'#end',quest:QUESTS.length,step:0,count:0,done:[]},map:'village'});
   seeded.local.setItem(E+':slot1:v03-chapters-v1',JSON.stringify({id:2,done:[1]}));
   const h=harness({...seeded,lang}),notes=[],p=createPlayer(h,{notes});

@@ -1,6 +1,7 @@
 // Who is being played (0.4, chapter 2): the two companions' pictures with their health, and the saint's healing button.
 // A tap on the other picture, or Tab, changes hands. Text and styles are written only when they change.
 import {t} from '../i18n.js';
+import {personTitle} from '../party-gear.js';
 import {PORTRAITS} from '../portraits.js';
 
 const FACE=Object.freeze({elena:'saint',joachim:'joachim',rika:'hero'});
@@ -60,27 +61,28 @@ html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loa
 #app[data-hud-input=touch] .v03-party button.is-active{transform:scale(1.1)}
 #app[data-hud-input=touch] .v03-party button{width:48px;height:48px}
 @media (max-height:540px){.v03-party{--map-end:calc(env(safe-area-inset-top) + 184px);gap:20px}.v03-party button{width:46px;height:46px}#app[data-hud-input=touch] .v03-party button{width:44px;height:44px}}
-/* Elena throws light: her attack button shows it instead of the sword. */
-#app[data-party=light] #attack-button>.hud-v1-sprite{visibility:hidden}
-#app[data-party=light] #attack-button::before,#app[data-party=light] #attack-button::after{content:""!important;position:absolute;pointer-events:none;box-sizing:border-box;left:0;top:0;width:100%;height:100%}
-#app[data-party=light] #attack-button::before{border-radius:50%;background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);opacity:var(--mf-touch-art,.62)}
-#app[data-party=light] #attack-button::after{background:#fff1c4;opacity:.92;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6 3.6 8.7 9.6 9.6v1.8c-6 .9-8.7 3.6-9.6 9.6-.9-6-3.6-8.7-9.6-9.6v-1.8c6-.9 8.7-3.6 9.6-9.6Z'/%3E%3Ccircle cx='19.2' cy='4.8' r='1.5'/%3E%3Ccircle cx='4.6' cy='19' r='1.2'/%3E%3C/svg%3E") center/52% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6 3.6 8.7 9.6 9.6v1.8c-6 .9-8.7 3.6-9.6 9.6-.9-6-3.6-8.7-9.6-9.6v-1.8c6-.9 8.7-3.6 9.6-9.6Z'/%3E%3Ccircle cx='19.2' cy='4.8' r='1.5'/%3E%3Ccircle cx='4.6' cy='19' r='1.2'/%3E%3C/svg%3E") center/52% no-repeat}
-#app[data-party=light] #attack-button:is([data-hud-sprite-state=press],[data-hud-sprite-state=held])::before{opacity:.95;border-color:#ffe7a6}
-#app[data-hud-input=pc][data-party=light] #attack-button::before,#app[data-hud-input=pc][data-party=light] #attack-button::after{width:40px;height:40px}
+/* Elena throws light: her attack button shows it instead of the sword. In the saddle it is the horse's charge, for her as for everyone. */
+#app[data-party=light]:not([data-v03-riding=mounted]) #attack-button>.hud-v1-sprite{visibility:hidden}
+#app[data-party=light]:not([data-v03-riding=mounted]) #attack-button::before,#app[data-party=light]:not([data-v03-riding=mounted]) #attack-button::after{content:""!important;position:absolute;pointer-events:none;box-sizing:border-box;left:0;top:0;width:100%;height:100%}
+#app[data-party=light]:not([data-v03-riding=mounted]) #attack-button::before{border-radius:50%;background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);opacity:var(--mf-touch-art,.62)}
+#app[data-party=light]:not([data-v03-riding=mounted]) #attack-button::after{background:#fff1c4;opacity:.92;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6 3.6 8.7 9.6 9.6v1.8c-6 .9-8.7 3.6-9.6 9.6-.9-6-3.6-8.7-9.6-9.6v-1.8c6-.9 8.7-3.6 9.6-9.6Z'/%3E%3Ccircle cx='19.2' cy='4.8' r='1.5'/%3E%3Ccircle cx='4.6' cy='19' r='1.2'/%3E%3C/svg%3E") center/52% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5c.9 6 3.6 8.7 9.6 9.6v1.8c-6 .9-8.7 3.6-9.6 9.6-.9-6-3.6-8.7-9.6-9.6v-1.8c6-.9 8.7-3.6 9.6-9.6Z'/%3E%3Ccircle cx='19.2' cy='4.8' r='1.5'/%3E%3Ccircle cx='4.6' cy='19' r='1.2'/%3E%3C/svg%3E") center/52% no-repeat}
+#app[data-party=light]:not([data-v03-riding=mounted]) #attack-button:is([data-hud-sprite-state=press],[data-hud-sprite-state=held])::before{opacity:.95;border-color:#ffe7a6}
+#app[data-hud-input=pc][data-party=light]:not([data-v03-riding=mounted]) #attack-button::before,#app[data-hud-input=pc][data-party=light]:not([data-v03-riding=mounted]) #attack-button::after{width:40px;height:40px}
 html:has(.v03-party:not([hidden])) .v03-tip{right:max(118px,env(safe-area-inset-right))}
 @media (pointer:coarse){html:has(.v03-party:not([hidden])) .v03-tip{right:auto}}
 @media (prefers-reduced-motion:reduce){.v03-party button,.v03-party .life i,.v03-party .wind i{transition:none}.v03-party button.is-new,.v03-party button.is-called,.v03-party.is-fading .buff{animation:none}}
 `;
 // Two strokes going up: breath that comes back faster.
 const RISE='M12 2.500 20 10.500H15.200V13.500H8.800V10.500H4ZM8.800 15.500H15.200V18H8.800ZM8.800 20H15.200V21.500H8.800Z';
-const LEAF='M12 2c2.6 2.7 2.6 5.5 0 8.2C9.4 7.500 9.400 4.700 12 2Zm0 20c-2.600-2.700-2.600-5.500 0-8.200 2.600 2.700 2.600 5.500 0 8.200ZM2 12c2.700-2.600 5.500-2.600 8.200 0C7.500 14.600 4.700 14.600 2 12Zm20 0c-2.700 2.600-5.500 2.600-8.200 0 2.700-2.600 5.500-2.600 8.200 0Z';
+// The plain healing cross every player knows (user, 2026-12-24).
+const CROSS='M9.7 2.5h4.6a1.3 1.3 0 0 1 1.3 1.3v4.6h4.6a1.3 1.3 0 0 1 1.3 1.3v4.6a1.3 1.3 0 0 1-1.3 1.3h-4.6v4.6a1.3 1.3 0 0 1-1.3 1.3H9.7a1.3 1.3 0 0 1-1.3-1.3v-4.6H3.8a1.3 1.3 0 0 1-1.3-1.3V9.7a1.3 1.3 0 0 1 1.3-1.3h4.6V3.8a1.3 1.3 0 0 1 1.3-1.3Z';
 
 // onSkill(held): the light's button goes down and up (a tap heals, a hold blesses).
 export function createPartyHud({doc,host,onPick=()=>{},onSkill=()=>{}}){
  if(!doc.getElementById(STYLE_ID)){const style=doc.createElement('style');style.id=STYLE_ID;style.textContent=CSS;doc.head.append(style);}
  const root=doc.createElement('div');root.className='v03-party';root.hidden=true;
  const heal=doc.createElement('button');heal.type='button';heal.className='v03-party-heal';heal.hidden=true;
- heal.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${LEAF}"/></svg><span class="cool"></span><span class="bless"></span><kbd>F</kbd>`;
+ heal.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${CROSS}"/></svg><span class="cool"></span><span class="bless"></span><kbd>F</kbd>`;
  const press=event=>{event.preventDefault();event.stopPropagation();try{heal.setPointerCapture?.(event.pointerId);}catch{/* a finger already gone */}heal.classList.add('is-held');onSkill(true);};heal.addEventListener('pointerdown',press);
  const let_go=event=>{if(!heal.classList.contains('is-held'))return;event.preventDefault();event.stopPropagation();heal.classList.remove('is-held');onSkill(false);};
  for(const kind of ['pointerup','pointercancel','lostpointercapture'])heal.addEventListener(kind,let_go);
@@ -108,8 +110,10 @@ export function createPartyHud({doc,host,onPick=()=>{},onSkill=()=>{}}){
    if(key!==names){names=key;for(const [id,item] of rows)if(!list.includes(id)){item.button.remove();rows.delete(id);}for(const id of list)if(!rows.has(id))rows.set(id,row(id));active=null;}
    // One companion alone needs no pictures to choose from.
    const hide=!shown||list.length<2;if(root.hidden!==hide)root.hidden=hide;
-   if(who!==active){active=who;for(const [id,item] of rows){item.button.classList.toggle('is-active',id===who);item.button.setAttribute('aria-pressed',String(id===who));item.button.setAttribute('aria-label',t('party.name.'+id)+(id===who?'':' · '+t('party.swap')));item.button.title=item.button.getAttribute('aria-label');}}
-   for(const [id,item] of rows){const mode=id===ghost?'gone':id===call?'called':!swap?'shut':'';if(item.mode!==mode){item.mode=mode;for(const name of ['gone','called','shut'])item.button.classList.toggle('is-'+name,mode===name);if(mode==='gone'||mode==='called')item.button.setAttribute('aria-label',t('party.name.'+id));}}
+   if(who!==active){active=who;for(const [id,item] of rows){item.button.classList.toggle('is-active',id===who);item.button.setAttribute('aria-pressed',String(id===who));}}
+   for(const [id,item] of rows){const mode=id===ghost?'gone':id===call?'called':!swap?'shut':'';if(item.mode!==mode){item.mode=mode;for(const name of ['gone','called','shut'])item.button.classList.toggle('is-'+name,mode===name);}
+    // What they are called goes with the story (i18n.js speaker).
+    const label=(personTitle(id)??id)+(mode||id===who?'':' · '+t('party.swap'));if(item.label!==label){item.label=label;item.button.setAttribute('aria-label',label);item.button.title=label;}}
    if(fresh&&rows.has(fresh)){const button=rows.get(fresh).button;button.classList.remove('is-new');void button.offsetWidth;button.classList.add('is-new');}
    const noHeal=!shown||!heals;if(heal.hidden!==noHeal){heal.hidden=noHeal;heal.title=t('party.heal');heal.setAttribute('aria-label',t('party.heal'));}
   },

@@ -37,7 +37,9 @@ export const STAGE_SETS=Object.freeze({
    eside:{eye:[1.05,.62,.98],aim:[-.02,-.02,.70],drift:.02},jsit:{eye:[.10,1.0,.98],aim:[-.42,.04,.76],drift:.02},esit:{eye:[.02,.98,.94],aim:[.32,-.06,.70],drift:.02},
    // She rings; he sleeps on.
    bell:{eye:[-1.10,-.44,1.50],aim:[.05,-.29,1.29],drift:.02}}}),
- council:Object.freeze({at:{x:.4,z:49.4},yaw:deg(180),side:1,people:{j:[.85,-.55,-14],e:[-.85,-.10,24],c:[.1,1.25,180],h:[2.45,.35,-118]},look:{e:'c',j:'c',c:'j',h:'j'},cams:{j:{eye:[.60,.80,1.62],aim:[.88,-.55,1.50]},wide:{eye:[-1.1,-4.3,2.35],aim:[.35,.2,.95],drift:.02}}}),
+ council:Object.freeze({at:{x:.4,z:49.4},yaw:deg(180),side:1,people:{j:[.85,-.55,-14],e:[-.85,-.10,24],c:[.1,1.25,180],h:[2.45,.35,-118]},look:{e:'c',j:'c',c:'j',h:'j'},cams:{j:{eye:[.60,.80,1.62],aim:[.88,-.55,1.50]},wide:{eye:[-1.1,-4.3,2.35],aim:[.35,.2,.95],drift:.02},
+  // The chief and Joachim apart from the rest, and Halian behind them, nearer than they think.
+  aside:{eye:[-.55,-1.55,1.62],aim:[1.0,.55,1.36],drift:.02}}}),
  backs:Object.freeze({at:{x:-.4,z:51.6},yaw:deg(0),out:deg(0),side:1,people:{j:[.35,.9,0],h:[-.75,-.6,15]},look:{j:'h',h:'out'}}),
  // The shaman's camp in the rain: Halian over the jars, the two of them behind him.
  camp:Object.freeze({at:{x:3.0,z:3.7},yaw:deg(35),out:deg(35),side:-1,people:{h:[.95,.85,-20],j:[-.62,-.35,12],e:[.15,-.62,10]},look:{e:'h',j:'h',h:'down'},reach:1.1}),

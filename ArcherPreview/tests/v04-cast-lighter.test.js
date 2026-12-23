@@ -52,6 +52,11 @@ for(const id of ['apprentice-elena','joachim'])test(id+': whatever stands in for
  for(const mesh of s.bodies){const hull=mesh.getChildMeshes(true).find(isRuntimeOutline);assert.equal(mesh.getLOD(s.camera)===mesh,hull.getLOD(s.camera)===hull);}
  // Everything made goes, before the model or with it.
  s.lighter.dispose();assert.deepEqual({meshes:s.scene.meshes.length,geometries:s.scene.geometries.length},s.mid);assert.equal(selectShadowLod(s.bodies[0]),s.bodies[0]);
+ // User 2026-12-24: Elena's ribbon was tied, the copies went and came anew, and from seven metres on Joachim was a head and a sword:
+ // the engine keeps a disposed level in the list and draws it. A body that lives on is whole at every distance, without copies and with new ones.
+ const whole=()=>{for(const radius of [3,CAST_LIGHTER.far+3,CAST_LIGHTER.distant+4]){s.camera.radius=radius;s.camera.getViewMatrix(true);for(const mesh of s.drawn){const other=mesh.getLOD(s.camera);assert.ok(other&&!other.isDisposed()&&other.getTotalIndices()>0,mesh.name+' at '+radius+' m');}}
+  for(const mesh of s.bodies)assert.ok(!selectShadowLod(mesh)?.isDisposed(),mesh.name+' in the shadow');};
+ whole();const again=lightenCast({scene:s.scene,gameplayV03:true,touchDevice:true},s.record,DIRECT_CAST[id].height);await again.settled;assert.equal(again.made,swaps.length);whole();again.dispose();whole();
  s.direct.remove();assert.equal(s.scene.meshes.length,s.before.meshes);s.end();
 });
 test('a dense body loses most of its triangles far off and in the shadow; one that is light already stays as it is',async()=>{
