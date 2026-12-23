@@ -11,6 +11,7 @@
 //
 // Lifetime: bodies and light belong to one player model (one map visit); a new one rebuilds them behind the arrival
 // cover (prepare()). Nothing runs while the chapter has no party. No allocation in the frame path.
+import {setLeathers} from '../riding-saddle.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {t} from '../i18n.js';
 import {ALLY,createAlly} from './party-ally.js';
@@ -44,15 +45,19 @@ export const CAST=Object.freeze({
  bless:Object.freeze({clip:'mage_soell_cast',from:.20,at:.80,end:1.45,rate:1.05,wait:24,seconds:90,circle:4.5,stamina:2}),
  hold:.42,skillHold:.40,reach:15,heal_:.26,
 });
+const TURN=Math.PI/180;
 // Two on one horse (user 2026-12-22): he sits in front with the reins, she behind with her hands at his waist. Measured
 // with scripts/check-penetration.js, standing, walking and galloping. Measure again before changing.
-// raise, open: her seat pressed 2 cm into the horse's back, no more and no air under it, and her thighs round it: 1 to 5 cm
-// (with -.06 and .24 it was 11 and 14 cm, 2026-12-23).
+// raise: her seat pressed 2 cm into the horse's back, no more and no air under it.
+// sit: her thighs go forward round the horse and past his hips, the shins down its sides (user 2026-12-23: the skirt shows the line of the
+// thigh; until then they stood straight out to both sides): 2 cm of air to the horse and 3 to him, in a gallop too.
 // wrap, drop, curl: her palms lie against his sides and her fingers close on them (until then her flat hands stood in the air beside him).
-export const PILLION=Object.freeze({behind:.37,raise:-.03,open:.70,limp:.85,lean:.05,hold:Object.freeze({out:.20,up:-.20,fwd:.22,wrap:.5,drop:.2,curl:.42})});
+export const PILLION=Object.freeze({behind:.37,raise:-.03,sit:Object.freeze({out:52*TURN,down:25*TURN,shinOut:20*TURN,shinBack:10*TURN,toe:.30}),limp:.70,lean:.05,hold:Object.freeze({out:.20,up:-.20,fwd:.22,wrap:.5,drop:.2,curl:.42})});
 // Metres a second her walk covers when it is played backwards at its own speed: the steps are shorter than forward.
 const BACKWARD=1.3;
-const FRONT=Object.freeze({irons:true}),CUT=Object.freeze({cut:true}),BUSY=Object.freeze({still:false}),STEPS=Object.freeze({rate:.9,share:.42});
+// Elena alone in the saddle: her own seat, and the irons hung as much shorter as her legs are (metres up and out).
+export const LADY=Object.freeze({irons:true,sit:Object.freeze({out:58*TURN,down:27*TURN,shinOut:18*TURN,shinBack:12*TURN,toe:.12}),leathers:Object.freeze({up:.083,out:.036})});
+const FRONT=Object.freeze({irons:true}),seatOf=id=>id==='elena'?LADY:FRONT,CUT=Object.freeze({cut:true}),BUSY=Object.freeze({still:false}),STEPS=Object.freeze({rate:.9,share:.42});
 const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})();
 // What the warrior does that a caster has no clip for.
 const BORROWED=/^(dodge|jump|air|land|plunge|fall|hit|stagger|knock|down|dead|death|groggy|grab|captured)/i;
@@ -448,7 +453,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
      else body.play('Idle_Stand');
     }
    }
-   body.pose(dt,{carrier:carrier(),forwardYaw:api.forwardYaw?.()??0,hands:!/^(dodge|death|dead)/.test(state),saddle:riding?FRONT:null});
+   if(riding)hangIrons(active,1);
+   body.pose(dt,{carrier:carrier(),forwardYaw:api.forwardYaw?.()??0,hands:!/^(dodge|death|dead)/.test(state),saddle:riding?seatOf(active):null});
    drawAlly(dt,enabled);
   }
  function drawAlly(dt,enabled){
@@ -470,7 +476,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function climber(one){
   let made=climbers.get(one.id);const second=one===mount.rear;if(made&&made.second===second)return made;made?.dispose();
   const body=bodies.get(one.id);made=createClimber(body,{scene,pillion:second?PILLION:null,whistle:WHISTLE[one.id]});made.second=second;
-  const at=second?seat.behind:seat.front;made.seated=()=>{at.carrier=carrier();at.forwardYaw=api.forwardYaw?.()??0;body.follow(api.playerModel(),CUT);body.pose(seat.dt,at);};
+  const at=second?seat.behind:seat.front;made.seated=()=>{if(!second)at.saddle=seatOf(one.id);at.carrier=carrier();at.forwardYaw=api.forwardYaw?.()??0;body.follow(api.playerModel(),CUT);body.pose(seat.dt,at);};
   climbers.set(one.id,made);return made;
  }
  // Its place and pose at the foot of the horse: where a climb begins and a descent ends.
@@ -496,11 +502,14 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
  // Two in the saddle, or not any more.
  function ride(two){pillion=two;sword?.saddle(two);wear();fencing=false;duelist?.leave();allyStroke=null;if(two)placeSword(false);}
+ // The irons as long as the legs of whoever sits in the saddle alone.
+ function hangIrons(id,share){const l=id&&seatOf(id).leathers;setLeathers(world()?.riding?.saddle,(l?.up??0)*share,(l?.out??0)*share);}
  function drawRider(one,dt,enabled,riding){
   const body=bodies.get(one.id);if(!body)return;body.show(enabled);const made=climber(one);
   if(one.t>0&&riding.saddle){
-   seat.dt=dt;(one===mount.rear?seat.behind:seat.front).mounted=ease(.80,.97,one.t);seat.front.shared=mount.duo&&mount.rear.t>.45;climb.saddle=riding.saddle;climb.seated=made.seated;climb.down=one.down;climb.heading=mount.heading;made.draw(one.t,climb);
+   seat.dt=dt;(one===mount.rear?seat.behind:seat.front).mounted=ease(.66,.98,one.t);seat.front.shared=mount.duo&&mount.rear.t>.45;climb.saddle=riding.saddle;climb.seated=made.seated;climb.down=one.down;climb.heading=mount.heading;made.draw(one.t,climb);
    if(one===mount.front){
+    hangIrons(mount.duo?null:one.id,ease(.72,1,one.t));
     if(mount.iron>0&&one.t>=1)made.lend(ease(0,1,mount.iron),riding.saddle);
     const grips=made.reins(ease(.16,.30,one.t),riding.saddle);riding.holdReins?.(grips[0],grips[1]);
     sword?.saddle(mount.duo?ease(.60,.86,one.t):0,ease(0,1,mount.room));

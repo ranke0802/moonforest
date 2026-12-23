@@ -5,6 +5,7 @@
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {DIRECT_CAST,createDirectCastWorld} from '../cast-direct.js';
 import {lightenCast} from '../cast-lighter.js';
+import {createRideCloth,loadRideCloth} from '../ride-cloth.js';
 import {createBareArm} from './bare-arm.js';
 import {createPoseMemory,createRetarget,createStill,readPose,readRig} from './party-rig.js';
 
@@ -21,6 +22,9 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  const aura={strength:0,phase:0};
  // Joachim: whether Elena's ribbon is on his arm yet (bare-arm.js).
  let arm=null,tied=true;
+ // Elena: how her skirt lies on the horse (ride-cloth.js).
+ let ride=null;
+ const astride=(seat,weight)=>{ride?.set(seat,weight);record.cloth?.skirt?.astride?.(ride?.weight??0);};
  const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}],mixed=[{clipId:'',time:0,weight:0},{clipId:'',time:0,weight:1}];
  const root=()=>record?.encounter.actor??null;
  let upright=null,kept=null;
@@ -37,12 +41,14 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   get clip(){return mode==='clip'?clip:null;},get clipTime(){return clipTime;},get mode(){return mode;},place,get yaw(){return yaw;},get height(){return height;},
   length,
   load(){
+   const sheet=id==='elena'?loadRideCloth():null;
    return job??=direct.add('party-'+id,{position:[0,-60,0]}).then(made=>{
     if(disposed){direct.remove();return null;}
     const lighten=bare=>{lighter=lightenCast(world,made,height,{key:bare?id+'-bare':id});};lighten(false);
     record=made;made.living?.lead?.();made.cloth?.lead?.();rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);root().setEnabled(false);
     for(const mesh of made.encounter.asset.meshes??[])mesh.metadata={...mesh.metadata,aura};
     if(id==='joachim'){arm=createBareArm(made.encounter.asset,{before(){lighter?.dispose();lighter=null;},after:lighten});arm.set(!tied);}
+    void sheet?.then(data=>{if(data&&!disposed)for(const mesh of made.encounter.asset.meshes??[])if(mesh.metadata?.moonforestOutline!==true&&(ride??=createRideCloth(mesh,data)))break;});
     scale=height/spec.height;return made;
    });
   },
@@ -69,12 +75,12 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   get strokeTime(){return mode==='stroke'?clipTime:0;},
   // Once per rendered frame, after the warrior's own pose is complete.
   // carrier: the node the warrior's model hangs from (jump height, saddle), read when the body follows her.
-  // mounted 0..1: how far they are in that saddle (a skirt lies on the horse: skirt-legs.js), while they get on or off.
+  // mounted 0..1: how far they are in that saddle (a skirt lies on the horse: ride-cloth.js), while they get on or off.
   // shared: somebody sits close behind, so what hangs down this back lies flat on it.
   // saddle: {behind, raise, open} sits this body where her own hips are in the saddle (metres back and up from there for a
   // second rider), whatever its proportions, its hands and feet where hers are from there (irons), its thighs turned out by `open`, its feet hanging by `limp`; lean: the upper body bent forward by this angle; hold: where both hands go instead (party-rig.js apply).
   pose(dt,{carrier=null,forwardYaw=0,hands=true,saddle=null,hold=null,lean=0,shared=false,mounted=1}={}){
-   if(!record||!shown)return;record.cloth?.hold?.(shared);record.cloth?.skirt?.astride?.(saddle?saddle.behind>0?'behind':'saddle':null,mounted);
+   if(!record||!shown)return;record.cloth?.hold?.(shared);astride(saddle?saddle.behind>0?'behind':'saddle':null,mounted);
    // Under the warrior's own pose it looks where she looks; on its own feet it may look about. A scene that wants more says so after this.
    // It stands and waits (idle-gestures.js) in its own standing clip, and not while there is a fight.
    const living=record.living;if(living){living.set({look:mode==='clip'&&clipLoop,breath:mode==='clip'?1:.5,still:mode==='clip'&&clipLoop&&clip===real('Idle_Stand')&&!world?.v03?.combatLocksTravel,blend:fade>0});living.shut(0);living.watch?.(null);}
@@ -85,7 +91,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
     // Her model stands `scaling` high per unit; this one is sized so that both have the height asked for.
     const own=scale;retargetFit(own/scaling.x);
     node.position.copyFrom(position);node.scaling.setAll(own);
-    readPose(followed.from);followed.retarget.apply(1,{hands,hold,lean,open:saddle?.open??0,limp:saddle?.limp??0,irons:!!saddle?.irons});
+    readPose(followed.from);followed.retarget.apply(1,{hands,hold,lean,open:saddle?.open??0,limp:saddle?.limp??0,irons:!!saddle?.irons,sit:saddle?.sit??null});
     if(saddle){
      back.copyFromFloats(0,saddle.raise??0,-(saddle.behind??0)).rotateByQuaternionToRef(node.rotationQuaternion,back);
      back.addInPlace(jointAt(followed.from.joint('Hips').node)).subtractInPlace(jointAt(rig.joint('Hips').node));node.position.addInPlace(back);position.addInPlace(back);
@@ -112,20 +118,20 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   // and all, for as long as `render` takes, and is then joint for joint as it was. The standing pose is worked out once and kept.
   stood(x,y,z,heading,render){
    if(!record||!shown)return render();
-   const node=root();kept??=createStill(rig);kept.store();position.copyFrom(node.position);rootQ.copyFrom(node.rotationQuaternion);const size=node.scaling.x;
+   const node=root();kept??=createStill(rig);kept.store();const lay=ride?.seat??null,lain=ride?.weight??0;astride(null,0);position.copyFrom(node.position);rootQ.copyFrom(node.rotationQuaternion);const size=node.scaling.x;
    try{
     node.position.copyFromFloats(x,y,z);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,heading,node.rotationQuaternion);node.scaling.setAll(scale);
     if(!upright){
      one[0].clipId=real('Idle_Stand');one[0].time=0;record.sampler.sample(one,0,false);
-     const cloth=record.cloth;if(cloth?.update){cloth.hold?.(false);cloth.skirt?.astride?.(null);cloth.rest();for(let i=0;i<48;i++){settled(node);cloth.update(1/60);}}
+     const cloth=record.cloth;if(cloth?.update){cloth.hold?.(false);cloth.rest();for(let i=0;i<48;i++){settled(node);cloth.update(1/60);}}
      // It has moved farther than cloth can follow: after this it begins at rest, wherever the body is.
      upright=createStill(rig);upright.store();cloth?.rest?.();
     }
     upright.set();settled(node,true);return render();
-   }finally{node.position.copyFrom(position);node.rotationQuaternion.copyFrom(rootQ);node.scaling.setAll(size);kept.set();settled(node,true);}
+   }finally{node.position.copyFrom(position);node.rotationQuaternion.copyFrom(rootQ);node.scaling.setAll(size);kept.set();astride(lay,lain);settled(node,true);}
   },
   turnToward(target,rate,dt){const step=wrap(target-yaw);yaw+=Math.max(-rate*dt,Math.min(rate*dt,step));return Math.abs(step);},
-  dispose(){if(disposed)return;disposed=true;record=null;rig=memory=followed=upright=kept=null;lighter?.dispose();lighter=null;arm?.dispose();arm=null;direct.remove();},
+  dispose(){if(disposed)return;disposed=true;record=null;rig=memory=followed=upright=kept=ride=null;lighter?.dispose();lighter=null;arm?.dispose();arm=null;direct.remove();},
  };
  function retargetFit(value){const r=followed.retarget;if(Math.abs(r.fit-value)>1e-4)r.fit=value;}
 }

@@ -1,0 +1,52 @@
+# fit.py: from the fallen nets to the corners of the model; writes ride-skirt.bin and pictures
+import numpy as np,struct,sys,subprocess,os
+from scipy.ndimage import map_coordinates as mc
+from cloth import comps
+from cage import lay,net,HB
+F=np.load('fine.npz');Q=F['Q'].astype(float);weld=F['weld'];P=F['P'].astype(float);Nr=F['N'].astype(float)/127;I=F['I'];wsk=np.zeros(len(Q));np.maximum.at(wsk,weld,F['wsk']);W=weld[I];W=W[(W[:,0]!=W[:,1])&(W[:,1]!=W[:,2])&(W[:,0]!=W[:,2])]
+sv=np.where(wsk>0)[0];act=wsk>0;T=W[act[W].all(1)];c=comps(T,len(Q));ids,cnt=np.unique(c[np.unique(T)],return_counts=True);main=ids[cnt.argmax()];TA=W[act[W].any(1)]
+# corners inside or outside: the lining and the folded hem keep under the cloth they lie under
+def solve(tag):
+    S=np.load(f'scene-{tag}.npz');D=np.load(f'out-{tag}.npz');X=D['X']+HB;o,h,n=S['o'],float(S['h']),S['n'];G=[S[k].reshape(n[2],n[1],n[0]) for k in('H','J')]
+    away=np.zeros(0,int);x=Q.copy();L=lay(X,Q[sv],net);k=np.clip(wsk[sv]*4,0,1)[:,None];x[sv]=Q[sv]*(1-k)+L*k
+    for g in np.unique(c[sv]):
+        m=sv[c[sv]==g]
+        if g==main or len(m)<3:continue
+        y=Q[m]
+        if y[:,1].max()<.70 and len(m)>40:x[m]=np.array([0,-.10,-.02])+HB+(y-y.mean(0))*.12;away=m;continue
+        a,b=y-y.mean(0),x[m]-x[m].mean(0);u,_,vt=np.linalg.svd(a.T@b);d=np.sign(np.linalg.det(u@vt));R=u@np.diag([1,1,d])@vt;x[m]=a@R+x[m].mean(0);
+    cap=[]
+    import drape2_caps as dc;C_=dc.caps(D['legs'])
+    def field(p):
+        q=(p-HB-o)/h;best=np.full(len(p),9.);nr=np.zeros_like(p)
+        for g in G:
+            v=mc(g,[q[:,2],q[:,1],q[:,0]],order=1,mode='nearest');e=.6;gr=np.stack([mc(g,[q[:,2],q[:,1],q[:,0]+e],order=1,mode='nearest')-mc(g,[q[:,2],q[:,1],q[:,0]-e],order=1,mode='nearest'),mc(g,[q[:,2],q[:,1]+e,q[:,0]],order=1,mode='nearest')-mc(g,[q[:,2],q[:,1]-e,q[:,0]],order=1,mode='nearest'),mc(g,[q[:,2]+e,q[:,1],q[:,0]],order=1,mode='nearest')-mc(g,[q[:,2]-e,q[:,1],q[:,0]],order=1,mode='nearest')],1);gr/=np.maximum(1e-6,np.linalg.norm(gr,axis=1,keepdims=True))
+            b=v<best;best[b]=v[b];nr[b]=gr[b]
+        for ax,ay,az,r,bx,by,bz,r2 in C_:
+            a=np.array([ax,ay,az])+HB;d=np.array([bx,by,bz])+HB-a;t=np.clip(((p-a)@d)/max(1e-9,d@d),0,1)[:,None];w=p-(a+d*t);l=np.linalg.norm(w,axis=1);v=l-(r+(r2-r)*t[:,0]);b=v<best;best[b]=v[b];nr[b]=w[b]/np.maximum(1e-6,l[b])[:,None]
+        return best,nr
+    free=act&(Q[:,1]<.93);free[away]=False;tri=TA[free[TA].all(1)];mg=.006;first=None
+    for it in range(60):
+        mv=np.zeros_like(x);ct=np.zeros(len(x));worst=9
+        for w3 in ((1/3,1/3,1/3),(.5,.5,0),(0,.5,.5),(.5,0,.5)):
+            p=x[tri[:,0]]*w3[0]+x[tri[:,1]]*w3[1]+x[tri[:,2]]*w3[2];d,nr=field(p);b=d<mg;worst=min(worst,d.min());s=nr[b]*(mg-d[b])[:,None]
+            for j in range(3):
+                if w3[j]:np.add.at(mv,tri[b][:,j],s);np.add.at(ct,tri[b][:,j],1)
+        i_=np.where(free)[0];d,nr=field(x[i_]);b=d<mg;worst=min(worst,d.min());np.add.at(mv,i_[b],nr[b]*(mg-d[b])[:,None]);np.add.at(ct,i_[b],1)
+        if first is None:first=(worst,(d<0).sum())
+        g=ct>0
+        if not g.any():break
+        x[g]+=mv[g]/ct[g][:,None]*.9
+    print(tag,'before: deepest %.1f mm, %d corners; after %d rounds: deepest %.1f mm'%(first[0]*1000,first[1],it+1,worst*1000))
+    return x,S
+def normals(x):
+    n=np.zeros_like(x);f=np.cross(x[W[:,1]]-x[W[:,0]],x[W[:,2]]-x[W[:,0]]);[np.add.at(n,W[:,j],f) for j in range(3)];return n/np.maximum(1e-12,np.linalg.norm(n,axis=1,keepdims=True))
+def turn(n0,a,b): # n0 turned as a is to b
+    v=np.cross(a,b);c_=(a*b).sum(1);k=1/np.maximum(1e-3,1+c_);return n0*c_[:,None]+np.cross(v,n0)+v*((v*n0).sum(1)*k)[:,None]
+if __name__=='__main__':
+    idx=np.where(F['wsk']>0)[0];unit=1/40000;out=bytearray(struct.pack('<IIIf',0x31435243,len(P),len(idx),unit));pad=lambda b:b+bytes((-len(b))%4);out+=pad(idx.astype('<u2').tobytes());n0=normals(Q);res={}
+    for tag in('solo','duo'):
+        x,S=solve(tag);mv=x[weld[idx]]-Q[weld[idx]];n1=normals(x);nn=turn(Nr[idx],n0[weld[idx]],n1[weld[idx]]);nn/=np.maximum(1e-6,np.linalg.norm(nn,axis=1,keepdims=True))
+        print(tag,'farthest move %.2f m'%np.abs(mv).max());out+=pad(np.round(mv/unit).clip(-32767,32767).astype('<i2').tobytes());out+=pad(np.round(nn*127).astype('i1').tobytes());res[tag]=(x,S)
+    open('ride-skirt.bin','wb').write(out);print(len(out),'bytes',len(idx),'corners')
+    import pickle;pickle.dump({k:v[0] for k,v in res.items()},open('fit.pkl','wb'))

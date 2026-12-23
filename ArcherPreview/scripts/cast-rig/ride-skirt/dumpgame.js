@@ -1,0 +1,9 @@
+// window.__dump(): everything of this moment in world space, for the drape
+(()=>{const Q=moonforestQA,P=moonforestV03.party,b64=a=>{const u=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s);};
+const skip=m=>!m.getTotalVertices?.()||!m.isEnabled()||m.metadata?.moonforestOutline||/outline|ink|shadow| \/ /i.test(m.name);
+const meshes=(root,tri)=>[root,...root.getChildMeshes(false)].filter(m=>!skip(m)).map(mesh=>{mesh.skeleton?.prepare?.(true);mesh.computeWorldMatrix(true);const p=mesh.getPositionData(true,true),m=mesh.getWorldMatrix().m,o=new Float32Array(p.length);for(let i=0;i<p.length;i+=3){const x=p[i],y=p[i+1],z=p[i+2];o[i]=x*m[0]+y*m[4]+z*m[8]+m[12];o[i+1]=x*m[1]+y*m[5]+z*m[9]+m[13];o[i+2]=x*m[2]+y*m[6]+z*m[10]+m[14];}return {name:mesh.name,p:b64(o),...(tri?{i:b64(Uint32Array.from(mesh.getIndices()))}:{})};});
+window.__dump=(first)=>{const E=P.body('elena'),J=P.body('joachim'),H=Q.world.riding.root;E.root.computeWorldMatrix(true);for(const n of E.root.getDescendants(false))n.computeWorldMatrix?.(true);
+ const joints={};for(const n of E.root.getChildTransformNodes(false))joints[n.name]=Array.from(n.getWorldMatrix().m);
+ const body=E.root.getChildMeshes(false).filter(m=>!skip(m)&&m.skeleton),sk=body.map(m=>{m.skeleton.prepare(true);return {name:m.name,n:m.getTotalVertices(),w:Array.from(m.getWorldMatrix().m),bones:m.skeleton.bones.map(b=>b.name),t:b64(Float32Array.from(m.skeleton.getTransformMatrices(m)))}});
+ return {joints,sk,elena:meshes(E.root,first),horse:H?meshes(H,first):[],joachim:J?.shown?meshes(J.root,first):[]};};
+window.__send=async(name,data)=>{await fetch('http://127.0.0.1:9715/'+name,{method:'POST',mode:'no-cors',body:JSON.stringify(data)});return name;};return 1})()
