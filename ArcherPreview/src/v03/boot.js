@@ -320,9 +320,34 @@ export function setupV03(api){
    if(hitMarks.flash(kind,p.x+dx*.32,p.y+1.08,p.z+dz*.32))hitMap=api.world?.mapId??null;
   }catch(error){console.warn('[MoonForest 0.4] body flash',error);}
  }
- // Just guard / sword parry visual ring: places at blade midpoint when sword-parrying or shield when blocking (0 new shaders).
+ // Which way a turned weapon goes: to the side of the hand that holds it (a beast has none: the side her own blade points
+ // to, or side after side), a little up and toward the foe. The line, the smear of the weapon and the sparks all take it.
+ const turnedWay={x:0,y:0,z:0};let turnedSide=1;
+ function turnAside(foe,blade=null){
+  const player=api.getPlayer?.(),p=player?.position,f=foe?.actor?.position,yaw=player?.rotation?.y??0;
+  let dx=f&&p?f.x-p.x:0,dz=f&&p?f.z-p.z:0;const d=Math.sqrt(dx*dx+dz*dz);
+  if(d>1e-4){dx/=d;dz/=d;}else{dx=Math.sin(yaw);dz=Math.cos(yaw);}
+  const hand=(foe?.nodes?.['Hand.R']??foe?.nodes?.['mixamorig:RightHand'])?.getAbsolutePosition?.();
+  let lean=hand&&f?(hand.z-f.z)*dx-(hand.x-f.x)*dz:0;
+  if(Math.abs(lean)<.10)lean=blade&&Number.isFinite(blade.x)&&Number.isFinite(blade.z)?blade.z*dx-blade.x*dz:0;
+  turnedSide=Math.abs(lean)>.12?Math.sign(lean):-turnedSide;
+  turnedWay.x=-dz*turnedSide*.84+dx*.27;turnedWay.y=.47;turnedWay.z=dx*turnedSide*.84+dz*.27;
+  return turnedWay;
+ }
+ // A foe's posture breaks: the fissure on its body for as long as it stands open, pieces of plate, dust to one side.
+ const shardLook={toward:null,side:1,height:1.3,radius:.4,bone:false};
+ function postureFissure(foe){
+  if(state.screen!=='play'||!foe?.actor?.position)return;
+  try{
+   if(hitMarks?.rupture(foe))hitMap=api.world?.mapId??null;
+   shardLook.toward=api.getPlayer?.()?.position??null;shardLook.side=turnedSide;shardLook.bone=/wolf|bear|boar|ghoul|zombie/i.test(foe.kind??'');
+   shardLook.radius=Math.max(.28,Math.min(1.1,Number.isFinite(foe.radius)?foe.radius:.4));shardLook.height=Math.max(.8,Math.min(2.6,Number.isFinite(foe.height)?foe.height:/wolf|boar/i.test(foe.kind??'')?1.05:1.5));
+   bossSkillVfx?.postureShards(foe.actor.position,shardLook);
+  }catch(error){console.warn('[MoonForest 0.4] posture fissure',error);}
+ }
+ // Just guard / sword parry: at the blade's middle when sword-parrying or at the shield when blocking (0 new shaders).
  const shieldPoint={x:0,y:0,z:0};
- function justGuardRing(foe,pointOverride=null){
+ function justGuardFlash(foe,pointOverride=null,blade=null){
   if(state.screen!=='play')return false;
   try{
    if(pointOverride&&Number.isFinite(pointOverride.x)&&Number.isFinite(pointOverride.y)&&Number.isFinite(pointOverride.z)){
@@ -342,12 +367,13 @@ export function setupV03(api){
      shieldPoint.x=p.x+dx*.45;shieldPoint.y=p.y+1.12;shieldPoint.z=p.z+dz*.45;
     }else return false;
    }
-   if(hitMarks&&hitMarks.flash('parry',shieldPoint.x,shieldPoint.y,shieldPoint.z)){
+   const way=turnAside(foe,blade);
+   if(hitMarks&&hitMarks.flash('parry',shieldPoint.x,shieldPoint.y,shieldPoint.z,1,way)){
     hitMap=api.world?.mapId??null;
     return true;
    }
    return false;
-  }catch(error){console.warn('[MoonForest 0.4] just guard ring',error);return false;}
+  }catch(error){console.warn('[MoonForest 0.4] just guard flash',error);return false;}
  }
  function swordTrailTier(result,isLongsword=false){
   if(isLongsword){
@@ -474,9 +500,10 @@ export function setupV03(api){
   if(state.disposed||!foe)return;
   combatFeel.postureBreak(foe,{towardFoe:fromJustGuard?false:towardFoe});
   if(!fromJustGuard){
-   justGuardRing(foe);
-   bossSkillVfx?.swordParrySparks(shieldPoint,{broken:true});
+   justGuardFlash(foe);
+   bossSkillVfx?.swordParrySparks(shieldPoint,{broken:true,way:turnedWay});
   }
+  postureFissure(foe);
   const pos=foe.actor?.position??null;
   playElenaSfx(api.playSound,'postureBreak',{position:pos});
   cavePreview?.triggerDomainShockwave?.(pos,{strength:1.85,gold:true});
@@ -498,13 +525,13 @@ export function setupV03(api){
    foe.brain.stagger=Math.max(foe.brain.stagger,minStag);
   }
   if(broken){
-   justGuardRing(foe,parry?.point??null);
-   bossSkillVfx?.swordParrySparks(parry?.point??shieldPoint,{clash:parry?.outcome==='clash_parry',broken:true});
+   justGuardFlash(foe,parry?.point??null,parry?.way??null);
+   bossSkillVfx?.swordParrySparks(parry?.point??shieldPoint,{clash:parry?.outcome==='clash_parry',broken:true,way:turnedWay});
    handleBossPostureBreak(foe,{fromJustGuard:true});
   }else{
    combatFeel.justGuard(foe);
-   justGuardRing(foe,parry?.point??null);
-   bossSkillVfx?.swordParrySparks(parry?.point??shieldPoint,{clash:parry?.outcome==='clash_parry',broken:false});
+   justGuardFlash(foe,parry?.point??null,parry?.way??null);
+   bossSkillVfx?.swordParrySparks(parry?.point??shieldPoint,{clash:parry?.outcome==='clash_parry',broken:false,way:turnedWay});
   }
   try{api.playSound?.('v04_sword_parry',{position:parry?.point??foe?.actor?.position,rate:parry?.outcome==='clash_parry'?1.06:1});}catch{/* optional sfx */}
   duel?.noteCombat?.();
@@ -519,7 +546,7 @@ export function setupV03(api){
   }
   if(block?.point){
    flashPoint(block.outcome==='guard_break'?'hurt':'guard',block.point.x,block.point.y,block.point.z);
-   bossSkillVfx?.swordParrySparks(block.point,{guardBreak:block.outcome==='guard_break',blockOnly:block.outcome!=='guard_break'});
+   bossSkillVfx?.swordParrySparks(block.point,{guardBreak:block.outcome==='guard_break',blockOnly:block.outcome!=='guard_break',way:turnAside(foe,block.way??null)});
   }
   try{api.playSound?.('shield_block',{position:block?.point??foe?.actor?.position,volume:.62,rate:block?.outcome==='guard_break'?.78:.95});}catch{/* optional sfx */}
  };
@@ -533,13 +560,13 @@ export function setupV03(api){
   const healed=vitality.claimPlayerRecoverable(1);
   if(healed>0)api.showHealNumber?.(healed);
   if(foe?.kind==='elena'&&foe?.phase===2){
-   justGuardRing(foe);
-   bossSkillVfx?.swordParrySparks(shieldPoint,{broken:true});
+   justGuardFlash(foe);
+   bossSkillVfx?.swordParrySparks(shieldPoint,{broken:true,way:turnedWay});
    handleBossPostureBreak(foe,{fromJustGuard:true});
   }else{
    combatFeel.justGuard(foe);
-   justGuardRing(foe);
-   bossSkillVfx?.swordParrySparks(shieldPoint,{broken:false});
+   justGuardFlash(foe);
+   bossSkillVfx?.swordParrySparks(shieldPoint,{broken:false,way:turnedWay});
   }
   duel?.noteCombat?.();
   funnel.mark('first_parry');

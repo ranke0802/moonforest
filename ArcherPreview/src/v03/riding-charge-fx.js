@@ -2,15 +2,16 @@ import {BoundingInfo, Color3, Constants, Mesh, ShaderMaterial, Vector2, Vector3,
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {reducedMotion,onAccessibilityChange} from './accessibility.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
+import {earthLight} from './earth-light.js';
 
 // Mounted charge effects (2026-11-27). Created with the mounted horse and
 // prepared while the rider climbs on, so the first charge draws at once.
 // - a pool of PULSE_CAPACITY cards: the kick-off and its wind, the ram's
-//   bursts and the slowing dust. Idle cards are disabled (no draw).
+//   shove and the slowing dust. Idle cards are disabled (no draw).
 //   2026-12-23: they were flat orange rings and eight-pointed stars added onto
 //   the light (a toy's bang). Now ink and earth from the scene's brush picture,
 //   turned the way the horse goes: gouges, a low broad bank of dust and heavy clods
-//   thrown to the sides and back, a broken blot with splinters on the ram.
+//   thrown to the sides and back, and on the ram earth and pieces shoved on ahead.
 // - a camera kick: an additive FOV offset on the existing camera, restored on dispose.
 // - screen-edge speed lines: one DOM layer, opacity only (hidden at rest).
 // Driven by the rider's frame (update); no timers, RAF or render targets.
@@ -31,21 +32,32 @@ const fragmentSource=`
   uniform vec2 way;
   varying vec2 at;
   const vec3 INK=vec3(0.034,0.034,0.044);
+  // The upper edge of a bank of dust: five unlike heaves side by side, never one hill. lean: which way it is shoved.
+  float heaves(float x,float mid,float wide,float high,float lean,float s){
+    float top=0.0;
+    for(int i=0;i<5;i++){
+      float n=float(i),h=fract(sin(n*31.7+s*43.0)*915.7),k=fract(h*57.31);
+      float w=wide*(0.26+0.34*k),u=(x-mid-wide*((n-2.0)*0.40+(h-0.5)*0.40))/w;
+      top=max(top,high*(0.40+0.60*h)*(1.0-0.17*abs(n-2.0-lean*1.2))*sqrt(max(0.0,1.0-u*u)));
+    }
+    return top;
+  }
   void main(){
     float kind=look.x,age=look.y,seed=look.z,ease=1.0-pow(1.0-age,3.0);
-    vec2 p=vec2(at.x*way.y-at.y*way.x,at.x*way.x+at.y*way.y);
+    vec2 p=kind>0.5&&kind<2.5?at:vec2(at.x*way.y-at.y*way.x,at.x*way.x+at.y*way.y);
     float r=length(p),turn=atan(p.x,-p.y);
-    if(r>1.0&&abs(kind-1.0)>0.5)discard;
+    if(r>1.0&&(kind<0.5||kind>2.5))discard;
     vec4 brush=texture2D(uAtlas,vec2(turn*0.48+seed,r*0.62-age*0.22)),cloud=texture2D(uAtlas,p*0.38+vec2(seed,seed*1.7)-vec2(0.0,age*0.10));
     vec4 result=vec4(0.0);
     if(kind<0.5){
       // The kick-off from above: dust shoved out to both sides and behind (hardly any ahead), four gouges where the hooves dug in.
       float behind=smoothstep(-0.55,0.75,-p.y/max(0.001,r)),spread=(0.22+0.70*ease)*mix(0.42,1.0,behind);
-      float edge=r+(cloud.g-0.5)*0.46+(cloud.a-0.5)*0.22;
-      float body=1.0-smoothstep(spread-0.035,spread+0.035,edge),gone=age*1.25-0.42;
-      body*=smoothstep(gone-0.06,gone+0.06,cloud.a*0.75+(1.0-r)*0.30);
+      vec4 rag=texture2D(uAtlas,p*1.15+vec2(seed*1.3,seed));
+      float edge=r+(cloud.g-0.5)*0.55+(rag.g-0.5)*0.34+(rag.a-0.5)*0.20;
+      float body=1.0-smoothstep(spread-0.10,spread+0.03,edge),gone=age*1.25-0.36;
+      body*=smoothstep(gone-0.10,gone+0.10,rag.a*0.60+cloud.a*0.25+(1.0-r)*0.25);
       float crest=smoothstep(spread*0.50,spread*0.50+0.05,edge+(cloud.a-0.5)*0.30);
-      float a=body*mix(0.46,0.74,crest)*(1.0-smoothstep(0.62,1.0,age));
+      float a=body*mix(0.34,0.56,crest)*(1.0-smoothstep(0.62,1.0,age));
       result=vec4(mix(tint*0.52,tint,crest)*a,a);
       vec2 g=vec2(abs(p.x)-0.105,p.y+0.10+0.13*sign(p.x));g.y=abs(g.y)-0.20;
       vec4 scrape=texture2D(uAtlas,vec2(p.x*2.6+seed,p.y*0.55+seed));
@@ -55,9 +67,9 @@ const fragmentSource=`
     }else if(kind<1.5){
       // The same kick from the side: heavy clods thrown low to both sides over a broad bank of dust. Metres from the ground under the card.
       vec2 m=vec2(p.x*2.30,(p.y+0.92)*0.80);
-      float wide=0.55+1.55*ease,along=m.x/wide,rise=(0.30+0.62*ease)*max(0.0,1.0-along*along)*(0.55+0.45*smoothstep(0.05,0.45,abs(along)));
+      float wide=0.55+1.45*ease,rise=heaves(m.x,0.0,wide,0.36+0.56*ease,0.0,seed+0.3);
       vec4 puff=texture2D(uAtlas,vec2(m.x*0.34-m.x/(abs(m.x)+0.20)*ease*0.20+seed,m.y*0.50-age*0.10+seed*1.7));
-      float top=rise*(0.62+1.20*puff.a)+(puff.g-0.5)*0.12-0.06,inside=smoothstep(0.0,0.10+0.16*puff.g,m.y)*(1.0-smoothstep(top-0.035,top+0.035,m.y)),gone=age*1.30-0.45;
+      float top=rise*(0.60+0.95*puff.a)+(puff.g-0.5)*0.22-0.05,inside=smoothstep(0.0,0.10+0.16*puff.g,m.y)*(1.0-smoothstep(top-0.12,top+0.02,m.y)),gone=age*1.30-0.45;
       inside*=smoothstep(gone-0.06,gone+0.06,puff.a*0.70+(1.0-m.y)*0.30);
       float lit=smoothstep(top*0.52,top*0.52+0.05,m.y+(puff.g-0.5)*0.22),a=inside*mix(0.62,0.72,lit)*(1.0-smoothstep(0.58,1.0,age));
       result=vec4(mix(tint*0.60,tint*1.06,lit)*a,a);
@@ -70,17 +82,23 @@ const fragmentSource=`
         if(d<1.0){float face=step(0.10,q.y/size+0.35*sin(bend*3.0+1.0));vec3 lump=mix(tint*0.42,tint*0.86,face);lump=mix(lump,INK,step(0.82,d));result=mix(result,vec4(lump*late,late),late);}
       }
     }else if(kind<2.5){
-      // The ram: a broad cut across, splinters all round it and a torn blot behind.
-      float edge=r+(cloud.g-0.5)*1.15+(brush.r-0.5)*0.45,grow=0.30+0.28*ease;
-      float blot=(1.0-smoothstep(grow-0.05,grow+0.05,edge))*smoothstep(age*0.62-0.12,age*0.62+0.06,edge)*(1.0-smoothstep(0.40,0.95,age))*0.72;
-      result=vec4(mix(INK,tint*0.4,0.10)*blot,blot);
-      float cell=(turn/6.2831853+0.5)*11.0+seed*7.0,id=floor(cell),h=fract(sin(mod(id,11.0)*17.3+seed*51.0)*915.7),mid=fract(cell)-0.5-(h-0.5)*0.35;
-      float near=0.12+0.46*ease*(0.5+0.8*h),u=(r-near)/(0.20+0.24*h),half0=(0.10+0.10*h)*pow(max(0.0,1.0-u),0.8)*smoothstep(0.0,0.16,u);
-      if(u>0.0&&u<1.0&&abs(mid)*r*2.2<half0*1.3){float s=abs(mid)*r*2.2/(half0*1.3),a=(1.0-smoothstep(0.55,1.0,age))*0.92;result=mix(result,vec4(mix(INK,mix(vec3(0.96,0.97,0.98),tint,age),step(0.42,h)*(1.0-smoothstep(0.62,0.72,s)))*a,a),a);}
-      vec2 q=vec2(p.x*0.86-p.y*0.51,p.x*0.51+p.y*0.86);
-      float run=min(1.0,age*7.0),x=(q.x+0.92)/1.84,half1=0.105*pow(max(0.0,x),0.85)*pow(max(0.0,1.0-x),0.55)*1.9*(1.0-0.5*age),s1=abs(q.y)/max(0.004,half1);
-      s1+=(0.55-brush.r)*0.36;
-      if(x<run&&s1<0.94){float a=(1.0-smoothstep(0.60,1.0,age))*0.95,heart=(1.0-smoothstep(0.56,0.62,s1+age*0.35))*step(age,0.7);result=mix(result,vec4(mix(INK,vec3(0.96,0.97,0.98),heart)*a,a),a);}
+      // The ram: what she rides into is shoved on. Earth and pieces go the way of the horse (way.x: to the side as the eye
+      // sees it; straight away from the eye they rise and part), low, over a steep bank of dust. Metres from the ground.
+      vec2 m=vec2(p.x*2.30,(p.y+0.92)*0.98);
+      float lean=way.x,off=1.0-abs(lean),mid=lean*(0.05+0.98*ease),wide=0.42+0.66*ease+0.50*ease*off;
+            vec4 puff=texture2D(uAtlas,vec2((m.x-mid)*0.36+seed,m.y*0.46-age*0.08+seed*1.7));
+      float rise=heaves(m.x,mid,wide,0.62+0.86*ease,lean,seed+0.3),top=rise*(0.60+0.95*puff.a)+(puff.g-0.5)*0.24-0.05,gone=age*1.35-0.45;
+      float inside=smoothstep(0.0,0.10+0.16*puff.g,m.y)*(1.0-smoothstep(top-0.12,top+0.02,m.y))*smoothstep(gone-0.06,gone+0.06,puff.a*0.70+(1.0-m.y)*0.30);
+      float lit=smoothstep(top*0.42,top*0.42+0.08,m.y+(puff.g-0.5)*0.26),a=inside*mix(0.70,0.80,lit)*(1.0-smoothstep(0.55,1.0,age));
+      result=vec4(mix(tint*0.62,tint*1.22,lit)*a,a);
+      float t=age*0.60,late=1.0-smoothstep(0.74,1.0,age);
+      for(int i=0;i<14;i++){
+        float n=float(i),h=fract(sin(n*23.7+seed*47.0)*915.7),k=fract(h*57.31),e=fract(k*83.17),dark=step(7.5,n);
+        float size=mix(0.050+0.105*k*k,0.045+0.050*k,dark),up=1.7+2.3*h+0.9*off*k,out0=lean*(2.0+5.6*e)+off*(e-0.5)*6.0,start=dark*(0.30+0.55*k),land=(up+sqrt(up*up+19.6*start))/9.8,f=min(t,land);
+        vec2 q=m-vec2(lean*0.12+(k-0.5)*0.30+out0*f+out0*0.10*min(0.12,t-f),start+size*0.6+up*f-4.9*f*f);
+        float bend=atan(q.y,q.x)+h*6.28+f*(5.0+7.0*e)*(lean<0.0?1.0:-1.0),d=length(q)/size*(1.0+mix(0.11,0.24,dark)*sin(bend*3.0)+0.07*sin(bend*5.0+k*6.0));
+        if(d<1.0){float face=step(0.10,q.y/size+0.35*sin(bend*3.0+1.0));vec3 body=mix(tint,vec3(0.96,0.92,0.92)*dot(tint,vec3(0.36)),dark),lump=mix(mix(body*0.40,body*0.88,face),INK,step(0.80,d));result=mix(result,vec4(lump*late,late),late);}
+      }
     }else{
       // Slowing: earth that settles, thicker ahead of the hooves.
       float edge=r+(cloud.g-0.5)*0.85+(brush.r-0.5)*0.20,ahead=0.55+0.45*smoothstep(-0.6,0.7,p.y);
@@ -98,13 +116,12 @@ function cardGeometry(){
 
 // Kinds: number in the shader, size (m), seconds, colour, placement.
 export const PULSE_KINDS=Object.freeze({
-  launchRing:{look:0,size:2.5,seconds:.80,tint:[.55,.46,.34],ground:true},
+  launchRing:{look:0,size:2.5,seconds:.80,tint:[.47,.385,.275],ground:true},
   // Stands on the ground, turned to the eye: 4.6 m wide, 1.6 m high (the numbers the shader counts in).
-  launchFlash:{look:1,size:2.30,high:.80,seconds:.80,tint:[.55,.46,.34],ground:false},
-  impact:{look:2,size:1.35,seconds:.34,tint:[.42,.58,.88],ground:false},
-  dust:{look:3,size:2.1,seconds:.75,tint:[.60,.50,.38],ground:true},
+  launchFlash:{look:1,size:2.30,high:.80,seconds:.80,tint:[.47,.385,.275],ground:false},
+  impact:{look:2,size:2.30,high:.98,seconds:.72,tint:[.47,.385,.275],ground:false},
+  dust:{look:3,size:2.1,seconds:.75,tint:[.50,.41,.30],ground:true},
 });
-const TINTS=Object.fromEntries(Object.entries(PULSE_KINDS).map(([k,v])=>[k,new Color3(...v.tint)]));
 const KICK_NAMES=['launch','impact'];
 const KICKS={launch:{amp:.09,rise:.1,fall:.45},impact:{amp:-.035,rise:.03,fall:.2}};
 
@@ -123,7 +140,7 @@ export function createRidingChargeFx({scene,camera=()=>scene?.activeCamera,root=
     if(atlas)material.setTexture('uAtlas',atlas);
     mesh.material=material;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=false;
     mesh.setEnabled(false);
-    pulses.push({mesh,material,look:new Vector4(0,0,0,1),way:new Vector2(0,1),time:0,seconds:0,busy:false});
+    pulses.push({mesh,material,look:new Vector4(0,0,0,1),way:new Vector2(0,1),tint:new Color3(),time:0,seconds:0,busy:false});
   }
   let lines=null;
   if(root?.ownerDocument){
@@ -151,11 +168,10 @@ export function createRidingChargeFx({scene,camera=()=>scene?.activeCamera,root=
     mesh.scaling.set(scale,spec.high?scale*spec.high/spec.size:scale,scale);
     mesh.position.set(x,spec.high?y+mesh.scaling.y*.92:y,z);
     if(spec.ground){mesh.billboardMode=Mesh.BILLBOARDMODE_NONE;mesh.rotation.set(Math.PI/2,Math.atan2(goX,goZ),0);slot.way.set(0,1);}
-    else if(spec.high){mesh.billboardMode=Mesh.BILLBOARDMODE_Y;mesh.rotation.set(0,0,0);slot.way.set(0,1);}
-    else{mesh.billboardMode=Mesh.BILLBOARDMODE_ALL;mesh.rotation.set(0,0,0);screenWay(slot.way);}
+    else{mesh.billboardMode=Mesh.BILLBOARDMODE_Y;mesh.rotation.set(0,0,0);screenWay(slot.way);}
     if(!slot.busy)busy++;
     slot.time=0;slot.seconds=spec.seconds;slot.busy=true;
-    slot.look.set(spec.look,0,(launched*.37+impacts*.61)%1,1);material.setVector4('look',slot.look);material.setVector2('way',slot.way);material.setColor3('tint',TINTS[kind]);
+    slot.look.set(spec.look,0,(launched*.37+impacts*.61)%1,1);material.setVector4('look',slot.look);material.setVector2('way',slot.way);earthLight(scene,slot.tint);slot.tint.r*=spec.tint[0];slot.tint.g*=spec.tint[1];slot.tint.b*=spec.tint[2];material.setColor3('tint',slot.tint);
     if(!mesh.isEnabled(false))mesh.setEnabled(true);
     return slot;
   }
@@ -196,9 +212,10 @@ export function createRidingChargeFx({scene,camera=()=>scene?.activeCamera,root=
       spawn('launchFlash',x-fx*.9,y,z-fz*.9);
       kicks.launch=0;
     },
-    impact(x,y,z){
-      impacts++;
-      spawn('impact',x,y+.9,z);
+    // The foe she rode into at (x,y,z), y on the ground; (fx,fz): the way the horse goes.
+    impact(x,y,z,fx,fz){
+      impacts++;if(Number.isFinite(fx)&&Number.isFinite(fz)){goX=fx;goZ=fz;}
+      spawn('impact',x+goX*.45,y,z+goZ*.45);
       kicks.impact=0;
     },
     finish(x,y,z){spawn('dust',x,y+.05,z);},

@@ -83,11 +83,29 @@ test('the flash carries the way of the blade, and none once the blade has rested
  assert.equal(MARK_CAPACITY,6);
 });
 
-test('steel on steel: a block, a perfect parry and a broken posture cost no more than two draws above the old ring',async t=>{
- const {scene}=bareStage(t);compiled(t);const vfx=createBossSkillVfx({scene,prepare:false,ground:()=>0}),at={x:0,y:1.2,z:1};
- const shown=options=>{vfx.reset();vfx.swordParrySparks(at,options);vfx.update(DT);return scene.meshes.filter(mesh=>/^v03-bs-/.test(mesh.name)&&mesh.isEnabled(false)).length;};
- assert.equal(shown({blockOnly:true}),1,'a held guard: splinters only');assert.equal(shown({}),2,'a perfect parry: splinters and one ring');
- assert.ok(shown({broken:true})<=4);assert.ok(shown({guardBreak:true})<=2);vfx.dispose();
+test('steel on steel: a block, a perfect parry and a broken posture are one draw each here, all the sparks go one way and fall',async t=>{
+ const {scene}=bareStage(t);compiled(t);const vfx=createBossSkillVfx({scene,prepare:false,ground:()=>0}),at={x:0,y:1.2,z:1},way={x:.84,y:.47,z:.27};
+ const shown=options=>{vfx.reset();vfx.swordParrySparks(at,{way,...options});vfx.update(DT);return scene.meshes.filter(mesh=>/^v03-bs-/.test(mesh.name)&&mesh.isEnabled(false)).map(mesh=>mesh.name);};
+ for(const options of [{blockOnly:true},{},{clash:true},{broken:true},{guardBreak:true}])assert.deepEqual(shown(options),['v03-bs-particles'],JSON.stringify(options));
+ // Where every spark of a perfect parry is: on the side the weapon was thrown to, and down on the ground at the end.
+ shown({});const mesh=scene.getMeshByName('v03-bs-particles'),middles=()=>{const p=mesh.getVerticesData('position'),c=mesh.getVerticesData('color'),out=[];for(let i=0;i<p.length/12;i++)if(c[i*16+3]>0)out.push([0,1,2].map(k=>(p[i*12+k]+p[i*12+6+k])/2));return out;};
+ for(let i=0;i<8;i++)vfx.update(DT);const early=middles();assert.ok(early.length>=20);assert.ok(early.every(([x])=>x>-.02),'none flies the other way');assert.ok(Math.max(...early.map(([,y])=>y))>1.35,'thrown up first');
+ let low=9;for(let i=0;i<40;i++){vfx.update(DT);for(const [,y] of middles())low=Math.min(low,y);}assert.ok(low<.08&&low>=0,'and lands: '+low);
+ vfx.reset();vfx.postureShards({x:0,y:0,z:2},{toward:{x:0,y:0,z:0},side:1,height:1.5,radius:.4});vfx.update(DT);assert.equal(vfx.inspect().activeDC,1);assert.equal(vfx.inspect().activeParticles,21);
+ for(let i=0;i<120;i++)vfx.update(DT);assert.equal(vfx.inspect().activeDC,0,'nothing is left after two seconds');vfx.dispose();
+});
+
+test('the fissure of a broken posture sits on the foe for as long as its own stagger, then closes and lets the foe go',async t=>{
+ const stage=bareStage(t);compiled(t);const g=grooves({stage}),flash=g.marks.meshes[1],row=()=>flash._thinInstanceDataStorage.matrixData;
+ const foe={actor:{position:{x:3,y:0,z:4}},radius:.4,brain:{hp:50,stagger:1.2},hurtCapsules(){const p=this.actor.position;return [{points:[[p.x,p.y+.3,p.z],[p.x,p.y+1.5,p.z]],radius:.3}];}};
+ assert.equal(g.marks.rupture(foe),true);assert.equal(g.marks.rupture(foe),true);assert.equal(g.marks.inspect().flashes,1,'one on one foe');
+ const at=()=>[...row().slice(12,15)].map(v=>+v.toFixed(2)),size=row()[0];assert.deepEqual(at(),[3,1.02,4]);assert.ok(size>.34&&size<1.15);
+ const run=seconds=>{for(let i=0;i<Math.round(seconds*60);i++){foe.brain.stagger=Math.max(0,foe.brain.stagger-DT);g.tick();g.marks.tick(DT,1);}};
+ foe.actor.position.x=3.5;run(.5);assert.ok(Math.abs(at()[0]-3.5)<.02,'goes with it');assert.equal(row()[4],-1,'open');
+ run(.6);assert.equal(row()[4],-1);assert.equal(g.marks.inspect().flashes,1);run(.2);assert.ok(row()[4]>0,'closing once the stagger is over');run(.35);assert.equal(g.marks.inspect().flashes,0);assert.equal(flash.isEnabled(false),false);
+ // A foe that dies closes it at once; a map that is left drops it.
+ foe.brain.stagger=3;g.marks.rupture(foe);run(.1);foe.brain.hp=0;run(.4);assert.equal(g.marks.inspect().flashes,0);
+ foe.brain.hp=50;foe.brain.stagger=3;g.marks.rupture(foe);g.marks.reset();run(.1);assert.equal(g.marks.inspect().flashes,0);g.marks.dispose();
 });
 
 test('the charge: the same five cards, one shape, made and let go four times',async t=>{

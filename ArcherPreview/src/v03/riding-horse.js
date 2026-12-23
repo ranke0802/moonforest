@@ -613,7 +613,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       if(i>=RAM_MAX||!chargeFx)continue;
       const {x,z}=struckAt[i];
       const y=world.terrain?.heightAt?.(x,z)??world.terrain?.heightAt?.(p.x,p.z)??p.y??0;
-      chargeFx.impact(x,y,z);
+      chargeFx.impact(x,y,z,fx,fz);
     }
     if(measuring)diagnostics.measure('ridingRamMs',started);
   }
