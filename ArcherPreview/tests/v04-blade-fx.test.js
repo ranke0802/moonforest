@@ -91,7 +91,7 @@ test('steel on steel: a block, a perfect parry and a broken posture are one draw
  shown({});const mesh=scene.getMeshByName('v03-bs-particles'),middles=()=>{const p=mesh.getVerticesData('position'),c=mesh.getVerticesData('color'),out=[];for(let i=0;i<p.length/12;i++)if(c[i*16+3]>0)out.push([0,1,2].map(k=>(p[i*12+k]+p[i*12+6+k])/2));return out;};
  for(let i=0;i<8;i++)vfx.update(DT);const early=middles();assert.ok(early.length>=20);assert.ok(early.every(([x])=>x>-.02),'none flies the other way');assert.ok(Math.max(...early.map(([,y])=>y))>1.35,'thrown up first');
  let low=9;for(let i=0;i<40;i++){vfx.update(DT);for(const [,y] of middles())low=Math.min(low,y);}assert.ok(low<.08&&low>=0,'and lands: '+low);
- vfx.reset();vfx.postureShards({x:0,y:0,z:2},{toward:{x:0,y:0,z:0},side:1,height:1.5,radius:.4});vfx.update(DT);assert.equal(vfx.inspect().activeDC,1);assert.equal(vfx.inspect().activeParticles,21);
+ vfx.reset();vfx.postureShards({x:0,y:0,z:2},{toward:{x:0,y:0,z:0},side:1,height:1.5,radius:.4});vfx.update(DT);assert.equal(vfx.inspect().activeDC,1);assert.equal(vfx.inspect().activeParticles,20);
  for(let i=0;i<120;i++)vfx.update(DT);assert.equal(vfx.inspect().activeDC,0,'nothing is left after two seconds');vfx.dispose();
 });
 
@@ -99,10 +99,13 @@ test('the fissure of a broken posture sits on the foe for as long as its own sta
  const stage=bareStage(t);compiled(t);const g=grooves({stage}),flash=g.marks.meshes[1],row=()=>flash._thinInstanceDataStorage.matrixData;
  const foe={actor:{position:{x:3,y:0,z:4}},radius:.4,brain:{hp:50,stagger:1.2},hurtCapsules(){const p=this.actor.position;return [{points:[[p.x,p.y+.3,p.z],[p.x,p.y+1.5,p.z]],radius:.3}];}};
  assert.equal(g.marks.rupture(foe),true);assert.equal(g.marks.rupture(foe),true);assert.equal(g.marks.inspect().flashes,1,'one on one foe');
- const at=()=>[...row().slice(12,15)].map(v=>+v.toFixed(2)),size=row()[0];assert.deepEqual(at(),[3,1.02,4]);assert.ok(size>.34&&size<1.15);
+ const at=()=>[...row().slice(12,15)].map(v=>+v.toFixed(2)),size=row()[0];assert.deepEqual(at(),[3,1.19,4],'where a chest is');assert.ok(size>.3&&size<.6,'smaller than the body');assert.equal(row()[8]||0,0,'upright: no length');
  const run=seconds=>{for(let i=0;i<Math.round(seconds*60);i++){foe.brain.stagger=Math.max(0,foe.brain.stagger-DT);g.tick();g.marks.tick(DT,1);}};
  foe.actor.position.x=3.5;run(.5);assert.ok(Math.abs(at()[0]-3.5)<.02,'goes with it');assert.equal(row()[4],-1,'open');
  run(.6);assert.equal(row()[4],-1);assert.equal(g.marks.inspect().flashes,1);run(.2);assert.ok(row()[4]>0,'closing once the stagger is over');run(.35);assert.equal(g.marks.inspect().flashes,0);assert.equal(flash.isEnabled(false),false);
+ // On four legs: at the chest bone, and as long as the beast is, the way it faces.
+ const wolf={actor:{position:{x:0,y:0,z:0},rotation:{y:Math.PI/2}},radius:.6,nodes:{chest:{getAbsolutePosition:()=>({x:.4,y:.8,z:0})}},brain:{hp:50,stagger:.2},hurtCapsules:()=>[{points:[[-.7,.8,0],[.4,.8,0]],radius:.35},{points:[[.4,.8,0],[.4,.1,0]],radius:.1}]};
+ g.marks.rupture(wolf);const w=row();assert.ok(Math.abs(w[12]-.4)<.01&&w[13]>.7&&w[13]<=.81);assert.ok(w[8]>.9&&Math.abs(w[10])<1e-6);g.marks.reset();
  // A foe that dies closes it at once; a map that is left drops it.
  foe.brain.stagger=3;g.marks.rupture(foe);run(.1);foe.brain.hp=0;run(.4);assert.equal(g.marks.inspect().flashes,0);
  foe.brain.hp=50;foe.brain.stagger=3;g.marks.rupture(foe);g.marks.reset();run(.1);assert.equal(g.marks.inspect().flashes,0);g.marks.dispose();

@@ -42,6 +42,20 @@ const fragmentSource=`
     }
     return top;
   }
+  // A clod or a broken piece, tumbling: flat faces, the one that looks up is lit, a hem of ink. q: from its middle.
+  vec4 clod(vec2 q,float size,float turned,float s,vec3 paint){
+    if(dot(q,q)>size*size*1.3)return vec4(0.0);
+    float c=cos(turned),w=sin(turned),d=0.0;
+    vec2 v=vec2(q.x*c+q.y*w,q.y*c-q.x*w)/size;v.y*=1.15+0.55*fract(s*31.7);
+    for(int j=0;j<6;j++){
+      float n=float(j),h=fract(sin(n*12.99+s*78.23)*437.55),a=(n+0.85*(h-0.5))*1.0472;
+      d=max(d,dot(v,vec2(cos(a),sin(a)))/(0.58+0.42*fract(h*43.71)));
+    }
+    if(d>1.0)return vec4(0.0);
+    vec2 rim=vec2(cos(s*6.28),sin(s*6.28));
+    float cut=dot(v,rim)-0.22*(fract(s*17.3)-0.5),top=rim.x*w+rim.y*c;
+    return vec4(mix(paint*mix(0.34,0.92,step(0.0,cut*(top<0.0?-1.0:1.0))),INK,step(0.90-0.08*smoothstep(0.03,0.10,size),d)),1.0);
+  }
   void main(){
     float kind=look.x,age=look.y,seed=look.z,ease=1.0-pow(1.0-age,3.0);
     vec2 p=kind>0.5&&kind<2.5?at:vec2(at.x*way.y-at.y*way.x,at.x*way.x+at.y*way.y);
@@ -78,26 +92,39 @@ const fragmentSource=`
         float n=float(i),side=mod(n,2.0)*2.0-1.0,h=fract(sin(n*17.3+seed*51.0)*915.7),k=fract(h*57.31),e=fract(k*83.17);
         float size=0.070+0.105*k*k,up=1.7+2.1*h,out0=side*(0.7+2.7*e)*(1.15-k*0.45),land=2.0*up/9.8,f=min(t,land);
         vec2 q=m-vec2(side*(0.08+0.22*k)+out0*f+out0*0.12*min(0.12,t-f),size*0.6+up*f-4.9*f*f);
-        float bend=atan(q.y,q.x)+h*6.28+f*(4.0+5.0*e)*side,d=length(q)/size*(1.0+0.11*sin(bend*3.0)+0.07*sin(bend*5.0+k*6.0));
-        if(d<1.0){float face=step(0.10,q.y/size+0.35*sin(bend*3.0+1.0));vec3 lump=mix(tint*0.42,tint*0.86,face);lump=mix(lump,INK,step(0.82,d));result=mix(result,vec4(lump*late,late),late);}
+        vec4 lump=clod(q,size,h*6.28+f*(4.0+5.0*e)*side,h,tint)*late;result=mix(result,lump,lump.a);
       }
     }else if(kind<2.5){
-      // The ram: what she rides into is shoved on. Earth and pieces go the way of the horse (way.x: to the side as the eye
-      // sees it; straight away from the eye they rise and part), low, over a steep bank of dust. Metres from the ground.
+      // The ram: the ground is torn up and thrown on the way the horse goes (way.x: to the side as the eye sees it; straight
+      // away from the eye it parts to both sides): tongues of earth of unlike length, low and ahead, bending down as they
+      // fly, that let go of the ground and break up; low dust drags after them. Metres from the ground.
       vec2 m=vec2(p.x*2.30,(p.y+0.92)*0.98);
-      float lean=way.x,off=1.0-abs(lean),mid=lean*(0.05+0.98*ease),wide=0.42+0.66*ease+0.50*ease*off;
-            vec4 puff=texture2D(uAtlas,vec2((m.x-mid)*0.36+seed,m.y*0.46-age*0.08+seed*1.7));
-      float rise=heaves(m.x,mid,wide,0.62+0.86*ease,lean,seed+0.3),top=rise*(0.60+0.95*puff.a)+(puff.g-0.5)*0.24-0.05,gone=age*1.35-0.45;
-      float inside=smoothstep(0.0,0.10+0.16*puff.g,m.y)*(1.0-smoothstep(top-0.12,top+0.02,m.y))*smoothstep(gone-0.06,gone+0.06,puff.a*0.70+(1.0-m.y)*0.30);
-      float lit=smoothstep(top*0.42,top*0.42+0.08,m.y+(puff.g-0.5)*0.26),a=inside*mix(0.70,0.80,lit)*(1.0-smoothstep(0.55,1.0,age));
-      result=vec4(mix(tint*0.62,tint*1.22,lit)*a,a);
-      float t=age*0.60,late=1.0-smoothstep(0.74,1.0,age);
-      for(int i=0;i<14;i++){
-        float n=float(i),h=fract(sin(n*23.7+seed*47.0)*915.7),k=fract(h*57.31),e=fract(k*83.17),dark=step(7.5,n);
-        float size=mix(0.050+0.105*k*k,0.045+0.050*k,dark),up=1.7+2.3*h+0.9*off*k,out0=lean*(2.0+5.6*e)+off*(e-0.5)*6.0,start=dark*(0.30+0.55*k),land=(up+sqrt(up*up+19.6*start))/9.8,f=min(t,land);
-        vec2 q=m-vec2(lean*0.12+(k-0.5)*0.30+out0*f+out0*0.10*min(0.12,t-f),start+size*0.6+up*f-4.9*f*f);
-        float bend=atan(q.y,q.x)+h*6.28+f*(5.0+7.0*e)*(lean<0.0?1.0:-1.0),d=length(q)/size*(1.0+mix(0.11,0.24,dark)*sin(bend*3.0)+0.07*sin(bend*5.0+k*6.0));
-        if(d<1.0){float face=step(0.10,q.y/size+0.35*sin(bend*3.0+1.0));vec3 body=mix(tint,vec3(0.96,0.92,0.92)*dot(tint,vec3(0.36)),dark),lump=mix(mix(body*0.40,body*0.88,face),INK,step(0.80,d));result=mix(result,vec4(lump*late,late),late);}
+      float lean=way.x,off=1.0-abs(lean),hand=m.x<0.0?0.0:1.0,s=m.x*lean+abs(m.x)*off+0.20*(1.0-off),own=seed*31.0+hand*off*5.7;
+      float quick=1.0-pow(1.0-min(1.0,age*2.1),2.4),fall=0.10+1.05*age;
+      float y=m.y+fall*s*s*0.42,far=length(vec2(s,y)),aim=atan(y,s);
+      // How far the earth got in this direction: furthest a little over the ground, little straight up, hardly any behind.
+      float to=aim*5.6+own,cell=floor(to),in0=fract(to),h0=fract(sin(cell*12.99+3.1)*437.5),h1=fract(sin((cell+1.0)*12.99+3.1)*437.5);
+      float tongue=mix(h0,h1,smoothstep(0.55,1.0,in0))*(1.0-0.70*pow(abs(in0-0.42)*1.72,1.5));
+      vec4 pull=texture2D(uAtlas,vec2(far*0.30-quick*0.42+own*0.13,aim*1.15+own*0.31)),grit=texture2D(uAtlas,vec2(s*0.62+own*0.2,m.y*0.62+own*0.37));
+      float reach=(0.55+3.45*quick)*(0.42+0.90*tongue)*mix(1.0,0.34,smoothstep(0.25,1.05,aim))*(1.0-0.80*smoothstep(1.05,1.60,aim))*(1.0-smoothstep(1.75,2.3,aim));
+      reach*=0.78+0.50*(grit.g-0.5)+0.85*(pull.r-0.42);
+      float inner=2.75*max(0.0,age-0.16)*(0.75+0.6*grit.g),holes=smoothstep(0.10,0.75,age)*0.72;
+      float body=(1.0-smoothstep(reach-0.045,reach+0.02,far))*smoothstep(inner-0.05,inner+0.08,far)*step(holes,grit.a*0.62+pull.r*0.46)*step(0.0,m.y+0.02);
+      float lit=step(0.52,far/max(0.05,reach)*0.55+(grit.g-0.5)*0.9+0.42*pull.r+0.10*m.y),hem=smoothstep(reach-0.15*pull.r-0.05,reach-0.04,far)*step(0.30,pull.r+0.2*tongue);
+      float a=body*0.94*(1.0-smoothstep(0.52,0.78,age));
+      result=vec4(mix(mix(tint*0.40,tint*1.04,lit),INK,hem*0.92)*a,a);
+      // The dust that stays low and goes on after it.
+      float roll=0.35+1.95*(1.0-pow(1.0-age,2.0)),heap=(0.20+0.42*sqrt(age))*smoothstep(-0.55+1.3*age,0.25+1.3*age,s)*(1.0-smoothstep(roll*0.70,roll,s))+0.001;
+      vec4 veil=texture2D(uAtlas,vec2(s*0.52-age*0.42+own*0.1,m.y*0.95+own*0.23)),veil2=texture2D(uAtlas,vec2(s*1.15-age*0.70+own*0.3,m.y*1.9+own*0.41));
+      float thin=0.10+0.52*pow(max(0.0,m.y)/heap,1.3)+0.42*age,mist=veil.a*0.42+veil.g*0.38+veil2.g*0.24;
+      float dust=smoothstep(thin-0.04,thin+0.05,mist)*smoothstep(-0.02,0.06,m.y)*step(m.y,heap*1.6)*smoothstep(0.02,0.10,age)*(1.0-smoothstep(0.50,1.0,age))*0.50*smoothstep(0.03,0.12,heap);
+      result+=vec4(mix(tint*0.70,tint*1.16,step(thin+0.10,mist+0.20*m.y/heap))*dust,dust)*(1.0-result.a);
+      float t=age*0.72,late=1.0-smoothstep(0.80,1.0,age);
+      for(int i=0;i<16;i++){
+        float n=float(i),h=fract(sin(n*23.7+seed*47.0)*915.7),k=fract(h*57.31),e=fract(k*83.17),plate=step(11.5,n),side=lean+off*(mod(n,2.0)*2.0-1.0);
+        float size=mix(0.026+0.120*k*k*k,0.040+0.045*k,plate),up=1.3+2.5*h*(1.0-0.5*k),out0=side*(1.6+5.2*e)*(1.0-0.40*k),start=plate*(0.35+0.50*k),land=(up+sqrt(up*up+19.6*start))/9.8,f=min(t,land);
+        vec2 q=m-vec2(side*(0.10+0.25*k)+out0*f+out0*0.10*min(0.14,t-f),start+size*0.55+up*f-4.9*f*f);
+        vec4 lump=clod(q,size,h*6.28+f*(6.0+9.0*e)*(side<0.0?1.0:-1.0),k,mix(tint,vec3(0.96,0.92,0.92)*dot(tint,vec3(0.36)),plate))*late;result=mix(result,lump,lump.a);
       }
     }else{
       // Slowing: earth that settles, thicker ahead of the hooves.
@@ -119,7 +146,7 @@ export const PULSE_KINDS=Object.freeze({
   launchRing:{look:0,size:2.5,seconds:.80,tint:[.47,.385,.275],ground:true},
   // Stands on the ground, turned to the eye: 4.6 m wide, 1.6 m high (the numbers the shader counts in).
   launchFlash:{look:1,size:2.30,high:.80,seconds:.80,tint:[.47,.385,.275],ground:false},
-  impact:{look:2,size:2.30,high:.98,seconds:.72,tint:[.47,.385,.275],ground:false},
+  impact:{look:2,size:2.80,high:1.19,seconds:.72,tint:[.47,.385,.275],ground:false},
   dust:{look:3,size:2.1,seconds:.75,tint:[.50,.41,.30],ground:true},
 });
 const KICK_NAMES=['launch','impact'];

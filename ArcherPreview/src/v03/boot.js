@@ -304,10 +304,10 @@ export function setupV03(api){
    if(at?hitMarks.flash(kind,at.x,at.y,at.z):hitMarks.flashFoe(kind,foe,p?hitFrom:null))hitMap=api.world?.mapId??null;
   }catch(error){console.warn('[MoonForest 0.4] contact flash',error);}
  }
- function flashPoint(kind,x,y,z){
+ function flashPoint(kind,x,y,z,way=true){
   if(!hitMarks||state.screen!=='play')return false;
   try{
-   if(hitMarks.flash(kind,x,y,z)){hitMap=api.world?.mapId??null;return true;}
+   if(hitMarks.flash(kind,x,y,z,1,way)){hitMap=api.world?.mapId??null;return true;}
   }catch(error){console.warn('[MoonForest 0.4] point flash',error);}
   return false;
  }
@@ -323,7 +323,8 @@ export function setupV03(api){
  // Which way a turned weapon goes: to the side of the hand that holds it (a beast has none: the side her own blade points
  // to, or side after side), a little up and toward the foe. The line, the smear of the weapon and the sparks all take it.
  const turnedWay={x:0,y:0,z:0};let turnedSide=1;
- function turnAside(foe,blade=null){
+ // beaten: her guard gave in, and it is her blade that goes: back at her and down.
+ function turnAside(foe,blade=null,beaten=false){
   const player=api.getPlayer?.(),p=player?.position,f=foe?.actor?.position,yaw=player?.rotation?.y??0;
   let dx=f&&p?f.x-p.x:0,dz=f&&p?f.z-p.z:0;const d=Math.sqrt(dx*dx+dz*dz);
   if(d>1e-4){dx/=d;dz/=d;}else{dx=Math.sin(yaw);dz=Math.cos(yaw);}
@@ -331,7 +332,8 @@ export function setupV03(api){
   let lean=hand&&f?(hand.z-f.z)*dx-(hand.x-f.x)*dz:0;
   if(Math.abs(lean)<.10)lean=blade&&Number.isFinite(blade.x)&&Number.isFinite(blade.z)?blade.z*dx-blade.x*dz:0;
   turnedSide=Math.abs(lean)>.12?Math.sign(lean):-turnedSide;
-  turnedWay.x=-dz*turnedSide*.84+dx*.27;turnedWay.y=.47;turnedWay.z=dx*turnedSide*.84+dz*.27;
+  if(beaten){turnedWay.x=-dz*turnedSide*.66-dx*.40;turnedWay.y=-.64;turnedWay.z=dx*turnedSide*.66-dz*.40;}
+  else{turnedWay.x=-dz*turnedSide*.84+dx*.27;turnedWay.y=.47;turnedWay.z=dx*turnedSide*.84+dz*.27;}
   return turnedWay;
  }
  // A foe's posture breaks: the fissure on its body for as long as it stands open, pieces of plate, dust to one side.
@@ -545,8 +547,9 @@ export function setupV03(api){
    ctrl.staminaSpent=true;
   }
   if(block?.point){
-   flashPoint(block.outcome==='guard_break'?'hurt':'guard',block.point.x,block.point.y,block.point.z);
-   bossSkillVfx?.swordParrySparks(block.point,{guardBreak:block.outcome==='guard_break',blockOnly:block.outcome!=='guard_break',way:turnAside(foe,block.way??null)});
+   const beaten=block.outcome==='guard_break',way=turnAside(foe,block.way??null,beaten);
+   flashPoint(beaten?'guardBreak':'guard',block.point.x,block.point.y,block.point.z,way);
+   bossSkillVfx?.swordParrySparks(block.point,{guardBreak:beaten,blockOnly:!beaten,way});
   }
   try{api.playSound?.('shield_block',{position:block?.point??foe?.actor?.position,volume:.62,rate:block?.outcome==='guard_break'?.78:.95});}catch{/* optional sfx */}
  };

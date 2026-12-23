@@ -103,7 +103,7 @@ export const BOSS_SKILL_THEMES = Object.freeze({
 const RITE_BLOOD = Object.freeze({ deep: Object.freeze([0.22, 0.02, 0.05]), mid: Object.freeze([0.90, 0.16, 0.14]), accent: Object.freeze([0.98, 0.62, 0.30]), core: Object.freeze([1.0, 0.94, 0.82]) });
 
 // What a broken posture sheds: plate, bone, the earth under its feet.
-const SHARD_STEEL = Object.freeze([0.44, 0.43, 0.47]), SHARD_BONE = Object.freeze([0.72, 0.66, 0.56]), SHARD_DUST = Object.freeze([0.56, 0.48, 0.36]);
+const SHARD_STEEL = Object.freeze([0.44, 0.43, 0.47]), SHARD_BONE = Object.freeze([0.72, 0.66, 0.56]), SHARD_DUST = Object.freeze([0.50, 0.42, 0.30]);
 
 // ============================================================================================
 // 1. INK ARC SLASH — Sculpted 3D Curved Calligraphic Ribbon
@@ -668,13 +668,13 @@ void main() {
   float r = length(c);
   float mask = 0.0;
   if (mode > 4.5) {
-    // A low bank of earth dust, standing on the ground (its foot at the bottom of the card): two flat tones, torn above.
-    vec4 puff = texture2D(uAtlas, vec2(lu.x * 0.85 + shape * 0.31, lu.y * 0.42 + shape * 0.37 + vCol.a * 0.05)), bulge = texture2D(uAtlas, vec2(lu.x * 0.40 + shape * 0.43, 0.21 + shape * 0.17));
-    float worn = 1.0 - vCol.a, crown = pow(max(0.0, 1.0 - c.x * c.x), 0.75) * (0.16 + 0.95 * bulge.g + 0.55 * (puff.a - 0.35)) + (puff.g - 0.5) * 0.14 - 0.04;
-    float body = smoothstep(0.0, 0.10 + 0.16 * puff.g, lu.y) * (1.0 - smoothstep(crown - 0.16, crown + 0.02, lu.y)) * smoothstep(worn * 1.05 - 0.10, worn * 1.05 + 0.04, puff.a * 0.75 + 0.30 * (1.0 - lu.y));
-    float a5 = body * 0.60 * (1.0 - smoothstep(0.62, 1.0, abs(c.x)));
+    // Earth dust that stays low and drifts (its foot at the bottom of the card): two flat tones, torn above and thinning out.
+    float old = 1.0 - vCol.a, sx = lu.x * 0.95 + shape * 0.31;
+    vec4 puff = texture2D(uAtlas, vec2(sx * 0.62 - old * 0.16, lu.y * 0.46 + shape * 0.37)), fine = texture2D(uAtlas, vec2(sx * 1.15 - old * 0.30, lu.y * 1.25 + shape * 0.17));
+    float flank = 1.0 - pow(abs(c.x), 2.2), rise = lu.y > 0.36 ? (lu.y - 0.36) / 0.64 : (0.36 - lu.y) / 0.30, thin = 0.18 + 0.52 * rise * rise + 0.46 * (1.0 - flank) + 0.36 * old, mist = puff.a * 0.40 + puff.g * 0.34 + fine.g * 0.34;
+    float a5 = smoothstep(thin - 0.05, thin + 0.05, mist) * min(1.0, vCol.a * 1.8) * smoothstep(0.0, 0.12, flank) * 0.37;
     if (a5 < 0.02) discard;
-    gl_FragColor = vec4(vCol.rgb * mix(0.66, 1.02, smoothstep(crown * 0.35, crown * 0.35 + 0.16, lu.y + (puff.g - 0.5) * 0.3)), a5);
+    gl_FragColor = vec4(vCol.rgb * mix(0.93, 1.06, step(thin + 0.07, mist + 0.20 * (lu.y - 0.4))), a5);
     return;
   }
   if (mode > 3.5) {
@@ -690,11 +690,11 @@ void main() {
     return;
   }
   if (mode > 2.5) {
-    // A splinter of steel: a sharp nose, a drawn-out tail, an ink line round a bright heart.
-    float x = lu.x, half0 = x > 0.70 ? (1.0 - x) / 0.30 : 0.08 + 0.92 * pow(x / 0.70, 1.5);
-    float side = abs(c.y) / max(0.05, half0);
+    // A spark: hottest at its point, cooling along its own tail to a dark thread; a hair of ink round it for bright ground.
+    float x = lu.x, half0 = x > 0.90 ? sqrt(max(0.0, (1.0 - x) / 0.10)) : 0.14 + 0.86 * pow(x / 0.90, 1.5), side = abs(c.y) / max(0.05, half0);
     if (side > 1.0) discard;
-    gl_FragColor = vec4(mix(vec3(0.045, 0.040, 0.046), vCol.rgb, 1.0 - smoothstep(0.34, 0.66, side)), vCol.a);
+    vec3 heat = mix(vec3(0.30, 0.035, 0.022), vCol.rgb, smoothstep(0.12, 0.66, x));
+    gl_FragColor = vec4(mix(vec3(0.050, 0.022, 0.020), heat, 1.0 - smoothstep(0.62, 0.86, side)), vCol.a * smoothstep(0.0, 0.25, x));
     return;
   }
   if (mode > 1.5) {
@@ -903,7 +903,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     active: false, age: 0, dur: 0.6, mode: 2,
     px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0,
     grav: -6, drag: 1.5, size: 0.14, swirl: 0,
-    cx: 0, cz: 0, r: 1, g: 0.8, b: 0.4, a: 1, bounce: false, floorY: 0.04, hot: false, spin: 0, turn: 0, rest: 0.42, shape: 0,
+    cx: 0, cz: 0, r: 1, g: 0.8, b: 0.4, a: 1, bounce: false, floorY: 0.04, stretch: 1, hot: false, spin: 0, turn: 0, rest: 0.42, shape: 0,
   }));
   let partCursor = 0;
   let activeParticleCount = 0;
@@ -1108,7 +1108,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     const col = cfg.color ?? VFX_PALETTE.rewardGoldMid;
     p.r = col[0]; p.g = col[1]; p.b = col[2]; p.a = cfg.alpha ?? 1;
     p.bounce = !!cfg.bounce;
-    p.hot = !!cfg.hot; p.spin = cfg.spin ?? 0; p.turn = cfg.turn ?? 0; p.rest = cfg.rest ?? 0.42; p.shape = cfg.shape ?? 0;
+    p.hot = !!cfg.hot; p.stretch = cfg.stretch ?? 1; p.spin = cfg.spin ?? 0; p.turn = cfg.turn ?? 0; p.rest = cfg.rest ?? 0.42; p.shape = cfg.shape ?? 0;
     p.floorY = (cfg.floorY !== undefined ? cfg.floorY : floorAt(p.px, p.pz, p.py - 0.5)) + 0.04;
   }
 
@@ -1162,7 +1162,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
   }
   const disposeObserver = scene.onDisposeObservable?.addOnce(dispose) ?? null;
   // One request for every puff of shadowWisp(): spawnParticle copies it.
-  const spark = { mode: 3, grav: -12, drag: 1.3, size: 0.015, dur: 0.3, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: VFX_PALETTE.coreWarm, alpha: 0.98, bounce: true, floorY: 0, hot: true };
+  const spark = { mode: 3, grav: -12, drag: 1.3, size: 0.015, dur: 0.3, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: VFX_PALETTE.coreWarm, alpha: 0.98, bounce: true, floorY: 0, stretch: 1, hot: true };
   const shard = { mode: 4, grav: -15, drag: 0.5, size: 0.05, dur: 1.1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: SHARD_STEEL, alpha: 1, bounce: true, floorY: 0, spin: 0, turn: 0, rest: 0.20, shape: 0 };
   const bank = { mode: 5, grav: 0, drag: 2.6, size: 0.5, dur: 0.9, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, color: SHARD_DUST, alpha: 1, floorY: 0, shape: 0 };
   const heading = { x: 0, y: 0, z: 0 }, hour = { r: 1, g: 1, b: 1 }, plate = [0, 0, 0], bone3 = [0, 0, 0], dust3 = [0, 0, 0];
@@ -1192,38 +1192,31 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     // are heavy, fall in an arc and hop once or twice on the ground while they cool.
     emitSteelSparks(origin, { count = 14, speedMul = 1.0, way = null } = {}) {
       if (!origin || !Number.isFinite(origin.x)) return;
-      const fy = floorAt(origin.x, origin.z, origin.y - 1.0), d = headingOf(way), n = Math.min(34, Math.max(4, count | 0));
+      const fy = floorAt(origin.x, origin.z, origin.y - 1.0), d = headingOf(way), n = Math.min(46, Math.max(4, count | 0));
       // Two directions across the spray: level, and up over it.
       const flat = Math.sqrt(d.x * d.x + d.z * d.z) || 1, sx = -d.z / flat, sz = d.x / flat, ux = -d.x * d.y / flat, uy = flat, uz = -d.z * d.y / flat;
       for (let i = 0; i < n; i++) {
-        const drop = i % 5 === 4, wide = drop ? 0.62 : 0.30;
-        const a = (Math.random() + Math.random() - 1) * wide * 1.5, b = (Math.random() + Math.random() - 1) * wide;
-        const spd = (drop ? 1.4 + Math.random() * 2.0 : 3.0 + Math.random() * Math.random() * 8.5) * speedMul;
+        // Three kinds: streaks off the heart of it, a crowd of small ones, and heavy drops that go down first and hop.
+        const kind = i % 7 < 2 ? 0 : i % 7 < 5 ? 1 : 2, wide = kind === 0 ? 0.20 : kind === 1 ? 0.46 : 0.70;
+        const a = (Math.random() + Math.random() - 1) * wide * 1.5, b = (Math.random() + Math.random() - 1) * wide - (kind === 2 ? 0.25 : 0);
+        const spd = (kind === 0 ? 6.0 + Math.random() * 5.5 : kind === 1 ? 2.2 + Math.random() * 4.2 : 1.0 + Math.random() * 2.2) * speedMul;
         spark.x = origin.x; spark.y = origin.y; spark.z = origin.z;
         spark.vx = (d.x + sx * a + ux * b) * spd; spark.vy = (d.y + uy * b) * spd; spark.vz = (d.z + sz * a + uz * b) * spd;
-        spark.size = drop ? 0.017 + Math.random() * 0.010 : 0.007 + Math.random() * 0.008;
-        spark.dur = drop ? 0.70 + Math.random() * 0.45 : 0.28 + Math.random() * 0.42; spark.floorY = fy;
+        spark.size = kind === 0 ? 0.0060 + Math.random() * 0.0035 : kind === 1 ? 0.0042 + Math.random() * 0.0038 : 0.0070 + Math.random() * 0.0055;
+        spark.stretch = 0.55 + Math.random() * 0.95;
+        spark.dur = kind === 0 ? 0.26 + Math.random() * 0.24 : kind === 1 ? 0.34 + Math.random() * 0.46 : 0.75 + Math.random() * 0.50; spark.floorY = fy;
         spawnParticle(spark);
       }
     },
 
     swordParrySparks(origin, { clash = false, broken = false, guardBreak = false, blockOnly = false, way = null } = {}) {
       if (!origin || !Number.isFinite(origin.x)) return;
-      // Her guard is beaten down: many splinters and a puff of ink where the blades were. No ring on the ground: red
-      // circles there are the foe's warnings.
-      if (guardBreak) {
-        const fy = floorAt(origin.x, origin.z, origin.y - 1.0);
-        this.emitSteelSparks(origin, { count: 20, speedMul: 0.95, way });
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * TAU + Math.random() * 0.6;
-          wisp.x = origin.x; wisp.y = origin.y; wisp.z = origin.z; wisp.vx = Math.cos(a) * 1.7; wisp.vz = Math.sin(a) * 1.7; wisp.vy = 0.5 - Math.random() * 1.6;
-          wisp.size = 0.20 + Math.random() * 0.14; wisp.dur = 0.42 + Math.random() * 0.2; wisp.floorY = fy; spawnParticle(wisp);
-        }
-        return;
-      }
+      // Her guard is beaten down: the sparks go the way her own blade was driven. No ring on the ground: red circles there
+      // are the foe's warnings.
+      if (guardBreak) { this.emitSteelSparks(origin, { count: 26, speedMul: 0.85, way }); return; }
       // A held guard: a few sparks. A perfect parry: the whole spray (2026-12-23: with a gold crescent round it, it looked
       // like a toy; the line and the thrown weapon are in hit-marks.js).
-      this.emitSteelSparks(origin, { count: blockOnly ? 8 : broken || clash ? 32 : 27, speedMul: blockOnly ? 0.62 : broken ? 1.08 : 1, way });
+      this.emitSteelSparks(origin, { count: blockOnly ? 10 : broken || clash ? 44 : 38, speedMul: blockOnly ? 0.62 : broken ? 1.08 : 1, way });
     },
 
     // The posture of a foe breaks (its fissure: hit-marks.js rupture): dark pieces of plate and bone drop off the front of
@@ -1241,13 +1234,13 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
         shard.x = at.x + fx * radius * 0.85 + rx * across * radius; shard.z = at.z + fz * radius * 0.85 + rz * across * radius;
         shard.y = fy + height * (0.48 + Math.random() * 0.42);
         shard.vx = fx * spd + rx * (across * 1.1 + 0.25); shard.vz = fz * spd + rz * (across * 1.1 + 0.25); shard.vy = 0.2 + Math.random() * 1.3;
-        shard.size = big ? 0.105 + Math.random() * 0.050 : 0.040 + Math.random() * 0.045;
+        shard.size = big ? 0.070 + Math.random() * 0.035 : 0.028 + Math.random() * 0.034;
         shard.dur = 0.95 + Math.random() * 0.45; shard.spin = (Math.random() - 0.5) * 17; shard.turn = Math.random() * TAU;
         shard.shape = i % 6; shard.color = (i % 3 === 0) === bone ? plate : bone3; shard.floorY = fy + shard.size * 0.35;
         spawnParticle(shard);
       }
-      for (let i = 0; i < 5; i++) {
-        const out = i / 4, spd = 0.7 + out * 2.0;
+      for (let i = 0; i < 4; i++) {
+        const out = i / 3, spd = 0.7 + out * 2.0;
         bank.x = at.x + fx * radius * 0.5 + rx * radius * (0.1 + out * 0.9); bank.z = at.z + fz * radius * 0.5 + rz * radius * (0.1 + out * 0.9); bank.y = fy;
         bank.vx = rx * spd + fx * (0.3 + Math.random() * 0.5); bank.vz = rz * spd + fz * (0.3 + Math.random() * 0.5);
         bank.size = (0.30 + 0.28 * Math.random()) * (1.1 - out * 0.35); bank.dur = 0.80 + Math.random() * 0.45; bank.shape = i; bank.floorY = fy; spawnParticle(bank);
@@ -1844,7 +1837,8 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
             }
           } else if (p.mode === 3) {
             // Lies in its flight, its flat side to the eye.
-            const spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz) || 1, len = p.size * (3.2 + Math.min(7, spd * 0.95)) * (1 - 0.35 * u) / spd;
+            // As long as the way it goes in a blink: fast ones are streaks, slow ones coals.
+            const spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy + p.vz * p.vz) || 1, len = (p.size * 1.5 + Math.min(0.20, spd * 0.0125 * p.stretch)) * (1 - 0.30 * u) / spd;
             ax = p.vx * len; ay = p.vy * len; az = p.vz * len;
             const nx = tmpRight.y * tmpUp.z - tmpRight.z * tmpUp.y, ny = tmpRight.z * tmpUp.x - tmpRight.x * tmpUp.z, nz = tmpRight.x * tmpUp.y - tmpRight.y * tmpUp.x;
             bx = ay * nz - az * ny; by = az * nx - ax * nz; bz = ax * ny - ay * nx;
@@ -1861,9 +1855,9 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
             alpha = p.a * (u < 0.80 ? 1 : (1 - u) / 0.20);
           } else if (p.mode === 5) {
             // Stands on the ground and spreads along it.
-            const grow = 0.50 + 0.62 * Math.sqrt(u), wide = p.size * grow * 1.65, tall = p.size * grow * 0.95, flat = Math.sqrt(tmpRight.x * tmpRight.x + tmpRight.z * tmpRight.z) || 1;
-            ax = tmpRight.x / flat * wide; ay = 0; az = tmpRight.z / flat * wide; bx = 0; by = tall; bz = 0; my = p.floorY - 0.05 + tall;
-            alpha = p.a * (1 - Math.max(0, (u - 0.18) / 0.82));
+            const grow = 0.45 + 0.75 * Math.sqrt(u), wide = p.size * grow * 2.1, tall = p.size * grow * 0.52, flat = Math.sqrt(tmpRight.x * tmpRight.x + tmpRight.z * tmpRight.z) || 1;
+            ax = tmpRight.x / flat * wide; ay = 0; az = tmpRight.z / flat * wide; bx = 0; by = tall; bz = 0; my = p.floorY - 0.03 + tall * 0.90;
+            alpha = p.a * Math.min(1, 0.25 + u * 9) * (1 - Math.max(0, (u - 0.18) / 0.82));
           }
           const vo = i * 12;
           partPos[vo] = p.px - ax - bx; partPos[vo + 1] = my - ay - by; partPos[vo + 2] = p.pz - az - bz;
