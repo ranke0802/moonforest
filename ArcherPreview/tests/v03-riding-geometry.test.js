@@ -131,7 +131,9 @@ test('shipped mobile warrior seats the skinned breeches on the back throughout l
   assert.ok(paint);const originalAtlas=skin.material.albedoTexture,meshCount=scene.meshes.length;
   const subject=await stable.wardrobe.preview();
   assert.ok(subject.meshes.includes(skin));assert.ok(!subject.meshes.some(m=>m.name==='v03-riding-reins'));
-  subject.setCoat('#eeeeee');assert.equal(paint.strength,1);subject.dispose();assert.equal(paint.strength,0);
+  // Rika's horse is white until she picks a coat (user 2026-12-23): closing the window without a choice goes back to that.
+  assert.deepEqual([paint.strength,paint.tint.r,paint.tint.g,paint.tint.b],[1,1,1,1]);
+  subject.setCoat('#8b2020');assert.ok(paint.tint.g<.1);subject.dispose();assert.deepEqual([paint.strength,paint.tint.r,paint.tint.g,paint.tint.b],[1,1,1,1]);
   assert.ok(stable.wardrobe.setCoat('#8b6c51'));assert.equal(paint.strength,1);
   assert.equal(skin.material.albedoTexture,originalAtlas);assert.equal(scene.meshes.length,meshCount);
   for(const node of [...scene.meshes,...scene.transformNodes])node.onAfterWorldMatrixUpdateObservable.add(()=>{if(collectingPose)compositions++;});

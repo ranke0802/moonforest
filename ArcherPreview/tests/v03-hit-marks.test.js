@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ArcRotateCamera,FreeCamera,NullEngine,Scene,Vector3} from '@babylonjs/core';
+import {ArcRotateCamera,FreeCamera,NullEngine,Scene,TransformNode,Vector3} from '@babylonjs/core';
 import {createHitMarks,contactPoint,FLASH_CAPACITY,FLASH_KINDS,MARK_AT,MARK_CAPACITY,MARK_FROM,MARK_HALF_WIDTH,MARK_LENGTH,
  MARK_LIFT,MARK_SECONDS,MARK_STATIONS} from '../src/v03/hit-marks.js';
 import {createCombatFeel,KICK} from '../src/v03/combat-feel.js';
@@ -251,4 +251,16 @@ test('main.js reports every warrior frame after the strike sample, and boot wire
  assert.ok(main.includes('world.v03?.prepareGreatAttack?.(controller.greatAttackLevel);world.v03?.prepareHitMarks?.();'),'made behind each map-loading cover');
  assert.match(boot,/if\(s\.ready&&\(hitMarks\?hitMarks\.scene!==api\.world\?\.scene:!hitScenes\.has\(api\.world\?\.scene\)\)\)prepareHitMarks\(\);/,'and when a scene first becomes ready');
  assert.match(boot,/hitMarks\?\.dispose\(\);hitMarks=null;/);
+});
+
+// The eyes of a foe about to strike burn in its head, not where the head was (2026-12-23).
+test('burning eyes go with the head bone they are in and stop with it',async t=>{
+ const f=fixture();t.after(()=>f.dispose());await f.fx.preparation;
+ const head=new TransformNode('head',f.scene);head.position.set(4,2,3);head.computeWorldMatrix(true);
+ assert.equal(f.fx.flash('glintDanger',9,9,9,1,{x:0,y:0,z:0,node:head,eyes:[.05,.1,.2]}),true);
+ const at=()=>{const m=f.flash._thinInstanceDataStorage.matrixData;return [m[12],m[13],m[14],m[4]].map(v=>+v.toFixed(3));};
+ assert.deepEqual(at(),[4,2.1,3.2,.05],'between the eyes, and half the way from one to the other');
+ head.position.set(5,1.5,3);head.computeWorldMatrix(true);f.advance(.05);
+ assert.deepEqual(at(),[5,1.6,3.2,.05]);
+ f.advance(1);assert.equal(f.flash.isEnabled(false),false);
 });

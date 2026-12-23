@@ -124,3 +124,10 @@ test('no beast, no chest and no sign of a fight stands in a told picture; all ar
  g.director.end();await g.frames(2);
  assert.equal(wolf.actor.shown,true);assert.equal(wolf.storyHold,null);assert.equal(chests.at(-1),false);
 });
+// Seen in the game on a slow machine (2026-12-23): her body was still on its way when the goblins came, and she lay dead before she stood there.
+test('the goblins at the gate wait for the two of them; a model that never comes does not hold the story up',async t=>{
+ quiet(t);const restore=useFrameClock();t.after(restore);let free;const late=new Promise(done=>{free=done;});
+ const at='E22/gate',stand=g=>{const s=g.story.log.step().at,p=g.api.getPlayer().position;p.x=s.x;p.z=s.z;};
+ const g=createChapter2({at,load:()=>late});try{stand(g);await g.frames(300);assert.equal(g.party.ready,false);assert.equal(g.foes.made.length,0);free();assert.ok(await g.until(()=>g.party.ready,300));assert.ok(await g.until(()=>g.foes.made.length>0,300));}finally{g.dispose();}
+ const never=createChapter2({at,load:()=>new Promise(()=>{})});try{stand(never);await never.frames(30*50);assert.ok(never.foes.made.length>0);}finally{never.dispose();}
+});

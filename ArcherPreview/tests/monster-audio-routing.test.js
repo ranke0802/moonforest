@@ -44,3 +44,14 @@ test('withdrawn creature voices and alpha score are restored to their previous i
  }
  const alpha=enemy();alpha.territoryState.engaged=true;assert.equal(bossMusicContext([alpha]),'boss');
 });
+
+// 0.4 (user, 2026-12-23: "이상한 소리와 함께"): one growl for all, as high as the throat is small; no clang for the bear's great blow.
+test('each beast growls at its own height, a great blow lower still; the old editions hear what they heard',()=>{
+ const heard=(kind,id,state,v3=true)=>{const cues=[],router=new ActionAudio({play:(name,o)=>cues.push([name,o?.rate])}),one={...enemy(kind,id),world:{gameplayV03:v3}};
+  router.bossMotion(one,.01);one.brain.serial++;one.brain.mode='attack';one.brain.state=state;one.brain.durations={[state]:1};router.bossMotion(one,.01);return cues;};
+ const rate=(...a)=>heard(...a).find(([name])=>name==='bear_attack')[1];
+ assert.ok(rate('wolf','fox','test')>rate('wolf','gray-wolf','test')&&rate('wolf','gray-wolf','test')>rate('bear',undefined,'test'));
+ assert.ok(rate('bear',undefined,'Skill_01')<rate('bear',undefined,'test'));
+ assert.ok(!heard('bear',undefined,'Skill_01').some(([name])=>name==='boss_warning'));
+ assert.ok(heard('bear',undefined,'Skill_01',false).some(([name])=>name==='boss_warning'));assert.equal(rate('wolf','fox','test',false),1);
+});

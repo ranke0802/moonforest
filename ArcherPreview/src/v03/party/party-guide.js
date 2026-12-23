@@ -20,7 +20,8 @@ import {inSight,openSpot,roadWay} from './party-ground.js';
 // danger: he goes no nearer to a beast; flee: and backs away from one inside this; calm: seconds after it is over. skip: how
 // long one straight leg of his way may be. call: seconds between his calls. lost: metres behind them at which he is set down
 // farther on, unseen. there: at the end of his way; hand: they are with him there. away: out of their company. room: his width.
-export const GUIDE=Object.freeze({ahead:6,wait:13,still:9,near:7,slow:1.7,top:6,rush:6.9,home:4.2,danger:8.8,flee:5.2,calm:1.1,skip:7,call:[5.5,8],lost:28,there:1.1,hand:7.5,away:15,room:.34});
+// elbow: nearer than this to somebody he makes room: he talks with his hands. pass/horse: how wide he goes round somebody.
+export const GUIDE=Object.freeze({ahead:6,wait:13,still:9,near:7,slow:1.7,top:6,rush:6.9,home:4.2,danger:8.8,flee:5.2,calm:1.1,skip:7,call:[5.5,8],lost:28,there:1.1,hand:7.5,away:15,room:.34,elbow:1.2,pass:.8,horse:1.5});
 
 // Low on bent knees, his eyes on what is ahead: the direction of each bone [up, ahead, to his left] (bone-pose.js). No deeper:
 // his trousers and boots are not made for a knee on the ground (looked at 2026-12-23). The soles stay flat.
@@ -48,7 +49,8 @@ export function wayPoint(way,s,out={x:0,z:0}){
  out.x=a.x+(b.x-a.x)*k;out.z=a.z+(b.z-a.z)*k;return out;
 }
 
-export function createPartyGuide({api,story,chat=null,lines=()=>null,random=Math.random}){
+// other(): where the one beside the player stands ({x,z}), or null.
+export function createPartyGuide({api,story,chat=null,lines=()=>null,other=()=>null,random=Math.random}){
  const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,ahead={x:0,z:0};
  let member=null,step=null,mapId=null,way=null,mode='idle',me=0,you=0,clock=0,retry=0,hidden=0,lastX=0,lastZ=0,speed=0;
  // told: what has been said here ('start', 'end', 'hand'). cut: he has taken the short cut. sent: he goes home; away: he has gone.
@@ -71,7 +73,12 @@ export function createPartyGuide({api,story,chat=null,lines=()=>null,random=Math
  }
  // From where he is now: he has left the way he was on.
  function again(){const h=hero(),left=way.goals.filter(goal=>goal.s>me+1);way=lay(self(),left.length?left:[way.goals.at(-1)]);me=0;you=h?alongWay(way,h.x,h.z):0;}
- function walk(x,z,pace,yaw,via=null){member.visual.walkTo?.(x,z,{yaw,heightAt:ground,speed:pace,via});}
+ // Whoever stands in his way (cast-models.js walkTo): he runs round them, wider round a horse.
+ function around(list){
+  const h=hero(),o=other(),wide=api.world?.riding?.active===true?GUIDE.horse:GUIDE.pass;let n=0;
+  if(h){list[0]=h.x;list[1]=h.z;list[2]=wide;n=1;}if(o&&wide===GUIDE.pass){list[n*3]=o.x;list[n*3+1]=o.z;list[n*3+2]=wide;n++;}return n;
+ }
+ function walk(x,z,pace,yaw,via=null){member.visual.walkTo?.(x,z,{yaw,heightAt:ground,speed:pace,via,around});}
  function go(){
   const at=self(),rest=[];let i=1;while(i<way.points.length-1&&way.at[i]<me+.3)i++;
   for(;i<way.points.length;i++)rest.push(way.points[i]);const goal=rest.pop();
@@ -114,9 +121,19 @@ export function createPartyGuide({api,story,chat=null,lines=()=>null,random=Math
  function drop(){if(member)stand();member=null;way=null;mode='idle';}
  function wait(h){mode='wait';callIn=1.1;face(h);}
  function arrive(h){mode='there';hidden=0;callIn=GUIDE.call[0];face(h);}
+ // Somebody has come to stand right by him: a step back, his face to them.
+ function makeRoom(at,h){
+  const o=other(),by=o&&flat(o,at)<flat(h,at)?o:h,d=flat(by,at);if(d>=GUIDE.elbow)return false;
+  const turn=d>.01?Math.atan2(at.x-by.x,at.z-by.z):0,nav=api.world?.navigation;
+  for(const to of [0,.7,-.7,1.4,-1.4]){const p={x:at.x+Math.sin(turn+to)*(GUIDE.elbow+.25-d),z:at.z+Math.cos(turn+to)*(GUIDE.elbow+.25-d)};
+   try{if(nav?.segmentClear?.(at,p,GUIDE.room)===false)continue;}catch{/* open ground */}
+   if(flat(p,h)<GUIDE.elbow-.05||o&&flat(p,o)<GUIDE.elbow-.05)continue;walk(p.x,p.z,1.5,Math.atan2(by.x-p.x,by.z-p.z));turned=clock;return true;}
+  return false;
+ }
  // He keeps his face to them, and calls now and then.
  function look(dt,h,gap){
   const at=self(),yaw=member.visual.yaw??0;if(member.visual.walking)return;
+  if(clock-turned>.8&&makeRoom(at,h))return;
   if(clock-turned>2.4&&Math.abs(wrap(Math.atan2(h.x-at.x,h.z-at.z)-yaw))>.6){face(h);return;}
   if((callIn-=dt)>0)return;callIn=GUIDE.call[0]+random()*(GUIDE.call[1]-GUIDE.call[0]);if(gap>45)return;
   const calls=step.lead.calls;if(calls?.length&&!chat?.active)shout(calls[called++%calls.length]);member.visual.gesture?.('Big_Wave_Hello');

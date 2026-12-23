@@ -64,6 +64,7 @@ test('alone she has her own page only; after her emblem broke it is a broken one
  assert.equal(alone.person,'elena');assert.equal(alone.people.length,1);assert.equal(alone.equipFor,null);assert.ok(!alone.tradeBag.some(row=>row.slot&&row.worn&&!row.fixed),'what he wears is with him');
  assert.equal(saintGear({dark:true})[0].id,'saint-emblem-broken');assert.equal(window2(economy,{members:['elena'],dark:true}).read(null).tradeBag[0].name,t('item.saint-emblem-broken'));
  assert.equal(personRows('joachim',[]).length,2);
+ const he=window2(economy,{active:'joachim',members:['joachim']}).read(null);assert.ok(!he.tradeBag.some(row=>row.person==='elena'));assert.equal(he.equipFor,'joachim');
  // Chapter 1 has nothing to do with any of it.
  const base={};assert.equal(personState(base,{party:{on:false}}),base);assert.equal(personState(base,{party:null}),base);
 });

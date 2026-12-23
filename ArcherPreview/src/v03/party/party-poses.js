@@ -34,6 +34,8 @@ export const POSES=Object.freeze({
  lean:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.05,0],[1,.09,.02],[1,.1,.04],[1,.2,.03]),limb('Left','arm',[-1,.18,.2],[-.12,.95,-.5]),limb('Right','arm',[-.9,.42,-.12],[-.1,.7,.85]))}),
  // Down on her heels at his side, both hands busy at the arm he holds out.
  kneel:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.18,0],[1,.27,0],[1,.32,0],[1,.40,0]),legs([-.13,1,.14],[-.11,-1,-.02]),feet([-.3,-1,0]),arms([-.80,.62,.14],[-.30,1,-.26])),reach:'arm',points:Object.freeze({left:Object.freeze([-.42,1,-.2]),right:Object.freeze([-.3,1,.2])}),thumbs:Object.freeze({left:Object.freeze([.45,0,-1]),right:Object.freeze([.45,0,1])})}),
+ // The same, her hands at the ribbon on his upper arm.
+ kneelTie:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.22,0],[1,.32,0],[1,.36,0],[1,.30,0]),legs([-.13,1,.14],[-.11,-1,-.02]),feet([-.3,-1,0]),arms([-.62,.80,.14],[.10,1,-.26])),reach:'ribbon',points:Object.freeze({left:Object.freeze([.02,1,-.80]),right:Object.freeze([-.10,1,.42])})}),
  // Both knees down beside someone who lies there, bowed low over him: her knees stay clear of his side, her hands lie on his breast.
  kneelLow:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,1.9,0],[1,2.8,0],[1,3.0,0],[1,.75,0]),legs([-.5,1,.14],[-.12,-1,-.02]),feet([-.32,-1,0]),arms([-.82,.62,.12],[-.5,1,-.22])),reach:'chest',
   points:Object.freeze({left:Object.freeze([-.55,1,-.2]),right:Object.freeze([-.55,1,.2])}),thumbs:Object.freeze({left:Object.freeze([.3,0,-1]),right:Object.freeze([.3,0,1])})}),

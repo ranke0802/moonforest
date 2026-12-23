@@ -151,3 +151,14 @@ test('nearby and talking NPCs step-turn with Casual_Walk instead of sliding feet
  assert.equal(duringTurn.at(-1),'Idle_Stand','settles back to Idle_Stand once facing player');
  assert.ok(Math.abs(yawOf()-Math.atan2(1.5,-1.5))<.12,'faces the player after stepping around');
 });
+test('a story walker goes round whoever stands in the way, to the end of it (0.4: Jeffrey on his way home between the two of them)',async()=>{
+ const h=harness(),v=h.visuals(h.scene,'youth');v.place(0,0,0,0);await v.settled;
+ const people=[[0,4,.8],[.3,6.6,.8]],around=list=>{people.forEach((p,i)=>{list[i*3]=p[0];list[i*3+1]=p[1];list[i*3+2]=p[2];});return people.length;};
+ v.walkTo(0,12,{yaw:0,speed:4.2,via:[{x:0,z:4},{x:0,z:8}],around});let least=Infinity,side=0;
+ for(let i=0;i<120&&v.walking;i++){h.step(.05);for(const [x,z] of people)least=Math.min(least,Math.hypot(v.position.x-x,v.position.z-z));side=Math.max(side,Math.abs(v.position.x));}
+ assert.ok(least>.77,'through somebody: '+least);assert.ok(side<2.2,'far round: '+side);assert.equal(v.walking,false);assert.ok(Math.hypot(v.position.x,v.position.z-12)<.2,JSON.stringify(v.position));
+ // Where he is going somebody stands: beside them is there.
+ people.length=0;people.push([0,20,.8]);v.walkTo(0,20,{yaw:0,speed:4.2,around});for(let i=0;i<120&&v.walking;i++)h.step(.05);const d=Math.hypot(v.position.x,v.position.z-20);assert.equal(v.walking,false);assert.ok(d>.77&&d<1.2,'stops at '+d);
+ // Another walk without it is a straight one, as every other villager's.
+ v.walkTo(0,24,{yaw:0,speed:4.2});for(let i=0;i<120&&v.walking;i++)h.step(.05);assert.ok(Math.abs(v.position.z-24)<.2);
+});
