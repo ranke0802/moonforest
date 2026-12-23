@@ -51,7 +51,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
   // Elena's light reaches her. Returns 'hit' or 'blocked'.
   take({damage,heavy=false,x=0,z=0}){
    if(!active||!(brain.hp>0))return 'missed';at();
-   if(!heavy&&!duelist.cutting&&random()<RIVAL.parry){api.world?.v03?.swordParrySparks?.(new Vector3(self.x-x*.5,pos.y+1.25,self.z-z*.5),{clash:false});sound('parry',{volume:.4,rate:1.15,position:pos});return 'blocked';}
+   if(!heavy&&!duelist.cutting&&random()<RIVAL.parry){api.world?.v03?.swordParrySparks?.(new Vector3(self.x-x*.5,pos.y+1.25,self.z-z*.5),{clash:false});sound('v04_sword_parry',{volume:.7,position:pos});return 'blocked';}
    const cut=Math.max(1,Math.round(damage));brain.hp=Math.max(0,brain.hp-cut);bar.style.setProperty('--hp',String(brain.hp/RIVAL.hp));
    if(heavy){flinch=.34;self.x+=x*.55;self.z+=z*.55;}
    battle()?.onDamage?.(new Vector3(pos.x,pos.y+1.75,pos.z),cut,heavy,'enemy',0,false,foe);return 'hit';
@@ -65,7 +65,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
     const step=duelist.update(dt,{self,foe:mark,d,crowd:1});before.x=self.x;before.z=self.z;
     const turn=wrap((step.yaw??self.yaw)-self.yaw);self.yaw+=Math.max(-dt*5.2,Math.min(dt*5.2,turn));self.x+=step.dx;self.z+=step.dz;
     api.world?.navigation?.constrain?.(self,before,RIVAL.radius);
-    const moving=duelist.cutting,now=duelist.state;if(moving&&now.strikeId!==cutId){cutId=now.strikeId;const heavy=(now.transition?.powerTier??1)>=3;sound(heavy?'slash_heavy':'slash',{volume:heavy?.42:.36,rate:1,position:at()});}
+    const moving=duelist.cutting,now=duelist.state;if(moving&&now.strikeId!==cutId){cutId=now.strikeId;const heavy=(now.transition?.powerTier??1)>=3;sound(heavy?'v04_sword_heavy':'v04_sword_swing',{volume:heavy?.42:.36,rate:1,position:at()});}
     duelist.blows([mark],self,struck,(_,{power,heavy})=>{
      if(!combat||combat.invulnerable>0||!(combat.hp>0))return;const max=b.playerMaxHp??combat.maxHp??100,floor=Math.round(max*(RIVAL.playerEnds-.06)),damage=armoredDamage(RIVAL.damage*power+max*.05,combat.defense);
      combat.hp=Math.max(floor,combat.hp-damage);combat.invulnerable=Math.max(combat.invulnerable??0,.45);combat.onPlayerDamaged?.();b.playerHit?.(heavy?.42:.26);b.playerReaction?.start?.(p.subtract(at()),{recoil:true,...(heavy?{distance:.7}:{})});

@@ -76,3 +76,14 @@ test('the leather skirt of the swordsman: his thigh lifts it, and it stays one b
   const B=at('cloth_ts0B'),b1=B.subtract(A).normalize(),b2=H.subtract(B).normalize();assert.ok(Vector3.Dot(b1,b2)>.97,'one board '+Vector3.Dot(b1,b2));}
  assert.ok(at('hem0').y>rest.y+.05);assert.ok(Vector3.Distance(at('hem4'),back)<.04,'the back hangs');engine.dispose();
 });
+
+// User 2026-12-23: running, seen from behind, the boots came straight up through the skirt.
+test('a heel thrown up behind goes under the cloth, not through it',()=>{
+ for(const [scale,fps] of [[1,60],[1.1,30]]){const l=lady(scale);l.run(fps);let seen=0;
+  for(const thigh of [-.45,-.25,0,.25])for(const shin of [.5,.94]){l.swing('Left',thigh,shin);l.run(Math.round(fps*.8),fps);
+   const knee=l.at('mixamorig:LeftLeg'),foot=l.at('mixamorig:LeftFoot'),line=['cloth_sk4B','hem4'].map(l.at),side=(p,i)=>p.z*-1,up=p=>p.y;
+   const a=[side(line[0]),up(line[0])],b=[side(line[1]),up(line[1])],d=[b[0]-a[0],b[1]-a[1]],len=Math.hypot(...d);
+   for(const u of [.35,.6,.85,1]){const p=Vector3.Lerp(knee,foot,u),q=[side(p)-a[0],up(p)-a[1]],along=(q[0]*d[0]+q[1]*d[1])/len;if(along<0||along>len)continue;seen++;
+    const outside=(q[0]*-d[1]+q[1]*d[0])/len;assert.ok(outside<-.035*scale,`${scale}x thigh ${thigh} shin ${shin} at ${u}: ${(outside*100).toFixed(1)} cm`);}}
+  assert.ok(seen>=8,'the calf was behind the cloth in '+seen+' places');l.engine.dispose();}
+});

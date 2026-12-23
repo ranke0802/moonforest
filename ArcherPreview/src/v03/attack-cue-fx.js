@@ -28,8 +28,8 @@ const JUMP=3;
 export const SLOTS=4,SAMPLES=12;
 const VERTS=SLOTS*SAMPLES*2;
 const WIDTH={quadruped:.36,humanoid:.34,bear:.56};
-// Approved audio.json alert cues (species-specific R1 cues were withdrawn on 2026-11-17).
-const ALERTS={wolf:'boss_warning','gray-wolf':'boss_warning','stylized-wolf':'boss_warning','wolf-3':'boss_warning',fox:'boss_warning',boar:'boss_warning',bear:'bear_attack',goblin:'goblin_attack','goblin-warrior':'goblin_attack','goblin-archer':'goblin_attack','goblin-shaman':'goblin_attack','hobgoblin-boss':'boss_warning','ghoul-warrior':'boss_warning',zombie:'goblin_attack'};
+// Alert cues: the approved warning (sfx-extra.js, 2026-12-23) and audio.json's own voices (species-specific R1 cues were withdrawn on 2026-11-17).
+const ALERTS={wolf:'v04_line_warning','gray-wolf':'v04_line_warning','stylized-wolf':'v04_line_warning','wolf-3':'v04_line_warning',fox:'v04_line_warning',boar:'v04_line_warning',bear:'bear_attack',goblin:'goblin_attack','goblin-warrior':'goblin_attack','goblin-archer':'goblin_attack','goblin-shaman':'goblin_attack','hobgoblin-boss':'v04_line_warning','ghoul-warrior':'v04_line_warning',zombie:'goblin_attack'};
 const LIMB_MAX=4;
 const kindOf=foe=>foe.regularWolfId??foe.kind;
 const shapeOf=foe=>foe.kind==='bear'?'bear':foe.v02ContactParts?'quadruped':'humanoid';
