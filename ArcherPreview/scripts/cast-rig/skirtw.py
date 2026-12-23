@@ -11,7 +11,7 @@ def joints(BB,name):
         f=i*2*np.pi/K;A=np.eye(4);A[:3,3]=[np.sin(f)*RP(f),WAIST,np.cos(f)*RP(f)];B=np.eye(4);B[:3,3]=[np.sin(f)*RK[i],KNEE,np.cos(f)*RK[i]];out+=[('cloth_sk%dA'%i,'Hips',A),('cloth_sk%dB'%i,'cloth_sk%dA'%i,B)]
     return out
 def weights(B,W,name,first):
-    ix={n:i for i,n in enumerate(name)};P=B['rest'];pt=np.rint(B['part']).astype(int);m=(pt==1)&(P[:,1]>.235)&(P[:,1]<1.005);y=P[m,1];f=np.degrees(np.arctan2(P[m,0],P[m,2]))%360;q=f/(360/K);i0=np.floor(q).astype(int)%K;t=ss(0,1,q-np.floor(q));wh=ss(.905,1.0,y);wl=ss(.575,.440,y);w=np.zeros((m.sum(),W.shape[1]));r=np.arange(m.sum())
+    ix={n:i for i,n in enumerate(name)};P=B['rest'];pt=np.rint(B['part']).astype(int);m=np.isin(pt,(1,24))&(P[:,1]>.235)&(P[:,1]<1.005);y=P[m,1];f=np.degrees(np.arctan2(P[m,0],P[m,2]))%360;q=f/(360/K);i0=np.floor(q).astype(int)%K;t=ss(0,1,q-np.floor(q));wh=ss(.905,1.0,y);wl=ss(.575,.440,y);w=np.zeros((m.sum(),W.shape[1]));r=np.arange(m.sum())
     for i,k in((i0,1-t),((i0+1)%K,t)):w[r,first+2*i]+=k*(1-wh)*(1-wl);w[r,first+2*i+1]+=k*(1-wh)*wl
     w[:,ix['Hips']]=wh;W[m]=w
     # the petticoat inside: its rim goes with the strips, its middle between the hips and both thighs

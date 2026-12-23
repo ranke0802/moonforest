@@ -21,7 +21,7 @@ def items(B,W,name,who):
     if who=='e':
         t=np.radians(35);u=x*np.cos(t)-z*np.sin(t);d=x*np.sin(t)+z*np.cos(t);brown=(r-b>26)&(lum<165)
         bag=one&(u>.036)&(u<.160)&(y>.780)&(y<.916)&(d>.105)&(brown|(lum<110)|(d>.168));top=one&(u>.040)&(u<.146)&(y>.900)&(y<.984)&(d>.128);strap=one&(u>.004)&(u<.066)&(y>.905)&(y<1.062)&(d>.095)&(brown|(lum<115))
-        m=np.maximum(np.maximum(bag,top)*1.,strap*ss(1.058,.93,y));out.append(('cloth_bag','cloth_sk1A',(.099,1.055,.071),soft(B,m,2,g)));print('bag',bag.sum(),'in it',top.sum(),'strap',strap.sum())
+        own=pt==24;m=np.where(own,ss(1.058,.93,y),strap*ss(1.058,.93,y)) if own.any() else soft(B,np.maximum(np.maximum(bag,top)*1.,strap*ss(1.058,.93,y)),2,g);out.append(('cloth_bag','cloth_sk1A',(.099,1.055,.071),m)) # (cut off by bagcut_e.py: it goes whole);print('bag',bag.sum(),'in it',top.sum(),'strap',strap.sum())
         gold=one&(np.abs(x-.002)<.0225)&(y>1.198)&(y<1.260)&(z>.05);m=soft(B,gold,1,g);out.append(('cloth_cross','Spine2',(.002,1.264,float(np.median(z[gold]))),m*ss(1.266,1.252,y)));print('cross',gold.sum(),z[gold].mean().round(3))
         # the ends of her apron's ribbon stand off the apron: what is above its plane is ribbon, sides and all
         ap=one&(np.abs(x)<.065)&(y>.77)&(y<.99)&(z>0)&(b>r-22)&(lum<175)&(lum>120);Q=lambda x,y:np.stack([np.ones_like(x),x,y,x*x,y*y,x*y],1);co=np.linalg.lstsq(Q(x[ap],y[ap]),z[ap],rcond=None)[0];
@@ -32,7 +32,7 @@ def items(B,W,name,who):
         hood=one&(y>1.29)&(y<1.40)&(z<-.02)&(lum>150)&(r-b>14);out.append(('cloth_hood','Spine2',(.003,1.385,-.035),soft(B,hood,2,g)*.7*ss(-.03,-.10,z)*ss(1.395,1.35,y)));print('hood',hood.sum())
         # (never the cape: its back hem has the blouse's colour, and held at the waist it let the lining through)
         cape=sum(W[:,i] for i,n in enumerate(name) if n.startswith('cloth_cape'))
-        bl=(cape<.04)&(one|(pt==12))&(y>1.066)&(y<1.165)&(lum>165)&(r-b>14);out.append(('cloth_waist','Spine1',(.003,1.17,.0),soft(B,bl,1,g)*.85*ss(1.165,1.10,y)*ss(1.062,1.080,y)*(cape<.04)));print('blouse',bl.sum())
+        bl=(cape<.04)&(one|(pt==12))&(y>1.066)&(y<1.165)&(lum>165)&(r-b>14);out.append(('cloth_waist','Spine1',(.003,1.17,.0),soft(B,bl,1,g)*.85*ss(1.165,1.10,y)*ss(1.0745,1.090,y)*(cape<.04)));print('blouse',bl.sum())
     else:
         hand=sum(W[:,i] for i,n in enumerate(name) if any(q in n for q in('Hand','ForeArm','Arm')))>.1;leg=sum(W[:,i] for i,n in enumerate(name) if 'Leg' in n)>.6;free=~hand&~leg
         m=free&(x<-.112)&(y>.880)&(y<1.014);out.append(('cloth_pouch','cloth_ts6A',(-.135,1.018,.045),soft(B,m,1,g)*ss(1.016,.985,y)*~hand));print('pouch',m.sum())
