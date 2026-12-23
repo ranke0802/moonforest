@@ -69,6 +69,8 @@ export function tuneWaveFoe(enc,kind,plan){
   if(enc.brain){enc.brain.maxHp=enc.brain.hp=Math.max(1,Math.round(base.hp*hpScale*v03Mul));}
  }
  enc.waveElite=elite;enc.v03Tuned=true;
+ // One of a raid on the village: it may turn to the villagers who fight (militia/militia-prey.js).
+ enc.raider=true;
 }
 
 export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onError=console.warn}){
