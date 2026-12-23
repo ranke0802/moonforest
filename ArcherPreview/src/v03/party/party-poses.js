@@ -21,6 +21,9 @@ const seated=(up,out)=>{const [thigh,shin]=sitLegs(up,out);return legs(thigh,shi
 const foot=(side,v)=>[m(side+'Foot'),m(side+'ToeBase'),v];
 const feet=v=>[foot('Left',v),foot('Right',mirror(v))];
 const back=(low,mid,high,neck)=>[[m('Spine'),m('Spine1'),low],[m('Spine1'),m('Spine2'),mid],[m('Spine2'),m('Neck'),high],[m('Neck'),m('Head'),neck]];
+// On her heels: the legs Elena sits with in her long skirt. With her knees drawn up they came through it (its cloth hangs from the waist and
+// goes no higher than level, skirt-legs.js); so it lies round her and covers them, as when she kneels.
+const onHeels=()=>[...legs([-.12,1,.1],[-.1,-1,-.02]),...feet([-.3,-1,0])];
 const L=(...rows)=>Object.freeze(rows.flat());
 
 // rest: what carries the weight ('all': the lowest joint; 'seat': the hips; null: the clip's own feet). clip: what plays
@@ -44,14 +47,14 @@ export const POSES=Object.freeze({
  sitClose:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.04,.08],[1,.04,.13],[1,.12,.1],[1,.16,.06]),seated(.8,.26),feet([-.18,1,.1]),limb('Left','arm',[-.74,.7,.2],[-.16,1,-.16]),limb('Right','arm',[-.62,.8,-.26],[-.1,1,.12]))}),
  // On the tower's boards behind the rail: legs folded in front.
  // On her heels, the skirt over her knees, both hands in her lap.
- sitHeels:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,0],[1,.05,0],[1,.08,0],[1,.1,0]),legs([-.12,1,.1],[-.1,-1,-.02]),feet([-.3,-1,0]),arms([-.84,.5,.1],[-.42,1,-.5]))}),
- sit:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,0],[1,.08,0],[1,.12,0],[1,.12,0]),seated(.95,.12),feet([-.18,1,.06]),arms([-.78,.62,.14],[-.24,1,-.5]))}),
+ sitHeels:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,0],[1,.05,0],[1,.08,0],[1,.1,0]),onHeels(),arms([-.84,.5,.1],[-.42,1,-.5]))}),
+ sit:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,0],[1,.08,0],[1,.12,0],[1,.12,0]),onHeels(),arms([-.84,.5,.1],[-.42,1,-.5]))}),
  sitB:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.08,0],[1,0,0],[1,.1,0],[1,.14,0]),seated(.7,.26),feet([-.18,1,.1]),limb('Left','arm',[-.7,.72,.24],[-.14,1,-.1]),limb('Right','arm',[-.7,.72,-.24],[-.14,1,.1]))}),
  sitGive:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.06,0],[1,.02,0],[1,.1,0],[1,.16,0]),seated(.7,.26),feet([-.18,1,.1]),limb('Left','arm',[-.66,.62,.5],[.02,.8,.72]),limb('Right','arm',[-.7,.72,-.24],[-.14,1,.1]))}),
  // Asleep against her shoulder (she sits at his left).
  sleep:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',asleep:true,chains:L(back([1,.18,.28],[1,.32,.54],[1,.38,.68],[.85,.4,1]),seated(.6,.28),feet([-.18,1,.14]),limb('Left','arm',[-.9,.44,.12],[-.3,1,-.42]),limb('Right','arm',[-.9,.44,-.16],[-.3,1,.42]))}),
  // Her head tipped toward his, on her right.
- sitLean:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,-.05],[1,.08,-.1],[1,.1,-.15],[1,.1,-.4]),seated(.95,.12),feet([-.18,1,.06]),arms([-.78,.62,.14],[-.24,1,-.5]))}),
+ sitLean:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,-.05],[1,.08,-.1],[1,.1,-.15],[1,.1,-.4]),onHeels(),arms([-.84,.5,.1],[-.42,1,-.5]))}),
  sleepWall:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',asleep:true,chains:L(back([1,-.14,0],[1,-.02,0],[1,.16,0],[.8,.62,.14]),seated(.55,.24),feet([-.18,1,.14]),limb('Left','arm',[-.92,.4,.14],[-.34,1,-.4]),limb('Right','arm',[-.92,.4,-.14],[-.34,1,.4]))}),
  // Showing a finger; giving an arm; tying at an arm; watching over the rail; ringing.
  show:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-.62,.78,-.18],[.42,1,.2]))}),
@@ -60,12 +63,12 @@ export const POSES=Object.freeze({
  check:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.05,0],[1,.08,0],[1,.10,0],[1,.06,0]),arms([-.84,.5,.12],[-.02,1,-.3])),reach:'palm'}),
  giveArm:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[-.62,.78,.2],[.02,1,-.06]))}),
  tieStand:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.06,0],[1,.1,0],[1,.12,0],[1,.28,0]),arms([-.76,.62,.14],[.1,1,-.34])),reach:'ribbon'}),
- tie:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.05,-.05],[1,.1,-.1],[1,.14,-.12],[1,.22,-.14]),seated(.95,.12),feet([-.18,1,.06]),limb('Left','arm',[-.72,.64,-.12],[.04,.8,-.72]),limb('Right','arm',[-.72,.5,-.44],[.04,.86,-.52])),reach:'ribbon'}),
+ tie:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.05,-.05],[1,.1,-.1],[1,.14,-.12],[1,.22,-.14]),onHeels(),limb('Left','arm',[-.72,.64,-.12],[.04,.8,-.72]),limb('Right','arm',[-.72,.5,-.44],[.04,.86,-.52])),reach:'ribbon'}),
  watch:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-.86,.5,-.2],[-.2,1,.1]))}),
  ring:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[.05,1,.12],[.5,.9,-.06])),reach:'rope'}),
  hold:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(arms([-.8,.56,.14],[.02,1,-.56]))}),
  // The dart: a hand to the neck, the back giving way.
- hit:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.2,.04],[1,.3,.06],[1,.32,.06],[.9,.5,.16]),limb('Right','arm',[.12,.34,-.92],[.62,-.72,.46]),limb('Left','arm',[-1,.24,.3],[-.6,.9,.1])),reach:'nape'}),
+ hit:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.2,.04],[1,.3,.06],[1,.32,.06],[.9,.5,.16]),limb('Right','arm',[.12,.34,-.92],[.62,-.72,.46]),limb('Left','arm',[-1,.24,.3],[-.6,.9,.1])),reach:'nape',points:Object.freeze({right:Object.freeze([-.22,-.58,.78])})}),
  // On his back where he fell, and on the stone bed (the whole body laid down: `lay`; story-poses.js LIE_CHAINS' frame).
  lying:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,chains:L([[m('Spine'),m('Spine1'),[1,.02,.02]],[m('Spine1'),m('Spine2'),[1,.03,.03]],[m('Spine2'),m('Neck'),[1,.05,.04]],[m('Neck'),m('Head'),[1,.1,.16]]],
   limb('Left','arm',[-.93,-.26,.34],[-.9,0,.18]),limb('Right','arm',[-.9,-.26,-.5],[-.2,.42,1]),limb('Left','leg',[-1,-.03,.24],[-1,-.05,.05]),limb('Right','leg',[-1,.2,-.2],[-1,-.22,.02]),[foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])])}),
@@ -114,6 +117,13 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true}
   elbow.absolutePosition.subtractToRef(hand.absolutePosition,lower);lower.scaleInPlace(-1);lower.normalize();S.addToRef(want.scaleToRef(d,V),spot);spot.subtractToRef(elbow.absolutePosition,aim);aim.normalize();
   Quaternion.FromUnitVectorsToRef(lower,aim,turn);rotate(elbow,turn);hand.computeWorldMatrix(!kept);
  }
+ // Which way a hand that has come to its place points (a pose's `points`: [up, front, left] in the body's frame).
+ const tips=['Left','Right'].map(side=>find(m(side+'HandMiddle1'))),flat=new Vector3();
+ function point(i,row,weight){
+  const {hand}=arms[i],tip=tips[i];if(!hand||!tip)return;hand.computeWorldMatrix(!kept);tip.markAsDirty?.();tip.computeWorldMatrix(!kept);tip.absolutePosition.subtractToRef(hand.absolutePosition,flat);if(flat.lengthSquared()<1e-8)return;flat.normalize();
+  const s=Math.sin(facingNow),c=Math.cos(facingNow);aim.set(s*row[1]+c*left*row[2],row[0],c*row[1]-s*left*row[2]);aim.normalize();Vector3.LerpToRef(flat,aim,weight,aim);aim.normalize();
+  Quaternion.FromUnitVectorsToRef(flat,aim,turn);rotate(hand,turn);
+ }
  // Every joint any pose, the head's turn, the hands or the ground ask for.
  const line=kept?createJointLine(root,[neck,head,...arms.flatMap(arm=>[arm.shoulder,arm.elbow,arm.hand]),...contact.joints(),...CHAIN_JOINTS.map(find)]):null;
  function turnHead(node,share){
@@ -138,6 +148,7 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true}
    const rate=1-Math.exp(-dt*5.2);yaw+=(wantYaw-yaw)*rate;pitch+=(wantPitch-pitch)*rate;
    if(Math.abs(yaw)>.002||Math.abs(pitch)>.002){turnHead(neck,HEAD.neck);turnHead(head,1-HEAD.neck);}
    if(reach){if(reach.left)bend(arms[0],reach.left,k);if(reach.right)bend(arms[1],reach.right,k);}
+   if(now?.points&&reach){if(now.points.left)point(0,now.points.left,k);if(now.points.right)point(1,now.points.right,k);}
    const need=now?.rest?contact.lift(sole*height/1.7):0;
    if(!Number.isFinite(lift))lift=need;else lift+=(need-lift)*(was||blend<1?1-Math.exp(-dt*9):1);
    return lift;

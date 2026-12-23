@@ -50,7 +50,9 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  const [y0,y1,y2]=spec.heights,L1=[],L2=[],A1=[],A2=[];for(let i=0;i<N;i++){const r=spec.knee[i]-spec.at[i];L1.push(Math.hypot(r,y0-y1));A1.push(Math.atan2(r,y0-y1));A2.push(Math.atan2(spec.hem[i]-spec.knee[i],y1-y2));L2.push(Math.hypot(spec.hem[i]-spec.knee[i],y1-y2));}
  const line=[];for(const end of legs.map((l,i)=>boot.length?toes[i]:l[2])){const own=[];for(let n=end;n?.computeWorldMatrix;n=n.parent)own.unshift(n);for(const n of own)if(!line.includes(n))line.push(n);}
  const S=[],need1=new Float64Array(N),need2=new Float64Array(N);for(let i=0;i<2*(spec.thigh.length+spec.shin.length+boot.length+sole.length);i++)S.push([0,0,0,0]);
+ const sat=[0,0],aim=[[0,1],[0,1]];   // stiff strips: how far each thigh is raised over level (somebody sits on the ground), and which way it points
  let live=false,vx=0,vz=0,ready=false;const seat=new Vector3(),facing=new Quaternion(),unfacing=new Quaternion();let scale=1;
+ const over=(a,s,i,dx,dz,apart,top)=>giveWay(a,reach(s,dx,dz,apart)-s[3]-spec.at[i],top-s[1],s[3]*(.80+(dz>0?.20:-.14)*dz*dz),L1[i]+L2[i]);
  function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.x=s.y=0;}live=false;vx=vz=0;}
  function update(seconds){
   if(!(seconds>0))return;
@@ -68,13 +70,18 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
    for(const [t,deep,r] of sole){point.copyFromFloats(b.x+along.x*t+under.x*deep*size,b.y+along.y*t+under.y*deep*size,b.z+along.z*t+under.z*deep*size).subtractInPlace(centre);point.rotateByQuaternionToRef(inverse,point);const s=S[k++];s[0]=point.x/size;s[1]=point.y/size;s[2]=point.z/size;s[3]=r*bent;}};
   legs.forEach(([hip,knee,foot],i)=>{bead(hip,knee,spec.thigh);bead(knee,foot,spec.shin);if(boot.length)bead(foot,toes[i],boot);if(sole.length)heel(hip,knee,foot,toes[i]);});
   // knees far apart (in the saddle): the cloth falls between them instead of being drawn from knee to knee
+  if(spec.stiff)for(let i=0;i<2;i++){const p=legs[i][0].getAbsolutePosition(),q=legs[i][1].getAbsolutePosition();sat[i]=smooth(.03,.12,(q.y-p.y)/size);if(!sat[i])continue;point.copyFrom(q).subtractInPlace(p).rotateByQuaternionToRef(inverse,point);const l=Math.hypot(point.x,point.z)||1;aim[i][0]=point.x/l;aim[i][1]=point.z/l;}
   const n1=spec.thigh.length,n2=spec.shin.length+boot.length+sole.length,ka=S[n1-1],kb=S[2*n1+n2-1],apart=smooth(.30,.46,Math.hypot(ka[0]-kb[0],ka[2]-kb[2])*(Math.sign(ka[0]-kb[0])>0?Math.abs(ka[0]-kb[0])/Math.max(1e-6,Math.hypot(ka[0]-kb[0],ka[2]-kb[2])):0));
   // how fast she goes, seen from herself: the front lies on the legs, the back trails
   const c=hips.getAbsolutePosition();if(!live){before.copyFrom(c);}
   point.copyFrom(c).subtractInPlace(before);before.copyFrom(c);const jump=point.lengthSquared()>1.44;point.rotateByQuaternionToRef(inverse,point);const f=1-Math.exp(-seconds*6);if(jump)vx=vz=0;else{vx+=(clamp(point.x/seconds/size,-7,7)-vx)*f;vz+=(clamp(point.z/seconds/size,-7,7)-vz)*f;}
   const top=y0-spec.hips;let push=0;
   for(let i=0;i<N;i++){
-   const [dx,dz]=DIR[i];let a=-1;if(spec.stiff){a=A1[i];for(let turn=0;turn<2;turn++)for(const s of S)a=giveWay(a,reach(s,dx,dz,apart)-s[3]-spec.at[i],top-s[1],s[3]*(.80+(dz>0?.20:-.14)*dz*dz),L1[i]+L2[i]);if(a<=A1[i])a=-1;}else
+   const [dx,dz]=DIR[i];let a=-1;if(spec.stiff){a=A1[i];
+    // A thigh raised before somebody who sits lifts what lies on it; what hangs beside and behind him goes on hanging, or nearly.
+    if(sat[0]||sat[1]){for(let leg=0;leg<2;leg++){let own=A1[i];for(let turn=0;turn<2;turn++)for(let j=leg*(n1+n2);j<(leg+1)*(n1+n2);j++)own=over(own,S[j],i,dx,dz,apart,top);a=Math.max(a,A1[i]+(own-A1[i])*(1-sat[leg]*(1-smooth(-.1,.85,dx*aim[leg][0]+dz*aim[leg][1]))));}}
+    else for(let turn=0;turn<2;turn++)for(const s of S)a=over(a,s,i,dx,dz,apart,top);
+    if(a<=A1[i])a=-1;}else
    for(const s of S){const depth=top-s[1];if(depth<-.12)continue;const out=reach(s,dx,dz,apart)-s[3]-spec.at[i],down=Math.max(depth,.01),far=Math.hypot(out,down);if(out<=-s[3])continue;
     if(far<=L1[i]+.05)a=Math.max(a,Math.min(Math.atan2(out+s[3],down)+.09,Math.atan2(out,down)+Math.asin(Math.min(1,s[3]/far)),1.52));
     // past the upper half's end (a calf kicked back, or under her when she kneels): it leans as far as the lower half, laid as level as it goes, needs to pass over that
