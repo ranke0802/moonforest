@@ -69,10 +69,10 @@ test('the title’s two become the record’s two: the same bodies, but whoever 
 
 test('the picture: heroes right of the menu with their faces to the eye, the beast beyond them and whole in it, nothing white',async()=>{
  for(const told of [false,true])for(const aspect of [1.78,2.16]){
-  const f=title({told});f.camera.fov=.65;f.api.world.scene={getEngine:()=>({getAspectRatio:()=>aspect})};f.party.ally={x:-1.5,z:-4};await f.attract.startAttract();assert.equal(f.state.dressed,true,'no shield on her arm');f.state.revealed=true;
+  const f=title({told});f.camera.fov=.65;f.api.world.scene={getEngine:()=>({getAspectRatio:()=>aspect})};f.party.ally={x:-1.2,z:-2.6};await f.attract.startAttract();assert.equal(f.state.dressed,true,'no shield on her arm');f.state.revealed=true;
   const foe=f.battle.encounters[0];let cleared=0;foe.brain.flash=.4;foe.triggerFlash=v=>{cleared++;foe.brain.flash=v;};for(let i=0;i<60*12;i++)f.attract.driveAttract(1/60);assert.equal(cleared,1);
   const at=f.attract.focus,a=f.camera.alpha,half=f.camera.radius*Math.tan(.325)*aspect,across=p=>((p.x-at.x)*Math.sin(a)-(p.z-at.z)*Math.cos(a))/half,why=(told?'pair ':'Rika ')+aspect;
-  const hero=across(f.actor.position),beast=across(foe.actor.position);assert.equal(at.weight,1);assert.ok(hero>-.32&&hero<beast,why+' hero '+hero.toFixed(2));assert.ok(beast+2.3/half<1.02,why+' beast '+beast.toFixed(2));if(told)assert.ok(across(f.party.ally)>-.32,why+' Elena '+across(f.party.ally).toFixed(2));
+  const hero=across(f.actor.position),beast=across(foe.actor.position);assert.equal(at.weight,1);assert.ok(hero>-.32&&hero<beast,why+' hero '+hero.toFixed(2));assert.ok(beast+2.5/half<1.02,why+' beast '+beast.toFixed(2));if(told)assert.ok(across(f.party.ally)>-.32,why+' Elena '+across(f.party.ally).toFixed(2));
   // The eye is on the beast's side of them: their faces, not their backs.
   const to=foe.actor.position;assert.ok(Math.cos(a)*(to.x-f.actor.position.x)+Math.sin(a)*(to.z-f.actor.position.z)>0,why);f.attract.stopAttract();assert.equal(at.weight,0);
  }

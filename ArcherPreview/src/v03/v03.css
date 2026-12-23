@@ -1298,3 +1298,6 @@ html[data-mf-motion="reduce"] .v03-dialogue-next::after{animation:none!important
 .v03-dialogue-box.is-choosing .v03-dialogue-choices{justify-content:center}
 .v03-dialogue-box.is-choosing .v03-dialogue-choice{background:#0b090ed9!important;text-shadow:0 1px 3px #000}
 .v03-dialogue-box.is-choosing .v03-dialogue-choices.is-keyed .v03-dialogue-choice.is-selected{background:#3a2f1ce6!important}
+/* The name of the speaker over a light shirt or an apron, and the greeting that stands higher with buttons under it (seen 2026-12-24). */
+html:is([data-v04-stage],[data-v03-talk]) .v03-dialogue-who{text-shadow:0 1px 2px #000,0 0 8px #000,0 0 14px #000}
+html[data-v03-talk]:not([data-v04-stage]) .v03-dialogue:has(.v03-dialogue-box.is-choosing){background:linear-gradient(0deg,#050408e0 0%,#050408b8 24%,#05040880 38%,#0000 56%)}

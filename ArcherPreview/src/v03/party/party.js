@@ -160,7 +160,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(observer)line.remove(observer);observer=line.add(draw)??null;
  }
  const ready=()=>{if(!on())return false;for(let i=0;i<members.length;i++)if(!bodies.get(members[i])?.ready)return false;return !ghost||!!bodies.get(ghost)?.ready;};
- const makeAlly=id=>createAlly({style:PARTY[id].style,duelist:PARTY[id].style==='blade'?duelist:null});
+ const makeAlly=id=>createAlly({style:PARTY[id].style,duelist:PARTY[id].style==='blade'?duelist:null,close:()=>deaf});
  // The bodies take the roster's places: the played one with the warrior, the other two steps behind.
  function settle(){
   for(const [id,body] of bodies){if(!members.includes(id)){body.show(false);}}

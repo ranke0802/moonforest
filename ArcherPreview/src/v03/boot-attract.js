@@ -4,7 +4,7 @@ import {crownBoxes, clearView} from './title-camera.js';
 
 // turn: radians the eye stands off the line hero → beast; sway, pace: it is never quite still; rate, most: how it goes there. left,
 // right: where the first and the last of them stand in the picture (-1..1). body, beast: half widths, metres. near, back: the arm. up: looked at.
-const VIEW = Object.freeze({turn: 1.02, sway: .16, pace: .22, rate: .7, most: .5, left: -.30, right: .95, body: .55, beast: 2.3, near: 6.5, back: 13, up: 1.05});
+const VIEW = Object.freeze({turn: 1.02, sway: .16, pace: .22, rate: .7, most: .5, left: -.30, right: .95, body: .55, beast: 2.7, near: 6.5, back: 13, up: 1.05});
 
 export function createTitleAttractController({
  api, battle, input, actions, pilot, pilotInput, state,
@@ -62,7 +62,7 @@ export function createTitleAttractController({
   // Along the picture's right, from the hero: everybody's near and far end.
   const rx = Math.sin(camera.alpha), rz = -Math.cos(camera.alpha), foe = dx * rx + dz * rz, wide = VIEW.beast * Math.max(1, (target.radius ?? 1) / 1.1), ally = state.pair ? party.ally : null;
   let low = Math.min(-VIEW.body, foe - wide), high = Math.max(VIEW.body, foe + wide), ax = 0, az = 0;
-  if (ally) { const s = Math.max(-6, Math.min(6, (ally.x - p.x) * rx + (ally.z - p.z) * rz)); low = Math.min(low, s - VIEW.body); high = Math.max(high, s + VIEW.body); ax = ally.x - p.x; az = ally.z - p.z; }
+  if (ally) { const s = Math.max(-5, Math.min(5, (ally.x - p.x) * rx + (ally.z - p.z) * rz)); low = Math.min(low, s - VIEW.body); high = Math.max(high, s + VIEW.body); ax = ally.x - p.x; az = ally.z - p.z; }
   const aspect = Math.max(.8, api.world.scene?.getEngine?.()?.getAspectRatio?.(camera) || 1.78), half = (high - low) / (VIEW.right - VIEW.left);
   state.arm = Math.max(VIEW.near, Math.min(VIEW.back, half / (Math.tan((camera.fov ?? .65) / 2) * aspect) + 1));
   // In depth between them; across so that the nearest end stands beside the menu.
