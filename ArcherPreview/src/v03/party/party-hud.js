@@ -6,7 +6,8 @@ import {PORTRAITS} from '../portraits.js';
 const FACE=Object.freeze({elena:'saint',joachim:'joachim',rika:'hero'});
 const STYLE_ID='v03-party-style';
 const CSS=`
-.v03-party{position:fixed;z-index:25;right:max(16px,env(safe-area-inset-right));top:calc(50% - 80px);display:grid;gap:22px;pointer-events:none}
+/* Below the minimap, however low the window is (its box: hud-raster-v1.css); in the middle of the edge where there is room. */
+.v03-party{--map-end:calc(env(safe-area-inset-top) + 124px + clamp(96px,calc(11vw / var(--v03-ui,1)),140px));position:fixed;z-index:25;right:max(26px,env(safe-area-inset-right));top:max(calc(50% - 80px),var(--map-end));display:grid;gap:22px;pointer-events:none}
 .v03-party[hidden],.v03-party-heal[hidden]{display:none!important}
 html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loading] .v03-party,html[data-loading] .v03-party-heal{visibility:hidden}
 .v03-party button{all:unset;box-sizing:border-box;pointer-events:auto;cursor:pointer;position:relative;width:58px;height:58px;border-radius:50%;background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);opacity:.64;transition:transform .16s ease,opacity .16s ease;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -58,7 +59,7 @@ html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loa
 #app[data-hud-input=touch] .v03-party{display:flex;gap:16px;right:calc(env(safe-area-inset-right) + 126px);top:calc(env(safe-area-inset-top) + 88px)}
 #app[data-hud-input=touch] .v03-party button.is-active{transform:scale(1.1)}
 #app[data-hud-input=touch] .v03-party button{width:48px;height:48px}
-@media (max-height:420px){.v03-party{top:calc(50% - 90px);gap:18px}.v03-party button{width:46px;height:46px}#app[data-hud-input=touch] .v03-party button{width:44px;height:44px}}
+@media (max-height:540px){.v03-party{--map-end:calc(env(safe-area-inset-top) + 184px);gap:20px}.v03-party button{width:46px;height:46px}#app[data-hud-input=touch] .v03-party button{width:44px;height:44px}}
 /* Elena throws light: her attack button shows it instead of the sword. */
 #app[data-party=light] #attack-button>.hud-v1-sprite{visibility:hidden}
 #app[data-party=light] #attack-button::before,#app[data-party=light] #attack-button::after{content:""!important;position:absolute;pointer-events:none;box-sizing:border-box;left:0;top:0;width:100%;height:100%}

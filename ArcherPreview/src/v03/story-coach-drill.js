@@ -355,6 +355,9 @@ export function createCoachDrillController({
  }
 
  function directWolf(dt = 0) {
+  // Lessons of the opening fight only. A chapter without them holds beasts for reasons of its own (chapter 2: the hill
+  // without its bear, a told picture): this let them go again every frame, with a snarl, and the bear stood there (user 2026-12-23).
+  if (!getContent().COMBAT_HINTS?.length) { wolfPlay = null; return; }
   const lesson = lessonActive() ? getContent().COMBAT_HINTS[coachState.index] : null;
   const play = scene.active ? 'hold' : lesson?.wolf ?? null;
   for (const foe of api.battle.encounters ?? []) {
@@ -371,7 +374,7 @@ export function createCoachDrillController({
     strike.foe = foe; strike.play = 'feed'; strike.phase = 'feed';
    } else if ((play === 'charge' || play === 'snap' || play === 'stand') && !scene.active) {
     drillWolf(foe, play, dt, hurt);
-   } else if (!scene.active && (foe.storyHold || foe.storyTell)) {
+   } else if (!scene.active && (foe.storyHold && !foe.storyHold.told || foe.storyTell)) {
     strike.foe = null; strike.play = null; syncDrillTell(foe, false); cancelSoftGaze();
     foe.triggerFlash?.(0);
     releaseWolf(foe);

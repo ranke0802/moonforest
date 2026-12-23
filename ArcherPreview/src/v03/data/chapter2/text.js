@@ -50,7 +50,7 @@ export const OBJECTIVES=Object.freeze({
  "E27/moon":["망루에 국 가져가기","Take the soup to the watchtower","見張り台へスープを届ける","把汤送到望楼","Mang canh lên chòi canh"],
  "E27/ring":["종을 한 번 치기","Ring the bell once","鐘を一度鳴らす","敲一下钟","Đánh một tiếng chuông"],
  "E27/wish":["달이 질 때까지","Until the moon sets","月が沈むまで","直到月落","Đến khi trăng lặn"],
- "E28/forest":["마물의 숲 살피기","Scout the Forest of Fiends","魔物の森を探る","探查魔物之森","Thăm dò Rừng Ma Vật"],
+ "E28/forest":["제프리를 따라 마물의 숲으로 가기","Follow Jeffrey to the Forest of Fiends","ジェフリーについて魔物の森へ行く","跟着杰弗里去魔物之森","Đi theo Jeffrey đến Rừng Ma Vật"],
  "E28/camp":["주술사의 야영지 치우기","Clear the shaman’s camp","呪術師の野営地を片づける","清除萨满的营地","Dẹp trại của pháp sư"],
  "E28/vial":["남은 독 살피기","See to the poison","残った毒を調べる","查看剩下的毒","Xem chỗ độc còn lại"],
  "E28/home":["마을로 돌아가기","Return to the village","村に戻る","回村","Về làng"],
@@ -138,6 +138,8 @@ export const IDLE=Object.freeze({
  'c2-idle-youth':[L("제프리","서, 성녀님! 안녕하십니까! 목책은 이상 없습니다!","S-Saint! Good day! The palisade is all clear!","せ、聖女様！こんにちは！柵は異常ありません！","圣、圣女大人！您好！木栅一切正常！","Th-Thánh nữ! Chào người ạ! Hàng rào không có gì bất thường!")],
  // Where Elena told him to stay, while Joachim holds the gate (E22).
  'c2-idle-youth-stay':[L("제프리","여기 꼼짝 않고 있을게요, 성녀님! 요아힘 형 좀 도와주세요!","I’ll stay right here, Saint! Please, help Joachim!","ここでじっとしてます、聖女様！ヨアヒム兄さんを助けてください！","我就待在这儿不动，圣女大人！请帮帮约阿希姆哥！","Em ở yên đây ạ, thưa Thánh nữ! Thánh nữ giúp anh Joachim với!")],
+ 'c2-idle-youth-lead':[L("제프리","저만 따라오세요, 성녀님. 길은 제가 잘 알아요!","Just follow me, Saint. I know the way!","ついてきてください、聖女様。道ならぼくがよく知ってます！","跟着我就行，圣女大人。路我很熟！","Thánh nữ cứ đi theo em. Đường này em rành lắm!")],
+ 'c2-idle-youth-lead@joachim':[L("제프리","형, 저만 따라와요. 길은 제가 잘 알아요!","Just follow me, Joachim. I know the way!","兄さん、ついてきてください。道ならぼくがよく知ってます！","哥，跟着我就行。路我很熟！","Anh cứ đi theo em. Đường này em rành lắm!")],
  'c2-idle-youth~2':[L("제프리","성녀님, 요아힘 형 또 다쳤대요. 손톱 밑에요.","Saint, Joachim says he’s hurt again. Under his fingernail.","聖女様、ヨアヒム兄さんがまた怪我したそうです。爪の下だって。","圣女大人，约阿希姆哥说他又受伤了。在指甲底下。","Thánh nữ ơi, anh Joachim bảo lại bị thương rồi. Ở dưới móng tay ạ.")],
  'c2-idle-youth@joachim':[L("제프리","형, 저도 목책에 세워 주면 안 돼요? 하룻밤만요!","Can’t I stand watch too? Just one night!","兄さん、ぼくも柵に立たせてもらえませんか？一晩だけ！","哥，也让我站一晚木栅好不好？就一晚！","Anh ơi, cho em gác hàng rào với được không? Một đêm thôi!")],
  'c2-idle-youth@joachim~2':[L("제프리","형, 이번에는 어디 다친 척할 거예요?","So where are you going to pretend you’re hurt this time?","兄さん、今度はどこを怪我したふりするんですか？","哥，这次打算假装哪儿受伤？","Anh ơi, lần này anh định giả vờ bị thương ở đâu?")],
