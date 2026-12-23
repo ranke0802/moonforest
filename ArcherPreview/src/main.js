@@ -455,7 +455,7 @@ equipmentStorage=releaseStorage(equipmentStorage,versionRoute.release);
 if(versionRoute.edition)equipmentStorage=editionStorage(v03RawStorage,equipmentStorage,versionRoute.edition);
 let thermalResting=false;
 const thermalGuard=versionRoute.edition
-  ?createThermalGuard({touchDevice,storage:equipmentStorage,getCpuPressure:()=>deviceCondition.sample().cpuPressure,onChange:()=>applyAdaptivePerformance()})
+  ?createThermalGuard({gauge:()=>calibrationMs(),touchDevice,storage:equipmentStorage,getCpuPressure:()=>deviceCondition.sample().cpuPressure,onChange:()=>applyAdaptivePerformance()})
   :null;
 const buildingTextures=versionRoute.edition
   ?setupBuildingTextureSettings({host:$('.settings-display-options'),storage:equipmentStorage,fixed:'standard'}):null;

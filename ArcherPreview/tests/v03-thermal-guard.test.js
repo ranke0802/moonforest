@@ -263,3 +263,17 @@ test('iPhone GPU-bound slowdown with low CPU workMs enters Stage 1 warm proactiv
   advance30(capped, 16, { active: true, workMs: 6.0, adaptiveLevel: 4, displayCapSlots: 2 });
   assert.equal(capped.stage, 0, '30 Hz display cap must not falsely enter GPU-bound warm stage');
 });
+
+// S23 record 2026-12-24: held at 30 FPS from the 95th second to the 624th, on heavy frames alone.
+test('heavy frames alone do not hold a phone at 30 FPS; a phone that has slowed is held and let go again', () => {
+  let pace = 6;
+  const guard = createThermalGuard({ touchDevice: true, storage: new Map(), gauge: () => pace }), run = (seconds, workMs, adaptiveLevel = 4) => { for (let t = 0; t < seconds * 1000; t += 20) guard.sample(20, { active: true, workMs, adaptiveLevel }); };
+  run(600, 18);
+  assert.equal(guard.profile.activeFpsCap, 60, 'ten minutes of 18 ms frames'); assert.equal(guard.stage, 1);
+  pace = 9; run(60, 18);
+  assert.equal(guard.profile.activeFpsCap, 30, 'half as slow again'); run(120, 25);
+  assert.equal(guard.stage, 2, 'as long as it is slow');
+  pace = 6.4; run(60, 25);
+  assert.equal(guard.profile.activeFpsCap, 60, 'no slower than it began, whatever the frames cost at the lower clock');
+  assert.equal(guard.inspect().history.at(-1).reason, 'not-slowed');
+});

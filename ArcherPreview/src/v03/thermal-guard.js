@@ -77,12 +77,19 @@ const WARM_HOLD_MS = 10000;
 const HOT_HOLD_MS = 12000;
 const COOLDOWN_MS = 24000;
 const MAX_HISTORY = 16;
+// Is the phone itself slower than it was? (S23 record 2026-12-24: 9 of 10 minutes held at 30 FPS on the frame's work alone, while a fixed
+// sum took as long at the end as at the start. Held at 30, a phone runs at a lower clock and the same frame costs more, so work can neither
+// prove heat nor show that it has gone.) `gauge` times that sum (some 5 ms, hence rarely): FIRST readings are the phone as it began; it counts as
+// slowed when the middle of the last RECENT is SLOWER times that, as recovered below EASED. Held, it is asked again after PROBE_MS, each time
+// it had to be held again after twice as long.
+export const HEAT = Object.freeze({ every: 10000, first: 5, recent: 3, slower: 1.35, eased: 1.2, probe: 40000, probeMost: 320000 });
 
 export function createThermalGuard({
   touchDevice = false,
   storage = null,
   now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
   getCpuPressure = null,
+  gauge = null,
   onChange = () => {},
 } = {}) {
   let mode = readThermalMode(storage, touchDevice);
@@ -91,6 +98,20 @@ export function createThermalGuard({
   let warmMs = 0, hotMs = 0, coolMs = 0;
   let lastAvgWorkMs = 0, lastPressure = null, changes = 0;
   const history = [];
+  const began = [], lately = [];
+  let sinceGauge = Infinity, heldMs = 0, probeMs = HEAT.probe;
+  const middle = list => [...list].sort((a, b) => a - b)[list.length >> 1];
+  // How many times slower than at the start; 0 until that is known.
+  const slowness = () => began.length < HEAT.first || lately.length < HEAT.recent ? 0 : middle(lately) / middle(began);
+  function read(dtMs) {
+    if (!gauge || (sinceGauge += dtMs) < HEAT.every) return;
+    sinceGauge = 0;
+    const ms = gauge();
+    if (!(ms > 0)) return;
+    if (began.length < HEAT.first) began.push(ms);
+    lately.push(ms);
+    if (lately.length > HEAT.recent) lately.shift();
+  }
   const listeners = new Set();
 
   function activeProfile() {
@@ -155,6 +176,7 @@ export function createThermalGuard({
     const avgInterval = intervalCount > 0 ? windowElapsed / intervalCount : 0;
     const dtMs = windowElapsed;
     lastAvgWorkMs = avgWork;
+    read(dtMs);
     resetWindow();
 
     const pressureHot = lastPressure === 'serious' || lastPressure === 'critical';
@@ -181,12 +203,13 @@ export function createThermalGuard({
     if (stage === 1) {
       // Never lock a cool phone into 30 FPS purely because adaptiveLevel reached 4 during
       // transient shader compiles while real per-frame work stays comfortably below 10.5 ms.
-      const isHot = avgWork >= 14.5 || (adaptiveLevel >= 4 && avgWork >= 10.5) || pressureHot;
+      const isHot = pressureHot || (avgWork >= 14.5 || (adaptiveLevel >= 4 && avgWork >= 10.5)) && (!gauge || slowness() >= HEAT.slower);
       const isCool = avgWork > 0 && avgWork < 8.8 && adaptiveLevel <= 1 && !pressureWarm && !pressureHot;
       if (isHot) {
         coolMs = 0;
         hotMs += pressureHot ? dtMs * 2 : dtMs;
         if (hotMs >= HOT_HOLD_MS) {
+          heldMs = 0;
           setStage(2, pressureHot ? 'cpu-pressure-hot' : adaptiveLevel >= 4 ? 'adaptive-hot' : 'sustained-hot', avgWork);
           return activeProfile();
         }
@@ -204,6 +227,13 @@ export function createThermalGuard({
       return null;
     }
 
+    // Held at 30 and no slower than it was: let it run again.
+    heldMs += dtMs;
+    if (gauge && !pressureHot && heldMs >= probeMs && slowness() > 0 && slowness() < HEAT.eased) {
+      probeMs = Math.min(HEAT.probeMost, probeMs * 2);
+      setStage(1, 'not-slowed', avgWork);
+      return activeProfile();
+    }
     // stage === 2 (hot 30 FPS cool-down): recover cleanly once work drops comfortably below threshold,
     // including breaking the adaptiveLevel 4 <-> Stage 2 deadlock when real frame work is < 9.2 ms.
     const canRecover = avgWork > 0 && ((avgWork < 10.5 && adaptiveLevel <= 2) || (avgWork < 9.2 && adaptiveLevel <= 4)) && !pressureHot;
@@ -233,6 +263,7 @@ export function createThermalGuard({
         mode,
         stage: p.stage,
         label: p.label,
+        slowness: Math.round(slowness() * 100) / 100,
         activeFpsCap: p.activeFpsCap,
         idleFpsCap: p.idleFpsCap,
         renderScaleMul: p.renderScaleMul,
