@@ -53,7 +53,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const dim=doc.createElement('div');dim.className='v04-numb';dim.setAttribute('aria-hidden','true');dim.hidden=true;doc.body?.append(dim);let dimmed=0;
  const button=doc.createElement('button');button.type='button';button.className='v04-beat';button.hidden=true;const key=doc.createElement('kbd'),label=doc.createElement('span');button.append(key,label);doc.body?.append(button);
  const people=new Map(),focus={x:0,y:0,z:0,snap:true},eye=new Vector3(),aim=new Vector3(),eye0=new Vector3(),aim0=new Vector3(),a=new Vector3(),b=new Vector3();
- let set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,way=null;const late=[];
+ let set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,way=null,settle=false;const late=[];
  const later=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const height=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  const cover=on=>{covered=on;veil.classList.toggle('is-on',on);};
@@ -87,10 +87,11 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const body=party.body?.(one.id);if(!body?.ready)return false;if(body===one.body)return true;
   one.body=body;one.height=body.height;one.rig=rigOf(body);one.rig.set(POSES[one.pose]??POSES.stand,{cut:true});one.rig.reset();one.clip=null;return true;
  }
- function give(role,cue,cut){
+ function give(role,cue,cut,cuts=false){
   // Nobody comes on without a mark.
   const one=people.get(role)??(cue.at&&stand(role,cue.at));if(!one)return;if(!one.pose)dress(one);
-  if(cue.pose!==undefined){const name=cue.pose,pose=POSES[name]??POSES.stand;one.pose=name;if(one.body){one.rig.set(pose,{cut});one.clip=null;}}
+  // Nobody is seen sinking to the ground inside a new shot: with a cut he is down already.
+  if(cue.pose!==undefined){const name=cue.pose,pose=POSES[name]??POSES.stand;if(cuts&&pose.rest!==(POSES[one.pose]??POSES.stand).rest)cut=true;one.pose=name;if(one.body){one.rig.set(pose,{cut});one.clip=null;if(cut)settle=true;}}
   if(cue.at)stand(role,cue.at);
   if(cue.look!==undefined)one.look=cue.look;
   if(cue.leave)one.leave=1;
@@ -101,7 +102,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const look=one.look;if(!look||look==='down')return null;
   if(look==='out'&&way&&set.ride.edge)return far.set(set.at.x+Math.sin(set.yaw)*1.4,set.y+1.8,set.at.z+Math.cos(set.yaw)*1.4);
   if(look==='out'){const yaw=set.out??set.yaw;return far.set(one.head.x+Math.sin(yaw)*9,one.head.y-.35,one.head.z+Math.cos(yaw)*9);}
-  if(look==='arm'){const other=people.get(one.role==='e'?'j':'e');if(!other)return null;const own=POSES[one.pose]?.reach;if(own&&one.rig){const l=one.rig.find('mixamorig:LeftHand'),r=one.rig.find('mixamorig:RightHand');if(l&&r)return far.copyFrom(l.absolutePosition).addInPlace(r.absolutePosition).scaleInPlace(.5);}return handsOf(other,far);}
+  if(look==='arm'){const other=people.get(one.role==='e'?'j':'e');if(!other)return null;const own=one.rig&&POSES[one.pose]?.reach,to=own&&own!=='rope'?reachOf(one,own):null;if(to)return far.copyFrom(to.left).addInPlace(to.right).scaleInPlace(.5);return handsOf(other,far);}
   return people.get(look)?.head??null;
  }
  const bed={x:0,y:0,z:0,yaw:0};
@@ -112,18 +113,26 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const other=people.get(one.role==='e'?'j':'e');if(!other?.rig)return null;const elbow=other.rig.find(upper?'mixamorig:LeftArm':'mixamorig:LeftForeArm'),wrist=other.rig.find(upper?'mixamorig:LeftForeArm':'mixamorig:LeftHand');if(!elbow||!wrist)return null;
   elbow.computeWorldMatrix(true);wrist.computeWorldMatrix(true);const E=elbow.absolutePosition,W=wrist.absolutePosition;lay.set(one.x-(E.x+W.x)/2,0,one.z-(E.z+W.z)/2).normalize().scaleInPlace(upper?.135:.072);
   for(const [side,k] of upper?[['left',.72],['right',.42]]:[['left',.86],['right',.34]]){const at=grip[side];Vector3.LerpToRef(E,W,k,at);at.addInPlace(lay);at.y+=upper?.01:.07;}
-  // Her right hand is on whichever end is nearer to it.
-  const rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw);if((grip.right.x-grip.left.x)*rx+(grip.right.z-grip.left.z)*rz<0){lay.copyFrom(grip.left);grip.left.copyFrom(grip.right);grip.right.copyFrom(lay);}
+  // Each hand takes the end on its own side (rig.left: which way along the body's x its left is), so her arms never cross.
+  const rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw);if(((grip.left.x-grip.right.x)*rx+(grip.left.z-grip.right.z)*rz)*one.rig.left<0){lay.copyFrom(grip.left);grip.left.copyFrom(grip.right);grip.right.copyFrom(lay);}
   return grip;
  }
- // The bell's rope (the set's own), in her right hand.
- const rope={left:null,right:new Vector3()};
- function ropeOf(){if(!set?.rope)return null;const [r,f,u]=set.rope,s=Math.sin(set.yaw),c=Math.cos(set.yaw);rope.right.set(set.at.x+c*r+s*f,(set.y??0)+u,set.at.z-s*r+c*f);return rope;}
+ // His hand, held out to be looked at, between both of hers.
+ const palm=new Vector3();
+ function palmOf(one){
+  const other=people.get(one.role==='e'?'j':'e');if(!other?.rig)return null;handsOf(other,palm);lay.set(one.x-palm.x,0,one.z-palm.z).normalize();palm.addInPlace(lay.scaleInPlace(.185));
+  const rx=Math.cos(one.yaw)*one.rig.left,rz=-Math.sin(one.yaw)*one.rig.left;grip.left.set(palm.x+rx*.065,palm.y-.005,palm.z+rz*.065);grip.right.set(palm.x-rx*.065,palm.y-.035,palm.z-rz*.065);return grip;
+ }
+ // The bell's rope (the set's own), in her left hand: it hangs on that side of her, and her arm is not before her face.
+ const rope={left:new Vector3(),right:null};
+ function ropeOf(){if(!set?.rope)return null;const [r,f,u]=set.rope,s=Math.sin(set.yaw),c=Math.cos(set.yaw);rope.left.set(set.at.x+c*r+s*f,(set.y??0)+u,set.at.z-s*r+c*f);return rope;}
  // Both hands on his breast, as he lies.
  function chestOf(one){
   const other=people.get(one.role==='e'?'j':'e'),spine=other?.rig?.find('mixamorig:Spine2');if(!spine||!POSES[other.pose]?.lay)return null;
   spine.computeWorldMatrix(true);const p=spine.absolutePosition,rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw),s=one.rig.left;grip.left.set(p.x+rx*.07*s,p.y+.185,p.z+rz*.07*s);grip.right.set(p.x-rx*.05*s,p.y+.205,p.z-rz*.05*s);return grip;
  }
+ // Where a pose's hands go: the two of hers (what they are at is also what she looks at: look 'arm').
+ const reachOf=(one,kind)=>kind==='rope'?ropeOf():kind==='chest'?chestOf(one):kind==='palm'?palmOf(one):armOf(one,kind==='ribbon');
  function handsOf(one,out){
   const left=one.rig?.find('mixamorig:LeftHand'),right=one.rig?.find('mixamorig:RightHand');if(!left||!right)return out.set(one.x,one.y+1,one.z);
   // The hand that is held out: the one farther from the hips.
@@ -149,11 +158,13 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
     body.at(one.x,one.y+one.raise,one.z,one.yaw);body.pose(dt);
     if(pose.lay)layBody(one,body.root);
     const look=one.leave?null:lookAt(one);
-    one.raise=one.rig.apply(dt,{look,down:one.look==='down'?.42:0,facing:one.yaw,reach:pose.reach==='rope'?ropeOf():pose.reach==='chest'?chestOf(one):pose.reach?armOf(one,pose.reach==='ribbon'):null});
+    one.raise=one.rig.apply(dt,{look,down:one.look==='down'?.42:0,facing:one.yaw,reach:pose.reach?reachOf(one,pose.reach):null});
     if(!pose.lay&&Math.abs(body.root.position.y-(one.y+one.raise))>1e-4){body.root.position.y=one.y+one.raise;body.root.computeWorldMatrix(true);}
     const head=one.rig.head;if(head){head.computeWorldMatrix(true);one.head.copyFrom(head.absolutePosition);one.head.y+=.06;}
    }
    for(const one of people.values())if(one.npc){const p=one.npc.visual.position;if(p){one.x=p.x;one.z=p.z;}one.head.set(one.x,one.y+one.height*.93,one.z);}
+   // Somebody is down (or up) at once: the shot is taken again where the face is now, before this frame is drawn.
+   if(settle){settle=false;if(active&&!way)frame(0);}
   },
  };
 
@@ -257,7 +268,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  }
  // Whoever else happens to stand in the picture steps out of it until the stage comes down.
  const aside=[];
- function clear(){for(const other of others()){if([...people.values()].some(one=>one.npc===other)||aside.includes(other)||other.npc.clue||way&&other===carriage()?.driver)continue;const at=other.visual.position??other;if(Math.hypot(at.x-set.at.x,at.z-set.at.z)>(set.clear??4.2))continue;aside.push(other);other.visual.roam?.(null);other.visual.place(at.x,-60,at.z,other.npc.yaw??0);}}
+ function clear(){for(const other of others()){if([...people.values()].some(one=>one.npc===other)||aside.includes(other)||other.npc.clue||set.stay?.includes(other.npc.id)||way&&other===carriage()?.driver)continue;const at=other.visual.position??other;if(Math.hypot(at.x-set.at.x,at.z-set.at.z)>(set.clear??4.2))continue;aside.push(other);other.visual.roam?.(null);other.visual.place(at.x,-60,at.z,other.npc.yaw??0);}}
  function letBack(){for(const other of aside.splice(0))rehome(other);}
  const letGo=one=>{if(one.npc)rehome(one.npc);};
  // Everybody a set names, on stage only when their bodies have come: the two of the party in the form the story has them
@@ -307,7 +318,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   if(cue.hour!=null||cue.weather)sky(cue);
   // A set that cannot go up leaves the talk in the plain window, not the last picture with the wrong marks.
   if(cue.set&&(cue.set!==setId||!active)&&!begin(cue.set)&&active)end();
-  if(active)for(const role of ROLES)if(cue[role])give(role,cue[role],cutting);
+  if(active)for(const role of ROLES)if(cue[role])give(role,cue[role],cutting,!!cue.cam);
   if(active&&way&&cue.halt)way.halt=true;
   if(active&&(cue.cam||cue.set))cut(cue.cam??set.cam??'two');
   if(cue.flash){veil.style.transition='none';veil.style.background='#fff';veil.style.opacity='.75';void veil.offsetWidth;veil.style.transition='';veil.style.opacity='';setTimeout(()=>{veil.style.background='';},320);}
