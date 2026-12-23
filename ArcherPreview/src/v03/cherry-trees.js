@@ -1,11 +1,13 @@
 // Draws the blossom road (cherry-layout.js) for one visit of the plains (story.js buildCast, disposed with the cast).
 // One model in two weights (4,494 and 1,830 triangles, the plains' own oak cut slimmer with a blossom's paint), each a
-// single thin-instanced mesh; which tree is drawn by which is sorted eight times a second (a crown in front of the player is seen through,
+// single thin-instanced mesh; which tree is drawn by which is sorted eight times a second, and in the very frame of a cut (a crown in front of the player is seen through,
 // a tree behind the eye and too far off for its shadow to reach the picture is not drawn, nor one wholly past the end of the fog
 // at the view distance the player chose). Fallen petals are a third mesh that never moves and goes with the last tree drawn; drifting petals a fourth, only near the trees and never more than PETALS.
 // Shadows (user 2026-12-23: the same way as the other trees): those near whom the camera follows cast one, fainter towards the
 // edge (village-shadow-policy.js), phones draw them again only when something changed (static-shadow-cache.js). One mesh no camera
 // sees, an outline of 600 triangles (cherry-shade.js) in place of the 1,830 the other oaks cast with. ?cherryshade=0 leaves them out.
+// In a told picture (told()) the trees simply stand: none is seen through, none ends with the fog. What the user saw go and come back in the
+// first scene of chapter 2 (2026-12-23, filmed): at every cut two or three trees some 45 to 60 m off were missing from the first frame.
 // season: 'bloom' in spring (and in chapter 1), 'green' after it.
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
@@ -47,7 +49,7 @@ function petalMesh(name,scene,color){
  const material=new StandardMaterial(name+'-paint',scene);material.disableLighting=true;material.emissiveColor=color;material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();material.backFaceCulling=false;mesh.material=material;
  mesh.isPickable=false;mesh.receiveShadows=false;mesh.doNotSyncBoundingInfo=true;return mesh;
 }
-export function createCherryRoad({world,scene,places,season='bloom',random=Math.random,load=loadOwnedModel,day=()=>1,shadows=wantsShadows()}){
+export function createCherryRoad({world,scene,places,season='bloom',random=Math.random,load=loadOwnedModel,day=()=>1,shadows=wantsShadows(),told=()=>false}){
  const controller=new AbortController(),ground=(x,z)=>world.terrain?.heightAt?.(x,z)??0,casters=[];
  let asset=null,near=null,far=null,ghost=null,shade=null,ghostAlpha=1,tries=0,petals=null,fallen=null,disposed=false,clock=0,drift=[],observer=null,last=0,hourLight=-1,aheadX=0,aheadZ=0;
  const rows=places.map(p=>({...p,y:ground(p.x,p.z)-.05,how:-1,share:0})),buffers={shade:new Float32Array(places.length*16),near:new Float32Array(rows.length*16),far:new Float32Array(rows.length*16),ghost:new Float32Array(rows.length*16)},shares=new Float32Array(rows.length).fill(1);
@@ -75,7 +77,9 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   if(disposed)return;
   if(shade)try{markStaticShadowCaster(shade);world.shadows.addShadowCaster(shade,false);casters.push(shade);}catch{/* no shadows on this device */}
   if(season==='bloom')scatter();
-  observer=scene.onBeforeRenderObservable.add(()=>{const now=performance.now(),dt=last?Math.min(.1,(now-last)/1000):0;last=now;update(dt);});
+  // Once the camera's place and view of this very frame are known (before the frame, both are still the last one's: at every cut the trees
+  // that had been behind the eye were missing for a picture), and before the meshes to draw are chosen.
+  observer=scene.onBeforeCameraRenderObservable.add(camera=>{if(camera!==scene.activeCamera)return;const now=performance.now(),dt=last?Math.min(.1,(now-last)/1000):0;last=now;update(dt);});
  }).catch(error=>{
   if(disposed||scene.isDisposed||error?.name==='AbortError')return;
   // A slow device may miss the decoder's deadline while the map settles: once more, after it.
@@ -91,8 +95,8 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
  function fogEnd(){const own=scene.fogEnd;if(!world.mapId||world.villageOverview||!(own>0))return Infinity;const end=plainsRenderRange(world).fogEnd;return end>own?end:own;}
  function show(mesh,n){if(!mesh)return;mesh.thinInstanceCount=n;if(n)mesh.thinInstanceBufferUpdated('matrix');mesh.setEnabled(n>0);}
  function sort(force=false){
-  const camera=scene.activeCamera,eye=camera?.globalPosition;if(!eye||!near)return;const at=camera.target??eye,m=scene.getTransformMatrix?.()?.m??null;const end=fogEnd(),casts=!!shade&&world.lighting?.shadowsActive!==false;let a=0,b=0,c=0,changed=force,moved=force;if(m){aheadX=m[3];aheadZ=m[11];}
-  for(const row of rows){const d=Math.hypot(row.x-eye.x,row.z-eye.z),how=d>end+5*row.scale||d>CHERRY_VIEW.shade&&behindEye(m,row)?3:d<26&&hides(row,eye,at)?2:(row.how===1?d<CHERRY_VIEW.back:d<CHERRY_VIEW.near)?1:0;const share=casts&&how!==3&&shadesMap(world.lighting,row)?shadeShare(Math.hypot(row.x-at.x,row.z-at.z),row.scale,world.villageVisibility?.touch===true):0;if(share!==row.share){row.share=share;moved=true;}if(how!==row.how){row.how=how;changed=true;}}
+  const camera=scene.activeCamera,eye=camera?.globalPosition;if(!eye||!near)return;const at=camera.target??eye,m=scene.getTransformMatrix?.()?.m??null;const picture=told()===true,end=picture?Infinity:fogEnd(),casts=!!shade&&world.lighting?.shadowsActive!==false;let a=0,b=0,c=0,changed=force,moved=force;if(m){aheadX=m[3];aheadZ=m[11];}
+  for(const row of rows){const d=Math.hypot(row.x-eye.x,row.z-eye.z),how=d>end+5*row.scale||d>CHERRY_VIEW.shade&&behindEye(m,row)?3:!picture&&d<26&&hides(row,eye,at)?2:(row.how===1?d<CHERRY_VIEW.back:d<CHERRY_VIEW.near)?1:0;const share=casts&&how!==3&&shadesMap(world.lighting,row)?shadeShare(Math.hypot(row.x-at.x,row.z-at.z),row.scale,world.villageVisibility?.touch===true):0;if(share!==row.share){row.share=share;moved=true;}if(how!==row.how){row.how=how;changed=true;}}
   if(moved&&shade){let e=0;for(const row of rows)if(row.share>0){buffers.shade.set(row.matrix,16*e);shares[e++]=row.share;}show(shade,e);if(e)shade.thinInstanceBufferUpdated(shadowFadeAttribute);world.lighting?.invalidateStaticShadows?.();}
   if(!changed)return;for(const row of rows){if(row.how===2)buffers.ghost.set(row.matrix,16*c++);else if(row.how===1)buffers.near.set(row.matrix,16*a++);else if(row.how===0)buffers.far.set(row.matrix,16*b++);}
   if(c&&!ghost.thinInstanceCount)ghostAlpha=.9;
@@ -135,7 +139,7 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   settled,season,get count(){return rows.length;},update,drawn:id=>rows.some(row=>row.id===id&&row.how!==3),
   inspect:()=>({trees:rows.length,near:near?.thinInstanceCount??0,far:far?.thinInstanceCount??0,petals:petals?.thinInstanceCount??0,shades:shade?.thinInstanceCount??0}),
   dispose(){
-   if(disposed)return;disposed=true;controller.abort();if(observer)scene.onBeforeRenderObservable.remove(observer);
+   if(disposed)return;disposed=true;controller.abort();if(observer)scene.onBeforeCameraRenderObservable.remove(observer);
    for(const mesh of casters)try{world.shadows?.removeShadowCaster?.(mesh,false);}catch{/* gone */}
    for(const mesh of [petals,fallen])if(mesh){mesh.material?.dispose();mesh.dispose();}for(const mesh of [ghost,shade])mesh?.dispose(false,false);ghost=shade=null;asset?.dispose();asset=null;
   },

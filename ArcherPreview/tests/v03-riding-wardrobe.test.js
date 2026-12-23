@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine,Scene,TransformNode,Mesh,MeshBuilder,PBRMaterial} from '@babylonjs/core';
-import {createRidingWardrobe,RIDING_STATS} from '../src/v03/riding-wardrobe.js';
+import {createRidingWardrobe,FIRST_COAT,RIDING_STATS} from '../src/v03/riding-wardrobe.js';
 import {HorseCoat} from '../src/v03/horse-coat.js';
+import {slotStorage} from '../src/v03/save-slots.js';
 
 function fixture(t){
   const engine=new NullEngine(),scene=new Scene(engine);
@@ -30,12 +31,12 @@ test('an on-foot preview is lazy, cancellable and returns its saddle, mesh and m
   assert.equal(h.loads.length,2);assert.ok(p.meshes.some(m=>m.name==='v03-riding-saddle'));
   assert.ok(!p.meshes.some(m=>m.name==='v03-riding-reins'));
   assert.equal(h.scene.materials.length,sceneMaterials+1);
-  p.setCoat('#919191');assert.equal(h.loads[1].color,'#919191');assert.equal(w.coat,'original');
+  p.setCoat('#919191');assert.equal(h.loads[1].color,'#919191');assert.equal(w.coat,FIRST_COAT.warrior);
   p.dispose();assert.equal(h.loads[1].released,1);assert.equal(h.scene.materials.length,sceneMaterials);
   assert.equal(h.scene.meshes.length,0);
 });
 test('mounted preview reuses the field horse; cancel, storage failure and save-slot changes are isolated',async t=>{
-  const h=fixture(t),w=h.wardrobe,field=h.makeHorse();field.finish();h.inField(field);
+  const h=fixture(t),w=h.wardrobe,field=h.makeHorse();field.finish();h.inField(field);assert.ok(w.setCoat('original'));
   const p=await w.preview();assert.equal(p.actor,field.root);assert.equal(h.loads.length,1);
   p.setCoat('#ffffff');assert.equal(field.color,'#ffffff');p.dispose();assert.equal(field.color,'original');
   assert.ok(w.setCoat('#AABBCC'));assert.equal(w.coat,'#aabbcc');assert.equal(field.color,w.coat);assert.equal(field.released,undefined);
@@ -43,7 +44,7 @@ test('mounted preview reuses the field horse; cancel, storage failure and save-s
   assert.equal(w.setCoat('bogus'),false);
   h.storage.setItem=()=>{throw Error('storage disabled');};
   assert.equal(w.setCoat('#ffffff'),false);q.dispose();assert.equal(field.color,'#aabbcc');
-  w.reload();assert.equal(w.coat,'#aabbcc');h.save.clear();w.reload();assert.equal(w.coat,'original');
+  w.reload();assert.equal(w.coat,'#aabbcc');h.save.clear();w.reload();assert.equal(w.coat,FIRST_COAT.warrior);
   assert.equal(w.stats,RIDING_STATS);field.dispose();
 });
 test('white and original coats use different uniform values on the same painted material',t=>{
@@ -51,4 +52,12 @@ test('white and original coats use different uniform values on the same painted 
   const buffer={updateFloat4:(name,...values)=>{assert.equal(name,'horseCoat');buffer.value=values;}};
   coat.setCoat('#ffffff');coat.bindForSubMesh(buffer);assert.deepEqual(buffer.value,[1,1,1,1]);
   coat.setCoat('original');coat.bindForSubMesh(buffer);assert.equal(buffer.value[3],0);
+});
+test('a horse comes in white for Rika and in #DB3E00 for the two of chapter 2, until the player picks; each chapter keeps its own',t=>{
+  const raw=new Map(),local={getItem:k=>raw.get(k)??null,setItem:(k,v)=>raw.set(k,v),removeItem:k=>raw.delete(k),key:i=>[...raw.keys()][i],get length(){return raw.size;}};
+  const slot=slotStorage(local,'moonforest-0.4',1),w=createRidingWardrobe({world:{},storage:slot,owned:()=>true,fieldHorse:()=>null});
+  const chapter=id=>{slot.setItem('v03-chapters-v1',JSON.stringify({id,done:[1],places:{}}));w.reload();return w.coat;};
+  assert.equal(w.coat,'#ffffff');assert.equal(chapter(2),'#db3e00');assert.equal(chapter(1),'#ffffff');
+  assert.ok(w.setCoat('original'));assert.equal(chapter(2),'#db3e00','chapter 1’s pick is not theirs');
+  assert.ok(w.setCoat('#342e2c'));assert.equal(chapter(1),'original','the painted coat picked on purpose stays');assert.equal(chapter(2),'#342e2c');
 });

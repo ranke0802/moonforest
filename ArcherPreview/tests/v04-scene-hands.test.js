@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
-import {Vector3} from '@babylonjs/core';
+import {TransformNode,Vector3} from '@babylonjs/core';
 import {createDirectCastWorld} from '../src/v03/cast-direct.js';
 import {createPartyBody} from '../src/v03/party/party-body.js';
 import {createStageDirector} from '../src/v03/party/stage-director.js';
@@ -45,4 +45,14 @@ for(const [name,cue] of [
   for(const d of hands)assert.ok(d<.016,moment+': '+hands.map(v=>(v*100).toFixed(1)+' cm').join(', '));
   assert.ok(worst(e,j,/^(hand|arm)/)<=.022,moment+": hands in him");assert.ok(worst(e,j,/^(head|body|leg)/)<=.012,moment+": she in him");
  }
+});
+// User 2026-12-23: "성녀가 종을 잡고 있지 않음."
+test('both her hands hold the bell’s rope, before the pull, all through it and after',async t=>{
+ const s=await scene(t),e=s.bodies.get('elena'),bell=new TransformNode('v03-scenery-watch-bell',root(e).getScene());bell.position.set(5.35,6.86,54.86);
+ await Promise.all([s.director.open({set:'tower',cam:'bell',e:{pose:'ring',look:'j',at:[.215,-.275,215]},j:{pose:'sleepWall',at:[-.46,.42,175]}}),wait(0)]);assert.ok(s.director.active);s.frames(60);
+ // How far the rope runs from the hollow of each fist: between the palm and the bent fingers.
+ const held=()=>{bell.computeWorldMatrix(true);const m=bell.getWorldMatrix(),top=bell.getAbsolutePosition(),way=Vector3.TransformNormal(new Vector3(0,-1,0),m).normalize();return ['L','R'].map(k=>{const joint=name=>{const n=e.rig.joint(name).node;n.computeWorldMatrix(true);return n.getAbsolutePosition();},one=joint('hand_f1'+k),two=joint('hand_f2'+k),wrist=joint(k==='L'?'LeftHand':'RightHand'),hollow=one.add(two).scale(.5).add(wrist.subtract(one).scale(.3)),off=hollow.subtract(top),along=Vector3.Dot(off,way);assert.ok(along>.6&&along<.93,k+' '+along.toFixed(2)+' m down the rope');return off.subtract(way.scale(along)).length();});};
+ let most=Math.max(...held()),swung=0;assert.ok(most<.02,'still: '+held().map(v=>(v*100).toFixed(1)));void s.director.pull();
+ for(let i=0;i<48;i++){s.frames(3);for(const v of held())most=Math.max(most,v);swung=Math.max(swung,Math.abs(2*Math.acos(Math.min(1,Math.abs(bell.rotationQuaternion?.w??1)))));}
+ assert.ok(most<.022,'at the worst '+(most*100).toFixed(1)+' cm');assert.ok(swung>.1,'the bell swings: '+swung);s.frames(40);assert.equal(bell.rotationQuaternion,null,'and hangs still again');
 });

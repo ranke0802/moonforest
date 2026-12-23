@@ -92,6 +92,10 @@ export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.rando
   // legs move the skirt, the skirt gives the arms their way, and only then what hangs on the arms
   skirt?.update(seconds);room?.update(seconds);swing(false);arms?.update(seconds);swing(true);braid?.update(seconds);sleeves?.update(seconds);plates?.update();
  }
- const observer=scene.onBeforeRenderObservable?.add(()=>update((scene.getEngine?.().getDeltaTime?.()??16)/1000));
- return {joints,arms,skirt,braid,sleeves,plates,room,update,rest,hold(on){wanted=on?1:0;braid?.hold(on);},dispose(){if(observer)scene.onBeforeRenderObservable.remove(observer);}};
+ let observer=scene.onBeforeRenderObservable?.add(()=>update((scene.getEngine?.().getDeltaTime?.()??16)/1000));
+ return {joints,arms,skirt,braid,sleeves,plates,room,update,rest,hold(on){wanted=on?1:0;braid?.hold(on);},
+  // Whoever draws this body late in the frame calls update() itself, after the pose and its breath (party-body.js live): by its own observer
+  // the skirt came before that and made room for the legs of the frame before.
+  lead(){if(observer)scene.onBeforeRenderObservable.remove(observer);observer=null;},
+  dispose(){if(observer)scene.onBeforeRenderObservable.remove(observer);}};
 }

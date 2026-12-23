@@ -11,12 +11,12 @@ import {CHERRY_VIEW,behindEye,createCherryRoad} from '../src/v03/cherry-trees.js
 
 // A road that runs along z: a tree by the player, one close behind the eye, one far ahead, one far behind.
 const PLACES=[{x:3,z:6,yaw:0,scale:1},{x:-3,z:-20,yaw:1,scale:1},{x:3,z:80,yaw:2,scale:1},{x:-3,z:-80,yaw:3,scale:1}].map((p,i)=>({...p,id:'t'+i}));
-async function road({world={},places=PLACES,season='green',shadows}={}){
+async function road({world={},places=PLACES,season='green',shadows,told}={}){
  const engine=new NullEngine({renderWidth:800,renderHeight:400}),scene=new Scene(engine);scene.useRightHandedSystem=true;
  // Behind the player, looking up the road (+z).
  const camera=new ArcRotateCamera('c',-Math.PI/2,1.3,8,new Vector3(0,1.4,0),scene);
  const load=async()=>{const meshes=['cherry-near','cherry-far','cherry-swatch'].map(name=>{const mesh=CreateBox(name,{size:1},scene);mesh.material=new StandardMaterial(name,scene);return mesh;});return {meshes,materials:[],transformNodes:[],own(){},dispose(){for(const mesh of meshes)mesh.dispose();}};};
- const cherries=createCherryRoad({world:{terrain:{heightAt:()=>0},...world},scene,places,season,random:()=>.5,load,shadows});await cherries.settled;
+ const cherries=createCherryRoad({world:{terrain:{heightAt:()=>0},...world},scene,places,season,random:()=>.5,load,shadows,told});await cherries.settled;
  return {engine,scene,camera,cherries};
 }
 test('a tree behind the eye is told from one ahead, whichever way the scene is handed',()=>{
@@ -34,6 +34,21 @@ test('only a far tree behind the eye is left out, and a cut to the other side br
  assert.equal(seen.near,2,'both close trees, one of them behind the eye: its shadow may fall into the picture');assert.equal(seen.far,1);
  camera.alpha=Math.PI/2;scene.render();cherries.update(.001);seen=cherries.inspect();
  assert.deepEqual(PLACES.map(p=>cherries.drawn(p.id)),[true,true,false,true]);assert.equal(seen.far,1);
+ cherries.dispose();engine.dispose();
+});
+// User 2026-12-23: "2장 진입 컷씬에서 벚꽃나무가 사라졌다 나타났다 하더라. 확인해서 나오게 해줘": filmed, the first frame after a cut lacked two or
+// three trees (the test after this one); and nothing else may take one out of a told picture either.
+test('in a told picture every tree stands: none is seen through, none ends with the fog; in play both are as they were',async()=>{
+ let picture=false;const {plainsRenderRange}=await import('../src/plains-view-distance.js'),world={mapId:'great-plains',gameplayV03:true,touchDevice:true,plainsViewDistance:1},{engine,scene,cherries}=await road({world,places:[{id:'lens',x:0,z:-4,yaw:0,scale:1},{id:'fog',x:0,z:140,yaw:0,scale:1}],told:()=>picture});
+ scene.fogEnd=plainsRenderRange(world).fogEnd;const ghost=scene.getMeshByName('v04-cherry-ghost');scene.render();cherries.update(1);
+ assert.equal(ghost.isEnabled(false),true);assert.equal(cherries.drawn('fog'),false);
+ picture=true;cherries.update(1);assert.equal(ghost.isEnabled(false),false);assert.deepEqual(cherries.inspect().near+cherries.inspect().far,2);assert.equal(cherries.drawn('fog'),true);
+ picture=false;cherries.update(1);assert.equal(ghost.isEnabled(false),true);cherries.dispose();engine.dispose();
+});
+test('at a cut the trees of the new picture are there in its first frame',async()=>{
+ const {engine,scene,camera,cherries}=await road({told:()=>true});for(let i=0;i<4;i++)scene.render();assert.deepEqual(PLACES.map(p=>cherries.drawn(p.id)),[true,true,true,false]);
+ // The camera is set before the frame and the frame drawn once: nothing of the last picture's view may decide.
+ const drawn=[];scene.onAfterRenderObservable.addOnce(()=>drawn.push(...PLACES.map(p=>cherries.drawn(p.id))));camera.alpha=Math.PI/2;scene.render();assert.deepEqual(drawn,[true,true,false,true]);
  cherries.dispose();engine.dispose();
 });
 test('the view distance the player chose reaches the trees: one that is nothing but fog is not drawn',async()=>{

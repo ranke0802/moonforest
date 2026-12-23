@@ -55,6 +55,8 @@ export function createCharacterPortrait(scene){
   }
   function draw(options){
     if(disposed||scene.isDisposed)return false;
+    // Chapter 2: a rider's own body stands up for the picture by itself (party/party.js figure).
+    if(options.stand)return options.stand(()=>drawModel(options));
     const {standingIdle,actor,meshes}=options,saddle=actor?.metadata?.saddleOffset;
     if(!standingIdle||!saddle)return drawModel(options);
     if(standing?.idle!==standingIdle)standing=standingPose(standingIdle,meshes);

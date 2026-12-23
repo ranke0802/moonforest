@@ -52,11 +52,16 @@ export const CAST=Object.freeze({
 export const PILLION=Object.freeze({behind:.37,raise:-.03,open:.70,limp:.85,lean:.05,hold:Object.freeze({out:.20,up:-.20,fwd:.22,wrap:.5,drop:.2,curl:.42})});
 // Metres a second her walk covers when it is played backwards at its own speed: the steps are shorter than forward.
 const BACKWARD=1.3;
-const FRONT=Object.freeze({irons:true}),CUT=Object.freeze({cut:true}),BUSY=Object.freeze({still:false});
+const FRONT=Object.freeze({irons:true}),CUT=Object.freeze({cut:true}),BUSY=Object.freeze({still:false}),STEPS=Object.freeze({rate:.9,share:.42});
 const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})();
 // What the warrior does that a caster has no clip for.
 const BORROWED=/^(dodge|jump|air|land|plunge|fall|hit|stagger|knock|down|dead|death|groggy|grab|captured)/i;
 const SWAP_WAIT=.7,SHADE=.56,KEEP=/oathblade|longsword|scabbard|sword/i;
+// Whom Joachim looks at (user 2026-12-23: "요아힘은 성녀 근처에 있을 때 항상 성녀를 봤으면 함. 적이 나타나지 않는다면"): Elena while she is near,
+// a foe as soon as one is. Standing he keeps his eyes on her and turns to her (party-ally.js regard); on the way he looks where he goes and
+// over to her again and again. near, foe: metres; straight: radians aside within which she is on his way anyway; run, back: no glance
+// further round than this at a run, played; ahead, glance: seconds, spread added at random.
+export const SIGHT=Object.freeze({near:9,foe:11,straight:.55,run:1.0,back:1.75,ahead:1.3,aheadMore:1.5,glance:1.1,glanceMore:.8,eyes:.05,foeUp:.62});
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),ease=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
 
 export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{},played=null}){
@@ -134,7 +139,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   return job=Promise.all([job,build(scene,current)]).then(()=>{if(!current())return false;if(now===turn){built=now;settle();}return true;})
    .catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] party unavailable',error);if(current()&&now===turn){job=null;built=now;}return false;});
  }
- const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);};
+ const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);if(!on()||disposed)return;behold(dt);for(const body of bodies.values())body.live?.(dt);};
  // Always the last of the layers: a horse mounted later adds its rider's seat behind this one.
  function watch(){
   const line=scene?.onBeforeRenderObservable,all=line?.observers;if(!line||observer&&all?.at(-1)===observer)return;
@@ -155,7 +160,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
  // ---- the sword of the one who is not played: in his hand in a fight, else at his hip ----
  // Told scenes show the copy whoever is played: the original waits with the warrior out of the picture.
- function copied(){return allyId==='joachim'||!!stageAct?.holds?.('joachim')||climbing()&&mount.front.id==='joachim';}
+ function copied(){return posing||allyId==='joachim'||!!stageAct?.holds?.('joachim')||climbing()&&mount.front.id==='joachim';}
  function attachSword(){
   wear();
   const body=bodies.get('joachim'),show=copied();if(!body?.ready){return;}
@@ -281,7 +286,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
 
  // ---- the one who is not played ----
  const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.shown&&(id!==active||stageAct&&at&&Math.hypot(body.place.x-at.x,body.place.z-at.z)>.5))fn(body.place.x,body.place.y,body.place.z,SHADE,SHADE,body.yaw);};
- const around={leader,foes:null,alert:false,navigation:null,limit:null}; // what the ally looks at, rewritten each frame
+ const around={leader,foes:null,alert:false,navigation:null,limit:null,regards:null}; // what the ally looks at, rewritten each frame
  function fenced(foe,{power,heavy,sweep}){
   const p=foe.actor.position,dx=p.x-ally.self.x,dz=p.z-ally.self.z,d=Math.hypot(dx,dz)||1,result=blowOf(foe,{damage:allyCut(attack(),power),heavy,stun:heavy?.32:.17,force:sweep?4.4:heavy?4.2:2.6,x:dx/d,z:dz/d});
   if(result==='hit')sound('sword_hit_flesh',{volume:.34,rate:.95+Math.random()*.12,position:p});
@@ -289,7 +294,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function stepAlly(dt,inFight){
   if(!ally)return;const body=bodies.get(allyId),w=world(),nav=w.navigation,actor=hero(),b=battle();
   leader.x=actor.position.x;leader.z=actor.position.z;leader.yaw=heading();leader.hurt=1-(b?.playerHp??1)/(b?.playerMaxHp||1);around.unblessed=blessed<=0&&blessWait<=0&&!numb;
-  const limit=api.movementLimit??null;around.foes=b?.encounters??null;around.alert=inFight;around.navigation=nav;around.limit=limit;beforeAlly.x=ally.self.x;beforeAlly.z=ally.self.z;const out=ally.update(dt,around);
+  const limit=api.movementLimit??null;around.foes=b?.encounters??null;around.alert=inFight;around.navigation=nav;around.limit=limit;around.regards=regards();beforeAlly.x=ally.self.x;beforeAlly.z=ally.self.z;const out=ally.update(dt,around);
   // Nor does the one beside her walk through a villager, or through whoever leads them (body-block.js).
   if(!out.placed&&w.v03?.blockBodies?.(ally.self,beforeAlly,ALLY.radius,false)>0)nav?.constrain?.(ally.self,beforeAlly,ALLY.radius,limit?.(beforeAlly));
   fencing=out.gait==='duel'&&!!fencer&&!!duelist;
@@ -326,11 +331,41 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    const drawn=blade&&(inFight||!!ally.focus);if(blade)placeSword(drawn);
    if(out.gait==='run')body.play('Running',{rate:Math.max(.8,Math.min(1.3,out.speed/4.3))});
    else if(out.gait==='walk')body.play('Casual_Walk',{rate:Math.max(.8,Math.min(1.6,out.speed/1.3))});
+   else if(out.gait==='turn'&&!drawn)body.play('Casual_Walk',STEPS);
    else if(out.gait==='guard'&&blade&&strokes)body.stroke(strokes.guard);
    else if(drawn&&strokes)body.stroke(strokes.guard);
    else body.play('Idle_Stand');
   }
   body.at(ally.self.x,heightAt(ally.self.x,ally.self.z),ally.self.z,ally.self.yaw);
+ }
+ // Somebody talks in the plain window: he stands with them (until 2026-12-23 he went on walking on the spot if they had begun on the way),
+ // and turns to her.
+ function standBy(dt){
+  if(!ally||ally.posted||allyStroke||fencing||performing?.id===allyId)return;const body=bodies.get(allyId),out=ally.stay(dt,regards());
+  if(PARTY[allyId].style==='blade')placeSword(false);if(out.gait==='turn')body.play('Casual_Walk',STEPS);else body.play('Idle_Stand');body.at(ally.self.x,heightAt(ally.self.x,ally.self.z),ally.self.z,ally.self.yaw);
+ }
+
+ // ---- whom he looks at ----
+ const sight=new Vector3();let seen=null,looks=false,lookFor=0;
+ // The one he looks at: a foe (his own target, else the nearest) or her; null: she is not here. Writes `sight`, the height of their eyes.
+ function beholds(){
+  const he=bodies.get('joachim'),she=bodies.get('elena');if(!he?.shown||!members.includes('joachim'))return null;const at=he.place;
+  let foe=allyId==='joachim'?ally?.target??null:null,near=SIGHT.foe;if(!foe?.active||!(foe.brain?.hp>0)){foe=null;for(const one of foesNow()??[]){if(!one?.active||one.storyHold||!(one.brain?.hp>0)||one.renderVisible===false)continue;const p=one.actor.position,d=Math.hypot(p.x-at.x,p.z-at.z);if(d<near){near=d;foe=one;}}}
+  if(foe){const p=foe.actor.position;sight.set(p.x,p.y+SIGHT.foeUp*(foe.height??1.7),p.z);return 'foe';}
+  const head=members.includes('elena')&&she?.shown?she.rig?.joint?.('Head')?.node??null:null;if(!head||Math.hypot(she.place.x-at.x,she.place.z-at.z)>SIGHT.near)return null;
+  sight.copyFrom(head.absolutePosition);sight.y+=SIGHT.eyes;return 'elena';
+ }
+ const regards=()=>allyId==='joachim'&&seen?sight:null;
+ function behold(dt){
+  seen=stageAct||mount.on||pillion?null:beholds();if(!seen){looks=false;lookFor=0;return;}
+  const he=bodies.get('joachim'),played=active==='joachim',speed=played?pace:ally?.pace??0;
+  // His sword has the word in a fight (party-fencer.js), and so has whoever plays him.
+  if(!he.record?.living||fencing&&!played||played&&(!playing||seen==='foe'||!/^(idle|walk|run)$/.test(controller()?.state??'idle')))return;
+  const aside=Math.abs(wrap(Math.atan2(sight.x-he.place.x,sight.z-he.place.z)-(played?heading():he.yaw)));
+  if(seen==='foe'||speed<.35)looks=!played||aside<SIGHT.back;
+  else if(aside<SIGHT.straight)looks=true;
+  else if((lookFor-=dt)<=0){looks=!looks&&aside<(speed>2.3?SIGHT.run:played?SIGHT.back:9);lookFor=looks?SIGHT.glance+Math.random()*SIGHT.glanceMore:SIGHT.ahead+Math.random()*SIGHT.aheadMore;}
+  if(looks)he.record.living.watch(sight);
  }
 
  // Whoever stands behind gets their breath back as the one in front does (player-combat.js recover), a little at a time:
@@ -356,8 +391,20 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // The copy shares the belt's shape, which is cut anew for each seat: while the copy is shown, the original hangs as it is hers.
  let worn=null,wornAt=null;function wear(){const scabbard=world()?.warriorScabbard,at=on()&&active==='joachim'&&!copied()?pillion?SWORD_SADDLE:SWORD_SEAT:null;if(!scabbard?.wear||(worn===scabbard?wornAt:null)===at)return;scabbard.wear(at?wornSeat(at):null);worn=scabbard;wornAt=at;}
 
+ // ---- the character window ----
+ // Whoever is played, whole and standing. Their body follows the warrior into the saddle, so while they rode only the legs were in the
+ // picture (user 2026-12-23); she stands in hers as well (character-menu-camera.js). In the saddle the sword on his hip is hers and
+ // sits in her pose: for the picture he has the copy, until the game's next frame.
+ let posing=false;
+ function figure(){
+  const body=on()?bodies.get(active):null,actor=hero();if(!actor||!body?.ready||!body.root)return null;
+  const riding=mount.on||!!world().riding?.active;if(riding&&!posing&&active==='joachim'){posing=true;attachSword();sword?.saddle(0);}
+  return {meshes:body.root.getChildMeshes(false),height:body.height,stand:riding?render=>{const at=actor.position;return body.stood(at.x,at.y,at.z,heading(),render);}:null};
+ }
+
  // Right before the frame is drawn, after every layer of the warrior's own pose.
  function pose(dt){
+   if(posing){posing=false;attachSword();}
    if(!on()||disposed)return;
    if(settling>0&&((settling-=dt)<=0||!/^(idle|walk|run)$/.test(controller()?.state??'idle')))settling=0;
    const own=climbing();if(own!==lent){lent=own;attachSword();sword?.saddle(pillion||own&&mount.duo&&mount.front.t>.6);collectIn=0;}
@@ -507,7 +554,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   get active(){return on()?active:null;},get members(){return members;},get on(){return on();},get ready(){return ready();},get casting(){return casterNow();},get striking(){return striking;},get dark(){return dark;},
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
   get ally(){return ally&&allyId?{id:allyId,x:ally.self.x,z:ally.self.z,yaw:ally.self.yaw}:null;},
-  body:id=>bodies.get(id)??null,
+  body:id=>bodies.get(id)??null,figure,
   // The round shadows of the lowest quality (actor-contact-shadows.js): everyone who stands there beside the played one,
   // whose own is where the player is. On one horse the horse has it.
   forEachShadow(fn){
@@ -559,6 +606,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if(pillion){ally.self.x=actor.position.x;ally.self.z=actor.position.z;ally.self.yaw=heading();}
    if(mount.on&&mount.duo&&ally){const other=mount.played===mount.front?mount.rear:mount.front;ally.self.x=other.x;ally.self.z=other.z;ally.self.yaw=other.yaw;}
    if(playing){if(casterNow())stepCast(dt);if(!pillion&&!(mount.on&&mount.duo))stepAlly(dt,inFight);}
+   else if(state?.talking&&!stageAct&&!mount.on&&!pillion)standBy(dt);
    if(!met&&ally&&!ally.posted)met=true;
    if(playing)rest(dt);
    magic?.update(dt);shine(dt);watch();
