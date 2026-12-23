@@ -51,6 +51,8 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
    if(cut)fade=0;else fadeFrom();mode='clip';clip=name;clipTime=time;return true;
   },
   get done(){return mode==='clip'&&!clipLoop&&clipTime>=length(clip)-1e-3;},
+  // Whatever comes next grows out of the pose it has right now (off the horse and at once in the warrior's stance).
+  settle(){fadeFrom();return FADE;},
   // The warrior's pose from now on. heroAsset: {skeletons} of the player's model.
   follow(asset,{cut=false}={}){const row=bind(asset);if(mode==='hero'&&followed===row)return;if(cut)fade=0;else fadeFrom();followed=row;mode='hero';},
   // Where a joint of hers sits on this body: turn and size of a holder for things made for her joint (a blade, a scabbard).

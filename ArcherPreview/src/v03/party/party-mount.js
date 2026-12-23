@@ -157,10 +157,11 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
   },
   // True when both stand.
   down(dt){
-   if(duo&&rear.t>0){rear.t=Math.max(0,rear.t-dt/MOUNT.leads);if(rear.t<=0){late=0;send(rear,rear.wait.x,rear.wait.z,toward(rear.wait,foot));go('aside');}}
+   iron=toward01(iron,duo&&rear.t>.52?1:0,dt*MOUNT.iron);room=toward01(room,duo&&rear.t>.22?1:0,dt*MOUNT.iron);
+   // She stirs when his sheath is out of her way: it lies against her knee.
+   if(duo&&rear.t>0){if(rear.t<1||room>=1)rear.t=Math.max(0,rear.t-dt/MOUNT.leads);if(rear.t<=0){late=0;send(rear,rear.wait.x,rear.wait.z,toward(rear.wait,foot));go('aside');}}
    else if(duo)walk(rear,dt);
    if(stage==='aside'){late+=dt;if(rear.went>=MOUNT.clear||!rear.walking||late>MOUNT.patience.step)go('last');}
-   iron=toward01(iron,duo&&rear.t>.52?1:0,dt*MOUNT.iron);room=toward01(room,duo&&rear.t>.22?1:0,dt*MOUNT.iron);
    if(stage==='last'&&front.t>0)front.t=Math.max(0,front.t-dt/MOUNT.down);
    return front.t<=0&&(!duo||rear.t<=0);
   },
