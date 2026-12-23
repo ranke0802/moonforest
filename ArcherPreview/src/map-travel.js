@@ -3,6 +3,7 @@ import {mapPortals,portalAvailable,travelUrl} from './map-route.js';
 import {VILLAGE_GROUND_ROUTES,sampleGroundCurve,exitRoadX,inVillageExitCorridor,VILLAGE_EXIT_LIMIT,villageTravelLimit} from './village-ground-layout.js';
 import {plainsToVillageInto} from './village-plains-boundary.js';
 import {plainsToForestInto} from './plains-forest-boundary.js';
+import {tr} from './v03/i18n.js';
 // Scratch for the per-frame road checks below (numbers only).
 const roadPoint={x:0,z:0};
 export {exitRoadX,VILLAGE_EXIT_LIMIT,villageTravelLimit};
@@ -156,8 +157,8 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
     const near=state.position&&(inside(portal,state)||Math.hypot(state.position.x-portal.x,state.position.z-portal.z)<6);
     available=portal!==disarmed&&canUse(portal,state);button.hidden=!near||caveCrossing(portal);button.disabled=!available;
     if((portal.roadPassage||caveCrossing(portal))&&available&&!asking&&!automaticPending){automaticPending=true;activate();return;}
-    if(available&&(portal!==readyPortal||portal.label!==readySource)){readyPortal=portal;readySource=portal.label;readyLabel=`${portal.label} · T`;}
-    const label=available?readyLabel:state.enemies>0?'전투 종료 후 이동 가능':'이동 지점에 가까이 가세요';
+    if(available&&(portal!==readyPortal||portal.label!==readySource)){readyPortal=portal;readySource=portal.label;readyLabel=`${tr(portal.label)} · T`;}
+    const label=available?readyLabel:tr(state.enemies>0?'전투 종료 후 이동 가능':'이동 지점에 가까이 가세요');
     if(button.textContent!==label)button.textContent=label;
     // Why it shows (0.3 hides the 'come closer' notice: it popped up on every arrival, user 2026-11-20).
     const why=available?'ready':state.enemies>0?'combat':'far';if(button.dataset.state!==why)button.dataset.state=why;
