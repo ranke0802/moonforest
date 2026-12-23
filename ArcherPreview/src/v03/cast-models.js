@@ -15,6 +15,7 @@ import {createSeatedInstructor} from './seated-instructor.js';
 import {withResidentFaceRig} from './resident-face-models.js';
 import {DIRECT_CAST,createDirectCastWorld} from './cast-direct.js';
 import {lightenCast} from './cast-lighter.js';
+import {STANCES,createStance} from './villager-stance.js';
 
 // The driver (coachman), Halian (chief-son) and young Elena have models of their own (cast-direct.js,
 // 2026-12-02); they used to borrow the blacksmith and the vigilante sheets.
@@ -50,7 +51,8 @@ const TALK_CLIPS=Object.freeze(['Talk_with_Hands_Open','Listening_Gesture']);
 export const CAST_PROFILES=Object.freeze({
  elder:Object.freeze({animRate:.84,walkRate:.86,fidgetChance:.26,roamChance:.32,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
  innkeeper:Object.freeze({animRate:.92,walkRate:1,fidgetChance:.40,roamChance:.55,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
- chief:Object.freeze({animRate:.88,walkRate:.92,fidgetChance:.34,roamChance:.38,fidgets:Object.freeze(['Stand_and_Chat','Listening_Gesture']),talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
+ // The chief stands with his arms crossed, whether he is spoken to or not (villager-stance.js; user 2026-12-23), and does nothing else with them.
+ chief:Object.freeze({animRate:.88,walkRate:.92,stance:'crossed',fidgetChance:0,roamChance:.38,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
  herbalist:Object.freeze({neck:.46,animRate:.94,walkRate:.94,fidgetChance:.36,roamChance:.45,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
  smith:Object.freeze({animRate:.95,walkRate:.95,fidgetChance:.30,roamChance:.32,fidgets:Object.freeze(['Stand_and_Chat','Listening_Gesture']),talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
  youth:Object.freeze({animRate:1.06,walkRate:1.08,fidgetChance:.52,roamChance:.65,fidgets:FIDGETS,talk:Object.freeze(['Talk_with_Hands_Open','Listening_Gesture'])}),
@@ -65,6 +67,7 @@ export const CAST_PROFILES=Object.freeze({
  'chief-son':Object.freeze({animRate:.96,walkRate:1,fidgetChance:0,roamChance:.4,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
 });
 const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});
+const STANCE_FADE=.45,NO_STANCE=Object.freeze({apply(){}});
 const RETRY_LIMIT=3,RETRY_MS=2500;
 const UP=new Vector3(0,1,0),clamp=(value,limit)=>Math.max(-limit,Math.min(limit,value));
 const quatY=yaw=>[0,Math.sin(yaw/2),0,Math.cos(yaw/2)];
@@ -156,7 +159,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   let directWorld=null,lighter=null;
   const instanceId=`v03-cast-${String(id).replace(/[^A-Za-z0-9._:-]/g,'-')}-${++serial}`;
   let pose=null,ready=false,disposed=false,npc=null,block=null,wake=null,overlay=null,overlayEvery=0;
-  let clock=Math.random()*4,watch=null,gaze=null,calm=null,calmWeight=CALM.rest,gazeWeight=0,releaseAt=0,time=0,pending=0;const eye=new Vector3();
+  let clock=Math.random()*4,watch=null,gaze=null,calm=null,calmWeight=CALM.rest,stance=null,stanceWeight=1,gazeWeight=0,releaseAt=0,time=0,pending=0;const eye=new Vector3();
   const stagger=(serial*.61803398875)%1;
   let sleeping=false,hiddenInterval=0,scriptedWalk=false;
   // A held pose (hold()): one clip at one time, sampled once; the story moves the root (the driver on the
@@ -369,6 +372,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      if(w<1&&live.from){const prev=length(record,live.from)||4,a=twoClips[0],b=twoClips[1];a.clipId=live.from;a.time=live.fromTime%prev;a.weight=1-w;b.clipId=live.clip;b.time=live.clipTime%cur;b.weight=w;record.sampler.sample(twoClips,clock,false);}
      else{const a=oneClip[0];a.clipId=live.clip;a.time=live.clipTime%cur;a.weight=1;record.sampler.sample(oneClip,clock,false);}
      calmWeight+=((live.clip===baseIdle||live.clip===WALK?CALM.rest:CALM.gesture)-calmWeight)*Math.min(1,dt*6);calm.apply(calmWeight);
+     // Its own stance over the standing clip; a walk or a gesture (a wave) has the arms.
+     if(profile.stance){stance??=createStance(record.encounter.actor,record.encounter.asset.transformNodes??[],STANCES[profile.stance])??NO_STANCE;const to=live.clip===baseIdle?1:0;stanceWeight+=Math.max(-dt/STANCE_FADE,Math.min(dt/STANCE_FADE,to-stanceWeight));stance.apply(ease(stanceWeight));}
     }catch{return;}
     if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.4] cast pose stopped',error);}return;}
     if(releaseAt&&time>=releaseAt){watch=null;releaseAt=0;}
