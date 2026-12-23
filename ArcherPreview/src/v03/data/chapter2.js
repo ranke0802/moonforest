@@ -125,7 +125,7 @@ export function elenaJournal(lang){
    ['village',{type:'reach',map:'village'}],
   ]),
   quest('E22',80,[
-   ['arrive',scene('village','c2-arrive',{at:{x:.4,z:46,radius:9},wait:.8,gather:[{id:'chief',x:1.6,z:40,near:1.9,pace:1.5},{id:'halian',x:3.2,z:39,near:2.6,pace:1.5}],
+   ['arrive',scene('village','c2-arrive',{at:{x:.4,z:46,radius:9},wait:.8,gather:[{id:'chief',x:.35,z:40,near:1.9,pace:1.5},{id:'halian',x:1.4,z:39.6,near:2.6,pace:1.5,beside:'chief'}],
     // Who speaks is in the picture, and her face when it is she (story-gather.js).
     shots:[{wide:true},{on:'hero',from:'chief'},{on:'chief'},{on:'halian'},{on:'hero',from:'halian'},{on:'halian'},{two:'chief'},{on:'hero',from:'chief'}]})],
    ['herbalist',talk('herbalist','c2-herbalist')],
@@ -159,7 +159,7 @@ export function elenaJournal(lang){
   quest('E26',200,[
    ['plan',talk('chief','c2-plan')],
    ['raid',{type:'defeat',map:'village',count:8,at:PALISADE,raid:raid([GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,ARCHER,GOBLIN,HOB],{hp:.5,damage:.7})}],
-   ['captain',scene('village','c2-captain',{wait:1.4,gather:[{id:'chief',x:1.4,z:47,near:1.9,pace:1.9},{id:'halian',x:3.4,z:46,near:2.7,pace:1.8},{id:'youth',x:-2.6,z:50,near:2.6,pace:2}]})],
+   ['captain',scene('village','c2-captain',{wait:1.4,gather:[{id:'chief',x:.5,z:47,near:1.9,pace:1.9},{id:'halian',x:1.55,z:46.6,near:2.7,pace:1.8,beside:'chief'},{id:'youth',x:-2.6,z:50,near:2.6,pace:2}]})],
    ['back',scene('village','c2-your-back',{wait:.8,gather:[{id:'halian',x:3.4,z:46,near:1.8,pace:1.4}]})],
   ]),
   quest('E27',60,[
