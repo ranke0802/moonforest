@@ -18,7 +18,7 @@ const PARTS={
  'training-dummy':[box(0,0,.7,.6,1.6)],spikes:[box(0,0,3.3,.7,1)],
 };
 // A floor drawn into a model lies so far above its foot; people walk on the ground, so the model stands that much lower.
-const FLOOR={clinic:.11,smithy:.155,training:.1,ward:.215,apothecary:.175,flagstones:.135};
+const FLOOR={clinic:.11,smithy:.155,training:.065,ward:.215,apothecary:.175,flagstones:.095};
 const SIZE={gatehouse:[11,3.8],clinic:[7,6.6],smithy:[7,6],training:[7.8,5],ward:[6.7,3.6],apothecary:[3,1.5],'bell-tower':[3.2,3.4],'training-dummy':[1.4,1.1],spikes:[3.4,.9],flagstones:[3.6,2.2],'gate-leaf':[2.4,.8]};
 function put(id,asset,x,z,yaw,kind,extra){
  return Object.freeze({id:'v04-'+id,asset,x,z,yaw,kind,scale:1,footprint:SIZE[asset],...(PARTS[asset]?{colliderFootprint:SIZE[asset],colliderParts:PARTS[asset],colliderHeight:kind==='building'?4:3}:{colliderRadius:0}),...(FLOOR[asset]?{yOffset:.045-FLOOR[asset]}:{}),...extra});

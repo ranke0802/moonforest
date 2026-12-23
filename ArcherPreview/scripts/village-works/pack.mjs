@@ -10,7 +10,7 @@ const assets=resolve(game,'public/assets'),content=resolve(assets,'content'),dir
 // [name, category, texture of LOD 0, triangles of LOD 0/1/2]
 const PLAN={
  gatehouse:['성문','building',2048,[7600,3600,1500]],'gate-leaf':['성문 문짝','defense',1024,[700,420,120]],palisade:['통나무 목책','defense',1024,[1300,620,240]],spikes:['뾰족말뚝','defense',512,[900,420,150]],
- clinic:['치료소','building',2048,[7800,3600,1500]],ward:['병동','building',2048,[5600,2900,1200]],apothecary:['약 짓는 작업대','prop',1024,[4800,2200,800]],flagstones:['판석','prop',512,[420,260,120]],smithy:['대장간','building',2048,[8000,3800,1600]],
+ clinic:['치료소','building',2048,[7800,3600,1500]],ward:['병동','building',2048,[5600,2900,1200]],apothecary:['약 짓는 작업대','prop',1024,[4800,2200,800]],flagstones:['판석','ground',512,[420,260,120]],smithy:['대장간','building',2048,[8000,3800,1600]],
  training:['훈련장 막사','building',1024,[5600,2700,1100]],'training-dummy':['훈련용 허수아비','prop',512,[1500,700,300]],'bell-tower':['종탑','tower',1024,[4600,2300,1000]],
 };
 await Promise.all([MeshoptSimplifier.ready,MeshoptEncoder.ready]);await mkdir(content,{recursive:true});

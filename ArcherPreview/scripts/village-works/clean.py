@@ -46,7 +46,7 @@ def ward(m):
     for i,b in ((884,1),(3479,1)):assert abs(np.dot(c[i,(b+1)%3]-c[i,b],c[i,(b+2)%3]-c[i,b]))<.004;m.complete(i,b)
     f=(m.normals()[:,1]>.95)&(m.P[m.F].mean(1)[:,1]<-.2);t=m.uvat(f);y=-.2112;m.quad([(-.4,y,.07),(.4,y,.07),(.4,y,-.155),(-.4,y,-.155)],t,False)
     # its floor once more as loose flagstones for the yard and the ring; the cots came out short: the whole is drawn deeper
-    s=m.take(np.isin(m.lab,[i for i in range(m.k) if m.hi[i,1]<-.2]));k=6.6/.955;s.place((k*.62,k*.62,k*.9),(-.007,-.241,.012));rebake(s,512)
+    s=m.take(np.isin(m.lab,[i for i in range(m.k) if m.hi[i,1]<-.2]));k=6.6/.955;s.place((k*.62,k*.62,k*.9),(-.007,-.241,.012));rebake(s,512);c=s.tex.astype('f4');l=c.mean(2,keepdims=True);s.tex=np.clip((l+(c-l)*.55)*[1.22,1.24,1.27],0,255).astype('u1')
     roofs(m,1.55);m.place((k,k,k*1.24),(0,m.P[:,1].min(),0));return {'ward':m,'flagstones':s}
 def apothecary(m):
     k=[i for i in range(m.k) if m.lo[i,1]>.05 and m.hi[i,1]<.27 and m.hi[i,2]<-.08 and m.lo[i,2]>-.3 and m.hi[i,0]-m.lo[i,0]<.12];m.twosided(np.isin(m.lab,k));m.place(3.1/.96,(0,m.P[:,1].min(),0));return {'apothecary':m}
