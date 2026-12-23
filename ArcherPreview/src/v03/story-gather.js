@@ -27,7 +27,7 @@ const SHOT=Object.freeze({
  two:{beta:1.45,radius:3.5,sides:[1.5708,-1.5708,1.25,-1.25,1.9,-1.9],y:.58,shift:.36},
  wide:{beta:1.25,radius:5.4,sides:[.42,-.42,.75,-.75,0],y:.50,shift:.5},
 });
-const NEARER=[1,.8,1.25],CLEAR=.55,PASS=.40,PUSH=.055,PUSH_SECONDS=7;
+const NEARER=[1,.8,1.25],CLEAR=.55,PASS=.40,ASIDE=.6,PUSH=.055,PUSH_SECONDS=7;
 // How near (x,z) comes to the line from a to b.
 const beside=(x,z,ax,az,bx,bz)=>{const vx=bx-ax,vz=bz-az,k=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/(vx*vx+vz*vz||1)));return Math.hypot(ax+vx*k-x,az+vz*k-z);};
 export function createGather({api,cast,log}){
@@ -110,7 +110,7 @@ export function createGather({api,cast,log}){
      if(set||now.shots){const s=lane.from;member.visual.place(s.x,ground(s.x,s.z),s.z,Math.atan2(hero.x-s.x,hero.z-s.z));member.x=s.x;member.z=s.z;}
      pair={one:member,lead:lead.member,speed};
     }
-    lines.set(row.id,{member,speed,line:[{x:from.x,z:from.z},{x,z}]});rows.push(member);spots.push({id:row.id,x,z,height:member.visual.height??1.65});
+    lines.set(row.id,{member,speed,line:[{x:from.x,z:from.z},{x,z}]});rows.push(member);spots.push({id:row.id,x,z,height:member.visual.height??1.65,beside:!!lane});
     if(lane||d-near>.25)send(member,x,z,{yaw:Math.atan2(hero.x-x,hero.z-z),speed});
    }
    const camera=api.world?.camera;
@@ -133,6 +133,8 @@ export function createGather({api,cast,log}){
    for(let j=0;j<NEARER.length;j++)for(let i=0;i<S.sides.length;i++){
     const alpha=from+(shot.side??1)*S.sides[i],off=wanted*NEARER[j]*Math.sin(S.beta),ex=tx+Math.cos(alpha)*off-Math.sin(alpha)*S.shift,ez=tz+Math.sin(alpha)*off+Math.cos(alpha)*S.shift;let score=-i*.05-j*.12;
     for(const spot of spots){score+=Math.min(0,Math.hypot(ex-spot.x,ez-spot.z)-CLEAR)*4;if(!wide&&spot!==who||face)score+=Math.min(0,beside(spot.x,spot.z,ex,ez,tx,tz)-PASS)*4;}
+    // From the side he who came along is not straight behind the one she talks with (filmed 2026-12-23: one outline with two heads).
+    if(two){const f=1.6/(Math.hypot(who.x-ex,who.z-ez)||1);for(const spot of spots)if(spot!==who&&spot.beside)score+=Math.min(0,beside(spot.x,spot.z,who.x,who.z,who.x+(who.x-ex)*f,who.z+(who.z-ez)*f)-ASIDE)*3;}
     if(!face)score+=Math.min(0,Math.hypot(ex-hero.x,ez-hero.z)-CLEAR)*4;
     if(nav?.segmentClear?.({x:hero.x,y:0,z:hero.z},{x:ex,y:0,z:ez},.12,true)===false)score-=3;
     if(score>least){least=score;best=alpha;radius=wanted*NEARER[j];}
