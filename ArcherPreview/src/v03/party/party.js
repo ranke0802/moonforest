@@ -45,6 +45,8 @@ export const CAST=Object.freeze({
 // with scripts/check-penetration.js: body and head 0, hands under 2 cm into him. Measure again before changing. open: her thighs go round the horse's back;
 // wrap, drop, curl: her palms lie against his sides and her fingers close on them (until then her flat hands stood in the air beside him).
 export const PILLION=Object.freeze({behind:.37,raise:-.06,open:.24,limp:.85,lean:.05,hold:Object.freeze({out:.20,up:-.20,fwd:.22,wrap:.5,drop:.2,curl:.42})});
+// Metres a second her walk covers when it is played backwards at its own speed: the steps are shorter than forward.
+const BACKWARD=1.3;
 const FRONT=Object.freeze({});
 const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})();
 // What the warrior does that a caster has no clip for.
@@ -57,7 +59,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,turn=0,built=0,visit=0,again=0,disposed=false,shownHero=true,fresh=null;
  let magic=null,hud=null,strokes=null,sword=null,ally=null,allyId=null,swapWait=0,collectIn=0,playing=false,striking=false;
  const bodies=new Map(),health=new Map(),hidden=[];
- let casting=null,press=null,gather=null,healWait=0,blessWait=0,blessed=0,skill=null,circles=[],queued=false,lastX=0,lastZ=0,pace=0,allyStroke=null,strokeAt=0,post=null,met=true,observer=null,drawDt=0,fencer=null,duelist=null,fencing=false,pillion=false,cutId=-1;
+ let casting=null,press=null,gather=null,healWait=0,blessWait=0,blessed=0,skill=null,circles=[],queued=false,lastX=0,lastZ=0,pace=0,ahead=1,allyStroke=null,strokeAt=0,post=null,met=true,observer=null,drawDt=0,fencer=null,duelist=null,fencing=false,pillion=false,cutId=-1;
  // What the story asks besides who is there: roster.swap false keeps the played one; ghost: a companion who is gone (a
  // picture without light; ghostAt: where he lies); call: someone who can be called and does not stand here. stageAct:
  // party/stage-director.js draws both bodies. numb 0..1: his last fight. performing: one clip of its own (a herb pulled).
@@ -342,6 +344,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
      here.x=actor.position.x;here.y=actor.position.y;here.z=actor.position.z;body.at(here.x,here.y,here.z,heading());
      if(performing?.id===active){/* its own clip runs */}
      else if(casting||gather){/* the cast's clip runs */if(body.mode!=='clip'){const spec=casting?.spec??CAST.charge;body.play(spec.clip,{rate:casting?spec.rate:0,loop:false,time:casting?.t??spec.hold});}}
+     // Backing away with her face to it (user 2026-12-23: she had run forward on the spot while she went back): her own walk, backwards, with short steps.
+     else if(pace>.35&&ahead<-.35)body.play('Casual_Walk',{rate:-Math.max(.8,Math.min(1.55,pace/BACKWARD))});
      else if(pace>2.3)body.play('Running',{rate:Math.max(.85,Math.min(1.45,pace/4.2))});
      else if(pace>.35)body.play('Casual_Walk',{rate:Math.max(.85,Math.min(1.7,pace/1.25))});
      else body.play('Idle_Stand');
@@ -441,7 +445,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
    if(numb>0){const c=controller();if(c&&Number.isFinite(c.stamina))c.stamina=Math.min(c.stamina,(c.maxStamina??100)*Math.max(.06,1-numb*1.05));}
    swapWait=Math.max(0,swapWait-dt);healWait=Math.max(0,healWait-dt);stepBless(dt);
    if(!ready()){face.members=members;face.active=active;face.shown=face.heals=false;face.fresh=face.ghost=face.call=null;face.swap=true;hud?.set(face);return;}
-   const dx=actor.position.x-lastX,dz=actor.position.z-lastZ,went=Math.hypot(dx,dz);lastX=actor.position.x;lastZ=actor.position.z;if(dt>0&&went<2)pace+=(went/dt-pace)*Math.min(1,dt*14);
+   const dx=actor.position.x-lastX,dz=actor.position.z-lastZ,went=Math.hypot(dx,dz);lastX=actor.position.x;lastZ=actor.position.z;if(dt>0&&went<2){pace+=(went/dt-pace)*Math.min(1,dt*14);if(went>1e-3){const yaw=heading();ahead+=((dx*Math.sin(yaw)+dz*Math.cos(yaw))/went-ahead)*Math.min(1,dt*12);}}
    const inFight=(battle()?.combatCount??0)>0;
    const both=ally&&members.includes('elena')&&members.includes('joachim')&&!ally.posted&&!!world().riding?.active;
    if(both!==pillion){pillion=!!both;sword?.saddle(pillion);wear();fencing=false;duelist?.leave();allyStroke=null;if(pillion)placeSword(false);else if(ally){const yaw=heading(),spot={x:actor.position.x+Math.cos(yaw)*1.15,z:actor.position.z-Math.sin(yaw)*1.15},free=openSpot(api,spot);ally.set(free.x,free.z,yaw);}}

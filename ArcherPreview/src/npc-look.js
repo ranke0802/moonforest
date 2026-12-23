@@ -4,6 +4,7 @@ import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase.j
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {registerNpcInteriorInk} from './npc-interior-ink.js';
+import {AIR_CODE} from './character-air.js';
 
 const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback;
 const plugins=new WeakMap();
@@ -43,6 +44,10 @@ export class NpcToonBands extends MaterialPluginBase{
     float npcBand=.78+.14*smoothstep(-.10,-.02,facing)+.12*smoothstep(.48,.56,facing);
     finalDiffuse=surfaceAlbedo*npcBand*npcPaint.y;
    }
+   // the hour and the weather once more: this paint is laid over what character-style.js gave
+   #ifdef MOONFOREST_CHARACTER_STYLE
+   ${AIR_CODE}
+   #endif
    finalAmbient=vec3(0.0);finalEmissive=vec3(0.0);
   }
  `}:null;}

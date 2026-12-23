@@ -1,0 +1,4 @@
+// cross.mjs who:clip:pace[:once] ... : where the legs come through the skirt, every moment of the clip (loaded models)
+const q=async o=>JSON.parse(await(await fetch('http://127.0.0.1:9714/',{method:'POST',body:JSON.stringify(o)})).text());
+for(const a of process.argv.slice(2)){const [w,clip,pace,once]=a.split(':');const r=await q({js:`studio.crossing(${JSON.stringify({who:{e:'elena',j:'joachim'}[w],clip,pace:+(pace||0),once:!!once,b:w==='j'?'cloth_ts':'cloth_sk'})})`});if(!Array.isArray(r.v)){console.log(a,JSON.stringify(r).slice(0,200));continue;}
+ const bad=r.v.filter(v=>v.cm>.5),top=r.v.reduce((m,v)=>v.cm>m.cm?v:m,{cm:0});console.log(a.padEnd(38),'through at',bad.length,'of',r.v.length,'moments, most',top.cm,'cm',top.who??'','at',top.t??'',bad.slice(0,process.env.ALL?99:6).map(v=>v.t+':'+v.cm+' '+v.who).join(' | '));}

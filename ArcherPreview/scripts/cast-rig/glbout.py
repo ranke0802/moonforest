@@ -212,6 +212,17 @@ def carry(clip,kl=1.,hp=0.,kb=1.,lim=None):
 for c_ in list(r.clips):
     if c_ in('Running','Casual_Walk') or 'Run' in c_ or 'Walk' in c_:upright(c_,.15,.62,1.,((30,19,3,.55) if who=='e' else (48,46,12,.9)) if 'Run' in c_ else (26,20,3,.8) if who=='e' else None)
     elif c_ not in('Idle_Stand','Listening_Gesture','Stand_and_Chat'):upright(c_,.45,1.,top=-8. if who=='e' and not c_.startswith(('falling','Prone','Stand_Up')) else None)
+def lowkick(clip,frm,top):
+    # A long skirt is run in with low heels (user 2026-12-23: from behind her boots came up through the cloth). The knee's bend in the back swing is taken in
+    # softly from `frm` degrees on and never goes past `top`; standing on the leg it bends less than that, so the feet keep to the ground.
+    an=[q for q in j['animations'] if q['name']==clip]
+    if not an:return
+    an=an[0];ch={(r.name[r.joints.index(c['target']['node'])],c['target']['path']):c for c in an['channels'] if c['target']['node'] in r.joints};rot=lambda q,v:v+2*np.cross(q[...,:3],np.cross(q[...,:3],np.broadcast_to(v,q[...,:3].shape))+q[...,3:4]*v);u=lambda v:v/np.linalg.norm(v,axis=-1,keepdims=True)
+    for sd in('Left','Right'):
+        nk,nf=r.joints[r.ix[sd+'Leg']],r.joints[r.ix[sd+'Foot']];ti,o=r.clips[clip][(nk,'rotation')];o=u(np.asarray(o,float));t_=u(np.asarray(r.loc[nk][0],float));f_=u(np.asarray(r.loc[nf][0],float));s_=u(rot(o,f_));fl=np.degrees(np.arccos(np.clip((s_*t_).sum(1),-1,1)));new=np.where(fl>frm,frm+(top-frm)*np.tanh((fl-frm)/(top-frm)),fl)
+        ax=np.cross(np.broadcast_to(t_,s_.shape),s_);ax/=np.maximum(np.linalg.norm(ax,axis=1,keepdims=True),1e-9);h=np.radians(new-fl)[:,None]/2;q=_mul(np.c_[ax*np.sin(h),np.cos(h)],o);q*=np.cumprod(np.r_[1,np.where((q[1:]*q[:-1]).sum(1)<0,-1,1)])[:,None]
+        c=ch[(sd+'Leg','rotation')];an['samplers'].append(dict(an['samplers'][c['sampler']],output=add(q.astype('f4'),5126,'VEC4')));c['sampler']=len(an['samplers'])-1;print('knee',clip,sd,fl.min().round(),fl.max().round(),'->',new.max().round())
+if who=='e':lowkick('Running',34.,float(__import__('os').environ.get('KNEE','54')))
 CARRY={'e':{'Running':(.55,6.,.5),'Casual_Walk':(.5,3.,.5)},'j':{'Running':(.7,6.,.5),'Casual_Walk':(.7,3.,.5)}}[who]
 for c_,a_ in CARRY.items():carry(c_,*a_)
 for c_ in list(r.clips):

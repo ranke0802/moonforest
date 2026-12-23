@@ -51,7 +51,9 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
  function plant(){return load(scene,CHERRY_URL,{signal:controller.signal}).then(async model=>{
   if(disposed||scene.isDisposed){model.dispose();return;}asset=model;
   applyMonsterToon(model);for(const mesh of model.meshes)if(mesh.material)model.own(mesh.material);
-  applyNpcLook(model,{outlinePixels:0,interior:false,brightness:CHERRY_VIEW.brightness});
+  const look={outlinePixels:0,interior:false,brightness:CHERRY_VIEW.brightness};applyNpcLook(model,look);
+  // Trees stand in the light of the hour like the other trees (character-air.js), not in the figures' milder one.
+  for(const mesh of model.meshes)if(mesh.metadata)mesh.metadata.scenery=true;
   const find=name=>model.meshes.find(mesh=>mesh.name===name||mesh.name.startsWith(name));near=find('cherry-near');far=find('cherry-far');const swatch=find('cherry-swatch');
   if(season==='green'&&swatch?.material)near.material=far.material=swatch.material;swatch?.setEnabled(false);
   for(const [mesh,key] of [[near,'near'],[far,'far']]){mesh.parent=null;mesh.position.setAll(0);mesh.rotationQuaternion=Quaternion.Identity();mesh.scaling.setAll(1);mesh.isPickable=false;mesh.receiveShadows=false;mesh.alwaysSelectAsActiveMesh=true;mesh.doNotSyncBoundingInfo=true;mesh.thinInstanceSetBuffer('matrix',buffers[key],16,false);}
@@ -59,7 +61,7 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   ghost=far.clone('v04-cherry-ghost',null);
   // A clone shares its source's geometry, and the matrices of thin instances live in the geometry: with the ghost's (empty) ones
   // put there, no far tree was drawn at all (2026-12-23: only the trees within 30 m stood along the road).
-  ghost.makeGeometryUnique();ghost.material=far.material.clone('v04-cherry-ghost');model.own(ghost.material);ghost.material.alpha=.99;ghost.material.needDepthPrePass=true;ghost.thinInstanceSetBuffer('matrix',buffers.ghost,16,false);ghost.thinInstanceCount=0;ghost.setEnabled(false);ghost.alwaysSelectAsActiveMesh=true;
+  ghost.makeGeometryUnique();ghost.material=far.material.clone('v04-cherry-ghost');model.own(ghost.material);applyNpcLook({meshes:[ghost]},look);ghost.metadata.scenery=true;ghost.material.alpha=.99;ghost.material.needDepthPrePass=true;ghost.thinInstanceSetBuffer('matrix',buffers.ghost,16,false);ghost.thinInstanceCount=0;ghost.setEnabled(false);ghost.alwaysSelectAsActiveMesh=true;
   // Layer mask 0: no camera sees it, the shadow map takes it all the same (it keeps no mask).
   if(shadows&&world.shadows){shade=far.clone('v04-cherry-shade',null);shade.makeGeometryUnique();shade.layerMask=0;shade.alwaysSelectAsActiveMesh=true;shade.setBoundingInfo(new BoundingInfo(new Vector3(-1e4,-1e4,-1e4),new Vector3(1e4,1e4,1e4)));
    shade.thinInstanceSetBuffer('matrix',buffers.shade,16,false);shade.thinInstanceSetBuffer(shadowFadeAttribute,new Float32Array(rows.length).fill(1),1,true);shade.thinInstanceCount=0;shade.setEnabled(false);}

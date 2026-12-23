@@ -1,6 +1,7 @@
 import {Material,MaterialPluginBase,VertexBuffer} from '@babylonjs/core';
 import {firstPersonCut,firstPersonCoverage,firstPersonFlashes} from './first-person-surface.js';
 import {CHARACTER_STYLE_DEFAULTS} from './character-style-settings.js';
+import {AIR_CODE,characterAir} from './character-air.js';
 import {INK_FADE,inkScreenFade,inkScreenFadeEnabled} from './character-ink-shaders.js';
 
 const scenes=new WeakMap(),surfacePlugins=new WeakMap(),inkPlugins=new WeakMap();
@@ -71,14 +72,15 @@ function creaseFade(mesh,engine){
 export class CharacterSurfaceStyle extends MaterialPluginBase{
   constructor(material){super(material,'MoonforestCharacterStyle',335,{MOONFOREST_CHARACTER_STYLE:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestCharacterSurfaceStyle';}
-  getUniforms(){return {ubo:[{name:'characterPaint',size:2,type:'vec2'},{name:'firstPersonNear',size:1,type:'float'},{name:'firstPersonFlash',size:1,type:'float'}],fragment:'uniform vec2 characterPaint; uniform float firstPersonNear; uniform float firstPersonFlash;'};}
-  hardBindForSubMesh(buffer,_scene,engine,subMesh){
-    const mesh=subMesh.getRenderingMesh(),style=mesh.metadata?.elenaInlineFlash?neutral:characterStyleFor(mesh);
+  getUniforms(){return {ubo:[{name:'characterPaint',size:2,type:'vec2'},{name:'firstPersonNear',size:1,type:'float'},{name:'firstPersonFlash',size:1,type:'float'},{name:'characterAir',size:4,type:'vec4'}],fragment:'uniform vec4 characterAir; uniform vec2 characterPaint; uniform float firstPersonNear; uniform float firstPersonFlash;'};}
+  hardBindForSubMesh(buffer,scene,engine,subMesh){
+    const mesh=subMesh.getRenderingMesh(),air=characterAir(scene,mesh),style=mesh.metadata?.elenaInlineFlash?neutral:characterStyleFor(mesh);
     const boss=mesh.metadata?.characterStyleGroup==='boss'&&!mesh.metadata?.elenaInlineFlash;
     // Other monsters predate Elena's painted bands. The common default must be
     // neutral on their approved surface; only adjustments add extra crease ink.
     const drawInterior=interiorLines&&style.internal&&!mesh.metadata?.exteriorInkOnly;
     const near=firstPersonCoverage(mesh);
+    buffer.updateFloat4('characterAir',air[0],air[1],air[2],air[3]);
     buffer.updateFloat('firstPersonNear',near);
     buffer.updateFloat('firstPersonFlash',near&&!mesh.metadata?.elenaInlineFlash?(firstPersonFlashes.get(mesh)??0):0);
     buffer.updateFloat2('characterPaint',style.brightness/(boss?1.4:1),drawInterior?Math.max(0,style.internalStrength-(boss ? .26 : 0))*creaseFade(mesh,engine):0);
@@ -92,6 +94,7 @@ export class CharacterSurfaceStyle extends MaterialPluginBase{
     }
     finalDiffuse *= characterPaintFactor;
     finalEmissive *= characterPaintFactor;
+    ${AIR_CODE}
   `};}
 }
 

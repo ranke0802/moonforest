@@ -57,7 +57,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const later=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const height=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  const cover=on=>{covered=on;veil.classList.toggle('is-on',on);};
- const mark=on=>{const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v04Stage='';else delete data.v04Stage;};
+ const mark=on=>{const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v04Stage='';else delete data.v04Stage;const now=api.world?.scene?.metadata;if(now)now.toldScene=on;}; // faces keep more of their light in a told scene (character-air.js)
 
  // ---- people ----
  // A place in the set's own frame: metres to its right and ahead, a turn from its heading, and metres up from its floor.

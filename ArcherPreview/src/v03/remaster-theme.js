@@ -514,7 +514,9 @@ function ensureRemasterState(scene){
       rainIntensity:0,
       fogIntensity:0,
       caveApproach:0,
+      cloudIntensity:0,
       sunTint:[1,1,1],
+      airTint:[1,1,1],
       shadowTint:[0.76,0.76,0.76],
       groundTint:[1,1,1],
       groundShadowTint:[0.6,0.6,0.6],
@@ -816,6 +818,7 @@ export function createV03Remaster({
     state.weatherMode=weather;
     state.rainIntensity=cave?0:clock.rain;
     state.fogIntensity=cave?0:clock.fog;
+    state.cloudIntensity=cave?0:clock.cloud;
 
     if(active){
       copyTriple(baseSun,preset.sunTint);
@@ -849,6 +852,8 @@ export function createV03Remaster({
       state.fireflyLight[3]=0;
     }
     syncTonePulse(state);
+    // What painted figures take of the hour (character-air.js): without the short dips of a blow, which are for the world behind them.
+    copyTriple(state.airTint??=[1,1,1],baseSun);
 
     // Apply sky / fog / mountain atmosphere for outdoor maps only.
     // Cave atmosphere & FoW remain completely owned by cave-fog / cave-atmosphere.

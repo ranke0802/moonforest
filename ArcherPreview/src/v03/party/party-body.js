@@ -80,7 +80,8 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
     node.position.copyFromFloats(place.x,place.y,place.z);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,yaw,node.rotationQuaternion);node.scaling.setAll(scale);
     if(mode==='clip'){
      clipTime+=dt*clipRate;const end=length(clip);
-     if(clipLoop)clipTime%=Math.max(end,1e-3);else clipTime=Math.min(clipTime,end);
+     // a clip may run backwards (rate below nothing: her steps when she backs away)
+     if(clipLoop){clipTime%=Math.max(end,1e-3);if(clipTime<0)clipTime+=end;}else clipTime=Math.max(0,Math.min(clipTime,end));
      one[0].clipId=clip;one[0].time=clipTime;record.sampler.sample(one,0,false);
     }else if(mode==='stroke'){clipTime+=dt*clipRate;clip(rig,clipTime);}
    }
