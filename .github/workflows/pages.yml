@@ -10,6 +10,8 @@ concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  # The site and the tests run side by side since 2026-12-24 (one after the other they took 17 minutes); nothing is
+  # published until every one of them has passed (deploy needs both).
   build:
     runs-on: ubuntu-latest
     steps:
@@ -39,18 +41,6 @@ jobs:
         run: node ArcherPreview/scripts/ci-build-releases.mjs
         env:
           MOONFOREST_RELEASE_CI: '1'
-      - name: Verify source and release contracts without repacking assets
-        run: node ArcherPreview/scripts/ci-test-manifest.mjs --tier=core --concurrency=2
-      - name: Install GLSL validator for WebGL 2 effects
-        run: |
-          if ! command -v glslangValidator >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends glslang-tools
-          fi
-      - name: Verify the playable chapter, gear, riding and village actors
-        env:
-          MOONFOREST_GLSL_VALIDATOR: glslangValidator
-        run: node ArcherPreview/scripts/ci-test-manifest.mjs --tier=playable --expose-gc --concurrency=2
       - uses: actions/configure-pages@v6
       - name: Verify and stage the site
         run: |
@@ -59,8 +49,48 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {tier: core, shard: 1/2}
+          - {tier: core, shard: 2/2}
+          - {tier: playable, shard: 1/4}
+          - {tier: playable, shard: 2/4}
+          - {tier: playable, shard: 3/4}
+          - {tier: playable, shard: 4/4}
+    name: test (${{ matrix.tier }} ${{ matrix.shard }})
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install locked test dependencies without asset preparation
+        run: npm ci --prefix ArcherPreview --ignore-scripts --no-audit --no-fund
+      # Restores the shipped content and leaves the built site the contract tests look at.
+      - name: Build MoonForest from source
+        run: node ArcherPreview/scripts/ci-build-releases.mjs
+        env:
+          MOONFOREST_RELEASE_CI: '1'
+      - name: Verify source and release contracts without repacking assets
+        if: matrix.tier == 'core'
+        run: node ArcherPreview/scripts/ci-test-manifest.mjs --tier=core --concurrency=2 --shard=${{ matrix.shard }}
+      - name: Install GLSL validator for WebGL 2 effects
+        if: matrix.tier == 'playable'
+        run: |
+          if ! command -v glslangValidator >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends glslang-tools
+          fi
+      - name: Verify the playable chapter, gear, riding and village actors
+        if: matrix.tier == 'playable'
+        env:
+          MOONFOREST_GLSL_VALIDATOR: glslangValidator
+        run: node ArcherPreview/scripts/ci-test-manifest.mjs --tier=playable --expose-gc --concurrency=2 --shard=${{ matrix.shard }}
   deploy:
-    needs: build
+    needs: [build, test]
     runs-on: ubuntu-latest
     permissions:
       contents: read
