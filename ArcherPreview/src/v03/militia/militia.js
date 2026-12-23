@@ -24,9 +24,9 @@ import {dressProp} from '../prop-models.js';
 // run, stride, step: metres a second to the rack and the line, in the line, a step aside. leash: metres from his place he goes for a
 // foe; rear: the one behind the line. room: his width. armour: what of a blow he feels. wait: seconds between two blows of his.
 // ease: how much of a blow is left once they have done their share. first: what they may do before the player has done anything.
-export const MILITIA=Object.freeze({run:4.7,stride:1.7,step:2.5,leash:4.6,rear:2.6,room:.34,elbow:.86,armour:.62,wait:Object.freeze([1.0,2.1]),ease:.05,first:140,take:.52,draw:.42,reel:.36,rest:16,share:.25,say:6.5,home:1.35});
+export const MILITIA=Object.freeze({run:4.7,stride:1.7,step:2.5,leash:7,rear:2.6,room:.34,elbow:.86,armour:.62,wait:Object.freeze([.8,1.7]),ease:.02,first:140,take:.52,draw:.42,reel:.36,rest:16,share:.25,say:6.5,home:1.35});
 // joint, how wide at most, and where along it (metres).
-const LINEN=Object.freeze([['Head',.2,[.105,.155]],['LeftForeArm',.1,[.09,.165],[.12,.19],[.15,.215]]]);
+const LINEN=Object.freeze([['Head',.2,[.15,.2]],['LeftForeArm',.1,[.09,.165],[.12,.19],[.15,.215]]]);
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 export function createMilitia({api,story,content=null,language=()=>'ko',sound=()=>{},storage=()=>null,chapterKey=()=>null,ally=()=>null,random=Math.random,makeArms=createArms,drill:getDrill=loadDrill,makeBody=createMilitiaBody,dress=dressProp,fighters=FIGHTERS,calls=CALLS}={}){
@@ -216,7 +216,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  function strike(f){
   const foe=f.foe;if(!foe||!free(foe))return;const p=foe.actor.position,dx=p.x-f.x,dz=p.z-f.z,d=Math.hypot(dx,dz)||1,spec=arms?.get(f.spec.weapon)?.spec;
   if(d>(spec?.reach??1)+(foe.radius??.4)+.75||(dx*Math.sin(f.yaw)+dz*Math.cos(f.yaw))/d<.4)return;
-  const full=(24+Math.max(0,api.attackPower?.()??0)*.7)*f.spec.power*(f.what.stroke?.power??1),spare=ours<MILITIA.first+call.share*yours;let damage=full*(spare?1:MILITIA.ease);
+  const full=(30+Math.max(0,api.attackPower?.()??0)*.8)*f.spec.power*(f.what.stroke?.power??1),spare=ours<MILITIA.first+call.share*yours;let damage=full*(spare?1:MILITIA.ease);
   // The last blow of a foe is somebody's who has a share left, and never where the story counts.
   const keep=call.spare||!spare||last(foe)?Math.max(1,Math.round((foe.brain.maxHp??1)*.04)):0;if(keep)damage=Math.min(damage,foe.brain.hp-keep);if(!(damage>=1))damage=0;
   const had=foe.brain.hp,result=damage?strikeFoe(foe,{damage,stun:.1,x:dx/d,z:dz/d,force:1.5,quiet:true}):'blocked',lost=had-Math.max(0,foe.brain.hp);

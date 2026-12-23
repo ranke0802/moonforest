@@ -31,6 +31,7 @@ const getJson=url=>fetch(url).then(response=>{if(!response.ok)throw new Error('m
 export function loadDrill({json=getJson}={}){return loaded??=Promise.all([json(RIG_URL),json(STROKES_URL)]).then(([rig,strokes])=>({rig:numbersRig(rig),strokes:readStrokes(strokes)})).catch(error=>{loaded=null;throw error;});}
 
 const limb=(side,part,first,second)=>part==='arm'?[[m(side+'Arm'),m(side+'ForeArm'),first],[m(side+'ForeArm'),m(side+'Hand'),second]]:[[m(side+'UpLeg'),m(side+'Leg'),first],[m(side+'Leg'),m(side+'Foot'),second]];
+const palm=(side,v)=>[m(side+'Hand'),m(side+'HandMiddle1'),v];
 const back=(a,b,c,d)=>[[m('Spine'),m('Spine1'),a],[m('Spine1'),m('Spine2'),b],[m('Spine2'),m('Neck'),c],[m('Neck'),m('Head'),d]];
 const foot=(side,v)=>[m(side+'Foot'),m(side+'ToeBase'),v];
 // [up, ahead, to the left]
@@ -48,9 +49,9 @@ export const BODY_POSES=Object.freeze({
  down:{rest:'all',chains:[...back([1,.22,.03],[1,.32,.05],[1,.34,.06],[1,.42,.02]),...limb('Left','leg',[-.99,.12,.14],[.09,-1,-.02]),foot('Left',[-.86,-.50,0]),...limb('Right','leg',[.13,1,-.24],[-1,-.04,-.02]),foot('Right',[-.25,1,-.10]),
   ...limb('Right','arm',[-.55,.75,-.35],[.35,.90,-.10]),...limb('Left','arm',[-.92,.10,.42],[-.30,.75,-.72])],reach:'staff',points:{right:[.05,.70,-.72]},thumbs:{right:[1,0,.1]}},
  // Hurt, on his feet: a little bent over the side he holds.
- hurt:{rest:null,chains:[...back([1,.07,.05],[1,.12,.09],[1,.13,.08],[1,.14,-.02]),...limb('Left','arm',[-.90,.06,.42],[-.22,.62,-.86])]},
+ hurt:{rest:null,chains:[...back([1,.06,.05],[1,.10,.09],[1,.09,.08],[1,.04,-.02]),...limb('Left','arm',[-.92,-.06,.44],[-.34,.42,-.92]),palm('Left',[-.12,-.05,-1])]},
  // The same on a bench or a cot's edge.
- hurtSit:{rest:'all',chains:[...back([1,.06,.04],[1,.14,.07],[1,.16,.06],[1,.16,-.02]),...limb('Left','leg',[-.12,1,.16],[-1,.08,.02]),...limb('Right','leg',[-.12,1,-.16],[-1,.02,-.02]),...limb('Left','arm',[-.90,.10,.40],[-.22,.62,-.86]),...limb('Right','arm',[-.86,.48,-.14],[-.45,1,.10])]},
+ hurtSit:{rest:'all',chains:[...back([1,.06,.04],[1,.14,.07],[1,.16,.06],[1,.16,-.02]),...limb('Left','leg',[-.12,1,.16],[-1,.08,.02]),...limb('Right','leg',[-.12,1,-.16],[-1,.02,-.02]),...limb('Left','arm',[-.92,-.02,.42],[-.34,.42,-.92]),palm('Left',[-.12,-.05,-1]),...limb('Right','arm',[-.86,.48,-.14],[-.45,1,.10])]},
 });
 const ease=u=>u*u*(3-2*u);
 export function createMilitiaBody({drill,root,asset,height=1.75}){

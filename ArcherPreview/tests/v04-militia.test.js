@@ -97,7 +97,7 @@ test('a raid: bell first, everybody armed and in the line, they do their share a
  assert.ok(g.said.length>=2&&g.said.every(([,t])=>typeof t==='string'));
 });
 test('without the player nothing is won: their share stops at its beginning, and the last foe is his',async()=>{
- const foes=horde(5);for(const f of foes)f.brain.hp=f.brain.maxHp=500;const g=raid({foes,playerDps:0});await g.run(60);assert.ok(g.militia.inspect().ours<MILITIA.first*3.2,'ours '+g.militia.inspect().ours);assert.ok(foes.filter(f=>f.brain.hp>0).length>=4);
+ const foes=horde(5);for(const f of foes)f.brain.hp=f.brain.maxHp=500;const g=raid({foes,playerDps:0});await g.run(60);assert.ok(g.militia.inspect().ours<MILITIA.first*3.6,'ours '+g.militia.inspect().ours);assert.ok(foes.filter(f=>f.brain.hp>0).length>=4);
  const one=horde(1);one[0].brain.hp=one[0].brain.maxHp=60;const h=raid({foes:one,playerDps:0});await h.run(40);assert.ok(one[0].brain.hp>0);
 });
 test('whoever goes down kneels, is left alone, is hurt afterwards and does not come to the next one; her light gets him up',async()=>{

@@ -56,7 +56,7 @@ for(const id of Object.keys(FIGHTERS))test(id+': both fists hold the shaft in th
 test('linen round a head and a forearm lies on what is there, and goes with its paint',async()=>{
  const {engine,scene,asset,root}=await stage('chief');try{
   const body=createMilitiaBody({drill:drill(),root,asset,height:1.75}),before=[scene.meshes.length,scene.materials.length,scene.geometries.length];
-  for(const [joint,from,to,most] of [['Head',.105,.155,.2],['LeftForeArm',.15,.215,.12]]){const row=body.rig.joint(joint),band=wrapJoint(scene,asset,row.node,{from,to,unit:row.scale||1});assert.ok(band,joint);const p=band.mesh.getVerticesData('position');let r=0,least=9;for(let i=0;i<p.length;i+=3){const d=Math.hypot(p[i],p[i+2]);r=Math.max(r,d);least=Math.min(least,d);}if(process.env.SHOW)console.log(joint,r,least);assert.ok(r<most&&least>.02,joint+' '+least+'..'+r);band.dispose();}
+  for(const [joint,from,to,most] of [['Head',.15,.2,.2],['LeftForeArm',.15,.215,.12]]){const row=body.rig.joint(joint),band=wrapJoint(scene,asset,row.node,{from,to,unit:row.scale||1});assert.ok(band,joint);const p=band.mesh.getVerticesData('position');let r=0,least=9;for(let i=0;i<p.length;i+=3){const d=Math.hypot(p[i],p[i+2]);r=Math.max(r,d);least=Math.min(least,d);}if(process.env.SHOW)console.log(joint,r,least);assert.ok(r<most&&least>.02,joint+' '+least+'..'+r);band.dispose();}
   assert.deepEqual([scene.meshes.length,scene.materials.length,scene.geometries.length],before);
  }finally{scene.dispose();engine.dispose();}
 });

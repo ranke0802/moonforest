@@ -141,7 +141,7 @@ export function wrapJoint(scene,asset,node,{from,to,name='v04-bandage',turns=22,
   for(let i=0;i<p.length/3;i++){
    let share=0;for(let k=0;k<4;k++)if(j[i*4+k]===index)share+=w[i*4+k];if(share<.5)continue;
    Vector3.TransformCoordinatesFromFloatsToRef(p[i*3],p[i*3+1],p[i*3+2],inverse,P);P.scaleInPlace(unit);const row=Math.round((P.y-from)/span);if(row<0||row>2||Math.abs(P.y-from-row*span)>span*.75)continue;
-   const r=Math.hypot(P.x,P.z),a=Math.round((Math.atan2(P.x,P.z)/(Math.PI*2)+1)*turns)%turns;if(r<.25){rows[row][a]=Math.max(rows[row][a],r);found++;}
+   const r=Math.hypot(P.x,P.z);if(r>=.25)continue;const a=Math.round((Math.atan2(P.x,P.z)/(Math.PI*2)+1)*turns)%turns;rows[row][a]=Math.max(rows[row][a],r);found++;
   }
  }
  if(found<12)return null;
