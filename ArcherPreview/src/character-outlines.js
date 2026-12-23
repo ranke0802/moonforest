@@ -4,6 +4,7 @@ import { Color3, Constants, Matrix, Mesh, Quaternion, ShaderMaterial, VertexBuff
 import { BindBonesParameters } from '@babylonjs/core/Materials/materialHelper.functions.js';
 import { CAVE_FOG_GLSL } from './cave-fog-cover.js';
 import { bindCaveFogMaterial,readyShaderEffect } from './cave-fog-binding.js';
+import {AURA,auraInk,auraPhase,auraStrength} from './character-aura.js';
 import {characterStyleFor,exteriorInkPixels,registerCharacterInk} from './character-style.js';
 import {configureCharacterExteriorStencil} from './character-ink-stencil.js';
 import {orderCharacterInkAfterSurfaces,trimEmptyBoneSlots,trimEmptyBoneSlotsAsync} from './character-render-cost.js';
@@ -75,7 +76,7 @@ void main(void) {
   if (caveFogHidesInk(caveInkPosition)) discard;
   gl_FragColor = vec4(mix(outlineColor, vec3(1.0), hitFlash), outlineOpacity);
 }`;
-const materials = new WeakMap();
+const materials = new WeakMap(),auraLine=new Color3();
 // Stencil bits 1, 2 and 4 belong to Mourning, fading enemies and scenery.
 const PET_STENCIL_BIT = 8;
 // 'chapter-foe' (0.3 chapter goblins, ghoul, zombie): a 4 mm world hull vanished below a
@@ -144,12 +145,14 @@ export function outlineMaterial(scene,exterior=false) {
     const cssPixels=weapon
       ? Math.max(0, (mesh.metadata.outlinePixels ?? 0.04) + style.outlineWidth)
       : (group==='player'||(boss&&pixelOutline)?style.outlineWidth:mesh.metadata.outlinePixels??0);
-    effect?.setFloat('outlinePixels',exteriorInkPixels(mesh,cssPixels));
+    effect?.setFloat('outlinePixels',exteriorInkPixels(mesh,cssPixels)*(1+AURA.line*auraStrength(mesh)));
     const engine=scene.getEngine(),canvas=engine.getRenderingCanvas();
     effect?.setFloat2('outlineViewport',canvas?.clientWidth||engine.getRenderWidth(),canvas?.clientHeight||engine.getRenderHeight());
     effect?.setFloat('outlineOpacity', mesh.visibility);
     // The shared hull binds the current mesh's ink, including NPC and ground-loot colours.
-    effect?.setColor3?.('outlineColor', mesh.metadata.outlineTint ?? inkColor);
+    // A blessed one's ink turns to gold (character-aura.js): the same line, no other draw.
+    const aura=auraStrength(mesh),ink=mesh.metadata.outlineTint ?? inkColor;
+    effect?.setColor3?.('outlineColor', aura>0?auraInk(auraLine,ink,aura,auraPhase(mesh)):ink);
     const source = mesh.parent;
     // This witch's pale body supplies the damage flash. Whitening its outline
     // at the same time erases the contrast exactly when the attack connects.

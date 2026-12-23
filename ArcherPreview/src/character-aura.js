@@ -2,9 +2,12 @@
 // It runs along the outline and climbs slowly like warm air; the middle of the body, and so the face, keeps its own colours.
 // mesh.metadata.aura = {strength 0..1, phase}: one object per body, written by its owner (v03/party/party.js shine), read for
 // every draw. Nothing on anybody else: the term is skipped at strength 0. No extra draw, texture, pass or shader variant.
-export const AURA=Object.freeze({rim:.62,veil:.045,power:2.1,gold:Object.freeze([1.0,.80,.40])});
+// line: how much wider the outline gets; ink: how far its ink turns to gold.
+export const AURA=Object.freeze({rim:.70,veil:.05,power:1.8,line:.7,ink:.92,gold:Object.freeze([1.0,.80,.40])});
 export const auraStrength=mesh=>{const v=mesh?.metadata?.aura?.strength;return v>0?Math.min(1,v):0;};
 export const auraPhase=mesh=>mesh?.metadata?.aura?.phase??0;
+/** The outline of a blessed figure (character-outlines.js): its ink turned to gold, breathing slowly. */
+export function auraInk(out,ink,strength,phase){const k=strength*AURA.ink*(.86+.14*Math.sin(phase)),g=AURA.gold;out.r=ink.r+(g[0]-ink.r)*k;out.g=ink.g+(g[1]-ink.g)*k;out.b=ink.b+(g[2]-ink.b)*k;return out;}
 const f=v=>v.toFixed(3);
 export const AURA_CODE=`
     if (characterAura.x > 0.0) {

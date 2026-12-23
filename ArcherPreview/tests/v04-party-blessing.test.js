@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
 import {CAST,createParty} from '../src/v03/party/party.js';
 import {createPartyHud} from '../src/v03/party/party-hud.js';
-import {AURA,auraPhase,auraStrength} from '../src/character-aura.js';
+import {AURA,auraInk,auraPhase,auraStrength} from '../src/character-aura.js';
 import {V2_STAMINA_REGEN} from '../src/warrior-v2.js';
 
 function field(){
@@ -48,5 +48,9 @@ test('the pictures: a line of breath under each health bar and one small sign wh
 });
 test('the light costs nobody anything who is not blessed, and is laid on after every paint',()=>{
  assert.equal(auraStrength({metadata:{}}),0);assert.equal(auraStrength(null),0);assert.equal(auraStrength({metadata:{aura:{strength:3}}}),1);assert.equal(auraPhase({metadata:{aura:{strength:1,phase:2}}}),2);assert.ok(AURA.rim<.8&&AURA.veil<.1,'quiet');
+ const ink={r:.035,g:.025,b:.035},line=auraInk({},ink,1,Math.PI/2);assert.ok(line.r>.85&&line.g>.65&&line.b<.45,'the outline is gold');assert.deepEqual(auraInk({},ink,0,1),ink);
  const style=readFileSync(new URL('../src/character-style.js',import.meta.url),'utf8');assert.match(style,/CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:AURA_CODE/);assert.match(style,/updateFloat2\('characterAura'/);
+});
+test('the healing button is as clear as the other buttons, blessed or not',()=>{
+ const css=readFileSync(new URL('../src/v03/party/party-hud.js',import.meta.url),'utf8');assert.match(css,/\.v03-party-heal::before\{[^}]*opacity:var\(--mf-touch-art,\.58\)/);assert.doesNotMatch(css,/v03-party-heal[^{]*is-blessed[^{]*\{opacity:1/);
 });

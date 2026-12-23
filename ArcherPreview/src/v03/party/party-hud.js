@@ -9,9 +9,9 @@ const CSS=`
 .v03-party{position:fixed;z-index:25;right:max(16px,env(safe-area-inset-right));top:calc(50% - 80px);display:grid;gap:22px;pointer-events:none}
 .v03-party[hidden],.v03-party-heal[hidden]{display:none!important}
 html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loading] .v03-party,html[data-loading] .v03-party-heal{visibility:hidden}
-.v03-party button{all:unset;box-sizing:border-box;pointer-events:auto;cursor:pointer;position:relative;width:58px;height:58px;border-radius:50%;background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);opacity:.78;transition:transform .16s ease,opacity .16s ease;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.v03-party button{all:unset;box-sizing:border-box;pointer-events:auto;cursor:pointer;position:relative;width:58px;height:58px;border-radius:50%;background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);opacity:.64;transition:transform .16s ease,opacity .16s ease;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .v03-party button:focus-visible{outline:2px solid #fff2ce;outline-offset:2px}
-.v03-party button.is-active{opacity:1;transform:translateX(-10px) scale(1.12);border-color:#ffe7a6;cursor:default}
+.v03-party button.is-active{opacity:.88;transform:translateX(-10px) scale(1.12);border-color:#ffe7a6;cursor:default}
 .v03-party button:active:not(.is-active){transform:scale(var(--mf-press-scale,.94))}
 .v03-party button.is-down{filter:grayscale(1) brightness(.6)}
 .v03-party .face{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 35%,#7d7058,#3b3427)}
@@ -24,21 +24,19 @@ html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loa
 .v03-party .wind i{display:block;height:100%;width:100%;background:#e9c65a;transform-origin:left;transition:transform .12s linear}
 .v03-party .wind i.is-low{background:#b98a3a}
 /* A blessing on them: one small sign at the right of the picture, its time running out round it. */
-.v03-party .buff{position:absolute;right:-9px;top:-5px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#3a2a10;background:radial-gradient(circle at 50% 40%,#ffeeb4,#e3b14e);box-shadow:0 0 0 1px #2a1f10,0 0 8px #ffd77a88;pointer-events:none}
+.v03-party .buff{position:absolute;right:-10px;top:-6px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;color:#3a2a10;background:radial-gradient(circle at 50% 40%,#ffeeb4,#e3b14e);box-shadow:0 0 0 1px #2a1f10,0 0 8px #ffd77a88;pointer-events:none}
 .v03-party .buff[hidden]{display:none}
 .v03-party .buff svg{width:62%;height:62%;fill:currentColor}
-.v03-party .buff::after{content:"";position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(#ffe28a calc(var(--bless,0)*1turn),#0008 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(closest-side,#0000 calc(100% - 3px),#000 calc(100% - 2px))}
+.v03-party .buff::after{content:"";position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(#ffe28a calc(var(--bless,0)*1turn),#0008 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 2.5px),#000 calc(100% - 1.5px));mask:radial-gradient(closest-side,#0000 calc(100% - 2.5px),#000 calc(100% - 1.5px))}
 .v03-party.is-fading .buff{animation:v03-party-fade 1s ease-in-out infinite}
 @keyframes v03-party-fade{50%{opacity:.35}}
 .v03-party kbd{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);min-width:20px;height:20px;padding:0 5px;display:grid;place-items:center;font:calc(13px * var(--hud-text,1))/1 var(--v03-font,inherit);color:var(--mf-disc-ink,#ebd1aa);background:#241e14cc;border:1px solid #dfb48166;border-radius:4px}
 .v03-party button.is-active kbd{display:none}
 #app[data-hud-input=touch] .v03-party kbd{display:none}
 .v03-party-heal .bless{position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#ffe28a calc(var(--bless,0)*1turn),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));pointer-events:none}
-.v03-party-heal.is-blessed{box-shadow:0 0 14px #ffd77acc}
+.v03-party-heal.is-blessed{box-shadow:0 0 12px #ffd77a55}
 .v03-party-heal.is-held{transform:scale(.92)}
 #app[data-hud-input=touch] .v03-party-heal kbd{display:none}
-#app[data-hud-input=touch] .v03-party-heal{opacity:.74}
-#app[data-hud-input=touch] .v03-party-heal:is(.is-held,.is-blessed,:active){opacity:1}
 /* One who is gone: the picture without light. One who can be called: it glows. */
 .v03-party button.is-gone{cursor:default;opacity:.62}
 .v03-party button.is-gone .face img{filter:grayscale(1) brightness(.5)}
@@ -48,8 +46,11 @@ html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loa
 @keyframes v03-party-call{50%{box-shadow:0 0 22px 6px #c9a0ffcc;transform:scale(1.14)}}
 .v03-party button.is-new{animation:v03-party-new .9s ease-out 2}
 @keyframes v03-party-new{50%{box-shadow:0 0 0 7px #ffe7a655}}
-.v03-party-heal{all:unset;box-sizing:border-box;position:fixed;right:144px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:40px;height:40px;border-radius:50%;z-index:27;display:grid;place-items:center;cursor:pointer;color:var(--mf-disc-ink,#ebd1aa);background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.v03-party-heal svg{width:58%;height:58%;fill:currentColor;pointer-events:none}
+.v03-party-heal{all:unset;box-sizing:border-box;position:fixed;right:144px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:40px;height:40px;border-radius:50%;z-index:27;display:grid;place-items:center;cursor:pointer;color:var(--mf-disc-ink,#ebd1aa);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+/* As clear as every other button (user 2026-12-23), blessed or not: only the ring of the time left keeps its full light. */
+.v03-party-heal::before{content:"";position:absolute;inset:0;box-sizing:border-box;border-radius:50%;background:var(--mf-disc-face,#524937);border:2px solid var(--mf-disc-rim,#dfb481);opacity:var(--mf-touch-art,.58);transition:opacity .12s ease;pointer-events:none}
+.v03-party-heal:is(.is-held,:active)::before{opacity:var(--mf-touch-art-press,.84)}
+.v03-party-heal svg{position:relative;width:58%;height:58%;fill:currentColor;opacity:.86;pointer-events:none}
 .v03-party-heal .cool{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#0009 calc(var(--left,0)*1turn),#0000 0);pointer-events:none}
 .v03-party-heal kbd{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);min-width:20px;height:20px;display:grid;place-items:center;padding:0 4px;font:calc(13px * var(--hud-text,1))/1 var(--v03-font,inherit);background:#241e14cc;border:1px solid #dfb48166;border-radius:4px}
 #app[data-hud-input=touch] .v03-party-heal{right:auto;bottom:auto;left:calc(80% - env(safe-area-inset-right)*.5);top:calc(64% - env(safe-area-inset-bottom)*.4);width:var(--hud-v1-small,60px);height:var(--hud-v1-small,60px);transform:translate(-50%,-50%)}
