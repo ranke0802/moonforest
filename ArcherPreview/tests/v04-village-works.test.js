@@ -57,7 +57,7 @@ test('the doors: open in peace, shut behind him in a raid, open again to whoever
  for(let i=0;i<80;i++)c.step(.05,{fighting:true,x:0,z:64});assert.equal(c.amount,0);for(let i=0;i<40;i++)c.step(.05,{fighting:false,x:0,z:64});assert.equal(c.amount,1,'open after the raid');
  // Foes at the gate before he has gone out: they shut in time; those on their way out are waited for.
  const f=createGateWatch();for(let i=0;i<40;i++)f.step(.05,{fighting:true,x:0,z:30,pressed:true});assert.equal(f.amount,0);
- const h=createGateWatch();for(let i=0;i<100;i++)h.step(.05,{fighting:true,x:0,z:62,waiting:true});assert.equal(h.amount,1);
+ const h=createGateWatch();for(let i=0;i<100;i++)h.step(.05,{fighting:true,x:0,z:62,waiting:true,pressed:true});assert.equal(h.amount,1);for(let i=0;i<60;i++)h.step(.05,{fighting:true,x:0,z:62});assert.equal(h.amount,0);
  assert.ok(GATE_OPEN<=Math.PI/2&&Math.cos(GATE_OPEN)*VILLAGE_GATE.hinge<.45);
 });
 

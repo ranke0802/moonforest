@@ -1,0 +1,92 @@
+// The village defends itself (0.4, user 2026-12-24: "전투가 발생했는데 요아힘과 주인공만싸움 … 다른 마을 보초병이 벨을 울리고 …
+// 제프리, 촌장이나 여관 주인 할리안 같은 인물들이 전투에 참여"). Who takes up what when the bell rings, where they stand, what
+// they call out, and what they say while a wound heals. Numbers and words only; militia/militia.js plays it.
+//
+// Chapter 1 is told after chapter 2: Halian is gone by then. The foster father cannot walk and never fights.
+
+import {VILLAGE_GATE,restPlaces as cots} from '../village-works.js';
+
+// weapon: militia/militia-arms.js WEAPONS. hp: beside a blow of 68 (a goblin's, before the raid's own scale). power: of the
+// share they do together. post: where he holds the line, [to the right of the gate, ahead of it] in metres from GATE.
+// always: carries it in daily life too. rear: stays behind the line and meets only what comes through.
+export const FIGHTERS=Object.freeze({
+ 'guard-1':Object.freeze({weapon:'spear',hp:560,power:1.1,post:[2.7,2.0],cuts:['thrust','thrust','zwerchhau'],guard:.55}),
+ 'guard-2':Object.freeze({weapon:'soldier-sword',hp:560,power:1.1,post:[-2.9,1.9],cuts:['oberhau-right','oberhau-left','unterhau','thrust'],guard:.55}),
+ youth:Object.freeze({weapon:'longsword',hp:420,power:1,post:[-1.7,3.3],cuts:['oberhau-right','oberhau-left','thrust'],guard:.45,always:true}),
+ chief:Object.freeze({weapon:'chief-spear',hp:400,power:.8,post:[2.3,.1],cuts:['thrust'],guard:.45}),
+ innkeeper:Object.freeze({weapon:'fork',hp:380,power:.75,post:[-2.3,.0],cuts:['thrust','unterhau'],guard:.4}),
+ smith:Object.freeze({weapon:'hammer',hp:640,power:1.25,post:[1.7,3.5],cuts:['scheitelhau','oberhau-right'],guard:.4}),
+ halian:Object.freeze({weapon:'halian-sword',hp:460,power:.7,post:[.2,-3.6],cuts:['oberhau-right','thrust'],guard:.5,rear:true}),
+});
+// Before the doors of the north gate (village-works.js); out: along +z.
+export const GATE=Object.freeze({x:VILLAGE_GATE.x,z:VILLAGE_GATE.z+2.5});
+// Where the weapons of the others stand in daily life: a rack against the wall behind the west tower (yaw: the way it faces).
+export const RACK=Object.freeze({x:-5.6,z:51.6,yaw:Math.PI/2,slots:Object.freeze(['spear','soldier-sword','chief-spear','fork','hammer','halian-sword'])});
+// The rope of the watch bell (scenery-items.js watch-bell), let down from the bell tower to where a hand reaches it.
+export const BELL=Object.freeze({node:'v03-scenery-watch-bell',x:9.3,z:48.35,top:[8.75,7.0,49.39],stand:Object.freeze({x:9.45,z:47.8}),strokes:4,every:1.25});
+// Who comes to which fight. share: what the villagers do together beside what everyone the player brings does (measured while
+// the fight goes on). ring: who runs to the bell. spare: they wear a foe down and leave the last blow: the two of the story count
+// theirs themselves ("넷. 성녀님은요?" "셋이요").
+//  E22: he holds the gate alone when she comes, and the watch comes running from the west fence. E24: the guards are in bed, Jeffrey
+//  sees the lights. E28 is not in the village, and from E30 on nobody comes: that is the story.
+export const CALLS=Object.freeze({
+ W01:Object.freeze({who:['guard-1','guard-2','youth','chief','innkeeper','smith'],ring:'guard-1',share:.40}),
+ 'E22/gate':Object.freeze({who:['guard-1','guard-2'],ring:'guard-1',share:.22}),
+ 'E24/hold':Object.freeze({who:['youth','guard-1','guard-2'],ring:'youth',share:.26,spare:true}),
+ 'E26/raid':Object.freeze({who:['guard-1','guard-2','youth','chief','innkeeper','smith','halian'],ring:'guard-1',share:.30}),
+});
+// Days (in the game's own count) a bad wound keeps somebody out of the fights; her light after a fight takes one of them away.
+export const HEALING=Object.freeze({days:2,light:1,reach:3.6,fightReach:7,fightShare:.34});
+// Where the wounded live until they are well: fighter id -> {x, z, yaw, pose:'stand'|'sit'} on the village map: on the foot of a cot,
+// in the open ward and in the clinic. Not named: at his own place.
+const onCot=i=>{const cot=cots[i];return Object.freeze({x:cot.x+Math.sin(cot.yaw)*.78,z:cot.z+Math.cos(cot.yaw)*.78,yaw:cot.yaw,pose:'sit'});};
+export const restPlaces={'guard-1':onCot(2),'guard-2':onCot(3),youth:onCot(4),innkeeper:onCot(5),chief:onCot(0),smith:onCot(1)};
+
+// ---- the two guards as people of the village (story.js cast) ----
+const guard=(id,x,z,yaw,more)=>Object.freeze({id,name:'보초병',visual:'guard',map:'village',x,z,yaw,...more});
+export const GUARDS_1=Object.freeze([
+ guard('guard-1',4.1,50.6,.05,{roam:1.3,idle:'guard-idle-1'}),
+ guard('guard-2',-6.6,46.4,.5,{roam:2.4,idle:'guard-idle-2'}),
+]);
+// Chapter 2: at night he keeps the palisade alone, so they are in bed; the first evening they are out at the west fence.
+const EVENING=['E22/gate','E22/wound','E22/tend','E22/meet','E22/cover'],NIGHT=['E22/bell','E24/night','E24/swap','E24/after','E24/count','E27/soup','E27/moon','E27/ring','E27/wish','E29/promise','E30/water','E30/bell'];
+export const guards2=away=>{
+ const absent=[...new Set([...away,...EVENING,...NIGHT,'E24/hold'])];
+ return [
+  guard('guard-1',4.1,50.6,.05,{roam:1.3,idle:'c2-idle-guard-1',absent}),guard('guard-2',-6.6,46.4,.5,{roam:2.4,idle:'c2-idle-guard-2',absent}),
+  guard('guard-1',-13.4,43.2,.9,{roam:false,idle:'c2-idle-guard-1',during:EVENING}),guard('guard-2',-15,42.2,.9,{roam:false,idle:'c2-idle-guard-2',during:EVENING}),
+  guard('guard-1',-3.6,17.4,.2,{roam:false,idle:'c2-idle-guard-1',during:['E24/hold']}),guard('guard-2',-4.8,16.4,.2,{roam:false,idle:'c2-idle-guard-2',during:['E24/hold']}),
+ ];
+};
+
+// ---- words: [Korean, English, Japanese, Chinese, Vietnamese] ----
+const LANG={ko:0,en:1,ja:2,zh:3,vi:4};
+export const wordsOf=(rows,lang)=>rows.map(row=>row[LANG[lang]??1]);
+export const IDLE_LINES=Object.freeze({
+ 'guard-idle-1':[['성문은 저희가 봅니다. 낮에는요. …밤에도 보고요.','We watch the gate. By day. …By night, too.','門は俺たちが見ています。昼は。…夜もです。','门由我们看着。白天看。……晚上也看。','Cổng để chúng tôi canh. Ban ngày. …Ban đêm cũng vậy.']],
+ 'guard-idle-2':[['종소리가 나면 창부터 잡으세요. 저희는 그렇게 배웠습니다.','When the bell rings, reach for a spear first. That is how we were taught.','鐘が鳴ったら、まず槍を取れ。俺たちはそう教わりました。','钟一响，先抓长枪。我们就是这么学的。','Nghe chuông là chộp lấy giáo trước đã. Chúng tôi được dạy vậy.']],
+ 'c2-idle-guard-1':[['성녀님, 이쪽은 바람이 찹니다. 안쪽 길로 다니세요.','It’s windy on this side, my lady. Take the inner path.','聖女様、こちらは風が冷たいです。内側の道をどうぞ。','圣女大人，这边风凉。请走里面的路。','Thánh nữ, phía này gió lạnh. Người đi đường trong nhé.']],
+ 'c2-idle-guard-2':[['종이 울리면 저희가 먼저 뜁니다. 그러라고 있는 사람들이니까요.','When the bell rings, we run first. That’s what we’re here for.','鐘が鳴れば、俺たちが真っ先に走ります。そのためにいるんですから。','钟一响，我们先跑过去。我们就是干这个的。','Chuông vang là chúng tôi chạy trước. Chúng tôi ở đây vì việc đó mà.']],
+});
+// Called out in the fight; one voice at a time.
+export const SHOUTS=Object.freeze({
+ bell:[['고블린이다!! 종을 울려라!!','Goblins!! Ring the bell!!','ゴブリンだ！！鐘を鳴らせ！！','哥布林来了！！敲钟！！','Goblin!! Đánh chuông mau!!'],['목책으로!! 다들 목책으로!!','To the palisade!! Everyone!!','柵へ！！みんな柵へ！！','去木栅！！都去木栅！！','Ra hàng rào!! Mọi người ra hàng rào!!']],
+ chief:[['한 걸음도 물러서지 말게!!','Not one step back!!','一歩も下がるな！！','一步也别退！！','Không lùi một bước!!']],
+ innkeeper:[['우리 집 문 앞까지는 못 와!!','You’re not getting to my door!!','うちの店先までは来させないよ！！','别想到我家门口！！','Đừng hòng tới cửa quán ta!!']],
+ smith:[['이놈들, 달군 쇠 맛을 봐라!!','Have a taste of iron!!','鉄の味を教えてやる！！','尝尝铁的滋味！！','Nếm mùi sắt đi!!']],
+ youth:[['저도 싸울 수 있어요!','I can fight, too!','俺だって戦えます！','我也能打！','Em cũng đánh được!']],
+ halian:[['…뒤는 내가 본다.','…I’ll watch the rear.','…後ろは俺が見る。','……后面我来看。','…Phía sau để ta.']],
+ 'guard-1':[['옆을 비우지 마!!','Close the gap!!','脇を空けるな！！','别空出侧面！！','Đừng để hở sườn!!']],
+ 'guard-2':[['여기는 막았습니다!','This side holds!','こっちは抑えました！','这边守住了！','Bên này giữ được rồi!']],
+ down:[['윽… 난 됐어, 앞을 봐!','Ugh… I’m fine. Eyes front!','くっ…俺はいい、前を見ろ！','呃……别管我，看前面！','Ự… Kệ tôi, nhìn phía trước!'],['다리가… 말을 안 듣네.','My leg… it won’t listen.','足が…言うことを聞かない。','腿……不听使唤了。','Chân… không nghe lời nữa.']],
+ healed:[['고맙습니다. 한결 낫네요.','Thank you. That’s much better.','ありがとうございます。だいぶ楽になりました。','谢谢。好多了。','Cảm ơn. Đỡ nhiều rồi.']],
+});
+// What a wounded one says when spoken to and nothing of the story waits. any: whoever has none of their own.
+export const WOUNDED=Object.freeze({
+ any:[['괜찮습니다. 이삼일이면 낫는답니다.','I’m all right. Two or three days, they say.','大丈夫です。二、三日で治るそうです。','没事。说是两三天就好。','Không sao. Nghe bảo hai ba ngày là lành.'],['웃으면 옆구리가 당겨요. 웃기지만 마세요.','It pulls when I laugh. So don’t make me laugh.','笑うと脇腹が引きつるんです。笑わせないでください。','一笑肋下就疼。别逗我笑就行。','Cười là đau sườn. Đừng chọc tôi cười nhé.']],
+ youth:[['스치기만 했어요. …진짜예요. 누우면 좀 아프고요.','Just a scratch. …Really. It only hurts when I lie down.','かすっただけです。…本当ですよ。寝ると少し痛いですけど。','只是擦伤。……真的。躺下才有点疼。','Chỉ sượt qua thôi. …Thật mà. Nằm xuống mới hơi đau.'],['내일은 저도 다시 설 수 있어요. 아마도요.','I’ll be back on my feet tomorrow. Probably.','明日にはまた立てます。たぶん。','明天我又能站岗了。大概吧。','Mai em lại đứng gác được. Chắc thế.']],
+ chief:[['늙은 몸이라 좀 더디 낫는군. 사람들에게는 말하지 말게.','Old bodies mend slowly. Don’t tell the others.','老いた体は治りが遅い。皆には言わんでくれ。','老骨头好得慢。别告诉大伙。','Thân già lành chậm. Đừng nói với mọi người.'],['다들 무사하니 이 정도는 싸게 먹힌 걸세.','Everyone is safe. This was a small price.','皆が無事なら、これくらい安いものだ。','大家都平安，这点伤算便宜了。','Mọi người bình an, thế này là rẻ rồi.']],
+ innkeeper:[['국자는 왼손으로도 들 수 있어요. 가게는 열어야죠.','I can hold a ladle in my left hand. The inn stays open.','おたまは左手でも持てます。店は開けないと。','汤勺左手也拿得动。店总得开。','Tay trái vẫn cầm được muôi. Quán vẫn phải mở.'],['다음엔 문을 더 두껍게 할래요.','Next time I’ll have a thicker door.','次は戸をもっと厚くします。','下回我把门做厚点。','Lần sau ta làm cửa dày hơn.']],
+ smith:[['망치질은 못 해도 불은 볼 수 있지.','I can’t swing a hammer, but I can mind the fire.','槌は振れんが、火の番ならできる。','锤子抡不动，看火还行。','Không quai búa được thì vẫn trông lửa được.'],['쇠는 두드리면 단단해지는데, 사람은 아프기만 하군.','Hammer iron and it hardens. Hammer a man and he only aches.','鉄は叩けば強くなる。人は痛いだけだな。','铁越打越硬，人只是疼。','Sắt càng nện càng cứng, người thì chỉ thấy đau.']],
+ halian:[['…별것 아니야. 보지 마.','…It’s nothing. Don’t look.','…大したことじゃない。見るな。','……没什么。别看。','…Không có gì. Đừng nhìn.']],
+});

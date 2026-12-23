@@ -20,6 +20,7 @@ export const ACTOR_VISUALS=Object.freeze({
  innkeeper:{label:'여관 주인',color:'#c98a3a',height:1.72},
  elder:{label:'노년 여성',color:'#9bb37a',height:1.5},
  herbalist:{label:'약초사',color:'#5fa07a',height:1.62},
+ guard:{label:'보초병',color:'#6d7f94',height:1.78},
  youth:{label:'제프리',color:'#7fa3c4',height:1.75},
  chief:{label:'촌장',color:'#8d8d93',height:1.68},
  'chief-son':{label:'할리안',color:'#8a3b3b',height:1.8},

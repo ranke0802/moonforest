@@ -6,7 +6,7 @@
 import {GATE_DOOR_ID,GATE_LEAVES,VILLAGE_GATE as GATE} from './village-works.js';
 
 export const GATE_OPEN=1.4; // radians: the leaves lie along the passage, 3.7 m of it stay free
-const SWING=1.15,LINGER=1.1,LATEST=16,PRESSED=9;
+const SWING=1.15,LINGER=1.1,LATEST=16,PRESSED=4,PATIENCE=40;
 const smooth=t=>t*t*(3-2*t);
 
 // Pure: what the doors do. person: the player; bodies(fn): calls fn(x,z) for everybody whom a closing leaf must not strike.
@@ -25,8 +25,9 @@ export function createGateWatch(){
     const outside=dz>1.9,within=Math.abs(dx)<GATE.half+.6&&Math.abs(dz)<2.2,near=Math.hypot(dx,dz)<4;
     // He comes at the doors: towards them, and at the opening rather than along the wall (4 m a second is a run: a jump by a scene is not one).
     if(within||near&&Math.abs(dx+vx*.4)<GATE.half+.9&&vz*Math.sign(-dz)>.5&&Math.abs(vz)<30)linger=LINGER;
-    if(!shutOnce&&(outside&&!waiting||pressed||since>LATEST))shutOnce=true;
-    open=!shutOnce||linger>0||crowded?1:0;
+    // waiting: somebody of the village is still on his way out to the line.
+    const held=waiting&&since<PATIENCE;if(!shutOnce&&!held&&(outside||pressed||since>LATEST))shutOnce=true;
+    open=!shutOnce||held||linger>0||crowded?1:0;
    }
    target=open;
    const step=dt/SWING;amount=target>amount?Math.min(target,amount+step):Math.max(target,amount-step);
@@ -61,7 +62,7 @@ export function createVillageGate(world,{getPlayer,battle,raid=()=>null,onSwing=
  }
  return {
   get open(){return watch.target===1;},get amount(){return watch.amount;},get raid(){return watch.raid;},
-  // The watch of the village may hold the doors for those still on their way out (a function, or null).
+  // The watch of the village holds the doors for those still on their way out (militia/militia.js; a function, or null).
   waiting:null,
   inspect:()=>({amount:watch.amount,target:watch.target,raid:watch.raid,passable:door?.passable??null,ready}),
   update(dt){
