@@ -10,7 +10,8 @@
 // waves {stages,targets,at,from} (defense-waves.js): the giver starts each
 // stage in a talk; count holds the stages cleared, and once all are cleared
 // the step waits on a last talk with a target, like a talk step.
-const STORE_KEY='v03-errands-v1';
+// depths {stages,targets} (cave-depths.js, 0.4): the same count of levels, each begun in the cave.
+const STORE_KEY='v03-errands-v1',staged=step=>step?.type==='waves'||step?.type==='depths';
 export function createErrandLog({errands=[],storage=null,key=STORE_KEY,settle=null}){
  const byId=new Map(errands.map(errand=>[errand.id,errand]));
  // active: id -> {step,count}; finished: ids in completion order.
@@ -39,7 +40,7 @@ export function createErrandLog({errands=[],storage=null,key=STORE_KEY,settle=nu
   if(row.step<byId.get(id).steps.length){save();return false;}
   delete state.active[id];state.finished.push(id);save();return true;
  }
- const pendingTalk=(step,npc,id)=>(step?.type==='talk'||step?.type==='deliver'||step?.type==='waves'&&state.active[id]?.count>=step.stages.length)&&step.targets?.includes(npc);
+ const pendingTalk=(step,npc,id)=>(step?.type==='talk'||step?.type==='deliver'||staged(step)&&state.active[id]?.count>=step.stages.length)&&step.targets?.includes(npc);
  return {
   load,save,
   recoverSettled(hasReceipt){
@@ -76,7 +77,7 @@ export function createErrandLog({errands=[],storage=null,key=STORE_KEY,settle=nu
   objective(id,have=null){
    const step=stepOf(id);if(!step)return '';
    if(step.type==='defeat')return `${step.text} (${Math.min(state.active[id].count,step.count)}/${step.count})`;
-   if(step.type==='waves')return `${step.text} (${Math.min(state.active[id].count,step.stages.length)}/${step.stages.length})`;
+   if(staged(step))return `${step.text} (${Math.min(state.active[id].count,step.stages.length)}/${step.stages.length})`;
    if(step.type==='deliver'&&have!==null)return `${step.text} (${Math.min(have,step.count)}/${step.count})`;
    return step.text;
   },
@@ -103,7 +104,7 @@ export function createErrandLog({errands=[],storage=null,key=STORE_KEY,settle=nu
   count:id=>state.active[id]?.count??0,
   clear(id,n){
    const row=state.active[id],step=stepOf(id);
-   if(step?.type!=='waves'||!Number.isInteger(n)||n<1||n>step.stages.length)return null;
+   if(!staged(step)||!Number.isInteger(n)||n<1||n>step.stages.length)return null;
    if(n>row.count){row.count=n;save();}
    return {id,stepDone:false,errandDone:false};
   },

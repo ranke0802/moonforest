@@ -544,10 +544,33 @@ export const DIALOGUES=Object.freeze({
  'elena-shroud':[
   {who:'나',text:'(천에 싸인 사람이야. 얼굴은 보이지 않아.)'},
   {who:'나',text:'(막아야 해… 아니, 마력이 너무 불안정해. 지금 베면 성녀님까지 휩쓸려. 손을 쓸 수가 없어.)'},
+ ],
+ // She has broken the suppressor (elena-fight.js 'seal', suppressor.js; user 2026-12-24): what sleeps in the cave wakes from now on (cave-depths.js).
+ 'elena-seal':[
+  {who:'비비앙',text:'마석을 눌러 두던 억제기야. 이제 지킬 사람이 없으니, 남겨 둘 이유도 없지.'},
+  {who:'나',text:'(바닥이 울려. 부서진 틈으로 보랏빛이 새어 나오고 있어.)'},
+  {who:'비비앙',text:'쫓아올 틈은 없을 거야. 여기 잠든 것들이 곧 일어날 테니까.'},
   {who:'비비앙',text:'이 인과율에 엮이다니. 너도 참 안됐구나.'},
  ],
  'elena-gone':[
-  {who:'나',text:'(…사라졌어. 동굴엔 아직 위험이 남아 있어. 먼저 마을에 알리고, 그녀가 남긴 걸 찾아보자.)'},
+  {who:'나',text:'(…사라졌어. 동굴 전체가 울리고 있어. 여기 더 있으면 안 돼. 먼저 마을에 알리고, 그녀가 남긴 걸 찾아보자.)'},
+ ],
+ // The cave awake (W02, cave-depths.js).
+ 'father-depths':[
+  {who:'양아버지',text:'어젯밤부터 숲 쪽에서 땅이 울린다. 너도 느꼈느냐.'},
+  {who:'나',text:'비비앙이 동굴의 억제기를 부쉈어요. 마석을 누르고 있던 장치예요.'},
+  {who:'양아버지',text:'그래서 잠든 것들이 도로 일어나는 게로구나. 내버려 두면 목책까지 올라온다.'},
+  {who:'양아버지',text:'한 번에 끝날 일이 아니다. 방 하나를 비우면 숨부터 고르고, 다음 방으로 가거라.'},
+  {who:'양아버지',text:'버거우면 돌아서서 나오너라. 물러나는 것도 검술이다.'},
+  {who:'나',text:'(동굴 입구에도 작은 억제기가 있었어. 거기서부터 살펴보자.)'},
+ ],
+ 'father-depths-wait':[
+  {who:'양아버지',text:'동굴은 아직 울리더냐. 서두르지 마라. 방 하나씩이다.'},
+ ],
+ 'father-depths-done':[
+  {who:'양아버지',text:'땅이 조용해졌다. 고생했다.'},
+  {who:'나',text:'완전히 멎은 건 아니에요. 마석이 거기 있는 한 또 일어날 거예요.'},
+  {who:'양아버지',text:'그러면 그때 또 가면 된다. 혼자 다 막겠다는 생각만 하지 마라.'},
  ],
  'hobgoblin-start':[
   {who:'나',text:'(저 덩치… 고블린들을 부리던 놈이야.)'},
@@ -728,6 +751,10 @@ export const ERRANDS=Object.freeze([
    {goblin:8,archer:4,elite:0,hp:1.5,damage:1.3,gold:220,potions:1,line:'jeffrey-waves-late'},
    {goblin:8,archer:4,elite:2,hp:1.6,damage:1.35,gold:0,line:'jeffrey-waves-last'},
   ]},
+ ]},
+ // The cave awake (0.4, user 2026-12-24; cave-depths.js): since Vivian broke the suppressor. Five levels for Valtan, and after them as many as one likes.
+ {id:'W02',giver:'foster-father',after:'M14',reward:{gold:400},title:'깨어난 동굴',offer:'father-depths',wait:'father-depths-wait',done:'father-depths-done',steps:[
+  {id:'depths',text:'동굴의 심층 잠재우기',type:'depths',map:'witch-cave',targets:['foster-father'],stages:[1,2,3,4,5]},
  ]},
 ]);
 export const CHAPTER_END_NOTE='1장 끝 · 이어지는 이야기: 엘레나의 봄';

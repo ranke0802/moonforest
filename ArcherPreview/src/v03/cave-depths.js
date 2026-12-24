@@ -1,0 +1,103 @@
+// The cave awake (0.4, user 2026-12-24: "마녀의 동굴이 던전화 되도록"; Docs/0.3/PLAN.md: the way down past the broken suppressor, on the
+// waves of the palisade). Since Vivian broke what held the mana stone down (suppressor.js), what sleeps in the cave gets up again and
+// again. At the small broken suppressor by the mouth of the cave a run begins: a level, a way through the rooms that is another each
+// time, and in every room those who have got up there. A room is empty: the light leads to the next. The last one is the altar.
+//
+// Pure rules first (depthPlan: level and number of the run -> rooms, foes, what is odd about them), then the run itself, which only
+// asks the raid of the visit (defense-waves.js) for one room after another. Nothing of a map is kept past the visit.
+// The errand that opens it (data/chapter1.js W02, step type 'depths') is over after its last level; the cave goes on for ever.
+import {t} from './i18n.js';
+import {SUPPRESSORS} from './suppressor.js';
+
+const STORE_KEY='v04-depths-v1';
+// Where the cave is wide enough to fight; near: how near its middle one has to come.
+export const DEPTH_ROOMS=Object.freeze({
+ refuge:Object.freeze({x:-30,z:19,near:8}),lab:Object.freeze({x:-35,z:-17,near:8.5}),hall:Object.freeze({x:7,z:27,near:8.5}),plaza:Object.freeze({x:35,z:9,near:9}),altar:Object.freeze({x:29,z:-28,near:11}),
+});
+// Ways from the mouth to the altar, each along the cave's own paths (witch-cave-layout.js CAVE_ROUTES).
+export const DEPTH_WAYS=Object.freeze([['refuge','lab','altar'],['hall','plaza','altar'],['refuge','hall','plaza','altar'],['refuge','lab','plaza','altar']].map(Object.freeze));
+// What may be odd about a level, from the second on.
+export const DEPTH_ODDS=Object.freeze({tough:Object.freeze({hp:1.25}),fierce:Object.freeze({damage:1.2}),many:Object.freeze({more:1})});
+const dice=seed=>{let s=seed>>>0||1;return ()=>{s=(s+0x6D2B79F5)>>>0;let v=Math.imul(s^s>>>15,1|s);v=v+Math.imul(v^v>>>7,61|v)^v;return ((v^v>>>14)>>>0)/4294967296;};};
+export function depthPlan(level,run=0){
+ const n=Math.max(1,level|0),rnd=dice(n*7919+run*104729+17),ways=n<2?DEPTH_WAYS.slice(0,2):DEPTH_WAYS,way=ways[Math.floor(rnd()*ways.length)],odds=Object.keys(DEPTH_ODDS),odd=n<2?null:odds[Math.floor(rnd()*odds.length)],twist=DEPTH_ODDS[odd]??{};
+ const hp=(1+.14*(n-1))*(twist.hp??1),damage=(1+.07*(n-1))*(twist.damage??1);
+ const pick=()=>{const v=rnd();return n>=3&&v<.14?'corrupted-bear':n>=2&&v<.38?'ghoul-warrior':v<(n>=2?.62:.3)?'corrupted-wolf':'zombie';};
+ const rooms=way.map((id,i)=>{
+  const last=i===way.length-1,count=Math.min(8,3+Math.floor((n-1)*.6)+(i>0?1:0)+(twist.more??0)),queue=Array.from({length:count},pick);
+  // One bear a room is enough; at the altar the last to get up is a ghoul in arms, and from the fourth level on a bear beside it.
+  for(let k=0,bears=0;k<queue.length;k++)if(queue[k]==='corrupted-bear'&&bears++)queue[k]='zombie';
+  if(last){queue.push('ghoul-warrior');if(n>=4)queue.push('corrupted-bear');}
+  return Object.freeze({id,at:DEPTH_ROOMS[id],queue:Object.freeze(queue),last});
+ });
+ return Object.freeze({level:n,odd,hp,damage,maxAlive:n>=4?5:4,rooms:Object.freeze(rooms)});
+}
+// The first time a level is quieted, and every time after.
+export function depthReward(level,first){return first?{gold:100+30*level,shards:1+Math.floor(level/3),potions:level%2?0:1}:{gold:40+10*level,shards:level%2,potions:0};}
+
+export function createCaveDepths({api,storage=()=>null,hud,content,touch=false,busy=()=>false,announce=()=>{},results=()=>{},refresh=()=>{},focus=()=>{}}){
+ const errand=(content.ERRANDS??[]).find(row=>row.steps.some(step=>step.type==='depths'))??null,id=errand?.id??null,step=errand?.steps.find(row=>row.type==='depths')??null,goal=step?.stages.length??0;
+ const spot={map:SUPPRESSORS.map,x:0,z:0,radius:3},npcGoal={map:null,npc:null},stone=SUPPRESSORS.small;
+ let log=null,key=STORE_KEY,best=0,runs=0,replaying=false,run=null,near=false,prompt=null,promptFor='';
+ const world=()=>api.world,open=()=>!!(errand&&log)&&(log.isActive(id)&&log.step(id)===step||log.isFinished(id));
+ function load(){best=runs=0;try{const v=JSON.parse(storage()?.getItem(key)??'null');if(v){best=Math.max(0,v.best|0);runs=Math.max(0,v.runs|0);}}catch{/* from the beginning */}}
+ function save(){try{storage()?.setItem(key,JSON.stringify({best,runs}));}catch{/* this visit only */}}
+ const next=()=>Math.max(best,log?.isActive(id)?log.count(id):0)+1;
+ function setNear(on){const level=on?next():0,want=on?level+t('depths.enter'):'';if(on===near&&want===promptFor)return;near=on;promptFor=want;prompt=on?{key:touch?null:'E',name:t('depths.stone'),action:t('depths.enter',{n:level}),mark:null,label:t('depths.enter',{n:level}),act:'push'}:null;}
+ function stop(){run?.raid?.stop?.();run=null;}
+ function begin(){
+  if(!near||run||!open())return false;const level=next();run={plan:depthPlan(level,runs),k:0,phase:'walk',raid:null,left:-1,wait:0};runs++;save();setNear(false);
+  api.playSound?.('boss_warning',{volume:.5,rate:.8});const odd=run.plan.odd;hud.flash?.(t('depths.start',{n:level})+(odd?' · '+t('depths.odd.'+odd):''),{now:true,seconds:3,tone:'crimson'});focus(id);refresh();return true;
+ }
+ function wake(player){
+  const room=run.plan.rooms[run.k],at=room.at,raid=world()?.chapterResidents?.raid?.();if(!raid)return;
+  // They get up on the far side of the room.
+  const dx=at.x-player.x,dz=at.z-player.z,far=Math.hypot(dx,dz)||1,from={x:at.x+dx/far*4.5,z:at.z+dz/far*4.5};
+  if(!raid.begin({stage:run.plan.level,queue:[...room.queue],hp:run.plan.hp,damage:run.plan.damage,elite:{hp:1,damage:1},eliteKind:null,at,from,front:-Infinity,rise:true,family:'own',maxAlive:run.plan.maxAlive}))return;
+  raid.go();run.raid=raid;run.phase='fight';run.left=-1;api.playSound?.('boss_warning',{volume:.45,rate:1});hud.flash?.(t('depths.room',{k:run.k+1,m:run.plan.rooms.length}),{now:true,seconds:2,tone:'crimson'});
+ }
+ function emptied(){
+  run.raid.end();run.raid=null;run.k++;run.phase='walk';
+  if(run.k<run.plan.rooms.length){hud.flash?.(t('depths.next',{k:run.k,m:run.plan.rooms.length}),{seconds:2.6});refresh();return;}
+  const level=run.plan.level,first=level>best;run=null;if(first){best=level;save();}
+  hud.flash?.(t('depths.done',{n:level}),{seconds:3.2});if(!replaying)pay(level,first);if(log.isActive(id)&&level<=goal)results([log.clear(id,level)]);refresh();
+ }
+ function pay(level,first){
+  const row=depthReward(level,first),parts=[],summary={xp:0,gold:0,potions:0,armor:null};
+  try{if(api.creditGold?.(`v04-depths-${level}-${first?'first':runs}`,row.gold)){parts.push(t('reward.gold',{n:row.gold}));summary.gold=row.gold;}}catch(error){console.warn('[MoonForest 0.4] depths gold',error);}
+  try{if(row.shards&&api.grantItem?.('rune-shard',row.shards))parts.push(t('depths.shards',{n:row.shards}));}catch(error){console.warn('[MoonForest 0.4] depths shards',error);}
+  try{if(row.potions){const n=api.addPotions?.(row.potions)??0;if(n>0){parts.push(t('reward.potions',{n}));summary.potions=n;}}}catch(error){console.warn('[MoonForest 0.4] depths potions',error);}
+  if(parts.length)announce(parts,summary);
+ }
+ return {
+  get errand(){return errand;},get near(){return near;},get prompt(){return prompt;},get running(){return !!run;},get best(){return best;},
+  bind(errands,storeKey,replay=false,fresh=false){stop();setNear(false);log=errands;replaying=replay;key=storeKey?storeKey+':depths':STORE_KEY;if(fresh){best=runs=0;try{storage()?.removeItem(key);}catch{/* optional */}}else load();},
+  begin,stop,
+  objective(errandId){
+   if(errandId!==id||!open()||!log.isActive(id))return null;
+   if(run)return run.phase==='fight'?t('depths.objective.fight',{n:run.plan.level,k:run.k+1,m:run.plan.rooms.length,left:run.raid?.left??0}):t('depths.objective.walk',{n:run.plan.level,k:run.k+1,m:run.plan.rooms.length});
+   const done=log.count(id);return done>=goal?t('depths.objective.report'):t('depths.objective.idle',{n:done+1,total:goal});
+  },
+  // Where the light leads: the next room while a run is on; else the stone, or whoever is to be told.
+  guide(){
+   if(run){const at=run.plan.rooms[run.k]?.at;if(!at||run.phase!=='walk')return null;spot.x=at.x;spot.z=at.z;return spot;}
+   if(!open()||!log.isActive(id))return null;if(log.count(id)>=goal){npcGoal.map='village';npcGoal.npc=step.targets[0];return npcGoal;}
+   spot.x=stone.x+Math.sin(stone.yaw)*1.6;spot.z=stone.z+Math.cos(stone.yaw)*1.6;return spot;
+  },
+  playerDown(){if(run)run.phase='down';return false;},
+  onDeathRestart(){if(run?.phase!=='down')return false;stop();hud.flash?.(t('depths.lost'));refresh();return true;},
+  update(dt,{mapId,player,free=true}){
+   if(mapId!==SUPPRESSORS.map){if(run){run=null;api.toast?.(t('depths.left'));refresh();}setNear(false);return;}
+   if(!run){setNear(!!player&&free&&open()&&Math.hypot(player.x-stone.x,player.z-stone.z)<2.2);return;}
+   setNear(false);if(run.phase==='down'||!player)return;
+   if(run.phase==='walk'){
+    if(run.wait>0){run.wait-=dt;return;}const room=run.plan.rooms[run.k];
+    if(!busy()&&Math.hypot(player.x-room.at.x,player.z-room.at.z)<room.at.near){run.wait=1;wake(player);}
+    return;
+   }
+   if(run.raid.disposed){run=null;api.toast?.(t('depths.left'));refresh();return;}
+   const left=run.raid.left;if(left!==run.left){run.left=left;refresh();}if(run.raid.done)emptied();
+  },
+  inspect:()=>({best,runs,run:run?{level:run.plan.level,k:run.k,phase:run.phase,rooms:run.plan.rooms.map(row=>row.id),odd:run.plan.odd}:null}),
+ };
+}

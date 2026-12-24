@@ -13,6 +13,8 @@ import {isEnemySolid} from '../enemy-collision.js';
 import {createQuestLog} from './quests.js';
 import {createErrandLog} from './errands.js';
 import {createWaveErrand} from './defense-waves.js';
+import {createCaveDepths} from './cave-depths.js';
+import {createSuppressor} from './suppressor.js';
 import {V03_MONSTER_HP_MULTIPLIER} from './monster-hp.js';
 import {itemName,STOCK,RECIPES} from './town-items.js';
 import {createDialogue} from './dialogue.js';
@@ -195,9 +197,11 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // 0.3 Witch Cave 4-chamber sealed dungeon & Saint Elena clue relics (cave-dungeon.js).
  const caveDungeon=createCaveDungeon({api,hud,t,storage:()=>save.journey,touch,doc,onModalChange:open=>api.input?.setSuspended?.(open)});
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
+ // What held the mana stone down, and the cave since it is broken (0.4, suppressor.js, cave-depths.js).
+ const suppressor=createSuppressor({api}),depths=createCaveDepths({api,storage:()=>save.journey,hud,content,touch,busy:()=>talking||dialogue.open,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
  setCalled(name=>content.CALLED?.(name,log)??null);
  // The told chapter's own hands (0.4, party/): stage (stage-director.js), party (who is played), set by boot.js.
- let told=null,recordKey=null;
+ let told=null,recordKey=null,still=false;
  // Elena's turn is up: the one that is fought (elena-fight.js) or the one that is played (party/elena-turn-play.js).
  const turning=()=>elenaFight.cutActive||told?.turn?.cutActive===true;
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false,sparringTold=false,life=0; // life: one per start(), so a scene left at the title does not come back into the next
@@ -301,7 +305,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(paid.armor)parts.push(t('reward.armor.'+paid.armor));
   if(paid.items)for(const [itemId,n] of Object.entries(paid.items))parts.push(itemName(itemId)+(n>1?' × '+n:''));
   // The witch's quest (2026-12-02) and special quests (2026-12-09): shown by the centred clear banner.
-  announceReward(parts,{xp:paid.xp,gold:paid.gold,potions:paid.potions,armor:paid.armor,items:paid.items??null,boss:quest.id===ELENA_FIGHT.quest?'elena':null,special:quest.special?{kind:'done',title:quest.title}:null});return true;
+  announceReward(parts,{xp:paid.xp,gold:paid.gold,potions:paid.potions,armor:paid.armor,items:paid.items??null,boss:quest.id===ELENA_FIGHT.quest?'elena':null,special:quest.special?{kind:'done',title:quest.title}:null},quest.id);return true;
  }
  // summary: the same reward as numbers, for the gold burst and chips (reward-celebration.js).
  const REWARD_NOTICE_DELAY=1.4,BOSS_NOTICE_DELAY=.5,rewardNotices=[];
@@ -325,8 +329,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    api.toast?.(t('reward.got',{items:text}));if(summary)onReward?.(summary);
   }
  }
- function announceReward(parts,summary=null){
-  if(!parts.length)return;
+ function announceReward(parts,summary=null,of=null){
+  if(!parts.length||of&&content.QUIET?.includes(of))return;
   api.playSound?.('gold_pickup',{volume:.9});
   // Shown 1.4 s later as one row with the pickups (bottom left) when the town shows it; the
   // old toast and the middle chips otherwise. Never both: that was the double reward (U14).
@@ -341,7 +345,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{if(reward.gold&&api.creditGold?.('v03-quest-'+quest.id,reward.gold)){parts.push(t('reward.gold',{n:reward.gold}));summary.gold=reward.gold;}}catch(error){console.warn('[MoonForest 0.4] gold reward',error);}
   try{if(reward.potions){const n=api.addPotions?.(reward.potions)??0;if(n>0){parts.push(t('reward.potions',{n}));summary.potions=n;}}}catch(error){console.warn('[MoonForest 0.4] potion reward',error);}
   try{if(reward.armor&&api.grantArmor?.(reward.armor)){parts.push(t('reward.armor.'+reward.armor));summary.armor=reward.armor;}}catch(error){console.warn('[MoonForest 0.4] armor reward',error);}
-  announceReward(parts,summary);
+  announceReward(parts,summary,quest.id);
  }
  // An objective names its key, "(F)": on a touch screen the button that does the same (content.WORDS touchF, touchTab).
  const byTouch=text=>touch&&content.WORDS?text.replace(/([(（])(F|Tab)([)）])/,(all,open,key,close)=>content.WORDS['touch'+key]?open+content.WORDS['touch'+key].replaceAll(' ','\u00a0')+close:all):text;
@@ -369,7 +373,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  }
  function refreshErrands(){
   if(questPage&&!errands.isActive(questPage)){questPage=null;storePage();}
-  const pages=errands.accepted().map(errand=>{const step=errands.step(errand.id);return {id:errand.id,title:errand.title,step:waves.objective(errand.id)??errands.objective(errand.id,step?.type==='deliver'?api.itemCount?.(step.item)??0:null),special:!!errand.special};});
+  const pages=errands.accepted().map(errand=>{const step=errands.step(errand.id);return {id:errand.id,title:errand.title,step:waves.objective(errand.id)??depths.objective(errand.id)??errands.objective(errand.id,step?.type==='deliver'?api.itemCount?.(step.item)??0:null),special:!!errand.special};});
   hud.setQuestPages(pages,questPage);firstErrand=pages[0]?.id??null;
   // The first time the panel has pages: how to turn them, and that the light follows the one shown.
   if(pages.length)trigger('quest-pages');
@@ -468,8 +472,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    // The quest's end as a guide card (2026-11-20, user: the same form as the
    // guide notices, clear of the yellow messages in the middle). It comes
    // first; a card it cuts short is shown again after it.
+   if(!content.QUIET?.includes(done.id)){
    if(tips.showing){tips.queue.unshift(tips.showing);tips.showing=null;hud.setRing(null);}
-   tips.queue.unshift({title:t('hud.questDone'),keys:done.title,touch:done.title,text:next?t('hud.questNext',{next:next.title}):'',questDone:true,seconds:QUEST_DONE_SECONDS});
+   tips.queue.unshift({title:t('hud.questDone'),keys:done.title,touch:done.title,text:next?t('hud.questNext',{next:next.title}):'',questDone:true,seconds:QUEST_DONE_SECONDS});}
    if(!api.settleQuest)stageMark?.('reward:'+done.id);
    grantReward(done);
    const metaSaved=save.touch({title:next?.title??done.title,titleKey:(next??done).id});
@@ -577,9 +582,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(step.type==='talk'||step.type==='deliver')target=npcTarget(player,step.targets);
   else if(step.type==='town'){const host=townHost(step);if(host){oneId[0]=host;target=npcTarget(player,oneId);}}
   else if(step.type==='reach'){const exit=content.ROUTES?.[mapId]?.[step.map];if(exit){guidePoint.x=exit.x;guidePoint.z=exit.z;target=setGoal(keyFor(exitKey,'exit:',step.map),false,0);}}
-  // Jeffrey's defense errand: the giver while a stage waits, the palisade during one.
-  else if(step.type==='waves'){
-   const goal=waves.guide();
+  // Jeffrey's defense errand: the giver while a stage waits, the palisade during one. The cave awake: its stone, then room after room.
+  else if(step.type==='waves'||step.type==='depths'){
+   const goal=step.type==='depths'?depths.guide():waves.guide();if(step.type==='depths'&&!goal)return null;
    if(goal&&!goal.npc&&goal.map===mapId){if((goal.x-player.x)**2+(goal.z-player.z)**2<16)return null;guidePoint.x=goal.x;guidePoint.z=goal.z;target=setGoal(keyFor(spotKey,'spot:',errand.id),false,1);}
    else if(goal&&!goal.npc){const exit=content.ROUTES?.[mapId]?.[goal.map];if(exit){guidePoint.x=exit.x;guidePoint.z=exit.z;target=setGoal(keyFor(exitKey,'exit:',goal.map),false,0);}}
   }
@@ -590,6 +595,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // errands were still open): it leads to the first errand taken. Only read once log.step() is null.
  function afterLine(){return !log.step()&&firstErrand&&errands.isActive(firstErrand)?errands.errand(firstErrand):null;}
  function guideTarget(player){
+  // A run through the cave (cave-depths.js) leads on by itself, whatever the panel shows, also when its errand is long over.
+  if(depths.running){const deep=depths.guide();if(!deep||(deep.x-player.x)**2+(deep.z-player.z)**2<16)return null;guidePoint.x=deep.x;guidePoint.z=deep.z;return setGoal(keyFor(spotKey,'spot:','depths'),false,1);}
   // The page the quest panel shows decides what the light leads to; main by default.
   const shown=questPage&&errands.isActive(questPage)?errands.errand(questPage):afterLine();
   if(shown)return errandTarget(player,shown);
@@ -642,7 +649,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const elenaInput={mapId:null,step:null,player:null};
  // M08: Elena's fight beats and her fall (elena-fight.js). Its lines are story dialogues, so they
  // are translated like the rest. The cut holds the input; a scene talk does not hand it back.
- const elenaFight=createElenaFight({api,doc,t,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
+ const elenaFight=createElenaFight({api,doc,t,suppressor:()=>suppressor.state?suppressor:null,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
   say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);},onStage:()=>refresh(),playScene:sceneTalk,cancelScene:()=>dialogue.cancel(),ground:(x,z)=>heightAt(x,z),onCutEnd:fallEnded,
   introduced:()=>staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step),turnSeen:()=>sceneSkip.seen('elena-turn'),onTurnSeen:()=>sceneSkip.mark('elena-turn'),
   savedPhase:()=>log.isDone(ELENA_FIGHT.quest)?1:savedElenaPhase,savePhase:storeElenaPhase});
@@ -951,8 +958,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     else if(mapId==='great-plains'&&player)spotGoal=nearestDen(player,trackedStep.source.kind?[trackedStep.source.kind]:null);
    }else if(trackedStep.type==='reach'){
     away=trackedStep.map;
-   }else if(trackedStep.type==='waves'){
-    const g=waves.guide();
+   }else if(trackedStep.type==='waves'||trackedStep.type==='depths'){
+    const g=trackedStep.type==='depths'?depths.guide():waves.guide();
     if(g&&!g.npc){if(g.map&&g.map!==mapId)away=g.map;else spotGoal=g;}
    }else{
     const ids=trackedStep.type==='town'?[townHost(trackedStep)].filter(Boolean):(trackedStep.targets??[shownErrand.giver]);
@@ -1276,7 +1283,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(!started||talking||dialogue.open||api.battle.combatCount>0||api.world?.villageDoppelganger?.active)return false;
   // While the wagon waits, E means push (at the roof side next to the driver).
   if(lift.active)return nearLift(api.getPlayer?.()?.position)?push():false;
-  if(!near)return caveDungeon.inspectNear()||caveGate.turn()||api.world?.treasureInteract?.open?.()===true;
+  if(!near)return caveDungeon.inspectNear()||caveGate.turn()||depths.begin()||api.world?.treasureInteract?.open?.()===true;
   const member=near,npc=member.npc.id,menu=SERVICE_MENUS[npc];
   // With a sword in hand only: the saint of chapter 2 has none to spar with (party/party.js).
   const isBaltanSparring=npc==='foster-father'&&typeof api.startDoppelgangerDuel==='function'&&api.world?.mapId==='village'&&told?.party?.casting!==true;
@@ -2177,7 +2184,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  const onKey=event=>{
   if(event.code!=='KeyE'||event.repeat||event.defaultPrevented||!started||dialogue.open)return;
   if(doc.querySelector('dialog[open]'))return;
-  if(near||lift.active||caveGate.near||caveDungeon.near){event.preventDefault();event.stopPropagation();void interact();}
+  if(near||lift.active||caveGate.near||caveDungeon.near||depths.near){event.preventDefault();event.stopPropagation();void interact();}
  };
  // Capture phase: the game's own key handler on window (E = potion) must not
  // also receive the key that starts a conversation.
@@ -2208,7 +2215,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   tip(when){if(started)trigger(when);},
   flash(text,options){if(started&&!disposed)hud.flash(text,options);},
   // What the player must do or why an action failed: the centre guide line (play-hud.js guide()).
-  guide(text,options){if(started&&!disposed)hud.guide(text,options);},
+  guide(text,options){if(started&&!disposed&&!still)hud.guide(text,options);},
+  // What the loading picture may say now (content.LORE): null: whatever it has.
+  get lore(){return started&&content.LORE?content.LORE(log):null;},
   // The top-centre lane (play-hud.js), for the level-up banner in boot.js.
   bannerBusy(){return hud.bannerBusy();},levelCanTake(){return hud.levelCanTake?.()??!hud.bannerBusy();},holdBanner(seconds){hud.holdBanner(seconds);},
   // Touch layout only (the card is at the top there): the quest's end card goes before the
@@ -2222,7 +2231,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   },
   get dialogueOpen(){return dialogue.open;},
   get teaching(){return content.LESSONS?lessons.holds:false;},get lessons(){return lessons;},get shots(){return shots;},
-  get near(){return near!==null||lift.active||caveGate.near||caveDungeon.near;},
+  get near(){return near!==null||lift.active||caveGate.near||caveDungeon.near||depths.near;},
+  get suppressor(){return suppressor;},get depths(){return depths;},
   get caveDungeon(){return caveDungeon;},
   configureCombat,
   tickSlow(dt){slow.left=Math.max(0,slow.left-dt);updateSlowZoom();},
@@ -2303,7 +2313,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // An old save read in the 11/27 order (quest-migration.js): settle the errand that took
    // over a main quest, then write the cursor in the new format.
    if(!fresh&&log.migration){const moved=log.migration.errand;if(moved)errands.adopt(moved.id,moved.state);log.save();}
-   waves.bind(errands,key,replay,fresh);lessons.bind(save.journey,key??'v03-story-v1',fresh);
+   waves.bind(errands,key,replay,fresh);depths.bind(errands,key,replay,fresh);lessons.bind(save.journey,key??'v03-story-v1',fresh);
    if(!fresh&&!replay&&api.hasSettledQuest){
     if(log.recoverSettled(api.hasSettledQuest)&&log.finished)onChapterEnd?.();
     errands.recoverSettled(api.hasSettledQuest);
@@ -2344,7 +2354,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    scene.pending=false;scene.pendingFor=0;
    try{dialogue.cancel();}catch{/* nothing open */}sceneSkip.close();talking=false;life++;gather.end();shots.end();
    elenaFight.reset();heldDefeat=null;
-   clearCast();caveGate.release();caveDungeon.release();mapId=null;started=false;gateGreeted=false;
+   clearCast();caveGate.release();caveDungeon.release();suppressor.release();depths.stop();mapId=null;started=false;gateGreeted=false;
    api.onTownEvent?.(null);hud.setQuestPages(null);errandMarks.clear();waves.stop();
    guide.visual?.hide();guide.key=null;guide.shown=false;guide.ox=0;guide.oy=0;guide.oz=0;guide.waitSpin=0;
    try{api.setMapMarkers?.([]);}catch{/* optional */}
@@ -2358,8 +2368,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   },
   // Jeffrey's defense errand: marks wave down while letting YOU DIED show, then restores on Restart (2026-12-04).
   // told: the fight he is meant to lose ends in the story's own way (chapter 2, E30), not on the death screen.
-  interceptDeath:()=>started&&(told?.catchDeath?.()===true||waves.playerDown()),
-  restartAfterDeath:()=>{lookOn.key=null; /* and sees again where they come from */return started&&waves.onDeathRestart();},
+  interceptDeath:()=>started&&(told?.catchDeath?.()===true||depths.playerDown()||waves.playerDown()),
+  restartAfterDeath:()=>{lookOn.key=null; /* and sees again where they come from */return started&&(depths.onDeathRestart()||waves.onDeathRestart());},
   get waves(){return waves;},
   questDrops,
   defeat(event){
@@ -2424,6 +2434,10 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    }else if(pendingPlaceName){hud.showPlace(pendingPlaceName);}
    leaves.update(dt,api.world?.scene,content.leaves?.(log)??null);clueItems(dt);gather.update(dt);if(!talking)told?.party?.mood?.(null);if(shots.active){if(talking)shots.update(dt);else shots.end();}
    waves.update(dt,mapId,talking||dialogue.open);
+   // Before anything that ends this frame early: it breaks in the middle of a cut.
+   suppressor.update(dt,{mapId,broken:content.SUPPRESSOR?.broken?.(log)??log.isDone(ELENA_FIGHT.quest),hidden:content.SUPPRESSOR?.hidden?.(log)===true});
+   // Nothing of the game is written over these steps (content.STILL; v03.css [data-v04-still]).
+   {const on=!!content.STILL&&!log.finished&&content.STILL.includes(log.quest()?.id+'/'+log.step()?.id);if(on!==still){still=on;doc.documentElement.toggleAttribute?.('data-v04-still',on);if(on)hud.guide?.(null);}}
    hidePlacedWagon();updateCover(dt);
    if(scene.active){try{updateScene(dt);}catch(error){console.warn('[MoonForest 0.4] ambush scene stopped',error);try{endScene();}catch{scene.active=false;showPlayer(true);api.input.setSuspended(false);}}cinema(scene.active);coach(0);updateGuide(dt,null);updateBubble(dt);return;}
    // Elena's turn plays as a short cut: captions and lines only, nothing else moves on.
@@ -2440,6 +2454,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // The relics of the lost saint belong to the search for her: in chapter two she stands there herself.
    const search=content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest),caveCleared=!search||log.isDone(ELENA_FIGHT.quest);
    caveGate.update(dt,{mapId,player:player??null,cleared:caveCleared,free:!talking&&!dialogue.open&&!lift.active&&!caveDungeon.modalOpen});
+   depths.update(dt,{mapId,player:player??null,free:!talking&&!dialogue.open&&!lift.active&&!caveDungeon.near&&!caveDungeon.modalOpen});
    caveDungeon.update(dt,{mapId,player:player??null,cleared:caveCleared,relics:search,free:!talking&&!dialogue.open&&!lift.active});
    const lifted=updateLift(dt,player);shaftMotion();if(lifted)return;
    if(told?.stage?.active&&near){near=null;setPrompt(null);}
@@ -2483,7 +2498,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     else if(near){
      const quest=log.isTarget(near.npc.id)||(near.npc.waves===false?quietMarks:errandMarks).has(near.npc.id),clue=near.npc.clue===true;
      showTalkPrompt(near,clue?'inspect':quest?'quest':'idle');
-    }else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?caveGate.prompt:api.world?.treasureInteract?.prompt??null;setPrompt(alt&&api.battle.combatCount===0?alt:null);}
+    }else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?caveGate.prompt:depths.near?depths.prompt:api.world?.treasureInteract?.prompt??null;setPrompt(alt&&api.battle.combatCount===0?alt:null);}
    }
    if((errandPoll-=dt)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
    updateBubble(dt);shieldTalk();teach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,told?.stage?.active===true?null:player);updateMarkers(player);
@@ -2545,11 +2560,13 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    let marks=null;try{if(createMarkers&&api.world?.scene){markers??=createMarkers(api.world.scene);marks=markers.warm?.()??null;}}catch{/* built on first use instead */}
    // A step told on a wagon: the wagon, its horse and its driver come behind the same cover (the first line waited for them in the dark).
    const prop=openingWagon(),wagon=prop?.quests?.includes(log.quest()?.id)&&prop.map===id&&(wagonModel||wagonHorse)?carriage.settled():null;
-   const parts=[castReady,cut,marks,wagon].filter(Boolean);
+   // Vivian's suppressor, and what it turns into if this is the visit in which she breaks it.
+   const told2=content.SUPPRESSOR,over=told2?told2.broken(log):log.isDone(ELENA_FIGHT.quest),device=id===ELENA_FIGHT.map?suppressor.prepare({broken:over,hidden:told2?.hidden(log)===true,soon:told2?log.quest()?.id==='E33':log.quest()?.id===ELENA_FIGHT.quest}):null;
+   const parts=[castReady,cut,marks,wagon,device].filter(Boolean);
    return parts.length>1?Promise.all(parts).then(([settled])=>settled):parts[0]??null;
   },
   inspectDialogueOpen:()=>dialogue.inspectOpen(),
   inspect:()=>({sceneTime:scene.active?+scene.time.toFixed(2):null,driver:fallen.state,lift:lift.active?{x:lift.spot.x,z:lift.spot.z,count:lift.count}:null,started,mapId,cast:cast.map(member=>({id:member.npc.id,x:member.x,z:member.z})),near:near?.npc.id??null,quest:log.quest()?.id??null,step:log.step()?.id??null,objective:log.objective(),dialogue:dialogue.open,hint:coachState.index,guideVisible:guide.visual?.visible===true,guide:guide.key,guideAt:guide.key?{x:+guide.track.position.x.toFixed(1),z:+guide.track.position.z.toFixed(1)}:null,tips:[...tips.seen],tip:tips.showing?.id??null,justGuards:combatState.justCount}),
-  dispose(){if(disposed)return;cueCombat(false);disposed=true;leaves.dispose();sceneSkip.dispose();caveGate.dispose();caveDungeon.dispose();elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
+  dispose(){if(disposed)return;cueCombat(false);disposed=true;leaves.dispose();sceneSkip.dispose();caveGate.dispose();caveDungeon.dispose();suppressor.dispose();depths.stop();elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
  };
 }

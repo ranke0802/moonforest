@@ -90,6 +90,8 @@ export function createQuestLog({quests,storage=null,key=STORE_KEY,settle=null}){
   objective(text=null){
    const current=step();if(!current)return '';
    const label=text??current.text;
+   // uncounted: nobody can see how many there are.
+   if(current.type==='defeat'&&current.uncounted)return label;
    if(current.type==='defeat')return `${label} (${Math.min(state.count,current.count)}/${current.count})`;
    if(current.type==='talk'&&current.targets.length>1)return `${label} (${Math.min(state.done.length,current.need??current.targets.length)}/${current.need??current.targets.length})`;
    return label;
@@ -110,7 +112,7 @@ export function createQuestLog({quests,storage=null,key=STORE_KEY,settle=null}){
      state.count++;result.changed=true;if(state.count>=current.count)result.stepDone=true;else save();
     }
    }else if(current.type==='talk'&&event.type==='talk'&&current.targets.includes(event.npc)&&!state.done.includes(event.npc)){
-    state.done.push(event.npc);result.changed=true;if(state.done.length>=(current.need??current.targets.length))result.stepDone=true;else save();
+    state.done.push(event.npc);result.changed=true;if(state.done.length>=(current.need??current.targets.length)&&(current.must??[]).every(id=>state.done.includes(id)))result.stepDone=true;else save();
    }else if(current.type==='reach'&&event.type==='reach'&&event.map===current.map&&(!current.at||event.at===current.id)){result.changed=true;result.stepDone=true;}
    // A told scene (0.4, chapter 2): it has been read to its end.
    else if(current.type==='scene'&&event.type==='scene'&&event.id===current.id){result.changed=true;result.stepDone=true;}

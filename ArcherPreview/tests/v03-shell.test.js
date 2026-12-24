@@ -261,7 +261,7 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
   h.shell.story.chapterEvent({type:'tend',id:'horse'});assert.equal(h.shell.story.log.step().id,'thanks');
   for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();await finishDialogue();assert.equal(h.shell.story.log.step().id,'village');
   // The rest is told elsewhere (v04-chapter2.test.js); this record is taken to the last step.
-  await back();h.save.journey.setItem(questKey(2),JSON.stringify({v:2,id:'E34',quest:13,step:3,count:0,done:[]}));
+  await back();h.save.journey.setItem(questKey(2),JSON.stringify({v:2,id:'E34',quest:13,step:5,count:0,done:[]}));
   await loadGame(h,1,2);await settle(40);await h.api.travel('warrior-v5');tick();
   for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();await finishDialogue();
   // Her last picture goes dark before the chapter is over (party/chapter-stage.js part).

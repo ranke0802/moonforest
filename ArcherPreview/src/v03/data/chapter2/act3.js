@@ -32,7 +32,7 @@ export const ACT3=Object.freeze({
   {cam:"h",h:{look:"j"}},
   ["할리안",0,"…없어. 이게 다야.","…None. That’s all of it.","…ない。これで全部だ。","……没有了，就这些。","…Không còn. Chỉ có vậy thôi."],
   {h:{look:"down"}},
-  ["",0,"그의 소매 안에서 작은 병이 부딪치는 소리가 났다. 나는 그것을 빗소리라고 생각했다.","A small vial clinked inside his sleeve. I took it for the rain.","彼の袖の中で小瓶の触れ合う音がした。私はそれを雨音だと思った。","他袖中传来小瓶碰撞的声音。我以为那是雨声。","Trong tay áo hắn có tiếng lọ nhỏ va nhau. Tôi ngỡ đó là tiếng mưa."],
+  ["",0,"그의 소매 안에서 작은 병이 부딪치는 소리가 났다. 나는 묻지 않았다.","Inside his sleeve, a small bottle clinked. I did not ask.","彼の袖の中で、小さな瓶の触れ合う音がした。私は、聞かなかった。","他的袖子里，传来小瓶子相碰的声音。我没有问。","Trong tay áo hắn có tiếng lọ nhỏ chạm nhau. Tôi đã không hỏi."],
   ["할리안",0,"(버리면 된다. 지금 버리면, 아무 일도 아니다.)","(I can throw it away. If I throw it away now, it never happened.)","（捨てればいい。今捨てれば、何もなかったことになる。）","（扔掉就行。现在扔掉，就什么事都没有。）","(Vứt đi là được. Vứt ngay bây giờ thì coi như chẳng có gì.)"],
  ],
  'c2-day-smith':[
@@ -103,6 +103,8 @@ export const ACT3=Object.freeze({
   ["","one-day","우리는 손을 잡지 않았다. 손등이 두 번 스쳤고, 둘 다 사과하지 않았다.","We did not hold hands. The backs of our hands brushed twice, and neither of us apologised.","私たちは手をつながなかった。手の甲が二度触れて、どちらも謝らなかった。","我们没有牵手。手背碰了两次，谁都没有道歉。","Chúng tôi không nắm tay. Mu bàn tay chạm nhau hai lần, và chẳng ai xin lỗi."],
  ],
  'c2-water':[
+  {black:1},
+  ["",0,"이틀이 지났다. 보름을 하루 앞둔 저녁이었다.","Two days went by. It was the evening before the full moon.","二日が過ぎた。満月の前の晩だった。","过了两天。是满月前一天的傍晚。","Hai ngày trôi qua. Đó là buổi tối trước đêm rằm."],
   {set:"ward2",cam:"wide",hour:19.4,n:{at:[-1.62,.30,72],look:"e"},e:{face:"smile",look:"n"},j:{look:"e"}},
   ["약초사",0,"이제 물 온도를 한 번에 맞추시네요, 성녀님.","You get the water right the first time now, Saint.","もうお湯加減、一度で合わせられますね、聖女様。","圣女大人，您现在一次就能调好水温了。","Giờ Thánh nữ canh nước một lần là vừa rồi đấy ạ."],
   ["엘레나",1,"손목 안쪽으로요. 저, 오늘은 좀 늦을 거예요. 기다릴 사람이 있어서요.","The inside of the wrist. Um, I’ll be late tonight. There’s someone I’m waiting for.","手首の内側で。あの、今日は少し遅くなります。待つ人がいるので。","用手腕内侧试的。那个，今天我会晚一点。有个人要等。","Bằng mặt trong cổ tay ạ. À, hôm nay tôi về muộn nhé. Tôi phải đợi một người."],
@@ -150,6 +152,8 @@ export const ACT3=Object.freeze({
  'c2-reach':[
   ["","unreached","그가 손을 뻗었다. 나는 달리면서 손을 뻗었다.","He reached out his hand. Running, I reached out mine.","彼が手を伸ばした。私も走りながら、手を伸ばした。","他伸出了手。我一边跑，一边也伸出手。","Anh đưa tay ra. Vừa chạy, tôi vừa vươn tay."],
   ["","unreached","닿지 않았다.","They did not meet.","届かなかった。","没有碰到。","Không chạm tới."],
+  {black:1},
+  ["",0,"고블린들이 언제 물러갔는지는 모른다. 횃불이 하나둘 다가왔다.","I don’t know when the goblins fell back. One by one, torches drew near.","ゴブリンがいつ引き上げたのかは、わからない。松明が、ひとつふたつと近づいてきた。","哥布林是什么时候退去的，我不知道。火把一个接一个地靠近了。","Tôi không biết lũ yêu tinh rút đi từ lúc nào. Từng ngọn đuốc một tiến lại gần."],
  ],
  'c2-close-1':[
   ["엘레나",1,"됐어요. 금방 닫혀요. 금방…","There. It’ll close in a moment. In a moment…","大丈夫。すぐ塞がります。すぐに…","好了，马上就能合上。马上……","Được rồi. Khép lại ngay thôi. Ngay thôi…"],
@@ -163,6 +167,7 @@ export const ACT3=Object.freeze({
  'c2-farewell':[
   ["요아힘","farewell","…안 다치고… 온다고, 했는데.","…I said I’d come back… without a scratch.","…怪我しないで…帰るって、言ったのに。","……说好了……不带伤回来的。","…Đã hứa… về mà không bị thương… vậy mà."],
   ["엘레나","farewell","이 정도는 가시예요. 제가 뽑을 수 있어요. 늘 뽑았잖아요.","This is only a splinter. I can take it out. I always do.","このくらい、とげです。私が抜けます。いつも抜いてたでしょう。","这点伤就是根刺。我能拔掉的。每次不都是我拔的吗。","Chỉ là cái dằm thôi. Em nhổ được mà. Lần nào em chẳng nhổ."],
+  ["","farewell","목덜미에 가시 같은 것이 박혀 있었다. 뽑았다. 가시가 아니었다.","Something like a thorn was stuck in the back of his neck. I pulled it out. It was not a thorn.","首の後ろに、棘のようなものが刺さっていた。抜いた。棘ではなかった。","他的后颈上扎着一根像刺的东西。我拔了出来。那不是刺。","Sau gáy anh có thứ gì như cái gai. Tôi rút ra. Đó không phải gai."],
   ["요아힘","farewell","와 줬네요… 교대…","You came… Relief…","来て、くれた…交代…","你来了……换岗……","Em đến rồi… đổi ca…"],
   ["","farewell","말은 거기서 끝났다.","There his words ended.","言葉は、そこで終わった。","话到这里就断了。","Lời anh dừng lại ở đó."],
   ["","farewell","내 손에서 빛이 남김없이 빠져나갔다. 상처는 끝내 닫히지 않았다.","Every last bit of light left my hands. The wound never closed.","私の手から、光がひとつ残らず抜けていった。傷は、最後まで塞がらなかった。","光从我手里一丝不剩地流走了。伤口始终没有合上。","Ánh sáng rời khỏi tay tôi, không sót lại chút nào. Vết thương mãi không khép."],
@@ -175,11 +180,12 @@ export const ACT3=Object.freeze({
   ["엘레나",1,"…할리안.","…Halian.","…ハリアン。","……哈利安。","…Halian."],
   ["할리안",0,"고블린 짓이야. 다들 봤잖아.","It was the goblins. Everyone saw.","ゴブリンの仕業だ。みんな見ただろ。","是哥布林干的。大家都看见了。","Là lũ yêu tinh. Ai cũng thấy mà."],
   {cam:"e",e:{look:"h"}},
-  ["엘레나",1,"목에 침이 박혀 있어. 뒤에서.","There’s a dart in his neck. From behind.","首に針が刺さってる。後ろから。","他脖子上扎着针。从背后扎的。","Trên cổ anh ấy có cây kim. Bắn từ phía sau."],
+  ["엘레나",1,"목에 침이 박혀 있었어. 뒤에서.","There was a dart in his neck. From behind.","首に、針が刺さってた。後ろから。","他脖子上扎着毒针。是从背后。","Có mũi kim cắm trên cổ anh ấy. Từ phía sau."],
   {e:{face:"angry"}},
   ["엘레나",1,"당신한테 맡겼잖아. 등을, 당신한테 맡겼잖아!","He trusted you with it. He trusted you with his back!","あなたに任せたのに。背中を、あなたに任せたのに！","他托付给你了。他把背后，托付给你了！","Anh ấy đã giao cho anh. Đã giao tấm lưng cho anh mà!"],
   {cam:"h",h:{look:"down"}},
   ["할리안",0,"…아무도 네 말은 안 믿어.","…No one will believe you.","…誰も、お前の話なんか信じない。","……没人会信你的话。","…Chẳng ai tin cô đâu."],
+  ["",0,"제프리가 보고 있었다. 아무 말도 하지 못했다.","Jeffrey was watching. He could not say a word.","ジェフリーが見ていた。何も言えずにいた。","杰弗里在看着。他一个字也说不出来。","Jeffrey đang nhìn. Cậu bé không nói được lời nào."],
   {cam:"wide",e:{face:"cry",pose:"collapse"},h:{look:"e"}},
   ["",0,"달려들려고 했다. 다리가 먼저 꺾였다.","I meant to throw myself at him. My legs gave way first.","飛びかかろうとした。その前に、足が折れた。","我想扑上去，腿却先软了。","Tôi định lao tới. Chân đã khuỵu trước."],
  ],

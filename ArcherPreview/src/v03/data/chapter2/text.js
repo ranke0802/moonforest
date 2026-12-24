@@ -88,6 +88,8 @@ export const OBJECTIVES=Object.freeze({
  "E34/table":["마왕성의 왕좌","The demon king’s throne","魔王城の玉座","魔王城的王座","Ngai vàng của ma vương"],
  "E34/room":["요아힘이 있는 방","The room where Joachim lies","ヨアヒムのいる部屋","约阿希姆所在的房间","Căn phòng của Joachim"],
  "E34/relief":["교대하기 (Tab)","Relief (Tab)","交代する（Tab）","换岗（Tab）","Đổi ca (Tab)"],
+ "E34/vain":["대답 없는 날들","Days without an answer","返事のない日々","没有回答的日子","Những ngày không lời đáp"],
+ "E34/again":["교대하기 (Tab)","Relief (Tab)","交代する（Tab）","换岗（Tab）","Đổi ca (Tab)"],
  "E34/hand":["요아힘","Joachim","ヨアヒム","约阿希姆","Joachim"],
 });
 export const TIP_TEXT=Object.freeze({

@@ -18,7 +18,8 @@ export function shuffled(count,random=Math.random){
  return order;
 }
 
-export function createLoadingLore({doc,t,random=Math.random,Observer=doc.defaultView?.MutationObserver}){
+// stories(): the story lines that fit where the story is (chapter 2 has its own, and none at its end), or null for those of chapter 1.
+export function createLoadingLore({doc,t,stories=()=>null,random=Math.random,Observer=doc.defaultView?.MutationObserver}){
  const overlay=doc.getElementById('loading'),info=doc.getElementById('loading-info');
  if(!overlay||overlay.querySelector('.v03-lore'))return null;
  const make=(tag,className,text)=>{const node=doc.createElement(tag);node.className=className;if(text!==undefined)node.textContent=text;return node;};
@@ -28,9 +29,12 @@ export function createLoadingLore({doc,t,random=Math.random,Observer=doc.default
  tip.type='button';tip.dataset.ui='';next.setAttribute('aria-hidden','true');tip.append(kind,text,next);tip.hidden=true;
  if(info)info.before(lore,tip);else overlay.append(lore,tip);
  // The deck: every tip and story hint once, in a shuffled order.
- const deck=[...LOAD_TIPS.map(id=>['tip',id]),...LOAD_STORIES.map(id=>['story',id])];
- let order=shuffled(deck.length,random),at=-1,shownPlace=null,visible=false;
+ const cards=told=>told&&!told.length?[]:[...LOAD_TIPS.map(id=>['tip',id]),...(told??LOAD_STORIES).map(id=>['story',id])];
+ let told=null,deck=cards(null),order=shuffled(deck.length,random),at=-1,shownPlace=null,visible=false;
  function showNext(){
+  let now=null;try{now=stories()??null;}catch{/* those of chapter 1 */}
+  if((now?.join()??null)!==(told?.join()??null)){told=now;deck=cards(now);order=shuffled(deck.length,random);at=-1;}
+  if(!deck.length){tip.hidden=true;return;}
   at++;if(at>=order.length){order=shuffled(deck.length,random);at=0;}
   const card=deck[order[at]];
   kind.textContent=t(card[0]==='tip'?'load.tipLabel':'load.storyLabel');text.textContent=t('load.'+card[0]+'.'+card[1]);
@@ -44,7 +48,7 @@ export function createLoadingLore({doc,t,random=Math.random,Observer=doc.default
   lore.hidden=!(show&&known);
   if(show&&!visible)showNext();
   if(!show){shownPlace=null;lore.classList.remove('is-in');tip.classList.remove('is-in');}
-  tip.hidden=!show;visible=show;
+  tip.hidden=!show||!deck.length;visible=show;
  }
  const onTap=event=>{event.preventDefault();event.stopPropagation();showNext();};
  tip.addEventListener('click',onTap);

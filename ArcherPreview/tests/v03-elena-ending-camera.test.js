@@ -124,7 +124,7 @@ test('her fall: the camera crosses her front and ends low at the viewer\'s left 
   // The rest of her fall plays out; after her last line a quiet beat, then the camera exactly as it was.
   const before=r.before;let guard=0;while(r.fight.cutActive&&guard++<4000)await r.tick(1);
   assert.equal(r.fight.cutActive,false);assert.deepEqual(r.ended,['fall']);assert.deepEqual(r.suspended,[true,false]);
-  assert.deepEqual(r.played.map(([id])=>id),['elena-fall','elena-vivian','elena-shroud','elena-gone']);
+  assert.deepEqual(r.played.map(([id])=>id),['elena-fall','elena-vivian','elena-shroud','elena-seal','elena-gone']);
   const gone=r.played.at(-1)[1];assert.ok(r.clock-gone>=E.after-DT,'a beat of '+(r.clock-gone).toFixed(2)+' s after her last line');
   assert.deepEqual(cameraState(r.camera),before,'alpha, beta, radius, fov, target and limits are back exactly');
   assert.equal(r.fight.holdsDefeat(r.step),false);assert.equal(w.storyHold,null,'nothing of hers held');
@@ -287,8 +287,11 @@ test('post-defeat dialogue shots frame fallen Elena, Vivian and shroud above the
    await runPhase('elena-shroud',[
     ['elena-shroud',0,'CLOTH',['shroud']],
     ['elena-shroud',1,'HESITATE',['elenaMid','vivHead','shroud']],
-    ['elena-shroud',2,'LOOK_BACK',['vivHead','vivMid']],
    ]);
+   closeTalk?.();closeTalk=null;
+   for(let i=0;i<200&&fight.inspect().fall!=='elena-seal';i++)await tick(1);
+   assert.equal(fight.inspect().fall,'elena-seal');
+   await runPhase('elena-seal',[['elena-seal',0,'LOOK_BACK',['vivHead','vivMid']],['elena-seal',3,'LOOK_BACK',['vivHead','vivMid']]]);
   }finally{fight.dispose();guard.dispose();scene.dispose();engine.dispose();}
  }
 });

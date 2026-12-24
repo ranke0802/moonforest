@@ -57,7 +57,7 @@ function rig(){
 test('M08 data: the talk at her altar, two objectives, five-language lines',()=>{
  const step=chapter1.QUESTS.find(q=>q.id==='M08').steps[0];
  assert.equal(step.intro,'elena-start');assert.deepEqual(step.at,{x:29,z:-25.5,radius:11});assert.equal(step.fight.length,2);
- for(const [id,n] of [['elena-start',7],['elena-half',1],['elena-turn',1],['elena-fall',4],['elena-vivian',3],['elena-shroud',3],['elena-gone',1]])assert.equal(chapter1.DIALOGUES[id].length,n,id);
+ for(const [id,n] of [['elena-start',7],['elena-half',1],['elena-turn',1],['elena-fall',4],['elena-vivian',3],['elena-shroud',2],['elena-seal',4],['elena-gone',1]])assert.equal(chapter1.DIALOGUES[id].length,n,id);
  assert.equal(chapter1.DIALOGUES['elena-end'],undefined,'she is not killed: Vivian takes her (CAVE-DUNGEON-BRIEF)');
  assert.ok(chapter1.DIALOGUES['elena-vivian'].some(l=>l.who==='비비앙')&&chapter1.DIALOGUES['inn-ending'].some(l=>/비비앙/.test(l.text)),'the inn hears who took her');
  // Astra 0024: M08 is done only after her fall plays (a save right after the blow skipped it); a charge that strikes ends there.
@@ -128,9 +128,11 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  // Astra 0026: all that comes after her stands beyond her. 2026-12-02: as seen from the hero (he stood at
  // 29,-20 when she fell at 31,-24 and is stood before her under the veil); it was as seen from the camera.
  {const ax=31-29,az=-24+20,n=Math.hypot(ax,az);for(const key of ['rift','vivian','joachim-shroud']){const q=node('v03-actor-elena-fall-'+key).position;assert.ok(((q.x-31)*ax+(q.z+24)*az)/n>1,key+' beyond her');}}
+ // She breaks the suppressor before she goes (user 2026-12-24; here there is none, and she only speaks of it).
+ r.close();await r.tick(3);assert.equal(r.played.at(-1),'elena-seal');assert.deepEqual(r.hidden,[]);
  r.close();await r.tick(22);assert.deepEqual(r.hidden,[1],'the saint goes with Vivian');assert.equal(named().filter(n=>n.startsWith('v03-actor-elena-fall')).length,0,'blocks disposed');
  assert.equal(enabled('v03-elena-rift'),false,'the rift closed');
- assert.deepEqual(r.played,['elena-fall','elena-vivian','elena-shroud','elena-gone']);
+ assert.deepEqual(r.played,['elena-fall','elena-vivian','elena-shroud','elena-seal','elena-gone']);
  // A quiet beat on the empty altar after her last line before control comes back.
  r.close();await r.tick(Math.round(E.after/.1)-3);assert.equal(r.fight.cutActive,true,'a beat after the last line');assert.deepEqual(r.ended,['turn']);
  await r.tick(6);assert.equal(r.fight.cutActive,false);assert.deepEqual(r.suspended.slice(2),[true,false]);
@@ -237,20 +239,21 @@ test('ending shots follow the spoken line, push in within a shot and return the 
  const far=r.camera.radius,lens=r.camera.fov;
  await r.tick(20);assert.ok(r.camera.radius<far,'a slow push toward the hand she holds up');assert.equal(r.camera.fov,lens,'the lens stays');
  r.close();await r.tick(30);await check(['REVEAL','PAIR','VIVIAN']);
- r.close();await r.tick(25);await check(['CLOTH','HESITATE','LOOK_BACK']);
+ r.close();await r.tick(25);await check(['CLOTH','HESITATE']);
+ r.close();await r.tick(3);await check(['LOOK_BACK','LOOK_BACK','LOOK_BACK','LOOK_BACK']);
  r.close();await r.tick(26);await check(['EMPTY']);
  r.close();await r.tick(30);assert.equal(r.camera.fov,.8);assert.deepEqual(r.ended,['fall']);
 });
 
 test('skip is available throughout the ending, releases controls and ignores a late dialogue close',async t=>{
- for(const phase of ['collapse','dark','elena-fall','rift','elena-shroud','vanish','elena-gone']){
+ for(const phase of ['collapse','dark','elena-fall','rift','elena-shroud','elena-seal','vanish','elena-gone']){
   const r=rig();try{
    const witch=r.foe(2,1);r.battle.encounters.push(witch);r.battle.residentPhase=2;r.setIntro(true);
    r.frame();witch.brain.hp=0;
    for(let i=0;i<330;i++){
     await r.tick(1);const active=r.fight.inspect().fall;
     if(active===phase)break;
-    if(['elena-fall','elena-vivian','elena-shroud'].includes(active))r.close();
+    if(['elena-fall','elena-vivian','elena-shroud','elena-seal'].includes(active))r.close();
    }
    assert.equal(r.fight.inspect().fall,phase);
    const skip=r.document.querySelector('.v03-ending-skip');assert.ok(skip);

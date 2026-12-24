@@ -22,6 +22,8 @@ const QUEST_XP=Object.freeze({
   E21:60,E22:120,E23:60,E24:160,E25:140,E26:240,E27:60,E28:180,E29:80,E30:240,E31:40,E32:160,E33:220,E34:60,
   // Jeffrey's defense errand: its stages already pay kill XP (about 84 foes); this is the report.
   W01:120,
+  // The cave awake (cave-depths.js): the word to Valtan after five levels.
+  W02:160,
 });
 const MONSTER_XP=Object.freeze({
   fox:10,boar:16,'wild-boar':16,'gray-wolf':18,'stylized-wolf':18,'wolf-2':18,'wolf-3':18,

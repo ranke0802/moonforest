@@ -135,6 +135,12 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   // The other picture glows from here: Tab. Unpressed, his body calls by itself.
   if(numb.t>26)callOver(s);
  }
+ // Tab in his last fight: the first time he says her name, and only then the word. (Pressed early it was over in six seconds, 2026-12-24.)
+ function callAgain(s){
+  if(!numb||numb.over||numb.t<(numb.named?numb.named+2.4:7))return;
+  if(numb.named){void callOver(s);return;}
+  numb.named=numb.t;numb.said=true;const row=lines(s.chat)?.slice(-2,-1);if(row?.length){chat?.stop();chat?.play(s.chat+'-name',[{...row[0],seconds:2.4}]);}
+ }
  async function callOver(s){
   if(numb?.over||story.log?.step?.()!==s)return;numb??={t:0};numb.over=true;chat?.stop();const visit=left;
   const last=lines(s.chat)?.slice(-1);if(last)chat?.play(s.chat+'-last',[{...last[0],seconds:2.6}]);
@@ -203,7 +209,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  // ---- what the party tells ----
  function heard(event){
   const s=story.log?.step?.();if(!story.started||!s)return;
-  if(event.type==='call'){if(s.type==='numb'&&(numb?.t??0)>5)void callOver(s);return;}
+  if(event.type==='call'){if(s.type==='numb')callAgain(s);return;}
   // Tab, and nobody there.
   if(event.type==='silence'){if(answered>0||chat?.active||story.dialogueOpen)return;answered=9;const row=lines(content.SILENCE??'');if(row)chat?.play(content.SILENCE,row);return;}
   if(s.beat||event.type!==s.type||!within(s.at))return;

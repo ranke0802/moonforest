@@ -81,7 +81,7 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,load
   const r=run,record=r?.byId.get(event.id);
   if(!record||record.killed)return;
   record.killed=true;r.killed++;
-  onDefeat?.({...event,family:'goblin',wave:r.plan.stage});
+  onDefeat?.({...event,family:r.plan.family==='own'?event.kind:'goblin',wave:r.plan.stage});
  }
  function getFactory(){
   return factoryJob??=Promise.resolve().then(loadEnemies).then(module=>{
@@ -103,11 +103,11 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,load
   if(r!==run||!current()||r.ended||r.pending||!r.queue.length||clock<r.retryAt||alive(r)>=r.plan.maxAlive)return;
   const kind=r.queue.shift(),index=r.spawned++,plan=r.plan,navigation=world.navigation;
   // Rows stack away from the palisade, so every foe arrives outside it (2026-11-30, user: they appeared inside).
-  const from=spot(navigation,r.origin,index,1.5,-r.dx,-r.dz,plan.at.z),rally=spot(navigation,r.rally,index,1.7,-r.dx,-r.dz,plan.at.z);
+  const front=plan.front??plan.at.z,from=spot(navigation,r.origin,index,1.5,-r.dx,-r.dz,front),rally=spot(navigation,r.rally,index,1.7,-r.dx,-r.dz,front);
   const id=`wave-${plan.stage}-${index+1}`,valid=()=>current()&&run===r;
   r.pending++;
   (isBeast(kind)?getBeasts():getFactory()).then(made=>valid()?made.create({kind,id,x:from.x,z:from.z,yaw:Math.atan2(plan.at.x-from.x,plan.at.z-from.z),
-   home:{x:plan.at.x,z:plan.at.z,radius:HOLD_RADIUS,combatRadius:8},player:getPlayer(),isCurrent:valid}):null)
+   home:{x:plan.at.x,z:plan.at.z,radius:HOLD_RADIUS,combatRadius:8},player:getPlayer(),isCurrent:valid,...(plan.rise&&kind==='zombie'?{emerge:true}:{})}):null)
    .then(handle=>{
     if(!handle)return;
     if(!valid()){handle.dispose();return;}

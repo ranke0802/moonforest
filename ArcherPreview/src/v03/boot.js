@@ -597,7 +597,7 @@ export function setupV03(api){
  const party=createParty({api,doc,root,played,sound:(cue,options)=>api.playSound?.(cue,options),onEvent:event=>{stage2?.heard(event);militia?.heard(event);}});
  // The scenes' own sounds by name (data/chapter2/act*.js cues).
  const STAGE_SOUNDS={bell:['v03_watch_bell',{volume:1}],bellsoft:['v03_watch_bell',{volume:.45,rate:.97}],alarm:['v03_alarm_bell',{volume:.9}],dart:['v04_poison_dart'],heart:['v04_heartbeat'],shatter:['v04_emblem_shatter'],bargain:['v04_dark_bargain'],tear:['v04_turn_tear',{volume:.9,rate:.8}],orb:['v04_light_gather',{volume:.7,rate:1.25}],herb:['gold_pickup',{volume:.35,rate:1.35}],whinny:['v03_horse_whinny',{volume:.8}]};
- const stageSound=(cue,options)=>{if(cue==='silence'){api.setQuiet?.(true,.8);return;}const row=STAGE_SOUNDS[cue];if(row)api.playSound?.(row[0],row[1]);else api.playSound?.(cue,options);};
+ const stageSound=(cue,options)=>{if(cue==='suppressor'){story.suppressor?.burst?.({sound:part=>part==='gather'?api.playSound?.('v04_light_gather',{volume:.9,rate:.7}):api.playSound?.('v04_emblem_shatter',{volume:1,rate:.72})});return;}if(cue==='silence'){api.setQuiet?.(true,.8);return;}const row=STAGE_SOUNDS[cue];if(row)api.playSound?.(row[0],row[1]);else api.playSound?.(cue,options);};
  const director=createStageDirector({doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>stage2?.cueSky(cue)});
  const partyChat=createPartyChat({doc,host:root});
  stage2=createChapterStage({api,story,party,director,chat:partyChat,content:sharedStory,sound:stageSound,makeTurn:()=>createElenaTurnPlay({api,doc,t,party,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeRival:()=>createPartyRival({api,doc,host:root,incoming:foe=>party.incoming(foe),gathering:()=>!!party.gathering,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
@@ -652,7 +652,7 @@ export function setupV03(api){
  let liveText=null;
  const skipSplashLang=!!(duel||cavePreview);
  const langReady=(skipSplashLang?useLanguage(readLanguage(languageStore)??'ko',{doc}).finally(()=>{try{view?.__moonforestSplash?.packReady?.();}catch{/* the splash is gone */}}):api.languageStorage?Promise.resolve(view?.__moonforestSplash?.picked??view?.__moonforestSplash?.done).then(()=>useLanguage(readLanguage(languageStore)??'ko',{doc})).finally(()=>{try{view?.__moonforestSplash?.packReady?.();}catch{/* the splash is gone */}}):startLanguage(view)).then(()=>{
-  if(state.disposed)return;localizeChapter(content,source);title.relabel();transfer?.mount();mountLanguageSetting();gate.enable();translateTree(doc.getElementById('app'));translateTree(doc.getElementById('loading'));translateLabels(doc.getElementById('app'));liveText=watchTranslations(doc,{selectors:['#motion-speed-dialog','#minimap-travel-dialog','#hud-layout-dialog','#diagnostic-detail-dialog']});mountControlsGuide(doc,content);loadingLore??=createLoadingLore({doc,t});state.langReady=true;
+  if(state.disposed)return;localizeChapter(content,source);title.relabel();transfer?.mount();mountLanguageSetting();gate.enable();translateTree(doc.getElementById('app'));translateTree(doc.getElementById('loading'));translateLabels(doc.getElementById('app'));liveText=watchTranslations(doc,{selectors:['#motion-speed-dialog','#minimap-travel-dialog','#hud-layout-dialog','#diagnostic-detail-dialog']});mountControlsGuide(doc,content);loadingLore??=createLoadingLore({stories:()=>story?.lore??null,doc,t});state.langReady=true;
  }).catch(error=>{console.warn('[MoonForest 0.4] language setup failed',error);state.langReady=true;});
  const splash=view?.__moonforestSplash;
  function report(error){console.error('[MoonForest 0.4]',error);api.toast?.(t('toast.failed'));state.busy=false;}
@@ -720,7 +720,7 @@ export function setupV03(api){
   }
  }
  // ----- the end of a chapter: a card with the way on, and a button that stays (chapter-end.js) -----
- const LAST_WORD=4.4,over={id:null,wait:0,told:false,dark:false};let endCard=null;
+ const LAST_WORD=8,over={id:null,wait:0,told:false,dark:false};let endCard=null;
  function goToChapter(id){
   const progress=chaptersFor(save.journey);if(!progress.available(id))return;
   save.touch(metaPatch());const destination=progress.select(id,{current:save.meta()});if(!destination){api.toast?.(t('toast.noStorage'));return;}
@@ -742,7 +742,7 @@ export function setupV03(api){
   if(id===null)story.setOnward(null);else story.setOnward(chapterEndWords(id).label,openEnd);
   if(now&&chapterEndWords(id).next){over.told=true;void toChapters();}
   // Chapter 2 ends on one word in the dark. It stays dark a while: no reward and no card over it (at the longest a few seconds, whatever happens).
-  else if(now&&id!==null&&director){over.wait=LAST_WORD;over.dark=true;director.black(true);view?.setTimeout?.(light,LAST_WORD*1000+1500);}
+  else if(now&&id!==null&&director){over.wait=LAST_WORD;over.dark=true;director.black(true);for(const at of [1800,4300])view?.setTimeout?.(()=>{if(over.dark)api.playSound?.('v04_heartbeat',{volume:.7});},at);view?.setTimeout?.(light,LAST_WORD*1000+1500);}
  }
  async function toChapters(){
   const slot=save.slot;save.touch(metaPatch());saveStore?.captureSlotBackup(slot);

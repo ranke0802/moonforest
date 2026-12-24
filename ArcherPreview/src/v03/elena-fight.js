@@ -92,6 +92,9 @@ export const ELENA_FIGHT=Object.freeze({
  // (carry) before its talk; the vanishing implodes (implode), flashes white and the rift closes.
  rift:Object.freeze({open:1.2,flash:.9,step:Object.freeze([1,1.9]),back:2.1,talk:2.5,height:2.9}),
  shroud:Object.freeze({carry:1.4,talk:1.7}),
+ // Before she goes she breaks what held the mana stone down (user 2026-12-24, suppressor.js): her hand rises (look), the light draws together
+ // round the device and it bursts (at look + .9), a while on what is left of it, then the talk.
+ seal:Object.freeze({look:1.0,burst:1.9,talk:3.7}),
  vanish:Object.freeze({implode:1.05,flash:1.2,close:1.75,talk:2.0}),
  // Her fall opens on the witch going down (2026-11-30, user: the clear was over too soon; a wide turn
  // about her that ends low on her left with all of her in view while she collapses, then a while on her).
@@ -137,8 +140,10 @@ const HESITATE=shot(-.50,-.30,.38,-.22,1.32,5.85,.82), LOOK_BACK=shot(2.20,-.45,
 const DEPART=shot(1.2,.2,1,-.42,1.5,6.2,.8), EMPTY=shot(3,0,1.2,0,1.48,7.5,.8);
 // The cave's resurrection altar (its mesh bounds' centre, read in the running game).
 const ALTAR=Object.freeze({x:29,z:-39.5});
-const ENDING_SHOTS={SWORD,SAINT,HAND,PLEA,TEAR,REVEAL,PAIR,VIVIAN,CARRY,CLOTH,HESITATE,LOOK_BACK,DEPART,EMPTY};
-const FALL_LINES=[SWORD,SAINT,HAND,PLEA],VIVIAN_LINES=[REVEAL,PAIR,VIVIAN],SHROUD_LINES=[CLOTH,HESITATE,LOOK_BACK];
+// The suppressor (suppressor.js SUPPRESSORS.great), from the room: where it stands, not along the stage's line. DEVICE while it bursts, RUIN closer on what is left.
+const device=(y,angle,beta,r,fov)=>Object.freeze({device:true,along:0,side:0,y,angle,beta,r,fov}),DEVICE=device(1.55,.10,1.40,7.6,.72),RUIN=device(1.25,-.16,1.33,5.4,.66);
+const ENDING_SHOTS={DEVICE,RUIN,SWORD,SAINT,HAND,PLEA,TEAR,REVEAL,PAIR,VIVIAN,CARRY,CLOTH,HESITATE,LOOK_BACK,DEPART,EMPTY};
+const FALL_LINES=[SWORD,SAINT,HAND,PLEA],VIVIAN_LINES=[REVEAL,PAIR,VIVIAN],SHROUD_LINES=[CLOTH,HESITATE],SEAL_LINES=[LOOK_BACK,RUIN,LOOK_BACK,LOOK_BACK];
 // A held foe that keeps its last pose (the fallen witch: nothing of hers runs while the camera stays on her).
 const still=()=>{};
 // The framing's results, reused every frame: the distance her box needs, and the tan(fov/2) it needs at a distance.
@@ -146,7 +151,7 @@ const FIT={need:0,tan:0};
 // The camera on `from`'s side of `to`, looking at it (ArcRotate alpha).
 const alphaFrom=(from,to)=>Math.atan2(from.z-to.z,from.x-to.x);
 
-export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>key,onStage=()=>{},onCutEnd=()=>{},playScene=()=>Promise.resolve(),cancelScene=()=>{},introduced=()=>false,turnSeen=()=>false,onTurnSeen=()=>{},ground=()=>0,reduced=reducedMotion,makeVivian=createVivianVisual,savedPhase=()=>1,savePhase=()=>{}}){
+export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>key,onStage=()=>{},onCutEnd=()=>{},playScene=()=>Promise.resolve(),cancelScene=()=>{},introduced=()=>false,turnSeen=()=>false,onTurnSeen=()=>{},ground=()=>0,reduced=reducedMotion,makeVivian=createVivianVisual,suppressor=()=>null,savedPhase=()=>1,savePhase=()=>{}}){
  const F=ELENA_FIGHT;
  // camera/fov/target: the camera as the cut found it, put back by end().
  const cut={active:false,done:false,kind:null,time:0,revealAt:null,radius:null,limit:null,lower:null,beta:null,betaLimit:null,alpha:null,veil:null,veilOn:false,held:null,lineSaid:false,introShot:-1,
@@ -154,7 +159,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   camera:null,fov:null,target:{x:0,y:0,z:0},aimed:false,
   pulsed:false,flashed:false,domainFired:false,titled:false,opened:false,scored:false,skipped:false,short:false,asking:0,staged:false,asked:false,wiped:false,seconds:0,late:0,after:0,saint:null,introLine:-1,introWho:null,introBurst:false,introDone:false};
  // end: the opening turn about the falling witch (planEnding, updateEnding); halo holds her nodes only while the cut plays.
- const fall={revision:0,line:0,lineAt:0,shot:null,phase:null,done:false,at:{x:0,z:0},away:{x:0,z:1},summoned:null,talking:false,blocks:[],rift:{x:0,y:0,z:0},vivian:null,shroud:null,from:{x:0,z:0},to:{x:0,z:0},flashed:false,step2:false,
+ const fall={revision:0,line:0,lineAt:0,shot:null,phase:null,done:false,at:{x:0,z:0},away:{x:0,z:1},summoned:null,talking:false,blocks:[],rift:{x:0,y:0,z:0},vivian:null,shroud:null,from:{x:0,z:0},to:{x:0,z:0},flashed:false,step2:false,sealed:false,broke:false,
   staged:false,pose:null,posed:null,poseScene:null,reach:0,plea:0,altar:{x:0,z:-1},warmed:false,saint:{foe:null,x:0,y:0,z:0,sx:1,sy:1,sz:1},
   end:{clip:5.2,from:0,sweep:0,beta:1.2,front:0,floor:0,gentle:false,halo:[],box:{x0:0,y0:0,z0:0,x1:0,y1:0,z1:0},base:{x:0,y:0,z:0}}};
  // A block's placement (placeholder-actor.js visuals freeze their matrices: moving or scaling means placing again).
@@ -584,6 +589,8 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   else if(phase==='elena-shroud')shot=SHROUD_LINES[index];
   else if(phase==='rift')shot=cut.time<F.rift.step[0]?TEAR:REVEAL;
   else if(phase==='shroud')shot=CARRY;
+  else if(phase==='seal')shot=cut.time<F.seal.look?LOOK_BACK:DEVICE;
+  else if(phase==='elena-seal')shot=SEAL_LINES[index];
   else if(phase==='vanish')shot=DEPART;
   else if(phase==='elena-gone'||phase==='over')shot=EMPTY;
   if(!shot)return;
@@ -591,10 +598,11 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   const a=shot===EMPTY?fall.altar:fall.away,at=fall.at,gentle=fall.end.gentle;
   const elapsed=fall.talking?cut.time-fall.lineAt:cut.time;
   const u=gentle?0:ease(elapsed/(shot===REVEAL?1.75:1.5));
-  const x=at.x+a.x*shot.along-a.z*shot.side,z=at.z+a.z*shot.along+a.x*shot.side;
-  let y=floor+shot.y;
+  const G=shot.device?suppressor()?.at:null;if(shot.device&&!G)return;
+  const x=G?G.x:at.x+a.x*shot.along-a.z*shot.side,z=G?G.z:at.z+a.z*shot.along+a.x*shot.side;
+  let y=(G?ground(x,z):floor)+shot.y;
   if(shot===REVEAL)y+=(gentle||phase==='elena-vivian'?1:u)*.66;
-  const alpha=Math.atan2(-a.z,-a.x)+shot.angle;
+  const alpha=(G?Math.atan2(at.z-z,at.x-x):Math.atan2(-a.z,-a.x))+shot.angle;
   const changed=fall.shot!==shot;
   // A cut lands on the new subject immediately. Movement inside that shot is independent of reading speed.
   // Within a shot: a slow push toward her face, toward the hand she holds up, back from the empty floor.
@@ -746,7 +754,21 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
      setVisualVisibility(fall.shroud,ease(k*1.32));
      put(fall.shroud,sx,sy+.42*(1-settle),sz,Math.atan2(a.x,a.z),1);
     }
-    if(now>=F.shroud.talk){if(fall.shroud)setVisualVisibility(fall.shroud,1);rift?.setPillar?.(sx,sy,sz,0);talk('elena-shroud','vanish');}
+    if(now>=F.shroud.talk){if(fall.shroud)setVisualVisibility(fall.shroud,1);rift?.setPillar?.(sx,sy,sz,0);talk('elena-shroud','seal');}
+    break;
+   }
+   case 'seal':{
+    const S=F.seal,device=suppressor(),v=fall.vivian,at0=v?.at;
+    if(!fall.sealed){
+     fall.sealed=true;fall.broke=false;
+     // She turns from them to it and lifts her hand.
+     const G=device?.at;if(v&&at0&&G)put(v,at0.x,at0.y,at0.z,Math.atan2(G.x-at0.x,G.z-at0.z));v?.play?.('Hand_on_Hip_Gesture');
+     if(!device){talk('elena-seal','vanish');break;}
+    }
+    if(!fall.broke&&now>=S.look){fall.broke=true;device?.burst?.({flash:()=>{cut.shake=Math.max(cut.shake,.34);frame().flash('#c79bff',.5,620);},sound:cue=>{const at={x:device.at.x,y:ground(device.at.x,device.at.z)+1.5,z:device.at.z};
+     if(cue==='gather')api.playSound?.('v04_light_gather',{volume:.9,rate:.7,position:at});else{api.playSound?.('v04_emblem_shatter',{volume:1,rate:.72});api.playSound?.('boss_slam',{volume:.8,rate:.8});}}});}
+    if(now>S.look&&now<S.burst)cut.shake=Math.max(cut.shake,.02+.05*(now-S.look));
+    if(now>=S.talk)talk('elena-seal','vanish');
     break;
    }
    case 'vanish':{
@@ -840,7 +862,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   line(index,said){
    if(cut.kind==='fall'){
     fall.line=index;fall.lineAt=cut.time;
-    if(fall.phase==='elena-shroud'&&index===2&&fall.vivian){
+    if(fall.phase==='elena-seal'&&index===3&&fall.vivian){
      const at=fall.vivian.at,hero=player?.position;
      if(at&&hero)put(fall.vivian,at.x,at.y,at.z,Math.atan2(hero.x-at.x,hero.z-at.z));
      fall.vivian.play?.('Hand_on_Hip_Gesture');
@@ -910,7 +932,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
     let ax=from?p.x-from.x:0,az=from?p.z-from.z:0;
     if(Math.hypot(ax,az)<.4){ax=Number.isFinite(alpha)?-Math.cos(alpha):0;az=Number.isFinite(alpha)?-Math.sin(alpha):1;}
     const n=Math.hypot(ax,az)||1;fall.away.x=ax/n;fall.away.z=az/n;
-    fall.phase='collapse';fall.flashed=false;start('fall',p.x,p.y+2,p.z);planEnding(second);updateFall(0,second);view();
+    fall.phase='collapse';fall.flashed=fall.sealed=fall.broke=false;start('fall',p.x,p.y+2,p.z);planEnding(second);updateFall(0,second);view();
    }
   },
   // story.js: the witch's defeat counts for M08 only when her fall has played (Astra 0024: the quest

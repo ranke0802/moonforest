@@ -20,11 +20,13 @@ export const PROP_MODELS=Object.freeze({
  'halian-sword':Object.freeze({url:new URL('./models/props/halian-sword.glb',import.meta.url),outline:'sword',pixels:.35}),
  'halian-armor':Object.freeze({url:new URL('./models/props/halian-armor.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
  'joachim-shroud':Object.freeze({url:new URL('./models/props/joachim-shroud.glb',import.meta.url),outline:'scarecrow',pixels:.55,brightness:.72}),
- // 0.4 (chapter 2 and the plains): the roadside goddess, her village statue with its name plate left empty, the stone that
- // drinks mana under the forest, and the saint's emblem.
+ // 0.4 (chapter 2 and the plains): the roadside goddess, her village statue with its name plate left empty, and the
+ // saint's emblem.
  'goddess-fork':Object.freeze({url:new URL('./models/props/goddess-fork.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
  'goddess-statue':Object.freeze({url:new URL('./models/props/goddess-statue.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
- 'mana-suppressor':Object.freeze({url:new URL('./models/props/mana-suppressor.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
+ // Vivian's mana suppressor, standing and broken (suppressor.js; GPT concept, Meshy, 2026-12-24).
+ 'suppressor-whole':Object.freeze({url:new URL('./models/props/suppressor-whole.glb',import.meta.url),outline:'scarecrow',pixels:.45,brightness:.9}),
+ 'suppressor-broken':Object.freeze({url:new URL('./models/props/suppressor-broken.glb',import.meta.url),outline:'scarecrow',pixels:.45,brightness:.9}),
  'holy-emblem':Object.freeze({url:new URL('./models/props/holy-emblem.glb',import.meta.url),outline:'scarecrow',pixels:.4}),
  'inn-sign':Object.freeze({url:new URL('./models/props/inn-sign.glb',import.meta.url),outline:'scarecrow',pixels:.45}),
  // Drawn in code (scripts note in Docs/0.4/CHANGELOG.md): the watchtower's bell and blanket, a clump of moonwort.

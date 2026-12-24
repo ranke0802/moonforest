@@ -50,7 +50,7 @@ export const PLACES=Object.freeze({
 // On the lookout hill of the plains (great-plains-layout-base.js PLAINS_LOOKOUT), under and past its old oak.
 const HERBS=Object.freeze([{x:-29.2,z:-15.4},{x:-22.6,z:-18.2},{x:-25.4,z:-23.6}]);
 const SPRING_SUMMER_ONLY=['E30/bell','E30/stand','E30/dart','E30/numb','E30/run','E30/reach','E30/close1','E30/close2','E30/close3','E30/farewell','E30/silence','E30/rage'];
-const DARK=['E31/door','E31/woods','E31/cave','E32/lab','E32/dark','E32/halian','E32/sleepless','E32/road','E33/rika','E33/duel','E33/fear','E33/turn','E33/witch','E33/fall','E34/table','E34/room','E34/relief','E34/hand'];
+const DARK=['E31/door','E31/woods','E31/cave','E32/lab','E32/dark','E32/halian','E32/sleepless','E32/road','E33/rika','E33/duel','E33/fear','E33/turn','E33/witch','E33/fall','E34/table','E34/room','E34/relief','E34/vain','E34/again','E34/hand'];
 const HALIAN_AWAY=['E22/alarm','E22/gate','E22/wound','E22/tend','E22/meet','E22/cover','E28/forest','E28/camp','E28/vial',...SPRING_SUMMER_ONLY,...DARK];
 // From the last alarm on the village is behind its doors (he sends the wounded to the inn), and it knows nothing yet of
 // that evening: nobody stands in the street with a summer day's talk while he lies at the gate, nor when she comes by later.
@@ -196,14 +196,14 @@ export function elenaJournal(lang){
    ['home',{type:'reach',map:'village'}],
   ]),
   quest('E29',80,[
-   ['walk',{type:'talk',targets:['smith','elder','foster-father','youth'],dialogues:{smith:'c2-day-smith',elder:'c2-day-elder','foster-father':'c2-day-valtan',youth:'c2-day-youth'},need:3}],
+   ['walk',{type:'talk',targets:['smith','elder','foster-father','youth'],dialogues:{smith:'c2-day-smith',elder:'c2-day-elder','foster-father':'c2-day-valtan',youth:'c2-day-youth'},need:3,must:['foster-father']}],
    ['ask',talk('chief','c2-ask')],
    ['promise',scene('village','c2-promise',{at:near(PLACES.gate,5),wait:.4})],
   ]),
   quest('E30',0,[
    ['water',scene('village','c2-water',{at:near(PLACES.ward,6),wait:.4})],
    ['bell',scene('village','c2-alarm-last',{wait:1.2,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.6}]})],
-   ['stand',{type:'defeat',map:'village',count:7,at:PALISADE,raid:raid([GOBLIN,GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,GOBLIN],{maxAlive:5,hp:.38,damage:.6})}],
+   ['stand',{type:'defeat',map:'village',count:7,at:PALISADE,raid:raid([GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,GOBLIN,GOBLIN],{maxAlive:5,hp:.38,damage:.6}),uncounted:true}],
    ['dart',scene('village','c2-dart',{wait:.9})],
    ['numb',{type:'numb',map:'village',at:PALISADE,chat:'c2-numb',raid:raid([GOBLIN,GOBLIN,GOBLIN,HOB],{maxAlive:4,hp:9,damage:.34})}],
    ['run',{type:'reach',map:'village',at:{x:PLACES.fallen.x,z:PLACES.fallen.z,radius:7},chat:'c2-run',chatWhen:'now'}],
@@ -236,13 +236,16 @@ export function elenaJournal(lang){
    ['fear',scene('witch-cave','c2-fear',{wait:.2})],
    // The turn of chapter 1, seen from inside it (party/elena-turn-play.js).
    ['turn',{type:'turn',map:'witch-cave',stand:{x:29,z:-27.4}}],
-   ['witch',{type:'duel',map:'witch-cave',at:near(PLACES.rival,20),chat:'c2-witch',form:'witch',stand:{x:29,z:-27.4},bout:{rises:4,final:true,skill:[1,1],might:2.4,blow:.5,steady:true,least:36,whole:true,ends:.2,longest:150,reach:1.15},says:['c2-witch-1','c2-rise-4','c2-witch-2','c2-rise-5','c2-witch-3']}],
+   ['witch',{type:'duel',map:'witch-cave',at:near(PLACES.rival,20),chat:'c2-witch',form:'witch',stand:{x:29,z:-27.4},bout:{rises:4,final:true,skill:[1,1],might:2.4,blow:.5,steady:true,least:36,whole:true,ends:.2,longest:150,reach:1.15},says:['c2-witch-1','c2-rise-4','c2-witch-2','c2-rise-5']}],
    ['fall',scene('witch-cave','c2-fall',{wait:.2,lowered:true})],
   ]),
   quest('E34',0,[
    ['table',scene('witch-cave','c2-table',{wait:.6})],
    ['room',scene('witch-cave','c2-room',{wait:.6})],
-   ['relief',{type:'swap',map:'witch-cave',beat:beat('Tab','call','swap',{cue:{set:'room',cam:'near',e:{pose:'kneelLow',look:'j'}}})}],
+   ['relief',{type:'swap',map:'witch-cave',beat:beat('Tab','call','swap',{vain:true,cue:{set:'room',cam:'near',e:{pose:'kneelLow',look:'j'}}})}],
+   // Not the first time she says it, nor the tenth (red team, 2026-12-24).
+   ['vain',scene('witch-cave','c2-vain',{wait:.6})],
+   ['again',{type:'swap',map:'witch-cave',beat:beat('Tab','call','swap',{cue:{set:'room',cam:'near',e:{pose:'kneelLow',look:'j'}}})}],
    ['hand',scene('witch-cave','c2-hand',{wait:.8})],
   ]),
  ];
@@ -254,6 +257,8 @@ export function elenaJournal(lang){
   // Idle talk changes once the summer has been spent together (user 2026-12-22: careful at first).
   // The blossom road of the plains: in flower when she comes and once all is told, green through the summer between.
   // The other trees (season-tint.js): autumn from the smoke in the woods to that night.
+  // Vivian's suppressor (suppressor.js): she breaks it as she takes the two of them away (c2-fall). The throne and the room stand on the same stone: none there.
+  SUPPRESSOR:Object.freeze({broken:log=>!!log&&(log.finished||log.hasReached('E34')),hidden:log=>!!log&&(log.finished||log.hasReached('E34'))}),
   leaves:log=>log&&!log.finished&&log.hasReached('E28')&&!log.hasReached('E32')?'autumn':null,
   season:log=>!log||log.finished||!log.hasReached('E23')||log.hasReached('E32')?'bloom':'green',
   // The hill of the old oak: the bear of chapter 1 has not come to it yet, nor the one by the river at the forest's road
@@ -262,12 +267,21 @@ export function elenaJournal(lang){
   // The shaman's camp is his and the ones with him: the goblins who live in that wood kept coming at them in the fight, and stood
   // there the moment Halian had said that none was left (seen 2026-12-24).
   HUSH:Object.freeze([Object.freeze({at:Object.freeze(['E28/camp','E28/vial','E28/home']),map:'monster-forest',x:0,z:1,radius:24}),
+   // What they say to each other on the horse is not said while a wolf bites (red team, 2026-12-24).
+   Object.freeze({at:Object.freeze(['E25/ride','E25/herbs','E25/rain']),map:'great-plains',x:0,z:0,radius:400}),
    // That night she gets up at the witch's hand and goes down with her: nothing of the wood comes near the witch.
    Object.freeze({at:Object.freeze(['E31/woods','E31/cave']),map:'monster-forest',x:0,z:0,radius:400})]),
   RIVAL_AT:PLACES.rival,
   FAMILIAR:'E26/captain',
   // Elena is the apprentice saint until the night she gives herself away (E32), and again once all is told and it is spring.
-  CALLED:(name,log)=>name==='엘레나'&&(!log||log.finished||!log.hasReached('E32'))?'견습성녀 엘레나':null,
+  // Joachim is only Joachim once she has called him by his name (E24), and whoever comes in with the sword wears no rank for her.
+  CALLED:(name,log)=>name==='엘레나'&&(!log||log.finished||!log.hasReached('E32'))?'견습성녀 엘레나':name==='요아힘'&&log&&(log.finished||log.hasReached('E25'))?'#요아힘':name==='리카'&&log&&(log.finished||log.hasReached('E33'))?'#리카':null,
+  // Quests that end on something no number should follow: what they give is given without a word (red team, 2026-12-24).
+  QUIET:Object.freeze(['E25','E27','E29','E30','E31','E32','E33','E34']),
+  // Steps over which nothing of the game is written: no loot, no "out of breath". Before they have spoken she is not asked to dress him either.
+  STILL:Object.freeze(['E22/gate','E22/wound','E22/tend','E22/meet','E30/stand','E30/dart','E30/numb','E30/run','E30/reach','E30/close1','E30/close2','E30/close3','E30/farewell','E30/silence','E30/rage','E33/turn','E33/witch','E33/fall']),
+  // What the loading picture says in this chapter (loading-lore.js); from E30 on, nothing.
+  LORE:log=>log&&!log.finished&&log.hasReached('E30')?[]:['relief','bell','road'],
   // From here on the ribbon is on Joachim's arm; she ties it in the scene before (act1.js c2-meet, cue ribbon).
   RIBBON:'E22/cover',
   // Tab after that evening.

@@ -25,6 +25,7 @@ import {PLAINS_MONSTER_SPAWNS} from '../src/plains-monster-spawns.js';
 import {mapPortals,mapForCharacter,MAP_PORTALS,FOREST_SPAWN,CAVE_SPAWN} from '../src/map-route.js';
 import {ELENA_HOME} from '../src/elena-spec.js';
 import {createWaveRaid} from '../src/v03/defense-waves.js';
+import {SUPPRESSORS} from '../src/v03/suppressor.js';
 import {CHAPTER_COMBAT} from '../src/v03/chapter-enemy-brain.js';
 import {questKey} from '../src/v03/chapter-progress.js';
 import {questExperience} from '../src/v03/character-progression.js';
@@ -429,6 +430,7 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
  const did=new Set();
  async function afterQuest(id){
   if(!errands)return;
+  if(id==='M14'){await runner.accept('W02');await quietCave(h,p);}
   if(id==='M10'){await runner.accept('S02');await runner.run('S02');}
   if(id==='M03'){await runner.accept('S03');await runner.run('S03');}
   if(id==='M04'){
@@ -644,8 +646,20 @@ async function sweepErrands(h,p){
   const state=errandState(h);if(state.finished.includes(errand.id))continue;
   if(!state.active[errand.id]&&!await runner.accept(errand.id))continue;
   if(errand.id==='W01'){if(h.shell.story.waves.phase!=='fight'&&!(errandState(h).active.W01?.count>=10))await p.talk('youth');await defendPalisade(h,p,{loseAt:0,leaveAt:0});}
+  else if(errand.id==='W02')await quietCave(h,p);
   else await runner.run(errand.id);
  }
+}
+// The cave awake (cave-depths.js): five levels, each begun at the small suppressor by the mouth of the cave, then the word to Valtan.
+async function quietCave(h,p){
+ const depths=h.shell.story.depths,count=()=>errandState(h).active.W02?.count??5;
+ for(let level=count()+1;level<=5;level++){
+  if(h.state.mapId!=='witch-cave')await p.goTo('witch-cave');Object.assign(h.player.position,{x:SUPPRESSORS.small.x,z:SUPPRESSORS.small.z});p.frames(6);await settle();
+  if(!depths.near){p.note('막힘',`심층 ${level}단계: 억제기에서 시작할 수 없음`);return false;}h.click('.v03-prompt');p.frames(3);
+  for(let i=0;i<400&&depths.running;i++){const at=depths.guide();if(at)Object.assign(h.player.position,{x:at.x,z:at.z});p.frames(12);await settle(4);for(const foe of h.raidFoes.made)if(!foe.disposed&&foe.encounter.brain.hp>0)h.raidFoes.kill(foe);}
+  if(depths.running||count()<level&&level<5){p.note('막힘',`심층 ${level}단계가 끝나지 않음`);return false;}
+ }
+ await p.talk('foster-father');return true;
 }
 // Records written before 11/27: {quest:index in the old order,step,count,done}, no v.
 const OLD_STEPS=Object.freeze({M00:4,M01:1,M02:1,M03:3,M04:2,M05:2,M06:3,M07:3,M08:1,M09:1});

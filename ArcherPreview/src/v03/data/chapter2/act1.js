@@ -164,6 +164,7 @@ export const ACT1=Object.freeze({
   ["엘레나",1,"요아힘 씨 일로 왔어요. 선생님께 검을 배우셨다고 해서요.","It’s about Joachim. They say he learned the sword from you.","ヨアヒムさんのことで来ました。先生に剣を習ったと聞いて。","我是为约阿希姆先生的事来的。听说他的剑是跟您学的。","Tôi đến vì chuyện anh Joachim. Nghe nói anh ấy học kiếm từ thầy."],
   ["발탄",0,"딸이 집을 나간 해 겨울이었지요. 온몸에 그을음을 묻힌 녀석이 문 앞에 서 있더군요.","It was the winter of the year my daughter left. A boy stood at my door, black with soot from head to foot.","娘が家を出た年の冬でした。全身煤だらけの若造が、戸口に立っておりまして。","那是我女儿离家那年的冬天。一个浑身烟灰的小子站在我门口。","Đó là mùa đông năm con gái tôi rời nhà. Một thằng nhóc đen nhẻm bồ hóng đứng trước cửa."],
   ["발탄",0,"목검이 하나 남아 있었습니다. 쥐여 줬더니, 지금껏 내려놓질 않습니다.","There was one wooden sword left in the house. I put it in his hand. He hasn’t set it down since.","木剣が一本、余っておりました。握らせたら、今日まで置こうとしません。","家里正好剩一把木剑。我塞给他，他到现在都没放下。","Trong nhà còn thừa một thanh kiếm gỗ. Tôi dúi vào tay nó, đến giờ nó vẫn chưa buông."],
+  ["발탄",0,"앞발부터 여는 자세는 제가 가르쳤습니다. 이제는 저보다 낫지요.","I taught him to open with the front foot. He does it better than I do now.","前足から開く構えは、私が教えました。今では私より上です。","先开前脚的架势是我教的。如今他比我还强。","Thế đứng mở chân trước là tôi dạy. Giờ nó làm còn giỏi hơn tôi."],
   {e:{face:"surprised"}},
   ["엘레나",1,"그을음이요?","Soot?","煤、ですか？","烟灰？","Bồ hóng ạ?"],
   {e:{face:"sad"}},
