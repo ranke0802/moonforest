@@ -14,10 +14,10 @@
 //   holds: the step's raid waits for it (chapter-stage.js), HOLD seconds at most.
 // Known lessons stand beside the chapter's own cursor (`<key>:lessons`), so they go with it: a chapter begun anew teaches anew.
 // Nothing here can stop the game: a lesson not done goes away by itself, comes back once in a later fight, and that was it.
-export const LESSON=Object.freeze({seconds:24,tries:2,breath:.8,again:4,hold:45,look:.5,floor:.3,safe:.35});
+export const LESSON=Object.freeze({seconds:24,tries:2,breath:.8,again:4,hold:45,wait:7,look:.5,floor:.3,safe:.35});
 
 export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>null,html=null}){
- let store=null,key='',known=new Set(),tries={},list=null,step=null,stepKey='',due=[],now=null,shown=0,from=0,pause=0,held=0,look=0,wasDodge=false,dodges=0,up=false;
+ let store=null,key='',known=new Set(),tries={},list=null,step=null,stepKey='',due=[],now=null,shown=0,from=0,pause=0,held=0,look=0,wasDodge=false,dodges=0,up=false,waited=0;
  function load(){known=new Set();tries={};try{const value=JSON.parse(store?.getItem(key)??'null');for(const id of value?.known??[])if(typeof id==='string')known.add(id);for(const [id,n] of Object.entries(value?.tries??{}))if(Number.isInteger(n))tries[id]=n;}catch{/* taught anew */}}
  function keep(){try{store?.setItem(key,JSON.stringify({known:[...known],tries}));}catch{/* learnt anyway */}}
  const learnt=id=>known.has(id)||(tries[id]??0)>=LESSON.tries;
@@ -57,7 +57,7 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
   // quest, step: where the story is; ready: play runs, nobody talks, no picture is up; engaged: a fight is on.
   update(dt,quest,at,{ready,engaged}){
    const all=rows();if(!all)return false;
-   if(all!==list||at!==step){list=all;step=at;stepKey=quest&&at?quest.id+'/'+at.id:'';due=all.filter(row=>row.at.includes(stepKey)&&(row.needs||!learnt(row.id)));held=0;pause=0;drop();}
+   if(all!==list||at!==step){list=all;step=at;stepKey=quest&&at?quest.id+'/'+at.id:'';due=all.filter(row=>row.at.includes(stepKey)&&(row.needs||!learnt(row.id)));held=0;pause=0;waited=0;drop();}
    const rolling=api.getController?.()?.state==='dodge';if(rolling&&!wasDodge)dodges++;wasDodge=rolling;
    if(!due.length&&!now)return true;
    if(!ready||!party()?.ready){clear();return true;}
@@ -66,7 +66,11 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
    if(now&&!fits(now,engaged))drop();
    if(!now)for(let i=0;i<due.length;i++)if(fits(due[i],engaged)){if(due[i].until.startsWith('who:')&&met(due[i])){finish(due[i],true);return true;}begin(due[i]);break;}
    // What waits for a foe to come near keeps the last one standing as well.
-   if(!now){if(engaged&&step?.school&&held<LESSON.hold&&due.some(row=>row.close)){held+=dt;school();}return true;}
+   // Not for long: Joachim may keep him off her, and a goblin who gets up again and again is no lesson. It comes in a later fight.
+   if(!now){
+    if(engaged&&due.some(row=>row.close)&&!due.some(row=>!row.close)){waited+=dt;if(waited>LESSON.wait)due=due.filter(row=>!row.close);else if(step?.school&&held<LESSON.hold){held+=dt;school();}}
+    return true;
+   }
    shown+=dt;held+=dt;if(now.fight&&held<LESSON.hold&&step?.school)school();
    if(!now.needs&&shown>(now.seconds??LESSON.seconds)){finish(now,false);return true;}
    if(!up){up=true;if(html)html.dataset.v03Lesson='';hud.setHint(now.text,touch?now.touch:now.keys);hud.setRing(now.target??null);}

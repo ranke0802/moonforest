@@ -90,6 +90,8 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
  // Whether a crown stands in the way from the eye to its subject.
  function hides(row,eye,at){
   const R=CHERRY_VIEW.crown*row.scale,low=row.y+2.3*row.scale,high=row.y+7*row.scale,dx=at.x-eye.x,dz=at.z-eye.z,l=dx*dx+dz*dz||1e-6,k=Math.max(0,Math.min(.92,((row.x-eye.x)*dx+(row.z-eye.z)*dz)/l));
+  // Right at the lens, beside the view of her: one flat pink corner of a leaf over the first picture that is played (2026-12-24).
+  if(Math.hypot(eye.x-row.x,eye.z-row.z)<R+1.6&&eye.y>low-1&&eye.y<high+1)return true;
   if(Math.hypot(eye.x+dx*k-row.x,eye.z+dz*k-row.z)>R)return false;const y=eye.y+(at.y-eye.y)*k;return y>low-.4&&y<high;
  }
  // Past this a tree is the colour of the fog and nothing else.

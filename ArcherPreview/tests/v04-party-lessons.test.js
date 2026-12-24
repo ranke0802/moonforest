@@ -68,3 +68,11 @@ test('five languages, short, on real steps, pointing at buttons that are there',
    assert.ok(one.id==='walk'||one.id==='ride'&&/'v03-ride-toggle'/.test(readFileSync(new URL('../src/v03/riding-controls.js',import.meta.url),'utf8'))||HUD_SELECTORS.some(selector=>one.target.startsWith(selector)),one.target);}}
  assert.ok(row({content:elenaJournal('ko')},'bless').holds);
 });
+
+test('the last goblin is not kept alive for a lesson that does not come: a few seconds, and it is left for a later fight',async t=>{
+ const g=start(t,{at:'E22/gate'}),at=g.step.at;g.hero.position.x=at.x;g.hero.position.z=at.z-2;await g.until(()=>g.foes.made.length===3);const all=g.foes.made.map(foe=>foe.encounter),tap=async(hold)=>{g.party.attackHeld('test',true);await g.frames(Math.max(1,Math.round(hold*30)));g.party.attackHeld('test',false);await g.frames(45);};
+ all[0].active=all[1].active=false;all[0].brain.hp=all[1].brain.hp=0;const far=()=>{const p=all[2].actor.position;p.x=g.hero.position.x+12;p.z=g.hero.position.z;};
+ far();await g.until(()=>g.lesson().now==='bolt');await tap(.05);await tap(.05);await g.frames(30);far();await tap(CAST.hold+.5);far();await g.frames(30);assert.equal(g.lesson().now,null);
+ all[2].brain.hp=.01;await g.frames(30*2);assert.ok(all[2].brain.hp>.01,'kept for a moment');far();await g.frames(Math.ceil(30*(LESSON.wait+1)));all[2].brain.hp=.01;await g.frames(4);assert.equal(all[2].brain.hp,.01,'and then he may fall');
+ assert.ok(!g.lesson().known.includes('dodge'));assert.equal(g.lesson().tries.dodge??0,0,'it counts for nothing');
+});
