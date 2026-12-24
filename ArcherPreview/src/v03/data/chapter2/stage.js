@@ -23,7 +23,7 @@ export const STAGE_SETS=Object.freeze({
   hands:{eye:[-.62,-.86,1.12],aim:[.14,.30,.64],drift:.02}}}),
  gateHalian:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(180),side:1,people:{j:[1.2,.2,-70],e:[.1,.5,-60],h:[-1.3,-.2,75]},look:{e:'h',j:'h',h:'j'},cams:{boots:{eye:[-2.25,-1.15,.50],aim:[-.95,.05,.14],drift:.02}}}),
  // The palisade at night: before the gate, looking out.
- gateNight:Object.freeze({at:{x:-1.0,z:60.2},yaw:deg(0),out:deg(0),side:1,people:{e:[.55,0,-70],j:[-.55,.1,70]},look:{e:'j',j:'e'}}),
+ gateNight:Object.freeze({at:{x:-1.0,z:60.2},yaw:deg(0),out:deg(0),side:1,clear:16,people:{e:[.55,0,-70],j:[-.55,.1,70]},look:{e:'j',j:'e'}}),
  // The sickroom's front.
  ward:Object.freeze({at:{x:-3.4,z:-1.4},yaw:deg(180),side:1,people:{e:[0,0,160]},look:{e:'out'},out:deg(0),stay:['herbalist']}),
  ward2:Object.freeze({at:{x:-3.2,z:-1.2},yaw:deg(180),side:1,people:{e:[-.5,0,85],j:[.5,.05,-85]},look:{e:'j',j:'e'},cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03},palms:{eye:[.74,-.74,1.64],aim:[-.10,.03,1.28],drift:.03}}}),

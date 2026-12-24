@@ -140,7 +140,7 @@ export async function play(g,step=g.step,{onLine=null}={}){
  }
  const stand=at=>{g.hero.position.x=at.x;g.hero.position.z=at.z;};
  if(step.map&&step.map!==g.state.mapId&&!step.carry&&(step.type!=='reach'||step.at))g.go(step.map);
- if(step.type==='scene'){if(step.at)stand(step.at);await g.until(()=>g.story.dialogueOpen||over());await read(step.scene);await g.until(over,200);}
+ if(step.type==='scene'){if(step.at){stand(step.at);await g.until(()=>g.story.dialogueOpen||over(),90);if(!g.story.dialogueOpen&&!over())stand(step.at); /* set down first, behind the fade */}await g.until(()=>g.story.dialogueOpen||over());await read(step.scene);await g.until(over,200);}
  else if(step.type==='reach'){if(step.at)stand({x:step.at.x,z:step.at.z+3});else g.go(step.map);await g.until(over,200);}
  else if(step.type==='talk')for(const id of step.targets){
   if(over())break;if(g.story.log.snapshot().done.includes(id))continue;const npc=g.content.NPCS.find(row=>row.id===id);if(npc.map!==g.state.mapId)g.go(npc.map);

@@ -280,7 +280,7 @@ export function elenaJournal(lang){
    {at:'E22/rounds',members:['elena'],hour:8.6,from:{x:-3.4,z:-4.2,yaw:Math.PI+.35}},
    {at:'E23/excuse',members:both,swap:false,hour:10.5,place:{map:'village',x:-2.4,z:-.4,yaw:-2.4}},
    {at:'E23/valtan',members:['elena'],hour:11.5},
-   {at:'E24/night',members:both,swap:false,hour:21.6,place:POST},
+   {at:'E24/night',members:both,swap:false,hour:21.6,place:POST,from:{x:.4,z:31,yaw:0}},
    {at:'E24/swap',members:both,hour:21.8},
    // Another morning: she is up and about by the inn, not where last night's watch ended, fifty metres outside.
    {at:'E25/fever',members:both,hour:8.5,from:{x:.4,z:20.5,yaw:Math.PI}},

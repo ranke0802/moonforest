@@ -8,6 +8,7 @@
 import {BELL_TOWER,GATE_DOOR_ID,GATE_LEAVES,VILLAGE_GATE as GATE} from './village-works.js';
 import {createGateDust} from './gate-dust.js';
 
+export const GATE_VEIL=.12; // the share of their pixels that stays when they are in the way
 export const GATE_OPEN=1.4; // radians: the leaves lie along the passage, 3.7 m of it stay free
 // Seconds. close: until the leaves meet (as long as the creak lasts); reopen: after a fight, begun lead after the bar is heard; quick: for
 // the player. calm: from the end of a fight until they open. bell: how long they wait for its first stroke. glance: how much longer for the player's look.
@@ -62,7 +63,7 @@ export function createGateWatch(){
 // have to be without a swing.
 export function createVillageGate(world,{getPlayer,battle,raid=()=>null,sound=()=>{},told=()=>false,makeDust=createGateDust}){
  const watch=createGateWatch(),leaves=[],input={fighting:false,x:NaN,z:NaN,waiting:false,pressed:false,crowded:false,mate:false,rung:true,seen:true,stay:false};
- let door=null,shown=1,ready=false,look=0,moving=false,dust=null,raiding=false,quietly=0,times=0;
+ let door=null,shown=1,ready=false,look=0,moving=false,dust=null,raiding=false,quietly=0,times=0,thin=1;
  const map=world.mapId,at={x:GATE.x,y:0,z:GATE.z},bell={x:BELL_TOWER.x,y:0,z:BELL_TOWER.z},play=(cue,options)=>{if(!told())sound(cue,options);};
  // Everybody whom the leaves would sweep: they turn inwards.
  const swept=p=>!!p&&Math.abs(p.x-GATE.x)<GATE.hinge&&p.z>GATE.z-2.6&&p.z<GATE.z+.7;
@@ -84,6 +85,13 @@ export function createVillageGate(world,{getPlayer,battle,raid=()=>null,sound=()
   }
   world.lighting?.staticShadows?.invalidate?.();
  }
+ // Shut behind her, with the camera still inside, the leaves were a black wall over the lower third of a fight (a phone, 2026-12-24).
+ // They are thinned out like a tree in the way (tree-occlusion.js, whose boxes know them only as they stand open).
+ function veil(dt,p){
+  const eye=world.camera?.globalPosition,inWay=!!p&&!!eye&&!told()&&shown<.8&&eye.z<GATE.z&&p.z>GATE.z&&p.z<GATE.z+14&&Math.abs(p.x-GATE.x)<12,to=inWay?GATE_VEIL:1;
+  if(thin===1&&to===1)return;thin=told()?1:to<thin?Math.max(to,thin-dt*4):Math.min(to,thin+dt*4);
+  for(const {nodes} of leaves)for(const node of nodes)if(node.instancedBuffers&&'treeCoverage' in node.instancedBuffers)node.instancedBuffers.treeCoverage=thin;
+ }
  // Whether the gate stands before the camera, for one who is near enough to see it fall shut.
  function before(p){
   if(!p||Math.hypot(p.x-GATE.x,p.z-GATE.z)>16)return true;const camera=world.camera,eye=camera?.globalPosition,aim=camera?.target;if(!eye||!aim)return true;
@@ -100,7 +108,7 @@ export function createVillageGate(world,{getPlayer,battle,raid=()=>null,sound=()
   // The watch of the village (militia/militia.js) says who is still on his way out to the line, that a guard is at the bell or on his
   // way to it, who stands about (a list of {x,z}), and, at the first stroke, that it has rung. Functions, or null.
   waiting:null,ringer:null,others:null,rung(){input.rung=true;},
-  inspect:()=>({amount:watch.amount,target:watch.target,raid:watch.raid,passable:door?.passable??null,ready,rung:input.rung}),
+  inspect:()=>({thin,amount:watch.amount,target:watch.target,raid:watch.raid,passable:door?.passable??null,ready,rung:input.rung}),
   update(dt){
    if(world.mapId!==map)return;
    if((look-=dt)<=0){look=ready?.5:.25;if(!ready||!world.navigation?.obstacles?.includes(door))find();
@@ -128,6 +136,7 @@ export function createVillageGate(world,{getPlayer,battle,raid=()=>null,sound=()
    dust?.update(dt);if(dust&&!raiding&&!dust.flying){dust.dispose();dust=null;}
    if(!ready)return;
    const now=watch.shown;if(shown!==now||moving){moving=shown!==now;shown=now;pose();}
+   veil(dt,p);
   },
   dispose(){if(door)door.passable=true;leaves.length=0;door=null;ready=false;dust?.dispose();dust=null;},
  };

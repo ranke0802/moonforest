@@ -2348,7 +2348,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   },
   // Jeffrey's defense errand: marks wave down while letting YOU DIED show, then restores on Restart (2026-12-04).
   interceptDeath:()=>started&&waves.playerDown(),
-  restartAfterDeath:()=>started&&waves.onDeathRestart(),
+  restartAfterDeath:()=>{lookOn.key=null; /* and sees again where they come from */return started&&waves.onDeathRestart();},
   get waves(){return waves;},
   questDrops,
   defeat(event){
