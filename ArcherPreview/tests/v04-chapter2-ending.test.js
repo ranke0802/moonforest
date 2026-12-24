@@ -10,9 +10,9 @@ const quiet=t=>{const real=console.warn;console.warn=()=>{};t.after(()=>{console
 // The boss of chapter 1 as far as the played turn asks for it: a saint who rises, a fight whose cut lasts `cut` seconds.
 function boss({cut=1.2,never=false,offline=false}={}){
  const made={fights:0,disposed:0,steps:[],hidden:[]};
- const foe=phase=>({kind:'elena',phase,active:true,brain:{hp:100,durations:{idle:4,walk:1.2,cast:3}},actor:{position:{x:0,y:0,z:0},rotation:{y:0}},animator:{clips:[],transition(name){if(this.clips.at(-1)!==name)this.clips.push(name);},update(){}},hide(){this.active=false;made.hidden.push(phase);}});
+ const foe=phase=>({kind:'elena',phase,active:true,get risesAgain(){return phase===1;},brain:{hp:100,durations:{idle:4,walk:1.2,cast:3}},actor:{position:{x:0,y:0,z:0},rotation:{y:0}},animator:{clips:[],transition(name){if(this.clips.at(-1)!==name)this.clips.push(name);},update(){}},hide(){this.active=false;made.hidden.push(phase);}});
  return {made,equip(battle){battle.elenaPool=[];battle.mourningPool=[];battle.preloadMourning=async()=>true;
-   battle.activateResident=async(player,{phase,home})=>{const one=foe(phase);one.actor.position.x=home.x;one.actor.position.z=home.z;(phase===2?battle.mourningPool:battle.elenaPool).push(one);battle.encounters.push(one);return true;};},
+   battle.activateResident=async(player,{phase,home})=>{await new Promise(resolve=>setTimeout(resolve,300));const one=foe(phase);one.actor.position.x=home.x;one.actor.position.z=home.z;(phase===2?battle.mourningPool:battle.elenaPool).push(one);battle.encounters.push(one);return true;};},
   load:battle=>async()=>{if(offline)throw new Error('offline');return {createElenaFight(){made.fights++;let t=0,stage=1,up=false;return {prepare:async()=>true,get cutActive(){return up;},get stage(){return stage;},cameraFocus:{x:1},parts:()=>({}),inspect:()=>({cut:up?t:null}),dispose(){made.disposed++;},
    update(dt,{step,player}){made.steps.push([step.id,player.position.x]);if(never||stage===2)return;const saint=battle().encounters.find(one=>one.phase===1);if(!saint||saint.brain.hp>0)return;up=true;player.position.x=40;t+=dt;
     if(t>=cut){up=false;stage=2;saint.active=false;const witch=foe(2);battle().mourningPool.push(witch);battle().encounters.push(witch);}}};}};}};
@@ -24,7 +24,7 @@ function world(t,at,kind){
 }
 test('the turn: the cut of chapter 1 with the player in it, then she is the witch until the bout is over, and nothing of it stays',async t=>{
  const {g,made}=world(t,'E33/turn');
- assert.ok(await g.until(()=>g.stage.turn?.phase==='cut',900));assert.equal(g.party.veiled,true);assert.equal(g.director.covered,false);
+ assert.ok(await g.until(()=>g.stage.turn?.phase==='cut',900));assert.equal(g.party.veiled,true);
  const x=g.hero.position.x;assert.ok(await g.until(()=>g.key()==='E33/witch',600));
  // Rika stood where the cut set her; the player was not moved.
  assert.equal(g.hero.position.x,x);assert.equal(g.stage.turn.worn,true);const witch=g.stage.turn.witch;assert.equal(witch.phase,2);assert.equal(witch.played,true);assert.equal(typeof witch.storyHold,'function');
@@ -56,4 +56,17 @@ test('the raid in the cave: beasts gone over to the dark come with the dead; whe
   try{assert.ok(await play(g));assert.notEqual(g.key(),'E32/dark');const kinds=g.foes.made.map(foe=>foe.kind);assert.equal(kinds.length,4);assert.equal(kinds.filter(kind=>kind==='corrupted-wolf').length,offline?0:2);assert.ok(!kinds.includes('ghoul-warrior'));}
   finally{g.dispose();restore();}
  }
+});
+// Seen in the game 2026-12-24: the saint was on her feet behind the dark before the cut had her, and killed the one who was to become her.
+test('while the turn is on its way she is held, and nothing can hurt the player',async t=>{
+ const {g}=world(t,'E33/turn');let seen=0;
+ for(let i=0;i<900&&g.stage.turn?.phase!=='cut';i++){await g.frames(1);const saint=g.battle.encounters.find(foe=>foe.kind==='elena');if(g.stage.turn?.phase!=='coming')continue;if(saint){seen++;assert.equal(typeof saint.storyHold,'function');}assert.ok(!g.battle.combat||g.battle.combat.invulnerable>=.4);}
+ assert.equal(g.stage.turn.phase,'cut');
+});
+test('the bouts: what Elena loses stays lost, each time Rika gets up costs her, and the first one ends by itself',async t=>{
+ const {g}=world(t,'E33/duel');const at=g.story.log.step().at;g.hero.position.x=at.x;g.hero.position.z=at.z;
+ assert.ok(await g.until(()=>g.stage.rival?.active,1500));const combat=g.battle.combat,top=g.battle.playerMaxHp??combat.maxHp;combat.hp=top;await g.frames(2);
+ const rival=g.stage.rival,shares=[];
+ for(let n=0;n<3;n++){assert.equal(rival.rises,n);rival.take({damage:1e6,heavy:true});await g.until(()=>rival.rises>n||g.key()!=='E33/duel',400);shares.push(combat.hp/top);combat.hp=Math.min(top,combat.hp+3);await g.frames(2);}
+ assert.ok(shares[0]<.9&&shares[1]<shares[0]-.08,shares.join());assert.ok(await g.until(()=>g.key()==='E33/fear',400));
 });

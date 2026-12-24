@@ -12,11 +12,14 @@ import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {armoredDamage} from '../../equipment-stats.js';
 import {createDuelist} from './party-duelist.js';
 import {createPartyFencer} from './party-fencer.js';
+import {lightLance} from '../strike-power.js';
 
 // down, back: seconds she lies out of the world and until she is let at Elena again. Each return: more of the bolts turned aside, a
 // harder and a quicker blade (the player of chapter 1 knows the way by then).
-export const RIVAL=Object.freeze({hp:420,playerEnds:.24,longest:95,parry:.38,parryMore:.09,parryMost:.76,reach:22,radius:.36,damage:15,harder:.14,quicker:.07,down:1.15,back:.9,seek:3.4});
-const BOUT=Object.freeze({hp:RIVAL.hp,rises:3,ends:RIVAL.playerEnds,longest:RIVAL.longest});
+export const RIVAL=Object.freeze({hp:420,playerEnds:.24,longest:95,parry:.38,parryMore:.09,parryMost:.76,reach:22,radius:.36,damage:15,harder:.14,quicker:.1,down:1.15,back:.9,seek:3.4});
+// lances: what one of her lives takes, counted in Elena's own lances, so that it is as long at any level. toll: what lies with Elena of each time she
+// gets up, a share of her life. drain: the same each second. What is lost in the bout stays lost: no rest, and of a healing only a part.
+const BOUT=Object.freeze({hp:RIVAL.hp,lances:0,rises:3,toll:0,drain:0,whole:false,ends:RIVAL.playerEnds,longest:RIVAL.longest}),KEPT=.4;
 const STYLE='v04-rival-style',CSS=`
 .v04-rival{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:26;width:min(460px,calc(52vw / var(--v03-ui,1)));text-align:center;color:#f7e8c9;pointer-events:none;opacity:0;transition:opacity .5s ease}
 .v04-rival.is-in{opacity:1}
@@ -37,7 +40,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
  const self={x:0,z:0,yaw:0},before={x:0,z:0},pos=new Vector3(),spot=new Vector3(),aim=new Vector3(),struck={id:-1,set:new Set()},duelist=createDuelist({random});
  let fencer=null,job=null,disposed=false,active=false,clock=0,flinch=0,over=null,observer=null,drawDt=0,scene=null,cutId=-1;
  // This bout: its terms, how often she has got up, where she comes in, how long she has been down (null: she stands).
- let terms=BOUT,rises=0,fallen=null,wait=0,onRise=null;const door={x:0,z:0,yaw:0};
+ let terms=BOUT,rises=0,fallen=null,wait=0,onRise=null,held=0;const door={x:0,z:0,yaw:0};
  const battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  const brain={hp:RIVAL.hp,maxHp:RIVAL.hp,mode:'idle',defense:null};
  const parry=()=>Math.min(RIVAL.parryMost,RIVAL.parry+RIVAL.parryMore*rises);
@@ -49,7 +52,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
   bar.classList.add('is-risen');bar.style.setProperty('--hp','1');tally.textContent='✦'.repeat(rises);onRise?.(rises);
  }
  // What the light flies at (party-magic.js), and what her blade is meant for.
- const foe={active:false,kind:'rika',actor:{position:pos},brain,radius:RIVAL.radius,bodyRadius:RIVAL.radius,attackBodyHeight:1.68,renderVisible:true,rival:true,
+ const foe={active:false,kind:'rika',actor:{position:pos},brain,radius:RIVAL.radius,bodyRadius:RIVAL.radius,attackBodyHeight:1.68,renderVisible:true,rival:true,risesAgain:true,
   // Where the numbers over her stay (damage-numbers.js follows whoever was hit): without it the first hit stopped the game (2026-12-24).
   damageNumberPosition:()=>spot.set(pos.x,pos.y+1.75,pos.z)};
  const mark={active:true,actor:null,bodyRadius:.34,brain:{hp:1}};
@@ -72,7 +75,9 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
   // terms: {hp, rises, ends, longest, reach} (see BOUT); rise(n): she has got up for the nth time.
   begin(bout=null,{rise:heard=null}={}){
    terms={...BOUT,...bout};onRise=heard;rises=0;fallen=null;wait=0;door.x=self.x;door.z=self.z;door.yaw=self.yaw;mark.bodyRadius=terms.reach??.34;
-   active=foe.active=true;over=null;clock=0;brain.hp=brain.maxHp=terms.hp;tally.textContent='';bar.classList.remove('is-risen');bar.style.setProperty('--hp','1');bar.classList.add('is-in');fencer?.show?.(true);duelist.reset();
+   active=foe.active=true;over=null;clock=0;brain.hp=brain.maxHp=Math.max(terms.hp,Math.round(terms.lances*lightLance(api.attackPower?.()??0)));
+   const b=battle(),combat=b?.combat;if(combat&&terms.whole)combat.hp=b.playerMaxHp??combat.maxHp??combat.hp;held=combat?.hp??0;
+   tally.textContent='';bar.classList.remove('is-risen');bar.style.setProperty('--hp','1');bar.classList.add('is-in');fencer?.show?.(true);duelist.reset();
   },
   end(){active=foe.active=false;fallen=null;fencer?.show?.(true);bar.classList.remove('is-in');duelist.leave();duelist.ctrl.triggerGuard?.('vom_tag',{keepHolding:true});},
   // Elena's light reaches her. Returns 'hit' or 'blocked'.
@@ -86,10 +91,13 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
   // One step of the bout. Returns 'lost' | 'time' once it is over: there is no winning it.
   update(dt,playing){
    drawDt=Math.min(.1,drawDt+Math.max(0,dt));if(!active||!playing||over)return over;const actor=hero(),b=battle(),combat=b?.combat;if(!actor||!fencer)return null;clock+=dt;
-   // The power that has broken out of her burns her up (bout.drain: a share of her life each second).
-   if(terms.drain&&combat){const top=b.playerMaxHp??combat.maxHp??100;if(combat.hp>top*terms.ends)combat.hp=Math.max(top*(terms.ends-.01),combat.hp-dt*top*terms.drain);}
+   if(combat){
+    const top=b.playerMaxHp??combat.maxHp??100,more=combat.hp-held;if(more>0)combat.hp=held+(more>top*.08?more*KEPT:0);
+    // The power that has broken out of her burns her up.
+    if(terms.drain&&combat.hp>top*terms.ends)combat.hp=Math.max(top*(terms.ends-.01),combat.hp-dt*top*terms.drain);held=combat.hp;
+   }
    if(brain.hp<=0&&fallen===null)fall();
-   if(fallen!==null){fallen+=dt;if(fallen<RIVAL.down)return over;if(rises>=terms.rises)return over='lost';rise();}
+   if(fallen!==null){fallen+=dt;if(fallen<RIVAL.down)return over;if(rises>=terms.rises)return over='lost';rise();if(terms.toll&&combat){const top=b.playerMaxHp??combat.maxHp??100;combat.hp=Math.max(Math.min(combat.hp,top*(terms.ends+.02)),combat.hp-top*terms.toll);b.onChange?.(b);}}
    if(wait>0)wait-=dt;
    mark.actor=actor;const p=actor.position,d=Math.hypot(p.x-self.x,p.z-self.z);
    if(flinch>0)flinch-=dt;
@@ -100,7 +108,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
     const moving=duelist.cutting,now=duelist.state;if(moving&&now.strikeId!==cutId){cutId=now.strikeId;const heavy=(now.transition?.powerTier??1)>=3;sound(heavy?'v04_sword_heavy':'v04_sword_swing',{volume:heavy?.42:.36,rate:1,position:at()});}
     duelist.blows([mark],self,struck,(_,{power,heavy})=>{
      if(!combat||combat.invulnerable>0||!(combat.hp>0))return;const max=b.playerMaxHp??combat.maxHp??100,floor=Math.round(max*(terms.ends-.06)),damage=Math.round(armoredDamage(RIVAL.damage*power+max*.05,combat.defense)*(1+RIVAL.harder*rises));
-     combat.hp=Math.max(floor,combat.hp-damage);combat.invulnerable=Math.max(combat.invulnerable??0,.45);combat.onPlayerDamaged?.();b.playerHit?.(heavy?.42:.26);b.playerReaction?.start?.(p.subtract(at()),{recoil:true,...(heavy?{distance:.7}:{})});
+     held=combat.hp=Math.max(floor,combat.hp-damage);combat.invulnerable=Math.max(combat.invulnerable??0,.45);combat.onPlayerDamaged?.();b.playerHit?.(heavy?.42:.26);b.playerReaction?.start?.(p.subtract(at()),{recoil:true,...(heavy?{distance:.7}:{})});
      b.onDamage?.(new Vector3(p.x,p.y+1.6,p.z),'−'+damage,false,'player',0,false);b.onChange?.(b);sound('player_hit',{volume:.6});
     });
    }

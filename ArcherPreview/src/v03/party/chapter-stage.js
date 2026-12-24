@@ -188,7 +188,10 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   // She comes in at the altar: whoever has been away walks back there first.
   if(!bout&&!within(s.at))return;
   if(!bout){if(s.form)fromBefore();bout={over:false};party.rival=rival;rival.begin(s.bout??null,{rise:n=>{const id=s.says?.[n-1],row=id&&lines(id);if(row&&chat)chat.play(id,row);}});api.holdCombatMusic?.(true);if(s.chat&&chat)chat.play(s.chat,lines(s.chat));return;}
-  if(bout.over)return;const end=rival.update(dt,state.ready&&!story.dialogueOpen);if(!end)return;
+  if(bout.over)return;
+  // What the turn after this bout is made of comes while it is fought, not behind the dark.
+  if(!s.form&&makeTurn&&!turn&&(bout.t=(bout.t??0)+dt)>2){turn=makeTurn();void turn.warm();}
+  const end=rival.update(dt,state.ready&&!story.dialogueOpen);if(!end)return;
   // Left meanwhile (the title): the picture is not darkened behind it, and the bout is fought again.
   bout.over=true;const visit=left;void (async()=>{sound('heart',{});await later(700);if(disposed||left!==visit)return;director?.black(true);await later(900);if(disposed||left!==visit)return;rival?.end();party.rival=null;api.holdCombatMusic?.(false);bout=null;if(s.form)dropTurn();done(s);await later(500);if(left===visit)director?.black(false);})();
  }

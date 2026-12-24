@@ -18,7 +18,7 @@ export function createElenaTurnPlay({api,doc=globalThis.document,t=key=>key,part
    if(mine!==serial)return false;
    fight=createElenaFight({api,doc,t,line:()=>'',say:()=>{},ground,introduced:()=>true,makeVivian:()=>({root:null,place(){},dispose(){},settled:Promise.resolve(true)})});
    await Promise.all([fight.prepare(MAP),Promise.resolve(battle()?.preloadMourning?.()).catch(()=>false)]);return mine===serial;
-  }).catch(error=>{console.warn('[MoonForest 0.4] the turn is unavailable',error);return false;});
+  }).catch(error=>{if(mine===serial)warming=null;console.warn('[MoonForest 0.4] the turn is unavailable',error);return false;});
  }
  const within=(work,seconds)=>Promise.race([work,new Promise(resolve=>setTimeout(()=>resolve(false),seconds*1000))]);
  function camera(on){
@@ -42,20 +42,27 @@ export function createElenaTurnPlay({api,doc=globalThis.document,t=key=>key,part
   if(!foe)return false;witch=foe;witch.played=true;foe.storyHold=walk;at=null;clip=null;clock=0;party.veiled=true;camera(true);phase='worn';return true;
  }
  function clear(){
-  serial++;warming=null;phase=null;left=0;rival=null;party.veiled=false;camera(false);
+  serial++;warming=null;phase=null;still(false);left=0;rival=null;party.veiled=false;camera(false);
   if(witch){witch.played=false;if(witch.storyHold===walk)witch.storyHold=null;}witch=null;
   const made=fight;fight=null;made?.dispose();
   for(const foe of [...(battle()?.elenaPool??[]),...(battle()?.mourningPool??[])])if(foe.active)foe.hide?.();
   const b=battle();if(b?.encounters?.some?.(foe=>foe.kind==='elena'))b.encounters=b.encounters.filter(foe=>foe.kind!=='elena');
  }
+ // Until she kneels there she is nobody's foe: held where she is made (2026-12-24: she fought the player behind the dark, who died of it).
+ const HELD=()=>{};
+ function still(on){for(const foe of [...(battle()?.elenaPool??[]),...(battle()?.mourningPool??[]),...(battle()?.encounters??[])])if(foe?.kind==='elena'||foe?.phase)if(on){if(!foe.storyHold)foe.storyHold=HELD;}else if(foe.storyHold===HELD)foe.storyHold=null;}
+ const spare=()=>{const combat=battle()?.combat;if(combat)combat.invulnerable=Math.max(combat.invulnerable??0,.5);};
  // Behind the dark: everything the cut needs, and the saint where the player stands. Resolves to whether it can be shown.
  async function begin(foe){
-  if(phase)return false;phase='coming';rival=foe;const ready=await within(warm(),25);const mine=serial;if(!ready||phase!=='coming'){if(phase==='coming')phase=null;return false;}
+  try{return await bring(foe);}catch(error){console.warn('[MoonForest 0.4] the turn stopped',error);if(phase==='coming')phase=null;still(false);return false;}
+ }
+ async function bring(foe){
+  if(phase)return false;phase='coming';rival=foe;spare();const ready=await within(warm(),25);const mine=serial;if(!ready||phase!=='coming'){if(phase==='coming')phase=null;return false;}
   const p=player()?.position,b=battle();if(!p||!b?.activateResident){phase=null;return false;}
   const came=await within(Promise.resolve(b.activateResident(player(),{reset:true,phase:1,home:{x:p.x,z:p.z}})).catch(()=>false),25);
-  const saint=find(1);if(mine!==serial||phase!=='coming'||came===false||!saint){if(phase==='coming')phase=null;return false;}
+  still(true);const saint=find(1);if(mine!==serial||phase!=='coming'||came===false||!saint){if(phase==='coming')phase=null;return false;}
   // Her last strength is gone: the cut begins with the next frame.
-  saint.risesAgain=true;saint.brain.hp=0;party.veiled=true;phase='cut';left=0;return true;
+  still(false);saint.brain.hp=0;party.veiled=true;phase='cut';left=0;return true;
  }
  return {
   warm,begin,clear,
@@ -64,10 +71,11 @@ export function createElenaTurnPlay({api,doc=globalThis.document,t=key=>key,part
   async put(){
    if(phase==='worn')return true;if(phase)return false;phase='coming';const ready=await within(warm(),25),mine=serial,p=player()?.position,b=battle();
    const came=ready&&p&&b?.activateResident?await within(Promise.resolve(b.activateResident(player(),{reset:true,phase:2,home:{x:p.x,z:p.z}})).catch(()=>false),25):false;
-   if(mine!==serial||phase!=='coming')return false;if(came!==false&&wear(find(2)))return true;phase=null;return false;
+   if(mine!==serial||phase!=='coming')return false;still(false);if(came!==false&&wear(find(2)))return true;phase=null;return false;
   },
   // Once per frame. Returns 'done' in the frame the cut is over (she is the witch now), 'lost' when it could not go on.
   update(dt,mapId){
+   if(phase==='coming'||phase==='cut')spare();if(phase==='coming')still(true);
    if(!fight||phase!=='cut'&&phase!=='worn')return null;
    if(mapId!==MAP){clear();return null;}
    const was=fight.cutActive;fight.update(dt,{mapId,step:STEP,player:phase==='cut'?stand:player()});
