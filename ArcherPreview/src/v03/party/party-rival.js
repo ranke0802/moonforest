@@ -14,7 +14,8 @@
 // Everything of her belongs to one bout on one map visit (dispose()).
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {armoredDamage} from '../../equipment-stats.js';
-import {DUEL,createDuelist} from './party-duelist.js';
+import {createDuelist} from './party-duelist.js';
+import {createFootRing} from './foot-ring.js';
 import {createPartyFencer} from './party-fencer.js';
 import {guardCutDamage} from '../strike-power.js';
 import {dodgeDistanceAt} from '../../dodge.js';
@@ -48,7 +49,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
  const self={x:0,z:0,yaw:0},before={x:0,z:0},pos=new Vector3(),spot=new Vector3(),aim=new Vector3(),struck={id:-1,set:new Set()},duelist=createDuelist({random});
  let fencer=null,job=null,disposed=false,active=false,clock=0,flinch=0,over=null,observer=null,drawDt=0,scene=null,cutId=-1;
  // This bout: its terms, how often she has got up, where she comes in, how long she has been down (null: she stands).
- let terms=BOUT,rises=0,fallen=null,wait=0,onRise=null;const door={x:0,z:0,yaw:0};
+ let ring=null,terms=BOUT,rises=0,fallen=null,wait=0,onRise=null;const door={x:0,z:0,yaw:0};
  // What she can, how much breath she has, and the roll she is in.
  let spec=known??CHAPTER_ONE,skill=skillOf(0),breath=BREATH.max,still=0,spent=false,eager=0,seen=null,seenFor=0,judged=null,plan='press',planFor=0,thinkAt=0,bottles=0,drink=0,last=false;
  const mind=makeMind({random});let lastHer=null,lastHis=null;
@@ -98,17 +99,9 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
  }
  // The eye of chapter 1's player, and what she has learned to do about it. She thinks a few times a second, and at once when a light she
  // has not seen yet comes into her eye. Her own blows and Elena's are what she goes on learning from while the bout lasts.
- // Whoever only rolls is run after, and met as the roll ends (played 2026-12-24: rolls alone won the bout without a scratch).
- let rolled=null,catching=false;
- function follow(d){
-  const c=api.getController?.(),act=c?.action;if(act?.state!=='dodge')return;
-  if(rolled!==act.id){rolled=act.id;catching=random()<(skill.catches??0);}
-  if(catching)eager=Math.max(eager,.6);const rate=c.playbackRate?.('dodge')||1,togo=((c.durations?.dodge??.9)-act.time)/rate;
-  if(!catching||togo>.26||d>DUEL.leap[1]||roll.on||drink>0||spent||flinch>0||incoming(foe)?.heavy)return;
-  catching=false;if(duelist.spring(d)){plan='press';planFor=.7;}
- }
  // As the player of chapter 1 does: out of a cut that has gone through, or not begun to bite, into a roll, when a lance is on its way.
  function breaksOff(){const threat=incoming(foe);return !!threat?.heavy&&judged!==threat.id&&threat.seconds<.34&&!duelist.state.activeCut&&breath>=BREATH.roll;}
+ let quiet=0;
  function think(dt,p,d){
   const threat=incoming(foe);if(!threat)seen=null;else{if(seen!==threat.id){seen=threat.id;seenFor=0;}seenFor+=dt;}
   const known=threat&&seenFor>=skill.see?threat:null,fresh=known&&judged!==known.id&&(!known.heavy||known.seconds<.34);
@@ -117,6 +110,9 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
   if(lastHer!==null)mind.reward((lastHis-his)/most*1.15-Math.max(0,lastHer-her)/brain.maxHp-.004);lastHer=her;lastHis=his;
   plan=mind.choose(stateOf({threat:known,d,breath,gathering:gathering()}));if(breath<BREATH.roll&&(plan==='side'||plan==='into'))plan=spent?'back':'guard';
   planFor=plan==='guard'?.3:plan==='back'?.45:.22;
+  // Nobody waits behind the blade for ever: with nothing on its way to her she goes in after a moment. (What she had learned was to stand
+  // there until the light came; before somebody who did nothing she stood for a whole minute, 2026-12-25.)
+  if(plan!=='guard'||known||gathering())quiet=0;else if((quiet+=planFor)>.8&&breath>=BREATH.cut*3){quiet=0;plan='press';planFor=1.1;}
   return plan==='side'?tumble(p,d,false):plan==='into'?tumble(p,d,true):false;
  }
  const at=()=>{pos.set(self.x,ground(self.x,self.z),self.z);return pos;};
@@ -131,7 +127,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
   load(){
    const world=api.world;scene=world?.scene;if(!scene||disposed)return Promise.resolve(false);
    return job??=Promise.resolve(makeFencer({scene,world,visible:true,trails:()=>api.swordTrails?.()!==false,base:new URL((()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})()+'assets/',doc.defaultView?.location?.href??'http://localhost/'),isCurrent:()=>!disposed&&api.world?.scene===scene}))
-    .then(made=>{if(!made||disposed){made?.dispose();return false;}fencer=made;observer=scene.onBeforeRenderObservable?.add(draw)??null;if(!active)stand();return true;})
+    .then(made=>{if(!made||disposed){made?.dispose();return false;}fencer=made;ring??=createFootRing(scene);observer=scene.onBeforeRenderObservable?.add(draw)??null;if(!active)stand();return true;})
     .catch(error=>{job=null;if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] rival unavailable',error);return false;});
   },
   place(x,z,yaw=0){self.x=x;self.z=z;self.yaw=yaw;at();},
@@ -143,7 +139,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
    const b=battle(),combat=b?.combat;if(combat&&terms.whole)combat.hp=b.playerMaxHp??combat.maxHp??combat.hp;
    tally.textContent='';bar.classList.remove('is-risen');bar.style.setProperty('--hp','1');bar.classList.add('is-in');fencer?.show?.(true);duelist.reset();ready();
   },
-  end(){active=foe.active=false;fallen=null;roll.on=false;fencer?.show?.(true);bar.classList.remove('is-in');stand();},
+  end(){ring?.step(false);active=foe.active=false;fallen=null;roll.on=false;fencer?.show?.(true);bar.classList.remove('is-in');stand();},
   // In a told scene: the sword up, or (lowered) its point to the floor.
   get lowered(){return lowered;},set lowered(on){on=on===true;if(on===lowered)return;lowered=on;if(!active)stand();},
   // Elena's light reaches her. Returns 'hit', 'blocked', or 'evaded' (she has rolled out from under it).
@@ -164,13 +160,16 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
   // One step of the bout. Returns 'lost' | 'time' once it is over: there is no winning it.
   update(dt,playing){
    drawDt=Math.min(.1,drawDt+Math.max(0,dt));if(!active||!playing||over)return over;const actor=hero(),b=battle(),combat=b?.combat;if(!actor||!fencer)return null;clock+=dt;
+   // Rika is no foe of the battle's own list. Once the last beast of the cave is gone the battle rests, and with it what runs down on the
+   // player: the moment after a blow in which nothing hits stayed for good, and a potion stood still (measured in play, 2026-12-25).
+   if(b&&b.active===false)combat?.update?.(dt,actor,b.onDamage??(()=>{}));
+   ring?.step(terms.mark===true&&fallen===null,self,ground(self.x,self.z),clock);
    if(brain.hp<=0&&fallen===null)fall();
    if(fallen!==null){fallen+=dt;if(fallen<RIVAL.down)return over;if(rises>=terms.rises)return over='lost';rise();}
    if(wait>0)wait-=dt;
    mark.actor=actor;const p=actor.position,d=Math.hypot(p.x-self.x,p.z-self.z);
    if(still>0)still-=dt;else if(!duelist.cutting&&!roll.on&&breath<BREATH.max){breath=Math.min(BREATH.max,breath+BREATH.regen*dt);if(spent&&breath>=BREATH.enough)spent=false;}
    if(eager>0)eager-=dt;
-   follow(d);
    if(flinch>0)flinch-=dt;
    else if(roll.on)stepRoll(dt);
    else if(drink>0){
@@ -203,6 +202,6 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
   member:{npc:{id:'rika'},visual:{height:1.7,get settled(){return job;},roam(){},talk(){},get position(){return self;},place(x,y,z,yaw){self.x=x;self.z=z;self.yaw=yaw;at();}}},
   get mind(){return mind;},
   inspect:()=>({plan,breath:Math.round(breath),spent,rolling:roll.on,drinking:drink>0,bottles,spec,skill,active,ready:!!fencer,over,hp:brain.hp,rises,down:fallen!==null,clock,x:self.x,z:self.z}),
-  dispose(){if(disposed)return;disposed=true;active=foe.active=false;if(observer)scene?.onBeforeRenderObservable?.remove(observer);observer=null;fencer?.dispose();fencer=null;bar.remove();},
+  dispose(){if(disposed)return;disposed=true;ring?.dispose();ring=null;active=foe.active=false;if(observer)scene?.onBeforeRenderObservable?.remove(observer);observer=null;fencer?.dispose();fencer=null;bar.remove();},
  };
 }

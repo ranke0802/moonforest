@@ -230,7 +230,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   }else if(!way&&!STILL.has(name))standBack(faces,eye,aim,{fov});
  }
  // Pictures of a place, from the air or of the ground: nobody's face is what they show.
- const STILL=new Set(['boots','high','high2','moonwide','back','back2','jback','wide','low','stance']);
+ const STILL=new Set(['boots','high','high2','moonwide','back','back2','jback','wide','low','stance','device','rikaLow','pleaLow','stoneLow']);
  function shoot(name){
   if(way){rideShot(name);lens(name);eye0.copyFrom(eye);aim0.copyFrom(aim);return;}
   const e=people.get('e'),j=people.get('j'),h=people.get('h'),mid=middle(b),fx=Math.sin(set.yaw),fz=Math.cos(set.yaw),side=set.side??1,ox=Math.sin(set.out??set.yaw),oz=Math.cos(set.out??set.yaw);

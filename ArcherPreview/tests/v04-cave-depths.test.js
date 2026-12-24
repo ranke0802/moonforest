@@ -78,5 +78,5 @@ test('from the great stone by the altar one is back at the mouth, and only betwe
  g.at({x:SUPPRESSORS.great.x-1.7,z:SUPPRESSORS.great.z+1.6});await g.tick(2);assert.equal(g.depths.near,true);assert.ok(Math.hypot(g.depths.guide().x-SUPPRESSORS.great.x,g.depths.guide().z-SUPPRESSORS.great.z)<3);
  assert.equal(g.depths.begin(),true);assert.equal(g.depths.running,false,'no level begins there');assert.ok(Math.hypot(put.x-SUPPRESSORS.small.x,put.z-SUPPRESSORS.small.z)<3);
  g.at(SUPPRESSORS.small);await g.tick(2);assert.equal(g.depths.begin(),true);assert.equal(g.depths.running,true);g.at({x:SUPPRESSORS.great.x-1.7,z:SUPPRESSORS.great.z+1.6});g.depths.update(1/60,{mapId:'witch-cave',player:g.hero.position});assert.equal(g.depths.near,false);
- assert.ok(depthPlan(1).lord<depthPlan(3).lord&&depthPlan(4).lord===1);
+ assert.ok(depthPlan(1).lord<depthPlan(3).lord&&depthPlan(7).lord===1);for(let run=0;run<30;run++)for(const room of depthPlan(5,run).rooms)assert.ok(room.queue.filter(kind=>kind==="ghoul-warrior").length<=1,"one ghoul in arms a room");
 });

@@ -106,18 +106,13 @@ test('a great light is rolled through and flies on; small ones are turned aside 
  assert.equal(rival.take({damage:100,heavy:true,z:1}),'evaded');assert.equal(rival.inspect().hp,rival.inspect().spec.hp);threat=null;for(let i=0;i<120;i++)rival.update(1/60,true);
  const p=rival.self,seen=[];for(let i=0;i<14;i++){const d=Math.hypot(p.x,p.z)||1;seen.push(rival.take({damage:30,x:p.x/d,z:p.z/d}));}assert.equal(seen[0],'blocked');assert.equal(seen.at(-1),'hit');rival.dispose();
 });
-// Played 2026-12-24: whoever only rolled was never touched for the whole first bout.
-async function onlyRolls(tells){
- const {document}=parseHTML('<html><body><main id="app"></main></body></html>'),hero={position:new Vector3(0,0,0)},combat={hp:1e6,maxHp:1e6,defense:0,invulnerable:0};let s=7,hits=0,last=combat.hp;
- const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647;},ctrl={durations:{dodge:.95},playbackRate:()=>1.35,action:null};
- const api={world:{scene:{},terrain:{heightAt:()=>0},navigation:{free:()=>true,constrain(){},segmentClear:()=>true}},battle:{combat,playerMaxHp:1e6,get playerHp(){return combat.hp;}},getPlayer:()=>hero,getController:()=>tells?ctrl:null};
+// Measured in play 2026-12-25: with no beast left in the cave the battle rests, the moment after a blow in which nothing hits never ended,
+// and for the rest of the bout Rika's blade went through her.
+test('after a blow the next one can land again, also when the battle has nobody left',async()=>{
+ const {document}=parseHTML('<html><body><main id="app"></main></body></html>'),hero={position:new Vector3(0,0,0)};let s=7,hits=0,last=1e6,potions=0;
+ const combat={hp:1e6,maxHp:1e6,defense:0,invulnerable:0,update(dt){this.invulnerable=Math.max(0,this.invulnerable-dt);potions+=dt;}},rnd=()=>{s=(s*16807)%2147483647;return s/2147483647;};
+ const api={world:{scene:{},terrain:{heightAt:()=>0},navigation:{free:()=>true,constrain(){},segmentClear:()=>true}},battle:{active:false,combat,playerMaxHp:1e6,get playerHp(){return combat.hp;}},getPlayer:()=>hero};
  const rival=createPartyRival({api,doc:document,host:document.body,random:rnd,makeFencer:async()=>({config:{dodge:{fps:60,forward:Array.from({length:57},(_,i)=>i/17)}},pose(){},roll(){},trail(){},cloth(){},show(){},dispose(){}})});
- await rival.load();rival.place(0,7,Math.PI);rival.begin({skill:[1,1],longest:999});let t=0,id=0,x=0,z=0,rest=.3;
- for(let i=0;i<60*60;i++){
-  if(ctrl.action){ctrl.action.time+=1.35/60;hero.position.x+=x*3.6*1.35/.95/60;hero.position.z+=z*3.6*1.35/.95/60;if(ctrl.action.time>=.95){ctrl.action=null;rest=.06;}}
-  else if((rest-=1/60)<=0){const p=rival.self,away=Math.atan2(hero.position.x-p.x,hero.position.z-p.z)+(rnd()-.5)*2;x=Math.sin(away);z=Math.cos(away);ctrl.action={id:++id,state:'dodge',time:0};}
-  if(combat.invulnerable>0)combat.invulnerable-=1/60;rival.update(1/60,true);if(combat.hp<last){hits++;last=combat.hp;}
- }
- rival.dispose();return hits;
-}
-test('whoever only rolls is met as the roll ends',async()=>{const blind=await onlyRolls(false),met=await onlyRolls(true);assert.ok(met>=5&&met<=26&&blind<=2,`${met} in a minute, ${blind} without`);});
+ await rival.load();rival.place(0,5,Math.PI);rival.begin({skill:[1,1],longest:999});for(let i=0;i<60*20;i++){rival.update(1/60,true);if(combat.hp<last){hits++;last=combat.hp;}}
+ assert.ok(hits>5,hits+' in twenty seconds, standing still');assert.ok(Math.abs(potions-20)<.1,'and a potion goes on working');rival.dispose();
+});

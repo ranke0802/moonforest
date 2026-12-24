@@ -57,8 +57,6 @@ export function createDuelist({random=Math.random}={}){
   // The sword goes to meet a light: a guard, if it is not on its way to something else.
   parry(){if(!cutting())guard(pick(['ochs_right','ochs_left','pflug_right','pflug_left']));},
   reset(){ctrl.reset();left=0;linkWait=0;rest=.12;dodge=0;answer=false;feared=null;lastTo=null;engaged=false;leaping=false;walk.blend=0;},
-  // Now, whatever pause she was in: the falling cut from afar, or the next cut of a chain (at somebody coming out of a roll).
-  spring(d){if(cutting())return false;rest=0;engaged=true;left=Math.max(left,2);if(d>=DUEL.leap[0]){guard('vom_tag');leaping=true;linkWait=.06;}else linkWait=0;return true;},
   // The blade is lowered once nobody is left (the body fades to its own stance).
   leave(){if(!engaged)return;engaged=false;leaping=false;left=0;ctrl.releaseToIdle();},
   // The far foe is close enough for the falling cut from the shoulder.

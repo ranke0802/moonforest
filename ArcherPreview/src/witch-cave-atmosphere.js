@@ -93,12 +93,12 @@ void main(){
  float entrySpec=exp(-length(p.xz-vec2(-35.,32.))*.072);
  float candleSpec=exp(-length(p.xz-vec2(-30.,19.))*.082);
  float bossSpec=exp(-length(p.xz-vec2(29.,-30.))*.044)*(.82+.18*sin(time*2.2));
- col+=vec3(.48,.86,1.0)*moonSpec*.78;
- col+=vec3(.36,.88,.96)*entrySpec*.48;
+ col+=vec3(.48,.86,1.0)*moonSpec*.40;
+ col+=vec3(.36,.88,.96)*entrySpec*.30;
  col+=vec3(1.0,.74,.34)*candleSpec*.52;
  col+=vec3(.74,.44,1.0)*bossSpec*.74;
  float fres=pow(1.-max(dot(n,V),0.),3.0);
- col=mix(col,vec3(.22,.46,.72),fres*.60);
+ col=mix(col,vec3(.22,.46,.72),fres*.38);
  col+=vec3(.62,.94,1.0)*abs(pRing)*.26;
  float haze=smoothstep(34.,126.,length(p-eye));
  gl_FragColor=vec4(mix(col,vec3(.032,.056,.145),haze),1.);

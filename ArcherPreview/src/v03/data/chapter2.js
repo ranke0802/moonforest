@@ -235,11 +235,11 @@ export function elenaJournal(lang){
    ['rika',scene('witch-cave','c2-rika',{carry:'warrior-v5',wait:1.6})],
    // She cannot be killed (party-rival.js): she comes in again, whole, and only her blade costs Elena anything. The first bout ends when she has got
    // up twice and is struck down again, or Elena is at half; the second only one way: now she falls to a few blows, and gets up all the same.
-   ['duel',{type:'duel',map:'witch-cave',at:near(PLACES.rival,14),chat:'c2-duel',bout:{rises:2,skill:[0,1],least:26,ends:.46,longest:130},says:['c2-rise-1','c2-rise-2','c2-rise-3']}],
+   ['duel',{type:'duel',map:'witch-cave',at:near(PLACES.rival,14),chat:'c2-duel',bout:{rises:2,skill:[0,1],blow:.7,least:34,ends:.46,longest:130},says:['c2-rise-1','c2-rise-2','c2-rise-3']}],
    ['fear',scene('witch-cave','c2-fear',{wait:.2})],
    // The turn of chapter 1, seen from inside it (party/elena-turn-play.js).
    ['turn',{type:'turn',map:'witch-cave',stand:{x:29,z:-27.4}}],
-   ['witch',{type:'duel',map:'witch-cave',at:near(PLACES.rival,20),chat:'c2-witch',form:'witch',stand:{x:29,z:-27.4},bout:{rises:4,final:true,skill:[1,1],might:2.4,blow:.5,steady:true,least:36,whole:true,ends:.2,longest:150,reach:1.15},says:['c2-witch-1','c2-rise-4','c2-witch-2','c2-rise-5']}],
+   ['witch',{type:'duel',map:'witch-cave',at:near(PLACES.rival,20),chat:'c2-witch',form:'witch',stand:{x:29,z:-27.4},bout:{rises:4,final:true,skill:[1,1],might:2.4,blow:.5,steady:true,mark:true,least:36,whole:true,ends:.2,longest:150,reach:1.15},says:['c2-witch-1','c2-rise-4','c2-witch-2','c2-rise-5']}],
    ['fall',scene('witch-cave','c2-fall',{wait:.2,lowered:true})],
   ]),
   quest('E34',0,[
