@@ -8,7 +8,7 @@
 import {BELL_TOWER,GATE_DOOR_ID,GATE_HOUSE_ID,GATE_LEAVES,VILLAGE_GATE as GATE} from './village-works.js';
 import {createGateDust} from './gate-dust.js';
 
-export const GATE_VEIL=.06; // the share of their pixels that stays when they are in the way
+export const GATE_VEIL=0; // the share of their pixels that stays when they are in the way (.06 was a grid of dots over her; they open for her anyway)
 // In a fight the gatehouse itself, with the camera on its other side: it stood over two thirds of the first one there is, and the
 // goblins behind its beams (seen in play, 2026-12-24). A little stays, so that one knows where the way in is. In peace it is whole.
 export const HOUSE_VEIL=.2;
@@ -66,7 +66,7 @@ export function createGateWatch(){
 // have to be without a swing.
 export function createVillageGate(world,{getPlayer,battle,raid=()=>null,sound=()=>{},told=()=>false,makeDust=createGateDust}){
  const watch=createGateWatch(),leaves=[],input={fighting:false,x:NaN,z:NaN,waiting:false,pressed:false,crowded:false,mate:false,rung:true,seen:true,stay:false};
- let door=null,shown=1,ready=false,look=0,moving=false,dust=null,raiding=false,quietly=0,times=0,thin=1,house=[],houseThin=1;
+ let door=null,shown=1,ready=false,look=0,moving=false,dust=null,raiding=false,quietly=0,times=0,thin=1,house=[],houseRoot=null,houseThin=1;
  const map=world.mapId,at={x:GATE.x,y:0,z:GATE.z},bell={x:BELL_TOWER.x,y:0,z:BELL_TOWER.z},play=(cue,options)=>{if(!told())sound(cue,options);};
  // Everybody whom the leaves would sweep: they turn inwards.
  const swept=p=>!!p&&Math.abs(p.x-GATE.x)<GATE.hinge&&p.z>GATE.z-2.6&&p.z<GATE.z+.7;
@@ -79,7 +79,7 @@ export function createVillageGate(world,{getPlayer,battle,raid=()=>null,sound=()
    if(!record?.meshes.length||record.root.isDisposed?.())return;
    leaves.push({root:record.root,nodes:[record.root,...record.root.getDescendants(false)],sign:i?-1:1,base:i?Math.PI:0});
   }
-  const built=world.villagePrepared?.records?.find(r=>r.placement.id===GATE_HOUSE_ID);house=built?.root.isDisposed?.()===false?built.root.getDescendants(false):[];
+  const built=world.villagePrepared?.records?.find(r=>r.placement.id===GATE_HOUSE_ID);houseRoot=built?.root.isDisposed?.()===false?built.root:null;house=houseRoot?.getDescendants(false)??[];
   ready=leaves.length===GATE_LEAVES.length;
  }
  function pose(){
@@ -98,10 +98,13 @@ export function createVillageGate(world,{getPlayer,battle,raid=()=>null,sound=()
   for(const {nodes} of leaves)for(const node of nodes)if(node.instancedBuffers&&'treeCoverage' in node.instancedBuffers)node.instancedBuffers.treeCoverage=thin;
  }
  function veilHouse(dt,p,eye){
-  const inside=!!eye&&eye.z<GATE.z,past=inside?(p?.z??NaN)-GATE.z:GATE.z-(p?.z??NaN);
-  const to=input.fighting&&!!p&&!!eye&&!told()&&past>(inside?-5:0)&&past<14&&Math.abs(p.x-GATE.x)<12?HOUSE_VEIL:1;
+  const inside=!!eye&&eye.z<GATE.z,past=inside?(p?.z??NaN)-GATE.z:GATE.z-(p?.z??NaN),by=!!p&&!!eye&&!told()&&Math.abs(p.x-GATE.x)<12&&past<14;
+  // Out in front of it, its roof hangs before the lens: no share of it is left, or she stands behind a dot screen (E24, seen in play).
+  const to=!by?1:inside&&past>2.2?0:input.fighting&&past>(inside?-5:0)?HOUSE_VEIL:1;
   if(houseThin===1&&to===1)return;houseThin=told()?1:to<houseThin?Math.max(to,houseThin-dt*2.5):Math.min(to,houseThin+dt*2.5);
-  for(const node of house)if(node.instancedBuffers&&'treeCoverage' in node.instancedBuffers)node.instancedBuffers.treeCoverage=houseThin;
+  // The trees' rule (tree-occlusion.js) thins it too and writes only what changes: it is handed back as that has it.
+  const own=world.treeOcclusion?.byRoot?.get(houseRoot)?.coverage??1,share=Math.min(own,houseThin);
+  for(const node of house)if(node.instancedBuffers&&'treeCoverage' in node.instancedBuffers)node.instancedBuffers.treeCoverage=share;
  }
  // Whether the gate stands before the camera, for one who is near enough to see it fall shut.
  function before(p){
@@ -149,6 +152,6 @@ export function createVillageGate(world,{getPlayer,battle,raid=()=>null,sound=()
    const now=watch.shown;if(shown!==now||moving){moving=shown!==now;shown=now;pose();}
    veil(dt,p);
   },
-  dispose(){if(door)door.passable=true;leaves.length=0;house=[];door=null;ready=false;dust?.dispose();dust=null;},
+  dispose(){if(door)door.passable=true;leaves.length=0;house=[];houseRoot=null;door=null;ready=false;dust?.dispose();dust=null;},
  };
 }

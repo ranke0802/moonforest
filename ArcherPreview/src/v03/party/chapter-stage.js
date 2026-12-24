@@ -58,7 +58,9 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   // Past the last step the chapter has a row of its own ('#end'): the spring stays open to walk about in.
   const now=next??(content.PARTY&&story.started&&!quest?endRow():null);
   // The same row, unless the party was put away meanwhile (back to the title on this page, then on with the record).
-  if(now===row&&now&&!!party.on===!!now.members?.length)return;row=now;
+  if(now===row&&now&&!!party.on===!!now.members?.length)return;
+  // Hours have gone by: last night's blessing does not shine on them at breakfast (seen in play, 2026-12-24).
+  if(row&&now&&Math.abs((row.hour??0)-(now.hour??0))>=1)party.unbless?.();row=now;
   party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:now.place,swap:now.swap,ghost:now.ghost,ghostAt:now.ghostAt,call:now.call,soon:joining(content.PARTY,now)}:null);
   // Only on the map the step is told on: a record opened somewhere else begins where it was left.
   if(now?.from&&now.at===(quest?.id+'/'+step?.id)&&(!step?.map||!api.world?.mapId||api.world.mapId===step.map))put(now.from);

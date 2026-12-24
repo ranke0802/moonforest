@@ -54,3 +54,4 @@ test('the light costs nobody anything who is not blessed, and is laid on after e
 test('the healing button is as clear as the other buttons, blessed or not',()=>{
  const css=readFileSync(new URL('../src/v03/party/party-hud.js',import.meta.url),'utf8');assert.match(css,/\.v03-party-heal::before\{[^}]*opacity:var\(--mf-touch-art,\.58\)/);assert.doesNotMatch(css,/v03-party-heal[^{]*is-blessed[^{]*\{opacity:1/);
 });
+test('taken off at once when the story lets hours go by',async()=>{const f=await blessed();f.party.unbless();assert.equal(f.party.inspect().blessed,0);assert.equal(f.controller.staminaBlessing,1);assert.match(readFileSync(new URL('../src/v03/party/chapter-stage.js',import.meta.url),'utf8'),/party\.unbless/);f.party.dispose();});

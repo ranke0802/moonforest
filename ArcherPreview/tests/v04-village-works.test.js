@@ -163,5 +163,7 @@ test('in a fight the gatehouse between the camera and her is thinned out; in pea
  run(20);assert.equal(share(),1,'nobody attacks');raid={running:true,left:3};run(10);assert.equal(share(),HOUSE_VEIL);
  at.z=52;run(5);assert.equal(share(),HOUSE_VEIL,'just inside: they come through it');at.z=30;eye.z=20;run(10);assert.equal(share(),1);
  at.z=60;eye.z=70;run(10);assert.equal(share(),1,'behind her as the camera sees it');at.z=56.4;eye.z=46.8;run(10);assert.equal(share(),HOUSE_VEIL);
+ at.z=60;run(10);assert.equal(share(),0,'out in front: the roof before the lens is gone');raid=null;run(10);assert.equal(share(),0,'in peace too');raid={running:true,left:3};at.z=56.4;run(10);assert.equal(share(),HOUSE_VEIL);
+ told=true;world.treeOcclusion={byRoot:new Map([[world.villagePrepared.records[2].root,{coverage:.15}]])};run(1);assert.equal(share(),.15,'handed back to the rule of the trees');world.treeOcclusion=null;told=false;run(1);
  told=true;run(1);assert.equal(share(),1);told=false;run(10);assert.equal(share(),HOUSE_VEIL);raid=null;run(10);assert.equal(share(),1);g.dispose();
 });
