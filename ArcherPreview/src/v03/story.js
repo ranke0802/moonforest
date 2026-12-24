@@ -201,7 +201,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const gather=createGather({api,cast,log:{step:()=>log.step()}});
  // The camera of a talk with somebody who stands there (talk-shots.js). bystanders: rewritten for each talk.
  const PLAYED={elena:'엘레나',joachim:'요아힘'},bystanders=()=>{const out=cast.filter(member=>member.npc.clue!==true).map(member=>member.visual.position??member),beside=told?.party?.ally;if(beside)out.push(beside);return out;};
- const shots=createTalkShots({api,people:bystanders,heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??1.7});
+ const shots=createTalkShots({api,people:bystanders,heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??1.7,
+  third:()=>{const id=told?.party?.companion?told.party.ally?.id:null;return id?{id,name:PLAYED[id],height:told.party.body?.(id)?.height??1.7}:null;},stand:spot=>told?.party?.beside?.(spot)??false});
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
  let castMap=null,castSettled=null,scenery=null,cherries=null,blossoms=null;
  // How light it is, 0..1, for things drawn without the scene's lamps.
@@ -1288,7 +1289,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   async function converse(before=null){
    const {questLine,errand,lines:own}=script();
    if(!own)return null;
-   const lines=before?[...before,...own]:own;if(member.npc.clue!==true)shots.begin(member);
+   const lines=before?[...before,...own]:own;if(member.npc.clue!==true)shots.begin(member,lines.map(line=>line.who));
    // Quest conversations leave their stages in the run trail (boot: only while
    // frame diagnostics are on; Astra #211, an iPhone page died after the M05
    // youth): asked, first line shown, closed, then reward/saved from emit().
@@ -1315,7 +1316,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   talking=true;setPrompt(null);api.input.setSuspended(true);
   member.visual.talk?.(true,()=>api.getPlayer?.()?.position??null);api.viewPartner?.(member.visual.position??null,member.visual.height);
   // The camera goes to them (talk-shots.js); in front of a bench or a shop it is back where it was.
-  const film=()=>{if(member.npc.clue!==true)shots.begin(member);},release=()=>shots.end();film();
+  const film=()=>{if(member.npc.clue!==true)shots.begin(member,(script().lines??[]).map(line=>line.who));},release=()=>shots.end();film();
   try{
    if(!services)await converse();
    else{

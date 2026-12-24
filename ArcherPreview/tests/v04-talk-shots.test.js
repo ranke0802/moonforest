@@ -78,3 +78,17 @@ test('somebody who sits is talked to from where his face is',()=>{
  const g=place();g.member.visual.seated=true;g.member.npc.yaw=Math.PI/2;assert.equal(g.shots.begin(g.member),true);
  const p=g.player.position,off=Math.atan2(p.x,p.z-2.4)-Math.PI/2;assert.ok(Math.abs(Math.atan2(Math.sin(off),Math.cos(off)))<=TALK.turn+1e-6);g.shots.end();g.same();
 });
+// 2026-12-24, E25: "말이 한 필 있습니다… 둘이 타도 됩니다" was said over the innkeeper's face.
+test('who is with her and has words of his own is put beside her and seen from the front, and is free again after the talk',()=>{
+ const camera={...VIEW},player={position:{x:0,y:0,z:0},rotation:{y:0}},member={npc:{id:'chief',name:'촌장'},visual:{position:{x:0,y:0,z:1.6},height:1.7}},put=[];
+ const api={world:{camera,riding:{active:false},terrain:{heightAt:()=>0,place(){}},navigation:{segmentClear:()=>true,free:()=>true}},getPlayer:()=>player,forwardYaw:()=>0};
+ const he={id:'joachim',x:-.5,z:-.8},make=()=>createTalkShots({api,people:()=>[he],heroName:()=>'엘레나',third:()=>({id:'joachim',name:'요아힘',height:1.8}),stand:spot=>{put.push(spot);return true;},reduced:()=>true});
+ let shots=make();shots.begin(member,['촌장','엘레나','촌장']);assert.equal(put.length,0,'he says nothing: he stays where he is');shots.line('요아힘',1,3);assert.notEqual(shots.shot,'guest');shots.end();
+ shots=make();assert.ok(shots.begin(member,['촌장','요아힘','엘레나']));const spot=put[0];assert.ok(spot);
+ for(const one of [player.position,member.visual.position])assert.ok(Math.hypot(one.x-spot.x,one.z-spot.z)>.7);
+ shots.line('요아힘',1,3);assert.equal(shots.shot,'guest');const f=shots.cameraFocus,r=camera.radius*Math.sin(camera.beta),e={x:f.x+Math.cos(camera.alpha)*r,z:f.z+Math.sin(camera.alpha)*r};
+ const off=Math.atan2(e.x-spot.x,e.z-spot.z)-spot.yaw;assert.ok(Math.abs(Math.atan2(Math.sin(off),Math.cos(off)))<=LENS.front+.01,'from the front');
+ for(const one of [player.position,member.visual.position])assert.ok(Math.hypot(one.x-e.x,one.z-e.z)>=TALK.near-1e-6,'nobody in the lens');
+ shots.line('엘레나',2,3);assert.equal(shots.shot,'hero');shots.line('요아힘',1,3);shots.line('촌장',2,3);assert.equal(shots.shot,'them');
+ shots.end();assert.equal(put.at(-1),null);for(const key of Object.keys(VIEW))assert.equal(camera[key],VIEW[key],key);
+});

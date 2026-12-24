@@ -103,6 +103,7 @@ export const LESSON_TEXT=Object.freeze({
  dodge:[["공격을 피하기","Dodge the blow","攻撃を避ける","躲开攻击","Né đòn"],["Shift","Shift","Shift","Shift","Shift"],["장화 버튼","The boot button","ブーツのボタン","靴子按钮","Nút chiếc ủng"]],
  relief:[["교대하기","Change places","交代する","换岗","Đổi ca"],["Tab","Tab","Tab","Tab","Tab"],["옆 사람 얼굴 누르기","Tap the other’s portrait","もう一人の顔を押す","点另一人的头像","Chạm chân dung người kia"]],
  back:[["다시 엘레나로 교대","Back to Elena","もう一度エレナに交代","换回艾莲娜","Đổi lại sang Elena"],["Tab","Tab","Tab","Tab","Tab"],["엘레나 얼굴 누르기","Tap Elena’s portrait","エレナの顔を押す","点艾莲娜的头像","Chạm chân dung Elena"]],
+ ride:[["말 부르기","Call the horse","馬を呼ぶ","唤马","Gọi ngựa"],["H","H","H","H","H"],["말 머리 버튼","The horse’s-head button","馬の頭のボタン","马头按钮","Nút đầu ngựa"]],
  bless:[["둘 다 스태미나 회복 2배","Both recover stamina twice as fast","二人のスタミナ回復2倍","两人体力恢复加倍","Cả hai hồi thể lực gấp đôi"],["F 길게","Hold F","Fを長押し","长按F","Giữ F"],["치유 버튼 길게","Hold the healing button","癒やしボタンを長押し","长按治愈按钮","Giữ nút hồi máu"]],
 });
 export const WORDS=Object.freeze({

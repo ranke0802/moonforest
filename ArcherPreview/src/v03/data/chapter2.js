@@ -263,6 +263,8 @@ export function elenaJournal(lang){
    lesson('bolt',FIGHTS,{until:'quick',times:2,who:'elena',fight:true,target:'#attack-button'}),
    lesson('lance',FIGHTS,{until:'lance',who:'elena',fight:true,target:'#attack-button'}),
    lesson('dodge',FIGHTS,{until:'dodge',who:'elena',fight:true,target:'#dodge-button'}),
+   // The horse is theirs from here on, and its button stands there for the first time.
+   lesson('ride',['E25/ride'],{until:'ride',target:'.v03-ride-toggle'}),
   ],
   // She comes on a hired wagon and has no horse; Joachim borrows one for the two of them ("말이 한 필 있습니다", c2-fever).
   HORSE:'E25/ride',
@@ -280,7 +282,8 @@ export function elenaJournal(lang){
    {at:'E23/valtan',members:['elena'],hour:11.5},
    {at:'E24/night',members:both,swap:false,hour:21.6,place:POST},
    {at:'E24/swap',members:both,hour:21.8},
-   {at:'E25/fever',members:both,hour:8.5},
+   // Another morning: she is up and about by the inn, not where last night's watch ended, fifty metres outside.
+   {at:'E25/fever',members:both,hour:8.5,from:{x:.4,z:20.5,yaw:Math.PI}},
    {at:'E25/rain',members:both,hour:15.5,weather:'rain',music:TENDER},
    {at:'E25/wake',members:both,hour:19.4,weather:'clear'},
    {at:'E26/plan',members:both,hour:14.5},

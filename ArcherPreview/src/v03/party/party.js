@@ -375,8 +375,9 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
  }
  // Somebody talks in the plain window: he stands with them (until 2026-12-23 he went on walking on the spot if they had begun on the way),
  // and turns to her.
+ let stood=null;   // where talk-shots.js has put him for a talk he has a part in: whom he looks at there
  function standBy(dt){
-  if(!ally||ally.posted||allyStroke||fencing||performing?.id===allyId)return;const body=bodies.get(allyId),out=ally.stay(dt,regards());
+  if(!ally||ally.posted||allyStroke||fencing||performing?.id===allyId)return;const body=bodies.get(allyId),out=ally.stay(dt,stood??regards());
   if(PARTY[allyId].style==='blade')placeSword(false);if(out.gait==='turn')body.play('Casual_Walk',STEPS);else body.play('Idle_Stand');body.at(ally.self.x,heightAt(ally.self.x,ally.self.z),ally.self.z,ally.self.yaw);
  }
 
@@ -606,6 +607,11 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   /** Where the one who is not played stands ({x, z, yaw}, the same object every frame), or null. */get companion(){return ally&&allyId?ally.self:null;},
   body:id=>bodies.get(id)??null,figure,
   mood,
+  // spot {x,z,yaw,at}: he stands there, looking at `at`, while they talk; null: as ever. Returns whether he is there.
+  beside(spot){
+   if(!spot){stood=null;return true;}if(!ally||!allyId||ally.posted||stageAct||mount.on||pillion||world().riding?.active)return false;
+   ally.set(spot.x,spot.z,spot.yaw);stood=spot.at;bodies.get(allyId)?.at(spot.x,heightAt(spot.x,spot.z),spot.z,spot.yaw);return true;
+  },
   // What is left to somebody of theirs, played or not: health and breath, 0..1.
   vitals:id=>({hp:id===active?(battle()?.playerHp??1)/(battle()?.playerMaxHp||1):health.get(id)??1,breath:breathOf(id)}),
   // The round shadows of the lowest quality (actor-contact-shadows.js): everyone who stands there beside the played one,

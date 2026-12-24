@@ -24,6 +24,9 @@ export const TALK=Object.freeze({
  two:Object.freeze([2.75,3.1,2.45]),
  // turn: radians off his own front from which somebody who sits is still talked to. fov: the play's lens (world.js).
  turn:.5,fov:.65,
+ // Who is with them and speaks too: [along the line, across it on the far side] from the hero; and how near his face is seen, from between the two.
+ third:Object.freeze([[.25,1.2],[-.05,1.3],[.5,1.15],[.25,1.5],[-.35,1.15]].map(row=>Object.freeze(row))),
+ thirdEye:Object.freeze([[1.35,0],[1.35,.2],[1.35,-.2],[1.2,0],[1.55,0],[1.2,.25],[1.2,-.25]].map(row=>Object.freeze(row))),
  drop:.46,eye:.10,twoDrop:.52,twoEye:.16,near:.42,clear:.34,shoulder:.20,aside:.16,push:.05,seconds:8,room:.10,opening:4,
 });
 // A near face is seen from before it, by the one rule of chapter 2's scenes (party/stage-lens.js). They face each other.
@@ -56,7 +59,9 @@ export function twoEye(a,b,sign,{clear,others=[]}){
 
 // people(): who else stands about, [{x,z,name}] (the story's cast, the one beside the hero); heroName(): what the played one is
 // called in the lines ('나', '엘레나', '요아힘').
-export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight=()=>1.7,reduced=reducedMotion}){
+// third(): who is with the hero and may speak in the talk, {id,name,height} or null; stand(spot): he goes there ({x,z,yaw,at: whom he
+// looks at}), null: he is free again. Until 2026-12-24 his words were heard over the innkeeper's face ("…둘이 타도 됩니다").
+export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight=()=>1.7,third=()=>null,stand=()=>false,reduced=reducedMotion}){
  const focus={x:0,y:0,z:0,snap:true};
  let talk=null,saved=null,shot='',time=0,alpha=0,beta=0,radius=0;
  const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
@@ -75,13 +80,26 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
   alpha=Math.atan2(dz,dx);beta=Math.acos(Math.max(-1,Math.min(1,dy/r)));radius=r;time=0;shot=name;
   camera.lowerRadiusLimit=Math.min(saved.lower??.3,.3);camera.upperRadiusLimit=Math.max(saved.upper??0,8);camera.upperBetaLimit=Math.max(saved.betaUpper??0,1.7);camera.minZ=Math.min(saved.minZ??.1,.1);write(camera);
  }
- // facing: the way somebody sits who does not turn round for a talk, or null.
- function plan(partner,facing=null){
+ // Where he who is with them stands, and from where his face is seen, or null.
+ function besides(me,partner,sign,others){
+  const d=Math.hypot(partner.x-me.x,partner.z-me.z)||1,ux=(partner.x-me.x)/d,uz=(partner.z-me.z)/d,at={x:(me.x+partner.x)/2,z:(me.z+partner.z)/2},all=[me,partner,...others];
+  for(const [along,across] of TALK.third){
+   const x=me.x+ux*along-sign.x*across,z=me.z+uz*along-sign.z*across;if(api.world?.navigation?.free?.({x,z},.32)===false||!clear(me,{x,z})||all.some(one=>Math.hypot(one.x-x,one.z-z)<.7))continue;
+   const yaw=Math.atan2(at.x-x,at.z-z);
+   for(const [far,turn] of TALK.thirdEye){
+    const eye={x:x+Math.sin(yaw+turn)*far,z:z+Math.cos(yaw+turn)*far};if(!clear({x,z},eye)||all.some(one=>Math.hypot(one.x-eye.x,one.z-eye.z)<TALK.near||beside(one.x,one.z,eye.x,eye.z,x,z)<TALK.clear))continue;
+    return {x,z,yaw,at,eye};
+   }
+  }
+  return null;
+ }
+ // facing: the way somebody sits who does not turn round for a talk, or null. guest: the id of who is with them and has words too.
+ function plan(partner,facing=null,guest=null){
   const hero=api.getPlayer?.()?.position;if(!hero||!partner)return null;
   let dx=partner.x-hero.x,dz=partner.z-hero.z;const d=Math.hypot(dx,dz);if(!(d>.2))return null;
   // She comes round to where his face is.
   let round=false;if(facing!==null){const off=Math.atan2(-dx,-dz)-facing,by=Math.atan2(Math.sin(off),Math.cos(off));if(Math.abs(by)>TALK.turn){const to=facing+Math.sign(by)*TALK.turn;dx=-Math.sin(to)*d;dz=-Math.cos(to)*d;round=true;}}
-  const ux=dx/d,uz=dz/d,gap=Math.max(TALK.gap[0],Math.min(TALK.gap[1],d)),others=people().filter(one=>one&&Math.hypot(one.x-partner.x,one.z-partner.z)>.3&&Math.hypot(one.x-hero.x,one.z-hero.z)>.3);
+  const ux=dx/d,uz=dz/d,gap=Math.max(TALK.gap[0],Math.min(TALK.gap[1],d)),others=people().filter(one=>one&&(guest===null||one.id!==guest)&&Math.hypot(one.x-partner.x,one.z-partner.z)>.3&&Math.hypot(one.x-hero.x,one.z-hero.z)>.3);
   // Nearer or a step back, if there is ground for it and nobody on it.
   let me={x:hero.x,z:hero.z};if(round||Math.abs(gap-d)>.04){const to={x:partner.x-ux*gap,z:partner.z-uz*gap};if(clear(hero,to)&&api.world?.navigation?.free?.(to,.35)!==false&&!others.some(one=>Math.hypot(one.x-to.x,one.z-to.z)<.6))me=to;else if(round||d<1||d>2.8)return null;}
   const base=api.world?.camera,side=base?Math.sign(Math.sin(base.alpha)*ux-Math.cos(base.alpha)*uz)||1:1;let best=null;
@@ -90,47 +108,50 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
    const sign={x:-uz*s,z:ux*s},opts={clear,others},them=singleEye(partner,me,sign,opts),her=singleEye(me,partner,sign,opts),both=twoEye(me,partner,sign,opts),score=(them?4:0)+(her?2:0)+(both?1:0);
    if(them&&(!best||score>best.score))best={score,them,her,both,sign};if(score===7)break;
   }
-  return best&&{...best,me,yaw:Math.atan2(ux,uz)};
+  return best&&{...best,me,yaw:Math.atan2(ux,uz),guest:guest!==null?besides(me,partner,best.sign,others):null};
  }
  return {
   // member: {npc, visual:{position,height}}. Returns whether the camera went there; false: the play's own view stays.
-  begin(member){
+  // names: who speaks in this talk.
+  begin(member,names=null){
    if(talk?.member===member)return true;if(talk)this.end();
    const camera=api.world?.camera,at=member?.visual?.position,actor=api.getPlayer?.();
    if(!camera||!Number.isFinite(camera.radius)||!Number.isFinite(camera.alpha)||!at||!actor?.position||api.world?.riding?.active||api.world?.firstPerson?.active)return false;
-   const partner={x:at.x,z:at.z},made=plan(partner,member.visual.seated===true?member.npc?.yaw??0:null);if(!made)return false;
-   talk={member,partner,...made,height:member.visual.height??1.7,tall:heroHeight()??1.7,lines:0};
+   const partner={x:at.x,z:at.z},mate=names?third():null,guest=mate&&names.includes(mate.name)?mate:null,made=plan(partner,member.visual.seated===true?member.npc?.yaw??0:null,guest?.id??null);if(!made)return false;
+   if(made.guest&&stand(made.guest)===false)made.guest=null;
+   talk={member,partner,...made,guestName:made.guest?guest.name:null,guestTall:guest?.height??1.8,height:member.visual.height??1.7,tall:heroHeight()??1.7,lines:0};
    saved={camera,radius:camera.radius,beta:camera.beta,alpha:camera.alpha,upper:camera.upperRadiusLimit,lower:camera.lowerRadiusLimit,betaUpper:camera.upperBetaLimit,minZ:camera.minZ};
    if(made.me.x!==actor.position.x||made.me.z!==actor.position.z){actor.position.x=made.me.x;actor.position.z=made.me.z;api.world?.terrain?.place?.(actor.position);}
    if(actor.rotation)actor.rotation.y=made.yaw+(api.forwardYaw?.()??0);
    shot='';this.on('them');return true;
   },
-  // name: 'them' the one talked to, 'hero', 'two' both.
+  // name: 'them' the one talked to, 'hero', 'two' both, 'guest' who is with them.
   on(name){
    if(!talk||name===shot)return;const {me,partner,sign}=talk;
    if(name==='two'&&talk.both){const y=(ground(me.x,me.z)+ground(partner.x,partner.z))/2+Math.max(talk.height,talk.tall);look('two',talk.both,y-TALK.twoEye,(me.x+partner.x)/2,y-TALK.twoDrop,(me.z+partner.z)/2);return;}
+   if(name==='guest'){const one=talk.guest,y=ground(one.x,one.z)+talk.guestTall;look('guest',one.eye,y-TALK.eye,one.x,y-TALK.drop,one.z);return;}
    const hero=name==='hero'&&!!talk.her,who=hero?me:partner,eye=hero?talk.her:talk.them,y=ground(who.x,who.z)+(hero?talk.tall:talk.height);
-   if(hero===(shot==='hero')&&shot&&shot!=='two')return;
+   if(hero===(shot==='hero')&&shot&&shot!=='two'&&shot!=='guest')return;
    // A little off the middle, to the side the speaker looks from: the room is before the face.
    look(hero?'hero':'them',eye,y-TALK.eye,who.x+sign.x*TALK.aside,y-TALK.drop,who.z+sign.z*TALK.aside);
   },
   // A line stands there: who says it, its number and how many there are.
   line(who,index=0,total=1){
-   if(!talk)return;const name=who==='나'||who===heroName()?'hero':who===talk.member.npc?.name||!who?'them':null;
+   if(!talk)return;const name=who==='나'||who===heroName()?'hero':who===talk.member.npc?.name||!who?'them':talk.guest&&who===talk.guestName?'guest':null;
    if(index===0&&total>=TALK.opening&&talk.both&&name!==null){this.on('two');return;}
    // Somebody else (a voice from beside): the picture stays.
    if(name)this.on(name);
   },
   update(dt){
-   if(!talk)return;const camera=api.world?.camera;if(camera!==saved.camera){talk=saved=null;shot='';return;}
+   if(!talk)return;const camera=api.world?.camera;if(camera!==saved.camera){if(talk.guest)stand(null);talk=saved=null;shot='';return;}
    if(dt>0)time+=dt;write(camera);
   },
   end(){
-   if(!talk){saved=null;return;}const was=saved,camera=api.world?.camera;talk=null;saved=null;shot='';
+   if(!talk){saved=null;return;}const was=saved,camera=api.world?.camera;if(talk.guest)stand(null);talk=null;saved=null;shot='';
    if(!was||camera!==was.camera)return; // another map has its own
    camera.lowerRadiusLimit=was.lower;camera.upperRadiusLimit=was.upper;camera.upperBetaLimit=was.betaUpper;camera.minZ=was.minZ;camera.radius=was.radius;camera.beta=was.beta;camera.alpha=was.alpha;
   },
   get active(){return !!talk;},get cameraFocus(){return talk?focus:null;},get shot(){return shot||null;},
-  inspect:()=>talk?{shot,alpha:+alpha.toFixed(2),beta:+beta.toFixed(2),radius:+radius.toFixed(2),me:talk.me,both:!!talk.both,her:!!talk.her}:null,
+  inspect:()=>talk?{shot,alpha:+alpha.toFixed(2),beta:+beta.toFixed(2),radius:+radius.toFixed(2),me:talk.me,both:!!talk.both,her:!!talk.her,guest:talk.guest?{x:talk.guest.x,z:talk.guest.z}:null}:null,
  };
 }

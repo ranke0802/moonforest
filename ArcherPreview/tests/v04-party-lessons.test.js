@@ -2,6 +2,7 @@
 // first change of hands the way back to her and the blessing. party/party-lessons.js in the real chapter on stand-in bodies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createChapter2,memory,play,useFrameClock} from './helpers/chapter2-fixture.js';
 import {createPartyLessons,LESSON} from '../src/v03/party/party-lessons.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
@@ -63,6 +64,6 @@ test('?chapter=2 takes over what the real record has learnt, but never these les
 test('five languages, short, on real steps, pointing at buttons that are there',()=>{
  for(const lang of ['ko','en','ja','zh','vi']){const {LESSONS,QUESTS}=elenaJournal(lang);
   for(const one of LESSONS){for(const key of ['text','keys','touch'])assert.ok(one[key]&&one[key].length<52,lang+' '+one.id+' '+key);for(const at of one.at){const [quest,step]=at.split('/');assert.ok(QUESTS.find(row=>row.id===quest)?.steps.some(row=>row.id===step),at);}
-   assert.ok(one.id==='walk'||HUD_SELECTORS.some(selector=>one.target.startsWith(selector)),one.target);}}
+   assert.ok(one.id==='walk'||one.id==='ride'&&/'v03-ride-toggle'/.test(readFileSync(new URL('../src/v03/riding-controls.js',import.meta.url),'utf8'))||HUD_SELECTORS.some(selector=>one.target.startsWith(selector)),one.target);}}
  assert.ok(row({content:elenaJournal('ko')},'bless').holds);
 });
