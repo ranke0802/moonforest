@@ -578,6 +578,8 @@ html[data-edition] #help-dialog .v03-guide-row dt{margin:0;font-size:13px;line-h
    under it steps aside while the card is up. Desktop keeps the card at the right.
    Korean text wraps between words, not inside. ----- */
 .v03-hint{transition:opacity .2s ease}
+/* YOU DIED stands alone: a lesson line lay under "touch to restart" (seen 2026-12-24). */
+html:has(#death-dialog[open]) :is(.v03-hint,.v03-tip,.v03-prompt,.v03-guide-row){visibility:hidden}
 .v03-hud:has(.v03-hint:not([hidden])) .v03-banner{top:max(10px,env(safe-area-inset-top))}
 html[lang=ko] .v03-tip,html[lang=ko] .v03-dialogue-text,html[lang=ko] .v03-quest,html[lang=ko] .v03-hint,html[lang=ko] .v03-guide-row,html[lang=ko] .v03-caption-text{word-break:keep-all}
 

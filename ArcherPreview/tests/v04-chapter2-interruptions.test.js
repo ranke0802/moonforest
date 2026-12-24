@@ -186,3 +186,12 @@ test('a raid is looked at: the view comes round to where they come from, once, a
   camera.alpha+=1.5;const turned=camera.alpha;await g.frames(60);assert.equal(camera.alpha,turned,at+': the player looks elsewhere');
  }
 });
+// 2026-12-24, played on a phone: the goblins of the wood came at them on top of the shaman's own, and stood there the moment Halian had said none was left.
+test('the shaman’s camp is his alone: the beasts of the wood stay out of it till they are home, his own are not touched',async t=>{
+ const g=begin(t,{at:'E28/camp'});await g.until(()=>g.party.ready);stand(g,.6,47);
+ const wild=(x,z,hp=50)=>({active:true,brain:{hp},actor:{position:{x,y:0,z},shown:true,setEnabled(on){this.shown=on;}}}),near=wild(4,-8),far=wild(4,40),dead=wild(2,2,0);
+ g.battle.encounters.push(near,far,dead);await g.frames(3);
+ assert.equal(typeof near.storyHold,'function');near.storyHold();assert.equal(near.actor.shown,false);assert.equal(far.storyHold,undefined,'on the road there they live');assert.equal(dead.storyHold,undefined,'whoever lies there lies on');
+ stand(g,0,1);await g.until(()=>g.stage.inspect().raid?.alive>0,4500);await g.frames(20);
+ assert.ok(g.foes.made.length>0&&g.foes.made.every(foe=>!foe.encounter.storyHold),'whom the step sends is there to be fought');
+});

@@ -247,6 +247,9 @@ export function elenaJournal(lang){
   // The hill of the old oak: the bear of chapter 1 has not come to it yet, nor the one by the river at the forest's road
   // (user 2026-12-23: "그리즐리 베어 뜨네"). dens: groups of plains-monster-spawns.js that stay empty; the circle: no beast stands in it.
   PEACE:{map:'great-plains',x:-27,z:-19,radius:14,dens:Object.freeze(['plains-lookout-bear','plains-riverbank-bear'])},
+  // The shaman's camp is his and the ones with him: the goblins who live in that wood kept coming at them in the fight, and stood
+  // there the moment Halian had said that none was left (seen 2026-12-24).
+  HUSH:Object.freeze([Object.freeze({at:Object.freeze(['E28/camp','E28/vial','E28/home']),map:'monster-forest',x:0,z:1,radius:24})]),
   RIVAL_AT:PLACES.rival,
   FAMILIAR:'E26/captain',
   // Elena is the apprentice saint until the night she gives herself away (E32), and again once all is told and it is spring.

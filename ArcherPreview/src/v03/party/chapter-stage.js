@@ -85,6 +85,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  }
  // A line's own hour (stage-director.js): kept until the step is over.
  function cueSky(cue){if(cue.hour!=null)cueHour=cue.hour;if(cue.weather)cueWeather=cue.weather;paintSky();}
+ function emptied(calm){for(const foe of api.battle?.encounters??[]){const at=foe.active&&!foe.storyHold&&foe.brain?.hp>0?foe.actor?.position:null;if(at&&Math.hypot(at.x-calm.x,at.z-calm.z)<calm.radius)foe.storyHold=()=>{foe.actor.setEnabled?.(false);foe.actor.position.y=-40;};}}
  function stopRaid(){raid?.stop?.();raid=null;}
  function startRaid(){
   const visit=api.world?.chapterResidents?.raid?.();if(!visit)return false;
@@ -221,7 +222,9 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
     if(s?.type==='tend'||s?.beat)party.freshen?.();}
    if(state.mapId!==mapId){mapId=state.mapId;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;if(!director?.opens?.(mapId))director?.leave();paintSky();}
    // Where the chapter wants no beasts (content.PEACE): they are out of sight, and it is nobody's fight.
-   const calm=content.PEACE;if(calm&&calm.map===state.mapId)for(const foe of api.battle?.encounters??[]){const at=foe.active&&!foe.storyHold?foe.actor?.position:null;if(at&&Math.hypot(at.x-calm.x,at.z-calm.z)<calm.radius)foe.storyHold=()=>{foe.actor.setEnabled?.(false);foe.actor.position.y=-40;};}
+   if(content.PEACE?.map===state.mapId)emptied(content.PEACE);
+   // The same for the while of a few steps, and not once those have come whom the step itself sends (content.HUSH).
+   if(!raid&&q&&s&&content.HUSH)for(const calm of content.HUSH)if(calm.map===state.mapId&&calm.at.includes(q.id+'/'+s.id))emptied(calm);
    director?.update(dt);hush(director?.active===true);chat?.update(dt,story.dialogueOpen||!state.ready);
    if(s?.lead||guide.member)guide.update(dt,s,state.mapId,state.ready&&!story.dialogueOpen&&!story.sceneActive&&director?.active!==true);stepChat(dt,s,state);
    // The clock runs on by itself (a game hour a minute): the story's hour is put back now and then.
