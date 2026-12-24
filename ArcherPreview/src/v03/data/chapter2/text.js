@@ -83,7 +83,7 @@ export const OBJECTIVES=Object.freeze({
  "E33/duel":["요아힘 곁을 지키기","Guard Joachim’s side","ヨアヒムのそばを守る","守在约阿希姆身边","Giữ bên cạnh Joachim"],
  "E33/fear":["다시 일어나는 사람","The one who gets up again","また起き上がる人","又站起来的人","Người lại đứng dậy"],
  "E33/turn":["빼앗길 수 없다","I will not let them take him","奪わせない","不能被夺走","Không để bị cướp mất"],
- "E33/witch":["요아힘 곁을 지키기","Guard Joachim’s side","ヨアヒムのそばを守る","守在约阿希姆身边","Giữ bên cạnh Joachim"],
+ "E33/witch":["데려가지 못하게 막기","Let no one take him","連れて行かせない","不让任何人带走他","Không để ai đưa anh ấy đi"],
  "E33/fall":["무너지다","Falling","崩れる","崩溃","Gục ngã"],
  "E34/table":["마왕성의 왕좌","The demon king’s throne","魔王城の玉座","魔王城的王座","Ngai vàng của ma vương"],
  "E34/room":["요아힘이 있는 방","The room where Joachim lies","ヨアヒムのいる部屋","约阿希姆所在的房间","Căn phòng của Joachim"],

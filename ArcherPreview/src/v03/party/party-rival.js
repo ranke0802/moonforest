@@ -40,7 +40,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
  const self={x:0,z:0,yaw:0},before={x:0,z:0},pos=new Vector3(),spot=new Vector3(),aim=new Vector3(),struck={id:-1,set:new Set()},duelist=createDuelist({random});
  let fencer=null,job=null,disposed=false,active=false,clock=0,flinch=0,over=null,observer=null,drawDt=0,scene=null,cutId=-1;
  // This bout: its terms, how often she has got up, where she comes in, how long she has been down (null: she stands).
- let terms=BOUT,rises=0,fallen=null,wait=0,onRise=null,held=0;const door={x:0,z:0,yaw:0};
+ let terms=BOUT,rises=0,fallen=null,wait=0,onRise=null,held=0,owed=0;const door={x:0,z:0,yaw:0};
  const battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  const brain={hp:RIVAL.hp,maxHp:RIVAL.hp,mode:'idle',defense:null};
  const parry=()=>Math.min(RIVAL.parryMost,RIVAL.parry+RIVAL.parryMore*rises);
@@ -76,10 +76,10 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
   begin(bout=null,{rise:heard=null}={}){
    terms={...BOUT,...bout};onRise=heard;rises=0;fallen=null;wait=0;door.x=self.x;door.z=self.z;door.yaw=self.yaw;mark.bodyRadius=terms.reach??.34;
    active=foe.active=true;over=null;clock=0;brain.hp=brain.maxHp=Math.max(terms.hp,Math.round(terms.lances*lightLance(api.attackPower?.()??0)));
-   const b=battle(),combat=b?.combat;if(combat&&terms.whole)combat.hp=b.playerMaxHp??combat.maxHp??combat.hp;held=combat?.hp??0;
+   const b=battle(),combat=b?.combat;if(combat&&terms.whole)combat.hp=b.playerMaxHp??combat.maxHp??combat.hp;held=combat?.hp??0;owed=0;if(combat)combat.unrested=true;
    tally.textContent='';bar.classList.remove('is-risen');bar.style.setProperty('--hp','1');bar.classList.add('is-in');fencer?.show?.(true);duelist.reset();
   },
-  end(){active=foe.active=false;fallen=null;fencer?.show?.(true);bar.classList.remove('is-in');duelist.leave();duelist.ctrl.triggerGuard?.('vom_tag',{keepHolding:true});},
+  end(){active=foe.active=false;const combat=battle()?.combat;if(combat)combat.unrested=false;fallen=null;fencer?.show?.(true);bar.classList.remove('is-in');duelist.leave();duelist.ctrl.triggerGuard?.('vom_tag',{keepHolding:true});},
   // Elena's light reaches her. Returns 'hit' or 'blocked'.
   take({damage,heavy=false,x=0,z=0}){
    if(!active||fallen!==null||!(brain.hp>0))return 'missed';at();
@@ -92,12 +92,12 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
   update(dt,playing){
    drawDt=Math.min(.1,drawDt+Math.max(0,dt));if(!active||!playing||over)return over;const actor=hero(),b=battle(),combat=b?.combat;if(!actor||!fencer)return null;clock+=dt;
    if(combat){
-    const top=b.playerMaxHp??combat.maxHp??100,more=combat.hp-held;if(more>0)combat.hp=held+(more>top*.08?more*KEPT:0);
+    const top=b.playerMaxHp??combat.maxHp??100,more=combat.hp-held;if(more>0)combat.hp=Math.round(held+(more>top*.08?more*KEPT:0));
     // The power that has broken out of her burns her up.
-    if(terms.drain&&combat.hp>top*terms.ends)combat.hp=Math.max(top*(terms.ends-.01),combat.hp-dt*top*terms.drain);held=combat.hp;
+    if(terms.drain&&combat.hp>top*terms.ends&&(owed+=dt*top*terms.drain)>=1){const whole=Math.floor(owed);owed-=whole;combat.hp=Math.max(Math.floor(top*(terms.ends-.01)),Math.round(combat.hp)-whole);b.onChange?.(b);}held=combat.hp;
    }
    if(brain.hp<=0&&fallen===null)fall();
-   if(fallen!==null){fallen+=dt;if(fallen<RIVAL.down)return over;if(rises>=terms.rises)return over='lost';rise();if(terms.toll&&combat){const top=b.playerMaxHp??combat.maxHp??100;combat.hp=Math.max(Math.min(combat.hp,top*(terms.ends+.02)),combat.hp-top*terms.toll);b.onChange?.(b);}}
+   if(fallen!==null){fallen+=dt;if(fallen<RIVAL.down)return over;if(rises>=terms.rises)return over='lost';rise();if(terms.toll&&combat){const top=b.playerMaxHp??combat.maxHp??100;held=combat.hp=Math.round(Math.max(Math.min(combat.hp,top*(terms.ends+.02)),combat.hp-top*terms.toll));b.onChange?.(b);}}
    if(wait>0)wait-=dt;
    mark.actor=actor;const p=actor.position,d=Math.hypot(p.x-self.x,p.z-self.z);
    if(flinch>0)flinch-=dt;
@@ -119,6 +119,6 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
   // For the told scenes (stage-director.js): somebody with a place and a face.
   member:{npc:{id:'rika'},visual:{height:1.7,get settled(){return job;},roam(){},talk(){},get position(){return self;},place(x,y,z,yaw){self.x=x;self.z=z;self.yaw=yaw;at();}}},
   inspect:()=>({active,ready:!!fencer,over,hp:brain.hp,rises,down:fallen!==null,clock,x:self.x,z:self.z}),
-  dispose(){if(disposed)return;disposed=true;active=foe.active=false;if(observer)scene?.onBeforeRenderObservable?.remove(observer);observer=null;fencer?.dispose();fencer=null;bar.remove();},
+  dispose(){if(disposed)return;if(active){const combat=battle()?.combat;if(combat)combat.unrested=false;}disposed=true;active=foe.active=false;if(observer)scene?.onBeforeRenderObservable?.remove(observer);observer=null;fencer?.dispose();fencer=null;bar.remove();},
  };
 }

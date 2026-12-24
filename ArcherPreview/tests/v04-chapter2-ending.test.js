@@ -66,7 +66,7 @@ test('while the turn is on its way she is held, and nothing can hurt the player'
 test('the bouts: what Elena loses stays lost, each time Rika gets up costs her, and the first one ends by itself',async t=>{
  const {g}=world(t,'E33/duel');const at=g.story.log.step().at;g.hero.position.x=at.x;g.hero.position.z=at.z;
  assert.ok(await g.until(()=>g.stage.rival?.active,1500));const combat=g.battle.combat,top=g.battle.playerMaxHp??combat.maxHp;combat.hp=top;await g.frames(2);
- const rival=g.stage.rival,shares=[];
+ const rival=g.stage.rival,shares=[];assert.equal(combat.unrested,true);
  for(let n=0;n<3;n++){assert.equal(rival.rises,n);rival.take({damage:1e6,heavy:true});await g.until(()=>rival.rises>n||g.key()!=='E33/duel',400);shares.push(combat.hp/top);combat.hp=Math.min(top,combat.hp+3);await g.frames(2);}
- assert.ok(shares[0]<.9&&shares[1]<shares[0]-.08,shares.join());assert.ok(await g.until(()=>g.key()==='E33/fear',400));
+ assert.ok(shares[0]<.9&&shares[1]<shares[0]-.08,shares.join());assert.ok(await g.until(()=>g.key()==='E33/fear',400));assert.equal(combat.unrested,false);
 });
