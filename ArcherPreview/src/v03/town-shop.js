@@ -1,5 +1,5 @@
 import {forgeHistory} from './forge-history.js';
-import {TOWN_ITEMS,STOCK,RECIPES,FORGE_RULES,FORGE_MATERIALS,FORGE_WEAR_RANGE,GRADE_KEYS,craftStrikeSpeed,forgeCursor,forgeError,forgeGradeWear,forgePulse,gradeStrike,combineForgeStrikes,TEMPER_STRIKES,CRAFT_STRIKES,QUALITY,craftQuality,qualityWord,forgeZones,forgeGain,gearName,itemName,itemNote,gradeLabel} from './town-items.js';
+import {itemSource,TOWN_ITEMS,STOCK,RECIPES,FORGE_RULES,FORGE_MATERIALS,FORGE_WEAR_RANGE,GRADE_KEYS,craftStrikeSpeed,forgeCursor,forgeError,forgeGradeWear,forgePulse,gradeStrike,combineForgeStrikes,TEMPER_STRIKES,CRAFT_STRIKES,QUALITY,craftQuality,qualityWord,forgeZones,forgeGain,gearName,itemName,itemNote,gradeLabel} from './town-items.js';
 import {t} from './i18n.js';
 import {townEquipmentIcon,townItemIcon} from './town-item-art.js';
 import {createForgeRing} from './forge-ring.js';
@@ -220,7 +220,9 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const list=element('ul');list.className='mf-make-needs';list.setAttribute('aria-label',t('shop.materials'));
   for(const [key,n] of Object.entries(recipe.inputs)){
    const line=element('li'),have=bag[key]??0,pic=townItemIcon(doc,key),count=element('b',have+' / '+n);pic.classList.add('mf-a11y-fixed');
-   line.dataset.enough=String(have>=n);line.append(pic,element('span',itemName(key)),count);list.append(line);
+   // Short of it: where it comes from.
+   const name=element('span',itemName(key)),source=have>=n?null:itemSource(key);if(source)name.append(element('small',source));
+   line.dataset.enough=String(have>=n);line.append(pic,name,count);list.append(line);
   }
   const rule=item.slot&&!item.chain?element('p',t('craft.rule')):null;if(rule)rule.className='mf-make-rule';
   makeDetail.replaceChildren(head,element('h3',t('shop.materials')),list,...(rule?[rule,qualityList(item)]:[]));
@@ -229,7 +231,9 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   makeDetail=element('aside');makeDetail.className='mf-make-detail';body.append(scroll,makeDetail);
   scroll.setAttribute('role','listbox');scroll.setAttribute('aria-label',t('shop.makeGear'));
   const ready=id=>fits({[id]:1}),ids=Object.keys(RECIPES.smith);
-  for(const id of [...ids.filter(ready),...ids.filter(id=>!ready(id))]){
+  // First what can be made, then what lacks the least.
+  const lack=id=>Object.entries(RECIPES.smith[id].inputs).reduce((sum,[key,n])=>sum+Math.max(0,n-(economy.state.bag[key]??0)),0);
+  for(const id of [...ids.filter(ready),...ids.filter(id=>!ready(id)).sort((a,b)=>lack(a)-lack(b))]){
    const can=ready(id),item=TOWN_ITEMS[id],line=row(scroll,itemName(id),'',id),index=rows.length,small=line.querySelector('small');
    if(item.slot&&!item.chain){const v=versus(id);small.append(v.label+' ',moreMark(v.more));}else small.textContent=itemNote(id)??'';
    line.dataset.item=id;line.dataset.ready=String(can);line.classList.add('mf-make-row');line.tabIndex=-1;line.setAttribute('role','option');
@@ -417,11 +421,12 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const forge=element('section');forge.className='mf-shop-row mf-enhance-cost';
   const about=element('span'),uses=FORGE_MATERIALS.find(key=>state.bag[key]),chips=element('ul');chips.className='mf-make-needs';
   about.append(element('strong',t('shop.materials')+' · '+t('shop.usesOne')));
-  for(const key of FORGE_MATERIALS)if(state.bag[key]){
-   const chip=element('li'),pic=townItemIcon(doc,key);pic.classList.add('mf-a11y-fixed');chip.dataset.enough='true';if(key===uses)chip.dataset.next='';
-   chip.append(pic,element('span',itemName(key)),element('b','×'+state.bag[key]));chips.append(chip);
+  // With none in the bag, the kinds that would do, each at zero.
+  for(const key of FORGE_MATERIALS)if(state.bag[key]||!uses){
+   const chip=element('li'),pic=townItemIcon(doc,key);pic.classList.add('mf-a11y-fixed');chip.dataset.enough=String(!!state.bag[key]);if(key===uses)chip.dataset.next='';
+   chip.append(pic,element('span',itemName(key)),element('b','×'+(state.bag[key]??0)));if(!state.bag[key])chip.title=itemSource(key)??'';chips.append(chip);
   }
-  if(uses)about.append(chips);
+  about.append(chips);
   const note=element('small',t('forge.temperNoteShort',{maxLevel:FORGE_RULES.maxLevel}));
   note.title=t('forge.temperNote',FORGE_RULES);   // the whole rule (the durability floor) on hover
   const saved=element('small',t('shop.forgeSaved'));saved.className='mf-forge-saved';about.append(note,saved);forge.append(about);

@@ -219,7 +219,7 @@ export default {
   // Herbalist cauldron alchemy (2026-12-10).
   'item.moon-elixir':'달빛 비약','item.crimson-tonic':'진홍 강장제','item.note.elixir':'체력을 최대 {amount} 회복하고 {seconds}초 동안 스태미나 회복이 {pct}% 빨라집니다.',
   'alchemy.entryTitle':'가마솥 조제 · 비법 {n}/{total}','alchemy.entryNote':'직접 저어 만듭니다. 잘 저으면 한 병 더 나오고, 숨은 비약은 여기서만 만듭니다.','alchemy.open':'가마솥 조제','alchemy.title':'약제사 · 가마솥 조제',
-  'alchemy.sweetBand':'적정','alchemy.forecast.perfect':'이대로면 대성공 ×2','alchemy.forecast.success':'이대로면 성공 ×1','alchemy.forecast.failed':'시간이 모자랍니다','shop.materials':'필요한 재료','shop.makeReady':'제작 가능','shop.makeShort':'{name} {n}개 부족','shop.versusWorn':'지금 장비 +{n}','shop.versusSame':'지금 장비와 같음','shop.usesOne':'한 번에 하나 사용','shop.repairFull':'수리할 곳 없음',
+  'alchemy.sweetBand':'적정','alchemy.forecast.perfect':'이대로면 대성공 ×2','alchemy.forecast.success':'이대로면 성공 ×1','alchemy.forecast.failed':'시간이 모자랍니다','shop.from':'얻는 곳 · {from}','shop.materials':'필요한 재료','shop.makeReady':'제작 가능','shop.makeShort':'{name} {n}개 부족','shop.versusWorn':'지금 장비 +{n}','shop.versusSame':'지금 장비와 같음','shop.usesOne':'한 번에 하나 사용','shop.repairFull':'수리할 곳 없음',
   'alchemy.intro':'재료 2~3개를 솥에 담으세요. 향을 맡아 보면 단서를 알 수 있습니다.','alchemy.pickMore':'재료를 {min}~{max}개 골라 솥에 담아 주세요.','alchemy.readyToTest':'향을 맡아 단서를 얻거나 재료를 바꿔 보세요.',
   'alchemy.readyToStir':'솥을 저어 완성하세요. 잘 저으면 한 병 더 나옵니다.','alchemy.unknownResonance':'★ 미지의 기운이 공명합니다! 솥을 저어 비법을 완성하세요 ({cost}).',
   'alchemy.clueMatched':'맞아떨어지는 재료 {n}개','alchemy.clueNeedMore':'재료가 하나 더 필요합니다','alchemy.clueTooMany':'재료가 너무 많습니다','alchemy.clueEssence':'{essence}의 기운이 부족합니다',

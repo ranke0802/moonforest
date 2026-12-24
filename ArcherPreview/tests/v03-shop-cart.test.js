@@ -9,7 +9,7 @@ import {parseHTML} from 'linkedom';
 import {GoldLoot} from '../src/gold-loot.js';
 import {createTownEconomy} from '../src/v03/town-economy.js';
 import {createTownShop} from '../src/v03/town-shop.js';
-import {STOCK,RECIPES,TOWN_ITEMS,itemName} from '../src/v03/town-items.js';
+import {STOCK,RECIPES,TOWN_ITEMS,itemName,LOOT_TABLES,itemSource} from '../src/v03/town-items.js';
 import {setPack,t} from '../src/v03/i18n.js';
 import {setAccessibility} from '../src/v03/accessibility.js';
 import ko from '../src/v03/locales/ko.js';
@@ -153,6 +153,7 @@ test('the three tabs share the pattern: selling pays for the picked stacks, maki
   assert.match(detail().querySelector('.mf-make-needs').textContent,new RegExp(itemName('wolf-fang')+'4 / 2'));
   assert.equal(detail().querySelector('.mf-make-more').textContent,'▲'+(TOWN_ITEMS['wolf-blade'].attack-s.economy.gear().attack),'next to the sword worn now');
   pick('alpha-fang-blade');assert.equal(s.act().disabled,true,'no alpha fang in the bag');
+  assert.match(detail().querySelector('.mf-make-needs').textContent,/얻는 곳 · 우두머리 늑대/,'where the missing one comes from');
   assert.equal(s.sum(),t('shop.makeShort',{name:itemName('alpha-wolf-fang'),n:1}),'the bar says what is missing');
   pick('wolf-blade');
   // Gear goes to the bench one piece at a time (2026-12-08): five strikes each.
@@ -315,6 +316,10 @@ test('a purchase pops the balance, floats the change and the receipt, with a sou
  shop.show('herbalist');
 });
 
+test('every material a piece takes has a foe that drops it, or a shop that sells it',()=>{
+ setPack('ko',ko);const drops=new Map();for(const rows of Object.values(LOOT_TABLES))for(const [id] of rows)drops.set(id,true);
+ for(const recipe of Object.values(RECIPES.smith))for(const id of Object.keys(recipe.inputs)){assert.ok(drops.has(id),id+' drops');assert.match(itemSource(id)??'',/얻는 곳 · ./,id);}
+});
 test('the smith\'s repair says when the purse is short',()=>{
  setPack('ko',ko);
  const {document,window}=parseHTML('<html lang="ko"><body><main id="app"></main></body></html>');

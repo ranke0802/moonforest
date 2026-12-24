@@ -1,7 +1,7 @@
 // Slot-local gear IDs are independent of legacy equipment-preview presets.
 // Player-facing names and notes are ui keys (item.<id>, item.usage.<id>,
 // item.note.*) in locales/*.js; read them with itemName/itemNote/itemUsage.
-import {t} from './i18n.js';
+import {t,tr} from './i18n.js';
 import {POTION} from '../healing-potion.js';
 import {CHAIN_RULES} from './data/light-chain.js';
 
@@ -60,6 +60,16 @@ export const TOWN_ITEMS=Object.freeze({
  'moon-elixir':{type:'Supplies',quick:true,sell:24,icon:'potion'},
  'crimson-tonic':{type:'Supplies',quick:true,sell:22,icon:'bear-bile'},
 });
+// Who drops a material (LOOT_TABLES, the likeliest first), by the name over its head: said where a piece is short of it.
+const DROPPED_BY=Object.freeze({'iron-scrap':['고블린'],'wolf-fang':['회색 늑대'],'wolf-bone':['회색 늑대'],'wolf-pelt':['회색 늑대'],'alpha-wolf-fang':['우두머리 늑대'],
+ 'boar-tusk':['멧돼지'],'boar-meat':['멧돼지'],'fox-pelt':['여우'],'bear-meat':['곰'],'rune-shard':['고블린 주술사'],'iron-stud':['홉고블린'],'tainted-fang':['검은 늑대'],
+ 'grave-dust':['좀비','구울 전사'],'ghoul-mail':['구울 전사']});
+// 'Where: goblin, the smith' or null. A shop that sells it is named too.
+export function itemSource(id){
+ const from=(DROPPED_BY[id]??[]).map(tr);
+ for(const shop of ['smith','herbalist'])if(STOCK[shop][id])from.push(t('shop.'+shop));
+ return from.length?t('shop.from',{from:from.join(', ')}):null;
+}
 // The picture an item is drawn with (its own, or the one it borrows).
 export const itemPicture=id=>TOWN_ITEMS[id]?.icon??id;
 const wolf=[['wolf-pelt',.6],['wolf-bone',.45],['wolf-fang',.28]];
