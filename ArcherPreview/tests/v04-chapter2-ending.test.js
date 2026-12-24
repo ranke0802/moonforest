@@ -71,3 +71,9 @@ test('the bouts: what Elena loses stays lost, each time Rika gets up costs her, 
  for(let n=0;n<3;n++){assert.equal(rival.rises,n);rival.take({damage:1e6,heavy:true});await g.until(()=>rival.rises>n||g.key()!=='E33/duel',400);shares.push(combat.hp/top);combat.hp=Math.min(top,combat.hp+3);await g.frames(2);}
  assert.ok(shares[0]<.9&&shares[1]<shares[0]-.08,shares.join());assert.ok(await g.until(()=>g.key()==='E33/fear',400));assert.equal(combat.unrested,false);
 });
+// An idle player lost the second bout in six seconds (2026-12-24): nobody had seen her get up once.
+test('whoever only stands there is worn down, but not before the bout has shown what it is',async t=>{
+ const {g}=world(t,'E33/duel');const at=g.story.log.step().at;g.hero.position.x=at.x;g.hero.position.z=at.z;
+ assert.ok(await g.until(()=>g.stage.rival?.active,1500));const least=g.story.log.step().bout.least;assert.ok(least>=20);
+ assert.ok(await g.until(()=>g.key()!=='E33/duel',5000));assert.ok(g.stage.rival.inspect().clock>=least,String(g.stage.rival.inspect().clock));
+});

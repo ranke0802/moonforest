@@ -17,9 +17,10 @@ import {lightLance} from '../strike-power.js';
 // down, back: seconds she lies out of the world and until she is let at Elena again. Each return: more of the bolts turned aside, a
 // harder and a quicker blade (the player of chapter 1 knows the way by then).
 export const RIVAL=Object.freeze({hp:420,playerEnds:.24,longest:95,parry:.38,parryMore:.09,parryMost:.76,reach:22,radius:.36,damage:15,harder:.14,quicker:.1,down:1.15,back:.9,far:5.5,run:1.6});
+// blow: what her cuts are worth. least: seconds before which the bout cannot be over: until then Elena is not brought down to `ends`, whoever plays her.
 // lances: what one of her lives takes, counted in Elena's own lances, so that it is as long at any level. toll: what lies with Elena of each time she
 // gets up, a share of her life. drain: the same each second. What is lost in the bout stays lost: no rest, and of a healing only a part.
-const BOUT=Object.freeze({hp:RIVAL.hp,lances:0,rises:3,toll:0,drain:0,whole:false,ends:RIVAL.playerEnds,longest:RIVAL.longest}),KEPT=.4;
+const BOUT=Object.freeze({hp:RIVAL.hp,lances:0,rises:3,toll:0,drain:0,blow:1,least:0,whole:false,ends:RIVAL.playerEnds,longest:RIVAL.longest}),KEPT=.4;
 const STYLE='v04-rival-style',CSS=`
 .v04-rival{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:26;width:min(460px,calc(52vw / var(--v03-ui,1)));text-align:center;color:#f7e8c9;pointer-events:none;opacity:0;transition:opacity .5s ease}
 .v04-rival.is-in{opacity:1}
@@ -43,6 +44,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
  let terms=BOUT,rises=0,fallen=null,wait=0,onRise=null,held=0,owed=0;const door={x:0,z:0,yaw:0};
  const battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  const brain={hp:RIVAL.hp,maxHp:RIVAL.hp,mode:'idle',defense:null};
+ const ends=()=>terms.least>clock?Math.max(terms.ends,Math.min(.62,terms.ends+.3*(1-clock/terms.least)+.03)):terms.ends;
  const parry=()=>Math.min(RIVAL.parryMost,RIVAL.parry+RIVAL.parryMore*rises);
  // The world's own end for her (a rift of light), and the same light where she comes in.
  const light=()=>api.world?.v03?.bossSkillVfx?.mended?.({x:self.x,y:ground(self.x,self.z),z:self.z});
@@ -103,10 +105,10 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
    if(combat){
     const top=b.playerMaxHp??combat.maxHp??100,more=combat.hp-held;if(more>0)combat.hp=Math.round(held+(more>top*.08?more*KEPT:0));
     // The power that has broken out of her burns her up.
-    if(terms.drain&&combat.hp>top*terms.ends&&(owed+=dt*top*terms.drain)>=1){const whole=Math.floor(owed);owed-=whole;combat.hp=Math.max(Math.floor(top*(terms.ends-.01)),Math.round(combat.hp)-whole);b.onChange?.(b);}held=combat.hp;
+    if(terms.drain&&combat.hp>top*ends()&&(owed+=dt*top*terms.drain)>=1){const whole=Math.floor(owed);owed-=whole;combat.hp=Math.max(Math.floor(top*(terms.ends-.01)),Math.round(combat.hp)-whole);b.onChange?.(b);}held=combat.hp;
    }
    if(brain.hp<=0&&fallen===null)fall();
-   if(fallen!==null){fallen+=dt;if(fallen<RIVAL.down)return over;if(rises>=terms.rises)return over='lost';rise();if(terms.toll&&combat){const top=b.playerMaxHp??combat.maxHp??100;held=combat.hp=Math.round(Math.max(Math.min(combat.hp,top*(terms.ends+.02)),combat.hp-top*terms.toll));b.onChange?.(b);}}
+   if(fallen!==null){fallen+=dt;if(fallen<RIVAL.down)return over;if(rises>=terms.rises)return over='lost';rise();if(terms.toll&&combat){const top=b.playerMaxHp??combat.maxHp??100;held=combat.hp=Math.round(Math.max(Math.min(combat.hp,top*Math.max(ends(),terms.ends+.02)),combat.hp-top*terms.toll));b.onChange?.(b);}}
    if(wait>0)wait-=dt;
    mark.actor=actor;const p=actor.position,d=Math.hypot(p.x-self.x,p.z-self.z);
    if(flinch>0)flinch-=dt;
@@ -119,13 +121,13 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
     api.world?.navigation?.constrain?.(self,before,RIVAL.radius);
     const moving=duelist.cutting,now=duelist.state;if(moving&&now.strikeId!==cutId){cutId=now.strikeId;const heavy=(now.transition?.powerTier??1)>=3;sound(heavy?'v04_sword_heavy':'v04_sword_swing',{volume:heavy?.42:.36,rate:1,position:at()});}
     duelist.blows([mark],self,struck,(_,{power,heavy})=>{
-     if(!combat||combat.invulnerable>0||!(combat.hp>0))return;const max=b.playerMaxHp??combat.maxHp??100,floor=Math.round(max*(terms.ends-.06)),damage=Math.round(armoredDamage(RIVAL.damage*power+max*.05,combat.defense)*(1+RIVAL.harder*rises));
-     held=combat.hp=Math.max(floor,combat.hp-damage);combat.invulnerable=Math.max(combat.invulnerable??0,.45);combat.onPlayerDamaged?.();b.playerHit?.(heavy?.42:.26);b.playerReaction?.start?.(p.subtract(at()),{recoil:true,...(heavy?{distance:.7}:{})});
+     if(!combat||combat.invulnerable>0||!(combat.hp>0))return;const max=b.playerMaxHp??combat.maxHp??100,floor=Math.round(max*(terms.least>clock?ends():terms.ends-.06)),damage=Math.max(1,Math.round(armoredDamage(RIVAL.damage*power+max*.05,combat.defense)*terms.blow*(1+RIVAL.harder*rises)));
+     held=combat.hp=Math.min(combat.hp,Math.max(floor,combat.hp-damage));combat.invulnerable=Math.max(combat.invulnerable??0,.45);combat.onPlayerDamaged?.();b.playerHit?.(heavy?.42:.26);b.playerReaction?.start?.(p.subtract(at()),{recoil:true,...(heavy?{distance:.7}:{})});
      b.onDamage?.(new Vector3(p.x,p.y+1.6,p.z),'−'+damage,false,'player',0,false);b.onChange?.(b);sound('player_hit',{volume:.6});
     });
    }
    const share=(b?.playerHp??1)/(b?.playerMaxHp||1);
-   if(share<=terms.ends)over='lost';else if(clock>=terms.longest)over='time';
+   if(share<=terms.ends&&clock>=terms.least)over='lost';else if(clock>=terms.longest)over='time';
    return over;
   },
   // For the told scenes (stage-director.js): somebody with a place and a face.
