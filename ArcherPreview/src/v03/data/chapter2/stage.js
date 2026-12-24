@@ -33,7 +33,7 @@ export const STAGE_SETS=Object.freeze({
  tower:Object.freeze({at:TOWER,y:5.84,bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.04],hands:[1.40,1.26]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
   // From outside, over the points of the palisade, the moon of that hour behind them (remaster-theme.js moonDirectionForHour 21.2).
   // Every other picture up here is taken from inside or over the rails: none of them may cut the two in half.
-  cams:{moonwide:{eye:[-3.55,6.1,-1.35],aim:[1.05,1.12,1.55],drift:.01},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},two:{eye:[.12,1.95,1.62],aim:[0,0,.72],drift:.02},hands:{eye:[.10,.98,1.12],aim:[-.02,.08,.62],drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},
+  cams:{moonwide:{eye:[-3.55,6.1,-1.35],aim:[1.05,1.12,1.95],drift:.01},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},two:{eye:[.12,1.95,1.62],aim:[0,0,.72],drift:.02},hands:{eye:[.10,.98,1.12],aim:[-.02,.08,.62],drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},
    // Seated: past her to him, his face, hers.
    eside:{eye:[1.05,.62,.98],aim:[-.02,-.02,.70],drift:.02},jsit:{eye:[.10,1.0,.98],aim:[-.42,.04,.76],drift:.02},esit:{eye:[.02,.98,.94],aim:[.32,-.06,.70],drift:.02},
    // She rings; he sleeps on.

@@ -39,7 +39,7 @@ test('short screens queue every pickup, aggregate repeated items and release wai
    const rows=()=>[...root.querySelectorAll('.acquisition-row')];
    assert.equal(rows().length,2);
    assert.equal(rows()[0].querySelector('[data-item-icon]').dataset.itemIcon,'potion');
-   assert.equal(rows()[0].textContent,t('pickup.received',{item:itemName('potion')+' × 3'}));
+   assert.equal(rows()[0].textContent,'+ '+itemName('potion')+' × 3','the name alone: a ribbon took half of a phone');
    ctx.mock.timers.tick(4800);
    assert.equal(rows().length,2);
    assert.equal(rows()[0].querySelector('strong').textContent,itemName('wolf-blade')+' × 2');

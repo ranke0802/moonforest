@@ -1293,7 +1293,11 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   async function converse(before=null){
    const {questLine,errand,lines:own}=script();
    if(!own)return null;
-   const lines=before?[...before,...own]:own;if(member.npc.clue!==true)shots.begin(member,lines.map(line=>line.who));
+   const lines=before?[...before,...own]:own;
+   // 0.4: what the story has to say is said on foot. From the saddle the camera stayed up there and the lines lay over the two of
+   // them (the council before the raid, E26, 2026-12-24); the horse goes with the cut, and comes when it is called.
+   if(questLine&&told?.party?.on&&api.world?.riding?.active)api.world.riding.leave?.();
+   if(member.npc.clue!==true)shots.begin(member,lines.map(line=>line.who));
    // Quest conversations leave their stages in the run trail (boot: only while
    // frame diagnostics are on; Astra #211, an iPhone page died after the M05
    // youth): asked, first line shown, closed, then reward/saved from emit().

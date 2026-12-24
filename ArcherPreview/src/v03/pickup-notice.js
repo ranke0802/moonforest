@@ -30,7 +30,8 @@ export function createPickupNotice(root,{compare=null,equip=null,wearer=null}={}
   entry.timer=setTimeout(()=>{entry.row.remove();visible.delete(id);reveal();},ms);
  }
  function reveal(){
-  const limit=doc.defaultView.matchMedia?.('(max-height:500px)')?.matches?2:3;
+  // On a phone lying down the ribbons lay over half the width of a fight (2026-12-24): there the thing's name says it all, with a plus.
+  const low=!!doc.defaultView.matchMedia?.('(max-height:500px)')?.matches,limit=low?2:3;
   while(rewards.length&&visible.size<limit){
    const id='reward#'+(++rewardSeq),row=createAcquisitionRow(doc,'gold',rewards.shift(),t('reward.got',{items:'{item}'}),townItemIcon);
    row.classList.add('is-reward');
@@ -41,7 +42,7 @@ export function createPickupNotice(root,{compare=null,equip=null,wearer=null}={}
    if(visible.size>=limit)break;
    if(visible.has(id))continue;
    waiting.delete(id);
-   const row=createAcquisitionRow(doc,id,name(id,count),t('pickup.received'),townItemIcon);
+   const row=createAcquisitionRow(doc,id,name(id,count),low?'+ {item}':t('pickup.received'),townItemIcon);
    const better=compare&&equip?compare(id):null;
    if(better>0){
     const wear=doc.createElement('button');wear.type='button';wear.className='mf-pickup-wear';const who=wearer?.()||null;wear.textContent=who?t('pickup.wearFor',{n:better,who}):t('pickup.wear',{n:better});

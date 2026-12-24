@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NullEngine, Scene, FreeCamera, MeshBuilder, PBRMaterial, TransformNode, Vector3, Ray } from '@babylonjs/core';
+import { NullEngine, Scene, FreeCamera, MeshBuilder, PBRMaterial, StandardMaterial, TransformNode, Vector3, Ray } from '@babylonjs/core';
 import { blocksView, prepareTreeOcclusion, TreeOcclusion } from '../src/tree-occlusion.js';
 import { attachTreeLod } from '../src/tree-lod.js';
 import { TreeViewSurface } from '../src/tree-view-surface.js';
@@ -150,9 +150,20 @@ test('0.3 lists low roadside props for the view check',async()=>{
   assert.deepEqual([...LOW_COVER_PROPS],['firewood','handcart','crate-barrel-cluster']);
   const source=(await import('node:fs')).readFileSync(new URL('../src/village-streamed-environment.js',import.meta.url),'utf8');
   assert.match(source,/world\.gameplayV03===true&&LOW_COVER_PROPS\.has\(id\)/);
-  assert.match(source,/new TreeOcclusion\(\[\],\{crownCoverage:world\.gameplayV03===true\?0:undefined\}\)/);
+  assert.match(source,/new TreeOcclusion\(\[\],world\.gameplayV03===true\?\{crownCoverage:0,viewCoverage:0\}:\{\}\)/);
   // Editor-placed trees and props (authored placements) follow the same 0.3 rules (Astra, 2026-11-29).
   const authored=(await import('node:fs')).readFileSync(new URL('../src/authored-placement-runtime.js',import.meta.url),'utf8');
-  assert.match(authored,/crownCoverage:this\.world\.gameplayV03===true\?0:undefined/);
+  assert.match(authored,/this\.world\.gameplayV03===true\?\{crownCoverage:0,viewCoverage:0\}:\{\}/);
   assert.match(authored,/this\.world\.gameplayV03===true&&LOW_COVER_PROPS\.has\(instance\.assetId\)/);
+});
+
+test('0.4: what is tall keeps its lowest rim when it is taken out of the picture, a bush or a pile of wood does not',async()=>{
+  const {keepsStub,STUB_HEIGHT}=await import('../src/tree-occlusion.js'),v04={gameplayV03:true};
+  for(const kind of ['tree','building','tower','landmark','wall'])assert.equal(keepsStub(v04,kind,'x'),true,kind);
+  assert.equal(keepsStub(v04,'prop','market-stall'),true);assert.equal(keepsStub(v04,'prop','firewood'),false);assert.equal(keepsStub(v04,'plant','bush'),false);assert.equal(keepsStub({},'building','x'),false,'older editions as they were');
+  assert.ok(STUB_HEIGHT>.4&&STUB_HEIGHT<1,'below her waist');
+  const engine=new NullEngine(),scene=new Scene(engine);try{
+    const make=stub=>{const m=MeshBuilder.CreateBox('b',{},scene);m.material=new StandardMaterial('m',scene);prepareTreeOcclusion([m],{stub});return m.material.pluginManager.getPlugin('MoonforestTreeCoverage');};
+    const code=make(true).getCustomCode('fragment').CUSTOM_FRAGMENT_MAIN_BEGIN;assert.match(code,/vTreeHigh > 0\.70 && vTreeCoverage < threshold/);assert.ok(make(false));
+  }finally{scene.dispose();engine.dispose();}
 });

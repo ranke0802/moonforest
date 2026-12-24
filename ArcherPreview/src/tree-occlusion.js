@@ -39,16 +39,25 @@ export function blocksView(camera, target, min, max, padding = .18) {
   return blocksViewScalar(camera.x, camera.y, camera.z, target.x, target.y, target.z, min.x, min.y, min.z, max.x, max.y, max.z, padding);
 }
 
+// 0.4 (2026-12-24): what stands before her is taken out of the picture whole, down to its lowest hand's breadths: a grid of dots
+// over half a phone's screen, and over her, was no better than the roof. The low rim says where the wall still is.
+export const STUB_HEIGHT=.7;
+const STUB_KINDS=new Set(['tree','building','tower','landmark','wall']);
+/** Only what is tall keeps one: of a bush or a pile of wood it would be nearly all. */
+export const keepsStub=(world,category,id)=>world?.gameplayV03===true&&(STUB_KINDS.has(category)||TALL_PROPS.has(id));
 // Screen-door transparency keeps opaque depth testing and native GPU instances.
 // Unlike alpha blending it adds no transparent pass or per-tree material copies.
 class TreeCoverage extends MaterialPluginBase {
-  constructor(material) { super(material, 'MoonforestTreeCoverage', 400, {MOONFOREST_TREE_COVERAGE:true}, true, true);this.doNotSerialize=true; }
+  constructor(material,stub) { super(material, 'MoonforestTreeCoverage', 400, {MOONFOREST_TREE_COVERAGE:true,MOONFOREST_TREE_STUB:stub}, true, true);this.doNotSerialize=true; }
   getClassName(){return 'MoonforestTreeCoverage';}
   getAttributes(attributes) { attributes.push('treeCoverage'); }
   getCustomCode(type) {
     if (type === 'vertex') return {
       CUSTOM_VERTEX_DEFINITIONS: `
         varying float vTreeCoverage;
+        #ifdef MOONFOREST_TREE_STUB
+        varying float vTreeHigh;
+        #endif
         #ifdef INSTANCES
         attribute float treeCoverage;
         #endif`,
@@ -57,16 +66,27 @@ class TreeCoverage extends MaterialPluginBase {
         #ifdef INSTANCES
         vTreeCoverage = treeCoverage;
         #endif`,
+      CUSTOM_VERTEX_MAIN_END: `
+        #ifdef MOONFOREST_TREE_STUB
+        vTreeHigh = worldPos.y - finalWorld[3].y;
+        #endif`,
     };
     if (type === 'fragment') return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
         varying float vTreeCoverage;
+        #ifdef MOONFOREST_TREE_STUB
+        varying float vTreeHigh;
+        #endif
         float treeBayer2(vec2 p) { return 2.0 * mod(p.x + p.y, 2.0) + mod(p.y, 2.0); }`,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
         if (vTreeCoverage < 0.999) {
           vec2 p = mod(floor(gl_FragCoord.xy), 4.0);
           float threshold = (4.0 * treeBayer2(mod(p, 2.0)) + treeBayer2(floor(p / 2.0)) + 0.5) / 16.0;
+          #ifdef MOONFOREST_TREE_STUB
+          if (vTreeHigh > ${STUB_HEIGHT.toFixed(2)} && vTreeCoverage < threshold) discard;
+          #else
           if (vTreeCoverage < threshold) discard;
+          #endif
         }`,
     };
     return null;
@@ -80,7 +100,8 @@ export const TALL_PROPS=new Set(['watchtower','well','market-stall','covered-wag
 // between the camera and the hero (the firewood after a dodge covered half the screen).
 // Their meshes already carry the coverage plugin; this only lists them for the check.
 export const LOW_COVER_PROPS=new Set(['firewood','handcart','crate-barrel-cluster']);
-export function prepareTreeOcclusion(meshes) {
+// stub: what is thinned out keeps its lowest rim (keepsStub).
+export function prepareTreeOcclusion(meshes,{stub=false}={}) {
   for (const mesh of meshes) {
     if (!mesh.getTotalVertices?.()) continue;
     mesh.registerInstancedBuffer('treeCoverage', 1);
@@ -89,7 +110,7 @@ export function prepareTreeOcclusion(meshes) {
     if (!material || material.pluginManager?.getPlugin('MoonforestTreeCoverage')) continue;
     const frozen = material.isFrozen;
     material.unfreeze();
-    new TreeCoverage(material);
+    new TreeCoverage(material,stub);
     if (frozen) material.freeze();
   }
 }
@@ -110,8 +131,8 @@ function stepCoverage(trees,step){
 export class TreeOcclusion {
   // crownCoverage: what is left of a crown with the camera inside it. 0.3 passes 0: a
   // screen-door eighth of the leaves still read as a green film over the view (U05).
-  constructor(roots,{crownCoverage=CROWN_COVERAGE}={}) {
-    this.crownCoverage=crownCoverage;
+  constructor(roots,{crownCoverage=CROWN_COVERAGE,viewCoverage=VIEW_COVERAGE}={}) {
+    this.crownCoverage=crownCoverage;this.viewCoverage=viewCoverage;
     const surfaces=new WeakMap();
     const surfaceFor=mesh=>{
       if (!mesh) return null;
@@ -216,7 +237,7 @@ export class TreeOcclusion {
       if(crown&&camX>crown.minX&&camX<crown.maxX&&camY>crown.minY&&camY<crown.maxY&&camZ>crown.minZ&&camZ<crown.maxZ){tree.target=this.crownCoverage;continue;}
       tree.target = this.obstructs(tree,camera,this.head) ||
         this.obstructs(tree,camera,this.chest) ||
-        partner&&(this.obstructs(tree,camera,this.partnerUpper)||this.obstructs(tree,camera,this.partnerLower)) ? VIEW_COVERAGE : 1;
+        partner&&(this.obstructs(tree,camera,this.partnerUpper)||this.obstructs(tree,camera,this.partnerLower)) ? this.viewCoverage : 1;
     }
   }
   // whole: a staged scene places its own eye (0.4, stage-director.js); nothing is thinned out for the player's sake.

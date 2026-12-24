@@ -59,8 +59,10 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   const now=next??(content.PARTY&&story.started&&!quest?endRow():null);
   // The same row, unless the party was put away meanwhile (back to the title on this page, then on with the record).
   if(now===row&&now&&!!party.on===!!now.members?.length)return;
-  // Hours have gone by: last night's blessing does not shine on them at breakfast (seen in play, 2026-12-24).
-  if(row&&now&&Math.abs((row.hour??0)-(now.hour??0))>=1)party.unbless?.();row=now;
+  // Hours have gone by: last night's blessing does not shine on them at breakfast, and whoever sat up beside a bed all night
+  // does not begin the next day in the saddle (both seen in play, 2026-12-24).
+  if(row&&now&&Math.abs((row.hour??0)-(now.hour??0))>=1)party.unbless?.();
+  if(row&&now&&(now.hour??0)<(row.hour??0)&&api.world?.riding?.active)api.world.riding.leave?.();row=now;
   party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:now.place,swap:now.swap,ghost:now.ghost,ghostAt:now.ghostAt,call:now.call,soon:joining(content.PARTY,now)}:null);
   // Only on the map the step is told on: a record opened somewhere else begins where it was left.
   if(now?.from&&now.at===(quest?.id+'/'+step?.id)&&(!step?.map||!api.world?.mapId||api.world.mapId===step.map))put(now.from);

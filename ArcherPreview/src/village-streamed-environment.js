@@ -10,7 +10,7 @@ import {createVillageTransform} from './village-transform.js';
 import {placementBounds,villageDemand,VillageGeometryStreaming} from './village-demand.js';
 import {villageLodSources,hasVillageGeometry,VILLAGE_LOD_COVERAGE} from './village-lod.js';
 import {VillageVisibility} from './village-visibility.js';
-import {TreeOcclusion,prepareTreeOcclusion,TALL_PROPS,LOW_COVER_PROPS} from './tree-occlusion.js';
+import {TreeOcclusion,keepsStub,prepareTreeOcclusion,TALL_PROPS,LOW_COVER_PROPS} from './tree-occlusion.js';
 import {exitRoadX} from './map-travel.js';
 import {VillageOutlines} from './village-outlines.js';
 import {VillageTextureStreaming} from './village-texture-streaming.js';
@@ -147,7 +147,7 @@ export function installVillageGeometry(asset,container,level,world){
       const copy=mesh.clone(mesh.name+'-stream-lod-'+level,null,true);
       // Babylon treats a null clone parent as "inherit source parent". Detach
       // explicitly so glTF root instantiation cannot duplicate the LOD archive.
-      copy.parent=null;copy.metadata={...mesh.metadata};prepareVillageInstancing([copy],{recoverContext:world.gameplayV03});if(asset.cover)prepareTreeOcclusion([copy]);return copy;
+      copy.parent=null;copy.metadata={...mesh.metadata};prepareVillageInstancing([copy],{recoverContext:world.gameplayV03});if(asset.cover)prepareTreeOcclusion([copy],{stub:asset.stub});return copy;
     });
     asset.tiers.set(level,{container,meshes:archive});
   }else{
@@ -212,7 +212,7 @@ export function loadStreamedVillage(world,{
     // scene-lived world never keeps this map's ink, materials or meshes alive.
     world.villageOutlinesRef=new WeakRef(outlines);
     if(world.gameplayV03)world.sceneryInk=outlines;
-    world.villageVisibility=visibility;stats.visibility=visibility.stats;world.treeOcclusion=new TreeOcclusion([],{crownCoverage:world.gameplayV03===true?0:undefined});
+    world.villageVisibility=visibility;stats.visibility=visibility.stats;world.treeOcclusion=new TreeOcclusion([],world.gameplayV03===true?{crownCoverage:0,viewCoverage:0}:{});
     let textures,disposed=false,initializing=true;const pendingLoads=new Set();
     const retryTimeouts=world.gameplayV03&&(world.mapId==='village'||world.mapId==='great-plains');
     // 0.3: one preparation for the whole first load of a map. Behind the loading screen up to
@@ -265,7 +265,7 @@ export function loadStreamedVillage(world,{
           const groundKind=cat==='rock'||cat==='tree'||cat==='plant'?cat:(['prop','building','fence','wall','tower','landmark'].includes(cat)?'prop':null);
           if(cat==='rock'||groundKind)for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,...(cat==='rock'?{outdoorRockTone:true}:{}),...(groundKind?{groundContactKind:groundKind}:{})};
         }
-        prepareVillageInstancing(meshes,{recoverContext:world.gameplayV03});if(!outskirtsGround){applyVillageToon(meshes,world.lighting);if(asset.cover)prepareTreeOcclusion(meshes);}
+        prepareVillageInstancing(meshes,{recoverContext:world.gameplayV03});if(!outskirtsGround){applyVillageToon(meshes,world.lighting);if(asset.cover)prepareTreeOcclusion(meshes,{stub:asset.stub=keepsStub(world,asset.config.category,id)});}
         for(const mesh of meshes){world.caveAtmosphere?.attachMaterial(mesh.material);world.caveFog?.attach(mesh.material);}
         for(const mesh of meshes){mesh.isPickable=false;mesh.metadata={...mesh.metadata,villageLodLevel:level};configureVillageSurfaceCulling(mesh,{cave:world.cave,assetId:id,category:asset.config.category,level,r2Geometry:asset.config.r2Geometry,approvedVillageExterior:asset.config.approvedVillageExterior});}
         world.lighting.registerMeshes(meshes);stageTime('setup',since,id,level);
@@ -282,7 +282,7 @@ export function loadStreamedVillage(world,{
       // Cave interiors keep their full structural rock & sanctuary geometry untouched.
       if(detailLodEnabled()&&!world.cave&&!asset.detailLods){
         const tiers=instances.length&&!outskirtsGround&&instances.every(record=>DETAIL_LOD_KINDS.has(record.placement.kind))?detailTiersFor(instances.map(record=>record.placement.kind)):null;
-        asset.detailLods=tiers?asset.baseMeshes.flatMap(base=>installDetailLods(base,{tiers,prepare:mesh=>{prepareVillageInstancing([mesh],{recoverContext:world.gameplayV03});if(asset.cover)prepareTreeOcclusion([mesh]);}})):[];
+        asset.detailLods=tiers?asset.baseMeshes.flatMap(base=>installDetailLods(base,{tiers,prepare:mesh=>{prepareVillageInstancing([mesh],{recoverContext:world.gameplayV03});if(asset.cover)prepareTreeOcclusion([mesh],{stub:asset.stub});}})):[];
         // Scattered vegetation over the open map, drawn from the same models (v04/meadow.js).
         // Switched off (2026-11-18): the evenly scattered tufts and dark shrubs read as
         // litter on the ground, not as a meadow. The plains keep their authored

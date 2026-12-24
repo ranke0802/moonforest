@@ -975,6 +975,8 @@ html[data-v03-screen=play]:not([data-loading]):not([data-v03-talk]) .mf-pickup-n
 @media(max-height:500px){
  .mf-pickup-notice .acquisition-row{min-height:32px;padding:2px 12px 2px 2px;gap:6px;font-size:13px}
  .mf-pickup-notice .acquisition-icon{width:30px;height:30px;padding:1px}
+ #app[data-hud-input=touch] .mf-pickup-notice{width:auto;max-width:min(270px,37vw);align-items:flex-start}
+ #app[data-hud-input=touch] .mf-pickup-notice .acquisition-row{text-shadow:0 1px 2px #000}
 }
 
 /* ----- UI tone pass (2026-11-26): one keycap, one focus ring, 0.1 blue removed. -----

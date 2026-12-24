@@ -6,7 +6,7 @@ import {MapLoadLifetime,mapLoadAbortError} from './map-load-lifetime.js';
 import {instantiateStaticMap} from './static-map-instances.js';
 import {prepareVillageInstancing} from './village-instancing.js';
 import {applyVillageToon} from './village-toon.js';
-import {prepareTreeOcclusion,TreeOcclusion,TALL_PROPS,LOW_COVER_PROPS} from './tree-occlusion.js';
+import {keepsStub,prepareTreeOcclusion,TreeOcclusion,TALL_PROPS,LOW_COVER_PROPS} from './tree-occlusion.js';
 import {configureVillageSurfaceCulling,installVillageGeometry} from './village-streamed-environment.js';
 import {villageLodSources,hasVillageGeometry} from './village-lod.js';
 import {VillageGeometryStreaming} from './village-demand.js';
@@ -167,7 +167,7 @@ export class AuthoredPlacementRuntime {
      const groundKind=cat==='rock'||cat==='tree'||cat==='plant'?cat:(['prop','building','fence','wall','tower','landmark'].includes(cat)?'prop':null);
      if(cat==='rock'||groundKind)for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,...(cat==='rock'?{outdoorRockTone:true}:{}),...(groundKind?{groundContactKind:groundKind}:{})};
     }
-    prepareVillageInstancing(meshes);applyVillageToon(meshes,this.world.lighting);prepareTreeOcclusion(meshes);
+    prepareVillageInstancing(meshes);applyVillageToon(meshes,this.world.lighting);prepareTreeOcclusion(meshes,{stub:keepsStub(this.world,entry.config.category,entry.catalog.assetId)});
     for(const mesh of meshes){
      if(mesh.skeleton||mesh.morphTargetManager||mesh.hasThinInstances)throw new Error('Unsupported deformed placement mesh');
      mesh.isPickable=false;mesh.metadata={...mesh.metadata,villageLodLevel:level};configureVillageSurfaceCulling(mesh,{cave:this.world.cave,assetId:entry.catalog.assetId,category:entry.config.category,level,r2Geometry:entry.config.r2Geometry,approvedVillageExterior:entry.config.approvedVillageExterior});
@@ -257,7 +257,7 @@ export class AuthoredPlacementRuntime {
  _disposeRecord(record){
   if(record&&this.publish)this.world.destruction?.forgetRecord?.(record);if(!record||record.disposed)return;record.disposed=true;if(record.chestOpening)this.openingChests.delete(record.chestOpening);for(const mesh of record.meshes)this.world.shadows?.removeShadowCaster(mesh,false);record.root.dispose(false,false);this._release(record.entry);this.stats.instancesDisposed++;}
  _refreshRecords(){this.renderRecords.splice(0,this.renderRecords.length,...[...this.records.values()].filter(record=>!record.authoredSuppressed),...(this.previewRecord?[this.previewRecord]:[]));this.streaming.demand.invalidate();this.textureStreaming.nextCheck=0;}
- _rebuildVisibility(){this.visibility?.dispose();this.visibility=new VillageVisibility(this.proxy,[...this.records.values()],{touch:this.world.touchDevice});for(const record of this.records.values())record.visibilityKey=cellKey(record.placement.x,record.placement.z);this.world.caveFog?.updateRecords([...this.records.values()]);this.treeOcclusion=this.publish?new TreeOcclusion([...this.records.values()].filter(record=>record.blocksPlayerView).map(record=>record.root),{crownCoverage:this.world.gameplayV03===true?0:undefined}):null;}
+ _rebuildVisibility(){this.visibility?.dispose();this.visibility=new VillageVisibility(this.proxy,[...this.records.values()],{touch:this.world.touchDevice});for(const record of this.records.values())record.visibilityKey=cellKey(record.placement.x,record.placement.z);this.world.caveFog?.updateRecords([...this.records.values()]);this.treeOcclusion=this.publish?new TreeOcclusion([...this.records.values()].filter(record=>record.blocksPlayerView).map(record=>record.root),this.world.gameplayV03===true?{crownCoverage:0,viewCoverage:0}:{}):null;}
  _relocateVisibility(record){
   const visibility=this.visibility;if(!visibility)return;
   const oldKey=record.visibilityKey,nextKey=cellKey(record.placement.x,record.placement.z),old=visibility.cells.get(oldKey),index=visibility.records.indexOf(record);
