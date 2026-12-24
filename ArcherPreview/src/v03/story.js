@@ -211,12 +211,13 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const settleCast=()=>Promise.allSettled([...cast.map(member=>member.visual.settled),scenery?.settled,cherries?.settled].filter(Boolean));
  // Tutorial state: sequential fight coaching and one-time tips (saved per slot).
  const TIP_KEY='v03-tips-v1',TIP_SECONDS=7.5;
- const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0,nudge:0,nudgeFrom:null,evaded:false,blocked:false},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0,questDoneWait:0,deeds:Infinity};
+ const HINT_SECONDS=40,coachState={index:0,moved:0,lastX:null,lastZ:null,alpha:null,shown:0,held:0,nudge:0,nudgeFrom:null,evaded:false,blocked:false},tips={seen:new Set(),queue:[],showing:null,left:0,step:null,engaged:false,yieldFor:0,questDoneWait:0,named:0,deeds:Infinity};
  // The quest's end card is shorter than a lesson: it says one thing (U15, 2026-11-29).
  const QUEST_DONE_SECONDS=5;
  // A queued end card holds the level-up back at most this long (a boss, a cutscene or a
  // paused screen can keep the card from starting; the level-up then goes first).
  const QUEST_DONE_HOLD=4;
+ const PLACE_FIRST=4.3; // no longer than the name stands there (play-hud.js PLACE_SECONDS)
  function loadTips(){tips.seen=new Set();try{const value=JSON.parse(save.journey.getItem(TIP_KEY)??'[]');if(Array.isArray(value))for(const id of value)if(typeof id==='string')tips.seen.add(id);}catch{/* start fresh */}}
  function trigger(when){
   for(const tip of content.TIPS??[]){
@@ -240,7 +241,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   // On a touch screen the card sits at the top, where the level-up banner plays: a card
   // steps back while it does (yieldTip) and comes back whole after (U13, 2026-11-29).
   if(tips.yieldFor>0){tips.yieldFor-=dt;if(!tips.showing)return;}
-  tips.questDoneWait=queuedQuestDone()?tips.questDoneWait+dt:0;
+  // On a phone the card and the name of a place one has come to stand on each other: first the name, then the card (2026-12-24).
+  const named=touch&&hud.placeUp===true&&tips.named<PLACE_FIRST;tips.named=hud.placeUp===true?tips.named+dt:0;
+  tips.questDoneWait=queuedQuestDone()?tips.questDoneWait+(named&&!tips.engaged?0:dt):0;
   const engaged=tips.engaged===true,boss=engaged&&(tips.showing!==null||tips.queue.length>0)&&hud.bossBarUp?.()===true;
   if(tips.showing){
    if(boss||engaged&&tips.showing.combat!==true){tips.queue.unshift(tips.showing);tips.showing=null;hud.setTip(null);hud.setRing(null);return;}
@@ -251,8 +254,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    }
    tips.left-=dt;if(tips.left<=0){tips.showing=null;hud.setTip(null);hud.setRing(null);}return;
   }
-  // On a phone the card and the name of a place one has come to stand on each other: first the name, then the card (2026-12-24).
-  if(!tips.queue.length||dialogue.open||boss||touch&&hud.placeUp===true)return;
+  if(!tips.queue.length||dialogue.open||boss||named)return;
   let at=0;
   if(engaged){at=-1;for(let i=0;i<tips.queue.length;i++)if(tips.queue[i].combat===true){at=i;break;}if(at<0)return;}
   const tip=at?tips.queue.splice(at,1)[0]:tips.queue.shift();tips.showing=tip;tips.deeds=tip.until?told?.party?.deeds?.[tip.until]??0:Infinity;tips.left=tip.seconds??TIP_SECONDS;hud.setTip({title:tip.title,lead:touch?tip.touch:tip.keys,text:tip.text,seconds:tips.left});if(touch&&tip.target)hud.setRing(tip.target);
