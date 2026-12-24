@@ -262,7 +262,7 @@ export function elenaJournal(lang){
    lesson('bless',LATER,{until:'bless',who:'elena',after:'back',holds:true,target:LIGHT}),
    lesson('bolt',FIGHTS,{until:'quick',times:2,who:'elena',fight:true,target:'#attack-button'}),
    lesson('lance',FIGHTS,{until:'lance',who:'elena',fight:true,target:'#attack-button'}),
-   lesson('dodge',FIGHTS,{until:'dodge',who:'elena',fight:true,target:'#dodge-button'}),
+   lesson('dodge',FIGHTS,{until:'dodge',who:'elena',fight:true,close:4.5,target:'#dodge-button'}),
    // The horse is theirs from here on, and its button stands there for the first time.
    lesson('ride',['E25/ride'],{until:'ride',target:'.v03-ride-toggle'}),
   ],

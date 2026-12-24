@@ -31,7 +31,8 @@ test('the first fight: a quick light twice, the gathered one, the dodge; the las
  assert.ok(all[2].brain.hp>=all[2].brain.maxHp*LESSON.floor-1e-6,'one is left to practise on');assert.ok(g.battle.combat.hp>=g.battle.combat.maxHp*LESSON.safe);assert.ok(foes.length);
  const tap=async(hold)=>{g.party.attackHeld('test',true);await g.frames(Math.max(1,Math.round(hold*30)));g.party.attackHeld('test',false);await g.frames(45);};
  await tap(.05);assert.equal(g.lesson().now,'bolt','once is chance');await tap(.05);await g.frames(30);assert.equal(g.lesson().now,'lance');assert.equal(g.how(),'J · 좌클릭을 길게 눌렀다 놓기');
- await tap(.05);assert.equal(g.lesson().now,'lance','a tap is not it');await tap(CAST.hold+.5);await g.frames(30);assert.equal(g.lesson().now,'dodge');
+ await tap(.05);assert.equal(g.lesson().now,'lance','a tap is not it');await tap(CAST.hold+.5);const hero=g.hero.position,foe=all[2].actor.position;foe.x=hero.x+9;foe.z=hero.z;all[2].brain.hp=.01;await g.frames(40);assert.equal(g.lesson().now,null,'nobody near: nothing to dodge');assert.ok(all[2].brain.hp>.01,'but he is kept for it');
+ foe.x=hero.x+2;await g.frames(4);assert.equal(g.lesson().now,'dodge');
  g.controller.state='dodge';await g.frames(2);g.controller.state='idle';await g.frames(40);assert.equal(g.shows(),null);assert.deepEqual(g.lesson().known.sort(),['bolt','dodge','lance']);
  // Reloaded in the same place: nothing is told twice.
  g.title();g.resume();await g.frames(60);assert.deepEqual(g.lesson().due,[]);assert.equal(g.shows(),null);

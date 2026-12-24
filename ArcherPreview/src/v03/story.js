@@ -2227,7 +2227,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   get elenaLimbs(){return elenaFight.limbs;},
   triggerElenaDomainShockwave(pos=null,options=undefined){elenaFight.triggerDomainShockwave?.(pos,options);},
   resetSlow(){slow.left=0;},
-  canVisitSanctuary(){return !content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest);},
+  canVisitSanctuary(){if(content.PARTY)return false; /* half a year before there is none (chapter 2) */ return !content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest);},
   allows,
   ambushGuardPose,
   beginAmbushScene,

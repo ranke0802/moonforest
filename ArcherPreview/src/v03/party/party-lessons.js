@@ -8,6 +8,7 @@
 // Data (data/chapter2.js LESSONS), in the order they are taught: {id, at:['quest/step'], until, times, who, fight, near, after, needs,
 // holds, seconds, target, text, keys, touch}.
 //   until: a deed of party.js (deeds), 'dodge', 'near' (at the step's place), 'ride' (on the horse), or 'who:<id>' (that one is played now). times: how often it has to be done.
+//   close: not before a foe is that near (metres); once shown it stays.
 //   who: only while this one is played. fight: only while a fight is on. near: only where the step wants them. after: not before that
 //   lesson is known. needs: the step waits for it itself, so it is shown there whatever is known, for as long as it takes.
 //   holds: the step's raid waits for it (chapter-stage.js), HOLD seconds at most.
@@ -25,9 +26,16 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
  const count=until=>until==='dodge'?dodges:party()?.deeds?.[until]??0;
  const there=()=>{const p=api.getPlayer?.()?.position,at=step?.at;return !!p&&!!at&&(p.x-at.x)**2+(p.z-at.z)**2<=(at.radius??4)**2;};
  const met=row=>row.until==='near'?there():row.until==='ride'?api.world?.riding?.active===true:row.until.startsWith('who:')?party()?.active===row.until.slice(4):count(row.until)-from>=(row.times??1);
+ // Somebody is there to dodge: she had been told to with the goblins still at the edge of the wood (2026-12-24).
+ function foeWithin(reach){
+  const p=api.getPlayer?.()?.position,foes=api.battle?.encounters;if(!p||!foes)return false;
+  for(let i=0;i<foes.length;i++){const foe=foes[i],at=foe.active&&foe.brain?.hp>0?foe.actor?.position:null;if(at&&(p.x-at.x)**2+(p.z-at.z)**2<=reach*reach)return true;}
+  return false;
+ }
  function fits(row,engaged){
   if(row.who&&party()?.active!==row.who||row.fight&&!engaged||row.after&&!learnt(row.after))return false;
   if(row.near&&!there())return false;
+  if(row.close&&row!==now&&!foeWithin(row.close))return false;
   return true;
  }
  function begin(row){now=row;shown=0;from=row.until.startsWith('who:')?0:count(row.until);look=0;party()?.freshen?.();}
@@ -57,7 +65,8 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
    if(pause>0){pause-=dt;return true;}
    if(now&&!fits(now,engaged))drop();
    if(!now)for(let i=0;i<due.length;i++)if(fits(due[i],engaged)){if(due[i].until.startsWith('who:')&&met(due[i])){finish(due[i],true);return true;}begin(due[i]);break;}
-   if(!now)return true;
+   // What waits for a foe to come near keeps the last one standing as well.
+   if(!now){if(engaged&&step?.school&&held<LESSON.hold&&due.some(row=>row.close)){held+=dt;school();}return true;}
    shown+=dt;held+=dt;if(now.fight&&held<LESSON.hold&&step?.school)school();
    if(!now.needs&&shown>(now.seconds??LESSON.seconds)){finish(now,false);return true;}
    if(!up){up=true;if(html)html.dataset.v03Lesson='';hud.setHint(now.text,touch?now.touch:now.keys);hud.setRing(now.target??null);}
