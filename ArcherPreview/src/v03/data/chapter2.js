@@ -142,7 +142,7 @@ export function elenaJournal(lang){
     shots:[{wide:true},{on:'hero',from:'chief'},{on:'chief'},{on:'halian'},{on:'hero',from:'halian'},{on:'halian'},{two:'chief'},{on:'hero',from:'chief'}]})],
    ['herbalist',talk('herbalist','c2-herbalist',{lead:LEAD_HALIAN})],
    ['alarm',scene('village','c2-alarm',{wait:1.6,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.4}],shots:[{on:'youth',near:.88},{on:'hero',from:'youth'},{on:'youth',near:.88},{on:'hero',from:'youth'}]})],
-   ['gate',{type:'defeat',map:'village',count:3,school:true,at:PALISADE,arrival:word('gate'),raid:raid([GOBLIN,GOBLIN,GOBLIN],{maxAlive:3,hp:.4,damage:.5})}],
+   ['gate',{type:'defeat',map:'village',count:3,school:true,at:PALISADE,arrival:word('gate'),raid:raid([GOBLIN,GOBLIN,GOBLIN],{maxAlive:3,hp:.4,damage:.5,near:11})}],
    ['wound',scene('village','c2-wound',{wait:1.2})],
    ['tend',{type:'tend',map:'village',beat:beat('F','close','heal',{cue:{set:'gate',cam:'hands',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'arm',at:[-.02,.72,170]}}})}],
    ['meet',scene('village','c2-meet',{wait:1})],
@@ -264,6 +264,8 @@ export function elenaJournal(lang){
    lesson('lance',FIGHTS,{until:'lance',who:'elena',fight:true,target:'#attack-button'}),
    lesson('dodge',FIGHTS,{until:'dodge',who:'elena',fight:true,target:'#dodge-button'}),
   ],
+  // She comes on a hired wagon and has no horse; Joachim borrows one for the two of them ("말이 한 필 있습니다", c2-fever).
+  HORSE:'E25/ride',
   PARTY:[
    {at:'E21/wagon',members:['elena'],hour:9.5,from:{x:-87.2,z:-32.7,yaw:1.35}},
    // She is where the story is: set down before the gate, at the gate when the goblins come, at the clinic that night. Five times

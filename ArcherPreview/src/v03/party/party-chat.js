@@ -8,7 +8,9 @@ const STYLE='v04-chat-style',CSS=`
 .v04-chat b{display:block;font-size:13px;letter-spacing:.12em;font-weight:600;color:var(--v03-gold,#e8c484);margin-bottom:2px}
 .v04-chat b:empty{display:none}
 html[data-v03-talk] .v04-chat,html[data-loading] .v04-chat{visibility:hidden}
-@media (max-height:480px){.v04-chat{bottom:clamp(64px,calc(24vh / var(--v03-ui,1)),110px);font-size:16px}}
+/* On a phone held flat: the strip under the buttons, the name before the words. Higher up it lay over whoever is played (2026-12-24). */
+@media (max-height:480px){.v04-chat{bottom:max(4px,env(safe-area-inset-bottom));max-width:calc(58vw / var(--v03-ui,1));padding:3px 26px 5px;font-size:16px;line-height:1.35;text-wrap:balance}
+ .v04-chat b{display:inline;margin:0 .7em 0 0}}
 `;
 export const readingTime=text=>Math.max(1.9,Math.min(6.5,1.25+[...String(text)].length*(/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(text)?.105:.055)));
 
@@ -21,7 +23,9 @@ export function createPartyChat({doc,host=doc.body}){
  let prompt=null,raised=null;
  function clear(again=false){
   if(!prompt?.isConnected)prompt=doc.querySelector?.('.v03-prompt')??null;const there=!!prompt&&prompt.hidden!==true&&prompt.classList.contains('is-in');if(there===raised&&!again)return;raised=there;
-  const at=there?parseFloat(doc.defaultView?.getComputedStyle?.(prompt).bottom):NaN,own=there?prompt.offsetHeight:0;box.style.bottom=Number.isFinite(at)&&own>0?Math.round(at+own+10)+'px':'';
+  const at=there?parseFloat(doc.defaultView?.getComputedStyle?.(prompt).bottom):NaN,own=there?prompt.offsetHeight:0;box.style.bottom='';
+  // Room enough under it (a phone: the strip at the very bottom): the line stays where it is.
+  if(!Number.isFinite(at)||own<=0||at>=(parseFloat(doc.defaultView?.getComputedStyle?.(box).bottom)||0)+(box.offsetHeight||1e3)-2)return;box.style.bottom=Math.round(at+own+10)+'px';
  }
  const hide=()=>box.classList.remove('is-in');
  function show(){const line=lines[index];who.textContent=line.who?speaker(line.who):'';text.textContent=line.text;left=line.seconds??readingTime(line.text);clear(true);box.classList.add('is-in');onEach?.(index,line);}

@@ -206,6 +206,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(next?.members?.length&&!!next.dark===!!row?.dark)party.expect?.([...next.members,...joining(content.PARTY,next)]);
   },
   update(dt,state){
+   // Before the story gives them the horse there is none to call.
+   const horse=api.world?.riding;if(horse?.withhold){const from=content.HORSE&&story.started?story.log?.quest?.():null;horse.withhold(!!from&&content.QUESTS.indexOf(from)*1000+Math.max(0,from.steps.indexOf(story.log.step?.()))<placeIndex(content.QUESTS,content.HORSE));}
    if(!story.started||!content.PARTY){if(row)api.world?.v03Remaster?.holdHour?.(false);guide.reset();if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
    if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
@@ -245,7 +247,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(party.coming&&(absent+=dt)<45)return;
    // First they are shown what they will need (party-lessons.js); it does not wait for ever either.
    if(story.teaching&&(taught+=dt)<60)return;
-   if((rest-=dt)<=0){rest=2;absent=0;startRaid();}
+   // near: they come once she is that near. Else the first ones ran past him, who holds the gate, and struck her from behind on her way there.
+   if((rest-=dt)<=0){if(s.raid.near&&!within({x:s.at.x,z:s.at.z,radius:s.raid.near}))return;rest=2;absent=0;startRaid();}
   },
   // A night at the inn (story.js): everybody is rested, and the story's hour stays what it is.
   rested(){if(!row)return;party.revive?.();paintSky();},

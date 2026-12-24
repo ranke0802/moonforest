@@ -147,7 +147,7 @@ export async function play(g,step=g.step,{onLine=null}={}){
   await g.until(()=>!g.director.active&&!g.director.covered&&g.story.castVisual(id));const at=g.story.castVisual(id)?.position;if(!at)return false;
   stand(at);await g.frames(3);g.click('.v03-prompt');await g.frames(1);if(step.dialogues[id])await read(step.dialogues[id]);await g.until(()=>over()||g.story.log.snapshot().done.includes(id),300);
  }
- else if(step.type==='defeat'){stand({x:step.at.x,z:step.at.z-2});for(let i=0;i<200&&!over();i++){await g.frames(15);g.foes.fell();}}
+ else if(step.type==='defeat'){stand({x:step.at.x,z:step.at.z-2});for(let i=0;i<200&&!over();i++){if(i===20)stand({x:step.at.x,z:step.at.z-2});await g.frames(15);g.foes.fell();}}
  // Nothing is pressed: his body calls by itself.
  else if(step.type==='numb'){stand({x:step.at.x,z:step.at.z-2});await g.until(over,1800);}
  // Nor is the bout fought: it ends in its own time.

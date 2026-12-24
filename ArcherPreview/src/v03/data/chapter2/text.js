@@ -21,7 +21,7 @@ export const OBJECTIVES=Object.freeze({
  "E21/thanks":["마부와 이야기하기","Speak with the driver","御者と話す","和车夫说话","Nói chuyện với người đánh xe"],
  "E21/village":["몬트하임 마을로 들어가기","Enter Mondheim","モントハイム村に入る","进入蒙特海姆村","Vào làng Mondheim"],
  "E22/arrive":["촌장에게 인사하기","Greet the chief","村長に挨拶","问候村长","Chào trưởng làng"],
- "E22/herbalist":["약초사 제나 만나기","Meet Jena","薬師ジェナに会う","见药剂师婕娜","Gặp dược sư Jena"],
+ "E22/herbalist":["약제사 제나 만나기","Meet Jena","薬師ジェナに会う","见药剂师婕娜","Gặp dược sư Jena"],
  "E22/alarm":["밖에서 부르는 소리","Someone is calling","外で呼ぶ声","外面有人在喊","Có tiếng gọi bên ngoài"],
  "E22/gate":["목책에서 요아힘 돕기","Help Joachim at the palisade","柵でヨアヒムを助ける","到木栅那里帮助约阿希姆","Giúp Joachim ở hàng rào"],
  "E22/wound":["요아힘에게 가기","Go to Joachim","ヨアヒムの所へ","去约阿希姆身边","Đến chỗ Joachim"],
@@ -97,13 +97,13 @@ export const TIP_TEXT=Object.freeze({
 // The lessons of play (party-lessons.js): what to do; how, with keys; how, by touch.
 export const LESSON_TEXT=Object.freeze({
  walk:[["말에게 다가가기","Go to the horse","馬に近づく","走到马旁边","Đến bên con ngựa"],["W A S D","W A S D","W A S D","W A S D","W A S D"],["왼쪽 스틱","The left stick","左スティック","左摇杆","Cần trái"]],
- heal:[["말의 상처 치유하기","Heal the horse","馬の傷を癒やす","治好马的伤","Chữa vết thương cho ngựa"],["F 짧게","Tap F","Fを短く押す","短按F","Nhấn nhanh F"],["빛 버튼 짧게","Tap the light button","光のボタンを短く押す","短按光之按钮","Nhấn nhanh nút ánh sáng"]],
+ heal:[["말의 상처 치유하기","Heal the horse","馬の傷を癒やす","治好马的伤","Chữa vết thương cho ngựa"],["F 짧게","Tap F","Fを短く押す","短按F","Nhấn nhanh F"],["치유 버튼 짧게","Tap the healing button","癒やしボタンを短く押す","短按治愈按钮","Nhấn nhanh nút hồi máu"]],
  bolt:[["빛을 쏘기","Throw light","光を放つ","射出光","Bắn ánh sáng"],["J · 좌클릭 짧게","Tap J or left click","J · 左クリックを短く","短按J · 左键","Nhấn nhanh J · chuột trái"],["공격 버튼 짧게","Tap the attack button","攻撃ボタンを短く押す","短按攻击按钮","Nhấn nhanh nút tấn công"]],
  lance:[["빛을 모아 꿰뚫기","Gather the light and pierce","光をためて貫く","聚光贯穿","Tích ánh sáng để xuyên thủng"],["J · 좌클릭을 길게 눌렀다 놓기","Hold J or left click, then let go","J · 左クリックを長押しして離す","长按J · 左键后松开","Giữ J · chuột trái rồi thả"],["공격 버튼을 길게 눌렀다 놓기","Hold the attack button, then let go","攻撃ボタンを長押しして離す","长按攻击按钮后松开","Giữ nút tấn công rồi thả"]],
  dodge:[["공격을 피하기","Dodge the blow","攻撃を避ける","躲开攻击","Né đòn"],["Shift","Shift","Shift","Shift","Shift"],["장화 버튼","The boot button","ブーツのボタン","靴子按钮","Nút chiếc ủng"]],
  relief:[["교대하기","Change places","交代する","换岗","Đổi ca"],["Tab","Tab","Tab","Tab","Tab"],["옆 사람 얼굴 누르기","Tap the other’s portrait","もう一人の顔を押す","点另一人的头像","Chạm chân dung người kia"]],
  back:[["다시 엘레나로 교대","Back to Elena","もう一度エレナに交代","换回艾莲娜","Đổi lại sang Elena"],["Tab","Tab","Tab","Tab","Tab"],["엘레나 얼굴 누르기","Tap Elena’s portrait","エレナの顔を押す","点艾莲娜的头像","Chạm chân dung Elena"]],
- bless:[["둘 다 스태미나 회복 2배","Both recover stamina twice as fast","二人のスタミナ回復2倍","两人体力恢复加倍","Cả hai hồi thể lực gấp đôi"],["F 길게","Hold F","Fを長押し","长按F","Giữ F"],["빛 버튼 길게","Hold the light button","光のボタンを長押し","长按光之按钮","Giữ nút ánh sáng"]],
+ bless:[["둘 다 스태미나 회복 2배","Both recover stamina twice as fast","二人のスタミナ回復2倍","两人体力恢复加倍","Cả hai hồi thể lực gấp đôi"],["F 길게","Hold F","Fを長押し","长按F","Giữ F"],["치유 버튼 길게","Hold the healing button","癒やしボタンを長押し","长按治愈按钮","Giữ nút hồi máu"]],
 });
 export const WORDS=Object.freeze({
  gate:["요아힘이 혼자 목책을 막고 있다","Joachim holds the palisade alone","ヨアヒムがひとりで柵を守っている","约阿希姆一个人守着木栅","Joachim giữ hàng rào một mình"],

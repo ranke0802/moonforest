@@ -41,7 +41,7 @@ export const ACT1=Object.freeze({
   ["엘레나",1,"고마워요, 할리안 씨.","Thank you, Halian.","ありがとうございます、ハリアンさん。","谢谢你，哈利安先生。","Cảm ơn anh, Halian."],
   {e:{face:"neutral"}},
   ["엘레나",1,"(손잡이에 붉은 끈을 감은 검. 그는 그 끈을 자꾸 만졌다.)","(A sword with a red cord wound round its grip. He kept touching the cord.)","（柄に赤い紐を巻いた剣。彼はその紐を何度も触っていた。）","（剑柄上缠着红绳。他总是去摸那根绳子。）","(Thanh kiếm quấn dây đỏ quanh chuôi. Anh ta cứ chạm vào sợi dây ấy mãi.)"],
-  ["촌장",0,"다친 사람들은 여관 옆 약초사 집에 있습니다. 오늘은 쉬시고 내일부터…","The wounded are at the apothecary’s, beside the inn. Rest today, and tomorrow…","怪我人は宿の隣、薬師の家におります。今日はお休みになって、明日から…","伤员都在旅店旁的药剂师家里。您今天先歇息，明天再……","Người bị thương ở nhà dược sư, cạnh quán trọ. Hôm nay xin cứ nghỉ, mai hẵng…"],
+  ["촌장",0,"다친 사람들은 여관 옆 약제사 집에 있습니다. 오늘은 쉬시고 내일부터…","The wounded are at the apothecary’s, beside the inn. Rest today, and tomorrow…","怪我人は宿の隣、薬師の家におります。今日はお休みになって、明日から…","伤员都在旅店旁的药剂师家里。您今天先歇息，明天再……","Người bị thương ở nhà dược sư, cạnh quán trọ. Hôm nay xin cứ nghỉ, mai hẵng…"],
   {e:{face:"worried"}},
   ["엘레나",1,"지금 볼게요. 어느 쪽이에요?","I’ll see them now. Which way?","今、診ます。どちらですか？","我现在就去看。在哪边？","Tôi xem ngay bây giờ. Lối nào ạ?"],
  ],
@@ -58,7 +58,7 @@ export const ACT1=Object.freeze({
  'c2-halian-call':[["할리안",0,"이쪽입니다, 성녀님.","This way, Saint.","こちらです、聖女様。","这边，圣女大人。","Lối này, thưa Thánh nữ."]],
  'c2-herbalist':[
   // They meet for the first time (user 2026-12-23: Jena spoke like somebody who had worked with her for days). An afternoon goes by in it.
-  ["약초사",0,"내일 오신다고 들었는데… 어, 성녀님이세요? 저, 제나예요. 여기 약초사요.","They told me tomorrow… oh. Are you the Saint? I’m, um, Jena. The apothecary here.","明日いらっしゃるって聞いてたのに…え、聖女様ですか？あの、ジェナです。ここの薬師です。","不是说明天才到吗……啊，您就是圣女大人？那个，我叫婕娜，是这里的药剂师。","Tôi nghe nói mai mới đến mà… Ơ, là Thánh nữ ạ? Tôi, tôi là Jena. Dược sư ở đây ạ."],
+  ["약초사",0,"내일 오신다고 들었는데… 어, 성녀님이세요? 저, 제나라고 해요. 여기 약제사예요.","They told me tomorrow… oh. Are you the Saint? I’m, um, Jena. The apothecary here.","明日いらっしゃるって聞いてたのに…え、聖女様ですか？あの、ジェナです。ここの薬師です。","不是说明天才到吗……啊，您就是圣女大人？那个，我叫婕娜，是这里的药剂师。","Tôi nghe nói mai mới đến mà… Ơ, là Thánh nữ ạ? Tôi, tôi là Jena. Dược sư ở đây ạ."],
   {e:{face:"smile"}},
   ["엘레나",1,"엘레나예요. 다친 분들부터 볼게요. 저는 뭘 하면 될까요?","I’m Elena. Let me see the wounded first. What can I do?","エレナです。怪我をした方から診ますね。私は何をすればいいですか？","我是艾莲娜。先看伤员吧。我该做什么？","Tôi là Elena. Cho tôi xem người bị thương trước. Tôi nên làm gì ạ?"],
   ["약초사",0,"서, 성녀님이 하실 일은 아닌데… 그럼 물만 좀 봐 주세요. 붕대는 제가 빨게요. 손대지 마시고요!","S-Saints shouldn’t have to… just the water, then, please. I’ll wash the bandages. Don’t you touch them!","せ、聖女様のなさることじゃ…じゃあ、お湯だけお願いします。包帯は私が洗いますから。お手を触れずに！","圣、圣女大人哪能干这个……那就请您看着水吧。绷带我来洗，您千万别动手！","V-việc này đâu phải của Thánh nữ… Vậy xin trông giúp nồi nước ạ. Băng để tôi giặt, xin đừng đụng tay!"],

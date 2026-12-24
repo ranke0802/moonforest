@@ -250,7 +250,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    }
    tips.left-=dt;if(tips.left<=0){tips.showing=null;hud.setTip(null);hud.setRing(null);}return;
   }
-  if(!tips.queue.length||dialogue.open||boss)return;
+  // On a phone the card and the name of a place one has come to stand on each other: first the name, then the card (2026-12-24).
+  if(!tips.queue.length||dialogue.open||boss||touch&&hud.placeUp===true)return;
   let at=0;
   if(engaged){at=-1;for(let i=0;i<tips.queue.length;i++)if(tips.queue[i].combat===true){at=i;break;}if(at<0)return;}
   const tip=at?tips.queue.splice(at,1)[0]:tips.queue.shift();tips.showing=tip;tips.deeds=tip.until?told?.party?.deeds?.[tip.until]??0:Infinity;tips.left=tip.seconds??TIP_SECONDS;hud.setTip({title:tip.title,lead:touch?tip.touch:tip.keys,text:tip.text,seconds:tips.left});if(touch&&tip.target)hud.setRing(tip.target);

@@ -322,6 +322,8 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   // on arrival; a quest line already up steps back and is shown again after it.
   levelCanTake(){return !laneCovered()&&!(lane.holder==='place'&&clock()<lane.until);},
   holdBanner(seconds){if(lane.holder==='banner')yieldBanner();lane.until=clock()+seconds*1000;lane.holder='level';laneSchedule();},
+  // The name of a place is on the screen (on a phone it stands where the guide card comes).
+  get placeUp(){return lane.holder==='place'&&!place.hidden&&clock()<lane.until;},
   // story.js, every frame: notices the loading card lifting while nothing else asks.
   watchCover(){laneCovered();},
   // The arrival name goes first: over a line (that line plays again after it) and over an

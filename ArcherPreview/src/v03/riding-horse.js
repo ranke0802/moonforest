@@ -117,7 +117,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   // A URL-only comparison: no horse load, listeners or reads/writes to the player's save.
   if(!enabled){
     const noop=()=>{};
-    return {owned:false,root:null,crew:null,offer:()=>false,grant:noop,reload:noop,leave:noop,beginTravel:noop,finishTravel:noop,updateAvailability:noop,afterMove:noop,active:false,phase:'on-foot',
+    return {owned:false,root:null,crew:null,offer:()=>false,grant:noop,withhold:noop,reload:noop,leave:noop,beginTravel:noop,finishTravel:noop,updateAvailability:noop,afterMove:noop,active:false,phase:'on-foot',
       inspect:()=>({state:'disabled',mounts:0,gait:null}),dispose:noop};
   }
   const doc = root.ownerDocument;
@@ -211,7 +211,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   const chargeRatio = () => (phase === 'mounted' && active && !travellingTo ? Math.min(1, Math.max(0, (chargeUntil - clock()) / CHARGE_COOLDOWN)) : 0);
   const display = () => {
     labels = ridingLabels(doc);
-    controls.show(travellingTo ? 'on-foot' : phase, owned && available && !travellingTo, labels);
+    controls.show(travellingTo ? 'on-foot' : phase, owned && available && !travellingTo && (!withheld || active), labels);
     controls.setCooldown?.(chargeRatio());
   };
   // The unseen warrior stands where the one who is played stands; while the seat is drawn from her pose, in the horse's line.
@@ -257,6 +257,9 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   }
   // A chapter whose people came on a horse (data/chapter-kits.js): theirs from the start, without the stable's words.
   function grant(){if(owned)return;try{storage.setItem(OWNED,'1');}catch{return;}owned=true;display();}
+  // The story has no horse for them yet (data/chapter2.js HORSE): the button and the key are away until it does. Whoever sits on one stays up.
+  let withheld=false;
+  function withhold(on){on=!!on;if(on===withheld)return;withheld=on;display();}
   function teach(){
     let taught=false;try{taught=storage.getItem(TAUGHT)==='1';}catch{/* say it */}
     if(taught)return;
@@ -339,7 +342,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   }
   async function mount(onArrival,findLanding) {
     const actor = player();
-    if (!owned || !actor || !riderAlive() || (!onArrival&&(!available||!ridingAllowed()))) return;
+    if (!owned || !actor || !riderAlive() || (!onArrival&&(withheld||!available||!ridingAllowed()))) return;
     const token = ++generation;
     mountMap = world.mapId;
     let timer;
@@ -670,7 +673,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   }
   doc.addEventListener('keydown',hotkey);
   reload();
-  return { get owned(){return owned;}, get root(){return horse?.root??null;}, wardrobe, offer, grant, reload, leave, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},
+  return { get owned(){return owned;}, get root(){return horse?.root??null;}, wardrobe, offer, grant, withhold, get withheld(){return withheld;}, reload, leave, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},
     // The gallop charge is under way (story.js blockBodies: it rams monsters instead of stopping at them).
     get galloping(){return gallopRemaining>0;},get locksRider(){return locksRider()&&!travellingTo;},
     // While a crew gets on or off: its steps, the saddle, the whistle (0..1) and the reins between two hands (0.4, party/party.js).

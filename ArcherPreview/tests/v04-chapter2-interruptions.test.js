@@ -161,3 +161,14 @@ test('whoever was played is played again after the title; where the chapter asks
  assert.equal(g.party.active,'joachim');g.title();g.resume();await g.frames(6);assert.equal(g.party.active,'joachim','the same hands after the title');
  g.title();const h=begin(t,{at:'E22/bell'});await h.frames(6);assert.equal(h.party.active,'elena');
 });
+
+// 2026-12-24, played on a phone: the goblins ran past him to her, who had not come out yet, and struck her from behind; and the red
+// horse of chapter 1 came at her call on the very first road, where she sits on a hired wagon.
+test('at the first fight they come when she is there; and there is no horse to call before he borrows one',async t=>{
+ const g=begin(t,{at:'E22/gate'});await g.until(()=>g.party.ready);await g.frames(120);assert.ok(g.hero.position.z<46);assert.equal(g.stage.inspect().raid,null);
+ stand(g,.4,48);await g.until(()=>g.stage.inspect().raid?.alive>0,20);assert.equal(g.stage.inspect().raid.alive,3);
+ const story=elenaJournal('ko');assert.equal(story.HORSE,'E25/ride');const calls=[];
+ for(const [at,away] of [['E21/horse',true],['E24/hold',true],['E25/fever',true],['E25/ride',false],['E28/forest',false]]){
+  const one=begin(t,{at});one.world.riding={active:false,withhold:on=>calls.push(on)};await one.frames(4);assert.equal(calls.at(-1),away,at);
+ }
+});
