@@ -1,6 +1,7 @@
 import { MaterialPluginBase, Vector3 } from '@babylonjs/core';
 import { TreeViewSurface } from './tree-view-surface.js';
 import {LEGACY_PLAYER_DIMENSIONS} from './player-dimensions.js';
+import {CROWN_SHARE,crownShare,lensDepth} from './crown-share.js';
 
 // Cheap candidate rejection only. Empty space inside this box cannot cause fading.
 function blocksViewScalar(cx, cy, cz, tx, ty, tz, minX, minY, minZ, maxX, maxY, maxZ, padding) {
@@ -184,7 +185,7 @@ export class TreeOcclusion {
     }
     return false;
   }
-  checkTargets(camera,player,dimensions) {
+  checkTargets(camera,player,dimensions,lens=null) {
     const camX=camera.x,camY=camera.y,camZ=camera.z,plX=player.x,plY=player.y,plZ=player.z;
     this.head._x=plX;this.head._y=plY+dimensions.headHeight;this.head._z=plZ;this.head._isDirty=true;
     this.chest._x=plX;this.chest._y=plY+dimensions.chestHeight;this.chest._z=plZ;this.chest._isDirty=true;
@@ -199,9 +200,15 @@ export class TreeOcclusion {
     // Keep exact 3D and surface/LOD tests for every overlapping box.
     const minX=Math.min(camX,plX,px),maxX=Math.max(camX,plX,px),minZ=Math.min(camZ,plZ,pz),maxZ=Math.max(camZ,plZ,pz);
     // Indexed loops + flattened Float64Array bounds avoid Vector3 getters and HeapNumbers per tree.
-    const trees=this.trees,bounds=this.treeBounds;
+    const trees=this.trees,bounds=this.treeBounds,depth=lens?lensDepth(lens,plX,plY+dimensions.chestHeight,plZ)-CROWN_SHARE.nearer:0,reach=CROWN_SHARE.reach;
     for (let t=0,b=0,len=trees.length;t<len;t++,b+=4) {
       const tree=trees[t];
+      // 0.4: a crown that fills a corner of the picture, though nobody stands behind it (crown-share.js).
+      const over=tree.crown;
+      if(lens&&over&&camX>bounds[b]-reach&&camX<bounds[b+1]+reach&&camZ>bounds[b+2]-reach&&camZ<bounds[b+3]+reach){
+        const share=crownShare(lens,(over.minX+over.maxX)/2,(over.minY+over.maxY)/2,(over.minZ+over.maxZ)/2,(over.maxX-over.minX+over.maxZ-over.minZ+over.maxY-over.minY)/6,depth);
+        if(share>(tree.target===0?CROWN_SHARE.back:CROWN_SHARE.out)){tree.target=0;continue;}
+      }
       if(maxX<bounds[b]||minX>bounds[b+1]||maxZ<bounds[b+2]||minZ>bounds[b+3]){if(tree.target!==1)tree.target=1;continue;}
       // A camera inside a crown sees leaves across the whole screen even
       // when its line to the player passes between them (village arrival).
@@ -213,12 +220,12 @@ export class TreeOcclusion {
     }
   }
   // whole: a staged scene places its own eye (0.4, stage-director.js); nothing is thinned out for the player's sake.
-  update(camera, player, dt,dimensions=LEGACY_PLAYER_DIMENSIONS,whole=false) {
+  update(camera, player, dt,dimensions=LEGACY_PLAYER_DIMENSIONS,whole=false,lens=null) {
     if(whole){for(const tree of this.trees)tree.target=1;this.checkIn=0;stepCoverage(this.trees,1);return;}
     this.checkIn -= dt;
     if (this.checkIn <= 0) {
       this.checkIn = .1;
-      this.checkTargets(camera,player,dimensions);
+      this.checkTargets(camera,player,dimensions,lens);
     }
     stepCoverage(this.trees,Math.min(dt,.1)*4);
   }

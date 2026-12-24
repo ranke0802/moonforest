@@ -27,6 +27,7 @@ import {plainsRenderRange} from '../plains-view-distance.js';
 import {shadowFadeAttribute} from '../village-shadow-fade.js';
 import {markStaticShadowCaster} from '../static-shadow-cache.js';
 import {CHERRY_SHADE} from './cherry-shade.js';
+import {CROWN_SHARE,crownShare,lensDepth,readLens} from '../crown-share.js';
 
 export const CHERRY_URL=new URL('./models/cherry.glb',import.meta.url);
 export const CHERRY_VIEW=Object.freeze({near:30,back:34,sort:.12,petals:44,range:17,fallen:24,brightness:1.5,crown:3.1,ghost:.22,shade:40,turn:.25,cast:32,castTouch:26,castBand:8});
@@ -52,7 +53,7 @@ function petalMesh(name,scene,color){
 }
 export function createCherryRoad({world,scene,places,season='bloom',random=Math.random,load=loadOwnedModel,day=()=>1,shadows=wantsShadows(),told=()=>false,ground=(x,z)=>world.terrain?.heightAt?.(x,z)??0}){
  const controller=new AbortController(),casters=[];
- let asset=null,near=null,far=null,ghost=null,shade=null,ghostAlpha=1,tries=0,petals=null,fallen=null,disposed=false,clock=0,drift=[],observer=null,last=0,hourLight=-1,aheadX=0,aheadZ=0;
+ let asset=null,near=null,far=null,ghost=null,shade=null,ghostAlpha=1,tries=0,petals=null,fallen=null,disposed=false,clock=0,drift=[],observer=null,lens=null,lensBox={},last=0,hourLight=-1,aheadX=0,aheadZ=0;
  const rows=places.map(p=>({...p,y:(p.y??ground(p.x,p.z))-.05,how:-1,share:0})),buffers={shade:new Float32Array(places.length*16),near:new Float32Array(rows.length*16),far:new Float32Array(rows.length*16),ghost:new Float32Array(rows.length*16)},shares=new Float32Array(rows.length).fill(1);
  for(const row of rows){row.matrix=new Float32Array(16);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,row.yaw,Q);Matrix.ComposeToRef(S.setAll(row.scale),Q,P.copyFromFloats(row.x,row.y,row.z),M);M.copyToArray(row.matrix);}
  const settled=plant();
@@ -90,6 +91,7 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
  // Whether a crown stands in the way from the eye to its subject.
  function hides(row,eye,at){
   const R=CHERRY_VIEW.crown*row.scale,low=row.y+2.3*row.scale,high=row.y+7*row.scale,dx=at.x-eye.x,dz=at.z-eye.z,l=dx*dx+dz*dz||1e-6,k=Math.max(0,Math.min(.92,((row.x-eye.x)*dx+(row.z-eye.z)*dz)/l));
+  if(lens&&crownShare(lens,row.x,(low+high)/2,row.z,R,lensDepth(lens,at.x,at.y,at.z)-CROWN_SHARE.nearer)>(row.how===2?CROWN_SHARE.back:CROWN_SHARE.out))return true;
   // Right at the lens, beside the view of her: one flat pink corner of a leaf over the first picture that is played (2026-12-24).
   if(Math.hypot(eye.x-row.x,eye.z-row.z)<R+1.6&&eye.y>low-1&&eye.y<high+1)return true;
   if(Math.hypot(eye.x+dx*k-row.x,eye.z+dz*k-row.z)>R)return false;const y=eye.y+(at.y-eye.y)*k;return y>low-.4&&y<high;
@@ -99,6 +101,7 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
  function show(mesh,n){if(!mesh)return;mesh.thinInstanceCount=n;if(n)mesh.thinInstanceBufferUpdated('matrix');mesh.setEnabled(n>0);}
  function sort(force=false){
   const camera=scene.activeCamera,eye=camera?.globalPosition;if(!eye||!near)return;const at=camera.target??eye,m=scene.getTransformMatrix?.()?.m??null;const view=told(),picture=view===true||view==='leaving',end=picture?Infinity:fogEnd(),casts=!!shade&&world.lighting?.shadowsActive!==false;let a=0,b=0,c=0,changed=force,moved=force;if(m){aheadX=m[3];aheadZ=m[11];}
+  lens=view!==true&&camera.getViewMatrix?readLens(camera,scene.getEngine().getAspectRatio(camera),lensBox):null;
   for(const row of rows){const d=Math.hypot(row.x-eye.x,row.z-eye.z),how=d>end+5*row.scale||d>CHERRY_VIEW.shade&&behindEye(m,row)?3:view!==true&&d<26&&hides(row,eye,at)?2:(row.how===1?d<CHERRY_VIEW.back:d<CHERRY_VIEW.near)?1:0;const share=casts&&how!==3&&shadesMap(world.lighting,row)?shadeShare(Math.hypot(row.x-at.x,row.z-at.z),row.scale,world.villageVisibility?.touch===true):0;if(share!==row.share){row.share=share;moved=true;}if(how!==row.how){row.how=how;changed=true;}}
   if(moved&&shade){let e=0;for(const row of rows)if(row.share>0){buffers.shade.set(row.matrix,16*e);shares[e++]=row.share;}show(shade,e);if(e)shade.thinInstanceBufferUpdated(shadowFadeAttribute);world.lighting?.invalidateStaticShadows?.();}
   if(!changed)return;for(const row of rows){if(row.how===2)buffers.ghost.set(row.matrix,16*c++);else if(row.how===1)buffers.near.set(row.matrix,16*a++);else if(row.how===0)buffers.far.set(row.matrix,16*b++);}

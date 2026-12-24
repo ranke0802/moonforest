@@ -108,6 +108,7 @@ import {createFootDust} from './v03/foot-dust.js';
 import {JumpSurfaces} from './v03/jump-surfaces.js';
 import {createSwordTrail,setupSwordTrailSettings} from './sword-trail.js';
 import {createSwordTrailV03} from './v03/sword-trail-v03.js';
+import {readLens} from './crown-share.js';
 import {configurePlayerSize,playerDimensions,WARRIOR_DIMENSIONS} from './player-dimensions.js';
 import { createDamageNumbers } from './damage-numbers.js';
 import { BossHealthBars } from './boss-health-bar.js';
@@ -280,6 +281,7 @@ const villageOverview=import.meta.env.DEV&&!villageHorizon&&new URLSearchParams(
 const villageReviewEnabled=import.meta.env.DEV&&isVillage()&&new URLSearchParams(location.search).get('villageReview')==='1';
 const villageForceMobile=villageReviewEnabled&&new URLSearchParams(location.search).get('villageMobile')==='1';
 let villageReview;
+const treeLens={};
 let engine, world, actor, controller, animator, container, config, input, reviewFocus, cameraZoom, cameraPitch, cameraPitchControls, cameraFollow;
 let ready = false, loadingAsset = false, maxInfluences = 0, statusTime = 0, elapsed = 0;
 const lungeState={id:null,done:0,span:0,foe:null,reach:0};
@@ -1908,7 +1910,7 @@ function render(dt) {
     syncCaveFog();
     frameDiagnostics.measure('worldRangeMs',worldRangeStart);
     const worldOcclusionStart=frameDiagnostics.mark();
-    world.treeOcclusion?.update(world.camera.globalPosition, actor.position, dt,playerDimensions(actor),world.v03?.director?.active===true);
+    world.treeOcclusion?.update(world.camera.globalPosition, actor.position, dt,playerDimensions(actor),world.v03?.director?.active===true,world.v03?readLens(world.camera,engine.getAspectRatio(world.camera),treeLens):null);
     frameDiagnostics.measure('worldOcclusionMs',worldOcclusionStart);
     const worldVisibilityStart=frameDiagnostics.mark();
     world.villageVisibility?.update(world.camera.globalPosition, actor.position, dt);world.meadow?.update(world.camera.globalPosition,dt);
