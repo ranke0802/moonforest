@@ -829,7 +829,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // A sparring with the ink shadow is a fight too, though no monster is counted.
   if(!createGuide||guide.failed||talking||dialogue.open||!player||!(log.step()||questPage||afterLine())||opening||combatLocksTravel()||api.world?.villageDoppelganger?.active
    // Somebody goes before them himself (chapter 2: Jeffrey, party/party-guide.js); the light comes when they have lost him.
-   ||told?.leading===true){restGuide();guideCue.block();return;}
+   ||told?.leading===true){restGuide();guideCue.block();
+   // The view comes round to whoever goes before them, as it does for the light (E31: Vivian set out behind the camera, 2026-12-24).
+   if(told?.leading===true&&player&&!talking&&!dialogue.open&&!raidFrom()){const to=told.toward;if(to)lookAhead(dt,player,to);}return;}
   // The player's choice (guide-light-mode.js). While the light is away no way is looked for.
   const mode=guideLight(),target=mode==='off'?null:guideTarget(player);
   if(!guideCue.update(dt,mode,player,mapId,target?.key??null,target?Math.hypot(guidePoint.x-player.x,guidePoint.z-player.z):0,mode==='brief'&&target?guideFacing(player):1)){restGuide();return;}

@@ -202,7 +202,7 @@ export function elenaJournal(lang){
   quest('E30',0,[
    ['water',scene('village','c2-water',{at:near(PLACES.ward,6),wait:.4})],
    ['bell',scene('village','c2-alarm-last',{wait:1.2,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.6}]})],
-   ['stand',{type:'defeat',map:'village',count:7,at:PALISADE,raid:raid([GOBLIN,GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,GOBLIN],{maxAlive:5,hp:.45,damage:.6})}],
+   ['stand',{type:'defeat',map:'village',count:7,at:PALISADE,raid:raid([GOBLIN,GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,GOBLIN],{maxAlive:5,hp:.38,damage:.6})}],
    ['dart',scene('village','c2-dart',{wait:.9})],
    ['numb',{type:'numb',map:'village',at:PALISADE,chat:'c2-numb',raid:raid([GOBLIN,GOBLIN,GOBLIN,HOB],{maxAlive:4,hp:9,damage:.34})}],
    ['run',{type:'reach',map:'village',at:{x:PLACES.fallen.x,z:PLACES.fallen.z,radius:7},chat:'c2-run',chatWhen:'now'}],

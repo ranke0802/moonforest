@@ -198,7 +198,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  return {
   heard,cueSky,part,
   // Somebody goes before them on this step (party-guide.js); gone: whether he has left for home.
-  get leading(){return guide.leading;},gone:npc=>guide.gone(npc),guide,
+  get leading(){return guide.leading;},get toward(){return guide.toward;},gone:npc=>guide.gone(npc),guide,
   get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady||lingers();},get rival(){return rival;},
   // A herb out of the ground, in play.
   async use(npc){if(npc.word==='herb'){const time=party.perform('Pull_Radish',{seconds:2.1,rate:1.5});sound('herb',{});await later(Math.max(500,time*900));}},

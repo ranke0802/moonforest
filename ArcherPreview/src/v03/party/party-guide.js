@@ -164,6 +164,8 @@ export function createPartyGuide({api,story,chat=null,lines=()=>null,other=()=>n
   gone:npc=>away&&npc.guide===true,
   // He goes before them and they can see it: the guide light is not needed beside him.
   get leading(){if(!member||sent||mode==='hide')return false;const h=hero();return !!h&&flat(h,self())<GUIDE.wait+5;},
+  // The place on his way that the player should have before them (story.js turns the view there, once a step).
+  get toward(){return member&&way?wayPoint(way,Math.min(way.length,Math.max(me,you)+7),ahead):null;},
   get mode(){return mode;},get member(){return member;},
   // now: the story's step; map: where they are; ready: the play runs (no talk, no scene).
   update(dt,now,map,ready){

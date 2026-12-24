@@ -195,3 +195,9 @@ test('the shaman’s camp is his alone: the beasts of the wood stay out of it ti
  stand(g,0,1);await g.until(()=>g.stage.inspect().raid?.alive>0,4500);await g.frames(20);
  assert.ok(g.foes.made.length>0&&g.foes.made.every(foe=>!foe.encounter.storyHold),'whom the step sends is there to be fought');
 });
+test('Vivian goes before her to the cave: the view comes round to her way once, nobody whistles for the horse, no beast is near',async t=>{
+ const g=begin(t,{at:'E31/cave'});g.trip('monster-forest');stand(g,2.2,5.4);await g.until(()=>g.party.ready&&g.stage.leading,900);const v=g.story.castVisual('vivian');assert.ok(v,'she is there');
+ const to=g.stage.toward;assert.ok(to&&to.z<2,'down the road to the cave: '+JSON.stringify(to));
+ const wild={active:true,brain:{hp:50},actor:{position:{x:-14,y:0,z:-33},setEnabled(){}}};g.battle.encounters.push(wild);await g.frames(3);assert.equal(typeof wild.storyHold,'function');
+ const step=g.step;assert.equal(step.lead.id,'vivian');assert.equal(g.content.ON_FOOT.includes(g.key()),true);assert.ok(await play(g));assert.equal(g.key(),'E32/lab');
+});
