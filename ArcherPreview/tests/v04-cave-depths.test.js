@@ -38,7 +38,7 @@ function world(t){
  const errands=createErrandLog({errands:ERRANDS,storage}),results=[],depths=createCaveDepths({api,storage:()=>storage,hud:{flash:text=>flashes.push(text)},content:{ERRANDS},results:rows=>results.push(...rows)});depths.bind(errands,'test');
  const tick=async(n=30)=>{for(let i=0;i<n;i++){depths.update(1/10,{mapId:w.mapId,player:hero.position});raid?.update(1/10);await new Promise(resolve=>setImmediate(resolve));}};
  const at=p=>{hero.position.x=p.x;hero.position.z=p.z;},fell=()=>{for(const row of made)if(!row.dead&&row.encounter.brain.hp>0){row.dead=true;row.encounter.brain.hp=0;row.encounter.active=false;row.encounter.corpseGone=true;report({id:row.id,kind:row.kind,position:row.encounter.actor.position});}};
- return {w,hero,errands,depths,results,gold,given,flashes,toasts,made,seen,tick,at,fell,storage,drop(){raid?.dispose();raid=null;}};
+ return {api,battle,w,hero,errands,depths,results,gold,given,flashes,toasts,made,seen,tick,at,fell,storage,drop(){raid?.dispose();raid=null;}};
 }
 async function level(g){const {rooms}=depthPlan(g.depths.best+1,g.depths.inspect().runs);g.at(SUPPRESSORS.small);await g.tick(2);assert.equal(g.depths.near,true);assert.equal(g.depths.begin(),true);for(const room of rooms){g.at(room.at);for(let i=0;i<60&&g.depths.running&&g.depths.inspect().run?.rooms[g.depths.inspect().run.k]===room.id;i++){await g.tick(6);g.fell();}}}
 test('the errand: nothing before it is taken; five levels, room after room, then a word to Valtan; and the cave goes on',async t=>{
@@ -51,7 +51,9 @@ test('the errand: nothing before it is taken; five levels, room after room, then
 });
 test('left or fallen in the middle: the level begins anew, and what was reached stays',async t=>{
  const g=world(t);g.errands.accept('W02');await level(g);g.at(SUPPRESSORS.small);await g.tick(2);g.depths.begin();g.at(depthPlan(2,1).rooms[0].at);await g.tick(8);assert.equal(g.depths.inspect().run.phase,'fight');
- assert.equal(g.depths.playerDown(),false,'the death screen comes as ever');assert.equal(g.depths.onDeathRestart(),true);assert.equal(g.depths.running,false);assert.equal(g.depths.best,1);
+ assert.equal(g.depths.playerDown(),false,'the death screen comes as ever');
+ g.api.battle=g.battle;g.battle.combat={hp:0,maxHp:250};let put=null;g.api.resetStage=at=>{put=at;};assert.equal(g.depths.onDeathRestart(),true);
+ assert.equal(g.battle.combat.hp,250,'whole again');assert.ok(Math.hypot(put.x-SUPPRESSORS.small.x,put.z-SUPPRESSORS.small.z)<3,'at the stone by the mouth');assert.ok(Math.hypot(put.x+46,put.z-47)>4);assert.equal(g.depths.running,false);assert.equal(g.depths.best,1);
  g.at(SUPPRESSORS.small);await g.tick(2);g.depths.begin();g.w.mapId='village';await g.tick(1);assert.equal(g.depths.running,false);assert.equal(g.toasts.length,1);
  const again=createCaveDepths({api:{world:g.w},storage:()=>g.storage,hud:{},content:{ERRANDS}});again.bind(g.errands,'test');assert.equal(again.best,1);
 });

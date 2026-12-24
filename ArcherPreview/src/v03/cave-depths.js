@@ -45,6 +45,15 @@ export function createCaveDepths({api,storage=()=>null,hud,content,touch=false,b
  const next=()=>Math.max(best,log?.isActive(id)?log.count(id):0)+1;
  function setNear(on){const level=on?next():0,want=on?level+t('depths.enter'):'';if(on===near&&want===promptFor)return;near=on;promptFor=want;prompt=on?{key:touch?null:'E',name:t('depths.stone'),action:t('depths.enter',{n:level}),mark:null,label:t('depths.enter',{n:level}),act:'push'}:null;}
  function stop(){run?.raid?.stop?.();run=null;}
+ // Beaten: she wakes at the broken stone by the mouth, whole again. (Until 2026-12-24 the run only ended: she stood up where she
+ // had fallen, with no life left. Seen in play.)
+ function wakeAtStone(){
+  try{api.resetStage?.({x:stone.x+Math.sin(stone.yaw)*2.6,z:stone.z+Math.cos(stone.yaw)*2.6,map:SUPPRESSORS.map});}catch(error){console.warn('[MoonForest 0.4] depths restore',error);}
+  const combat=api.battle?.combat,controller=api.getController?.();if(combat)combat.hp=combat.maxHp??combat.hp;
+  if(controller&&Number.isFinite(controller.maxStamina))controller.stamina=controller.maxStamina;
+  try{api.battle?.onChange?.(api.battle);}catch{/* HUD refresh only */}
+  api.playSound?.('revive');
+ }
  function begin(){
   if(!near||run||!open())return false;const level=next();run={plan:depthPlan(level,runs),k:0,phase:'walk',raid:null,left:-1,wait:0};runs++;save();setNear(false);
   api.playSound?.('boss_warning',{volume:.5,rate:.8});const odd=run.plan.odd;hud.flash?.(t('depths.start',{n:level})+(odd?' · '+t('depths.odd.'+odd):''),{now:true,seconds:3,tone:'crimson'});focus(id);refresh();return true;
@@ -85,7 +94,7 @@ export function createCaveDepths({api,storage=()=>null,hud,content,touch=false,b
    spot.x=stone.x+Math.sin(stone.yaw)*1.6;spot.z=stone.z+Math.cos(stone.yaw)*1.6;return spot;
   },
   playerDown(){if(run)run.phase='down';return false;},
-  onDeathRestart(){if(run?.phase!=='down')return false;stop();hud.flash?.(t('depths.lost'));refresh();return true;},
+  onDeathRestart(){if(run?.phase!=='down')return false;stop();wakeAtStone();hud.flash?.(t('depths.lost'));refresh();return true;},
   update(dt,{mapId,player,free=true}){
    if(mapId!==SUPPRESSORS.map){if(run){run=null;api.toast?.(t('depths.left'));refresh();}setNear(false);return;}
    if(!run){setNear(!!player&&free&&open()&&Math.hypot(player.x-stone.x,player.z-stone.z)<2.2);return;}
