@@ -102,6 +102,8 @@ const NPCS=Object.freeze([
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-79.6,z:-26.9,yaw:-2.4,roam:false,during:['E21/wagon','E21/horse','E21/thanks','E21/village']},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-72.6,z:-23.4,yaw:-2.4,roam:false,during:['E32/road']},
  {id:'joachim',name:'요아힘',visual:'joachim',...POST,roam:false,idle:'c2-idle-joachim',during:JOACHIM_AT_POST},
+ // She who breaks the suppressor (c2-fall): beside the altar, out of the first picture, in the one of the device.
+ {id:'vivian',name:'비비앙',visual:'vivian',map:'witch-cave',x:33.4,z:-36.1,yaw:2.2,roam:false,during:['E33/fall']},
  {id:'vivian',name:'비비앙',visual:'vivian',map:'monster-forest',x:.6,z:3.4,yaw:.6,roam:false,during:['E31/cave']},
  {id:'halian',name:'할리안',visual:'chief-son',map:'monster-forest',x:3.4,z:4.6,yaw:-2.4,roam:false,walkIn:true,idle:'c2-idle-halian',during:['E28/vial']},
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian',during:['E22/cover','E30/silence','E30/rage']},

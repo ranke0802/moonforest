@@ -306,6 +306,7 @@ export function createRift(scene){
   attributes:['position','uv'],uniforms:['worldViewProjection','riftTime','riftStyle','riftGlow','riftAlpha','riftColorA','riftColorB'],needAlphaBlending:true});
  veilMat.backFaceCulling=false;veilMat.disableDepthWrite=true;veilMat.alphaMode=1;
  const defaultColA=new Color3(.48,.22,.92),defaultColB=new Color3(.92,.82,1.0);
+ const deepColA=new Color3(.26,.08,.62),deepColB=new Color3(.62,.36,1.0); // the suppressor's own: mana, not moonlight
  const turnColA=new Color3(.64,.10,.42),turnColB=new Color3(.98,.64,1.0);
  veilMat.setFloat('riftTime',0);veilMat.setFloat('riftStyle',0);veilMat.setFloat('riftGlow',1);veilMat.setFloat('riftAlpha',1);
  veilMat.setColor3('riftColorA',defaultColA);veilMat.setColor3('riftColorB',defaultColB);
@@ -345,7 +346,7 @@ export function createRift(scene){
    }
   },
   // Vertical amethyst/crimson veil & transmutation aura for Elena's turn, Joachim's shroud, and departure dissolve.
-  setPillar(x,y,z,strength,{height=2.4,radius=1.1,glow=1.15,time=null,crimson=false,seal=false}={}){
+  setPillar(x,y,z,strength,{height=2.4,radius=1.1,glow=1.15,time=null,crimson=false,deep=false,seal=false}={}){
    const visible=strength>.01;
    if(visible!==pillarShown){pillarShown=visible;pillar.setEnabled(visible);}
    const wantSeal=visible&&seal;
@@ -356,7 +357,7 @@ export function createRift(scene){
    }
    if(!visible)return;
    const t=Number.isFinite(time)?time:clock;
-   const colA=crimson?turnColA:defaultColA,colB=crimson?turnColB:defaultColB;
+   const colA=crimson?turnColA:deep?deepColA:defaultColA,colB=crimson?turnColB:deep?deepColB:defaultColB;
    pillar.position.set(x,y,z);pillar.scaling.set(radius,height,radius);
    pillar._riftTime=t;pillar._riftGlow=glow;pillar._riftAlpha=Math.min(1,strength);
    pillar._riftColA=colA;pillar._riftColB=colB;

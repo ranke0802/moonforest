@@ -12,11 +12,12 @@ import {createRift} from './elena-cinema.js';
 import {syncCaveNavLayer,releaseCaveNavLayer} from './cave-nav-layers.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 
-// great: right of the altar, inside the ring of columns. small: at the mouth of the cave, off the way in. yaw: its front to the room.
+// great: right of the altar, inside the ring of columns. small: at the mouth of the cave, off the way in and clear of the way out
+// (within 3 m of -46/47 a step takes you to the forest: it stood there for an evening, seen in play 2026-12-24). yaw: its front to the room.
 export const SUPPRESSORS=Object.freeze({
  map:'witch-cave',
  great:Object.freeze({x:37.7,z:-38.6,yaw:-.69,scale:1,radius:1.45}),
- small:Object.freeze({x:-45.9,z:46.6,yaw:2.31,scale:.42,radius:.68}),
+ small:Object.freeze({x:-46.4,z:40.2,yaw:1.25,scale:.42,radius:.68}),
 });
 const LAYER='v04-suppressor';
 export function createSuppressor({api,load=loadPropModel,rift=createRift}={}){
@@ -76,10 +77,10 @@ export function createSuppressor({api,load=loadPropModel,rift=createRift}={}){
    if(v.burst||v.state==='broken')lightOf(v);
    if(v.burst){
     const b=v.burst;b.t+=dt;const gather=Math.min(1,b.t/.9);
-    if(!b.done){v.light?.setPillar?.(G.x,y+.9,G.z,.25+.75*gather*gather,{height:1.6+1.2*gather,radius:.55+.35*gather,glow:1.1+gather*1.4,time:clock*1.6});
+    if(!b.done){v.light?.setPillar?.(G.x,y+.9,G.z,.25+.75*gather*gather,{height:1.6+1.2*gather,radius:.55+.35*gather,glow:1.05+gather*.5,time:clock*1.6,deep:true});
      if(b.t>=.9){b.done=v.broke=true;v.state='broken';show(v);b.flash();b.sound('break');}}
-    else{const k=Math.max(0,1-(b.t-.9)/2.6);v.light?.setPillar?.(G.x,y+.6,G.z,Math.max(.3,k),{height:3+3.4*k,radius:.7+1.5*k,glow:1.1+1.6*k,time:clock,seal:k>.15});if(k<=0)v.burst=null;}
-   }else if(v.state==='broken'){const beat=.5+.5*Math.sin(clock*1.3);v.light?.setPillar?.(G.x,y+1.0,G.z,.2+.1*beat,{height:1.9,radius:.5,glow:.75+.25*beat,time:clock*.6});}
+    else{const k=Math.max(0,1-(b.t-.9)/2.6);v.light?.setPillar?.(G.x,y+.6,G.z,Math.max(.3,k),{height:3.4+2.2*k,radius:.75+.85*k,glow:1+.65*k,time:clock,seal:k>.15,deep:true});if(k<=0)v.burst=null;}
+   }else if(v.state==='broken'){const beat=.5+.5*Math.sin(clock*1.3);v.light?.setPillar?.(G.x,y+1.0,G.z,.2+.1*beat,{height:1.9,radius:.5,glow:.75+.25*beat,time:clock*.6,deep:true});}
    else v.light?.setPillar?.(G.x,y,G.z,0);
   },
   inspect:()=>visit?{state:visit.state,loaded:Object.keys(visit.models),bursting:!!visit.burst}:null,

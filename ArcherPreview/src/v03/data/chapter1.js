@@ -167,7 +167,7 @@ export const DIALOGUES=Object.freeze({
  // The way home after the cave (0.4, user 2026-12-22: "리카가 마을로 돌아와서 마을 사람들과 해우하고, 편지쓰는 원화로 1장이 마무리"):
  // the village waits at its gate, then her father in his chair. The chief and Milona follow as before (M09).
  'home-again':[
-  {who:'제프리',text:'누나! 진짜 돌아왔다! 밤새 목책에서 숲만 보고 있었단 말이에요!'},
+  {who:'제프리',text:'누나! 진짜 돌아왔다! 땅이 울려서 마을에 먼저 알리러 왔어요. 밤새 숲만 보고 있었단 말이에요!'},
   {who:'약초사',text:'잠깐만요, 움직이지 마세요. 팔부터 볼게요. …깊지는 않네요. 정말 다행이에요.'},
   {who:'대장장이',text:'날이 다 나갔구나. …됐다. 검이야 다시 벼리면 된다. 사람이 왔으면 됐지.'},
   {who:'할머니',text:'아이고, 손이 이렇게 차서야. 국 데워 놨다. 어서 들어가자.'},
@@ -385,8 +385,8 @@ export const DIALOGUES=Object.freeze({
  ],
  'smith-forge-done':[
   {who:'대장장이',text:'손목이 아직 살아 있네. 어릴 적 버릇 그대로다.'},
-  {who:'대장장이',text:'요아힘 검을 마지막으로 벼린 게 그날 바로 전날이다. 날을 세워 달라더군. 어디에 쓸 거냐니까 그냥 쓸 데가 있다고만 했다.'},
-  {who:'나',text:'(바로 전날까지 무언가를 준비하고 있었다는 거네.)'},
+  {who:'대장장이',text:'요아힘 검을 마지막으로 벼린 게 그날 이틀 전이다. 날을 세워 달라더군. 어디에 쓸 거냐니까 그냥 쓸 데가 있다고만 했다.'},
+  {who:'나',text:'(그 무렵에도 무언가를 준비하고 있었다는 거네.)'},
  ],
  'chief-errand':[
   {who:'촌장',text:'…숲으로 간다지. 마을 일로 하나만 부탁하세. 숲 어귀에서 고블린 궁수들이 길 가는 사람을 노린다네.'},
@@ -538,7 +538,7 @@ export const DIALOGUES=Object.freeze({
  ],
  'elena-vivian':[
   {who:'비비앙',text:'그만. 여기서 부서지면 아무것도 못 해.'},
-  {who:'엘레나',text:'저 안쪽 방에… 요아힘도…… 함께……'},
+  {who:'엘레나',text:'그 사람도… 요아힘도…… 함께……'},
   {who:'비비앙',text:'그래. 혼자 두지 않을게.'},
  ],
  'elena-shroud':[

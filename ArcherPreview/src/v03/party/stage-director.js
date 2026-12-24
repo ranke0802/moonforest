@@ -42,7 +42,7 @@ html:is([data-v04-stage],[data-v03-talk]) #stream-loading{display:none!important
 html[data-v04-stage] .v04-chat{bottom:clamp(20px,calc(6vh / var(--v03-ui,1)),60px)}
 @media (prefers-reduced-motion:reduce){.v04-fade{transition:none}.v04-beat{animation:none}}
 `;
-const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist'});
+const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist',v:'vivian'});
 const lerp=(a,b,k)=>a+(b-a)*k;
 const RIDE_WAITS=125;
 const FADE_MS=280;
@@ -76,7 +76,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   let one=people.get(role);if(one)return one;
   const id=ROLE[role],body=party.body?.(id);
   if(ours(role)&&body?.ready){one={role,id,body,rig:rigOf(body),height:body.height};}
-  else if(role==='h'||role==='c'||role==='r'||role==='n'){const row=member(id);if(!row)return null;one={role,id,npc:row,height:row.visual.height??1.75};}
+  else if(role==='h'||role==='c'||role==='r'||role==='n'||role==='v'){const row=member(id);if(!row)return null;one={role,id,npc:row,height:row.visual.height??1.75};}
   else return null;
   Object.assign(one,{x:0,y:0,z:0,yaw:0,pose:null,look:null,leave:0,clip:null,head:new Vector3(),raise:0});
   people.set(role,one);return one;
@@ -107,6 +107,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   // The face (face-sheet.js FACES), kept until another is asked for or the set comes down.
   if(cue.face!==undefined)one.face=cue.face;
   if(cue.leave)one.leave=1;
+  if(cue.clip&&one.npc)one.npc.visual.gesture?.(cue.clip);
   if(one.npc)one.npc.visual.talk?.(true,()=>{const at=lookAt(one);return at?{x:at.x,y:at.y-1.5,z:at.z}:null;});
  }
  const far=new Vector3();

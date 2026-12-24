@@ -67,3 +67,7 @@ test('told in both chapters: she breaks it as she goes, and says what it was',()
  const book=elenaJournal('ko'),fall=book.DIALOGUES['c2-fall'];assert.ok(fall.some(line=>/억제기/.test(line.text)));assert.ok(book.DIALOGUES['c2-lab'].some(line=>/억제기/.test(line.text)));
  assert.equal(book.SUPPRESSOR.broken({finished:false,hasReached:()=>false}),false);assert.equal(book.SUPPRESSOR.hidden({finished:false,hasReached:id=>id==='E34'}),true);
 });
+// Seen in play 2026-12-24: it stood in the zone of the way out, and whoever went to the depths was in the forest.
+test('the broken stone where a run begins is clear of the way out of the cave, for its whole reach',()=>{
+ const {x,z}=SUPPRESSORS.small;assert.ok(Math.hypot(x+46,z-47)>3+3+.5,`${Math.hypot(x+46,z-47)}`);
+});

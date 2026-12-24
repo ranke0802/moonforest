@@ -419,7 +419,7 @@ const DEAD_TREE_PLACEMENTS = Object.freeze([
 // Slope-verified flat-edge bioluminescent mushroom clusters (strictly clear of cutscenes & walkways)
 const FUNGI_SPOTS = Object.freeze([
   // Moonlit turquoise clusters along entry, refuge & lake banks
-  [-46.0, 41.0, 1.85, false], [-35.0, 24.0, 1.75, false], [-24.0, 17.0, 2.05, false],
+  [-48.7, 38.2, 1.7, false], [-35.0, 24.0, 1.75, false], [-24.0, 17.0, 2.05, false],
   [-18.0, 19.0, 1.95, false], [-6.0, 22.0, 1.90, false], [4.0, 22.0, 1.85, false],
   [25.0, 19.0, 1.80, false], [36.0, 16.0, 1.85, false], [42.0, 5.0, 1.75, false],
   [-31.0, -1.0, 1.95, false], [-12.0, -14.0, 2.00, false], [5.0, -10.0, 1.95, false],

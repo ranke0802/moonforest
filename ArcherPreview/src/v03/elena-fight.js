@@ -267,6 +267,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   if(cut.aimed){cut.target.x=target.x;cut.target.y=target.y;cut.target.z=target.z;}
   cut.focus.x=target?.x??x;cut.focus.y=target?.y??y;cut.focus.z=target?.z??z;cut.focus.snap=false;cut.veilOn=false;cut.at.x=x;cut.at.y=y;cut.at.z=z;
   api.input?.setSuspended?.(true);frame().bars(true);
+  api.world?.authoredPlacements?.hideChests?.(true); // no treasure stands in the picture
   if(kind==='turn')frame().ending?.(t('opening.skip'),skipTurn);
   if(kind==='fall'){
    fall.revision++;fall.shot=null;
@@ -277,7 +278,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  // complete: the cut played to its end (a reset or a stop is not: nothing is counted then, Astra 0026).
  function end(complete=false){
   if(!cut.active)return;
-  const kind=cut.kind,risen=kind==='turn'&&complete&&cut.held?.phase===2;cut.active=false;cut.kind=null;release();
+  const kind=cut.kind,risen=kind==='turn'&&complete&&cut.held?.phase===2;cut.active=false;cut.kind=null;release();api.world?.authoredPlacements?.hideChests?.(false);
   if(kind==='fall'){
    fall.revision++;fall.shot=null;fall.talking=false;
    if(doc?.documentElement)delete doc.documentElement.dataset.elenaEnding;
