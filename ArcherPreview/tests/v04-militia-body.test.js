@@ -68,6 +68,8 @@ test('arms made and let go four times leave nothing behind; the weapon outlives 
   const start=count();let after=null;
   for(let round=0;round<4;round++){
    const arms=createArms({scene,wanted:['spear','chief-spear','fork'],load,prepare:false,heightAt:()=>1});assert.ok(await arms.ready);const spear=arms.get('spear');assert.equal(spear.where,'rack');assert.ok(spear.node.position.y>1&&spear.node.position.y<2);
+   // Whoever has it is put away under the ground for a told picture: it goes with him, and comes back with him (one of the rack stays).
+   const owner=new TransformNode('owner',scene);spear.put('back',{node:owner,turn:new Quaternion(),place:new Vector3(0,1.4,0),size:1},{cut:true});spear.gone();assert.equal(spear.node.isEnabled(false),true);owner.position.y=-60;spear.gone();assert.equal(spear.node.isEnabled(false),false);arms.get('fork').gone();assert.equal(arms.get('fork').node.isEnabled(false),true);owner.position.y=0;spear.gone();assert.equal(spear.node.isEnabled(false),true);owner.dispose();
    const hand=new TransformNode('hand',scene);hand.position.set(3,2,1);spear.put('hand',{node:hand,turn:new Quaternion(),place:new Vector3(0,.1,0),size:1});assert.ok(spear.moving);for(let i=0;i<20;i++)spear.step(.03);assert.ok(Vector3.Distance(spear.node.position,new Vector3(3,2.1,1))<1e-6);
    hand.dispose();spear.step(.1);assert.ok(!spear.node.isDisposed(),'not on the joints of a body');arms.store('spear',{cut:true});assert.equal(spear.where,'rack');arms.dispose();arms.dispose();after??=count();assert.deepEqual(count(),after,'round '+round);
   }

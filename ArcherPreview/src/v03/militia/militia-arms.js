@@ -103,6 +103,12 @@ export function createArms({scene,wanted=null,rack=RACK,bell=BELL,heightAt=()=>0
     left=Math.max(0,left-dt);const u=1-left/GLIDE,k=left>0?u*u*(3-2*u):1;node.scaling.copyFrom(toS);
     if(k>=1){node.position.copyFrom(toP);node.rotationQuaternion.copyFrom(toQ);}else{Vector3.LerpToRef(fromP,toP,k,node.position);node.position.y+=Math.sin(Math.PI*k)*.07;Quaternion.SlerpToRef(fromQ,toQ,k,node.rotationQuaternion);}
    },
+   // A told picture puts whoever stands about under the ground (stage-director.js): what he wears goes with him. Until 2026-12-24
+   // Jeffrey's sword stayed in the air behind Joachim's shoulder.
+   gone(){
+    if(disposed||!parent||parent.isDisposed?.()||where!=='back'&&where!=='hand')return;
+    parent.computeWorldMatrix(true);const under=parent.getAbsolutePosition().y<-30;if(under===node.isEnabled(false))node.setEnabled(!under);
+   },
    // Nobody has it and it has no place in the rack: out of sight.
    loose(){parent=seat=where=null;left=0;node.setEnabled(false);},
   };

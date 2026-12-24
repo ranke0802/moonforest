@@ -325,6 +325,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
    if(armsMap!==mapId)void self.prepare(mapId);
    if((dayAt-=dt)<=0){dayAt=.5;wounds.pass(api.world?.v03Remaster?.hour,days());admit();attend();}
    toll(dt);
+   if(arms?.weapons.size)for(const weapon of arms.weapons.values())weapon.gone?.();
    if(!arms?.weapons.size||!drill)return;
    const told=story.dialogueOpen||story.cutActive||story.sceneActive,name=raidOn();
    if(name&&!told){if(name!==key){if(call&&phase==='rest'&&calls[name]===call){phase='fight';}else end(false);if(!call)begin(name);else enlist();}else if((clock%1)<dt)enlist();}

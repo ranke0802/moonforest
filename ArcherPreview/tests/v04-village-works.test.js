@@ -150,7 +150,7 @@ test('shut behind the player with the camera still inside, the leaves are thinne
  const mesh=()=>({instancedBuffers:{treeCoverage:1},unfreezeWorldMatrix(){},computeWorldMatrix(){},freezeWorldMatrix(){}}),kids=[mesh(),mesh()],record=(id,kid)=>({placement:{id},meshes:[{}],root:{...mesh(),instancedBuffers:null,isDisposed:()=>false,rotation:{y:9},getDescendants:()=>[kid]}});
  const at={x:-.4,y:0,z:60.2},eye={x:-.4,y:7,z:51},world={mapId:'village',navigation:make(),villagePrepared:{records:[record('v04-gate-leaf-west',kids[0]),record('v04-gate-leaf-east',kids[1])]},camera:{globalPosition:eye,target:at}};
  let raid=null,told=false;const g=createVillageGate(world,{getPlayer:()=>({position:at}),battle:{encounters:[]},raid:()=>raid,told:()=>told}),share=()=>kids.map(kid=>+kid.instancedBuffers.treeCoverage.toFixed(2));
- for(let i=0;i<20;i++)g.update(.1);assert.deepEqual(share(),[1,1],'open: they stand along the passage');
+ for(let i=0;i<20;i++)g.update(.1);assert.ok(share().every(v=>v<.2),'open too, while the camera is still in the gateway');at.z=66;for(let i=0;i<10;i++)g.update(.1);assert.deepEqual(share(),[1,1],'open and behind him: doors');at.z=60.2;
  raid={running:true,left:3};for(let i=0;i<60;i++)g.update(.1);assert.equal(g.amount,0);assert.ok(share().every(v=>v<.2),String(share()));
  eye.z=70;for(let i=0;i<10;i++)g.update(.1);assert.deepEqual(share(),[1,1],'seen from outside they are doors');
  eye.z=51;for(let i=0;i<10;i++)g.update(.1);assert.ok(share()[0]<.2);told=true;g.update(.1);assert.deepEqual(share(),[1,1],'whole in a picture');g.dispose();

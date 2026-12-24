@@ -88,7 +88,7 @@ export function createVillageGate(world,{getPlayer,battle,raid=()=>null,sound=()
  // Shut behind her, with the camera still inside, the leaves were a black wall over the lower third of a fight (a phone, 2026-12-24).
  // They are thinned out like a tree in the way (tree-occlusion.js, whose boxes know them only as they stand open).
  function veil(dt,p){
-  const eye=world.camera?.globalPosition,inWay=!!p&&!!eye&&!told()&&shown<.8&&eye.z<GATE.z&&p.z>GATE.z&&p.z<GATE.z+14&&Math.abs(p.x-GATE.x)<12,to=inWay?GATE_VEIL:1;
+  const eye=world.camera?.globalPosition,inWay=!!p&&!!eye&&!told()&&eye.z<GATE.z&&p.z>GATE.z&&p.z<GATE.z+(shown<.8?14:8)&&Math.abs(p.x-GATE.x)<12,to=inWay?GATE_VEIL:1;
   if(thin===1&&to===1)return;thin=told()?1:to<thin?Math.max(to,thin-dt*4):Math.min(to,thin+dt*4);
   for(const {nodes} of leaves)for(const node of nodes)if(node.instancedBuffers&&'treeCoverage' in node.instancedBuffers)node.instancedBuffers.treeCoverage=thin;
  }

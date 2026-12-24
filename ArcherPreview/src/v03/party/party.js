@@ -386,6 +386,8 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
  // The one he looks at: a foe (his own target, else the nearest) or her; null: she is not here. Writes `sight`, the height of their eyes.
  function beholds(){
   const he=bodies.get('joachim'),she=bodies.get('elena');if(!he?.shown||!members.includes('joachim'))return null;const at=he.place;
+  // Beside them in a talk he has a part in (beside): between the two, where the lens is; turned to her he was seen half from the side.
+  if(stood&&allyId==='joachim'){sight.set(stood.x,at.y+1.52,stood.z);return 'talk';}
   let foe=allyId==='joachim'?ally?.target??null:null,near=SIGHT.foe;if(!foe?.active||!(foe.brain?.hp>0)){foe=null;for(const one of foesNow()??[]){if(!one?.active||one.storyHold||!(one.brain?.hp>0)||one.renderVisible===false)continue;const p=one.actor.position,d=Math.hypot(p.x-at.x,p.z-at.z);if(d<near){near=d;foe=one;}}}
   if(foe){const p=foe.actor.position;sight.set(p.x,p.y+SIGHT.foeUp*(foe.height??1.7),p.z);return 'foe';}
   const head=members.includes('elena')&&she?.shown?she.rig?.joint?.('Head')?.node??null:null;if(!head||Math.hypot(she.place.x-at.x,she.place.z-at.z)>SIGHT.near)return null;
