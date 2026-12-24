@@ -66,7 +66,7 @@ function createFoes(battle){
   fell(){let n=0;for(const row of made)if(!row.disposed&&row.encounter.brain.hp>0){row.encounter.brain.hp=0;row.encounter.active=false;report({id:row.id,kind:row.kind,position:row.encounter.actor.position});row.encounter.corpseGone=true;n++;}return n;}};
 }
 
-export function createChapter2({lang='ko',at=null,local=null,ownWagon=false,records=null,load,member=null,warn=false,touch=false,makeTurn=null,fencer=async()=>({pose(){},trail(){},cloth(){},dispose(){}})}={}){
+export function createChapter2({lang='ko',at=null,local=null,ownWagon=false,records=null,load,member=null,warn=false,touch=false,makeTurn=null,beasts=true,fencer=async()=>({pose(){},trail(){},cloth(){},dispose(){}})}={}){
  setTypewriterEnabled(false);
  const {document,window}=parseHTML('<html><body><main id="app"></main></body></html>'),root=document.getElementById('app'),engine=new NullEngine(),scene=new Scene(engine);
  window.matchMedia=query=>({matches:touch&&query.includes('coarse'),addEventListener(){},removeEventListener(){}});
@@ -79,7 +79,7 @@ export function createChapter2({lang='ko',at=null,local=null,ownWagon=false,reco
  // records: the wagons the map itself has placed (story.js hidePlacedWagon). ownWagon: the story's real one rolls (story.js carriage).
  const world={camera,scene,mapId:state.mapId,...records&&{authoredPlacements:{records}},cave:false,terrain:{heightAt:()=>0,place(){}},navigation:{obstacles:[],grids:new Map(),free:()=>true,findFree:p=>({x:p.x,z:p.z}),constrain(){},path:(from,to)=>[{x:to.x,z:to.z}]},v03Remaster:sky,chapterResidents:null};
  const foes=battle.foes=createFoes(battle);let raid=null,shell=null,director=null;const errors=[],sounds=[],marks=[];
- world.chapterResidents={raid:()=>raid??=createWaveRaid({world,battle,getPlayer:()=>hero,onDefeat:event=>story.defeat(event),loadEnemies:async()=>foes.module,loadBeasts:async()=>({createCorruptedBeastFactory:foes.module.createChapterEnemyFactory}),onError:(...a)=>errors.push(a)})};
+ world.chapterResidents={raid:()=>raid??=createWaveRaid({world,battle,getPlayer:()=>hero,onDefeat:event=>story.defeat(event),loadEnemies:async()=>foes.module,loadBeasts:async()=>beasts?{createCorruptedBeastFactory:foes.module.createChapterEnemyFactory}:null,onError:(...a)=>errors.push(a)})};
  // local: the browser's own storage, for what no record holds (scene-skip.js).
  const api={root,save:{journey,touch(){},...local&&{local,edition:'moonforest-0.4'}},world,battle,input:{suspended:false,setSuspended(on){this.suspended=on;}},actions:{},toast(){},setMapMarkers(rows){marks.splice(0,marks.length,...rows);},placeProps:async()=>true,getPlayer:()=>hero,getController:()=>controller,getState:()=>state,playerModel:()=>({}),forwardYaw:()=>0,attackPower:()=>10,playerRadius:()=>.35,
   playSound(name){sounds.push(name);},settleQuest:()=>true,hasSettledQuest:()=>false,creditGold:()=>0,setScore(){},setQuiet(){},holdCombatMusic(){},cancelAttack(){},showHealNumber(){},

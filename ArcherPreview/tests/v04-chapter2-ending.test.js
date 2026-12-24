@@ -50,3 +50,10 @@ test('the painted effects: every one the lines ask for is there, and one picture
  for(const [id,lines] of Object.entries(rows))for(const line of lines)if(line.crop)assert.ok(line.illustration,id+' looks closer at a picture');
  assert.equal(typeof createPaintedFx,'function');
 });
+test('the raid in the cave: beasts gone over to the dark come with the dead; where they cannot, one of the dead stands in',async t=>{
+ for(const offline of [false,true]){
+  quiet(t);const restore=useFrameClock(),g=createChapter2({at:'E32/dark',beasts:!offline});
+  try{assert.ok(await play(g));assert.notEqual(g.key(),'E32/dark');const kinds=g.foes.made.map(foe=>foe.kind);assert.equal(kinds.length,4);assert.equal(kinds.filter(kind=>kind==='corrupted-wolf').length,offline?0:2);assert.ok(!kinds.includes('ghoul-warrior'));}
+  finally{g.dispose();restore();}
+ }
+});

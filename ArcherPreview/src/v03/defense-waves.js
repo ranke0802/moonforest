@@ -124,6 +124,8 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,load
    })
    .catch(error=>{
     if(!valid()||error?.name==='AbortError')return;
+    // A beast that cannot come (its model, no safe ground): once more, then one of the dead comes in its place. The count is a quest's: nobody is missing.
+    if(isBeast(kind)){r.queue.unshift((r.beastless=(r.beastless??0)+1)<2?kind:'zombie');r.spawned--;r.retryAt=clock+1;onError('[MoonForest] wave beast '+kind,error);return;}
     // Try that foe again a little later; after three failures the stage goes on without it.
     if(++r.failures<3){r.queue.unshift(kind);r.spawned--;r.retryAt=clock+2;}else r.total--;
     onError('[MoonForest] wave foe '+kind,error);
