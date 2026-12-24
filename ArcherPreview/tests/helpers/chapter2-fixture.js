@@ -98,7 +98,7 @@ export function createChapter2({lang='ko',at=null,local=null,ownWagon=false,reco
   begin(from){this.on=true;this.rides++;this.roll(from,0,0);return true;},roll(along){const at=this.at;at.along=along;at.x=wagon.x-Math.sin(wagon.yaw)*along;at.z=wagon.z-Math.cos(wagon.yaw)*along;return at;},end(){this.on=false;}};
  director=createStageDirector({doc:document,api,party,carriage:()=>ownWagon?story.carriage:carriage,member:id=>id==='rika'?stage?.rival?.member??null:story.member(id),rehome:one=>story.rehome(one),others:()=>story.people,sound:name=>sounds.push('stage:'+name),sky:cue=>stage?.cueSky(cue)});
  stage=createChapterStage({api,story,party,director,chat,content,sound:name=>sounds.push(name),makeRival:()=>createPartyRival({api,doc:document,host:root,makeFencer:fencer,random:()=>.5})});
- story.attach({stage:director,party,use:npc=>stage.use(npc),part:event=>stage.part(event),rested:()=>stage.rested(),get busy(){return stage.busy;}});
+ story.attach({stage:director,party,use:npc=>stage.use(npc),part:event=>stage.part(event),rested:()=>stage.rested(),gone:npc=>stage.gone(npc),get leading(){return stage.leading;},get toward(){return stage.toward;},catchDeath:()=>stage.catchDeath(),get busy(){return stage.busy;}});
  function go(map){state.mapId=world.mapId=map;state.character=CHARACTER[map];world.cave=map==='witch-cave';if(raid){raid.dispose();raid=null;}battle.encounters.length=0;}
  const quests=content.QUESTS;
  shell={document,window,scene,engine,content,story,party,director,stage,chat,battle,controller,hero,state,world,api,foes,bodies,sky,sounds,errors,marks,go,quests,

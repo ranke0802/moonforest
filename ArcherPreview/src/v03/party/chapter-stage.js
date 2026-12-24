@@ -198,6 +198,12 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  return {
   heard,cueSky,part,
   // Somebody goes before them on this step (party-guide.js); gone: whether he has left for home.
+  // One great blow took all he had left at once, over the floor stepNumb holds, and YOU DIED stood over his last fight (seen 2026-12-24):
+  // he falls as the story has it. main.js asks before it shows that screen.
+  catchDeath(){
+   const s=story.log?.step?.(),b=api.battle,combat=b?.combat;if(disposed||s?.type!=='numb'||!raid&&!numb||!combat)return false;
+   combat.hp=Math.max(1,Math.round((b.playerMaxHp??combat.maxHp??100)*.14));combat.invulnerable=Math.max(combat.invulnerable??0,6);void callOver(s);return true;
+  },
   get leading(){return guide.leading;},get toward(){return guide.toward;},gone:npc=>guide.gone(npc),guide,
   get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady||lingers();},get rival(){return rival;},
   // A herb out of the ground, in play.

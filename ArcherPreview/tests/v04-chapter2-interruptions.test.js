@@ -201,3 +201,13 @@ test('Vivian goes before her to the cave: the view comes round to her way once, 
  const wild={active:true,brain:{hp:50},actor:{position:{x:-14,y:0,z:-33},setEnabled(){}}};g.battle.encounters.push(wild);await g.frames(3);assert.equal(typeof wild.storyHold,'function');
  const step=g.step;assert.equal(step.lead.id,'vivian');assert.equal(g.content.ON_FOOT.includes(g.key()),true);assert.ok(await play(g));assert.equal(g.key(),'E32/lab');
 });
+test('his last fight: a blow that takes everything at once ends it as the story has it, never on the death screen; elsewhere he dies as ever',async t=>{
+ const g=begin(t,{at:'E30/numb'}),combat=g.battle.combat;stand(g,0,57);await g.until(()=>g.stage.inspect().numb?.t>2,4500);assert.ok(g.stage.inspect().numb);
+ combat.hp=0;assert.equal(g.story.interceptDeath(),true);assert.ok(combat.hp>0&&combat.invulnerable>3);combat.hp=0;assert.equal(g.story.interceptDeath(),true,'and again while he falls');
+ assert.ok(await g.until(()=>g.key()==='E30/run',600));assert.equal(combat.hp,combat.maxHp);
+ const h=begin(t,{at:'E30/stand'});stand(h,0,57);await h.until(()=>h.stage.raiding,4500);h.battle.combat.hp=0;assert.equal(h.story.interceptDeath(),false);
+});
+test('what the story asks the stage for is handed over in the game as it is here (boot.js attach)',()=>{
+ const names=text=>new Set([...text.matchAll(/(?:get )?([a-zA-Z]+)(?:\(\)\{|:)/g)].map(m=>m[1])),line=(file,own)=>{const text=readFileSync(new URL(file,import.meta.url),'utf8').split('\n').find(row=>row.includes('story.attach({'));assert.ok(text,file);return names(text.slice(text.indexOf('story.attach({')));};
+ const game=line('../src/v03/boot.js'),here=line('./helpers/chapter2-fixture.js');for(const name of ['leading','toward','catchDeath','gone','busy'])assert.ok(game.has(name)&&here.has(name),name);
+});

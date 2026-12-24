@@ -280,8 +280,8 @@ export function elenaJournal(lang){
   ],
   // She comes on a hired wagon and has no horse; Joachim borrows one for the two of them ("말이 한 필 있습니다", c2-fever).
   HORSE:'E25/ride',
-  // And that night she walks: the horse does not come at her whistle.
-  ON_FOOT:Object.freeze(['E31/cave']),
+  // And that night she goes on foot: the horse does not come at her whistle.
+  ON_FOOT:Object.freeze(['E30/run','E31/cave']),
   PARTY:[
    {at:'E21/wagon',members:['elena'],hour:9.5,from:{x:-87.2,z:-32.7,yaw:1.35}},
    // She is where the story is: set down before the gate, at the gate when the goblins come, at the clinic that night. Five times

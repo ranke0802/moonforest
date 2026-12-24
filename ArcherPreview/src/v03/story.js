@@ -2355,7 +2355,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    return true;
   },
   // Jeffrey's defense errand: marks wave down while letting YOU DIED show, then restores on Restart (2026-12-04).
-  interceptDeath:()=>started&&waves.playerDown(),
+  // told: the fight he is meant to lose ends in the story's own way (chapter 2, E30), not on the death screen.
+  interceptDeath:()=>started&&(told?.catchDeath?.()===true||waves.playerDown()),
   restartAfterDeath:()=>{lookOn.key=null; /* and sees again where they come from */return started&&waves.onDeathRestart();},
   get waves(){return waves;},
   questDrops,
