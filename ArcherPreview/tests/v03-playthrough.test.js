@@ -488,6 +488,8 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
   }else if(step.type==='reach'){
    if(h.state.mapId===step.map){const out=mapPath(step.map,'great-plains')?.[0]??'village';await p.goTo(out);}
    if(p.log().step()===step)await p.goTo(step.map);
+   // A spot on the map is walked to once the step has set them down where it begins (E30, the run).
+   if(step.at&&p.log().step()===step){p.frames(4);await settle(2);Object.assign(h.player.position,{x:step.at.x,z:step.at.z});p.frames(3);}
   }
   // The picture may go dark before the story steps on (party/chapter-stage.js part), in real time.
   for(let i=0;chapter===2&&i<120&&p.log().step()===step&&JSON.stringify(p.log().snapshot())===before;i++){await new Promise(resolve=>setTimeout(resolve,25));p.frames(2);await settle(2);}
