@@ -3,8 +3,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {existsSync,readFileSync,statSync} from 'node:fs';
 import {mapNavigation} from '../src/world.js';import {villagePlacements} from '../src/fixed-layouts.js';import {setWorldCharacter} from '../src/world-limits.js';
 import {settlementPlacements} from '../src/v03/settlement-scenery.js';import {villageHeight} from '../src/village-terrain.js';import {villageRoadDistance} from '../src/village-layout-base.js';
-import {BELL_TOWER,GATE_DOOR_ID,PALISADE_RING,TRAINING,VILLAGE_GATE,VILLAGE_WORKS,bellPlace,gateDoorObstacles,insidePalisade,keepsPlace,musterPlaces,palisadeDistance,restPlaces,traineePlaces} from '../src/v03/village-works.js';
-import {GATE_OPEN,GATE_TIMES,createGateWatch,createVillageGate} from '../src/v03/village-gate.js';import {createChapterResidentVisits} from '../src/v03/chapter-resident-visits.js';
+import {BELL_TOWER,GATE_DOOR_ID,GATE_HOUSE_ID,PALISADE_RING,TRAINING,VILLAGE_GATE,VILLAGE_WORKS,bellPlace,gateDoorObstacles,insidePalisade,keepsPlace,musterPlaces,palisadeDistance,restPlaces,traineePlaces} from '../src/v03/village-works.js';
+import {GATE_OPEN,GATE_TIMES,HOUSE_VEIL,createGateWatch,createVillageGate} from '../src/v03/village-gate.js';import {createChapterResidentVisits} from '../src/v03/chapter-resident-visits.js';
 import {ringBeside} from '../src/v03/sparring-ring.js';import {NPCS} from '../src/v03/data/chapter1.js';import {PLACES,elenaJournal} from '../src/v03/data/chapter2.js';import {STAGE_SETS} from '../src/v03/data/chapter2/stage.js';
 import {SCENERY_ITEMS} from '../src/v03/scenery-items.js';import {obstacleClearance,sweepObstacle} from '../src/village-collision.js';
 const works=JSON.parse(readFileSync(new URL('../public/assets/village-works.json',import.meta.url),'utf8')),old=JSON.parse(readFileSync(new URL('../public/assets/village.json',import.meta.url),'utf8'));
@@ -154,4 +154,14 @@ test('shut behind the player with the camera still inside, the leaves are thinne
  raid={running:true,left:3};for(let i=0;i<60;i++)g.update(.1);assert.equal(g.amount,0);assert.ok(share().every(v=>v<.2),String(share()));
  eye.z=70;for(let i=0;i<10;i++)g.update(.1);assert.deepEqual(share(),[1,1],'seen from outside they are doors');
  eye.z=51;for(let i=0;i<10;i++)g.update(.1);assert.ok(share()[0]<.2);told=true;g.update(.1);assert.deepEqual(share(),[1,1],'whole in a picture');g.dispose();
+});
+test('in a fight the gatehouse between the camera and her is thinned out; in peace, in a picture and from afar it stands whole',()=>{
+ const mesh=()=>({instancedBuffers:{treeCoverage:1},unfreezeWorldMatrix(){},computeWorldMatrix(){},freezeWorldMatrix(){}}),house=mesh(),record=(id,kid)=>({placement:{id},meshes:[{}],root:{...mesh(),instancedBuffers:null,isDisposed:()=>false,rotation:{y:9},getDescendants:()=>[kid]}});
+ assert.ok(VILLAGE_WORKS.some?.(p=>p.id===GATE_HOUSE_ID)??JSON.stringify(VILLAGE_WORKS).includes(GATE_HOUSE_ID));
+ const at={x:.6,y:0,z:56.4},eye={x:.6,y:10,z:46.8},world={mapId:'village',navigation:make(),villagePrepared:{records:[record('v04-gate-leaf-west',mesh()),record('v04-gate-leaf-east',mesh()),record(GATE_HOUSE_ID,house)]},camera:{globalPosition:eye,target:at},v03:{story:{log:{quest:()=>({id:'E22'})}}}};
+ let raid=null,told=false;const g=createVillageGate(world,{getPlayer:()=>({position:at}),battle:{encounters:[]},raid:()=>raid,told:()=>told}),share=()=>house.instancedBuffers.treeCoverage,run=n=>{for(let i=0;i<n;i++)g.update(.1);};
+ run(20);assert.equal(share(),1,'nobody attacks');raid={running:true,left:3};run(10);assert.equal(share(),HOUSE_VEIL);
+ at.z=52;run(5);assert.equal(share(),HOUSE_VEIL,'just inside: they come through it');at.z=30;eye.z=20;run(10);assert.equal(share(),1);
+ at.z=60;eye.z=70;run(10);assert.equal(share(),1,'behind her as the camera sees it');at.z=56.4;eye.z=46.8;run(10);assert.equal(share(),HOUSE_VEIL);
+ told=true;run(1);assert.equal(share(),1);told=false;run(10);assert.equal(share(),HOUSE_VEIL);raid=null;run(10);assert.equal(share(),1);g.dispose();
 });

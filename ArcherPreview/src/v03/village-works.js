@@ -75,7 +75,7 @@ const leaf=(id,gate,sign,yaw)=>Object.freeze({id:'v04-'+id,asset:'gate-leaf',x:g
 // The leaf's own +x runs from its hinge to its free edge: the west one is laid along +x, the east one turned about. They stand open
 // (village-gate.js GATE_OPEN), turned inwards.
 export const GATE_LEAVES=Object.freeze([leaf('gate-leaf-west',GATE,-1,1.4),leaf('gate-leaf-east',GATE,1,Math.PI-1.4)]);
-export const GATE_DOOR_ID='v04-gate-door';
+export const GATE_DOOR_ID='v04-gate-door',GATE_HOUSE_ID='v04-gatehouse-north';
 // The closed doors as a body (village-gate.js sets passable; the route grids are built with the gate open, so nobody plans round it).
 export const gateDoorObstacles=()=>[{id:GATE_DOOR_ID,x:GATE.x,z:GATE.z,shape:'box',halfWidth:2.35,halfDepth:.3,yaw:0,radius:2.4,height:4,passable:true},
  {id:'v04-south-gate-door',x:SOUTH.x,z:SOUTH.z,shape:'box',halfWidth:2.35,halfDepth:.3,yaw:0,radius:2.4,height:4}];

@@ -538,6 +538,8 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
 /* ----- While a conversation is open the play HUD steps back: only the
    speaker, the line and the top-right menu remain. ----- */
 html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app .keyboard-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud,html[data-v03-talk] #app #frame-diagnostics{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
+/* A plain talk is shot like a told picture since 0.4: the four marks of the top bar stood over it alone (2026-12-24). */
+html[data-edition="moonforest-0.4"][data-v03-talk] #app .top-actions{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
 /* A told picture goes up behind a short dark: the play's signs and buttons are gone with it, not faded out over the first words
    (seen on a phone, 2026-12-24: the attack button lay over the two of them for half a second). */
 html[data-edition="moonforest-0.4"][data-v04-stage] #app :is(.action-controls,#joystick-hint,.keyboard-hint,#joystick,#dot-minimap,#live-fps,#gold-balance,#player-hud,#frame-diagnostics),html[data-v04-stage] :is(.v03-quest,.v03-tip,.v03-hint,.v03-prompt,.v03-place,.v03-party,.v03-party-heal,.mf-pickup-notice){opacity:0!important;pointer-events:none!important;transition:none!important}
