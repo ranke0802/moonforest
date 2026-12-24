@@ -204,7 +204,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
  const cameraYaw=()=>{const a=world()?.camera?.alpha;return Number.isFinite(a)?Math.atan2(-Math.cos(a),-Math.sin(a)):heading();};
  // As the witch (veiled) she is a head and a half above her own height: the light leaves her hands there.
- function handOf(body,yaw,forward=.55,up=1.2){if(veiled&&body===bodies.get(active)){forward+=.9;up*=1.9;}hand.x=body.place.x+Math.sin(yaw)*forward;hand.y=body.place.y+up;hand.z=body.place.z+Math.cos(yaw)*forward;return hand;}
+ function handOf(body,yaw,forward=.55,up=1.2){if(veiled&&body===bodies.get(active)){forward+=.4;up*=1.8;}hand.x=body.place.x+Math.sin(yaw)*forward;hand.y=body.place.y+up;hand.z=body.place.z+Math.cos(yaw)*forward;return hand;}
 
  // ---- Elena played: light instead of the blade ----
  const canAct=()=>{const c=controller(),b=battle();return playing&&!mount.on&&ready()&&!!c&&!c.dead&&!c.captured&&!c.groggy&&!(c.staggerRemaining>0)&&!c.airborne&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive);};

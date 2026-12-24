@@ -236,7 +236,7 @@ export function elenaJournal(lang){
    ['fear',scene('witch-cave','c2-fear',{wait:.2})],
    // The turn of chapter 1, seen from inside it (party/elena-turn-play.js).
    ['turn',{type:'turn',map:'witch-cave',stand:{x:29,z:-27.4}}],
-   ['witch',{type:'duel',map:'witch-cave',at:near(PLACES.rival,20),chat:'c2-witch',form:'witch',stand:{x:29,z:-27.4},bout:{hp:260,lances:2.4,rises:4,toll:.1,drain:.003,blow:.45,least:36,whole:true,ends:.2,longest:110,reach:1.15},says:['c2-witch-1','c2-rise-4','c2-witch-2','c2-rise-5','c2-witch-3']}],
+   ['witch',{type:'duel',map:'witch-cave',at:near(PLACES.rival,20),chat:'c2-witch',form:'witch',stand:{x:29,z:-27.4},bout:{hp:260,lances:3,might:2.4,parry:.12,steady:true,rises:4,toll:.1,drain:.003,blow:.32,least:36,whole:true,ends:.2,longest:110,reach:1.15},says:['c2-witch-1','c2-rise-4','c2-witch-2','c2-rise-5','c2-witch-3']}],
    ['fall',scene('witch-cave','c2-fall',{wait:.2})],
   ]),
   quest('E34',0,[
