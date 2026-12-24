@@ -123,7 +123,7 @@ export const ACT3=Object.freeze({
  ],
  'c2-alarm-last':[
   {sound:"alarm",e:{face:"surprised"}},
-  ["제프리",0,"종이 안 멈춰요! 형, 끝이 안 보여요!","The bell won’t stop! Joachim, there’s no end to them!","鐘が鳴りやみません！兄さん、終わりが見えないんです！","钟停不下来！哥，多得看不到头！","Chuông không ngừng! Anh ơi, đông không thấy điểm cuối!"],
+  ["제프리",0,"종이 안 멈춰요! 형, 끝이 안 보여요! 다쳐도 물러서질 않아요!","The bell won’t stop! Joachim, there’s no end to them! Even hurt, they won’t fall back!","鐘が鳴りやみません！兄さん、終わりが見えないんです！怪我しても、引かないんです！","钟停不下来！哥，多得看不到头！受了伤也不退！","Chuông không ngừng! Anh ơi, đông không thấy điểm cuối! Bị thương mà chúng cũng không lùi!"],
   {e:{face:"worried"},j:{face:"neutral"}},
   ["요아힘",0,"엘레나는 다친 사람들을 치료소로 모아 줘요. 목책은 제가 봅니다.","Elena, get the wounded to the sickroom. I’ll take the palisade.","エレナは怪我人を治療所に集めてください。柵は俺が見ます。","艾莲娜，把伤员集中到治疗所去。木栅我来守。","Elena đưa người bị thương về phòng chữa bệnh đi. Hàng rào để tôi lo."],
   ["엘레나",1,"교대할 사람이 있어야죠.","You need someone to relieve you.","交代する人がいないと。","总得有人跟你换岗。","Phải có người đổi ca chứ."],

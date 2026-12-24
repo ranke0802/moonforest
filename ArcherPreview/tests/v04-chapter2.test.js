@@ -158,3 +158,10 @@ test('no grizzly is on the plains in chapter 2: every den of one stays empty (us
  assert.ok(bears.length>=2);assert.deepEqual([...elenaJournal('ko').PEACE.dens].sort(),bears.sort());
  const one=await import('../src/v03/data/chapter1.js');assert.equal(one.PEACE,undefined,'chapter 1 keeps its bear');
 });
+// User 2026-12-25: nobody knows the goddess's true name, neither Elena nor any believer, until Drakari says it.
+test('the true name of the goddess is first heard in the throne room',()=>{
+ for(const [lang,name] of [['ko','마하칼리'],['en','Mahakali'],['ja','マハーカーリー'],['zh','摩诃迦梨'],['vi','Mahakali']]){
+  const {DIALOGUES}=elenaJournal(lang),told=Object.entries(DIALOGUES).filter(([,lines])=>lines.some(line=>line.text?.includes(name))).map(([id])=>id);
+  assert.deepEqual(told,['c2-table'],lang);assert.ok(DIALOGUES['c2-table'].find(line=>line.text.includes(name)).who,'said by somebody, not told');
+ }
+});
