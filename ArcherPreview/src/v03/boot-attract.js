@@ -4,7 +4,7 @@ import {crownBoxes, clearView} from './title-camera.js';
 
 // turn: radians the eye stands off the line hero → beast; sway, pace: it is never quite still; rate, most: how it goes there. left,
 // right: where the first and the last of them stand in the picture (-1..1). body, beast: half widths, metres. near, back: the arm. up: looked at.
-const VIEW = Object.freeze({turn: 1.02, sway: .16, pace: .22, rate: .7, most: .5, left: -.30, right: .95, body: .55, beast: 2.7, near: 6.5, back: 13, up: 1.05});
+const VIEW = Object.freeze({turn: 1.02, sway: .16, pace: .22, rate: .7, most: .5, left: -.30, right: .95, body: .55, beast: 3.9, near: 6.5, back: 13, up: 1.05});
 
 export function createTitleAttractController({
  api, battle, input, actions, pilot, pilotInput, state,
