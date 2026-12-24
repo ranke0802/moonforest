@@ -241,6 +241,8 @@ export function elenaJournal(lang){
   WORDS:Object.fromEntries(Object.keys(WORDS).map(key=>[key,word(key)])),
   // Idle talk changes once the summer has been spent together (user 2026-12-22: careful at first).
   // The blossom road of the plains: in flower when she comes and once all is told, green through the summer between.
+  // The other trees (season-tint.js): autumn from the smoke in the woods to that night.
+  leaves:log=>log&&!log.finished&&log.hasReached('E28')&&!log.hasReached('E32')?'autumn':null,
   season:log=>!log||log.finished||!log.hasReached('E23')||log.hasReached('E32')?'bloom':'green',
   // The hill of the old oak: the bear of chapter 1 has not come to it yet, nor the one by the river at the forest's road
   // (user 2026-12-23: "그리즐리 베어 뜨네"). dens: groups of plains-monster-spawns.js that stay empty; the circle: no beast stands in it.
