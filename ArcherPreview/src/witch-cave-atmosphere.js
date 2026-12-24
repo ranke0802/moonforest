@@ -133,7 +133,8 @@ ${CAVE_PAINT_LIGHT_GLSL}
 void main(){
  float ribbon=sin(p.x*9.+p.z*6.+sin(p.y*1.4-time*2.1))*.5+.5;
  float foam=pow(max(0.,sin(p.y*8.+time*4.5)),6.);
- vec3 color=mix(vec3(.22,.52,.64),vec3(.68,.92,1.0),ribbon*.5+foam*.38);
+ // Unlit: as bright as the rock and the pools about it, not a pale blue sheet in the dark (seen in play 2026-12-24).
+ vec3 color=mix(vec3(.055,.155,.235),vec3(.27,.47,.60),ribbon*.5+foam*.38);
  float haze=smoothstep(34.,126.,length(p-eye));
  gl_FragColor=vec4(mix(color,vec3(.032,.056,.145),haze),1.);
 }`;

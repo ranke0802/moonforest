@@ -1248,7 +1248,7 @@ body:has(.v03-preview-bar) .v03-dungeon-hud{top:max(48px,calc(env(safe-area-inse
 @keyframes v03-chapter-end{from{opacity:0;transform:translateY(10px)}}
 .v03-chapter-end-box{width:min(520px,calc(100vw - 32px));text-align:center}
 .v03-chapter-end-kicker{display:block;font-size:14px;letter-spacing:.3em;color:var(--v03-gold,#cfb77b)}
-.v03-chapter-end-title{margin:8px 0 0;font-size:clamp(20px,3.4vmin,28px);font-weight:700;color:#f4ead0}
+.v03-chapter-end-title{margin:8px 0 0;font-size:clamp(20px,3.4vmin,28px);font-weight:700;color:#f4ead0;word-break:keep-all;text-wrap:balance}
 .v03-chapter-end-text{margin:14px auto 0;max-width:30em;font-size:clamp(14px,2.1vmin,17px);line-height:1.7;word-break:keep-all}
 .v03-chapter-end-note{margin:10px 0 0;font-size:13px;color:#b9b299}
 .v03-chapter-end-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}

@@ -73,3 +73,10 @@ test('told in both chapters: she breaks it as she goes, and says what it was',()
 test('the broken stone where a run begins is clear of the way out of the cave, for its whole reach',()=>{
  const {x,z}=SUPPRESSORS.small;assert.ok(Math.hypot(x+46,z-47)>3+3+.5,`${Math.hypot(x+46,z-47)}`);
 });
+test('from the great stone by the altar one is back at the mouth, and only between two levels',async t=>{
+ const g=world(t);g.errands.accept('W02');let put=null;g.api.resetStage=at=>{put=at;g.at(at);};
+ g.at({x:SUPPRESSORS.great.x-1.7,z:SUPPRESSORS.great.z+1.6});await g.tick(2);assert.equal(g.depths.near,true);assert.ok(Math.hypot(g.depths.guide().x-SUPPRESSORS.great.x,g.depths.guide().z-SUPPRESSORS.great.z)<3);
+ assert.equal(g.depths.begin(),true);assert.equal(g.depths.running,false,'no level begins there');assert.ok(Math.hypot(put.x-SUPPRESSORS.small.x,put.z-SUPPRESSORS.small.z)<3);
+ g.at(SUPPRESSORS.small);await g.tick(2);assert.equal(g.depths.begin(),true);assert.equal(g.depths.running,true);g.at({x:SUPPRESSORS.great.x-1.7,z:SUPPRESSORS.great.z+1.6});g.depths.update(1/60,{mapId:'witch-cave',player:g.hero.position});assert.equal(g.depths.near,false);
+ assert.ok(depthPlan(1).lord<depthPlan(3).lord&&depthPlan(4).lord===1);
+});

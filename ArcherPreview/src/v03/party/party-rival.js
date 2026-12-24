@@ -29,7 +29,7 @@ export const RIVAL=Object.freeze({playerEnds:.24,longest:95,reach:22,radius:.36,
 // least: seconds before which the bout cannot be over: until then Elena is not brought down to `ends`, whoever plays her. whole: she begins it unhurt.
 const BOUT=Object.freeze({rises:3,skill:Object.freeze([0,1]),might:1,blow:1,steady:false,least:0,whole:false,final:false,ends:RIVAL.playerEnds,longest:RIVAL.longest});
 const STYLE='v04-rival-style',CSS=`
-.v04-rival{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:26;width:min(460px,calc(52vw / var(--v03-ui,1)));text-align:center;color:#f7e8c9;pointer-events:none;opacity:0;transition:opacity .5s ease}
+.v04-rival{position:fixed;left:50%;top:calc(max(16px,env(safe-area-inset-top)) + 56px);transform:translateX(-50%);z-index:26;width:min(460px,calc(52vw / var(--v03-ui,1)));text-align:center;color:#f7e8c9;pointer-events:none;opacity:0;transition:opacity .5s ease}
 .v04-rival.is-in{opacity:1}
 .v04-rival b{display:block;font:600 16px/1.3 var(--v03-font,inherit);letter-spacing:.18em;margin-bottom:5px;text-shadow:0 2px 6px #000}
 .v04-rival i{display:block;height:9px;border:1px solid #dfb48199;border-radius:5px;background:#17110cd0;overflow:hidden}
