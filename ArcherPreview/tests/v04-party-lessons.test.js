@@ -18,7 +18,9 @@ const row=(g,id)=>g.content.LESSONS.find(one=>one.id===id);
 test('at the horse: the light is taught where the horse lies, and not again',async t=>{
  const g=start(t,{at:'E21/horse',touch:true}),at=g.step.at;g.hero.position.x=at.x+30;g.hero.position.z=at.z;await g.frames(20);
  assert.equal(g.lesson().now,'walk','from far off: how to get there');assert.equal(g.shows(),'말에게 다가가기');assert.equal(g.how(),'왼쪽 스틱');
+ await g.frames(60*30);assert.equal(g.shows(),'말에게 다가가기','a minute of looking about: still said');
  g.hero.position.x=at.x;await g.frames(40);assert.equal(g.shows(),'말의 상처 치유하기');assert.equal(g.how(),'치유 버튼 짧게');
+ g.hero.position.x=at.x+30;await g.frames(40);assert.equal(g.shows(),'말에게 다가가기','gone off again: the way back');g.hero.position.x=at.x;await g.frames(40);
  // It does not go away by itself: the step needs it.
  await g.frames(30*60);assert.equal(g.shows(),'말의 상처 치유하기');
  g.party.skillHeld(true);await g.frames(3);g.party.skillHeld(false);await g.frames(40);assert.equal(g.shows(),null);assert.deepEqual(g.lesson().known,['walk','heal']);

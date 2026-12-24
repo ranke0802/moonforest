@@ -257,7 +257,7 @@ export function elenaJournal(lang){
   SILENCE:'c2-no-answer',
   TIPS:[tip('c2-relief','step:E26/plan')],
   LESSONS:[
-   lesson('walk',['E21/horse'],{until:'near'}),
+   lesson('walk',['E21/horse'],{until:'near',needs:true}),
    lesson('heal',['E21/horse'],{until:'heal',near:true,needs:true,target:LIGHT}),
    lesson('relief',['E24/swap'],{until:'swap',needs:true,target:'.v03-party button:not(.is-active)'}),
    lesson('back',LATER,{until:'who:elena',holds:true,target:'.v03-party button[data-member=elena]'}),
@@ -274,7 +274,7 @@ export function elenaJournal(lang){
    {at:'E21/wagon',members:['elena'],hour:9.5,from:{x:-87.2,z:-32.7,yaw:1.35}},
    // She is where the story is: set down before the gate, at the gate when the goblins come, at the clinic that night. Five times
    // fifty-five metres to and fro across the village with nothing on the way were most of this act (red team 2026-12-24).
-   {at:'E22/arrive',members:['elena'],hour:11,from:{x:.2,z:65,yaw:Math.PI}},
+   {at:'E22/arrive',members:['elena'],hour:11,from:{x:.2,z:62.2,yaw:Math.PI}},
    {at:'E22/alarm',members:['elena'],hour:16.4},
    {at:'E22/gate',members:both,swap:false,hour:17.2,place:{map:'village',x:.6,z:58.5},from:{x:.35,z:42.5,yaw:0}},
    {at:'E22/meet',members:both,swap:false,hour:18.2},

@@ -10,7 +10,8 @@
 //   until: a deed of party.js (deeds), 'dodge', 'near' (at the step's place), 'ride' (on the horse), or 'who:<id>' (that one is played now). times: how often it has to be done.
 //   close: not before a foe is that near (metres); once shown it stays.
 //   who: only while this one is played. fight: only while a fight is on. near: only where the step wants them. after: not before that
-//   lesson is known. needs: the step waits for it itself, so it is shown there whatever is known, for as long as it takes.
+//   lesson is known. needs: the step waits for it itself, so it is shown there whatever is known, for as long as it takes
+//   (the way to the horse as well: who looked about for half a minute, or healed too far off, was told nothing more, 2026-12-24).
 //   holds: the step's raid waits for it (chapter-stage.js), HOLD seconds at most.
 // Known lessons stand beside the chapter's own cursor (`<key>:lessons`), so they go with it: a chapter begun anew teaches anew.
 // Nothing here can stop the game: a lesson not done goes away by itself, comes back once in a later fight, and that was it.
@@ -34,7 +35,7 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
  }
  function fits(row,engaged){
   if(row.who&&party()?.active!==row.who||row.fight&&!engaged||row.after&&!learnt(row.after))return false;
-  if(row.near&&!there())return false;
+  if(row.near&&!there()||row.until==='near'&&row!==now&&there())return false;
   if(row.close&&row!==now&&!foeWithin(row.close))return false;
   return true;
  }
@@ -42,7 +43,7 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
  function finish(row,done){
   if(done)known.add(row.id);else tries[row.id]=(tries[row.id]??0)+1;keep();
   // The step still wants it (done too far off): it is said again.
-  if(row.needs&&done)pause=LESSON.again;else{due.splice(due.indexOf(row),1);pause=LESSON.breath;}
+  if(row.needs&&done)pause=row.until==='near'?LESSON.breath:LESSON.again;else{due.splice(due.indexOf(row),1);pause=LESSON.breath;}
   drop();
  }
  // The first fight is short and Joachim is quick: its last foe stands, and she is not cut down, while she is being shown how.
