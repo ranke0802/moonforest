@@ -260,9 +260,11 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(!story.started||!content.PARTY){if(row)api.world?.v03Remaster?.holdHour?.(false);guide.reset();if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
    if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
-   if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;party.tie?.(tied(log));endChat(s);needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;taught=0;
+   if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;party.tie?.(tied(log));endChat(s);needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}rest=s?.raid?.after??1.2;taught=0;
     // A fight or a key of the player's led here: the hour turns behind the fade the next scene opens with. A map trip has hidden it already.
     if(led==='defeat'||led==='tend')turnRow(s);else syncRow();
+    // The light comes back in the hour of the new step, not in that of the old one.
+    if(director?.night&&s?.type!=='scene')director.day();
     if(s?.type==='tend'||s?.beat)party.freshen?.();}
    if(state.mapId!==mapId){mapId=state.mapId;dropTurn();if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;if(!director?.opens?.(mapId))director?.leave();paintSky();}
    if(rival)rival.lowered=s?.lowered===true;

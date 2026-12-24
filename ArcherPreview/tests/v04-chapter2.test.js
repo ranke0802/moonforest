@@ -68,7 +68,9 @@ test('told scenes, her light, the change of hands and the bell advance only by t
 });
 test('a walk through the village needs three of the four, in any order',()=>{
  const quests=elenaJournal('ko').QUESTS.filter(q=>q.id==='E29'),log=createQuestLog({quests,key:'t'});
- for(const npc of ['youth','smith'])assert.equal(log.notify({type:'talk',npc}).stepDone,false);assert.match(log.objective(),/2\/3/);assert.equal(log.notify({type:'talk',npc:'elder'}).stepDone,true);
+ for(const npc of ['youth','smith'])assert.equal(log.notify({type:'talk',npc}).stepDone,false);assert.match(log.objective(),/2\/3/);
+ // Valtan is always one of them (red team 2026-12-24): what he says there is needed later.
+ assert.equal(log.notify({type:'talk',npc:'elder'}).stepDone,false);assert.equal(log.notify({type:'talk',npc:'foster-father'}).stepDone,true);
 });
 test('the village is careful with the Saint, and speaks otherwise to him',()=>{
  const {DIALOGUES,FAMILIAR,QUESTS}=elenaJournal('ko');assert.ok(placeIndex(QUESTS,FAMILIAR)>0);

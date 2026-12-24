@@ -23,7 +23,7 @@ test('Elena is the apprentice saint until she gives herself away, also after a r
  await useLanguage('ko');const {QUESTS,CALLED}=elenaJournal('ko');
  for(const [at,name] of [['E21','견습성녀 · 엘레나'],['E26','견습성녀 · 엘레나'],['E31','견습성녀 · 엘레나'],['E32','엘레나'],['E34','엘레나'],['#end','견습성녀 · 엘레나']]){
   const storage=store();storage.setItem('k',JSON.stringify({v:2,id:at,quest:at==='#end'?QUESTS.length:QUESTS.findIndex(quest=>quest.id===at),step:0,count:0,done:[]}));
-  const log=createQuestLog({quests:QUESTS,storage,key:'k'});log.load();setCalled(who=>CALLED(who,log));assert.equal(speaker('엘레나'),name,at);assert.equal(speaker('요아힘'),'중급 검사 · 요아힘');assert.equal(speaker('할리안'),'수비대장 · 할리안');
+  const log=createQuestLog({quests:QUESTS,storage,key:'k'});log.load();setCalled(who=>CALLED(who,log));assert.equal(speaker('엘레나'),name,at);assert.equal(speaker('요아힘'),at==='E21'?'중급 검사 · 요아힘':'요아힘');assert.equal(speaker('할리안'),'수비대장 · 할리안');
  }
  setCalled(null);assert.ok(portraitFor('엘레나')&&portraitFor('요아힘'),'the picture goes by the speaker’s own key');
 });

@@ -649,6 +649,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const elenaInput={mapId:null,step:null,player:null};
  // M08: Elena's fight beats and her fall (elena-fight.js). Its lines are story dialogues, so they
  // are translated like the rest. The cut holds the input; a scene talk does not hand it back.
+ // Is this the visit in which Vivian breaks it? Chapter 1 enters the cave while M12 ("to the cave") is still open.
+ const breaksSoon=()=>{const id=log.quest()?.id;return content.SUPPRESSOR?id==='E33':id===ELENA_FIGHT.quest||id==='M12';};
  const elenaFight=createElenaFight({api,doc,t,suppressor:()=>suppressor.state?suppressor:null,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
   say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);},onStage:()=>refresh(),playScene:sceneTalk,cancelScene:()=>dialogue.cancel(),ground:(x,z)=>heightAt(x,z),onCutEnd:fallEnded,
   introduced:()=>staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step),turnSeen:()=>sceneSkip.seen('elena-turn'),onTurnSeen:()=>sceneSkip.mark('elena-turn'),
@@ -2435,7 +2437,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    leaves.update(dt,api.world?.scene,content.leaves?.(log)??null);clueItems(dt);gather.update(dt);if(!talking)told?.party?.mood?.(null);if(shots.active){if(talking)shots.update(dt);else shots.end();}
    waves.update(dt,mapId,talking||dialogue.open);
    // Before anything that ends this frame early: it breaks in the middle of a cut.
-   suppressor.update(dt,{mapId,broken:content.SUPPRESSOR?.broken?.(log)??log.isDone(ELENA_FIGHT.quest),hidden:content.SUPPRESSOR?.hidden?.(log)===true});
+   suppressor.update(dt,{mapId,soon:mapId===ELENA_FIGHT.map&&breaksSoon(),broken:content.SUPPRESSOR?.broken?.(log)??log.isDone(ELENA_FIGHT.quest),hidden:content.SUPPRESSOR?.hidden?.(log)===true});
    // Nothing of the game is written over these steps (content.STILL; v03.css [data-v04-still]).
    {const on=!!content.STILL&&!log.finished&&content.STILL.includes(log.quest()?.id+'/'+log.step()?.id);if(on!==still){still=on;doc.documentElement.toggleAttribute?.('data-v04-still',on);if(on)hud.guide?.(null);}}
    hidePlacedWagon();updateCover(dt);
@@ -2561,7 +2563,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // A step told on a wagon: the wagon, its horse and its driver come behind the same cover (the first line waited for them in the dark).
    const prop=openingWagon(),wagon=prop?.quests?.includes(log.quest()?.id)&&prop.map===id&&(wagonModel||wagonHorse)?carriage.settled():null;
    // Vivian's suppressor, and what it turns into if this is the visit in which she breaks it.
-   const told2=content.SUPPRESSOR,over=told2?told2.broken(log):log.isDone(ELENA_FIGHT.quest),device=id===ELENA_FIGHT.map?suppressor.prepare({broken:over,hidden:told2?.hidden(log)===true,soon:told2?log.quest()?.id==='E33':log.quest()?.id===ELENA_FIGHT.quest}):null;
+   const told2=content.SUPPRESSOR,over=told2?told2.broken(log):log.isDone(ELENA_FIGHT.quest),device=id===ELENA_FIGHT.map?suppressor.prepare({broken:over,hidden:told2?.hidden(log)===true,soon:breaksSoon()}):null;
    const parts=[castReady,cut,marks,wagon,device].filter(Boolean);
    return parts.length>1?Promise.all(parts).then(([settled])=>settled):parts[0]??null;
   },

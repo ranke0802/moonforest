@@ -69,7 +69,7 @@ export const ACT4=Object.freeze({
   ["엘레나","laboratory","이게 아니야. 이런 걸로 그 사람을 깨우면 안 돼. 다시. 처음부터.","This isn’t it. I can’t wake him with something like this. Again. From the beginning.","これじゃない。こんなもので、あの人を起こしちゃいけない。もう一度。最初から。","不是这样。不能用这种东西唤醒他。再来。从头开始。","Không phải thế này. Không thể dùng thứ này mà đánh thức anh ấy. Làm lại. Từ đầu."],
  ],
  'c2-sleepless':[
-  {set:"altar",cam:"him",silence:1,e:{at:[0,-1.4,180],look:"j"}},
+  {set:"altarAlone",cam:"him",silence:1,e:{at:[0,-1.4,180],look:"j"}},
   ["비비앙",0,"왜 잠을 안 자? 잠은 아직 안 가져갔는데.","Why don’t you sleep? I haven’t taken that yet.","どうして眠らないの？眠りはまだもらってないわよ。","你怎么不睡？睡眠我还没拿走呢。","Sao không ngủ? Giấc ngủ ta đã lấy đâu."],
   ["엘레나",0,"종이 안 울려서.","The bell doesn’t ring.","鐘が、鳴らないから。","因为钟没有响。","Vì chuông không vang."],
   ["비비앙",0,"여긴 종이 없어.","There’s no bell here.","ここに鐘はないわ。","这里没有钟。","Ở đây làm gì có chuông."],

@@ -62,13 +62,15 @@ export function createSuppressor({api,load=loadPropModel,rift=createRift}={}){
   // The moment itself: the light first, then the crack; what stood whole lies broken under the flash.
   burst({sound=()=>{},flash=()=>{}}={}){const v=visit;if(!v||v.state==='broken'||v.burst)return false;void fetchModel(v,'broken');v.burst={t:0,done:false,sound,flash};sound('gather');return true;},
   get bursting(){return !!visit?.burst;},
-  update(dt,{mapId,broken=false,hidden=false}){
+  update(dt,{mapId,broken=false,hidden=false,soon=false}){
    const w=world();if(mapId!==SUPPRESSORS.map||!w?.scene){if(visit)release();return;}
    if(visit&&visit.ground!==w.ground)release();
    if(!visit){if(failed===w.ground)return;try{visit=build();}catch(error){failed=w.ground;console.warn('[MoonForest 0.4] suppressor skipped',error);}if(!visit)return;}
    const v=visit,G=SUPPRESSORS.great;clock+=dt;
    if(hidden){if(v.state!==null){v.state=null;v.burst=null;show(v);v.light?.setPillar?.(G.x,0,G.z,0);releaseCaveNavLayer(w,LAYER);}return;}
    if(!v.burst){const want=broken||v.broke?'broken':'whole';if(v.state!==want||!v.jobs[want]){v.state=want;void fetchModel(v,want);show(v);}}
+   // A game taken up inside the cave has no arrival cover: its pieces come quietly, after the whole one, well before they are needed.
+   if(soon&&v.sets.whole&&!v.jobs.broken)void fetchModel(v,'broken');
    try{syncCaveNavLayer(w,LAYER,{key:'stands',obstacles:[SUPPRESSORS.great,SUPPRESSORS.small].map((at,i)=>({id:LAYER+'-'+i,shape:'circle',x:at.x,z:at.z,radius:at.radius,height:at.scale*3,source:LAYER})),removedIds:[LAYER+'-0',LAYER+'-1']});}catch{/* no navigation here */}
    const y=ground(G.x,G.z);
    if(v.burst||v.state==='broken')lightOf(v);
