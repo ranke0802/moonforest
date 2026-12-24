@@ -37,7 +37,7 @@ export function raidPlan(step,done){
  const r=step.raid;return {stage:1,queue:r.queue.slice(Math.min(done,r.queue.length)),hp:r.hp??1,damage:r.damage??1,elite:{hp:.6,damage:.75,...r.elite},eliteKind:'hobgoblin-boss',at:step.at,from:r.from,maxAlive:r.maxAlive??4};
 }
 
-export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},makeRival=null}){
+export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},makeRival=null,makeTurn=null}){
  let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,absent=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,taught=0,disposed=false;
  const guide=createPartyGuide({api,story,chat,lines:id=>content.DIALOGUES[id]??null,other:()=>party.ally??null});
  const place={quest:null,step:null},later=ms=>new Promise(resolve=>setTimeout(resolve,ms)),lines=id=>content.DIALOGUES[id]??null;
@@ -154,20 +154,43 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   void Promise.race([bring(),later(25000)]).then(()=>{if(rival===mine)rivalReady=true;});
  }
  let wanting=0;
+ // ---- she becomes the witch (elena-turn-play.js) ----
+ let turn=null,turned=null,noRival=false;
+ const fromBefore=()=>{const at=content.RIVAL_AT;rival?.place(at.x,at.z,at.yaw);};
+ function dropTurn(){turn?.clear();turn=null;turned=null;}
+ function stepTurn(dt,s){
+  rival?.update(dt,false);if(director?.active)return;if(!turn&&!noRival)turn=makeTurn?.()??null;
+  // Rika never came: there is nobody to become the witch before.
+  if(noRival){done(s);return;}
+  if(!turned){
+   turned={over:false};const mine=turned,visit=left;director?.black(true);
+   void (async()=>{
+    if(!rival?.ready)await Promise.race([Promise.resolve(rival?.load?.()),later(8000)]);
+    const up=await (turn?.begin(rival)??false);if(disposed||turned!==mine||left!==visit)return;
+    // It cannot be shown here (the network, a model that did not come): the bout goes on without it.
+    if(!up){turned=null;done(s);}director?.black(false);
+   })();return;
+  }
+ }
  function stepDuel(dt,s,state){
   if(director?.active)return;
+  // A record opened here: she is the witch already.
+  if(s.form&&!bout&&turn?.phase!=='worn'&&makeTurn&&turned!=='none'&&rival?.ready){
+   turn??=makeTurn();if(turned==='putting')return;turned='putting';const visit=left,mine=turn;director?.black(true);
+   void mine.put().then(ok=>{if(disposed||left!==visit||turn!==mine)return;turned=ok?null:'none';director?.black(false);});return;
+  }
   if(!rival?.ready){
    // Her model did not come: asked for again, and after a while the story goes on without the bout rather than stop here.
-   if(!rival)needRival(quest);else if(rivalReady){if(wanting%6+dt>=6)void rival.load();if((wanting+=dt)>24){wanting=0;done(s);}}
+   if(!rival)needRival(quest);else if(rivalReady){if(wanting%6+dt>=6)void rival.load();if((wanting+=dt)>24||noRival){wanting=0;noRival=true;done(s);}}
    return;
   }
-  wanting=0;
+  wanting=0;noRival=false;
   // She comes in at the altar: whoever has been away walks back there first.
   if(!bout&&!within(s.at))return;
-  if(!bout){bout={over:false};party.rival=rival;rival.begin();api.holdCombatMusic?.(true);if(s.chat&&chat)chat.play(s.chat,lines(s.chat));return;}
+  if(!bout){if(s.form)fromBefore();bout={over:false};party.rival=rival;rival.begin(s.bout??null,{rise:n=>{const id=s.says?.[n-1],row=id&&lines(id);if(row&&chat)chat.play(id,row);}});api.holdCombatMusic?.(true);if(s.chat&&chat)chat.play(s.chat,lines(s.chat));return;}
   if(bout.over)return;const end=rival.update(dt,state.ready&&!story.dialogueOpen);if(!end)return;
   // Left meanwhile (the title): the picture is not darkened behind it, and the bout is fought again.
-  bout.over=true;const visit=left;void (async()=>{sound('heart',{});await later(700);if(disposed||left!==visit)return;director?.black(true);await later(900);if(disposed||left!==visit)return;rival?.end();party.rival=null;api.holdCombatMusic?.(false);bout=null;done(s);await later(500);if(left===visit)director?.black(false);})();
+  bout.over=true;const visit=left;void (async()=>{sound('heart',{});await later(700);if(disposed||left!==visit)return;director?.black(true);await later(900);if(disposed||left!==visit)return;rival?.end();party.rival=null;api.holdCombatMusic?.(false);bout=null;if(s.form)dropTurn();done(s);await later(500);if(left===visit)director?.black(false);})();
  }
 
  const closed=at=>api.world?.v03?.bossSkillVfx?.mended?.({x:at.x,y:api.world?.terrain?.heightAt?.(at.x,at.z)??0,z:at.z});
@@ -207,6 +230,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   // The story is a step ahead of what stands here (until the next frame).
   get behind(){return !!content.PARTY&&story.started&&place.step!==(story.log?.step?.()??null);},
   get leading(){return guide.leading;},get toward(){return guide.toward;},gone:npc=>guide.gone(npc),guide,
+  get turn(){return turn;},
   get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady||lingers();},get rival(){return rival;},
   // A herb out of the ground, in play.
   async use(npc){if(npc.word==='herb'){const time=party.perform('Pull_Radish',{seconds:2.1,rate:1.5});sound('herb',{});await later(Math.max(500,time*900));}},
@@ -228,7 +252,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
     // A fight or a key of the player's led here: the hour turns behind the fade the next scene opens with. A map trip has hidden it already.
     if(led==='defeat'||led==='tend')turnRow(s);else syncRow();
     if(s?.type==='tend'||s?.beat)party.freshen?.();}
-   if(state.mapId!==mapId){mapId=state.mapId;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;if(!director?.opens?.(mapId))director?.leave();paintSky();}
+   if(state.mapId!==mapId){mapId=state.mapId;dropTurn();if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;if(!director?.opens?.(mapId))director?.leave();paintSky();}
    // Where the chapter wants no beasts (content.PEACE): they are out of sight, and it is nobody's fight.
    if(content.PEACE?.map===state.mapId)emptied(content.PEACE);
    // The same for the while of a few steps, and not once those have come whom the step itself sends (content.HUSH).
@@ -243,6 +267,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
     carried=s;const again=()=>{if(carried===s)carried=null;rest=2;};
     void Promise.resolve(api.travel?.(s.carry)).then(went=>{if(went===false)again();},error=>{again();console.warn('[MoonForest 0.4] chapter travel',error);});}
    if(s?.beat&&director&&!beating&&state.ready&&s.map===state.mapId&&party.ready&&!story.dialogueOpen&&(api.battle?.combatCount??0)===0&&within(s.at)){void runBeat(s);return;}
+   const told=turn?.update(dt,state.mapId);if(told&&s?.type==='turn'){turned=null;done(s);return;}
+   if(s?.type==='turn'&&s.map===state.mapId&&state.ready){stepTurn(dt,s);return;}
    if(s?.type==='duel'&&s.map===state.mapId&&state.ready){stepDuel(dt,s,state);return;}
    if(rival)rival.update(dt,false);
    if(!s?.raid||s.map!==state.mapId||!state.ready){return;}
@@ -269,8 +295,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   rested(){if(!row)return;party.revive?.();paintSky();},
   // Up to where a raid's foes may come from (tests, and a guard for data).
   limit:ENEMY_ARENA_RADIUS,
-  leave(){left++;guide.leave();hush(false);director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
-  dispose(){disposed=true;hush(false);rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
+  leave(){left++;dropTurn();guide.leave();hush(false);director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
+  dispose(){disposed=true;dropTurn();hush(false);rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
   inspect:()=>({row:row?.at??null,raid:raid?{left:raid.left,alive:raid.alive}:null,numb:numb?{...numb}:null,beat:beating?.id??null,chat:chat?.id??null,rival:rival?.inspect()??null,stage:director?.inspect()??null}),
  };
 }

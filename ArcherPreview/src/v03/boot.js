@@ -76,6 +76,7 @@ import {createParty} from './party/party.js';
 import {createChapterStage} from './party/chapter-stage.js';
 import {createPartyChat} from './party/party-chat.js';
 import {createPartyRival} from './party/party-rival.js';
+import {createElenaTurnPlay} from './party/elena-turn-play.js';
 import {createStageDirector} from './party/stage-director.js';
 import {createMilitia} from './militia/militia.js';
 import {createTrainees} from './village-trainees.js';
@@ -595,15 +596,15 @@ export function setupV03(api){
  const PLAYED='v04-played-v1',played={get(){try{return save?.journey?.getItem(PLAYED)??null;}catch{return null;}},set(id){try{save?.journey?.setItem(PLAYED,id);}catch{/* storage is full: Elena is played after the next reload */}}};
  const party=createParty({api,doc,root,played,sound:(cue,options)=>api.playSound?.(cue,options),onEvent:event=>{stage2?.heard(event);militia?.heard(event);}});
  // The scenes' own sounds by name (data/chapter2/act*.js cues).
- const STAGE_SOUNDS={bell:['v03_watch_bell',{volume:1}],bellsoft:['v03_watch_bell',{volume:.45,rate:.97}],alarm:['v03_alarm_bell',{volume:.9}],dart:['v04_poison_dart'],heart:['v04_heartbeat'],shatter:['v04_emblem_shatter'],bargain:['v04_dark_bargain'],herb:['gold_pickup',{volume:.35,rate:1.35}],whinny:['v03_horse_whinny',{volume:.8}]};
+ const STAGE_SOUNDS={bell:['v03_watch_bell',{volume:1}],bellsoft:['v03_watch_bell',{volume:.45,rate:.97}],alarm:['v03_alarm_bell',{volume:.9}],dart:['v04_poison_dart'],heart:['v04_heartbeat'],shatter:['v04_emblem_shatter'],bargain:['v04_dark_bargain'],tear:['v04_turn_tear',{volume:.9,rate:.8}],orb:['v04_light_gather',{volume:.7,rate:1.25}],herb:['gold_pickup',{volume:.35,rate:1.35}],whinny:['v03_horse_whinny',{volume:.8}]};
  const stageSound=(cue,options)=>{if(cue==='silence'){api.setQuiet?.(true,.8);return;}const row=STAGE_SOUNDS[cue];if(row)api.playSound?.(row[0],row[1]);else api.playSound?.(cue,options);};
  const director=createStageDirector({doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>stage2?.cueSky(cue)});
  const partyChat=createPartyChat({doc,host:root});
- stage2=createChapterStage({api,story,party,director,chat:partyChat,content:sharedStory,sound:stageSound,makeRival:()=>createPartyRival({api,doc,host:root,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
+ stage2=createChapterStage({api,story,party,director,chat:partyChat,content:sharedStory,sound:stageSound,makeTurn:()=>createElenaTurnPlay({api,doc,t,party,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeRival:()=>createPartyRival({api,doc,host:root,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
  // The village's own fighters (0.4, user 2026-12-24): both chapters. Wounds are kept per chapter, beside the chapter's record.
  militia=createMilitia({api,story,content:sharedStory,language,storage:()=>save.journey,chapterKey:()=>story.storeKey?story.storeKey+':militia':WOUND_KEY,ally:()=>party.companion,sound:(cue,options)=>api.playSound?.(cue,options)});
  trainees=createTrainees({api,story});
- story.attach({away:(id,member)=>trainees.away(id,member),sore:member=>militia.sore(member),fighting:member=>militia.fighting(member),fresh:key=>militia.fresh(key?key+':militia':WOUND_KEY),stage:director,party,use:npc=>stage2.use(npc),part:event=>stage2.part(event),rested:()=>stage2.rested(),gone:npc=>stage2.gone(npc),get leading(){return stage2.leading;},get toward(){return stage2.toward;},catchDeath:()=>stage2.catchDeath(),get behind(){return stage2.behind;},get busy(){return stage2.busy;}});
+ story.attach({away:(id,member)=>trainees.away(id,member),sore:member=>militia.sore(member),fighting:member=>militia.fighting(member),fresh:key=>militia.fresh(key?key+':militia':WOUND_KEY),stage:director,party,use:npc=>stage2.use(npc),part:event=>stage2.part(event),rested:()=>stage2.rested(),gone:npc=>stage2.gone(npc),get turn(){return stage2.turn;},get leading(){return stage2.leading;},get toward(){return stage2.toward;},catchDeath:()=>stage2.catchDeath(),get behind(){return stage2.behind;},get busy(){return stage2.busy;}});
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
  const REVEAL_QUIET=.15,REVEAL_LIMIT=1.0;

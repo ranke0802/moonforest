@@ -49,7 +49,7 @@ export function createChapterResidentVisits({world,battle,getPlayer,onDefeat,pla
   // Jeffrey's defense errand (defense-waves.js) and chapter 2's fights (party/chapter-stage.js): this visit's raid, made on first use.
   function raidFor(){
     if(disposed||!map||world.mapId!==map)return null;
-    return raid??=createWaveRaid({world,battle,getPlayer,onDefeat,onError,loadEnemies:()=>loadCamp().then(([,enemies])=>enemies)});
+    return raid??=createWaveRaid({world,battle,getPlayer,onDefeat,onError,loadBeasts,loadEnemies:()=>loadCamp().then(([,enemies])=>enemies)});
   }
   // Diagnostics for the frame recording (main.js probe): what this visit's residents are doing.
   function inspect(){return map?{map,loading,ready:!!actors,failures,lastError,...(actors?.inspect?.()??{})}:null;}

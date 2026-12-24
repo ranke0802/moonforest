@@ -6,7 +6,7 @@ const STORE_KEY='v03-story-v1';
 // id ('#end' past the last quest) is what is read back; the index is kept for
 // older readers. Records without v are index-only (shipped before 11/27): the
 // reordered chapter 1 line moves them with quest-migration.js.
-export const PARTY_STEPS=new Set(['tend','swap','use','numb','duel']);
+export const PARTY_STEPS=new Set(['tend','swap','use','numb','duel','turn']);
 export const CURSOR_FORMAT=2,END_ID='#end';
 // A stored record -> {quest,step,count,done[,migrated,errand]} on `quests` (quest
 // objects, or bare ids as chapter-progress passes them), or null.

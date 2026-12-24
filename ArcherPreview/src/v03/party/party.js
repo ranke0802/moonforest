@@ -79,7 +79,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // What the story asks besides who is there: roster.swap false keeps the played one; ghost: a companion who is gone (a
  // picture without light; ghostAt: where he lies); call: someone who can be called and does not stand here. stageAct:
  // party/stage-director.js draws both bodies. numb 0..1: his last fight. performing: one clip of its own (a herb pulled).
- let rival=null,lying=null,mayswap=true,ghost=null,ghostAt=null,call=null,stageAct=null,numb=0,performing=null;const slowed={x:0,y:0,run:false};
+ let rival=null,lying=null,mayswap=true,ghost=null,ghostAt=null,call=null,stageAct=null,numb=0,performing=null,veiled=false;const slowed={x:0,y:0,run:false};
  // roster.place: where the one who is not played waits until the leader comes near ({x,z,yaw?,map}). Until they have met
  // he is there and nowhere else: not at her side after a load, a trip or another map (0.4, 2026-12-23).
  const waiting=()=>post!==null&&!met,atPost=()=>waiting()&&(!post.map||post.map===world()?.mapId);
@@ -191,7 +191,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  const attack=()=>Math.max(0,api.attackPower?.()??0);
  // Who can be struck: the field's own foes, and whoever has come for her (party-rival.js).
  const both=[];
- function foesNow(){const list=battle()?.encounters;if(!rival?.active)return list;both.length=0;if(list)for(const foe of list)both.push(foe);both.push(rival.foe);return both;}
+ function foesNow(){const list=battle()?.encounters;if(!rival?.active)return list;both.length=0;if(list)for(const foe of list)if(foe.played!==true)both.push(foe);both.push(rival.foe);return both;}
  function blowOf(foe,blow){if(foe?.rival)return rival?.take(blow)??'missed';striking=true;try{return strikeFoe(foe,blow);}finally{striking=false;}}
  function nearestFoe(from,reach,yaw=null){
   let best=null,score=Infinity;
@@ -484,6 +484,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    }
    if(riding)hangIrons(active,1);
    body.pose(dt,{carrier:carrier(),forwardYaw:api.forwardYaw?.()??0,hands:!/^(dodge|death|dead)/.test(state),saddle:riding?seatOf(active):null});
+   if(veiled)body.root?.setEnabled(false);
    drawAlly(dt,enabled);
   }
  function drawAlly(dt,enabled){
@@ -634,6 +635,9 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    stageAct=act;endCast();allyStroke=null;fencing=false;collectIn=0;attachSword();
   },
   get staged(){return !!stageAct;},
+  // Another body stands for the one who is played (elena-turn-play.js): this one goes on under it, unseen. cast, gathering: what she is doing.
+  get veiled(){return veiled;},set veiled(on){on=on===true;if(on===veiled)return;veiled=on;const body=bodies.get(active);if(!on&&body?.shown)body.root?.setEnabled(true);},
+  get cast(){return casting;},get gathering(){return gather;},
   // Somebody to fight who is not of the field (party-rival.js), or null.
   set rival(value){rival=value;},get rival(){return rival;},
   // One clip of Elena's own, in play (a herb pulled out of the ground).
@@ -676,7 +680,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    for(const id of members){hud.life(id,id===active?(b?.playerHp??1)/(b?.playerMaxHp||1):health.get(id)??1);hud.breath(id,breathOf(id));}hud.cooldown(healWait/CAST.heal.wait);hud.blessing(blessed/CAST.bless.seconds);
   },
   // A map trip or the title: bodies and light go with the player model that is leaving.
-  leave(){endCast();dropCircles();stageAct=null;performing=null;release();hud?.set({members,active,shown:false,heals:false});},
+  leave(){endCast();dropCircles();stageAct=null;veiled=false;performing=null;release();hud?.set({members,active,shown:false,heals:false});},
   // Elena's ribbon on Joachim's arm: not before she ties it there (content.RIBBON, chapter-stage.js).
   tie(on){if(on===tied)return;tied=on;bodies.get('joachim')?.tie?.(on);},
   deeds,

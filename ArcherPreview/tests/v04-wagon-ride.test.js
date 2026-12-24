@@ -116,11 +116,13 @@ test('the trip to the plains, or back to the cave, that could not begin is asked
 
 // ----- records written before 2026-12-23 09:15, when E32 had four steps (as in commit f52386cb) -----
 const BEFORE={E21:'wagon horse thanks village',E22:'arrive herbalist alarm gate wound tend meet cover bell',E23:'excuse valtan',E24:'night swap after hold count',E25:'fever ride herbs rain back wake',E26:'plan raid captain back',E27:'soup moon ring wish',E28:'forest camp vial home',E29:'walk ask promise',E30:'water bell stand dart numb run reach close1 close2 close3 farewell silence rage',E31:'door woods cave',E32:'lab dark halian sleepless',E33:'rika duel fall',E34:'table room relief hand'};
+// Between the first bout and her fall there is more since 2026-12-24 (fear, turn, witch): a record at the fall hears it from there on.
+const MOVED={'E33/fall':'fear'};
 test('a record from before the road was told stands on the same step; a finished one stays finished',()=>{
  const quests=elenaJournal('ko').QUESTS,read=row=>{const storage=memory();storage.setItem(questKey(2),JSON.stringify(row));const log=createQuestLog({quests,storage,key:questKey(2)});log.load();return log;};
- Object.entries(BEFORE).forEach(([id,steps],quest)=>steps.split(' ').forEach((step,index)=>{const log=read({v:2,id,quest,step:index,count:0,done:[]});assert.equal(log.quest()?.id,id);assert.equal(log.step()?.id,step,`${id} ${index}`);}));
+ Object.entries(BEFORE).forEach(([id,steps],quest)=>steps.split(' ').forEach((step,index)=>{const log=read({v:2,id,quest,step:index,count:0,done:[]});assert.equal(log.quest()?.id,id);assert.equal(log.step()?.id,MOVED[id+'/'+step]??step,`${id} ${index}`);}));
  // The cursor is quest by name, step by number: only what is added at a quest's end leaves the older records where they were.
- for(const [id,steps] of Object.entries(BEFORE))assert.deepEqual(quests.find(quest=>quest.id===id).steps.map(step=>step.id).slice(0,steps.split(' ').length),steps.split(' '),id+' keeps its order');
+ for(const [id,steps] of Object.entries(BEFORE))assert.deepEqual(quests.find(quest=>quest.id===id).steps.map(step=>step.id).slice(0,steps.split(' ').length),steps.split(' ').map(step=>MOVED[id+'/'+step]??step),id+' keeps its order');
  assert.equal(read({v:2,id:'#end',quest:Object.keys(BEFORE).length,step:0,count:0,done:[]}).finished,true);
  // Whoever had just gone from E32 to E33 is not sent back for the road.
  assert.equal(read({v:2,id:'E33',quest:12,step:0,count:0,done:[]}).step().id,'rika');

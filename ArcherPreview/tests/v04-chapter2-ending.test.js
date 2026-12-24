@@ -1,0 +1,52 @@
+// The end of chapter 2 (user, 2026-12-24): Rika gets up again and again, Elena becomes the witch in the middle of it, and the throne.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createChapter2,play,useFrameClock} from './helpers/chapter2-fixture.js';
+import {createElenaTurnPlay} from '../src/v03/party/elena-turn-play.js';
+import {createPaintedFx,PAINTED_FX} from '../src/v03/painted-fx.js';
+import {elenaJournal} from '../src/v03/data/chapter2.js';
+
+const quiet=t=>{const real=console.warn;console.warn=()=>{};t.after(()=>{console.warn=real;});};
+// The boss of chapter 1 as far as the played turn asks for it: a saint who rises, a fight whose cut lasts `cut` seconds.
+function boss({cut=1.2,never=false,offline=false}={}){
+ const made={fights:0,disposed:0,steps:[],hidden:[]};
+ const foe=phase=>({kind:'elena',phase,active:true,brain:{hp:100,durations:{idle:4,walk:1.2,cast:3}},actor:{position:{x:0,y:0,z:0},rotation:{y:0}},animator:{clips:[],transition(name){if(this.clips.at(-1)!==name)this.clips.push(name);},update(){}},hide(){this.active=false;made.hidden.push(phase);}});
+ return {made,equip(battle){battle.elenaPool=[];battle.mourningPool=[];battle.preloadMourning=async()=>true;
+   battle.activateResident=async(player,{phase,home})=>{const one=foe(phase);one.actor.position.x=home.x;one.actor.position.z=home.z;(phase===2?battle.mourningPool:battle.elenaPool).push(one);battle.encounters.push(one);return true;};},
+  load:battle=>async()=>{if(offline)throw new Error('offline');return {createElenaFight(){made.fights++;let t=0,stage=1,up=false;return {prepare:async()=>true,get cutActive(){return up;},get stage(){return stage;},cameraFocus:{x:1},parts:()=>({}),inspect:()=>({cut:up?t:null}),dispose(){made.disposed++;},
+   update(dt,{step,player}){made.steps.push([step.id,player.position.x]);if(never||stage===2)return;const saint=battle().encounters.find(one=>one.phase===1);if(!saint||saint.brain.hp>0)return;up=true;player.position.x=40;t+=dt;
+    if(t>=cut){up=false;stage=2;saint.active=false;const witch=foe(2);battle().mourningPool.push(witch);battle().encounters.push(witch);}}};}};}};
+}
+function world(t,at,kind){
+ quiet(t);const restore=useFrameClock(),stub=boss(kind);let g=null;
+ g=createChapter2({at,makeTurn:({api,party})=>{stub.equip(api.battle);return createElenaTurnPlay({api,party,doc:null,load:stub.load(()=>api.battle)});}});
+ t.after(()=>{g.dispose();restore();});return {g,made:stub.made};
+}
+test('the turn: the cut of chapter 1 with the player in it, then she is the witch until the bout is over, and nothing of it stays',async t=>{
+ const {g,made}=world(t,'E33/turn');
+ assert.ok(await g.until(()=>g.stage.turn?.phase==='cut',900));assert.equal(g.party.veiled,true);assert.equal(g.director.covered,false);
+ const x=g.hero.position.x;assert.ok(await g.until(()=>g.key()==='E33/witch',600));
+ // Rika stood where the cut set her; the player was not moved.
+ assert.equal(g.hero.position.x,x);assert.equal(g.stage.turn.worn,true);const witch=g.stage.turn.witch;assert.equal(witch.phase,2);assert.equal(witch.played,true);assert.equal(typeof witch.storyHold,'function');
+ witch.storyHold(1/60);assert.equal(witch.actor.position.x,g.hero.position.x);
+ assert.ok(await play(g));assert.equal(g.key(),'E33/fall');assert.equal(g.stage.turn,null);assert.equal(g.party.veiled,false);assert.equal(made.fights,1);assert.equal(made.disposed,1);
+ assert.deepEqual(g.battle.encounters.filter(foe=>foe.kind==='elena'),[]);assert.equal(witch.active,false);assert.equal(witch.storyHold,null);
+});
+test('a record opened at the second bout: she is the witch already',async t=>{
+ const {g}=world(t,'E33/witch');assert.ok(await g.until(()=>g.stage.turn?.worn,900));assert.ok(await play(g));assert.equal(g.key(),'E33/fall');assert.equal(g.party.veiled,false);
+});
+for(const [name,kind] of [['it does not come',{offline:true}],['the cut never begins',{never:true}]])test('the turn when '+name+': the story goes on to the fall',async t=>{
+ const {g}=world(t,'E33/turn',kind);assert.ok(await g.until(()=>g.key()==='E33/witch',3000));await g.frames(80);assert.equal(g.director.covered,false);
+ if(kind.offline){assert.ok(await play(g));assert.equal(g.key(),'E33/fall');}
+});
+test('to the title in the middle of the turn: no witch and no dark stay behind it, and the step can still be finished',async t=>{
+ const {g}=world(t,'E33/turn',{cut:4});assert.ok(await g.until(()=>g.stage.turn?.phase==='cut',900));await g.frames(30);
+ g.title();await g.frames(20);assert.equal(g.party.veiled,false);assert.equal(g.stage.turn,null);assert.equal(g.director.covered,false);assert.deepEqual(g.battle.encounters.filter(foe=>foe.kind==='elena'),[]);
+ g.resume();await g.frames(4);assert.ok(await g.until(()=>g.key()==='E33/witch',1500));
+});
+test('the painted effects: every one the lines ask for is there, and one picture’s effect does not run on into the next',()=>{
+ const rows=elenaJournal('ko').DIALOGUES,used=new Set(Object.values(rows).flat().map(line=>line.fx).filter(Boolean));
+ assert.ok(used.size>=5);for(const id of used)assert.ok(Object.hasOwn(PAINTED_FX,id)||PAINTED_FX.includes?.(id),id);
+ for(const [id,lines] of Object.entries(rows))for(const line of lines)if(line.crop)assert.ok(line.illustration,id+' looks closer at a picture');
+ assert.equal(typeof createPaintedFx,'function');
+});

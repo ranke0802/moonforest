@@ -73,9 +73,9 @@ export function tuneWaveFoe(enc,kind,plan){
  enc.raider=true;
 }
 
-export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onError=console.warn}){
+export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,loadBeasts=null,onError=console.warn}){
  const map=world.mapId;
- let disposed=false,factory=null,factoryJob=null,run=null,clock=0,next=0;
+ let disposed=false,factory=null,factoryJob=null,beasts=null,beastJob=null,run=null,clock=0,next=0;
  const current=()=>!disposed&&world.mapId===map&&!world.scene?.isDisposed;
  function defeated(event){
   const r=run,record=r?.byId.get(event.id);
@@ -89,6 +89,14 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onEr
    factory=module.createChapterEnemyFactory({world,battle,onDefeat:defeated,keepPrograms:true});return factory;
   }).catch(error=>{factoryJob=null;throw error;});
  }
+ // Beasts gone over to the dark (chapter 2, E32): made by their own factory, held by their own territory.
+ const isBeast=kind=>kind.startsWith('corrupted-');
+ function getBeasts(){
+  return beastJob??=Promise.resolve().then(()=>loadBeasts?.()).then(module=>{
+   if(!current())throw cancelled();if(!module)throw new Error('no beasts here');
+   beasts=module.createCorruptedBeastFactory({world,battle,onDefeat:defeated});return beasts;
+  }).catch(error=>{beastJob=null;throw error;});
+ }
  const alive=r=>{let n=0;for(const record of r.records)if(!record.killed)n++;return n;};
  function march(record){const b=record.handle.encounter.brain;if(b&&b.hp>0&&!b.engaged)b.returning=true;}
  function pump(r){
@@ -98,12 +106,17 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onEr
   const from=spot(navigation,r.origin,index,1.5,-r.dx,-r.dz,plan.at.z),rally=spot(navigation,r.rally,index,1.7,-r.dx,-r.dz,plan.at.z);
   const id=`wave-${plan.stage}-${index+1}`,valid=()=>current()&&run===r;
   r.pending++;
-  getFactory().then(made=>valid()?made.create({kind,id,x:from.x,z:from.z,yaw:Math.atan2(plan.at.x-from.x,plan.at.z-from.z),
+  (isBeast(kind)?getBeasts():getFactory()).then(made=>valid()?made.create({kind,id,x:from.x,z:from.z,yaw:Math.atan2(plan.at.x-from.x,plan.at.z-from.z),
    home:{x:plan.at.x,z:plan.at.z,radius:HOLD_RADIUS,combatRadius:8},player:getPlayer(),isCurrent:valid}):null)
    .then(handle=>{
     if(!handle)return;
     if(!valid()){handle.dispose();return;}
-    const enc=handle.encounter;tuneWaveFoe(enc,kind,plan);
+    const enc=handle.encounter;
+    if(isBeast(kind)){
+     const b=enc.brain;if(b)b.hp=b.maxHp=Math.max(1,Math.round((b.maxHp??b.hp)*plan.hp));
+     const record={id,kind,handle,killed:false,own:true};r.records.push(record);r.byId.set(id,record);return;
+    }
+    tuneWaveFoe(enc,kind,plan);
     // Its "home spot" is a place at the palisade: walking back there is the march in.
     enc.spawn.x=rally.x;enc.spawn.z=rally.z;
     const record={id,kind,handle,killed:false};r.records.push(record);r.byId.set(id,record);
@@ -131,7 +144,7 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onEr
     if(enc.corpseGone&&(r.ended||!r.queue.includes(record.kind)||r.records.some(other=>other!==record&&other.kind===record.kind))){r.records.splice(i,1);record.handle.dispose();}
     continue;
    }
-   if(!r.engaged||r.ended||!p)continue;
+   if(record.own||!r.engaged||r.ended||!p)continue;
    const b=enc.brain,a=enc.actor?.position;if(!b||!(b.hp>0)||!a)continue;
    const home=(p.x-at.x)**2+(p.z-at.z)**2<=HOLD_RADIUS*HOLD_RADIUS,near=(p.x-a.x)**2+(p.z-a.z)**2<=ENGAGE_RADIUS*ENGAGE_RADIUS;
    if(home&&near){if(!b.engaged){b.returning=false;b.engaged=true;}}
@@ -170,7 +183,7 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,onEr
    if(!current()){stop();return;}
    tick(run);
   },
-  dispose(){if(disposed)return;disposed=true;stop();factory?.dispose();factory=null;factoryJob=null;},
+  dispose(){if(disposed)return;disposed=true;stop();factory?.dispose();factory=null;factoryJob=null;beasts?.dispose();beasts=null;beastJob=null;},
  };
 }
 

@@ -109,7 +109,9 @@ test('whoever the next step has no place for leaves with the picture, not out of
 });
 test('Rika’s model does not come: the story goes on without the bout',async t=>{
  quiet(t);const restore=useFrameClock(),g=createChapter2({at:'E33/duel',fencer:async()=>{throw new Error('offline');}});t.after(()=>{g.dispose();restore();});
- assert.ok(await g.until(()=>g.key()==='E33/fall',2400));
+ assert.ok(await g.until(()=>g.key()==='E33/fear',2400));
+ // Nor the turn and the second bout: what is said between them is still told.
+ assert.ok(await play(g));assert.ok(await g.until(()=>g.key()==='E33/fall',900),g.key());
 });
 // A wolf stood in the rain behind the two of them, the red glint of its blow over the trees, and a chest shone beside them (seen in the game 2026-12-23).
 test('no beast, no chest and no sign of a fight stands in a told picture; all are back when it is over',async t=>{

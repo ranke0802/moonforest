@@ -1286,6 +1286,8 @@ html[data-mf-motion="reduce"] .v03-chapter-news{animation:none}
 .v03-dialogue-portrait.is-journal.is-in[data-drift="1"]{animation-name:v03-paint-out}
 .v03-dialogue-portrait.is-journal.is-in[data-drift="2"]{animation-name:v03-paint-right}
 .v03-dialogue-portrait.is-journal.is-in[data-drift="3"]{animation-name:v03-paint-left}
+.v03-dialogue-portrait.is-journal.is-crop.is-in[data-drift]{transform-origin:var(--crop-x,50%) var(--crop-y,50%);transform:translate(var(--crop-dx,0),var(--crop-dy,0)) scale(var(--crop,1.6));animation:v03-paint-crop 26s cubic-bezier(.36,.12,.64,.88) infinite alternate both}
+@keyframes v03-paint-crop{from{transform:translate(var(--crop-dx,0),var(--crop-dy,0)) scale(var(--crop,1.6))}to{transform:translate(var(--crop-dx,0),var(--crop-dy,0)) scale(calc(var(--crop,1.6)*1.07))}}
 @keyframes v03-paint-in{from{transform:translate(0,0) scale(1.012)}to{transform:translate(1%,-1%) scale(1.075)}}
 @keyframes v03-paint-out{from{transform:translate(-1.2%,.8%) scale(1.075)}to{transform:translate(0,0) scale(1.012)}}
 @keyframes v03-paint-right{from{transform:translate(1.7%,0) scale(1.045)}to{transform:translate(-1.7%,-.4%) scale(1.055)}}

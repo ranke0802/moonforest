@@ -67,6 +67,8 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
     trail.update(sample,'longsword',clock,'original',0,(tr.powerTier??1)>=3?'ember':'slash');
    }else trail.update(null,'idle',clock);
   },
+  // Out of the world and back (party-rival.js): her body with all it carries.
+  show(on){if(!disposed)root.setEnabled(on!==false);},
   rest(){if(!shown)return;shown=false;bio.restore();trail?.update(null,'idle',clock+=1);},
   // The cloth, once the pose is complete (visible only).
   cloth(dt,y){cape?.step?.(dt,y);},get meshes(){return container.meshes;},

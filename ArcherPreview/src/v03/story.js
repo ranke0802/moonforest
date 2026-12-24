@@ -198,6 +198,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  setCalled(name=>content.CALLED?.(name,log)??null);
  // The told chapter's own hands (0.4, party/): stage (stage-director.js), party (who is played), set by boot.js.
  let told=null,recordKey=null;
+ // Elena's turn is up: the one that is fought (elena-fight.js) or the one that is played (party/elena-turn-play.js).
+ const turning=()=>elenaFight.cutActive||told?.turn?.cutActive===true;
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false,sparringTold=false,life=0; // life: one per start(), so a scene left at the title does not come back into the next
  const gather=createGather({api,cast,log:{step:()=>log.step()}});
  // The camera of a talk with somebody who stands there (talk-shots.js). bystanders: rewritten for each talk.
@@ -303,7 +305,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  }
  // summary: the same reward as numbers, for the gold burst and chips (reward-celebration.js).
  const REWARD_NOTICE_DELAY=1.4,BOSS_NOTICE_DELAY=.5,rewardNotices=[];
- function screenCovered(){return talking||dialogue.open||scene.active||elenaFight.cutActive||!!doc.querySelector?.('dialog[open]');}
+ function screenCovered(){return talking||dialogue.open||scene.active||turning()||!!doc.querySelector?.('dialog[open]');}
  // U26 (2026-11-29): the play HUD steps back while the opening scene plays, as it does in a talk
  // (html[data-v03-cinema], v03.css). Written only when it changes.
  let cinemaShown=false,bossBarCheck=0,bossBarShown=false;
@@ -2097,7 +2099,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   const now=performance.now(),dt=zoom.last?Math.min(.1,(now-zoom.last)/1000):0;zoom.last=now;
   if(zoom.camera!==camera){restoreSlowZoom();zoom.camera=camera;}
   const skill=chargingGreatAttack(),legacyTarget=slow.left>0||skill?1:0;
-  const feelFov=!scene.active&&!elenaFight.cutActive?(combatFeel?.fovScale??1):1;
+  const feelFov=!scene.active&&!turning()?(combatFeel?.fovScale??1):1;
   const target=legacyTarget||(feelFov<.9999)?1:0;
   zoom.skillWeight=skill?Math.min(1,zoom.skillWeight+dt/STARFALL_ZOOM_IN):Math.max(0,zoom.skillWeight-dt/STARFALL_ZOOM_OUT);
   // Focus lines at the screen's edge for as long as the beat lasts (hud: one
@@ -2242,7 +2244,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   get sceneActive(){return scene.active;},
   // True while a new game's opening scene has not been able to start yet.
   get scenePending(){return scene.pending;},
-  get cameraFocus(){return scene.active?scene.cameraFocus:gather.cameraFocus??shots.cameraFocus??told?.stage?.cameraFocus??elenaFight.cameraFocus;},
+  get cameraFocus(){return scene.active?scene.cameraFocus:gather.cameraFocus??shots.cameraFocus??told?.stage?.cameraFocus??told?.turn?.cameraFocus??elenaFight.cameraFocus;},
   // boot.js: {stage, party, use(npc), busy} of a chapter played by two (party/chapter-stage.js); its steps' own events.
   attach(hands){told=hands;},
   chapterEvent(event){return started&&!disposed?emit(event):null;},
@@ -2256,7 +2258,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // Not in chapter two either (no M08 there): its replayed fight summons her itself (stageFight).
   elenaResidentWanted:()=>elenaFight.residentWanted(!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest)),
   resetCombatTransient(){told?.party?.revive?.();slow.left=0;restoreSlowZoom();elenaFight.resetCombat?.();},
-  get cutActive(){return elenaFight.cutActive||gather.shotUp||shots.active||told?.stage?.active===true;},
+  get cutActive(){return turning()||gather.shotUp||shots.active||told?.stage?.active===true;},
   get endingActive(){return elenaFight.endingActive;},
   // The warrior lies in the wagon bed during the opening: main.js keeps him off the ground snap.
   get holdsPlayer(){return scene.active&&scene.sleeping===true;},
@@ -2427,8 +2429,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // Elena's turn plays as a short cut: captions and lines only, nothing else moves on.
    elenaInput.mapId=mapId;elenaInput.step=log.step();elenaInput.player=api.getPlayer?.()??null;
    elenaFight.update(dt,elenaInput);elenaInput.step=null;elenaInput.player=null;
-   cinema(elenaFight.cutActive||gather.shotUp||told?.stage?.active===true);
-   if(elenaFight.cutActive){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
+   cinema(turning()||gather.shotUp||told?.stage?.active===true);
+   if(turning()){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}
    syncNear(dt);blossoms?.update(dt,api.getPlayer?.()?.position?.z??0);
@@ -2490,7 +2492,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // bodies (body-block.js). Not in a scene that places him itself, at the wagon lift, or under a gallop
   // charge's monsters (the charge rams them). bodyList is reused; nothing here is kept between calls.
   blockBodies(position,previous,radius,monsters=true){
-   if(!started||disposed||scene.active||lift.holding||elenaFight.cutActive)return 0;
+   if(!started||disposed||scene.active||lift.holding||turning())return 0;
    let count=0;
    for(const member of cast){
     if(member.npc.clue===true||member===fallen.member)continue;

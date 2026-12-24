@@ -59,14 +59,14 @@ function createFoes(battle){
  const made=[];let report=null;
  return {made,fail:0,module:{createChapterEnemyFactory({onDefeat}){report=onDefeat;return {
   async create({kind,id,x,z,isCurrent}){await null;if(battle.foes.fail>0){battle.foes.fail--;throw new Error('offline');}if(!isCurrent())throw Object.assign(new Error('cancelled'),{name:'AbortError'});
-   const profile={...CHAPTER_COMBAT[kind]},encounter={active:true,kind,profile,brain:{hp:profile.hp,maxHp:profile.hp,engaged:false,returning:false},actor:{position:new Vector3(x,0,z)},spawn:{x,z},corpseGone:false};
+   const profile={hp:100,...CHAPTER_COMBAT[kind]},encounter={active:true,kind,profile,brain:{hp:profile.hp,maxHp:profile.hp,engaged:false,returning:false},actor:{position:new Vector3(x,0,z)},spawn:{x,z},corpseGone:false};
    const handle={id,kind,disposed:false,encounter,dispose(){handle.disposed=true;const i=battle.encounters.indexOf(encounter);if(i>=0)battle.encounters.splice(i,1);}};
    battle.encounters.push(encounter);made.push(handle);return handle;},dispose(){}};}},
   // Everybody who stands falls.
   fell(){let n=0;for(const row of made)if(!row.disposed&&row.encounter.brain.hp>0){row.encounter.brain.hp=0;row.encounter.active=false;report({id:row.id,kind:row.kind,position:row.encounter.actor.position});row.encounter.corpseGone=true;n++;}return n;}};
 }
 
-export function createChapter2({lang='ko',at=null,local=null,ownWagon=false,records=null,load,member=null,warn=false,touch=false,fencer=async()=>({pose(){},trail(){},cloth(){},dispose(){}})}={}){
+export function createChapter2({lang='ko',at=null,local=null,ownWagon=false,records=null,load,member=null,warn=false,touch=false,makeTurn=null,fencer=async()=>({pose(){},trail(){},cloth(){},dispose(){}})}={}){
  setTypewriterEnabled(false);
  const {document,window}=parseHTML('<html><body><main id="app"></main></body></html>'),root=document.getElementById('app'),engine=new NullEngine(),scene=new Scene(engine);
  window.matchMedia=query=>({matches:touch&&query.includes('coarse'),addEventListener(){},removeEventListener(){}});
@@ -79,7 +79,7 @@ export function createChapter2({lang='ko',at=null,local=null,ownWagon=false,reco
  // records: the wagons the map itself has placed (story.js hidePlacedWagon). ownWagon: the story's real one rolls (story.js carriage).
  const world={camera,scene,mapId:state.mapId,...records&&{authoredPlacements:{records}},cave:false,terrain:{heightAt:()=>0,place(){}},navigation:{obstacles:[],grids:new Map(),free:()=>true,findFree:p=>({x:p.x,z:p.z}),constrain(){},path:(from,to)=>[{x:to.x,z:to.z}]},v03Remaster:sky,chapterResidents:null};
  const foes=battle.foes=createFoes(battle);let raid=null,shell=null,director=null;const errors=[],sounds=[],marks=[];
- world.chapterResidents={raid:()=>raid??=createWaveRaid({world,battle,getPlayer:()=>hero,onDefeat:event=>story.defeat(event),loadEnemies:async()=>foes.module,onError:(...a)=>errors.push(a)})};
+ world.chapterResidents={raid:()=>raid??=createWaveRaid({world,battle,getPlayer:()=>hero,onDefeat:event=>story.defeat(event),loadEnemies:async()=>foes.module,loadBeasts:async()=>({createCorruptedBeastFactory:foes.module.createChapterEnemyFactory}),onError:(...a)=>errors.push(a)})};
  // local: the browser's own storage, for what no record holds (scene-skip.js).
  const api={root,save:{journey,touch(){},...local&&{local,edition:'moonforest-0.4'}},world,battle,input:{suspended:false,setSuspended(on){this.suspended=on;}},actions:{},toast(){},setMapMarkers(rows){marks.splice(0,marks.length,...rows);},placeProps:async()=>true,getPlayer:()=>hero,getController:()=>controller,getState:()=>state,playerModel:()=>({}),forwardYaw:()=>0,attackPower:()=>10,playerRadius:()=>.35,
   playSound(name){sounds.push(name);},settleQuest:()=>true,hasSettledQuest:()=>false,creditGold:()=>0,setScore(){},setQuiet(){},holdCombatMusic(){},cancelAttack(){},showHealNumber(){},
@@ -97,8 +97,8 @@ export function createChapter2({lang='ko',at=null,local=null,ownWagon=false,reco
   get ready(){return world.mapId===wagon.map&&!!story.member('driver');},get driver(){return story.member('driver');},edge:()=>({x:-88,z:-12}),
   begin(from){this.on=true;this.rides++;this.roll(from,0,0);return true;},roll(along){const at=this.at;at.along=along;at.x=wagon.x-Math.sin(wagon.yaw)*along;at.z=wagon.z-Math.cos(wagon.yaw)*along;return at;},end(){this.on=false;}};
  director=createStageDirector({doc:document,api,party,carriage:()=>ownWagon?story.carriage:carriage,member:id=>id==='rika'?stage?.rival?.member??null:story.member(id),rehome:one=>story.rehome(one),others:()=>story.people,sound:name=>sounds.push('stage:'+name),sky:cue=>stage?.cueSky(cue)});
- stage=createChapterStage({api,story,party,director,chat,content,sound:name=>sounds.push(name),makeRival:()=>createPartyRival({api,doc:document,host:root,makeFencer:fencer,random:()=>.5})});
- story.attach({stage:director,party,use:npc=>stage.use(npc),part:event=>stage.part(event),rested:()=>stage.rested(),gone:npc=>stage.gone(npc),get leading(){return stage.leading;},get toward(){return stage.toward;},catchDeath:()=>stage.catchDeath(),get behind(){return stage.behind;},get busy(){return stage.busy;}});
+ stage=createChapterStage({api,story,party,director,chat,content,sound:name=>sounds.push(name),makeRival:()=>createPartyRival({api,doc:document,host:root,makeFencer:fencer,random:()=>.5}),...(makeTurn?{makeTurn:()=>makeTurn({api,party})}:{})});
+ story.attach({stage:director,party,use:npc=>stage.use(npc),part:event=>stage.part(event),rested:()=>stage.rested(),gone:npc=>stage.gone(npc),get turn(){return stage.turn;},get leading(){return stage.leading;},get toward(){return stage.toward;},catchDeath:()=>stage.catchDeath(),get behind(){return stage.behind;},get busy(){return stage.busy;}});
  function go(map){state.mapId=world.mapId=map;state.character=CHARACTER[map];world.cave=map==='witch-cave';if(raid){raid.dispose();raid=null;}battle.encounters.length=0;}
  const quests=content.QUESTS;
  shell={document,window,scene,engine,content,story,party,director,stage,chat,battle,controller,hero,state,world,api,foes,bodies,sky,sounds,errors,marks,go,quests,
@@ -150,6 +150,8 @@ export async function play(g,step=g.step,{onLine=null}={}){
  else if(step.type==='defeat'){stand({x:step.at.x,z:step.at.z-2});for(let i=0;i<200&&!over();i++){if(i===20)stand({x:step.at.x,z:step.at.z-2});await g.frames(15);g.foes.fell();}}
  // Nothing is pressed: his body calls by itself.
  else if(step.type==='numb'){stand({x:step.at.x,z:step.at.z-2});await g.until(over,1800);}
+ // Told by the boss of chapter 1 (makeTurn); here it is not on hand, and the story goes on.
+ else if(step.type==='turn'){await g.until(over,900);}
  // Nor is the bout fought: it ends in its own time.
  else if(step.type==='duel'){if(step.at)stand(step.at);await g.until(over,3600);}
  else if(step.beat){await g.until(()=>g.director.waiting||over());onLine?.(null,-1,step.id);g.click('.v04-beat');await g.until(over,400);}

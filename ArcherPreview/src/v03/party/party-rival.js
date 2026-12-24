@@ -1,7 +1,10 @@
 // Rika at the heart of the cave (0.4, chapter 2, E33): the player is Elena, and the one who comes in with a sword is the
 // heroine of chapter 1, in the stance Baltan taught her and Joachim both. She is fenced by the duel's own longsword
 // (party-fencer.js visible, party-duelist.js); Elena can only throw light. The bout is not there to be won: it ends when
-// either of them is worn down far enough, and the story goes on (party/chapter-stage.js).
+// Elena is worn down far enough, and the story goes on (party/chapter-stage.js).
+// She cannot be killed (user 2026-12-24): struck down, she is gone, and a breath later she walks in again from where she first
+// came in, whole, and quicker than before. It is what the player of chapter 1 did, seen from the other side: nothing Elena has
+// lost comes back to her. A bout says how it goes (data/chapter2.js `bout`): how much each of her lives takes, when it ends.
 //
 // She turns small bolts aside with the blade while she holds a guard; a lance goes through. Everything of her belongs to
 // one bout on one map visit (dispose()).
@@ -10,12 +13,17 @@ import {armoredDamage} from '../../equipment-stats.js';
 import {createDuelist} from './party-duelist.js';
 import {createPartyFencer} from './party-fencer.js';
 
-export const RIVAL=Object.freeze({hp:940,ends:.34,playerEnds:.24,longest:95,parry:.46,reach:22,radius:.36,damage:15,seek:3.4});
+// down, back: seconds she lies out of the world and until she is let at Elena again. Each return: more of the bolts turned aside, a
+// harder and a quicker blade (the player of chapter 1 knows the way by then).
+export const RIVAL=Object.freeze({hp:420,playerEnds:.24,longest:95,parry:.38,parryMore:.09,parryMost:.76,reach:22,radius:.36,damage:15,harder:.14,quicker:.07,down:1.15,back:.9,seek:3.4});
+const BOUT=Object.freeze({hp:RIVAL.hp,rises:3,ends:RIVAL.playerEnds,longest:RIVAL.longest});
 const STYLE='v04-rival-style',CSS=`
 .v04-rival{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:26;width:min(460px,calc(52vw / var(--v03-ui,1)));text-align:center;color:#f7e8c9;pointer-events:none;opacity:0;transition:opacity .5s ease}
 .v04-rival.is-in{opacity:1}
 .v04-rival b{display:block;font:600 16px/1.3 var(--v03-font,inherit);letter-spacing:.18em;margin-bottom:5px;text-shadow:0 2px 6px #000}
 .v04-rival i{display:block;height:9px;border:1px solid #dfb48199;border-radius:5px;background:#17110cd0;overflow:hidden}
+.v04-rival span{display:block;height:14px;margin-top:3px;font:13px/14px var(--v03-font,inherit);letter-spacing:.3em;color:#d9b6f5;text-shadow:0 1px 4px #000}
+.v04-rival.is-risen i::after{transition:transform .8s cubic-bezier(.2,.7,.2,1)}
 .v04-rival i::after{content:'';display:block;height:100%;width:100%;background:linear-gradient(90deg,#7a4a9c,#c79be8);transform-origin:left;transform:scaleX(var(--hp,1));transition:transform .18s ease}
 html[data-v03-talk] .v04-rival,html[data-v03-cinema] .v04-rival{opacity:0}
 /* On a phone the top edge is taken: his HP on the left, the notices in the middle (seen 2026-12-24). It stands where the bars of the other great foes stand. */
@@ -25,11 +33,21 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
 export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFencer=createPartyFencer,random=Math.random}){
  if(doc.head&&!doc.getElementById(STYLE)){const style=doc.createElement('style');style.id=STYLE;style.textContent=CSS;doc.head.append(style);}
- const bar=doc.createElement('div'),title=doc.createElement('b'),track=doc.createElement('i');bar.className='v04-rival';title.textContent=name;bar.append(title,track);host?.append(bar);
+ const bar=doc.createElement('div'),title=doc.createElement('b'),track=doc.createElement('i'),tally=doc.createElement('span');bar.className='v04-rival';title.textContent=name;tally.setAttribute('aria-hidden','true');bar.append(title,track,tally);host?.append(bar);
  const self={x:0,z:0,yaw:0},before={x:0,z:0},pos=new Vector3(),spot=new Vector3(),aim=new Vector3(),struck={id:-1,set:new Set()},duelist=createDuelist({random});
  let fencer=null,job=null,disposed=false,active=false,clock=0,flinch=0,over=null,observer=null,drawDt=0,scene=null,cutId=-1;
+ // This bout: its terms, how often she has got up, where she comes in, how long she has been down (null: she stands).
+ let terms=BOUT,rises=0,fallen=null,wait=0,onRise=null;const door={x:0,z:0,yaw:0};
  const battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  const brain={hp:RIVAL.hp,maxHp:RIVAL.hp,mode:'idle',defense:null};
+ const parry=()=>Math.min(RIVAL.parryMost,RIVAL.parry+RIVAL.parryMore*rises);
+ // The world's own end for her (a rift of light), and the same light where she comes in.
+ const light=()=>api.world?.v03?.bossSkillVfx?.mended?.({x:self.x,y:ground(self.x,self.z),z:self.z});
+ function fall(){fallen=0;foe.active=false;fencer?.show?.(false);light();sound('v04_emblem_shatter',{volume:.5,rate:.8,position:at()});bar.style.setProperty('--hp','0');}
+ function rise(){
+  fallen=null;rises++;self.x=door.x;self.z=door.z;self.yaw=door.yaw;brain.hp=brain.maxHp;foe.active=true;wait=RIVAL.back;flinch=0;duelist.reset();fencer?.show?.(true);light();sound('v04_heartbeat',{volume:.9});
+  bar.classList.add('is-risen');bar.style.setProperty('--hp','1');tally.textContent='✦'.repeat(rises);onRise?.(rises);
+ }
  // What the light flies at (party-magic.js), and what her blade is meant for.
  const foe={active:false,kind:'rika',actor:{position:pos},brain,radius:RIVAL.radius,bodyRadius:RIVAL.radius,attackBodyHeight:1.68,renderVisible:true,rival:true,
   // Where the numbers over her stay (damage-numbers.js follows whoever was hit): without it the first hit stopped the game (2026-12-24).
@@ -50,39 +68,49 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
     .catch(error=>{job=null;if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] rival unavailable',error);return false;});
   },
   place(x,z,yaw=0){self.x=x;self.z=z;self.yaw=yaw;at();},
-  begin(){active=foe.active=true;over=null;clock=0;brain.hp=RIVAL.hp;bar.style.setProperty('--hp','1');bar.classList.add('is-in');duelist.reset();},
-  end(){active=foe.active=false;bar.classList.remove('is-in');duelist.leave();duelist.ctrl.triggerGuard?.('vom_tag',{keepHolding:true});},
+  get rises(){return rises;},get down(){return fallen!==null;},
+  // terms: {hp, rises, ends, longest, reach} (see BOUT); rise(n): she has got up for the nth time.
+  begin(bout=null,{rise:heard=null}={}){
+   terms={...BOUT,...bout};onRise=heard;rises=0;fallen=null;wait=0;door.x=self.x;door.z=self.z;door.yaw=self.yaw;mark.bodyRadius=terms.reach??.34;
+   active=foe.active=true;over=null;clock=0;brain.hp=brain.maxHp=terms.hp;tally.textContent='';bar.classList.remove('is-risen');bar.style.setProperty('--hp','1');bar.classList.add('is-in');fencer?.show?.(true);duelist.reset();
+  },
+  end(){active=foe.active=false;fallen=null;fencer?.show?.(true);bar.classList.remove('is-in');duelist.leave();duelist.ctrl.triggerGuard?.('vom_tag',{keepHolding:true});},
   // Elena's light reaches her. Returns 'hit' or 'blocked'.
   take({damage,heavy=false,x=0,z=0}){
-   if(!active||!(brain.hp>0))return 'missed';at();
-   if(!heavy&&!duelist.cutting&&random()<RIVAL.parry){api.world?.v03?.swordParrySparks?.(new Vector3(self.x-x*.5,pos.y+1.25,self.z-z*.5),{clash:false});sound('v04_sword_parry',{volume:.7,position:pos});return 'blocked';}
-   const cut=Math.max(1,Math.round(damage));brain.hp=Math.max(0,brain.hp-cut);bar.style.setProperty('--hp',String(brain.hp/RIVAL.hp));
+   if(!active||fallen!==null||!(brain.hp>0))return 'missed';at();
+   if(!heavy&&!duelist.cutting&&random()<parry()){api.world?.v03?.swordParrySparks?.(new Vector3(self.x-x*.5,pos.y+1.25,self.z-z*.5),{clash:false});sound('v04_sword_parry',{volume:.7,position:pos});return 'blocked';}
+   const cut=Math.max(1,Math.round(damage));brain.hp=Math.max(0,brain.hp-cut);bar.classList.remove('is-risen');bar.style.setProperty('--hp',String(brain.hp/brain.maxHp));
    if(heavy){flinch=.34;self.x+=x*.55;self.z+=z*.55;}
    battle()?.onDamage?.(new Vector3(pos.x,pos.y+1.75,pos.z),cut,heavy,'enemy',0,false,foe);return 'hit';
   },
-  // One step of the bout. Returns 'won' | 'lost' | 'time' once it is over.
+  // One step of the bout. Returns 'lost' | 'time' once it is over: there is no winning it.
   update(dt,playing){
    drawDt=Math.min(.1,drawDt+Math.max(0,dt));if(!active||!playing||over)return over;const actor=hero(),b=battle(),combat=b?.combat;if(!actor||!fencer)return null;clock+=dt;
+   // The power that has broken out of her burns her up (bout.drain: a share of her life each second).
+   if(terms.drain&&combat){const top=b.playerMaxHp??combat.maxHp??100;if(combat.hp>top*terms.ends)combat.hp=Math.max(top*(terms.ends-.01),combat.hp-dt*top*terms.drain);}
+   if(brain.hp<=0&&fallen===null)fall();
+   if(fallen!==null){fallen+=dt;if(fallen<RIVAL.down)return over;if(rises>=terms.rises)return over='lost';rise();}
+   if(wait>0)wait-=dt;
    mark.actor=actor;const p=actor.position,d=Math.hypot(p.x-self.x,p.z-self.z);
    if(flinch>0)flinch-=dt;
-   else{
-    const step=duelist.update(dt,{self,foe:mark,d,crowd:1});before.x=self.x;before.z=self.z;
+   else if(wait<=0){
+    const step=duelist.update(dt*(1+RIVAL.quicker*rises),{self,foe:mark,d,crowd:1});before.x=self.x;before.z=self.z;
     const turn=wrap((step.yaw??self.yaw)-self.yaw);self.yaw+=Math.max(-dt*5.2,Math.min(dt*5.2,turn));self.x+=step.dx;self.z+=step.dz;
     api.world?.navigation?.constrain?.(self,before,RIVAL.radius);
     const moving=duelist.cutting,now=duelist.state;if(moving&&now.strikeId!==cutId){cutId=now.strikeId;const heavy=(now.transition?.powerTier??1)>=3;sound(heavy?'v04_sword_heavy':'v04_sword_swing',{volume:heavy?.42:.36,rate:1,position:at()});}
     duelist.blows([mark],self,struck,(_,{power,heavy})=>{
-     if(!combat||combat.invulnerable>0||!(combat.hp>0))return;const max=b.playerMaxHp??combat.maxHp??100,floor=Math.round(max*(RIVAL.playerEnds-.06)),damage=armoredDamage(RIVAL.damage*power+max*.05,combat.defense);
+     if(!combat||combat.invulnerable>0||!(combat.hp>0))return;const max=b.playerMaxHp??combat.maxHp??100,floor=Math.round(max*(terms.ends-.06)),damage=Math.round(armoredDamage(RIVAL.damage*power+max*.05,combat.defense)*(1+RIVAL.harder*rises));
      combat.hp=Math.max(floor,combat.hp-damage);combat.invulnerable=Math.max(combat.invulnerable??0,.45);combat.onPlayerDamaged?.();b.playerHit?.(heavy?.42:.26);b.playerReaction?.start?.(p.subtract(at()),{recoil:true,...(heavy?{distance:.7}:{})});
      b.onDamage?.(new Vector3(p.x,p.y+1.6,p.z),'−'+damage,false,'player',0,false);b.onChange?.(b);sound('player_hit',{volume:.6});
     });
    }
    const share=(b?.playerHp??1)/(b?.playerMaxHp||1);
-   if(brain.hp<=RIVAL.hp*RIVAL.ends)over='won';else if(share<=RIVAL.playerEnds)over='lost';else if(clock>=RIVAL.longest)over='time';
+   if(share<=terms.ends)over='lost';else if(clock>=terms.longest)over='time';
    return over;
   },
   // For the told scenes (stage-director.js): somebody with a place and a face.
   member:{npc:{id:'rika'},visual:{height:1.7,get settled(){return job;},roam(){},talk(){},get position(){return self;},place(x,y,z,yaw){self.x=x;self.z=z;self.yaw=yaw;at();}}},
-  inspect:()=>({active,ready:!!fencer,over,hp:brain.hp,clock,x:self.x,z:self.z}),
+  inspect:()=>({active,ready:!!fencer,over,hp:brain.hp,rises,down:fallen!==null,clock,x:self.x,z:self.z}),
   dispose(){if(disposed)return;disposed=true;active=foe.active=false;if(observer)scene?.onBeforeRenderObservable?.remove(observer);observer=null;fencer?.dispose();fencer=null;bar.remove();},
  };
 }

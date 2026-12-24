@@ -39,7 +39,7 @@ const PAINTINGS=Object.freeze({
  'demon-throne':new URL('../chapter2/demon-throne.webp',import.meta.url).href,
  hand:new URL('../chapter2/hand.webp',import.meta.url).href,
 });
-const GOBLIN='goblin-warrior',ARCHER='goblin-archer',HOB='hobgoblin-boss',SHAMAN='goblin-shaman',RISEN='zombie',GHOUL='ghoul-warrior';
+const GOBLIN='goblin-warrior',ARCHER='goblin-archer',HOB='hobgoblin-boss',SHAMAN='goblin-shaman',RISEN='zombie',BEAST='corrupted-wolf';
 const PALISADE={x:0,z:57,radius:15},FROM={x:0,z:68};
 export const PLACES=Object.freeze({
  wagon:Object.freeze({x:-78.4,z:-29.4,yaw:-2.078}),horse:Object.freeze({x:-81.8,z:-31.4,radius:4}),
@@ -50,7 +50,7 @@ export const PLACES=Object.freeze({
 // On the lookout hill of the plains (great-plains-layout-base.js PLAINS_LOOKOUT), under and past its old oak.
 const HERBS=Object.freeze([{x:-29.2,z:-15.4},{x:-22.6,z:-18.2},{x:-25.4,z:-23.6}]);
 const SPRING_SUMMER_ONLY=['E30/bell','E30/stand','E30/dart','E30/numb','E30/run','E30/reach','E30/close1','E30/close2','E30/close3','E30/farewell','E30/silence','E30/rage'];
-const DARK=['E31/door','E31/woods','E31/cave','E32/lab','E32/dark','E32/halian','E32/sleepless','E32/road','E33/rika','E33/duel','E33/fall','E34/table','E34/room','E34/relief','E34/hand'];
+const DARK=['E31/door','E31/woods','E31/cave','E32/lab','E32/dark','E32/halian','E32/sleepless','E32/road','E33/rika','E33/duel','E33/fear','E33/turn','E33/witch','E33/fall','E34/table','E34/room','E34/relief','E34/hand'];
 const HALIAN_AWAY=['E22/alarm','E22/gate','E22/wound','E22/tend','E22/meet','E22/cover','E28/forest','E28/camp','E28/vial',...SPRING_SUMMER_ONLY,...DARK];
 // From the last alarm on the village is behind its doors (he sends the wounded to the inn), and it knows nothing yet of
 // that evening: nobody stands in the street with a summer day's talk while he lies at the gate, nor when she comes by later.
@@ -112,11 +112,12 @@ const NPCS=Object.freeze([
 export function elenaJournal(lang){
  const i=LANG[lang]??1,word=key=>WORDS[key][i];
  const DIALOGUES=Object.fromEntries(Object.entries(LINES).map(([id,rows])=>{
-  const lines=[];let cue=null;
+  // crop, fx (dialogue.js, painted-fx.js): how the painting is looked at from here on, and what happens in it, until a cue says otherwise.
+  const lines=[];let cue=null,crop=null,fx=null;
   for(const row of rows){
-   if(!Array.isArray(row)){cue={...cue,...row};continue;}
+   if(!Array.isArray(row)){const {crop:look,fx:show,...rest}=row;if(look!==undefined){crop=look;fx=null;}if(show!==undefined)fx=show;if(Object.keys(rest).length)cue={...cue,...rest};continue;}
    const [who,picture,...texts]=row;
-   lines.push({who,text:texts[i],...(typeof picture==='string'?{illustration:PAINTINGS[picture]}:picture===1?{face:'saint',...(texts[0].startsWith('(')?{self:true}:{})}:{}),...(cue?{cue}:{})});cue=null;
+   lines.push({who,text:texts[i],...(typeof picture==='string'?{illustration:PAINTINGS[picture],...(crop?{crop}:{}),...(fx?{fx}:{})}:picture===1?{face:'saint',...(texts[0].startsWith('(')?{self:true}:{})}:{}),...(cue?{cue}:{})});cue=null;
   }
   return [id,lines];
  }));
@@ -221,7 +222,7 @@ export function elenaJournal(lang){
   ]),
   quest('E32',120,[
    ['lab',scene('witch-cave','c2-lab',{wait:1})],
-   ['dark',{type:'defeat',map:'witch-cave',count:4,at:{x:-35,z:-18,radius:15},raid:raid([RISEN,RISEN,GHOUL,RISEN],{from:{x:-35,z:-6},maxAlive:3,hp:.6,damage:.7})}],
+   ['dark',{type:'defeat',map:'witch-cave',count:4,at:{x:-35,z:-18,radius:15},raid:raid([RISEN,BEAST,RISEN,BEAST],{from:{x:-35,z:-6},maxAlive:3,hp:.6,damage:.7})}],
    ['halian',scene('witch-cave','c2-halian',{wait:1.2})],
    ['sleepless',scene('witch-cave','c2-sleepless',{wait:.8})],
    // The spring they had spoken of, and the wagon chapter 1 begins with, seen from where its driver sees her.
@@ -229,7 +230,13 @@ export function elenaJournal(lang){
   ]),
   quest('E33',0,[
    ['rika',scene('witch-cave','c2-rika',{carry:'warrior-v5',wait:1.6})],
-   ['duel',{type:'duel',map:'witch-cave',at:near(PLACES.rival,14),chat:'c2-duel'}],
+   // She cannot be killed (party-rival.js): she comes in again, whole, and Elena has less left each time. The first bout ends when she has got
+   // up twice and is struck down again, or Elena is at half; the second only one way.
+   ['duel',{type:'duel',map:'witch-cave',at:near(PLACES.rival,14),chat:'c2-duel',bout:{hp:360,rises:2,ends:.46,longest:100},says:['c2-rise-1','c2-rise-2','c2-rise-3']}],
+   ['fear',scene('witch-cave','c2-fear',{wait:.2})],
+   // The turn of chapter 1, seen from inside it (party/elena-turn-play.js).
+   ['turn',{type:'turn',map:'witch-cave'}],
+   ['witch',{type:'duel',map:'witch-cave',at:near(PLACES.rival,20),chat:'c2-witch',form:'witch',bout:{hp:520,rises:4,ends:.2,longest:110,drain:.004,reach:1.15},says:['c2-witch-1','c2-rise-4','c2-witch-2','c2-rise-5','c2-witch-3']}],
    ['fall',scene('witch-cave','c2-fall',{wait:.2})],
   ]),
   quest('E34',0,[

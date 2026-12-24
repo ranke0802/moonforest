@@ -112,7 +112,8 @@ test('who speaks: in the picture or a voice from beside it, never the one who ha
    const role=line.who==='리카'&&set==='altarFall'?null:STAGED[line.who];assert.ok(role?STAGE_SETS[set].people[role]:AWAY.has(line.who)||line.who==='리카'||line.who==='마부'&&STAGE_SETS[set].ride,`${key}: ${line.who} speaks in ${set}`);
   }
   for(const line of lines){
-   assert.ok(!(fallen&&line.who==='요아힘'),`${key}: ${line.text}`);
+   // One line is his after the fall: the last of the chapter, in the dark.
+   if(fallen&&line.who==='요아힘')assert.ok(key==='E34/hand'&&line===lines.at(-1),`${key}: ${line.text}`);
    if(line.face)assert.ok(!row.dark,`${key}: ${line.text} shows the saint`);if(line.who==='엘레나'&&!line.illustration)assert.equal(!!line.face,!row.dark,`${key}: ${line.text}`);
    assert.ok(!line.who||portraitFor(line.who),line.who+' has a portrait');
   }
@@ -138,7 +139,9 @@ test('no step can end without a way on: kills that can be counted, a place to re
   if(step.type==='swap'&&!step.beat)assert.ok(row.members.length===2&&row.swap!==false,key);
   if(step.beat){assert.ok(step.beat.codes.length>1&&story.WORDS[step.beat.word],key);assert.ok(STAGE_SETS[step.beat.cue.set],key);}
   if(step.chat)assert.ok(story.DIALOGUES[step.chat],key);
-  assert.ok(['scene','defeat','talk','tend','swap','use','numb','duel','reach'].includes(step.type),key);
+  for(const id of step.says??[])assert.ok(story.DIALOGUES[id]?.length,key+': '+id);
+  if(step.bout)assert.ok(step.bout.longest>0&&step.bout.rises>0&&(step.says?.length??0)>=step.bout.rises,key+': an end in time, a line for every time she gets up');
+  assert.ok(['scene','defeat','talk','tend','swap','use','numb','duel','turn','reach'].includes(step.type),key);
  }
 });
 test('five languages in every row: none empty, none in another’s letters',()=>{

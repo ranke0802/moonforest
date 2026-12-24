@@ -1,6 +1,7 @@
 // Dialogue box. One line at a time; click, Enter, Space or E advances.
 // Lines type out (typewriter.js); the first input while a line is typing
 // shows the whole line, the next one advances.
+import {createPaintedFx} from './painted-fx.js';
 import {t,speaker} from './i18n.js';
 import {createTypewriter} from './typewriter.js';
 import {createTextBlip} from './text-blip.js';
@@ -51,7 +52,8 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  // Speaker art on the left, behind the box. Swapped only when the speaker changes.
  const portrait=doc.createElement('img');portrait.className='v03-dialogue-portrait';portrait.alt='';portrait.decoding='async';portrait.draggable=false;portrait.hidden=true;
  layer.append(portrait,box);mount.append(layer);
- let writing=0,shownArt=null,shownHero=false,shownJournal=false,artToken=0,artFallbackTimer=null,disposed=false;
+ const paintFx=createPaintedFx({doc,layer,before:box});
+ let writing=0,shownArt=null,shownHero=false,shownJournal=false,shownCrop=null,wantedCrop=null,artToken=0,artFallbackTimer=null,disposed=false;
  const decodedArts=new Set(),warmedImages=new Map(),warmingPromises=new Map(),warmTimers=new Set(),view=doc.defaultView;
  const canAsyncDecode=typeof portrait.decode==='function'&&typeof view?.Image==='function';
  function warmArt(art){
@@ -94,7 +96,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  // A held press: one from a person inside the minimum hold of the line now up.
  const held=event=>trusted(event)&&holding(shownAt,now());
  const clearArtFallback=()=>{if(artFallbackTimer!=null){clearTimeout(artFallbackTimer);artFallbackTimer=null;}};
- const hideArt=()=>{artToken++;clearArtFallback();shownArt=null;shownHero=false;shownJournal=false;portrait.hidden=true;portrait.removeAttribute('src');portrait.classList.remove('is-in','is-hero','is-journal');};
+ const hideArt=()=>{artToken++;clearArtFallback();shownArt=null;shownHero=false;shownJournal=false;shownCrop=null;portrait.hidden=true;portrait.removeAttribute('src');portrait.classList.remove('is-in','is-hero','is-journal');};
  // The art shows only once this element itself has it. decodedArts only says a probe decoded it
  // earlier, and the browser may have let that copy go since (memory pressure: a phone in a big scene).
  // The new src then loads again, and Chrome keeps painting the previous picture meanwhile, so the
@@ -102,7 +104,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  // the line flashed mid-talk; reproduced in Chrome with the image caches dropped).
  function commitArt(art,hero,journal,token=artToken){
   clearArtFallback();
-  shownArt=art;shownHero=hero;shownJournal=journal;
+  shownArt=art;shownHero=hero;shownJournal=journal;frameArt(wantedCrop);
   portrait.src=art;if(journal)portrait.dataset.drift=String(driftOf(art));
   if(portrait.complete===false){
    portrait.hidden=true;portrait.classList.remove('is-in');
@@ -119,9 +121,20 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   portrait.hidden=false;
   portrait.classList.remove('is-in');void portrait.offsetWidth;portrait.classList.add('is-in');
  }
- function showArt(art,{hero=false,journal=false}={}){
+ // A close look at one part of a painting (a line's cue crop: [x %, y %, how large]): the same picture, cut to as a film would.
+ function frameArt(crop){
+  shownCrop=crop;portrait.classList.toggle('is-crop',!!crop);if(!portrait.style?.setProperty)return;
+  if(!crop)return;
+  // The place on the painting is brought to the middle, above the words, as far as the picture reaches past the edges. A wide screen shows
+  // less of its foot (v03.css object-position 4%).
+  const w=layer.clientWidth||16,h=layer.clientHeight||9,tall=Math.max(1,w*9/16/h),wide=Math.max(1,h*16/9/w),zoom=crop[2];
+  const x=(crop[0]-50)*wide+50,y=crop[1]*tall-(tall-1)*(w/h>=1.9?4:50),move=(at,to)=>Math.max(-(100-at)*(zoom-1),Math.min(at*(zoom-1),to-at));
+  for(const [name,value] of [['x',x+'%'],['y',y+'%'],['dx',move(x,50)+'%'],['dy',move(y,40)+'%']])portrait.style.setProperty('--crop-'+name,value);portrait.style.setProperty('--crop',String(zoom));
+ }
+ function showArt(art,{hero=false,journal=false,crop=null}={}){
   if(!art){hideArt();return;}
-  if(art===shownArt&&hero===shownHero&&journal===shownJournal&&!portrait.hidden)return;
+  wantedCrop=crop;
+  if(art===shownArt&&hero===shownHero&&journal===shownJournal&&!portrait.hidden){if(String(crop)!==String(shownCrop)){frameArt(crop);revealArt(hero,journal);}return;}
   const token=++artToken;clearArtFallback();
   if(!canAsyncDecode||decodedArts.has(art)){commitArt(art,hero,journal,token);return;}
   // Hide the previous speaker immediately so a stale bitmap never flashes in the new speaker's framing.
@@ -143,7 +156,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  // (not set again), no entrance of the box. Anything else (a shop panel) sees it closed in
  // the same frame. cancel() and dispose() close at once.
  let closing=null;
- const hideNow=()=>{closing?.();closing=null;layer.hidden=true;talking(false);hideArt();};
+ const hideNow=()=>{paintFx.show(null);closing?.();closing=null;layer.hidden=true;talking(false);hideArt();};
  function close(){closing?.();closing=later(()=>{closing=null;if(!lines&&!choices)hideNow();});}
  // Returns true when the window was still up (a continuation).
  function reopen(){const kept=!!closing&&!layer.hidden;closing?.();closing=null;layer.hidden=false;talking(true);return kept;}
@@ -158,14 +171,14 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  const faceOf=line=>faces?(line.face?faceFor(line.face):null)??portraitFor(line.who):null;
  const talking=on=>{const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v03Talk='';else delete data.v03Talk;};
  function show(enter=true){
-  const line=lines[index];shownAt=now();who.textContent=line.who?speaker(line.who):'';who.hidden=!line.who;said.textContent=line.text;
+  const line=lines[index];shownAt=now();who.textContent=line.who?(line.fx==='black'?speaker(line.who).split(' · ').at(-1):speaker(line.who)):'';who.hidden=!line.who;said.textContent=line.text;
   // is-written: the line stands whole (the sign of a caption that goes on comes up then, v03.css).
   const mine=++writing;layer.classList.remove('is-written');void Promise.resolve(typewriter.start(text,line.text,{who:line.who??null})).then(()=>{if(mine===writing&&lines)layer.classList.add('is-written');});
  
   text.scrollTop=0;
   box.classList.toggle('is-self',line.who==='나'||line.self===true);
   const hero=line.who==='나'&&!line.illustration,journal=!!line.illustration;
-  showArt(line.illustration??faceOf(line),{hero,journal});
+  showArt(line.illustration??faceOf(line),{hero,journal,crop:journal?line.crop??null:null});paintFx.show(journal?line.fx??null:null);
   next.textContent=t(index===lines.length-1?'dialogue.close':'dialogue.next');setHint('E '+next.textContent);
   if(enter){box.classList.remove('is-in');void box.offsetWidth;box.classList.add('is-in');}
   // Each line as it shows (story.js: a cut sets its shot by it, elena-fight.js).
