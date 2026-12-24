@@ -55,7 +55,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
  let ready=false,disposed=false,live=0,serial=0,noise=.37;
  const preparation=Promise.resolve(prepare({meshes:[light.mesh,circles.mesh]},{includeInstanceVariants:false,keepPrograms:true})).then(()=>{ready=!disposed;}).catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.4] party magic preparation',error);});
  const slot=()=>({on:false,held:false,kind:0,dark:0,age:0,seconds:1,seed:0,size:1,strength:1,x:0,y:0,z:0,vx:0,vy:0,vz:0,follow:null,turn:0});
- const slots=Array.from({length:N},slot);
+ const slots=Array.from({length:N},slot),threat={id:0,heavy:false,seconds:0};
  // way: where it has been (x, y, z, metres flown), a ring of the last points; what is left of it fades after the bolt.
  const bolts=Array.from({length:MAGIC.bolts},()=>({...slot(),target:null,damage:0,heavy:false,pierce:0,last:null,rule:null,look:null,figure:0,small:false,way:new Float32Array(POINTS*4),points:0,head:0,flown:0,span:9,rung:0,fade:0}));
  const orbs=[0,1].map(()=>({on:false,x:0,y:0,z:0,t:0,dark:0,quiet:0,due:0,age:0}));
@@ -104,6 +104,8 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   const foe=crossed(s,bx,by,bz);
   if(foe){
    foeChest(foe,aim);const flat=Math.hypot(s.vx,s.vz)||1,result=onHit(foe,{damage:s.damage,heavy:s.heavy,stun:s.heavy?.3:.12,x:s.vx/flat,z:s.vz/flat});
+   // She was not there any more (a roll, party-rival.js): it flies on.
+   if(result==='evaded'){s.last=foe;s.target=null;return;}
    const skin=foeRadius(foe)*.8;strike(aim.x-s.vx*skin,aim.y,aim.z-s.vz*skin,s,ground(aim.x,aim.z));stats.hits++;if(!(foe.brain?.hp>0))stats.kills++;
    onSound(s.heavy?'burst-heavy':'burst',s.small);s.last=foe;s.damage*=.7;
    if(result==='blocked'||s.pierce--<=0){land(s);return;}
@@ -292,6 +294,12 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   },
   reset(){for(const s of slots){s.on=false;s.held=false;s.follow=null;}for(const s of bolts){s.on=false;s.target=null;s.last=null;s.fade=0;s.points=0;}for(const m of motes)m.on=false;for(const o of orbs)o.on=false;cross.on=false;flash.t=0;live=0;light.hide();circles.reset();},
   dispose(){if(disposed)return;this.reset();disposed=true;light.dispose();circles.dispose();releaseRuneStrip(scene);releaseVfxAtlas(scene);},
+  // The first of the lights on their way to this foe: {id, heavy, seconds}, or null. The same object every time.
+  coming(foe){
+   let best=null;const p=foe?.actor?.position;if(!p)return null;
+   for(const s of bolts){if(!s.on||s.last===foe||s.target&&s.target!==foe)continue;const dx=p.x-s.x,dz=p.z-s.z,d=Math.hypot(dx,dz);if(!s.target&&(dx*s.vx+dz*s.vz)/(d||1)<.9)continue;const seconds=d/s.rule.speed;if(!best||seconds<best.seconds){threat.id=s.seed;threat.heavy=s.heavy;threat.seconds=seconds;best=threat;}}
+   return best;
+  },
   inspect:()=>({live,ready,...stats,quads:light.quads,signs:circles.casters.map(c=>({mode:c.mode,chain:c.chain,stage:c.stage,gone:c.gone,radius:c.radius,lines:[...c.lines],dark:c.dark})),slots:[...bolts,...slots].filter(row=>row.on).map(row=>({kind:row.kind,age:row.age,figure:row.figure??null}))}),
  };
 }

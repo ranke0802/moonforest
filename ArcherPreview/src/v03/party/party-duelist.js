@@ -38,7 +38,7 @@ export const foeBody=foe=>Math.max(.3,foe?.bodyRadius??foe?.config?.radius??foe?
 export function createDuelist({random=Math.random}={}){
  const ctrl=createLeverController({}),between=([a,b])=>a+random()*(b-a),pick=list=>list[Math.floor(random()*list.length)%list.length];
  const walk={blend:0,phase:0,mode:'walk_fb',stride:.34,localFwd:0,localRight:0},out={dx:0,dz:0,yaw:null,struck:false};
- let left=0,linkWait=0,rest=.12,side=random()<.5?-1:1,sideFor=.8,dodge=0,dodgeX=0,dodgeZ=0,answer=false,feared=null,lastTo=null,engaged=false,leaping=false,idle=0;
+ let left=0,linkWait=0,rest=.12,side=random()<.5?-1:1,sideFor=.8,dodge=0,dodgeX=0,dodgeZ=0,answer=false,feared=null,lastTo=null,engaged=false,leaping=false,idle=0,tempo=1;
  const strikes=(from,to)=>to==='thrust'||classifyTransition(from,to,{}).isStrike;
  const cutting=()=>{const s=ctrl.state;return s.mode==='lever_move'&&!!s.transition?.isStrike;};
  function guard(id){if(ctrl.state.currentGuard===id&&ctrl.state.active)return;ctrl.triggerGuard(id,{keepHolding:true});}
@@ -52,6 +52,10 @@ export function createDuelist({random=Math.random}={}){
  }
  return {
   ctrl,walk,get state(){return ctrl.state;},get cutting(){return cutting();},get engaged(){return engaged;},get leaping(){return leaping;},
+  // Her pauses beside the plain ones (1).
+  get tempo(){return tempo;},set tempo(v){tempo=v>0?v:1;},
+  // The sword goes to meet a light: a guard, if it is not on its way to something else.
+  parry(){if(!cutting())guard(pick(['ochs_right','ochs_left','pflug_right','pflug_left']));},
   reset(){ctrl.reset();left=0;linkWait=0;rest=.12;dodge=0;answer=false;feared=null;lastTo=null;engaged=false;leaping=false;walk.blend=0;},
   // The blade is lowered once nobody is left (the body fades to its own stance).
   leave(){if(!engaged)return;engaged=false;leaping=false;left=0;ctrl.releaseToIdle();},
@@ -59,7 +63,7 @@ export function createDuelist({random=Math.random}={}){
   canLeap(d){return !cutting()&&d>=DUEL.leap[0]&&d<=DUEL.leap[1];},
   // self {x,z,yaw}; foe: whom he fights; d: distance between centres; crowd: how many stand within a sweep.
   // Returns this frame's step (dx,dz) and the way he faces; the caller keeps him out of walls.
-  update(dt,{self,foe,d,crowd=1,threat=null}){
+  update(dt,{self,foe,d,crowd=1,threat=null,calm=false}){
    const h=Math.min(.05,dt),p=foe.actor.position,toward=Math.atan2(p.x-self.x,p.z-self.z),body=foeBody(foe),want=DUEL.stand+body*.72;
    out.dx=out.dz=0;out.yaw=toward;
    if(!engaged){engaged=true;left=Math.round(between(DUEL.chain));rest=0;linkWait=0;
@@ -75,6 +79,8 @@ export function createDuelist({random=Math.random}={}){
     side=random()<.5?-1:1;dodge=DUEL.void.seconds;dodgeX=Math.cos(toward)*side*.92-Math.sin(toward)*.38;dodgeZ=-Math.sin(toward)*side*.92-Math.cos(toward)*.38;
     guard(side>0?'ochs_right':'ochs_left');answer=true;rest=0;linkWait=DUEL.void.seconds+.03;left=Math.max(left,2);}}
    if(!threat)feared=null;
+   // Out of breath: nothing but the guard, and round the foe.
+   if(calm&&!moving){rest=Math.max(rest,.12);left=0;leaping=false;}
    if(dodge>0){dodge-=h;const v=DUEL.void.distance/DUEL.void.seconds;out.dx+=dodgeX*v*h;out.dz+=dodgeZ*v*h;}
    else if(!moving){
     if(rest>0){
@@ -88,9 +94,9 @@ export function createDuelist({random=Math.random}={}){
      const reachable=leaping?d<=DUEL.leap[1]:d<=want+.85;
      if(reachable){
       const to=leaping?'alber':answer?(FLOW[s.currentGuard].find(id=>strikes(s.currentGuard,id))??null):next(crowd);leaping=false;answer=false;
-      if(to){cut(to);left--;linkWait=DUEL.link;}
+      if(to){cut(to);left--;linkWait=DUEL.link*tempo;}
       else{guard(pick(['ochs_right','ochs_left']));linkWait=DUEL.guardHold;}
-      if(left<=0){rest=between(DUEL.rest);left=0;}
+      if(left<=0){rest=between(DUEL.rest)*tempo;left=0;}
      }else if(leaping&&d>DUEL.leap[1])fwd=DUEL.step*1.9;
     }
    }

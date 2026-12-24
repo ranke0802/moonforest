@@ -79,7 +79,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // What the story asks besides who is there: roster.swap false keeps the played one; ghost: a companion who is gone (a
  // picture without light; ghostAt: where he lies); call: someone who can be called and does not stand here. stageAct:
  // party/stage-director.js draws both bodies. numb 0..1: his last fight. performing: one clip of its own (a herb pulled).
- let rival=null,lying=null,mayswap=true,ghost=null,ghostAt=null,call=null,stageAct=null,numb=0,performing=null,veiled=false;const slowed={x:0,y:0,run:false};
+ let rival=null,lying=null,mayswap=true,ghost=null,ghostAt=null,call=null,stageAct=null,numb=0,performing=null,veiled=false;const soon={id:null,heavy:true,seconds:0},slowed={x:0,y:0,run:false};
  // roster.place: where the one who is not played waits until the leader comes near ({x,z,yaw?,map}). Until they have met
  // he is there and nowhere else: not at her side after a load, a trip or another map (0.4, 2026-12-23).
  const waiting=()=>post!==null&&!met,atPost=()=>waiting()&&(!post.map||post.map===world()?.mapId);
@@ -638,6 +638,11 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   get staged(){return !!stageAct;},
   // Another body stands for the one who is played (elena-turn-play.js): this one goes on under it, unseen. cast, gathering: what she is doing.
   get veiled(){return veiled;},set veiled(on){on=on===true;if(on===veiled)return;veiled=on;const body=bodies.get(active);if(!on&&body?.shown)body.root?.setEnabled(true);},
+  // What of her light is on its way to a foe (party-magic.js coming); a lance is seen from the moment it leaves the wide circle.
+  incoming(foe){
+   const c=casting;if(c?.kind==='lance'&&!c.loosed&&foe?.actor){const p=foe.actor.position,q=hero()?.position;if(q){soon.id=c;soon.heavy=true;soon.seconds=Math.max(0,(c.spec.at-c.t)/c.spec.rate)+Math.hypot(p.x-q.x,p.z-q.z)/24;return soon;}}
+   return magic?.coming?.(foe)??null;
+  },
   get cast(){return casting;},get gathering(){return gather;},
   // Somebody to fight who is not of the field (party-rival.js), or null.
   set rival(value){rival=value;},get rival(){return rival;},

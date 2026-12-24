@@ -35,7 +35,7 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
  // Only joints are needed: the skin is let go, the sword stays as a place in the hand.
  else for(const mesh of [...container.meshes]){mesh.isVisible=false;mesh.isPickable=false;mesh.layerMask=0;mesh.receiveShadows=false;}
  if(!visible)for(const mesh of container.meshes.filter(row=>row.skeleton)){for(const child of [...mesh.getChildren()])child.parent=mesh.parent;mesh.skeleton=null;mesh.geometry?.dispose?.();}
- const names={idle:config.animations.idle};
+ const names={idle:config.animations.idle,...(visible?{dodge:config.animations.dodge}:{})};
  const animator=new CharacterAnimator(container.animationGroups,names,{bindingCacheSize:1,prewarmBindings:true});animator.transition('idle',{clipTime:0,loop:true});animator.update(0);
  const nodes=[...container.transformNodes,...container.meshes],find=name=>nodes.find(node=>short(node.name)===name)??null,sword=find('Golden_Oathblade');
  // Where the blade sits in the hand: her own sword's place in combat, on this skeleton's joint.
@@ -58,6 +58,10 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
    if(disposed)return;bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;
    animator.transition('idle',{loop:true,timeScale:.7,blendDuration:.12});animator.update(dt);root.computeWorldMatrix(true);
    bio.apply({leverState:state,floorY:y,targetWorldPos:aim,walk,bindPull:null});shown=true;
+  },
+  // The warrior's own roll, t seconds into its clip: the clip has her whole body, the sword stays in the hand.
+  roll(dt,{x,y,z,yaw,t}){
+   if(disposed||!names.dodge)return;bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;animator.transition('dodge',{clipTime:t,actionId:'roll',loop:false,blendDuration:.06});animator.update(dt);root.computeWorldMatrix(true);shown=true;trail?.update(null,'idle',clock+=dt);
   },
   // The blade's path through the air, as in the duel; ember for the heavy ones.
   trail(dt,state){

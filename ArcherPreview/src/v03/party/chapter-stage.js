@@ -259,6 +259,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
     if(led==='defeat'||led==='tend')turnRow(s);else syncRow();
     if(s?.type==='tend'||s?.beat)party.freshen?.();}
    if(state.mapId!==mapId){mapId=state.mapId;dropTurn();if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;if(!director?.opens?.(mapId))director?.leave();paintSky();}
+   if(rival)rival.lowered=s?.lowered===true;
    // Where the chapter wants no beasts (content.PEACE): they are out of sight, and it is nobody's fight.
    if(content.PEACE?.map===state.mapId)emptied(content.PEACE);
    // The same for the while of a few steps, and not once those have come whom the step itself sends (content.HUSH).

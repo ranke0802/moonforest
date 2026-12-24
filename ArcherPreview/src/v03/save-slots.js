@@ -166,6 +166,8 @@ export function createSaveSession({local,session,edition,now=()=>Date.now(),onSt
    slot=target;journey.rebind(slotPrefix(edition,target));try{local?.setItem(editionPrefix(edition)+LAST_KEY,String(slot));}catch{/* optional */}return true;
   },
   get available(){return usable(local);},
+  // One chapter's own things of this record, to be read whatever chapter is played (party/rival-skill.js).
+  journeyOf(chapter){const lane=chapter>1?'ch'+chapter+':':'';return {getItem:key=>{try{return local?.getItem(slotPrefix(edition,slot)+(chapterOwns(key)?lane:'')+key)??null;}catch{return null;}}};},
   // The raw storage, for slot export/restore (save-transfer.js).
   get local(){return local;},
   index:()=>readSlotIndex(local,edition),

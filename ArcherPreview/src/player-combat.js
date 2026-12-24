@@ -40,8 +40,7 @@ export class PlayerCombat {
     this.wolfRamRecovery=Math.max(this.wolfRamRecovery,recoverySeconds);return true;
   }
   recover(dt,player,onDamage,active=true){
-    // unrested: a bout in which what is lost stays lost (v03/party/party-rival.js).
-    const amount=this.passiveRecovery.update(dt,this.hp,this.maxHp,active&&this.unrested!==true);
+    const amount=this.passiveRecovery.update(dt,this.hp,this.maxHp,active);
     if(amount>0){
       this.hp+=amount;
       onDamage(player.position.add(new Vector3(0,playerDimensions(player).feedbackHeight,0)),`+${amount}`,false,'heal');

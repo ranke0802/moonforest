@@ -3,7 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createChapter2,play,useFrameClock} from './helpers/chapter2-fixture.js';
 import {createElenaTurnPlay} from '../src/v03/party/elena-turn-play.js';
+import {parseHTML} from 'linkedom';
+import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {createPartyRival} from '../src/v03/party/party-rival.js';
 import {createPaintedFx,PAINTED_FX} from '../src/v03/painted-fx.js';
+import {CHAPTER_ONE,chapterOneSpec,skillOf} from '../src/v03/party/rival-skill.js';
+import {createSaveSession} from '../src/v03/save-slots.js';
+import {GoldLoot} from '../src/gold-loot.js';
+import {createTownEconomy} from '../src/v03/town-economy.js';
+import {levelExperience} from '../src/v03/character-progression.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
 
 const quiet=t=>{const real=console.warn;console.warn=()=>{};t.after(()=>{console.warn=real;});};
@@ -64,16 +72,37 @@ test('while the turn is on its way she is held, and nothing can hurt the player'
  for(let i=0;i<900&&g.stage.turn?.phase!=='cut';i++){await g.frames(1);const saint=g.battle.encounters.find(foe=>foe.kind==='elena');if(g.stage.turn?.phase!=='coming')continue;if(saint){seen++;assert.equal(typeof saint.storyHold,'function');}assert.ok(!g.battle.combat||g.battle.combat.invulnerable>=.4);}
  assert.equal(g.stage.turn.phase,'cut');
 });
-test('the bouts: what Elena loses stays lost, each time Rika gets up costs her, and the first one ends by itself',async t=>{
+// User, 2026-12-24: "do not take Elena's strength when Rika rises": only the blade costs her anything, and what she heals is hers.
+test('the first bout: three falls and it goes on; nothing is taken from Elena for it, and she rests and heals as ever',async t=>{
  const {g}=world(t,'E33/duel');const at=g.story.log.step().at;g.hero.position.x=at.x;g.hero.position.z=at.z;
- assert.ok(await g.until(()=>g.stage.rival?.active,1500));const combat=g.battle.combat,top=g.battle.playerMaxHp??combat.maxHp;combat.hp=top;await g.frames(2);
- const rival=g.stage.rival,shares=[];assert.equal(combat.unrested,true);
- for(let n=0;n<3;n++){assert.equal(rival.rises,n);rival.take({damage:1e6,heavy:true});await g.until(()=>rival.rises>n||g.key()!=='E33/duel',400);shares.push(combat.hp/top);combat.hp=Math.min(top,combat.hp+3);await g.frames(2);}
- assert.ok(shares[0]<.9&&shares[1]<shares[0]-.08,shares.join());assert.ok(await g.until(()=>g.key()==='E33/fear',400));assert.equal(combat.unrested,false);
+ assert.ok(await g.until(()=>g.stage.rival?.active,1500));const combat=g.battle.combat,top=g.battle.playerMaxHp??combat.maxHp,rival=g.stage.rival;combat.invulnerable=1e9;combat.hp=top-20;
+ for(let n=0;n<3;n++){assert.equal(rival.rises,n);await g.until(()=>!rival.down&&!rival.inspect().rolling,200);for(let i=0;i<20&&!rival.down;i++){rival.take({damage:1e6,heavy:true});await g.frames(1);}combat.invulnerable=1e9;await g.until(()=>rival.rises>n||g.key()!=='E33/duel',400);assert.equal(combat.hp,top-20);}
+ assert.ok(await g.until(()=>g.key()==='E33/fear',400));assert.equal(combat.unrested,undefined);
 });
 // An idle player lost the second bout in six seconds (2026-12-24): nobody had seen her get up once.
 test('whoever only stands there is worn down, but not before the bout has shown what it is',async t=>{
  const {g}=world(t,'E33/duel');const at=g.story.log.step().at;g.hero.position.x=at.x;g.hero.position.z=at.z;
  assert.ok(await g.until(()=>g.stage.rival?.active,1500));const least=g.story.log.step().bout.least;assert.ok(least>=20);
  assert.ok(await g.until(()=>g.key()!=='E33/duel',5000));assert.ok(g.stage.rival.inspect().clock>=least,String(g.stage.rival.inspect().clock));
+});
+test('she says she will put the sword away with its point to the floor, and meets Elena with it raised',async t=>{
+ const {g}=world(t,'E33/fall');assert.ok(await g.until(()=>g.stage.rival?.ready,900));assert.equal(g.stage.rival.lowered,true);
+ const again=world(t,'E33/rika').g;assert.ok(await again.until(()=>again.stage.rival?.ready,900));assert.equal(again.stage.rival.lowered,false);
+});
+const shelf=()=>{const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k),key:i=>[...map.keys()][i]??null,get length(){return map.size;}};};
+test('Rika has the numbers of this record’s own chapter 1, read while chapter 2 is played; without one, about what one ends it with',()=>{
+ const local=shelf(),save=createSaveSession({local,session:shelf(),edition:'moonforest-0.4'});assert.equal(chapterOneSpec(save),CHAPTER_ONE);assert.equal(chapterOneSpec(null),CHAPTER_ONE);
+ const wallet=new GoldLoot({storage:save.journey}),economy=createTownEconomy(wallet,{},{});assert.equal(economy.begin({level:15,gold:10,source:'t',bag:{'moon-longsword':1,'guard-armor':1},equipped:{sword:'moon-longsword',shield:null,armor:'guard-armor'}}),true);
+ save.journey.setItem('v03-chapters-v1',JSON.stringify({id:2,done:[1],places:{}}));assert.equal(save.journey.getItem('moonforest-gold-ledger-v1'),null,'chapter 2 has its own');
+ const spec=chapterOneSpec(save);assert.equal(spec.own,true);assert.equal(spec.level,15);assert.equal(spec.hp,260);assert.equal(spec.attack,11+14);assert.equal(spec.defense,6);
+});
+test('advanced to master, as the doppelganger has them',()=>{const a=skillOf(0),m=skillOf(1);assert.equal(a.defend,.88);assert.equal(m.defend,.96);assert.ok(m.see<a.see&&m.slip<a.slip&&m.sweep>a.sweep&&m.loose>a.loose&&m.tempo<a.tempo);});
+test('a great light is rolled through and flies on; small ones are turned aside until she is out of breath, and then they land',async()=>{
+ const {document}=parseHTML('<html><body><main id="app"></main></body></html>'),scene={},hero={position:new Vector3(0,0,0)},combat={hp:200,maxHp:200,defense:0,invulnerable:1e9};let threat=null;
+ const api={world:{scene,terrain:{heightAt:()=>0},navigation:{free:()=>true,constrain(){},segmentClear:()=>true}},battle:{combat,playerMaxHp:200,get playerHp(){return combat.hp;}},getPlayer:()=>hero};
+ const rival=createPartyRival({api,doc:document,host:document.body,random:()=>.3,incoming:()=>threat,makeFencer:async()=>({config:{dodge:{fps:60,forward:Array.from({length:150},(_,i)=>i/32)}},pose(){},roll(){},trail(){},cloth(){},show(){},dispose(){}})});
+ await rival.load();rival.place(0,7,Math.PI);rival.begin({skill:[1,1]});for(let i=0;i<70;i++)rival.update(1/60,true);
+ threat={id:1,heavy:true,seconds:.3};let rolled=0;for(let i=0;i<40&&!rolled;i++){rival.update(1/60,true);if(rival.inspect().rolling)rolled=i+1;}assert.ok(rolled>=5,'not before she has seen it: '+rolled);
+ assert.equal(rival.take({damage:100,heavy:true,z:1}),'evaded');assert.equal(rival.inspect().hp,rival.inspect().spec.hp);threat=null;for(let i=0;i<120;i++)rival.update(1/60,true);
+ const p=rival.self,seen=[];for(let i=0;i<14;i++){const d=Math.hypot(p.x,p.z)||1;seen.push(rival.take({damage:30,x:p.x/d,z:p.z/d}));}assert.equal(seen[0],'blocked');assert.equal(seen.at(-1),'hit');rival.dispose();
 });
