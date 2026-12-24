@@ -60,7 +60,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   // The same row, unless the party was put away meanwhile (back to the title on this page, then on with the record).
   if(now===row&&now&&!!party.on===!!now.members?.length)return;row=now;
   party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:now.place,swap:now.swap,ghost:now.ghost,ghostAt:now.ghostAt,call:now.call,soon:joining(content.PARTY,now)}:null);
-  if(now?.from&&now.at===(quest?.id+'/'+step?.id))put(now.from);
+  // Only on the map the step is told on: a record opened somewhere else begins where it was left.
+  if(now?.from&&now.at===(quest?.id+'/'+step?.id)&&(!step?.map||!api.world?.mapId||api.world.mapId===step.map))put(now.from);
   score(now?.music??null);
   paintSky();
  }
@@ -71,7 +72,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  // A row's own music: a track, 'none' for silence, or the place's again.
  let playing=null;
  function score(name){if(name===playing)return;const was=playing;playing=name;if(was==='none'||name==='none')api.setQuiet?.(name==='none',name==='none'?1.6:2);if(name!=='none')api.setScore?.(name,2.2);}
- function put(at){const actor=api.getPlayer?.();if(!actor)return;const free=openSpot(api,at);actor.position.x=free.x;actor.position.z=free.z;api.world?.terrain?.place?.(actor.position);if(at.yaw!==undefined){actor.rotation.y=at.yaw+(api.forwardYaw?.()??0);const camera=api.world?.camera;if(camera)camera.alpha=Math.atan2(-Math.cos(at.yaw),-Math.sin(at.yaw));}}
+ function put(at){const actor=api.getPlayer?.();if(!actor)return;const free=openSpot(api,at);actor.position.x=free.x;actor.position.z=free.z;api.world?.terrain?.place?.(actor.position);if(at.yaw!==undefined){if(actor.rotation)actor.rotation.y=at.yaw+(api.forwardYaw?.()??0);const camera=api.world?.camera;if(camera)camera.alpha=Math.atan2(-Math.cos(at.yaw),-Math.sin(at.yaw));}}
  // The hour of a scene: the game's own day and weather (remaster-theme.js), held where the story wants them.
  let cueHour=null,cueWeather=null;
  function paintSky(instant=true){
