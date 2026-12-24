@@ -15,7 +15,9 @@ const PARTS={
  ward:[box(-2.9,0,.45,2.9),box(2.9,0,.45,2.9),box(0,-1.27,6.2,.5),box(-1.5,-.05,.75,1.85,.7),box(-.22,-.05,.75,1.85,.7),box(.98,-.05,.75,1.85,.7),box(2.23,-.05,.75,1.85,.7)],
  apothecary:[box(0,-.05,2.95,1.15,1)],
  'bell-tower':[box(-1.1,1.25,.85,.85),box(1.1,1.25,.85,.85),box(-1.1,-1.25,.85,.85),box(1.1,-1.25,.85,.85),box(0,2.2,.75,.6)],
- 'training-dummy':[box(0,0,.7,.6,1.6)],spikes:[box(0,0,3.3,.7,1)],
+ 'training-dummy':[box(0,0,.7,.6,1.6)],
+ // As wide and deep as the points reach, so that nobody stands with a leg in them, or in the crack between two of them (2026-12-24).
+ spikes:[box(0,0,3.6,1.05,1)],
 };
 // A floor drawn into a model lies so far above its foot; people walk on the ground, so the model stands that much lower.
 const FLOOR={clinic:.11,smithy:.155,training:.065,ward:.215,apothecary:.175,flagstones:.095};
