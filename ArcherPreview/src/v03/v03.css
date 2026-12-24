@@ -536,6 +536,9 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
 /* ----- While a conversation is open the play HUD steps back: only the
    speaker, the line and the top-right menu remain. ----- */
 html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app .keyboard-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud,html[data-v03-talk] #app #frame-diagnostics{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
+/* A told picture goes up behind a short dark: the play's signs and buttons are gone with it, not faded out over the first words
+   (seen on a phone, 2026-12-24: the attack button lay over the two of them for half a second). */
+html[data-edition="moonforest-0.4"][data-v04-stage] #app :is(.action-controls,#joystick-hint,.keyboard-hint,#joystick,#dot-minimap,#live-fps,#gold-balance,#player-hud,#frame-diagnostics),html[data-v04-stage] :is(.v03-quest,.v03-tip,.v03-hint,.v03-prompt,.v03-place,.v03-party,.v03-party-heal,.mf-pickup-notice){opacity:0!important;pointer-events:none!important;transition:none!important}
 /* 0.3 play HUD: keep live frame diagnostics clear of the left quest panel (bottom centre, between joystick and action cluster). */
 /* Its two lines stay inside the box: a saved layout had moved them out of it and left an empty panel (user's screen, 2026-12-22). */
 html[data-edition="moonforest-0.4"] #app > #frame-diagnostics > :is(strong,span){translate:none!important;scale:none!important}
@@ -1298,8 +1301,11 @@ html[data-mf-motion="reduce"] .v03-chapter-news{animation:none}
 @keyframes v03-caption-on{50%{transform:translateY(3px) rotate(45deg);opacity:.55}}
 @media (prefers-reduced-motion:reduce){.v03-dialogue-next::after{animation:none!important}}
 html[data-mf-motion="reduce"] .v03-dialogue-next::after{animation:none!important}
-/* A lesson of the two of chapter 2 on a phone (party-lessons.js): above the middle, clear of the thumb's buttons and their ring. */
-@media (pointer:coarse){html[data-v03-lesson] .v03-hint{top:30%}}
+/* A lesson of the two of chapter 2 on a touch screen (party-lessons.js): above the middle, clear of the thumb's buttons and their ring.
+   On a phone held flat it stands in the strip under her, between the stick and the buttons: what a lesson is about (the horse, the
+   goblins with their names) comes from ahead, and the words lay over it (2026-12-24). */
+@media (pointer:coarse){html[data-v03-lesson] .v03-hint{top:24%}}
+@media (pointer:coarse) and (max-height:480px){html[data-v03-lesson] .v03-hint{top:auto;bottom:max(4px,env(safe-area-inset-bottom));transform:translateX(-50%);gap:0;line-height:1.2}}
 /* The choices of a talk under its caption: buttons in a row in the middle, dark behind each, over the picture (user 2026-12-24). */
 .v03-dialogue-box.is-choosing .v03-dialogue-actions{position:static;justify-content:center;margin-top:10px}
 .v03-dialogue-box.is-choosing .v03-dialogue-choices{justify-content:center}
