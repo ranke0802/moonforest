@@ -158,6 +158,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  let turn=null,turned=null,noRival=false;
  const fromBefore=()=>{const at=content.RIVAL_AT;rival?.place(at.x,at.z,at.yaw);};
  function dropTurn(){turn?.clear();turn=null;turned=null;}
+ // Behind the dark: a record opened here stands wherever the cave is entered.
+ function before(s){const p=api.getPlayer?.()?.position;if(!s.stand||!p||Math.hypot(p.x-s.stand.x,p.z-s.stand.z)<8)return;p.x=s.stand.x;p.z=s.stand.z;api.world?.terrain?.place?.(p);fromBefore();}
  function stepTurn(dt,s){
   rival?.update(dt,false);if(director?.active)return;if(!turn&&!noRival)turn=makeTurn?.()??null;
   // Rika never came: there is nobody to become the witch before.
@@ -165,6 +167,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   if(!turned){
    turned={over:false};const mine=turned,visit=left;director?.black(true);
    void (async()=>{
+    await later(320);if(disposed||turned!==mine||left!==visit)return;before(s);
     if(!rival?.ready)await Promise.race([Promise.resolve(rival?.load?.()),later(8000)]);
     const up=await (turn?.begin(rival)??false);if(disposed||turned!==mine||left!==visit)return;
     // It cannot be shown here (the network, a model that did not come): the bout goes on without it.
@@ -177,7 +180,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   // A record opened here: she is the witch already.
   if(s.form&&!bout&&turn?.phase!=='worn'&&makeTurn&&turned!=='none'&&rival?.ready){
    turn??=makeTurn();if(turned==='putting')return;turned='putting';const visit=left,mine=turn;director?.black(true);
-   void mine.put().then(ok=>{if(disposed||left!==visit||turn!==mine)return;turned=ok?null:'none';director?.black(false);});return;
+   void later(320).then(()=>{if(disposed||left!==visit||turn!==mine)return false;before(s);return mine.put();}).then(ok=>{if(disposed||left!==visit||turn!==mine)return;turned=ok?null:'none';director?.black(false);});return;
   }
   if(!rival?.ready){
    // Her model did not come: asked for again, and after a while the story goes on without the bout rather than stop here.

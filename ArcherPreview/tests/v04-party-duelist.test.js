@@ -46,3 +46,15 @@ test('a dead target is let go and he comes back to the player',()=>{
  const target=foe(0,9),{ally,duelist}=fight({foes:[target],assist:target,alert:false,seconds:12,onStep:t=>{if(t>6)target.brain.hp=0;}});
  assert.equal(ally.focus,null);assert.equal(duelist.engaged,false);assert.ok(Math.hypot(ally.self.x,ally.self.z)<ALLY.follow.start+.2);
 });
+
+// Seen in the game 2026-12-24: the second bout began in the moment the blade was still being let down from the first. The guard asked for then was
+// lost, and Rika stood where she had come in, sword lowered, to the end.
+test('a second fight right after the first is let go: the blade comes up again, whatever it was doing',()=>{
+ const random=dice(3);let stood=0;
+ for(let trial=0;trial<40;trial++){
+  const one=createDuelist({random}),self={x:0,z:6.4,yaw:Math.PI},him=foe(0,0);
+  const go=frames=>{for(let i=0;i<frames;i++){const step=one.update(1/60,{self,foe:him,d:Math.hypot(self.x,self.z)});self.x+=step.dx;self.z+=step.dz;self.yaw=step.yaw;}};
+  one.reset();go(200+trial*7);one.leave();one.ctrl.triggerGuard('vom_tag',{keepHolding:true});self.x=0;self.z=6.4;self.yaw=Math.PI;one.reset();go(120);if(Math.hypot(self.x,self.z)>5)stood++;
+ }
+ assert.equal(stood,0);
+});

@@ -38,7 +38,7 @@ export const foeBody=foe=>Math.max(.3,foe?.bodyRadius??foe?.config?.radius??foe?
 export function createDuelist({random=Math.random}={}){
  const ctrl=createLeverController({}),between=([a,b])=>a+random()*(b-a),pick=list=>list[Math.floor(random()*list.length)%list.length];
  const walk={blend:0,phase:0,mode:'walk_fb',stride:.34,localFwd:0,localRight:0},out={dx:0,dz:0,yaw:null,struck:false};
- let left=0,linkWait=0,rest=.12,side=random()<.5?-1:1,sideFor=.8,dodge=0,dodgeX=0,dodgeZ=0,answer=false,feared=null,lastTo=null,engaged=false,leaping=false;
+ let left=0,linkWait=0,rest=.12,side=random()<.5?-1:1,sideFor=.8,dodge=0,dodgeX=0,dodgeZ=0,answer=false,feared=null,lastTo=null,engaged=false,leaping=false,idle=0;
  const strikes=(from,to)=>to==='thrust'||classifyTransition(from,to,{}).isStrike;
  const cutting=()=>{const s=ctrl.state;return s.mode==='lever_move'&&!!s.transition?.isStrike;};
  function guard(id){if(ctrl.state.currentGuard===id&&ctrl.state.active)return;ctrl.triggerGuard(id,{keepHolding:true});}
@@ -67,6 +67,9 @@ export function createDuelist({random=Math.random}={}){
     if(d>DUEL.leap[0]){guard('vom_tag');linkWait=.1;leaping=true;}else{guard(pick(['ochs_right','ochs_left','zwerch_left']));linkWait=.06;leaping=false;}
    }
    const s=ctrl.state,moving=cutting();let fwd=0,right=0;
+   // A guard asked for in the very moment the blade was let down is lost with it: she stood there with a lowered sword for the whole bout
+   // (Rika, 2026-12-24). It is asked for again.
+   if(s.mode==='idle'){if((idle+=h)>.2){idle=0;ctrl.reset();ctrl.triggerGuard('vom_tag',{keepHolding:true});leaping=d>DUEL.leap[0];linkWait=.1;}}else idle=0;
    // A blow coming his way: off the line, and the answer straight after.
    if(threat&&threat!==feared&&!moving&&dodge<=0){feared=threat;if(random()<DUEL.void.chance){
     side=random()<.5?-1:1;dodge=DUEL.void.seconds;dodgeX=Math.cos(toward)*side*.92-Math.sin(toward)*.38;dodgeZ=-Math.sin(toward)*side*.92-Math.cos(toward)*.38;

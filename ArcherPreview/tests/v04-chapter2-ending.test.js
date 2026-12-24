@@ -24,7 +24,8 @@ function world(t,at,kind){
 }
 test('the turn: the cut of chapter 1 with the player in it, then she is the witch until the bout is over, and nothing of it stays',async t=>{
  const {g,made}=world(t,'E33/turn');
- assert.ok(await g.until(()=>g.stage.turn?.phase==='cut',900));assert.equal(g.party.veiled,true);
+ g.hero.position.x=-42;g.hero.position.z=43; // where a record opened in the cave stands
+ assert.ok(await g.until(()=>g.stage.turn?.phase==='cut',900));assert.equal(g.party.veiled,true);assert.ok(Math.hypot(g.hero.position.x-29,g.hero.position.z+27.4)<1,'before the altar');
  const x=g.hero.position.x;assert.ok(await g.until(()=>g.key()==='E33/witch',600));
  // Rika stood where the cut set her; the player was not moved.
  assert.equal(g.hero.position.x,x);assert.equal(g.stage.turn.worn,true);const witch=g.stage.turn.witch;assert.equal(witch.phase,2);assert.equal(witch.played,true);assert.equal(typeof witch.storyHold,'function');
@@ -33,7 +34,7 @@ test('the turn: the cut of chapter 1 with the player in it, then she is the witc
  assert.deepEqual(g.battle.encounters.filter(foe=>foe.kind==='elena'),[]);assert.equal(witch.active,false);assert.equal(witch.storyHold,null);
 });
 test('a record opened at the second bout: she is the witch already',async t=>{
- const {g}=world(t,'E33/witch');assert.ok(await g.until(()=>g.stage.turn?.worn,900));assert.ok(await play(g));assert.equal(g.key(),'E33/fall');assert.equal(g.party.veiled,false);
+ const {g}=world(t,'E33/witch');g.hero.position.x=-42;g.hero.position.z=43;assert.ok(await g.until(()=>g.stage.turn?.worn,900));assert.ok(await play(g));assert.equal(g.key(),'E33/fall');assert.equal(g.party.veiled,false);
 });
 for(const [name,kind] of [['it does not come',{offline:true}],['the cut never begins',{never:true}]])test('the turn when '+name+': the story goes on to the fall',async t=>{
  const {g}=world(t,'E33/turn',kind);assert.ok(await g.until(()=>g.key()==='E33/witch',3000));await g.frames(80);assert.equal(g.director.covered,false);

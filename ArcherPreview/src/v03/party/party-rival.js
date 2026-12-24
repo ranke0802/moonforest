@@ -16,7 +16,7 @@ import {lightLance} from '../strike-power.js';
 
 // down, back: seconds she lies out of the world and until she is let at Elena again. Each return: more of the bolts turned aside, a
 // harder and a quicker blade (the player of chapter 1 knows the way by then).
-export const RIVAL=Object.freeze({hp:420,playerEnds:.24,longest:95,parry:.38,parryMore:.09,parryMost:.76,reach:22,radius:.36,damage:15,harder:.14,quicker:.1,down:1.15,back:.9,seek:3.4});
+export const RIVAL=Object.freeze({hp:420,playerEnds:.24,longest:95,parry:.38,parryMore:.09,parryMost:.76,reach:22,radius:.36,damage:15,harder:.14,quicker:.1,down:1.15,back:.9,far:5.5,run:1.6});
 // lances: what one of her lives takes, counted in Elena's own lances, so that it is as long at any level. toll: what lies with Elena of each time she
 // gets up, a share of her life. drain: the same each second. What is lost in the bout stays lost: no rest, and of a healing only a part.
 const BOUT=Object.freeze({hp:RIVAL.hp,lances:0,rises:3,toll:0,drain:0,whole:false,ends:RIVAL.playerEnds,longest:RIVAL.longest}),KEPT=.4;
@@ -56,6 +56,15 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
   // Where the numbers over her stay (damage-numbers.js follows whoever was hit): without it the first hit stopped the game (2026-12-24).
   damageNumberPosition:()=>spot.set(pos.x,pos.y+1.75,pos.z)};
  const mark={active:true,actor:null,bodyRadius:.34,brain:{hp:1}};
+ // The way to her: straight, or around what stands between (she came in behind the altar and stayed there, 2026-12-24).
+ const goal={position:new Vector3()};let way=null,wayAt=0;
+ function steer(p,d){
+  const nav=api.world?.navigation;let clear=true;try{clear=d<2.2||!nav?.segmentClear||nav.segmentClear(self,p,RIVAL.radius);}catch{/* straight on */}
+  if(clear){way=null;return null;}
+  if(!way||clock>=wayAt){wayAt=clock+.6;try{way=nav.path?.(self,{x:p.x,z:p.z},RIVAL.radius)?.map(q=>({x:q.x,z:q.z}))??null;}catch{way=null;}}
+  while(way?.length>1&&Math.hypot(way[0].x-self.x,way[0].z-self.z)<.5)way.shift();
+  const next=way?.[0];if(!next)return null;goal.position.set(next.x,p.y,next.z);return goal;
+ }
  const at=()=>{pos.set(self.x,ground(self.x,self.z),self.z);return pos;};
  function draw(){
   const dt=drawDt;drawDt=0;if(!fencer||disposed)return;const p=hero()?.position,y=at().y;if(active&&p)aim.set(p.x,y,p.z);else aim.set(self.x+Math.sin(self.yaw)*2,y,self.z+Math.cos(self.yaw)*2);
@@ -102,7 +111,10 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFe
    mark.actor=actor;const p=actor.position,d=Math.hypot(p.x-self.x,p.z-self.z);
    if(flinch>0)flinch-=dt;
    else if(wait<=0){
-    const step=duelist.update(dt*(1+RIVAL.quicker*rises),{self,foe:mark,d,crowd:1});before.x=self.x;before.z=self.z;
+    const corner=steer(p,d);if(corner)mark.actor=corner;
+    const step=duelist.update(dt*(1+RIVAL.quicker*rises),{self,foe:mark,d:corner?Math.max(d,RIVAL.far):d,crowd:1});mark.actor=actor;
+    // Far off she runs.
+    if(d>RIVAL.far&&!duelist.cutting){step.dx*=RIVAL.run;step.dz*=RIVAL.run;}before.x=self.x;before.z=self.z;
     const turn=wrap((step.yaw??self.yaw)-self.yaw);self.yaw+=Math.max(-dt*5.2,Math.min(dt*5.2,turn));self.x+=step.dx;self.z+=step.dz;
     api.world?.navigation?.constrain?.(self,before,RIVAL.radius);
     const moving=duelist.cutting,now=duelist.state;if(moving&&now.strikeId!==cutId){cutId=now.strikeId;const heavy=(now.transition?.powerTier??1)>=3;sound(heavy?'v04_sword_heavy':'v04_sword_swing',{volume:heavy?.42:.36,rate:1,position:at()});}

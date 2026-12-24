@@ -4,8 +4,9 @@
 //
 // Lifetime: made when the step comes near (warm), all of it gone with clear(): the bout is over, the map is left, the title.
 const STEP=Object.freeze({id:'saint',kind:'elena'}),MAP='witch-cave';
-// Metres a second of her own walk, seconds into her cast at which the light leaves the player's hand, how far back the camera goes.
-const GAIT=1.35,CAST=Object.freeze({at:1.0,rate:1.7}),BACK=3.2;
+// Metres a second of her own walk, seconds into her cast at which the light leaves the player's hand, how far back and how much higher the camera goes: her
+// body is four metres high and stood before the one she fights.
+const GAIT=1.35,CAST=Object.freeze({at:1.0,rate:1.7}),BACK=8,ABOVE=.2;
 export function createElenaTurnPlay({api,doc=globalThis.document,t=key=>key,party,ground=()=>0,load=()=>import('../elena-fight.js')}){
  let fight=null,warming=null,serial=0,phase=null,left=0,witch=null,zoomed=null,clip=null,clock=0,action=0,at=null,yaw=0,rival=null;
  const motion={clipTime:0,actionId:'played-idle',loop:true},battle=()=>api.battle,player=()=>api.getPlayer?.()??null;
@@ -23,8 +24,8 @@ export function createElenaTurnPlay({api,doc=globalThis.document,t=key=>key,part
  const within=(work,seconds)=>Promise.race([work,new Promise(resolve=>setTimeout(()=>resolve(false),seconds*1000))]);
  function camera(on){
   const view=api.world?.camera;if(!view)return;
-  if(on&&!zoomed){zoomed={view,radius:view.radius,limit:view.upperRadiusLimit};if(Number.isFinite(view.upperRadiusLimit))view.upperRadiusLimit+=BACK;if(Number.isFinite(view.radius))view.radius+=BACK;}
-  else if(!on&&zoomed){const was=zoomed;zoomed=null;if(was.view===view){view.upperRadiusLimit=was.limit;if(Number.isFinite(was.radius))view.radius=Math.min(view.radius,was.radius);}}
+  if(on&&!zoomed){zoomed={view,radius:view.radius,limit:view.upperRadiusLimit,beta:view.beta};if(Number.isFinite(view.beta))view.beta=Math.max(view.lowerBetaLimit??.5,view.beta-ABOVE);if(Number.isFinite(view.upperRadiusLimit))view.upperRadiusLimit+=BACK;if(Number.isFinite(view.radius))view.radius+=BACK;}
+  else if(!on&&zoomed){const was=zoomed;zoomed=null;if(was.view===view){view.upperRadiusLimit=was.limit;if(Number.isFinite(was.radius))view.radius=Math.min(view.radius,was.radius);if(Number.isFinite(was.beta))view.beta=was.beta;}}
  }
  // ---- the witch as the player's body ----
  function play(name,time,loop){if(clip!==name||!loop&&time<motion.clipTime){clip=name;action++;}motion.clipTime=time;motion.loop=loop;motion.actionId='played-'+action;witch.animator?.transition?.(name,motion);}
