@@ -720,7 +720,7 @@ export function setupV03(api){
   }
  }
  // ----- the end of a chapter: a card with the way on, and a button that stays (chapter-end.js) -----
- const over={id:null,wait:0,told:false};let endCard=null;
+ const LAST_WORD=4.4,over={id:null,wait:0,told:false,dark:false};let endCard=null;
  function goToChapter(id){
   const progress=chaptersFor(save.journey);if(!progress.available(id))return;
   save.touch(metaPatch());const destination=progress.select(id,{current:save.meta()});if(!destination){api.toast?.(t('toast.noStorage'));return;}
@@ -741,6 +741,8 @@ export function setupV03(api){
   over.id=id;over.wait=CHAPTER_END_DELAY;over.told=!now||id===null;
   if(id===null)story.setOnward(null);else story.setOnward(chapterEndWords(id).label,openEnd);
   if(now&&chapterEndWords(id).next){over.told=true;void toChapters();}
+  // Chapter 2 ends on one word in the dark. It stays dark a while: no reward and no card over it (at the longest a few seconds, whatever happens).
+  else if(now&&id!==null&&director){over.wait=LAST_WORD;over.dark=true;director.black(true);view?.setTimeout?.(light,LAST_WORD*1000+1500);}
  }
  async function toChapters(){
   const slot=save.slot;save.touch(metaPatch());saveStore?.captureSlotBackup(slot);
@@ -748,10 +750,11 @@ export function setupV03(api){
   // A page that was opened straight into the game has not shown its title yet: the chapters wait for it (title frame).
   if(!state.disposed&&state.screen==='title'){if(state.revealed)await handle('load',slot);else state.chaptersDue=slot;}
  }
+ function light(){if(!over.dark)return;over.dark=false;director?.black(false);}
  function chapterEndFrame(dt){
   if(over.told||over.id===null)return;
   if(state.screen!=='play'||state.arriving||story.sceneActive||story.cutActive||story.dialogueOpen||(battle.combatCount??0)>0||doc.querySelector('dialog[open]')){over.wait=Math.max(over.wait,CHAPTER_END_DELAY);return;}
-  if((over.wait-=dt)<=0){over.told=true;openEnd();}
+  if((over.wait-=dt)<=0){over.told=true;openEnd();light();}
  }
  async function enterPlay({resume=false}={}){
   const chapter=chaptersFor(save.journey);

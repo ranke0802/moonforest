@@ -9,7 +9,7 @@ import {language} from './i18n.js';
 const WORDS={
  ko:{ended:n=>n+'장 끝',start:n=>n+'장 시작하기',stay:'조금 더 둘러보기',title:'타이틀로',back:n=>n+'장으로 돌아가기',go:n=>n+'장 시작',more:'무엇을 할까',
   next:{2:['2장 · 엘레나의 봄','지난해 봄, 몬트하임. 이번에는 견습 성녀 엘레나가 되어 요아힘을 만납니다. 두 사람을 번갈아 조작할 수 있습니다.']},
-  last:['여기까지가 지금 준비된 이야기입니다','3장은 만들고 있습니다. 그동안 봄날의 마을과 숲을 엘레나와 요아힘으로 자유롭게 다닐 수 있습니다.'],
+  last:['여기까지가 지금 준비된 이야기입니다','3장은 만들고 있습니다. 그동안 두 사람의 그 봄으로 돌아가, 엘레나와 요아힘으로 마을과 숲을 자유롭게 다닐 수 있습니다.'],
   note:'레벨과 장비, 돈은 장마다 따로 남습니다. 언제든 돌아와 이어할 수 있습니다.',walk:'두 사람과 더 걷기',
   soon:{2:['다음 이야기','2장 엘레나의 봄','마녀가 되기 전, 그해 봄','마을로 돌아가 1장을 마무리하면 열립니다']}},
  en:{ended:n=>'End of Chapter '+n,start:n=>'Start Chapter '+n,stay:'Look around a little longer',title:'To the title',back:n=>'Return to Chapter '+n,go:n=>'Start Chapter '+n,more:'What next',
@@ -19,7 +19,7 @@ const WORDS={
   soon:{2:['The next story','Chapter 2: Elena’s Spring','That spring, before she was a witch','Return to the village and finish Chapter 1 to open it']}},
  ja:{ended:n=>n+'章 終わり',start:n=>n+'章を始める',stay:'もう少し見て回る',title:'タイトルへ',back:n=>n+'章へ戻る',go:n=>n+'章を始める',more:'次にすること',
   next:{2:['2章 · エレナの春','去年の春、モントハイム。今度は見習い聖女エレナとなり、ヨアヒムと出会います。二人を切り替えて操作できます。']},
-  last:['ここまでが今読める物語です','3章は制作中です。それまで春の村と森を、エレナとヨアヒムで自由に歩けます。'],
+  last:['ここまでが今読める物語です','3章は制作中です。それまであの春の村と森を、エレナとヨアヒムで自由に歩けます。'],
   note:'レベルと装備、お金は章ごとに別々に残ります。いつでも戻って続けられます。',walk:'二人ともう少し歩く',
   soon:{2:['次の物語','2章 エレナの春','魔女になる前、あの年の春','村へ戻り、1章を終えると開きます']}},
  zh:{ended:n=>'第'+n+'章 完',start:n=>'开始第'+n+'章',stay:'再逛一会儿',title:'回到标题',back:n=>'回到第'+n+'章',go:n=>'开始第'+n+'章',more:'接下来',
