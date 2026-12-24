@@ -3,7 +3,7 @@
 // and someone to look at, and cuts the camera; a "beat" is the same frame waiting for one key of the player's.
 //
 // Cue (data/chapter2/act*.js): {set, cam, hour, weather, fade, sound, flash, silence, hold, then, halt, e:{pose, look}, j:{…}, h:{…}, c:{…}}
-//   e Elena, j Joachim, h Halian, c the chief, r Rika. look: 'e'|'j'|'h'|'c' that person's face, 'arm' the other's hands, 'driver' the coachman beside her, 'down', 'out'.
+//   e Elena, j Joachim, h Halian, c the chief, r Rika, n the herbalist. look: 'e'|'j'|'h'|'c'|'n' that person's face, 'arm' the other's hands, 'driver' the coachman beside her, 'down', 'out'.
 //
 // The warrior's actor waits at the played one's place; the bodies are the party's (party.js hands them over while a stage
 // is up). Camera: story.js cameraFocus → main.js follows it exactly. Cuts, with a slow drift inside a shot.
@@ -38,7 +38,7 @@ html:is([data-v04-stage],[data-v03-talk]) #stream-loading{display:none!important
 html[data-v04-stage] .v04-chat{bottom:clamp(20px,calc(6vh / var(--v03-ui,1)),60px)}
 @media (prefers-reduced-motion:reduce){.v04-fade{transition:none}.v04-beat{animation:none}}
 `;
-const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika'});
+const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist'});
 const lerp=(a,b,k)=>a+(b-a)*k;
 const RIDE_WAITS=125;
 const FADE_MS=280;
@@ -72,7 +72,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   let one=people.get(role);if(one)return one;
   const id=ROLE[role],body=party.body?.(id);
   if(ours(role)&&body?.ready){one={role,id,body,rig:rigOf(body),height:body.height};}
-  else if(role==='h'||role==='c'||role==='r'){const row=member(id);if(!row)return null;one={role,id,npc:row,height:row.visual.height??1.75};}
+  else if(role==='h'||role==='c'||role==='r'||role==='n'){const row=member(id);if(!row)return null;one={role,id,npc:row,height:row.visual.height??1.75};}
   else return null;
   Object.assign(one,{x:0,y:0,z:0,yaw:0,pose:null,look:null,leave:0,clip:null,head:new Vector3(),raise:0});
   people.set(role,one);return one;

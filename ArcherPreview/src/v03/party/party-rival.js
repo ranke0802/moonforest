@@ -18,18 +18,22 @@ const STYLE='v04-rival-style',CSS=`
 .v04-rival i{display:block;height:9px;border:1px solid #dfb48199;border-radius:5px;background:#17110cd0;overflow:hidden}
 .v04-rival i::after{content:'';display:block;height:100%;width:100%;background:linear-gradient(90deg,#7a4a9c,#c79be8);transform-origin:left;transform:scaleX(var(--hp,1));transition:transform .18s ease}
 html[data-v03-talk] .v04-rival,html[data-v03-cinema] .v04-rival{opacity:0}
+/* On a phone the top edge is taken: his HP on the left, the notices in the middle (seen 2026-12-24). It stands where the bars of the other great foes stand. */
+@media (pointer:coarse) and (max-height:480px){.v04-rival{top:calc(max(10px,env(safe-area-inset-top)) + 50px);width:min(300px,calc(40vw / var(--v03-ui,1)))}.v04-rival b{font-size:13px;margin-bottom:3px}.v04-rival i{height:7px}}
 `;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
 export function createPartyRival({api,doc,host,name='리카',sound=()=>{},makeFencer=createPartyFencer,random=Math.random}){
  if(doc.head&&!doc.getElementById(STYLE)){const style=doc.createElement('style');style.id=STYLE;style.textContent=CSS;doc.head.append(style);}
  const bar=doc.createElement('div'),title=doc.createElement('b'),track=doc.createElement('i');bar.className='v04-rival';title.textContent=name;bar.append(title,track);host?.append(bar);
- const self={x:0,z:0,yaw:0},before={x:0,z:0},pos=new Vector3(),aim=new Vector3(),struck={id:-1,set:new Set()},duelist=createDuelist({random});
+ const self={x:0,z:0,yaw:0},before={x:0,z:0},pos=new Vector3(),spot=new Vector3(),aim=new Vector3(),struck={id:-1,set:new Set()},duelist=createDuelist({random});
  let fencer=null,job=null,disposed=false,active=false,clock=0,flinch=0,over=null,observer=null,drawDt=0,scene=null,cutId=-1;
  const battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  const brain={hp:RIVAL.hp,maxHp:RIVAL.hp,mode:'idle',defense:null};
  // What the light flies at (party-magic.js), and what her blade is meant for.
- const foe={active:false,kind:'rika',actor:{position:pos},brain,radius:RIVAL.radius,bodyRadius:RIVAL.radius,attackBodyHeight:1.68,renderVisible:true,rival:true};
+ const foe={active:false,kind:'rika',actor:{position:pos},brain,radius:RIVAL.radius,bodyRadius:RIVAL.radius,attackBodyHeight:1.68,renderVisible:true,rival:true,
+  // Where the numbers over her stay (damage-numbers.js follows whoever was hit): without it the first hit stopped the game (2026-12-24).
+  damageNumberPosition:()=>spot.set(pos.x,pos.y+1.75,pos.z)};
  const mark={active:true,actor:null,bodyRadius:.34,brain:{hp:1}};
  const at=()=>{pos.set(self.x,ground(self.x,self.z),self.z);return pos;};
  function draw(){

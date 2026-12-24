@@ -103,11 +103,10 @@ export const ACT3=Object.freeze({
   ["","one-day","우리는 손을 잡지 않았다. 손등이 두 번 스쳤고, 둘 다 사과하지 않았다.","We did not hold hands. The backs of our hands brushed twice, and neither of us apologised.","私たちは手をつながなかった。手の甲が二度触れて、どちらも謝らなかった。","我们没有牵手。手背碰了两次，谁都没有道歉。","Chúng tôi không nắm tay. Mu bàn tay chạm nhau hai lần, và chẳng ai xin lỗi."],
  ],
  'c2-water':[
-  {set:"ward2",cam:"wide",hour:19.4},
-  {e:{face:"smile"}},
+  {set:"ward2",cam:"wide",hour:19.4,n:{at:[-1.62,.30,72],look:"e"},e:{face:"smile",look:"n"},j:{look:"e"}},
   ["약초사",0,"이제 물 온도를 한 번에 맞추시네요, 성녀님.","You get the water right the first time now, Saint.","もうお湯加減、一度で合わせられますね、聖女様。","圣女大人，您现在一次就能调好水温了。","Giờ Thánh nữ canh nước một lần là vừa rồi đấy ạ."],
   ["엘레나",1,"손목 안쪽으로요. 저, 오늘은 좀 늦을 거예요. 기다릴 사람이 있어서요.","The inside of the wrist. Um, I’ll be late tonight. There’s someone I’m waiting for.","手首の内側で。あの、今日は少し遅くなります。待つ人がいるので。","用手腕内侧试的。那个，今天我会晚一点。有个人要等。","Bằng mặt trong cổ tay ạ. À, hôm nay tôi về muộn nhé. Tôi phải đợi một người."],
-  {cam:"two",j:{face:"smile",look:"e"},e:{face:"smile",look:"j"}},
+  {cam:"two",j:{face:"smile",look:"e"},e:{face:"smile",look:"j"},n:{at:[-3.5,3.2,25],look:null}},
   ["요아힘",0,"목책에 다녀오겠습니다. 오늘은 한 군데도 안 다치고 올게요.","I’m off to the palisade. Today I’ll come back without a scratch.","柵に行ってきます。今日はひとつも怪我しないで帰ります。","我去木栅了。今天我一处伤都不带回来。","Tôi ra hàng rào đây. Hôm nay tôi sẽ về mà không sứt mẻ chỗ nào."],
   ["엘레나",1,"그럼 물은 왜 데워 놔요?","Then what am I warming the water for?","じゃあ、お湯は何のために沸かすんですか？","那我还热水做什么？","Vậy em đun nước làm gì?"],
   ["요아힘",0,"안 다쳤다는 걸 보여 드리려고요.","So I can show you I’m not hurt.","怪我してないのを見せるために。","给你看看我没受伤啊。","Để cho em thấy là tôi không bị thương."],

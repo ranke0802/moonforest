@@ -249,7 +249,9 @@ export function elenaJournal(lang){
   PEACE:{map:'great-plains',x:-27,z:-19,radius:14,dens:Object.freeze(['plains-lookout-bear','plains-riverbank-bear'])},
   // The shaman's camp is his and the ones with him: the goblins who live in that wood kept coming at them in the fight, and stood
   // there the moment Halian had said that none was left (seen 2026-12-24).
-  HUSH:Object.freeze([Object.freeze({at:Object.freeze(['E28/camp','E28/vial','E28/home']),map:'monster-forest',x:0,z:1,radius:24})]),
+  HUSH:Object.freeze([Object.freeze({at:Object.freeze(['E28/camp','E28/vial','E28/home']),map:'monster-forest',x:0,z:1,radius:24}),
+   // That night she gets up at the witch's hand and goes down with her: nothing of the wood comes near the witch.
+   Object.freeze({at:Object.freeze(['E31/woods','E31/cave']),map:'monster-forest',x:0,z:0,radius:400})]),
   RIVAL_AT:PLACES.rival,
   FAMILIAR:'E26/captain',
   // Elena is the apprentice saint until the night she gives herself away (E32), and again once all is told and it is spring.

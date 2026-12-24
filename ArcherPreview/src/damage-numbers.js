@@ -39,7 +39,8 @@ export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,
         const r=records[i];r.age+=dt;if(r.age>=1.1){release(r);records.splice(i,1);continue;}
         if(r.owner){
           if(!r.owner.active||r.owner.corpseGone||r.brain!==r.owner.brain){release(r);records.splice(i,1);continue;}
-          r.position.copyFrom(near&&r.owner.damageNumberNear?r.owner.damageNumberNear():r.owner.damageNumberPosition());
+          // Whoever has no place of its own for it keeps the number where it was struck: a number never stops the game.
+          const over=near&&r.owner.damageNumberNear?r.owner.damageNumberNear():r.owner.damageNumberPosition?.();if(over)r.position.copyFrom(over);
         }
         anchor.copyFrom(r.position);anchor.y+=r.age*.65;
         const p=projection.project(anchor);

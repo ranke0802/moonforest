@@ -20,7 +20,7 @@ function pictures(g){
   const at=g.key()+' '+(line?.text??name),now=g.director.inspect();
   if(!want){assert.ok(!line?.cue?.black||g.director.night,at+' is told in the dark');return;}
   assert.equal(now.active,true,at+': the picture is up');assert.equal(now.set,want,at);assert.deepEqual(now.late,[],at);
-  assert.deepEqual(now.people.map(one=>one.role).sort(),Object.keys(STAGE_SETS[want].people).sort(),at+': everybody the set names, nobody else');
+  assert.deepEqual(now.people.map(one=>one.role).filter(role=>role!=='n').sort(),Object.keys(STAGE_SETS[want].people).sort(),at+': everybody the set names, nobody else');
   const row=rowAt(g.content.PARTY,g.quests,g.quest,g.step);
   for(const role of Object.keys(STAGE_SETS[want].people)){
    const one=g.director.person(role);

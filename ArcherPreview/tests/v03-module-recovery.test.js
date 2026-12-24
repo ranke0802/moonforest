@@ -189,3 +189,11 @@ test('resource-cache-0.4-r1 serves immutable hashed JS chunks cache-first, prese
  const html=readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8');
  assert.match(html,/rel="stylesheet"[^>]+fonts\.googleapis\.com[^>]+media="print"[^>]+onload="this\.media='all'"/);
 });
+
+// 2026-12-24: after the game had stopped in E33 its own button left an empty dark map with no quest and no companion.
+test('once the running game has stopped, its button begins the page anew; 0.2 and a failed download load again in place',async()=>{
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),source=main.slice(main.indexOf('async function retryLoading(){'));const retry=source.slice(0,source.indexOf('\n}\n')+2);
+ const run=async({edition,failure})=>{const log=[];await Function('loadingView','loadingAsset','mapTransition','frameFailure','versionRoute','runBeforePageReload','location','loadCharacter',`${retry};return retryLoading();`)(
+  {retryPageIfRequired:()=>false},false,null,failure,{edition},async()=>{log.push('saved');},{reload:()=>log.push('reload')},async()=>{log.push('hero');});await new Promise(resolve=>setImmediate(resolve));return log.join();};
+ assert.equal(await run({edition:'moonforest-0.4',failure:{message:'x'}}),'saved,reload');assert.equal(await run({edition:'moonforest-0.4',failure:null}),'hero');assert.equal(await run({edition:null,failure:{message:'x'}}),'hero');
+});

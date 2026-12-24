@@ -6,6 +6,7 @@ import {ShaderMaterial} from '@babylonjs/core';
 import {createSwordTrailV03} from '../src/v03/sword-trail-v03.js';
 import {createActorContactShadows} from '../src/actor-contact-shadows.js';
 import {createPartyRival} from '../src/v03/party/party-rival.js';
+import {createDamageNumbers} from '../src/damage-numbers.js';
 import {bareStage,partyStage} from './helpers/party-stage.js';
 
 // Nothing is painted here: the programs count as built.
@@ -46,4 +47,16 @@ test('with the sun\'s shadows off (the last quality step) the companion, the one
  world.riding={active:true};party.set({members:['elena','joachim'],active:'elena'});for(let i=0;i<20;i++)frame();assert.equal(party.inspect().pillion,true);assert.equal(under().length,0,'on one horse: the horse\'s own');
  lighting.shadowsActive=true;assert.equal(contact.update({player:hero.root,forEachNpc:party.forEachShadow,lighting,terrain:world.terrain}),0);contact.dispose();
  assert.match(readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/actorShadowState\.forEachNpc=forEachStandingShadow/);
+});
+
+// 2026-12-24, played on a phone: the first light that struck her stopped the whole game (E33 could not be finished). The number over whoever
+// was hit follows them, and she had no place for it.
+test('her light strikes the rival: the number stands over her and goes with her; a foe without a place of its own keeps it where it was struck',async t=>{
+ compiled(t);const {api,document,root,world,loadFencer}=await partyStage(t),host=document.createElement('div');root.append(host);const real=globalThis.document;globalThis.document=document;t.after(()=>{globalThis.document=real;});
+ for(const near of [true,false]){
+  const numbers=createDamageNumbers(null,host,{near}),seen=[],projection={project:p=>{seen.push([+p.x.toFixed(2),+p.z.toFixed(2)]);return {x:9,y:9,visible:true};}},battle={...api.battle,onDamage:(...hit)=>numbers.show(...hit)};
+  const rival=createPartyRival({api:{...api,battle,world:{...world}},doc:document,host:root,makeFencer:options=>loadFencer({...options,world:null,visible:false}),random:()=>.99});assert.equal(await rival.load(),true);
+  rival.place(0,3);rival.begin();assert.equal(rival.take({damage:20}),'hit');numbers.update(1/60,projection);rival.place(2,4);numbers.update(1/60,projection);assert.deepEqual(seen,[[0,3],[2,4]]);
+  numbers.show(rival.foe.actor.position,5,false,'enemy',0,false,{active:true,brain:{}});numbers.update(1/60,projection);assert.deepEqual(seen.at(-1),[2,4]);rival.dispose();numbers.dispose();
+ }
 });

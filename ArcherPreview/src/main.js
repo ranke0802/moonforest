@@ -1433,6 +1433,9 @@ async function loadCharacter() {
 async function retryLoading(){
   if(loadingView.retryPageIfRequired(location))return;
   if(loadingAsset||mapTransition?.busy)return;
+  // 0.3 on: the story, the party and the HUD had been stopped with the game, and loading the hero alone left him in an empty dark map
+  // with no quest (seen 2026-12-24). The page begins anew; the record is saved.
+  if(frameFailure&&versionRoute.edition){void runBeforePageReload().finally(()=>location.reload());return;}
   if(mapTransition?.failed&&!frameFailure)await mapTransition.retry();
   else await loadCharacter();
 }

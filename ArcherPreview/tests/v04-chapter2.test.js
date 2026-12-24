@@ -36,7 +36,7 @@ test('chapter 2: fourteen quests in order, the same steps, lines and paintings i
  }
 });
 test('every cue stands: its set, its people, its poses, its camera',()=>{
- const sets=new Set(Object.keys(STAGE_SETS)),cams=new Set(['two','wide','e','j','h','r','ej','hands','jback','back','back2','moonwide','high','high2']),looks=new Set(['e','j','h','c','r','arm','out','down','driver']);
+ const sets=new Set(Object.keys(STAGE_SETS)),cams=new Set(['two','wide','e','j','h','r','ej','hands','jback','back','back2','moonwide','high','high2']),looks=new Set(['e','j','h','c','r','n','arm','out','down','driver']);
  // The wagon's own shots (stage-director.js rideShot).
  const ride=new Set(['plains','bed','bed2','bed3','driver','driver2','trees','pass','limp','stop','over','over2','eface','far','near']);
  const story=elenaJournal('ko'),cues=[];for(const [id,lines] of Object.entries(story.DIALOGUES)){let set=null;for(const line of lines)if(line.cue){set=line.cue.set??set;cues.push([id,line.cue,set]);}}
@@ -45,7 +45,7 @@ test('every cue stands: its set, its people, its poses, its camera',()=>{
  for(const [id,cue,set] of cues){
   if(cue.set)assert.ok(sets.has(cue.set),id+' set '+cue.set);
   for(const cam of [cue.cam,cue.then])if(cam)assert.ok(STAGE_SETS[set]?.ride?ride.has(cam):cams.has(cam)||STAGE_SETS[set]?.cams?.[cam],id+' cam '+cam);
-  for(const role of ['e','j','h','c','r'])if(cue[role]){if(cue[role].pose)assert.ok(POSES[cue[role].pose],id+' pose '+cue[role].pose);if(cue[role].look)assert.ok(looks.has(cue[role].look),id+' look '+cue[role].look);assert.ok(!set||STAGE_SETS[set].people[role],`${id}: ${role} stands in ${set}`);}
+  for(const role of ['e','j','h','c','r','n'])if(cue[role]){if(cue[role].pose)assert.ok(POSES[cue[role].pose],id+' pose '+cue[role].pose);if(cue[role].look)assert.ok(looks.has(cue[role].look),id+' look '+cue[role].look);assert.ok(!set||STAGE_SETS[set].people[role]||cue[role].at,`${id}: ${role} stands in ${set}`);}
  }
 });
 test('who stands in the party follows the story: he is met at the gate, they change hands from E24, and after that evening nobody answers',()=>{
