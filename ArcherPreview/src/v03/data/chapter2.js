@@ -132,12 +132,12 @@ export function elenaJournal(lang){
   quest('E21',40,[
    ['wagon',scene('great-plains','c2-wagon',{wait:0,skip:true})],
    ['horse',{type:'tend',map:'great-plains',at:PLACES.horse}],
-   ['thanks',scene('great-plains','c2-horse',{wait:1.3})],
+   ['thanks',scene('great-plains','c2-horse',{wait:1.0,gather:[{id:'driver',x:-83.4,z:-29.6,near:1.8,pace:1.8}],shots:[{two:'driver'},{on:'driver'},{on:'hero',from:'driver'},{on:'driver'}]})],
    // The wagon takes her there (red team 2026-12-24: the village lay behind her back and the camera's, and a wolf on the way).
    ['village',{type:'reach',map:'village',carry:'warrior-v3'}],
   ]),
   quest('E22',80,[
-   ['arrive',scene('village','c2-arrive',{at:{x:.4,z:46,radius:9},wait:.8,gather:[{id:'chief',x:.35,z:40,near:1.9,pace:1.5},{id:'halian',x:1.4,z:39.6,near:2.6,pace:1.5,beside:'chief'}],
+   ['arrive',scene('village','c2-arrive',{at:{x:.4,z:43,radius:4.6},wait:.5,gather:[{id:'chief',x:.35,z:38,near:1.9,pace:1.5},{id:'halian',x:1.4,z:37.6,near:2.6,pace:1.5,beside:'chief'}],
     // Who speaks is in the picture, and her face when it is she (story-gather.js).
     shots:[{wide:true},{on:'hero',from:'chief'},{on:'chief'},{on:'halian'},{on:'hero',from:'halian'},{on:'halian'},{two:'chief'},{on:'hero',from:'chief'}]})],
    ['herbalist',talk('herbalist','c2-herbalist',{lead:LEAD_HALIAN})],

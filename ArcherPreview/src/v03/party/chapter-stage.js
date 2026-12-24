@@ -102,7 +102,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  // ---- a key inside the picture ----
  const ACTS={
   // Her light into a wound: it closes, or it comes and does not hold.
-  async heal(b){const at=director.person('j')??director.person('e')??heroAt();const chest=at?.rig?.find?.('mixamorig:Spine2')?.absolutePosition;if(at)party.glow(at,{vain:b.vain===true,fade:Number(/(\d)$/.exec(b.say??'')?.[1]??1),chest,close:true});director.cue({e:{pose:b.pose??'kneel',look:'arm'}});await later(b.vain?1250:1700);},
+  async heal(b){const at=director.person('j')??director.person('e')??heroAt();const chest=at?.rig?.find?.('mixamorig:Spine2')?.absolutePosition;if(at)party.glow(at,{vain:b.vain===true,fade:Number(/(\d)$/.exec(b.say??'')?.[1]??1),chest,close:true});if(at&&!b.vain&&Number.isFinite(at.x))closed(at);director.cue({e:{pose:b.pose??'kneel',look:'arm'}});await later(b.vain?1250:1700);},
   async bell(){await director.pull?.();sound('v03_watch_bell',{volume:.6});await later(2400);},
   async swap(b){if(b.vain)await later(900);else sound('charge_ready',{volume:.3,rate:1.1});},
  };
@@ -165,6 +165,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   bout.over=true;const visit=left;void (async()=>{sound('heart',{});await later(700);if(disposed||left!==visit)return;director?.black(true);await later(900);if(disposed||left!==visit)return;rival?.end();party.rival=null;api.holdCombatMusic?.(false);bout=null;done(s);await later(500);if(left===visit)director?.black(false);})();
  }
 
+ const closed=at=>api.world?.v03?.bossSkillVfx?.mended?.({x:at.x,y:api.world?.terrain?.heightAt?.(at.x,at.z)??0,z:at.z});
  // ---- what the party tells ----
  function heard(event){
   const s=story.log?.step?.();if(!story.started||!s)return;
@@ -172,6 +173,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   // Tab, and nobody there.
   if(event.type==='silence'){if(answered>0||chat?.active||story.dialogueOpen)return;answered=9;const row=lines(content.SILENCE??'');if(row)chat?.play(content.SILENCE,row);return;}
   if(s.beat||event.type!==s.type||!within(s.at))return;
+  // It closes where the wound is: a horse shows it as people do (militia.js shows it on those of the village).
+  if(s.type==='tend'&&s.at&&!s.sick)closed(s.at);
   if(s.type==='swap'||s.type==='tend')void later(s.type==='tend'?1500:900).then(()=>done(s));
  }
  // What was said on the way belongs to its own step. Said on a walk, it is finished first (the next scene waits: busy);
