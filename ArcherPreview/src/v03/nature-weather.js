@@ -151,6 +151,8 @@ uniform mat4 viewProjection;
 uniform float uTime;
 uniform vec3 uCenter;
 uniform vec3 uBoxSize;
+uniform vec3 uStreak; // x=half width, y=half length, z=distance from the lens where a streak begins
+uniform vec3 uEyePos;
 varying vec2 vUv;
 varying float vFade;
 void main(void){
@@ -163,9 +165,10 @@ void main(void){
   vec3 centerW=uCenter+rel;
   vec3 edgeDist=1.0-abs(rel)/(uBoxSize*0.5);
   float edgeFade=smoothstep(0.0,0.18,min(edgeDist.x,min(edgeDist.y,edgeDist.z)));
+  edgeFade*=smoothstep(uStreak.z,uStreak.z*2.0,distance(centerW,uEyePos));
   vec3 camRight=vec3(view[0][0],view[1][0],view[2][0]);
   vec3 streakDir=normalize(vec3(-0.14,-1.0,-0.04));
-  vec3 worldPos=centerW+camRight*(position.x*0.016)+streakDir*(position.y*0.62);
+  vec3 worldPos=centerW+camRight*(position.x*uStreak.x)+streakDir*(position.y*uStreak.y);
   vUv=uv;
   vFade=edgeFade;
   gl_Position=viewProjection*vec4(worldPos,1.0);
@@ -280,6 +283,11 @@ function fillIdentityMatrices(count){
   return out;
 }
 
+export const RAIN_PLAY=Object.freeze({box:new Vector3(16,8,16),streak:new Vector3(0.014,0.5,1.2)});
+export const RAIN_NEAR=Object.freeze({box:new Vector3(7.5,4.4,7.5),streak:new Vector3(0.006,0.34,1.1),ahead:5.2});
+/** A picture lower than about four metres at her place is a close one; it stays so up to five. */
+export const rainIsNear=(distance,fov=0.8,was=false)=>2*distance*Math.tan(fov/2)<(was?5:4.2);
+
 export function createV03NatureWeather(world,{ios=false}={}){
   const scene=world.scene;
   const touch=!!world.touchDevice;
@@ -316,7 +324,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   const rainMesh=buildQuad('v03-weather-rain',scene,false);
   const rainMat=new ShaderMaterial('v03-weather-rain-mat',scene,{vertexSource:RAIN_VERTEX,fragmentSource:RAIN_FRAGMENT},{
     attributes:['position','uv','rainSeed'],
-    uniforms:['world','view','viewProjection','uTime','uCenter','uBoxSize','uIntensity'],
+    uniforms:['world','view','viewProjection','uTime','uCenter','uBoxSize','uIntensity','uStreak','uEyePos'],
     needAlphaBlending:true,
     needAlphaTesting:false,
   });
@@ -411,13 +419,35 @@ export function createV03NatureWeather(world,{ios=false}={}){
 
   const pollenBox=new Vector3(26,5.5,26);
   const fireflyBox=new Vector3(26,4.4,26);
-  const rainBox=new Vector3(24,14,24);
+  const rainEye=new Vector3(),rainCenter=new Vector3();
+  let rainNear=null;
   const excludeZone=new Vector4(0,0,0,0);
   const colorA=new Color3(1.0,0.95,0.72),colorB=new Color3(0.84,1.0,0.76);
   let mode='none',enabled=false,rainAmount=0,skipPollen=false,caveApproach=0,disposed=false;
   glowMat.setVector3('uBoxSize',pollenBox);
   glowMat.setVector4('uExclude',excludeZone);
-  rainMat.setVector3('uBoxSize',rainBox);
+  // The streaks are few, so they stand where the lens looks: about her in play, and in a close
+  // picture in a small box before the lens - otherwise a talk in the rain has one streak or two.
+  const rainAt=(px,ground,pz)=>{
+    const camera=world.camera,eye=camera?.globalPosition??camera?.position,view=camera?.getViewMatrix?.().m;
+    const distance=eye?Math.hypot(eye.x-px,eye.y-ground-1,eye.z-pz):Infinity;
+    const near=rainIsNear(distance,camera?.fov,rainNear);
+    if(near!==rainNear){
+      rainNear=near;
+      const look=near?RAIN_NEAR:RAIN_PLAY;
+      rainMat.setVector3('uBoxSize',look.box);
+      rainMat.setVector3('uStreak',look.streak);
+    }
+    if(near&&view){
+      // The view's third row looks back at the lens in a right-handed scene.
+      const flat=(Math.hypot(view[2],view[10])||1)*(scene.useRightHandedSystem?-1:1);
+      rainCenter.set(eye.x+view[2]/flat*RAIN_NEAR.ahead,Math.max(eye.y,ground+RAIN_NEAR.box.y*0.4),eye.z+view[10]/flat*RAIN_NEAR.ahead);
+    }else rainCenter.set(px,ground+RAIN_PLAY.box.y*0.46,pz);
+    if(eye)rainEye.copyFrom(eye);
+    rainMat.setVector3('uCenter',rainCenter);
+    rainMat.setVector3('uEyePos',rainEye);
+  };
+  rainAt(0,0,0);
   let glowStyleDirty=true,lastGlowIntensity=-1;
 
   function applyVisibility(){
@@ -565,13 +595,12 @@ export function createV03NatureWeather(world,{ios=false}={}){
     }
     if(rainMesh.isEnabled()){
       const rainAmt=state?.rainIntensity??rainAmount??1;
-      center.set(px,py+6.5,pz);
       rainMat.setFloat('uTime',seconds);
-      rainMat.setVector3('uCenter',center);
       rainMat.setFloat('uIntensity',rainAmt);
 
       const terrain=world.terrain;
       const baseY=terrain?.heightAt?.(px,pz)??py;
+      rainAt(px,baseY,pz);
       const rdx=px-lastRippleX,rdz=pz-lastRippleZ;
       if(rdx*rdx+rdz*rdz>=1.44){
         lastRippleX=px;lastRippleZ=pz;

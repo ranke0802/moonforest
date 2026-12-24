@@ -4,7 +4,7 @@ import {parseHTML} from 'linkedom';
 import {Color3,FreeCamera,MeshBuilder,NullEngine,PBRMaterial,Scene,StandardMaterial,TransformNode,Vector3} from '@babylonjs/core';
 import {createV03Remaster,formatClock,mountRemasterSettings,resolveRemasterPreset,rollV03Weather,sampleDayPalette,sunDirectionForHour,V03_CLOCK_KEY,V03_DAY_SECONDS,V03_REMASTER_KEY} from '../src/v03/remaster-theme.js';
 import {createV03NatureMeadow} from '../src/v03/nature-meadow.js';
-import {createV03NatureWeather} from '../src/v03/nature-weather.js';
+import {createV03NatureWeather,RAIN_NEAR,RAIN_PLAY,rainIsNear} from '../src/v03/nature-weather.js';
 import {applyVillageToon,VillageGroundShade} from '../src/village-toon.js';
 import {VillageOutlines} from '../src/village-outlines.js';
 import {createPlainsRiver} from '../src/plains-river.js';
@@ -553,4 +553,20 @@ test('0.3 tutorial cutscene preserves weather fog across applyPlainsViewDistance
   clockData.set(V03_CLOCK_KEY, JSON.stringify({hour: 18.0, weather: 'rain', left: 1.5}));
   remaster.reloadClock();
   assert.equal(remaster.inspectClock().hour, 18);
+});
+
+test('rain stands before the lens in a close picture and about her in play',t=>{
+  const {world}=makeWorld(t);world.scene.useRightHandedSystem=true;world.camera=new FreeCamera('game',new Vector3(0,9,12),world.scene);
+  const fx=createV03NatureWeather(world);t.after(()=>fx.dispose());
+  const state={nature:true,rainIntensity:1,particleMode:'none',skipPollen:true};
+  world.terrain={heightAt:()=>0};
+  fx.syncState(state);
+  const x={look(eye,at,fov){world.camera.position.copyFrom(eye);world.camera.fov=fov;world.camera.setTarget(at);world.camera.getViewMatrix(true);world.camera.computeWorldMatrix(true);fx.update(1,.016,new Vector3(0,0,0),state);},
+    box:()=>fx.rainMesh.material._vectors3.uBoxSize,center:()=>fx.rainMesh.material._vectors3.uCenter};
+  x.look(new Vector3(0,9,12),new Vector3(0,1,0),0.65);
+  assert.equal(x.box().x,RAIN_PLAY.box.x);assert.ok(Math.abs(x.center().z)<0.01,'about her');
+  x.look(new Vector3(0,1.4,2.6),new Vector3(0,1,0),0.65);
+  assert.equal(x.box().x,RAIN_NEAR.box.x);
+  assert.ok(x.center().z<-1,'on the far side of her, in the picture: '+x.center().z);
+  assert.ok(rainIsNear(6.8,0.65,true)&&!rainIsNear(6.8,0.65,false),'no flicker at the border');
 });
