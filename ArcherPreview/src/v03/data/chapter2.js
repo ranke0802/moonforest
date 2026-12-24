@@ -75,6 +75,10 @@ const LEAD=Object.freeze({id:'youth',calls:['c2-lead-call-1','c2-lead-call-2','c
  'great-plains':Object.freeze({to:[[-77.8,-29.4],[-69.8,-25.1],[-61.7,-20.4],[-53.7,-15.8],[-45.6,-11],[-37.8,-5.8],[-30.3,-.2],[-23,6],[-16.3,12.7],[-10.2,19.3],[-3.8,24],[3.6,18.3],[10.9,12.2],[17.8,6],[24.5,-.4],[31.1,-7.3],[37.3,-14.6],[43,-22],[48.2,-29.6],[53.1,-37.6],[56.2,-45.9],[63.7,-50.5],[62.4,-59.7],[60.4,-66.6]].map(([x,z])=>Object.freeze({x,z}))}),
  'monster-forest':Object.freeze({start:'c2-lead-forest',handover:'c2-lead-camp',home:Object.freeze({x:0,z:56.2}),to:[{x:3.5,z:36.9},{x:5.1,z:30.8},{x:4.4,z:24.7},{x:3.4,z:19.6}]}),
 })});
+// The witch goes before her, down to the cave (E31; seen 2026-12-24: "follow Vivian", and nobody was there).
+const LEAD_VIVIAN=Object.freeze({id:'vivian',calls:['c2-vivian-call-1','c2-vivian-call-2'],ways:Object.freeze({
+ 'monster-forest':Object.freeze({start:'c2-vivian-go',arrive:'c2-vivian-here',to:[[-1,-2.4],[-3.8,-7.3],[-7.2,-11.9],[-11.2,-16.4],[-15.6,-20.5],[-19.4,-24.9],[-17.9,-30.7],[-13.2,-33.9],[-7.6,-35.9],[-1.6,-35.6],[3.7,-34],[9.6,-32.3],[15.6,-31.9],[21.3,-32.3],[25.4,-35.2]].map(([x,z])=>Object.freeze({x,z}))}),
+})});
 const LEADING=['E28/forest','E28/camp'];
 const TENDER='v03_elena_saint';
 const NPCS=Object.freeze([
@@ -98,6 +102,7 @@ const NPCS=Object.freeze([
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-79.6,z:-26.9,yaw:-2.4,roam:false,during:['E21/wagon','E21/horse','E21/thanks','E21/village']},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-72.6,z:-23.4,yaw:-2.4,roam:false,during:['E32/road']},
  {id:'joachim',name:'요아힘',visual:'joachim',...POST,roam:false,idle:'c2-idle-joachim',during:JOACHIM_AT_POST},
+ {id:'vivian',name:'비비앙',visual:'vivian',map:'monster-forest',x:.6,z:3.4,yaw:.6,roam:false,during:['E31/cave']},
  {id:'halian',name:'할리안',visual:'chief-son',map:'monster-forest',x:3.4,z:4.6,yaw:-2.4,roam:false,walkIn:true,idle:'c2-idle-halian',during:['E28/vial']},
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian',during:['E22/cover','E30/silence','E30/rage']},
  // The back Joachim gave him to watch: he is there from the last fight's beginning until the dart.
@@ -212,7 +217,7 @@ export function elenaJournal(lang){
   quest('E31',0,[
    ['door',scene('village','c2-door',{wait:0})],
    ['woods',scene('monster-forest','c2-woods',{carry:'warrior-v4',wait:.4})],
-   ['cave',{type:'reach',map:'witch-cave'}],
+   ['cave',{type:'reach',map:'witch-cave',lead:LEAD_VIVIAN}],
   ]),
   quest('E32',120,[
    ['lab',scene('witch-cave','c2-lab',{wait:1})],
@@ -275,6 +280,8 @@ export function elenaJournal(lang){
   ],
   // She comes on a hired wagon and has no horse; Joachim borrows one for the two of them ("말이 한 필 있습니다", c2-fever).
   HORSE:'E25/ride',
+  // And that night she walks: the horse does not come at her whistle.
+  ON_FOOT:Object.freeze(['E31/cave']),
   PARTY:[
    {at:'E21/wagon',members:['elena'],hour:9.5,from:{x:-87.2,z:-32.7,yaw:1.35}},
    // She is where the story is: set down before the gate, at the gate when the goblins come, at the clinic that night. Five times

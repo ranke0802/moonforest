@@ -33,6 +33,15 @@ export const ACT4=Object.freeze({
   {sound:"bargain"},
   ["","bargain","내민 손을 잡고서야, 나는 일어섰다.","Only when I took the hand she held out could I stand.","差し出された手を取って、やっと私は立ち上がった。","握住她伸来的手，我才站了起来。","Nắm lấy bàn tay chìa ra, tôi mới đứng dậy được."],
  ],
+ // Vivian goes before her to the cave (party/party-guide.js).
+ 'c2-vivian-go':[
+  ["비비앙",0,"따라와. 이 숲의 것들은 오늘 밤 네게 손대지 않아.","Come. Nothing in this wood will touch you tonight.","ついておいで。この森のものは、今夜はあなたに手を出さない。","跟我来。今晚，这林子里的东西不会碰你。","Đi theo ta. Đêm nay, không thứ gì trong khu rừng này chạm vào ngươi đâu."],
+ ],
+ 'c2-vivian-call-1':[["비비앙",0,"이쪽이야.","This way.","こっちよ。","这边。","Lối này."]],
+ 'c2-vivian-call-2':[["비비앙",0,"서두를 것 없어. 기다릴게.","No need to hurry. I’ll wait.","急がなくていいわ。待っている。","不用急，我等你。","Không cần vội. Ta chờ."]],
+ 'c2-vivian-here':[
+  ["비비앙",0,"여기야. 안은 밖보다 조용해.","Here. It is quieter inside than out.","ここよ。中は外より静かだから。","到了。里面比外面安静。","Đến rồi. Bên trong yên tĩnh hơn bên ngoài."],
+ ],
  'c2-lab':[
   ["","laboratory","며칠 뒤, 비비앙이 두 사람을 데려왔다. 요아힘, 그리고 할리안. 할리안을 어떻게 데려왔는지는 말하지 않았다.","A few days later Vivian brought them both. Joachim, and Halian. How she had come by Halian, she did not say.","数日後、ヴィヴィアンが二人を連れてきた。ヨアヒムと、ハリアン。ハリアンをどうやって連れてきたのかは、言わなかった。","几天后，薇薇安把两个人都带来了。约阿希姆，还有哈利安。哈利安是怎么来的，她没有说。","Vài ngày sau, Vivian đưa cả hai đến. Joachim, và Halian. Bà ta không nói đã bắt Halian bằng cách nào."],
   ["비비앙","laboratory","이상하네. 이쪽은 하나도 안 변했어. 벌써 굳었을 때인데.","How odd. This one hasn’t changed at all. He should have stiffened by now.","変ね。こっちは少しも変わってない。とっくに固くなってる頃なのに。","奇怪。这一位一点都没变。按说早该僵硬了。","Lạ thật. Người này chẳng thay đổi chút nào. Đáng lẽ phải cứng lại rồi."],

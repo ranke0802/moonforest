@@ -24,6 +24,8 @@ const STYLE='v04-stage-style',CSS=`
 .v04-beat:focus-visible{outline:2px solid #fff2ce;outline-offset:3px}
 html:has(#app[data-hud-input=touch]) .v04-beat kbd{display:none}
 html:has(#app[data-hud-input=touch]) .v04-beat{padding:14px 28px}
+/* On a phone it stood on his chin as she lays her hand on him (E34, seen 2026-12-24). Nothing else is at the bottom edge while it asks. */
+@media (pointer:coarse) and (max-height:480px){html:has(#app[data-hud-input=touch]) .v04-beat{bottom:max(12px,env(safe-area-inset-bottom));padding:11px 28px}}
 .v04-numb{position:fixed;inset:0;z-index:24;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 48%,#0000 22%,#120a1ab0 62%,#07040bf5 100%)}
 @keyframes v04-beat-in{from{opacity:0}to{opacity:1}}
 /* The words as a caption: in a told scene, and since 2026-12-24 in every talk (talk-shots.js holds the camera there). */
@@ -54,7 +56,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const veil=doc.createElement('div');veil.className='v04-fade';veil.setAttribute('aria-hidden','true');doc.body?.append(veil);
  const dim=doc.createElement('div');dim.className='v04-numb';dim.setAttribute('aria-hidden','true');dim.hidden=true;doc.body?.append(dim);let dimmed=0;
  const button=doc.createElement('button');button.type='button';button.className='v04-beat';button.hidden=true;const key=doc.createElement('kbd'),label=doc.createElement('span');button.append(key,label);doc.body?.append(button);
- const people=new Map(),focus={x:0,y:0,z:0,snap:true},eye=new Vector3(),aim=new Vector3(),eye0=new Vector3(),aim0=new Vector3(),a=new Vector3(),b=new Vector3();
+ const people=new Map(),focus={x:0,y:0,z:0,snap:true,lowSubject:false},eye=new Vector3(),aim=new Vector3(),eye0=new Vector3(),aim0=new Vector3(),a=new Vector3(),b=new Vector3();
  let home=null,set=null,setId=null,cam='two',active=false,shotAge=0,saved=null,beat=null,closing=null,disposed=false,scene=null,covered=false,night=false,drift=0,turnAt=0,coming=null,missed=null,way=null,settle=false,close1=null;const veiled=new Set();const late=[];
  const later=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const height=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
@@ -251,7 +253,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const k=way?0:Math.min(1,shotAge/9)*drift*3;eye.set(lerp(eye0.x,aim0.x,k),lerp(eye0.y,aim0.y,k*.5),lerp(eye0.z,aim0.z,k));
   const ground=height(eye.x,eye.z)+.22;if(eye.y<ground)eye.y=ground;
   const dx=eye.x-aim0.x,dy=eye.y-aim0.y,dz=eye.z-aim0.z,radius=Math.max(.3,Math.hypot(dx,dy,dz));
-  focus.x=aim0.x;focus.y=aim0.y;focus.z=aim0.z;camera.alpha=Math.atan2(dz,dx);camera.beta=Math.acos(Math.max(-1,Math.min(1,dy/radius)));camera.radius=radius;
+  focus.x=aim0.x;focus.y=aim0.y;focus.z=aim0.z;focus.lowSubject=set.floor===true;camera.alpha=Math.atan2(dz,dx);camera.beta=Math.acos(Math.max(-1,Math.min(1,dy/radius)));camera.radius=radius;
  }
  const cut=name=>{cam=name;shotAge=0;if(way)place(name);if(set)shoot(name);};
 

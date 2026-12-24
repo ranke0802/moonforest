@@ -10,7 +10,7 @@ import {armoredDamage} from '../../equipment-stats.js';
 import {createDuelist} from './party-duelist.js';
 import {createPartyFencer} from './party-fencer.js';
 
-export const RIVAL=Object.freeze({hp:640,ends:.34,playerEnds:.24,longest:95,parry:.46,reach:22,radius:.36,damage:15,seek:3.4});
+export const RIVAL=Object.freeze({hp:940,ends:.34,playerEnds:.24,longest:95,parry:.46,reach:22,radius:.36,damage:15,seek:3.4});
 const STYLE='v04-rival-style',CSS=`
 .v04-rival{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:26;width:min(460px,calc(52vw / var(--v03-ui,1)));text-align:center;color:#f7e8c9;pointer-events:none;opacity:0;transition:opacity .5s ease}
 .v04-rival.is-in{opacity:1}

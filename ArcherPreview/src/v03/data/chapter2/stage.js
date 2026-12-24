@@ -54,9 +54,11 @@ export const STAGE_SETS=Object.freeze({
  // Seen from right above, her face the right way up and over the words, her length away into the leaves.
  woods:Object.freeze({at:{x:2.2,z:5.4},yaw:deg(30),side:1,people:{e:[0,0,152]},pose:{e:'lyingWake'},cams:{high:{eye:[.10,-1.05,4.3],aim:[.10,-.42,0],drift:.02},high2:{eye:[-.10,-.32,1.95],aim:[-.10,.06,.1],drift:.02}}}),
  // The heart of the cave: the way in is ahead, the stone bed behind her, and he on it: it is him she stands before.
- altar:Object.freeze({at:{x:29,z:-26},yaw:deg(0),side:-1,people:{e:[0,-1.4,0],r:[0,2.6,180],j:[0,-13.55,270,2.12]},pose:{j:'lying'},look:{e:'r'},cams:{wide:{eye:[1.3,7.1,1.92],aim:[0,.6,.92],drift:.03},e:{eye:[.75,-.31,1.50],aim:[0,-1.4,1.30],drift:.03},stance:{eye:[-1.15,-.75,.62],aim:[.12,2.5,.92],drift:.03}}}),
+ altar:Object.freeze({at:{x:29,z:-26},needs:'cave-15-resurrection-altar',yaw:deg(0),side:-1,people:{e:[0,-1.4,0],r:[0,2.6,180],j:[0,-13.55,270,2.12]},pose:{j:'lying'},look:{e:'r'},cams:{wide:{eye:[1.3,7.1,1.92],aim:[0,.6,.92],drift:.03},e:{eye:[.75,-.31,1.50],aim:[0,-1.4,1.30],drift:.03},stance:{eye:[-1.15,-.75,.62],aim:[.12,2.5,.92],drift:.03}}}),
+ // Both of them in one picture: her on the floor, him on the slab (until 2026-12-24 the cave's camera guard had lifted the lens and she lay under
+ // the caption). floor: the lens may look below a standing man's chin (witch-cave-camera.js lowSubject).
  // She falls reaching for the altar, where he lies (the slab of cave-15-resurrection-altar is 2.12 m above the floor).
- altarFall:Object.freeze({at:{x:29,z:-34.2},needs:'cave-15-resurrection-altar',yaw:deg(180),side:-1,people:{e:[0,1.3,180],j:[0,5.35,90,2.12]},pose:{j:'lying'},cams:{low:{eye:[-4.6,.5,.95],aim:[.0,2.55,.14],drift:.03}}}),
+ altarFall:Object.freeze({at:{x:29,z:-34.2},needs:'cave-15-resurrection-altar',floor:true,yaw:deg(180),side:-1,people:{e:[0,1.02,180],j:[0,5.35,90,2.12]},pose:{j:'lying'},cams:{low:{eye:[-4.05,-2.0,.92],aim:[-.02,2.70,.56],drift:.03}}}),
  // The stone bed in the inner room: she has climbed up beside him (the Fallen Saint's body, whose skirt is the wider one).
  room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.06,-.31,0]},breast:.24,pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
 });

@@ -64,6 +64,7 @@ import {parseDuelOptions,createDuelController,DUEL_STAGE} from './duel-mode.js';
 import {parseCavePreview,createCavePreviewController} from './cave-preview.js';
 import {playElenaSfx} from './elena-sfx.js';
 import {createFunnelTelemetry} from './funnel-telemetry.js';
+import {mapForCharacter} from '../map-route.js';
 import {runBeforePageReload} from '../page-reload-hooks.js';
 import * as chapter1 from './data/chapter1.js';
 
@@ -1461,6 +1462,8 @@ export function setupV03(api){
   // (user, 2026-11-26). The player holds still while the question is up.
   async confirmReturn(destination,danger=false){
    if(state.screen!=='play'||state.disposed)return !danger;
+   // Where the chapter itself leads into the cave (E31), nobody asks whether it is dangerous there (2026-12-24).
+   const step=danger&&story.started&&sharedStory.PARTY?story.log?.step?.():null;if(step?.type==='reach'&&step.map===mapForCharacter(destination))return true;
    const key='place.'+destination,name=t(key);
    returnQuestion??=createConfirmDialog({doc,mount:root});
    input.setSuspended(true);

@@ -42,6 +42,8 @@ export const DIRECT_CAST=Object.freeze({
  driver:Object.freeze({id:'moonforest-coachman',url:new URL('./models/coachman.glb',import.meta.url),height:1.73,look:RESIDENT_LOOK}),
  // Halian (2026-12-02, Tripo + Meshy rig, 18 clips): the chief's son, before the cave (flashbacks).
  'chief-son':Object.freeze({id:'moonforest-halian',url:new URL('./models/halian.glb',import.meta.url),height:1.8,look:RESIDENT_LOOK}),
+ // Vivian (the figure of chapter 1's end, cast-catalog.js): she goes before Elena to the cave in chapter 2 (E31, 2026-12-24).
+ vivian:Object.freeze({id:'moonforest-vivian',url:new URL('./models/vivian.glb',import.meta.url),height:1.65,look:RESIDENT_LOOK,clips:Object.freeze({Idle_4:'Idle_Stand',Walking:'Casual_Walk'})}),
  // The two guards of the village (user 2026-12-24, Tripo and our own rig, 7 clips): one picture for both (shared-paint.js).
  // Baltan's two pupils (user 2026-12-24, Tripo and our own rig, 7 clips; data/trainees.js).
  'trainee-boy':Object.freeze({id:'moonforest-trainee-boy',url:new URL('./models/village-trainee-boy.glb',import.meta.url),height:1.32,look:RESIDENT_LOOK}),

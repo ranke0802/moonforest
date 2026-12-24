@@ -73,6 +73,7 @@ export const CAST_PROFILES=Object.freeze({
  // Joachim at his post (chapter 2): his eyes are on Elena from as far as he does it beside her (party.js SIGHT, user 2026-12-23), by
  // the same neck (living-face.js watch).
  joachim:Object.freeze({animRate:1,walkRate:1,fidgetChance:0,roamChance:0,notice:9,watches:true,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
+ vivian:Object.freeze({animRate:.9,walkRate:1,fidgetChance:0,roamChance:0,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
  'chief-son':Object.freeze({animRate:.96,walkRate:1,fidgetChance:0,roamChance:.4,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
 });
 // Who runs when the pace asks for it (cast-run.js), instead of a walk played ever faster.
