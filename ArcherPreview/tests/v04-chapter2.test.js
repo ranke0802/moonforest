@@ -104,12 +104,12 @@ test('everybody a set names is in the story at that step: in the party (or the o
  assert.ok(sets>20,'sets '+sets);
 });
 test('who speaks: in the picture or a voice from beside it, never the one who has fallen, and the saint’s face only until the cave',()=>{
- // Said from outside the picture: Jeffrey from the tower, Jena from her door, Vivian; the driver from his bench.
+ // Said from outside the picture: Jeffrey from the tower, Jena from her door, Vivian; the driver from his bench; Rika over the one on the floor.
  const AWAY=new Set(['제프리','약초사','비비앙']),STAGED={엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r'};let fallen=false;
  for(const {key,step,row,lines,story} of steps()){
   let set=null;for(const line of story.DIALOGUES[step.scene]??[]){
    if(line.cue?.black)set=null;set=line.cue?.set??set;if(!line.who||!set||line.illustration)continue;
-   const role=STAGED[line.who];assert.ok(role?STAGE_SETS[set].people[role]:AWAY.has(line.who)||line.who==='마부'&&STAGE_SETS[set].ride,`${key}: ${line.who} speaks in ${set}`);
+   const role=line.who==='리카'&&set==='altarFall'?null:STAGED[line.who];assert.ok(role?STAGE_SETS[set].people[role]:AWAY.has(line.who)||line.who==='리카'||line.who==='마부'&&STAGE_SETS[set].ride,`${key}: ${line.who} speaks in ${set}`);
   }
   for(const line of lines){
    assert.ok(!(fallen&&line.who==='요아힘'),`${key}: ${line.text}`);

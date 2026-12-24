@@ -4,6 +4,8 @@
 export const ACT4=Object.freeze({
  'c2-door':[
   {black:1},
+  // Chapter 1: Milona finds a light in her window that night and one journal in the empty room; the rest is the journal of the cave.
+  ["","empty-door","일지는 그날 밤에서 끊겼다. 여기서부터는 나중에, 다른 종이에 적었다.","My journal breaks off that night. From here on I wrote later, on other paper.","日誌は、あの夜で途切れている。ここから先は、あとになって、別の紙に書いた。","日志在那天夜里断了。从这里开始，是后来写在别的纸上的。","Nhật ký dừng lại ở đêm đó. Từ đây trở đi, tôi viết sau này, trên giấy khác."],
   ["","empty-door","그날 밤, 문 앞에는 아무도 없었다.","That night, there was no one at the door.","その夜、扉の前には誰もいなかった。","那天夜里，门前没有人。","Đêm ấy, trước cửa không có ai."],
   {sound:"shatter"},
   ["","empty-door","성표가 깨지는 소리를 들었다. 그다음은 적지 않는다.","I heard my emblem break. What came after, I will not write.","聖印の割れる音を聞いた。その先は、書かない。","我听见圣印碎裂的声音。之后的事，我不写。","Tôi nghe tiếng thánh ấn vỡ. Những gì sau đó, tôi không viết."],
@@ -44,6 +46,7 @@ export const ACT4=Object.freeze({
  ],
  'c2-lab':[
   ["","laboratory","며칠 뒤, 비비앙이 두 사람을 데려왔다. 요아힘, 그리고 할리안. 할리안을 어떻게 데려왔는지는 말하지 않았다.","A few days later Vivian brought them both. Joachim, and Halian. How she had come by Halian, she did not say.","数日後、ヴィヴィアンが二人を連れてきた。ヨアヒムと、ハリアン。ハリアンをどうやって連れてきたのかは、言わなかった。","几天后，薇薇安把两个人都带来了。约阿希姆，还有哈利安。哈利安是怎么来的，她没有说。","Vài ngày sau, Vivian đưa cả hai đến. Joachim, và Halian. Bà ta không nói đã bắt Halian bằng cách nào."],
+  ["","laboratory","내 방에 있던 기도서와 약 잔도 같이 놓여 있었다. 일지만 없었다.","The prayer book and the medicine cup from my room lay there too. Only the journal was missing.","私の部屋にあった祈祷書と薬の杯も、一緒に置いてあった。日誌だけがなかった。","我房里的祈祷书和药杯也放在一旁。只有日志不在。","Cuốn kinh và chén thuốc trong phòng tôi cũng nằm đó. Chỉ thiếu cuốn nhật ký."],
   ["비비앙","laboratory","이상하네. 이쪽은 하나도 안 변했어. 벌써 굳었을 때인데.","How odd. This one hasn’t changed at all. He should have stiffened by now.","変ね。こっちは少しも変わってない。とっくに固くなってる頃なのに。","奇怪。这一位一点都没变。按说早该僵硬了。","Lạ thật. Người này chẳng thay đổi chút nào. Đáng lẽ phải cứng lại rồi."],
   ["엘레나","laboratory","자는 거야. 오래 못 잤으니까.","He’s sleeping. He hadn’t slept in so long.","眠ってるの。ずっと、眠れてなかったから。","他在睡觉。他好久没睡了。","Anh ấy đang ngủ. Lâu lắm rồi anh ấy không được ngủ."],
   ["비비앙","laboratory","…일으키는 건 쉬워. 돌아오게 하는 게 어렵지. 마물로 먼저 해 봐.","…Raising them is easy. Bringing them back is hard. Try it on monsters first.","…起こすのは簡単。戻ってこさせるのが難しいの。まずは魔物で試しなさい。","……让他起来很容易，让他回来才难。先拿魔物试试吧。","…Làm cho đứng dậy thì dễ. Làm cho trở về mới khó. Thử với ma vật trước đi."],
@@ -82,9 +85,13 @@ export const ACT4=Object.freeze({
   {black:1,sound:"whinny"},
   ["",0,"늑대는 내 말을 끝까지 듣지 않았다.","The wolf did not listen to the end.","狼は、最後まで私の言うことを聞かなかった。","狼没有听我把话说完。","Con sói đã không nghe tôi đến cùng."],
  ],
+ // Her side of chapter 1's 'elena-start', word for word where the two of them speak.
  'c2-rika':[
   {set:"altar",cam:"wide",e:{look:"r"}},
   ["",0,"검을 든 사람이 성소까지 들어왔다. 교회가 보낸 사람이었다.","Someone with a sword came as far as the sanctuary. The church had sent her.","剣を持った人が、聖所まで入ってきた。教会が寄こした人だった。","一个带剑的人闯进了圣所。是教会派来的。","Một người cầm kiếm vào tận thánh sở. Người do giáo hội cử đến."],
+  ["리카",0,"성녀 엘레나님? 교회에서 당신을 찾고 있어요. 저와 함께 마을로 돌아가요.","Saint Elena? The church is looking for you. Come back to the village with me.","聖女エレナ様？ 教会があなたを探しています。私と一緒に村へ帰りましょう。","圣女艾莲娜大人？教会在找您。跟我一起回村子吧。","Thánh nữ Elena? Giáo hội đang tìm cô. Hãy cùng tôi về làng."],
+  {cam:"e"},
+  ["엘레나",0,"…너. 길에서 돌려보냈는데, 여기까지 왔어? 그 사람 곁에는 아무도 못 가.","…You. I sent you back on the road, and still you came this far? No one goes near him.","…あなた。道で追い返したのに、ここまで来たの？ あの人のそばには誰も行かせない。","……是你。在路上就赶你回去了，你还是来到了这里？谁都不许靠近他。","…Là ngươi. Ta đã đuổi ngươi về từ trên đường, vậy mà vẫn đến tận đây? Không ai được lại gần anh ấy."],
   {cam:"stance"},
   ["",0,"앞발을 여는 자세. 발탄의 검이었다. 요아힘과 같은.","The lead foot turned out. It was Valtan’s sword. The same as Joachim’s.","前足を開く構え。ヴァルタンの剣だった。ヨアヒムと、同じ。","前脚外展的架势。那是瓦尔坦的剑。和约阿希姆一样。","Thế đứng mở chân trước. Đó là kiếm của Valtan. Giống hệt Joachim."],
   {cam:"e"},
@@ -93,12 +100,17 @@ export const ACT4=Object.freeze({
  'c2-duel':[
   ["엘레나",0,"그 검은 그 사람 거야.","That sword is his.","その剣は、あの人のものよ。","那剑法是他的。","Đường kiếm đó là của anh ấy."],
   ["엘레나",0,"아무도 못 가. 그 사람 곁에는.","No one goes near him.","誰も行かせない。あの人のそばには。","谁也别想靠近他。","Không ai được đến bên anh ấy."],
+  ["엘레나",0,"돌려줘… 그 사람을 돌려줘!","Give him back… Give him back to me!","返して…あの人を返して！","还给我……把他还给我！","Trả anh ấy lại… Trả anh ấy lại cho ta!"],
+  ["엘레나",0,"기도로는 그 사람을 살릴 수 없었어. 그날 알았어.","Prayer couldn’t save him. I learned that on that day.","祈りではあの人を救えなかった。あの日、思い知ったの。","祈祷救不了他。那天我就明白了。","Cầu nguyện không cứu được anh ấy. Hôm đó ta đã hiểu."],
  ],
  'c2-fall':[
   {set:"altarFall",cam:"low",e:{pose:"lyingReach"}},
+  ["",0,"어디까지가 나였는지 모른다. 그가 누운 곳만 보였다.","I don’t know how much of it was me. I could see only the place where he lay.","どこまでが私だったのか、わからない。あの人の眠る場所だけが見えていた。","我不知道哪一部分还是我。我只看得见他躺着的地方。","Tôi không biết đến đâu còn là mình. Tôi chỉ nhìn thấy chỗ anh ấy nằm."],
   ["",0,"쓰러지면서 손을 뻗었다. 이번에도 닿지 않았다.","As I fell I reached out my hand. Again, it did not reach.","倒れながら、手を伸ばした。今度も、届かなかった。","倒下时我伸出了手。这一次，也没有够到。","Khi ngã xuống, tôi vươn tay ra. Lần này cũng không chạm tới."],
-  ["비비앙",0,"그만. 여기서 부서지면 아무것도 못 해.","Enough. If you break here, you can do nothing.","そこまで。ここで壊れたら何もできないわ。","够了。在这里碎掉就什么都做不了了。","Đủ rồi. Tan vỡ ở đây thì chẳng làm được gì nữa."],
-  ["엘레나",0,"저 안쪽 방에… 요아힘도…… 함께……","In the inner room… Joachim too… with me…","あの奥の部屋に…ヨアヒムも……一緒に……","那间内室里……约阿希姆也……一起……","Trong căn phòng kia… cả Joachim… cùng đi…"],
+  ["리카",0,"성녀님, 이제 그만해요. 검은 거둘게요. 당신을 해치러 온 게 아니에요.","Saint Elena, stop. I’ll sheathe my sword. I didn’t come to hurt you.","聖女様、もうやめてください。剣は収めます。あなたを傷つけに来たわけじゃありません。","圣女大人，住手吧。我把剑收起来。我不是来伤害您的。","Thánh nữ, dừng lại đi. Tôi sẽ tra kiếm vào vỏ. Tôi không đến để làm hại cô."],
+  ["엘레나",0,"보고 있지? 다 알아… 도와줘, 비비앙. 아직 끝낼 수 없어!","You’re watching, aren’t you? I know you are… Help me, Vivian. I can’t end yet!","見ているんでしょう？ 分かってる…助けて、ヴィヴィアン。まだ終われない！","你在看着吧？我都知道……帮帮我，薇薇安。我还不能结束！","Cô đang nhìn, phải không? Ta biết mà… Giúp ta với, Vivian. Ta chưa thể kết thúc!"],
+  ["비비앙",0,"그만. 여기서 부서지면 아무것도 못 해.","Enough. If you break here, you can do nothing.","そこまで。ここで壊れたら何もできないわ。","够了。在这里碎掉的话，你什么都做不了。","Đủ rồi. Vỡ nát ở đây thì ngươi chẳng làm được gì đâu."],
+  ["엘레나",0,"저 안쪽 방에… 요아힘도…… 함께……","In the inner room… Joachim too…… with me……","奥の部屋に…ヨアヒムも……一緒に……","里面的房间……约阿希姆也……一起……","Trong căn phòng bên trong… cả Joachim…… cùng nhau……"],
   ["비비앙",0,"그래. 혼자 두지 않을게.","Yes. I won’t leave him alone.","ええ。ひとりにはしないわ。","好。我不会让他孤零零的。","Được. Ta sẽ không để anh ta một mình."],
  ],
  'c2-table':[

@@ -152,7 +152,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  const cut={active:false,done:false,kind:null,time:0,revealAt:null,radius:null,limit:null,lower:null,beta:null,betaLimit:null,alpha:null,veil:null,veilOn:false,held:null,lineSaid:false,introShot:-1,
   focus:{x:0,y:0,z:0,snap:false},view:{x:0,y:0,z:0,snap:false},shake:0,applied:0,at:{x:0,y:0,z:0},
   camera:null,fov:null,target:{x:0,y:0,z:0},aimed:false,
-  pulsed:false,flashed:false,domainFired:false,titled:false,opened:false,scored:false,skipped:false,short:false,asking:0,staged:false,asked:false,wiped:false,seconds:0,late:0,after:0,saint:null,introLine:-1,introWho:null,introDone:false};
+  pulsed:false,flashed:false,domainFired:false,titled:false,opened:false,scored:false,skipped:false,short:false,asking:0,staged:false,asked:false,wiped:false,seconds:0,late:0,after:0,saint:null,introLine:-1,introWho:null,introBurst:false,introDone:false};
  // end: the opening turn about the falling witch (planEnding, updateEnding); halo holds her nodes only while the cut plays.
  const fall={revision:0,line:0,lineAt:0,shot:null,phase:null,done:false,at:{x:0,z:0},away:{x:0,z:1},summoned:null,talking:false,blocks:[],rift:{x:0,y:0,z:0},vivian:null,shroud:null,from:{x:0,z:0},to:{x:0,z:0},flashed:false,step2:false,
   staged:false,pose:null,posed:null,poseScene:null,reach:0,plea:0,altar:{x:0,z:-1},warmed:false,saint:{foe:null,x:0,y:0,z:0,sx:1,sy:1,sz:1},
@@ -322,7 +322,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  function updateIntro(dt,first){
   common(dt);const I=F.intro,p=first?.actor?.position??cut.at,hero=player?.position,camera=cut.camera;
   if(first&&first.brain?.hp>0)hold(first,'idle');
-  const mine=cut.introWho==='나'&&!!hero,burst=!mine&&cut.introLine===I.burst,key=mine?1:burst?2:0;
+  const mine=cut.introWho==='나'&&!!hero,burst=!mine&&cut.introBurst,key=mine?1:burst?2:0;
   const baseAlpha=mine?alphaFrom(p,hero):(hero?alphaFrom(hero,p):(cut.alpha??0));
   // +I.side places the listener on screen-right foreground and the speaker in center-right facing them.
   const alpha=baseAlpha+I.side;
@@ -833,7 +833,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
     if(first.actor.rotation)first.actor.rotation.y=Math.atan2(hero.x-p.x,hero.z-p.z);
     if(player?.rotation)player.rotation.y=Math.atan2(p.x-hero.x,p.z-hero.z);
    }
-   start('intro',p.x,p.y??0,p.z);cut.introLine=-1;cut.introWho=null;hold(first,'idle');updateIntro(0,first);view();
+   start('intro',p.x,p.y??0,p.z);cut.introLine=-1;cut.introWho=null;cut.introBurst=false;hold(first,'idle');updateIntro(0,first);view();
    return true;
   },
   // dialogue.js onLine: each line of the entrance sets its shot; her outburst shakes and flashes red.
@@ -848,8 +848,10 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
     return;
    }
    if(cut.kind!=='intro')return;
-   cut.introLine=index;cut.introWho=said?.who??null;
-   if(index===F.intro.burst){cut.shake=.22;frame().flash('#7a0a1c',.45,520);}
+   // The line that breaks out of her is marked in the script (burst): the clues found on the way put lines of their own before it, and the
+   // flash came on one of the hero's (2026-12-24).
+   cut.introLine=index;cut.introWho=said?.who??null;cut.introBurst=said?.burst??index===F.intro.burst;
+   if(cut.introBurst){cut.shake=.22;frame().flash('#7a0a1c',.45,520);}
   },
   // The entrance talk closed: the title, then the fight (played false: cut short, nothing shown).
   endIntro(played=true){

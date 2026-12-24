@@ -57,7 +57,7 @@ function rig(){
 test('M08 data: the talk at her altar, two objectives, five-language lines',()=>{
  const step=chapter1.QUESTS.find(q=>q.id==='M08').steps[0];
  assert.equal(step.intro,'elena-start');assert.deepEqual(step.at,{x:29,z:-25.5,radius:11});assert.equal(step.fight.length,2);
- for(const [id,n] of [['elena-start',6],['elena-half',1],['elena-turn',1],['elena-fall',4],['elena-vivian',3],['elena-shroud',3],['elena-gone',1]])assert.equal(chapter1.DIALOGUES[id].length,n,id);
+ for(const [id,n] of [['elena-start',7],['elena-half',1],['elena-turn',1],['elena-fall',4],['elena-vivian',3],['elena-shroud',3],['elena-gone',1]])assert.equal(chapter1.DIALOGUES[id].length,n,id);
  assert.equal(chapter1.DIALOGUES['elena-end'],undefined,'she is not killed: Vivian takes her (CAVE-DUNGEON-BRIEF)');
  assert.ok(chapter1.DIALOGUES['elena-vivian'].some(l=>l.who==='비비앙')&&chapter1.DIALOGUES['inn-ending'].some(l=>/비비앙/.test(l.text)),'the inn hears who took her');
  // Astra 0024: M08 is done only after her fall plays (a save right after the blow skipped it); a charge that strikes ends there.

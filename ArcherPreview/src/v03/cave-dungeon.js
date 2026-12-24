@@ -577,11 +577,11 @@ export function createCaveDungeon({
     if (!Array.isArray(lines) || !lines.length || foundClues.size === 0) return lines;
     const extra = [];
     if (foundClues.has('prayer-book') || foundClues.has('chalice')) {
-      extra.push({ who: '나', text: t('caveDungeon.elenaClueLine1') });
+      extra.push({ who: '나', text: t('caveDungeon.elenaClueLine1'), burst: false });
     }
     if (foundClues.has('alchemy-journal')) {
-      extra.push({ who: '나', text: t('caveDungeon.elenaClueLine2') });
-      extra.push({ who: '엘레나', text: t('caveDungeon.elenaClueReply') });
+      extra.push({ who: '나', text: t('caveDungeon.elenaClueLine2'), burst: false });
+      extra.push({ who: '엘레나', text: t('caveDungeon.elenaClueReply'), burst: false });
     }
     if (!extra.length) return lines;
     const insertAt = Math.min(3, lines.length);
