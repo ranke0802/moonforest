@@ -122,7 +122,7 @@ test('the night at the child’s bed begins in the evening they come back',async
 test('on a touch screen an objective names the button, not the key, in five languages',async t=>{
  quiet(t);const restore=useFrameClock();t.after(restore);
  for(const lang of ['ko','en','ja','zh','vi'])for(const [key,word] of [['E21/horse','touchF'],['E24/swap','touchTab']])for(const touch of [true,false]){
-  const g=createChapter2({at:key,lang,touch});try{await g.frames(2);const shown=g.document.body.textContent,step=g.step.text;assert.equal(shown.includes(step),!touch,lang+key+touch);if(touch)assert.ok(shown.includes(step.replace(/(F|Tab)(?=[)）])/,g.content.WORDS[word])),lang+' '+key);}finally{g.dispose();}
+  const g=createChapter2({at:key,lang,touch});try{await g.frames(2);const shown=g.document.body.textContent,step=g.step.text;assert.equal(shown.includes(step),!touch,lang+key+touch);if(touch)assert.ok(shown.includes(step.replace(/(F|Tab)(?=[)）])/,g.content.WORDS[word].replaceAll(' ','\u00a0'))),lang+' '+key);}finally{g.dispose();}
  }
 });
 test('Baltan spars with whoever carries a sword: he has nothing to ask of the saint',async t=>{

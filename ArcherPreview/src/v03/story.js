@@ -337,7 +337,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   announceReward(parts,summary);
  }
  // An objective names its key, "(F)": on a touch screen the button that does the same (content.WORDS touchF, touchTab).
- const byTouch=text=>touch&&content.WORDS?text.replace(/([(（])(F|Tab)([)）])/,(all,open,key,close)=>content.WORDS['touch'+key]?open+content.WORDS['touch'+key]+close:all):text;
+ const byTouch=text=>touch&&content.WORDS?text.replace(/([(（])(F|Tab)([)）])/,(all,open,key,close)=>content.WORDS['touch'+key]?open+content.WORDS['touch'+key].replaceAll(' ','\u00a0')+close:all):text;
  function refresh(){
   const quest=log.quest();
   if(quest)hud.setQuest(quest.title,byTouch(log.objective(elenaFight.stepText(log.step()))));else hud.setQuest(t('hud.chapterNext'),content.CHAPTER_END_NOTE);
@@ -2436,13 +2436,15 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
      if(fp?.active&&typeof fp.heading==='function'){const h=fp.heading();if(Number.isFinite(h)){fx=Math.sin(h);fz=Math.cos(h);hasFacing=true;}}
      else if(Number.isFinite(playerActor?.rotation?.y)){const h=playerActor.rotation.y-(api.forwardYaw?.()??0);fx=Math.sin(h);fz=Math.cos(h);hasFacing=true;}
      if(hasFacing){
+      // Whom the story asks for comes before a bystander who is a little nearer (2026-12-24: beside Baltan the prompt was the pupil's).
+      const asked=log.step()?.type==='talk'?log.step().targets:null,spoken=asked?log.snapshot().done:null;
       let bestScore=Infinity;
       for(const member of cast){
        if(member===fallen.member||told?.fighting?.(member))continue;
        const dx=member.x-player.x,dz=member.z-player.z,sq=dx*dx+dz*dz;
        if(sq>=TALK_RANGE_SQ)continue;
        const dist=Math.sqrt(sq),dot=dist>1e-4?(dx*fx+dz*fz)/dist:1;
-       const score=dist-dot*.85;
+       const score=dist-dot*.85-(asked?.includes(member.npc.id)&&!spoken.includes(member.npc.id)?1:0);
        if(score<bestScore){bestScore=score;best=member;}
       }
      }
