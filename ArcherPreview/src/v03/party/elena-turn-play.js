@@ -6,7 +6,7 @@
 const STEP=Object.freeze({id:'saint',kind:'elena'}),MAP='witch-cave';
 // Metres a second of her own walk, seconds into her cast at which the light leaves the player's hand, how far back and how much higher the camera goes: her
 // body is four metres high and stood before the one she fights.
-const GAIT=1.35,CAST=Object.freeze({at:1.0,rate:1.7}),BACK=8,ABOVE=.2;
+const GAIT=1.35,CAST=Object.freeze({at:1.0,rate:1.7}),BACK=8,ABOVE=.42;
 export function createElenaTurnPlay({api,doc=globalThis.document,t=key=>key,party,ground=()=>0,load=()=>import('../elena-fight.js')}){
  let fight=null,warming=null,serial=0,phase=null,left=0,witch=null,zoomed=null,clip=null,clock=0,action=0,at=null,yaw=0,rival=null;
  const motion={clipTime:0,actionId:'played-idle',loop:true},battle=()=>api.battle,player=()=>api.getPlayer?.()??null;
