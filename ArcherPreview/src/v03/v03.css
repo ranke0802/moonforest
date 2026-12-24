@@ -411,7 +411,7 @@ html[data-v03-vital] #player-hud>progress:not(#player-stamina):not(#player-exper
 /* The villagers who fight (militia/militia.js): the foes' bar in the colour of friends. */
 .boss-hud[data-kind="villager"]{width:64px;color:#d8efe0}
 /* Their names lay over the foes' (user 2026-12-24: decided for him, bars only); aria-label keeps them. */
-.boss-hud[data-kind="villager"]>[id^="boss-hp-text"]{display:none}
+#app>.boss-hud[data-kind="villager"]>[id^="boss-hp-text"]{display:none!important}
 .boss-hud[data-kind="villager"] .v03-vital-foe .v03-vital-fill{background:#79c69a;box-shadow:inset 0 -1px #3f7d5c88}
 #player-hud .v03-vital-player{grid-column:1;grid-row:1;align-self:center;height:12px}
 html[data-v03-vital] #player-hud #player-stamina{height:4px!important;border:0!important;background:#2c2717!important;box-shadow:0 0 0 1px #0b080c}

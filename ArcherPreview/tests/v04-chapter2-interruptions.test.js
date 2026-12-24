@@ -172,3 +172,11 @@ test('at the first fight they come when she is there; and there is no horse to c
   const one=begin(t,{at});one.world.riding={active:false,withhold:on=>calls.push(on)};await one.frames(4);assert.equal(calls.at(-1),away,at);
  }
 });
+test('a raid is looked at: the view comes round to where they come from, once, and leaves a hand on the camera alone',async t=>{
+ const off=(camera,to)=>Math.abs(Math.atan2(Math.sin(to-camera.alpha),Math.cos(to-camera.alpha)));
+ for(const [at,x,z] of [['E24/hold',-.4,60.2],['E26/raid',1,57]]){
+  const g=begin(t,{at});await g.until(()=>g.party.ready);await g.until(()=>!g.story.dialogueOpen&&!g.director.active);stand(g,x,z);const camera=g.world.camera,from=g.step.raid.from,want=Math.atan2(-(from.z-z),-(from.x-x));
+  await g.frames(75);assert.ok(off(camera,want)<.3,at+' '+camera.alpha.toFixed(2)+' for '+want.toFixed(2));
+  camera.alpha+=1.5;const turned=camera.alpha;await g.frames(60);assert.equal(camera.alpha,turned,at+': the player looks elsewhere');
+ }
+});
