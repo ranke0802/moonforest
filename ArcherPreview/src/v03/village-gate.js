@@ -11,7 +11,7 @@ import {createGateDust} from './gate-dust.js';
 export const GATE_VEIL=0; // the share of their pixels that stays when they are in the way (.06 was a grid of dots over her; they open for her anyway)
 // In a fight the gatehouse itself, with the camera on its other side: it stood over two thirds of the first one there is, and the
 // goblins behind its beams (seen in play, 2026-12-24). A little stays, so that one knows where the way in is. In peace it is whole.
-export const HOUSE_VEIL=.2;
+export const HOUSE_VEIL=.1;
 export const GATE_OPEN=1.4; // radians: the leaves lie along the passage, 3.7 m of it stay free
 // Seconds. close: until the leaves meet (as long as the creak lasts); reopen: after a fight, begun lead after the bar is heard; quick: for
 // the player. calm: from the end of a fight until they open. bell: how long they wait for its first stroke. glance: how much longer for the player's look.
