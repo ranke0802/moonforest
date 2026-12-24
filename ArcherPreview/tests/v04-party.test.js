@@ -52,3 +52,8 @@ test('the light blesses both as a fight begins, once, and heals before it is lat
  const calm=createAlly({style:'light',random:()=>.5});calm.set(0,-2,0);for(let i=0;i<300;i++)assert.notEqual(calm.update(1/60,{leader,foes:[],alert:false,unblessed:true}).act,'bless','not outside a fight');
  assert.ok(ALLY.light.heal<=.4);
 });
+
+test('behind the title she casts from beside him: one picture holds both',()=>{
+ const foe={active:true,radius:1.1,brain:{hp:5,maxHp:5,mode:'stand'},actor:{position:{x:0,y:0,z:8},rotation:{y:0}}},leader={x:0,z:6,yaw:0,hurt:0};
+ for(const close of [true,false]){const ally=createAlly({style:'light',random:()=>.5,close:()=>close});ally.set(0,-1,0);for(let i=0;i<30*12;i++)ally.update(1/30,{leader,foes:[foe],alert:true,navigation:null});const gap=Math.hypot(ally.self.x-0,ally.self.z-6);if(close)assert.ok(gap<3,'near him: '+gap);else assert.ok(gap>3,'in play she keeps away: '+gap);}
+});

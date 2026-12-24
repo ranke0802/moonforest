@@ -8,6 +8,8 @@ export const ALLY=Object.freeze({
  follow:Object.freeze({start:3.1,stop:2.0,run:4.4,lost:20,walkSpeed:1.75,runSpeed:4.9}),
  blade:Object.freeze({seek:10.5,reach:1.25,wait:[.55,1.15],circle:1.05}),
  light:Object.freeze({seek:13,near:4.2,far:9.5,wait:[1.7,2.6],heal:.38,healWait:15,bless:1.4}),
+ // Behind the title: near enough to him for one picture of both (boot-attract.js).
+ beside:Object.freeze({seek:13,near:3.1,far:4.5,wait:[1.5,2.2],heal:0,healWait:15,bless:1.4}),
  assist:Object.freeze({seconds:8,reach:26,run:6.6}),
  // Standing, he turns to whom he looks at (party.js) once they have been further aside than a neck goes for a moment:
  // start, stop: radians aside; wait: seconds; rate: radians a second.
@@ -18,7 +20,7 @@ import {DUEL,foeBody} from './party-duelist.js';
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 // duelist (party-duelist.js): how a blade fights once near; without one he makes single cuts.
-export function createAlly({style='blade',random=Math.random,duelist=null}={}){
+export function createAlly({style='blade',random=Math.random,duelist=null,close=()=>false}={}){
  const self={x:0,z:0,yaw:0},before={x:0,z:0},goal={x:0,z:0};
  const out={gait:'idle',act:null,target:null,speed:0,face:null,placed:false};
  let focus=null,focusFor=0,speed=0,wait=.6,healWait=4,path=null,pathAt=0,clock=0,stuck=0,moving=false,busy=0,side=1,sideFor=0,target=null,post=false,fought=0,aside=0,turning=false;
@@ -88,7 +90,7 @@ export function createAlly({style='blade',random=Math.random,duelist=null}={}){
     self.x=free.x;self.z=free.z;self.yaw=leader.yaw;stuck=0;path=null;speed=0;out.placed=true;
    }
    if(busy>0){out.target=target;return out;}
-   const rule=ALLY[style],foe=calm?(target=null):choose(foes,leader,rule.seek,alert);out.target=foe;if(!foe)duelist?.leave();
+   const rule=style==='light'&&close()?ALLY.beside:ALLY[style],foe=calm?(target=null):choose(foes,leader,rule.seek,alert);out.target=foe;if(!foe)duelist?.leave();
    if(style==='light'&&!calm&&foes&&leader.hurt>=rule.heal&&healWait<=0&&gap<12){healWait=rule.healWait;wait=Math.max(wait,.8);out.act='heal';return out;}
    fought=foe&&alert?fought+dt:0;if(style==='light'&&!calm&&unblessed&&fought>rule.bless&&gap<12){fought=0;wait=Math.max(wait,.5);out.act='bless';return out;}
    if(foe){
