@@ -4,7 +4,7 @@ import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';import {Scene} 
 import {FACES,LAYERS,createFaceSheet,faceData,lidCell,newPart,stepPart,turnPart} from '../src/v03/face-sheet.js';
 import {DIRECT_CAST,newHeads} from '../src/v03/cast-direct.js';
 const read=who=>JSON.parse(readFileSync(new URL(`../src/v03/data/faces-${who}.json`,import.meta.url),'utf8')),both={elena:read('elena'),joachim:read('joachim')};
-test('the new heads are off until they are approved',()=>{
+test('the new heads are on, the old ones with a switch',()=>{
  assert.equal(newHeads(),true);globalThis.moonforestNewHeads=false;assert.equal(newHeads(),false);delete globalThis.moonforestNewHeads;
  for(const [actor,who] of [['apprentice-elena','elena'],['joachim','joachim']]){const spec=DIRECT_CAST[actor];assert.ok(!/head2/.test(spec.url.href)&&spec.lids.url);assert.equal(spec.head2.faces.id,who);assert.ok(existsSync(spec.head2.url)&&statSync(spec.head2.url).size<9e6);assert.ok(existsSync(new URL(spec.head2.faces.url))&&statSync(new URL(spec.head2.faces.url)).size<2.6e6);}
 });
@@ -41,4 +41,10 @@ test('chapter 2 asks only for faces that exist, and only of the two who have the
  const acts=await Promise.all([1,2,3,4].map(n=>import(`../src/v03/data/chapter2/act${n}.js`)));let asked=0;
  for(const act of acts)for(const [id,rows] of Object.entries(Object.values(act)[0]))for(const cue of rows)if(!Array.isArray(cue))for(const [role,of] of Object.entries(cue))if(of?.face!==undefined){asked++;assert.ok(role==='e'||role==='j',id);assert.ok(FACES[of.face],id+' '+of.face);}
  assert.ok(asked>60);
+});
+// 2026-12-24: the last act had not one face in it (E30: "맡겼잖아!" was said with none).
+test('nobody goes through the last act with a blank face: the promise, the water, the dart, her anger',async()=>{
+ const {elenaJournal}=await import('../src/v03/data/chapter2.js'),told=elenaJournal('ko').DIALOGUES,faces=(id,role)=>told[id].map(line=>line.cue?.[role]?.face).filter(Boolean);
+ for(const id of ['c2-promise','c2-water'])for(const role of ['e','j'])assert.ok(faces(id,role).length>=2,id+' '+role);
+ assert.deepEqual(faces('c2-rage','e'),['cry','angry','cry']);assert.ok(faces('c2-dart','j').includes('pain'));
 });

@@ -313,7 +313,14 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
 
  // ---- the one who is not played ----
- const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.shown&&(id!==active||stageAct&&at&&Math.hypot(body.place.x-at.x,body.place.z-at.z)>.5))fn(body.place.x,body.place.y,body.place.z,SHADE,SHADE,body.yaw);};
+ // How they look while they talk, outside a told picture (there party/stage-director.js has their faces): a line's cue {e:{face},j:{face}};
+// null: the talk is over. Each keeps the face until another is asked for.
+let moody=false;const FACED=Object.freeze([['e','elena'],['j','joachim']]);
+function mood(cue){
+ if(stageAct||!cue&&!moody)return;moody=!!cue&&(moody||!!(cue.e?.face||cue.j?.face));
+ for(const [role,id] of FACED){const face=cue?cue[role]?.face:'neutral';if(face)bodies.get(id)?.record?.living?.face?.(face);}
+}
+const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.shown&&(id!==active||stageAct&&at&&Math.hypot(body.place.x-at.x,body.place.z-at.z)>.5))fn(body.place.x,body.place.y,body.place.z,SHADE,SHADE,body.yaw);};
  const around={leader,foes:null,alert:false,navigation:null,limit:null,regards:null}; // what the ally looks at, rewritten each frame
  function fenced(foe,{power,heavy,sweep}){
   const p=foe.actor.position,dx=p.x-ally.self.x,dz=p.z-ally.self.z,d=Math.hypot(dx,dz)||1,result=blowOf(foe,{damage:allyCut(attack(),power),heavy,stun:heavy?.32:.17,force:sweep?4.4:heavy?4.2:2.6,x:dx/d,z:dz/d});
@@ -598,6 +605,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   get ally(){return ally&&allyId?{id:allyId,x:ally.self.x,z:ally.self.z,yaw:ally.self.yaw}:null;},
   /** Where the one who is not played stands ({x, z, yaw}, the same object every frame), or null. */get companion(){return ally&&allyId?ally.self:null;},
   body:id=>bodies.get(id)??null,figure,
+  mood,
   // What is left to somebody of theirs, played or not: health and breath, 0..1.
   vitals:id=>({hp:id===active?(battle()?.playerHp??1)/(battle()?.playerMaxHp||1):health.get(id)??1,breath:breathOf(id)}),
   // The round shadows of the lowest quality (actor-contact-shadows.js): everyone who stands there beside the played one,
