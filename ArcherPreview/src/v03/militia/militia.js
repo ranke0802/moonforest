@@ -99,6 +99,9 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   if(inSight(api,p.x,p.z)||inSight(api,place.x,place.z)){f.moveHome=true;return;}
   f.moveHome=false;f.visual.roam?.(null);f.visual.place(place.x,ground(place.x,place.z),place.z,place.yaw??0);f.member.x=place.x;f.member.z=place.z;f.what.yaw=place.yaw??0;
  }
+ // Whom a step of the story finds hurt (chapter2.js `sick`): once, as it begins.
+ let ward=null;
+ function admit(){const step=story.log?.step?.()??null;if(step===ward)return;ward=step;for(const id of step?.sick??none)if(!wounds.is(id))wounds.hurt(id);}
  // Everybody of the cast: the one who always carries his weapon, and whoever is hurt.
  function attend(){
   const cast=story.people;if(!cast)return;
@@ -320,7 +323,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
    // The arms of this map may have come behind the arrival cover already.
    if(s.mapId!==mapId){self.leave(armsMap===s.mapId);mapId=s.mapId;}
    if(armsMap!==mapId)void self.prepare(mapId);
-   if((dayAt-=dt)<=0){dayAt=.5;wounds.pass(api.world?.v03Remaster?.hour,days());attend();}
+   if((dayAt-=dt)<=0){dayAt=.5;wounds.pass(api.world?.v03Remaster?.hour,days());admit();attend();}
    toll(dt);
    if(!arms?.weapons.size||!drill)return;
    const told=story.dialogueOpen||story.cutActive||story.sceneActive,name=raidOn();
@@ -370,7 +373,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   dispose(){if(disposed)return;self.leave();disposed=true;},
   inspect:()=>({call:key,phase,yours:Math.round(yours),ours:Math.round(ours),wounds:wounds.inspect(),line:line.map(f=>({id:f.id,mode:f.mode,hp:f.hp,x:+f.x.toFixed(2),z:+f.z.toFixed(2),foe:f.foe?.id??null,want:f.want,seen:+f.seen.toFixed(2)})),prey:foes().filter(foe=>foe.raider).map(foe=>[foe.id,foe.prey?.id??'player',Math.round(foe.brain?.hp??0)])}),
  };
- function shine(f){const p=f.visual.position;if(p)api.world?.v03?.bossSkillVfx?.blessing?.({x:p.x,y:ground(p.x,p.z),z:p.z},{kind:'heal'});}
+ function shine(f){const p=f.visual.position,fx=api.world?.v03?.bossSkillVfx;if(p)(fx?.mended??fx?.blessing)?.call(fx,{x:p.x,y:ground(p.x,p.z),z:p.z});}
  // A told chapter's days are its quests (militia-wounds.js); null: the clock.
  function days(){if(!content?.PARTY)return null;const log=story.log,quest=log?.quest?.();return quest?content.QUESTS.indexOf(quest):content.QUESTS.length;}
  return self;

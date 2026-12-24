@@ -29,6 +29,7 @@ export const OBJECTIVES=Object.freeze({
  "E22/meet":["요아힘과 이야기하기","Speak with Joachim","ヨアヒムと話す","和约阿希姆说话","Nói chuyện với Joachim"],
  "E22/cover":["돌아온 할리안","Halian returns","戻ってきたハリアン","回来的哈利安","Halian trở lại"],
  "E22/bell":["치료소로 돌아가기","Return to the sickroom","治療所に戻る","回治疗所","Về phòng chữa bệnh"],
+ "E22/rounds":["병동의 환자 돌보기 (F)","Tend the patients in the ward (F)","病棟の患者を診る（F）","照料病棚里的伤员（F）","Chăm sóc người bệnh (F)"],
  "E23/excuse":["치료소로 가기","Go to the sickroom","治療所へ行く","前往治疗所","Đến phòng chữa bệnh"],
  "E23/valtan":["발탄에게 요아힘에 대해 묻기","Ask Valtan about Joachim","ヴァルタンにヨアヒムのことを訊く","向瓦尔坦打听约阿希姆","Hỏi Valtan về Joachim"],
  "E24/night":["밤에 목책으로 가기","To the palisade at night","夜、柵へ行く","夜里去木栅","Ra hàng rào lúc đêm"],

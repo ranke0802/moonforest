@@ -49,12 +49,15 @@ export const GUARDS_1=Object.freeze([
  guard('guard-2',-6.6,46.4,.5,{roam:2.4,idle:'guard-idle-2'}),
 ]);
 // Chapter 2: at night he keeps the palisade alone, so they are in bed; the first evening they are out at the west fence.
+// Her first morning they lie in the ward, from the days before she came (chapter2.js E22/rounds).
+const MORNING=['E22/rounds'];
 const EVENING=['E22/gate','E22/wound','E22/tend','E22/meet','E22/cover'],NIGHT=['E22/bell','E24/night','E24/swap','E24/after','E24/count','E27/soup','E27/moon','E27/ring','E27/wish','E29/promise','E30/water','E30/bell'];
 export const guards2=away=>{
- const absent=[...new Set([...away,...EVENING,...NIGHT,'E24/hold'])];
+ const absent=[...new Set([...away,...EVENING,...NIGHT,...MORNING,'E24/hold'])],beds=[restPlaces['guard-1'],restPlaces['guard-2']];
  return [
   guard('guard-1',4.1,50.6,.05,{roam:1.3,idle:'c2-idle-guard-1',absent}),guard('guard-2',-6.6,46.4,.5,{roam:2.4,idle:'c2-idle-guard-2',absent}),
   guard('guard-1',-13.4,43.2,.9,{roam:false,idle:'c2-idle-guard-1',during:EVENING}),guard('guard-2',-15,42.2,.9,{roam:false,idle:'c2-idle-guard-2',during:EVENING}),
+  guard('guard-1',beds[0].x,beds[0].z,beds[0].yaw,{roam:false,idle:'c2-idle-guard-1',during:MORNING}),guard('guard-2',beds[1].x,beds[1].z,beds[1].yaw,{roam:false,idle:'c2-idle-guard-2',during:MORNING}),
   guard('guard-1',-3.6,17.4,.2,{roam:false,idle:'c2-idle-guard-1',during:['E24/hold']}),guard('guard-2',-4.8,16.4,.2,{roam:false,idle:'c2-idle-guard-2',during:['E24/hold']}),
  ];
 };

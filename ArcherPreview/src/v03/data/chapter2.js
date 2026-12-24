@@ -43,7 +43,7 @@ const GOBLIN='goblin-warrior',ARCHER='goblin-archer',HOB='hobgoblin-boss',SHAMAN
 const PALISADE={x:0,z:57,radius:15},FROM={x:0,z:68};
 export const PLACES=Object.freeze({
  wagon:Object.freeze({x:-78.4,z:-29.4,yaw:-2.078}),horse:Object.freeze({x:-81.8,z:-31.4,radius:4}),
- ward:Object.freeze({x:-4.4,z:-2.8}),gate:Object.freeze({x:.2,z:52.9}),tower:Object.freeze({x:7,z:47}),
+ ward:Object.freeze({x:-4.4,z:-2.8}),beds:Object.freeze({x:-6.0,z:-9.6,radius:3.4}),gate:Object.freeze({x:.2,z:52.9}),tower:Object.freeze({x:7,z:47}),
  fallen:Object.freeze({x:.6,z:59.2}),inside:Object.freeze({x:-1.4,z:30,yaw:.05}),
  hill:Object.freeze({x:-33.3,z:-21.3}),rival:Object.freeze({x:29,z:-21,yaw:Math.PI}),
 });
@@ -148,9 +148,12 @@ export function elenaJournal(lang){
    ['meet',scene('village','c2-meet',{wait:1})],
    ['cover',scene('village','c2-cover',{wait:.6})],
    ['bell',scene('village','c2-bell-first',{wait:.6})],
+   // The next morning, in play: what she came for, before three days of splinters are told (red team 2026-12-24: from the end of the
+   // first fight on nothing was played for four minutes). sick: whom she finds on the cots (militia.js).
+   ['rounds',{type:'tend',map:'village',at:PLACES.beds,sick:['guard-1','guard-2']}],
   ]),
   quest('E23',60,[
-   ['excuse',scene('village','c2-excuse',{at:near(PLACES.ward,6.5),wait:.8})],
+   ['excuse',scene('village','c2-excuse',{at:near(PLACES.ward,10),wait:.8})],
    ['valtan',talk('foster-father','c2-valtan')],
   ]),
   quest('E24',120,[
@@ -270,6 +273,7 @@ export function elenaJournal(lang){
    {at:'E22/gate',members:both,swap:false,hour:17.2,place:{map:'village',x:.6,z:58.5},from:{x:.35,z:42.5,yaw:0}},
    {at:'E22/meet',members:both,swap:false,hour:18.2},
    {at:'E22/bell',members:['elena'],hour:22.2,from:{x:-3.2,z:-.9,yaw:Math.PI}},
+   {at:'E22/rounds',members:['elena'],hour:8.6,from:{x:-3.4,z:-4.2,yaw:Math.PI+.35}},
    {at:'E23/excuse',members:both,swap:false,hour:10.5,place:{map:'village',x:-2.4,z:-.4,yaw:-2.4}},
    {at:'E23/valtan',members:['elena'],hour:11.5},
    {at:'E24/night',members:both,swap:false,hour:21.6,place:POST},
