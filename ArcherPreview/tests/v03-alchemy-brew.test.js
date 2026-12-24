@@ -12,6 +12,7 @@ import {
  STIR_RULES,
  createStirState,
  dragStirAngle,
+ gradeForecast,
  evaluateAlchemyMix,
  pulseStir,
  stepStir,
@@ -173,5 +174,24 @@ test('herbalist brew view opens cauldron UI, deduces a secret recipe, stirs to G
   const tabs=[...dialog.querySelectorAll('.mf-alchemy-side-tabs button')];
   assert.match(tabs[1].textContent,new RegExp(`3/${ALCHEMY_RECIPES.length}`));
   shop.close();await opened;
+ }finally{shop.dispose();}
+});
+
+// 2026-12-24 (red team): the brew says how it is going, and what a known recipe makes before it is made.
+test('the forecast stays "perfect" only while a great success is still open, and a known recipe shows its bottle first',()=>{
+ const state=createStirState('potion');assert.equal(gradeForecast(state),'perfect');
+ state.overheatTime=.6;assert.equal(gradeForecast(state),'success','too long over the heat');
+ state.overheatTime=0;state.elapsed=STIR_RULES.durationSec-1;state.progress=.2;assert.equal(gradeForecast(state),'failed','no time left for the rest');
+ const done=createStirState('potion');for(let i=0;i<400&&!done.done;i++){if(done.heat<.5)pulseStir(done);stepStir(done,.05);}
+ assert.equal(gradeForecast(done),done.grade,'it ends as it was told');
+ setPack('ko',ko);const {document,window}=parseHTML('<html lang="ko"><body><main id="app"></main></body></html>');
+ const wallet=new GoldLoot({storage:memStore()});wallet.creditCumulative('preview',3);const economy=createTownEconomy(wallet);economy.grant('moon-herb',2);economy.grant('boar-meat',1);
+ const shop=createTownShop({root:document.getElementById('app'),economy,onChange(){},onPause(){}}),dialog=document.querySelector('dialog');
+ dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
+ try{
+  void shop.show('herbalist','alchemy');const add=id=>dialog.querySelector('[data-ingredient="'+id+'"]').click();add('moon-herb');add('moon-herb');
+  assert.match(dialog.querySelector('.mf-alchemy-preview').textContent,/회복약.*가방에/s);
+  dialog.querySelector('.mf-alchemy-actions button:last-child').click();add('moon-herb');add('boar-meat');
+  assert.match(dialog.querySelector('.mf-alchemy-preview').textContent,/골드 부족/,'3 G in the purse, 4 G to brew');assert.equal(dialog.querySelector('.mf-alchemy-start-btn').disabled,true);
  }finally{shop.dispose();}
 });

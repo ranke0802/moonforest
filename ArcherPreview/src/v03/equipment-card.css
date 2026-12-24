@@ -5,7 +5,7 @@
 
 /* Attempt order reads left to right even on a landscape phone's narrow detail pane. */
 .mf-forge-history{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:clamp(1px,.14vw,2px);width:min(100%,16rem);min-width:0;margin:.35rem 0;box-sizing:border-box}
-.mf-forge-history>i{display:block;aspect-ratio:1;min-width:0;box-sizing:border-box;background:#f3f1e9;border:1px solid #ffffff42}
+.mf-forge-history>i{display:block;aspect-ratio:1;min-width:0;box-sizing:border-box;background:#0c1611;border:1px solid #f3f1e955;border-radius:1px}
 .mf-forge-history>[data-grade=P]{background:#ffd23a}
 .mf-forge-history>[data-grade=S]{background:#4fc256}
 .mf-forge-history>[data-grade=N]{background:#9b9b9b}

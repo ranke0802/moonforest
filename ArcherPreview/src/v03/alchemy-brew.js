@@ -266,6 +266,15 @@ export function gradeStir(state) {
  return { grade: 'success', outputCount: 1 };
 }
 
+// What the brew will be if the stirring goes on as it has: 'perfect' while a great success is still open.
+export function gradeForecast(state) {
+ if (!state) return 'perfect';
+ const {perfectSweetRatio, durationSec, fillRate} = STIR_RULES, left = Math.max(0, 1 - state.progress) / fillRate;
+ if (state.elapsed + left > durationSec) return 'failed';
+ const ratio = (state.sweetTime + left) / Math.max(.001, state.elapsed + left);
+ return ratio >= perfectSweetRatio && state.overheatTime <= .45 ? 'perfect' : 'success';
+}
+
 export function stepStir(state, dtSec) {
  if (!state || state.done || !Number.isFinite(dtSec) || dtSec <= 0) return state;
  const dt = Math.min(0.2, dtSec);

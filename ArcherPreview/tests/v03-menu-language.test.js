@@ -106,7 +106,7 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
   {
    // The smith's bench is its own view (2026-11-26: reached from "temper equipment" in the talk menu).
    const closed=shop.show('smith','forge');expectLanguage(id,readable(dialog),'bench');
-   assert.equal(dialog.dataset.mode,'forge');assert.equal(dialog.querySelector('.mf-shop-tabs'),null);assert.equal(dialog.querySelector('.mf-shop-act'),null);
+   assert.equal(dialog.dataset.mode,'forge');assert.equal(dialog.querySelector('.mf-shop-tabs'),null);assert.equal(dialog.querySelectorAll('.mf-shop-act').length,1,'one button at the bottom');
    // 2026-11-27: the wear now depends on the grade; the note gives the cap and the floor, the grades list the wear.
    const limits={maxLevel:FORGE_RULES.maxLevel,minDurability:FORGE_RULES.minDurability};
    for(const gear of ['field-sword','leather-coat','field-shield']){
@@ -126,7 +126,7 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
    const forge=byText(dialog,'button',t('shop.forge',{cost:economy.forgeCost(target)}));
    assert.ok(forge&&!forge.disabled,'forge is offered');forge.click();expectLanguage(id,readable(dialog),'forge');
    assert.equal(dialog.querySelector('h2').textContent,t('shop.temperTitle',{name:itemName(target)}));
-   const zones=[...dialog.querySelectorAll('.mf-bench-legend li')];
+   const zones=[...dialog.querySelectorAll('.mf-bench-legend li[data-zone]')];
    assert.deepEqual(zones.map(zone=>zone.querySelector('b').textContent),['Perfect','Success','Near miss','Failed'].map(gradeLabel));
    // A shield grows at half the blade's rate: 2, 1, 0, 0.
    assert.deepEqual(zones.map(zone=>zone.querySelector('span').textContent),[2,1,0,0].map(n=>t('shop.gradeGain',{stat:t('char.defense'),n})));
@@ -134,7 +134,7 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
    assert.equal(dialog.querySelector('.mf-bench').getAttribute('aria-label'),PACKS[id].ui['forge.tap']);
    assert.equal(dialog.querySelector('.mf-bench-saved').textContent,PACKS[id].ui['shop.forgeSaved']);
    const wear=t('forge.wearRange',{min:3,max:6});
-   assert.deepEqual(zones.map(zone=>zone.querySelector('small').textContent),[wear,wear,wear,wear]);
+   assert.equal(dialog.querySelector('.mf-bench-legend-wear').textContent,wear,'the same for every grade: said once');
    // No strike button: a tap anywhere on the temper view strikes.
    assert.equal([...dialog.querySelectorAll('button')].some(b=>b.textContent===t('shop.strike')),false);
    // Three strikes make the attempt (2026-12-08).
@@ -176,7 +176,7 @@ for(const id of Object.keys(PACKS))test(`village shops and the forge read ${id}`
    expectLanguage(id,readable(dialog),kind+' making');
    const made=kind==='smith'?'wolf-blade':'potion',before=economy.state.bag[made]??0;
    assert.equal(act().textContent,t(kind==='smith'?'shop.makeAction':'shop.brew'));
-   assert.equal(more(made).disabled,false);more(made).click();act().click();
+   if(kind==='smith')dialog.querySelector('[data-item="'+made+'"]').click();else{assert.equal(more(made).disabled,false);more(made).click();}act().click();
    if(kind==='smith'){
     // A piece of gear is hammered out at the bench: five strikes, then its quality (2026-12-08).
     expectLanguage(id,readable(dialog),'craft bench');

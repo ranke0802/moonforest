@@ -8,7 +8,7 @@
 .mf-town-shop .mf-alchemy-entry-btn{flex:none;background:#48633d;border-color:var(--mf-gold-hi);color:#fff6dc;font-weight:700}
 
 .mf-town-shop[data-mode=alchemy]{width:min(48rem,calc(96vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(92dvh / var(--v03-ui,1) - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
-.mf-alchemy-layout{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:.85rem;margin-top:.55rem;overflow:hidden}
+.mf-alchemy-layout{flex:1 1 auto;min-height:min(25rem,calc(66dvh / var(--v03-ui,1)));display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:.85rem;margin-top:.55rem;overflow:hidden}
 .mf-alchemy-stage{display:flex;flex-direction:column;align-items:center;gap:.5rem;min-height:0;overflow:auto;padding:.35rem .25rem}
 .mf-alchemy-side{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--mf-line-soft);padding-left:.75rem}
 .mf-alchemy-side-tabs{padding:0 0 .4rem}
@@ -20,23 +20,41 @@
 .mf-town-shop .mf-alchemy-slot.is-filled{border-style:solid;border-color:var(--mf-gold-hi);background:var(--mf-panel-raised);color:#fff3d8}
 .mf-alchemy-slot>.mf-town-item-icon{--mf-item-icon-size:24px;flex:none}
 .mf-alchemy-slot>span{max-width:100%;line-height:1.2;text-align:center;overflow-wrap:anywhere}
-.mf-alchemy-slot-plus{font-size:1.15rem;opacity:.65}
+.mf-alchemy-slot-plus{font-size:1.25rem;color:var(--mf-gold-hi);opacity:.8}
+.mf-town-shop .mf-alchemy-slot:not(.is-filled):disabled{opacity:.8;border-color:#7f8f72}
 
-/* Cauldron visual (CSS gradients + transform/opacity only, zero new WebGL shaders) */
-.mf-alchemy-pot{position:relative;width:clamp(112px,22vmin,152px);aspect-ratio:1;display:grid;place-items:center;touch-action:none;user-select:none;cursor:default}
+/* The cauldron (alchemy-cauldron.js, 2026-12-24): one drawn picture; only transforms and opacity move. */
+.mf-alchemy-pot{position:relative;width:clamp(150px,30vmin,216px);aspect-ratio:200/188;touch-action:none;user-select:none;cursor:default}
 .mf-alchemy-pot[data-phase=stir]{cursor:grab}
 .mf-alchemy-pot[data-phase=stir]:active{cursor:grabbing}
-.mf-alchemy-rim{width:100%;height:100%;border-radius:50%;padding:10%;box-sizing:border-box;border:2px solid #8c8267;background:radial-gradient(circle at 35% 30%,#383e3a,#1b1f1c 70%,#0e110f);box-shadow:0 8px 22px #000a,inset 0 2px 5px #ffffff24}
-.mf-alchemy-pot[data-zone=sweet] .mf-alchemy-rim{border-color:#9af0bc;box-shadow:0 0 18px #66e0a055,0 8px 22px #000a}
-.mf-alchemy-pot[data-zone=hot] .mf-alchemy-rim{border-color:#f27663;box-shadow:0 0 18px #f25a4866,0 8px 22px #000a}
-.mf-alchemy-liquid{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 38% 34%,color-mix(in srgb,var(--pot-color,#4d9b78) 80%,#fff 20%),var(--pot-color,#4d9b78) 60%,#11221a 100%);box-shadow:inset 0 0 14px #000a}
-.mf-alchemy-swirl{position:absolute;inset:12%;border-radius:50%;border:2px solid #ffffff38;border-top-color:#ffffffa8;border-right-color:transparent;transform-origin:center;will-change:transform}
-.mf-alchemy-bubble{position:absolute;border-radius:50%;background:#ffffff70;opacity:.65;animation:mf-alchemy-bob 2.1s ease-in-out infinite}
-.mf-alchemy-bubble-1{width:14%;height:14%;left:26%;top:32%}
-.mf-alchemy-bubble-2{width:10%;height:10%;left:62%;top:48%;animation-delay:.7s}
-.mf-alchemy-bubble-3{width:8%;height:8%;left:44%;top:64%;animation-delay:1.3s}
-@keyframes mf-alchemy-bob{0%,100%{transform:translateY(0) scale(.9);opacity:.35}50%{transform:translateY(-4px) scale(1.15);opacity:.85}}
-html[data-mf-motion=reduce] .mf-alchemy-bubble{animation:none}
+.mf-cauldron,.mf-cauldron>svg{display:block;width:100%;height:100%;overflow:visible}
+.mf-cauldron-brew{transition:fill .3s ease}
+.mf-cauldron-fire{animation:mf-cauldron-fire .5s ease-in-out infinite alternate}
+.mf-cauldron-steam>path{animation:mf-cauldron-steam 2.6s ease-in-out infinite;opacity:0}
+.mf-cauldron-steam>.mf-cauldron-wisp-2{animation-delay:.8s}.mf-cauldron-steam>.mf-cauldron-wisp-3{animation-delay:1.6s}
+.mf-cauldron:not([data-lit]) .mf-cauldron-steam{opacity:.6}
+.mf-alchemy-pot[data-zone=sweet]{filter:drop-shadow(0 0 10px #66e0a088)}
+.mf-alchemy-pot[data-zone=hot]{filter:drop-shadow(0 0 12px #f25a48aa)}
+.mf-alchemy-pot[data-zone=cool]{filter:none}
+.mf-alchemy-bubble{animation:mf-alchemy-bob 2.1s ease-in-out infinite}
+.mf-alchemy-bubble-2{animation-delay:.7s}
+.mf-alchemy-bubble-3{animation-delay:1.3s}
+.mf-alchemy-floating{position:absolute;left:18%;right:18%;top:21%;display:flex;justify-content:center;gap:4%;pointer-events:none}
+.mf-alchemy-floating>.mf-town-item-icon{--mf-item-icon-size:clamp(22px,5vmin,34px);flex:none;filter:drop-shadow(0 2px 2px #0009)}
+@keyframes mf-alchemy-bob{0%,100%{transform:translateY(0);opacity:.3}50%{transform:translateY(-3px);opacity:.9}}
+@keyframes mf-cauldron-fire{from{opacity:.82}to{opacity:1}}
+@keyframes mf-cauldron-steam{0%{transform:translateY(8px);opacity:0}40%{opacity:1}100%{transform:translateY(-14px);opacity:0}}
+html[data-mf-motion=reduce] :is(.mf-alchemy-bubble,.mf-cauldron-fire,.mf-cauldron-steam>path){animation:none}
+
+/* What a known recipe makes, before it is made. */
+.mf-alchemy-preview{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:.55rem;padding:.4rem .55rem;border:1px solid #7ce0a8;border-radius:.38rem;background:#143022}
+.mf-alchemy-preview>.mf-town-item-icon{--mf-item-icon-size:34px;flex:none}
+.mf-alchemy-preview-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:.08rem}
+.mf-alchemy-preview-text strong{font-size:.95rem;color:#fff3d8}
+.mf-alchemy-preview-text small{font-size:.82rem;color:#b9ecce;line-height:1.3}
+.mf-alchemy-preview-top{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem}
+.mf-alchemy-preview .mf-shop-why{font-weight:400;flex:none;color:#ffb08a;font-size:.86rem}
+.mf-alchemy-owned{flex:none;font-size:.82rem;font-weight:400;color:#eed493}
 
 /* Clue banner & actions */
 .mf-alchemy-clue{width:100%;box-sizing:border-box;margin:0;padding:.45rem .55rem;border-radius:.35rem;border:1px solid var(--mf-line-soft);background:#0f1d16;color:var(--mf-text-2);font-size:.84rem;line-height:1.38;text-align:center}
@@ -56,9 +74,16 @@ html[data-mf-motion=reduce] .mf-alchemy-bubble{animation:none}
 .mf-alchemy-heat-wrap,.mf-alchemy-prog-wrap{display:flex;flex-direction:column;gap:.18rem}
 .mf-alchemy-heat-wrap small,.mf-alchemy-prog-wrap small{font-size:.82rem;color:var(--mf-text-3)}
 .mf-alchemy-heat-track,.mf-alchemy-prog-track{position:relative;height:14px;border-radius:7px;border:1px solid var(--mf-line-soft);background:#0d1913;overflow:hidden}
-.mf-alchemy-sweet-band{position:absolute;top:0;bottom:0;background:#48b57845;border-left:1px solid #8df3b1;border-right:1px solid #8df3b1}
-.mf-alchemy-heat-fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#4c8bc7,#58c486 58%,#de6654);opacity:.78}
-.mf-alchemy-heat-marker{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff8df;box-shadow:0 0 6px #fff}
+/* One picture for the whole gauge: blue is too weak, green is right, red is too hot (the old fill was red wherever it ended). */
+.mf-alchemy-heat-track{height:24px;border-radius:.4rem;background:linear-gradient(90deg,#24506f,#2d6a86 36%,#7a3a2c 78%,#b8452f)}
+.mf-alchemy-sweet-band{position:absolute;top:0;bottom:0;display:grid;place-items:center;background:#2f8f5c;border-left:2px solid #a9ffca;border-right:2px solid #a9ffca;color:#eafff2;font-size:.82rem;line-height:1}
+.mf-alchemy-brewing{display:flex;align-items:center;gap:.5rem}
+.mf-alchemy-brewing>.mf-town-item-icon{--mf-item-icon-size:30px;flex:none}
+.mf-alchemy-brewing>strong{flex:1;min-width:0;font-size:1rem;color:#fff3d8}
+.mf-alchemy-forecast{flex:none;font-style:normal;font-size:.86rem;padding:.15rem .55rem;border-radius:99px;border:1px solid #7ce0a8;background:#143022;color:#c8f7da}
+.mf-alchemy-forecast[data-grade=perfect]{border-color:var(--mf-gold-hi);background:#3a3114;color:#ffe69b}
+.mf-alchemy-forecast[data-grade=failed]{border-color:#d96d5a;background:#331814;color:#ffc0a4}
+.mf-alchemy-heat-marker{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;border-radius:3px;background:#fff8df;box-shadow:0 0 6px #fff}
 .mf-alchemy-prog-fill{height:100%;background:linear-gradient(90deg,#52b87e,#e8cb6e)}
 
 /* Result card */
@@ -75,6 +100,10 @@ html[data-mf-motion=reduce] .mf-alchemy-bubble{animation:none}
 .mf-alchemy-ing-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:.05rem}
 .mf-alchemy-ing-meta strong{font-size:.84rem;overflow-wrap:anywhere}
 .mf-alchemy-ing-meta small{font-size:.82rem;color:var(--mf-text-3)}
+/* The nature of a thing has one colour in the list; the clue names the same word. */
+.mf-alchemy-ing-meta small::before{content:'';display:inline-block;width:.55em;height:.55em;margin-right:.35em;border-radius:50%;background:#8df3b1}
+.mf-alchemy-ing-meta small[data-essence=vital]::before{background:#f0907a}.mf-alchemy-ing-meta small[data-essence=beast]::before{background:#e8d9b0}
+.mf-alchemy-ing-meta small[data-essence=arcane]::before{background:#b59bf0}.mf-alchemy-ing-meta small[data-essence=shadow]::before{background:#8b8f9c}
 
 .mf-alchemy-recipe{display:flex;align-items:center;gap:.5rem;padding:.45rem .35rem;border-bottom:1px solid #ffffff1a}
 .mf-alchemy-recipe>.mf-town-item-icon{--mf-item-icon-size:28px;flex:none}
@@ -85,21 +114,42 @@ html[data-mf-motion=reduce] .mf-alchemy-bubble{animation:none}
 .mf-alchemy-recipe-note{color:#9fdcb9!important}
 .mf-alchemy-recipe button{flex:none;min-width:4.4rem;font-size:.82rem}
 
+/* Stirring, and what came of it, have the window to themselves: the list beside them could not be used then. */
+.mf-alchemy-layout:is([data-phase=stir],[data-phase=result]){grid-template-columns:minmax(0,1fr)}
+.mf-alchemy-layout:is([data-phase=stir],[data-phase=result])>.mf-alchemy-side{display:none}
+.mf-alchemy-stage:is([data-phase=stir],[data-phase=result]){display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:center;justify-items:center;gap:1.2rem}
+.mf-alchemy-stage:is([data-phase=stir],[data-phase=result])>.mf-alchemy-pot{width:clamp(180px,42vmin,300px)}
+
 @media (max-width:640px) and (orientation:portrait){
  .mf-alchemy-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:.55rem}
  .mf-alchemy-side{border-left:0;border-top:1px solid var(--mf-line-soft);padding-left:0;padding-top:.5rem}
- .mf-alchemy-pot{width:96px}
+ .mf-alchemy-pot{width:132px}
+ .mf-alchemy-stage:is([data-phase=stir],[data-phase=result]){grid-template-columns:minmax(0,1fr)}
 }
 @media (max-height:500px) and (orientation:landscape){
  .mf-town-shop[data-mode=shop]>.mf-alchemy-entry{grid-column:1 / -1;margin:.2rem 0 .1rem;padding:.25rem .5rem;gap:.45rem}
  .mf-town-shop[data-mode=shop]>.mf-alchemy-entry small{display:none}
  .mf-town-shop[data-mode=alchemy]{width:min(54rem,calc(100vw / var(--v03-ui,1) - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px));max-height:calc(100dvh / var(--v03-ui,1) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 10px);padding:.45rem .7rem .5rem}
- .mf-alchemy-layout{margin-top:.35rem;gap:.65rem}
- .mf-alchemy-pot{width:84px}
- .mf-alchemy-stage{gap:.3rem;padding:.15rem}
- .mf-alchemy-stage[data-phase=stir]{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.45rem .6rem;overflow:hidden}
- .mf-alchemy-stage[data-phase=stir] .mf-alchemy-slots{display:none}
- .mf-alchemy-stage[data-phase=stir] .mf-alchemy-meters{gap:.25rem}
+ .mf-town-shop[data-mode=alchemy]{height:calc(100dvh / var(--v03-ui,1))}
+ .mf-alchemy-layout{min-height:0;margin-top:.35rem;gap:.65rem}
+ .mf-alchemy-layout[data-phase=mix]{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+ .mf-alchemy-side{padding-left:.6rem}
+ /* The pot on the left, what goes in stacked beside it. */
+ .mf-alchemy-stage[data-phase=mix]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);grid-template-rows:auto;align-content:start;align-items:center;gap:.35rem .5rem;padding:.1rem}
+ .mf-alchemy-stage[data-phase=mix]>.mf-alchemy-pot{grid-column:1;grid-row:1;width:100%;max-width:146px;justify-self:center}
+ .mf-alchemy-stage[data-phase=mix]>.mf-alchemy-slots{grid-column:2;grid-row:1;grid-template-columns:minmax(0,1fr);gap:.25rem}
+ .mf-alchemy-stage[data-phase=mix]>:is(.mf-alchemy-preview,.mf-alchemy-clue,.mf-alchemy-actions){grid-column:1/-1}
+ .mf-town-shop .mf-alchemy-stage[data-phase=mix] .mf-alchemy-slot{flex-direction:row;justify-content:flex-start;gap:.4rem;padding:.2rem .45rem}
+ .mf-alchemy-stage[data-phase=mix] .mf-alchemy-slot-plus{margin:auto}
+ .mf-alchemy-preview{padding:.25rem .45rem}
+ .mf-alchemy-preview>.mf-town-item-icon{--mf-item-icon-size:28px}
+ .mf-alchemy-stage:is([data-phase=stir],[data-phase=result])>.mf-alchemy-pot{width:min(100%,calc(62dvh / var(--v03-ui,1)))}
+ .mf-alchemy-stage:is([data-phase=stir],[data-phase=result]){gap:.8rem;padding:.2rem .6rem}
+ .mf-alchemy-meters{gap:.35rem}
+ .mf-alchemy-ing-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:.28rem}
+ .mf-town-shop .mf-alchemy-ing{gap:.3rem;padding:.2rem .3rem;min-height:3.45rem}
+ .mf-alchemy-ing>.mf-town-item-icon{--mf-item-icon-size:22px}
+ .mf-alchemy-ing-meta strong{line-height:1.2}
  .mf-town-shop .mf-alchemy-slot{min-height:2.75rem}
  .mf-alchemy-clue{padding:.28rem .45rem;font-size:.82rem}
 }

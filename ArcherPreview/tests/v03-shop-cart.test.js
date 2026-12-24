@@ -124,7 +124,7 @@ test('the quantity cannot pass what the purse covers; gear is one per trade and 
 test('the three tabs share the pattern: selling pays for the picked stacks, making takes the materials for each piece',async()=>{
  const s=open('smith',{gold:100,grant:{'wolf-pelt':3,'wolf-fang':4,'iron-scrap':5,'boar-tusk':1}});
  try{
-  assert.deepEqual(s.tabs().map(tab=>tab.textContent),['구매','판매','장비 제련']);
+  assert.deepEqual(s.tabs().map(tab=>tab.textContent),['구매','판매','수리·제작·강화']);
   assert.deepEqual(s.tabs().map(tab=>tab.getAttribute('aria-selected')),['true','false','false']);
   s.more('iron-scrap').click();
   // Changing tab drops the cart and the receipt.
@@ -145,19 +145,22 @@ test('the three tabs share the pattern: selling pays for the picked stacks, maki
   [...s.dialog.querySelectorAll('header button')].find(b=>b.textContent===t('panel.back')).click();
   assert.equal(await enhanced,'smithing');
   s.shop.show('smith','make');assert.equal(s.act().textContent,'제작');assert.equal(s.receipt(),'');
-  assert.deepEqual(s.rows().map(node=>node.dataset.item),Object.keys(RECIPES.smith));
-  const recipe=RECIPES.smith['wolf-blade'];
-  assert.equal(s.line('wolf-blade').querySelector('.mf-shop-price').textContent,recipe.gold+' G');
-  assert.match(s.line('wolf-blade').querySelector('small').textContent,new RegExp(itemName('wolf-fang')+' 4/2'));
-  assert.equal(s.more('alpha-fang-blade').disabled,true,'no alpha fang in the bag');
-  s.more('wolf-blade').click();s.more('hunter-knife').click();
-  assert.equal(s.sum(),'합계 '+(recipe.gold+RECIPES.smith['hunter-knife'].gold)+' G');
-  // Gear goes to the bench one piece at a time (2026-12-08): five strikes each, the rest stays in the cart.
+  // 2026-12-24: one piece is chosen in the list and shown beside it; the pieces that can be made come first.
+  assert.deepEqual(s.rows().map(node=>node.dataset.item).sort(),Object.keys(RECIPES.smith).sort());
+  const ready=s.rows().map(node=>node.dataset.ready);assert.deepEqual(ready,[...ready].sort().reverse(),'what can be made is on top');
+  const recipe=RECIPES.smith['wolf-blade'],pick=id=>s.line(id).click(),detail=()=>s.dialog.querySelector('.mf-make-detail');pick('wolf-blade');
+  assert.equal(s.sum(),'합계 '+recipe.gold+' G');assert.equal(s.act().disabled,false);
+  assert.match(detail().querySelector('.mf-make-needs').textContent,new RegExp(itemName('wolf-fang')+'4 / 2'));
+  assert.equal(detail().querySelector('.mf-make-more').textContent,'▲'+(TOWN_ITEMS['wolf-blade'].attack-s.economy.gear().attack),'next to the sword worn now');
+  pick('alpha-fang-blade');assert.equal(s.act().disabled,true,'no alpha fang in the bag');
+  assert.equal(s.sum(),t('shop.makeShort',{name:itemName('alpha-wolf-fang'),n:1}),'the bar says what is missing');
+  pick('wolf-blade');
+  // Gear goes to the bench one piece at a time (2026-12-08): five strikes each.
   const win=s.dialog.ownerDocument.defaultView;win.requestAnimationFrame=()=>1;win.cancelAnimationFrame=()=>{};
   const later=win.setTimeout;win.setTimeout=(fn,ms)=>{if(ms===560){fn();return 0;}return later?.(fn,ms)??0;};
   const hammer=()=>{for(let i=0;i<5;i++)s.dialog.querySelector('.mf-bench').dispatchEvent(new win.Event('pointerdown',{bubbles:true}));[...s.dialog.querySelectorAll('header button')].find(b=>b.textContent===t('panel.back')).click();};
   const gold=s.economy.gold;s.act().click();hammer();
-  assert.equal(s.count('hunter-knife'),'1','the knife waits in the cart');s.act().click();hammer();
+  pick('hunter-knife');s.act().click();hammer();
   assert.equal(s.economy.gold,gold-recipe.gold-RECIPES.smith['hunter-knife'].gold);
   assert.deepEqual(['wolf-blade','hunter-knife','wolf-fang','iron-scrap','boar-tusk'].map(id=>s.economy.state.bag[id]??0),[1,1,2,2,0]);
   assert.ok(s.economy.gear('wolf-blade').quality&&s.economy.gear('hunter-knife').quality,'each has a quality');
@@ -246,8 +249,8 @@ test('the smith\'s shop and bench are separate views; the shop reopens on the bu
  assert.equal(s.dialog.querySelector('h2').textContent,'대장장이 · 가릭');
  s.tabs()[1].click();s.shop.close();await s.closed;assert.equal(s.shop.open,false);
  const bench=s.shop.show('smith','forge');
- assert.equal(s.dialog.dataset.mode,'forge');assert.equal(s.dialog.querySelector('h2').textContent,'작업대');
- assert.ok(s.dialog.querySelector('select'));assert.equal(s.dialog.querySelector('.mf-shop-tabs'),null);assert.equal(s.dialog.querySelector('.mf-shop-bar'),null);
+ assert.equal(s.dialog.dataset.mode,'forge');assert.equal(s.dialog.querySelector('h2').textContent,'장비 강화');
+ assert.ok(s.dialog.querySelector('select'));assert.equal(s.dialog.querySelector('.mf-shop-tabs'),null);assert.ok(s.act().textContent.startsWith('강화 · '),'one button at the bottom');
  assert.equal(s.press('KeyS').defaultPrevented,false,'the list keys belong to the shop');
  s.shop.close();await bench;
  const again=s.shop.show('smith');

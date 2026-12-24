@@ -80,9 +80,9 @@ test('only alpha wolves guarantee a fang and the smith makes its +17 sword from 
  dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
  // 2026-11-26: the making tab, one of it, then the button at the bottom.
  const opened=shop.show('smith','make');
- const row=dialog.querySelector('[data-item-icon="'+blade+'"]').closest('.mf-shop-row'),more=row.querySelector('.mf-shop-step button:last-child'),make=dialog.querySelector('.mf-shop-act');
- assert.match(row.querySelector('small').textContent,/\+17/);assert.equal(more.disabled,false);assert.equal(make.disabled,true,'nothing chosen yet');
- more.click();assert.equal(more.disabled,true,'one piece of gear at a time');assert.equal(make.disabled,false);
+ const row=dialog.querySelector('[data-item-icon="'+blade+'"]').closest('.mf-shop-row'),make=dialog.querySelector('.mf-shop-act');
+ assert.match(row.querySelector('small').textContent,/\+17/);assert.equal(row.dataset.ready,'true');
+ row.click();assert.equal(row.getAttribute('aria-selected'),'true');assert.equal(make.disabled,false);
  make.click();
  for(let i=0;i<5;i++){clock+=450;dialog.querySelector('.mf-bench').dispatchEvent(new window.Event('pointerdown',{bubbles:true}));}
  shop.close();await opened;shop.dispose();

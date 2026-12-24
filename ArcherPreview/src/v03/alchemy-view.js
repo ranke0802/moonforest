@@ -14,6 +14,7 @@ import {
  dragStirAngle,
  evaluateAlchemyMix,
  pulseStir,
+ gradeForecast,
  stepStir,
  stirZone,
 } from './alchemy-brew.js';
@@ -21,6 +22,7 @@ import {itemName, itemNote} from './town-items.js';
 import {townItemIcon} from './town-item-art.js';
 import {t} from './i18n.js';
 import {reducedMotion} from './accessibility.js';
+import {createCauldron} from './alchemy-cauldron.js';
 
 export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onChange, sound = null}) {
  const el = (tag, text, cls) => {
@@ -47,9 +49,8 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
 
  // References refreshed on render
  let potEl = null;
- let liquidEl = null;
- let swirlEl = null;
- let heatFillEl = null;
+ let cauldron = null;
+ let forecastEl = null;
  let heatMarkerEl = null;
  let progFillEl = null;
  let timerEl = null;
@@ -210,11 +211,8 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
   if (!s) return;
   const zone = stirZone(s.heat);
   if (potEl) potEl.dataset.zone = zone;
-  if (swirlEl && !reducedMotion()) {
-   swirlEl.style.transform = `rotate(${(s.swirlAngle * 180 / Math.PI).toFixed(1)}deg)`;
-  }
+  cauldron?.stir(s.swirlAngle, s.heat, !reducedMotion());
   const heatPct = Math.round(s.heat * 100);
-  if (heatFillEl) heatFillEl.style.width = heatPct + '%';
   if (heatMarkerEl) heatMarkerEl.style.left = heatPct + '%';
   if (progFillEl) progFillEl.style.width = Math.round(s.progress * 100) + '%';
   if (timerEl) {
@@ -224,6 +222,13 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
   if (zoneLabelEl) {
    zoneLabelEl.dataset.zone = zone;
    zoneLabelEl.textContent = t('alchemy.zone.' + zone);
+  }
+  if (forecastEl) {
+   const grade = gradeForecast(s);
+   if (forecastEl.dataset.grade !== grade) {
+    forecastEl.dataset.grade = grade;
+    forecastEl.textContent = t('alchemy.forecast.' + grade);
+   }
   }
  }
 
@@ -249,9 +254,10 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
 
  function potAngle(event) {
   if (!potEl) return 0;
-  const rect = potEl.getBoundingClientRect?.();
+  // Round the middle of the brew, which lies in the upper part of the picture and is seen at a slant.
+  const rect = (cauldron?.surface ?? potEl).getBoundingClientRect?.();
   if (!rect?.width) return 0;
-  return Math.atan2(event.clientY - (rect.top + rect.height / 2), event.clientX - (rect.left + rect.width / 2));
+  return Math.atan2((event.clientY - (rect.top + rect.height / 2)) * (rect.width / Math.max(1, rect.height)), event.clientX - (rect.left + rect.width / 2));
  }
 
  function onPotPointerDown(event) {
@@ -303,21 +309,37 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
    pot.addEventListener('pointerup', onPotPointerUp);
    pot.addEventListener('pointercancel', onPotPointerUp);
   }
-  const rim = el('div', null, 'mf-alchemy-rim');
-  const liquid = el('div', null, 'mf-alchemy-liquid');
-  const swirl = el('div', null, 'mf-alchemy-swirl');
-  for (let i = 0; i < 3; i++) {
-   const bubble = el('i', null, 'mf-alchemy-bubble mf-alchemy-bubble-' + (i + 1));
-   bubble.setAttribute('aria-hidden', 'true');
-   liquid.append(bubble);
+  cauldron = createCauldron(doc, {color, lit: phase === 'stir'});
+  pot.append(cauldron.node);
+  // What went in floats on the brew until it is stirred.
+  if (phase === 'mix') {
+   const inside = el('div', null, 'mf-alchemy-floating');
+   inside.setAttribute('aria-hidden', 'true');
+   for (const id of picked) {
+    const ic = townItemIcon(doc, id);
+    ic.classList.add('mf-a11y-fixed');
+    inside.append(ic);
+   }
+   pot.append(inside);
   }
-  liquid.append(swirl);
-  rim.append(liquid);
-  pot.append(rim);
   potEl = pot;
-  liquidEl = liquid;
-  swirlEl = swirl;
   return pot;
+ }
+
+ function previewCard(recipe, short = null) {
+  // role=status: a screen reader hears what the mix has become.
+  const card = el('div', null, 'mf-alchemy-preview');
+  card.setAttribute('role', 'status');
+  const ic = townItemIcon(doc, recipe.output);
+  ic.classList.add('mf-a11y-fixed');
+  const text = el('span', null, 'mf-alchemy-preview-text');
+  const top = el('span', null, 'mf-alchemy-preview-top');
+  top.append(el('strong', itemName(recipe.output)), el('b', short ? t(short) : t('shop.inBag', {n: bagCount(recipe.output)}), short ? 'mf-shop-why' : 'mf-alchemy-owned'));
+  text.append(top);
+  const note = itemNote(recipe.output);
+  if (note) text.append(el('small', note));
+  card.append(ic, text);
+  return card;
  }
 
  function renderStage(evalRes) {
@@ -351,7 +373,7 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
    }
    slots.append(slotBtn);
   }
-  stage.append(slots);
+  if (phase === 'mix') stage.append(slots);
   stage.append(renderCauldronVisual(color));
 
   if (phase === 'stir' && stir) {
@@ -361,16 +383,22 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
    zoneLabelEl.dataset.zone = stirZone(stir.heat);
    timerEl = el('span', t('alchemy.timeLeft', {s: Math.max(0, STIR_RULES.durationSec - stir.elapsed).toFixed(1)}), 'mf-alchemy-timer');
    topInfo.append(zoneLabelEl, timerEl);
+   const brewing = el('div', null, 'mf-alchemy-brewing');
+   const brewIcon = townItemIcon(doc, activeRecipe.output);
+   brewIcon.classList.add('mf-a11y-fixed');
+   forecastEl = el('em', t('alchemy.forecast.' + gradeForecast(stir)), 'mf-alchemy-forecast');
+   forecastEl.dataset.grade = gradeForecast(stir);
+   brewing.append(brewIcon, el('strong', itemName(activeRecipe.output)), forecastEl);
 
    // Heat bar with sweet zone band
    const heatWrap = el('div', null, 'mf-alchemy-heat-wrap');
    const heatTrack = el('div', null, 'mf-alchemy-heat-track');
    const sweetBand = el('div', null, 'mf-alchemy-sweet-band');
+   sweetBand.append(el('span', t('alchemy.sweetBand')));
    sweetBand.style.left = Math.round(STIR_RULES.minHeat * 100) + '%';
    sweetBand.style.width = Math.round((STIR_RULES.maxHeat - STIR_RULES.minHeat) * 100) + '%';
-   heatFillEl = el('div', null, 'mf-alchemy-heat-fill');
    heatMarkerEl = el('i', null, 'mf-alchemy-heat-marker');
-   heatTrack.append(sweetBand, heatFillEl, heatMarkerEl);
+   heatTrack.append(sweetBand, heatMarkerEl);
    heatWrap.append(el('small', t('alchemy.heatLabel')), heatTrack);
 
    // Concentration progress bar
@@ -396,7 +424,7 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
     render();
    };
    actions.append(stirBtn, cancelBtn);
-   meterBox.append(topInfo, heatWrap, progWrap, stirGuide, actions);
+   meterBox.append(brewing, topInfo, heatWrap, progWrap, stirGuide, actions);
    stage.append(meterBox);
    syncStirVisuals();
    return stage;
@@ -424,6 +452,7 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
     }
     const note = itemNote(lastResult.recipe.output);
     if (note) box.append(el('p', note));
+    box.append(el('small', t('shop.inBag', {n: bagCount(lastResult.recipe.output)}), 'mf-alchemy-owned'));
    }
    const actions = el('div', null, 'mf-alchemy-actions');
    const canAgain = canAffordAlchemyRecipe(lastResult.recipe, economy.state.bag, economy.gold).ok;
@@ -451,7 +480,12 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
   const clueBox = el('p', clueText || t('alchemy.intro'), 'mf-alchemy-clue');
   clueBox.dataset.tone = clueTone;
   clueBox.setAttribute('role', 'status');
-  stage.append(clueBox);
+  // A known recipe says what will come of it: the bottle, what it does and how many there are already.
+  // Why it cannot be brewed now takes the count's place.
+  if (evalRes.status === 'match' && !evalRes.isNewDiscovery) {
+   const short = canAffordAlchemyRecipe(evalRes.recipe, economy.state.bag, economy.gold);
+   stage.append(previewCard(evalRes.recipe, short.ok ? null : short.reason));
+  } else stage.append(clueBox);
 
   const actions = el('div', null, 'mf-alchemy-actions');
   if (evalRes.status === 'match') {
@@ -515,10 +549,9 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
     const ic = townItemIcon(doc, id);
     ic.classList.add('mf-a11y-fixed');
     const meta = el('span', null, 'mf-alchemy-ing-meta');
-    meta.append(
-     el('strong', itemName(id)),
-     el('small', t('alchemy.essence.' + info.essence) + ' · ×' + left),
-    );
+    const essence = el('small', t('alchemy.essence.' + info.essence) + ' · ×' + left);
+    essence.dataset.essence = info.essence;
+    meta.append(el('strong', itemName(id)), essence);
     btn.append(ic, meta);
     btn.onclick = () => addIngredient(id);
     grid.append(btn);
@@ -538,7 +571,7 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
       .join(' · ');
      const meta = el('span', null, 'mf-alchemy-recipe-meta');
      meta.append(
-      el('strong', itemName(recipe.output) + ' · ' + price(recipe.gold)),
+      el('strong', itemName(recipe.output) + ' · ' + price(recipe.gold) + ' · ' + t('shop.inBag', {n: bagCount(recipe.output)})),
       el('small', reqText),
      );
      const note = itemNote(recipe.output);
@@ -575,6 +608,7 @@ export function mountAlchemyView({dialog, doc, win, economy, header, onBack, onC
   });
   const evalRes = evaluateAlchemyMix(picked, discoveredList());
   const layout = el('div', null, 'mf-alchemy-layout');
+  layout.dataset.phase = phase;
   layout.append(renderStage(evalRes), renderSidePanel());
   dialog.append(layout);
  }

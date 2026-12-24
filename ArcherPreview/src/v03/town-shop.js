@@ -120,6 +120,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  const unit=id=>tab==='buy'?STOCK[current][id]:tab==='sell'?TOWN_ITEMS[id].sell:RECIPES[current][id].gold;
  const total=()=>Object.entries(cart).reduce((all,[id,n])=>all+unit(id)*n,0);
  function change(id,delta){
+  if(rows.some(row=>row.pick))return;   // the smith's make list: one piece, chosen by its row
   const next={...cart,[id]:(cart[id]??0)+delta};
   if(next[id]<=0)delete next[id];
   if(delta>0&&!fits(next))return;
@@ -127,7 +128,9 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  }
  function select(index){
   if(!rows.length)return;
-  cursor=Math.max(0,Math.min(rows.length-1,index));refresh();
+  cursor=Math.max(0,Math.min(rows.length-1,index));
+  if(rows[cursor].pick)pickPiece(rows[cursor].id);
+  refresh();
  }
  function focusList(){
   const target=rows[cursor]?.line??dialog.querySelector('.mf-shop-tabs [aria-selected="true"]');
@@ -136,6 +139,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  const makeLabel=()=>t(current==='smith'?'shop.makeAction':'shop.brew');
  function refresh(){
   rows.forEach((row,index)=>{
+   if(row.pick){const on=index===cursor;row.line.classList.toggle('is-selected',on);row.line.setAttribute('aria-selected',String(on));return;}
    const n=cart[row.id]??0;
    row.count.textContent=String(n);row.less.disabled=!n;row.more.disabled=!fits({...cart,[row.id]:n+1});
    const reason=row.more.disabled?whyNot(row.id):null,why=reason?t(reason):'';
@@ -145,6 +149,10 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   sum.textContent=t(tab==='sell'?'shop.totalGain':'shop.total',{n:total().toLocaleString(lang())});
   act.textContent=tab==='buy'?t('shop.buy'):tab==='sell'?t('shop.sell'):makeLabel();
   act.disabled=!Object.keys(cart).length||!fits(cart);
+  // The smith's make list: what the chosen piece costs, or what is still missing for it.
+  const chosen=rows[cursor]?.pick?rows[cursor].id:null,short=chosen?shortOf(chosen):null;
+  bar.classList.toggle('is-short',!!short);
+  if(chosen)sum.textContent=short??t('shop.total',{n:RECIPES[current][chosen].gold.toLocaleString(lang())});
  }
  function commit(){
   const entries=Object.entries(cart);if(mode!=='shop'||!entries.length)return;
@@ -182,6 +190,54 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   less.setAttribute('aria-label',t('shop.less',{name}));more.setAttribute('aria-label',t('shop.more',{name}));
   line.append(tag,step);rows.push({id,line,less,more,count,why});
  }
+ // The smith's make list (2026-12-24): one piece is chosen on the left and seen whole on the right - what it does next to the
+ // one worn now, what it takes and what the bag has. The pieces that can be made come first.
+ let makeDetail=null;
+ function shortOf(id){
+  const recipe=RECIPES[current][id],bag=economy.state.bag;
+  const lack=Object.entries(recipe.inputs).filter(([key,n])=>(bag[key]??0)<n).map(([key,n])=>t('shop.makeShort',{name:itemName(key),n:n-(bag[key]??0)}));
+  if(economy.gold<recipe.gold)lack.push(t('shop.noGold'));
+  return lack.length?lack.join(' · '):null;
+ }
+ // The stat of a piece next to the one worn in its place: [label, value, difference, worn value].
+ function versus(id){
+  const item=TOWN_ITEMS[id],sword=item.slot==='sword',worn=economy.gear(economy.state.equipped[item.slot]),value=(sword?item.attack:item.defense)??0,now=(sword?worn?.attack:worn?.defense)??0;
+  return {label:t(sword?'shop.attack':'shop.defense',{n:value}),value,now,more:value-now};
+ }
+ const moreMark=more=>{const mark=element('em',more>0?'▲'+more:more<0?'▼'+-more:'=');mark.className='mf-make-more';mark.dataset.sign=more>0?'up':more<0?'down':'same';return mark;};
+ function pickPiece(id){
+  cart=fits({[id]:1})?{[id]:1}:{};
+  if(!makeDetail||makeDetail.dataset.item===id)return;
+  const recipe=RECIPES[current][id],bag=economy.state.bag,item=TOWN_ITEMS[id];makeDetail.dataset.item=id;
+  const head=element('div'),icon=townItemIcon(doc,id),title=element('div');head.className='mf-make-head';icon.classList.add('mf-a11y-fixed');
+  title.append(element('strong',itemName(id)));
+  if(item.slot&&!item.chain){
+   const v=versus(id),stat=element('p',v.label+' ');stat.className='mf-make-stat';
+   stat.append(moreMark(v.more),element('small',v.more?t('shop.versusWorn',{n:v.now}):t('shop.versusSame')));title.append(stat);
+  }else if(itemNote(id))title.append(element('small',itemNote(id)));
+  if(bag[id])title.append(element('small',t('shop.inBag',{n:bag[id]})));
+  head.append(icon,title);
+  const list=element('ul');list.className='mf-make-needs';list.setAttribute('aria-label',t('shop.materials'));
+  for(const [key,n] of Object.entries(recipe.inputs)){
+   const line=element('li'),have=bag[key]??0,pic=townItemIcon(doc,key),count=element('b',have+' / '+n);pic.classList.add('mf-a11y-fixed');
+   line.dataset.enough=String(have>=n);line.append(pic,element('span',itemName(key)),count);list.append(line);
+  }
+  const rule=item.slot&&!item.chain?element('p',t('craft.rule')):null;if(rule)rule.className='mf-make-rule';
+  makeDetail.replaceChildren(head,element('h3',t('shop.materials')),list,...(rule?[rule,qualityList(item)]:[]));
+ }
+ function renderMake(body,scroll){
+  makeDetail=element('aside');makeDetail.className='mf-make-detail';body.append(scroll,makeDetail);
+  scroll.setAttribute('role','listbox');scroll.setAttribute('aria-label',t('shop.makeGear'));
+  const ready=id=>fits({[id]:1}),ids=Object.keys(RECIPES.smith);
+  for(const id of [...ids.filter(ready),...ids.filter(id=>!ready(id))]){
+   const can=ready(id),item=TOWN_ITEMS[id],line=row(scroll,itemName(id),'',id),index=rows.length,small=line.querySelector('small');
+   if(item.slot&&!item.chain){const v=versus(id);small.append(v.label+' ',moreMark(v.more));}else small.textContent=itemNote(id)??'';
+   line.dataset.item=id;line.dataset.ready=String(can);line.classList.add('mf-make-row');line.tabIndex=-1;line.setAttribute('role','option');
+   const mark=element('i',can?'✓':'');mark.className='mf-make-ready';mark.title=can?t('shop.makeReady'):t('shop.noMaterial');mark.setAttribute('aria-label',mark.title);line.append(mark);
+   line.addEventListener('focusin',()=>{if(cursor!==index)select(index);});line.onclick=()=>select(index);
+   rows.push({id,line,pick:true});
+  }
+ }
  function header(title,backAction=null){
   const head=element('header');
   const purse=element('span'),gold=element('strong',price(economy.gold));purse.className='mf-shop-purse';purse.append(gold);head.append(element('h2',title),purse);
@@ -215,7 +271,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   header(t(current==='smith'?'shop.smith':brewing?'shop.brew':'shop.herbalist'));
   const tabs=element('nav');tabs.className='mf-shop-tabs';tabs.setAttribute('role','tablist');tabs.hidden=brewing;
   for(const key of tabKeys()){
-   const label=key==='buy'?t('shop.buy'):key==='sell'?t('shop.sell'):t(current==='smith'?'talk.menu.forge':'shop.brew');
+   const label=key==='buy'?t('shop.buy'):key==='sell'?t('shop.sell'):t(current==='smith'?tab==='make'?'shop.makeGear':'talk.menu.forge':'shop.brew');
    const button=addButton(tabs,label,()=>{
     if(key==='make'&&current==='smith'){askSmith();return;}
     if(tab===key)return;
@@ -230,20 +286,24 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
    copy.append(element('strong',t('alchemy.entryTitle',{n:found,total:ALCHEMY_RECIPES.length})),element('small',t('alchemy.entryNote')));
    const openBtn=addButton(entry,t('alchemy.open'),()=>{mode='alchemy';render();});openBtn.className='mf-alchemy-entry-btn';openBtn.dataset.alchemyOpen='';
    entry.prepend(copy);dialog.append(tabs,entry,scroll,receipt,bar);
-  }else dialog.append(tabs,scroll,receipt,bar);
+  }else if(tab==='make'&&current==='smith'){const body=element('div');body.className='mf-make-body';renderMake(body,scroll);dialog.append(tabs,body,receipt,bar);}
+  else dialog.append(tabs,scroll,receipt,bar);
   // A trade just went through: the receipt line pops once (layout read only here, at the trade).
   if(traded){receipt.classList.remove('is-done');if(!reducedMotion()){void receipt.offsetWidth;receipt.classList.add('is-done');}traded=null;}
   if(tab==='buy')for(const [id,cost] of Object.entries(STOCK[current]))stepRow(scroll,id,itemName(id),itemNote(id)??t('shop.inBag',{n:state.bag[id]??0}),price(cost));
   else if(tab==='sell'){
    for(const [id,n] of Object.entries(state.bag))if(n&&TOWN_ITEMS[id]?.sell)stepRow(scroll,id,itemName(id),t('shop.inBag',{n}),price(TOWN_ITEMS[id].sell));
    if(!rows.length)scroll.append(element('p',t('shop.nothingToSell')));
-  }else for(const [id,recipe] of Object.entries(RECIPES[current])){
-   const item=TOWN_ITEMS[id],details=Object.entries(recipe.inputs).map(([key,n])=>itemName(key)+' '+(state.bag[key]??0)+'/'+n);
-   if(item.attack)details.unshift(t('shop.attack',{n:item.attack}));
-   if(item.defense)details.unshift(t('shop.defense',{n:item.defense}));
+  }else if(current!=='smith')for(const [id,recipe] of Object.entries(RECIPES[current])){
+   const details=Object.entries(recipe.inputs).map(([key,n])=>itemName(key)+' '+(state.bag[key]??0)+'/'+n);
    stepRow(scroll,id,itemName(id),details.join(' · '),price(recipe.gold));
+   // What it does, and how many there are already (2026-12-24).
+   const line=rows.at(-1).line,note=itemNote(id);
+   if(note){const what=element('small',note);what.className='mf-brew-note';line.querySelector('strong').after(what);}
+   line.querySelector('strong').append(Object.assign(element('em',t('shop.inBag',{n:state.bag[id]??0})),{className:'mf-brew-owned'}));
   }
   cursor=Math.min(cursor,Math.max(0,rows.length-1));
+  if(rows[cursor]?.pick){makeDetail.dataset.item='';pickPiece(rows[cursor].id);}
   for(const id of Object.keys(cart))if(!rows.some(line=>line.id===id))delete cart[id];
   refresh();if(leaving&&mode==='shop'&&dialog.open&&!measuring){lockHeight();return;}
   if(dialog.open&&!measuring)focusList();
@@ -338,23 +398,40 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   pickerBtn.onclick=()=>setPickerOpen(pickerMenu.hidden,false);
   pickerBtn.addEventListener('keydown',event=>{if((event.key==='ArrowDown'||event.key==='ArrowUp')&&pickerMenu.hidden){event.preventDefault();setPickerOpen(true,false);}});
   picker.append(select,pickerBtn,pickerMenu);scroll.append(picker);
-  const box=row(scroll,name+' +'+w.level,(item.slot==='sword'?t('shop.attack',{n:w.attack}):t('shop.defense',{n:w.defense}))+' · '+t('char.durability',{hp:w.hp,max:w.max}),id);
-  box.querySelector('small').after(forgeHistory(doc,w.level,state.condition[id]?.grades));
-  const cost=economy.repairCost(id);
-  addButton(box,t('shop.repair',{cost}),()=>{const ok=economy.repair(id);receipt.textContent=ok?t('shop.repaired'):t('shop.failed');if(ok){onChange();traded='repair';sound?.('gold_pickup',{volume:.7});}render();},!cost||economy.gold<cost);
-  if(cost&&economy.gold<cost){const why=element('small',t('shop.noGold'));why.className='mf-shop-why';box.lastElementChild.previousElementSibling?.append(why);}
-  // U51 (2026-11-29): one short line here; the gains and the wear are on the temper screen itself.
-  const forge=row(scroll,t('shop.temper'),t('forge.temperNoteShort',{maxLevel:FORGE_RULES.maxLevel}));
-  forge.querySelector('small').title=t('forge.temperNote',FORGE_RULES);   // the whole rule (the durability floor) on hover
-  const saved=element('small',t('shop.forgeSaved'));saved.className='mf-forge-saved';
-  forge.querySelector('span').append(saved,forgeStock());
-  if(w.hp===0){const brokenWarn=element('small',t('shop.broken'));brokenWarn.className='mf-shop-why';forge.querySelector('span').append(brokenWarn);}
-  addButton(forge,w.level>=FORGE_RULES.maxLevel?t('shop.forgeMaxed',FORGE_RULES):t('shop.forge',{cost:economy.forgeCost(id)}),()=>beginForge(id),!economy.canForge(id));
-  // Why it cannot be tempered now (U51: the button was only greyed out). Full: the button says so itself.
-  if(w.level<FORGE_RULES.maxLevel&&!economy.canForge(id)){
-   const short=!FORGE_MATERIALS.some(key=>state.bag[key])?'shop.noMaterial':'shop.noGold';
-   const why=element('small',t(short));why.className='mf-shop-why';forge.querySelector('span').append(why);
+  // One panel for the piece (2026-12-24): what the next attempt makes of it, how worn it is, and what it costs. The
+  // name is in the picker above; the one big button is at the bottom.
+  const stat=item.slot==='sword'?w.attack:w.defense,gain=grade=>signed(stat+forgeGain(item.slot,grade,w.blessed)),full=w.level>=FORGE_RULES.maxLevel;
+  const panel=element('div');panel.className='mf-enhance';
+  const next=element('section');next.className='mf-enhance-next';
+  const arrow=element('p');arrow.className='mf-enhance-stat';arrow.append(element('small',statName(id)),element('b',signed(stat)));
+  if(!full)arrow.append(element('i','→'),element('strong',gain('Success')),element('em',t('shop.forgeOnPerfect',{value:gain('Perfect')})));
+  const track=element('p',t('shop.forgeCount')+' '+w.level+' / '+FORGE_RULES.maxLevel);track.className='mf-enhance-count';
+  next.append(arrow,track,forgeHistory(doc,w.level,state.condition[id]?.grades));
+  const wear=element('div');wear.className='mf-shop-row mf-enhance-wear';
+  const cost=economy.repairCost(id),wearText=element('span'),meter=element('i');meter.className='mf-enhance-meter';meter.setAttribute('aria-hidden','true');
+  meter.style.setProperty('--full',(w.max?Math.round(w.hp/w.max*100):0)+'%');if(w.hp===0)meter.dataset.broken='';
+  wearText.append(element('small',t('char.durability',{hp:w.hp,max:w.max})+(w.hp===0?' · '+t('shop.broken'):'')),meter);wear.append(wearText);
+  if(cost&&economy.gold<cost){const why=element('small',t('shop.noGold'));why.className='mf-shop-why';wearText.append(why);}
+  addButton(wear,cost?t('shop.repair',{cost}):t('shop.repairFull'),()=>{const ok=economy.repair(id);receipt.textContent=ok?t('shop.repaired'):t('shop.failed');if(ok){onChange();traded='repair';sound?.('gold_pickup',{volume:.7});}render();},!cost||economy.gold<cost);
+  // U51 (2026-11-29): one short line here; the gains and the wear are on the enhancing screen itself.
+  const forge=element('section');forge.className='mf-shop-row mf-enhance-cost';
+  const about=element('span'),uses=FORGE_MATERIALS.find(key=>state.bag[key]),chips=element('ul');chips.className='mf-make-needs';
+  about.append(element('strong',t('shop.materials')+' · '+t('shop.usesOne')));
+  for(const key of FORGE_MATERIALS)if(state.bag[key]){
+   const chip=element('li'),pic=townItemIcon(doc,key);pic.classList.add('mf-a11y-fixed');chip.dataset.enough='true';if(key===uses)chip.dataset.next='';
+   chip.append(pic,element('span',itemName(key)),element('b','×'+state.bag[key]));chips.append(chip);
   }
+  if(uses)about.append(chips);
+  const note=element('small',t('forge.temperNoteShort',{maxLevel:FORGE_RULES.maxLevel}));
+  note.title=t('forge.temperNote',FORGE_RULES);   // the whole rule (the durability floor) on hover
+  const saved=element('small',t('shop.forgeSaved'));saved.className='mf-forge-saved';about.append(note,saved);forge.append(about);
+  panel.append(next,wear,forge);scroll.append(panel);
+  const foot=element('div');foot.className='mf-shop-bar mf-enhance-bar';
+  // Why it cannot be enhanced now (U51: the button was only greyed out). Full: the button says so itself.
+  const short=w.hp===0?'shop.broken':full||economy.canForge(id)?null:!uses?'shop.noMaterial':'shop.noGold';
+  const words=element('strong',short?t(short):uses&&!full?itemName(uses)+' ×1':'');if(short)words.className='mf-shop-why';foot.append(words);
+  addButton(foot,full?t('shop.forgeMaxed',FORGE_RULES):t('shop.forge',{cost:economy.forgeCost(id)}),()=>beginForge(id),!economy.canForge(id)).classList.add('mf-shop-act');
+  dialog.append(foot);
   if(economy.canForge(id))prepareBench(id);
  }
  // The temper (2026-11-27, user review: "no background sound, no effect, too plain").
@@ -406,11 +483,14 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  // The four grades: their colour, what the stat gains and what the maximum loses.
  function forgeLegend(id){
   const legend=element('ol'),w=economy.gear(id),slot=TOWN_ITEMS[id].slot;legend.className='mf-bench-legend';
+  const same=new Set(ZONES.map(([grade])=>wearText(grade))).size===1;
   for(const [grade,key] of ZONES){
    const line=element('li'),swatch=element('i');line.dataset.zone=key;swatch.setAttribute('aria-hidden','true');
-   line.append(swatch,element('b',gradeLabel(grade)),element('span',gainText(id,forgeGain(slot,grade,w.blessed))),element('small',wearText(grade)));
+   line.append(swatch,element('b',gradeLabel(grade)),element('span',gainText(id,forgeGain(slot,grade,w.blessed))));
+   if(!same)line.append(element('small',wearText(grade)));
    legend.append(line);
   }
+  if(same)legend.append(Object.assign(element('li',wearText(ZONES[0][0])),{className:'mf-bench-legend-wear'}));   // every grade wears it the same: said once
   return legend;
  }
  // The 3D bench for this piece, made while the bench view is open (shaders compile
@@ -509,8 +589,17 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
  }
  // Making a piece at the bench: the same anvil, ring and hammer as the temper, five strikes, no cost until
  // the last. Its quality comes from the strikes (craftQuality) and goes into its name and its icon's frame.
+ // What each quality adds to a piece or takes from it.
+ function qualityList(item){
+  const list=element('ol');list.className='mf-craft-qualities';
+  for(const q of QUALITY){
+   const line=element('li'),bonus=item.slot==='sword'?q.attack:q.defense;line.dataset.quality=q.key;
+   line.append(element('b',qualityWord(q.key,item.slot)),element('span',bonus?((bonus>0?'+':'')+bonus):'±0'));list.append(line);
+  }
+  return list;
+ }
  function craftCard(id){
-  const item=TOWN_ITEMS[id],recipe=RECIPES[current][id],card=element('div'),text=element('div'),stats=element('dl'),list=element('ol');
+  const item=TOWN_ITEMS[id],recipe=RECIPES[current][id],card=element('div'),text=element('div'),stats=element('dl');
   card.className='mf-forge-item mf-equipment-card';const icon=townItemIcon(doc,id);icon.classList.add('mf-forge-icon');
   const pair=(label,value)=>{const row=element('div');row.append(element('dt',label),element('dd',value));stats.append(row);};
   if(item.attack)pair(t('char.attack'),'+'+item.attack);
@@ -518,12 +607,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   pair('G',price(recipe.gold));
   const need=Object.entries(recipe.inputs).map(([key,n])=>itemName(key)+' '+(economy.state.bag[key]??0)+'/'+n).join(' · ');
   const mats=element('small',need);mats.className='mf-craft-materials';
-  list.className='mf-craft-qualities';
-  for(const q of QUALITY){
-   const line=element('li'),bonus=item.slot==='sword'?q.attack:q.defense;line.dataset.quality=q.key;
-   line.append(element('b',qualityWord(q.key,item.slot)),element('span',bonus?((bonus>0?'+':'')+bonus):'±0'));list.append(line);
-  }
-  text.append(element('strong',itemName(id)),stats,mats,list);card.append(icon,text);return card;
+  text.append(element('strong',itemName(id)),stats,mats,qualityList(item));card.append(icon,text);return card;
  }
  function beginCraft(id){
   stop();endForge();rows=[];dialog.replaceChildren();dialog.style.height='';dialog.dataset.mode='bench';dialog.classList.add('is-bench');receipt.textContent='';

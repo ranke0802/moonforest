@@ -39,7 +39,7 @@ function stage({typing=false,coarse=false}={}){
  const frame=()=>{const jobs=[...frames];frames.clear();for(const job of jobs)job.fn();};
  return {document,window,dialogue,press,entries,selected,frame,wait(ms=CHOICE_ARM_MS){time+=ms;},layer:document.querySelector('.v03-dialogue')};
 }
-const SMITH=[{id:'talk',label:'대화하기'},{id:'shop',label:'상점'},{id:'forge',label:'장비 제련'},{id:'leave',label:'대화 종료'}];
+const SMITH=[{id:'talk',label:'대화하기'},{id:'shop',label:'상점'},{id:'forge',label:'수리·제작·강화'},{id:'leave',label:'대화 종료'}];
 const HELLO='왔구나. 사러 왔냐, 손보러 왔냐?';
 const $=(s,sel)=>s.document.querySelector(sel);
 const css=readFileSync(new URL('../src/v03/v03.css',import.meta.url),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
@@ -63,7 +63,7 @@ test('the choices sit in the actions row under the greeting, the first one selec
  assert.equal($(s,'.v03-dialogue-hint').parentNode,$(s,'.v03-dialogue-who').parentNode,'the hint shares the name line');
  assert.ok($(s,'.v03-dialogue-choices').classList.contains('is-keyed'),'on PC the first button shows selected at once');
  assert.ok($(s,'.v03-dialogue-box').classList.contains('is-choosing'));
- assert.deepEqual(s.entries().map(node=>node.textContent),['대화하기','상점','장비 제련','대화 종료']);
+ assert.deepEqual(s.entries().map(node=>node.textContent),['대화하기','상점','수리·제작·강화','대화 종료']);
  assert.ok(s.entries().every(node=>node.getAttribute('role')==='menuitem'&&node.type==='button'));
  assert.equal(s.selected(),0);assert.equal(s.entries()[0].getAttribute('aria-current'),'true');
  assert.equal(s.document.querySelector('.v03-dialogue-portrait').getAttribute('src'),'art/대장장이.webp');
@@ -281,7 +281,7 @@ test('the smith offers talk, shop and tempering, the herbalist talk, shop and br
    assert.equal(smith[0].mark,false);assert.equal(herbalist[0].mark,true);
   }
   setPack('ko',ko);
-  assert.deepEqual(serviceMenu('smith').map(entry=>entry.label),['대화하기','상점','장비 제련','대화 종료']);
+  assert.deepEqual(serviceMenu('smith').map(entry=>entry.label),['대화하기','상점','수리·제작·강화','대화 종료']);
   assert.deepEqual(serviceMenu('herbalist').map(entry=>entry.label),['대화하기','상점','조제','대화 종료']);
  }finally{setPack('ko',ko);}
 });
@@ -321,7 +321,7 @@ test('the smith: shop and tempering end the visit when closed; after a talk the 
   assert.equal(v.story.near,true);
   v.document.querySelector('.v03-prompt').click();
   assert.equal(v.story.dialogueOpen,true);assert.equal(v.menu().hidden,false);
-  assert.deepEqual(v.entries().map(node=>node.textContent),['대화하기','상점','장비 제련','대화 종료']);
+  assert.deepEqual(v.entries().map(node=>node.textContent),['대화하기','상점','수리·제작·강화','대화 종료']);
   const hello=DIALOGUES['smith-menu'][0].text,said=()=>v.document.querySelector('.v03-sr-only').textContent;
   assert.equal(said(),hello,'the greeting is said above the buttons');assert.equal(v.document.querySelector('.v03-dialogue-text').hidden,false);
   assert.equal(v.document.querySelector('.v03-dialogue-who').textContent,'대장장이 · 가릭');

@@ -118,8 +118,8 @@ test('the bench view: ring by transform and colour only, laid out once (not per 
   assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-legend li b')].map(node=>node.textContent),['대성공','성공','아쉬움','실패']);
   assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-legend li span')].map(node=>node.textContent),[3,2,1,0].map(n=>gain('goblin-cleaver',n)));
   const wear=t('forge.wearRange',{min:3,max:6});
-  assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-legend li small')].map(node=>node.textContent),[wear,wear,wear,wear]);
-  assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-legend li')].map(node=>node.dataset.zone),['perfect','success','near','failed']);
+  assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-legend-wear')].map(node=>node.textContent),[wear],'the same for every grade: said once');
+  assert.deepEqual([...h.dialog.querySelectorAll('.mf-bench-legend li[data-zone]')].map(node=>node.dataset.zone),['perfect','success','near','failed']);
   const card=h.dialog.querySelector('.mf-forge-item'),item=TOWN_ITEMS['goblin-cleaver'];
   assert.equal(card.querySelector('.mf-forge-icon b').textContent,'+4');
   assert.equal(card.querySelectorAll('.mf-forge-history i').length,20);
@@ -169,7 +169,7 @@ test('a tap strikes once where the ring is; the grade and the changes show large
   assert.equal(h.dialog.querySelector('.mf-bench'),null);assert.equal(h.dialog.dataset.mode,'forge');assert.equal(h.dialog.classList.contains('is-bench'),false);
   assert.equal(h.document.getElementById('app').dataset.forgeBench,undefined);assert.ok(h.pauses>pauses,'playback is reconciled on leaving');
   assert.match(h.dialog.querySelector('.mf-shop-receipt').textContent,new RegExp(itemName('goblin-cleaver')));
-  assert.ok([...h.dialog.querySelectorAll('.mf-shop-row')][1].querySelector('small').textContent===t('forge.temperNoteShort',{maxLevel:20}),'U51: one short line on the bench');
+  assert.ok([...h.dialog.querySelectorAll('.mf-enhance-cost small')].some(n=>n.textContent===t('forge.temperNoteShort',{maxLevel:20})),'U51: one short line on the bench');
   void back;
  }finally{h.shop.dispose();}
 });
@@ -208,7 +208,7 @@ test('craft bench clears shop mode/height, exposes stats+materials+qualities, an
   // 2. Crafting clears shop grid mode & locked height so mobile landscape bench never collides with shop 4-column rules.
   void shop.show('smith','make');
   dialog.style.height='360px';
-  dialog.querySelector('.mf-shop-row[data-item="wolf-blade"] .mf-shop-step button:last-child').click();
+  dialog.querySelector('.mf-shop-row[data-item="wolf-blade"]').click();
   dialog.querySelector('.mf-shop-act').click();
   assert.equal(dialog.dataset.mode,'bench');
   assert.equal(dialog.style.height,'');
@@ -460,7 +460,7 @@ test('one crafted piece in ten is blessed; the blessing shows in its name, stays
  const shop=createTownShop({root:document.getElementById('app'),economy:town,onChange(){},onPause(){}});
  const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;dialog.dispatchEvent(new window.Event('close'));};
  void shop.show('smith','make');
- dialog.querySelector('[data-item="hunter-knife"] .mf-shop-step button:last-child').click();dialog.querySelector('.mf-shop-act').click();
+ dialog.querySelector('[data-item="hunter-knife"]').click();dialog.querySelector('.mf-shop-act').click();
  // At the bench now (2026-12-08): five strikes, then the receipt names the quality and the blessing.
  for(let i=0;i<5;i++)dialog.querySelector('.mf-bench').dispatchEvent(new window.Event('pointerdown',{bubbles:true}));
  const quality=town.gear('hunter-knife').quality;assert.ok(quality);
