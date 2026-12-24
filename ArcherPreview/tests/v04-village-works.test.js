@@ -99,7 +99,9 @@ test('the gate of a visit turns its own two leaves, moves its body in the map, i
 
 test('everybody of the village stands free, at his own place, and can be reached from the well',()=>{
  const people=[...NPCS.filter(n=>n.map==='village'),...elenaJournal('ko').NPCS.filter(n=>n.map==='village')];
- for(const p of people){assert.ok(nav.free(p,.45,90),`${p.id} ${p.x},${p.z}`);assert.ok(nav.path({x:0,z:4},p,.34,79.5).length,'way to '+p.id);}
+ // Whom she finds in the ward lies on a cot (E22/rounds), not on the ground.
+ const abed=p=>p.during?.length===1&&p.during[0]==='E22/rounds'&&restPlaces.some(cot=>flat(cot,p)<1.2);
+ for(const p of people){if(abed(p))continue;assert.ok(nav.free(p,.45,90),`${p.id} ${p.x},${p.z}`);assert.ok(nav.path({x:0,z:4},p,.34,79.5).length,'way to '+p.id);}
  const by=id=>NPCS.find(n=>n.id===id&&n.map==='village');
  for(const id of ['smith','herbalist','foster-father','youth']){const one=by(id),two=elenaJournal('ko').NPCS.find(n=>n.id===id&&n.map==='village'&&!n.during);assert.deepEqual([one.x,one.z],[two.x,two.z],id);}
  assert.ok(flat(by('smith'),{x:13.1,z:6.35})<3.6);assert.ok(flat(by('herbalist'),{x:-5.55,z:-3.75})<1.7);assert.ok(flat(by('foster-father'),TRAINING)<3.6);

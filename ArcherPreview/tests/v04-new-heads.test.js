@@ -5,8 +5,8 @@ import {DIRECT_CAST,newHeads} from '../src/v03/cast-direct.js';
 await MeshoptDecoder.ready;const read=url=>readGlb(readFileSync(url)),approved=JSON.parse(readFileSync(new URL('./fixtures/heads-approved.json',import.meta.url),'utf8'));
 const all=D=>D.gltf.meshes.flatMap(m=>m.primitives),part=(D,word)=>all(D).find(p=>D.gltf.materials[p.material].name.endsWith(word)),count=(D,p)=>D.gltf.accessors[p.indices].count/3,triangles=D=>all(D).reduce((n,p)=>n+count(D,p),0);
 const picture=(D,p)=>{const g=D.gltf,t=g.textures[g.materials[p.material].pbrMetallicRoughness.baseColorTexture.index],image=g.images[t.extensions.KHR_texture_basisu.source];assert.equal(image.mimeType,'image/ktx2');return D.packed(image.bufferView).data;};
-test('off until he has approved them in play: without the switch the models of today are loaded',()=>{
- assert.equal(newHeads(),false);globalThis.moonforestNewHeads=true;assert.equal(newHeads(),true);delete globalThis.moonforestNewHeads;
+test('on: the approved heads are loaded; with ?heads=old the ones before them',()=>{
+ assert.equal(newHeads(),true);globalThis.moonforestNewHeads=false;assert.equal(newHeads(),false);delete globalThis.moonforestNewHeads;
  for(const name of ['apprentice-elena','joachim']){assert.ok(!/head2/.test(DIRECT_CAST[name].url.href));assert.match(DIRECT_CAST[name].head2.url.href,/-head2\.glb$/);assert.ok(DIRECT_CAST[name].lids.url);}
 });
 for(const name of ['apprentice-elena','joachim'])test(name+': the shipped face is the approved one, corner for corner and picture for picture; body, bones and clips are those of the game',()=>{

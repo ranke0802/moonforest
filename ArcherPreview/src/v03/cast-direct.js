@@ -31,12 +31,12 @@ const PAINTED_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels
 // Talk_with_Hands_Open; Sit_Ride is the coachman's seated pose on the wagon bench); Halian's and young
 // Elena's other clips keep their own names. Docs/0.3/ASSETS.md lists the sources.
 // New heads for Elena and Joachim (2026-12-24, user: "얼굴만 tripo로 새로 제작", "엘레나 완전 이쁘다. 내가 생각하던 엘레나야!!"): the generated heads as they came, on the same body, bones
-// and clips (scripts/cast-rig/head2/); line: the edge of Joachim's jaw, drawn when he is seen from the side (face-line.js). OFF until he has approved them in play: ?heads=new
-// (or globalThis.moonforestNewHeads=true before they are loaded) shows them. Without it nothing of this is loaded.
-export const newHeads=()=>globalThis.moonforestNewHeads??/[?&]heads=new\b/.test(globalThis.location?.search??'');
+// and clips (scripts/cast-rig/head2/); line: the edge of Joachim's jaw, drawn when he is seen from the side (face-line.js). ON since 2026-12-24 (user: "내가 생각하던 엘레나야!!", the rest left to us): ?heads=old
+// (or globalThis.moonforestNewHeads=false before they are loaded) shows the heads before them. Whichever is off is not loaded.
+export const newHeads=()=>globalThis.moonforestNewHeads??!/[?&]heads=old\b/.test(globalThis.location?.search??'');
 const HEAD2=Object.freeze({
- elena:Object.freeze({url:new URL('./models/apprentice-elena-head2.glb',import.meta.url),faces:Object.freeze({id:'elena',url:new URL('./models/apprentice-elena-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-elena.json')})}),
- joachim:Object.freeze({url:new URL('./models/joachim-head2.glb',import.meta.url),faces:Object.freeze({id:'joachim',url:new URL('./models/joachim-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-joachim.json')}),line:()=>import('./data/face-line-joachim.json')}),
+ elena:Object.freeze({url:new URL('./models/apprentice-elena-head2.glb',import.meta.url),faces:Object.freeze({id:'elena',url:new URL('./models/apprentice-elena-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-elena.json',{with:{type:'json'}})})}),
+ joachim:Object.freeze({url:new URL('./models/joachim-head2.glb',import.meta.url),faces:Object.freeze({id:'joachim',url:new URL('./models/joachim-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-joachim.json',{with:{type:'json'}})}),line:()=>import('./data/face-line-joachim.json',{with:{type:'json'}})}),
 });
 export const DIRECT_CAST=Object.freeze({
  driver:Object.freeze({id:'moonforest-coachman',url:new URL('./models/coachman.glb',import.meta.url),height:1.73,look:RESIDENT_LOOK}),

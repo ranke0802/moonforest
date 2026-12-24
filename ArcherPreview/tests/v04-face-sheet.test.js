@@ -5,7 +5,7 @@ import {FACES,LAYERS,createFaceSheet,faceData,lidCell,newPart,stepPart,turnPart}
 import {DIRECT_CAST,newHeads} from '../src/v03/cast-direct.js';
 const read=who=>JSON.parse(readFileSync(new URL(`../src/v03/data/faces-${who}.json`,import.meta.url),'utf8')),both={elena:read('elena'),joachim:read('joachim')};
 test('the new heads are off until they are approved',()=>{
- assert.equal(newHeads(),false);globalThis.moonforestNewHeads=true;assert.equal(newHeads(),true);delete globalThis.moonforestNewHeads;
+ assert.equal(newHeads(),true);globalThis.moonforestNewHeads=false;assert.equal(newHeads(),false);delete globalThis.moonforestNewHeads;
  for(const [actor,who] of [['apprentice-elena','elena'],['joachim','joachim']]){const spec=DIRECT_CAST[actor];assert.ok(!/head2/.test(spec.url.href)&&spec.lids.url);assert.equal(spec.head2.faces.id,who);assert.ok(existsSync(spec.head2.url)&&statSync(spec.head2.url).size<9e6);assert.ok(existsSync(new URL(spec.head2.faces.url))&&statSync(new URL(spec.head2.faces.url)).size<2.6e6);}
 });
 test('every expression and every vowel has its drawing for both',()=>{for(const [who,d] of Object.entries(both)){
