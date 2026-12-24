@@ -603,7 +603,7 @@ export function setupV03(api){
  // The village's own fighters (0.4, user 2026-12-24): both chapters. Wounds are kept per chapter, beside the chapter's record.
  militia=createMilitia({api,story,content:sharedStory,language,storage:()=>save.journey,chapterKey:()=>story.storeKey?story.storeKey+':militia':WOUND_KEY,ally:()=>party.companion,sound:(cue,options)=>api.playSound?.(cue,options)});
  trainees=createTrainees({api,story});
- story.attach({away:(id,member)=>trainees.away(id,member),sore:member=>militia.sore(member),fighting:member=>militia.fighting(member),fresh:key=>militia.fresh(key?key+':militia':WOUND_KEY),stage:director,party,use:npc=>stage2.use(npc),part:event=>stage2.part(event),rested:()=>stage2.rested(),gone:npc=>stage2.gone(npc),get leading(){return stage2.leading;},get toward(){return stage2.toward;},catchDeath:()=>stage2.catchDeath(),get busy(){return stage2.busy;}});
+ story.attach({away:(id,member)=>trainees.away(id,member),sore:member=>militia.sore(member),fighting:member=>militia.fighting(member),fresh:key=>militia.fresh(key?key+':militia':WOUND_KEY),stage:director,party,use:npc=>stage2.use(npc),part:event=>stage2.part(event),rested:()=>stage2.rested(),gone:npc=>stage2.gone(npc),get leading(){return stage2.leading;},get toward(){return stage2.toward;},catchDeath:()=>stage2.catchDeath(),get behind(){return stage2.behind;},get busy(){return stage2.busy;}});
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
  const REVEAL_QUIET=.15,REVEAL_LIMIT=1.0;

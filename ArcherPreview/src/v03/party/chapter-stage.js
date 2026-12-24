@@ -204,6 +204,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    const s=story.log?.step?.(),b=api.battle,combat=b?.combat;if(disposed||s?.type!=='numb'||!raid&&!numb||!combat)return false;
    combat.hp=Math.max(1,Math.round((b.playerMaxHp??combat.maxHp??100)*.14));combat.invulnerable=Math.max(combat.invulnerable??0,6);void callOver(s);return true;
   },
+  // The story is a step ahead of what stands here (until the next frame).
+  get behind(){return !!content.PARTY&&story.started&&place.step!==(story.log?.step?.()??null);},
   get leading(){return guide.leading;},get toward(){return guide.toward;},gone:npc=>guide.gone(npc),guide,
   get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady||lingers();},get rival(){return rival;},
   // A herb out of the ground, in play.

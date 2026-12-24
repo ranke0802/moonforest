@@ -98,7 +98,7 @@ export function createChapter2({lang='ko',at=null,local=null,ownWagon=false,reco
   begin(from){this.on=true;this.rides++;this.roll(from,0,0);return true;},roll(along){const at=this.at;at.along=along;at.x=wagon.x-Math.sin(wagon.yaw)*along;at.z=wagon.z-Math.cos(wagon.yaw)*along;return at;},end(){this.on=false;}};
  director=createStageDirector({doc:document,api,party,carriage:()=>ownWagon?story.carriage:carriage,member:id=>id==='rika'?stage?.rival?.member??null:story.member(id),rehome:one=>story.rehome(one),others:()=>story.people,sound:name=>sounds.push('stage:'+name),sky:cue=>stage?.cueSky(cue)});
  stage=createChapterStage({api,story,party,director,chat,content,sound:name=>sounds.push(name),makeRival:()=>createPartyRival({api,doc:document,host:root,makeFencer:fencer,random:()=>.5})});
- story.attach({stage:director,party,use:npc=>stage.use(npc),part:event=>stage.part(event),rested:()=>stage.rested(),gone:npc=>stage.gone(npc),get leading(){return stage.leading;},get toward(){return stage.toward;},catchDeath:()=>stage.catchDeath(),get busy(){return stage.busy;}});
+ story.attach({stage:director,party,use:npc=>stage.use(npc),part:event=>stage.part(event),rested:()=>stage.rested(),gone:npc=>stage.gone(npc),get leading(){return stage.leading;},get toward(){return stage.toward;},catchDeath:()=>stage.catchDeath(),get behind(){return stage.behind;},get busy(){return stage.busy;}});
  function go(map){state.mapId=world.mapId=map;state.character=CHARACTER[map];world.cave=map==='witch-cave';if(raid){raid.dispose();raid=null;}battle.encounters.length=0;}
  const quests=content.QUESTS;
  shell={document,window,scene,engine,content,story,party,director,stage,chat,battle,controller,hero,state,world,api,foes,bodies,sky,sounds,errors,marks,go,quests,
@@ -141,7 +141,7 @@ export async function play(g,step=g.step,{onLine=null}={}){
  const stand=at=>{g.hero.position.x=at.x;g.hero.position.z=at.z;};
  if(step.map&&step.map!==g.state.mapId&&!step.carry&&(step.type!=='reach'||step.at))g.go(step.map);
  if(step.type==='scene'){if(step.at){stand(step.at);await g.until(()=>g.story.dialogueOpen||over(),90);if(!g.story.dialogueOpen&&!over())stand(step.at); /* set down first, behind the fade */}await g.until(()=>g.story.dialogueOpen||over());await read(step.scene);await g.until(over,200);}
- else if(step.type==='reach'){if(step.at)stand({x:step.at.x,z:step.at.z+3});else g.go(step.map);await g.until(over,200);}
+ else if(step.type==='reach'){await g.frames(2); /* set down where the step begins first (E30, the run) */if(step.at)stand({x:step.at.x,z:step.at.z+3});else g.go(step.map);await g.until(over,200);}
  else if(step.type==='talk')for(const id of step.targets){
   if(over())break;if(g.story.log.snapshot().done.includes(id))continue;const npc=g.content.NPCS.find(row=>row.id===id);if(npc.map!==g.state.mapId)g.go(npc.map);
   await g.until(()=>!g.director.active&&!g.director.covered&&g.story.castVisual(id));const at=g.story.castVisual(id)?.position;if(!at)return false;

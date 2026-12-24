@@ -205,9 +205,11 @@ test('his last fight: a blow that takes everything at once ends it as the story 
  const g=begin(t,{at:'E30/numb'}),combat=g.battle.combat;stand(g,0,57);await g.until(()=>g.stage.inspect().numb?.t>2,4500);assert.ok(g.stage.inspect().numb);
  combat.hp=0;assert.equal(g.story.interceptDeath(),true);assert.ok(combat.hp>0&&combat.invulnerable>3);combat.hp=0;assert.equal(g.story.interceptDeath(),true,'and again while he falls');
  assert.ok(await g.until(()=>g.key()==='E30/run',600));assert.equal(combat.hp,combat.maxHp);
+ // He fell where she is to run to: she sets out from the inn all the same, and has the way before her.
+ await g.frames(30);assert.equal(g.key(),'E30/run');assert.equal(g.party.active,'elena');const spot=g.step.at;assert.ok(Math.hypot(g.hero.position.x-spot.x,g.hero.position.z-spot.z)>20);
  const h=begin(t,{at:'E30/stand'});stand(h,0,57);await h.until(()=>h.stage.raiding,4500);h.battle.combat.hp=0;assert.equal(h.story.interceptDeath(),false);
 });
 test('what the story asks the stage for is handed over in the game as it is here (boot.js attach)',()=>{
  const names=text=>new Set([...text.matchAll(/(?:get )?([a-zA-Z]+)(?:\(\)\{|:)/g)].map(m=>m[1])),line=(file,own)=>{const text=readFileSync(new URL(file,import.meta.url),'utf8').split('\n').find(row=>row.includes('story.attach({'));assert.ok(text,file);return names(text.slice(text.indexOf('story.attach({')));};
- const game=line('../src/v03/boot.js'),here=line('./helpers/chapter2-fixture.js');for(const name of ['leading','toward','catchDeath','gone','busy'])assert.ok(game.has(name)&&here.has(name),name);
+ const game=line('../src/v03/boot.js'),here=line('./helpers/chapter2-fixture.js');for(const name of ['leading','toward','catchDeath','behind','gone','busy'])assert.ok(game.has(name)&&here.has(name),name);
 });
