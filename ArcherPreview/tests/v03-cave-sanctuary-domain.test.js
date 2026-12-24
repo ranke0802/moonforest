@@ -109,6 +109,8 @@ test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave,
     const caveRockRoot = MeshBuilder.CreateBox('test-cave-rock-root', { size: 2 }, world.scene);
     const authoredPropRoot = new TransformNode('test-authored-prop', world.scene);
     const questChestRoot = new TransformNode('quest-prop-chest-0', world.scene);
+    // Chapter 2, E33: Rika, and Elena's own light and circles, fight inside the domain (Rika was hidden with the cave: seen in play 2026-12-24).
+    const partyRoots = ['v03-party-fencer', 'v03-party-magic', 'v03-party-circles'].map(name => new TransformNode(name, world.scene));
     const rockRec = { root: caveRockRoot, placement: { x: CAVE_BOSS.x, z: CAVE_BOSS.z, kind: 'rock' }, min: new Vector3(CAVE_BOSS.x - 1, 0, CAVE_BOSS.z - 1), max: new Vector3(CAVE_BOSS.x + 1, 2, CAVE_BOSS.z + 1), meshes: [caveRockRoot] };
     world.villagePrepared = { records: [rockRec] };
     world.authoredPlacements = { records: new Map([['authored-1', { root: authoredPropRoot }]]) };
@@ -121,6 +123,7 @@ test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave,
 
     // Step through 2.6 s expansion -> cave hides at r > 24 m and completes to 'active'
     for (let i = 0; i < 60; i++) domain.update(0.05, { player: mockPlayer, boss: mockBoss });
+    for (const root of partyRoots) assert.equal(root.isEnabled(), true, root.name + ' stays in the domain');
     assert.equal(domain.mode, 'active');
     assert.equal(domain.caveHidden, true);
     assert.equal(world.elenaDomainActive, true);

@@ -133,6 +133,8 @@ export const ACT4=Object.freeze({
   ["",0,"비비앙이 억제기를 향해 손을 쥐었다. 건드리지 말라던 그것이, 안에서부터 부서졌다.","Vivian closed her hand toward the suppressor. The thing she had told me never to touch broke from within.","ヴィヴィアンが抑制器に向けて手を握った。触るなと言っていたそれが、内側から砕けた。","薇薇安朝抑制器握紧了手。那个她叫我不要碰的东西，从里面碎裂了。","Vivian nắm tay lại về phía bộ ức chế. Thứ bà ta từng dặn tôi đừng chạm vào, nay vỡ tung từ bên trong."],
   {cam:"low",sound:"bargain"},
   ["",0,"비비앙은 다시 일어선 그 사람을 한 번 보았다. 놀란 얼굴이 아니었다.","Vivian glanced once at the one who had got up again. She did not look surprised.","ヴィヴィアンは、また立ち上がったその人を一度だけ見た。驚いた顔ではなかった。","薇薇安看了一眼那个又站起来的人。脸上没有惊讶。","Vivian liếc nhìn người vừa đứng dậy lần nữa. Vẻ mặt bà ta không hề ngạc nhiên."],
+  // Told in the dark: in the picture he still lies on the stone.
+  {black:1},
   ["",0,"어둠이 갈라졌다. 비비앙이 그를 내 곁에 내려놓았다. 나는 그의 손을 잡았다.","The dark split open. Vivian laid him down beside me. I took his hand.","闇が裂けた。ヴィヴィアンが、彼を私のそばに下ろした。私は彼の手を握った。","黑暗裂开了。薇薇安把他放在我身边。我握住了他的手。","Bóng tối nứt ra. Vivian đặt anh xuống bên tôi. Tôi nắm lấy tay anh."],
  ],
  'c2-table':[

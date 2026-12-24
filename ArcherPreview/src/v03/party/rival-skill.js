@@ -25,10 +25,10 @@ export const BREATH=Object.freeze({max:RIVAL_STAMINA.max,cut:V2_STAMINA_COST.sla
 // k 0: advanced, 1: master. defend: small light turned aside; evade: great light rolled through; see: seconds until she has seen it coming;
 // sweep, loose: how much of that is left while she cuts (the blade is on its way through the air, and takes the light with it), and while
 // she goes at her without standing behind it. slip: how often she does something else than what she has learned (rival-mind.js);
-// tempo: her pauses, beside the plain fencer's.
+// tempo: her pauses, beside the plain fencer's. catches: how often she is there with her blade as Elena comes out of a roll.
 export function skillOf(k){
  const a=RIVAL_DIFFICULTIES.advanced,m=RIVAL_DIFFICULTIES.master,t=Math.max(0,Math.min(1,k)),mix=(x,y)=>x+(y-x)*t;
- return {defend:mix(a.defendRate,m.defendRate),see:mix(.15,.09),sweep:mix(.4,.62),loose:mix(.55,.72),slip:mix(.22,.03),tempo:mix(a.waitScale,m.waitScale),bottles:t>=.5?2:1};
+ return {defend:mix(a.defendRate,m.defendRate),see:mix(.15,.09),sweep:mix(.4,.62),loose:mix(.55,.72),slip:mix(.22,.03),tempo:mix(a.waitScale,m.waitScale),bottles:t>=.5?2:1,catches:mix(.12,.24)};
 }
 // The potion of chapter 1 (potions.js: a share of her life over a moment), when she is badly hurt and out of reach. A hit spills it.
 export const DRINK=Object.freeze({under:.36,away:3.6,seconds:.95,share:.34});

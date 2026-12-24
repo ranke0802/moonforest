@@ -495,7 +495,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
   }
 
   // Strict 2P Mirror of Sorrow allowlist: keep ONLY player, Mourning Elena, domain meshes, and combat FX.
-  const DOMAIN_ALLOWED_ROOT_RE = /^(?:v03-domain-|v03-sword-marks|v03-contact-flash|v03-attack-telegraph|v03-attack-cues|v03-bs-|v03-sword-wave|v03-starfall|v03-light-chain|v03-elena-|elena-|player-|warrior-|v03-royal-cape-|actor-contact-shadow-batch)/;
+  const DOMAIN_ALLOWED_ROOT_RE = /^(?:v03-domain-|v03-sword-marks|v03-contact-flash|v03-attack-telegraph|v03-attack-cues|v03-bs-|v03-sword-wave|v03-starfall|v03-light-chain|v03-elena-|elena-|player-|warrior-|v03-royal-cape-|v03-party-|actor-contact-shadow-batch)/;
   const allowedScratch = new Set();
   const topRoot = (node) => {
     let cur = node;

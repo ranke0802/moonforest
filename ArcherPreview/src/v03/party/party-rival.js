@@ -14,7 +14,7 @@
 // Everything of her belongs to one bout on one map visit (dispose()).
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {armoredDamage} from '../../equipment-stats.js';
-import {createDuelist} from './party-duelist.js';
+import {DUEL,createDuelist} from './party-duelist.js';
 import {createPartyFencer} from './party-fencer.js';
 import {guardCutDamage} from '../strike-power.js';
 import {dodgeDistanceAt} from '../../dodge.js';
@@ -98,6 +98,15 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
  }
  // The eye of chapter 1's player, and what she has learned to do about it. She thinks a few times a second, and at once when a light she
  // has not seen yet comes into her eye. Her own blows and Elena's are what she goes on learning from while the bout lasts.
+ // Whoever only rolls is run after, and met as the roll ends (played 2026-12-24: rolls alone won the bout without a scratch).
+ let rolled=null,catching=false;
+ function follow(d){
+  const c=api.getController?.(),act=c?.action;if(act?.state!=='dodge')return;
+  if(rolled!==act.id){rolled=act.id;catching=random()<(skill.catches??0);}
+  if(catching)eager=Math.max(eager,.6);const rate=c.playbackRate?.('dodge')||1,togo=((c.durations?.dodge??.9)-act.time)/rate;
+  if(!catching||togo>.26||d>DUEL.leap[1]||roll.on||drink>0||spent||flinch>0||incoming(foe)?.heavy)return;
+  catching=false;if(duelist.spring(d)){plan='press';planFor=.7;}
+ }
  // As the player of chapter 1 does: out of a cut that has gone through, or not begun to bite, into a roll, when a lance is on its way.
  function breaksOff(){const threat=incoming(foe);return !!threat?.heavy&&judged!==threat.id&&threat.seconds<.34&&!duelist.state.activeCut&&breath>=BREATH.roll;}
  function think(dt,p,d){
@@ -161,6 +170,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
    mark.actor=actor;const p=actor.position,d=Math.hypot(p.x-self.x,p.z-self.z);
    if(still>0)still-=dt;else if(!duelist.cutting&&!roll.on&&breath<BREATH.max){breath=Math.min(BREATH.max,breath+BREATH.regen*dt);if(spent&&breath>=BREATH.enough)spent=false;}
    if(eager>0)eager-=dt;
+   follow(d);
    if(flinch>0)flinch-=dt;
    else if(roll.on)stepRoll(dt);
    else if(drink>0){

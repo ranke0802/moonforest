@@ -42,7 +42,7 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
  const parent=home?find(short(home.parent?.name)):null;
  const bio=createLongswordBiomechanics({scene,actor:root,nodes,manageShield:true,applyInitialScale:false,...(parent?{swordHomeOverride:{parent,pos:home.pos,rot:home.rot,scale:home.scale}}:{})});
  bio.setSwordScale(SWORD_COMBAT_LENGTH_SCALE);
- let scabbard=null,cape=null;
+ let scabbard=null,cape=null,anew=true,hungX=0,hungZ=0;
  if(visible){
   try{scabbard=createWarriorScabbard({scene,actor:root,nodes,sword,shield:null,lighting:world?.lighting,shadows:world?.shadows,initialMode:'combat',combatSwordScale:SWORD_COMBAT_LENGTH_SCALE});await scabbard.ready;}catch(error){console.warn('[MoonForest 0.4] rival scabbard',error);}
   try{cape=createCapeTuner({scene,root,scabbardAnchor:scabbard?.scabbardAnchor,shadows:world?.shadows});}catch(error){console.warn('[MoonForest 0.4] rival cape',error);}
@@ -72,10 +72,13 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
    }else trail.update(null,'idle',clock);
   },
   // Out of the world and back (party-rival.js): her body with all it carries.
-  show(on){if(!disposed)root.setEnabled(on!==false);},
+  show(on){if(!disposed){root.setEnabled(on!==false);anew=true;}},
   rest(){if(!shown)return;shown=false;bio.restore();trail?.update(null,'idle',clock+=1);},
   // The cloth, once the pose is complete (visible only).
-  cloth(dt,y){cape?.step?.(dt,y);},get meshes(){return container.meshes;},
+  // Set down somewhere else, it hangs anew: it had stayed behind, six metres from her, when she came in again (seen in play 2026-12-24).
+  cloth(dt,y){
+   const p=root.position;if(anew||Math.hypot(p.x-hungX,p.z-hungZ)>1.2){anew=false;cape?.reset?.();}hungX=p.x;hungZ=p.z;cape?.step?.(dt,y);
+  },get meshes(){return container.meshes;},
   dispose(){if(disposed)return;disposed=true;try{cape?.dispose?.();scabbard?.dispose?.();}catch{/* gone with the scene */}trail?.dispose?.();animator.dispose?.();bio.dispose?.();drop();root.dispose(false,false);},
  };
 }
