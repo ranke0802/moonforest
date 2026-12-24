@@ -1,0 +1,153 @@
+{
+ "version": 1,
+ "assets": {
+  "village-approach": {
+   "name": "마을 외경 · 기존 건물과 성벽",
+   "category": "background",
+   "height": 9.933465957641602,
+   "bounds": [
+    77.85169399749986,
+    9.933465957641602,
+    86.96723450263676
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "surfaceStyle": "distant-village",
+   "geometryLod": true,
+   "sharedLowPolyGeometry": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/c945c9901b94715ea6cf54683eb8839c8ee4d9f66fe832ebe157f3adcc7339d8.gltf",
+     "resources": [
+      "./content/d3aff6c589ffa85bf32080c1a1dbab666cc1d589ea368c9786d0af70a18b3d94.bin",
+      "./content/adf3a4976250fa4c86023ffeb40768a3bb5c44899f3057efd8ca87bbf1ed80de.ktx2",
+      "./content/c945c9901b94715ea6cf54683eb8839c8ee4d9f66fe832ebe157f3adcc7339d8.gltf"
+     ],
+     "triangles": 32459,
+     "textureSize": 2048,
+     "normalMap": false,
+     "bytes": 5751967
+    },
+    {
+     "level": 1,
+     "model": "./content/c945c9901b94715ea6cf54683eb8839c8ee4d9f66fe832ebe157f3adcc7339d8.gltf",
+     "resources": [
+      "./content/d3aff6c589ffa85bf32080c1a1dbab666cc1d589ea368c9786d0af70a18b3d94.bin",
+      "./content/adf3a4976250fa4c86023ffeb40768a3bb5c44899f3057efd8ca87bbf1ed80de.ktx2",
+      "./content/c945c9901b94715ea6cf54683eb8839c8ee4d9f66fe832ebe157f3adcc7339d8.gltf"
+     ],
+     "triangles": 32459,
+     "textureSize": 2048,
+     "normalMap": false,
+     "bytes": 5751967
+    },
+    {
+     "level": 2,
+     "model": "./content/c945c9901b94715ea6cf54683eb8839c8ee4d9f66fe832ebe157f3adcc7339d8.gltf",
+     "resources": [
+      "./content/d3aff6c589ffa85bf32080c1a1dbab666cc1d589ea368c9786d0af70a18b3d94.bin",
+      "./content/adf3a4976250fa4c86023ffeb40768a3bb5c44899f3057efd8ca87bbf1ed80de.ktx2",
+      "./content/c945c9901b94715ea6cf54683eb8839c8ee4d9f66fe832ebe157f3adcc7339d8.gltf"
+     ],
+     "triangles": 32459,
+     "textureSize": 2048,
+     "normalMap": false,
+     "bytes": 5751967
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/c945c9901b94715ea6cf54683eb8839c8ee4d9f66fe832ebe157f3adcc7339d8.gltf",
+    "resources": [
+     "./content/d3aff6c589ffa85bf32080c1a1dbab666cc1d589ea368c9786d0af70a18b3d94.bin",
+     "./content/adf3a4976250fa4c86023ffeb40768a3bb5c44899f3057efd8ca87bbf1ed80de.ktx2",
+     "./content/c945c9901b94715ea6cf54683eb8839c8ee4d9f66fe832ebe157f3adcc7339d8.gltf"
+    ],
+    "triangles": 32459,
+    "textureSize": 2048,
+    "normalMap": false,
+    "bytes": 5751967
+   },
+   "approvedVillageExterior": {
+    "revision": "approved-village-exterior-2026-11-09",
+    "assetId": "village-approach"
+   }
+  },
+  "palisade-vista": {
+   "name": "통나무 목책",
+   "category": "background",
+   "height": 3.4,
+   "bounds": [
+    4.0854,
+    3.4,
+    0.9629
+   ],
+   "origin": "bottom-center",
+   "frontYawOffset": 0,
+   "geometryLod": true,
+   "lods": [
+    {
+     "level": 0,
+     "model": "./content/90103529e29540df01fe0e07f8cb1e995de8b63c1a00651154d1a87f9fce89c0.gltf",
+     "resources": [
+      "./content/ab035fdcc0ccfd5fbeb007dc683addf8ea5318c5e9432703a939418fff656a18.bin",
+      "./content/3b00a3277f17de116c879b7899f71f5f0fc033fd16c4817e656f4f0a6ffa0880.ktx2",
+      "./content/90103529e29540df01fe0e07f8cb1e995de8b63c1a00651154d1a87f9fce89c0.gltf"
+     ],
+     "triangles": 253,
+     "textureSize": 256,
+     "normalMap": false,
+     "bytes": 25425
+    },
+    {
+     "level": 1,
+     "model": "./content/90103529e29540df01fe0e07f8cb1e995de8b63c1a00651154d1a87f9fce89c0.gltf",
+     "resources": [
+      "./content/ab035fdcc0ccfd5fbeb007dc683addf8ea5318c5e9432703a939418fff656a18.bin",
+      "./content/3b00a3277f17de116c879b7899f71f5f0fc033fd16c4817e656f4f0a6ffa0880.ktx2",
+      "./content/90103529e29540df01fe0e07f8cb1e995de8b63c1a00651154d1a87f9fce89c0.gltf"
+     ],
+     "triangles": 253,
+     "textureSize": 256,
+     "normalMap": false,
+     "bytes": 25425
+    },
+    {
+     "level": 2,
+     "model": "./content/90103529e29540df01fe0e07f8cb1e995de8b63c1a00651154d1a87f9fce89c0.gltf",
+     "resources": [
+      "./content/ab035fdcc0ccfd5fbeb007dc683addf8ea5318c5e9432703a939418fff656a18.bin",
+      "./content/3b00a3277f17de116c879b7899f71f5f0fc033fd16c4817e656f4f0a6ffa0880.ktx2",
+      "./content/90103529e29540df01fe0e07f8cb1e995de8b63c1a00651154d1a87f9fce89c0.gltf"
+     ],
+     "triangles": 253,
+     "textureSize": 256,
+     "normalMap": false,
+     "bytes": 25425
+    }
+   ],
+   "mobileNear": {
+    "level": 0,
+    "model": "./content/90103529e29540df01fe0e07f8cb1e995de8b63c1a00651154d1a87f9fce89c0.gltf",
+    "resources": [
+     "./content/ab035fdcc0ccfd5fbeb007dc683addf8ea5318c5e9432703a939418fff656a18.bin",
+     "./content/3b00a3277f17de116c879b7899f71f5f0fc033fd16c4817e656f4f0a6ffa0880.ktx2",
+     "./content/90103529e29540df01fe0e07f8cb1e995de8b63c1a00651154d1a87f9fce89c0.gltf"
+    ],
+    "triangles": 253,
+    "textureSize": 256,
+    "normalMap": false,
+    "bytes": 25425
+   }
+  }
+ },
+ "resources": [
+  "./content/3b00a3277f17de116c879b7899f71f5f0fc033fd16c4817e656f4f0a6ffa0880.ktx2",
+  "./content/90103529e29540df01fe0e07f8cb1e995de8b63c1a00651154d1a87f9fce89c0.gltf",
+  "./content/ab035fdcc0ccfd5fbeb007dc683addf8ea5318c5e9432703a939418fff656a18.bin",
+  "./content/adf3a4976250fa4c86023ffeb40768a3bb5c44899f3057efd8ca87bbf1ed80de.ktx2",
+  "./content/c945c9901b94715ea6cf54683eb8839c8ee4d9f66fe832ebe157f3adcc7339d8.gltf",
+  "./content/d3aff6c589ffa85bf32080c1a1dbab666cc1d589ea368c9786d0af70a18b3d94.bin"
+ ]
+}

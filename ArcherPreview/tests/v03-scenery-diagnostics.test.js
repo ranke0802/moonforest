@@ -1,3 +1,4 @@
+import {PALISADE_RING} from '../src/v03/village-works.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -95,15 +96,17 @@ test('vista=0 omits only non-playable reciprocal scenery before prefetch and kee
   const {world,scene}=fixture(t);
   const physical=settlementPlacements('great-plains',PLAINS_PLACEMENTS);
   const vista=physical.find(p=>p.id==='village-exterior');
-  const farGate=physical.filter(p=>p.id.startsWith('vista-v03-gate-'));
-  assert.equal(farGate.length,6);
+  const farGate=physical.filter(p=>p.id.startsWith('vista-v04-'));
+  // The village of 0.4 as the plains see it: the gatehouse and its doors, the bell tower, the spikes and the whole ring.
+  assert.equal(farGate.filter(p=>p.id.startsWith('vista-v04-palisade-')).length,PALISADE_RING.length);
+  for(const id of ['v04-gatehouse-north','v04-gate-leaf-west','v04-gate-leaf-east','v04-bell-tower'])assert.ok(farGate.some(p=>p.id==='vista-'+id),id);
   const renderSet=new Set(vistaRenderPlacements(world,physical));
   const removed=physical.filter(p=>!renderSet.has(p));
   assert.deepEqual(removed,[vista,...farGate]);
   assert.ok(removed.every(p=>p.background&&!p.colliderRadius));
   const outskirts=settlementPlacements('village',VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS);
   const townView=vistaRenderPlacements({...world,mapId:'village'},outskirts);
-  assert.ok(townView.some(p=>p.id==='v03-gate-west-tower'));
+  assert.ok(townView.some(p=>p.id==='v04-gatehouse-north'));
   assert.ok(outskirts.filter(p=>p.villagePlainsOutskirts).length>1);
   assert.deepEqual(townView,outskirts.filter(p=>!p.villagePlainsOutskirts));
   assert.equal(vistaRenderPlacements({...world,gameplayV03:false},physical),physical);

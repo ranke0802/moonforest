@@ -60,7 +60,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   // The same row, unless the party was put away meanwhile (back to the title on this page, then on with the record).
   if(now===row&&now&&!!party.on===!!now.members?.length)return;row=now;
   party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:now.place,swap:now.swap,ghost:now.ghost,ghostAt:now.ghostAt,call:now.call,soon:joining(content.PARTY,now)}:null);
-  if(now?.from&&now.at===(quest?.id+'/'+step?.id))put(now.from);
+  // Only on the map the step is told on: a record opened somewhere else begins where it was left.
+  if(now?.from&&now.at===(quest?.id+'/'+step?.id)&&(!step?.map||!api.world?.mapId||api.world.mapId===step.map))put(now.from);
   score(now?.music??null);
   paintSky();
  }
@@ -71,11 +72,11 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  // A row's own music: a track, 'none' for silence, or the place's again.
  let playing=null;
  function score(name){if(name===playing)return;const was=playing;playing=name;if(was==='none'||name==='none')api.setQuiet?.(name==='none',name==='none'?1.6:2);if(name!=='none')api.setScore?.(name,2.2);}
- function put(at){const actor=api.getPlayer?.();if(!actor)return;const free=openSpot(api,at);actor.position.x=free.x;actor.position.z=free.z;api.world?.terrain?.place?.(actor.position);if(at.yaw!==undefined){actor.rotation.y=at.yaw+(api.forwardYaw?.()??0);const camera=api.world?.camera;if(camera)camera.alpha=Math.atan2(-Math.cos(at.yaw),-Math.sin(at.yaw));}}
+ function put(at){const actor=api.getPlayer?.();if(!actor)return;const free=openSpot(api,at);actor.position.x=free.x;actor.position.z=free.z;api.world?.terrain?.place?.(actor.position);if(at.yaw!==undefined){if(actor.rotation)actor.rotation.y=at.yaw+(api.forwardYaw?.()??0);const camera=api.world?.camera;if(camera)camera.alpha=Math.atan2(-Math.cos(at.yaw),-Math.sin(at.yaw));}}
  // The hour of a scene: the game's own day and weather (remaster-theme.js), held where the story wants them.
  let cueHour=null,cueWeather=null;
  function paintSky(instant=true){
-  const sky=api.world?.v03Remaster;if(!sky?.setHour||row?.hour==null)return;
+  const sky=api.world?.v03Remaster;if(!sky?.setHour)return;sky.holdHour?.(row?.hour!=null);if(row?.hour==null)return;
   sky.setHour(cueHour??row.hour);sky.setAutoWeather?.(cueWeather??row.weather??"clear",4,{instant});held=0;
  }
  // A line's own hour (stage-director.js): kept until the step is over.
@@ -202,7 +203,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(next?.members?.length&&!!next.dark===!!row?.dark)party.expect?.([...next.members,...joining(content.PARTY,next)]);
   },
   update(dt,state){
-   if(!story.started||!content.PARTY){guide.reset();if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
+   if(!story.started||!content.PARTY){if(row)api.world?.v03Remaster?.holdHour?.(false);guide.reset();if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
    if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
    if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;party.tie?.(tied(log));endChat(s);needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}if(director?.night&&s?.type!=='scene')director.day();rest=s?.raid?.after??1.2;taught=0;

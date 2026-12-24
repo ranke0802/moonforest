@@ -1,0 +1,4 @@
+// dec2.mjs in out maxerror(m) : fewer triangles in the hair, no place further than maxerror; locked corners stay
+import fs from 'node:fs';import {createRequire} from 'node:module';const T='/home/claude/work/tools/node_modules/';const {MeshoptSimplifier:S}=await import(T+'meshoptimizer/index.js').catch(()=>createRequire(T)('meshoptimizer'));await S.ready;
+const [,,a,b,e]=process.argv,B=fs.readFileSync(a),[n,m,k]=new Uint32Array(B.buffer.slice(B.byteOffset,B.byteOffset+12));let o=12;const f=(c,K)=>{const r=new K(B.buffer.slice(B.byteOffset+o,B.byteOffset+o+c*4));o+=c*4;return r;};
+const P=f(n*3,Float32Array),A=f(n*k,Float32Array),I=f(m*3,Uint32Array),w=f(k,Float32Array),L=f(n,Uint32Array);const [r,err]=S.simplifyWithAttributes(I,P,3,A,k,Array.from(w),Uint8Array.from(L),0,+e,['ErrorAbsolute']);console.log(m,'to',r.length/3,'error m',err);fs.writeFileSync(b,Buffer.from(Uint32Array.from(r).buffer));

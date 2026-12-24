@@ -27,16 +27,16 @@ export const BELL=Object.freeze({node:'v03-scenery-watch-bell',x:9.3,z:48.35,top
 // Who comes to which fight. share: what the villagers do together beside what everyone the player brings does (measured while
 // the fight goes on). ring: who runs to the bell. spare: they wear a foe down and leave the last blow: the two of the story count
 // theirs themselves ("넷. 성녀님은요?" "셋이요").
-//  E22: he holds the gate alone when she comes, and the watch comes running from the west fence. E24: the guards are in bed, Jeffrey
+//  E22: nobody. He holds the gate alone when she comes: that is what the act is about (two guards beside him and in the picture of
+//  their first words, seen 2026-12-24); the watch is out at the west fence, as he says for Halian afterwards. E24: the guards are in bed, Jeffrey
 //  sees the lights. E28 is not in the village, and from E30 on nobody comes: that is the story.
 export const CALLS=Object.freeze({
  W01:Object.freeze({who:['guard-1','guard-2','youth','chief','innkeeper','smith'],ring:'guard-1',share:.40}),
- 'E22/gate':Object.freeze({who:['guard-1','guard-2'],ring:'guard-1',share:.22}),
  'E24/hold':Object.freeze({who:['youth','guard-1','guard-2'],ring:'youth',share:.26,spare:true}),
  'E26/raid':Object.freeze({who:['guard-1','guard-2','youth','chief','innkeeper','smith','halian'],ring:'guard-1',share:.30}),
 });
-// Days (in the game's own count) a bad wound keeps somebody out of the fights; her light after a fight takes one of them away.
-export const HEALING=Object.freeze({days:2,light:1,reach:3.6,fightReach:7,fightShare:.34});
+// Days (in the game's own count; told: in a chapter whose days are its quests) a bad wound keeps somebody out of the fights; her light after a fight takes one of them away.
+export const HEALING=Object.freeze({days:1,told:2,light:1,reach:3.6,fightReach:7,fightShare:.34});
 // Where the wounded live until they are well: fighter id -> {x, z, yaw, pose:'stand'|'sit'} on the village map: on the foot of a cot,
 // in the open ward and in the clinic. Not named: at his own place.
 const onCot=i=>{const cot=cots[i];return Object.freeze({x:cot.x+Math.sin(cot.yaw)*.78,z:cot.z+Math.cos(cot.yaw)*.78,yaw:cot.yaw,pose:'sit'});};
@@ -49,12 +49,15 @@ export const GUARDS_1=Object.freeze([
  guard('guard-2',-6.6,46.4,.5,{roam:2.4,idle:'guard-idle-2'}),
 ]);
 // Chapter 2: at night he keeps the palisade alone, so they are in bed; the first evening they are out at the west fence.
+// Her first morning they lie in the ward, from the days before she came (chapter2.js E22/rounds).
+const MORNING=['E22/rounds'];
 const EVENING=['E22/gate','E22/wound','E22/tend','E22/meet','E22/cover'],NIGHT=['E22/bell','E24/night','E24/swap','E24/after','E24/count','E27/soup','E27/moon','E27/ring','E27/wish','E29/promise','E30/water','E30/bell'];
 export const guards2=away=>{
- const absent=[...new Set([...away,...EVENING,...NIGHT,'E24/hold'])];
+ const absent=[...new Set([...away,...EVENING,...NIGHT,...MORNING,'E24/hold'])],beds=[restPlaces['guard-1'],restPlaces['guard-2']];
  return [
   guard('guard-1',4.1,50.6,.05,{roam:1.3,idle:'c2-idle-guard-1',absent}),guard('guard-2',-6.6,46.4,.5,{roam:2.4,idle:'c2-idle-guard-2',absent}),
   guard('guard-1',-13.4,43.2,.9,{roam:false,idle:'c2-idle-guard-1',during:EVENING}),guard('guard-2',-15,42.2,.9,{roam:false,idle:'c2-idle-guard-2',during:EVENING}),
+  guard('guard-1',beds[0].x,beds[0].z,beds[0].yaw,{roam:false,idle:'c2-idle-guard-1',during:MORNING}),guard('guard-2',beds[1].x,beds[1].z,beds[1].yaw,{roam:false,idle:'c2-idle-guard-2',during:MORNING}),
   guard('guard-1',-3.6,17.4,.2,{roam:false,idle:'c2-idle-guard-1',during:['E24/hold']}),guard('guard-2',-4.8,16.4,.2,{roam:false,idle:'c2-idle-guard-2',during:['E24/hold']}),
  ];
 };

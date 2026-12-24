@@ -49,6 +49,7 @@ test('r3 of the cast: legs on their own bones, heads as r2 left them, clips, bon
   let seen=0;
   for(const source of [...CAST_ENTRIES,SMITH]){
    const variant=withResidentFaceRig(source);assert.notEqual(variant,source,source.assetId);assert.ok(variant.version.endsWith('-face-r3'));
+   if(source.assetId==='moonforest-tripo-youth'){seen++;continue;} // his head is new: the test after this one
    const role=source.assetId.replace('moonforest-tripo-',''),before=modelFile(R2[source.assetId]?.model.replace('./','assets/')??source.runtime.model),out=modelFile(variant.runtime.model);
    const row=json(variant.runtime.manifest.replace('assets/','')).assets[variant.assetId];
    assert.equal(row.model.replace('./','assets/'),variant.runtime.model);
@@ -96,6 +97,22 @@ test('the herbalist: her head 6.3 cm lower on her neck, whole, and no clip that 
  // Standing as bound, every joint's bind matrix undoes its own place: nothing is pulled out of shape by the move.
  const joints=out.skins[0].joints,parent=new Map(out.nodes.flatMap((n,i)=>(n.children??[]).map(c=>[c,i]))),inv=values(out,out.skins[0].inverseBindMatrices),was=values(before,before.skins[0].inverseBindMatrices);
  joints.forEach((j,k)=>{let under=false;for(let n=j;n!==undefined;n=parent.get(n))if(out.nodes[n].name==='mixamorig:Head')under=true;const d=Math.hypot(inv[k*16+12]-was[k*16+12],inv[k*16+13]-was[k*16+13],inv[k*16+14]-was[k*16+14]);assert.ok(Math.abs(d*Math.hypot(...[0,1,2].map(q=>was[k*16+q]))**-1-(under?.063:0))<2e-3,out.nodes[j].name+' '+d);});
+});
+
+// User 2026-12-24: his face was past mending, a new head on the same body: the generated one he chose, whole. A first try with a third of its
+// triangles had lost the round of the cheeks ("볼살을 왜캐 깎는거야"): the face is never thinned.
+test('Jeffrey: a new head on his own bones; below the scarf the body, its legs and its clips as they were',async()=>{
+ const entry=withResidentFaceRig(CAST_ENTRIES.find(row=>row.assetId==='moonforest-tripo-youth')),out=modelFile(entry.runtime.model),before=modelFile(R2['moonforest-tripo-youth'].model.replace('./','assets/')),row=json(entry.runtime.manifest.replace('assets/','')).assets[entry.assetId];
+ assert.ok(entry.version.endsWith('-head-face-r3'));assert.deepEqual([...row.resources].sort(),[...out.images,...out.buffers].map(r=>'./content/'+r.uri).sort());
+ assert.deepEqual(out.nodes,before.nodes);assert.deepEqual(out.skins[0].joints,before.skins[0].joints);assert.deepEqual(clips(out),clips(before));assert.deepEqual(out.images[0],before.images[0]);assert.equal(out.images.length,2);assert.equal(out.meshes[0].primitives.length,2);
+ const A=joined(before),B=joined(out);const own=out.accessors[out.meshes[0].primitives[1].indices].count/3;assert.ok(own>20000&&own<22000,'his head keeps its triangles: '+own);
+ const front=B.slice(-own*3).filter(p=>p.z>.03&&p.y>1.575&&p.y<1.70);assert.ok(front.length/3>5000,'most of them where the face is: '+front.length/3);
+ const sort=(p,q)=>p.x-q.x||p.y-q.y||p.z-q.z,low=list=>list.filter(p=>p.y<1.35).sort(sort),L=low(A),K=low(B);assert.equal(L.length,K.length);L.forEach((p,i)=>assert.ok(p.x===K[i].x&&p.y===K[i].y&&p.z===K[i].z));
+ const shin=K.filter(p=>p.y>.2&&p.y<.3&&Math.abs(p.x)<.3);assert.ok(shin.reduce((n,p)=>n+p.on(/(Left|Right)(Leg|Foot)$/),0)/shin.length>.8);
+ // The head is one piece with its bone, the neck gives way to the chest inside the scarf, and no cloth goes along with a nod.
+ for(const p of B){if(p.y>1.645||p.y>1.58&&p.z>.075)assert.ok(p.on(/^Head$/)>.999,'face, ears and hair are one with the head '+[p.x,p.y,p.z]);if(p.y<1.48&&p.y>1.40)assert.ok(p.on(/^Head/)<.12,'chest '+[p.x,p.y,p.z,p.on(/^Head/)]);}
+ const tall=Math.max(...B.map(p=>p.y));assert.ok(tall>1.82&&tall<1.86,'as tall as he was: '+tall);
+ const engine=new NullEngine(),scene=new Scene(engine);try{const c=await geometryOnly(scene,out),meshes=c.meshes.filter(m=>m.getTotalVertices()>0);assert.equal(meshes.length,2);for(const mesh of meshes)assert.ok(mesh.skeleton);c.dispose();}finally{scene.dispose();engine.dispose();}
 });
 
 test('the seated instructor has two native clips, five joints, a face of his own, a shared body picture and a walkable conversation position',async()=>{

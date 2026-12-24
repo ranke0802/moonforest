@@ -83,7 +83,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   return one;
  }
  // What the set starts somebody with.
- function dress(one){one.pose=set.pose?.[one.role]??'stand';one.rig?.set(POSES[one.pose]??POSES.stand,{cut:true});one.rig?.reset();one.clip=null;one.look=set.look?.[one.role]??(one.role==='e'?'j':'e');}
+ function dress(one){one.pose=set.pose?.[one.role]??'stand';one.rig?.set(POSES[one.pose]??POSES.stand,{cut:true});one.rig?.reset();one.clip=null;one.look=set.look?.[one.role]??(one.role==='e'?'j':'e');one.face='neutral';}
  // The party has been built anew while they stand here (Elena light, then dark): the same mark and pose in the new body.
  function embody(one){
   const body=party.body?.(one.id);if(!body?.ready)return false;if(body===one.body)return true;
@@ -91,6 +91,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  }
  // What of the other one the hands are at; the nape is his own (E30: the dart, his hand flies up).
  const held=pose=>pose.reach==='nape'?undefined:pose.reach;
+ const CUT_FACE=Object.freeze({blend:0});   // a new picture opens with the face it means
  function give(role,cue,cut,cuts=false){
   // Nobody comes on without a mark.
   const one=people.get(role)??(cue.at&&stand(role,cue.at));if(!one)return;if(!one.pose)dress(one);
@@ -99,6 +100,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   if(cue.pose!==undefined){const name=cue.pose,pose=POSES[name]??POSES.stand,was=POSES[one.pose]??POSES.stand;if(cuts&&(pose.rest!==was.rest||held(pose)!==held(was)))cut=true;one.pose=name;if(one.body){one.rig.set(pose,{cut});one.clip=null;if(cut)settle=true;}}
   if(cue.at)stand(role,cue.at);
   if(cue.look!==undefined)one.look=cue.look;
+  // The face (face-sheet.js FACES), kept until another is asked for or the set comes down.
+  if(cue.face!==undefined)one.face=cue.face;
   if(cue.leave)one.leave=1;
   if(one.npc)one.npc.visual.talk?.(true,()=>{const at=lookAt(one);return at?{x:at.x,y:at.y-1.5,z:at.z}:null;});
  }
@@ -184,7 +187,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
     else if(one.clip!==pose){one.clip=pose;const from=pose.at??0;body.play(pose.clip,{rate:pose.at!==undefined?0:1,loop:!pose.once&&pose.at===undefined,restart:pose.at!==undefined||pose.once===true,time:from>0&&from<=1?from*body.length(pose.clip)*.999:from});}
     body.at(one.x,one.y+one.raise,one.z,one.yaw);body.pose(dt);
     // A scene says where they look. Eyes: shut in sleep and in death (nobody breathes there who should not), half lowered over what the hands do.
-    const living=body.record?.living;if(living){living.set({look:false,breath:one.id==='joachim'&&pose.lay?0:.8});living.shut(pose.eyes??(pose.asleep?1:one.look==='down'||near&&one.look==='arm'?.3:0));}
+    const living=body.record?.living;if(living){living.set({look:false,breath:one.id==='joachim'&&pose.lay?0:.8});living.face?.(one.face??'neutral',shotAge<.05?CUT_FACE:undefined);living.shut(pose.eyes??(pose.asleep?1:one.look==='down'||near&&one.look==='arm'?.3:0));}
     if(pose.lay)layBody(one,body.root);
     const look=one.leave?null:lookAt(one);
     const ask={look,down:one.look==='down'?.42:0,facing:one.yaw,reach:pose.reach?reachOf(one,pose.reach):null,bow:near&&!pose.lay&&!pose.asleep?LENS.bow:null,cut:shotAge<.05},height0=one.raise;one.raise=one.rig.apply(dt,ask);
@@ -319,7 +322,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const aside=[];
  function clear(){for(const other of others()){if([...people.values()].some(one=>one.npc===other)||aside.includes(other)||other.npc.clue||set.stay?.includes(other.npc.id)||way&&other===carriage()?.driver)continue;const at=other.visual.position??other;if(Math.hypot(at.x-set.at.x,at.z-set.at.z)>(set.clear??4.2))continue;aside.push(other);other.visual.roam?.(null);other.visual.place(at.x,-60,at.z,other.npc.yaw??0);}}
  function letBack(){for(const other of aside.splice(0))rehome(other);}
- const letGo=one=>{if(one.npc)rehome(one.npc);};
+ const letGo=one=>{if(one.npc)rehome(one.npc);one.body?.record?.living?.face?.('neutral');};
  // Everybody a set names, on stage only when their bodies have come: the two of the party in the form the story has them
  // in now (party.js builds them anew when Elena turns dark), the villagers and Rika as their models settle.
  const bodied=id=>{const who=sets[id]?.people??{};if(sets[id]?.ride&&!carriage()?.ready)return false;for(const role in who)if(ours(role)&&!party.body?.(ROLE[role])?.ready)return false;return true;};

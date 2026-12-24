@@ -153,7 +153,7 @@ export async function play(g,step=g.step,{onLine=null}={}){
  // Nor is the bout fought: it ends in its own time.
  else if(step.type==='duel'){if(step.at)stand(step.at);await g.until(over,3600);}
  else if(step.beat){await g.until(()=>g.director.waiting||over());onLine?.(null,-1,step.id);g.click('.v04-beat');await g.until(over,400);}
- else if(step.type==='tend'){if(step.at)stand(step.at);for(let i=0;i<60&&!over();i++){await g.frames(15);g.party.heal();}}
+ else if(step.type==='tend'){for(let i=0;i<60&&!over();i++){await g.frames(15);if(step.at)stand(step.at); /* a step may set her down first, behind the fade */g.party.heal();}}
  else if(step.type==='swap')for(let i=0;i<60&&!over();i++){await g.frames(15);g.press('Tab');}
  return over();
 }

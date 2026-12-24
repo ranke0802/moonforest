@@ -16,11 +16,11 @@ const row=(g,id)=>g.content.LESSONS.find(one=>one.id===id);
 
 test('at the horse: the light is taught where the horse lies, and not again',async t=>{
  const g=start(t,{at:'E21/horse',touch:true}),at=g.step.at;g.hero.position.x=at.x+30;g.hero.position.z=at.z;await g.frames(20);
- assert.equal(g.lesson().now,null,'not from far off');assert.equal(g.shows(),null);
- g.hero.position.x=at.x;await g.frames(3);assert.equal(g.shows(),'말의 상처 치유하기');assert.equal(g.how(),'빛 버튼 짧게');
+ assert.equal(g.lesson().now,'walk','from far off: how to get there');assert.equal(g.shows(),'말에게 다가가기');assert.equal(g.how(),'왼쪽 스틱');
+ g.hero.position.x=at.x;await g.frames(40);assert.equal(g.shows(),'말의 상처 치유하기');assert.equal(g.how(),'빛 버튼 짧게');
  // It does not go away by itself: the step needs it.
  await g.frames(30*60);assert.equal(g.shows(),'말의 상처 치유하기');
- g.party.skillHeld(true);await g.frames(3);g.party.skillHeld(false);await g.frames(40);assert.equal(g.shows(),null);assert.deepEqual(g.lesson().known,['heal']);
+ g.party.skillHeld(true);await g.frames(3);g.party.skillHeld(false);await g.frames(40);assert.equal(g.shows(),null);assert.deepEqual(g.lesson().known,['walk','heal']);
  assert.ok(await g.until(()=>g.key()!=='E21/horse',200));await g.frames(30);assert.equal(g.shows(),null);
 });
 test('the first fight: a quick light twice, the gathered one, the dodge; the last goblin stands until she has been shown',async t=>{
@@ -63,6 +63,6 @@ test('?chapter=2 takes over what the real record has learnt, but never these les
 test('five languages, short, on real steps, pointing at buttons that are there',()=>{
  for(const lang of ['ko','en','ja','zh','vi']){const {LESSONS,QUESTS}=elenaJournal(lang);
   for(const one of LESSONS){for(const key of ['text','keys','touch'])assert.ok(one[key]&&one[key].length<52,lang+' '+one.id+' '+key);for(const at of one.at){const [quest,step]=at.split('/');assert.ok(QUESTS.find(row=>row.id===quest)?.steps.some(row=>row.id===step),at);}
-   assert.ok(HUD_SELECTORS.some(selector=>one.target.startsWith(selector)),one.target);}}
+   assert.ok(one.id==='walk'||HUD_SELECTORS.some(selector=>one.target.startsWith(selector)),one.target);}}
  assert.ok(row({content:elenaJournal('ko')},'bless').holds);
 });

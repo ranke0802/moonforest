@@ -8,5 +8,5 @@ export function sceneryFeatureEnabled(world, feature, search = globalThis.locati
 export function vistaRenderPlacements(world, placements) {
   if ((world.mapId !== 'great-plains' && world.mapId !== 'village') || sceneryFeatureEnabled(world, 'vista')) return placements;
   if (world.mapId === 'village') return placements.filter(p => !p.villagePlainsOutskirts);
-  return placements.filter(p => !(p.background && (p.id === 'village-exterior' || p.id.startsWith('vista-v03-gate-'))));
+  return placements.filter(p => !(p.background && (p.id === 'village-exterior' || p.id.startsWith('vista-v04-'))));
 }

@@ -50,10 +50,10 @@ function petalMesh(name,scene,color){
  const material=new StandardMaterial(name+'-paint',scene);material.disableLighting=true;material.emissiveColor=color;material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();material.backFaceCulling=false;mesh.material=material;
  mesh.isPickable=false;mesh.receiveShadows=false;mesh.doNotSyncBoundingInfo=true;return mesh;
 }
-export function createCherryRoad({world,scene,places,season='bloom',random=Math.random,load=loadOwnedModel,day=()=>1,shadows=wantsShadows(),told=()=>false}){
- const controller=new AbortController(),ground=(x,z)=>world.terrain?.heightAt?.(x,z)??0,casters=[];
+export function createCherryRoad({world,scene,places,season='bloom',random=Math.random,load=loadOwnedModel,day=()=>1,shadows=wantsShadows(),told=()=>false,ground=(x,z)=>world.terrain?.heightAt?.(x,z)??0}){
+ const controller=new AbortController(),casters=[];
  let asset=null,near=null,far=null,ghost=null,shade=null,ghostAlpha=1,tries=0,petals=null,fallen=null,disposed=false,clock=0,drift=[],observer=null,last=0,hourLight=-1,aheadX=0,aheadZ=0;
- const rows=places.map(p=>({...p,y:ground(p.x,p.z)-.05,how:-1,share:0})),buffers={shade:new Float32Array(places.length*16),near:new Float32Array(rows.length*16),far:new Float32Array(rows.length*16),ghost:new Float32Array(rows.length*16)},shares=new Float32Array(rows.length).fill(1);
+ const rows=places.map(p=>({...p,y:(p.y??ground(p.x,p.z))-.05,how:-1,share:0})),buffers={shade:new Float32Array(places.length*16),near:new Float32Array(rows.length*16),far:new Float32Array(rows.length*16),ghost:new Float32Array(rows.length*16)},shares=new Float32Array(rows.length).fill(1);
  for(const row of rows){row.matrix=new Float32Array(16);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,row.yaw,Q);Matrix.ComposeToRef(S.setAll(row.scale),Q,P.copyFromFloats(row.x,row.y,row.z),M);M.copyToArray(row.matrix);}
  const settled=plant();
  function plant(){return load(scene,CHERRY_URL,{signal:controller.signal}).then(async model=>{

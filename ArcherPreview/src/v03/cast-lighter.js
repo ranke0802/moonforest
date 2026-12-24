@@ -53,9 +53,9 @@ export function lightenCast(world,record,height,{key=null,cull=true}={}){
    if(!lists){lists=await fewerTriangles(places.get(mesh),mesh.getVerticesData(VertexBuffer.NormalKind),mesh.getVerticesData(VertexBuffer.UVKind),mesh.getIndices(),[{error:CAST_LIGHTER.paint*metre,painted:true,rim},{error:CAST_LIGHTER.coarse*metre,painted:true,rim},{error:CAST_LIGHTER.shadow*metre}]);if(name)known.set(name,lists);}
    if(gone||mesh.isDisposed())return;
    const [far,distant,shadow]=lists;
-   // A head of its own (Elena, Joachim) stays whole until it is a few pixels tall: seven metres is where the player stands behind them, and a
+   // A head of its own (Elena, Joachim, Jeffrey) stays whole until it is a few pixels tall: seven metres is where the player stands behind them, and a
    // told scene looks at a face from there through a long lens (user 2026-12-23: with a fifth of its triangles it was not her face any more).
-   const face=/^(elena|joachim)-head/.test(mesh.material?.name??'');
+   const face=/^(elena|joachim|youth)-head/.test(mesh.material?.name??'');
    for(const [list,from,word] of [[face?null:far,CAST_LIGHTER.far,'far'],[distant,CAST_LIGHTER.distant,'distant']])if(list)for(const drawn of [mesh,...mesh.getChildMeshes(true).filter(isRuntimeOutline)]){
     const copy=lighterMesh(drawn,drawn.name+' / '+word,list);if(!copy)continue;drawn.addLODLevel(entire?1e9:from,copy);made.push(copy);levels.push([drawn,drawn.getLODLevels().find(level=>level.mesh===copy),from]);if(mesh.metadata?.npcLook?.interior)inked.push([drawn,drawn.getLODLevels().find(level=>level.mesh===copy),from]);}
    if(inked.length&&interiorInkOn())whole(true);

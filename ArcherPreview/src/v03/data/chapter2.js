@@ -42,8 +42,8 @@ const PAINTINGS=Object.freeze({
 const GOBLIN='goblin-warrior',ARCHER='goblin-archer',HOB='hobgoblin-boss',SHAMAN='goblin-shaman',RISEN='zombie',GHOUL='ghoul-warrior';
 const PALISADE={x:0,z:57,radius:15},FROM={x:0,z:68};
 export const PLACES=Object.freeze({
- wagon:Object.freeze({x:-78.4,z:-29.4,yaw:-2.078}),horse:Object.freeze({x:-81.8,z:-31.4,radius:3.4}),
- ward:Object.freeze({x:-4.4,z:-2.8}),gate:Object.freeze({x:.2,z:52.9}),tower:Object.freeze({x:7,z:47}),
+ wagon:Object.freeze({x:-78.4,z:-29.4,yaw:-2.078}),horse:Object.freeze({x:-81.8,z:-31.4,radius:4}),
+ ward:Object.freeze({x:-4.4,z:-2.8}),beds:Object.freeze({x:-6.0,z:-9.6,radius:3.4}),gate:Object.freeze({x:.2,z:52.9}),tower:Object.freeze({x:7,z:47}),
  fallen:Object.freeze({x:.6,z:59.2}),inside:Object.freeze({x:-1.4,z:30,yaw:.05}),
  hill:Object.freeze({x:-33.3,z:-21.3}),rival:Object.freeze({x:29,z:-21,yaw:Math.PI}),
 });
@@ -66,6 +66,10 @@ const FALLEN_LIE=Object.freeze({map:'village',x:.6,z:59.7,yaw:Math.PI/2});
 const ALTAR_LIE=Object.freeze({map:'witch-cave',x:29,z:-39.55,up:2.12,yaw:Math.PI*1.5});
 // Jeffrey leads to the smoke he saw (party/party-guide.js, user 2026-12-23): out of the gate, along the road of the plains, to the
 // edge of the shaman's camp. There Joachim sends him home: he does not see the poison, as chapter 1 has him tell it.
+// Halian carries her bags to the clinic, as he said he would (E22): the first walk through the village is not made alone.
+const LEAD_HALIAN=Object.freeze({id:'halian',calls:['c2-halian-call'],ways:Object.freeze({
+ village:Object.freeze({start:'c2-halian-go',handover:'c2-halian-here',home:Object.freeze({x:9.1,z:10.6}),to:[{x:.3,z:30},{x:-.6,z:10},{x:-2.4,z:1.4}]}),
+})});
 const LEAD=Object.freeze({id:'youth',calls:['c2-lead-call-1','c2-lead-call-2','c2-lead-call-3'],ride:'c2-lead-ride',ahead:'c2-lead-beast',ways:Object.freeze({
  village:Object.freeze({start:'c2-lead-go',to:[{x:-.2,z:58},{x:.35,z:66},{x:1.9,z:72.4}]}),
  'great-plains':Object.freeze({to:[[-77.8,-29.4],[-69.8,-25.1],[-61.7,-20.4],[-53.7,-15.8],[-45.6,-11],[-37.8,-5.8],[-30.3,-.2],[-23,6],[-16.3,12.7],[-10.2,19.3],[-3.8,24],[3.6,18.3],[10.9,12.2],[17.8,6],[24.5,-.4],[31.1,-7.3],[37.3,-14.6],[43,-22],[48.2,-29.6],[53.1,-37.6],[56.2,-45.9],[63.7,-50.5],[62.4,-59.7],[60.4,-66.6]].map(([x,z])=>Object.freeze({x,z}))}),
@@ -129,23 +133,27 @@ export function elenaJournal(lang){
    ['wagon',scene('great-plains','c2-wagon',{wait:0,skip:true})],
    ['horse',{type:'tend',map:'great-plains',at:PLACES.horse}],
    ['thanks',scene('great-plains','c2-horse',{wait:1.3})],
-   ['village',{type:'reach',map:'village'}],
+   // The wagon takes her there (red team 2026-12-24: the village lay behind her back and the camera's, and a wolf on the way).
+   ['village',{type:'reach',map:'village',carry:'warrior-v3'}],
   ]),
   quest('E22',80,[
    ['arrive',scene('village','c2-arrive',{at:{x:.4,z:46,radius:9},wait:.8,gather:[{id:'chief',x:.35,z:40,near:1.9,pace:1.5},{id:'halian',x:1.4,z:39.6,near:2.6,pace:1.5,beside:'chief'}],
     // Who speaks is in the picture, and her face when it is she (story-gather.js).
     shots:[{wide:true},{on:'hero',from:'chief'},{on:'chief'},{on:'halian'},{on:'hero',from:'halian'},{on:'halian'},{two:'chief'},{on:'hero',from:'chief'}]})],
-   ['herbalist',talk('herbalist','c2-herbalist')],
+   ['herbalist',talk('herbalist','c2-herbalist',{lead:LEAD_HALIAN})],
    ['alarm',scene('village','c2-alarm',{wait:1.6,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.4}],shots:[{on:'youth',near:.88},{on:'hero',from:'youth'},{on:'youth',near:.88},{on:'hero',from:'youth'}]})],
    ['gate',{type:'defeat',map:'village',count:3,school:true,at:PALISADE,arrival:word('gate'),raid:raid([GOBLIN,GOBLIN,GOBLIN],{maxAlive:3,hp:.4,damage:.5})}],
    ['wound',scene('village','c2-wound',{wait:1.2})],
    ['tend',{type:'tend',map:'village',beat:beat('F','close','heal',{cue:{set:'gate',cam:'hands',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'arm',at:[-.02,.72,170]}}})}],
    ['meet',scene('village','c2-meet',{wait:1})],
    ['cover',scene('village','c2-cover',{wait:.6})],
-   ['bell',scene('village','c2-bell-first',{at:near(PLACES.ward,6),wait:.6})],
+   ['bell',scene('village','c2-bell-first',{wait:.6})],
+   // The next morning, in play: what she came for, before three days of splinters are told (red team 2026-12-24: from the end of the
+   // first fight on nothing was played for four minutes). sick: whom she finds on the cots (militia.js).
+   ['rounds',{type:'tend',map:'village',at:PLACES.beds,sick:['guard-1','guard-2']}],
   ]),
   quest('E23',60,[
-   ['excuse',scene('village','c2-excuse',{at:near(PLACES.ward,6.5),wait:.8})],
+   ['excuse',scene('village','c2-excuse',{at:near(PLACES.ward,10),wait:.8})],
    ['valtan',talk('foster-father','c2-valtan')],
   ]),
   quest('E24',120,[
@@ -247,6 +255,7 @@ export function elenaJournal(lang){
   SILENCE:'c2-no-answer',
   TIPS:[tip('c2-relief','step:E26/plan')],
   LESSONS:[
+   lesson('walk',['E21/horse'],{until:'near'}),
    lesson('heal',['E21/horse'],{until:'heal',near:true,needs:true,target:LIGHT}),
    lesson('relief',['E24/swap'],{until:'swap',needs:true,target:'.v03-party button:not(.is-active)'}),
    lesson('back',LATER,{until:'who:elena',holds:true,target:'.v03-party button[data-member=elena]'}),
@@ -256,12 +265,15 @@ export function elenaJournal(lang){
    lesson('dodge',FIGHTS,{until:'dodge',who:'elena',fight:true,target:'#dodge-button'}),
   ],
   PARTY:[
-   {at:'E21/wagon',members:['elena'],hour:9.5,from:{x:-85.2,z:-32.2,yaw:1.35}},
-   {at:'E22/arrive',members:['elena'],hour:11},
+   {at:'E21/wagon',members:['elena'],hour:9.5,from:{x:-87.2,z:-32.7,yaw:1.35}},
+   // She is where the story is: set down before the gate, at the gate when the goblins come, at the clinic that night. Five times
+   // fifty-five metres to and fro across the village with nothing on the way were most of this act (red team 2026-12-24).
+   {at:'E22/arrive',members:['elena'],hour:11,from:{x:.2,z:65,yaw:Math.PI}},
    {at:'E22/alarm',members:['elena'],hour:16.4},
-   {at:'E22/gate',members:both,swap:false,hour:17.2,place:{map:'village',x:.6,z:58.5}},
+   {at:'E22/gate',members:both,swap:false,hour:17.2,place:{map:'village',x:.6,z:58.5},from:{x:.35,z:42.5,yaw:0}},
    {at:'E22/meet',members:both,swap:false,hour:18.2},
-   {at:'E22/bell',members:['elena'],hour:22.2},
+   {at:'E22/bell',members:['elena'],hour:22.2,from:{x:-3.2,z:-.9,yaw:Math.PI}},
+   {at:'E22/rounds',members:['elena'],hour:8.6,from:{x:-3.4,z:-4.2,yaw:Math.PI+.35}},
    {at:'E23/excuse',members:both,swap:false,hour:10.5,place:{map:'village',x:-2.4,z:-.4,yaw:-2.4}},
    {at:'E23/valtan',members:['elena'],hour:11.5},
    {at:'E24/night',members:both,swap:false,hour:21.6,place:POST},

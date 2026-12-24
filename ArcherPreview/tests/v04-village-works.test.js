@@ -4,7 +4,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {exi
 import {mapNavigation} from '../src/world.js';import {villagePlacements} from '../src/fixed-layouts.js';import {setWorldCharacter} from '../src/world-limits.js';
 import {settlementPlacements} from '../src/v03/settlement-scenery.js';import {villageHeight} from '../src/village-terrain.js';import {villageRoadDistance} from '../src/village-layout-base.js';
 import {BELL_TOWER,GATE_DOOR_ID,PALISADE_RING,TRAINING,VILLAGE_GATE,VILLAGE_WORKS,bellPlace,gateDoorObstacles,insidePalisade,keepsPlace,musterPlaces,palisadeDistance,restPlaces,traineePlaces} from '../src/v03/village-works.js';
-import {GATE_OPEN,createGateWatch,createVillageGate} from '../src/v03/village-gate.js';import {createChapterResidentVisits} from '../src/v03/chapter-resident-visits.js';
+import {GATE_OPEN,GATE_TIMES,createGateWatch,createVillageGate} from '../src/v03/village-gate.js';import {createChapterResidentVisits} from '../src/v03/chapter-resident-visits.js';
 import {ringBeside} from '../src/v03/sparring-ring.js';import {NPCS} from '../src/v03/data/chapter1.js';import {PLACES,elenaJournal} from '../src/v03/data/chapter2.js';import {STAGE_SETS} from '../src/v03/data/chapter2/stage.js';
 import {SCENERY_ITEMS} from '../src/v03/scenery-items.js';import {obstacleClearance,sweepObstacle} from '../src/village-collision.js';
 const works=JSON.parse(readFileSync(new URL('../public/assets/village-works.json',import.meta.url),'utf8')),old=JSON.parse(readFileSync(new URL('../public/assets/village.json',import.meta.url),'utf8'));
@@ -45,7 +45,7 @@ test('the doors: open in peace, shut behind him in a raid, open again to whoever
  run(1,{x:0,z:40});assert.equal(w.amount,1);
  // A raid, he is still inside: the gate waits for him to go out.
  run(3,{fighting:true,x:0,z:44});assert.equal(w.amount,1);assert.ok(w.passable);
- run(1.5,t=>({fighting:true,x:-.3,z:50+t*5}));run(3,{fighting:true,x:0,z:62});assert.equal(w.amount,0);assert.equal(w.passable,false);
+ run(1.5,t=>({fighting:true,x:-.3,z:50+t*5}));run(3.2,{fighting:true,x:0,z:62});assert.equal(w.amount,0);assert.equal(w.passable,false);
  // The fight before the gate, back and forth along the wall: they stay shut.
  run(6,t=>({fighting:true,x:Math.sin(t*2)*4,z:60.5+Math.sin(t)}));assert.equal(w.amount,0);
  // He runs at them from outside, and from inside.
@@ -54,22 +54,46 @@ test('the doors: open in peace, shut behind him in a raid, open again to whoever
  z=48;run(3,()=>{z+=.2;if(z>54.4&&!w.passable)z=54.4;return {fighting:true,x:-.3,z};});assert.ok(z>57,'never locked in '+z);
  // Somebody stands in the leaves' way.
  const c=createGateWatch();for(let i=0;i<80;i++)c.step(.05,{fighting:true,x:0,z:64,crowded:true});assert.equal(c.amount,1);
- for(let i=0;i<80;i++)c.step(.05,{fighting:true,x:0,z:64});assert.equal(c.amount,0);for(let i=0;i<40;i++)c.step(.05,{fighting:false,x:0,z:64});assert.equal(c.amount,1,'open after the raid');
+ for(let i=0;i<80;i++)c.step(.05,{fighting:true,x:0,z:64});assert.equal(c.amount,0);for(let i=0;i<20;i++)c.step(.05,{fighting:false,x:0,z:64});assert.equal(c.amount,0,'a moment of quiet');for(let i=0;i<80;i++)c.step(.05,{fighting:false,x:0,z:64});assert.equal(c.amount,1,'open after the raid');
  // Foes at the gate before he has gone out: they shut in time; those on their way out are waited for.
- const f=createGateWatch();for(let i=0;i<40;i++)f.step(.05,{fighting:true,x:0,z:30,pressed:true});assert.equal(f.amount,0);
+ const f=createGateWatch();for(let i=0;i<46;i++)f.step(.05,{fighting:true,x:0,z:30,pressed:true});assert.equal(f.amount,0);
  const h=createGateWatch();for(let i=0;i<100;i++)h.step(.05,{fighting:true,x:0,z:62,waiting:true,pressed:true});assert.equal(h.amount,1);for(let i=0;i<60;i++)h.step(.05,{fighting:true,x:0,z:62});assert.equal(h.amount,0);for(let i=0;i<40;i++)h.step(.05,{fighting:true,x:0,z:62,mate:true});assert.equal(h.amount,1,'the companion is let through');
  assert.ok(GATE_OPEN<=Math.PI/2&&Math.cos(GATE_OPEN)*VILLAGE_GATE.hinge<.45);
 });
 
-test('the gate of a visit turns its own two leaves, moves its body in the map and leaves nothing behind',()=>{
+test('a fight begins: the bell first, then the leaves fall shut faster and faster, meet, spring back a little; after it they open slower',()=>{
+ const w=createGateWatch(),o={fighting:true,x:0,z:62,rung:false};let t=0;while(w.target===1&&t<20){w.step(.05,o);t+=.05;}assert.ok(t>GATE_TIMES.bell-.2&&t<GATE_TIMES.bell+.2,'without a bell they do not wait for ever '+t);
+ const v=createGateWatch();for(let i=0;i<20;i++)v.step(.05,o);assert.equal(v.amount,1,'they wait for it');o.rung=true;const seen=[],events=[];
+ for(let i=0;i<70;i++){v.step(.05,o);seen.push(v.shown);if(v.event)events.push([v.event,i*.05]);}
+ assert.deepEqual(events.map(e=>e[0]),['close','shut']);assert.ok(Math.abs(events[1][1]-events[0][1]-GATE_TIMES.close)<.11,'the blow comes with the end of the creak '+events);
+ const met=Math.round(events[1][1]/.05);for(let i=2;i<met-1;i++)assert.ok(seen[i-1]-seen[i]>=seen[i-2]-seen[i-1]-1e-9,'gathers speed');
+ const back=Math.max(...seen.slice(met+1));assert.ok(back>.008&&back<.04,'springs back '+back);assert.equal(seen.at(-1),0);
+ // Not looking: they wait a little for his look, no longer.
+ const q=createGateWatch();for(let i=0;i<40;i++)q.step(.05,{fighting:true,x:0,z:62,seen:false});assert.equal(q.amount,1);for(let i=0;i<60;i++)q.step(.05,{fighting:true,x:0,z:62,seen:false});assert.equal(q.amount,0);
+ // Somebody steps between them on the way: they stand still, and go on when he is through.
+ const h=createGateWatch();for(let i=0;i<30;i++)h.step(.05,{fighting:true,x:0,z:62});const mid=h.amount;assert.ok(mid<1&&mid>0);for(let i=0;i<30;i++)h.step(.05,{fighting:true,x:0,z:62,crowded:true});assert.equal(h.amount,mid);for(let i=0;i<30;i++)h.step(.05,{fighting:true,x:0,z:62});assert.equal(h.amount,0);
+ // Opening after the fight takes longer than shutting; for him it is quick, also when he comes while they open slowly.
+ let slow=0;while(h.amount<1&&slow<9){h.step(.05,{fighting:false,x:0,z:64});slow+=.05;}assert.ok(slow-GATE_TIMES.calm>GATE_TIMES.close+.5,'slow '+slow);
+ const k=createGateWatch();for(let i=0;i<60;i++)k.step(.05,{fighting:true,x:0,z:62});for(let i=0;i<34;i++)k.step(.05,{fighting:false,x:0,z:62});assert.ok(k.amount<.2);let z=62,quick=0;while(k.amount<1&&quick<5){z-=.2;k.step(.05,{fighting:false,x:-.3,z:Math.max(z,57)});quick+=.05;}assert.ok(quick<1.7,'let through '+quick);
+});
+
+test('the gate of a visit turns its own two leaves, moves its body in the map, is heard, and leaves nothing behind',()=>{
  const node=()=>({unfreezeWorldMatrix(){},computeWorldMatrix(){},freezeWorldMatrix(){},isDisposed:()=>false}),record=id=>({placement:{id},meshes:[{}],root:{...node(),rotation:{y:9},getDescendants:()=>[node()]}});
- const a=record('v04-gate-leaf-west'),b=record('v04-gate-leaf-east'),n=make(),at={x:0,y:0,z:62},swings=[];let raid=null,shadows=0;
- const world={mapId:'village',navigation:n,villagePrepared:{records:[a,b]},lighting:{staticShadows:{invalidate(){shadows++;}}}};
- const g=createVillageGate(world,{getPlayer:()=>({position:at}),battle:{encounters:[]},raid:()=>raid,onSwing:o=>swings.push(o)});
+ const a=record('v04-gate-leaf-west'),b=record('v04-gate-leaf-east'),n=make(),at={x:0,y:0,z:62},heard=[];let raid=null,shadows=0,told=false,made=0,gone=0;
+ const world={mapId:'village',navigation:n,villagePrepared:{records:[a,b]},lighting:{staticShadows:{invalidate(){shadows++;}}},scene:{getUniqueId:()=>1}};
+ const g=createVillageGate(world,{getPlayer:()=>({position:at}),battle:{encounters:[]},raid:()=>raid,sound:cue=>heard.push(cue),told:()=>told,makeDust:()=>{made++;let left=0;return {get flying(){return left>0;},raise(){left=1.5;},update(dt){left-=dt;},dispose(){gone++;}};}});
  for(let i=0;i<10;i++)g.update(.1);assert.equal(door(n).passable,true);const calm=shadows;for(let i=0;i<20;i++)g.update(.1);assert.equal(shadows,calm,'nothing is redrawn while they stand');
- raid={running:true,left:3};for(let i=0;i<40;i++)g.update(.1);assert.equal(door(n).passable,false);assert.ok(Math.abs(a.root.rotation.y)<1e-6&&Math.abs(b.root.rotation.y-Math.PI)<1e-6);
- raid=null;for(let i=0;i<40;i++)g.update(.1);assert.ok(Math.abs(a.root.rotation.y-GATE_OPEN)<1e-6&&Math.abs(b.root.rotation.y-(Math.PI-GATE_OPEN))<1e-6);assert.deepEqual(swings,[false,true]);
- raid={running:true,left:3};for(let i=0;i<40;i++)g.update(.1);g.dispose();assert.equal(door(n).passable,true);
+ raid={running:true,left:3};for(let i=0;i<60;i++)g.update(.1);assert.equal(door(n).passable,false);assert.ok(Math.abs(a.root.rotation.y)<1e-6&&Math.abs(b.root.rotation.y-Math.PI)<1e-6);
+ assert.deepEqual(heard,['v03_alarm_bell','v04_gate_creak','v04_gate_slam']);const shut=shadows;for(let i=0;i<20;i++)g.update(.1);assert.equal(shadows,shut);
+ raid=null;for(let i=0;i<60;i++)g.update(.1);assert.ok(Math.abs(a.root.rotation.y-GATE_OPEN)<1e-6&&Math.abs(b.root.rotation.y-(Math.PI-GATE_OPEN))<1e-6);assert.equal(heard.at(-1),'v04_gate_open');assert.deepEqual([made,gone],[1,1]);
+ // A guard is at the rope: the gate rings nothing itself and waits for his first stroke.
+ heard.length=0;g.ringer=()=>true;raid={running:true,left:3};for(let i=0;i<40;i++)g.update(.1);assert.deepEqual(heard,[]);g.rung();for(let i=0;i<40;i++)g.update(.1);assert.deepEqual(heard,['v04_gate_creak','v04_gate_slam']);
+ // E22: he fights alone outside and she comes from inside: nothing shuts and nothing rings.
+ raid=null;for(let i=0;i<60;i++)g.update(.1);heard.length=0;g.ringer=null;world.v03={story:{log:{quest:()=>({id:'E22'})}}};raid={running:true,left:3};for(let i=0;i<250;i++)g.update(.1);assert.equal(g.amount,1);assert.equal(door(n).passable,true);assert.deepEqual(heard,[]);world.v03=undefined;
+ raid=null;g.update(1);raid={running:true,left:3};for(let i=0;i<60;i++)g.update(.1);assert.equal(g.amount,0);
+ // A told picture: open at once and without a sound.
+ heard.length=0;told=true;raid=null;for(let i=0;i<20;i++)g.update(.1);assert.equal(g.amount,1);assert.deepEqual(heard,[]);told=false;
+ raid={running:true,left:3};for(let i=0;i<60;i++)g.update(.1);g.dispose();assert.equal(door(n).passable,true);assert.equal(made,gone);
  const visits=createChapterResidentVisits({world:{...world,scene:{isDisposed:false}},battle:{encounters:[]},getPlayer:()=>null,petsEnabled:false});visits.enter('village');assert.ok(visits.gate);visits.leave();assert.equal(visits.gate,null);
 });
 

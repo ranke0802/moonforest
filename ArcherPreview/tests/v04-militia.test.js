@@ -52,14 +52,14 @@ test('a blow reaches the villager it is for, from the front and near enough only
  const got=[],a=createPrey('a',(...row)=>got.push(row));a.position.set(0,0,1.3);const g=foe('1',0,0);a.struckBy(g,[{}]);assert.equal(got.length,1);assert.equal(got[0][1],40);
  g.actor.rotation.y=Math.PI;a.struckBy(g,[{}]);a.position.set(0,0,3);g.actor.rotation.y=0;a.struckBy(g,[{}]);assert.equal(got.length,1);g.brain.stagger=1;a.position.set(0,0,1);a.struckBy(g,[{}]);assert.equal(got.length,1);
 });
-test('wounds: two days by the clock, one sooner by her light once, kept under a key of its own, nonsense is a healthy village',()=>{
+test('wounds: a day by the clock, two of a told chapter, one sooner by her light once, kept under a key of its own, nonsense is a healthy village',()=>{
  const s=store(),w=createWounds({storage:()=>s});w.bind(WOUND_KEY);w.pass(9);w.hurt('chief');assert.ok(w.is('chief')&&!w.is('smith'));assert.deepEqual([...s.map.keys()],[WOUND_KEY]);
- let hour=9;const run=hours=>{for(let i=0;i<hours*4;i++){hour=(hour+.25)%24;w.pass(hour);}};run(47);assert.ok(w.is('chief'));
+ let hour=9;const run=hours=>{for(let i=0;i<hours*4;i++){hour=(hour+.25)%24;w.pass(hour);}};run(23);assert.ok(w.is('chief'));
  const again=createWounds({storage:()=>s});again.bind(WOUND_KEY);assert.ok(again.is('chief'),'after a reload');assert.ok(again.left('chief')<.3&&again.left('chief')>0);
  run(2);assert.ok(!w.is('chief'));
- w.hurt('smith');assert.equal(w.ease('smith'),'eased');assert.equal(w.ease('smith'),null,'once for a wound');assert.ok(Math.abs(w.left('smith')-(HEALING.days-HEALING.light))<1e-6);run(25);assert.ok(!w.is('smith'));
+ w.hurt('smith');w.pass(hour,3);w.hurt('smith');assert.equal(w.ease('smith'),'eased');assert.equal(w.ease('smith'),null,'once for a wound');assert.ok(Math.abs(w.left('smith')-(HEALING.told-HEALING.light))<1e-6);w.pass(hour,4);assert.ok(!w.is('smith'));w.pass(hour);
  // The story sets the clock back: no days pass by that, and a told chapter's days are its quests.
- w.hurt('youth');w.pass(12);w.pass(11.9);assert.ok(w.left('youth')>1.8);const t=createWounds({storage:()=>s});t.bind('x');t.pass(5,5);t.hurt('chief');t.pass(20,6);assert.ok(t.is('chief'));t.pass(3,7);assert.ok(!t.is('chief'));
+ w.hurt('youth');w.pass(12);w.pass(11.9);assert.ok(w.left('youth')>.8);const t=createWounds({storage:()=>s});t.bind('x');t.pass(5,5);t.hurt('chief');t.pass(20,6);assert.ok(t.is('chief'));t.pass(3,7);assert.ok(!t.is('chief'));
  for(const junk of ['','{','null','[]','{"hurt":{"chief":3}}','{"days":"x","hurt":{"chief":{"until":"soon"}}}']){s.setItem('j',junk);const j=createWounds({storage:()=>s});j.bind('j');assert.deepEqual(j.list,[]);}
  const dead=createWounds({storage:()=>{throw new Error('no storage');}});dead.bind('a');dead.hurt('chief');assert.ok(dead.is('chief'));
 });

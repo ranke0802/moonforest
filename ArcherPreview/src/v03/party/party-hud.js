@@ -15,6 +15,11 @@ html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loa
 .v03-party button:focus-visible{outline:2px solid #fff2ce;outline-offset:2px}
 .v03-party button.is-active{opacity:.88;transform:translateX(-10px) scale(1.12);border-color:#ffe7a6;cursor:default}
 .v03-party button:active:not(.is-active){transform:scale(var(--mf-press-scale,.94))}
+.v03-party button.is-mended .face{animation:v03-party-mend 1.1s ease-out}
+.v03-party button.is-mended .life{animation:v03-party-mend-bar 1.1s ease-out}
+@keyframes v03-party-mend{0%{box-shadow:0 0 0 0 #8dffa0}18%{box-shadow:0 0 0 5px #8dffa0cc,0 0 18px 6px #8dffa099}100%{box-shadow:0 0 0 12px #8dffa000}}
+@keyframes v03-party-mend-bar{0%,55%{filter:brightness(1.7)}100%{filter:none}}
+@media (prefers-reduced-motion:reduce){.v03-party button.is-mended .face,.v03-party button.is-mended .life{animation:none}}
 .v03-party button.is-down{filter:grayscale(1) brightness(.6)}
 .v03-party .face{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 35%,#7d7058,#3b3427)}
 .v03-party .face img{position:absolute;left:50%;top:0;width:150%;transform:translateX(-50%);max-width:none;pointer-events:none;user-select:none;-webkit-user-drag:none}
@@ -118,6 +123,8 @@ export function createPartyHud({doc,host,onPick=()=>{},onSkill=()=>{}}){
    const noHeal=!shown||!heals;if(heal.hidden!==noHeal){heal.hidden=noHeal;heal.title=t('party.heal');heal.setAttribute('aria-label',t('party.heal'));}
   },
   life(id,ratio){const item=rows.get(id);if(!item)return;const v=Math.round(Math.max(0,Math.min(1,ratio))*200)/200;if(v===item.hp)return;item.hp=v;item.fill.style.transform=`scaleX(${v})`;item.fill.classList.toggle('is-low',v<.35);item.button.classList.toggle('is-down',v<=0);},
+  // Her light has reached this one: the picture and its bar say so.
+  mended(id){const button=rows.get(id)?.button;if(!button)return;button.classList.remove('is-mended');void button.offsetWidth;button.classList.add('is-mended');},
   // Stamina of each, 0..1.
   breath(id,ratio){const item=rows.get(id);if(!item)return;const v=Math.round(Math.max(0,Math.min(1,ratio))*50)/50;if(v===item.wind)return;item.wind=v;item.air.style.transform=`scaleX(${v})`;item.air.classList.toggle('is-low',v<.25);},
   cooldown(ratio){const v=Math.round(ratio*50)/50;if(v===left)return;left=v;heal.style.setProperty('--left',String(v));},

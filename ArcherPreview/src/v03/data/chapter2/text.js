@@ -29,6 +29,7 @@ export const OBJECTIVES=Object.freeze({
  "E22/meet":["요아힘과 이야기하기","Speak with Joachim","ヨアヒムと話す","和约阿希姆说话","Nói chuyện với Joachim"],
  "E22/cover":["돌아온 할리안","Halian returns","戻ってきたハリアン","回来的哈利安","Halian trở lại"],
  "E22/bell":["치료소로 돌아가기","Return to the sickroom","治療所に戻る","回治疗所","Về phòng chữa bệnh"],
+ "E22/rounds":["병동의 환자 돌보기 (F)","Tend the patients in the ward (F)","病棟の患者を診る（F）","照料病棚里的伤员（F）","Chăm sóc người bệnh (F)"],
  "E23/excuse":["치료소로 가기","Go to the sickroom","治療所へ行く","前往治疗所","Đến phòng chữa bệnh"],
  "E23/valtan":["발탄에게 요아힘에 대해 묻기","Ask Valtan about Joachim","ヴァルタンにヨアヒムのことを訊く","向瓦尔坦打听约阿希姆","Hỏi Valtan về Joachim"],
  "E24/night":["밤에 목책으로 가기","To the palisade at night","夜、柵へ行く","夜里去木栅","Ra hàng rào lúc đêm"],
@@ -95,6 +96,7 @@ export const TIP_TEXT=Object.freeze({
 });
 // The lessons of play (party-lessons.js): what to do; how, with keys; how, by touch.
 export const LESSON_TEXT=Object.freeze({
+ walk:[["말에게 다가가기","Go to the horse","馬に近づく","走到马旁边","Đến bên con ngựa"],["W A S D","W A S D","W A S D","W A S D","W A S D"],["왼쪽 스틱","The left stick","左スティック","左摇杆","Cần trái"]],
  heal:[["말의 상처 치유하기","Heal the horse","馬の傷を癒やす","治好马的伤","Chữa vết thương cho ngựa"],["F 짧게","Tap F","Fを短く押す","短按F","Nhấn nhanh F"],["빛 버튼 짧게","Tap the light button","光のボタンを短く押す","短按光之按钮","Nhấn nhanh nút ánh sáng"]],
  bolt:[["빛을 쏘기","Throw light","光を放つ","射出光","Bắn ánh sáng"],["J · 좌클릭 짧게","Tap J or left click","J · 左クリックを短く","短按J · 左键","Nhấn nhanh J · chuột trái"],["공격 버튼 짧게","Tap the attack button","攻撃ボタンを短く押す","短按攻击按钮","Nhấn nhanh nút tấn công"]],
  lance:[["빛을 모아 꿰뚫기","Gather the light and pierce","光をためて貫く","聚光贯穿","Tích ánh sáng để xuyên thủng"],["J · 좌클릭을 길게 눌렀다 놓기","Hold J or left click, then let go","J · 左クリックを長押しして離す","长按J · 左键后松开","Giữ J · chuột trái rồi thả"],["공격 버튼을 길게 눌렀다 놓기","Hold the attack button, then let go","攻撃ボタンを長押しして離す","长按攻击按钮后松开","Giữ nút tấn công rồi thả"]],
