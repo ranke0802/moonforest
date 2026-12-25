@@ -38,6 +38,8 @@ export const TALK=Object.freeze({
  face:Object.freeze([[1.62,.22],[1.62,.1],[1.62,-.22],[1.42,.2],[1.42,-.1],[1.85,.24]].map(row=>Object.freeze(row))),
  ahead:4.5,body:.7,leaves:Object.freeze([2.6,1.9,1.5,.5,.1]),steps:Object.freeze([0,1.2,2.4,3.6,4.8,5.6]),stay:6,reach:6,mark:1.42,rise:-.12,level:.20,middle:.43,follow:1.6,
  shoulderOf:Object.freeze([[.45,.95],[.15,1.05],[.8,.8]].map(row=>Object.freeze(row))),
+ // sides, open: looks beside the middle of the picture, radians, and how far a wall must be from the lens there, metres.
+ sides:Object.freeze([-.52,-.28,.28,.52]),open:1.7,
  drop:.46,eye:.10,twoDrop:.52,twoEye:.16,near:.42,clear:.34,shoulder:.20,aside:.16,push:.05,seconds:8,room:.10,opening:4,
 });
 // A near face is seen from before it, by the one rule of chapter 2's scenes (party/stage-lens.js). They face each other.
@@ -45,18 +47,25 @@ const slanted=(who,other,x,z)=>askew({role:null,head:{x:who.x,y:0,z:who.z},face:
 // How near (x,z) comes to the way from a to b.
 const beside=(x,z,ax,az,bx,bz)=>{const vx=bx-ax,vz=bz-az,k=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/(vx*vx+vz*vz||1)));return Math.hypot(ax+vx*k-x,az+vz*k-z);};
 
+// How many of four looks into the sides of the picture end at a wall or a post right before the lens (0..4). At the village gate a pillar
+// lay over the right half of Rika's picture while she spoke with Jeffrey (2026-12-25).
+export function walls(eye,who,clear){
+ const yaw=Math.atan2(who.x-eye.x,who.z-eye.z);let n=0;
+ for(const turn of TALK.sides){const x=Math.sin(yaw+turn),z=Math.cos(yaw+turn);if(!clear({x:eye.x+x*.1,z:eye.z+z*.1},{x:eye.x+x*TALK.open,z:eye.z+z*TALK.open},.02))n++;}
+ return n;
+}
 // Where the eye may be for `who` heard by `other`, on side s of the line hero → partner. others: [{x,z}] who else is about.
-// Returns the first clean place {x,z}, or null.
+// Returns the clean place {x,z} with the fewest walls beside the view, the first of them, or null.
 export function singleEye(who,other,sign,{clear,others=[]}){
- const d=Math.hypot(who.x-other.x,who.z-other.z)||1,ux=(who.x-other.x)/d,uz=(who.z-other.z)/d;
+ const d=Math.hypot(who.x-other.x,who.z-other.z)||1,ux=(who.x-other.x)/d,uz=(who.z-other.z)/d;let best=null,least=Infinity;
  for(const [back,side] of TALK.single){
   // The same half of the ground for both: the way across is that of the line hero → partner, whoever is seen.
   const x=other.x-ux*back+sign.x*side,z=other.z-uz*back+sign.z*side;if(slanted(who,other,x,z)||!clear(who,{x,z}))continue;
   if(beside(other.x,other.z,x,z,who.x,who.z)<TALK.shoulder)continue;
   let free=true;for(const one of others)if(Math.hypot(one.x-x,one.z-z)<TALK.near||beside(one.x,one.z,x,z,who.x,who.z)<TALK.clear){free=false;break;}
-  if(free)return {x,z};
+  if(!free)continue;const near=walls({x,z},who,clear);if(near<least){least=near;best={x,z};if(!near)break;}
  }
- return null;
+ return best;
 }
 export function twoEye(a,b,sign,{clear,others=[]}){
  const mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
@@ -159,7 +168,7 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
   const base=api.world?.camera,side=base?Math.sign(Math.sin(base.alpha)*ux-Math.cos(base.alpha)*uz)||1:1;let best=null;
   // The side the player already looks from, unless the other one has more room.
   for(const s of [side,-side]){
-   const sign={x:-uz*s,z:ux*s},opts={clear,others},them=singleEye(partner,me,sign,opts),her=singleEye(me,partner,sign,opts),both=twoEye(me,partner,sign,opts),score=(them?4:0)+(her?2:0)+(both?1:0)-(them?Math.min(.9,.3*crowd(them,partner,others)):0);
+   const sign={x:-uz*s,z:ux*s},opts={clear,others},them=singleEye(partner,me,sign,opts),her=singleEye(me,partner,sign,opts),both=twoEye(me,partner,sign,opts),score=(them?4:0)+(her?2:0)+(both?1:0)-(them?Math.min(.9,.3*crowd(them,partner,others)+.12*walls(them,partner,clear)):0)-(her?.05*walls(her,me,clear):0);
    if(them&&(!best||score>best.score))best={score,them,her,both,sign};if(score===7)break;
   }
   return best&&{...best,me,others,ux,uz,yaw:Math.atan2(ux,uz),guest:guest!==null?besides(me,partner,best.sign,others):null};

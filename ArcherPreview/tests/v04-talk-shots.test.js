@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
-import {createTalkShots,crowd,TALK} from '../src/v03/talk-shots.js';
+import {createTalkShots,crowd,singleEye,TALK,walls} from '../src/v03/talk-shots.js';
 import {LENS,askew} from '../src/v03/party/stage-lens.js';
 import {createDialogue} from '../src/v03/dialogue.js';
 import {setTypewriterEnabled} from '../src/v03/typewriter.js';
@@ -100,4 +100,15 @@ test('of two sides the one with fewer people behind the speaker is taken',()=>{
  const eye=people=>{const shots=createTalkShots({api,people:()=>people,reduced:()=>true});shots.begin(member);const f=shots.cameraFocus,r=camera.radius*Math.sin(camera.beta),e={x:f.x+Math.cos(camera.alpha)*r,z:f.z+Math.sin(camera.alpha)*r};shots.end();return e;};
  const empty=eye([]),behind={x:member.visual.position.x+(member.visual.position.x-empty.x)*1.3,z:member.visual.position.z+(member.visual.position.z-empty.z)*1.3};assert.equal(crowd(empty,member.visual.position,[behind]),1);
  const other=eye([behind]);assert.equal(crowd(other,member.visual.position,[behind]),0,'the other side');assert.ok(Math.sign(other.x)!==Math.sign(empty.x));
+});
+
+// 2026-12-25, seen on a picture of the game: at the village gate a pillar right before the lens lay over half of Rika's picture.
+test('the lens keeps away from a post beside the view: another place of the same shot, or the other side of the line',()=>{
+ const hers={x:0,z:0},his={x:0,z:1.6},open=singleEye(his,hers,{x:1,z:0},{clear:()=>true}),clearOf=post=>(a,b)=>{for(let i=0;i<=40;i++){const k=i/40;if(Math.hypot(a.x+(b.x-a.x)*k-post.x,a.z+(b.z-a.z)*k-post.z)<post.r)return false;}return true;};
+ assert.equal(walls(open,his,()=>true),0);
+ // A post half a metre in front of the first place, off the line to his face.
+ const yaw=Math.atan2(his.x-open.x,his.z-open.z)+.45,post={x:open.x+Math.sin(yaw)*.7,z:open.z+Math.cos(yaw)*.7,r:.16},clear=clearOf(post);
+ assert.ok(walls(open,his,clear)>0);const eye=singleEye(his,hers,{x:1,z:0},{clear});assert.ok(eye&&walls(eye,his,clear)<walls(open,his,clear),'fewer walls beside the view');
+ // Everything built over beside the view: still a picture, from the first place.
+ const alley=(a,b)=>Math.abs(b.x-a.x)<1.2&&Math.abs(b.z-a.z)>1.3;assert.ok(singleEye(his,hers,{x:1,z:0},{clear:alley})!==undefined);
 });
