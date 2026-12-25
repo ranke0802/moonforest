@@ -473,7 +473,9 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
   }else if(step.type==='defeat'&&step.raid){
    // A raid of the story (party/chapter-stage.js): it starts by itself once the player stands at the palisade.
    if(h.state.mapId!==step.map)await p.goTo(step.map);Object.assign(h.player.position,{x:step.at.x,z:step.at.z-2});
-   for(let i=0;i<200&&p.log().step()===step;i++){p.frames(10);await settle(2);for(const handle of h.raidFoes.made)if(!handle.disposed&&handle.encounter.brain.hp>0)h.raidFoes.kill(handle);}
+   // The game itself waits up to 45 seconds for a companion whose model is late (party/chapter-stage.js); on a busy machine it did, and
+   // this gave up after 33 (2026-12-26). It now waits past that.
+   for(let i=0;i<300&&p.log().step()===step;i++){p.frames(10);await settle(2);for(const handle of h.raidFoes.made)if(!handle.disposed&&handle.encounter.brain.hp>0)h.raidFoes.kill(handle);}
   }else if(step.type==='defeat'){
    await p.fight(step,{count:step.count-p.log().snapshot().count});
   }else if(step.type==='scene'){

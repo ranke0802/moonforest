@@ -40,9 +40,10 @@ test('leaf updates skip all off-camera uploads, wake on the same frame, and pres
   const mesh=tracked.scene.getMeshByName('plains-drifting-leaves');
   const other=reference.scene.getMeshByName(mesh.name);
   const installCounter=mesh=>{
-    const update=mesh.updateVerticesData.bind(mesh);
+    // The leaves put their numbers into the buffer they have (vertex-write.js), not through the mesh.
+    const buffer=mesh.getVertexBuffer(VertexBuffer.PositionKind), update=buffer.update.bind(buffer);
     let count=0;
-    mesh.updateVerticesData=(...args)=>{count++;return update(...args);};
+    buffer.update=(...args)=>{count++;return update(...args);};
     return ()=>count;
   };
   const count=installCounter(mesh), referenceCount=installCounter(other);
