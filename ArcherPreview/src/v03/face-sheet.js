@@ -27,6 +27,10 @@ export const FACES=Object.freeze({
 // Metres from which on eyes that are drawn on the sheet even while open are left to the face's own paint: there an eye is five pixels wide.
 export const REST_NEAR=8;
 export const FACE_BLEND=Object.freeze({face:.22,mouth:.05});
+// The mouths a heavy face speaks with: the art's E (and his A) is wide with its corners up, so she seemed to smile while she accused Halian (seen 2026-12-25).
+// Only for the two of chapter 2, who have all five vowels; `pain` is the art's drawn-back mouth, its corners down.
+const HEAVY=new Set(['sad','cry','worried','angry','pain','tired']),HEAVY_MOUTHS=Object.freeze({joachim:Object.freeze(['O','U','I','pain'])}),HEAVY_MOUTH=Object.freeze(['A','O','U','I']);
+export const mouthsOf=(all,face,id)=>all.length>=5&&HEAVY.has(face)?HEAVY_MOUTHS[id]??HEAVY_MOUTH:all;
 // Eyes that are shut already have no lids to close.
 const SHUT=new Set(['closed','pain']);
 // Each part lies twice, the old drawing under the new one; the lids over all.
@@ -90,7 +94,7 @@ export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'
  }
  const known=name=>FACES[name]?name:'neutral',has=(part,name)=>source.cells[part]?.[name]?name:null;   // a face that has no drawing for a part (his smile has no blush) leaves it as painted
  if(rest){parts.eyes.over=rest;stepPart(parts.eyes,0);}
- return {id,mesh,paint,vowels,
+ return {id,mesh,paint,get vowels(){return mouthsOf(vowels,face,id);},
   // Whether the camera is near enough for eyes that lie on the sheet while they are open.
   near(on){if(!rest&&!ground||on===close)return;close=on;write();},
   get stage(){return lid==='lid-closed'?2:lid==='lid-half'?1:lid?0:-1;},get face(){return face;},

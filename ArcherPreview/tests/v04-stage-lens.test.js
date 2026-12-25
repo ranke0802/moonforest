@@ -40,3 +40,21 @@ test('chapter 2 from its first line to its last: no line stands on a large face 
  for(let i=0;i<200&&g.key()!=='#end';i++)if(!await play(g,g.step,{onLine})){assert.fail('stuck at '+g.key());}
  assert.ok(looked>80,'pictures '+looked);assert.deepEqual([...bad],[]);
 });
+
+// Seen on the pictures of the whole game, 2026-12-25: she seemed to smile while she accused Halian; the guards' bell rope stood between the two on the tower.
+test('a heavy face does not speak with the smiling mouths',async()=>{
+ const {mouthsOf}=await import('../src/v03/face-sheet.js'),all=['A','E','O','I','U'];
+ for(const face of ['sad','cry','worried','angry','pain'])for(const id of ['elena','joachim','fallen-elena']){const mouths=mouthsOf(all,face,id);assert.ok(mouths.length>=3&&!mouths.includes('E'),id+' '+face);}
+ assert.ok(!mouthsOf(all,'angry','joachim').includes('A'));
+ for(const face of ['neutral','smile','warm','bright','shy'])assert.equal(mouthsOf(all,face,'elena'),all);
+ const three=['A','E','O'];assert.equal(mouthsOf(three,'sad','guard'),three);
+ const {readFileSync}=await import('node:fs');for(const who of ['elena','joachim']){const cells=JSON.parse(readFileSync(new URL(`../src/v03/data/faces-${who}.json`,import.meta.url))).cells.mouth;for(const mouth of mouthsOf(all,'cry',who))assert.ok(cells[mouth],who+' '+mouth);}
+});
+test('what hangs into a set is put away while it is up and is there again afterwards',async t=>{
+ const {TransformNode}=await import('@babylonjs/core'),warn=console.warn;console.warn=()=>{};const restore=useFrameClock();t.after(()=>{restore();console.warn=warn;});
+ const g=createChapter2({at:'E27/moon'});try{
+  const rope=new TransformNode('v04-bell-rope',g.scene);let told=0;
+  await play(g,g.step,{onLine(){if(g.director.inspect().set==='tower'){told++;assert.equal(rope.isEnabled(false),false);}}});
+  assert.ok(told>8,'lines '+told);await g.until(()=>!g.director.active,400);if(g.director.active)g.director.end();assert.equal(rope.isEnabled(false),true);
+ }finally{g.dispose();}
+});

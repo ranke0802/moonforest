@@ -132,7 +132,7 @@ export const ACT2=Object.freeze({
   // What Halian must not hear (user 2026-12-24): nobody is named captain here. The chief means to, and says so to Joachim alone.
   {set:"council",cam:"wide",e:{face:"smile",look:"c"},j:{face:"smile",look:"c"}},
   ["촌장",0,"한 사람도 잃지 않았네. 한 사람도!","Not one life lost. Not one!","ひとりも失わなんだ。ひとりもだ！","一个人都没少。一个都没有！","Không mất một ai. Không một ai!"],
-  {cam:"aside",c:{at:[.12,.10,115],look:"j"},j:{face:"neutral",at:[.86,-.22,-65],look:"c"},h:{at:[2.05,1.75,-140],look:"j"}},
+  {cam:"aside",e:{at:[-1.75,.05,60]},c:{at:[.12,.10,115],look:"j"},j:{face:"neutral",at:[.86,-.22,-65],look:"c"},h:{at:[2.05,1.75,-140],look:"j"}},
   ["촌장",0,"요아힘, 잠깐 이리 오게. …가을 보름날, 마을 사람들 앞에서 수비대장 자리를 자네에게 맡길 생각이네.","Joachim, over here a moment. …At the autumn full moon, before the whole village, I mean to make you captain of the guard.","ヨアヒム、ちょっとこっちへ。…秋の満月の日、村の皆の前で、守備隊長の役目をお前に任せるつもりだ。","约阿希姆，过来一下。……秋天月圆那天，我打算当着全村人的面，把守备队长的位子交给你。","Joachim, lại đây một chút. …Đến rằm mùa thu, trước mặt cả làng, ta định giao chức đội trưởng cho cháu."],
   {j:{face:"worried"}},
   ["요아힘",0,"할리안이 맡아 온 자리입니다.","That post is Halian’s.","ハリアンが務めてきた役目です。","那一直是哈利安的位子。","Đó là vị trí của Halian ạ."],

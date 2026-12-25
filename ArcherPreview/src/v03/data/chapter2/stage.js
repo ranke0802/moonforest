@@ -33,7 +33,8 @@ export const STAGE_SETS=Object.freeze({
  // Under the old oak on the lookout hill, its trunk at their backs, the plains and the village road below.
  tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-10],j:[-.36,0,10]},look:{e:'j',j:'e'},cams:{e:{eye:[-.02,1.10,1.02],aim:[.35,.02,.76],drift:.03}}}),
  // Up in the bell tower: its boards are 5.82 m up, a rail on every side.
- tower:Object.freeze({at:TOWER,y:5.84,bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.04],hands:[1.40,1.26]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
+ // hide: the rope that is let down to the ground for the guards (militia-arms.js) went right through the picture, between the two (seen 2026-12-25).
+ tower:Object.freeze({at:TOWER,y:5.84,hide:Object.freeze(['v04-bell-rope']),bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.04],hands:[1.40,1.26]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
   // From outside, over the points of the palisade, the moon of that hour behind them (remaster-theme.js moonDirectionForHour 21.2).
   // Every other picture up here is taken from inside or over the rails: none of them may cut the two in half.
   cams:{moonwide:{eye:[-3.55,6.1,-1.35],aim:[1.05,1.12,1.95],drift:.01},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},two:{eye:[.12,1.95,1.62],aim:[0,0,.72],drift:.02},hands:{eye:[.10,.98,1.12],aim:[-.02,.08,.62],drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},
@@ -48,7 +49,7 @@ export const STAGE_SETS=Object.freeze({
  // The shaman's camp in the rain: Halian over the jars, the two of them behind him.
  camp:Object.freeze({at:{x:3.0,z:3.7},yaw:deg(35),out:deg(35),side:-1,people:{h:[.95,.85,-20],j:[-.62,-.35,12],e:[.15,-.62,10]},look:{e:'h',j:'h',h:'down'},reach:1.1}),
  // The last evening: outside the gate, the road down to the plains.
- road:Object.freeze({at:{x:-.3,z:61.2},yaw:deg(0),out:deg(0),side:1,people:{e:[.36,0,0],j:[-.36,0,0]},look:{e:'out',j:'out'},cams:{e:{eye:[-.30,1.42,1.52],aim:[.34,0,1.40],drift:.02},j:{eye:[.34,1.46,1.62],aim:[-.34,0,1.56],drift:.02},palms:{eye:[.05,1.05,.96],aim:[.02,-1,.70],drift:.03}}}),
+ road:Object.freeze({at:{x:-.3,z:61.2},clear:12,yaw:deg(0),out:deg(0),side:1,people:{e:[.36,0,0],j:[-.36,0,0]},look:{e:'out',j:'out'},cams:{e:{eye:[-.30,1.42,1.52],aim:[.34,0,1.40],drift:.02},j:{eye:[.34,1.46,1.62],aim:[-.34,0,1.56],drift:.02},palms:{eye:[.05,1.05,.96],aim:[.02,-1,.70],drift:.03}}}),
  dart:Object.freeze({at:{x:-.3,z:61},yaw:deg(0),out:deg(0),side:1,people:{j:[0,1.4,0],h:[.9,-3.6,-10]},look:{j:'h',h:'j'}}),
  // Where he fell. Nobody stands about and watches (clear: who of the village is sent out of the picture, in metres; 4.2 unless said).
  fallen:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,people:{j:[0,.5,90],e:[-.12,-.28,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},clear:40,cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[-.35,2.05,.92],aim:[-.06,.05,.46],drift:.03},high:{eye:[0,-.7,3.4],aim:[0,.2,.1],drift:.03}}}),

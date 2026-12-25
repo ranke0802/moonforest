@@ -67,6 +67,9 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const cover=(on,slow=false)=>{covered=on;veil.style.transitionDuration=slow?SLOW:'';veil.classList.toggle('is-on',on);};
  const mark=on=>{const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v04Stage='';else delete data.v04Stage;const now=api.world?.scene?.metadata;if(now)now.toldScene=on;api.world?.authoredPlacements?.hideChests?.(on);}; // faces keep more of their light in a told scene (character-air.js), and no treasure stands in it (town-treasure.js)
 
+ // What of the village hangs into this set's pictures (hide: names of nodes) is put away while it is up.
+ const put=[];const putAway=names=>{for(const node of put)if(!node.isDisposed())node.setEnabled(true);put.length=0;for(const name of names??[]){const node=api.world?.scene?.getTransformNodeByName?.(name);if(node?.isEnabled(false)){node.setEnabled(false);put.push(node);}}};
+
  // ---- people ----
  // A place in the set's own frame: metres to its right and ahead, a turn from its heading, and metres up from its floor.
  function spot(row){
@@ -330,7 +333,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const changed=setId!==id;if(way&&changed){way=null;carriage()?.end();}
   set=next.ride?{...next,at:{x:0,z:0}}:next;setId=id;active=true;mark(true);api.input?.setSuspended?.(true);
   if(next.ride&&!way){way={along:next.ride.from,speed:0,halt:false,time:0,fixed:null,edge:null};carriage().begin(next.ride.from,next.ride.aside??0);travel(0);camera.upperRadiusLimit=Math.max(camera.upperRadiusLimit,90);}
-  late.length=0;
+  late.length=0;if(changed)putAway(next.hide);
   if(changed)for(const role of ROLES){if(next.people[role]){if(!stand(role,next.people[role]))late.push(role);}else{const old=people.get(role);if(old){letGo(old);people.delete(role);}}}
   for(const one of people.values())if(changed||!one.pose)dress(one);
   const lead=people.get(party.active==='joachim'?'j':'e')??people.get('e')??people.get('j'),actor=api.getPlayer?.();
@@ -383,7 +386,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const lead=party.active==='joachim'?'j':'e',other=people.get(lead==='j'?'e':'j');
   for(const one of people.values())letGo(one);
   letBack();if(way){way=null;carriage()?.end();}
-  party.stage?.(null,other&&set&&!set.y&&!other.leave?{x:other.x,z:other.z,yaw:other.yaw}:null);people.clear();late.length=0;veiled.clear();close1=null;set=null;setId=null;mark(false);cover(dark||night);
+  party.stage?.(null,other&&set&&!set.y&&!other.leave?{x:other.x,z:other.z,yaw:other.yaw}:null);people.clear();late.length=0;veiled.clear();close1=null;set=null;setId=null;mark(false);putAway(null);cover(dark||night);
   if(camera&&saved){camera.lowerRadiusLimit=saved.lower;camera.upperRadiusLimit=saved.upper;camera.minZ=saved.minZ;camera.radius=saved.radius;camera.beta=saved.beta;camera.alpha=saved.alpha;}
   saved=null;api.input?.setSuspended?.(false);
  }
