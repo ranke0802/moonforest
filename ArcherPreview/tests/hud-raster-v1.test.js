@@ -44,7 +44,7 @@ test('cancel, focus loss, modal opening and blocked state clear cosmetic holds w
 
 test('runtime CSS references exactly two atlases and retains live circular map plus distinct PC/touch layouts',async()=>{
  const css=await fs.readFile(new URL('../src/hud-raster-v1.css',import.meta.url),'utf8'),code=await fs.readFile(new URL('../src/hud-raster-v1.js',import.meta.url),'utf8');
- assert.deepEqual([...css.matchAll(/url\('([^']+)'\)/g)].map(match=>match[1]),['./hud-v1-art/combat-press-4x4.png','./hud-v1-art/menu-press-4x4.png']);
+ assert.deepEqual([...css.matchAll(/url\('([^']+)'\)/g)].map(match=>match[1]),['./hud-v1-art/combat-press-4x4.webp','./hud-v1-art/menu-press-4x4.webp']);
  assert.match(css,/#dot-minimap canvas\{border-radius:50%/);assert.doesNotMatch(css,/content:'LIVE'/);assert.match(css,/#player-stamina\{grid-column:1;/);assert.match(css,/\[data-hud-input=pc\].*#joystick/);assert.match(css,/\[data-hud-input=touch\]/);assert.doesNotMatch(code,/requestAnimationFrame\(|setInterval\(|setTimeout\(/);
  const provenance=JSON.parse(await fs.readFile(new URL('../src/hud-v1-art/source.json',import.meta.url),'utf8'));assert.equal(provenance.files.length,2);for(const file of provenance.files){const bytes=await fs.readFile(new URL('../src/hud-v1-art/'+file.name,import.meta.url));assert.equal(bytes.readUInt32BE(16),1024);assert.equal(bytes.readUInt32BE(20),1024);}
 });

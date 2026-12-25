@@ -40,8 +40,8 @@ const OWNED = 'v03:stable:horse';
 // Pre-decode the riding HUD strips once the riding module loads so lazy CSS
 // background fetches never fail silently on mobile or drop after a GPU reset.
 const RIDE_SPRITE_URLS = Object.freeze({
-  toggle: new URL('./art/menu-press-ride-1x4.png', import.meta.url).href,
-  combat: new URL('./art/combat-press-ride-2x4.png', import.meta.url).href,
+  toggle: new URL('./art/menu-press-ride-1x4.webp', import.meta.url).href,
+  combat: new URL('./art/combat-press-ride-2x4.webp', import.meta.url).href,
 });
 function warmRideSpriteArt(doc, onBlob) {
   const Img = doc?.defaultView?.Image;

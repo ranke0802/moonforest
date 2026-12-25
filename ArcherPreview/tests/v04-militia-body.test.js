@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {NullEngine,Quaternion,Scene,TransformNode,Vector3} from '@babylonjs/core';
+import {ArcRotateCamera,NullEngine,Quaternion,Scene,TransformNode,Vector3} from '@babylonjs/core';
 import '@babylonjs/loaders/glTF/index.js';
 import {readMapContainer} from '../src/map-container.js';
 import {withResidentFaceRig} from '../src/v03/resident-face-models.js';
@@ -82,4 +82,27 @@ test('two guards, one picture: the later one refers to the first one’s upload,
  const a=await loadSharedPaint(scene,url,{},load),b=await loadSharedPaint(scene,url,{},load);assert.equal(a.meshes[0].material.albedoTexture.internal,b.meshes[0].material.albedoTexture.internal);assert.equal(refs,2);
  a.dispose();const c=await loadSharedPaint(scene,url,{},load);assert.equal(c.meshes[0].material.albedoTexture.internal,b.meshes[0].material.albedoTexture.internal);b.dispose();c.dispose();assert.equal(refs,0);
  const d=await loadSharedPaint(scene,url,{},load);assert.ok(d.meshes[0].material.albedoTexture.live);d.dispose();assert.equal(refs,0);
+});
+
+// 2026-12-25 (user: "병목부분 최적화해줘 … 품질도 중요해"): with the militia beside her a frame built three times the matrices of 0.3. The clip under a
+// fighter's own pose is only marked now, not built and thrown away; what is drawn is the same to the last bit.
+test('a fighter is drawn the same whether the clip under him was built or only marked, with fewer matrices',async t=>{
+ const {createCinematicPoseSampler}=await import('../src/cinematic-pose-sampler.js'),{Matrix}=await import('@babylonjs/core');
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;scene.activeCamera=new ArcRotateCamera('c',0,1,5,Vector3.Zero(),scene);let built=0;const compose=Matrix.ComposeToRef;Matrix.ComposeToRef=(...args)=>{built++;return compose.apply(Matrix,args);};
+ try{
+  const make=async build=>{const asset=await villager(scene,'smith'),root=new TransformNode('root',scene),carrier=new TransformNode('carrier',scene);root.rotationQuaternion=new Quaternion();carrier.parent=root;for(const group of asset.animationGroups)group.stop();for(const node of [...asset.meshes,...asset.transformNodes])if(!node.parent)node.parent=carrier;
+   const hips=asset.transformNodes.find(node=>node.name.endsWith('mixamorig:Hips'));for(const node of [root,carrier,...asset.meshes,...asset.transformNodes])node.computeWorldMatrix(true);const anchor=Vector3.TransformCoordinates(hips.getAbsolutePosition(),root.getWorldMatrix().clone().invert());
+   const sampler=createCinematicPoseSampler({actor:root,asset,config:{npc:{rootMotion:'in-place'}},npcCarrier:carrier,npcCarrierOrigin:carrier.position.clone(),npcMotionRoot:hips,npcMotionAnchor:anchor}),body=createMilitiaBody({drill:drill(),root,asset,height:1.75});body.draw({pose:null,stroke:null,at:0,arms:false,speed:0,yaw:0,reach:null},0);
+   return {asset,root,sampler,body,build,built:0};};
+  const seed=Math.random;Math.random=()=>.5;let full,lazy;try{full=await make(true);lazy=await make(false);}finally{Math.random=seed;}
+  const cut=drill().strokes.clips[FIGHTERS.smith.cuts[0]],nodes=[...full.asset.transformNodes,...full.asset.meshes].map((node,i)=>[node,[...lazy.asset.transformNodes,...lazy.asset.meshes][i]]),clips=full.asset.animationGroups.map(g=>g.name),walk=clips.includes('Casual_Walk')?'Casual_Walk':clips[0],stand=clips.includes('Idle_Stand')?'Idle_Stand':clips[0];
+  for(let k=0;k<160;k++){
+   const what={pose:k>=120&&k<145?'down':null,stroke:k>=60&&k<100?cut:null,at:(k-60)/40*cut.seconds,arms:k<150,speed:k<50?3:0,yaw:k*.02,reach:null};
+   for(const one of [full,lazy]){one.root.position.set(k*.04,0,k*.02);Quaternion.RotationYawPitchRollToRef(k*.02,0,0,one.root.rotationQuaternion);const before=built;one.sampler.sample([{clipId:k<50?walk:stand,time:k/60,weight:1}],0,false,one.build);one.body.draw(what,1/60);one.built+=built-before;}
+   scene.render();for(const one of [full,lazy]){const before=built;for(const node of [...one.asset.transformNodes,...one.asset.meshes])node.computeWorldMatrix();one.built+=built-before;}
+   for(const [a,b] of nodes)assert.ok(a.getWorldMatrix().equals(b.getWorldMatrix()),k+' '+a.name);
+   for(let s=0;s<full.asset.skeletons.length;s++){const a=full.asset.skeletons[s],b=lazy.asset.skeletons[s];a.prepare(true);b.prepare(true);assert.deepEqual(a.getTransformMatrices(null),b.getTransformMatrices(null));}
+  }
+  t.diagnostic(`matrices a frame ${Math.round(full.built/160)} -> ${Math.round(lazy.built/160)}`);assert.ok(lazy.built<full.built);
+ }finally{Matrix.ComposeToRef=compose;scene.dispose();engine.dispose();}
 });

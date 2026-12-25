@@ -408,11 +408,11 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     try{
      calm??=createCalmHead(record.encounter.asset);
      if(!calm.known){oneClip[0].clipId=baseIdle;oneClip[0].time=0;oneClip[0].weight=1;record.sampler.sample(oneClip,clock,false);calm.learn();}
-     if(w<1&&live.from){const prev=length(record,live.from)||4,a=twoClips[0],b=twoClips[1];a.clipId=live.from;a.time=live.fromTime%prev;a.weight=1-w;b.clipId=live.clip;b.time=live.clipTime%cur;b.weight=w;record.sampler.sample(twoClips,clock,false);}
-     else{const a=oneClip[0];a.clipId=live.clip;a.time=live.clipTime%cur;a.weight=1;record.sampler.sample(oneClip,clock,false);}
+     if(w<1&&live.from){const prev=length(record,live.from)||4,a=twoClips[0],b=twoClips[1];a.clipId=live.from;a.time=live.fromTime%prev;a.weight=1-w;b.clipId=live.clip;b.time=live.clipTime%cur;b.weight=w;record.sampler.sample(twoClips,clock,false,!!overlay);}
+     else{const a=oneClip[0];a.clipId=live.clip;a.time=live.clipTime%cur;a.weight=1;record.sampler.sample(oneClip,clock,false,!!overlay);}
      calmWeight+=((live.clip===baseIdle||live.clip===WALK?CALM.rest:CALM.gesture)-calmWeight)*Math.min(1,dt*6);calm.apply(calmWeight);
      // Its own stance over the standing clip; a walk or a gesture (a wave) has the arms.
-     if(profile.stance){stance??=createStance(record.encounter.actor,record.encounter.asset.transformNodes??[],STANCES[profile.stance])??NO_STANCE;const to=live.clip===baseIdle?1:0;stanceWeight+=Math.max(-dt/STANCE_FADE,Math.min(dt/STANCE_FADE,to-stanceWeight));stance.apply(ease(stanceWeight));}
+     if(profile.stance){stance??=createStance(record.encounter.actor,record.encounter.asset.transformNodes??[],STANCES[profile.stance],{kept:true})??NO_STANCE;const to=live.clip===baseIdle?1:0;stanceWeight+=Math.max(-dt/STANCE_FADE,Math.min(dt/STANCE_FADE,to-stanceWeight));stance.apply(ease(stanceWeight));}
      if(drive?run||drive.speed>2:RUNNERS.has(key)&&(run||live.mode==='walk')||run){run??=createRunStep(record.encounter.asset);run?.update(drive?drive.speed:live.mode==='walk'&&!live.turning&&RUNNERS.has(key)?live.actualSpeed:0,dt,scale);}
      if(layer){let own=false;try{own=layer(record.encounter.actor,record.encounter.asset,dt)===true;}catch(error){layer=null;console.warn('[MoonForest 0.4] cast layer stopped',error);}if(own){alive(record,dt,TOLD);return;}}
     }catch{return;}

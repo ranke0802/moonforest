@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseHTML} from 'linkedom';
-import {createTalkShots,TALK} from '../src/v03/talk-shots.js';
+import {createTalkShots,crowd,TALK} from '../src/v03/talk-shots.js';
 import {LENS,askew} from '../src/v03/party/stage-lens.js';
 import {createDialogue} from '../src/v03/dialogue.js';
 import {setTypewriterEnabled} from '../src/v03/typewriter.js';
@@ -83,7 +83,9 @@ test('who is with her and has words of his own is put beside her and seen from t
  const camera={...VIEW},player={position:{x:0,y:0,z:0},rotation:{y:0}},member={npc:{id:'chief',name:'촌장'},visual:{position:{x:0,y:0,z:1.6},height:1.7}},put=[];
  const api={world:{camera,riding:{active:false},terrain:{heightAt:()=>0,place(){}},navigation:{segmentClear:()=>true,free:()=>true}},getPlayer:()=>player,forwardYaw:()=>0};
  const he={id:'joachim',x:-.5,z:-.8},make=()=>createTalkShots({api,people:()=>[he],heroName:()=>'엘레나',third:()=>({id:'joachim',name:'요아힘',height:1.8}),stand:spot=>{put.push(spot);return true;},reduced:()=>true});
- let shots=make();shots.begin(member,['촌장','엘레나','촌장']);assert.equal(put.length,0,'he says nothing: he stays where he is');shots.line('요아힘',1,3);assert.notEqual(shots.shot,'guest');shots.end();
+ let shots=make();shots.begin(member,['촌장','엘레나','촌장']);// 2026-12-25: silent, he stood right behind the one who spoke. Now at her other shoulder, out of that picture, until the talk is over.
+ assert.equal(put.length,1);{const q=put[0],f=shots.cameraFocus,r=camera.radius*Math.sin(camera.beta),e={x:f.x+Math.cos(camera.alpha)*r,z:f.z+Math.sin(camera.alpha)*r};assert.equal(shots.shot,'them');assert.ok(q.z<player.position.z+.05&&Math.hypot(q.x-player.position.x,q.z-player.position.z)>.7);assert.equal(crowd(e,member.visual.position,[q]),0,'not in the picture');assert.equal(crowd(e,member.visual.position,[{x:.05,z:2.6}]),1,'as he had been');}
+ shots.line('요아힘',1,3);assert.notEqual(shots.shot,'guest');shots.end();assert.equal(put.at(-1),null);put.length=0;
  shots=make();assert.ok(shots.begin(member,['촌장','요아힘','엘레나']));const spot=put[0];assert.ok(spot);
  for(const one of [player.position,member.visual.position])assert.ok(Math.hypot(one.x-spot.x,one.z-spot.z)>.7);
  shots.line('요아힘',1,3);assert.equal(shots.shot,'guest');const f=shots.cameraFocus,r=camera.radius*Math.sin(camera.beta),e={x:f.x+Math.cos(camera.alpha)*r,z:f.z+Math.sin(camera.alpha)*r};
@@ -91,4 +93,11 @@ test('who is with her and has words of his own is put beside her and seen from t
  for(const one of [player.position,member.visual.position])assert.ok(Math.hypot(one.x-e.x,one.z-e.z)>=TALK.near-1e-6,'nobody in the lens');
  shots.line('엘레나',2,3);assert.equal(shots.shot,'hero');shots.line('요아힘',1,3);shots.line('촌장',2,3);assert.equal(shots.shot,'them');
  shots.end();assert.equal(put.at(-1),null);for(const key of Object.keys(VIEW))assert.equal(camera[key],VIEW[key],key);
+});
+test('of two sides the one with fewer people behind the speaker is taken',()=>{
+ const camera={...VIEW},player={position:{x:0,y:0,z:0},rotation:{y:0}},member={npc:{id:'youth',name:'제프리'},visual:{position:{x:0,y:0,z:1.6},height:1.7}};
+ const api={world:{camera,riding:{active:false},terrain:{heightAt:()=>0,place(){}},navigation:{segmentClear:()=>true,free:()=>true}},getPlayer:()=>player,forwardYaw:()=>0};
+ const eye=people=>{const shots=createTalkShots({api,people:()=>people,reduced:()=>true});shots.begin(member);const f=shots.cameraFocus,r=camera.radius*Math.sin(camera.beta),e={x:f.x+Math.cos(camera.alpha)*r,z:f.z+Math.sin(camera.alpha)*r};shots.end();return e;};
+ const empty=eye([]),behind={x:member.visual.position.x+(member.visual.position.x-empty.x)*1.3,z:member.visual.position.z+(member.visual.position.z-empty.z)*1.3};assert.equal(crowd(empty,member.visual.position,[behind]),1);
+ const other=eye([behind]);assert.equal(crowd(other,member.visual.position,[behind]),0,'the other side');assert.ok(Math.sign(other.x)!==Math.sign(empty.x));
 });

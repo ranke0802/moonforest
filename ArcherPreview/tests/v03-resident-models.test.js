@@ -187,3 +187,36 @@ test('the chief stands with his arms crossed all through his standing clip, and 
   }
  }finally{scene.dispose();engine.dispose();}
 });
+
+// 2026-12-25 (user: "병목부분 최적화해줘 지금 전체 적으로 느림"): the pose is the same to the last bit, with a small share of the matrices.
+test('the crossed arms are solved on the sampled body without building every ancestor again, bit for bit the same',async t=>{
+ const {createStance,STANCES}=await import('../src/v03/villager-stance.js'),{createCinematicPoseSampler}=await import('../src/cinematic-pose-sampler.js'),{CAST_MODELS}=await import('../src/v03/cast-models.js'),{Matrix}=await import('@babylonjs/core');
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;let built=0;const compose=Matrix.ComposeToRef;Matrix.ComposeToRef=(...args)=>{built++;return compose.apply(Matrix,args);};
+ try{
+  const entry=CAST_ENTRIES.find(row=>row.assetId===CAST_MODELS.chief),make=async kept=>{const c=await geometryOnly(scene,modelFile(entry.runtime.model));c.addAllToScene();const actor=new TransformNode('chief',scene);actor.rotationQuaternion=new Quaternion();for(const node of c.rootNodes)node.parent=actor;for(const group of c.animationGroups)group.stop();
+   return {c,actor,sampler:createCinematicPoseSampler({actor,asset:c,config:{}}),stance:createStance(actor,c.transformNodes,STANCES.crossed,{kept}),built:0};};
+  const full=await make(false),kept=await make(true),nodes=full.c.transformNodes.map((node,i)=>[node,kept.c.transformNodes[i]]),clip=full.c.animationGroups.find(group=>group.name==='Idle_Stand'),seconds=(clip.to-clip.from)/60;
+  for(let k=0;k<40;k++){
+   for(const one of [full,kept]){one.actor.position.set(k*.05,0,-k*.03);one.actor.computeWorldMatrix(true);one.sampler.sample([{clipId:'Idle_Stand',time:seconds*k/40,weight:1}],0,false);const before=built;one.stance.apply(k<30?1:.4,k>20?.1:0);one.built+=built-before;}
+   for(const [a,b] of nodes)if(a.rotationQuaternion)assert.ok(a.rotationQuaternion.equals(b.rotationQuaternion),k+' '+a.name);
+   // A forced walk over the kept one changes nothing: what it left is what is drawn.
+   for(const [a,b] of nodes){const p=b.computeWorldMatrix().clone();assert.ok(p.equals(b.computeWorldMatrix(true)),'left behind: '+b.name);assert.ok(p.equals(a.computeWorldMatrix(true)),b.name);}
+  }
+  t.diagnostic(`matrices a pose ${Math.round(full.built/40)} -> ${Math.round(kept.built/40)}`);assert.ok(kept.built<full.built*.25);
+ }finally{Matrix.ComposeToRef=compose;scene.dispose();engine.dispose();}
+});
+
+test('a resident who walks in place is put over his anchor from one branch, not from the whole body twice',async t=>{
+ const {createCinematicPoseSampler}=await import('../src/cinematic-pose-sampler.js'),{CAST_MODELS}=await import('../src/v03/cast-models.js'),{Matrix}=await import('@babylonjs/core');
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;let built=0;const compose=Matrix.ComposeToRef;Matrix.ComposeToRef=(...args)=>{built++;return compose.apply(Matrix,args);};
+ try{
+  const entry=CAST_ENTRIES.find(row=>row.assetId===CAST_MODELS.chief),c=await geometryOnly(scene,modelFile(entry.runtime.model));c.addAllToScene();const actor=new TransformNode('actor',scene),carrier=new TransformNode('carrier',scene);actor.rotationQuaternion=Quaternion.RotationYawPitchRoll(.7,0,0);actor.position.set(4,1,-3);carrier.parent=actor;for(const node of [...c.meshes,...c.transformNodes])if(!node.parent)node.parent=carrier;for(const group of c.animationGroups)group.stop();
+  const hips=c.transformNodes.find(node=>node.name.endsWith('mixamorig:Hips')),here=()=>{for(const node of [actor,carrier,...c.meshes,...c.transformNodes]){node.markAsDirty();node.computeWorldMatrix(true);}return Vector3.TransformCoordinates(hips.getAbsolutePosition(),actor.getWorldMatrix().clone().invert());};
+  const anchor=here(),encounter={actor,asset:c,config:{npc:{rootMotion:'in-place'}},npcCarrier:carrier,npcCarrierOrigin:carrier.position.clone(),npcMotionRoot:hips,npcMotionAnchor:anchor},sampler=createCinematicPoseSampler(encounter),count=c.transformNodes.length+c.meshes.length;
+  const clip=c.animationGroups.find(group=>group.name==='Casual_Walk')??c.animationGroups[0];
+  for(let k=0;k<20;k++){
+   const before=built;sampler.sample([{clipId:clip.name,time:k*.07,weight:1}],0,false);const n=built-before;assert.ok(n<count*1.5,`${n} matrices for ${count} nodes`);
+   const drawn=c.transformNodes.map(node=>node.computeWorldMatrix().clone()),at=here();assert.ok(Math.hypot(at.x-anchor.x,at.z-anchor.z)<1e-5,`${k}: ${Math.hypot(at.x-anchor.x,at.z-anchor.z)}`);c.transformNodes.forEach((node,i)=>assert.ok(drawn[i].equals(node.computeWorldMatrix(true)),node.name));
+  }
+ }finally{Matrix.ComposeToRef=compose;scene.dispose();engine.dispose();}
+});

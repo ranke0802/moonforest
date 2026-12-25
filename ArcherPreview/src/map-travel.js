@@ -1,3 +1,4 @@
+import {setDisabled,setHidden} from './dom-write.js';
 import {createPortalMist} from './portal-mist.js';
 import {mapPortals,portalAvailable,travelUrl} from './map-route.js';
 import {VILLAGE_GROUND_ROUTES,sampleGroundCurve,exitRoadX,inVillageExitCorridor,VILLAGE_EXIT_LIMIT,villageTravelLimit} from './village-ground-layout.js';
@@ -155,7 +156,7 @@ export function createMapPortal(world,{button,getState,onTravel,storage,persistT
     }
     if(position){let best=portals[0];for(let i=1;i<portals.length;i++){const b=portals[i];best=Math.hypot(position.x-best.x,position.z-best.z)<Math.hypot(position.x-b.x,position.z-b.z)?best:b;}portal=best;}
     const near=state.position&&(inside(portal,state)||Math.hypot(state.position.x-portal.x,state.position.z-portal.z)<6);
-    available=portal!==disarmed&&canUse(portal,state);button.hidden=!near||caveCrossing(portal);button.disabled=!available;
+    available=portal!==disarmed&&canUse(portal,state);setHidden(button,!near||caveCrossing(portal));setDisabled(button,!available);
     if((portal.roadPassage||caveCrossing(portal))&&available&&!asking&&!automaticPending){automaticPending=true;activate();return;}
     if(available&&(portal!==readyPortal||portal.label!==readySource)){readyPortal=portal;readySource=portal.label;readyLabel=`${tr(portal.label)} · T`;}
     const label=available?readyLabel:tr(state.enemies>0?'전투 종료 후 이동 가능':'이동 지점에 가까이 가세요');

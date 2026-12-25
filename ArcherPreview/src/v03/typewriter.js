@@ -30,6 +30,11 @@ const stepCost=(chars,i,pace=1)=>((isSpace(chars[i])?0:CHAR_MS)+(i>0?pauseAfter(
 // The first character shows at once; this is the time to the last one.
 export function typingMs(text,pace=1){const chars=Array.from(String(text??''));let ms=0;for(let i=1;i<chars.length;i++)ms+=stepCost(chars,i,pace);return ms;}
 
+// How long a person takes to say it aloud: seven syllables a second (Korean, kana, hanzi), or sixteen letters, and a breath where a sentence ends.
+// The line is written out in a fifth of that, and a mouth that stopped with the writing hung shut over the words (user 2026-12-25: "생활반응 없음").
+const SYLLABLE_MS=143,LETTER_MS=62,BREATH_MS=260,WIDE=/[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af]/;
+export function speakingMs(text){let ms=0;for(const ch of String(text??''))ms+=isQuiet(ch)?SENTENCE.has(ch)?BREATH_MS:COMMA.has(ch)?BREATH_MS/2:0:WIDE.test(ch)?SYLLABLE_MS:LETTER_MS;return Math.min(9000,ms);}
+
 // Global switch: null follows the page (?typewriter=0).
 // The OS "reduce motion" setting no longer turns typing off (user, 2026-11-22: a desktop with
 // Windows animation effects off showed every line at once). Typing is how the lines are read,

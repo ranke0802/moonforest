@@ -141,7 +141,11 @@ export class MourningCameraBounds{
   }
   intersectsCamera(camera=this.scene.activeCamera){
     if(!camera||camera.getScene()!==this.scene||!this.update())return true;
-    camera.getViewMatrix();camera.getProjectionMatrix();const transform=camera.getTransformationMatrix(),m=transform.m,padding=this.outlinePadding();
+    camera.getViewMatrix();camera.getProjectionMatrix();const transform=camera.getTransformationMatrix(),m=transform.m;
+    // Every mesh of the actor asks in turn, and the ink of all of them was measured again for each: once a drawing is enough.
+    const drawing=this.scene.getRenderId(),ofFrame=this.scene.getFrameId(),passId=this.scene.getEngine().currentRenderPassId;
+    if(this.inkDrawing!==drawing||this.inkFrame!==ofFrame||this.inkPass!==passId){this.inkDrawing=drawing;this.inkFrame=ofFrame;this.inkPass=passId;this.ink=this.outlinePadding();}
+    const padding=this.ink;
     if(!padding||!affine(camera.getWorldMatrix().m)||!allFinite(m))return true;
     const engine=this.scene.getEngine(),{width,height}=canvasCss(engine),pass=engine.currentRenderPassId;
     let matrixChanged=false;for(let i=0,last=this.cameraMatrix;i<m.length;i++)if(last[i]!==m[i]){matrixChanged=true;break;}

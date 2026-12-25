@@ -4,6 +4,7 @@
 // per-pass storage (also used by WebGPU) for village sources and their LODs.
 // Only small transform/attribute buffers are separated; geometry and textures
 // remain shared. Call before registering custom instance attributes or drawing.
+import {skipSameInstanceUploads} from './instance-upload-skip.js';
 import {prepareShadowFade} from './village-shadow-fade.js';
 import {prepareVillageInstanceAttributes} from './village-instance-attributes.js';
 
@@ -71,7 +72,7 @@ function recoverVillageSourceOnRestore(mesh){
 
 export function prepareVillageInstancing(meshes,{recoverContext=false}={}){
   for(const mesh of meshes)if(mesh.getTotalVertices?.()>0){
-    mesh._instanceDataStorage.useMonoDataStorageRenderPass=false;prepareShadowFade(mesh);prepareVillageInstanceAttributes(mesh,{repairPassCapacity:recoverContext});
+    mesh._instanceDataStorage.useMonoDataStorageRenderPass=false;prepareShadowFade(mesh);prepareVillageInstanceAttributes(mesh,{repairPassCapacity:recoverContext});skipSameInstanceUploads(mesh);
     if(recoverContext)recoverVillageSourceOnRestore(mesh);
   }
 }

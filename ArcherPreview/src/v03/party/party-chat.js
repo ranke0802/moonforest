@@ -15,7 +15,8 @@ html[data-v03-talk] .v04-chat,html[data-loading] .v04-chat{visibility:hidden}
 `;
 export const readingTime=text=>Math.max(1.9,Math.min(6.5,1.25+[...String(text)].length*(/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(text)?.105:.055)));
 
-export function createPartyChat({doc,host=doc.body}){
+// onSay(who, text): whose line has come up, for the mouth that says it; (null) when the talk is over.
+export function createPartyChat({doc,host=doc.body,onSay=null}){
  if(doc.head&&!doc.getElementById(STYLE)){const style=doc.createElement('style');style.id=STYLE;style.textContent=CSS;doc.head.append(style);}
  const box=doc.createElement('div'),who=doc.createElement('b'),text=doc.createElement('span');box.className='v04-chat';box.setAttribute('role','status');box.append(who,text);host?.append(box);
  let lines=null,index=0,left=0,gap=0,id=null,onEnd=null,onEach=null;
@@ -29,8 +30,8 @@ export function createPartyChat({doc,host=doc.body}){
   if(!Number.isFinite(at)||own<=0||at>=(parseFloat(doc.defaultView?.getComputedStyle?.(box).bottom)||0)+(box.offsetHeight||1e3)-2)return;box.style.bottom=Math.round(at+own+10)+'px';
  }
  const hide=()=>box.classList.remove('is-in');
- function show(){const line=lines[index];who.textContent=line.who?speaker(line.who):'';text.textContent=line.text;left=line.seconds??readingTime(line.text);clear(true);box.classList.add('is-in');onEach?.(index,line);}
- function over(whole){const done=onEnd;lines=null;id=null;onEnd=onEach=null;done?.(whole);}
+ function show(){const line=lines[index];who.textContent=line.who?speaker(line.who):'';text.textContent=line.text;left=line.seconds??readingTime(line.text);clear(true);box.classList.add('is-in');onSay?.(line.who??null,line.text);onEach?.(index,line);}
+ function over(whole){onSay?.(null);const done=onEnd;lines=null;id=null;onEnd=onEach=null;done?.(whole);}
  return {
   element:box,get active(){return lines!==null;},get id(){return id;},get index(){return lines?index:-1;},
   // end(whole): called once, always: true when the last line has been read, false when the talk was broken off (whoever waits

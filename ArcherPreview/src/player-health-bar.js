@@ -1,3 +1,5 @@
+import {setHidden} from './dom-write.js';
+import {canvasCss} from './canvas-size.js';
 import { Vector3 } from '@babylonjs/core';
 import { projectBossHealth } from './boss-health-bar.js';
 import {markerScreenAngle} from './combat-readability.js';
@@ -24,9 +26,10 @@ export class PlayerHealthBar {
     this.marker=document.createElement('div');this.marker.className='player-ground-marker';this.marker.hidden=true;this.marker.setAttribute('aria-hidden','true');
     this.arrow=document.createElement('i');this.marker.append(this.arrow);this.element.parentElement.append(this.marker);
   }
-  update(scene, { visible, actor, head, hp, maxHp, stamina=100, maxStamina=100, marker }, projection) {
-    this.marker.hidden=true;
-    if (!visible || !actor) { this.element.hidden = true; return; }
+  update(scene, state, projection) {setHidden(this.marker,!this.draw(scene,state,projection));}
+  // True when the ground marker is to be seen this frame.
+  draw(scene, { visible, actor, head, hp, maxHp, stamina=100, maxStamina=100, marker }, projection) {
+    if (!visible || !actor) { setHidden(this.element,true); return false; }
     const value = Math.max(0, Math.min(maxHp, hp));
     // The snapshot text is rebuilt only when value or maxHp changed (NaN-aware): the same text and test as before.
     if (!this.snapshotParts || !(value === this.snapshotValue || value !== value && this.snapshotValue !== this.snapshotValue) || !(maxHp === this.snapshotMax || maxHp !== maxHp && this.snapshotMax !== this.snapshotMax)) {
@@ -47,20 +50,21 @@ export class PlayerHealthBar {
       // Nearly spent (0.3 colours it, v03.css): written only when the state flips.
       const tired=staminaValue/staminaMax<.25;if(tired!==this.tired){this.tired=tired;this.element.dataset.tired=String(tired);}
     }
-    this.element.hidden=false;
+    setHidden(this.element,false);
     // A marker is opt-in only with a positive structure line-of-sight check.
     // A missing callback/result never turns this into a through-wall locator.
-    if(!marker?.enabled||marker.clearToPlayer!==true||value<=0)return;
+    if(!marker?.enabled||marker.clearToPlayer!==true||value<=0)return false;
     this.foot.copyFrom(actor.position);if(Number.isFinite(marker.groundY))this.foot.y=marker.groundY;this.foot.y+=.06;
-    const canvas=projection?null:scene.getEngine().getRenderingCanvas(),project=point=>projection?projection.project(point):projectBossHealth(scene,point,canvas.clientWidth,canvas.clientHeight);
-    const point=project(this.foot);if(!point.visible)return;const foot={x:point.x,y:point.y};
+    const css=projection?null:canvasCss(scene.getEngine()),project=point=>projection?projection.project(point):projectBossHealth(scene,point,css.width,css.height);
+    const point=project(this.foot);if(!point.visible)return false;const foot={x:point.x,y:point.y};
     actor.getDirectionToRef(this.forward,this.direction);this.direction.normalize();
     const length=playerDimensions(actor).markerLength;
     this.tip.copyFrom(this.foot).addInPlaceFromFloats(this.direction.x*length,this.direction.y*length,this.direction.z*length);
-    const tip=project(this.tip);if(!tip.visible)return;const angle=markerScreenAngle(foot,tip);if(angle===null)return;
+    const tip=project(this.tip);if(!tip.visible)return false;const angle=markerScreenAngle(foot,tip);if(angle===null)return false;
     const transform=`translate3d(${foot.x}px,${foot.y}px,0) translate(-50%,-50%)`;
     if(this.marker.style.transform!==transform)this.marker.style.transform=transform;
-    const rotate=`rotate(${angle}rad)`;if(this.arrow.style.transform!==rotate)this.arrow.style.transform=rotate;this.marker.hidden=false;
+    const rotate=`rotate(${angle}rad)`;if(this.arrow.style.transform!==rotate)this.arrow.style.transform=rotate;
+    return true;
   }
   dispose(){this.marker.remove();this.element.remove();}
 }

@@ -17,6 +17,7 @@
 //   3. Strict Zero Body Penetration: 14 live body/pauldron/arm/leg/scabbard/shield capsules +
 //      spine-tilted Hips->Spine2 torso anti-tunneling guard so cloth drapes freely OVER moving
 //      pauldrons/arms without gluing or penetrating armor, legs, or scabbard.
+import {createJointLine} from '../pose-matrices.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
@@ -699,6 +700,10 @@ const BODY_CAPSULES=Object.freeze([
  ['mixamorig:RightLeg','mixamorig:RightFoot',0.100],
 ]);
 
+// The body's joints built once a step instead of on every question; the cloth is the same to the last bit (v04-cape-same-cloth.test.js).
+// Off with ?capepose=full, to see both side by side.
+const FRESH_ONCE=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('capepose')!=='full';}catch{return true;}})();
+
 export function createRoyalCapeMesh({
  scene,
  root,
@@ -707,6 +712,7 @@ export function createRoyalCapeMesh({
  scabbardAnchor=null,
  shadows=null,
  lighting=null,
+ freshOnce=FRESH_ONCE,
 }={}){
  const nodes=new Map();
  for(const node of root?.getDescendants?.(false)??[]){
@@ -1038,13 +1044,13 @@ export function createRoyalCapeMesh({
   }
  }
 
- function fillBodyGuard(m,relScale){
+ function fillBodyGuard(m,relScale,force=true){
   const ax=sim.pin[(C-1)*3]-sim.pin[0],az=sim.pin[(C-1)*3+2]-sim.pin[2];
   const aLen=Math.hypot(ax,az)||1;
   const rx=ax/aLen,rz=az/aLen;
   const fx=-rz,fz=rx;
-  const hm=hips?hips.computeWorldMatrix(true).m:m;
-  const nm=neck?neck.computeWorldMatrix(true).m:m;
+  const hm=hips?hips.computeWorldMatrix(force).m:m;
+  const nm=neck?neck.computeWorldMatrix(force).m:m;
   bodyGuard[0]=hm[12];
   bodyGuard[1]=hm[13];
   bodyGuard[2]=hm[14];
@@ -1077,6 +1083,9 @@ export function createRoyalCapeMesh({
    if(!seen.has(bodyCaps[n].b)){seen.add(bodyCaps[n].b);uniqueCapNodes.push(bodyCaps[n].b);}
   }
  }
+ // Every joint the cloth asks about, brought up to date once a step from the top down. Asking each by force built all its ancestors
+ // again: some twenty joints, a dozen matrices each (2026-12-25). A joint outside the body keeps the forced way.
+ const bodyLine=createJointLine(root,[spine2,hips,neck,head,headTop,rUpLeg,rLeg,lUpLeg,lLeg,...uniqueCapNodes].filter(Boolean)),forced=!(freshOnce&&bodyLine.whole);
  function syncGeometry(m){
   const halfT=0.0024;
   let r0ox=0,r0oy=0,r0oz=-halfT,r0nx=0,r0ny=0,r0nz=-1;
@@ -1147,14 +1156,15 @@ export function createRoyalCapeMesh({
 
  function step(dt,{floorY=null,virtualVel=null,mounted=false}={}){
   if(!enabled||!royalVisible||!spine2.isEnabled?.(true)||root.isDisposed?.())return false;
-  const world=spine2.computeWorldMatrix(true),m=world.m;
+  if(!forced)bodyLine.freshen();
+  const world=spine2.computeWorldMatrix(forced),m=world.m;
   const curScale=Math.hypot(m[0],m[1],m[2])||SPINE2_BIND_SCALE;
   const relScale=curScale/SPINE2_BIND_SCALE;
 
   readRow0Pins(m);
-  const {fx,fz}=fillBodyGuard(m,relScale);
+  const {fx,fz}=fillBodyGuard(m,relScale,forced);
 
-  for(let u=0;u<uniqueCapNodes.length;u++)uniqueCapNodes[u].computeWorldMatrix(true);
+  for(let u=0;u<uniqueCapNodes.length;u++)uniqueCapNodes[u].computeWorldMatrix(forced);
   let nCap=0;
   for(let n=0;n<bodyCaps.length;n++){
    const item=bodyCaps[n];
@@ -1169,14 +1179,14 @@ export function createRoyalCapeMesh({
   // Full 3D cranium + wide rear bob-hair colliders anchored to mixamorig:Head (strictly above Row 0/1 in idle,
   // protecting Warrior_Hair_Mesh's 42cm bob flare from every angle during jumps, plunges, and 360-deg flips!).
   if(head){
-   const hm=head.computeWorldMatrix(true).m;
+   const hm=head.computeWorldMatrix(forced).m;
    const hx=hm[12],hy=hm[13],hz=hm[14];
    let ux=0,uy=1,uz=0;
    if(headTop){
-    const tm=headTop.computeWorldMatrix(true).m;
+    const tm=headTop.computeWorldMatrix(forced).m;
     ux=tm[12]-hx;uy=tm[13]-hy;uz=tm[14]-hz;
    }else if(neck){
-    const nm=neck.computeWorldMatrix(true).m;
+    const nm=neck.computeWorldMatrix(forced).m;
     ux=hx-nm[12];uy=hy-nm[13];uz=hz-nm[14];
    }
    const uLen=Math.hypot(ux,uy,uz);
@@ -1221,7 +1231,7 @@ export function createRoyalCapeMesh({
    nCap++;
   }
   if(rUpLeg&&rLeg){
-   const mA=rUpLeg.computeWorldMatrix(true).m,mB=rLeg.computeWorldMatrix(true).m;
+   const mA=rUpLeg.computeWorldMatrix(forced).m,mB=rLeg.computeWorldMatrix(forced).m;
    const o=nCap*CAPSULE_STRIDE;
    const bk=-0.016*relScale;
    capsules[o]=mA[12]+fx*bk;capsules[o+1]=mA[13]-0.05*relScale;capsules[o+2]=mA[14]+fz*bk;
@@ -1230,7 +1240,7 @@ export function createRoyalCapeMesh({
    nCap++;
   }
   if(lUpLeg&&lLeg){
-   const mA=lUpLeg.computeWorldMatrix(true).m,mB=lLeg.computeWorldMatrix(true).m;
+   const mA=lUpLeg.computeWorldMatrix(forced).m,mB=lLeg.computeWorldMatrix(forced).m;
    const o=nCap*CAPSULE_STRIDE;
    const bk=-0.016*relScale;
    capsules[o]=mA[12]+fx*bk;capsules[o+1]=mA[13]-0.05*relScale;capsules[o+2]=mA[14]+fz*bk;

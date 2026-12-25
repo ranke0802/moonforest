@@ -8,8 +8,12 @@ import {prepareTreeOcclusion} from '../src/tree-occlusion.js';
 import {applyVillageToon} from '../src/village-toon.js';
 import {VillageOutlines} from '../src/village-outlines.js';
 import {installVillageShadowFade} from '../src/village-shadow-fade.js';
+import {setInstanceUploadSkip} from '../src/instance-upload-skip.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
 
+// These tests count what is packed and sent for every draw; leaving out equal
+// lists has its own tests (v04-instance-uploads.test.js).
+setInstanceUploadSkip(false);
 const native=Mesh.prototype._processInstancedBuffers;
 const digest=(data,count)=>createHash('sha256').update(Buffer.from(data.buffer,data.byteOffset,count*data.BYTES_PER_ELEMENT)).digest('hex');
 

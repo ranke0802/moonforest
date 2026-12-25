@@ -32,8 +32,9 @@ export function sceneryPrefetchPaths(paths){
   for(const path of paths){
     const slash=path.lastIndexOf('/'),file=path.slice(slash+1);
     if(UNREFERENCED_SET.has(file))continue;
-    if(decoderReady&&path.endsWith('.jpg')&&(Object.hasOwn(SCENERY_COLORS,file)||tier?.[file]))continue;
     let next=path;
+    // The picture that will be read instead is fetched with the rest. Left out, the 4.7 MB grass came alone after everything else (2026-12-25).
+    if(decoderReady&&path.endsWith('.jpg')&&(Object.hasOwn(SCENERY_COLORS,file)||tier?.[file]))next=path.slice(0,slash+1)+(tier?.[file]??SCENERY_COLORS[file]);
     if(swapActors&&path.endsWith('.png')&&Object.hasOwn(ACTOR_PNG_REPLACEMENTS,file)){
       next=path.slice(0,slash+1)+ACTOR_PNG_REPLACEMENTS[file];
     }

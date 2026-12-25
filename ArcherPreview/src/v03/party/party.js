@@ -341,11 +341,13 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // ---- the one who is not played ----
  // How they look while they talk, outside a told picture (there party/stage-director.js has their faces): a line's cue {e:{face},j:{face}};
 // null: the talk is over. Each keeps the face until another is asked for.
-let moody=false;const FACED=Object.freeze([['e','elena'],['j','joachim']]);
+let moody=false;const FACED=Object.freeze([['e','elena'],['j','joachim']]),NAMED=Object.freeze({elena:'엘레나',joachim:'요아힘'});
 function mood(cue){
  if(stageAct||!cue&&!moody)return;moody=!!cue&&(moody||!!(cue.e?.face||cue.j?.face));
  for(const [role,id] of FACED){const face=cue?cue[role]?.face:'neutral';if(face)bodies.get(id)?.record?.living?.face?.(face);}
 }
+// Whose words are on the screen: that mouth moves for so many seconds, the other's is still.
+function speak(who,seconds=0){for(const [,id] of FACED)bodies.get(id)?.record?.living?.speak?.(who===NAMED[id]?seconds:0);}
 const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.shown&&(id!==active||stageAct&&at&&Math.hypot(body.place.x-at.x,body.place.z-at.z)>.5))fn(body.place.x,body.place.y,body.place.z,SHADE,SHADE,body.yaw);};
  const around={leader,foes:null,alert:false,navigation:null,limit:null,regards:null}; // what the ally looks at, rewritten each frame
  function fenced(foe,{power,heavy,sweep}){
@@ -696,7 +698,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
     magic.ring({x:s.x,y:at.y??y,z:s.z,radius:vain?.5+.35*k:1.15,seconds:s.seconds+.1,dark:dark?1:0,strength:vain?.45*k:.8});sound('v04_heal_prayer',{volume:vain?.32+.4*k:1,rate:vain?.92+.04*k:1});return;}
    magic.ring({x:at.x,y:at.y??y,z:at.z,radius:vain?1.25:1.7,seconds:vain?1.1:1.8,dark:dark?1:0,strength:vain?.8:1});magic.burst(at.x,(at.y??y)+.55,at.z,{size:vain?.9:1.35,dark:dark?1:0,seconds:vain?.7:.9});if(!vain)vfx()?.blessing?.({x:at.x,y:at.y??y,z:at.z},{kind:'heal'});sound('v04_heal_prayer',{volume:vain?.68:1,rate:vain?.92:1});},
   // The next heal and blessing are there at once (a step or a lesson that asks for one).
-  anew,freshen(){healWait=blessWait=0;},unbless(){if(blessed>0)endBless();},
+  anew,speak,freshen(){healWait=blessWait=0;},unbless(){if(blessed>0)endBless();},
   // Once per game frame. state: {playing, blocked}.
   update(dt,state){
    playing=!!state?.playing&&!state.blocked;drawDt=Math.min(.1,drawDt+Math.max(0,dt));

@@ -42,7 +42,7 @@ import {createCoachDrillController} from './story-coach-drill.js';
 import {createPartyLessons} from './party/party-lessons.js';
 import {BASICS} from './chapter-progress.js';
 import {createTalkShots} from './talk-shots.js';
-import {typingMs} from './typewriter.js';
+import {speakingMs} from './typewriter.js';
 import {createHeroBlink} from './hero-blink.js';
 import {createSeasonTint} from './season-tint.js';
 import {SIGNATURE_SFX} from './combat-feel.js';
@@ -2080,14 +2080,14 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  function blinkHero(dt){
   const on=!content.PARTY&&!!inPicture();if(on)void heroLids();lids.made?.update(dt,on,scene.active&&scene.sleeping&&scene.doze>.35);
  }
- // Whoever says a line moves the mouth as long as it is being written (cast-life.js); whoever spoke before is silent.
+ // Whoever says a line moves the mouth as long as it takes to say it (cast-life.js), or until the next line; whoever spoke before is silent.
  function speaks(who,text){
   let one=null;const me=api.getPlayer?.()?.position;let least=Infinity;
   for(const member of cast){if(member.npc.name!==who||!member.visual?.speak)continue;const at=member.visual.position??member,far=me?(at.x-me.x)**2+(at.z-me.z)**2:0;if(far<least){least=far;one=member;}}
   for(const member of cast)if(member!==one)member.visual?.speak?.(0);
-  one?.visual.speak(text?typingMs(text)/1000+.2:0);
+  const seconds=text?speakingMs(text)/1000:0;one?.visual.speak(seconds);told?.party?.speak?.(who,seconds);
  }
- function sayOver(member,text,seconds=2.4,float=false){if(!float)member.visual?.speak?.(Math.min(seconds,typingMs(text)/1000+.4));bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text,{float,who:nameOver(member)});}
+ function sayOver(member,text,seconds=2.4,float=false){if(!float)member.visual?.speak?.(Math.min(seconds,speakingMs(text)/1000));bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text,{float,who:nameOver(member)});}
  function clearBubble(){if(!bubble.member)return;bubble.member=null;hud.setBubble(null);}
  function updateBubble(dt){
   const member=bubble.member;if(!member)return;
@@ -2390,7 +2390,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   allows,
   ambushGuardPose,
   beginAmbushScene,
-  get sceneActive(){return scene.active;},
+  get sceneActive(){return scene.active;},speaks,
+  // The camera stands before somebody: a talk's shot, people gathered for one, a told picture.
+  get nearPicture(){return gather.shotUp||shots.active||told?.stage?.active===true;},
   // True while a new game's opening scene has not been able to start yet.
   get scenePending(){return scene.pending;},
   get cameraFocus(){return scene.active?scene.cameraFocus:gather.cameraFocus??shots.cameraFocus??told?.stage?.cameraFocus??told?.turn?.cameraFocus??elenaFight.cameraFocus;},

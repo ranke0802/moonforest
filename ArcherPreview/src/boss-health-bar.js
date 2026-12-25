@@ -1,3 +1,5 @@
+import {setHidden,setStyle} from './dom-write.js';
+import {canvasCss} from './canvas-size.js';
 import { Matrix, Vector3 } from '@babylonjs/core';
 import {primaryHealthBoss,encounterInCombat} from './combat-readability.js';
 import {tr} from './v03/i18n.js';
@@ -26,12 +28,12 @@ function footJoints(encounter){
 const placed={x:0,y:0,visible:false};
 export function updateBossHealthPosition(scene,encounter,element,projection,{fixed=false,underFeet=false,fadingCorpse=false}={}){
   placed.visible=false;
-  if(!encounter?.active||encounter.corpseGone||(!fadingCorpse&&!encounterInCombat(encounter))||encounter.renderVisible===false||encounter.fogVisible===false){element.hidden=true;return placed;}
-  if(element.dataset)element.dataset.hud=fixed?'fixed':'world';
-  if(fixed){element.hidden=false;element.style.left='';element.style.top='';element.style.transform='translateX(-50%)';return placed;}
-  element.style.left='0';element.style.top='0';
+  if(!encounter?.active||encounter.corpseGone||(!fadingCorpse&&!encounterInCombat(encounter))||encounter.renderVisible===false||encounter.fogVisible===false){setHidden(element,true);return placed;}
+  const hud=fixed?'fixed':'world';if(element.dataset&&element.dataset.hud!==hud)element.dataset.hud=hud;
+  if(fixed){setHidden(element,false);setStyle(element.style,'left','');setStyle(element.style,'top','');setStyle(element.style,'transform','translateX(-50%)');return placed;}
+  setStyle(element.style,'left','0');setStyle(element.style,'top','0');
   const engine=projection?null:scene.getEngine(),canvas=engine?.getRenderingCanvas();
-  const width=canvas?.clientWidth??engine?.getRenderWidth(),height=canvas?.clientHeight??engine?.getRenderHeight();
+  const css=canvas?canvasCss(engine):null,width=css?.width??engine?.getRenderWidth(),height=css?.height??engine?.getRenderHeight();
   const position=underFeet?encounter.actor.position:(encounter.healthBarPosition?.()??encounter.actor.position);
   const p=projection?projection.project(position):projectBossHealth(scene,position,width,height);
   let {x,y,visible}=p;
@@ -48,7 +50,7 @@ export function updateBossHealthPosition(scene,encounter,element,projection,{fix
     }
     if(right>=left){x=(left+right)/2;y=bottom;visible=true;}
   }
-  element.hidden=!visible;
+  setHidden(element,!visible);
   if(!visible)return placed;
   const transform=underFeet
     ?`translate3d(${x}px,${y+4}px,0) translateX(-50%) scale(var(--v03-ui,1))`
@@ -63,7 +65,7 @@ const placeOptions={fixed:false,underFeet:false,fadingCorpse:false};
 const same=(a,b)=>a===b||a!==a&&b!==b;
 function hideUnlisted(item,id,items){
   if(item.seen===this.frameStamp)return;
-  item.element.hidden = true;
+  setHidden(item.element,true);
   let listed=false;for(let i=0,list=this.frameEncounters;i<list.length;i++)if(list[i].id===id){listed=true;break;}
   if(!listed){if(item.element!==this.template)item.element.remove();items.delete(id);}
 }
@@ -132,6 +134,6 @@ export class BossHealthBars {
       updateBossHealthPosition(scene, boss, item.element, projection,options);
     }
     this.frameEncounters=encounters;this.items.forEach(hideUnlisted,this);this.frameEncounters=null;
-    if (!anyVisible) this.template.hidden = true;
+    if (!anyVisible) setHidden(this.template,true);
   }
 }

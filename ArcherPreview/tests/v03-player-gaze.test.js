@@ -70,3 +70,21 @@ test('player gaze turns naturally toward Jeffrey at the village gate, never drif
  assert.ok(Math.abs(relaxed.x)<1e-3&&relaxed.z<-0.999,'returns cleanly to forward idle after dialogue ends');
  assert.equal(gaze.inspect().active,false);
 });
+
+// 2026-12-25 (user: "병목부분 최적화해줘 … 품질도 중요해"): a talk cost three times a village at rest, most of it here.
+test('her turned head is the same to the last bit with a small share of the matrices',async t=>{
+ const {ArcRotateCamera,Matrix}=await import('@babylonjs/core'),{createWarriorRig}=await import('./helpers/warrior-rig.js');
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;scene.activeCamera=new ArcRotateCamera('c',0,1,5,Vector3.Zero(),scene);
+ let built=0;const compose=Matrix.ComposeToRef;Matrix.ComposeToRef=(...args)=>{built++;return compose.apply(Matrix,args);};t.after(()=>{Matrix.ComposeToRef=compose;scene.dispose();engine.dispose();});
+ const make=async(name,freshOnce)=>{const rig=await createWarriorRig(scene,name);return {rig,gaze:createPlayerGaze({actor:rig.root,nodes:rig.container.transformNodes,freshOnce}),built:0};};
+ const full=await make('full',false),once=await make('once',true),nodes=full.rig.container.transformNodes.map((node,i)=>[node,once.rig.container.transformNodes[i]]),who={x:0,y:0,z:0};let turned=0;
+ for(let k=0;k<400;k++){
+  who.x=Math.sin(k*.02)*3;who.z=Math.cos(k*.017)*3;who.y=k>200?.6:0;
+  for(const one of [full,once]){if(k===10)one.gaze.setTarget(who,1.75);if(k===330)one.gaze.setTarget(null);if(k===100)one.rig.animator.transition('run',{clipTime:0,loop:true});
+   one.gaze.restore();one.rig.root.position.set(k*.01,0,0);one.rig.root.rotation.y=k*.004;one.rig.animator.update(1/60);const before=built;one.gaze.apply(1/60,true);one.built+=built-before;if(one===once&&one.gaze.active)turned++;}
+  for(const [a,b] of nodes)if(a.rotationQuaternion)assert.ok(a.rotationQuaternion.equals(b.rotationQuaternion),k+' '+a.name);
+  if(once.gaze.active)for(const [a,b] of nodes)if(/Neck|Head|Arm|Hand|Cape/.test(a.name)){assert.ok(a.absolutePosition.equals(b.absolutePosition),k+' at '+a.name);}
+  if(k%10===0){scene.render();for(const [a,b] of nodes)assert.ok(a.getWorldMatrix().equals(b.getWorldMatrix()),k+' drawn '+a.name);}
+ }
+ assert.ok(turned>300);t.diagnostic(`matrices a talking frame ${Math.round(full.built/turned)} -> ${Math.round(once.built/turned)}`);assert.ok(once.built<full.built*.1);
+});

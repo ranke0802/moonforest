@@ -4,6 +4,10 @@
 // smoothly eases in/out, and restores local quaternions before each clip sample
 // so nothing ever accumulates or drifts. Zero per-frame allocations.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {createJointLine} from '../pose-matrices.js';
+
+// Off with ?gazepose=full: every joint with all its ancestors on every question, as before 2026-12-25.
+const FRESH_ONCE=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('gazepose')!=='full';}catch{return true;}})();
 
 export const PLAYER_GAZE_LIMITS=Object.freeze({
  maxTotalYaw:.80,       // ~45.8 deg total comfortable turn
@@ -47,7 +51,7 @@ function findNode(list,name){
  return null;
 }
 
-export function createPlayerGaze({actor,nodes=null,forwardYaw=()=>0}={}){
+export function createPlayerGaze({actor,nodes=null,forwardYaw=()=>0,freshOnce=FRESH_ONCE}={}){
  const list=nodes??actor?.getDescendants?.(false)??[];
  const spine=findNode(list,'mixamorig:Spine2');
  const neck=findNode(list,'mixamorig:Neck');
@@ -55,6 +59,9 @@ export function createPlayerGaze({actor,nodes=null,forwardYaw=()=>0}={}){
  const joints=[spine,neck,head].filter(Boolean);
  const jointChildren=new Map(joints.map(node=>[node,node.getDescendants(false)]));
  const saved=joints.map(()=>new Quaternion());
+ // While she talks the way from her feet to her head is built once a frame, and what hangs from a turned joint once at the end. Asked by
+ // force, each of the five turns built every finger with all its ancestors: 4,000 matrices a frame, two thirds of a talk's (2026-12-25).
+ const line=createJointLine(actor,joints),kept=freshOnce&&line.whole&&joints.length>0,hanging=kept?[...new Set(joints.flatMap(node=>jointChildren.get(node)))].filter(node=>node.computeWorldMatrix):null;
  let applied=false;
 
  const targetPoint=new Vector3();
@@ -74,14 +81,15 @@ export function createPlayerGaze({actor,nodes=null,forwardYaw=()=>0}={}){
  function rotateWorld(node,axis,radians){
   if(!node||Math.abs(radians)<1e-5||!node.parent)return;
   const q=ensureQuat(node);
-  node.computeWorldMatrix(true);
+  node.computeWorldMatrix(!kept);
   Quaternion.RotationAxisToRef(axis,radians,deltaQ);
   deltaQ.multiplyToRef(node.absoluteRotationQuaternion,desiredQ);
-  node.parent.computeWorldMatrix(true);
+  node.parent.computeWorldMatrix(!kept);
   parentInvQ.copyFrom(node.parent.absoluteRotationQuaternion).conjugateInPlace();
   parentInvQ.multiplyToRef(desiredQ,q);
   q.normalize();
   node.markAsDirty();
+  if(kept)return;
   node.computeWorldMatrix(true);
   const children=jointChildren.get(node);
   if(children)for(let i=0;i<children.length;i++)children[i].computeWorldMatrix?.(true);
@@ -127,8 +135,8 @@ export function createPlayerGaze({actor,nodes=null,forwardYaw=()=>0}={}){
    targetPoint.set(liveTarget.x,(Number.isFinite(liveTarget.y)?liveTarget.y:0)+targetHeight,liveTarget.z);
   }
 
-  actor.computeWorldMatrix(true);
-  if(head&&!head.isDisposed?.()){head.computeWorldMatrix(true);headPos.copyFrom(head.getAbsolutePosition());}
+  if(kept)line.freshen();else actor.computeWorldMatrix(true);
+  if(head&&!head.isDisposed?.()){head.computeWorldMatrix(!kept);headPos.copyFrom(head.getAbsolutePosition());}
   else headPos.set(actor.position.x,actor.position.y+1.38,actor.position.z);
 
   const dx=targetPoint.x-headPos.x,dy=targetPoint.y-headPos.y,dz=targetPoint.z-headPos.z;
@@ -170,6 +178,7 @@ export function createPlayerGaze({actor,nodes=null,forwardYaw=()=>0}={}){
    rotateWorld(head,UP,yaw*PLAYER_GAZE_LIMITS.headYawShare);
    rotateWorld(head,rightAxis,-pitch*PLAYER_GAZE_LIMITS.headPitchShare);
   }
+  if(kept){for(let i=0;i<joints.length;i++)joints[i].computeWorldMatrix();for(let i=0;i<hanging.length;i++)hanging[i].computeWorldMatrix();}
   return true;
  }
 

@@ -1,5 +1,5 @@
 import {Animation,Matrix,Quaternion,Vector3} from '@babylonjs/core';
-import {orderPoseNodes,refreshPoseMatrices} from './pose-matrices.js';
+import {orderPoseNodes,refreshPoseBranch,refreshPoseMatrices} from './pose-matrices.js';
 import {deathHaloAdvance} from './mourning-motion-v2.js';
 
 const copy=value=>value?.clone?.()??value;
@@ -60,7 +60,9 @@ export function createCinematicPoseSampler(encounter){
   defaultClip,bindings:bindings.length,
   // palette: false for a caller that runs once a frame before the drawing (cast-models.js, party/party-body.js): the frame makes
   // the bones' palette itself however fresh it is, so the one made here was thrown away (two of three in the village).
-  sample(input,time=0,palette=true){
+  // build: false for a caller whose further steps ask each joint for its place themselves (cast-models.js: gaze, crossed arms, the fight): the
+  // joints are only marked, and each is built once, from what it is in the end, when it is asked for.
+  sample(input,time=0,palette=true,build=true){
    const inPlaceNpc=encounter.config.npc?.rootMotion==='in-place'&&encounter.npcCarrier&&encounter.npcMotionRoot&&encounter.npcMotionAnchor;if(inPlaceNpc)encounter.npcCarrier.position.copyFrom(encounter.npcCarrierOrigin);
    let count=0;if(input)for(let i=0;i<input.length;i++){const item=input[i];if(item.weight>0)active[count++]=item;}if(count)active.length=count;
    const animations=count?active:idle,poseTime=count?time:0;
@@ -80,7 +82,7 @@ export function createCinematicPoseSampler(encounter){
     }
     assign(binding,out);
    }
-   if(inPlaceNpc){encounter.actor.computeWorldMatrix(true);encounter.npcCarrier.computeWorldMatrix(true);refreshPoseMatrices(poseNodes);const relative=Vector3.TransformCoordinatesToRef(encounter.npcMotionRoot.getAbsolutePosition(),encounter.actor.getWorldMatrix().invertToRef(inverse),rootPoint);encounter.npcCarrier.position.x-=relative.x-encounter.npcMotionAnchor.x;encounter.npcCarrier.position.z-=relative.z-encounter.npcMotionAnchor.z;encounter.npcCarrier.computeWorldMatrix(true);}
+   if(inPlaceNpc){encounter.actor.computeWorldMatrix(true);encounter.npcCarrier.computeWorldMatrix(true);/* Only the joint that is asked about; the whole body is brought up to date once, below. */refreshPoseBranch(encounter.npcMotionRoot,encounter.npcCarrier);const relative=Vector3.TransformCoordinatesToRef(encounter.npcMotionRoot.getAbsolutePosition(),encounter.actor.getWorldMatrix().invertToRef(inverse),rootPoint);encounter.npcCarrier.position.x-=relative.x-encounter.npcMotionAnchor.x;encounter.npcCarrier.position.z-=relative.z-encounter.npcMotionAnchor.z;encounter.npcCarrier.computeWorldMatrix(true);}
    if(mourning){
     const weights={walk:0,cast:0,idle:0,hit:0};let death=null,cast=null;
     Object.assign(animator,{walkTime:0,hairTime:0,idleTime:0,castTime:0,hitTime:0,deathTime:0,breathClock:poseTime,haloTime:poseTime%48,gaitBlend:0,hitPulseWeight:0,hitPulseTime:1,clothInitialized:false,deathStarted:false});
@@ -96,7 +98,7 @@ export function createCinematicPoseSampler(encounter){
     let weight=0,ground=0;for(let i=0;i<animations.length;i++)weight+=animations[i].weight;for(let i=0;i<animations.length;i++)ground+=groundAt(animations[i].clipId,animations[i].time)*animations[i].weight;ground/=weight;
     encounter.carrier.position.set(-relative.x,ground,-relative.z);
    }
-   if(!mourning)refreshPoseMatrices(poseNodes);
+   if(!mourning){if(build)refreshPoseMatrices(poseNodes);else for(let i=0;i<poseNodes.length;i++)poseNodes[i].markAsDirty();}
    // A second explicit seek can change the pose within the same render ID.
    // The public force flag refreshes that palette; the subsequent scene draw
    // then reuses it instead of skinning with a previous seek's cached matrices.

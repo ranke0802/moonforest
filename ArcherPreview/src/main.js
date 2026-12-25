@@ -717,6 +717,15 @@ function syncPhoneSharpen(){
   try{phoneSharpen=new SharpenPostProcess('phone-sharpen',1,camera,undefined,engine);phoneSharpen.edgeAmount=.32;phoneSharpen.colorAmount=1;phoneSharpen.samples=targetSamples;phoneSharpenCamera=camera;if(world)world.phoneSharpen=phoneSharpen;}
   catch(error){console.warn('[render] sharpen unavailable',error);phoneSharpen=null;phoneSharpenCamera=null;if(world)world.phoneSharpen=null;}
 }
+// A phone draws the game at one and a half times its CSS pixels, half of what its screen has: right for running, but a face that fills a
+// third of the picture was stretched to twice its size (user 2026-12-25: "npc 클로즈업 퀄리티 너무 낮고"). While the camera stands before somebody
+// the picture has NEAR_RATIO; the change falls on the cut to the shot. Not on a phone that has slowed or is hot. Off with ?nearpicture=0.
+const NEAR_RATIO=2.25,nearAllowed=touchDevice&&versionRoute.edition&&!/[?&]nearpicture=0(?:&|$)/.test(location.search);let nearPicture=false,nearHold=0;
+function syncNearPicture(dt){
+  if(!nearAllowed)return;
+  const thermal=thermalGuard?.profile,want=ready&&!!world?.v03?.story?.nearPicture&&qualityMode!=='battery'&&adaptivePerformance.level<=3&&!(thermal?.renderScaleMul<1);
+  nearHold=want?.7:Math.max(0,nearHold-dt);const on=nearHold>0;if(on===nearPicture)return;nearPicture=on;applyRenderQuality();
+}
 function applyRenderQuality() {
   if (!engine) return;
   let ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value,versionRoute.edition?{gpuTier,adaptiveLevel:adaptivePerformance.level}:null)*adaptivePerformance.settings.scale;
@@ -724,6 +733,7 @@ function applyRenderQuality() {
   if(touchDevice&&thermal){
     ratio=Math.max(.75,Math.min(thermal.maxTouchPixelRatio,ratio*thermal.renderScaleMul));
   }
+  if(nearPicture)ratio=Math.max(ratio,Math.min(window.devicePixelRatio||1,NEAR_RATIO));
   const viewportKey=`${canvas.clientWidth}:${canvas.clientHeight}:${ratio}`;
   const renderW=engine.getRenderWidth?.(),renderH=engine.getRenderHeight?.();
   const sizeMismatch=Number.isFinite(renderW)&&Number.isFinite(renderH)&&canvas.clientWidth>0&&canvas.clientHeight>0&&(Math.abs(renderW-Math.round(canvas.clientWidth*ratio))>2||Math.abs(renderH-Math.round(canvas.clientHeight*ratio))>2);
@@ -1947,6 +1957,7 @@ function render(dt) {
     actorShadowState.player=actor;actorShadowState.playerVisible=actor?.isEnabled?.()!==false;actorShadowState.horse=world.riding;actorShadowState.encounters=boss?.encounters;actorShadowState.forEachNpc=forEachStandingShadow;actorShadowState.sceneryRecords=world.villageVisibility?.records??null;actorShadowState.lighting=world.lighting;actorShadowState.terrain=world.terrain;
     world.actorContactShadows.update(actorShadowState);
   }
+  syncNearPicture(dt);
   try{world.v03?.beforeRender?.();world.scene.render(!(world.caveCamera?.applied||world.outdoorCamera?.applied));}finally{world.v03?.afterRender?.();}
   frameDiagnostics.measure('sceneCallMs',sceneCallStart);
   const projectedHudStart=frameDiagnostics.mark();

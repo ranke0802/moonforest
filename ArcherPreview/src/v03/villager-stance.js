@@ -16,14 +16,16 @@ export const STANCES=Object.freeze({
 const FRONT=new Vector3(0,0,1),up=new Vector3(),front=new Vector3(),left=new Vector3(),along=new Vector3(),has=new Vector3(),want=new Vector3(),axis=new Vector3(),turn=new Quaternion(),world=new Quaternion(),inverse=new Quaternion();
 const square=v=>{const d=Vector3.Dot(v,along);v.x-=along.x*d;v.y-=along.y*d;v.z-=along.z*d;if(v.lengthSquared()<1e-8)return false;v.normalize();return true;};
 
-export function createStance(root,nodes,pose=STANCES.crossed){
+// kept: the clip was sampled in this very frame and every joint is up to date or marked (cast-models.js): a joint is then built when it was turned
+// or hangs from one that was, not with all its ancestors on every question (170 of the village's 1,000 matrices a frame were the chief's arms).
+export function createStance(root,nodes,pose=STANCES.crossed,{kept=false}={}){
  const find=name=>nodes.find(node=>node.name===name||node.name.endsWith(' '+name)||node.name.endsWith('.'+name))??null,sides=['Left','Right'].map(side=>({side,row:pose[side],arm:find(m(side+'Arm')),fore:find(m(side+'ForeArm')),hand:find(m(side+'Hand')),tip:find(m(side+'HandMiddle1')),thumb:find(m(side+'HandThumb1')),
   fingers:['Index','Middle','Ring','Pinky'].flatMap(f=>[1,2,3].map(k=>find(m(side+'Hand'+f+k)))).filter(Boolean)}));
  if(sides.some(s=>!s.arm||!s.fore||!s.hand||!s.tip||!s.thumb))return null;
- const chains=createBonePose(root,sides.flatMap(({side,row})=>[[m(side+'Arm'),m(side+'ForeArm'),row.arm],[m(side+'ForeArm'),m(side+'Hand'),row.fore],[m(side+'Hand'),m(side+'HandMiddle1'),row.hand]]),{nodes});
+ const chains=createBonePose(root,sides.flatMap(({side,row})=>[[m(side+'Arm'),m(side+'ForeArm'),row.arm],[m(side+'ForeArm'),m(side+'Hand'),row.fore],[m(side+'Hand'),m(side+'HandMiddle1'),row.hand]]),{nodes,kept});
  const joints=sides.flatMap(s=>[s.arm,s.fore,s.hand,...s.fingers]).map(node=>({node,base:new Quaternion(),goal:new Quaternion()}));
- const fresh=node=>{node.markAsDirty();node.computeWorldMatrix(true);};
- const rotate=node=>{turn.multiplyToRef(node.absoluteRotationQuaternion,world);Quaternion.InverseToRef(node.parent.absoluteRotationQuaternion,inverse);inverse.multiplyToRef(world,node.rotationQuaternion);node.rotationQuaternion.normalize();fresh(node);};
+ const turned=node=>{node.markAsDirty();node.computeWorldMatrix(!kept);},fresh=kept?node=>{node.computeWorldMatrix();}:turned;
+ const rotate=node=>{turn.multiplyToRef(node.absoluteRotationQuaternion,world);Quaternion.InverseToRef(node.parent.absoluteRotationQuaternion,inverse);inverse.multiplyToRef(world,node.rotationQuaternion);node.rotationQuaternion.normalize();turned(node);};
  return {
   // weight 0..1 over the clip that has just been sampled. sway: radians both arms are swung ahead (the driver's, by the reins).
   apply(weight,sway=0){

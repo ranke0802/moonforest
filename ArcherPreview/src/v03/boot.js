@@ -600,7 +600,7 @@ export function setupV03(api){
  const STAGE_SOUNDS={bell:['v03_watch_bell',{volume:1}],bellsoft:['v03_watch_bell',{volume:.45,rate:.97}],alarm:['v03_alarm_bell',{volume:.9}],dart:['v04_poison_dart'],heart:['v04_heartbeat'],shatter:['v04_emblem_shatter'],bargain:['v04_dark_bargain'],tear:['v04_turn_tear',{volume:.9,rate:.8}],orb:['v04_light_gather',{volume:.7,rate:1.25}],herb:['gold_pickup',{volume:.35,rate:1.35}],whinny:['v03_horse_whinny',{volume:.8}]};
  const stageSound=(cue,options)=>{if(cue==='suppressor'){story.suppressor?.burst?.({sound:part=>part==='gather'?api.playSound?.('v04_light_gather',{volume:.9,rate:.7}):api.playSound?.('v04_emblem_shatter',{volume:1,rate:.72})});return;}if(cue==='silence'){api.setQuiet?.(true,.8);return;}const row=STAGE_SOUNDS[cue];if(row)api.playSound?.(row[0],row[1]);else api.playSound?.(cue,options);};
  const director=createStageDirector({doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>stage2?.cueSky(cue)});
- const partyChat=createPartyChat({doc,host:root});
+ const partyChat=createPartyChat({doc,host:root,onSay:(who,text)=>story?.speaks?.(who,text)});
  stage2=createChapterStage({api,story,party,director,chat:partyChat,content:sharedStory,sound:stageSound,makeTurn:()=>createElenaTurnPlay({api,doc,t,party,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeRival:()=>createPartyRival({api,doc,host:root,incoming:foe=>party.incoming(foe),gathering:()=>!!party.gathering,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
  // The village's own fighters (0.4, user 2026-12-24): both chapters. Wounds are kept per chapter, beside the chapter's record.
  militia=createMilitia({api,story,content:sharedStory,language,storage:()=>save.journey,chapterKey:()=>story.storeKey?story.storeKey+':militia':WOUND_KEY,ally:()=>party.companion,sound:(cue,options)=>api.playSound?.(cue,options)});
@@ -1154,7 +1154,8 @@ export function setupV03(api){
  }
  // Where Joachim and Elena stand on the title they come first: what the next screens will need waits for them (2026-12-25: the map's beasts,
  // the music and the prologue's voice were fetched at the same moment and the road stayed empty).
- const primeAfter=pair=>{if(chapterOneTold())void Promise.race([pair,wait(20000)]).then(primeAfterReveal,primeAfterReveal);else primeAfterReveal();};
+ // Rika's title too: at 20 Mbit a second her wolf came twenty seconds after the menu, behind six kinds of beasts nobody was to meet yet.
+ const primeAfter=stage=>void Promise.race([stage,wait(20000)]).then(primeAfterReveal,primeAfterReveal);
  function primeAfterReveal(){
   if(appleTouch||state.disposed||state.screen!=='title')return;
   prepareWorld();try{void Promise.resolve(api.prefetchScore?.(scoreOf('opening'))).catch(()=>{});void prologueVoice.prepare();}catch{/* music is optional */}

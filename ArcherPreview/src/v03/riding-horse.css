@@ -22,7 +22,7 @@
   cursor: pointer;
 }
 #app[data-raster-hud] .top-actions .v03-ride-toggle > .hud-v1-ride {
-  background-image: url('./art/menu-press-ride-1x4.png');
+  background-image: url('./art/menu-press-ride-1x4.webp');
   background-size: 400% 100%;
   background-position: var(--hud-sprite-column, 0%) 0%;
   background-repeat: no-repeat;
@@ -32,7 +32,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background-image: url('./art/menu-press-ride-1x4.png');
+  background-image: url('./art/menu-press-ride-1x4.webp');
   background-size: 400% 100%;
   background-position: 0% 0%;
   background-repeat: no-repeat;
@@ -75,7 +75,7 @@
 /* 2026-11-27: the dodge button keeps its running-boot picture when mounted; a
    held press is the horse's run. Only the attack button shows the charge. */
 #app[data-v03-riding=mounted] :is(#attack-button,#guard-button) > .hud-v1-sprite {
-  background-image: url('./art/combat-press-ride-2x4.png');
+  background-image: url('./art/combat-press-ride-2x4.webp');
   background-size: 400% 200%;
   background-repeat: no-repeat;
 }
