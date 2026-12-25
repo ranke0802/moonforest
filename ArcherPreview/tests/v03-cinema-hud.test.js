@@ -76,3 +76,13 @@ test('during a shot spoken lines sit at the bottom edge',()=>{
  assert.ok(rule);const decl=prop=>{let v='';rule.walkDecls(prop,d=>{v=d.value;});return v;};
  assert.equal(decl('top'),'auto');assert.equal(decl('bottom'),'max(10px,env(safe-area-inset-bottom))');
 });
+
+// 2026-12-25, seen while the book of pictures was taken: "말을 얻었습니다" lay across the chief's chest while he spoke.
+test('a notice and a guide line are off the picture during a talk, and stand again when it is over if nobody could read them',async()=>{
+ const hidden=[];css.walkRules(r=>{if(/data-v03-talk/.test(r.selector)&&/#toast|\.v03-hint/.test(r.selector))r.walkDecls('opacity',d=>hidden.push(d.value.replace(/!.*/,'')));});assert.ok(hidden.length>=2&&hidden.every(v=>v==='0'));
+ const {parseHTML}=await import('linkedom');const {document:doc}=parseHTML('<html><body><div id="toast" hidden></div></body></html>'),node=doc.getElementById('toast'),data=doc.documentElement.dataset;
+ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),source=main.slice(main.indexOf('function toast('),main.indexOf('function updateSummonControls('));
+ let next=null;const step=()=>{const [fn,ms]=next;next=null;fn();return ms;},toast=new Function('$','setTimeout','clearTimeout','staminaNoticeAnchor','tr','document','let toastTimer;'+source+';return toast;')(()=>node,(fn,ms)=>{next=[fn,ms];return 1;},()=>{},null,v=>v,doc);
+ toast('하나');assert.equal(node.hidden,false);step();assert.equal(node.hidden,true,'without a talk it goes after its time');
+ toast('둘');data.v03Talk='';step();step();assert.equal(node.hidden,false);delete data.v03Talk;step();assert.equal(node.hidden,false,'now it can be read');assert.equal(next[1],3000);step();assert.equal(node.hidden,true);assert.equal(next,null);
+});

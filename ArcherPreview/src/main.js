@@ -759,7 +759,14 @@ function toast(message, {stamina=false}={}) {
   $('#toast').classList.toggle('stamina-notice',stamina);
   $('#toast').textContent = tr(message); $('#toast').hidden = false;
   if(stamina)staminaNoticeAnchor?.show();
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { staminaNoticeAnchor?.reset();$('#toast').hidden = true; }, 4000);
+  // During a talk it is not on the picture (v03.css); a notice that nobody could read stands again when the talk is over
+  // (2026-12-25: "말을 얻었습니다" lay across the chief's chest while he spoke).
+  let unread=false;const done=()=>{
+    if(document.documentElement?.dataset?.v03Talk!==undefined){unread=true;toastTimer=setTimeout(done,300);return;}
+    if(unread){unread=false;toastTimer=setTimeout(done,3000);return;}
+    staminaNoticeAnchor?.reset();$('#toast').hidden = true;
+  };
+  clearTimeout(toastTimer); toastTimer = setTimeout(done, 4000);
 }
 function updateSummonControls(encounter=boss) {
   const selection=bossSelection.current(),disabled=!ready||!isV2()||!!encounter?.loading;

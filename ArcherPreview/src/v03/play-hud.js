@@ -235,7 +235,13 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   guide(text,{seconds=2.8,keepHow=false}={}){
    if(text==null||text==='')return;
    clearTimeout(guideTimer);guideText=text;guideKeepsHow=keepHow;paintHint();
-   guideTimer=setTimeout(()=>{guideTimer=0;guideText=null;guideKeepsHow=false;paintHint();},seconds*1000);
+   // A line nobody could read, because a talk had the screen, stands again when the talk is over (2026-12-25).
+   let unread=false;const done=()=>{
+    if(doc.documentElement?.dataset?.v03Talk!==undefined){unread=true;guideTimer=setTimeout(done,300);return;}
+    if(unread){unread=false;guideTimer=setTimeout(done,seconds*1000);return;}
+    guideTimer=0;guideText=null;guideKeepsHow=false;paintHint();
+   };
+   guideTimer=setTimeout(done,seconds*1000);
   },
   // A word that drifts gently up from (x, y) in CSS pixels and fades (seconds), then hides.
   puff(text,x,y,{seconds=1.5,slow=false}={}){

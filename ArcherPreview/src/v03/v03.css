@@ -538,6 +538,7 @@ html[data-v03-vital] #app #gold-balance:before{content:'';display:inline-block;w
 /* ----- While a conversation is open the play HUD steps back: only the
    speaker, the line and the top-right menu remain. ----- */
 html[data-v03-talk] #app .action-controls,html[data-v03-talk] #app #joystick-hint,html[data-v03-talk] #app .keyboard-hint,html[data-v03-talk] #app #joystick,html[data-v03-talk] .v03-quest,html[data-v03-talk] .v03-tip,html[data-v03-talk] .v03-hint,html[data-v03-talk] .v03-prompt,html[data-v03-talk] #app #dot-minimap,html[data-v03-talk] #app #live-fps,html[data-v03-talk] #app #gold-balance,html[data-v03-talk] #app #player-hud,html[data-v03-talk] #app #frame-diagnostics{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
+html[data-v03-talk] #app>#toast{opacity:0;pointer-events:none}
 /* A plain talk is shot like a told picture since 0.4: the four marks of the top bar stood over it alone (2026-12-24). */
 html[data-edition="moonforest-0.4"][data-v03-talk] #app .top-actions{opacity:0!important;pointer-events:none!important;transition:opacity .25s ease}
 /* A told picture goes up behind a short dark: the play's signs and buttons are gone with it, not faded out over the first words
