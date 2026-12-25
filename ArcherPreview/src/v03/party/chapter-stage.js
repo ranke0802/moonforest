@@ -38,17 +38,53 @@ export function raidPlan(step,done){
 }
 
 export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},makeRival=null,makeTurn=null}){
- let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,absent=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,taught=0,disposed=false;
+ let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,absent=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,taught=0,treated=null,swing=null,leaving=null,disposed=false;
  const guide=createPartyGuide({api,story,chat,lines:id=>content.DIALOGUES[id]??null,other:()=>party.ally??null});
  const place={quest:null,step:null},later=ms=>new Promise(resolve=>setTimeout(resolve,ms)),lines=id=>content.DIALOGUES[id]??null;
  const heroAt=()=>api.getPlayer?.()?.position??null,within=at=>{const p=heroAt();return !!p&&(!at||(p.x-at.x)**2+(p.z-at.z)**2<=(at.radius??4)**2);};
  // The hour or the company of the next step is another one.
  const jumps=(a,b)=>!!a&&!!b&&a!==b&&(Math.abs((a.hour??0)-(b.hour??0))>=.4||(a.weather??'clear')!==(b.weather??'clear')||a.members.length!==b.members.length||a.members.some(id=>!b.members.includes(id)));
+ // ---- carried to another map (a step with `carry`) ----
+ // User 2026-12-25: "마부와 대화 끝나고 다음으로 전개되는게 매끄럽지 않음". After the last word the camera had jumped back to the play, the buttons
+ // had come back and she stood there for more than a second before the loading picture came; and at the gate it was light at once. Now it is
+ // dark from the last word on (part), nobody gets the buttons back, what is seen of the leaving (`away`: a picture of a few seconds) comes up
+ // out of the dark and goes back into it, the trip begins in it, and the light comes with her standing where the story has her. A scene that is
+ // told at once over there keeps the dark until its own picture is up. The same for a record opened at such a step.
+ // leaving: {to: the step, passed: no picture of it, set: the last step's scene has let go, go: the trip may begin, tries, still: seconds there}.
+ const TRIP=Object.freeze({settle:.45,wait:9,scene:30,tries:3});
+ function carriedOn(q,s){
+  if(!content.PARTY||!q||!director?.open)return null;const i=q.steps.indexOf(s),to=q.steps[i+1]??content.QUESTS[content.QUESTS.indexOf(q)+1]?.steps[0];
+  return to?.carry&&to.map!==api.world?.mapId?to:null;
+ }
+ const still=()=>{if(api.input&&api.input.suspended!==true)api.input.setSuspended?.(true);};
+ async function setOut(to,passed){leaving={to,passed,off:false,go:false,tries:0,still:0};still();await director.open({black:1});return null;}
+ async function setOff(){
+  const mine=leaving,away=mine.passed?null:mine.to.away;mine.off=true;
+  if(away&&director.can?.(away.set)){
+   const up=await director.open({set:away.set,cam:away.cam});if(leaving!==mine||disposed)return;
+   if(up){if(away.sound)sound(away.sound,{});await later(away.seconds*1000);if(leaving!==mine||disposed)return;}
+  }
+  await director.open({black:1});if(leaving===mine){rest=0;mine.go=true;}
+ }
+ // The light, and her own feet again. told: a scene has the picture and the buttons already.
+ function arrive(told=false){leaving=null;if(told)return;director?.light?.(true);api.input?.setSuspended?.(story.dialogueOpen===true);}
+ function stepTrip(dt,s,state){
+  if(state.mapId!==leaving.to.map){
+   if(s!==leaving.to){if((leaving.still+=dt)>2)arrive();return;}
+   leaving.still=0;still();if(!leaving.off)void setOff();return;
+  }
+  // There, however she came: a picture of the leaving that was still up or on its way does not go on over here.
+  if(director.active&&leaving.to.away?.set===director.set){arrive();return;}
+  if(director.active||story.dialogueOpen){arrive(true);return;}still();if(!state.ready)return;leaving.still+=dt;
+  if(s?.type==='scene'&&!s.at){if(leaving.still>TRIP.scene)arrive();return;}
+  if(leaving.still>TRIP.settle&&(party.ready||!party.on||leaving.still>TRIP.wait))arrive();
+ }
  const endRow=()=>content.PARTY.find(item=>item.at==='#end')??content.PARTY.at(-1);
  // The step is about to be over (a talk, a told scene): where the story then jumps, the picture goes dark first, so
  // nobody sees the light change or somebody gone. Returns null, or a promise of what lets the light back in.
- function part(event){
-  const log=story.log,q=log?.quest?.(),s=log?.step?.();if(!content.PARTY||!row||!director?.curtain||director.night||!s)return null;
+ function part(event,{passed=false}={}){
+  const log=story.log,q=log?.quest?.(),s=log?.step?.(),to=event?.type==='scene'&&s?.type==='scene'?carriedOn(q,s):null;if(to)return setOut(to,passed);
+  if(!content.PARTY||!row||!director?.curtain||director.night||!s)return null;
   if(s.type==='talk'&&log.snapshot().done.length+1<(s.need??s.targets.length)||event&&event.type!==s.type)return null;
   const i=q.steps.indexOf(s),then=content.QUESTS[content.QUESTS.indexOf(q)+1],next=q.steps[i+1]?rowAt(content.PARTY,content.QUESTS,q,q.steps[i+1]):then?rowAt(content.PARTY,content.QUESTS,then,then.steps[0]):endRow();
   return jumps(row,next)?director.curtain():null;
@@ -205,17 +241,41 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   bout.over=true;const visit=left;void (async()=>{sound('heart',{});await later(700);if(disposed||left!==visit)return;director?.black(true);await later(900);if(disposed||left!==visit)return;rival?.end();party.rival=null;api.holdCombatMusic?.(false);bout=null;if(s.form)dropTurn();done(s);await later(500);if(left===visit)director?.black(false);})();
  }
 
+ // ---- her light for a horse ----
+ // Whom she would heal here (party.js whom), or null: the step's own patient, once she is near enough. For people on their cots it is theirs who
+ // keep them (militia.js tended).
+ function tended(list){const s=story.log?.step?.();treated=null;if(!story.started||s?.type!=='tend'||s.beat||!s.at||s.sick||!within(s.at))return null;const one=story.carriage?.patient;if(!one)return null;treated=s;list.push(one);return 'only';}
+ // seconds: until all that is seen of it is over, and the story goes on.
+ const HORSE=Object.freeze({size:1.2,seconds:2.4,circle:1.9,radius:.2,height:1.15}),PEOPLE=1.5,under={x:0,y:0,z:0};
+ function mendHorse(){
+  const one=story.carriage?.patient,fx=api.world?.v03?.bossSkillVfx;if(!one?.middle(under))return;fx?.blessing?.(under,{kind:'heal',dur:HORSE.circle,size:HORSE.size,column:false});
+  if(one.point(under)){under.y=api.world?.terrain?.heightAt?.(under.x,under.z)??0;fx?.mended?.(under,HORSE);}one.mend();
+ }
+ // The two of them in the picture: the camera goes round her a little, unless they are both in it, and lets go as soon as the player turns it.
+ // On a phone he is rather to the left of her: on the right he stood under the buttons (thumb: radians that is worth).
+ const SWING=Object.freeze({aside:2.5,least:1.15,most:2.45,seconds:1.1,thumb:1.2}),wrap=v=>Math.atan2(Math.sin(v),Math.cos(v));
+ function turnTo(at){
+  const p=heroAt(),camera=api.world?.camera;swing=null;if(!p||!Number.isFinite(camera?.alpha))return;const off=wrap(camera.alpha-Math.atan2(at.z-p.z,at.x-p.x));if(Math.abs(off)>=SWING.least&&Math.abs(off)<=SWING.most)return;
+  const left=wrap(-SWING.aside-off),right=wrap(SWING.aside-off);
+  swing={from:camera.alpha,by:Math.abs(left)<=Math.abs(right)+(api.world.touchDevice?SWING.thumb:0)?left:right,last:camera.alpha,t:0};
+ }
+ function stepSwing(dt){
+  const camera=api.world?.camera;if(!camera||story.dialogueOpen||director?.active||Math.abs(camera.alpha-swing.last)>.004){swing=null;return;}
+  const k=Math.min(1,(swing.t+=dt)/SWING.seconds);camera.alpha=swing.last=swing.from+swing.by*k*k*(3-2*k);if(k>=1)swing=null;
+ }
  const closed=at=>api.world?.v03?.bossSkillVfx?.mended?.({x:at.x,y:api.world?.terrain?.heightAt?.(at.x,at.z)??0,z:at.z});
  // ---- what the party tells ----
  function heard(event){
   const s=story.log?.step?.();if(!story.started||!s)return;
   if(event.type==='call'){if(s.type==='numb')callAgain(s);return;}
+  if(event.type==='tending'){if(s.type==='tend')turnTo(event);return;}
   // Tab, and nobody there.
   if(event.type==='silence'){if(answered>0||chat?.active||story.dialogueOpen)return;answered=9;const row=lines(content.SILENCE??'');if(row)chat?.play(content.SILENCE,row);return;}
-  if(s.beat||event.type!==s.type||!within(s.at))return;
+  const horse=event.sent===true&&treated===s;if(event.type==='tend')treated=null;
+  if(s.beat||event.type!==s.type||!horse&&!within(s.at))return;
   // It closes where the wound is: a horse shows it as people do (militia.js shows it on those of the village).
-  if(s.type==='tend'&&s.at&&!s.sick)closed(s.at);
-  if(s.type==='swap'||s.type==='tend')void later(s.type==='tend'?1500:900).then(()=>done(s));
+  if(horse)mendHorse();else if(s.type==='tend'&&s.at&&!s.sick)closed(s.at);
+  if(s.type==='swap'||s.type==='tend')void later(horse?HORSE.seconds*1000:s.type==='tend'?PEOPLE*1000:900).then(()=>done(s));
  }
  // What was said on the way belongs to its own step. Said on a walk, it is finished first (the next scene waits: busy);
  // called out in a run or a fight, it is over with it, and never comes up again over a later picture.
@@ -231,7 +291,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   said=s;chat.play(s.chat,lines(s.chat));
  }
  return {
-  heard,cueSky,part,
+  heard,cueSky,part,tended,
+  /** On the way to another map by the story: dark, and nothing of the play on the screen. */get leaving(){return !!leaving;},
   // Somebody goes before them on this step (party-guide.js); gone: whether he has left for home.
   // One great blow took all he had left at once, over the floor stepNumb holds, and YOU DIED stood over his last fight (seen 2026-12-24):
   // he falls as the story has it. main.js asks before it shows that screen.
@@ -249,22 +310,25 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   // map: where a trip is arriving, its cover still up. Who is wanted there is built with the rest.
   sync(map=null){
    // The trip to the title comes through here too: nobody is wanted there, and the record starts anew.
-   if(!story.started){row=null;return;}
+   if(!story.started){row=null;leaving=null;return;}
    const log=story.log;quest=log?.quest?.()??null;step=log?.step?.()??null;syncRow();
+   // A record opened at a step that carries her off: dark behind the loading picture already.
+   if(!leaving&&step?.carry&&content.PARTY&&director?.open&&(map??api.world?.mapId)!==step.map)void setOut(step,true);
    const next=map&&content.PARTY?rowOnArrival(content.PARTY,content.QUESTS,quest,step,map):null;
    if(next?.members?.length&&!!next.dark===!!row?.dark)party.expect?.([...next.members,...joining(content.PARTY,next)]);
   },
   update(dt,state){
    // Before the story gives them the horse there is none to call.
    const horse=api.world?.riding;if(horse?.withhold){const from=content.HORSE&&story.started?story.log?.quest?.():null;horse.withhold(!!from&&content.QUESTS.indexOf(from)*1000+Math.max(0,from.steps.indexOf(story.log.step?.()))<placeIndex(content.QUESTS,content.HORSE)||!!from&&content.ON_FOOT?.includes(from.id+'/'+story.log.step?.()?.id)===true);}
-   if(!story.started||!content.PARTY){if(row)api.world?.v03Remaster?.holdHour?.(false);guide.reset();if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();director?.day?.();chat?.stop();return;}
+   if(!story.started||!content.PARTY){if(row)api.world?.v03Remaster?.holdHour?.(false);guide.reset();if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();leaving=null;director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
    if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
    if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;party.tie?.(tied(log));endChat(s);needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}rest=s?.raid?.after??1.2;taught=0;
     // A fight or a key of the player's led here: the hour turns behind the fade the next scene opens with. A map trip has hidden it already.
     if(led==='defeat'||led==='tend')turnRow(s);else syncRow();
     // The light comes back in the hour of the new step, not in that of the old one.
-    if(director?.night&&s?.type!=='scene')director.day();
+    if(director?.night&&s?.type!=='scene'&&!leaving)director.day();
+    if(!leaving&&s?.carry&&s.map!==state.mapId&&director?.open)void setOut(s,true);
     if(s?.type==='tend'||s?.beat)party.freshen?.();}
    if(state.mapId!==mapId){mapId=state.mapId;dropTurn();if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;if(!director?.opens?.(mapId))director?.leave();paintSky();}
    if(rival)rival.lowered=s?.lowered===true;
@@ -272,14 +336,15 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(content.PEACE?.map===state.mapId)emptied(content.PEACE);
    // The same for the while of a few steps, and not once those have come whom the step itself sends (content.HUSH).
    if(!raid&&q&&s&&content.HUSH)for(const calm of content.HUSH)if(calm.map===state.mapId&&calm.at.includes(q.id+'/'+s.id))emptied(calm);
+   if(swing)stepSwing(dt);if(leaving)stepTrip(dt,s,state);
    director?.update(dt);hush(director?.active===true);chat?.update(dt,story.dialogueOpen||!state.ready);
    if(s?.lead||guide.member)guide.update(dt,s,state.mapId,state.ready&&!story.dialogueOpen&&!story.sceneActive&&director?.active!==true);stepChat(dt,s,state);
    // The clock runs on by itself (a game hour a minute): the story's hour is put back now and then.
    if(row?.hour!=null&&(held+=dt)>20)paintSky();
    // A step may carry her to where it happens (she does not walk there herself).
-   if(s?.carry&&s.map!==state.mapId&&state.ready&&!story.dialogueOpen&&carried!==s&&(rest-=dt)<=0){
+   if(s?.carry&&s.map!==state.mapId&&state.ready&&!story.dialogueOpen&&carried!==s&&(!leaving||leaving.go)&&(rest-=dt)<=0){
     // A trip that did not begin (another was under way) is asked for again.
-    carried=s;const again=()=>{if(carried===s)carried=null;rest=2;};
+    carried=s;const again=()=>{if(carried===s)carried=null;rest=2;if(leaving&&++leaving.tries>=TRIP.tries)arrive(); /* she is not kept in the dark for it */};
     void Promise.resolve(api.travel?.(s.carry)).then(went=>{if(went===false)again();},error=>{again();console.warn('[MoonForest 0.4] chapter travel',error);});}
    if(s?.beat&&director&&!beating&&state.ready&&s.map===state.mapId&&party.ready&&!story.dialogueOpen&&(api.battle?.combatCount??0)===0&&within(s.at)){void runBeat(s);return;}
    const told=turn?.update(dt,state.mapId);if(told&&s?.type==='turn'){turned=null;done(s);return;}
@@ -310,7 +375,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   rested(){if(!row)return;party.revive?.();paintSky();},
   // Up to where a raid's foes may come from (tests, and a guard for data).
   limit:ENEMY_ARENA_RADIUS,
-  leave(){left++;dropTurn();guide.leave();hush(false);director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
+  leave(){left++;swing=null;treated=null;leaving=null;dropTurn();guide.leave();hush(false);director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
   dispose(){disposed=true;dropTurn();hush(false);rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
   inspect:()=>({row:row?.at??null,raid:raid?{left:raid.left,alive:raid.alive}:null,numb:numb?{...numb}:null,beat:beating?.id??null,chat:chat?.id??null,rival:rival?.inspect()??null,stage:director?.inspect()??null}),
  };

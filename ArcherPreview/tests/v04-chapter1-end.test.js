@@ -16,11 +16,11 @@ const at=(id,step=0,count=0)=>({v:2,id,quest:index(id),step,count,done:[]});
 const words=chapterWords('ko');
 // The page as a reload leaves it: the record is asked for by the address, the title is never shown first.
 function reloaded(seeded,slot=1){createSaveSession({local:seeded.local,session:seeded.session,edition:E,now:()=>60}).request(slot,'load');return seeded;}
-// What the player is left with: is the pad held while nothing is on screen, and does the camera get its own limits back.
+// What the player is left with: is the pad held while nothing is on screen (the short dark before the letter is: it runs in real time), and does the camera get its own limits back.
 function watchControls(h){
  const seen={held:0,longest:0,calls:0},frame=h.update,limits={low:h.camera.lowerRadiusLimit,high:h.camera.upperRadiusLimit};let held=null;
  h.api.input.setSuspended=value=>{held=value===true;seen.calls++;};
- h.update=dt=>{frame(dt);const story=h.shell.story,free=h.shell.screen==='play'&&!story.dialogueOpen&&!story.sceneActive&&!story.cutActive;seen.held=free&&held?seen.held+1:0;seen.longest=Math.max(seen.longest,seen.held);};
+ h.update=dt=>{frame(dt);const story=h.shell.story,free=h.shell.screen==='play'&&!story.dialogueOpen&&!story.sceneActive&&!story.cutActive&&!h.shell.director?.covered;seen.held=free&&held?seen.held+1:0;seen.longest=Math.max(seen.longest,seen.held);};
  seen.limits=()=>({low:h.camera.lowerRadiusLimit,high:h.camera.upperRadiusLimit});seen.first=limits;return seen;
 }
 const stuck=notes=>notes.filter(note=>note.kind==='막힘'||note.text.startsWith('빛무리'));
@@ -127,7 +127,7 @@ test('to the title in the middle of a scene of the ending: nothing is told by it
   try{
    h.finishSplash();await h.reveal();await panel(h);await press(h,'[data-chapter="1"]',40);p.frames(3);
    const open=async()=>{
-    if(scene){if(quest.at)Object.assign(h.player.position,{x:quest.at.x,z:quest.at.z});for(let i=0;i<60&&!h.shell.story.dialogueOpen;i++){p.frames(10);await settle(2);}}
+    if(scene){if(quest.at)Object.assign(h.player.position,{x:quest.at.x,z:quest.at.z});for(let i=0;i<60&&!h.shell.story.dialogueOpen;i++){p.frames(10);await settle(2);if(h.shell.director?.covered)await new Promise(resolve=>setTimeout(resolve,25));}}
     else{const who=h.shell.story.castVisual(quest.targets[0]).position;Object.assign(h.player.position,{x:who.x,z:who.z});p.frames(2);h.click('.v03-prompt');await settle(2);}
     assert.equal(h.shell.story.dialogueOpen,true,name+' opens');
    };

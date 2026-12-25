@@ -11,6 +11,8 @@ export function createTitleAttractController({
  titleFoe, titleFoeFadeSeconds, titleCamera, titleLookAhead,
  swordPilot = null, lines = null, party = null, pair = () => false, wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
 }) {
+ // Where the beast will come: the picture is composed for it before it is there.
+ const place = {x: 0, y: 0, z: 0}, coming = {actor: {position: place}, radius: 1.1};
  const partyFrame = {playing: true, blocked: false, ready: true, talking: false};
  const lever = () => api.world?.v03Longsword?.lever ?? null;
  function setFoeVisibility(foe, alpha) {
@@ -106,6 +108,12 @@ export function createTitleAttractController({
    // The longsword and the two bodies come side by side.
    if (swordPilot) api.dressAgain?.();
    const [, two] = await Promise.all([swordPilot ? Promise.resolve(api.longsword?.()).catch(error => console.warn('[MoonForest 0.4] title longsword unavailable', error)) : null, gatherPair()]);
+   // The two stand there as soon as they have come; the wolf comes to them (measured 2026-12-25: ready, they waited unseen for it for two
+   // seconds more).
+   if (two && state.screen === 'title') {
+    ensureSavedCamera(); const at = api.getPlayer(), yaw = at.rotation?.y ?? 0; place.x = at.position.x + Math.sin(yaw) * 5; place.y = at.position.y; place.z = at.position.z + Math.cos(yaw) * 5;
+    state.attractFade = 1; state.pair = true; showHero(true); state.attract = true;
+   }
    const ok = state.screen === 'title' && await battle.summon(api.getPlayer(), titleFoe.count, titleFoe.kind);
    if (state.screen !== 'title' || state.disposed) {
     if (ok) {
@@ -147,7 +155,7 @@ export function createTitleAttractController({
   if (Number.isFinite(controller.maxStamina)) controller.stamina = controller.maxStamina;
   const camera = api.world.camera;
   orbitTitleCamera(dt, player);
-  compose(dt, player, target, camera);
+  compose(dt, player, target ?? (state.pair && !(battle.encounters?.length) ? coming : null), camera);
   pilotInput.player = player.position;
   pilotInput.target = target?.actor.position ?? null;
   pilotInput.targetRadius = target?.radius ?? 1;

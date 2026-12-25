@@ -177,8 +177,11 @@ function createPlayer(h,{lang='ko',notes}){
  // Plays out whatever talk is open. choose: what to take from a service menu first ('talk', 'rest'...).
  async function finish({choose='talk'}={}){
   let picked=false;
-  for(let i=0;i<160&&story().dialogueOpen;i++){
+  // Chapter 1 puts a short dark between what was told and the list of rewards (story.js, 2026-12-25): it runs in real time.
+  const dark=()=>player.chapter===1&&h.shell.director?.covered===true;
+  for(let i=0;i<160&&(story().dialogueOpen||dark());i++){
    h.look(where);
+   if(!story().dialogueOpen){await new Promise(resolve=>setTimeout(resolve,25));frames(1);await settle(2);continue;}
    if(menuShown()){
     // The menu's order (service-menu.js): talk, the services, leave.
     const entries=[...doc.querySelectorAll('.v03-dialogue-choice')];

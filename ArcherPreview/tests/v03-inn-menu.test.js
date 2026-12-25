@@ -74,13 +74,11 @@ test('ending the talk or Escape never rests',async()=>{
  }finally{v.story.dispose();}
 });
 
-test('a quest line with him comes first under 대화하기 (marked), as with the smith; the quest completes without resting',async()=>{
+test('a quest line with him comes at once, with no menu before it (0.4, 2026-12-25); the quest completes without resting',async()=>{
  for(const [quest,step,dialogue,next] of [['M01',1,'inn-arrive','M10']]){
   const v=inn({quest,step});
   try{
-   await v.open();
-   assert.deepEqual(v.entries().map(node=>'mark' in node.dataset),[true,false,false],quest+': the talk entry is marked');
-   await armed();v.entries()[0].click();await tick();
+   await v.open();assert.equal(v.menuUp(),false,quest+': no list of services first');
    assert.deepEqual(await v.lines(DIALOGUES[dialogue].length),DIALOGUES[dialogue].map(line=>line.text),quest);
    assert.equal(v.story.log.quest().id,next,quest+' done');assert.deepEqual(v.rests,[],quest+': no rest from the quest line');
    assert.equal(v.story.dialogueOpen,false,'quest ends the visit');

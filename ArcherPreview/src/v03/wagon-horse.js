@@ -26,6 +26,11 @@ const ONCE=new Set(['Horse_Rear','Horse_Fall','Horse_GetUp']);
 // Set over the Horse_Down clip each frame it plays: a chest scale and four
 // bones tipped a little, nothing allocated. [bone, its child joint, lift, kick]
 const STIR=Object.freeze({breath:.018,breathRate:3.6,liftRate:.52,kickRate:1.7,bones:[['neck1','neck2',.1,0],['neck2','head',.17,0],['fcan.L','fhoof.L',0,.07],['hcan.R','hhoof.R',0,.05]]});
+// Lame on the near foreleg (user 2026-12-25: her light went to herself, and nothing showed that the horse was hurt at all): standing he
+// holds that foot off the ground, the knee bent and the toe down, and hangs his head; now and then he tries it. Healed (mend) he sets it
+// down, lifts his head once, and his outline is lit meanwhile (character-aura.js). Over Horse_Idle, as STIR is over Horse_Down.
+// fore, can: the forearm forward, the cannon back (world units on the unit direction); down: how far the neck hangs; proud: how far it rises.
+const LAME=Object.freeze({fore:.60,can:1.15,down:.15,proud:.30,on:1.6,off:1.9,try:.42,light:2.1,rise:.55,lift:1.7});
 const from=new Vector3(),to=new Vector3(),turn=new Quaternion(),world=new Quaternion(),parentWorld=new Quaternion();
 // Tips a bone so its joint points (dx,dy,dz) further that way (world units on the unit direction).
 function nudge(bone,child,dx,dy,dz){
@@ -55,6 +60,7 @@ function forgetMountNodes(list,owned){
 }
 export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounted=false,initialOpacity=1,signal}){
  let disposed=false,container=null,root=null,observer=null,reins=null,chest=null,stirTime=0,breathing=false;const casters=[],stirBones=[];
+ let lameWant=false,mended=false,lame=0,lameTime=0,since=-1,leg=null;const aura={strength:0,phase:0};
  const groups=new Map();let current=null,previous=null,fade=0,wanted='Horse_Idle';
  const loadController=mounted?new AbortController():null,saddle=[];
  const fadingMeshes=[],fadingCasters=[];
@@ -91,6 +97,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   const node=name=>container.transformNodes.find(row=>row.name===name)??null;
   if(mounted)for(const [name,weight,x,y,z] of saddleJoints){const bone=node(name);if(bone)saddle.push({bone,weight,x,y,z});}
   chest=node('chest');for(const row of STIR.bones){const bone=node(row[0]),child=node(row[1]);if(bone&&child)stirBones.push({bone,child,lift:row[2],kick:row[3]});}
+  if(!mounted){const fore=node('fore.L'),can=node('fcan.L'),hoof=node('fhoof.L'),neck=node('neck1'),neck2=node('neck2'),head=node('head');if(fore&&can&&hoof&&neck&&neck2&&head)leg={fore,can,hoof,neck,neck2,head};}
   for(const mesh of container.meshes){mesh.isPickable=false;mesh.receiveShadows=true;}
   // The outdoor shadow map already has ordered coverage for a fractional
   // shadow. Keep its depth pass on the source material's opaque queue even
@@ -106,6 +113,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   // and no shadow): the monsters' unlit toon material and character bands.
   try{applyMonsterToon(container);for(const mesh of container.meshes){mesh.metadata={...mesh.metadata,characterStyleOverrideGroup:'wolf'};if(mesh.material?.metadata?.moonforestMonsterToon)container.own(mesh.material);}}catch(error){console.warn('[MoonForest 0.4] horse toon skipped',error);}
   try{attachCharacterOutlines(container,'wolf',{skipBoneProof:true});}catch(error){console.warn('[MoonForest 0.4] horse outline skipped',error);}
+  if(leg)for(const mesh of container.meshes)if(mesh.getTotalVertices?.())(mesh.metadata??={}).aura=aura;
   if(mounted)for(const mesh of container.meshes){
    if(mesh.name==='harness'||mesh.name.startsWith('harness /')){mesh.setEnabled(false);continue;}
    if(!mesh.getTotalVertices())continue;
@@ -151,12 +159,32 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
     const side=Math.cos(root.rotation.y),ahead=-Math.sin(root.rotation.y);
     for(const row of stirBones)nudge(row.bone,row.child,side*row.kick*jerk,row.lift*head+row.kick*jerk*.4,ahead*row.kick*jerk);
    }else if(breathing){breathing=false;chest?.scaling.setAll(1);}
+   if(leg&&(lameWant&&!mended||lame>0||since>=0))limp(dt);
   });
   return root;
  })().catch(error=>{if(!disposed)console.warn('[MoonForest 0.4] wagon horse unavailable',error);return null;});
+ // The foot he will not stand on, and what is seen as it heals. Nothing runs on a sound horse.
+ function limp(dt){
+  const idle=wanted==='Horse_Idle';lameTime+=dt;
+  if(since>=0){since+=dt;const u=since/LAME.light;aura.strength=u>=1?0:u<.14?u/.14:(1-u)*(1-u)*1.35;aura.phase=(aura.phase+dt*2.6)%(Math.PI*2);}
+  const hurt=lameWant&&!mended&&idle||mended&&idle&&since>=0&&since<LAME.rise;lame=hurt?Math.min(1,lame+dt*LAME.on):Math.max(0,lame-dt*LAME.off);
+  const lifted=since-LAME.rise,up=mended&&lifted>0&&lifted<LAME.lift?Math.sin(Math.PI*lifted/LAME.lift)**2*LAME.proud:0;
+  if(mended&&since>=Math.max(LAME.light,LAME.rise+LAME.lift)&&lame<=0){since=-1;aura.strength=0;}
+  if(!idle&&lame<=0)return;
+  const fx=Math.sin(root.rotation.y),fz=Math.cos(root.rotation.y),k=lame*lame*(3-2*lame),wave=Math.sin(lameTime*LAME.try*Math.PI*2),bend=k*(1-.45*Math.max(0,wave)*Math.max(0,wave));
+  if(bend>.001){nudge(leg.fore,leg.can,fx*LAME.fore*bend,0,fz*LAME.fore*bend);nudge(leg.can,leg.hoof,-fx*LAME.can*bend,0,-fz*LAME.can*bend);}
+  const neck=up-LAME.down*k;if(Math.abs(neck)>.001){nudge(leg.neck,leg.neck2,0,neck,0);nudge(leg.neck2,leg.head,0,neck*.6,0);}
+ }
  return {
   ready,
   get root(){return root;},
+  // lame(true): while the story has him so; lame(false) also forgets that he was healed.
+  lame(on){on=on===true;if(on===lameWant)return;lameWant=on;if(!on)mended=false;},
+  // Her light has reached the leg.
+  mend(){if(!leg||mended)return;mended=true;since=0;},
+  get mending(){return since>=0;},get limping(){return lame;},
+  // The place on the leg the light goes to (above the fetlock); false: he is not there yet.
+  wound(out){if(!leg||!root||disposed)return false;leg.can.computeWorldMatrix(true);leg.hoof.computeWorldMatrix(true);const a=leg.can.absolutePosition,b=leg.hoof.absolutePosition;out.x=a.x+(b.x-a.x)*.45;out.y=a.y+(b.y-a.y)*.45;out.z=a.z+(b.z-a.z)*.45;return true;},
   get clip(){return wanted;},get reins(){return reins;},
   setOpacity,
   setCoat(value){coatPaint?.setCoat(value);},
@@ -183,7 +211,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
    for(const mesh of casters)try{shadows?.removeShadowCaster(mesh,false);}catch{}
    casters.length=0;reins?.dispose();reins=null;
    if(observer){scene.onBeforeRenderObservable.remove(observer);observer=null;}
-   for(const group of groups.values())group.stop();groups.clear();current=previous=null;chest=null;stirBones.length=0;
+   for(const group of groups.values())group.stop();groups.clear();current=previous=null;chest=null;leg=null;stirBones.length=0;
    // Meshes, outline shells, clips, loader materials and the toon copies all go with the model.
    if(container){
     if(mounted){

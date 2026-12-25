@@ -13,3 +13,10 @@ test('she walks and runs straight at him from every side: he steps out of her wa
  }
  assert.ok(steps>500);assert.ok(least>.45,'nearest '+least.toFixed(2)+' m');assert.ok(party.beside,'he is known to whoever walks');party.dispose();
 });
+
+test('a chapter begun anew has no blessing of the one before: stamina comes back at its own pace, and her light is ready (user 2026-12-25)',async t=>{
+ const {party,frame,controller}=await partyStage(t);party.set({members:['elena','joachim'],active:'elena'});assert.equal(await party.prepare(),true);for(let i=0;i<30;i++)frame();
+ party.skillHeld(true);for(let i=0;i<150&&!(controller.staminaBlessing>1);i++)frame();party.skillHeld(false);assert.ok(controller.staminaBlessing>1,'blessed');controller.stamina=20;
+ party.anew();for(let i=0;i<5;i++)frame();assert.equal(controller.staminaBlessing,1);assert.equal(controller.stamina,100);
+ const shell=(await import('node:fs')).readFileSync(new URL('../src/v03/boot.js',import.meta.url),'utf8');assert.match(shell,/party\.anew\(\);story\.start\(/);party.dispose();
+});

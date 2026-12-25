@@ -69,6 +69,8 @@ export const FINISH_XP=.5,FINISH_SECONDS=6;
 const HIT_GRACE=.4,DODGE_GRACE=.12,TREMOR_HZ=7;
 const clamp=(n,lo,hi)=>n<lo?lo:n>hi?hi:n;
 // Telegraphs the game already warns for (action-audio.js). Not global: test() keeps no lastIndex state.
+// The word a blow turned by the blade brings with it (boss-encounter.js); a blade merely held says GUARD.
+const PARRIED=new Set(['PARRY','CLASH!','BREAK!']);
 const OWN_WARNING=/Skill|Flying|Spin/;
 
 export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=>null,player=()=>null,
@@ -88,7 +90,7 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
  // and undone right after render(), so physics, collision and pose sampling stay untouched.
  let tremorFoe=null,tremorAge=-1,tremorDur=0,tremorAmp=0,tremorDirX=1,tremorDirZ=0,tremorAppliedX=0,tremorAppliedZ=0,tremorNode=null;
  let finishKind=null,finishAt=-1,stopAction=null,disposed=false;
- const stats={hits:0,heavy:0,kills:0,heavyKills:0,counters:0,counterHits:0,justGuards:0,postureBreaks:0,parryRipostes:0,playerHits:0,blocks:0,stops:0,waves:0,signatureKills:0,encounterBeats:0};
+ const stats={hits:0,heavy:0,kills:0,heavyKills:0,counters:0,counterHits:0,justGuards:0,postureBreaks:0,parryRipostes:0,playerHits:0,blocks:0,parries:0,stops:0,waves:0,signatureKills:0,encounterBeats:0};
  // The warning cue's options: audio.play reads them during the call; the foe's position is let go after it.
  const warning={position:null,volume:.4};
  const killAudioOpt={position:null,volume:.85};
@@ -292,7 +294,7 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
     return;
    }
    if(kind==='block'){
-    stats.blocks++;
+    stats.blocks++;if(PARRIED.has(damage))stats.parries++;
     kickFrom(foe,false,KICK.block,0,.65);vibrate(10);
     return;
    }
@@ -458,6 +460,8 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    else if(counterLeft>0&&counterHits<COUNTER.hits)bonus+=COUNTER.bonus;
    return bonus;
   },
+  // Counted on this page, read each frame by the lessons (story.js).
+  get tally(){return stats;},
   get counterOpen(){return counterLeft>0&&counterHits<COUNTER.hits;},
   get parryCounterOpen(){return parryCounterLeft>0&&parryCounterHits<PARRY_COUNTER.hits;},
   // town-services defeat(): true once when this kind was just felled by a heavy attack.

@@ -64,9 +64,9 @@ export const ELENA_FIGHT=Object.freeze({
  quest:'M08',step:'saint',map:'witch-cave',
  half:.5,pull:2.2,
  // The entrance (2026-12-04, user Option B): wide over-the-shoulder two-shot alongside the 2D portrait.
- // Speaker stands center-right facing the foreground listener on the far right, keeping the speaker's face
- // clear of both the left 2D portrait and the listener.
- intro:Object.freeze({burst:3,last:5,body:.78,heroEye:1.22,face:4.8,close:3.9,hero:4.7,side:.52,beta:1.38,shift:.82,stand:3.7,blend:.28}),
+ // Speaker stands facing the foreground listener on the right. 2026-12-25: the 2D portrait is gone, so the two stand about the middle
+ // again (shift was .82, to keep them clear of it).
+ intro:Object.freeze({burst:3,last:5,body:.78,heroEye:1.22,face:4.8,close:3.9,hero:4.7,side:.52,beta:1.38,shift:.33,stand:3.7,blend:.28}),
  // The turn (elena-turn-cut.js has its beats; the long version is 16.6 s to the domain, the one for those who have seen it 5.1 s).
  // lead: seconds in which the picture goes black over her last fall; under the black she is set on her knees at her own place
  // before the altar (kneel: the clip and the moment of it), the hero `hero` metres from her, `aside` radians off her front.
@@ -142,8 +142,11 @@ const DEPART=shot(1.2,.2,1,-.42,1.5,6.2,.8), EMPTY=shot(3,0,1.2,0,1.48,7.5,.8);
 const ALTAR=Object.freeze({x:29,z:-39.5});
 // The suppressor (suppressor.js SUPPRESSORS.great), from the room: where it stands, not along the stage's line. DEVICE while it bursts, RUIN closer on what is left.
 const device=(y,angle,beta,r,fov)=>Object.freeze({device:true,along:0,side:0,y,angle,beta,r,fov}),DEVICE=device(1.55,.10,1.40,7.6,.72),RUIN=device(1.25,-.16,1.33,5.4,.66);
-const ENDING_SHOTS={DEVICE,RUIN,SWORD,SAINT,HAND,PLEA,TEAR,REVEAL,PAIR,VIVIAN,CARRY,CLOTH,HESITATE,LOOK_BACK,DEPART,EMPTY};
-const FALL_LINES=[SWORD,SAINT,HAND,PLEA],VIVIAN_LINES=[REVEAL,PAIR,VIVIAN],SHROUD_LINES=[CLOTH,HESITATE],SEAL_LINES=[LOOK_BACK,RUIN,LOOK_BACK,LOOK_BACK];
+// Rika's own face, once: she could strike and does not (user 2026-12-25). From where she stands and looks, not along the stage's line; angle: off her
+// front, so that the lens is before her face (stage-lens.js). Without a clear metre and a half before her the shot of them all stays.
+const RIKA=Object.freeze({hero:true,along:0,side:0,y:1.27,angle:-.16,beta:1.50,r:1.75,fov:.62,least:1.45});
+const ENDING_SHOTS={RIKA,DEVICE,RUIN,SWORD,SAINT,HAND,PLEA,TEAR,REVEAL,PAIR,VIVIAN,CARRY,CLOTH,HESITATE,LOOK_BACK,DEPART,EMPTY};
+const FALL_LINES=[SWORD,SAINT,HAND,PLEA],VIVIAN_LINES=[REVEAL,PAIR,VIVIAN],SHROUD_LINES=[CLOTH,RIKA],SEAL_LINES=[LOOK_BACK,RUIN,LOOK_BACK,LOOK_BACK];
 // A held foe that keeps its last pose (the fallen witch: nothing of hers runs while the camera stays on her).
 const still=()=>{};
 // The framing's results, reused every frame: the distance her box needs, and the tan(fov/2) it needs at a distance.
@@ -579,6 +582,13 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    fall.phase=next;cut.time=0;
   }
  }
+ // The bearing of the hero's front (ArcRotate alpha), and how far a lens can stand off before her face.
+ const heroFront=()=>{const yaw=player.rotation?.y??0;return Math.atan2(Math.cos(yaw),Math.sin(yaw));};
+ const RIKA_AT={x:0,y:0,z:0};
+ function heroRoom(){
+  const p=player?.position;if(!p||!player.rotation)return 0;
+  RIKA_AT.x=p.x;RIKA_AT.z=p.z;RIKA_AT.y=ground(p.x,p.z)+RIKA.y;return room(RIKA_AT,heroFront()+RIKA.angle,RIKA.beta,RIKA.r);
+ }
  // Offsets are metres along/across the line from the fallen saint to the rift.
  // Keep the letterboxed image legible at every zoom; the cave guard still tests the actual eye.
  function endingShot(dt,floor){
@@ -599,11 +609,12 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   const a=shot===EMPTY?fall.altar:fall.away,at=fall.at,gentle=fall.end.gentle;
   const elapsed=fall.talking?cut.time-fall.lineAt:cut.time;
   const u=gentle?0:ease(elapsed/(shot===REVEAL?1.75:1.5));
-  const G=shot.device?suppressor()?.at:null;if(shot.device&&!G)return;
+  if(shot===RIKA&&!(heroRoom()>=RIKA.least))shot=HESITATE;
+  const H=shot===RIKA?player.position:null,G=H??(shot.device?suppressor()?.at:null);if(shot.device&&!G)return;
   const x=G?G.x:at.x+a.x*shot.along-a.z*shot.side,z=G?G.z:at.z+a.z*shot.along+a.x*shot.side;
   let y=(G?ground(x,z):floor)+shot.y;
   if(shot===REVEAL)y+=(gentle||phase==='elena-vivian'?1:u)*.66;
-  const alpha=(G?Math.atan2(at.z-z,at.x-x):Math.atan2(-a.z,-a.x))+shot.angle;
+  const alpha=(H?heroFront():G?Math.atan2(at.z-z,at.x-x):Math.atan2(-a.z,-a.x))+shot.angle;
   const changed=fall.shot!==shot;
   // A cut lands on the new subject immediately. Movement inside that shot is independent of reading speed.
   // Within a shot: a slow push toward her face, toward the hand she holds up, back from the empty floor.

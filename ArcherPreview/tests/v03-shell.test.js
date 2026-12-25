@@ -235,7 +235,8 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
   assert.equal(h.log.filter(e=>e.startsWith('gold:v03-quest-M09')).length,1);
   // 0.4 (user 2026-12-22): chapter 1 closes on the letter she writes that night, then the title stands with its chapters,
   // the new one lit; chapter 1 can be walked into again.
-  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();
+  // The letter opens behind a short dark, in real time (story.js inDark, 2026-12-25); its painting is up with its first line.
+  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++){tick();if(h.shell.director.covered)await new Promise(resolve=>setTimeout(resolve,20));}
   assert.match(h.document.querySelector('.v03-dialogue-portrait').getAttribute('src'),/chapter1\/letter\.webp/);await finishDialogue();await settle(60);
   assert.equal(h.shell.screen,'title');assert.match(h.document.querySelector('.v03-chapter-news').textContent,/2장 엘레나 해금/);
   assert.ok(h.document.querySelector('[data-chapter="2"]').classList.contains('is-new'));assert.match(h.document.querySelector('.v03-slot-face img').getAttribute('src'),/elena-saint/);
@@ -259,7 +260,10 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
   // The lame horse waits for her light, wherever else she goes; then the driver speaks.
   assert.equal(h.shell.story.log.step().id,'horse');h.shell.story.chapterEvent({type:'swap',id:'horse'});assert.equal(h.shell.story.log.step().id,'horse');
   h.shell.story.chapterEvent({type:'tend',id:'horse'});assert.equal(h.shell.story.log.step().id,'thanks');
-  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();await finishDialogue();assert.equal(h.shell.story.log.step().id,'village');
+  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();await finishDialogue();
+  // Dark before the story steps on, in real time: she is carried to the village (party/chapter-stage.js setOut).
+  for(let i=0;i<60&&h.shell.story.log.step().id==='thanks';i++){await new Promise(resolve=>setTimeout(resolve,20));tick();}
+  assert.equal(h.shell.story.log.step().id,'village');
   // The rest is told elsewhere (v04-chapter2.test.js); this record is taken to the last step.
   await back();h.save.journey.setItem(questKey(2),JSON.stringify({v:2,id:'E34',quest:13,step:5,count:0,done:[]}));
   await loadGame(h,1,2);await settle(40);await h.api.travel('warrior-v5');tick();
@@ -504,7 +508,7 @@ test('back to the title: with the game\'s hooks the same page shows the title ag
  assert.equal(h.shell.inspect().story.started,false);assert.equal(h.shell.inspect().story.cast.length,0,'the cast is put away');
  assert.ok(h.made.filter(v=>v.disposed).length>0||made===0);
  assert.equal(h.shell.blocksProgress,true);assert.equal(h.document.querySelector('[data-action="load"]').disabled,false);
- for(let i=0;i<60;i++)h.shell.update(.016);assert.notEqual(h.shell.pilotMovement,null,'the showcase drives the player again');
+ await settle();for(let i=0;i<60;i++)h.shell.update(.016);assert.notEqual(h.shell.pilotMovement,null,'the showcase drives the player again');
  // Continue: the same record, on the same page.
  h.log.length=0;await loadGame(h,h.save.slot);await settle(40);
  assert.equal(h.shell.screen,'play');assert.equal(h.shell.inspect().story.started,true);assert.equal(h.shell.inspect().story.quest,quest,'the same quest goes on');
@@ -837,24 +841,26 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  // The lessons done: one line stays in the middle until the wolf is down.
  assert.equal(hud('.v03-hint').hidden,false);assert.equal(hud('.v03-hint-what').textContent,'늑대를 처치하세요');
  assert.equal(h.shell.allows('attack')&&h.shell.allows('potion'),true,'free fight after the lessons');assert.equal(h.document.documentElement.dataset.v03Lock,undefined);
- // One-time tips: low health shows the potion card once, then it expires.
+ // What can only be told is a card; what he can do is a lesson that stays until it is done (data/chapter1.js LESSONS, 2026-12-25).
  assert.ok(!h.shell.inspect().story.tips.includes('guide'),'the guide light card waits for the light itself');
  // 2026-12-08: stamina is explained when it first runs low, not over the end of the lessons.
  h.shell.update(.016);assert.equal(hud('.v03-tip').hidden,true,'no card beside "finish the wolf"');
  h.controller.maxStamina=100;h.controller.stamina=20;h.shell.update(.016);assert.equal(hud('.v03-tip-title').textContent,'스태미나');h.controller.stamina=100;
  for(let i=0;i<500;i++)h.shell.update(.016);assert.equal(hud('.v03-tip').hidden,true);
- h.battle.combat.hp=200;h.shell.update(.016);
- assert.equal(hud('.v03-tip').hidden,false);assert.equal(hud('.v03-tip-title').textContent,'물약');assert.match(hud('.v03-tip-lead').textContent,/숫자 1~4/);
- for(let i=0;i<500;i++)h.shell.update(.016);assert.equal(hud('.v03-tip').hidden,true);h.battle.combat.hp=500;
+ h.battle.combat.hp=200;h.shell.update(.016);h.shell.update(.016);
+ assert.equal(hud('.v03-tip').hidden,true);assert.equal(hud('.v03-hint-what').textContent,'물약 마시기');assert.equal(hud('.v03-hint-how').textContent,'숫자 1~4');
+ for(let i=0;i<500;i++)h.shell.update(.016);assert.equal(hud('.v03-hint-what').textContent,'물약 마시기','not on a clock of seconds: until he drinks');
+ h.shell.story.deed('potion');h.battle.combat.hp=500;h.shell.update(.016);h.shell.update(.016);assert.equal(hud('.v03-hint-what').textContent,'늑대를 처치하세요');
  // No talking during combat; the title/prologue never count defeats.
  // No guide light in the opening fight (it starts with the driver's talk) nor in any fight (2026-11-19).
  h.battle.encounters=[{active:true,brain:{hp:300,maxHp:300,mode:'idle'},actor:{position:{x:2,z:14}}}];h.battle.combatCount=1;for(let i=0;i<200;i++)h.shell.update(.016);
  assert.equal(h.guide.shown,null,'the guide light stays hidden during the opening fight');
  {const d=h.shell.inspect().story.cast.find(c=>c.id==='driver');h.player.position={x:d.x,z:d.z};}h.battle.combatCount=2;h.shell.update(.016);assert.equal(hud('.v03-prompt').hidden,true);
  h.shell.defeat({kind:'wolf'});h.battle.encounters=[];h.battle.combatCount=0;h.battle.livingCount=0;h.shell.update(.016);
- // 2026-11-27 R2: a calm tip steps back while a fight is on (a boss bar comes first) and comes back whole after it.
- assert.equal(hud('.v03-tip-title').textContent,'대화');h.battle.combatCount=1;h.shell.update(.016);assert.equal(hud('.v03-tip').hidden,true,'the calm tip yields to the fight');
- h.battle.combatCount=0;h.shell.update(.016);assert.equal(hud('.v03-tip').hidden,false);assert.equal(hud('.v03-tip-title').textContent,'대화');
+ // A calm lesson steps back while a fight is on and comes back after it (as the cards since 2026-11-27).
+ for(let i=0;i<60;i++)h.shell.update(.016);assert.equal(hud('.v03-hint-what').textContent,'말 걸기');h.battle.combatCount=1;h.shell.update(.016);assert.equal(hud('.v03-hint').hidden,true,'the calm lesson yields to the fight');
+ h.battle.combatCount=0;for(let i=0;i<500;i++)h.shell.update(.016); // the card of the guide light had the gap
+ assert.equal(hud('.v03-hint').hidden,false);assert.equal(hud('.v03-hint-what').textContent,'말 걸기');assert.equal(hud('.v03-tip').hidden,true,'one at a time');
  assert.equal(hud('.v03-quest-objective').textContent,'마차 세우기');assert.equal(hud('.v03-prompt').getAttribute('aria-label'),'마부 · 군타와 이야기하기');assert.equal(hud('.v03-prompt-key').textContent,'E');assert.equal(hud('.v03-prompt-name').textContent,'마부 · 군타');assert.equal(hud('.v03-prompt-action').textContent,'이야기하기');assert.equal(hud('.v03-prompt-mark').hidden,true,'no ? or ! after the button: the mark over his head says it');
  assert.ok(h.shell.inspect().story.tips.includes('guide'),'the guide light appears after the fight, and its card with it');
  const potionKey=[];h.window.addEventListener('keydown',()=>potionKey.push('game'));

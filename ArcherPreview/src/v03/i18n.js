@@ -110,6 +110,7 @@ export function localizeChapter(target,source){
  });
  if('CHAPTER_END_NOTE' in source)target.CHAPTER_END_NOTE=story.endNote??source.CHAPTER_END_NOTE;
  source.COMBAT_HINTS?.forEach((hint,index)=>{const out=story.hints?.[hint.id];for(const key of ['text','keys','touch'])target.COMBAT_HINTS[index][key]=out?.[key]??hint[key];});
+ source.LESSONS?.forEach((lesson,index)=>{const out=story.lessons?.[lesson.id];for(const key of ['text','keys','touch'])target.LESSONS[index][key]=out?.[key]??lesson[key];});
  source.TIPS?.forEach((tip,index)=>{const out=story.tips?.[tip.id];for(const key of ['title','keys','touch','text'])target.TIPS[index][key]=out?.[key]??tip[key];});
  return target;
 }

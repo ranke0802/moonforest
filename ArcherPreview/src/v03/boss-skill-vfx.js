@@ -1542,14 +1542,15 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     // The same circle before the fall (0.4 chapter 2, user 2026-12-22: "비탄의 마녀 엘레나에서 가져와서 마법진 적용해주고"): gold and
     // dawn instead of violet. kind 'heal': it opens, light climbs a turning column out of it and goes; 'bless': a wide slow
     // one that stays under her. Returns the circles, so the caller can keep them at her feet (blessingAt).
-    blessing(at, { kind = 'heal', dur = 1.5 } = {}) {
+    // size: of the healing circle, for a body larger than hers (a horse); column false: the circle alone, no light standing on it.
+    blessing(at, { kind = 'heal', dur = 1.5, size = 1, column = true } = {}) {
       const deep = [0.52, 0.26, 0.06], mid = [1.0, 0.76, 0.32], core = [1.0, 0.98, 0.88], accent = kind === 'bless' ? [0.78, 0.70, 1.0] : [1.0, 0.90, 0.62];
       const made = [], own = slot => { if (slot) made.push(slot); return slot; }, fy = floorAt(at.x, at.z, at.y ?? 0);
       if (kind === 'heal') {
-        own(spawnSeal({ x: at.x, y: fy, z: at.z, radius: 1.75, dur, kind: 0, sides: 6, rotSpeed: 0.9, deep, mid, core, accent }));
-        own(spawnColumn({ x: at.x, y: fy, z: at.z, radius: 0.92, height: 2.5, dur: dur * 0.82, kind: 0, rotSpeed: 1.1, additive: true, deep, mid, core, accent }));
+        own(spawnSeal({ x: at.x, y: fy, z: at.z, radius: 1.75 * size, dur, kind: 0, sides: 6, rotSpeed: 0.9, deep, mid, core, accent }));
+        if (column) own(spawnColumn({ x: at.x, y: fy, z: at.z, radius: 0.92 * size, height: 2.5, dur: dur * 0.82, kind: 0, rotSpeed: 1.1, additive: true, deep, mid, core, accent }));
         for (let i = 0; i < 16; i++) {
-          const a = (i / 16) * TAU, r = 0.5 + (i % 4) * 0.28;
+          const a = (i / 16) * TAU, r = (0.5 + (i % 4) * 0.28) * size;
           spawnParticle({ x: at.x + Math.cos(a) * r, y: fy + 0.1, z: at.z + Math.sin(a) * r, vx: 0, vy: 1.1 + (i % 5) * 0.22, vz: 0, mode: 0, grav: -0.25, swirl: 1.6, cx: at.x, cz: at.z, size: 0.10, dur: 1.15, color: i % 3 === 0 ? core : mid, floorY: fy });
         }
       } else {
@@ -1562,12 +1563,13 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     // On whoever the healing reaches (user 2026-12-24: "힐 받았는지 몰라"): a narrow turning light round the body itself and leaves of
     // fresh green climbing it, feet to head. The big circle is hers who prays; this one says who was mended. Returns the column, to be
     // kept on them (party.js).
-    mended(at) {
+    // radius, height: of the light, where not a whole person is meant (a horse's leg).
+    mended(at, { radius = 0.46, height = 1.95, dur = 1.15 } = {}) {
       const fy = floorAt(at.x, at.z, at.y ?? 0), deep = [0.08, 0.42, 0.20], mid = [0.46, 1.0, 0.56], core = [0.94, 1.0, 0.90], made = [];
-      const column = spawnColumn({ x: at.x, y: fy, z: at.z, radius: 0.46, height: 1.95, dur: 1.15, kind: 0, rotSpeed: 2.4, additive: true, deep, mid, core, accent: [1.0, 0.92, 0.62] }); if (column) made.push(column);
+      const column = spawnColumn({ x: at.x, y: fy, z: at.z, radius, height, dur, kind: 0, rotSpeed: 2.4, additive: true, deep, mid, core, accent: [1.0, 0.92, 0.62] }); if (column) made.push(column);
       for (let i = 0; i < 14; i++) {
-        const a = i * 2.4, r = 0.34 + (i % 3) * 0.09;
-        spawnParticle({ x: at.x + Math.cos(a) * r, y: fy + 0.05 + (i % 7) * 0.16, z: at.z + Math.sin(a) * r, vx: 0, vy: 1.25 + (i % 4) * 0.2, vz: 0, mode: 0, grav: -0.2, swirl: 2.6, cx: at.x, cz: at.z, size: i % 4 === 0 ? 0.13 : 0.085, dur: 1.05, color: i % 4 === 0 ? core : mid, floorY: fy });
+        const a = i * 2.4, r = (0.34 + (i % 3) * 0.09) * radius / 0.46;
+        spawnParticle({ x: at.x + Math.cos(a) * r, y: fy + 0.05 + (i % 7) * 0.16 * height / 1.95, z: at.z + Math.sin(a) * r, vx: 0, vy: 1.25 + (i % 4) * 0.2, vz: 0, mode: 0, grav: -0.2, swirl: 2.6, cx: at.x, cz: at.z, size: i % 4 === 0 ? 0.13 : 0.085, dur: 1.05, color: i % 4 === 0 ? core : mid, floorY: fy });
       }
       return made;
     },

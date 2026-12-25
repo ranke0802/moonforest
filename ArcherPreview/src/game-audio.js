@@ -238,11 +238,12 @@ export class GameAudio {
   addMusic(entries){const added=this.beds.addMusic(entries);if(added&&this.scoreMap&&!this.score)this.selectBed();return added;}
   setScoreMap(map){this.scoreMap=map&&typeof map==='object'?map:null;if(!this.score)this.selectBed();}
   mapped(key){const to=this.scoreMap?.[key];return to&&this.beds.definitions.music?.[to]?.url&&!this.beds.failed.has('music:'+to)?to:key;}
-  stopAll(){this.stopVoices();this.environment=null;this.place=null;this.combatMode=null;this.combatHeld=false;this.bossTheme=null;this.staged=null;this.musicWanted=false;this.pendingScore=null;this.beds.stop();}
+  stopAll(){this.stopVoices();this.environment=null;this.place=null;this.combatMode=null;this.combatHeld=false;this.bossTheme=null;this.staged=null;this.musicWanted=false;this.pendingScore=null;this.dropLoan();this.beds.stop();}
+  dropLoan(){if(this.lent){this.lent=null;this.score=null;}}
   setEnvironment(character){
     const map=character==='warrior-v5'?'cave':character==='warrior-v4'?'forest':'village';
     const ambience=character==='warrior-v5'?'cave':(character==='warrior-v4'||character==='warrior-plains')?'forest':'village';
-    this.environment=map;this.place=character==='warrior-plains'?'plains':map;this.combatMode=null;this.combatHeld=false;this.bossTheme=null;this.staged=null;this.beds.entry=null;this.selectBed();
+    this.environment=map;this.place=character==='warrior-plains'?'plains':map;this.combatMode=null;this.combatHeld=false;this.bossTheme=null;this.staged=null;this.beds.entry=null;this.dropLoan();this.selectBed();
     this.beds.request('ambience','ambience_'+ambience);
   }
   setCombat({active=false,boss=false,alive=true}={}){
@@ -269,8 +270,20 @@ export class GameAudio {
   prefetchScore(key){if(!key||!this.beds.definitions?.music?.[key])return Promise.resolve(false);if(!this.context)this.makeContext?.();return this.beds.prefetch('music',key);}
   setScore(key,fade=1.6){
     if(key&&!this.beds.definitions.music?.[key]&&!this.resolvedManifestUrl){this.pendingScore={key,fade};return;}
-    this.pendingScore=null;
+    this.pendingScore=null;this.lent=null;
     key=key&&this.beds.definitions.music?.[key]?key:null;if(key===this.score)return;this.score=key;if(key&&!this.quiet){this.musicWanted=false;this.beds.request('music',key,fade);}else this.selectBed();
+  }
+  // A talk of the story has a piece of its own for as long as it lasts (0.4, chapter 1: v03/story.js). lendMusic puts it over the
+  // place's own and remembers where that one stood; takeMusicBack lets the place go on from there, under the same slow fade, and
+  // not from its beginning. It gives nothing back that is no longer lent: a screen's score, a trip or stopAll ends the loan.
+  lendMusic(key,fade=2.2){
+    if(!key||this.quiet||this.score&&!this.lent||!this.beds.definitions.music?.[key])return false;
+    if(this.score===key)return true;
+    const was=this.lent??this.beds.place('music')??{key:null,offset:0};this.setScore(key,fade);this.lent=was;return true;
+  }
+  takeMusicBack(fade=2.2){
+    const was=this.lent;if(!was)return false;this.lent=null;this.score=null;
+    if(was.key)this.beds.enterAt(was.key,was.offset);this.selectBed(fade);return true;
   }
   setSfxMuted(value){this.sfxMuted=!!value;if(this.sfxMuted)this.stopVoices();}
   // No music at all (0.4, chapter 2: the evening the bell stops). Maps and fights ask as before; nothing answers until it is lifted.
@@ -282,7 +295,7 @@ export class GameAudio {
   takeMusic({fade=1,next=null}={}){this.staged={key:null,handed:false};this.musicWanted=false;this.beds.request('music',null,fade);if(next)void Promise.resolve(this.prefetchScore(this.mapped(next))).catch(()=>{});}
   enterMusic(key,{fade=3,offset=0}={}){key=this.mapped(key);if(!this.beds.definitions.music?.[key]||this.quiet)return;this.staged={key,handed:false};this.musicWanted=true;this.beds.enterAt(key,offset);this.beds.request('music',key,fade);}
   giveMusicBack(now=false){if(!this.staged)return;if(now||!this.staged.key)this.staged=null;else this.staged.handed=true;this.selectBed();}
-  selectBed(){
+  selectBed(fade=undefined){
     if(this.quiet){this.staged=null;this.beds.request('music',null);return;}
     if(this.score){this.staged=null;this.beds.request('music',this.score);return;}
     // (The saint's own fight still counts as one for a moment after she has fallen: it does not take the music back.)
@@ -290,7 +303,7 @@ export class GameAudio {
     const combat=this.combatMode||(this.combatHeld?'combat':null),mode=this.combatMode==='dead'?null:combat||this.environment;
     let key=mode==='boss'?availableBossMusic(this.bossTheme,this.beds.definitions.music,this.beds.failed):mode;
     if(this.scoreMap&&key){const place=!combat&&this.environment?this.place:null,placed=place?this.mapped(place):place;key=placed!==place?placed:this.mapped(key);}
-    this.musicWanted=mode==='boss';this.beds.request('music',key);
+    this.musicWanted=mode==='boss';this.beds.request('music',key,fade);
   }
   // Compatibility for existing integrations that only request the boss score.
   setBossMusic(active,fade=.8){this.musicWanted=active;this.combatMode=active?'boss':null;this.bossTheme=null;this.beds.request('music',active?'boss':this.environment,fade);if(!active&&!fade&&!this.environment)for(const v of [...this.beds.voices])if(v.channel==='music')this.beds.end(v,0);}

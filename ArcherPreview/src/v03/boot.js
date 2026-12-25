@@ -70,7 +70,7 @@ import * as chapter1 from './data/chapter1.js';
 
 import {recordedQuestIds} from './character-progression.js';
 import {LEGACY_TITLE_IDS} from './quest-migration.js';
-import {CHAPTERS,chapterProgress,openNewGame,questKey} from './chapter-progress.js';
+import {CHAPTERS,chapterProgress,openNewGame,questKey,tipsOf} from './chapter-progress.js';
 import {blankRecord,tellEarlierChapters} from './chapter-trial.js';
 import {createParty} from './party/party.js';
 import {createChapterStage} from './party/chapter-stage.js';
@@ -483,7 +483,7 @@ export function setupV03(api){
   const chapter=chapterContent.get(id);
   // What only the other chapter has does not stay behind (the empty dens, the silent first meetings) when the title leads to this one.
   for(const key of Object.keys(sharedStory))if(!(key in content)&&!(chapter&&key in chapter))delete sharedStory[key];
-  if(chapter)Object.assign(sharedStory,content,chapter,{DIALOGUES:{...content.DIALOGUES,...chapter.DIALOGUES}});
+  if(chapter)Object.assign(sharedStory,content,chapter,{DIALOGUES:{...content.DIALOGUES,...chapter.DIALOGUES},TIPS:tipsOf(content,chapter)});
   else Object.assign(sharedStory,content);
  }
  // Level-up and quest-reward moments (reward-celebration.js): they wait for dialogue,
@@ -605,7 +605,9 @@ export function setupV03(api){
  // The village's own fighters (0.4, user 2026-12-24): both chapters. Wounds are kept per chapter, beside the chapter's record.
  militia=createMilitia({api,story,content:sharedStory,language,storage:()=>save.journey,chapterKey:()=>story.storeKey?story.storeKey+':militia':WOUND_KEY,ally:()=>party.companion,sound:(cue,options)=>api.playSound?.(cue,options)});
  trainees=createTrainees({api,story});
- story.attach({away:(id,member)=>trainees.away(id,member),sore:member=>militia.sore(member),fighting:member=>militia.fighting(member),fresh:key=>militia.fresh(key?key+':militia':WOUND_KEY),stage:director,party,use:npc=>stage2.use(npc),part:event=>stage2.part(event),rested:()=>stage2.rested(),gone:npc=>stage2.gone(npc),get turn(){return stage2.turn;},get leading(){return stage2.leading;},get toward(){return stage2.toward;},catchDeath:()=>stage2.catchDeath(),get behind(){return stage2.behind;},get busy(){return stage2.busy;}});
+ // Whom her light is for besides the two of them: the step's own patient, else who is hurt round her (party.js whom).
+ party.patients=list=>stage2.tended(list)??militia.tended(list);
+ story.attach({away:(id,member)=>trainees.away(id,member),sore:member=>militia.sore(member),fighting:member=>militia.fighting(member),fresh:key=>militia.fresh(key?key+':militia':WOUND_KEY),stage:director,party,use:npc=>stage2.use(npc),part:(event,how)=>stage2.part(event,how),get leaving(){return stage2.leaving;},rested:()=>stage2.rested(),gone:npc=>stage2.gone(npc),get turn(){return stage2.turn;},get leading(){return stage2.leading;},get toward(){return stage2.toward;},catchDeath:()=>stage2.catchDeath(),get behind(){return stage2.behind;},get busy(){return stage2.busy;}});
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
  const REVEAL_QUIET=.15,REVEAL_LIMIT=1.0;
@@ -768,7 +770,7 @@ export function setupV03(api){
   // Each chapter's people grow by their own story: only its quests count, on its own ledger (save-slots.js).
   api.beginChapter?.(chapter.id);
   if(!chapter.replay)api.creditQuestExperience?.(recordedQuestIds(save.journey,{[chapter.id]:questSets[chapter.id]}),true,chapter.id===1?source:chapterContent.get(chapter.id));
-  screen('play');input.setSuspended(false);api.wake?.();story.start({fresh:!resume,key:questKey(chapter.id,chapter.replay),replay:chapter.replay,onComplete:()=>{chapter.markComplete();chapterOver(chapter.id,true);}});
+  screen('play');input.setSuspended(false);api.wake?.();party.anew();story.start({fresh:!resume,key:questKey(chapter.id,chapter.replay),replay:chapter.replay,onComplete:()=>{chapter.markComplete();chapterOver(chapter.id,true);}});
   // A record whose chapter is already told to its end: the way on is offered again.
   chapterOver(story.log.finished?chapter.id:null);
   maybeStartWorld();
@@ -1464,6 +1466,8 @@ export function setupV03(api){
   travelBlocked(destination){return state.screen==='play'&&!state.disposed&&story.travelBlocked?.(destination)===true;},
   canVisitSanctuary(){return state.screen==='play'&&!state.disposed&&story.canVisitSanctuary?.()===true;},
   refuseTravel(destination){if(state.screen==='play'&&!state.disposed)story.refuseTravel?.(destination);},
+  // main.js (map portal): true when the story leads from here to another place than the portal's own; go(character) is the trip.
+  leaveFor(destination,go){return state.screen==='play'&&!state.disposed&&story.leaveFor?.(destination,go)===true;},
   // main.js (constrainPlayerPosition): people and monsters stop the warrior's step (story.js blockBodies).
   blockBodies(position,previous,radius,monsters=true){return state.screen==='play'&&!state.disposed?story.blockBodies(position,previous,radius,monsters):0;},
   // main.js (map-travel returnGate): going straight back to the map just left asks first

@@ -28,8 +28,8 @@ export const ACT1=Object.freeze({
   ["마부",0,"방금 그 빛은… 그럼 새로 오신다는 성녀님이…","That light just now… Then you’re the new Saint they…","今の光は…じゃあ、新しくいらっしゃる聖女様ってのは…","刚才那道光……难道您就是新来的圣女大人……","Ánh sáng vừa rồi… Vậy cô chính là Thánh nữ mới…"],
   ["마부",0,"아이고, 저는 그런 줄도 모르고 아까부터 말을 막 했습니다.","Lord, and I’ve been talking to you like that this whole way.","いやはや、そうとは知らず、さっきからぞんざいな口を。","哎呀，我不知道是您，一路上说话没大没小的。","Trời ơi, tôi không biết nên nãy giờ ăn nói suồng sã quá."],
   {e:{face:"smile"}},
-  ["엘레나",1,"아가씨가 좋은데요. 성녀님이라고 하면 다들 똑바로 앉으시거든요.","I like “miss.” When it’s “Saint,” everyone sits up straight.","お嬢さんのほうがいいです。聖女様って呼ぶと、みんな姿勢を正しちゃうので。","我喜欢“姑娘”。一叫圣女大人，大家就都坐得笔直。","Tôi thích được gọi là “cô” hơn. Hễ gọi Thánh nữ là ai cũng ngồi thẳng lưng lên."],
-  ["마부",0,"그럼… 마을까지만 아가씨라고 하겠습니다. 저 목책 안에서는 다들 똑바로 앉을 겁니다.","Then… miss, as far as the village. Past that palisade they’ll all be sitting up straight.","じゃあ…村までは、お嬢さんで。あの柵の中じゃ、みんな姿勢を正しますよ。","那……到村口之前我就叫您姑娘。进了那道木栅，大家可都会坐得笔直。","Vậy… từ đây đến làng thôi, tôi gọi là cô nhé. Vào trong hàng rào kia là ai cũng ngồi thẳng cả đấy."],
+  ["엘레나",1,"아가씨가 좋은데요. 성녀님이라고 하면 다들 어려워하시거든요.","I like “miss.” When it’s “Saint,” everyone gets so careful around me.","お嬢さんのほうがいいです。聖女様って呼ぶと、みんなかしこまっちゃうので。","我喜欢“姑娘”。一叫圣女大人，大家就都拘束起来了。","Tôi thích được gọi là “cô” hơn. Hễ gọi Thánh nữ là ai cũng giữ kẽ với tôi."],
+  ["마부",0,"그럼… 마을까지만 아가씨라고 하겠습니다. 저 목책 안에서는 다들 성녀님이라고 부를 겁니다.","Then… miss, as far as the village. Past that palisade they’ll all be calling you Saint.","じゃあ…村までは、お嬢さんで。あの柵の中じゃ、みんな聖女様って呼びますよ。","那……到村口之前我就叫您姑娘。进了那道木栅，大家可都会叫您圣女大人。","Vậy… từ đây đến làng thôi, tôi gọi là cô nhé. Vào trong hàng rào kia là ai cũng sẽ gọi cô là Thánh nữ đấy."],
  ],
  'c2-arrive':[
   ["촌장",0,"먼 길 오셨습니다, 성녀님. 누추한 곳이라 면목이 없습니다.","You have come a long way, Saint. I am ashamed we have so little to offer.","遠いところをようこそお越しくださいました、聖女様。むさ苦しい所で面目もございません。","圣女大人，您一路辛苦了。地方简陋，实在惭愧。","Thánh nữ đường xa vất vả rồi. Nơi này tồi tàn, chúng tôi thật hổ thẹn."],

@@ -410,6 +410,18 @@ export default {
    push:{text:'Shield shove',keys:'Tap F',touch:'Tap the shield button'},
    heavy:{text:'Heavy attack',keys:'Hold J · left click',touch:'Hold the sword button'},
   },
+  // Learnt by doing (data/chapter1.js LESSONS).
+  lessons:{
+   potion:{text:'Drink a potion',keys:'Keys 1–4',touch:'Tap the potion button'},
+   talk:{text:'Talk',keys:'E',touch:'The speech bubble button'},
+   sprint:{text:'Sprint',keys:'Hold Shift',touch:'Hold the boot button'},
+   ride:{text:'Call the horse',keys:'H',touch:'The horse’s-head button'},
+   clues:{text:'Take a closer look',keys:'E',touch:'The speech bubble button'},
+   counter:{text:'Cut right after a dodge',keys:'Shift, then J',touch:'Boot button, then the sword'},
+   lines:{text:'Guard where the blow comes',keys:'Hold left click: drag to the red guard',touch:'Hold the sword, drag to red'},
+   'heavy-hunt':{text:'Heavy cut from above',keys:'Hold left click: drag up, then down',touch:'Hold the sword: up, then down'},
+   grapple:{text:'Close in and ram',keys:'F',touch:'The guard button'},
+  },
   tips:{
    'quest-pages':{title:'Turning quests',keys:'Turn pages with ‹ › or [ ].',touch:'Swipe the quest panel left or right.',text:'The light leads to the quest shown.'},
    guide:{title:'Guiding light',keys:'The wisp flies ahead to your goal.',touch:'The wisp flies ahead to your goal.',text:'Lost? Follow the light.'},

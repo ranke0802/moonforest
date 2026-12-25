@@ -56,6 +56,7 @@ export function createCaveDepths({api,storage=()=>null,hud,content,touch=false,b
   const level=at==='mouth'?next():0,word=at?t('depths.stone'):'';if(at===where&&level===promptLevel&&word===promptWord)return;where=at;near=at!==null;promptLevel=level;promptWord=word;
   const label=at==='altar'?t('depths.back'):t('depths.enter',{n:level});prompt=near?{key:touch?null:'E',name:t('depths.stone'),action:label,mark:null,label,act:'push'}:null;
  }
+ const byAltar=()=>Math.hypot(seen.x-SUPPRESSORS.great.x,seen.z-SUPPRESSORS.great.z)<20;let altar=false;
  const residents=on=>world()?.chapterResidents?.rest?.(on);
  function stop(){run?.raid?.stop?.();if(run)residents(false);run=null;}
  // Beaten: she wakes at the broken stone by the mouth, whole again. (Until 2026-12-24 the run only ended: she stood up where she
@@ -70,7 +71,9 @@ export function createCaveDepths({api,storage=()=>null,hud,content,touch=false,b
  }
  function begin(){
   if(!near||run||!open())return false;if(where==='altar'){setNear(null);toMouth();api.playSound?.('v04_light_gather',{volume:.7,rate:.9});return true;}
-  const level=next(),same=kept?.plan.level===level?kept:null;run={plan:same?.plan??depthPlan(level,runs),k:same?.k??0,phase:'walk',raid:null,left:-1,wait:0};kept=null;if(!same){runs++;save();}setNear(null);residents(true);
+  const level=next(),same=kept?.plan.level===level?kept:null;const plan=same?.plan??depthPlan(level,runs);run={plan,k:same?.k??0,phase:'walk',raid:null,left:-1,wait:0};kept=null;if(!same){runs++;save();}setNear(null);residents(true);
+  // What she has quieted is behind her: from the stone straight to the last of those rooms (24 s of empty cave after every fall, 2026-12-25).
+  if(run.k>0){const at=plan.rooms[run.k-1].at,to=plan.rooms[run.k].at;try{api.resetStage?.({x:at.x,z:at.z,yaw:Math.atan2(to.x-at.x,to.z-at.z),map:SUPPRESSORS.map});}catch(error){console.warn('[MoonForest 0.4] depths way',error);}}
   api.playSound?.('boss_warning',{volume:.5,rate:.8});const odd=run.plan.odd;hud.flash?.(t('depths.start',{n:level})+(odd?' · '+t('depths.odd.'+odd):''),{now:true,seconds:3,tone:'crimson'});focus(id);refresh();return true;
  }
  function wake(player){
@@ -100,14 +103,15 @@ export function createCaveDepths({api,storage=()=>null,hud,content,touch=false,b
   objective(errandId){
    if(errandId!==id||!open()||!log.isActive(id))return null;
    if(run)return run.phase==='fight'?t('depths.objective.fight',{n:run.plan.level,k:run.k+1,m:run.plan.rooms.length,left:run.raid?.left??0}):t('depths.objective.walk',{n:run.plan.level,k:run.k+1,m:run.plan.rooms.length});
-   const done=log.count(id);return done>=goal?t('depths.objective.report'):t('depths.objective.idle',{n:done+1,total:goal});
+   // By the altar the light leads to the great stone: it says so.
+   const done=log.count(id);return done>=goal?t('depths.objective.report'):byAltar()?t('depths.back'):t('depths.objective.idle',{n:done+1,total:goal});
   },
   // Where the light leads: the next room while a run is on; else the stone, or whoever is to be told.
   guide(){
    if(run){const at=run.plan.rooms[run.k]?.at;if(!at||run.phase!=='walk')return null;spot.x=at.x;spot.z=at.z;return spot;}
    if(!open()||!log.isActive(id))return null;if(log.count(id)>=goal){npcGoal.map='village';npcGoal.npc=step.targets[0];return npcGoal;}
    // By the altar the light leads to the great stone, which brings one back to the mouth.
-   const G=SUPPRESSORS.great,by=Math.hypot(seen.x-G.x,seen.z-G.z)<20?G:stone,out=by===G?2.2:1.6;
+   const G=SUPPRESSORS.great,by=byAltar()?G:stone,out=by===G?2.2:1.6;
    spot.x=by.x+Math.sin(by.yaw)*out;spot.z=by.z+Math.cos(by.yaw)*out;return spot;
   },
   playerDown(){if(run)run.phase='down';return false;},
@@ -115,6 +119,7 @@ export function createCaveDepths({api,storage=()=>null,hud,content,touch=false,b
   onDeathRestart(){if(run?.phase!=='down')return false;kept={plan:run.plan,k:run.k};stop();wakeAtStone();hud.flash?.(t('depths.lost'));refresh();return true;},
   update(dt,{mapId,player,free=true}){
    if(player){seen.x=player.x;seen.z=player.z;}
+   if(mapId===SUPPRESSORS.map&&!run&&altar!==byAltar()){altar=!altar;refresh();}
    if(mapId!==SUPPRESSORS.map){kept=null;if(run){run=null;api.toast?.(t('depths.left'));refresh();}setNear(null);return;}
    if(!run){setNear(!player||!free||!open()?null:Math.hypot(player.x-stone.x,player.z-stone.z)<2.2?'mouth':Math.hypot(player.x-SUPPRESSORS.great.x,player.z-SUPPRESSORS.great.z)<3?'altar':null);return;}
    setNear(null);if(run.phase==='down'||!player)return;

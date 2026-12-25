@@ -1316,6 +1316,8 @@ html[data-mf-motion="reduce"] .v03-dialogue-next::after{animation:none!important
    goblins with their names) comes from ahead, and the words lay over it (2026-12-24). */
 html[data-v03-lesson] .v03-hint{top:auto;bottom:clamp(22px,calc(5vh / var(--v03-ui,1)),60px);transform:translateX(-50%)}
 @media (pointer:coarse) and (max-height:480px){html[data-v03-lesson] .v03-hint{top:auto;bottom:max(4px,env(safe-area-inset-bottom));transform:translateX(-50%);gap:0;line-height:1.2}}
+/* Over a lesson the plate of an interaction makes room for its two lines (chapter 1: "말 걸기" beside somebody). */
+@media not (pointer:coarse){html[data-v03-lesson] .v03-prompt:not(.mf-treasure-prompt){bottom:clamp(84px,calc(14.5vh / var(--v03-ui,1)),160px)}}
 /* The choices of a talk under its caption: buttons in a row in the middle, dark behind each, over the picture (user 2026-12-24). */
 .v03-dialogue-box.is-choosing .v03-dialogue-actions{position:static;justify-content:center;margin-top:10px}
 .v03-dialogue-box.is-choosing .v03-dialogue-choices{justify-content:center}

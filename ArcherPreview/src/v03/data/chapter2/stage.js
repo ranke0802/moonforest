@@ -11,6 +11,9 @@ export const STAGE_SETS=Object.freeze({
  // reader has let it come too near its place, and where it is as a shot begins. She sits beside the driver, on his right, as in the
  // painting (user 2026-12-23): the bench is 1.2 m wide, its top at 1.36, the footboard at .92 (wagon-model.js). aside: the room he makes.
  ride:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[-.345,1.27,0,.955]},pose:{e:'bench'},look:{e:'driver'},ride:Object.freeze({from:17.9,again:15,aside:.33,at:Object.freeze({pass:16,trees:9.2,limp:1.05})})}),
+ // She has healed his horse and they go on (E21, party/chapter-stage.js away): from its place the wagon moves off, both on the bench. off: how fast
+ // it gets, metres a second, and how quickly.
+ leave:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[-.345,1.27,0,.955]},pose:{e:'bench'},look:{e:'out'},cam:'away',ride:Object.freeze({from:0,again:0,aside:.33,off:Object.freeze({speed:1.15,rate:.75})})}),
  // A year later at the edge of the trees by the same road: she stands where the warrior's driver sees her (story.js omenSpot).
  watch:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[0,0,0]},look:{e:'out'},ride:Object.freeze({from:17.9,again:12,edge:true,at:Object.freeze({over:15.5,far:10.5,near:8.3})})}),
  // Inside the gate, on the road, clear of its open leaves (the gatehouse of 2026-12-24 stands at z 55.2 and they swing in to 52: until then a

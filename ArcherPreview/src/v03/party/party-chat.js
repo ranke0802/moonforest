@@ -11,7 +11,7 @@ html[data-v03-talk] .v04-chat,html[data-loading] .v04-chat{visibility:hidden}
 /* On a phone held flat: the strip under the buttons, the name over the words as everywhere else (user 2026-12-25: "대사가 캐릭터 이름 옆에 바로뜸.
    지금까지 규칙에 어긋남"). A little left of the middle: with a line more it would reach the jump button. Higher up it lay over whoever is played. */
 @media (max-height:480px){.v04-chat{left:46%;bottom:max(3px,env(safe-area-inset-bottom));max-width:calc(52vw / var(--v03-ui,1));padding:2px 26px 4px;font-size:16px;line-height:1.3;text-wrap:balance}
- .v04-chat b{font-size:12px;line-height:1.25;margin:0}}
+ .v04-chat b{font-size:13px;line-height:1.2;margin:0}}
 `;
 export const readingTime=text=>Math.max(1.9,Math.min(6.5,1.25+[...String(text)].length*(/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(text)?.105:.055)));
 

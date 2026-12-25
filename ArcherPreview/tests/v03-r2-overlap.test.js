@@ -64,7 +64,7 @@ test('fight lessons are marked; calm tips wait for the fight; no tip while a bos
  const story=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8');
  assert.match(story,/boss=engaged&&\(tips\.showing!==null\|\|tips\.queue\.length>0\)&&hud\.bossBarUp\?\.\(\)===true/);
  assert.match(story,/if\(boss\|\|engaged&&tips\.showing\.combat!==true\)\{tips\.queue\.unshift\(tips\.showing\)/);
- assert.match(story,/if\(!tips\.queue\.length\|\|dialogue\.open\|\|boss\)return;/);
+ assert.match(story,/if\(!tips\.queue\.length\|\|dialogue\.open\|\|boss\|\|named\)return;/);
  // Astra 0020: a step's lesson (the bear's dodge-and-guard card) is dropped, or taken down, once the step is over.
  assert.equal(chapter1.TIPS.find(t=>t.id==='boss').when,'step:M04/bear');
  assert.match(story,/const staleTip=tip=>typeof tip\.when==='string'&&tip\.when\.startsWith\('step:'\)&&tip\.when!==tips\.step;/);

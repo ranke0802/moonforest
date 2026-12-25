@@ -16,6 +16,7 @@ import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {applyCharacterSurfaceStyle} from '../character-style.js';
 import {NpcToonBands} from '../npc-look.js';
 import {GESTURES,createGestures} from './idle-gestures.js';
+import {REST_NEAR} from './face-sheet.js';
 import sheets from './data/eyelids.json' with {type:'json'};
 
 // Seconds and metres; angles in radians. wait: between two blinks, spread added at random; twice: how often a second one follows at once.
@@ -25,6 +26,9 @@ export const GLANCE=Object.freeze({wait:5.5,spread:8,hold:1.3,holdSpread:2.2,yaw
 // Looking at somebody. yaw, up, down: how far the face turns from where the body looks; back: behind this it stays over the shoulder it went to;
 // neck: its share of the turn; ease, tilt: how fast it follows and comes and goes (a second); rate: radians a second at most.
 export const WATCH=Object.freeze({yaw:1.05,up:.40,down:.46,back:2.5,neck:.45,ease:5.2,mix:3.6,rate:4.2});
+
+// A mouth that speaks (face-sheet.js vowels): seconds a vowel stands (from, spread) and the lips meet (rest), and how often they do.
+export const SPEECH=Object.freeze({vowel:.085,spread:.07,rest:.055,meet:.34});
 
 // How far shut (0..1) at `t` seconds into a blink.
 export function lidAt(t,b=BLINK){if(t<0)return 0;if(t<b.close)return t/b.close;t-=b.close;if(t<b.shut)return 1;t-=b.shut;return t<b.open?1-t/b.open:0;}
@@ -65,7 +69,7 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
  for(let node=head?.node;node?.computeWorldMatrix;node=node.parent)line.unshift(node);
  let clock=random()*6.28,wind=0,blinkAt=1+random()*3,blinking=-1,more=0,held=0,wanted=0,glance=null,rest=2+random()*GLANCE.wait,yaw=0,pitch=0,free=true,still=false,carried=false,breathing=1,seen=false;const last=new Vector3(),gestures=createGestures({nodes,root,id,random});
  // mark: where somebody is; follow 0..1: how much of the face is theirs; faceYaw, facePitch: where it looks now, from the way the body faces (pitch: down).
- const mark=new Vector3(),faced=new Vector3();let marked=false,follow=0,faceYaw=0,facePitch=0;
+ const mark=new Vector3(),faced=new Vector3();let speech=0,syllable=0,vowel=-1,marked=false,follow=0,faceYaw=0,facePitch=0;
  // Whoever has somebody to look at does not look at the gloves.
  if(gestures)gestures.barred=name=>marked&&(GESTURES[id]?.[name]?.head[1]??0)>.12;
  // Where the face looks as the pose has it: the rig's own marker in front of the face, else straight out of the head.
@@ -88,6 +92,14 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
   else if((blinkAt-=seconds)<=0&&wanted<.9)blink();
   lids?.show(shut);
  }
+ // Never the same mouth twice running; between two words the lips meet.
+ function talk(seconds){
+  if(speech<=0)return;speech-=seconds;const of=lids?.vowels;if(!of?.length)return;
+  if(speech<=0){vowel=-1;lids.say(null);return;}
+  if((syllable-=seconds)>0)return;
+  if(vowel>=0&&random()<SPEECH.meet){vowel=-1;syllable=SPEECH.rest;lids.say(null);return;}
+  let next=Math.min(of.length-1,Math.floor(random()*of.length));if(next===vowel)next=(next+1)%of.length;vowel=next;syllable=SPEECH.vowel+random()*SPEECH.spread;lids.say(of[next]);
+ }
  function look(seconds,pace){
   if(!free||held>.5||pace>.4||gestures?.busy||marked){glance=null;rest=Math.max(rest,1.5);}
   else if(glance){if((glance.left-=seconds)<=0){glance=null;rest=GLANCE.wait+random()*GLANCE.spread;if(random()<GLANCE.blink)blink();}}
@@ -104,7 +116,7 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
   if(pace<20)wind+=(pace>BREATH.run?(1-wind)*(1-Math.exp(-seconds/BREATH.rise)):-wind*(1-Math.exp(-seconds/BREATH.fall)));
   if(carried){yaw=pitch=0;glance=null;}follows(seconds);
   gestures?.update(seconds,still&&far<BREATH.near&&pace<.05&&held<.5,carried);carried=false;
-  if(far<BLINK.near)eyes(seconds);else lids?.show(held);
+  lids?.near?.(far<REST_NEAR);if(far<BLINK.near){eyes(seconds);talk(seconds);}else{lids?.show(held);if(speech>0)talk(speech);}
   look(seconds,pace);clock+=seconds*6.2832*(BREATH.rate+(BREATH.fast-BREATH.rate)*wind);
   if(far>BREATH.near||!chest||!line.length)return;
   const standing=1-Math.min(1,pace/1.2)*.6,wave=Math.sin(clock)+.18*Math.sin(clock*2+.6),b=breathing*standing,deep=(BREATH.chest+(BREATH.chestFast-BREATH.chest)*wind)*b*wave,lift=(BREATH.shoulder+(BREATH.shoulderFast-BREATH.shoulder)*wind)*b*wave;
@@ -137,6 +149,8 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
  return {lids,update,blink,
   // An expression (face-sheet.js FACES), over `blend` seconds; vowel: the mouth alone, for speaking. A body with painted lids only keeps its face.
   face(name='neutral',o){lids?.set?.(name,o);},say(vowel=null,o){lids?.say?.(vowel,o);},
+  // Speaks for so many seconds; 0: is silent. Without a mouth of its own only `speaking` says so.
+  speak(seconds=0){const was=speech>0;speech=Math.max(0,seconds);if(!speech&&was){vowel=-1;lids?.say?.(null);}},get speaking(){return speech>0;},
   // eyes: 0 open … 1 shut, held until told otherwise (asleep, praying, gone)
   shut(amount=0){wanted=Math.max(0,Math.min(1,amount));if(!seen)held=wanted;},
   // free: may look about as it likes; breath: 0..1. still: stands and waits, nothing is asked of it (said anew every time, or it is not so);
@@ -149,6 +163,6 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
   watch(at){marked=!!at;if(at)mark.copyFromFloats(at.x,at.y,at.z);},
   gestures,
   get state(){return {held,wanted,blinking,wind,yaw,pitch,stage:lids?.stage??-1,marked,follow,faceYaw,facePitch};},
-  rest(){for(const o of worn)undo(o);gestures?.undo();gestures?.reset();lids?.show(0);lids?.rest?.();blinking=-1;yaw=pitch=0;glance=null;wind=0;held=wanted;seen=false;marked=false;follow=faceYaw=facePitch=0;},
+  rest(){for(const o of worn)undo(o);gestures?.undo();gestures?.reset();lids?.show(0);lids?.rest?.();speech=0;vowel=-1;blinking=-1;yaw=pitch=0;glance=null;wind=0;held=wanted;seen=false;marked=false;follow=faceYaw=facePitch=0;},
   dispose(){if(observer)scene.onBeforeRenderObservable.remove(observer);lids?.dispose();}};
 }

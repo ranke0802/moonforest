@@ -121,14 +121,16 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   portrait.hidden=false;
   portrait.classList.remove('is-in');void portrait.offsetWidth;portrait.classList.add('is-in');
  }
- // A close look at one part of a painting (a line's cue crop: [x %, y %, how large]): the same picture, cut to as a film would.
+ // A close look at one part of a painting (a line's cue crop: [x %, y %, how large, foot]): the same picture, cut to as a film would.
+ // foot: which part of its height a wide screen keeps, % from the top (left out: the head of it, v03.css); 100: what lies on the table.
  function frameArt(crop){
   shownCrop=crop;portrait.classList.toggle('is-crop',!!crop);if(!portrait.style?.setProperty)return;
+  const foot=crop?.[3]??null,keep=foot===null?'':'50% '+foot+'%';if((portrait.style.objectPosition??'')!==keep)portrait.style.objectPosition=keep;
   if(!crop)return;
   // The place on the painting is brought to the middle, above the words, as far as the picture reaches past the edges. A wide screen shows
   // less of its foot (v03.css object-position 4%).
   const w=layer.clientWidth||16,h=layer.clientHeight||9,tall=Math.max(1,w*9/16/h),wide=Math.max(1,h*16/9/w),zoom=crop[2];
-  const x=(crop[0]-50)*wide+50,y=crop[1]*tall-(tall-1)*(w/h>=1.9?4:50),move=(at,to)=>Math.max(-(100-at)*(zoom-1),Math.min(at*(zoom-1),to-at));
+  const x=(crop[0]-50)*wide+50,y=crop[1]*tall-(tall-1)*(foot??(w/h>=1.9?4:50)),move=(at,to)=>Math.max(-(100-at)*(zoom-1),Math.min(at*(zoom-1),to-at));
   for(const [name,value] of [['x',x+'%'],['y',y+'%'],['dx',move(x,50)+'%'],['dy',move(y,40)+'%']])portrait.style.setProperty('--crop-'+name,value);portrait.style.setProperty('--crop',String(zoom));
  }
  function showArt(art,{hero=false,journal=false,crop=null}={}){

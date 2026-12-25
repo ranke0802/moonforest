@@ -44,7 +44,7 @@ async function level(g){const {rooms}=depthPlan(g.depths.best+1,g.depths.inspect
 test('the errand: nothing before it is taken; five levels, room after room, then a word to Valtan; and the cave goes on',async t=>{
  const g=world(t);g.at(SUPPRESSORS.small);await g.tick(2);assert.equal(g.depths.near,false);assert.equal(g.errands.accept('W02'),true);
  const shift=g.depths.inspect().runs;assert.equal(shift,0);
- for(let n=1;n<=5;n++){assert.match(g.depths.objective('W02'),new RegExp(String(n)));await level(g);assert.equal(g.depths.running,false,'level '+n);assert.equal(g.depths.best,n);assert.equal(g.errands.count('W02'),n);}
+ for(let n=1;n<=5;n++){g.at(SUPPRESSORS.small);await g.tick(2);assert.match(g.depths.objective('W02'),new RegExp(String(n)));await level(g);if(n<5){await g.tick(1);assert.equal(g.depths.objective('W02'),'동굴 입구로 돌아가기','by the altar: the way back');}assert.equal(g.depths.running,false,'level '+n);assert.equal(g.depths.best,n);assert.equal(g.errands.count('W02'),n);}
  assert.equal(g.errands.waitingOn('foster-father')?.id,'W02');assert.equal(g.depths.guide().npc,'foster-father');assert.equal(g.errands.complete('W02','foster-father').errandDone,true);
  assert.deepEqual(g.gold.map(row=>row[1]),[1,2,3,4,5].map(n=>depthReward(n,true).gold));assert.ok(g.given.every(([id])=>id==='rune-shard'));assert.ok(!g.seen.includes('goblin'),'no goblins among the dead');
  await level(g);assert.equal(g.depths.best,6);assert.ok(g.made.some(row=>row.kind==='zombie'&&row.ask.emerge===true));
@@ -79,4 +79,10 @@ test('from the great stone by the altar one is back at the mouth, and only betwe
  assert.equal(g.depths.begin(),true);assert.equal(g.depths.running,false,'no level begins there');assert.ok(Math.hypot(put.x-SUPPRESSORS.small.x,put.z-SUPPRESSORS.small.z)<3);
  g.at(SUPPRESSORS.small);await g.tick(2);assert.equal(g.depths.begin(),true);assert.equal(g.depths.running,true);g.at({x:SUPPRESSORS.great.x-1.7,z:SUPPRESSORS.great.z+1.6});g.depths.update(1/60,{mapId:'witch-cave',player:g.hero.position});assert.equal(g.depths.near,false);
  assert.ok(depthPlan(1).lord<depthPlan(3).lord&&depthPlan(12).lord===1);for(let run=0;run<30;run++)for(const room of depthPlan(5,run).rooms)assert.ok(room.queue.filter(kind=>kind==="ghoul-warrior").length<=1,"one ghoul in arms a room");
+});
+
+test('fallen in the second room: from the stone she is back at the last room she has quieted, its foes gone, and the next one waits',async t=>{
+ const g=world(t);g.errands.accept('W02');await level(g);g.at(SUPPRESSORS.small);await g.tick(2);g.depths.begin();const {rooms}=depthPlan(2,1);g.at(rooms[0].at);for(let i=0;i<60&&g.depths.inspect().run.k===0;i++){await g.tick(6);g.fell();}
+ g.at(rooms[1].at);await g.tick(8);assert.equal(g.depths.inspect().run.phase,'fight');g.depths.playerDown();g.api.battle=g.battle;g.battle.combat={hp:0,maxHp:250};let put=null;g.api.resetStage=at=>{put=at;};g.depths.onDeathRestart();
+ g.at(SUPPRESSORS.small);await g.tick(2);put=null;assert.equal(g.depths.begin(),true);assert.equal(g.depths.inspect().run.k,1);assert.deepEqual([put.x,put.z],[rooms[0].at.x,rooms[0].at.z]);
 });

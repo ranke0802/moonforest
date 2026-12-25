@@ -15,6 +15,7 @@ import {attachCharacterOutlines} from '../../character-outlines.js';
 import {createCapeTuner} from '../../motion-review/cape-tuner.js';
 import {SWORD_COMBAT_LENGTH_SCALE,createWarriorScabbard} from '../warrior-scabbard.js';
 import {createSwordTrailV03} from '../sword-trail-v03.js';
+import {createHeroBlink} from '../hero-blink.js';
 
 const short=name=>String(name??'').replace(/^.* /,'');
 // trails(): whether the player wants blades to leave a trail (the setting of the warrior's own).
@@ -49,6 +50,8 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
   if(scene.isDisposed||!isCurrent()){drop();root.dispose();return null;}
  }
  let trail=null;try{trail=createSwordTrailV03(scene,{shown:trails});}catch{trail=null;}
+ // She blinks where a told scene looks at her (stage-director.js marks it on the scene), not in the bout.
+ const blink=visible?await createHeroBlink({scene,model:container}):null;if(scene.isDisposed||!isCurrent()){blink?.dispose();trail?.dispose?.();drop();root.dispose();return null;}
  const blade=[[0,0,0],[0,0,0]],previous=[[0,0,0],[0,0,0]],sample={contacts:[{blade,previous}]},put=(row,p)=>{row[0]=p.x;row[1]=p.y;row[2]=p.z;};
  const asset={skeletons:container.skeletons,transformNodes:container.transformNodes,meshes:container.meshes};let clock=0,disposed=false,shown=false;
  return {
@@ -57,7 +60,7 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
   pose(dt,{state,x,y,z,yaw,aim,walk}){
    if(disposed)return;bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;
    animator.transition('idle',{loop:true,timeScale:.7,blendDuration:.12});animator.update(dt);root.computeWorldMatrix(true);
-   bio.apply({leverState:state,floorY:y,targetWorldPos:aim,walk,bindPull:null});shown=true;
+   bio.apply({leverState:state,floorY:y,targetWorldPos:aim,walk,bindPull:null});shown=true;blink?.update(dt,scene.metadata?.toldScene===true);
   },
   // The warrior's own roll, t seconds into its clip: the clip has her whole body, the sword stays in the hand.
   roll(dt,{x,y,z,yaw,t}){
@@ -79,6 +82,6 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
   cloth(dt,y){
    const p=root.position;if(anew||Math.hypot(p.x-hungX,p.z-hungZ)>1.2){anew=false;cape?.reset?.();}hungX=p.x;hungZ=p.z;cape?.step?.(dt,y);
   },get meshes(){return container.meshes;},
-  dispose(){if(disposed)return;disposed=true;try{cape?.dispose?.();scabbard?.dispose?.();}catch{/* gone with the scene */}trail?.dispose?.();animator.dispose?.();bio.dispose?.();drop();root.dispose(false,false);},
+  dispose(){if(disposed)return;disposed=true;blink?.dispose();try{cape?.dispose?.();scabbard?.dispose?.();}catch{/* gone with the scene */}trail?.dispose?.();animator.dispose?.();bio.dispose?.();drop();root.dispose(false,false);},
  };
 }

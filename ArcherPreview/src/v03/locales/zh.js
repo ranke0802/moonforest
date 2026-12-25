@@ -373,6 +373,18 @@ export default {
    push:{text:'盾牌推击',keys:'短按 F',touch:'短按盾牌按钮'},
    heavy:{text:'重击',keys:'长按 J · 左键',touch:'长按剑按钮'},
   },
+  // Learnt by doing (data/chapter1.js LESSONS).
+  lessons:{
+   potion:{text:'喝药水',keys:'数字键 1–4',touch:'短按药水按钮'},
+   talk:{text:'搭话',keys:'E',touch:'对话气泡按钮'},
+   sprint:{text:'疾跑',keys:'长按 Shift',touch:'长按靴子按钮'},
+   ride:{text:'唤马',keys:'H',touch:'马头按钮'},
+   clues:{text:'调查',keys:'E',touch:'对话气泡按钮'},
+   counter:{text:'闪避后立刻斩击',keys:'Shift，再按 J',touch:'靴子按钮，再按剑键'},
+   lines:{text:'挡住攻击来的一侧',keys:'按住左键拖向红色架势',touch:'按住剑键拖向红色架势'},
+   'heavy-hunt':{text:'用重击下劈',keys:'按住左键向上拖，再向下拖',touch:'按住剑键向上拖，再向下拖'},
+   grapple:{text:'贴身撞击',keys:'F',touch:'格挡键'},
+  },
   tips:{
    'quest-pages':{title:'翻看任务',keys:'用 ‹ › 或 [ ] 键翻看任务栏。',touch:'左右滑动任务栏翻页。',text:'引路光会指向当前显示的任务。'},
    guide:{title:'引路之光',keys:'光群会先飞向你该去的地方。',touch:'光群会先飞向你该去的地方。',text:'迷路时就跟着光走。'},

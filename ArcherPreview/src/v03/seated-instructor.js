@@ -7,12 +7,16 @@ import {attachCharacterOutlines} from '../character-outlines.js';
 import {applyNpcLook} from '../npc-look.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {createBossPreparation} from '../boss-preparation.js';
+import {createCastLife} from './cast-life.js';
+
+// He looks about when there is nobody to look at; his eyes are his own otherwise (look() below).
+const ALONE=Object.freeze({look:true,breath:1}),SEES=Object.freeze({look:false,breath:1});
 
 // His chair and prostheses stay planted. Only the upper body can gesture.
 // Skinning has five joints; out of view the scene observer pauses sampling.
 export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis.document?.baseURI) {
  const root=new TransformNode('v03-seated-instructor',scene);
- let owned=null,disposed=false,observer=null,current=null,talking=false;
+ let owned=null,disposed=false,life=null,observer=null,current=null,talking=false;
  let lastCheck=0,visible=true;
  const groups=new Map();
  let target=null,onlooker=null,head=null,sampled=null,yaw=0,pitch=0;
@@ -78,11 +82,12 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   // (0038 Chrome 4x, 2026-12-02: body and chair built twice, one variant never drawn, the cover 2.3 s longer).
   try{await prepareModelShaders(asset,{includeInstanceVariants:false,preparation:createBossPreparation({label:'instructor',scene,isCurrent:()=>!disposed&&!scene.isDisposed})});}
   catch(error){if(!disposed&&error?.name!=='AbortError')console.warn('[MoonForest 0.4] seated instructor shaders were not prepared',error);}
-  if(disposed)return;
+  life=await createCastLife({scene,key:'sword-instructor',asset,root,alive:()=>!disposed});life?.lead();
+  if(disposed){life?.dispose();life=null;return;}
   play();
   observer=scene.onBeforeRenderObservable.add(()=>{
    const now=performance.now();
-   if(visible)look(Math.min(.1,scene.getEngine().getDeltaTime()/1000));
+   if(visible){const dt=Math.min(.1,scene.getEngine().getDeltaTime()/1000);look(dt);if(life){life.set(target?.()?SEES:ALONE);life.update(dt);}}
    if(now-lastCheck<180)return;
    lastCheck=now;
    const camera=scene.activeCamera;
@@ -100,6 +105,8 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   talk(on,playerPosition){talking=Boolean(on);target=talking?playerPosition:onlooker;if(talking)visible=true;play();},
   // Follows something with his eyes without a word (the sparring in front of him); at() → {x,z}, null lets go.
   watch(at){onlooker=at??null;if(!talking)target=onlooker;},
-  dispose(){disposed=true;if(observer)scene.onBeforeRenderObservable.remove(observer);target=onlooker=null;owned?.dispose();sampled?.dispose();groups.clear();root.dispose();}
+  // Speaks: the mouth moves for so many seconds (living-face.js); 0: is silent.
+  speak(seconds){life?.speak(seconds);},
+  dispose(){disposed=true;life?.dispose();life=null;if(observer)scene.onBeforeRenderObservable.remove(observer);target=onlooker=null;owned?.dispose();sampled?.dispose();groups.clear();root.dispose();}
  };
 }

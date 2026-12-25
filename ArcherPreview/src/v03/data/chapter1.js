@@ -60,6 +60,9 @@ export const NPCS=Object.freeze([
 ]);
 
 // who: speaker label. '나' lines are the warrior's own short thoughts.
+// shot: how a line she says to herself is seen (talk-shots.js alone): 'over' her shoulder, 'hero' her face. sees: what she looks at, on the first line.
+// crop: the part of the painting a line is told over (dialogue.js frameArt).
+const CAMP=Object.freeze({x:0,z:1}),CAVE_MOUTH=Object.freeze({x:28,z:-41});
 const LETTER=new URL('../chapter1/letter.webp',import.meta.url).href;
 export const DIALOGUES=Object.freeze({
  // After the fight: the driver asks for a hand with the wagon (the effect lifts it),
@@ -72,17 +75,17 @@ export const DIALOGUES=Object.freeze({
  'driver-thanks':[
   {who:'마부',text:'어이쿠, 섰다 섰어! …아이고, 바퀴가 아주 박살이 났구나.'},
   {who:'마부',text:'그래도 다행이다. 몬트하임이 바로 저기니 여기서부턴 조금만 걸으면 된다.'},
-  {who:'마부',text:'목숨을 구해 줬으니 뭐라도 줘야 할 판이구나. 하나밖에 없는 딸을 아비 없는 자식 만들 뻔했다… 정말 고맙다.'},
-  {who:'마부',text:'오 년 만의 고향이라 했지? 달빛 여관부터 들르거라. 그 집 밀로나가 네 동무라며. 이 길로 드는 사람은 다 거기서 짐을 푼다.'},
+  {who:'마부',text:'목숨을 구해 줬으니 뭐라도 줘야 할 판이구나. 하나밖에 없는 딸을 아비 없는 자식 만들 뻔했다… 정말 고맙다.',shot:'two'},
+  {who:'마부',text:'오 년 만의 고향이라 했지? 달빛 여관부터 들르거라. 그 집 밀로나가 네 동무라며. 이 길로 드는 사람은 다 거기서 짐을 푼다.',shot:'hero'},
  ],
  // After the prologue, the road into the forest before the warrior has been home (2026-12-02, user:
  // the hero says it in the dialogue window; story.refuseTravel, map-travel storyGate).
  'forest-home':[
-  {who:'나',text:'아버지가 기다리고 계시겠다. 일단 집으로 돌아가자.'},
+  {who:'나',text:'아버지가 기다리고 계시겠다. 일단 집으로 돌아가자.',shot:'hero',sees:{x:65,z:-72}},
  ],
  // The cave mouth before Jeffrey has been met in the goblin forest (2026-12-02, user; M07 report).
  'cave-wait':[
-  {who:'나',text:'조금 더 마물의 숲에서 할리안의 흔적을 찾아보자. 지금 동굴로 들어가는 것은 위험해.'},
+  {who:'나',text:'조금 더 마물의 숲에서 할리안의 흔적을 찾아보자. 지금 동굴로 들어가는 것은 위험해.',shot:'over',sees:CAVE_MOUTH},
  ],
  // Prologue → first fight: the wagon ride and the wolf (played by story.beginAmbushScene).
  'ambush-scene':[
@@ -102,8 +105,8 @@ export const DIALOGUES=Object.freeze({
  'inn-arrive':[
   {who:'나',text:'아버지 기별 받고 왔어. 교회 편지도 같이. 엘레나 성녀님이 여섯 달째 소식이 없대.'},
   {who:'여관 주인',text:'…그 이름, 요즘은 다들 입에 안 올려. 지난해 봄에 이 마을에 오신 분이야. 다친 사람 곁을 밤새 지키곤 하셨지.'},
-  {who:'여관 주인',text:'그날 일은 나도 소문으로만 들었어. 발탄 아저씨부터 뵈러 가. 너 데려다 키운 분이잖아. 너 오기만 기다리셨어.'},
-  {who:'여관 주인',text:'2층 끝방 치워 둘게. 쉬고 싶으면 언제든 말해.',effects:['rest']},
+  {who:'여관 주인',text:'그날 일은 나도 소문으로만 들었어. 발탄 아저씨부터 뵈러 가. 너 데려다 키운 분이잖아. 너 오기만 기다리셨어.',shot:'hero'},
+  {who:'여관 주인',text:'2층 끝방 치워 둘게. 쉬고 싶으면 언제든 말해.',effects:['rest'],shot:'them'},
  ],
  'inn-idle':[
   {who:'여관 주인',text:'좀 쉬었다 가. 네 방은 늘 비워 둘게.',effects:['rest']},
@@ -119,18 +122,18 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'성녀님 일을 여쭤보러 왔어요. 아버지가 촌장님께 먼저 가 보라고 하셔서요.'},
   {who:'촌장',text:'엘레나 성녀님 말인가. 교회에서 사람을 보냈다는 얘긴 들었네. 그게 자네였군.'},
   {who:'촌장',text:'묻는 건 얼마든지 답해 주겠네. 성녀님께는 이 마을이 받은 은혜가 많아.'},
-  {who:'촌장',text:'다만 마을 일부터 좀 거들어 주게. 평원 짐승들이 길까지 내려와서, 자네가 탄 마차도 당했다지.'},
-  {who:'촌장',text:'늑대 둘하고 여우 하나만 쫓아내 주게. 돌아오면 내가 아는 건 다 말해 주지.'},
+  {who:'촌장',text:'다만 마을 일부터 좀 거들어 주게. 평원 짐승들이 길까지 내려와서, 자네가 탄 마차도 당했다지.',shot:'hero'},
+  {who:'촌장',text:'늑대 둘하고 여우 하나만 쫓아내 주게. 돌아오면 내가 아는 건 다 말해 주지.',shot:'them'},
  ],
 
  'chief-report':[
   {who:'촌장',text:'길이 한결 조용해졌군. 고맙네. 약속대로 말하지.'},
   {who:'촌장',text:'성녀님은 요아힘이라는 젊은이와 가까웠네. 자네 아버지 제자였고, 우리 마을에서 검을 제일 잘 쓰는 젊은이였지.'},
-  {who:'촌장',text:'사람들도 그 아이를 보고 버텼네. 그래서 보름날 수비대장 자리를 맡길 생각이었네. …그 아이 말고는 아무에게도 말한 적이 없네만.'},
+  {who:'촌장',text:'사람들도 그 아이를 보고 버텼네. 그래서 보름날 수비대장 자리를 맡길 생각이었네. …그 아이 말고는 아무에게도 말한 적이 없네만.',shot:'two'},
   {who:'촌장',text:'그날 고블린 무리가 목책으로 몰려왔네. 요아힘이 막다가 쓰러졌고, 성녀님은 그 곁을 떠나지 못했지.'},
   // In the order chapter 2 tells it (user 2026-12-23): she was gone that same night, Halian some days later.
-  {who:'촌장',text:'그리고 그날 밤, 성녀님이 사라지셨네. 어디로 가셨는지는 아무도 모르네.'},
-  {who:'촌장',text:'며칠 뒤엔 안치해 둔 요아힘의 시신이 없어졌네. 같은 밤에… 내 아들 할리안도 마물들에게 끌려갔고. 시신조차 찾지 못했어.'},
+  {who:'촌장',text:'그리고 그날 밤, 성녀님이 사라지셨네. 어디로 가셨는지는 아무도 모르네.',shot:'hero'},
+  {who:'촌장',text:'며칠 뒤엔 안치해 둔 요아힘의 시신이 없어졌네. 같은 밤에… 내 아들 할리안도 마물들에게 끌려갔고. 시신조차 찾지 못했어.',shot:'them'},
   {who:'나',text:'할리안까지요… 몰랐어요.'},
   {who:'나',text:'요아힘은 어쩌다 쓰러진 거예요? 그렇게 강한 사람이었다면서요.'},
   {who:'촌장',text:'…나는 목책 위에 있지 않았네. 본 사람한테 듣는 게 낫겠지. 오늘은 여기까지 하세.'},
@@ -157,8 +160,8 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(저 눈빛… 곰 목에 박혀 있던 것과 같은 보랏빛이야.)'},
  ],
  'forest-camp':[
-  {who:'나',text:'(나무 사이로 연기가 올라와. 고블린 야영지야.)'},
-  {who:'나',text:'(목책을 넘던 놈들도 여기서 왔겠지.)'},
+  {who:'나',text:'(나무 사이로 연기가 올라와. 고블린 야영지야.)',shot:'over'},
+  {who:'나',text:'(목책을 넘던 놈들도 여기서 왔겠지.)',shot:'hero'},
  ],
  // After M08 (2026-11-30, user; rewritten 2026-12-04 from the user's brief above chief-request): the chief hears what
  // Elena said of Halian and stops pretending. The note in Halian's armour (M07, "목책 지휘는 요아힘에게 맡긴다") is his own: the post was
@@ -184,11 +187,11 @@ export const DIALOGUES=Object.freeze({
  ],
  // That night, in the room Milona kept as it was. It answers her first words: "편지 한 장 없이 오 년". The last line opens chapter 2.
  'home-letter':[
-  {who:'여관 주인',text:'…네가 편지를 쓰는 날도 다 오네.',illustration:LETTER},
-  {who:'나',text:'교회에 전합니다. 성녀 엘레나를 찾았습니다.',illustration:LETTER},
-  {who:'나',text:'모시고 돌아가지는 못했습니다. 그분을 데려간 사람이 있고, 그분을 그렇게 만든 날이 있습니다.',illustration:LETTER},
-  {who:'나',text:'그날을 알기 전에는 이 마을을 떠나지 않겠습니다. 몬트하임에서, 리카.',illustration:LETTER},
-  {who:'',text:'편지를 접고 낡은 일지를 폈다. 첫 장의 날짜는 지난해 봄이었다.',illustration:LETTER},
+  {who:'여관 주인',text:'…네가 편지를 쓰는 날도 다 오네.',illustration:LETTER,crop:[50,50,1]},
+  {who:'나',text:'교회에 전합니다. 성녀 엘레나를 찾았습니다.',illustration:LETTER,crop:[40,86,2.2,100]},
+  {who:'나',text:'모시고 돌아가지는 못했습니다. 그분을 데려간 사람이 있고, 그분을 그렇게 만든 날이 있습니다.',illustration:LETTER,crop:[51,46,1.75]},
+  {who:'나',text:'그날을 알기 전에는 이 마을을 떠나지 않겠습니다. 몬트하임에서, 리카.',illustration:LETTER,crop:[19,38,2.75]},
+  {who:'',text:'편지를 접고 낡은 일지를 폈다. 첫 장의 날짜는 지난해 봄이었다.',illustration:LETTER,crop:[80,91,2.9,100]},
  ],
  'chief-ghoul':[
   {who:'촌장',text:'…돌아왔군. 성녀님은 찾았나.'},
@@ -197,10 +200,10 @@ export const DIALOGUES=Object.freeze({
   {who:'촌장',text:'…구울이라니. 그 아이는 마물들이 끌고 간 거야. 다들 그렇게…'},
   {who:'촌장',text:'……아니. 이제 그만두세. 남은 게 나 하나뿐인데, 누굴 더 속이겠나.'},
   {who:'촌장',text:'수비대장 자리를 요아힘에게 맡기려던 무렵부터 그 아이가 달라졌네. 나를 보는 눈에는 원망이 가득했지.'},
-  {who:'촌장',text:'요아힘을 볼 때는 살기가 비쳤고, 성녀님을 보는 눈빛은… 아비로서 입에 담기도 부끄러운 것이었네.'},
+  {who:'촌장',text:'요아힘을 볼 때는 살기가 비쳤고, 성녀님을 보는 눈빛은… 아비로서 입에 담기도 부끄러운 것이었네.',shot:'hero'},
   {who:'촌장',text:'다 보고 있었네. 보면서도 모른 척했어. 어릴 적 그 총명하고 겁 없던 아이가 아직 그 안에 있다고 믿고 싶어서.'},
-  {who:'촌장',text:'요아힘이 고블린 무리에 그렇게 쓰러질 사람이 아니란 것도, 나는 누구보다 잘 알았네. 그런데도 묻지 않았어. 답이 무서워서.'},
-  {who:'촌장',text:'그 아이마저 끌려가던 날, 다 내려놓고 싶었네. 그런데 나만 보고 버티는 사람들이 있어서… 그것도 못 했지.'},
+  {who:'촌장',text:'요아힘이 고블린 무리에 그렇게 쓰러질 사람이 아니란 것도, 나는 누구보다 잘 알았네. 그런데도 묻지 않았어. 답이 무서워서.',shot:'two'},
+  {who:'촌장',text:'그 아이마저 끌려가던 날, 다 내려놓고 싶었네. 그런데 나만 보고 버티는 사람들이 있어서… 그것도 못 했지.',shot:'them'},
   {who:'촌장',text:'그 아이를 그렇게 키운 건 나일세. 요아힘도, 성녀님도… 내 아들이 아니라, 모른 척한 내가 그렇게 만든 거야.'},
   {who:'나',text:'촌장님 혼자 짊어질 일은 아니에요. 그날 무슨 일이 있었는지는 아직 아무도 몰라요.'},
   {who:'촌장',text:'…고맙네. 하지만 오늘은 혼자 있게 해 주게. 그래도 그 아이를 위해 울어 줄 사람은 이 아비 하나뿐이니.'},
@@ -213,8 +216,8 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'성녀 엘레나는 동굴 깊은 곳에 있었어. …마녀가 되어 있었어.'},
   {who:'나',text:'겨우 쓰러뜨렸는데, 비비앙이라는 여자가 나타나 성녀님을 데려갔어. 천에 싸인 요아힘도 같이.'},
   {who:'여관 주인',text:'비비앙… 처음 듣는 이름이야. 없어졌다던 요아힘은, 거기 있었구나.'},
-  {who:'여관 주인',text:'요아힘이 쓰러진 그날 밤, 그분 방에 늦게까지 불이 켜져 있었어. 아침에 올라가 보니 안 계셨고. 내가 본 건 그게 다야.'},
-  {who:'여관 주인',text:'그 방은 그대로 뒀어. 일지가 한 권 남아 있을 거야. 읽고 말고는 네가 정해.'},
+  {who:'여관 주인',text:'요아힘이 쓰러진 그날 밤, 그분 방에 늦게까지 불이 켜져 있었어. 아침에 올라가 보니 안 계셨고. 내가 본 건 그게 다야.',shot:'hero'},
+  {who:'여관 주인',text:'그 방은 그대로 뒀어. 일지가 한 권 남아 있을 거야. 읽고 말고는 네가 정해.',shot:'them'},
   {who:'나',text:'(그녀가 왜 그렇게 됐는지, 그리고 어디로 갔는지. 남긴 걸 읽어 봐야겠어.)'},
  ],
  'chief-idle':[
@@ -305,7 +308,7 @@ export const DIALOGUES=Object.freeze({
  // (2–4 / 5–7 / 8–9 / 10), after a lost stage, a talk during one, the last report.
  'jeffrey-waves-offer':[
   {who:'제프리',text:'누나, 큰일이에요. 숲 쪽 마물들이 목책으로 몰려오고 있어요. 막을 때마다 다음엔 더 많이, 더 세게 와요.'},
-  {who:'제프리',text:'저 혼자선 못 버텨요. 목책을 같이 지켜 주세요. …저기, 벌써 오고 있어요!'},
+  {who:'제프리',text:'저 혼자선 못 버텨요. 목책을 같이 지켜 주세요. …저기, 벌써 오고 있어요!',cue:{sound:'alarm'}},
   {who:'나',text:'(마을 안으로는 한 마리도 들이지 않는다.)'},
  ],
  'jeffrey-waves-early':[
@@ -415,7 +418,7 @@ export const DIALOGUES=Object.freeze({
  ],
  // 2026-11-27 homecoming line (1127-story): reunions, the new main steps, the forest clues, the driver's alpha errand.
  'village-return':[
-  {who:'나',text:'(오 년 만이네. 목책도, 여관 불빛도 그대로야.)'},
+  {who:'나',text:'(오 년 만이네. 목책도, 여관 불빛도 그대로야.)',shot:'over',sees:{x:0,z:20}},
  ],
  'inn-greet':[
   {who:'여관 주인',text:'…왔구나. 제프리 녀석이 아침부터 문 앞을 들락거리더라.'},
@@ -438,7 +441,7 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'성녀님 일도 여쭤보려고요. 아버지도 그분을 아셨어요?'},
   {who:'양아버지',text:'비 오는 날이면 묻지도 않고 와서 이 다리에 약을 갈아 주시던 분이다. …그분 얘기는 아직 쉽게 안 나오는구나.'},
   {who:'양아버지',text:'그날 일은 나도 다 끝난 뒤에야 전해 들었다. 내 입으로 옮기느니, 그 자리에 있던 사람들한테 직접 듣는 게 나을 게다.'},
-  {who:'양아버지',text:'그리고 네 말 말이다. 네가 떠나던 해에 난 망아지, 내가 여태 돌봤다. 이젠 제법 든든하게 컸다.'},
+  {who:'양아버지',text:'그리고 네 말 말이다. 네가 떠나던 해에 난 망아지, 내가 여태 돌봤다. 이젠 제법 든든하게 컸다.',shot:'hero'},
   {who:'나',text:'그 망아지가요? 아직 데리고 계셨어요?'},
   {who:'양아버지',text:'이 다리로는 탈 일이 없으니 너 오기만 기다렸지. 오늘부터 다시 네 말이다. 길에선 불러 타거라.'},
   {who:'양아버지',text:'촌장부터 찾아가라. 마을 일은 그 사람이 제일 잘 안다. 짐승 일로도 네 손이 필요할 게다.'},
@@ -446,15 +449,15 @@ export const DIALOGUES=Object.freeze({
  'instructor-joachim':[
   {who:'나',text:'촌장님이 뭔가 숨기시는 것 같아요. 요아힘은 어떤 사람이었어요?'},
   {who:'양아버지',text:'네가 떠난 뒤에 내가 받은 제자다. 검은 누구보다 빨리 늘었고, 성품은 나보다 나았다.'},
-  {who:'양아버지',text:'마지막 해엔 대련에서 나도 세 판에 한 판은 내줬다. 겁먹은 젊은이들한테 창 쥐는 법부터 가르쳤고, 홉고블린이 무리를 끌고 온 밤에도 한 사람도 잃지 않고 문을 지켜 낸 게 그 아이다.'},
-  {who:'양아버지',text:'그런 아이가 고블린 무리에 쓰러졌다니… 아직도 믿기지가 않는다.'},
-  {who:'양아버지',text:'제프리를 찾아가 봐라. 요아힘, 성녀님과 가장 가까웠던 녀석이다. 지금은 마을 정찰을 맡고 있다.'},
+  {who:'양아버지',text:'마지막 해엔 대련에서 나도 세 판에 한 판은 내줬다. 겁먹은 젊은이들한테 창 쥐는 법부터 가르쳤고, 홉고블린이 무리를 끌고 온 밤에도 한 사람도 잃지 않고 문을 지켜 낸 게 그 아이다.',shot:'two'},
+  {who:'양아버지',text:'그런 아이가 고블린 무리에 쓰러졌다니… 아직도 믿기지가 않는다.',shot:'hero'},
+  {who:'양아버지',text:'제프리를 찾아가 봐라. 요아힘, 성녀님과 가장 가까웠던 녀석이다. 지금은 마을 정찰을 맡고 있다.',shot:'them'},
  ],
  'jeffrey-bear':[
   {who:'제프리',text:'누나, 아버님이 보내셨어요? …요아힘 형 얘기 때문이죠.'},
   {who:'제프리',text:'다 말해 줄게요. 그런데 그 전에 부탁이 있어요. 평원 언덕에 곰이 한 마리 눌러앉았어요.'},
-  {who:'제프리',text:'그냥 곰이 아니에요. 나무를 상대로 주먹질을 하는데, 꼭 격투술을 수련하는 것 같아요. 저 혼자서는 어림도 없어요.'},
-  {who:'제프리',text:'그놈 때문에 정찰로를 못 돌고 있어요. 도와주면 뭐든 대답할게요.'},
+  {who:'제프리',text:'그냥 곰이 아니에요. 나무를 상대로 주먹질을 하는데, 꼭 격투술을 수련하는 것 같아요. 저 혼자서는 어림도 없어요.',shot:'hero'},
+  {who:'제프리',text:'그놈 때문에 정찰로를 못 돌고 있어요. 도와주면 뭐든 대답할게요.',shot:'them'},
   {who:'제프리',text:'주먹을 크게 젖혔다가 내리쳐요. 정면에서 받지 말고, 헛치게 한 다음에 치세요.'},
   {who:'나',text:'알았어. 언덕이라고 했지?'},
  ],
@@ -462,8 +465,8 @@ export const DIALOGUES=Object.freeze({
   {who:'제프리',text:'그 곰을 잡았다고요? …역시 누나네요. 약속대로 다 말할게요.'},
   {who:'제프리',text:'그날 고블린들이 목책으로 몰려왔어요. 끝이 안 보일 만큼요. 다쳐도 물러서질 않았고요. 그래도 요아힘 형이라면 막았을 놈들이었어요.'},
   {who:'제프리',text:'그런데 형이 이상했어요. 무언가에 마비된 것처럼 몸이 굼떴어요. 그러다 고블린들한테 치명상을 입고…'},
-  {who:'제프리',text:'성녀님이 형을 끌어안고 한참을 기도했어요. 손에서 빛이 다 꺼질 때까지요. 그래도 형은… 눈을 안 떴어요.'},
-  {who:'제프리',text:'그리고… 성녀님이 갑자기 격분해서 촌장님 아들, 할리안 형한테 달려들려다가 그대로 주저앉았어요. 그런 성녀님은 처음 봤어요.'},
+  {who:'제프리',text:'성녀님이 형을 끌어안고 한참을 기도했어요. 손에서 빛이 다 꺼질 때까지요. 그래도 형은… 눈을 안 떴어요.',shot:'hero'},
+  {who:'제프리',text:'그리고… 성녀님이 갑자기 격분해서 촌장님 아들, 할리안 형한테 달려들려다가 그대로 주저앉았어요. 그런 성녀님은 처음 봤어요.',shot:'them'},
   {who:'나',text:'(손을 뻗어도 닿지 않던 그 꿈… 설마, 그게 요아힘이었을까.)'},
   {who:'나',text:'(마비된 것 같은 굼뜬 움직임… 짐작 가는 곳이 있어. 제나에게 물어보자.)'},
  ],
@@ -471,8 +474,8 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'요아힘이 쓰러지던 날, 마비된 것처럼 몸이 굼떴대요. 그런 걸 일으키는 게 있을까요?'},
   {who:'약초사',text:'…마비독 같아요. 숲에 나는 독초 중에 몸을 굳게 하는 게 있어요. 고블린들이 그걸 쓴다는 얘기를 들은 적이 있고요.'},
   {who:'약초사',text:'다만 들은 얘기라 장담은 못 해요.'},
-  {who:'약초사',text:'그리고 하나 이상한 게 있어요. 성녀님이 할리안 씨한테 화를 내셨다는 거요.'},
-  {who:'약초사',text:'제가 아는 성녀님은 누구한테도 언성 한 번 높인 적이 없는 분이었어요. 그 얘기만은 아무리 생각해도 이해가 안 돼요.'},
+  {who:'약초사',text:'그리고 하나 이상한 게 있어요. 성녀님이 할리안 씨한테 화를 내셨다는 거요.',shot:'hero'},
+  {who:'약초사',text:'제가 아는 성녀님은 누구한테도 언성 한 번 높인 적이 없는 분이었어요. 그 얘기만은 아무리 생각해도 이해가 안 돼요.',shot:'them'},
   {who:'나',text:'(촌장님께 직접 여쭤봐야겠어.)'},
  ],
  'chief-halian':[
@@ -482,28 +485,28 @@ export const DIALOGUES=Object.freeze({
   {who:'촌장',text:'마비독? 고블린이 독을 쓴다는 건 이 마을 사람이면 다 아네. 그게 내 아들과 무슨 상관인가.'},
   {who:'나',text:'상관이 있다고 하진 않았어요. 그날 일을 알고 싶을 뿐이에요.'},
   {who:'촌장',text:'자네가 묻는 건 그날 일이 아니야. 내 아들이지.'},
-  {who:'촌장',text:'할리안은 마을을 지키다 마물에게 끌려갔네. 시신도 못 찾은 아이를… 이제 와서 죄인으로 만들 셈인가.'},
-  {who:'촌장',text:'…그만 가 보게. 오늘은 더 할 말이 없네.'},
+  {who:'촌장',text:'할리안은 마을을 지키다 마물에게 끌려갔네. 시신도 못 찾은 아이를… 이제 와서 죄인으로 만들 셈인가.',shot:'two'},
+  {who:'촌장',text:'…그만 가 보게. 오늘은 더 할 말이 없네.',shot:'them'},
   {who:'나',text:'(손이 떨리고 계셨어. 무언가 알고 계신 거야. 고블린들이 내려온 곳, 마물의 숲부터 살펴보자.)'},
  ],
 
  'clue-poison':[
-  {who:'나',text:'(고블린이 떨어뜨린 작은 약병이야. 바닥에 끈적한 게 말라붙어 있어.)'},
-  {who:'나',text:'(무기에 바르는 거겠지. 제나가 말한 마비독이 이건가.)'},
+  {who:'나',text:'(고블린이 떨어뜨린 작은 약병이야. 바닥에 끈적한 게 말라붙어 있어.)',shot:'hero',sees:CAMP},
+  {who:'나',text:'(무기에 바르는 거겠지. 제나가 말한 마비독이 이건가.)',shot:'over'},
  ],
  'clue-sword':[
-  {who:'나',text:'(이 검… 손잡이에 감긴 붉은 끈. 할리안이 어릴 때부터 차고 다니던 검이야.)'},
-  {who:'나',text:'(목책 아래서 같이 목검을 휘두르던 때, 할리안은 지고 나면 늘 이 끈을 풀었다 다시 감았지. "촌장 아들은 지면 안 된대.")'},
-  {who:'나',text:'(마물이 시신을 가져갔다고 했지. 그런데 왜 이 검을 고블린이 갖고 있지?)'},
+  {who:'나',text:'(이 검… 손잡이에 감긴 붉은 끈. 할리안이 어릴 때부터 차고 다니던 검이야.)',shot:'hero',sees:CAMP},
+  {who:'나',text:'(목책 아래서 같이 목검을 휘두르던 때, 할리안은 지고 나면 늘 이 끈을 풀었다 다시 감았지. "촌장 아들은 지면 안 된대.")',shot:'over'},
+  {who:'나',text:'(마물이 시신을 가져갔다고 했지. 그런데 왜 이 검을 고블린이 갖고 있지?)',shot:'hero'},
  ],
  'clue-armor':[
-  {who:'나',text:'(홉고블린이 걸치고 있던 가죽 갑옷이야. 어깨에 새긴 마을 문장… 할리안이 즐겨 입던 거야.)'},
-  {who:'나',text:'(안감에 구겨진 쪽지가 끼여 있어. 촌장님 글씨야. "목책 지휘는 요아힘에게 맡긴다.")'},
-  {who:'나',text:'(가죽이 그을리고 찢겨 있어. 그날 할리안에게 무슨 일이 있었던 걸까.)'},
+  {who:'나',text:'(홉고블린이 걸치고 있던 가죽 갑옷이야. 어깨에 새긴 마을 문장… 할리안이 즐겨 입던 거야.)',shot:'over',sees:CAVE_MOUTH},
+  {who:'나',text:'(안감에 구겨진 쪽지가 끼여 있어. 촌장님 글씨야. "목책 지휘는 요아힘에게 맡긴다.")',shot:'hero'},
+  {who:'나',text:'(가죽이 그을리고 찢겨 있어. 그날 할리안에게 무슨 일이 있었던 걸까.)',shot:'over'},
  ],
  // 2026-11-27 (1127-chapter): the bear's arrival (M04 bear intro) and Jeffrey's thanks (M04 choice line).
  'bear-start':[
-  {who:'나',text:'(크다. 저 주먹에 맞서 버티지 말자. 젖히면 피하고, 헛친 뒤에 벤다.)'},
+  {who:'나',text:'(크다. 저 주먹에 맞서 버티지 말자. 젖히면 피하고, 헛친 뒤에 벤다.)',shot:'over'},
  ],
  'jeffrey-bear-reward':[
   {who:'제프리',text:'약속한 답례예요. 정찰대 창고에서 하나 골라 가세요.'},
@@ -573,20 +576,20 @@ export const DIALOGUES=Object.freeze({
   {who:'양아버지',text:'그러면 그때 또 가면 된다. 혼자 다 막겠다는 생각만 하지 마라.'},
  ],
  'hobgoblin-start':[
-  {who:'나',text:'(저 덩치… 고블린들을 부리던 놈이야.)'},
+  {who:'나',text:'(저 덩치… 고블린들을 부리던 놈이야.)',shot:'over'},
  ],
  'clue-cave':[
-  {who:'나',text:'(약병, 검, 갑옷… 할리안의 물건은 다 찾았는데, 정작 할리안은 어디에도 없어.)'},
-  {who:'나',text:'(발자국이 숲 안쪽 동굴로 이어져. 동굴 입구에서 검은 기운이 새어 나오고 있어.)'},
-  {who:'나',text:'(…뒤에서 발소리가 들려. 낯익은 걸음이야. 제프리?)'},
+  {who:'나',text:'(약병, 검, 갑옷… 할리안의 물건은 다 찾았는데, 정작 할리안은 어디에도 없어.)',shot:'hero',sees:CAVE_MOUTH},
+  {who:'나',text:'(발자국이 숲 안쪽 동굴로 이어져. 동굴 입구에서 검은 기운이 새어 나오고 있어.)',shot:'over'},
+  {who:'나',text:'(…뒤에서 발소리가 들려. 낯익은 걸음이야. 제프리?)',shot:'hero'},
  ],
  'jeffrey-witch':[
   {who:'제프리',text:'누나! 혼자 보내 놓고 마음이 안 놓여서 따라왔어요. …할리안 형 물건, 찾았어요?'},
   {who:'나',text:'검이랑 갑옷은 고블린들이 갖고 있었어. 발자국은 저 동굴로 이어지고.'},
   {who:'제프리',text:'그 동굴… 저도 이 안쪽까지는 처음이에요. 그런데 멀리서 본 게 있어요.'},
   {who:'제프리',text:'거기 홉고블린들은 누군가의 명령을 따르고 있었어요. 마치… 마녀 같은 모습이었어요.'},
-  {who:'제프리',text:'숲 마물들이 대평원까지 내려온 것도 그 마녀 때문이 아닐까 싶어요.'},
-  {who:'제프리',text:'누나, 그 동굴은 혼자 가기엔 너무 위험해요. 가지 마세요.'},
+  {who:'제프리',text:'숲 마물들이 대평원까지 내려온 것도 그 마녀 때문이 아닐까 싶어요.',shot:'hero'},
+  {who:'제프리',text:'누나, 그 동굴은 혼자 가기엔 너무 위험해요. 가지 마세요.',shot:'them'},
   {who:'나',text:'(요아힘의 죽음, 사라진 성녀, 할리안의 검… 모든 실마리가 그 마녀를 가리켜. 확인해야 해.)'},
   {who:'나',text:'금방 돌아올게. 여기서 기다려.'},
  ],
@@ -673,8 +676,10 @@ export const QUESTS=Object.freeze([
   {id:'saint',text:'성소의 성녀 만나기',fight:['타락한 성녀 저지','비탄의 마녀 처치'],type:'defeat',kind:'elena',count:1,map:'witch-cave',at:{x:29,z:-25.5,radius:11},intro:'elena-start'},
  ]},
  // Home: told at the gate (gather: who stands there waiting, story.js), then at her father's chair.
+ // hour: she is home early in the morning ("밤새 숲만 보고 있었단 말이에요!"). leave: out of the cave the story takes the road home itself.
+ // (story.js hourOn, leaveFor; whoever comes another way walks in as before.)
  {id:'M14',reward:{},title:'다녀왔습니다',steps:[
-  {id:'home',text:'몬트하임으로 돌아가기',type:'scene',map:'village',scene:'home-again',at:{x:.3,z:59.5,radius:3.6},wait:.25,
+  {id:'home',text:'몬트하임으로 돌아가기',type:'scene',map:'village',scene:'home-again',at:{x:.3,z:59.5,radius:3.6},wait:.25,hour:6.5,leave:{from:'witch-cave',by:'warrior-v4',to:'warrior-v3'},
    gather:[{id:'youth',x:-.9,z:56.4,near:1.5,pace:3.2},{id:'herbalist',x:.9,z:55.6,near:1.45,pace:1.9},{id:'elder',x:.2,z:54.2,near:2.1,pace:1.1},{id:'smith',x:-.9,z:52.9,near:2.7,pace:1.4}],
    // One shot a line of 'home-again' (story-gather.js).
    shots:[{wide:true},{on:'herbalist'},{on:'smith',side:-1},{on:'elder'},{on:'youth',near:.88},{on:'hero',from:'youth'},{two:'elder'}]},
@@ -682,14 +687,17 @@ export const QUESTS=Object.freeze([
  ]},
  {id:'M09',reward:{gold:100},title:'남겨진 방',steps:[
   // 2026-11-30 (user): Elena let slip that Halian was made a ghoul warrior; the chief hears it first.
-  {id:'chief',text:'촌장에게 소식 전하기',type:'talk',targets:['chief'],dialogues:{chief:'chief-ghoul'}},
-  {id:'report',text:'밀로나에게 돌아가기',type:'talk',targets:['innkeeper'],turnIn:true,dialogues:{innkeeper:'inn-ending'}},
+  {id:'chief',text:'촌장에게 소식 전하기',type:'talk',targets:['chief'],dialogues:{chief:'chief-ghoul'},music:'v03_elena_saint'},
+  {id:'report',text:'밀로나에게 돌아가기',type:'talk',targets:['innkeeper'],turnIn:true,dialogues:{innkeeper:'inn-ending'},music:'v03_elena_saint'},
  ]},
+ // music: for as long as the talk lasts (story.js lend). dark: the hour turns behind a fade as the scene opens.
  // The last page: a full painting, then the title with the chapters (boot.js chapterOver).
  {id:'M13',reward:{},title:'오 년 만의 편지',steps:[
-  {id:'letter',text:'엘레나의 방에서 편지 쓰기',type:'scene',map:'village',scene:'home-letter',wait:1.2},
+  {id:'letter',text:'엘레나의 방에서 편지 쓰기',type:'scene',map:'village',scene:'home-letter',wait:1.2,hour:22,dark:true,music:'v03_elena_saint'},
  ]},
 ]);
+// Their end is not announced (story.js emit, announceReward): no card and no reward text over what was just said. It is paid all the same.
+export const QUIET=Object.freeze(['M14','M09','M13']);
 // Optional errands (선택 의뢰) between main quests, 2026-11-24. Each teaches one
 // village system and lets its giver tell what they themselves saw (errands.js).
 // after: main quest that must be done · offer/wait/done: the giver's dialogues.
@@ -795,20 +803,38 @@ export const COMBAT_HINTS=Object.freeze([
 // (low-stamina also fires once the first-fight lessons are done)
 // combat:true — a lesson for the fight itself. Other tips wait while a fight is on (story.js runTips),
 // so a calm lesson does not sit over the boss bar when a fight starts.
+// lesson:true — learnt by doing it (LESSONS below, same id): no card is shown. The words stay for the controls window and
+// the skills page. Cards are left for what can only be told.
 export const TIPS=Object.freeze([
  // 2026-12-08 (user): the quest panel turns left and right; the guide light follows the page shown.
  {id:'quest-pages',when:'quest-pages',title:'퀘스트 넘기기',keys:'퀘스트 창의 ‹ ›나 [ ] 키로 넘깁니다.',touch:'퀘스트 창을 좌우로 밀어 넘깁니다.',text:'빛은 보이는 퀘스트로 안내합니다.'},
  {id:'guide',when:'guide-shown',title:'길잡이 빛',keys:'빛무리가 갈 곳으로 먼저 날아갑니다.',touch:'빛무리가 갈 곳으로 먼저 날아갑니다.',text:'길을 모를 땐 빛을 따라가세요.'},
- {id:'potion',combat:true,when:'low-hp',title:'물약',target:'#potion-button',keys:'숫자 1~4로 해당 슬롯의 물약을 사용합니다.',touch:'짧게 눌러 쓰고, 길게 눌러 종류를 고릅니다.',text:'가방에서 물약을 슬롯에 등록할 수 있습니다.'},
+ {id:'potion',lesson:true,combat:true,when:'low-hp',title:'물약',target:'#potion-button',keys:'숫자 1~4로 해당 슬롯의 물약을 사용합니다.',touch:'짧게 눌러 쓰고, 길게 눌러 종류를 고릅니다.',text:'가방에서 물약을 슬롯에 등록할 수 있습니다.'},
  {id:'boss',combat:true,when:'step:M04/bear',title:'큰 짐승',keys:'붉은 칸을 잡거나 Shift로 피하세요.',touch:'붉은 칸으로 끌거나 장화로 피하세요.',text:'팔을 뺀 쪽에서 옵니다. 받아치면 휘청입니다.'},
- {id:'talk',when:'near-npc',title:'대화',keys:'가까이에서 E 키로 말을 겁니다.',touch:'가까이 가면 뜨는 버튼으로 말을 겁니다.',text:'전투 중에는 대화할 수 없습니다.'},
- {id:'sprint',when:'step:M00/road',title:'질주',keys:'Shift를 길게 누르면 달립니다.',touch:'회피 버튼을 길게 누르면 달립니다.',text:'스태미나를 씁니다. 목표·지도를 따라가세요.'},
+ {id:'talk',lesson:true,when:'near-npc',title:'대화',keys:'가까이에서 E 키로 말을 겁니다.',touch:'가까이 가면 뜨는 버튼으로 말을 겁니다.',text:'전투 중에는 대화할 수 없습니다.'},
+ {id:'sprint',lesson:true,when:'step:M00/road',title:'질주',keys:'Shift를 길게 누르면 달립니다.',touch:'회피 버튼을 길게 누르면 달립니다.',text:'스태미나를 씁니다. 목표·지도를 따라가세요.'},
  {id:'stamina',combat:true,when:'low-stamina',title:'스태미나',keys:'노란 막대가 스태미나입니다.',touch:'노란 막대가 스태미나입니다.',text:'공격·회피·질주에 쓰고, 멈추면 찹니다.'},
  {id:'rest',when:'effect:rest',title:'휴식과 기록',keys:'밀로나에게 말을 걸면 쉴 수 있습니다.',touch:'밀로나에게 말을 걸면 쉴 수 있습니다.',text:'체력·회복약이 차고 여정이 기록됩니다.'},
- {id:'clues',when:'step:M07/trace',title:'살펴보기',keys:'수상한 물건 가까이에서 E 키로 살펴봅니다.',touch:'가까이 가면 뜨는 버튼으로 살펴봅니다.',text:'찾은 것은 목표에 표시됩니다.'},
+ {id:'clues',lesson:true,when:'step:M07/trace',title:'살펴보기',keys:'수상한 물건 가까이에서 E 키로 살펴봅니다.',touch:'가까이 가면 뜨는 버튼으로 살펴봅니다.',text:'찾은 것은 목표에 표시됩니다.'},
  // 1127-combat: the heavy attack again once the hunt has only used plain hits; the dodge counter the first time it opens.
- {id:'lines',combat:true,when:'step:M03/hunt',title:'공격이 오는 쪽',target:'#attack-button',keys:'붉은 칸으로 옮기면 막으며 벱니다.',touch:'붉은 칸으로 끌면 막으며 벱니다.',text:'화면 끝 화살표는 안 보이는 적입니다.'},
- {id:'grapple',combat:true,when:'grapple',title:'몸싸움',target:'#v03-ls-wrestle',keys:'바짝 붙었을 때 F로 들이받습니다.',touch:'바짝 붙었을 때 막기 버튼을 누르세요.',text:'떨어져 있을 때 누르면 검으로 막습니다.'},
- {id:'heavy-hunt',combat:true,when:'light-streak',title:'강공격',target:'#attack-button',keys:'위쪽 자세에서 아래로 내려 베세요.',touch:'위쪽 자세에서 아래로 내려 베세요.',text:'강공격으로 마무리하면 경험치 +50%.'},
- {id:'counter',combat:true,when:'dodge-counter',title:'회피 반격',target:'#attack-button',keys:'피한 직후 J로 반격하세요.',touch:'피한 직후 검 버튼으로 반격하세요.',text:'2초 동안 세 번까지 피해가 커집니다.'},
+ {id:'lines',lesson:true,combat:true,when:'step:M03/hunt',title:'공격이 오는 쪽',target:'#attack-button',keys:'붉은 칸으로 옮기면 막으며 벱니다.',touch:'붉은 칸으로 끌면 막으며 벱니다.',text:'화면 끝 화살표는 안 보이는 적입니다.'},
+ {id:'grapple',lesson:true,combat:true,when:'grapple',title:'몸싸움',target:'#v03-ls-wrestle',keys:'바짝 붙었을 때 F로 들이받습니다.',touch:'바짝 붙었을 때 막기 버튼을 누르세요.',text:'떨어져 있을 때 누르면 검으로 막습니다.'},
+ {id:'heavy-hunt',lesson:true,combat:true,when:'light-streak',title:'강공격',target:'#attack-button',keys:'위쪽 자세에서 아래로 내려 베세요.',touch:'위쪽 자세에서 아래로 내려 베세요.',text:'강공격으로 마무리하면 경험치 +50%.'},
+ {id:'counter',lesson:true,combat:true,when:'dodge-counter',title:'회피 반격',target:'#attack-button',keys:'피한 직후 J로 반격하세요.',touch:'피한 직후 검 버튼으로 반격하세요.',text:'2초 동안 세 번까지 피해가 커집니다.'},
+]);
+// What he learns by doing it, after the first fight (user 2026-12-25: as in chapter 2). One line under him and the ring on the real
+// button until it is done; not done, it goes, and comes once more at the next fight or step (party/party-lessons.js has the fields).
+// The first in the list goes first. ids are those of the cards they replace: a record that has read the card is not taught again.
+const HUNTS=Object.freeze(['M03/hunt','M04/bear','M07/goblins','M07/hobgoblin']);
+export const LESSONS=Object.freeze([
+ {id:'potion',when:'low-hp',live:'potion',until:'potion',target:'#potion-button',text:'물약 마시기',keys:'숫자 1~4',touch:'물약 버튼 짧게'},
+ {id:'talk',live:'npc',calm:true,until:'talk',target:'#attack-button',text:'말 걸기',keys:'E',touch:'말풍선 버튼'},
+ {id:'sprint',at:['M00/road','M03/hunt','M07/forest'],calm:true,until:'sprint',target:'#dodge-button',text:'질주',keys:'Shift 길게',touch:'장화 버튼 길게'},
+ // The foal is his from M10 on; its button stands there in the open.
+ {id:'ride',at:['M03/hunt','M04/bear','M07/forest'],live:'horse',calm:true,until:'ride',target:'.v03-ride-toggle',text:'말 부르기',keys:'H',touch:'말 머리 버튼'},
+ {id:'clues',at:['M07/clues','M07/trace'],live:'clue',calm:true,until:'inspect',target:'#attack-button',text:'살펴보기',keys:'E',touch:'말풍선 버튼'},
+ {id:'counter',when:'dodge-counter',fight:true,until:'counter',target:'#attack-button',text:'피한 직후 베기',keys:'Shift, 이어서 J',touch:'장화 버튼, 이어서 검 버튼'},
+ {id:'lines',at:HUNTS,style:'longsword',fight:true,foe:5,until:'parry',target:'#attack-button',text:'공격이 오는 쪽 막기',keys:'좌클릭을 누른 채 붉은 칸으로',touch:'검 버튼을 누른 채 붉은 칸으로'},
+ {id:'heavy-hunt',when:'light-streak',style:'longsword',fight:true,until:'heavy',target:'#attack-button',text:'강공격으로 내려 베기',keys:'좌클릭을 누른 채 위로, 이어서 아래로',touch:'검 버튼 누른 채 위로, 이어서 아래로'},
+ {id:'grapple',at:HUNTS,style:'longsword',fight:true,start:'wrestle',until:'wrestle',target:'#v03-ls-wrestle',text:'붙어서 들이받기',keys:'F',touch:'막기 버튼'},
 ]);

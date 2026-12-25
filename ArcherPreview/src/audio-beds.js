@@ -22,6 +22,12 @@ export class AudioBeds {
   }
   // Where in its piece the next start of `key` comes in (seconds after its loop's beginning); once (GameAudio.enterMusic).
   enterAt(key,offset){this.entry={key,offset:Math.max(0,Number.isFinite(offset)?offset:0)};}
+  // Where the playing voice of a channel stands in its piece: {key, offset: seconds after its loop's beginning}, or null.
+  place(channel){
+    const voice=this.current[channel];if(!voice||voice.ending||voice.cleaned)return null;
+    const from=voice.loopFrom,long=voice.loopTo-from,at=voice.from+Math.max(0,this.owner.context.currentTime-voice.begun)-from;
+    return {key:voice.key,offset:long>0?at-Math.floor(at/long)*long:Math.max(0,at)};
+  }
   request(channel,key,fade=1.2){
     if(this.disposed)return;
     if(this.desired[channel]===key)return;
@@ -131,15 +137,15 @@ export class AudioBeds {
     duckGain.gain.value=1;
     source.connect(gain);gain.connect(duckGain);duckGain.connect(this.owner.bus?.(channel)??this.owner.master);
     gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(definition.volume??.25,now+fade);
-    const voice={channel,key,id,source,gain,duckGain,volume:definition.volume??.25,ending:false,cleaned:false,cleanup:()=>{
+    const voice={channel,key,id,source,gain,duckGain,volume:definition.volume??.25,begun:now,from:0,loopFrom:looped?loop[0]:0,loopTo:looped?loop[1]:buffer.duration??0,ending:false,cleaned:false,cleanup:()=>{
       if(voice.cleaned)return;voice.cleaned=true;source.onended=null;source.disconnect();gain.disconnect();duckGain.disconnect();source.buffer=null;
       this.voices.delete(voice);if(this.current[channel]===voice){this.current[channel]=null;if(!voice.ending&&this.canPlay)this.sync();}
     }};
     source.onended=voice.cleanup;this.voices.add(voice);this.current[channel]=voice;
     // Touch LRU without retaining redundant promises/ArrayBuffers.
     this.cache.delete(id);this.cache.set(id,buffer);
-    const entry=channel==='music'&&this.entry?.key===key?this.entry:null;if(entry){this.entry=null;const from=looped?loop[0]:0,to=looped?loop[1]:buffer.duration??0;source.start(0,to>from?from+entry.offset%(to-from):from);}
-    else if(looped)source.start(0,definition.intro===true?0:loop[0]);else source.start();
+    const entry=channel==='music'&&this.entry?.key===key?this.entry:null;if(entry){this.entry=null;const from=voice.loopFrom,to=voice.loopTo;voice.from=to>from?from+entry.offset%(to-from):from;source.start(0,voice.from);}
+    else if(looped){voice.from=definition.intro===true?0:loop[0];source.start(0,voice.from);}else source.start();
   }
   duck(now){
     const voice=this.current.music;if(!voice||voice.ending)return;

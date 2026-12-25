@@ -353,6 +353,13 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   },
   // The villagers' own of them, as they are now, or null (vitality-hud.js).
   get friends(){return call&&phase!=='rest'?friends:null;},
+  // Whom her light would reach from where she stands (party.js whom): fills the list, says 'fight', 'calm' or null. The same people heard() heals.
+  tended(list){
+   const h=hero();if(!h)return null;
+   if(call&&phase==='fight'){for(const f of line)if(Math.hypot(f.x-h.x,f.z-h.z)<HEALING.fightReach&&f.hp<f.maxHp)list.push(breast(f));return list.length?'fight':null;}
+   for(const f of rows.values()){const p=f.visual.position;if(f.hurt&&p&&Math.hypot(p.x-h.x,p.z-h.z)<=HEALING.reach&&wounds.open(f.id))list.push(breast(f));}
+   return list.length?'calm':null;
+  },
   // Her light (party.js tend, F): who is near gets up or gets better; after the fight a wound heals a day sooner, once.
   heard(event){
    if(event?.type!=='tend'||!Number.isFinite(event.x))return;
@@ -374,6 +381,8 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   dispose(){if(disposed)return;self.leave();disposed=true;},
   inspect:()=>({call:key,phase,yours:Math.round(yours),ours:Math.round(ours),wounds:wounds.inspect(),line:line.map(f=>({id:f.id,mode:f.mode,hp:f.hp,x:+f.x.toFixed(2),z:+f.z.toFixed(2),foe:f.foe?.id??null,want:f.want,seen:+f.seen.toFixed(2)})),prey:foes().filter(foe=>foe.raider).map(foe=>[foe.id,foe.prey?.id??'player',Math.round(foe.brain?.hp??0)])}),
  };
+ // Where the light meets him: at his breast, lower while he sits on his cot or lies in the field.
+ const breast=f=>f.breast??={point(out){const p=line.includes(f)?f:f.visual.position;if(!p)return false;out.x=p.x;out.z=p.z;out.y=ground(p.x,p.z)+(f.mode==='down'&&line.includes(f)?.35:f.what.pose==='hurtSit'?.95:1.2);return true;}};
  function shine(f){const p=f.visual.position,fx=api.world?.v03?.bossSkillVfx;if(p)(fx?.mended??fx?.blessing)?.call(fx,{x:p.x,y:ground(p.x,p.z),z:p.z});}
  // A told chapter's days are its quests (militia-wounds.js); null: the clock.
  function days(){if(!content?.PARTY)return null;const log=story.log,quest=log?.quest?.();return quest?content.QUESTS.indexOf(quest):content.QUESTS.length;}

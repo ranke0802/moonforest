@@ -23,6 +23,8 @@ export function createWounds({storage=()=>null}={}){
   get list(){return Object.keys(state.hurt).filter(id=>state.hurt[id].until>now());},
   left:id=>Math.max(0,(state.hurt[id]?.until??0)-now()),
   hurt(id){state.hurt[id]={until:now()+(told!=null?HEALING.told:HEALING.days),eased:false};save();},
+  // Whether her light would still do something for it.
+  open(id){const row=state.hurt[id];return !!row&&row.until>now()&&!row.eased;},
   // Her light: one day sooner, once for a wound. Returns 'well' | 'eased' | null.
   ease(id){const row=state.hurt[id];if(!row||row.until<=now()||row.eased)return null;row.until-=HEALING.light;row.eased=true;const well=row.until<=now()+1e-6;if(well)delete state.hurt[id];save();return well?'well':'eased';},
   // Once a second or so. story: days of a told chapter, or null. Returns true when somebody has got well.

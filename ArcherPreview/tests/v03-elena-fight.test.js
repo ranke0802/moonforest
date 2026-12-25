@@ -239,7 +239,10 @@ test('ending shots follow the spoken line, push in within a shot and return the 
  const far=r.camera.radius,lens=r.camera.fov;
  await r.tick(20);assert.ok(r.camera.radius<far,'a slow push toward the hand she holds up');assert.equal(r.camera.fov,lens,'the lens stays');
  r.close();await r.tick(30);await check(['REVEAL','PAIR','VIVIAN']);
- r.close();await r.tick(25);await check(['CLOTH','HESITATE']);
+ r.close();await r.tick(25);r.player.rotation={y:Math.PI};await check(['CLOTH','RIKA']);
+ // Her face once in the whole fall, from before it: 9 degrees off her front, no nearer than a metre and a half.
+ {const front=Math.atan2(Math.cos(Math.PI),Math.sin(Math.PI)),off=Math.atan2(Math.sin(r.camera.alpha-front),Math.cos(r.camera.alpha-front));assert.ok(Math.abs(off)<=.2&&r.camera.radius>=1.45,'before her face: '+off.toFixed(2));assert.ok(Math.hypot(r.fight.cameraFocus.x-r.player.position.x,r.fight.cameraFocus.z-r.player.position.z)<.05);}
+ delete r.player.rotation;r.fight.line(1,{});await r.tick(1);assert.equal(r.fight.inspect().endingShot,'HESITATE','no clean place before her: all of them');
  r.close();await r.tick(3);await check(['LOOK_BACK','LOOK_BACK','LOOK_BACK','LOOK_BACK']);
  r.close();await r.tick(26);await check(['EMPTY']);
  r.close();await r.tick(30);assert.equal(r.camera.fov,.8);assert.deepEqual(r.ended,['fall']);

@@ -10,6 +10,11 @@ export const CHAPTERS=Object.freeze([
  {id:3,entry:null,requires:2},{id:4,entry:null,requires:3},
  {id:5,entry:null,requires:4},{id:6,entry:null,requires:5},{id:7,entry:null,requires:6},
 ]);
+// The cards of chapter 1 (data/chapter1.js TIPS) that whoever begins with chapter 2 needs as well.
+export const BASICS=Object.freeze(['potion','stamina','guide','quest-pages']);
+// The TIPS of a chapter told over chapter 1's content: its own, and the basics in the player's language. The rows are chapter 1's own
+// objects, which localizeChapter() writes over when the language changes.
+export const tipsOf=(content,chapter)=>[...(chapter.TIPS??[]),...(content.TIPS??[]).filter(tip=>BASICS.includes(tip.id))];
 const KEY='v03-chapters-v1';
 export const questKey=(id,replay=false)=>(replay?'replay:':'')+(id===1?'v03-story-v1':id===2?'v04-story-chapter-2':'v03-story-chapter-'+id);
 // A new game may begin in any chapter there is to play, nothing told (0.4): the record keeps that chapter in `open`, so

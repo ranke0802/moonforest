@@ -39,7 +39,7 @@ const STYLE='v04-rival-style',CSS=`
 .v04-rival i::after{content:'';display:block;height:100%;width:100%;background:linear-gradient(90deg,#7a4a9c,#c79be8);transform-origin:left;transform:scaleX(var(--hp,1));transition:transform .18s ease}
 html[data-v03-talk] .v04-rival,html[data-v03-cinema] .v04-rival{opacity:0}
 /* On a phone the top edge is taken: his HP on the left, the notices in the middle (seen 2026-12-24). It stands where the bars of the other great foes stand. */
-@media (pointer:coarse) and (max-height:480px){.v04-rival{top:calc(max(10px,env(safe-area-inset-top)) + 50px);width:min(300px,calc(40vw / var(--v03-ui,1)))}.v04-rival b{font-size:13px;margin-bottom:3px}.v04-rival i{height:7px}}
+@media (pointer:coarse) and (max-height:480px){.v04-rival{top:calc(max(10px,env(safe-area-inset-top)) + 50px);width:min(280px,calc(34vw / var(--v03-ui,1)))}.v04-rival b{font-size:13px;margin-bottom:3px}.v04-rival i{height:7px}}
 `;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
@@ -153,7 +153,8 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
     // The last of her breath went into it: the sword is thrown wide.
     if(spent){flinch=.6;sound('guard_break',{volume:.6,position:pos});}return 'blocked';
    }
-   const cut=armoredDamage(damage*(last?.22:terms.might),spec.defense);brain.hp=Math.max(0,brain.hp-cut);bar.classList.remove('is-risen');bar.style.setProperty('--hp',String(brain.hp/brain.maxHp));
+   // One great light does not end a life of hers from whole (the witch's took all 230 at once, 1.5 s into the bout; played 2026-12-25).
+   const cut=Math.min(armoredDamage(damage*(last?.22:terms.might),spec.defense),Math.ceil(brain.maxHp*.6));brain.hp=Math.max(0,brain.hp-cut);bar.classList.remove('is-risen');bar.style.setProperty('--hp',String(brain.hp/brain.maxHp));
    if(drink>0){drink=0;sound('ui_error',{volume:.25,position:pos});}
    if(heavy){flinch=.34;self.x+=x*.55;self.z+=z*.55;}
    battle()?.onDamage?.(new Vector3(pos.x,pos.y+1.75,pos.z),cut,heavy,'enemy',0,false,foe);return 'hit';

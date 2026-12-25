@@ -18,11 +18,14 @@ function walker(x,z){
  return one;
 }
 const steps=elenaJournal('ko').QUESTS.flatMap(quest=>quest.steps).filter(step=>step.gather?.some(row=>row.id==='halian')&&step.gather.some(row=>row.id==='chief'));
+// Where she can stand as they come up to her: a scene with a place of its own opens as she steps over its edge, on the way in from the gate
+// (and a step further, at a run); after the raid she is anywhere before the palisade.
+const spots=step=>step.at?[-1.8,-.6,.4,1.4,2.6].flatMap(x=>[0,.45].map(past=>[x,+(step.at.z+Math.sqrt((step.at.radius-past)**2-(x-step.at.x)**2)).toFixed(2)])):[[.4,46],[.2,52],[-.6,54.6],[1.2,47.5],[0,57]];
 const HOME={chief:[7.2,9.4],halian:[9.1,10.6],youth:[-2.6,52]};
 
 test('the chief and Halian walk abreast to her and home again',()=>{
  assert.ok(steps.length>=2,'the arrival and the evening after the raid');
- for(const step of steps)for(const [x,z] of [[.4,46],[.2,52],[-.6,54.6],[1.2,47.5],[0,57]]){
+ for(const step of steps)for(const [x,z] of spots(step)){
   const hero={position:{x,y:0,z},rotation:{y:Math.PI}},cast=step.gather.map(row=>({npc:{id:row.id,x:HOME[row.id][0],z:HOME[row.id][1],yaw:0},visual:walker(row.x,row.z)}));
   const api={world:{mapId:'village',camera:null,terrain:{heightAt:()=>0},navigation:nav},getPlayer:()=>hero},gather=createGather({api,cast,log:{step:()=>step}}),chief=cast.find(one=>one.npc.id==='chief').visual,halian=cast.find(one=>one.npc.id==='halian').visual;
   const at=`${step.id} with her at ${x},${z}`;
@@ -45,7 +48,7 @@ test('the chief and Halian walk abreast to her and home again',()=>{
 
 test('seen from the side, Halian does not stand straight behind the chief',()=>{
  const step=steps.find(one=>one.shots?.some(shot=>shot.two)),line=step.shots.findIndex(shot=>shot.two==='chief');assert.ok(line>0);
- for(const [x,z] of [[.4,46],[.2,52],[-.6,54.6],[1.2,47.5],[0,57]]){
+ assert.equal(step.id,'arrive');for(const [x,z] of spots(step)){assert.ok(z>48&&z<52,'inside the gate: '+z);
   const hero={position:{x,y:0,z},rotation:{y:Math.PI}},camera={alpha:.7,beta:1.02,radius:12,lowerRadiusLimit:4,upperRadiusLimit:18,upperBetaLimit:1.5,minZ:.2,fov:.8};
   const cast=step.gather.map(row=>({npc:{id:row.id,x:HOME[row.id][0],z:HOME[row.id][1],yaw:0},visual:walker(row.x,row.z)})),gather=createGather({api:{world:{mapId:'village',camera,terrain:{heightAt:()=>0},navigation:nav},getPlayer:()=>hero},cast,log:{step:()=>step}});
   gather.begin(step);for(let t=0;t<360;t++){gather.update(1/30);for(const one of cast)one.visual.step(1/30);}gather.line(line);

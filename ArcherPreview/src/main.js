@@ -921,7 +921,7 @@ const actions = {
     const kind=belt?belt.quickSlots[slot??belt.selectedQuickSlot]:'potion';
     const used=carried?townServices.drink(slot):boss.usePotion();
     if(used){
-      audio.play('potion_drink');
+      audio.play('potion_drink');world?.v03?.story?.deed?.('potion');
       if(kind==='potion'){questLive()?.action('potion');audio.play('heal_start',{volume:.65});}
     }else audio.play('ui_error');
     updateButtons();
@@ -1973,7 +1973,8 @@ function bindMapPortal(disarmRoadDestination=null,cameFrom=null){
     storyGate:world.gameplayV03?{blocks:portal=>world.v03?.travelBlocked?.(portal.destination)===true,refuse:portal=>world.v03?.refuseTravel?.(portal.destination)}:null,
     returnGate:cameFrom&&world.gameplayV03?{destination:cameFrom,seconds:3,confirm:portal=>world.v03?.playing&&world.v03.confirmReturn?world.v03.confirmReturn(portal.destination):true}:null,
     getState:()=>{const s=portalState;s.position=actor?.position;s.loading=!ready||loadingAsset||mapTransition?.busy||boss.loading;s.dead=controller?.dead||boss.playerHp<=0;s.captured=controller?.captured||controller?.groggy;s.healing=boss.potions.active;s.enemies=travelCombatCount();s.hp=boss.playerHp;s.potions=boss.potions.remaining;return s;},
-    onTravel:(url,portal)=>{world.firstPerson?.exit();const boundary=portal.roadPassage?captureVillagePlainsHandoff(character,portal.destination,actor,world.camera,input.panOffset):null;mapTransition.travel(url,{boundary,playerTravelFrom:character});}});
+    // Out of the cave after Elena the story takes the road home itself (v03/story.js leaveFor): she stands before the village's gate, looking in.
+    onTravel:(url,portal)=>{world.firstPerson?.exit();if(world.v03?.leaveFor?.(portal.destination,to=>mapTransition.travel(travelUrl(location.href,to),{minimap:true}))===true)return;const boundary=portal.roadPassage?captureVillagePlainsHandoff(character,portal.destination,actor,world.camera,input.panOffset):null;mapTransition.travel(url,{boundary,playerTravelFrom:character});}});
 }
 
 function travelFromMinimap(href){
@@ -3045,7 +3046,7 @@ try {
       startWorld:()=>{void getAuthoredMonsters().catch(error=>console.error('[몬스터 배치]',error));},
       // The reverse: the roaming monsters leave (back to the title on the same page). A runtime still loading is stopped once it arrives.
       stopWorld:()=>{world.firstPerson?.exit();if(world.authoredMonsters)world.authoredMonsters.deactivate?.();else void world.authoredMonstersTask?.then(runtime=>runtime.deactivate?.(),()=>{});},
-      setScore:(key,fade)=>audio?.setScore?.(key,fade),setQuiet:(on,fade)=>audio?.setQuiet?.(on,fade),holdCombatMusic:on=>audio?.holdCombat?.(on),
+      setScore:(key,fade)=>audio?.setScore?.(key,fade),lendMusic:(key,fade)=>audio?.lendMusic?.(key,fade),takeMusicBack:fade=>audio?.takeMusicBack?.(fade),setQuiet:(on,fade)=>audio?.setQuiet?.(on,fade),holdCombatMusic:on=>audio?.holdCombat?.(on),
       takeMusic:options=>audio?.takeMusic?.(options),enterMusic:(key,options)=>audio?.enterMusic?.(key,options),giveMusicBack:now=>audio?.giveMusicBack?.(now),
       prefetchScore:key=>audio?.prefetchScore?.(key),
       setSfxMuted:value=>audio?.setSfxMuted?.(value),
@@ -3079,7 +3080,7 @@ try {
       // Errands (v03/errands.js): bag items, village service events.
       grantItem:(id,count)=>{if(!townServices?.economy.grant(id,count))return false;townServices.apply();return true;},
       noticeReward:text=>townServices?.noticeReward(text)===true,
-      spendItem:(id,count)=>!!townServices?.economy.spend(id,count),itemCount:id=>townServices?.economy.state.bag[id]??0,
+      spendItem:(id,count)=>!!townServices?.economy.spend(id,count),itemCount:id=>townServices?.economy.state.bag[id]??0,canDrink:()=>townServices?.canDrink()===true,
       // Jeffrey's defense errand: a lost stage puts the gear wear back as it was at the talk.
       gearCondition:()=>townServices?.economy.wearSnapshot()??null,restoreGearCondition:snapshot=>{if(townServices?.economy.restoreWear(snapshot))townServices.apply();},
       onTownEvent:fn=>{if(townServices)townServices.economy.onEvent=fn;},

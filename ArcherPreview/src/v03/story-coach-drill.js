@@ -22,7 +22,7 @@ export const TUTORIAL_BEATS = Object.freeze({
 export function createCoachDrillController({
  api, doc, hud, log, getLog, scene, tips, coachState, hintSeconds, touch,
  getStarted, getContent, heightAt, wolfRunSpeed, wolfGait, holdWolf, releaseWolf, feedWolf, t,
- flashPoint = null, onEncounterBeat = null, isCameraControlled = null, reduced = reducedMotion,
+ lessonUp = () => false, flashPoint = null, onEncounterBeat = null, isCameraControlled = null, reduced = reducedMotion,
 }) {
  const activeLog = typeof getLog === 'function' ? getLog : () => log;
  const lessonActive = () => {
@@ -392,23 +392,29 @@ export function createCoachDrillController({
   wolfPlay = play;
  }
 
+ // The line and the ring are given back, unless a later lesson has them (party/party-lessons.js).
+ function hush() {
+  if (lessonUp()) return;
+  hud.setHint(null);
+  if (!tips.showing) hud.setRing(null);
+ }
+
  function coach(dt = 0) {
   const current = activeLog(), quest = current?.quest(), step = current?.step(), hints = getContent().COMBAT_HINTS ?? [];
   directWolf(dt); showLocks();
   const map = api.world?.mapId;
   if (scene.active || (map && map !== 'great-plains')) {
-   hud.setHint(null);
-   if (!tips.showing) hud.setRing(null);
+   hush();
    return;
   }
   if (quest?.id === 'M00' && step?.id === 'fight' && coachState.index >= hints.length) {
+   if (lessonUp()) return; // wounded in the free fight: the potion is shown first
    hud.setHint(finishLine ??= t('hint.finishWolf'));
    if (!tips.showing) hud.setRing(null);
    return;
   }
   if (quest?.id !== 'M00' || step?.id !== 'fight') {
-   hud.setHint(null);
-   if (!tips.showing) hud.setRing(null);
+   hush();
    return;
   }
   const controller = api.getController(), player = api.getPlayer()?.position, camera = api.world.camera;

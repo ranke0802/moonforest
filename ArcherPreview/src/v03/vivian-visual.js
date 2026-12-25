@@ -10,16 +10,18 @@ import {initializeVillageKtx2} from '../village-ktx2.js';
 import {loadOwnedModel} from './owned-model.js';
 import {createActorVisual} from './placeholder-actor.js';
 import {VIVIAN_CAST} from './cast-catalog.js';
+import {createCastLife} from './cast-life.js';
 
 const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);
 export function createVivianVisual(world,{load=loadOwnedModel,initializeDecoders=initialize}={}){
   const scene=world.scene,root=new TransformNode('v03-actor-elena-fall-vivian',scene);
   root.setEnabled(false);
-  let fallback=null,disposed=false,asset=null,current=null,requested='Idle_4',ready=false,visible=false,alpha=1;
+  let fallback=null,disposed=false,asset=null,life=null,current=null,requested='Idle_4',ready=false,visible=false,alpha=1;
   const groups=new Map(),job=createBossPreparation({label:'vivian',scene,isCurrent:()=>!disposed&&!scene.isDisposed});
   function applyVisibility(){
     const list=asset?.meshes??fallback?.meshes??[];
     for(let i=0;i<list.length;i++)list[i].visibility=alpha;
+    if(life?.lids)life.lids.mesh.visibility=alpha;
   }
   function setVisibility(value){
     alpha=value>=.999?1:Math.max(0,Math.min(1,value));
@@ -36,7 +38,7 @@ export function createVivianVisual(world,{load=loadOwnedModel,initializeDecoders
     current?.stop();if(group.isStarted)group.stop();current=group;group.speedRatio=speed;group.start(name!=='Hand_on_Hip_Gesture');
   }
   function dispose(){
-    if(disposed)return;disposed=true;job.cancel();groups.clear();current=null;
+    if(disposed)return;disposed=true;job.cancel();groups.clear();current=null;life?.dispose();life=null;
     asset?.dispose();asset=null;fallback?.dispose();root.dispose();
   }
   async function prepare(){
@@ -65,13 +67,15 @@ export function createVivianVisual(world,{load=loadOwnedModel,initializeDecoders
       await job.step('vivian-npc-ink',()=>applyNpcLook(model,VIVIAN_CAST.look,{root,referenceHeight:VIVIAN_CAST.height,baseScale:1}));
       await prepareModelShaders(model,{preparation:job,includeInstanceVariants:false});
       await prepareNpcInteriorInk(model,job);job.check();
+      // She blinks and breathes; where she looks is the scene's (elena-fight.js).
+      life=await createCastLife({scene,key:'vivian',asset:model,root,alive:()=>!disposed&&asset===model});life?.set({look:false});job.check();
       ready=true;
       root.setEnabled(visible);
       applyVisibility();
       if(visible)play(requested);
     }catch(error){
       if(disposed)return;
-      job.cancel();groups.clear();asset?.dispose();asset=null;
+      job.cancel();groups.clear();life?.dispose();life=null;asset?.dispose();asset=null;
       fallback=createActorVisual(scene,'vivian',{id:'vivian-load-fallback'});fallback.root.parent=root;
       root.setEnabled(visible);applyVisibility();
       console.warn('[MoonForest] Vivian model unavailable',error);

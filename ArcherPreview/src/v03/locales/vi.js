@@ -405,6 +405,18 @@ export default {
    push:{text:'Đẩy khiên',keys:'Nhấn nhanh F',touch:'Nhấn nhanh nút khiên'},
    heavy:{text:'Đòn mạnh',keys:'Giữ J · chuột trái',touch:'Giữ nút kiếm'},
   },
+  // Learnt by doing (data/chapter1.js LESSONS).
+  lessons:{
+   potion:{text:'Uống thuốc',keys:'Phím 1–4',touch:'Chạm nút thuốc'},
+   talk:{text:'Bắt chuyện',keys:'E',touch:'Nút bong bóng lời thoại'},
+   sprint:{text:'Chạy nhanh',keys:'Giữ Shift',touch:'Giữ nút giày'},
+   ride:{text:'Gọi ngựa',keys:'H',touch:'Nút đầu ngựa'},
+   clues:{text:'Xem xét',keys:'E',touch:'Nút bong bóng lời thoại'},
+   counter:{text:'Chém ngay sau khi né',keys:'Shift rồi J',touch:'Nút giày rồi nút kiếm'},
+   lines:{text:'Đỡ phía đòn đánh tới',keys:'Giữ chuột trái: kéo tới thế màu đỏ',touch:'Giữ nút kiếm: kéo tới thế đỏ'},
+   'heavy-hunt':{text:'Chém mạnh từ trên xuống',keys:'Giữ chuột trái: kéo lên rồi kéo xuống',touch:'Giữ nút kiếm: lên rồi xuống'},
+   grapple:{text:'Áp sát rồi húc',keys:'F',touch:'Nút đỡ'},
+  },
   tips:{
    'quest-pages':{title:'Lật nhiệm vụ',keys:'Lật bằng ‹ › hoặc phím [ ].',touch:'Vuốt khung nhiệm vụ sang trái hoặc phải.',text:'Ánh dẫn đường chỉ tới nhiệm vụ đang hiện.'},
    guide:{title:'Ánh sáng dẫn đường',keys:'Đốm sáng bay trước đến nơi cần đến.',touch:'Đốm sáng bay trước đến nơi cần đến.',text:'Lạc đường thì đi theo ánh sáng.'},

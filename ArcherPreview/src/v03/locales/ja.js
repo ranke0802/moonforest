@@ -380,6 +380,18 @@ export default {
    push:{text:'盾で押し返す',keys:'F 短押し',touch:'盾ボタン短押し'},
    heavy:{text:'強攻撃',keys:'J・左クリック 長押し',touch:'剣ボタン長押し'},
   },
+  // Learnt by doing (data/chapter1.js LESSONS).
+  lessons:{
+   potion:{text:'ポーションを飲む',keys:'1～4キー',touch:'ポーションボタンを短く押す'},
+   talk:{text:'話しかける',keys:'E',touch:'吹き出しボタン'},
+   sprint:{text:'疾走',keys:'Shiftを長押し',touch:'ブーツボタンを長押し'},
+   ride:{text:'馬を呼ぶ',keys:'H',touch:'馬の頭のボタン'},
+   clues:{text:'調べる',keys:'E',touch:'吹き出しボタン'},
+   counter:{text:'避けた直後に斬る',keys:'Shift、続けてJ',touch:'ブーツボタン、続けて剣ボタン'},
+   lines:{text:'攻撃が来る側を防ぐ',keys:'左クリックを押したまま赤い構えへ',touch:'剣ボタンを押したまま赤い構えへ'},
+   'heavy-hunt':{text:'強攻撃で斬り下ろす',keys:'左クリックを押したまま上、続けて下へ',touch:'剣ボタンを押したまま上、続けて下へ'},
+   grapple:{text:'密着して体当たり',keys:'F',touch:'防御ボタン'},
+  },
   tips:{
    'quest-pages':{title:'クエストをめくる',keys:'クエスト欄は ‹ › か [ ] キーでめくれます。',touch:'クエスト欄を左右にスワイプしてめくります。',text:'導きの光は表示中のクエストを案内します。'},
    guide:{title:'導きの光',keys:'光の群れが行き先へ先に飛んでいきます。',touch:'光の群れが行き先へ先に飛んでいきます。',text:'迷ったら光を追ってください。'},

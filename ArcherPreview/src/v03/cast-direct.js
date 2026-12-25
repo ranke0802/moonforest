@@ -12,6 +12,7 @@ import {applyNpcLook} from '../npc-look.js';
 import {createClothTrail} from './cloth-trail.js';
 import {createLids,createLiving} from './living-face.js';
 import {createFaceSheet} from './face-sheet.js';
+import {createCastLife} from './cast-life.js';
 import {createFaceLine} from './face-line.js';
 import {attachCharacterOutlinesAsync,isRuntimeOutline} from '../character-outlines.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
@@ -39,23 +40,23 @@ const HEAD2=Object.freeze({
  joachim:Object.freeze({url:new URL('./models/joachim-head2.glb',import.meta.url),faces:Object.freeze({id:'joachim',url:new URL('./models/joachim-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-joachim.json',{with:{type:'json'}})}),line:()=>import('./data/face-line-joachim.json',{with:{type:'json'}})}),
 });
 export const DIRECT_CAST=Object.freeze({
- driver:Object.freeze({id:'moonforest-coachman',url:new URL('./models/coachman.glb',import.meta.url),height:1.73,look:RESIDENT_LOOK}),
+ driver:Object.freeze({id:'moonforest-coachman',life:'driver',url:new URL('./models/coachman.glb',import.meta.url),height:1.73,look:RESIDENT_LOOK}),
  // Halian (2026-12-02, Tripo + Meshy rig, 18 clips): the chief's son, before the cave (flashbacks).
- 'chief-son':Object.freeze({id:'moonforest-halian',url:new URL('./models/halian.glb',import.meta.url),height:1.8,look:RESIDENT_LOOK}),
+ 'chief-son':Object.freeze({id:'moonforest-halian',life:'chief-son',url:new URL('./models/halian.glb',import.meta.url),height:1.8,look:RESIDENT_LOOK}),
  // Vivian (the figure of chapter 1's end, cast-catalog.js): she goes before Elena to the cave in chapter 2 (E31, 2026-12-24).
- vivian:Object.freeze({id:'moonforest-vivian',url:new URL('./models/vivian.glb',import.meta.url),height:1.65,look:RESIDENT_LOOK,clips:Object.freeze({Idle_4:'Idle_Stand',Walking:'Casual_Walk'})}),
+ vivian:Object.freeze({id:'moonforest-vivian',life:'vivian',url:new URL('./models/vivian.glb',import.meta.url),height:1.65,look:RESIDENT_LOOK,clips:Object.freeze({Idle_4:'Idle_Stand',Walking:'Casual_Walk'})}),
  // The two guards of the village (user 2026-12-24, Tripo and our own rig, 7 clips): one picture for both (shared-paint.js).
  // Baltan's two pupils (user 2026-12-24, Tripo and our own rig, 7 clips; data/trainees.js).
- 'trainee-boy':Object.freeze({id:'moonforest-trainee-boy',url:new URL('./models/village-trainee-boy.glb',import.meta.url),height:1.32,look:RESIDENT_LOOK}),
- 'trainee-girl':Object.freeze({id:'moonforest-trainee-girl',url:new URL('./models/village-trainee-girl.glb',import.meta.url),height:1.30,look:RESIDENT_LOOK}),
- guard:Object.freeze({id:'moonforest-village-guard',url:new URL('./models/village-guard.glb',import.meta.url),height:1.78,look:RESIDENT_LOOK,shared:true}),
+ 'trainee-boy':Object.freeze({id:'moonforest-trainee-boy',life:'trainee-boy',url:new URL('./models/village-trainee-boy.glb',import.meta.url),height:1.32,look:RESIDENT_LOOK}),
+ 'trainee-girl':Object.freeze({id:'moonforest-trainee-girl',life:'trainee-girl',url:new URL('./models/village-trainee-girl.glb',import.meta.url),height:1.30,look:RESIDENT_LOOK}),
+ guard:Object.freeze({id:'moonforest-village-guard',life:'guard',url:new URL('./models/village-guard.glb',import.meta.url),height:1.78,look:RESIDENT_LOOK,shared:true}),
  // Elena as an apprentice saint (2026-12-02, 15 clips): flashbacks and chapter 2 (user: she is the player there).
  // height: the model's own; size: Elena stands 160 cm (user 2026-12-22).
  'apprentice-elena':Object.freeze({id:'moonforest-apprentice-elena',url:new URL('./models/apprentice-elena.glb',import.meta.url),lids:Object.freeze({id:'elena',url:new URL('./models/apprentice-elena-lids.webp',import.meta.url).href}),height:1.65,size:1.60/1.65,look:PAINTED_LOOK,head2:HEAD2.elena}),
  // Joachim (0.4, 2026-12-22, Tripo + Meshy rig, 13 clips kept): chapter 2, played and as a companion (party/).
  // The Fallen Saint, as the cave's boss has her (public/assets/elena.json: the same file), for the acts Elena is played
  // after her fall. clips: her own names for the cast's words.
- 'fallen-elena':Object.freeze({id:'moonforest-fallen-elena',file:'elena.json',height:1.6,look:RESIDENT_LOOK,clips:Object.freeze({Elena_Idle:'Idle_Stand',Walking:'Casual_Walk'}),
+ 'fallen-elena':Object.freeze({id:'moonforest-fallen-elena',life:'fallen-elena',file:'elena.json',height:1.6,look:RESIDENT_LOOK,clips:Object.freeze({Elena_Idle:'Idle_Stand',Walking:'Casual_Walk'}),
   stands:Object.freeze({mage_soell_cast:'mage_soell_cast_4',falling_down:'Knock_Down',Prone_Reach_Help:'Knock_Down',Pull_Radish:'mage_soell_cast_5'})}),
  // clips: his file's Idle_Stand is a long stretch with both hands over his head; he stands as he listens.
  joachim:Object.freeze({id:'moonforest-joachim',url:new URL('./models/joachim.glb',import.meta.url),lids:Object.freeze({id:'joachim',url:new URL('./models/joachim-lids.webp',import.meta.url).href}),height:1.7,look:PAINTED_LOOK,head2:HEAD2.joachim,clips:Object.freeze({Listening_Gesture:'Idle_Stand',Idle_Stand:'Stretch'})}),
@@ -110,6 +111,8 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    // Life first, then the cloth on what it did.
    if(spec.lids){const nodes=model.transformNodes??model.meshes.flatMap(m=>m.getChildTransformNodes?.()??[]),skin=model.meshes.find(m=>m.getTotalVertices()&&!isRuntimeOutline(m)),lids=head2?head2.faces&&createFaceSheet({scene,nodes,skin,...head2.faces,data:(m=>m.default??m)(await head2.faces.data())}):createLids({scene,nodes,skin,...spec.lids});living=createLiving({scene,nodes,root,lids});await lids?.ready().catch(()=>{});
     if(head2?.line){line=createFaceLine({scene,head:nodes.find(node=>/(^|:)Head$/.test(node.name)),skin,id:spec.lids.id,spec:(m=>m.default??m)(await head2.line())});await line?.ready().catch(()=>{});}}
+   // Everybody else whose face is seen near (cast-life.js).
+   else if(spec.life)living=await createCastLife({scene,key:spec.life,asset:model,root,alive:()=>!removed&&asset===model});
    if(removed){release();throw mapLoadAbortError();}
    root.setEnabled(true);
    cloth=createClothTrail(scene,model.transformNodes??model.meshes.flatMap(m=>m.getChildTransformNodes?.()??[]),root);

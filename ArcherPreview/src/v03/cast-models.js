@@ -16,6 +16,7 @@ import {withResidentFaceRig} from './resident-face-models.js';
 import {createFaceLine} from './face-line.js';
 import jeffreyLines from './data/face-line-jeffrey.json' with {type:'json'};
 import {DIRECT_CAST,createDirectCastWorld} from './cast-direct.js';
+import {createCastLife} from './cast-life.js';
 import {lightenCast} from './cast-lighter.js';
 import {STANCES,createStance} from './villager-stance.js';
 import {createRunStep} from './cast-run.js';
@@ -83,6 +84,10 @@ const LINES=Object.freeze({youth:jeffreyLines});
 // Going round somebody: how much of each step goes to the side, and how near a corner that is taken counts as reached.
 const PASS=Object.freeze({aside:.35,near:.95}),crowd=[],stepTo={x:0,z:0},stepFrom={x:0,z:0};
 const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});
+// What the living face may do of itself (cast-life.js): look about when nobody is there; only breathe under a story's own pose; and nothing else than what it is told on a held seat.
+const AT_EASE=Object.freeze({look:true,breath:1}),TOLD=Object.freeze({look:false,breath:.8}),SEATED=Object.freeze({look:true,breath:.8});
+// Seconds somebody held in a seat goes on looking at whom he has just spoken to (look()).
+const LOOK_AFTER=1.4;
 const STANCE_FADE=.45,NO_STANCE=Object.freeze({apply(){}});
 const RETRY_LIMIT=3,RETRY_MS=2500;
 const UP=new Vector3(0,1,0),clamp=(value,limit)=>Math.max(-limit,Math.min(limit,value));
@@ -174,7 +179,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   const direct=DIRECT_CAST[key]??null,assetId=direct?.id??CAST_MODELS[key];
   if(!assetId)return fallback(scene,key,{id});
   const spec=ACTOR_VISUALS[key]??{label:key,height:1.7},scale=(spec.height??1.7)/(direct?.height??MODEL_HEIGHT);
-  let directWorld=null,lighter=null,line=null;
+  let directWorld=null,lighter=null,line=null,life=null,attention=null,attended=0;
   const instanceId=`v03-cast-${String(id).replace(/[^A-Za-z0-9._:-]/g,'-')}-${++serial}`;
   let pose=null,ready=false,disposed=false,npc=null,block=null,wake=null,overlay=null,overlayEvery=0;
   let clock=Math.random()*4,watch=null,gaze=null,calm=null,run=null,calmWeight=CALM.rest,stance=null,stanceWeight=1,gazeWeight=0,releaseAt=0,time=0,pending=0;const eye=new Vector3();
@@ -200,6 +205,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    if(!block){block=fallback(scene,key,{id});if(pose)block.place(...pose.position,pose.yaw);}
    if(++attempts<=RETRY_LIMIT&&!scene.isDisposed)setTimeout(()=>{if(!disposed&&!scene.isDisposed)void spawn();},RETRY_MS*attempts);
   };
+  // The face on the pose of this frame. at: somebody to look at, by the neck of living-face.js; undefined: the gaze below has done it.
+  const alive=(record,dt,may,at)=>{const living=record.living;if(!living)return;living.set(may);if(at!==undefined)living.watch(at);living.update(dt);};
   // Pose the root directly: the shared runtime's own setters refuse records
   // once its map bookkeeping moves on, and this actor is owned by the story.
   const apply=record=>{const root=record.encounter.actor,yaw=pose.yaw,p=pose.position;root.position.copyFromFloats(p[0],p[1],p[2]);root.rotationQuaternion?.copyFromFloats(0,Math.sin(yaw/2),0,Math.cos(yaw/2));root.computeWorldMatrix(true);};
@@ -392,6 +399,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      apply(record);
      if(!heldSampled||overlay){record.clipId=held.clip;record.clock=clock;record.loop=false;try{record.sampler.sample(heldSample,clock,false);}catch{return;}heldSampled=true;}
      if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.4] cast pose stopped',error);}}
+     attended=record.living?.speaking?LOOK_AFTER:attended-dt;alive(record,dt,overlay?TOLD:SEATED,attention&&attended>0?attention:null);
      return;
     }
     const cur=length(record,live.clip)||4,w=live.fade>0?1-live.fade/FADE:1;
@@ -406,15 +414,15 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      // Its own stance over the standing clip; a walk or a gesture (a wave) has the arms.
      if(profile.stance){stance??=createStance(record.encounter.actor,record.encounter.asset.transformNodes??[],STANCES[profile.stance])??NO_STANCE;const to=live.clip===baseIdle?1:0;stanceWeight+=Math.max(-dt/STANCE_FADE,Math.min(dt/STANCE_FADE,to-stanceWeight));stance.apply(ease(stanceWeight));}
      if(drive?run||drive.speed>2:RUNNERS.has(key)&&(run||live.mode==='walk')||run){run??=createRunStep(record.encounter.asset);run?.update(drive?drive.speed:live.mode==='walk'&&!live.turning&&RUNNERS.has(key)?live.actualSpeed:0,dt,scale);}
-     if(layer){let own=false;try{own=layer(record.encounter.actor,record.encounter.asset,dt)===true;}catch(error){layer=null;console.warn('[MoonForest 0.4] cast layer stopped',error);}if(own)return;}
+     if(layer){let own=false;try{own=layer(record.encounter.actor,record.encounter.asset,dt)===true;}catch(error){layer=null;console.warn('[MoonForest 0.4] cast layer stopped',error);}if(own){alive(record,dt,TOLD);return;}}
     }catch{return;}
-    if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.4] cast pose stopped',error);}return;}
+    if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.4] cast pose stopped',error);}alive(record,dt,TOLD,null);return;}
     if(releaseAt&&time>=releaseAt){watch=null;releaseAt=0;}
     const at=watch?.()??live.face;
     gazeWeight=at?Math.min(1,gazeWeight+dt/GAZE_IN):Math.max(0,gazeWeight-dt/GAZE_OUT);
     if(at)eye.set(at.x,(at.y??pose.position[1])+EYE_HEIGHT,at.z);
-    if(profile.watches&&record.living)record.living.watch(at?eye:null);
-    else if(gazeWeight>0){gaze??=createGaze(record.encounter.asset);gaze?.apply(eye,ease(gazeWeight)*(watch?1:.7));}
+    if(profile.watches&&record.living)alive(record,dt,AT_EASE,at?eye:null);
+    else{if(gazeWeight>0){gaze??=createGaze(record.encounter.asset);gaze?.apply(eye,ease(gazeWeight)*(watch?1:.7));}alive(record,dt,gazeWeight>0||drive?TOLD:AT_EASE,null);}
    },
   };
   let pendingSpawn=null;
@@ -422,7 +430,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   const spawn=()=>pendingSpawn??=runtimeFor().then(async world=>{
    npc=world;if(disposed)return;if(!pose)await new Promise(resolve=>{wake=resolve;});
    if(disposed)return;
-   line?.dispose();line=null;lighter?.dispose();lighter=null;run=null;try{world.remove(instanceId,{persist:false});}catch{}
+   line?.dispose();line=null;life?.dispose();life=null;lighter?.dispose();lighter=null;run=null;try{world.remove(instanceId,{persist:false});}catch{}
    await world.add(assetId,{instanceId,...transform(),clipId:IDLE,loop:true,persist:false});
    if(disposed){world.remove(instanceId,{persist:false});return;}
    if(block){block.dispose();block=null;}
@@ -433,6 +441,9 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     const model=rec.encounter.asset,head=(model?.transformNodes??[]).find(node=>/(^|:)Head$/.test(node.name)),skin=(model?.meshes??[]).find(mesh=>/-head/.test(mesh.material?.name??''));
     line=skin?createFaceLine({scene:skin.getScene(),head,spec:LINES[key],skin,id:instanceId}):null;await line?.ready().catch(()=>{});if(disposed){line?.dispose();line=null;return;}
    }
+   // A model of its own brings its life with it (cast-direct.js); whoever shares the residents' runtime gets it here. It is moved from tick(), after the pose.
+   if(rec?.ready&&!direct){life=await createCastLife({scene,key,asset:rec.encounter.asset,root:rec.encounter.actor,alive:()=>!disposed&&npc?.get?.(instanceId)===rec});if(disposed){life?.dispose();life=null;return;}rec.living=life;}
+   rec?.living?.lead?.();
    ready=true;actors.add(actor);
   }).catch(swapToBlock).finally(()=>{pendingSpawn=null;});
   // Resolves once the model stands there (its textures uploaded) or the block took its place.
@@ -518,8 +529,12 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     if(on&&watchTarget){watch=watchTarget;releaseAt=0;}
     else if(!on)releaseAt=time+GAZE_LINGER;
    },
+   // Speaks: the mouth moves for so many seconds (living-face.js); 0: is silent.
+   speak(seconds){npc?.get?.(instanceId)?.living?.speak?.(seconds);},
+   // Whom somebody held in a seat (hold()) looks at while he speaks and a moment after, a point in the world; null: the road before him.
+   look(at=null){attention=at;},
    dispose(){
-    disposed=true;actors.delete(actor);block?.dispose();line?.dispose();line=null;
+    disposed=true;attention=null;actors.delete(actor);block?.dispose();line?.dispose();line=null;life?.dispose();life=null;
     if(wake){const resolve=wake;wake=null;resolve();}
     lighter?.dispose();lighter=null;if(npc)try{npc.remove(instanceId,{persist:false});}catch{}
    },

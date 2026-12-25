@@ -26,6 +26,9 @@ const LOOK=Object.freeze({
 });
 // The light that goes over at a change of hands: seconds in all and on the way, threads, pieces of each, half width in metres.
 const PASS=Object.freeze({seconds:.58,over:.42,threads:5,pieces:16,band:.060});
+// Heights over the two points at which its threads leave and arrive (from, and more for each thread), and how wide they bow: from one body to
+// the other; from her hands to a wound (send()), whose own height the points have.
+const BODIES=Object.freeze({seconds:PASS.seconds,over:PASS.over,a:.86,ai:.16,b:1.16,bi:.03,wide:1}),WOUND=Object.freeze({seconds:1.05,over:.80,a:-.04,ai:.03,b:-.06,bi:.035,wide:.62}),CROSSES=3;
 const KIND=Object.freeze({bolt:LIGHT.shard,burst:LIGHT.burst,ring:LIGHT.ring,charge:LIGHT.glow,strike:LIGHT.strike,shock:LIGHT.shock}),SPARK=0,FEATHER=1,SPLINTER=2,POINTS=26,NODES=64,TAU=Math.PI*2;
 
 const hitSpec={id:'party',damage:0,heavy:false,stun:.11,interruptsBoss:false},push=new Vector3();
@@ -62,7 +65,8 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
  const motes=Array.from({length:M},()=>({on:false,age:0,seconds:1,x:0,y:0,z:0,vx:0,vy:0,vz:0,ox:0,oy:0,oz:0,size:.1,fall:0,drag:1,shape:0,dark:0,seed:0,orb:-1}));let mote=0;
  const from={x:0,y:0,z:0},to={x:0,y:0,z:0},aim={x:0,y:0,z:0},eye=new Vector3(),right=new Vector3(),up=new Vector3(),dir=new Vector3(),screen=new Vector3(),nodes=new Float32Array(NODES*4);
  // Light on its way from the one to the other (pass()).
- const cross={on:false,t:0,dark:0,seed:0,shed:false,ax:0,ay:0,az:0,bx:0,by:0,bz:0};
+ const crosses=Array.from({length:CROSSES},()=>({on:false,t:0,dark:0,seed:0,shed:false,way:BODIES,ax:0,ay:0,az:0,bx:0,by:0,bz:0}));
+ function over(way,a,b,dark){let c=crosses[0];for(const row of crosses)if(!row.on){c=row;break;}else if(row.t>c.t)c=row;c.on=true;c.t=0;c.dark=dark;c.shed=false;c.way=way;c.seed=roll();c.ax=a.x;c.ay=a.y;c.az=a.z;c.bx=b.x;c.by=b.y;c.bz=b.z;}
  const flash={t:0,x:0,y:0,z:0,r:1,dark:0},stats={cast:0,hits:0,kills:0};
  // Looks only, so never the game's own dice.
  const roll=()=>(noise=(noise*97.13+.4177)%1);
@@ -194,23 +198,23 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
  }
  // One thread of the light that goes over, at s (0 the one, 1 the other): out.x/y/z. It leaves at a height of its own, bows up
  // and aside, winds a little round the others and ends in a small turn about the breast.
- function threadAt(i,s,out){
-  const c=cross,own=((i*.618+c.seed)%1)*2-1,dx=c.bx-c.ax,dz=c.bz-c.az,far=Math.hypot(dx,dz)||1,ux=dx/far,uz=dz/far,bow=Math.sin(Math.PI*s),turn=s*5.2+i*2.4+c.seed*6,wind=.07*bow+.02;
+ function threadAt(c,i,s,out){
+  const h=c.way,own=((i*.618+c.seed)%1)*2-1,dx=c.bx-c.ax,dz=c.bz-c.az,far=Math.hypot(dx,dz)||1,ux=dx/far,uz=dz/far,bow=Math.sin(Math.PI*s),turn=s*5.2+i*2.4+c.seed*6,wind=.07*bow+.02;
   // The turn about the other's breast: the last fifth of the way.
   const k=Math.max(0,(s-.80)/.20),a=k*4.4+i*1.26,round=(.19-.13*k)*Math.min(1,k*4);
-  const aside=own*(.16*(1-s)+.30*bow)+Math.sin(turn)*wind,up=.86+.16*i+(1.16+.03*i-.86-.16*i)*s+bow*(.16+.17*Math.abs(own))*Math.min(1.6,.5+far*.3)+Math.cos(turn)*wind;
+  const from=h.a+h.ai*i,aside=(own*(.16*(1-s)+.30*bow)+Math.sin(turn)*wind)*h.wide,up=from+(h.b+h.bi*i-from)*s+bow*(.16+.17*Math.abs(own))*Math.min(1.6,.5+far*.3)*h.wide+Math.cos(turn)*wind;
   out.x=c.ax+dx*s-uz*aside+Math.sin(a)*round;out.y=c.ay+(c.by-c.ay)*s+up+Math.sin(a*.7)*round*.45;out.z=c.az+dz*s+ux*aside+Math.cos(a)*round;return out;
  }
- function stepPass(dt){
-  const c=cross;c.t+=dt;if(c.t>=PASS.seconds){c.on=false;return 0;}
+ function stepPass(c,dt){
+  const land=c.way.over;c.t+=dt;if(c.t>=c.way.seconds){c.on=false;return 0;}
   const count=calm()?2:PASS.threads;
   for(let i=0;i<count;i++){
    // Each lets go a moment after the one before it; the head slows as it arrives and the tail comes after.
-   const t=(c.t-i*.026)/PASS.over;if(t<=0)continue;
+   const t=(c.t-i*.026)/land;if(t<=0)continue;
    const head=1-Math.pow(1-Math.min(1,t),1.9),tail=Math.max(0,1-Math.pow(1-Math.max(0,Math.min(1,(t-.56)/.86)),1.7));if(head-tail<.015)continue;
    const band=PASS.band*(i===0?1.25:1-.10*i),strength=Math.min(1,t*6)*(i===0?1:.86);let px=0,py=0,pz=0,wx=0,wy=0,wz=0,pm=0;
    for(let j=0;j<=PASS.pieces;j++){
-    const e=j/PASS.pieces,s=tail+(head-tail)*e;threadAt(i,s,aim);const x=aim.x,y=aim.y,z=aim.z;threadAt(i,Math.min(1,s+.02),to);dir.set(to.x-x,to.y-y,to.z-z);
+    const e=j/PASS.pieces,s=tail+(head-tail)*e;threadAt(c,i,s,aim);const x=aim.x,y=aim.y,z=aim.z;threadAt(c,i,Math.min(1,s+.02),to);dir.set(to.x-x,to.y-y,to.z-z);
     eye.set(light.eye.x-x,light.eye.y-y,light.eye.z-z);Vector3.CrossToRef(eye,dir,right);const l=right.length();if(l>1e-6)right.scaleInPlace(band/l);else right.set(0,band,0);
     const m=pm+(j?Math.hypot(x-px,y-py,z-pz):0);
     if(j)light.piece(x,y,z,right.x,right.y,right.z,m,e,px,py,pz,wx,wy,wz,pm,(j-1)/PASS.pieces,LIGHT.thread,c.dark,0,strength,i*.23+c.seed);
@@ -219,8 +223,8 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
    // What shakes off it on the way.
    if(!calm()&&t<.95&&roll()<dt*22)spray(SPARK,px,py,pz,(roll()-.5)*.7,(roll()-.2)*.6,(roll()-.5)*.7,.022+roll()*.014,.22+roll()*.16,-2.2,2.2,c.dark);
   }
-  if(!c.shed&&c.t>=PASS.over*.72){
-   c.shed=true;for(let i=0,n=calm()?1:3;i<n;i++){const t=(i/n+c.seed)*TAU,x=Math.sin(t),z=Math.cos(t);spray(c.dark?SPLINTER:FEATHER,c.bx+x*.20,c.by+1.25+roll()*.25,c.bz+z*.20,x*.55,.35+roll()*.35,z*.55,.075+roll()*.03,.55+roll()*.25,c.dark?-3.0:-1.3,2.0,c.dark);}
+  if(!c.shed&&c.t>=land*.72){
+   c.shed=true;for(let i=0,n=calm()?1:3;i<n;i++){const t=(i/n+c.seed)*TAU,x=Math.sin(t),z=Math.cos(t);spray(c.dark?SPLINTER:FEATHER,c.bx+x*.20,c.by+c.way.b+.09+roll()*.25,c.bz+z*.20,x*.55,.35+roll()*.35,z*.55,.075+roll()*.03,.55+roll()*.25,c.dark?-3.0:-1.3,2.0,c.dark);}
   }
   return 1;
  }
@@ -261,9 +265,11 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   // one, cross over in a bow, close round the breast of the other and are gone; two or three feathers fall there. a, b: {x,y,z}
   // on the ground. Drawn in stepPass(); nothing is made for it.
   pass(a,b,dark=0){
-   cross.on=true;cross.t=0;cross.dark=dark;cross.shed=false;cross.seed=roll();
-   cross.ax=a.x;cross.ay=a.y;cross.az=a.z;cross.bx=b.x;cross.by=b.y;cross.bz=b.z;
+   over(BODIES,a,b,dark);
   },
+  // Her healing on its way to somebody else (user 2026-12-25): the same threads, from her hands to the wound itself. a, b: the two points.
+  // Resolves nothing: it is there after `reach` seconds.
+  send(a,b,dark=0){over(WOUND,a,b,dark);},reach:WOUND.over,
   // A ring on the ground; follow(): the point it stays under.
   ring({x=0,y=0,z=0,radius=1.6,seconds=1,dark=0,follow=null,turn=0,strength=1}){const s=take(KIND.ring);s.x=x;s.y=y+.05;s.z=z;s.size=radius;s.seconds=seconds;s.dark=dark;s.follow=follow;s.turn=turn;s.strength=strength;return s;},
   // Light gathering at a point of a told scene; the caller moves and ends it.
@@ -282,7 +288,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
     if(s.follow){const p=s.follow();if(p){s.x=p.x;s.y=p.y+.05;s.z=p.z;}}
     if(view)drawSlot(s);live++;
    }
-   if(cross.on&&view)live+=stepPass(dt);
+   if(view)for(let i=0;i<CROSSES;i++)if(crosses[i].on)live+=stepPass(crosses[i],dt);
    for(let i=0;i<2;i++)live+=stepOrb(orbs[i],i,dt);
    for(let i=0;i<M;i++)if(motes[i].on)live+=stepMote(motes[i],dt);
    // Its light on the ground: for a moment where it struck, else under what flies.
@@ -292,7 +298,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
    if(circles.mesh.isEnabled(false)!==(drawn>0&&ready))circles.mesh.setEnabled(drawn>0&&ready);
    light.end(ready&&!!view);
   },
-  reset(){for(const s of slots){s.on=false;s.held=false;s.follow=null;}for(const s of bolts){s.on=false;s.target=null;s.last=null;s.fade=0;s.points=0;}for(const m of motes)m.on=false;for(const o of orbs)o.on=false;cross.on=false;flash.t=0;live=0;light.hide();circles.reset();},
+  reset(){for(const s of slots){s.on=false;s.held=false;s.follow=null;}for(const s of bolts){s.on=false;s.target=null;s.last=null;s.fade=0;s.points=0;}for(const m of motes)m.on=false;for(const o of orbs)o.on=false;for(const c of crosses)c.on=false;flash.t=0;live=0;light.hide();circles.reset();},
   dispose(){if(disposed)return;this.reset();disposed=true;light.dispose();circles.dispose();releaseRuneStrip(scene);releaseVfxAtlas(scene);},
   // The first of the lights on their way to this foe: {id, heavy, seconds}, or null. The same object every time.
   coming(foe){

@@ -139,14 +139,18 @@ export function elenaJournal(lang){
  const near=(p,radius)=>({x:p.x,z:p.z,radius});
  const QUESTS=[
   quest('E21',40,[
-   ['wagon',scene('great-plains','c2-wagon',{wait:0,skip:true})],
-   ['horse',{type:'tend',map:'great-plains',at:PLACES.horse}],
-   ['thanks',scene('great-plains','c2-horse',{wait:1.0,gather:[{id:'driver',x:-83.4,z:-29.6,near:1.8,pace:1.8}],shots:[{two:'driver'},{on:'driver'},{on:'hero',from:'driver'},{on:'driver'}]})],
+   ['wagon',scene('great-plains','c2-wagon',{wait:0,skip:true,lame:true})],
+   // lame: the wagon's horse holds up his near foreleg (wagon-horse.js). The driver speaks as soon as he stands on it again.
+   ['horse',{type:'tend',map:'great-plains',at:PLACES.horse,lame:true}],
+   ['thanks',scene('great-plains','c2-horse',{wait:.3,gather:[{id:'driver',x:-83.4,z:-29.6,near:1.8,pace:1.8}],shots:[{two:'driver'},{on:'driver'},{on:'hero',from:'driver'},{on:'driver'}]})],
    // The wagon takes her there (red team 2026-12-24: the village lay behind her back and the camera's, and a wolf on the way).
-   ['village',{type:'reach',map:'village',carry:'warrior-v3'}],
+   // away: what is seen of her leaving, before it goes dark (chapter-stage.js): the wagon, the two on its bench, moving on.
+   ['village',{type:'reach',map:'village',carry:'warrior-v3',away:{set:'leave',cam:'away',seconds:2.6,sound:'whinny'}}],
   ]),
   quest('E22',80,[
-   ['arrive',scene('village','c2-arrive',{at:{x:.4,z:43,radius:4.6},wait:.5,gather:[{id:'chief',x:.35,z:38,near:1.9,pace:1.5},{id:'halian',x:1.4,z:37.6,near:2.6,pace:1.5,beside:'chief'}],
+   // Before the gate, and a few steps through it (user 2026-12-25; until then they waited some six metres further in). Their places: from wherever she
+   // steps in they come and go home abreast (tests/v04-abreast.test.js).
+   ['arrive',scene('village','c2-arrive',{at:{x:.4,z:46.8,radius:4.6},wait:.2,gather:[{id:'chief',x:-.4,z:44.2,near:2.8,pace:1.5},{id:'halian',x:.65,z:43.8,near:3.3,pace:1.5,beside:'chief'}],
     // Who speaks is in the picture, and her face when it is she (story-gather.js).
     shots:[{wide:true},{on:'hero',from:'chief'},{on:'chief'},{on:'halian'},{on:'hero',from:'halian'},{on:'halian'},{two:'chief'},{on:'hero',from:'chief'}]})],
    ['herbalist',talk('herbalist','c2-herbalist',{lead:LEAD_HALIAN})],
@@ -310,7 +314,7 @@ export function elenaJournal(lang){
    {at:'E21/wagon',members:['elena'],hour:9.5,from:{x:-87.2,z:-32.7,yaw:1.35}},
    // She is where the story is: set down before the gate, at the gate when the goblins come, at the clinic that night. Five times
    // fifty-five metres to and fro across the village with nothing on the way were most of this act (red team 2026-12-24).
-   {at:'E22/arrive',members:['elena'],hour:11,from:{x:.2,z:62.2,yaw:Math.PI}},
+   {at:'E22/arrive',members:['elena'],hour:11,from:{x:.2,z:58.6,yaw:Math.PI}},
    {at:'E22/alarm',members:['elena'],hour:16.4},
    {at:'E22/gate',members:both,swap:false,hour:17.2,place:{map:'village',x:.6,z:58.5},from:{x:.35,z:42.5,yaw:0}},
    {at:'E22/meet',members:both,swap:false,hour:18.2},
