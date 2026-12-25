@@ -649,6 +649,7 @@ test('Blacksmith crafting tab (장비 제련) tags dialog dataset.tab=make and k
     assert.equal(dialog.dataset.tab, 'make', 'crafting tab sets data-tab=make for clean mobile card styling');
     const css = readFileSync(resolve(import.meta.dirname, '../src/v03/town-shop.css'), 'utf8');
     assert.match(css, /\.mf-town-shop\[data-mode=shop\]\[data-tab=make\]\[open\]>\.mf-shop-scroll\{[^}]*display:block/, 'mobile landscape craft tab uses single-column desktop-like list');
+    assert.match(css, /\.mf-shop-scroll\{[^}]*grid-template-columns:repeat\(2[^}]*grid-auto-rows:max-content/, 'a long row keeps its whole height in the two columns of a phone');
     assert.match(css, /@media \(max-width:600px\)\{[^}]*\.mf-town-shop\[data-mode=shop\]\[data-tab=make\]/, 'mobile portrait craft tab keeps clean card spacing');
   } finally {
     shop.dispose();

@@ -55,7 +55,7 @@ html[lang=ko] .mf-town-shop{word-break:keep-all}
  .mf-town-shop[data-mode=shop]>header>button{grid-column:4;grid-row:1}
  .mf-town-shop[data-mode=shop]>.mf-shop-tabs{grid-column:3;grid-row:1;padding:0}
  .mf-town-shop[data-mode=shop]>.mf-shop-tabs button{padding:.2rem .4rem;line-height:1.15}
- .mf-town-shop[data-mode=shop][open]>.mf-shop-scroll{grid-column:1/-1;grid-row:2;align-self:stretch;margin-top:.4rem;padding:.2rem 0;border-top:1px solid var(--mf-line-soft);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.9rem;row-gap:.28rem;align-content:start;align-items:stretch}
+ .mf-town-shop[data-mode=shop][open]>.mf-shop-scroll{grid-column:1/-1;grid-row:2;align-self:stretch;margin-top:.4rem;padding:.2rem 0;border-top:1px solid var(--mf-line-soft);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.9rem;row-gap:.28rem;grid-auto-rows:max-content;align-content:start;align-items:stretch} /* max-content: a row that clips its overflow was kept at its least height in the full list, and "빛의 사슬" with its three lines of words lost its name (2026-12-25) */
  .mf-shop-scroll>p{grid-column:1/-1}
  /* Four rows or fewer (the herbalist, most make lists) fit in one column with room for their notes. */
  .mf-town-shop[data-mode=shop][open]>.mf-shop-scroll:not(:has(>.mf-shop-row:nth-child(5))){grid-template-columns:minmax(0,1fr)}
