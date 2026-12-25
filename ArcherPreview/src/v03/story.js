@@ -70,6 +70,8 @@ const DEN_KINDS=new Map(PLAINS_MONSTER_GROUPS.map(group=>[group.id,group.members
 // of showing the way). far: the way lies ahead in the view; near: it lies to the side or behind, so the
 // light stays by the player on that side. beckon: a slow swing out and back along the way. stray: the
 // player this far off the route has the route rebuilt from where they stand (at most every `every` s).
+// Metres between two people who walk past each other (cast-models.js people): their sleeves do not touch.
+const ELBOWS=.72;
 export const GUIDE_LEAD=Object.freeze({far:7.2,ridingNear:6.5,near:2.6,beckon:.7,beckonRate:1.1,stray:3,every:.9});
 // Walking in (2026-11-30, user: Jeffrey popped up at the cave mouth; come in on foot, the way the
 // called horse does). A person (NPCS walkIn) whose step starts during the visit begins out of sight
@@ -1104,7 +1106,15 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // Village folk stroll around their spot and return near home when they drift; the driver stays by his wagon.
   if(stand===npc)stroll(npc,visual,world);
   if(npc.held)visual.hold?.(npc.held.clip,npc.held.at);
-  const member={npc,visual,x:spot.x,z:spot.z};cast.push(member);return member;
+  const member={npc,visual,x:spot.x,z:spot.z};cast.push(member);if(npc.id!=='driver'&&!npc.clue)visual.people?.((list,n)=>othersOf(member,list,n));return member;
+ }
+ // Nobody walks through anybody (user 2026-12-25: "캐릭터들이 이동할 때 서로 관통함"): everyone else of the cast, the one who is played and the one
+ // beside them, as circles for whoever walks (cast-models.js people). In the opening's scene the bodies go where it puts them.
+ function othersOf(member,list,n){
+  if(scene.active)return n;
+  for(const other of cast){if(other===member||other.npc.clue===true)continue;const at=other.visual.position;if(!at)continue;list[n*3]=at.x;list[n*3+1]=at.z;list[n*3+2]=ELBOWS;n++;}
+  const he=api.getPlayer?.()?.position,by=told?.party?.beside;if(he){list[n*3]=he.x;list[n*3+1]=he.z;list[n*3+2]=ELBOWS;n++;}if(by){list[n*3]=by.x;list[n*3+1]=by.z;list[n*3+2]=ELBOWS;n++;}
+  return n;
  }
  function walkIn(member,world){
   const {npc,visual}=member,spot={x:member.x,z:member.z};
@@ -2517,6 +2527,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     const at=member.visual.position;if(!at)continue;
     bodyList[count*3]=at.x;bodyList[count*3+1]=at.z;bodyList[count*3+2]=radius+NPC_BODY_RADIUS;count++;
    }
+   // The companion steps out of the way by himself (party.js); one who cannot, between two walls, is not walked through.
+   const by=position===told?.party?.beside?null:told?.party?.beside;if(by&&monsters){bodyList[count*3]=by.x;bodyList[count*3+1]=by.z;bodyList[count*3+2]=.42;count++;}
    if(monsters&&!api.world.riding?.galloping){
     const foes=api.battle.encounters;
     if(foes)for(let index=0;index<foes.length;index++){

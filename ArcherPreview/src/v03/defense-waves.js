@@ -59,7 +59,7 @@ const cancelled=()=>stacklessError(()=>Object.assign(new Error('wave cancelled')
 
 // tune: the stage's scale on one foe (HP once; damage on every hit and shot).
 export function tuneWaveFoe(enc,kind,plan){
- const elite=kind===plan.eliteKind,hpScale=plan.hp*(elite?plan.elite.hp:1),damageScale=plan.damage*(elite?plan.elite.damage:1);
+ const elite=kind===plan.eliteKind,hpScale=plan.hp*(elite?plan.elite.hp:1)*(plan.kindHp?.[kind]??1),damageScale=plan.damage*(elite?plan.elite.damage:1);
  const base=enc.profile;
  if(base){
   const profile={...base,damage:Math.round(base.damage*damageScale)};enc.profile=profile;

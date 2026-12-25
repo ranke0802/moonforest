@@ -204,7 +204,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   // once its map bookkeeping moves on, and this actor is owned by the story.
   const apply=record=>{const root=record.encounter.actor,yaw=pose.yaw,p=pose.position;root.position.copyFromFloats(p[0],p[1],p[2]);root.rotationQuaternion?.copyFromFloats(0,Math.sin(yaw/2),0,Math.cos(yaw/2));root.computeWorldMatrix(true);};
   // Behaviour state (all per actor, no per-frame allocation).
-  const live={walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,actualSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',turning:false,clip:IDLE,from:null,fromTime:0,fade:0,fromStill:false,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},around:null,pushed:false,roam:null,talking:false,talkIndex:0,yaw:null,face:null};
+  const live={people:null,walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,actualSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',turning:false,clip:IDLE,from:null,fromTime:0,fade:0,fromStill:false,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},around:null,pushed:false,roam:null,talking:false,talkIndex:0,yaw:null,face:null};
   const skip=SKIP_CLIPS[assetId];
   const profile=CAST_PROFILES[key]??DEFAULT_PROFILE;
   const notice=profile.notice??NOTICE;
@@ -340,7 +340,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      speed=aligned||run?.weight>.5&&Math.abs(wrap(Math.atan2(tx,tz)-live.yaw))<.9?pace:pace*.35,step=Math.min(far,speed*dt);
     let x=pose.position[0]+tx/far*step,z=pose.position[2]+tz/far*step;
     // He goes round whoever stands in his way (walkTo around): out on the edge of their place, always a little to one side.
-    const n=live.around?live.around(crowd):0;stepTo.x=x;stepTo.z=z;stepFrom.x=pose.position[0];stepFrom.z=pose.position[2];
+    let n=live.around?live.around(crowd):0;if(live.people)n=live.people(crowd,n);stepTo.x=x;stepTo.z=z;stepFrom.x=pose.position[0];stepFrom.z=pose.position[2];
     if(n>0&&blockBodies(stepTo,stepFrom,crowd,n)>0){stepTo.x=x+tz/far*PASS.aside*step;stepTo.z=z-tx/far*PASS.aside*step;blockBodies(stepTo,stepFrom,crowd,n);x=stepTo.x;z=stepTo.z;live.pushed=true;}
     if(live.walkYaw===null&&!scriptedWalk&&live.roam?.free&&!live.roam.free(x,z)){chooseIdle(record);return;}
     pose.position[0]=x;pose.position[2]=z;pose.position[1]=(live.walkHeight??live.roam?.heightAt)?.(x,z)??pose.position[1];
@@ -470,6 +470,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     live.walkHeight=heightAt;live.mode='walk';live.next=20;live.gestureLeft=0;
     const record=npc?.get?.(instanceId);if(record?.ready)play(record,WALK);else live.clip=WALK;
    },
+   // Everybody else on the map, for whatever way he goes (his stroll too): people(list, n) adds theirs from n on and returns how many.
+   people(fn){live.people=typeof fn==='function'?fn:null;},
    // Another pace on the way he is on.
    pace(speed){live.walkSpeed=speed;},
    get walking(){return live.mode==='walk'&&live.walkYaw!==null;},get yaw(){return pose?.yaw;},

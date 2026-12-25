@@ -30,7 +30,7 @@ export function chapterQuestFamily(kind){return goblins.has(kind)?'goblin':kind;
 // The caller owns one visit. Admissions run serially, proximity checks at 4 Hz;
 // movement, animation and hits are handled once by the normal battle update.
 export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBeasts,onDefeat,onError=console.warn}) {
-  let disposed=false, pending=null, age=0, next=0, lastError=null, failures=0;
+  let resting=false, disposed=false, pending=null, age=0, next=0, lastError=null, failures=0;
   const map=world.mapId, rows=CHAPTER_CAMPS[map]??[], live=new Map(), defeated=new Set(), retry=new Map();
   const current=()=>!disposed && world.mapId===map && !world.scene.isDisposed;
   function defeatedAt(event){
@@ -49,6 +49,12 @@ export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBe
     }
   }
   return {
+    // A run through the depths (cave-depths.js) has its own foes in every room: those who live here come in no more while it is on, and one who
+    // stands out of reach goes (a bear and a ghoul of theirs made two rooms half as long again, played 2026-12-25).
+    rest(on){
+      if(resting===!!on)return;resting=!!on;const at=resting&&getPlayer()?.position;if(!at)return;
+      live.forEach((handle,id)=>{const actor=handle.encounter,p=actor.actor?.position;if(!defeated.has(id)&&actor.engaged!==true&&p&&Math.hypot(p.x-at.x,p.z-at.z)>12){live.delete(id);handle.dispose();}});
+    },
     // Behind the loading cover (chapter-resident-visits.js; the arrival cover waits
     // for it, up to its 4 s cap): every camp kind of the visit, cave beasts included,
     // loads and compiles once before play instead of at the first approach. Nearest
@@ -97,7 +103,7 @@ export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBe
         pending.cancelled=true;pending=null;lastError='stuck '+id;failures++;
         retry.set(id,age+15);onError('[MoonForest] '+id,new Error('chapter foe creation did not settle'));
       }
-      if(pending||live.size>=6)return;
+      if(resting||pending||live.size>=6)return;
       let chosen=null,closest=25*25;
       for(const row of rows){
         if(live.has(row.id)||defeated.has(row.id)||age<(retry.get(row.id)??0))continue;
@@ -109,7 +115,7 @@ export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBe
       const factory=beast?(beasts??=makeBeasts({world,battle,onDefeat:defeatedAt})):(enemies??=makeEnemies({world,battle,onDefeat:defeatedAt}));
       const request={id:chosen.id,startedAt:age,cancelled:false};
       pending=request;
-      const ours=()=>current()&&!request.cancelled;
+      const ours=()=>current()&&!request.cancelled&&!resting;
       return Promise.resolve().then(()=>ours()?factory.create({...chosen,player,isCurrent:ours}):null)
         .then(handle=>{if(!handle)return;if(!ours()||live.has(chosen.id)){handle.dispose();return;}live.set(chosen.id,handle);handle.encounter.questFamily=chapterQuestFamily(chosen.kind);})
         .catch(error=>{if(ours()){failures++;lastError=chosen.id+': '+String(error?.message??error).slice(0,120);retry.set(chosen.id,age+15);onError('[MoonForest] '+chosen.id,error);}})

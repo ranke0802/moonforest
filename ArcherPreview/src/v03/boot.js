@@ -80,6 +80,7 @@ import {createElenaTurnPlay} from './party/elena-turn-play.js';
 import {createStageDirector} from './party/stage-director.js';
 import {createMilitia} from './militia/militia.js';
 import {createTrainees} from './village-trainees.js';
+import {fetchCast} from './cast-direct.js';
 import {WOUND_KEY} from './militia/militia-wounds.js';
 import {chapterWords} from './chapter-select.js';
 import {mountControlsGuide} from './controls-guide.js';
@@ -1149,6 +1150,9 @@ export function setupV03(api){
   // the title menu is actually revealed so they never compete with the reveal.
   screen('title');title.setEnabled('load',canLoad());title.show();watchDownload();
  }
+ // Where Joachim and Elena stand on the title they come first: what the next screens will need waits for them (2026-12-25: the map's beasts,
+ // the music and the prologue's voice were fetched at the same moment and the road stayed empty).
+ const primeAfter=pair=>{if(chapterOneTold())void Promise.race([pair,wait(20000)]).then(primeAfterReveal,primeAfterReveal);else primeAfterReveal();};
  function primeAfterReveal(){
   if(appleTouch||state.disposed||state.screen!=='title')return;
   prepareWorld();try{void Promise.resolve(api.prefetchScore?.(scoreOf('opening'))).catch(()=>{});void prologueVoice.prepare();}catch{/* music is optional */}
@@ -1571,7 +1575,7 @@ export function setupV03(api){
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.4] sounds unavailable',error);}}
    if(state.screen==='title'){
-    if(s.ready&&!state.sceneShown){state.sceneShown=true;api.dressAgain?.();state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');funnel.mark('map_ready');}
+    if(s.ready&&!state.sceneShown){state.sceneShown=true;api.dressAgain?.();state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');if(!appleTouch&&chapterOneTold())fetchCast(['joachim','apprentice-elena']);api.titleProbe?.('start');funnel.mark('map_ready');}
     if(state.sceneShown&&!state.revealed){
      state.prepareTime+=dt;
      const wallElapsed=state.worldReadyAt>0?(performance.now()-state.worldReadyAt)/1000:state.prepareTime;
@@ -1579,7 +1583,7 @@ export function setupV03(api){
      // reaches REVEAL_LIMIT (avoid stretching 1.2s into 3.3s when clamped dt lags behind KTX/meshopt);
      // the title wolf enters in the background and fades in smoothly.
      state.quietTime=!(s.pending>0)?state.quietTime+dt:0;
-     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT||wallElapsed>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();if(state.chaptersDue){const slot=state.chaptersDue;state.chaptersDue=null;void handle('load',slot);}void startAttract();primeAfterReveal();const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
+     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT||wallElapsed>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();if(state.chaptersDue){const slot=state.chaptersDue;state.chaptersDue=null;void handle('load',slot);}primeAfter(startAttract());const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
     }
     if(!state.revealed&&!(downloadWatch&&html.dataset.loading)){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=false;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
     if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.4] title battle stopped',error);stopAttract();}

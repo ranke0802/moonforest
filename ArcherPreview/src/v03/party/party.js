@@ -70,6 +70,8 @@ const SWAP_WAIT=.7,SHADE=.56,KEEP=/oathblade|longsword|scabbard|sword/i;
 export const SIGHT=Object.freeze({near:9,foe:11,straight:.55,run:1.0,back:1.75,ahead:1.3,aheadMore:1.5,glance:1.1,glanceMore:.8,eyes:.05,foeUp:.62});
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),ease=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
 
+// The two of them, elbow to elbow: room, metres between them; rate, busy: how fast he makes it (metres a second), and in the middle of a blow.
+const ELBOW=Object.freeze({room:.68,rate:5.4,busy:1.8});
 export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,programs:makePrograms=prepareSwordPrograms,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{},played=null}){
  const world=()=>api.world,battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,controller=()=>api.getController?.()??null;
  let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,turn=0,built=0,visit=0,again=0,fails=0,disposed=false,shownHero=true,fresh=null;
@@ -327,10 +329,19 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   const p=foe.actor.position,dx=p.x-ally.self.x,dz=p.z-ally.self.z,d=Math.hypot(dx,dz)||1,result=blowOf(foe,{damage:allyCut(attack(),power),heavy,stun:heavy?.32:.17,force:sweep?4.4:heavy?4.2:2.6,x:dx/d,z:dz/d});
   if(result==='hit')sound('sword_hit_flesh',{volume:.34,rate:.95+Math.random()*.12,position:p});
  }
+ // She turns back or runs up to him: he steps aside, past her shoulder, before their sleeves meet (user 2026-12-25: they went through each other).
+ function giveWay(dt,out){
+  const self=ally.self,dx=self.x-leader.x,dz=self.z-leader.z,d=Math.hypot(dx,dz);if(d>=ELBOW.room||d<1e-4&&!(dt>0))return;
+  const hx=Math.sin(leader.yaw),hz=Math.cos(leader.yaw),ax=d>.02?dx/d:hz,az=d>.02?dz/d:-hx,side=hz*dx-hx*dz>=0?1:-1,front=Math.max(0,hx*ax+hz*az);
+  const x=ax*(1-.75*front)+hz*side*front,z=az*(1-.75*front)-hx*side*front,l=Math.hypot(x,z)||1,step=Math.min(ELBOW.room-d,(ally.busy?ELBOW.busy:ELBOW.rate)*dt);
+  self.x+=x/l*step;self.z+=z/l*step;world().navigation?.constrain?.(self,beforeAlly,ALLY.radius,around.limit?.(beforeAlly));
+  if(out.gait==='idle'&&!ally.busy&&step>.004){out.gait='walk';out.speed=Math.max(out.speed,1.3);}
+ }
  function stepAlly(dt,inFight){
   if(!ally)return;const body=bodies.get(allyId),w=world(),nav=w.navigation,actor=hero(),b=battle();
   leader.x=actor.position.x;leader.z=actor.position.z;leader.yaw=heading();leader.hurt=1-(b?.playerHp??1)/(b?.playerMaxHp||1);around.unblessed=blessed<=0&&blessWait<=0&&!numb;
   const limit=api.movementLimit??null;around.foes=b?.encounters??null;around.alert=inFight;around.navigation=nav;around.limit=limit;around.regards=regards();beforeAlly.x=ally.self.x;beforeAlly.z=ally.self.z;const out=ally.update(dt,around);
+  if(!out.placed)giveWay(dt,out);
   // Nor does the one beside her walk through a villager, or through whoever leads them (body-block.js).
   if(!out.placed&&w.v03?.blockBodies?.(ally.self,beforeAlly,ALLY.radius,false)>0)nav?.constrain?.(ally.self,beforeAlly,ALLY.radius,limit?.(beforeAlly));
   fencing=out.gait==='duel'&&!!fencer&&!!duelist;
@@ -607,6 +618,8 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   },
   get active(){return on()?active:null;},get members(){return members;},get on(){return on();},get ready(){return ready();},/** Their bodies are still on the way (not: given up twice). */get coming(){return on()&&!ready()&&fails<2;},get casting(){return casterNow();},get striking(){return striking;},get dark(){return dark;},
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
+  // The companion's own place on the ground (no copy), while he walks on his own feet; null in a told picture and on a horse.
+  get beside(){return ally&&allyId&&!stageAct&&!mount.on&&bodies.get(allyId)?.shown?ally.self:null;},
   get ally(){return ally&&allyId?{id:allyId,x:ally.self.x,z:ally.self.z,yaw:ally.self.yaw}:null;},
   /** Where the one who is not played stands ({x, z, yaw}, the same object every frame), or null. */get companion(){return ally&&allyId?ally.self:null;},
   body:id=>bodies.get(id)??null,figure,

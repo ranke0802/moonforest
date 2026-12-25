@@ -84,3 +84,14 @@ test('leaving a cave while the camp module is pending does not import cave beast
   assert.equal(beasts,0);assert.equal(admitted,0);
   visits.dispose();
 });
+
+test('a run through the depths: those who live in the cave come in no more, one far off goes, and they are back after it',async()=>{
+  const world={scene:{isDisposed:false},mapId:'witch-cave'},player={position:{x:-29,z:28}},handles=[];
+  const make=()=>({create:async row=>{const handle={id:row.id,encounter:{active:true,engaged:false,actor:{position:{x:row.x,z:row.z}}},retired:0,dispose(){this.retired++;}};handles.push(handle);return handle;},dispose(){}});
+  const pop=createChapterWildlife({world,battle:{},getPlayer:()=>player,makeEnemies:make,makeBeasts:make,onDefeat:()=>{}});
+  await pop.update(0);await pop.update(.3);assert.equal(handles.length,2);assert.equal(pop.inspect().live,2);
+  const near=handles.find(h=>h.id.startsWith('black-wolf')),far=handles.find(h=>h.id.startsWith('drowned-road'));
+  pop.rest(true);assert.equal(near.retired,0,'one beside her does not vanish');assert.equal(far.retired,1);
+  for(let i=0;i<8;i++)await pop.update(.3);assert.equal(handles.length,2);
+  pop.rest(false);for(let i=0;i<4;i++)await pop.update(.3);assert.equal(handles.length,3);pop.dispose();
+});

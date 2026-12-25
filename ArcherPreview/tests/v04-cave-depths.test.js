@@ -20,7 +20,7 @@ test('a level is another way through the cave each time, ends at the altar, and 
   for(const room of plan.rooms){assert.ok(room.queue.length>=3&&room.queue.length<=10);for(const kind of room.queue)assert.ok(kinds.has(kind),kind);assert.ok(room.queue.filter(kind=>kind==='corrupted-bear').length<=2);if(level===1)assert.ok(room.queue.every((kind,i)=>kind==='zombie'||kind==='corrupted-wolf'||room.last&&i===room.queue.length-1));}
   if(level===1)assert.equal(plan.odd,null);
  }
- assert.equal(ways.size,DEPTH_WAYS.length);const plain=n=>1+.14*(n-1);assert.ok(depthPlan(9).hp>=plain(9)&&depthPlan(9).damage>depthPlan(1).damage);
+ assert.equal(ways.size,DEPTH_WAYS.length);const plain=n=>1+.06*(n-1);assert.ok(depthPlan(9).hp>=plain(9)&&depthPlan(9).damage>depthPlan(1).damage);
  for(let n=1;n<9;n++){assert.ok(depthReward(n+1,true).gold>depthReward(n,true).gold);assert.ok(depthReward(n,true).gold>depthReward(n,false).gold);}
 });
 test('every room lies on the cave’s own paths; the suppressors stand off them, inside the map',()=>{
@@ -78,5 +78,5 @@ test('from the great stone by the altar one is back at the mouth, and only betwe
  g.at({x:SUPPRESSORS.great.x-1.7,z:SUPPRESSORS.great.z+1.6});await g.tick(2);assert.equal(g.depths.near,true);assert.ok(Math.hypot(g.depths.guide().x-SUPPRESSORS.great.x,g.depths.guide().z-SUPPRESSORS.great.z)<3);
  assert.equal(g.depths.begin(),true);assert.equal(g.depths.running,false,'no level begins there');assert.ok(Math.hypot(put.x-SUPPRESSORS.small.x,put.z-SUPPRESSORS.small.z)<3);
  g.at(SUPPRESSORS.small);await g.tick(2);assert.equal(g.depths.begin(),true);assert.equal(g.depths.running,true);g.at({x:SUPPRESSORS.great.x-1.7,z:SUPPRESSORS.great.z+1.6});g.depths.update(1/60,{mapId:'witch-cave',player:g.hero.position});assert.equal(g.depths.near,false);
- assert.ok(depthPlan(1).lord<depthPlan(3).lord&&depthPlan(7).lord===1);for(let run=0;run<30;run++)for(const room of depthPlan(5,run).rooms)assert.ok(room.queue.filter(kind=>kind==="ghoul-warrior").length<=1,"one ghoul in arms a room");
+ assert.ok(depthPlan(1).lord<depthPlan(3).lord&&depthPlan(12).lord===1);for(let run=0;run<30;run++)for(const room of depthPlan(5,run).rooms)assert.ok(room.queue.filter(kind=>kind==="ghoul-warrior").length<=1,"one ghoul in arms a room");
 });

@@ -60,6 +60,10 @@ export const DIRECT_CAST=Object.freeze({
  // clips: his file's Idle_Stand is a long stretch with both hands over his head; he stands as he listens.
  joachim:Object.freeze({id:'moonforest-joachim',url:new URL('./models/joachim.glb',import.meta.url),lids:Object.freeze({id:'joachim',url:new URL('./models/joachim-lids.webp',import.meta.url).href}),height:1.7,look:PAINTED_LOOK,head2:HEAD2.joachim,clips:Object.freeze({Listening_Gesture:'Idle_Stand',Idle_Stand:'Stretch'})}),
 });
+// The files of these people into the browser's own store, behind everything else that is loading: nothing is read or built yet.
+export function fetchCast(ids,{get=globalThis.fetch}={}){
+ for(const id of ids){const spec=DIRECT_CAST[id],head2=newHeads()?spec?.head2:null;for(const url of [head2?.url??spec?.url,head2?.faces?.url])if(url)try{void Promise.resolve(get(url,{priority:'low'})).then(response=>response?.arrayBuffer?.()).catch(()=>{});}catch{/* they come when they are needed */}}
+}
 const IDLE='Idle_Stand';
 const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);
 
@@ -100,7 +104,8 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    const encounter={actor:root,asset:model,config:{animations:{idle:IDLE}}},sampler=createCinematicPoseSampler(encounter);
    const first=clipDurations[clipId]?clipId:clipDurations[IDLE]?IDLE:null;
    if(first)sampler.sample([{clipId:first,time:0,weight:1}],0);
-   await prepareModelShaders(model,{preparation:job,shadows:world.shadows,includeInstanceVariants:false});
+   // Every program is asked for before the first is waited for: one after the other they took most of a body's way onto the title (2026-12-25).
+   await prepareModelShaders(model,{preparation:job,shadows:world.shadows,includeInstanceVariants:false,ahead:true});
    await prepareNpcInteriorInk(model,job);job.check();
    // Life first, then the cloth on what it did.
    if(spec.lids){const nodes=model.transformNodes??model.meshes.flatMap(m=>m.getChildTransformNodes?.()??[]),skin=model.meshes.find(m=>m.getTotalVertices()&&!isRuntimeOutline(m)),lids=head2?head2.faces&&createFaceSheet({scene,nodes,skin,...head2.faces,data:(m=>m.default??m)(await head2.faces.data())}):createLids({scene,nodes,skin,...spec.lids});living=createLiving({scene,nodes,root,lids});await lids?.ready().catch(()=>{});

@@ -162,3 +162,15 @@ test('a story walker goes round whoever stands in the way, to the end of it (0.4
  // Another walk without it is a straight one, as every other villager's.
  v.walkTo(0,24,{yaw:0,speed:4.2});for(let i=0;i<120&&v.walking;i++)h.step(.05);assert.ok(Math.abs(v.position.z-24)<.2);
 });
+
+// User 2026-12-25: "캐릭터들이 이동할 때 서로 관통함". Whoever walks knows of everybody else (story.js othersOf), whichever way they go.
+test('two residents on their way go round each other: head on, across, from behind, and past one who stands; all of them arrive',async()=>{
+ for(const [name,a,b,pace] of [['head on',[[0,0],[0,14]],[[0,14],[0,0]],1.9],['across',[[-6,6],[6,6]],[[0,0],[0,12]],1.9],['from behind',[[0,0],[0,16]],[[0,2.2],[0,15]],.9],['past one who stands',[[0,0],[0,14]],[[.1,7],null],0]]){
+  const h=harness(),one=h.visuals(h.scene,'innkeeper'),two=h.visuals(h.scene,'chief');one.place(a[0][0],0,a[0][1],0);two.place(b[0][0],0,b[0][1],0);await one.settled;await two.settled;
+  const of=other=>(list,n)=>{const p=other.position;list[n*3]=p.x;list[n*3+1]=p.z;list[n*3+2]=.72;return n+1;};one.people(of(two));two.people(of(one));
+  one.walkTo(...a[1],{yaw:0,speed:1.9});if(b[1])two.walkTo(...b[1],{yaw:0,speed:pace});
+  let least=9;for(let i=0;i<60*40&&(one.walking||two.walking);i++){h.step(.0167,.0167);least=Math.min(least,Math.hypot(one.position.x-two.position.x,one.position.z-two.position.z));}
+  assert.ok(least>.66,name+': '+least.toFixed(2)+' m between them');assert.equal(one.walking||two.walking,false,name+': still walking');
+  assert.ok(Math.hypot(one.position.x-a[1][0],one.position.z-a[1][1])<1.1,name);if(b[1])assert.ok(Math.hypot(two.position.x-b[1][0],two.position.z-b[1][1])<1.1,name);
+ }
+});

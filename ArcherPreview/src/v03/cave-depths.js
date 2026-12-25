@@ -21,10 +21,12 @@ export const DEPTH_ODDS=Object.freeze({tough:Object.freeze({hp:1.25}),fierce:Obj
 const dice=seed=>{let s=seed>>>0||1;return ()=>{s=(s+0x6D2B79F5)>>>0;let v=Math.imul(s^s>>>15,1|s);v=v+Math.imul(v^v>>>7,61|v)^v;return ((v^v>>>14)>>>0)/4294967296;};};
 export function depthPlan(level,run=0){
  const n=Math.max(1,level|0),rnd=dice(n*7919+run*104729+17),ways=n<2?DEPTH_WAYS.slice(0,2):DEPTH_WAYS,way=ways[Math.floor(rnd()*ways.length)],odds=Object.keys(DEPTH_ODDS),odd=n<2?null:odds[Math.floor(rnd()*odds.length)],twist=DEPTH_ODDS[odd]??{};
- const hp=(1+.14*(n-1))*(twist.hp??1),damage=(1+.07*(n-1))*(twist.damage??1);
+ // Played 2026-12-25: with .14 a level, a bear of full life in every room and more foes each level, the third had three times the life of
+ // the first to cut through (530 s of fighting). Now a level is about a fifth longer than the one before it.
+ const hp=(1+.06*(n-1))*(twist.hp??1),damage=(1+.07*(n-1))*(twist.damage??1);
  const pick=()=>{const v=rnd();return n>=3&&v<.14?'corrupted-bear':n>=2&&v<.38?'ghoul-warrior':v<(n>=2?.62:.3)?'corrupted-wolf':'zombie';};
  const rooms=way.map((id,i)=>{
-  const last=i===way.length-1,count=Math.min(8,3+Math.floor((n-1)*.6)+(i>0?1:0)+(twist.more??0)),queue=Array.from({length:count},pick);
+  const last=i===way.length-1,count=Math.min(8,3+Math.floor((n-1)*.34)+(i>0?1:0)+(twist.more??0)),queue=Array.from({length:count},pick);
   // One bear a room is enough; at the altar the last to get up is a ghoul in arms, and from the fourth level on a bear beside it.
   // So is one ghoul in arms: two in every room made a room of the second level a hundred seconds long (played 2026-12-25).
   for(let k=0,bears=0,lords=0;k<queue.length;k++)if(queue[k]==='corrupted-bear'&&bears++||queue[k]==='ghoul-warrior'&&(last||lords++))queue[k]='zombie';
@@ -33,7 +35,7 @@ export function depthPlan(level,run=0){
  });
  // lord: what the last to get up has of a ghoul's life, less in the first levels (at the first it alone took 100 s, 2026-12-24); guard: one
  // in a room on the way.
- return Object.freeze({level:n,odd,hp,damage,lord:Math.min(1,.48+.08*n),guard:Math.min(.7,.26+.04*n),maxAlive:n>=4?5:4,rooms:Object.freeze(rooms)});
+ return Object.freeze({level:n,odd,hp,damage,lord:Math.min(1,.52+.04*n),guard:Math.min(.7,.24+.03*n),bear:Math.min(1,.16+.04*n),maxAlive:n>=4?5:4,rooms:Object.freeze(rooms)});
 }
 // The first time a level is quieted, and every time after.
 export function depthReward(level,first){return first?{gold:100+30*level,shards:1+Math.floor(level/3),potions:level%2?0:1}:{gold:40+10*level,shards:level%2,potions:0};}
@@ -54,7 +56,8 @@ export function createCaveDepths({api,storage=()=>null,hud,content,touch=false,b
   const level=at==='mouth'?next():0,word=at?t('depths.stone'):'';if(at===where&&level===promptLevel&&word===promptWord)return;where=at;near=at!==null;promptLevel=level;promptWord=word;
   const label=at==='altar'?t('depths.back'):t('depths.enter',{n:level});prompt=near?{key:touch?null:'E',name:t('depths.stone'),action:label,mark:null,label,act:'push'}:null;
  }
- function stop(){run?.raid?.stop?.();run=null;}
+ const residents=on=>world()?.chapterResidents?.rest?.(on);
+ function stop(){run?.raid?.stop?.();if(run)residents(false);run=null;}
  // Beaten: she wakes at the broken stone by the mouth, whole again. (Until 2026-12-24 the run only ended: she stood up where she
  // had fallen, with no life left. Seen in play.)
  function toMouth(){try{api.resetStage?.({x:stone.x+Math.sin(stone.yaw)*2.6,z:stone.z+Math.cos(stone.yaw)*2.6,map:SUPPRESSORS.map});}catch(error){console.warn('[MoonForest 0.4] depths restore',error);}}
@@ -67,20 +70,20 @@ export function createCaveDepths({api,storage=()=>null,hud,content,touch=false,b
  }
  function begin(){
   if(!near||run||!open())return false;if(where==='altar'){setNear(null);toMouth();api.playSound?.('v04_light_gather',{volume:.7,rate:.9});return true;}
-  const level=next(),same=kept?.plan.level===level?kept:null;run={plan:same?.plan??depthPlan(level,runs),k:same?.k??0,phase:'walk',raid:null,left:-1,wait:0};kept=null;if(!same){runs++;save();}setNear(null);
+  const level=next(),same=kept?.plan.level===level?kept:null;run={plan:same?.plan??depthPlan(level,runs),k:same?.k??0,phase:'walk',raid:null,left:-1,wait:0};kept=null;if(!same){runs++;save();}setNear(null);residents(true);
   api.playSound?.('boss_warning',{volume:.5,rate:.8});const odd=run.plan.odd;hud.flash?.(t('depths.start',{n:level})+(odd?' · '+t('depths.odd.'+odd):''),{now:true,seconds:3,tone:'crimson'});focus(id);refresh();return true;
  }
  function wake(player){
   const room=run.plan.rooms[run.k],at=room.at,raid=world()?.chapterResidents?.raid?.();if(!raid)return;
   // They get up on the far side of the room.
   const dx=at.x-player.x,dz=at.z-player.z,far=Math.hypot(dx,dz)||1,from={x:at.x+dx/far*4.5,z:at.z+dz/far*4.5};
-  if(!raid.begin({stage:run.plan.level,queue:[...room.queue],hp:run.plan.hp,damage:run.plan.damage,elite:{hp:room.last?run.plan.lord:run.plan.guard,damage:1},eliteKind:'ghoul-warrior',at,from,front:-Infinity,rise:true,family:'own',maxAlive:run.plan.maxAlive}))return;
+  if(!raid.begin({stage:run.plan.level,queue:[...room.queue],hp:run.plan.hp,damage:run.plan.damage,elite:{hp:room.last?run.plan.lord:run.plan.guard,damage:1},eliteKind:'ghoul-warrior',kindHp:{'corrupted-bear':run.plan.bear},at,from,front:-Infinity,rise:true,family:'own',maxAlive:run.plan.maxAlive}))return;
   raid.go();run.raid=raid;run.phase='fight';run.left=-1;api.playSound?.('boss_warning',{volume:.45,rate:1});hud.flash?.(t('depths.room',{k:run.k+1,m:run.plan.rooms.length}),{now:true,seconds:2,tone:'crimson'});
  }
  function emptied(){
   run.raid.end();run.raid=null;run.k++;run.phase='walk';
   if(run.k<run.plan.rooms.length){hud.flash?.(t('depths.next',{k:run.k,m:run.plan.rooms.length}),{seconds:2.6});refresh();return;}
-  const level=run.plan.level,first=level>best;run=null;if(first){best=level;save();}
+  const level=run.plan.level,first=level>best;run=null;residents(false);if(first){best=level;save();}
   hud.flash?.(t('depths.done',{n:level}),{seconds:3.2});if(!replaying)pay(level,first);if(log.isActive(id)&&level<=goal)results([log.clear(id,level)]);refresh();
  }
  function pay(level,first){
@@ -120,7 +123,7 @@ export function createCaveDepths({api,storage=()=>null,hud,content,touch=false,b
     if(!busy()&&Math.hypot(player.x-room.at.x,player.z-room.at.z)<room.at.near){run.wait=1;wake(player);}
     return;
    }
-   if(run.raid.disposed){run=null;api.toast?.(t('depths.left'));refresh();return;}
+   if(run.raid.disposed){run=null;residents(false);api.toast?.(t('depths.left'));refresh();return;}
    const left=run.raid.left;if(left!==run.left){run.left=left;refresh();}if(run.raid.done)emptied();
   },
   inspect:()=>({best,runs,run:run?{level:run.plan.level,k:run.k,phase:run.phase,rooms:run.plan.rooms.map(row=>row.id),odd:run.plan.odd}:null}),

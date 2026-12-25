@@ -103,8 +103,9 @@ export function createTitleAttractController({
   state.summoning = true;
   try {
    input.setSuspended(true);
-   if (swordPilot) { api.dressAgain?.(); await api.longsword?.(); }
-   const two = await gatherPair();
+   // The longsword and the two bodies come side by side.
+   if (swordPilot) api.dressAgain?.();
+   const [, two] = await Promise.all([swordPilot ? Promise.resolve(api.longsword?.()).catch(error => console.warn('[MoonForest 0.4] title longsword unavailable', error)) : null, gatherPair()]);
    const ok = state.screen === 'title' && await battle.summon(api.getPlayer(), titleFoe.count, titleFoe.kind);
    if (state.screen !== 'title' || state.disposed) {
     if (ok) {

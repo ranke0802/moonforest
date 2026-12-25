@@ -13,6 +13,9 @@ import {GoldLoot} from '../src/gold-loot.js';
 import {createTownEconomy} from '../src/v03/town-economy.js';
 import {levelExperience} from '../src/v03/character-progression.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
+import {STAGE_SETS} from '../src/v03/data/chapter2/stage.js';
+import {caveCameraCeilingHeight,caveSafeCameraRadius,prepareCaveCameraField} from '../src/witch-cave-camera.js';
+import {createWitchCaveTerrain} from '../src/witch-cave-terrain.js';
 
 const quiet=t=>{const real=console.warn;console.warn=()=>{};t.after(()=>{console.warn=real;});};
 // The boss of chapter 1 as far as the played turn asks for it: a saint who rises, a fight whose cut lasts `cut` seconds.
@@ -115,4 +118,15 @@ test('after a blow the next one can land again, also when the battle has nobody 
  const rival=createPartyRival({api,doc:document,host:document.body,random:rnd,makeFencer:async()=>({config:{dodge:{fps:60,forward:Array.from({length:57},(_,i)=>i/17)}},pose(){},roll(){},trail(){},cloth(){},show(){},dispose(){}})});
  await rival.load();rival.place(0,5,Math.PI);rival.begin({skill:[1,1],longest:999});for(let i=0;i<60*20;i++){rival.update(1/60,true);if(combat.hp<last){hits++;last=combat.hp;}}
  assert.ok(hits>5,hits+' in twenty seconds, standing still');assert.ok(Math.abs(potions-20)<.1,'and a potion goes on working');rival.dispose();
+});
+// Deployed 2026-12-25: her face (pleaLow) had been measured with the cave's camera guard out of the way. With it the lens was drawn in to .15 m
+// of a point inside the altar's steps, and their cloth filled the picture.
+test('the guard of the cave leaves every lens of her fall where it was put',async()=>{
+ await prepareCaveCameraField();const terrain=createWitchCaveTerrain();
+ for(const id of ['altar','altarAlone','altarFall']){const set=STAGE_SETS[id],fx=Math.sin(set.yaw),fz=Math.cos(set.yaw),ground=terrain.heightAt(set.at.x,set.at.z),put=([r,f,u])=>new Vector3(set.at.x+fz*r+fx*f,ground+u,set.at.z-fx*r+fz*f);
+  for(const [name,cam] of Object.entries(set.cams)){
+   const eye=put(cam.eye),aim=put(cam.aim),d=eye.subtract(aim),want=d.length(),base=aim.clone();base.y=Math.max(terrain.heightAt(base.x,base.z)+(set.floor?.24:1.55),Math.min(caveCameraCeilingHeight(base.x,base.z)-.65,base.y));
+   const got=caveSafeCameraRadius(terrain,base,Math.atan2(d.z,d.x),Math.acos(d.y/want),want,{upward:false});assert.ok(got>want*.9,`${id} ${name}: ${got.toFixed(2)} of ${want.toFixed(2)} m`);
+  }
+ }
 });
