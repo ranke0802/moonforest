@@ -1,3 +1,4 @@
+import {writeVertices} from '../vertex-write.js';
 import {BoundingInfo, Matrix, Mesh, Vector3, VertexBuffer} from '@babylonjs/core';
 
 // In the shipped head joint's bind coordinates, these points sit just outside
@@ -68,7 +69,7 @@ export function createRidingReins(horse,rider,material){
       }
     }
     // The mount's post-animation callback reuses the same position buffer.
-    mesh.updateVerticesData(VertexBuffer.PositionKind,positions,false);
+    writeVertices(mesh,VertexBuffer.PositionKind,positions);
     if(!visible){mesh.setEnabled(true);visible=true;}
   };
 }

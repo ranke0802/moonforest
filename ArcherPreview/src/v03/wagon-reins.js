@@ -5,6 +5,7 @@
 //
 // One mesh, one material, one draw. Everything is worked out in the horse root's own frame once a frame, after every pose of it
 // (onBeforeCameraRender), into one position buffer; nothing is allocated. The ink line is in the same mesh: a hull turned inside out.
+import {writeVertices} from '../vertex-write.js';
 import {BoundingInfo,Matrix,Mesh,PBRMaterial,Quaternion,Vector3,VertexBuffer} from '@babylonjs/core';
 import {applyMonsterToon} from '../monster-toon.js';
 import {createStance} from './villager-stance.js';
@@ -189,7 +190,7 @@ export function createWagonReins({scene,root,nodes,like=null,heightAt=()=>0}){
   }
   tube(0,POINTS,ink);tube(POINTS,POINTS,ink);
   if(!normalsSet){normalsSet=true;mesh.updateVerticesData(VertexBuffer.NormalKind,normals,false);}
-  mesh.updateVerticesData(VertexBuffer.PositionKind,positions,false);
+  writeVertices(mesh,VertexBuffer.PositionKind,positions);
  }
  const observer=scene.onBeforeCameraRenderObservable.add(update);
  return {

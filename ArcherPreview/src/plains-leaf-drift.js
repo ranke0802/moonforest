@@ -1,3 +1,4 @@
+import {writeVertices as putVertices} from './vertex-write.js';
 import {BoundingInfo, Color3, Material, Mesh, RawTexture, StandardMaterial, Texture, Vector3, VertexBuffer, VertexData} from '@babylonjs/core';
 import {prepareModelShaders} from './boss-shader-warmup.js';
 
@@ -159,7 +160,7 @@ export function createPlainsLeafDrift(world,{random=Math.random}={}) {
       }
       batch.mesh.setEnabled(alive>0);
       if (alive) {
-        if (writeVertices) batch.mesh.updateVerticesData(VertexBuffer.PositionKind,batch.positions,false,false);
+        if (writeVertices) putVertices(batch.mesh,VertexBuffer.PositionKind,batch.positions);
       }
       else if (!struckLeaves && (!ambient||!deciduous.includes(tree.instance?.assetId??tree.placement.asset))) hide();
     },

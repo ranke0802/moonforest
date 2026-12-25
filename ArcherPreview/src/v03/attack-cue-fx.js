@@ -1,3 +1,4 @@
+import {writeVertices} from '../vertex-write.js';
 import {BoundingInfo, Mesh, Vector3, VertexData} from '@babylonjs/core';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
@@ -230,7 +231,7 @@ export function createAttackCues({scene,encounters=()=>null,sound=()=>{},flashPo
     }
    }
   }
-  mesh.updateVerticesData('position',positions,false,false);mesh.updateVerticesData('cue',cues,false,false);
+  writeVertices(mesh,'position',positions);writeVertices(mesh,'cue',cues);
  }
  return {
   scene,

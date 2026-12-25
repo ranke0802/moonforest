@@ -5,8 +5,8 @@ import {MaterialPluginBase,PBRMaterial} from '@babylonjs/core';
 // Here a part that was ready, and whose switches carry no mark since, is not asked again.
 // Colours, opacity, light and textures are written for every draw as ever (this is not
 // material.freeze(), which leaves them out): only the question is skipped.
-// Measured 2026-12-25, village of chapter 1, 113 draws: the question took 0.6-0.8 ms of
-// 11-13 ms of scripts a frame on a two-core machine without a graphics chip; no phone yet.
+// Measured 2026-12-25 on a two-core machine without a graphics chip: 0.48 -> 0.26 ms a frame in
+// the village of chapter 1, 0.38 -> 0.19 in a fight in the forest; no phone yet.
 // Off: ?readyskip=0.
 //
 // Leans on the inside of Babylon 9.31 (PBRBaseMaterial.isReadyForSubMesh, _prepareDefines,

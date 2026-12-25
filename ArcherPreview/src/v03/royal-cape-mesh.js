@@ -17,6 +17,7 @@
 //   3. Strict Zero Body Penetration: 14 live body/pauldron/arm/leg/scabbard/shield capsules +
 //      spine-tilted Hips->Spine2 torso anti-tunneling guard so cloth drapes freely OVER moving
 //      pauldrons/arms without gluing or penetrating armor, legs, or scabbard.
+import {writeVertices} from '../vertex-write.js';
 import {createJointLine} from '../pose-matrices.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
@@ -1134,9 +1135,7 @@ export function createRoyalCapeMesh({
     meshCol[ci]=shIn;meshCol[ci+1]=shIn*0.98;meshCol[ci+2]=shIn*1.03;meshCol[ci+3]=1;
    }
   }
-  cloakMesh.updateVerticesData('position',meshPos,false,false);
-  cloakMesh.updateVerticesData('normal',meshNorm,false,false);
-  cloakMesh.updateVerticesData('color',meshCol,false,false);
+  writeVertices(cloakMesh,'position',meshPos);writeVertices(cloakMesh,'normal',meshNorm);writeVertices(cloakMesh,'color',meshCol);
   if(Number.isFinite(minX)){
    const pad=halfT+0.02;
    bbMin.set(minX-pad,minY-pad,minZ-pad);bbMax.set(maxX+pad,maxY+pad,maxZ+pad);

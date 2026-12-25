@@ -10,6 +10,7 @@
 //   - a thrust, whose point runs along the blade, is a needle turned to the eye.
 //   - steel flecks and ink splinters leave the point along the cut and lie in their own flight.
 // Two draws while a blade cuts, none otherwise; fixed rings, no allocation per frame; shares the scene's brush atlas.
+import {writeVertices} from '../vertex-write.js';
 import { Constants, Mesh, ShaderMaterial, VertexBuffer, VertexData } from '@babylonjs/core';
 import { CAVE_FOG_GLSL } from '../cave-fog-cover.js';
 import { bindCaveFogMaterial } from '../cave-fog-binding.js';
@@ -567,10 +568,10 @@ export function createSwordTrailV03(scene, { shown = null, enabled = shown?.() ?
         meta[v1 * 2] = dead; meta[v1 * 2 + 1] = tierInterp;
         tints[v0 * 3] = tints[v1 * 3] = power; tints[v0 * 3 + 1] = tints[v1 * 3 + 1] = behind; tints[v0 * 3 + 2] = tints[v1 * 3 + 2] = needle;
       }
-      mesh.updateVerticesData(VertexBuffer.PositionKind, positions, false);
-      mesh.updateVerticesData(VertexBuffer.UVKind, uvs, false);
-      mesh.updateVerticesData('trailMeta', meta, false);
-      mesh.updateVerticesData('trailTint', tints, false);
+      writeVertices(mesh, VertexBuffer.PositionKind, positions);
+      writeVertices(mesh, VertexBuffer.UVKind, uvs);
+      writeVertices(mesh, 'trailMeta', meta);
+      writeVertices(mesh, 'trailTint', tints);
       mesh.setEnabled(true);
     } else if (mesh.isEnabled(false)) {
       mesh.setEnabled(false);

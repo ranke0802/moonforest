@@ -1,3 +1,4 @@
+import {writeVertices} from '../vertex-write.js';
 import { Color3, Mesh, StandardMaterial, Vector3, VertexData } from '@babylonjs/core';
 export const SADDLE_PAD_HEIGHT=.078;
 
@@ -102,5 +103,5 @@ export function setLeathers(saddle,up=0,out=0){
   const own=saddle?.metadata?.leathers;if(!own||Math.abs(own.up-up)<1e-4&&Math.abs(own.out-out)<1e-4)return;
   own.up=up;own.out=out;const {points,hung}=own,now=own.now??=Float32Array.from(points);
   for(const i of hung){const t=Math.min(1,Math.max(0,(-.03-points[i*3+1])/.23));now[i*3]=points[i*3]+Math.sign(points[i*3])*out*t;now[i*3+1]=points[i*3+1]+up*t;}
-  saddle.updateVerticesData('position',now);
+  writeVertices(saddle,'position',now);
 }

@@ -13,6 +13,7 @@
 //
 // Cost: one mesh of STRIPS ribbons, one draw call while a blow is coming, none otherwise; one more for the shapes of charging beasts.
 // Pools made once, no allocation per frame. Scene-scoped (boot.js): prepared behind the cover, reset() on map leave.
+import {writeVertices} from '../vertex-write.js';
 import {BoundingInfo,Mesh,Vector3,VertexData} from '@babylonjs/core';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
@@ -227,7 +228,7 @@ export function createForesight({scene,encounters=()=>null,ground=()=>NaN,camera
    // Ribbons without an owner this frame keep no strength.
    for(let v=used*N*2;v<VERTS;v++)cues[v*4+2]=0;
    mesh.subMeshes[0].indexCount=used*(N-1)*6;mesh.material.setFloat('uTime',clock%600);
-   mesh.updateVerticesData('position',positions,false,false);mesh.updateVerticesData('cue',cues,false,false);mesh.updateVerticesData('look',looks,false,false);
+   writeVertices(mesh,'position',positions);writeVertices(mesh,'cue',cues);writeVertices(mesh,'look',looks);
    if(!mesh.isEnabled(false))mesh.setEnabled(true);
   },
   reset,
