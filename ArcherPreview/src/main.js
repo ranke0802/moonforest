@@ -1,6 +1,9 @@
 import {devControlsHidden,devToolsWanted} from './v03/dev-controls.js';
 import {combatReturnPoint} from './combat-return.js';
 import {createTitleProbe} from './v03/title-probe.js';
+import {careForClips} from './v03/joint-care.js';
+import {seatShield} from './v03/shield-seat.js';
+import {createJudgedShield} from './v03/shield-judge.js';
 import {DUEL_ARENA_RADIUS,DUEL_STAGE,parseDuelOptions} from './v03/duel-mode.js';
 import {parseCavePreview} from './v03/cave-preview.js';
 import {strikeLungeStep,applyStrikeTravel,strikeAimRange,STARFALL_REACH_SCALE} from './v03/strike-approach.js';
@@ -316,7 +319,7 @@ async function settleWorldBehindCover(maxMs=2500,travel=false){
  if(travel)await warmAdaptiveShadowsBehindCover();
 }
 async function preloadMapMonsters(){try{const runtime=world?.authoredMonsters??await world?.authoredMonstersTask?.catch?.(()=>null);if(!runtime?.preload)return;let timer;await Promise.race([runtime.active&&runtime.prepareForLoading?runtime.prepareForLoading({deadlineMs:20000}):runtime.preload(),new Promise(resolve=>{timer=setTimeout(resolve,22000);})]);clearTimeout(timer);}catch(error){console.error('[몬스터 준비]',error);}}
-let boss, combatResult, swordNode, shieldNode, damageNumbers, frameLoop, swordTrail,meleeAim,meleeAimDt=1/60;
+let boss, combatResult, swordNode, shieldNode, judgedShield=null, damageNumbers, frameLoop, swordTrail,meleeAim,meleeAimDt=1/60;
 const meleeTargetPoint=new Vector3();
 // 0.3: a foe between the camera and the hero lifts the camera a little (U06, v03/camera-foe-lift.js).
 const foeLift=createFoeLift(),foeLiftFocus=new Vector3();
@@ -1265,7 +1268,7 @@ async function loadCharacter() {
     await migrateCachedGlb(config, manifestUrl);loadMark('load:cache-migrated');
     const modelUrl = new URL(config.model, manifestUrl);
     const rootUrl = new URL('.', modelUrl).href;
-    meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
+    judgedShield=null;meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
     boss?.combat?.v02Impact?.reset();
@@ -1275,6 +1278,8 @@ async function loadCharacter() {
     container.addAllToScene();loadMark('load:player-ready');
     if(modelBytes)modelReady(config.resources);
     // 0.3: join rigid shield parts and same-material baked outlines (35 → ~19 player draws). ?mergeplayer=0 turns it off.
+    // Before anything copies or joins the shield's meshes: the board off her arm (v03/shield-seat.js).
+    if(isV2()&&versionRoute.edition)seatShield(container);
     if (isWarrior()&&versionRoute.edition) mergePlayerMeshes(container,{keep:['Bunnyguard_Shield','Golden_Oathblade'],enabled:new URLSearchParams(location.search).get('mergeplayer')!=='0'});
     if (isWarrior()) equipment = new WarriorEquipment(container, equipmentChoices);
     // 0.3: the player's baked inverted-hull outlines keep half their triangles (shape-only meshes).
@@ -1329,6 +1334,8 @@ async function loadCharacter() {
     if (isWarrior()) attachCharacterOutlines(container, 'warrior');
     if (config.expectedMaxBoneInfluences && maxInfluences < config.expectedMaxBoneInfluences) throw new Error('모델의 스키닝 가중치가 설정과 일치하지 않습니다. 내보낸 파일을 확인해야 합니다.');
     // 0.3: every player clip keeps its bindings, created during loading, so a clip change never allocates (S23: 14 ms spikes).
+    // 0.4: elbows, wrists and shoulders of her clips, once, before anything is bound to their keys (v03/joint-care.js).
+    if(isV2()&&versionRoute.edition)try{careForClips(container,{id:'warrior-v3',scene:world.scene,keep:/^Left/});}catch(error){console.warn('[joint care]',error);}
     animator = new CharacterAnimator(container.animationGroups, config.animations,{bindingCacheSize:isV2()?(versionRoute.edition?Object.keys(config.animations).length:4):0,prewarmBindings:isV2()&&!!versionRoute.edition});
     const speeds=isV2()?Object.fromEntries(Object.entries(config.speeds??{}).map(([key,value])=>[key,value*dimensions.ratio])):config.speeds;
     const ControllerClass = isV2() ? WarriorV2Controller : isWarrior() ? (await import('./native-warrior.js')).NativeWarriorController : CharacterController;
@@ -1344,6 +1351,7 @@ async function loadCharacter() {
     playerHead = container.transformNodes.find(node => node.name === 'mixamorig:Head');
     shieldNode = container.transformNodes.find(node=>node.name==='Bunnyguard_Shield') || container.meshes.find(node=>node.name==='Bunnyguard_Shield');
     swordNode = container.transformNodes.find(node => node.name === 'Golden_Oathblade') || container.meshes.find(node => node.name === 'Golden_Oathblade');
+    judgedShield=isV2()&&versionRoute.edition?createJudgedShield({nodes:container.transformNodes,board:shieldNode,animator,stance:()=>warriorScabbard}):null;
     boss.playerNodes=Object.fromEntries(container.transformNodes.map(node=>[node.name,node]));
     if(isV2())meleeAim=new PlayerMeleeAim(container);
     // 0.3: the controller jumps; the pose layer lives as long as this player (released above on reload).
@@ -2263,7 +2271,7 @@ try {
     const strikeLift=jumpPose?.strikeLift()??0;
     const lsSample=world.v03Longsword?.applyAfterAnim?.(attackBonus,playerDimensions(actor))??null;
     const lsTrail=world.v03Longsword?.visualTrailSample??null;
-    let sample=strikeSampler.sample(combatResult,swordNode,shieldNode,isV2(),actor.rotation.y,attackBonus,playerDimensions(actor),strikeLift);
+    let sample=strikeSampler.sample(combatResult,swordNode,judgedShield??shieldNode,isV2(),actor.rotation.y,attackBonus,playerDimensions(actor),strikeLift);
     if(lsSample)sample=lsSample;
     world.villageDoppelganger?.resolveAfterAnim?.(meleeAimDt,combatResult,sample);
     if(lsTrail){
@@ -2300,7 +2308,7 @@ try {
     world.v03?.strikeFrame?.(combatResult,sample?.blade??null,actor.position,strikeHeading(combatResult.state),attackBonus,strikeLift,waveFacing());
     world.v03?.longswordWaveFrame?.(lsSample?.wave??null,lsSample?.blade??null,actor.position,actor.rotation.y,strikeLift);
     if(frameDiagnostics.enabled&&isV2())meleeMissWatch.observe(world.mapId,actor,combatResult,sample,boss.encounters,world.navigation,meleeAim,strikeByInput);
-    const bossStop=isV2()?boss.poseAndContacts(actor,combatResult,sample,world.v03?.chainEquipped?null:shieldNode):0;
+    const bossStop=isV2()?boss.poseAndContacts(actor,combatResult,sample,world.v03?.chainEquipped?null:judgedShield??shieldNode):0;
     frameDiagnostics.measure('contactsMs',contactsStart);
     const targetStop=!controller.captured&&!controller.staggerRemaining&&(!cast||controller.action?.greatAttack===cast)?training.melee(sample,boss.combat.onBladeContact,world.navigation):0;
     const rawStop=Math.max(bossStop||0,targetStop||0);

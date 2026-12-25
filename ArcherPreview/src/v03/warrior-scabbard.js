@@ -453,6 +453,7 @@ export function createWarriorScabbard({
     resetPeaceful,
     restore,
     update,
+    judge: stance.judge,
     dispose,
     inspect() {
       return {

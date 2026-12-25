@@ -16,6 +16,8 @@ import {createCapeTuner} from '../../motion-review/cape-tuner.js';
 import {SWORD_COMBAT_LENGTH_SCALE,createWarriorScabbard} from '../warrior-scabbard.js';
 import {createSwordTrailV03} from '../sword-trail-v03.js';
 import {createHeroBlink} from '../hero-blink.js';
+import {careForClips} from '../joint-care.js';
+import {bonesOf} from '../joint-settle.js';
 
 const short=name=>String(name??'').replace(/^.* /,'');
 // trails(): whether the player wants blades to leave a trail (the setting of the warrior's own).
@@ -37,11 +39,12 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
  else for(const mesh of [...container.meshes]){mesh.isVisible=false;mesh.isPickable=false;mesh.layerMask=0;mesh.receiveShadows=false;}
  if(!visible)for(const mesh of container.meshes.filter(row=>row.skeleton)){for(const child of [...mesh.getChildren()])child.parent=mesh.parent;mesh.skeleton=null;mesh.geometry?.dispose?.();}
  const names={idle:config.animations.idle,...(visible?{dodge:config.animations.dodge}:{})};
+ if(visible)careForClips(container,{id:'warrior-v3',scene});
  const animator=new CharacterAnimator(container.animationGroups,names,{bindingCacheSize:1,prewarmBindings:true});animator.transition('idle',{clipTime:0,loop:true});animator.update(0);
  const nodes=[...container.transformNodes,...container.meshes],find=name=>nodes.find(node=>short(node.name)===name)??null,sword=find('Golden_Oathblade');
  // Where the blade sits in the hand: her own sword's place in combat, on this skeleton's joint.
  const parent=home?find(short(home.parent?.name)):null;
- const bio=createLongswordBiomechanics({scene,actor:root,nodes,manageShield:true,applyInitialScale:false,...(parent?{swordHomeOverride:{parent,pos:home.pos,rot:home.rot,scale:home.scale}}:{})});
+ const bio=createLongswordBiomechanics({scene,actor:root,nodes,manageShield:true,applyInitialScale:false,bones:bonesOf(container),fists:visible,...(parent?{swordHomeOverride:{parent,pos:home.pos,rot:home.rot,scale:home.scale}}:{})});
  bio.setSwordScale(SWORD_COMBAT_LENGTH_SCALE);
  let scabbard=null,cape=null,anew=true,hungX=0,hungZ=0;
  if(visible){

@@ -28,6 +28,7 @@
 import {Animation} from '@babylonjs/core/Animations/animation.js';
 import {AnimationGroup} from '@babylonjs/core/Animations/animationGroup.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {asItCame,careForClips} from './joint-care.js';
 
 export const WARRIOR_JUMP_SOURCE='867a628605740bc662fc1bb7b1c35e5f7ac594c5405737d62d47cae3872c5aab';
 export const WARRIOR_JUMP_BASE_CLIP='Idle_02';
@@ -97,7 +98,8 @@ export function installWarriorJumpClips(container,data,{model=null}={}){
      if(keys.length===1)keys.push({frame:clip.frames,value:keys[0].value.clone()});
      else if(keys.at(-1).frame<clip.frames)keys.push({frame:clip.frames,value:keys.at(-1).value.clone()});
     }else{
-     const value=idle.getKeys()[0].value;
+     // what the clips were authored over: the idle as it came, before its joints were put right (joint-care.js)
+     const value=asItCame(idle)??idle.getKeys()[0].value;
      keys=[{frame:0,value:value.clone()},{frame:clip.frames,value:value.clone()}];
     }
     animation.setKeys(keys,true);
@@ -115,5 +117,7 @@ export function installWarriorJumpClips(container,data,{model=null}={}){
 
 /** Loads the data (cached) and installs the clips into the container. */
 export async function prepareWarriorJumpClips(container,options){
- return installWarriorJumpClips(container,await loadWarriorJumpClipData(),options);
+ const made=installWarriorJumpClips(container,await loadWarriorJumpClipData(),options);
+ try{careForClips(container,{id:'warrior-v3',keep:/^Left/});}catch(error){console.warn('[jump clips] joints',error);}
+ return made;
 }

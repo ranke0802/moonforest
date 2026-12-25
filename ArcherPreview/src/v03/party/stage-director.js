@@ -11,6 +11,7 @@
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {openSpot} from './party-ground.js';
 import {POSES,createActorPose,layBody} from './party-poses.js';
+import {HINGES} from '../joint-settle.js';
 import {STAGE_SETS} from '../data/chapter2/stage.js';
 import {LENS,SOLO,alone,face,seen,standBack} from './stage-lens.js';
 
@@ -76,7 +77,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const s=Math.sin(set.yaw),c=Math.cos(set.yaw),[right,ahead,turn=0,up=0]=row;
   const x=set.at.x+c*right+s*ahead,z=set.at.z-s*right+c*ahead;return {x,z,y:(set.y??height(x,z))+up,yaw:set.yaw+turn*Math.PI/180};
  }
- const rigOf=body=>createActorPose(body.root,{nodes:body.rig.joints.map(joint=>joint.node),height:body.height});
+ const rigOf=body=>createActorPose(body.root,{nodes:body.rig.joints.map(joint=>joint.node),height:body.height,bones:body.rig.joints,hinge:HINGES[body.spec?.id]});
  function person(role){
   let one=people.get(role);if(one)return one;
   const id=ROLE[role],body=party.body?.(id);
@@ -112,7 +113,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   // The expression (face-sheet.js FACES), kept until another is asked for or the set comes down. Not `face`: that is the way the head looks (stage-lens.js),
   // and with both under one name every shot took the expression away (2026-12-25; tests/v04-stage-faces.test.js).
   if(cue.face!==undefined)one.mood=cue.face;
-  if(cue.leave)one.leave=1;
+  // Whoever goes looks where they go. The turned head is in the pose the walk grows out of (party-body.js memory) and is not turned once more on top of it.
+  if(cue.leave){one.leave=1;one.rig?.reset();}
   if(cue.clip&&one.npc)one.npc.visual.gesture?.(cue.clip);
   if(one.npc)one.npc.visual.talk?.(true,()=>{const at=lookAt(one);return at?{x:at.x,y:at.y-1.5,z:at.z}:null;});
  }
@@ -139,11 +141,13 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw);if(((grip.left.x-grip.right.x)*rx+(grip.left.z-grip.right.z)*rz)*one.rig.left<0){lay.copyFrom(grip.left);grip.left.copyFrom(grip.right);grip.right.copyFrom(lay);}
   return grip;
  }
- // His hand, held out to be looked at, between both of hers.
- const palm=new Vector3();
+ // Both his hands, held out palms up to be looked over: each of hers under the one on its side, her fingers under his (metres from his wrist toward her, and down).
+ // Until 2026-12-25 she took whichever hand was farther out between both of hers, so close that it lay before her breast, and went from one to the other.
+ const UNDER=Object.freeze([.215,.050]);
  function palmOf(one){
-  const other=people.get(one.role==='e'?'j':'e');if(!other?.rig)return null;handsOf(other,palm);lay.set(one.x-palm.x,0,one.z-palm.z).normalize();palm.addInPlace(lay.scaleInPlace(.185));
-  const rx=Math.cos(one.yaw)*one.rig.left,rz=-Math.sin(one.yaw)*one.rig.left;grip.left.set(palm.x+rx*.065,palm.y-.005,palm.z+rz*.065);grip.right.set(palm.x-rx*.065,palm.y-.035,palm.z-rz*.065);return grip;
+  const other=people.get(one.role==='e'?'j':'e'),l=other?.rig?.find('mixamorig:LeftHand'),r=other?.rig?.find('mixamorig:RightHand');if(!l||!r)return null;
+  const rx=Math.cos(one.yaw)*one.rig.left,rz=-Math.sin(one.yaw)*one.rig.left,a=l.absolutePosition,b=r.absolutePosition,mine=(a.x-b.x)*rx+(a.z-b.z)*rz>0,bx=-Math.sin(one.yaw)*UNDER[0],bz=-Math.cos(one.yaw)*UNDER[0];
+  for(const [to,at] of [[grip.left,mine?a:b],[grip.right,mine?b:a]])to.set(at.x+bx,at.y-UNDER[1],at.z+bz);return grip;
  }
  // The bell (the set's own): it swings as she pulls, and its rope with it; her hands stay on the rope, the left one over the right.
  // toll: seconds since the pull began, below 0 while it hangs still. pull: radians toward her; draw: seconds of the pull; beat, die: how it swings out.
@@ -166,10 +170,10 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // Both hands on his breast, as he lies: on her side of it (measured: they lie on him, her knees and her skirt do not reach him).
  function chestOf(one){
   const other=people.get(one.role==='e'?'j':'e'),spine=other?.rig?.find('mixamorig:Spine2');if(!spine||!POSES[other.pose]?.lay)return null;
-  spine.computeWorldMatrix(true);const p=spine.absolutePosition,rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw),s=one.rig.left,near=set.breast??.18,nx=-Math.sin(one.yaw)*near,nz=-Math.cos(one.yaw)*near;grip.left.set(p.x+rx*.07*s+nx,p.y+.105,p.z+rz*.07*s+nz);grip.right.set(p.x-rx*.05*s+nx,p.y+.105,p.z-rz*.05*s+nz);return grip;
+  spine.computeWorldMatrix(true);const p=spine.absolutePosition,rx=Math.cos(one.yaw),rz=-Math.sin(one.yaw),s=one.rig.left,near=set.breast??.18,nx=-Math.sin(one.yaw)*near,nz=-Math.cos(one.yaw)*near;grip.left.set(p.x+rx*.07*s+nx,p.y+(set.rise??.105),p.z+rz*.07*s+nz);grip.right.set(p.x-rx*.05*s+nx,p.y+(set.rise??.105),p.z-rz*.05*s+nz);return grip;
  }
  // A hand to his own neck, where the dart went in: the wrist beside it (metres to his right, up from the head, ahead), the fingers on it (party-poses.js points).
- const NAPE=Object.freeze([.205,-.05,0]);
+ const NAPE=Object.freeze([.16,-.07,.03]);
  const nape={left:null,right:new Vector3()};
  function napeOf(one){const s=Math.sin(one.yaw),c=Math.cos(one.yaw),l=one.rig.left;nape.right.set(one.head.x-c*l*NAPE[0]+s*NAPE[2],one.head.y+NAPE[1],one.head.z+s*l*NAPE[0]+c*NAPE[2]);return nape;}
  // Where a pose's hands go: the two of hers (what they are at is also what she looks at: look 'arm').
@@ -193,7 +197,10 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
    for(const one of people.values())if(one.body)embody(one);
    for(const body of bodies.values()){let held=false;for(const one of people.values())if(one.body===body)held=true;if(!held)body.show(false);}
    for(const one of people.values()){
-    if(!one.body?.ready)continue;const body=one.body,pose=POSES[one.pose]??POSES.stand,near=one.role===close1;body.show(!veiled.has(one.role));
+    if(!one.body?.ready)continue;const body=one.body,pose=POSES[one.pose]??POSES.stand,near=one.role===close1;
+    // Whoever is left out of the picture is posed all the same and hidden after it: a body that is not shown takes no pose, and the look, laid over the
+    // last one again and again, spun the head he is looked at by (2026-12-25).
+    body.show(true);
     if(one.leave){one.x+=Math.sin(one.yaw)*dt*1.25;one.z+=Math.cos(one.yaw)*dt*1.25;one.y=set?.y??height(one.x,one.z);body.play('Casual_Walk',{rate:.95});}
     else if(one.clip!==pose){one.clip=pose;const from=pose.at??0;body.play(pose.clip,{rate:pose.at!==undefined?0:1,loop:!pose.once&&pose.at===undefined,restart:pose.at!==undefined||pose.once===true,time:from>0&&from<=1?from*body.length(pose.clip)*.999:from});}
     body.at(one.x,one.y+one.raise,one.z,one.yaw);body.pose(dt);
@@ -206,6 +213,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
     if(ask.reach&&Math.abs(one.raise-height0)>.02){body.at(one.x,one.y+one.raise,one.z,one.yaw);body.pose(0);one.raise=one.rig.apply(0,ask);}
     if(!pose.lay&&Math.abs(body.root.position.y-(one.y+one.raise))>1e-4){body.root.position.y=one.y+one.raise;body.root.computeWorldMatrix(true);}
     const head=one.rig.head;if(head){head.computeWorldMatrix(true);one.head.copyFrom(head.absolutePosition);one.head.y+=.06;}
+    if(veiled.has(one.role))body.show(false);
    }
    for(const one of people.values())if(one.npc){const p=one.npc.visual.position;if(p){one.x=p.x;one.z=p.z;}one.head.set(one.x,one.y+one.height*.93,one.z);}
    // Somebody is down (or up) at once: the shot is taken again where the face is now, before this frame is drawn.
@@ -395,7 +403,9 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   if(cue.hour!=null||cue.weather)sky(cue);
   // A set that cannot go up leaves the talk in the plain window, not the last picture with the wrong marks.
   if(cue.set&&(cue.set!==setId||!active)&&!begin(cue.set)&&active)end();
-  if(active)for(const role of ROLES)if(cue[role])give(role,cue[role],cutting,!!cue.cam);
+  // Whose hand or arm the other one takes hold of in this very shot holds it out already: hers went after it through the air (filmed 2026-12-25).
+  const taken=role=>{const reach=!!cue.cam&&ours(role)&&POSES[cue[role==='e'?'j':'e']?.pose]?.reach;return reach==='arm'||reach==='ribbon'||reach==='palm';};
+  if(active)for(const role of ROLES)if(cue[role])give(role,cue[role],cutting||taken(role),!!cue.cam);
   if(active&&way&&cue.halt)way.halt=true;
   if(active&&(cue.cam||cue.set))cut(cue.cam??set.cam??'two');
   if(cue.flash){veil.style.transition='none';veil.style.background='#fff';veil.style.opacity='.75';void veil.offsetWidth;veil.style.transition='';veil.style.opacity='';setTimeout(()=>{veil.style.background='';},320);}

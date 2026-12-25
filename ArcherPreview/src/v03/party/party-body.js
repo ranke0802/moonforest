@@ -3,19 +3,28 @@
 //
 // Lifetime: one per companion and map visit. load() builds the model, dispose() releases it with everything it made.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {DIRECT_CAST,createDirectCastWorld} from '../cast-direct.js';
+import {castSpec,createDirectCastWorld} from '../cast-direct.js';
 import {lightenCast} from '../cast-lighter.js';
 import {createRideCloth,loadRideCloth} from '../ride-cloth.js';
 import {createBareArm} from './bare-arm.js';
+import {HINGES} from '../joint-settle.js';
+import {along,createTurning,elenaMotionOn} from '../elena-motion.js';
 import {createPoseMemory,createRetarget,createStill,readPose,readRig} from './party-rig.js';
 
-const FADE=.16,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+// His fingers have no bones that move them (the glove is one piece on the hand): the hollow between thumb and fingers is there.
+const GRIPS=Object.freeze({joachim:[[1.0,.28,.36],[.96,.12,.39]]});
+// ease: seconds in which the pose after a cast grows out of it (elena-motion.js); a step or a fight takes less.
+const FADE=.16,EASE=Object.freeze({stand:.36,go:.24}),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
 export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld}){
- const spec=DIRECT_CAST[id];if(!spec)throw new Error('party body: '+id);
+ const spec=castSpec(id);if(!spec)throw new Error('party body: '+id);
  const direct=makeWorld(world,spec),rootQ=new Quaternion(),scaling=new Vector3(),position=new Vector3(),turned=new Quaternion(),back=new Vector3();
  let record=null,lighter=null,rig=null,memory=null,followed=null,disposed=false,shown=false,job=null;const binds=new WeakMap();
  let clip=null,clipTime=0,clipRate=1,clipLoop=true,clipShare=1,mode=null,fade=0,yaw=0,scale=1;
+ // Which moment of the clip is shown when (elena-motion.js beat); how long the fade under way is in all; the shown way after a sudden turn.
+ let shownAs=null,span=FADE,turned2=null;
+ // Bent forward from the feet while she darts (radians), and how far she is by now.
+ let stoop=0,bent=0,rising=false;const TILT=new Quaternion();
  // A joint in the world right now: this frame's pose is not drawn yet (a forced matrix makes every parent's first).
  const jointAt=joint=>{joint.computeWorldMatrix(true);return joint.absolutePosition;};
  // The gold light of a blessing on this body (character-aura.js), written by the party.
@@ -34,8 +43,11 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  const real=name=>record&&!record.entry.geometry.clipDurations[name]&&spec.stands?.[name]||name;
  const length=name=>record?.entry.geometry.clipDurations[real(name)]??0;
  // Whose pose this body can take: the warrior's own, and the fencer's (party-fencer.js), each read once.
- function bind(asset){const key=asset.skeletons?.[0];let row=binds.get(key);if(!row){const from=readRig(asset);row={from,retarget:createRetarget(from,rig,{fit:1})};binds.set(key,row);}return row;}
- function fadeFrom(){if(memory&&shown){memory.store();fade=FADE;}}
+ function bind(asset){const key=asset.skeletons?.[0];let row=binds.get(key);if(!row){const from=readRig(asset);row={from,retarget:createRetarget(from,rig,{fit:1,hinge:HINGES[spec.id],grip:GRIPS[id]})};binds.set(key,row);}return row;}
+ function fadeFrom(seconds=FADE){rising=false;if(memory&&shown){memory.store();fade=span=seconds;}}
+ // Knees to feet: between the two poses the soles would hang in the air; the body is let down until a knee or a sole stands on it (joint, metres over the ground when it does).
+ const STANDS=[['LeftToeBase',.033],['RightToeBase',.033],['LeftFoot',.095],['RightFoot',.095],['LeftLeg',.075],['RightLeg',.075]],stands=[];
+ function land(node,gone){let low=Infinity;for(let i=0;i<STANDS.length;i++){const joint=stands[i]??=rig.joint(STANDS[i][0])?.node??null;if(joint)low=Math.min(low,jointAt(joint).y-place.y-STANDS[i][1]);}if(low<9){const w=Math.min(1,gone*5);node.position.y-=low*w*w*(3-2*w);}}
  return {
   id,spec,aura,tie(on){tied=on!==false;arm?.set(!tied);},get bareArm(){return arm?.bare===true;},get ready(){return !!record&&!disposed;},get record(){return record;},get root(){return root();},get rig(){return rig;},
   get clip(){return mode==='clip'?clip:null;},get clipTime(){return clipTime;},get mode(){return mode;},place,get yaw(){return yaw;},get height(){return height;},
@@ -57,13 +69,18 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   at(x,y,z,heading=yaw){place.x=x;place.y=y;place.z=z;yaw=heading;},
   // Its own clip: name, speed, loop or once. The same clip goes on unless it is asked to start again.
   // cut: at once, without the short cross-fade. share: how much of it, over its own standing pose (small steps on the spot).
-  play(name,{rate=1,loop=true,restart=false,time=0,cut=false,share=1}={}){
+  // rise: from her knees to that pose over so many seconds, her feet on the ground.
+  // at: which moment of it is shown at which of its own time (elena-motion.js); it then goes on until something else is asked for.
+  play(name,{rate=1,loop=true,restart=false,time=0,cut=false,share=1,at=null,rise=0}={}){
    if(!length(name))return false;name=real(name);
    clipRate=rate;clipLoop=loop;
-   if(mode==='clip'&&clip===name&&clipShare===share&&!restart)return true;
-   if(cut)fade=0;else fadeFrom();mode='clip';clip=name;clipShare=share;clipTime=time;return true;
+   if(mode==='clip'&&clip===name&&clipShare===share&&shownAs===at&&!restart)return true;
+   if(cut)fade=0;else fadeFrom(rise||(at?.12:shownAs&&mode==='clip'?name===real('Idle_Stand')?EASE.stand:EASE.go:FADE));rising=rise>0;mode='clip';clip=name;clipShare=share;clipTime=time;shownAs=at;return true;
   },
-  get done(){return mode==='clip'&&!clipLoop&&clipTime>=length(clip)-1e-3;},
+  stoop(angle=0){stoop=angle;},
+  // She has turned at once (a cast is thrown where it is aimed): what is seen comes round after it. by: radians it has turned.
+  swing(by){if(!elenaMotionOn()||!shown)return;turned2??=createTurning({pull:21,most:11});if(!Number.isFinite(turned2.seen))turned2.set(yaw-by);},
+  get done(){return mode==='clip'&&!clipLoop&&clipTime>=(shownAs?.end??length(clip))-1e-3;},
   // Whatever comes next grows out of the pose it has right now (off the horse and at once in the warrior's stance).
   settle(){fadeFrom();return FADE;},
   // The warrior's pose from now on. heroAsset: {skeletons} of the player's model.
@@ -98,16 +115,18 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
     }
     place.x=position.x;place.y=position.y;place.z=position.z;
    }else{
-    node.position.copyFromFloats(place.x,place.y,place.z);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,yaw,node.rotationQuaternion);node.scaling.setAll(scale);
+    node.position.copyFromFloats(place.x,place.y,place.z);let way=yaw;if(turned2&&Number.isFinite(turned2.seen)){const off=turned2.step(yaw,dt);way=yaw+off;if(Math.abs(off)<.004&&Math.abs(turned2.speed)<.05)turned2.forget();}
+    Quaternion.RotationAxisToRef(Vector3.UpReadOnly,way,node.rotationQuaternion);node.scaling.setAll(scale);
+    bent+=(stoop-bent)*Math.min(1,dt*14);if(Math.abs(bent)>.002){Quaternion.RotationAxisToRef(Vector3.RightReadOnly,bent,TILT);node.rotationQuaternion.multiplyToRef(TILT,node.rotationQuaternion);}
     if(mode==='clip'){
      clipTime+=dt*clipRate;const end=length(clip);
      // a clip may run backwards (rate below nothing: her steps when she backs away)
-     if(clipLoop){clipTime%=Math.max(end,1e-3);if(clipTime<0)clipTime+=end;}else clipTime=Math.max(0,Math.min(clipTime,end));
+     if(clipLoop){clipTime%=Math.max(end,1e-3);if(clipTime<0)clipTime+=end;}else if(!shownAs)clipTime=Math.max(0,Math.min(clipTime,end));
      if(clipShare<1){const [still,step]=mixed;still.clipId=real('Idle_Stand');still.weight=1-clipShare;step.clipId=clip;step.time=clipTime;step.weight=clipShare;record.sampler.sample(mixed,0,false);}
-     else{one[0].clipId=clip;one[0].time=clipTime;record.sampler.sample(one,0,false);}
+     else{one[0].clipId=clip;one[0].time=shownAs?along(shownAs,clipTime):clipTime;record.sampler.sample(one,0,false);}
     }else if(mode==='stroke'){clipTime+=dt*clipRate;clip(rig,clipTime);}
    }
-   if(fade>0){memory.blend(fade/FADE);fade=Math.max(0,fade-dt);}
+   if(fade>0){const k=fade/span;memory.blend(span>FADE?k*k*(3-2*k):k);if(rising)land(node,1-k);fade=Math.max(0,fade-dt);}
    node.computeWorldMatrix(true);
   },
   // Life (living-face.js), then cloth (cloth-trail.js), on the finished pose of this frame, whoever wrote it: the party asks for both after its

@@ -34,6 +34,7 @@ uniform float outlinePixels;
 uniform vec2 outlineViewport;
 #ifdef HERO_LINE
 uniform vec3 heroLine;
+uniform float heroMost;
 varying float vHeroThin;
 #endif
 #ifdef MOURNING_HULL
@@ -59,7 +60,7 @@ void main(void) {
   // The hero's own line (character-style.js AuthoredCharacterInk): the width set for her and the thickness of her hull at this distance;
   // where that is less than the picture can hold, it is held and its ink is thinned by what was added.
   float heroPerMetre = length(vec3(viewProjection[0][1],viewProjection[1][1],viewProjection[2][1]))*outlineViewport.y*0.5/max((viewProjection*worldPosition).w,0.001);
-  float heroWidth = max(0.0,heroLine.x+heroLine.y*heroPerMetre);
+  float heroWidth = clamp(heroLine.x+heroLine.y*heroPerMetre,0.0,heroMost);
   linePixels = max(heroWidth,heroLine.z)*outlinePixels;
   vHeroThin = heroLine.z > heroWidth ? heroWidth/heroLine.z : 1.0;
   #endif
@@ -132,7 +133,7 @@ export function outlineMaterial(scene,exterior=false) {
       attributes: ['position', 'normal'],
       ...(hero?{needAlphaBlending:true}:{}),
       defines: ['#define NORMAL',...(exterior===true||painted?['#define MOURNING_HULL']:[]),...(hero?['#define HERO_LINE']:[])],
-      uniforms: ['world', 'viewProjection', 'outlineWidth', 'outlinePixels', 'outlineViewport', 'outlineColor', 'outlineOpacity', 'firstPersonNear', 'hitFlash', 'caveFogRect', 'caveFogActive','caveFogOrigin',...(hero?['heroLine']:[]),...(exterior===true||painted?['mourningDepthBias']:[])],
+      uniforms: ['world', 'viewProjection', 'outlineWidth', 'outlinePixels', 'outlineViewport', 'outlineColor', 'outlineOpacity', 'firstPersonNear', 'hitFlash', 'caveFogRect', 'caveFogActive','caveFogOrigin',...(hero?['heroLine','heroMost']:[]),...(exterior===true||painted?['mourningDepthBias']:[])],
       samplers: ['caveFogMap'],
     });
   material.backFaceCulling = true;
@@ -175,6 +176,8 @@ export function outlineMaterial(scene,exterior=false) {
     effect?.setFloat('outlinePixels',(hero?1:exteriorInkPixels(mesh,cssPixels))*(1+AURA.line*auraStrength(mesh)));
     // heroLineAdd: css pixels more than hers (Elena's turn, v03/elena-turn-ink.js).
     if(hero)effect.setFloat3('heroLine',(scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth)+(mesh.metadata.heroLineAdd??0),INK_FADE.hullMetres,INK_FADE.hullFloor*(scene.getEngine().getHardwareScalingLevel?.()||1));
+    // heroLineMost: css pixels her line never passes, however near the picture is (the Fallen Saint, user 2026-12-26: "지금도 엘레나 선 굵음"); her turn draws its own.
+    if(hero)effect.setFloat('heroMost',mesh.metadata.heroLineAdd===undefined?mesh.metadata.heroLineMost??1e3:1e3);
     const css=canvasCss(scene.getEngine());
     effect?.setFloat2('outlineViewport',css.width,css.height);
     effect?.setFloat('outlineOpacity', mesh.visibility);

@@ -225,7 +225,8 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    pose='pray';
   }
   if(pose==='kneel'){
-   const K=F.turn.kneel,motion={clipTime:K.time,actionId:'story-kneel',loop:false};
+   // The saint in her robe has poses of her own: knees together, the robe closed round them (fallen-elena.js).
+   foe.storyFace='pain';const K=foe.config?.poses?.kneel??F.turn.kneel,motion={clipTime:K.time,actionId:'story-kneel',loop:false};
    // Huddled where she fell: she breathes, and starts at every heave of what is on her back.
    foe.storyHold=dt=>{const b=fx?.show?.beat??0,H=TURN_CUT.heaves;let start=0;for(let i=0;i<H.length;i++){const u=b-H[i][0];if(u>0&&u<.8)start=Math.max(start,Math.exp(-u*5)*(.4+.6*H[i][1]));}
     motion.clipTime=K.time+.035*Math.sin(turn.t*2.4)-.16*start;
@@ -235,12 +236,13 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   let clock=0;
   // The boss loop skips a held foe's own AI (BossBattle storyHold): the witch prays; the fallen
   // saint stays down at the end of her knock-down; at her entrance the saint stands in her idle.
-  const lying=pose==='down',end=Math.max(0,(foe.brain?.durations?.Knock_Down??1.6)-.05);
+  const lying=pose==='down',fallen=foe.config?.poses?.down??'Knock_Down',end=Math.max(0,(foe.brain?.durations?.[fallen]??1.6)-.05);
+  if(lying)foe.storyFace='sad';
   // One options object for this hold (the animators destructure it); only clipTime moves.
   const motion={clipTime:0,actionId:lying?'story-fall':'story-turn',loop:!lying};
   foe.storyHold=dt=>{
    clock+=dt;
-   const clip=lying?'Knock_Down':foe.brain.idle;
+   const clip=lying?fallen:foe.brain.idle;
    const dur=Math.max(.1,foe.animator?.durations?.[clip]??foe.brain?.durations?.[clip]??4);
    motion.clipTime=lying?end:(clock%dur);
    foe.animator?.transition?.(clip,motion);foe.animator?.update?.(dt);
@@ -248,7 +250,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  }
  // The magic under her skin and cloth (elena-style.js reads a flash below zero as its veins).
  function veins(foe,v){const list=foe?.asset?.meshes;if(list)for(let i=0;i<list.length;i++)if(list[i].metadata?.elenaInlineFlash)list[i].overlayAlpha=v>.004?-v:0;}
- function release(){const foe=cut.held;cut.held=null;if(foe?.storyHold)foe.storyHold=null;}
+ function release(){const foe=cut.held;cut.held=null;if(foe?.storyHold)foe.storyHold=null;if(foe)foe.storyFace=null;}
  // Written only when it changes; the element goes when the cut ends (its fade is over by then).
  function veil(on){
   if(on===cut.veilOn)return;cut.veilOn=on;
@@ -873,7 +875,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   // dialogue.js onLine: each line of the entrance sets its shot; her outburst shakes and flashes red.
   line(index,said){
    if(cut.kind==='fall'){
-    fall.line=index;fall.lineAt=cut.time;
+    fall.line=index;fall.lineAt=cut.time;if(cut.held?.life)cut.held.storyFace=fall.phase==='elena-fall'&&index>=2?'cry':'sad';
     if(fall.phase==='elena-seal'&&index===3&&fall.vivian){
      const at=fall.vivian.at,hero=player?.position;
      if(at&&hero)put(fall.vivian,at.x,at.y,at.z,Math.atan2(hero.x-at.x,hero.z-at.z));

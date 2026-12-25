@@ -9,9 +9,11 @@ import {createJointLine} from '../src/pose-matrices.js';
 import {createWarriorRig} from './helpers/warrior-rig.js';
 import {runSwordStates} from './helpers/sword-pose-run.js';
 
-test('one refresh of the skeleton gives the very pose the full walk gave, for a small share of the matrices',async t=>{
+// Both ways of holding it: the arms as they were before 2026-12-25 (?swordarms=old), and two human arms (sword-arms.js), whose full walk is shorter by itself
+// (1,373 matrices a pose: the arms are laid once and not eight times).
+for(const [arms,walk] of [['old',1500],['human',1200]])test(`one refresh of the skeleton gives the very pose the full walk gave, for a small share of the matrices (${arms} arms)`,async t=>{
  const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>{scene.dispose();engine.dispose();});scene.useRightHandedSystem=true;scene.activeCamera=new ArcRotateCamera('c',0,1,5,Vector3.Zero(),scene);
- const make=async(name,freshOnce)=>{const rig=await createWarriorRig(scene,name),bio=createLongswordBiomechanics({scene,actor:rig.root,nodes:rig.nodes,applyInitialScale:false,freshOnce});bio.setSwordScale(1.15);return {rig,bio,built:0};};
+ const make=async(name,freshOnce)=>{const rig=await createWarriorRig(scene,name),bio=createLongswordBiomechanics({scene,actor:rig.root,nodes:rig.nodes,applyInitialScale:false,freshOnce,arms});bio.setSwordScale(1.15);return {rig,bio,built:0};};
  const full=await make('full',false),fresh=await make('fresh',true),compose=Matrix.ComposeToRef;let built=0;
  Matrix.ComposeToRef=(...args)=>{built++;return compose.apply(Matrix,args);};t.after(()=>{Matrix.ComposeToRef=compose;});
  const nodes=full.rig.container.transformNodes.map((node,i)=>[node,fresh.rig.container.transformNodes[i]]).filter(([node])=>node.rotationQuaternion);assert.ok(nodes.length>50);let poses=0,most=0;
@@ -27,8 +29,8 @@ test('one refresh of the skeleton gives the very pose the full walk gave, for a 
   // What is drawn afterwards is the pose too: a joint nobody asked for in between is not left behind.
   if(frame%40===0){scene.render();for(const [a,b] of nodes)assert.ok(a.getAbsolutePosition().equals(b.getAbsolutePosition()),label+' drawn: '+a.name);}
  },{every:2});
- assert.ok(poses>1000);assert.ok(full.built/poses>1500,'the walk it replaces: '+Math.round(full.built/poses));
- assert.ok(fresh.built/poses<220,Math.round(fresh.built/poses)+' matrices a pose');assert.ok(most<400,'dearest pose '+most);
+ assert.ok(poses>1000);assert.ok(full.built/poses>walk,'the walk it replaces: '+Math.round(full.built/poses));
+ assert.ok(fresh.built/full.built<220/1500,`${(fresh.built/full.built*100).toFixed(1)}% of the walk`);assert.ok(fresh.built/poses<220,Math.round(fresh.built/poses)+' matrices a pose');assert.ok(most<400,'dearest pose '+most);
 });
 
 test('the joint line builds each joint once, whatever was marked before, and says when a joint hangs elsewhere',async()=>{

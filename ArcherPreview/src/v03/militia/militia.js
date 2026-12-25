@@ -11,6 +11,7 @@
 // once everybody stands in the line.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {BELL,CALLS,FIGHTERS,GATE,HEALING,RACK,SHOUTS,WOUNDED,restPlaces,wordsOf} from '../data/militia.js';
+import {MILITIA_GRIPS} from '../data/militia-grips.js';
 import {VILLAGE_GATE} from '../village-works.js';
 import {blockBodies} from '../body-block.js';
 import {speaker} from '../i18n.js';
@@ -54,7 +55,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  // After the clip of this frame, before it is drawn.
  function draw(f,root,asset,dt){
   if(!drill||disposed)return false;
-  if(!f.body||f.body.root!==root){try{f.body=makeBody({drill,root,asset,height:f.visual.height??1.75});}catch(error){f.body=null;f.visual.layer?.(null);console.warn('[MoonForest 0.4] militia body',f.id,error);return false;}}
+  if(!f.body||f.body.root!==root){try{f.body=makeBody({drill,root,asset,height:f.visual.height??1.75,grip:MILITIA_GRIPS[f.id]??null});}catch(error){f.body=null;f.visual.layer?.(null);console.warn('[MoonForest 0.4] militia body',f.id,error);return false;}}
   if(f.seen>.35)f.body.forget();f.seen=0;if(f.what.pose==='down'&&arms)lean(f,root);const own=f.body.draw(f.what,dt),weapon=arms?.get(f.spec.weapon);
   if(weapon){
    if(f.want&&f.want!=='rack'&&f.want!==weapon.where)weapon.put(f.want,f.want==='ground'?groundSeat(f,root):f.body.seats[f.want](weapon.spec),{cut:weapon.where===null});

@@ -705,6 +705,8 @@ const BODY_CAPSULES=Object.freeze([
 // Off with ?capepose=full, to see both side by side.
 const FRESH_ONCE=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('capepose')!=='full';}catch{return true;}})();
 
+// In the board's own units (its half length is .95); r: metres on a body of her size.
+const SHIELD_ON_ARM=Object.freeze({x:-.16,z:.12,up:.7,down:-.65,r:.23});
 export function createRoyalCapeMesh({
  scene,
  root,
@@ -1259,9 +1261,10 @@ export function createRoyalCapeMesh({
   if(shieldMesh&&!shieldMesh.isDisposed?.()&&shieldMesh.isEnabled?.()){
    const shm=shieldMesh.computeWorldMatrix(true).m;
    const o=nCap*CAPSULE_STRIDE;
-   capsules[o]=shm[12];capsules[o+1]=shm[13];capsules[o+2]=shm[14];
-   capsules[o+3]=shm[12];capsules[o+4]=shm[13];capsules[o+5]=shm[14];
-   capsules[o+6]=(backShieldActive?0.135:0.160)*relScale;
+   // On the arm: the whole length of the board where it is seen (shield-seat.js), not a ball about its middle.
+   const up=backShieldActive?0:SHIELD_ON_ARM.up,down=backShieldActive?0:SHIELD_ON_ARM.down,wide=backShieldActive?0:SHIELD_ON_ARM.x,off=backShieldActive?0:SHIELD_ON_ARM.z;
+   for(let k=0;k<3;k++){const at=shm[12+k]+shm[k]*wide+shm[8+k]*off;capsules[o+k]=at+shm[4+k]*up;capsules[o+3+k]=at+shm[4+k]*down;}
+   capsules[o+6]=(backShieldActive?0.135:SHIELD_ON_ARM.r)*relScale;
    nCap++;
   }
   if(mounted){

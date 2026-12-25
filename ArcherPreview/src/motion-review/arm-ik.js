@@ -52,6 +52,14 @@ export function rotateBoneWorld(node,axis,radians){
  node.computeWorldMatrix(walkUp);
 }
 
+// Two or three such turns one after the other (each about an axis that stands still in the world), the joint's matrix built once.
+export function rotateBoneWorldBy(node,a1,r1,a2,r2,a3=null,r3=0){
+ if(!node||!node.parent||Math.abs(r1)+Math.abs(r2)+Math.abs(r3)<1e-5)return;
+ const q=ensureQuat(node);node.computeWorldMatrix(walkUp);qWorld.copyFrom(node.absoluteRotationQuaternion);
+ for(let i=0;i<3;i++){const r=i===0?r1:i===1?r2:r3;if(Math.abs(r)<1e-5)continue;Quaternion.RotationAxisToRef(i===0?a1:i===1?a2:a3,r,qTurn);qTurn.multiplyToRef(qWorld,qWorld);}
+ node.parent.computeWorldMatrix(walkUp);node.parent.absoluteRotationQuaternion.conjugateToRef(qParentInv);qParentInv.multiplyToRef(qWorld,q);q.normalize();node.markAsDirty();node.computeWorldMatrix(walkUp);
+}
+
 // Slerp a bone toward a desired WORLD rotation quaternion (0-alloc).
 export function setNodeWorldQuaternion(node,wantWorldQuat,weight=1){
  if(!node||!node.parent||!(weight>1e-4))return;
@@ -130,25 +138,25 @@ export function alignNodeWorldVector(node,currentWorldDir,wantWorldDir,weight=1)
  node.computeWorldMatrix(walkUp);
 }
 
-// Exact minimum distance between line segment (p1..q1) and line segment (p2..q2) (0-alloc).
+// Minimum distance between line segment (p1..q1) and line segment (p2..q2) (0-alloc): the nearest of 17 points along the first one, exact within 0.2 mm
+// for a blade. In plain numbers since 2026-12-25 (half the time of a two-handed guard went into it), to the same last bit.
 export function segmentToSegmentDistance(p1,q1,p2,q2){
- let bestSq=1e12;
- q2.subtractToRef(p2,vSeg);
- const l2=vSeg.lengthSquared();
- // 16 dense samples + analytical endpoint check (fast, 0-alloc, exact within <0.2mm for 0.7m blades).
+ const px=p1.x,py=p1.y,pz=p1.z,ux=q1.x-px,uy=q1.y-py,uz=q1.z-pz,cx=p2.x,cy=p2.y,cz=p2.z,vx=q2.x-cx,vy=q2.y-cy,vz=q2.z-cz,l2=vx*vx+vy*vy+vz*vz;
+ let best=1e12;
  for(let i=0;i<=16;i++){
-  const u=i/16;
-  vS1.set(p1.x+(q1.x-p1.x)*u,p1.y+(q1.y-p1.y)*u,p1.z+(q1.z-p1.z)*u);
-  let t=0;
-  if(l2>1e-8){
-   vS1.subtractToRef(p2,vDiff);
-   t=clamp01(Vector3.Dot(vDiff,vSeg)/l2);
-  }
-  vS2.set(p2.x+vSeg.x*t,p2.y+vSeg.y*t,p2.z+vSeg.z*t);
-  const dSq=Vector3.DistanceSquared(vS1,vS2);
-  if(dSq<bestSq)bestSq=dSq;
+  const u=i/16,x=px+ux*u,y=py+uy*u,z=pz+uz*u;let t=0;
+  if(l2>1e-8){t=((x-cx)*vx+(y-cy)*vy+(z-cz)*vz)/l2;t=t<0?0:t>1?1:t;}
+  const dx=x-(cx+vx*t),dy=y-(cy+vy*t),dz=z-(cz+vz*t),d=dx*dx+dy*dy+dz*dz;if(d<best)best=d;
  }
- return Math.sqrt(bestSq);
+ return Math.sqrt(best);
+}
+
+// least, or how far a line is from a round bar of radius r, if that is less: the exact distance is only asked for where the two can be that near at all.
+export function nearerOf(least,p1,q1,p2,q2,r){
+ const x=(p1.x+q1.x-p2.x-q2.x)*.5,y=(p1.y+q1.y-p2.y-q2.y)*.5,z=(p1.z+q1.z-p2.z-q2.z)*.5,ax=q1.x-p1.x,ay=q1.y-p1.y,az=q1.z-p1.z,bx=q2.x-p2.x,by=q2.y-p2.y,bz=q2.z-p2.z;
+ const far=least+r+1e-9+(Math.sqrt(ax*ax+ay*ay+az*az)+Math.sqrt(bx*bx+by*by+bz*bz))*.5;
+ if(far>0&&x*x+y*y+z*z>far*far)return least;
+ const d=segmentToSegmentDistance(p1,q1,p2,q2)-r;return d<least?d:least;
 }
 
 // Reusable body clearance capsule container (torso + head + optional thighs, computed from posed bones).
@@ -157,7 +165,8 @@ export function createBodyClearance({hips,spine2,neck,head,lUpLeg=null,lLeg=null
  const lThighA=new Vector3(),lThighB=new Vector3(),rThighA=new Vector3(),rThighB=new Vector3();
  let torsoR=0.165*scale,headR=0.145*scale,thighR=0.095*scale,ready=false,hasThighs=false;
 
- function refresh(bodyScale=1){
+ // knees: [left, right], where they are going to be, if the legs are not laid yet.
+ function refresh(bodyScale=1,knees=null){
   torsoR=0.165*bodyScale;
   headR=0.145*bodyScale;
   thighR=0.095*bodyScale;
@@ -181,8 +190,8 @@ export function createBodyClearance({hips,spine2,neck,head,lUpLeg=null,lLeg=null
   if(lUpLeg&&lLeg&&rUpLeg&&rLeg){
    lUpLeg.computeWorldMatrix(walkUp);lLeg.computeWorldMatrix(walkUp);
    rUpLeg.computeWorldMatrix(walkUp);rLeg.computeWorldMatrix(walkUp);
-   lThighA.copyFrom(lUpLeg.getAbsolutePosition());lThighB.copyFrom(lLeg.getAbsolutePosition());
-   rThighA.copyFrom(rUpLeg.getAbsolutePosition());rThighB.copyFrom(rLeg.getAbsolutePosition());
+   lThighA.copyFrom(lUpLeg.getAbsolutePosition());lThighB.copyFrom(knees?knees[0]:lLeg.getAbsolutePosition());
+   rThighA.copyFrom(rUpLeg.getAbsolutePosition());rThighB.copyFrom(knees?knees[1]:rLeg.getAbsolutePosition());
    hasThighs=true;
   }
  }
@@ -223,30 +232,20 @@ export function createBodyClearance({hips,spine2,neck,head,lUpLeg=null,lLeg=null
  // Minimum signed distance from a single point to torso/head capsules.
  function signedDistance(point){
   if(!ready)return 1;
-  const distTo=(a,b,r)=>{
-   b.subtractToRef(a,vSeg);
-   const l2=vSeg.lengthSquared();
-   let t=0;if(l2>1e-8){point.subtractToRef(a,vDiff);t=clamp01(Vector3.Dot(vDiff,vSeg)/l2);}
-   vClose.set(a.x+vSeg.x*t,a.y+vSeg.y*t,a.z+vSeg.z*t);
-   return Vector3.Distance(point,vClose)-r;
-  };
-  return Math.min(distTo(torsoA,torsoB,torsoR),distTo(headA,headB,headR));
+  return Math.min(distTo(point,torsoA,torsoB)-torsoR,distTo(point,headA,headB)-headR);
+ }
+ function distTo(point,a,b){
+  const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,l2=ux*ux+uy*uy+uz*uz,t=l2>1e-8?clamp01(((point.x-a.x)*ux+(point.y-a.y)*uy+(point.z-a.z)*uz)/l2):0,x=point.x-a.x-ux*t,y=point.y-a.y-uy*t,z=point.z-a.z-uz*t;
+  return Math.sqrt(x*x+y*y+z*z);
  }
 
  // Minimum signed distance from an entire sword blade segment (guard -> tip) to Torso, Head & Thighs.
- function segmentSignedDistance(segA,segB,{includeThighs=true}={}){
+ // trunk false: the thighs only (for a caller that has thicker capsules of its own round the very same torso and head).
+ function segmentSignedDistance(segA,segB,{includeThighs=true,trunk=true}={}){
   if(!ready)return 1;
-  let minD=Math.min(
-   segmentToSegmentDistance(segA,segB,torsoA,torsoB)-torsoR,
-   segmentToSegmentDistance(segA,segB,headA,headB)-headR
-  );
-  if(includeThighs&&hasThighs){
-   minD=Math.min(
-    minD,
-    segmentToSegmentDistance(segA,segB,lThighA,lThighB)-thighR,
-    segmentToSegmentDistance(segA,segB,rThighA,rThighB)-thighR
-   );
-  }
+  let minD=1e6;
+  if(trunk){minD=nearerOf(minD,segA,segB,torsoA,torsoB,torsoR);minD=nearerOf(minD,segA,segB,headA,headB,headR);}
+  if(includeThighs&&hasThighs){minD=nearerOf(minD,segA,segB,lThighA,lThighB,thighR);minD=nearerOf(minD,segA,segB,rThighA,rThighB,thighR);}
   return minD;
  }
 
@@ -346,6 +345,32 @@ export function solveArmIK(chain,targetWorld,poleWorldDir,{weight=1,clearance=nu
   }
  }
  return true;
+}
+
+// Where solveArmIK() (whole weight, no collar bone) would bring elbow and hand of an arm of l1 and l2 from `shoulder`, without touching a joint.
+export function reachPoints(shoulder,l1,l2,target,poleWorldDir,clearance,elbowMargin,elbow,hand){
+ vD.copyFrom(target);if(clearance)clearance.pushOut(vD,0,poleWorldDir);
+ vD.subtractToRef(shoulder,vST);let dist=vST.length();const minD=Math.abs(l1-l2)+0.045,maxD=(l1+l2)*0.985;
+ if(dist<1e-6){vST.copyFrom(poleWorldDir);dist=minD;}else vST.scaleInPlace(1/dist);const d=clamp(dist,minD,maxD);
+ vPole.copyFrom(poleWorldDir);const dotP=Vector3.Dot(vPole,vST);vPole.addInPlaceFromFloats(-vST.x*dotP,-vST.y*dotP,-vST.z*dotP);
+ if(vPole.lengthSquared()<1e-8){if(Math.abs(vST.y)<0.9)Vector3.CrossToRef(vST,Vector3.UpReadOnly,vPole);else Vector3.CrossToRef(vST,Vector3.RightReadOnly,vPole);}vPole.normalize();
+ const cosA=clamp((l1*l1+d*d-l2*l2)/(2*l1*d),-1,1),along=l1*cosA,out=l1*Math.sqrt(Math.max(0,1-cosA*cosA));
+ elbow.set(shoulder.x+vST.x*along+vPole.x*out,shoulder.y+vST.y*along+vPole.y*out,shoulder.z+vST.z*along+vPole.z*out);
+ if(clearance&&clearance.pushOut(elbow,elbowMargin,vPole)){
+  elbow.subtractToRef(shoulder,vTmp);const proj=Vector3.Dot(vTmp,vST);vTmp.addInPlaceFromFloats(-vST.x*proj,-vST.y*proj,-vST.z*proj);
+  if(vTmp.lengthSquared()>1e-8){vTmp.normalize();elbow.set(shoulder.x+vST.x*along+vTmp.x*out,shoulder.y+vST.y*along+vTmp.y*out,shoulder.z+vST.z*along+vTmp.z*out);}
+  else{elbow.subtractInPlace(shoulder);elbow.scaleInPlace(l1/(elbow.length()||1));elbow.addInPlace(shoulder);}
+ }
+ hand.set(shoulder.x+vST.x*d,shoulder.y+vST.y*d,shoulder.z+vST.z*d);
+}
+
+// Where solveLegIK() (whole weight) would bring knee and ankle of a leg of l1 and l2 from the hip joint, without touching a joint.
+export function legPoints(hip,l1,l2,target,kneePoleDir,maxStretch,knee,ankle){
+ target.subtractToRef(hip,vST);let dist=vST.length();const minD=Math.abs(l1-l2)+0.06,maxD=(l1+l2)*maxStretch;
+ if(dist<1e-6){vST.set(0,-1,0);dist=minD;}else vST.scaleInPlace(1/dist);const d=clamp(dist,minD,maxD);
+ vPole.copyFrom(kneePoleDir);const dotP=Vector3.Dot(vPole,vST);vPole.addInPlaceFromFloats(-vST.x*dotP,-vST.y*dotP,-vST.z*dotP);if(vPole.lengthSquared()<1e-8)Vector3.CrossToRef(vST,Vector3.RightReadOnly,vPole);vPole.normalize();
+ const cosA=clamp((l1*l1+d*d-l2*l2)/(2*l1*d),-1,1),along=l1*cosA,out=l1*Math.sqrt(Math.max(0,1-cosA*cosA));
+ knee.set(hip.x+vST.x*along+vPole.x*out,hip.y+vST.y*along+vPole.y*out,hip.z+vST.z*along+vPole.z*out);ankle.set(hip.x+vST.x*d,hip.y+vST.y*d,hip.z+vST.z*d);
 }
 
 // Analytical 2-Bone Leg IK for planted feet, deep lunges, weight shifts, and pivoting footwork.

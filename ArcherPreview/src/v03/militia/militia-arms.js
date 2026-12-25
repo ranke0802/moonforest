@@ -17,15 +17,15 @@ import {BELL,RACK} from '../data/militia.js';
 
 // axis: from the grip to the point, in the model's own space; edge: which way its edge (a hammer's face) looks; grip: what lies in
 // the right fist; size: metres per unit; reach: metres from that fist to where it strikes; down: it stands in the rack on its
-// point; foot: metres from the grip to its lowest end there.
+// point; foot: metres from the grip to its lowest end there; round: the radius where the hands are (data/militia-grips.js was worked out for it).
 export const WEAPONS=Object.freeze({
- longsword:Object.freeze({model:'arms-longsword',axis:[0,-1,0],edge:[1,0,0],grip:[0,.66,0],size:.55,reach:.88,down:true,foot:.885}),
- 'soldier-sword':Object.freeze({model:'arms-soldier-sword',axis:[0,-1,0],edge:[1,0,0],grip:[0,.66,0],size:.54,reach:.86,down:true,foot:.87}),
- 'halian-sword':Object.freeze({model:'halian-sword',axis:[1,0,0],edge:[0,0,1],grip:[-.29,.025,0],size:1.08,reach:.8,down:true,foot:.80}),
- hammer:Object.freeze({model:'forge-hammer',axis:[-1,0,0],edge:[0,1,0],grip:[-.45,0,0],size:1.65,reach:.58,down:true,foot:.63}),
- spear:Object.freeze({shape:'spear',axis:[0,1,0],edge:[1,0,0],grip:[0,0,0],size:1,reach:1.2,foot:.22}),
- 'chief-spear':Object.freeze({shape:'boar-spear',axis:[0,1,0],edge:[1,0,0],grip:[0,0,0],size:1,reach:1.2,foot:.22}),
- fork:Object.freeze({shape:'fork',axis:[0,1,0],edge:[1,0,0],grip:[0,0,0],size:1,reach:1.1,foot:.22}),
+ longsword:Object.freeze({round:.015,model:'arms-longsword',axis:[0,-1,0],edge:[1,0,0],grip:[0,.66,0],size:.55,reach:.88,down:true,foot:.885}),
+ 'soldier-sword':Object.freeze({round:.015,model:'arms-soldier-sword',axis:[0,-1,0],edge:[1,0,0],grip:[0,.66,0],size:.54,reach:.86,down:true,foot:.87}),
+ 'halian-sword':Object.freeze({round:.015,model:'halian-sword',axis:[1,0,0],edge:[0,0,1],grip:[-.29,.025,0],size:1.08,reach:.8,down:true,foot:.80}),
+ hammer:Object.freeze({round:.017,model:'forge-hammer',axis:[-1,0,0],edge:[0,1,0],grip:[-.45,0,0],size:1.65,reach:.58,down:true,foot:.63}),
+ spear:Object.freeze({round:.0195,shape:'spear',axis:[0,1,0],edge:[1,0,0],grip:[0,-.03,0],size:1,reach:1.2,foot:.19}),
+ 'chief-spear':Object.freeze({round:.0215,shape:'boar-spear',axis:[0,1,0],edge:[1,0,0],grip:[0,-.03,0],size:1,reach:1.2,foot:.19}),
+ fork:Object.freeze({round:.019,shape:'fork',axis:[0,1,0],edge:[1,0,0],grip:[0,-.03,0],size:1,reach:1.1,foot:.19}),
 });
 // The two swords a warrior may carry, on somebody else's back; the hammer and Halian's sword are prop-models.js's own.
 const MODELS=Object.freeze({

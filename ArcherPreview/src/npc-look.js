@@ -11,7 +11,7 @@ const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.max(min,Math
 const plugins=new WeakMap();
 const npcOutline=new Color3(.028,.022,.030);
 const DEFAULT_NPC_LIGHT=new Vector3(-.35,.65,.75).normalize();
-export function npcLookProfile(value={}){return {toon:true,pbr:false,outline:value.outline!==false,outlinePixels:bounded(value.outlinePixels,0,4,.6),interior:value.interior!==false,interiorStrength:bounded(value.interiorStrength,0,1,.25),brightness:bounded(value.brightness,.1,3,1.2),...(value.painted===true?{painted:true}:{}),...(Array.isArray(value.ink)?{ink:Object.freeze(value.ink.slice(0,3).map(v=>bounded(v,0,1,0)))}:{})};}
+export function npcLookProfile(value={}){return {toon:true,pbr:false,outline:value.outline!==false,outlinePixels:bounded(value.outlinePixels,0,4,.6),interior:value.interior!==false,interiorStrength:bounded(value.interiorStrength,0,1,.25),brightness:bounded(value.brightness,.1,3,1.2),...(Number(value.lineMost)>0?{lineMost:bounded(value.lineMost,0,4,1)}:{}),...(value.painted===true?{painted:true}:{}),...(Array.isArray(value.ink)?{ink:Object.freeze(value.ink.slice(0,3).map(v=>bounded(v,0,1,0)))}:{})};}
 export class NpcToonBands extends MaterialPluginBase{
  constructor(material){super(material,'MoonforestNpcToonBands',336,{MOONFOREST_NPC_TOON:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
  getClassName(){return 'MoonforestNpcToonBands';}
@@ -68,6 +68,7 @@ export function applyNpcLook(asset,value={}, {root,referenceHeight=1.85,baseScal
   if(isRuntimeOutline(mesh)){
    mesh.metadata.outlinePixels=look.outlinePixels;
    mesh.metadata.outlineTint=look.ink?new Color3(...look.ink):npcOutline;
+   if(look.lineMost)mesh.metadata.heroLineMost=look.lineMost;
    // 0.4 (user 2026-12-24: everybody else's line was heavier than Rika's): their hull takes her line, as wide and as pale as hers at the same
    // distance. A width of its own (.4 to .6 px whatever the distance, in full ink) was two to three times hers in play.
    if(inkScreenFadeEnabled()&&look.outlinePixels>0&&/^moonforest-character-outline(-painted-exterior)?$/.test(mesh.material?.name??''))mesh.material=outlineMaterial(mesh.getScene(),/painted/.test(mesh.material.name)?'painted-hero':'hero');

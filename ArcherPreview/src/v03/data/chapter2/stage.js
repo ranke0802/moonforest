@@ -31,7 +31,7 @@ export const STAGE_SETS=Object.freeze({
  ward:Object.freeze({at:{x:-3.4,z:-1.4},yaw:deg(180),side:1,people:{e:[0,0,160]},look:{e:'out'},out:deg(0),stay:['herbalist']}),
  ward2:Object.freeze({at:{x:-3.2,z:-1.2},yaw:deg(180),side:1,people:{e:[-.5,0,85],j:[.5,.05,-85]},look:{e:'j',j:'e'},cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03},palms:{eye:[.74,-.74,1.64],aim:[-.10,.03,1.28],drift:.03}}}),
  // Under the old oak on the lookout hill, its trunk at their backs, the plains and the village road below.
- tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-10],j:[-.36,0,10]},look:{e:'j',j:'e'},cams:{e:{eye:[-.02,1.10,1.02],aim:[.35,.02,.76],drift:.03}}}),
+ tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-28],j:[-.36,0,24]},look:{e:'j',j:'e'},cams:{e:{eye:[-.02,1.10,1.02],aim:[.35,.02,.76],drift:.03}}}),
  // Up in the bell tower: its boards are 5.82 m up, a rail on every side.
  // hide: the rope that is let down to the ground for the guards (militia-arms.js) went right through the picture, between the two (seen 2026-12-25).
  tower:Object.freeze({at:TOWER,y:5.84,hide:Object.freeze(['v04-bell-rope']),bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.04],hands:[1.40,1.26]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
@@ -70,5 +70,5 @@ export const STAGE_SETS=Object.freeze({
   // Tried in the game on phone and PC (2026-12-25): Rika whole with her on the floor; her face and the hand; him on the stone.
   rikaLow:{eye:[-4.0,.2,1.3],aim:[.5,.5,.5],drift:.02},pleaLow:{eye:[-1.55,1.25,.62],aim:[-.75,1.575,.39],drift:.02},stoneLow:{eye:[-2.4,1.8,2.9],aim:[.1,5.35,1.95],drift:.02}}}),
  // The stone bed in the inner room: she has climbed up beside him (the Fallen Saint's body, whose skirt is the wider one).
- room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.06,-.31,0]},breast:.24,pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
+ room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.06,-.37,0]},breast:.20,rise:.14,pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
 });

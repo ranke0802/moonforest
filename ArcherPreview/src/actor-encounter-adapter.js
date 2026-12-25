@@ -155,7 +155,7 @@ export function createActorEncounterFactory({world,battle,getPlayer=()=>battle.c
     function releaseOwned(){
       const managers=new Set([...ownedAssets].flatMap(asset=>asset.meshes.map(mesh=>mesh.morphTargetManager).filter(Boolean)));
       for(const asset of ownedAssets)for(const mesh of asset.meshes)if(mesh.material?.metadata?.moonforestMonsterToon&&!isRuntimeOutline(mesh))entry.derivedMaterials.add(mesh.material);
-      encounter.animator?.dispose();encounter.spell?.dispose();encounter.contact?.dispose();
+      encounter.life?.dispose();encounter.life=null;encounter.animator?.dispose();encounter.spell?.dispose();encounter.contact?.dispose();
       if(encounter.ring&&!encounter.ring.isDisposed()){encounter.ring.material?.dispose();encounter.ring.dispose();}
       if(encounter.actor&&!encounter.actor.isDisposed())encounter.actor.dispose(false,false);
       const sourceManagers=new Set(entry.library.container?.meshes?.map(mesh=>mesh.morphTargetManager).filter(Boolean));

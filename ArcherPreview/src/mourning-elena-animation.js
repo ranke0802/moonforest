@@ -1,6 +1,6 @@
 import {Quaternion,Vector3} from '@babylonjs/core';
 import {orderPoseNodes,refreshPoseMatrices} from './pose-matrices.js';
-import {haloSpeedAt,windAt,shotWeight,smooth01,mourningMotionWeights,deathHaloSpeedAt,deathHaloAdvance,MOURNING_DEATH_SECONDS,MOURNING_DEATH_BLEND_SECONDS} from './mourning-motion-v2.js';
+import {haloSpeedAt,windAt,shotWeight,smooth01,mourningMotionWeights,deathHaloSpeedAt,deathHaloAdvance,MOURNING_DEATH_SECONDS,MOURNING_DEATH_BLEND_SECONDS,MOURNING_CAST_RELEASE} from './mourning-motion-v2.js';
 import {applyMourningDeathKneeTracks} from './mourning-death-knee.js';
 import {MOURNING_WALK_RATE} from './elena-spec.js';
 
@@ -176,7 +176,7 @@ export class MourningElenaAnimator {
     this.reset();
   }
   reset(){
-    Object.assign(this,{current:'idle',castVariant:'cast',castTime:0,walkTime:0,hairTime:0,idleTime:0,hitTime:0,breathClock:0,haloTime:0,haloSpeed:1,gaitBlend:0,gaitRate:this.config.motion?.defaultGaitRate??MOURNING_WALK_RATE,accumulator:0,staggerRemaining:0,hitActive:false,hitReleaseWeight:0,hitReleaseTime:0,interruptCastWeight:0,interruptHaloSpeed:1,hitPulseTime:HIT_PULSE_SECONDS,hitPulseWeight:0,hitPulseCount:0,knockbackTime:.7,clothInitialized:false,disposed:false,actionId:null,deathTime:0,deathWeight:0,deathStarted:false});
+    Object.assign(this,{current:'idle',castVariant:'cast',castTime:0,walkTime:0,hairTime:0,idleTime:0,hitTime:0,breathClock:0,haloTime:0,haloSpeed:1,gaitBlend:0,gaitRate:this.config.motion?.defaultGaitRate??MOURNING_WALK_RATE,accumulator:0,staggerRemaining:0,hitActive:false,hitReleaseWeight:0,hitReleaseTime:0,interruptCastWeight:0,interruptHaloSpeed:1,hitPulseTime:HIT_PULSE_SECONDS,hitPulseWeight:0,hitPulseCount:0,knockbackTime:.7,clothInitialized:false,disposed:false,actionId:null,deathTime:0,deathWeight:0,deathStarted:false,castReleaseWeight:0,castReleaseTime:0,turning:false});
     for(const c of this.fixed)c.target[c.property].copyFrom(c.track.keys[0].value);
     this.sample(0);return this;
   }
@@ -194,7 +194,7 @@ export class MourningElenaAnimator {
     }
     // Resurrection is explicit: stray living transitions cannot restart a corpse.
     if(this.deathStarted)return;
-    if(state==='cast')this.castVariant=['cast','cast_slam','cast_alternate'].includes(castVariant)?castVariant:'cast';
+    if(state==='cast'&&!(this.castReleaseWeight>0))this.castVariant=['cast','cast_slam','cast_alternate'].includes(castVariant)?castVariant:'cast';
     const remaining=Math.max(0,Number.isFinite(staggerRemaining)?staggerRemaining:0),explicit=state==='hit';
     const wasBusy=this.current==='cast'||this.hitActive;
     if((remaining>0&&this.staggerRemaining<=0)||(explicit&&!this.hitActive&&this.current!=='hit')){
@@ -207,8 +207,13 @@ export class MourningElenaAnimator {
       this.hitReleaseWeight=shotWeight(this.hitTime,1.3,.07,.24);this.hitReleaseTime=0;this.hitActive=false;this.interruptCastWeight=0;
     }
     this.staggerRemaining=remaining;
+    // easeCast (0.4, v03/elena-motion.js): a cast left with its hand still up lets go instead of springing back.
+    if(this.easeCast){
+      if(this.hitActive||state==='cast'&&clipTime>0&&actionId===this.actionId)this.castReleaseWeight=0;
+      else if(this.current==='cast'&&!(this.castReleaseWeight>0)&&(state!=='cast'||actionId!==this.actionId)){this.castReleaseWeight=shotWeight(this.castTime,3,.18,.25);this.castReleaseTime=0;}
+    }
     if(wasBusy&&state!=='cast'&&!this.hitActive)this.walkTime=0;
-    this.current=state;if(state==='cast'&&!this.hitActive)this.castTime=clipTime;
+    this.current=state;if(state==='cast'&&!this.hitActive&&!(this.castReleaseWeight>0))this.castTime=clipTime;
     this.actionId=actionId;this.disposed=false;
   }
   reactToHit(){
@@ -218,15 +223,16 @@ export class MourningElenaAnimator {
   reactToKnockback(){if(this.disposed||this.deathStarted)return false;this.knockbackTime=0;this.accumulator=0;return true;}
   update(dt){
     if(this.disposed)return;
-    dt=Math.max(0,Number.isFinite(dt)?dt:0);const moving=this.current==='walk'&&!this.hitActive,dead=this.current==='dead';
+    dt=Math.max(0,Number.isFinite(dt)?dt:0);const moving=(this.current==='walk'||this.turning===true)&&!this.hitActive,dead=this.current==='dead';
     if(dead){
       if(this.deathFinished)return;
       const previous=this.deathTime,elapsed=previous+dt;this.deathTime=elapsed>=this.deathDuration-1e-9?this.deathDuration:elapsed;
       this.haloSpeed=deathHaloSpeedAt(this.deathTime);this.haloTime=(this.haloTime+deathHaloAdvance(previous,this.deathTime))%48;
       this.sample(dt);return;
     }
-    this.gaitBlend+=(Number(moving)-this.gaitBlend)*(1-Math.exp(-7*dt));if(moving)this.walkTime=(this.walkTime+dt*this.gaitRate)%this.gaitSeconds;
-    this.hairTime=(this.hairTime+dt*this.gaitRate)%this.gaitSeconds;this.idleTime=(this.idleTime+dt)%6;this.breathClock+=dt;
+    this.gaitBlend+=(Number(moving)-this.gaitBlend)*(1-Math.exp(-7*dt));if(moving){this.walkTime=(this.walkTime+dt*this.gaitRate)%this.gaitSeconds;if(this.walkTime<0)this.walkTime+=this.gaitSeconds;}
+    if(this.castReleaseWeight>0){this.castReleaseTime+=dt;this.castTime=Math.min(2.95,this.castTime+dt*1.7);if(this.castReleaseTime>=MOURNING_CAST_RELEASE)this.castReleaseWeight=0;}
+    this.hairTime=(this.hairTime+dt*Math.abs(this.gaitRate))%this.gaitSeconds;this.idleTime=(this.idleTime+dt)%6;this.breathClock+=dt;
     if(this.hitActive)this.hitTime=Math.min(1.3,this.hitTime+dt);else this.hitReleaseTime+=dt;
     const pulsing=this.hitPulseTime<HIT_PULSE_SECONDS;
     this.hitPulseTime=Math.min(HIT_PULSE_SECONDS,this.hitPulseTime+dt);
@@ -235,12 +241,12 @@ export class MourningElenaAnimator {
     this.haloTime=(this.haloTime+dt*this.haloSpeed)%48;
     this.accumulator+=dt;
     // Engaged/casting characters always sample every frame; distant residents may use 15/30 Hz.
-    if(this.current!=='cast'&&!this.hitActive&&!pulsing&&this.knockbackTime>=.7&&this.accumulator<this.sampleInterval)return;
+    if(this.current!=='cast'&&!(this.castReleaseWeight>0)&&!this.hitActive&&!pulsing&&this.knockbackTime>=.7&&this.accumulator<this.sampleInterval)return;
     const step=this.accumulator;this.accumulator=0;this.sample(step);
   }
   sample(dt){
     if(this.current==='dead'){this.sampleDeath(dt);return;}
-    const casting=this.current==='cast'&&!this.hitActive;
+    const casting=this.current==='cast'&&!this.hitActive&&!(this.castReleaseWeight>0);
     this.weights=mourningMotionWeights(this,casting,this.weights);
     applyChannelList(this.body,this,this.weights,false);
     this.applyHitPulse(casting);

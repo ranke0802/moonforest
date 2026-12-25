@@ -3,6 +3,7 @@
 // their skeleton). The story owns the children themselves, makes them when the player comes near and lets them go (story.js near);
 // here are only the two swords of one map visit. No allocation per frame once they practise.
 import {Quaternion} from '@babylonjs/core/Maths/math.vector.js';
+import {MILITIA_GRIPS} from './data/militia-grips.js';
 import {DRILL,SHELTER_DOOR,WASTER} from './data/trainees.js';
 import {buildShape,shapeParts} from './militia/militia-arms.js';
 import {createMilitiaBody,loadDrill} from './militia/militia-body.js';
@@ -32,7 +33,7 @@ export function createTrainees({api,story,drill:getDrill=loadDrill,makeBody=crea
  function draw(f,root,asset,dt){
   if(!drill||disposed)return false;
   if(!f.body||f.body.root!==root){
-   try{f.body=makeBody({drill,root,asset,height:f.visual.height??1.31});arm(f);}catch(error){f.visual.layer?.(null);console.warn('[MoonForest 0.4] trainee body',f.id,error);return false;}
+   try{f.body=makeBody({drill,root,asset,height:f.visual.height??1.31,grip:MILITIA_GRIPS[f.id]??null});arm(f);}catch(error){f.visual.layer?.(null);console.warn('[MoonForest 0.4] trainee body',f.id,error);return false;}
    const seat=f.body.seats.hand(WASTER),mesh=f.sword.mesh;mesh.parent=seat.node;mesh.position.copyFrom(seat.place);mesh.rotationQuaternion.copyFrom(seat.turn);mesh.scaling.setAll(seat.size);mesh.setEnabled(true);
   }
   if(f.seen>.35)f.body.forget();f.seen=0;return f.body.draw(f.what,dt);

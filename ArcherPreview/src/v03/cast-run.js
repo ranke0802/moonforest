@@ -4,6 +4,7 @@
 // Per actor: the joints of its own skeleton. No observer, nothing to release, no allocation per frame.
 import {Quaternion} from '@babylonjs/core/Maths/math.vector.js';
 import {CAST_RUN} from './data/cast-run.js';
+import {careForFrames} from './joint-care.js';
 
 export const RUN_PACE=Object.freeze({from:2.2,full:2.9,ease:5});
 const A=new Quaternion(),B=new Quaternion();let frames=null;
@@ -12,8 +13,9 @@ function decoded(){
  const raw=atob(CAST_RUN.q),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
  return frames=new Int16Array(bytes.buffer);
 }
-export function createRunStep(asset){
- const q=decoded(),n=CAST_RUN.joints.length,find=name=>asset.transformNodes.find(node=>node.name===name||node.name.endsWith(' '+name)||node.name.endsWith('.'+name));
+export function createRunStep(asset,{id=null}={}){
+ // On this body's own arms (joint-care.js): the run is Joachim's.
+ const q=careForFrames(asset,CAST_RUN,decoded(),{id}),n=CAST_RUN.joints.length,find=name=>asset.transformNodes.find(node=>node.name===name||node.name.endsWith(' '+name)||node.name.endsWith('.'+name));
  const nodes=CAST_RUN.joints.map(name=>find('mixamorig:'+name)??null),hips=nodes[CAST_RUN.joints.indexOf('Hips')];if(!hips||nodes.some(node=>!node?.rotationQuaternion))return null;
  const read=(frame,k,out)=>{const at=(frame*n+k)*4;return out.copyFromFloats(q[at]/32767,q[at+1]/32767,q[at+2]/32767,q[at+3]/32767);};
  let weight=0,phase=0;

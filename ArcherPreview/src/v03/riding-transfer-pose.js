@@ -1,5 +1,6 @@
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createLandingCape} from './riding-landing-cape.js';
+import {HINGES,bonesOf,createJointSettle} from './joint-settle.js';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
@@ -23,7 +24,7 @@ const swingArc=[
  [.77,100,-10,14],[.815,132,-15,19],[.855,151,-24,30],
  [.90,165,-42,42],[.965,185,-60,40]
 ];
-const radians=Math.PI/180;
+const radians=Math.PI/180,ARMS=Object.freeze({steady:true,legs:false}),LENT=Object.freeze({limbs:false}),LEGS=Object.freeze({steady:true,ankles:true,limbs:false});
 // On the way down the near ankle first lifts out of the iron. Both boots
 // drop together; the pelvis settles into bent knees after ground contact.
 const landing={
@@ -31,6 +32,22 @@ const landing={
  LeftFoot:[[.19,0,0,0],[.28,0,0,0],[.40,.86,-.80,-.08],[.50,.64,-.54,-.085],[.565,.53,-.31,-.055],[.60,.49,-.245,.005],[.655,.462,-.31,.065]],
  RightFoot:[[.19,0,0,0],[.28,0,0,0],[.40,.76,-.80,-.15],[.50,.76,-.54,-.23],[.565,.76,-.31,-.32],[.615,.75,-.04,-.405],[.68,.54,.19,-.52]]
 };
+// In a long skirt nobody steps into an iron that hangs higher than her hips, nor swings a leg over the croup: both bare the leg (user 2026-12-26, measured from 48
+// sides: 352 square centimetres of thigh on the way up, tests/v04-lady-mount.test.js). She springs up on her hands with her legs together under the skirt, sets the near foot in the iron when
+// her hips are over it, and takes the far leg across folded, inside the skirt. The same way back. Saddle-local rows [time, x, y, z]; the first ones are told
+// from where she stands (stand: added to it).
+// legs: [time, thigh ahead, thigh out, knee folded] in degrees from hanging straight down, near and far; iron: from when to when the near foot stands in it.
+export const SKIRTED=Object.freeze({
+ stand:[[.11,0,-.07,.0],[.20,-.03,-.13,.01]],
+ Hips:[[.30,.58,-.24,.0],[.40,.55,.05,-.01],[.50,.53,.27,-.02],[.58,.47,.41,-.03],[.66,.31,.46,-.03],[.74,.12,.45,-.02],[.82,.02,.40,-.015],[.90,0,.355,-.01]],
+ off:[.20,.29],iron:[.47,.56,.74,.84],seat:[.62,.74],
+ near:[[0,6,3,12],[.30,10,3,24],[.46,16,4,34],[.60,14,5,24],[.80,30,20,50],[1,30,30,50]],
+ // apart: how far she keeps back from who sits before her until she is over the horse, hips and hands: [time, metres].
+ apart:[[.22,0],[.34,.10],[.44,.24],[.74,.25],[.84,.19],[.95,0]],
+ // behind somebody the folded knee stays under her and the calf goes back: before her there is his back.
+ behind:[[0,6,3,12],[.30,10,2,30],[.46,14,3,40],[.54,20,10,70],[.62,24,30,96],[.70,28,44,92],[.80,34,50,74],[1,40,45,60]],
+ far:[[0,6,3,12],[.30,12,2,30],[.46,20,2,46],[.54,50,4,116],[.62,56,12,136],[.70,46,34,110],[.80,46,46,74],[1,40,45,60]],
+});
 function track(points){return [[0,0,0,0],...points.map(p=>p.slice()),[1,0,0,0]];}
 function endpoint(row,p){row[1]=p.x;row[2]=p.y;row[3]=p.z;}
 // One coordinate of the Hermite segment (a module function: no closure per sample).
@@ -58,8 +75,9 @@ const LEND=Object.freeze({out:.0,up:.08,ahead:.38});
 // A two-link solve rotates the original bones. No bone translations, scales
 // or mesh vertices are changed. Targets outside anatomical reach are clamped.
 // lift, joints: another body than the warrior's own (party/party-climb.js): what carries it, and its joints by her names.
+// bones: its joints with their bind pose (party-rig.js readRig; the warrior's are read off her skin), hinge: joint-settle.js HINGES.
 // also: joints of that body the seat turns besides those named here. pillion: {behind, raise}, a second rider's place.
-export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffset,joints=null,also=[],pillion=null}={}){
+export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffset,joints=null,also=[],pillion=null,bones:made=null,hinge=HINGES.warrior,skirted=null}={}){
  const byName=joints??new Map((actor?.getDescendants?.(false)??[]).map(n=>[n.name,n]));
  const bones={},initial=new Map(),seated=new Map(),ground={};
  const names=['Hips','Spine','Spine1','Spine2','Neck','Head',...sides.flatMap(side=>['Arm','ForeArm','Hand','UpLeg','Leg','Foot','ToeBase'].map(n=>side+n))];
@@ -72,6 +90,8 @@ export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffse
   initial.set(n,n.rotationQuaternion.clone());seated.set(n,Quaternion.Identity());
  }
  for(const n of also)if(n.rotationQuaternion&&!initial.has(n)){initial.set(n,n.rotationQuaternion.clone());seated.set(n,Quaternion.Identity());}
+ // Knees, elbows and wrists fold as such joints do (joint-settle.js): the way of the hands and the boots, told above and below, is not touched by it.
+ const skin=made?null:actor.getChildMeshes?.(false).find(mesh=>mesh.skeleton?.bones.some(bone=>/LeftForeArm$/.test(bone.name)))?.skeleton,settle=made||skin?createJointSettle(made??bonesOf({skeletons:[skin]}),{hinge,kept:true}):null;
  for(const side of sides)bones[side+'Fingers']=byName.get('mixamorig:'+side+'HandMiddle1');
  const sweep=new Vector3(),sweptFoot=new Vector3(),sweptPole=new Vector3();
  const armEnd=new Vector3(),up=new Vector3(),wristLine=new Vector3();
@@ -90,6 +110,9 @@ export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffse
   for(const rows of [path.Hips,descent.Hips,descent.RightFoot])for(const row of rows)if(row[0]>0&&row[0]<1)row[3]+=near(row[0]);
   for(const row of descent.LeftFoot)if(row[0]>0&&row[0]<1)row[3]+=row[0]>.62?pillion.behind:near(row[0]);
  }
+ if(skirted){path.Hips=track([...skirted.stand,...skirted.Hips]);
+  if(pillion){const A=skirted.apart,apart=t=>{let k=0;while(k<A.length-2&&t>A[k+1][0])k++;const u=clamp((t-A[k][0])/(A[k+1][0]-A[k][0]));return A[k][1]+(A[k+1][1]-A[k][1])*u;};for(const name of ['Hips','LeftHand','RightHand'])for(const row of path[name])if(row[0]>.21&&row[0]<1)row[3]-=apart(row[0])*(name==='Hips'?1:.8);}}
+ const seatedLeg=[0,1].map(()=>({knee:new Vector3(),foot:new Vector3(),toe:new Vector3()})),hang=new Vector3(),thigh=new Vector3(),shin=new Vector3(),knee=new Vector3(),angles=new Vector3();
  // The pose they stand in, and where its joints are from the ground anchor.
  function capture(){
   actor.computeWorldMatrix(true).invertToRef(actorInv);
@@ -146,13 +169,15 @@ export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffse
   const t=clamp(amount);changed=true;
   if(!dismounting||t===0||t>=.46)landingCape?.reset();
   actor.computeWorldMatrix().invertToRef(actorInv);
-  if(t===0){for(const [node,q] of initial){node.rotationQuaternion.copyFrom(q);node.markAsDirty();}groundLift(standing);return;}
+  if(t===0){settle?.reset();for(const [node,q] of initial){node.rotationQuaternion.copyFrom(q);node.markAsDirty();}groundLift(standing);return;}
   // fitSeat supplies the actual pad/contact height and the original seated
   // arm/leg/cape pose. Keep this exact result at progress 1 and in normal ride.
   lift.rotation.set(0,0,0);lift.markAsDirty();fitSeat();
   if(t===1||!saddle)return;
   let seat=saddle.computeWorldMatrix(true);if(placed){place.multiplyToRef(seat,placed);seat=placed;}seat.invertToRef(seatInv);
   for(const [n,q] of seated)q.copyFrom(n.rotationQuaternion);
+  if(skirted)for(const [i,side] of sides.entries()){const s=seatedLeg[i],hip=bones[side+'UpLeg'],low=bones[side+'Leg'],foot=bones[side+'Foot'],tip=bones[side+'ToeBase'];for(const n of [hip,low,foot,tip])n.computeWorldMatrix(true);
+   low.absolutePosition.subtractToRef(hip.absolutePosition,s.knee);Vector3.TransformNormalToRef(s.knee,seatInv,s.knee);foot.absolutePosition.subtractToRef(hip.absolutePosition,s.foot);Vector3.TransformNormalToRef(s.foot,seatInv,s.foot);tip.absolutePosition.subtractToRef(foot.absolutePosition,s.toe);Vector3.TransformNormalToRef(s.toe,seatInv,s.toe);}
   for(const name of pathNames){
    const rows=path[name];standingPoint(name,standing,p);Vector3.TransformCoordinatesToRef(p,seatInv,p);endpoint(rows[0],p);
    bones[name].computeWorldMatrix();Vector3.TransformCoordinatesToRef(bones[name].absolutePosition,seatInv,p);endpoint(rows.at(-1),p);
@@ -160,10 +185,13 @@ export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffse
   // Keep the far boot planted through the lift, using the actual slope and
   // the standing footprint. A high-side mount must not sink below the ground.
   const farBoot=path.RightFoot,nearBoot=path.LeftFoot,pelvis=path.Hips;
+  if(skirted)for(let i=0;i<skirted.stand.length;i++)for(let j=1;j<=3;j++)pelvis[i+1][j]=pelvis[0][j]+skirted.stand[i][j];
+  else{
   for(let i=1;i<=2;i++)for(let j=1;j<=3;j++)farBoot[i][j]=farBoot[0][j];
   pelvis[1][1]=pelvis[0][1]-.14;pelvis[1][2]=pelvis[0][2]-.035;
   nearBoot[1][2]=nearBoot[0][2]+.13;
-  const landingWeight=dismounting?smooth((.66-t)/.07):0;
+  }
+  const landingWeight=dismounting&&!skirted?smooth((.66-t)/.07):0;
   if(landingWeight){
    for(const name of landingNames){
     const groundRow=path[name][0],rows=descent[name];
@@ -196,6 +224,7 @@ export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffse
   // Near knee stays outside the barrel; the far knee sweeps aft with the
   // boot, above the croup, before turning forward onto the far flank.
   for(const [i,side] of sides.entries()){
+   if(skirted)gather(i,side,t,seat,standing,fromStand);else{
    const near=i===0;worldPoint(side+'Foot',t,seat,goal,landingWeight);
    if(near)local.set(1.02,-.19,.31);
    else{
@@ -244,12 +273,14 @@ export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffse
    Vector3.TransformNormalToRef(local,seat,p);
    if(fromStand){ground[side+'ToeBase'].subtractToRef(ground[side+'Foot'],startToe);Vector3.TransformNormalToRef(startToe,actor.getWorldMatrix(),startToe);Vector3.LerpToRef(p,startToe.normalize(),fromStand,p);}
    p.addInPlace(ankle.absolutePosition);rotateTo(ankle,bones[side+'ToeBase'],p);
-   const shoulder=bones[side+'Arm'],elbow=bones[side+'ForeArm'],hand=bones[side+'Hand'];
+   }
+   const near=i===0,shoulder=bones[side+'Arm'],elbow=bones[side+'ForeArm'],hand=bones[side+'Hand'];
    shoulder.computeWorldMatrix();worldPoint(side+'Hand',t,seat,goal);
    // The pole follows its shoulder down and out, rather than sitting above
    // the head when the rider is still standing below the pad.
    local.set(.38,-.85,near?.56:-.56);Vector3.TransformNormalToRef(local,seat,pole);pole.addInPlace(shoulder.absolutePosition);
-   if(fromStand){standingPoint(side+'ForeArm',standing,startPole);Vector3.LerpToRef(pole,startPole,fromStand,pole);}
+   // An arm that hangs is all but straight: where its elbow was says nothing of the way it folds. Its own hinge does.
+   if(fromStand){const own=settle?.arms[i];if(own){own.to.rotateByQuaternionToRef(shoulder.absoluteRotationQuaternion,startPole);startPole.scaleInPlace(-1).addInPlace(shoulder.absolutePosition);}else standingPoint(side+'ForeArm',standing,startPole);Vector3.LerpToRef(pole,startPole,fromStand,pole);}
    ik(shoulder,elbow,hand,goal,pole,true);
    const fingers=bones[side+'Fingers'];
    if(fingers){
@@ -258,6 +289,8 @@ export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffse
     Vector3.LerpToRef(wristLine,p.normalize(),.45*reach,p);p.addInPlace(hand.absolutePosition);rotateTo(hand,fingers,p);
    }
   }
+  // The thighs give their turn back as they close round the saddle: the seat's own pose is fitted to its leather.
+  if(settle){settle.apply(Math.min(1,t*40),ARMS);settle.apply(smooth(t/.10)*(1-smooth((t-.80)/.11)),LEGS);}
   if(toSeat)for(const [node,rotation] of seated){
    Quaternion.SlerpToRef(node.rotationQuaternion,rotation,toSeat,node.rotationQuaternion);
    node.markAsDirty();
@@ -267,6 +300,30 @@ export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffse
    landingCape?.apply(t);
   }
  }
+ // Which way a bone points that is swung `angle` ahead and `aside` to her left, as she is turned.
+ function bone(angle,aside,turned,seat,out){const x=Math.sin(aside)*Math.cos(angle*.5),h=Math.cos(aside),z=Math.sin(angle)*h;out.set(x*Math.cos(turned)+z*Math.sin(turned),-Math.cos(angle)*h,z*Math.cos(turned)-x*Math.sin(turned));Vector3.TransformNormalToRef(out,seat,out);out.normalize();}
+ // One leg under a skirt: from the ground, together with the other one; the near foot by way of the iron; at the end where the seat has it.
+ function gather(i,side,t,seat,standing,fromStand){
+  const near=i===0,S=skirted,hip=bones[side+'UpLeg'],mid2=bones[side+'Leg'],ankle=bones[side+'Foot'],toe=bones[side+'ToeBase'];
+  hip.computeWorldMatrix();mid2.computeWorldMatrix();ankle.computeWorldMatrix();const a=hip.absolutePosition,l1=Vector3.Distance(a,mid2.absolutePosition),l2=Vector3.Distance(mid2.absolutePosition,ankle.absolutePosition);
+  const rows=near?S.near:pillion?S.behind:S.far,out=near?1:-1;let k=0;while(k<rows.length-2&&t>rows[k+1][0])k++;const from=rows[k],to=rows[k+1],u=smooth((t-from[0])/(to[0]-from[0]));
+  let on=0;const ahead=(from[1]+(to[1]-from[1])*u)*radians,aside=(from[2]+(to[2]-from[2])*u)*radians,fold=(from[3]+(to[3]-from[3])*u)*radians,turned=lift.rotation.y;
+  // directions in the saddle's frame, turned as she is turned
+  bone(ahead,aside*out,turned,seat,thigh);bone(ahead-fold,aside*out,turned,seat,shin);knee.copyFrom(a);thigh.scaleAndAddToRef(l1,knee);hang.copyFrom(knee);shin.scaleAndAddToRef(l2,hang);
+  // on the ground until she springs
+  const off=smooth((t-S.off[0])/(S.off[1]-S.off[0]));if(off<1){standingPoint(side+'Foot',standing,p);Vector3.LerpToRef(p,hang,off,hang);standingPoint(side+'Leg',standing,p);Vector3.LerpToRef(p,knee,off,knee);}
+  // The iron: not behind somebody, whose own boot and knee are there; he gives her a hand.
+  if(near&&!pillion){on=smooth((t-S.iron[0])/(S.iron[1]-S.iron[0]))*(1-smooth((t-S.iron[2])/(S.iron[3]-S.iron[2])));if(on){local.set(.462,-.31,.065);Vector3.TransformCoordinatesToRef(local,seat,p);Vector3.LerpToRef(hang,p,on,hang);}}
+  // where the seat has knee and foot, from the hip
+  const sit=smooth((t-S.seat[0])/(S.seat[1]-S.seat[0]));if(sit){const s=seatedLeg[i];Vector3.TransformNormalToRef(s.knee,seat,p);p.addInPlace(a);Vector3.LerpToRef(knee,p,sit,knee);Vector3.TransformNormalToRef(s.foot,seat,p);p.addInPlace(a);Vector3.LerpToRef(hang,p,sit,hang);}
+  pole.copyFrom(knee);if(on||off<1){local.set(Math.sin(turned)+.25*out,0,Math.cos(turned));Vector3.TransformNormalToRef(local,seat,p);p.scaleAndAddToRef(.45*Math.max(on,1-off)*(1-sit),pole);}goal.copyFrom(hang);ik(hip,mid2,ankle,goal,pole);ankle.computeWorldMatrix();mid2.computeWorldMatrix();
+  // the foot: long as she hangs, level in the iron and on the ground
+  ankle.absolutePosition.subtractToRef(mid2.absolutePosition,shin);shin.normalize();local.set(Math.sin(turned),0,Math.cos(turned));Vector3.TransformNormalToRef(local,seat,p);p.addInPlace(shin.scaleToRef(-Vector3.Dot(p,shin),delta));if(p.lengthSquared()<.05)p.copyFrom(thigh);p.normalize();
+  const long=off*(1-on)*(1-sit)*.95;shin.scaleAndAddToRef(long,p);
+  if(fromStand||off<1){ground[side+'ToeBase'].subtractToRef(ground[side+'Foot'],startToe);Vector3.TransformNormalToRef(startToe,actor.getWorldMatrix(),startToe);Vector3.LerpToRef(p.normalize(),startToe.normalize(),1-off,p);}
+  if(sit){Vector3.TransformNormalToRef(seatedLeg[i].toe,seat,startToe);Vector3.LerpToRef(p.normalize(),startToe.normalize(),sit,p);}
+  p.addInPlace(ankle.absolutePosition);rotateTo(ankle,toe,p);
+ }
  // Seated: the near foot leaves the iron, forward and up along the shoulder, while somebody else steps into it.
  function lend(weight,saddle){
   if(!(weight>0))return;const seat=saddle.computeWorldMatrix(true),hip=bones.LeftUpLeg,knee=bones.LeftLeg,ankle=bones.LeftFoot;
@@ -275,6 +332,7 @@ export function createRiderTransferPose(actor,{lift=actor?.metadata?.saddleOffse
   local.set(.10,.30,.10);Vector3.TransformNormalToRef(local,seat,p);pole.addInPlace(p);
   bones.LeftToeBase.computeWorldMatrix();bones.LeftToeBase.absolutePosition.subtractToRef(ankle.absolutePosition,startToe);
   ik(hip,knee,ankle,goal,pole);ankle.computeWorldMatrix();startToe.addInPlace(ankle.absolutePosition);rotateTo(ankle,bones.LeftToeBase,startToe);
+  settle?.apply(1,LENT);
  }
  return {ready:true,apply,reset,capture,lend};
 }

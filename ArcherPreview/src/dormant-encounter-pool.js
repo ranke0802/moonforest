@@ -9,7 +9,7 @@ export function releaseDormantEncounter(enemy,source){
  if(!asset||asset===source)return false;
  const sourceManagers=new Set((source?.meshes??[]).map(mesh=>mesh.morphTargetManager).filter(Boolean));
  const managers=new Set(asset.meshes.map(mesh=>mesh.morphTargetManager).filter(Boolean));
- enemy.setShadowCasting?.(false);enemy.animator?.dispose();enemy.spell?.dispose();enemy.contact?.dispose();
+ enemy.setShadowCasting?.(false);enemy.life?.dispose();enemy.life=null;enemy.animator?.dispose();enemy.spell?.dispose();enemy.contact?.dispose();
  if(enemy.ring&&!enemy.ring.isDisposed()){enemy.ring.material?.dispose();enemy.ring.dispose();}
  enemy.actor.dispose(false,false);
  for(const group of asset.animationGroups??[])group.dispose();

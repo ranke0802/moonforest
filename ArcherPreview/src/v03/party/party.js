@@ -18,6 +18,7 @@ import {ALLY,createAlly} from './party-ally.js';
 import {createDuelist} from './party-duelist.js';
 import {createPartyFencer} from './party-fencer.js';
 import {createPartyBody} from './party-body.js';
+import {ELENA_PACE,HER_FALL,elenaMotionOn,neckTo,throwOf} from '../elena-motion.js';
 import {createPartyHud} from './party-hud.js';
 import {createPartyMagic,strikeFoe} from './party-magic.js';
 import {loadStrokes} from './party-strokes.js';
@@ -68,6 +69,8 @@ const SWAP_WAIT=.7,SHADE=.56,KEEP=/oathblade|longsword|scabbard|sword/i;
 // over to her again and again. near, foe: metres; straight: radians aside within which she is on his way anyway; run, back: no glance
 // further round than this at a run, played; ahead, glance: seconds, spread added at random.
 export const SIGHT=Object.freeze({near:9,foe:11,straight:.55,run:1.0,back:1.75,ahead:1.3,aheadMore:1.5,glance:1.1,glanceMore:.8,eyes:.05,foeUp:.62});
+// Her steps cover the ground she goes (elena-motion.js); without that, and for him, as before.
+const STEPS_AS_WERE=Object.freeze({least:.8}),HER_STEPS=Object.freeze({...ELENA_PACE,least:.6}),stepsOf=id=>id==='elena'&&elenaMotionOn()?HER_STEPS:STEPS_AS_WERE;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),ease=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
 
 // The two of them, elbow to elbow: room, metres between them; rate, busy: how fast he makes it (metres a second), and in the middle of a blow.
@@ -155,7 +158,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   return job=Promise.all([job,build(scene,current)]).then(async()=>{if(!current())return false;if(now===turn){built=now;fails=0;settle();if(members.includes('joachim'))await warmSword(current);}return true;})
    .catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] party unavailable',error);if(current()&&now===turn){job=null;built=now;fails++;}return false;});
  }
- const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);if(!on()||disposed)return;behold(dt);for(const body of bodies.values())body.live?.(dt);};
+ const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);if(!on()||disposed)return;behold(dt);aimHerEyes();for(const body of bodies.values())body.live?.(dt);};
  // Always the last of the layers: a horse mounted later adds its rider's seat behind this one.
  function watch(){
   const line=scene?.onBeforeRenderObservable,all=line?.observers;if(!line||observer&&all?.at(-1)===observer)return;
@@ -212,16 +215,21 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  const canAct=()=>{const c=controller(),b=battle();return playing&&!mount.on&&ready()&&!!c&&!c.dead&&!c.captured&&!c.groggy&&!(c.staggerRemaining>0)&&!c.airborne&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive);};
  // gather: light is drawn together at her hand and the wide circle grows (party-magic.js charge), until it is let go.
  function endCast(){if(gather||casting)magic?.drop(0);gather=false;casting=null;press=null;queued=false;holding=0;}
+ // The motion of a cast (elena-motion.js): its length and the moment the light goes are CAST's, which clip is seen and which moment of it are chosen there.
+ let shown=null;
+ function throwing(body,kind,chain=0,at=null){
+  const spec=CAST[kind];shown=elenaMotionOn()?throwOf(kind==='heal'&&casting?.care?'tend':kind,chain):null;if(shown&&body.length?.(shown.clip)===0)shown=null;
+  body.play(shown?.clip??spec.clip,{rate:spec.rate,loop:false,restart:true,time:at??spec.from,at:shown?.at??null});return shown;
+ }
  function begin(kind){
   const spec=CAST[kind],body=bodies.get(active);if(!body)return false;
   if(spec.stamina&&controller()?.spendStamina?.('slash',spec.stamina)===false)return false;
   const actor=hero(),target=kind==='heal'||kind==='bless'?null:nearestFoe(actor.position,CAST.reach,cameraYaw());
   const calm=kind==='heal'||kind==='bless',care=kind==='heal'?whom():null,yaw=care?Math.atan2(care.x-actor.position.x,care.z-actor.position.z):target?Math.atan2(target.actor.position.x-actor.position.x,target.actor.position.z-actor.position.z):calm?heading():cameraYaw();
-  if(!calm)actor.rotation.y=yaw+(api.forwardYaw?.()??0);
+  if(!calm){const was=heading();actor.rotation.y=yaw+(api.forwardYaw?.()??0);body.swing?.(wrap(yaw-was));}
   // He goes for what she aims at, before the light has even landed.
   if(target)ally?.assist(target);
-  casting={kind,spec,target,yaw,care:!!care,t:spec.from,loosed:false};if(care)onEvent({type:'tending',x:care.x,z:care.z});body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});
-  if(kind==='quick')magic.tap(0,actor.position,yaw,handOf(body,yaw,.5,1.18),dark?1:0);return true;
+  casting={kind,spec,target,yaw,care:!!care,t:spec.from,loosed:false};if(care)onEvent({type:'tending',x:care.x,z:care.z});const chain=kind==='quick'?magic.tap(0,actor.position,yaw,handOf(body,yaw,.5,1.18),dark?1:0)??0:0;throwing(body,kind,chain);casting.shown=shown;return true;
  }
  function loose(){
   const c=casting,body=bodies.get(active);c.loosed=true;gather=false;
@@ -326,8 +334,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(skill&&!skill.done){skill.t+=dt;if(!canAct())skill=null;else if(skill.t>=CAST.skillHold){skill.done=true;if(blessWait>0)sound('ui_error',{volume:.3});else{press=null;if(gather){magic.drop(0);gather=false;}begin('bless');}}}
   const body=bodies.get(active);if(press){
    press.t+=dt;if(!canAct()){endCast();return;}
-   if(press.t>=CAST.hold*.55&&!gather){const spec=CAST.charge;body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});gather=true;sound('v04_light_gather',{volume:1});}
-   if(gather){const spec=CAST.charge;casting=null;if(body.clipTime>spec.hold)body.play(spec.clip,{rate:0,loop:false});magic.charge(0,hero().position,heading(),handOf(body,heading(),.40,1.15),press.t,dark?1:0);const foe=nearestFoe(hero().position,CAST.reach,cameraYaw());if(foe){const want=Math.atan2(foe.actor.position.x-hero().position.x,foe.actor.position.z-hero().position.z)+(api.forwardYaw?.()??0);hero().rotation.y+=wrap(want-hero().rotation.y)*Math.min(1,dt*10);}}
+   if(press.t>=CAST.hold*.55&&!gather){throwing(body,'charge');gather=true;sound('v04_light_gather',{volume:1});}
+   if(gather){const spec=CAST.charge;casting=null;if(!shown&&body.clipTime>spec.hold)body.play(spec.clip,{rate:0,loop:false});magic.charge(0,hero().position,heading(),handOf(body,heading(),.40,1.15),press.t,dark?1:0);const foe=nearestFoe(hero().position,CAST.reach,cameraYaw());if(foe){const want=Math.atan2(foe.actor.position.x-hero().position.x,foe.actor.position.z-hero().position.z)+(api.forwardYaw?.()??0);hero().rotation.y+=wrap(want-hero().rotation.y)*Math.min(1,dt*10);}}
    return;
   }
   if(!casting)return;
@@ -362,6 +370,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   self.x+=x/l*step;self.z+=z/l*step;world().navigation?.constrain?.(self,beforeAlly,ALLY.radius,around.limit?.(beforeAlly));
   if(out.gait==='idle'&&!ally.busy&&step>.004){out.gait='walk';out.speed=Math.max(out.speed,1.3);}
  }
+ let allyThrow=0;
  function stepAlly(dt,inFight){
   if(!ally)return;const body=bodies.get(allyId),w=world(),nav=w.navigation,actor=hero(),b=battle();
   leader.x=actor.position.x;leader.z=actor.position.z;leader.yaw=heading();leader.hurt=1-(b?.playerHp??1)/(b?.playerMaxHp||1);around.unblessed=blessed<=0&&blessWait<=0&&!numb;
@@ -378,11 +387,11 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   }else if(out.act==='strike'&&strokes){
    const cut=strokes.cuts[Math.floor(Math.random()*strokes.cuts.length)];allyStroke={cut,target:out.target,hit:false};strokeAt=0;ally.hold(cut.seconds*.92);body.stroke(cut.write,{restart:true});placeSword(true);sound('v04_sword_swing',{volume:.3,rate:.94+Math.random()*.12,position:actor.position});
   }else if(out.act==='cast'){
-   const spec=CAST.quick;allyStroke={cast:spec,target:out.target,hit:false};strokeAt=0;ally.hold((spec.end-spec.from)/spec.rate);body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});magic.tap(1,body.place,ally.self.yaw,handOf(body,ally.self.yaw,.5,1.18),dark?1:0);
+   const spec=CAST.quick;allyStroke={cast:spec,target:out.target,hit:false};strokeAt=0;ally.hold((spec.end-spec.from)/spec.rate);throwing(body,'quick',(allyThrow=(allyThrow+2)%4));body.swing?.(wrap(ally.self.yaw-body.yaw));magic.tap(1,body.place,ally.self.yaw,handOf(body,ally.self.yaw,.5,1.18),dark?1:0);
   }else if(out.act==='bless'){
-   const spec=CAST.bless;allyStroke={cast:spec,bless:true,hit:false};strokeAt=0;ally.hold((spec.end-spec.from)/spec.rate);body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});
+   const spec=CAST.bless;allyStroke={cast:spec,bless:true,hit:false};strokeAt=0;ally.hold((spec.end-spec.from)/spec.rate);throwing(body,'bless');
   }else if(out.act==='heal'){
-   const spec=CAST.heal;allyStroke={cast:spec,heal:true,hit:false};strokeAt=0;ally.hold((spec.end-spec.from)/spec.rate);body.play(spec.clip,{rate:spec.rate,loop:false,restart:true,time:spec.from});
+   const spec=CAST.heal;allyStroke={cast:spec,heal:true,hit:false};strokeAt=0;ally.hold((spec.end-spec.from)/spec.rate);throwing(body,'heal');
   }
   if(allyStroke){
    strokeAt+=dt;const s=allyStroke;
@@ -401,8 +410,8 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   if(performing?.id===allyId){/* its own clip runs */}
   else if(!allyStroke&&!fencing){
    const drawn=blade&&(inFight||!!ally.focus);if(blade)placeSword(drawn);
-   if(out.gait==='run')body.play('Running',{rate:Math.max(.8,Math.min(1.3,out.speed/4.3))});
-   else if(out.gait==='walk')body.play('Casual_Walk',{rate:Math.max(.8,Math.min(1.6,out.speed/1.3))});
+   const step=stepsOf(allyId);if(out.gait==='run')body.play('Running',{rate:Math.max(step.least,Math.min(1.3,out.speed/(step.run??4.3)))});
+   else if(out.gait==='walk')body.play('Casual_Walk',{rate:Math.max(step.least,Math.min(1.6,out.speed/(step.walk??1.3)))});
    else if(out.gait==='turn'&&!drawn)body.play('Casual_Walk',STEPS);
    else if(out.gait==='guard'&&blade&&strokes)body.stroke(strokes.guard);
    else if(drawn&&strokes)body.stroke(strokes.guard);
@@ -431,6 +440,16 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   sight.copyFrom(head.absolutePosition);sight.y+=SIGHT.eyes;return 'elena';
  }
  const regards=()=>allyId==='joachim'&&seen?sight:null;
+ // Whom Elena looks at: whoever she casts at, and in a fight the foe nearest to her while she stands or gives way before it; running she looks where she goes.
+ const herEyes={x:0,y:0,z:0},herArms=[null,null];let herHead=null,herRig=null;
+ function aimHerEyes(){
+  if(!elenaMotionOn()||stageAct||mount.on||pillion||!members.includes('elena'))return;const she=bodies.get('elena'),living=she?.record?.living;if(!living?.watch||!she.shown||she.mode!=='clip')return;
+  const played=active==='elena',busy=played?!!casting||gather:!!allyStroke?.cast;if(played&&!playing||!busy&&(played?pace:ally?.pace??0)>2.3)return;
+  let foe=played?casting?.target??null:ally?.target??null,x,y,z;if(played&&casting?.care){x=near.x;z=near.z;y=she.place.y+.9;}
+  else{if(played&&casting&&(casting.kind==='heal'||casting.kind==='bless'))return;if(!foe?.active||!(foe.brain?.hp>0))foe=nearestFoe(she.place,busy?CAST.reach:SIGHT.near);if(!foe)return;const p=foe.actor.position;x=p.x;y=p.y+SIGHT.foeUp*(foe.height??1.7);z=p.z;}
+  if(herRig!==she.rig){herRig=she.rig;herHead=herRig.joint('Head')?.node??null;herArms[0]=herRig.joint('LeftArm')?.node??null;herArms[1]=herRig.joint('RightArm')?.node??null;}if(!herHead)return;
+  const mark=neckTo(herEyes,herHead,herArms,x,y,z,she.yaw);if(mark)living.watch(mark);
+ }
  function behold(dt){
   seen=stageAct||mount.on||pillion?null:beholds();if(!seen){looks=false;lookFor=0;return;}
   const he=bodies.get('joachim'),played=active==='joachim',speed=played?pace:ally?.pace??0;
@@ -506,16 +525,20 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    const riding=!!world().riding?.active;
    if(PARTY[active].style==='blade')body.follow(api.playerModel());
    else{
+    const step=stepsOf(active);
     const borrowed=BORROWED.test(state)||c?.airborne||c?.captured||c?.dead||c?.staggerRemaining>0||c?.groggy||riding;
-    if(borrowed)body.follow(api.playerModel());
+    // Down on the ground or out of a blow's way she has motions of her own (elena-motion.js): as long and as far as the warrior's.
+    const down=state==='knockdown'||state==='getUp',own=(down||state==='dodge')&&active==='elena'&&elenaMotionOn()&&!c?.airborne&&!c?.captured&&!riding&&!!body.length?.(HER_FALL.clip);body.stoop?.(own&&!down?HER_FALL.dart:0);
+    if(borrowed&&!own)body.follow(api.playerModel());
     else{
      here.x=actor.position.x;here.y=actor.position.y;here.z=actor.position.z;body.at(here.x,here.y,here.z,heading());
-     if(performing?.id===active){/* its own clip runs */}
-     else if(casting||gather){/* the cast's clip runs */if(body.mode!=='clip'){const spec=casting?.spec??CAST.charge;body.play(spec.clip,{rate:casting?spec.rate:0,loop:false,time:casting?.t??spec.hold});}}
+     if(own){if(state==='getUp'&&(c?.action?.time??0)>=HER_FALL.rise)body.play('Idle_Stand',{rise:HER_FALL.rising});else if(down)body.play(HER_FALL.clip,{loop:false,time:c?.action?.time??0,at:HER_FALL[state]});else body.play('Running',{rate:Math.max(.9,Math.min(1.5,pace/ELENA_PACE.run))});}
+     else if(performing?.id===active){/* its own clip runs */}
+     else if(casting||gather){/* the cast's clip runs */if(body.mode!=='clip'){const spec=casting?.spec??CAST.charge,show=casting?casting.shown:shown;body.play(show?.clip??spec.clip,{rate:casting||show?spec.rate:0,loop:false,time:casting?.t??spec.hold,at:show?.at??null});}}
      // Backing away with her face to it (user 2026-12-23: she had run forward on the spot while she went back): her own walk, backwards, with short steps.
-     else if(pace>.35&&ahead<-.35)body.play('Casual_Walk',{rate:-Math.max(.8,Math.min(1.55,pace/BACKWARD))});
-     else if(pace>2.3)body.play('Running',{rate:Math.max(.85,Math.min(1.45,pace/4.2))});
-     else if(pace>.35)body.play('Casual_Walk',{rate:Math.max(.85,Math.min(1.7,pace/1.25))});
+     else if(pace>.35&&ahead<-.35)body.play('Casual_Walk',{rate:-Math.max(step.least,Math.min(1.55,pace/(step.back??BACKWARD)))});
+     else if(pace>2.3)body.play('Running',{rate:Math.max(step.least,Math.min(1.45,pace/(step.run??4.2)))});
+     else if(pace>.35)body.play('Casual_Walk',{rate:Math.max(step.least,Math.min(1.7,pace/(step.walk??1.25)))});
      else body.play('Idle_Stand');
     }
    }
@@ -576,7 +599,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
  function drawRider(one,dt,enabled,riding){
   const body=bodies.get(one.id);if(!body)return;body.show(enabled);const made=climber(one);
   if(one.t>0&&riding.saddle){
-   seat.dt=dt;(one===mount.rear?seat.behind:seat.front).mounted=ease(.66,.98,one.t);seat.front.shared=mount.duo&&mount.rear.t>.45;climb.saddle=riding.saddle;climb.seated=made.seated;climb.down=one.down;climb.heading=mount.heading;made.draw(one.t,climb);
+   seat.dt=dt;(one===mount.rear?seat.behind:seat.front).mounted=ease(.80,.97,one.t);seat.front.shared=mount.duo&&mount.rear.t>.45;climb.saddle=riding.saddle;climb.seated=made.seated;climb.down=one.down;climb.heading=mount.heading;made.draw(one.t,climb);
    if(one===mount.front){
     hangIrons(mount.duo?null:one.id,ease(.72,1,one.t));
     if(mount.iron>0&&one.t>=1)made.lend(ease(0,1,mount.iron),riding.saddle);

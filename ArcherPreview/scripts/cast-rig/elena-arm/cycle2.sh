@@ -1,0 +1,3 @@
+# cycle2.sh NAME : 모든 판(클립, 장면, 말)의 자세로 안감을 두 번 다듬고 싼다
+cd /home/claude/joints/arm/n; R=/home/claude/ranke0802/moonforest/ArcherPreview/src/v03; rm -f inset.npy dropped.npy; (cd ..; PC=28 python3 n/pack.py n/$1.glb $R/data/elena-cape-drape.js >/dev/null)
+for k in 1 2; do cp $1.glb $R/models/apprentice-elena-sleeves.glb; node capepos.mjs $PWD/$1.glb cp5 >/dev/null 2>&1; POS=cpS node dumpstage2.mjs >/dev/null 2>&1; POS=/home/claude/joints/arm/n/cpR MODE=duo,elena IMG=0 TOP=0 OUT=/tmp/ride-arm node --test ride.mjs >/dev/null 2>&1; (cd ..; python3 n/inset.py n/cp5,n/cpS,n/cpR | tail -1; PC=28 python3 n/pack.py n/$1.glb $R/data/elena-cape-drape.js | grep -a "걷은\|glb"); done

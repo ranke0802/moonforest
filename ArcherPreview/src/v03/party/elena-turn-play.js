@@ -3,12 +3,13 @@
 // witch is the player's body: the boss model, held off its own mind (storyHold), stands where the player stands and does what she does.
 //
 // Lifetime: made when the step comes near (warm), all of it gone with clear(): the bout is over, the map is left, the title.
+import {MOURNING_SIZE_SCALE} from '../../elena-spec.js';
 const STEP=Object.freeze({id:'saint',kind:'elena'}),MAP='witch-cave';
 // Metres a second of her own walk, seconds into her cast at which the light leaves the player's hand, how far back and how much higher the camera goes: her
 // body is four metres high and stood before the one she fights.
-const GAIT=1.35,CAST=Object.freeze({at:1.0,rate:1.7}),BACK=8,ABOVE=.42;
+const GAIT=1.35,OWN=.33679936916927244*MOURNING_SIZE_SCALE,CAST=Object.freeze({at:1.0,rate:1.7}),BACK=8,ABOVE=.42;
 export function createElenaTurnPlay({api,doc=globalThis.document,t=key=>key,party,ground=()=>0,load=()=>import('../elena-fight.js')}){
- let fight=null,warming=null,serial=0,phase=null,left=0,witch=null,zoomed=null,clip=null,clock=0,action=0,at=null,yaw=0,rival=null;
+ let fight=null,warming=null,serial=0,phase=null,left=0,witch=null,zoomed=null,clip=null,clock=0,action=0,at=null,yaw=0,rival=null,reach=0;
  const motion={clipTime:0,actionId:'played-idle',loop:true},battle=()=>api.battle,player=()=>api.getPlayer?.()??null;
  // Rika as the cut knows its hero: a place and a turn. The cut may set her aside, seven metres from the altar.
  const stand={position:{get x(){return rival?.self.x??0;},set x(v){if(rival)rival.self.x=v;},get z(){return rival?.self.z??0;},set z(v){if(rival)rival.self.z=v;},get y(){return ground(rival?.self.x??0,rival?.self.z??0);},set y(v){}},rotation:{get y(){return rival?.self.yaw??0;},set y(v){if(rival)rival.self.yaw=v;}}};
@@ -33,6 +34,12 @@ export function createElenaTurnPlay({api,doc=globalThis.document,t=key=>key,part
   const p=player()?.position,actor=witch?.actor;if(!p||!actor)return;
   const went=at?Math.hypot(p.x-at.x,p.z-at.z):0;at={x:p.x,z:p.z};const pace=dt>0&&went<2?went/dt:0,facing=party.body?.('elena')?.yaw??yaw,cast=party.cast??null;
   yaw=facing;actor.position.x=p.x;actor.position.z=p.z;actor.position.y=ground(p.x,p.z);if(actor.rotation)actor.rotation.y=yaw;
+  // Turned as heavy a body turns, steps that keep to the ground, a hand that goes up and comes down (elena-motion.js).
+  const acting=witch.acting;if(acting?.turn){acting.turn(dt);acting.tread(pace,OWN);
+   const casts=!!(cast||party.gathering);if(casts){const spec=cast?.spec,to=cast?CAST.at+(cast.t-(spec?.at??cast.t))*CAST.rate/Math.max(.5,spec?.rate??1)+.18:CAST.at*.95;reach+=Math.max(-dt*2.6,Math.min(dt*6.4,to-reach));if(clip!=='cast'){clip='cast';action++;reach=Math.min(reach,.01);}
+    motion.clipTime=Math.max(.001,Math.min(2.9,reach));motion.loop=false;motion.actionId='played-'+action;witch.animator.transition('cast',motion);}
+   else{reach=0;const name=pace>.3?'walk':'idle';if(clip!==name){clip=name;action++;}motion.clipTime=0;motion.loop=true;motion.actionId='played-'+action;witch.animator.transition(name,motion);}
+   witch.animator.update(dt);return;}
   clock+=dt;const length=name=>Math.max(.4,witch.brain?.durations?.[name]??witch.animator?.durations?.[name]??3);
   if(cast||party.gathering){const spec=cast?.spec,time=cast?Math.max(0,CAST.at+(cast.t-(spec?.at??cast.t))*CAST.rate/Math.max(.5,spec?.rate??1)):CAST.at*.72;play('cast',Math.min(length('cast')-.02,time),false);}
   else if(pace>.3)play('walk',(clock*Math.max(.7,Math.min(1.9,pace/GAIT)))%length('walk'),true);

@@ -1,6 +1,6 @@
 import {Vector3} from '@babylonjs/core';
 import {BossEncounter} from './boss-encounter.js';
-import {DEATH_RAY_INTERVAL,ElenaBrain,ELENA_HOME,ELENA_SIZE,ELENA_SPELLS,MOURNING_MOVEMENT,MOURNING_SIZE,MOURNING_SIZE_SCALE,MOURNING_WALK_RATE} from './elena-spec.js';
+import {DEATH_RAY_INTERVAL,ElenaBrain,ELENA_HOME,ELENA_SIZE,ELENA_SPELLS,MOURNING_MOVEMENT,MOURNING_SIZE,MOURNING_SIZE_SCALE,MOURNING_WALK_RATE,spellImpact} from './elena-spec.js';
 import {createElenaContact} from './elena-style.js';
 import {GroundSpellTelegraph,spellContains} from './elena-ground-magic.js';
 import {shieldIntercepts} from './player-strikes.js';
@@ -18,7 +18,13 @@ import {hasLineOfSight} from './combat-runtime-core.js';
 export class ElenaEncounter extends BossEncounter {
   constructor(...args){super(...args);this.kind='elena';this.phase=1;this.home=ELENA_HOME;this.displayName='타락한 성녀 · 엘레나';this.radius=ELENA_SIZE.radius;this.stopDistance=ELENA_SIZE.stopDistance;this.separationRadius=ELENA_SIZE.separationRadius;this.sizeScale=ELENA_SIZE.scale;this.reviewFocusHeight=ELENA_SIZE.reviewFocusHeight;this.healthAnchor=new Vector3();this.engaged=false;this.motionRootTravel=false;}
   createBrain(durations){return new ElenaBrain(durations,{chapterMagic:this.world.edition==='moonforest-0.4'});}
+  // 0.4's Fallen Saint in her robe (v03/fallen-boss.js): the cast's look, cloth and living face on this body. Everybody else is as before.
+  // How she moves in the fight (0.4, v03/elena-motion.js): looks only. 0.3 never asks for that file.
+  async prepareAssetAsync(preparation){await super.prepareAssetAsync?.(preparation);if(this.world.edition==='moonforest-0.4')this.motionKit??=await preparation.wait(import('./v03/elena-motion.js'),'elena-motion');if(this.phase===1&&this.config?.dress==='fallen'){this.dress=await preparation.wait(import('./v03/fallen-boss.js'),'elena-dress');this.outlineProfile=this.dress.outlineProfile;}}
+  preparePaint(){if(this.phase===1&&this.dress)this.dress.paint(this.asset);else super.preparePaint();}
+  async finishPaint(preparation){if(this.phase===1&&this.dress){await preparation.step('elena-dress',()=>this.dress.finish(this.asset,this.actor,this.config.scale));await preparation.step('elena-stance',()=>this.dress.stand?.(this.asset));}}
   async prepareAuxiliary(preparation){
+    if(this.phase===1&&this.dress&&!this.life)await preparation.wait(this.lifeComing??=this.dress.enliven(this).then(life=>{this.life=life;this.lifeComing=null;}),'elena-life');
     if(!this.spell&&this.world.edition==='moonforest-0.4'){
       const {ChapterElenaMagic}=await preparation.wait(import('./v03/elena-chapter-magic.js'),'elena-magic');
       preparation.check();
@@ -28,7 +34,13 @@ export class ElenaEncounter extends BossEncounter {
     if(!this.contact)await preparation.step('contact-resources',()=>{this.contact=createElenaContact(this.world);this.contact.mesh.metadata={...this.contact.mesh.metadata,moonforestWarmMaterial:true};});
     if(!this.contact.prepared){await prepareBossShaders({meshes:[this.contact.mesh]},{preparation});preparation.check();this.contact.prepared=true;}
   }
-  async summon(...args){if(this.loading)return;this.spell?.endFight?.();this.magicStopped=false;this.residentPoseDeferred=false;this.residentPosePrepared=false;await super.summon(...args);this.home={x:this.actor.position.x,z:this.actor.position.z};this.repositionTarget=null;this.locomotion?.reset();this.transformRequested=false;this.contact??=createElenaContact(this.world);if(this.phase===1)this.contact.mesh.scaling.set(ELENA_SIZE.contactScale,1,ELENA_SIZE.contactScale);this.spell??=new GroundSpellTelegraph(this.world);this.spell.reset();const ground=this.config.catalog?.find(c=>c.name===this.brain.idle)?.groundTrack;this.residentIdleGround=ground?.length&&ground.every(v=>v===ground[0])?ground[0]:null;}
+  async summon(...args){if(this.loading)return;this.spell?.endFight?.();this.magicStopped=false;this.residentPoseDeferred=false;this.residentPosePrepared=false;await super.summon(...args);this.setActing();this.home={x:this.actor.position.x,z:this.actor.position.z};this.repositionTarget=null;this.locomotion?.reset();this.transformRequested=false;this.contact??=createElenaContact(this.world);if(this.phase===1)this.contact.mesh.scaling.set(ELENA_SIZE.contactScale,1,ELENA_SIZE.contactScale);this.spell??=new GroundSpellTelegraph(this.world);this.spell.reset();const ground=this.config.catalog?.find(c=>c.name===this.brain.idle)?.groundTrack;this.residentIdleGround=ground?.length&&ground.every(v=>v===ground[0])?ground[0]:null;}
+  setActing(){
+    const kit=this.motionKit;if(!kit||!this.carrier||!this.animator){this.acting=null;return;}
+    if(!kit.elenaMotionOn()||this.phase===1&&!this.dress){this.acting?.reset();this.acting=null;return;}
+    if(this.acting?.carrier!==this.carrier){this.acting=this.phase===2?kit.createWitchActing(this):kit.createSaintActing(this,{spellImpact});this.acting.carrier=this.carrier;}
+    this.acting.reset();
+  }
   healthBarPosition(){return this.healthAnchor.copyFrom(this.actor.position).addInPlaceFromFloats(0,ELENA_SIZE.bodyHeight+.3,0);}
   hide(){this.spell?.endFight?.();this.magicStopped=true;this.residentPoseDeferred=false;this.residentPosePrepared=false;this.brain?.cancelCast();if(this.phase===2)this.brain?.cancelMovement();super.hide();this.contact?.hide();this.spell?.reset();this.engaged=false;this.repositionTarget=null;this.chargeOrigin=null;this.locomotion?.reset();}
   updateRenderRange(camera){super.updateRenderRange(camera);if(this.renderVisible!==false&&this.fogVisible!==false)this.prepareVisiblePose();this.contact?.update(this.actor,this.active&&!this.corpseGone&&this.renderVisible!==false,this.death.opacity);}
@@ -123,7 +135,7 @@ export class ElenaEncounter extends BossEncounter {
     if(!this.spell.plan||this.spell.serial!==aimSerial){
       if(multiRay&&shotIndex>0&&!this.reviewMode){
         const dx=aim.x-origin.x,dz=aim.z-origin.z;
-        if(dx*dx+dz*dz>.0025)this.actor.rotation.y=Math.atan2(dx,dz);
+        if(dx*dx+dz*dz>.0025){this.actor.rotation.y=Math.atan2(dx,dz);this.acting?.keep?.();}
       }
       this.spell.aim(aimSerial,spec.pattern,origin,aim,{range:spec.range,bossRadius:spec.magic==='ray'?Math.min(this.radius*.55,.85):this.radius+.3,
         scale:this.phase===2?MOURNING_SIZE_SCALE:1,halfWidth:spec.halfWidth,halfAngle:spec.halfAngle,targetRadius:spec.area,magic:spec.magic});
@@ -180,7 +192,7 @@ export class ElenaEncounter extends BossEncounter {
     }
     if(this.phase===2)this.animator.gaitRate=MOURNING_MOVEMENT.walkSpeed/((this.config.motion?.baseWalkSpeed??.3368)*MOURNING_SIZE_SCALE);
     if(this.canDeferResidentPose()){this.residentPoseDeferred=true;this.residentPoseState=state;this.residentPoseTime=this.brain.time;}
-    else{this.animator.transition(state,{clipTime:this.brain.time,actionId:this.brain.serial,loop:true,staggerRemaining:this.brain.stagger});this.animator.update(dt);}
+    else{const options={clipTime:this.brain.time,actionId:this.brain.serial,loop:true,staggerRemaining:this.brain.stagger};this.animator.transition(this.acting?.show(options)??state,options);this.animator.update(dt);}
     this.ring.isVisible=false;applyHitFlash(this.asset.meshes,this.brain.flash,this.brain.flashDuration);
     this.spell?.reset();
   }
@@ -202,7 +214,7 @@ export class ElenaEncounter extends BossEncounter {
       if(moving){const before=this.actor.position.clone(),speed=(this.phase===2?.673:1.1)*(movement.run?1.5:1);this.actor.position.x+=movement.x*speed*dt;this.actor.position.z+=movement.z*speed*dt;this.actor.rotation.y=Math.atan2(movement.x,movement.z);this.movementNavigation?.constrain(this.actor.position,before,this.radius,ENEMY_ARENA_RADIUS);this.world.terrain?.place(this.actor.position);}
     }
     this.animator.gaitRate=this.phase===2?(movement.run?3/MOURNING_SIZE_SCALE:MOURNING_WALK_RATE):(movement.run?3:2);
-    this.animator.transition(this.brain.state,{clipTime:this.brain.time,castVariant:this.brain.spell?.motion,actionId:this.brain.serial,loop:moving,staggerRemaining:this.brain.stagger});this.animator.update(dt);this.ring.isVisible=false;
+    const options={clipTime:this.brain.time,castVariant:this.brain.spell?.motion,actionId:this.brain.serial,loop:moving,staggerRemaining:this.brain.stagger};this.animator.transition(this.acting?.show(options)??this.brain.state,options);this.animator.update(dt);this.ring.isVisible=false;
   }
   // Phase one falls only to rise as the mourning witch (MourningElenaEncounter, phase 2): its fall is not the fight's end.
   get risesAgain(){return this.phase===1;}

@@ -24,6 +24,7 @@ import { createDuelRival, guardName, rivalLevelName, rivalLevelNote, RIVAL_DIFFI
 import { loadTrackedContainer } from '../map-container.js';
 import { blockBodies } from './body-block.js';
 import { RING, ringBeside } from './sparring-ring.js';
+import { careForClips } from './joint-care.js';
 import { t } from './i18n.js';
 import { createInkShadowLook } from './ink-shadow-look.js';
 
@@ -404,6 +405,7 @@ export function createVillageDoppelganger({
     applyCharacterSurfaceStyle(container, 'player');
     attachCharacterOutlines(container, 'warrior');
 
+    careForClips(container, { id: 'warrior-v3', scene });
     const anim = new CharacterAnimator(container.animationGroups, config.animations, {
       bindingCacheSize: Object.keys(config.animations).length,
       prewarmBindings: true,

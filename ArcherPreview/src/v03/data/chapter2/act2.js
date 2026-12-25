@@ -105,7 +105,7 @@ export const ACT2=Object.freeze({
   ["요아힘",0,"춥지는 않고요.","Not cold?","寒くは、ないですか。","冷不冷？","Có lạnh không?"],
   {e:{face:"shy"}},
   ["엘레나",1,"…조금요.","…A little.","…少し。","……有一点。","…Một chút."],
-  {cam:"two",j:{face:"warm",pose:"sitClose",look:"e",at:[-.21,0,10]},e:{face:"warm"}},
+  {cam:"two",j:{face:"warm",pose:"sitClose",look:"e",at:[-.33,0,12]},e:{face:"warm"}},
   ["요아힘",0,"그 정도는 바라도 될 겁니다. 제가 여신님이면 그건 봐 드립니다.","That much you’re allowed to want. If I were the goddess, I’d let it pass.","それくらいは望んでいいはずです。俺が女神様なら、見逃します。","这点小事总可以想要吧。我要是女神，就当没看见。","Chừng đó thì cô được phép mong. Nếu tôi là nữ thần, tôi sẽ bỏ qua."],
  ],
  'c2-wake':[

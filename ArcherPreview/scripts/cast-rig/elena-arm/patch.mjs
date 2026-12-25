@@ -1,0 +1,25 @@
+// patch.mjs in.glb work.json out.glb : 몸(primitive 1)의 배열과 뼈대만 바꾸고 나머지(머리, 그림, 클립)는 바이트까지 그대로 둔다. RAW=1 이면 압축하지 않는다.
+import fs from 'node:fs';import {MeshoptDecoder as D,MeshoptEncoder as E} from '/home/claude/ranke0802/moonforest/ArcherPreview/node_modules/meshoptimizer/index.js';
+await D.ready;await E.ready;const [,,src,work,out]=process.argv,b=fs.readFileSync(src),n=b.readUInt32LE(12),j=JSON.parse(b.toString('utf8',20,20+n)),bin=b.subarray(28+n),w=JSON.parse(fs.readFileSync(work));
+const real=j.buffers.findIndex((x,i)=>i===0),chunks=[];let at=0;const put=d=>{const o=at,p=(4-d.length%4)%4;chunks.push(Buffer.from(d.buffer??d,d.byteOffset??0,d.byteLength??d.length),Buffer.alloc(p));at+=d.length+p;return o;};
+const name='EXT_meshopt_compression',ext=v=>v.extensions?.[name];
+const body=j.meshes[0].primitives.find(p=>/body$/.test(j.materials[p.material].name)),head=j.meshes[0].primitives.find(p=>p!==body);
+// 이 접근자만 새 뷰로
+const fresh=[];const add=(data,count,stride,mode,filter='NONE')=>{fresh.push({data,count,stride,mode});return j.bufferViews.length+fresh.length-1;};
+const T={POSITION:Float32Array,NORMAL:Int8Array,TEXCOORD_0:Uint16Array,JOINTS_0:Uint8Array,WEIGHTS_0:Uint8Array},read=(k)=>{const f=fs.readFileSync(w[k]);return new T[k](f.buffer,f.byteOffset,f.length/T[k].BYTES_PER_ELEMENT);};
+for(const k of Object.keys(T)){const a=j.accessors[body.attributes[k]],arr=read(k),c={POSITION:3,NORMAL:4,TEXCOORD_0:2,JOINTS_0:4,WEIGHTS_0:4}[k],count=arr.length/c,stride=c*arr.BYTES_PER_ELEMENT;if(count!==a.count)throw new Error(k+' '+count+' '+a.count);a.bufferView=add(new Uint8Array(arr.buffer,arr.byteOffset,arr.byteLength),count,stride,'ATTRIBUTES');a.byteOffset=0;if(k==='POSITION'){a.min=[0,1,2].map(q=>{let m=1e9;for(let i=q;i<arr.length;i+=3)m=Math.min(m,arr[i]);return m;});a.max=[0,1,2].map(q=>{let m=-1e9;for(let i=q;i<arr.length;i+=3)m=Math.max(m,arr[i]);return m;});}}
+{const f=fs.readFileSync(w.indices),arr=new Uint16Array(f.buffer.slice(f.byteOffset,f.byteOffset+f.length)),a=j.accessors[body.indices];a.count=arr.length;a.componentType=5123;a.bufferView=add(new Uint8Array(arr.buffer),arr.length,2,'TRIANGLES');a.byteOffset=0;}
+// 뼈대
+const skin=j.skins[0],ibmA=j.accessors[skin.inverseBindMatrices],find=s=>j.nodes.findIndex(q=>q.name===s||q.name==='mixamorig:'+s);
+const view=i=>{const v=j.bufferViews[i],e=ext(v);if(!e)return {d:bin.subarray(v.byteOffset??0,(v.byteOffset??0)+v.byteLength),stride:v.byteStride};const d=new Uint8Array(e.count*e.byteStride);D.decodeGltfBuffer(d,e.count,e.byteStride,bin.subarray(e.byteOffset??0,(e.byteOffset??0)+e.byteLength),e.mode,e.filter);return {d:Buffer.from(d.buffer),stride:e.byteStride};};
+{const {d,stride}=view(ibmA.bufferView),o=ibmA.byteOffset??0,m=new Float32Array((ibmA.count+w.joints.length)*16);for(let i=0;i<ibmA.count;i++)for(let k=0;k<16;k++)m[i*16+k]=d.readFloatLE(o+i*(stride||64)+k*4);
+ w.joints.forEach((q,i)=>{j.nodes.push({name:q.name,translation:q.t,rotation:q.r});const at=j.nodes.length-1;(j.nodes[find(q.parent)].children??=[]).push(at);skin.joints.push(at);m.set(q.ibm,(ibmA.count+i)*16);});
+ ibmA.count+=w.joints.length;ibmA.bufferView=add(new Uint8Array(m.buffer),ibmA.count,64,'ATTRIBUTES');ibmA.byteOffset=0;}
+// 쓰이는 뷰만 옮긴다
+const all=[...j.bufferViews,...fresh.map(f=>({fresh:f}))],used=new Map(),need=[];const use=i=>{if(!used.has(i)){used.set(i,need.length);need.push(i);}return used.get(i);};
+for(const a of j.accessors)if(a.bufferView!=null)a.bufferView=use(a.bufferView);for(const im of j.images??[])if(im.bufferView!=null)im.bufferView=use(im.bufferView);
+let virtual=0;const views=need.map(i=>{const v=all[i];if(v.fresh){const {data,count,stride,mode}=v.fresh;let e;if(mode==='TRIANGLES')e=E.encodeGltfBuffer(data,count,stride,'TRIANGLES');else e=E.encodeGltfBuffer(data,count,stride,'ATTRIBUTES');const q=new Uint8Array(count*stride);D.decodeGltfBuffer(q,count,stride,e,mode);if(mode==='ATTRIBUTES'&&Buffer.compare(Buffer.from(q),Buffer.from(data)))throw new Error('묶음이 다르다');
+  const r={buffer:1,byteOffset:virtual,byteLength:count*stride,target:mode==='TRIANGLES'?34963:stride===64?undefined:34962,extensions:{[name]:{buffer:0,byteOffset:put(e),byteLength:e.length,mode,count,byteStride:stride}}};if(mode==='ATTRIBUTES'&&stride!==64)r.byteStride=stride;virtual+=(count*stride+3)&~3;return r;}
+ const c=structuredClone(v),e=ext(c);if(e){e.byteOffset=put(bin.subarray(e.byteOffset??0,(e.byteOffset??0)+e.byteLength));e.buffer=0;c.byteOffset=virtual;c.buffer=1;virtual+=(c.byteLength+3)&~3;}else{c.byteOffset=put(bin.subarray(c.byteOffset??0,(c.byteOffset??0)+c.byteLength));c.buffer=0;}return c;});
+j.bufferViews=views;const fb=j.buffers[1]??{extensions:{[name]:{fallback:true}}};j.buffers=[{byteLength:at},{...fb,byteLength:virtual}];
+let s=Buffer.from(JSON.stringify(j));s=Buffer.concat([s,Buffer.alloc((4-s.length%4)%4,32)]);const h=Buffer.alloc(20);h.write('glTF');h.writeUInt32LE(2,4);h.writeUInt32LE(28+s.length+at,8);h.writeUInt32LE(s.length,12);h.write('JSON',16);const c=Buffer.alloc(8);c.writeUInt32LE(at,0);c.write('BIN\0',4);fs.writeFileSync(out,Buffer.concat([h,s,c,...chunks]));console.log(out,b.length,'->',28+s.length+at);

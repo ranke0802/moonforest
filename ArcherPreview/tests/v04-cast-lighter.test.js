@@ -19,7 +19,7 @@ await MeshoptDecoder.ready;
 MeshoptCompression._Default={decodeGltfBufferAsync:async(input,count,stride,mode,filter)=>{const out=new Uint8Array(count*stride);MeshoptDecoder.decodeGltfBuffer(out,count,stride,input,mode,filter);return out;},dispose(){}};
 async function load(scene,url){
  const container=await readBinaryMapContainer(scene,readFileSync(fileURLToPath(url)),'',{skipMaterials:true,fileName:'cast.glb'}),extra=new Set();
- for(const mesh of container.meshes)if(mesh.getTotalVertices()>0){const who=/(elena|joachim)(?:-head2)?\.glb/.exec(String(url))?.[1],paint=new PBRMaterial(who?who+(/primitive0$/.test(mesh.name)?'-head':'-body'):'paint',scene);mesh.material=paint;extra.add(paint);}
+ for(const mesh of container.meshes)if(mesh.getTotalVertices()>0){const who=/(elena|joachim)(?:-head2|-sleeves)?\.glb/.exec(String(url))?.[1],paint=new PBRMaterial(who?who+(/primitive0$/.test(mesh.name)?'-head':'-body'):'paint',scene);mesh.material=paint;extra.add(paint);}
  container.addAllToScene();const nodes=new Set([...container.meshes,...container.transformNodes]),meshes=container.meshes.slice();
  return {meshes,transformNodes:container.transformNodes,skeletons:container.skeletons,animationGroups:container.animationGroups,rootNodes:[...nodes].filter(node=>!nodes.has(node.parent)),own:m=>extra.add(m),
   dispose(){for(const g of container.animationGroups)g.dispose();for(const m of meshes)if(!m.isDisposed())m.dispose(false,false);container.dispose();for(const m of extra)m.dispose(false,false);extra.clear();}};

@@ -46,7 +46,7 @@ export class MourningElenaEncounter extends ElenaEncounter {
     const cached=this.bodyContactCache;
     // Casting arms are attack volumes. When both actors stand still their
     // independent animation must not pump the boss root back and forth.
-    if(cached&&cached.brain===this.brain&&cached.player===player&&Math.abs(cached.px-p.x)<.003&&Math.abs(cached.py-p.y)<.003&&Math.abs(cached.pz-p.z)<.003&&Math.abs(cached.x-root.x)<.003&&Math.abs(cached.y-root.y)<.003&&Math.abs(cached.z-root.z)<.003&&Math.abs(cached.yaw-this.actor.rotation.y)<.003)return cached.separation;
+    if(cached&&cached.brain===this.brain&&cached.player===player&&Math.abs(cached.px-p.x)<.003&&Math.abs(cached.py-p.y)<.003&&Math.abs(cached.pz-p.z)<.003&&Math.abs(cached.x-root.x)<.003&&Math.abs(cached.y-root.y)<.003&&Math.abs(cached.z-root.z)<.003&&Math.abs(cached.yaw-this.actor.rotation.y-(this.acting?.offset??0))<.003)return cached.separation;
     this.animator?.ensurePoseCurrent?.();
     const capsules=this.hurtCapsules(),radius=dimensions.moveRadius,low=p.y+radius,high=p.y+dimensions.height-radius,ux=dx/distance,uz=dz/distance;
     const overlaps=trial=>{const x=root.x+ux*trial,z=root.z+uz*trial;for(const capsule of capsules){const [a,b]=capsule.points,r=capsule.radius+radius+.015;if(Math.min(a[1],b[1])-r>high||Math.max(a[1],b[1])+r<low)continue;if(uprightDistanceSquared(x,z,low,high,a,b)<r*r)return true;}return false;};
@@ -63,7 +63,7 @@ export class MourningElenaEncounter extends ElenaEncounter {
       if(overlaps(hi))separation=broad;
       else {lo=Math.max(distance,hi-.06);for(let i=0;i<8;i++){const mid=(lo+hi)/2;if(overlaps(mid))lo=mid;else hi=mid;}separation=Math.max(comfort,hi);}
     }
-    const state=this.bodyContactCache??={};Object.assign(state,{brain:this.brain,player,px:p.x,py:p.y,pz:p.z,x:root.x,y:root.y,z:root.z,yaw:this.actor.rotation.y,separation});
+    const state=this.bodyContactCache??={};Object.assign(state,{brain:this.brain,player,px:p.x,py:p.y,pz:p.z,x:root.x,y:root.y,z:root.z,yaw:this.actor.rotation.y+(this.acting?.offset??0),separation});
     return separation;
   }
   prepareAsset(){
@@ -126,7 +126,7 @@ export class MourningElenaEncounter extends ElenaEncounter {
   }
   healthBarPosition(){return this.healthAnchor.copyFrom(this.actor.position).addInPlaceFromFloats(0,MOURNING_SIZE.bodyHeight+.3,0);}
   alignPose(){
-    const offset=this.config.centerOffset??[0,0,0];this.carrier.position.set(...offset);
+    const offset=this.config.centerOffset??[0,0,0];this.carrier.position.set(offset[0],offset[1],offset[2]);this.acting?.place(this.carrier);
     this.actor.computeWorldMatrix();this.carrier.computeWorldMatrix();
   }
   hurtCapsules(){

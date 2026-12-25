@@ -5,7 +5,7 @@ const profiles=new WeakMap();
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 function profile(shield){
  const geometry=shield.geometry;if(!geometry)return null;if(profiles.has(geometry))return profiles.get(geometry);
- const positions=shield.getVerticesData('position');if(!positions)return null;
+ const positions=(shield.board??shield).metadata?.asItCame??shield.getVerticesData('position');if(!positions)return null;// (a board seated on the arm: v03/shield-seat.js)
  const points=[];let front=-Infinity;for(let i=0;i<positions.length;i+=3){points.push([positions[i],positions[i+1]]);front=Math.max(front,positions[i+2]);}
  points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const lower=[],upper=[];
  for(const point of points){while(lower.length>=2&&cross(lower.at(-2),lower.at(-1),point)<=0)lower.pop();lower.push(point);}
@@ -42,8 +42,9 @@ export class WolfV02ShieldSweep{
   if(result.state!=='shieldPush'||result.actionId==null||result.clipTime<strike.from-.25||result.clipTime>strike.to+.25){this.reset();return input;}
   const continuous=this.history&&this.action===result.actionId&&result.clipTime>=this.time&&result.clipTime-this.time<.5,window=input?.contacts?.find(contact=>contact.window?.id==='shield-push')?.window;
   const from=continuous?this.time:result.clipTime,span=Math.max(1e-9,result.clipTime-from),a=continuous?Math.max(0,Math.min(1,((window?.from??from)-from)/span)):1,b=continuous?Math.max(0,Math.min(1,((window?.to??result.clipTime)-from)/span)):1;
+  const world=shield.getWorldMatrix();
   for(const row of this.rows)for(let endpoint=0;endpoint<2;endpoint++){
-   Vector3.TransformCoordinatesToRef(row.local[endpoint],shield.getWorldMatrix(),this.point);const now=row.now[endpoint],old=row.old[endpoint];now[0]=this.point.x;now[1]=this.point.y;now[2]=this.point.z;
+   Vector3.TransformCoordinatesToRef(row.local[endpoint],world,this.point);const now=row.now[endpoint],old=row.old[endpoint];now[0]=this.point.x;now[1]=this.point.y;now[2]=this.point.z;
    for(let axis=0;axis<3;axis++){const previous=continuous?old[axis]:now[axis];row.contact.previous[endpoint][axis]=previous+(now[axis]-previous)*a;row.contact.blade[endpoint][axis]=previous+(now[axis]-previous)*b;old[axis]=now[axis];}
    row.contact.window=window;
   }

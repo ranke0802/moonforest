@@ -152,12 +152,14 @@ export class BossModelLibrary {
       const pending=(async()=>{
         check();
         const url=new URL(`${import.meta.env?.BASE_URL??'/'}assets/${this.manifest}.json`,location.href);
-        const config=await lifetime.wait(readMapManifest(url,{timeoutMs,timers,signal:lifetime.signal}));check();
+        // source: a body of the edition's own instead of the manifest's ({url,config}; 0.4's Fallen Saint, v03/fallen-boss.js); null: the manifest's.
+        const own=this.options.source?await lifetime.run(()=>this.options.source()):null;check();
+        const config=own?.config??await lifetime.wait(readMapManifest(url,{timeoutMs,timers,signal:lifetime.signal}));check();
         // This loader owns partial/late containers through the same lifetime.
         // A decoder latched failed by an earlier scenery timeout must not make
         // every later monster model fail; start this load on a clean worker.
         recoverMeshoptWorkerPool();
-        const container=await loadBossModelContainer(this.scene,new URL(config.model,url),{lifetime});
+        const container=await loadBossModelContainer(this.scene,own?.url??new URL(config.model,url),{lifetime});
         try{check();for(const group of container.animationGroups)group.stop();check();}
         catch(error){container.dispose();throw error;}
         this.config=config;this.container=container;this.loads++;

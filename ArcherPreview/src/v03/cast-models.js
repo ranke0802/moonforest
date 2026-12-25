@@ -15,13 +15,14 @@ import {createSeatedInstructor} from './seated-instructor.js';
 import {withResidentFaceRig} from './resident-face-models.js';
 import {createFaceLine} from './face-line.js';
 import jeffreyLines from './data/face-line-jeffrey.json' with {type:'json'};
-import {DIRECT_CAST,createDirectCastWorld} from './cast-direct.js';
+import {castSpec,createDirectCastWorld} from './cast-direct.js';
 import {createCastLife} from './cast-life.js';
 import {lightenCast} from './cast-lighter.js';
 import {STANCES,createStance} from './villager-stance.js';
 import {createRunStep} from './cast-run.js';
 import {blockBodies} from './body-block.js';
 import {loadSharedPaint} from './shared-paint.js';
+import {careForClipsInTurn} from './joint-care.js';
 
 // The driver (coachman), Halian (chief-son) and young Elena have models of their own (cast-direct.js,
 // 2026-12-02); they used to borrow the blacksmith and the vigilante sheets.
@@ -176,7 +177,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
  function create(scene,key,{id=key,requireModel=false}={}){
   if(key==='sword-instructor')return createSeatedInstructor(scene);
   // A role with a model of its own (cast-direct.js) loads it per actor; the rest share the NPC runtime.
-  const direct=DIRECT_CAST[key]??null,assetId=direct?.id??CAST_MODELS[key];
+  const direct=castSpec(key)??null,assetId=direct?.id??CAST_MODELS[key];
   if(!assetId)return fallback(scene,key,{id});
   const spec=ACTOR_VISUALS[key]??{label:key,height:1.7},scale=(spec.height??1.7)/(direct?.height??MODEL_HEIGHT);
   let directWorld=null,lighter=null,line=null,life=null,attention=null,attended=0;
@@ -414,7 +415,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      calmWeight+=((live.clip===baseIdle||live.clip===WALK?CALM.rest:CALM.gesture)-calmWeight)*Math.min(1,dt*6);calm.apply(calmWeight);
      // Its own stance over the standing clip; a walk or a gesture (a wave) has the arms.
      if(profile.stance){stance??=createStance(record.encounter.actor,record.encounter.asset.transformNodes??[],STANCES[profile.stance],{kept:true})??NO_STANCE;const to=live.clip===baseIdle?1:0;stanceWeight+=Math.max(-dt/STANCE_FADE,Math.min(dt/STANCE_FADE,to-stanceWeight));stance.apply(ease(stanceWeight));}
-     if(drive?run||drive.speed>2:RUNNERS.has(key)&&(run||live.mode==='walk')||run){run??=createRunStep(record.encounter.asset);run?.update(drive?drive.speed:live.mode==='walk'&&!live.turning&&RUNNERS.has(key)?live.actualSpeed:0,dt,scale);}
+     if(drive?run||drive.speed>2:RUNNERS.has(key)&&(run||live.mode==='walk')||run){run??=createRunStep(record.encounter.asset,{id:assetId});run?.update(drive?drive.speed:live.mode==='walk'&&!live.turning&&RUNNERS.has(key)?live.actualSpeed:0,dt,scale);}
      if(layer){let own=false;try{own=layer(record.encounter.actor,record.encounter.asset,dt)===true;}catch(error){layer=null;console.warn('[MoonForest 0.4] cast layer stopped',error);}if(own){alive(record,dt,TOLD);return;}}
     }catch{return;}
     if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.4] cast pose stopped',error);}alive(record,dt,TOLD,null);return;}
@@ -437,6 +438,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    if(block){block.dispose();block=null;}
    world.setTransform(instanceId,transform());
    const rec=world.get(instanceId);if(rec?.ready&&!length(rec,live.clip))live.clip=idleClip(rec);
+   // The residents share their clips: whoever comes first has them put right (a model of its own did it while it was built).
+   if(rec?.ready&&!direct){await careForClipsInTurn(rec.encounter?.asset,{id:assetId,scene},()=>new Promise(resolve=>setTimeout(resolve,0)));if(disposed)return;}
    if(rec?.encounter?.asset)lighter=lightenCast(getWorld(),rec,spec.height??1.7,{key:assetId,cull:!!direct});
    if(rec?.ready&&LINES[key]){
     const model=rec.encounter.asset,head=(model?.transformNodes??[]).find(node=>/(^|:)Head$/.test(node.name)),skin=(model?.meshes??[]).find(mesh=>/-head/.test(mesh.material?.name??''));

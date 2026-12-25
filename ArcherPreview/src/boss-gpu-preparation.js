@@ -1,6 +1,6 @@
 import {LoadAssetContainerAsync,MorphTargetManager} from '@babylonjs/core';
 import {initializeVillageKtx2} from './village-ktx2.js';
-import {readMapContainer} from './map-container.js';
+import {readBinaryMapContainer,readMapContainer} from './map-container.js';
 import {prepareMourningDeathDepth} from './mourning-death-depth.js';
 
 const preparedCloneSources=new WeakSet();
@@ -56,8 +56,10 @@ export function loadBossModelContainer(scene,model,{lifetime}={}){
     await lifetime.run(ktx2Decoder);
     const response=await lifetime.run(()=>fetch(model,{cache:'force-cache',signal:lifetime.signal}));
     if(!response.ok)throw new Error(`배우 모델을 불러오지 못했습니다 (${response.status}).`);
+    const options={lifetime,fileName:model.pathname.split('/').pop(),onMeshLoaded:prepareBossMorphUpload};
+    if(/\.glb$/i.test(model.pathname))return readBinaryMapContainer(scene,new Uint8Array(await lifetime.run(()=>response.arrayBuffer())),new URL('.',model).href,options);
     const json=await lifetime.run(()=>response.json());
-    return readMapContainer(scene,json,new URL('.',model).href,{lifetime,fileName:model.pathname.split('/').pop(),onMeshLoaded:prepareBossMorphUpload});
+    return readMapContainer(scene,json,new URL('.',model).href,options);
   },{onLate:container=>container?.dispose()});
   return ktx2Decoder().then(()=>LoadAssetContainerAsync(model.pathname.split('/').pop(),scene,{
     rootUrl:new URL('.',model).href,pluginExtension:'.gltf',

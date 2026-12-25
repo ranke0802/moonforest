@@ -7,6 +7,7 @@
 //    while the body breathes and sways. The arm's joints go there and back each on their own way, as an arm does.
 // quiet: they stand and nothing is asked of them. As soon as that ends it all melts away (MELT). Nothing is allocated per frame.
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {HINGES,bonesOf,createJointSettle} from './joint-settle.js';
 
 // Seconds, metres on the model's own size, radians.
 export const MELT=.18;
@@ -63,6 +64,8 @@ export function createGestures({nodes,root,id,random=Math.random}){
   for(const f1 of fingers)add(f1.o.node);
   return {side:s,sign,arm,fore,palm,chain:[arm.node,fore.node,palm.node,...fingers.map(f1=>f1.o.node)],fingers,local:Quaternion.Inverse(Quaternion.Inverse(palm.node.absoluteRotationQuaternion).multiply(flat))};
  }
+ // The arm that goes: its elbow a hinge, its hand's turn the forearm's and the wrist's together (joint-settle.js).
+ const skin=root.getChildMeshes?.(false).find(mesh=>mesh.skeleton?.bones.some(bone=>/LeftForeArm$/.test(bone.name)))?.skeleton,settle=skin?createJointSettle(bonesOf({skeletons:[skin]}),{hinge:HINGES[id==='elena'?'moonforest-apprentice-elena':'moonforest-'+id]??null,kept:true}):null,HOW={legs:false,only:0};
  const sides={Left:hand('Left'),Right:hand('Right')},carried=new Map(),shoulders={Left:joint('LeftShoulder'),Right:joint('RightShoulder')},acts=[];
  for(const [name,g] of Object.entries(own)){if(g.hand){const on=joint(g.hand.on);if(!on||!sides[g.hand.side])continue;if(!carried.has(on))carried.set(on,stand(on.node));}if(g.roll&&(!shoulders[g.roll.side]||!sides[g.roll.side]))continue;acts.push({name,g,on:g.hand?joint(g.hand.on):null});}
  for(const node of line)node.computeWorldMatrix(true);
@@ -129,6 +132,7 @@ export function createGestures({nodes,root,id,random=Math.random}){
   Quaternion.InverseToRef(palm.node.absoluteRotationQuaternion,inverse);want.multiplyToRef(inverse,delta);if(delta.w<0)delta.scaleInPlace(-1);axis.copyFrom(palm.node.getAbsolutePosition()).subtractInPlace(fore.node.getAbsolutePosition()).normalize();
   about(fore,axis,clamp(2*Math.atan2(delta.x*axis.x+delta.y*axis.y+delta.z*axis.z,delta.w),-2.2,2.2)*.6);fresh(palm.node);face(palm,want);
   part(arm,swung);about(arm,ahead,o.sign*h.clear*4*weight*(1-weight));fresh(fore.node);part(fore,weight);part(palm,late);
+  if(settle){HOW.only=o.sign>0?0:1;settle.apply(Math.min(1,weight*4),HOW);}
   const closed=h.curl*late,thumb=h.thumb*late;
   for(const f of o.fingers){take(f.o);const {node}=f.o;Quaternion.RotationAxisToRef(f.axis,(f.thumb?thumb:closed)*f.share,swing);swing.multiplyToRef(node.rotationQuaternion,node.rotationQuaternion);fresh(node);}
  }

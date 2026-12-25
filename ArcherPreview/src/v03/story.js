@@ -2085,7 +2085,10 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   let one=null;const me=api.getPlayer?.()?.position;let least=Infinity;
   for(const member of cast){if(member.npc.name!==who||!member.visual?.speak)continue;const at=member.visual.position??member,far=me?(at.x-me.x)**2+(at.z-me.z)**2:0;if(far<least){least=far;one=member;}}
   for(const member of cast)if(member!==one)member.visual?.speak?.(0);
-  const seconds=text?speakingMs(text)/1000:0;one?.visual.speak(seconds,mood);told?.party?.speak?.(who,seconds);lids.made?.speak(who==='나'?seconds:0);
+  const seconds=text?speakingMs(text)/1000:0;one?.visual.speak(seconds,mood);told?.party?.speak?.(who,seconds);
+  // The saint of the cave has a face of her own in 0.4 (fallen-boss.js).
+  const foes=api.battle?.encounters;if(foes)for(let i=0;i<foes.length;i++)foes[i].life?.speak(who==='엘레나'&&!one?seconds:0);
+  lids.made?.speak(who==='나'?seconds:0);
  }
  function sayOver(member,text,seconds=2.4,float=false,mood=null){if(!float)member.visual?.speak?.(Math.min(seconds,speakingMs(text)/1000),mood);bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text,{float,who:nameOver(member)});}
  function clearBubble(){if(!bubble.member)return;bubble.member=null;hud.setBubble(null);}

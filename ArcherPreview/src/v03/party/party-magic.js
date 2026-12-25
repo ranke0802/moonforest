@@ -245,7 +245,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
  return {
   scene,stats,preparation,circles,light,get ready(){return ready;},get live(){return live;},
   // The circle of a quick attack: under the caster and at the hand. who: 0 the one played, 1 the companion.
-  tap(who,at,yaw,hand,dark=0){circles.tap(who,at,yaw,hand,dark);},
+  tap(who,at,yaw,hand,dark=0){return circles.tap(who,at,yaw,hand,dark);},
   // While an attack is held, every frame. down: seconds the button has been down.
   charge(who,at,yaw,hand,down,dark=0){circles.charge(who,at,yaw,hand,down,dark);const o=orbs[who];if(!o.on){o.on=true;o.age=0;o.due=0;}o.x=hand.x;o.y=hand.y;o.z=hand.z;o.t=Math.max(0,Math.min(1,(down-SIGN.hold.from)/(SIGN.hold.stages[3]-SIGN.hold.from)));o.dark=dark;o.quiet=0;},
   // It comes to nothing.

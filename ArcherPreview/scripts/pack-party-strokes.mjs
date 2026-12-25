@@ -5,7 +5,10 @@
 // rendered frame while the played Joachim cuts (b: the blade is live), made in a browser with the game itself.
 import {readFileSync,writeFileSync} from 'node:fs';
 const FPS=30,HOLD=.2,SECONDS=.95,LOOP=.35,POWER={'oberhau-right':1,'oberhau-left':1,scheitelhau:1.25,zwerchhau:1.05,unterhau:.9,thrust:1.1};
-const {names,out}=JSON.parse(readFileSync(process.argv[2],'utf8'));
+// When each cut lands, in seconds of its clip: the companions' blows and the militia's are timed by it, so it stays what it was in the recording made in a
+// browser (2026-12-22, up to 0.16 s behind the bare 60 Hz of record-party-strokes.mjs); half of that is a longer guard, half a slower cut.
+const HITS={'oberhau-right':.435,'oberhau-left':.434,scheitelhau:.582,zwerchhau:.512,unterhau:.388,thrust:.538};
+const {names,out,hilt}=JSON.parse(readFileSync(process.argv[2],'utf8'));
 const finger=/Hand(Thumb|Index|Middle|Ring|Pinky)\d/,body=names.map((name,i)=>[name,i]).filter(([name])=>!finger.test(name)),still=names.map((name,i)=>[name,i]).filter(([name])=>finger.test(name));
 const slerp=(a,b,f)=>{let d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3],s=1;if(d<0){d=-d;s=-1;}let u=1-f,v=f;if(d<.9995){const o=Math.acos(d),k=Math.sin(o);u=Math.sin((1-f)*o)/k;v=Math.sin(f*o)/k;}const q=a.map((x,i)=>x*u+b[i]*s*v),n=Math.hypot(...q);return q.map(x=>x/n);};
 const mix=(a,b,f)=>a.map((x,i)=>x+(b[i]-x)*f);
@@ -26,10 +29,10 @@ for(const [id,{t0,rows}] of Object.entries(out)){
  // The guard before the cut is held for a moment: that is what makes the cut readable.
  const hold=Math.round(HOLD*FPS),n=Math.round(SECONDS*FPS)+1,first=sample(rows,t0,0),frames=[];
  for(let i=0;i<hold;i++)frames.push({q:first.q.map(q=>[...q]),h:[...first.h]});
- for(let i=0;i<n;i++)frames.push(sample(rows,t0,i/FPS));
- const live=rows.filter(r=>r.b).map(r=>r.t-t0),hit=HOLD+(live.length?live[0]*.3+live.at(-1)*.7:.25);
+ const live=rows.filter(r=>r.b).map(r=>r.t-t0),lands=live.length?live[0]*.3+live.at(-1)*.7:.25,hit=HITS[id]??HOLD+lands,to=hit-HOLD,wait=Math.max(0,(to-lands)/2);
+ for(let i=0;i<n;i++){const t=i/FPS;frames.push(sample(rows,t0,t<to?Math.max(0,t-wait)*lands/(to-wait):lands+t-to));}
  clips[id]={...pack(frames),hit:+hit.toFixed(3),power:POWER[id]??1};
 }
-const guard=out.guard.rows[0],data={fps:FPS,joints:body.map(([name])=>name),still:Object.fromEntries(still.map(([name,k])=>[name,guard.q[k].map(x=>+x.toFixed(4))])),clips};
+const guard=out.guard.rows[0],data={fps:FPS,joints:body.map(([name])=>name),still:Object.fromEntries(still.map(([name,k])=>[name,guard.q[k].map(x=>+x.toFixed(4))])),...(hilt?{hilt:{along:hilt.along.map(x=>+x.toFixed(5)),at:hilt.at.map(x=>+x.toFixed(5))}}:{}),clips};
 const file=new URL('../src/v03/data/party-strokes.json',import.meta.url);writeFileSync(file,JSON.stringify(data));
 console.log(Object.entries(clips).map(([id,c])=>`${id} ${c.frames}f hit ${c.hit??'-'}`).join('\n'),'\n',JSON.stringify(data).length,'bytes');

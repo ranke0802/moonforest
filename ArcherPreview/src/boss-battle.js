@@ -83,7 +83,7 @@ export class BossBattle {
     this.wolfModels=wolfModels??new BossModelLibrary(world.scene,'alpha-wolf');this.wolfPool=[];
     this.regularWolves=Object.fromEntries(Object.keys(REGULAR_WOLF_VARIANTS).map(id=>[id,{models:regularWolfModels[id]??new BossModelLibrary(world.scene,regularWolfManifest(id)),pool:[]}]));
     this.goblinModels=goblinModels??new BossModelLibrary(world.scene,'hooded-goblin');this.goblinPool=[];
-    this.elenaModels=elenaModels??new BossModelLibrary(world.scene,'elena');this.elenaPool=[];this.residentRevision=0;
+    this.elenaModels=elenaModels??new BossModelLibrary(world.scene,'elena',{source:()=>world.edition==='moonforest-0.4'?import('./v03/fallen-boss.js').then(own=>own.fallenSource()):null});this.elenaPool=[];this.residentRevision=0;
     this.mourningModels=mourningModels??new BossModelLibrary(world.scene,'mourning-elena');this.mourningPool=[];this.residentPhase=1;this.residentHome=ELENA_HOME;
     this.combat = new PlayerCombat(); this.pool = []; this.encounters = [];this.frameEncounters=[];this.separationWorkspace=new EnemySeparationWorkspace();this.frameSeparation=new EnemySeparationWorkspace();
     if(world.gameplayV03)this.combat.impactOpponents=()=>this.encounters;

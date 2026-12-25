@@ -25,8 +25,10 @@ import {
  setNodeWorldQuaternion,solveArmIK,
 } from '../motion-review/arm-ik.js';
 import {createJointLine} from '../pose-matrices.js';
+import {HINGES,bonesOf,createJointSettle} from './joint-settle.js';
 
 // Off with ?swordpose=full, as the two-handed sword's (longsword-biomechanics.js).
+const HUMAN_ARMS=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('swordarms')!=='old';}catch{return true;}})();
 const FRESH_ONCE=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('swordpose')!=='full';}catch{return true;}})();
 
 export const SCABBARD_NORMALIZE=Object.freeze({
@@ -919,8 +921,26 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   return true;
  }
 
- function apply(context={}){try{return solve(context);}finally{walkUp=true;keepWalking(true);}}
+ // Elbows as hinges, a hand's turn shared by forearm and wrist (2026-12-25: at a run the left elbow stood 60 degrees backwards, drawing wrung the right one by
+ // 108). What the right hand holds stays where it is. Off with ?swordarms=old.
+ const settle=HUMAN_ARMS?createJointSettle(bonesOf({skeletons:list.map(node=>node?.skeleton).filter(Boolean)}).filter(row=>list.includes(row.node)),{hinge:HINGES.warrior}):null,HOLDS={legs:false,holds:[false,true]};
+ function apply(context={}){try{const done=solve(context);if(applied&&settle?.ready){settle.keep(!walkUp);settle.apply(1,HOLDS);}return done;}finally{walkUp=true;keepWalking(true);}}
+ // Where this pose would have the shield had her left arm come into it as given (shield-judge.js: how a blow is judged). The same pose once more over that
+ // arm, no time passing; read() looks, then everything is as it was. left: [{node, now, came}], now: the arm as its clips have it. False: not this pose's doing.
+ const heldQuats=touchedBones.map(()=>new Quaternion()),shownQuats=touchedBones.map(()=>new Quaternion()),shownSword={pos:new Vector3(),rot:new Quaternion(),scale:new Vector3()},lastContext={dt:0,state:'idle',moving:false,sprinting:false};
+ let judging=false;
+ function judge(left,same,read){
+  if(!applied)return false;for(const {node,now} of left){const i=touchedBones.indexOf(node);if(i<0||!same(savedQuats[i],now))return false;}
+  for(let i=0;i<touchedBones.length;i++){heldQuats[i].copyFrom(savedQuats[i]);shownQuats[i].copyFrom(touchedBones[i].rotationQuaternion);}
+  if(swordNode){shownSword.pos.copyFrom(swordNode.position);shownSword.rot.copyFrom(ensureQuat(swordNode));shownSword.scale.copyFrom(swordNode.scaling);}const spun=swordGripSpinApplied;
+  judging=true;try{restore();for(const {node,came} of left){node.rotationQuaternion.copyFrom(came);node.markAsDirty();}try{solve(lastContext);}finally{walkUp=true;keepWalking(true);}read();}
+  finally{judging=false;applied=true;swordGripSpinApplied=spun;
+   for(let i=0;i<touchedBones.length;i++){savedQuats[i].copyFrom(heldQuats[i]);touchedBones[i].rotationQuaternion.copyFrom(shownQuats[i]);touchedBones[i].markAsDirty();}
+   if(swordNode){swordNode.position.copyFrom(shownSword.pos);ensureQuat(swordNode).copyFrom(shownSword.rot);swordNode.scaling.copyFrom(shownSword.scale);swordNode.markAsDirty();}}
+  return true;
+ }
  function solve(context){
+  if(!judging){lastContext.state=context.state??'idle';lastContext.moving=!!context.moving;lastContext.sprinting=!!context.sprinting;}
   const dt=Number.isFinite(context.dt)?Math.max(0,Math.min(0.1,context.dt)):0;
   const enabled=context.enabled!==false;
   const state=context.state??'idle';
@@ -977,13 +997,13 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
 
   const allowRelax=(state==='idle'||state==='run')&&mode==='noncombat'&&!transition;
   const targetRelax=allowRelax?1:0;
-  relaxWeight+=(targetRelax-relaxWeight)*(dt>0?1-Math.exp(-STANCE_TIMING.poseBlendRate*dt):1);
-  if(Math.abs(targetRelax-relaxWeight)<1e-3)relaxWeight=targetRelax;
+  if(!judging)relaxWeight+=(targetRelax-relaxWeight)*(dt>0?1-Math.exp(-STANCE_TIMING.poseBlendRate*dt):1);
+  if(!judging&&Math.abs(targetRelax-relaxWeight)<1e-3)relaxWeight=targetRelax;
 
   const allowCombatGuard=state==='idle'&&mode==='combat'&&!transition;
   const targetGuard=allowCombatGuard?1:0;
-  combatGuardWeight+=(targetGuard-combatGuardWeight)*(dt>0?1-Math.exp(-STANCE_TIMING.poseBlendRate*dt):1);
-  if(Math.abs(targetGuard-combatGuardWeight)<1e-3)combatGuardWeight=targetGuard;
+  if(!judging)combatGuardWeight+=(targetGuard-combatGuardWeight)*(dt>0?1-Math.exp(-STANCE_TIMING.poseBlendRate*dt):1);
+  if(!judging&&Math.abs(targetGuard-combatGuardWeight)<1e-3)combatGuardWeight=targetGuard;
 
   if(dt>0)breathPhase=(breathPhase+dt*2.2)%(Math.PI*2);
   const breathLift=Math.sin(breathPhase)*0.011;
@@ -1421,6 +1441,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   resetConfig,
   restore,
   apply,
+  judge,
   reset,
   dispose,
  };

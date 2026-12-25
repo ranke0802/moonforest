@@ -183,6 +183,7 @@ export class BossEncounter {
       const profile=this.outlineProfile??this.kind;
       if(preparation.incremental)await attachCharacterOutlinesAsync(this.asset,profile,preparation);
       else attachCharacterOutlines(this.asset,profile);
+      await this.finishPaint(preparation);
       await prepareActorCameraCullingAsync(this.asset,preparation);
       this.assetPreparationStep=3;
     }
@@ -326,6 +327,7 @@ export class BossEncounter {
   createBrain(durations){return new BossBrain(durations,Math.random,{distanceScale:this.kind==='bear'&&this.bearSize?1:this.bearSize?.sizeScale??1});}
   createAnimator(){return new CharacterAnimator(this.asset.animationGroups,this.config.animations,{bindingCacheSize:['bear','goblin'].includes(this.kind)?2:0});}
   async prepareAssetAsync(){}
+  async finishPaint(){}
   prepareAsset(){}
   async prepareAuxiliary(){}
   // Actor movement may need a larger environment envelope than its combat body.
@@ -504,7 +506,8 @@ export class BossEncounter {
         if(animTime>dur-.15){const span=.8;animTime=1.1+((animTime-(dur-.15))%span);}
       }
       options.clipTime=animTime;options.castVariant=this.brain.spell?.motion;options.actionId=this.brain.serial;options.staggerRemaining=this.brain.stagger;options.loop=isMoving(this.brain.mode);options.blendDuration=isDowned(this.brain.mode)?.10:.16;
-      this.animator.transition(this.brain.state,options);
+      // Elena of 0.4 (v03/elena-motion.js): another clip or another moment of it may stand for the brain's own.
+      this.animator.transition(this.acting?this.acting.show(options):this.brain.state,options);
       this.animator.update(this._ambientWake?Math.max(dt,.2):dt);
     }
     // Two buffers: lastRoot (read by applyMotionRoot) is never the one written.
@@ -563,15 +566,16 @@ export class BossEncounter {
     const hip=this.nodes['mixamorig:Hips'];refreshPoseBranch(hip,this.carrier);
     // invertToRef reads every source element before writing: the same values as clone().invert().
     const relative=Vector3.TransformCoordinatesToRef(hip.getAbsolutePosition(),this.actor.getWorldMatrix().invertToRef(this.alignInverse??=new Matrix()),this.alignRelative??=new Vector3());
-    const clip=clipNamed(this.config.catalog,this.brain.state),ground=clip.groundTrack;
-    const sampleTime=isMoving(this.brain.mode)&&clip.duration>0?this.brain.time%clip.duration:this.brain.time;
+    const shown=this.storyHold?null:this.acting?.state,clip=clipNamed(this.config.catalog,shown??this.brain.state),ground=clip.groundTrack,clock=shown?this.acting.time:this.brain.time;
+    const sampleTime=isMoving(this.brain.mode)&&clip.duration>0?clock%clip.duration:clock;
     const f=Math.min((ground?.length||1)-1,sampleTime*(clip.fps??30)),i=Math.floor(f);
     const level=ground?ground[i]+(ground[Math.min(i+1,ground.length-1)]-ground[i])*(f-i):.075;
     // dt is set by update(); a story hold or a pose pass can align a fresh actor before its first update
     // (2026-11-23: a goblin summoned into the wagon lesson got NaN height and vanished).
     const settle=this.dt>0?1-Math.exp(-18*this.dt):0;
     this.groundHeight=level>this.groundHeight?level:this.groundHeight+(level-this.groundHeight)*settle;
-    this.carrier.position.set(-relative.x,this.groundHeight,-relative.z);this.carrier.computeWorldMatrix(true);
+    const pinned=1-(this.acting?.hips?.()??0);
+    this.carrier.position.set(-relative.x*pinned,this.groundHeight,-relative.z*pinned);this.carrier.computeWorldMatrix(true);
   }
   prepareContactPose(player,result){
     this.player=player;
@@ -647,7 +651,7 @@ export class BossEncounter {
       }else contacts=this.gate.collect(sample,contactCapsules,rangeContact,areaContact);
       for(let hi=0;hi<contacts.hits.length;hi++){
         const contact=contacts.hits[hi];
-        const hit={...contact,...rearDamage(contact.damage,player.position,this.actor.position,facingYaw(this.nodes,this.actor.rotation?.y||0))};
+        const hit={...contact,...rearDamage(contact.damage,player.position,this.actor.position,facingYaw(this.nodes,this.actor.rotation?.y||0)-(this.acting?.offset??0))};
         // A released shield push should trigger the same fall response as a
         // heavy strike without changing its damage, hit feedback or input.
         const shieldPush=hit.id==='shield-push';

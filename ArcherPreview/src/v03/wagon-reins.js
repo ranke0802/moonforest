@@ -9,6 +9,7 @@ import {writeVertices} from '../vertex-write.js';
 import {BoundingInfo,Matrix,Mesh,PBRMaterial,Quaternion,Vector3,VertexBuffer} from '@babylonjs/core';
 import {applyMonsterToon} from '../monster-toon.js';
 import {createStance} from './villager-stance.js';
+import {HINGES} from './joint-settle.js';
 
 // Laid on the shipped head by scripts/cast-rig/bridle-fit.mjs: [x,y,z, the surface's normal] in the head joint's bind coordinates,
 // the left half. cheek: from the poll behind the ears down to the bit; nose and brow: from the front round to the side.
@@ -31,14 +32,14 @@ const POINTS=FRONT+BACK+LOOP;
 
 // How he holds them: elbows at his sides, the fists before his belly, thumbs up (villager-stance.js: [up, front, left]).
 export const REINS_STANCE=Object.freeze({
- Left:Object.freeze({arm:Object.freeze([-1,.34,.16]),fore:Object.freeze([.06,1,-.34]),hand:Object.freeze([-.04,1,-.12]),thumb:Object.freeze([1,.12,-.10]),curl:1.02}),
- Right:Object.freeze({arm:Object.freeze([-1,.34,-.16]),fore:Object.freeze([.06,1,.34]),hand:Object.freeze([-.04,1,.12]),thumb:Object.freeze([1,.12,.10]),curl:1.02}),
+ Left:Object.freeze({arm:Object.freeze([-1,.26,.06]),fore:Object.freeze([.06,1,-.34]),hand:Object.freeze([-.04,1,-.12]),thumb:Object.freeze([1,.12,-.10]),curl:1.02,fist:true}),
+ Right:Object.freeze({arm:Object.freeze([-1,.26,-.06]),fore:Object.freeze([.06,1,.34]),hand:Object.freeze([-.04,1,.12]),thumb:Object.freeze([1,.12,.10]),curl:1.02,fist:true}),
 });
 
 // The driver's two hands on the reins: apply(weight) over the seated clip, then where the strap goes into each fist (over the
 // first finger) and out of it (under the last).
 export function createReinsGrip(root,nodes){
- const stance=createStance(root,nodes,REINS_STANCE);if(!stance)return null;
+ const stance=createStance(root,nodes,REINS_STANCE,{hinge:HINGES['moonforest-coachman']});if(!stance)return null;
  const find=name=>nodes.find(node=>node.name==='mixamorig:'+name||node.name.endsWith(' mixamorig:'+name)||node.name.endsWith('.mixamorig:'+name))??null;
  const hands=['Left','Right'].map(side=>({hand:find(side+'Hand'),ring:['Middle1','Middle3','Pinky1','Pinky3'].map(k=>find(side+'Hand'+k)),into:new Vector3(),out:new Vector3()}));
  if(hands.some(h=>!h.hand||h.ring.some(node=>!node)))return null;

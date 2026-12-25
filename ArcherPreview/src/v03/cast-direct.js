@@ -23,11 +23,19 @@ import {initializeVillageMeshopt} from '../village-meshopt.js';
 import {initializeVillageKtx2} from '../village-ktx2.js';
 import {mapLoadAbortError} from '../map-load-lifetime.js';
 import {loadOwnedModel} from './owned-model.js';
+import {FALLEN_ELENA,newFallen} from './fallen-elena.js';
+import {careForClipsInTurn} from './joint-care.js';
+import {closeStanceInTurn} from './elena-stance.js';
 
 // The residents' painted look (cast-catalog.js, blacksmith npc.look).
 const RESIDENT_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels:.4,interior:true,interiorStrength:.25,brightness:1.2});
 // Elena and Joachim of chapter 2 wear their own paintings (2026-12-22): the colours and ink lines are in the paint already.
-const PAINTED_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels:.6,interior:false,interiorStrength:0,brightness:.875,painted:true,ink:Object.freeze([.27,.165,.155])});
+export const PAINTED_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels:.6,interior:false,interiorStrength:0,brightness:.875,painted:true,ink:Object.freeze([.27,.165,.155])});
+// The Fallen Saint's hair is white and her skin pale: at the others' brightness both burn out in the game's light and her face is lost (user 2026-12-25). Her
+// own is lower, so that hair, face and eyes stay apart; the dark of her robe is made up for in her texture.
+// Her line: a little darker than the apprentice's brown, which was gone on the violet robe, and never wider than lineMost css pixels: by itself it grows as the
+// picture comes near, and on white hair and a pale face that was too much (user 2026-12-25/26: "타락한 성녀 엘리나 외곽선은?", "특히 얼굴선", "지금도 엘레나 선 굵음").
+export const FALLEN_LOOK=Object.freeze({...PAINTED_LOOK,brightness:.61,ink:Object.freeze([.19,.115,.13]),lineMost:.6});
 // Clips are renamed to the cast's words when the model is built (Idle_Stand, Casual_Walk, Stand_and_Chat,
 // Talk_with_Hands_Open; Sit_Ride is the coachman's seated pose on the wagon bench); Halian's and young
 // Elena's other clips keep their own names. Docs/0.3/ASSETS.md lists the sources.
@@ -35,8 +43,12 @@ const PAINTED_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels
 // and clips (scripts/cast-rig/head2/); line: the edge of Joachim's jaw, drawn when he is seen from the side (face-line.js). ON since 2026-12-24 (user: "내가 생각하던 엘레나야!!", the rest left to us): ?heads=old
 // (or globalThis.moonforestNewHeads=false before they are loaded) shows the heads before them. Whichever is off is not loaded.
 export const newHeads=()=>globalThis.moonforestNewHeads??!/[?&]heads=old\b/.test(globalThis.location?.search??'');
+// Her upper arms (user 2026-12-25: "엘레나의 팔(상완)이 비정상적으로 얇음. 복장 고려하여 자연스럽게 개선"): sleeves as wide as an arm under the cape, and a cape that lies over them
+// (cape-drape.js; scripts/cast-rig/elena-arm/). The same head, hands, skirt, bones and clips. ?elenaarm=old (or globalThis.moonforestElenaArms=false before she is loaded) shows her as she was.
+export const newArms=()=>globalThis.moonforestElenaArms??!/[?&]elenaarm=old\b/.test(globalThis.location?.search??'');
+const bodyOf=head2=>(newArms()?head2?.sleeves:null)??head2?.url;
 const HEAD2=Object.freeze({
- elena:Object.freeze({url:new URL('./models/apprentice-elena-head2.glb',import.meta.url),faces:Object.freeze({id:'elena',url:new URL('./models/apprentice-elena-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-elena.json',{with:{type:'json'}})})}),
+ elena:Object.freeze({url:new URL('./models/apprentice-elena-head2.glb',import.meta.url),sleeves:new URL('./models/apprentice-elena-sleeves.glb',import.meta.url),faces:Object.freeze({id:'elena',url:new URL('./models/apprentice-elena-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-elena.json',{with:{type:'json'}})})}),
  joachim:Object.freeze({url:new URL('./models/joachim-head2.glb',import.meta.url),faces:Object.freeze({id:'joachim',url:new URL('./models/joachim-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-joachim.json',{with:{type:'json'}})}),line:()=>import('./data/face-line-joachim.json',{with:{type:'json'}})}),
 });
 export const DIRECT_CAST=Object.freeze({
@@ -54,16 +66,18 @@ export const DIRECT_CAST=Object.freeze({
  // height: the model's own; size: Elena stands 160 cm (user 2026-12-22).
  'apprentice-elena':Object.freeze({id:'moonforest-apprentice-elena',url:new URL('./models/apprentice-elena.glb',import.meta.url),lids:Object.freeze({id:'elena',url:new URL('./models/apprentice-elena-lids.webp',import.meta.url).href}),height:1.65,size:1.60/1.65,look:PAINTED_LOOK,head2:HEAD2.elena}),
  // Joachim (0.4, 2026-12-22, Tripo + Meshy rig, 13 clips kept): chapter 2, played and as a companion (party/).
- // The Fallen Saint, as the cave's boss has her (public/assets/elena.json: the same file), for the acts Elena is played
+ // The Fallen Saint, as the cave's boss has her (fallen-elena.js; robe: her new self, else public/assets/elena.json: the same file as 0.3's), for the acts Elena is played
  // after her fall. clips: her own names for the cast's words.
- 'fallen-elena':Object.freeze({id:'moonforest-fallen-elena',life:'fallen-elena',file:'elena.json',height:1.6,look:RESIDENT_LOOK,clips:Object.freeze({Elena_Idle:'Idle_Stand',Walking:'Casual_Walk'}),
+ 'fallen-elena':Object.freeze({id:'moonforest-fallen-elena',life:'fallen-elena',file:'elena.json',robe:Object.freeze({id:'moonforest-fallen-elena',url:FALLEN_ELENA.url,faces:FALLEN_ELENA.faces,height:FALLEN_ELENA.height,size:1.60/FALLEN_ELENA.height,look:FALLEN_LOOK}),height:1.6,look:RESIDENT_LOOK,clips:Object.freeze({Elena_Idle:'Idle_Stand',Walking:'Casual_Walk'}),
   stands:Object.freeze({mage_soell_cast:'mage_soell_cast_4',falling_down:'Knock_Down',Prone_Reach_Help:'Knock_Down',Pull_Radish:'mage_soell_cast_5'})}),
  // clips: his file's Idle_Stand is a long stretch with both hands over his head; he stands as he listens.
  joachim:Object.freeze({id:'moonforest-joachim',url:new URL('./models/joachim.glb',import.meta.url),lids:Object.freeze({id:'joachim',url:new URL('./models/joachim-lids.webp',import.meta.url).href}),height:1.7,look:PAINTED_LOOK,head2:HEAD2.joachim,clips:Object.freeze({Listening_Gesture:'Idle_Stand',Idle_Stand:'Stretch'})}),
 });
+// Who somebody is today: the Fallen Saint in her robe, or as she was (fallen-elena.js).
+export const castSpec=id=>{const spec=DIRECT_CAST[id];return spec?.robe&&newFallen()?spec.robe:spec;};
 // The files of these people into the browser's own store, behind everything else that is loading: nothing is read or built yet.
 export function fetchCast(ids,{get=globalThis.fetch}={}){
- for(const id of ids){const spec=DIRECT_CAST[id],head2=newHeads()?spec?.head2:null;for(const url of [head2?.url??spec?.url,head2?.faces?.url])if(url)try{void Promise.resolve(get(url,{priority:'low'})).then(response=>response?.arrayBuffer?.()).catch(()=>{});}catch{/* they come when they are needed */}}
+ for(const id of ids){const spec=castSpec(id),head2=newHeads()?spec?.head2:null;for(const url of [bodyOf(head2)??spec?.url,head2?.faces?.url??spec?.faces?.url])if(url)try{void Promise.resolve(get(url,{priority:'low'})).then(response=>response?.arrayBuffer?.()).catch(()=>{});}catch{/* they come when they are needed */}}
 }
 const IDLE='Idle_Stand';
 const initialize=()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);
@@ -82,7 +96,7 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    release();removed=false;
    job=createBossPreparation({label:'cast',scene,isCurrent:()=>!removed&&!scene.isDisposed});
    await initializeDecoders();job.check();
-   const head2=newHeads()?spec.head2:null,model=await load(scene,head2?.url??spec.url??await assetUrl(spec.file),{signal:job.signal});
+   const head2=newHeads()?spec.head2:null,model=await load(scene,bodyOf(head2)??spec.url??await assetUrl(spec.file),{signal:job.signal});
    if(removed||scene.isDisposed){model.dispose();throw mapLoadAbortError();}
    asset=model;root=new TransformNode(instanceId,scene);root.setEnabled(false);root.position.copyFromFloats(...position);
    root.rotationQuaternion=root.rotationQuaternion??root.rotation.toQuaternion();root.rotationQuaternion.copyFromFloats(...rotation);root.scaling.setAll(scale);
@@ -102,6 +116,10 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    const clipDurations={};
    for(const group of model.animationGroups){const own=spec.clips?.[group.name];if(own)group.name=own;}
    for(const group of model.animationGroups){const fps=group.targetedAnimations[0]?.animation.framePerSecond||60;clipDurations[group.name]=(group.to-group.from)/fps;}
+   // Elbows, wrists and shoulders of its clips, once (joint-care.js).
+   await careForClipsInTurn(model,{id:spec.id,scene},()=>job.pause());job.check();
+   // Elena casts with her feet under her (elena-stance.js).
+   if(/elena/.test(spec.id)){await closeStanceInTurn(model,()=>job.pause());job.check();}
    const encounter={actor:root,asset:model,config:{animations:{idle:IDLE}}},sampler=createCinematicPoseSampler(encounter);
    const first=clipDurations[clipId]?clipId:clipDurations[IDLE]?IDLE:null;
    if(first)sampler.sample([{clipId:first,time:0,weight:1}],0);
@@ -111,6 +129,8 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    // Life first, then the cloth on what it did.
    if(spec.lids){const nodes=model.transformNodes??model.meshes.flatMap(m=>m.getChildTransformNodes?.()??[]),skin=model.meshes.find(m=>m.getTotalVertices()&&!isRuntimeOutline(m)),lids=head2?head2.faces&&createFaceSheet({scene,nodes,skin,...head2.faces,data:(m=>m.default??m)(await head2.faces.data())}):createLids({scene,nodes,skin,...spec.lids});living=createLiving({scene,nodes,root,lids});await lids?.ready().catch(()=>{});
     if(head2?.line){line=createFaceLine({scene,head:nodes.find(node=>/(^|:)Head$/.test(node.name)),skin,id:spec.lids.id,spec:(m=>m.default??m)(await head2.line())});await line?.ready().catch(()=>{});}}
+   // A body with a sheet of its own and no older face under it.
+   else if(spec.faces){const nodes=model.transformNodes,skin=model.meshes.find(m=>m.getTotalVertices()&&!isRuntimeOutline(m)),lids=createFaceSheet({scene,nodes,skin,...spec.faces,data:(m=>m.default??m)(await spec.faces.data())});living=createLiving({scene,nodes,root,lids});await lids?.ready().catch(()=>{});}
    // Everybody else whose face is seen near (cast-life.js).
    else if(spec.life)living=await createCastLife({scene,key:spec.life,asset:model,root,alive:()=>!removed&&asset===model});
    if(removed){release();throw mapLoadAbortError();}

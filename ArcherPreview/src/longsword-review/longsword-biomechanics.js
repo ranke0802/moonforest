@@ -16,11 +16,13 @@
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import {
-  alignBoneChildDir, createBodyClearance, ensureQuat, keepWalking, quatFromWorldAxesToRef,
-  rotateBoneWorld, segmentToSegmentDistance, setNodeWorldQuaternion, solveArmIK, solveLegIK,
+  alignBoneChildDir, createBodyClearance, ensureQuat, keepWalking, legPoints, nearerOf, quatFromWorldAxesToRef,
+  reachPoints, rotateBoneWorld, rotateBoneWorldBy, segmentToSegmentDistance, setNodeWorldQuaternion, solveArmIK, solveLegIK,
 } from '../motion-review/arm-ik.js';
 import { createJointLine } from '../pose-matrices.js';
 import { DEFAULT_BACK_SHIELD_CONFIG } from '../v03/scabbard-stance.js';
+import { HINGES, bonesOf, createJointSettle } from '../v03/joint-settle.js';
+import { HILTS, bodyOf, chestHint, createFist, createSwordArm, swordHint, swordRoad } from './sword-arms.js';
 import { classifyTransition, GUARDS } from './meisterhau-data.js';
 
 const BLADE_GUARD_LOCAL_Y = 0.50;
@@ -28,9 +30,11 @@ const BLADE_TIP_LOCAL_Y = -0.951;
 const RIGHT_GRIP_PIVOT_Y = 0.67;
 const LEFT_POMMEL_GRIP_Y = 0.865;
 
-const WITH_THIGHS = Object.freeze({ includeThighs: true }), WITHOUT_THIGHS = Object.freeze({ includeThighs: false });
+const WITH_THIGHS = Object.freeze({ includeThighs: true }), WITHOUT_THIGHS = Object.freeze({ includeThighs: false }), THIGHS_ONLY = Object.freeze({ includeThighs: true, trunk: false });
 // Off with ?swordpose=full: every matrix by the full walk up the skeleton, as before 2026-12-23 (arm-ik.js keepWalking).
 const FRESH_ONCE = (() => { try { return new URLSearchParams(globalThis.location?.search ?? '').get('swordpose') !== 'full'; } catch { return true; } })();
+// Off with ?swordarms=old: elbows, forearms and the grip as they were before 2026-12-25 (sword-arms.js).
+const HUMAN_ARMS = (() => { try { return new URLSearchParams(globalThis.location?.search ?? '').get('swordarms') !== 'old'; } catch { return true; } })();
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -56,6 +60,7 @@ function strikeEase(t) {
 }
 
 const UNIT_FWD = new Vector3(0, 0, 1);
+const KNEES_ONLY = Object.freeze({ limbs: false }), CLEAR = 0.034, HAND_CLEAR = 0.026, AROUND = Math.PI / 15, ANKLE_MOST = 32.5 * Math.PI / 180;
 
 function findNode(list, name) {
   for (let i = 0; i < list.length; i++) {
@@ -1332,6 +1337,7 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
 export function createLongswordBiomechanics({
   scene, actor, nodes = null, sword = null, shield = null,
   swordHomeOverride = null, manageShield = true, applyInitialScale = true, freshOnce = FRESH_ONCE,
+  arms = HUMAN_ARMS ? 'human' : 'old', bones = null, fists = true,
 } = {}) {
   const list = nodes ?? actor?.getDescendants?.(false) ?? [];
   const hips = findNode(list, 'mixamorig:Hips');
@@ -1373,7 +1379,7 @@ export function createLongswordBiomechanics({
     hips, spine, spine1, spine2, neck, head,
     lUpLeg, lLeg, lFoot, rUpLeg, rLeg, rFoot,
     rShoulder, rArm, rFore, rHand,
-    lShoulder, lArm, lFore, lHand,
+    lShoulder, lArm, lFore, lHand, lToe, rToe,
   ].filter(Boolean);
   const savedQuats = touchedBones.map(() => new Quaternion());
   const savedHipsPos = new Vector3();
@@ -1568,6 +1574,7 @@ export function createLongswordBiomechanics({
       b.rotationQuaternion.copyFrom(savedQuats[i]);
       b.markAsDirty();
     }
+    if (human) for (let k = 0; k < 2; k++) { const arm = k ? human.right : human.left; if (arm.closed) { arm.closed = false; arm.fist.open(); } }
     if (hipsMoved && hips && !hips.isDisposed?.()) {
       hips.position.copyFrom(savedHipsPos);
       hips.markAsDirty();
@@ -1790,10 +1797,13 @@ export function createLongswordBiomechanics({
       vHeadA.copyFrom(vTorsoB); vHeadB.copyFrom(vTorsoB); vHeadB.y += 0.25 * bodyScale;
     }
     if (lLeg && lFoot && rLeg && rFoot) {
-      lLeg.computeWorldMatrix(walkUp); lFoot.computeWorldMatrix(walkUp);
-      rLeg.computeWorldMatrix(walkUp); rFoot.computeWorldMatrix(walkUp);
-      vLShinA.copyFrom(lLeg.getAbsolutePosition()); vLShinB.copyFrom(lFoot.getAbsolutePosition());
-      vRShinA.copyFrom(rLeg.getAbsolutePosition()); vRShinB.copyFrom(rFoot.getAbsolutePosition());
+      if (knees) { vLShinA.copyFrom(knees[0]); vLShinB.copyFrom(anklesAhead[0]); vRShinA.copyFrom(knees[1]); vRShinB.copyFrom(anklesAhead[1]); }
+      else {
+        lLeg.computeWorldMatrix(walkUp); lFoot.computeWorldMatrix(walkUp);
+        rLeg.computeWorldMatrix(walkUp); rFoot.computeWorldMatrix(walkUp);
+        vLShinA.copyFrom(lLeg.getAbsolutePosition()); vLShinB.copyFrom(lFoot.getAbsolutePosition());
+        vRShinA.copyFrom(rLeg.getAbsolutePosition()); vRShinB.copyFrom(rFoot.getAbsolutePosition());
+      }
       rmHasShins = true;
     }
   }
@@ -1826,21 +1836,13 @@ export function createLongswordBiomechanics({
   }
 
   function segmentBodyClearance(segA, segB, includeLegs) {
-    let minD = clearance.segmentSignedDistance(segA, segB, includeLegs ? WITH_THIGHS : WITHOUT_THIGHS);
+    // (torso and head as clearance has them are the same two lines, only thinner: refreshed together, asked once)
+    let minD = 1e6; const mine = rmReady && clearance.ready;
     if (rmReady) {
-      minD = Math.min(
-        minD,
-        segmentToSegmentDistance(segA, segB, vTorsoA, vTorsoB) - rmTorsoR,
-        segmentToSegmentDistance(segA, segB, vHeadA, vHeadB) - rmHeadR
-      );
-      if (includeLegs && rmHasShins) {
-        minD = Math.min(
-          minD,
-          segmentToSegmentDistance(segA, segB, vLShinA, vLShinB) - rmShinR,
-          segmentToSegmentDistance(segA, segB, vRShinA, vRShinB) - rmShinR
-        );
-      }
+      minD = nearerOf(nearerOf(minD, segA, segB, vTorsoA, vTorsoB, rmTorsoR), segA, segB, vHeadA, vHeadB, rmHeadR);
+      if (includeLegs && rmHasShins) minD = nearerOf(nearerOf(minD, segA, segB, vLShinA, vLShinB, rmShinR), segA, segB, vRShinA, vRShinB, rmShinR);
     }
+    if (includeLegs || !mine) minD = Math.min(minD, clearance.segmentSignedDistance(segA, segB, mine ? THIGHS_ONLY : includeLegs ? WITH_THIGHS : WITHOUT_THIGHS));
     return minD;
   }
 
@@ -1860,6 +1862,223 @@ export function createLongswordBiomechanics({
     const dy = uPos.y - tgt.y;
     if (!(dy > 0 && h2 + dy * dy > maxR * maxR)) return 0;
     return Math.max(0, dy - (h2 < maxR * maxR ? Math.sqrt(maxR * maxR - h2) : 0));
+  }
+
+  // The arms as two human arms hold the sword that is where it is by now (sword-arms.js looks for them, joint-settle.js lays the bones). bones: the
+  // joints with their bind pose, for a body whose skin has been let go (party-fencer.js); else read from the skin. fists: whether fingers are to be seen.
+  const human = arms === 'old' || !swordNode || !rShoulder || !lShoulder || !spine2 ? null : (() => {
+    const mine = bones ?? bonesOf({ skeletons: list.map(n => n?.skeleton).filter(Boolean) });
+    const rows = mine.filter(row => list.includes(row.node)), rest = name => rows.find(row => row.name === name);
+    const settle = createJointSettle(rows, { hinge: HINGES.warrior }), chest = rest('Spine2');
+    if (settle.arms.length !== 2 || !chest) return null;
+    const chestInv = chest.restQ.clone().conjugateInPlace();
+    const make = (k, prefix, chain, grip) => {
+      const o = settle.arms[k], up = rest(prefix + 'Arm'), collar = rest(prefix + 'Shoulder');
+      const solver = createSwordArm({ side: k ? -1 : 1, hand: { along: o.along, thumb: o.thumb }, grip, rest: o.rest });
+      const own = new Quaternion(), f = Vector3.FromArray(solver.f), l = Vector3.FromArray(solver.l);
+      Quaternion.FromRotationMatrixToRef(Matrix.FromXYZAxesToRef(f, l, Vector3.Cross(f, l), new Matrix()), own);
+      const along = o.along.applyRotationQuaternion(rest(prefix + 'Hand').restQ), palm = new Vector3(...solver.n).applyRotationQuaternion(rest(prefix + 'Hand').restQ);
+      // A little farther on in the palm than the clips have it and three centimetres back from the crossguard (her forefinger stood in it), so that all four
+      // fingers reach round (right); nearer the palm (left).
+      const deeper = (k ? o.along.scale(0.006).addInPlace(o.thumb.scale(0.0165)) : o.along.scale(-0.007)).addInPlace(new Vector3(...solver.n).scaleInPlace(0.0025)), held = grip.add(deeper);
+      return { k, solver, chain, grip: held, from: grip, deeper, fist: fists ? createFist(rows, prefix, along, palm) : null, own: own.conjugateInPlace(), way: up.restP.subtract(collar.restP).normalize(), solid: new Float64Array(12) };
+    };
+    const ankle = side => {
+      const k = rest(side + 'Leg')?.restP, a = rest(side + 'Foot')?.restP, t = rest(side + 'ToeBase')?.restP;
+      if (!k || !a || !t) return { own: null, rest: 0, pitch: 0, more: 0 };
+      const d = t.subtract(a).normalize(), across = Vector3.Cross(Vector3.Up(), d).normalize(), back = rest(side + 'Foot').restQ.clone().conjugateInPlace(), own = new Quaternion();
+      d.rotateByQuaternionToRef(back, d); across.rotateByQuaternionToRef(back, across); Quaternion.FromRotationMatrixToRef(Matrix.FromXYZAxesToRef(d, across, Vector3.Cross(d, across), new Matrix()), own);
+      return { own: own.conjugateInPlace(), foot: rest(side + 'Foot').node, toe: rest(side + 'ToeBase').node, pitch: 0, more: 0,
+        rest: Math.acos(clamp(Vector3.Dot(k.subtract(a).normalize(), t.subtract(a).normalize()), -1, 1)) };
+    };
+    return {
+      feet: [ankle('Left'), ankle('Right')], settle, chestInv, right: make(1, 'Right', rightArmChain, pivotInHandLocal), left: make(0, 'Left', leftArmChain, leftPalmInHandLocal), leftHold: 1, road: 0, hint: new Float64Array(18), turn: new Float64Array(3),
+      body: new Float64Array(26),
+    };
+  })();
+  const vAt = new Vector3(), vTip = new Vector3(), vAhead = new Vector3(), vAloft = new Vector3(), vAside = new Vector3(), vWay = new Vector3(), vCollar = new Vector3();
+  const vS = new Vector3(), vE = new Vector3(), vW = new Vector3(), vOldE = new Vector3(), vOldW = new Vector3(), vOldS = new Vector3(), vSwordAt = new Vector3(), vGripR = new Vector3(), vGripL = new Vector3(), qNeck = new Quaternion();
+  const qChest = new Quaternion(), qSwordAt = new Quaternion(), qNew = new Quaternion(), mTurn = new Matrix();
+  const fill = (row, a, b, i = 0) => { row[i] = a.x; row[i + 1] = a.y; row[i + 2] = a.z; row[i + 3] = b.x; row[i + 4] = b.y; row[i + 5] = b.z; };
+  // By how much something goes round a line until it is CLEAR of chest and head: at(angle) puts it there and says how clear it is. The shorter way; as clear as it gets.
+  const elbowAt = by => { const c = Math.cos(by), s = Math.sin(by); vE.set(vTmp.x + vTmp2.x * c + vTmp3.x * s, vTmp.y + vTmp2.y * c + vTmp3.y * s, vTmp.z + vTmp2.z * c + vTmp3.z * s); return clearance.signedDistance(vE); };
+  let gripping = null; const wristAt = by => { const row = gripping.goRound(by).W; vW.copyFromFloats(row[0], row[1], row[2]); return clearance.signedDistance(vW) - Math.max(0, gripping.bent() - 1.05) * 0.045 * lastBodyScale; };// (a wrist broken to get there counts too)
+  function roundTo(at) {
+    const enough = (at === wristAt ? HAND_CLEAR : CLEAR) * lastBodyScale; let best = 0, most = at(0);
+    for (let n = 1; n <= (at === wristAt ? 8 : 12); n++) {
+      const a = at(n * AROUND), b = at(-n * AROUND), side = a >= b ? 1 : -1, d = Math.max(a, b); if (d > most) { most = d; best = side * n * AROUND; }
+      if (d >= enough) { let lo = (n - 1) * AROUND, hi = n * AROUND; for (let k = 0; k < 5; k++) { const mid = (lo + hi) / 2; if (at(side * mid) >= enough) hi = mid; else lo = mid; } best = side * hi; most = enough; break; }
+    }
+    if (most < enough) for (let k = 0, d = AROUND / 2; k < 4; k++, d /= 2) { const a = at(best + d), b = at(best - d); if (Math.max(a, b) > most) { most = Math.max(a, b); best += a >= b ? d : -d; } }
+    at(best);
+  }
+  function clearElbow() {
+    vW.subtractToRef(vS, vTmp); vTmp.normalize(); vE.subtractToRef(vS, vTmp2); const along = Vector3.Dot(vTmp2, vTmp); vTmp2.subtractInPlace(vTmp.scaleToRef(along, vTmp3)); Vector3.CrossToRef(vTmp, vTmp2, vTmp3); vTmp.scaleInPlace(along).addInPlace(vS);
+    roundTo(elbowAt); return clearance.signedDistance(vE);
+  }
+  function turnedBy(solver, by) {
+    solver.goRound(by); vW.copyFromFloats(solver.W[0], solver.W[1], solver.W[2]); vE.copyFromFloats(solver.E[0], solver.E[1], solver.E[2]);
+    return Math.min(clearElbow(), clearance.signedDistance(vW));
+  }
+  // vAt: the hilt's middle in this hand; weight: how much of it (into and out of the guard).
+  function holdHilt(arm, weight, scale, other) {
+    arm.from.addToRef(arm.deeper, arm.grip); arm.solver.seat(arm.grip);
+    const { solver, chain, k } = arm, { clavicle, upper, lower, hand } = chain, wrist = k ? vHandTgtR : vHandTgtL;
+    vCollar.copyFrom(clavicle.computeWorldMatrix(walkUp) && clavicle.absolutePosition);
+    // (lengths do not change with a turn: where the joints stood before the chest went is as good, and nothing is built for it)
+    const held = light && weight >= 0.9999; if (!held) { upper.computeWorldMatrix(walkUp); lower.computeWorldMatrix(walkUp); hand.computeWorldMatrix(walkUp); vOldS.copyFrom(upper.absolutePosition); vOldE.copyFrom(lower.absolutePosition); vOldW.copyFrom(hand.absolutePosition); }
+    const l1 = held ? (k ? boneR1 : boneL1) : Vector3.Distance(vOldS, vOldE), l2 = held ? (k ? boneR2 : boneL2) : Vector3.Distance(vOldE, vOldW);
+    arm.way.rotateByQuaternionToRef(qChest, vWay); vWay.scaleInPlace(held ? arm.collar : Vector3.Distance(vCollar, vOldS));
+    solver.set(vAt, vTip, scale, vCollar, vWay, vAhead, vAloft, vAside, l1, l2, (l1 + l2) * 0.985, human.body, other); if (human.train) human.train(solver, k ? 0 : 1); else solver.solve(human.hint, k ? 0 : 1, human.road);
+    // A wrist too near the chest: the hand goes round the grip.
+    if (!human.train && !human.survey) { vW.copyFromFloats(solver.W[0], solver.W[1], solver.W[2]); if (clearance.signedDistance(vW) < HAND_CLEAR * lastBodyScale) { gripping = solver; solver.goRound(null); roundTo(wristAt); } }
+    vS.copyFromFloats(solver.S[0], solver.S[1], solver.S[2]); vE.copyFromFloats(solver.E[0], solver.E[1], solver.E[2]); vW.copyFromFloats(solver.W[0], solver.W[1], solver.W[2]);
+    vTmp.copyFromFloats(solver.hf[0], solver.hf[1], solver.hf[2]); vTmp2.copyFromFloats(solver.hl[0], solver.hl[1], solver.hl[2]); Vector3.CrossToRef(vTmp, vTmp2, vTmp3);
+    Matrix.FromXYZAxesToRef(vTmp, vTmp2, vTmp3, mTurn); Quaternion.FromRotationMatrixToRef(mTurn, qNew); qNew.multiplyToRef(arm.own, qHandTwist); qNew.copyFrom(qHandTwist).normalize();
+    if (weight < 0.9999) {
+      // On the way between the clip's arm and the held one: the hand turns over, the left one comes to the grip, the elbow swings.
+      const q = hand.absoluteRotationQuaternion;
+      // Where the hilt lies in the hand as it is held this time.
+      qNew.conjugateToRef(qHandTwist); vAt.subtractToRef(vW, vTmp3); vTmp3.rotateByQuaternionToRef(qHandTwist, vTmp3);
+      vTmp3.rotateByQuaternionToRef(q, vTmp); vTmp.addInPlace(vOldW);
+      if (!k) Vector3.LerpToRef(vTmp, vAt, weight, vAt);
+      Quaternion.SlerpToRef(q, qNew, weight, qNew);
+      vTmp3.rotateByQuaternionToRef(qNew, vTmp); vAt.subtractToRef(vTmp, vW);
+      vS.subtractToRef(vCollar, vTmp); alignBoneChildDir(clavicle, upper, vTmp, weight); vE.subtractInPlace(vS); vOldE.subtractInPlace(vOldS); Vector3.LerpToRef(vOldE, vE, weight, vTmp2);
+      vS.copyFrom(upper.absolutePosition); vW.subtractToRef(vS, vTmp); const d = clamp(vTmp.length(), Math.abs(l1 - l2) + 0.02, (l1 + l2) * 0.998); vTmp.normalize();
+      vTmp2.subtractInPlace(vTmp.scaleToRef(Vector3.Dot(vTmp2, vTmp), vTmp3)).normalize();
+      const ca = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
+      vTmp.scaleToRef(l1 * ca, vE); vE.addInPlace(vTmp2.scaleToRef(l1 * Math.sqrt(1 - ca * ca), vTmp3)).addInPlace(vS);
+    } else { vS.subtractToRef(vCollar, vTmp); alignBoneChildDir(clavicle, upper, vTmp, 1); }
+    // An elbow that would come too near the chest (another step, another lean than the one it was worked out for) goes round it, the shorter way. Where no
+    // elbow is clear of it (the blade comes over the shoulder, two frames of an answering cut) the hand goes round the grip until one is.
+    if (clearance.signedDistance(vE) < CLEAR * lastBodyScale && clearElbow() < 0.022 * lastBodyScale && weight >= 0.9999 && !human.train && !human.survey) {
+      solver.goRound(null); let best = 0, most = clearance.signedDistance(vE);
+      for (let n = 1; n <= 12 && most < 0.022 * lastBodyScale; n++) { const by = (n & 1 ? 1 : -1) * ((n + 1) >> 1) * 0.26, d = turnedBy(solver, by); if (d > most + 0.002) { most = d; best = by; } }
+      turnedBy(solver, best);
+      vTmp.copyFromFloats(solver.hf[0], solver.hf[1], solver.hf[2]); vTmp2.copyFromFloats(solver.hl[0], solver.hl[1], solver.hl[2]); Vector3.CrossToRef(vTmp, vTmp2, vTmp3);
+      Matrix.FromXYZAxesToRef(vTmp, vTmp2, vTmp3, mTurn); Quaternion.FromRotationMatrixToRef(mTurn, qNew); qNew.multiplyToRef(arm.own, qHandTwist); qNew.copyFrom(qHandTwist).normalize();
+    }
+    vE.subtractToRef(vS, vTmp); vW.subtractToRef(vE, vTmp2); human.settle.reach(k, vTmp, vTmp2, qNew);
+    if (arm.fist) { arm.fist.close(solver.x[2], weight); arm.closed = true; }
+    fill(arm.solid, vE, vW); fill(arm.solid, vS, vE, 6); wrist.copyFrom(vW);
+  }
+  const kneesAhead = [new Vector3(), new Vector3()], anklesAhead = [new Vector3(), new Vector3()]; let knees = null;
+  function legsAhead(k, { upper, lower, foot }, target, pole, pitch) {
+    upper.computeWorldMatrix(walkUp); lower.computeWorldMatrix(walkUp); foot.computeWorldMatrix(walkUp); const hip = upper.getAbsolutePosition(), at = lower.getAbsolutePosition();
+    legPoints(hip, Vector3.Distance(hip, at), Vector3.Distance(at, foot.getAbsolutePosition()), target, pole, legOpt.maxStretch, kneesAhead[k], anklesAhead[k]); human.feet[k].pitch = pitch;
+  }
+  // An ankle folds no farther than ANKLE_MOST: then the heel comes off the ground over the ball of the foot, which stays where it is. Returns how high.
+  function layLeg(k, chain, target, pole, dir) {
+    const row = human.feet[k], pitch = row.pitch, c = Math.cos(pitch), s = Math.sin(pitch), up = target.y; row.more = 0;
+    kneesAhead[k].subtractToRef(anklesAhead[k], vTmp2); vTmp2.normalize();
+    const folded = row.rest - Math.acos(clamp(vTmp2.x * dir.x * c + vTmp2.y * s + vTmp2.z * dir.z * c, -1, 1)) - ANKLE_MOST;
+    if (folded > 0.01) {
+      const more = Math.min(folded * 0.9, 0.62), p = pitch - more, len = chain.toe.position.length() * row.foot.absoluteScaling.y, c2 = Math.cos(p);
+      target.set(target.x + dir.x * (c - c2) * len, target.y + (s - Math.sin(p)) * len, target.z + dir.z * (c - c2) * len); row.pitch = p; row.more = more;
+    }
+    solveLegIK(chain, target, pole, legOptions(1, dir, row.pitch)); return target.y - up;
+  }
+  // The sole lies flat across (it stood on its edge by up to 53 degrees), and the toes stay on the ground under a raised heel.
+  function standFoot(row, dir, weight) {
+    if (!row.own) return;
+    vTmp.set(dir.x * Math.cos(row.pitch), Math.sin(row.pitch), dir.z * Math.cos(row.pitch)).normalize(); vTmp2.set(dir.z, 0, -dir.x).normalize(); Vector3.CrossToRef(vTmp, vTmp2, vTmp3);
+    Matrix.FromXYZAxesToRef(vTmp, vTmp2, vTmp3, mTurn); Quaternion.FromRotationMatrixToRef(mTurn, qNew); qNew.multiplyToRef(row.own, qHandTwist); setNodeWorldQuaternion(row.foot, qHandTwist.normalize(), weight);
+    if (row.more > 0.01) rotateBoneWorld(row.toe, vTmp2, -row.more * weight);
+  }
+  // The chest goes with the arms (yaw to the left, bend ahead, lean to the right; radians), the head keeps looking where it looked.
+  // Only as far as the blade that goes past keeps clear of it (behind the head, over the shoulder), or as clear as it was.
+  const qSpine1 = new Quaternion(), qSpine2 = new Quaternion(), qNeckWas = new Quaternion(), vBladeA = new Vector3(), vBladeB = new Vector3();
+  function turnChest(turn, weight) {
+    if (Math.abs(turn[0]) + Math.abs(turn[1]) + Math.abs(turn[2]) < 1e-4) return;
+    const size = light ? swordHome.scale.y * swordScaleMul * lastHandScale : swordNode.absoluteScaling.y;
+    vTip.scaleToRef(-BLADE_GUARD_LOCAL_Y * size, vBladeA); vBladeA.addInPlace(vSwordAt); vTip.scaleToRef(-BLADE_TIP_LOCAL_Y * size, vBladeB); vBladeB.addInPlace(vSwordAt);
+    let enough = 0.03 * lastBodyScale;
+    qSpine1.copyFrom(spine1.rotationQuaternion); qSpine2.copyFrom(spine2.rotationQuaternion);
+    if (neck) { neck.computeWorldMatrix(walkUp); qNeck.copyFrom(neck.absoluteRotationQuaternion); qNeckWas.copyFrom(neck.rotationQuaternion); }
+    let share = 1, step = 0.5;
+    for (let k = 0; k < 5; k++) {
+      if (k) { spine1.rotationQuaternion.copyFrom(qSpine1); spine1.markAsDirty(); spine2.rotationQuaternion.copyFrom(qSpine2); spine2.markAsDirty(); if (neck) { neck.rotationQuaternion.copyFrom(qNeckWas); neck.markAsDirty(); }
+        if (k === 1) { clearance.refresh(lastBodyScale, knees); enough = Math.min(enough, clearance.segmentSignedDistance(vBladeA, vBladeB, WITHOUT_THIGHS)); } }
+      for (let i = 0; i < 2; i++) { const bone = i ? spine2 : spine1; rotateBoneWorldBy(bone, vUp, turn[0] * weight * share * 0.5, vLeft, turn[1] * weight * share * 0.5, vFront, turn[2] * weight * share * 0.5); }
+      if (neck) { setNodeWorldQuaternion(neck, qNeck, 1); head?.computeWorldMatrix(walkUp); }
+      clearance.refresh(lastBodyScale, knees);
+      const clear = clearance.segmentSignedDistance(vBladeA, vBladeB, WITHOUT_THIGHS) >= enough - 1e-6;
+      if (clear && share === 1 || k === 4) break;
+      if (k === 3 && !clear) share = Math.max(0, share - step * 2); else if (k < 3) { share += clear ? step : -step; step /= 2; } else break;
+    }
+    if (human.survey || human.train) refreshRealMeshCapsules(lastBodyScale);
+  }
+  let settled = false, light = false, boneR1 = 1, boneR2 = 1, boneL1 = 1, boneL2 = 1;
+  const vElbR = new Vector3(), vHaR = new Vector3(), vElbL = new Vector3(), vHaL = new Vector3();
+  // Where alignBoneChildDir() would bring the shoulder, without touching a joint.
+  function shoulderAt(collar, arm, way, weight, out) {
+    const at = collar.absolutePosition; arm.absolutePosition.subtractToRef(at, out); const size = out.length(); out.scaleInPlace(1 / size);
+    Quaternion.FromUnitVectorsToRef(out, way, qHandTwist); Quaternion.SlerpToRef(qId, qHandTwist, clamp01(weight), qHandTwist); out.rotateByQuaternionToRef(qHandTwist, out); out.scaleInPlace(size).addInPlace(at);
+  }
+  function reachRight(w, margin) {
+    if (light) { reachPoints(vShR, boneR1, boneR2, vHandTgtR, vPoleR, clearance, margin, vElbR, vHaR); return; }
+    solveArmIK(rightArmChain, vHandTgtR, vPoleR, armOptions(w, 0.0, margin));
+    rFore.computeWorldMatrix(walkUp); rHand.computeWorldMatrix(walkUp); vElbR.copyFrom(rFore.getAbsolutePosition()); vHaR.copyFrom(rHand.getAbsolutePosition());
+  }
+  function reachLeft(w, margin) {
+    if (light) { reachPoints(vShL, boneL1, boneL2, vHandTgtL, vPoleL, clearance, margin, vElbL, vHaL); return; }
+    solveArmIK(leftArmChain, vHandTgtL, vPoleL, armOptions(w, 0.0, margin));
+    lFore.computeWorldMatrix(walkUp); lHand.computeWorldMatrix(walkUp); vElbL.copyFrom(lFore.getAbsolutePosition()); vHaL.copyFrom(lHand.getAbsolutePosition());
+  }
+  function pommelFromGuard(far) {
+    vBladeTgt.scaleToRef(-1, vSwordY).normalize(); Vector3.RightReadOnly.rotateByQuaternionToRef(qSwordW, vSwordX).normalize();
+    vPommelW.set(vGuardTgt.x + vSwordY.x * far, vGuardTgt.y + vSwordY.y * far, vGuardTgt.z + vSwordY.z * far);
+  }
+  const hilt = human ? { right: false, left: false, along: new Vector3(), at: [new Vector3(), new Vector3()] } : null;
+  if (hilt) HILTS.set(rHand, hilt);
+  let lastHandScale = 1;
+  function humanArms(state, weight, handScale, bodyScale, withLeft, running, grappling) {
+    lastHandScale = handScale;
+    swordHint(state, human.hint, running); human.road = swordRoad(state); if (!human.hold) chestHint(state, human.turn);
+    const { settle, right, left, body } = human;
+    if (!right.solver.held) human.leftHold = withLeft ? 1 : 0;
+    human.leftHold = clamp01(human.leftHold + (withLeft ? 0.12 : -0.2));
+    spine2.computeWorldMatrix(walkUp); settle.keep(!walkUp);
+    if (light) {
+      const size = swordHome.scale.y * swordScaleMul * handScale; Vector3.UpReadOnly.rotateByQuaternionToRef(qSwordW, vSwordY).normalize(); vTip.copyFrom(vSwordY).scaleInPlace(-1); qSwordAt.copyFrom(qSwordW);
+      vSwordY.scaleToRef(-BLADE_GUARD_LOCAL_Y * size, vSwordAt); vSwordAt.addInPlace(vGuardTgt);
+      vSwordY.scaleToRef(RIGHT_GRIP_PIVOT_Y * size, vGripR); vGripR.addInPlace(vSwordAt); vSwordY.scaleToRef(LEFT_POMMEL_GRIP_Y * size, vGripL); vGripL.addInPlace(vSwordAt);
+    } else {
+      swordNode.computeWorldMatrix(walkUp);
+      const sm = swordNode.getWorldMatrix(); vSwordAt.copyFrom(swordNode.absolutePosition); qSwordAt.copyFrom(swordNode.absoluteRotationQuaternion);
+      Vector3.TransformNormalToRef(Vector3.DownReadOnly, sm, vTip).normalize();
+      Vector3.TransformCoordinatesFromFloatsToRef(0, RIGHT_GRIP_PIVOT_Y, 0, sm, vGripR); Vector3.TransformCoordinatesFromFloatsToRef(0, LEFT_POMMEL_GRIP_Y, 0, sm, vGripL);
+    }
+    if (light) { right.collar = Vector3.Distance(rShoulder.absolutePosition, rArm.absolutePosition); left.collar = Vector3.Distance(lShoulder.absolutePosition, lArm.absolutePosition); }
+    if (settled) { settled = false; for (let i = 0; i < 40; i++) chestHint(state, human.turn); }// (no history asked for: where it comes to rest)
+    turnChest(human.turn, weight);
+    spine2.absoluteRotationQuaternion.multiplyToRef(human.chestInv, qChest);
+    UNIT_FWD.rotateByQuaternionToRef(qChest, vAhead); Vector3.UpReadOnly.rotateByQuaternionToRef(qChest, vAloft); Vector3.RightReadOnly.rotateByQuaternionToRef(qChest, vAside);
+    if (human.survey || human.train) {
+      // What the arms keep out of: asked for by the search only (scripts/bake-sword-arms.mjs).
+      Vector3.LerpToRef(vHeadA, vHeadB, 0.55, vTmp); vFront.scaleToRef(0.14 * bodyScale, vTmp2); vTmp.addToRef(vTmp2, vTmp3); vFront.scaleToRef(0.42 * bodyScale, vTmp2); vTmp2.addInPlace(vTmp);
+      bodyOf(body, 0, vTorsoA, vTorsoB); bodyOf(body, 7, vHeadA, vHeadB); bodyOf(body, 14, vTmp3, vTmp2); body[21] = rmTorsoR; body[22] = rmHeadR; body[23] = 0.115 * bodyScale; body[24] = 0.036 * bodyScale; body[25] = 0.088 * bodyScale;
+    }
+    vAt.copyFrom(vGripR); holdHilt(right, weight, handScale, null);
+    // The sword stays; it lies in the hand as the hand has turned on it.
+    rHand.absoluteRotationQuaternion.conjugateToRef(qSwordSpinInv); qSwordSpinInv.multiplyToRef(qSwordAt, ensureQuat(swordNode)); swordNode.rotationQuaternion.normalize();
+    rHand.getWorldMatrix().invertToRef(mParentInv); Vector3.TransformCoordinatesToRef(vSwordAt, mParentInv, swordNode.position); swordNode.markAsDirty(); swordNode.computeWorldMatrix(walkUp); swordSpinApplied = true;
+    if (human.leftHold > 1e-4) {
+      vAt.copyFrom(vGripL); holdHilt(left, weight * smooth(human.leftHold), handScale, right.solid);
+    } else {
+      left.solver.forget();
+      // Reaching for a knee: the arm lies as it was brought there, its elbow a hinge.
+      if (grappling && weight > 0.5) {
+        lArm.computeWorldMatrix(walkUp); lFore.computeWorldMatrix(walkUp); lHand.computeWorldMatrix(walkUp); lFore.absolutePosition.subtractToRef(lArm.absolutePosition, vTmp); lHand.absolutePosition.subtractToRef(lFore.absolutePosition, vTmp2);
+        settle.reach(0, vTmp, vTmp2, qNew.copyFrom(lHand.absoluteRotationQuaternion));
+      }
+    }
+    hilt.right = weight > 0.5; hilt.left = hilt.right && human.leftHold > 0.5;
+    if (hilt.right) {
+      rHand.getWorldMatrix().invertToRef(mParentInv); Vector3.TransformNormalToRef(vTip, mParentInv, hilt.along); hilt.along.normalize();
+      Vector3.TransformCoordinatesToRef(vGripR, mParentInv, hilt.at[0]); Vector3.TransformCoordinatesToRef(vGripL, mParentInv, hilt.at[1]);
+    }
   }
 
   // context: { leverState, floorY, targetWorldPos, walk: { blend, phase, localFwd, localRight } }
@@ -1893,6 +2112,7 @@ export function createLongswordBiomechanics({
 
     if (!stanceActive || !actor || actor.isDisposed?.() || !hips || !rArm || !rFore || !rHand || !lArm || !lFore || !lHand) {
       metrics.active = false;
+      if (human) { human.right.solver.forget(); human.left.solver.forget(); human.turn.fill(0); hilt.right = hilt.left = false; }
       hasLiveSample = false;
       lastPivotSeq = -1;
       activeLeadSide = 'left';
@@ -2058,6 +2278,8 @@ export function createLongswordBiomechanics({
     // 1 & 2. Pelvis + Leg IK (SKIPPED during `useClipRun` so native Run_03 two-leg sprint plays 100% authentically!)
     const finLLift = useClipRun ? 0 : Math.max(sCur.lLift * stanceKeep, lWalkLift);
     const finRLift = useClipRun ? 0 : Math.max(sCur.rLift * stanceKeep, rWalkLift);
+    // The legs are laid once, after the sword: until then it is enough to know where knees and ankles will be.
+    const later = !!human && !useClipRun && w >= 0.9999 && !!human.feet[0].own && !!human.feet[1].own && swordNode.parent === rHand;
     let lTargetAnkleY = floorY + ankleH + finLLift * bodyScale;
     let rTargetAnkleY = floorY + ankleH + finRLift * bodyScale;
     if (!useClipRun) {
@@ -2066,9 +2288,8 @@ export function createLongswordBiomechanics({
         (sCur.hipsFwd + sprintFwd) * bodyScale * w,
         (sCur.hipsRight + walkSway) * bodyScale * w
       );
-      rotateBoneWorld(hips, vUp, (spinYaw + sCur.hipsYaw * stanceKeep + walkHipsYaw) * (1 - sb * 0.35) * w);
-      rotateBoneWorld(hips, vLeft, (sCur.hipsPitch + sprintLean * 0.55) * w);
-      rotateBoneWorld(hips, vFront, (sCur.hipsRoll * stanceKeep + walkHipsRoll) * w);
+      rotateBoneWorldBy(hips, vUp, (spinYaw + sCur.hipsYaw * stanceKeep + walkHipsYaw) * (1 - sb * 0.35) * w,
+        vLeft, (sCur.hipsPitch + sprintLean * 0.55) * w, vFront, (sCur.hipsRoll * stanceKeep + walkHipsRoll) * w);
 
       const baseFootOrigin = vTmp;
       baseFootOrigin.set(actor.position.x, floorY + ankleH, actor.position.z);
@@ -2107,13 +2328,13 @@ export function createLongswordBiomechanics({
         setBodyDir(vKneePoleL, 0.10, lIsRear ? 0.78 : 0.98, lIsRear ? -0.60 : -0.12);
         setBodyDir(vFootDirL, 0, lIsRear ? 0.74 : 0.99, lIsRear ? -0.67 : -0.06);
         const lPitch = (lRearToe ? REAR_TOE_PITCH : FLAT_FOOT_PITCH) + sCur.lPitch * stanceKeep + lWalkPitch;
-        solveLegIK(leftLegChain, vFootTgtL, vKneePoleL, legOptions(w, vFootDirL, lPitch));
+        if (later) legsAhead(0, leftLegChain, vFootTgtL, vKneePoleL, lPitch); else solveLegIK(leftLegChain, vFootTgtL, vKneePoleL, legOptions(w, vFootDirL, lPitch));
       }
       if (rUpLeg && rLeg && rFoot) {
         setBodyDir(vKneePoleR, 0.10, rIsRear ? 0.78 : 0.98, rIsRear ? 0.60 : 0.12);
         setBodyDir(vFootDirR, 0, rIsRear ? 0.74 : 0.99, rIsRear ? 0.67 : 0.06);
         const rPitch = (rRearToe ? REAR_TOE_PITCH : FLAT_FOOT_PITCH) + sCur.rPitch * stanceKeep + rWalkPitch;
-        solveLegIK(rightLegChain, vFootTgtR, vKneePoleR, legOptions(w, vFootDirR, rPitch));
+        if (later) legsAhead(1, rightLegChain, vFootTgtR, vKneePoleR, rPitch); else solveLegIK(rightLegChain, vFootTgtR, vKneePoleR, legOptions(w, vFootDirR, rPitch));
       }
     }
 
@@ -2121,19 +2342,13 @@ export function createLongswordBiomechanics({
     const spineSprintPitch = useClipRun ? 0 : sprintLean * 0.65;
     const spineYawMul = useClipRun ? 0.55 : 1.0;
     if (spine) {
-      rotateBoneWorld(spine, vUp, sCur.spineYaw * 0.28 * spineYawMul * w);
-      rotateBoneWorld(spine, vLeft, (sCur.spinePitch + spineSprintPitch) * 0.28 * w);
-      rotateBoneWorld(spine, vFront, sCur.spineRoll * 0.30 * w);
+      rotateBoneWorldBy(spine, vUp, sCur.spineYaw * 0.28 * spineYawMul * w, vLeft, (sCur.spinePitch + spineSprintPitch) * 0.28 * w, vFront, sCur.spineRoll * 0.30 * w);
     }
     if (spine1) {
-      rotateBoneWorld(spine1, vUp, sCur.spineYaw * 0.34 * spineYawMul * w);
-      rotateBoneWorld(spine1, vLeft, (sCur.spinePitch + spineSprintPitch) * 0.34 * w);
-      rotateBoneWorld(spine1, vFront, sCur.spineRoll * 0.35 * w);
+      rotateBoneWorldBy(spine1, vUp, sCur.spineYaw * 0.34 * spineYawMul * w, vLeft, (sCur.spinePitch + spineSprintPitch) * 0.34 * w, vFront, sCur.spineRoll * 0.35 * w);
     }
     if (spine2) {
-      rotateBoneWorld(spine2, vUp, sCur.spineYaw * 0.38 * spineYawMul * w);
-      rotateBoneWorld(spine2, vLeft, (sCur.spinePitch + spineSprintPitch) * 0.38 * w);
-      rotateBoneWorld(spine2, vFront, sCur.spineRoll * 0.35 * w);
+      rotateBoneWorldBy(spine2, vUp, sCur.spineYaw * 0.38 * spineYawMul * w, vLeft, (sCur.spinePitch + spineSprintPitch) * 0.38 * w, vFront, sCur.spineRoll * 0.35 * w);
     }
 
     // 4. Head gaze lock on forward opponent
@@ -2153,10 +2368,11 @@ export function createLongswordBiomechanics({
     }
     const headYawComp = clamp(-totalTorsoYaw * 0.85 + extraGazeYaw * 0.75, -0.82, 0.82) * w;
     const headPitchComp = clamp(-totalTorsoPitch * 0.72, -0.38, 0.38) * w;
-    if (neck) { rotateBoneWorld(neck, vUp, headYawComp * 0.52); rotateBoneWorld(neck, vLeft, headPitchComp * 0.52); }
-    if (head) { rotateBoneWorld(head, vUp, headYawComp * 0.48); rotateBoneWorld(head, vLeft, headPitchComp * 0.48); }
+    if (neck) rotateBoneWorldBy(neck, vUp, headYawComp * 0.52, vLeft, headPitchComp * 0.52);
+    if (head) rotateBoneWorldBy(head, vUp, headYawComp * 0.48, vLeft, headPitchComp * 0.48);
 
-    clearance.refresh(bodyScale);
+    knees = later ? kneesAhead : null;
+    clearance.refresh(bodyScale, knees);
     refreshRealMeshCapsules(bodyScale);
 
     // 5. Sword world pose + sharp-bind mutual drag + dynamic cutting-edge alignment
@@ -2301,6 +2517,9 @@ export function createLongswordBiomechanics({
     // for bold, uncramped reach, then measure exact post-clavicle shoulder positions!
     // Keep clavicle protraction athletic (0.30 instead of hunched 0.42) so shoulders stay broad & wrists comfortable!
     const clavPull = useClipRun ? 0.72 : 0.30;
+    // (light: the arms of this section are only looked for, to see how far the sword has to give way to them; humanArms() lays the real ones)
+    light = !!human && w >= 0.9999 && swordNode.parent === rHand && !leftArmGrapple;
+    if (light) { vShR.copyFrom(rArm.computeWorldMatrix(walkUp) && rArm.absolutePosition); vShL.copyFrom(lArm.computeWorldMatrix(walkUp) && lArm.absolutePosition); }
     if (rShoulder && rArm) {
       rShoulder.computeWorldMatrix(walkUp); rArm.computeWorldMatrix(walkUp);
       vGuardTgt.subtractToRef(rArm.getAbsolutePosition(), vTmp);
@@ -2310,7 +2529,7 @@ export function createLongswordBiomechanics({
         if (vTmp2.lengthSquared() > 1e-8) {
           vTmp2.normalize();
           vTmp3.set(vTmp2.x + vTmp.x * clavPull, vTmp2.y + vTmp.y * clavPull, vTmp2.z + vTmp.z * clavPull).normalize();
-          alignBoneChildDir(rShoulder, rArm, vTmp3, w * clavPull);
+          if (light) shoulderAt(rShoulder, rArm, vTmp3, w * clavPull, vShR); else alignBoneChildDir(rShoulder, rArm, vTmp3, w * clavPull);
         }
       }
     }
@@ -2318,7 +2537,7 @@ export function createLongswordBiomechanics({
       lShoulder.computeWorldMatrix(walkUp); lArm.computeWorldMatrix(walkUp);
       if (context.oneHanded) {
       // Sword and shield: the left arm keeps the pose the clip and the shield give it.
-      vHandTgtL.copyFrom(lHand.getAbsolutePosition());
+      vHandTgtL.copyFrom(lHand.getAbsolutePosition()); if (human && !light) vTmp.setAll(0);// (light: only where the sword has always stood is asked, from the right shoulder's way)
     } else if (leftArmGrapple) {
         // Protract left clavicle smoothly DOWN-FORWARD toward opponent's knee (no pop at p=0!)
         const wp = clamp01(ls.phase);
@@ -2335,17 +2554,17 @@ export function createLongswordBiomechanics({
         if (vTmp2.lengthSquared() > 1e-8) {
           vTmp2.normalize();
           vTmp3.set(vTmp2.x + vTmp.x * clavPull, vTmp2.y + vTmp.y * clavPull, vTmp2.z + vTmp.z * clavPull).normalize();
-          alignBoneChildDir(lShoulder, lArm, vTmp3, w * clavPull);
+          if (light) shoulderAt(lShoulder, lArm, vTmp3, w * clavPull, vShL); else alignBoneChildDir(lShoulder, lArm, vTmp3, w * clavPull);
         }
       }
     }
 
     rArm.computeWorldMatrix(walkUp); rFore.computeWorldMatrix(walkUp); rHand.computeWorldMatrix(walkUp);
     lArm.computeWorldMatrix(walkUp); lFore.computeWorldMatrix(walkUp); lHand.computeWorldMatrix(walkUp);
-    vShR.copyFrom(rArm.getAbsolutePosition());
-    vShL.copyFrom(lArm.getAbsolutePosition());
-    const armLenR = Vector3.Distance(vShR, rFore.getAbsolutePosition()) + Vector3.Distance(rFore.getAbsolutePosition(), rHand.getAbsolutePosition());
-    const armLenL = Vector3.Distance(vShL, lFore.getAbsolutePosition()) + Vector3.Distance(lFore.getAbsolutePosition(), lHand.getAbsolutePosition());
+    boneR1 = Vector3.Distance(rArm.getAbsolutePosition(), rFore.getAbsolutePosition()); boneR2 = Vector3.Distance(rFore.getAbsolutePosition(), rHand.getAbsolutePosition());
+    boneL1 = Vector3.Distance(lArm.getAbsolutePosition(), lFore.getAbsolutePosition()); boneL2 = Vector3.Distance(lFore.getAbsolutePosition(), lHand.getAbsolutePosition());
+    if (!light) { vShR.copyFrom(rArm.getAbsolutePosition()); vShL.copyFrom(lArm.getAbsolutePosition()); }
+    const armLenR = boneR1 + boneR2, armLenL = boneL1 + boneL2;
     const maxReachR = armLenR * 0.955;
     const maxReachL = armLenL * 0.955;
 
@@ -2517,13 +2736,12 @@ export function createLongswordBiomechanics({
 
     // 7. SOLVE RIGHT ARM + FOREARM ANTI-CLIPPING GUARD
     computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
-    solveArmIK(rightArmChain, vHandTgtR, vPoleR, armOptions(w, 0.0, elbMargin));
+    reachRight(w, elbMargin);
     for (let rPass = 0; rPass < 2; rPass++) {
-      rFore.computeWorldMatrix(walkUp); rHand.computeWorldMatrix(walkUp);
       // Forearm-segment real-mesh chest/head clearance check: if midpoint of right forearm skims torso/head,
       // swing elbow pole outward/forward and nudge guard cleanly clear!
-      vForeA.copyFrom(rFore.getAbsolutePosition());
-      vForeB.copyFrom(rHand.getAbsolutePosition());
+      vForeA.copyFrom(vElbR);
+      vForeB.copyFrom(vHaR);
       vForeMidA.set(lerp(vForeA.x, vForeB.x, 0.10), lerp(vForeA.y, vForeB.y, 0.10), lerp(vForeA.z, vForeB.z, 0.10));
       const rForeClr = segmentBodyClearance(vForeMidA, vForeB, false);
       if (rForeClr < 0.012 * bodyScale) {
@@ -2564,7 +2782,7 @@ export function createLongswordBiomechanics({
           }
         }
       }
-      rHand.getAbsolutePosition().subtractToRef(rFore.getAbsolutePosition(), vForeDir);
+      vHaR.subtractToRef(vElbR, vForeDir);
       if (vForeDir.lengthSquared() > 1e-6) {
         vForeDir.normalize();
         computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
@@ -2580,22 +2798,20 @@ export function createLongswordBiomechanics({
           pushPointOutRealMesh(vGuardTgt, 0.056 * bodyScale, vFront);
           computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
         }
-        solveArmIK(rightArmChain, vHandTgtR, vPoleR, armOptions(w, 0.0, elbMargin));
+        reachRight(w, elbMargin);
       }
     }
     // Final convergence pass (pole frozen) -> 0.0mm grip err & exact post-IK wrist alignment!
-    rFore.computeWorldMatrix(walkUp); rHand.computeWorldMatrix(walkUp);
-    rHand.getAbsolutePosition().subtractToRef(rFore.getAbsolutePosition(), vForeDir);
+    vHaR.subtractToRef(vElbR, vForeDir);
     if (vForeDir.lengthSquared() > 1e-6) {
       vForeDir.normalize();
       computeNaturalRightHiltGrip(vForeDir, qSwordW, gripPair);
       rightHiltSpin = gripPair.spin;
       rightHiltTilt = gripPair.tilt;
       computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
-      solveArmIK(rightArmChain, vHandTgtR, vPoleR, armOptions(w, 0.0, elbMargin));
+      reachRight(w, elbMargin);
     }
-    applyArmHandWithForearmTwist(rFore, rHand, qHandWR, w, 0.85);
-    syncSwordInHandSpin(rightHiltSpin, rightHiltTilt);
+    if (!light) { applyArmHandWithForearmTwist(rFore, rHand, qHandWR, w, 0.85); syncSwordInHandSpin(rightHiltSpin, rightHiltTilt); }
 
     // 8. SOLVE LEFT ARM: either FREE KNEE-HOOK WRAP (while left shoulder rams opponent's belly!) OR welded to live pommel!
     if (leftArmGrapple) {
@@ -2653,37 +2869,31 @@ export function createLongswordBiomechanics({
       }
       setBodyDir(vPoleL, 0.08, 0.56, -0.82);
       solveArmIK(leftArmChain, vHandTgtL, vPoleL, armOptions(w, 0.015 * bodyScale, elbMargin));
-    } else {
-      if (swordNode) {
+    } else if (!context.oneHanded || light || !human) {// a shield on that arm stays where the shield is (it went into her chest by 5 to 8 cm); the sword goes where it went (light: no joint is touched)
+      if (swordNode && !light) {
         swordNode.computeWorldMatrix(walkUp);
         const sm = swordNode.getWorldMatrix();
         Vector3.TransformCoordinatesFromFloatsToRef(0, LEFT_POMMEL_GRIP_Y, 0, sm, vPommelW);
         Vector3.TransformNormalToRef(Vector3.UpReadOnly, sm, vSwordY).normalize();
         Vector3.TransformNormalToRef(Vector3.RightReadOnly, sm, vSwordX).normalize();
       } else {
-        vBladeTgt.scaleToRef(-1, vSwordY).normalize();
-        Vector3.RightReadOnly.rotateByQuaternionToRef(qSwordW, vSwordX).normalize();
-        vPommelW.set(
-          vGuardTgt.x + vSwordY.x * pommelFromGuardW,
-          vGuardTgt.y + vSwordY.y * pommelFromGuardW,
-          vGuardTgt.z + vSwordY.z * pommelFromGuardW
-        );
+        pommelFromGuard(pommelFromGuardW);
       }
       lArm.computeWorldMatrix(walkUp);
-      vPommelW.subtractToRef(lArm.getAbsolutePosition(), vForeDir);
+      vPommelW.subtractToRef(light ? vShL : lArm.getAbsolutePosition(), vForeDir);
       if (vForeDir.lengthSquared() < 1e-6) vForeDir.copyFrom(vFront);
       else vForeDir.normalize();
       computeLeftHandOnPommel(vPommelW, vSwordY, vForeDir, vSwordX, handScale, vHandTgtL, qHandWL);
-      solveArmIK(leftArmChain, vHandTgtL, vPoleL, armOptions(w, 0.0, elbMargin));
+      reachLeft(w, elbMargin);
       // Converge left forearm, wrist grip, chest-segment clearance & arm-vs-arm crossing separation!
       // Passes 0..1 resolve chest clearance & arm-vs-arm crossing; passes 2..3 keep vPoleL FROZEN
       // so (vForeDir -> qHandWL -> vHandTgtL -> solveArmIK) converges quadratically to <1mm grip AND <35 deg wrist!
-      for (let lPass = 0; lPass < 4; lPass++) {
-        lFore.computeWorldMatrix(walkUp); lHand.computeWorldMatrix(walkUp);
+      // (the left arm itself is laid by humanArms(); what these passes still settle is how far the sword gives way to it)
+      const leftPasses = human && swordNode.parent === rHand ? 2 : 4;
+      for (let lPass = 0; lPass < leftPasses; lPass++) {
         if (lPass < 2) {
-          rFore.computeWorldMatrix(walkUp); rHand.computeWorldMatrix(walkUp);
-          vForeA.copyFrom(lFore.getAbsolutePosition());
-          vForeB.copyFrom(lHand.getAbsolutePosition());
+          vForeA.copyFrom(vElbL);
+          vForeB.copyFrom(vHaL);
           vForeMidA.set(lerp(vForeA.x, vForeB.x, 0.10), lerp(vForeA.y, vForeB.y, 0.10), lerp(vForeA.z, vForeB.z, 0.10));
           const lForeClr = segmentBodyClearance(vForeMidA, vForeB, false);
           if (lForeClr < 0.012 * bodyScale) {
@@ -2707,10 +2917,10 @@ export function createLongswordBiomechanics({
                 vGuardTgt.addInPlaceFromFloats(-(vToHand.x / dRC) * pull, -(vToHand.y / dRC) * pull, -(vToHand.z / dRC) * pull);
                 computeSwordAndRightHand(vGuardTgt, vBladeTgt, vEdgeTgt, handScale, rightHiltSpin, rightHiltTilt, vHandTgtR, qHandWR, qSwordW);
               }
-              solveArmIK(rightArmChain, vHandTgtR, vPoleR, armOptions(w, 0.0, elbMargin));
-              applyArmHandWithForearmTwist(rFore, rHand, qHandWR, w, 0.85);
-              syncSwordInHandSpin(rightHiltSpin, rightHiltTilt);
-              if (swordNode) {
+              reachRight(w, elbMargin);
+              if (!light) { applyArmHandWithForearmTwist(rFore, rHand, qHandWR, w, 0.85); syncSwordInHandSpin(rightHiltSpin, rightHiltTilt); }
+              if (light) pommelFromGuard(pommelFromGuardW);
+              else if (swordNode) {
                 swordNode.computeWorldMatrix(walkUp);
                 const sm2 = swordNode.getWorldMatrix();
                 Vector3.TransformCoordinatesFromFloatsToRef(0, LEFT_POMMEL_GRIP_Y, 0, sm2, vPommelW);
@@ -2722,8 +2932,8 @@ export function createLongswordBiomechanics({
           // Prevent forearm-through-forearm clipping in crossed guards (e.g. Right Ochs / Krumphau / heavy bind):
           // drop left elbow cleanly beneath & outward of right forearm!
           vForeMidB.set(lerp(vForeA.x, vForeB.x, 0.72), lerp(vForeA.y, vForeB.y, 0.72), lerp(vForeA.z, vForeB.z, 0.72));
-          vTmp.copyFrom(rFore.getAbsolutePosition());
-          vTmp2.copyFrom(rHand.getAbsolutePosition());
+          vTmp.copyFrom(vElbR);
+          vTmp2.copyFrom(vHaR);
           vTmp3.set(lerp(vTmp.x, vTmp2.x, 0.72), lerp(vTmp.y, vTmp2.y, 0.72), lerp(vTmp.z, vTmp2.z, 0.72));
           if (segmentToSegmentDistance(vForeA, vForeMidB, vTmp, vTmp3) < 0.078 * bodyScale) {
             vPoleL.addInPlaceFromFloats(
@@ -2735,15 +2945,23 @@ export function createLongswordBiomechanics({
         }
         // Use fixed `vPommelW - lFore` (NOT oscillating `lHand - lFore`!) so the wrist-to-palm offset
         // NEVER enters a 2-cycle UP<->DOWN fixed-point oscillation!
-        vPommelW.subtractToRef(lFore.getAbsolutePosition(), vForeDir);
+        vPommelW.subtractToRef(vElbL, vForeDir);
         if (vForeDir.lengthSquared() > 1e-6) {
           vForeDir.normalize();
           computeLeftHandOnPommel(vPommelW, vSwordY, vForeDir, vSwordX, handScale, vHandTgtL, qHandWL);
-          solveArmIK(leftArmChain, vHandTgtL, vPoleL, armOptions(w, 0.0, elbMargin));
+          reachLeft(w, elbMargin);
         }
       }
-      applyArmHandWithForearmTwist(lFore, lHand, qHandWL, w, 0.85);
+      if (leftPasses > 2) applyArmHandWithForearmTwist(lFore, lHand, qHandWL, w, 0.85);
     }
+
+    if (later) {
+      // Knees bend as knees do, the feet lie as feet lie; last, so that the sword is where it was.
+      lTargetAnkleY += layLeg(0, leftLegChain, vFootTgtL, vKneePoleL, vFootDirL); rTargetAnkleY += layLeg(1, rightLegChain, vFootTgtR, vKneePoleR, vFootDirR);
+      human.settle.keep(!walkUp); human.settle.apply(w, KNEES_ONLY); standFoot(human.feet[0], vFootDirL, w); standFoot(human.feet[1], vFootDirR, w);
+    }
+    if (human && context.deterministic) { human.right.solver.forget(); human.left.solver.forget(); human.leftHold = 1; settled = true; }
+    if (human && swordNode.parent === rHand) humanArms(ls, w, handScale, bodyScale, !leftArmGrapple && !context.oneHanded, useClipRun, leftArmGrapple);
 
     // 9. EXACT POST-SOLVE QUANTITATIVE TELEMETRY
     rHand.computeWorldMatrix(walkUp);
@@ -2828,5 +3046,6 @@ export function createLongswordBiomechanics({
     get swordScale() { return swordScaleMul; },
     get bodyScale() { return lastBodyScale; },
     get metrics() { return metrics; },
+    get arms() { return human; },
   };
 }

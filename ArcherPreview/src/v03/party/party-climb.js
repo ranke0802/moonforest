@@ -7,7 +7,8 @@
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createBonePose} from '../bone-pose.js';
-import {createRiderTransferPose} from '../riding-transfer-pose.js';
+import {HINGES} from '../joint-settle.js';
+import {SKIRTED,createRiderTransferPose} from '../riding-transfer-pose.js';
 
 const REST=new Vector3(),m=name=>'mixamorig:'+name,smooth=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
 // The whistle: upper arm and forearm [up, front, left], the warrior's own (riding-horse.js) turned to where each one's mouth is.
@@ -28,7 +29,7 @@ export function createClimber(body,{scene,pillion=null,whistle=WHISTLE.elena}){
  const lift={position:new Vector3(),rotation:new Vector3(),markAsDirty(){
   root.position.copyFrom(from).addInPlace(this.position);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,this.rotation.y,turned);turned.multiplyToRef(base,root.rotationQuaternion);root.markAsDirty();
  }};
- const transfer=createRiderTransferPose(anchor,{lift,joints,also,pillion});
+ const transfer=createRiderTransferPose(anchor,{lift,joints,also,pillion,bones:body.rig.joints,hinge:HINGES[body.spec?.id]??null,skirted:/elena/.test(body.spec?.id??body.id??'')?SKIRTED:null});
  const arm=createBonePose(root,[[m('RightArm'),m('RightForeArm'),whistle[0]],[m('RightForeArm'),m('RightHand'),whistle[1]]],{nodes:body.rig.joints.map(joint=>joint.node)});
  // The reins: in his hands, or laid over the pommel before he has them (0) and when he lets go.
  const hands=['LeftHandMiddle1','RightHandMiddle1'].map(name=>joints.get(m(name))),grips=['left','right'].map(side=>new TransformNode('party-mount-rein-'+side,scene));

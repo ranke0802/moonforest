@@ -24,7 +24,7 @@ export async function bareModel(scene,url){
 if(process.argv[1]?.endsWith('pack-militia-rig.mjs')){
  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
  const model=await bareModel(scene,new URL('../src/v03/models/joachim.glb',import.meta.url));for(const group of model.animationGroups)group.stop();
- const rig=readRig(model),n=v=>+v.toFixed(5),strokes=readStrokes(JSON.parse(readFileSync(new URL('../src/v03/data/party-strokes.json',import.meta.url),'utf8')));
+ const rig=readRig(model),n=v=>+v.toFixed(5),raw=JSON.parse(readFileSync(new URL('../src/v03/data/party-strokes.json',import.meta.url),'utf8')),strokes=readStrokes(raw);
  // Without his cloth: nothing of it is carried over.
  const kept=rig.joints.filter(row=>!/^cloth|_End$|headfront/.test(row.name)),joints=kept.map(j=>({...j,parent:j.parent<0?-1:kept.indexOf(rig.joints[j.parent])}));
  // Their own turn as the file has it: what no cut writes (the armature over the hips).
@@ -39,6 +39,8 @@ if(process.argv[1]?.endsWith('pack-militia-rig.mjs')){
  const blade=sum.normalizeToNew();
  // The left hand leaves the hilt for a moment in some cuts: those are not asked.
  for(let k=0;k<6;k++){const near=rows.filter(([,v])=>Vector3.Dot(v,blade)>Math.cos(.28));sum.setAll(0);for(const [,v] of near)sum.addInPlace(v);blade.copyFrom(sum).normalize();}
+ // Since 2026-12-25 the recording says it itself (record-party-strokes.mjs): the blade keeps one place in that hand.
+ if(raw.hilt){blade.copyFromFloats(...raw.hilt.along);at.copyFromFloats(...raw.hilt.at).scaleInPlace(rows.length);}
  const spread=rows.map(([,v])=>Math.acos(Math.min(1,Vector3.Dot(v,blade)))*180/Math.PI).sort((a,b)=>a-b);at.scaleInPlace(1/rows.length);
  console.log('blade',blade.asArray().map(n),'palm',at.asArray().map(n),'spread median',n(spread[spread.length>>1]),'most',n(spread.at(-1)),'fists apart',n(Math.min(...rows.map(r=>r[2]))),n(Math.max(...rows.map(r=>r[2]))));
  for(const group of model.animationGroups)group.stop();
