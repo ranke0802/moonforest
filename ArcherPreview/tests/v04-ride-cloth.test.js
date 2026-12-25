@@ -8,6 +8,7 @@ import {MeshoptDecoder} from 'meshoptimizer';
 import {createRideCloth,readRideCloth} from '../src/v03/ride-cloth.js';
 import {createRidingSaddle,setLeathers} from '../src/v03/riding-saddle.js';
 import {readGlb} from '../scripts/cast-rig/hero-way.mjs';
+import {strayFloor} from '../scripts/cast-rig/ride-skirt/floor-last.mjs';
 
 await MeshoptDecoder.ready;
 const file=readFileSync(new URL('../src/v03/models/ride-skirt.bin',import.meta.url)),data=readRideCloth(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength));
@@ -17,6 +18,13 @@ test('the file is the one for this very model: whoever packs apprentice-elena.gl
  for(const seat of ['saddle','behind']){const {move,normal}=data.seats[seat];let far=0;for(let n=0;n<data.count;n++){const l=Math.hypot(normal[n*3],normal[n*3+1],normal[n*3+2]);assert.ok(l>120&&l<131);for(let k=0;k<3;k++)far=Math.max(far,Math.abs(move[n*3+k]*data.unit));}assert.ok(far>.3&&far<.75,seat+' '+far);}
  // Corners that share a place go to the same place, or the cloth would tear.
  for(const seat of ['saddle','behind']){const at=new Map(),{move}=data.seats[seat];for(let n=0;n<data.count;n++){const i=data.index[n]*3,key=[P[i],P[i+1],P[i+2]].map(v=>Math.round(v*20000)).join(),to=[move[n*3],move[n*3+1],move[n*3+2]].join();if(at.has(key))assert.equal(at.get(key),to);else at.set(key,to);}}
+});
+// On the horse the last triangles of the list are left out. A model packed anew with them elsewhere lost pieces of her sleeves in the saddle, and the floor of the skirt stood across the
+// horse: 134 square centimetres of it instead of one (2026-12-26).
+test('every body she is drawn with has the skirt’s own corners where the file has them, and the floor within it last: else scripts/cast-rig/ride-skirt/floor-last.mjs',()=>{
+ const used=[...readFileSync(new URL('../src/v03/cast-direct.js',import.meta.url),'utf8').matchAll(/models\/(apprentice-elena[\w-]*\.glb)/g)].map(m=>m[1]);assert.ok(used.includes('apprentice-elena-sleeves.glb')&&used.length>2,used.join());
+ for(const name of new Set(used)){const file=new URL('../src/v03/models/'+name,import.meta.url);assert.equal(strayFloor(file),0,name+': indices at the end that are not the floor');
+  const other=readGlb(readFileSync(file)),Q=other.accessor(other.gltf.meshes[0].primitives[1].attributes.POSITION);assert.equal(Q.length,P.length,name);let far=0;for(const i of data.index)for(let k=0;k<3;k++)far=Math.max(far,Math.abs(Q[i*3+k]-P[i*3+k]));assert.ok(far<1e-4,name+' '+far);}
 });
 test('it is laid and taken up in the model’s own buffers, and written only when something changes',()=>{
  const total=data.total,writes=[],N=Float32Array.from({length:total*3},(_,i)=>i%3===1?1:0),buffer=id=>({type:5126,byteStride:12,byteOffset:0,getBuffer:()=>id});

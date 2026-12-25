@@ -6,6 +6,7 @@
 // Here the corners go there and back as she gets on and off. They are the model's own vertex buffers, written in place, so its ink hull, its
 // shadow and its lighter copies (cast-lighter.js), which draw from the same buffers, go along. Written only while the weight changes: a ride costs nothing.
 import '@babylonjs/core/Engines/Extensions/engine.dynamicBuffer.js';
+import {createSkirtFall} from './skirt-fall.js';
 
 const WORD=0x32435243,SEATS=['saddle','behind'],STEP=1/128;
 // File: word, corners of the mesh, corners of the skirt, size of one step of the places (metres), how many of the last indices close the
@@ -19,7 +20,8 @@ export function readRideCloth(buffer){
  return {total,count,unit,floor,index,seats};
 }
 // mesh: the one the skirt is part of. Null when it is another mesh than the file was made for.
-export function createRideCloth(mesh,data){
+// legs: her rods as she stands (skirt-fall.js).
+export function createRideCloth(mesh,data,legs=[]){
  const places=mesh?.getVertexBuffer?.('position'),normals=mesh?.getVertexBuffer?.('normal'),engine=mesh?.getEngine?.();
  if(!places||!normals||mesh.getTotalVertices()!==data.total||places.byteStride!==12||places.byteOffset||normals.byteOffset)return null;
  const FLOAT=5126,BYTE=5120;if(places.type!==FLOAT||normals.type!==BYTE&&normals.type!==FLOAT)return null;
@@ -39,11 +41,16 @@ export function createRideCloth(mesh,data){
   }
   engine.updateDynamicVertexBuffer(places.getBuffer(),P);engine.updateDynamicVertexBuffer(normals.getBuffer(),N);
  }
+ // On the way between the two it falls (skirt-fall.js); made with the body, not at the horse's side.
+ const fall=createSkirtFall(mesh,data,{hang,turned,legs});let falling=false;
  return {
+  fall,get falling(){return falling;},
+  // The net has moved: her corners over it. w: how far the seat has it.
+  drop(name,w){seat=name;weight=Math.max(w,1e-4);falling=true;opened(true);fall.write(P,N,wide,full,w);engine.updateDynamicVertexBuffer(places.getBuffer(),P);engine.updateDynamicVertexBuffer(normals.getBuffer(),N);},
   get seat(){return weight>0?seat:null;},get weight(){return weight;},places:P,
   // name: 'saddle' | 'behind' | null; to: 0 as it hangs .. 1 as it lies there.
   set(name,to=1){
-   to=name?Math.max(0,Math.min(1,to)):0;if(!(to>0)){if(!(weight>0))return;weight=0;write();seat=null;return;}
+   to=name?Math.max(0,Math.min(1,to)):0;if(falling){falling=false;fall.stop();if(to>0){seat=name;weight=to;write();return;}}if(!(to>0)){if(!(weight>0))return;weight=0;write();seat=null;return;}
    if(name===seat&&(to===weight||to<1&&Math.abs(to-weight)<STEP))return;seat=name;weight=to;write();
   },
  };

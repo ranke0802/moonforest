@@ -158,7 +158,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   return job=Promise.all([job,build(scene,current)]).then(async()=>{if(!current())return false;if(now===turn){built=now;fails=0;settle();if(members.includes('joachim'))await warmSword(current);}return true;})
    .catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] party unavailable',error);if(current()&&now===turn){job=null;built=now;fails++;}return false;});
  }
- const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);if(!on()||disposed)return;behold(dt);aimHerEyes();for(const body of bodies.values())body.live?.(dt);};
+ const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);if(!on()||disposed)return;behold(dt);aimHerEyes();const riding=world()?.riding;for(const body of bodies.values())body.live?.(dt,riding);};
  // Always the last of the layers: a horse mounted later adds its rider's seat behind this one.
  function watch(){
   const line=scene?.onBeforeRenderObservable,all=line?.observers;if(!line||observer&&all?.at(-1)===observer)return;
@@ -563,6 +563,8 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
  // warrior's stance again when he is played (settling, seconds). Before the whistle he puts the real one away.
  let lent=false,settling=0;function climbing(){return settling>0||mount.on&&world()?.riding?.phase!=='sheathing';}
  const seat={dt:0,front:{carrier:null,forwardYaw:0,saddle:FRONT,shared:false,mounted:1},behind:{carrier:null,forwardYaw:0,saddle:PILLION,mounted:1,lean:PILLION.lean,hold:PILLION.hold}},climb={saddle:null,seated:null,down:false,heading:0};
+ // Where on the way who is, for a skirt (skirt-drop.js).
+ const falls={saddle:null,t:0,down:false,before:null};
  function climber(one){
   let made=climbers.get(one.id);const second=one===mount.rear;if(made&&made.second===second)return made;made?.dispose();
   const body=bodies.get(one.id);made=createClimber(body,{scene,pillion:second?PILLION:null,whistle:WHISTLE[one.id]});made.second=second;
@@ -599,7 +601,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
  function drawRider(one,dt,enabled,riding){
   const body=bodies.get(one.id);if(!body)return;body.show(enabled);const made=climber(one);
   if(one.t>0&&riding.saddle){
-   seat.dt=dt;(one===mount.rear?seat.behind:seat.front).mounted=ease(.80,.97,one.t);seat.front.shared=mount.duo&&mount.rear.t>.45;climb.saddle=riding.saddle;climb.seated=made.seated;climb.down=one.down;climb.heading=mount.heading;made.draw(one.t,climb);
+   seat.dt=dt;(one===mount.rear?seat.behind:seat.front).mounted=ease(.80,.97,one.t);seat.front.shared=mount.duo&&mount.rear.t>.45;{const at=one===mount.rear?seat.behind:seat.front;at.falls=one.t<1?falls:null;falls.saddle=riding.saddle;falls.t=one.t;falls.down=one.down;falls.before=one===mount.rear?bodies.get(mount.front.id)?.rig??null:null;}climb.saddle=riding.saddle;climb.seated=made.seated;climb.down=one.down;climb.heading=mount.heading;made.draw(one.t,climb);
    if(one===mount.front){
     hangIrons(mount.duo?null:one.id,ease(.72,1,one.t));
     if(mount.iron>0&&one.t>=1)made.lend(ease(0,1,mount.iron),riding.saddle);

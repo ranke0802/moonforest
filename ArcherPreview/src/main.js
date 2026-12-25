@@ -1508,7 +1508,7 @@ function updateHealthBars() {
   const markerClear=nearGiant&&cavePlayerMarkerClear(world.terrain,world.camera.globalPosition,actor.position);
   const state=playerBarState,marker=playerBarMarker;
   state.visible=ready&&isV2();state.actor=actor;state.head=playerHead;state.hp=boss.playerHp;state.maxHp=boss.playerMaxHp;state.stamina=controller?.stamina??100;state.maxStamina=controller?.maxStamina??100;
-  marker.enabled=nearGiant&&!world.firstPerson?.active;marker.clearToPlayer=markerClear;marker.groundY=actor?world.terrain.heightAt(actor.position.x,actor.position.z):0;
+  marker.enabled=nearGiant&&!world.firstPerson?.active&&!world.v03?.staged;marker.clearToPlayer=markerClear;marker.groundY=actor?world.terrain.heightAt(actor.position.x,actor.position.z):0;
   playerHealthBar.update(world.scene,state,screenProjection);
   state.actor=state.head=null; // the bars only read the nodes during update
 }

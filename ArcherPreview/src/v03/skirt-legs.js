@@ -26,7 +26,9 @@ export const TASSET=Object.freeze({
 });
 // On a horse the cloth lies as ride-cloth.js has it, and the strips only stir it: how far the wind of the ride and the seat's rise and fall lift what
 // hangs beside and behind her (radians), and how much more its lower half. Only ever off the horse, never into it; the front lies between two people.
-export const STIR=Object.freeze({wind:.011,windMost:.085,fall:.085,fallMost:.085,follow:11,low:1.7});
+export const STIR=Object.freeze({wind:.011,windMost:.085,fall:.085,fallMost:.085,follow:11,low:1.7,
+ // at a gallop the croup rises under what lies on it: from so many metres over where it stands, radians a metre, at most (came through for four pictures of every stride: 97 square centimetres)
+ croupFrom:.006,croup:3,croupMost:.10});
 const N=8,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 const hipsTurn=new Quaternion(),frame=new Quaternion(),inverse=new Quaternion(),parent=new Quaternion(),lean=new Quaternion(),mix=new Quaternion();
 const up=new Vector3(),want=new Vector3(),axis=new Vector3(),centre=new Vector3(),point=new Vector3(),before=new Vector3(),along=new Vector3(),under=new Vector3();
@@ -56,8 +58,11 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  const sat=[0,0],aim=[[0,1],[0,1]];   // stiff strips: how far each thigh is raised over level (somebody sits on the ground), and which way it points
  let live=false,vx=0,vz=0,ready=false;const seat=new Vector3(),facing=new Quaternion(),unfacing=new Quaternion();let scale=1;
  // astride(weight): 0 on her feet .. 1 on the horse, where the cloth itself has the shape (ride-cloth.js) and the strips stand still under it.
- let ridden=0,vy=0;const stir=new Float64Array(N);
- function astride(weight=0){ridden=spec.stiff?0:clamp(weight,0,1);}
+ let ridden=0,vy=0,quiet=false,croup=0;const stir=new Float64Array(N);
+ // still: nothing stirs (she is getting on or off, and the cloth is worked out by itself: skirt-fall.js).
+ // How far the horse's croup stands over where it does at rest (metres; skirt-drop.js).
+ function heave(up=0){croup=clamp((up-STIR.croupFrom)*STIR.croup,0,STIR.croupMost);}
+ function astride(weight=0,still=false){ridden=spec.stiff?0:clamp(weight,0,1);quiet=still;if(!ridden)stir.fill(0);}
  const over=(a,s,i,dx,dz,apart,top)=>giveWay(a,reach(s,dx,dz,apart)-s[3]-spec.at[i],top-s[1],s[3]*(.80+(dz>0?.20:-.14)*dz*dz),L1[i]+L2[i]);
  function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.x=s.y=0;}stir.fill(0);live=false;vx=vy=vz=0;}
  function update(seconds){
@@ -110,7 +115,7 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
   live=ready=true;seat.copyFrom(centre);facing.copyFrom(frame);unfacing.copyFrom(inverse);scale=size;
   for(let i=0;i<N;i++){
    const [dx,dz]=DIR[i],s=strips[i];axis.copyFromFloats(-dz,0,dx);let x=s.x,y=s.y;
-   if(ridden){const to=dz>.01?0:clamp(-(vx*dx+vz*dz)*STIR.wind,0,STIR.windMost)+clamp(-vy*STIR.fall,0,STIR.fallMost)*(.4-.6*dz);stir[i]+=(to-stir[i])*(1-Math.exp(-seconds*STIR.follow));x+=(stir[i]-x)*ridden;y+=(stir[i]*STIR.low-y)*ridden;}
+   if(ridden){const to=quiet||dz>.01?0:clamp(-(vx*dx+vz*dz)*STIR.wind,0,STIR.windMost)+clamp(-vy*STIR.fall,0,STIR.fallMost)*(.4-.6*dz);stir[i]+=(to-stir[i])*(1-Math.exp(-seconds*STIR.follow));const up=dz>.01?0:croup*(.3-.7*dz);x+=(stir[i]+up*.4-x)*ridden;y+=(stir[i]*STIR.low+up*1.4-y)*ridden;}
    Quaternion.InverseToRef(hips.absoluteRotationQuaternion,parent);Quaternion.RotationAxisToRef(axis,x,lean);parent.multiplyToRef(frame,mix);mix.multiplyToRef(lean,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();
    // the second joint against the first, both about the same line
    Quaternion.RotationAxisToRef(axis,y-x,s.b.rotationQuaternion);
@@ -131,5 +136,5 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
   for(const b of spec.bumps){const off=Math.abs(Math.atan2(Math.sin(round-b.at),Math.cos(round-b.at)));wide+=(b.out+(b.wide<3?girth:0))*(1-smooth(b.wide*.75,b.wide*1.25,off))*smooth(b.from-.02,b.from+.01,low)*(1-smooth(b.to-.01,b.to+.02,low));}
   const c=Math.cos(turn),deep=(wide-r)*c;if(!(deep>-.2))return -1;away.copyFromFloats(spot.x/r*c,Math.sin(turn),spot.z/r*c).rotateByQuaternionToRef(facing,away);return deep*scale;
  }
- return {strips,rest,update,inside,astride,get need(){return [Array.from(need1),Array.from(need2)];}};
+ return {strips,rest,update,inside,astride,heave,get need(){return [Array.from(need1),Array.from(need2)];}};
 }
