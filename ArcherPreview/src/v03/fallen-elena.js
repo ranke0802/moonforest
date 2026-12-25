@@ -13,5 +13,5 @@ export const FALLEN_ELENA=Object.freeze({
  // Only what she is seen to wear: sad, pain, tears, closed and lowered eyes, their lids, and the vowels.
  faces:Object.freeze({id:'fallen-elena',url:new URL('./models/fallen-elena-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-fallen-elena.json',{with:{type:'json'}})}),
  // Knees together, sat back on them, the robe closed round them (the turn's kneel); and how she lies at the end of the last fall.
- poses:Object.freeze({kneel:Object.freeze({clip:'Pull_Radish',time:2.2}),down:'Fallen_Still'}),
+ poses:Object.freeze({kneel:Object.freeze({clip:'Pull_Radish',time:2.2}),down:'Fallen_Still',rest:Object.freeze({LeftArm:[-.35,.67,.66],LeftForeArm:[-.1,.99,.13]})}),
 });

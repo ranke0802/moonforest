@@ -25,8 +25,10 @@ export const SAINT_PLEA_CHAINS=Object.freeze([
 // tremble: how far the reaching hand shakes (share of the reach), at `rate` radians a second.
 export const SAINT_FALL_POSE=Object.freeze({tremble:.05,rate:9});
 const clamp01=v=>v<0?0:v>1?1:v;
-export function createSaintFallPose(root,{nodes=null}={}){
- const list=nodes??root.getDescendants(false),reach=createBonePose(root,SAINT_REACH_CHAINS,{nodes:list}),plea=createBonePose(root,SAINT_PLEA_CHAINS,{nodes:list});
+// rest: where the clip she lies in leaves that arm, when it is another than Knock_Down's: {bone: direction}.
+export function createSaintFallPose(root,{nodes=null,rest=null}={}){
+ const chains=rest?SAINT_REACH_CHAINS.map(([from,to,first,last])=>[from,to,rest[from.slice(M.length)]??first,last]):SAINT_REACH_CHAINS;
+ const list=nodes??root.getDescendants(false),reach=createBonePose(root,chains,{nodes:list}),plea=createBonePose(root,SAINT_PLEA_CHAINS,{nodes:list});
  return {
   get ready(){return reach.ready&&plea.ready;},
   // After her clip is sampled, every frame she is held down. time: seconds, for the tremble.

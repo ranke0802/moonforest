@@ -654,7 +654,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   if(fall.staged||!saint?.actor)return;fall.staged=true;
   const S=F.stage,a=fall.away,at=fall.at,hero=player?.position;
   if(saint.actor.rotation)saint.actor.rotation.y=Math.atan2(-a.z,a.x);
-  fall.pose=typeof saint.actor.getDescendants==='function'?createSaintFallPose(saint.actor):null;fall.reach=0;fall.plea=0;
+  fall.pose=typeof saint.actor.getDescendants==='function'?createSaintFallPose(saint.actor,{rest:saint.config?.poses?.rest}):null;fall.reach=0;fall.plea=0;
   // Her clips are native animation groups: their weighted result is written in scene.animate(), after
   // this frame's update. The pose goes over it there (in her storyHold it was overwritten: seen in the game).
   const scene=api.world?.scene;
