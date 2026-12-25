@@ -32,7 +32,7 @@ test('closed eyes do not blink, and the buffers are written only when something 
  let writes=0;const own=s.mesh.updateVerticesData.bind(s.mesh);s.mesh.updateVerticesData=(...a)=>{writes++;return own(...a);};for(let i=0;i<120;i++)s.step(.016);assert.equal(writes,0);b.engine.dispose();
 });
 test('parts lie in the order they are drawn: eyes, tears and blush, lids, mouth; and all of it before the ink of the hair',()=>{
- assert.deepEqual(LAYERS.map(l=>l[0]),['eyes','eyes','cheek','cheek','lid','mouth','mouth']);const b=body();assert.equal(b.sheet.mesh.alphaIndex,0);assert.equal(b.sheet.paint.disableDepthWrite,true);b.engine.dispose();
+ assert.deepEqual(LAYERS.map(l=>l[0]),['base','eyes','eyes','cheek','cheek','lid','mouth','mouth']);const b=body();assert.equal(b.sheet.mesh.alphaIndex,0);assert.equal(b.sheet.paint.disableDepthWrite,true);b.engine.dispose();
 });
 test('lowered eyes: an expression keeps its own lids, a blink goes over them, and the approved face is back when all is over',()=>{
  const b=body(),s=b.sheet;s.show(.3);assert.equal(s.stage,0);s.set('sad');for(let i=0;i<30;i++)s.step(.016);s.show(.3);assert.equal(s.stage,-1);s.show(1);assert.equal(s.stage,2);s.show(0);s.rest();assert.equal(s.mesh.isVisible,false);assert.equal(s.face,'neutral');b.engine.dispose();

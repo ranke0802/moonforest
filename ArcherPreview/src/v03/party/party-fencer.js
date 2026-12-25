@@ -74,6 +74,7 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
     trail.update(sample,'longsword',clock,'original',0,(tr.powerTier??1)>=3?'ember':'slash');
    }else trail.update(null,'idle',clock);
   },
+  speak(seconds=0){blink?.speak(seconds);},
   // Out of the world and back (party-rival.js): her body with all it carries.
   show(on){if(!disposed){root.setEnabled(on!==false);anew=true;}},
   rest(){if(!shown)return;shown=false;bio.restore();trail?.update(null,'idle',clock+=1);},

@@ -36,12 +36,15 @@
 5. 표정(`src/v03/face-sheet.js`, 사용자: "엘레나 표정 100점!!!"): `express.py`가 **승인된 얼굴의 그림 자체**에서 눈꺼풀·눈썹·입선만 움직여 만들고(새로 그린 것은 눈물·홍조·벌린 입뿐), `film.py e|j 이름,…`이 얼굴 바로 앞의 얇은 막(그림 한 장, 그리기 한 번)으로 묶는다. `../face-atlas.mjs`로 KTX2. 세기는 승인된 값(`PE`)이니 바꾸지 않는다. 표정이 없으면 막은 그려지지 않는다.
 6. `same_face.py e j`로 승인본과 견준 뒤 `lock_heads.py`가 `tests/fixtures/heads-approved.json`을 쓴다. 그 뒤로 얼굴이 0.02 mm라도 움직이면 `tests/v04-new-heads.test.js`가 막는다.
 
-## 주민과 리카의 눈꺼풀·입 (2026-12-25, `castfaces/`, 사용자: "클로즈업 하는 캐릭터는 생활반응 필요할 듯")
+## 주민과 리카의 가까운 얼굴 (2026-12-25, `castfaces/`, 사용자: "클로즈업 하는 캐릭터는 생활반응 필요할 듯", "npc 클로즈업 퀄리티 너무 낮고")
 
 1. `node dump.mjs 모델 DUMP/이름`: 모델을 풀어 놓는다(정점, 뼈 무게, 그림). `node_modules`(gltf-transform, meshoptimizer, ktx2-encoder, sharp)가 있는 폴더에서 돌린다.
-2. `people.py`: 사람마다 두 눈의 위·아래 선과 입의 자리(모델의 밀리미터). 모델의 머리나 그림이 바뀌면 여기를 다시 재고 아래를 다시 돌린다.
-3. `CAST_DUMP=… CAST_OUT=… python3 lids.py 이름…`: 그 얼굴의 그림에서 눈꺼풀 세 단계와 입 세 모양을 만든다. `/tmp/lids-이름.png`를 눈으로 본다. 머리뼈 말고 다른 뼈도 당기는 살(수염, 마부의 입)은 시트도 같은 뼈에 매단다.
-4. `node ../face-atlas.mjs 이름.png src/v03/models/cast-faces/이름.ktx2`, JSON은 `export default`를 붙여 `src/v03/data/cast-faces/이름.js`로. 쓰는 곳은 `src/v03/cast-life.js`(주민)와 `src/v03/hero-blink.js`(리카).
+2. 숫자: `people.py`(두 눈의 위·아래 선, 모델의 밀리미터)와 `looks.py`(눈썹, 홍채, 입, 코, 주름, 색). 모델의 머리나 그림이 바뀌면 다시 재고 아래를 다시 돌린다.
+3. `CAST_DUMP=… CAST_OUT=… python3 draw.py 이름…`: 표정 넷(웃음·걱정·화남·놀람), 입 셋(A·E·O), 눈꺼풀 셋. 그림이 옅거나 깨진 여섯(할머니·제나·보초병·훈련병 둘·비비앙)은 얼굴 전체(`base`)도 새로 그린다.
+   밀로나는 자기 그림을 그대로 시트에 얹는다(`evenlight`: 볼을 가로지르던 명암 단차 때문). 제프리는 눈썹이 얼굴에서 튀어나온 모형이라 눈과 입만 움직인다(`eyesonly`).
+   잘 그려진 일곱(`over`)은 평소 그림을 건드리지 않고, 눈꺼풀은 `lids.py`가 만든 것을 `CAST_OUT/lids/`에서 가져온다. 리카와 타락한 엘레나는 `lids.py`만 쓴다. `CAST_OUT/look-이름.jpg`를 눈으로 본다.
+   `jaw`: 턱끝이 목뼈에 묶여 고개를 숙이면 턱선이 톱니처럼 깨지는 얼굴의 점 목록. 모델 파일은 그대로 두고 `cast-life.js`의 `firmJaw`가 불러온 뒤에 옮긴다.
+4. `PACK=… CAST_OUT=… ./ship.sh 이름…`: KTX2로 묶어 `src/v03/models/cast-faces/`와 `src/v03/data/cast-faces/`에 넣는다. 쓰는 곳은 `src/v03/cast-life.js`(주민)와 `src/v03/hero-blink.js`(리카).
 
 ## 확인
 - `studio/`: **모델을 고칠 때는 이것으로 본다.** `cast-direct.js` 그대로(카툰, 외곽선, 천) 두 모델만 띄우는 화면이라 한 번에 20초가 안 걸린다(게임 전체는 8분). `build.sh` 한 번, 그다음 `COLS=4 node st.mjs out.jpg e=e55.glb j=j41.glb e:Running:.05:-35:.75:1.28 …`(누구:동작:시각:각도:높이 폭:가운데 높이). `cape-arms.js`를 바꾸면 `build.sh` 뒤 `RELOAD=1`.

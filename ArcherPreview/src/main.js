@@ -6,6 +6,7 @@ import {parseCavePreview} from './v03/cave-preview.js';
 import {strikeLungeStep,applyStrikeTravel,strikeAimRange,STARFALL_REACH_SCALE} from './v03/strike-approach.js';
 import {createFoeLift} from './v03/camera-foe-lift.js';
 import {createLowerFraming} from './camera-framing.js';
+import './ready-check-skip.js'; // an unmarked material is not asked again before every draw (?readyskip=0)
 import {PlayerMeleeAim,meleeNeckPoint,meleeApproachPoint} from './player-melee-aim.js';
 import './styles.css';
 import './dot-minimap.css';

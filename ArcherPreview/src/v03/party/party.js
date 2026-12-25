@@ -341,13 +341,13 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // ---- the one who is not played ----
  // How they look while they talk, outside a told picture (there party/stage-director.js has their faces): a line's cue {e:{face},j:{face}};
 // null: the talk is over. Each keeps the face until another is asked for.
-let moody=false;const FACED=Object.freeze([['e','elena'],['j','joachim']]),NAMED=Object.freeze({elena:'엘레나',joachim:'요아힘'});
+let moody=false;const FACED=Object.freeze([['e','elena'],['j','joachim']]),NAMED=Object.freeze({elena:'엘레나',joachim:'요아힘',rika:'리카'});
 function mood(cue){
  if(stageAct||!cue&&!moody)return;moody=!!cue&&(moody||!!(cue.e?.face||cue.j?.face));
  for(const [role,id] of FACED){const face=cue?cue[role]?.face:'neutral';if(face)bodies.get(id)?.record?.living?.face?.(face);}
 }
 // Whose words are on the screen: that mouth moves for so many seconds, the other's is still.
-function speak(who,seconds=0){for(const [,id] of FACED)bodies.get(id)?.record?.living?.speak?.(who===NAMED[id]?seconds:0);}
+function speak(who,seconds=0){for(const [,id] of FACED)bodies.get(id)?.record?.living?.speak?.(who===NAMED[id]?seconds:0);rival?.speak?.(who===NAMED.rika?seconds:0);}
 const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.shown&&(id!==active||stageAct&&at&&Math.hypot(body.place.x-at.x,body.place.z-at.z)>.5))fn(body.place.x,body.place.y,body.place.z,SHADE,SHADE,body.yaw);};
  const around={leader,foes:null,alert:false,navigation:null,limit:null,regards:null}; // what the ally looks at, rewritten each frame
  function fenced(foe,{power,heavy,sweep}){

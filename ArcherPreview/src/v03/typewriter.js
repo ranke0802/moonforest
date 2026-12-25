@@ -33,7 +33,9 @@ export function typingMs(text,pace=1){const chars=Array.from(String(text??''));l
 // How long a person takes to say it aloud: seven syllables a second (Korean, kana, hanzi), or sixteen letters, and a breath where a sentence ends.
 // The line is written out in a fifth of that, and a mouth that stopped with the writing hung shut over the words (user 2026-12-25: "생활반응 없음").
 const SYLLABLE_MS=143,LETTER_MS=62,BREATH_MS=260,WIDE=/[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af]/;
-export function speakingMs(text){let ms=0;for(const ch of String(text??''))ms+=isQuiet(ch)?SENTENCE.has(ch)?BREATH_MS:COMMA.has(ch)?BREATH_MS/2:0:WIDE.test(ch)?SYLLABLE_MS:LETTER_MS;return Math.min(9000,ms);}
+// Nothing is said aloud: a line of dots, and a thought, which stands in brackets from end to end.
+const THOUGHT=/^\s*[(（][^)）]*[)）]\s*$/;
+export function speakingMs(text){text=String(text??'');let ms=0;if(THOUGHT.test(text)||!/[\p{L}\p{N}]/u.test(text))return 0;for(const ch of text)ms+=isQuiet(ch)?SENTENCE.has(ch)?BREATH_MS:COMMA.has(ch)?BREATH_MS/2:0:WIDE.test(ch)?SYLLABLE_MS:LETTER_MS;return Math.min(9000,ms);}
 
 // Global switch: null follows the page (?typewriter=0).
 // The OS "reduce motion" setting no longer turns typing off (user, 2026-11-22: a desktop with

@@ -124,7 +124,7 @@ def mouths(im,z,box,s):
             teeth=np.concatenate([top*[.9,1],(top*[.86,1]-[0,min(2.3,o*.34)])[::-1]]);t=S(teeth,.12)[...,None];ins=ins*(1-t)+np.array((214,224,232),'f4')*t
         hl=hole[...,None];pic=pic*(1-hl)+ins*hl;dark=np.array(s.get('lipink',(36,42,72)),'f4')
         for p,wd,al in((top,1.25,.95),(low,.75,.7)):
-            q=P(p);L=np.zeros((h*2,w*2),'f4');cv2.polylines(L,[np.round(q*2*16).astype('i4')],False,1.,int(round(wd*K*2)),cv2.LINE_AA,4);L=cv2.resize(L,(w,h),interpolation=cv2.INTER_AREA)[...,None]*al;pic=pic*(1-L)+dark*L
+            q=P(p);L=np.zeros((h*2,w*2),'f4');cv2.polylines(L,[np.round(q*2*16).astype('i4')],False,1.,max(1,int(round(wd*s.get('lipw',1)*K*2))),cv2.LINE_AA,4);L=cv2.resize(L,(w,h),interpolation=cv2.INTER_AREA)[...,None]*al;pic=pic*(1-L)+dark*L
         al=np.maximum(m[...,0],G(cv2.dilate((hole>.02).astype('u1'),np.ones((19,19))).astype('f4'),5));e=np.minimum.reduce([gx-x0,x1-gx,gy-y0,y1-gy]);res[v]=np.dstack([np.clip(pic,0,255),255*np.clip(al*1.25,0,1)*ss(.2,1.6,e)*known])
     return res
 def poly(p,w,h):
@@ -153,7 +153,7 @@ def person(k,talk=True):
     if talk and 'mouth' in s:
         b=mouthbox(s);im,z,nn,ids=region(parts,s,*b);r=mouths(im,z,b,s);m=ids[...,0]>=0;pi=np.bincount(ids[m][:,0]).argmax();q=parts[pi];sheets['mouth']=list(clip(q,q.F,b,np.unique(ids[m&(ids[...,0]==pi)][:,1]),s.get('lift',.35)))
         base=np.where(np.isfinite(z)[...,None],im,120).astype('f4');ml=np.hstack([base]+[base*(1-a[...,3:]/255)+a[...,:3]*a[...,3:]/255 for a in r.values()]);ml=cv2.resize(ml,(looks.shape[1],int(ml.shape[0]*looks.shape[1]/ml.shape[1])));looks=np.vstack([looks,ml])
-        for name,a in r.items():pics.append(('mouth',name,cv2.resize(bleed(a),MCELL,interpolation=cv2.INTER_AREA)))
+        for name,a in r.items():pics.append(('mouth',name,cv2.resize(bleed(a),s.get('mcell',MCELL),interpolation=cv2.INTER_AREA)))
     # the atlas: eyes one over another, mouths two in a row
     W=max(CELL[0],MCELL[0])*2+8;x=y=0;row=0;put=[]
     for reg,name,p in pics:

@@ -89,7 +89,7 @@ const AT_EASE=Object.freeze({look:true,breath:1}),TOLD=Object.freeze({look:false
 // Seconds somebody held in a seat goes on looking at whom he has just spoken to (look()).
 const LOOK_AFTER=1.4;
 const STANCE_FADE=.45,NO_STANCE=Object.freeze({apply(){}});
-const RETRY_LIMIT=3,RETRY_MS=2500;
+const RETRY_LIMIT=3,RETRY_MS=2500,LATE_RETRY_MS=30000;
 const UP=new Vector3(0,1,0),clamp=(value,limit)=>Math.max(-limit,Math.min(limit,value));
 const quatY=yaw=>[0,Math.sin(yaw/2),0,Math.cos(yaw/2)];
 const wrap=angle=>Math.atan2(Math.sin(angle),Math.cos(angle));
@@ -203,7 +203,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    if(disposed)return;actors.delete(actor);console.warn('[MoonForest 0.4] cast model unavailable',key,error);
    if(requireModel)return; // The opening owns its retry and keeps its cover.
    if(!block){block=fallback(scene,key,{id});if(pose)block.place(...pose.position,pose.yaw);}
-   if(++attempts<=RETRY_LIMIT&&!scene.isDisposed)setTimeout(()=>{if(!disposed&&!scene.isDisposed)void spawn();},RETRY_MS*attempts);
+   // After the quick tries it asks again every half minute: on a bad connection a person stayed a block for the whole session (2026-12-25).
+   if(!scene.isDisposed)setTimeout(()=>{if(!disposed&&!scene.isDisposed)void spawn();},++attempts<=RETRY_LIMIT?RETRY_MS*attempts:LATE_RETRY_MS)?.unref?.();
   };
   // The face on the pose of this frame. at: somebody to look at, by the neck of living-face.js; undefined: the gaze below has done it.
   const alive=(record,dt,may,at)=>{const living=record.living;if(!living)return;living.set(may);if(at!==undefined)living.watch(at);living.update(dt);};
@@ -529,8 +530,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     if(on&&watchTarget){watch=watchTarget;releaseAt=0;}
     else if(!on)releaseAt=time+GAZE_LINGER;
    },
-   // Speaks: the mouth moves for so many seconds (living-face.js); 0: is silent.
-   speak(seconds){npc?.get?.(instanceId)?.living?.speak?.(seconds);},
+   // Speaks: the mouth moves for so many seconds (living-face.js); 0: is silent. mood: the face for this line.
+   speak(seconds,mood=null){npc?.get?.(instanceId)?.living?.speak?.(seconds,mood);},
    // Whom somebody held in a seat (hold()) looks at while he speaks and a moment after, a point in the world; null: the road before him.
    look(at=null){attention=at;},
    dispose(){

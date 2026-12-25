@@ -131,6 +131,8 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
     .then(made=>{if(!made||disposed){made?.dispose();return false;}fencer=made;if(!ring){ring=createFootRing(scene);void ring?.prepare();}observer=scene.onBeforeRenderObservable?.add(draw)??null;if(!active)stand();return true;})
     .catch(error=>{job=null;if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] rival unavailable',error);return false;});
   },
+  // Her line in a told scene (hero-blink.js).
+  speak(seconds=0){fencer?.speak?.(seconds);},
   place(x,z,yaw=0){self.x=x;self.z=z;self.yaw=yaw;at();},
   get rises(){return rises;},get down(){return fallen!==null;},
   // terms: see BOUT, and reach (how wide Elena is to her blade); rise(n): she has got up for the nth time.

@@ -160,7 +160,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{if(next===2)save.journey.setItem(elenaPhaseKey,'2');else save.journey.removeItem(elenaPhaseKey);}catch{/* kept in memory */}
  }
  // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
- const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text);gather?.line(index);shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
+ const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood);gather?.line(index);shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
  // Warm the art cache through dialogue.warm() so decodedArts stays populated before the first line.
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
  // "Skip" on a wagon scene that was watched to its end before: the opening below, and told scenes whose step says so (QUESTS skip).
@@ -1444,7 +1444,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     // Back from a talk, the next entry is highlighted, not the talk again: pressing E through the
     // lines no longer replays the same chat (checklist U22, 2026-11-29).
     const options=isBaltanSparring?baltanMenu(waiting.questLine||waiting.errand):serviceMenu(npc,waiting.questLine||waiting.errand),at=after?options.findIndex(option=>option.id===after):-1;
-    film();shots.on('them');speaks(member.npc.name,hello?.text);const choice=await dialogue.choose(options,{who:hello?.who??member.npc.name,line:hello?.text??null,selected:at>=0?at+1:0});
+    film();shots.on('them');speaks(member.npc.name,hello?.text,hello?.mood);const choice=await dialogue.choose(options,{who:hello?.who??member.npc.name,line:hello?.text??null,selected:at>=0?at+1:0});
     if(disposed||!choice||choice==='leave')break;
     after=choice;
     if(choice==='talk'){
@@ -1833,7 +1833,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   if(scene.leaving){endScene();return;}
   const lines=content.DIALOGUES['ambush-scene'],P=scene.points,wolf=scene.wolf,player=api.getPlayer();scene.time+=dt;const now=scene.time;
   // The driver's shouts go over his head; the warrior's thoughts stay a caption.
-  while(scene.beat<SCENE_LINES.length&&now>=SCENE_LINES[scene.beat].at){const cue=SCENE_LINES[scene.beat++],line=lines[cue.line];if(!line)continue;if(line.who==='마부'&&!cue.voice&&scene.driver?.visual?.position){hud.setCaption(null);sayOver(scene.driver,line.text,2.6);}else hud.setCaption({who:speaker(line.who),text:line.text});scene.voice=cue.voice?now+3:0;}
+  while(scene.beat<SCENE_LINES.length&&now>=SCENE_LINES[scene.beat].at){const cue=SCENE_LINES[scene.beat++],line=lines[cue.line];if(!line)continue;if(line.who==='마부'&&!cue.voice&&scene.driver?.visual?.position){hud.setCaption(null);sayOver(scene.driver,line.text,2.6,false,line.mood);}else hud.setCaption({who:speaker(line.who),text:line.text});scene.voice=cue.voice?now+3:0;}
   if(scene.voice&&now>=scene.voice){scene.voice=0;hud.setCaption(null);}
   let shot=0;while(shot<SHOT_STARTS.length&&now>=SHOT_STARTS[shot])shot++;
   if(shot!==scene.shot){
@@ -2080,14 +2080,14 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  function blinkHero(dt){
   const on=!content.PARTY&&!!inPicture();if(on)void heroLids();lids.made?.update(dt,on,scene.active&&scene.sleeping&&scene.doze>.35);
  }
- // Whoever says a line moves the mouth as long as it takes to say it (cast-life.js), or until the next line; whoever spoke before is silent.
- function speaks(who,text){
+ // Whoever says a line moves the mouth as long as it takes to say it (cast-life.js), or until the next line; whoever spoke before is silent. mood: the face for it (chapter1.js).
+ function speaks(who,text,mood=null){
   let one=null;const me=api.getPlayer?.()?.position;let least=Infinity;
   for(const member of cast){if(member.npc.name!==who||!member.visual?.speak)continue;const at=member.visual.position??member,far=me?(at.x-me.x)**2+(at.z-me.z)**2:0;if(far<least){least=far;one=member;}}
   for(const member of cast)if(member!==one)member.visual?.speak?.(0);
-  const seconds=text?speakingMs(text)/1000:0;one?.visual.speak(seconds);told?.party?.speak?.(who,seconds);
+  const seconds=text?speakingMs(text)/1000:0;one?.visual.speak(seconds,mood);told?.party?.speak?.(who,seconds);lids.made?.speak(who==='나'?seconds:0);
  }
- function sayOver(member,text,seconds=2.4,float=false){if(!float)member.visual?.speak?.(Math.min(seconds,speakingMs(text)/1000));bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text,{float,who:nameOver(member)});}
+ function sayOver(member,text,seconds=2.4,float=false,mood=null){if(!float)member.visual?.speak?.(Math.min(seconds,speakingMs(text)/1000),mood);bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text,{float,who:nameOver(member)});}
  function clearBubble(){if(!bubble.member)return;bubble.member=null;hud.setBubble(null);}
  function updateBubble(dt){
   const member=bubble.member;if(!member)return;

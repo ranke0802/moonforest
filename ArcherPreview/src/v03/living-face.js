@@ -30,6 +30,23 @@ export const WATCH=Object.freeze({yaw:1.05,up:.40,down:.46,back:2.5,neck:.45,eas
 // A mouth that speaks (face-sheet.js vowels): seconds a vowel stands (from, spread) and the lips meet (rest), and how often they do.
 export const SPEECH=Object.freeze({vowel:.085,spread:.07,rest:.055,meet:.34});
 
+// Speaking for so many seconds: vowels one after another with the lips meeting between them, on a sheet that has a mouth (face-sheet.js say, vowels). One a body.
+export function createSpeech(random=Math.random){
+ let left=0,syllable=0,vowel=-1;
+ return {
+  get on(){return left>0;},get left(){return left;},
+  start(seconds,sheet){const was=left>0;left=Math.max(0,seconds);if(!left&&was){vowel=-1;sheet?.say?.(null);}},
+  step(seconds,sheet){
+   if(left<=0)return;left-=seconds;const of=sheet?.vowels;if(!of?.length)return;
+   if(left<=0){vowel=-1;sheet.say(null);return;}
+   if((syllable-=seconds)>0)return;
+   if(vowel>=0&&random()<SPEECH.meet){vowel=-1;syllable=SPEECH.rest;sheet.say(null);return;}
+   let next=Math.min(of.length-1,Math.floor(random()*of.length));if(next===vowel)next=(next+1)%of.length;vowel=next;syllable=SPEECH.vowel+random()*SPEECH.spread;sheet.say(of[next]);
+  },
+  reset(){left=0;vowel=-1;},
+ };
+}
+
 // How far shut (0..1) at `t` seconds into a blink.
 export function lidAt(t,b=BLINK){if(t<0)return 0;if(t<b.close)return t/b.close;t-=b.close;if(t<b.shut)return 1;t-=b.shut;return t<b.open?1-t/b.open:0;}
 // Which painted stage that is; -1: open, nothing drawn.
@@ -61,15 +78,20 @@ export function createLids({scene,nodes,skin,id,url}){
 }
 
 const spot=new Vector3(),side=new Vector3(),up=new Vector3(),ahead=new Vector3(),FORWARD=new Vector3(0,0,1),inverse=new Quaternion(),turn=new Quaternion(),mix=new Quaternion(),turnOf=a=>Math.atan2(Math.sin(a),Math.cos(a));
-// id: whose own gestures (idle-gestures.js); the lids know it.
-export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math.random}){
+// Seconds that the face of somebody who has just spoken (manner) stays on it.
+export const MANNER_HOLD=1.2;
+// And that of a line with an expression of its own: long enough to read it to the end.
+export const MOOD_HOLD=6;
+const LENS=Math.tan(.4);
+// id: whose own gestures (idle-gestures.js); the lids know it. manner: the expression (face-sheet.js) he has while he speaks when nobody has asked him for one; null: none.
+export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math.random,manner=null}){
  const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node])),line=[];
  const joint=name=>{const node=named.get(name);if(!node)return null;node.rotationQuaternion??=node.rotation.toQuaternion();return {node,base:new Quaternion(),wrote:new Quaternion(),set:false};};
  const front=named.get('headfront')??null,chest=joint('Spine2'),neck=joint('Neck'),head=joint('Head'),left=joint('LeftShoulder'),right=joint('RightShoulder'),worn=[chest,left,right,neck,head].filter(Boolean);
  for(let node=head?.node;node?.computeWorldMatrix;node=node.parent)line.unshift(node);
  let clock=random()*6.28,wind=0,blinkAt=1+random()*3,blinking=-1,more=0,held=0,wanted=0,glance=null,rest=2+random()*GLANCE.wait,yaw=0,pitch=0,free=true,still=false,carried=false,breathing=1,seen=false;const last=new Vector3(),gestures=createGestures({nodes,root,id,random});
  // mark: where somebody is; follow 0..1: how much of the face is theirs; faceYaw, facePitch: where it looks now, from the way the body faces (pitch: down).
- const mark=new Vector3(),faced=new Vector3();let speech=0,syllable=0,vowel=-1,marked=false,follow=0,faceYaw=0,facePitch=0;
+ const mark=new Vector3(),faced=new Vector3();const speech=createSpeech(random);let asked=null,way=manner,hold=MANNER_HOLD,after=0,marked=false,follow=0,faceYaw=0,facePitch=0;
  // Whoever has somebody to look at does not look at the gloves.
  if(gestures)gestures.barred=name=>marked&&(GESTURES[id]?.[name]?.head[1]??0)>.12;
  // Where the face looks as the pose has it: the rig's own marker in front of the face, else straight out of the head.
@@ -93,13 +115,6 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
   lids?.show(shut);
  }
  // Never the same mouth twice running; between two words the lips meet.
- function talk(seconds){
-  if(speech<=0)return;speech-=seconds;const of=lids?.vowels;if(!of?.length)return;
-  if(speech<=0){vowel=-1;lids.say(null);return;}
-  if((syllable-=seconds)>0)return;
-  if(vowel>=0&&random()<SPEECH.meet){vowel=-1;syllable=SPEECH.rest;lids.say(null);return;}
-  let next=Math.min(of.length-1,Math.floor(random()*of.length));if(next===vowel)next=(next+1)%of.length;vowel=next;syllable=SPEECH.vowel+random()*SPEECH.spread;lids.say(of[next]);
- }
  function look(seconds,pace){
   if(!free||held>.5||pace>.4||gestures?.busy||marked){glance=null;rest=Math.max(rest,1.5);}
   else if(glance){if((glance.left-=seconds)<=0){glance=null;rest=GLANCE.wait+random()*GLANCE.spread;if(random()<GLANCE.blink)blink();}}
@@ -116,7 +131,10 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
   if(pace<20)wind+=(pace>BREATH.run?(1-wind)*(1-Math.exp(-seconds/BREATH.rise)):-wind*(1-Math.exp(-seconds/BREATH.fall)));
   if(carried){yaw=pitch=0;glance=null;}follows(seconds);
   gestures?.update(seconds,still&&far<BREATH.near&&pace<.05&&held<.5,carried);carried=false;
-  lids?.near?.(far<REST_NEAR);if(far<BLINK.near){eyes(seconds);talk(seconds);}else{lids?.show(held);if(speech>0)talk(speech);}
+  // how near a face is in the picture: a long lens brings it as near as a step does
+  if(lids?.near)lids.near(far*Math.min(1,Math.tan((scene.activeCamera?.fov??.8)/2)/LENS)<REST_NEAR);
+  if(way){after=speech.on?hold:Math.max(0,after-seconds);if(!asked)lids?.set?.(after>0?way:'neutral');if(!(after>0)){way=manner;hold=MANNER_HOLD;}}
+  if(far<BLINK.near){eyes(seconds);speech.step(seconds,lids);}else{lids?.show(held);if(speech.on)speech.step(speech.left,lids);}
   look(seconds,pace);clock+=seconds*6.2832*(BREATH.rate+(BREATH.fast-BREATH.rate)*wind);
   if(far>BREATH.near||!chest||!line.length)return;
   const standing=1-Math.min(1,pace/1.2)*.6,wave=Math.sin(clock)+.18*Math.sin(clock*2+.6),b=breathing*standing,deep=(BREATH.chest+(BREATH.chestFast-BREATH.chest)*wind)*b*wave,lift=(BREATH.shoulder+(BREATH.shoulderFast-BREATH.shoulder)*wind)*b*wave;
@@ -148,9 +166,13 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
  let observer=scene.onBeforeRenderObservable?.add(()=>update((scene.getEngine?.().getDeltaTime?.()??16)/1000));
  return {lids,update,blink,
   // An expression (face-sheet.js FACES), over `blend` seconds; vowel: the mouth alone, for speaking. A body with painted lids only keeps its face.
-  face(name='neutral',o){lids?.set?.(name,o);},say(vowel=null,o){lids?.say?.(vowel,o);},
-  // Speaks for so many seconds; 0: is silent. Without a mouth of its own only `speaking` says so.
-  speak(seconds=0){const was=speech>0;speech=Math.max(0,seconds);if(!speech&&was){vowel=-1;lids?.say?.(null);}},get speaking(){return speech>0;},
+  face(name='neutral',o){asked=name==='neutral'?null:name;if(asked||!way)lids?.set?.(name,o);},say(vowel=null,o){lids?.say?.(vowel,o);},
+  // Speaks for so many seconds; 0: is silent. Without a mouth of its own only `speaking` says so. mood: the expression of this line (chapter1.js); it stays while
+  // the words are read, until the next line or MOOD_HOLD. null: as always (manner).
+  speak(seconds=0,mood=null){
+   if(seconds>0||mood){const next=mood??manner;if(way&&!next&&!asked)lids?.set?.('neutral');way=next;hold=mood?MOOD_HOLD:MANNER_HOLD;after=way?hold:0;}
+   speech.start(seconds,lids);
+  },get speaking(){return speech.on;},
   // eyes: 0 open … 1 shut, held until told otherwise (asleep, praying, gone)
   shut(amount=0){wanted=Math.max(0,Math.min(1,amount));if(!seen)held=wanted;},
   // free: may look about as it likes; breath: 0..1. still: stands and waits, nothing is asked of it (said anew every time, or it is not so);
@@ -163,6 +185,6 @@ export function createLiving({scene,nodes,root,lids=null,id=lids?.id,random=Math
   watch(at){marked=!!at;if(at)mark.copyFromFloats(at.x,at.y,at.z);},
   gestures,
   get state(){return {held,wanted,blinking,wind,yaw,pitch,stage:lids?.stage??-1,marked,follow,faceYaw,facePitch};},
-  rest(){for(const o of worn)undo(o);gestures?.undo();gestures?.reset();lids?.show(0);lids?.rest?.();speech=0;vowel=-1;blinking=-1;yaw=pitch=0;glance=null;wind=0;held=wanted;seen=false;marked=false;follow=faceYaw=facePitch=0;},
+  rest(){for(const o of worn)undo(o);gestures?.undo();gestures?.reset();lids?.show(0);lids?.rest?.();speech.reset();asked=null;way=manner;after=0;blinking=-1;yaw=pitch=0;glance=null;wind=0;held=wanted;seen=false;marked=false;follow=faceYaw=facePitch=0;},
   dispose(){if(observer)scene.onBeforeRenderObservable.remove(observer);lids?.dispose();}};
 }
