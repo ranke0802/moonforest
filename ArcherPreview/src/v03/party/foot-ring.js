@@ -3,6 +3,7 @@
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
+import {prepareModelShaders} from '../../boss-shader-warmup.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 
 const BANDS=Object.freeze([[.46,0],[.62,.85],[.74,.85],[1.02,0]]),SEGMENTS=40,ALWAYS=519;
@@ -15,6 +16,8 @@ export function createFootRing(scene,{name='v03-party-foot-ring',color=[.84,.70,
  const material=new StandardMaterial(name,scene);material.disableLighting=true;material.emissiveColor=Color3.White();material.backFaceCulling=false;material.disableDepthWrite=true;material.depthFunction=ALWAYS;material.alpha=.5;material.fogEnabled=false;
  mesh.material=material;mesh.hasVertexAlpha=true;mesh.isPickable=false;mesh.receiveShadows=false;mesh.metadata={caveNoShadow:true};mesh.setEnabled(false);let shown=false;
  return {
+  // Its shader is built while the one who wears it is loaded, not when the bout begins.
+  prepare:()=>Promise.resolve(prepareModelShaders({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:true})).catch(()=>{}),
   mesh,get shown(){return shown;},
   step(on,at,y=0,time=0){
    if(on!==shown){shown=!!on;mesh.setEnabled(shown);}if(!shown)return;

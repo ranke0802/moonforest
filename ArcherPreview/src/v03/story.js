@@ -198,6 +198,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const caveDungeon=createCaveDungeon({api,hud,t,storage:()=>save.journey,touch,doc,onModalChange:open=>api.input?.setSuspended?.(open)});
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
  // What held the mana stone down, and the cave since it is broken (0.4, suppressor.js, cave-depths.js).
+ const stoneInput={mapId:null,soon:false,broken:false,hidden:false},depthInput={mapId:null,player:null,free:true};
  const suppressor=createSuppressor({api}),depths=createCaveDepths({api,storage:()=>save.journey,hud,content,touch,busy:()=>talking||dialogue.open,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
  setCalled(name=>content.CALLED?.(name,log)??null);
  // The told chapter's own hands (0.4, party/): stage (stage-director.js), party (who is played), set by boot.js.
@@ -2437,7 +2438,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    leaves.update(dt,api.world?.scene,content.leaves?.(log)??null);clueItems(dt);gather.update(dt);if(!talking)told?.party?.mood?.(null);if(shots.active){if(talking)shots.update(dt);else shots.end();}
    waves.update(dt,mapId,talking||dialogue.open);
    // Before anything that ends this frame early: it breaks in the middle of a cut.
-   suppressor.update(dt,{mapId,soon:mapId===ELENA_FIGHT.map&&breaksSoon(),broken:content.SUPPRESSOR?.broken?.(log)??log.isDone(ELENA_FIGHT.quest),hidden:content.SUPPRESSOR?.hidden?.(log)===true});
+   stoneInput.mapId=mapId;stoneInput.soon=mapId===ELENA_FIGHT.map&&breaksSoon();stoneInput.broken=content.SUPPRESSOR?.broken?.(log)??log.isDone(ELENA_FIGHT.quest);stoneInput.hidden=content.SUPPRESSOR?.hidden?.(log)===true;suppressor.update(dt,stoneInput);
    // Nothing of the game is written over these steps (content.STILL; v03.css [data-v04-still]).
    {const on=!!content.STILL&&!log.finished&&content.STILL.includes(log.quest()?.id+'/'+log.step()?.id);if(on!==still){still=on;doc.documentElement.toggleAttribute?.('data-v04-still',on);if(on)hud.guide?.(null);}}
    hidePlacedWagon();updateCover(dt);
@@ -2456,7 +2457,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // The relics of the lost saint belong to the search for her: in chapter two she stands there herself.
    const search=content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest),caveCleared=!search||log.isDone(ELENA_FIGHT.quest);
    caveGate.update(dt,{mapId,player:player??null,cleared:caveCleared,free:!talking&&!dialogue.open&&!lift.active&&!caveDungeon.modalOpen});
-   depths.update(dt,{mapId,player:player??null,free:!talking&&!dialogue.open&&!lift.active&&!caveDungeon.near&&!caveDungeon.modalOpen});
+   depthInput.mapId=mapId;depthInput.player=player??null;depthInput.free=!talking&&!dialogue.open&&!lift.active&&!caveDungeon.near&&!caveDungeon.modalOpen;depths.update(dt,depthInput);depthInput.player=null;
    caveDungeon.update(dt,{mapId,player:player??null,cleared:caveCleared,relics:search,free:!talking&&!dialogue.open&&!lift.active});
    const lifted=updateLift(dt,player);shaftMotion();if(lifted)return;
    if(told?.stage?.active&&near){near=null;setPrompt(null);}

@@ -12,7 +12,9 @@ import {createElenaRites} from '../src/v03/elena-rites.js';
 import {createOmen} from '../src/v03/omen.js';
 import {createPartyMagic} from '../src/v03/party/party-magic.js';
 import {createPartyRival} from '../src/v03/party/party-rival.js';
+import {createFootRing} from '../src/v03/party/foot-ring.js';
 import {createStageDirector} from '../src/v03/party/stage-director.js';
+import {createSuppressor} from '../src/v03/suppressor.js';
 import {decoders} from './helpers/cast-rig.js';
 import {bareStage,partyStage} from './helpers/party-stage.js';
 
@@ -43,6 +45,19 @@ test('the blossom road: four visits of the plains',async t=>{
   return {meshes,transformNodes:container.transformNodes,skeletons:[],animationGroups:[],own:material=>made.push(material),dispose(){for(const material of new Set(made))material.dispose();container.dispose();for(const mesh of meshes)if(!mesh.isDisposed())mesh.dispose();}};};
  const places=Array.from({length:6},(_,i)=>({id:'t'+i,x:i%2?4:-4,z:i*6,yaw:i,scale:1}));
  await rounds(scene,async()=>{const road=createCherryRoad({world,scene,places,season:'bloom',random:()=>.4,load});await road.settled;for(let i=0;i<20;i++){road.update(.05);scene.render();}assert.ok(road.inspect().near>0);road.dispose();assert.equal(casters.size,0);},'cherry road');
+});
+
+test('the mana suppressor and the ring under the rival: four visits of the cave, broken in each',async t=>{
+ const {scene}=bareStage(t);await decoders();const nav={obstacles:[]},world={scene,mapId:'witch-cave',ground:{},terrain:{heightAt:()=>0},navigation:nav};
+ const load=async(target,id)=>{const container=await readBinaryMapContainer(target,readFileSync(new URL(`../src/v03/models/props/${id}.glb`,import.meta.url)),'',{skipMaterials:true,fileName:id+'.glb'});container.addAllToScene();const made=[];
+  for(const mesh of container.meshes)if(mesh.getTotalVertices()){mesh.material=new StandardMaterial(mesh.name,target);made.push(mesh.material);}
+  return {meshes:container.meshes.slice(),rootNodes:container.rootNodes.slice(),dispose(){for(const material of made)material.dispose();container.dispose();for(const mesh of container.meshes)if(!mesh.isDisposed())mesh.dispose();}};};
+ const stone=createSuppressor({api:{world},load}),input={mapId:'witch-cave',soon:true,broken:false,hidden:false};
+ await rounds(scene,async()=>{
+  world.ground={};input.mapId='witch-cave';stone.update(1/60,input);stone.update(1/60,input);for(let i=0;i<60&&stone.inspect().loaded.length<2;i++){await new Promise(resolve=>setTimeout(resolve,10));stone.update(1/60,input);}
+  assert.equal(stone.inspect().loaded.length,2);assert.equal(stone.burst(),true);for(let i=0;i<240;i++){stone.update(1/60,input);if(i%20===0)scene.render();}assert.equal(stone.state,'broken');input.mapId='village';stone.update(1/60,input);assert.equal(stone.inspect(),null);
+ },'suppressor');
+ await rounds(scene,async()=>{const ring=createFootRing(scene);await ring.prepare();for(let i=0;i<20;i++){ring.step(true,{x:0,z:0},0,i/60);scene.render();}ring.dispose();},'foot ring');
 });
 
 test('the two of the party, his fencing and the rival: four map visits',async t=>{

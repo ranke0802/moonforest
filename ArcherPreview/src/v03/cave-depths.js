@@ -41,7 +41,7 @@ export function depthReward(level,first){return first?{gold:100+30*level,shards:
 export function createCaveDepths({api,storage=()=>null,hud,content,touch=false,busy=()=>false,announce=()=>{},results=()=>{},refresh=()=>{},focus=()=>{}}){
  const errand=(content.ERRANDS??[]).find(row=>row.steps.some(step=>step.type==='depths'))??null,id=errand?.id??null,step=errand?.steps.find(row=>row.type==='depths')??null,goal=step?.stages.length??0;
  const spot={map:SUPPRESSORS.map,x:0,z:0,radius:3},npcGoal={map:null,npc:null},stone=SUPPRESSORS.small;
- let log=null,key=STORE_KEY,best=0,runs=0,replaying=false,run=null,kept=null,near=false,prompt=null,promptFor='';
+ let log=null,key=STORE_KEY,best=0,runs=0,replaying=false,run=null,kept=null,near=false,prompt=null,promptLevel=-1,promptWord='';
  const world=()=>api.world,open=()=>!!(errand&&log)&&(log.isActive(id)&&log.step(id)===step||log.isFinished(id));
  function load(){best=runs=0;try{const v=JSON.parse(storage()?.getItem(key)??'null');if(v){best=Math.max(0,v.best|0);runs=Math.max(0,v.runs|0);}}catch{/* from the beginning */}}
  function save(){try{storage()?.setItem(key,JSON.stringify({best,runs}));}catch{/* this visit only */}}
@@ -50,7 +50,8 @@ export function createCaveDepths({api,storage=()=>null,hud,content,touch=false,b
  // after every level were a chore: played 2026-12-24).
  let where=null;const seen={x:0,z:0};
  function setNear(at){
-  const level=at==='mouth'?next():0,want=at?at+level+t('depths.enter'):'';if(at===where&&want===promptFor)return;where=at;near=at!==null;promptFor=want;
+  // Asked every frame while one stands there: the words are made only when the stone, the level or the language is another.
+  const level=at==='mouth'?next():0,word=at?t('depths.stone'):'';if(at===where&&level===promptLevel&&word===promptWord)return;where=at;near=at!==null;promptLevel=level;promptWord=word;
   const label=at==='altar'?t('depths.back'):t('depths.enter',{n:level});prompt=near?{key:touch?null:'E',name:t('depths.stone'),action:label,mark:null,label,act:'push'}:null;
  }
  function stop(){run?.raid?.stop?.();run=null;}

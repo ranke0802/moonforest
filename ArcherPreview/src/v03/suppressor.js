@@ -21,9 +21,11 @@ export const SUPPRESSORS=Object.freeze({
  small:Object.freeze({x:-46.4,z:40.2,yaw:2.6,scale:.42,radius:.68}),
 });
 const LAYER='v04-suppressor';
+// What the way finder is told, once for all: nothing of it is made anew in a frame.
+const STANDS=Object.freeze({key:'stands',obstacles:Object.freeze([SUPPRESSORS.great,SUPPRESSORS.small].map((at,i)=>Object.freeze({id:LAYER+'-'+i,shape:'circle',x:at.x,z:at.z,radius:at.radius,height:at.scale*3,source:LAYER}))),removedIds:Object.freeze([LAYER+'-0',LAYER+'-1'])});
 export function createSuppressor({api,load=loadPropModel,rift=createRift}={}){
  // visit: {ground, root, state, models:{whole,broken}, holders:[{at,node}], light, burst}
- let visit=null,failed=null,clock=0;
+ let visit=null,failed=null,clock=0;const beam={height:1.9,radius:.5,glow:1,time:0,seal:false,deep:true};// one set of numbers for the light, filled anew each frame
  const world=()=>api.world,ground=(x,z)=>world()?.terrain?.heightAt?.(x,z)??0;
  function release(){
   const v=visit;visit=null;releaseCaveNavLayer(world(),LAYER);if(!v)return;v.gone=true;v.controller.abort();
@@ -50,6 +52,7 @@ export function createSuppressor({api,load=loadPropModel,rift=createRift}={}){
  }
  // (What is not here yet is not left as a hole: the whole one stands until its pieces have come.)
  function show(v){const key=v.state==='broken'&&!v.sets.broken?'whole':v.state;for(const one of ['whole','broken'])v.sets[one]?.setEnabled(one===key);}
+ function light(height,radius,glow,time,seal){beam.height=height;beam.radius=radius;beam.glow=glow;beam.time=time;beam.seal=seal;return beam;}
  function lightOf(v){return v.light??=rift(v.scene);}
  return {
   get state(){return visit?.state??null;},get at(){return SUPPRESSORS.great;},
@@ -57,8 +60,8 @@ export function createSuppressor({api,load=loadPropModel,rift=createRift}={}){
   prepare({broken=false,soon=false,hidden=false}={}){
    if(hidden)return null;
    if(world()?.mapId!==SUPPRESSORS.map)return null;visit??=build();const v=visit;if(!v)return null;v.state=broken?'broken':'whole';
-   const light=lightOf(v),work=[fetchModel(v,v.state)];if(soon&&!broken)work.push(fetchModel(v,'broken'));
-   if(light)work.push(Promise.resolve(prepareModelShaders({meshes:light.meshes},{includeInstanceVariants:false,keepPrograms:true})).catch(()=>{}));
+   const lit=lightOf(v),work=[fetchModel(v,v.state)];if(soon&&!broken)work.push(fetchModel(v,'broken'));
+   if(lit)work.push(Promise.resolve(prepareModelShaders({meshes:lit.meshes},{includeInstanceVariants:false,keepPrograms:true})).catch(()=>{}));
    return v.settled=Promise.all(work);
   },
   // The moment itself: the light first, then the crack; what stood whole lies broken under the flash.
@@ -73,15 +76,15 @@ export function createSuppressor({api,load=loadPropModel,rift=createRift}={}){
    if(!v.burst){const want=broken||v.broke?'broken':'whole';if(v.state!==want||!v.jobs[want]){v.state=want;void fetchModel(v,want);show(v);}}
    // A game taken up inside the cave has no arrival cover: its pieces come quietly, after the whole one, well before they are needed.
    if(soon&&v.sets.whole&&!v.jobs.broken)void fetchModel(v,'broken');
-   try{syncCaveNavLayer(w,LAYER,{key:'stands',obstacles:[SUPPRESSORS.great,SUPPRESSORS.small].map((at,i)=>({id:LAYER+'-'+i,shape:'circle',x:at.x,z:at.z,radius:at.radius,height:at.scale*3,source:LAYER})),removedIds:[LAYER+'-0',LAYER+'-1']});}catch{/* no navigation here */}
+   try{syncCaveNavLayer(w,LAYER,STANDS);}catch{/* no navigation here */}
    const y=ground(G.x,G.z);
    if(v.burst||v.state==='broken')lightOf(v);
    if(v.burst){
     const b=v.burst;b.t+=dt;const gather=Math.min(1,b.t/.9);
-    if(!b.done){v.light?.setPillar?.(G.x,y+.9,G.z,.25+.75*gather*gather,{height:1.6+1.2*gather,radius:.55+.35*gather,glow:1.05+gather*.5,time:clock*1.6,deep:true});
+    if(!b.done){v.light?.setPillar?.(G.x,y+.9,G.z,.25+.75*gather*gather,light(1.6+1.2*gather,.55+.35*gather,1.05+gather*.5,clock*1.6,false));
      if(b.t>=.9){b.done=v.broke=true;v.state='broken';show(v);b.flash();b.sound('break');}}
-    else{const k=Math.max(0,1-(b.t-.9)/2.6);v.light?.setPillar?.(G.x,y+.6,G.z,Math.max(.3,k),{height:3.4+2.2*k,radius:.75+.85*k,glow:1+.65*k,time:clock,seal:k>.15,deep:true});if(k<=0)v.burst=null;}
-   }else if(v.state==='broken'){const beat=.5+.5*Math.sin(clock*1.3);v.light?.setPillar?.(G.x,y+1.0,G.z,.2+.1*beat,{height:1.9,radius:.5,glow:.75+.25*beat,time:clock*.6,deep:true});}
+    else{const k=Math.max(0,1-(b.t-.9)/2.6);v.light?.setPillar?.(G.x,y+.6,G.z,Math.max(.3,k),light(3.4+2.2*k,.75+.85*k,1+.65*k,clock,k>.15));if(k<=0)v.burst=null;}
+   }else if(v.state==='broken'){const beat=.5+.5*Math.sin(clock*1.3);v.light?.setPillar?.(G.x,y+1.0,G.z,.2+.1*beat,light(1.9,.5,.75+.25*beat,clock*.6,false));}
    else v.light?.setPillar?.(G.x,y,G.z,0);
   },
   inspect:()=>visit?{state:visit.state,loaded:Object.keys(visit.models),bursting:!!visit.burst}:null,

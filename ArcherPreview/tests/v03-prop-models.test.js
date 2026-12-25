@@ -19,7 +19,7 @@ const glb=id=>{const bytes=readFileSync(PROP_MODELS[id].url);return {bytes,json:
 const BIN_START=bytes=>20+bytes.readUInt32LE(12)+8;
 // Triangle budgets (CLAUDE.md: gear near the soldier's sword, 3,148; bench pieces and story props a few thousand).
 const BUDGET={'halian-sword':3200,'halian-armor':3400,'joachim-shroud':5000,'inn-sign':1000,'watch-bell':1000,'watch-blanket':1200,moonwort:1000,'forge-anvil':4000,'forge-hammer':1200,'forge-leather-coat':5200,'forge-hunter-coat':5200,'forge-guard-armor':5200,
- 'goddess-fork':4600,'goddess-statue':5000,'suppressor-whole':11000,'suppressor-broken':11000,'holy-emblem':2100};
+ 'goddess-fork':4600,'goddess-statue':5000,'suppressor-whole':5000,'suppressor-broken':5000,'holy-emblem':2100};
 
 test('shipped item models: KTX2 colour only, Meshopt geometry, triangle and texture budgets',()=>{
  assert.deepEqual(Object.keys(BUDGET).sort(),Object.keys(PROP_MODELS).sort());
@@ -37,8 +37,9 @@ test('shipped item models: KTX2 colour only, Meshopt geometry, triangle and text
   assert.equal(bytes.toString('latin1',at+1,at+7),'KTX 20',id);
   const width=bytes.readUInt32LE(at+20),levels=bytes.readUInt32LE(at+40);
   // Inn sign: the user's original 2K paint is kept (2026-12-02, "원본 그대로").
-  // The suppressor is three metres tall and stands in a close shot: painted as large as the village's houses.
-  assert.ok(width<=(id==='inn-sign'||id.startsWith('suppressor-')?2048:1024),`${id}: ${width}`);assert.ok(levels>1,`${id}: mipmaps`);
+  assert.ok(width<=(id==='inn-sign'?2048:1024),`${id}: ${width}`);assert.ok(levels>1,`${id}: mipmaps`);
+  // Zstandard over UASTC, as every colour map here; 1 would be ETC1S (it blotches, CLAUDE.md).
+  assert.equal(bytes.readUInt32LE(at+44),2,`${id}: UASTC`);
  }
 });
 

@@ -43,6 +43,7 @@ html[data-v03-talk] .v04-rival,html[data-v03-cinema] .v04-rival{opacity:0}
 `;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
+const nothing=()=>{};
 export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incoming=()=>null,gathering=()=>false,spec:known=null,makeMind=createMind,makeFencer=createPartyFencer,random=Math.random}){
  if(doc.head&&!doc.getElementById(STYLE)){const style=doc.createElement('style');style.id=STYLE;style.textContent=CSS;doc.head.append(style);}
  const bar=doc.createElement('div'),title=doc.createElement('b'),track=doc.createElement('i'),tally=doc.createElement('span');bar.className='v04-rival';title.textContent=name;tally.setAttribute('aria-hidden','true');bar.append(title,track,tally);host?.append(bar);
@@ -127,7 +128,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
   load(){
    const world=api.world;scene=world?.scene;if(!scene||disposed)return Promise.resolve(false);
    return job??=Promise.resolve(makeFencer({scene,world,visible:true,trails:()=>api.swordTrails?.()!==false,base:new URL((()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})()+'assets/',doc.defaultView?.location?.href??'http://localhost/'),isCurrent:()=>!disposed&&api.world?.scene===scene}))
-    .then(made=>{if(!made||disposed){made?.dispose();return false;}fencer=made;ring??=createFootRing(scene);observer=scene.onBeforeRenderObservable?.add(draw)??null;if(!active)stand();return true;})
+    .then(made=>{if(!made||disposed){made?.dispose();return false;}fencer=made;if(!ring){ring=createFootRing(scene);void ring?.prepare();}observer=scene.onBeforeRenderObservable?.add(draw)??null;if(!active)stand();return true;})
     .catch(error=>{job=null;if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] rival unavailable',error);return false;});
   },
   place(x,z,yaw=0){self.x=x;self.z=z;self.yaw=yaw;at();},
@@ -162,7 +163,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
    drawDt=Math.min(.1,drawDt+Math.max(0,dt));if(!active||!playing||over)return over;const actor=hero(),b=battle(),combat=b?.combat;if(!actor||!fencer)return null;clock+=dt;
    // Rika is no foe of the battle's own list. Once the last beast of the cave is gone the battle rests, and with it what runs down on the
    // player: the moment after a blow in which nothing hits stayed for good, and a potion stood still (measured in play, 2026-12-25).
-   if(b&&b.active===false)combat?.update?.(dt,actor,b.onDamage??(()=>{}));
+   if(b&&b.active===false)combat?.update?.(dt,actor,b.onDamage??nothing);
    ring?.step(terms.mark===true&&fallen===null,self,ground(self.x,self.z),clock);
    if(brain.hp<=0&&fallen===null)fall();
    if(fallen!==null){fallen+=dt;if(fallen<RIVAL.down)return over;if(rises>=terms.rises)return over='lost';rise();}

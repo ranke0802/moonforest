@@ -215,6 +215,7 @@ NPC·등장인물
 (2026-11-21 S23 대평원: 프레임당 13.1ms 중 그리기 제출 6.4ms·물체 고르기 4.1ms·그림자 1.1ms, 몬스터·플레이어 로직 약 2.5ms, 교전 중 20.2ms.)
 
 메모리
+- 2026-12-25 · 0.4 마력억제기 모델 2048 ETC1S·11,000면 → 1024 UASTC·5,000면(텍스처 두 장 11.2 → 2.8MB, 계산값), 발밑 고리 셰이더를 리카를 읽을 때 준비, 억제기·심층의 프레임당 객체·글자 생성 제거(`suppressor.js`, `cave-depths.js`, `party/foot-ring.js`). 네 번 만들고 지우기 확인 `v04-resource-balance.test.js`. 별도 스위치 없음.
 - 2026-12-23 · 0.4 동행이 맵을 나간 뒤에도 붙잡던 이전 몸(누워 있던 요아힘)·마지막으로 벤 적·적 목록을 놓는다(`party/party.js` `release()`). 0.4에서 더한 것(빛·예고 표식·징조·의식·스킬 효과·벚꽃길·동행 둘·라이벌)은 네 번 만들고 지워도 메시·재질·텍스처·뼈대·관찰자 수가 그대로다(`tests/v04-resource-balance.test.js`). 새 연출은 이 시험에 한 줄 더한다. Node만, 실기기 미측정.
 - 2026-12-08 · 0.3 동굴 이탈 시 엘레나 1·2페이즈 복제본·원본(4K 2장·16384×5 모프 2벌, 5차 보고서 기준 약 49 MiB) 해제, 재입장 때 캐시에서 재로드(`boss-battle.js` `releaseCaveBossModels`, `boss-models.js` `release()`). 알파 늑대는 타이틀·매복이 빌려 써서 유지. Node 단위 테스트만, 실기기·leak-probe 미측정. 스위치 없음.
 - 2026-12-07 · 대평원 월드 프레임 할당 안전 절감(`village-visibility.js`·`village-shadow-policy.js`·`tree-occlusion.js`·`village-active-candidates.js`·`scene-lighting.js`, 엔진 무접촉). `alloc-probe.mjs` 105.8→94.7 KB/프레임(−10.8 KB/f), CPU 1.34→1.03 ms/프레임(`village-visibility` 12.17→2.98 KB −75%, 나머지 4개 모듈 할당 0 KB). 스위치 없음. 실기기 측정 전.
