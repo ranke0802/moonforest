@@ -57,6 +57,8 @@ test('numbers, tangents, steps and easing are left as they are; what 32 bits can
 
 test('a body put right in turn is the body put right at once, and nothing of it takes long',async t=>{
  const one=await resident(t),two=await resident(t);let pauses=0;const pause=async()=>{pauses++;};
+ // A millisecond for every look at the clock: a quick machine did the whole work in ten slices and this failed there (CI 2026-12-26).
+ let tick=0;t.mock.method(performance,'now',()=>++tick);
  for(const {asset} of [one,two])for(const group of asset.animationGroups)packAnimationGroup(group,{on:true});
  const options=({scene,asset})=>[{id:ID,root:asset.transformNodes[0].parent??new TransformNode('root',scene),tall:1.7},{id:ID,scene,on:true}],[a1,a2]=options(one),[b1,b2]=options(two);
  standWell(one.asset,a1);careForClips(one.asset,a2);await standWellInTurn(two.asset,b1,pause);await careForClipsInTurn(two.asset,b2,pause);
