@@ -89,7 +89,7 @@ export class ChapterEnemyBrain {
     this.change('death','down');
     return true;
   }
-  hit({damage=18,heavy=false,stun=0,knockdown=false,forceDown=false,keepPattern=false,noKnockdown=false}={}) {
+  hit({damage=18,heavy=false,stun=0,knockdown=false,forceDown=false,keepPattern=false,noKnockdown=false,brief=false}={}) {
     if(this.hp<=0)return false;
     this.hp=Math.max(0,this.hp-damage);this.flash=this.flashDuration=.23;
     if(!this.hp){this.change('death','dead');this.stagger=0;return true;}
@@ -112,7 +112,7 @@ export class ChapterEnemyBrain {
       }
     }
     if(keepPattern)return true;
-    this.change('hit','hit');this.stagger=Math.max(heavy?.48:.25,stun);
+    this.change('hit','hit');this.stagger=brief?stun:Math.max(heavy?.48:.25,stun);
     return true;
   }
   parry(){if(!this.hp)return false;if(this.mode==='down'||this.mode==='recover')return true;this.change('hit','hit');this.stagger=.92;return true;}

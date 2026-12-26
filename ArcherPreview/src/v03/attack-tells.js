@@ -110,7 +110,7 @@ export function addChargeWindup(brain,{seconds=CHARGE.seconds,clip=CHARGE.clip}=
  };
  const quiet={events:[],speed:0};
  if(ram)brain.updateMomentumRam=dt=>{if(!windup.pending)return ram(dt);quiet.events.length=0;return quiet;};
- brain.hit=(options={})=>{const pending=windup.pending,accepted=hit(options);if(accepted&&pending&&windup.pending===pending)windup.pending=null;return accepted;};
+ brain.hit=(options={})=>{const pending=windup.pending,accepted=hit(options);if(accepted&&pending&&windup.pending===pending&&!(options.keepPattern&&brain.hp>0))windup.pending=null;return accepted;};
  const cancel=typeof brain.cancelBout==='function'?brain.cancelBout.bind(brain):null;
  if(cancel)brain.cancelBout=(...args)=>{windup.pending=null;return cancel(...args);};
  const still={events:[],speed:0};

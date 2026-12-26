@@ -160,7 +160,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{if(next===2)save.journey.setItem(elenaPhaseKey,'2');else save.journey.removeItem(elenaPhaseKey);}catch{/* kept in memory */}
  }
  // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
- const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood);gather?.line(index);shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
+ const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood);gather?.line(index);if(index===1&&comer)withTalk();shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
  // Warm the art cache through dialogue.warm() so decodedArts stays populated before the first line.
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
  // "Skip" on a wagon scene that was watched to its end before: the opening below, and told scenes whose step says so (QUESTS skip).
@@ -555,15 +555,17 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function setGoal(key,direct,stopShort,chase){guideGoal.key=key;guideGoal.direct=direct;guideGoal.stopShort=stopShort;guideGoal.chase=chase;return guideGoal;}
  // A one-id list for npcTarget (a village host, an errand's giver).
  const oneId=[null];
+ // The beasts a step itself sends onto the plains (its raid, wild): among all that live there the way leads to these.
+ const RAIDERS='#raid',wildKind=step=>step.raid?.wild?RAIDERS:step.kind;
  // A defeat step's way: out toward its map, its spot, the nearest living foe of
  // its kind, the nearest plains den; null when there (circle the player).
  function defeatTarget(player,step){
   if(step.map&&step.map!==mapId){const exit=content.ROUTES?.[mapId]?.[step.map];if(!exit)return null;guidePoint.x=exit.x;guidePoint.z=exit.z;return setGoal(keyFor(exitKey,'exit:',step.map),false,0);}
-  if(step.at&&!livingFoe(step.kind,step.phase)){if((step.at.x-player.x)**2+(step.at.z-player.z)**2<16)return null;guidePoint.x=step.at.x;guidePoint.z=step.at.z;return setGoal(keyFor(spotKey,'spot:',step.id),false,1);}
+  if(step.at&&!livingFoe(wildKind(step),step.phase)){if((step.at.x-player.x)**2+(step.at.z-player.z)**2<16)return null;guidePoint.x=step.at.x;guidePoint.z=step.at.z;return setGoal(keyFor(spotKey,'spot:',step.id),false,1);}
   // Lead toward the nearest living foe, stopping short of it.
   let best=null,bestSq=Infinity;
   const quota=step.quota&&openKinds;
-  for(const foe of api.battle.encounters??NO_ROWS){if(!foe.active||!(foe.brain?.hp>0)||!matchesFoe(foe,step.kind,step.phase)||quota&&!openKinds.has(foe.summonKind??foe.kind))continue;const p=foe.actor.position,sq=(p.x-player.x)**2+(p.z-player.z)**2;if(sq<bestSq){best=p;bestSq=sq;}}
+  for(const foe of api.battle.encounters??NO_ROWS){if(!foe.active||!(foe.brain?.hp>0)||!matchesFoe(foe,wildKind(step),step.phase)||quota&&!openKinds.has(foe.summonKind??foe.kind))continue;const p=foe.actor.position,sq=(p.x-player.x)**2+(p.z-player.z)**2;if(sq<bestSq){best=p;bestSq=sq;}}
   if(best&&bestSq<16)return null;
   if(best){guidePoint.x=best.x;guidePoint.z=best.z;return setGoal('foe',undefined,2.6,true);}
   // No beast awake nearby: lead to the nearest plains den instead of vanishing.
@@ -658,6 +660,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // A foe counts until its defeat has been reported (the event fires one frame
  // after the killing blow): otherwise the last kill of a wave summons one more.
  function matchesFoe(foe,kind,phase){
+  if(kind===RAIDERS)return foe.raider===true;
   return (!kind||(foe.summonKind??foe.kind)===kind||foe.questFamily===kind)&&(!phase||foe.phase===phase);
  }
  const livingFoe=(kind,phase)=>{
@@ -1333,6 +1336,14 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const [quest,step]=content.FAMILIAR.split('/'),later=log.hasReached(quest,step)?'~2':'',who=told?.party?.active&&told.party.active!=='elena'?'@'+told.party.active:'';
   return (who&&later&&lines[id+who+later])||(who&&lines[id+who])||(!who&&later&&lines[id+later])||lines[id];
  }
+ // A told scene in which somebody runs up to them and they talk (QUESTS scene: talkWith, an id of its gather): he is seen coming with his
+ // first line; from the second on the camera is that of a talk, on whoever speaks (talk-shots.js).
+ let comer=null;
+ function withTalk(){
+  const {id,lines}=comer,member=castMember(id,false);if(!member||shots.active)return;gather.settle();
+  if(shots.begin(member,lines.map(line=>line.who)))member.visual.talk?.(true,()=>api.getPlayer?.()?.position??null);
+ }
+ function endSceneTalk(){if(!comer)return;const member=castMember(comer.id,false);comer=null;shots.end();member?.visual.talk?.(false);}
  // A thing on the ground that is taken, not talked to (NPCS clue with no line: herbs, a bell).
  async function useSpot(member){
   talking=true;setPrompt(null);
@@ -1397,7 +1408,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    // before the quest or errand line when there is one (service folk hear it before their menu).
    const greeting=content.REUNIONS!==false&&!greeted.has(npc)&&!member.npc.clue&&!services?content.DIALOGUES[member.npc.greet]:null;
    const main=content.DIALOGUES[questLine??errand?.dialogue],sore=main||greeting?null:told?.sore?.(member)??null;
-   return {questLine,errand,lines:main&&greeting?[...greeting,...main]:main??greeting??sore??voiced(member.npc.idleAt&&log.step()&&member.npc.idleAt[stepKey(log.quest(),log.step())]||member.npc.idle)};
+   return {questLine,errand,lines:main&&greeting?[...greeting,...main]:main??greeting??(sore&&[...sore,...(voiced('c2-idle-sore')??[])])??voiced(member.npc.idleAt&&log.step()&&member.npc.idleAt[stepKey(log.quest(),log.step())]||member.npc.idle)};
   };
   if(!services&&!script().lines)return member.npc.clue&&log.isTarget(npc)&&told?.use?useSpot(member):false;
   if(member===driverMember){thanks.done=true;if(route.member===member)stopRoute();}
@@ -2527,7 +2538,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    cancelRaidWarning();lessons.leave();
    if(scene.active){try{endScene();}catch(error){console.warn('[MoonForest 0.4] scene left open',error);scene.active=false;showPlayer(true);api.input.setSuspended(false);}}
    scene.pending=false;scene.pendingFor=0;giveBack(true);holdHour(false);hourStep=null;
-   try{dialogue.cancel();}catch{/* nothing open */}sceneSkip.close();talking=false;life++;gather.end();shots.end();
+   try{dialogue.cancel();}catch{/* nothing open */}sceneSkip.close();talking=false;life++;comer=null;gather.end();shots.end();
    elenaFight.reset();heldDefeat=null;
    clearCast();caveGate.release();caveDungeon.release();suppressor.release();depths.stop();mapId=null;started=false;gateGreeted=false;
    api.onTownEvent?.(null);hud.setQuestPages(null);errandMarks.clear();waves.stop();
@@ -2604,7 +2615,10 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     const placeAfter=pendingPlaceName;pendingPlaceName=null;
     const line=isTold?reading.scene:reading.reading,lines=told?.lines?.(line)??content.DIALOGUES[line],lead=isTold?lines?.[0]?.cue:null,stage=told?.stage??null;
     // A scene with a set of its own is played on the stage (its people are put there); else the villagers come up.
-    const staged=!!stage&&(!!lead?.set||!!lead?.black||stage.active);if(isTold&&!lead?.set)gather.begin(reading);if(told)told.opened=!!lead?.set;
+    const staged=!!stage&&(!!lead?.set||!!lead?.black||stage.active);if(isTold&&!lead?.set){
+     if(reading.talkWith){comer={id:reading.talkWith,lines};if(told?.party?.on&&api.world?.riding?.active)api.world.riding.leave?.();}
+     gather.begin(reading);
+    }if(told)told.opened=!!lead?.set;
     // skip: seen before, the rest is passed over (scene-skip.js) as if its last line had been read, also while the picture is still coming.
     if(isTold)lend(reading.music);
     let passed=false,leave=null;const say=()=>{if(!staged&&!isTold)musing(lines);const run=dialogue.play(lines);if(dialogue.open)onScene?.(line);return run;};
@@ -2613,7 +2627,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     if(leave)sceneSkip.open(line,()=>{if(passed||mine!==life)return;passed=true;stage?.pass?.(lines);if(!dialogue.pass())onScene?.(line);leave(lines);});
     // The picture may have to go dark before the story steps on (party/chapter-stage.js part).
     const event=isTold?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined},over=()=>{if(started&&!disposed&&mine===life&&log.step()===reading)emit(event);};
-    void playing.then(async played=>{if(!played||!started||mine!==life||log.step()!==reading)return;if(leave)sceneSkip.close(!passed);const light=await (told?.part?.(event,{passed})??null);over();light?.();}).finally(()=>{if(mine!==life)return;if(leave)sceneSkip.close();gather.end();stage?.close(passed?0:undefined);talking=false;giveBack();if(started&&!disposed){api.input.setSuspended(told?.leaving===true);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
+    void playing.then(async played=>{if(!played||!started||mine!==life||log.step()!==reading)return;if(leave)sceneSkip.close(!passed);const light=await (told?.part?.(event,{passed})??null);over();light?.();}).finally(()=>{if(mine!==life)return;if(leave)sceneSkip.close();endSceneTalk();gather.end();stage?.close(passed?0:undefined);talking=false;giveBack();if(started&&!disposed){api.input.setSuspended(told?.leaving===true);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
    }else if(pendingPlaceName){hud.showPlace(pendingPlaceName);}
    blinkHero(dt);leaves.update(dt,api.world?.scene,content.leaves?.(log)??null);clueItems(dt);gather.update(dt);if(!talking)told?.party?.mood?.(null);if(shots.active){if(talking)shots.update(dt);else shots.end();}
    waves.update(dt,mapId,talking||dialogue.open);

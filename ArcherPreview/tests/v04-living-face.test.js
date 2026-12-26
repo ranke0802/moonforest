@@ -66,7 +66,7 @@ function figure(data){
  b.scene.activeCamera=new FreeCamera('c',new Vector3(0,1.5,2),b.scene);return {...b,asset:{meshes:[skin],transformNodes:b.nodes},skin,skeleton};
 }
 test('whoever has a face in a near picture has painted lids: three stages for both eyes, inside a small picture, laid on the face',()=>{
- assert.deepEqual(people.map(row=>row[0]).sort(),['chief','chief-son','driver','elder','fallen-elena','guard','herbalist','innkeeper','smith','sword-instructor','trainee-boy','trainee-girl','vivian','youth']);
+ assert.deepEqual(people.map(row=>row[0]).sort(),['chief','chief-son','driver','elder','fallen-elena','guard','herbalist','innkeeper','smith','sword-instructor','trainee-boy','trainee-girl','valtan','vivian','youth']);
  for(const [key,spec,data] of people){
   for(const stage of ['lid-low','lid-half','lid-closed'])assert.ok((data.cells.lid??data.cells.eyes)[stage],key+' '+stage);
   for(const part of Object.values(data.cells))for(const c of Object.values(part))assert.ok(c[0]>=0&&c[1]>=0&&c[0]+c[2]<=1.0001&&c[1]+c[3]<=1.0001,key);
@@ -74,7 +74,7 @@ test('whoever has a face in a near picture has painted lids: three stages for bo
    if(data.joints){assert.equal(sheet.j.length,n*4);assert.ok(Math.max(...sheet.j)<data.joints.length);for(let i=0;i<n;i++)assert.ok(Math.abs(sheet.w[i*4]+sheet.w[i*4+1]+sheet.w[i*4+2]+sheet.w[i*4+3]-1)<.01,key);}}
   assert.ok(triangles<1400,key+' '+triangles);
   // KTX2 with smaller pictures, both sides whole blocks; on the graphics card a byte a point: under .4 MB with them.
-  const file=readFileSync(new URL(spec.url)),w=file.readUInt32LE(20),h=file.readUInt32LE(24);assert.equal(file.toString('latin1',1,7),'KTX 20');assert.ok(w%4===0&&h%4===0&&file.readUInt32LE(40)>=9);assert.ok(w*h*4/3<.4e6,key+' '+w+'x'+h);
+  const file=readFileSync(new URL(spec.url)),w=file.readUInt32LE(20),h=file.readUInt32LE(24);assert.equal(file.toString('latin1',1,7),'KTX 20');assert.ok(w%4===0&&h%4===0&&file.readUInt32LE(40)>=9);assert.ok(w*h*4/3<1.45e6,key+' '+w+'x'+h);   // 1,024 wide since 2026-12-26: a face near is as sharp as Elena's
  }
 });
 test('everybody who speaks near has a mouth of three vowels and four expressions with their brows',()=>{
@@ -102,7 +102,7 @@ test('a line of chapter 1 may name its face: it stays while the line is read, th
 });
 test('every face a line of chapter 1 asks for is drawn on the sheet of the one who says it',async()=>{
  const {CHAPTER_1}=await import('../src/v03/data/chapter1.js').then(m=>({CHAPTER_1:m.DIALOGUES??m.CHAPTER_1?.DIALOGUES??m.default?.DIALOGUES}));
- const who={'마부':'driver','여관 주인':'innkeeper','촌장':'chief','제프리':'youth','약초사':'herbalist','대장장이':'smith','할머니':'elder','양아버지':'sword-instructor','비비앙':'vivian'};let named=0;
+ const who={'마부':'driver','여관 주인':'innkeeper','촌장':'chief','제프리':'youth','약초사':'herbalist','대장장이':'smith','할머니':'elder','양아버지':'valtan','비비앙':'vivian'};let named=0;
  for(const [id,lines] of Object.entries(CHAPTER_1))for(const line of lines){if(!line.mood)continue;named++;assert.ok(['smile','worried','angry','surprised'].includes(line.mood),id);const data=people.find(row=>row[0]===who[line.who])?.[2];assert.ok(data?.cells.mouth?.[line.mood],id+' '+line.who+' '+line.mood);}
  assert.ok(named>=150,'named '+named);
 });
@@ -147,7 +147,7 @@ test('every model of the cast that has a face of its own is given its life',()=>
 
 test('Rika: her lids belong to her face, and in play and in a fight nothing of them runs',async()=>{
  const data=(await HERO_FACE.data()).default,b=figure(data);assert.deepEqual(Object.keys(data.cells),['eyes','mouth']);assert.deepEqual(Object.keys(data.cells.mouth),['A','E','O']);assert.ok(!data.cells.base&&!data.rest);assert.ok(data.joints.includes('mixamorig:Head'));assert.equal(await createHeroBlink({scene:b.scene,model:{meshes:[b.skin],transformNodes:b.nodes}}),null,'another face');
- b.skin.material.name=HERO_FACE.material;const blink=await createHeroBlink({scene:b.scene,model:{meshes:[b.skin],transformNodes:b.nodes},random:()=>.5}),sheet=blink.sheet;assert.equal(sheet.mesh.skeleton,b.skin.skeleton);assert.equal(sheet.mesh.metadata.characterStyleGroup,'player');
+ b.skin.material.name=HERO_FACE.material;const blink=await createHeroBlink({scene:b.scene,model:{meshes:[b.skin],transformNodes:b.nodes},random:()=>.5}),sheet=blink.sheet;assert.ok(sheet.mesh.skeleton===null&&sheet.mesh.parent===b.head,'it hangs from her head, laid on her skin (face-sheet.js hang)');assert.equal(sheet.mesh.metadata.characterStyleGroup,'player');
  let calls=0;const show=sheet.show;sheet.show=v=>{calls++;show(v);};for(let i=0;i<600;i++)blink.update(1/60,false);assert.equal(calls,0);assert.equal(sheet.mesh.isVisible,false);
  let drawn=0,blinks=0,was=-1;for(let i=0;i<1800;i++){blink.update(1/60,true);if(sheet.mesh.isVisible)drawn++;if(blink.stage>=0&&was<0)blinks++;was=blink.stage;}assert.ok(blinks>=4&&blinks<=14,'blinks '+blinks);assert.ok(drawn/1800<.1);
  for(let i=0;i<90;i++)blink.update(1/60,true,true);assert.equal(blink.stage,2);blink.update(1/60,false);assert.equal(blink.stage,-1);assert.equal(sheet.mesh.isVisible,false);

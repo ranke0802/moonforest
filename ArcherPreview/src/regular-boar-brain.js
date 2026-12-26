@@ -29,7 +29,7 @@ export class RegularBoarBrain extends WolfV02Brain{
  }
  hit(options={}){
   const preparing=!!this.boarPreparation,accepted=super.hit(options);
-  if(accepted&&preparing){this.boarPreparation=null;if(this.hp>0&&this.mode==='idle')this.beginStalk();}
+  if(accepted&&preparing&&!options.keepPattern){this.boarPreparation=null;if(this.hp>0&&this.mode==='idle')this.beginStalk();}
   return accepted;
  }
  chooseAction(distance){

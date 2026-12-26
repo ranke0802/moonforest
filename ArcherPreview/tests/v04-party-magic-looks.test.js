@@ -89,7 +89,7 @@ test('played: the button draws the circle, a dodge breaks it off',async t=>{
  for(let i=0;i<80;i++)frame();assert.equal(mine().mode,'off');assert.equal(party.inspect().magic.cast,1);
  party.attackHeld('key',true);for(let i=0;i<40;i++)frame();assert.equal(mine().mode,'hold');assert.ok(mine().stage>=1);
  controller.state='dodge';frame();assert.equal(mine().mode,'leave');controller.state='idle';for(let i=0;i<60;i++)frame();assert.equal(mine().mode,'off');assert.equal(party.inspect().magic.cast,1);
- party.attackHeld('key',true);for(let i=0;i<40;i++)frame();party.attackHeld('key',false);for(let i=0;i<20;i++)frame();assert.equal(party.inspect().magic.cast,2);assert.equal(mine().mode,'leave');
+ party.attackHeld('key',true);for(let i=0;i<40;i++)frame();party.attackHeld('key',false);for(let i=0;i<20;i++)frame();assert.equal(party.inspect().magic.cast,2);assert.equal(mine().mode,'hold','it stands while the rays pour out of it');for(let i=0;i<70;i++)frame();assert.ok(/leave|off/.test(mine().mode));
 });
 
 test('tap, tap, tap, then hold: the hold is a charge, however early the button goes down',async t=>{

@@ -6,6 +6,7 @@
 // Lifetime: with the body it was made for; dispose() before the body goes. Nothing is kept per scene.
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {createFaceSheet} from './face-sheet.js';
+import {refineHead,shapeFace} from './face-care.js';
 import {createLiving} from './living-face.js';
 import {isRuntimeOutline} from '../character-outlines.js';
 
@@ -25,6 +26,7 @@ export const CAST_FACES=Object.freeze({
  youth:Object.freeze({url:new URL('./models/cast-faces/youth.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/youth.js')}),
  chief:Object.freeze({url:new URL('./models/cast-faces/chief.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/chief.js')}),
  'sword-instructor':Object.freeze({url:new URL('./models/cast-faces/sword-instructor.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/sword-instructor.js')}),
+ valtan:Object.freeze({url:new URL('./models/cast-faces/valtan.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/valtan.js')}),
 });
 // The face somebody has while speaking when the scene names none (stage-director.js: a cue's `face` comes first, for them as for Elena and Joachim). Only for those whose every
 // line can bear it. The grown people of the village speak of the dead and the lost in the same breath as of soup: they keep their own faces (the grandmother's and Milona's are
@@ -45,6 +47,8 @@ export function firmJaw(mesh,jaw){
  jaw.i.forEach((corner,n)=>{const at=corner*4,slot=[0,1,2,3].find(k=>joints[at+k]===head&&next[at+k]>0);if(slot===undefined)return;const had=next[at+slot],want=jaw.w[n];if(want<=had+.005||had>=1)return;const k=(1-want)/(1-had);for(let j=0;j<4;j++)next[at+j]=j===slot?want:next[at+j]*k;changed=true;});
  if(changed)mesh.setVerticesData(VertexBuffer.MatricesWeightsKind,next);return changed;
 }
+// Milliseconds.
+export const SHEET_WAIT=2500;
 async function enliven({scene,key,asset,root,alive=()=>true,faces=CAST_FACES}){
  const spec=faces[key];if(!spec||!asset||!root)return null;
  const nodes=asset.transformNodes??[];if(!nodes.some(node=>/(^|:)Head$/.test(node.name)))return null;
@@ -53,7 +57,10 @@ async function enliven({scene,key,asset,root,alive=()=>true,faces=CAST_FACES}){
  if(!alive()||scene.isDisposed)return null;
  if(skin)firmJaw(skin,data?.jaw);
  let lids=null;if(data&&skin)try{lids=createFaceSheet({scene,nodes,skin,id:key,url:spec.url,data});}catch(error){console.warn('[MoonForest 0.4] cast face',key,error);}
- await lids?.ready().catch(()=>{});
+ // A head as round as it is near, and the chin of a man, his sheet with it (face-care.js): before anything else is made of this net.
+ try{await refineHead(drawn,[lids?.mesh]);if(alive()&&!scene.isDisposed)shapeFace(key,drawn,[lids?.mesh]);}catch(error){console.warn('[MoonForest 0.4] chin',key,error);}
+ // Nobody waits longer for the picture of a face: on a phone it came long after its body, and the body stood there without a move until then (user 2026-12-26).
+ if(lids)await Promise.race([lids.ready().catch(error=>console.warn('[MoonForest 0.4] cast face',key,error)),new Promise(resolve=>setTimeout(resolve,SHEET_WAIT))]);
  if(!alive()||scene.isDisposed){lids?.dispose();return null;}
  return createLiving({scene,nodes,root,lids,id:key,manner:MANNERS[key]??null});
 }

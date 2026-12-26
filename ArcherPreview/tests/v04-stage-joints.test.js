@@ -91,7 +91,7 @@ test('the dart: his palm lies on the side of his neck, a finger’s breadth from
  assert.ok(near<.02,(near*100).toFixed(1)+' cm');
 });
 test('his hands held out to be looked over: hers under them, midway between the two and not before her breast',async t=>{
- quiet(t);const s=await put(t),{cues}=told().find(one=>one.id==='c2-excuse');await s.open(cues[0]);for(const cue of cues.slice(1,14)){if(cue){s.director.line({cue});await s.frames(34);}}
+ quiet(t);const s=await put(t),{cues}=told().find(one=>one.id==='c2-excuse-well');await s.open(cues[0]);for(const cue of cues.slice(1,6)){if(cue){s.director.line({cue});await s.frames(34);}}
  const e=s.bodies.get('elena'),j=s.bodies.get('joachim');assert.equal(s.director.person('j').pose,'palms');const at=(body,name)=>{const {node}=body.rig.joint(name);node.computeWorldMatrix(true);return node.getAbsolutePosition().clone();};
  for(const side of ['Left','Right']){const his=at(j,side+'HandMiddle1'),her=at(e,'Spine2');assert.ok(Math.hypot(his.x-her.x,his.z-her.z)>.30,side+' '+Math.hypot(his.x-her.x,his.z-her.z));assert.ok(his.y<her.y-.05,'at her waist, not her breast');}
  const deep=Math.max(0,...checkPenetration(e.root,j.root).parts.filter(row=>/hand|arm/.test(row.part)).map(row=>row.depth));assert.ok(deep<=.022,'in his hands by '+deep);

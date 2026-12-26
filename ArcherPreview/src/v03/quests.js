@@ -1,10 +1,10 @@
 // Quest progress for 0.3. Pure logic over a storage-like object: no DOM, no
 // engine. One linear main line; each step listens for one kind of event.
-import {LEGACY_ORDER,isHomecomingLine,migrateLegacyCursor} from './quest-migration.js';
+import {LEGACY_ORDER,isHomecomingLine,migrateLegacyCursor,stepIndex} from './quest-migration.js';
 const STORE_KEY='v03-story-v1';
 // Saved cursor format 2 (2026-11-27): {v:2,id,quest,step,count,done}. The quest
 // id ('#end' past the last quest) is what is read back; the index is kept for
-// older readers. Records without v are index-only (shipped before 11/27): the
+// older readers. at (2026-12-26): the step's id, read before its number, so that a step can be put in between. Records without v are index-only (shipped before 11/27): the
 // reordered chapter 1 line moves them with quest-migration.js.
 export const PARTY_STEPS=new Set(['tend','swap','use','numb','duel','turn']);
 export const CURSOR_FORMAT=2,END_ID='#end';
@@ -15,8 +15,8 @@ export function readCursor(value,quests){
  const count=Math.max(0,Number(value.count)||0),done=value.done.filter(v=>typeof v==='string').slice(0,32);
  if(value.v===CURSOR_FORMAT){
   const quest=value.id===END_ID?quests.length:quests.findIndex(row=>(typeof row==='string'?row:row?.id)===value.id);
-  if(quest<0||quest<quests.length&&value.step>=(quests[quest].steps?.length??Infinity))return null;
-  return {quest,step:value.step,count,done};
+  if(quest<0)return null;const step=stepIndex(value,quests[quest]?.steps);if(quest<quests.length&&step>=(quests[quest].steps?.length??Infinity))return null;
+  return {quest,step,count,done};
  }
  if(value.v!==undefined)return null;
  if(!Number.isInteger(value.quest)||value.quest<0)return null;
@@ -51,7 +51,7 @@ export function createQuestLog({quests,storage=null,key=STORE_KEY,settle=null}){
    return true;
   }catch{return false;}
  }
- function save(){try{storage?.setItem(key,JSON.stringify({v:CURSOR_FORMAT,id:quests[state.quest]?.id??END_ID,...state}));return true;}catch{return false;}}
+ function save(){try{storage?.setItem(key,JSON.stringify({v:CURSOR_FORMAT,id:quests[state.quest]?.id??END_ID,...(quests[state.quest]?{at:quests[state.quest].steps?.[state.step]?.id}:{}),...state}));return true;}catch{return false;}}
  const quest=()=>quests[state.quest]??null;
  const step=()=>quest()?.steps[state.step]??null;
  function advance(){

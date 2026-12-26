@@ -2,6 +2,9 @@
 // Owns alpha-wolf soft fade-in, orbit camera crown avoidance, and attract AI pilot loop.
 import {crownBoxes, clearView} from './title-camera.js';
 
+// Free of the jaws at the title: the wolf is thrown back (metres a second, which fall off: about a sixth of it in metres) and he gets up. longest:
+// seconds he is ever held there.
+const FREED = Object.freeze({shove: 4.6, longest: 5});
 // turn: radians the eye stands off the line hero → beast; sway, pace: it is never quite still; rate, most: how it goes there. left,
 // right: where the first and the last of them stand in the picture (-1..1). body, beast: half widths, metres. near, back: the arm. up: looked at.
 const VIEW = Object.freeze({turn: 1.02, sway: .16, pace: .22, rate: .7, most: .5, left: -.30, right: .95, body: .55, beast: 3.9, near: 6.5, back: 13, up: 1.05});
@@ -91,7 +94,7 @@ export function createTitleAttractController({
  function stopAttract() {
   for (const foe of battle.encounters ?? []) setFoeVisibility(foe, 1);
   if (state.attract && swordPilot) { api.world?.v03Longsword?.reset?.(); lines?.reset(); }
-  state.attract = false; state.attractFade = 1; state.crowns = null; pilot.reset(); swordPilot?.reset();
+  state.attract = false; state.held = 0; state.attractFade = 1; state.crowns = null; pilot.reset(); swordPilot?.reset();
   state.pair = false; focus.weight = 0; showHero(true);
   if (state.savedCamera) {
    const camera = api.world.camera, saved = state.savedCamera;
@@ -132,6 +135,11 @@ export function createTitleAttractController({
   finally { state.summoning = false; }
  }
 
+ function shoveOff(player, foe) {
+  const p = player.position, q = foe.actor.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1;
+  foe.brain?.parry?.(); foe.knockVelocity?.set?.(dx / d * FREED.shove, 0, dz / d * FREED.shove);
+ }
+
  function driveAttract(dt) {
   const player = api.getPlayer(), controller = api.getController();
   if (!player || !controller) return;
@@ -153,6 +161,13 @@ export function createTitleAttractController({
    target ??= foe;
   }
   if (Number.isFinite(controller.maxStamina)) controller.stamina = controller.maxStamina;
+  // Caught, and out of it: he pushes the beast off and gets on his feet.
+  if (controller.captured === true) {
+   state.held = (state.held ?? 0) + dt;
+   if (state.held > FREED.longest) battle.combat.grabOwner?.grab?.reset?.();
+  } else if (state.held > 0) {
+   state.held = 0; if (target) shoveOff(player, target); controller.rise?.();
+  }
   const camera = api.world.camera;
   orbitTitleCamera(dt, player);
   compose(dt, player, target ?? (state.pair && !(battle.encounters?.length) ? coming : null), camera);
@@ -164,6 +179,7 @@ export function createTitleAttractController({
   pilotInput.targetRam = targetRam;
   pilotInput.cameraAlpha = camera.alpha;
   pilotInput.captured = controller.captured === true;
+  pilotInput.down = controller.knockedDown === true;
   pilotInput.busy = controller.groggy === true || controller.dead === true;
   pilotInput.actions = actions;
   const hold = swordPilot ? lever() : null;

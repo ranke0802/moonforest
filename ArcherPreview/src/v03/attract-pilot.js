@@ -59,11 +59,11 @@ export function createAttractPilot({random=Math.random}={}){
 // shoulder and cuts down, then two to four cuts flow from guard to guard, a pause in guard round the foe, and a bite is met on the
 // side it comes from, guard and cut in one, or rolled away from. The runtime turns her to the foe, steps her in and lands the blows.
 // Only which guard comes next is decided here. No allocation per frame.
-export const SWORD_PILOT=Object.freeze({stand:1.34,leap:3.9,far:7,chain:Object.freeze([2,4]),link:.10,rest:Object.freeze([.55,1.15]),meet:.40,roll:.24,late:.10});
+export const SWORD_PILOT=Object.freeze({stand:1.34,leap:3.9,far:7,chain:Object.freeze([2,4]),link:.10,rest:Object.freeze([.55,1.15]),meet:.40,roll:.24,late:.10,tap:.13});
 const WAITING=Object.freeze(['ochs_right','pflug_right','ochs_left','vom_tag','pflug_left']);
 export function createSwordPilot({random=Math.random}={}){
  const movement={x:0,y:0,run:false};
- let left=0,rest=0,link=0,side=1,sideFor=1,answered=-1,rolling=0,last=null,opened=false,moving=false;
+ let left=0,rest=0,link=0,side=1,sideFor=1,answered=-1,rolling=0,last=null,opened=false,moving=false,tap=0;
  const between=([a,b])=>a+random()*(b-a);
  function steer(wx,wz,alpha){const cos=Math.cos(alpha),sin=Math.sin(alpha);movement.y=-(wx*cos+wz*sin);movement.x=wx*sin-wz*cos;}
  function stop(){movement.x=0;movement.y=0;movement.run=false;}
@@ -76,9 +76,11 @@ export function createSwordPilot({random=Math.random}={}){
   movement,
   reset(){stop();left=0;rest=.2;link=0;answered=-1;rolling=0;last=null;opened=false;moving=false;},
   // The bare facts of one frame as createAttractPilot.update has them, and: lever, threat (attack-lines.js), foe.
-  update(dt,{player,target,foe=null,targetRam=false,cameraAlpha=0,captured=false,busy=false,actions,lever,threat=null}){
+  update(dt,{player,target,foe=null,targetRam=false,cameraAlpha=0,captured=false,down=false,busy=false,actions,lever,threat=null}){
    dt=Number.isFinite(dt)?Math.max(0,Math.min(.1,dt)):0;link-=dt;sideFor-=dt;rolling-=dt;stop();
-   if(captured||!target||!player||!lever){moving=false;return;}
+   // In the jaws: the same quick presses that free a player (user 2026-12-26: at the title he lay under the wolf for good).
+   if(captured){moving=false;left=0;opened=false;rolling=0;answered=-1;if((tap-=dt)<=0){tap=SWORD_PILOT.tap;actions.attack();}return;}
+   if(down||!target||!player||!lever){moving=false;return;}
    const dx=target.x-player.x,dz=target.z-player.z,d=Math.hypot(dx,dz)||1e-6,nx=dx/d,nz=dz/d,want=SWORD_PILOT.stand+foeBody(foe)*.72,s=lever.state,cutting=s.mode==='lever_move'&&!!s.transition?.isStrike;
    if(sideFor<=0){side=-side;sideFor=.9+random()*1.1;}
    if(rolling>0){steer(-nz*side*.9-nx*.4,nx*side*.9-nz*.4,cameraAlpha);if(!moving)actions.move();moving=true;return;}

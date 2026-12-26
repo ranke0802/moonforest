@@ -14,6 +14,7 @@ import {AmbientView} from '../ambient-view.js';
 import {createSeatedInstructor} from './seated-instructor.js';
 import {withResidentFaceRig} from './resident-face-models.js';
 import {createFaceLine} from './face-line.js';
+import {shapeFace} from './face-care.js';
 import jeffreyLines from './data/face-line-jeffrey.json' with {type:'json'};
 import {castSpec,createDirectCastWorld} from './cast-direct.js';
 import {createCastLife} from './cast-life.js';
@@ -23,6 +24,7 @@ import {createRunStep} from './cast-run.js';
 import {blockBodies} from './body-block.js';
 import {loadSharedPaint} from './shared-paint.js';
 import {careForClipsInTurn} from './joint-care.js';
+import {OWN,postureOn,standWellInTurn} from './posture.js';
 
 // The driver (coachman), Halian (chief-son) and young Elena have models of their own (cast-direct.js,
 // 2026-12-02); they used to borrow the blacksmith and the vigilante sheets.
@@ -68,15 +70,16 @@ export const CAST_PROFILES=Object.freeze({
  'trainee-girl':Object.freeze({animRate:1,walkRate:1.08,fidgetChance:.3,roamChance:0,fidgets:FIDGETS,talk:Object.freeze(['Stand_and_Chat','Listening_Gesture'])}),
  guard:Object.freeze({animRate:.96,walkRate:1,fidgetChance:.12,roamChance:.5,fidgets:Object.freeze(['Listening_Gesture']),talk:Object.freeze(['Listening_Gesture','Talk_with_Hands_Open'])}),
  // The coachman's rig has no Listening_Gesture: with the shared pool he raised his right hand on every
- // line (2026-12-08, user). He alternates the open-handed talk with his own calmer chat.
- driver:Object.freeze({animRate:.97,walkRate:.97,fidgetChance:.35,roamChance:.45,fidgets:FIDGETS,talk:Object.freeze(['Stand_and_Chat','Talk_with_Hands_Open','Stand_and_Chat','Listening_Gesture'])}),
+ // line (2026-12-08, user). He alternates his own calm chat with one made of his standing (posture.js makes): one hand, twice in six seconds.
+ driver:Object.freeze({animRate:.97,walkRate:.97,fidgetChance:.35,roamChance:.45,fidgets:FIDGETS,talk:Object.freeze(['Stand_and_Chat','Listening_Gesture'])}),
  // Halian's Stand_and_Chat is a long stretch with both hands over his head (measured 2026-12-23: 1.87 m, his head at 1.52):
  // he had it while Elena accused him. He stands still, whether he is spoken to or not.
  // Joachim at his post (chapter 2): his eyes are on Elena from as far as he does it beside her (party.js SIGHT, user 2026-12-23), by
  // the same neck (living-face.js watch).
  joachim:Object.freeze({animRate:1,walkRate:1,fidgetChance:0,roamChance:0,notice:9,watches:true,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
  vivian:Object.freeze({animRate:.9,walkRate:1,fidgetChance:0,roamChance:0,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
- 'chief-son':Object.freeze({animRate:.96,walkRate:1,fidgetChance:0,roamChance:.4,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
+ // (The clip he speaks with is made of his idle: posture.js.)
+ 'chief-son':Object.freeze({animRate:.96,walkRate:1,fidgetChance:0,roamChance:.4,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand','Talk_with_Hands_Open'])}),
 });
 // Who runs when the pace asks for it (cast-run.js), instead of a walk played ever faster.
 const RUNNERS=new Set(['youth','trainee-boy','trainee-girl']);
@@ -185,7 +188,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   let pose=null,ready=false,disposed=false,npc=null,block=null,wake=null,overlay=null,overlayEvery=0;
   let clock=Math.random()*4,watch=null,gaze=null,calm=null,run=null,calmWeight=CALM.rest,stance=null,stanceWeight=1,gazeWeight=0,releaseAt=0,time=0,pending=0;const eye=new Vector3();
   const stagger=(serial*.61803398875)%1;
-  let sleeping=false,hiddenInterval=0,scriptedWalk=false;
+  let sleeping=false,hiddenInterval=0,scriptedWalk=false,ownIdle=null;
   // A held pose (hold()): one clip at one time, sampled once; the story moves the root (the driver on the
   // wagon bench). An overlay still runs over it. heldSample is the sampler's input, reused.
   let held=null,heldSampled=false;
@@ -387,7 +390,10 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     // A story pose owns the body (see overlay): no strolling, fidgets or gaze under it.
     const holding=held&&length(record,held.clip)>0;
     const baseIdle=idleClip(record);
-    if(overlay||holding){if(!holding&&live.clip!==baseIdle)play(record,baseIdle);live.mode='idle';live.turning=false;live.gestureLeft=0;}
+    // Under a story pose he stands as his clip had him: it was fitted on that (posture.js keep).
+    ownIdle??=length(record,baseIdle+OWN)>0?baseIdle+OWN:baseIdle;const under=overlay?ownIdle:baseIdle;
+    if(!overlay&&ownIdle!==baseIdle&&live.clip===ownIdle)play(record,baseIdle);
+    if(overlay||holding){if(!holding&&live.clip!==under)play(record,under);live.mode='idle';live.turning=false;live.gestureLeft=0;}
     else if(drive){play(record,drive.speed>.15?WALK:baseIdle);live.mode='idle';live.turning=false;live.gestureLeft=0;live.next=2;live.face=null;}
     else behave(record,dt);
     const clipRate=drive?drive.speed>.15?Math.min(2.1,Math.max(.6,drive.speed/WALK_SPEED)):profile.animRate:live.turning?(live.mode==='talk'?.85:.72)*profile.walkRate:live.mode==='walk'?Math.min(2.1,Math.max(.35,(live.actualSpeed??WALK_SPEED)/WALK_SPEED)):profile.animRate;
@@ -412,9 +418,9 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      if(!calm.known){oneClip[0].clipId=baseIdle;oneClip[0].time=0;oneClip[0].weight=1;record.sampler.sample(oneClip,clock,false);calm.learn();}
      if(w<1&&live.from){const prev=length(record,live.from)||4,a=twoClips[0],b=twoClips[1];a.clipId=live.from;a.time=live.fromTime%prev;a.weight=1-w;b.clipId=live.clip;b.time=live.clipTime%cur;b.weight=w;record.sampler.sample(twoClips,clock,false,!!overlay);}
      else{const a=oneClip[0];a.clipId=live.clip;a.time=live.clipTime%cur;a.weight=1;record.sampler.sample(oneClip,clock,false,!!overlay);}
-     calmWeight+=((live.clip===baseIdle||live.clip===WALK?CALM.rest:CALM.gesture)-calmWeight)*Math.min(1,dt*6);calm.apply(calmWeight);
+     calmWeight+=((live.clip===baseIdle||live.clip===ownIdle||live.clip===WALK?CALM.rest:CALM.gesture)-calmWeight)*Math.min(1,dt*6);calm.apply(calmWeight);
      // Its own stance over the standing clip; a walk or a gesture (a wave) has the arms.
-     if(profile.stance){stance??=createStance(record.encounter.actor,record.encounter.asset.transformNodes??[],STANCES[profile.stance],{kept:true})??NO_STANCE;const to=live.clip===baseIdle?1:0;stanceWeight+=Math.max(-dt/STANCE_FADE,Math.min(dt/STANCE_FADE,to-stanceWeight));stance.apply(ease(stanceWeight));}
+     if(profile.stance){stance??=createStance(record.encounter.actor,record.encounter.asset.transformNodes??[],STANCES[profile.stance+(postureOn()?'Upright':'')]??STANCES[profile.stance],{kept:true})??NO_STANCE;const to=live.clip===baseIdle?1:0;stanceWeight+=Math.max(-dt/STANCE_FADE,Math.min(dt/STANCE_FADE,to-stanceWeight));stance.apply(ease(stanceWeight));}
      if(drive?run||drive.speed>2:RUNNERS.has(key)&&(run||live.mode==='walk')||run){run??=createRunStep(record.encounter.asset,{id:assetId});run?.update(drive?drive.speed:live.mode==='walk'&&!live.turning&&RUNNERS.has(key)?live.actualSpeed:0,dt,scale);}
      if(layer){let own=false;try{own=layer(record.encounter.actor,record.encounter.asset,dt)===true;}catch(error){layer=null;console.warn('[MoonForest 0.4] cast layer stopped',error);}if(own){alive(record,dt,TOLD);return;}}
     }catch{return;}
@@ -433,22 +439,26 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    npc=world;if(disposed)return;if(!pose)await new Promise(resolve=>{wake=resolve;});
    if(disposed)return;
    line?.dispose();line=null;life?.dispose();life=null;lighter?.dispose();lighter=null;run=null;try{world.remove(instanceId,{persist:false});}catch{}
-   await world.add(assetId,{instanceId,...transform(),clipId:IDLE,loop:true,persist:false});
+   ownIdle=null;await world.add(assetId,{instanceId,...transform(),clipId:IDLE,loop:true,persist:false});
    if(disposed){world.remove(instanceId,{persist:false});return;}
    if(block){block.dispose();block=null;}
    world.setTransform(instanceId,transform());
    const rec=world.get(instanceId);if(rec?.ready&&!length(rec,live.clip))live.clip=idleClip(rec);
    // The residents share their clips: whoever comes first has them put right (a model of its own did it while it was built).
-   if(rec?.ready&&!direct){await careForClipsInTurn(rec.encounter?.asset,{id:assetId,scene},()=>new Promise(resolve=>setTimeout(resolve,0)));if(disposed)return;}
-   if(rec?.encounter?.asset)lighter=lightenCast(getWorld(),rec,spec.height??1.7,{key:assetId,cull:!!direct});
+   if(rec?.ready&&!direct){await standWellInTurn(rec.encounter?.asset,{id:assetId,root:rec.encounter?.actor,tall:(spec.height??1.7)/scale},()=>new Promise(resolve=>setTimeout(resolve,0)));if(disposed)return;await careForClipsInTurn(rec.encounter?.asset,{id:assetId,scene},()=>new Promise(resolve=>setTimeout(resolve,0)));if(disposed)return;}
+   // From here on the body moves: its face, its lines and its lighter copies come to it as they are made.
+   ready=true;actors.add(actor);
    if(rec?.ready&&LINES[key]){
     const model=rec.encounter.asset,head=(model?.transformNodes??[]).find(node=>/(^|:)Head$/.test(node.name)),skin=(model?.meshes??[]).find(mesh=>/-head/.test(mesh.material?.name??''));
     line=skin?createFaceLine({scene:skin.getScene(),head,spec:LINES[key],skin,id:instanceId}):null;await line?.ready().catch(()=>{});if(disposed){line?.dispose();line=null;return;}
    }
    // A model of its own brings its life with it (cast-direct.js); whoever shares the residents' runtime gets it here. It is moved from tick(), after the pose.
    if(rec?.ready&&!direct){life=await createCastLife({scene,key,asset:rec.encounter.asset,root:rec.encounter.actor,alive:()=>!disposed&&npc?.get?.(instanceId)===rec});if(disposed){life?.dispose();life=null;return;}rec.living=life;}
+   // His jaw's line goes with his chin (face-care.js); the lighter copies are made of the net as it is then: made before her jaw was given to her head (cast-life.js
+   // firmJaw), Jena's kept the weights that were thrown away with it, and beyond seven metres nothing of her was drawn (user 2026-12-26: "제나가 안보이다가 아주 가까이 가야 나타남").
+   if(line?.mesh&&rec?.encounter?.asset)shapeFace(key,rec.encounter.asset.meshes.filter(mesh=>mesh.getTotalVertices?.()&&mesh.skeleton),[line.mesh]);
+   if(rec?.encounter?.asset)lighter=lightenCast(getWorld(),rec,spec.height??1.7,{key:assetId,cull:!!direct});
    rec?.living?.lead?.();
-   ready=true;actors.add(actor);
   }).catch(swapToBlock).finally(()=>{pendingSpawn=null;});
   // Resolves once the model stands there (its textures uploaded) or the block took its place.
   const settled=spawn();
@@ -514,7 +524,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      if(held){
       const record=npc?.get?.(instanceId),from=at===true&&record?.ready&&length(record,held.clip)>0?held:null;
       live.from=from?from.clip:null;live.fromTime=from?from.time:0;live.fromStill=!!from;live.fade=from?FADE:0;live.clipTime=0;live.next=0;
-      if(from)live.clip=idleClip(record);
+      if(from)live.clip=overlay&&ownIdle||idleClip(record);
       held=null;heldSampled=false;
      }
      return;

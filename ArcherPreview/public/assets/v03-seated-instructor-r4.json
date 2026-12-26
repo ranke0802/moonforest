@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "complete": true,
+  "assets": {
+    "sword-instructor": {
+      "model": "./content/78f9e2f8f350a6d0281f50dcab804d2c41fc0d5034ee2f5b258f4166c274c174.gltf",
+      "resources": [
+        "./content/b5b1d8359892e83937e4122a449c685876f0fa73d60d829d00b0f2960b939d67.ktx2",
+        "./content/29a12a705cada03cbe18ad8a7b099092a864abae927acf32058d1e9b70792853.ktx2",
+        "./content/186fdc4345cb62a180194284f9c2e10427c1cf81f332f2b026ca6160f3d1b352.bin",
+        "./content/823d97f7c1a02d926e582c6479ca05637a08c2afb219789834d979aa148d9ff1.bin"
+      ]
+    }
+  }
+}

@@ -117,6 +117,9 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
   const nav=api.world?.navigation;try{if(nav?.segmentClear?.({x:from.x,y:0,z:from.z},{x:to.x,y:0,z:to.z},room,true)===false)return false;}catch{/* open ground */}
   return true;
  }
+ // Ground to stand on. Before the village gate the road goes on past the circle of the map (movementLimit): there nobody had a place beside her,
+ // and what Joachim said was heard over Jeffrey's face (2026-12-26).
+ function standable(p,room){const nav=api.world?.navigation;if(!nav?.free)return true;const limit=api.movementLimit?.(p);return (limit===undefined?nav.free(p,room):nav.free(p,room,limit))!==false;}
  // Whether she could have walked there, round a bush at most.
  function reach(a,b){
   if(clear(a,b,.4))return true;if(!clear(b,b,.4))return false;let way=null,at=a,long=0;try{way=api.world?.navigation?.path?.(a,b,.34)??null;}catch{/* no way */}
@@ -137,7 +140,7 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
  function besides(me,partner,sign,others){
   const d=Math.hypot(partner.x-me.x,partner.z-me.z)||1,ux=(partner.x-me.x)/d,uz=(partner.z-me.z)/d,at={x:(me.x+partner.x)/2,z:(me.z+partner.z)/2},all=[me,partner,...others];
   for(const [along,across] of TALK.third){
-   const x=me.x+ux*along-sign.x*across,z=me.z+uz*along-sign.z*across;if(api.world?.navigation?.free?.({x,z},.32)===false||!clear(me,{x,z})||all.some(one=>Math.hypot(one.x-x,one.z-z)<.7))continue;
+   const x=me.x+ux*along-sign.x*across,z=me.z+uz*along-sign.z*across;if(!standable({x,z},.32)||!clear(me,{x,z})||all.some(one=>Math.hypot(one.x-x,one.z-z)<.7))continue;
    const yaw=Math.atan2(at.x-x,at.z-z);
    for(const [far,turn] of TALK.thirdEye){
     const eye={x:x+Math.sin(yaw+turn)*far,z:z+Math.cos(yaw+turn)*far};if(!clear({x,z},eye)||all.some(one=>Math.hypot(one.x-eye.x,one.z-eye.z)<TALK.near||beside(one.x,one.z,eye.x,eye.z,x,z)<TALK.clear))continue;
@@ -150,7 +153,7 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
  // talk he is at her other shoulder, half a step back. Or null: no room there.
  function shoulder({me,ux,uz,sign,others},partner){
   for(const [back,side] of TALK.shoulderOf){
-   const x=me.x-ux*back-sign.x*side,z=me.z-uz*back-sign.z*side;if(api.world?.navigation?.free?.({x,z},.32)===false||!clear(me,{x,z})||others.some(one=>Math.hypot(one.x-x,one.z-z)<.7))continue;
+   const x=me.x-ux*back-sign.x*side,z=me.z-uz*back-sign.z*side;if(!standable({x,z},.32)||!clear(me,{x,z})||others.some(one=>Math.hypot(one.x-x,one.z-z)<.7))continue;
    return {x,z,yaw:Math.atan2(partner.x-x,partner.z-z),at:partner};
   }
   return null;
@@ -164,7 +167,7 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
   let round=false;if(facing!==null){const off=Math.atan2(-dx,-dz)-facing,by=Math.atan2(Math.sin(off),Math.cos(off));if(Math.abs(by)>TALK.turn){const to=facing+Math.sign(by)*TALK.turn;dx=-Math.sin(to)*d;dz=-Math.cos(to)*d;round=true;}}
   const ux=dx/d,uz=dz/d,gap=Math.max(TALK.gap[0],Math.min(TALK.gap[1],d)),others=people().filter(one=>one&&(guest===null||one.id!==guest)&&(aside===null||one.id!==aside)&&Math.hypot(one.x-partner.x,one.z-partner.z)>.3&&Math.hypot(one.x-hero.x,one.z-hero.z)>.3);
   // Nearer or a step back, if there is ground for it and nobody on it.
-  let me={x:hero.x,z:hero.z};if(round||Math.abs(gap-d)>.04){const to={x:partner.x-ux*gap,z:partner.z-uz*gap};if(clear(hero,to)&&api.world?.navigation?.free?.(to,.35)!==false&&!others.some(one=>Math.hypot(one.x-to.x,one.z-to.z)<.6))me=to;else if(round||d<1||d>2.8)return null;}
+  let me={x:hero.x,z:hero.z};if(round||Math.abs(gap-d)>.04){const to={x:partner.x-ux*gap,z:partner.z-uz*gap};if(clear(hero,to)&&standable(to,.35)&&!others.some(one=>Math.hypot(one.x-to.x,one.z-to.z)<.6))me=to;else if(round||d<1||d>2.8)return null;}
   const base=api.world?.camera,side=base?Math.sign(Math.sin(base.alpha)*ux-Math.cos(base.alpha)*uz)||1:1;let best=null;
   // The side the player already looks from, unless the other one has more room.
   for(const s of [side,-side]){

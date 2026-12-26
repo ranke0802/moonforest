@@ -102,7 +102,8 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
  // has not seen yet comes into her eye. Her own blows and Elena's are what she goes on learning from while the bout lasts.
  // As the player of chapter 1 does: out of a cut that has gone through, or not begun to bite, into a roll, when a lance is on its way.
  function breaksOff(){const threat=incoming(foe);return !!threat?.heavy&&judged!==threat.id&&threat.seconds<.34&&!duelist.state.activeCut&&breath>=BREATH.roll;}
- let quiet=0;
+ // What the rays of one gathered light (party-volley.js) have taken from her: together no more than one great light may.
+ const poured={id:0,sum:0};let quiet=0;
  function think(dt,p,d){
   const threat=incoming(foe);if(!threat)seen=null;else{if(seen!==threat.id){seen=threat.id;seenFor=0;}seenFor+=dt;}
   const known=threat&&seenFor>=skill.see?threat:null,fresh=known&&judged!==known.id&&(!known.heavy||known.seconds<.34);
@@ -146,7 +147,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
   // In a told scene: the sword up, or (lowered) its point to the floor.
   get lowered(){return lowered;},set lowered(on){on=on===true;if(on===lowered)return;lowered=on;if(!active)stand();},
   // Elena's light reaches her. Returns 'hit', 'blocked', or 'evaded' (she has rolled out from under it).
-  take({damage,heavy=false,x=0,z=0}){
+  take({damage,heavy=false,x=0,z=0,volley=0,last:end=false}){
    if(!active||fallen!==null||!(brain.hp>0))return 'missed';at();
    if(roll.on&&roll.t<roll.end*ROLL.safe)return 'evaded';
    const facing=x*Math.sin(self.yaw)+z*Math.cos(self.yaw)<.2,free=!roll.on&&!spent&&flinch<=0&&drink<=0,sure=skill.defend*(duelist.cutting?skill.sweep:plan==='guard'?1:skill.loose);
@@ -156,9 +157,9 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
     if(spent){flinch=.6;sound('guard_break',{volume:.6,position:pos});}return 'blocked';
    }
    // One great light does not end a life of hers from whole (the witch's took all 230 at once, 1.5 s into the bout; played 2026-12-25).
-   const cut=Math.min(armoredDamage(damage*(last?.22:terms.might),spec.defense),Math.ceil(brain.maxHp*.6));brain.hp=Math.max(0,brain.hp-cut);bar.classList.remove('is-risen');bar.style.setProperty('--hp',String(brain.hp/brain.maxHp));
+   const cut=Math.min(armoredDamage(damage*(last?.22:terms.might),spec.defense),Math.ceil(brain.maxHp*.6)-(volley&&volley===poured.id?poured.sum:0));if(volley){if(volley!==poured.id){poured.id=volley;poured.sum=0;}poured.sum+=Math.max(0,cut);}if(cut<=0)return 'hit';brain.hp=Math.max(0,brain.hp-cut);bar.classList.remove('is-risen');bar.style.setProperty('--hp',String(brain.hp/brain.maxHp));
    if(drink>0){drink=0;sound('ui_error',{volume:.25,position:pos});}
-   if(heavy){flinch=.34;self.x+=x*.55;self.z+=z*.55;}
+   if(heavy){flinch=.34;const far=!volley?.55:end?.40:.10;self.x+=x*far;self.z+=z*far;}
    battle()?.onDamage?.(new Vector3(pos.x,pos.y+1.75,pos.z),cut,heavy,'enemy',0,false,foe);return 'hit';
   },
   // One step of the bout. Returns 'lost' | 'time' once it is over: there is no winning it.

@@ -668,8 +668,12 @@ export class BossEncounter {
         const wasMourningArmored=this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!(this.brain.stagger>0)&&(this.brain.mode==='attack'||(this.brain.repositioning&&this.brain.moveKind==='charge'));
         const v03Heavy=Boolean(this.world?.gameplayV03===true&&hit.heavy&&!shieldPush);
         const bossRedPattern=v03Heavy&&isBossSuperArmorHeavy(this);
+        // Chapter 2 (party-blow.js): what a blow of the two does to a foe is their own rule.
+        const hands=shieldPush?null:this.combat.hands??null;
         const hitPayload=shieldPush
           ?{...hit,heavy:true,ignoreDefense:true}
+          :hands
+            ?hands.take(this,hit,{heavy:!!hit.heavy,keep:bossRedPattern,fall:!!hit.heavy&&!hit.noKnockdown})
           :flinch
             ?{...hit,interruptsBoss:true}
             :bossRedPattern
@@ -683,7 +687,7 @@ export class BossEncounter {
           this.onDamage(at.add(new Vector3(0,postureBroken?.35:.3,0)),'BREAK',postureBroken,'guard-break');
         }
         if(!shieldPush)this.combat.onBladeContact?.(sample.actionId);
-        if(flinch&&this.brain.hp>0&&this.brain.mode!=='down'&&!this.brain.unflinching){const away=this.actor.position.subtract(player.position);away.y=0;if(away.lengthSquared()>1e-8)this.knockVelocity.copyFrom(away.normalize().scale(light.push));}
+        if(flinch&&this.brain.hp>0&&this.brain.mode!=='down'&&!this.brain.unflinching){const away=this.actor.position.subtract(player.position);away.y=0;if(away.lengthSquared()>1e-8){away.normalize();if(hands)hands.shove(this,away.x,away.z);else this.knockVelocity.copyFrom(away.scale(light.push));}}
         if(this.brain.hp>0&&!bossRedPattern)this.animator?.reactToHit?.();
         hitStop=Math.max(hitStop,contacts.hitStop);this.hitCount++;
         if(postureBroken){
@@ -698,7 +702,8 @@ export class BossEncounter {
           this.heavyCount++;const away=this.actor.position.subtract(player.position);away.y=0;
           if(away.lengthSquared()<1e-8)away.set(Math.sin(player.rotation?.y??0),0,Math.cos(player.rotation?.y??0));
           away.normalize();
-          if(this.world.heavyImpacts){
+          if(hands){if(!grounded)hands.shove(this,away.x,away.z,true);}
+          else if(this.world.heavyImpacts){
             const impactOpts=v03Heavy?{forceHeavyPush:true,noLift:bossRedPattern||this.kind==='elena'||!!hit.noKnockdown}:null;
             if(!grounded)this.world.heavyImpacts.begin(this,away,sample.actionId,shieldPush,null,impactOpts);
           }else this.knockVelocity.copyFrom(away.scale(v03Heavy?11:8));

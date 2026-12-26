@@ -48,3 +48,5 @@ LOOKS.update({
 })
 LOOKS['innkeeper'].update(evenlight=True)
 LOOKS['youth'].update(eyesonly=True,cover=False,keep=False,tol=30,even=.2,chin=True,iris=[(-45.6,1671),(27,1675.6)],brow=[[(-72,1690),(-55,1690.6),(-38,1686),(-22,1677.6)],[(2,1682.4),(20,1690),(35,1695.6),(50,1698)]])
+# Baltan himself (scripts/cast-rig/valtan/): the older swordsman, grey, an old cut from the left brow to the cheek. scar: its line (mm), and what of it stays open round the eye.
+LOOKS['valtan']={**LOOKS['sword-instructor'],'browink':'4a4a4d','scar':dict(line=[(36.8, 1331.9), (41.9, 1322.8), (45.0, 1312.8), (46.9, 1302.8), (50.2, 1291.8), (56.0, 1280.4), (56.1, 1270.0)],eye=(43.0,1300.5,21.5,9.6))}

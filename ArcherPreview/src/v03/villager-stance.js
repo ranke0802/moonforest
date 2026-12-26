@@ -14,6 +14,11 @@ export const STANCES=Object.freeze({
   Left:Object.freeze({arm:Object.freeze([-1,1.18,-.02]),fore:Object.freeze([.15,.27,-1]),hand:Object.freeze([.16,-.56,-1]),thumb:Object.freeze([1,-.80,.05]),curl:.34}),
   Right:Object.freeze({arm:Object.freeze([-1,.92,.04]),fore:Object.freeze([-.17,.14,1]),hand:Object.freeze([.02,-.66,1]),thumb:Object.freeze([1,-.62,-.10]),curl:.05}),
  }),
+ // The same over a body that stands upright (posture.js): the arms lie farther ahead, clear of the scarf and the waistcoat.
+ crossedUpright:Object.freeze({
+  Left:Object.freeze({arm:Object.freeze([-1,1.52,.0]),fore:Object.freeze([.15,.30,-1]),hand:Object.freeze([.16,-.56,-1]),thumb:Object.freeze([1,-.80,.05]),curl:.34}),
+  Right:Object.freeze({arm:Object.freeze([-1,1.24,.06]),fore:Object.freeze([-.17,.17,1]),hand:Object.freeze([.02,-.66,1]),thumb:Object.freeze([1,-.62,-.10]),curl:.05}),
+ }),
 });
 const ARMS=Object.freeze({legs:false}),FRONT=new Vector3(0,0,1),up=new Vector3(),front=new Vector3(),left=new Vector3(),along=new Vector3(),has=new Vector3(),want=new Vector3(),axis=new Vector3(),turn=new Quaternion(),world=new Quaternion(),inverse=new Quaternion();
 const square=v=>{const d=Vector3.Dot(v,along);v.x-=along.x*d;v.y-=along.y*d;v.z-=along.z*d;if(v.lengthSquared()<1e-8)return false;v.normalize();return true;};

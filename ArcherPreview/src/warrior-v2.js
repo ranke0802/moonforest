@@ -309,6 +309,11 @@ export class WarriorV2Controller {
     this.cancelAttack();this.setSprintHeld(false);this.staggerRemaining=0;this.staggerLocked=false;this.hitPose=null;this.captured=true;
   }
   releaseCapture(){this.captured=false;this.capturePose=null;this.cancelAttack();this.staggerRemaining=0;this.staggerLocked=false;this.hitPose=null;this.state='idle';this.time=0;}
+  // Onto the feet from the ground, without a fall first (the title's fight: out of the wolf's jaws).
+  rise(){
+    if(this.dead||this.captured||this.knockedDown||this.jump?.airborne)return false;
+    this.cancelAttack();this.action={id:++this.serial,state:'getUp',time:0,elapsed:0,hitStop:0};this.state='getUp';return true;
+  }
   get knockedDown(){return ['knockdown','getUp'].includes(this.action?.state);}
   knockdown({landed=false}={}){
     if(this.dead||this.captured||this.knockedDown)return false;

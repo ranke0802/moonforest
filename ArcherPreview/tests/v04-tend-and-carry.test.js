@@ -117,7 +117,7 @@ test('every other journey of the story: no play between the last word and the ne
  quiet(t);const restore=useFrameClock();t.after(restore);
  const all=elenaJournal('ko').QUESTS.flatMap(q=>q.steps.map(s=>({key:q.id+'/'+s.id,s})));let seen=0;
  for(let i=1;i<all.length;i++){
-  if(!all[i].s.carry||all[i].key==='E21/village')continue;seen++;const g=createChapter2({at:all[i-1].key});
+  if(!all[i].s.carry||all[i].key==='E21/village'||all[i].s.type!=='scene')continue; /* there and back in E23: v04-chapter2-errands.test.js */seen++;const g=createChapter2({at:all[i-1].key});
   try{
    slowTravel(g);await g.until(()=>g.party.ready,300);const rows=watch(g);assert.ok(await play(g),all[i-1].key);assert.equal(g.key(),all[i].key);const begun=rows.length;
    assert.ok(await g.until(()=>g.story.dialogueOpen,1500),all[i].key);const way=rows.slice(begun).map(row=>row.now);

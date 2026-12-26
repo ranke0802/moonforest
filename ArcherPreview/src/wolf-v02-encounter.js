@@ -74,8 +74,8 @@ export class WolfV02Encounter extends WolfEncounter{
   constructor(...args){
     super(...args);
     this.combatVersion='moonforest-0.2';
-    // Only this alpha-boss profile breaks guard; regular canines remain blockable.
-    this.combatProfile=WOLF_V02_COMBAT_PROFILES.alphaWolf;
+    // The alpha's ram broke every guard until 0.4; regular canines were always blockable.
+    this.combatProfile=isV03(this.world?.edition)?WOLF_V02_COMBAT_PROFILES.alphaWolfHeld:WOLF_V02_COMBAT_PROFILES.alphaWolf;
     this.combat.v02Impact??=new WolfV02PlayerImpact(this.world,this.combat);
     this.v14Air=new WolfV02AirReaction(this);
     this.v14Before=new Vector3();this.v14HeadingSerial=null;this.v14Yaw=0;
@@ -203,7 +203,7 @@ export class WolfV02Encounter extends WolfEncounter{
     const phase=this.v02RamPhase;
     if(!phase)return super.hitPlayer(damage,source,options);
     if(!this.v02Ram.matches())return;
-    const maul=phase.config.kind==='maul',staggerOnly=!maul&&this.combatProfile.ramStaggerOnly===true;
+    const maul=phase.config.kind==='maul',held=options.knockdown===false&&this.combatProfile.breaksGuard===false,staggerOnly=!maul&&(this.combatProfile.ramStaggerOnly===true||held); // held: met by the blade, so nobody falls
     if(this.v02Ram.critical===null)this.v02Ram.critical=rearDamage(damage,source,this.player.position,facingYaw(this.playerNodes,this.player.rotation?.y??0)).critical;
     // The existing superArmor flag suppresses only physical recoil here;
     // BossEncounter still calls the native controller's ordinary hit-stun.
@@ -461,7 +461,7 @@ export class WolfV02Encounter extends WolfEncounter{
     if(this.heavyCount>heavyBefore){
       if(this.brain.state===WOLF_V02_AIR_REACTION&&!groundedBefore){this.knockVelocity.setAll(0);this.knockTurn=null;const blade=sample?.contacts?.[0]?.blade??sample?.blade;if(blade)this.v14StrikePoint.set((blade[0][0]+blade[1][0])*.5,(blade[0][1]+blade[1][1])*.5,(blade[0][2]+blade[1][2])*.5);else this.v14StrikePoint.copyFrom(player.position);this.v14Air.begin(player.position,this.v14StrikePoint,player.rotation?.y??null);}
       else if(this.brain.hp>0&&this.brain.mode==='down'&&!groundedBefore){this.knockVelocity.scaleInPlace(.5);this.knockTurn=null;}
-      else if(this.brain.hp>0||this.brain.state===WOLF_V02_DEATH){this.knockVelocity.setAll(0);this.knockTurn=null;}
+      else if(this.brain.hp>0&&!this.combat.hands||this.brain.state===WOLF_V02_DEATH){this.knockVelocity.setAll(0);this.knockTurn=null;}
       else this.knockVelocity.scaleInPlace(WOLF_V02_KNOCKBACK_SCALE);
     }
     if(hasImpact){

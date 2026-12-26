@@ -14,6 +14,7 @@ import {createLids,createLiving} from './living-face.js';
 import {createFaceSheet} from './face-sheet.js';
 import {createCastLife} from './cast-life.js';
 import {createFaceLine} from './face-line.js';
+import {shapeFace} from './face-care.js';
 import {attachCharacterOutlinesAsync,isRuntimeOutline} from '../character-outlines.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {prepareNpcInteriorInk} from '../character-interior-ink.js';
@@ -25,6 +26,7 @@ import {mapLoadAbortError} from '../map-load-lifetime.js';
 import {loadOwnedModel} from './owned-model.js';
 import {FALLEN_ELENA,newFallen} from './fallen-elena.js';
 import {careForClipsInTurn} from './joint-care.js';
+import {standWellInTurn} from './posture.js';
 import {closeStanceInTurn} from './elena-stance.js';
 
 // The residents' painted look (cast-catalog.js, blacksmith npc.look).
@@ -115,6 +117,8 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    await job.step('coachman-npc-ink',()=>applyNpcLook(model,spec.look,{root,referenceHeight:spec.height,baseScale:scale}));
    const clipDurations={};
    for(const group of model.animationGroups){const own=spec.clips?.[group.name];if(own)group.name=own;}
+   // How they stand and talk (posture.js), before anything else reads the clips.
+   await standWellInTurn(model,{id:spec.id,root,tall:spec.height},()=>job.pause());job.check();
    for(const group of model.animationGroups){const fps=group.targetedAnimations[0]?.animation.framePerSecond||60;clipDurations[group.name]=(group.to-group.from)/fps;}
    // Elbows, wrists and shoulders of its clips, once (joint-care.js).
    await careForClipsInTurn(model,{id:spec.id,scene},()=>job.pause());job.check();
@@ -128,7 +132,8 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    await prepareNpcInteriorInk(model,job);job.check();
    // Life first, then the cloth on what it did.
    if(spec.lids){const nodes=model.transformNodes??model.meshes.flatMap(m=>m.getChildTransformNodes?.()??[]),skin=model.meshes.find(m=>m.getTotalVertices()&&!isRuntimeOutline(m)),lids=head2?head2.faces&&createFaceSheet({scene,nodes,skin,...head2.faces,data:(m=>m.default??m)(await head2.faces.data())}):createLids({scene,nodes,skin,...spec.lids});living=createLiving({scene,nodes,root,lids});await lids?.ready().catch(()=>{});
-    if(head2?.line){line=createFaceLine({scene,head:nodes.find(node=>/(^|:)Head$/.test(node.name)),skin,id:spec.lids.id,spec:(m=>m.default??m)(await head2.line())});await line?.ready().catch(()=>{});}}
+    if(head2?.line){line=createFaceLine({scene,head:nodes.find(node=>/(^|:)Head$/.test(node.name)),skin,id:spec.lids.id,spec:(m=>m.default??m)(await head2.line())});await line?.ready().catch(()=>{});}
+    if(head2)shapeFace(spec.lids.id,model.meshes.filter(m=>m.getTotalVertices()&&!isRuntimeOutline(m)),[lids?.mesh,line?.mesh],{painted:true});}   // his chin (face-care.js); hers is hers
    // A body with a sheet of its own and no older face under it.
    else if(spec.faces){const nodes=model.transformNodes,skin=model.meshes.find(m=>m.getTotalVertices()&&!isRuntimeOutline(m)),lids=createFaceSheet({scene,nodes,skin,...spec.faces,data:(m=>m.default??m)(await spec.faces.data())});living=createLiving({scene,nodes,root,lids});await lids?.ready().catch(()=>{});}
    // Everybody else whose face is seen near (cast-life.js).

@@ -31,11 +31,12 @@ export const V03_SOUNDS=Object.freeze({
  v04_gate_open:Object.freeze({url:new URL('./audio/sfx/gate-open.mp3',import.meta.url).href,volume:.45,priority:3,cooldown:.6}),
  // 0.4 (approved 2026-12-23, "어두운 분위기 효과음 묶음"): Elena's light and what it turns into, the longsword, the warning of a coming blow,
  // and four moments of chapter 2. Loudness is set against the cue each one took the place of.
- v04_light_bolt:Object.freeze({url:new URL('./audio/sfx/light-bolt.mp3',import.meta.url).href,volume:0.32,priority:2,cooldown:0.08}),
+ // cooldown under .07 s: the rays of the gathered light (party/party-volley.js) are these too, close upon one another.
+ v04_light_bolt:Object.freeze({url:new URL('./audio/sfx/light-bolt.mp3',import.meta.url).href,volume:0.32,priority:2,cooldown:0.05}),
  v04_light_burst:Object.freeze({url:new URL('./audio/sfx/light-burst.mp3',import.meta.url).href,volume:0.34,priority:2,cooldown:0.08}),
  v04_light_gather:Object.freeze({url:new URL('./audio/sfx/light-gather.mp3',import.meta.url).href,volume:0.26,priority:2,cooldown:0.4}),
  v04_light_lance:Object.freeze({url:new URL('./audio/sfx/light-lance.mp3',import.meta.url).href,volume:0.42,priority:3,cooldown:0.2}),
- v04_dark_bolt:Object.freeze({url:new URL('./audio/sfx/dark-bolt.mp3',import.meta.url).href,volume:0.34,priority:2,cooldown:0.08}),
+ v04_dark_bolt:Object.freeze({url:new URL('./audio/sfx/dark-bolt.mp3',import.meta.url).href,volume:0.34,priority:2,cooldown:0.05}),
  v04_heal_prayer:Object.freeze({url:new URL('./audio/sfx/heal-prayer.mp3',import.meta.url).href,volume:0.3,priority:3,cooldown:0.5}),
  v04_party_swap:Object.freeze({url:new URL('./audio/sfx/party-swap.mp3',import.meta.url).href,volume:0.4,priority:2,cooldown:0.2}),
  v04_sword_swing:Object.freeze({url:new URL('./audio/sfx/longsword-swing.mp3',import.meta.url).href,volume:0.56,priority:2,cooldown:0.055}),

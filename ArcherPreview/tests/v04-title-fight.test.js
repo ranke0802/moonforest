@@ -39,7 +39,7 @@ function title({told=false,comes=true}={}){
  const party={ready:false,ally:null,members:[],set(row){this.members=row?.members??[];this.row=row;calls.push(row?'set':'gone');if(!row)this.ready=false;},async prepare(){calls.push('prepare '+actor.enabled);this.ready=comes;},update(){calls.push('party');}};
  const camera={alpha:0,beta:1,radius:10},lever=createLeverController({}),battle={encounters:[],combat:{hp:3,maxHp:9},resetBattle(){},async summon(_p,count){calls.push('wolves '+count);this.encounters=Array.from({length:count},(_,i)=>({active:true,radius:.5,actor:{position:{x:0,y:0,z:3+i}},brain:{hp:1,maxHp:10,mode:'stand'}}));return true;}};
  const controller={maxStamina:100,stamina:4},api={world:{camera,v03Longsword:{lever,reset(){calls.push('lowered');}},villageRenderRecords:[]},getPlayer:()=>actor,getController:()=>controller,longsword:async()=>calls.push('longsword'),dressAgain:()=>{state.dressed=true;}},plain={update(){calls.push('shield pilot');},reset(){}};
- const attract=createTitleAttractController({api,battle,input:{setSuspended(){}},actions:{move(){},dodge(){}},pilot:plain,pilotInput:{},state,titleFoe:{kind:'wolf',count:1,hpFloor:.4},titleFoeFadeSeconds:1,titleCamera:{radius:10,beta:1.2,orbit:.1},titleLookAhead:[0],swordPilot:createSwordPilot({random:seeded(5)}),lines:{update:()=>null,reset(){}},party,pair:()=>told,wait:async()=>{}});
+ const attract=createTitleAttractController({api,battle,input:{setSuspended(){}},actions:{move(){},dodge(){},attack(){}},pilot:plain,pilotInput:{},state,titleFoe:{kind:'wolf',count:1,hpFloor:.4},titleFoeFadeSeconds:1,titleCamera:{radius:10,beta:1.2,orbit:.1},titleLookAhead:[0],swordPilot:createSwordPilot({random:seeded(5)}),lines:{update:()=>null,reset(){}},party,pair:()=>told,wait:async()=>{}});
  return {attract,calls,actor,state,party,battle,controller,camera,api};
 }
 test('without chapter 1 told: Rika, one wolf, the longsword, nothing of the pair is asked for',async()=>{
@@ -76,4 +76,17 @@ test('the picture: heroes right of the menu with their faces to the eye, the bea
   // The eye is on the beast's side of them: their faces, not their backs.
   const to=foe.actor.position;assert.ok(Math.cos(a)*(to.x-f.actor.position.x)+Math.sin(a)*(to.z-f.actor.position.z)>0,why);f.attract.stopAttract();assert.equal(at.weight,0);
  }
+});
+
+// User 2026-12-26: "메뉴에서 요아힘이늑대에게 넘어뜨려진다음 물어뜯기에서 벗어나지 못함."
+test('in the wolf’s jaws he presses himself free, throws it back and gets up',async()=>{
+ const f=field(5),pressed=[];let t=0;for(let i=0;i<120;i++)f.step();f.pilot.update(0,{player:null,target:null});
+ const actions={attack(){pressed.push(t);},move(){},dodge(){}};for(let i=0;i<60;i++){t+=1/60;f.pilot.update(1/60,{player:f.player,target:f.target,captured:true,actions,lever:f.lever});assert.ok(f.pilot.movement.x===0&&f.pilot.movement.y===0);}
+ // Five presses within a second and a half free a player (wolf-v02-grab.js).
+ assert.ok(pressed.length>=5&&pressed[4]-pressed[0]<1.5,pressed.length+' presses');
+ const g=title({told:true});await g.attract.startAttract();const foe=g.battle.encounters[0],did=[];foe.brain.parry=()=>did.push('thrown back');foe.knockVelocity={set(x,_y,z){did.push(Math.hypot(x,z)>3);}};g.controller.rise=()=>did.push('up');
+ g.battle.combat.grabOwner={grab:{reset(){did.push('let go');g.controller.captured=false;}}};g.controller.captured=true;for(let i=0;i<60;i++)g.attract.driveAttract(1/60);assert.deepEqual(did,[]);
+ g.controller.captured=false;g.attract.driveAttract(1/60);assert.deepEqual(did,['thrown back',true,'up']);
+ // And nobody is held there for ever, whatever happens.
+ did.length=0;g.controller.captured=true;for(let i=0;i<60*6;i++)g.attract.driveAttract(1/60);assert.equal(did[0],'let go');g.attract.stopAttract();
 });

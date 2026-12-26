@@ -1574,6 +1574,7 @@ export function createV03LongswordRuntime({
       ignoresGuard: !!ignoresGuard,
       stamina: Number.isFinite(ctrl?.stamina) ? ctrl.stamina : 100,
       line: style === 'shield' ? null : line,
+      neverBroken: foe?.combatProfile?.breaksGuard === false,
     }, parryOutScratch);
     if (res.outcome === 'timing_parry' || res.outcome === 'clash_parry') {
       parryTapRemain = 0;

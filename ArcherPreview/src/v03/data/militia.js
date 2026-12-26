@@ -71,7 +71,7 @@ export const wordsOf=(rows,lang)=>rows.map(row=>row[LANG[lang]??1]);
 export const IDLE_LINES=Object.freeze({
  'guard-idle-1':[['성문은 저희가 밤낮으로 봅니다. 걱정 마십시오.','We watch the gate day and night. Don’t worry.','門は俺たちが昼も夜も見ています。ご安心を。','城门我们白天黑夜都看着。放心吧。','Cổng để chúng tôi canh cả ngày lẫn đêm. Cứ yên tâm.']],
  'guard-idle-2':[['종소리가 나면 창부터 잡으세요. 저희는 그렇게 배웠습니다.','When the bell rings, reach for a spear first. That is how we were taught.','鐘が鳴ったら、まず槍を取れ。俺たちはそう教わりました。','钟一响，先抓长枪。我们就是这么学的。','Nghe chuông là chộp lấy giáo trước đã. Chúng tôi được dạy vậy.']],
- 'c2-idle-guard-1':[['성녀님, 이쪽은 바람이 찹니다. 안쪽 길로 다니세요.','It’s windy on this side, my lady. Take the inner path.','聖女様、こちらは風が冷たいです。内側の道をどうぞ。','圣女大人，这边风凉。请走里面的路。','Thánh nữ, phía này gió lạnh. Người đi đường trong nhé.']],
+ 'c2-idle-guard-1':[['성녀님, 이쪽은 바람이 셉니다. 안쪽 길로 다니세요.','It’s windy on this side, my lady. Take the inner path.','聖女様、こちらは風が強いです。内側の道をどうぞ。','圣女大人，这边风大。请走里面的路。','Thánh nữ, phía này gió mạnh. Người đi đường trong nhé.']],
  'c2-idle-guard-2':[['종이 울리면 저희가 먼저 뜁니다. 그러라고 있는 사람들이니까요.','When the bell rings, we run first. That’s what we’re here for.','鐘が鳴れば、俺たちが真っ先に走ります。そのためにいるんですから。','钟一响，我们先跑过去。我们就是干这个的。','Chuông vang là chúng tôi chạy trước. Chúng tôi ở đây vì việc đó mà.']],
 });
 // Called out in the fight; one voice at a time.

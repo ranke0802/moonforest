@@ -9,6 +9,7 @@
 // 'base' is all of a face drawn anew (castfaces/draw.py, user 2026-12-25: "npc 클로즈업 퀄리티 너무 낮고 생활반응 없음"): clean skin, eyes, brows, nose, closed mouth, with the light on it
 // as on one round face; it lies there while the camera is near, like `rest`, and those faces have the expressions smile, worried, angry and surprised, and lids on a net of their own.
 // Nothing is made while it runs: places in the atlas are written when an expression changes, strengths while one is changing.
+import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
@@ -26,6 +27,8 @@ export const FACES=Object.freeze({
 });
 // Metres from which on eyes that are drawn on the sheet even while open are left to the face's own paint: there an eye is five pixels wide.
 export const REST_NEAR=8;
+// Milliseconds before a picture that did not come is asked for again.
+export const SHEET_TRIES=Object.freeze([1500,4000,9000,20000]);
 export const FACE_BLEND=Object.freeze({face:.22,mouth:.05});
 // The mouths a heavy face speaks with: the art's E (and his A) is wide with its corners up, so she seemed to smile while she accused Halian (seen 2026-12-25).
 // Only for the two of chapter 2, who have all five vowels; `pain` is the art's drawn-back mouth, its corners down.
@@ -64,6 +67,10 @@ export function faceData({sheets,joints=null},bone=null){
  Object.assign(data,{positions,normals,uvs,indices,colors});if(holds.length)Object.assign(data,{matricesIndices:holds,matricesWeights:weights});return {data,spans,layers};
 }
 
+// How far a joint has to have turned (parts of one) or moved (of the model's unit) against the head before the sheet is laid anew: far less than the third of a millimetre it lies over the skin.
+const HELD=Object.freeze({turn:6e-5,way:6e-5}),toHead=new Matrix(),one=new Matrix();
+// from: corners or directions (point 1 or 0); each goes with its joints (now: their matrices one after another).
+function putCorners(from,to,point,joints,weights,now){for(let i=0;i<from.length;i+=3){let x=0,y=0,z=0;const a=from[i],b=from[i+1],c=from[i+2],v=i/3*4;for(let q=0;q<4;q++){const w=weights[v+q];if(!w)continue;const o=joints[v+q]*16;x+=w*(a*now[o]+b*now[o+4]+c*now[o+8]+point*now[o+12]);y+=w*(a*now[o+1]+b*now[o+5]+c*now[o+9]+point*now[o+13]);z+=w*(a*now[o+2]+b*now[o+6]+c*now[o+10]+point*now[o+14]);}to[i]=x;to[i+1]=y;to[i+2]=z;}}
 // group: whose look the skin wears ('player': the warrior's own, hero-blink.js).
 export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'}){
  const head=nodes.find(node=>/(^|:)Head$/.test(node.name));if(!source||!head||!url)return null;
@@ -74,13 +81,38 @@ export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'
  mesh.alphaIndex=0;mesh.parent=head;
  if(flesh){mesh.parent=skin.parent;mesh.position.copyFrom(skin.position);mesh.rotationQuaternion=skin.rotationQuaternion?.clone()??null;mesh.rotation.copyFrom(skin.rotation);mesh.scaling.copyFrom(skin.scaling);mesh.skeleton=flesh;}
  mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.hasVertexAlpha=true;
- const paint=new PBRMaterial(id+' / face-painted-unlit',scene),texture=new Texture(url,scene,{invertY:false,samplingMode:Texture.TRILINEAR_SAMPLINGMODE});
+ const paint=new PBRMaterial(id+' / face-painted-unlit',scene);
+ // A picture that did not come (a phone on the move) is asked for again, each time after a longer while; without it nothing of the sheet is drawn.
+ let tries=0,later=null;const again=()=>{if(tries>=SHEET_TRIES.length||scene.isDisposed)return;later=setTimeout(()=>{later=null;if(scene.isDisposed)return;texture._delayedOnError=again;texture.updateURL(url);},SHEET_TRIES[tries++]);};
+ const texture=new Texture(url,scene,{invertY:false,samplingMode:Texture.TRILINEAR_SAMPLINGMODE,onError:again});
  texture.hasAlpha=true;texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;texture.anisotropicFilteringLevel=4;
  paint.albedoTexture=texture;paint.useAlphaFromAlbedoTexture=true;paint.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;paint.unlit=true;paint.disableLighting=true;paint.metallic=0;paint.roughness=1;
  paint.backFaceCulling=false;paint.disableDepthWrite=true;paint.zOffset=-2;paint.zOffsetUnits=-2;
  if(skin?.material){paint.albedoColor=skin.material.albedoColor.clone();paint.imageProcessingConfiguration=skin.material.imageProcessingConfiguration;}
  mesh.material=paint;applyCharacterSurfaceStyle({meshes:[mesh]},group);if(group==='npc')new NpcToonBands(paint);
  mesh.metadata={...mesh.metadata,characterStyleGroup:group,...(group==='npc'?{npcLook:skin?.metadata?.npcLook,npcCharacterStyle:skin?.metadata?.npcCharacterStyle}:{})};mesh.isVisible=false;
+ // A sheet that is held by several joints is laid on the skin here, corner by corner, and hangs from the head like the others. Drawn by the skin's own joints it never showed on
+ // the phone (Galaxy S23, user 2026-12-26: the coachman's, the chief's, Halian's and Baltan's mouths stood still, everybody's whose sheet hangs from the head moved). It is
+ // worked out just before it is drawn, and only when neck and head have turned against each other (HELD). Called once, by ready(), when nobody shapes the net any more.
+ let held=null;
+ function hang(){
+  if(!flesh||held||!mesh.skeleton)return;
+  const places=Float32Array.from(mesh.getVerticesData(VertexBuffer.PositionKind)),joints=Array.from(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)),weights=mesh.getVerticesData(VertexBuffer.MatricesWeightsKind),normals=mesh.getVerticesData(VertexBuffer.NormalKind);
+  const used=[...new Set(joints.filter((_,i)=>weights[i]>0))],slot=new Map(used.map((bone,k)=>[bone,k]));
+  held={places,joints:Uint8Array.from(joints,bone=>slot.get(bone)??0),weights:Float32Array.from(weights),used,now:new Float32Array(used.length*16).fill(1e9),out:new Float32Array(places.length),normals};
+  mesh.skeleton=null;mesh.removeVerticesData(VertexBuffer.MatricesIndicesKind);mesh.removeVerticesData(VertexBuffer.MatricesWeightsKind);mesh.parent=head;mesh.position.setAll(0);mesh.rotationQuaternion=null;mesh.rotation.setAll(0);mesh.scaling.setAll(1);
+  mesh.onBeforeRenderObservable.add(lay);lay();
+ }
+ function lay(){
+  const {places,joints,weights,used,now,out}=held,bones=flesh.getTransformMatrices(skin);head.getWorldMatrix().invertToRef(toHead);skin.getWorldMatrix().multiplyToRef(toHead,toHead);
+  let turned=false;
+  for(let k=0;k<used.length;k++){Matrix.FromArrayToRef(bones,used[k]*16,one);one.multiplyToRef(toHead,one);const m=one.m;for(let i=0;i<16;i++)if(Math.abs(m[i]-now[k*16+i])>(i<12?HELD.turn:HELD.way)){turned=true;break;}}
+  if(!turned)return;
+  for(let k=0;k<used.length;k++){Matrix.FromArrayToRef(bones,used[k]*16,one);one.multiplyToRef(toHead,one);one.copyToArray(now,k*16);}
+  putCorners(places,out,1,joints,weights,now);mesh.updateVerticesData(VertexBuffer.PositionKind,out,false,false);
+  // The light of a face stays where it was drawn: the normals once are enough.
+  if(held.normals){const n=new Float32Array(held.normals.length);putCorners(held.normals,n,0,joints,weights,now);for(let i=0;i<n.length;i+=3){const l=Math.hypot(n[i],n[i+1],n[i+2])||1;n[i]/=l;n[i+1]/=l;n[i+2]/=l;}mesh.setVerticesData(VertexBuffer.NormalKind,n,true);held.normals=null;}
+ }
  const parts={eyes:newPart(),mouth:newPart(),cheek:newPart()},drawn=spans.map(()=>({name:null,alpha:0}));
  let close=false,face='neutral',word=null,lid=null,moving=false,dirtyUv=false,dirtyColor=false;
  function put(layer,name,alpha){
@@ -110,6 +142,6 @@ export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'
    if(!moving)return;moving=false;for(const key in parts){stepPart(parts[key],seconds);moving||=parts[key].t<1;}write();
   },
   rest(){for(const key in parts){const p=parts[key];p.under=p.over=null;p.t=1;p.a=p.b=0;}if(rest)parts.eyes.over=rest;stepPart(parts.eyes,0);face='neutral';word=null;lid=null;moving=false;write();},
-  ready:()=>paint.forceCompilationAsync(mesh),
-  dispose(){mesh.dispose(false,false);texture.dispose();paint.dispose();}};
+  ready:()=>{hang();return paint.forceCompilationAsync(mesh);},
+  dispose(){clearTimeout(later);tries=SHEET_TRIES.length;mesh.dispose(false,false);texture.dispose();paint.dispose();}};
 }

@@ -12,6 +12,7 @@ export class PlayerCombat {
     this.potions = new HealingPotion();
     this.reaction = new PlayerHitReaction();
     this.passiveRecovery=new PassiveHealthRegen();
+    this.hands=null; // how the blows of chapter 2's two act on a foe (v03/party/party-blow.js)
     this.reset();
   }
   reset() {

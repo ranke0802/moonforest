@@ -40,12 +40,17 @@ const PAINTINGS=Object.freeze({
  'demon-throne':new URL('../chapter2/demon-throne.webp',import.meta.url).href,
  hand:new URL('../chapter2/hand.webp',import.meta.url).href,
 });
+// WILD_…: beasts of the plains that the story brings (wild-beasts.js), as they are out there.
+const WILD_BOAR='wild-boar',WILD_WOLF='wild-wolf';
 const GOBLIN='goblin-warrior',ARCHER='goblin-archer',HOB='hobgoblin-boss',SHAMAN='goblin-shaman',RISEN='zombie',BEAST='corrupted-wolf';
 const PALISADE={x:0,z:57,radius:15},FROM={x:0,z:68};
 export const PLACES=Object.freeze({
  wagon:Object.freeze({x:-78.4,z:-29.4,yaw:-2.078}),horse:Object.freeze({x:-81.8,z:-31.4,radius:4}),
  ward:Object.freeze({x:-4.4,z:-2.8}),beds:Object.freeze({x:-6.0,z:-9.6,radius:3.4}),gate:Object.freeze({x:.2,z:52.9}),tower:Object.freeze({x:7,z:47}),
  fallen:Object.freeze({x:.6,z:59.2}),inside:Object.freeze({x:-1.4,z:30,yaw:.05}),
+
+ // At the mouth of the forest; the grass beside the road of the plains; where three of its roads meet; Jeffrey before the gate (user 2026-12-26: they go out and help).
+ edge:Object.freeze({x:3.6,z:33,radius:9}),field:Object.freeze({x:-50,z:-36,radius:44}),road:Object.freeze({x:-60,z:-20,radius:38}),met:Object.freeze({x:.2,z:65,radius:6}),
  hill:Object.freeze({x:-33.3,z:-21.3}),rival:Object.freeze({x:29,z:-21,yaw:Math.PI}),
 });
 // On the lookout hill of the plains (great-plains-layout-base.js PLAINS_LOOKOUT), under and past its old oak.
@@ -89,7 +94,7 @@ const NPCS=Object.freeze([
  {id:'youth',name:'제프리',visual:'youth',map:'monster-forest',x:.9,z:40.6,yaw:-.2,roam:false,idle:'c2-idle-youth-lead',during:LEADING,guide:true},
  // "여기 있어요. 알았죠?": he stays where she told him to (c2-alarm), not at the gate he ran from.
  {id:'youth',name:'제프리',visual:'youth',map:'village',x:-1.4,z:12,yaw:.1,roam:false,idle:'c2-idle-youth-stay',during:STAY},
- {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'c2-idle-inn',absent:ABED},
+ {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'c2-idle-inn',absent:ABED,menu:'inn-menu'},
  {id:'foster-father',name:'발탄',visual:'sword-instructor',map:'village',x:6.7,z:16.9,yaw:Math.PI,roam:false,idle:'c2-idle-valtan',absent:ABED},
  {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'c2-idle-chief',absent:ABED},
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:9.1,z:10.6,yaw:-2.0,roam:false,idle:'c2-idle-halian',absent:HALIAN_AWAY},
@@ -139,6 +144,9 @@ export function elenaJournal(lang){
  const beat=(key,word,act,more)=>({key,codes:[key==='Tab'?'Tab':'Key'+key,'Enter'],word,act,...more});
  const vain=(cam,say)=>beat('F','close','heal',{vain:true,pose:'kneelLow',say,cue:{set:'fallen',cam,e:{pose:'kneelLow',look:'arm'}}});
  const near=(p,radius)=>({x:p.x,z:p.z,radius});
+ // wild: they live there (a territory of their own round the place), are nobody's band, and stand on every side of it.
+ // They are made as soon as she is on the plains, some fifty metres off: at, whose radius takes in the road from the village.
+ const WILD={wild:true,front:-Infinity},MET={id:'youth',x:-.6,z:60.4,near:1.6,pace:3.4,yaw:0};
  const QUESTS=[
   quest('E21',40,[
    ['wagon',scene('great-plains','c2-wagon',{wait:0,skip:true,lame:true})],
@@ -169,13 +177,18 @@ export function elenaJournal(lang){
   ]),
   quest('E23',60,[
    ['excuse',scene('village','c2-excuse',{at:near(PLACES.ward,10),wait:.8})],
+   ['coal',talk('smith','c2-coal')],
+   // There and back in the dark: the road leads over the plains, where he has never seen the blossoms (E25), so it is not walked.
+   ['edge',{type:'defeat',map:'monster-forest',carry:'warrior-v4',count:4,at:PLACES.edge,raid:raid([GOBLIN,GOBLIN,GOBLIN,GOBLIN],{from:{x:4.4,z:20},front:12,maxAlive:3,hp:.45,damage:.4})}],
+   ['coal2',talk('smith','c2-coal-done',{map:'village',carry:'warrior-v3',chat:'c2-coal-walk',chatWhen:'before'})],
+   ['well',scene('village','c2-excuse-well',{at:near(PLACES.ward,10),wait:.6})],
    ['valtan',talk('foster-father','c2-valtan')],
   ]),
   quest('E24',120,[
    ['night',scene('village','c2-relief',{at:near(PLACES.gate,4.5),wait:.4})],
    ['swap',{type:'swap',map:'village'}],
    ['after',scene('village','c2-relief-done',{wait:1})],
-   ['hold',{type:'defeat',map:'village',count:7,at:PALISADE,raid:raid([GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,ARCHER,GOBLIN],{hp:.5,damage:.6})}],
+   ['hold',{type:'defeat',map:'village',count:7,at:PALISADE,raid:raid([GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,ARCHER,GOBLIN],{hp:.62,damage:.6})}],
    ['count',scene('village','c2-count',{wait:1.3})],
   ]),
   quest('E25',160,[
@@ -185,6 +198,12 @@ export function elenaJournal(lang){
    ['rain',scene('great-plains','c2-rain',{at:near(PLACES.hill,9),wait:1})],
    ['back',{type:'reach',map:'village'}],
    ['wake',scene('village','c2-wake',{at:{x:-3.4,z:10.6,radius:7},wait:.4})],
+   ['boar',talk('elder','c2-boar')],
+   ['field',{type:'defeat',map:'great-plains',count:2,at:PLACES.field,raid:raid([WILD_BOAR,WILD_BOAR],{...WILD,from:{x:-41,z:-38.5},maxAlive:2,hp:1.1,damage:.9})}],
+   // He runs up to them as they come home; from the second line on the camera is that of a talk (story.js talkWith).
+   ['cart',scene('village','c2-cart',{at:PLACES.met,wait:.3,chat:'c2-field-walk',chatWhen:'before',talkWith:'youth',gather:[MET]})],
+   ['road',{type:'defeat',map:'great-plains',count:4,at:PLACES.road,raid:raid([WILD_WOLF,WILD_WOLF,WILD_WOLF,WILD_WOLF],{...WILD,from:{x:-48.5,z:-13},maxAlive:4,hp:.95,damage:.8})}],
+   ['salt',scene('village','c2-salt',{at:PLACES.met,wait:.3,talkWith:'youth',gather:[MET]})],
   ]),
   quest('E26',200,[
    ['plan',talk('chief','c2-plan')],
@@ -200,7 +219,7 @@ export function elenaJournal(lang){
   ]),
   quest('E28',160,[
    ['forest',{type:'reach',map:'monster-forest',chat:'c2-autumn',chatWhen:'moving',lead:LEAD}],
-   ['camp',{type:'defeat',map:'monster-forest',lead:LEAD,kind:'goblin',count:5,at:{x:0,z:1,radius:12},raid:raid([SHAMAN,GOBLIN,GOBLIN,ARCHER,GOBLIN],{from:{x:0,z:9},maxAlive:3,hp:.55,damage:.65})}],
+   ['camp',{type:'defeat',map:'monster-forest',lead:LEAD,kind:'goblin',count:5,at:{x:0,z:1,radius:12},raid:raid([SHAMAN,GOBLIN,GOBLIN,ARCHER,GOBLIN],{from:{x:0,z:9},maxAlive:3,hp:.68,damage:.65})}],
    ['vial',scene('monster-forest','c2-vial',{wait:1.6})],
    ['home',{type:'reach',map:'village'}],
   ]),
@@ -275,7 +294,10 @@ export function elenaJournal(lang){
   PEACE:{map:'great-plains',x:-27,z:-19,radius:14,dens:Object.freeze(['plains-lookout-bear','plains-riverbank-bear'])},
   // The shaman's camp is his and the ones with him: the goblins who live in that wood kept coming at them in the fight, and stood
   // there the moment Halian had said that none was left (seen 2026-12-24).
-  HUSH:Object.freeze([Object.freeze({at:Object.freeze(['E28/camp','E28/vial','E28/home']),map:'monster-forest',x:0,z:1,radius:24}),
+  // Out on the errands of the summer only those come whom the story brings, and nothing bites on the way home.
+  HUSH:Object.freeze([Object.freeze({at:Object.freeze(['E23/edge','E23/coal2']),map:'monster-forest',x:3,z:30,radius:34}),
+   Object.freeze({at:Object.freeze(['E25/field','E25/cart','E25/road','E25/salt']),map:'great-plains',x:-60,z:-26,radius:60}),
+   Object.freeze({at:Object.freeze(['E28/camp','E28/vial','E28/home']),map:'monster-forest',x:0,z:1,radius:24}),
    // What they say to each other on the horse is not said while a wolf bites (red team, 2026-12-24).
    Object.freeze({at:Object.freeze(['E25/ride','E25/herbs','E25/rain']),map:'great-plains',x:0,z:0,radius:400}),
    // That night she gets up at the witch's hand and goes down with her: nothing of the wood comes near the witch.
@@ -330,14 +352,19 @@ export function elenaJournal(lang){
    {at:'E22/bell',members:['elena'],hour:22.2,from:{x:-3.2,z:-.9,yaw:Math.PI}},
    {at:'E22/rounds',members:['elena'],hour:8.6,from:{x:-3.4,z:-4.2,yaw:Math.PI+.35}},
    {at:'E23/excuse',members:both,swap:false,hour:10.5,place:{map:'village',x:-2.4,z:-.4,yaw:-2.4}},
+   {at:'E23/coal2',members:both,swap:false,hour:10.5,from:{x:7.4,z:5.4,yaw:1.7}},
+   {at:'E23/well',members:both,swap:false,hour:18.2,from:{x:-3.2,z:.6,yaw:Math.PI}},
    {at:'E23/valtan',members:['elena'],hour:11.5},
    {at:'E24/night',members:both,swap:false,hour:21.6,place:POST,from:{x:.4,z:31,yaw:0}},
    {at:'E24/swap',members:both,hour:21.8},
    // Another morning: she is up and about by the inn, not where last night's watch ended, fifty metres outside.
-   {at:'E25/fever',members:both,hour:8.5,from:{x:.4,z:20.5,yaw:Math.PI}},
+   // A grey sky from the morning on: it will rain (c2-fever says so).
+   {at:'E25/fever',members:both,hour:8.5,weather:'cloudy',from:{x:.4,z:20.5,yaw:Math.PI}},
    {at:'E25/rain',members:both,hour:15.5,weather:'rain',music:TENDER},
    {at:'E25/wake',members:both,hour:19.4,weather:'clear'},
-   {at:'E26/plan',members:both,hour:14.5},
+   // Summer mornings: what the village asks of them.
+   {at:'E25/boar',members:both,hour:9.5,weather:'clear'},
+   {at:'E26/plan',members:both,hour:14.5,from:{x:.4,z:20.5,yaw:Math.PI}},
    // It begins with him: nobody had been made to take his sword until then (user 2026-12-26). Tab is free as ever.
    {at:'E26/raid',members:both,active:'joachim',hour:17.6},
    {at:'E26/captain',members:both,hour:18.8},

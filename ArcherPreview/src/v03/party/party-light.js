@@ -6,8 +6,8 @@ import {CAVE_FOG_GLSL} from '../../cave-fog-cover.js';
 import {hitMarkMaterial} from '../hit-marks.js';
 import {LIGHT_INK} from './party-circle.js';
 
-export const LIGHT=Object.freeze({shard:0,burst:1,ring:2,glow:3,trail:4,ray:5,mote:6,strike:7,shock:8,orb:9,thread:10});
-const QUADS=340,PARTS=4;
+export const LIGHT=Object.freeze({shard:0,burst:1,ring:2,glow:3,trail:4,ray:5,mote:6,strike:7,shock:8,orb:9,thread:10,beam:11});
+const QUADS=380,PARTS=4;
 const vertex=`
  precision highp float;
  attribute vec3 position;
@@ -34,7 +34,7 @@ const fragment=`
   if(caveFogHidesInk(vPoint)||vLook.y<=.004)discard;
   vec2 p=vCue.xy;float kind=vCue.z,dark=vCue.w,t=vLook.x,seed=vLook.z,extra=vLook.w;
   // One of two readings of the brush for whichever shape this is (asked for once, outside every branch).
-  bool strip=kind>3.5&&kind<5.5,ray=kind>4.5&&kind<5.5;float girth=asin(clamp(p.y,-1.,1.))/3.14159265+.5,turn=atan(p.x,p.y)/6.2831853;
+  bool strip=(kind>3.5&&kind<5.5)||kind>10.5,ray=kind>4.5&&kind<5.5;float girth=asin(clamp(p.y,-1.,1.))/3.14159265+.5,turn=atan(p.x,p.y)/6.2831853;
   vec2 way=ray?vec2(p.x*.42-uTime*1.9,girth*2.):strip?vec2(p.x*.55-uTime*1.1+seed,p.y*.5+.5):vec2(turn*3.+seed,length(p)*.6+seed);
   vec4 n=texture2D(uAtlas,way),m=texture2D(uAtlas,ray?vec2(p.x*.55-uTime*4.2,girth*1.5+p.x*.32-uTime*2.2):vec2(p.x*.5+seed,p.y*.5-seed));
   vec3 deep=inkDeep(dark),mid=inkMid(dark),core=inkCore(dark),accent=inkAccent(dark),col;float a=0.;
@@ -94,6 +94,10 @@ const fragment=`
   }else if(kind<8.5){
    // A ring pushed out round the way of the lance.
    float r=length(p),open=1.-pow(1.-t,2.6),R=mix(.24,.93,open),w=mix(.16,.022,open),d=abs(r-R)/w;a=(1.-smoothstep(.25,1.,d))*smoothstep(t*.75,t*.75+.30,n.r*.6+n.g*.5)*(1.-t);col=vfxHueRamp((1.-d*.6)*(1.-t*.5),deep,mix(mid,accent,.5),core)*1.2;
+  }else if(kind>10.5){
+   // One ray of a volley: a straight white heart in a hard edge of its own colour, streaked along the way it goes. extra: 0 at its end .. 1 at its head.
+   float y=abs(p.y),run=.80+.45*sin(p.x*7.-uTime*60.+seed*9.)*n.r,keep=(.20+.80*smoothstep(0.,.80,extra))*(1.-t),tip_=1.-smoothstep(.93,1.,extra)*y,heart=1.-smoothstep(.18,.36,y+(1.-extra)*.14),body=(1.-smoothstep(.48,.70,y+(n.g-.5)*.16))*run,air=pow(max(0.,1.-y),2.);
+   a=clamp(max(heart,max(body*.86,air*.42)),0.,1.)*keep*tip_;col=vfxHueRamp(clamp(max(heart,body*.62+air*.10),0.,1.),deep,mix(mid,accent,.25),core)*(1.05+.35*extra);
   }else if(kind>9.5){
    // A thread of light: a hair of white in a breath of gold (of violet, after the fall), which is only added to what lies behind
    // it. extra: 0 at its end .. 1 at its head.

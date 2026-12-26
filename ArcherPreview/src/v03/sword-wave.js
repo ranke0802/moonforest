@@ -458,12 +458,14 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
   if(brain.defense)return brain.defense==='block'?'blocked':'passed';
   striking=true;firstStrike=w.hits===0;
   try{
-   if(!brain.hit(w.hit))return 'passed';
+   const hands=e.combat?.hands??null;
+   if(!brain.hit(hands?hands.take(e,w.hit):w.hit))return 'passed';
    contactPoint(e,w,along,radius);
    w.hits++;stats.hits++;
    const alive=brain.hp>0,light=lightHit();
    if(!alive)stats.kills++;
-   if(alive&&e.world?.heavyImpacts?.wave){
+   if(hands){if(alive)hands.shove(e,w.fx,w.fz,w.heavy);}
+   else if(alive&&e.world?.heavyImpacts?.wave){
     waveDirection.set(w.fx,0,w.fz);
     e.world.heavyImpacts.wave(e,waveDirection,w.heavy);
    }else if(alive&&light&&!light.skip?.includes(e.kind)&&brain.mode!=='down'&&!brain.unflinching)e.knockVelocity?.set(w.fx*PUSH,0,w.fz*PUSH);

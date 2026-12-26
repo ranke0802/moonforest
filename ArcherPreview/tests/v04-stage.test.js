@@ -85,11 +85,11 @@ test('a party built anew while they stand in the picture: the same marks and pos
  assert.deepEqual(g.director.inspect().people.map(({role,pose,x,z})=>({role,pose,x,z})),before.map(({role,pose,x,z})=>({role,pose,x,z})));
 });
 test('a quick reader: what a line asked while the picture was changing is not lost, and nothing goes up after the scene is over',async t=>{
- quiet(t);const restore=useFrameClock(),g=createChapter2({at:'E23/excuse'});t.after(()=>{g.dispose();restore();});
+ quiet(t);const restore=useFrameClock(),g=createChapter2({at:'E23/well'});t.after(()=>{g.dispose();restore();});
  Object.assign(g.hero.position,{x:-4.4,z:-2.8});await g.until(()=>g.story.dialogueOpen);
- // Straight to the tenth day, a line a frame.
- const lines=g.content.DIALOGUES['c2-excuse'],at=lines.findIndex(line=>line.cue?.hour===18.2);for(let i=0;i<at;i++){g.click('.v03-dialogue-next');await g.frames(1);}
- await g.frames(30);assert.equal(g.director.inspect().cam,'two');assert.equal(g.sky.hour,18.2);
+ // Straight on, a line a frame.
+ const at=5;for(let i=0;i<at;i++){g.click('.v03-dialogue-next');await g.frames(1);}
+ await g.frames(30);assert.equal(g.director.inspect().cam,'palms');assert.equal(g.sky.hour,18.2);
  while(g.story.dialogueOpen){g.click('.v03-dialogue-next');g.frame();await tick();}
  await g.frames(90);assert.equal(g.director.active,false);assert.equal(g.director.covered,false);assert.equal(g.api.input.suspended,false);
 });

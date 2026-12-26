@@ -79,7 +79,7 @@ export function createChapter2({lang='ko',at=null,local=null,ownWagon=false,reco
  // records: the wagons the map itself has placed (story.js hidePlacedWagon). ownWagon: the story's real one rolls (story.js carriage).
  const world={camera,scene,mapId:state.mapId,...records&&{authoredPlacements:{records}},cave:false,terrain:{heightAt:()=>0,place(){}},navigation:{obstacles:[],grids:new Map(),free:()=>true,findFree:p=>({x:p.x,z:p.z}),constrain(){},path:(from,to)=>[{x:to.x,z:to.z}]},v03Remaster:sky,chapterResidents:null};
  const foes=battle.foes=createFoes(battle);let raid=null,shell=null,director=null;const errors=[],sounds=[],marks=[];
- world.chapterResidents={raid:()=>raid??=createWaveRaid({world,battle,getPlayer:()=>hero,onDefeat:event=>story.defeat(event),loadEnemies:async()=>foes.module,loadBeasts:async()=>beasts?{createCorruptedBeastFactory:foes.module.createChapterEnemyFactory}:null,onError:(...a)=>errors.push(a)})};
+ world.chapterResidents={raid:()=>raid??=createWaveRaid({world,battle,getPlayer:()=>hero,onDefeat:event=>story.defeat(event),loadEnemies:async()=>foes.module,loadBeasts:async()=>beasts?{createCorruptedBeastFactory:foes.module.createChapterEnemyFactory}:null,loadWild:async()=>({createWildBeastFactory:foes.module.createChapterEnemyFactory}),onError:(...a)=>errors.push(a)})};
  // local: the browser's own storage, for what no record holds (scene-skip.js).
  const api={root,save:{journey,touch(){},...local&&{local,edition:'moonforest-0.4'}},world,battle,input:{suspended:false,setSuspended(on){this.suspended=on;}},actions:{},toast(){},setMapMarkers(rows){marks.splice(0,marks.length,...rows);},placeProps:async()=>true,getPlayer:()=>hero,getController:()=>controller,getState:()=>state,playerModel:()=>({}),forwardYaw:()=>0,attackPower:()=>10,playerRadius:()=>.35,
   playSound(name){sounds.push(name);},settleQuest:()=>true,hasSettledQuest:()=>false,creditGold:()=>0,setScore(){},setQuiet(){},holdCombatMusic(){},cancelAttack(){},showHealNumber(){},
@@ -119,7 +119,7 @@ export function createChapter2({lang='ko',at=null,local=null,ownWagon=false,reco
   click(selector){document.querySelector(selector)?.dispatchEvent(new window.Event('click',{bubbles:true,cancelable:true}));},
   press(code){document.dispatchEvent(Object.assign(new window.Event('keydown',{bubbles:true,cancelable:true}),{code}));},
   dispose(){try{stage.dispose();party.dispose();story.dispose();}finally{scene.dispose();engine.dispose();}}};
- if(at){const [q,s]=at.split('/'),quest=quests.findIndex(row=>row.id===q);journey.setItem(questKey(2),JSON.stringify({v:2,id:q,quest,step:quests[quest].steps.findIndex(row=>row.id===s),count:0,done:[]}));}
+ if(at){const [q,s]=at.split('/'),quest=quests.findIndex(row=>row.id===q);journey.setItem(questKey(2),JSON.stringify({v:2,id:q,quest,at:s,step:quests[quest].steps.findIndex(row=>row.id===s),count:0,done:[]}));}
  // Before the story runs the record's place is taken, as after a load.
  const first=at?quests.find(row=>row.id===at.split('/')[0]).steps.find(row=>row.id===at.split('/')[1]):quests[0].steps[0];
  if(first.map&&(first.type!=='reach'||first.at))go(first.map);

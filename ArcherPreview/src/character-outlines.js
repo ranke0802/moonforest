@@ -200,7 +200,7 @@ export function outlineMaterial(scene,exterior=false) {
       material.stencil.func=material.stencil.backFunc=opaque?Constants.ALWAYS:Constants.NOTEQUAL;
       effect.setFloat2('mourningDepthBias',opaque ? .035 : 0,-projection[14]);
     }
-    if(painted){const projection=scene.getProjectionMatrix().m;effect.setFloat2('mourningDepthBias',projection[15]===0?PAINTED_INK_GAP:0,-projection[14]);}
+    if(painted){const projection=scene.getProjectionMatrix().m;effect.setFloat2('mourningDepthBias',projection[15]===0?mesh.metadata.inkGap??PAINTED_INK_GAP:0,-projection[14]);}
     effect?.setFloat('hitFlash', !caveWitch&&source&&(source.renderOverlay||source.metadata?.elenaInlineFlash) ? Math.max(0,source.overlayAlpha) : 0); // below zero: her veins (elena-style.js), not a flash
   });
   cache.set(exterior, material);

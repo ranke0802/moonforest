@@ -52,7 +52,7 @@ test('without the guards the held heavy blow stands in, each part of its burst w
 test('Elena shows her light, not a sword bonus; the companions keep the numbers they had',()=>{
  const rows=blowsOf({style:'light',attack:8});
  assert.deepEqual(rows.map(item=>item.key),['bolt','lance']);
- assert.deepEqual(rows.map(blowText),[String(Math.round(24+8*.95)),String(Math.round(74+8*2.6))]);
+ assert.deepEqual(rows.map(blowText),[String(Math.round(24+8*.95)),Math.round(74+8*2.6)+' – '+Math.round((74+8*2.6)*1.2)]);
  assert.equal(lightBolt(10),33.5);assert.equal(lightLance(10),100);
  assert.equal(allyBolt(10),30.5);assert.equal(allyCut(10,1.3),35.5*1.3);assert.equal(allySwing(10,1.1),40.5*1.1);
  // party.js holds no formula of its own beside the table.
@@ -75,7 +75,7 @@ for(const lang of ['ko','en','ja','vi','zh'])test(`the status window lists them 
  assert.equal(shown.get(pack.ui['char.blow.quick']),'28 → 26+28');assert.equal(shown.get(pack.ui['char.blow.guard']),'28 – 44');
  assert.equal(shown.has(pack.ui['char.attack']),false,'no bare bonus beside the real damage');assert.ok(shown.has(pack.ui['char.critical']));
  state.blows=blowsOf({style:'light',attack:8});state.rearCritical=false;shown=rows();
- assert.equal(shown.get(pack.ui['char.blow.bolt']),'32');assert.equal(shown.get(pack.ui['char.blow.lance']),'95');
+ assert.equal(shown.get(pack.ui['char.blow.bolt']),'32');assert.equal(shown.get(pack.ui['char.blow.lance']),'95 – 114');
  assert.equal(shown.has(pack.ui['char.critical']),false,'light has no rear strike');
  for(const key of ['quick','guard','heavy','bolt','lance'])assert.ok(pack.ui['char.blow.'+key],lang+' '+key);
 });

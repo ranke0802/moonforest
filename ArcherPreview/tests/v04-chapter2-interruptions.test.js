@@ -102,7 +102,7 @@ test('a scene that opens in the saddle: the horse is sent off in the dark, not l
 });
 test('whoever sat up by a bed all night does not begin the next day in the saddle, and what the story has to say is said on foot',async t=>{
  const g=begin(t,{at:'E25/wake'}),left=[];g.world.riding={active:true,phase:'mounted',leave(){left.push(g.key());this.active=false;this.phase='on-foot';}};
- stand(g,g.step.at.x,g.step.at.z);await g.frames(2);g.world.riding.active=true;assert.ok(await play(g));assert.ok(await g.until(()=>g.stage.row?.at==='E26/plan',400));assert.equal(left.length,1,'the horse is gone');assert.equal(g.world.riding.active,false);
+ stand(g,g.step.at.x,g.step.at.z);await g.frames(2);g.world.riding.active=true;assert.ok(await play(g));assert.ok(await g.until(()=>g.stage.row?.at==='E25/boar',400));assert.equal(left.length,1,'the horse is gone');assert.equal(g.world.riding.active,false);
  const two=begin(t,{at:'E26/plan'}),off=[];two.world.riding={active:true,phase:'mounted',leave(){off.push(two.story.dialogueOpen);this.active=false;this.phase='on-foot';}};
  assert.ok(await play(two));assert.deepEqual(off,[false],'before the first line');
 });

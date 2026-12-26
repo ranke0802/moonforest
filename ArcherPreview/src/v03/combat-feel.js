@@ -400,6 +400,15 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    if(first){freeze(parryRiposte?HIT_STOP.parryRiposte:HIT_STOP.wave);if(parryRiposte)startSlow(SLOW_TAIL.parryRiposte);kickFrom(foe,true,parryRiposte?KICK.heavy:KICK.wave,(stats.waves&1)?.75:-.75,-.6);if(parryRiposte){startFov(FOV_PUNCH.parryRiposte);startTone(TONE_PULSE.parryRiposte);}vibrate(parryRiposte?22:16);}
    onImpact(parryRiposte?'counter':'wave',foe);
   },
+  // One ray of Elena's volley (party/party-volley.js): fourteen and more in a second. Each only shakes the picture a little and stops
+  // nothing; the last one of a foe is felt as a blow. One that fells a foe does not hold up those that are still to come.
+  rain(foe,last=false){
+   if(disposed||!foe?.brain)return;const dead=!(foe.brain.hp>0);
+   if(dead&&last){this.wave(foe,true);return;}
+   stats.hits++;stats.waves++;startTremor(foe,last);
+   if(dead){stats.kills++;freeze(HIT_STOP.light);kickFrom(foe,true,KICK.wave,(stats.waves&1)?1:-1,.35);vibrate(14);onImpact('waveKill',foe);return;}
+   kickFrom(foe,true,last?KICK.lightFinish:KICK.light*.62,(stats.waves&1)?1:-1,last?-.55:.4);if(last){freeze(HIT_STOP.light);vibrate(16);onImpact('wave',foe);}
+  },
   update(dt){
    if(disposed||!(dt>0))return;
    clock+=dt;

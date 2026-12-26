@@ -16,8 +16,9 @@ import {acquireVfxAtlas,releaseVfxAtlas} from '../vfx-atlas.js';
 import {acquireRuneStrip,releaseRuneStrip} from '../vfx-runes.js';
 import {SIGN,createPartyCircles} from './party-circle.js';
 import {LIGHT,createPartyLight} from './party-light.js';
+import {createVolley} from './party-volley.js';
 
-export const MAGIC=Object.freeze({bolts:8,slots:20,motes:72,bolt:Object.freeze({speed:17,turn:5.5,life:1.5,radius:.42,size:.34}),lance:Object.freeze({speed:24,turn:3.2,life:1.4,radius:.62,size:.62})});
+export const MAGIC=Object.freeze({rays:12,ray:Object.freeze({speed:54,life:.42,radius:.30,long:12.5,wide:.20,fade:.17}),bolts:8,slots:20,motes:72,bolt:Object.freeze({speed:17,turn:5.5,life:1.5,radius:.42,size:.34}),lance:Object.freeze({speed:24,turn:3.2,life:1.4,radius:.62,size:.62})});
 // Looks: half length and half width of a bolt's head, metres of trail, its half width, metres between two points of its
 // way, seconds the trail stays after the bolt; ring: metres between the rings a lance pushes out.
 const LOOK=Object.freeze({
@@ -34,17 +35,22 @@ const KIND=Object.freeze({bolt:LIGHT.shard,burst:LIGHT.burst,ring:LIGHT.ring,cha
 const hitSpec={id:'party',damage:0,heavy:false,stun:.11,interruptsBoss:false},push=new Vector3();
 // One blow of a companion on a foe, through the foe's own brain and callbacks (numbers, sounds, defeat, rewards),
 // like the sword's crescent (sword-wave.js). onBefore/onAfter bracket it so hit feel can tell it from the player's.
+// hands (party-blow.js): in chapter 2 how far the foe gives and whether it is broken off is one rule; share: of its push.
 // quiet: no number and nothing of the player's own feel of a blow (a villager's, militia/militia.js).
-export function strikeFoe(foe,{damage,heavy=false,stun=.11,x=0,z=0,force=3.2,quiet=false}={}){
+export function strikeFoe(foe,{damage,heavy=false,stun=.11,x=0,z=0,force=3.2,share=1,keep=false,quiet=false,rain=false}={}){
  const brain=foe?.brain;
  if(!foe?.active||!(brain?.hp>0)||!(damage>0))return 'missed';
  if(brain.defense)return brain.defense==='block'?'blocked':'passed';
  hitSpec.damage=Math.max(1,Math.round(damage));hitSpec.heavy=heavy;hitSpec.stun=stun;
- if(!brain.hit(hitSpec))return 'passed';
+ const hands=foe.combat?.hands??null;
+ if(!brain.hit(hands?hands.take(foe,hitSpec,{heavy,keep}):hitSpec))return 'passed';
  const alive=brain.hp>0;
- if(alive&&foe.world?.heavyImpacts?.wave)foe.world.heavyImpacts.wave(foe,push.set(x,0,z),heavy);
+ if(hands){if(alive)hands.shove(foe,x,z,heavy,share);}
+ else if(alive&&foe.world?.heavyImpacts?.wave)foe.world.heavyImpacts.wave(foe,push.set(x,0,z),heavy);
  else if(alive&&brain.mode!=='down'&&!brain.unflinching)foe.knockVelocity?.set(x*force,0,z*force);
  if(alive)foe.animator?.reactToHit?.();
+ // A ray among many: the body only glimmers, or it would stand there white for a whole second (party-volley.js).
+ if(rain&&!heavy)brain.flash=Math.min(brain.flash,brain.flashDuration*.3);
  foe.hitCount=(foe.hitCount??0)+1;applyHitFlash(foe.asset?.meshes,brain.flash,brain.flashDuration);
  foe.lastHit='동료의 공격';
  if(!quiet)foe.onDamage?.(foe.damageNumberPosition?.()??foe.actor.position,hitSpec.damage,false,'enemy',0,false,foe);foe.onChange?.(foe);
@@ -61,6 +67,9 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
  const slots=Array.from({length:N},slot),threat={id:0,heavy:false,seconds:0};
  // way: where it has been (x, y, z, metres flown), a ring of the last points; what is left of it fades after the bolt.
  const bolts=Array.from({length:MAGIC.bolts},()=>({...slot(),target:null,damage:0,heavy:false,pierce:0,last:null,rule:null,look:null,figure:0,small:false,way:new Float32Array(POINTS*4),points:0,head:0,flown:0,span:9,rung:0,fade:0}));
+ // The rays of a volley (party-volley.js): straight, quick, each ends in whoever it meets.
+ const rays=Array.from({length:MAGIC.rays},()=>({on:false,x:0,y:0,z:0,ox:0,oy:0,oz:0,vx:0,vy:0,vz:0,age:0,fade:0,damage:0,dark:0,seed:0,first:false,last:false,id:0,passed:null,rule:MAGIC.ray,heavy:false,small:true}));
+ const volley=createVolley({foes:encounters,chest:(foe,out)=>foeChest(foe,out),sees:foe=>{const nav=navigation(),c=circles.casters[0];from.x=c.x;from.z=c.z;return !nav?.segmentClear||nav.segmentClear(from,foe.actor.position,0,true)!==false;},circles,shoot:r=>shootRay(r)});
  const orbs=[0,1].map(()=>({on:false,x:0,y:0,z:0,t:0,dark:0,quiet:0,due:0,age:0}));
  const motes=Array.from({length:M},()=>({on:false,age:0,seconds:1,x:0,y:0,z:0,vx:0,vy:0,vz:0,ox:0,oy:0,oz:0,size:.1,fall:0,drag:1,shape:0,dark:0,seed:0,orb:-1}));let mote=0;
  const from={x:0,y:0,z:0},to={x:0,y:0,z:0},aim={x:0,y:0,z:0},eye=new Vector3(),right=new Vector3(),up=new Vector3(),dir=new Vector3(),screen=new Vector3(),nodes=new Float32Array(NODES*4);
@@ -88,6 +97,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   if(Number.isFinite(floor)&&y-floor<2.4){circles.strike(x,floor,z,{radius:(heavy?1.6:.95)*(s.small?.8:1),seconds:heavy?1.05:.6,heavy,dark});flash.t=heavy?.22:.14;flash.x=x;flash.y=floor;flash.z=z;flash.r=heavy?2.8:1.7;flash.dark=dark;}
  }
  // The live foe a step crossed, nearest first.
+ const met=(s,bx,by,bz)=>{rayWay.x=s.x;rayWay.y=s.y;rayWay.z=s.z;rayWay.last=s.passed;return crossed(rayWay,bx,by,bz);},rayWay={x:0,y:0,z:0,last:null,rule:MAGIC.ray};
  function crossed(s,bx,by,bz){
   const list=encounters();if(!list)return null;
   const dx=s.x-bx,dy=s.y-by,dz=s.z-bz,span=dx*dx+dy*dy+dz*dz||1e-9;let best=null,bestAt=2;
@@ -118,6 +128,46 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   const floor=ground(s.x,s.z);from.x=bx;from.z=bz;to.x=s.x;to.z=s.z;
   const nav=navigation();
   if(Number.isFinite(floor)&&s.y<floor+.08||nav?.segmentClear&&!nav.segmentClear(from,to,.04,true)){strike(bx,by,bz,s,ground(bx,bz),.7);land(s);}
+ }
+ // ---- the rays of a volley ----
+ function shootRay(r){
+  let s=rays[0];for(const one of rays)if(!one.on&&one.fade<=0){s=one;break;}else if(one.age>s.age)s=one;
+  s.on=true;s.age=0;s.fade=0;s.x=s.ox=r.x;s.y=s.oy=r.y;s.z=s.oz=r.z;s.damage=r.damage;s.dark=r.dark;s.first=r.first;s.last=r.last;s.id=r.id;s.passed=null;s.seed=roll();
+  if(r.foe){foeChest(r.foe,aim);const dx=aim.x+(roll()-.5)*.34-r.x,dy=aim.y+(roll()-.5)*.42-r.y,dz=aim.z+(roll()-.5)*.34-r.z,d=Math.hypot(dx,dy,dz)||1;s.vx=dx/d;s.vy=dy/d;s.vz=dz/d;}
+  else{const a=r.yaw+(roll()-.5)*.05,b=r.pitch-.02+(roll()-.5)*.05,c=Math.cos(b);s.vx=Math.sin(a)*c;s.vy=Math.sin(b);s.vz=Math.cos(a)*c;}
+  circles.pour(0);const o=orbs[0];o.on=true;o.quiet=0;
+  if(!calm())for(let i=0;i<2;i++){const v=5+roll()*4;spray(SPARK,s.x,s.y,s.z,s.vx*v+(roll()-.5)*2.6,(roll()-.4)*2.4,s.vz*v+(roll()-.5)*2.6,.04,.12+roll()*.1,-2,4,s.dark);}
+  onSound('ray',r.n);
+ }
+ // Where one ends: a small star and what it throws up; the last one of a foe is seen as a blow.
+ function prick(x,y,z,s,floor){
+  if(s.last){s.heavy=true;s.small=true;strike(x,y,z,s,floor,.92);s.heavy=false;return;}
+  const f=take(KIND.strike);f.x=x;f.y=y;f.z=z;f.size=.66+roll()*.18;f.seconds=.18;f.dark=s.dark;f.turn=0;
+  if(!calm())for(let i=0;i<2;i++){const v=2.4+roll()*2.6,a=(roll()-.5)*2.4,c=Math.cos(a),q=Math.sin(a);spray(SPARK,x,y,z,-(s.vx*c+s.vz*q)*v,roll()*3,-(s.vz*c-s.vx*q)*v,.05,.18+roll()*.14,-8,2.6,s.dark);}
+ }
+ const rayBlow={damage:0,heavy:false,stun:.12,x:0,z:0,share:1,volley:0,rain:true,last:false};
+ function stepRay(s,dt){
+  s.age+=dt;if(!s.on){s.fade-=dt;return s.fade>0;}
+  const bx=s.x,by=s.y,bz=s.z,go=MAGIC.ray.speed*dt;s.x+=s.vx*go;s.y+=s.vy*go;s.z+=s.vz*go;
+  const foe=met(s,bx,by,bz);
+  if(foe){
+   foeChest(foe,aim);const flat=Math.hypot(s.vx,s.vz)||1,b=rayBlow;b.damage=s.damage;b.heavy=s.first||s.last;b.stun=b.heavy?.3:.12;b.x=s.vx/flat;b.z=s.vz/flat;b.share=s.last?1:.3;b.volley=s.id;b.last=s.last;
+   const result=s.damage>0?onHit(foe,b):'hit';if(result==='evaded'){s.passed=foe;return true;}
+   // On its skin, where the ray came in.
+   const skin=foeRadius(foe)*.8,k=Math.max(0,(aim.x-bx)*s.vx+(aim.y-by)*s.vy+(aim.z-bz)*s.vz-skin);s.x=bx+s.vx*k;s.y=by+s.vy*k;s.z=bz+s.vz*k;
+   prick(s.x,s.y,s.z,s,ground(s.x,s.z));stats.hits++;if(!(foe.brain?.hp>0))stats.kills++;onSound('prick',s.last);end(s);return true;
+  }
+  const floor=ground(s.x,s.z),nav=navigation();from.x=bx;from.z=bz;to.x=s.x;to.z=s.z;
+  if(Number.isFinite(floor)&&s.y<floor+.05||nav?.segmentClear&&!nav.segmentClear(from,to,.04,true)){s.x=bx;s.y=by;s.z=bz;prick(bx,by,bz,s,ground(bx,bz));end(s);return true;}
+  if(s.age>=MAGIC.ray.life)end(s);return true;
+ }
+ const end=s=>{s.on=false;s.fade=MAGIC.ray.fade;s.passed=null;};
+ function drawRay(s){
+  const R=MAGIC.ray,run=Math.hypot(s.x-s.ox,s.y-s.oy,s.z-s.oz),long=Math.min(R.long,run);if(long<.05)return;
+  const t=s.on?0:1-s.fade/R.fade,tx=s.x-s.vx*long,ty=s.y-s.vy*long,tz=s.z-s.vz*long;dir.set(s.vx,s.vy,s.vz);
+  eye.set(light.eye.x-(s.x+tx)/2,light.eye.y-(s.y+ty)/2,light.eye.z-(s.z+tz)/2);Vector3.CrossToRef(eye,dir,right);const l=right.length();if(l>1e-5)right.scaleInPlace(R.wide*(1-.5*t)/l);else right.set(0,R.wide,0);
+  // One piece from where it left the circle to its head: faint there, bright here (party-light.js).
+  const a=right.x,b=right.y,c=right.z;light.piece(s.x,s.y,s.z,a,b,c,long,1,tx,ty,tz,a*.7,b*.7,c*.7,0,0,LIGHT.beam,s.dark,t,1,s.seed);
  }
  // It is over: what it left in the air goes after it.
  function land(s){s.on=false;s.target=null;s.fade=s.look.fade;}
@@ -247,9 +297,13 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   // The circle of a quick attack: under the caster and at the hand. who: 0 the one played, 1 the companion.
   tap(who,at,yaw,hand,dark=0){return circles.tap(who,at,yaw,hand,dark);},
   // While an attack is held, every frame. down: seconds the button has been down.
-  charge(who,at,yaw,hand,down,dark=0){circles.charge(who,at,yaw,hand,down,dark);const o=orbs[who];if(!o.on){o.on=true;o.age=0;o.due=0;}o.x=hand.x;o.y=hand.y;o.z=hand.z;o.t=Math.max(0,Math.min(1,(down-SIGN.hold.from)/(SIGN.hold.stages[3]-SIGN.hold.from)));o.dark=dark;o.quiet=0;},
+  // The one played: with it the circles before her, one for each foe (party-volley.js). bare: without them.
+  charge(who,at,yaw,hand,down,dark=0,bare=false){circles.charge(who,at,yaw,hand,down,dark);if(who===0&&!bare){circles.casters[0].hand=.40;volley.hold(hand,yaw,down,dark);}const o=orbs[who];if(!o.on){o.on=true;o.age=0;o.due=0;}o.x=hand.x;o.y=hand.y;o.z=hand.z;o.t=Math.max(0,Math.min(1,(down-SIGN.hold.from)/(SIGN.hold.stages[3]-SIGN.hold.from)));o.dark=dark;o.quiet=0;},
   // It comes to nothing.
-  drop(who){circles.drop(who);orbs[who].on=false;},
+  drop(who){circles.drop(who);orbs[who].on=false;if(who===0)volley.drop();},
+  // The gathered light is let go: rays out of every circle in turn. worth(power 0..1, circles): damage of all of them together. Returns seconds.
+  pour(worth){const seconds=volley.pour(worth);if(seconds)stats.cast++;return seconds;},
+  get pouring(){return volley.pouring;},volley,
   // from: {x,y,z}; yaw: used when there is no foe to fly to.
   cast({from:at,yaw=0,target=null,damage=20,heavy=false,dark=0,spread=0,pierce=0,who=0}){
    const s=start(oldest(bolts,spent),KIND.bolt),rule=heavy?MAGIC.lance:MAGIC.bolt;s.x=at.x;s.y=at.y;s.z=at.z;s.rule=rule;s.look=heavy?LOOK.lance:LOOK.bolt;s.size=rule.size;s.seconds=rule.life;s.damage=damage;s.heavy=heavy;s.dark=dark;s.target=target;s.pierce=pierce;s.last=null;s.fade=0;
@@ -282,6 +336,9 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
     s.age+=dt;if(s.age>=s.seconds)land(s);else{fly(s,dt);trace(s);if(s.on&&(!under||s.heavy&&!under.heavy||s.heavy===under.heavy&&s.age<under.age))under=s;}
     if(view)drawBolt(s);live++;
    }
+   // The rays that are out first: a new one is seen at its circle before it goes.
+   for(let i=0;i<rays.length;i++){const s=rays[i];if(!s.on&&s.fade<=0)continue;if(stepRay(s,dt)&&view)drawRay(s);live++;}
+   {const was=volley.pouring;live+=volley.update(dt,!!calm());if(was&&!volley.pouring){const c=circles.casters[0];circles.loose(0,{x:c.hx,y:c.hy,z:c.hz},Math.sin(c.aim),0,Math.cos(c.aim),true);orbs[0].on=false;}}
    for(let i=0;i<N;i++){
     const s=slots[i];if(!s.on)continue;s.age+=dt;
     if(s.held)s.age=Math.min(s.age,s.seconds);else if(s.age>=s.seconds){s.on=false;s.follow=null;continue;}
@@ -298,7 +355,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
    if(circles.mesh.isEnabled(false)!==(drawn>0&&ready))circles.mesh.setEnabled(drawn>0&&ready);
    light.end(ready&&!!view);
   },
-  reset(){for(const s of slots){s.on=false;s.held=false;s.follow=null;}for(const s of bolts){s.on=false;s.target=null;s.last=null;s.fade=0;s.points=0;}for(const m of motes)m.on=false;for(const o of orbs)o.on=false;for(const c of crosses)c.on=false;flash.t=0;live=0;light.hide();circles.reset();},
+  reset(){for(const s of slots){s.on=false;s.held=false;s.follow=null;}for(const s of bolts){s.on=false;s.target=null;s.last=null;s.fade=0;s.points=0;}for(const s of rays){s.on=false;s.fade=0;s.passed=null;}volley.reset();for(const m of motes)m.on=false;for(const o of orbs)o.on=false;for(const c of crosses)c.on=false;flash.t=0;live=0;light.hide();circles.reset();},
   dispose(){if(disposed)return;this.reset();disposed=true;light.dispose();circles.dispose();releaseRuneStrip(scene);releaseVfxAtlas(scene);},
   // The first of the lights on their way to this foe: {id, heavy, seconds}, or null. The same object every time.
   coming(foe){
@@ -306,6 +363,6 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
    for(const s of bolts){if(!s.on||s.last===foe||s.target&&s.target!==foe)continue;const dx=p.x-s.x,dz=p.z-s.z,d=Math.hypot(dx,dz);if(!s.target&&(dx*s.vx+dz*s.vz)/(d||1)<.9)continue;const seconds=d/s.rule.speed;if(!best||seconds<best.seconds){threat.id=s.seed;threat.heavy=s.heavy;threat.seconds=seconds;best=threat;}}
    return best;
   },
-  inspect:()=>({live,ready,...stats,quads:light.quads,signs:circles.casters.map(c=>({mode:c.mode,chain:c.chain,stage:c.stage,gone:c.gone,radius:c.radius,lines:[...c.lines],dark:c.dark})),slots:[...bolts,...slots].filter(row=>row.on).map(row=>({kind:row.kind,age:row.age,figure:row.figure??null}))}),
+  inspect:()=>({live,ready,...stats,volley:{mode:volley.mode,circles:volley.count,left:volley.left,power:volley.power,rays:rays.filter(s=>s.on).length},quads:light.quads,signs:circles.casters.map(c=>({mode:c.mode,chain:c.chain,stage:c.stage,gone:c.gone,radius:c.radius,lines:[...c.lines],dark:c.dark})),slots:[...bolts,...slots].filter(row=>row.on).map(row=>({kind:row.kind,age:row.age,figure:row.figure??null}))}),
  };
 }

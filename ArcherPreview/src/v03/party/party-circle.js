@@ -18,8 +18,8 @@ import {CIRCLE_GLSL} from '../vfx-runes.js';
 
 const GRID=9,VERTS=GRID*GRID;
 // Two casters (the one played, the companion) with a circle on the ground and one at the hand each; marks where light
-// struck; one pool of light under what flies.
-const PLACE=Object.freeze({ground:0,hand:2,mark:4,marks:3,pool:7}),SLOTS=8;
+// struck; one pool of light under what flies; up to five that open before her, one for each foe (party-volley.js).
+const PLACE=Object.freeze({ground:0,hand:2,mark:4,marks:3,pool:7,front:8,fronts:5}),SLOTS=13;
 const KIND=Object.freeze({ground:0,hand:1,mark:2,pool:3});
 export const SIGN=Object.freeze({
  lift:.04,pull:.05,step:.55, // metres above the ground, towards the eye, and the most one circle climbs over a ledge
@@ -179,6 +179,8 @@ export function createPartyCircles({scene,ground=()=>NaN,atlas=null,runes=null,c
   scene.getEngine().updateDynamicVertexBuffer(mesh.getVertexBuffer('height').getBuffer(),own,slot*VERTS*bytes);
  }
  function put(slot,kind,x,y,z,r,yaw,pitch,tone,sides,seed){const o=slot*4;places[o]=x;places[o+1]=y;places[o+2]=z;places[o+3]=r;forms[o]=yaw;forms[o+2]=kind;tones[o]=tone;tones[o+1]=sides;tones[o+2]=seed;tones[o+3]=pitch;}
+ // Seen from before her a circle stands over her face: there it is only a breath of itself (user 2026-12-26: her face is not to be hidden).
+ const behind=(slot,yaw,pitch)=>{const o=slot*4,cp=Math.cos(pitch),dx=eye.x-places[o],dy=eye.y-places[o+1],dz=eye.z-places[o+2],d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1,facing=(dx*Math.sin(yaw)*cp+dy*Math.sin(pitch)+dz*Math.cos(yaw)*cp)/d;return 1-.68*unit(facing*1.6);};
  const hide=slot=>{places[slot*4+3]=0;lives[slot*4+3]=0;};
 
  // ---- who draws: the one played (0), the companion (1) ----
@@ -211,6 +213,15 @@ export function createPartyCircles({scene,ground=()=>NaN,atlas=null,runes=null,c
  // Light under something that flies; asked for anew each frame.
  function pool(x,y,z,radius,strength,dark=0){lay(PLACE.pool,x,y,z,radius,4);put(PLACE.pool,KIND.pool,x,y,z,radius,0,0,dark,0,0);lives[PLACE.pool*4+3]=strength;pooled=true;}
 
+ // One of those that open before her while light is gathered, turned to its foe; asked for anew each frame (party-volley.js).
+ // written: 0..1 how much of it stands; rich: the second figure and the heart; gone: 0..1 as it leaves.
+ const fronts=new Uint8Array(PLACE.fronts);
+ function front(i,x,y,z,r,yaw,pitch,{written=1,rich=0,flare=0,gone=0,dark=0,spin=0}={}){
+  const slot=PLACE.front+i,o=slot*4,dx=eye.x-x,dy=eye.y-y,dz=eye.z-z,near=unit((Math.sqrt(dx*dx+dy*dy+dz*dz)-.8)/1.2);
+  put(slot,KIND.hand,x,y,z,r*(1+.10*flare)*(.6+.4*ease(written)),yaw,pitch,dark,dark?4:3,i*.17);forms[o+3]=spin*(i%2?-1:1);
+  draws[o]=unit(written*1.7);draws[o+1]=unit(written*1.7-.35);draws[o+2]=unit(written*1.7-.6);draws[o+3]=unit(rich);
+  lives[o]=gone;lives[o+1]=flare;lives[o+2]=1.25;lives[o+3]=near*unit(written*3)*behind(slot,yaw,pitch);fronts[i]=1;
+ }
  function step(c,dt,still){
   const g=PLACE.ground+c.who,h=PLACE.hand+c.who,L=c.lines;c.since+=dt;if(c.mode==='off')return 0;
   c.t+=dt;c.flare=Math.max(0,c.flare-dt*(still?6:2.7));c.spark=Math.max(0,c.spark-dt*3.6);
@@ -238,16 +249,19 @@ export function createPartyCircles({scene,ground=()=>NaN,atlas=null,runes=null,c
   // Too near the eye (first person) it would be all one sees.
   const dx=eye.x-c.hx,dy=eye.y-c.hy,dz=eye.z-c.hz,near=unit((Math.sqrt(dx*dx+dy*dy+dz*dz)-.8)/1.2),cp=Math.cos(c.pitch);
   put(h,KIND.hand,c.hx+Math.sin(c.aim)*cp*fwd,c.hy+Math.sin(c.pitch)*fwd,c.hz+Math.cos(c.aim)*cp*fwd,c.hand*grown*burst*(.55+.45*ease(c.shown)),c.aim,c.pitch,c.dark,sides,0);
-  forms[q+3]=-c.spin*1.7;const all=c.mode==='hold'?1:ease(c.shown);draws[q]=all;draws[q+1]=all;draws[q+2]=L[2];draws[q+3]=Math.max(c.chain%3?1:0,L[3])*all;lives[q]=c.gone;lives[q+1]=c.flare*.8;lives[q+2]=1.15;lives[q+3]=(c.who?.8:1)*near*ease(c.shown);
+  forms[q+3]=-c.spin*1.7;const all=c.mode==='hold'?1:ease(c.shown);draws[q]=all;draws[q+1]=all;draws[q+2]=L[2];draws[q+3]=Math.max(c.chain%3?1:0,L[3])*all;lives[q]=c.gone;lives[q+1]=c.flare*.8;lives[q+2]=1.15;lives[q+3]=(c.who?.8:1)*near*ease(c.shown)*(c.mode==='hold'?behind(h,c.aim,c.pitch):1);
   return 1;
  }
  return {
-  mesh,casters,tap,charge,loose,drop,strike,pool,
+  mesh,casters,tap,charge,loose,drop,strike,pool,front,fronts:PLACE.fronts,
+  // The light of the wide circle goes on pouring out (a volley): it stays, and beats with every ray.
+  pour(who){const c=casters[who];if(c.mode!=='hold')return;c.quiet=0;c.flare=Math.max(c.flare,.5);},
   get live(){return live;},
   update(dt,view){
    clock+=dt;const still=!!calm();if(view)eye.copyFrom(view);live=0;const to=warned()?SIGN.yield:1;give+=(to-give)*Math.min(1,dt*(to<give?16:5));
    for(let i=0;i<2;i++)live+=step(casters[i],dt,still);
    for(let i=0;i<PLACE.marks;i++){const m=marks[i],o=(PLACE.mark+i)*4;if(!m.on)continue;m.t+=dt;if(m.t>=m.seconds){m.on=false;hide(PLACE.mark+i);continue;}draws[o]=m.t/m.seconds;live++;}
+   for(let i=0;i<PLACE.fronts;i++){if(fronts[i])live++;else hide(PLACE.front+i);fronts[i]=0;}
    if(pooled)live++;else hide(PLACE.pool);pooled=false;
    return live;
   },

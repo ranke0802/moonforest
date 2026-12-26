@@ -8,7 +8,7 @@ import {CAST_ENTRIES} from '../src/v03/cast-catalog.js';
 import {ASSET_CATALOG} from '../src/asset-catalog.js';
 import {NPCS,DIALOGUES} from '../src/v03/data/chapter1.js';
 import {createSeatedInstructor} from '../src/v03/seated-instructor.js';
-import {INSTRUCTOR_MODEL} from '../src/v03/seated-instructor-asset.js';
+import {INSTRUCTOR_MODEL,INSTRUCTOR_OLD} from '../src/v03/seated-instructor-asset.js';
 import {cameraRenderPass} from '../src/render-variant-state.js';
 import {mapNavigation} from '../src/world.js';
 import {villagePlacements} from '../src/fixed-layouts.js';
@@ -121,7 +121,10 @@ test('the seated instructor has two native clips, five joints, a face of his own
  const nav=mapNavigation({village:true,gameplayV03:true,placements:settlementPlacements('village',villagePlacements())});
  assert.ok(nav.free(config,.6,90));assert.ok(nav.free({x:config.x-1,z:config.z+.7},.34,90));
  const model=modelFile(INSTRUCTOR_MODEL),chief=json('npc-moonforest-tripo-merchant.json').assets['moonforest-tripo-merchant'];
- assert.ok(chief.resources.includes('./content/'+model.images[0].uri));
+ // Since 2026-12-26 he has a picture of his own (the chief and he looked like one man); as he was, he shared the chief's.
+ const before=modelFile(INSTRUCTOR_OLD);assert.ok(chief.resources.includes('./content/'+before.images[0].uri));assert.ok(!chief.resources.includes('./content/'+model.images[0].uri));
+ const list=json('v03-seated-instructor-r4.json').assets['sword-instructor'];assert.equal(list.model.replace('./','assets/'),INSTRUCTOR_MODEL);for(const uri of [...model.images,...model.buffers].map(one=>one.uri))assert.ok(list.resources.includes('./content/'+uri));
+ assert.deepEqual(model.accessors.map(a=>[a.count,a.type]),before.accessors.map(a=>[a.count,a.type]),'the same net');
  assert.equal(model.skins[0].joints.length,5);assert.equal(model.meshes.reduce((s,m)=>s+m.primitives.length,0),3);
  const engine=new NullEngine(),scene=new Scene(engine);
  try{
@@ -219,4 +222,14 @@ test('a resident who walks in place is put over his anchor from one branch, not 
    const drawn=c.transformNodes.map(node=>node.computeWorldMatrix().clone()),at=here();assert.ok(Math.hypot(at.x-anchor.x,at.z-anchor.z)<1e-5,`${k}: ${Math.hypot(at.x-anchor.x,at.z-anchor.z)}`);c.transformNodes.forEach((node,i)=>assert.ok(drawn[i].equals(node.computeWorldMatrix(true)),node.name));
   }
  }finally{Matrix.ComposeToRef=compose;scene.dispose();engine.dispose();}
+});
+
+test('when his new model does not come the instructor sits there as he was; once he is gone nothing more is asked for',async()=>{
+ const engine=new NullEngine(),scene=new Scene(engine),warn=console.warn;console.warn=()=>{};
+ try{
+  const asked=[];createSeatedInstructor(scene,async(_scene,url)=>{asked.push(url.pathname);throw new Error('offline');},'https://example.invalid/');await new Promise(resolve=>setTimeout(resolve,5));
+  assert.deepEqual(asked,['/'+INSTRUCTOR_MODEL,'/'+INSTRUCTOR_OLD]);
+  asked.length=0;let fail;const gone=createSeatedInstructor(scene,(_scene,url)=>{asked.push(url.pathname);return new Promise((_,reject)=>{fail=reject;});},'https://example.invalid/');gone.dispose();fail(new Error('gone'));await new Promise(resolve=>setTimeout(resolve,5));
+  assert.deepEqual(asked,['/'+INSTRUCTOR_MODEL]);
+ }finally{console.warn=warn;scene.dispose();engine.dispose();}
 });

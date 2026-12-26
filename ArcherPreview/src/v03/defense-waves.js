@@ -20,6 +20,7 @@ export const WAVE_KINDS=Object.freeze({goblin:'goblin-warrior',archer:'goblin-ar
 export const WAVE_ELITE=Object.freeze({hp:.6,damage:.75});
 // Metres from the palisade spot: wide enough to cover the whole village so wave
 // foes invade into Montheim instead of leashing back to the north entrance.
+const WILD_GROUND=Object.freeze({radius:15,combatRadius:9,wanderRadius:2.4,returnRadius:1,reengageRadius:13});
 const HOLD_RADIUS=160,ENGAGE_RADIUS=160,TICK=.25,SPAWN_CLEARANCE=.42;
 
 // The stage's foes in arrival order: archers spread among the goblins, the
@@ -80,7 +81,7 @@ export function tuneWaveFoe(enc,kind,plan){
  enc.raider=true;
 }
 
-export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,loadBeasts=null,onError=console.warn}){
+export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,loadBeasts=null,loadWild=null,onError=console.warn}){
  const map=world.mapId;
  let disposed=false,factory=null,factoryJob=null,beasts=null,beastJob=null,run=null,clock=0,next=0;
  const current=()=>!disposed&&world.mapId===map&&!world.scene?.isDisposed;
@@ -88,7 +89,7 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,load
   const r=run,record=r?.byId.get(event.id);
   if(!record||record.killed)return;
   record.killed=true;r.killed++;
-  onDefeat?.({...event,family:r.plan.family==='own'?event.kind:'goblin',wave:r.plan.stage,...(r.plan.purse===false?{purse:false}:{})});
+  onDefeat?.({...event,family:r.plan.family==='own'||r.plan.wild?event.kind:'goblin',wave:r.plan.stage,...(r.plan.purse===false?{purse:false}:{})});
  }
  function getFactory(){
   return factoryJob??=Promise.resolve().then(loadEnemies).then(module=>{
@@ -97,7 +98,15 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,load
   }).catch(error=>{factoryJob=null;throw error;});
  }
  // Beasts gone over to the dark (chapter 2, E32): made by their own factory, held by their own territory.
- const isBeast=kind=>kind.startsWith('corrupted-');
+ // The plains' own (wild-…, chapter 2's summer): theirs too, from the library the map holds anyway (wild-beasts.js).
+ const isWild=kind=>kind.startsWith('wild-'),isBeast=kind=>kind.startsWith('corrupted-')||isWild(kind);
+ let wild=null,wildJob=null;
+ function getWild(){
+  return wildJob??=Promise.resolve().then(()=>loadWild?.()).then(module=>{
+   if(!current())throw cancelled();if(!module)throw new Error('no beasts here');
+   wild=module.createWildBeastFactory({world,battle,onDefeat:defeated});return wild;
+  }).catch(error=>{wildJob=null;throw error;});
+ }
  function getBeasts(){
   return beastJob??=Promise.resolve().then(()=>loadBeasts?.()).then(module=>{
    if(!current())throw cancelled();if(!module)throw new Error('no beasts here');
@@ -110,17 +119,19 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,load
   if(r!==run||!current()||r.ended||r.pending||!r.queue.length||clock<r.retryAt||alive(r)>=r.plan.maxAlive)return;
   const kind=r.queue.shift(),index=r.spawned++,plan=r.plan,navigation=world.navigation;
   // Rows stack away from the palisade, so every foe arrives outside it (2026-11-30, user: they appeared inside).
-  const front=plan.front??plan.at.z,from=spot(navigation,r.origin,index,1.5,-r.dx,-r.dz,front),rally=spot(navigation,r.rally,index,1.7,-r.dx,-r.dz,front);
+  const front=plan.front??plan.at.z,from=spot(navigation,r.origin,index,isWild(kind)?2.7:1.5,-r.dx,-r.dz,front),rally=spot(navigation,r.rally,index,1.7,-r.dx,-r.dz,front);
   const id=`wave-${plan.stage}-${index+1}`,valid=()=>current()&&run===r;
   r.pending++;
-  (isBeast(kind)?getBeasts():getFactory()).then(made=>valid()?made.create({kind,id,x:from.x,z:from.z,yaw:Math.atan2(plan.at.x-from.x,plan.at.z-from.z),
-   home:{x:plan.at.x,z:plan.at.z,radius:HOLD_RADIUS,combatRadius:8},player:getPlayer(),isCurrent:valid,...(plan.rise&&kind==='zombie'?{emerge:true}:{})}):null)
+  (isWild(kind)?getWild():isBeast(kind)?getBeasts():getFactory()).then(made=>valid()?made.create({kind,id,x:from.x,z:from.z,yaw:Math.atan2(plan.at.x-from.x,plan.at.z-from.z),
+   home:plan.wild?{x:plan.from.x,z:plan.from.z,...WILD_GROUND}:{x:plan.at.x,z:plan.at.z,radius:HOLD_RADIUS,combatRadius:8},player:getPlayer(),isCurrent:valid,...(plan.rise&&kind==='zombie'?{emerge:true}:{})}):null)
    .then(handle=>{
     if(!handle)return;
     if(!valid()){handle.dispose();return;}
-    const enc=handle.encounter;
+    // sent: one of a raid's, whatever its kind; those who live on the map have no part in it (chapter-stage.js).
+    const enc=handle.encounter;enc.sent=true;
     if(isBeast(kind)){
      const b=enc.brain;if(b)b.hp=b.maxHp=Math.max(1,Math.round((b.maxHp??b.hp)*plan.hp));
+     if(isWild(kind)){enc.raider=enc.v03Tuned=true;if(plan.damage!==1&&enc.attackDamage){const whole=enc.attackDamage.bind(enc);enc.attackDamage=event=>Math.round(whole(event)*plan.damage);}}
      const record={id,kind,handle,killed:false,own:true};r.records.push(record);r.byId.set(id,record);return;
     }
     tuneWaveFoe(enc,kind,plan);
@@ -132,6 +143,8 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,load
    .catch(error=>{
     if(!valid()||error?.name==='AbortError')return;
     // A beast that cannot come (its model, no safe ground): once more, then one of the dead comes in its place. The count is a quest's: nobody is missing.
+    // Of the plains' own nothing else can take the place: asked for again until it comes.
+    if(isWild(kind)){r.queue.unshift(kind);r.spawned--;r.retryAt=clock+2;onError('[MoonForest] wave beast '+kind,error);return;}
     if(isBeast(kind)){r.queue.unshift((r.beastless=(r.beastless??0)+1)<2?kind:'zombie');r.spawned--;r.retryAt=clock+1;onError('[MoonForest] wave beast '+kind,error);return;}
     // Try that foe again a little later; after three failures the stage goes on without it.
     if(++r.failures<3){r.queue.unshift(kind);r.spawned--;r.retryAt=clock+2;}else r.total--;
@@ -192,7 +205,7 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,load
    if(!current()){stop();return;}
    tick(run);
   },
-  dispose(){if(disposed)return;disposed=true;stop();factory?.dispose();factory=null;factoryJob=null;beasts?.dispose();beasts=null;beastJob=null;},
+  dispose(){if(disposed)return;disposed=true;stop();factory?.dispose();factory=null;factoryJob=null;beasts?.dispose();beasts=null;beastJob=null;wild?.dispose();wild=null;wildJob=null;},
  };
 }
 

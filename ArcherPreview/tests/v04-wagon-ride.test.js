@@ -123,7 +123,8 @@ test('a record from before the road was told stands on the same step; a finished
  const quests=elenaJournal('ko').QUESTS,read=row=>{const storage=memory();storage.setItem(questKey(2),JSON.stringify(row));const log=createQuestLog({quests,storage,key:questKey(2)});log.load();return log;};
  Object.entries(BEFORE).forEach(([id,steps],quest)=>steps.split(' ').forEach((step,index)=>{const log=read({v:2,id,quest,step:index,count:0,done:[]});assert.equal(log.quest()?.id,id);assert.equal(log.step()?.id,MOVED[id+'/'+step]??step,`${id} ${index}`);}));
  // The cursor is quest by name, step by number: only what is added at a quest's end leaves the older records where they were.
- for(const [id,steps] of Object.entries(BEFORE))assert.deepEqual(quests.find(quest=>quest.id===id).steps.map(step=>step.id).slice(0,steps.split(' ').length),steps.split(' ').map(step=>MOVED[id+'/'+step]??step),id+' keeps its order');
+ // E23 has steps in between since 2026-12-26: there an older record's number is read in its own order (quest-migration.js LEGACY_STEPS).
+ for(const [id,steps] of Object.entries(BEFORE))if(id!=='E23')assert.deepEqual(quests.find(quest=>quest.id===id).steps.map(step=>step.id).slice(0,steps.split(' ').length),steps.split(' ').map(step=>MOVED[id+'/'+step]??step),id+' keeps its order');
  assert.equal(read({v:2,id:'#end',quest:Object.keys(BEFORE).length,step:0,count:0,done:[]}).finished,true);
  // Whoever had just gone from E32 to E33 is not sent back for the road.
  assert.equal(read({v:2,id:'E33',quest:12,step:0,count:0,done:[]}).step().id,'rika');

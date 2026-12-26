@@ -23,6 +23,14 @@ function rule(id,step,count){
   default:return null;
  }
 }
+// Chapter 2: steps put in between the ones a record already knew (2026-12-26). A record written since then names its step (quests.js `at`);
+// an older one has only the number, which is read in the order of that time. Steps added at a quest's end need nothing here.
+export const LEGACY_STEPS=Object.freeze({E23:Object.freeze(['excuse','valtan'])});
+// The index of the step a record stands at. steps: the quest's as they are now, or undefined (bare ids).
+export function stepIndex(value,steps){
+ const name=typeof value.at==='string'?value.at:LEGACY_STEPS[value.id]?.[value.step];if(!name||!steps)return value.step;
+ const index=steps.findIndex(row=>row.id===name);return index<0?value.step:index;
+}
 // Slot titles saved under a quest that left the main line: the quest an old save now stands at.
 export const LEGACY_TITLE_IDS=Object.freeze({M02:'M10',M05:'M11',M06:'M11'});
 // Whether this quest list is the reordered chapter 1 line.

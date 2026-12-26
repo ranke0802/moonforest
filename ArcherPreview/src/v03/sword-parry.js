@@ -105,6 +105,7 @@ export function evaluateSwordParry({
   ignoresGuard = false,
   stamina = 100,
   line = null,
+  neverBroken = false,
 } = {}, out = OUT_SCRATCH) {
   out.outcome = 'none';
   out.reason = 'none';
@@ -192,11 +193,11 @@ export function evaluateSwordParry({
 
   // 3. Sustained Blade Block (holding a defensive guard past the perfect timing window)
   if (lsState?.active && !isStriking && isDefGuard && cos >= SWORD_PARRY_CONFIG.frontBlockCos) {
-    if (stamina >= SWORD_PARRY_CONFIG.blockStaminaCost) {
+    if (neverBroken || stamina >= SWORD_PARRY_CONFIG.blockStaminaCost) {
       out.outcome = 'blade_block';
       out.reason = 'held_guard';
       out.damageScale = line ? SWORD_PARRY_CONFIG.wrongLineDamageScale : SWORD_PARRY_CONFIG.blockDamageScale;
-      out.staminaDelta = -SWORD_PARRY_CONFIG.blockStaminaCost;
+      out.staminaDelta = -Math.min(SWORD_PARRY_CONFIG.blockStaminaCost, Math.max(0, stamina));
     } else {
       out.outcome = 'guard_break';
       out.reason = 'stamina_exhausted';

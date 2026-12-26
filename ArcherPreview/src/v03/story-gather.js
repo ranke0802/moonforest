@@ -149,6 +149,11 @@ export function createGather({api,cast,log}){
    camera.lowerRadiusLimit=Math.min(view.saved.lower??.3,.3);camera.upperBetaLimit=Math.max(camera.upperBetaLimit??0,1.6);camera.minZ=Math.min(camera.minZ??.1,.1);
    api.viewPartner?.(face?null:{x:who.x,y:ground(who.x,who.z),z:who.z},who.height);frame(camera);
   },
+  // Whoever is still on his way to her is there (a talk begins: talk-shots.js looks at where he stands).
+  settle(){
+   const hero=api.getPlayer?.()?.position;if(!rows||!hero)return;pair=null;
+   for(const spot of spots){const member=rows.find(one=>one.npc.id===spot.id),at=member?.visual.position;if(!at||Math.hypot(at.x-spot.x,at.z-spot.z)<.12&&!member.visual.walking)continue;member.visual.place(spot.x,ground(spot.x,spot.z),spot.z,Math.atan2(hero.x-spot.x,hero.z-spot.z));member.x=spot.x;member.z=spot.z;}
+  },
   end(){
    endView();if(!rows)return;const was=step,lines=new Map();pair=null;
    for(const member of rows){

@@ -8,6 +8,7 @@ L.K=6
 from lids import cv2,np,front,load,G,ss,fill,clip,curve,bleed,Pc
 from people import PEOPLE
 K=6;OUT=L.OUT;PX=1.9   # drawn at K, kept at PX pictures points a millimetre
+FINE=int(os.environ.get('CAST_FINE',2))   # the same places on a sheet so many times as fine (2: 1,024 wide, 2.4 to 3.4 points a millimetre; user 2026-12-26: the faces near were less sharp than Elena's). The data of the nets do not change.
 A=lambda *v:np.array(v,'f4')
 def bgr(h):return A(int(h[4:6],16),int(h[2:4],16),int(h[0:2],16))
 class Board:
@@ -128,6 +129,8 @@ def paint(b,base,s,mood='rest',lips=None,shut=0,brows=True):
     for e in s['eyes']:im=eye(b,im,e,s,shut=shut,**ey) if shut==0 else eye(b,im,e,s,shut=shut)
     if brows:
         for p in s['brow']:im=brow(b,im,p,s['browmm'],s,**br)
+    if s.get('scar'):   # an old cut, over brow and cheek, not over the eye: pale, thin at both ends
+        q=s['scar'];x,y,rx,ry=q['eye'];m=b.stroke(q['line'],[.3,1.5,1.9,1.9,1.7,1.2,.3],.12);m=m*(np.hypot((b.gx-x)/rx,(b.gy-y)/ry)>1);im=lay(im,m,A(150,170,214),.72)
     if lips:im=mouth(b,im,s,lips)
     return im
 def firm(parts,s):
@@ -187,9 +190,9 @@ def person(k):
     at={};n_=dict(eyes=0,lid=0,mouth=0)
     for r,n,p in pics:
         i=n_.get(r,0);n_[r]=i+1;at[r,n]=(0,0) if r=='base' else (256+(i%3)*(mw_+4),i//3*(mh+4)) if r=='mouth' and based else ((i%5)*(mw_+4),i//5*(mh+4)) if r=='mouth' else ((i%2)*256,y1_+i//2*(eh+4)) if r=='eyes' else (i*(lw+4),y1_+ne*(eh+4))
-    A_=np.zeros((H,W,4),'u1');A_[...,:3]=np.median(base.reshape(-1,3),0).astype('u1')
+    A_=np.zeros((H*FINE,W*FINE,4),'u1');A_[...,:3]=np.median(base.reshape(-1,3),0).astype('u1')
     for r,n,p in pics:
-        w,h=size(r);x,y=at[r,n];x+=2;y+=2;p=cv2.resize(bleed(p),(w,h),interpolation=cv2.INTER_AREA);q=cv2.copyMakeBorder(p.clip(0,255).round().astype('u1'),2,2,2,2,cv2.BORDER_REPLICATE);q[:2,:,3]=q[-2:,:,3]=0;q[:,:2,3]=q[:,-2:,3]=0;A_[y-2:y+h+2,x-2:x+w+2]=q;cells.setdefault(r,{})[n]=[round(x/W,5),round(y/H,5),round(w/W,5),round(h/H,5)]
+        w,h=size(r);x,y=at[r,n];x+=2;y+=2;g_=2*FINE;p=bleed(p);p=cv2.resize(p,(w*FINE,h*FINE),interpolation=cv2.INTER_AREA if p.shape[1]>w*FINE else cv2.INTER_CUBIC);q=cv2.copyMakeBorder(p.clip(0,255).round().astype('u1'),g_,g_,g_,g_,cv2.BORDER_REPLICATE);q[:g_,:,3]=q[-g_:,:,3]=0;q[:,:g_,3]=q[:,-g_:,3]=0;A_[y*FINE-g_:(y+h)*FINE+g_,x*FINE-g_:(x+w)*FINE+g_]=q;cells.setdefault(r,{})[n]=[round(x/W,5),round(y/H,5),round(w/W,5),round(h/H,5)]
     cv2.imwrite(OUT+k+'.png',A_)
     # nets: the face's own triangles in each box, the light on them as on one round face (over a face that stays as it is: as on that)
     sheets={};cx,cy=s['mid'],(y0+y1)/2;R_=s.get('round',120)

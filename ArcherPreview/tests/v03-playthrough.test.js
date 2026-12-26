@@ -91,11 +91,11 @@ function fakeEnemies(){
  const module={createChapterEnemyFactory({onDefeat:report}){onDefeat=report;return {
   async create({kind,id,x,z,home,isCurrent}){
    await null;if(!isCurrent())throw Object.assign(new Error('cancelled'),{name:'AbortError'});
-   const profile={...CHAPTER_COMBAT[kind]};
+   const profile={hp:100,...CHAPTER_COMBAT[kind]};
    const handle={id,kind,home,disposed:false,encounter:{kind,profile,brain:{hp:profile.hp,maxHp:profile.hp,engaged:false,returning:false},actor:{position:{x,z}},spawn:{x,z},corpseGone:false},dispose(){this.disposed=true;}};
    made.push(handle);return handle;
   },dispose(){}};}};
- return {module,made,kill(handle){handle.encounter.brain.hp=0;onDefeat({id:handle.id,kind:handle.kind,position:handle.encounter.actor.position});handle.encounter.corpseGone=true;}};
+ return {module,made,kill(handle){handle.encounter.brain.hp=0;onDefeat({id:handle.id,kind:handle.kind.replace('wild-wolf','gray-wolf').replace('wild-',''),position:handle.encounter.actor.position});handle.encounter.corpseGone=true;}};
 }
 
 // ----- the page: boot + story + the game's hooks as main.js wires them -----
@@ -123,7 +123,7 @@ function harness({lang='ko',local=memory(),session=memory(),random=()=>.5}={}){
  let townListener=null;
  // Jeffrey's palisade raid: the real raid on a stand-in foe factory, made once per village visit.
  const raidFoes=fakeEnemies();let raid=null,raidMap=null; // one per map visit, as chapter-resident-visits.js makes it
- world.chapterResidents={raid:()=>{if(raidMap!==world.mapId){raid?.dispose?.();raid=null;raidMap=world.mapId;}return raid??=createWaveRaid({world,battle,getPlayer:()=>player,onDefeat:event=>shell.defeat({...event,position:{x:0,z:0}}),loadEnemies:async()=>raidFoes.module,onError:()=>{}});}};
+ world.chapterResidents={raid:()=>{if(raidMap!==world.mapId){raid?.dispose?.();raid=null;raidMap=world.mapId;}return raid??=createWaveRaid({world,battle,getPlayer:()=>player,onDefeat:event=>shell.defeat({...event,position:{x:0,z:0}}),loadEnemies:async()=>raidFoes.module,loadWild:async()=>({createWildBeastFactory:raidFoes.module.createChapterEnemyFactory}),onError:()=>{}});}};
  const api={root,save,world,battle,languageStorage,wait:()=>Promise.resolve(),random:()=>.5,createVisual,createGuide:()=>guide,createMarkers:null,setMapMarkers(){},placeProps:async()=>true,
   input:{setSuspended(){}},actions:{attack(){},dodge(){},guard(){},move(){}},toast:m=>toasts.push(String(m)),getPlayer:()=>player,getController:()=>controller,getState:()=>state,
   // main.js v03ResetStage: the battle is cleared (boss.resetBattle) and the player put on the spot.
@@ -449,7 +449,7 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
   if(id==='M12'){await runner.run('S06',{until:'link'});const rows=residents('witch-cave','ghoul-warrior');if(rows.length)await p.fight({map:'witch-cave',kind:'ghoul-warrior',count:1},{count:1,source:rows});h.economy.grant('ghoul-mail',1);}
   if(id==='M08'){await runner.run('S06');}
  }
- for(let guard=0;guard<80&&!p.log().finished;guard++){
+ for(let guard=0;guard<120&&!p.log().finished;guard++){
   const quest=p.log().quest(),step=p.log().step(),before=JSON.stringify(p.log().snapshot());
   const gold0=h.wallet.balance,xp0=h.economy.progression.totalXp;
   const panel=p.checkPanel();
@@ -474,8 +474,8 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
    // A raid of the story (party/chapter-stage.js): it starts by itself once the player stands at the palisade.
    if(h.state.mapId!==step.map)await p.goTo(step.map);Object.assign(h.player.position,{x:step.at.x,z:step.at.z-2});
    // The game itself waits up to 45 seconds for a companion whose model is late (party/chapter-stage.js); on a busy machine it did, and
-   // this gave up after 33 (2026-12-26). It now waits past that.
-   for(let i=0;i<300&&p.log().step()===step;i++){p.frames(10);await settle(2);for(const handle of h.raidFoes.made)if(!handle.disposed&&handle.encounter.brain.hp>0)h.raidFoes.kill(handle);}
+   // this gave up after 33 (2026-12-26). It now waits past that, and past the lessons that may come after it (60 more).
+   for(let i=0;i<420&&p.log().step()===step;i++){p.frames(10);await settle(2);for(const handle of h.raidFoes.made)if(!handle.disposed&&handle.encounter.brain.hp>0)h.raidFoes.kill(handle);}
   }else if(step.type==='defeat'){
    await p.fight(step,{count:step.count-p.log().snapshot().count});
   }else if(step.type==='scene'){

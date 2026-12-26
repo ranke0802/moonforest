@@ -1,7 +1,7 @@
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {loadOwnedModel} from './owned-model.js';
-import {INSTRUCTOR_MODEL} from './seated-instructor-asset.js';
+import {INSTRUCTOR_MODEL,INSTRUCTOR_OLD,newValtan} from './seated-instructor-asset.js';
 import {applyMonsterToon} from '../monster-toon.js';
 import {attachCharacterOutlines} from '../character-outlines.js';
 import {applyNpcLook} from '../npc-look.js';
@@ -50,7 +50,9 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   current.start(true);
   if(!visible)current.pause();
  }
- const settled=load(scene,new URL(INSTRUCTOR_MODEL,base)).then(async asset=>{
+ // Himself; should that file not come, as he was before (seated-instructor-asset.js): his place is never empty.
+ let his=newValtan()?'valtan':'sword-instructor';const old=()=>load(scene,new URL(INSTRUCTOR_OLD,base));
+ const settled=(his==='valtan'?load(scene,new URL(INSTRUCTOR_MODEL,base)).catch(error=>{if(disposed)throw error;console.warn('[MoonForest 0.4] Baltan as he was: his new model did not come',error);his='sword-instructor';return old();}):old()).then(async asset=>{
   if(disposed){asset.dispose();return;}
   owned=asset;
   for(const node of asset.rootNodes)node.parent=root;
@@ -60,7 +62,7 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   // materials belong to this actor and may be released when he leaves the map.
   for(const mesh of asset.meshes)if(mesh.material)asset.own(mesh.material);
   attachCharacterOutlines(asset,'scarecrow');
-  applyNpcLook(asset,{outlinePixels:.4,interior:false,brightness:1.2});
+  applyNpcLook(asset,{outlinePixels:.4,interior:false,brightness:1.2},{person:true});
   for(const group of asset.animationGroups){
    group.stop();groups.set(group.name,group);
    const track=group.targetedAnimations.find(t=>t.target.name==='Head'&&t.animation.targetProperty==='rotationQuaternion');
@@ -82,7 +84,7 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   // (0038 Chrome 4x, 2026-12-02: body and chair built twice, one variant never drawn, the cover 2.3 s longer).
   try{await prepareModelShaders(asset,{includeInstanceVariants:false,preparation:createBossPreparation({label:'instructor',scene,isCurrent:()=>!disposed&&!scene.isDisposed})});}
   catch(error){if(!disposed&&error?.name!=='AbortError')console.warn('[MoonForest 0.4] seated instructor shaders were not prepared',error);}
-  life=await createCastLife({scene,key:'sword-instructor',asset,root,alive:()=>!disposed});life?.lead();
+  life=await createCastLife({scene,key:his,asset,root,alive:()=>!disposed});life?.lead();
   if(disposed){life?.dispose();life=null;return;}
   play();
   observer=scene.onBeforeRenderObservable.add(()=>{

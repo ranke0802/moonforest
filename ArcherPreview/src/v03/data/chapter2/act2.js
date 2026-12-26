@@ -46,9 +46,9 @@ export const ACT2=Object.freeze({
   ["여관 주인",0,"성녀님, 방앗간 집 막내가 사흘째 열이 안 내려요. 당장 위험한 건 아니라는데, 아이 엄마가 잠을 못 자요.","Saint, the miller’s youngest has had a fever for three days. They say there’s no danger yet, but the mother can’t sleep.","聖女様、粉屋の末っ子の熱が三日も下がらないんです。すぐに危ないわけじゃないそうですけど、母親が眠れてなくて。","圣女大人，磨坊家的小儿子烧了三天没退。说是眼下没有危险，可孩子他妈一直睡不着。","Thưa Thánh nữ, con út nhà cối xay sốt ba ngày rồi chưa hạ. Nghe nói chưa nguy hiểm ngay, nhưng mẹ cháu không ngủ được."],
   {e:{face:"worried"}},
   ["엘레나",1,"제 빛으로 상처는 닫아도 열은 못 내려요. 약이 있어야 해요.","My light can close a wound, but it can’t bring down a fever. We need medicine.","私の光は、傷は閉じても、熱は下げられないんです。薬がないと。","我的光能合上伤口，却退不了烧。得有药才行。","Ánh sáng của tôi khép được vết thương, nhưng không hạ được sốt. Phải có thuốc."],
-  ["여관 주인",0,"제나 말로는 대평원 언덕의 달맞이풀이면 된대요. 걸어서 다녀오면 한밤중일 텐데…","Jena says evening primrose from the hill on the plains would do. But on foot you’d be back in the middle of the night…","ジェナが言うには、大平原の丘の月見草があればいいそうです。でも歩いて行ったら、帰りは真夜中に…","杰娜说，大平原山坡上的月见草就行。可走着去的话，回来就半夜了……","Jena bảo chỉ cần cỏ anh thảo trên đồi đại bình nguyên. Nhưng đi bộ thì về tới nơi là nửa đêm mất…"],
+  ["여관 주인",0,"제나 말로는 대평원 언덕의 달맞이풀이면 된대요. 걸어서도 다녀올 만한 거리인데, 하늘이 흐린 게 곧 비가 올 것 같아요.","Jena says moonwort from the hill on the plains would do. It’s near enough to walk, but the sky is so grey, I think it will rain soon.","ジェナが言うには、大平原の丘の月見草があればいいそうです。歩いても行ける距離なんですけど、空が曇ってて、もうすぐ雨になりそうで。","婕娜说，大平原山坡上的月见草就行。走着去也不算远，可天阴着，像是快要下雨了。","Jena bảo chỉ cần cỏ nguyệt kiến trên đồi ở đại bình nguyên là được. Đi bộ cũng không xa, nhưng trời âm u thế này, chắc sắp mưa rồi."],
   {j:{face:"shy"}},
-  ["요아힘",0,"말이 한 필 있습니다. 해 지기 전에만 돌아오면 됩니다. …둘이 타도 됩니다.","I have a horse. As long as we’re back before dark. …It can carry two.","馬が一頭います。日が暮れる前に戻れば大丈夫です。…二人で乗れます。","我有一匹马。天黑前回来就行。……可以坐两个人。","Tôi có một con ngựa. Miễn là về trước khi trời tối. …Cưỡi hai người cũng được."],
+  ["요아힘",0,"말이 한 필 있습니다. 타고 가면 금방입니다. …둘이 타도 됩니다.","I have a horse. It won’t take long if we ride. …It can carry two.","馬が一頭います。乗っていけばすぐです。…二人で乗れます。","我有一匹马。骑马去很快就到。……可以坐两个人。","Tôi có một con ngựa. Cưỡi ngựa đi thì nhanh lắm. …Cưỡi hai người cũng được."],
   {e:{face:"shy"}},
   ["엘레나",1,"…둘이요?","…Two?","…二人、ですか？","……两个人？","…Hai người ạ?"],
   ["여관 주인",0,"그럼 얼른 다녀오세요. 아이는 제가 보고 있을게요.","Go on, then. I’ll look after the child.","じゃあ、早く行ってきてください。子どもは私が見てますから。","那就快去快回。孩子我来看着。","Vậy hai người đi nhanh đi. Cháu bé để tôi trông cho."],
@@ -111,6 +111,31 @@ export const ACT2=Object.freeze({
   ["",0,"밤중에 종이 한 번 울렸었다. 그는 종을 치고, 다시 돌아와 있었다.","In the night the bell had rung once. He had gone to ring it, and come back.","夜中に、鐘が一度鳴っていた。彼は鐘を鳴らして、また戻ってきていた。","半夜里，钟响过一次。他去敲了钟，又回来了。","Giữa đêm, chuông đã vang một lần. Anh đi đánh chuông rồi lại quay về."],
   ["",0,"요아힘은 벽에 기대어 선 채로 자고 있었다. 무릎이 꺾일 때마다 눈을 떴다가, 나를 보고 다시 감았다.","Joachim was asleep on his feet against the wall. Each time his knees gave, he opened his eyes, saw me, and closed them again.","ヨアヒムは壁にもたれ、立ったまま眠っていた。膝が折れるたびに目を開け、私を見て、また閉じた。","约阿希姆靠着墙，站着睡着了。膝盖每软一下他就睁开眼，看见我，又闭上。","Joachim tựa tường ngủ đứng. Mỗi lần khuỵu gối anh lại mở mắt, thấy tôi, rồi nhắm lại."],
   ["엘레나",1,"(그날 망루에서도, 저렇게 버텼을 것이다.)","(He must have held on just like that, on the watchtower that night.)","（あの日の見張り台でも、ああやって耐えていたのだろう。）","（那天在望楼上，他一定也是这样硬撑着的。）","(Đêm ấy trên chòi canh, hẳn anh cũng đã gắng gượng như thế.)"],
+ ],
+ // Summer days, and what the village asks of the two (user 2026-12-26).
+ 'c2-boar':[
+  ["할머니",0,"성녀님, 큰일 났어요. 멧돼지가 밭을 다 헤집어 놨지 뭐예요. 이러다 겨울에 먹을 게 없겠어요.","Saint, it’s terrible. Boars have torn up the whole field. At this rate there’ll be nothing to eat in winter.","聖女様、大変ですよ。猪が畑をすっかり掘り返してしまって。このままじゃ冬に食べるものがなくなります。","圣女大人，出大事了。野猪把地全拱坏了。这样下去，冬天就没吃的了。","Thánh nữ ơi, nguy rồi. Lợn rừng xới tung cả ruộng. Cứ thế này thì mùa đông chẳng có gì mà ăn."],
+  ["요아힘",0,"어디로 갔습니까?","Where did they go?","どこへ行きましたか？","往哪边去了？","Chúng đi hướng nào ạ?"],
+  ["할머니",0,"평원 풀숲으로 들어가더라. 두 마리야.","Into the tall grass out on the plains. There are two of them.","平原の草むらに入っていったよ。二頭だ。","钻进平原的草丛里了。有两头。","Chúng chui vào bãi cỏ ngoài bình nguyên. Hai con đấy."],
+  ["엘레나",1,"저희가 다녀올게요, 할머니.","We’ll go and see to it, Grandmother.","私たちが行ってきます、おばあちゃん。","我们去一趟，奶奶。","Để chúng cháu đi cho, bà ạ."],
+ ],
+ 'c2-field-walk':[
+  ["요아힘",0,"끈이 풀렸습니다.","The ribbon has come loose.","紐がほどけました。","带子松了。","Dải lụa tuột rồi."],
+  ["엘레나",1,"잠깐 서 봐요. 묶어 줄게요.","Hold still a moment. I’ll tie it for you.","ちょっと止まってください。結びますから。","你站一下。我给你系上。","Đứng yên một chút nào. Tôi buộc lại cho."],
+ ],
+ 'c2-cart':[
+  {e:{face:"surprised"}},
+  ["제프리",0,"성녀님, 형! 소금이랑 약을 실은 마차가 늑대 때문에 되돌아갔대요!","Saint, Joachim! The wagon with our salt and medicine had to turn back because of wolves!","聖女様、兄さん！塩と薬を積んだ馬車が、狼のせいで引き返したそうです！","圣女大人，哥！运盐和药的马车被狼逼得掉头回去了！","Thánh nữ ơi, anh ơi! Xe chở muối với thuốc phải quay về vì gặp sói rồi!"],
+  {e:{face:"worried"}},
+  ["엘레나",1,"약이 떨어지면 안 되는데. 어디예요?","We can’t run out of medicine. Where is it?","薬が切れたら困ります。どこですか？","药可不能断。在哪儿？","Không thể để hết thuốc được. Ở đâu vậy?"],
+  ["제프리",0,"평원 길목이요. 네 마리래요.","On the road into the plains. They say there are four.","平原の道の入り口です。四頭だそうです。","在平原路口。听说有四头。","Ở lối vào bình nguyên ạ. Nghe nói có bốn con."],
+  ["요아힘",0,"다녀올게. 넌 여기 있어.","We’ll go. You stay here.","行ってくる。お前はここにいろ。","我们去一趟。你留在这儿。","Bọn anh đi đây. Em ở lại đây nhé."],
+ ],
+ 'c2-salt':[
+  ["제프리",0,"마차가 들어왔어요! 약도 다 있대요.","The wagon came in! They say all the medicine is there.","馬車が着きました！薬も全部あるそうです。","马车进村了！听说药也都在。","Xe vào làng rồi ạ! Nghe nói thuốc cũng còn đủ."],
+  {e:{face:"smile"}},
+  ["엘레나",1,"다행이다. 제나한테 가져다줄래요?","That’s a relief. Would you take it to Jena?","よかった。ジェナに届けてくれますか？","太好了。能帮我送去给婕娜吗？","May quá. Em mang sang cho Jena giúp nhé?"],
+  ["제프리",0,"네! 지금 갈게요!","Yes! I’ll go right now!","はい！今行ってきます！","好！我现在就去！","Vâng! Em đi ngay đây ạ!"],
  ],
  'c2-plan':[
   // Said here since 2026-12-26: the summer nights at the palisade (summer.js) lie before it.

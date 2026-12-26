@@ -1460,7 +1460,8 @@ export function setupV03(api){
   combatEvent(kind,foe,damage,heavy=false){if(state.screen==='play'&&!story.sceneActive){
    if(!duel&&foe?.brain&&(kind==='enemy'||kind==='player'||kind==='block'))gallery.encounter(foe);
    // A sword wave's cut gets its own small stop and flash; a melee cut keeps the wave of that swing off the foe.
-   if(kind==='enemy'&&(swordWave?.striking||party.striking))combatFeel.wave(foe,!party.striking&&swordWave.firstStrike);
+   if(kind==='enemy'&&party.raining)combatFeel.rain(foe,party.raining.last);
+   else if(kind==='enemy'&&(swordWave?.striking||party.striking))combatFeel.wave(foe,!party.striking&&swordWave.firstStrike);
    else{combatFeel.note(kind,foe,damage,heavy);if(kind==='enemy')swordWave?.noteMelee(foe);}
    combatTarget.note(kind,foe);playerCombatLock.note(kind,foe,damage,api.world.mapId);
    if(kind==='player'||kind==='block')bodyFlash(kind==='block'?'guard':'hurt',foe);
@@ -1566,7 +1567,7 @@ export function setupV03(api){
     else hitMarks.tick(dt,Math.max(.15,story.timeScale*combatFeel.timeScale));
    }
    if(bossSkillVfx?.active){
-    if(!s.ready||state.screen!=='play'||(cueMap!==null&&cueMap!==s.mapId))bossSkillVfx.reset();
+    if(!s.ready||state.screen!=='play'&&!state.attract||(cueMap!==null&&cueMap!==s.mapId))bossSkillVfx.reset(); // at the title too: Elena's prayers (until 2026-12-26 they were taken off there every frame)
     else bossSkillVfx.update(dt*Math.max(.15,story.timeScale*combatFeel.timeScale));
    }
    const parryOn=state.screen==='play'&&combatFeel.parryCounterOpen;
