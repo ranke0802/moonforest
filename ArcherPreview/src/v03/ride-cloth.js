@@ -6,6 +6,7 @@
 // Here the corners go there and back as she gets on and off. They are the model's own vertex buffers, written in place, so its ink hull, its
 // shadow and its lighter copies (cast-lighter.js), which draw from the same buffers, go along. Written only while the weight changes: a ride costs nothing.
 import '@babylonjs/core/Engines/Extensions/engine.dynamicBuffer.js';
+import {BoundingInfo} from '@babylonjs/core/Culling/boundingInfo.js';
 import {createSkirtFall} from './skirt-fall.js';
 
 const WORD=0x32435243,SEATS=['saddle','behind'],STEP=1/128;
@@ -31,7 +32,11 @@ export function createRideCloth(mesh,data,legs=[]){
  let seat=null,weight=0,open=false;
  // The model and its ink hull, which draws the same list.
  const lists=[mesh,...mesh.getChildMeshes?.(true)??[]].filter(m=>m.geometry&&m.geometry===mesh.geometry&&m.subMeshes?.length===1).map(m=>m.subMeshes[0]);
- function opened(on){if(on===open)return;open=on;for(const list of lists)list.indexCount+=on?-data.floor:data.floor;}
+ // A list that is not the whole mesh needs bounds of its own (SubMesh.getBoundingInfo), and the ink hull, drawn with the see-through things, is
+ // sorted by them. Babylon makes them when the hull next moves; she may stand still when the skirt starts to fall, and the frame broke off
+ // ("reading 'boundingSphere'", the deployed game on a real GPU, 2026-12-26). So they are made here.
+ function bounded(list){if(list.getBoundingInfo())return;const whole=list.getMesh().getBoundingInfo();list.setBoundingInfo(new BoundingInfo(whole.minimum,whole.maximum,list.getMesh().getWorldMatrix()));}
+ function opened(on){if(on===open)return;open=on;for(const list of lists){list.indexCount+=on?-data.floor:data.floor;bounded(list);}}
  function write(){
   opened(weight>0);
   const {move,normal}=data.seats[seat],w=weight,u=1-w;
