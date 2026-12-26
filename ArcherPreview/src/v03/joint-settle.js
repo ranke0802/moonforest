@@ -27,6 +27,12 @@ const ANY=Object.freeze([[.19,.16,.97],[-.20,.16,.97]]);
 const SPLAY=35*D,ANKLE=Object.freeze({down:52*D,up:33*D}),STEP=Object.freeze({arm:34*D,leg:21*D});
 // The turn of a limb about itself from the frame before: o.askew, as much of it as is sure.
 const steadied=o=>{const last=o.last??0,sure=o.sure??0,to=sure>0?last+(near(o.askew,last)-last)*sure:last;const most=o.fore?STEP.arm:STEP.leg;o.last=last+clamp(to-last,-most,most);if(Math.abs(o.last)>Math.PI)o.last-=Math.sign(o.last)*2*Math.PI;return o.last;};
+// One turn of one arm (i: 0 the upper arm's, 1 the forearm's) on its way to what was found: a spring that does not swing past.
+const LIMB=30;
+function eased(o,i,to,since){
+ const s=o.way??=[NaN,0,NaN,0],k=i*2;if(!(since>=0)||!Number.isFinite(s[k])){s[k]=since>=0?to:NaN;s[k+1]=0;return to;}
+ to=near(to,s[k]);const e=Math.exp(-LIMB*since),x=s[k]-to,m=(s[k+1]+LIMB*x)*since;s[k+1]=(s[k+1]-LIMB*m)*e;return s[k]=to+(x+m)*e;
+}
 const COLLAR=Object.freeze({from:60*D,share:.30,most:17*D});
 
 const S=new Vector3(),E=new Vector3(),H=new Vector3(),up=new Vector3(),low=new Vector3(),v=new Vector3(),w=new Vector3(),x=new Vector3(),side=new Vector3(),palm=new Vector3(),dir=new Vector3();
@@ -87,12 +93,13 @@ export function createJointSettle(bones,{hinge=null,kept:known=false}={}){
   // One arm (0 left, 1 right) laid out where a solver wants it: toward, on: which way its two bones point; hand: the hand's own turn, which stays; arm:
   // the upper arm's turn as it is, made what it ought to be; fore: the forearm's. All in one space, whichever. The hinge goes across the plane the
   // bones bend in, the hand's turn half and half to forearm and wrist.
-  lay(k,toward,on,hand,arm,fore){
+  // since: seconds since the last one of a movement that goes on; both turns then go to what is found here as a limb does (LIMB: 1/s) instead of being there at once; below 0: at once.
+  lay(k,toward,on,hand,arm,fore,since=-1){
    const o=arms[k];up.copyFrom(toward).normalize();low.copyFrom(on).normalize();qh.copyFrom(hand);qa.copyFrom(arm);
    o.u.rotateByQuaternionToRef(qa,v);v.normalize();Quaternion.FromUnitVectorsToRef(v,up,turn);turn.multiplyToRef(qa,b);qa.copyFrom(b);
-   const r=roll(o,qa);o.rolled=r;if(r){Quaternion.RotationAxisToRef(up,r,turn);turn.multiplyToRef(qa,b);qa.copyFrom(b);}
+   const r=eased(o,0,roll(o,qa),since);o.rolled=r;if(r){Quaternion.RotationAxisToRef(up,r,turn);turn.multiplyToRef(qa,b);qa.copyFrom(b);}
    o.u.rotateByQuaternionToRef(qa,v);v.normalize();Quaternion.FromUnitVectorsToRef(v,low,turn);turn.multiplyToRef(qa,a);a.multiplyToRef(o.foreIn,qf);qf.multiplyToRef(o.handIn,a);
-   a.conjugateToRef(b);qh.multiplyToRef(b,c);const t=near(near(2*Math.atan2(c.x*low.x+c.y*low.y+c.z*low.z,c.w),0),-o.rest);o.turned=t;
+   a.conjugateToRef(b);qh.multiplyToRef(b,c);const t=eased(o,1,near(near(2*Math.atan2(c.x*low.x+c.y*low.y+c.z*low.z,c.w),0),-o.rest),since);o.turned=t;
    Quaternion.RotationAxisToRef(low,t*o.share,turn);turn.multiplyToRef(qf,b);arm.copyFrom(qa).normalize();fore.copyFrom(b).normalize();
   },
   // The same in the world, and laid on the bones (sword-arms.js).

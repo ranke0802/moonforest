@@ -30,11 +30,17 @@ const SHOT=Object.freeze({
 });
 // Since the painting of the speaker is gone from beside the words (2026-12-24) the people stand near the middle again.
 const LOOSE=.4;
+const AGAIN=7.5;   // seconds; shorter than any clip that is asked for
 const NEARER=[1,.8,1.25],CLEAR=.55,PASS=.40,ASIDE=.6,PUSH=.055,PUSH_SECONDS=7;
+// Somebody of the village behind her, who is not of the scene (filmed 2026-12-26: the herbalist's head and shoulders on Elena's outline). half: metres from the middle of a body to its side;
+// near: from her; steps: how far he goes aside, slowly, while the picture is on the one who speaks first. apart: the angle between two outlines from (ex,ez), below 0 where they meet.
+const BEHIND=Object.freeze({half:.36,near:4.5,steps:[.5,.75,1,1.3,1.6],pace:1.2});
+const apart=(ex,ez,tx,tz,x,z)=>{const ax=tx-ex,az=tz-ez,bx=x-ex,bz=z-ez,a=Math.hypot(ax,az)||1e-6,b=Math.hypot(bx,bz)||1e-6;return b<a?9:Math.abs(Math.atan2(ax*bz-az*bx,ax*bx+az*bz))-BEHIND.half/a-BEHIND.half/b;};
 // How near (x,z) comes to the line from a to b.
 const beside=(x,z,ax,az,bx,bz)=>{const vx=bx-ax,vz=bz-az,k=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/(vx*vx+vz*vz||1)));return Math.hypot(ax+vx*k-x,az+vz*k-z);};
-export function createGather({api,cast,log}){
- const view={on:false,shots:null,line:-1,time:0,alpha:0,beta:0,radius:0,turn:null,saved:null},focus={x:0,y:0,z:0,snap:false},spots=[];
+// stroll(member): he goes about his place again.
+export function createGather({api,cast,log,stroll=null}){
+ const view={on:false,shots:null,line:-1,time:0,acts:0,alpha:0,beta:0,radius:0,turn:null,saved:null},focus={x:0,y:0,z:0,snap:false},spots=[],others=[],asided=[];
  const lean={on:false,radius:null,beta:null,left:0};let rows=null,step=null,waiting=null,pair=null;
  const post=(npc,now=log.step())=>now?.gather?.find(row=>row.id===npc.id)??null;
  const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
@@ -70,6 +76,22 @@ export function createGather({api,cast,log}){
   const yaw=lead.visual.yaw,ahead=(b.x-a.x)*Math.sin(yaw)+(b.z-a.z)*Math.cos(yaw)+LANE.back;
   one.visual.pace?.(speed*(1-Math.max(LANE.least,Math.min(LANE.most,ahead))));
  }
+ // Whoever stands behind her where her face is to be seen goes a step aside, or is out of the way from one of the places for the eye already.
+ const faceShot=(hero,who,swing)=>{const from=Math.atan2(who.z-hero.z,who.x-hero.x)+swing,off=SHOT.hero.radius*Math.sin(SHOT.hero.beta);return [hero.x+Math.cos(from)*off,hero.z+Math.sin(from)*off];};
+ function stepAside(now,hero){
+  const nav=api.world?.navigation,from=now.shots.filter(shot=>shot.on==='hero').map(shot=>spots.find(spot=>spot.id===shot.from)??spots[0]);
+  const free=(x,z)=>from.every(who=>SHOT.hero.sides.some(swing=>apart(...faceShot(hero,who,swing),hero.x,hero.z,x,z)>0));
+  for(const member of cast){
+   if(rows.includes(member))continue;const at=member.visual.position;if(!at||Math.hypot(at.x-hero.x,at.z-hero.z)>BEHIND.near)continue;
+   let x=at.x,z=at.z;
+   if(from.length&&!free(x,z)){
+    const who=from[0],d=Math.hypot(who.x-hero.x,who.z-hero.z)||1,ax=-(who.z-hero.z)/d,az=(who.x-hero.x)/d,own=(at.x-hero.x)*ax+(at.z-hero.z)*az<0?-1:1;let to=null;
+    for(const by of BEHIND.steps){for(const sign of [own,-own]){const tx=at.x+ax*by*sign,tz=at.z+az*by*sign;if(nav?.segmentClear?.({x:at.x,z:at.z},{x:tx,z:tz},WAY.room)!==false&&spots.every(spot=>Math.hypot(spot.x-tx,spot.z-tz)>.9)&&Math.hypot(hero.x-tx,hero.z-tz)>.9&&free(tx,tz)){to={x:tx,z:tz};break;}}if(to)break;}
+    if(to){member.visual.roam?.(null);member.walkingIn=null;send(member,to.x,to.z,{yaw:Math.atan2(who.x-to.x,who.z-to.z),speed:BEHIND.pace});rows.push(member);asided.push(member);({x,z}=to);}
+   }
+   others.push({x,z});
+  }
+ }
  // The step that waits for them has begun, in the middle of a visit or as she comes in (user 2026-12-23: she was greeted at the
  // gate by two who stood in front of their house): they are at their posts. In her sight they walk there.
  function toPosts(now){
@@ -95,7 +117,7 @@ export function createGather({api,cast,log}){
   // Where a resident stands while the step waits: his post (no strolling), or his own place.
   place(npc){const row=post(npc);return row?{...npc,x:row.x,z:row.z,yaw:row.yaw??0,roam:false}:npc;},
   begin(now){
-   if(!now?.gather)return;const hero=api.getPlayer?.()?.position;if(!hero)return;step=now;rows=[];spots.length=0;pair=null;const lines=new Map();
+   if(!now?.gather)return;const hero=api.getPlayer?.()?.position;if(!hero)return;step=now;rows=[];spots.length=0;others.length=0;pair=null;const lines=new Map();
    for(const row of now.gather){
     const member=cast.find(one=>one.npc.id===row.id);if(!member)continue;
     member.visual.roam?.(null);
@@ -120,12 +142,14 @@ export function createGather({api,cast,log}){
    if(camera&&now.shots&&spots.length&&Number.isFinite(camera.radius)){
     view.shots=now.shots;view.line=-1;view.saved={radius:camera.radius,beta:camera.beta,alpha:camera.alpha,upper:camera.upperRadiusLimit,lower:camera.lowerRadiusLimit,betaUpper:camera.upperBetaLimit,minZ:camera.minZ};
     // She turns to those who come.
-    let x=0,z=0;for(const spot of spots){x+=spot.x-hero.x;z+=spot.z-hero.z;}view.turn=Math.atan2(x,z);this.line(0);
+    let x=0,z=0;for(const spot of spots){x+=spot.x-hero.x;z+=spot.z-hero.z;}view.turn=Math.atan2(x,z);stepAside(now,hero);this.line(0);
    }else if(camera&&Number.isFinite(camera.radius)&&rows.length){lean.on=true;lean.radius=camera.radius;lean.beta=camera.beta;lean.left=0;}
   },
   // The talk's line `index` is up (dialogue.js onLine): its shot. A line without one keeps the picture.
   line(index){
    const shot=view.shots?.[index],hero=api.getPlayer?.()?.position,camera=api.world?.camera;if(!shot||!hero||!camera||index===view.line)return;
+   // act: {a resident's id: the clip} what somebody does with his hands as this is said (cast-models.js gesture).
+   if(shot.act)for(const id in shot.act)cast.find(one=>one.npc.id===id)?.visual.gesture?.(shot.act[id]);
    const S=shot.wide?SHOT.wide:shot.two?SHOT.two:shot.on==='hero'?SHOT.hero:SHOT.on,SHIFT=S.shift*LOOSE,who=spots.find(spot=>spot.id===(shot.two??(shot.on==='hero'?shot.from:shot.on)))??spots[0];
    let mx=0,mz=0;for(const spot of spots){mx+=spot.x/spots.length;mz+=spot.z/spots.length;}
    const face=S===SHOT.hero,two=S===SHOT.two,wide=S===SHOT.wide,d=Math.hypot(who.x-hero.x,who.z-hero.z)||1;
@@ -138,6 +162,7 @@ export function createGather({api,cast,log}){
     for(const spot of spots){score+=Math.min(0,Math.hypot(ex-spot.x,ez-spot.z)-CLEAR)*4;if(!wide&&spot!==who||face)score+=Math.min(0,beside(spot.x,spot.z,ex,ez,tx,tz)-PASS)*4;}
     // From the side he who came along is not straight behind the one she talks with (filmed 2026-12-23: one outline with two heads).
     if(two){const f=1.6/(Math.hypot(who.x-ex,who.z-ez)||1);for(const spot of spots)if(spot!==who&&spot.beside)score+=Math.min(0,beside(spot.x,spot.z,who.x,who.z,who.x+(who.x-ex)*f,who.z+(who.z-ez)*f)-ASIDE)*3;}
+    if(face)for(const one of others)score+=Math.max(-.3,Math.min(0,apart(ex,ez,tx,tz,one.x,one.z)))*3;
     if(!face)score+=Math.min(0,Math.hypot(ex-hero.x,ez-hero.z)-CLEAR)*4;
     if(nav?.segmentClear?.({x:hero.x,y:0,z:hero.z},{x:ex,y:0,z:ez},.12,true)===false)score-=3;
     if(score>least){least=score;best=alpha;radius=wanted*NEARER[j];}
@@ -145,9 +170,9 @@ export function createGather({api,cast,log}){
    const height=face||wide?1.62:two?1.62:who.height;
    // Screen left is (-sin alpha, cos alpha): the point looked at moves there, the people to the right of the portrait.
    focus.x=tx-Math.sin(best)*SHIFT;focus.z=tz+Math.cos(best)*SHIFT;focus.y=ground(tx,tz)+height*S.y;focus.snap=true;
-   view.line=index;view.time=0;view.on=true;view.alpha=best;view.beta=S.beta;view.radius=radius;
+   view.line=index;view.time=view.acts=0;view.on=true;view.alpha=best;view.beta=S.beta;view.radius=radius;
    camera.lowerRadiusLimit=Math.min(view.saved.lower??.3,.3);camera.upperBetaLimit=Math.max(camera.upperBetaLimit??0,1.6);camera.minZ=Math.min(camera.minZ??.1,.1);
-   api.viewPartner?.(face?null:{x:who.x,y:ground(who.x,who.z),z:who.z},who.height);frame(camera);
+   api.viewPartner?.(face?null:{x:who.x,y:ground(who.x,who.z),z:who.z},who.height,face?null:cast.find(one=>one.npc.id===who.id)?.visual.eyes??null);frame(camera);
   },
   // Whoever is still on his way to her is there (a talk begins: talk-shots.js looks at where he stands).
   settle(){
@@ -174,16 +199,19 @@ export function createGather({api,cast,log}){
    rows=null;step=null;if(lean.on){lean.on=false;lean.left=1.2;}
   },
   update(dt){
+   if(!rows)for(let i=asided.length;i--;){const member=asided[i],here=cast.includes(member);if(here&&(member.walkingIn||member.visual.walking))continue;asided.splice(i,1);if(here)stroll?.(member);}
    if(pair&&dt>0)abreast();const now=log.step();if(now!==waiting&&cast.length){waiting=now;if(now?.gather&&!rows)toPosts(now);}
    if(view.shots&&dt>0){
     const player=api.getPlayer?.();if(view.turn!==null&&player?.rotation){const by=Math.atan2(Math.sin(view.turn-player.rotation.y),Math.cos(view.turn-player.rotation.y));player.rotation.y+=by*(1-Math.exp(-6*dt));if(Math.abs(by)<.01)view.turn=null;}
     if(view.on&&api.world?.camera){view.time+=dt;frame(api.world.camera);}
+    // What somebody does with his hands goes on for as long as the line is up.
+    const act=view.shots[view.line]?.act;if(act&&(view.acts+=dt)>AGAIN){view.acts=0;for(const id in act)cast.find(one=>one.npc.id===id)?.visual.gesture?.(act[id]);}
    }
    const camera=api.world?.camera;if(!camera||lean.radius===null||!(dt>0))return;
    if(lean.on){const k=1-Math.exp(-LEAN.rate*dt);camera.radius+=(Math.min(lean.radius,LEAN.radius)-camera.radius)*k;camera.beta+=(Math.max(lean.beta,LEAN.beta)-camera.beta)*k;}
    else if(lean.left>0){lean.left-=dt;const k=1-Math.exp(-LEAN.back*dt);camera.radius+=(lean.radius-camera.radius)*k;camera.beta+=(lean.beta-camera.beta)*k;if(lean.left<=0){lean.radius=lean.beta=null;}}
   },
-  clear(){endView();spots.length=0;const camera=api.world?.camera;if(camera&&lean.radius!==null){camera.radius=lean.radius;camera.beta=lean.beta;}lean.on=false;lean.radius=lean.beta=null;lean.left=0;rows=null;step=null;waiting=null;pair=null;},
+  clear(){endView();spots.length=0;others.length=0;asided.length=0;const camera=api.world?.camera;if(camera&&lean.radius!==null){camera.radius=lean.radius;camera.beta=lean.beta;}lean.on=false;lean.radius=lean.beta=null;lean.left=0;rows=null;step=null;waiting=null;pair=null;},
   get active(){return !!rows;},
   // The point main.js follows exactly while a shot is up; null: the play's own view.
   get cameraFocus(){return view.on?focus:null;},get shotUp(){return view.on;},

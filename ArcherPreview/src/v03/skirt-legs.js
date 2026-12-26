@@ -29,6 +29,10 @@ export const TASSET=Object.freeze({
 export const STIR=Object.freeze({wind:.011,windMost:.085,fall:.085,fallMost:.085,follow:11,low:1.7,
  // at a gallop the croup rises under what lies on it: from so many metres over where it stands, radians a metre, at most (came through for four pictures of every stride: 97 square centimetres)
  croupFrom:.006,croup:3,croupMost:.10});
+// On a bench with a wall at her back (the wagon's): what is behind her she sits on, and what is beside her lies on the seat. Until 2026-12-26 it hung through the boards like a bell, with
+// the cloth that closes it from within torn across the gap (his phone: grey shards under her skirt). For each strip, ahead first, round by her left: [how long it is drawn, lean of its
+// upper half, of its lower half] in radians; null: over the thighs, as the legs have it.
+export const PERCH=Object.freeze([null,null,[.42,.85,1.42],[.22,.12,.12],[.20,.04,.04],[.22,.12,.12],[.40,.82,1.36],null]);
 const N=8,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 const hipsTurn=new Quaternion(),frame=new Quaternion(),inverse=new Quaternion(),parent=new Quaternion(),lean=new Quaternion(),mix=new Quaternion();
 const up=new Vector3(),want=new Vector3(),axis=new Vector3(),centre=new Vector3(),point=new Vector3(),before=new Vector3(),along=new Vector3(),under=new Vector3();
@@ -58,13 +62,14 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  const sat=[0,0],aim=[[0,1],[0,1]];   // stiff strips: how far each thigh is raised over level (somebody sits on the ground), and which way it points
  let live=false,vx=0,vz=0,ready=false;const seat=new Vector3(),facing=new Quaternion(),unfacing=new Quaternion();let scale=1;
  // astride(weight): 0 on her feet .. 1 on the horse, where the cloth itself has the shape (ride-cloth.js) and the strips stand still under it.
- let ridden=0,vy=0,quiet=false,croup=0;const stir=new Float64Array(N);
+ let ridden=0,perched=0,drawnUp=false,vy=0,quiet=false,croup=0;const stir=new Float64Array(N);
  // still: nothing stirs (she is getting on or off, and the cloth is worked out by itself: skirt-fall.js).
+ function perch(weight=0){perched=spec.stiff?0:clamp(weight,0,1);}
  // How far the horse's croup stands over where it does at rest (metres; skirt-drop.js).
  function heave(up=0){croup=clamp((up-STIR.croupFrom)*STIR.croup,0,STIR.croupMost);}
  function astride(weight=0,still=false){ridden=spec.stiff?0:clamp(weight,0,1);quiet=still;if(!ridden)stir.fill(0);}
  const over=(a,s,i,dx,dz,apart,top)=>giveWay(a,reach(s,dx,dz,apart)-s[3]-spec.at[i],top-s[1],s[3]*(.80+(dz>0?.20:-.14)*dz*dz),L1[i]+L2[i]);
- function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.x=s.y=0;}stir.fill(0);live=false;vx=vy=vz=0;}
+ function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.a.scaling.setAll(1);s.x=s.y=0;}drawnUp=false;stir.fill(0);live=false;vx=vy=vz=0;}
  function update(seconds){
   if(!(seconds>0))return;
   line[0].computeWorldMatrix(true);for(let i=1;i<line.length;i++){line[i].markAsDirty();line[i].computeWorldMatrix();}
@@ -116,25 +121,29 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
   for(let i=0;i<N;i++){
    const [dx,dz]=DIR[i],s=strips[i];axis.copyFromFloats(-dz,0,dx);let x=s.x,y=s.y;
    if(ridden){const to=quiet||dz>.01?0:clamp(-(vx*dx+vz*dz)*STIR.wind,0,STIR.windMost)+clamp(-vy*STIR.fall,0,STIR.fallMost)*(.4-.6*dz);stir[i]+=(to-stir[i])*(1-Math.exp(-seconds*STIR.follow));const up=dz>.01?0:croup*(.3-.7*dz);x+=(stir[i]+up*.4-x)*ridden;y+=(stir[i]*STIR.low+up*1.4-y)*ridden;}
+   if(perched||drawnUp){const p=PERCH[i];if(p){x+=(p[1]-A1[i]-x)*perched;y+=(p[2]-A2[i]-y)*perched;}s.a.scaling.setAll(p?1+(p[0]-1)*perched:1);}
    Quaternion.InverseToRef(hips.absoluteRotationQuaternion,parent);Quaternion.RotationAxisToRef(axis,x,lean);parent.multiplyToRef(frame,mix);mix.multiplyToRef(lean,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();
    // the second joint against the first, both about the same line
    Quaternion.RotationAxisToRef(axis,y-x,s.b.rotationQuaternion);
    s.a.markAsDirty();s.b.markAsDirty();
   }
+  drawnUp=perched>0;
  }
  // How deep a point of the world stands in the skirt, as it hung after the last update, and the shortest way out (a unit vector, into `away`).
  // Less than nothing: so far outside; -1: nowhere near, above the waist or below the hem.
- const spot=new Vector3();
- // girth: what is round the point (a sleeve) meets a bag sooner.
- function inside(at,away,girth=0){
-  if(!ready||ridden>.5)return -1;spot.copyFrom(at).subtractInPlace(seat);spot.rotateByQuaternionToRef(unfacing,spot);spot.scaleInPlace(1/scale);const r=Math.hypot(spot.x,spot.z),low=y0-spec.hips-spot.y;if(low<-.03||r<1e-4)return -1;
+ const spot=new Vector3(),TOP=Math.min(-.05,...spec.bumps.map(b=>b.from-.02));
+ // girth: what is round the point (a sleeve) meets a bag sooner. soft: for cloth that comes to rest on it: over the waist there is less and less of it, and none at the bag's
+ // own top (TOP). Asked without, it ends at once 3 cm over the waist, in the middle of the bag's slope, and what lay there fell in and was thrown out again every frame.
+ function inside(at,away,girth=0,soft=false){
+  if(!ready||ridden>.5)return -1;spot.copyFrom(at).subtractInPlace(seat);spot.rotateByQuaternionToRef(unfacing,spot);spot.scaleInPlace(1/scale);const r=Math.hypot(spot.x,spot.z),low=y0-spec.hips-spot.y;if(low<(soft?TOP-.12:-.03)||r<1e-4)return -1;
   const round=Math.atan2(spot.x,spot.z),q=((round/(2*Math.PI)*N)%N+N)%N,i0=Math.floor(q)%N,t=q-Math.floor(q);let wide=0,turn=0,sum=0;
   for(const [i,w] of [[i0,1-t],[(i0+1)%N,t]]){const s=strips[i],a=clamp(A1[i]+s.x,-.2,1.45),d=L1[i]*Math.cos(a);let lean,R;
    if(low<=d||L1[i]*Math.sin(a)+spec.at[i]>r&&low<d+.02){lean=a;R=spec.at[i]+Math.max(0,low)*Math.tan(a);}else{lean=clamp(A2[i]+s.y,-.3,1.45);const e=low-d;if(e>L2[i]*Math.cos(lean)+.01)continue;R=spec.at[i]+L1[i]*Math.sin(a)+e*Math.tan(lean);}
    wide+=R*w;turn+=lean*w;sum+=w;}
-  if(sum<.35)return -1;wide/=sum;turn/=sum;
+  if(sum<.35)return -1;wide*=(soft?smooth(TOP,-.03,low):1)/sum;turn/=sum;
   for(const b of spec.bumps){const off=Math.abs(Math.atan2(Math.sin(round-b.at),Math.cos(round-b.at)));wide+=(b.out+(b.wide<3?girth:0))*(1-smooth(b.wide*.75,b.wide*1.25,off))*smooth(b.from-.02,b.from+.01,low)*(1-smooth(b.to-.01,b.to+.02,low));}
-  const c=Math.cos(turn),deep=(wide-r)*c;if(!(deep>-.2))return -1;away.copyFromFloats(spot.x/r*c,Math.sin(turn),spot.z/r*c).rotateByQuaternionToRef(facing,away);return deep*scale;
+  // on a lap that lies level what lies on it comes off upward: no farther than the top
+  const c=Math.cos(turn),over=soft&&low>TOP?(low-TOP)/Math.max(.25,Math.sin(turn)):Infinity,deep=Math.min((wide-r)*c,over);if(!(deep>-.2))return -1;away.copyFromFloats(spot.x/r*c,Math.sin(turn),spot.z/r*c).rotateByQuaternionToRef(facing,away);return deep*scale;
  }
- return {strips,rest,update,inside,astride,heave,get need(){return [Array.from(need1),Array.from(need2)];}};
+ return {strips,rest,update,inside,astride,perch,heave,get need(){return [Array.from(need1),Array.from(need2)];}};
 }

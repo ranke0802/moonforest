@@ -18,12 +18,14 @@ import {shapeFace} from './face-care.js';
 import jeffreyLines from './data/face-line-jeffrey.json' with {type:'json'};
 import {castSpec,createDirectCastWorld} from './cast-direct.js';
 import {createCastLife} from './cast-life.js';
+import {createEyes} from './eye-line.js';
 import {lightenCast} from './cast-lighter.js';
 import {STANCES,createStance} from './villager-stance.js';
 import {createRunStep} from './cast-run.js';
 import {blockBodies} from './body-block.js';
 import {loadSharedPaint} from './shared-paint.js';
 import {careForClipsInTurn} from './joint-care.js';
+import {bossPreparationFrame,preparationCovered} from '../boss-preparation.js';
 import {OWN,postureOn,standWellInTurn} from './posture.js';
 
 // The driver (coachman), Halian (chief-son) and young Elena have models of their own (cast-direct.js,
@@ -36,6 +38,7 @@ export const CAST_MODELS=Object.freeze({
  youth:'moonforest-tripo-youth',
  chief:'moonforest-tripo-merchant',
 });
+const NECK=.62;   // the neck's share of a look aside: on these rigs a turn of the head alone pulls the jaw long
 const MODEL_HEIGHT=1.85,IDLE='Idle_Stand',GAZE_IN=.35,GAZE_OUT=.8,GAZE_LINGER=1.2,EYE_HEIGHT=1.45;
 // Living cast (2026-11-19, user: NPCs stood frozen): idle fidgets, a short
 // stroll around home when given room (roam), a stop and a look when the player
@@ -78,8 +81,8 @@ export const CAST_PROFILES=Object.freeze({
  // the same neck (living-face.js watch).
  joachim:Object.freeze({animRate:1,walkRate:1,fidgetChance:0,roamChance:0,notice:9,watches:true,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
  vivian:Object.freeze({animRate:.9,walkRate:1,fidgetChance:0,roamChance:0,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand'])}),
- // (The clip he speaks with is made of his idle: posture.js.)
- 'chief-son':Object.freeze({animRate:.96,walkRate:1,fidgetChance:0,roamChance:.4,fidgets:Object.freeze(['Idle_Stand']),talk:Object.freeze(['Idle_Stand','Talk_with_Hands_Open'])}),
+ // (The clip he speaks with, and his hand on the red cord of his sword, are made of his idle: posture.js.)
+ 'chief-son':Object.freeze({animRate:.96,walkRate:1,fidgetChance:.5,roamChance:.4,fidgets:Object.freeze(['Touch_Cord','Idle_Stand']),talk:Object.freeze(['Talk_with_Hands_Open']),habit:'Touch_Cord'}),
 });
 // Who runs when the pace asks for it (cast-run.js), instead of a walk played ever faster.
 const RUNNERS=new Set(['youth','trainee-boy','trainee-girl']);
@@ -89,9 +92,13 @@ const LINES=Object.freeze({youth:jeffreyLines});
 const PASS=Object.freeze({aside:.35,near:.95}),crowd=[],stepTo={x:0,z:0},stepFrom={x:0,z:0};
 const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});
 // What the living face may do of itself (cast-life.js): look about when nobody is there; only breathe under a story's own pose; and nothing else than what it is told on a held seat.
-const AT_EASE=Object.freeze({look:true,breath:1}),TOLD=Object.freeze({look:false,breath:.8}),SEATED=Object.freeze({look:true,breath:.8});
+const AT_EASE=Object.freeze({look:true,breath:1}),TOLD=Object.freeze({look:false,breath:.8}),SEATED=Object.freeze({look:true,breath:1,seated:true}),LAID=Object.freeze({look:false,breath:.8,seated:true});
 // Seconds somebody held in a seat goes on looking at whom he has just spoken to (look()).
 const LOOK_AFTER=1.4;
+// Held in a seat with somebody beside him: seconds (at least, at random) that he looks at them, and at the road before him.
+const HEED=Object.freeze({speaks:[[1.7,1.3],[.9,.9]],listens:[[1.2,.9],[3.6,3.4]]});
+// Seconds between two of the same gesture in a conversation, and until a habit shows in it.
+const TALK_GAP=25,HABIT_AFTER=5;
 const STANCE_FADE=.45,NO_STANCE=Object.freeze({apply(){}});
 const RETRY_LIMIT=3,RETRY_MS=2500,LATE_RETRY_MS=30000;
 const UP=new Vector3(0,1,0),clamp=(value,limit)=>Math.max(-limit,Math.min(limit,value));
@@ -183,7 +190,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   const direct=castSpec(key)??null,assetId=direct?.id??CAST_MODELS[key];
   if(!assetId)return fallback(scene,key,{id});
   const spec=ACTOR_VISUALS[key]??{label:key,height:1.7},scale=(spec.height??1.7)/(direct?.height??MODEL_HEIGHT);
-  let directWorld=null,lighter=null,line=null,life=null,attention=null,attended=0;
+  let eyes=null,directWorld=null,lighter=null,line=null,life=null,attention=null,attended=0,heeds=false,heedLeft=1.5,talked=false;
   const instanceId=`v03-cast-${String(id).replace(/[^A-Za-z0-9._:-]/g,'-')}-${++serial}`;
   let pose=null,ready=false,disposed=false,npc=null,block=null,wake=null,overlay=null,overlayEvery=0;
   let clock=Math.random()*4,watch=null,gaze=null,calm=null,run=null,calmWeight=CALM.rest,stance=null,stanceWeight=1,gazeWeight=0,releaseAt=0,time=0,pending=0;const eye=new Vector3();
@@ -211,7 +218,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    if(!scene.isDisposed)setTimeout(()=>{if(!disposed&&!scene.isDisposed)void spawn();},++attempts<=RETRY_LIMIT?RETRY_MS*attempts:LATE_RETRY_MS)?.unref?.();
   };
   // The face on the pose of this frame. at: somebody to look at, by the neck of living-face.js; undefined: the gaze below has done it.
-  const alive=(record,dt,may,at)=>{const living=record.living;if(!living)return;living.set(may);if(at!==undefined)living.watch(at);living.update(dt);};
+  const alive=(record,dt,may,at)=>{const living=record.living;if(!living)return;living.set(may);if(at!==undefined)living.watch(at,NECK);living.update(dt);};
   // Pose the root directly: the shared runtime's own setters refuse records
   // once its map bookkeeping moves on, and this actor is owned by the story.
   const apply=record=>{const root=record.encounter.actor,yaw=pose.yaw,p=pose.position;root.position.copyFromFloats(p[0],p[1],p[2]);root.rotationQuaternion?.copyFromFloats(0,Math.sin(yaw/2),0,Math.cos(yaw/2));root.computeWorldMatrix(true);};
@@ -269,15 +276,16 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    }
    return false;
   }
-  // The next talk clip the model has: a missing one is skipped, so a rig with a single talk clip
-  // does not repeat it back to back (it rests on its idle in between).
+  // In a conversation he stands and listens; the hand goes up while he speaks himself, and never twice within TALK_GAP seconds in the same way; what is a habit of his
+  // (CAST_PROFILES habit) he does once in it, while he listens (user 2026-12-26: "대화 중 이런 행동 나오는건 좋다고 봄. 반복적으로 계속 나오지만 않으면 됨"). Until then the talk clips
+  // followed on each other for as long as the window was open.
+  const said=new Map();let talked2=0,habitDone=false;
   function nextTalk(record){
-   for(let i=0;i<roleTalk.length;i++){
-    live.talkIndex=(live.talkIndex+1)%roleTalk.length;const clip=roleTalk[live.talkIndex];
-    if(clip!==live.clip&&length(record,clip)){play(record,clip);return;}
-   }
-   const rest=idleClip(record);if(rest!==live.clip&&length(record,rest)){play(record,rest);return;}
-   if(length(record,roleTalk[live.talkIndex]))play(record,roleTalk[live.talkIndex]);
+   const speaks=record.living?record.living.speaking===true:true,rest=idleClip(record);let next=null;
+   if(speaks)for(let i=0;i<roleTalk.length&&!next;i++){live.talkIndex=(live.talkIndex+1)%roleTalk.length;const clip=roleTalk[live.talkIndex];if(clip!==rest&&length(record,clip)&&!(time-(said.get(clip)??-99)<TALK_GAP))next=clip;}
+   else if(profile.habit&&!habitDone&&time-talked2>HABIT_AFTER&&length(record,profile.habit)){next=profile.habit;habitDone=true;}
+   if(next)said.set(next,time);else next=rest;
+   if(next!==live.clip&&length(record,next))play(record,next);
   }
    function behave(record,dt){
    live.yaw??=pose.yaw;live.next-=dt;
@@ -285,6 +293,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    const player=live.roam?.player?.()??null,at=watch?.();
    const base=idleClip(record),canWalkTurn=length(record,WALK)>0;
    if(at){
+    if(live.mode!=='talk'){talked2=time;habitDone=time-(said.get(profile.habit)??-99)<TALK_GAP;}
     // In conversation: step around with Casual_Walk when facing away, then talk with the hands.
     const wantYaw=Math.atan2(at.x-pose.position[0],at.z-pose.position[2]);
     live.mode='talk';
@@ -300,7 +309,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     }else{
      turnToward(wantYaw,dt*2.1);
     }
-    if(!roleTalk.includes(live.clip)||live.clipTime>=length(record,live.clip))nextTalk(record);
+    if(live.gestureLeft>0)live.gestureLeft-=dt;
+    if(live.clip===base||live.clip===WALK||live.clipTime>=length(record,live.clip)-(live.clip===base?0:FADE))nextTalk(record);
     return;
    }
    // Out of a conversation the actor rests on the standing idle first: a fidget drawn here was cut 2.5 s in.
@@ -407,7 +417,10 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      apply(record);
      if(!heldSampled||overlay){record.clipId=held.clip;record.clock=clock;record.loop=false;try{record.sampler.sample(heldSample,clock,false);}catch{return;}heldSampled=true;}
      if(overlay){try{const every=overlay(record.encounter.actor,record.encounter.asset,dt);overlayEvery=typeof every==='number'?every:0;}catch(error){overlay=null;console.warn('[MoonForest 0.4] cast pose stopped',error);}}
-     attended=record.living?.speaking?LOOK_AFTER:attended-dt;alive(record,dt,overlay?TOLD:SEATED,attention&&attended>0?attention:null);
+     // On the bench, with the reins (wagon-reins.js: `rides`), he looks about, breathes and turns to whom he speaks; under any other pose of the story he is told what to do. Until 2026-12-26
+     // the reins counted as such a pose, and he sat there like a doll ("엘레나는 깜빡이고 자연스러운데 생활반응도 없음").
+     const talks=record.living?.speaking===true;if(talks)attended=LOOK_AFTER;else attended-=dt;if((heedLeft-=dt)<=0){heeds=!heeds;const row=HEED[talks?'speaks':'listens'][heeds?0:1];heedLeft=row[0]+Math.random()*row[1];}else if(talks&&!talked){heeds=true;heedLeft=HEED.speaks[0][0]+Math.random()*HEED.speaks[0][1];}talked=talks;
+     alive(record,dt,overlay&&!overlay.rides?LAID:SEATED,attention&&(overlay&&!overlay.rides?attended>0:heeds)?attention:null);
      return;
     }
     const cur=length(record,live.clip)||4,w=live.fade>0?1-live.fade/FADE:1;
@@ -428,24 +441,27 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     if(releaseAt&&time>=releaseAt){watch=null;releaseAt=0;}
     const at=watch?.()??live.face;
     gazeWeight=at?Math.min(1,gazeWeight+dt/GAZE_IN):Math.max(0,gazeWeight-dt/GAZE_OUT);
-    if(at)eye.set(at.x,(at.y??pose.position[1])+EYE_HEIGHT,at.z);
-    if(profile.watches&&record.living)alive(record,dt,AT_EASE,at?eye:null);
+    // Their eyes, where they are (at.eyes), else a grown man's height over their feet.
+    if(at&&at.eyes?.(eye)!==true)eye.set(at.x,(at.y??pose.position[1])+EYE_HEIGHT,at.z);
+    if(record.living)alive(record,dt,at&&!profile.watches?TOLD:AT_EASE,at?eye:null);
     else{if(gazeWeight>0){gaze??=createGaze(record.encounter.asset);gaze?.apply(eye,ease(gazeWeight)*(watch?1:.7));}alive(record,dt,gazeWeight>0||drive?TOLD:AT_EASE,null);}
    },
   };
   let pendingSpawn=null;
   const runtimeFor=()=>direct?Promise.resolve().then(()=>{const world=getWorld();watchScene(world);return directWorld??=createDirectCastWorld(world,direct,direct.shared?{load:loadSharedPaint,...directOptions}:directOptions);}):ensure();
+  // One slice a frame while the game goes on; behind a loading picture, one after the other.
+  const ownTime=()=>preparationCovered()?new Promise(resolve=>setTimeout(resolve,0)):bossPreparationFrame();
   const spawn=()=>pendingSpawn??=runtimeFor().then(async world=>{
    npc=world;if(disposed)return;if(!pose)await new Promise(resolve=>{wake=resolve;});
    if(disposed)return;
    line?.dispose();line=null;life?.dispose();life=null;lighter?.dispose();lighter=null;run=null;try{world.remove(instanceId,{persist:false});}catch{}
-   ownIdle=null;await world.add(assetId,{instanceId,...transform(),clipId:IDLE,loop:true,persist:false});
+   eyes=null;ownIdle=null;await world.add(assetId,{instanceId,...transform(),clipId:IDLE,loop:true,persist:false});
    if(disposed){world.remove(instanceId,{persist:false});return;}
    if(block){block.dispose();block=null;}
    world.setTransform(instanceId,transform());
    const rec=world.get(instanceId);if(rec?.ready&&!length(rec,live.clip))live.clip=idleClip(rec);
    // The residents share their clips: whoever comes first has them put right (a model of its own did it while it was built).
-   if(rec?.ready&&!direct){await standWellInTurn(rec.encounter?.asset,{id:assetId,root:rec.encounter?.actor,tall:(spec.height??1.7)/scale},()=>new Promise(resolve=>setTimeout(resolve,0)));if(disposed)return;await careForClipsInTurn(rec.encounter?.asset,{id:assetId,scene},()=>new Promise(resolve=>setTimeout(resolve,0)));if(disposed)return;}
+   if(rec?.ready&&!direct){await standWellInTurn(rec.encounter?.asset,{id:assetId,root:rec.encounter?.actor,tall:(spec.height??1.7)/scale},ownTime);if(disposed)return;await careForClipsInTurn(rec.encounter?.asset,{id:assetId,scene},ownTime);if(disposed)return;}
    // From here on the body moves: its face, its lines and its lighter copies come to it as they are made.
    ready=true;actors.add(actor);
    if(rec?.ready&&LINES[key]){
@@ -500,7 +516,10 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // Another pace on the way he is on.
    pace(speed){live.walkSpeed=speed;},
    get walking(){return live.mode==='walk'&&live.walkYaw!==null;},get yaw(){return pose?.yaw;},
-   gesture(clip){const record=npc?.get?.(instanceId);if(record?.ready&&!length(record,clip)&&STAND_IN[clip])clip=STAND_IN[clip];if(!record?.ready||!length(record,clip))return;if(sleeping)actor.tick(0,true);live.mode='idle';live.turning=false;play(record,clip);live.gestureLeft=Math.min(2.2,length(record,clip));},
+   gesture(clip){const record=npc?.get?.(instanceId);if(record?.ready&&!length(record,clip)&&STAND_IN[clip])clip=STAND_IN[clip];if(!record?.ready||!length(record,clip))return;if(sleeping)actor.tick(0,true);live.mode='idle';live.turning=false;
+    // Asked for again while the hand is there: it stays there (the way to it is gone already).
+    if(clip===live.clip&&clip===profile.habit&&live.clipTime>2){live.from=clip;live.fromTime=live.clipTime;live.fromStill=false;live.fade=FADE;live.clipTime=1.4;}
+    play(record,clip);live.gestureLeft=Math.min(2.2,length(record,clip));},
    // A story pose over the idle clip (lying thrown, pushing the wagon):
    // fn(root, asset, dt) runs each frame after the clip is sampled and may
    // set the root and turn bones; null hands the body back. It may return
@@ -544,9 +563,15 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     else if(!on)releaseAt=time+GAZE_LINGER;
    },
    // Speaks: the mouth moves for so many seconds (living-face.js); 0: is silent. mood: the face for this line.
-   speak(seconds,mood=null){npc?.get?.(instanceId)?.living?.speak?.(seconds,mood);},
+   speak(seconds,mood=null,text=null){npc?.get?.(instanceId)?.living?.speak?.(seconds,mood,text);},
    // Whom somebody held in a seat (hold()) looks at while he speaks and a moment after, a point in the world; null: the road before him.
    look(at=null){attention=at;},
+   // The middle between his eyes, in the world (eye-line.js); false while there is no body to have them.
+   eyes(out){
+    const record=npc?.get?.(instanceId),own=record?.ready?eyes??=record.living?.eyes??createEyes(record.encounter.asset.transformNodes,key==='apprentice-elena'?'elena':key):null;if(!own||!pose)return false;
+    // as he was last drawn, carried to where he has been put since (the wagon rolls on)
+    own.at(out,true);const root=record.encounter.actor.position,p=pose.position;out.x+=p[0]-root.x;out.y+=p[1]-root.y;out.z+=p[2]-root.z;return true;
+   },
    dispose(){
     disposed=true;attention=null;actors.delete(actor);block?.dispose();line?.dispose();line=null;life?.dispose();life=null;
     if(wake){const resolve=wake;wake=null;resolve();}

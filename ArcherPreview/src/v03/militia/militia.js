@@ -40,6 +40,8 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  const between=([a,b])=>a+random()*(b-a),words=list=>wordsOf(list,language()),pick=list=>list[Math.floor(random()*list.length)%list.length];
  const memberOf=id=>{const cast=story.people;if(cast)for(let i=0;i<cast.length;i++)if(cast[i].npc.id===id)return cast[i];return null;};
 
+ // Where he has it when it is not in his hand: across his back, or at his hip.
+ const worn=f=>f.spec.hip?'hip':'back';
  // ---- one villager ----
  function rowOf(member){
   const id=member.npc.id;let f=rows.get(id);if(f&&f.member===member)return f;if(f)forget(f);
@@ -52,7 +54,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  }
  function forget(f){
   dropPrey(foes(),f.prey);f.prey.open=false;const at=line.indexOf(f);if(at>=0)line.splice(at,1);
-  for(const band of f.bands)band.dispose();f.bands.length=0;f.body=null;arms?.store(f.spec.weapon,{cut:true});rows.delete(f.id);
+  for(const band of f.bands)band.dispose();f.bands.length=0;f.body=null;arms?.store(f.spec.weapon,{cut:true});if(f.spec.sheath)arms?.store(f.spec.sheath,{cut:true});rows.delete(f.id);
  }
  // After the clip of this frame, before it is drawn.
  function draw(f,root,asset,dt){
@@ -60,11 +62,24 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   if(!f.body||f.body.root!==root){try{f.body=makeBody({drill,root,asset,height:f.visual.height??1.75,grip:MILITIA_GRIPS[f.id]??null});}catch(error){f.body=null;f.visual.layer?.(null);console.warn('[MoonForest 0.4] militia body',f.id,error);return false;}}
   if(f.seen>.35)f.body.forget();f.seen=0;if(f.what.pose==='down'&&arms)lean(f,root);const own=f.body.draw(f.what,dt),weapon=arms?.get(f.spec.weapon);
   if(weapon){
-   if(f.want&&f.want!=='rack'&&f.want!==weapon.where)weapon.put(f.want,f.want==='ground'?groundSeat(f,root):f.body.seats[f.want](weapon.spec),{cut:weapon.where===null});
-   if(f.want&&f.want===weapon.where)weapon.step(dt,f.want==='ground'?f.body.raise:0);
+   if(f.want&&f.want!=='rack'&&f.want!==weapon.where)weapon.put(f.want,f.want==='ground'?groundSeat(f,root):f.body.seats[f.want](weapon.spec,f.want==='hip'?f.spec.hip:undefined),{cut:weapon.where===null});
+   const swings=f.spec.hip?hangs(f,root,dt):null;if(f.want&&f.want===weapon.where)weapon.step(dt,f.want==='ground'?f.body.raise:0,f.want==='hip'?swings:null);
+   // The sheath stays where it is, whatever he does with the sword.
+   const sheath=f.spec.sheath?arms.get(f.spec.sheath):null;if(sheath&&f.want){if(sheath.where!=='hip'||sheath.on!==root)sheath.put('hip',f.body.seats.hip(sheath.spec,f.spec.hip),{cut:true});sheath.on=root;sheath.step(dt,0,swings);}
   }
   if(f.hurt&&!f.bands.length)bind(f,root,asset);
   return own;
+ }
+ // What hangs from a belt goes after the hips: a little back and forth, and to the side, as they are shaken; a turn about the loops it hangs by. Its own time is long and it is soon still.
+ const HANG=Object.freeze({pull:62,damp:7.5,most:.10}),AHEAD=new Vector3(0,0,1),shaken=new Vector3(),ahead3=new Vector3(),tilt=new Quaternion(),lean3=new Quaternion();
+ function hangs(f,root,dt){
+  const s=f.sway??={a:0,b:0,va:0,vb:0,x:NaN,z:0,vx:0,vz:0,turn:new Quaternion(),at:new Vector3()},hips=f.body.rig.joint('Hips').node;hips.computeWorldMatrix(true);const p=hips.getAbsolutePosition();if(!(dt>0))return s;
+  const vx=(p.x-s.x)/dt,vz=(p.z-s.z)/dt;if(!Number.isFinite(vx)||Math.hypot(vx,vz)>9){s.a=s.b=s.va=s.vb=s.vx=s.vz=0;s.x=p.x;s.z=p.z;return s;}
+  const k=1-Math.exp(-dt*14),nx=s.vx+(vx-s.vx)*k,nz=s.vz+(vz-s.vz)*k;shaken.set(nx-s.vx,0,nz-s.vz);s.vx=nx;s.vz=nz;s.x=p.x;s.z=p.z;root.getDirectionToRef(AHEAD,ahead3);ahead3.y=0;ahead3.normalize();
+  s.va+=shaken.x*ahead3.x+shaken.z*ahead3.z;s.vb+=shaken.x*ahead3.z-shaken.z*ahead3.x;
+  for(let left=Math.min(dt,.1);left>1e-5;left-=1/120){const h=Math.min(left,1/120);s.va+=(-s.a*HANG.pull-s.va*HANG.damp)*h;s.vb+=(-s.b*HANG.pull-s.vb*HANG.damp)*h;s.a+=s.va*h;s.b+=s.vb*h;}
+  const a=Math.max(-HANG.most,Math.min(HANG.most,s.a)),b=Math.max(0,Math.min(HANG.most*.5,s.b));Quaternion.RotationAxisToRef(shaken.set(ahead3.z,0,-ahead3.x),a,tilt);Quaternion.RotationAxisToRef(ahead3,b*f.body.left,lean3);lean3.multiplyToRef(tilt,s.turn);
+  const g=f.spec.hip.grip,size=root.scaling.x||1;s.at.copyFrom(p);s.at.y+=g[0]*size;s.at.addInPlaceFromFloats(ahead3.x*g[1]*size+ahead3.z*f.body.left*g[2]*size,0,ahead3.z*g[1]*size-ahead3.x*f.body.left*g[2]*size);return s;
  }
  // Beside him on the ground, for his hand to lean on: a shaft on its butt, a blade on its point.
  function groundSeat(f,root){
@@ -112,7 +127,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   for(let i=0;i<cast.length;i++){
    const member=cast[i],spec=fighters[member.npc.id];if(!spec||!member.visual.layer)continue;const hurt=wounds.is(member.npc.id);if(!hurt&&!spec.always&&!rows.has(member.npc.id))continue;
    const f=rowOf(member);if(line.includes(f))continue;
-   if(spec.always&&arms?.get(spec.weapon)&&!f.want){f.want='back';}
+   if(spec.always&&arms?.get(spec.weapon)&&!f.want){f.want=worn(f);}
    setHurt(f,hurt);if(f.moveHome)settle(f);
    if((f.want||f.hurt||f.body&&!f.body.done)&&!f.visual.layered)f.visual.layer(f.layer);
    // The weapon he walked home with is back in its place as soon as nobody sees it.
@@ -172,7 +187,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  }
  function release(f,won){
   const fell=f.mode==='down';f.prey.open=false;f.foe=null;f.what.pose=f.what.stroke=f.what.reach=null;f.what.arms=false;f.what.speed=0;
-  if(f.want)f.want='back';f.visual.drive?.(null);f.maxHp=f.bar.brain.maxHp=f.spec.hp;f.hp=f.maxHp;f.mode='';f.back=1;f.left=2.2+random()*2.2;f.member.x=f.x;f.member.z=f.z;
+  if(f.want)f.want=worn(f);f.visual.drive?.(null);f.maxHp=f.bar.brain.maxHp=f.spec.hp;f.hp=f.maxHp;f.mode='';f.back=1;f.left=2.2+random()*2.2;f.member.x=f.x;f.member.z=f.z;
   if(won&&tells()){if(f.earned)wounds.owe(f.id);else if(f.owed)wounds.quit(f.id);}f.owed=f.earned=false;
   if(fell&&won){wounds.hurt(f.id);setHurt(f,true);}else if(f.hurt)f.what.pose='hurt';
  }
@@ -279,8 +294,8 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
     turn(f,RACK.yaw+Math.PI,dt,12);sync(f,0);f.left-=dt;if(f.left<MILITIA.take*.45&&f.want!=='hand')f.want='hand';if(f.left<=0){w.pose=null;w.arms=true;f.mode='post';}
     return;}
    case 'draw':{
-    // From his own back.
-    if(f.left<=0){f.left=MILITIA.draw;w.pose='behind';}sync(f,0);f.left-=dt;if(f.left<MILITIA.draw*.4)f.want='hand';if(f.left<=0){w.pose=null;w.arms=true;f.mode='post';}return;}
+    // From his own back, or his hip.
+    if(f.left<=0){f.left=MILITIA.draw;w.pose=f.spec.hip?'across':'behind';}sync(f,0);f.left-=dt;if(f.left<MILITIA.draw*.4)f.want='hand';if(f.left<=0){w.pose=null;w.arms=true;f.mode='post';}return;}
    case 'post':{
     const p=postOf(f),x=p.x,z=p.z,far=Math.hypot(x-f.x,z-f.z);w.pose=null;w.arms=true;f.prey.open=far<9;
     if(far<.7||f.stuck>1.2&&far<2.6||f.prey.open&&chooseFoe(f)){f.mode='fight';f.goalX=NaN;return;}
@@ -290,7 +305,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
    case 'down':{
     sync(f,0);w.pose='down';return;}
    case 'rest':{
-    w.arms=false;w.stroke=null;w.pose=null;f.want='back';f.prey.open=false;if(yieldWay(f,dt))return;const p=postOf(f),x=p.x,z=p.z;if(Math.hypot(x-f.x,z-f.z)>.8)go(f,x,z,MILITIA.stride,dt);else{turn(f,.05*f.spec.post[0],dt,3);sync(f,0);}return;}
+    w.arms=false;w.stroke=null;w.pose=null;f.want=worn(f);f.prey.open=false;if(yieldWay(f,dt))return;const p=postOf(f),x=p.x,z=p.z;if(Math.hypot(x-f.x,z-f.z)>.8)go(f,x,z,MILITIA.stride,dt);else{turn(f,.05*f.spec.post[0],dt,3);sync(f,0);}return;}
    default:{
     f.prey.open=true;w.arms=true;f.want='hand';if(!f.shouted&&clock>=sayAt&&SHOUTS[f.id]&&random()<dt*.7){f.shouted=true;say(f,f.owed?SHOUTS.owed:SHOUTS[f.id]);}
     if(w.stroke){
@@ -325,7 +340,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   prepare(map){
    if(disposed||!api.world?.scene||typeof api.world.scene.getUniqueId!=='function')return Promise.resolve(false);
    if(armsMap!==map||!arms){
-    arms?.dispose();arms=null;armsMap=map;const village=map==='village',always=Object.values(fighters).filter(row=>row.always).map(row=>row.weapon),here=village||content?.NPCS?.some?.(npc=>npc.map===map&&fighters[npc.id]?.always);
+    arms?.dispose();arms=null;armsMap=map;const village=map==='village',always=Object.values(fighters).filter(row=>row.always&&content?.NPCS?.some?.(npc=>npc.map===map&&fighters[npc.id]===row)).flatMap(row=>row.sheath?[row.weapon,row.sheath]:[row.weapon]),here=village||content?.NPCS?.some?.(npc=>npc.map===map&&fighters[npc.id]?.always);
     if(here){arms=makeArms({scene:api.world.scene,wanted:village?null:always,rack:village?RACK:null,heightAt:ground});}
    }
    drillJob??=Promise.resolve(getDrill()).then(value=>{drill=value;}).catch(error=>{drillJob=null;console.warn('[MoonForest 0.4] militia drill',error);});

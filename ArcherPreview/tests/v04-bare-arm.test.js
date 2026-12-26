@@ -47,5 +47,5 @@ test('what is laid flat goes with the arm alone, the rims keep their own weights
 });
 test('she ties it in their first scene, and from the next step on it is there',()=>{
  const ko=elenaJournal('ko'),[quest,step]=ko.RIBBON.split('/'),steps=ko.QUESTS.find(one=>one.id===quest).steps.map(one=>one.id);assert.equal(steps[steps.indexOf(step)-1],'meet');
- const line=ko.DIALOGUES['c2-meet'].find(one=>one.cue?.ribbon);assert.match(line.text,/보랏빛 끈을 풀었다/);
+ const line=ko.DIALOGUES['c2-meet'].find(one=>one.cue?.ribbon);assert.match(line.text,/보랏빛 끈을 풀어 그의 팔에 묶어 주었다/);
 });

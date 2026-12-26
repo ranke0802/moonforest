@@ -12,11 +12,27 @@ import {createPartyBody} from '../src/v03/party/party-body.js';
 import {createStageDirector} from '../src/v03/party/stage-director.js';
 import {bareCast} from './helpers/cast-rig.js';
 import {bareStage} from './helpers/party-stage.js';
+import {elenaJournal} from '../src/v03/data/chapter2.js';
+import {HINGES,bonesOf} from '../src/v03/joint-settle.js';
+import {createMeter} from './helpers/joint-angles.js';
+import {Matrix} from '@babylonjs/core';
 
 (0,eval)(readFileSync(new URL('../scripts/check-penetration.js',import.meta.url),'utf8'));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),skins=body=>body.record.encounter.asset.meshes.filter(m=>m.getTotalVertices?.()&&m.skeleton&&!/outline|ink/i.test(m.name)&&!m.metadata?.moonforestOutline);
 const at=(p,m,i)=>[p[i*3]*m[0]+p[i*3+1]*m[4]+p[i*3+2]*m[8]+m[12],p[i*3]*m[1]+p[i*3+1]*m[5]+p[i*3+2]*m[9]+m[13],p[i*3]*m[2]+p[i*3+1]*m[6]+p[i*3+2]*m[10]+m[14]];
 const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+function handOf(hers,side){
+ const hand=[],name=new RegExp('^(?:'+side+'Hand|hand_\\w+'+side[0]+'$)');
+ for(const mesh of skins(hers)){mesh.skeleton.prepare(true);const p=mesh.getPositionData(true,true),m=mesh.computeWorldMatrix(true).m,joints=mesh.getVerticesData('matricesIndices'),w=mesh.getVerticesData('matricesWeights');
+  for(let i=0;i<p.length/3;i++){let most=0,joint=0;for(let k=0;k<4;k++)if(w[i*4+k]>most){most=w[i*4+k];joint=joints[i*4+k];}if(name.test(mesh.skeleton.bones[joint].name.replace('mixamorig:','')))hand.push(at(p,m,i));}}
+ return hand;
+}
+// Her joints in degrees (helpers/joint-angles.js).
+function meterOf(asset,hinge){
+ const made=new Map(bonesOf(asset).map(row=>[row.node,row])),all=[],index=new Map(),visit=node=>{if(index.has(node))return index.get(node);const up=node.parent&&node.parent.name!=='__root__'&&made.has(node.parent)?visit(node.parent):-1;index.set(node,all.length);all.push({node,parent:up});return all.length-1;};
+ for(const node of made.keys())visit(node);const meter=createMeter(all.map(({node,parent})=>({name:node.name,parent,bind:Array.from(Matrix.Compose(Vector3.One(),made.get(node).restQ,made.get(node).restP).m)})),{flexTo:{L:hinge[0],R:hinge[1]}});
+ return ()=>{for(const one of all)one.node.computeWorldMatrix(true);return meter.measure(i=>all[i].node.getWorldMatrix().m);};
+}
 // The nearest a hand's skin comes to him: to the corners, the edges' middles and the middle of each of his triangles nearby.
 function reach(hers,his,side){
  const hand=[],name=new RegExp('^(?:'+side+'Hand|hand_\\w+'+side[0]+'$)');
@@ -38,7 +54,6 @@ async function scene(t){
 const root=body=>body.record.encounter.actor,worst=(a,b,parts)=>Math.max(0,...checkPenetration(root(a),root(b)).parts.filter(row=>parts.test(row.part)).map(row=>row.depth));
 for(const [name,cue] of [
  ['on the arm he holds out (E22)',{set:'gate',cam:'hands',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'arm',at:[-.02,.72,170]}}],
- ['at the ribbon on his upper arm (E22)',{set:'gate',cam:'ribbon',j:{pose:'sitOffer',look:'e'},e:{pose:'kneelTie',look:'arm',at:[0,.62,166]}}],
  ['on his breast where he fell (E30)',{set:'fallen',cam:'near',e:{pose:'kneelLow',look:'arm'}}],
 ])test('her hands lie '+name+', and she is nowhere in him',async t=>{
  const s=await scene(t),e=s.bodies.get('elena'),j=s.bodies.get('joachim');await Promise.all([s.director.open(cue),wait(0)]);assert.ok(s.director.active);s.frames(90);
@@ -48,12 +63,23 @@ for(const [name,cue] of [
   assert.ok(worst(e,j,/^(hand|arm)/)<=.022,moment+": hands in him");assert.ok(worst(e,j,/^(head|body|leg)/)<=.012,moment+": she in him");
  }
 });
-// Filmed 2026-12-23: in the first moments of the ribbon's shot her hands came up through his forearm from the pose before.
-test('the ribbon’s shot begins with her hands at the ribbon, not on their way there through his arm',async t=>{
- const s=await scene(t),e=s.bodies.get('elena'),j=s.bodies.get('joachim');
- await Promise.all([s.director.open({set:'gate',cam:'ej',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'j',at:[-.02,.72,170]}}),wait(0)]);assert.ok(s.director.active);s.frames(60);
- s.director.line({cue:{cam:'ribbon',ribbon:1,e:{pose:'kneelTie',look:'arm',at:[0,.62,166]}}});
- for(let i=0;i<6;i++){s.frames(i?2:1);const hands=['Left','Right'].map(side=>reach(e,j,side));for(const d of hands)assert.ok(d<.02,i+': '+hands.map(v=>(v*100).toFixed(1)+' cm').join(', '));assert.ok(worst(e,j,/^(hand|arm)/)<=.022,i+': hands in him');}
+// User 2026-12-26: "천 묶을때 손가락 관통함. 어깨 자세 불편해보임." Every time she ties the ribbon: an end is between the fingers of each hand until the knot is drawn, no finger is in his arm, his armour or
+// the other hand, her elbows are bent and her arms low, and he leaves her an arm at rest. From the first frame of the shot (filmed 2026-12-23: her hands came up through his forearm then).
+const told=(id,text)=>{const lines=elenaJournal('ko').DIALOGUES[id],at=lines.findIndex(line=>line.text?.includes(text));assert.ok(at>0,id+' '+text);return {cues:lines.slice(0,at+1).map(line=>line.cue)};};
+for(const [name,{cues},wide] of [['kneeling at his side (E22)',told('c2-meet','보랏빛 끈')],['on the tower (E27)',told('c2-moon','저번에도'),true],['on their feet (E30)',told('c2-water','한 번 더 돌려')]])test('she ties the ribbon, '+name+': the ends in her fingers, her fingers in nothing',async t=>{
+ const s=await scene(t),e=s.bodies.get('elena'),j=s.bodies.get('joachim'),first=cues.findIndex(cue=>cue?.set);await Promise.all([s.director.open(cues[first]),wait(0)]);assert.ok(s.director.active);s.frames(20);
+ for(const cue of cues.slice(first+1,-1))if(cue&&!cue.fade){s.director.line({cue});s.frames(16);}else if(cue){s.director.cue(cue,true);s.frames(16);}
+ const meter=meterOf(e.record.encounter.asset,HINGES[e.spec.id]);s.director.line({cue:cues.at(-1)});const his=j.rig.joint('LeftForeArm').node;let seen=0,low=180,high=0,deep=0;
+ for(let time=0;time<5.6;){
+  const n=time?7:1;s.frames(n);time+=n/30;const ends=root(e).getScene().getMeshByName('v04-ribbon-ends'),held=!!ends?.isEnabled(false);
+  if(held&&time>.1){seen++;const p=ends.getVerticesData('position'),row=6;for(const [k,side] of [[0,'Left'],[1,'Right']]){const at=(k*16+12)*row,end=[(p[at]+p[at+3])/2,(p[at+1]+p[at+4])/2,(p[at+2]+p[at+5])/2];let near=9;for(const v of handOf(e,side))near=Math.min(near,gap(v,end));assert.ok(near<.014,`${time.toFixed(1)}: ${side} holds nothing, ${(near*100).toFixed(1)} cm`);}}
+  const inHim=worst(e,j,/^hand/);deep=Math.max(deep,inHim);assert.ok(inHim<=.003,time.toFixed(1)+': fingers in him '+inHim);assert.ok(worst(e,j,/^arm/)<=(wide?.022:.012),time.toFixed(1)+': a sleeve in him '+worst(e,j,/^arm/));if(time>.25)assert.ok(worst(e,j,/^(head|body|leg)/)<=.02,time.toFixed(1)+': she in him '+worst(e,j,/^(head|body|leg)/));
+  const a=meter();for(const k of ['L','R']){low=Math.min(low,time>.3&&time<4.2?a[k+'.elbow']:180);high=Math.max(high,a[k+'.armLift']);assert.ok(Math.abs(a[k+'.wristFlex'])<42&&Math.abs(a[k+'.wristSide'])<26,time.toFixed(1)+' '+k+' wrist '+a[k+'.wristFlex'].toFixed(0)+' '+a[k+'.wristSide'].toFixed(0));}
+  assert.ok(his);
+ }
+ t.diagnostic(`elbows bent by ${low.toFixed(0)} at least, upper arms raised by ${high.toFixed(0)} at most, fingers ${(deep*1000).toFixed(0)} mm in him`);assert.ok(seen>=15,'the ends '+seen);assert.ok(low>(wide?35:42),'elbow '+low);assert.ok(high<68,'arm '+high);
+ assert.equal(root(e).getScene().getMeshByName('v04-ribbon-ends')?.isEnabled(false),false,'the knot is drawn');assert.ok(j.rig.joints.some(row=>row.name==='cloth_band'&&Math.abs(row.node.scaling.x-1)<1e-6));
+ s.director.end();assert.equal(root(e).getScene().getMeshByName('v04-ribbon-ends'),null,'nothing is left of them');
 });
 // User 2026-12-23: "성녀가 종을 잡고 있지 않음."
 test('both her hands hold the bell’s rope, before the pull, all through it and after',async t=>{

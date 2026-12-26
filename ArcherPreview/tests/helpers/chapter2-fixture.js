@@ -134,6 +134,7 @@ export async function play(g,step=g.step,{onLine=null}={}){
  async function read(id){
   const lines=DIALOGUES[id];let index=-1,last=null;
   for(let i=0;i<400&&g.story.dialogueOpen;i++){
+   /* a picture without a word before the line */await g.until(()=>!g.document.querySelector('.v03-dialogue').classList.contains('is-away'),300);
    if(g.document.querySelector('.v03-dialogue-choices')?.hidden===false){await g.frames(12);g.click('.v03-dialogue-choice');await g.frames(2);continue;}
    const text=g.document.querySelector('.v03-dialogue-text').textContent;if(text!==last||lines[index+1]?.text===text){last=text;index++;}
    /* out of the dark into a picture: until it is up */const next=lines[index]?.cue?.set;await g.until(()=>next&&g.content.PARTY?!g.director.covered&&g.director.set===next:!g.director.covered||g.director.night,400);onLine?.(lines[index],index,id);g.click('.v03-dialogue-next');await g.frames(1);

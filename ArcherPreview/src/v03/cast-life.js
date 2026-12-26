@@ -1,18 +1,20 @@
 // Signs of life on everybody whose face is seen near (user 2026-12-25, over the coachman on his bench: "마부 표정이 전혀 안움직이고 눈이 이상함. 클로즈업 하는 캐릭터는
 // 생활반응 필요할 듯"): they blink, breathe, look aside and look at whom they talk to (living-face.js), speak with their mouths and have four expressions. All of it is drawn by
-// scripts/cast-rig/castfaces/: one small sheet a person, one draw. Seven faces are painted well: nothing is drawn on them but what moves. Six (the grandmother, Jena, the guards,
-// the two pupils, Vivian) were faint, blurred or broken near by: while the camera is near, their whole face lies on the sheet anew (face-sheet.js 'base'), and
-// Milona's own paint does, for an even light over the big facets of her cheeks.
+// scripts/cast-rig/castfaces/: one small sheet a person, one draw. A face at rest is its model's own paint (user 2026-12-26: "원래 정면, 원래 45도가 훨씬 나은데 왜 기괴하게 바꾸는거야?"):
+// nothing lies on it but what moves. Only Vivian's sheet has a whole face ('base', face-sheet.js), her own, taken from the model she was made with: the picture of the one in the game is too small.
 // Lifetime: with the body it was made for; dispose() before the body goes. Nothing is kept per scene.
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {createFaceSheet} from './face-sheet.js';
-import {refineHead,shapeFace} from './face-care.js';
+import {PLAIN_HEADS,bareInk,firmUnder,refineHead,shapeFace} from './face-care.js';
 import {createLiving} from './living-face.js';
+import {createFaceLine} from './face-line.js';
+import {readEyes} from './eye-line.js';
 import {isRuntimeOutline} from '../character-outlines.js';
+import {evenLook} from '../npc-look.js';
 
 // By the cast's own word for them (cast-models.js, cast-direct.js). The addresses are written out: the build follows them.
 export const CAST_FACES=Object.freeze({
- driver:Object.freeze({url:new URL('./models/cast-faces/driver.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/driver.js')}),
+ driver:Object.freeze({url:new URL('./models/cast-faces/driver.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/driver.js'),lines:()=>import('./data/face-line-gunta.json',{with:{type:'json'}}),painted:true,bare:Object.freeze([[-.034,1.561,.021,.015],[.036,1.562,.021,.015]])}),
  'chief-son':Object.freeze({url:new URL('./models/cast-faces/chief-son.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/chief-son.js')}),
  vivian:Object.freeze({url:new URL('./models/cast-faces/vivian.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/vivian.js')}),
  'trainee-boy':Object.freeze({url:new URL('./models/cast-faces/trainee-boy.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/trainee-boy.js')}),
@@ -47,6 +49,8 @@ export function firmJaw(mesh,jaw){
  jaw.i.forEach((corner,n)=>{const at=corner*4,slot=[0,1,2,3].find(k=>joints[at+k]===head&&next[at+k]>0);if(slot===undefined)return;const had=next[at+slot],want=jaw.w[n];if(want<=had+.005||had>=1)return;const k=(1-want)/(1-had);for(let j=0;j<4;j++)next[at+j]=j===slot?want:next[at+j]*k;changed=true;});
  if(changed)mesh.setVerticesData(VertexBuffer.MatricesWeightsKind,next);return changed;
 }
+// Whose sheet hangs from the head alone, and the face under it with it (face-sheet.js firm): their nets are the head's nearly all over. Vivian's and the old saint's lie on their hair's joints too.
+export const FIRM_FACES=new Set(['driver','chief-son','chief','sword-instructor','valtan','smith','guard','trainee-boy','trainee-girl']);
 // Milliseconds.
 export const SHEET_WAIT=2500;
 async function enliven({scene,key,asset,root,alive=()=>true,faces=CAST_FACES}){
@@ -56,11 +60,19 @@ async function enliven({scene,key,asset,root,alive=()=>true,faces=CAST_FACES}){
  let data=null;try{data=(await spec.data()).default;}catch(error){console.warn('[MoonForest 0.4] cast face',key,error);}
  if(!alive()||scene.isDisposed)return null;
  if(skin)firmJaw(skin,data?.jaw);
- let lids=null;if(data&&skin)try{lids=createFaceSheet({scene,nodes,skin,id:key,url:spec.url,data});}catch(error){console.warn('[MoonForest 0.4] cast face',key,error);}
+ let lids=null;if(data&&skin)try{const firm=FIRM_FACES.has(key)&&!!data.joints;if(firm)firmUnder(drawn,data.sheets);lids=createFaceSheet({scene,nodes,skin,id:key,url:spec.url,data,firm,cut:key!=='fallen-elena'});}catch(error){console.warn('[MoonForest 0.4] cast face',key,error);}
+ if(lids&&data.cells.base&&lids.mesh.metadata?.npcLook)lids.mesh.metadata={...lids.mesh.metadata,npcLook:evenLook(lids.mesh.metadata.npcLook)};
  // A head as round as it is near, and the chin of a man, his sheet with it (face-care.js): before anything else is made of this net.
- try{await refineHead(drawn,[lids?.mesh]);if(alive()&&!scene.isDisposed)shapeFace(key,drawn,[lids?.mesh]);}catch(error){console.warn('[MoonForest 0.4] chin',key,error);}
+ try{if(!PLAIN_HEADS.has(key))await refineHead(drawn,[lids?.mesh]);if(alive()&&!scene.isDisposed)shapeFace(key,drawn,[lids?.mesh],{painted:!!spec.painted});if(spec.bare&&!scene.isDisposed)bareInk((asset.meshes??[]).filter(isRuntimeOutline),spec.bare);}catch(error){console.warn('[MoonForest 0.4] chin',key,error);}
  // Nobody waits longer for the picture of a face: on a phone it came long after its body, and the body stood there without a move until then (user 2026-12-26).
  if(lids)await Promise.race([lids.ready().catch(error=>console.warn('[MoonForest 0.4] cast face',key,error)),new Promise(resolve=>setTimeout(resolve,SHEET_WAIT))]);
  if(!alive()||scene.isDisposed){lids?.dispose();return null;}
- return createLiving({scene,nodes,root,lids,id:key,manner:MANNERS[key]??null});
+ const living=createLiving({scene,nodes,root,lids,eyes:readEyes(data,skin),id:key,manner:MANNERS[key]??null});
+ // The fine lines of his age (brow, corners of the eyes, cheeks): faint, seen near only; they lie on a face whose paint stays as it was made (face-line.js).
+ if(spec.lines&&living)try{
+  const lines=createFaceLine({scene,head:nodes.find(node=>/(^|:)Head$/.test(node.name)),skin,id:key,spec:(m=>m.default??m)(await spec.lines())});await lines?.ready().catch(()=>{});
+  if(!alive()||scene.isDisposed){lines?.dispose();living.dispose();return null;}
+  const end=living.dispose;if(lines)living.dispose=()=>{lines.dispose();end();};
+ }catch(error){console.warn('[MoonForest 0.4] face lines',key,error);}
+ return living;
 }

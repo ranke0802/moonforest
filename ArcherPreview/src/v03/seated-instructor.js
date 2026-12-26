@@ -8,6 +8,7 @@ import {applyNpcLook} from '../npc-look.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {createBossPreparation} from '../boss-preparation.js';
 import {createCastLife} from './cast-life.js';
+import {createEyes} from './eye-line.js';
 
 // He looks about when there is nobody to look at; his eyes are his own otherwise (look() below).
 const ALONE=Object.freeze({look:true,breath:1}),SEES=Object.freeze({look:false,breath:1});
@@ -20,13 +21,15 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
  let lastCheck=0,visible=true;
  const groups=new Map();
  let target=null,onlooker=null,head=null,sampled=null,yaw=0,pitch=0;
+ const seen=new Vector3();let sees=null;
  const inverse=Matrix.Identity(),local=new Vector3(),turn=new Quaternion();
  // position: one object, rewritten on each read (story.js reads it at once).
  const where={x:0,z:0};
  const clamp=(n,limit)=>Math.max(-limit,Math.min(limit,n));
  function look(dt){
   if(!head)return;
-  const p=target?.();
+  // With a face of his own he looks by it (living-face.js), from eye to eye; without one by the joint alone.
+  const p=life?null:target?.();
   let wantYaw=0,wantPitch=0;
   if(p){
    head.parent.computeWorldMatrix().invertToRef(inverse);
@@ -89,7 +92,7 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   play();
   observer=scene.onBeforeRenderObservable.add(()=>{
    const now=performance.now();
-   if(visible){const dt=Math.min(.1,scene.getEngine().getDeltaTime()/1000);look(dt);if(life){life.set(target?.()?SEES:ALONE);life.update(dt);}}
+   if(visible){const dt=Math.min(.1,scene.getEngine().getDeltaTime()/1000);look(dt);if(life){const at=target?.()??null;if(at&&at.eyes?.(seen)!==true)seen.copyFromFloats(at.x,(at.y??root.position.y)+1.46,at.z);life.set(at?SEES:ALONE);life.watch?.(at?seen:null);life.update(dt);}}
    if(now-lastCheck<180)return;
    lastCheck=now;
    const camera=scene.activeCamera;
@@ -107,8 +110,10 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   talk(on,playerPosition){talking=Boolean(on);target=talking?playerPosition:onlooker;if(talking)visible=true;play();},
   // Follows something with his eyes without a word (the sparring in front of him); at() → {x,z}, null lets go.
   watch(at){onlooker=at??null;if(!talking)target=onlooker;},
+  // The middle between his eyes (eye-line.js).
+  eyes(out){sees??=life?.eyes??(owned?createEyes(owned.transformNodes,his):null);if(!sees)return false;sees.at(out);return true;},
   // Speaks: the mouth moves for so many seconds (living-face.js); 0: is silent.
-  speak(seconds){life?.speak(seconds);},
+  speak(seconds,mood=null,text=null){life?.speak(seconds,mood,text);},
   dispose(){disposed=true;life?.dispose();life=null;if(observer)scene.onBeforeRenderObservable.remove(observer);target=onlooker=null;owned?.dispose();sampled?.dispose();groups.clear();root.dispose();}
  };
 }

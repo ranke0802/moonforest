@@ -123,6 +123,7 @@ import {setupWeatherSettings} from './weather-settings.js';
 import {createV03Remaster} from './v03/remaster-theme.js';
 import {createV03NatureMeadow} from './v03/nature-meadow.js';
 import {createV03NatureWeather} from './v03/nature-weather.js';
+import {createRainSound} from './v03/rain-sound.js';
 import {createV03CaveSanctuary} from './v03/cave-sanctuary.js';
 import {createV03CavePlatforms} from './v03/cave-platforms.js';
 import {setupSummonPanel} from './summon-panel.js';
@@ -706,7 +707,7 @@ function updateStaminaNotice(){staminaNoticeAnchor.update(screenProjection,actor
 // the picture: a light sharpen pass (last in the chain, after the NPC ink)
 // keeps outlines and edges crisp. It carries the MSAA when it is the first
 // pass, so antialiasing is unchanged. Desktops at native density skip it.
-let phoneSharpen=null,phoneSharpenCamera=null,coveredFrames=0;
+let phoneSharpen=null,phoneSharpenCamera=null,coveredFrames=0,unseenDt=0;
 function syncPhoneSharpen(){
   const camera=world?.camera;if(!engine||!camera||camera.isDisposed?.())return;
   // 0.3 mobile skips the offscreen MSAA sharpen post-process by default (?sharpen=1 opts in):
@@ -1633,6 +1634,8 @@ function render(dt) {
   if(!simulateFrame){world.plainsDecor?.updateLeaves(0,null,false);world.sceneryStrikes?.clear();}
   if(!simulateFrame||!ready||loadingAsset||mapTransition?.busy)boss?.combat?.passiveRecovery?.reset();
   if(!simulateFrame&&world.v03?.stageHidden&&(coveredFrames=(coveredFrames+1)%12)!==0)return;
+  // Behind the title's curtain: one frame of four, with the time of the others.
+  if(world.v03?.worldUnseen){unseenDt+=dt;if((coveredFrames=(coveredFrames+1)%4)!==0)return;dt=Math.min(.1,unseenDt);unseenDt=0;}else unseenDt=0;
   if(world.coveredDraw&&loadingAsset&&!ready){world.coveredDraw.held=(world.coveredDraw.held|0)+1;return;}
   if(!simulateFrame){syncCameraFocus(0);world.caveCamera?.beginFrame();world.outdoorCamera?.beginFrame();if(typeof syncLowerFraming==='function')syncLowerFraming(0,true);syncCaveFog();world.scene.render(!(world.caveCamera?.applied||world.outdoorCamera?.applied));screenProjection.beginFrame();updateStaminaNotice();updateHealthBars();goldLootView.project(screenProjection);world.outdoorCamera?.endFrame();world.caveCamera?.endFrame();return;}
   const framePreludeStart=frameDiagnostics.mark();
@@ -2081,7 +2084,7 @@ try {
   world.weather=weatherSettings;weatherSettings.mapChanged();world.dayCycle?.mapChanged();
   if(world.gameplayV03){
     const nav=globalThis.navigator,iosDevice=!!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));
-    const remaster=createV03Remaster({world,storage:equipmentStorage,clockStorage:journeyStorage,getWeather:()=>weatherSettings.value,chipHost:()=>$('#dot-minimap'),onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
+    const remaster=createV03Remaster({world,storage:equipmentStorage,clockStorage:journeyStorage,getWeather:()=>weatherSettings.value,chipHost:()=>$('#dot-minimap'),sound:createRainSound({audio:()=>audio}),onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
     world.v03Remaster=remaster;
     const caveSanctuary=createV03CaveSanctuary(world,{ios:iosDevice});
     world.caveSanctuary=caveSanctuary;
@@ -3027,7 +3030,8 @@ try {
       projectFeet:point=>screenProjection?.transform?screenProjection.project(point):null,
       offerMount:()=>world.riding?.offer(),ownsMount:()=>world.riding?.owned??null,
       // U48: trees between the camera and the one being talked to fade like those before the hero.
-      viewPartner:(point,height)=>{if(point)world.treeOcclusion?.setPartner?.(point.x,point.z);else world.treeOcclusion?.clearPartner?.();playerGaze?.setTarget(point,height);},
+      heroEyes:out=>playerGaze?.eyes?.(out)===true,
+      viewPartner:(point,height,eyes=null)=>{if(point)world.treeOcclusion?.setPartner?.(point.x,point.z);else world.treeOcclusion?.clearPartner?.();playerGaze?.setTarget(point,height,eyes);},
       faceWaveTarget:(yaw,id)=>{
         if(actor&&combatResult?.actionId===id&&!combatResult.captured&&!combatResult.staggered&&!combatResult.greatAttack)
           faceStrike(yaw+(config.forwardYaw||0),combatResult.state);

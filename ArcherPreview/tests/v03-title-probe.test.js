@@ -40,7 +40,7 @@ test('rows are bounded and a scene without the observables or an engine without 
 test('wired: started when the title world is ready, stopped with its reason before the menu, dropped after',()=>{
  const boot=readFileSync(new URL('../src/v03/boot.js',import.meta.url),'utf8'),main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  assert.ok(boot.includes("loadTrace.mark('title:world-ready');api.titleProbe?.('start');"));
- assert.ok(boot.includes("api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish("));
+ assert.ok(boot.includes("api.titleProbe?.('stop',state.pairTitle?'curtain':state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish("));
  assert.ok(boot.includes("api.titleProbe?.('drop');"));
  assert.ok(main.includes("world.loadProbe?.frame(frameLoop.workMs??0);"));
  assert.ok(main.includes("titleProbe:world.loadProbe?.report()??null"));

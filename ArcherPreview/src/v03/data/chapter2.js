@@ -131,6 +131,8 @@ export function elenaJournal(lang){
   return lines;
  };
  const DIALOGUES=Object.fromEntries(Object.entries(LINES).map(([id,rows])=>[id,told(rows)]));
+ // Their wagon under the blossoms cut into the ride (user 2026-12-26: "갑자기 원화 나오는게 좀 위화감드네"): the scene stays in the world, the painting in the gallery.
+ const PAINTED={'c2-wagon':PAINTINGS['spring-wagon']};
  const step=(quest,id,row)=>({id,text:OBJECTIVES[quest+'/'+id][i],...row});
  const quest=(id,gold,rows)=>({id,title:TITLES[id][i],reward:{gold},steps:rows.map(([name,row])=>step(id,name,row))});
  const talk=(npc,line,more)=>({type:'talk',targets:[npc],dialogues:{[npc]:line},...more});
@@ -161,8 +163,8 @@ export function elenaJournal(lang){
    // Before the gate, and a few steps through it (user 2026-12-25; until then they waited some six metres further in). Their places: from wherever she
    // steps in they come and go home abreast (tests/v04-abreast.test.js).
    ['arrive',scene('village','c2-arrive',{at:{x:.4,z:46.8,radius:4.6},wait:.2,gather:[{id:'chief',x:-.4,z:44.2,near:2.8,pace:1.5},{id:'halian',x:.65,z:43.8,near:3.3,pace:1.5,beside:'chief'}],
-    // Who speaks is in the picture, and her face when it is she (story-gather.js).
-    shots:[{wide:true},{on:'hero',from:'chief'},{on:'chief'},{on:'halian'},{on:'hero',from:'halian'},{on:'halian'},{two:'chief'},{on:'hero',from:'chief'}]})],
+    // Who speaks is in the picture, and her face when it is she (story-gather.js). As she thanks him his hand goes to the red cord of his sword, and it is there when she sees it.
+    shots:[{wide:true},{on:'hero',from:'chief'},{on:'chief'},{on:'halian'},{on:'hero',from:'halian',act:{halian:'Touch_Cord'}},{on:'halian',act:{halian:'Touch_Cord'}},{two:'chief'},{on:'hero',from:'chief'}]})],
    ['herbalist',talk('herbalist','c2-herbalist',{lead:LEAD_HALIAN})],
    ['alarm',scene('village','c2-alarm',{wait:1.6,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.4}],shots:[{on:'youth',near:.88},{on:'hero',from:'youth'},{on:'youth',near:.88},{on:'hero',from:'youth'}]})],
    ['gate',{type:'defeat',map:'village',count:3,school:true,at:PALISADE,arrival:word('gate'),raid:raid([GOBLIN,GOBLIN,GOBLIN],{maxAlive:3,hp:.4,damage:.5,near:11})}],
@@ -194,8 +196,10 @@ export function elenaJournal(lang){
   quest('E25',160,[
    ['fever',talk('innkeeper','c2-fever')],
    ['ride',{type:'reach',map:'great-plains',chat:'c2-ride',chatWhen:'riding'}],
-   ['herbs',{type:'talk',map:'great-plains',targets:['herb-1','herb-2','herb-3'],dialogues:{},chat:'c2-ride-plains',chatWhen:'moving'}],
-   ['rain',scene('great-plains','c2-rain',{at:near(PLACES.hill,9),wait:1})],
+   ['herbs',{type:'talk',map:'great-plains',targets:['herb-1','herb-2','herb-3'],dialogues:{},chat:'c2-ride-plains',chatWhen:'moving',
+    // With the second herb the wind gets up and the sky goes dark; with the last it begins to rain, and they go to the tree through it (user 2026-12-26).
+    sky:{after:2,weather:'cloudy',cloud:.9,seconds:6}}],
+   ['rain',scene('great-plains','c2-rain',{at:near(PLACES.hill,4.2),wait:.4})],
    ['back',{type:'reach',map:'village'}],
    ['wake',scene('village','c2-wake',{at:{x:-3.4,z:10.6,radius:7},wait:.4})],
    ['boar',talk('elder','c2-boar')],
@@ -280,7 +284,7 @@ export function elenaJournal(lang){
  const both=['elena','joachim'];
  return {PROPS:[{id:'v04-spring-wagon',asset:'covered-wagon',map:'great-plains',...PLACES.wagon,collision:'none',quests:['E21']},
   // The warrior's wagon a year later (data/chapter1.js PROPS v03-opening-wagon), on its way.
-  {id:'v04-rika-wagon',asset:'covered-wagon',map:'great-plains',x:-71.49,z:-25.83,yaw:-2.078,collision:'none',quests:['E32']}],COMBAT_HINTS:[],REUNIONS:false,ERRANDS:[],NPCS,ROUTES,QUESTS,DIALOGUES,CHAPTER_END_NOTE:word('end'),
+  {id:'v04-rika-wagon',asset:'covered-wagon',map:'great-plains',x:-71.49,z:-25.83,yaw:-2.078,collision:'none',quests:['E32']}],COMBAT_HINTS:[],REUNIONS:false,ERRANDS:[],NPCS,ROUTES,QUESTS,PAINTED,DIALOGUES,CHAPTER_END_NOTE:word('end'),
   WORDS:Object.fromEntries(Object.keys(WORDS).map(key=>[key,word(key)])),
   // Idle talk changes once the summer has been spent together (user 2026-12-22: careful at first).
   // The blossom road of the plains: in flower when she comes and once all is told, green through the summer between.
@@ -358,9 +362,10 @@ export function elenaJournal(lang){
    {at:'E24/night',members:both,swap:false,hour:21.6,place:POST,from:{x:.4,z:31,yaw:0}},
    {at:'E24/swap',members:both,hour:21.8},
    // Another morning: she is up and about by the inn, not where last night's watch ended, fifty metres outside.
-   // A grey sky from the morning on: it will rain (c2-fever says so).
-   {at:'E25/fever',members:both,hour:8.5,weather:'cloudy',from:{x:.4,z:20.5,yaw:Math.PI}},
-   {at:'E25/rain',members:both,hour:15.5,weather:'rain',music:TENDER},
+   // A grey sky: it will rain (c2-fever says so). Past noon: the hill is near ("타고 가면 금방"), and they are home in the evening.
+   {at:'E25/fever',members:both,hour:13,weather:'cloudy',from:{x:.4,z:20.5,yaw:Math.PI}},
+   // No dark between: the first drops, then rain, while they still walk (chapter-stage.js gentle). It is over when they are home (E25/wake).
+   {at:'E25/rain',members:both,hour:13.3,weather:'rain',gentle:{seconds:4,wait:5.5},music:TENDER},
    {at:'E25/wake',members:both,hour:19.4,weather:'clear'},
    // Summer mornings: what the village asks of them.
    {at:'E25/boar',members:both,hour:9.5,weather:'clear'},
@@ -371,7 +376,8 @@ export function elenaJournal(lang){
    {at:'E27/soup',members:['elena'],hour:20.6},
    {at:'E27/moon',members:both,hour:21.2,music:TENDER,place:POST},
    {at:'E28/forest',members:both,hour:11,weather:'cloudy'},
-   {at:'E28/vial',members:both,hour:15.5,weather:'rain'},
+   // It begins as the last of them falls (four hours had gone by in that second until 2026-12-26).
+   {at:'E28/vial',members:both,hour:11.3,weather:'rain',gentle:{seconds:3.5,wait:3.5}},
    {at:'E29/walk',members:both,hour:13,weather:'clear'},
    {at:'E29/promise',members:both,hour:18.5,music:TENDER},
    {at:'E30/water',members:both,hour:19.6,weather:'cloudy'},

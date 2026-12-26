@@ -40,7 +40,7 @@ test('shipped Vivian: 1.65 m, bound skeleton and three playable clips, NPC hull 
   const v=createVivianVisual(world,{load,initializeDecoders:init});await v.settled;
   const body=scene.meshes.find(m=>m.skeleton&&!m.metadata?.moonforestOutline);
   const hull=scene.meshes.find(m=>m.metadata?.moonforestOutline);
-  assert.equal(body.metadata.npcLook.outlinePixels,.4);assert.equal(body.metadata.npcLook.interiorStrength,.25);
+  assert.equal(body.metadata.npcLook.outlinePixels,.4);assert.equal(body.metadata.npcLook.plain,true,'her paint as it was made, no line inside her face (user 2026-12-26)');assert.equal(body.metadata.npcLook.interiorStrength,0);
   assert.equal(hull.skeleton,body.skeleton);assert.equal(hull.metadata.outlinePixels,.4);
   assert.equal(v.root.isEnabled(),false);assert.equal(body.isEnabled(),false);
   v.place(3,0,4,.4);v.show(true);

@@ -31,6 +31,11 @@ import {closeStanceInTurn} from './elena-stance.js';
 
 // The residents' painted look (cast-catalog.js, blacksmith npc.look).
 const RESIDENT_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels:.4,interior:true,interiorStrength:.25,brightness:1.2});
+// The guards, Baltan's two pupils and Vivian are seen as their models were painted (user 2026-12-26: "원래 정면, 원래 45도가 훨씬 나은데 왜 기괴하게 바꾸는거야?"): one tone all over, no line inside a face
+// (npc-look.js even), and as bright as the paint.
+const EVEN_LOOK=Object.freeze({...RESIDENT_LOOK,even:true,brightness:.9});
+// Vivian's locks hang one before the other all round her face: her ink is her outer edge alone (plain).
+const VIVIAN_LOOK=Object.freeze({...RESIDENT_LOOK,plain:true,brightness:.88});
 // Elena and Joachim of chapter 2 wear their own paintings (2026-12-22): the colours and ink lines are in the paint already.
 export const PAINTED_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels:.6,interior:false,interiorStrength:0,brightness:.875,painted:true,ink:Object.freeze([.27,.165,.155])});
 // The Fallen Saint's hair is white and her skin pale: at the others' brightness both burn out in the game's light and her face is lost (user 2026-12-25). Her
@@ -58,12 +63,12 @@ export const DIRECT_CAST=Object.freeze({
  // Halian (2026-12-02, Tripo + Meshy rig, 18 clips): the chief's son, before the cave (flashbacks).
  'chief-son':Object.freeze({id:'moonforest-halian',life:'chief-son',url:new URL('./models/halian.glb',import.meta.url),height:1.8,look:RESIDENT_LOOK}),
  // Vivian (the figure of chapter 1's end, cast-catalog.js): she goes before Elena to the cave in chapter 2 (E31, 2026-12-24).
- vivian:Object.freeze({id:'moonforest-vivian',life:'vivian',url:new URL('./models/vivian.glb',import.meta.url),height:1.65,look:RESIDENT_LOOK,clips:Object.freeze({Idle_4:'Idle_Stand',Walking:'Casual_Walk'})}),
+ vivian:Object.freeze({id:'moonforest-vivian',life:'vivian',url:new URL('./models/vivian.glb',import.meta.url),height:1.65,look:VIVIAN_LOOK,clips:Object.freeze({Idle_4:'Idle_Stand',Walking:'Casual_Walk'})}),
  // The two guards of the village (user 2026-12-24, Tripo and our own rig, 7 clips): one picture for both (shared-paint.js).
  // Baltan's two pupils (user 2026-12-24, Tripo and our own rig, 7 clips; data/trainees.js).
- 'trainee-boy':Object.freeze({id:'moonforest-trainee-boy',life:'trainee-boy',url:new URL('./models/village-trainee-boy.glb',import.meta.url),height:1.32,look:RESIDENT_LOOK}),
- 'trainee-girl':Object.freeze({id:'moonforest-trainee-girl',life:'trainee-girl',url:new URL('./models/village-trainee-girl.glb',import.meta.url),height:1.30,look:RESIDENT_LOOK}),
- guard:Object.freeze({id:'moonforest-village-guard',life:'guard',url:new URL('./models/village-guard.glb',import.meta.url),height:1.78,look:RESIDENT_LOOK,shared:true}),
+ 'trainee-boy':Object.freeze({id:'moonforest-trainee-boy',life:'trainee-boy',url:new URL('./models/village-trainee-boy.glb',import.meta.url),height:1.32,look:EVEN_LOOK}),
+ 'trainee-girl':Object.freeze({id:'moonforest-trainee-girl',life:'trainee-girl',url:new URL('./models/village-trainee-girl.glb',import.meta.url),height:1.30,look:EVEN_LOOK}),
+ guard:Object.freeze({id:'moonforest-village-guard',life:'guard',url:new URL('./models/village-guard.glb',import.meta.url),height:1.78,look:EVEN_LOOK,shared:true}),
  // Elena as an apprentice saint (2026-12-02, 15 clips): flashbacks and chapter 2 (user: she is the player there).
  // height: the model's own; size: Elena stands 160 cm (user 2026-12-22).
  'apprentice-elena':Object.freeze({id:'moonforest-apprentice-elena',url:new URL('./models/apprentice-elena.glb',import.meta.url),lids:Object.freeze({id:'elena',url:new URL('./models/apprentice-elena-lids.webp',import.meta.url).href}),height:1.65,size:1.60/1.65,look:PAINTED_LOOK,head2:HEAD2.elena}),

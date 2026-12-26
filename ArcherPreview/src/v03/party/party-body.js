@@ -33,8 +33,8 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  // Joachim: whether Elena's ribbon is on his arm yet (bare-arm.js).
  let arm=null,tied=true;
  // Elena: how her skirt lies on the horse (ride-cloth.js).
- let ride=null,drop=null;
- const astride=(seat,weight)=>{ride?.set(seat,weight);lighter?.entire?.((ride?.weight??0)>0);record.cloth?.skirt?.astride?.(ride?.weight??0);};
+ let ride=null,drop=null,perched=false;
+ const astride=(seat,weight)=>{ride?.set(seat,weight);lighter?.entire?.((ride?.weight??0)>0||perched);record.cloth?.skirt?.astride?.(ride?.weight??0);};
  const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}],mixed=[{clipId:'',time:0,weight:0},{clipId:'',time:0,weight:1}];
  const root=()=>record?.encounter.actor??null;
  let upright=null,kept=null;
@@ -61,7 +61,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
     record=made;made.living?.lead?.();made.cloth?.lead?.();rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);root().setEnabled(false);
     for(const mesh of made.encounter.asset.meshes??[])mesh.metadata={...mesh.metadata,aura};
     if(id==='joachim'){arm=createBareArm(made.encounter.asset,{before(){lighter?.dispose();lighter=null;},after:lighten});arm.set(!tied);}
-    void sheet?.then(data=>{if(data&&!disposed)for(const mesh of made.encounter.asset.meshes??[])if(mesh.metadata?.moonforestOutline!==true&&(ride??=createRideCloth(mesh,data,legRods(mesh)))){drop=createSkirtDrop(mesh,ride,rig);break;}});
+    void sheet?.then(data=>{if(data&&!disposed)for(const mesh of made.encounter.asset.meshes??[])if(mesh.metadata?.moonforestOutline!==true&&(ride??=createRideCloth(mesh,data,legRods(mesh)))){drop=createSkirtDrop(mesh,ride,rig);if(perched)ride.bare?.(true);break;}});
     scale=height/spec.height;return made;
    });
   },
@@ -78,6 +78,8 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
    if(mode==='clip'&&clip===name&&clipShare===share&&shownAs===at&&!restart)return true;
    if(cut)fade=0;else fadeFrom(rise||(at?.12:shownAs&&mode==='clip'?name===real('Idle_Stand')?EASE.stand:EASE.go:FADE));rising=rise>0;mode='clip';clip=name;clipShare=share;clipTime=time;shownAs=at;return true;
   },
+  // On the wagon's bench: her skirt lies on the seat and hangs over its edge, open from below (skirt-legs.js PERCH).
+  perch(on){if(on===perched)return;perched=on;ride?.bare?.(on);record?.cloth?.skirt?.perch?.(on?1:0);lighter?.entire?.(on||(ride?.weight??0)>0);},
   stoop(angle=0){stoop=angle;},
   // She has turned at once (a cast is thrown where it is aimed): what is seen comes round after it. by: radians it has turned.
   swing(by){if(!elenaMotionOn()||!shown)return;turned2??=createTurning({pull:21,most:11});if(!Number.isFinite(turned2.seen))turned2.set(yaw-by);},
@@ -103,8 +105,8 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   pose(dt,{carrier=null,forwardYaw=0,hands=true,saddle=null,hold=null,lean=0,shared=false,mounted=1,falls=null}={}){
    if(!record||!shown)return;record.cloth?.hold?.(shared);{const at=saddle?saddle.behind>0?'behind':'saddle':null;if(!drop?.ask(at,falls,record.cloth))astride(at,mounted);else lighter?.entire?.(true);}
    // Under the warrior's own pose it looks where she looks; on its own feet it may look about. A scene that wants more says so after this.
-   // It stands and waits (idle-gestures.js) in its own standing clip, and not while there is a fight.
-   const living=record.living;if(living){living.set({look:mode==='clip'&&clipLoop,breath:mode==='clip'?1:.5,still:mode==='clip'&&clipLoop&&clip===real('Idle_Stand')&&!world?.v03?.combatLocksTravel,blend:fade>0});living.shut(0);living.watch?.(null);}
+   // It stands and waits (idle-gestures.js) in its own standing clip, and not while there is a fight; in a conversation each thing once, and seldom.
+   const living=record.living;if(living){living.set({look:mode==='clip'&&clipLoop,breath:mode==='clip'?1:.5,still:mode==='clip'&&clipLoop&&clip===real('Idle_Stand')&&!world?.v03?.combatLocksTravel,talk:world?.v03?.staged===true,blend:fade>0});living.shut(0);living.watch?.(null);}
    const node=root();
    if(mode==='hero'&&carrier){
     carrier.computeWorldMatrix(true);carrier.getWorldMatrix().decompose(scaling,rootQ,position);
@@ -112,7 +114,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
     // Her model stands `scaling` high per unit; this one is sized so that both have the height asked for.
     const own=scale;retargetFit(own/scaling.x);
     node.position.copyFrom(position);node.scaling.setAll(own);
-    readPose(followed.from);followed.retarget.apply(1,{hands,hold,lean,open:saddle?.open??0,limp:saddle?.limp??0,irons:!!saddle?.irons,sit:saddle?.sit??null});
+    readPose(followed.from);followed.retarget.apply(1,{hands,hold,lean,open:saddle?.open??0,limp:saddle?.limp??0,irons:!!saddle?.irons,sit:saddle?.sit??null,dt});
     if(saddle){
      back.copyFromFloats(0,saddle.raise??0,-(saddle.behind??0)).rotateByQuaternionToRef(node.rotationQuaternion,back);
      back.addInPlace(jointAt(followed.from.joint('Hips').node)).subtractInPlace(jointAt(rig.joint('Hips').node));node.position.addInPlace(back);position.addInPlace(back);

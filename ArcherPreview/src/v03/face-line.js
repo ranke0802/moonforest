@@ -2,7 +2,7 @@
 // contour only: turned to the side, jaw and neck run into each other. A row is a thin ribbon lying on an edge of the face, in the ink of the hull and as wide; it comes in
 // as the head turns its side to the camera and is hidden by the face itself where it goes round. All rows of a face are one mesh and one draw; strengths are written only
 // when they change, nothing is made while it runs.
-//   spec: {color:[r,g,b] as the look's `ink`, center:[x,y,z], rows:[{side:-1|1 (the head's right | left), shows:'toward'|'away',
+//   spec: {color:[r,g,b] as the look's `ink`, near?,far?: metres of its own instead of FACE_LINE's, center:[x,y,z], rows:[{side:-1|1 (the head's right | left), shows:'toward'|'away',
 //          fade:{from,full,hold,gone} degrees the camera stands to that side, front?: strength at 0, p,n,a,i}]} in the space of the Head joint
 //          (Docs: scripts/cast-rig/head2/jaw_line.py reads the jaw's edge off any head and writes it).
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
@@ -15,10 +15,10 @@ import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 export const FACE_LINE=Object.freeze({near:5,far:9,step:.015,fade:Object.freeze({from:12,full:35,hold:120,gone:150})});
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 // Strength of a row with the camera at `yaw` degrees round the head (+ towards its own left): 0..1. It is a function of the view alone, so it neither flickers nor lags at a cut.
-export function lineStrength(row,yaw,distance=0,o=FACE_LINE){
+export function lineStrength(row,yaw,distance=0,o=FACE_LINE,near=o.near,far=o.far){
  const f=row.fade??o.fade,turned=yaw*row.side*(row.shows==='away'?-1:1),front=row.front??0;
- if(turned<=0)return front*(1-smooth(0,f.from,-turned))*(1-smooth(o.near,o.far,distance));
- return (front+(1-front)*smooth(f.from,f.full,turned))*(1-smooth(f.hold,f.gone,turned))*(1-smooth(o.near,o.far,distance));
+ if(turned<=0)return front*(1-smooth(0,f.from,-turned))*(1-smooth(near,far,distance));
+ return (front+(1-front)*smooth(f.from,f.full,turned))*(1-smooth(f.hold,f.gone,turned))*(1-smooth(near,far,distance));
 }
 // All rows in one set of arrays; spans says where each one's corners are.
 export function lineArrays(rows){
@@ -41,7 +41,7 @@ export function createFaceLine({scene,head,spec,skin=null,id='face'}){
   const yaw=Math.atan2(seen.x-(spec.center?.[0]??0),seen.z-(spec.center?.[2]??0))*57.29578,distance=Vector3.Distance(camera.globalPosition,head.getAbsolutePosition());
   let any=false,dirty=false;
   for(let k=0;k<spans.length;k++){
-   let s=lineStrength(spans[k].row,yaw,distance);if(s<.01)s=0;any||=s>0;if(s!==0&&s!==1&&Math.abs(s-now[k])<FACE_LINE.step||s===now[k])continue;
+   let s=lineStrength(spans[k].row,yaw,distance,FACE_LINE,spec.near,spec.far);if(s<.01)s=0;any||=s>0;if(s!==0&&s!==1&&Math.abs(s-now[k])<FACE_LINE.step||s===now[k])continue;
    now[k]=s;dirty=true;for(let i=0,o=spans[k].first*4+3,a=spans[k].row.a;i<a.length;i++)color[o+i*4]=a[i]*s;
   }
   if(dirty)mesh.updateVerticesData(VertexBuffer.ColorKind,color);mesh.isVisible=any;

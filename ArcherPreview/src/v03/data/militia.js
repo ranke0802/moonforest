@@ -8,6 +8,7 @@ import {VILLAGE_GATE,restPlaces as cots} from '../village-works.js';
 
 // weapon: militia/militia-arms.js WEAPONS. hp: beside a blow of 68 (a goblin's, before the raid's own scale). power: of the
 // share they do together. post: where he holds the line, [to the right of the gate, ahead of it] in metres from GATE.
+// hip: where it hangs when he has not drawn it, beside its sheath: the grip from the joint of the hips [up, ahead, to the left] in metres, how far its point hangs back and out (degrees).
 // helmet: no linen round the head. always: carries it in daily life too. rear: stays behind the line and meets only what comes through.
 export const FIGHTERS=Object.freeze({
  'guard-1':Object.freeze({weapon:'spear',hp:560,power:1.1,helmet:true,post:[2.7,2.0],cuts:['thrust','thrust','zwerchhau'],guard:.55}),
@@ -16,12 +17,13 @@ export const FIGHTERS=Object.freeze({
  chief:Object.freeze({weapon:'chief-spear',hp:400,power:.8,post:[2.3,.1],cuts:['thrust'],guard:.45}),
  innkeeper:Object.freeze({weapon:'fork',hp:380,power:.75,post:[-2.3,.0],cuts:['thrust','unterhau'],guard:.4}),
  smith:Object.freeze({weapon:'hammer',hp:640,power:1.25,post:[1.7,3.5],cuts:['scheitelhau','oberhau-right'],guard:.4}),
- halian:Object.freeze({weapon:'halian-sword',hp:460,power:.7,post:[.2,-3.6],cuts:['oberhau-right','thrust'],guard:.5,rear:true}),
+ // He has worn it since he was a boy (chapter 1 clue-sword; act1.js: "손잡이에 붉은 끈을 감은 검. 그는 그 끈을 자꾸 만졌다."), at his left hip in its sheath, wherever he is.
+ halian:Object.freeze({weapon:'halian-sword',sheath:'halian-sheath',hip:Object.freeze({grip:Object.freeze([.04,.12,.245]),back:30,out:3}),hp:460,power:.7,post:[.2,-3.6],cuts:['oberhau-right','thrust'],guard:.5,rear:true,always:true}),
 });
 // Before the doors of the north gate (village-works.js); out: along +z.
 export const GATE=Object.freeze({x:VILLAGE_GATE.x,z:VILLAGE_GATE.z+2.5});
 // Where the weapons of the others stand in daily life: a rack against the wall behind the west tower (yaw: the way it faces).
-export const RACK=Object.freeze({x:-5.6,z:51.6,yaw:Math.PI/2,slots:Object.freeze(['spear','soldier-sword','chief-spear','fork','hammer','halian-sword'])});
+export const RACK=Object.freeze({x:-5.6,z:51.6,yaw:Math.PI/2,slots:Object.freeze(['spear','soldier-sword','chief-spear','fork','hammer'])});
 // The rope of the watch bell (scenery-items.js watch-bell), let down from the bell tower to where a hand reaches it.
 export const BELL=Object.freeze({node:'v03-scenery-watch-bell',x:9.3,z:48.35,top:[8.75,7.0,49.39],stand:Object.freeze({x:9.45,z:47.8}),strokes:4,every:1.25});
 // Who comes to which fight. share: what the villagers do together beside what everyone the player brings does (measured while

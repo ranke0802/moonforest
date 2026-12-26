@@ -22,7 +22,7 @@ function nextFrame(view){
  if(typeof globalThis.setImmediate==='function')return fn=>{const id=globalThis.setImmediate(fn);return ()=>globalThis.clearImmediate(id);};
  return fn=>{const id=setTimeout(fn,0);return ()=>clearTimeout(id);};
 }
-export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultView),portraitFor=()=>null,faceFor=()=>null,/* the speaker's own picture beside the words; false: only paintings (illustration) are shown */faces=true,onLine=null,onOpenMeasure=null,blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),
+export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultView),portraitFor=()=>null,faceFor=()=>null,/* the speaker's own picture beside the words; false: only paintings (illustration) are shown */faces=true,onLine=null,/* a picture before a line (its cue `before`), shown by whoever has the stage */onBefore=null,onOpenMeasure=null,blip=createTextBlip({view:doc.defaultView??globalThis}),typewriter=createTypewriter({doc,onChar:(ch,count,who)=>blip?.onChar(ch,count,who)}),
  now=()=>doc.defaultView?.performance?.now?.()??Date.now(),trusted=trustedInput,
  // A touch screen (no keyboard in use): the choices show no highlight until a key is used.
  coarse=()=>{try{return !!doc.defaultView?.matchMedia?.('(pointer:coarse)')?.matches;}catch{return false;}}}){
@@ -186,14 +186,25 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   // Each line as it shows (story.js: a cut sets its shot by it, elena-fight.js).
   try{onLine?.(index,line,lines.length);}catch(error){console.warn('[Dialogue] line hook',error);}
  }
+ // A line whose cue has `before` ({seconds, …}): nothing is written for so long, and what stands before it is seen alone (stage-director.js);
+ // then its painting comes up softly. A press after the first second goes on at once.
+ let away=null;const LOOK=1000;
+ function wait(before){
+  // Nobody there to show it: the line at once.
+  let up=false;try{up=onBefore(before)===true;}catch(error){console.warn('[Dialogue] picture before a line',error);}if(!up){show();return;}
+  const mine={at:now(),timer:null};away=mine;typewriter.stop();layer.classList.add('is-away');paintFx.show(null);hideArt();
+  mine.timer=setTimeout(()=>{if(away===mine)arrive(true);},before.seconds*1000);
+ }
+ function arrive(softly){if(!away)return;clearTimeout(away.timer);away=null;layer.classList.remove('is-away');if(!lines)return;layer.classList.toggle('is-soft',softly);show();}
  function step(event){
   if(!lines)return;
+  if(away){if(now()-away.at>=LOOK&&!held(event))arrive(true);return;}
   if(typewriter.complete())return;
   if(held(event))return;
-  if(++index<lines.length){show();return;}
+  if(++index<lines.length){layer.classList.remove('is-soft');const before=lines[index].cue?.before;if(before&&onBefore)wait(before);else show();return;}
   over();
  }
- function over(){typewriter.stop();const done=finish,played=lines;lines=null;finish=null;close();done?.(played);}
+ function over(){if(away){clearTimeout(away.timer);away=null;}layer.classList.remove('is-away','is-soft');typewriter.stop();const done=finish,played=lines;lines=null;finish=null;close();done?.(played);}
  next.addEventListener('click',event=>step(event));
  // Touching anywhere on the box advances too (thumb-friendly on phones); the
  // button keeps its own click, so one tap never advances twice.
@@ -274,7 +285,7 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
   cancel(){
    if(choices){settle(null,{now:true});return;}
    if(!lines){if(closing)hideNow();return;}
-   typewriter.stop();const done=finish;lines=null;finish=null;hideNow();done?.(null);
+   if(away){clearTimeout(away.timer);away=null;}layer.classList.remove('is-away','is-soft');typewriter.stop();const done=finish;lines=null;finish=null;hideNow();done?.(null);
   },
   dispose(){disposed=true;clearArtFallback();for(const id of warmTimers)clearTimeout(id);warmTimers.clear();decodedArts.clear();warmedImages.clear();warmingPromises.clear();this.cancel();closing?.();closing=null;doc.removeEventListener('keydown',onKey,true);layer.remove();},
  };

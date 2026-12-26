@@ -111,7 +111,7 @@ test('E24: what they say is what party.kills has',async t=>{
  const g=begin(t,{at:'E24/count'});Object.defineProperty(g.party,'kills',{configurable:true,get:()=>({joachim:2,elena:5})});assert.deepEqual((await g.read()).slice(0,3),['둘. 성녀님은요?','다섯이요. …반은 눈 감고 쐈어요.','눈 감고 다섯이면 대단한 겁니다.']);
 });
 test('the summer is over in the first line of the council, and no longer at the child’s bed',()=>{
- const last=ACT2['c2-wake'].at(-1),first=ACT2['c2-plan'][0];assert.ok(Array.isArray(last)&&last[0]==='엘레나');assert.equal(first[0],'');assert.equal(first[2],'여름이 갔다. 끈은 열한 번 풀렸다.');
+ const last=ACT2['c2-wake'].at(-1),first=ACT2['c2-plan'][0];assert.ok(Array.isArray(last)&&last[0]==='엘레나');assert.equal(first[0],'');assert.equal(first[2],'여름 내내 요아힘은 끈이 풀렸다며 나를 찾아왔다. 들판의 풀이 마르기 시작할 무렵, 촌장님이 우리를 불렀다.');
 });
 test('the torches and the place before the gate can be reached and stood at; the posts are walked round, and the gate still knows its doors',t=>{
  const {scene}=bareStage(t);setWorldCharacter('warrior-v3');const nav=mapNavigation({village:true,gameplayV03:true,placements:settlementPlacements('village',villagePlacements())}),world={scene,navigation:nav,mapId:'village'};

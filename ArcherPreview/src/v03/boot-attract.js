@@ -9,15 +9,22 @@ const FREED = Object.freeze({shove: 4.6, longest: 5});
 // right: where the first and the last of them stand in the picture (-1..1). body, beast: half widths, metres. near, back: the arm. up: looked at.
 const VIEW = Object.freeze({turn: 1.02, sway: .16, pace: .22, rate: .7, most: .5, left: -.30, right: .95, body: .55, beast: 3.9, near: 6.5, back: 13, up: 1.05});
 
+// The two are the picture of this title: until they stand on the road it stays behind a black curtain and the menu is there alone (user 2026-12-26:
+// the road was seen first, and they stood on it long after). settle: ms behind it for the camera to find them; longest: ms it is ever drawn.
+const CURTAIN = Object.freeze({settle: 260, longest: 60000});
+
 export function createTitleAttractController({
  api, battle, input, actions, pilot, pilotInput, state,
  titleFoe, titleFoeFadeSeconds, titleCamera, titleLookAhead,
- swordPilot = null, lines = null, party = null, pair = () => false, wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
+ swordPilot = null, lines = null, party = null, pair = () => false, curtain = () => {}, wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
 }) {
  // Where the beast will come: the picture is composed for it before it is there.
  const place = {x: 0, y: 0, z: 0}, coming = {actor: {position: place}, radius: 1.1};
  const partyFrame = {playing: true, blocked: false, ready: true, talking: false};
  const lever = () => api.world?.v03Longsword?.lever ?? null;
+ let drawn = 0, drawings = 0;
+ function drawCurtain() { const mine = drawn = ++drawings; curtain(true); void wait(CURTAIN.longest).then(() => openCurtain(mine)); }
+ function openCurtain(which = drawn) { if (!drawn || which !== drawn) return; drawn = 0; curtain(false); }
  function setFoeVisibility(foe, alpha) {
   const value = alpha >= .999 ? 1 : Math.max(0, Math.min(1, alpha));
   const meshes = foe?.actor?.getChildMeshes?.(false) ?? [];
@@ -50,9 +57,9 @@ export function createTitleAttractController({
    wanted = Math.min(wanted, view.radius);
    pitch = Math.max(pitch, view.beta);
   }
-  const quick = Math.min(1, k * 2.5);
-  camera.radius += (wanted - camera.radius) * (wanted < camera.radius ? quick : k);
-  camera.beta += (pitch - camera.beta) * (pitch > camera.beta ? quick : k);
+  const quick = drawn ? 1 : Math.min(1, k * 2.5);
+  camera.radius += (wanted - camera.radius) * (drawn || wanted < camera.radius ? quick : k);
+  camera.beta += (pitch - camera.beta) * (drawn || pitch > camera.beta ? quick : k);
  }
 
  // The picture of the title: whoever fights stands right of the menu with the beast beyond them, wholly in it, and their faces are
@@ -63,7 +70,7 @@ export function createTitleAttractController({
   const at = target?.actor.position; if (!at || !state.revealed || !(dt > 0)) return;
   const p = player.position, dx = at.x - p.x, dz = at.z - p.z, far = Math.hypot(dx, dz); if (!(far > .3) || far > 14) return;
   const sway = Math.sin((state.sway = (state.sway ?? 0) + dt) * VIEW.pace) * VIEW.sway, off = Math.atan2(dz, dx) + VIEW.turn + sway - camera.alpha, by = Math.atan2(Math.sin(off), Math.cos(off));
-  camera.alpha += Math.sign(by) * Math.min(Math.abs(by) * VIEW.rate, VIEW.most) * Math.min(.1, dt);
+  camera.alpha += drawn ? by : Math.sign(by) * Math.min(Math.abs(by) * VIEW.rate, VIEW.most) * Math.min(.1, dt); // nobody sees it go there behind the curtain
   // Along the picture's right, from the hero: everybody's near and far end.
   const rx = Math.sin(camera.alpha), rz = -Math.cos(camera.alpha), foe = dx * rx + dz * rz, wide = VIEW.beast * Math.max(1, (target.radius ?? 1) / 1.1), ally = state.pair ? party.ally : null;
   let low = Math.min(-VIEW.body, foe - wide), high = Math.max(VIEW.body, foe + wide), ax = 0, az = 0;
@@ -71,7 +78,7 @@ export function createTitleAttractController({
   const aspect = Math.max(.8, api.world.scene?.getEngine?.()?.getAspectRatio?.(camera) || 1.78), half = (high - low) / (VIEW.right - VIEW.left);
   state.arm = Math.max(VIEW.near, Math.min(VIEW.back, half / (Math.tan((camera.fov ?? .65) / 2) * aspect) + 1));
   // In depth between them; across so that the nearest end stands beside the menu.
-  const mid = low - VIEW.left * half, depth = ((dx + ax) * rz - (dz + az) * rx) / (ally ? 3 : 2), k = focus.weight > 0 ? 1 - Math.exp(-2.2 * dt) : 1;
+  const mid = low - VIEW.left * half, depth = ((dx + ax) * rz - (dz + az) * rx) / (ally ? 3 : 2), k = focus.weight > 0 && !drawn ? 1 - Math.exp(-2.2 * dt) : 1;
   const x = p.x + rx * mid + rz * depth, z = p.z + rz * mid - rx * depth;
   focus.x += (x - focus.x) * k; focus.z += (z - focus.z) * k; focus.y = p.y + VIEW.up; focus.weight = 1;
  }
@@ -92,6 +99,7 @@ export function createTitleAttractController({
  }
 
  function stopAttract() {
+  openCurtain();
   for (const foe of battle.encounters ?? []) setFoeVisibility(foe, 1);
   if (state.attract && swordPilot) { api.world?.v03Longsword?.reset?.(); lines?.reset(); }
   state.attract = false; state.held = 0; state.attractFade = 1; state.crowns = null; pilot.reset(); swordPilot?.reset();
@@ -105,7 +113,7 @@ export function createTitleAttractController({
 
  async function startAttract() {
   if (state.summoning || state.attract || state.screen !== 'title') return;
-  state.summoning = true;
+  state.summoning = true; if (party && pair()) drawCurtain();
   try {
    input.setSuspended(true);
    // The longsword and the two bodies come side by side.
@@ -116,7 +124,8 @@ export function createTitleAttractController({
    if (two && state.screen === 'title') {
     ensureSavedCamera(); const at = api.getPlayer(), yaw = at.rotation?.y ?? 0; place.x = at.position.x + Math.sin(yaw) * 5; place.y = at.position.y; place.z = at.position.z + Math.cos(yaw) * 5;
     state.attractFade = 1; state.pair = true; showHero(true); state.attract = true;
-   }
+    const mine = drawn; void wait(CURTAIN.settle).then(() => openCurtain(mine));
+   } else openCurtain();
    const ok = state.screen === 'title' && await battle.summon(api.getPlayer(), titleFoe.count, titleFoe.kind);
    if (state.screen !== 'title' || state.disposed) {
     if (ok) {
@@ -132,7 +141,7 @@ export function createTitleAttractController({
     state.pair = two; showHero(true); state.attract = true;
    }
   } catch (error) { console.warn('[MoonForest 0.4] title battle unavailable', error); }
-  finally { state.summoning = false; }
+  finally { state.summoning = false; if (!state.pair) openCurtain(); }
  }
 
  function shoveOff(player, foe) {

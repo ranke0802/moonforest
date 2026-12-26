@@ -1,4 +1,4 @@
-// Chins of the men, and Jena's (user 2026-12-26: "남자캐릭터 턱이 너무 뾰족함") and the light on the villagers' faces ("얼굴 퀄리티 차이가 엘레나랑 다른 캐릭터 사이에 큰 격차가 있음").
+// Chins of the men (user 2026-12-26: "남자캐릭터 턱이 너무 뾰족함") and the light on the villagers' faces ("얼굴 퀄리티 차이가 엘레나랑 다른 캐릭터 사이에 큰 격차가 있음").
 // The model files stay as they are: the corners of the net are moved once, when the body has been built, and with them the sheet of the face (face-sheet.js) and the lines of
 // the jaw (face-line.js), by the same rule, so that nothing slides on anything. Paint keeps its place on the net. The body's ink shares the net and follows by itself.
 //  chins: ?chin=old (or globalThis.moonforestChins=false before somebody is loaded) shows them as they were.
@@ -6,6 +6,7 @@
 // Nothing is kept: a net is worked over once, and goes with its body.
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {redrawShell} from '../mesh-simplify.js';
 
 const told=(name,flag)=>globalThis[flag]??!new RegExp('[?&]'+name+'=old\\b').test(globalThis.location?.search??'');
 export const newChins=()=>told('chin','moonforestChins');
@@ -22,11 +23,8 @@ export const CHINS=Object.freeze({
  'chief-son':Object.freeze({x:-.0070,y:1.5505,z:.093,mouth:1.5870,wide:Object.freeze([1.20,1.22,1.22,1.17,1.11,1.04,1])}),
  chief:Object.freeze({x:-.0055,y:1.5680,z:.088,mouth:1.6130,wide:Object.freeze([1.32,1.30,1.24,1.17,1.10,1.03,1])}),
  'sword-instructor':Object.freeze({x:-.0055,y:1.1835,z:.088,mouth:1.2285,wide:Object.freeze([1.32,1.30,1.24,1.17,1.10,1.03,1])}),
- driver:Object.freeze({x:-.0030,y:1.4475,z:.107,mouth:1.4900,wide:Object.freeze([1.20,1.19,1.16,1.13,1.09,1.04,1])}),
+ // The coachman has a generated head of his own since 2026-12-26: its shape stays as it was approved.
  smith:Object.freeze({x:0,y:1.5570,z:.082,mouth:1.6150,wide:Object.freeze([1.62,1.58,1.46,1.29,1.12,1.03,1]),lift:.006}),
- // Jena's ended in a single corner.
- herbalist:Object.freeze({x:.0080,y:1.4910,z:.172,mouth:1.5350,wide:Object.freeze([1.25,1.22,1.12,1.06,1.03,1.01,1]),lift:.006}),
- guard:Object.freeze({x:0,y:1.5455,z:.066,mouth:1.5960,wide:Object.freeze([1.45,1.42,1.32,1.20,1.09,1.02,1]),lift:.003}),
 });
 const step=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 const wide=(list,t)=>{if(t<=0)return list[0];for(let k=1;k<AT.length;k++)if(t<=AT[k]){const a=(t-AT[k-1])/(AT[k]-AT[k-1]);return list[k-1]+(list[k]-list[k-1])*a;}return 1;};
@@ -119,6 +117,27 @@ export function coverOf(places,sides,gap,out=[]){
  }
  return out;
 }
+// What lies under a sheet that hangs from the head alone (face-sheet.js firm) is the head's alone too: beside it the old hold comes back over FIRM metres. over: places of the sheet, where the
+// model is bound, [x,y,z,…] in its own unit. Few corners change (the mouth of these nets hung on the shoulders by a tenth), and nothing is made while the game runs.
+export const FIRM=Object.freeze({near:.006,far:.034});
+export function firmWeights(positions,joints,weights,own,head,over,unit=1){
+ const next=Float32Array.from(weights);let changed=0;
+ for(let i=0;i<positions.length/3;i++){
+  let had=0,slot=-1;for(let k=0;k<4;k++)if(own.has(joints[i*4+k]))had+=next[i*4+k];for(let k=0;k<4;k++)if(joints[i*4+k]===head&&next[i*4+k]>0)slot=k;if(slot<0||had<.3||next[i*4+slot]>=.9999)continue;
+  let best=1e9;const x=positions[i*3],y=positions[i*3+1],z=positions[i*3+2];for(let j=0;j<over.length;j+=3){const a=over[j]-x,b=over[j+1]-y,c=over[j+2]-z,d=a*a+b*b+c*c;if(d<best)best=d;}
+  const k=1-step(FIRM.near,FIRM.far,Math.sqrt(best)*unit);if(k<=0)continue;for(let q=0;q<4;q++)next[i*4+q]=next[i*4+q]*(1-k)+(q===slot?k:0);changed++;
+ }
+ return changed?next:null;
+}
+export function firmUnder(skins,sheets,unit=1){
+ const over=[];for(const {p,i} of Object.values(sheets))coverOf(p,i,FIRM.near/unit,over);let count=0;
+ for(const mesh of skins){
+  const bones=mesh?.skeleton?.bones,head=bones?.find(bone=>/(^|:)Head$/.test(bone.name)),joints=head&&mesh.getVerticesData(VertexBuffer.MatricesIndicesKind),weights=head&&mesh.getVerticesData(VertexBuffer.MatricesWeightsKind);if(!joints||!weights)continue;
+  const own=new Set();for(const bone of bones)for(let one=bone;one;one=one.getParent())if(one===head){own.add(bone.getIndex());break;}
+  const next=firmWeights(mesh.getVerticesData(VertexBuffer.PositionKind),joints,weights,own,head.getIndex(),over,unit);if(next){mesh.setVerticesData(VertexBuffer.MatricesWeightsKind,next);count++;}
+ }
+ return count;
+}
 // The bounds a mesh was given at its making (its posed ones, npc-world.js) outlast a change of its net.
 function keepBounds(geometry,change){
  const held=[...geometry.meshes].map(mesh=>{const box=mesh.getBoundingInfo();return [mesh,box.minimum.clone(),box.maximum.clone()];});change();
@@ -170,8 +189,23 @@ export async function refineHead(skins,on=[],pause=()=>new Promise(resolve=>setT
  for(const mesh of skins){if(!mesh?.skeleton||mesh.isDisposed())continue;const hold=holdOf(mesh,mesh.skeleton.bones);if(!hold)continue;const some=finer(mesh,hold,over,1);count+=some;if(some)await pause();}
  return count;
 }
+// Whose heads stay as their models have them, net, chin and light (npc-look.js plain).
+export const PLAIN_HEADS=new Set(['herbalist','elder','innkeeper','guard','trainee-boy','trainee-girl']);
+// No ink on the lids: where a generated head has lashes and folds in relief, the hull of the ink came through them as broken black strokes (user 2026-12-26: "컷씬에서 눈이나 입에 이상한 얼룩이
+// 달려있음"). shells: the ink meshes; zones: [x,y,half width,half height] in metres where the model is bound, in front only. The body keeps every triangle; the shells draw the others.
+export function bareInk(shells,zones,front=.04){
+ let count=0;
+ for(const shell of shells){
+  const places=shell?.getVerticesData?.(VertexBuffer.PositionKind),indices=shell?.getIndices?.();if(!places||!indices)continue;
+  const inside=i=>places[i*3+2]>front&&zones.some(([x,y,w,h])=>((places[i*3]-x)/w)**2+((places[i*3+1]-y)/h)**2<1),keep=[];
+  for(let t=0;t<indices.length;t+=3)if(!(inside(indices[t])&&inside(indices[t+1])&&inside(indices[t+2])))keep.push(indices[t],indices[t+1],indices[t+2]);
+  if(keep.length===indices.length||!keep.length)continue;if(redrawShell(shell,keep))count+=(indices.length-keep.length)/3;
+ }
+ return count;
+}
 // painted: a head with a painting of its own (Joachim), whose light is in the paint.
 export function shapeFace(key,skins,on=[],{painted=false}={}){
+ if(PLAIN_HEADS.has(key))return 0;
  const c=newChins()?CHINS[key]:null,care=!painted&&newFaces();if(!c&&!care)return 0;
  const first=skins.find(mesh=>mesh?.skeleton);if(!first)return 0;
  const bones=first.skeleton.bones,head=bones.find(bone=>/(^|:)Head$/.test(bone.name));if(!head)return 0;

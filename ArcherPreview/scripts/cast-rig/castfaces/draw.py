@@ -68,7 +68,28 @@ def eye(b,im,e,s,shut=0,raise_=0,slant=0,wide=0,look=(0,0),small=1,skin=None):
 def brow(b,im,p,w,s,up=0,tilt=0,arch=0,pull=0,calm=0):
     # up: mm; tilt: mm the inner end goes up against the outer; arch: mm its middle rises; pull: mm the inner ends come together; calm: 0..1 out of its own slant towards a level one
     p=np.array(p,float);mid=s['mid'];t=np.abs(p[:,0]-mid);t=(t-t.min())/(t.max()-t.min());q=p.copy();q[:,1]+=calm*(p[:,1].mean()+1.6*(4*t*(1-t)-.6)-p[:,1]);q[:,1]+=up+tilt*(1-t)*.72-tilt*t*.28+arch*4*t*(1-t);q[:,0]-=np.sign(p[:,0]-mid)*pull*(1-t);return lay(im,b.stroke(q,w,.2),bgr(s['browink']),s.get('browa',1.))
+# A grown man's mouth (user 2026-12-26, the coachman: "입이 너무 옹졸함"): it opens from the corners of the closed one, wide and downward; its corners stay up. Half width against the closed one,
+# height against the whole width, how far of it above the closed line. One row of teeth, a dark tongue, no lips of another colour.
+BROAD={'A':(1.,.28,.14),'E':(1.,.165,.16),'O':(.65,.33,.30),'surprised':(.72,.40,.30)}
+def broad(b,im,s,name):
+    mx,my,mw=s['mouth'];up=s['corner'];ink=bgr(s['lip']);W=s['lipw'];R=lambda p:np.asarray(p,float)+[mx,my]
+    def closed(p,w):return lay(im,b.stroke(R(p),w,.14),ink)
+    if name=='rest':return im
+    if name=='smile':return closed([(-mw*1.03,up+2.4),(-mw*.62,.3),(0,-1.6),(mw*.62,.3),(mw*1.03,up+2.4)],[.35,W,W*1.15,W,.35])
+    if name=='worried':return closed([(-mw*.94,-.8),(-mw*.45,.9),(0,1.1),(mw*.45,.9),(mw*.94,-.8)],[.35,W,W,W,.35])
+    if name=='angry':return closed([(-mw*.94,-2.6),(-mw*.5,.2),(0,1.0),(mw*.5,.2),(mw*.94,-2.6)],[.4,W*1.1,W*1.25,W*1.1,.4])
+    k,tall,over=BROAD[name];a=mw*k;h=2*mw*tall;u=h*over;o=h-u;round_=name in('O','surprised');c=up*(.95 if not round_ else .1)
+    if round_:th=np.linspace(np.pi,0,31);sq=lambda v:np.sign(v)*np.abs(v)**.97;cy=(u-o)/2;top=np.stack([a*sq(np.cos(th)),cy+h/2*sq(np.sin(th))],1);low=np.stack([a*sq(np.cos(th[::-1])),cy-h/2*sq(np.sin(th))],1)
+    else:
+        top=curve([(-a,c),(-a*.80,c*.55+u*.42),(-a*.42,u*.92),(0,u*.86),(a*.42,u*.92),(a*.80,c*.55+u*.42),(a,c)])
+        low=curve([(a,c),(a*.90,c-o*.46),(a*.62,-o*.82),(a*.28,-o*.985),(0,-o),(-a*.28,-o*.985),(-a*.62,-o*.82),(-a*.90,c-o*.46),(-a,c)])
+    hole=b.poly(R(np.concatenate([top,low])));ins=np.zeros_like(im)+bgr('4a2422');tg=np.linspace(0,6.283,60);ins=lay(ins,G(b.poly(R(np.stack([np.cos(tg)*a*.56,-o*1.04+np.sin(tg)*o*.50],1)),.3),.5*K),bgr('74403a'),.85)
+    ins=ins*(1-.30*ss(-o*.12,u,b.gy-my))[...,None]
+    if not round_:
+        q=top[(top[:,0]>-a*.90)&(top[:,0]<a*.90)];d=min(h*.27,5.6);e=np.sqrt(np.clip(1-(q[:,0]/(a*.93))**2,0,1));ins=lay(ins,b.poly(R(np.concatenate([q+[0,1.],np.stack([q[:,0],q[:,1]-d*e**.6],1)[::-1]])),.16),A(206,218,226))
+    im=lay(im,hole,ins);im=lay(im,b.stroke(R(top[::6]),[.35,W,W*1.15,W,.35],.14),ink);im=lay(im,b.stroke(R(low[::6]),[.35,W*.75,W*.95,W*.75,.35],.14),ink,.92);return im
 def mouth(b,im,s,name):
+    if s.get('broad'):return broad(b,im,s,name)
     mx,my,mw=s['mouth'];tl=s.get('tilt',0);ink=bgr(s['lip']);W=s.get('lipw',1.7);R=lambda p:np.stack([mx+np.asarray(p)[:,0]-np.asarray(p)[:,1]*tl,my+np.asarray(p)[:,1]+np.asarray(p)[:,0]*tl],1)
     def line(p,w,a=1.):return lay(im,b.stroke(R(p),w,.14),ink,a)
     def under(im,y,k=1):return lay(im,b.stroke(R([(-mw*.26*k,y),(0,y-.7),(mw*.26*k,y)]),[.3,1.1,.3],.4),bgr(s.get('foldink',s['eye'].get('foldink','a5745f'))),.45)
@@ -89,12 +110,47 @@ def nose(b,im,s):
     return im
 # What eyes and brows do in each expression: eye(...) and brow(...) by name; a face may have its own (moods).
 MOODS=dict(rest=({},{}),smile=(dict(raise_=.22),dict(up=2.4,tilt=.5,arch=2.4,calm=.55)),worried=(dict(slant=-.26,raise_=.03,small=.97),dict(up=2.2,tilt=10,arch=-.8,pull=1.5,calm=.85)),angry=(dict(slant=.40,raise_=.07),dict(up=-2.2,tilt=-7.5,pull=2.5)),surprised=(dict(wide=1,small=.84),dict(up=6.5,tilt=.5,arch=3,calm=.7)))
+# A generated face that stays as it is (user 2026-12-26, the coachman): its expressions are its own picture, moved. mm: brow up, its inner end more (in_), its middle more (arch), the ends
+# together (pull); lid: the upper lid's edge up; low: the lower one up; look: the iris to a side within the opening.
+MOVES=dict(smile=dict(brow=1.4,arch=1.),worried=dict(brow=.6,in_=2.8,pull=.5),angry=dict(brow=-1.6,in_=-2.6,pull=1.2),surprised=dict(brow=3.0,arch=.7),raise_=dict(brow=1.9,arch=.5),left=dict(look=2.3),right=dict(look=-2.3))
+def bend(b,old,s,brow=0,in_=0,arch=0,pull=0,lid=0,low=0,look=0):
+    dx,dy=np.zeros(b.gx.shape),np.zeros(b.gx.shape);mid=s['mid']
+    for p in s['brow']:
+        p=np.array(sorted(p),float);x=np.clip(b.gx,p[0,0],p[-1,0]);Y=Pc(*p.T)(x);t=np.abs(x-mid);t=(t-np.abs(p[:,0]-mid).min())/np.ptp(np.abs(p[:,0]-mid));k=np.exp(-(np.maximum(np.abs(b.gy-Y)-3.6,0)/np.where(b.gy>Y,9,2.6))**2)*np.exp(-((b.gx-x)/7)**2);dy+=k*(brow+in_*(1-t)**1.4+arch*4*t*(1-t));dx+=k*-np.sign(p[:,0].mean()-mid)*pull*(1-t)
+    if s.get('lashes'):   # a brow that sits right on heavy lashes goes without them
+        for e in s['eyes']:u=np.array(sorted(e['up']),float);x=np.clip(b.gx,u[0,0],u[-1,0]);w=ss(.6,3.4,b.gy-Pc(*u.T)(x));w=1-(1-w)*(np.abs(b.gx-x)<9);dy*=w;dx*=w
+    im=old
+    for e in s['eyes']:
+        u,l=np.array(sorted(e['up']),float),np.array(sorted(e['low']),float);x=np.clip(b.gx,u[0,0],u[-1,0]);T,B=Pc(*u.T)(x),Pc(*l.T)(x);c=(x-u[0,0])/np.ptp(u[:,0]);bow=np.clip(4*c*(1-c),0,1)**.7*np.exp(-((b.gx-x)/3)**2);H=np.maximum(T-B,.5)
+        # an edge moves, what lies between it and the middle of the eye gives; the iris does not
+        dy+=bow*lid*np.where(b.gy>T-s['lash'],np.exp(-(np.maximum(b.gy-T,0)/3.2)**2),np.clip(1-(T-s['lash']-b.gy)/np.maximum(H*.22,.5),0,1))
+        dy+=bow*low*np.where(b.gy<B,np.exp(-((B-b.gy)/4.5)**2),np.clip(1-(b.gy-B)/np.maximum(H*.45,.5),0,1))
+        if look:
+            ix,iy=e['iris'];rx=s['eye']['r'][0]+.6;span=np.where(b.gx>ix,u[-1,0]-1.5-ix,ix-u[0,0]-1.5);w=1-ss(rx,np.maximum(span,rx+1.5),np.abs(b.gx-ix-look*.5));w=w*ss(0,.5,T-s['lash']*np.interp(c,[0,.2,.8,1],[.4,1,1,.4])-b.gy)*ss(-.1,.4,b.gy-B);dx+=w*look
+    m=lambda q:q.astype('f4');xx,yy=np.meshgrid(np.arange(b.w),np.arange(b.h));return cv2.remap(m(im),m(xx-dx*K),m(yy+dy*K),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE).clip(0,255)
+def opening(b,s):
+    # what lies between the lashes, down to a little under the lower lid: the sculpted lashes themselves stay where they are, in front of it
+    m=np.zeros(b.gx.shape,'f4')
+    for e in s['eyes']:
+        u,l=np.array(sorted(e['up']),float),np.array(sorted(e['low']),float);x=np.clip(b.gx,u[0,0],u[-1,0]);T,B=Pc(*u.T)(x),Pc(*l.T)(x);c=(x-u[0,0])/np.ptp(u[:,0]);m=np.maximum(m,ss(0,.8,T-s['lash']*np.interp(c,[0,.2,.8,1],[.5,1,1,.5])-.1-b.gy)*ss(-2.6,-1.4,b.gy-B)*ss(1.5,3.,b.gx-u[0,0])*ss(1.5,3.,u[-1,0]-b.gx))
+    return m
+def round_them(b,s):
+    # the opening of the eyes and the brows alone, each to itself: nothing of the sheet lies on the ridge of the nose or between the brows
+    m=opening(b,s)
+    for p in s['brow']:q=np.array(sorted(p),float);x=np.clip(b.gx,q[0,0],q[-1,0]);Y=Pc(*q.T)(x);m=np.maximum(m,ss(8.5,5.8,np.hypot((b.gx-x)*.9,np.where(b.gy>Y,(b.gy-Y)*.85,(Y-b.gy)*1.12))))
+    return m
 VOICE=('A','E','O','smile','worried','angry','surprised')
 from looks import LOOKS
+from scipy.interpolate import PchipInterpolator as Pc
 def surface(parts,s,box):
-    im,z,nn,ids=front(parts,*box,K,zmin=s.get('zmin',20),mats=s.get('mats'),loose=s.get('loose',False));return im,z,nn,ids
+    im,z,nn,ids=front(parts,*box,K,zmin=s.get('zmin',20),mats=s.get('mats'),loose=s.get('loose',False));return L.own_picture(s,box,K,im,z),z,nn,ids
 def relief(parts,s,box,z,near):
     k=np.isfinite(z).astype('f4');q=G(np.where(k>0,z,0),12)/np.maximum(G(k,12),1e-3);return front(parts,*box,K,zmin=s.get('zmin',20),mats=s.get('mats'),loose=s.get('loose',False),back=False,under=q+near)[3]
+def relief_(parts,s,box,z,b):
+    # round the mouth further out (relief_mouth): an upper lip that stands over the lower one is in front of the skin that the sheet is laid on
+    o=relief(parts,s,box,z,s.get('relief',2.2))
+    if 'relief_mouth' in s:mx,my,mw=s['mouth'];m=relief(parts,s,box,z,s['relief_mouth']);o=np.where(((np.abs(b.gy-my)<22)&(np.abs(b.gx-mx)<mw+8))[...,None],m,o)
+    return o
 def ground(parts,s,box):
     # the skin alone: what the painter gave it, without the features and without its stains; and how far the sheet reaches
     b=Board(box);im,z,nn,ids=surface(parts,s,box);known=np.isfinite(z);f=im.astype('f4');sk=bgr(s['skin']);keep=known.copy()
@@ -121,7 +177,7 @@ def ground(parts,s,box):
     brows&=(G(skinish,4)>.35)|bool(s.get('cover',s.get('keep')));hold|=brows&known
     far=cv2.distanceTransform(cv2.copyMakeBorder(hold,1,1,1,1,cv2.BORDER_CONSTANT,value=0),cv2.DIST_L2,5)[1:-1,1:-1]/K;reach=ss(.4,s.get('fade',4),far)*np.maximum(ss(.10,.36,n[...,2]),G(eyes|brows,2))*known
     if s.get('contour'):p=np.array(s['contour'],float);reach=np.where(b.poly(curve(np.concatenate([p,p[:1]]),6),.05)>.5,1,0)*known;reach=ss(.3,s.get('fade',4),cv2.distanceTransform(cv2.copyMakeBorder(reach.astype('u1'),1,1,1,1,cv2.BORDER_CONSTANT,value=0),cv2.DIST_L2,5)[1:-1,1:-1]/K)*known
-    lo=s.get('chinline');reach=reach*(ss(0,3,b.gy-(lo[0]+lo[1]*np.abs(b.gx-lo[2])**2)) if lo else 1);return b,im,base,reach,ids,z,relief(parts,s,box,z,s.get('relief',2.2)),(eyes|brows|(np.abs(b.gx-mx)<mw+5)&(np.abs(b.gy-my)<12))
+    lo=s.get('chinline');reach=reach*(ss(0,3,b.gy-(lo[0]+lo[1]*np.abs(b.gx-lo[2])**2)) if lo else 1);return b,im,base,reach,ids,z,relief_(parts,s,box,z,b),(eyes|brows|(np.abs(b.gx-mx)<mw+5)&(np.abs(b.gy-my)<(12 if 'relief_mouth' not in s else 24)))
 def paint(b,base,s,mood='rest',lips=None,shut=0,brows=True):
     im=base.copy();ey,br=MOODS[mood];own=s.get('moods',{}).get(mood);ey,br=({**ey,**own[0]},{**br,**own[1]}) if own else (ey,br)
     for c,r,col,a in s.get('blush',[]):im=lay(im,np.exp(-2.2*(((b.gx-c[0])/r[0])**2+((b.gy-c[1])/r[1])**2)),bgr(col),a)
@@ -156,16 +212,21 @@ def round_the_eyes(r,s,px,py):
     for e in s['eyes']:c=np.array(e['up']+e['low']);cx,cy=(c[:,0].min()+c[:,0].max())/2,(c[:,1].min()+c[:,1].max())/2;al=np.maximum(al,1-ss(.84,1,((np.abs(bb.gx-cx)/((c[:,0].max()-c[:,0].min())/2+px))**2.6+(np.abs(bb.gy-cy)/((c[:,1].max()-c[:,1].min())/2+py))**2.6)**(1/2.6)))
     return al
 def person(k):
-    s={**{q:v for q,v in PEOPLE[k].items() if q in('eyes','mats','smooth','open','near')},**LOOKS[k]};s['eyes']=[{**e,'iris':i} for e,i in zip(s['eyes'],s['iris'])];parts=load(k);jaw=firm(parts,s);box=s['box'];b,old,base,reach,ids,z,over,spots=ground(parts,s,box);x0,x1,y0,y1=box
+    s={**{q:v for q,v in PEOPLE[k].items() if q in('eyes','mats','smooth','open','near','picture')},**LOOKS[k]};s['eyes']=[{**e,'iris':i} for e,i in zip(s['eyes'],s['iris'])];parts=load(k);jaw=firm(parts,s);box=s['box'];b,old,base,reach,ids,z,over,spots=ground(parts,s,box);x0,x1,y0,y1=box
     a=np.array([p for e in s['eyes'] for p in e['up']+e['low']]);bw=np.array([p for q in s['brow'] for p in q]);ex=(max(x0,min(a[:,0].min(),bw[:,0].min())-6),min(x1,max(a[:,0].max(),bw[:,0].max())+6));boxes=dict(base=box,eyes=(*ex,a[:,1].min()-7,min(y1,bw[:,1].max()+13)),lid=(a[:,0].min()-6,a[:,0].max()+6,a[:,1].min()-5,a[:,1].max()+5.5))
     mx,my,mw=s['mouth'];f=mw/22;boxes['mouth']=(mx-mw-7,mx+mw+7,my-19*f,my+9*f+1)
     boxes={r:tuple(round(v*K)/K for v in (max(x0,q[0]),min(x1,q[1]),max(y0,q[2]),min(y1,q[3]))) for r,q in boxes.items()};cut=lambda q,r:q[int(round((y1-r[3])*K)):int(round((y1-r[2])*K)),int(round((r[0]-x0)*K)):int(round((r[1]-x0)*K))];edge=lambda r,g:(lambda bb:ss(0,g,np.minimum.reduce([bb.gx-r[0],r[1]-bb.gx,bb.gy-r[2],r[3]-bb.gy])))(Board(r))
     cells={};pics=[];flat=paint(b,base,s,'rest','rest');only=s.get('over',False)
     own_=s.get('evenlight',False);based=not only or own_   # evenlight: the painted face itself on the sheet, for the light on it alone: its big facets cut the cheeks across
+    if own_:
+        for c_,r_ in s.get('wipe',[]):w_=ss(1.,.7,np.hypot((b.gx-c_[0])/r_[0],(b.gy-c_[1])/r_[1]))[...,None];old=(old*(1-w_)+base*w_).astype('f4')
     if own_:pics.append(('base','rest',np.dstack([np.where(np.isfinite(z)[...,None],old,base),reach*255])))
     elif only:boxes.pop('base')
     else:pics.append(('base','rest',np.dstack([flat,reach*255])))
-    for m in(('rest',) if s.get('open') else ())+('smile','worried','angry','surprised'):r=boxes['eyes'];lone=s.get('eyesonly',False);q=cut(paint(b,base,s,m,brows=not lone),r);pics.append(('eyes','open' if m=='rest' else m,np.dstack([q,(round_the_eyes(r,s,3,3.4)[:q.shape[0],:q.shape[1]] if lone else 1)*cut(reach,r)*edge(r,2.5)[:q.shape[0],:q.shape[1]]*255])))
+    if s.get('moves'):
+        whole=np.where(np.isfinite(z)[...,None],old,base).astype('f4');few=reach*round_them(b,s);brows_=few*(1-(opening(b,s)>.001))   # eyes that do not change stay the face's own
+        for m,v in MOVES.items():r=boxes['eyes'];q=cut(bend(b,whole,s,**v),r);pics.append(('eyes',m.rstrip('_'),np.dstack([q,cut(few if v.get('low') or v.get('look') else brows_,r)*edge(r,2.5)[:q.shape[0],:q.shape[1]]*255])))
+    for m in(('rest',) if s.get('open') else ())+(('smile','worried','angry','surprised') if not s.get('moves') else ()):r=boxes['eyes'];lone=s.get('eyesonly',False);q=cut(paint(b,base,s,m,brows=not lone),r);pics.append(('eyes','open' if m=='rest' else m,np.dstack([q,(round_the_eyes(r,s,3,3.4)[:q.shape[0],:q.shape[1]] if lone else 1)*cut(reach,r)*edge(r,2.5)[:q.shape[0],:q.shape[1]]*255])))
     if only:
         # a face that is drawn well stays as it is, and so do the lids that lids.py cut out of it (OUT/lids/): here are only its expressions, and the mouth on one net with theirs
         lidd=json.load(open(OUT+f'lids/{k}.json'));op=cv2.imread(OUT+f'lids/{k}.png',-1);oh,ow=op.shape[:2];boxes.pop('lid')
@@ -174,16 +235,27 @@ def person(k):
         r=boxes['lid'];q=cut(paint(b,base,s,shut=v,brows=False),r);bb=Board(r);al=np.zeros(q.shape[:2],'f4')
         for e in s['eyes']:c=np.array(e['up']+e['low']);cx,cy=(c[:,0].min()+c[:,0].max())/2,(c[:,1].min()+c[:,1].max())/2;al=np.maximum(al,1-ss(.86,1,((np.abs(bb.gx-cx)/((c[:,0].max()-c[:,0].min())/2+5.5))**3+(np.abs(bb.gy-cy)/((c[:,1].max()-c[:,1].min())/2+5))**3)**(1/3))[:q.shape[0],:q.shape[1]])
         pics.append(('lid','lid-'+n,np.dstack([q,al*np.maximum(cut(reach,r),0)*255])))
-    for m in VOICE:r=boxes['mouth'];q=cut(paint(b,base,s,lips=m),r);pics.append(('mouth',m,np.dstack([q,cut(reach,r)*edge(r,2.2)[:q.shape[0],:q.shape[1]]*255])))
+    for m in VOICE:r=boxes['mouth'];q=cut(paint(b,base,s,lips=m) if not(m=='smile' and only and s.get('grin')) else np.where(np.isfinite(z)[...,None],old,base).astype('f4'),r);pics.append(('mouth',m,np.dstack([q,cut(reach,r)*edge(r,2.2)[:q.shape[0],:q.shape[1]]*255])))
+    # The sheet covers only what is drawn otherwise than the face under it (user 2026-12-26: "컷씬에서 눈이나 입에 이상한 얼룩이 달려있음"): a patch of skin over skin is a stain as soon as one of
+    # the two is a shade off. One outline for all drawings of a part, so that nothing of the last one looks out from under the next.
+    covers={};under=old.astype('f4') if only else flat;under=np.where(np.isfinite(z)[...,None],under,base)
+    for part in('eyes','mouth')+(() if only else ('lid',)):
+        u_=cut(under,boxes[part]);ch=np.zeros(u_.shape[:2],'f4')
+        for q_ in pics:
+            if q_[0]==part and q_[1]!='open':ch=np.maximum(ch,(np.abs(G(q_[2][...,:3],.6)-G(u_,.6)).max(-1)>5)*(q_[2][...,3]>8))
+        ch=cv2.morphologyEx(ch.astype('u1'),cv2.MORPH_OPEN,np.ones((3,3)));few_=np.ones_like(ch) if part=='eyes' and s.get('moves') else ss(s.get('soft_out',2.2),.5,cv2.distanceTransform(1-ch,cv2.DIST_L2,5)/K)
+        if not (part=='eyes' and s.get('open')):covers[part]=(few_>.002)&(max(((q_[2][...,3]>1) for q_ in pics if q_[0]==part and q_[1]!='open'),key=lambda m:m.sum()))
+        for n_,q_ in enumerate(pics):
+            if q_[0]==part and q_[1]!='open':p_=q_[2].copy();p_[...,3]*=few_;p_[...,:3]=np.where(((np.abs(q_[2][...,:3]-u_).max(-1)<=5)&(cv2.distanceTransform(1-ch,cv2.DIST_L2,5)/K>.8))[...,None],u_,p_[...,:3]);pics[n_]=(q_[0],q_[1],p_)
     # to look at: painted, the sheet on it, each expression with its mouth, words
-    was=np.where(np.isfinite(z)[...,None],old,120).astype('f4');on=lambda q,a_:was*(1-a_[...,None])+q*a_[...,None];look=[was,on(flat,reach) if not only else was]+[on(paint(b,base,s,m,m),reach) for m in('smile','worried','angry','surprised')]+[on(paint(b,base,s,lips=m),reach) for m in'AEO']+[on(paint(b,base,s,lips='rest',shut=v),reach) for v in((.34,.68,1.) if not only else ())]
+    was=np.where(np.isfinite(z)[...,None],old,120).astype('f4');on=lambda q,a_:was*(1-a_[...,None])+q*a_[...,None];look=[was,on(flat,reach) if not only else was]+([on(bend(b,np.where(np.isfinite(z)[...,None],old,base).astype('f4'),s,**v),few) for v in MOVES.values()] if s.get('moves') else [on(paint(b,base,s,m,m),reach) for m in('smile','worried','angry','surprised')])+[on(paint(b,base,s,lips=m),reach) for m in'AEO']+[on(paint(b,base,s,lips='rest',shut=v),reach) for v in((.34,.68,1.) if not only else ())]
     while len(look)%4:look.append(was*0)
     q=cv2.resize(np.vstack([np.hstack(look[i:i+4]) for i in range(0,len(look),4)]),None,fx=.48,fy=.48,interpolation=cv2.INTER_AREA);os.makedirs(OUT,exist_ok=True);cv2.imwrite(OUT+f'look-{k}.jpg',q.clip(0,255).astype('u1'))
     # the atlas: rows, within 512
     oh_=.28 if not only else pics[[p[1] for p in pics].index('lid-half')][2].shape[0]/pics[[p[1] for p in pics].index('lid-half')][2].shape[1];ne=(sum(p[0]=='eyes' for p in pics)+1)//2
     W=512;P=min(PX,252/max(boxes[r][1]-boxes[r][0] for r in('base','eyes') if r in boxes))
     while True:
-        ld=boxes.get('lid') or (0,s.get('lidw',150),0,s.get('lidw',150)*oh_);boxes_=dict(boxes,lid=ld);sizes=dict(base=1,eyes=1,lid=min(1,166/P/(ld[1]-ld[0])),mouth=min(1.35,80/P/(boxes['mouth'][1]-boxes['mouth'][0])));size=lambda r:(int((boxes_[r][1]-boxes_[r][0])*P*sizes[r]/2)*2,int(round((boxes_[r][3]-boxes_[r][2])*P*sizes[r]/2))*2)
+        ld=boxes.get('lid') or (0,s.get('lidw',150),0,s.get('lidw',150)*oh_);boxes_=dict(boxes,lid=ld);sizes=dict(base=1,eyes=1,lid=min(1,166/P/(ld[1]-ld[0])),mouth=min(s.get('mouthmost',1.35),s.get('mouthpx',80)/P/(boxes['mouth'][1]-boxes['mouth'][0])));size=lambda r:(int((boxes_[r][1]-boxes_[r][0])*P*sizes[r]/2)*2,int(round((boxes_[r][3]-boxes_[r][2])*P*sizes[r]/2))*2)
         bw_,bh=size('base') if based else (0,0);ew,eh=size('eyes');lw,lh=size('lid');mw_,mh=size('mouth');y1_=max(bh,mh*(3 if based else 2)+8)+4;H=int(np.ceil((y1_+ne*(eh+4)+lh+4)/4)*4)
         if H<=512:break
         P*=.985
@@ -197,15 +269,16 @@ def person(k):
     # nets: the face's own triangles in each box, the light on them as on one round face (over a face that stays as it is: as on that)
     sheets={};cx,cy=s['mid'],(y0+y1)/2;R_=s.get('round',120)
     for r,bx in boxes.items():
-        if r=='eyes' and s.get('smooth'):sheets[r]=round_eyes(parts,s,bx,R_,cy);continue
-        i0,i1=int(round((y1-bx[3])*K)),int(round((y1-bx[2])*K));j0,j1=int(round((bx[0]-x0)*K)),int(round((bx[1]-x0)*K));m=np.stack([(ids[...,0]>=0)&(reach>.01),(over[...,0]>=0)&(reach>.01)&spots])[:,i0:i1,j0:j1];sub=np.stack([ids,over])[:,i0:i1,j0:j1];O=[[],[],[],[],[]];off=0
+        if r=='eyes' and s.get('smooth') and not s.get('moves'):sheets[r]=round_eyes(parts,s,bx,R_,cy);continue
+        if s.get('moves') and r in('eyes','mouth'):sheets[r]=L.drape(parts,s,bx,covers[r],K,*((np.where(cv2.dilate((opening(Board(bx),s)>.01).astype('u1'),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(45,37)))>0,0,s['relief']),s.get('step',3.1)) if r=='eyes' else (s['relief_mouth'],4.2)));continue
+        i0,i1=int(round((y1-bx[3])*K)),int(round((y1-bx[2])*K));j0,j1=int(round((bx[0]-x0)*K)),int(round((bx[1]-x0)*K));m=np.stack([(ids[...,0]>=0)&(reach>.01),(over[...,0]>=0)&(reach>.01)&spots])[:,i0:i1,j0:j1];m=m&(cv2.dilate(covers[r].astype('u1'),np.ones((5,5)))>0)[None,:m.shape[1],:m.shape[2]] if r in covers else m;sub=np.stack([ids,over])[:,i0:i1,j0:j1];O=[[],[],[],[],[]];off=0
         for pi in np.unique(sub[m][:,0]):
-            q=parts[pi];o=clip(q,q.F,bx,np.unique(sub[m&(sub[...,0]==pi)][:,1]),s.get('lift',.35))
+            q=parts[pi];o=clip(q,q.F,bx,np.unique(sub[m&(sub[...,0]==pi)][:,1]),s.get('lift_'+r,s.get('lift',.35)))
             for c,v in zip(O,(o[0],o[1],o[2],o[3]+off,o[4])):c.append(v)
             off+=len(o[0])
         Pn,N,U,I,Wt=map(np.concatenate,O);N=N if only and not own_ else np.stack([(Pn[:,0]-cx)*s.get('turn',.75),(Pn[:,1]-cy)*.45,np.full(len(Pn),R_)],1);N/=np.linalg.norm(N,axis=1,keepdims=True);sheets[r]=(Pn,N,U,I,Wt)
     if only:lidnet=lidd['sheets']['eyes']
-    q0=next(p for p in parts if p.id==parts[ids[ids[...,0]>=0][0,0]].id);hd=q0.head;flesh=min(float(v[4][:,hd].min()) for v in sheets.values())<.97;used=[];out={}
+    q0=next(p for p in parts if p.id==parts[ids[ids[...,0]>=0][0,0]].id);hd=q0.head;flesh=min(float(v[4][:,hd].min()) for v in sheets.values())<.97 or bool(only and lidd.get('joints'));used=[];out={}
     if flesh:used=sorted({int(j) for v in sheets.values() for j in np.flatnonzero(v[4].max(0)>.02)})
     for r,(Pn,N,U,I,Wt) in sheets.items():
         p,n=Pn/1000,N

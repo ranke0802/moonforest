@@ -15,7 +15,14 @@ def fill(im,good,reach=(1.2,3,8,20,45)):
     for s in reach:
         w=G(g,s*K);q=G(im*g[...,None],s*K)/np.maximum(w,1e-6)[...,None];a=np.clip(w*6,0,1)*(1-have);out+=q*a[...,None];have+=a
     return out/np.maximum(have,1e-4)[...,None]
+def own_picture(s,box,k,im,z):
+    # Vivian: her model in the game has a smaller picture than the one she was made with, and her face is a blur on it. The sheet takes the first one's (picture: the dump of
+    # Sources/actors/vivian/2026-12-01/vivian-original.glb), the same face in the same place.
+    if 'picture' not in s:return im
+    q,y=front(load(s['picture']),*box,k,zmin=s.get('zmin'),loose=True)[:2];both=np.isfinite(y)&np.isfinite(z);return np.where((both&(np.abs(np.where(both,y,0)-np.where(both,z,0))<5))[...,None],q,im)
 def region(parts,s,x0,x1,y0,y1):
+    im,*o=region_(parts,s,x0,x1,y0,y1);return (own_picture(s,(x0,x1,y0,y1),K,im,o[0]),*o)
+def region_(parts,s,x0,x1,y0,y1):
     if 'near' in s:
         # a face in relief (lashes and lights stand out of it): the foremost surface no further than so many mm before the skin
         z=front(parts,x0,x1,y0,y1,K,zmin=s.get('zmin'),mats=s.get('mats'))[1];return front(parts,x0,x1,y0,y1,K,mats=s.get('mats'),back=False,under=G(np.where(np.isfinite(z),z,0),3)+s['near'])
@@ -24,7 +31,7 @@ def boxes(s):
     # one box an eye, both as large: multiples that fit the cell
     r=[]
     for e in s['eyes']:
-        a=np.array(e['up']+e['low']);r.append([a[:,0].min()-3.5,a[:,0].max()+3.5,a[:,1].min()-3.5,a[:,1].max()+3])
+        a=np.array(e['up']+e['low']);m=0 if not s.get('cloth') else 3;r.append([a[:,0].min()-3.5-m,a[:,0].max()+3.5+m,a[:,1].min()-3.5-m,a[:,1].max()+3+m*1.6])
     w=max(b[1]-b[0] for b in r);h=max(b[3]-b[2] for b in r);h=max(h,w*CELL[1]/CELL[0]);w=max(w,h*CELL[0]/CELL[1])
     return [((b[0]+b[1])/2-w/2,(b[0]+b[1])/2+w/2,(b[2]+b[3])/2-h/2,(b[2]+b[3])/2+h/2) for b in r]
 CELL=(200,112)
@@ -50,6 +57,10 @@ def lids(im,z,box,e,s):
         if f==1:cover=np.ones_like(cover)
         a=cover*ss(-.8,.5,(T+s.get('over',.9)*(ss(0,.12,f)))-gy)*ss(-.9,.2,gy-(np.minimum(B,C-hw)-s.get('below',1.3)));ed=s.get('side',1.2);a*=np.where(inside,1,G((good|~first)&known,.25*K));a*=ss(lo-ed,lo-ed+1.4,gx)*(1-ss(hi+ed-1.4,hi+ed,gx))
         pic=lid.copy();so=s.get('soft',.28);line=ss(so,-so,np.abs(gy-Y)-hw)*ss(lo-.3,lo+.3,gx)*(1-ss(hi-.3,hi+.3,gx));pic=pic*(1-line[...,None])+ink*line[...,None];a=np.maximum(a,line)
+        if s.get('cloth'):
+            # over all that the painter drew of the open eye and its lashes, tails and all: skin beside it and above the line, soft where it ends
+            m=np.array(e['up']+e['low']);d_=np.hypot((gx-(m[:,0].min()+m[:,0].max())/2)/(np.ptp(m[:,0])/2+s['cloth'][0]),(gy-(m[:,1].min()+m[:,1].max())/2-s['cloth'][2])/(np.ptp(m[:,1])/2+s['cloth'][1]));el=ss(1.0,.82,d_)*G(known,.3*K);out_=1-ss(lo+.2,lo+1.8,gx)*(1-ss(hi-1.8,hi-.2,gx));above=ss(-hw.max()*.2,.35,gy-Y) if f<1 else np.ones_like(gy);a=np.maximum(el*np.maximum(above,out_),line)
+            far_=cv2.distanceTransform((~cv2.dilate((~good&known&(d_<1.02)).astype('u1'),np.ones((7,7))).astype(bool)).astype('u1'),cv2.DIST_L2,5)/K;keep_=ss(.2,1.2,far_)[...,None]*(1-line[...,None]);pic=pic*(1-keep_)+np.where(gy>Y,1-.05*np.exp(-np.maximum(gy-Y,0)/2.),1.)[...,None]*im*keep_
         res['lid-'+name]=np.dstack([np.clip(pic,0,255),a*255])
     return res,skin
 def dense(q):
@@ -97,6 +108,22 @@ def smooth(parts,s,box,e,bulge=1.4,nx=14,ny=8):
     for j in range(ny):
         for i in range(nx):a_=j*(nx+1)+i;I+=[[a_,a_+nx+1,a_+1],[a_+1,a_+nx+1,a_+nx+2]]
     print('  smooth sheet: off the skin by',(J-z)[known].max().round(2),'mm at most');q=parts[ids[known][0,0]];D=dense(q);at=q.P*1000;W=np.array([D[np.argmin(((at-p)**2).sum(1))] for p in P]);return P,N,U,np.array(I),W
+def drape(parts,s,bx,cover,K,near,step=2.0,off=.45,hair=False):
+    # a cloth of its own laid over a face in relief (lashes, brows and lips that stand out of it): the foremost surface up to `near` mm before the skin, evened, nowhere under it. cover: where it is wanted.
+    kw=dict(mats=s.get('mats'),loose=s.get('loose',False));im,z,nn,ids=front(parts,*bx,K,zmin=s.get('zmin',20),**kw);k=np.isfinite(z).astype('f4');q=G(np.where(k>0,z,0),12)/np.maximum(G(k,12),1e-3);ti,top=front(parts,*bx,K,zmin=s.get('zmin',20),back=False,under=q+near,**kw)[:2]
+    if hair:c_=ti.astype('f4');top=np.where((np.abs(top-q)>1.5)&(c_@np.array([.114,.587,.299],'f4')>78)&(c_[...,2]-c_[...,0]<48),np.nan,top)   # a lock that hangs before the face is not what it lies on
+    flat=np.broadcast_to(np.asarray(near)==0,q.shape);top=np.where(np.isfinite(top),top,q);top=np.where(flat&np.isfinite(z),z,top);S=top.copy()   # near 0: the surface behind (an eye under its lashes)
+    for _ in range(10):S=G(S,1.0*K);S=np.maximum(S,G(top,.35*K))
+    S=G(S,.6*K);S=np.where(G(flat,1.*K)>.5,G(top,.7*K)-.25,S);h,w=S.shape;nx,ny=int(round((bx[1]-bx[0])/step)),int(round((bx[3]-bx[2])/step));ix,iy=np.linspace(0,w-1,nx+1),np.linspace(0,h-1,ny+1);mx,my=np.meshgrid(ix.round().astype(int),iy.round().astype(int));Z=S[my,mx].astype(float);xx,yy=np.meshgrid(np.arange(w)/(w-1)*nx,np.arange(h)/(h-1)*ny)
+    for _ in range(60):
+        d=np.maximum(top+.05-cv2.remap(Z.astype('f4'),xx.astype('f4'),yy.astype('f4'),cv2.INTER_LINEAR),0);d=cv2.dilate(d.astype('f4'),np.ones((h//ny+1,w//nx+1)))
+        if d.max()<.03:break
+        Z+=d[my,mx]*.5
+    n=G(nn,3.5*K);n/=np.linalg.norm(n,axis=-1,keepdims=True)+1e-9;P=np.stack([bx[0]+(mx+.5)/K,bx[3]-(my+.5)/K,Z+off],-1).reshape(-1,3);N=n[my,mx].reshape(-1,3);U=np.stack([(P[:,0]-bx[0])/(bx[1]-bx[0]),(bx[3]-P[:,1])/(bx[3]-bx[2])],1);I=[];want=cv2.dilate(cover.astype('u1'),np.ones((3,3)))
+    for j in range(ny):
+        for i in range(nx):
+            if want[my[j,i]:my[j+1,i]+1,mx[j,i]:mx[j,i+1]+1].any():a_=j*(nx+1)+i;I+=[[a_,a_+nx+1,a_+1],[a_+1,a_+nx+1,a_+nx+2]]
+    I=np.array(I);use=np.unique(I);to=np.full(len(P),-1);to[use]=np.arange(len(use));P,N,U,I=P[use],N[use],U[use],to[I];pi=ids[ids[...,0]>=0][0,0];q_=parts[pi];D=dense(q_);at=q_.P*1000;W=np.array([D[np.argmin(((at-p)**2).sum(1))] for p in P]);print('  draped',len(I),'triangles, over the face by at most',round(float((Z-top[my,mx]).max()),2),'mm');return P,N/np.linalg.norm(N,axis=1,keepdims=True),U.clip(0,1),I,W
 MCELL=(200,100)
 # A mouth that speaks: how far it opens (mm), its half width against the closed one, how far the upper lip lifts, how round.
 VOWELS=dict(A=(8.6,.80,1.0,.6),E=(4.6,.94,.5,.35),O=(7.2,.50,.7,1.))
@@ -139,7 +166,7 @@ def person(k,talk=True):
         if s.get('smooth'):
             h,w=z.shape;g=np.minimum.reduce([np.arange(w)[None].repeat(h,0),w-1-np.arange(w)[None].repeat(h,0),np.arange(h)[:,None].repeat(w,1),h-1-np.arange(h)[:,None].repeat(w,1)])/K
             if s.get('open'):r['open']=np.dstack([np.where(np.isfinite(z)[...,None],im,skin),255*ss(.3,2.2,g)])
-            P,N,U,I,Wt=smooth(parts,s,b,e)
+            P,N,U,I,Wt=smooth(parts,s,b,e) if not s.get('cloth') else drape(parts,s,b,np.maximum.reduce([v[...,3] for v in r.values()])>1,K,s['near'],s.get('step',4.0),.5,True)
         else:
             m=ids[...,0]>=0;P=[];N=[];U=[];I=[];Wt=[];off=0
             for pi in np.unique(ids[m][:,0]):

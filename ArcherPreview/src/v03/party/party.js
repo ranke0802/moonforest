@@ -173,7 +173,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   return job=Promise.all([job,build(scene,current)]).then(async()=>{if(!current())return false;if(now===turn){built=now;fails=0;settle();if(members.includes('joachim'))await warmSword(current);}return true;})
    .catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] party unavailable',error);if(current()&&now===turn){job=null;built=now;fails++;}return false;});
  }
- const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);if(!on()||disposed)return;behold(dt);aimHerEyes();const riding=world()?.riding;for(const body of bodies.values())body.live?.(dt,riding);};
+ const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);if(!on()||disposed)return;behold(dt);aimHerEyes();meetEyes();const riding=world()?.riding;for(const body of bodies.values())body.live?.(dt,riding);};
  // Always the last of the layers: a horse mounted later adds its rider's seat behind this one.
  function watch(){
   const line=scene?.onBeforeRenderObservable,all=line?.observers;if(!line||observer&&all?.at(-1)===observer)return;
@@ -460,13 +460,16 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
  function beholds(){
   const he=bodies.get('joachim'),she=bodies.get('elena');if(!he?.shown||!members.includes('joachim'))return null;const at=he.place;
   // Beside them in a talk he has a part in (beside): between the two, where the lens is; turned to her he was seen half from the side.
-  if(stood&&allyId==='joachim'){sight.set(stood.x,at.y+1.52,stood.z);return 'talk';}
+  if(stood&&allyId==='joachim'){sight.set(stood.x,faced?.(facing)===true?facing.y:at.y+1.52,stood.z);return 'talk';}
   let foe=allyId==='joachim'?ally?.target??null:null,near=SIGHT.foe;if(!foe?.active||!(foe.brain?.hp>0)){foe=null;for(const one of foesNow()??[]){if(!one?.active||one.storyHold||!(one.brain?.hp>0)||one.renderVisible===false)continue;const p=one.actor.position,d=Math.hypot(p.x-at.x,p.z-at.z);if(d<near){near=d;foe=one;}}}
   if(foe){const p=foe.actor.position;sight.set(p.x,p.y+SIGHT.foeUp*(foe.height??1.7),p.z);return 'foe';}
   const head=members.includes('elena')&&she?.shown?she.rig?.joint?.('Head')?.node??null:null;if(!head||Math.hypot(she.place.x-at.x,she.place.z-at.z)>SIGHT.near)return null;
-  sight.copyFrom(head.absolutePosition);sight.y+=SIGHT.eyes;return 'elena';
+  if(!she.record?.living?.eyes?.at(sight)){sight.copyFrom(head.absolutePosition);sight.y+=SIGHT.eyes;}return 'elena';
  }
  const regards=()=>allyId==='joachim'&&seen?sight:null;
+ // Whom the talk is with (story.js partner): the one who is played looks them in the eyes, sitting, small or tall (eye-line.js).
+ let faced=null;const facing=new Vector3();
+ function meetEyes(){if(!faced||stageAct||mount.on||pillion)return;const body=bodies.get(active);if(body?.shown&&body.mode==='clip'&&faced(facing)===true)body.record?.living?.watch?.(facing);}
  // Whom Elena looks at: whoever she casts at, and in a fight the foe nearest to her while she stands or gives way before it; running she looks where she goes.
  const herEyes={x:0,y:0,z:0},herArms=[null,null];let herHead=null,herRig=null;
  function aimHerEyes(){
@@ -810,6 +813,10 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    if(act){if(dash.t>0)stepDash(9);lower();}stageAct=act;endCast();allyStroke=null;fencing=false;collectIn=0;attachSword();
   },
   get staged(){return !!stageAct;},
+  // The middle between the eyes of the one who is played, as she is drawn; false while there is no body.
+  eyes(out){const body=bodies.get(active);if(!body?.shown||!body.record?.living?.eyes)return false;body.record.living.eyes.at(out);return true;},
+  // eyes(out): those of whom she talks to, or null.
+  regard(eyes=null){faced=eyes;},
   // Another body stands for the one who is played (elena-turn-play.js): this one goes on under it, unseen. cast, gathering: what she is doing.
   get veiled(){return veiled;},set veiled(on){on=on===true;if(on===veiled)return;veiled=on;const body=bodies.get(active);if(!on&&body?.shown)body.root?.setEnabled(true);},
   // What of her light is on its way to a foe (party-magic.js coming); a lance is seen from the moment it leaves the wide circle.
@@ -862,7 +869,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    for(const id of members){hud.life(id,id===active?(b?.playerHp??1)/(b?.playerMaxHp||1):health.get(id)??1);hud.breath(id,breathOf(id));}hud.cooldown(healWait/CAST.heal.wait);hud.blessing(blessed/CAST.bless.seconds);hud.waiting(swapSpan>SWAP.wait&&swapWait>0?swapWait/swapSpan:0);
   },
   // A map trip or the title: bodies and light go with the player model that is leaving.
-  leave(){endCast();dropCircles();stageAct=null;veiled=false;performing=null;release();hud?.set({members,active,shown:false,heals:false});},
+  leave(){faced=null;endCast();dropCircles();stageAct=null;veiled=false;performing=null;release();hud?.set({members,active,shown:false,heals:false});},
   // Elena's ribbon on Joachim's arm: not before she ties it there (content.RIBBON, chapter-stage.js).
   tie(on){if(on===tied)return;tied=on;bodies.get('joachim')?.tie?.(on);},
   deeds,

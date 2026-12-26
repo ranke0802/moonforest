@@ -182,6 +182,8 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
   show(){if(disposed)return;try{setContinue(continued());}catch{setContinue(null);}layer.hidden=false;layer.classList.remove('is-leaving');void layer.offsetWidth;layer.classList.add('is-shown');if(!layer.classList.contains('scene-ready'))veil.start();focusFirst();},
   // The scene behind becomes visible only once it is really ready.
   setSceneReady(value){layer.classList.toggle('scene-ready',!!value);if(value){veil.setProgress(1,0);veil.stop();try{doc.defaultView?.localStorage?.setItem(WORLD_DRAWN_KEY,'1');}catch{/* told again next time */}}},
+  // The menu alone, the world behind it black (boot-attract.js CURTAIN).
+  setCurtain(on){layer.classList.toggle('is-curtained',!!on);},
   // Preparation progress for the black title (ratio 0..1, things still being prepared).
   setProgress(ratio,remaining){veil.setProgress(ratio,remaining);},
   get veil(){return veil;},

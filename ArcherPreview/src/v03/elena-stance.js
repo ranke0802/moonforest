@@ -6,6 +6,8 @@
 // Lifetime: nothing is kept but which animations are done (WeakSet).
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {elenaMotionOn} from './elena-motion.js';
+import {packAnimationGroup} from '../animation-packing.js';
+import {atOnce,inTurn} from './in-turn.js';
 
 // UPRIGHT: thrown from the breast, at the height the light leaves: no bow, or the hands point at the ground.
 const done=new WeakSet(),CLIP=/^mage_soell_cast/,UPRIGHT=/_cast_[37]$/;
@@ -22,8 +24,8 @@ function reader(animation){
 const between=(from,to,out)=>{A.copyFrom(from).normalize();D.copyFrom(to).normalize();return Quaternion.FromUnitVectorsToRef(A,D,out);};
 
 /** asset: {animationGroups, transformNodes}. Returns how many clips were rewritten. */
-export function closeStance(asset,{on=elenaMotionOn()}={}){const work=clipByClip(asset,on);let step=work.next();while(!step.done)step=work.next();return step.value;}
-export async function closeStanceInTurn(asset,pause,{on=elenaMotionOn()}={}){const work=clipByClip(asset,on);let step=work.next();while(!step.done){await pause();step=work.next();}return step.value;}
+export function closeStance(asset,{on=elenaMotionOn()}={}){return atOnce(clipByClip(asset,on));}
+export function closeStanceInTurn(asset,pause,{on=elenaMotionOn()}={}){return inTurn(clipByClip(asset,on),pause);}
 function* clipByClip(asset,on){
  if(!on||!asset?.animationGroups)return 0;let count=0;
  for(const group of asset.animationGroups){
@@ -31,11 +33,11 @@ function* clipByClip(asset,on){
   for(const {target,animation} of group.targetedAnimations){const name=target?.name?plain(target):'';if(/^(Hips|Spine|Spine1|Spine2|(Left|Right)(UpLeg|Leg|Foot))$/.test(name)&&/^(rotationQuaternion|position)$/.test(animation.targetProperty)){let row=by.get(name);if(!row)by.set(name,row={node:target});row[animation.targetProperty]=animation;}}
   const hips=by.get('Hips'),legs=['Left','Right'].map(side=>['UpLeg','Leg','Foot'].map(part=>by.get(side+part)));
   if(!hips?.position||!hips.rotationQuaternion||legs.flat().some(row=>!row?.rotationQuaternion)||done.has(hips.position))continue;
-  done.add(hips.position);rewrite(group,by,hips,legs);count++;yield;
+  done.add(hips.position);yield* rewrite(group,by,hips,legs);packAnimationGroup(group);count++;yield;
  }
  return count;
 }
-function rewrite(group,by,hips,legs){
+function* rewrite(group,by,hips,legs){
  // The hips' parent does not move in a clip: its place and turn in the model's own space (metres up).
  let top=hips.node.parent;const above=Matrix.Identity();while(top){top.computeWorldMatrix?.(true);if(!/^(Armature|root|__root__)$|Armature/i.test(top.name))break;const s=top.scaling,q=top.rotationQuaternion??top.rotation.toQuaternion();Matrix.ComposeToRef(s,q,top.position,M);above.multiplyToRef(M,above);top=top.parent;}
  const upQ=new Quaternion(),upS=new Vector3(),upP=new Vector3();above.decompose(upS,upQ,upP);const back=above.clone().invert(),size=upS.y;
@@ -46,16 +48,18 @@ function rewrite(group,by,hips,legs){
  const read=new Map();for(const row of [hips,...legs.flat(),...spine]){read.set(row,reader(row.rotationQuaternion));}const place=reader(hips.position);
  const offset=row=>row.node.position,long=[0,1].map(i=>[offset(legs[i][1]).length()*size,offset(legs[i][2]).length()*size]),leg=long[0][0]+long[0][1];
  // The whole clip once: where the hips and both ankles are.
- const pose=times.map(time=>{
+ const poseAt=time=>{
   const q=new Quaternion(),h=Vector3.TransformCoordinates(place(time),above);upQ.multiplyToRef(read.get(hips)(time),q);
   const two=legs.map(([thigh,shin,foot])=>{
    const s=offset(thigh).scale(size).applyRotationQuaternion(q).add(h),q1=q.multiply(read.get(thigh)(time)),k=offset(shin).scale(size).applyRotationQuaternion(q1).add(s),q2=q1.multiply(read.get(shin)(time)),f=offset(foot).scale(size).applyRotationQuaternion(q2).add(k),q3=q2.multiply(read.get(foot)(time));
    return {s,k,f,q1,q2,q3};});
-  return {h,q,two};});
+  return {h,q,two};},pose=[];
+ for(let i=0;i<times.length;i++){if(i%4===3)yield;pose.push(poseAt(times[i]));}
  let cx=0,cz=0,ground=Infinity;for(const p of pose){for(const o of p.two){cx+=o.f.x;cz+=o.f.z;ground=Math.min(ground,o.f.y);}}cx/=pose.length*2;cz/=pose.length*2;
  const hang=pose[0].two[0].s.y-pose[0].h.y,high=ground+leg*STANCE.low-hang,W=STANCE;
  const out={place:[],hips:[],legs:legs.map(()=>[[],[],[]]),spine:spine.map(()=>[])};
- pose.forEach((p,i)=>{
+ for(let i=0;i<pose.length;i++){
+  const p=pose[i];if(i%4===3)yield;
   const frame=times[i],under=Math.max(0,high-p.h.y-.03),rise=under*(1-W.sink);
   // the hips come over the drawn-in feet, as far as they had been from the middle of them
   const h=new Vector3(p.h.x*.5+cx*.5*W.side,p.h.y+rise,p.h.z);
@@ -84,7 +88,7 @@ function rewrite(group,by,hips,legs){
   });
   // what she does not go down she bows
   Q.copyFrom(p.q);for(const row of spine)Q.multiplyToRef(read.get(row)(frame),Q);const lean=Math.acos(Math.max(-1,Math.min(1,Vector3.Dot(A.copyFromFloats(0,1,0).applyRotationQuaternionInPlace(Q),Vector3.UpReadOnly)))),bow=UPRIGHT.test(group.name)?-Math.min(.30,Math.max(0,lean-.10)*.75):lean>W.lean?(W.lean-lean)*.85:Math.min(W.most,rise*W.bow,W.lean-lean);spine.forEach((row,j)=>{const q=read.get(row)(frame).clone();if(Math.abs(bow)>1e-3){Quaternion.RotationAxisToRef(Vector3.RightReadOnly,bow*[.40,.35,.25][j],R);q.multiplyInPlace(R);}out.spine[j].push({frame,value:q});});
- });
+ }
  const lay=(animation,keys)=>{for(let i=1;i<keys.length;i++)if(keys[i].value.w!==undefined&&Quaternion.Dot(keys[i-1].value,keys[i].value)<0)keys[i].value.scaleInPlace(-1);animation.setKeys(keys,true);};
  lay(hips.position,out.place);legs.forEach((leg,side)=>leg.forEach((row,j)=>lay(row.rotationQuaternion,out.legs[side][j])));spine.forEach((row,j)=>lay(row.rotationQuaternion,out.spine[j]));
 }

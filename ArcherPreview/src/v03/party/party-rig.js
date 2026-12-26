@@ -170,7 +170,7 @@ export function createRetarget(source,target,{fit:startFit=1,hinge=null,human=HU
  const holds=['Right','Left'].map((side,i)=>{
   const hand=target.joint(side+'Hand'),middle=target.joint(side+'HandMiddle1'),lead=target.joint(side+'HandIndex1')??target.joint(side+'HandThumb1'),last=target.joint(side+'HandPinky1');if(!hand?.restP||!middle?.restP||!lead?.restP||!last?.restP)return null;
   const f=middle.restP.subtract(hand.restP),size=f.length(),t=lead.restP.subtract(last.restP);f.normalize();t.subtractInPlace(f.scale(Vector3.Dot(f,t))).normalize();const n=Vector3.Cross(f,t).scaleInPlace(i?1:-1),back=hand.restQ.clone().conjugateInPlace();
-  for(const v of [f,t,n])v.rotateByQuaternionToRef(back,v);return {size,f,t,n,out:leftward*(i?1:-1),fore:source.joint(side+'ForeArm'),collar:target.joint(side+'Shoulder'),along:new Vector3(),at:new Vector3(),seat:new Vector3(),was:new Vector3(),now:new Vector3(),turned:0,swung:0};
+  for(const v of [f,t,n])v.rotateByQuaternionToRef(back,v);return {size,f,t,n,out:leftward*(i?1:-1),fore:source.joint(side+'ForeArm'),collar:target.joint(side+'Shoulder'),along:new Vector3(),at:new Vector3(),seat:new Vector3(),was:new Vector3(),now:new Vector3(),turned:0,swung:0,swing:0,side:new Vector3(),drift:new Vector3(),lies:new Quaternion(),rolls:new Quaternion(),beside:false};
  });
  // His arms are shorter beside his chest than hers: a hilt out of his reach (by up to 8 cm in a third of all frames) brings the collar bone after it, by 20 degrees at most.
  function stretch(collar,{shoulder,elbow,hand}){
@@ -182,7 +182,7 @@ export function createRetarget(source,target,{fit:startFit=1,hinge=null,human=HU
  }
  // His wrist bent by more than 45 degrees all the same: another elbow (about the line from shoulder to wrist; it goes there over some frames), then the
  // hand farther round the grip, then the grip more aslant in his palm (22 degrees at most).
- const RAD=Math.PI/180,EASY=42*RAD,MORE=7*RAD,TILTED=22*RAD,SWING=12*RAD,HASTE=9*RAD;
+ const RAD=Math.PI/180,EASY=42*RAD,MORE=7*RAD,TILTED=22*RAD,SWING=12*RAD,SPRING=18,STAY=1.1;let since=1/60;
  function ease(h,{shoulder,elbow,hand},q,first){
   hand.p.subtractToRef(elbow.p,h.now);h.now.normalize();h.f.rotateByQuaternionToRef(q,upper);let ff=Vector3.Dot(upper,h.now),best=0;
   if(first){
@@ -190,9 +190,12 @@ export function createRetarget(source,target,{fit:startFit=1,hinge=null,human=HU
   if(ff<Math.cos(EASY)){
    const lies=Vector3.Dot(upper,h.along),flat=Math.sqrt(Math.max(0,1-lies*lies));let least=1e9;
    for(let i=-10;i<=10;i++){const by=i*SWING,c=1-Math.cos(by),s=Math.sin(by);// (the forearm, its elbow swung by so much; a low elbow rather than a high one, and none before the throat)
-    lower.copyFromFloats(aimU.x*c-aimL.x*s,aimU.y*c-aimL.y*s,aimU.z*c-aimL.z*s);const drop=lower.y;hand.p.subtractToRef(elbow.p,V);V.addInPlace(lower).normalize();const on=Vector3.Dot(V,h.along),off=Math.acos(clampUnit(on*lies+Math.sqrt(Math.max(0,1-on*on))*flat)),over=Math.max(0,off-.35),cost=over*over*4+by*by*.8-drop*1.5+Math.max(0,.10-(elbow.p.x-lower.x-chest.p.x)*h.out)*8*Math.max(0,Math.min(1,(elbow.p.y-lower.y-chest.p.y)*10));if(cost<least){least=cost;best=by;}}
+    lower.copyFromFloats(aimU.x*c-aimL.x*s,aimU.y*c-aimL.y*s,aimU.z*c-aimL.z*s);const drop=lower.y;hand.p.subtractToRef(elbow.p,V);V.addInPlace(lower).normalize();const on=Vector3.Dot(V,h.along),off=Math.acos(clampUnit(on*lies+Math.sqrt(Math.max(0,1-on*on))*flat)),over=Math.max(0,off-.35),cost=over*over*4+by*by*.8+(by-h.swung)*(by-h.swung)*STAY-drop*1.5+Math.max(0,.10-(elbow.p.x-lower.x-chest.p.x)*h.out)*8*Math.max(0,Math.min(1,(elbow.p.y-lower.y-chest.p.y)*10));if(cost<least){least=cost;best=by;}}
+   // No more of it than the wrist is over: at the limit itself nothing sets in at once.
+   const over=Math.min(1,(Math.acos(clampUnit(ff))-EASY)/(14*RAD));best*=over*over*(3-2*over);
   }
-  h.swung+=Math.max(-HASTE,Math.min(HASTE,best-h.swung));
+  // It goes there as an arm does, as fast at any frame rate, and does not turn back for every frame's own answer (user 2026-12-26: his arms shook as he fenced).
+  const e=Math.exp(-SPRING*since),x=h.swung-best,m=(h.swing+SPRING*x)*since;h.swing=(h.swing-SPRING*m)*e;h.swung=best+(x+m)*e;
   if(Math.abs(h.swung)>1e-3){
    Quaternion.RotationAxisToRef(reach,h.swung,delta);for(let k=0;k<2;k++){const joint=k?elbow:shoulder;delta.multiplyToRef(joint.q,Q);joint.q.copyFrom(Q).normalize();}
    aimU.scaleToRef(Math.cos(h.swung)-1,V);V.addInPlace(aimL.scaleInPlace(Math.sin(h.swung)));elbow.p.addInPlace(V);hand.p.subtractToRef(elbow.p,h.now);h.now.normalize();ff=Vector3.Dot(upper,h.now);
@@ -208,6 +211,7 @@ export function createRetarget(source,target,{fit:startFit=1,hinge=null,human=HU
   }
   return true;
  }
+ const XYZ=['x','y','z'],XYZW=['x','y','z','w'],gripped=[false,false];
  function grasp(i,held){
   const h=holds[i],arm=arms[i],right=arms[0].from;if(!h||!arm.hand||!arm.from||!h.fore)return false;
   held.along.rotateByQuaternionToRef(right.q,h.along);held.at[i].scaleToRef(right.scale,h.at);h.at.rotateByQuaternionToRef(right.q,h.at);h.at.addInPlace(right.p).scaleInPlace(1/fit);
@@ -218,12 +222,38 @@ export function createRetarget(source,target,{fit:startFit=1,hinge=null,human=HU
     arm.hand.p.subtractToRef(arm.elbow.p,h.now);const long=h.now.length()||1;h.now.subtractInPlace(h.along.scaleToRef(Vector3.Dot(h.now,h.along),V));const sure=Math.min(1,Math.max(0,(h.now.length()/long-.12)*4))*Math.min(1,Math.max(0,(h.was.length()/(long*fit)-.12)*4));if(!(sure>0))break;
     Vector3.CrossToRef(h.was,h.now,n);const turn=Math.atan2(Vector3.Dot(n,h.along),Vector3.Dot(h.was,h.now))*sure;Quaternion.RotationAxisToRef(h.along,turn-h.turned,delta);h.turned=turn;delta.multiplyToRef(q,Q);q.copyFrom(Q).normalize();
    }
+   seat(h,arm,q,g,pass===0);
+  }
+  if(!held.fixed){turning(h,arm,q);seat(h,arm,q,g,false);steady(h,arm);}
+  return true;
+ }
+ // Where the wrist is with the hand on the hilt like this, and the arm after it.
+ function seat(h,arm,q,g,first){
    // Aslant, the hilt still crosses the middle of the palm.
    h.f.rotateByQuaternionToRef(q,upper);h.t.rotateByQuaternionToRef(q,lower);const slant=Math.max(-1,Math.min(1,Vector3.Dot(h.along,upper)/Math.max(.4,Vector3.Dot(h.along,lower))));
    upper.scaleToRef((g[0]+g[1]*slant)*h.size,h.seat);h.seat.addInPlace(lower.scaleToRef(g[1]*h.size,V));h.n.rotateByQuaternionToRef(q,V);h.seat.addInPlace(V.scaleInPlace(g[2]*h.size));
-   h.at.subtractToRef(h.seat,want);if(pass===0)stretch(h.collar,arm);bring(arm);
-  }
-  return true;
+   h.at.subtractToRef(h.seat,want);if(first)stretch(h.collar,arm);bring(arm);
+ }
+ // How his hand lies on the grip beside hers: gone to as well, not found anew each frame.
+ const HAND=26;
+ function turning(h,arm,q){
+  arm.from.q.conjugateToRef(back);back.multiplyToRef(q,had);const at=h.lies,v=h.rolls;
+  if(!h.beside){at.copyFrom(had);v.set(0,0,0,0);return;}
+  if(Quaternion.Dot(at,had)<0)had.scaleInPlace(-1);const e=Math.exp(-HAND*since);for(const k of XYZW){const x=at[k]-had[k],m=(v[k]+HAND*x)*since;v[k]=(v[k]-HAND*m)*e;at[k]=had[k]+(x+m)*e;}
+  back.copyFrom(at).normalize();arm.from.q.multiplyToRef(back,q);q.normalize();
+ }
+ // Which way his elbow stands off the line from shoulder to wrist, in his chest's own frame: every frame finds it anew out of a few rounds, and what it
+ // finds is gone to as an arm goes (ELBOW: 1/s), whatever the frame rate. Shoulder, wrist and the hand on the hilt stay where they are.
+ const ELBOW=26,back=new Quaternion();
+ function steady(h,{shoulder,elbow,hand}){
+  const c=chest?.q;if(!c)return;hand.p.subtractToRef(shoulder.p,reach);const d=reach.length();if(!(d>1e-5))return;reach.scaleInPlace(1/d);elbow.p.subtractToRef(shoulder.p,upper);const along=Vector3.Dot(upper,reach);upper.subtractToRef(reach.scaleToRef(along,V),pole);const off=pole.length();if(!(off>1e-5))return;
+  pole.scaleInPlace(1/off);back.copyFrom(c).conjugateInPlace();pole.rotateByQuaternionToRef(back,n);
+  if(!h.beside){h.side.copyFrom(n);h.drift.setAll(0);h.beside=true;return;}
+  const e=Math.exp(-ELBOW*since);for(const k of XYZ){const x=h.side[k]-n[k],m=(h.drift[k]+ELBOW*x)*since;h.drift[k]=(h.drift[k]-ELBOW*m)*e;h.side[k]=n[k]+(x+m)*e;}
+  h.side.rotateByQuaternionToRef(c,aimU);aimU.subtractInPlace(reach.scaleToRef(Vector3.Dot(aimU,reach),V));const size=aimU.length();if(size<.15)return;// (from one side to the other: straight over)
+  aimU.scaleInPlace(off/size).addInPlace(reach.scaleInPlace(along));hand.p.subtractToRef(elbow.p,lower);aimU.addToRef(shoulder.p,elbow.p);hand.p.subtractToRef(elbow.p,aimL);
+  upper.normalize();aimU.normalize();Quaternion.FromUnitVectorsToRef(upper,aimU,delta);delta.multiplyToRef(shoulder.q,Q);shoulder.q.copyFrom(Q).normalize();
+  lower.normalize();aimL.normalize();Quaternion.FromUnitVectorsToRef(lower,aimL,delta);delta.multiplyToRef(elbow.q,Q);elbow.q.copyFrom(Q).normalize();
  }
  return {
   source,target,get fit(){return fit;},set fit(value){if(value>0)fit=value;},
@@ -232,8 +262,8 @@ export function createRetarget(source,target,{fit:startFit=1,hinge=null,human=HU
   // limp: feet that stand on nothing hang from the ankle, toes down by this angle (user 2026-12-23: no stirrup behind the saddle, so no bent ankle).
   // sit: the legs as they lie on the horse (see sat), whatever hers do.
  // irons: seated where she sits, both feet and hands are brought to hers (stirrups and reins), whatever the length of a leg.
-  apply(weight=1,{hands=true,hold=null,lean=0,open=0,limp=0,irons=false,sit=null}={}){
-   if(!(weight>0))return;if(lean)Quaternion.RotationAxisToRef(SIDE,lean*ahead,tilt);
+  apply(weight=1,{hands=true,hold=null,lean=0,open=0,limp=0,irons=false,sit=null,dt=1/60}={}){
+   if(!(weight>0))return;since=Math.max(0,Math.min(.1,dt));if(lean)Quaternion.RotationAxisToRef(SIDE,lean*ahead,tilt);
    for(const joint of target.joints){
     const parent=joint.parent<0?null:target.joints[joint.parent];
     if(joint.pair>=0)source.joints[joint.pair].q.multiplyToRef(joint.carry,joint.q);
@@ -248,11 +278,11 @@ export function createRetarget(source,target,{fit:startFit=1,hinge=null,human=HU
     }else place(joint);
    }
    const held=settle&&hands&&!hold&&!irons?HILTS.get(arms[0].from?.node):null;
-   if(hands||hold)for(let i=0;i<2;i++)if(!(held&&(i?held.left:held.right)&&grasp(i,held)))solve(arms[i],hold,irons);
+   if(hands||hold)for(let i=0;i<2;i++)if(gripped[i]=!!(held&&(i?held.left:held.right)&&grasp(i,held)));else{if(holds[i])holds[i].beside=false;solve(arms[i],hold,irons);}
    if(irons&&!sit)for(const leg of legs)if(leg.hand?.restP&&leg.from?.restP)solve(leg,null,true,leg.hand.restP.y-leg.from.restP.y/fit);
    for(let i=0;i<2;i++){if(hold?.wrap!==undefined)lay(i,hold);close(i,hold?.curl??.32);}
    // Elbows are hinges, and a hand's turn is the forearm's and the wrist's together.
-   if(settle)for(const {i:k} of settle.arms){const {shoulder,elbow,hand}=arms[1-k];elbow.p.subtractToRef(shoulder.p,upper);hand.p.subtractToRef(elbow.p,lower);if(upper.lengthSquared()>1e-10&&lower.lengthSquared()>1e-10)settle.lay(k,upper,lower,hand.q,shoulder.q,elbow.q);}
+   if(settle)for(const {i:k} of settle.arms){const {shoulder,elbow,hand}=arms[1-k];elbow.p.subtractToRef(shoulder.p,upper);hand.p.subtractToRef(elbow.p,lower);if(upper.lengthSquared()>1e-10&&lower.lengthSquared()>1e-10)settle.lay(k,upper,lower,hand.q,shoulder.q,elbow.q,gripped[1-k]&&!held?.fixed?since:-1);}
    for(const joint of target.joints){
     const parent=joint.parent<0?null:target.joints[joint.parent],node=joint.node;
     // What the source does not know (cloth, a thumb) stays as it is on its parent, wherever that has gone.

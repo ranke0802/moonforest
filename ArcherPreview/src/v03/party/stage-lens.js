@@ -13,6 +13,7 @@ export const LENS=Object.freeze({
  low:-.21,high:.09, // the camera's height over the eyes, as an angle
  near:1.12,     // metres: no closer to a face than this
  bow:.13,       // how far a near face may be bowed; what the hands do is watched with the eyes
+ meet:.34,      // and that of somebody who looks another in the eyes who is lower
  clear:.36,     // whoever stands this near the line between lens and face steps out of the picture
 });
 export const SOLO=Object.freeze({e:'e',j:'j',h:'h',c:'c',r:'r',eface:'e',esit:'e',jface:'j',jsit:'j',bed2:'e',bed3:'e'});

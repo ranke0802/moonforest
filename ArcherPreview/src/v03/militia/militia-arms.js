@@ -22,6 +22,8 @@ export const WEAPONS=Object.freeze({
  longsword:Object.freeze({round:.015,model:'arms-longsword',axis:[0,-1,0],edge:[1,0,0],grip:[0,.66,0],size:.55,reach:.88,down:true,foot:.885}),
  'soldier-sword':Object.freeze({round:.015,model:'arms-soldier-sword',axis:[0,-1,0],edge:[1,0,0],grip:[0,.66,0],size:.54,reach:.86,down:true,foot:.87}),
  'halian-sword':Object.freeze({round:.015,model:'halian-sword',axis:[1,0,0],edge:[0,0,1],grip:[-.29,.025,0],size:1.08,reach:.8,down:true,foot:.80}),
+ // Its sheath, in the sword's own measure and place: whatever seat the one has at his hip the other has too (user 2026-12-26: "할리안이 칼을 안차고 있음").
+ 'halian-sheath':Object.freeze({round:.02,shape:'sheath',axis:[1,0,0],edge:[0,0,1],grip:[-.29,.025,0],size:1.08,reach:.8,foot:.8}),
  hammer:Object.freeze({round:.017,model:'forge-hammer',axis:[-1,0,0],edge:[0,1,0],grip:[-.45,0,0],size:1.65,reach:.58,down:true,foot:.63}),
  spear:Object.freeze({round:.0195,shape:'spear',axis:[0,1,0],edge:[1,0,0],grip:[0,-.03,0],size:1,reach:1.2,foot:.19}),
  'chief-spear':Object.freeze({round:.0215,shape:'boar-spear',axis:[0,1,0],edge:[1,0,0],grip:[0,-.03,0],size:1,reach:1.2,foot:.19}),
@@ -52,7 +54,7 @@ export function buildShape(scene,name,parts){
   dispose(){if(gone)return;gone=true;for(const one of this.meshes.slice())if(!one.isDisposed())one.dispose(false,false);for(const material of materials)material.dispose(false,false);this.meshes.length=0;}};
 }
 export const shapeParts=Object.freeze({at,rod,box});
-const SHAPES={
+export const SHAPES={
  // A leaf blade on an ash shaft, bound where the hands lie.
  spear:()=>[[rod(1.12,.016,.014),WOOD,at(0,.35,0)],[rod(.26,.0195,.0195),WRAP,at(0,-.05,0)],[rod(.04,.02,.018),DARK,at(0,-.20,0)],[rod(.09,.021,.017),IRON,at(0,.93,0)],
   [rod(.10,.012,.045,4),EDGE,at(0,1.02,0,0,Math.PI/4,0,1,1,.3)],[rod(.20,.045,.001,4),EDGE,at(0,1.17,0,0,Math.PI/4,0,1,1,.3)]],
@@ -61,6 +63,12 @@ const SHAPES={
   [rod(.08,.014,.05,4),EDGE,at(0,1.0,0,0,Math.PI/4,0,1,1,.3)],[rod(.23,.05,.001,4),EDGE,at(0,1.155,0,0,Math.PI/4,0,1,1,.3)],[rod(.07,.021,.024),'#8b2f2a',at(0,.84,0)]],
  fork:()=>[[rod(1.05,.016,.014),WOOD,at(0,.305,0)],[rod(.25,.019,.019),LINEN,at(0,-.05,0)],[rod(.07,.019,.017),IRON,at(0,.85,0)],[box(.17,.022,.02),IRON,at(0,.89,0)],
   [rod(.25,.009,.004,6),IRON,at(-.08,1.0,0)],[rod(.25,.009,.004,6),IRON,at(0,1.01,0)],[rod(.25,.009,.004,6),IRON,at(.08,1.0,0)]],
+ // Leather over wood, dark iron at the mouth and the point (as the guard of the sword: brighter, it was taken for bare blade), and the two loops it hangs from the belt by. Along x, as his sword is.
+ sheath:()=>{
+  const iron='#5a5c61',rim='#76797f',flat=.44,y=.022,lies=(x,o=0)=>at(x,y,o,0,0,-Math.PI/2,flat,1,1);
+  return [[rod(.40,.0350,.0385,10),'#4a3226',lies(.075)],[rod(.18,.0250,.0350,10),'#4a3226',lies(.365)],[rod(.050,.0415,.0420,10),iron,lies(-.118)],[rod(.012,.0440,.0440,10),rim,lies(-.139)],[rod(.075,.0175,.0275,10),iron,lies(.440)],[rod(.020,.004,.0175,10),rim,lies(.487)],
+   [rod(.030,.0405,.0405,10),'#6b4a34',lies(-.065)],[rod(.026,.0385,.0390,10),'#6b4a34',lies(.085)]];
+ },
  rack:()=>{
   const out=[];for(const x of [-.86,.86])out.push([box(.09,1.12,.09),DARK,at(x,.54,-.10,-.10,0,0)],[box(.08,.09,.52),DARK,at(x,.045,.02)]);
   out.push([box(1.84,.08,.06),WOOD,at(0,.99,-.13)],[box(1.84,.07,.05),WOOD,at(0,.56,-.10)],[box(1.70,.05,.20),WOOD,at(0,.075,.10)]);
@@ -90,7 +98,7 @@ export function createArms({scene,wanted=null,rack=RACK,bell=BELL,heightAt=()=>0
   let seat=null,where=null,left=0,parent=null;const fromP=new Vector3(),fromQ=new Quaternion(),toP=new Vector3(),toQ=new Quaternion(),toS=new Vector3(),W=new Matrix(),L=new Matrix(),S=new Vector3();
   return {
    id,spec,node,get where(){return where;},get moving(){return left>0;},
-   // seat: {node, turn, place, size} (seatOf in the space of a joint, the rack or the body's root); name: 'rack' | 'hand' | 'back' |
+   // seat: {node, turn, place, size} (seatOf in the space of a joint, the rack or the body's root); name: 'rack' | 'hand' | 'back' | 'hip' |
    // 'ground'. Over a moment, unless `cut`.
    put(name,to,{cut=false}={}){
     if(disposed||name===where&&to.node===parent)return;const glide=!cut&&where!==null&&node.isEnabled(false);
@@ -98,15 +106,16 @@ export function createArms({scene,wanted=null,rack=RACK,bell=BELL,heightAt=()=>0
     where=name;seat=to;parent=to.node;node.setEnabled(true);this.step(0);
    },
    // Once a drawn frame, after the body it belongs to is posed. sink: how far the root it stands beside has come down.
-   step(dt,sink=0){
-    if(disposed||!parent||parent.isDisposed?.())return;S.setAll(seat.size);Matrix.ComposeToRef(S,seat.turn,seat.place,L);parent.computeWorldMatrix(true);L.multiplyToRef(parent.getWorldMatrix(),W);W.decompose(toS,toQ,toP);if(sink)toP.y-=sink;
+   // sway: a turn about a point of the world, on top of its seat (a sheath that swings).
+   step(dt,sink=0,sway=null){
+    if(disposed||!parent||parent.isDisposed?.())return;S.setAll(seat.size);Matrix.ComposeToRef(S,seat.turn,seat.place,L);parent.computeWorldMatrix(true);L.multiplyToRef(parent.getWorldMatrix(),W);W.decompose(toS,toQ,toP);if(sink)toP.y-=sink;if(sway){sway.turn.multiplyToRef(toQ,B);toQ.copyFrom(B);toP.subtractInPlace(sway.at).rotateByQuaternionToRef(sway.turn,toP);toP.addInPlace(sway.at);}
     left=Math.max(0,left-dt);const u=1-left/GLIDE,k=left>0?u*u*(3-2*u):1;node.scaling.copyFrom(toS);
     if(k>=1){node.position.copyFrom(toP);node.rotationQuaternion.copyFrom(toQ);}else{Vector3.LerpToRef(fromP,toP,k,node.position);node.position.y+=Math.sin(Math.PI*k)*.07;Quaternion.SlerpToRef(fromQ,toQ,k,node.rotationQuaternion);}
    },
    // A told picture puts whoever stands about under the ground (stage-director.js): what he wears goes with him. Until 2026-12-24
    // Jeffrey's sword stayed in the air behind Joachim's shoulder.
    gone(){
-    if(disposed||!parent||parent.isDisposed?.()||where!=='back'&&where!=='hand')return;
+    if(disposed||!parent||parent.isDisposed?.()||where!=='back'&&where!=='hip'&&where!=='hand')return;
     parent.computeWorldMatrix(true);const under=parent.getAbsolutePosition().y<-30;if(under===node.isEnabled(false))node.setEnabled(!under);
    },
    // Nobody has it and it has no place in the rack: out of sight.

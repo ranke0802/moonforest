@@ -4,6 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGather} from '../src/v03/story-gather.js';
 import {DIALOGUES,QUESTS} from '../src/v03/data/chapter1.js';
+import {elenaJournal} from '../src/v03/data/chapter2.js';
+import {VillageNavigation} from '../src/village-navigation.js';
+import {villageObstacles} from '../src/village-layout.js';
 
 const STEP=QUESTS.find(quest=>quest.id==='M14').steps.find(step=>step.id==='home'),LINES=DIALOGUES['home-again'],WHO={제프리:'youth',약초사:'herbalist',대장장이:'smith',할머니:'elder',나:'hero'},HEIGHT={youth:1.5,herbalist:1.62,smith:1.78,elder:1.45};
 function stage(x,z,{clear=()=>true}={}){
@@ -54,4 +57,20 @@ test('a push within a shot, a cut between two, and the play’s camera back to t
 test('a wall on one side: the eye goes to the other',()=>{
  const free=stage(.3,60);free.gather.begin(STEP);free.gather.line(5);const eye=shown(free,0,1,0).eye,side=Math.sign(eye[0]-.3)||1;
  const walled=stage(.3,60,{clear:(a,b)=>Math.sign(b.x-.3)!==side});walled.gather.begin(STEP);walled.gather.line(5);assert.notEqual(Math.sign(shown(walled,0,1,0).eye[0]-.3),side);
+});
+
+// Filmed 2026-12-26: the herbalist's head and shoulders on Elena's outline as the boy runs in. She goes a step aside while the picture is on him, into nothing, and home again afterwards.
+test('nobody of the village stands behind her where her face is shown: the herbalist goes a step aside, and home again',()=>{
+ const step=elenaJournal('ko').QUESTS.find(quest=>quest.id==='E22').steps.find(one=>one.id==='alarm'),line=step.shots.findIndex(shot=>shot.on==='hero'),nav=new VillageNavigation(villageObstacles()),home={x:-4.4,z:-2.8};assert.ok(line>0);
+ const outline=(eye,p,half)=>{const a=Math.atan2(p.x-eye[0],p.z-eye[2]),d=Math.hypot(p.x-eye[0],p.z-eye[2]);return [a,half/d,d];};let moved=0,places=0;
+ for(let turn=0;turn<12;turn++)for(const far of [1.2,1.7,2.4]){
+  const at={x:home.x+Math.sin(turn/12*6.2832)*far,z:home.z+Math.cos(turn/12*6.2832)*far};if(!nav.free(at,.34))continue;places++;
+  const camera={alpha:.7,beta:1.02,radius:12,lowerRadiusLimit:4,upperRadiusLimit:18,upperBetaLimit:1.5,minZ:.2,fov:.8},hero={position:{...at,y:0},rotation:{y:2}};
+  const one=(id,x,z,height)=>{const position={x,y:0,z};return {npc:{id,x,z},x,z,visual:{height,position,roam(){},place(nx,y,nz){position.x=nx;position.z=nz;},walkTo(nx,nz){position.x=nx;position.z=nz;}}};},cast=[one('youth',-1.4,12,1.5),one('herbalist',home.x,home.z,1.62)];
+  const gather=createGather({api:{world:{camera,terrain:{heightAt:()=>0},navigation:nav},getPlayer:()=>hero},cast,log:{step:()=>step},stroll:member=>strolls.push(member.npc.id)}),strolls=[];gather.begin(step);gather.line(line);
+  const p=cast[1].visual.position,eye=shown({camera,gather},p.x,1.5,p.z).eye,[a,ha,da]=outline(eye,at,.27),[b,hb,db]=outline(eye,p,.27),between=Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));if(Math.hypot(p.x-home.x,p.z-home.z)>.1)moved++;
+  assert.ok(db<da||between>ha+hb,`with her at ${at.x.toFixed(1)},${at.z.toFixed(1)}: ${(between-ha-hb).toFixed(2)} between them`);assert.ok(db>da||db>.5,'nor before her');assert.ok(nav.free(p,.3));
+  const went=Math.hypot(p.x-home.x,p.z-home.z)>.1;gather.end();assert.ok(Math.hypot(p.x-home.x,p.z-home.z)<.41,'home again');cast[1].walkingIn=null;gather.update(1/30);gather.update(1/30);assert.deepEqual(strolls,went?['herbalist']:[]);
+ }
+ assert.ok(places>12&&moved>0,places+' '+moved);
 });

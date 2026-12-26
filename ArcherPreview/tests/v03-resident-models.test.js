@@ -54,8 +54,7 @@ test('r3 of the cast: legs on their own bones, heads as r2 left them, clips, bon
    const row=json(variant.runtime.manifest.replace('assets/','')).assets[variant.assetId];
    assert.equal(row.model.replace('./','assets/'),variant.runtime.model);
    assert.deepEqual([...row.resources].sort(),[...out.images,...out.buffers].map(r=>'./content/'+r.uri).sort(),'the manifest names what the model asks for');
-   // The herbalist's neck is shorter (the test below): her Head joint and what it carries moved; all else is as it was.
-   const neck=role==='herbalist',still=nodes=>nodes.map(n=>neck&&n.name==='mixamorig:Head'?{...n,translation:null}:n);
+   const neck=false,still=nodes=>nodes.map(n=>neck&&n.name==='mixamorig:Head'?{...n,translation:null}:n);
    assert.deepEqual(still(out.nodes),still(before.nodes));assert.deepEqual(out.skins[0].joints,before.skins[0].joints);if(!neck)assert.deepEqual(values(out,out.skins[0].inverseBindMatrices),values(before,before.skins[0].inverseBindMatrices));assert.deepEqual(clips(out),clips(before));
    const face=['merchant','farmer','moonforest-resident2-blacksmith'].includes(role);
    assert.equal(out.meshes[0].primitives.length,face?2:1,role+': a face of its own only where the user chose the new one');
@@ -86,17 +85,11 @@ test('r3 of the cast: legs on their own bones, heads as r2 left them, clips, bon
  }finally{scene.dispose();engine.dispose();}
 });
 
-// 2026-12-24, user: "제나 목 진짜 너무 길어 너무 무서워". The neck is shorter in the model, so that no pose can bring the long one back.
-test('the herbalist: her head 6.3 cm lower on her neck, whole, and no clip that could move it back',()=>{
- const id='moonforest-tripo-herbalist',before=modelFile(R2[id].model.replace('./','assets/')),out=modelFile(withResidentFaceRig(CAST_ENTRIES.find(e=>e.assetId===id)).runtime.model),head=m=>m.nodes.find(n=>n.name==='mixamorig:Head').translation;
- assert.ok(Math.abs(Math.hypot(...head(before))-Math.hypot(...head(out))-.063)<1e-4);
- const A=joined(before),B=joined(out),way=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),on=A.map((p,i)=>i).filter(i=>A[i].on(/^Head|headfront/)>.9999&&A[i].y>1.62);assert.ok(on.length>2500);
- for(const i of on)assert.ok(Math.abs(way(A[i],B[i])-.063)<2e-4,'face and hair come down as one piece');
- // A joint that a clip moves would win over the model: these only turn it.
+// 2026-12-24, user: "제나 목 진짜 너무 길어 너무 무서워": her head was set 6.3 cm lower in the model. 2026-12-26, of her own model beside it: "원래모델 멀쩡하고 이쁜데 왜 새로 만듬?" She has her neck
+// back: what had made it long was a back bowed by 25 degrees with the head stretched ahead of it (tests/v04-own-likeness.test.js).
+test('the herbalist: her head where her maker had it, and no clip that could move it',()=>{
+ const id='moonforest-tripo-herbalist',before=modelFile(R2[id].model.replace('./','assets/')),out=modelFile(withResidentFaceRig(CAST_ENTRIES.find(e=>e.assetId===id)).runtime.model);assert.deepEqual(out.nodes,before.nodes);assert.deepEqual(values(out,out.skins[0].inverseBindMatrices),values(before,before.skins[0].inverseBindMatrices));
  for(const a of out.animations)for(const c of a.channels)if(/Neck$|Head$/.test(out.nodes[c.target.node].name))assert.equal(c.target.path,'rotation',a.name);
- // Standing as bound, every joint's bind matrix undoes its own place: nothing is pulled out of shape by the move.
- const joints=out.skins[0].joints,parent=new Map(out.nodes.flatMap((n,i)=>(n.children??[]).map(c=>[c,i]))),inv=values(out,out.skins[0].inverseBindMatrices),was=values(before,before.skins[0].inverseBindMatrices);
- joints.forEach((j,k)=>{let under=false;for(let n=j;n!==undefined;n=parent.get(n))if(out.nodes[n].name==='mixamorig:Head')under=true;const d=Math.hypot(inv[k*16+12]-was[k*16+12],inv[k*16+13]-was[k*16+13],inv[k*16+14]-was[k*16+14]);assert.ok(Math.abs(d*Math.hypot(...[0,1,2].map(q=>was[k*16+q]))**-1-(under?.063:0))<2e-3,out.nodes[j].name+' '+d);});
 });
 
 // User 2026-12-24: his face was past mending, a new head on the same body: the generated one he chose, whole. A first try with a third of its

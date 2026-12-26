@@ -20,6 +20,8 @@ export const V03_WEATHERS=Object.freeze(['clear','cloudy','fog','rain']);
 export const V03_DAY_SECONDS=24*60;
 export const V03_START_HOUR=9;
 const WEATHER_BLEND_SECONDS=10;
+// How much of the sun's red, green and blue a rain sky keeps back.
+const OVERCAST=Object.freeze([0.40,0.35,0.24]);
 const CLOCK_REFRESH_SECONDS=0.25;
 const CLOCK_SAVE_SECONDS=15;
 
@@ -546,6 +548,8 @@ export function createV03Remaster({
   chipHost=null,
   random=Math.random,
   onChange=()=>{},
+  // Heard as well as seen (rain-sound.js).
+  sound=null,
 }){
   const prefs=readRemasterPrefs(storage);
   const persistClock=clockStorage??storage;
@@ -624,7 +628,13 @@ export function createV03Remaster({
     fog:0,
     refreshTimer:0,
     saveTimer:CLOCK_SAVE_SECONDS,
+    // held: the story has the hour. told: and the weather (party/chapter-stage.js). Both come before what the settings hold fast: until
+    // 2026-12-26 somebody who had chosen the blue moonlight read of rain at noon under the stars.
+    held:false,told:false,
+    // How long a change of weather takes, and how dark it gets before rain (0: as that weather has it).
+    blend:WEATHER_BLEND_SECONDS,cloudTo:0,
   };
+  const timeFixed=()=>prefs.time!=='auto'&&!clock.held;
   function loadClockFromStorage(){
     clock.hour=V03_START_HOUR;
     clock.autoWeather='clear';
@@ -676,6 +686,7 @@ export function createV03Remaster({
   }
 
   function effectiveHour(){
+    if(!timeFixed())return clock.hour;
     if(prefs.time==='morning')return TIME_REMASTER_OVERRIDES.morning.hour;
     if(prefs.time==='sunset')return TIME_REMASTER_OVERRIDES.sunset.hour;
     if(prefs.time==='moonlit')return TIME_REMASTER_OVERRIDES.moonlit.hour;
@@ -683,6 +694,7 @@ export function createV03Remaster({
   }
 
   function weatherSetting(){
+    if(clock.told)return 'auto';
     const raw=getWeather?.();
     if(raw==='auto'||V03_WEATHERS.includes(raw))return raw;
     return 'auto';
@@ -697,7 +709,7 @@ export function createV03Remaster({
     const w=activeWeather();
     const tgt=WEATHER_TARGETS[w]??WEATHER_TARGETS.clear;
     if(instant){
-      clock.cloud=tgt.cloud;
+      clock.cloud=Math.max(tgt.cloud,clock.cloudTo);
       clock.rain=tgt.rain;
       clock.fog=tgt.fog;
     }
@@ -803,7 +815,7 @@ export function createV03Remaster({
     const active=prefs.enabled===true;
     const h=effectiveHour();
     const phase=timePhaseForHour(h);
-    const preset=prefs.time==='auto'
+    const preset=!timeFixed()
       ?sampleDayPalette(h,mapId,sampleBuf)
       :resolveRemasterPreset(mapId,prefs.time);
 
@@ -811,7 +823,9 @@ export function createV03Remaster({
     state.bgOutlines=!active||prefs.bgOutlines===true;
     state.nature=active&&prefs.nature===true&&!cave;
     state.mapId=mapId;
-    state.timeMode=prefs.time;
+    state.timeMode=timeFixed()?prefs.time:'auto';
+    // The gust before the rain and in it, 0..1 (nature-meadow.js, rain-sound.js).
+    state.gust=cave?0:Math.min(1,Math.max(clock.rain,(clock.cloud-WEATHER_TARGETS.rain.cloud)/.16));
     state.timePhase=phase;
     state.hour=h;
     state.weatherSetting=setting;
@@ -851,9 +865,18 @@ export function createV03Remaster({
       state.skyNight=0;
       state.fireflyLight[3]=0;
     }
-    syncTonePulse(state);
-    // What painted figures take of the hour (character-air.js): without the short dips of a blow, which are for the world behind them.
+    // What painted figures take of the hour (character-air.js): without the short dips of a blow, which are for the world behind them, and
+    // without the clouds, which they take themselves.
     copyTriple(state.airTint??=[1,1,1],baseSun);
+    // Under a rain sky the ground is not in the sun: until 2026-12-26 it rained on a bright meadow with noon shadows, and nobody saw the rain.
+    if(active&&!cave){
+      const veil=(1-clock.fog)*(0.3*Math.min(1,clock.cloud/WEATHER_TARGETS.cloudy.cloud)+0.7*Math.max(0,Math.min(1,(clock.cloud-WEATHER_TARGETS.cloudy.cloud)/0.28)));
+      if(veil>0){
+        for(let i=0;i<3;i++){const k=1-veil*OVERCAST[i];baseSun[i]*=k;baseGround[i]*=k;baseShadow[i]*=1-veil*0.06;}
+        baseSat*=1-veil*0.16;
+      }
+    }
+    syncTonePulse(state);
 
     // Apply sky / fog / mountain atmosphere for outdoor maps only.
     // Cave atmosphere & FoW remain completely owned by cave-fog / cave-atmosphere.
@@ -885,8 +908,8 @@ export function createV03Remaster({
         // Keep imageProcessing exposure/contrast constant across continuous 24h auto-clock
         // ticks (time-of-day brightness lives in zero-cost sunTint/groundTint uniforms) so
         // Babylon never invalidates all scene PBR materials every 0.25s.
-        const fixedExp=prefs.time==='auto'?(mapId==='monster-forest'?1.09:1.15):preset.exposure;
-        const fixedCon=prefs.time==='auto'?1.08:preset.contrast;
+        const fixedExp=!timeFixed()?(mapId==='monster-forest'?1.09:1.15):preset.exposure;
+        const fixedCon=!timeFixed()?1.08:preset.contrast;
         syncImageProcessing(scene,fixedExp,fixedCon);
         if(world.mountains?.material&&preset.mountainTint){
           const [mr,mg,mb]=preset.mountainTint;
@@ -1056,20 +1079,21 @@ export function createV03Remaster({
   function advanceClock(dt){
     if(!(dt>0))return;
     const hours=dt*24/V03_DAY_SECONDS;
-    if(prefs.time==='auto'&&!clock.held){
+    if(!timeFixed()&&!clock.held){
       clock.hour=wrapHour(clock.hour+hours);
     }
     if(weatherSetting()==='auto'){
       clock.weatherLeft-=hours;
       if(clock.weatherLeft<=0){
+        clock.cloudTo=0;clock.blend=WEATHER_BLEND_SECONDS;
         const rolled=rollV03Weather(clock.autoWeather,clock.hour,random);
         clock.autoWeather=rolled.weather;
         clock.weatherLeft=rolled.hours;
       }
       const tgt=WEATHER_TARGETS[clock.autoWeather]??WEATHER_TARGETS.clear;
-      const step=dt/WEATHER_BLEND_SECONDS;
+      const step=dt/clock.blend;
       const ease=(cur,dst)=>cur<dst?Math.min(dst,cur+step):Math.max(dst,cur-step);
-      clock.cloud=ease(clock.cloud,tgt.cloud);
+      clock.cloud=ease(clock.cloud,Math.max(tgt.cloud,clock.cloudTo));
       clock.rain=ease(clock.rain,tgt.rain);
       clock.fog=ease(clock.fog,tgt.fog);
     }
@@ -1104,7 +1128,7 @@ export function createV03Remaster({
         skyNightVec4.set(state.skyNight,skyNightVec.y,1,0);
         world.sky.material.setVector4('skyNight',skyNightVec4);
       }
-      if(prefs.time==='auto'){
+      if(!timeFixed()){
         if(state.skyNight>0){
           moonDirectionForHour(clock.hour,liveMoonBuf);
           moonDirVec.set(liveMoonBuf[0],liveMoonBuf[1],liveMoonBuf[2]).normalize();
@@ -1138,6 +1162,7 @@ export function createV03Remaster({
     if(world.plainsDecor?.river?.setPlayer&&playerPos){
       world.plainsDecor.river.setPlayer(playerPos.x,playerPos.z,state.rainIntensity);
     }
+    sound?.update(dt,state.active&&!world.cave?clock.rain:0,state.active&&!world.cave?(state.gust??0):0);
     if(world.cave){
       caveSanctuary?.update?.(seconds);
       cavePlatforms?.update?.(seconds,dt);
@@ -1175,14 +1200,19 @@ export function createV03Remaster({
     get hour(){return effectiveHour();},
     // A told chapter has an hour of its own for every step (party/chapter-stage.js): its clock stands meanwhile. Until 2026-12-24 it ran
     // on and was put back every twenty seconds: 09:30, 09:45, 09:30 on the screen.
-    holdHour(on){clock.held=on===true;},
+    // What the settings hold fast (a time of day) gives way to it, and comes back with the story's end.
+    holdHour(on){const next=on===true;if(clock.held===next)return;clock.held=next;if(!next)clock.told=false;if(prefs.time!=='auto')apply({instantWeather:!next});},
+    // The weather of the step too, whatever weather is chosen.
+    holdWeather(on){const next=on===true;if(clock.told===next)return;clock.told=next;clock.cloudTo=0;clock.blend=WEATHER_BLEND_SECONDS;apply({instantWeather:!next});},
     setHour(hour){
       clock.hour=wrapHour(hour);
       clock.refreshTimer=CLOCK_REFRESH_SECONDS;
       apply();saveClock();
     },
-    setAutoWeather(weather,hours=2.5,{instant=false}={}){
+    // seconds: how long it takes to come. cloud: how dark the sky gets meanwhile (0..1), where that weather alone is lighter.
+    setAutoWeather(weather,hours=2.5,{instant=false,seconds=WEATHER_BLEND_SECONDS,cloud=0}={}){
       if(!V03_WEATHERS.includes(weather))return false;
+      clock.blend=Math.max(.5,seconds);clock.cloudTo=cloud;
       clock.autoWeather=weather;
       clock.weatherLeft=Math.max(0.2,Number(hours)||2.5);
       if(instant)syncWeatherBlends(true);
@@ -1190,6 +1220,7 @@ export function createV03Remaster({
       return true;
     },
     restUntilMorning(){
+      clock.cloudTo=0;clock.blend=WEATHER_BLEND_SECONDS;
       clock.hour=7;
       clock.autoWeather='clear';
       clock.weatherLeft=3;
@@ -1214,6 +1245,7 @@ export function createV03Remaster({
       apply();notify();
     },
     onMapChanged(){
+      if(!world?.cave)sound?.prepare?.();
       clearTonePulse();
       world.villageVistaScale=1;lastVistaScale=1;lastDemandVista=1;lastCaveApproach=0;lastMountainKey='';lastChipKey='';lastBgOutlines=null;
       const st=world?.scene?.metadata?.v03Remaster;if(st)st.caveApproach=0;
@@ -1255,7 +1287,7 @@ export function createV03Remaster({
       listeners.clear();
       chip?.remove?.();chip=null;chipIcon=null;chipTime=null;chipWeather=null;
       meadow?.dispose?.();meadow=null;
-      weatherFx?.dispose?.();weatherFx=null;
+      weatherFx?.dispose?.();weatherFx=null;sound?.dispose();
       caveSanctuary?.dispose?.();caveSanctuary=null;
       cavePlatforms?.dispose?.();cavePlatforms=null;
       if(world?.scene?.metadata?.v03Remaster)world.scene.metadata.v03Remaster.active=false;

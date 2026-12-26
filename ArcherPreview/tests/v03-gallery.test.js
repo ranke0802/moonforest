@@ -32,7 +32,7 @@ test('the title combines discoveries in used slots, separates borrowed rigs and 
  f.gallery.encounter({kind:'elena',phase:1});f.gallery.scene('warm');f.gallery.scene('wagon');
  const before=f.writes,[scenes,bestiary,titles]=f.sections();
  assert.equal(scenes.entries.length,2);
- const painted=elenaJournal('ko').QUESTS.flatMap(quest=>quest.steps).filter(step=>elenaJournal('ko').DIALOGUES[step.scene??Object.values(step.dialogues??{})[0]]?.some(line=>line.illustration)).length;
+ const book=elenaJournal('ko'),painted=book.QUESTS.flatMap(quest=>quest.steps).map(step=>step.scene??Object.values(step.dialogues??{})[0]).filter(id=>book.DIALOGUES[id]?.some(line=>line.illustration)||book.PAINTED?.[id]).length;
  assert.ok(painted>=9,'chapter 2 has its paintings');assert.equal(scenes.total,7+painted);assert.equal(bestiary.total,18);
  assert.deepEqual(new Set(bestiary.entries.map(row=>row.label)),new Set(['검은 · 늑대','비탄의 마녀 · 엘레나','타락한 성녀 · 엘레나','궁수 · 고블린']));
  assert.equal(titles.entries,undefined);assert.match(titles.note,/현재 획득할 수 있는 칭호가 없습니다/);

@@ -118,7 +118,8 @@
           "outlinePixels": 0.4,
           "interior": true,
           "interiorStrength": 0.25,
-          "brightness": 1.2
+          "brightness": 0.88,
+          "plain": true
         },
         "clips": [
           {
@@ -209,7 +210,8 @@
           "outlinePixels": 0.4,
           "interior": true,
           "interiorStrength": 0.25,
-          "brightness": 1.2
+          "brightness": 0.88,
+          "plain": true
         },
         "clips": [
           {
@@ -300,7 +302,8 @@
           "outlinePixels": 0.4,
           "interior": true,
           "interiorStrength": 0.25,
-          "brightness": 1.2
+          "brightness": 0.88,
+          "plain": true
         },
         "clips": [
           {
@@ -349,10 +352,11 @@
         "rootMotion": "in-place",
         "defaultClip": "Idle_Stand"
       },
-      "model": "./content/d1ab763ce8cc78a17c58253e5a4c85fab4e04bb71de1ab917490e5252c67d926.gltf",
+      "model": "./content/670617e944b46a2e6c7b1d511fe280526e2ccdfe8fca56738d1d315b9630a145.gltf",
       "resources": [
         "./content/8df608a41ee8b22cc66f816bc069ab13a03616a4a9042436c94fa8015bc2eed9.ktx2",
         "./content/5ebbbced94d1f525b05aa695a155dd691625fb9301460ea7319d56d2fb1f05a6.bin",
+        "./content/b902a71bbc314f5d3ef4673d34f334a71c3caf9513cd931a6e9e4ac0b554df22.bin",
         "./content/4a619afc5b51cf2ebdb7e677cfb4374514d4156fb0cba903006f389d2181de5f.bin",
         "./content/1a25f5465d6bf5389d794d712dceb2a6318d41c57664218a249a39ffb64e6bd6.bin",
         "./content/df23fc82029fb416fdfa0b2c37654f1e6942b081d693f8fba5a3c153f2ac0ff3.bin",
@@ -360,7 +364,7 @@
         "./content/0cf634e78e82a5a48062291886cf4f89157bc6aadbfc5bcf73bc62402b1b6ded.bin",
         "./content/60d868201bc45ce5be3bc221f1e03615934359eb0b43a2914378decf3b41f3bf.bin",
         "./content/17021e52f2966277413e051b15de0646fb72616a92f1ac08541f47135b9de1e1.bin",
-        "./content/5933668d5bcd44250456d78cbe8c30d74288e1cf6c0fd19f5b2abbe69cad248b.bin"
+        "./content/0902f01111608c25ef45ffac8bf496a81f175fdafc359739635f3799edfda0f5.bin"
       ],
       "visualReview": "APPROVED",
       "reviewScope": "User-supplied reviewed original; original geometry, rig, textures and all clips retained. Runtime pixel/device validation remains separate.",
@@ -572,7 +576,8 @@
           "outlinePixels": 0.4,
           "interior": true,
           "interiorStrength": 0.25,
-          "brightness": 1.2
+          "brightness": 1.2,
+          "even": true
         },
         "clips": [
           {

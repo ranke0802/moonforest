@@ -16,7 +16,7 @@ const store=()=>{const map=new Map();return {map,getItem:key=>map.get(key)??null
 
 test('the roster: weapons that exist, a place in the rack for all but the one who always carries his, words in five languages',()=>{
  for(const [id,row] of Object.entries(FIGHTERS)){assert.ok(WEAPONS[row.weapon],id);assert.equal(RACK.slots.includes(row.weapon),!row.always,id);assert.ok(row.guard>0&&row.guard<1&&row.hp>0);}
- assert.equal(FIGHTERS['foster-father'],undefined,'he cannot walk');assert.deepEqual(Object.keys(FIGHTERS).filter(id=>FIGHTERS[id].always),['youth']);
+ assert.equal(FIGHTERS['foster-father'],undefined,'he cannot walk');assert.deepEqual(Object.keys(FIGHTERS).filter(id=>FIGHTERS[id].always),['youth','halian'],'Jeffrey has it on his back, Halian at his hip');
  for(const lists of [SHOUTS,WOUNDED,IDLE_LINES])for(const [key,rows] of Object.entries(lists))for(const row of rows){assert.equal(row.length,5,key);assert.ok(row.every(text=>text.length>3&&text.length<130),key);assert.equal(new Set(row).size,5,key);}
  assert.equal(wordsOf(SHOUTS.chief,'ja')[0],SHOUTS.chief[0][2]);assert.equal(wordsOf(SHOUTS.chief,'xx')[0],SHOUTS.chief[0][1]);
 });

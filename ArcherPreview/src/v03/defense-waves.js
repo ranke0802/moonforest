@@ -175,7 +175,16 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,load
   if(r.ended&&!r.records.length&&run===r)run=null;
   pump(r);
  }
+ // The foes of a fight that is to come on this visit, behind the arrival picture: one of each kind goes through its whole preparation and is freed, its programs and
+ // its model stay (chapter-enemy-encounter.js warm). S23 record 2026-12-26: the first goblin of a raid was put together as it came, with eight programs of its body
+ // and its dagger, the longest stop of them 733 ms. isCurrent: ends where the picture goes.
+ async function warm(kinds,{isCurrent=()=>true}={}){
+  const own=[...new Set(kinds)].filter(kind=>!isBeast(kind)),valid=()=>current()&&!run&&isCurrent();if(!own.length||!valid())return [];
+  try{const made=await getFactory();return valid()&&made.warm?await made.warm(own,{isCurrent:valid}):[];}
+  catch(error){if(error?.name!=='AbortError')onError('[MoonForest] raid warm',error);return [];}
+ }
  return {
+  warm,
   get disposed(){return disposed||!current();},
   get running(){return !!run&&!run.ended;},
   get stage(){return run?.plan.stage??0;},

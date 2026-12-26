@@ -12,7 +12,8 @@ const OWNER_EFFECT_LIMIT=16,ENGINE_EFFECT_LIMIT=256;
 // with their map and stand there again on the next visit, and building the same program again took
 // 40-77 ms a time in play on a phone (S23 2026-11-22, 48 builds in 7 minutes). The engine keeps the
 // most recently prepared KEEP_LIMIT programs with one reference each; an older one is let go.
-const KEEP_LIMIT=160;
+// 224 since 2026-12-26: 140 were kept after 17 minutes of three maps on a phone, and the raids and the shadowless weapons came on top.
+const KEEP_LIMIT=224;
 export const PREPARED_EFFECT_LIMITS=Object.freeze({owner:OWNER_EFFECT_LIMIT,engine:ENGINE_EFFECT_LIMIT,keep:KEEP_LIMIT});
 const disposed=value=>value?.isDisposed===true||value?._isDisposed===true;
 

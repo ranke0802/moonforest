@@ -74,6 +74,11 @@ export function simplifySharedShell(shell,options){
  let reduced=reductions.get(geometry);
  if(reduced===undefined){reduced=simplifyIndices(geometry.getVerticesData(VertexBuffer.PositionKind),geometry.getIndices(),options);reductions.set(geometry,reduced);}
  if(!reduced)return false;
+ return redrawShell(shell,reduced);
+}
+// A shell that draws only these triangles of the net it shares (also face-care.js bareInk).
+export function redrawShell(shell,reduced){
+ const geometry=shell.geometry;if(!geometry||shell.subMeshes?.length!==1)return false;
  const own=indexGeometry(shell.name+' / ink indices',geometry,reduced);if(!own)return false;
  const total=geometry.getTotalVertices();
  const bounds=shell.getBoundingInfo(),min=bounds.minimum.clone(),max=bounds.maximum.clone();

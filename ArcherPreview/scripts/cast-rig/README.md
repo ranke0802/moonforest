@@ -40,8 +40,9 @@
 
 1. `node dump.mjs 모델 DUMP/이름`: 모델을 풀어 놓는다(정점, 뼈 무게, 그림). `node_modules`(gltf-transform, meshoptimizer, ktx2-encoder, sharp)가 있는 폴더에서 돌린다.
 2. 숫자: `people.py`(두 눈의 위·아래 선, 모델의 밀리미터)와 `looks.py`(눈썹, 홍채, 입, 코, 주름, 색). 모델의 머리나 그림이 바뀌면 다시 재고 아래를 다시 돌린다.
-3. `CAST_DUMP=… CAST_OUT=… python3 draw.py 이름…`: 표정 넷(웃음·걱정·화남·놀람), 입 셋(A·E·O), 눈꺼풀 셋. 그림이 옅거나 깨진 여섯(할머니·제나·보초병·훈련병 둘·비비앙)은 얼굴 전체(`base`)도 새로 그린다.
-   밀로나는 자기 그림을 그대로 시트에 얹는다(`evenlight`: 볼을 가로지르던 명암 단차 때문). 제프리는 눈썹이 얼굴에서 튀어나온 모형이라 눈과 입만 움직인다(`eyesonly`).
+3. `CAST_DUMP=… CAST_OUT=… python3 draw.py 이름…`: 표정 넷(웃음·걱정·화남·놀람), 입 셋(A·E·O), 눈꺼풀 셋. 얼굴 전체(`base`)를 새로 그리지 않는다(2026-12-26 사용자: "원래 정면, 원래 45도가 훨씬 나은데 왜 기괴하게 바꾸는거야?").
+   할머니·제나·밀로나·보초병·훈련병 둘·비비앙은 `python3 plain.py 이름…`: 쉬는 얼굴은 모델의 그림 그대로이고 눈꺼풀·눈썹·입만 얹는다(살색은 그 얼굴에서 뜬다).
+   비비앙만 `evenlight`로 얼굴 전체를 얹는데, 처음 모델의 그림이다(`picture`: `Sources/actors/vivian/2026-12-01/vivian-original.glb`를 `DUMP/vivian-orig`로 푼 것). 제프리는 눈썹이 얼굴에서 튀어나온 모형이라 눈과 입만 움직인다(`eyesonly`).
    잘 그려진 일곱(`over`)은 평소 그림을 건드리지 않고, 눈꺼풀은 `lids.py`가 만든 것을 `CAST_OUT/lids/`에서 가져온다. 리카와 타락한 엘레나는 `lids.py`만 쓴다. `CAST_OUT/look-이름.jpg`를 눈으로 본다.
    `jaw`: 턱끝이 목뼈에 묶여 고개를 숙이면 턱선이 톱니처럼 깨지는 얼굴의 점 목록. 모델 파일은 그대로 두고 `cast-life.js`의 `firmJaw`가 불러온 뒤에 옮긴다.
 4. `PACK=… CAST_OUT=… ./ship.sh 이름…`: KTX2로 묶어 `src/v03/models/cast-faces/`와 `src/v03/data/cast-faces/`에 넣는다. 쓰는 곳은 `src/v03/cast-life.js`(주민)와 `src/v03/hero-blink.js`(리카).

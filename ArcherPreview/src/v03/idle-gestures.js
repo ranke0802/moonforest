@@ -21,12 +21,14 @@ export const WEIGHT=Object.freeze({over:.036,tip:.070,turn:.055,back:1.30,neck:.
 // head: a turn (left), a nod, a tilt (to the right); lids: how far the eyes are lowered.
 export const GESTURES=Object.freeze({
  elena:Object.freeze({
-  braid:Object.freeze({in:1.05,hold:2.3,out:1.15,hand:Object.freeze({side:'Right',on:'Spine2',at:Object.freeze([-.167,-.087,.236]),move:Object.freeze([.005,-.060,.022]),fingers:Object.freeze([.62,.68,-.38]),palm:Object.freeze([.30,.05,-.90]),elbow:Object.freeze([-.40,-.85,-.30]),first:.15,clear:.10,curl:.12,thumb:.20}),head:Object.freeze([-.13,.17,.05]),lids:.25}),
-  strap:Object.freeze({in:1.18,hold:2.0,out:1.4,hand:Object.freeze({side:'Left',on:'Spine2',at:Object.freeze([.085,-.205,.217]),move:Object.freeze([-.006,.020,0]),fingers:Object.freeze([-.78,.48,-.30]),palm:Object.freeze([-.25,.10,-.95]),elbow:Object.freeze([.60,-.75,-.30]),first:.25,clear:.62,curl:.32,thumb:.30}),head:Object.freeze([.05,.04,-.02]),lids:0}),
+  braid:Object.freeze({in:1.05,hold:2.3,out:1.15,hand:Object.freeze({side:'Right',on:'Spine2',at:Object.freeze([-0.198,-0.057,0.192]),move:Object.freeze([.005,-.060,.022]),fingers:Object.freeze([1,0.827,0.913]),palm:Object.freeze([-0.578,-0.495,-1]),elbow:Object.freeze([-0.528,-1,0.341]),first:.15,clear:.10,curl:.12,thumb:.20}),head:Object.freeze([-.13,.17,.05]),lids:.25}),
+  // The arm goes out round the bag (clear) before it goes ahead: nearer, arm-room.js throws it aside at one blow. Worked out so that the wrist never bends more than 26 degrees, nor aside more than 16, on the way there and back (until 2026-12-26 65 and 27, the arm held out sideways round the bag;
+  // user: "엘레나 팔이랑 손목 엄청 꺾임").
+  strap:Object.freeze({in:1.18,hold:2.0,out:1.4,hand:Object.freeze({side:'Left',on:'Spine2',at:Object.freeze([0.051,-0.169,0.187]),move:Object.freeze([-.006,.020,0]),fingers:Object.freeze([-1,-0.081,0.41]),palm:Object.freeze([0.051,-0.032,-1]),elbow:Object.freeze([0.489,-1,0.241]),first:.20,clear:.50,curl:.32,thumb:.30}),head:Object.freeze([.05,.04,-.02]),lids:0}),
  }),
  joachim:Object.freeze({
   shoulder:Object.freeze({in:.35,hold:1.35,out:.45,roll:Object.freeze({side:'Right',up:.20,back:.20,hang:.8}),head:Object.freeze([.05,.02,-.07]),lids:0}),
-  gloves:Object.freeze({in:.95,hold:2.4,out:1.0,hand:Object.freeze({side:'Right',on:'Spine2',at:Object.freeze([-.110,-.235,.300]),move:Object.freeze([.008,.012,0]),fingers:Object.freeze([.42,.34,.62]),palm:Object.freeze([.20,.72,-.62]),elbow:Object.freeze([-.45,-.85,-.10]),first:.20,clear:.35,curl:0,thumb:0,turn:Object.freeze([-.30,.75,-.20])}),head:Object.freeze([-.12,.34,0]),lids:.3}),
+  gloves:Object.freeze({in:.95,hold:2.4,out:1.0,hand:Object.freeze({side:'Right',on:'Spine2',at:Object.freeze([-.110,-.235,.300]),move:Object.freeze([.008,.012,0]),fingers:Object.freeze([.42,-.10,.62]),palm:Object.freeze([.20,.72,-.62]),elbow:Object.freeze([-.45,-.85,-.10]),first:.20,clear:.35,curl:0,thumb:0,turn:Object.freeze([-.30,.75,-.20])}),head:Object.freeze([-.12,.34,0]),lids:.3}),
   pommel:Object.freeze({in:.9,hold:4.2,out:1.0,hand:Object.freeze({side:'Left',on:'Hips',at:Object.freeze([.200,.130,.130]),move:Object.freeze([0,0,0]),fingers:Object.freeze([-.45,-.30,.80]),palm:Object.freeze([-.25,-.92,-.25]),elbow:Object.freeze([.70,-.35,-.60]),first:.15,clear:.20,curl:.35,thumb:.2}),head:Object.freeze([.06,0,0]),lids:0}),
  }),
 });

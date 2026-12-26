@@ -475,7 +475,9 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
    if(h.state.mapId!==step.map)await p.goTo(step.map);Object.assign(h.player.position,{x:step.at.x,z:step.at.z-2});
    // The game itself waits up to 45 seconds for a companion whose model is late (party/chapter-stage.js); on a busy machine it did, and
    // this gave up after 33 (2026-12-26). It now waits past that, and past the lessons that may come after it (60 more).
-   for(let i=0;i<420&&p.log().step()===step;i++){p.frames(10);await settle(2);for(const handle of h.raidFoes.made)if(!handle.disposed&&handle.encounter.brain.hp>0)h.raidFoes.kill(handle);}
+   // The step sets them down at its own spot (`from`) in real time, now and then after they were placed here; a player walks from there to the palisade (2026-12-26).
+   const walk=()=>{const at=h.player.position;if(Math.hypot(at.x-step.at.x,at.z-step.at.z)>10)Object.assign(at,{x:step.at.x,z:step.at.z-2});};
+   for(let i=0;i<420&&p.log().step()===step;i++){walk();p.frames(10);await settle(2);for(const handle of h.raidFoes.made)if(!handle.disposed&&handle.encounter.brain.hp>0)h.raidFoes.kill(handle);}
   }else if(step.type==='defeat'){
    await p.fight(step,{count:step.count-p.log().snapshot().count});
   }else if(step.type==='scene'){

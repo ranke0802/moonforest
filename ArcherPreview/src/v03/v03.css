@@ -47,6 +47,8 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 .v03-title{display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden}
 .v03-title-shade{position:absolute;inset:0;background:#000;opacity:1;transition:opacity 1.8s ease}
 .v03-title.scene-ready .v03-title-shade{opacity:1;background:linear-gradient(90deg,#000000e0 0%,#000000a8 32%,#00000070 62%,#00000062 100%),linear-gradient(0deg,#00000090 0%,#00000000 42%)}
+.v03-title-shade::after{content:'';position:absolute;inset:0;background:#000;opacity:0;transition:opacity 1.1s ease}
+.v03-title.is-curtained .v03-title-shade::after{opacity:1;transition:none}
 .v03-title-inner{position:relative;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:clamp(22px,calc(5.2dvh / var(--v03-ui,1)),44px);height:100%;overflow:hidden;padding:max(clamp(10px,calc(2.6dvh / var(--v03-ui,1)),24px),env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(clamp(10px,calc(2.6dvh / var(--v03-ui,1)),24px),env(safe-area-inset-bottom)) max(clamp(28px,calc(7vw / var(--v03-ui,1)),110px),env(safe-area-inset-left));opacity:0;transform:translateY(10px);transition:opacity 1.2s ease .2s,transform 1.2s ease .2s}
 .v03-title.is-shown.scene-ready .v03-title-inner{opacity:1;transform:none}
 /* Until its scene is fully drawn the title stays black, with a quiet note. */
@@ -1285,6 +1287,10 @@ html[data-mf-motion="reduce"] .v03-chapter-news{animation:none}
    ends it). Only the transform moves. It is dimmed by lying over black, not by a filter: a filter on a picture of the
    screen's size that moves is drawn again every frame. Every shift stays inside what the zoom reaches past the edges.
    data-drift: one of four ways, by the picture (dialogue.js). */
+/* A picture of the world alone before a line (dialogue.js `before`), and the painting that comes up out of it. */
+.v03-dialogue.is-away{background:none!important}.v03-dialogue.is-away>*{visibility:hidden!important}
+@keyframes v03-soft{from{opacity:0}}
+.v03-dialogue.is-soft{animation:v03-soft 1.5s ease both}
 .v03-dialogue-portrait.is-journal.is-in{opacity:.8;animation:v03-paint-in 34s cubic-bezier(.36,.12,.64,.88) infinite alternate both}
 .v03-dialogue-portrait.is-journal.is-in[data-drift="1"]{animation-name:v03-paint-out}
 .v03-dialogue-portrait.is-journal.is-in[data-drift="2"]{animation-name:v03-paint-right}

@@ -3,7 +3,7 @@
 // behind the heading, -1 ahead of it), out (the way "out" looks), y (a floor above the ground), bell (a bell of scenery-items.js: what it hangs from
 // and how high over the floor her hands take its rope), wait (where the warrior's
 // actor stands meanwhile, when the floor is not hers to walk on), pose/look (what they start with), cams (shots of its own:
-// eye and aim as [right, ahead, up] in the set's frame), stay (who of the village is not sent out of the picture).
+// eye and aim as [right, ahead, up] in the set's frame), horse (theirs stands there, saddled: right, ahead, turn), stay (who of the village is not sent out of the picture).
 const deg=v=>v*Math.PI/180;
 const TOWER=Object.freeze({x:8.6,z:50.1});   // village-works.js BELL_TOWER
 export const STAGE_SETS=Object.freeze({
@@ -21,7 +21,7 @@ export const STAGE_SETS=Object.freeze({
  // camera: she kneels there (act1.js), and both faces are seen over it.
  gate:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(0),side:1,people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},cams:{ej:{eye:[.30,-.95,1.02],aim:[-.10,.52,.70],drift:.03},
   // The ribbon on his left arm: over her shoulder with his face, then past the arm to hers.
-  ribbon:{eye:[-.80,-.42,1.00],aim:[.22,.27,.68],drift:.02},ribbon2:{eye:[-.46,-.74,1.06],aim:[.18,.34,.70],drift:.02},
+  ribbon:{eye:[-.92,-.46,.74],aim:[.30,.40,.62],drift:.02},ribbon2:{eye:[-.72,-.80,.86],aim:[.30,.38,.66],drift:.02},
   // Her hands on the wound: past her, both of them whole. The common one stood behind his shoulder plate here.
   hands:{eye:[-.62,-.86,1.12],aim:[.14,.30,.64],drift:.02}}}),
  gateHalian:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(180),side:1,people:{j:[1.2,.2,-70],e:[.1,.5,-60],h:[-1.3,-.2,75]},look:{e:'h',j:'h',h:'j'},cams:{boots:{eye:[-2.25,-1.15,.50],aim:[-.95,.05,.14],drift:.02}}}),
@@ -29,12 +29,12 @@ export const STAGE_SETS=Object.freeze({
  gateNight:Object.freeze({at:{x:-1.0,z:60.2},yaw:deg(0),out:deg(0),side:1,clear:16,people:{e:[.55,0,-70],j:[-.55,.1,70]},look:{e:'j',j:'e'}}),
  // The same place: she ties the ribbon on his arm, both on their feet (summer.js TYING). Where they stand and the lens are those of ward2 as she
  // ties it there (act3.js c2-water), measured on their bodies: change both or neither.
- gateTie:Object.freeze({at:{x:-1.0,z:60.2},yaw:deg(0),side:1,clear:16,people:{e:[.15,.76,136],j:[.5,.05,-85]},pose:{e:'tieStand',j:'giveArm'},look:{e:'arm',j:'e'},cam:'hands',cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03}}}),
+ gateTie:Object.freeze({at:{x:-1.0,z:60.2},yaw:deg(0),side:1,clear:16,people:{e:[.54,.74,184],j:[.5,.05,-85]},pose:{e:'tieStand',j:'giveArm'},look:{e:'arm',j:'e'},cam:'hands',cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03}}}),
  // The sickroom's front.
  ward:Object.freeze({at:{x:-3.4,z:-1.4},yaw:deg(180),side:1,people:{e:[0,0,160]},look:{e:'out'},out:deg(0),stay:['herbalist']}),
  ward2:Object.freeze({at:{x:-3.2,z:-1.2},yaw:deg(180),side:1,people:{e:[-.5,0,85],j:[.5,.05,-85]},look:{e:'j',j:'e'},cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03},palms:{eye:[.74,-.74,1.64],aim:[-.10,.03,1.28],drift:.03}}}),
  // Under the old oak on the lookout hill, its trunk at their backs, the plains and the village road below.
- tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-28],j:[-.36,0,24]},look:{e:'j',j:'e'},cams:{e:{eye:[-.02,1.10,1.02],aim:[.35,.02,.76],drift:.03}}}),
+ tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-28],j:[-.36,0,24]},look:{e:'j',j:'e'},horse:[3.7,-1.2,-60],cams:{e:{eye:[-.02,1.10,1.02],aim:[.35,.02,.76],drift:.03},rain:{eye:[-1.2,5.6,1.7],aim:[1.0,.2,.85],drift:.03}}}),
  // Up in the bell tower: its boards are 5.82 m up, a rail on every side.
  // hide: the rope that is let down to the ground for the guards (militia-arms.js) went right through the picture, between the two (seen 2026-12-25).
  tower:Object.freeze({at:TOWER,y:5.84,hide:Object.freeze(['v04-bell-rope']),bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.04],hands:[1.40,1.26]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},

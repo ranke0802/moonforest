@@ -55,7 +55,7 @@ const quiet=t=>{const warn=console.warn;console.warn=(...a)=>{if(!/fetch failed|
 function told(){
  const {QUESTS,DIALOGUES}=elenaJournal('ko'),out=[];
  for(const quest of QUESTS)for(const step of quest.steps){
-  if(DIALOGUES[step.scene]?.some(line=>line.cue?.set))out.push({at:quest.id,id:step.scene,cues:DIALOGUES[step.scene].map(line=>line.cue)});
+  if(DIALOGUES[step.scene]?.some(line=>line.cue?.set))out.push({at:quest.id,id:step.scene,cues:DIALOGUES[step.scene].map(line=>line.cue?.before??line.cue)});
   if(step.beat?.cue)out.push({at:quest.id,id:step.id,cues:[step.beat.cue]});
   if(step.away)out.push({at:quest.id,id:'away',cues:[{set:step.away.set,cam:step.away.cam}]});
  }

@@ -37,8 +37,8 @@ test('the torches stay out on the road, never arrive, and leave nothing behind',
 test('what is said: the west fence that night, half a day in summer, and what she believes in winter',()=>{
  assert.match(said('c2-alarm-last'),/서쪽 울타리가 무너졌어요/);assert.match(said('c2-alarm-last'),/정문은 내가 간다/);
  assert.doesNotMatch(said('c2-fever'),/오늘 하루/);assert.match(said('c2-ask'),/봄에, 하루만 목책을/);
- const winter=said('c2-sleepless');assert.match(winter,/물어봤어야 했다/);assert.match(winter,/빛이 듣지 않은 것 같았다/);
- for(const id of ['c2-door','c2-woods'])assert.doesNotMatch(said(id),/병 소리|빛이 듣지 않은/,'not beside that night in '+id);
+ const winter=said('c2-sleepless');assert.match(winter,/물어봤어야 했다/);assert.match(winter,/빛을 거두신 것만 같았다/);
+ for(const id of ['c2-door','c2-woods'])assert.doesNotMatch(said(id),/병이 부딪치는 소리|빛을 거두신/,'not beside that night in '+id);
 });
 test('scouts met on the way to the camp are not counted for its shaman',async t=>{
  const restore=useFrameClock(),g=createChapter2({at:'E28/camp'});t.after(()=>{g.dispose();restore();});await g.frames(4);

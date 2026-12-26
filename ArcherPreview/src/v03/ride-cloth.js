@@ -52,6 +52,8 @@ export function createRideCloth(mesh,data,legs=[]){
   fall,get falling(){return falling;},
   // The net has moved: her corners over it. w: how far the seat has it.
   drop(name,w){seat=name;weight=Math.max(w,1e-4);falling=true;opened(true);fall.write(P,N,wide,full,w);engine.updateDynamicVertexBuffer(places.getBuffer(),P);engine.updateDynamicVertexBuffer(normals.getBuffer(),N);},
+  // Without what closes the skirt from within, though it hangs (on a bench: skirt-legs.js perch).
+  bare(on){if(!(weight>0)&&!falling)opened(on===true);},
   get seat(){return weight>0?seat:null;},get weight(){return weight;},places:P,
   // name: 'saddle' | 'behind' | null; to: 0 as it hangs .. 1 as it lies there.
   set(name,to=1){

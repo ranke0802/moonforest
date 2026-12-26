@@ -9,6 +9,7 @@ import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createBonePose,createGroundContact} from '../bone-pose.js';
 import {createJointLine} from '../../pose-matrices.js';
 import {createJointSettle,wrists} from '../joint-settle.js';
+import {aimFace,createEyes} from '../eye-line.js';
 
 const m=name=>'mixamorig:'+name;
 const limb=(side,kind,first,second)=>kind==='arm'?[[m(side+'Arm'),m(side+'ForeArm'),first],[m(side+'ForeArm'),m(side+'Hand'),second]]:[[m(side+'UpLeg'),m(side+'Leg'),first],[m(side+'Leg'),m(side+'Foot'),second]];
@@ -33,17 +34,31 @@ const lap=()=>onLap([[-.93,.24,.16],[-.32,1,-.80]],[[-.94,.12,-.16],[-.72,1,.54]
 const KNEES=wrists([62,20,0]);
 const both=v=>Object.freeze({left:Object.freeze(v),right:Object.freeze(mirror(v))});
 const L=(...rows)=>Object.freeze(rows.flat());
+// Something small between thumb and forefinger, the other fingers lightly closed (user 2026-12-26: "천 묶을때 손가락 관통함"): GRASP closes them until the two tips are 3 mm apart, measured on
+// her hands, and nothing of the hand is in the hand. PINCH: where that is from the wrist, metres along the fingers, to the thumb's side and out of the palm. grasp(points, thumbs): a pose's
+// points, thumbs, grip and tie ([up, front, left] from wrist to pinch in the body's frame: stage-director.js ribbonOf).
+export const GRASP=Object.freeze([.9,.6,.5]),PINCH=Object.freeze([.0772,.0135,.0237]);
+export function grasp(points,thumbs){
+ const unit=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l);},tie={};
+ for(const [side,sign] of [['left',1],['right',-1]]){const f=unit(points[side]),d=f[0]*thumbs[side][0]+f[1]*thumbs[side][1]+f[2]*thumbs[side][2],t=unit(thumbs[side].map((x,k)=>x-f[k]*d)),p=[f[1]*t[2]-f[2]*t[1],f[2]*t[0]-f[0]*t[2],f[0]*t[1]-f[1]*t[0]];tie[side]=Object.freeze([0,1,2].map(k=>f[k]*PINCH[0]+t[k]*PINCH[1]+p[k]*PINCH[2]*sign));}
+ return {points:Object.freeze({left:Object.freeze(points.left),right:Object.freeze(points.right)}),thumbs:Object.freeze({left:Object.freeze(thumbs.left),right:Object.freeze(thumbs.right)}),grip:GRASP,tie:Object.freeze(tie)};
+}
+
+// Both hands at the ribbon: fingers ahead and a little inward, thumbs up.
+// TIES_UP: at the height of her own shoulder, as they both stand.
+const TIES_UP=grasp({left:[.75,1,-.35],right:[.75,1,.35]},{left:[1,-.45,-.1],right:[1,-.45,.1]}),TIES=grasp({left:[.25,1,-.35],right:[.25,1,.35]},{left:[1,0,-.1],right:[1,0,.1]});
 
 // rest: what carries the weight ('all': the lowest joint; 'seat': the hips; null: the clip's own feet). clip: what plays
-// under it. still: no breathing sway of the clip's arms matters (the chains hold them).
+// under it. given: an arm of his, or both hands, is what the other one's hands are at. still: no breathing sway of the clip's arms matters (the chains hold them).
 export const POSES=Object.freeze({
  stand:Object.freeze({clip:'Idle_Stand',chains:null,rest:null}),
  // Holding a hurt arm.
  lean:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.05,0],[1,.09,.02],[1,.1,.04],[1,.2,.03]),limb('Left','arm',[-1,.18,.2],[-.12,.95,-.5]),limb('Right','arm',[-.9,.42,-.12],[-.1,.7,.85]))}),
  // Down on her heels at his side, both hands busy at the arm he holds out.
  kneel:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.18,0],[1,.27,0],[1,.32,0],[1,.40,0]),legs([-.46,1,.14],[-.11,-1,-.02]),feet([-.3,-1,0]),arms([-.80,.62,.14],[-.30,1,-.26])),reach:'arm',points:Object.freeze({left:Object.freeze([-.42,1,-.2]),right:Object.freeze([-.3,1,.2])}),thumbs:Object.freeze({left:Object.freeze([.45,0,-1]),right:Object.freeze([.45,0,1])})}),
- // The same, her hands at the ribbon on his upper arm.
- kneelTie:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.22,0],[1,.32,0],[1,.36,0],[1,.30,0]),legs([-.46,1,.14],[-.11,-1,-.02]),feet([-.3,-1,0]),limb('Left','arm',[-1,.46,.29],[.05,1,-.3]),limb('Right','arm',[-1,1.36,.15],[.05,1,.3])),reach:'ribbon',points:Object.freeze({left:Object.freeze([-.13,1,-.52]),right:Object.freeze([.28,1,-.43])}),thumbs:Object.freeze({left:Object.freeze([1.09,.06,-.34]),right:Object.freeze([.62,-.21,-.23])}),grip:Object.freeze([.58,.67,.29])}),
+ // Near enough for her knees to touch him, at his left side: she ties the ribbon on his upper arm (ribbon-tie.js), elbows bent and low, an end between thumb and forefinger of each hand.
+ // Where they are and this were worked out together on both skins (user 2026-12-26: "손가락 관통함. 어깨 자세 불편해보임": both arms were straight out, raised by 64 to 75 degrees).
+ kneelTie:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.18,0],[1,.27,0],[1,.29,0],[1,.27,0]),legs([-.46,1,.14],[-.11,-1,-.02]),feet([-.3,-1,0]),arms([-1,.25,.25],[.2,1,-.3])),reach:'ribbon',...TIES}),
  // Both knees down beside someone who lies there, bowed low over him: her knees stay clear of his side, her hands lie on his breast.
  kneelLow:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,1.9,0],[1,2.8,0],[1,3.0,0],[1,.75,0]),legs([-.5,1,.14],[-.12,-1,-.02]),feet([-.32,-1,0]),arms([-.82,.62,.12],[-.5,1,-.22])),reach:'chest',
   points:Object.freeze({left:Object.freeze([-.55,1,-.2]),right:Object.freeze([-.55,1,.2])}),thumbs:Object.freeze({left:Object.freeze([.3,0,-1]),right:Object.freeze([.3,0,1])})}),
@@ -53,15 +68,19 @@ export const POSES=Object.freeze({
  sitKnees:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.06,0],[1,.14,0],[1,.18,0],[1,.16,0]),seated(1.15,.1),feet([-.18,1,.06]),arms([-.72,.72,.16],[-.2,1,-.62]))}),
  sitGroundB:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.06,0],[1,.02,0],[1,.12,0],[1,.16,0]),seated(.8,.26),feet([-.18,1,.1]),limb('Left','arm',[-1,1.60,.18],[-.08,1,-.07]),limb('Right','arm',[-1,.55,-.70],[-.17,1,.12])),hands:KNEES}),
  // The wounded arm held out to her, who kneels before him.
- sitOffer:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.08,0],[1,0,0],[1,.1,0],[1,.16,0]),limb('Left','leg',...sitLegs(.34,.06)),limb('Right','leg',...sitLegs(.86,.2).map(mirror)),feet([-.18,1,.08]),limb('Left','arm',[-.42,.9,.1],[.14,.98,-.1]),limb('Right','arm',[-.9,.12,-.4],[-.9,.42,.04]))}),
+ sitOffer:Object.freeze({given:true,sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.08,0],[1,0,0],[1,.1,0],[1,.16,0]),limb('Left','leg',...sitLegs(.34,.06)),limb('Right','leg',...sitLegs(.86,.2).map(mirror)),feet([-.18,1,.08]),limb('Left','arm',[-.42,.9,.1],[.14,.98,-.1]),limb('Right','arm',[-.9,.12,-.4],[-.9,.42,.04]))}),
+ // The arm left to her, at ease: the upper arm a little off his side, the hand on his thigh.
+ sitTie:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.04,.12],[1,.03,.19],[1,.10,.14],[1,.16,0]),limb('Left','leg',...sitLegs(.34,-.06)),limb('Right','leg',...sitLegs(.86,.2).map(mirror)),feet([-.18,1,.08]),limb('Left','arm',[-1,.60,.60],[-.14,1,-.40]),limb('Right','arm',[-.9,.12,-.4],[-.9,.42,.04]))}),
  // The same, a little nearer to her (she sits at his left, where the ribbon is).
  sitClose:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.04,.08],[1,.04,.13],[1,.12,.1],[1,.16,.06]),limb('Left','leg',...sitLegs(.8,-.04)),limb('Right','leg',...sitLegs(.8,.26).map(mirror)),feet([-.18,1,.1]),limb('Left','arm',[-1,.94,.19],[-.30,1,-.11]),limb('Right','arm',[-1,.55,-.80],[-.21,1,.11])),hands:KNEES}),
+ // The same on the tower, both knees up, his hand on the one beside her.
+ sitTieUp:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.08,.18],[1,0,.29],[1,.1,.22],[1,.14,0]),seated(.7,.26),feet([-.18,1,.1]),limb('Left','arm',[-1,.39,.66],[.06,1,-.18]),limb('Right','arm',[-1,1.26,-.65],[-.29,1,.05])),hands:wrists([62,20,0])}),
  // On the tower's boards behind the rail: legs folded in front.
  // On her heels, the skirt over her knees, both hands in her lap.
  sitHeels:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,0],[1,.05,0],[1,.08,0],[1,.1,0]),onHeels(),lap()),hands:LAP}),
  sit:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,0],[1,.08,0],[1,.12,0],[1,.12,0]),onHeels(),lap()),hands:LAP}),
  sitB:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.08,0],[1,0,0],[1,.1,0],[1,.14,0]),seated(.7,.26),feet([-.18,1,.1]),limb('Left','arm',[-1,.39,.67],[-.07,1,-.07]),limb('Right','arm',[-1,1.26,-.65],[-.29,1,.05])),hands:KNEES}),
- sitGive:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.06,0],[1,.02,0],[1,.1,0],[1,.16,0]),seated(.7,.26),feet([-.18,1,.1]),limb('Left','arm',[-.66,.62,.5],[.02,.8,.72]),limb('Right','arm',[-.7,.72,-.24],[-.14,1,.1]))}),
+ sitGive:Object.freeze({given:true,sits:true,clip:'Idle_Stand',rest:'all',chains:L(back([1,-.06,0],[1,.02,0],[1,.1,0],[1,.16,0]),seated(.7,.26),feet([-.18,1,.1]),limb('Left','arm',[-.66,.62,.5],[.02,.8,.72]),limb('Right','arm',[-.7,.72,-.24],[-.14,1,.1]))}),
  // On a bench, feet on the board (the wagon's): the thighs a little below level, so that her skirt lies over them; hands in her lap.
  bench:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.03,0],[1,.08,0],[1,.11,0],[1,.1,0]),legs([-.15,1,.07],[-1,.10,.02]),feet([-.18,1,.05]),levelLap()),hands:LAP}),
  // Asleep against her shoulder (she sits at his left).
@@ -72,11 +91,12 @@ export const POSES=Object.freeze({
  // Showing a finger; giving an arm; tying at an arm; watching over the rail; ringing.
  show:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-.62,.78,-.18],[.42,1,.2]))}),
  // Both hands held out to be looked over, palms up, elbows at his sides, before his belly and midway between the two of them; hers under them (stage-director.js palmOf).
- palms:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(arms([-.95,.09,.32],[-.08,1,-.54])),hands:wrists([-66,-6,0])}),
+ palms:Object.freeze({given:true,clip:'Idle_Stand',rest:null,chains:L(arms([-.95,.09,.32],[-.08,1,-.54])),hands:wrists([-66,-6,0])}),
  check:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.05,0],[1,.08,0],[1,.10,0],[1,.06,0]),arms([-.90,.0,.40],[-.2,1,-.2])),reach:'palm',points:both([.16,1,-.15]),thumbs:both([.95,0,.60])}),
- giveArm:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[-.62,.78,.2],[.02,1,-.06]))}),
- tieStand:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.06,0],[1,.1,0],[1,.12,0],[1,.28,0]),limb('Left','arm',[-1,-.17,-.08],[.05,1,-.3]),limb('Right','arm',[-1,.48,-.78],[.05,1,.3])),reach:'ribbon',points:Object.freeze({left:Object.freeze([.08,1,.29]),right:Object.freeze([.11,1,.31])}),thumbs:Object.freeze({left:Object.freeze([.9,-.42,.39]),right:Object.freeze([.66,-.28,.3])}),grip:Object.freeze([.45,.52,.23])}),
- tie:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.05,-.05],[1,.1,-.1],[1,.14,-.12],[1,.22,-.14]),onHeels(),limb('Left','arm',[-1,-.02,.11],[.05,1,-.3]),limb('Right','arm',[-1,.85,-.67],[.05,1,.3])),reach:'ribbon',points:Object.freeze({left:Object.freeze([-.47,1,-.43]),right:Object.freeze([.63,1,.01])}),thumbs:Object.freeze({left:Object.freeze([.92,.38,.07]),right:Object.freeze([-.43,-.2,.47])}),grip:Object.freeze([.21,.24,.1])}),
+ // The arm left to her as it hangs, a little off his side.
+ giveArm:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[-1,-.26,.50],[-4,1,-.05]))}),
+ tieStand:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.06,0],[1,.084,0],[1,.09,0],[1,.14,0]),arms([-1,.25,.25],[.2,1,-.3])),reach:'ribbon',shift:Object.freeze([.035,.055,.02]),...TIES_UP}),
+ tie:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.18,0],[1,.25,0],[1,.27,0],[1,.26,0]),onHeels(),arms([-1,.25,.25],[.2,1,-.3])),reach:'ribbon',...TIES}),
  watch:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-.86,.5,-.2],[-.2,1,.1]))}),
  // Both hands round the bell's rope, one over the other, thumbs up (user 2026-12-23: "성녀가 종을 잡고 있지 않음"): the palms face each other, the rope
  // goes through the fists (stage-director.js ropeOf sets the wrists beside it, grip closes the fingers: first joint, second, thumb).
@@ -95,7 +115,7 @@ export const POSES=Object.freeze({
  lyingReach:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,chains:L([[m('Spine'),m('Spine1'),[1,.02,-.04]],[m('Spine1'),m('Spine2'),[1,.03,-.06]],[m('Spine2'),m('Neck'),[1,.05,-.08]],[m('Neck'),m('Head'),[1,.08,-.3]]],
   limb('Left','arm',[-.8,-.15,.75],[-.3,.4,-.4]),limb('Right','arm',[.35,.02,-1],[.55,.06,-1]),limb('Left','leg',[-1,.24,.2],[-1,-.26,.02]),limb('Right','leg',[-1,-.02,-.2],[-1,-.04,-.05]),[foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])])}),
  // Her legs gave way: on her knees, one hand on the ground, the other still toward him.
- collapse:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.55,0],[1,.75,0],[1,.85,0],[1,.30,0]),legs([-.62,.78,.12],[-.10,-1,-.02]),feet([-.3,-1,0]),limb('Left','arm',[-1,.22,.16],[-1,.12,.02]),limb('Right','arm',[-.42,1,-.16],[-.05,1,.04]))}),
+ collapse:Object.freeze({/* bent so far forward that her head goes back no farther */back:.42,clip:'Idle_Stand',rest:'all',chains:L(back([1,.55,0],[1,.75,0],[1,.85,0],[1,.30,0]),legs([-.62,.78,.12],[-.10,-1,-.02]),feet([-.3,-1,0]),limb('Left','arm',[-1,.22,.16],[-1,.12,.02]),limb('Right','arm',[-.42,1,-.16],[-.05,1,.04]))}),
  fall:Object.freeze({clip:'falling_down',once:true,rest:null,chains:null}),
  walk:Object.freeze({clip:'Casual_Walk',rest:null,chains:null}),
 });
@@ -103,20 +123,24 @@ export const POSES=Object.freeze({
 const CHAIN_JOINTS=[...new Set(Object.values(POSES).flatMap(pose=>(pose.chains??[]).flatMap(row=>[row[0],row[1]])))];
 // chest: how much of a look aside the spine takes, so that neck and head turn no farther than 45 degrees on it (user 2026-12-25: in the rain her face looked
 // over her shoulder and the roots of her plait stretched across her throat like a board).
-const HEAD=Object.freeze({yaw:1.15,up:.55,down:.42,neck:.42,chest:.34});
+// aside, back: how far neck and head turn and lean back on the chest they are on, whatever they look at.
+// further, from: what lies beyond `from` the chest takes a larger share of (somebody right beside them); busy: how far a look goes while the hands are at something, whose shoulders are to stay.
+const HEAD=Object.freeze({yaw:1.30,further:.35,from:1.0,busy:1.15,up:.80,down:.90,neck:.42,chest:.34,aside:.78,back:.80,nod:.80});
 const CONTACT=[['mixamorig:Hips',.105],['mixamorig:LeftLeg',.055],['mixamorig:RightLeg',.055],['mixamorig:LeftFoot',-1],['mixamorig:RightFoot',-1],['mixamorig:LeftToeBase',.02],['mixamorig:RightToeBase',.02],['mixamorig:LeftHand',.03],['mixamorig:RightHand',.03]];
+const chestOf=(yaw,busy)=>yaw*HEAD.chest+(busy?0:Math.sign(yaw)*Math.max(0,Math.abs(yaw)-HEAD.from)*HEAD.further);
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 
 // kept: the rig is brought up to date once per apply() and rebuilt only below the joints that turn (the same pose to the
 // bit; false: the full walk up the skeleton for every joint, for comparison).
 // bones: the joints with their bind pose (party-rig.js readRig): elbows, knees and wrists then bend as such joints do (joint-settle.js; hinge: HINGES).
-export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,bones=null,hinge=null}={}){
+// eyes: where theirs are and which way the face looks (eye-line.js).
+export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,bones=null,hinge=null,eyes=null}={}){
  const list=nodes??root.getDescendants(false),known=new Map();
  // Asked for every frame by the scenes (stage-director.js): each name is looked up once.
  const find=name=>{let node=known.get(name);if(node===undefined)known.set(name,node=list.find(one=>one.name===name||one.name.endsWith(' '+name)||one.name.endsWith('.'+name))??null);return node;};
  if(kept&&!createJointLine(root,list).whole)kept=false;
  const settle=bones?createJointSettle(bones,{hinge,kept}):null,waist=[find(m('Spine1')),find(m('Spine2'))];
- const neck=find('mixamorig:Neck'),head=find('mixamorig:Head'),front=find('headfront'),built=new Map(),contact=createGroundContact(root,CONTACT,{nodes:list,kept});
+ const neck=find('mixamorig:Neck'),head=find('mixamorig:Head'),front=find('headfront'),sees=eyes??createEyes(list),built=new Map(),contact=createGroundContact(root,CONTACT,{nodes:list,kept});
  const turn=new Quaternion(),world=new Quaternion(),up=new Quaternion(),side=new Vector3(),axis=new Vector3(0,1,0);
  // Which side of the root the body's left is on.
  const shoulders=[find('mixamorig:LeftArm'),find('mixamorig:RightArm')];let left=1;
@@ -163,10 +187,14 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
  function square(v){const d=v.x*along.x+v.y*along.y+v.z*along.z;v.x-=along.x*d;v.y-=along.y*d;v.z-=along.z*d;if(v.lengthSquared()<1e-8)return false;v.normalize();return true;}
  // Every joint any pose, the head's turn, the hands or the ground ask for.
  const line=kept?createJointLine(root,[neck,head,...arms.flatMap(arm=>[arm.shoulder,arm.elbow,arm.hand]),...waist,...contact.joints(),...CHAIN_JOINTS.map(find),...settle?.joints()??[]]):null;
- function turnHead(node,share){
-  Quaternion.RotationAxisToRef(axis,yaw*(1-HEAD.chest)*share,turn);rotate(node,turn);
-  const heading=facingNow+yaw;side.set(Math.cos(heading),0,-Math.sin(heading));Quaternion.RotationAxisToRef(side,pitch*share,turn);rotate(node,turn);
+ function turnHead(aside,nod,heading){
+  Quaternion.RotationAxisToRef(axis,aside*HEAD.neck,turn);rotate(neck,turn);if(kept)head?.markAsDirty();Quaternion.RotationAxisToRef(axis,aside*(1-HEAD.neck),turn);rotate(head,turn);
+  side.set(Math.cos(heading),0,-Math.sin(heading));Quaternion.RotationAxisToRef(side,nod*HEAD.neck,turn);rotate(neck,turn);if(kept)head?.markAsDirty();Quaternion.RotationAxisToRef(side,nod*(1-HEAD.neck),turn);rotate(head,turn);
  }
+ // To look somebody in the eyes: how the face stands in this pose, chest and all, and how it has to stand. met 0..1: how much of the turn is measured so; the rest (nobody to look
+ // at, a head let down over what the hands do) comes on top of the pose, as it always did.
+ // trunk: the look as the chest has it. Hands that are at something hang on the shoulders: with those it follows the way from the joint of the neck, on which they were fitted.
+ let met=0,trunk=0;const seat=new Vector3(),nowWay=new Vector3(),aimed={yaw:0,nod:0},aims={eye:seat,way:nowWay,head:null,neck:null,to:null,yawShare:HEAD.neck,nodShare:HEAD.neck};
  // How far the face is bowed, in radians (below 0: raised), by the mark in front of it; null on a rig without one.
  const ahead=new Vector3();
  function bowed(){
@@ -175,29 +203,33 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
  }
  let held=0;const how={legs:false,hands:null,from:null,blend:1};
  return {
-  bowed,settle,
+  bowed,settle,eyes:sees,
   get head(){return head;},get neck(){return neck;},find,
   get pose(){return now;},get left(){return left;},
   // The next pose; at once (a cut) or over a moment.
   set(pose,{cut=false}={}){if(pose===now)return;was=cut?null:now;now=pose;blend=cut?1:0;if(cut){lift=NaN;settle?.reset();}},
   // look: a point in the world, or null (ahead). facing: the body's yaw. Returns how far the root must be raised above the
   // ground for the pose to rest on it (0 for a standing clip).
-  apply(dt,{look=null,down=0,facing=0,seconds=.45,reach=null,bow=null,cut=false}={}){
-   blend=Math.min(1,blend+dt/Math.max(.01,now?.seconds??seconds));const k=blend*blend*(3-2*blend);facingNow=facing;line?.freshen();
+  apply(dt,{look=null,toward=null,down=0,facing=0,seconds=.45,reach=null,bow=null,cut=false}={}){
+   const busy=!!(now?.reach||now?.given);blend=Math.min(1,blend+dt/Math.max(.01,now?.seconds??seconds));const k=blend*blend*(3-2*blend);facingNow=facing;line?.freshen();
    // The chest goes part of the way with the look; the chains then lay the spine's bones on their lines without undoing that.
-   if(!now?.asleep&&Math.abs(yaw)>.002)for(let i=0;i<2;i++){Quaternion.RotationAxisToRef(axis,yaw*HEAD.chest*.5,turn);rotate(waist[i],turn);}
+   if(!now?.asleep&&Math.abs(trunk)>.002)for(let i=0;i<2;i++){Quaternion.RotationAxisToRef(axis,chestOf(trunk,busy)*.5,turn);rotate(waist[i],turn);}
    if(was&&blend<1)chainsOf(was)?.apply(now?.chains?1:1-k);else was=null;
    if(now)chainsOf(now)?.apply(k);
    // Soon all of it: a clip of its own hardly changes under it, and half a turn of an elbow is no turn.
    const posed=now?.chains?was&&!was.chains||!was&&blend<1?Math.min(1,blend*8):1:was?.chains?Math.min(1,(1-blend)*8):0;
    // The head: what the pose leaves it at, turned toward someone.
    let wantYaw=0,wantPitch=down;
-   if(look&&head){head.computeWorldMatrix(!kept);const p=head.absolutePosition,dx=look.x-p.x,dz=look.z-p.z;wantYaw=clamp(wrap(Math.atan2(dx,dz)-facing),-HEAD.yaw,HEAD.yaw);wantPitch=clamp(-Math.atan2(look.y-(p.y+.05),Math.max(.15,Math.hypot(dx,dz))),-HEAD.up,HEAD.down);}
+   let wantTrunk=null,hasYaw=chestOf(trunk,busy),hasNod=0;const seeing=!!(look&&head&&neck&&sees&&!now?.asleep);
+   if(head&&neck&&sees&&(seeing||met>0)){
+    head.computeWorldMatrix(!kept);sees.at(seat);sees.way(nowWay);hasYaw=wrap(Math.atan2(nowWay.x,nowWay.z)-facing);hasNod=-Math.asin(clamp(nowWay.y,-1,1));
+    if(seeing){aims.head=head.absolutePosition;aims.neck=neck.absolutePosition;aims.to=look;aimFace(aimed,aims);const most=busy?HEAD.busy:HEAD.yaw;wantYaw=clamp(wrap(aimed.yaw-facing),-most,most);wantPitch=clamp(aimed.nod,-HEAD.up,HEAD.down);if(busy){const p=head.absolutePosition;const to=toward??look;wantTrunk=clamp(wrap(Math.atan2(to.x-p.x,to.z-p.z)-facing),-most,most);}}
+   }
    if(now?.asleep){wantYaw=0;wantPitch=0;}
-   const rate=1-Math.exp(-dt*5.2);yaw+=(wantYaw-yaw)*rate;pitch+=(wantPitch-pitch)*rate;
-   if(Math.abs(yaw)>.002||Math.abs(pitch)>.002){turnHead(neck,HEAD.neck);turnHead(head,1-HEAD.neck);}
+   const rate=1-Math.exp(-dt*5.2);yaw+=(wantYaw-yaw)*rate;pitch+=(wantPitch-pitch)*rate;trunk+=((wantTrunk??wantYaw)-trunk)*rate;met+=((seeing?1:0)-met)*rate;if(!seeing&&met<.004)met=0;
+   {const aside=(yaw-chestOf(trunk,busy))*(1-met)+clamp(yaw-hasYaw,-HEAD.aside,HEAD.aside)*met,nod=pitch*(1-met)+clamp(pitch-hasNod,-(now?.back??HEAD.back),HEAD.nod)*met;if(neck&&head&&(Math.abs(aside)>.0007||Math.abs(nod)>.0007))turnHead(aside,nod,facing+yaw);}
    // A face taken from near by is bowed no more than `bow` (stage-lens.js): the head comes up again by what is too much, the eyes stay down.
-   {const now2=bow===null?null:bowed(),want=now2===null?0:Math.max(0,now2-bow);held=cut||dt===0?want:held+(want-held)*(1-Math.exp(-dt*7));if(held>.004&&now2!==null){const was=pitch;pitch=-held;const turned=yaw;yaw=0;facingNow=facing+turned;turnHead(neck,.35);turnHead(head,.65);pitch=was;yaw=turned;facingNow=facing;}}
+   {const now2=bow===null?null:bowed(),want=now2===null?0:Math.max(0,now2-bow);held=cut||dt===0?want:held+(want-held)*(1-Math.exp(-dt*7));if(held>.004&&now2!==null)turnHead(0,-held,facing+yaw);}
    // The hands to their places, the collar bones with the arms that are raised for it, and the hands once more from there.
    if(reach){if(reach.left)bend(arms[0],reach.left,k);if(reach.right)bend(arms[1],reach.right,k);}
    settle?.collars(posed);
@@ -208,7 +240,7 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
    if(!Number.isFinite(lift))lift=need;else lift+=(need-lift)*(was||blend<1?1-Math.exp(-dt*9):1);
    return lift;
   },
-  reset(){yaw=pitch=0;blend=1;was=null;lift=NaN;},
+  reset(){yaw=pitch=met=trunk=0;blend=1;was=null;lift=NaN;},
  };
 }
 

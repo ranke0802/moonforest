@@ -109,6 +109,11 @@ for(const [strand,spread] of [['L',.12],['C',0],['R',-.12]]){
     [bone(3),bone(4),[-.15,-1,spread]]);
 }
 
+// Hair soaked by rain is darker: the coat's own colour, up to 45 % down (0..1: how hard it rains).
+export function wetCoat(coat,rain){
+  if(!/^#[0-9a-f]{6}$/i.test(coat??'')||!(rain>0))return coat;
+  const keep=1-.45*Math.min(1,rain);return '#'+[1,3,5].map(i=>Math.round(parseInt(coat.slice(i,i+2),16)*keep).toString(16).padStart(2,'0')).join('');
+}
 export function createRidingHorse({ world, root, storage, player, ridingAllowed, riderAlive=()=>true, tell, guide=tell, forwardYaw, diagnostics, audio, makeHorse = createWagonHorse, pose = createBonePose,
   // Who gets on besides the warrior, or in her place (0.4, party/party-mount.js): its steps are asked for here. Null: she alone.
   partner=()=>null,
@@ -239,6 +244,20 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     hiddenArms = []; seatedBones=[]; rig = lift = rider = riderContact = null;updateReins=null;
     const old = horse; horse = null; saddle = null; active = false; clip = '';
     old?.dispose(); display();
+  }
+  // The horse alone, saddled, standing where a told scene has it (party/stage-director.js): no rider, no call, gone with the picture.
+  let still=null;const stillAt=new Vector3(),stillInverse=new Matrix();
+  function unstand(){const one=still;still=null;one?.horse.dispose();}
+  function stand(at){
+    unstand();if(!owned||disposed||!at)return;if(phase!=='on-foot')leave();
+    const one=still={horse:makeHorse({scene:world.scene,shadows:world.shadows,wagon:{x:at.x,z:at.z,yaw:at.yaw,exact:true},heightAt:(x,z)=>world.terrain.heightAt(x,z),mounted:true,initialOpacity:1})};
+    void Promise.resolve(one.horse.ready).then(ready=>{
+      if(!ready||still!==one)return;one.horse.setCoat?.(wetCoat(wardrobe.coat,world.scene.metadata?.v03Remaster?.rainIntensity??0));if(!one.horse.root)return;
+      // It has no face to be read by: all of the hour and the rain on its coat, or a red one glows under a dark sky (character-air.js).
+      for(const mesh of one.horse.root.getChildMeshes(false))mesh.metadata={...mesh.metadata,scenery:true};
+      const seat=createRidingSaddle(one.horse.root);placeRidingSaddle(one.horse,seat,stillAt,stillInverse);
+      const chest=one.horse.root.getChildTransformNodes(false,node=>node.name==='chest')[0];if(chest){chest.computeWorldMatrix(true);seat.computeWorldMatrix(true);seat.setParent(chest);}
+    }).catch(error=>console.warn('[MoonForest 0.4] standing horse unavailable',error));
   }
   function reload() {
     leave();
@@ -673,7 +692,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   }
   doc.addEventListener('keydown',hotkey);
   reload();
-  return { get owned(){return owned;}, get root(){return horse?.root??null;}, wardrobe, offer, grant, withhold, get withheld(){return withheld;}, reload, leave, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},
+  return { get owned(){return owned;}, get root(){return horse?.root??null;}, wardrobe, offer, grant, withhold, get withheld(){return withheld;}, reload, leave, stand, unstand, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},
     // The gallop charge is under way (story.js blockBodies: it rams monsters instead of stopping at them).
     get galloping(){return gallopRemaining>0;},get locksRider(){return locksRider()&&!travellingTo;},
     // While a crew gets on or off: its steps, the saddle, the whistle (0..1) and the reins between two hands (0.4, party/party.js).
@@ -698,6 +717,6 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     get phase(){return preMountSheathing?'sheathing':(travellingTo?'travelling':phase);},
     get chargeWait(){return Math.max(0,chargeUntil-clock());},
     inspect:()=>({state:travellingTo?'travelling':phase,mounts,gait:clip||null,...(gallopRemaining>0?{galloping:true}:{}),...(runHeld?{running:true}:{}),...(rams?{rams}:{})}),
-    dispose(){disposed=true;if(spriteRestoreObserver)spriteEngine?.onContextRestoredObservable?.remove(spriteRestoreObserver);spriteFallbackStyle?.remove();spriteFallbackStyle=null;for(const u of spriteBlobs.values())URL.revokeObjectURL(u);spriteBlobs.clear();leave(false);sounds?.dispose();doc.removeEventListener('keydown',hotkey);controls.dispose();}
+    dispose(){disposed=true;unstand();if(spriteRestoreObserver)spriteEngine?.onContextRestoredObservable?.remove(spriteRestoreObserver);spriteFallbackStyle?.remove();spriteFallbackStyle=null;for(const u of spriteBlobs.values())URL.revokeObjectURL(u);spriteBlobs.clear();leave(false);sounds?.dispose();doc.removeEventListener('keydown',hotkey);controls.dispose();}
   };
 }

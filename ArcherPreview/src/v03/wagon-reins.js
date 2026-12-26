@@ -54,23 +54,45 @@ export function createReinsGrip(root,nodes){
   measured=true;
  }
  return {
-  apply(weight,sway=0){stance.apply(weight,sway);if(!measured&&weight>=1)measure();},
+  apply(weight,sway=0,swayRight=sway){stance.apply(weight,sway,swayRight);if(!measured&&weight>=1)measure();},
   get ready(){return measured;},
   // World places: [left in, left out, right in, right out].
   places(){for(let i=0;i<2;i++){const h=hands[i],m=h.hand.computeWorldMatrix();Vector3.TransformCoordinatesToRef(h.into,m,at[i*2]);Vector3.TransformCoordinatesToRef(h.out,m,at[i*2+1]);}return at;},
  };
 }
 
+// His body on the bench. roll, nod: radians the back gives with the wagon; flick: seconds and radians (snap) of a move of the reins, `every` so many seconds.
+export const SEAT=Object.freeze({roll:.011,nod:.010,flick:.9,snap:.075,every:7,spread:6});
+// The back leans, the neck takes most of it back, so that the eyes stay where they are.
+function createTrunk(root,nodes){
+ const find=name=>nodes.find(node=>node.name==='mixamorig:'+name||node.name.endsWith(' mixamorig:'+name)||node.name.endsWith('.mixamorig:'+name))??null,back=find('Spine')??find('Spine1'),neck=find('Neck');if(!back?.rotationQuaternion||!neck?.rotationQuaternion)return null;
+ const ahead=new Vector3(),across=new Vector3(),FRONT_=new Vector3(0,0,1),a=new Quaternion(),b=new Quaternion(),world=new Quaternion(),inverse=new Quaternion();
+ const lean=(node,roll,nod)=>{
+  node.computeWorldMatrix(true);Quaternion.RotationAxisToRef(ahead,roll,a);Quaternion.RotationAxisToRef(across,nod,b);a.multiplyToRef(b,world);world.multiplyToRef(node.absoluteRotationQuaternion,a);
+  Quaternion.InverseToRef(node.parent.absoluteRotationQuaternion,inverse);inverse.multiplyToRef(a,node.rotationQuaternion);node.rotationQuaternion.normalize();node.markAsDirty();
+ };
+ return {apply(roll,nod){const w=root.getWorldMatrix();Vector3.TransformNormalToRef(FRONT_,w,ahead);ahead.normalize();Vector3.TransformNormalToRef(Vector3.RightReadOnly,w,across);across.normalize();lean(back,roll,nod);lean(neck,-roll*.8,-nod*.8);}};
+}
+
 // Who drives: the pose over his seated clip while he does, and the reins in his hands. getReins(): wagon-horse.js `reins`.
 export function createReinsman(getReins){
- let man=null,grip=null,of=null,beat=0,pace=0;
- const take=(root,asset)=>{if(of!==root){of=root;grip=createReinsGrip(root,asset?.transformNodes??[]);}return grip;};
- // His hands go with the horse's step, a little; standing, with his breath.
- const pose=(root,asset,dt)=>{beat+=dt;take(root,asset)?.apply(1,pace>.05?.028*Math.sin(beat*6.3):.007*Math.sin(beat*1.4));return 0;};
+ let man=null,grip=null,trunk=null,of=null,beat=0,pace=0,going=0,call=4,flick=-1;
+ const take=(root,asset)=>{if(of!==root){of=root;const nodes=asset?.transformNodes??[];grip=createReinsGrip(root,nodes);trunk=createTrunk(root,nodes);}return grip;};
+ // His body gives with the wagon, his head stays; his hands go with the horse's step, a little, each in its own time, and now and then he moves the reins on its back.
+ // Standing, with his breath. All of it is slow and round and comes and goes with the pace (`going`): nothing in it can tremble.
+ const pose=(root,asset,dt)=>{
+  beat+=dt;going+=(Math.min(1,pace/.8)-going)*(1-Math.exp(-dt*1.6));const g=take(root,asset);
+  trunk?.apply(going*(SEAT.roll*Math.sin(beat*2.1)+SEAT.roll*.5*Math.sin(beat*3.4+1.1)),going*(SEAT.nod*Math.sin(beat*2.7+.6)+SEAT.nod*.4*Math.sin(beat*4.6))+(1-going)*.004*Math.sin(beat*.9));
+  if(flick>=0){flick+=dt/SEAT.flick;if(flick>=1)flick=-1;}else if(going>.5&&(call-=dt)<=0){flick=0;call=SEAT.every+Math.random()*SEAT.spread;}
+  const still=.007*Math.sin(beat*1.4),snap=flick>=0?SEAT.snap*Math.sin(Math.PI*flick)**2:0;
+  g?.apply(1,still*(1-going)+going*.022*Math.sin(beat*6.3)+snap,still*(1-going)+going*.022*Math.sin(beat*6.3+.7)+snap*.7);return 0;
+ };
+ // He is himself under it (cast-models.js): he looks about, and at whom he speaks to.
+ pose.rides=true;
  return {
   // Every frame while he drives (speed: metres a second).
   drive(member,speed=0){
-   pace=speed;if(member!==man){this.leave();man=member;of=grip=null;member?.visual?.overlay?.(pose);}
+   pace=speed;if(member!==man){this.leave();man=member;of=grip=trunk=null;going=Math.min(1,speed/.8);member?.visual?.overlay?.(pose);}
    getReins()?.hold(grip);
   },
   // They slip out of his hands; the pose is somebody else's from here (story-driver-lift.js).

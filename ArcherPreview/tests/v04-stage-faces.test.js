@@ -24,7 +24,7 @@ test('every expression of chapter 2 is on the face while its line stands, throug
    await play(g,g.step,{onLine(line){
     const now=g.director.inspect();if(!now.active){set=null;return;}
     if(now.set!==set){want.e=want.j='neutral';set=now.set;}
-    for(const role of ['e','j'])if(line?.cue?.[role]?.face)want[role]=line.cue[role].face;
+    for(const cue of [line?.cue?.before,line?.cue])for(const role of ['e','j'])if(cue?.[role]?.face)want[role]=cue[role].face;
     for(const role of ['e','j'])if(now.people.some(one=>one.role===role)&&shown[role]!==undefined){seen++;assert.ok(FACES[want[role]],want[role]);if(shown[role]!==want[role]){wrong.push(`${scene} "${line.text.slice(0,14)}" ${role}: ${shown[role]} for ${want[role]}`);if(want[role]!=='neutral')scenes.add(scene);}}
    }});
   }finally{g.dispose();}

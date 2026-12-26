@@ -10,6 +10,8 @@ import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {bonesOf,createJointSettle,HINGES,WRIST} from './joint-settle.js';
 import {CARE_FOR} from './data/joint-care.js';
+import {packAnimationGroup} from '../animation-packing.js';
+import {atOnce,inTurn} from './in-turn.js';
 
 const ARM=['Shoulder','Arm','ForeArm','Hand'],D=180/Math.PI,done=new WeakSet(),came=new WeakMap(),A=new Quaternion(),B=new Quaternion();
 export const jointCareOn=()=>globalThis.moonforestJointCare??!/[?&]jointcare=0\b/.test(globalThis.location?.search??'');
@@ -74,7 +76,10 @@ function evenly(x,w,times,second){
  *  second: how many of the times' units make one. aside: {Left: [[seconds, x, y, z]]}: how far that whole arm gives way (degrees about the chest's own axes),
  *  where what it carries would stand in the body.
  *  Returns Map joint → {times, values: [Quaternion]} for the joints that change; null: nothing to do. */
-export function careForTracks(rig,tracks,{holds={},turn=76,second=60,every=0,aside=null}={}){
+export const careForTracks=(rig,tracks,options)=>atOnce(careKeyByKey(rig,tracks,options));
+// The same, left for a while after every few keys: a clip of ten seconds took a phone 80 to 160 ms in one go (S23 record 2026-12-26). The rig is this call's own.
+const FEW=6;
+function* careKeyByKey(rig,tracks,{holds={},turn=76,second=60,every=0,aside=null}={}){
  const mine=rig.sides.filter(o=>o.names.every(name=>tracks.has(name)));if(!mine.length)return null;
  const line=mine.flatMap(o=>o.names).map(name=>({name,track:tracks.get(name),node:rig.joints.get(name),as:new Quaternion(),first:null,out:[],most:0}));
  const all=[...new Set(line.flatMap(row=>Array.from(row.track.times)))].sort((a,b)=>a-b),gap=Math.max(1e-5,every*second*.999),times=[];
@@ -85,7 +90,7 @@ export function careForTracks(rig,tracks,{holds={},turn=76,second=60,every=0,asi
  // First how far each elbow is out of its own plane at every key, then the turn that puts it right through the whole clip, without a jump where the arm goes straight.
  const n=times.length,askew=settle.arms.map(()=>new Array(n)),sure=settle.arms.map(()=>new Array(n));settle.reset();
  const hand=settle.arms.map(()=>new Float64Array(n*3));for(const row of line)row.first=new Float64Array(n*4);
- for(let i=0;i<n;i++){lay(i);settle.apply(1,{legs:false,rolls:STILL,holds:held});settle.arms.forEach((o,k)=>{askew[k][i]=o.askew;sure[k][i]=o.sure;hand[k].set([o.turned,o.flex,o.aside],i*3);});for(const {node:{rotationQuaternion:q},first} of line){first[i*4]=q.x;first[i*4+1]=q.y;first[i*4+2]=q.z;first[i*4+3]=q.w;}}
+ for(let i=0;i<n;i++){if(i%FEW===FEW-1)yield;lay(i);settle.apply(1,{legs:false,rolls:STILL,holds:held});settle.arms.forEach((o,k)=>{askew[k][i]=o.askew;sure[k][i]=o.sure;hand[k].set([o.turned,o.flex,o.aside],i*3);});for(const {node:{rotationQuaternion:q},first} of line){first[i*4]=q.x;first[i*4+1]=q.y;first[i*4+2]=q.z;first[i*4+3]=q.w;}}
  // An elbow folded backwards: it goes to the other side of the line from the shoulder to the wrist, where it folds as an elbow does. It gets there and
  // back through a straight arm, where both sides are one place; where it does not, it is left.
  settle.arms.forEach((o,k)=>{const wrong=m=>Math.abs(askew[k][m])>BACK&&sure[k][m]>0;for(let i=0;i<n;i++){if(!wrong(i))continue;let j=i;while(j+1<n&&wrong(j+1))j++;
@@ -93,6 +98,7 @@ export function careForTracks(rig,tracks,{holds={},turn=76,second=60,every=0,asi
   if(folds[k]){mirrored[k]=new Uint8Array(n);for(const [i,j] of folds[k])for(let m=i;m<=j;m++){mirrored[k][m]=1;lay(m);settle.apply(1,{legs:false,rolls:STILL,holds:held});askew[k][m]=o.askew;sure[k][m]=o.sure;}}});
  const rolls=settle.arms.map((_,k)=>evenly(askew[k],sure[k],times,second)),two=[0,0];settle.reset();
  for(let i=0;i<n;i++){
+  if(i%FEW===FEW-1)yield;
   // Where no upper arm turns, the first look has done it already.
   let same=true;for(let k=0;k<rolls.length;k++){two[k]=rolls[k][i];if(Math.abs(two[k])>.004||mirrored[k]?.[i])same=false;}
   if(same)for(const {as,track,node:{rotationQuaternion:q},first} of line){read(track,times[i],as);q.copyFromFloats(first[i*4],first[i*4+1],first[i*4+2],first[i*4+3]);}
@@ -109,9 +115,9 @@ export function careForTracks(rig,tracks,{holds={},turn=76,second=60,every=0,asi
 
 /** Every clip of a loaded model ({animationGroups, skeletons}), once. id: whose (data/joint-care.js, joint-settle.js HINGES).
  *  keep: the joints (a pattern of names) whose keys from before are kept as well. Returns what it did, or null. */
-export function careForClips(asset,options){const work=clipByClip(asset,options);let step=work.next();while(!step.done)step=work.next();return step.value;}
-/** The same with a pause after every clip (a function that resolves when there is time again), for a body that comes while the game goes on. */
-export async function careForClipsInTurn(asset,options,pause){const work=clipByClip(asset,options);try{let step=work.next();while(!step.done){await pause();step=work.next();}return step.value;}finally{work.return();}}
+export function careForClips(asset,options){return atOnce(clipByClip(asset,options));}
+/** The same with a pause wherever some time has gone by (a function that resolves when there is time again), for a body that comes while the game goes on. */
+export function careForClipsInTurn(asset,options,pause){return inTurn(clipByClip(asset,options),pause);}
 function* clipByClip(asset,{id=null,scene=null,on=jointCareOn(),aside=true,keep=null}={}){
  if(!on||!asset?.animationGroups?.length)return null;
  const groups=asset.animationGroups.filter(group=>group.targetedAnimations.some(({animation})=>!done.has(animation)));if(!groups.length)return null;
@@ -124,10 +130,10 @@ function* clipByClip(asset,{id=null,scene=null,on=jointCareOn(),aside=true,keep=
    for(const {animation} of group.targetedAnimations)done.add(animation);
    if(care.clips&&!care.clips.includes(group.name))continue;
    if([...tracks.values()].some(track=>track.curved))continue;
-   const right=careForTracks(rig,tracks,{aside:aside?care.aside?.[group.name]??null:null,turn:care.turn??76,every:care.holds?0:1/30,second:[...tracks.values()][0]?.animation.framePerSecond||60,holds:Object.fromEntries(['Left','Right'].map(side=>{const hold=care.holds?.[side];return [side,hold===true||hold==='strapped'?hold:!!hold?.includes?.(group.name)];}))});if(!right)continue;
+   const right=yield* careKeyByKey(rig,tracks,{aside:aside?care.aside?.[group.name]??null:null,turn:care.turn??76,every:care.holds?0:1/30,second:[...tracks.values()][0]?.animation.framePerSecond||60,holds:Object.fromEntries(['Left','Right'].map(side=>{const hold=care.holds?.[side];return [side,hold===true||hold==='strapped'?hold:!!hold?.includes?.(group.name)];}))});if(!right){packAnimationGroup(group);yield;continue;}
    did.clips++;
    for(const [name,{times,values}] of right){const {animation}=tracks.get(name);{const keys=animation.getKeys();came.set(animation,{first:keys[0].value,keys:keep?.test(name)?keys:undefined});}animation.setKeys(times.map((frame,i)=>({frame,value:values[i]})),true);did.keys+=times.length;}
-   did.ms+=performance.now()-start;yield;start=performance.now();
+   packAnimationGroup(group);did.ms+=performance.now()-start;yield;start=performance.now();
   }
  }finally{rig.dispose();}
  did.ms+=performance.now()-start;return did;

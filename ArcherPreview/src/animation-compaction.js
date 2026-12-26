@@ -1,4 +1,5 @@
 import {registerGLTFExtension} from '@babylonjs/loaders/glTF/2.0/glTFLoaderExtensionRegistry.js';
+import {packAnimationGroup} from './animation-packing.js';
 
 // glTF exports bake every bone channel once per frame, so about half of all
 // keys (scale, most translations) repeat one value. Such a channel is the same
@@ -62,7 +63,7 @@ const name='MOONFOREST_compact_animation';
 export function compactionExtension(loader){
   return {name,enabled:animationCompaction.enabled,
     // The loader skips this extension on the nested call, so this wraps the stock load.
-    loadAnimationAsync(context,animation){return loader.loadAnimationAsync(context,animation).then(group=>{compactAnimationGroup(group,typeof loader._fileName==='string'?loader._fileName.split('?')[0].slice(-64):null);return group;});},
+    loadAnimationAsync(context,animation){return loader.loadAnimationAsync(context,animation).then(group=>{compactAnimationGroup(group,typeof loader._fileName==='string'?loader._fileName.split('?')[0].slice(-64):null);packAnimationGroup(group);return group;});},
     dispose(){}};
 }
 registerGLTFExtension(name,false,compactionExtension);

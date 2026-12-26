@@ -824,7 +824,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     // tapering only in the far rim where color has already melted into the painted ground texture.
     rangeVec.set(px+fwdX*forwardShift,pz+fwdZ*forwardShift,meadowRadius*0.86,meadowRadius);
 
-    const windBoost=state?.weatherMode==='rain'?1.55:state?.weatherMode==='cloudy'?1.2:1.0;
+    const windBoost=1+Math.min(1,(state?.cloudIntensity??0)/.46)*(1-(state?.fogIntensity??0))*.2+(state?.gust??0)*.55;
 
     grassMat.setFloat('uTime',seconds);
     grassMat.setVector4('uPlayerPos',playerVec);

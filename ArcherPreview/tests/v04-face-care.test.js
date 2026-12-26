@@ -5,7 +5,8 @@ import {CHINS,chinMove,coverOf,finerHead,newChins,newFaces,roundNormal,shapeChin
 
 test('a chin is wider and stays where the mouth is; Elena has none of it',()=>{
  assert.deepEqual(Object.keys(CHINS).filter(key=>/elena/.test(key)),[]);
- for(const key of ['joachim','youth','chief-son','chief','sword-instructor','driver','smith','guard'])assert.ok(CHINS[key],key);
+ for(const key of ['joachim','youth','chief-son','chief','sword-instructor','smith'])assert.ok(CHINS[key],key);
+ assert.equal(CHINS.driver,undefined);   // a generated head of his own, approved as it is (2026-12-26)
  const out=[0,0,0];
  for(const [key,c] of Object.entries(CHINS)){
   chinMove(c,c.x+.020,c.y+(c.mouth-c.y)*.15,c.z-.010,1,out);const wider=(out[0]-c.x)/.020;assert.ok(wider>1.08&&wider<1.6,key+' '+wider.toFixed(2));

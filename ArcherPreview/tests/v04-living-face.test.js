@@ -56,8 +56,8 @@ test('the lids lie on the face: every corner is used, inside its picture, and ha
 test('both of chapter 2 have painted lids beside their models',()=>{for(const id of ['apprentice-elena','joachim']){const {lids}=DIRECT_CAST[id];assert.ok(sheets[lids.id]);assert.ok(readFileSync(new URL(lids.url)).length>4000);}});
 
 // ----- everybody else whose face is seen near (cast-life.js, user 2026-12-25: "클로즈업 하는 캐릭터는 생활반응 필요할 듯") -----
-// Whose face lies on the sheet while the camera is near (castfaces/draw.py; the innkeeper’s own paint, for the light on it): the others' paint is good, only expressions, lids and a mouth are laid over it.
-const ANEW=['elder','guard','herbalist','innkeeper','trainee-boy','trainee-girl','vivian'],MOODS=['smile','worried','angry','surprised'];
+// Whose face lies on the sheet while the camera is near (castfaces/draw.py: Vivian's own, sharper than her model in the game has it): the others' paint is good, only expressions, lids and a mouth are laid over it.
+const ANEW=['vivian'],MOODS=['smile','worried','angry','surprised'];
 const people=await Promise.all(Object.entries(CAST_FACES).map(async([key,spec])=>[key,spec,(await spec.data()).default]));
 // A body with the joints such a sheet is held by, and a drawn skin on them.
 function figure(data){
@@ -107,7 +107,7 @@ test('every face a line of chapter 1 asks for is drawn on the sheet of the one w
  assert.ok(named>=150,'named '+named);
 });
 test('a long lens from afar shows the face that is drawn near',async()=>{
- const data=people.find(row=>row[0]==='herbalist')[2],b=figure(data),life=await createCastLife({scene:b.scene,key:'herbalist',asset:b.asset,root:b.root}),eye=b.scene.activeCamera;eye.position.set(0,1.5,14);eye.getViewMatrix(true);eye.fov=.8;life.update(1/60);assert.equal(life.lids.mesh.isVisible,false);eye.fov=.3;life.update(1/60);assert.equal(life.lids.mesh.isVisible,true);life.dispose();b.engine.dispose();
+ const data=people.find(row=>row[0]==='vivian')[2],b=figure(data),life=await createCastLife({scene:b.scene,key:'vivian',asset:b.asset,root:b.root}),eye=b.scene.activeCamera;eye.position.set(0,1.5,14);eye.getViewMatrix(true);eye.fov=.8;life.update(1/60);assert.equal(life.lids.mesh.isVisible,false);eye.fov=.3;life.update(1/60);assert.equal(life.lids.mesh.isVisible,true);life.dispose();b.engine.dispose();
 });
 test('the chin goes with the head: the corners that are named, once, and only on the net they were read from',()=>{
  for(const [key,,data] of people){if(!data.jaw)continue;assert.equal(data.jaw.i.length,data.jaw.w.length);assert.ok(data.jaw.i.every(i=>i<data.jaw.of)&&data.jaw.w.every(w=>w>.5&&w<=1),key);}
@@ -120,7 +120,7 @@ test('the chin goes with the head: the corners that are named, once, and only on
 test('open eyes and a still mouth cost nothing where the paint is good, and a face drawn anew lies there only near',()=>{
  for(const [key,spec,data] of people){
   const b=figure(data),sheet=createFaceSheet({scene:b.scene,nodes:b.nodes,skin:b.skin,id:key,url:spec.url,data});assert.ok(sheet,key);const still=!!(data.rest||data.cells.base);
-  sheet.near(true);sheet.show(0);sheet.step(.016);assert.equal(sheet.mesh.isVisible,still,key);assert.equal(!!data.rest,key==='driver');
+  sheet.near(true);sheet.show(0);sheet.step(.016);assert.equal(sheet.mesh.isVisible,still,key);assert.equal(!!data.rest,false,key+': eyes that are open are the face’s own paint');
   sheet.near(false);assert.equal(sheet.mesh.isVisible,false);sheet.near(true);
   sheet.show(1);assert.equal(sheet.stage,2);assert.equal(sheet.mesh.isVisible,true);sheet.show(.3);assert.equal(sheet.stage,0);sheet.show(0);assert.equal(sheet.mesh.isVisible,still);
   if(sheet.vowels.length){sheet.say('A');for(let i=0;i<9;i++)sheet.step(.016);assert.equal(sheet.mesh.isVisible,true);sheet.say(null);for(let i=0;i<9;i++)sheet.step(.016);assert.equal(sheet.mesh.isVisible,still);}

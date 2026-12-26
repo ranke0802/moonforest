@@ -14,6 +14,7 @@ import {initializeVillageKtx2} from '../village-ktx2.js';
 import {CHAPTER_MONSTER_MODELS} from './chapter-monster-models.js';
 import {ChapterEnemyBrain,CHAPTER_COMBAT} from './chapter-enemy-brain.js';
 import {mountEnemyWeapon} from './foe-weapons.js';
+import {prepareSwordPrograms} from './sword-programs.js';
 import {POISON,poisonPools} from './poison-pool.js';
 import {xzDistance,angleDelta,computeFacingDot,sampleBoneCapsules,hasLineOfSight,createSightProbe,stepWatchConfirm} from '../combat-runtime-core.js';
 
@@ -451,7 +452,15 @@ export function createChapterEnemyFactory({world,battle,onDefeat=noop,loadModel=
       if(!CHAPTER_MONSTER_MODELS[kind]||!CHAPTER_COMBAT[kind])continue;
       const drop=hold(kind);
       const handle=await create({kind,id:'chapter-warm-'+kind,x:0,z:0,isCurrent,warmOnly:true}).catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest] chapter warm '+kind,error);return null;});
-      if(handle){handle.dispose();done.push(kind);}
+      if(handle){
+        // The same weapon without shadows, solid and fading, alone and as one of several: the frame guard may take the shadows away in the middle of the
+        // fight, and then all of these were made in one frame (S23 record 2026-12-26, 425 ms).
+        const held=handle.encounter.asset?.meshes?.filter(mesh=>mesh.name===kind+'-held-weapon')??[],was=held.map(mesh=>mesh.visibility);
+        try{for(const value of [.5,1]){for(const mesh of held)mesh.visibility=value;await prepareSwordPrograms(held,{current:()=>!retired&&isCurrent()});}}
+        catch{/* they are made when they are needed */}
+        finally{held.forEach((mesh,i)=>{if(!mesh.isDisposed?.())mesh.visibility=was[i];});}
+        handle.dispose();done.push(kind);
+      }
       else drop?.();
     }
     return done;

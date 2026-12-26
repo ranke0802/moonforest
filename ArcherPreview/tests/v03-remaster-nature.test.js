@@ -139,6 +139,23 @@ test('0.3 skips monochrome scenery ink by default for cool mobile GPU and preser
   assert.equal(outlines.isMonochromeSkipped(),true);
 });
 
+test('a ring of rain opens and fades where the drop fell, whoever walks on; the next one falls near the player',tCtx=>{
+  const {world}=makeWorld(tCtx,{mapId:'great-plains',touchDevice:true}),remaster=createV03Remaster({world,getWeather:()=>'rain'}),weather=createV03NatureWeather(world,{ios:false});
+  remaster.attachNature({meadow:null,weather});
+  const at=()=>{const d=weather.rippleMesh._userThinInstanceBuffersStorage.data;return {seed:d.rippleSeed,y:d.rippleY};};
+  const turn=(t,phase)=>Math.floor(t*1.35+phase);let before=null,last=0,moved=0,near=0;
+  for(let k=0;k<240;k++){
+    const t=5+k/60,x=k*.09;remaster.tick(t,1/60,{x,y:0,z:0});const {seed,y}=at(),n=y.length,now=Array.from(seed);
+    for(let i=0;i<n;i++){const [wx,wz,phase]=[now[i*4],now[i*4+1],now[i*4+2]];
+      if(before&&turn(t,phase)===turn(last,phase)){assert.equal(wx,before[i*4],'ring '+i+' slid along');assert.equal(wz,before[i*4+1]);}
+      else{moved++;assert.ok(Math.hypot(wx-x,wz)<=8.51);if(Math.abs(y[i]-world.terrain.heightAt(wx,wz))<.02)near++;}}
+    before=now;last=t;
+  }
+  assert.ok(moved>before.length/4*3,'they do fall anew');assert.equal(near,moved,'on the ground there');
+  assert.doesNotMatch(weather.rippleMesh.material._shaderPath.vertexSource,/uCenter/);
+  weather.dispose();
+});
+
 test('0.3 meadow, weather, and V2 plains river honor draw/texture budgets and dispose cleanly with zero leaks',tCtx=>{
   const {world}=makeWorld(tCtx,{mapId:'great-plains',touchDevice:true});
   const baseMeshes=world.scene.meshes.length,baseMats=world.scene.materials.length,baseTex=world.scene.textures.length;

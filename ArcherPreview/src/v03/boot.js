@@ -614,7 +614,7 @@ export function setupV03(api){
  story.attach({away:(id,member)=>trainees.away(id,member),sore:member=>militia.sore(member),fighting:member=>militia.fighting(member),fresh:key=>{militia.fresh(key?key+':militia':WOUND_KEY);stage2.summer.fresh(key);},lines:id=>stage2.lines(id),get summer(){return stage2.summer;},stage:director,party,use:npc=>stage2.use(npc),part:(event,how)=>stage2.part(event,how),get leaving(){return stage2.leaving;},rested:()=>stage2.rested(),gone:npc=>stage2.gone(npc),get turn(){return stage2.turn;},get leading(){return stage2.leading;},get toward(){return stage2.toward;},catchDeath:()=>stage2.catchDeath(),get behind(){return stage2.behind;},get busy(){return stage2.busy;}});
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
- const REVEAL_QUIET=.15,REVEAL_LIMIT=1.0;
+ const REVEAL_QUIET=.15,REVEAL_LIMIT=1.0,PLACE_WAIT=5000;
  // Progress shown on the black title while it is drawn (drawing-veil.js).
  const drawing=createDrawingProgress({quiet:REVEAL_QUIET,limit:REVEAL_LIMIT,expectedStart:expectedPhaseMs('title:start',4000)/1000,expectedPending:expectedPhaseMs('title:pending',5000)/1000,glide:.35});
  const state={screen:'boot',revealed:false,prepareTime:0,worldReadyAt:0,quietTime:0,attract:false,attractFade:1,sceneShown:false,summoning:false,busy:false,disposed:false,playSeconds:save.meta().playSeconds??0,sinceSave:0,ambush:false,worldStarted:false,failed:false,langReady:false};
@@ -676,7 +676,7 @@ export function setupV03(api){
   api,battle,input,actions,pilot,pilotInput,state,
   titleFoe:TITLE_FOE,titleFoeFadeSeconds:TITLE_FOE_FADE_SECONDS,
   titleCamera:TITLE_CAMERA,titleLookAhead:TITLE_LOOK_AHEAD,
-  swordPilot,lines:attackLines,party,wait,pair:()=>chapterOneTold(),
+  swordPilot,lines:attackLines,party,wait,pair:()=>chapterOneTold(),curtain:on=>{state.curtained=on;title.setCurtain(on);if(!on)uncoverTitle();},
  });
  // Whether any record here has told chapter 1: the same mark that opens chapter 2 in the chapter list.
  function chapterOneTold(){for(let slot=1;slot<=SLOT_COUNT;slot++){const journey=save.inspectSlot?.(slot)??(slot===save.slot?save.journey:null);if(journey&&chaptersFor(journey).done.has(1))return true;}return false;}
@@ -763,6 +763,8 @@ export function setupV03(api){
   if(state.screen!=='play'||state.arriving||story.sceneActive||story.cutActive||story.dialogueOpen||(battle.combatCount??0)>0||doc.querySelector('dialog[open]')){over.wait=Math.max(over.wait,CHAPTER_END_DELAY);return;}
   if((over.wait-=dt)<=0){over.told=true;openEnd();light();}
  }
+ // The foes of the raid this visit begins with, made ready while the picture is up (defense-waves.js warm), or null.
+ function warmFoes(area,up){const foes=stage2.foesToCome?.(area);return foes?.length?api.world.chapterResidents?.raid?.()?.warm?.(foes,{isCurrent:()=>up()&&!state.disposed})??null:null;}
  async function enterPlay({resume=false}={}){
   const chapter=chaptersFor(save.journey);
   const entry=CHAPTERS.find(row=>row.id===chapter.id);
@@ -779,7 +781,13 @@ export function setupV03(api){
   chapterOver(story.log.finished?chapter.id:null);
   maybeStartWorld();
   // Chapter 2: the companions stand ready before the cover goes.
-  stage2.sync();if(party.on&&!state.arriving)await Promise.race([party.prepare(),wait(20000)]);
+  // So does the place, as on a trip (arrival): its people, the wagon, the marks and the blossom road were built in the first seconds of play when a record
+  // was opened on the map of the title (S23 record 2026-12-26: seven stops of 56 to 821 ms in three seconds).
+  stage2.sync();let covered=true;const area=gameState().mapId,here=resume&&!state.arriving,place=here?[story.arrive?.(area),api.world?.chapterResidents?.enter?.(area),warmFoes(area,()=>covered)].filter(Boolean):[],release=place.length?coverPreparation():null;
+  try{
+   if(party.on&&!state.arriving)await Promise.race([party.prepare(),wait(20000)]);
+   if(place.length)await Promise.race([Promise.allSettled(place),wait(PLACE_WAIT)]);
+  }finally{covered=false;release?.();}
   if(resume&&!state.arriving)await stageTutorialResume();
   // Resuming directly on the cave map: restore Elena at her persisted phase (1 or 2) behind the cover (2026-12-04).
   if(!state.arriving&&gameState().mapId==='witch-cave'&&story.elenaResidentWanted?.()!==false&&typeof battle.activateResident==='function'){
@@ -1166,7 +1174,9 @@ export function setupV03(api){
  }
  // The loading card's progress (#loading-progress width, #loading-bytes
  // "1.2 / 5.4 MB") mirrored onto the title veil while the card is up.
- let downloadWatch=null,glideTimer=0;
+ let downloadWatch=null,glideTimer=0,pairAsked=false;
+ // The title's two bodies (13 MB): asked for as soon as the game's own files are here, eight seconds before the menu on his phone, and not after it.
+ function fetchPair(){if(pairAsked||appleTouch||!chapterOneTold())return;pairAsked=true;fetchCast(['joachim','apprentice-elena']);}
  // Beside the percent: the megabytes while downloading, then what is being drawn (user, 2026-11-20).
  // Fed every frame while the title is black: one input object reused, the
  // stage's words looked up only when the stage changes (no per-frame strings).
@@ -1184,6 +1194,7 @@ export function setupV03(api){
    const value=(parseFloat(bar?.style?.width)||0)/100;
    const phase=bytes?.dataset?.phase;
    if(phase==='transfer')title.veil.setFirst(true);
+   if(phase==='scene'||phase==='model')fetchPair();
    if(phase==='model'&&lastBytes!==bytes.textContent){lastBytes=bytes.textContent;stageKey='';}
    const status=phase==='model'?[bytes.textContent,detail?.textContent].filter(Boolean).join(' · '):bytes?.textContent;
    drawing.download(value,status||tr('용량 확인 중'));
@@ -1350,12 +1361,15 @@ export function setupV03(api){
    const area=gameState().mapId;
    stage2.sync(area);
    const preparations=[party.on&&party.prepare(),story.arrive?.(area),militia.prepare(area),api.world.chapterResidents?.enter(area),area==='great-plains'&&api.world.plainsDecor?.ready].filter(Boolean);
+   // The first raid of this visit: its foes' programs too. What is not done when the picture goes is left to the fight.
+   let covered=true;const foes=warmFoes(area,()=>covered);if(foes)preparations.push(foes);
    const settled=preparations.length?Promise.allSettled(preparations):null;
    let done=!settled;
    if(settled){void settled.then(()=>{done=true;});await Promise.race([settled,wait(maxMs)]);}
    // Then, within the same cap, until the world draws smoothly: the first seconds
    // after a trip ran 85-120 ms a frame on the plains (phone, 2026-11-23), which
    // that full wait had been hiding by accident. The cover never stays longer than before.
+   covered=false;
    if(done)await smoothFrames(until);
    return done;
   },
@@ -1436,6 +1450,9 @@ export function setupV03(api){
   // Scripted cutscenes, dialogue boxes and active benchmark sweeps carry non-representative costs; the frame guard pauses sampling.
   get staged(){return !!(story.sceneActive||story.cutActive||story.dialogueOpen||state.benchActive);},
   get stageHidden(){return (state.screen==='opening'||state.screen==='resume')&&opening.covering;},
+  // The title's curtain is drawn and the two are not on the road yet: nobody sees the world, and drawing it took 4.3 of the 9.7 seconds of work they were
+  // waiting for (profile 2026-12-26). main.js draws one frame of four then.
+  get worldUnseen(){return state.screen==='title'&&state.curtained===true&&!state.pair;},
   // The simulation is frozen while the prologue covers the stage.
   // Dialogue no longer stops the world (2026-11-20, user: the player and the NPC
   // froze mid-stride). Input is suspended while talking, so the player settles
@@ -1587,7 +1604,7 @@ export function setupV03(api){
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.4] sounds unavailable',error);}}
    if(state.screen==='title'){
-    if(s.ready&&!state.sceneShown){state.sceneShown=true;api.dressAgain?.();state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');if(!appleTouch&&chapterOneTold())fetchCast(['joachim','apprentice-elena']);api.titleProbe?.('start');funnel.mark('map_ready');}
+    if(s.ready&&!state.sceneShown){state.sceneShown=true;api.dressAgain?.();state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');state.pairTitle=chapterOneTold();fetchPair();funnel.mark('map_ready');}
     if(state.sceneShown&&!state.revealed){
      state.prepareTime+=dt;
      const wallElapsed=state.worldReadyAt>0?(performance.now()-state.worldReadyAt)/1000:state.prepareTime;
@@ -1595,7 +1612,9 @@ export function setupV03(api){
      // reaches REVEAL_LIMIT (avoid stretching 1.2s into 3.3s when clamped dt lags behind KTX/meshopt);
      // the title wolf enters in the background and fades in smoothly.
      state.quietTime=!(s.pending>0)?state.quietTime+dt:0;
-     if(state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT||wallElapsed>=REVEAL_LIMIT){api.titleProbe?.('stop',state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);uncoverTitle();if(state.chaptersDue){const slot=state.chaptersDue;state.chaptersDue=null;void handle('load',slot);}primeAfter(startAttract());const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
+     // With the two on the title the menu stands before a black curtain (boot-attract.js CURTAIN): there is no picture to be quiet for, and what they
+     // wait for begins that second earlier.
+     if(state.pairTitle||state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT||wallElapsed>=REVEAL_LIMIT){api.titleProbe?.('stop',state.pairTitle?'curtain':state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);if(!chapterOneTold())uncoverTitle();if(state.chaptersDue){const slot=state.chaptersDue;state.chaptersDue=null;void handle('load',slot);}primeAfter(startAttract());const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
     }
     if(!state.revealed&&!(downloadWatch&&html.dataset.loading)){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=false;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
     if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.4] title battle stopped',error);stopAttract();}

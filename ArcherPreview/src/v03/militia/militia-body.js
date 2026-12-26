@@ -44,6 +44,8 @@ export const BODY_POSES=Object.freeze({
  take:{rest:null,chains:[...back([1,.10,0],[1,.14,0],[1,.14,0],[1,.10,0]),...limb('Right','arm',[-.50,.90,-.05],[.05,1,.12]),...limb('Left','arm',[-.90,.40,.12],[-.4,.9,-.1])]},
  // To the hilt behind the right shoulder.
  behind:{rest:null,chains:[...limb('Right','arm',[.70,.35,-.62],[.35,-.80,.35]),...limb('Left','arm',[-.95,.20,.20],[-.6,.7,-.2])]},
+ // To the hilt at his left hip, across his belt.
+ across:{rest:null,chains:[...back([1,.05,.02],[1,.07,.03],[1,.07,.02],[1,.08,.05]),...limb('Right','arm',[-.80,.62,.06],[-.22,.62,.90]),...limb('Left','arm',[-.92,-.10,.36],[-.80,.55,.10])]},
  // A blow taken.
  reel:{rest:null,chains:[...back([1,-.10,.06],[1,-.16,.10],[1,-.14,.12],[1,.24,.05]),...limb('Left','leg',[-1,.36,.12],[-1,-.22,.02]),...limb('Right','leg',[-1,-.16,-.12],[-1,-.42,-.02])]},
  // Down on the left knee, the right hand on what stands beside him, the left at his side.
@@ -114,6 +116,9 @@ export function createMilitiaBody({drill,root,asset,height=1.75,grip:own=null}){
  const hilt=lines[1]?.along??blade,hollow=lines[1]?.at??palm,rightTo=hand.carry&&lines[1]?{at:lines[1].at.scale(hipS/hipT).applyRotationQuaternionInPlace(hand.carry),along:lines[1].along.clone().applyRotationQuaternionInPlace(hand.carry)}:null,leftCarry=rig.joint('LeftHand')?.carry,through=lines[0]&&leftCarry?{at:lines[0].at.scale(hipS/hipT).applyRotationQuaternionInPlace(leftCarry),along:lines[0].along.clone().applyRotationQuaternionInPlace(leftCarry)}:null,held=new Vector3(),grip=new Vector3(),mark=new Vector3(),lies=new Vector3(),onto=new Quaternion(),mine=new Quaternion();
  const seats={
   hand:spec=>({node:hand.node,...seatOf(spec,hilt,knuckles,hollow,unit(hand))}),
+  // At the left hip: along the blade, and its edge ahead and down. sway: how it swings on its loops (militia.js).
+  hip:(spec,{grip,back:aback,out})=>{const a=aback*Math.PI/180,o=out*Math.PI/180,axis=new Vector3(left*Math.sin(o),-Math.cos(a)*Math.cos(o),-ahead*Math.sin(a)*Math.cos(o)),edge=new Vector3(0,-Math.sin(a),ahead*Math.cos(a));
+   return {node:hips.node,...seatOf(spec,inside(hips,axis),inside(hips,edge),inside(hips,new Vector3(left*grip[2],grip[0],ahead*grip[1])),unit(hips))};},
   // Slung across the back: the grip over the right shoulder, the point toward the left hip.
   back:(spec,depth=.17)=>{const down=!!spec.down,a=inside(chest,new Vector3(left*(down?.52:-.42),down?-.85:.9,0)),e=inside(chest,new Vector3(left*.85,.52,0)),long=spec.reach+.2,mid=new Vector3(left*(down?-.13:.02),down?.20:-.12,-depth*ahead);return {node:chest.node,...seatOf(spec,a,e,inside(chest,mid),unit(chest)),long};},
  };

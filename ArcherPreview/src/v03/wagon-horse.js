@@ -26,17 +26,30 @@ const ONCE=new Set(['Horse_Rear','Horse_Fall','Horse_GetUp']);
 // Set over the Horse_Down clip each frame it plays: a chest scale and four
 // bones tipped a little, nothing allocated. [bone, its child joint, lift, kick]
 const STIR=Object.freeze({breath:.018,breathRate:3.6,liftRate:.52,kickRate:1.7,bones:[['neck1','neck2',.1,0],['neck2','head',.17,0],['fcan.L','fhoof.L',0,.07],['hcan.R','hhoof.R',0,.05]]});
-// Lame on the near foreleg (user 2026-12-25: her light went to herself, and nothing showed that the horse was hurt at all): standing he
-// holds that foot off the ground, the knee bent and the toe down, and hangs his head; now and then he tries it. Healed (mend) he sets it
-// down, lifts his head once, and his outline is lit meanwhile (character-aura.js). Over Horse_Idle, as STIR is over Horse_Down.
-// fore, can: the forearm forward, the cannon back (world units on the unit direction); down: how far the neck hangs; proud: how far it rises.
-const LAME=Object.freeze({fore:.60,can:1.15,down:.15,proud:.30,on:1.6,off:1.9,try:.42,light:2.1,rise:.55,lift:1.7});
-const from=new Vector3(),to=new Vector3(),turn=new Quaternion(),world=new Quaternion(),parentWorld=new Quaternion();
+// Lame on the near foreleg (user 2026-12-25: her light went to herself, and nothing showed that the horse was hurt at all; 2026-12-26: the
+// bent leg was a hot pipe). Standing he rests it on the tip of the hoof, bears nothing on it, hangs his head, and now and then takes it
+// off the ground; walking he comes down on it late and takes it off early, and his head goes up while it bears him, down onto the sound
+// one. Healed (mend) he sets it down, lifts his head once, and his outline is lit meanwhile (character-aura.js). Over the clips, as STIR
+// is over Horse_Down. Degrees about the horse's own cross axis: fore, the forearm forward; knee, folded to the back; toe, the fetlock.
+const LAME=Object.freeze({
+ rest:Object.freeze({fore:20,knee:42,toe:25}),up:Object.freeze({fore:24,knee:60,toe:33}),every:3.4,hang:6,
+ // Shares of the walk's cycle: the foot of the sound walk is on the ground from .27 to .84, of the lame one from .38 to .68.
+ late:Object.freeze({from:.14,on:.24,off:.30,to:.38,fore:16,knee:28,toe:0}),early:Object.freeze({from:.65,on:.75,off:.84,to:.97,fore:14,knee:36,toe:10}),nod:6,nodAt:.53,walkHang:3,
+ proud:13,on:1.6,off:1.9,light:2.1,rise:.55,lift:1.7});
+// The joints that are a block of their own (scripts/cast-rig/horse-joints.py) turn half as far as the bone below them.
+const BLOCKS=Object.freeze([['knee','fcan'],['fet','fhoof'],['hock','hcan'],['hfet','hhoof']]);
+const TURN=Math.PI/180,ramp=(a,b,x)=>{const t=x<=a?0:x>=b?1:(x-a)/(b-a);return t*t*(3-2*t);};
+const from=new Vector3(),to=new Vector3(),across=new Vector3(),turn=new Quaternion(),world=new Quaternion(),parentWorld=new Quaternion();
 // Tips a bone so its joint points (dx,dy,dz) further that way (world units on the unit direction).
 function nudge(bone,child,dx,dy,dz){
  bone.computeWorldMatrix(true);child.computeWorldMatrix(true);
  child.absolutePosition.subtractToRef(bone.absolutePosition,from);if(from.lengthSquared()<1e-10||!bone.parent||!bone.rotationQuaternion)return;
  from.normalize();to.set(from.x+dx,from.y+dy,from.z+dz).normalize();Quaternion.FromUnitVectorsToRef(from,to,turn);
+ bone.parent.absoluteRotationQuaternion.conjugateToRef(parentWorld);turn.multiplyToRef(bone.absoluteRotationQuaternion,world);parentWorld.multiplyToRef(world,bone.rotationQuaternion);
+}
+// Turns a bone about a world axis.
+function swing(bone,axis,angle){
+ if(Math.abs(angle)<1e-5||!bone.parent||!bone.rotationQuaternion)return;bone.computeWorldMatrix(true);Quaternion.RotationAxisToRef(axis,angle,turn);
  bone.parent.absoluteRotationQuaternion.conjugateToRef(parentWorld);turn.multiplyToRef(bone.absoluteRotationQuaternion,world);parentWorld.multiplyToRef(world,bone.rotationQuaternion);
 }
 
@@ -59,7 +72,7 @@ function forgetMountNodes(list,owned){
  }
 }
 export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounted=false,initialOpacity=1,signal}){
- let disposed=false,container=null,root=null,observer=null,reins=null,chest=null,stirTime=0,breathing=false;const casters=[],stirBones=[];
+ let disposed=false,container=null,root=null,observer=null,reins=null,chest=null,stirTime=0,breathing=false;const casters=[],stirBones=[],blocks=[];
  let lameWant=false,mended=false,lame=0,lameTime=0,since=-1,leg=null;const aura={strength:0,phase:0};
  const groups=new Map();let current=null,previous=null,fade=0,wanted='Horse_Idle';
  const loadController=mounted?new AbortController():null,saddle=[];
@@ -97,6 +110,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
   const node=name=>container.transformNodes.find(row=>row.name===name)??null;
   if(mounted)for(const [name,weight,x,y,z] of saddleJoints){const bone=node(name);if(bone)saddle.push({bone,weight,x,y,z});}
   chest=node('chest');for(const row of STIR.bones){const bone=node(row[0]),child=node(row[1]);if(bone&&child)stirBones.push({bone,child,lift:row[2],kick:row[3]});}
+  for(const [name,below] of BLOCKS)for(const side of ['.L','.R']){const joint=node(name+side),bone=node(below+side);if(joint?.rotationQuaternion&&bone?.rotationQuaternion)blocks.push({q:joint.rotationQuaternion,rest:joint.rotationQuaternion.clone(),bone});}
   if(!mounted){const fore=node('fore.L'),can=node('fcan.L'),hoof=node('fhoof.L'),neck=node('neck1'),neck2=node('neck2'),head=node('head');if(fore&&can&&hoof&&neck&&neck2&&head)leg={fore,can,hoof,neck,neck2,head};}
   for(const mesh of container.meshes){mesh.isPickable=false;mesh.receiveShadows=true;}
   // The outdoor shadow map already has ordered coverage for a fractional
@@ -160,20 +174,40 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
     for(const row of stirBones)nudge(row.bone,row.child,side*row.kick*jerk,row.lift*head+row.kick*jerk*.4,ahead*row.kick*jerk);
    }else if(breathing){breathing=false;chest?.scaling.setAll(1);}
    if(leg&&(lameWant&&!mended||lame>0||since>=0))limp(dt);
+   settle();
   });
   return root;
  })().catch(error=>{if(!disposed)console.warn('[MoonForest 0.4] wagon horse unavailable',error);return null;});
+ // Every knee, hock and fetlock halfway between the two bones it joins, whatever has moved them this frame.
+ function settle(){
+  for(let i=0;i<blocks.length;i++){
+   const {q,rest,bone}=blocks[i],b=bone.rotationQuaternion,s=rest.x*b.x+rest.y*b.y+rest.z*b.z+rest.w*b.w<0?-1:1,x=rest.x+b.x*s,y=rest.y+b.y*s,z=rest.z+b.z*s,w=rest.w+b.w*s,n=1/Math.sqrt(x*x+y*y+z*z+w*w);
+   q.copyFromFloats(x*n,y*n,z*n,w*n);
+  }
+ }
+ // How much of what is seen is this clip.
+ const share=name=>{const group=groups.get(name);return !group?0:group===current?fade:group===previous?1-fade:0;};
  // The foot he will not stand on, and what is seen as it heals. Nothing runs on a sound horse.
  function limp(dt){
-  const idle=wanted==='Horse_Idle';lameTime+=dt;
+  const stands=wanted==='Horse_Idle',walks=wanted==='Horse_Walk';lameTime+=dt;
   if(since>=0){since+=dt;const u=since/LAME.light;aura.strength=u>=1?0:u<.14?u/.14:(1-u)*(1-u)*1.35;aura.phase=(aura.phase+dt*2.6)%(Math.PI*2);}
-  const hurt=lameWant&&!mended&&idle||mended&&idle&&since>=0&&since<LAME.rise;lame=hurt?Math.min(1,lame+dt*LAME.on):Math.max(0,lame-dt*LAME.off);
+  const hurt=lameWant&&!mended&&(stands||walks)||mended&&stands&&since>=0&&since<LAME.rise;lame=hurt?Math.min(1,lame+dt*LAME.on):Math.max(0,lame-dt*LAME.off);
   const lifted=since-LAME.rise,up=mended&&lifted>0&&lifted<LAME.lift?Math.sin(Math.PI*lifted/LAME.lift)**2*LAME.proud:0;
   if(mended&&since>=Math.max(LAME.light,LAME.rise+LAME.lift)&&lame<=0){since=-1;aura.strength=0;}
-  if(!idle&&lame<=0)return;
-  const fx=Math.sin(root.rotation.y),fz=Math.cos(root.rotation.y),k=lame*lame*(3-2*lame),wave=Math.sin(lameTime*LAME.try*Math.PI*2),bend=k*(1-.45*Math.max(0,wave)*Math.max(0,wave));
-  if(bend>.001){nudge(leg.fore,leg.can,fx*LAME.fore*bend,0,fz*LAME.fore*bend);nudge(leg.can,leg.hoof,-fx*LAME.can*bend,0,-fz*LAME.can*bend);}
-  const neck=up-LAME.down*k;if(Math.abs(neck)>.001){nudge(leg.neck,leg.neck2,0,neck,0);nudge(leg.neck2,leg.head,0,neck*.6,0);}
+  if(!stands&&lame<=0)return;
+  const k=ramp(0,1,lame),idle=k*share('Horse_Idle'),walk=k*share('Horse_Walk');let fore=0,knee=0,toe=0,neck=up;
+  if(idle>0){
+   const wave=Math.max(0,Math.sin(lameTime/LAME.every*Math.PI*2)),t=wave*wave,{rest,up:high}=LAME;
+   fore+=idle*(rest.fore+(high.fore-rest.fore)*t);knee+=idle*(rest.knee+(high.knee-rest.knee)*t);toe+=idle*(rest.toe+(high.toe-rest.toe)*t);neck-=idle*LAME.hang;
+  }
+  const clip=walk>0?groups.get('Horse_Walk'):null,frame=clip?.animatables[0]?.masterFrame;
+  if(frame!==undefined){
+   const p=(frame-clip.from)/(clip.to-clip.from),{late,early}=LAME,a=walk*ramp(late.from,late.on,p)*(1-ramp(late.off,late.to,p)),b=walk*ramp(early.from,early.on,p)*(1-ramp(early.off,early.to,p));
+   fore+=a*late.fore+b*early.fore;knee+=a*late.knee+b*early.knee;toe+=a*late.toe+b*early.toe;neck+=walk*(LAME.nod*Math.cos((p-LAME.nodAt)*Math.PI*2)-LAME.walkHang);
+  }
+  // About the axis that carries what hangs down forward.
+  across.copyFromFloats(-Math.cos(root.rotation.y),0,Math.sin(root.rotation.y));
+  swing(leg.fore,across,fore*TURN);swing(leg.can,across,-knee*TURN);swing(leg.hoof,across,-toe*TURN);swing(leg.neck,across,neck*TURN);swing(leg.neck2,across,neck*.6*TURN);
  }
  return {
   ready,
@@ -211,7 +245,7 @@ export function createWagonHorse({scene,heightAt=()=>0,wagon,shadows=null,mounte
    for(const mesh of casters)try{shadows?.removeShadowCaster(mesh,false);}catch{}
    casters.length=0;reins?.dispose();reins=null;
    if(observer){scene.onBeforeRenderObservable.remove(observer);observer=null;}
-   for(const group of groups.values())group.stop();groups.clear();current=previous=null;chest=null;leg=null;stirBones.length=0;
+   for(const group of groups.values())group.stop();groups.clear();current=previous=null;chest=null;leg=null;stirBones.length=blocks.length=0;
    // Meshes, outline shells, clips, loader materials and the toon copies all go with the model.
    if(container){
     if(mounted){

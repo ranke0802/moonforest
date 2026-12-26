@@ -21,7 +21,8 @@ function monsterId(kind,phase){
 }
 const journalScene=step=>step.scene??step.reading??(step.dialogues&&Object.values(step.dialogues)[0]);
 // The painting of a told scene: the first line of it that has one. A talk without one is no gallery page.
-const painting=(journal,id)=>journal.DIALOGUES[id]?.find(line=>line.illustration)?.illustration??null;
+// PAINTED: of a scene that is told in the world alone, and whose painting is kept here.
+const painting=(journal,id)=>journal.DIALOGUES[id]?.find(line=>line.illustration)?.illustration??journal.PAINTED?.[id]??null;
 const prefix='v03-gallery-v1:';
 
 // The title combines the three existing slots. A separate, additive fact per

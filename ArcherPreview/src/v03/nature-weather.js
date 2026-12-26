@@ -181,27 +181,28 @@ uniform float uIntensity;
 void main(void){
   float across=1.0-abs(vUv.x*2.0-1.0);
   float along=smoothstep(0.0,0.25,vUv.y)*smoothstep(1.0,0.15,vUv.y);
-  float a=across*along*vFade*uIntensity*0.52;
+  float a=across*along*vFade*uIntensity*0.66;
   if(a<0.01)discard;
   gl_FragColor=vec4(0.76,0.85,0.92,a);
 }`;
 
+// A ring stays where its drop fell (user 2026-12-26): it opens and fades there, whoever walks on, and the next drop falls somewhere else near the player.
+const RIPPLE_RATE=1.35,RIPPLE_REACH=8.5;
 const RIPPLE_VERTEX=`precision highp float;
 attribute vec3 position;
 attribute vec2 uv;
-attribute vec4 rippleSeed; // x=xOff, y=zOff, z=phase, w=scale
-attribute float rippleY;   // per-ripple terrain ground Y offset relative to uCenter.y
+attribute vec4 rippleSeed; // x,y=where the drop fell (world x and z), z=phase, w=scale
+attribute float rippleY;   // the ground there (world y)
 #include<instancesDeclaration>
 uniform mat4 viewProjection;
 uniform float uTime;
-uniform vec3 uCenter;
 varying vec2 vUv;
 varying float vPhase;
 void main(void){
   #include<instancesVertex>
-  float phase=fract(uTime*1.35+rippleSeed.z);
+  float phase=fract(uTime*${RIPPLE_RATE.toFixed(2)}+rippleSeed.z);
   float rad=(0.10+phase*0.42)*rippleSeed.w;
-  vec3 worldPos=vec3(uCenter.x+rippleSeed.x+position.x*rad,uCenter.y+rippleY+0.04,uCenter.z+rippleSeed.y+position.z*rad);
+  vec3 worldPos=vec3(rippleSeed.x+position.x*rad,rippleY+0.04,rippleSeed.y+position.z*rad);
   vUv=uv;
   vPhase=phase;
   gl_Position=viewProjection*vec4(worldPos,1.0);
@@ -283,7 +284,7 @@ function fillIdentityMatrices(count){
   return out;
 }
 
-export const RAIN_PLAY=Object.freeze({box:new Vector3(16,8,16),streak:new Vector3(0.014,0.5,1.2)});
+export const RAIN_PLAY=Object.freeze({box:new Vector3(16,8,16),streak:new Vector3(0.015,0.62,1.2)});
 export const RAIN_NEAR=Object.freeze({box:new Vector3(7.5,4.4,7.5),streak:new Vector3(0.006,0.34,1.1),ahead:5.2});
 /** A picture lower than about four metres at her place is a close one; it stays so up to five. */
 export const rainIsNear=(distance,fov=0.8,was=false)=>2*distance*Math.tan(fov/2)<(was?5:4.2);
@@ -293,8 +294,11 @@ export function createV03NatureWeather(world,{ios=false}={}){
   const touch=!!world.touchDevice;
   const moteCount=ios?56:touch?72:96;
   const fireflyCount=ios?9:touch?12:16;
-  const rainCount=ios?110:touch?140:200;
-  const rippleCount=ios?24:touch?30:40;
+  // Still one draw each. How many of them fall follows how hard it rains: the first are single drops (until 2026-12-26 all of them were there
+  // from the start, only fainter, and on a phone nobody had seen that it began to rain).
+  const rainCount=ios?480:touch?620:800;
+  const rippleCount=ios?44:touch?56:72;
+  const some=(count,amount)=>Math.max(1,Math.min(count,Math.ceil(count*amount*amount)));
   const rayCount=1;
 
   // 1. Soft radial glow motes (pollen by day, fireflies by night/forest)
@@ -346,7 +350,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   const rippleMesh=buildQuad('v03-weather-ripples',scene,true);
   const rippleMat=new ShaderMaterial('v03-weather-ripple-mat',scene,{vertexSource:RIPPLE_VERTEX,fragmentSource:RIPPLE_FRAGMENT},{
     attributes:['position','uv','rippleSeed','rippleY'],
-    uniforms:['world','viewProjection','uTime','uCenter','uIntensity'],
+    uniforms:['world','viewProjection','uTime','uIntensity'],
     needAlphaBlending:true,
     needAlphaTesting:false,
   });
@@ -355,18 +359,15 @@ export function createV03NatureWeather(world,{ios=false}={}){
   rippleMesh.material=rippleMat;
   const rippleSeeds=new Float32Array(rippleCount*4);
   const rippleHeights=new Float32Array(rippleCount);
+  const rippleTurns=new Float64Array(rippleCount).fill(-1); // which drop of its row each ring is showing
   for(let i=0;i<rippleCount;i++){
-    const a=seedVal(i,131)*Math.PI*2,r=Math.sqrt(seedVal(i,149))*8.5;
-    rippleSeeds[i*4]=Math.cos(a)*r;
-    rippleSeeds[i*4+1]=Math.sin(a)*r;
     rippleSeeds[i*4+2]=seedVal(i,163);
     rippleSeeds[i*4+3]=0.7+seedVal(i,179)*0.6;
   }
   rippleMesh.thinInstanceSetBuffer('matrix',fillIdentityMatrices(rippleCount),16,true);
-  rippleMesh.thinInstanceSetBuffer('rippleSeed',rippleSeeds,4,true);
+  rippleMesh.thinInstanceSetBuffer('rippleSeed',rippleSeeds,4,false);
   rippleMesh.thinInstanceSetBuffer('rippleY',rippleHeights,1,false);
   rippleMesh.thinInstanceCount=rippleCount;
-  let lastRippleX=1e9,lastRippleZ=1e9;
 
   // 4. Monster Forest cave-mouth moonlit mist veil (active ONLY in monster-forest)
   const caveVeilMesh=buildQuad('v03-forest-cave-veil',scene,false);
@@ -489,7 +490,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
 
   function onMapChanged(){
     if(disposed)return;
-    lastRippleX=1e9;lastRippleZ=1e9;
+    rippleTurns.fill(-1);
     lastRayX=1e9;lastRayZ=1e9;lastRayDirX=1e9;lastRayDirZ=1e9;
     glowStyleDirty=true;
     applyVisibility();
@@ -596,28 +597,26 @@ export function createV03NatureWeather(world,{ios=false}={}){
     if(rainMesh.isEnabled()){
       const rainAmt=state?.rainIntensity??rainAmount??1;
       rainMat.setFloat('uTime',seconds);
-      rainMat.setFloat('uIntensity',rainAmt);
+      rainMat.setFloat('uIntensity',.45+.55*rainAmt);
+      const streaks=some(rainCount,rainAmt),rings=some(rippleCount,rainAmt);
+      if(rainMesh.thinInstanceCount!==streaks)rainMesh.thinInstanceCount=streaks;
+      if(rippleMesh.thinInstanceCount!==rings)rippleMesh.thinInstanceCount=rings;
 
       const terrain=world.terrain;
       const baseY=terrain?.heightAt?.(px,pz)??py;
       rainAt(px,baseY,pz);
-      const rdx=px-lastRippleX,rdz=pz-lastRippleZ;
-      if(rdx*rdx+rdz*rdz>=1.44){
-        lastRippleX=px;lastRippleZ=pz;
-        if(terrain?.heightAt){
-          for(let i=0;i<rippleCount;i++){
-            const hy=terrain.heightAt(px+rippleSeeds[i*4],pz+rippleSeeds[i*4+1]);
-            rippleHeights[i]=Number.isFinite(hy)?hy-baseY:0;
-          }
-        }else{
-          rippleHeights.fill(0);
-        }
-        rippleMesh.thinInstanceBufferUpdated('rippleY');
+      let fell=false;
+      for(let i=0;i<rippleCount;i++){
+        const turn=Math.floor(seconds*RIPPLE_RATE+rippleSeeds[i*4+2]);
+        if(turn===rippleTurns[i])continue;
+        rippleTurns[i]=turn;fell=true;
+        const a=seedVal(i+turn*7.31,131)*Math.PI*2,r=Math.sqrt(seedVal(i+turn*3.17,149))*RIPPLE_REACH,x=px+Math.cos(a)*r,z=pz+Math.sin(a)*r;
+        const hy=terrain?.heightAt?terrain.heightAt(x,z):baseY;
+        rippleSeeds[i*4]=x;rippleSeeds[i*4+1]=z;rippleHeights[i]=Number.isFinite(hy)?hy:baseY;
       }
-      center.set(px,baseY,pz);
+      if(fell){rippleMesh.thinInstanceBufferUpdated('rippleSeed');rippleMesh.thinInstanceBufferUpdated('rippleY');}
       rippleMat.setFloat('uTime',seconds);
-      rippleMat.setVector3('uCenter',center);
-      rippleMat.setFloat('uIntensity',rainAmt);
+      rippleMat.setFloat('uIntensity',.6+.4*rainAmt);
     }
   }
 

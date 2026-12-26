@@ -6,4 +6,4 @@ export const CAST_ENTRIES=Object.freeze([{"assetId":"moonforest-tripo-elder-woma
 // The cave intervention uses the same NPC look as the village cast.
 export const CAST_DEFAULT_LOOK=Object.freeze({"toon":true,"pbr":false,"outline":true,"outlinePixels":0.4,"interior":true,"interiorStrength":0.25,"brightness":1.2});
 export const VIVIAN_CAST=Object.freeze({height:1.65,url:new URL('./models/vivian.glb',import.meta.url),
-  look:CAST_DEFAULT_LOOK});
+  look:Object.freeze({...CAST_DEFAULT_LOOK,plain:true,brightness:.88})});   // as cast-direct.js VIVIAN_LOOK

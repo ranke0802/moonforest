@@ -5,7 +5,7 @@
 //  - say('A'): only the mouth, for speaking; say(null): back to the mouth of the expression.
 //  - show(shut): the lids, as living-face.js asks for them.
 // The people of the cast (cast-life.js) have a smaller sheet: lids, and for most a mouth of three vowels; no cheeks, no expressions. `rest` in the data names a drawing of open
-// eyes that lies there while the camera is near (REST_NEAR): the coachman's own eyes fold over the hollows of his face, on the sheet they are whole.
+// eyes that lies there while the camera is near (REST_NEAR); nobody has one since the coachman's new head (2026-12-26), whose own paint is what one sees until something moves.
 // 'base' is all of a face drawn anew (castfaces/draw.py, user 2026-12-25: "npc 클로즈업 퀄리티 너무 낮고 생활반응 없음"): clean skin, eyes, brows, nose, closed mouth, with the light on it
 // as on one round face; it lies there while the camera is near, like `rest`, and those faces have the expressions smile, worried, angry and surprised, and lids on a net of their own.
 // Nothing is made while it runs: places in the atlas are written when an expression changes, strengths while one is changing.
@@ -71,12 +71,19 @@ export function faceData({sheets,joints=null},bone=null){
 const HELD=Object.freeze({turn:6e-5,way:6e-5}),toHead=new Matrix(),one=new Matrix();
 // from: corners or directions (point 1 or 0); each goes with its joints (now: their matrices one after another).
 function putCorners(from,to,point,joints,weights,now){for(let i=0;i<from.length;i+=3){let x=0,y=0,z=0;const a=from[i],b=from[i+1],c=from[i+2],v=i/3*4;for(let q=0;q<4;q++){const w=weights[v+q];if(!w)continue;const o=joints[v+q]*16;x+=w*(a*now[o]+b*now[o+4]+c*now[o+8]+point*now[o+12]);y+=w*(a*now[o+1]+b*now[o+5]+c*now[o+9]+point*now[o+13]);z+=w*(a*now[o+2]+b*now[o+6]+c*now[o+10]+point*now[o+14]);}to[i]=x;to[i+1]=y;to[i+2]=z;}}
+// Places and directions of the model where it is bound, as the head joint sees them.
+function intoHead(data,from){const m=from.m,turn=(list,point)=>{for(let i=0;i<list.length;i+=3){const x=list[i],y=list[i+1],z=list[i+2];for(let k=0;k<3;k++)list[i+k]=x*m[k]+y*m[4+k]+z*m[8+k]+point*m[12+k];if(!point){const l=Math.hypot(list[i],list[i+1],list[i+2])||1;for(let k=0;k<3;k++)list[i+k]/=l;}}};turn(data.positions,1);turn(data.normals,0);}
 // group: whose look the skin wears ('player': the warrior's own, hero-blink.js).
-export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'}){
+// firm: the face under this sheet is the head's alone (face-care.js firmUnder), so the sheet hangs from the head as it was made, whatever joints its data names: one buffer of places, written
+// once, like Elena's and Jena's. (user 2026-12-26: the coachman's face, whose places were laid anew while it was drawn, showed no life on the phone, theirs did.)
+// cut: a mouth, and eyes that go aside, change from one drawing to the next at once. Faded, an open mouth lay half seen on the shut one for some frames, a brown stain beside the lips (user
+// 2026-12-26 of the coachman: "눈이나 입에 이상한 얼룩"). The villagers'; the two of chapter 2 keep their .05 seconds.
+export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc',firm=false,cut=false}){
  const head=nodes.find(node=>/(^|:)Head$/.test(node.name));if(!source||!head||!url)return null;
- const flesh=source.joints?skin?.skeleton:null;if(source.joints&&!flesh)return null;
+ let flesh=source.joints?skin?.skeleton:null;if(source.joints&&!flesh)return null;
+ const own=firm&&flesh?flesh.bones.find(one=>/(^|:)Head$/.test(one.name)):null;if(own)flesh=null;
  const bones=flesh&&new Map(flesh.bones.map(one=>[one.name.replace(/^.*mixamorig:/,''),one.getIndex()])),bone=flesh&&(name=>bones.get(name.replace('mixamorig:',''))??0);
- const {data,spans,layers}=faceData(source,bone),rest=source.rest??null,ground=source.cells.base?'rest':null,vowels=['A','E','O','I','U'].filter(v=>source.cells.mouth?.[v]),mesh=new Mesh(id+' / face',scene),uv=new Float32Array(data.uvs),color=new Float32Array(data.colors);data.applyToMesh(mesh,true);
+ const {data,spans,layers}=faceData(source,bone),rest=source.rest??null,ground=source.cells.base?'rest':null,vowels=['A','E','O','I','U'].filter(v=>source.cells.mouth?.[v]),mesh=new Mesh(id+' / face',scene),uv=new Float32Array(data.uvs),color=new Float32Array(data.colors);if(own)intoHead(data,own.getAbsoluteInverseBindMatrix());data.applyToMesh(mesh,true);
  // first of all that is see-through: it is skin, and the ink of the hair in front (character-outlines.js: blended, set back in depth) goes over it
  mesh.alphaIndex=0;mesh.parent=head;
  if(flesh){mesh.parent=skin.parent;mesh.position.copyFrom(skin.position);mesh.rotationQuaternion=skin.rotationQuaternion?.clone()??null;mesh.rotation.copyFrom(skin.rotation);mesh.scaling.copyFrom(skin.scaling);mesh.skeleton=flesh;}
@@ -114,7 +121,7 @@ export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'
   if(held.normals){const n=new Float32Array(held.normals.length);putCorners(held.normals,n,0,joints,weights,now);for(let i=0;i<n.length;i+=3){const l=Math.hypot(n[i],n[i+1],n[i+2])||1;n[i]/=l;n[i+1]/=l;n[i+2]/=l;}mesh.setVerticesData(VertexBuffer.NormalKind,n,true);held.normals=null;}
  }
  const parts={eyes:newPart(),mouth:newPart(),cheek:newPart()},drawn=spans.map(()=>({name:null,alpha:0}));
- let close=false,face='neutral',word=null,lid=null,moving=false,dirtyUv=false,dirtyColor=false;
+ let close=false,face='neutral',word=null,lid=null,aside=null,moving=false,dirtyUv=false,dirtyColor=false;
  function put(layer,name,alpha){
   const span=spans[layer],now=drawn[layer],[part]=layers[layer];
   if(name&&now.name!==name){const cell=source.cells[place(part,source.cells)][name];now.name=name;for(let i=0,o=span.first*2,u=span.sheet.u;i<span.count*2;i+=2){uv[o+i]=cell[0]+u[i]*cell[2];uv[o+i+1]=cell[1]+u[i+1]*cell[3];}dirtyUv=true;}
@@ -124,6 +131,7 @@ export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'
   let any=false;for(let layer=0;layer<layers.length;layer++){const [part,over]=layers[layer];if(part==='base')put(layer,ground,close?1:0);else if(part==='lid')put(layer,lid,lid?1:0);else{const p=parts[part];put(layer,over?p.over:p.under,over?p.b:p.a);}any||=drawn[layer].alpha>0;}
   if(dirtyUv)mesh.updateVerticesData(VertexBuffer.UVKind,uv);if(dirtyColor)mesh.updateVerticesData(VertexBuffer.ColorKind,color);dirtyUv=dirtyColor=false;mesh.isVisible=any&&(close||!rest);
  }
+ const at=()=>aside??rest;   // the open eyes of a face at rest: straight ahead, to a side, or under raised brows
  const known=name=>FACES[name]?name:'neutral',has=(part,name)=>source.cells[part]?.[name]?name:null;   // a face that has no drawing for a part (his smile has no blush) leaves it as painted
  if(rest){parts.eyes.over=rest;stepPart(parts.eyes,0);}
  return {id,mesh,paint,get vowels(){return mouthsOf(vowels,face,id);},
@@ -131,17 +139,21 @@ export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'
   near(on){if(!rest&&!ground||on===close)return;close=on;write();},
   get stage(){return lid==='lid-closed'?2:lid==='lid-half'?1:lid?0:-1;},get face(){return face;},
   set(name='neutral',{blend=FACE_BLEND.face}={}){
-   name=known(name);if(name===face)return;face=name;const f=FACES[name];turnPart(parts.eyes,has('eyes',f.eyes)??rest,blend);turnPart(parts.cheek,has('cheek',f.cheek),blend*1.4);if(!word)turnPart(parts.mouth,has('mouth',f.mouth),blend);moving=true;
+   name=known(name);if(name===face)return;face=name;const f=FACES[name];turnPart(parts.eyes,has('eyes',f.eyes)??at(),blend);turnPart(parts.cheek,has('cheek',f.cheek),blend*1.4);if(!word)turnPart(parts.mouth,has('mouth',f.mouth),cut?0:blend);moving=true;
   },
   say(vowel=null,{blend=FACE_BLEND.mouth}={}){
-   vowel=source.cells.mouth?.[vowel]?vowel:null;if(vowel===word)return;word=vowel;turnPart(parts.mouth,word??has('mouth',FACES[face].mouth),blend);moving=true;
+   vowel=source.cells.mouth?.[vowel]?vowel:null;if(vowel===word)return;word=vowel;turnPart(parts.mouth,word??has('mouth',FACES[face].mouth),cut?0:blend);moving=true;
   },
+  // Other open eyes than the straight ones, on a sheet that has them drawn (the coachman's): 'left', 'right' (the face's own), 'raise' (the brows go up with a word); null: straight.
+  // Only while the face has no expression of its own.
+  get looks(){return source.cells.eyes?.left?source.cells.eyes:null;},
+  glance(name=null,{blend=.07}={}){name=source.cells.eyes?.[name]?name:null;if(name===aside)return;if(cut&&(name??aside)!=='raise')blend=0;aside=name;if(FACES[face].eyes&&source.cells.eyes[FACES[face].eyes])return;turnPart(parts.eyes,at(),blend);moving=true;},
   // eyes lowered over what the hands do (shut < .45): an expression has its own lids for that; a blink goes over all of them.
-  show(shut){const next=SHUT.has(FACES[face].eyes)&&parts.eyes.t>=1||shut<.45&&parts.eyes.over&&parts.eyes.over!==rest?null:lidCell(shut);if(next===lid)return;lid=next;write();},
+  show(shut){const next=SHUT.has(FACES[face].eyes)&&parts.eyes.t>=1||shut<.45&&parts.eyes.over&&parts.eyes.over!==at()?null:lidCell(shut);if(next===lid)return;lid=next;write();},
   step(seconds){
    if(!moving)return;moving=false;for(const key in parts){stepPart(parts[key],seconds);moving||=parts[key].t<1;}write();
   },
-  rest(){for(const key in parts){const p=parts[key];p.under=p.over=null;p.t=1;p.a=p.b=0;}if(rest)parts.eyes.over=rest;stepPart(parts.eyes,0);face='neutral';word=null;lid=null;moving=false;write();},
+  rest(){aside=null;for(const key in parts){const p=parts[key];p.under=p.over=null;p.t=1;p.a=p.b=0;}if(rest)parts.eyes.over=rest;stepPart(parts.eyes,0);face='neutral';word=null;lid=null;moving=false;write();},
   ready:()=>{hang();return paint.forceCompilationAsync(mesh);},
   dispose(){clearTimeout(later);tries=SHEET_TRIES.length;mesh.dispose(false,false);texture.dispose();paint.dispose();}};
 }
