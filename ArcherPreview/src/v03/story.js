@@ -200,7 +200,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // The witch cave's west gate and its winch (cave-gate.js, 2026-12-08).
  const caveGate=createCaveGate({api,hud,t,storage:()=>save.journey,touch});
  // 0.3 Witch Cave 4-chamber sealed dungeon & Saint Elena clue relics (cave-dungeon.js).
- const caveDungeon=createCaveDungeon({api,hud,t,storage:()=>save.journey,touch,doc,onModalChange:open=>api.input?.setSuspended?.(open)});
+ const caveDungeon=createCaveDungeon({api,hud,t,storage:()=>save.journey,touch,doc,onModalChange:open=>api.input?.setSuspended?.(open),think:(id,at)=>thinkAloud(id,at)});
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
  // What held the mana stone down, and the cave since it is broken (0.4, suppressor.js, cave-depths.js).
  const stoneInput={mapId:null,soon:false,broken:false,hidden:false},depthInput={mapId:null,player:null,free:true};
@@ -373,7 +373,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const byTouch=text=>touch&&content.WORDS?text.replace(/([(（])(F|Tab)([)）])/,(all,open,key,close)=>content.WORDS['touch'+key]?open+content.WORDS['touch'+key].replaceAll(' ','\u00a0')+close:all):text;
  function refresh(){
   const quest=log.quest();
-  if(quest)hud.setQuest(quest.title,byTouch(log.objective(elenaFight.stepText(log.step()))));else hud.setQuest(t('hud.chapterNext'),content.CHAPTER_END_NOTE);
+  hud.setAside(told?.summer?.offer()??null);
+  if(quest)hud.setQuest(quest.title,told?.summer?.objective()??byTouch(log.objective(elenaFight.stepText(log.step()))));else hud.setQuest(t('hud.chapterNext'),content.CHAPTER_END_NOTE);
   syncOpenKinds();refreshErrands();syncClues();
  }
  // ----- optional errands (선택 의뢰, errands.js) -----
@@ -619,6 +620,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function guideTarget(player){
   // A run through the cave (cave-depths.js) leads on by itself, whatever the panel shows, also when its errand is long over.
   if(depths.running){const deep=depths.guide();if(!deep||(deep.x-player.x)**2+(deep.z-player.z)**2<16)return null;guidePoint.x=deep.x;guidePoint.z=deep.z;return setGoal(keyFor(spotKey,'spot:','depths'),false,1);}
+  // By night at the palisade: a torch, or the place before the gate; never the chief, who is in bed.
+  if(told?.summer?.on){const to=told.summer.goal;if(!to||(to.x-player.x)**2+(to.z-player.z)**2<4)return null;guidePoint.x=to.x;guidePoint.z=to.z;return setGoal(keyFor(spotKey,'spot:','summer'),false,1);}
   // The page the quest panel shows decides what the light leads to; main by default.
   const shown=questPage&&errands.isActive(questPage)?errands.errand(questPage):afterLine();
   if(shown)return errandTarget(player,shown);
@@ -673,8 +676,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // are translated like the rest. The cut holds the input; a scene talk does not hand it back.
  // Is this the visit in which Vivian breaks it? Chapter 1 enters the cave while M12 ("to the cave") is still open.
  const breaksSoon=()=>{const id=log.quest()?.id;return content.SUPPRESSOR?id==='E33':id===ELENA_FIGHT.quest||id==='M12';};
- const elenaFight=createElenaFight({api,doc,t,suppressor:()=>suppressor.state?suppressor:null,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
-  say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);},onStage:()=>refresh(),playScene:sceneTalk,cancelScene:()=>dialogue.cancel(),ground:(x,z)=>heightAt(x,z),onCutEnd:fallEnded,
+ const elenaFight=createElenaFight({api,doc,t,touch,lang:language,relic:id=>caveDungeon.hasClue(id),suppressor:()=>suppressor.state?suppressor:null,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
+  say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);else if(!member)clearBubble();},onStage:()=>refresh(),playScene:sceneTalk,cancelScene:()=>dialogue.cancel(),ground:(x,z)=>heightAt(x,z),onCutEnd:fallEnded,
   introduced:()=>staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step),turnSeen:()=>sceneSkip.seen('elena-turn'),onTurnSeen:()=>sceneSkip.mark('elena-turn'),
   savedPhase:()=>log.isDone(ELENA_FIGHT.quest)?1:savedElenaPhase,savePhase:storeElenaPhase});
  // Her fall has played: the held defeat finishes M08 now; the level-up waits for the quest card
@@ -757,13 +760,21 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(kind&&!seen||!shots.alone(seen??at,lines,foes))return false; // a foe that is not there yet: the play's own view
   atEase();return true;
  }
+ // A thought of her own that nothing waits on (cave-dungeon.js: the relics). false: not now, ask again.
+ function thinkAloud(id,at=null){
+  const lines=content.DIALOGUES[id];
+  if(!lines?.length||!started||disposed||talking||dialogue.open||scene.active||turning()||depths.running||api.battle.combatCount>0)return false;
+  api.input.setSuspended(true);talking=true;musing(lines,null,at);const mine=life;
+  void dialogue.play(lines).catch(()=>null).finally(()=>{if(mine!==life)return;talking=false;if(started&&!disposed)api.input.setSuspended(false);});
+  return true;
+ }
  // The sword goes back as a talk begins (warrior-scabbard.js, about a second): here it is in its sheath with the cut, so that no line is
  // said over arms still on their way. With a foe upon her it stays out, in the low guard.
  function atEase(){if(!(api.battle.combatCount>0))api.world?.warriorScabbard?.resetPeaceful?.();}
  // Kinds felled on this map visit (QUESTS defeat early).
  const visitKills=new Set();
  // The breath before a told scene opens (QUESTS type 'scene').
- const sceneWait={step:null,left:0},AFTER_FIGHT=3,afterFight={left:0,map:null};
+ const sceneWait={step:null,left:0,there:false},AFTER_FIGHT=3,afterFight={left:0,map:null};
  let raidWarning=null;
  function cancelRaidWarning(){
   if(!raidWarning)return;
@@ -788,7 +799,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     staged.introduced.add(key);staged.busy=true;talking=true;api.input.setSuspended(true);
     // Elena's entrance is a cut: the camera takes her lines and the hero's (elena-fight.js).
     const framed=step.intro==='elena-start'&&elenaFight.beginIntro();
-    const introLines=step.intro==='elena-start'?caveDungeon.enhanceElenaStartLines(content.DIALOGUES[step.intro]):content.DIALOGUES[step.intro];
+    const introLines=content.DIALOGUES[step.intro];
     if(framed)atEase();else musing(introLines,step.kind);
     void dialogue.play(introLines).catch(()=>null).then(played=>{if(framed)elenaFight.endIntro(!!played&&!disposed);}).finally(()=>{talking=false;staged.busy=false;if(!disposed){api.input.setSuspended(false);if(step.arrival)hud.flash(step.arrival);}});
    }
@@ -1022,6 +1033,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     spotGoal=trackedStep.at??den;
    }
   }
+  if(told?.summer?.on){away=null;spotGoal=told.summer.goal;}
   const exit=away&&away!==mapId?content.ROUTES?.[mapId]?.[away]:null;
   if(exit)addMapMark(exit.x,exit.z,'>');
   if(spotGoal)addMapMark(spotGoal.x,spotGoal.z,'*');
@@ -1109,6 +1121,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // NPCS during/absent (2026-11-27): 'quest/step' keys a person is only (during) or not (absent)
  // here for, as Jeffrey at the cave mouth for the M07 report.
  function npcHere(npc){
+  // By night at the palisade everybody else is in bed (party/summer-watch.js).
+  if(told?.summer?.away(npc))return false;
   if(!npc.during&&!npc.absent)return true;
   // He has shown them the way and gone home (party/party-guide.js).
   if(npc.guide&&told?.gone?.(npc))return false;
@@ -1148,7 +1162,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function othersOf(member,list,n){
   if(scene.active)return n;
   for(const other of cast){if(other===member||other.npc.clue===true)continue;const at=other.visual.position;if(!at)continue;list[n*3]=at.x;list[n*3+1]=at.z;list[n*3+2]=ELBOWS;n++;}
-  const he=api.getPlayer?.()?.position,by=told?.party?.beside;if(he){list[n*3]=he.x;list[n*3+1]=he.z;list[n*3+2]=ELBOWS;n++;}if(by){list[n*3]=by.x;list[n*3+1]=by.z;list[n*3+2]=ELBOWS;n++;}
+  const he=api.getPlayer?.()?.position,by=told?.party?.besideAt;if(he){list[n*3]=he.x;list[n*3+1]=he.z;list[n*3+2]=ELBOWS;n++;}if(by){list[n*3]=by.x;list[n*3+1]=by.z;list[n*3+2]=ELBOWS;n++;}
   return n;
  }
  function walkIn(member,world){
@@ -1333,7 +1347,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function lend(name){if(!name||content.PARTY||lent===name)return;try{if(api.lendMusic?.(name,2.2)===true)lent=name;}catch{/* music is optional */}}
  function giveBack(now=false){
   if(!lent)return;const next=!now&&started&&!disposed?log.step():null;
-  if(!now&&(talking||next?.type==='scene'&&next.music===lent&&next.map===mapId&&api.battle.combatCount===0))return;
+  if(!now&&(talking||next?.type==='scene'&&next.music===lent&&next.map===mapId&&!next.at&&api.battle.combatCount===0))return;
   lent=null;try{api.takeMusicBack?.(2.2);}catch{/* music is optional */}
  }
  // hour (QUESTS step): she comes home early in the morning. Set where nobody sees the light change: behind a trip's cover, behind that of
@@ -1341,7 +1355,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // chose a time of day in the settings keeps it (remaster-theme.js).
  let hourStep=null,hourHeld=false;
  function setHour(step){const sky=api.world?.v03Remaster;if(!sky?.setHour)return;hourStep=step;sky.setHour(step.hour);}
- function hourOn(id,covered){const step=log.step();if(content.PARTY||step?.hour==null||step.map!==id||!covered&&(step.dark||step===hourStep))return;setHour(step);}
+ function hourOn(id,covered){const step=log.step();if(content.PARTY||step?.hour==null||step.map!==id||!covered&&(step.dark||step===hourStep)||step.dark&&step.at)return;setHour(step);}
  function holdHour(on){if(on===hourHeld)return;hourHeld=on;api.world?.v03Remaster?.holdHour?.(on);}
  // A scene of another hour (the letter at night): the light goes, the hour turns, and its first picture is up as the light comes back.
  // Its painting is asked for as the step begins (warmed) and the dark waits a moment for it: else the night village stood there first.
@@ -1366,10 +1380,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  // The smith, the herbalist and the innkeeper ask what the visit is for (service-menu.js).
  async function interact(){
+  // In the fight with her, the button is a word to her (elena-plea.js).
+  if(started&&!talking&&!dialogue.open&&elenaFight.pleaPrompt)return elenaFight.plead();
   if(!started||talking||dialogue.open||api.battle.combatCount>0||api.world?.villageDoppelganger?.active)return false;
   // While the wagon waits, E means push (at the roof side next to the driver).
   if(lift.active)return nearLift(api.getPlayer?.()?.position)?push():false;
-  if(!near)return caveDungeon.inspectNear()||caveGate.turn()||depths.begin()||api.world?.treasureInteract?.open?.()===true;
+  if(!near)return caveDungeon.inspectNear()||caveGate.turn()||depths.begin()||told?.summer?.act()||api.world?.treasureInteract?.open?.()===true;
   const member=near,npc=member.npc.id,menu=SERVICE_MENUS[npc];
   // With a sword in hand only: the saint of chapter 2 has none to spar with (party/party.js).
   const isBaltanSparring=npc==='foster-father'&&typeof api.startDoppelgangerDuel==='function'&&api.world?.mapId==='village'&&told?.party?.casting!==true;
@@ -2288,6 +2304,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    return false;
   },
   style:()=>api.combatStyle?.()??'longsword',
+  // The first night at the palisade in summer: his sword is shown there.
+  schooling:()=>told?.summer?.schooling===true,
   // Kept with the cards as well: chapter 2 has a card for some of it.
   learnt(id){if(!tips.seen.has(id)){tips.seen.add(id);saveTips();}},
  };
@@ -2321,9 +2339,11 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   if(low)trigger('low-stamina');
  }
  const onKey=event=>{
+  // F is the guard: it is a word to her only while the button for it is up. E stays the potion.
+  if(event.code==='KeyF'&&!event.repeat&&!event.defaultPrevented&&started&&!talking&&!dialogue.open&&elenaFight.pleaPrompt&&!doc.querySelector('dialog[open]')){event.preventDefault();event.stopPropagation();void interact();return;}
   if(event.code!=='KeyE'||event.repeat||event.defaultPrevented||!started||dialogue.open)return;
   if(doc.querySelector('dialog[open]'))return;
-  if(near||lift.active||caveGate.near||caveDungeon.near||depths.near){event.preventDefault();event.stopPropagation();void interact();}
+  if(near||lift.active||caveGate.near||caveDungeon.near||depths.near||told?.summer?.near){event.preventDefault();event.stopPropagation();void interact();}
  };
  // Capture phase: the game's own key handler on window (E = potion) must not
  // also receive the key that starts a conversation.
@@ -2373,7 +2393,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // main.js: something the hero has done himself, counted for the lessons.
   deed(name){if(started&&typeof deeds[name]==='number')deeds[name]++;},
   get teaching(){return content.LESSONS?lessons.holds:false;},get lessons(){return lessons;},get shots(){return shots;},
-  get near(){return near!==null||lift.active||caveGate.near||caveDungeon.near||depths.near;},
+  get near(){return near!==null||lift.active||caveGate.near||caveDungeon.near||depths.near||told?.summer?.near===true;},
   get suppressor(){return suppressor;},get depths(){return depths;},
   get caveDungeon(){return caveDungeon;},
   configureCombat,
@@ -2401,6 +2421,17 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   get cameraFocus(){return scene.active?scene.cameraFocus:gather.cameraFocus??shots.cameraFocus??told?.stage?.cameraFocus??told?.turn?.cameraFocus??elenaFight.cameraFocus;},
   // boot.js: {stage, party, use(npc), busy} of a chapter played by two (party/chapter-stage.js); its steps' own events.
   attach(hands){told=hands;},
+  // Lines told in the world that belong to no step (party/summer-watch.js), on their own stage when the first cue has one. stay: the picture, or the
+  // dark, is left up for whoever asked. Resolves with whether they were read to the end.
+  async tell(lines,{stay=false}={}){
+   if(!started||disposed||talking||dialogue.open||!lines?.length)return false;
+   talking=true;setPrompt(null);api.input.setSuspended(true);const mine=life,stage=told?.stage??null,lead=lines[0].cue??null;
+   try{
+    if(stage&&(lead?.set||lead?.black)){const up=await stage.open(lead);if(told)told.opened=up;if(disposed||!started||mine!==life)return false;}
+    return !!await dialogue.play(lines)&&mine===life&&started&&!disposed;
+   }finally{if(mine===life){if(!stay)stage?.close();talking=false;if(!stay&&started&&!disposed)api.input.setSuspended(told?.leaving===true);}}
+  },
+  refresh(){if(started&&!disposed)refresh();},get touch(){return touch;},
   chapterEvent(event){return started&&!disposed?emit(event):null;},
   member:id=>castMember(id)??null,
   // A word over somebody's head in play, and one of the cast who goes for good.
@@ -2522,7 +2553,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    const step=log.step(),row={type:'defeat',kind:event.family&&step?.kind===event.family?event.family:event.kind,family:event.family??null,source:event.kind,actor:event.actorDefinitionId??null,map:mapId};
    if(event.kind&&!event.wave)visitKills.add(event.kind);
    if(event.kind==='elena'&&event.phase===2&&elenaFight.holdsDefeat(step)){heldDefeat=row;return;}
-   if(!step?.phase||event.phase===step.phase)emit(row);else errandEvent(row);
+   // A step that sends its own foes counts those (user 2026-12-26: the two scouts on the way to the camp of E28 were counted for its shaman, who
+   // stands first in the row and then never came).
+   if((!step?.phase||event.phase===step.phase)&&!(step?.raid&&event.wave==null))emit(row);else errandEvent(row);
   },
   // Called behind the prologue: scenery and the path grid are ready before
   // the player sees the stage.
@@ -2562,12 +2595,14 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // arrived before she set out: the run through the village was skipped (E30, seen 2026-12-24).
    if(reading?.type==='reach'&&reading.at&&!reading.reading&&reading.map===mapId&&onSpot&&told?.behind!==true&&!talking&&!dialogue.open)emit({type:'reach',map:mapId,at:reading.id});
    if(tips.engaged){afterFight.left=AFTER_FIGHT;afterFight.map=mapId;}else if(afterFight.left>0)afterFight.left=afterFight.map===mapId?afterFight.left-dt:0;
-   if(reading?.type!=='scene'||reading!==sceneWait.step){sceneWait.step=reading?.type==='scene'?reading:null;sceneWait.left=reading?.wait??.6;warmFor(sceneWait.step);}
+   if(reading?.type!=='scene'||reading!==sceneWait.step){sceneWait.step=reading?.type==='scene'?reading:null;sceneWait.left=reading?.wait??.6;sceneWait.there=reading?.type==='scene'&&reading.linger>0&&onSpot;if(sceneWait.there)sceneWait.left=reading.linger;warmFor(sceneWait.step);}
+   // linger (QUESTS): she stood there as the step began, and has gone now: from here on it begins as she comes.
+   else if(sceneWait.there&&!onSpot){sceneWait.there=false;sceneWait.left=reading.wait??.6;}
    const isTold=reading?.type==='scene'&&!told?.busy&&(!reading.map||reading.map===mapId)&&onSpot&&s.ready&&(sceneWait.left-=dt)<=0;
    if((isTold||reading?.reading&&reading.type==='reach'&&reading.map===mapId&&onSpot)&&!talking&&!dialogue.open&&api.battle.combatCount===0){
     talking=true;api.input.setSuspended(true);const mine=life;
     const placeAfter=pendingPlaceName;pendingPlaceName=null;
-    const line=isTold?reading.scene:reading.reading,lines=content.DIALOGUES[line],lead=isTold?lines?.[0]?.cue:null,stage=told?.stage??null;
+    const line=isTold?reading.scene:reading.reading,lines=told?.lines?.(line)??content.DIALOGUES[line],lead=isTold?lines?.[0]?.cue:null,stage=told?.stage??null;
     // A scene with a set of its own is played on the stage (its people are put there); else the villagers come up.
     const staged=!!stage&&(!!lead?.set||!!lead?.black||stage.active);if(isTold&&!lead?.set)gather.begin(reading);if(told)told.opened=!!lead?.set;
     // skip: seen before, the rest is passed over (scene-skip.js) as if its last line had been read, also while the picture is still coming.
@@ -2643,11 +2678,12 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     }
     if(talking||dialogue.open){}
     else if(api.world?.villageDoppelganger?.active)setPrompt(null);
+    else if(elenaFight.pleaPrompt)setPrompt(elenaFight.pleaPrompt);
     else if(blocked&&(blocked.npc.clue===true||log.isTarget(blocked.npc.id)||errandMarks.has(blocked.npc.id)))showTalkPrompt(blocked,'blocked');
     else if(near){
      const quest=log.isTarget(near.npc.id)||(near.npc.waves===false?quietMarks:errandMarks).has(near.npc.id),clue=near.npc.clue===true;
      showTalkPrompt(near,clue?'inspect':quest?'quest':'idle');
-    }else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?caveGate.prompt:depths.near?depths.prompt:api.world?.treasureInteract?.prompt??null;setPrompt(alt&&api.battle.combatCount===0?alt:null);}
+    }else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?caveGate.prompt:depths.near?depths.prompt:told?.summer?.prompt??api.world?.treasureInteract?.prompt??null;setPrompt(alt&&api.battle.combatCount===0?alt:null);}
    }
    if((errandPoll-=dt)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
    updateBubble(dt);shieldTalk();teach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,told?.stage?.active===true?null:player);updateMarkers(player);
@@ -2664,7 +2700,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     bodyList[count*3]=at.x;bodyList[count*3+1]=at.z;bodyList[count*3+2]=radius+NPC_BODY_RADIUS;count++;
    }
    // The companion steps out of the way by himself (party.js); one who cannot, between two walls, is not walked through.
-   const by=position===told?.party?.beside?null:told?.party?.beside;if(by&&monsters){bodyList[count*3]=by.x;bodyList[count*3+1]=by.z;bodyList[count*3+2]=.42;count++;}
+   const by=position===told?.party?.besideAt?null:told?.party?.besideAt;if(by&&monsters){bodyList[count*3]=by.x;bodyList[count*3+1]=by.z;bodyList[count*3+2]=.42;count++;}
    if(monsters&&!api.world.riding?.galloping){
     const foes=api.battle.encounters;
     if(foes)for(let index=0;index<foes.length;index++){

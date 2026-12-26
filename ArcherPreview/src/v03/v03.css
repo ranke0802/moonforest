@@ -208,6 +208,8 @@ html[data-loading] .v03-hud{display:none}
 .v03-quest-kicker{display:block;font-size:calc(13px * var(--hud-text,1));letter-spacing:.24em;color:var(--v03-gold);opacity:.85}
 .v03-quest-title{display:block;margin-top:1px;font-size:max(calc(14px * var(--hud-text,1)),clamp(14px,calc(2.3vmin / var(--v03-ui,1)),17px));color:#f4ead0;text-shadow:0 1px 4px #000}
 .v03-quest-objective{margin:3px 0 0;font-size:max(calc(13px * var(--hud-text,1)),clamp(13px,calc(2vmin / var(--v03-ui,1)),15px));line-height:1.45;text-shadow:0 1px 4px #000}
+.v03-quest-aside{margin:4px 0 0;font-size:calc(13px * var(--hud-text,1));line-height:1.35;color:#cfc6ee;text-shadow:0 1px 4px #000;overflow-wrap:anywhere}
+html[data-v03-combat] .v03-quest-aside{display:none}
 .v03-quest.is-updated .v03-quest-objective{animation:v03-pulse .9s ease}
 /* An optional errand under the main line (2026-11-24): smaller, lilac rule, wraps. */
 .v03-quest-errand{margin-top:7px;padding-top:6px;border-top:1px solid #cfc6ee55}

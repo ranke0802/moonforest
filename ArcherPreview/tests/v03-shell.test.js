@@ -236,6 +236,8 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
   // 0.4 (user 2026-12-22): chapter 1 closes on the letter she writes that night, then the title stands with its chapters,
   // the new one lit; chapter 1 can be walked into again.
   // The letter opens behind a short dark, in real time (story.js inDark, 2026-12-25); its painting is up with its first line.
+  // She goes to the inn for it (2026-12-26): it does not begin by itself.
+  for(let i=0;i<150;i++)tick();assert.equal(h.shell.story.dialogueOpen,false);{const door=QUESTS.find(q=>q.id==='M13').steps[0].at;Object.assign(h.player.position,{x:door.x,z:door.z});}
   for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++){tick();if(h.shell.director.covered)await new Promise(resolve=>setTimeout(resolve,20));}
   assert.match(h.document.querySelector('.v03-dialogue-portrait').getAttribute('src'),/chapter1\/letter\.webp/);await finishDialogue();await settle(60);
   assert.equal(h.shell.screen,'title');assert.match(h.document.querySelector('.v03-chapter-news').textContent,/2장 엘레나 해금/);

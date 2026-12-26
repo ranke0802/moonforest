@@ -23,6 +23,9 @@ html[data-v03-talk] .v03-party,html[data-v03-talk] .v03-party-heal,html[data-loa
 .v03-party button.is-down{filter:grayscale(1) brightness(.6)}
 .v03-party .face{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 35%,#7d7058,#3b3427)}
 .v03-party .face img{position:absolute;left:50%;top:0;width:150%;transform:translateX(-50%);max-width:none;pointer-events:none;user-select:none;-webkit-user-drag:none}
+/* Hands cannot change again yet: the same shade as on her light's button, running out round the picture. */
+.v03-party .cool{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#000a calc(var(--wait,0)*1turn),#0000 0);pointer-events:none}
+.v03-party .cool[hidden],.v03-party button:is(.is-active,.is-gone,.is-called) .cool{display:none}
 .v03-party .life{position:absolute;left:8%;right:8%;bottom:-7px;height:6px;border-radius:4px;background:#1d1912;border:1px solid #0008;overflow:hidden}
 .v03-party .life i{display:block;height:100%;width:100%;background:#8fd06a;transform-origin:left;transition:transform .2s ease}
 .v03-party .life i.is-low{background:#e2673f}
@@ -94,15 +97,15 @@ export function createPartyHud({doc,host,onPick=()=>{},onSkill=()=>{}}){
  heal.addEventListener('contextmenu',event=>event.preventDefault());
  heal.addEventListener('click',event=>{event.stopPropagation();if(event.detail===0){onSkill(true);onSkill(false);}});
  host.append(root,heal);
- const rows=new Map();let active=null,left=-1,names='',blessed=0;const last={members:null,who:null,shown:null,heals:null,ghost:null,call:null,swap:null};
+ const rows=new Map();let active=null,left=-1,names='',blessed=0,waits=0;const last={members:null,who:null,shown:null,heals:null,ghost:null,call:null,swap:null};
  function row(id){
   const button=doc.createElement('button');button.type='button';button.dataset.member=id;
-  const face=doc.createElement('span'),img=doc.createElement('img'),life=doc.createElement('span'),fill=doc.createElement('i'),wind=doc.createElement('span'),air=doc.createElement('i'),buff=doc.createElement('span'),key=doc.createElement('kbd');
-  face.className='face';img.alt='';img.decoding='async';img.src=PORTRAITS[FACE[id]]??'';face.append(img);life.className='life';life.append(fill);wind.className='wind';wind.append(air);buff.className='buff';buff.hidden=blessed<=0;buff.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${RISE}"/></svg>`;buff.title=t('party.blessed');key.textContent='Tab';
-  button.append(face,life,wind,buff,key);
+  const face=doc.createElement('span'),img=doc.createElement('img'),life=doc.createElement('span'),fill=doc.createElement('i'),wind=doc.createElement('span'),air=doc.createElement('i'),buff=doc.createElement('span'),key=doc.createElement('kbd'),cool=doc.createElement('span');
+  face.className='face';img.alt='';img.decoding='async';img.src=PORTRAITS[FACE[id]]??'';face.append(img);life.className='life';life.append(fill);wind.className='wind';wind.append(air);buff.className='buff';buff.hidden=blessed<=0;buff.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${RISE}"/></svg>`;buff.title=t('party.blessed');key.textContent='Tab';cool.className='cool';cool.hidden=waits<=0;
+  button.append(face,cool,life,wind,buff,key);
   button.addEventListener('pointerdown',event=>{event.preventDefault();event.stopPropagation();onPick(id);});
   button.addEventListener('click',event=>{event.stopPropagation();if(event.detail===0)onPick(id);});
-  root.append(button);return {button,fill,air,buff,hp:-1,wind:-1};
+  root.append(button);return {button,fill,air,buff,cool,hp:-1,wind:-1};
  }
  return {
   element:root,
@@ -127,6 +130,8 @@ export function createPartyHud({doc,host,onPick=()=>{},onSkill=()=>{}}){
   mended(id){const button=rows.get(id)?.button;if(!button)return;button.classList.remove('is-mended');void button.offsetWidth;button.classList.add('is-mended');},
   // Stamina of each, 0..1.
   breath(id,ratio){const item=rows.get(id);if(!item)return;const v=Math.round(Math.max(0,Math.min(1,ratio))*50)/50;if(v===item.wind)return;item.wind=v;item.air.style.transform=`scaleX(${v})`;item.air.classList.toggle('is-low',v<.25);},
+  // Until hands may change again, 0..1.
+  waiting(ratio){const v=ratio>0?Math.max(.02,Math.round(ratio*50)/50):0;if(v===waits)return;if((v>0)!==(waits>0))for(const item of rows.values())item.cool.hidden=!(v>0);waits=v;root.style.setProperty('--wait',String(v));},
   cooldown(ratio){const v=Math.round(ratio*50)/50;if(v===left)return;left=v;heal.style.setProperty('--left',String(v));},
   // The blessing's time left, 0..1: a gold ring round the button, and a small sign with the same ring on every picture. It blinks at the end.
   blessing(ratio){const v=ratio>0?Math.max(1/90,Math.round(ratio*90)/90):0;if(v===blessed)return;if((v>0)!==(blessed>0)){for(const item of rows.values())item.buff.hidden=!(v>0);heal.classList.toggle('is-blessed',v>0);}

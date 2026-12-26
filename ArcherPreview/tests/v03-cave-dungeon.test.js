@@ -178,11 +178,6 @@ test('0.3 witch-cave free-exploration relics work WITH closed caveGate + CAVE_BR
   assert.equal(dungeon.foundCount, 2);
   assert.equal(dungeon.hasClue('alchemy-journal'), true);
 
-  // Enhanced Elena confrontation lines include clue-driven dialogue
-  const baseLines = [{ who: '엘레나', text: 'a' }, { who: '엘레나', text: 'b' }, { who: '나', text: 'c' }, { who: '엘레나', text: 'd' }];
-  const enhanced = dungeon.enhanceElenaStartLines(baseLines);
-  assert.ok(enhanced.length > baseLines.length, 'discovered clues enrich Elena start dialogue');
-
   // Persistence check across new controller instance
   const restored = createCaveDungeon({ api, hud, t: tr, storage: () => store, doc: null });
   restored.bind('slot-1', false);

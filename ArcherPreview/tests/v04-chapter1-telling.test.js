@@ -65,7 +65,7 @@ test('P3: a line may ask for the shot of the one who listens; without room for i
  // Her side is walled up (the eye by him that would see her): he stays in the picture, nothing is left hanging.
  const walled=make((a,b)=>!(b.z>1.2));if(walled.on){walled.shots.line('촌장',1,9,'hero');assert.equal(walled.shots.shot,'them');}
  // The table of the report, line by line, and the words of it untouched in every language.
- const want={'chief-ghoul':'6:hero 8:two 9:them','chief-report':'2:two 4:hero 5:them','jeffrey-truth':'3:hero 4:them','jeffrey-bear':'2:hero 3:them','instructor-joachim':'2:two 3:hero 4:them','instructor-call':'4:hero','herbalist-poison':'3:hero 4:them','chief-request':'3:hero 4:them','chief-halian':'6:two 7:them','inn-arrive':'2:hero 3:them','inn-ending':'4:hero 5:them','jeffrey-witch':'4:hero 5:them','driver-thanks':'2:two 3:hero'};
+ const want={'chief-ghoul':'9:hero 11:two 12:them','chief-report':'2:two 4:hero 5:them','jeffrey-truth':'3:hero 4:them','jeffrey-bear':'2:hero 3:them','instructor-joachim':'2:two 3:hero 4:them','instructor-call':'4:hero','herbalist-poison':'3:hero 4:them','chief-request':'3:hero 4:them','chief-halian':'6:two 7:them','inn-arrive':'2:hero 3:them','inn-ending':'4:hero 5:them','jeffrey-witch':'4:hero 5:them','driver-thanks':'2:two 3:hero'};
  for(const [id,row] of Object.entries(want))assert.equal(DIALOGUES[id].map((line,i)=>line.shot?i+':'+line.shot:null).filter(Boolean).join(' '),row,id);
  try{
   for(const lang of ['en','ja','vi','zh']){
@@ -79,7 +79,7 @@ test('P3: a line may ask for the shot of the one who listens; without room for i
  try{
   g.h.world.navigation.segmentClear=()=>true;await press(g,'chief');const seen=[];
   for(let i=0;i<DIALOGUES['chief-ghoul'].length;i++){seen.push(g.story.shots.shot);await next(g);}
-  assert.deepEqual([seen[5],seen[6],seen[7],seen[8],seen[9]],['them','hero','them','two','them'],seen.join(' '));
+  assert.deepEqual([seen[8],seen[9],seen[10],seen[11],seen[12]],['them','hero','them','two','them'],seen.join(' '));
  }finally{g.done();}
 });
 
@@ -104,17 +104,20 @@ test('P6: home early in the morning, by whichever way; the clock stands until th
  }finally{r.done();}
 });
 
-test('P6, P7: the letter is written at night, behind a dark; left in it nothing opens over the title',async()=>{
+// 2026-12-26 (user): it no longer begins by itself after Milona's last word: Rika goes to the door of the inn for it.
+const toInn=g=>{const door=step('M13','letter').at;Object.assign(g.h.player.position,{x:door.x,z:door.z});};
+test('P6, P7: the letter is written at night, behind a dark, once she goes to the inn for it; left in it nothing opens over the title',async()=>{
  const g=await open(at('M09',1));
  try{
   await press(g,'innkeeper');assert.equal(g.log.music.at(-1),'v03_elena_saint');await g.p.finish();
-  assert.equal(g.p.log().quest().id,'M13');assert.deepEqual(g.log.music,['v03_elena_saint'],'the same piece over the breath before the letter');assert.deepEqual(g.log.hours,[]);
-  g.p.frames(90);assert.equal(g.h.shell.director.covered,true);assert.equal(g.story.dialogueOpen,false);
+  assert.equal(g.p.log().quest().id,'M13');g.p.frames(400);assert.deepEqual(g.log.music,['v03_elena_saint',null],'the village is heard until then');assert.deepEqual(g.log.hours,[]);assert.equal(g.story.dialogueOpen,false);assert.equal(g.h.shell.director.covered,false);
+  toInn(g);g.p.frames(90);assert.equal(g.h.shell.director.covered,true);assert.equal(g.story.dialogueOpen,false);
   // To the title in the dark.
   assert.equal(await g.h.shell.returnToTitle(),true);assert.equal(g.log.music.at(-1),null,'given back');await real(520);await settle();
   assert.equal(g.story.dialogueOpen,false);assert.equal(g.h.shell.director.covered,false);assert.equal(g.p.log().quest().id,'M13','the letter waits');
   g.h.click('[data-action="load"]');await settle();g.h.click('.v03-slot[data-slot="1"]');await settle();g.h.click('[data-chapter="1"]');await settle(40);
-  g.p.frames(90);for(let i=0;i<60&&!g.story.dialogueOpen;i++){await real(25);await settle(2);}
+  assert.deepEqual(g.log.hours,[],'a record opened before it: by day');
+  g.h.player.position.x=4;g.p.frames(4);toInn(g);g.p.frames(90);for(let i=0;i<60&&!g.story.dialogueOpen;i++){await real(25);await settle(2);}
   assert.equal(g.story.dialogueOpen,true);assert.equal(caption(g),DIALOGUES['home-letter'][0].text);
   assert.deepEqual([g.log.hours.at(-1).hour,g.log.hours.at(-1).dark],[22,true],'the hour turns where nobody sees it');assert.equal(g.log.music.at(-1),'v03_elena_saint');
   await g.p.finish();await settle(20);assert.equal(g.p.log().finished,true);assert.equal(g.log.music.at(-1),null);assert.equal(g.log.held,false);

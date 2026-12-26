@@ -54,7 +54,7 @@ test('a stage brings real foes in, marches them on the palisade, tunes their hit
   const foes=[...battle.encounters];
   for(const foe of foes)assert.ok(foe.actor.position.z>=65,'they come from the village’s north edge, beyond the palisade');
   const goblin=foes.find(foe=>foe.kind==='goblin-warrior');
-  assert.equal(goblin.brain.maxHp,Math.round(415*1.2));assert.equal(goblin.profile.damage,Math.round(68*1.1));
+  assert.equal(goblin.brain.maxHp,Math.round(250*1.2));assert.equal(goblin.profile.damage,Math.round(68*1.1));
   assert.equal(goblin.attackDamage({damage:68}),Math.round(68*1.1));
   // Nothing moves before the talk ends.
   const before=goblin.actor.position.z;

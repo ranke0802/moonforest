@@ -10,7 +10,7 @@
 // Lifetime: prepare(map) behind the arrival cover, leave() with the map; nothing of a map is kept past it. No allocation per frame
 // once everybody stands in the line.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {BELL,CALLS,FIGHTERS,GATE,HEALING,RACK,SHOUTS,WOUNDED,restPlaces,wordsOf} from '../data/militia.js';
+import {BELL,CALLS,FIGHTERS,GATE,HEALING,OWING,RACK,SHOUTS,WOUNDED,restPlaces,wordsOf} from '../data/militia.js';
 import {MILITIA_GRIPS} from '../data/militia-grips.js';
 import {VILLAGE_GATE} from '../village-works.js';
 import {blockBodies} from '../body-block.js';
@@ -29,11 +29,13 @@ import {dressProp} from '../prop-models.js';
 export const MILITIA=Object.freeze({run:4.7,stride:1.7,step:2.5,leash:7,out:7,rear:2.6,room:.34,elbow:.86,armour:.62,wait:Object.freeze([.8,1.7]),ease:.02,first:140,take:.52,draw:.42,reel:.36,rest:16,share:.25,say:6.5,home:1.35});
 // joint, how wide at most, and where along it (metres).
 const LINEN=Object.freeze([['Head',.2,[.15,.2]],['LeftForeArm',.1,[.09,.165],[.12,.19],[.15,.215]]]);
+// Her light in the middle of a fight is a debt when he was down, or had less than this left.
+const OWED_FROM=.6;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
-export function createMilitia({api,story,content=null,language=()=>'ko',sound=()=>{},storage=()=>null,chapterKey=()=>null,ally=()=>null,random=Math.random,makeArms=createArms,drill:getDrill=loadDrill,makeBody=createMilitiaBody,dress=dressProp,fighters=FIGHTERS,calls=CALLS}={}){
- const wounds=createWounds({storage}),rows=new Map(),line=[],preys=[],bars=[],friends=[],bodies=[],spot={x:0,z:0},before={x:0,z:0};
- let arms=null,armsMap=null,drill=null,drillJob=null,call=null,key=null,mapId=null,bound=null,clock=0,dealAt=0,dayAt=0,sayAt=0,yours=0,ours=0,phase='',restLeft=0,down=false,disposed=false,searched=false,ringing=null,thanked=0;
+export function createMilitia({api,story,content=null,language=()=>'ko',sound=()=>{},storage=()=>null,chapterKey=()=>null,ally=()=>null,onKill=()=>{},random=Math.random,makeArms=createArms,drill:getDrill=loadDrill,makeBody=createMilitiaBody,dress=dressProp,fighters=FIGHTERS,calls=CALLS}={}){
+ let rallyAt=0;const wounds=createWounds({storage}),rows=new Map(),line=[],preys=[],bars=[],friends=[],bodies=[],spot={x:0,z:0},before={x:0,z:0};
+ let arms=null,armsMap=null,drill=null,drillJob=null,call=null,key=null,mapId=null,bound=null,clock=0,dealAt=0,dayAt=0,sayAt=0,yours=0,ours=0,phase='',restLeft=0,down=false,disposed=false,searched=false,ringing=null,thanked=0,rallied=true;
  const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,hero=()=>api.getPlayer?.()?.position??null,foes=()=>api.battle?.encounters??[];
  const between=([a,b])=>a+random()*(b-a),words=list=>wordsOf(list,language()),pick=list=>list[Math.floor(random()*list.length)%list.length];
  const memberOf=id=>{const cast=story.people;if(cast)for(let i=0;i<cast.length;i++)if(cast[i].npc.id===id)return cast[i];return null;};
@@ -41,7 +43,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  // ---- one villager ----
  function rowOf(member){
   const id=member.npc.id;let f=rows.get(id);if(f&&f.member===member)return f;if(f)forget(f);
-  const spec=fighters[id];f={id,spec,member,visual:member.visual,hp:spec.hp,maxHp:spec.hp,mode:'',left:0,wait:0,x:0,z:0,yaw:0,want:null,path:null,at:0,goalX:NaN,goalZ:NaN,stuck:0,foe:null,landed:false,seen:0,body:null,bands:[],hurt:false,strokes:0,shouted:false,gone:false,heading:0,
+  const spec=fighters[id];f={id,spec,member,visual:member.visual,hp:spec.hp,maxHp:spec.hp,mode:'',left:0,wait:0,x:0,z:0,yaw:0,want:null,path:null,at:0,goalX:NaN,goalZ:NaN,stuck:0,foe:null,landed:false,seen:0,owed:false,earned:false,body:null,bands:[],hurt:false,strokes:0,shouted:false,gone:false,heading:0,
    drive:{x:0,y:0,z:0,yaw:0,speed:0},what:{pose:null,stroke:null,at:0,arms:false,speed:0,yaw:0,reach:null},reach:{right:new Vector3()},prey:null,bar:null,layer:null};
   f.prey=createPrey(id,(foe,damage,heavy,arrow)=>takeBlow(f,foe,damage,heavy,arrow));
   // The same bar the foes have (boss-health-bar.js), in the villagers' colour (v03.css data-kind=villager).
@@ -142,24 +144,36 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  }
  function begin(name){
   front=0;  key=name;call=calls[name];phase='fight';yours=ours=0;ringing=null;searched=false;restLeft=0;down=false;for(const foe of foes())foe.militiaHp=undefined;
-  enlist();if(line.length)say(line.find(f=>f.id===call.ring)??line[0],SHOUTS.bell,true);
+  rallied=fallen()>=(call.after??0);enlist();if(!line.length)return;
+  if(rallied)cry();else{line[0].shouted=true;say(line[0],SHOUTS.owed,true);}
  }
+ const cry=()=>say(ringing??line.find(f=>f.id===call.ring)??line[0],SHOUTS.bell,true);
+ // How many of this step's raiders have fallen (kept with the record). A story that does not count holds nobody back.
+ const fallen=()=>story.log?.snapshot?.().count??Infinity;
+ // Enough have fallen: the bell, and everybody else. What the two did alone is theirs: the shares are counted from here.
+ function rally(){rallied=true;yours=ours=0;for(const foe of foes())if(foe.brain)foe.militiaHp=Math.max(0,foe.brain.hp);enlist();if(line.length)cry();}
+ // Whoever owes her comes, with his wound if he still has it. Chapter 1 knows nothing of it.
+ const owes=id=>tells()&&wounds.owes(id);
+ const tells=()=>!!content?.PARTY&&key!=='W01';
  function enlist(){
   for(let i=0;i<call.who.length;i++){
-   const id=call.who[i];if(wounds.is(id))continue;const member=memberOf(id);if(!member?.visual.drive||!fighters[id])continue;const f=rowOf(member);if(line.includes(f)){if(f.mode==='rest')f.mode='post';continue;}
+   const id=call.who[i],owed=owes(id);if(wounds.is(id)&&!owed||!rallied&&!owed)continue;const member=memberOf(id);if(!member?.visual.drive||!fighters[id])continue;const f=rowOf(member);if(line.includes(f)){if(f.mode==='rest')f.mode='post';continue;}
    const p=member.visual.position;if(!p||member.visual.walking&&member.walkingIn)continue;
-   f.back=0;f.x=p.x;f.z=p.z;f.yaw=member.visual.yaw??0;f.hp=f.maxHp;f.foe=null;f.wait=random();f.path=null;f.goalX=NaN;f.shouted=false;f.gone=false;f.what.pose=f.what.stroke=null;f.what.reach=null;f.what.arms=false;f.strokes=0;f.prey.open=false;
-   f.mode=id===call.ring&&!ringing?'bell':arms?.get(f.spec.weapon)?.where==='rack'?'rack':'draw';if(f.mode==='bell')ringing=f;f.left=0;
+   f.back=0;f.x=p.x;f.z=p.z;f.yaw=member.visual.yaw??0;f.owed=owed;f.earned=false;f.hp=f.maxHp=f.bar.brain.maxHp=Math.round(f.spec.hp*(owed?OWING.health:1));f.foe=null;f.wait=random();f.path=null;f.goalX=NaN;f.shouted=false;f.gone=false;f.what.pose=f.what.stroke=null;f.what.reach=null;f.what.arms=false;f.strokes=0;f.prey.open=false;
+   f.mode=rallied&&!ringing&&id===ringer()?'bell':arms?.get(f.spec.weapon)?.where==='rack'?'rack':'draw';if(f.mode==='bell')ringing=f;f.left=0;
    member.walkingIn=null;member.visual.roam?.(null);member.visual.talk?.(false);sync(f,0);member.visual.drive(f.drive);member.visual.layer(f.layer);line.push(f);
   }
  }
+ // Who runs to the bell: the one whose task it is, or, if he stands in the line already, the first who is not.
+ function ringer(){if(!line.some(f=>f.id===call.ring))return call.ring;for(const id of call.who)if(!line.some(f=>f.id===id)&&!wounds.is(id)&&memberOf(id))return id;return null;}
  // The raid is over (or lost, or left): the arms go on their backs, whoever is down gets up, hurt.
  function end(won=true){
   if(!call)return;for(const f of [...line])release(f,won);line.length=0;preys.length=0;dropPrey(foes());call=null;key=null;phase='';ringing=null;swing(0);
  }
  function release(f,won){
   const fell=f.mode==='down';f.prey.open=false;f.foe=null;f.what.pose=f.what.stroke=f.what.reach=null;f.what.arms=false;f.what.speed=0;
-  if(f.want)f.want='back';f.visual.drive?.(null);f.hp=f.maxHp;f.mode='';f.back=1;f.left=2.2+random()*2.2;f.member.x=f.x;f.member.z=f.z;
+  if(f.want)f.want='back';f.visual.drive?.(null);f.maxHp=f.bar.brain.maxHp=f.spec.hp;f.hp=f.maxHp;f.mode='';f.back=1;f.left=2.2+random()*2.2;f.member.x=f.x;f.member.z=f.z;
+  if(won&&tells()){if(f.earned)wounds.owe(f.id);else if(f.owed)wounds.quit(f.id);}f.owed=f.earned=false;
   if(fell&&won){wounds.hurt(f.id);setHurt(f,true);}else if(f.hurt)f.what.pose='hurt';
  }
  // ---- the bell ----
@@ -232,7 +246,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   // The last blow of a foe is somebody's who has a share left, and never where the story counts.
   const keep=call.spare||!spare||last(foe)?Math.max(1,Math.round((foe.brain.maxHp??1)*.04)):0;if(keep)damage=Math.min(damage,foe.brain.hp-keep);if(!(damage>=1))damage=0;
   const had=foe.brain.hp,result=damage?strikeFoe(foe,{damage,stun:.1,x:dx/d,z:dz/d,force:1.5,quiet:true}):'blocked',lost=had-Math.max(0,foe.brain.hp);
-  if(lost>0){ours+=lost;foe.militiaHp=foe.brain.hp;}
+  if(lost>0){ours+=lost;foe.militiaHp=foe.brain.hp;if(!(foe.brain.hp>0))onKill(foe);}
   sound(result==='hit'?'sword_hit_flesh':'v04_sword_parry',{volume:.2,rate:.92+random()*.16,position:p});
  }
  function last(foe){const list=foes();for(let i=0;i<list.length;i++)if(list[i]!==foe&&list[i].raider&&free(list[i]))return false;return true;}
@@ -278,7 +292,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
    case 'rest':{
     w.arms=false;w.stroke=null;w.pose=null;f.want='back';f.prey.open=false;if(yieldWay(f,dt))return;const p=postOf(f),x=p.x,z=p.z;if(Math.hypot(x-f.x,z-f.z)>.8)go(f,x,z,MILITIA.stride,dt);else{turn(f,.05*f.spec.post[0],dt,3);sync(f,0);}return;}
    default:{
-    f.prey.open=true;w.arms=true;f.want='hand';if(!f.shouted&&clock>=sayAt&&SHOUTS[f.id]&&random()<dt*.7){f.shouted=true;say(f,SHOUTS[f.id]);}
+    f.prey.open=true;w.arms=true;f.want='hand';if(!f.shouted&&clock>=sayAt&&SHOUTS[f.id]&&random()<dt*.7){f.shouted=true;say(f,f.owed?SHOUTS.owed:SHOUTS[f.id]);}
     if(w.stroke){
      w.at+=dt;const foe=f.foe;if(foe&&free(foe)&&w.at<w.stroke.hit){const p=foe.actor.position;turn(f,Math.atan2(p.x-f.x,p.z-f.z),dt,4.5);
       // Into the blow, as far as the arm still lacks.
@@ -343,6 +357,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
    // The player has got up again: so has everybody else, and the raid begins anew.
    if(down){down=false;yours=ours=0;for(const f of line){f.hp=f.maxHp;f.bar.brain.hp=f.hp;f.what.pose=f.what.stroke=f.what.reach=null;f.foe=null;if(f.mode==='down'||f.mode==='reel'){f.mode='post';f.want='hand';f.what.arms=true;}}}
    const doors=api.world?.chapterResidents?.gate;if(doors){doors.waiting=outbound;doors.ringer=atBell;doors.others=standing;}
+   if(!rallied&&(rallyAt-=dt)<=0){rallyAt=.25;if(fallen()>=call.after)rally();}
    advance(dt);tally();for(let i=0;i<line.length;i++)stepOne(line[i],dt);
    if((dealAt-=dt)<=0&&phase==='fight'){dealAt=MILITIA.share;preys.length=0;for(let i=0;i<line.length;i++)preys.push(line[i].prey);const h=hero();if(h)shareFoes(foes(),preys,h,clock);}
   },
@@ -364,9 +379,9 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   // Her light (party.js tend, F): who is near gets up or gets better; after the fight a wound heals a day sooner, once.
   heard(event){
    if(event?.type!=='tend'||!Number.isFinite(event.x))return;
-   if(call&&phase==='fight'){for(const f of line)if(Math.hypot(f.x-event.x,f.z-event.z)<HEALING.fightReach&&f.hp<f.maxHp){rise(f,Math.min(1,f.hp/f.maxHp+HEALING.fightShare));shine(f);}return;}
+   if(call&&phase==='fight'){for(const f of line)if(Math.hypot(f.x-event.x,f.z-event.z)<HEALING.fightReach&&f.hp<f.maxHp){if(tells()&&(f.mode==='down'||f.hp<f.maxHp*OWED_FROM))f.earned=true;rise(f,Math.min(1,f.hp/f.maxHp+HEALING.fightShare));shine(f);}return;}
    for(const f of rows.values()){
-    const p=f.visual.position;if(!f.hurt||!p||Math.hypot(p.x-event.x,p.z-event.z)>HEALING.reach)continue;const done=wounds.ease(f.id);if(!done)continue;shine(f);if(done==='well')setHurt(f,false);
+    const p=f.visual.position;if(!f.hurt||!p||Math.hypot(p.x-event.x,p.z-event.z)>HEALING.reach)continue;const done=wounds.ease(f.id);if(!done)continue;if(tells())wounds.owe(f.id);shine(f);if(done==='well')setHurt(f,false);
     if(clock>thanked){thanked=clock+3;story.say?.(f.member,pick(words(SHOUTS.healed)),2.6);}
    }
   },

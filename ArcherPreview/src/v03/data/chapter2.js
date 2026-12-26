@@ -6,6 +6,7 @@ import {ACT1} from './chapter2/act1.js';
 import {ACT2} from './chapter2/act2.js';
 import {ACT3} from './chapter2/act3.js';
 import {ACT4} from './chapter2/act4.js';
+import {SUMMER,SUMMER_LINES,SUMMER_WORDS,TYING,countLines,summerCount} from './chapter2/summer.js';
 import {IDLE,OBJECTIVES,TIP_TEXT,LESSON_TEXT,TITLES,WORDS} from './chapter2/text.js';
 
 // Chapter 2 (0.4, new synopsis 2026-12-22): Elena's spring in Mondheim. "The one who rang the bell once every night, and
@@ -18,7 +19,7 @@ import {IDLE,OBJECTIVES,TIP_TEXT,LESSON_TEXT,TITLES,WORDS} from './chapter2/text
 // A defeat step with `raid` brings its foes to the palisade. chat: lines said over the play (party/party-chat.js).
 // PARTY: who stands in the world from that step on, whose light it is, the hour, the weather.
 const LANG={ko:0,en:1,ja:2,zh:3,vi:4};
-export const LINES=Object.freeze({...ACT1,...ACT2,...ACT3,...ACT4,...IDLE});
+export const LINES=Object.freeze({...ACT1,...ACT2,...ACT3,...ACT4,...SUMMER_LINES,...IDLE});
 const PAINTINGS=Object.freeze({
  'spring-wagon':new URL('../chapter2/spring-wagon.webp',import.meta.url).href,
  'first-aid':new URL('../chapter2/first-aid.webp',import.meta.url).href,
@@ -114,7 +115,7 @@ const NPCS=Object.freeze([
 ]);
 export function elenaJournal(lang){
  const i=LANG[lang]??1,word=key=>WORDS[key][i];
- const DIALOGUES=Object.fromEntries(Object.entries(LINES).map(([id,rows])=>{
+ const told=rows=>{
   // crop, fx (dialogue.js, painted-fx.js): how the painting is looked at from here on, and what happens in it, until a cue says otherwise.
   const lines=[];let cue=null,crop=null,fx=null;
   for(const row of rows){
@@ -122,8 +123,9 @@ export function elenaJournal(lang){
    const [who,picture,...texts]=row;
    lines.push({who,text:texts[i],...(typeof picture==='string'?{illustration:PAINTINGS[picture],...(crop?{crop}:{}),...(fx?{fx}:{})}:picture===1?{face:'saint',...(texts[0].startsWith('(')?{self:true}:{})}:{}),...(cue?{cue}:{})});cue=null;
   }
-  return [id,lines];
- }));
+  return lines;
+ };
+ const DIALOGUES=Object.fromEntries(Object.entries(LINES).map(([id,rows])=>[id,told(rows)]));
  const step=(quest,id,row)=>({id,text:OBJECTIVES[quest+'/'+id][i],...row});
  const quest=(id,gold,rows)=>({id,title:TITLES[id][i],reward:{gold},steps:rows.map(([name,row])=>step(id,name,row))});
  const talk=(npc,line,more)=>({type:'talk',targets:[npc],dialogues:{[npc]:line},...more});
@@ -132,7 +134,7 @@ export function elenaJournal(lang){
  const tip=(id,when,more)=>{const [title,keys,touch,text]=TIP_TEXT[id];return {id,when,title:title[i],keys:keys[i],touch:touch[i],text:text[i],...more};};
  // What she and he can do, taught where it is first needed (party-lessons.js).
  const lesson=(id,at,more)=>{const [text,keys,touch]=LESSON_TEXT[id];return {id,at,text:text[i],keys:keys[i],touch:touch[i],...more};};
- const LIGHT='.v03-party-heal',FIGHTS=['E22/gate','E24/hold','E26/raid','E28/camp'],LATER=FIGHTS.slice(1);
+ const LIGHT='.v03-party-heal',FIGHTS=['E22/gate','E24/hold','E26/raid','E28/camp'],LATER=['E24/hold','E28/camp'],HIS=['E26/plan','E26/raid'];
  // A key inside the picture (party/chapter-stage.js ACTS).
  const beat=(key,word,act,more)=>({key,codes:[key==='Tab'?'Tab':'Key'+key,'Enter'],word,act,...more});
  const vain=(cam,say)=>beat('F','close','heal',{vain:true,pose:'kneelLow',say,cue:{set:'fallen',cam,e:{pose:'kneelLow',look:'arm'}}});
@@ -210,9 +212,9 @@ export function elenaJournal(lang){
   quest('E30',0,[
    ['water',scene('village','c2-water',{at:near(PLACES.ward,6),wait:.4})],
    ['bell',scene('village','c2-alarm-last',{wait:1.2,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.6}]})],
-   ['stand',{type:'defeat',map:'village',count:7,at:PALISADE,raid:raid([GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,GOBLIN,GOBLIN],{maxAlive:5,hp:.38,damage:.6}),uncounted:true}],
-   ['dart',scene('village','c2-dart',{wait:.9})],
-   ['numb',{type:'numb',map:'village',at:PALISADE,chat:'c2-numb',raid:raid([GOBLIN,GOBLIN,GOBLIN,HOB],{maxAlive:4,hp:9,damage:.34})}],
+   ['stand',{type:'defeat',map:'village',count:7,at:PALISADE,raid:raid([GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,GOBLIN,GOBLIN],{maxAlive:5,hp:.38,damage:.6,fury:true}),uncounted:true,horde:true}],
+   ['dart',scene('village','c2-dart',{wait:.9,horde:true})],
+   ['numb',{type:'numb',horde:true,map:'village',at:PALISADE,chat:'c2-numb',raid:raid([GOBLIN,GOBLIN,GOBLIN,HOB],{maxAlive:4,hp:9,damage:.34})}],
    ['run',{type:'reach',map:'village',at:{x:PLACES.fallen.x,z:PLACES.fallen.z,radius:7},chat:'c2-run',chatWhen:'now'}],
    ['reach',scene('village','c2-reach',{wait:0})],
    ['close1',{type:'tend',map:'village',beat:vain('near','c2-close-1')}],
@@ -291,6 +293,9 @@ export function elenaJournal(lang){
   LORE:log=>log&&!log.finished&&log.hasReached('E30')?[]:['relief','bell','road'],
   // From here on the ribbon is on Joachim's arm; she ties it in the scene before (act1.js c2-meet, cue ribbon).
   RIBBON:'E22/cover',
+  // The summer nights at the palisade, and what is said with a number in it (data/chapter2/summer.js).
+  SUMMER:Object.freeze({...SUMMER,tying:TYING,words:Object.fromEntries(Object.keys(SUMMER_WORDS).map(key=>[key,SUMMER_WORDS[key][i]])),count:(night,counts,all)=>told(summerCount(night,counts,all))}),
+  COUNTED:Object.freeze({'c2-count':counts=>told(countLines(LINES['c2-count'],counts))}),
   // Tab after that evening.
   SILENCE:'c2-no-answer',
   TIPS:[tip('c2-relief','step:E26/plan')],
@@ -303,6 +308,10 @@ export function elenaJournal(lang){
    lesson('bolt',FIGHTS,{until:'quick',times:2,who:'elena',fight:true,target:'#attack-button'}),
    lesson('lance',FIGHTS,{until:'lance',who:'elena',fight:true,target:'#attack-button'}),
    lesson('dodge',FIGHTS,{until:'dodge',who:'elena',fight:true,close:4.5,target:'#dodge-button'}),
+   // His sword, the first time he is the one who begins: the first summer night at the palisade (party/summer-watch.js), or else the full moon's fight.
+   lesson('his-cut',HIS,{until:'cut',times:2,who:'joachim',fight:true,target:'#attack-button'}),
+   lesson('his-guard',HIS,{until:'guard',who:'joachim',fight:true,close:6,target:'#v03-ls-wrestle'}),
+   lesson('his-dodge',HIS,{until:'dodge',who:'joachim',fight:true,close:4.5,target:'#dodge-button'}),
    // The horse is theirs from here on, and its button stands there for the first time.
    lesson('ride',['E25/ride'],{until:'ride',target:'.v03-ride-toggle'}),
   ],
@@ -329,7 +338,8 @@ export function elenaJournal(lang){
    {at:'E25/rain',members:both,hour:15.5,weather:'rain',music:TENDER},
    {at:'E25/wake',members:both,hour:19.4,weather:'clear'},
    {at:'E26/plan',members:both,hour:14.5},
-   {at:'E26/raid',members:both,hour:17.6},
+   // It begins with him: nobody had been made to take his sword until then (user 2026-12-26). Tab is free as ever.
+   {at:'E26/raid',members:both,active:'joachim',hour:17.6},
    {at:'E26/captain',members:both,hour:18.8},
    {at:'E27/soup',members:['elena'],hour:20.6},
    {at:'E27/moon',members:both,hour:21.2,music:TENDER,place:POST},

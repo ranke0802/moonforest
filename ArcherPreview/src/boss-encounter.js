@@ -664,7 +664,7 @@ export class BossEncounter {
         if(breakGuard)hit.ignoreDefense=true;
         // Optional light-combo reaction (an edition sets combat.lightHit): normal
         // hits make smaller foes flinch and slide back a little.
-        const light=this.combat.lightHit,flinch=!!light&&!hit.heavy&&!shieldPush&&!light.skip?.includes(this.kind);
+        const light=this.combat.lightHit,flinch=!!light&&!hit.heavy&&!shieldPush&&!this.unshaken&&!light.skip?.includes(this.kind);
         const wasMourningArmored=this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!(this.brain.stagger>0)&&(this.brain.mode==='attack'||(this.brain.repositioning&&this.brain.moveKind==='charge'));
         const v03Heavy=Boolean(this.world?.gameplayV03===true&&hit.heavy&&!shieldPush);
         const bossRedPattern=v03Heavy&&isBossSuperArmorHeavy(this);

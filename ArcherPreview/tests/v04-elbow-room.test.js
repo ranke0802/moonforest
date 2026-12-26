@@ -11,7 +11,7 @@ test('she walks and runs straight at him from every side: he steps out of her wa
   const him=party.ally,from={x:him.x-Math.sin(turn)*2.8,z:him.z-Math.cos(turn)*2.8};hero.root.position.x=from.x;hero.root.position.z=from.z;hero.root.rotation.y=turn;frame();const at=party.ally,yaw=Math.atan2(at.x-from.x,at.z-from.z);hero.root.rotation.y=yaw;
   for(let i=0;i<60*6/speed;i++){hero.root.position.x+=Math.sin(yaw)*speed/60;hero.root.position.z+=Math.cos(yaw)*speed/60;frame();const p=party.ally;least=Math.min(least,Math.hypot(p.x-hero.root.position.x,p.z-hero.root.position.z));steps++;}
  }
- assert.ok(steps>500);assert.ok(least>.45,'nearest '+least.toFixed(2)+' m');assert.ok(party.beside,'he is known to whoever walks');party.dispose();
+ assert.ok(steps>500);assert.ok(least>.45,'nearest '+least.toFixed(2)+' m');assert.ok(Number.isFinite(party.besideAt?.x),'he is known to whoever walks');party.dispose();
 });
 
 test('a chapter begun anew has no blessing of the one before: stamina comes back at its own pace, and her light is ready (user 2026-12-25)',async t=>{

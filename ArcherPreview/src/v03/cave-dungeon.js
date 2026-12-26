@@ -10,7 +10,7 @@
 //       * Clue #2 (East Flooded Plaza, 35.5, 11.2): "Cracked Chalice of Healing"
 //       * Clue #3 (Alchemy Workshop, -34.2, -17.2): "Blood-Stained Alchemy Journal"
 //   - Oculus Sanctuary Isle Blessing Shrine (-22.5, 10.1): one-time 250G + full HP/stamina restoration
-//   - Discovering clues enriches Saint Elena's confrontation dialogue in the Boss Cathedral.
+//   - Each clue found is one thing Rika can call out to Saint Elena in the fight (elena-plea.js).
 import { TransformNode } from '@babylonjs/core';
 import { instantiateStaticMap } from '../static-map-instances.js';
 import { initializeVillageMeshopt } from '../village-meshopt.js';
@@ -103,6 +103,10 @@ export const CHAMBER2_KINDS = new Set(['ghoul-warrior', 'zombie', 'corrupted-wol
 
 const FALLBACK_DELAY_SECONDS = 1.25;
 
+// Her two thoughts about the relics (user 2026-12-26: nobody knew why to look for them). near: metres from the first one that can be
+// seen; sure: metres from which walls are not asked; after: seconds in the cave before it, every: seconds between two looks.
+export const RELIC_THOUGHT = Object.freeze({ near: 13, sure: 5, rise: 3.5, after: 2.5, every: 0.25 });
+
 async function resolveCaveManifestAsset(baseUrl, assetKey) {
   const res = await fetch(new URL('witch-cave.json', baseUrl));
   if (!res.ok) return null;
@@ -139,6 +143,8 @@ export function createCaveDungeon({
   touch = false,
   doc = globalThis.document,
   onModalChange = () => {},
+  // Rika to herself about the relics (data/chapter1.js 'cave-relic', 'cave-relic-read'): true once it is being said.
+  think = () => false,
 } = {}) {
   let key = 'v03-cave-dungeon-v1';
   let ch1Kills = 0;
@@ -146,6 +152,9 @@ export function createCaveDungeon({
   const killedIds = new Set();
   const foundClues = new Set();
   let shrineClaimed = false;
+  // What she has thought already (kept with the record), and whether the thought after the first relic is due.
+  const thought = new Set();
+  let readDue = false, lookIn = 0;
 
   // visit: { ground, root, items, instantiated, ownedNodes, ownedMeshes, ownedAssets, fallbackSources, elapsed, fallbackTriggered, serial }
   let visit = null;
@@ -179,6 +188,8 @@ export function createCaveDungeon({
     ch2Kills = 0;
     killedIds.clear();
     foundClues.clear();
+    thought.clear();
+    readDue = false;
     shrineClaimed = false;
     try {
       const raw = storage?.()?.getItem?.(key);
@@ -191,6 +202,7 @@ export function createCaveDungeon({
           for (const id of parsed.clues) if (CLUE_ART_URLS[id]) foundClues.add(id);
         }
         shrineClaimed = parsed.shrineClaimed === true;
+        if (Array.isArray(parsed.thought)) for (const id of parsed.thought) if (id === 'near' || id === 'read') thought.add(id);
       }
     } catch { /* fresh dungeon state */ }
   }
@@ -204,6 +216,7 @@ export function createCaveDungeon({
         ch2Kills,
         clues: [...foundClues],
         shrineClaimed,
+        thought: [...thought],
       }));
     } catch { /* storage optional */ }
   }
@@ -563,6 +576,7 @@ export function createCaveDungeon({
     const clue = nearClue;
     const newlyFound = !foundClues.has(clue.id);
     foundClues.add(clue.id);
+    if (newlyFound && !thought.has('read')) readDue = true;
     persist();
     api?.playSound?.('item', { volume: 0.75 });
     if (newlyFound) {
@@ -570,22 +584,6 @@ export function createCaveDungeon({
     }
     showClueModal(clue);
     return true;
-  }
-
-  // Enriches Elena's opening dialogue when the player has uncovered Saint Elena's relics in the dungeon
-  function enhanceElenaStartLines(lines) {
-    if (!Array.isArray(lines) || !lines.length || foundClues.size === 0) return lines;
-    const extra = [];
-    if (foundClues.has('prayer-book') || foundClues.has('chalice')) {
-      extra.push({ who: '나', text: t('caveDungeon.elenaClueLine1'), burst: false });
-    }
-    if (foundClues.has('alchemy-journal')) {
-      extra.push({ who: '나', text: t('caveDungeon.elenaClueLine2'), burst: false });
-      extra.push({ who: '엘레나', text: t('caveDungeon.elenaClueReply'), burst: false });
-    }
-    if (!extra.length) return lines;
-    const insertAt = Math.min(3, lines.length);
-    return [...lines.slice(0, insertAt), ...extra, ...lines.slice(insertAt)];
   }
 
   function setPromptFor(clue) {
@@ -608,8 +606,32 @@ export function createCaveDungeon({
       : null;
   }
 
+  // Why she looks for them: said when the first can be seen, and again once she has read one. Nothing waits on either.
+  function thinkOfRelics(step, player) {
+    if (readDue) {
+      if (think('cave-relic-read', null) === true) { readDue = false; thought.add('read'); persist(); }
+      return;
+    }
+    if (thought.has('near') || foundClues.size > 0 || visit.elapsed < RELIC_THOUGHT.after || (lookIn -= step) > 0) return;
+    lookIn = RELIC_THOUGHT.every;
+    const nav = world()?.navigation;
+    for (const clue of visit.clues) {
+      const d = Math.hypot(player.x - clue.spec.x, player.z - clue.spec.z);
+      if (d > RELIC_THOUGHT.near || Math.abs((player.y ?? clue.altarY) - clue.altarY) > RELIC_THOUGHT.rise) continue;
+      // The slab is solid itself: the way is asked for up to a step before it.
+      if (d > RELIC_THOUGHT.sure) {
+        const k = 1 - 1.6 / d, to = { x: player.x + (clue.spec.x - player.x) * k, z: player.z + (clue.spec.z - player.z) * k };
+        if (nav?.segmentClear?.(player, to, 0.1) === false) continue;
+      }
+      if (think('cave-relic', clue.spec) === true) { thought.add('near'); persist(); }
+      return;
+    }
+  }
+
   function release() {
     visitSerial++;
+    readDue = false;
+    lookIn = 0;
     closeModal();
     updateHudChip(false);
     setPromptFor(null);
@@ -631,6 +653,8 @@ export function createCaveDungeon({
         ch2Kills = 0;
         killedIds.clear();
         foundClues.clear();
+        thought.clear();
+        readDue = false;
         shrineClaimed = false;
         try { storage?.()?.removeItem?.(key); } catch { /* optional */ }
       } else {
@@ -646,8 +670,7 @@ export function createCaveDungeon({
     noteDefeat,
     inspectNear,
     closeModal,
-    enhanceElenaStartLines,
-    update(dt, { mapId, player = null, free = true, relics = true } = {}) {
+    update(dt, { mapId, player = null, free = true, relics = true, cleared = false } = {}) {
       const w = world();
       if (mapId !== 'witch-cave' || !w?.scene) {
         if (visit || hudChip?.hidden === false) release();
@@ -701,6 +724,7 @@ export function createCaveDungeon({
         }
       }
       setPromptFor(closest);
+      if (player && free && relics && !cleared && !modalOpen && !w.elenaDomainActive) thinkOfRelics(step, player);
     },
     release,
     dispose() {

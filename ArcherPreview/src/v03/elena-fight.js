@@ -57,6 +57,7 @@ import {setMourningNight} from '../mourning-night.js';
 import {createSaintFallPose} from './elena-fall-pose.js';
 import {createElenaDomain,DOMAIN_CRACK_SECONDS} from './elena-domain.js';
 import {playElenaSfx} from './elena-sfx.js';
+import {createElenaPlea} from './elena-plea.js';
 import {reducedMotion} from './accessibility.js';
 
 
@@ -154,7 +155,7 @@ const FIT={need:0,tan:0};
 // The camera on `from`'s side of `to`, looking at it (ArcRotate alpha).
 const alphaFrom=(from,to)=>Math.atan2(from.z-to.z,from.x-to.x);
 
-export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>key,onStage=()=>{},onCutEnd=()=>{},playScene=()=>Promise.resolve(),cancelScene=()=>{},introduced=()=>false,turnSeen=()=>false,onTurnSeen=()=>{},ground=()=>0,reduced=reducedMotion,makeVivian=createVivianVisual,suppressor=()=>null,savedPhase=()=>1,savePhase=()=>{}}){
+export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>key,onStage=()=>{},onCutEnd=()=>{},playScene=()=>Promise.resolve(),cancelScene=()=>{},introduced=()=>false,turnSeen=()=>false,onTurnSeen=()=>{},ground=()=>0,reduced=reducedMotion,makeVivian=createVivianVisual,suppressor=()=>null,savedPhase=()=>1,savePhase=()=>{},relic=()=>false,touch=false,lang=()=>null}){
  const F=ELENA_FIGHT;
  // camera/fov/target: the camera as the cut found it, put back by end().
  const cut={active:false,done:false,kind:null,time:0,revealAt:null,radius:null,limit:null,lower:null,beta:null,betaLimit:null,alpha:null,veil:null,veilOn:false,held:null,lineSaid:false,introShot:-1,
@@ -187,6 +188,8 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  const anchor={foe:null,visual:{get position(){return anchor.foe?.actor?.position??null;},height:ELENA_SIZE.bodyHeight}};
  const over=(foe,height)=>{anchor.foe=foe;anchor.visual.height=height;return anchor;};
  const isFightStep=step=>step?.id===F.step&&step.kind==='elena';
+ // What the relics of the cave say to her (elena-plea.js).
+ const plea=createElenaPlea({api,relic,line,say,t,touch,lang,over:foe=>over(foe,foe.phase===2?MOURNING_SIZE.bodyHeight:ELENA_SIZE.bodyHeight)});
  const frame=()=>frameDom??=createCinemaFrame(doc);
  // The arms and the rift: made (and compiled) on arriving in the cave; made on first use otherwise.
  function effects(){
@@ -258,7 +261,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   cut.veil?.classList.toggle('is-on',on);
  }
  function start(kind,x,y,z){
-  const camera=api.world?.camera;
+  const camera=api.world?.camera;plea.hush();
   cut.active=true;cut.kind=kind;cut.time=0;cut.revealAt=null;cut.opened=cut.scored=false;cut.staged=cut.asked=cut.wiped=false;cut.seconds=cut.late=cut.after=0;cut.lineSaid=false;cut.pulsed=false;cut.flashed=false;cut.domainFired=false;cut.titled=false;cut.shake=0;
   if(kind==='turn'){savePhase(2);turn.t=0;cut.short=turnSeen()===true||reduced()===true;}
   cut.radius=camera?.radius??null;cut.limit=camera?.upperRadiusLimit??null;cut.lower=camera?.lowerRadiusLimit??null;cut.beta=camera?.beta??null;cut.betaLimit=camera?.upperBetaLimit??null;cut.alpha=camera?.alpha??null;
@@ -933,6 +936,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
      dom.update(dt,{player,boss:second});
     }
    }
+   if(fightStep&&stage>0)plea.update(dt,stage===2?second:first);else plea.hush();
    if(stage===2&&second&&second.brain.hp<=0&&!fall.phase){
     const p=second.actor.position,from=player?.position;
     fall.at.x=p.x;fall.at.z=p.z;
@@ -966,12 +970,15 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   // Trigger a mirror-floor shockwave (e.g., on parry / shield-push posture break) when domain is live.
   triggerDomainShockwave(pos=null,options=undefined){fx?.domain?.triggerShockwave?.(pos,options);},
   // Map left or the run stopped: nothing held, the camera back, blocks, frame and effects gone.
-  resetCombat(){halfSaid=false;fx?.domain?.reset?.();},
-  reset(){end(false);cut.done=false;cut.introDone=false;fall.phase=null;fall.done=false;fall.talking=false;fall.warmed=false;stage=0;halfSaid=false;anchor.foe=null;disposeEffects();frameDom?.dispose();frameDom=null;},
+  resetCombat(){halfSaid=false;plea.reset();fx?.domain?.reset?.();},
+  reset(){plea.reset();end(false);cut.done=false;cut.introDone=false;fall.phase=null;fall.done=false;fall.talking=false;fall.warmed=false;stage=0;halfSaid=false;anchor.foe=null;disposeEffects();frameDom?.dispose();frameDom=null;},
   dispose(){this.reset();},
+  // The button while she gathers a great spell and there is a relic to speak of (story.js shows it), and what it does.
+  get pleaPrompt(){return cut.active||!fightStep?null:plea.prompt;},
+  plead(){return !cut.active&&fightStep&&plea.call();},
   // For tests and the studio: the cut's state and its pieces.
   parts(){return {cut,fx};},
-  inspect(){return {stage,cut:cut.active?{kind:cut.kind,time:+cut.time.toFixed(2),reveal:cut.revealAt,held:!!cut.held,shake:+cut.applied.toFixed(3)}:null,cutDone:cut.done,fall:fall.phase,fallDone:fall.done,halfSaid,effects:!!fx,
+  inspect(){return {stage,cut:cut.active?{kind:cut.kind,time:+cut.time.toFixed(2),reveal:cut.revealAt,held:!!cut.held,shake:+cut.applied.toFixed(3)}:null,cutDone:cut.done,fall:fall.phase,fallDone:fall.done,halfSaid,effects:!!fx,plea:plea.inspect(),
    endingShot:fall.shot?Object.keys(ENDING_SHOTS).find(key=>ENDING_SHOTS[key]===fall.shot):null,
    ending:fall.phase==='collapse'?{clip:fall.end.clip,sweep:+fall.end.sweep.toFixed(3),gentle:fall.end.gentle}:null,
    domain:fx?.domain?.inspect?.()??null};},

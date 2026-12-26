@@ -14,6 +14,9 @@ export const ALLY=Object.freeze({
  // Standing, he turns to whom he looks at (party.js) once they have been further aside than a neck goes for a moment:
  // start, stop: radians aside; wait: seconds; rate: radians a second.
  regard:Object.freeze({start:.95,stop:.12,wait:.55,rate:2.3}),
+ // Relieved (party.js swap): behind whoever stepped in, eyes on the foe, no blow and no light of theirs for `seconds`; back: metres behind;
+ // out, in: from how far off the place they go to it and how near is there; pace, run: metres a second; health, breath: times as fast as else.
+ rest:Object.freeze({seconds:3.8,back:2.3,out:.9,in:.3,far:3.2,pace:2.1,run:4.6,alarm:16,health:8,breath:2.5}),
  radius:.34,repath:.6,stuck:2.6,
 });
 import {DUEL,foeBody} from './party-duelist.js';
@@ -23,7 +26,8 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),flat=(a,b)=>Math.hypot(a.x-b.x
 export function createAlly({style='blade',random=Math.random,duelist=null,close=()=>false}={}){
  const self={x:0,z:0,yaw:0},before={x:0,z:0},goal={x:0,z:0};
  const out={gait:'idle',act:null,target:null,speed:0,face:null,placed:false};
- let focus=null,focusFor=0,speed=0,wait=.6,healWait=4,path=null,pathAt=0,clock=0,stuck=0,moving=false,busy=0,side=1,sideFor=0,target=null,post=false,fought=0,aside=0,turning=false;
+ let focus=null,focusFor=0,speed=0,wait=.6,healWait=4,path=null,pathAt=0,clock=0,stuck=0,moving=false,busy=0,side=1,sideFor=0,target=null,post=false,fought=0,aside=0,turning=false,resting=0,restGoes=false,awayX=0,awayZ=1;
+ const hop={t:0,seconds:0,x0:0,z0:0,x1:0,z1:0};
  const between=([a,b])=>a+random()*(b-a);
  const alive=foe=>!!foe?.active&&foe.brain?.hp>0&&foe.renderVisible!==false;
  // Whom to go for: the one the leader has just struck (from anywhere in sight), then whoever is at the leader's throat,
@@ -61,15 +65,36 @@ export function createAlly({style='blade',random=Math.random,duelist=null,close=
   if(turning?far<=R.stop:far<R.start){aside=0;turning=false;}else if(!turning&&(aside+=dt)>=R.wait)turning=true;
   if(!turning)return false;self.yaw=wrap(self.yaw+Math.max(-R.rate*dt,Math.min(R.rate*dt,off)));out.gait='turn';return true;
  }
+ // Behind the leader, on the side away from the foe that is nearest to them.
+ function recede(dt,leader,foes,navigation,limit){
+  const R=ALLY.rest;resting-=dt;let foe=null,near=R.alarm;if(foes)for(const one of foes){if(!alive(one))continue;const d=flat(one.actor.position,leader);if(d<near){near=d;foe=one;}}
+  if(!foe){resting=0;return false;}
+  const p=foe.actor.position,k=Math.min(1,dt*4),d=Math.max(.2,near);awayX+=((leader.x-p.x)/d-awayX)*k;awayZ+=((leader.z-p.z)/d-awayZ)*k;const l=Math.hypot(awayX,awayZ)||1;
+  goal.x=leader.x+awayX/l*R.back;goal.z=leader.z+awayZ/l*R.back;const gap=flat(self,goal),toward=Math.atan2(p.x-self.x,p.z-self.z);if(restGoes?gap<R.in:gap>R.out)restGoes=!restGoes;
+  if(restGoes){
+   out.speed=walk(goal,gap>R.far?R.run:R.pace,dt,navigation,limit);
+   if(gap>R.far)out.gait='run';else if(Math.abs(wrap(out.face-toward))>1.9){out.gait='back';out.face=toward;}else out.gait=out.speed>.25?'walk':'idle';
+  }else{speed=0;stuck=0;out.face=toward;}
+  // Another of them stands there: beside it, not in it.
+  for(const one of foes){
+   if(!alive(one))continue;const q=one.actor.position,room=foeBody(one)+.42,dx=self.x-q.x,dz=self.z-q.z,off=Math.hypot(dx,dz);if(off>=room)continue;
+   before.x=self.x;before.z=self.z;const by=Math.min(room-off,dt*5),x=off>1e-3?dx/off:awayX/l,z=off>1e-3?dz/off:awayZ/l;self.x+=x*by;self.z+=z*by;navigation?.constrain?.(self,before,ALLY.radius,limit?.(before));
+  }
+  return true;
+ }
+ const turned=rate=>{if(out.face!==null){const turn=wrap(out.face-self.yaw);self.yaw=wrap(self.yaw+Math.max(-rate,Math.min(rate,turn)));}return out;};
  return {
   // Nobody plays (somebody is talking in the plain window): he stands, and turns to `at`.
   stay(dt,at=null){out.act=null;out.face=null;out.placed=false;out.speed=0;out.gait='idle';moving=false;speed=0;stuck=0;if(at)regard(dt,at);return out;},
   self,get target(){return target;},get busy(){return busy>0;},get style(){return style;},get pace(){return out.gait==='turn'?0:out.speed;},
   // At a post of their own until the leader comes near (a companion met on the way).
   stand(){post=true;},get posted(){return post;},
-  set(x,z,yaw){duelist?.reset();post=false;self.x=x;self.z=z;self.yaw=yaw;speed=0;path=null;stuck=0;moving=false;busy=0;target=null;wait=.5;},
+  set(x,z,yaw){duelist?.reset();post=false;hop.t=resting=0;restGoes=false;self.x=x;self.z=z;self.yaw=yaw;speed=0;path=null;stuck=0;moving=false;busy=0;target=null;wait=.5;},
+  // Relieved: x, z: the way from the foe, one metre long; to {x,z}: where the step back ends, in `quick` seconds.
+  relieve(x,z,to=null,quick=0){resting=ALLY.rest.seconds;awayX=x;awayZ=z;restGoes=false;busy=0;target=focus=null;focusFor=0;duelist?.leave();if(to&&quick>0){hop.t=hop.seconds=quick;hop.x0=self.x;hop.z0=self.z;hop.x1=to.x;hop.z1=to.z;}},
+  get resting(){return resting>0;},
   // The leader has struck this foe: go for it, wherever it is, and do not wait for a next breath.
-  assist(foe){if(!alive(foe))return;if(focus!==foe)wait=Math.min(wait,.12);focus=foe;focusFor=ALLY.assist.seconds;post=false;},
+  assist(foe){if(!alive(foe)||resting>0)return;if(focus!==foe)wait=Math.min(wait,.12);focus=foe;focusFor=ALLY.assist.seconds;post=false;},
   get focus(){return focus;},get duelist(){return duelist;},
   // The body is doing something for this long (a stroke, a cast, a fall).
   hold(seconds){busy=seconds;},
@@ -82,6 +107,9 @@ export function createAlly({style='blade',random=Math.random,duelist=null,close=
   update(dt,{leader,foes=null,navigation=null,limit=null,calm=false,alert=true,unblessed=false,regards=null}){
    clock+=dt;focusFor=Math.max(0,focusFor-dt);busy=Math.max(0,busy-dt);wait=Math.max(0,wait-dt);healWait=Math.max(0,healWait-dt);sideFor-=dt;
    out.act=null;out.face=null;out.placed=false;out.speed=0;out.gait='idle';
+   if(hop.t>0){
+    hop.t=Math.max(0,hop.t-dt);const u=1-hop.t/hop.seconds,k=u*(2-u),x=hop.x0+(hop.x1-hop.x0)*k,z=hop.z0+(hop.z1-hop.z0)*k;out.speed=dt>0?Math.hypot(x-self.x,z-self.z)/dt:0;self.x=x;self.z=z;out.gait='back';out.placed=true;out.target=null;return out;
+   }
    const F=ALLY.follow,gap=flat(self,leader);
    if(post){if(gap<9)post=false;else{out.target=null;return out;}}
    if(gap>(focus?ALLY.assist.reach+4:F.lost)||stuck>ALLY.stuck){
@@ -90,6 +118,7 @@ export function createAlly({style='blade',random=Math.random,duelist=null,close=
     self.x=free.x;self.z=free.z;self.yaw=leader.yaw;stuck=0;path=null;speed=0;out.placed=true;
    }
    if(busy>0){out.target=target;return out;}
+   if(resting>0&&recede(dt,leader,foes,navigation,limit)){out.target=null;return turned(9*dt);}
    const rule=style==='light'&&close()?ALLY.beside:ALLY[style],foe=calm?(target=null):choose(foes,leader,rule.seek,alert);out.target=foe;if(!foe)duelist?.leave();
    if(style==='light'&&!calm&&foes&&leader.hurt>=rule.heal&&healWait<=0&&gap<12){healWait=rule.healWait;wait=Math.max(wait,.8);out.act='heal';return out;}
    fought=foe&&alert?fought+dt:0;if(style==='light'&&!calm&&unblessed&&fought>rule.bless&&gap<12){fought=0;wait=Math.max(wait,.5);out.act='bless';return out;}

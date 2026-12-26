@@ -12,7 +12,7 @@
 import {t,speaker} from './i18n.js';
 import {ENEMY_ARENA_RADIUS,enemyLimitAt} from '../world-limits.js';
 import {stacklessError} from '../map-load-lifetime.js';
-import {V03_MONSTER_HP_MULTIPLIER} from './monster-hp.js';
+import {CHAPTER_ONE_HP,V03_MONSTER_HP_MULTIPLIER} from './monster-hp.js';
 
 const STORE_KEY='v03-waves-v1';
 export const WAVE_KINDS=Object.freeze({goblin:'goblin-warrior',archer:'goblin-archer',elite:'hobgoblin-boss'});
@@ -38,7 +38,7 @@ export function waveQueue(row,kinds=WAVE_KINDS){
 export function wavePlan(step,stage){
  const row=step?.stages?.[stage-1];if(!row)return null;
  const kinds={...WAVE_KINDS,...step.kinds};
- return {stage,queue:waveQueue(row,kinds),hp:row.hp??1,damage:row.damage??1,elite:{...WAVE_ELITE,...step.elite},eliteKind:kinds.elite,
+ return {stage,queue:waveQueue(row,kinds),hp:row.hp??1,damage:row.damage??1,elite:{...WAVE_ELITE,...step.elite},eliteKind:kinds.elite,kindHp:CHAPTER_ONE_HP,
   at:step.at,from:step.from,maxAlive:Math.max(1,step.maxAlive??6)};
 }
 
@@ -57,6 +57,13 @@ function spot(navigation,point,index,spacing,dx,dz,frontZ){
 }
 const cancelled=()=>stacklessError(()=>Object.assign(new Error('wave cancelled'),{name:'AbortError'}));
 
+// plan.fury: "다쳐도 물러서질 않아요" (chapter 2, E30; user 2026-12-26). An ordinary cut hurts it and stops nothing it does, it is not pushed
+// back by one and never steps back of itself. A heavy blow still throws it down: that is how such a one is held off.
+export function enrage(enc){
+ const b=enc.brain;if(!b)return;enc.unshaken=true;b.retreatCooldown=Infinity;const hit=b.hit;
+ b.hit=function(how={}){return hit.call(this,how.heavy||how.stun||how.knockdown||how.forceDown?how:{...how,keepPattern:true});};
+}
+
 // tune: the stage's scale on one foe (HP once; damage on every hit and shot).
 export function tuneWaveFoe(enc,kind,plan){
  const elite=kind===plan.eliteKind,hpScale=plan.hp*(elite?plan.elite.hp:1)*(plan.kindHp?.[kind]??1),damageScale=plan.damage*(elite?plan.elite.damage:1);
@@ -68,7 +75,7 @@ export function tuneWaveFoe(enc,kind,plan){
   const v03Mul=enc.world?.gameplayV03===true?V03_MONSTER_HP_MULTIPLIER:1;
   if(enc.brain){enc.brain.maxHp=enc.brain.hp=Math.max(1,Math.round(base.hp*hpScale*v03Mul));}
  }
- enc.waveElite=elite;enc.v03Tuned=true;
+ enc.waveElite=elite;enc.v03Tuned=true;if(plan.fury)enrage(enc);
  // One of a raid on the village: it may turn to the villagers who fight (militia/militia-prey.js).
  enc.raider=true;
 }
@@ -81,7 +88,7 @@ export function createWaveRaid({world,battle,getPlayer,onDefeat,loadEnemies,load
   const r=run,record=r?.byId.get(event.id);
   if(!record||record.killed)return;
   record.killed=true;r.killed++;
-  onDefeat?.({...event,family:r.plan.family==='own'?event.kind:'goblin',wave:r.plan.stage});
+  onDefeat?.({...event,family:r.plan.family==='own'?event.kind:'goblin',wave:r.plan.stage,...(r.plan.purse===false?{purse:false}:{})});
  }
  function getFactory(){
   return factoryJob??=Promise.resolve().then(loadEnemies).then(module=>{

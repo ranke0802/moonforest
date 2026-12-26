@@ -1,3 +1,4 @@
+import {CHAPTER_ONE_HP} from './monster-hp.js';
 // Chapter-one camps use the existing forest paths and cave clearings.
 // Keep the arrival, the cave mouth and Elena's arena free for story staging.
 const camp = (id, x, z, members) => members.map(([kind, dx, dz], i) =>
@@ -39,6 +40,11 @@ export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBe
     onDefeat({...event,family:chapterQuestFamily(event.kind)});
   }
   let enemies, beasts;
+  // Chapter 1's goblins are lighter (monster-hp.js); while chapter 2 is told the same camps keep the health they had.
+  function soften(foe,kind){
+    const share=world.v03?.laterChapter===true?1:CHAPTER_ONE_HP[kind]??1,brain=foe?.brain;
+    if(share!==1&&brain?.maxHp>0)brain.hp=brain.maxHp=Math.round(brain.maxHp*share);
+  }
   // The 4 Hz sweep of the live foes: Map.forEach visits, and skips deleted, entries as for...of does.
   let sweepFrom=null;
   function sweepFoe(handle,id){
@@ -117,7 +123,7 @@ export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBe
       pending=request;
       const ours=()=>current()&&!request.cancelled&&!resting;
       return Promise.resolve().then(()=>ours()?factory.create({...chosen,player,isCurrent:ours}):null)
-        .then(handle=>{if(!handle)return;if(!ours()||live.has(chosen.id)){handle.dispose();return;}live.set(chosen.id,handle);handle.encounter.questFamily=chapterQuestFamily(chosen.kind);})
+        .then(handle=>{if(!handle)return;if(!ours()||live.has(chosen.id)){handle.dispose();return;}live.set(chosen.id,handle);soften(handle.encounter,chosen.kind);handle.encounter.questFamily=chapterQuestFamily(chosen.kind);})
         .catch(error=>{if(ours()){failures++;lastError=chosen.id+': '+String(error?.message??error).slice(0,120);retry.set(chosen.id,age+15);onError('[MoonForest] '+chosen.id,error);}})
         .finally(()=>{if(pending===request)pending=null;});
     },

@@ -27,14 +27,17 @@ export const BELL=Object.freeze({node:'v03-scenery-watch-bell',x:9.3,z:48.35,top
 // Who comes to which fight. share: what the villagers do together beside what everyone the player brings does (measured while
 // the fight goes on). ring: who runs to the bell. spare: they wear a foe down and leave the last blow: the two of the story count
 // theirs themselves ("넷. 성녀님은요?" "셋이요").
+// after: that many have to fall first: until then the two stand alone, with whoever owes her (below). Then the bell rings.
 //  E22: nobody. He holds the gate alone when she comes: that is what the act is about (two guards beside him and in the picture of
 //  their first words, seen 2026-12-24); the watch is out at the west fence, as he says for Halian afterwards. E24: the guards are in bed, Jeffrey
 //  sees the lights. E28 is not in the village, and from E30 on nobody comes: that is the story.
 export const CALLS=Object.freeze({
  W01:Object.freeze({who:['guard-1','guard-2','youth','chief','innkeeper','smith'],ring:'guard-1',share:.40}),
  'E24/hold':Object.freeze({who:['youth','guard-1','guard-2'],ring:'youth',share:.26,spare:true}),
- 'E26/raid':Object.freeze({who:['guard-1','guard-2','youth','chief','innkeeper','smith','halian'],ring:'guard-1',share:.30}),
+ 'E26/raid':Object.freeze({who:['guard-1','guard-2','youth','chief','innkeeper','smith','halian'],ring:'guard-1',share:.30,after:4}),
 });
+// Whom her light has healed (chapter 2) is there from the beginning of the next fight, hurt or not: health beside his own (user 2026-12-26). Once.
+export const OWING=Object.freeze({health:1.25});
 // Days (in the game's own count; told: in a chapter whose days are its quests) a bad wound keeps somebody out of the fights; her light after a fight takes one of them away.
 export const HEALING=Object.freeze({days:1,told:2,light:1,reach:3.6,fightReach:7,fightShare:.34});
 // Where the wounded live until they are well: fighter id -> {x, z, yaw, pose:'stand'|'sit'} on the village map: on the foot of a cot,
@@ -66,7 +69,7 @@ export const guards2=away=>{
 const LANG={ko:0,en:1,ja:2,zh:3,vi:4};
 export const wordsOf=(rows,lang)=>rows.map(row=>row[LANG[lang]??1]);
 export const IDLE_LINES=Object.freeze({
- 'guard-idle-1':[['성문은 저희가 봅니다. 낮에는요. …밤에도 보고요.','We watch the gate. By day. …By night, too.','門は俺たちが見ています。昼は。…夜もです。','门由我们看着。白天看。……晚上也看。','Cổng để chúng tôi canh. Ban ngày. …Ban đêm cũng vậy.']],
+ 'guard-idle-1':[['성문은 저희가 밤낮으로 봅니다. 걱정 마십시오.','We watch the gate day and night. Don’t worry.','門は俺たちが昼も夜も見ています。ご安心を。','城门我们白天黑夜都看着。放心吧。','Cổng để chúng tôi canh cả ngày lẫn đêm. Cứ yên tâm.']],
  'guard-idle-2':[['종소리가 나면 창부터 잡으세요. 저희는 그렇게 배웠습니다.','When the bell rings, reach for a spear first. That is how we were taught.','鐘が鳴ったら、まず槍を取れ。俺たちはそう教わりました。','钟一响，先抓长枪。我们就是这么学的。','Nghe chuông là chộp lấy giáo trước đã. Chúng tôi được dạy vậy.']],
  'c2-idle-guard-1':[['성녀님, 이쪽은 바람이 찹니다. 안쪽 길로 다니세요.','It’s windy on this side, my lady. Take the inner path.','聖女様、こちらは風が冷たいです。内側の道をどうぞ。','圣女大人，这边风凉。请走里面的路。','Thánh nữ, phía này gió lạnh. Người đi đường trong nhé.']],
  'c2-idle-guard-2':[['종이 울리면 저희가 먼저 뜁니다. 그러라고 있는 사람들이니까요.','When the bell rings, we run first. That’s what we’re here for.','鐘が鳴れば、俺たちが真っ先に走ります。そのためにいるんですから。','钟一响，我们先跑过去。我们就是干这个的。','Chuông vang là chúng tôi chạy trước. Chúng tôi ở đây vì việc đó mà.']],
@@ -81,15 +84,17 @@ export const SHOUTS=Object.freeze({
  halian:[['…뒤는 내가 본다.','…I’ll watch the rear.','…後ろは俺が見る。','……后面我来看。','…Phía sau để ta.']],
  'guard-1':[['옆을 비우지 마!!','Close the gap!!','脇を空けるな！！','别空出侧面！！','Đừng để hở sườn!!']],
  'guard-2':[['여기는 막았습니다!','This side holds!','こっちは抑えました！','这边守住了！','Bên này giữ được rồi!']],
+ // Said by whoever owes her, instead of his own first word.
+ owed:[['성녀님 덕분에 나았습니다! 제가 앞에 설게요!','The saint healed me! I’ll take the front!','聖女様のおかげで治りました！俺が前に立ちます！','多亏圣女大人，我的伤好了！我来站前面！','Nhờ Thánh nữ mà tôi khỏi rồi! Để tôi đứng phía trước!'],['이제 멀쩡합니다! 같이 막겠습니다!','I’m well again! I’ll hold them off with you!','もう大丈夫です！一緒に防ぎます！','我已经没事了！我来一起守！','Tôi khỏe lại rồi! Tôi sẽ cùng chặn chúng!']],
  down:[['윽… 난 됐어, 앞을 봐!','Ugh… I’m fine. Eyes front!','くっ…俺はいい、前を見ろ！','呃……别管我，看前面！','Ự… Kệ tôi, nhìn phía trước!'],['다리가… 말을 안 듣네.','My leg… it won’t listen.','足が…言うことを聞かない。','腿……不听使唤了。','Chân… không nghe lời nữa.']],
  healed:[['고맙습니다. 한결 낫네요.','Thank you. That’s much better.','ありがとうございます。だいぶ楽になりました。','谢谢。好多了。','Cảm ơn. Đỡ nhiều rồi.']],
 });
 // What a wounded one says when spoken to and nothing of the story waits. any: whoever has none of their own.
 export const WOUNDED=Object.freeze({
- any:[['괜찮습니다. 이삼일이면 낫는답니다.','I’m all right. Two or three days, they say.','大丈夫です。二、三日で治るそうです。','没事。说是两三天就好。','Không sao. Nghe bảo hai ba ngày là lành.'],['웃으면 옆구리가 당겨요. 웃기지만 마세요.','It pulls when I laugh. So don’t make me laugh.','笑うと脇腹が引きつるんです。笑わせないでください。','一笑肋下就疼。别逗我笑就行。','Cười là đau sườn. Đừng chọc tôi cười nhé.']],
+ any:[['괜찮습니다. 이삼일이면 낫는답니다.','I’m all right. Two or three days, they say.','大丈夫です。二、三日で治るそうです。','没事。说是两三天就好。','Không sao. Nghe bảo hai ba ngày là lành.'],['옆구리가 아직 좀 당겨요. 며칠 쉬면 된대요.','My side still pulls a little. A few days’ rest, they say.','脇腹がまだ少し痛みます。何日か休めばいいそうです。','肋下还有点扯着疼。说是歇几天就好。','Sườn vẫn còn hơi căng. Nghe bảo nghỉ vài ngày là được.']],
  youth:[['스치기만 했어요. …진짜예요. 누우면 좀 아프고요.','Just a scratch. …Really. It only hurts when I lie down.','かすっただけです。…本当ですよ。寝ると少し痛いですけど。','只是擦伤。……真的。躺下才有点疼。','Chỉ sượt qua thôi. …Thật mà. Nằm xuống mới hơi đau.'],['내일은 저도 다시 설 수 있어요. 아마도요.','I’ll be back on my feet tomorrow. Probably.','明日にはまた立てます。たぶん。','明天我又能站岗了。大概吧。','Mai em lại đứng gác được. Chắc thế.']],
- chief:[['늙은 몸이라 좀 더디 낫는군. 사람들에게는 말하지 말게.','Old bodies mend slowly. Don’t tell the others.','老いた体は治りが遅い。皆には言わんでくれ。','老骨头好得慢。别告诉大伙。','Thân già lành chậm. Đừng nói với mọi người.'],['다들 무사하니 이 정도는 싸게 먹힌 걸세.','Everyone is safe. This was a small price.','皆が無事なら、これくらい安いものだ。','大家都平安，这点伤算便宜了。','Mọi người bình an, thế này là rẻ rồi.']],
- innkeeper:[['국자는 왼손으로도 들 수 있어요. 가게는 열어야죠.','I can hold a ladle in my left hand. The inn stays open.','おたまは左手でも持てます。店は開けないと。','汤勺左手也拿得动。店总得开。','Tay trái vẫn cầm được muôi. Quán vẫn phải mở.'],['다음엔 문을 더 두껍게 할래요.','Next time I’ll have a thicker door.','次は戸をもっと厚くします。','下回我把门做厚点。','Lần sau ta làm cửa dày hơn.']],
- smith:[['망치질은 못 해도 불은 볼 수 있지.','I can’t swing a hammer, but I can mind the fire.','槌は振れんが、火の番ならできる。','锤子抡不动，看火还行。','Không quai búa được thì vẫn trông lửa được.'],['쇠는 두드리면 단단해지는데, 사람은 아프기만 하군.','Hammer iron and it hardens. Hammer a man and he only aches.','鉄は叩けば強くなる。人は痛いだけだな。','铁越打越硬，人只是疼。','Sắt càng nện càng cứng, người thì chỉ thấy đau.']],
+ chief:[['늙은 몸이라 좀 더디 낫는군. 사람들에게는 말하지 말게.','Old bodies mend slowly. Don’t tell the others.','老いた体は治りが遅い。皆には言わんでくれ。','老骨头好得慢。别告诉大伙。','Thân già lành chậm. Đừng nói với mọi người.'],['다들 무사하니 됐네. 나는 괜찮아.','Everyone is safe. That’s enough. I’m fine.','皆が無事ならそれでいい。私は大丈夫だ。','大家都平安就好。我没事。','Mọi người bình an là được. Ta không sao.']],
+ innkeeper:[['국자는 왼손으로도 들 수 있어요. 가게는 열어야죠.','I can hold a ladle in my left hand. The inn stays open.','おたまは左手でも持てます。店は開けないと。','汤勺左手也拿得动。店总得开。','Tay trái vẫn cầm được muôi. Quán vẫn phải mở.'],['조금만 쉬면 돼요. 걱정 말고 가세요.','I just need a little rest. Don’t worry about me.','少し休めば大丈夫。心配しないで行って。','歇一会儿就好。别担心，去忙吧。','Nghỉ một chút là được. Đừng lo, đi đi.']],
+ smith:[['망치질은 못 해도 불은 볼 수 있지.','I can’t swing a hammer, but I can mind the fire.','槌は振れんが、火の番ならできる。','锤子抡不动，看火还行。','Không quai búa được thì vẫn trông lửa được.'],['어깨가 좀 결린다. 며칠이면 낫겠지.','My shoulder’s stiff. A few days and it’ll be right.','肩が少しこわばる。何日かすれば治るだろう。','肩膀有点僵。过几天就好了。','Vai hơi cứng. Vài hôm là khỏi thôi.']],
  halian:[['…별것 아니야. 보지 마.','…It’s nothing. Don’t look.','…大したことじゃない。見るな。','……没什么。别看。','…Không có gì. Đừng nhìn.']],
 });

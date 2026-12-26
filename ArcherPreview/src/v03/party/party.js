@@ -15,7 +15,7 @@ import {setLeathers} from '../riding-saddle.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {t} from '../i18n.js';
 import {ALLY,createAlly} from './party-ally.js';
-import {createDuelist} from './party-duelist.js';
+import {createDuelist,foeBody} from './party-duelist.js';
 import {createPartyFencer} from './party-fencer.js';
 import {createPartyBody} from './party-body.js';
 import {ELENA_PACE,HER_FALL,elenaMotionOn,neckTo,throwOf} from '../elena-motion.js';
@@ -29,6 +29,7 @@ import {SWORD_SADDLE,SWORD_SEAT,createPartySword,wornSeat} from './party-sword.j
 import {allyBolt,allyCut,allySwing,lightBolt,lightLance} from '../strike-power.js';
 import {POSES,createActorPose,layBody} from './party-poses.js';
 import {createPartyMount} from './party-mount.js';
+import {createKills} from './party-kills.js';
 import {WHISTLE,createClimber} from './party-climb.js';
 import {prepareSwordPrograms} from '../sword-programs.js';
 
@@ -63,7 +64,15 @@ const FRONT=Object.freeze({irons:true}),CUT=Object.freeze({cut:true}),BUSY=Objec
 const BASE=(()=>{try{return import.meta.env.BASE_URL??'./';}catch{return './';}})();
 // What the warrior does that a caster has no clip for.
 const BORROWED=/^(dodge|jump|air|land|plunge|fall|hit|stagger|knock|down|dead|death|groggy|grab|captured)/i;
-const SWAP_WAIT=.7,SHADE=.56,KEEP=/oathblade|longsword|scabbard|sword/i;
+// A change of hands in a fight does what he says at the palisade (user 2026-12-26: "힘들면 교대라고 말하면 옆 사람이 이유를 묻지 않고 바로
+// 앞에 섭니다"): the other steps in between the one who called and the foe, meets what comes in that moment, and the one who called goes
+// back behind them and gets their breath (party-ally.js rest). ?swap=old: the two change places, as until then.
+// wait, fight: seconds until the next one, nobody near and with a foe within `near` metres. cover: seconds a blow is met. reach: metres
+// from the foe's body they stand; ahead: how far before the caller at most. walk: from further than this they come as light, not on foot.
+// quick, perMetre: seconds of the step in. bows: metres the way bends aside to go round whoever stands on it.
+export const SWAP=Object.freeze({wait:.7,fight:4,near:9,cover:.9,reach:1.05,ahead:2,behind:.95,walk:6,quick:.13,perMetre:.02,bows:Object.freeze([0,.9,-.9,1.7,-1.7]),guard:'ochs_right'});
+const swapAsWas=()=>globalThis.moonforestSwapOld??/[?&]swap=old\b/.test(globalThis.location?.search??'');
+const SHADE=.56,KEEP=/oathblade|longsword|scabbard|sword/i;
 // Whom Joachim looks at (user 2026-12-23: "요아힘은 성녀 근처에 있을 때 항상 성녀를 봤으면 함. 적이 나타나지 않는다면"): Elena while she is near,
 // a foe as soon as one is. Standing he keeps his eyes on her and turns to her (party-ally.js regard); on the way he looks where he goes and
 // over to her again and again. near, foe: metres; straight: radians aside within which she is on his way anyway; run, back: no glance
@@ -75,10 +84,10 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),ease=(a,b,v)=>{const t=Math.ma
 
 // The two of them, elbow to elbow: room, metres between them; rate, busy: how fast he makes it (metres a second), and in the middle of a blow.
 const ELBOW=Object.freeze({room:.68,rate:5.4,busy:1.8});
-export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,programs:makePrograms=prepareSwordPrograms,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{},played=null}){
+export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},bodies:makeBody=createPartyBody,magic:makeMagic=createPartyMagic,strokes:getStrokes=loadStrokes,programs:makePrograms=prepareSwordPrograms,sword:makeSword=createPartySword,fencer:makeFencer=createPartyFencer,onEvent=()=>{},played=null,tally=null}){
  const world=()=>api.world,battle=()=>api.battle,hero=()=>api.getPlayer?.()??null,controller=()=>api.getController?.()??null;
  let wanted=null,members=[],active=null,dark=false,owner=null,scene=null,job=null,turn=0,built=0,visit=0,again=0,fails=0,disposed=false,shownHero=true,fresh=null;
- let magic=null,hud=null,strokes=null,sword=null,ally=null,allyId=null,swapWait=0,collectIn=0,playing=false,striking=false;
+ let magic=null,hud=null,strokes=null,sword=null,ally=null,allyId=null,swapWait=0,swapSpan=0,collectIn=0,playing=false,striking=false;
  const bodies=new Map(),health=new Map(),breath=new Map(),hidden=[];
  let tied=true,patients=null,sent=null,casting=null,press=null,gather=false,healWait=0,blessWait=0,blessed=0,skill=null,circles=[],queued=false,holding=0,lastX=0,lastZ=0,pace=0,ahead=1,allyStroke=null,strokeAt=0,post=null,met=true,observer=null,drawDt=0,fencer=null,duelist=null,fencing=false,pillion=false,cutId=-1;
  // What the story asks besides who is there: roster.swap false keeps the played one; ghost: a companion who is gone (a
@@ -92,6 +101,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  const struck={id:-1,set:new Set()},aim=new Vector3(),vfx=()=>world()?.v03?.bossSkillVfx??null;
  const leader={x:0,z:0,yaw:0,hurt:0},beforeAlly={x:0,z:0},hand={x:0,y:0,z:0},here={x:0,y:0,z:0};
  const on=()=>members.length>0;
+ const kills=createKills({foes:()=>battle()?.encounters??null,active:()=>active,store:tally});
  const casterNow=()=>on()&&PARTY[active]?.style==='light';
  const heightAt=(x,z)=>world()?.terrain?.heightAt?.(x,z)??0;
  const carrier=()=>hero()?.metadata?.saddleOffset??hero();
@@ -115,7 +125,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // ---- bodies ----
  function release(){
   for(const one of climbers.values())one.dispose();climbers.clear();
-  job=null;owner=null;visit++;settling=0;if(sent){sent=null;healWait=0;}if(observer){scene?.onBeforeRenderObservable?.remove(observer);observer=null;}endCast();magic?.reset();magic?.dispose();magic=null;
+  job=null;owner=null;visit++;settling=0;dash.t=0;lower();if(sent){sent=null;healWait=0;}if(observer){scene?.onBeforeRenderObservable?.remove(observer);observer=null;}endCast();magic?.reset();magic?.dispose();magic=null;
   sword?.dispose();sword=null;fencer?.dispose();fencer=null;duelist=null;fencing=false;pillion=false;dropCircles();for(const body of bodies.values())body.dispose();bodies.clear();ally=null;allyId=null;allyStroke=null;lying=null;struck.id=-1;struck.set.clear();both.length=0;around.foes=null;
   if(!shownHero)showHero();
  }
@@ -125,7 +135,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // current(): this is still the visit the build was asked for (the roster may turn dark while the bodies are on their way).
  async function build(sceneNow,current){
   const need=everyone().filter(id=>!bodies.has(id));
-  magic??=makeMagic({scene:sceneNow,encounters:foesNow,navigation:()=>world()?.navigation,ground:heightAt,warned:()=>world()?.v03?.warningUp===true,onHit:(foe,blow)=>{if(casterNow())ally?.assist(foe);return blowOf(foe,blow);},onSound:(kind,small)=>sound('v04_light_burst',{volume:kind==='burst-heavy'?1.3:small?.6:1,rate:kind==='burst-heavy'?.92:.98+Math.random()*.08})});
+  magic??=makeMagic({scene:sceneNow,encounters:foesNow,navigation:()=>world()?.navigation,ground:heightAt,warned:()=>world()?.v03?.warningUp===true,onHit:(foe,blow)=>{if(casterNow())ally?.assist(foe);return blowOf(foe,blow,'elena');},onSound:(kind,small)=>sound('v04_light_burst',{volume:kind==='burst-heavy'?1.3:small?.6:1,rate:kind==='burst-heavy'?.92:.98+Math.random()*.08})});
   // Those a build that was given up had already asked for are waited for too.
   await Promise.all([...bodies.values()].filter(body=>!body.ready).map(body=>body.load()).concat(need.map(async id=>{
    const spec=PARTY[id],body=makeBody({world:world(),id:dark&&spec.dark||spec.cast,height:spec.height});bodies.set(id,body);if(id==='joachim')body.tie?.(tied);
@@ -197,7 +207,8 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // Who can be struck: the field's own foes, and whoever has come for her (party-rival.js).
  const both=[];
  function foesNow(){const list=battle()?.encounters;if(!rival?.active)return list;both.length=0;if(list)for(const foe of list)if(foe.played!==true)both.push(foe);both.push(rival.foe);return both;}
- function blowOf(foe,blow){if(foe?.rival)return rival?.take(blow)??'missed';striking=true;try{return strikeFoe(foe,blow);}finally{striking=false;}}
+ // who: whose blow it is (party-kills.js); all light is hers, whoever is played by the time it lands.
+ function blowOf(foe,blow,who=allyId){if(foe?.rival)return rival?.take(blow)??'missed';kills.step();striking=true;try{return strikeFoe(foe,blow);}finally{striking=false;kills.fell(foe,who);}}
  function nearestFoe(from,reach,yaw=null){
   let best=null,score=Infinity;
   for(const foe of foesNow()??[]){
@@ -294,7 +305,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function endBless(){blessed=0;dropCircles();const c=controller();if(c&&c.staminaBlessing!==1)c.staminaBlessing=1;}
  // A record is taken up, or a chapter begun: nothing of the one before is on them (user 2026-12-25: the blessing of an earlier try shone on in a
  // chapter begun anew, and stamina came back twice as fast).
- function anew(){endBless();healWait=blessWait=0;mends.clear();lit=0;health.clear();breath.clear();const c=controller();if(c&&Number.isFinite(c.maxStamina))c.stamina=c.maxStamina;}
+ function anew(){endBless();healWait=blessWait=0;mends.clear();lit=0;health.clear();breath.clear();kills.forget();const c=controller();if(c&&Number.isFinite(c.maxStamina))c.stamina=c.maxStamina;}
  function stepBless(dt){
   blessWait=Math.max(0,blessWait-dt);if(blessed<=0)return;blessed-=dt;const c=controller();if(c)c.staminaBlessing=CAST.bless.stamina;
   if(blessed<=0){endBless();return;}
@@ -412,6 +423,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    const drawn=blade&&(inFight||!!ally.focus);if(blade)placeSword(drawn);
    const step=stepsOf(allyId);if(out.gait==='run')body.play('Running',{rate:Math.max(step.least,Math.min(1.3,out.speed/(step.run??4.3)))});
    else if(out.gait==='walk')body.play('Casual_Walk',{rate:Math.max(step.least,Math.min(1.6,out.speed/(step.walk??1.3)))});
+   else if(out.gait==='back')body.play('Casual_Walk',{rate:-Math.max(step.least,Math.min(1.55,out.speed/(step.back??BACKWARD)))});
    else if(out.gait==='turn'&&!drawn)body.play('Casual_Walk',STEPS);
    else if(out.gait==='guard'&&blade&&strokes)body.stroke(strokes.guard);
    else if(drawn&&strokes)body.stroke(strokes.guard);
@@ -464,21 +476,102 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
 
  // Whoever stands behind gets their breath back as the one in front does (player-combat.js recover), a little at a time:
  // what the hint of the first change of hands says.
- function rest(dt){const max=battle()?.playerMaxHp||1;for(const id of members){if(id===active)continue;const left=health.get(id)??1;if(left<1)health.set(id,Math.min(1,left+dt*PASSIVE_HEALTH_REGEN.amount/PASSIVE_HEALTH_REGEN.interval/max));const air=breath.get(id)??1;if(air<1)breath.set(id,Math.min(1,air+dt*V2_STAMINA_REGEN/V2_STAMINA_MAX*(blessed>0?CAST.bless.stamina:1)));}}
+ function rest(dt){const max=battle()?.playerMaxHp||1,quiet=ally?.resting===true;for(const id of members){if(id===active)continue;const own=quiet&&id===allyId,left=health.get(id)??1;if(left<1)health.set(id,Math.min(1,left+dt*(own?ALLY.rest.health:1)*PASSIVE_HEALTH_REGEN.amount/PASSIVE_HEALTH_REGEN.interval/max));const air=breath.get(id)??1;if(air<1)breath.set(id,Math.min(1,air+dt*(own?ALLY.rest.breath:1)*V2_STAMINA_REGEN/V2_STAMINA_MAX*(blessed>0?CAST.bless.stamina:1)));}}
  // ---- change of hands ----
- function canSwap(){const c=controller(),b=battle();return playing&&!mount.on&&mayswap&&ready()&&members.length>1&&swapWait<=0&&!waiting()&&!ally?.posted&&!!c&&!c.dead&&!c.captured&&!c.groggy&&!c.airborne&&!(c.staggerRemaining>0)&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive)&&!world().riding?.active;}
+ function canSwap(){const c=controller(),b=battle();return playing&&!mount.on&&mayswap&&ready()&&members.length>1&&swapWait<=0&&!waiting()&&!ally?.posted&&!!c&&!c.dead&&!c.captured&&!c.airborne&&c.state!=='dodge'&&!(b?.active&&!b.playerAlive)&&!world().riding?.active&&!(swapAsWas()&&(c.groggy||c.staggerRemaining>0));}
  function swap(to=null){
   if(!canSwap())return false;const next=to??members.find(id=>id!==active);if(!next||next===active||!members.includes(next))return false;
-  const actor=hero(),b=battle(),spot={x:ally?.self.x??actor.position.x,z:ally?.self.z??actor.position.z,yaw:ally?.self.yaw??heading()},old={x:actor.position.x,z:actor.position.z,yaw:heading()},previous=active;
-  endCast();allyStroke=null;api.cancelAttack?.();
+  kills.step();dash.t=0;lower();const actor=hero(),b=battle(),spot={x:ally?.self.x??actor.position.x,z:ally?.self.z??actor.position.z,yaw:ally?.self.yaw??heading()},old={x:actor.position.x,z:actor.position.z,yaw:heading()},previous=active;
+  const asWas=swapAsWas(),threat=asWas?null:threatTo(old);
+  endCast();allyStroke=null;api.cancelAttack?.();if(!asWas)upright();
   if(b?.combat){const max=b.playerMaxHp||1;health.set(previous,b.combat.hp/max);b.combat.hp=Math.max(1,Math.round(max*(health.get(next)??1)));}
   changeBreath(previous,next);
-  const radius=api.playerRadius?.()??.35,free=openSpot(api,spot,radius);
-  actor.position.x=free.x;actor.position.z=free.z;world().terrain?.place?.(actor.position);actor.rotation.y=spot.yaw+(api.forwardYaw?.()??0);
-  active=next;allyId=previous;ally=makeAlly(previous);ally.set(old.x,old.z,old.yaw);
-  swapWait=SWAP_WAIT;deeds.swap++;settle();collect();hideHero();applyMode();lastX=actor.position.x;lastZ=actor.position.z;
-  magic?.pass?.({x:old.x,y:heightAt(old.x,old.z),z:old.z},{x:free.x,y:heightAt(free.x,free.z),z:free.z},dark?1:0);lit=1.4;sound('v04_party_swap',{volume:1});
+  const radius=api.playerRadius?.()??.35,plan=threat?between(old,spot,threat,radius):null,free=plan?.front??openSpot(api,spot,radius),walks=plan&&plan.bow!==null,at=walks?spot:free;
+  actor.position.x=at.x;actor.position.z=at.z;world().terrain?.place?.(actor.position);actor.rotation.y=(plan?plan.yaw:spot.yaw)+(api.forwardYaw?.()??0);
+  active=next;allyId=previous;ally=makeAlly(previous);
+  if(plan){
+   const {rear,front}=plan,quick=walks?SWAP.quick+SWAP.perMetre*Math.hypot(front.x-spot.x,front.z-spot.z):0;if(walks)ally.set(old.x,old.z,plan.yaw);else ally.set(rear.x,rear.z,plan.yaw);ally.relieve(plan.away.x,plan.away.z,walks?rear:null,quick);
+   if(walks)setOff(spot,front,plan.bow,quick);
+  }else ally.set(old.x,old.z,old.yaw);
+  swapSpan=swapWait=plan?SWAP.fight:SWAP.wait;deeds.swap++;settle();collect();hideHero();applyMode();lastX=actor.position.x;lastZ=actor.position.z;
+  // From far off their light goes ahead of them; else it goes over from the one who called.
+  const start=plan&&!walks?spot:old;magic?.pass?.({x:start.x,y:heightAt(start.x,start.z),z:start.z},{x:free.x,y:heightAt(free.x,free.z),z:free.z},dark?1:0);lit=1.4;sound('v04_party_swap',{volume:1});
+  if(plan)raise(threat,plan.yaw,SWAP.cover+dash.t);
   played?.set(active);b?.onChange?.(b);api.onPartySwap?.(active);onEvent({type:'swap',to:active});return true;
+ }
+ // The story begins with the other one (a row's `active`, the same two there): no step in front of anybody and no light, the picture is dark.
+ // The one who was played stands behind.
+ function beginWith(next){
+  kills.step();dash.t=0;lower();swapWait=0;const b=battle(),previous=active,max=b?.playerMaxHp||1;if(b?.combat){health.set(previous,b.combat.hp/max);b.combat.hp=Math.max(1,Math.round(max*(health.get(next)??1)));}
+  changeBreath(previous,next);endCast();allyStroke=null;api.cancelAttack?.();active=next;ally=null;allyId=null;if(owner&&ready()){settle();collect();hideHero();}applyMode();
+  played?.set(active);b?.onChange?.(b);api.onPartySwap?.(active);
+ }
+ // ---- relief: in between, and what comes in that moment ----
+ // Whoever is upon the one who calls: a foe in the middle of a blow first, then the nearest; one that is busy with a villager last.
+ function threatTo(from,reach=SWAP.near){
+  let best=null,score=Infinity;const list=foesNow();if(list)for(let i=0;i<list.length;i++){
+   const foe=list[i];if(!foe?.active||foe.storyHold||!(foe.brain?.hp>0)||foe.renderVisible===false)continue;const p=foe.actor.position,d=Math.hypot(p.x-from.x,p.z-from.z);if(d>reach)continue;
+   const value=d-(foe.brain.mode==='attack'&&d<4?3:0)+(foe.prey?4:0);if(value<score){score=value;best=foe;}
+  }
+  return best;
+ }
+ // Reeling, out of breath or on the ground was the one who called: whoever steps in stands on their feet.
+ function upright(){const c=controller();if(c.staggerRemaining>0||c.groggy||c.knockedDown){if(c.releaseCapture)c.releaseCapture();else{c.staggerRemaining=0;c.staggerLocked=false;c.hitPose=null;}}battle()?.combat?.reaction?.cancelRecoil?.();}
+ const probe={x:0,z:0},wide={x:0,z:0};
+ // Nobody's body is there: no foe, no villager. room: half the width of whoever is to stand there.
+ function clear(x,z,room){
+  const list=foesNow();if(list)for(let i=0;i<list.length;i++){const foe=list[i];if(!foe?.active||!(foe.brain?.hp>0))continue;const p=foe.actor.position;if(Math.hypot(p.x-x,p.z-z)<foeBody(foe)+room)return false;}
+  probe.x=x;probe.z=z;wide.x=x+40;wide.z=z;return !(world()?.v03?.blockBodies?.(probe,wide,room,false)>0);
+ }
+ const straight=(a,b)=>world()?.navigation?.segmentClear?.(a,b,.3)!==false;
+ // Where the two stand after it: {front, rear, yaw to the foe, away (one metre from the foe), bow: how the way in bends, null: they come as light}.
+ function between(old,spot,threat,radius){
+  const p=threat.actor.position,far=Math.hypot(p.x-old.x,p.z-old.z)||1e-3,ux=(p.x-old.x)/far,uz=(p.z-old.z)/far,body=foeBody(threat),ahead=Math.max(0,Math.min(SWAP.ahead,far-body-SWAP.reach));
+  const stands=(x,z,from,room)=>{const at=openSpot(api,{x,z},room);return Math.hypot(at.x-x,at.z-z)<.25&&clear(at.x,at.z,room)&&straight(from,at)?{x:at.x,z:at.z}:null;};
+  let front=null;for(const k of [1,.5,0]){for(const aside of [0,.5,-.5]){front=stands(old.x+ux*ahead*k+uz*aside,old.z+uz*ahead*k-ux*aside,old,radius);if(front)break;}if(front||!ahead)break;}
+  front??={x:old.x,z:old.z}; // the place she stood in is one that can be stood in
+  let rear=null;const back=Math.max(SWAP.behind,Math.hypot(front.x-old.x,front.z-old.z));
+  for(const turn of [0,.6,-.6,1.2,-1.2,1.9,-1.9]){const c=Math.cos(turn),q=Math.sin(turn),dx=-ux*c-uz*q,dz=-uz*c+ux*q,k=turn?SWAP.behind:back;rear=stands(front.x+dx*k,front.z+dz*k,front,ALLY.radius);if(rear)break;}
+  const direct=Math.hypot(front.x-spot.x,front.z-spot.z);rear??=direct>SWAP.behind?openSpot(api,spot):openSpot(api,{x:front.x-ux*SWAP.behind,z:front.z-uz*SWAP.behind});
+  let bow=null;if(direct<=SWAP.walk)for(const by of SWAP.bows)if(way(spot,front,by,rear)){bow=by;break;}
+  return {front,rear,bow,yaw:Math.atan2(p.x-front.x,p.z-front.z),away:{x:-ux,z:-uz}};
+ }
+ // The step in: a short way that bends aside by `bow` metres.
+ const dash={t:0,seconds:0,x0:0,z0:0,x1:0,z1:0,bx:0,bz:0},stepAt={x:0,z:0},stepFrom={x:0,z:0};
+ function bend(u){const w=4*u*(1-u);stepAt.x=dash.x0+(dash.x1-dash.x0)*u+dash.bx*w;stepAt.z=dash.z0+(dash.z1-dash.z0)*u+dash.bz*w;return stepAt;}
+ function lay(a,b,bow){const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;dash.x0=a.x;dash.z0=a.z;dash.x1=b.x;dash.z1=b.z;dash.bx=dz/l*bow;dash.bz=-dx/l*bow;}
+ function way(a,b,bow,rear){
+  lay(a,b,bow);stepFrom.x=a.x;stepFrom.z=a.z;
+  for(let i=1;i<=8;i++){const at=bend(i/8);if(!straight(stepFrom,at)||Math.hypot(at.x-rear.x,at.z-rear.z)<.6||i<8&&!clear(at.x,at.z,.3))return false;stepFrom.x=at.x;stepFrom.z=at.z;}
+  return true;
+ }
+ function setOff(a,b,bow,seconds){lay(a,b,bow);dash.t=dash.seconds=seconds;}
+ function stepDash(dt){
+  if(!(dash.t>0))return;const c=controller(),actor=hero();if(!c||c.dead||c.captured||c.airborne||c.state==='dodge'||c.knockedDown){dash.t=0;return;}
+  dash.t=Math.max(0,dash.t-dt);const u=1-dash.t/dash.seconds,at=bend(u*(2-u));actor.position.x=at.x;actor.position.z=at.z;world().terrain?.place?.(actor.position);lastX=at.x;lastZ=at.z;pace=0;
+ }
+ // Whoever has stepped in meets what comes: he with the blade up, she with a veil of light. No health is lost by it. A grip is not a blow.
+ const cover={left:0,yaw:0,style:null,slots:null,raised:false},answer={outcome:'blade_block',reason:'',damageScale:0,staminaDelta:0,point:null,way:null},touch={x:0,y:0,z:0};
+ function raise(foe,yaw,seconds){
+  cover.left=seconds;cover.yaw=yaw;cover.style=PARTY[active].style;const combat=battle()?.combat;if(combat)combat.invulnerable=Math.max(combat.invulnerable??0,seconds);
+  const at=hero().position,sword=world()?.v03Longsword;
+  if(cover.style==='blade'){if(sword?.eligible){sword.lever?.triggerGuard?.(SWAP.guard,{keepHolding:true,defensiveOnly:true});cover.raised=true;}}
+  else{cover.slots=vfx()?.ward?.({x:at.x+Math.sin(yaw)*.62,y:heightAt(at.x,at.z)+1.12,z:at.z+Math.cos(yaw)*.62},yaw,{dur:seconds+.25,dark})??null;sound(dark?'v04_dark_bolt':'v04_light_gather',{volume:.7,rate:1.2});}
+ }
+ function lower(){
+  cover.left=0;if(cover.slots)for(const slot of cover.slots)if(slot.active&&slot.age<slot.dur-.25)slot.age=slot.dur-.25;cover.slots=null;
+  if(cover.raised){cover.raised=false;const sword=world()?.v03Longsword,now=sword?.lever?.state;if(now?.mode==='lever_hold'&&now.currentGuard===SWAP.guard&&!sword.defending)sword.lever.releaseToIdle();}
+ }
+ function stepCover(dt){
+  if(!(cover.left>0))return;if((cover.left-=dt)<=0){lower();return;}
+  if(cover.slots){const at=hero().position,y=heightAt(at.x,at.z)+1.12;for(const slot of cover.slots)if(slot.active)slot.mesh.position.set(at.x+Math.sin(cover.yaw)*.62,y,at.z+Math.cos(cover.yaw)*.62);}
+ }
+ // Asked by the foe at the moment of its blow (main.js trySwordParry): what becomes of it, or null: as ever. The same object every time.
+ function coverFrom(foe,blow){
+  if(!(cover.left>0)||blow?.grab||!on())return null;const at=hero()?.position,from=blow?.source??foe?.actor?.position;if(!at)return null;
+  const yaw=from?Math.atan2(from.x-at.x,from.z-at.z):cover.yaw,light=cover.style==='light',k=light?.62:.5;touch.x=at.x+Math.sin(yaw)*k;touch.y=heightAt(at.x,at.z)+1.2;touch.z=at.z+Math.cos(yaw)*k;answer.point=touch;answer.reason=light?'veil':'relief';
+  if(light){magic?.burst?.(touch.x,touch.y,touch.z,{size:1.05,dark:dark?1:0,seconds:.4});sound('v04_light_burst',{volume:.9,rate:1.12,position:at});}
+  return answer;
  }
  function applyMode(){if(root)root.dataset.party=on()?PARTY[active].style:'';if(root&&!on())delete root.dataset.party;wear();}
  // Her scabbard sits on his hip while he is played, and is hers again before anyone copies it (party-sword.js).
@@ -535,6 +628,8 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
      if(own){if(state==='getUp'&&(c?.action?.time??0)>=HER_FALL.rise)body.play('Idle_Stand',{rise:HER_FALL.rising});else if(down)body.play(HER_FALL.clip,{loop:false,time:c?.action?.time??0,at:HER_FALL[state]});else body.play('Running',{rate:Math.max(.9,Math.min(1.5,pace/ELENA_PACE.run))});}
      else if(performing?.id===active){/* its own clip runs */}
      else if(casting||gather){/* the cast's clip runs */if(body.mode!=='clip'){const spec=casting?.spec??CAST.charge,show=casting?casting.shown:shown;body.play(show?.clip??spec.clip,{rate:casting||show?spec.rate:0,loop:false,time:casting?.t??spec.hold,at:show?.at??null});}}
+     // Her hands held up behind the veil (cover).
+     else if(cover.left>0&&pace<1.5)body.play(CAST.charge.clip,{rate:0,loop:false,time:CAST.charge.hold});
      // Backing away with her face to it (user 2026-12-23: she had run forward on the spot while she went back): her own walk, backwards, with short steps.
      else if(pace>.35&&ahead<-.35)body.play('Casual_Walk',{rate:-Math.max(step.least,Math.min(1.55,pace/(step.back??BACKWARD)))});
      else if(pace>2.3)body.play('Running',{rate:Math.max(step.least,Math.min(1.45,pace/(step.run??4.2)))});
@@ -623,7 +718,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
  function drawRiders(dt,enabled){const riding=world().riding;fencer?.rest();drawRider(mount.front,dt,enabled,riding);if(mount.duo)drawRider(mount.rear,dt,enabled,riding);}
 
  // Tab, or the other picture: hands change; one who is not here is called; one who is gone does not answer.
- function ask(){if(!playing)return;if(call)onEvent({type:'call',to:call});else if(ghost&&members.length<2)onEvent({type:'silence',to:ghost});else swap();}
+ function ask(){if(!playing)return;if(call)onEvent({type:'call',to:call});else if(ghost&&members.length<2)onEvent({type:'silence',to:ghost});else if(!swap()&&swapWait>0&&members.length>1)sound('ui_error',{volume:.3});}
  // He lies where he fell, as the told scenes have him.
  function lie(body,dt){
   if(lying?.body!==body)lying={body,rig:createActorPose(body.root,{nodes:body.rig.joints.map(joint=>joint.node),height:body.height}),raise:0,one:{x:0,z:0,y:0,yaw:0,height:body.height,raise:0}};
@@ -649,7 +744,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    const same=list.length===members.length&&list.every((id,i)=>id===members[i]);const joined=same?null:list.find(id=>members.length&&!members.includes(id))??null;
    // Light or dark is another body: everybody is built anew, on the same places.
    const turned=dark!==!!roster.dark&&!!owner;dark=!!roster.dark;
-   if(same&&!turned&&active){if(owner&&lacking())void grow();else if(ghost!==had&&owner&&built===turn)settle();return;}
+   if(same&&!turned&&active){if(mayswap&&roster.active&&roster.active!==active&&list.includes(roster.active))beginWith(roster.active);if(owner&&lacking())void grow();else if(ghost!==had&&owner&&built===turn)settle();return;}
    members=[...list];if(joined)fresh=joined;
    if(!active||!members.includes(active)){const last=mayswap?played?.get():null,next=roster.active&&members.includes(roster.active)?roster.active:last&&members.includes(last)?last:members[0];if(active&&battle()?.combat){health.set(active,battle().combat.hp/(battle().playerMaxHp||1));}if(active&&next&&next!==active)changeBreath(active,next);active=next;}
    // Whoever is played is played again after a reload (played: boot.js keeps it with the record).
@@ -660,7 +755,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   },
   // Who is about to join: the next prepare() builds them too.
   expect(ids){if(wanted)wanted.soon=[...new Set([...wanted.soon,...ids.filter(id=>!wanted.members.includes(id))])];},
-  prepare,release,swap,heal,skillHeld,attackHeld,
+  prepare,release,swap,cover:coverFrom,heal,skillHeld,attackHeld,
   // Who gets on the horse that is called now (riding-horse.js `partner`), or null: nobody of theirs is here.
   mountCrew(){
    if(!on()||disposed||stageAct||!ready())return null;const duo=!!ally&&members.length>1&&!waiting()&&!ally.posted;
@@ -669,7 +764,8 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   get active(){return on()?active:null;},get members(){return members;},get on(){return on();},get ready(){return ready();},/** Their bodies are still on the way (not: given up twice). */get coming(){return on()&&!ready()&&fails<2;},get casting(){return casterNow();},get striking(){return striking;},get dark(){return dark;},
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
   // The companion's own place on the ground (no copy), while he walks on his own feet; null in a told picture and on a horse.
-  get beside(){return ally&&allyId&&!stageAct&&!mount.on&&bodies.get(allyId)?.shown?ally.self:null;},
+  // Where the companion stands in play, for those who walk round them. (Until 2026-12-26 it bore the name of beside(spot) below, which hid it.)
+  get besideAt(){return ally&&allyId&&!stageAct&&!mount.on&&bodies.get(allyId)?.shown?ally.self:null;},
   get ally(){return ally&&allyId?{id:allyId,x:ally.self.x,z:ally.self.z,yaw:ally.self.yaw}:null;},
   /** Where the one who is not played stands ({x, z, yaw}, the same object every frame), or null. */get companion(){return ally&&allyId?ally.self:null;},
   body:id=>bodies.get(id)??null,figure,
@@ -696,7 +792,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   // who is not played was left.
   stage(act,place=null){
    if(stageAct&&!act){for(const [id,body] of bodies)if(!members.includes(id))body.show(false);if(ally&&place){const at=openSpot(api,place);ally.set(at.x,at.z,place.yaw??0);}collectIn=0;}
-   stageAct=act;endCast();allyStroke=null;fencing=false;collectIn=0;attachSword();
+   if(act){if(dash.t>0)stepDash(9);lower();}stageAct=act;endCast();allyStroke=null;fencing=false;collectIn=0;attachSword();
   },
   get staged(){return !!stageAct;},
   // Another body stands for the one who is played (elena-turn-play.js): this one goes on under it, unseen. cast, gathering: what she is doing.
@@ -728,12 +824,12 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   update(dt,state){
    playing=!!state?.playing&&!state.blocked;drawDt=Math.min(.1,drawDt+Math.max(0,dt));
    if(!on()||disposed)return;
-   const actor=hero();if(!actor)return;
+   const actor=hero();if(!actor)return;kills.step();
    // A model that did not arrive is asked for again: without a body nobody can be played, and no scene of theirs goes on.
    if(state?.ready&&(owner!==actor||scene!==world()?.scene||!job&&(again-=dt)<=0)){again=5;void prepare();}
    if(performing&&(performing.left-=dt)<=0)performing=null;
    if(numb>0){const c=controller();if(c&&Number.isFinite(c.stamina))c.stamina=Math.min(c.stamina,(c.maxStamina??100)*Math.max(.06,1-numb*1.05));}
-   swapWait=Math.max(0,swapWait-dt);healWait=Math.max(0,healWait-dt);stepBless(dt);stepMends(dt);stepSent(dt);
+   swapWait=Math.max(0,swapWait-dt);if(swapWait>SWAP.wait&&!threatTo(actor.position,14))swapWait=SWAP.wait;stepDash(dt);stepCover(dt);healWait=Math.max(0,healWait-dt);stepBless(dt);stepMends(dt);stepSent(dt);
    if(!ready()){face.members=members;face.active=active;face.shown=face.heals=false;face.fresh=face.ghost=face.call=null;face.swap=true;hud?.set(face);return;}
    const dx=actor.position.x-lastX,dz=actor.position.z-lastZ,went=Math.hypot(dx,dz);lastX=actor.position.x;lastZ=actor.position.z;if(dt>0&&went<2){pace+=(went/dt-pace)*Math.min(1,dt*14);if(went>1e-3){const yaw=heading();ahead+=((dx*Math.sin(yaw)+dz*Math.cos(yaw))/went-ahead)*Math.min(1,dt*12);}}
    const inFight=(battle()?.combatCount??0)>0;
@@ -748,13 +844,15 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    magic?.update(dt);shine(dt);watch();
    hud??=createPartyHud({doc,host:root,onPick:id=>{if(id!==active)ask();},onSkill:held=>skillHeld(held)});
    const b=battle();face.members=members;face.active=active;face.shown=playing;face.heals=casterNow()&&!world().riding?.active;face.fresh=playing?fresh:null;face.ghost=ghost;face.call=call;face.swap=mayswap;hud.set(face);if(playing)fresh=null;
-   for(const id of members){hud.life(id,id===active?(b?.playerHp??1)/(b?.playerMaxHp||1):health.get(id)??1);hud.breath(id,breathOf(id));}hud.cooldown(healWait/CAST.heal.wait);hud.blessing(blessed/CAST.bless.seconds);
+   for(const id of members){hud.life(id,id===active?(b?.playerHp??1)/(b?.playerMaxHp||1):health.get(id)??1);hud.breath(id,breathOf(id));}hud.cooldown(healWait/CAST.heal.wait);hud.blessing(blessed/CAST.bless.seconds);hud.waiting(swapSpan>SWAP.wait&&swapWait>0?swapWait/swapSpan:0);
   },
   // A map trip or the title: bodies and light go with the player model that is leaving.
   leave(){endCast();dropCircles();stageAct=null;veiled=false;performing=null;release();hud?.set({members,active,shown:false,heals:false});},
   // Elena's ribbon on Joachim's arm: not before she ties it there (content.RIBBON, chapter-stage.js).
   tie(on){if(on===tied)return;tied=on;bodies.get('joachim')?.tie?.(on);},
   deeds,
+  // How many of the raid each of them has brought down ({elena, joachim}; null: not counted), and a new raid (party-kills.js).
+  get kills(){return kills.counts;},resetKills(){kills.reset();},spared(foe){kills.fell(foe,null);},
   revive(){for(const id of members){health.set(id,1);breath.set(id,1);}endCast();},
   inspect:()=>({members:[...members],active,ready:ready(),pace,casting:casting?.kind??null,ally:ally?{id:allyId,...ally.self,busy:ally.busy}:null,hidden:hidden.length,magic:magic?.inspect()??null,healWait,blessed,blessWait,pillion,mount:mount.on?mount.stage:null,fencing,ghost,call,numb,staged:!!stageAct,fencer:!!fencer,target:ally?.target?.id??ally?.target?.kind??null}),
   dispose(){if(disposed)return;this.leave();disposed=true;doc.removeEventListener('keydown',onKey,true);hud?.dispose();hud=null;},

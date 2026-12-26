@@ -1560,6 +1560,14 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       return made;
     },
 
+    // A veil of light held up before somebody (party.js: she steps in between): an upright circle, turned the way of the blow, that
+    // turns slowly while it stands. Returns it, to be kept before her.
+    ward(at, yaw, { radius = 0.92, dur = 1.1, dark = false } = {}) {
+      const deep = dark ? [0.20, 0.03, 0.30] : [0.52, 0.26, 0.06], mid = dark ? [0.62, 0.20, 0.86] : [1.0, 0.80, 0.40], core = dark ? [0.96, 0.78, 1.0] : [1.0, 0.98, 0.88];
+      const slot = spawnSeal({ x: at.x, y: at.y, z: at.z, radius, dur, kind: 0, sides: 6, rotSpeed: 0.8, pitch: Math.PI * 0.5, yaw, deep, mid, core, accent: mid });
+      return slot ? [slot] : [];
+    },
+
     // On whoever the healing reaches (user 2026-12-24: "힐 받았는지 몰라"): a narrow turning light round the body itself and leaves of
     // fresh green climbing it, feet to head. The big circle is hers who prays; this one says who was mended. Returns the column, to be
     // kept on them (party.js).

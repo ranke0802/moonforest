@@ -26,7 +26,7 @@ export const ACT1=Object.freeze({
  ],
  'c2-horse':[
   ["마부",0,"방금 그 빛은… 그럼 새로 오신다는 성녀님이…","That light just now… Then you’re the new Saint they…","今の光は…じゃあ、新しくいらっしゃる聖女様ってのは…","刚才那道光……难道您就是新来的圣女大人……","Ánh sáng vừa rồi… Vậy cô chính là Thánh nữ mới…"],
-  ["마부",0,"아이고, 저는 그런 줄도 모르고 아까부터 말을 막 했습니다.","Lord, and I’ve been talking to you like that this whole way.","いやはや、そうとは知らず、さっきからぞんざいな口を。","哎呀，我不知道是您，一路上说话没大没小的。","Trời ơi, tôi không biết nên nãy giờ ăn nói suồng sã quá."],
+  ["마부",0,"아이고, 교회 심부름 오신 분인 줄만 알고 아까부터 말을 막 했습니다.","Oh dear. I took you for somebody on an errand for the church, and I’ve been talking any old how.","ああ、教会のお使いの方とばかり思って、さっきから失礼な口をきいてました。","哎呀，我还当您是给教会跑腿的，一路上说话没大没小的。","Trời ơi, tôi cứ tưởng cô là người chạy việc cho giáo hội, nãy giờ ăn nói bừa bãi quá."],
   {e:{face:"smile"}},
   ["엘레나",1,"아가씨가 좋은데요. 성녀님이라고 하면 다들 어려워하시거든요.","I like “miss.” When it’s “Saint,” everyone gets so careful around me.","お嬢さんのほうがいいです。聖女様って呼ぶと、みんなかしこまっちゃうので。","我喜欢“姑娘”。一叫圣女大人，大家就都拘束起来了。","Tôi thích được gọi là “cô” hơn. Hễ gọi Thánh nữ là ai cũng giữ kẽ với tôi."],
   ["마부",0,"그럼… 마을까지만 아가씨라고 하겠습니다. 저 목책 안에서는 다들 성녀님이라고 부를 겁니다.","Then… miss, as far as the village. Past that palisade they’ll all be calling you Saint.","じゃあ…村までは、お嬢さんで。あの柵の中じゃ、みんな聖女様って呼びますよ。","那……到村口之前我就叫您姑娘。进了那道木栅，大家可都会叫您圣女大人。","Vậy… từ đây đến làng thôi, tôi gọi là cô nhé. Vào trong hàng rào kia là ai cũng sẽ gọi cô là Thánh nữ đấy."],
@@ -49,7 +49,7 @@ export const ACT1=Object.freeze({
  'c2-halian-go':[
   ["할리안",0,"이쪽입니다. 발밑을 조심하십시오, 성녀님.","This way. Mind your step, Saint.","こちらです。足元にお気をつけて、聖女様。","这边请。圣女大人，小心脚下。","Lối này. Thánh nữ coi chừng dưới chân."],
   ["엘레나",1,"다친 분이 많아요?","Are there many wounded?","怪我人は多いんですか？","伤员多吗？","Có nhiều người bị thương không?"],
-  ["할리안",0,"사흘에 한 번은 옵니다. …걱정 마십시오. 목책은 제가 지킵니다.","They come every three days or so. …Don’t worry. I hold the palisade.","三日に一度は来ます。…ご心配なく。柵は俺が守ります。","差不多三天来一回。……请放心，木栅有我守着。","Cứ ba ngày chúng lại đến một lần. …Xin đừng lo. Hàng rào có tôi giữ."],
+  ["할리안",0,"고블린이 사흘에 한 번은 옵니다. …걱정 마십시오. 목책은 제가 지킵니다.","The goblins come every third day or so. …Don’t worry. I hold the palisade.","ゴブリンが三日に一度は来ます。…ご心配なく。柵は俺が守ります。","哥布林三天就来一回。……请放心。木栅由我守着。","Cứ ba ngày goblin lại đến một lần. …Người đừng lo. Hàng rào có tôi giữ."],
   ["엘레나",1,"든든하네요.","That’s good to know.","心強いです。","真让人安心。","Nghe yên tâm quá."],
  ],
  'c2-halian-here':[
@@ -73,7 +73,7 @@ export const ACT1=Object.freeze({
  ],
  'c2-alarm':[
   {sound:"alarm",e:{face:"surprised"}},
-  ["제프리",0,"성녀님! 목책에 고블린이요! 요아힘 형이 혼자 막고 있어요!","Saint! Goblins at the palisade! Joachim’s holding them alone!","聖女様！柵にゴブリンが！ヨアヒム兄さんがひとりで防いでます！","圣女大人！哥布林到木栅了！约阿希姆哥一个人在挡！","Thánh nữ ơi! Yêu tinh ở hàng rào! Anh Joachim đang chặn một mình!"],
+  ["제프리",0,"성녀님! 목책에 고블린이요! 보초 아저씨들은 서쪽 울타리에 나가 있어서, 요아힘 형이 혼자 막고 있어요!","Saint! Goblins at the palisade! The guards are out at the west fence, and Joachim’s holding them alone!","聖女様！柵にゴブリンが！見張りのおじさんたちは西の柵に出てて、ヨアヒム兄さんがひとりで止めてます！","圣女大人！木栅那边来哥布林了！守卫大叔们都去西边围栏了，约阿希姆哥一个人在挡着！","Thánh nữ! Goblin ở hàng rào! Mấy chú lính gác ra hàng rào phía tây cả rồi, anh Joachim đang chặn một mình!"],
   {e:{face:"worried"}},
   ["엘레나",1,"혼자요? 할리안 씨는요?","Alone? Where is Halian?","ひとりで？ハリアンさんは？","一个人？哈利安先生呢？","Một mình? Còn anh Halian?"],
   ["제프리",0,"사람을 모으러 간다고… 한참 됐어요.","He said he’d fetch people… That was a long while ago.","人を集めに行くって…もうだいぶ経ちます。","他说去叫人……都过去好一会儿了。","Anh ấy bảo đi gọi người… lâu lắm rồi ạ."],
@@ -81,9 +81,9 @@ export const ACT1=Object.freeze({
  ],
  'c2-wound':[
   {set:"gate",cam:"two",j:{pose:"lean"},e:{face:"worried",look:"j"}},
-  ["요아힘",0,"뒤에서 빛이 날아오길래, 여신님이 직접 오신 줄 알았습니다.","Light came flying from behind me. I thought the goddess had come in person.","後ろから光が飛んできたので、女神様が直々にいらしたのかと。","身后飞来一道光，我还以为女神亲自来了。","Ánh sáng bay tới từ phía sau, tôi cứ ngỡ nữ thần đích thân đến."],
-  ["엘레나",1,"견습이에요. 빗나갈 뻔했어요. …팔에서 피가 나는데요.","Only an apprentice. I nearly missed. …Your arm is bleeding.","見習いです。外すところでした。…腕から血が出てますけど。","我只是见习，差点打偏。……你的手臂在流血。","Tôi mới học việc thôi, suýt nữa bắn trượt. …Tay anh đang chảy máu kìa."],
-  ["요아힘",0,"제 피 아닙니다. 고블린… 아. 제 거네요.","That’s not mine. It’s a goblin’s… oh. It is mine.","俺の血じゃありません。ゴブリンの…あ。俺のですね。","这不是我的，是哥布林的……啊，是我的。","Không phải máu tôi. Của yêu tinh… à. Của tôi thật."],
+  ["요아힘",0,"방금 그 빛… 성녀님이셨습니까. 덕분에 살았습니다.","That light just now… was that you, Saint? You saved me.","今の光は…聖女様でしたか。おかげで助かりました。","刚才那道光……是圣女大人吗？多亏您，我才没事。","Ánh sáng vừa rồi… là Thánh nữ sao? Nhờ người mà tôi còn sống."],
+  ["엘레나",1,"아직 견습이에요. …팔에서 피가 나는데요.","Only an apprentice. …Your arm is bleeding.","まだ見習いです。…腕から血が出てますよ。","我还是见习。……你胳膊在流血。","Tôi mới tập sự thôi. …Tay anh đang chảy máu kìa."],
+  ["요아힘",0,"별거 아닙니다. 좀 긁혔습니다.","It’s nothing. Just a scratch.","大したことありません。少し擦っただけです。","没什么。擦破点皮。","Không sao đâu. Xước chút thôi."],
   {cam:"j",j:{pose:"sitOffer",look:"e"},e:{pose:"kneel",look:"arm",at:[-.02,.72,170]}},
   ["엘레나",1,"…저, 앉아 보세요. 제가 봐 드릴게요.","…Um, please sit down. Let me take a look at it.","…あの、座ってもらえますか。私が診ますから。","……那个，请坐下。让我看看伤口。","…Anh ngồi xuống đi ạ. Để tôi xem cho."],
  ],
@@ -94,9 +94,9 @@ export const ACT1=Object.freeze({
   ["요아힘","first-aid","해 뜰 때쯤요.","Around sunrise.","日の出の頃です。","太阳出来那会儿。","Khoảng lúc mặt trời mọc."],
   ["엘레나","first-aid","지금 저녁이에요.","It’s evening.","もう夕方です。","现在都傍晚了。","Bây giờ là chiều tối rồi."],
   {cam:"ej",e:{pose:"kneel",look:"j"},j:{face:"smile"}},
-  ["요아힘",0,"목책을 비울 수가 없어서. …요아힘입니다. 이렇게 떨리는 손으로 치료받는 건 처음입니다.","I couldn’t leave the palisade. …I’m Joachim. I’ve never been treated by hands that shook this much.","柵を空けられなくて。…ヨアヒムです。こんなに震えた手で手当てされたのは初めてです。","木栅离不开人。……我叫约阿希姆。头一回有人用这么抖的手给我治伤。","Tôi không rời hàng rào được. …Tôi là Joachim. Lần đầu tôi được chữa bởi đôi tay run thế này."],
+  ["요아힘",0,"목책을 비울 수가 없었습니다. …요아힘이라고 합니다. 그런데 손을 떠시네요.","I couldn’t leave the palisade. …I’m Joachim. Your hands are shaking.","柵を空けられなくて。…ヨアヒムといいます。手が震えてますよ。","木栅走不开人。……我叫约阿希姆。您的手在抖。","Tôi không bỏ hàng rào được. …Tôi là Joachim. Tay người đang run kìa."],
   {e:{face:"shy"}},
-  ["엘레나",1,"떤 거 아니에요. 뛰어와서 그래요.","I wasn’t shaking. I ran here.","震えてません。走ってきたからです。","我才没抖，是跑过来的缘故。","Tôi đâu có run. Tại tôi chạy tới đấy."],
+  ["엘레나",1,"뛰어와서 그래요. 금방 괜찮아져요.","I ran here, that’s all. It’ll pass.","走ってきたからです。すぐ治まります。","是跑过来的缘故。一会儿就好。","Tại tôi chạy tới đây thôi. Lát nữa là hết."],
   // The token of their whole story: seen on his arm, her hands at it, both faces.
   {cam:"ribbon",ribbon:1,e:{face:"neutral",pose:"kneelTie",look:"arm",at:[0,.62,166]}},
   ["",0,"붕대가 모자라서 가방에 매어 두었던 보랏빛 끈을 풀었다. 하나뿐인 끈이었다.","I was out of bandages, so I untied the violet ribbon from my bag. It was the only one I had.","包帯が足りなくて、鞄に結んでいた紫の紐をほどいた。ひとつきりの紐だった。","绷带不够，我解下了系在包上的紫色带子。那是我唯一的一根。","Hết băng, tôi tháo dải lụa tím buộc trên túi. Tôi chỉ có một dải ấy thôi."],
@@ -107,7 +107,7 @@ export const ACT1=Object.freeze({
  ],
  'c2-cover':[
   {set:"gateHalian",cam:"wide"},
-  ["할리안",0,"다들… 벌써 끝났나.","You’re all… It’s over already?","みんな…もう終わったのか。","大家……已经结束了？","Mọi người… xong cả rồi à."],
+  ["할리안",0,"벌써… 끝났어?","Is it… over already?","もう…終わったのか？","已经……结束了？","Xong… rồi à?"],
   {e:{face:"worried"}},
   ["엘레나",1,"할리안 씨, 사람을 모으러 가셨다고…","Halian, they said you’d gone to fetch people…","ハリアンさん、人を集めに行ったって…","哈利安先生，听说您去叫人了……","Anh Halian, nghe nói anh đi gọi người…"],
   ["",0,"그의 뒤에는 아무도 없었다.","There was no one behind him.","彼の後ろには、誰もいなかった。","他身后空无一人。","Sau lưng anh ta chẳng có ai."],
@@ -164,7 +164,7 @@ export const ACT1=Object.freeze({
   ["엘레나",1,"요아힘 씨 일로 왔어요. 선생님께 검을 배우셨다고 해서요.","It’s about Joachim. They say he learned the sword from you.","ヨアヒムさんのことで来ました。先生に剣を習ったと聞いて。","我是为约阿希姆先生的事来的。听说他的剑是跟您学的。","Tôi đến vì chuyện anh Joachim. Nghe nói anh ấy học kiếm từ thầy."],
   ["발탄",0,"딸이 집을 나간 해 겨울이었지요. 온몸에 그을음을 묻힌 녀석이 문 앞에 서 있더군요.","It was the winter of the year my daughter left. A boy stood at my door, black with soot from head to foot.","娘が家を出た年の冬でした。全身煤だらけの若造が、戸口に立っておりまして。","那是我女儿离家那年的冬天。一个浑身烟灰的小子站在我门口。","Đó là mùa đông năm con gái tôi rời nhà. Một thằng nhóc đen nhẻm bồ hóng đứng trước cửa."],
   ["발탄",0,"목검이 하나 남아 있었습니다. 쥐여 줬더니, 지금껏 내려놓질 않습니다.","There was one wooden sword left in the house. I put it in his hand. He hasn’t set it down since.","木剣が一本、余っておりました。握らせたら、今日まで置こうとしません。","家里正好剩一把木剑。我塞给他，他到现在都没放下。","Trong nhà còn thừa một thanh kiếm gỗ. Tôi dúi vào tay nó, đến giờ nó vẫn chưa buông."],
-  ["발탄",0,"앞발부터 여는 자세는 제가 가르쳤습니다. 이제는 저보다 낫지요.","I taught him that stance, the lead foot turned out first. He does it better than I do now.","前足から開く構えは、私が教えました。今では私より上です。","前脚外展的架势，是我教的。如今他比我还强。","Thế đứng mở chân trước là tôi dạy. Giờ nó làm còn giỏi hơn tôi."],
+  ["발탄",0,"검을 들면 앞발부터 여는 버릇이 있지요. 저한테 배운 겁니다. 이제는 저보다 낫습니다.","He opens with his front foot when he takes up a sword. He got that from me. He’s better than I am now.","剣を構えると、前足から開く癖があるでしょう。私が教えたものです。今では私より上ですよ。","他一举剑就先开前脚，那是跟我学的。如今比我强了。","Hễ cầm kiếm là nó mở chân trước ra đầu tiên. Học từ tôi đấy. Giờ thì giỏi hơn tôi rồi."],
   {e:{face:"surprised"}},
   ["엘레나",1,"그을음이요?","Soot?","煤、ですか？","烟灰？","Bồ hóng ạ?"],
   {e:{face:"sad"}},

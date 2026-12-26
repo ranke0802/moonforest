@@ -2203,7 +2203,7 @@ try {
   boss.setAttackSettings(bossPatternPanel.settings.value);
   if(world.gameplayV03){
     boss.combat.onBladeContact=actionId=>{if(world.v03?.playing)townServices?.weaponHit(actionId);};
-    boss.combat.trySwordParry=(foe,opts)=>world.v03Longsword?.evaluateIncomingHit?.({foe,...opts})??null;
+    boss.combat.trySwordParry=(foe,opts)=>world.v03?.party?.cover?.(foe,opts)??world.v03Longsword?.evaluateIncomingHit?.({foe,...opts})??null;
   }
   boss.combat.defense=playerDefense();
   try{swordTrail=(world.gameplayV03?createSwordTrailV03:createSwordTrail)(world.scene,{enabled:swordTrailSettings.enabled,onError:error=>console.warn('[검격 잔상]',error)});}catch(error){console.warn('[검격 잔상]',error);}
@@ -2921,7 +2921,7 @@ try {
       const {createChapterResidentVisits}=chapterResidentsMod,{createRidingHorse}=ridingHorseMod;
       world.chapterResidents=createChapterResidentVisits({world,battle:boss,getPlayer:()=>actor,playSound:(cue,options)=>{try{audio.play(cue,options);}catch{/* sound is optional */}},onDefeat:event=>{
         townServices?.defeat(event);world.v03?.defeat(event);
-        goldLoot.drop(event.kind,event.position,{canLand:(_from,to)=>world.navigation.free(to,.09),heightAt:(x,z)=>world.terrain.heightAt(x,z)});
+        if(event.purse!==false)goldLoot.drop(event.kind,event.position,{canLand:(_from,to)=>world.navigation.free(to,.09),heightAt:(x,z)=>world.terrain.heightAt(x,z)});
       }});
       world.scene.onDisposeObservable.addOnce(()=>world.chapterResidents.dispose());
       world.riding=createRidingHorse({world,audio,root:$('#app'),storage:v03Save.journey,player:()=>actor,diagnostics:frameDiagnostics,

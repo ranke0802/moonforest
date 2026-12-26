@@ -86,7 +86,7 @@ export const DIALOGUES=Object.freeze({
  ],
  // The cave mouth before Jeffrey has been met in the goblin forest (2026-12-02, user; M07 report).
  'cave-wait':[
-  {who:'나',text:'조금 더 마물의 숲에서 할리안의 흔적을 찾아보자. 지금 동굴로 들어가는 것은 위험해.',shot:'over',sees:CAVE_MOUTH},
+  {who:'나',text:'동굴에 들어가기 전에 이 근처부터 더 살펴보자.',shot:'over',sees:CAVE_MOUTH},
  ],
  // Prologue → first fight: the wagon ride and the wolf (played by story.beginAmbushScene).
  'ambush-scene':[
@@ -105,8 +105,8 @@ export const DIALOGUES=Object.freeze({
  ],
  'inn-arrive':[
   {who:'나',text:'아버지 기별 받고 왔어. 교회 편지도 같이. 엘레나 성녀님이 여섯 달째 소식이 없대.'},
-  {who:'여관 주인',text:'…그 이름, 요즘은 다들 입에 안 올려. 지난해 봄에 이 마을에 오신 분이야. 다친 사람 곁을 밤새 지키곤 하셨지.',mood:'worried'},
-  {who:'여관 주인',text:'그날 일은 나도 소문으로만 들었어. 발탄 아저씨부터 뵈러 가. 너 데려다 키운 분이잖아. 너 오기만 기다리셨어.',shot:'hero'},
+  {who:'여관 주인',text:'…성녀님, 우리 집에 묵으셨어. 지난해 봄에 오셔서, 다친 사람 곁을 밤새 지키곤 하셨지. 그런데 가을에 갑자기 사라지셨어.',mood:'worried'},
+  {who:'여관 주인',text:'…내 입으로 말하긴 좀 그래. 발탄 아저씨부터 뵈러 가. 너 데려다 키운 분이잖아. 너 오기만 기다리셨어.',shot:'hero'},
   {who:'여관 주인',text:'2층 끝방 치워 둘게. 쉬고 싶으면 언제든 말해.',mood:'smile',effects:['rest'],shot:'them'},
  ],
  'inn-idle':[
@@ -123,12 +123,12 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'성녀님 일을 여쭤보러 왔어요. 아버지가 촌장님께 먼저 가 보라고 하셔서요.'},
   {who:'촌장',text:'엘레나 성녀님 말인가. 교회에서 사람을 보냈다는 얘긴 들었네. 그게 자네였군.'},
   {who:'촌장',text:'묻는 건 얼마든지 답해 주겠네. 성녀님께는 이 마을이 받은 은혜가 많아.'},
-  {who:'촌장',text:'다만 마을 일부터 좀 거들어 주게. 평원 짐승들이 길까지 내려와서, 자네가 탄 마차도 당했다지.',mood:'worried',shot:'hero'},
-  {who:'촌장',text:'늑대 둘하고 여우 하나만 쫓아내 주게. 돌아오면 내가 아는 건 다 말해 주지.',shot:'them'},
+  {who:'촌장',text:'다만 그 전에 급한 일이 하나 있네. 평원 짐승들이 길까지 내려와서, 자네가 탄 마차도 당했다지.',mood:'worried',shot:'hero'},
+  {who:'촌장',text:'길목의 늑대 둘하고 여우 하나만 쫓아내 주게. 다녀오면 앉아서 천천히 얘기하세.',shot:'them'},
  ],
 
  'chief-report':[
-  {who:'촌장',text:'길이 한결 조용해졌군. 고맙네. 약속대로 말하지.',mood:'smile'},
+  {who:'촌장',text:'길이 한결 조용해졌군. 고맙네. 이제 앉아서 얘기하세.',mood:'smile'},
   {who:'촌장',text:'성녀님은 요아힘이라는 젊은이와 가까웠네. 자네 아버지 제자였고, 우리 마을에서 검을 제일 잘 쓰는 젊은이였지.'},
   {who:'촌장',text:'사람들도 그 아이를 보고 버텼네. 그래서 보름날 수비대장 자리를 맡길 생각이었네. …그 아이 말고는 아무에게도 말한 적이 없네만.',shot:'two'},
   {who:'촌장',text:'그날 고블린 무리가 목책으로 몰려왔네. 요아힘이 막다가 쓰러졌고, 성녀님은 그 곁을 떠나지 못했지.',mood:'worried'},
@@ -175,7 +175,7 @@ export const DIALOGUES=Object.freeze({
   {who:'약초사',text:'잠깐만요, 움직이지 마세요. 팔부터 볼게요. …깊지는 않네요. 정말 다행이에요.',mood:'worried'},
   {who:'대장장이',text:'날이 다 나갔구나. …됐다. 검이야 다시 벼리면 된다. 사람이 왔으면 됐지.',mood:'smile'},
   {who:'할머니',text:'아이고, 손이 이렇게 차서야. 국 데워 놨다. 어서 들어가자.',mood:'smile'},
-  {who:'제프리',text:'그런데 성녀님은요? …같이 오신 거 아니었어요?',mood:'worried'},
+  {who:'제프리',text:'그런데 성녀님은요? …못 찾았어요?',mood:'worried'},
   {who:'나',text:'(…아직은 말할 수 없다.)'},
   {who:'할머니',text:'얘야, 숨 좀 돌리게 둬라. 리카, 네 아버지부터 뵈렴. 어제부터 한숨도 안 주무셨단다.'},
  ],
@@ -190,17 +190,20 @@ export const DIALOGUES=Object.freeze({
  'home-letter':[
   {who:'여관 주인',text:'…네가 편지를 쓰는 날도 다 오네.',mood:'smile',illustration:LETTER,crop:[50,50,1]},
   {who:'나',text:'교회에 전합니다. 성녀 엘레나를 찾았습니다.',illustration:LETTER,crop:[40,86,2.2,100]},
-  {who:'나',text:'모시고 돌아가지는 못했습니다. 그분을 데려간 사람이 있고, 그분을 그렇게 만든 날이 있습니다.',illustration:LETTER,crop:[51,46,1.75]},
-  {who:'나',text:'그날을 알기 전에는 이 마을을 떠나지 않겠습니다. 몬트하임에서, 리카.',illustration:LETTER,crop:[19,38,2.75]},
-  {who:'',text:'편지를 접고 낡은 일지를 폈다. 첫 장의 날짜는 지난해 봄이었다.',illustration:LETTER,crop:[80,91,2.9,100]},
+  {who:'나',text:'모시고 돌아가지는 못했습니다. 비비앙이라는 여자가 데려갔습니다.',illustration:LETTER,crop:[51,46,1.75]},
+  {who:'나',text:'무슨 일이 있었는지 알아낼 때까지 이 마을에 남겠습니다. 몬트하임에서, 리카.',illustration:LETTER,crop:[19,38,2.75]},
+  {who:'',text:'편지를 접고 일지를 폈다. 첫 장의 날짜는 지난해 봄이었다.',illustration:LETTER,crop:[80,91,2.9,100]},
  ],
  'chief-ghoul':[
   {who:'촌장',text:'…돌아왔군. 성녀님은 찾았나.',mood:'worried'},
   {who:'나',text:'찾았어요. 하지만 비비앙이라는 여자가 데려갔어요. 그리고… 할리안 얘기를 들었어요.'},
   {who:'나',text:'성녀님이 할리안을 구울 전사로 만들었다고 했어요. 동굴에는 정말 구울 전사들이 있었어요.'},
-  {who:'촌장',text:'…구울이라니. 그 아이는 마물들이 끌고 간 거야. 다들 그렇게…',mood:'angry'},
+  {who:'촌장',text:'…구울이라니. 그 아이를 봤나?',mood:'worried'},
+  {who:'나',text:'누가 할리안인지는 알아볼 수 없었어요.'},
+  {who:'촌장',text:'…마물들이 끌고 간 거야. 다들 그렇게…',mood:'angry'},
   {who:'촌장',text:'……아니. 이제 그만두세. 남은 게 나 하나뿐인데, 누굴 더 속이겠나.',mood:'worried'},
   {who:'촌장',text:'수비대장 자리를 요아힘에게 맡기려던 무렵부터 그 아이가 달라졌네. 나를 보는 눈에는 원망이 가득했지.',mood:'worried'},
+  {who:'촌장',text:'요아힘에게 맡긴다고 써 둔 쪽지가 없어졌을 때, 알아챘어야 했네.',mood:'worried'},
   {who:'촌장',text:'요아힘을 볼 때는 살기가 비쳤고, 성녀님을 보는 눈빛은… 아비로서 입에 담기도 부끄러운 것이었네.',mood:'worried',shot:'hero'},
   {who:'촌장',text:'다 보고 있었네. 보면서도 모른 척했어. 어릴 적 그 총명하고 겁 없던 아이가 아직 그 안에 있다고 믿고 싶어서.',mood:'worried'},
   {who:'촌장',text:'요아힘이 고블린 무리에 그렇게 쓰러질 사람이 아니란 것도, 나는 누구보다 잘 알았네. 그런데도 묻지 않았어. 답이 무서워서.',mood:'worried',shot:'two'},
@@ -208,24 +211,24 @@ export const DIALOGUES=Object.freeze({
   {who:'촌장',text:'그 아이를 그렇게 키운 건 나일세. 요아힘도, 성녀님도… 내 아들이 아니라, 모른 척한 내가 그렇게 만든 거야.',mood:'worried'},
   {who:'나',text:'촌장님 혼자 짊어질 일은 아니에요. 그날 무슨 일이 있었는지는 아직 아무도 몰라요.'},
   {who:'촌장',text:'…고맙네. 하지만 오늘은 혼자 있게 해 주게. 그래도 그 아이를 위해 울어 줄 사람은 이 아비 하나뿐이니.',mood:'worried'},
-  {who:'나',text:'(그날의 진실은 성녀님이 남긴 기록에 있을지도 몰라.)'},
+  {who:'나',text:'(성녀님이 묵던 방이 여관에 있었지. 밀로나한테 물어보자.)'},
  ],
 
  // After M08 (2026-11-29): Elena was not killed; Vivian took her and the shrouded Joachim.
  'inn-ending':[
   {who:'여관 주인',text:'…돌아왔네. 얼굴 보니 찾긴 찾았구나.',mood:'smile'},
-  {who:'나',text:'성녀 엘레나는 동굴 깊은 곳에 있었어. …마녀가 되어 있었어.'},
+  {who:'나',text:'성녀님은 동굴 깊은 곳에 계셨어. …마녀가 되어 있었어.'},
   {who:'나',text:'겨우 쓰러뜨렸는데, 비비앙이라는 여자가 나타나 성녀님을 데려갔어. 천에 싸인 요아힘도 같이.'},
   {who:'여관 주인',text:'비비앙… 처음 듣는 이름이야. 없어졌다던 요아힘은, 거기 있었구나.',mood:'surprised'},
   {who:'여관 주인',text:'요아힘이 쓰러진 그날 밤, 그분 방에 늦게까지 불이 켜져 있었어. 아침에 올라가 보니 안 계셨고. 내가 본 건 그게 다야.',mood:'worried',shot:'hero'},
-  {who:'여관 주인',text:'그 방은 그대로 뒀어. 일지가 한 권 남아 있을 거야. 읽고 말고는 네가 정해.',mood:'worried',shot:'them'},
-  {who:'나',text:'(그녀가 왜 그렇게 됐는지, 그리고 어디로 갔는지. 남긴 걸 읽어 봐야겠어.)'},
+  {who:'여관 주인',text:'처음에 말 못 해서 미안해. 그 방에 일지가 한 권 남아 있어. 남의 일기라 말을 꺼내기가 그랬어. 이제는 네가 읽어 보는 게 맞는 것 같아.',mood:'worried',shot:'them'},
+  {who:'나',text:'(성녀님이 왜 그렇게 됐는지, 어디로 갔는지. 읽어 봐야겠어.)'},
  ],
  'chief-idle':[
   {who:'촌장',text:'목책 고칠 일손이 모자라네. 힘쓸 사람이면 언제든 환영일세.'},
  ],
  'elder-idle':[
-  {who:'할머니',text:'목책 밖은 요즘 해만 지면 무섭다우. 일찍 들어오너라.',mood:'worried'},
+  {who:'할머니',text:'목책 밖은 요즘 해만 지면 무섭단다. 일찍 들어오너라.',mood:'worried'},
  ],
  'guard-idle-1':[
   {who:'보초병',text:'성문은 저희가 봅니다. 낮에는요. …밤에도 보고요.'},
@@ -234,13 +237,13 @@ export const DIALOGUES=Object.freeze({
   {who:'보초병',text:'종소리가 나면 창부터 잡으세요. 저희는 그렇게 배웠습니다.'},
  ],
  'trainee-boy-idle':[
-  {who:'꼬마 훈련병',text:'하나, 둘! …셋은 아직 안 배웠어요.'},
+  {who:'꼬마 훈련병',text:'하나, 둘! 하나, 둘! …아, 팔 아파요.'},
  ],
  'trainee-girl-idle':[
   {who:'꼬마 훈련병',text:'발탄 아저씨가 발부터 보래요. 검은 그다음이래요.'},
  ],
  'smith-idle':[
-  {who:'대장장이',text:'날 상했으면 가져와라. 쇠는 거짓말 안 한다.'},
+  {who:'대장장이',text:'날 상했으면 가져와라. 고쳐 주마.'},
  ],
  // 2026-11-26: the one greeting line above the service choices (NPCS menu; story.js interact).
  'smith-menu':[
@@ -303,14 +306,14 @@ export const DIALOGUES=Object.freeze({
   {who:'제프리',text:'벌써요? 역시 누나네요.',mood:'smile'},
   {who:'제프리',text:'요아힘 형도 이런 부탁은 두말없이 들어줬어요. 다녀와서는 꼭 성녀님한테 다친 데를 보여 줬고요.',mood:'smile'},
   {who:'제프리',text:'둘이 나란히 목책에 앉아 있던 게 엊그제 같은데…',mood:'worried'},
-  {who:'나',text:'(제프리도 아직 그날에서 벗어나지 못했구나.)'},
+  {who:'나',text:'(제프리도 많이 힘들었겠구나.)'},
  ],
  // Jeffrey's defense errand (W01, defense-waves.js): offer, the start of a stage by band
  // (2–4 / 5–7 / 8–9 / 10), after a lost stage, a talk during one, the last report.
  'jeffrey-waves-offer':[
   {who:'제프리',text:'누나, 큰일이에요. 숲 쪽 마물들이 목책으로 몰려오고 있어요. 막을 때마다 다음엔 더 많이, 더 세게 와요.',mood:'surprised'},
   {who:'제프리',text:'저 혼자선 못 버텨요. 목책을 같이 지켜 주세요. …저기, 벌써 오고 있어요!',mood:'worried',cue:{sound:'alarm'}},
-  {who:'나',text:'(마을 안으로는 한 마리도 들이지 않는다.)'},
+  {who:'나',text:'알았어. 내 옆에 붙어 있어.'},
  ],
  'jeffrey-waves-early':[
   {who:'제프리',text:'또 와요! 이번엔 수가 더 많아요. 목책 앞에서 막아 주세요!',mood:'surprised'},
@@ -341,7 +344,7 @@ export const DIALOGUES=Object.freeze({
  'jeffrey-waves-done':[
   {who:'제프리',text:'…다 막았어요. 열 번을, 정말로 다요.',mood:'surprised'},
   {who:'제프리',text:'요아힘 형이 지키던 목책을 누나가 지켜 줬네요. 고마워요, 누나.',mood:'smile'},
-  {who:'나',text:'(이 마을의 목책은 아직 무너지지 않았다.)'},
+  {who:'나',text:'너도 끝까지 잘 버텼어.'},
  ],
  'herbalist-errand':[
   {who:'약초사',text:'손이 빈 김에 하나 알려 드릴게요. 회복약 한 병 만드는 법이요.',mood:'smile'},
@@ -354,20 +357,20 @@ export const DIALOGUES=Object.freeze({
  'herbalist-errand-done':[
   {who:'약초사',text:'잘 만드셨네요. 성녀님도 처음엔 물 온도를 못 맞춰서 몇 번이고 다시 끓이셨어요.',mood:'smile'},
   {who:'약초사',text:'제가 본 마지막 날, 성녀님은 물을 데워 놓으시면서 오늘은 늦을 거라고 하셨어요. 기다릴 사람이 있다고요.',mood:'worried'},
-  {who:'약초사',text:'그 물이 다 식도록, 아무도 돌아오지 않으셨어요. …가끔 그 생각을 해요.',mood:'worried'},
+  {who:'약초사',text:'그 물이 다 식도록 아무도 안 돌아왔어요. …가끔 그 생각을 해요.',mood:'worried'},
  ],
  'elder-errand':[
-  {who:'할머니',text:'얘야, 이 빈 광주리 좀 들어 주라. 짐승들이 밭을 헤집는 통에 곳간이 텅 비었지 뭐유.',mood:'worried'},
+  {who:'할머니',text:'얘야, 부탁 하나 하자. 짐승들이 밭을 다 헤집어서 먹을 게 없구나.',mood:'worried'},
   {who:'할머니',text:'멧돼지 고기 한 덩이만 구해 오면 오늘 저녁 국을 끓여 주마. 너도 먹고 가고.',mood:'smile'},
   {who:'나',text:'대평원에 멧돼지가 다니던데. 잡아서 가져올게요.'},
  ],
  'elder-errand-wait':[
-  {who:'할머니',text:'멧돼지 고기 한 덩이면 된다우. 대평원 풀숲에 멧돼지가 다니지.'},
+  {who:'할머니',text:'멧돼지 고기 한 덩이면 된다. 대평원 풀숲에 멧돼지가 다니지.'},
  ],
  'elder-errand-done':[
   {who:'할머니',text:'아이고, 실하기도 하지. 국 끓이는 동안 앉아 있거라.',mood:'smile'},
   {who:'할머니',text:'…엘레나도 여기 앉아서 국을 먹곤 했지. 마지막엔 요아힘이랑 둘이 왔어. 숟가락 소리가 둘이라 참 좋았는데.',mood:'smile'},
-  {who:'할머니',text:'좋은 일이 있느냐고, 그 한마디를 못 물어봤구먼. 넌 꼭 물어보고 다녀라.',mood:'worried'},
+  {who:'할머니',text:'그게 마지막인 줄 알았으면 한 그릇 더 먹여 보낼걸 그랬지.',mood:'worried'},
  ],
  'smith-errand':[
   {who:'대장장이',text:'곰하고 붙었다며. 날 좀 보자. …이가 나갔구나.',mood:'worried'},
@@ -382,15 +385,15 @@ export const DIALOGUES=Object.freeze({
  ],
  'smith-forge-errand':[
   {who:'대장장이',text:'자, 이제 직접 망치를 쥐고 장비를 강화해 볼 차례다.'},
-  {who:'대장장이',text:'작업대에서 장비를 한 번 강화해 봐. 링이 가운데 모일 때 내리치면 된다. 여분으로 쇳조각 하나 더 얹어 주마.',effects:['give:iron-scrap:1']},
+  {who:'대장장이',text:'작업대에서 장비를 한 번 강화해 봐. 서두르지 말고, 때를 맞춰 내리쳐라. 쇳조각 하나 더 얹어 주마.',effects:['give:iron-scrap:1']},
  ],
  'smith-forge-wait':[
-  {who:'대장장이',text:'작업대 비어 있다. 장비 강화 한 번 해 봐. 망치는 링이 가운데 모일 때다.'},
+  {who:'대장장이',text:'작업대 비어 있다. 장비 강화 한 번 해 봐.'},
  ],
  'smith-forge-done':[
-  {who:'대장장이',text:'손목이 아직 살아 있네. 어릴 적 버릇 그대로다.',mood:'smile'},
+  {who:'대장장이',text:'손목 힘이 좋구나. 처음치고 제법이다.',mood:'smile'},
   {who:'대장장이',text:'요아힘 검을 마지막으로 벼린 게 그날 이틀 전이다. 날을 세워 달라더군. 어디에 쓸 거냐니까 그냥 쓸 데가 있다고만 했다.',mood:'worried'},
-  {who:'나',text:'(그 무렵에도 무언가를 준비하고 있었다는 거네.)'},
+  {who:'나',text:'(요아힘은 어디에 가려던 걸까.)'},
  ],
  'chief-errand':[
   {who:'촌장',text:'…숲으로 간다지. 마을 일로 하나만 부탁하세. 숲 어귀에서 고블린 궁수들이 길 가는 사람을 노린다네.',mood:'worried'},
@@ -407,15 +410,15 @@ export const DIALOGUES=Object.freeze({
  ],
  'smith-chain':[
   {who:'대장장이',text:'숲 깊은 데서 갑옷 입은 송장이 돌아다닌다더라. 그 사슬, 고리 하나만 떼어 와 봐라.'},
-  {who:'대장장이',text:'쇠를 보면 어디서 얼마나 있었는지 안다. 쇠는 거짓말 안 하거든.'},
+  {who:'대장장이',text:'쇠를 보면 어디서 만든 건지 안다. 우리 마을 물건인지 봐야겠다.'},
   {who:'나',text:'구울 전사를 쓰러뜨리면 챙겨 올게요.'},
  ],
  'smith-chain-wait':[
   {who:'대장장이',text:'사슬 고리 하나면 된다. 갑옷 입은 송장한테서 떼어 와.'},
  ],
  'smith-chain-done':[
-  {who:'대장장이',text:'…오래된 사슬이다. 고리마다 물에 삭은 자국이 있어. 숲 물가에 오래 있던 놈이다.',mood:'worried'},
-  {who:'대장장이',text:'누가 입던 건지는 모른다. 내가 아는 건 쇠뿐이야. 숲 물은 손대지 마라. 제나 말이 맞다.',mood:'worried'},
+  {who:'대장장이',text:'…오래된 사슬이다. 우리 마을 쇠는 아니야.',mood:'worried'},
+  {who:'대장장이',text:'마을 사람이 아니라니 그나마 다행이다. 고생했다.',mood:'worried'},
  ],
  // 2026-11-27 homecoming line (1127-story): reunions, the new main steps, the forest clues, the driver's alpha errand.
  'village-return':[
@@ -433,7 +436,7 @@ export const DIALOGUES=Object.freeze({
  'instructor-greet':[
   {who:'양아버지',text:'멀리서부터 네 발소리가 들리더구나. 오 년이 지났는데도 오른발을 조금 끄는 건 그대로구나.',mood:'smile'},
   {who:'나',text:'그걸 듣고 저인 줄 아셨어요?'},
-  {who:'양아버지',text:'그 발걸음을 누가 가르쳤는데. 너를 데려다 키운 게 누군지 잊었느냐. …얼굴 좀 보자. 많이 탔구나. 어디 다친 데는 없고?',mood:'smile'},
+  {who:'양아버지',text:'너를 몇 년을 키웠는데 그걸 모르겠느냐. …얼굴 좀 보자. 많이 탔구나. 어디 다친 데는 없고?',mood:'smile'},
   {who:'나',text:'멀쩡해요. 아버지야말로 다리는 좀 어떠세요?'},
   {who:'양아버지',text:'보다시피다. 이리 와 앉아라. 오늘은 검 내려놓고.',mood:'smile'},
  ],
@@ -442,40 +445,40 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'성녀님 일도 여쭤보려고요. 아버지도 그분을 아셨어요?'},
   {who:'양아버지',text:'비 오는 날이면 묻지도 않고 와서 이 다리에 약을 갈아 주시던 분이다. …그분 얘기는 아직 쉽게 안 나오는구나.',mood:'worried'},
   {who:'양아버지',text:'그날 일은 나도 다 끝난 뒤에야 전해 들었다. 내 입으로 옮기느니, 그 자리에 있던 사람들한테 직접 듣는 게 나을 게다.',mood:'worried'},
-  {who:'양아버지',text:'그리고 네 말 말이다. 네가 떠나던 해에 난 망아지, 내가 여태 돌봤다. 이젠 제법 든든하게 컸다.',mood:'smile',shot:'hero'},
+  {who:'양아버지',text:'그리고 네가 떠나던 해에 태어난 망아지 있지? 내가 여태 돌봤다. 이젠 제법 든든하게 컸다.',mood:'smile',shot:'hero'},
   {who:'나',text:'그 망아지가요? 아직 데리고 계셨어요?'},
-  {who:'양아버지',text:'이 다리로는 탈 일이 없으니 너 오기만 기다렸지. 오늘부터 다시 네 말이다. 길에선 불러 타거라.',mood:'smile'},
+  {who:'양아버지',text:'이 다리로는 탈 일이 없으니 너 오기만 기다렸지. 오늘부터 네가 타거라. 길에서 부르면 온다.',mood:'smile'},
   {who:'양아버지',text:'촌장부터 찾아가라. 마을 일은 그 사람이 제일 잘 안다. 짐승 일로도 네 손이 필요할 게다.'},
  ],
  'instructor-joachim':[
   {who:'나',text:'촌장님이 뭔가 숨기시는 것 같아요. 요아힘은 어떤 사람이었어요?'},
   {who:'양아버지',text:'네가 떠난 뒤에 내가 받은 제자다. 검은 누구보다 빨리 늘었고, 성품은 나보다 나았다.',mood:'smile'},
-  {who:'양아버지',text:'마지막 해엔 대련에서 나도 세 판에 한 판은 내줬다. 겁먹은 젊은이들한테 창 쥐는 법부터 가르쳤고, 홉고블린이 무리를 끌고 온 밤에도 한 사람도 잃지 않고 문을 지켜 낸 게 그 아이다.',mood:'smile',shot:'two'},
+  {who:'양아버지',text:'마지막 해엔 대련에서 내가 지는 날이 더 많았다. 겁먹은 젊은이들한테 창 쥐는 법부터 가르쳤고, 홉고블린이 무리를 끌고 온 밤에도 한 사람도 잃지 않고 문을 지켜 낸 게 그 아이다.',mood:'smile',shot:'two'},
   {who:'양아버지',text:'그런 아이가 고블린 무리에 쓰러졌다니… 아직도 믿기지가 않는다.',mood:'worried',shot:'hero'},
   {who:'양아버지',text:'제프리를 찾아가 봐라. 요아힘, 성녀님과 가장 가까웠던 녀석이다. 지금은 마을 정찰을 맡고 있다.',shot:'them'},
  ],
  'jeffrey-bear':[
   {who:'제프리',text:'누나, 아버님이 보내셨어요? …요아힘 형 얘기 때문이죠.',mood:'worried'},
-  {who:'제프리',text:'다 말해 줄게요. 그런데 그 전에 부탁이 있어요. 평원 언덕에 곰이 한 마리 눌러앉았어요.',mood:'worried'},
-  {who:'제프리',text:'그냥 곰이 아니에요. 나무를 상대로 주먹질을 하는데, 꼭 격투술을 수련하는 것 같아요. 저 혼자서는 어림도 없어요.',mood:'surprised',shot:'hero'},
-  {who:'제프리',text:'그놈 때문에 정찰로를 못 돌고 있어요. 도와주면 뭐든 대답할게요.',mood:'worried',shot:'them'},
+  {who:'제프리',text:'다 말해 줄게요. 그런데 지금은 자리를 뜰 수가 없어요. 평원 언덕에 곰이 한 마리 눌러앉아서 정찰로가 막혔거든요.',mood:'worried'},
+  {who:'제프리',text:'그냥 곰이 아니에요. 두 발로 서서 앞발을 주먹처럼 휘둘러요. 저 혼자서는 어림도 없어요.',mood:'surprised',shot:'hero'},
+  {who:'제프리',text:'누나가 그놈만 처리해 주면, 앉아서 다 얘기할게요.',mood:'worried',shot:'them'},
   {who:'제프리',text:'주먹을 크게 젖혔다가 내리쳐요. 정면에서 받지 말고, 헛치게 한 다음에 치세요.'},
   {who:'나',text:'알았어. 언덕이라고 했지?'},
  ],
  'jeffrey-truth':[
-  {who:'제프리',text:'그 곰을 잡았다고요? …역시 누나네요. 약속대로 다 말할게요.',mood:'surprised'},
+  {who:'제프리',text:'그 곰을 잡았다고요? …역시 누나네요. 여기 앉아요. 다 얘기할게요.',mood:'surprised'},
   {who:'제프리',text:'그날 고블린들이 목책으로 몰려왔어요. 끝이 안 보일 만큼요. 다쳐도 물러서질 않았고요. 그래도 요아힘 형이라면 막았을 놈들이었어요.',mood:'worried'},
-  {who:'제프리',text:'그런데 형이 이상했어요. 무언가에 마비된 것처럼 몸이 굼떴어요. 그러다 고블린들한테 치명상을 입고…',mood:'worried'},
-  {who:'제프리',text:'성녀님이 형을 끌어안고 한참을 기도했어요. 손에서 빛이 다 꺼질 때까지요. 그래도 형은… 눈을 안 떴어요.',mood:'worried',shot:'hero'},
-  {who:'제프리',text:'그리고… 성녀님이 갑자기 격분해서 촌장님 아들, 할리안 형한테 달려들려다가 그대로 주저앉았어요. 그런 성녀님은 처음 봤어요.',mood:'worried',shot:'them'},
+  {who:'제프리',text:'그런데 형이 이상했어요. 무언가에 마비된 것처럼 몸이 굼떴어요. 그러다 고블린들한테 크게 다쳐서…',mood:'worried'},
+  {who:'제프리',text:'성녀님이 달려왔을 때 형이 손을 뻗었는데, 닿지 못했어요. 성녀님은 형을 안고 빛이 다 꺼질 때까지 기도했고요. 그래도 형은… 눈을 안 떴어요.',mood:'worried',shot:'hero'},
+  {who:'제프리',text:'그리고… 성녀님이 갑자기 할리안 형한테 달려들려다가 그대로 주저앉았어요. 그런 성녀님은 처음 봤어요.',mood:'worried',shot:'them'},
   {who:'나',text:'(손을 뻗어도 닿지 않던 그 꿈… 설마, 그게 요아힘이었을까.)'},
-  {who:'나',text:'(마비된 것 같은 굼뜬 움직임… 짐작 가는 곳이 있어. 제나에게 물어보자.)'},
+  {who:'나',text:'(마비된 것처럼 굼떴다고… 짐작 가는 게 있어. 제나한테 물어보자.)'},
  ],
  'herbalist-poison':[
   {who:'나',text:'요아힘이 쓰러지던 날, 마비된 것처럼 몸이 굼떴대요. 그런 걸 일으키는 게 있을까요?'},
-  {who:'약초사',text:'…마비독 같아요. 숲에 나는 독초 중에 몸을 굳게 하는 게 있어요. 고블린들이 그걸 쓴다는 얘기를 들은 적이 있고요.',mood:'worried'},
-  {who:'약초사',text:'다만 들은 얘기라 장담은 못 해요.',mood:'worried'},
-  {who:'약초사',text:'그리고 하나 이상한 게 있어요. 성녀님이 할리안 씨한테 화를 내셨다는 거요.',mood:'worried',shot:'hero'},
+  {who:'약초사',text:'…마비독 같아요. 작년 가을에 고블린 야영지에서 그런 독이 나온 적이 있어요.',mood:'worried'},
+  {who:'약초사',text:'그날 정말 그걸 썼는지는 모르겠지만요.',mood:'worried'},
+  {who:'약초사',text:'그리고 그날 성녀님이 할리안 씨한테 화를 내셨다면서요. 그것도 이상해요.',mood:'worried',shot:'hero'},
   {who:'약초사',text:'제가 아는 성녀님은 누구한테도 언성 한 번 높인 적이 없는 분이었어요. 그 얘기만은 아무리 생각해도 이해가 안 돼요.',mood:'worried',shot:'them'},
   {who:'나',text:'(촌장님께 직접 여쭤봐야겠어.)'},
  ],
@@ -488,7 +491,7 @@ export const DIALOGUES=Object.freeze({
   {who:'촌장',text:'자네가 묻는 건 그날 일이 아니야. 내 아들이지.',mood:'angry'},
   {who:'촌장',text:'할리안은 마을을 지키다 마물에게 끌려갔네. 시신도 못 찾은 아이를… 이제 와서 죄인으로 만들 셈인가.',mood:'angry',shot:'two'},
   {who:'촌장',text:'…그만 가 보게. 오늘은 더 할 말이 없네.',mood:'worried',shot:'them'},
-  {who:'나',text:'(손이 떨리고 계셨어. 무언가 알고 계신 거야. 고블린들이 내려온 곳, 마물의 숲부터 살펴보자.)'},
+  {who:'나',text:'(손을 떨고 계셨어. 무언가 알고 계신 거야. 고블린들이 내려온 곳, 마물의 숲부터 살펴보자.)'},
  ],
 
  'clue-poison':[
@@ -498,7 +501,7 @@ export const DIALOGUES=Object.freeze({
  'clue-sword':[
   {who:'나',text:'(이 검… 손잡이에 감긴 붉은 끈. 할리안이 어릴 때부터 차고 다니던 검이야.)',shot:'hero',sees:CAMP},
   {who:'나',text:'(목책 아래서 같이 목검을 휘두르던 때, 할리안은 지고 나면 늘 이 끈을 풀었다 다시 감았지. "촌장 아들은 지면 안 된대.")',shot:'over'},
-  {who:'나',text:'(마물이 시신을 가져갔다고 했지. 그런데 왜 이 검을 고블린이 갖고 있지?)',shot:'hero'},
+  {who:'나',text:'(마물들에게 끌려갔다고 했지. 그럼 할리안도 이 근처까지 왔던 거야.)',shot:'hero'},
  ],
  'clue-armor':[
   {who:'나',text:'(홉고블린이 걸치고 있던 가죽 갑옷이야. 어깨에 새긴 마을 문장… 할리안이 즐겨 입던 거야.)',shot:'over',sees:CAVE_MOUTH},
@@ -521,21 +524,41 @@ export const DIALOGUES=Object.freeze({
  'elena-start':[
   {who:'엘레나',text:'아니야… 이것도 아니야. 아무리 실험해도 방법이 보이지 않아.'},
   {who:'엘레나',text:'난 요아힘을 좀비나 구울처럼 일으켜 세우고 싶은 게 아니야. 정말로 그를 되돌리고 싶은 거야.'},
-  {who:'나',text:'성녀 엘레나님? 교회에서 당신을 찾고 있어요. 저와 함께 마을로 돌아가요.'},
+  {who:'나',text:'엘레나 성녀님? 교회에서 성녀님을 찾고 있어요. 저와 함께 마을로 돌아가요.'},
   {who:'엘레나',text:'내게서 그 사람을 빼앗아 간 찌꺼기 같은 할리안처럼… 구울 전사 따위로 만들고 싶은 게 아니라고!',burst:true},
   {who:'나',text:'할리안이… 구울이 됐다고요? 무슨 말이에요?'},
-  {who:'엘레나',text:'…너. 길에서 돌려보냈는데, 여기까지 왔어? 그 사람 곁에는 아무도 못 가.'},
+  {who:'엘레나',text:'…너. 길에서 그렇게 겁을 줬는데, 여기까지 왔어? 그 사람 곁에는 아무도 못 가.'},
   // The same words as in chapter 2 (E33, 'c2-rika'), where she says what it was she saw: Valtan's stance, and his.
   {who:'엘레나',text:'그 자세로… 나한테 오지 마.'},
  ],
  'elena-half':[
   {who:'엘레나',text:'돌려줘… 그 사람을 돌려줘!'},
  ],
+ // What she left in the cave (cave-dungeon.js): why it is looked for, before the first of them and after it (user 2026-12-26).
+ 'cave-relic':[
+  {who:'나',text:'(벽감에 누가 두고 간 물건이 있어. 성녀님 것이라면, 무슨 일이 있었는지 알 수 있을지도 몰라.)',shot:'over'},
+ ],
+ 'cave-relic-read':[
+  {who:'나',text:'(이 이야기를 하면… 성녀님이 돌아봐 줄지도 몰라.)',shot:'hero'},
+ ],
+ // Called out while she gathers a great spell, once for each thing found (elena-plea.js): over their heads, the fight goes on.
+ 'elena-plea-prayer-book':[
+  {who:'나',text:'마을 사람들 이름을 다 적어 두셨잖아요!'},
+  {who:'엘레나',text:'…읽지 마. 그건…'},
+ ],
+ 'elena-plea-chalice':[
+  {who:'나',text:'그 잔으로 약을 먹여 주셨잖아요!'},
+  {who:'엘레나',text:'…이제 아무도 안 마셔.'},
+ ],
+ 'elena-plea-alchemy-journal':[
+  {who:'나',text:'요아힘을 살리려고 쓰신 거잖아요. 다 읽었어요!'},
+  {who:'엘레나',text:'그 이름을… 부르지 마!'},
+ ],
  'elena-turn':[
   {who:'엘레나',text:'기도로는 그 사람을 살릴 수 없었어. 그날 알았어.'},
  ],
  'elena-fall':[
-  {who:'나',text:'성녀님, 이제 그만해요. 검은 거둘게요. 당신을 해치러 온 게 아니에요.'},
+  {who:'나',text:'성녀님, 이제 그만해요. 검은 거둘게요. 해치러 온 게 아니에요.'},
   {who:'엘레나',text:'내가 지켜 준 사람들이… 그 사람을 앗아갔어. 여신님도 나를 버렸고.'},
   {who:'엘레나',text:'아무것도 되찾지 못했는데… 이대로 끝낼 수는 없어. 요아힘… 요아힘…'},
   {who:'엘레나',text:'보고 있지? 다 알아… 도와줘, 비비앙. 아직 끝낼 수 없어!'},
@@ -557,13 +580,13 @@ export const DIALOGUES=Object.freeze({
   {who:'비비앙',text:'이 인과율에 엮이다니. 너도 참 안됐구나.'},
  ],
  'elena-gone':[
-  {who:'나',text:'(…사라졌어. 동굴 전체가 울리고 있어. 여기 더 있으면 안 돼. 먼저 마을에 알리고, 그녀가 남긴 걸 찾아보자.)'},
+  {who:'나',text:'(…사라졌어. 동굴 전체가 울리고 있어. 여기 더 있으면 안 돼. 먼저 마을에 알리자.)'},
  ],
  // The cave awake (W02, cave-depths.js).
  'father-depths':[
   {who:'양아버지',text:'어젯밤부터 숲 쪽에서 땅이 울린다. 너도 느꼈느냐.',mood:'worried'},
-  {who:'나',text:'비비앙이 동굴의 억제기를 부쉈어요. 마석을 누르고 있던 장치예요.'},
-  {who:'양아버지',text:'그래서 잠든 것들이 도로 일어나는 게로구나. 내버려 두면 목책까지 올라온다.',mood:'worried'},
+  {who:'나',text:'동굴에 있던 여자가 억제기를 부쉈어요. 그게 없으면 안에 잠든 마물들이 깨어난대요.'},
+  {who:'양아버지',text:'내버려 두면 목책까지 올라오겠구나.',mood:'worried'},
   {who:'양아버지',text:'한 번에 끝날 일이 아니다. 방 하나를 비우면 숨부터 고르고, 다음 방으로 가거라.'},
   {who:'양아버지',text:'버거우면 돌아서서 나오너라. 물러나는 것도 검술이다.',mood:'worried'},
   {who:'나',text:'(동굴 입구에도 작은 억제기가 있었어. 거기서부터 살펴보자.)'},
@@ -580,25 +603,25 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(저 덩치… 고블린들을 부리던 놈이야.)',shot:'over'},
  ],
  'clue-cave':[
-  {who:'나',text:'(약병, 검, 갑옷… 할리안의 물건은 다 찾았는데, 정작 할리안은 어디에도 없어.)',shot:'hero',sees:CAVE_MOUTH},
+  {who:'나',text:'(검도 갑옷도 여기 있는데, 정작 할리안은 어디에도 없어.)',shot:'hero',sees:CAVE_MOUTH},
   {who:'나',text:'(발자국이 숲 안쪽 동굴로 이어져. 동굴 입구에서 검은 기운이 새어 나오고 있어.)',shot:'over'},
   {who:'나',text:'(…뒤에서 발소리가 들려. 낯익은 걸음이야. 제프리?)',shot:'hero'},
  ],
  'jeffrey-witch':[
-  {who:'제프리',text:'누나! 혼자 보내 놓고 마음이 안 놓여서 따라왔어요. …할리안 형 물건, 찾았어요?',mood:'worried'},
-  {who:'나',text:'검이랑 갑옷은 고블린들이 갖고 있었어. 발자국은 저 동굴로 이어지고.'},
-  {who:'제프리',text:'그 동굴… 저도 이 안쪽까지는 처음이에요. 그런데 멀리서 본 게 있어요.',mood:'worried'},
-  {who:'제프리',text:'거기 홉고블린들은 누군가의 명령을 따르고 있었어요. 마치… 마녀 같은 모습이었어요.',mood:'worried'},
+  {who:'제프리',text:'누나! 숲으로 갔다길래 걱정돼서 따라왔어요. …뭐 좀 찾았어요?',mood:'worried'},
+  {who:'나',text:'할리안의 검이랑 갑옷. 고블린들이 갖고 있었어. 발자국은 저 동굴로 이어지고.'},
+  {who:'제프리',text:'그 동굴… 실은 지난번 정찰 때 멀리서 본 게 있어요.',mood:'worried'},
+  {who:'제프리',text:'홉고블린들이 어떤 여자 말을 듣고 있었어요. 꼭 마녀 같았어요. 잘못 본 줄 알고 아무한테도 말을 못 했어요.',mood:'worried'},
   {who:'제프리',text:'숲 마물들이 대평원까지 내려온 것도 그 마녀 때문이 아닐까 싶어요.',mood:'worried',shot:'hero'},
   {who:'제프리',text:'누나, 그 동굴은 혼자 가기엔 너무 위험해요. 가지 마세요.',mood:'worried',shot:'them'},
-  {who:'나',text:'(요아힘의 죽음, 사라진 성녀, 할리안의 검… 모든 실마리가 그 마녀를 가리켜. 확인해야 해.)'},
+  {who:'나',text:'(요아힘도, 성녀님도, 할리안도 다 저 동굴로 이어져. 확인해야 해.)'},
   {who:'나',text:'금방 돌아올게. 여기서 기다려.'},
  ],
  // The alpha's fang (2026-12-08, user: Gunta sends the hero to the smith with it; a legendary sword).
  'driver-fang':[
   {who:'마부',text:'그 우두머리 놈 송곳니, 아직 갖고 있지? 버리지 말거라.',mood:'smile'},
   {who:'마부',text:'대장장이한테 가져가 보렴. 그만한 송곳니면 이 근방에 둘도 없는 검이 나올 게다. 쇳조각 두 개는 내가 보태마.',mood:'smile',effects:['give:iron-scrap:2']},
-  {who:'나',text:'(망치질이 잘 되면 전설이라 부를 만한 검이 되겠지.)'},
+  {who:'나',text:'(그 송곳니라면 좋은 검이 나오겠어.)'},
  ],
  'driver-fang-wait':[
   {who:'마부',text:'송곳니는 대장장이한테. 망치질 한 번 한 번에 정성을 들여야 한다더구나.'},
@@ -694,7 +717,10 @@ export const QUESTS=Object.freeze([
  // music: for as long as the talk lasts (story.js lend). dark: the hour turns behind a fade as the scene opens.
  // The last page: a full painting, then the title with the chapters (boot.js chapterOver).
  {id:'M13',reward:{},title:'오 년 만의 편지',steps:[
-  {id:'letter',text:'엘레나의 방에서 편지 쓰기',type:'scene',map:'village',scene:'home-letter',wait:1.2,hour:22,dark:true,music:'v03_elena_saint'},
+  // at (user 2026-12-26: it began by itself a breath after Milona's last word): the doorway of the inn's guest wing (scenery-items.js inn-sign),
+  // where Elena's room is. Until she goes there the village and the errands are open. linger: found standing there already, it waits that
+  // many seconds before it begins, so that Milona's talk and the letter are not one.
+  {id:'letter',text:'여관 엘레나의 방에서 편지 쓰기',type:'scene',map:'village',scene:'home-letter',at:{x:-5.4,z:11.6,radius:1.4},wait:.4,linger:8,hour:22,dark:true,music:'v03_elena_saint'},
  ]},
 ]);
 // Their end is not announced (story.js emit, announceReward): no card and no reward text over what was just said. It is paid all the same.
@@ -762,7 +788,8 @@ export const ERRANDS=Object.freeze([
   ]},
  ]},
  // The cave awake (0.4, user 2026-12-24; cave-depths.js): since Vivian broke the suppressor. Five levels for Valtan, and after them as many as one likes.
- {id:'W02',giver:'foster-father',after:'M14',reward:{gold:400},title:'깨어난 동굴',offer:'father-depths',wait:'father-depths-wait',done:'father-depths-done',steps:[
+ // after M09 (2026-12-26, was M14): not between her coming home and what the chief has to say. One taken before goes on.
+ {id:'W02',giver:'foster-father',after:'M09',reward:{gold:400},title:'깨어난 동굴',offer:'father-depths',wait:'father-depths-wait',done:'father-depths-done',steps:[
   {id:'depths',text:'동굴의 심층 잠재우기',type:'depths',map:'witch-cave',targets:['foster-father'],stages:[1,2,3,4,5]},
  ]},
 ]);

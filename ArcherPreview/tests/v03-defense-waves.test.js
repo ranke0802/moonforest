@@ -50,7 +50,7 @@ test('a stage queue spreads the archers and brings the elites last',()=>{
 test('the stage scale tunes HP once and every hit (elite on top)',()=>{
  const plan=wavePlan(STEP,10),profile={...CHAPTER_COMBAT['goblin-warrior']},enc={profile,brain:{hp:profile.hp,maxHp:profile.hp}};
  tuneWaveFoe(enc,'goblin-warrior',plan);
- assert.equal(enc.brain.maxHp,Math.round(415*1.6));assert.equal(enc.brain.hp,enc.brain.maxHp);
+ assert.equal(enc.brain.maxHp,Math.round(250*1.6));assert.equal(enc.brain.hp,enc.brain.maxHp);
  assert.equal(enc.attackDamage({damage:68}),Math.round(68*1.35));assert.equal(enc.profile.damage,Math.round(68*1.35),'arrows and spells read the profile');
  assert.equal(CHAPTER_COMBAT['goblin-warrior'].damage,68,'the shared profile is untouched');
  const boss={profile:{...CHAPTER_COMBAT['hobgoblin-boss']},brain:{hp:1000,maxHp:1000}};tuneWaveFoe(boss,'hobgoblin-boss',plan);

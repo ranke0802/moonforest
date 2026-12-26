@@ -65,8 +65,8 @@ test('wounds: a day by the clock, two of a told chapter, one sooner by her light
 });
 
 // ---- a whole raid without a scene ----
-function raid({foes,playerDps=60,seconds=60,who=null,attack=20,key='E26/raid',hurt=[]}={}){
- const s=store(),log={step:()=>raidOver?{type:'scene'}:{id:key.split('/')[1],map:'village',raid:{}},quest:()=>({id:key.split('/')[0]})},cast=[];let raidOver=false;
+function raid({foes,playerDps=60,seconds=60,who=null,attack=20,key='E26/raid',hurt=[],owed=[],fallen=null,s=store()}={}){
+ const log={...(fallen?{snapshot:()=>({count:fallen()})}:{}),step:()=>raidOver?{type:'scene'}:{id:key.split('/')[1],map:'village',raid:{}},quest:()=>({id:key.split('/')[0]})},cast=[];let raidOver=false;
  for(const id of Object.keys(FIGHTERS)){
   const p={x:4,z:40+cast.length*1.5};let driven=null,walking=false;cast.push({npc:{id,name:id,x:p.x,z:p.z},x:p.x,z:p.z,visual:{height:1.75,yaw:0,get position(){return driven??p;},get walking(){return walking;},drive(d){if(!d&&driven){p.x=driven.x;p.z=driven.z;}driven=d;},get driven(){return !!driven;},layer(fn){this.fn=fn;},get layered(){return !!this.fn;},slow(k){this.easy=k;},roam(){},talk(){},place(x,y,z){p.x=x;p.z=z;},walkTo(x,z){p.x=x;p.z=z;}}});}
  const player={position:at(0,58)},battle={encounters:foes,playerHp:100,playerMaxHp:100},said=[];
@@ -75,7 +75,7 @@ function raid({foes,playerDps=60,seconds=60,who=null,attack=20,key='E26/raid',hu
  const arms={ready:Promise.resolve(true),weapons,get:id=>weapons.get(id),store(id){weapons.get(id).where='rack';},rope:null,disposed:0,dispose(){this.disposed++;}};
  const strokes={clips:Object.fromEntries(['oberhau-right','oberhau-left','scheitelhau','zwerchhau','unterhau','thrust'].map(id=>[id,{id,seconds:1.17,hit:.5,power:1}]))};
  const story={started:true,people:cast,log,waves:null,dialogueOpen:false,cutActive:false,sceneActive:false,say:(m,t)=>said.push([m.npc.id,t]),rehome(){}};let seed=7;const random=()=>(seed=(seed*16807)%2147483647)/2147483647;
- const militia=createMilitia({api,story,content:{PARTY:[],QUESTS:[{id:key.split('/')[0]}]},storage:()=>s,random,makeArms:()=>arms,drill:()=>Promise.resolve({strokes})});for(const id of hurt){militia.wounds.bind(WOUND_KEY);militia.wounds.hurt(id);}
+ const militia=createMilitia({api,story,content:{PARTY:[],QUESTS:[{id:key.split('/')[0]}]},storage:()=>s,random,makeArms:()=>arms,drill:()=>Promise.resolve({strokes})});for(const id of hurt){militia.wounds.bind(WOUND_KEY);militia.wounds.hurt(id);}for(const id of owed){militia.wounds.bind(WOUND_KEY);militia.wounds.owe(id);}
  return {militia,story,cast,api,arms,said,store:s,player,finish(){raidOver=true;},async run(time=seconds,each=null){
   await militia.prepare('village');const dt=1/30;let near=0;
   for(let i=0;i<time*30;i++){
@@ -89,6 +89,7 @@ function raid({foes,playerDps=60,seconds=60,who=null,attack=20,key='E26/raid',hu
    militia.update(dt,{ready:true,mapId:'village'});each?.(i*dt);for(const f of militia.line)for(const o of militia.line)if(f!==o)near=Math.max(near,.5-Math.hypot(f.x-o.x,f.z-o.z));
   }return near;}};
 }
+const RAID={id:'raid',map:'village',raid:{}};
 const horde=n=>Array.from({length:n},(_,i)=>foe('w'+i,(i%4-1.5)*2,66+(i/4|0)*2));
 test('a raid: bell first, everybody armed and in the line, they do their share and no more',async()=>{
  const foes=horde(8);for(const g of foes)g.brain.hp=g.brain.maxHp=600;const g=raid({foes,playerDps:55});let rung=false,armed=0;
@@ -115,4 +116,33 @@ test('the bars: foes first, then the villagers in the fight; nobody after it; ev
 test('the line goes out with the player and comes back; the one behind it stays at the gate',async()=>{
  const g=raid({foes:horde(4).map(f=>{f.actor.position.z+=60;return f;}),playerDps:0});g.player.position.z=66;await g.run(26);const z=id=>g.militia.line.find(f=>f.id===id).z;assert.ok(z('guard-1')>62,'out '+z('guard-1'));assert.ok(z('halian')<54,'rear '+z('halian'));
  g.player.position.z=50;await g.run(12);assert.ok(z('guard-1')<59.5,'back '+z('guard-1'));
+});
+
+// ---- 2026-12-26: the two stand alone until four have fallen; whom she has healed is there from the beginning, once ----
+test('E26: nobody of the village until four have fallen, then the bell and everybody; what the two did alone gives the others no share',async()=>{
+ assert.equal(CALLS['E26/raid'].after,4);assert.equal(CALLS.W01.after,undefined);assert.equal(CALLS['E24/hold'].after,undefined);
+ const foes=horde(8);for(const f of foes)f.brain.hp=f.brain.maxHp=600;let count=0;const g=raid({foes,playerDps:55,fallen:()=>count});
+ await g.run(20);assert.equal(g.militia.line.length,0);assert.equal(g.said.length,0);assert.equal(g.militia.bars(foes).length,8);
+ count=4;let rung=false,most=0;await g.run(1,()=>{const i=g.militia.inspect();most=Math.max(most,i.ours);});assert.equal(g.militia.line.length,7);assert.deepEqual(g.said[0],['guard-1',SHOUTS.bell.map(r=>r[0]).find(t=>t===g.said[0][1])]);assert.ok(g.militia.inspect().yours<200,'counted from the bell');
+ await g.run(25,()=>{if(g.militia.line.some(f=>f.mode==='bell'))rung=true;});assert.ok(rung);assert.ok(g.militia.inspect().ours>0);
+});
+test('whom she has healed stands with them from the beginning, stronger, with a word of his own; it is kept with the record and spent by the fight',async()=>{
+ const s=store(),foes=horde(6);for(const f of foes)f.brain.hp=f.brain.maxHp=900;let count=0;const g=raid({foes,playerDps:20,owed:['guard-1'],fallen:()=>count,s});
+ assert.deepEqual(JSON.parse(s.getItem(WOUND_KEY)).owed,['guard-1']);await g.run(12);
+ assert.deepEqual(g.militia.line.map(f=>f.id),['guard-1']);const one=g.militia.line[0];assert.equal(one.maxHp,Math.round(FIGHTERS['guard-1'].hp*1.25));assert.equal(one.bar.brain.maxHp,one.maxHp);assert.notEqual(one.mode,'bell','no bell for him alone');
+ assert.equal(g.said[0][0],'guard-1');assert.ok(SHOUTS.owed.some(r=>r[0]===g.said[0][1]));
+ count=4;let ringer=null;await g.run(4,()=>{ringer??=g.militia.line.find(f=>f.mode==='bell')?.id??null;});assert.equal(ringer,'guard-2','somebody else rings');assert.equal(g.militia.line.length,7);
+ g.finish();await g.run(1);assert.equal(g.militia.wounds.owes('guard-1'),false);assert.equal(one.maxHp,FIGHTERS['guard-1'].hp);
+});
+test('a debt: her light on a wound, or on one who was down in the fight; chapter 1 knows nothing of it',async()=>{
+ const foes=horde(8);for(const f of foes){f.attackDamage=()=>400;f.brain.hp=f.brain.maxHp=9000;}const g=raid({foes,playerDps:5});await g.run(40);
+ const one=g.militia.line.find(f=>f.mode==='down');g.militia.heard({type:'tend',x:one.x,z:one.z});const near=g.militia.line.filter(f=>f.earned).map(f=>f.id);assert.ok(near.includes(one.id));g.finish();await g.run(1);for(const id of near)assert.ok(g.militia.wounds.owes(id));
+ const again=createWounds({storage:()=>g.store});again.bind(WOUND_KEY);assert.ok(again.owes(one.id),'after a reload');
+ const w=createWounds({storage:()=>store()});w.bind('x');w.owe('chief');w.quit('chief');assert.equal(w.owes('chief'),false);
+ // Hurt and healed in the ward: he owes her, and comes with his bandage.
+ const h=raid({foes:horde(2),hurt:['smith'],fallen:()=>0});await h.militia.prepare('village');h.militia.update(1,{ready:false,mapId:'village'});h.story.log.step=()=>({type:'talk'});await h.run(1);
+ const at=h.cast.find(m=>m.npc.id==='smith').visual.position;h.militia.heard({type:'tend',x:at.x,z:at.z});assert.ok(h.militia.wounds.owes('smith')&&h.militia.wounds.is('smith'));
+ h.story.log.step=()=>RAID;await h.run(2);assert.deepEqual(h.militia.line.map(f=>f.id),['smith']);
+ // W01.
+ const c=raid({foes:horde(6),key:'W01',owed:['smith']});c.story.waves={phase:'fight'};c.story.log.step=()=>null;await c.run(3);const smith=c.militia.line.find(f=>f.id==='smith');assert.equal(smith.maxHp,FIGHTERS.smith.hp);
 });

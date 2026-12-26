@@ -158,11 +158,11 @@ test('at the gate the screen says what she sees there: Joachim alone; not again 
  quiet(t);const restore=useFrameClock();t.after(restore);
  const g=createChapter2({at:'E22/gate'}),said=[];t.after(()=>g.dispose());g.story.flash=text=>said.push(text);
  stand(g,0,50);await g.until(()=>g.stage.raiding,300);assert.deepEqual(said,[g.content.WORDS.gate]);
- await g.until(()=>g.battle.encounters.length===3,100);const one=g.foes.made[0];one.encounter.brain.hp=0;one.encounter.active=false;g.story.defeat({kind:one.kind,family:'goblin'});one.encounter.corpseGone=true;
+ await g.until(()=>g.battle.encounters.length===3,100);const one=g.foes.made[0];one.encounter.brain.hp=0;one.encounter.active=false;g.story.defeat({kind:one.kind,family:'goblin',wave:1});one.encounter.corpseGone=true;
  g.title();g.resume();stand(g,0,50);await g.until(()=>g.stage.raiding,300);assert.equal(said.length,1);assert.ok(await play(g));
 });
 test('whoever was played is played again after the title; where the chapter asks for her, she is',async t=>{
- const g=begin(t,{at:'E26/raid'});await g.until(()=>!g.story.dialogueOpen&&!g.director.active&&g.party.ready,40);await g.frames(20);
+ const g=begin(t,{at:'E24/hold'});await g.until(()=>!g.story.dialogueOpen&&!g.director.active&&g.party.ready,40);await g.frames(20);
  assert.equal(g.party.active,'elena');for(let i=0;i<40&&g.party.active==='elena';i++){g.press('Tab');await g.frames(15);}
  assert.equal(g.party.active,'joachim');g.title();g.resume();await g.frames(6);assert.equal(g.party.active,'joachim','the same hands after the title');
  g.title();const h=begin(t,{at:'E22/bell'});await h.frames(6);assert.equal(h.party.active,'elena');

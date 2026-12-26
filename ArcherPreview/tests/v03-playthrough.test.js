@@ -433,7 +433,7 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
  const did=new Set();
  async function afterQuest(id){
   if(!errands)return;
-  if(id==='M14'){await runner.accept('W02');await quietCave(h,p);}
+  if(id==='M09'){await runner.accept('W02');await quietCave(h,p);}
   if(id==='M10'){await runner.accept('S02');await runner.run('S02');}
   if(id==='M03'){await runner.accept('S03');await runner.run('S03');}
   if(id==='M04'){

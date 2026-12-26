@@ -28,10 +28,10 @@ export function paintFocus(canvas){
 export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=()=>{},now=null}){
  const make=(tag,className)=>{const node=doc.createElement(tag);node.className=className;return node;};
  const root=make('div','v03-hud');root.dataset.v03Hud='';
- const quest=make('section','v03-quest'),kicker=make('small','v03-quest-kicker'),title=make('strong','v03-quest-title'),objective=make('p','v03-quest-objective');
+ const quest=make('section','v03-quest'),kicker=make('small','v03-quest-kicker'),title=make('strong','v03-quest-title'),objective=make('p','v03-quest-objective'),aside=make('p','v03-quest-aside');aside.hidden=true;
  kicker.textContent=t('hud.main');quest.hidden=true;
  // Pages (2026-11-27): the main quest, then each accepted errand (quest-pages.js).
- const mainPage=make('div','is-main');mainPage.append(kicker,title,objective);
+ const mainPage=make('div','is-main');mainPage.append(kicker,title,objective,aside);
  const pager=createQuestPager({doc,host:quest,mainPage,onPage:id=>onQuestPage(id)});
  // Why the target ahead does not open (a fight holds it, setPrompt blocked): one line under
  // the objective, where the player looks for what to do next (2026-11-27 player review).
@@ -203,6 +203,8 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    if(changedStep){quest.classList.remove('is-updated');void quest.offsetWidth;quest.classList.add('is-updated');}
    if(!questSize)placeUnderQuest();
   },
+  // What may be done besides, one small line under the objective (chapter 2, the summer at the palisade); null: nothing.
+  setAside(text){const next=text??'';if(aside.textContent===next)return;aside.textContent=next;aside.hidden=!next;if(!questSize)placeUnderQuest();},
   setOnward(label,act=null){onOnward=act;const next=label??'';if(onward.textContent!==next)onward.textContent=next;onward.hidden=!label;if(!questSize)placeUnderQuest();},
   // The errand pages ([{id,title,step,special?}]) in accepted order, null: none) and the page
   // shown (an errand id, null: main). Returns the page actually shown.

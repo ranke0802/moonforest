@@ -8,6 +8,7 @@
 import {ENEMY_ARENA_RADIUS} from '../../world-limits.js';
 import {openSpot} from './party-ground.js';
 import {createPartyGuide} from './party-guide.js';
+import {createSummerWatch} from './summer-watch.js';
 
 // How a beast is held while a scene is told: it does nothing. told: the lessons' own release (story-coach-drill.js) leaves it alone.
 const STILL=Object.assign(()=>{},{told:true});
@@ -34,14 +35,16 @@ export function rowOnArrival(rows,quests,quest,step,map){
  return next?rowAt(rows,quests,next,next.steps[next===quest?i:0]):null;
 }
 export function raidPlan(step,done){
- const r=step.raid;return {stage:1,queue:r.queue.slice(Math.min(done,r.queue.length)),hp:r.hp??1,damage:r.damage??1,elite:{hp:.6,damage:.75,...r.elite},eliteKind:'hobgoblin-boss',at:step.at,from:r.from,maxAlive:r.maxAlive??4};
+ const r=step.raid;return {stage:1,queue:r.queue.slice(Math.min(done,r.queue.length)),hp:r.hp??1,damage:r.damage??1,elite:{hp:.6,damage:.75,...r.elite},eliteKind:'hobgoblin-boss',at:step.at,from:r.from,maxAlive:r.maxAlive??4,...(r.fury?{fury:true}:{})};
 }
 
-export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},makeRival=null,makeTurn=null}){
+export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},makeRival=null,makeTurn=null,makeHorde=null,makeTorches=null}){
  let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,absent=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,taught=0,treated=null,swing=null,leaving=null,disposed=false;
  const guide=createPartyGuide({api,story,chat,lines:id=>content.DIALOGUES[id]??null,other:()=>party.ally??null});
  const place={quest:null,step:null},later=ms=>new Promise(resolve=>setTimeout(resolve,ms)),lines=id=>content.DIALOGUES[id]??null;
  const heroAt=()=>api.getPlayer?.()?.position??null,within=at=>{const p=heroAt();return !!p&&(!at||(p.x-at.x)**2+(p.z-at.z)**2<=(at.radius??4)**2);};
+ // The nights at the palisade that are no step of the quest (summer-watch.js): while it is one, its row stands instead of the step's.
+ const summer=createSummerWatch({api,story,party,content,director,sound,plan:raidPlan,put:at=>put(at),repaint:()=>syncRow(),makeTorches,wait:later});
  // The hour or the company of the next step is another one.
  const jumps=(a,b)=>!!a&&!!b&&a!==b&&(Math.abs((a.hour??0)-(b.hour??0))>=.4||(a.weather??'clear')!==(b.weather??'clear')||a.members.length!==b.members.length||a.members.some(id=>!b.members.includes(id)));
  // ---- carried to another map (a step with `carry`) ----
@@ -90,7 +93,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   return jumps(row,next)?director.curtain():null;
  }
  function syncRow(){
-  const next=content.PARTY?rowAt(content.PARTY,content.QUESTS,quest,step):null;
+  const next=summer.row??(content.PARTY?rowAt(content.PARTY,content.QUESTS,quest,step):null);
   // Past the last step the chapter has a row of its own ('#end'): the spring stays open to walk about in.
   const now=next??(content.PARTY&&story.started&&!quest?endRow():null);
   // The same row, unless the party was put away meanwhile (back to the title on this page, then on with the record).
@@ -126,7 +129,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  function startRaid(){
   const visit=api.world?.chapterResidents?.raid?.();if(!visit)return false;
   const plan=raidPlan(step,story.log.snapshot().count);if(!plan.queue.length)return false;
-  if(!visit.begin(plan))return false;visit.go();raid=visit;sound('boss_warning',{volume:.45,rate:.95});
+  if(!visit.begin(plan))return false;if(!story.log.snapshot().count)party.resetKills?.();visit.go();raid=visit;sound('boss_warning',{volume:.45,rate:.95});
   // What she sees as she gets there (QUESTS arrival), as the story's other fights say it.
   if(step.arrival&&!story.log.snapshot().count)story.flash?.(step.arrival);return true;
  }
@@ -159,6 +162,15 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(gone()){ok=false;return;}
    if(b.say&&chat&&lines(b.say)){const whole=await new Promise(resolve=>{if(!chat.play(b.say,lines(b.say),{end:resolve}))resolve(true);});ok=whole&&!gone();}
   }finally{beating=null;if(ok)done(s);director.close(.7);}
+ }
+
+ // Torches up the road and throats behind them, for the steps that name it (horde-lights.js).
+ const NO_HORDE={update(){},dispose(){}};let horde=null;
+ function stepHorde(dt,s,state){
+  const wanted=s?.horde===true&&s.map===state.mapId;if(!wanted){if(horde){horde.dispose();horde=null;}return;}
+  // Where they cannot be made (no canvas to paint their glow on) the night goes on without them.
+  if(!horde&&state.ready)try{horde=makeHorde?.()??NO_HORDE;}catch(error){horde=NO_HORDE;console.warn('[MoonForest 0.4] torches on the road unavailable',error);}
+  horde?.update(dt);
  }
 
  // ---- his last fight ----
@@ -292,11 +304,14 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  }
  return {
   heard,cueSky,part,tended,
-  /** On the way to another map by the story: dark, and nothing of the play on the screen. */get leaving(){return !!leaving;},
+  /** On the way to another map by the story: dark, and nothing of the play on the screen. */get leaving(){return !!leaving||summer.turning;},
+  // The summer nights at the palisade; what a scene says with a number in it (content.COUNTED), or null: its lines as they are.
+  summer,lines:id=>content.COUNTED?.[id]?.(party.kills??null)??null,
   // Somebody goes before them on this step (party-guide.js); gone: whether he has left for home.
   // One great blow took all he had left at once, over the floor stepNumb holds, and YOU DIED stood over his last fight (seen 2026-12-24):
   // he falls as the story has it. main.js asks before it shows that screen.
   catchDeath(){
+   if(summer.catchDeath())return true;
    const s=story.log?.step?.(),b=api.battle,combat=b?.combat;if(disposed||s?.type!=='numb'||!raid&&!numb||!combat)return false;
    combat.hp=Math.max(1,Math.round((b.playerMaxHp??combat.maxHp??100)*.14));combat.invulnerable=Math.max(combat.invulnerable??0,6);void callOver(s);return true;
   },
@@ -320,7 +335,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   update(dt,state){
    // Before the story gives them the horse there is none to call.
    const horse=api.world?.riding;if(horse?.withhold){const from=content.HORSE&&story.started?story.log?.quest?.():null;horse.withhold(!!from&&content.QUESTS.indexOf(from)*1000+Math.max(0,from.steps.indexOf(story.log.step?.()))<placeIndex(content.QUESTS,content.HORSE)||!!from&&content.ON_FOOT?.includes(from.id+'/'+story.log.step?.()?.id)===true);}
-   if(!story.started||!content.PARTY){if(row)api.world?.v03Remaster?.holdHour?.(false);guide.reset();if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();if(director?.active)director.leave();leaving=null;director?.day?.();chat?.stop();return;}
+   if(!story.started||!content.PARTY){if(row)api.world?.v03Remaster?.holdHour?.(false);guide.reset();if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();summer.leave();if(director?.active)director.leave();leaving=null;director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
    if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
    if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;party.tie?.(tied(log));endChat(s);needRival(q);cueHour=cueWeather=null;numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}rest=s?.raid?.after??1.2;taught=0;
@@ -330,8 +345,9 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
     if(director?.night&&s?.type!=='scene'&&!leaving)director.day();
     if(!leaving&&s?.carry&&s.map!==state.mapId&&director?.open)void setOut(s,true);
     if(s?.type==='tend'||s?.beat)party.freshen?.();}
-   if(state.mapId!==mapId){mapId=state.mapId;dropTurn();if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;if(!director?.opens?.(mapId))director?.leave();paintSky();}
-   if(rival)rival.lowered=s?.lowered===true;
+   if(state.mapId!==mapId){mapId=state.mapId;horde?.dispose();horde=null;dropTurn();if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;if(!director?.opens?.(mapId))director?.leave();paintSky();}
+   const watching=summer.update(dt,state);
+   if(rival)rival.lowered=s?.lowered===true;stepHorde(dt,s,state);
    // Where the chapter wants no beasts (content.PEACE): they are out of sight, and it is nobody's fight.
    if(content.PEACE?.map===state.mapId)emptied(content.PEACE);
    // The same for the while of a few steps, and not once those have come whom the step itself sends (content.HUSH).
@@ -346,6 +362,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
     // A trip that did not begin (another was under way) is asked for again.
     carried=s;const again=()=>{if(carried===s)carried=null;rest=2;if(leaving&&++leaving.tries>=TRIP.tries)arrive(); /* she is not kept in the dark for it */};
     void Promise.resolve(api.travel?.(s.carry)).then(went=>{if(went===false)again();},error=>{again();console.warn('[MoonForest 0.4] chapter travel',error);});}
+   if(watching)return;
    if(s?.beat&&director&&!beating&&state.ready&&s.map===state.mapId&&party.ready&&!story.dialogueOpen&&(api.battle?.combatCount??0)===0&&within(s.at)){void runBeat(s);return;}
    const told=turn?.update(dt,state.mapId);if(told&&s?.type==='turn'){turned=null;done(s);return;}
    if(s?.type==='turn'&&s.map===state.mapId&&state.ready){stepTurn(dt,s);return;}
@@ -375,8 +392,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   rested(){if(!row)return;party.revive?.();paintSky();},
   // Up to where a raid's foes may come from (tests, and a guard for data).
   limit:ENEMY_ARENA_RADIUS,
-  leave(){left++;swing=null;treated=null;leaving=null;dropTurn();guide.leave();hush(false);director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
-  dispose(){disposed=true;dropTurn();hush(false);rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
-  inspect:()=>({row:row?.at??null,raid:raid?{left:raid.left,alive:raid.alive}:null,numb:numb?{...numb}:null,beat:beating?.id??null,chat:chat?.id??null,rival:rival?.inspect()??null,stage:director?.inspect()??null}),
+  leave(){left++;summer.leave();horde?.dispose();horde=null;swing=null;treated=null;leaving=null;dropTurn();guide.leave();hush(false);director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
+  dispose(){disposed=true;summer.dispose();horde?.dispose();horde=null;dropTurn();hush(false);rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
+  inspect:()=>({row:row?.at??null,raid:raid?{left:raid.left,alive:raid.alive}:null,numb:numb?{...numb}:null,beat:beating?.id??null,chat:chat?.id??null,rival:rival?.inspect()??null,stage:director?.inspect()??null,summer:summer.inspect()}),
  };
 }
