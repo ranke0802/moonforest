@@ -36,7 +36,7 @@ export function createWatchTorches({world,spots,ground=()=>0}){
  post.thinInstanceSetBuffer('matrix',posts,16,true);
  const texture=new DynamicTexture('v04-torch-glow',{width:64,height:64},scene,false);paint(texture);texture.hasAlpha=true;
  const engine=scene.getEngine?.(),restored=engine?.onContextRestoredObservable?.add(()=>paint(texture))??null;
- const fire=new StandardMaterial('v04-torch-fire',scene);fire.disableLighting=true;fire.emissiveTexture=texture;fire.opacityTexture=texture;fire.emissiveColor=new Color3(1,.86,.62);
+ const fire=new StandardMaterial('v04-torch-fire',scene);fire.disableLighting=true;fire.emissiveTexture=texture;fire.opacityTexture=texture;fire.emissiveColor=Color3.Black();
  fire.diffuseColor=Color3.Black();fire.specularColor=Color3.Black();fire.alphaMode=Constants.ALPHA_ADD;fire.backFaceCulling=false;fire.fogEnabled=false;fire.disableDepthWrite=true;
  const flames=new Mesh('v04-watch-flames',scene),data=new VertexData();data.positions=[-.5,-.5,0,.5,-.5,0,.5,.5,0,-.5,.5,0];data.uvs=[0,0,1,0,1,1,0,1];data.indices=[0,1,2,0,2,3];data.applyToMesh(flames);
  flames.material=fire;flames.isPickable=false;flames.alwaysSelectAsActiveMesh=true;flames.receiveShadows=false;flames.metadata={scenery:true};

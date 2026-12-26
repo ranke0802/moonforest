@@ -89,7 +89,9 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   // Where a joint of hers sits on this body: turn and size of a holder for things made for her joint (a blade, a scabbard).
   seat(name,heroAsset,heroScale=1){const own=rig.joint(name),hers=bind(heroAsset).from.joint(name);return {node:own.node,turn:own.carry.clone().conjugateInPlace(),size:hers.scale*heroScale/(own.scale*scale)};},
   // A baked stroke (party-strokes.js): write(rig,time) sets the joints.
-  stroke(write,{restart=false}={}){if(mode==='stroke'&&clip===write&&!restart)return;fadeFrom();mode='stroke';clip=write;clipTime=0;},
+  // At its own speed: after steps played backwards it began before its first picture, and there was no pose to be had there (2026-12-26:
+  // the game stopped as he came to rest behind her).
+  stroke(write,{restart=false}={}){if(mode==='stroke'&&clip===write&&!restart)return;fadeFrom();mode='stroke';clip=write;clipTime=0;clipRate=1;},
   get strokeTime(){return mode==='stroke'?clipTime:0;},
   // Once per rendered frame, after the warrior's own pose is complete.
   // carrier: the node the warrior's model hangs from (jump height, saddle), read when the body follows her.

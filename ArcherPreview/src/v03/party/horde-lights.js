@@ -27,7 +27,7 @@ function paint(texture){
 export function createHordeLights({scene,ground=()=>0,sound=()=>{},random=Math.random}){
  const texture=new DynamicTexture('v04-horde-glow',{width:64,height:64},scene,false);paint(texture);texture.hasAlpha=true;
  const engine=scene.getEngine?.(),restored=engine?.onContextRestoredObservable?.add(()=>paint(texture))??null;
- const material=new StandardMaterial('v04-horde-light',scene);material.disableLighting=true;material.emissiveTexture=texture;material.opacityTexture=texture;material.emissiveColor=new Color3(1,.58,.26);
+ const material=new StandardMaterial('v04-horde-light',scene);material.disableLighting=true; /* its colour is the picture alone: a colour added to it burns white */material.emissiveTexture=texture;material.opacityTexture=texture;material.emissiveColor=Color3.Black();
  material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();material.alphaMode=Constants.ALPHA_ADD;material.backFaceCulling=false;material.fogEnabled=false;material.disableDepthWrite=true;
  const mesh=new Mesh('v04-horde-lights',scene),data=new VertexData();data.positions=[-.5,-.5,0,.5,-.5,0,.5,.5,0,-.5,.5,0];data.uvs=[0,0,1,0,1,1,0,1];data.indices=[0,1,2,0,2,3];data.applyToMesh(mesh);
  mesh.material=material;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.receiveShadows=false;mesh.metadata={scenery:true};

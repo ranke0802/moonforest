@@ -93,3 +93,12 @@ test('who has brought down whom: the player’s blow is whoever’s is played, l
  for(const junk of [null,'','{','{"elena":1}','{"elena":-1,"joachim":2}','{"elena":"1","joachim":2}'])assert.equal(readKills(junk),null);
  const alone=createKills({foes:()=>[]});alone.step();assert.equal(alone.counts,null);
 });
+
+// Seen on the screen, 2026-12-26: he had stepped back (his steps played backwards), came to rest in his guard, and its first moment lay before
+// its first picture: no pose, and the game stopped.
+test('a baked stroke has a pose at every moment asked of it, before its first picture too',async()=>{
+ const {readStrokes}=await import('../src/v03/party/party-strokes.js'),{Quaternion,Vector3}=await import('@babylonjs/core/Maths/math.vector.js');
+ const frames=4,q=new Int16Array(frames*4);for(let i=0;i<frames;i++)q[i*4+3]=32767;const text=btoa(String.fromCharCode(...new Uint8Array(q.buffer))),row=loop=>({frames,q:text,hips:Array(frames*3).fill(1),...(loop?{loop}:{})});
+ const node={rotationQuaternion:new Quaternion(),position:new Vector3()},rig={joint:()=>({node})},{clips}=readStrokes({fps:30,joints:['Hips'],clips:{guard:row(true),cut:row(false)}});
+ for(const clip of [clips.guard,clips.cut])for(const time of [-5,-.0128,0,.05,9]){clip.write(rig,time);const {rotationQuaternion:r,position:p}=node;assert.ok(Number.isFinite(r.x+r.y+r.z+r.w+p.x+p.y+p.z),clip.id+' '+time);}
+});

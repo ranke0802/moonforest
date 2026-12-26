@@ -21,7 +21,7 @@ export function readStrokes(data){
   function read(frame,k,out){const at=(frame*n+k)*4;return out.copyFromFloats(q[at]/32767,q[at+1]/32767,q[at+2]/32767,q[at+3]/32767);}
   function write(target,time){
    const {nodes,hips,rest}=bound.get(target)??bind(target);
-   const at=row.loop?(time%seconds)*data.fps:Math.min(time*data.fps,row.frames-1),i=Math.min(row.frames-1,Math.floor(at)),j=Math.min(row.frames-1,i+1),f=at-i;
+   const at=row.loop?((time%seconds+seconds)%seconds)*data.fps:Math.max(0,Math.min(time*data.fps,row.frames-1)),i=Math.min(row.frames-1,Math.floor(at)),j=Math.min(row.frames-1,i+1),f=at-i;
    for(let k=0;k<n;k++){const node=nodes[k];if(!node)continue;read(i,k,A);read(j,k,B);Quaternion.SlerpToRef(A,B,f,node.rotationQuaternion);node.markAsDirty?.();}
    for(let k=0;k<rest.length;k++)rest[k]?.rotationQuaternion.copyFrom(still[k][1]);
    if(travel&&hips){const a=i*3,b=j*3;hips.position.copyFromFloats(travel[a]+(travel[b]-travel[a])*f,travel[a+1]+(travel[b+1]-travel[a+1])*f,travel[a+2]+(travel[b+2]-travel[a+2])*f);}

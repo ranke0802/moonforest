@@ -29,7 +29,7 @@ const begin=(t,options)=>{if(!clocked.has(t)){clocked.add(t);quiet(t);t.after(us
  g.light=async n=>{for(let i=0;i<n;i++){g.stand(SUMMER.torches[i]);await g.frames(3);assert.equal(g.prompted(),g.content.SUMMER.words.light);g.click('.v03-prompt');await g.frames(2);}};
  return g;};
 
-const FIRST=['횃불을 켜면 그걸 보고 옵니다. 놔두면 한꺼번에 몰려오고요.','조금씩 불러서 막는 거네요. 제가 켤게요.'];
+const FIRST=['횃불을 켜면 그걸 보고 옵니다. 놔두면 한꺼번에 몰려오고요.','조금씩 불러서 막는 거네요.'];
 test('by day, before she speaks to the chief: one line under the objective and a place inside the gate; nothing else asks for it',async t=>{
  const g=begin(t);await g.until(()=>g.party.ready);await g.frames(5);assert.equal(g.aside(),'선택 · 해가 지면 목책에 서기');assert.equal(g.objective(),'촌장과 상의하기');assert.equal(g.prompted(),null);
  assert.deepEqual(g.story.log.quest().steps.map(step=>step.id),['plan','raid','captain','back'],'no step of its own: old records count them');

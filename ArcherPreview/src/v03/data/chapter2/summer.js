@@ -34,7 +34,7 @@ export const SUMMER_LINES=Object.freeze({
   {set:"gateNight",cam:"two",e:{look:"j"},j:{look:"out"}},
   ["요아힘",0,"횃불을 켜면 그걸 보고 옵니다. 놔두면 한꺼번에 몰려오고요.","If we light the torches, they see them and come. Leave it, and they all come at once.","松明を灯せば、それを見て来ます。放っておけば、一度に押し寄せてきます。","点上火把，它们看见就会过来。要是不管，就会一下子全涌来。","Thắp đuốc lên là chúng thấy mà đến. Cứ để yên thì chúng kéo đến cùng một lúc."],
   {cam:"e",j:{look:"e"}},
-  ["엘레나",1,"조금씩 불러서 막는 거네요. 제가 켤게요.","So we draw them a few at a time. I’ll light them.","少しずつ呼んで防ぐんですね。私が灯します。","就是一点一点引过来挡住，对吧。我来点。","Vậy là mình gọi chúng đến từng ít một để chặn. Để tôi thắp."],
+  ["엘레나",1,"조금씩 불러서 막는 거네요.","So we draw them a few at a time.","少しずつ呼んで防ぐんですね。","就是一点一点引过来挡住，对吧。","Vậy là mình gọi chúng đến từng ít một để chặn."],
  ],
  // One of them has fallen: nobody dies of it, and the night is not counted.
  'c2-summer-lost':[
