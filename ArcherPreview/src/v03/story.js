@@ -2109,7 +2109,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  }
  function dropLids(){lids.made?.dispose();lids.made=null;lids.of=null;}
  function blinkHero(dt){
-  const on=!content.PARTY&&!!inPicture();if(on)void heroLids();lids.made?.update(dt,on,scene.active&&scene.sleeping&&scene.doze>.35);
+  // Where she stands at ease in play too (hero-life.js): the camera may be right before her face.
+  const own=content.PARTY?null:api.world?.heroLife,on=!content.PARTY&&(!!inPicture()||own?.awake===true);if(on)void heroLids();lids.made?.update(dt,on,scene.active&&scene.sleeping&&scene.doze>.35,own?.awake?own.lids:0);
  }
  // Whoever says a line moves the mouth as long as it takes to say it (cast-life.js), or until the next line; whoever spoke before is silent. mood: the face for it (chapter1.js).
  function speaks(who,text,mood=null){

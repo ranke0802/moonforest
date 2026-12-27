@@ -222,6 +222,8 @@ export function createLiving({scene,nodes,root,eyes:place=null,lids=null,id=lids
   watch(at,neck=WATCH.neck){if(marked&&!at&&Math.abs(faceYaw)>.2)leads(-faceYaw);if(marked!==!!at)led=false;marked=!!at;share=neck;if(at)mark.copyFromFloats(at.x,at.y,at.z);},
   gestures,eyes:sees,
   get state(){return {held,wanted,blinking,wind,yaw,pitch,stage:lids?.stage??-1,marked,follow,faceYaw,facePitch};},
+  // The pose as it was under all this: for a body whose own pose is put on in layers (hero-life.js).
+  undo(){for(const o of worn)undo(o);gestures?.undo();},
   rest(){for(const o of worn)undo(o);gestures?.undo();gestures?.reset();lids?.show(0);lids?.rest?.();speech.reset();raised=lead=tilted=0;said='';asked=null;way=manner;after=0;blinking=-1;yaw=pitch=0;glance=null;wind=0;held=wanted;seen=false;marked=false;follow=faceYaw=facePitch=0;},
   dispose(){if(observer)scene.onBeforeRenderObservable.remove(observer);lids?.dispose();}};
 }

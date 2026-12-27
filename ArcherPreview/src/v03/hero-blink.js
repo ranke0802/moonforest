@@ -19,11 +19,11 @@ export async function createHeroBlink({scene,model,spec=HERO_FACE,random=Math.ra
  const speech=createSpeech(random);let next=1+random()*2,t=-1,twice=false,shown=false,held=0;
  return {
   get sheet(){return sheet;},get stage(){return sheet?.stage??-1;},get skin(){return skin;},
-  // on: her face is in the picture; asleep: her eyes are shut.
-  update(dt,on,asleep=false){
+  // on: her face is in the picture; asleep: her eyes are shut; low: how far she has lowered them over something she looks at (hero-life.js).
+  update(dt,on,asleep=false,low=0){
    if(!on){if(shown){shown=false;held=0;t=-1;sheet?.show(0);speech.start(0,sheet);sheet?.step(1);}return;}
    if(!sheet)return;shown=true;held+=((asleep?1:0)-held)*(1-Math.exp(-dt*7));if(!asleep&&held<.02)held=0;
-   let shut=held;
+   let shut=Math.max(held,low);
    if(t>=0){t+=dt;shut=Math.max(shut,lidAt(t));if(t>=BLINK.close+BLINK.shut+BLINK.open){t=-1;if(twice){twice=false;next=BLINK.again;}else{next=BLINK.wait+random()*BLINK.spread;twice=random()<BLINK.twice;}}}
    else if((next-=dt)<=0&&!asleep)t=0;
    sheet.show(shut);speech.step(dt,sheet);sheet.step(dt);
