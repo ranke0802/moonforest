@@ -221,7 +221,7 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
         beam.setEnabled(false);
         proVfx.elenaDeathRay(beam.position,yaw,owner.phase===2,{
           // The circle under her stays through three shots of the repeated ray (one circle per shot lay four deep).
-          casterPos:origin,spawnGround:!(owner.brain?.raysFired>1)||owner.brain.raysFired%3===1,length,
+          casterPos:origin,hand:owner.phase===2?owner.nodes?.['DEF_FrontHand.L_Palm']?.getAbsolutePosition?.()??null:null,spawnGround:!(owner.brain?.raysFired>1)||owner.brain.raysFired%3===1,length,
           radius:Math.max(owner.phase===2?.44:.30,shape.halfWidth*.92),
         });
       }else{
@@ -339,9 +339,12 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
         const p=owner.actor.position,dur=Math.max(.2,brain.castWarningDuration||1),prog=Math.max(0,Math.min(1,(brain.castWarningElapsed||0)/dur));
         if(proVfx?.ready){
           if(v.castAura.isEnabled())v.castAura.setEnabled(false);
-          if(this._castVfxSerial!==brain.serial){
+          // The way she casts, not the way she happened to stand: her body is still turning when the cast begins, and the
+          // circle was left standing beside her (one step later the spell is aimed; without an aim it follows her).
+          const aimed=this.plan&&String(this.serial).split(':')[0]===String(brain.serial)?this.plan.direction:null;
+          if(this._castVfxSerial!==brain.serial&&(aimed||(brain.castWarningElapsed||0)>.12)){
             this._castVfxSerial=brain.serial;
-            proVfx.elenaCastAura(p,owner.phase===2,owner.actor.rotation?.y??0,{dur:Math.max(.9,dur+.25)});
+            proVfx.elenaCastAura(p,owner.phase===2,aimed?Math.atan2(aimed.x,aimed.z):owner.actor.rotation?.y??0,{dur:Math.max(.9,dur+.25)});
           }
         }else{
           const scale=owner.phase===2?1.85:1.05;

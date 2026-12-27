@@ -28,7 +28,7 @@ const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 // Right-sized production pools (0 DC when idle)
 const ARC_CAP = 6;
 const BEAM_CAP = 4;
-const SEAL_CAP = 11; // six circles of the sword rite beside her own three
+const SEAL_CAP = 13; // six circles of the sword rite beside her own three and those of the rays that go on
 const COL_CAP = 7; // 0..5 open cylinders, 6 vertical rift card
 const PART_CAP = 176;
 const RIB_SLOTS = 9;
@@ -36,6 +36,15 @@ const RIB_SEG = 18;
 
 const LARGE_MIN = new Vector3(-1e4, -1e4, -1e4);
 const LARGE_MAX = new Vector3(1e4, 1e4, 1e4);
+
+// Where the upright circle of a cast stands and the ray leaves it, in metres before her and over the floor: clear of all of her.
+// The witch's forelegs reach 3.8 m before her and the fingers of her great hand 4.55 m (measured through every frame of the cast,
+// 2026-12-28, user: "마법진이 몸을 관통함", "레이저 빔을 쏘는데 마법진이 안생김"): at 2.55 m the circle stood in her legs, and at 1.45 m
+// the ray's own was hidden in her body. runes: the wall of runes about her stands outside her limbs too.
+export const CAST_CIRCLE = Object.freeze({
+  saint: Object.freeze({ ahead: 1.05, up: 1.25, radius: 0.85, runes: 1.15, wall: 2.31 }),
+  witch: Object.freeze({ ahead: 4.75, up: 2.2, radius: 1.7, runes: 4.05, wall: 2.5 }),
+});
 
 // Unified Style A 3-stop boss & monster color themes
 export const BOSS_SKILL_THEMES = Object.freeze({
@@ -1448,12 +1457,12 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       const sides = isWitch ? 4 : 3;
       const acc = isWitch ? th.crimson : th.accent;
       const fx = Math.sin(dirYaw), fz = Math.cos(dirYaw);
-      const frontDist = isWitch ? 2.55 : 1.05;
+      const at = isWitch ? CAST_CIRCLE.witch : CAST_CIRCLE.saint;
       spawnSeal({ x: pos.x, y: fy, z: pos.z, radius: isWitch ? 4.4 : 2.5, dur, kind: 0, sides, deep: th.deep, mid: th.mid, core: th.core, accent: acc });
-      spawnSeal({ x: pos.x + fx * frontDist, y: fy + (isWitch ? 2.1 : 1.25), z: pos.z + fz * frontDist, radius: isWitch ? 1.45 : 0.85, dur: dur * 0.92, kind: 0, sides, pitch: Math.PI * 0.5, yaw: dirYaw, deep: th.deep, mid: acc, core: th.core, accent: th.mid });
-      spawnColumn({ x: pos.x, y: fy, z: pos.z, radius: isWitch ? 2.25 : 1.15, height: 2.2 * scale, dur: dur * 0.95, kind: 2, rotSpeed: 0.35, additive: true, deep: th.deep, mid: th.mid, core: th.core, accent: acc });
+      spawnSeal({ x: pos.x + fx * at.ahead, y: fy + at.up, z: pos.z + fz * at.ahead, radius: at.radius, dur: dur * 0.92, kind: 0, sides, pitch: Math.PI * 0.5, yaw: dirYaw, deep: th.deep, mid: acc, core: th.core, accent: th.mid });
+      spawnColumn({ x: pos.x, y: fy, z: pos.z, radius: at.runes, height: at.wall, dur: dur * 0.95, kind: 2, rotSpeed: 0.35, additive: true, deep: th.deep, mid: th.mid, core: th.core, accent: acc });
       for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * TAU, r = (isWitch ? 2.0 : 0.85) + Math.random() * 0.55 * scale;
+        const a = (i / 14) * TAU, r = (isWitch ? 3.2 : 0.85) + Math.random() * 0.55 * scale;
         spawnParticle({
           x: pos.x + Math.cos(a) * r, y: fy + 0.18, z: pos.z + Math.sin(a) * r,
           vx: 0, vy: 1.2 + Math.random() * 1.2, vz: 0, grav: 0.15, drag: 0.4, swirl: 2.3, cx: pos.x, cz: pos.z,
@@ -1462,7 +1471,8 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       }
     },
 
-    elenaDeathRay(origin, dirYaw, isWitch = false, { casterPos = null, spawnGround = true, length = null, radius = null } = {}) {
+    // hand: where her great hand is; its light runs into the circle, and the ray comes out of the circle.
+    elenaDeathRay(origin, dirYaw, isWitch = false, { casterPos = null, spawnGround = true, length = null, radius = null, hand = null } = {}) {
       if (!origin) return;
       const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : BOSS_SKILL_THEMES.elenaSaint;
       const len = Number.isFinite(length) && length > 0 ? length : (isWitch ? 11.5 : 9.5);
@@ -1473,13 +1483,18 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       const gx = casterPos ? casterPos.x : origin.x;
       const gz = casterPos ? casterPos.z : origin.z;
       const fy = floorAt(gx, gz, casterPos?.y ?? (origin.y - 1.1));
-      const muzzleDist = isWitch ? 1.45 : 0.72;
-      const mx = origin.x + fx * muzzleDist;
+      const at = isWitch ? CAST_CIRCLE.witch : CAST_CIRCLE.saint;
+      // A wall close before her: the circle keeps before it, with some ray left.
+      const muzzleDist = Math.min(at.ahead, Math.max(0.72, len - 1.2));
+      const mx = origin.x + fx * muzzleDist, my = isWitch ? fy + at.up : origin.y;
       const mz = origin.z + fz * muzzleDist;
       const beamLen = Math.max(1.0, len - muzzleDist);
+      const ex = mx + fx * beamLen, ez = mz + fz * beamLen, ey = floorAt(ex, ez, fy);
+      // From the height of her hand down to where it strikes; hers of before goes level.
+      const drop = isWitch ? Math.max(0, my - ey - rad * 1.05) : 0, pitch = Math.atan2(drop, beamLen);
       spawnSeal({
-        x: mx, y: origin.y, z: mz,
-        radius: isWitch ? 1.48 : 0.90, dur: isWitch ? 0.85 : 0.72, kind: 0, sides,
+        x: mx, y: my, z: mz,
+        radius: at.radius, dur: isWitch ? 0.92 : 0.72, kind: 0, sides,
         pitch: Math.PI * 0.5, yaw: dirYaw, additive: false,
         deep: th.deep, mid: th.mid, core: th.core, accent: acc,
       });
@@ -1490,9 +1505,9 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
           deep: th.deep, mid: th.mid, core: th.core, accent: acc,
         });
       }
-      spawnBeam({ x: mx + fx * 0.06, y: origin.y, z: mz + fz * 0.06, yaw: dirYaw, radius: rad, length: beamLen, dur: isWitch ? 0.68 : 0.56, deep: th.deep, mid: th.mid, core: th.core });
-      const ex = mx + fx * beamLen, ez = mz + fz * beamLen, ey = floorAt(ex, ez, fy);
-      for (let i = 0; i < 2; i++) spawnRibbon({ ax: mx, ay: origin.y, az: mz, bx: ex, by: origin.y + (ey - fy) * 0.5, bz: ez, width: rad * (i ? 0.26 : 0.36), sag: 0, spiral: rad * (i ? -1.7 : 1.45), dur: isWitch ? 0.62 : 0.56, color: i ? acc : th.mid });
+      spawnBeam({ x: mx + fx * 0.06, y: my, z: mz + fz * 0.06, yaw: dirYaw, pitch, radius: rad, length: Math.hypot(beamLen, drop), dur: isWitch ? 0.68 : 0.56, deep: th.deep, mid: th.mid, core: th.core });
+      for (let i = 0; i < 2; i++) spawnRibbon({ ax: mx, ay: my, az: mz, bx: ex, by: isWitch ? ey + rad : origin.y + (ey - fy) * 0.5, bz: ez, width: rad * (i ? 0.26 : 0.36), sag: 0, spiral: rad * (i ? -1.7 : 1.45), dur: isWitch ? 0.62 : 0.56, color: i ? acc : th.mid });
+      if (hand && Number.isFinite(hand.x)) for (let i = 0; i < 3; i++) spawnRibbon({ ax: hand.x, ay: hand.y, az: hand.z, bx: mx, by: my, bz: mz, width: 0.34 - i * 0.07, sag: 0.05, spiral: (i % 2 ? -1 : 1) * (0.16 + i * 0.12), dur: 0.5, color: i === 1 ? acc : i ? th.core : th.mid });
       spawnSeal({ x: ex, y: ey, z: ez, radius: rad * (isWitch ? 4.2 : 4.6), dur: 0.95, kind: 2, deep: th.deep, mid: acc, core: th.core });
       for (let i = 0; i < 10; i++) {
         const a = Math.random() * TAU, spd = 2.2 + Math.random() * 3.4;

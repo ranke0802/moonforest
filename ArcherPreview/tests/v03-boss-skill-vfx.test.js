@@ -7,7 +7,7 @@ import { createWorld } from '../src/world.js';
 import { prepareMapMaterials } from '../src/map-shader-cache.js';
 import { cameraRenderPass } from '../src/render-variant-state.js';
 import { caveFogFallback } from '../src/cave-fog-binding.js';
-import { createBossSkillVfx } from '../src/v03/boss-skill-vfx.js';
+import { CAST_CIRCLE, createBossSkillVfx } from '../src/v03/boss-skill-vfx.js';
 import { createElenaDomain } from '../src/v03/elena-domain.js';
 import { ChapterElenaMagic } from '../src/v03/elena-chapter-magic.js';
 import { POISON, poisonPools } from '../src/v03/poison-pool.js';
@@ -246,4 +246,41 @@ test('a ground circle lies on a sloping, uneven floor: no part of it sinks', () 
     }
     vfx.dispose();
   } finally { scene.dispose(); engine.dispose(); }
+});
+
+// User, 2026-12-28: the circle that opens before the witch stood in her body, and her ray had no circle to come out of (it was
+// there, 1.45 m before her middle: inside her).
+test('the circle of a cast stands clear before her, and the ray leaves from its middle', () => {
+  const scene = new Scene(new NullEngine());
+  const vfx = createBossSkillVfx({ scene, ground: () => 0, prepare: false });
+  const upright = () => scene.meshes.filter(m => m.name.startsWith('v03-bs-seal-') && m.isEnabled(false) && Math.abs(m.rotation.x) > 1);
+  const LIMBS = 3.85, FINGERS = 4.55, at = new Vector3(3, 0, -2), yaw = 0.7, fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const ahead = m => (m.position.x - at.x) * fx + (m.position.z - at.z) * fz;
+  vfx.elenaCastAura(at, true, yaw, { dur: 1 });
+  assert.equal(upright().length, 1);
+  const [cast] = upright();
+  assert.ok(ahead(cast) > FINGERS, `${ahead(cast).toFixed(2)} m before her`);
+  assert.ok(CAST_CIRCLE.witch.runes > LIMBS, 'the wall of runes stands outside her limbs');
+  assert.ok(cast.position.y - cast.scaling.x > 0.2, 'over the floor');
+  const opened = cast.position.clone();
+  vfx.reset();
+  const hand = new Vector3(at.x + fx * 3.6, 3.4, at.z + fz * 3.6);
+  vfx.elenaDeathRay(at.add(new Vector3(0, 1.65, 0)), yaw, true, { casterPos: at, length: 14, radius: 0.75, hand });
+  const [mouth] = upright(), beam = scene.meshes.find(m => m.name.startsWith('v03-bs-beam-') && m.isEnabled(false));
+  assert.ok(ahead(mouth) > FINGERS);
+  assert.ok(Vector3.Distance(mouth.position, beam.position) < 0.1, 'out of the middle of the circle');
+  assert.ok(Vector3.Distance(mouth.position, opened) < 1e-6, 'the same circle the cast opened');
+  // It comes down to where a person stands: at 7 m its lower edge is under the top of her head.
+  const y7 = beam.position.y - Math.tan(beam.rotation.x) * (7 - ahead(beam)) - 0.75;
+  assert.ok(beam.rotation.x > 0 && y7 < 1.6, `lower edge ${y7.toFixed(2)} m over the floor at 7 m`);
+  // A wall three metres before her: the circle keeps before the wall.
+  vfx.reset();
+  vfx.elenaDeathRay(at.add(new Vector3(0, 1.65, 0)), yaw, true, { casterPos: at, length: 3 });
+  assert.ok(ahead(upright()[0]) < 3);
+  vfx.dispose();
+});
+test('the circle opens the way she casts, not the way she stood before she turned', () => {
+  const src = readFileSync(new URL('../src/v03/elena-chapter-magic.js', import.meta.url), 'utf8');
+  assert.match(src, /aimed\?Math\.atan2\(aimed\.x,aimed\.z\):owner\.actor\.rotation/);
+  assert.match(src, /hand:owner\.phase===2\?owner\.nodes/);
 });
