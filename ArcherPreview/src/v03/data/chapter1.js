@@ -814,11 +814,12 @@ export const COMBAT_HINTS=Object.freeze([
  // wolf: what the wolf does meanwhile (story.js drillWolf): feed (on the horse), charge (a marked gallop to
  // roll through), snap (a marked bite to meet), stand (stays in reach and takes the blows).
  // done.evade / done.block: the wolf's own strike has to be rolled through / met with the blade or the shield.
- // done.cuts: cuts from one guard to another.
+ // done.cuts: cuts from one guard to another. done.blows: so many swings of any light kind, in one chain or not (user,
+ // 2026-12-28: "튜토리얼 안끝난다. 공격 버튼 터치 두 번해도 클리어가 안됨": only the second hit of one chain had counted).
  {id:'move',text:'이동',keys:'W A S D',touch:'왼쪽 스틱',target:'#joystick-hint',allow:['move'],wolf:'feed',done:{moved:1.8}},
  {id:'camera',text:'시점 돌리기',keys:'우클릭 드래그',touch:'화면 드래그',allow:['camera'],wolf:'feed',done:{camera:.3}},
  {id:'dodge',text:'돌진을 회피',keys:'Shift',touch:'장화 버튼',target:'#dodge-button',allow:['move','camera','dodge'],wolf:'charge',done:{evade:true}},
- {id:'attack',text:'가볍게 두 번 베기',keys:'J · 좌클릭 짧게 2번',touch:'검 버튼 짧게 2번',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['attack'],combo:2}},
+ {id:'attack',text:'가볍게 두 번 베기',keys:'J · 좌클릭 짧게 2번',touch:'검 버튼 짧게 2번',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['attack'],combo:2,blows:2}},
  {id:'cut',style:'longsword',text:'자세를 잡고 내려 베기',keys:'좌클릭을 누른 채 위로, 이어서 아래로 · 또는 J를 누른 채 W, S',touch:'검 버튼을 누른 채 위로, 이어서 아래로',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{cuts:1}},
  {id:'parry',style:'longsword',text:'물기를 받아치기',keys:'좌클릭을 누른 채 붉은 칸으로 · 또는 직전에 F',touch:'검 버튼을 누른 채 붉은 칸으로',target:'#attack-button',allow:['move','camera','attack','guard'],wolf:'snap',done:{block:true}},
  {id:'guard',style:'shield',text:'물기를 방어',keys:'F 길게 · 직전 방어 시 패링',touch:'방패 길게 · 직전 방어 시 패링',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{block:true}},

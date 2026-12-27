@@ -19,6 +19,8 @@ export const TUTORIAL_BEATS = Object.freeze({
  unleash: Object.freeze({dim: 0, cool: 0, sat: 1, hold: 0, fade: 0, fovPunch: .065, fovSeconds: .48}),
 });
 
+const LIGHT_SWINGS = ['slash', 'attack'];
+
 export function createCoachDrillController({
  api, doc, hud, log, getLog, scene, tips, coachState, hintSeconds, touch,
  getStarted, getContent, heightAt, wolfRunSpeed, wolfGait, holdWolf, releaseWolf, feedWolf, t,
@@ -426,10 +428,15 @@ export function createCoachDrillController({
   const sword = longsword()?.state;
   if (sword && sword.strikeId !== coachState.strikeId) {
    // The first reading only marks where the count stands: a cut made before the lesson does not finish it.
-   if (coachState.strikeId !== undefined && sword.transition?.isStrike) coachState.cuts = (coachState.cuts ?? 0) + 1;
+   // A tap counts one up too, with the last cut's line still written there: only what is done from a guard is a cut.
+   if (coachState.strikeId !== undefined && sword.active !== false && sword.transition?.isStrike) { coachState.cuts = (coachState.cuts ?? 0) + 1; coachState.blows = (coachState.blows ?? 0) + 1; }
    coachState.strikeId = sword.strikeId;
   }
   const stateName = controller?.guarding ? 'guard' : controller?.shieldPending ? 'shieldPending' : controller?.state;
+  // Each light swing, chained or not (done.blows).
+  const swing = LIGHT_SWINGS.includes(stateName) ? controller.action?.id ?? stateName + (controller.attackIndex ?? 0) : null;
+  if (swing !== null && swing !== coachState.swing) coachState.blows = (coachState.blows ?? 0) + 1;
+  coachState.swing = swing;
   for (; coachState.index < hints.length; coachState.index++) {
    if (!fits(hints[coachState.index])) continue;
    const done = hints[coachState.index].done;
@@ -443,11 +450,11 @@ export function createCoachDrillController({
        : done.block ? coachState.blocked
         : done.cuts ? (coachState.cuts ?? 0) >= done.cuts
          : done.hold ? coachState.held >= done.hold
-          : acting
+          : acting || !!done.blows && (coachState.blows ?? 0) >= done.blows
    );
    if (!finished) break;
    coachState.shown = 0; coachState.moved = 0; coachState.held = 0; coachState.nudge = 0;
-   coachState.evaded = false; coachState.blocked = false; coachState.cuts = 0; coachState.alpha = camera?.alpha ?? null;
+   coachState.evaded = false; coachState.blocked = false; coachState.cuts = 0; coachState.blows = 0; coachState.alpha = camera?.alpha ?? null;
   }
   showLocks(); directWolf();
   coachState.shown += dt;

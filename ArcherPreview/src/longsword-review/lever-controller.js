@@ -23,6 +23,11 @@ import { V2_ATTACK_BASE_RATE, V2_COMBO, V2_COMBO_GRACE, V2_MOTION_DEFAULTS } fro
 export const LEVER_CONFIG = Object.freeze({
   holdEnterSec: 0.14,
   dragEnterPx: 10,
+  // A thumb on glass: it stays 0.15 to 0.2 s for what is meant as a tap (measured from the user's recording, 2026-12-28:
+  // every one of his taps opened the stance instead of cutting) and lands beside the middle of the button. So a touch
+  // gets longer, and what counts as a drag is how far it has gone from where it came down.
+  touchHoldEnterSec: 0.26,
+  touchDragEnterPx: 14,
   maxRadiusPx: 48,         // Compact, low-effort drag (~32px reaches the thin directional rim!)
   outerEnterR: 0.68,       // Wide central hub (~68%); outer rim triggers right on contact
   hubReturnR: 0.54,        // Clean hysteresis leaving the thin outer rim
@@ -106,6 +111,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
   let activeMaxRadiusPx = LEVER_CONFIG.maxRadiusPx;
   let activeOuterEnterR = LEVER_CONFIG.outerEnterR;
   let activeHubReturnR = LEVER_CONFIG.hubReturnR;
+  let holdEnterSec = LEVER_CONFIG.holdEnterSec, dragEnterPx = LEVER_CONFIG.dragEnterPx;
 
   // 'all': the eight guards of the longsword. 'heavy': the five striking stances of sword and shield.
   let sectorOf = classifyLeverSector;
@@ -123,6 +129,8 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
   let prevX = 0, prevY = 0;
   let stickX = 0, stickY = 0;  // Clamped virtual lever coordinates inside maxRadiusPx (never drifts outside!)
   let maxDragPx = 0;
+  let downX = NaN, downY = NaN; // where a finger came down; not given for a mouse, which starts in the middle
+  const dragged = () => maxDragPx >= dragEnterPx;
   let leverNx = 0, leverNy = 0, leverMag = 0;
   let padImmediateMode = false;
   let hubDwellTimer = 0;       // Prevents 5 -> 11 straight drag across center from resetting to hub
@@ -393,7 +401,11 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
     return true;
   }
 
-  function pressStart(x = 0, y = 0, { immediate = false, moveRight = 0, moveFwd = 0, inBind = false } = {}) {
+  // touch: { x, y } where the finger came down (x, y are the middle of the button).
+  function pressStart(x = 0, y = 0, { immediate = false, moveRight = 0, moveFwd = 0, inBind = false, touch = null } = {}) {
+    holdEnterSec = touch ? LEVER_CONFIG.touchHoldEnterSec : LEVER_CONFIG.holdEnterSec;
+    dragEnterPx = touch ? LEVER_CONFIG.touchDragEnterPx : LEVER_CONFIG.dragEnterPx;
+    downX = touch ? touch.x : NaN; downY = touch ? touch.y : NaN;
     // Do not interrupt an already-launching thrust if user rapid-taps a 2nd click mid-lunge!
     const thrustLaunching = mode === 'lever_move' && activeTransition.kind === 'thrust' && modeTime < 0.30;
     // 0.30s Double-Click Deep Thrust (all guards EXCEPT Vom Tag! Never cancels mid-strike or cooldown!):
@@ -436,7 +448,8 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
 
   function applyStickClampAndTrigger(moveRight = 0, moveFwd = 0) {
     const rawDist = Math.hypot(stickX, stickY);
-    if (rawDist > maxDragPx) maxDragPx = rawDist;
+    const travel = Number.isFinite(downX) ? Math.hypot(prevX - downX, prevY - downY) : rawDist;
+    if (travel > maxDragPx) maxDragPx = travel;
 
     // Hard-clamp stick strictly inside the circular lever boundary!
     const maxR = activeMaxRadiusPx;
@@ -455,7 +468,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
     }
     leverMag = r;
 
-    if ((mode === 'idle' || mode === 'tap_combo') && (padImmediateMode || maxDragPx >= LEVER_CONFIG.dragEnterPx)) {
+    if ((mode === 'idle' || mode === 'tap_combo') && (padImmediateMode || dragged())) {
       enterLeverMode(moveRight, moveFwd);
     } else if (mode === 'lever_enter') {
       const hovered = sectorOf(leverNx, leverNy, 'zwerch_hub', activeOuterEnterR, activeHubReturnR);
@@ -492,8 +505,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
     pressed = false;
     const wasTap = !padImmediateMode &&
       ((mode === 'idle' || mode === 'tap_combo') || startedFromGrace) &&
-      pressElapsed < LEVER_CONFIG.holdEnterSec &&
-      maxDragPx < LEVER_CONFIG.dragEnterPx;
+      pressElapsed < holdEnterSec && !dragged();
     startedFromGrace = false;
     padImmediateMode = false;
     hubDwellTimer = 0;
@@ -895,12 +907,14 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
 
     if (pressed) {
       pressElapsed += h;
-      if ((mode === 'idle' || mode === 'tap_combo') && (padImmediateMode || pressElapsed >= LEVER_CONFIG.holdEnterSec)) {
+      if ((mode === 'idle' || mode === 'tap_combo') && (padImmediateMode || pressElapsed >= holdEnterSec)) {
         enterLeverMode(moveRight, moveFwd);
       }
     }
 
-    const rawHovered = pressed ? sectorOf(leverNx, leverNy, currentGuard, activeOuterEnterR, activeHubReturnR) : 'zwerch_hub';
+    // A finger that may still be a tap (in the grace after a cut the stance is up already) points nowhere yet.
+    const undecided = Number.isFinite(downX) && !padImmediateMode && pressElapsed < holdEnterSec && !dragged();
+    const rawHovered = !pressed ? 'zwerch_hub' : undecided ? currentGuard : sectorOf(leverNx, leverNy, currentGuard, activeOuterEnterR, activeHubReturnR);
 
     // Smart diagonal pass-through filter:
     //   1) Passing through center on a 5->11 or 12->6 slash is ignored unless dwelling >= hubDwellSec (0.14s).

@@ -710,7 +710,8 @@ export function createV03LongswordRuntime({
       immediate = Math.hypot(e.clientX - ox, e.clientY - oy) >= rect.width * (rInner / size) * 0.92;
     }
     const mv = currentMoveLocal();
-    const res = lever.pressStart(ox, oy, { immediate, moveRight: mv.x, moveFwd: mv.y, inBind: getInBind() });
+    const finger = ptrType === 'mouse' || !isTouchMorphBtn ? null : { x: e.clientX, y: e.clientY };
+    const res = lever.pressStart(ox, oy, { immediate, moveRight: mv.x, moveFwd: mv.y, inBind: getInBind(), touch: finger });
     if (res === 'thrust') {
       engagedThisPress = true;
     } else if (useRectCenter && !wasLockedOrGrace && !isTouchMorphBtn) {
@@ -1113,7 +1114,7 @@ export function createV03LongswordRuntime({
       if (!isPointerLocked()) acquirePointerLock(leverSource === 'pad' ? padHost : canvas);
       setCursorLocked(true);
     }
-    const heldLongEnough = leverPointerId !== null && (performance.now() - pressStartMs) >= 140;
+    const heldLongEnough = leverPointerId !== null && (performance.now() - pressStartMs) >= 1000 * (touchMode && lastPointerType !== 'mouse' ? LEVER_CONFIG.touchHoldEnterSec : LEVER_CONFIG.holdEnterSec);
     const openWheel = !touchMode
       ? (active || inLockGrace)
       : ((leverPointerId !== null && (active || engagedThisPress || heldLongEnough)) || inLockGrace || defenceHeld);
