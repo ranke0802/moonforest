@@ -19,6 +19,7 @@ export const TUTORIAL_BEATS = Object.freeze({
  unleash: Object.freeze({dim: 0, cool: 0, sat: 1, hold: 0, fade: 0, fovPunch: .065, fovSeconds: .48}),
 });
 
+const AROUND = Object.freeze([.5, 1, 1.4, 1.75, 2.1]);
 const LIGHT_SWINGS = ['slash', 'attack'];
 
 export function createCoachDrillController({
@@ -71,13 +72,13 @@ export function createCoachDrillController({
  const strike = {
   foe: null, play: null, phase: 'feed', time: 0, wait: 0, serial: 0, hp: 0, yaw: 0,
   dx: 0, dz: 0, sx: 0, sz: 0, left: 0, along: 0, dodged: false, hit: false, judged: false, slide: 0,
-  glintReady: false, glintParry: false,
+  glintReady: false, glintParry: false, side: 1, stand: 0,
  };
  const wolfTell = {
   shape: 2, x: 0, y: 0, z: 0, yaw: 0, width: 0, length: 0, startOffset: 0,
   radius: 0, halfAngle: 0, progress: 0, danger: 1, serial: 0,
  };
- const wolfSpot = {x: 0, z: 0};
+ const wolfSpot = {x: 0, z: 0}, wolfWay = {x: 0, z: 0};
  const glintPos = {x: 0, y: 0, z: 0};
  // Option A soft encounter gaze: eases camera alpha toward the wolf on turn-in without locking player controls.
  const gaze = {active: false, elapsed: 0, duration: GAZE_SECONDS, startAlpha: 0, delta: 0, lastApplied: 0};
@@ -165,6 +166,19 @@ export function createCoachDrillController({
   return true;
  }
 
+ // Something stands between them (the wagon, the fallen horse): along it, on the side taken last, else on the other.
+ // The wolf used to stop there: it never bit, and the lesson of the parry had nothing to parry (2026-12-28).
+ function wolfAround(foe, ux, uz, dist) {
+  for (let turn = 0; turn < 2; turn++) {
+   for (const a of AROUND) {
+    const c = Math.cos(a), s = Math.sin(a) * strike.side, x = ux * c + uz * s, z = uz * c - ux * s;
+    if (wolfMove(foe, x, z, dist)) { wolfWay.x = x; wolfWay.z = z; return true; }
+   }
+   strike.side = -strike.side;
+  }
+  return false;
+ }
+
  function wolfFace(actor, tx, tz, dt, rate = 7) {
   if (!actor.rotation) return;
   let turn = Math.atan2(tx - actor.position.x, tz - actor.position.z) - actor.rotation.y;
@@ -216,10 +230,13 @@ export function createCoachDrillController({
   }
   if (strike.phase === 'close') {
    const speed = wolfRunSpeed(foe);
-   if (dist <= DRILL.near || !wolfMove(foe, gapX / dist, gapZ / dist, Math.min(dist - DRILL.near + .05, speed * dt))) {
-    wolfRest(foe, .2); scene.wolfGait = 'stand'; return;
-   }
-   wolfFace(actor, W.x, W.z, dt, 12); wolfGait(foe, speed); return;
+   if (dist <= DRILL.near) { strike.stand = 0; wolfRest(foe, .2); scene.wolfGait = 'stand'; return; }
+   const ux = gapX / dist, uz = gapZ / dist, step = Math.min(dist - DRILL.near + .05, speed * dt);
+   if (wolfMove(foe, ux, uz, step)) wolfFace(actor, W.x, W.z, dt, 12);
+   // Near enough for its teeth already: it bites from where it stands.
+   else if (dist <= DRILL.snap.reach - .1 || !wolfAround(foe, ux, uz, step)) { strike.stand = dist; wolfRest(foe, .2); scene.wolfGait = 'stand'; return; }
+   else wolfFace(actor, P.x + wolfWay.x, P.z + wolfWay.z, dt, 12);
+   wolfGait(foe, speed); return;
   }
   if (strike.phase === 'ready') {
    // Crouch anticipation pose instead of frozen stand (uses Wolf_Backward_Brace_V02 in holdWolf).
@@ -336,7 +353,7 @@ export function createCoachDrillController({
    return;
   }
   if (strike.time < strike.wait) return;
-  if (play === 'snap' && dist > DRILL.near + .1) { strike.phase = 'close'; strike.time = 0; return; }
+  if (play === 'snap' && dist > (strike.stand && strike.stand <= DRILL.snap.reach - .1 ? DRILL.snap.reach - .1 : DRILL.near + .1)) { strike.phase = 'close'; strike.time = 0; return; }
   if (actor.rotation && dist > 1e-3) actor.rotation.y = Math.atan2(gapX, gapZ);
   strike.phase = 'ready'; strike.time = 0; strike.dodged = false; strike.glintReady = false; strike.glintParry = false;
   const yaw = actor.rotation?.y ?? Math.atan2(gapX, gapZ);
