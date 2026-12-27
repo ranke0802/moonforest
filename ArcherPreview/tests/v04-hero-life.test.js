@@ -40,7 +40,7 @@ test('a step ends it at once, and soon nothing of it runs any more',()=>{
 });
 test('the game lays it last and takes it off first, and not where Elena is played',()=>{
  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
- assert.match(main,/heroLife\?\.restore\(\);world\.v03Longsword\?\.restore/);assert.ok(main.indexOf('heroLife?.update(')>main.indexOf('playerGaze.apply('));assert.match(main,/!world\.v03\.party\?\.on/);
+ assert.match(main,/heroLife\?\.restore\(\);world\.v03Longsword\?\.restore/);assert.ok(main.indexOf('heroLife?.update(')>main.indexOf('playerGaze.apply('));assert.match(main,/!world\.v03\.party\?\.on/);assert.doesNotMatch(main,/^import [^\n]*hero-life/m,'fetched when it is wanted, not with the first download');assert.match(main,/import\('\.\/v03\/hero-life\.js'\)/);
 });
 test('a body it cannot be done on is asked once and left alone',()=>{
  const none=createHeroLife({scene,actor,nodes:null,random});assert.equal(none.living,null);none.restore();none.update(1/60,{quiet:true});assert.equal(none.awake,false);none.dispose();

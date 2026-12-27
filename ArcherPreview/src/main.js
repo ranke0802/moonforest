@@ -103,7 +103,6 @@ import {createSceneryStrikes} from './scenery-strikes.js';
 import { PlayerStrikeSampler, PLAYER_STRIKE_AIM_YAW, PLAYER_STRIKES, setPlayerGuardLift } from './player-strikes.js';
 import {createJumpPose} from './v03/jump-pose.js';
 import {createPlayerGaze} from './v03/player-gaze.js';
-import {createHeroLife} from './v03/hero-life.js';
 import {createWarriorScabbard} from './v03/warrior-scabbard.js';
 import {createBackpedalPose,isBackpedalInput} from './v03/backpedal-pose.js';
 import {swordsmanshipMode,onSwordsmanshipModeChange,SWORD_GUARD_ICON} from './v03/swordsmanship-mode.js';
@@ -440,7 +439,7 @@ function applyAdaptivePerformance(){try{globalThis.localStorage?.setItem(ADAPTIV
 let rollDirection={x:0,z:1},breakfallSeen=0;
 const strikeSampler=new PlayerStrikeSampler();
 // 0.3 jump (v03/jump-pose.js): the lift node's pose layer for the loaded player, and a scratch anchor.
-let jumpPose=null,jumpSurfaces=null,footDust=null,playerGaze=null,heroLife=null,warriorScabbard=null,backpedalPose=null,lastMoveDistance=0,lastMoveLocalFwd=0,lastMoveLocalRight=0,wasDodgeRoll=false,postRollFaceTime=0;const jumpBefore=new Vector3();
+let jumpPose=null,jumpSurfaces=null,footDust=null,playerGaze=null,heroLife=null,createHeroLife=null,heroLifeAsked=false,warriorScabbard=null,backpedalPose=null,lastMoveDistance=0,lastMoveLocalFwd=0,lastMoveLocalRight=0,wasDodgeRoll=false,postRollFaceTime=0;const jumpBefore=new Vector3();
 // render() scratch: positions before a move (read by the constraint calls only) and the run step.
 const recoilBefore=new Vector3(),rollBefore=new Vector3(),moveBefore=new Vector3(),moveForward=new Vector3(),moveRight=new Vector3(),moveDirection=new Vector3(),moveStep=new Vector3();
 const frameMovement={x:0,y:0,run:false,alive:true,backpedal:false,worldX:0,worldZ:0};const NO_DIRECTION=Object.freeze({x:0,z:0});
@@ -2271,7 +2270,9 @@ try {
       playerGaze.apply(meleeAimDt,canGaze);
       // At ease with the blade in its sheath she lives as the others do (v03/hero-life.js). Made at the first such moment, out of her own standing pose.
       const talk=!!world.v03?.story?.dialogueOpen,atEase=canGaze&&warriorScabbard?.mode==='noncombat'&&!warriorScabbard.transitioning&&combatResult.state==='idle'&&!combatResult.moving&&!(boss?.combatCount>0)&&!world.villageDoppelganger?.active&&!world.v03.party?.on;
-      if(atEase&&!heroLife&&container)heroLife=world.heroLife=createHeroLife({scene:world.scene,actor,nodes:container.transformNodes,forwardYaw:()=>config?.forwardYaw??0});
+      // Fetched when it is first wanted: not a part of the first download.
+      if(atEase&&!createHeroLife&&!heroLifeAsked){heroLifeAsked=true;import('./v03/hero-life.js').then(made=>{createHeroLife=made.createHeroLife;},error=>{console.warn('[MoonForest 0.4] hero life',error);setTimeout(()=>{heroLifeAsked=false;},3e4);});}
+      if(atEase&&createHeroLife&&!heroLife&&container)heroLife=world.heroLife=createHeroLife({scene:world.scene,actor,nodes:container.transformNodes,forwardYaw:()=>config?.forwardYaw??0});
       heroLife?.update(meleeAimDt,{quiet:atEase,looks:!talk,talk});
     }
     frameDiagnostics.measure('playerMeleeAimMs',meleeAimStart);
