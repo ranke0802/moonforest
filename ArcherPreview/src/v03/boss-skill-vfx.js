@@ -32,7 +32,7 @@ const SEAL_CAP = 13; // six circles of the sword rite beside her own three and t
 const COL_CAP = 7; // 0..5 open cylinders, 6 vertical rift card
 const PART_CAP = 176;
 const RIB_SLOTS = 9;
-const RIB_SEG = 18;
+const RIB_SEG = 34;
 
 const LARGE_MIN = new Vector3(-1e4, -1e4, -1e4);
 const LARGE_MAX = new Vector3(1e4, 1e4, 1e4);
@@ -199,152 +199,8 @@ function buildArcRibbonGeo(segs = 28) {
   return vd;
 }
 
-// ============================================================================================
-// 2. INK BEAM — Sculpted Calligraphic Death Ray (Core Spear + Swirling Ink Sheath)
-// ============================================================================================
-const BEAM_VS = `
-precision highp float;
-attribute vec3 position;
-attribute vec2 uv;
-uniform mat4 world;
-uniform mat4 worldViewProjection;
-uniform float uProgress;
-uniform float uRadius;
-uniform float uLength;
-uniform vec3 uEye;
-varying vec2 vUv;
-varying float vLayer;
-varying float vFace;
-varying vec3 vWorldPos;
-void main() {
-  float layer = floor(uv.y * 0.5);
-  float v = uv.y - layer * 2.0;
-  float snap = 1.0 - pow(1.0 - min(1.0, uProgress * 10.0), 3.0);
-  float pinch = 1.0 - smoothstep(0.45, 1.0, uProgress);
-  float rad = uRadius * (0.25 + 0.75 * snap) * (0.12 + 0.88 * pinch);
-  vec3 p = position;
-  if (layer < 0.5) {
-    float pulse = 1.0 + 0.14 * sin(v * 18.0 - uProgress * 22.0);
-    p.xy *= rad * 1.42 * pulse;
-    p.z *= uLength;
-  } else {
-    p.xy *= rad * 0.52;
-    p.z *= uLength;
-  }
-  vUv = vec2(uv.x, v);
-  vLayer = layer;
-  vWorldPos = (world * vec4(p, 1.0)).xyz;
-  // How far this side of the tube turns to the eye, whatever the angle the beam is seen under.
-  vec3 along = normalize((world * vec4(0.0, 0.0, 1.0, 0.0)).xyz), eye = normalize(uEye - vWorldPos);
-  vec3 side = normalize((world * vec4(position.xy, 0.0, 0.0)).xyz), flat3 = eye - along * dot(eye, along);
-  vFace = abs(dot(side, flat3)) / max(0.08, length(flat3));
-  gl_Position = worldViewProjection * vec4(p, 1.0);
-}`;
-
-const BEAM_FS = `
-precision highp float;
-uniform sampler2D uAtlas;
-uniform vec3 uDeep;
-uniform vec3 uMid;
-uniform vec3 uCore;
-uniform float uProgress;
-uniform float uTime;
-varying vec2 vUv;
-varying float vLayer;
-varying float vFace;
-varying vec3 vWorldPos;
-${CAVE_FOG_GLSL}
-${VFX_GLSL_HUE_RAMP}
-void main() {
-  if (caveFogHidesInk(vWorldPos)) discard;
-  float fade = 1.0 - smoothstep(0.48, 1.0, uProgress);
-  float face = clamp(vFace, 0.0, 1.0);
-  if (vLayer > 0.5) {
-    // The brush channel has a gap where its stroke ends: along a beam only the seamless noise is used, drawn out long.
-    vec4 at = texture2D(uAtlas, vec2(vUv.y * 0.55 - uTime * 1.9, vUv.x * 2.0));
-    vec4 at2 = texture2D(uAtlas, vec2(vUv.y * 1.1 - uTime * 5.2, vUv.x * 0.5 + 0.37));
-    float endFade = 1.0 - smoothstep(0.88, 1.0, vUv.y + (at.g - 0.5) * 0.08);
-    float heat = clamp(pow(face, 1.8) * 0.94 + (at.g - 0.5) * 0.62 + (at2.g - 0.5) * 0.34 - uProgress * 0.12, 0.0, 1.0);
-    float a = smoothstep(0.05, 0.42, face + (at.g - 0.5) * 0.3) * fade * endFade;
-    if (a < 0.015) discard;
-    vec3 col = mix(uDeep * 1.4, uMid * 1.30, smoothstep(0.02, 0.32, heat));
-    col = mix(col, uCore * 1.38, smoothstep(0.44, 0.80, heat));
-    gl_FragColor = vec4(col, a);
-    return;
-  }
-  float spiralU = vUv.x * 1.5 + vUv.y * 0.85 - uTime * 2.4;
-  float spiralV = vUv.y * 3.2 - uTime * 4.6;
-  vec4 at = texture2D(uAtlas, vec2(spiralV, spiralU));
-  float erode = smoothstep(0.22 + uProgress * 0.58, 0.86, at.r * 0.68 + at.g * 0.42);
-  float tip = smoothstep(0.0, 0.05, vUv.y) * (1.0 - smoothstep(0.90, 1.0, vUv.y));
-  float a = erode * tip * fade * (0.98 - 0.42 * face);
-  if (a < 0.02) discard;
-  vec3 col = vfxHueRamp(at.r * 0.72, uDeep, uMid, uCore);
-  gl_FragColor = vec4(col * 1.28, a);
-}`;
-
-function buildBeamGeo(sides = 12) {
-  const positions = [], uvs = [], indices = [];
-  function addTube(layerOffset, segsZ) {
-    const base = positions.length / 3;
-    for (let z = 0; z <= segsZ; z++) {
-      const fz = z / segsZ;
-      for (let i = 0; i <= sides; i++) {
-        const fx = i / sides, a = fx * TAU;
-        positions.push(Math.cos(a), Math.sin(a), fz);
-        uvs.push(fx, layerOffset + fz);
-      }
-    }
-    const stride = sides + 1;
-    for (let z = 0; z < segsZ; z++) {
-      for (let i = 0; i < sides; i++) {
-        const k = base + z * stride + i;
-        indices.push(k, k + 1, k + stride, k + 1, k + stride + 1, k + stride);
-      }
-    }
-  }
-  addTube(0, 6);
-  addTube(2, 4);
-  const vd = new VertexData();
-  vd.positions = positions; vd.uvs = uvs; vd.indices = indices;
-  return vd;
-}
-
-// ============================================================================================
-// 3. COUNTER-ROTATING ARCANE RUNE MAGIC CIRCLE / POISON MIRE / FISSURE / MIRROR SHATTER (1 DC)
-// ============================================================================================
-const SEAL_VS = `
-precision highp float;
-attribute vec3 position;
-attribute vec2 uv;
-uniform mat4 world;
-uniform mat4 worldViewProjection;
-varying vec2 vLocal;
-varying vec3 vWorldPos;
-void main() {
-  vLocal = uv * 2.0 - 1.0;
-  vWorldPos = (world * vec4(position, 1.0)).xyz;
-  gl_Position = worldViewProjection * vec4(position, 1.0);
-}`;
-
-const SEAL_FS = `
-precision highp float;
-uniform sampler2D uAtlas;
-uniform sampler2D uRunes;
-uniform vec3 uDeep;
-uniform vec3 uMid;
-uniform vec3 uCore;
-uniform vec3 uAccent;
-uniform float uProgress;
-uniform float uTime;
-uniform float uKind;
-uniform float uSides;
-varying vec2 vLocal;
-varying vec3 vWorldPos;
-${CAVE_FOG_GLSL}
-${VFX_GLSL_HUE_RAMP}
-
-${CIRCLE_GLSL}vec3 evalMagicCircle(vec2 p, float r, float t, float prog, float sides) {
+// Her circle, for whatever is drawn with it. gPx is set by the caller (vfx-runes.js).
+const MAGIC_CIRCLE_GLSL = `${CIRCLE_GLSL}vec3 evalMagicCircle(vec2 p, float r, float t, float prog, float sides) {
   float snap = 1.0 - pow(1.0 - min(1.0, prog * 5.0), 3.0);
   float sr = r / max(0.25, 0.35 + 0.65 * snap);
   if (sr > 1.0) return vec3(0.0);
@@ -406,8 +262,211 @@ ${CIRCLE_GLSL}vec3 evalMagicCircle(vec2 p, float r, float t, float prog, float s
   float alpha = clamp(bright * 0.95 + wash, 0.0, 1.0);
   return vec3(bright, accentMix, alpha);
 }
+`;
 
+// ============================================================================================
+// 2. A RAY OF HER LIGHT, AND A SHAFT OF IT OUT OF THE FLOOR (1 DC). What comes out of a circle is light, never another circle, and never
+// ink, flames or drawn bursts (user 2026-12-28: "바닥과 시전 마법진이면 충분하다는거임. 나머지는 그 결과로 발생하는 이펙트가 나와야지").
+// uv.y = layer * 2 + v:
+//  0 the light round it · 1 three threads wound about the ray, the halves behind · 2 the body, white at its heart and soft at its edge ·
+//  3 the threads' halves before it · 4 strokes of light that race along it · 5 the light where it leaves and where it strikes.
+// uRay 1: the ray; 0: the shaft (the pillar of atonement), that stands up fast, thins toward its top and goes from the floor upward.
+// ============================================================================================
+const BEAM_VS = `
+precision highp float;
+attribute vec3 position;
+attribute vec2 uv;
+uniform mat4 world;
+uniform mat4 viewProjection;
+uniform float uProgress;
+uniform float uRadius;
+uniform float uLength;
+uniform float uTime;
+uniform float uRay;
+uniform vec3 uEye;
+varying vec2 vUv;
+varying float vLayer;
+varying float vFace;
+varying float vSide;
+varying float vAlong;
+varying vec3 vWorldPos;
+float roll(float n) { return fract(sin(n * 12.9898 + 4.1) * 43758.5453); }
 void main() {
+  float layer = floor(uv.y * 0.5 + 0.001);
+  float v = uv.y - layer * 2.0;
+  float head = 1.0 - pow(1.0 - min(1.0, uProgress * mix(4.5, 9.0, uRay)), 2.0), spent = smoothstep(0.50, 1.0, uProgress), thin = 1.0 - mix(0.88, 0.75, uRay) * spent;
+  vec3 origin = world[3].xyz, along = normalize(world[2].xyz), right = normalize(world[0].xyz), up = normalize(world[1].xyz);
+  float z = position.z, metres = z * uLength;
+  vec3 at = origin + along * z * head * uLength;
+  vec3 eye = normalize(uEye - at), aside = normalize(cross(along, eye) + vec3(1e-5));
+  vec3 p = at;
+  vFace = 1.0; vSide = 1.0;
+  if (layer < 0.5) {
+    p += aside * position.x * uRadius * mix(2.6 * (1.0 + 0.5 * exp(-metres * 1.6)), 3.1, uRay) * (0.4 + 0.6 * thin);
+    vFace = position.x;
+  } else if (layer < 1.5 || (layer > 2.5 && layer < 3.5)) {
+    // position.x: across the thread, position.y: which of the three.
+    float n = position.y, turn = n * 2.0943951 + metres * (0.9 + 0.14 * n) - uTime * 8.0;
+    float wide = 1.10 + 0.14 * n + 0.8 * exp(-metres * 1.3) + 0.16 * sin(metres * 2.3 + n * 2.0 - uTime * 9.0) + 0.07 * sin(metres * 6.1 - uTime * 21.0 + n);
+    vec3 out3 = right * cos(turn) + up * sin(turn);
+    p += (out3 * uRadius * wide * (0.45 + 0.55 * thin) + along * position.x * uRadius * 0.17) * uRay;
+    vFace = position.x;
+    vSide = dot(out3, eye);
+  } else if (layer < 2.5) {
+    float beat = 1.0 + 0.05 * sin(metres * 2.6 - uTime * 24.0) + 0.03 * sin(metres * 5.7 - uTime * 41.0);
+    float r = uRadius * mix(0.92 * (1.0 + 0.55 * exp(-metres * 2.0)) * mix(1.0, 0.50, z), 0.74 * (1.0 + 0.55 * exp(-metres * 2.2)), uRay) * thin * beat;
+    vec3 out3 = right * position.x + up * position.y;
+    p += out3 * r;
+    vec3 flat3 = eye - along * dot(eye, along);
+    vFace = dot(out3, flat3) / max(0.08, length(flat3));
+  } else if (layer < 4.5) {
+    // position.y: which stroke; position.z: from its tail to its tip.
+    float n = position.y, h1 = roll(n), h2 = roll(n + 17.0), turn = n * 2.399963, long1 = mix(0.10, 0.22, h2);
+    float run = uRay > 0.5 ? fract(h1 + uTime * (1.5 + 1.3 * h2)) : clamp(uProgress * (1.5 + 1.3 * h1) - 0.18 * h2, 0.0, 1.25);
+    float s1 = clamp(run - long1 * (1.0 - z), 0.0, 1.0);
+    vec3 out3 = right * cos(turn) + up * sin(turn);
+    p = origin + along * s1 * uLength * mix(1.12, head, uRay) + out3 * uRadius * mix(0.7 + 1.5 * h2, 0.85 + 1.0 * h2, uRay);
+    vec3 e = normalize(uEye - p);
+    p += normalize(cross(along, e) + vec3(1e-5)) * position.x * uRadius * mix(0.075, 0.085, uRay);
+    vFace = position.x; vSide = run; vAlong = s1;
+  } else {
+    // Soft light that faces the eye: at her circle, and where the ray comes down.
+    vec3 w = normalize(cross(vec3(0.0, 1.0, 0.0), eye) + vec3(1e-5)), h = cross(eye, w);
+    float size = position.z < 0.5 ? mix(3.4, 3.0, uRay) : 4.6 * smoothstep(0.05, 0.16, uProgress) * uRay;
+    p += (w * position.x + h * position.y) * uRadius * size + eye * uRadius * 0.9;
+    vFace = position.x; vSide = position.y;
+  }
+  vUv = vec2(uv.x, v);
+  vLayer = layer;
+  if (layer < 3.5 || layer > 4.5) vAlong = z;
+  vWorldPos = p;
+  gl_Position = viewProjection * vec4(p, 1.0);
+}`;
+
+const BEAM_FS = `
+precision highp float;
+uniform sampler2D uAtlas;
+uniform sampler2D uRunes;
+uniform vec3 uDeep;
+uniform vec3 uMid;
+uniform vec3 uCore;
+uniform float uProgress;
+uniform float uTime;
+uniform float uLength;
+uniform float uRadius;
+uniform float uRay;
+varying vec2 vUv;
+varying float vLayer;
+varying float vFace;
+varying float vSide;
+varying float vAlong;
+varying vec3 vWorldPos;
+${CAVE_FOG_GLSL}
+void main() {
+  if (caveFogHidesInk(vWorldPos)) discard;
+  // The ray pales as one; the shaft lets go of the floor first.
+  float spent = smoothstep(0.42, 1.0, uProgress), left = uRay > 0.5 ? 1.0 - smoothstep(0.55, 1.0, uProgress) : 1.0 - smoothstep(vAlong * 0.55, vAlong * 0.55 + 0.45, spent);
+  float metres = vAlong * uLength, ends = uRay > 0.5 ? smoothstep(0.0, 0.05, vAlong) * (1.0 - smoothstep(0.93, 1.0, vAlong)) : 1.0 - smoothstep(0.25, 1.0, vAlong);
+  vec3 white = mix(uCore, vec3(1.0), 0.6);
+  if (vLayer < 0.5) {
+    float f = 1.0 - abs(vFace), a = (f * f * f * 0.42 + f * 0.05) * ends * left;
+    if (a < 0.008) discard;
+    gl_FragColor = vec4(uMid * 1.15, a);
+    return;
+  }
+  if (vLayer < 1.5 || (vLayer > 2.5 && vLayer < 3.5)) {
+    bool front = vLayer > 2.0;
+    if (uRay < 0.5 || front != (vSide > 0.0)) discard;
+    float f = 1.0 - abs(vFace), a = f * (0.35 + 0.65 * f) * (0.45 + 0.55 * sin(metres * 1.9 - uTime * 13.0 + vUv.x * 9.0)) * ends * left * (front ? 1.0 : 0.45);
+    if (a < 0.02) discard;
+    gl_FragColor = vec4(mix(uMid * 1.2, white, f * f), a);
+    return;
+  }
+  if (vLayer < 2.5) {
+    if (vFace < 0.0) discard;
+    // Light that streams: long soft veins of her colour within the white, faster toward the heart.
+    float speed = mix(0.7, 1.3, uRay);
+    vec4 n = texture2D(uAtlas, vec2(metres * 0.045 - uTime * speed, vUv.x * 2.0)), m = texture2D(uAtlas, vec2(metres * 0.11 - uTime * speed * 2.1, vUv.x * 3.0 + 0.37));
+    float vein = n.g * 0.6 + m.g * 0.4, f = clamp(vFace + (vein - 0.5) * 0.34, 0.0, 1.0), body = smoothstep(0.06, 0.72, f);
+    vec3 c = mix(uMid * 1.10, mix(uMid, uCore, 0.55) * 1.14, smoothstep(0.30, 0.66, f));
+    float heart = smoothstep(mix(0.70, 0.56, uRay), mix(0.99, 0.92, uRay), f + (vein - 0.5) * 0.35);
+    c = mix(c, white * 1.06, heart * mix(1.0 - 0.45 * vAlong, 1.0, uRay));
+    c = mix(uMid * 1.10, c, smoothstep(0.0, 0.85, left));
+    float a = uRay > 0.5 ? body * smoothstep(0.0, 0.45, metres) * (1.0 - smoothstep(uLength - 0.5, uLength, metres)) : body * mix(0.96, 0.70, vAlong) * smoothstep(0.0, 0.40, metres + 0.10 * f) * mix(1.0, smoothstep(0.26, 0.74, vein), 0.35 + 0.55 * vAlong) * smoothstep(0.0, 0.30, ends + (vein - 0.5) * 0.5) * min(1.0, ends * 1.6);
+    a *= left; if (a < 0.01) discard;
+    gl_FragColor = vec4(c, a);
+    return;
+  }
+  if (vLayer < 4.5) {
+    float f = 1.0 - abs(vFace), tail = vUv.y, live = uRay > 0.5 ? smoothstep(0.0, 0.10, vAlong) * (1.0 - smoothstep(0.86, 1.0, vAlong)) : (1.0 - smoothstep(0.55, 1.05, vAlong)) * step(0.001, vSide);
+    float a = f * tail * tail * (1.0 - smoothstep(0.92, 1.0, tail)) * live * (uRay > 0.5 ? left : 1.0 - smoothstep(0.75, 1.0, uProgress));
+    if (a < 0.02) discard;
+    gl_FragColor = vec4(mix(uMid * 1.2, white, f * tail), a);
+    return;
+  }
+  float r = length(vec2(vFace, vSide)), g = max(0.0, 1.0 - r), start = 1.0 - step(0.5, vAlong);
+  float a = (g * g * g * 0.95 + g * 0.10) * mix(0.85, 0.60, start) * (uRay > 0.5 ? left : 1.0 - smoothstep(0.10, 0.60, uProgress));
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(mix(uMid * 1.15, white, smoothstep(mix(0.45, 0.62, start), 0.95, g)), a);
+}`;
+
+function buildBeamGeo(sides = 14) {
+  const positions = [], uvs = [], indices = [];
+  const strip = (layer, rows, at) => {
+    const base = positions.length / 3;
+    for (let k = 0; k <= rows; k++) for (let e = 0; e < 2; e++) { const [p, u, v] = at(k / rows, e); positions.push(...p); uvs.push(u, layer * 2 + v); }
+    for (let k = 0; k < rows; k++) { const o = base + k * 2; indices.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+  };
+  strip(0, 10, (z, e) => [[e * 2 - 1, 0, z], e, z]);
+  for (const layer of [1, 2, 3]) {
+    if (layer !== 2) { for (let n = 0; n < 3; n++) strip(layer, 44, (z, e) => [[e * 2 - 1, n, z], n / 3, z]); continue; }
+    // The ray's rows stand closer where it leaves the circle.
+    const base = positions.length / 3, rows = 22, stride = sides + 1;
+    for (let r = 0; r <= rows; r++) for (let i = 0; i <= sides; i++) { const a = i / sides * TAU, z = Math.pow(r / rows, 1.35); positions.push(Math.cos(a), Math.sin(a), z); uvs.push(i / sides, layer * 2 + z); }
+    for (let r = 0; r < rows; r++) for (let i = 0; i < sides; i++) { const k = base + r * stride + i; indices.push(k, k + 1, k + stride, k + 1, k + stride + 1, k + stride); }
+  }
+  for (let n = 0; n < 16; n++) strip(4, 3, (z, e) => [[e * 2 - 1, n, z], e, z]);
+  for (const z of [0, 1]) strip(5, 1, (u, e) => [[u * 2 - 1, e * 2 - 1, z], u, e]);
+  const vd = new VertexData();
+  vd.positions = positions; vd.uvs = uvs; vd.indices = indices;
+  return vd;
+}
+
+// ============================================================================================
+// 3. COUNTER-ROTATING ARCANE RUNE MAGIC CIRCLE / POISON MIRE / FISSURE / MIRROR SHATTER (1 DC)
+// ============================================================================================
+const SEAL_VS = `
+precision highp float;
+attribute vec3 position;
+attribute vec2 uv;
+uniform mat4 world;
+uniform mat4 worldViewProjection;
+varying vec2 vLocal;
+varying vec3 vWorldPos;
+void main() {
+  vLocal = uv * 2.0 - 1.0;
+  vWorldPos = (world * vec4(position, 1.0)).xyz;
+  gl_Position = worldViewProjection * vec4(position, 1.0);
+}`;
+
+const SEAL_FS = `
+precision highp float;
+uniform sampler2D uAtlas;
+uniform sampler2D uRunes;
+uniform vec3 uDeep;
+uniform vec3 uMid;
+uniform vec3 uCore;
+uniform vec3 uAccent;
+uniform float uProgress;
+uniform float uTime;
+uniform float uKind;
+uniform float uSides;
+varying vec2 vLocal;
+varying vec3 vWorldPos;
+${CAVE_FOG_GLSL}
+${VFX_GLSL_HUE_RAMP}
+
+${MAGIC_CIRCLE_GLSL}void main() {
   if (caveFogHidesInk(vWorldPos)) discard;
   float r = length(vLocal);
   gPx = length(vec2(length(dFdx(vLocal)), length(dFdy(vLocal)))) * 0.72;
@@ -466,6 +525,19 @@ void main() {
     return;
   }
 
+  if (uKind > 3.5) {
+    // Light thrown over the floor by what came down or broke out there: a white heart, long soft rays, one thin wave that runs out.
+    float ang = fract(atan(vLocal.y, vLocal.x) / 6.2831853), run = 1.0 - pow(1.0 - min(1.0, uProgress * 1.25), 3.0), gone = 1.0 - smoothstep(0.30, 1.0, uProgress);
+    vec4 far = texture2D(uAtlas, vec2(ang * 2.0, r * 0.22 - uProgress * 0.35)), near = texture2D(uAtlas, vec2(ang * 5.0 + 0.3, r * 0.30 - uProgress * 0.55));
+    float veins = smoothstep(0.38, 0.86, far.g * 0.62 + near.g * 0.42), front = r / max(0.05, run * 0.94);
+    float rays = veins * (1.0 - smoothstep(0.35, 1.0, front)) * gone, heart = exp(-r * r * 11.0) * (1.0 - smoothstep(0.12, 0.70, uProgress));
+    float wave = exp(-pow((r - run * 0.94) / (0.016 + 0.030 * uProgress), 2.0)) * (0.55 + 0.6 * far.r) * pow(1.0 - uProgress, 1.4), wake = smoothstep(0.55, 1.0, front) * step(front, 1.0) * 0.26 * pow(1.0 - uProgress, 1.6);
+    float a = clamp(max(heart, max(rays * 0.85, wave)) + wake, 0.0, 1.0) * (1.0 - smoothstep(0.97, 1.0, r)) * smoothstep(0.0, 0.05, uProgress);
+    if (a < 0.012) discard;
+    gl_FragColor = vec4(mix(uMid * 1.15, mix(uCore, vec3(1.0), 0.5), clamp(heart * 1.1 + wave * 0.65 + rays * 0.45, 0.0, 1.0)), a);
+    return;
+  }
+
   vec3 mc = evalMagicCircle(vLocal, r, uTime * 1.1, uProgress, 4.0);
   float waveR = fract(uProgress * 1.25);
   float ripple = smoothstep(0.055, 0.008, abs(r - waveR)) * (1.0 - waveR);
@@ -505,7 +577,7 @@ void main() {
   vec3 p = position;
   float h = uv.y;
   float snap = 1.0 - pow(1.0 - min(1.0, uProgress * 3.6), 3.0);
-  if (uKind < 0.5) {
+  if (uKind < 1.5) {
     float rise = min(1.0, uProgress * 5.0) * (1.0 - smoothstep(0.75, 1.0, uProgress));
     float clawBend = sin(h * 3.14159) * 0.24 - h * h * 0.34;
     float sway = sin(uTime * 5.2 + uv.x * 18.0) * 0.07 * h;
@@ -513,11 +585,6 @@ void main() {
     p.x = p.x * rad + sway;
     p.z = p.z * rad + cos(uTime * 4.6 + uv.x * 14.0) * 0.07 * h;
     p.y = h * uHeight * rise;
-  } else if (uKind < 1.5) {
-    float flare = 0.72 + 0.42 * h + 0.12 * sin(uTime * 2.8 + uv.x * 12.0 + h * 5.0);
-    p.x *= uRadius * flare;
-    p.z *= uRadius * flare;
-    p.y = h * uHeight * (0.35 + 0.65 * snap);
   } else if (uKind < 2.5) {
     float taper = mix(1.04, 0.74, h);
     float twist = h * 0.95 - uTime * 1.25;
@@ -547,10 +614,14 @@ uniform vec3 uAccent;
 uniform float uProgress;
 uniform float uTime;
 uniform float uKind;
+uniform float uRadius;
+uniform float uHeight;
 varying vec2 vUv;
 varying vec3 vWorldPos;
 ${CAVE_FOG_GLSL}
 ${VFX_GLSL_HUE_RAMP}
+// How far p is from a limb that narrows from a (ra) to b (rb).
+float limb(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 e = b - a; float t = clamp(dot(p - a, e) / dot(e, e), 0.0, 1.0); return length(p - a - e * t) - mix(ra, rb, t); }
 void main() {
   if (caveFogHidesInk(vWorldPos)) discard;
   float fade = smoothstep(0.0, 0.12, uProgress) * (1.0 - smoothstep(0.72, 1.0, uProgress));
@@ -587,13 +658,27 @@ void main() {
   }
 
   if (uKind < 1.5) {
-    vec4 at = texture2D(uAtlas, vec2(vUv.x * 3.0 + uTime * 0.14, vUv.y * 1.4 - uTime * 0.42));
-    float shape = smoothstep(0.02, 0.20, vUv.y) * (1.0 - smoothstep(0.52, 1.0, vUv.y));
-    float wisp = smoothstep(0.30 + uProgress * 0.25, 0.80, at.g * 0.65 + at.r * 0.45);
-    float a = clamp(shape * wisp * fade * 0.85, 0.0, 1.0);
-    if (a < 0.018) discard;
-    vec3 col = vfxHueRamp(at.r * 0.68, uDeep, mix(uMid, uAccent, at.g * 0.45), uCore);
-    gl_FragColor = vec4(col * 1.15, a);
+    // Seven dead arms reaching up out of the floor (they were soft posts): forearm, palm, four fingers and a thumb that close as they hold.
+    float N = 7.0, slot = vUv.x * N, id = mod(floor(slot), N), h1 = fract(sin(id * 12.9898 + uRadius * 3.1) * 43758.5453), h2 = fract(h1 * 17.31);
+    float size = (0.86 + 0.34 * h1) * uHeight * 0.40, up = smoothstep(0.0, 0.16, uProgress - 0.05 * h2) * (1.0 - smoothstep(0.80, 1.0, uProgress));
+    vec2 q = vec2((fract(slot) - 0.5) * 6.2831853 * uRadius / N - (h2 - 0.5) * 0.30, vUv.y * uHeight) / size;
+    q.y += (1.0 - up) * 2.2; q.x += 0.10 * sin(q.y * 2.1 + h1 * 6.0 + uTime * 2.2);
+    if (h1 > 0.5) q.x = -q.x;
+    float grip = smoothstep(0.18, 0.42, uProgress), d = limb(q, vec2(0.02, -0.4), vec2(0.0, 1.22), 0.165, 0.100);
+    d = min(d, length((q - vec2(0.0, 1.40)) * vec2(1.0, 0.80)) - 0.165);
+    for (int i = 0; i < 4; i++) {
+      float f = float(i) - 1.5; vec2 k0 = vec2(f * 0.088, 1.50), k1 = vec2(f * 0.155 + 0.02, 1.80 - abs(f) * 0.035), k2 = mix(vec2(f * 0.21, 2.12 - abs(f) * 0.06), vec2(f * 0.10 + 0.20, 2.02 - abs(f) * 0.05), grip);
+      d = min(d, min(limb(q, k0, k1, 0.052, 0.042), limb(q, k1, k2, 0.042, 0.006)));
+    }
+    d = min(d, min(limb(q, vec2(0.10, 1.30), vec2(0.27, 1.50), 0.055, 0.042), limb(q, vec2(0.27, 1.50), mix(vec2(0.33, 1.76), vec2(0.20, 1.80), grip), 0.042, 0.006)));
+    if (d > 0.0 || up < 0.02) discard;
+    vec4 at = texture2D(uAtlas, vec2(q.x * 0.6 + h1, q.y * 0.5));
+    if (vUv.y * uHeight / size < 0.10 + 0.30 * at.g) discard;
+    float lit = step(0.0, q.x * 0.7 + (at.g - 0.5) * 0.10 - 0.035);
+    vec3 col = mix(uDeep * 0.34, uDeep * 0.95, lit);
+    col = mix(col, uAccent, step(-0.030, d) * step(q.x * 0.7 + (q.y - 1.4) * 0.35, 0.10));
+    col = mix(col, uCore, step(1.93, q.y) * step(d, -0.004));
+    gl_FragColor = vec4(col, 1.0);
     return;
   }
 
@@ -707,15 +792,25 @@ void main() {
     return;
   }
   if (mode > 1.5) {
-    mask = smoothstep(1.0, 0.15, abs(c.y)) * smoothstep(1.0, 0.05, abs(c.x)) * (0.45 + 0.65 * at.r);
+    // A splinter of light: a fine needle, white at its heart.
+    float side2 = max(0.0, 1.0 - abs(c.y) / max(0.05, 0.75 * pow(max(0.0, 1.0 - abs(c.x)), 0.7))), a2 = side2 * min(1.0, vCol.a * 1.5);
+    if (a2 < 0.02) discard;
+    gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), side2 * side2 * 0.75) * 1.12, a2);
+    return;
   } else if (mode > 0.5) {
     // A torn wash of ink that thins as it goes, never a round dot.
     vec4 tear = texture2D(uAtlas, lu * 0.62 + vCol.rg * 0.7);
-    float edge = r + (tear.g - 0.5) * 0.95 + (at.r - 0.5) * 0.45, worn = 1.0 - vCol.a;
-    mask = (1.0 - smoothstep(0.18, 0.82, edge + worn * 0.35)) * (0.30 + 0.70 * at.b) * (1.0 - smoothstep(0.72, 1.0, r));
+    float edge = r + (tear.g - 0.5) * 1.05, worn = 1.0 - vCol.a;
+    float a1 = (1.0 - smoothstep(0.05, 0.80 - 0.25 * worn, edge)) * (1.0 - smoothstep(0.70, 1.0, r)) * min(1.0, vCol.a * 1.4) * 0.55;
+    if (a1 < 0.012) discard;
+    gl_FragColor = vec4(vCol.rgb * (0.90 + 0.20 * at.g), a1);
+    return;
   } else {
-    float leaf = 1.0 - smoothstep(0.32, 0.92, abs(c.x) * 1.45 + abs(c.y) * 0.95);
-    mask = leaf * (0.65 + 0.45 * at.r);
+    // A mote of light: a small pointed diamond in a soft glow.
+    float gem = 1.0 - smoothstep(0.22, 0.42, abs(c.x) * 1.5 + abs(c.y)), glow = max(0.0, 1.0 - r), a0 = max(gem, glow * glow * 0.45) * min(1.0, vCol.a * 1.5);
+    if (a0 < 0.02) discard;
+    gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0), gem * 0.65) * 1.1, a0);
+    return;
   }
   float a = mask * vCol.a;
   if (a < 0.02) discard;
@@ -751,13 +846,11 @@ varying vec3 vWorldPos;
 ${CAVE_FOG_GLSL}
 void main() {
   if (caveFogHidesInk(vWorldPos)) discard;
-  vec4 at = texture2D(uAtlas, vec2(vUv.x * 2.4 - uTime * 2.6, vUv.y));
-  float core = 1.0 - abs(vUv.y * 2.0 - 1.0);
-  float stroke = pow(max(0.0, core), 0.65) * (0.42 + 0.72 * at.r);
-  float a = stroke * vCol.a;
-  if (a < 0.02) discard;
-  vec3 col = mix(vCol.rgb, vec3(1.0, 0.98, 0.90), pow(max(0.0, core), 2.4) * 0.65);
-  gl_FragColor = vec4(col * 1.25, a);
+  // A thread of light: white at its heart, its colour outward, soft at the edge.
+  vec4 at = texture2D(uAtlas, vec2(vUv.x * 1.1 - uTime * 1.4, vUv.y * 0.5 + 0.2));
+  float f = max(0.0, 1.0 - abs(vUv.y * 2.0 - 1.0)), a = f * (0.30 + 0.70 * f) * (0.80 + 0.35 * at.r) * vCol.a;
+  if (a < 0.012) discard;
+  gl_FragColor = vec4(mix(vCol.rgb, vec3(1.0, 0.98, 0.95), pow(f, 2.2) * 0.75) * 1.18, min(1.0, a));
 }`;
 
 function smoothSnapFade(u) {
@@ -849,18 +942,20 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
   }
 
   // --- Pool 2: Ink Beams ---
-  const beamGeo = buildBeamGeo(12);
+  const beamGeo = buildBeamGeo();
   const beams = [];
   for (let i = 0; i < BEAM_CAP; i++) {
     const mesh = new Mesh('v03-bs-beam-' + i, scene);
     beamGeo.applyToMesh(mesh);
     const mat = new ShaderMaterial('v03-bs-beam-mat-' + i, scene, { vertexSource: BEAM_VS, fragmentSource: BEAM_FS }, {
       attributes: ['position', 'uv'],
-      uniforms: ['world', 'worldViewProjection', 'uProgress', 'uRadius', 'uLength', 'uDeep', 'uMid', 'uCore', 'uTime', 'uEye', 'caveFogRect', 'caveFogActive', 'caveFogOrigin'],
-      samplers: ['uAtlas', 'caveFogMap'],
+      uniforms: ['world', 'viewProjection', 'uProgress', 'uRadius', 'uLength', 'uRay', 'uDeep', 'uMid', 'uCore', 'uTime', 'uEye', 'caveFogRect', 'caveFogActive', 'caveFogOrigin'],
+      samplers: ['uAtlas', 'uRunes', 'caveFogMap'],
       needAlphaBlending: true,
     });
     mat.setTexture('uAtlas', atlas);
+    mat.setTexture('uRunes', runeTex);
+    mat.setFloat('uRay', 1);
     mat.setVector3('uEye', new Vector3(0, 6, -8));
     mat.backFaceCulling = false;
     mat.disableDepthWrite = true;
@@ -1049,7 +1144,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
 
   function spawnBeam({
     x = 0, y = 1.1, z = 0, yaw = 0, pitch = 0,
-    radius = 0.42, length = 9.5, dur = 0.65,
+    radius = 0.42, length = 9.5, dur = 0.65, ray = 1, additive = false,
     deep, mid, core,
   }) {
     if (disposed || !ready) return null;
@@ -1061,6 +1156,8 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     slot.mat.setFloat('uProgress', 0);
     slot.mat.setFloat('uRadius', radius);
     slot.mat.setFloat('uLength', length);
+    slot.mat.setFloat('uRay', ray);
+    slot.mat.alphaMode = additive ? Constants.ALPHA_ADD : Constants.ALPHA_COMBINE;
     slot.mat.setFloat('uTime', simTime);
     slot.mat.setVector3('uEye', eyeAt);
     setVec3Color(slot.mat, 'uDeep', deep);
@@ -1506,12 +1603,11 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
         });
       }
       spawnBeam({ x: mx + fx * 0.06, y: my, z: mz + fz * 0.06, yaw: dirYaw, pitch, radius: rad, length: Math.hypot(beamLen, drop), dur: isWitch ? 0.68 : 0.56, deep: th.deep, mid: th.mid, core: th.core });
-      for (let i = 0; i < 2; i++) spawnRibbon({ ax: mx, ay: my, az: mz, bx: ex, by: isWitch ? ey + rad : origin.y + (ey - fy) * 0.5, bz: ez, width: rad * (i ? 0.26 : 0.36), sag: 0, spiral: rad * (i ? -1.7 : 1.45), dur: isWitch ? 0.62 : 0.56, color: i ? acc : th.mid });
-      if (hand && Number.isFinite(hand.x)) for (let i = 0; i < 3; i++) spawnRibbon({ ax: hand.x, ay: hand.y, az: hand.z, bx: mx, by: my, bz: mz, width: 0.34 - i * 0.07, sag: 0.05, spiral: (i % 2 ? -1 : 1) * (0.16 + i * 0.12), dur: 0.5, color: i === 1 ? acc : i ? th.core : th.mid });
-      spawnSeal({ x: ex, y: ey, z: ez, radius: rad * (isWitch ? 4.2 : 4.6), dur: 0.95, kind: 2, deep: th.deep, mid: acc, core: th.core });
+      if (hand && Number.isFinite(hand.x)) for (let i = 0; i < 3; i++) spawnRibbon({ ax: hand.x, ay: hand.y, az: hand.z, bx: mx, by: my, bz: mz, width: 0.12 - i * 0.03, sag: 0.05, spiral: (i % 2 ? -1 : 1) * (0.06 + i * 0.05), dur: 0.5, color: i === 1 ? acc : i ? th.core : th.mid });
+      spawnSeal({ x: ex, y: ey, z: ez, radius: rad * (isWitch ? 6.4 : 6.0), dur: 0.95, kind: 4, deep: th.deep, mid: th.mid, core: th.core });
       for (let i = 0; i < 10; i++) {
         const a = Math.random() * TAU, spd = 2.2 + Math.random() * 3.4;
-        spawnParticle({ x: ex, y: ey + 0.3, z: ez, vx: Math.cos(a) * spd - fx * 1.2, vy: 1.8 + Math.random() * 3, vz: Math.sin(a) * spd - fz * 1.2, mode: i % 3 ? 2 : 1, grav: i % 3 ? -9 : -1, size: i % 3 ? 0.11 : 0.34, dur: 0.6, color: i % 3 ? (i % 2 ? th.core : acc) : th.deep, bounce: true, floorY: ey });
+        spawnParticle({ x: ex, y: ey + 0.3, z: ez, vx: Math.cos(a) * spd - fx * 1.2, vy: 1.8 + Math.random() * 3, vz: Math.sin(a) * spd - fz * 1.2, mode: i % 3 ? 2 : 0, grav: -9, size: i % 3 ? 0.13 : 0.17, dur: 0.6, color: i % 3 ? (i % 2 ? th.core : acc) : th.mid, bounce: true, floorY: ey });
       }
       for (let i = 0; i < 16; i++) {
         const d = 0.4 + (i / 16) * (beamLen * 0.85), side = (Math.random() - 0.5) * 0.75;
@@ -1529,7 +1625,6 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       const fy = floorAt(targetPos.x, targetPos.z, targetPos.y);
       const sides = themeKey === 'elena' ? 3 : 5;
       spawnSeal({ x: targetPos.x, y: fy, z: targetPos.z, radius, dur, kind: 1, sides, deep: th.deep, mid: th.mid, core: th.core, accent: th.accent });
-      spawnColumn({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 0.76, height: 1.50, dur: Math.min(dur, 2.5), kind: 1, rotSpeed: 0.25, deep: th.deep, mid: th.mid, core: th.core, accent: th.accent });
       for (let i = 0; i < 18; i++) {
         const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * radius * 0.76;
         spawnParticle({
@@ -1557,16 +1652,16 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       const th = BOSS_SKILL_THEMES.elenaWitch;
       const fy = floorAt(targetPos.x, targetPos.z, targetPos.y);
       spawnSeal({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 1.15, dur: 1.55, kind: 0, sides: 4, deep: th.deep, mid: th.crimson, core: th.core, accent: th.mid });
-      if (claws) spawnColumn({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 0.72, height: 2.5, dur: 1.32, kind: 0, rotSpeed: 0.35, deep: th.deep, mid: th.mid, core: th.core, accent: th.crimson });
-      if (claws) spawnColumn({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 0.42, height: 2.1, dur: 1.24, kind: 0, rotSpeed: -0.48, deep: th.deep, mid: th.crimson, core: th.core, accent: th.mid });
+      if (claws) spawnColumn({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 0.72, height: 2.5, dur: 1.32, kind: 1, rotSpeed: 0.35, deep: th.deep, mid: th.mid, core: th.core, accent: th.crimson });
+      if (claws) spawnColumn({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 0.42, height: 2.1, dur: 1.24, kind: 1, rotSpeed: -0.48, deep: th.deep, mid: th.crimson, core: th.core, accent: th.mid });
       spawnSeal({ x: targetPos.x, y: fy, z: targetPos.z, radius: radius * 1.05, dur: 1.25, kind: 2, deep: th.deep, mid: th.crimson, core: th.core });
       for (let i = 0; i < 18; i++) {
         const a = Math.random() * TAU, r = 0.35 + Math.random() * radius * 0.72;
         spawnParticle({
           x: targetPos.x + Math.cos(a) * r, y: fy + 0.15, z: targetPos.z + Math.sin(a) * r,
           vx: -Math.cos(a) * 0.75, vy: 2.2 + Math.random() * 2.0, vz: -Math.sin(a) * 0.75,
-          mode: i % 2 ? 0 : 1, grav: -1.2, size: i % 2 ? 0.14 : 0.34, dur: 0.98,
-          color: i % 3 === 0 ? th.crimson : th.deep, alpha: 0.9, floorY: fy,
+          mode: i % 2 ? 0 : 2, grav: -1.2, size: 0.15, dur: 0.98,
+          color: i % 3 === 0 ? th.crimson : th.mid, alpha: 0.9, floorY: fy,
         });
       }
     },
@@ -1639,12 +1734,12 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       return made;
     },
 
-    // A pillar of blood-red light: a hot spear up through the circle, a wall of runes turning around it, the floor split.
+    // The pillar of atonement: out of her circle on the floor a shaft of light, and light thrown over the floor round it.
     ritePillar(at, radius, height, isWitch = false) {
       const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : RITE_BLOOD, fy = floorAt(at.x, at.z, at.y);
-      spawnBeam({ x: at.x, y: fy - 0.1, z: at.z, pitch: -Math.PI * 0.5, radius: radius * 0.52, length: height, dur: 0.62, deep: th.deep, mid: th.mid, core: th.core });
-      spawnColumn({ x: at.x, y: fy, z: at.z, radius: radius * 0.92, height: height * 0.62, dur: 0.78, kind: 2, rotSpeed: 1.5, additive: true, deep: th.deep, mid: th.mid, core: th.core, accent: th.accent });
-      spawnSeal({ x: at.x, y: fy, z: at.z, radius: radius * 1.55, dur: 1.15, kind: 2, deep: th.deep, mid: th.mid, core: th.core });
+      spawnBeam({ x: at.x, y: fy - 0.1, z: at.z, pitch: -Math.PI * 0.5, radius: radius * 0.56, length: height, dur: 0.95, ray: 0, additive: true, deep: th.deep, mid: th.mid, core: th.core });
+      spawnSeal({ x: at.x, y: fy, z: at.z, radius: radius * 1.55, dur: 1.15, kind: 0, sides: isWitch ? 4 : 3, rotSpeed: 1.2, deep: th.deep, mid: th.mid, core: th.core, accent: th.accent ?? th.crimson });
+      spawnSeal({ x: at.x, y: fy + 0.02, z: at.z, radius: radius * 2.5, dur: 0.85, kind: 4, deep: th.deep, mid: th.mid, core: th.core });
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * TAU + Math.random() * 0.3, spd = 1.4 + Math.random() * 2.6, up = i % 3 === 0;
         spawnParticle({
@@ -1685,12 +1780,25 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     riteDrain(at, radius, from = null, isWitch = false) {
       const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : RITE_BLOOD, fy = floorAt(at.x, at.z, at.y);
       spawnSeal({ x: at.x, y: fy, z: at.z, radius: radius * 1.08, dur: 1.25, kind: 3, sides: 4, deep: th.deep, mid: th.mid, core: th.core, accent: th.accent });
-      spawnColumn({ x: at.x, y: fy, z: at.z, radius: radius * 0.94, height: 1.5, dur: 0.85, kind: 1, rotSpeed: -0.8, deep: th.deep, mid: th.mid, core: th.core, accent: th.accent });
       for (let i = 0; i < 26; i++) {
         const a = (i / 26) * TAU, r = radius * (0.82 + Math.random() * 0.2), spd = r / 0.8;
         spawnParticle({ x: at.x + Math.cos(a) * r, y: fy + 0.25 + Math.random() * 0.5, z: at.z + Math.sin(a) * r, vx: -Math.cos(a) * spd * 1.5, vy: 0.9 + Math.random() * 0.8, vz: -Math.sin(a) * spd * 1.5, mode: i % 2 ? 0 : 2, grav: 0.4, drag: 0.7, swirl: 1.1, cx: at.x, cz: at.z, size: 0.13, dur: 0.95, color: i % 3 ? th.mid : th.core, floorY: fy });
       }
-      if (from) for (let i = 0; i < 3; i++) spawnRibbon({ ax: from.x, ay: from.y + 0.7 + i * 0.32, az: from.z, bx: at.x, by: fy + 1.25, bz: at.z, width: 0.15 - i * 0.02, sag: -0.5 + i * 0.34, spiral: 0.24, dur: 0.95 + i * 0.12, color: i === 1 ? th.core : th.mid });
+      if (from) for (let i = 0; i < 3; i++) spawnRibbon({ ax: from.x, ay: from.y + 0.7 + i * 0.32, az: from.z, bx: at.x, by: fy + 1.25, bz: at.z, width: 0.15 - i * 0.02, sag: -0.5 + i * 0.34, spiral: 0.08, dur: 0.95 + i * 0.12, color: i === 1 ? th.core : th.mid });
+    },
+
+    // Before her turn (elena-omen.js): the circle under her as it opens, and the light that runs to her from the suppressor.
+    elenaOmenCircle(at, dur = 3) {
+      const th = BOSS_SKILL_THEMES.elenaWitch, fy = floorAt(at.x, at.z, at.y);
+      spawnSeal({ x: at.x, y: fy, z: at.z, radius: 2.3, dur, kind: 0, sides: 4, deep: th.deep, mid: th.mid, core: th.core, accent: th.crimson });
+    },
+    elenaOmenFlow(from, at, n = 0) {
+      const th = BOSS_SKILL_THEMES.elenaWitch, fy = floorAt(at.x, at.z, at.y);
+      for (let i = 0; i < 3; i++) spawnRibbon({ ax: from.x, ay: from.y - i * 0.5, az: from.z, bx: at.x + (at.x - from.x) * 0.14, by: fy + 0.70, bz: at.z + (at.z - from.z) * 0.14, width: 0.085 - i * 0.02, sag: ((n + i) % 2 ? -0.8 : 0.5) - 0.2 * n, spiral: 0.09 + 0.05 * i, dur: 1.45 + i * 0.2, color: i ? th.crimson : th.mid });
+      for (let i = 0; i < 12; i++) {
+        const u = Math.random() * 0.7, x = from.x + (at.x - from.x) * u, z = from.z + (at.z - from.z) * u, left = (1 - u) / 0.9;
+        spawnParticle({ x: x + (Math.random() - 0.5), y: fy + 0.4 + Math.random() * 1.2, z: z + (Math.random() - 0.5), vx: (at.x - from.x) * left, vy: 0.2, vz: (at.z - from.z) * left, mode: 2, grav: 0, size: 0.11, dur: 0.9, color: i % 3 ? th.mid : th.core, floorY: fy });
+      }
     },
 
     riteSwordTrail(from, to, isWitch = true) {
@@ -1703,14 +1811,14 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       }
     },
 
-    // Her cry leaves her: a circle under her, and torn light thrown up around her.
+    // Her cry leaves her: a circle under her, and light thrown out over the floor. The waves that run on are elena-rites.js's.
     riteWail(at, isWitch = true) {
       const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : BOSS_SKILL_THEMES.elenaSaint, acc = isWitch ? th.crimson : th.accent, fy = floorAt(at.x, at.z, at.y);
-      spawnColumn({ x: at.x, y: fy, z: at.z, radius: 2.1, height: 3.4, dur: 0.75, kind: 1, rotSpeed: 1.2, deep: th.deep, mid: th.mid, core: th.core, accent: acc });
-      spawnArc({ x: at.x, y: fy + 1.9, z: at.z, yaw: Math.random() * TAU, pitch: 0.05, roll: 0, radius: 2.6, width: 0.7, sweep: TAU * 0.97, dur: 0.5, spinRate: 1.6, intensity: 1.3, deep: th.deep, mid: acc, core: th.core });
+      spawnSeal({ x: at.x, y: fy, z: at.z, radius: 2.8, dur: 1.0, kind: 0, sides: isWitch ? 4 : 3, rotSpeed: 0.8, deep: th.deep, mid: th.mid, core: th.core, accent: acc });
+      spawnSeal({ x: at.x, y: fy + 0.02, z: at.z, radius: 3.6, dur: 0.8, kind: 4, deep: th.deep, mid: acc, core: th.core });
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * TAU, spd = 4.2 + Math.random() * 2;
-        spawnParticle({ x: at.x + Math.cos(a) * 1.4, y: fy + 0.4, z: at.z + Math.sin(a) * 1.4, vx: Math.cos(a) * spd, vy: 1.6 + Math.random() * 2, vz: Math.sin(a) * spd, mode: 1, grav: -1.2, size: 0.3, dur: 0.8, color: i % 2 ? th.mid : th.deep, alpha: 0.8, floorY: fy });
+        spawnParticle({ x: at.x + Math.cos(a) * 1.4, y: fy + 0.4, z: at.z + Math.sin(a) * 1.4, vx: Math.cos(a) * spd, vy: 1.6 + Math.random() * 2, vz: Math.sin(a) * spd, mode: i % 2 ? 0 : 2, grav: -2.4, size: 0.17, dur: 0.8, color: i % 2 ? th.mid : th.core, floorY: fy });
       }
     },
 

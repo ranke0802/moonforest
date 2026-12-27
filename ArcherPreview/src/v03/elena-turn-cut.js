@@ -141,12 +141,12 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
    w.size=grow;w.own=0;w.bend=w.px=w.py=w.pz=0;
    if(b<c.split){
     // Folded inside; then it presses: push, stick, push.
-    const force=c.jerk?ease(inside*1.6-.6):.55*push(inside*2.1)*(inside<.47?1:.82)+.45*ease((inside-.5)*2),deep=mix(.10,Math.max(.12,skin-hand*.90),force);
+    const force=c.jerk?ease(inside*1.6-.6):.55*push(inside*2.1)*(inside<.47?1:.82)+.45*ease((inside-.5)*2),deep=mix(.10,Math.max(.12,skin-hand*1.30),force);
     w.x=mass.core[0]+ox*deep;w.y=mass.core[1]+oy*deep;w.z=mass.core[2]+oz*deep;w.reach=1;w.claw=.75*(1-force*.6);w.size=grow*mix(.5,1,ease(inside*1.3));w.bend=.35;continue;
    }
    // Out through the tear, up and over, down on the floor: three pushes with a stop between (a jerk has none).
    const u=c.jerk?1-Math.pow(1-out,2.6):(out<.42?.40*push(out/.42):out<.58?.40+.03*(out-.42)/.16:.43+.57*Math.pow((out-.58)/.42,1.7));
-   const from=Math.max(.12,skin-hand*.90),mx=mass.core[0]+ox*(skin+hand*.75),mz=mass.core[2]+oz*(skin+hand*.75),my=mass.core[1]+oy*(skin+hand*.75)+.38;
+   const from=Math.max(.12,skin-hand*1.30),mx=mass.core[0]+ox*(skin+hand*.75),mz=mass.core[2]+oz*(skin+hand*.75),my=mass.core[1]+oy*(skin+hand*.75)+.38;
    const ax=mass.core[0]+ox*from,ay=mass.core[1]+oy*from,az=mass.core[2]+oz*from,hx=l.home.x,hz=l.home.z,hy=place.y+(l.home.y-place.y)*S0;
    if(out<1){const v=1-u;w.x=v*v*ax+2*v*u*mx+u*u*hx;w.y=v*v*ay+2*v*u*my+u*u*hy;w.z=v*v*az+2*v*u*mz+u*u*hz;w.reach=1-ease((u-.55)/.4);w.claw=-.30*Math.sin(Math.PI*clamp(u*1.2))+.25*(1-u);w.bend=.55*Math.sin(Math.PI*u);}
    else{

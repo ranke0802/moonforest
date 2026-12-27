@@ -59,14 +59,18 @@ void main(){
  vec3 ink=mix(vec3(.30,.03,.05),vec3(.13,.03,.19),uWitch),mid=mix(vec3(.86,.20,.16),vec3(.74,.16,.44),uWitch),rim=mix(vec3(.60,.10,.09),vec3(.44,.09,.40),uWitch),lock=vec3(1.,.92,.74);
  float progress=clamp(vState.y,0.,1.),flash=vState.z;vec4 paper=texture2D(uAtlas,vWorld.xz*.23);
  if(vState.x>1.5){
-  // A cry running over the floor: a bright lip, ink dragged behind it, a low wall of torn light above it.
-  vec4 streak=texture2D(uAtlas,vec2(vUv.x*.8+uTime*.04,vUv.y*.9-uTime*.9));float far=1.-smoothstep(.72,1.,progress);
+  // A cry running over the floor: a thin bright front, light dragged behind it in long soft veins, and a curtain of light that stands on
+  // the front and thins upward. No runes: the circle is under her, this is what comes of it (user 2026-12-28).
+  float far=1.-smoothstep(.80,1.,progress);vec3 white=mix(mid,vec3(1.,.96,.94),.85);
   if(vUv.y<=.5){
-   float band=vUv.y*2.;vec4 drag=texture2D(uAtlas,vec2(vUv.x*.55+.2,band*.55-uTime*.28));float lip=smoothstep(.90,.975,band),echo=smoothstep(.03,.0,abs(band-.58))*(.4+.6*drag.r),wake=pow(band,1.5)*smoothstep(.30,.78,drag.r*.62+drag.g*.24+band*.34),a=clamp(lip*.96+wake*.86+echo*.6,0.,1.)*far*vState.w;
-   if(a<.015)discard;vec3 c=mix(mix(ink,mid,band),lock,lip*.62);gl_FragColor=vec4(c*a,a);return;
+   float band=vUv.y*2.,px=max(fwidth(band),.004);vec4 v1=texture2D(uAtlas,vec2(vUv.x*.9,band*.35-uTime*.35)),v2=texture2D(uAtlas,vec2(vUv.x*2.3+.4,band*.5-uTime*.6));
+   float wide=.35+1.1*v1.g,front=1.-smoothstep((.008+px*.4)*wide,(.030+px)*wide,abs(band-.955)),glow=exp(-pow((band-.955)/.075,2.))*.65,vein=smoothstep(.36,.84,v1.g*.6+v2.g*.45)*smoothstep(.05,.95,band)*(1.-smoothstep(.95,1.,band));
+   float a=clamp(max(front,glow)+vein*.62+smoothstep(.3,.95,band)*(1.-smoothstep(.95,1.,band))*.16,0.,1.)*far*vState.w;
+   if(a<.012)discard;gl_FragColor=vec4(mix(mid*1.08,white,clamp(front+glow*.45+vein*vein*.35,0.,1.))*a,a);return;
   }
-  float h=(vUv.y-.5)*2.,torn=smoothstep(h*.95,h*.95+.30,streak.r*.74+streak.g*.5),foot=1.-smoothstep(0.,.18,h),a=clamp((torn*(1.-h*h)*.92+foot*.6),0.,1.)*far*vState.w;
-  if(a<.015)discard;vec3 c=mix(mix(mid,ink,h*.85),lock,foot*.55);gl_FragColor=vec4(c*a,a);return;
+  float h=(vUv.y-.5)*2.;vec4 c1=texture2D(uAtlas,vec2(vUv.x*1.1+uTime*.05,h*.16-uTime*.22)),c2=texture2D(uAtlas,vec2(vUv.x*2.9-uTime*.07,h*.22-uTime*.4));
+  float sheet=.14+1.15*smoothstep(.32,.78,c1.g*.6+c2.g*.45),a=clamp(pow(1.-h,1.25)*sheet*.95,0.,.92)*far*vState.w;if(a<.01)discard;
+  gl_FragColor=vec4(mix(mid*1.08,white,pow(1.-h,4.)*.6)*a,a);return;
  }
  float fill,edge,along;
  if(vState.x<.5){vec2 p=(vUv*2.-1.)*1.06;float r=length(p);if(r>1.02)discard;fill=r;edge=1.-r;along=r;}

@@ -458,7 +458,7 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
   if(brain.defense)return brain.defense==='block'?'blocked':'passed';
   striking=true;firstStrike=w.hits===0;
   try{
-   const hands=e.combat?.hands??null;
+   const hands=e.combat?.blade??e.combat?.hands??null;
    if(!brain.hit(hands?hands.take(e,w.hit):w.hit))return 'passed';
    contactPoint(e,w,along,radius);
    w.hits++;stats.hits++;

@@ -2,7 +2,7 @@
 // and round every limb of the witch, for the length of the cut.
 //
 // Both already wear an outline hull (character-outlines.js), but in the fight's line: .25 px. For the cut the same hulls are
-// drawn with the hero's line (HERO_LINE: thicker near the camera, never thinner than the picture holds), over what lies clearly
+// drawn with the hero's line at its own width (HERO_LINE: never thinner than the picture holds), over what lies clearly
 // behind (a limb over another limb, hair over the back), in the hero's ink from the first picture to the last (until 2026-12-28
 // it was a violet one in the dark; user: the turn and the finished Elena are to have one line).
 // The same draws, geometry and skeletons as in the fight: the pass costs what it always does.
@@ -13,7 +13,7 @@ import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {isRuntimeOutline,outlineMaterial} from '../character-outlines.js';
 
 export const TURN_INK=Object.freeze({
- add:.95,                                    // css pixels more than the hero's line: solid ink at every distance of the cut
+ add:0,                                      // css pixels more than the hero's line. 0: the finished Elena's own width (.95 until 2026-12-28; user: "테두리 너무 두꺼워")
  ink:Object.freeze([.035,.025,.035]),        // the hero's ink
 });
 export function createTurnInk(scene){

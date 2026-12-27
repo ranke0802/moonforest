@@ -168,18 +168,22 @@ export function evaluateSwordParry({
     return out;
   }
 
-  // 2. Clash-Cut Parry (Meisterhau counter): blade meets incoming attack mid-swing
+  // 2. Clash-Cut Parry (Meisterhau counter): blade meets incoming attack mid-swing. 0.4: a blow that has a line is met only by a cut that goes to the
+  // guard of that line; any swing at all turned it, and cutting up and down without looking was the best defence there is (user 2026-12-28).
   if (clashCooldown <= 1e-4) {
     if (cutting) {
+      const elsewhere = !!line && !guardMeetsLine(lsState.toGuard ?? guardId, line);
+      // The cut of guard and cut in one still has its guard to fall back on (3).
+      if (elsewhere && isStriking) { out.reason = 'cut_elsewhere'; return out; }
       const p = Number(lsState.phase ?? 0);
-      if (p >= SWORD_PARRY_CONFIG.clashPhaseMin && p <= SWORD_PARRY_CONFIG.clashPhaseMax) {
+      if (!elsewhere && p >= SWORD_PARRY_CONFIG.clashPhaseMin && p <= SWORD_PARRY_CONFIG.clashPhaseMax) {
         out.outcome = 'clash_parry';
         out.reason = 'meisterhau_clash';
         out.damageScale = 0;
         out.staminaDelta = SWORD_PARRY_CONFIG.parryStaminaGain;
         return out;
       }
-    } else if (isTapSwinging) {
+    } else if (isTapSwinging && !line) {
       const ct = Number(lsState.tapClipTime ?? 0);
       if (ct >= SWORD_PARRY_CONFIG.tapClashMinSec && ct <= SWORD_PARRY_CONFIG.tapClashMaxSec) {
         out.outcome = 'clash_parry';

@@ -82,8 +82,8 @@ export class ChapterEnemyBrain {
     if(now>=poses.at(-1)[0]){this.change('idle','idle');this.wait=this.profile.cooldown;}
     return this.out(events,dt>0?travelled/dt:0);
   }
-  triggerKnockdown(){
-    if(this.hp<=0||!this.isGoblinFamily||this.mode==='down'||this.mode==='recover')return false;
+  triggerKnockdown(anyone=false){
+    if(this.hp<=0||!(anyone||this.isGoblinFamily)||this.mode==='down'||this.mode==='recover')return false;
     const dDur=Math.max(.4,this.durations?.death??1.0);
     this.downEnd=dDur*.85;this.downHold=.55;this.heavyPoiseHits=0;this.stagger=0;
     this.change('death','down');
@@ -95,6 +95,8 @@ export class ChapterEnemyBrain {
     if(!this.hp){this.change('death','dead');this.stagger=0;return true;}
     this.engaged=true;this.returning=false;
     if(this.mode==='down'||this.mode==='recover')return true;
+    // Opened by a parry and struck from above (blade-rules.js): whoever it is goes down.
+    if(forceDown&&!noKnockdown){this.triggerKnockdown(true);return true;}
     if(this.isGoblinFamily&&!noKnockdown){
       if(!this.profile.boss&&(heavy||knockdown||forceDown)){
         this.triggerKnockdown();

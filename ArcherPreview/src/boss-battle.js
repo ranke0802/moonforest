@@ -71,6 +71,7 @@ export function bossSpawnPositions(player, value, {radius=.7,separationRadius=.8
 
 export function separateBosses(encounters,grabOwner,workspace){return separateEnemies(encounters,grabOwner,workspace);}
 
+const CHECKED_RATE=.05; // v03/blade-rules.js BLADE.check
 const FAR_UPDATE_DISTANCE=45;
 // update()'s tests as module functions (no closure per frame).
 const engagedSaint=b=>b.kind==='elena'&&b.phase===1&&b.engaged,manualElena=b=>b.kind==='elena'&&b.manualSummon;
@@ -522,6 +523,8 @@ export class BossBattle {
       const navBefore=profile?navigationWork.gridMs+navigationWork.pathMs:0,animatablesBefore=profile?this.world.scene?._activeAnimatables?.length??0:0,wokeBefore=profile?!!boss._ambientWake:false,modeBefore=profile?boss.brain?.mode??'':'';
       boss._battleUpdateToken=updateToken;boss._ambientLogicalOnly=!!(managed&&boss._ambientSleeping);
       // prey (0.4, v03/militia/militia-prey.js): somebody of the village this foe has turned to, a stand-in with the player's fields.
+      // Its blow met a guard: it checks for a moment and goes on (v03/blade-rules.js).
+      if(boss.checked>0){boss.checked=Math.max(0,boss.checked-step);step*=CHECKED_RATE;}
       try{boss.update(step, boss.prey??player);}finally{boss._battleUpdateToken=null;boss._ambientLogicalOnly=false;boss._ambientWake=false;}
       if(held)boss.pinExternalHold();
       if(profile){const spent=clock()-began;if(far||boss._ambientSleeping){profile.farMs+=spent;profile.far++;}else{profile.nearMs+=spent;profile.near++;}if(boss.brain?.mode==='attack'||boss.brain?.mode==='chase'||boss.engaged)profile.engaged++;if(spent>profile.maxMs){profile.maxMs=spent;profile.maxKind=boss.summonKind??boss.kind??'';profile.maxFrom=stateBefore??'';profile.maxState=boss.brain?.state??'';profile.maxNavMs=navigationWork.gridMs+navigationWork.pathMs-navBefore;profile.maxAnimatables=(this.world.scene?._activeAnimatables?.length??0)-animatablesBefore;profile.maxWoke=wokeBefore;profile.maxFar=!!far;profile.maxModeFrom=modeBefore;profile.maxMode=boss.brain?.mode??'';}}

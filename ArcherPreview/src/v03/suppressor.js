@@ -67,6 +67,8 @@ export function createSuppressor({api,load=loadPropModel,rift=createRift}={}){
   // The moment itself: the light first, then the crack; what stood whole lies broken under the flash.
   burst({sound=()=>{},flash=()=>{}}={}){const v=visit;if(!v||v.state==='broken'||v.burst)return false;void fetchModel(v,'broken');v.burst={t:0,done:false,sound,flash};sound('gather');return true;},
   get bursting(){return !!visit?.burst;},
+  // 0..1: how much of its light shows while it stands whole.
+  stir(v){if(visit)visit.stirred=v;},
   update(dt,{mapId,broken=false,hidden=false,soon=false}){
    const w=world();if(mapId!==SUPPRESSORS.map||!w?.scene){if(visit)release();return;}
    if(visit&&visit.ground!==w.ground)release();
@@ -84,6 +86,9 @@ export function createSuppressor({api,load=loadPropModel,rift=createRift}={}){
     if(!b.done){v.light?.setPillar?.(G.x,y+.9,G.z,.25+.75*gather*gather,light(1.6+1.2*gather,.55+.35*gather,1.05+gather*.5,clock*1.6,false));
      if(b.t>=.9){b.done=v.broke=true;v.state='broken';show(v);b.flash();b.sound('break');}}
     else{const k=Math.max(0,1-(b.t-.9)/2.6);v.light?.setPillar?.(G.x,y+.6,G.z,Math.max(.3,k),light(3.4+2.2*k,.75+.85*k,1+.65*k,clock,k>.15));if(k<=0)v.burst=null;}
+   }else if(v.state==='whole'&&v.stirred>.01){
+    // It answers her heart (elena-omen.js).
+    lightOf(v)?.setPillar?.(G.x,y+.5,G.z,.85*v.stirred,light(2.6+.8*v.stirred,.5+.2*v.stirred,.9+.5*v.stirred,clock,true));
    }else if(v.state==='broken'){const beat=.5+.5*Math.sin(clock*1.3);v.light?.setPillar?.(G.x,y+1.0,G.z,.2+.1*beat,light(1.9,.5,.75+.25*beat,clock*.6,false));}
    else v.light?.setPillar?.(G.x,y,G.z,0);
   },

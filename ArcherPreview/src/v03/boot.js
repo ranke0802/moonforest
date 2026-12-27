@@ -23,6 +23,8 @@ import {createHitMarks} from './hit-marks.js';
 import {createSwordWave,nearestWaveTargetIndex} from './sword-wave.js';
 import {swordWaveStats,WAVE_SWINGS} from './sword-wave-data.js';
 import {createPostureTracker,SWORD_PARRY_CONFIG} from './sword-parry.js';
+import {bladeAsWas,createBladeRules} from './blade-rules.js';
+import {createFoeFlinch} from './foe-flinch.js';
 import {createStrikeWhip} from './strike-whip.js';
 import {SWORD_WAVE_LUNGE} from './strike-approach.js';
 import {createSlowFx,mountSlowFxSettings} from './slow-fx.js';
@@ -518,6 +520,10 @@ export function setupV03(api){
   cavePreview?.triggerDomainShockwave?.(pos,{strength:1.85,gold:true});
   story.triggerElenaDomainShockwave?.(pos,{strength:1.85,gold:true});
  };
+ const flinch=createFoeFlinch(),blade=createBladeRules({flinch}),way={x:0,z:1};
+ const awayFrom=foe=>{const p=api.getPlayer?.()?.position,a=foe?.actor?.position,dx=(a?.x??0)-(p?.x??0),dz=(a?.z??0)-(p?.z??0),d=Math.hypot(dx,dz);way.x=d>1e-4?dx/d:0;way.z=d>1e-4?dz/d:1;};
+ // Turned aside: its weapon is thrown wide and it stands open.
+ const throwOpen=foe=>{if(!battle?.combat?.blade)return;blade.open(foe);awayFrom(foe);flinch.thrown(foe,way.x,way.z);};
  const swordPosture=createPostureTracker();
  const handleSwordParry=(foe,parry)=>{
   const ctrl=api.getController?.();
@@ -526,7 +532,7 @@ export function setupV03(api){
   }
   const healed=vitality.claimPlayerRecoverable(1);
   if(healed>0)api.showHealNumber?.(healed);
-  const posture=swordPosture.recordParry(foe,state.playSeconds);
+  throwOpen(foe);const posture=swordPosture.recordParry(foe,state.playSeconds);
   const isElenaP2=foe?.kind==='elena'&&foe?.phase===2;
   const broken=Boolean(posture.broken||isElenaP2);
   if(foe?.brain&&Number.isFinite(foe.brain.stagger)){
@@ -548,6 +554,7 @@ export function setupV03(api){
   return {...posture,broken};
  };
  const handleSwordBlock=(foe,block)=>{
+  if(battle?.combat?.blade&&foe&&block?.outcome!=='guard_break'){blade.check(foe);awayFrom(foe);flinch.check(foe,way.x,way.z);}
   if(block?.reason==='veil')return; // light met it, not steel (party.js cover)
   const ctrl=api.getController?.();
   if(ctrl&&Number.isFinite(ctrl.stamina)&&block?.staminaDelta<0){
@@ -561,13 +568,15 @@ export function setupV03(api){
   }
   try{api.playSound?.('shield_block',{position:block?.point??foe?.actor?.position,volume:.62,rate:block?.outcome==='guard_break'?.78:.95});}catch{/* optional sfx */}
  };
+ // What a cut, a parry and a guard do to a foe (blade-rules.js), and how it is seen on it (foe-flinch.js).
  if(battle?.combat){
+  battle.combat.blade=bladeAsWas()?null:blade;battle.combat.onGuardCheck=foe=>{awayFrom(foe);flinch.check(foe,way.x,way.z);};
   battle.combat.onSwordParry=handleSwordParry;
   battle.combat.onSwordBlock=handleSwordBlock;
  }
  const handleJustGuard=foe=>{
   const ctrl=api.getController?.();
-  if(ctrl?.action?.state==='shieldPush')ctrl.action.justGuarded=true;
+  if(ctrl?.action?.state==='shieldPush')ctrl.action.justGuarded=true;throwOpen(foe);
   const healed=vitality.claimPlayerRecoverable(1);
   if(healed>0)api.showHealNumber?.(healed);
   if(foe?.kind==='elena'&&foe?.phase===2){
@@ -1528,7 +1537,7 @@ export function setupV03(api){
    if(state.disposed)return;
    if(state.screen==='play'){
     story.syncFov?.();
-    combatFeel.beforeRender();
+    combatFeel.beforeRender();flinch.before();
     api.world?.caveSanctuary?.updateSightlineOcclusion?.(api.getPlayer?.()?.position??null);
     if(foresight){
      if(story.sceneActive||director.active){if(foresight.live)foresight.reset();}
@@ -1536,13 +1545,13 @@ export function setupV03(api){
     }
    }else if(foresight?.live)foresight.reset();
   },
-  afterRender(){combatFeel.afterRender();},
+  afterRender(){flinch.after();combatFeel.afterRender();},
   get hitStopRemaining(){return state.screen==='play'?combatFeel.hitStopRemaining:0;},
   get timeScale(){return state.screen==='play'?story.timeScale*combatFeel.timeScale:1;},
   // main.js: added to the sword's attack (heavy attack, dodge counter).
   get strikeBonus(){return state.screen==='play'?combatFeel.strikeBonus:0;},
   get parryCounterOpen(){return state.screen==='play'&&combatFeel.parryCounterOpen;},
-  resetCombatTransient(){combatFeel.reset();api.world?.v03Remaster?.clearTonePulse?.();swordWave?.reset();hitMarks?.reset();foresight?.reset();attackCues?.reset();bossSkillVfx?.reset();resetGreatAttackFx();story.resetCombatTransient?.();delete html.dataset.v03ParryCounter;},
+  resetCombatTransient(){combatFeel.reset();flinch.reset();api.world?.v03Remaster?.clearTonePulse?.();swordWave?.reset();hitMarks?.reset();foresight?.reset();attackCues?.reset();bossSkillVfx?.reset();resetGreatAttackFx();story.resetCombatTransient?.();delete html.dataset.v03ParryCounter;},
   swordTrailTier,
   // town-services defeat(): a heavy attack's finishing blow on this kind earns more experience (once).
   finishBonus(kind){return state.screen==='play'&&combatFeel.takeFinish(kind);},
@@ -1578,7 +1587,7 @@ export function setupV03(api){
     }
    }
    // Expire the preceding frame's hit stop before this frame can register a new wave hit.
-   if(state.screen==='play'&&s.ready)combatFeel.update(dt);
+   if(state.screen==='play'&&s.ready){combatFeel.update(dt);blade.step(dt);flinch.update(dt);}
    if(hitMarks?.active){
     if(!s.ready||state.screen!=='play'||hitMap!==s.mapId){hitMarks.reset();hitMap=null;}
     else hitMarks.tick(dt,Math.max(.15,story.timeScale*combatFeel.timeScale));

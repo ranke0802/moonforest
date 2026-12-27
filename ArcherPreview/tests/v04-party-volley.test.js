@@ -84,8 +84,9 @@ test('one that is not striking starts back for a moment, and cannot be held by q
  for(let i=0;i<180;i++){if(i%20===0)strikeFoe(foe,{damage:5,x:0,z:1});foe.brain.update(1/60,5);hands.step(1/60);if(foe.brain.stagger>0)held++;}
  assert.ok(held/60<.6,'held '+held/60+' of 3 s');
 });
-test('a heavy one breaks the attack off and pushes, short; a goblin is not thrown down by light; the big ones do not give to small light',()=>{
- const foe=raider(),hands=createHands();foe.combat.hands=hands;foe.brain.change('attack','attack');strikeFoe(foe,{damage:90,heavy:true,x:0,z:1});assert.equal(foe.brain.mode,'hit');assert.ok(foe.brain.stagger>=.44&&foe.brain.stagger<.6);const far=travelled(foe);assert.ok(far>.5&&far<1,'far '+far);
+test('a heavy one stops a foe and pushes, short, but never one that is striking (user 2026-12-28); a goblin is not thrown down by light; the big ones do not give to small light',()=>{
+ const hands=createHands(),busy=raider();busy.combat.hands=hands;busy.brain.change('attack','attack');strikeFoe(busy,{damage:90,heavy:true,x:0,z:1});assert.equal(busy.brain.mode,'attack');assert.ok(!(busy.brain.stagger>0));
+ const foe=raider();foe.combat.hands=hands;foe.brain.change('walk','move');strikeFoe(foe,{damage:90,heavy:true,x:0,z:1});assert.equal(foe.brain.mode,'hit');assert.ok(foe.brain.stagger>=.44&&foe.brain.stagger<.6);const far=travelled(foe);assert.ok(far>.5&&far<1,'far '+far);
  // A small one in the meantime does not let it off earlier.
  const left=foe.brain.stagger;strikeFoe(foe,{damage:5,x:0,z:1});assert.equal(foe.brain.stagger,left);
  const big=raider('hobgoblin-boss');big.combat.hands=hands;big.brain.change('walk','move');strikeFoe(big,{damage:30,x:0,z:1});assert.equal(big.brain.mode,'move');

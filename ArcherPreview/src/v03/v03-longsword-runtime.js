@@ -21,6 +21,7 @@ import { guardMeetsLine, LINE_GUARD } from './attack-lines.js';
 import { POINTER_LOCK_GRACE_MS } from '../longsword-review/lever-pad-ui.js';
 import { t } from './i18n.js';
 import { guardCutDamage } from './strike-power.js';
+import {isStriking} from './blade-rules.js';
 import { answerArrow, answerShift, keyedGuard, pushedGuard, ANSWER } from './guard-answer.js';
 import { screenSide } from './threat-edge.js';
 import { SWORD_GUARD_ICON } from './swordsmanship-mode.js';
@@ -217,7 +218,7 @@ export function createV03LongswordRuntime({
   const strikePrev = [[0, 0, 0], [0, 0, 0]];
   const strikeAxis = [1, 0, 0];
   const strikeLateral = { axis: strikeAxis, halfWidth: 0.34 };
-  const strikeWindow = { id: 'longsword', damage: 20, heavy: false, noKnockdown: true, interruptsBoss: false, halfWidth: 0.34 };
+  const strikeWindow = { id: 'longsword', damage: 20, heavy: false, noKnockdown: true, roof: false, interruptsBoss: false, halfWidth: 0.34 };
   const strikeContact = { window: strikeWindow, blade: strikeBlade, previous: strikePrev, lateral: strikeLateral };
   const strikeContacts = [strikeContact];
   const radialOrigin = { x: 0, y: 0, z: 0 };
@@ -1278,7 +1279,9 @@ export function createV03LongswordRuntime({
             const battle = getBattle?.();
             const pushed = battle?.applyShieldPush?.(actor.position, actor.rotation.y, 18) ?? false;
             if (typeof tgt.brain?.hit === 'function' && !pushed) {
-              tgt.brain.hit({ damage: 18, heavy: true, noKnockdown: true, stun: 0.55 });
+              // Grappled in the middle of its blow, it goes on with it (blade-rules.js).
+              const on = !!battle?.combat?.blade && isStriking(tgt.brain);
+              tgt.brain.hit(on ? { damage: 18, keepPattern: true, noKnockdown: true } : { damage: 18, heavy: true, noKnockdown: true, stun: 0.55 });
               vWrestlePos.copyFrom(tgt.actor.position); vWrestlePos.y += 1.1;
               showDamageNumber?.(vWrestlePos, 18, true, 'enemy');
             } else if (!pushed && typeof tgt.brain?.takeDamage === 'function') {
@@ -1506,6 +1509,7 @@ export function createV03LongswordRuntime({
     strikeWindow.heavy = isHeavyStrike;
     // Only skills originating from Vom Tag (12 o'clock) knock enemies down; other heavy skills still shove back cleanly without knockdown.
     strikeWindow.noKnockdown = !isFromVomTag;
+    strikeWindow.roof = isFromVomTag; // blade-rules.js: what the blow does besides its damage
     strikeWindow.interruptsBoss = isHeavyStrike;
     strikeBlade[0][0] = m.guardWorld.x; strikeBlade[0][1] = m.guardWorld.y; strikeBlade[0][2] = m.guardWorld.z;
     strikeBlade[1][0] = m.tipWorld.x; strikeBlade[1][1] = m.tipWorld.y; strikeBlade[1][2] = m.tipWorld.z;

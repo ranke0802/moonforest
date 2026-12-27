@@ -14,7 +14,7 @@ test('the saint of chapter 1 wears the line Elena wears; only her fading takes i
  setInkScreenFade(true);t.after(()=>setInkScreenFade(false)); const engine=new NullEngine(),scene=new Scene(engine);
  try{
   const elena=worn(scene,'elena',PAINTED_LOOK,false),saint=worn(scene,'saint',FALLEN_LOOK,true),goblin=MeshBuilder.CreateBox('goblin',{},scene);
-  assert.match(elena.material.name,/painted-hero/);assert.equal(saint.material,elena.material,'one ink for both');assert.equal(saint.metadata.heroLineMost,undefined);assert.equal(saint.metadata.outlinePixels,elena.metadata.outlinePixels);
+  assert.match(elena.material.name,/painted-hero/);assert.equal(saint.material,elena.material,'one ink for both');assert.equal(saint.metadata.heroLineMost,undefined);assert.deepEqual(saint.metadata.outlineTint.asArray(),elena.metadata.outlineTint.asArray(),'one brown');assert.equal(saint.metadata.outlinePixels,elena.metadata.outlinePixels);
   assert.equal(wearEnemyFadeInk(saint,true),true);assert.match(saint.material.name,/enemy/);wearEnemyFadeInk(saint,false);assert.equal(saint.material,elena.material,'fought again, she has it back');
   goblin.material=new PBRMaterial('goblin',scene);const asset={meshes:[goblin]};attachCharacterOutlines(asset,'goblin');enableEnemyFade(asset);const ink=asset.meshes.find(isRuntimeOutline),was=ink.material;
   assert.match(was.name,/enemy/,'a monster is as it was');assert.equal(wearEnemyFadeInk(ink,false),false);assert.equal(ink.material,was);

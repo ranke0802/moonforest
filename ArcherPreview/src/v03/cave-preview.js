@@ -159,7 +159,7 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
  async function beginTurn(serial){
   endTurn();const {createElenaFight}=await import('./elena-fight.js');if(disposed||serial!==runSerial)return;
   const heightAt=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??CAVE_BOSS.height;
-  turn=createElenaFight({api:Object.create(api,{battle:{value:battle}}),doc,line:()=>'',say:()=>{},t,ground:heightAt,introduced:()=>true,
+  turn=createElenaFight({prelude:false,api:Object.create(api,{battle:{value:battle}}),doc,line:()=>'',say:()=>{},t,ground:heightAt,introduced:()=>true,
    makeVivian:()=>({root:null,place(){},dispose(){},settled:Promise.resolve(true)})});
   turnReady=turn.prepare('witch-cave');
  }

@@ -9,6 +9,7 @@
 // `combat.hands` (player-combat.js) is this object while the chapter's two fight, null for Rika: chapter 1 is as it was.
 // Asked by boss-encounter.js (his sword), party-magic.js strikeFoe (light, the companion, the villagers) and sword-wave.js.
 // ?hands=old: as until then, to compare. No allocation: one payload, refilled.
+import {bladeAsWas,isStriking} from '../blade-rules.js';
 export const HANDS=Object.freeze({push:.13,flinch:.14,again:1.1,heavy:Object.freeze({push:.75,stun:.45})});
 // A push of v metres a second falls off by exp(-6 t) (boss-encounter.js): v/6 metres in all.
 const FALL=6;
@@ -24,7 +25,8 @@ export function createHands({rule=HANDS}={}){
   // hit: {damage, heavy?, noKnockdown?, ignoreDefense?}; keep: a boss that is not to be broken off. fall: whether a heavy one may throw it down.
   take(foe,hit,{heavy=!!hit.heavy,keep=false,fall=false}={}){
    const brain=foe.brain;payload.damage=hit.damage;payload.ignoreDefense=!!hit.ignoreDefense;payload.heavy=heavy;payload.noKnockdown=!fall;payload.brief=false;
-   if(heavy){payload.stun=rule.heavy.stun;payload.interruptsBoss=true;payload.keepPattern=keep;return payload;}
+   // Nothing breaks off a blow on its way but a parry or a guard (blade-rules.js, user 2026-12-28), a held light neither.
+   if(heavy){const on=!bladeAsWas()&&isStriking(brain);payload.stun=on?0:rule.heavy.stun;payload.interruptsBoss=!on;payload.heavy=!on;payload.keepPattern=keep||on;return payload;}
    const still=brain.stagger>0||striking(brain)||steady(foe)||clock-(flinched.get(foe)??-99)<rule.again;if(!still)flinched.set(foe,clock);
    payload.keepPattern=still;payload.interruptsBoss=!still;payload.stun=still?0:rule.flinch;payload.brief=!still;return payload;
   },

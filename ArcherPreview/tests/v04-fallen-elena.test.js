@@ -36,7 +36,7 @@ test('everywhere in 0.4 she wears the robe; 0.3 and ?fallen=old keep the one bef
  assert.equal(battle('moonforest-0.4').mourningModels.options.source,undefined,'the witch is as she was');
  const cast=castSpec(PARTY.elena.dark);assert.equal(cast.url.href,FALLEN_ELENA.url.href,'whoever is played after her fall in chapter 2');assert.equal(cast.look,FALLEN_LOOK);{const {brightness,ink,...rest}=FALLEN_LOOK,{brightness:was,ink:brown,...same}=PAINTED_LOOK;assert.deepEqual(rest,same,'the look the apprentice has, only darker: white hair and pale skin');assert.ok(brightness<was);
   // Her line: seen on the violet robe (user 2026-12-25: "타락한 성녀 엘리나 외곽선은?") and as wide as the apprentice's (2026-12-28: "테두리가 엘레나랑 너무 차이남").
-  assert.ok(Math.max(...ink)<Math.max(...brown)&&!('lineMost' in rest));}assert.equal(cast.faces,FALLEN_ELENA.faces);
+  assert.deepEqual([...ink],[...brown],'her line is the apprentice\'s (2026-12-28)');assert.ok(!('lineMost' in rest));}assert.equal(cast.faces,FALLEN_ELENA.faces);
  assert.ok(Math.abs(cast.height*cast.size-PARTY.elena.height)<1e-9,'as tall as she is as the apprentice');
  globalThis.moonforestNewFallen=false;t.after(()=>{delete globalThis.moonforestNewFallen;});
  assert.equal(castSpec('fallen-elena'),DIRECT_CAST['fallen-elena']);assert.equal(DIRECT_CAST['fallen-elena'].file,'elena.json');assert.equal(await fallenSource(),null);
@@ -115,7 +115,7 @@ test('every spell, a fall and a rise, the turn into the witch and the end of the
  for(const {name} of ELENA_SPELLS){saint.brain.start(name,'attack');const n=Math.ceil(saint.brain.durations[name]*30)+2;let seen=0;for(let i=0;i<n;i++){await tick();if(saint.brain.state===name)seen++;whole();}assert.ok(seen>n*.6,name+' plays to its end: '+seen+' of '+n);}
  saint.brain.start('Knock_Down','down');let up=false;for(let i=0;i<220&&!(up&&saint.brain.state!=='Stand_Up9');i++){await tick();whole();up||=saint.brain.state==='Stand_Up9';}assert.ok(up,'down, and up again');
  // the turn: she kneels in the pose made for this body, then the witch stands there
- saint.brain.hp=0;let knelt=false,pained=false;for(let i=0;i<900;i++){await tick();const {cut}=fight.parts();if(!cut.active&&i>5)break;whole();const kneel=saint.asset.animationGroups.find(g=>g.name===FALLEN_ELENA.poses.kneel.clip);knelt||=kneel?.isStarted===true||saint.animator?.current===FALLEN_ELENA.poses.kneel.clip;pained||=saint.storyFace==='pain';}
+ saint.brain.hp=0;let knelt=false,pained=false;for(let i=0;i<1400;i++){await tick();const {cut}=fight.parts();if(!cut.active&&i>5)break;whole();const kneel=saint.asset.animationGroups.find(g=>g.name===FALLEN_ELENA.poses.kneel.clip);knelt||=kneel?.isStarted===true||saint.animator?.current===FALLEN_ELENA.poses.kneel.clip;pained||=saint.storyFace==='pain';}
  assert.ok(knelt,'on her knees, robe closed');assert.ok(pained,'her face with it');assert.deepEqual(told,['turn']);assert.equal(fight.stage,2);assert.equal(saint.actor.isEnabled(),false);
  // the end: the witch falls, and it is the saint in her robe who lies there
  const witch=battle.encounters.find(foe=>foe.phase===2&&foe.active);assert.ok(witch);witch.brain.hp=0;let lay=false;for(let i=0;i<2600;i++){await tick();lay||=saint.actor.isEnabled()&&fight.cutActive;if(told.includes('fall'))break;if(i>900)document.querySelector('.v03-ending-skip')?.click();}

@@ -43,8 +43,8 @@ test('it turns every blow the bare guard shift would have turned, at every momen
   else assert.ok(turned(cut.outcome)||cut.outcome===bare.outcome&&cut.damageScale===bare.damageScale,`${to} ${line} ${age}`);
  }
  assert.equal(ask('ochs_left',answerCut('zwerch_hub','ochs_left'),.9,.27,'high_left').reason,'answering_cut','to the very end of the swing');
- // An ordinary cut is met as before: only early in its swing.
- assert.equal(ask('ochs_left',{isStrike:true},.9,.3,'high_left').outcome,'none');assert.equal(ask('ochs_left',{isStrike:true},.3,.1,'low_right').reason,'meisterhau_clash');
+ // An ordinary cut turns a blow only early in its swing, and only when it goes to the blow's side (user 2026-12-28).
+ assert.equal(ask('ochs_left',{isStrike:true},.9,.3,'high_left').outcome,'none');assert.equal(ask('ochs_left',{isStrike:true},.3,.1,'high_left').reason,'meisterhau_clash');assert.equal(ask('ochs_left',{isStrike:true},.3,.1,'low_right').reason,'cut_elsewhere');assert.equal(ask('ochs_left',{isStrike:true},.3,.1,null).reason,'meisterhau_clash');
  assert.equal(evaluateSwordParry({...at,grab:true,lsState:{active:true,mode:'lever_move',currentGuard:'ochs_left',transition:answerCut('zwerch_hub','ochs_left')},line:'high_left',guardChangeAge:.1},{}).outcome,'none','a grab is for the feet');
 });
 

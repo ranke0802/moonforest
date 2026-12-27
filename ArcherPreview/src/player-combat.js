@@ -12,6 +12,7 @@ export class PlayerCombat {
     this.potions = new HealingPotion();
     this.reaction = new PlayerHitReaction();
     this.passiveRecovery=new PassiveHealthRegen();
+    this.blade=null; // what a sword does to a foe in 0.4 (v03/blade-rules.js)
     this.hands=null; // how the blows of chapter 2's two act on a foe (v03/party/party-blow.js)
     this.reset();
   }

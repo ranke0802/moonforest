@@ -522,14 +522,14 @@ export const DIALOGUES=Object.freeze({
  // altar and the two do not understand each other; at half health and at her turn, a line over her
  // head; her fall is the brief's "Vivian's intervention (improved)": she is taken with Joachim's body.
  'elena-start':[
-  {who:'엘레나',text:'아니야… 이것도 아니야. 아무리 실험해도 방법이 보이지 않아.'},
-  {who:'엘레나',text:'난 요아힘을 좀비나 구울처럼 일으켜 세우고 싶은 게 아니야. 정말로 그를 되돌리고 싶은 거야.'},
-  {who:'나',text:'엘레나 성녀님? 교회에서 성녀님을 찾고 있어요. 저와 함께 마을로 돌아가요.'},
-  {who:'엘레나',text:'내게서 그 사람을 빼앗아 간 찌꺼기 같은 할리안처럼… 구울 전사 따위로 만들고 싶은 게 아니라고!',burst:true},
-  {who:'나',text:'할리안이… 구울이 됐다고요? 무슨 말이에요?'},
-  {who:'엘레나',text:'…너. 길에서 그렇게 겁을 줬는데, 여기까지 왔어? 그 사람 곁에는 아무도 못 가.'},
+  {who:'엘레나',text:'아니야… 이것도 아니야. 아무리 실험해도 방법이 보이지 않아.',cut:'altar'},
+  {who:'엘레나',text:'난 요아힘을 좀비나 구울처럼 일으켜 세우고 싶은 게 아니야. 정말로 그를 되돌리고 싶은 거야.',cut:'grief'},
+  {who:'나',text:'엘레나 성녀님? 교회에서 성녀님을 찾고 있어요. 저와 함께 마을로 돌아가요.',cut:'call'},
+  {who:'엘레나',text:'내게서 그 사람을 빼앗아 간 찌꺼기 같은 할리안처럼… 구울 전사 따위로 만들고 싶은 게 아니라고!',cut:'burst',burst:true},
+  {who:'나',text:'할리안이… 구울이 됐다고요? 무슨 말이에요?',cut:'doubt'},
+  {who:'엘레나',text:'…너. 길에서 그렇게 겁을 줬는데, 여기까지 왔어? 그 사람 곁에는 아무도 못 가.',cut:'apart'},
   // The same words as in chapter 2 (E33, 'c2-rika'), where she says what it was she saw: Valtan's stance, and his.
-  {who:'엘레나',text:'그 자세로… 나한테 오지 마.'},
+  {who:'엘레나',text:'그 자세로… 나한테 오지 마.',cut:'halo'},
  ],
  'elena-half':[
   {who:'엘레나',text:'돌려줘… 그 사람을 돌려줘!'},
@@ -553,6 +553,13 @@ export const DIALOGUES=Object.freeze({
  'elena-plea-alchemy-journal':[
   {who:'나',text:'요아힘을 살리려고 쓰신 거잖아요. 다 읽었어요!'},
   {who:'엘레나',text:'그 이름을… 부르지 마!'},
+ ],
+ // Before her turn (elena-omen.js; user 2026-12-28: it came without a sign or a reason). Why it is hands that grow: act4.js, her own side of it.
+ 'elena-omen':[
+  {who:'나',text:'끝났어요, 성녀님. 이제 같이 돌아가요.'},
+  {who:'엘레나',text:'…요아힘. 손이… 안 닿아.'},
+  {who:'엘레나',text:'또 데려가려는 거지… 안 돼. 붙잡을 손이, 더 필요해.'},
+  {who:'나',text:'(바닥이 울려. 저 기둥에서 빛이… 성녀님한테 흘러가고 있어.)'},
  ],
  'elena-turn':[
   {who:'엘레나',text:'기도로는 그 사람을 살릴 수 없었어. 그날 알았어.'},
