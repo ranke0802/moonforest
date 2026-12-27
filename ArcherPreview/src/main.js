@@ -1278,6 +1278,8 @@ async function loadCharacter() {
     container = await loadTrackedContainer(world.scene, () => SceneLoader.LoadAssetContainerAsync(rootUrl, modelUrl.pathname.split('/').pop() + modelUrl.search, world.scene, null, modelUrl.pathname.endsWith('.gltf') ? '.gltf' : '.glb'));
     container.addAllToScene();loadMark('load:player-ready');
     if(modelBytes)modelReady(config.resources);
+    // 0.4: Rika's head finished (v03/hero-head.js), before anything joins, thins or copies its meshes.
+    if(isV2()&&versionRoute.edition==='moonforest-0.4'){const owned=container,{dressHeroHead}=await import('./v03/hero-head.js');await dressHeroHead({scene:world.scene,container:owned});}
     // 0.3: join rigid shield parts and same-material baked outlines (35 → ~19 player draws). ?mergeplayer=0 turns it off.
     // Before anything copies or joins the shield's meshes: the board off her arm (v03/shield-seat.js).
     if(isV2()&&versionRoute.edition)seatShield(container);

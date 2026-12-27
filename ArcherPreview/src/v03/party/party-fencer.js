@@ -16,6 +16,7 @@ import {createCapeTuner} from '../../motion-review/cape-tuner.js';
 import {SWORD_COMBAT_LENGTH_SCALE,createWarriorScabbard} from '../warrior-scabbard.js';
 import {createSwordTrailV03} from '../sword-trail-v03.js';
 import {createHeroBlink} from '../hero-blink.js';
+import {dressHeroHead} from '../hero-head.js';
 import {careForClips} from '../joint-care.js';
 import {bonesOf} from '../joint-settle.js';
 
@@ -28,6 +29,7 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
  const drop=()=>{try{container.dispose();}catch{/* gone with the scene */}};
  if(scene.isDisposed||!isCurrent()){drop();return null;}
  container.addAllToScene();for(const group of container.animationGroups)group.stop();
+ if(visible){await dressHeroHead({scene,container});if(scene.isDisposed||!isCurrent()){drop();return null;}}
  const root=new TransformNode('v03-party-fencer',scene);
  for(const node of new Set([...container.meshes,...container.transformNodes]))if(!node.parent)node.parent=root;
  configurePlayerSize(root,config,{warrior:true});
