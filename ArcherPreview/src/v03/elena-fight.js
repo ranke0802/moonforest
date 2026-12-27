@@ -53,7 +53,6 @@ import {createTurnMass,createTurnVeil} from './elena-turn-mass.js';
 import {createTurnRig} from './elena-turn-rig.js';
 import {createTurnInk} from './elena-turn-ink.js';
 import {TURN_CUT,createTurnShow,turnBeat,turnSeconds} from './elena-turn-cut.js';
-import {setMourningNight} from '../mourning-night.js';
 import {createSaintFallPose} from './elena-fall-pose.js';
 import {createElenaDomain,DOMAIN_CRACK_SECONDS} from './elena-domain.js';
 import {playElenaSfx} from './elena-sfx.js';
@@ -304,7 +303,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   cut.veil?.remove();cut.veil=null;cut.veilOn=false;anchor.foe=null;
   // The piece goes on into the fight as it is; skipped before it came in: it comes in now.
   if(risen){if(!cut.scored)api.enterMusic?.(TURN_MUSIC.key,TURN_MUSIC.skip);api.giveMusicBack?.(false);}else if(kind==='turn')api.giveMusicBack?.(true);
-  if(kind==='turn'){if(cut.saint){cut.saint.transformDelay=undefined;veins(cut.saint,0);}cut.saint=null;if(complete)onTurnSeen();frameDom?.ending?.(null,null);frameDom?.shade(0);setMourningNight(0);fx?.ink?.release();fx?.show?.reset();fx?.rig?.release();}
+  if(kind==='turn'){if(cut.saint){cut.saint.transformDelay=undefined;veins(cut.saint,0);}cut.saint=null;if(complete)onTurnSeen();frameDom?.ending?.(null,null);frameDom?.shade(0);fx?.ink?.release();fx?.show?.reset();fx?.rig?.release();}
   unshrink();unpose();
   for(const block of fall.blocks)block.dispose();fall.blocks.length=0;fall.vivian=null;fall.shroud=null;
   fx?.arms.hide();fx?.rift.hide();if(kind==='fall')fx?.domain?.reset?.();frameDom?.bars(false);
@@ -418,10 +417,9 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    }
    if(!witch&&first){const spine=first.nodes?.['mixamorig:Spine2']?.getAbsolutePosition?.();if(spine&&Number.isFinite(spine.y))show?.root(spine.x,spine.y,spine.z);}
    show?.update(b,turn.t,dt,told);
-   // In the dark until the moon climbs from the floor to her face, which it finds last.
-   const at=cut.at,level=show?.night(b)??0;if(!witch)setMourningNight(0);else if(level>0)setMourningNight(.94,at.y-1.6+7*(1-level),at.y-.2+7*(1-level),show.dusk(b));else setMourningNight(show?.dusk(b)??0,-1e6,-1e6+1,1);
-   // Her line: just lighter than the dark, the hero's ink once the moon has her; at the end it thins to the fight's own.
-   if(made){if(witch&&!made.ink.has(witch.asset))made.ink.wear(witch.asset);made.ink.shade(level*(witch?1:.6),1-ease((b-C.end)/1.8));}
+   // One drawing from the first hand to the prayer: her own flat paint and one line (2026-12-28, user: the turn was shaded and
+   // inked another way than the finished Elena). The line thins to the fight's own at the end.
+   if(made){if(witch&&!made.ink.has(witch.asset))made.ink.wear(witch.asset);made.ink.width(1-ease((b-C.end)/1.8));}
    frame().shade(cut.skipped?1:shadeOf(b));
    if(!cut.wiped&&b>=13.72&&!cut.short&&reduced()!==true){cut.wiped=true;frame().wipe?.();}
    if(witch&&b>=C.end){

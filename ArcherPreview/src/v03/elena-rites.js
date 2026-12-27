@@ -26,6 +26,9 @@ import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {bindCaveFogMaterial} from '../cave-fog-binding.js';
+import {canvasCss} from '../canvas-size.js';
+import {INK_FADE} from '../character-ink-shaders.js';
+import {CHARACTER_STYLE_DEFAULTS} from '../character-style-settings.js';
 
 export const RITES=Object.freeze({
  // gap: seconds between two; fuse: from the open circle to the blow.
@@ -77,12 +80,19 @@ void main(){
 }`;
 const solidVertex=`precision highp float;
 attribute vec3 position;attribute vec3 normal;attribute vec4 color;
-uniform mat4 viewProjection;
+uniform mat4 viewProjection;uniform vec4 uLine;
 varying vec3 vNormal;varying vec4 vColor;varying vec3 vWorld;varying vec3 vLocal;varying float vGone;
 #include<instancesDeclaration>
 void main(){
  #include<instancesVertex>
- vec4 at=finalWorld*vec4(position,1.);vWorld=at.xyz;vLocal=position;vNormal=mat3(finalWorld)*normal;vColor=color;
+ vec4 at=finalWorld*vec4(position,1.);
+ // Her line (character-outlines.js HERO_LINE): its width set in CSS pixels and in metres, never under what the picture can hold.
+ // The ink's vertices lie on the body; their normal is the way out of it. uLine: pixels, metres, least pixels, the picture's height.
+ if(color.a<.5){
+  float perMetre=length(vec3(viewProjection[0][1],viewProjection[1][1],viewProjection[2][1]))*uLine.w*.5/max((viewProjection*at).w,.001);
+  at.xyz+=mat3(finalWorld)*normal/max(length(finalWorld[0].xyz),1e-4)*max(uLine.x+uLine.y*perMetre,uLine.z)/perMetre;
+ }
+ vWorld=at.xyz;vLocal=position;vNormal=mat3(finalWorld)*normal;vColor=color;
  #ifdef INSTANCESCOLOR
  vGone=instanceColor.x;
  #else
@@ -105,17 +115,20 @@ void main(){
  gl_FragColor=vec4(mix(c,uGlow*1.5+vec3(.25),burn),1.);
 }`;
 
-// Small solids: lofts of four-cornered sections along +Y with their ink hull (wound the other way) in the same mesh.
-function solid(parts,ink,width){
+// Small solids: lofts of four-cornered sections along +Y with their ink hull (wound the other way) in the same mesh. The hull's vertices
+// lie on the body's own and carry the way out of it as their normal; how far they go is the shader's (user 2026-12-28: "검 테두리가 너무 두꺼움").
+function solid(parts,ink){
  const positions=[],normals=[],colors=[],indices=[];
- const face=(points,rgb,solidAlpha)=>{const [a,b,c]=points,u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1,base=positions.length/3;
-  for(const p of points){positions.push(...p);normals.push(n[0]/l,n[1]/l,n[2]/l);colors.push(...rgb,solidAlpha);}
+ const face=(points,rgb,ways)=>{const [a,b,c]=points,u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1,base=positions.length/3;
+  points.forEach((p,i)=>{positions.push(...p);normals.push(...(ways?ways[i]:[n[0]/l,n[1]/l,n[2]/l]));colors.push(...rgb,ways?0:1);});
   indices.push(base,base+1,base+2);if(points.length>3)indices.push(base,base+2,base+3);};
- const ring=(s,diamond,o)=>diamond?[[s.w+o,s.y,0],[0,s.y,s.t+o],[-s.w-o,s.y,0],[0,s.y,-s.t-o]]:[[s.w+o,s.y,s.t+o],[-s.w-o,s.y,s.t+o],[-s.w-o,s.y,-s.t-o],[s.w+o,s.y,-s.t-o]];
+ const corners=diamond=>diamond?[[1,0],[0,1],[-1,0],[0,-1]]:[[1,1],[-1,1],[-1,-1],[1,-1]];
  for(const part of parts)for(const hull of [false,true]){
-  const o=hull?width:0,rows=part.rows.map((s,i)=>({...s,y:s.y+(i===0?-o:i===part.rows.length-1?o*(part.point?2.4:1):0)})),rings=rows.map(s=>ring(s,part.diamond,o));
-  for(let i=0;i<rings.length-1;i++)for(let k=0;k<4;k++){const j=(k+1)%4,quad=[rings[i][k],rings[i][j],rings[i+1][j],rings[i+1][k]];face(hull?[...quad].reverse():quad,hull?ink:part.color?.(i,k)??part.rgb,hull?0:1);}
-  for(const [ring4,down] of [[rings[0],true],[rings.at(-1),false]]){const cap=down?[...ring4].reverse():ring4;face(hull?[...cap].reverse():cap,hull?ink:part.rgb,hull?0:1);}
+  const way=corners(part.diamond),last=part.rows.length-1,rings=part.rows.map(s=>way.map(([x,z])=>[x*s.w,s.y,z*s.t])),
+   outs=part.rows.map((s,i)=>way.map(([x,z])=>[x,i===0?-1:i===last?(part.point?2.4:1):0,z]));
+  const quad=(points,ways,rgb)=>hull?face([...points].reverse(),ink,[...ways].reverse()):face(points,rgb);
+  for(let i=0;i<last;i++)for(let k=0;k<4;k++){const j=(k+1)%4;quad([rings[i][k],rings[i][j],rings[i+1][j],rings[i+1][k]],[outs[i][k],outs[i][j],outs[i+1][j],outs[i+1][k]],part.color?.(i,k)??part.rgb);}
+  for(const [i,down] of [[0,true],[last,false]]){const turn=list=>down?[...list].reverse():list;quad(turn(rings[i]),turn(outs[i]),part.rgb);}
  }
  const data=new VertexData();data.positions=positions;data.normals=normals;data.colors=colors;data.indices=indices;return data;
 }
@@ -126,11 +139,11 @@ export function swordShape(){
   {rgb:gold,rows:[{y:-.018,w:.145,t:.020},{y:.022,w:.145,t:.020}]},
   {rgb:grip,rows:[{y:-.245,w:.017,t:.017},{y:-.018,w:.019,t:.019}]},
   {rgb:gold,rows:[{y:-.300,w:.024,t:.024},{y:-.245,w:.034,t:.034}]},
- ],[.07,.03,.10],.011);
+ ],[.07,.03,.10]);
 }
 export function shardShape(){
  const gold=[.95,.80,.46],dim=[.66,.46,.26];
- return solid([{diamond:true,point:true,rgb:gold,color:(i,k)=>(i+k)%2?gold:dim,rows:[{y:-.30,w:.012,t:.006},{y:-.05,w:.115,t:.034},{y:.12,w:.085,t:.028},{y:.52,w:.004,t:.002}]}],[.13,.02,.04],.016);
+ return solid([{diamond:true,point:true,rgb:gold,color:(i,k)=>(i+k)%2?gold:dim,rows:[{y:-.30,w:.012,t:.006},{y:-.05,w:.115,t:.034},{y:.12,w:.085,t:.028},{y:.52,w:.004,t:.002}]}],[.13,.02,.04]);
 }
 
 const LOW=new Vector3(-1e4,-1e4,-1e4),HIGH=new Vector3(1e4,1e4,1e4);
@@ -146,7 +159,8 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,clear:ope
  const ready=mesh=>{mesh.isPickable=false;mesh.receiveShadows=false;mesh.alwaysSelectAsActiveMesh=true;mesh.doNotSyncBoundingInfo=true;mesh.setBoundingInfo(new BoundingInfo(LOW,HIGH));mesh.setEnabled(false);mesh.metadata={...mesh.metadata,moonforestWarmMaterial:true};return mesh;};
  const ink=shader('elena-rite-marks',markVertex,markFragment,['position','uv','color'],['uTime','uWitch']);
  ink.alphaMode=Constants.ALPHA_PREMULTIPLIED;ink.disableDepthWrite=true;ink.backFaceCulling=false;ink.setFloat('uTime',0);ink.setFloat('uWitch',witch?1:0);
- const body=shader('elena-rite-solid',solidVertex,solidFragment,['position','normal','color'],['world','uGlow']);
+ const body=shader('elena-rite-solid',solidVertex,solidFragment,['position','normal','color'],['world','uGlow','uLine']);
+ body.onBindObservable.add(()=>{const effect=body._activeEffect??body.getEffect();if(effect){const css=canvasCss(scene.getEngine());effect.setFloat4('uLine',scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth,INK_FADE.hullMetres,INK_FADE.hullFloor*(scene.getEngine().getHardwareScalingLevel?.()||1),css.height);}});
  body.backFaceCulling=true;body.setVector3('uGlow',witch?new Vector3(.62,.16,.52):new Vector3(.86,.24,.14));
 
  // ---- the floor's warnings ----

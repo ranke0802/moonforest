@@ -89,28 +89,26 @@ ${CAVE_FOG_GLSL}
 ${NOISE}
 void main(){
  #ifdef MASSINK
- vec3 col=mix(vec3(.075,.040,.130),vec3(.01,.006,.02),massLight.z);
+ vec3 col=mix(vec3(.035,.025,.035),vec3(.01,.006,.02),massLight.z);
  #else
  vec3 n=normalize(vNormal),e=normalize(cameraAt-vWorld),q=vSkin*2.4;float t=massState.x;
- // Fine bumps bend the light: pores and folds, never a texture.
- float f1=mNoise(q*5.2),f2=mNoise(q*11.5+7.);
- vec3 bend=vec3(f1-.5,mNoise(q*5.2+19.)-.5,mNoise(q*5.2+41.)-.5);
- n=normalize(n+bend*.13+.05*vec3(f2-.5,mNoise(q*11.5+23.)-.5,mNoise(q*11.5+31.)-.5));
+ // Drawn like everyone in the game (2026-12-28, user: cartoon shading, one tone with her): flat colours with a hard edge
+ // between them. A little noise only makes that edge a hand's line; no pores, no soft light.
+ float f1=mNoise(q*2.2);vec3 bend=vec3(f1-.5,mNoise(q*2.2+19.)-.5,mNoise(q*2.2+41.)-.5);n=normalize(n+bend*.10);
  float crease=vMark.x*(1.-.6*vMark.y),stretch=vMark.y;
  vec3 moon=normalize(vec3(-.34,.86,.38));
- float lit=dot(n,moon)*.5+.5;lit-=crease*.24;lit+=(f1-.5)*.05;
- // Painted bands: night plum, bruise, flesh, the pale of her own skin where it is thin.
- vec3 night=vec3(.125,.062,.185),bruise=vec3(.360,.195,.375),flesh=vec3(.640,.455,.560),pale=vec3(.880,.785,.835);
- vec3 col=mix(night,bruise,smoothstep(.30,.36,lit));
- col=mix(col,flesh,smoothstep(.55,.62,lit)*(.84+.16*f1));
- col=mix(col,pale,smoothstep(.80,.87,lit)*.85*massLight.y);
- // Old bruises: patches that keep the colour of a day-old blow.
- float patchy=smoothstep(.34,.80,mNoise(q*1.5+3.));col=mix(col,col*vec3(.66,.50,.84),patchy*.62);
- // Folds: long dark creases where the skin sags over itself.
- float fold=smoothstep(.80,.99,1.-abs(2.*mNoise(vec3(q.x*1.25,q.y*2.6,q.z*1.25)+bend*.5+31.)-1.))*smoothstep(.30,.62,f1*.6+mNoise(q*1.1+17.)*.6);
- col=mix(col,col*vec3(.50,.36,.62),fold*.62*(1.-stretch));
+ float lit=dot(n,moon)*.5+.5;lit-=crease*.24;
+ // Painted bands: plum, bruise, flesh, the pale of her own skin where it is thin.
+ vec3 night=vec3(.250,.135,.330),bruise=vec3(.500,.300,.500),flesh=vec3(.760,.560,.645),pale=vec3(.905,.775,.790);
+ vec3 col=mix(night,bruise,smoothstep(.330,.342,lit));
+ col=mix(col,flesh,smoothstep(.560,.572,lit));col=mix(col,pale,smoothstep(.815,.827,lit)*massLight.y);
+ // Old bruises: patches of one flat colour.
+ col=mix(col,col*vec3(.80,.68,.92),smoothstep(.600,.615,mNoise(q*1.3+3.)));
+ // Folds: single dark strokes where the skin sags over itself.
+ float fold=smoothstep(.945,.965,1.-abs(2.*mNoise(vec3(q.x*1.25,q.y*2.6,q.z*1.25)+bend*.5+31.)-1.))*smoothstep(.50,.53,mNoise(q*1.1+17.));
+ col=mix(col,col*vec3(.55,.42,.68),fold*(1.-stretch));
  // Drawn tight over what pushes from inside: paler, thin, light behind it.
- col=mix(col,mix(vec3(.46,.30,.54),mix(vec3(.68,.50,.68),vec3(.93,.82,.90),smoothstep(.74,.80,lit)),smoothstep(.50,.56,lit)),stretch*.55);
+ col=mix(col,mix(vec3(.56,.38,.60),mix(vec3(.78,.60,.72),vec3(.94,.83,.85),smoothstep(.77,.782,lit)),smoothstep(.53,.542,lit)),stretch*.7);
  // Veins: ridges of noise, thick ones branching into hair. The magic runs through them with the heart.
  vec3 w=q+.35*vec3(mNoise(q*2.1),mNoise(q*2.1+5.),mNoise(q*2.1+9.));
  float v1=1.-abs(2.*mNoise(w*2.3)-1.),v2=1.-abs(2.*mNoise(w*5.1+13.)-1.);
@@ -122,12 +120,8 @@ void main(){
  // Light deep in the folds and through the thin skin.
  col+=vec3(.30,.09,.62)*crease*(.10+.42*massLight.w)*massLight.x;
  col+=vec3(.36,.16,.66)*stretch*(.16+.34*massLight.w)*massLight.x;
- // Wet: a hard moonlit gloss and a cold rim.
- vec3 h=normalize(moon+e);float gloss=pow(max(0.,dot(normalize(n+bend*.22),h)),84.);
- col+=vec3(.80,.84,1.)*smoothstep(.46,.62,gloss*(.55+.75*f2))*.40*massLight.y;
- float rim=1.-max(0.,dot(normalize(vNormal),e));
- col+=vec3(.26,.24,.52)*smoothstep(.62,.80,rim)*.42*massLight.y;
- col=mix(col,vec3(.045,.022,.075),smoothstep(.83,.96,rim)*.85);
+ // Wet: one hard highlight, as it is drawn on a cel.
+ vec3 h=normalize(moon+e);col=mix(col,vec3(1.,.95,1.),smoothstep(.70,.73,pow(max(0.,dot(normalize(vNormal+bend*.12),h)),90.))*.55*massLight.y);
  // The tears: a black mouth, a violet burning edge, the skin round it pulled in rays.
  for(int i=0;i<${MASS_HOLES};i++){
   vec4 hole=holes[i];if(hole.w<.004)continue;
@@ -140,7 +134,7 @@ void main(){
   col=mix(col,vec3(.045,.012,.085),smoothstep(.98,.82,x));
  }
  // Dark toward the floor it lies on, and black when it goes back to shadow.
- col*=.50+.50*smoothstep(-.02,.55,vMark.z);
+ col*=mix(vec3(.62,.55,.74),vec3(1.),smoothstep(.20,.23,vMark.z+(f1-.5)*.16));
  col=mix(col,vec3(.018,.010,.034)+vec3(.20,.07,.40)*vein*.6*(1.-massLight.z),massLight.z);
  #endif
  col=caveFogShadeSurface(clamp(col,0.,1.),vWorld,0.);

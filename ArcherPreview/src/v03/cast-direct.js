@@ -40,9 +40,9 @@ const VIVIAN_LOOK=Object.freeze({...RESIDENT_LOOK,plain:true,brightness:.88});
 export const PAINTED_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels:.6,interior:false,interiorStrength:0,brightness:.875,painted:true,ink:Object.freeze([.27,.165,.155])});
 // The Fallen Saint's hair is white and her skin pale: at the others' brightness both burn out in the game's light and her face is lost (user 2026-12-25). Her
 // own is lower, so that hair, face and eyes stay apart; the dark of her robe is made up for in her texture.
-// Her line: a little darker than the apprentice's brown, which was gone on the violet robe, and never wider than lineMost css pixels: by itself it grows as the
-// picture comes near, and on white hair and a pale face that was too much (user 2026-12-25/26: "타락한 성녀 엘리나 외곽선은?", "특히 얼굴선", "지금도 엘레나 선 굵음").
-export const FALLEN_LOOK=Object.freeze({...PAINTED_LOOK,brightness:.61,ink:Object.freeze([.19,.115,.13]),lineMost:.6});
+// Her line: the apprentice's, as wide as hers at every distance (user 2026-12-28, of the two faces side by side: "테두리가 엘레나랑 너무 차이남"; from 12-26 to then it
+// was held at .6 css pixels), a little darker than her brown, which was gone on the violet robe (user 2026-12-25: "타락한 성녀 엘리나 외곽선은?").
+export const FALLEN_LOOK=Object.freeze({...PAINTED_LOOK,brightness:.61,ink:Object.freeze([.19,.115,.13])});
 // Clips are renamed to the cast's words when the model is built (Idle_Stand, Casual_Walk, Stand_and_Chat,
 // Talk_with_Hands_Open; Sit_Ride is the coachman's seated pose on the wagon bench); Halian's and young
 // Elena's other clips keep their own names. Docs/0.3/ASSETS.md lists the sources.

@@ -176,7 +176,7 @@ export function outlineMaterial(scene,exterior=false) {
     effect?.setFloat('outlinePixels',(hero?1:exteriorInkPixels(mesh,cssPixels))*(1+AURA.line*auraStrength(mesh)));
     // heroLineAdd: css pixels more than hers (Elena's turn, v03/elena-turn-ink.js).
     if(hero)effect.setFloat3('heroLine',(scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth)+(mesh.metadata.heroLineAdd??0),INK_FADE.hullMetres,INK_FADE.hullFloor*(scene.getEngine().getHardwareScalingLevel?.()||1));
-    // heroLineMost: css pixels her line never passes, however near the picture is (the Fallen Saint, user 2026-12-26: "지금도 엘레나 선 굵음"); her turn draws its own.
+    // heroLineMost: css pixels her line never passes, however near the picture is (none has one now); Elena's turn draws its own.
     if(hero)effect.setFloat('heroMost',mesh.metadata.heroLineAdd===undefined?mesh.metadata.heroLineMost??1e3:1e3);
     const css=canvasCss(scene.getEngine());
     effect?.setFloat2('outlineViewport',css.width,css.height);
@@ -211,8 +211,15 @@ export function outlineMaterial(scene,exterior=false) {
 // stencil variant for enemies; never mutate player/NPC or Mourning ink.
 export function prepareEnemyExteriorOutline(mesh){
   if(!isRuntimeOutline(mesh)||mesh.parent?.metadata?.mourningReferenceLook)return false;
-  mesh.material=outlineMaterial(mesh.getScene(),'enemy');
-  mesh.metadata={...mesh.metadata,enemyFadeExterior:true};return true;
+  // The Fallen Saint of 0.4 wears a person's ink (applyNpcLook), Elena's own line on every lock and fold. It was taken from her here and only her outer
+  // edge was left (user 2026-12-28: "테두리가 엘레나랑 너무 차이남"): she keeps it while she lives and changes it where the fade begins.
+  const living=mesh.material?.name==='moonforest-character-outline-painted-hero-exterior'?mesh.material:null;
+  if(!living)mesh.material=outlineMaterial(mesh.getScene(),'enemy');
+  mesh.metadata={...mesh.metadata,enemyFadeExterior:true,...(living?{livingInk:living}:{})};return true;
+}
+export function wearEnemyFadeInk(mesh,fading){
+  const living=mesh.metadata?.livingInk;if(!living||mesh.isDisposed?.())return false;
+  mesh.material=fading?outlineMaterial(mesh.getScene(),'enemy'):living;return true;
 }
 
 export const OUTLINE_FAR_DISTANCE=32;

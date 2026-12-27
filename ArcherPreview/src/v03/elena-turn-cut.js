@@ -68,7 +68,7 @@ export const TURN_SHOTS=Object.freeze({
  FOOT:   S(9.24,'foot',[-.22,-.16],[1.49,1.51],[4.2,3.8],[.74,.74],.02),
  SWARM:  S(9.86,[.1,1.10,-.25],[.50,.36],[1.18,1.26],[7.8,6.9],[.76,.76],.022),
  // In profile while the back is bent (its line is the picture), then round to her front as she straightens.
- CLIMB:  S(10.86,'climb',[1.36,.10],[1.47,1.62],[7.4,3.3],[.72,.66],.006),
+ CLIMB:  S(10.86,'climb',[.46,.08],[1.47,1.62],[8.0,3.3],[.72,.66],.006),
  PRAYER: S(14.02,[.42,3.12,-.4],[.0,.0],[1.60,1.60],[8.2,7.3],[.80,.80],.003),
 });
 const ORDER=Object.values(TURN_SHOTS),NAMES=Object.keys(TURN_SHOTS);
@@ -121,11 +121,15 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
   exit.on=false;return pd;
  }
  // ── her limbs ──
- // Her body is folded small while the flesh hides it (nobody can see its size); her limbs come out nearly at theirs. Sizes
- // change under a cut of the picture, or inside.
- const scale=b=>b<6.14?.36:b<7.62?.56:b<8.36?.58:b<9.24?.62:b<9.86?.66:mix(.70,1,ease(span(b,10.9,12.5)));
- const limbScale=b=>b<7.62?.80:b<8.36?.84:b<9.24?.88:b<9.86?.92:mix(.95,1,ease(span(b,10.9,12.5)));
- const torso=b=>b<6.14?.45:b>=9.86&&b<10.86?.47:mix(.62,1,ease(span(b,10.7,11.7)));
+ // Her body is folded small only while the flesh hides it (nobody can see its size). From the picture of all her limbs on, body and
+ // limbs have one scale and it is her own: a small body with large limbs drew the skin between them out (2026-12-28, user:
+ // "늘어난 엿가락"). Sizes change under a cut of the picture, or inside.
+ const OPEN=TURN_SHOTS.SWARM.from;
+ const limbScale=b=>b<7.62?.80:b<8.36?.84:b<9.24?.88:b<OPEN?.92:mix(.95,1,ease(span(b,10.9,12.5)));
+ const scale=b=>b<6.14?.36:b<7.62?.56:b<8.36?.58:b<9.24?.62:b<OPEN?.66:limbScale(b);
+ const torso=b=>b<OPEN?.55:1;
+ // How low she lies: deep in the flesh, then (all her limbs down) heaved up through it.
+ const low=b=>b<OPEN?-1.20:mix(-2.25,-.90,.35*push(span(b,9.90,10.5))+.35*ease(span(b,9.96,10.4))+.3*ease(span(b,10.36,10.78)));
  function limbs(b,t){
   const R=rig.limbs,S0=limbScale(b),grow=S0/rig.body.scale,open=ease(span(b,13.55,14.75))*(1-ease(span(b,cut.end+.25,cut.end+1.7)));
   for(let i=0;i<R.length;i++){
@@ -165,13 +169,13 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
   // Each limb that finds the floor heaves her up a little; she sags back.
   for(let i=0;i<4;i++){const u=b-L[i].land;if(u>0)lift+=.13*push(u/.5)*(1-.55*ease((u-.5)/.7));}
   const up=.30*ease(span(b,11.05,11.75))+.70*ease(span(b,11.95,13.35)),shudder=.012*Math.sin(t*23)*Math.exp(-Math.max(0,b-11.05)*2.2)*(b>11.05?1:0);
-  B.scale=scale(b);B.torso=torso(b);B.strands=b<10.86?.06:mix(.13,1,ease(span(b,12.2,13.5)));B.y=mix(-1.20+lift*.6,0,up)+shudder;B.z=mix(.02,0,up);B.x=.05*Math.sin(t*1.3)*(1-up);
-  B.pitch=mix(.30,0,ease(span(b,11.6,13.0)));B.roll=(1-up)*(.07*Math.sin(b*2.6)+.05*Math.sin(b*5.3+1));B.turn=0;
+  B.scale=scale(b);B.torso=torso(b);B.strands=b<OPEN?.06:1;B.y=mix(low(b)+lift*.6,0,up)+shudder;B.z=mix(.02,0,up);B.x=.05*Math.sin(t*1.3)*(1-up);
+  B.pitch=mix(b<OPEN?.30:.05,0,ease(span(b,11.6,13.0)));B.roll=(1-up)*(.07*Math.sin(b*2.6)+.05*Math.sin(b*5.3+1));B.turn=0;
   // The back straightens from below: spine, chest, neck; the head stays bowed until the prayer.
   const j=(from,to)=>{const u=span(b,from,to);return 1-(.86*push(u*.9)+.14*ease(u));};
   const spine=b<11.9?1:j(11.9,12.75),chest=b<12.25?1:j(12.25,13.1),neck=b<12.75?1:j(12.75,13.5),lifted=ease(span(b,14.35,15.15));
-  W.spine=.80*spine;W.chest=.62*chest;W.neck=mix(.40*neck+.22,0,lifted);W.head=mix(.34*neck+.26,-.20*(1-ease(span(b,cut.end+.4,cut.end+1.6))),lifted);
-  W.side=.14*(1-lifted)*Math.sin(b*1.9);W.hang=clamp(.92*Math.max(spine,chest)+.25*neck);
+  W.spine=.52*spine;W.chest=.42*chest;W.neck=mix(.26*neck+.14,0,lifted);W.head=mix(.20*neck+.20,-.20*(1-ease(span(b,cut.end+.4,cut.end+1.6))),lifted);
+  W.side=.14*(1-lifted)*Math.sin(b*1.9);
   rig.halo=b<13.7?.001:push(span(b,13.7,14.9));
   rig.arms.open=0;
  }
@@ -194,8 +198,8 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
    const l=rig.limbs[i],c=cut.limbs[i],e=exits[i];if(b<c.press-.05){e.on=false;continue;}
    crossing(l,e);const thick=l.spec.thick*limbScale(b);
    // Not out yet: a knee or an elbow that would come through stands up under the skin instead.
-   if(b<c.split+.02&&bulge<14){const d=mass.depth(l.elbow.x,l.elbow.y,l.elbow.z);if(d<thick*1.7)mass.lobe(bulge++,l.elbow.x-mass.core[0],l.elbow.y-mass.core[1],l.elbow.z-mass.core[2],thick*1.75);}
-   if(b<c.split+.06){
+   if(b<c.split+.02&&b<OPEN&&bulge<14){const d=mass.depth(l.elbow.x,l.elbow.y,l.elbow.z);if(d<thick*1.7)mass.lobe(bulge++,l.elbow.x-mass.core[0],l.elbow.y-mass.core[1],l.elbow.z-mass.core[2],thick*1.75);}
+   if(b<c.split+.06&&b<OPEN){
     // Pushing from inside: the skin stands up over the knuckles.
     const f=ease(span(b,c.press,c.split));if(bulge<14)mass.lobe(bulge++,l.tip.x-mass.core[0],l.tip.y-mass.core[1],l.tip.z-mass.core[2],mix(.12,.25,f)*limbScale(b)*1.1);
     if(!e.on){const ox=c.out[0]*place.c+c.out[2]*place.s,oz=-c.out[0]*place.s+c.out[2]*place.c,r=mass.reach(ox,c.out[1],oz);e.x=mass.core[0]+ox*r;e.y=mass.core[1]+c.out[1]*r;e.z=mass.core[2]+oz*r;}
@@ -205,7 +209,7 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
     if(n<MASS_HOLES)mass.hole(n++,e.x,e.y,e.z,thick*1.12*wide);
     if(bulge<14)mass.lobe(bulge++,(e.x-mass.core[0])*.90,(e.y-mass.core[1])*.90,(e.z-mass.core[2])*.90,thick*1.55);
     // An elbow that would graze out through the skin lifts it instead.
-    if(i<4&&b<10.4&&bulge<14){const d=mass.depth(l.elbow.x,l.elbow.y,l.elbow.z);if(d<thick*1.5&&d>-.34)mass.lobe(bulge++,(l.elbow.x-mass.core[0])*.97,(l.elbow.y-mass.core[1])*.97,(l.elbow.z-mass.core[2])*.97,thick*1.75);}
+    if(i<4&&b<OPEN&&bulge<14){const d=mass.depth(l.elbow.x,l.elbow.y,l.elbow.z);if(d<thick*1.5&&d>-.34)mass.lobe(bulge++,(l.elbow.x-mass.core[0])*.97,(l.elbow.y-mass.core[1])*.97,(l.elbow.z-mass.core[2])*.97,thick*1.75);}
    }
   }
   // Her head and back coming through the crown of it.
@@ -221,7 +225,7 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
   else if(at==='back'){TO.x=wx(back.x,back.z);TO.y=place.y+Math.max(.45,back.y+.10+.22*size(b));TO.z=wz(back.x,back.z);}
   else if(at==='hand0')near(R[0].home,.5,.6);else if(at==='hand1')near(R[1].home,.45,.72);else if(at==='foot')near(R[2].home,.36,.66);
   else if(!rig.bound){TO.x=wx(.45,.7);TO.y=place.y+mix(.72,4,u);TO.z=wz(.45,.7);}
-  else{const h=rig.headAt;const low=ease(span(b,11.2,13.35));TO.x=mix(wx(.1,.2),h.x,low);TO.y=mix(place.y+1.05,h.y-.06,low);TO.z=mix(wz(.1,.2),h.z,low);}
+  else{const h=rig.headAt;const low=ease(span(b,11.2,12.9));TO.x=mix(wx(.1,.2),h.x,low);TO.y=mix(place.y+1.42,h.y-.06,low);TO.z=mix(wz(.1,.2),h.z,low);}
  }
  // Between a hand on the floor and the flesh it came from (k: how far toward the flesh).
  function near(h,k,y){TO.x=mix(h.x,mass.core[0],k);TO.y=place.y+y;TO.z=mix(h.z,mass.core[2],k);}
@@ -254,10 +258,6 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
   pose(t){const b=Math.max(0,last);body(b,t);limbs(b,t);},
   shoot,
   heart,size,
-  // 0..1: how much of her is still in the dark, from the floor up; the moonlight finds her face last.
-  night(b){return b<12.35?1:1-ease(span(b,12.35,13.95));},
-  // What is left of the dark once the light has her: enough to model her through the prayer; none when the fight begins.
-  dusk(b){return .34*(1-ease(span(b,cut.end,cut.end+1.1)));},
   // Where her back is now (the kneeling saint's spine, in the world): the first growth sits on it.
   root(x,y,z){const dx=x-place.x,dz=z-place.z;back.x=dx*place.c-dz*place.s;back.z=dx*place.s+dz*place.c;back.y=y-place.y;},
   reset(){last=-1;shotIndex=-1;for(const e of exits)e.on=false;mass.clear();mass.show(false);veil.clear();veil.show(false);rig.rest();},

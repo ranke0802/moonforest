@@ -58,8 +58,8 @@ test('the whole cut with the real witch: nothing pops, hands keep the floor, the
   if(w?.active&&w.actor.isEnabled()){assert.equal(cut.held,w,'held the moment she is in: '+b);if(b<C.crawl)assert.ok(fx.rig.headAt.y-cut.at.y<1.6,'folded: '+(fx.rig.headAt.y-cut.at.y).toFixed(2));}
   if(w?.active&&cut.held===w){
    first??=b;
-   // While she has not begun to rise, what is out of the flesh is limbs and the edge of her skirts, never her face or chest.
-   if(b>C.gate&&b<C.rise&&i%9===0){let out=0,n=0;for(const [x,y,z,j] of skinOf(w))if(/Head|Neck|Chest/.test(j)&&!/Hair/.test(j)){n++;if(fx.mass.depth(x,y,z)<-.05)out++;}assert.ok(out/n<.04,`her face and chest are inside at ${b.toFixed(2)}: ${out}/${n}`);}
+   // Until the picture of all her limbs, what is out of the flesh is limbs and the edge of her skirts, never her face or chest.
+   if(b>C.gate&&b<9.84&&i%9===0){let out=0,n=0;for(const [x,y,z,j] of skinOf(w))if(/Head|Neck|Chest/.test(j)&&!/Hair/.test(j)){n++;if(fx.mass.depth(x,y,z)<-.05)out++;}assert.ok(out/n<.04,`her face and chest are inside at ${b.toFixed(2)}: ${out}/${n}`);}
    // Nothing of a limb shows before the skin has torn for it.
    if(b>C.gate+.3&&b<C.rise&&i%6===0){const count={};for(const [x,y,z,j] of skinOf(w)){const k=fx.rig.limbs.findIndex(l=>j.includes(l.spec.name+'_'));if(k<0||b>C.limbs[k].split-.04)continue;const row=count[k]??=[0,0];row[0]++;if(fx.mass.depth(x,y,z)<-.05)row[1]++;}for(const k in count)early.push([b,C.limbs[k]&&fx.rig.limbs[k].spec.name,count[k][1]/count[k][0]]);}
    // Under the black between the swallowing and the crawl she must be hidden but for a little cloth.
@@ -142,12 +142,12 @@ test('the ink line: both bodies wear the hero\'s line from the first picture to 
  const s=await stage(t),hulls=foe=>foe.asset.meshes.filter(isRuntimeOutline),own=foe=>hulls(foe).map(m=>[m.material,{...m.metadata}]);
  for(let i=0;i<20;i++)await s.tick();const saint=own(s.saint),witch=own(s.witch());assert.ok(saint.length&&witch.length);
  const worn=foe=>hulls(foe).every(m=>m.material.name==='moonforest-character-outline-painted-hero-exterior'&&m.metadata.outlineTint===s.parts().fx.ink.tint);
- s.saint.brain.hp=0;let dark=null,lit=null,n=0;
+ s.saint.brain.hp=0;let n=0;const inks=new Set();
  for(let i=0;i<900;i++){
   await s.tick();const {cut,fx}=s.parts();if(!cut.active)break;if(!cut.staged)continue;const foe=cut.held;assert.ok(foe&&worn(foe),'worn at beat '+fx.show.beat.toFixed(2));n++;
-  if(fx.show.beat>8&&dark===null)dark=fx.ink.tint.b;if(fx.show.beat>15&&lit===null)lit=fx.ink.tint.b;
+  inks.add(fx.ink.tint.asArray().join());
  }
- assert.ok(n>300);assert.ok(dark>lit*2,'violet in the dark, her ink in the light: '+dark+' '+lit);
+ assert.ok(n>300);assert.equal(inks.size,1,'one ink from the first picture to the last');
  const same=(a,b)=>a.length===b.length&&a.every(([m,d],i)=>m===b[i][0]&&JSON.stringify(d)===JSON.stringify(b[i][1]));
  assert.ok(same(saint,own(s.saint)));assert.ok(same(witch,own(s.witch())));
 });
@@ -161,4 +161,22 @@ test('her sounds are registered; the music of the fight comes in with the moonli
  const q=await stage(t);q.saint.brain.hp=0;for(let i=0;i<30;i++)await q.tick();q.document.querySelector('.v03-ending-skip').click();for(let i=0;i<30&&q.fight.cutActive;i++)await q.tick();
  assert.deepEqual(q.music.map(m=>m[0]),['take','enter','give']);assert.equal(q.music[2][1],false);
  const r=await stage(t);r.saint.brain.hp=0;for(let i=0;i<60;i++)await r.tick();r.fight.reset();assert.deepEqual(r.music.map(m=>m[0]),['take','give']);assert.equal(r.music[1][1],true);
+});
+
+test('nothing of her is drawn out like toffee: skin, hair and cloth keep their lengths while she crawls out and rises',async t=>{
+ // 2026-12-28, user: "모델이 늘어난 엿가락처럼 묘사되는건 원하지 않음". Every edge of her skin against the same edge in her idle, once all
+ // of her is in the picture. Before: up to 9,000 edges longer than half again, the longest by 3.9 m.
+ const s=await stage(t),w=s.witch(),mesh=w.asset.meshes.find(m=>m.skeleton&&m.getTotalVertices()>30000),I=mesh.getIndices(),edges=[];
+ for(let i=0;i<I.length;i+=3)for(let k=0;k<3;k++){const a=I[i+k],b=I[i+(k+1)%3];if(a<b)edges.push([a,b]);}
+ const points=()=>{mesh.skeleton.prepare(true);const P=mesh.getPositionData(true,true),M=mesh.computeWorldMatrix(true).m,o=new Float32Array(P.length);for(let i=0;i<P.length;i+=3){const x=P[i],y=P[i+1],z=P[i+2];for(let k=0;k<3;k++)o[i+k]=x*M[k]+y*M[4+k]+z*M[8+k]+M[12+k];}return o;};
+ const long=(P,[a,b])=>Math.hypot(P[a*3]-P[b*3],P[a*3+1]-P[b*3+1],P[a*3+2]-P[b*3+2]);
+ w.animator.sample(0);w.actor.computeWorldMatrix(true);for(const n of w.asset.transformNodes)n.computeWorldMatrix(true);const rest=points(),was=edges.map(e=>long(rest,e));
+ s.saint.brain.hp=0;let seen=0;
+ for(let i=0;i<900;i++){
+  await s.tick();const {cut,fx}=s.parts();if(!cut.active)break;const b=fx.show.beat;if(cut.held!==w||b<10.75||b>13.6||i%6)continue;
+  assert.equal(fx.rig.limbs[0].want.size,1,'one scale for body and limbs at '+b.toFixed(2));
+  const P=points();let drawn=0,most=0;edges.forEach((e,k)=>{const more=long(P,e)-was[k];if(more>.08&&more>was[k]*.5){drawn++;most=Math.max(most,more);}});
+  assert.ok(drawn<1700,`${drawn} edges drawn out at ${b.toFixed(2)}`);assert.ok(most<.55,`the longest by ${most.toFixed(2)} m at ${b.toFixed(2)}`);seen++;
+ }
+ assert.ok(seen>8);
 });

@@ -34,9 +34,9 @@ test('everywhere in 0.4 she wears the robe; 0.3 and ?fallen=old keep the one bef
  assert.equal(own.url.href,FALLEN_ELENA.url.href,'the boss of chapter 1');assert.equal(own.config.dress,'fallen');
  assert.equal(await battle('moonforest-0.3').elenaModels.options.source(),null,'0.3 reads public/assets/elena.json');
  assert.equal(battle('moonforest-0.4').mourningModels.options.source,undefined,'the witch is as she was');
- const cast=castSpec(PARTY.elena.dark);assert.equal(cast.url.href,FALLEN_ELENA.url.href,'whoever is played after her fall in chapter 2');assert.equal(cast.look,FALLEN_LOOK);{const {brightness,ink,lineMost,...rest}=FALLEN_LOOK,{brightness:was,ink:brown,...same}=PAINTED_LOOK;assert.deepEqual(rest,same,'the look the apprentice has, only darker: white hair and pale skin');assert.ok(brightness<was);
-  // Her line: seen on the violet robe (user 2026-12-25: "타락한 성녀 엘리나 외곽선은?") and as wide as everybody's (2026-12-26: "선 굵기 이전과 동일하게").
-  assert.ok(Math.max(...ink)<Math.max(...brown)&&lineMost<=.6);}assert.equal(cast.faces,FALLEN_ELENA.faces);
+ const cast=castSpec(PARTY.elena.dark);assert.equal(cast.url.href,FALLEN_ELENA.url.href,'whoever is played after her fall in chapter 2');assert.equal(cast.look,FALLEN_LOOK);{const {brightness,ink,...rest}=FALLEN_LOOK,{brightness:was,ink:brown,...same}=PAINTED_LOOK;assert.deepEqual(rest,same,'the look the apprentice has, only darker: white hair and pale skin');assert.ok(brightness<was);
+  // Her line: seen on the violet robe (user 2026-12-25: "타락한 성녀 엘리나 외곽선은?") and as wide as the apprentice's (2026-12-28: "테두리가 엘레나랑 너무 차이남").
+  assert.ok(Math.max(...ink)<Math.max(...brown)&&!('lineMost' in rest));}assert.equal(cast.faces,FALLEN_ELENA.faces);
  assert.ok(Math.abs(cast.height*cast.size-PARTY.elena.height)<1e-9,'as tall as she is as the apprentice');
  globalThis.moonforestNewFallen=false;t.after(()=>{delete globalThis.moonforestNewFallen;});
  assert.equal(castSpec('fallen-elena'),DIRECT_CAST['fallen-elena']);assert.equal(DIRECT_CAST['fallen-elena'].file,'elena.json');assert.equal(await fallenSource(),null);

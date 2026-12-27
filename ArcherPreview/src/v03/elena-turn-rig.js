@@ -2,7 +2,7 @@
 // no swap to hide: she is there, folded up inside the flesh (elena-turn-mass.js), and what comes out of it is her.
 //
 // Laid over her prayer idle, every frame, after her animator has sampled it: the pelvis carried low, tipped and
-// smaller while she is inside; the back bent joint by joint; the hair hanging from a bowed head; each limb set by two
+// smaller while she is inside; the back bent joint by joint; the hair lying over it as in her idle; each limb set by two
 // bones to where its hand is to be (planted hands stay where they are on the floor while the body moves over them).
 // At the end of the cut every weight is 1 / 0 and the pose is the idle itself, so the fight begins without a step.
 //
@@ -31,11 +31,11 @@ export function createTurnRig(){
   want:{x:0,y:0,z:0,own:1,reach:0,claw:0,size:1,bend:0,px:0,py:0,pz:0},
   // What came of it (world): the shoulder, the elbow, the wrist, the fingertips, and the idle's own wrist.
   shoulder:new Vector3(),idleShoulder:new Vector3(),elbow:new Vector3(),wrist:new Vector3(),tip:new Vector3(),home:new Vector3(),homeElbow:new Vector3(),homeQ:new Quaternion(),hinge:new Vector3(),pole:new Vector3(),reachDir:new Vector3(),line:new Vector3(0,1,0),upperQ:new Quaternion(),foreQ:new Quaternion()}));
- const back=BACK.map(()=>({node:null,q:new Quaternion(),parentQ:new Quaternion()})),hair=[],cloth=[],kept=[];
- const body={scale:1,torso:1,strands:1,x:0,y:0,z:0,pitch:0,roll:0,turn:0},bow={spine:0,chest:0,neck:0,head:0,side:0,hang:0},arms={open:0,node:[null,null]};
+ const back=BACK.map(()=>({node:null,q:new Quaternion(),parentQ:new Quaternion()})),hair=[],cloth=[],kept=[],mane=[];
+ const body={scale:1,torso:1,strands:1,x:0,y:0,z:0,pitch:0,roll:0,turn:0},bow={spine:0,chest:0,neck:0,head:0,side:0},arms={open:0,node:[null,null]};
  let foe=null,animator=null,abdomen=null,halo=null,haloSize=1,head=null,clasp=null;
  // Work values.
- const m=new Matrix(),inv=new Matrix(),a=new Vector3(),b=new Vector3(),c=new Vector3(),d=new Vector3(),axisX=new Vector3(),axisY=new Vector3(),axisZ=new Vector3(),q=new Quaternion(),q2=new Quaternion(),q3=new Quaternion(),bodyQ=new Quaternion(),headAt=new Vector3(),at=new Vector3(),turnQ=new Quaternion(),axisN=new Vector3(),h1=new Vector3(),d2=new Vector3(),fore=new Vector3(),keepQ=new Quaternion(),handQ=new Quaternion(),turn2=new Quaternion(),turn3=new Quaternion(),rest0=new Quaternion(),up=new Vector3(0,1,0),down=new Vector3(0,-1,0),one=new Vector3(1,1,1);
+ const m=new Matrix(),m2=new Matrix(),inv=new Matrix(),vs=new Vector3(),a=new Vector3(),b=new Vector3(),c=new Vector3(),d=new Vector3(),axisX=new Vector3(),axisY=new Vector3(),axisZ=new Vector3(),q=new Quaternion(),q2=new Quaternion(),q3=new Quaternion(),bodyQ=new Quaternion(),headAt=new Vector3(),at=new Vector3(),turnQ=new Quaternion(),axisN=new Vector3(),h1=new Vector3(),d2=new Vector3(),fore=new Vector3(),keepQ=new Quaternion(),handQ=new Quaternion(),turn2=new Quaternion(),turn3=new Quaternion(),rest0=new Quaternion(),up=new Vector3(0,1,0),down=new Vector3(0,-1,0),one=new Vector3(1,1,1);
  function keep(node){if(node&&!kept.some(k=>k.node===node))kept.push({node,p:node.position.clone(),s:node.scaling.clone(),q:node.rotationQuaternion?.clone()??null});}
  function restore(){for(let i=0;i<kept.length;i++){const k=kept[i];k.node.position.copyFrom(k.p);k.node.scaling.copyFrom(k.s);if(k.q)k.node.rotationQuaternion.copyFrom(k.q);}}
  // from, to: unit vectors; the shortest turn between them.
@@ -52,23 +52,29 @@ export function createTurnRig(){
  }
  // Writes a joint's own turn from its wanted turn in the world and its parent's.
  function local(node,parentQ,worldQ){parentQ.conjugateToRef(q3);q3.multiplyToRef(worldQ,node.rotationQuaternion);}
- // A strand of three joints: hung toward the floor by `hang`, and turned out along the floor where it would go through it.
- function strand(line,parent,hang,k0,S){
-  const floor=foe.actor.position.y+.07,HS=S*body.strands*animator.actor.scaling.y;let low=false;
-  if(body.strands!==1)line[0].scaling.scaleInPlace(body.strands);
+ // Her hair is one piece of skin with her head, her back and her hips: a strand led anywhere but where the body goes draws that
+ // skin out like toffee (2026-12-28, user: "늘어난 엿가락"). So every joint keeps the place it has over her hips in the idle, the
+ // first ones halfway with the bowed head.
+ const FOLLOW=[.45,.9,1];
+ function keepMane(){abdomen.getWorldMatrix().invertToRef(inv);for(const g of mane)g.node.getWorldMatrix().multiplyToRef(inv,g.over);}
+ function lay(){
+  for(const g of mane){
+   const n=g.node;n.markAsDirty();n.computeWorldMatrix(true).decompose(vs,q,at);g.over.multiplyToRef(abdomen.getWorldMatrix(),m);m.decompose(d2,q2,a);
+   Vector3.LerpToRef(at,a,g.follow,at);Quaternion.SlerpToRef(q,q2,g.follow,q);Vector3.LerpToRef(vs,d2,g.follow,vs);
+   Matrix.ComposeToRef(vs,q,at,m);n.parent.getWorldMatrix().invertToRef(inv);m.multiplyToRef(inv,m2);m2.decompose(n.scaling,n.rotationQuaternion,n.position);n.markAsDirty();n.computeWorldMatrix(true);
+  }
+ }
+ // A cloth of three joints hangs as it does, and turns out along the floor where it would go through it.
+ function strand(line,parent,k0,S){
+  const floor=foe.actor.position.y+.07,HS=S*animator.actor.scaling.y;let low=false;
   turnQ.copyFrom(parent.absoluteRotationQuaternion);Vector3.TransformCoordinatesToRef(line[0].position,parent.getWorldMatrix(),at);
-  if(hang<=0&&at.y-floor>1.75*HS*(line[1]?.position.y??0)+HS*(line[2]?.position.y??0))return;
+  if(at.y-floor>1.75*HS*(line[1]?.position.y??0)+HS*(line[2]?.position.y??0))return;
   for(let k=0;k<line.length;k++){
    const n=line[k],long=(k+1<line.length?line[k+1].position.y:line[k].position.y)*HS;
    turnQ.multiplyToRef(n.rotationQuaternion,q);a.copyFrom(up).applyRotationQuaternionInPlace(q);c.copyFrom(a);
-   if(k===0&&hang>0){
-    Vector3.LerpToRef(a,down,hang,c);if(c.lengthSquared()<1e-6)c.copyFrom(down);c.normalize();
-    // Never more than the skin round its root can follow: past that it would be drawn out into shards.
-    const dot=clamp(a.x*c.x+a.y*c.y+a.z*c.z,-1),angle=Math.acos(dot);if(angle>1.05){const w=1.05/angle,s0=Math.sin((1-w)*angle),s1=Math.sin(w*angle);c.copyFromFloats(a.x*s0+c.x*s1,a.y*s0+c.y*s1,a.z*s0+c.z*s1);}
-   }
    c.normalize();const least=(floor-at.y)/Math.max(.05,long);
    if(c.y<least){low=true;const y=Math.max(-.98,Math.min(.6,least)),fx=c.x+axisZ.x*.35+k0*.12*axisX.x,fz=c.z+axisZ.z*.35+k0*.12*axisX.z,flat=Math.hypot(fx,fz)||1,w=Math.sqrt(1-y*y);c.copyFromFloats(fx/flat*w,y,fz/flat*w);}
-   if(low||hang>0){swing(a,c,q2);q2.multiplyToRef(q,q);local(n,turnQ,q);}
+   if(low){swing(a,c,q2);q2.multiplyToRef(q,q);local(n,turnQ,q);}
    turnQ.copyFrom(q);at.x+=c.x*long;at.y+=c.y*long;at.z+=c.z*long;
   }
  }
@@ -86,6 +92,7 @@ export function createTurnRig(){
    foe=next;animator=anim;abdomen=nodes.DEF_Abdomen;halo=nodes.CTRL_Halo_Orbit??null;clasp=nodes.DEF_Prayer_Clasp??null;
    for(let i=0;i<BACK.length;i++)back[i].node=nodes[BACK[i]]??null;head=back[3].node;
    hair.length=0;for(const name in nodes)if(/^DEF_Hair_\d_1$/.test(name)){const line=name.slice(0,-1);hair.push([nodes[name],nodes[line+2],nodes[line+3]].filter(Boolean));}
+   mane.length=0;for(let k=0;k<3;k++)for(const line of hair)if(line[k])mane.push({node:line[k],follow:FOLLOW[k],over:new Matrix()});
    cloth.length=0;for(let i=1;i<=3;i++){const line=[1,2,3].map(k=>nodes['DEF_Cloth_'+i+'_'+k]).filter(Boolean);if(line.length===3)cloth.push(line);}
    arms.node[0]=nodes['DEF_Prayer_UpperArm.L']??null;arms.node[1]=nodes['DEF_Prayer_UpperArm.R']??null;
    for(const limb of limbs){
@@ -110,7 +117,8 @@ export function createTurnRig(){
    const actorQ=foe.actor.absoluteRotationQuaternion??Quaternion.IdentityReadOnly;
    axisX.copyFromFloats(1,0,0).applyRotationQuaternionInPlace(actorQ);axisY.copyFromFloats(0,1,0);axisZ.copyFromFloats(0,0,1).applyRotationQuaternionInPlace(actorQ);
    const S=body.scale;
-   // 1 · what the idle has: every hand's own place and turn, the back's turns.
+   // 1 · what the idle has: every hand's own place and turn, the back's turns, the hair over the back.
+   keepMane();
    for(let i=0;i<limbs.length;i++){
     const l=limbs[i];if(!l.upper||!l.fore||!l.palm)continue;
     l.home.copyFrom(l.palm.getAbsolutePosition());l.homeElbow.copyFrom(l.fore.getAbsolutePosition());l.shoulder.copyFrom(l.upper.getAbsolutePosition());l.idleShoulder.copyFrom(l.shoulder);
@@ -141,9 +149,9 @@ export function createTurnRig(){
    if(halo)halo.scaling.scaleInPlace(Math.max(.001,haloSize));
    abdomen.markAsDirty();abdomen.computeWorldMatrix(true);
    for(let i=0;i<back.length;i++){const n=back[i].node;if(n){n.markAsDirty();n.computeWorldMatrix(true);}}
-   // 5 · the hair hangs from a bowed head, her cloths from the hips; both lie down on the floor.
-   if(head)for(let i=0;i<hair.length;i++)strand(hair[i],head,bow.hang,i-2,S*body.torso);
-   for(let i=0;i<cloth.length;i++)strand(cloth[i],abdomen,0,i-1,S);
+   // 5 · the hair goes with her back as it does in her idle, her cloths hang from the hips and lie down on the floor.
+   if(body.strands!==1)for(const line of hair)line[0].scaling.scaleInPlace(body.strands);else lay();
+   for(let i=0;i<cloth.length;i++)strand(cloth[i],abdomen,i-1,S);
    // 6 · the limbs.
    const world=abdomen.getWorldMatrix(),bq=abdomen.absoluteRotationQuaternion;
    for(let i=0;i<limbs.length;i++){
@@ -190,12 +198,12 @@ export function createTurnRig(){
   },
   // The whole pose back to the idle's own.
   rest(){
-   body.scale=body.torso=body.strands=1;body.x=body.y=body.z=body.pitch=body.roll=body.turn=0;bow.spine=bow.chest=bow.neck=bow.head=bow.side=bow.hang=0;arms.open=0;haloSize=1;
+   body.scale=body.torso=body.strands=1;body.x=body.y=body.z=body.pitch=body.roll=body.turn=0;bow.spine=bow.chest=bow.neck=bow.head=bow.side=0;arms.open=0;haloSize=1;
    for(let i=0;i<limbs.length;i++){const w=limbs[i].want;w.own=1;w.reach=w.claw=w.bend=w.px=w.py=w.pz=0;w.size=1;}
   },
   release(){
    if(foe){restore();if(!foe.actor?.isDisposed?.()&&animator&&!animator.disposed){animator.sample(0);}}
-   kept.length=0;hair.length=cloth.length=0;for(const l of limbs){l.upper=l.fore=l.palm=l.volume=null;l.fingers.length=0;}for(const j of back)j.node=null;
+   kept.length=0;hair.length=cloth.length=mane.length=0;for(const l of limbs){l.upper=l.fore=l.palm=l.volume=null;l.fingers.length=0;}for(const j of back)j.node=null;
    arms.node[0]=arms.node[1]=null;foe=animator=abdomen=halo=head=clasp=null;this.rest();
   },
  };

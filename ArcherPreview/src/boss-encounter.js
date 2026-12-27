@@ -6,7 +6,7 @@ import {loadTrackedContainer} from './map-container.js';
 import {readMapManifest} from './map-manifests.js';
 import { Color3, Matrix, SceneLoader, StandardMaterial, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
 import { CharacterAnimator } from './animation.js';
-import { attachCharacterOutlines, attachCharacterOutlinesAsync, isRuntimeOutline } from './character-outlines.js';
+import { attachCharacterOutlines, attachCharacterOutlinesAsync, isRuntimeOutline, wearEnemyFadeInk } from './character-outlines.js';
 import { applyMonsterToon } from './monster-toon.js';
 import { applyElenaStyle } from './elena-style.js';
 import {applyMourningElenaLook} from './mourning-elena-look.js';
@@ -254,7 +254,7 @@ export class BossEncounter {
       this.hitCount=0;this.heavyCount=0;this.gate.reset();
       this.death.reset({holdPose:this.hasAuthoredLamentDeath,clipSeconds:this.animator.deathDuration??this.animator.durations.dead});
       this.deathShadowsRemoved=false;
-        for(const [mesh,visibility] of this.deathVisibility)mesh.visibility=visibility;
+        for(const [mesh,visibility] of this.deathVisibility){mesh.visibility=visibility;wearEnemyFadeInk(mesh,false);}
         if(activate)this.setShadowCasting(true);
       if(this.ownsCombat)this.combat.reset();
       this._flashTint=null;this.bossReaction.reset();applyHitFlash(this.asset.meshes,0);
@@ -317,7 +317,7 @@ export class BossEncounter {
       // Request the opt-in probe before the first transparent draw. It neither
       // modifies the fade nor delays the animation when diagnostics are off.
       try{this.world.requestDeathDiagnostic?.('enemy-fade');}catch{/* Diagnostics never alter death timing. */}
-      for(const [mesh] of this.deathVisibility)this.world.shadows.removeShadowCaster?.(mesh,false);
+      for(const [mesh] of this.deathVisibility){this.world.shadows.removeShadowCaster?.(mesh,false);wearEnemyFadeInk(mesh,true);}
       this.deathShadowsRemoved=true;
     }
     if(this.corpseGone){

@@ -7,7 +7,6 @@ import {configureCharacterExteriorStencil} from './character-ink-stencil.js';
 import {registerNpcInteriorInk} from './character-interior-ink.js';
 import {CAVE_FOG_GLSL} from './cave-fog-cover.js';
 import {bindCaveFogMaterial,caveFogFallback,readyShaderEffect} from './cave-fog-binding.js';
-import {mourningNight as night} from './mourning-night.js';
 import '@babylonjs/core/Shaders/ShadersInclude/fogVertexDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/fogVertex.js';
 import '@babylonjs/core/Shaders/ShadersInclude/fogFragmentDeclaration.js';
@@ -53,7 +52,7 @@ varying vec3 paintNormal;varying vec2 paintUV;varying vec3 paintPosition;
 varying vec4 paintColor;
 #endif
 uniform sampler2D paintSampler;uniform vec3 paintBase;
-uniform float paintHasMap,paintHardwareSRGB,paintExposure,paintOpacity,paintHitFlash,paintCrisp;uniform vec4 paintNight;
+uniform float paintHasMap,paintHardwareSRGB,paintExposure,paintOpacity,paintHitFlash,paintCrisp;
 #include<fogFragmentDeclaration>
 ${CAVE_FOG_GLSL}
 vec3 paintToLinear(vec3 x){return mix(x/12.92,pow((x+.055)/1.055,vec3(2.4)),step(vec3(.04045),x));}
@@ -100,12 +99,6 @@ void main(){
  vec3 over=max(softLit-vec3(.62),vec3(0.));
  vec3 toned=clamp(min(softLit,vec3(.62))+.38*(over/(over+vec3(.38))),0.,1.);
  vec4 color=vec4(paintToSRGB(mix(rawLit,toned,paintCrisp)),alpha);
- if(paintNight.x>0.){
-  // In the dark only the moon draws her: two painted steps on the sides turned to it, violet dark on the others.
-  float moon=dot(normalize(paintNormal)*(gl_FrontFacing?1.:-1.),vec3(-.3401,.8602,.3801));
-  vec3 shade=mix(mix(vec3(.15,.10,.24),vec3(.42,.38,.60),smoothstep(-.30,.10,moon)),vec3(.90,.89,1.02),smoothstep(.26,.60,moon));
-  color.rgb*=mix(vec3(1.),shade,mix(paintNight.w,paintNight.x,smoothstep(paintNight.y,paintNight.z,paintPosition.y)));
- }
  #include<fogFragment>
  color.rgb=mix(color.rgb,vec3(1.),paintHitFlash);
  color.rgb=caveFogShadeSurface(color.rgb,paintPosition,0.);
@@ -123,7 +116,7 @@ function paintMaterial(source,scene){
     texture.updateSamplingMode?.(Texture.TRILINEAR_SAMPLINGMODE);
     texture.anisotropicFilteringLevel=Math.min(8,scene.getEngine?.()?.getCaps?.()?.maxAnisotropy??8);
   }
-  const material=new ShaderMaterial('mourning-reference-'+source.name,scene,{vertexSource,fragmentSource},{attributes:texture?['position','normal','uv']:['position','normal'],defines:texture?['#define NORMAL','#define HASPAINTMAP']:['#define NORMAL'],uniforms:['world','view','viewProjection','paintMatrix','paintBase','paintHasMap','paintHardwareSRGB','paintExposure','paintOpacity','paintHitFlash','paintCrisp','paintNight','vFogInfos','vFogColor','caveFogRect','caveFogActive','caveFogOrigin'],samplers:['paintSampler','caveFogMap']});
+  const material=new ShaderMaterial('mourning-reference-'+source.name,scene,{vertexSource,fragmentSource},{attributes:texture?['position','normal','uv']:['position','normal'],defines:texture?['#define NORMAL','#define HASPAINTMAP']:['#define NORMAL'],uniforms:['world','view','viewProjection','paintMatrix','paintBase','paintHasMap','paintHardwareSRGB','paintExposure','paintOpacity','paintHitFlash','paintCrisp','vFogInfos','vFogColor','caveFogRect','caveFogActive','caveFogOrigin'],samplers:['paintSampler','caveFogMap']});
   material.backFaceCulling=false;material.disableDepthWrite=false;material.alpha=source.alpha??1;
   material.setColor3('paintBase',(source.albedoColor??source.diffuseColor??Color3.White()).clone());
   const isV03=()=>scene.metadata?.gameplayV03===true||scene.metadata?.caveFogRuntime?.world?.edition==='moonforest-0.4';
@@ -137,7 +130,7 @@ function paintMaterial(source,scene){
     effect.setFloat('paintExposure',characterStyleFor(mesh).brightness);
     effect.setFloat('paintOpacity',material.alpha*mesh.visibility);
     effect.setFloat('paintHitFlash',canInlineHitFlash(mesh)?mesh.overlayAlpha??0:0);
-    effect.setFloat('paintCrisp',isV03()?1:0);effect.setFloat4('paintNight',night[0],night[1],night[2],night[3]);
+    effect.setFloat('paintCrisp',isV03()?1:0);
     effect.setFloat('paintHardwareSRGB',texture?.getInternalTexture?.()?._useSRGBBuffer?1:0);
     if(texture){effect.setTexture('paintSampler',texture);effect.setMatrix('paintMatrix',texture.getTextureMatrix());}
   });
