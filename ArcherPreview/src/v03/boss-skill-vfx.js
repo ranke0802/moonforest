@@ -12,7 +12,7 @@
 //   - Full `CAVE_FOG_GLSL` integration so corridor fog hides unseen spells with 1 shader variant across all maps
 import {
   BoundingInfo, Color3, Constants, Mesh, ShaderMaterial,
-  Vector3, VertexBuffer, VertexData,
+  Quaternion, Vector3, VertexBuffer, VertexData,
 } from '@babylonjs/core';
 import { prepareModelShaders } from '../boss-shader-warmup.js';
 import { CAVE_FOG_GLSL } from '../cave-fog-cover.js';
@@ -774,6 +774,37 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     return Number.isFinite(fallback) ? fallback : 0;
   };
 
+  // A ground circle is one flat disc, and the cave floor is never quite flat: laid level, half of a
+  // wide circle sinks into the rise. Fit the plane of the floor under it (steps and walls left out)
+  // and lift it by what still stands above that plane.
+  const lay = { gx: 0, gz: 0, up: 0 };
+  function layOnFloor(x, z, radius, y0) {
+    let sxx = 0, szz = 0, sxz = 0, sx = 0, sz = 0, up = 0;
+    lay.gx = 0; lay.gz = 0; lay.up = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2, d = radius * (i % 2 ? 0.95 : 0.55), dx = Math.cos(a) * d, dz = Math.sin(a) * d;
+        const h = floorAt(x + dx, z + dz, y0) - y0;
+        if (Math.abs(h) > 0.7) continue;
+        if (pass === 0) { sxx += dx * dx; szz += dz * dz; sxz += dx * dz; sx += dx * h; sz += dz * h; }
+        else up = Math.max(up, h - lay.gx * dx - lay.gz * dz);
+      }
+      if (pass === 0) {
+        const det = sxx * szz - sxz * sxz;
+        if (det > 1e-4) { lay.gx = (sx * szz - sz * sxz) / det; lay.gz = (sz * sxx - sx * sxz) / det; }
+      }
+    }
+    lay.up = Math.min(up, 0.35);
+    return lay;
+  }
+  // The circle turns about its own axis, whatever way it leans.
+  function turnSeal(slot, spin) {
+    slot.spin = spin;
+    if (!slot.leans) { slot.mesh.rotation.y = spin; return; }
+    const sy = Math.sin(spin / 2), cy = Math.cos(spin / 2), { tx, tz, tw } = slot;
+    slot.quat.set(tx * cy - tz * sy, tw * sy, tz * cy + tx * sy, tw * cy);
+  }
+
   function setupStaticMesh(mesh, mat) {
     mesh.material = mat;
     mesh.isPickable = false;
@@ -847,7 +878,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     mat.disableDepthWrite = true;
     mat.depthFunction = Constants.LEQUAL;
     setupStaticMesh(mesh, mat);
-    seals.push({ mesh, mat, age: 0, dur: 1.5, active: false, rotSpeed: 0 });
+    seals.push({ mesh, mat, age: 0, dur: 1.5, active: false, rotSpeed: 0, spin: 0, leans: false, tx: 0, tz: 0, tw: 1, quat: new Quaternion() });
   }
 
   // --- Pool 4: Vertical Columns (Infernal Hands / Poison Plumes / Cast Aura) + 1 Rift Card ---
@@ -1039,10 +1070,21 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     const slot = pickSlot(seals);
     if (!slot.active) activeSlots++;
     slot.active = true; slot.age = 0; slot.dur = dur; slot.rush = 1; slot.rotSpeed = rotSpeed;
-    const placedY = pitch === 0 ? floorAt(x, z, y) + 0.055 : y;
+    let placedY = y;
+    slot.leans = false;
+    if (pitch === 0) {
+      const y0 = floorAt(x, z, y), { gx, gz, up } = layOnFloor(x, z, radius, y0), slope = Math.hypot(gx, gz);
+      placedY = y0 + up + 0.055;
+      if (slope > 1e-4) {
+        const half = Math.atan(slope) / 2, s = Math.sin(half) / slope;
+        slot.leans = true; slot.tx = -gz * s; slot.tz = gx * s; slot.tw = Math.cos(half);
+      }
+    }
     slot.mesh.position.set(x, placedY, z);
     slot.mesh.scaling.set(radius, 1, radius);
     slot.mesh.rotation.set(pitch, yaw, 0);
+    slot.mesh.rotationQuaternion = slot.leans ? slot.quat : null;
+    turnSeal(slot, yaw);
     slot.mat.alphaMode = additive ? Constants.ALPHA_ADD : Constants.ALPHA_COMBINE;
     slot.mat.setFloat('uProgress', 0);
     slot.mat.setFloat('uTime', simTime);
@@ -1786,7 +1828,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
         liveNonPart++;
         s.mat.setFloat('uProgress', p);
         s.mat.setFloat('uTime', simTime);
-        if (s.rotSpeed) s.mesh.rotation.y += s.rotSpeed * step;
+        if (s.rotSpeed) turnSeal(s, s.spin + s.rotSpeed * step);
       }
 
       for (let i = 0; i < columns.length; i++) {

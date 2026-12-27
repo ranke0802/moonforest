@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MeshBuilder, NullEngine, Vector3 } from '@babylonjs/core';
+import { MeshBuilder, NullEngine, Scene, Vector3 } from '@babylonjs/core';
 import { WebGL2ShaderProcessor } from '@babylonjs/core/Engines/WebGL/webGL2ShaderProcessors.js';
 import { createWorld } from '../src/world.js';
 import { prepareMapMaterials } from '../src/map-shader-cache.js';
@@ -222,4 +222,28 @@ test('village-doppelganger uses Style A calligraphic sparks and valid guard flas
   assert.doesNotMatch(dopSrc, /flashPoint\?\.\(\s*['"]block['"]/, 'no invalid block flash kind passed to hit-marks');
   assert.match(dopSrc, /emitSteelSparks/, 'routes steel sparks through unified 1-DC Style A particle pool');
   assert.match(dopSrc, /swordParrySparks/, 'routes parry/clash bursts through unified Style A parry sparks');
+});
+
+test('a ground circle lies on a sloping, uneven floor: no part of it sinks', () => {
+  const engine = new NullEngine(), scene = new Scene(engine);
+  try {
+    const H = (x, z) => 6 + x * 0.12 - z * 0.07 + 0.03 * Math.sin(x * 1.7) * Math.cos(z * 1.3);
+    const vfx = createBossSkillVfx({ scene, ground: H, prepare: false });
+    const at = new Vector3(3, H(3, -2), -2);
+    vfx.elenaDeathRay(at.add(new Vector3(0, 1.65, 0)), 0.6, true, { casterPos: at, length: 9.2 });
+    const laid = scene.meshes.filter(m => m.name.startsWith('v03-bs-seal-') && m.isEnabled(false) && m.rotation.x === 0);
+    assert.ok(laid.length >= 1);
+    for (let step = 0; step < 3; step++) {
+      for (const m of laid) {
+        const world = m.computeWorldMatrix(true);
+        for (let i = 0; i < 24; i++) for (const d of [0.3, 0.6, 0.95]) {
+          const a = (i / 24) * Math.PI * 2, p = Vector3.TransformCoordinates(new Vector3(Math.cos(a) * d, 0, Math.sin(a) * d), world);
+          const gap = p.y - H(p.x, p.z);
+          assert.ok(gap > 0 && gap < 0.35, `${m.name} is ${gap.toFixed(3)} m off the floor`);
+        }
+      }
+      vfx.update(0.1);
+    }
+    vfx.dispose();
+  } finally { scene.dispose(); engine.dispose(); }
 });
