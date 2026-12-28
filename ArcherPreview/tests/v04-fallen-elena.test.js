@@ -98,6 +98,15 @@ test('her turn begins on her knees, her last fall ends lying: in poses that keep
  for(const node of saint.poseNodes)node.computeWorldMatrix(true);const at=name=>saint.nodes['mixamorig:'+name].getAbsolutePosition(),apart=Vector3.Distance(at('LeftLeg'),at('RightLeg'));assert.ok(apart<.45,'her knees are together: '+apart);
 });
 
+// User 2026-12-28, watching the film: on her knees her bag shook, up to 7 cm three times a second, while nothing else of her moved.
+test('on her knees she is still and so is the bag at her hip',async t=>{
+ const {battle,player}=await cave(t);await battle.activateResident(player,{reset:true});const saint=battle.encounters[0];
+ const {clip,time}=saint.config.poses.kneel,group=saint.asset.animationGroups.find(g=>g.name===clip);for(const other of saint.asset.animationGroups)other.stop();group.start(false,1,group.from,group.to,false);group.goToFrame(group.from+time*60);group.pause();
+ const cloth=saint.life.cloth,bag=saint.asset.transformNodes.find(node=>node.name==='cloth_bag'),hips=saint.nodes['mixamorig:Hips'],low=new Vector3(1e9,1e9,1e9),high=new Vector3(-1e9,-1e9,-1e9);cloth.rest();
+ for(let i=0;i<360;i++){cloth.update(1/60);if(i<180)continue;bag.computeWorldMatrix(true);const at=Vector3.TransformCoordinates(new Vector3(0,-.2,0),bag.getWorldMatrix()).subtractInPlace(hips.getAbsolutePosition());low.minimizeInPlace(at);high.maximizeInPlace(at);}
+ assert.ok(high.subtract(low).length()<.004,'the bag moves '+(high.subtract(low).length()*100).toFixed(1)+' cm by itself');assert.ok(Vector3.Distance(low,Vector3.Zero())<.6,'and hangs at her hip');
+});
+
 // The fight as it is told, with her body in it and the real witch after her: every spell, struck down and up again, the turn, the end.
 test('every spell, a fall and a rise, the turn into the witch and the end of the fight, all with this body',async t=>{
  const f=await elenaFixture(t),{battle,player,world,scene}=f,{config}=await fallenSource();await decoders();

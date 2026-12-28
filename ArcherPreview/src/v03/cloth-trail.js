@@ -92,7 +92,10 @@ export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.rando
    node.markAsDirty();node.computeWorldMatrix();
   }};
   // legs move the skirt, the skirt gives the arms their way, and only then what hangs on the arms
-  skirt?.update(seconds);gown?.update();room?.update(seconds);swing(false);anatomy?.update();drape?.update();arms?.update(seconds);swing(true);leash?.update();braid?.update(seconds);seat?.update();sleeves?.update(seconds);plates?.update();
+  skirt?.update(seconds);gown?.update();room?.update(seconds);swing(false);anatomy?.update();drape?.update();arms?.update(seconds);
+  // The bag swings from where it hangs, not from where the robe pushed it a frame ago: that made it swing, the swing pushed it again, and kneeling it shook without end
+  // (user 2026-12-28, watching the film: up to 7 cm, three times a second).
+  leash?.rest();swing(true);leash?.update();braid?.update(seconds);seat?.update();sleeves?.update(seconds);plates?.update();
  }
  let observer=scene.onBeforeRenderObservable?.add(()=>update((scene.getEngine?.().getDeltaTime?.()??16)/1000));
  return {anatomy,gown,leash,seat,joints,drape,arms,skirt,braid,sleeves,plates,room,update,rest,hold(on){wanted=on?1:0;braid?.hold(on);},
