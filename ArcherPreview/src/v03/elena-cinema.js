@@ -211,13 +211,16 @@ void main(){
  gl_FragColor=vec4(vCol.rgb*riftGlow*1.15,clamp(a,0.0,1.0));
 }`;
 // Smooth mist veil, floor ripple pool, and transmutation arcane seal (1 shader, 0 hard edges).
+// vFace: how squarely a side of the shaft looks at the eye. Light has no edge: where it turns away it is gone (user 2026-12-28, of what
+// looks thrown together: the shaft was a cut-off cone of flat violet).
 const RIFT_VEIL_VS=`precision highp float;
 attribute vec3 position;attribute vec2 uv;
 uniform mat4 worldViewProjection;
-varying vec2 vUv;
-void main(){vUv=uv;gl_Position=worldViewProjection*vec4(position,1.0);}`;
+varying vec2 vUv;varying float vFace;
+void main(){vUv=uv;gl_Position=worldViewProjection*vec4(position,1.0);
+ vec4 n=worldViewProjection*vec4(normalize(vec3(position.x,0.0,position.z)+1e-5),0.0);vFace=abs(n.w)/max(1e-4,sqrt(n.w*n.w+n.x*n.x*.36));}`;
 const RIFT_VEIL_FS=`precision highp float;
-varying vec2 vUv;
+varying vec2 vUv;varying float vFace;
 uniform float riftTime,riftStyle,riftGlow,riftAlpha;
 uniform vec3 riftColorA,riftColorB;
 float vHash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
@@ -229,8 +232,10 @@ void main(){
   vec2 p=vUv*2.0-1.0;float r=length(p);if(r>1.0)discard;
   float ang=atan(p.y,p.x);
   float mist=vNoise(p*3.4+vec2(riftTime*0.35,-riftTime*0.28));
-  float outerRing=exp(-pow((r-0.78)*18.0,2.0))*(0.55+0.45*sin(ang*8.0+riftTime*2.4));
-  float innerRing=exp(-pow((r-0.46)*22.0,2.0))*(0.55+0.45*cos(ang*6.0-riftTime*3.1));
+  // Swells that run out over the stone, broken and uneven.
+  vec2 way=vec2(cos(ang),sin(ang));float bend=(vNoise(way*2.3+riftTime*.25)-.5)*.24,torn=smoothstep(.30,.72,vNoise(way*4.1-riftTime*.5));
+  float outerRing=exp(-pow((r+bend-(.40+.45*fract(riftTime*.55)))*13.0,2.0))*torn*(1.-fract(riftTime*.55));
+  float innerRing=exp(-pow((r+bend*.8-(.40+.45*fract(riftTime*.55+.5)))*13.0,2.0))*torn*(1.-fract(riftTime*.55+.5));
   float pool=smoothstep(1.0,0.08,r)*(0.45+0.55*mist);
   float a=(pool*0.42+outerRing*0.58+innerRing*0.44)*riftAlpha;
   if(a<0.008)discard;
@@ -239,14 +244,15 @@ void main(){
  }else{
   // Silky rising moonlight / sorrow transmutation veil cylinder
   float y=vUv.y;
-  float band=smoothstep(0.0,0.16,y)*smoothstep(1.0,0.18,y);
+  float reach=.55+.45*vNoise(vec2(vUv.x*9.0,riftTime*.5)),band=smoothstep(0.0,0.10,y)*pow(max(0.,1.-y/reach),1.35);
   float strandA=vNoise(vec2(vUv.x*8.0+riftTime*0.65,y*3.2-riftTime*1.35));
   float strandB=vNoise(vec2(vUv.x*14.0-riftTime*0.95,y*5.5-riftTime*2.0));
   float silk=smoothstep(0.28,0.84,strandA*0.65+strandB*0.35);
   float swirl=0.65+0.35*sin(vUv.x*18.849-y*7.0+riftTime*3.6);
-  float a=band*(0.24+0.76*silk*swirl)*riftAlpha;
+  float fine=vNoise(vec2(vUv.x*46.0+strandA*1.5,y*2.2-riftTime*2.6)),thread=smoothstep(.62,.95,fine);
+  float a=band*(0.07+0.80*silk*swirl+.55*thread)*smoothstep(.05,.85,vFace)*riftAlpha;
   if(a<0.008)discard;
-  vec3 col=mix(riftColorA,riftColorB,silk*0.75+0.15*(1.0-y));
+  vec3 col=mix(riftColorA,riftColorB,clamp(silk*0.55+thread*.6+0.35*(1.0-y)*(1.0-y),0.,1.));
   gl_FragColor=vec4(col*riftGlow,clamp(a,0.0,1.0));
  }
 }`;

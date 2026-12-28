@@ -197,7 +197,7 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,clear:ope
  function lane(x,z,dx,dz,length,half,fuse){const mark=freeMark();mark.kind=1;mark.x=x;mark.z=z;mark.dx=dx;mark.dz=dz;mark.length=length;mark.half=half;mark.fuse=fuse;mark.after=.18;lay(mark,(u,v)=>{const a=(u*2-1)*half*1.08,l=v*length;at.x=x+dx*l+dz*a;at.z=z+dz*l-dx*a;});return mark;}
 
  function take(kind,x,z,yaw,damage){const rite=rites.find(row=>!row.kind)??rites[0];rite.kind=kind;rite.t=0;rite.step=0;rite.x=x;rite.z=z;rite.yaw=yaw;rite.damage=damage;return rite;}
- function pillar(x,z,damage){const v=vfx();v?.ritePillar?.({x,y:ground(x,z),z},rules.pillars.radius,rules.pillars.height,witch);sound('pillar',{x,y:ground(x,z),z});}
+ function pillar(x,z,damage,marked=true){const v=vfx();v?.ritePillar?.({x,y:ground(x,z),z},rules.pillars.radius,rules.pillars.height,witch,{marked});sound('pillar',{x,y:ground(x,z),z});}
  // How far a shard flies from (x,z): to the end of its range, or to the rock before it.
  function flight(x,z,dx,dz){
   const range=rules.shards.range;from.x=x;from.z=z;from.y=to.y=ground(x,z);to.x=x+dx*range;to.z=z+dz*range;if(open(from,to)!==false)return range;
@@ -210,7 +210,7 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,clear:ope
  // The cast is over: the rite begins. origin: where she stands; aimAt: the place her circle marked.
  function begin(kind,{origin,aimAt,yaw=0,damage=30}){
   if(disposed)return;live=1;
-  if(kind==='pillars'){take(kind,aimAt.x,aimAt.z,yaw,damage);pillar(aimAt.x,aimAt.z,damage);return;}
+  if(kind==='pillars'){take(kind,aimAt.x,aimAt.z,yaw,damage);pillar(aimAt.x,aimAt.z,damage,false);return;}
   if(kind==='shards'){const y=(origin.y??ground(origin.x,origin.z))+1.15;take(kind,origin.x,origin.z,yaw,damage).y=y;loose(origin.x,y,origin.z,yaw,rules.shards.count,rules.shards.spread,rules.shards.gap);vfx()?.riteShardLaunch?.({x:origin.x,y,z:origin.z},yaw,witch);sound('shards',origin);return;}
   if(kind==='swords'){
    const R=rules.swords,start=random()*TAU,rite=take(kind,known.x,known.z,start,damage);
@@ -222,7 +222,7 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,clear:ope
  function runRite(rite,dt){
   rite.t+=dt;
   if(rite.kind==='pillars'){
-   const R=rules.pillars;while(rite.step<R.count-1&&rite.t>=rite.step*R.gap){rite.step++;const ahead=rite.step%2?R.lead:0,x=known.x+known.vx*ahead,z=known.z+known.vz*ahead,mark=disc(x,z,R.radius,R.fuse);mark.done='pillar';mark.damage=rite.damage;vfx()?.riteSeal?.({x,y:ground(x,z),z},R.radius*1.16,R.fuse+.45,witch);}
+   const R=rules.pillars;while(rite.step<R.count-1&&rite.t>=rite.step*R.gap){rite.step++;const ahead=rite.step%2?R.lead:0,x=known.x+known.vx*ahead,z=known.z+known.vz*ahead,mark=disc(x,z,R.radius,R.fuse);mark.done='pillar';mark.damage=rite.damage;vfx()?.riteSeal?.({x,y:ground(x,z),z},R.radius*1.16,R.fuse+1.0,witch);}
    if(rite.t>R.count*R.gap+R.fuse)rite.kind=null;
   }else if(rite.kind==='shards'){
    // A second, narrower handful after the first: aimed where the player stands, shown line by line, then let go along them.

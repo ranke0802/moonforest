@@ -1752,10 +1752,11 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     },
 
     // The pillar of atonement: out of her circle on the floor a shaft of light, and light thrown over the floor round it.
-    ritePillar(at, radius, height, isWitch = false) {
+    // marked: the circle it was announced by lies there still; a second one over it made a tangle of runes.
+    ritePillar(at, radius, height, isWitch = false, { marked = false } = {}) {
       const th = isWitch ? BOSS_SKILL_THEMES.elenaWitch : RITE_BLOOD, fy = floorAt(at.x, at.z, at.y);
       spawnBeam({ x: at.x, y: fy - 0.1, z: at.z, pitch: -Math.PI * 0.5, radius: radius * 0.56, length: height, dur: 0.95, ray: 0, additive: true, deep: th.deep, mid: th.mid, core: th.core });
-      spawnSeal({ x: at.x, y: fy, z: at.z, radius: radius * 1.55, dur: 1.15, kind: 0, sides: isWitch ? 4 : 3, rotSpeed: 1.2, deep: th.deep, mid: th.mid, core: th.core, accent: th.accent ?? th.crimson });
+      if (!marked) spawnSeal({ x: at.x, y: fy, z: at.z, radius: radius * 1.16, dur: 1.15, kind: 0, sides: isWitch ? 4 : 3, rotSpeed: 1.2, deep: th.deep, mid: th.mid, core: th.core, accent: th.accent ?? th.crimson });
       spawnSeal({ x: at.x, y: fy + 0.02, z: at.z, radius: radius * 2.5, dur: 0.85, kind: 4, deep: th.deep, mid: th.mid, core: th.core });
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * TAU + Math.random() * 0.3, spd = 1.4 + Math.random() * 2.6, up = i % 3 === 0;
