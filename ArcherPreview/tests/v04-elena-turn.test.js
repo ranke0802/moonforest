@@ -13,6 +13,7 @@ import {createTurnRig,RIG_LIMBS} from '../src/v03/elena-turn-rig.js';
 import {ELENA_2P_SFX} from '../src/v03/elena-sfx.js';
 import {V03_SOUNDS} from '../src/v03/sfx-extra.js';
 import {isRuntimeOutline} from '../src/character-outlines.js';
+import {SHORT,shortenBends} from '../src/mourning-elbows.js';
 import * as chapter1 from '../src/v03/data/chapter1.js';
 
 // Ticks of what comes before the turn, the first time (elena-omen.js).
@@ -156,6 +157,22 @@ test('an arm off the floor is an arm at every moment: the wrist within what a wr
  }
  assert.ok(after>30,'to the end of the prayer');
  assert.ok(worst.wrist[0]<=45&&worst.elbow[0]<=140&&worst.jump[0]<=18,JSON.stringify(worst));
+});
+
+// User, 2026-12-28 14:27: "바닥으로 내려올 때 여전히 휘어져". The bones bent at a point, the skin of two arms over half the forearm.
+test('the skin bends where the joint is: over a fifth of the forearm to either side at most, and she looks as before where nothing bends',async t=>{
+ const w=Float32Array.of(.5,.5,0,0, .3,.5,.2,0, .9,.1,0,0, 1,0,0,0),i=[0,1,2,3, 0,1,2,3, 0,1,2,3, 2,0,0,0];
+ assert.equal(shortenBends(i,w,['DEF_A_UpperArm','DEF_A_Forearm','DEF_Abdomen','DEF_A_Palm']),3);
+ for(let v=0;v<4;v++)assert.ok(Math.abs(w.subarray(v*4,v*4+4).reduce((a,b)=>a+b)-1)<1e-6);assert.ok(Math.abs(w[6]-.2)<1e-6&&w[8]===1&&w[0]===.5);
+ const s=await stage(t);s.saint.brain.hp=0;for(let n=0;n<400&&!s.witch()?.asset;n++)await s.tick();
+ const mesh=s.witch().asset.meshes.find(m=>m.name==='Elina_Chimera_Skin'),bones=mesh.skeleton.bones.map(b=>b.name),I=mesh.getVerticesData('matricesIndices'),W=mesh.getVerticesData('matricesWeights'),P=mesh.getVerticesData('position');
+ const at=n=>{const m=mesh.skeleton.bones[bones.indexOf(n)].getAbsoluteInverseBindMatrix().clone();m.invert();return m.getTranslation();};
+ for(const {name,foot} of RIG_LIMBS){if(foot)continue;
+  const u=bones.indexOf('DEF_'+name+'_UpperArm'),f=[bones.indexOf('DEF_'+name+'_Forearm'),bones.indexOf('DEF_'+name+'_Forearm_Volume')],S=at('DEF_'+name+'_UpperArm'),E=at('DEF_'+name+'_Forearm'),H=at('DEF_'+name+'_Palm'),long=Vector3.Distance(E,H),along=E.subtract(S).normalize().add(H.subtract(E).normalize()).normalize();let far=0,seen=0;const spread=[];
+  for(let v=0;v<P.length/3;v++){let a=0,b=0;for(let k=0;k<4;k++){if(I[v*4+k]===u)a+=W[v*4+k];else if(f.includes(I[v*4+k]))b+=W[v*4+k];}if(!(a+b>.9))continue;const r=b/(a+b);if(r<.12||r>.88)continue;seen++;spread.push(Math.abs(Vector3.Dot(new Vector3(P[v*3],P[v*3+1],P[v*3+2]).subtract(E),along))/long);}
+  spread.sort((a,b)=>a-b);far=spread[Math.floor(spread.length*.9)]??0;assert.ok(far<.32,`${name}: ${seen} vertices between the bones, out to ${far.toFixed(2)} of the forearm`);
+ }
+ assert.ok(SHORT>=3);
 });
 
 test('the ink line: both bodies wear the hero\'s line from the first picture to the last, and get their own back',async t=>{

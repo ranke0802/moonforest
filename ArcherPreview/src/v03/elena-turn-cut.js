@@ -10,6 +10,7 @@ const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,ease=v=>{v=clamp(v);return v*v*(3-2*v);},
 // A push that sticks and gives: fast, over its goal, back.
 const push=u=>{u=clamp(u);return 1-Math.exp(-6*u)*Math.cos(8.5*u)*(1-u);};
 
+const ELBOW_UP=1.8,STRETCH=.2;
 export const TURN_CUT=Object.freeze({
  // Beats: she kneels in the hush; the swelling; it has closed over her (the witch is brought into it here and the
  // clock waits for her if she is late); the crawl; the rise; the prayer; the domain bursts.
@@ -131,7 +132,7 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
  // How low she lies: deep in the flesh, then (all her limbs down) heaved up through it.
  const low=b=>b<OPEN?-1.20:mix(-2.25,-.90,.35*push(span(b,9.90,10.5))+.35*ease(span(b,9.96,10.4))+.3*ease(span(b,10.36,10.78)));
  function limbs(b,t){
-  const R=rig.limbs,S0=limbScale(b),grow=S0/rig.body.scale,open=ease(span(b,13.4,15.05))*(1-ease(span(b,cut.end+.0,cut.end+2.3)));
+  const R=rig.limbs,S0=limbScale(b),grow=S0/rig.body.scale,open=ease(span(b,13.4,15.05))*(1-ease(span(b,cut.end+.05,cut.end+2.75)));
   for(let i=0;i<R.length;i++){
    const l=R[i],w=l.want,c=cut.limbs[i];if(!c)continue;
    const inside=span(b,c.press,c.split),out=span(b,c.split,c.land);
@@ -160,10 +161,11 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
    const s=row.at[0],f=row.at[2],x=wx(s,f),z=wz(s,f),y=place.y+row.at[1]+.04*Math.sin(t*1.1+k);
    // Round the shoulder, as an arm goes up and comes down: in a straight line the hand went past the shoulder and the arm shut like a hose.
    const S=l.shoulder,ax=l.home.x-S.x,ay=l.home.y-S.y,az=l.home.z-S.z,bx=x-S.x,by=y-S.y,bz=z-S.z,la=Math.hypot(ax,ay,az)||1,lb=Math.hypot(bx,by,bz)||1,side=.9*Math.sin(Math.PI*o)*Math.sign(row.at[0]);
-   let gx=mix(ax/la,bx/lb,o)+side*place.c,gy=mix(ay/la,by/lb,o),gz=mix(az/la,bz/lb,o)-side*place.s;const g=mix(la,lb,o)/(Math.hypot(gx,gy,gz)||1);
+   let gx=mix(ax/la,bx/lb,o)+side*place.c,gy=mix(ay/la,by/lb,o),gz=mix(az/la,bz/lb,o)-side*place.s;const g=mix(la,lb,o)*(1+STRETCH*Math.pow(Math.sin(Math.PI*o),.6))/(Math.hypot(gx,gy,gz)||1);
    w.x=S.x+gx*g;w.y=S.y+gy*g;w.z=S.z+gz*g;w.own=0;w.reach=ease(o*1.5);w.claw=-.22*o;
-   // The elbow's side: named (row.elbow), so that the arm folds as an arm does.
-   const e=row.elbow;w.px=e[0]*place.c+e[2]*place.s;w.py=e[1];w.pz=-e[0]*place.s+e[2]*place.c;w.bend=o;
+   // The elbow's side: named (row.elbow), so that the arm folds as an arm does. On the way it stands up over the hand: turned away
+   // from the picture it could not be seen, and the arm looked like one bow (user, 2026-12-28 14:27: "바닥으로 내려올 때 여전히 휘어져").
+   const e=row.elbow,high=Math.sin(Math.PI*o);w.px=e[0]*place.c+e[2]*place.s;w.py=e[1]+ELBOW_UP*high;w.pz=-e[0]*place.s+e[2]*place.c;w.bend=Math.max(o,high);
   }
  }
  // ── her body ──

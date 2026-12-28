@@ -10,6 +10,7 @@ import { attachCharacterOutlines, attachCharacterOutlinesAsync, isRuntimeOutline
 import { applyMonsterToon } from './monster-toon.js';
 import { applyElenaStyle } from './elena-style.js';
 import {applyMourningElenaLook} from './mourning-elena-look.js';
+import {bendAtTheJoint} from './mourning-elbows.js';
 import {installMourningHairGuides} from './mourning-hair-guides.js';
 import {prepareNpcInteriorInk} from './character-interior-ink.js';
 import {prepareActorCameraCullingAsync} from './mourning-camera-culling.js';
@@ -228,7 +229,7 @@ export class BossEncounter {
     this.assetPrepared=true;this.preparationStats=preparation.stats;this.preparationPhase('model');return this.asset;
   }
   preparePaint(){
-    if(this.kind==='elena'&&this.phase===2){applyMourningElenaLook(this.asset,this.actor,this.config);return;}
+    if(this.kind==='elena'&&this.phase===2){bendAtTheJoint(this.asset.meshes);applyMourningElenaLook(this.asset,this.actor,this.config);return;}
     applyMonsterToon(this.asset);if(this.kind==='elena')applyElenaStyle(this.asset,{v03Sharpen:!!this.world?.gameplayV03});
   }
   prepareAnimator(){const animator=this.createAnimator();if(this.kind==='elena'&&this.phase===2)installMourningHairGuides(animator);return animator;}
