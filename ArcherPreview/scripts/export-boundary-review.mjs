@@ -31,7 +31,7 @@ for(const [id,config]of Object.entries(configs)){
  for(const key of['extensionsUsed','extensionsRequired'])g[key]=(g[key]??[]).filter(n=>!['KHR_texture_basisu','EXT_texture_webp','EXT_meshopt_compression'].includes(n));
  await writeFile(resolve(folder,'review.gltf'),JSON.stringify(g));
 }
-const grounds={};for(const[id,config]of Object.entries({beforeVillage:before.villageGround,beforePlains:before.plainsGround,afterVillage:await read(resolve(assets,'village-ground.json')),afterPlains:await read(resolve(assets,'great-plains-ground.json'))})){
+const grounds={};for(const[id,config]of Object.entries({beforeVillage:before.villageGround,beforePlains:before.plainsGround,afterVillage:await read(resolve(assets,'village-ground.json')),afterPlains:await read(resolve(assets,'great-plains-ground-r2.json'))})){
  const png=resolve(out,id+'.png'),r=spawnSync(ktx,['extract','--transcode','rgba8','--level','0',resolve(assets,config.color.url),png],{encoding:'utf8',windowsHide:true});if(r.status!==0)throw Error(r.stderr);grounds[id]={path:png,span:config.span};
 }
 const villageTerrain=createVillageTerrain(),plainsTerrain=createGreatPlainsTerrain();

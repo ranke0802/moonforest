@@ -201,5 +201,5 @@ test('0.3 monster-forest realizes the goblin camp and cave approach continuity a
   const vEntry=JSON.parse(readFileSync(new URL('../src/authored-map-index.json',import.meta.url),'utf8')).maps.village;
   const vDoc=JSON.parse(readFileSync(new URL('../public/'+vEntry.path,import.meta.url),'utf8'));
   const vBase=createBasePlacementManifest('village',{catalog:ASSET_CATALOG,placements:town03});
-  assert.equal(vBase.baseRevision,vDoc.baseRevision,'village.r23.json stays compatible');
+  assert.equal(vBase.baseRevision,vDoc.baseRevision,'village.r24.json stays compatible');
 });

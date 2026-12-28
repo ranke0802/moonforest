@@ -44,7 +44,7 @@ test('sparse compression capabilities reserve actual RGBA fallback, never ASTC s
 });
 test('every published mobile tier stays within 2K and references exact bounded KTX bytes without changing original geometry',()=>{
  let count=0;
- for(const name of ['village','great-plains','monster-forest','witch-cave','village-plains-outskirts']){
+ for(const name of ['village','great-plains','monster-forest','witch-cave','village-plains-outskirts-r2']){
   const manifest=JSON.parse(readFileSync(new URL('../public/assets/'+name+'.json',import.meta.url),'utf8'));
   for(const [id,c] of Object.entries(manifest.assets)){
    if(protectedSceneryTexture(id,c))assert.equal(c.mobileHighTextures,undefined,id);

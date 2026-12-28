@@ -6180,7 +6180,7 @@ export const ASSET_CATALOG = {
             "assetKey": "firewood"
           },
           {
-            "manifest": "assets/village-plains-outskirts.json",
+            "manifest": "assets/village-plains-outskirts-r2.json",
             "assetKey": "firewood"
           },
           {
@@ -8206,7 +8206,7 @@ export const ASSET_CATALOG = {
             "assetKey": "handcart"
           },
           {
-            "manifest": "assets/village-plains-outskirts.json",
+            "manifest": "assets/village-plains-outskirts-r2.json",
             "assetKey": "handcart"
           },
           {
@@ -10654,7 +10654,7 @@ export const ASSET_CATALOG = {
             "assetKey": "rock-01-mossy-boulder"
           },
           {
-            "manifest": "assets/village-plains-outskirts.json",
+            "manifest": "assets/village-plains-outskirts-r2.json",
             "assetKey": "rock-01-mossy-boulder"
           },
           {
@@ -10841,7 +10841,7 @@ export const ASSET_CATALOG = {
             "assetKey": "rock-02-jagged-outcrop"
           },
           {
-            "manifest": "assets/village-plains-outskirts.json",
+            "manifest": "assets/village-plains-outskirts-r2.json",
             "assetKey": "rock-02-jagged-outcrop"
           },
           {
@@ -11159,7 +11159,7 @@ export const ASSET_CATALOG = {
             "assetKey": "tree-01-round-oak"
           },
           {
-            "manifest": "assets/village-plains-outskirts.json",
+            "manifest": "assets/village-plains-outskirts-r2.json",
             "assetKey": "tree-01-round-oak"
           },
           {
@@ -11345,7 +11345,7 @@ export const ASSET_CATALOG = {
             "assetKey": "tree-02-slender-pine"
           },
           {
-            "manifest": "assets/village-plains-outskirts.json",
+            "manifest": "assets/village-plains-outskirts-r2.json",
             "assetKey": "tree-02-slender-pine"
           },
           {
@@ -11871,13 +11871,13 @@ export const ASSET_CATALOG = {
         "static"
       ],
       "runtime": {
-        "manifest": "assets/village-plains-outskirts.json",
+        "manifest": "assets/village-plains-outskirts-r2.json",
         "assetKey": "village-plains-outskirts-ground",
         "model": "assets/content/6ee4f5103dce45d72dc72063fa3eb412f1c48d01c84c8a9859e0e16678668cc0.gltf",
         "lodLevel": 0,
         "sources": [
           {
-            "manifest": "assets/village-plains-outskirts.json",
+            "manifest": "assets/village-plains-outskirts-r2.json",
             "assetKey": "village-plains-outskirts-ground"
           }
         ]
@@ -13542,13 +13542,13 @@ export const ASSET_CATALOG = {
         "static"
       ],
       "runtime": {
-        "manifest": "assets/village-plains-outskirts.json",
+        "manifest": "assets/village-plains-outskirts-r2.json",
         "assetKey": "waypost",
         "model": "assets/content/16c0bd4793689fa4e5d2e9031e23ca9c998749ee38b6bfbb8749034c50583b11.gltf",
         "lodLevel": 0,
         "sources": [
           {
-            "manifest": "assets/village-plains-outskirts.json",
+            "manifest": "assets/village-plains-outskirts-r2.json",
             "assetKey": "waypost"
           },
           {

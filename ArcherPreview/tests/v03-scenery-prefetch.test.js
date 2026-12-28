@@ -20,7 +20,7 @@ test('0.3 prepares only used inputs, while the real GLTF hook still selects each
   const previous={fetch:globalThis.fetch,caches:globalThis.caches,location:globalThis.location};
   const fetched=[],checked=[],engine=new NullEngine(),scene=new Scene(engine);
   const world={scene,camera:new ArcRotateCamera('startup',1,1,15,Vector3.Zero(),scene),terrain:{heightAt:()=>0},
-    placements:[],mapId:'great-plains',environmentManifest:'great-plains',groundManifest:'great-plains-ground',gameplayV03:true};
+    placements:[],mapId:'great-plains',environmentManifest:'great-plains',groundManifest:'great-plains-ground-r2',gameplayV03:true};
   const href=path=>new URL(path,root).href,relative=url=>'.'+new URL(url).pathname.slice('/assets'.length);
   const bodies=new Map(),cache={match:async url=>{const path=relative(url);checked.push(path);return cached.has(path)?new Response(bodies.get(path)):undefined;},
     put:async(url,response)=>{const path=relative(url);bodies.set(path,await response.arrayBuffer());cached.add(path);}};

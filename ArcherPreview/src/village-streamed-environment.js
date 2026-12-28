@@ -4,7 +4,7 @@ import {readMapManifest} from './map-manifests.js';
 import {villagePlacements} from './fixed-layouts.js';
 import {plainsGateAssets,forestCampAssets,villageWorksAssets} from './v03/settlement-scenery.js';
 import {vistaRenderPlacements} from './v03/scenery-diagnostics.js';
-import outskirtsManifest from '../public/assets/village-plains-outskirts.json' with {type:'json'};
+import outskirtsManifest from '../public/assets/village-plains-outskirts-r2.json' with {type:'json'};
 import {applyVillagePlainsOutskirtsGround,isVillagePlainsOutskirtsGround} from './village-plains-outskirts-ground.js';
 import {createVillageTransform} from './village-transform.js';
 import {placementBounds,villageDemand,VillageGeometryStreaming} from './village-demand.js';

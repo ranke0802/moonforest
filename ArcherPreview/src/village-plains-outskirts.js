@@ -1,4 +1,4 @@
-import manifest from '../public/assets/village-plains-outskirts.json' with {type:'json'};
+import manifest from '../public/assets/village-plains-outskirts-r2.json' with {type:'json'};
 import {plainsToVillage,VILLAGE_PLAINS_BOUNDARY} from './village-plains-boundary.js';
 
 // A small reciprocal vista, beyond the unchanged village ground/exit road.

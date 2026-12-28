@@ -25,8 +25,8 @@ test('dead manifests and >2048 outskirts / 4K village-approach files are exclude
   assert.equal(gpStr.includes('df3020b42f478be68e9b079e117b51aaede96720eda78391fac3e7f1d7c03041.ktx2'), false);
   assert.equal(gpStr.includes('bc70ff9e9c809de821a746d2d364643ff29043ebbe236a20d5e520c81af94aa6.gltf'), false);
 
-  const outskirts = json('village-plains-outskirts.json');
-  const scannedOutskirts = editionScan('village-plains-outskirts.json', outskirts);
+  const outskirts = json('village-plains-outskirts-r2.json');
+  const scannedOutskirts = editionScan('village-plains-outskirts-r2.json', outskirts);
   assert.ok(scannedOutskirts.resources.length < outskirts.resources.length, 'dropped wide highTextures from outskirts top-level resources');
 });
 

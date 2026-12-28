@@ -26,6 +26,7 @@
 //     error, a lost context, STAGE_IDLE_MS away from the road, scene disposal.
 // Lifetime: scene-wide. Besides those containers it keeps numbers and strings;
 // the plan arrays live only inside one run.
+import {groundManifestOf} from '../ground-manifest.js';
 import {fetchFallen,newFallen} from './fallen-elena.js';
 import {mapPortals,mapForCharacter} from '../map-route.js';
 import {readMapManifest} from '../map-manifests.js';
@@ -141,7 +142,7 @@ export async function nextMapResources(world,portal,base,{signal,pause=nextTask}
   // In 0.4 the resident of the cave is the saint in her robe, with files of her own (fallen-elena.js).
   const read=name=>readMapManifest(new URL(name+'.json',base),{signal}),robed=world.edition==='moonforest-0.4'&&newFallen();
   await prepareFixedLayouts(fixedLayoutsForCharacter(destination));check();
-  const [original,index,ground,resident]=await Promise.all([read(mapId),read('resource-index'),read(mapId+'-ground'),mapId==='witch-cave'&&!robed?read('elena'):null]);check();if(robed&&mapId==='witch-cave')fetchFallen();
+  const [original,index,ground,resident]=await Promise.all([read(mapId),read('resource-index'),read(groundManifestOf(mapId)),mapId==='witch-cave'&&!robed?read('elena'):null]);check();if(robed&&mapId==='witch-cave')fetchFallen();
   // The destination as the range and vista rules see it. Every other field
   // (view distance, feature switches, device) is this world's.
   const there=Object.create(world,{mapId:{value:mapId},plains:{value:mapId==='great-plains'},cave:{value:mapId==='witch-cave'},forest:{value:mapId==='monster-forest'}});

@@ -1,3 +1,4 @@
+import {groundManifestOf} from './ground-manifest.js';
 import { ArcRotateCamera, Color3, Color4, DirectionalLight, DynamicTexture, HemisphericLight, MeshBuilder, Scene, ShadowGenerator, StandardMaterial, Vector3 } from '@babylonjs/core';
 import { ArenaNavigation } from './navigation.js';
 import { FOREST_OBSTACLES, TRAINING_OBSTACLES } from './forest-layout.js';
@@ -182,7 +183,7 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   }
   for(const mat of [ringMaterial,moteMaterial])mat.freeze();
   const mapId=plains?'great-plains':cave?'witch-cave':forest?'monster-forest':village?'village':'training';
-  const world={ground,forest,cave,plains,mapId,sceneInputMode:'manual-game',environmentManifest:mapId==='training'?'village':mapId,groundManifest:(mapId==='training'?'village':mapId)+'-ground',placements:plains?plainsPlacements():cave?CAVE_PLACEMENTS:forest?FOREST_PLACEMENTS:village?villageWithOutskirts():undefined,trainingSpawn:plains?{x:-55,z:37}:cave?caveTrainingSpawn:null,scene,camera,shadows,lighting,terrain,sky,mountains,village,villagePolicy,touchDevice,floorMaterial:material,
+  const world={ground,forest,cave,plains,mapId,sceneInputMode:'manual-game',environmentManifest:mapId==='training'?'village':mapId,groundManifest:groundManifestOf(mapId==='training'?'village':mapId),placements:plains?plainsPlacements():cave?CAVE_PLACEMENTS:forest?FOREST_PLACEMENTS:village?villageWithOutskirts():undefined,trainingSpawn:plains?{x:-55,z:37}:cave?caveTrainingSpawn:null,scene,camera,shadows,lighting,terrain,sky,mountains,village,villagePolicy,touchDevice,floorMaterial:material,
     setMotesVisible(visible){if(motesVisible===visible)return;motesVisible=visible;for(const mote of motes)mote.mesh.setEnabled(visible);},
     tick(time){if(!this.cave){const camAlpha=Number.isFinite(camera?.alpha)?camera.alpha:0;const skyYawOffset=this.gameplayV03?camAlpha*SKY_YAW_DAMP:0;const mountainYawOffset=FAR_BACKDROP_YAW_DAMP&&this.gameplayV03?camAlpha*FAR_BACKDROP_YAW_DAMP:0;sky.tick(time,skyYawOffset);if(mountains?.metadata?.paintedPanorama&&mountains.material?.setFloat)mountains.material.setFloat('uYawOffset',mountainYawOffset);if(motesVisible)for(const mote of motes)mote.mesh.position.y=mote.y+Math.sin(time*.3+mote.phase)*.12;}this.caveAtmosphere?.tick(time);this.plainsDecor?.tick(time);}};
   world.gameplayV03=gameplayV03;
@@ -209,7 +210,7 @@ export function replaceWorldMap(world,character,{deferNavigationWarm=false}={}){
   world.lighting?.releaseRenderLists?.();
   Object.assign(world.terrain,cachedMapTerrain(world.scene.getEngine(),mapTerrainFactory(plains?'great-plains':cave?'witch-cave':forest?'monster-forest':'village',world.gameplayV03)));
   const mapId=plains?'great-plains':cave?'witch-cave':forest?'monster-forest':'village';
-  Object.assign(world,{forest,cave,plains,mapId,environmentManifest:mapId,groundManifest:mapId+'-ground',placements:mapPlacements(mapId),trainingSpawn:plains?{x:-55,z:37}:cave?caveTrainingSpawn:null,environment:null});
+  Object.assign(world,{forest,cave,plains,mapId,environmentManifest:mapId,groundManifest:groundManifestOf(mapId),placements:mapPlacements(mapId),trainingSpawn:plains?{x:-55,z:37}:cave?caveTrainingSpawn:null,environment:null});
   installSettlementLayout(world);
   configureOutdoorVista(world,{village:true,plains,villageNotch:!forest&&!cave&&!plains});
   world.setMotesVisible(!cave);

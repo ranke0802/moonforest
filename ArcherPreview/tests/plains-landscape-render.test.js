@@ -27,7 +27,7 @@ test('694 retained tufts use the approved 1455-triangle geometry and one native 
  const addedSourceIds=Object.keys(manifest.assets).filter(id=>!baseline.assetGraphs[id]).sort();assert.deepEqual(addedSourceIds,['forest-04-poison-fungi','forest-05-thorn-bramble']);for(const id of addedSourceIds)assert.deepEqual(manifest.assets[id],forest.assets[id],'native forest foliage reuses its existing complete source graph');assert.equal(manifest.placementCount,PLAINS_PLACEMENTS.length);
  for(const name of ['warrior-v3.json','warrior-v3-ios.json'])assert.equal(read(name).textureProfile.maxSize,8192);
  for(const asset of Object.values(manifest.assets))assert.ok(!asset.highTextures||asset.highTextures.textures.albedo.width<=4096);
- const ground=read('great-plains-ground.json');assert.equal(ground.color.width,2048);assert.equal(ground.color.height,2048);assert.deepEqual(ground.detail,read('village-ground.json').detail);
+ const ground=read('great-plains-ground-r2.json');assert.equal(ground.color.width,2048);assert.equal(ground.color.height,2048);assert.deepEqual(ground.detail,read('village-ground.json').detail);
  const engine=new NullEngine({renderWidth:1280,renderHeight:720}),scene=new Scene(engine);engine.getCaps().instancedArrays=true;scene.useRightHandedSystem=true;
  const camera=new ArcRotateCamera('grass-budget',1,1.1,17,Vector3.Zero(),scene);camera.maxZ=650;
  const world={scene,camera,terrain:createGreatPlainsTerrain(),plains:true,mapId:'great-plains',plainsViewDistance:2.4,touchDevice:false,lighting:{direction:Vector3.Up(),shadowsActive:false}};applyPlainsViewDistance(world,2.4);

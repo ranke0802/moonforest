@@ -13,7 +13,7 @@ import {approvedSceneryVersion,APPROVED_SCENERY_CAPS,SCENERY_BUDGET_REVISION,SCE
 const root=resolve(import.meta.dirname,'..'),sha=bytes=>createHash('sha256').update(bytes).digest('hex'),slash=value=>value.replaceAll('\\','/');
 const maps=['village','great-plains','monster-forest','witch-cave'];
 const layouts={'village':VILLAGE_PLACEMENTS,'great-plains':PLAINS_PLACEMENTS,'monster-forest':FOREST_PLACEMENTS,'witch-cave':CAVE_PLACEMENTS};
-export const CATALOG_MANIFESTS=['village','village-plains-outskirts','great-plains','monster-forest','witch-cave','quest-props','environment','guardian-bear','hooded-goblin','alpha-wolf','elena','mourning-elena','character','warrior','warrior-v2','warrior-v3','warrior-v3-ios'];
+export const CATALOG_MANIFESTS=['village','village-plains-outskirts-r2','great-plains','monster-forest','witch-cave','quest-props','environment','guardian-bear','hooded-goblin','alpha-wolf','elena','mourning-elena','character','warrior','warrior-v2','warrior-v3','warrior-v3-ios'];
 const actors=new Set(['guardian-bear','hooded-goblin','alpha-wolf','elena','mourning-elena']),players=new Set(['character','warrior','warrior-v2','warrior-v3','warrior-v3-ios']);
 
 const canonicalCatalogValue=value=>Array.isArray(value)?value.map(canonicalCatalogValue):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonicalCatalogValue(value[key])])):value;
@@ -79,9 +79,9 @@ export async function buildAssetCatalog({projectRoot=root}={}){
     for(const [assetId,config]of Object.entries(configs)){
       const primary=config.model??config.lods?.find(l=>l.level===0)?.model??config.lods?.[0]?.model;if(!primary)continue;
       const model=catalogRuntimePath(manifestPath,primary),info=await modelInfo(model),version=(isActor||info.skinned||info.clips>0)&&config.version?String(config.version):approvedSceneryVersion(assetId,config,info),key=assetId+'@'+version;
-      const availableMaps=name==='village-plains-outskirts'?['village']:maps.includes(name)?[name]:[];
+      const availableMaps=name==='village-plains-outskirts-r2'?['village']:maps.includes(name)?[name]:[];
       let usedMaps=availableMaps.filter(map=>layouts[map].some(p=>p.asset===assetId));
-      if(name==='village-plains-outskirts'&&(manifest.placements??[]).some(p=>p.asset===assetId))usedMaps=['village'];
+      if(name==='village-plains-outskirts-r2'&&(manifest.placements??[]).some(p=>p.asset===assetId))usedMaps=['village'];
       if(name==='quest-props')usedMaps=[...new Set(CHAPTER_POINTS.filter(p=>p.model===assetId).map(p=>p.map))];
       if(actors.has(name))usedMaps=name==='elena'||name==='mourning-elena'?['witch-cave']:maps;
       if(players.has(name))usedMaps=maps;

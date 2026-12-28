@@ -101,5 +101,5 @@ subprocess.run([str(ktx),'create','--format','R8G8B8A8_SRGB','--encode','basis-l
 data=target.read_bytes();url='./content/'+hashlib.sha256(data).hexdigest()+'.ktx2';(assets/url).write_bytes(data)
 v=json.loads((assets/'village-ground.json').read_text());detail=v['detail']
 manifest={**v,'span':span,'color':{'url':url,'width':size,'height':size,'bytes':len(data),'codec':'etc1s','alpha':True,'gpuBlockBytes':16},'resources':[url,detail['url']],'method':'plains-village-palette-brushwork-own-roads-lookout-and-stream'}
-(assets/'great-plains-ground.json').write_text(json.dumps(manifest,indent=2)+'\n')
+(assets/'great-plains-ground-r2.json').write_text(json.dumps(manifest,indent=2)+'\n')
 print(json.dumps({'bytes':len(data),'span':span,'paidCalls':0}))

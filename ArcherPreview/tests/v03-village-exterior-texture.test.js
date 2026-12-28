@@ -31,7 +31,7 @@ test('the 2K exterior uses the original encoded mips and identical geometry and 
     assert.equal(createHash('sha256').update(data).digest('hex'),name.split('.')[0]);
   }
   assert.equal(mobile.level.bytes,mobile.level.resources.reduce((n,path)=>n+bytes(path).length,0));
-  for(const config of Object.values(json('village-plains-outskirts.json').assets)){
+  for(const config of Object.values(json('village-plains-outskirts-r2.json').assets)){
     assert.deepEqual(villageLodSources(config,true,true),villageLodSources(config,true,false));
   }
   assert.deepEqual(villageLodSources(exterior,true,false),[exterior.mobileNear,...exterior.lods.slice(1)]);
@@ -61,7 +61,7 @@ for(const touchDevice of [true,false]){
     const scene=new Scene(engine), p=PLAINS_PLACEMENTS.find(p=>p.asset==='village-approach');
     const camera=new ArcRotateCamera('exterior',1,1.1,20,new Vector3(p.x,greatPlainsHeight(p.x,p.z)+3,p.z),scene);
     const world={scene,camera,placements:[p],terrain:{heightAt:greatPlainsHeight},mapId:'great-plains',
-      environmentManifest:'great-plains',groundManifest:'great-plains-ground',plains:true,gameplayV03:true,touchDevice};
+      environmentManifest:'great-plains',groundManifest:'great-plains-ground-r2',plains:true,gameplayV03:true,touchDevice};
     // Every 0.3 device takes the 2048 exterior since 2026-12-04 (user: nothing above 2K); the 4096 atlas is never requested.
     const chosen=small, unused=full;
     for(let visit=0;visit<2;visit++){

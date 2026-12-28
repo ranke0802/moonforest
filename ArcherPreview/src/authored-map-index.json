@@ -8,9 +8,9 @@
       "baseRevision": "base-v1-6fc3db2cf9acf956"
     },
     "village": {
-      "path": "authored/maps/village.r23.json",
-      "sha256": "3602ccb42eb0331c958f7ea9dc78690bc327a01348b6fd1405ee0e47d1f72eaf",
-      "revision": 23,
+      "path": "authored/maps/village.r24.json",
+      "sha256": "d3a3b0a2f9604460d27c2ba1c4c65e6b3b71059a96ff78f2e674825ef5890a45",
+      "revision": 24,
       "baseRevision": "base-v1-a7626a4cc2ce6f68"
     }
   }

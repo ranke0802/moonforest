@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-MAPS = ('village', 'great-plains', 'monster-forest', 'witch-cave', 'village-plains-outskirts')
+MAPS = ('village', 'great-plains', 'monster-forest', 'witch-cave', 'village-plains-outskirts-r2')
 def read(path): return json.loads(path.read_text(encoding='utf-8'))
 def write(path, data): path.write_text(json.dumps(data, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
 def digest(data): return hashlib.sha256(data).hexdigest()

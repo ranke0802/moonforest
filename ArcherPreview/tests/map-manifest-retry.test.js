@@ -19,7 +19,7 @@ function clock(){
  };
 }
 function mapWorld(){
- return {mapId:'great-plains',gameplayV03:true,groundManifest:'great-plains-ground',
+ return {mapId:'great-plains',gameplayV03:true,groundManifest:'great-plains-ground-r2',
   scene:{onDisposeObservable:new Observable()},villagePrepared:{resources:[],plan:[]}};
 }
 test('the plains download stage continues after a real HTTP 503 from the resource index',async t=>{
@@ -27,7 +27,7 @@ test('the plains download stage continues after a real HTTP 503 from the resourc
   calls.push(req.url);
   if(req.url==='/resource-index.json'&&calls.filter(s=>s===req.url).length===1){res.writeHead(503);res.end();return;}
   res.setHeader('Content-Type','application/json');
-  const file=req.url==='/resource-index.json'?'resource-index.json':'great-plains-ground.json';
+  const file=req.url==='/resource-index.json'?'resource-index.json':'great-plains-ground-r2.json';
   res.end(readFileSync(new URL('../public/assets/'+file,import.meta.url)));
  });
  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>{server.closeAllConnections();return new Promise(resolve=>server.close(resolve));});
@@ -35,7 +35,7 @@ test('the plains download stage continues after a real HTTP 503 from the resourc
  t.mock.method(ResourceDownloads.prototype,'prepare',async()=>({complete:true,total:0,cached:0}));
  const before=manifestReadStats.retries;
  await prepareMapResources(world,new URL('http://127.0.0.1:'+server.address().port+'/'));
- assert.equal(calls.filter(s=>s==='/resource-index.json').length,2);assert.equal(calls.filter(s=>s==='/great-plains-ground.json').length,1);
+ assert.equal(calls.filter(s=>s==='/resource-index.json').length,2);assert.equal(calls.filter(s=>s==='/great-plains-ground-r2.json').length,1);
  assert.equal(manifestReadStats.retries-before,1);assert.equal(manifestReadStats.lastStatus,200);
  assert.deepEqual(manifestReadStats.lastFailure,{file:'resource-index.json',status:503,attempt:1});
  assert.equal(world.startupResources.initialLodModels,0);

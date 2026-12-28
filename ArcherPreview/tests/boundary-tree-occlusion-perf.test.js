@@ -17,7 +17,7 @@ import {forestToPlains} from '../src/plains-forest-boundary.js';
 const base=new URL('../public/assets/',import.meta.url),manifest=name=>JSON.parse(readFileSync(new URL(name+'.json',base),'utf8'));
 const tall=new Set(['watchtower','well','market-stall','covered-wagon','wood-03-plank-gate']);
 const contexts=[
- {name:'village',records:[...VILLAGE_PLACEMENTS,...VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS],config:{...manifest('village').assets,...manifest('village-plains-outskirts').assets},village:true},
+ {name:'village',records:[...VILLAGE_PLACEMENTS,...VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS],config:{...manifest('village').assets,...manifest('village-plains-outskirts-r2').assets},village:true},
  {name:'plains',records:PLAINS_PLACEMENTS,config:manifest('great-plains').assets,plains:true},
  {name:'forest',records:FOREST_PLACEMENTS,config:manifest('monster-forest').assets,forest:true},
  {name:'cave',records:CAVE_PLACEMENTS,config:manifest('witch-cave').assets,cave:true},
@@ -33,7 +33,7 @@ function oldUpdate(o,camera,player,dt,dimensions){
 test('village reciprocal scenery is disabled at distance and re-enabled when actually visible',()=>{
  const engine=new NullEngine({renderWidth:1000,renderHeight:600}),scene=new Scene(engine),camera=new FreeCamera('camera',new Vector3(0,4,-500),scene);
  const world={scene,camera,mapId:'village',touchDevice:true,terrain:{heightAt:()=>0},lighting:{shadowsActive:false},shadows:{addShadowCaster(){},removeShadowCaster(){}}};
- const configs=manifest('village-plains-outskirts').assets;
+ const configs=manifest('village-plains-outskirts-r2').assets;
  const records=VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS.map(placement=>{const config=configs[placement.asset],{root}=createVillageTransform(world,placement,config),bounds=placementBounds(world,placement,config);return {root,placement,bounds,min:bounds.min,max:bounds.max,meshes:[]};});
  let visibility;
  try{

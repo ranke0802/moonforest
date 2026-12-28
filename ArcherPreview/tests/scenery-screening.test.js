@@ -46,7 +46,7 @@ function fixture(t,map){
   const scene=new Scene(engine);scene.useRightHandedSystem=true;
   const [placements,terrainFactory]=map==='great-plains'?[PLAINS_PLACEMENTS,createGreatPlainsTerrain]:map==='monster-forest'?[FOREST_PLACEMENTS,createMonsterForestTerrain]:map==='witch-cave'?[CAVE_PLACEMENTS,createWitchCaveTerrain]:[[...VILLAGE_PLACEMENTS,...VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS],createVillageTerrain];
   const world={scene,placements,terrain:terrainFactory(),touchDevice:true,camera:new ArcRotateCamera('view',0,1,9.44,Vector3.Zero(),scene)};
-  const original=read(map+'.json'),outskirts=map==='village'?read('village-plains-outskirts.json'):null;
+  const original=read(map+'.json'),outskirts=map==='village'?read('village-plains-outskirts-r2.json'):null;
   const manifest=outskirts?{...original,assets:{...original.assets,...outskirts.assets}}:original;
   const assets=new Map(),sources=new Map();let declaredPrimitives=0;
   for(const [id,config]of Object.entries(manifest.assets)){

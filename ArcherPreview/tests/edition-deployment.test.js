@@ -43,7 +43,7 @@ test('retired manifests: none is one a 0.3 player, monster, resident or boss is 
 
 test('no 0.3 scenery promotion asks for a texture the scan leaves out',()=>{
  let checked=0,dropped=0;
- for(const map of ['village.json','great-plains.json','monster-forest.json','witch-cave.json','village-plains-outskirts.json']){
+ for(const map of ['village.json','great-plains.json','monster-forest.json','witch-cave.json','village-plains-outskirts-r2.json']){
   const manifest=json(map),scanned=editionScan(map,manifest);
   for(const [id,config]of Object.entries(manifest.assets??{})){
    if(config.highTextures&&!scanned.assets[id].highTextures)dropped++;
