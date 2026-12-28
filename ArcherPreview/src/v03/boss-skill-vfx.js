@@ -466,7 +466,14 @@ varying vec3 vWorldPos;
 ${CAVE_FOG_GLSL}
 ${VFX_GLSL_HUE_RAMP}
 
-${MAGIC_CIRCLE_GLSL}void main() {
+${MAGIC_CIRCLE_GLSL}
+float poolHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float poolNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(poolHash(i), poolHash(i + vec2(1.0, 0.0)), f.x), mix(poolHash(i + vec2(0.0, 1.0)), poolHash(i + 1.0), f.x), f.y);
+}
+void main() {
   if (caveFogHidesInk(vWorldPos)) discard;
   float r = length(vLocal);
   gPx = length(vec2(length(dFdx(vLocal)), length(dFdy(vLocal)))) * 0.72;
@@ -487,21 +494,23 @@ ${MAGIC_CIRCLE_GLSL}void main() {
   }
 
   if (uKind < 1.5) {
-    vec2 pUv = vLocal * 0.5 + 0.5;
-    vec4 n1 = texture2D(uAtlas, fract(pUv * 1.2 + vec2(uTime * 0.09, -uTime * 0.07)));
-    vec4 n2 = texture2D(uAtlas, fract(pUv * 1.8 - vec2(uTime * 0.06, uTime * 0.11)));
-    float edgeWobble = r + (n1.g - 0.5) * 0.22 + (n2.r - 0.5) * 0.10;
-    float mireMask = 1.0 - smoothstep(0.68, 0.92, edgeWobble);
-    float rimInk = smoothstep(0.56, 0.78, edgeWobble) * (1.0 - smoothstep(0.80, 0.94, edgeWobble));
-    float swirl = smoothstep(0.32, 0.78, n1.g * 0.55 + n2.r * 0.55);
-    float bubbles = smoothstep(0.76, 0.94, n2.b * n1.r * 1.45);
-    vec3 mc = evalMagicCircle(vLocal * 1.15, r * 1.15, uTime * 0.8, uProgress, max(3.0, uSides));
-    float runeIn = mc.x * mireMask * 0.78;
-    float a = clamp((mireMask * (0.30 + 0.38 * swirl) + rimInk * 0.75 + bubbles * 0.85 + runeIn * 0.9) * env, 0.0, 1.0);
-    if (a < 0.015) discard;
-    vec3 col = vfxHueRamp(clamp(swirl * 0.55 + bubbles * 0.88 + runeIn * 0.85, 0.0, 1.0), uDeep, mix(uMid, uAccent, n2.g * 0.45 + mc.y * 0.45), uCore);
-    col = mix(col, uDeep * 0.50, rimInk * 0.65 * (1.0 - runeIn));
-    gl_FragColor = vec4(col * 1.22, a * 0.92);
+    // Standing poison: a thin green pool with a soft border, slow clouds in it, a bubble that swells and opens now and then. No runes, no cracks. Never
+    // red: red on the ground is the blow that is coming (ground-warning.js), and dark with a red ring it looked like a hole in it (user 2026-12-28).
+    vec2 at = vLocal * 2.4, drift = vec2(uTime * 0.05, -uTime * 0.04);
+    float cloud = poolNoise(at + drift + 0.9 * vec2(poolNoise(at * 0.8 - drift), poolNoise(at * 0.8 + 7.0 + drift)));
+    float pool = 1.0 - smoothstep(0.66, 0.985, r + (poolNoise(vLocal * 5.0) - 0.5) * 0.07), brim = smoothstep(0.62, 0.86, r) * (1.0 - smoothstep(0.86, 1.0, r)), light = 0.0, body = 0.0;
+    for (int k = 0; k < 7; k++) {
+      float n = float(k), life = fract(uTime * 0.42 + n * 0.371), seed = floor(uTime * 0.42 + n * 0.371) + n * 17.0;
+      float away = sqrt(fract(sin(seed * 12.9898) * 43758.5453)) * 0.80, way = 6.2831853 * fract(sin(seed * 78.233) * 24634.6345);
+      float d = length(vLocal - vec2(cos(way), sin(way)) * away), size = (0.020 + 0.028 * fract(seed * 0.618)) * sqrt(life);
+      float gone = 1.0 - smoothstep(0.72, 1.0, life), ringed = life > 0.82 ? 1.0 + (life - 0.82) * 6.0 : 1.0;
+      light = max(light, (1.0 - smoothstep(0.0, gPx + 0.005, abs(d - size * ringed) - 0.003)) * gone);
+      body = max(body, (1.0 - smoothstep(size - gPx, size, d)) * step(life, 0.82) * 0.5);
+    }
+    float lit = clamp(smoothstep(0.40, 0.80, cloud) * 0.50 + brim * 0.45 + body * 0.5 + light * 0.9, 0.0, 1.0);
+    float a = pool * (0.26 + 0.30 * lit) * env;
+    if (a < 0.012) discard;
+    gl_FragColor = vec4(mix(mix(uDeep, uMid, 0.45 + 0.55 * lit), uCore, light * 0.5), a);
     return;
   }
 
@@ -1167,6 +1176,26 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     return slot;
   }
 
+  // An upright circle turned edge-on to the eye is a line, and the ray came out of nothing (user 2026-12-28): it turns to the eye so far that
+  // about half its width is seen.
+  const EDGE_ON = 58 * Math.PI / 180;
+  function towardEye(x, z, yaw) {
+    const eye = scene.activeCamera?.globalPosition;
+    if (!eye) return yaw;
+    let off = Math.atan2(eye.x - x, eye.z - z) - yaw;
+    off = Math.atan2(Math.sin(off), Math.cos(off));
+    const back = Math.abs(off) > Math.PI / 2;
+    if (back) off -= Math.sign(off) * Math.PI;
+    return yaw + (Math.abs(off) > EDGE_ON ? Math.sign(off) * (Math.abs(off) - EDGE_ON) : 0);
+  }
+  // The circles a ray is cast from: they stand, whole, from the first sign until the ray has burnt out. charge, ground: of the saint, of the witch.
+  const RAY_CIRCLES = [{ charge: null, ground: null }, { charge: null, ground: null }];
+  const WHOLE = 0.10, FADES = 0.74;
+  const handOver = (slot, next) => {
+    if (slot?.active && slot !== next && slot.owner === RAY_CIRCLES) { slot.age = slot.dur; slot.owner = null; }
+    return null;
+  };
+
   function spawnSeal({
     x = 0, y = 0, z = 0, radius = 2.4, dur = 1.6, kind = 0, sides = 3,
     pitch = 0, yaw = 0, rotSpeed = 0, additive = false,
@@ -1175,8 +1204,10 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
     if (disposed || !ready) return null;
     const slot = pickSlot(seals);
     if (!slot.active) activeSlots++;
-    slot.active = true; slot.age = 0; slot.dur = dur; slot.rush = 1; slot.rotSpeed = rotSpeed;
+    slot.active = true; slot.age = 0; slot.dur = dur; slot.rush = 1; slot.rotSpeed = rotSpeed; slot.owner = null;
     let placedY = y;
+    // What lies on the ground for long lies under the warning of the next blow.
+    slot.mesh.alphaIndex = kind === 1 ? 10 : Number.MAX_VALUE;
     slot.leans = false;
     if (pitch === 0) {
       const y0 = floorAt(x, z, y), { gx, gz, up } = layOnFloor(x, z, radius, y0), slope = Math.hypot(gx, gz);
@@ -1557,8 +1588,15 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       const acc = isWitch ? th.crimson : th.accent;
       const fx = Math.sin(dirYaw), fz = Math.cos(dirYaw);
       const at = isWitch ? CAST_CIRCLE.witch : CAST_CIRCLE.saint;
-      spawnSeal({ x: pos.x, y: fy, z: pos.z, radius: isWitch ? 4.4 : 2.5, dur, kind: 0, sides, deep: th.deep, mid: th.mid, core: th.core, accent: acc });
-      if (ray) spawnSeal({ x: pos.x + fx * at.ahead, y: fy + at.up, z: pos.z + fz * at.ahead, radius: at.radius, dur: dur * 0.92, kind: 0, sides, pitch: Math.PI * 0.5, yaw: dirYaw, deep: th.deep, mid: acc, core: th.core, accent: th.mid });
+      const own = RAY_CIRCLES[isWitch ? 1 : 0], stands = ray ? dur / FADES : dur;
+      handOver(own.ground); handOver(own.charge); own.ground = own.charge = null;
+      const under = spawnSeal({ x: pos.x, y: fy, z: pos.z, radius: isWitch ? 4.4 : 2.5, dur: stands, kind: 0, sides, deep: th.deep, mid: th.mid, core: th.core, accent: acc });
+      if (ray) {
+        const cx = pos.x + fx * at.ahead, cz = pos.z + fz * at.ahead;
+        const before = spawnSeal({ x: cx, y: fy + at.up, z: cz, radius: at.radius, dur: stands, kind: 0, sides, pitch: Math.PI * 0.5, yaw: towardEye(cx, cz, dirYaw), deep: th.deep, mid: acc, core: th.core, accent: th.mid });
+        if (under) { under.owner = RAY_CIRCLES; own.ground = under; }
+        if (before) { before.owner = RAY_CIRCLES; own.charge = before; }
+      }
       for (let i = 0; i < 14; i++) {
         const a = (i / 14) * TAU, r = (isWitch ? 3.2 : 0.85) + Math.random() * 0.55 * scale;
         spawnParticle({
@@ -1593,18 +1631,25 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       const ex = met ? stop.x : mx + fx * beamLen, ez = met ? stop.z : mz + fz * beamLen, ground0 = floorAt(ex, ez, fy), ey = met ? stop.y : ground0;
       // From the height of her hand down to where it strikes; hers of before goes level.
       const drop = met ? my - ey : isWitch ? Math.max(0, my - ey - rad * 1.05) : 0, pitch = Math.atan2(drop, beamLen);
-      spawnSeal({
+      // The ray takes over the circle it was charged in, whole as it stands, and it stays until the ray is out.
+      const own = RAY_CIRCLES[isWitch ? 1 : 0], burns = isWitch ? 0.68 : 0.56;
+      own.charge = handOver(own.charge);
+      const circle = spawnSeal({
         x: mx, y: my, z: mz,
-        radius: at.radius, dur: isWitch ? 0.92 : 0.72, kind: 0, sides,
-        pitch: Math.PI * 0.5, yaw: dirYaw, additive: false,
+        radius: at.radius, dur: (burns + 0.06) / (FADES - WHOLE), kind: 0, sides,
+        pitch: Math.PI * 0.5, yaw: towardEye(mx, mz, dirYaw), additive: false,
         deep: th.deep, mid: th.mid, core: th.core, accent: acc,
       });
+      if (circle) circle.age = circle.dur * WHOLE;
       if (spawnGround) {
-        spawnSeal({
+        // Three shots of the repeated ray long.
+        const under = spawnSeal({
           x: gx, y: fy, z: gz,
-          radius: isWitch ? 4.4 : 2.5, dur: isWitch ? 1.65 : 1.15, kind: 0, sides,
+          radius: isWitch ? 4.4 : 2.5, dur: (isWitch ? 1.55 : burns + 0.06) / (FADES - WHOLE), kind: 0, sides,
           deep: th.deep, mid: th.mid, core: th.core, accent: acc,
         });
+        handOver(own.ground, under); own.ground = under;
+        if (under) { under.age = under.dur * WHOLE; under.owner = RAY_CIRCLES; }
       }
       spawnBeam({ x: mx + fx * 0.06, y: my, z: mz + fz * 0.06, yaw: dirYaw, pitch, radius: rad, length: Math.hypot(beamLen, drop), dur: isWitch ? 0.68 : 0.56, deep: th.deep, mid: th.mid, core: th.core });
       if (hand && Number.isFinite(hand.x)) for (let i = 0; i < 3; i++) spawnRibbon({ ax: hand.x, ay: hand.y, az: hand.z, bx: mx, by: my, bz: mz, width: 0.12 - i * 0.03, sag: 0.05, spiral: (i % 2 ? -1 : 1) * (0.06 + i * 0.05), dur: 0.5, color: i === 1 ? acc : i ? th.core : th.mid });

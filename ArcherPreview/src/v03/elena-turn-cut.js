@@ -26,12 +26,12 @@ export const TURN_CUT=Object.freeze({
   {press:7.75,split:8.4,land:9.0,out:[.84,.42,.34],jerk:true}, // middle hand, her other side
   {press:8.75,split:9.25,land:9.8,out:[.62,.30,.72]},    // the front foot
   {press:9.3,split:9.72,land:10.05,out:[-.86,.40,.30],jerk:true},
-  {press:9.5,split:9.92,land:10.22,out:[.90,.34,-.26]},
-  {press:9.62,split:10.02,land:10.32,out:[-.92,.34,-.18],jerk:true},
-  {press:9.72,split:10.14,land:10.46,out:[.52,.44,-.73]},
-  {press:9.82,split:10.24,land:10.54,out:[-.50,.44,-.74]},
-  {press:9.9,split:10.34,land:10.62,out:[.10,.42,-.90]},
-  {press:9.9,split:10.36,land:10.66,out:[-.70,.20,.10]},
+  {press:9.5,split:9.90,land:10.30,out:[.90,.34,-.26]},
+  {press:9.6,split:9.98,land:10.38,out:[-.92,.34,-.18]},
+  {press:9.68,split:10.06,land:10.50,out:[.52,.44,-.73]},
+  {press:9.76,split:10.13,land:10.58,out:[-.50,.44,-.74]},
+  {press:9.84,split:10.20,land:10.65,out:[.10,.42,-.90]},
+  {press:9.86,split:10.24,land:10.69,out:[-.70,.20,.10]},
  ].map(l=>Object.freeze({...l,out:Object.freeze(l.out)}))),
  // The arms that open behind her in the prayer: index in the list above, where the wrist goes (side, up, forward).
  // elbow: the side it stands out to (side, up, forward), so that every one folds as an arm does: upper arm, elbow, forearm, wrist.
@@ -122,6 +122,16 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
   exit.on=false;return pd;
  }
  // ── her limbs ──
+ // From one place to another round the shoulder, a share o of the way, by way of the side (sx,sy,sz): the line from the shoulder turns evenly
+ // from the first to the last (three directions on a ball), so the hand never passes the shoulder itself. longer: how much the arm is let out on the way.
+ const d0=[0,0,0],d1=[0,0,0],d2=[0,0,0];
+ function unit(v,x,y,z){const n=Math.hypot(x,y,z)||1;v[0]=x/n;v[1]=y/n;v[2]=z/n;return n;}
+ function between(a,b,o,out){const dot=clamp(a[0]*b[0]+a[1]*b[1]+a[2]*b[2],-1,1),t=Math.acos(dot),sn=Math.sin(t),p=sn<1e-3?1-o:Math.sin((1-o)*t)/sn,q=sn<1e-3?o:Math.sin(o*t)/sn;unit(out,a[0]*p+b[0]*q,a[1]*p+b[1]*q,a[2]*p+b[2]*q);}
+ function round(l,ax,ay,az,bx,by,bz,o,sx,sy,sz,longer,w){
+  const S=l.shoulder,la=unit(d0,ax-S.x,ay-S.y,az-S.z),lb=unit(d2,bx-S.x,by-S.y,bz-S.z);unit(d1,d0[0]*.35+d2[0]*.35+sx,d0[1]*.35+d2[1]*.35+sy,d0[2]*.35+d2[2]*.35+sz);
+  between(d0,d1,o,d0);between(d1,d2,o,d1);between(d0,d1,o,d0);const g=mix(la,lb,o)*(1+longer*Math.sin(Math.PI*o));
+  w.x=S.x+d0[0]*g;w.y=S.y+d0[1]*g;w.z=S.z+d0[2]*g;
+ }
  // Her body is folded small only while the flesh hides it (nobody can see its size). From the picture of all her limbs on, body and
  // limbs have one scale and it is her own: a small body with large limbs drew the skin between them out (2026-12-28, user:
  // "늘어난 엿가락"). Sizes change under a cut of the picture, or inside.
@@ -131,6 +141,7 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
  const torso=b=>b<OPEN?.55:1;
  // How low she lies: deep in the flesh, then (all her limbs down) heaved up through it.
  const low=b=>b<OPEN?-1.20:mix(-2.25,-.90,.35*push(span(b,9.90,10.5))+.35*ease(span(b,9.96,10.4))+.3*ease(span(b,10.36,10.78)));
+ const held=new Float32Array(16),heldAt=new Float32Array(16).fill(-9);let heldSize=0;
  function limbs(b,t){
   const R=rig.limbs,S0=limbScale(b),grow=S0/rig.body.scale,open=ease(span(b,13.4,15.05))*(1-ease(span(b,cut.end+.05,cut.end+2.75)));
   for(let i=0;i<R.length;i++){
@@ -138,8 +149,10 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
    const inside=span(b,c.press,c.split),out=span(b,c.split,c.land);
    // Which way it goes out (the world), and how far its own skin is that way.
    const ox=c.out[0]*place.c+c.out[2]*place.s,oz=-c.out[0]*place.s+c.out[2]*place.c,oy=c.out[1];
-   const skin=mass.shown?mass.reach(ox,oy,oz):0,hand=l.spec.hand*S0;
-   w.size=grow;w.own=0;w.bend=w.px=w.py=w.pz=0;w.packed=1-ease(span(b,c.split,c.split+.1));
+   const now=mass.shown?mass.reach(ox,oy,oz):0,hand=l.spec.hand*S0,gone=b-heldAt[i];
+   // Followed once the hand is on its way: the bulge it makes itself is part of what is measured, and the foot went to and fro with it.
+   const skin=held[i]=gone>0&&gone<.12&&b>=c.split&&Math.abs(S0-heldSize)<1e-3?held[i]+(now-held[i])*(1-Math.exp(-gone*5)):now;heldAt[i]=b;
+   w.size=grow;w.own=0;w.bend=w.px=w.py=w.pz=0;w.packed=1-ease(span(b,c.split,c.split+.35));
    if(b<c.split){
     // Folded inside; then it presses: push, stick, push.
     const force=c.jerk?ease(inside*1.6-.6):.55*push(inside*2.1)*(inside<.47?1:.82)+.45*ease((inside-.5)*2),deep=mix(.10,Math.max(.12,skin-hand*1.30),force);
@@ -149,20 +162,23 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
    const u=c.jerk?1-Math.pow(1-out,2.6):(out<.42?.40*push(out/.42):out<.58?.40+.03*(out-.42)/.16:.43+.57*Math.pow((out-.58)/.42,1.7));
    const from=Math.max(.12,skin-hand*1.30),mx=mass.core[0]+ox*(skin+hand*.75),mz=mass.core[2]+oz*(skin+hand*.75),my=mass.core[1]+oy*(skin+hand*.75)+.38;
    const ax=mass.core[0]+ox*from,ay=mass.core[1]+oy*from,az=mass.core[2]+oz*from,hx=l.home.x,hz=l.home.z,hy=place.y+(l.home.y-place.y)*S0;
-   if(out<1){const v=1-u;w.x=v*v*ax+2*v*u*mx+u*u*hx;w.y=v*v*ay+2*v*u*my+u*u*hy;w.z=v*v*az+2*v*u*mz+u*u*hz;w.reach=1-ease((u-.55)/.4);w.claw=-.30*Math.sin(Math.PI*clamp(u*1.2))+.25*(1-u);w.bend=.55*Math.sin(Math.PI*u);}
+   if(out<1){const v=1-u;w.x=v*v*ax+2*v*u*mx+u*u*hx;w.y=v*v*ay+2*v*u*my+u*u*hy;w.z=v*v*az+2*v*u*mz+u*u*hz;
+    // The six that come together have a third of a second each, and the straight way took their hands past their own shoulders: over to the other
+    // side in two pictures. They go round the shoulder instead, by the side they come out on.
+    if(i>=4)round(l,ax,ay,az,hx,hy,hz,.35*out+.65*ease(out),ox,oy+.2,oz,.12,w);w.reach=1-ease((u-.55)/.4);w.claw=-.30*Math.sin(Math.PI*clamp(u*1.2))+.25*(1-u);w.bend=.35*(1-u)+.45*Math.sin(Math.PI*u);}
    else{
     // Planted. It drags once (the weight behind it), then holds; the raised ones leave the floor for the prayer.
     const since=b-c.land,drag=.16*Math.exp(-since*1.3)*(i<4?1:.5);w.own=1;w.x=hx+ox*drag;w.y=hy;w.z=hz+oz*drag;w.own=since>2.6?1:1-Math.exp(-since*2.2);if(since<2.6)w.own=ease(since/1.2);
     w.reach=0;w.claw=.22*Math.exp(-since*3);w.bend=.25*(1-ease(since/1.6));
    }
   }
+  heldSize=S0;
   if(open>0)for(let k=0;k<cut.retable.length;k++){
    const row=cut.retable[k],l=R[row.i];if(!l)continue;const w=l.want,o=ease(clamp(open*1.35-k*.11));
    const s=row.at[0],f=row.at[2],x=wx(s,f),z=wz(s,f),y=place.y+row.at[1]+.04*Math.sin(t*1.1+k);
    // Round the shoulder, as an arm goes up and comes down: in a straight line the hand went past the shoulder and the arm shut like a hose.
-   const S=l.shoulder,ax=l.home.x-S.x,ay=l.home.y-S.y,az=l.home.z-S.z,bx=x-S.x,by=y-S.y,bz=z-S.z,la=Math.hypot(ax,ay,az)||1,lb=Math.hypot(bx,by,bz)||1,side=.9*Math.sin(Math.PI*o)*Math.sign(row.at[0]);
-   let gx=mix(ax/la,bx/lb,o)+side*place.c,gy=mix(ay/la,by/lb,o),gz=mix(az/la,bz/lb,o)-side*place.s;const g=mix(la,lb,o)*(1+STRETCH*Math.pow(Math.sin(Math.PI*o),.6))/(Math.hypot(gx,gy,gz)||1);
-   w.x=S.x+gx*g;w.y=S.y+gy*g;w.z=S.z+gz*g;w.own=0;w.reach=ease(o*1.5);w.claw=-.22*o;
+   round(l,l.home.x,l.home.y,l.home.z,x,y,z,o,Math.sign(row.at[0])*place.c,0,-Math.sign(row.at[0])*place.s,STRETCH,w);
+   w.own=0;w.reach=ease(o*1.05);w.claw=-.22*o;
    // The elbow's side: named (row.elbow), so that the arm folds as an arm does. On the way it stands up over the hand: turned away
    // from the picture it could not be seen, and the arm looked like one bow (user, 2026-12-28 14:27: "바닥으로 내려올 때 여전히 휘어져").
    const e=row.elbow,high=Math.sin(Math.PI*o);w.px=e[0]*place.c+e[2]*place.s;w.py=e[1]+ELBOW_UP*high;w.pz=-e[0]*place.s+e[2]*place.c;w.bend=Math.max(o,high);
@@ -173,8 +189,8 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
   const B=rig.body,W=rig.bow,L=cut.limbs;let lift=0;
   // Each limb that finds the floor heaves her up a little; she sags back.
   for(let i=0;i<4;i++){const u=b-L[i].land;if(u>0)lift+=.13*push(u/.5)*(1-.55*ease((u-.5)/.7));}
-  const up=.30*ease(span(b,11.05,11.75))+.70*ease(span(b,11.95,13.35)),shudder=.012*Math.sin(t*23)*Math.exp(-Math.max(0,b-11.05)*2.2)*(b>11.05?1:0);
-  B.scale=scale(b);B.torso=torso(b);B.strands=b<OPEN?.06:1;B.y=mix(low(b)+lift*.6,0,up)+shudder;B.z=mix(.02,0,up);B.x=.05*Math.sin(t*1.3)*(1-up);
+  const up=.30*ease(span(b,11.05,11.75))+.70*ease(span(b,11.95,13.35));
+  B.scale=scale(b);B.torso=torso(b);B.strands=b<OPEN?.06:1;B.y=mix(low(b)+lift*.6,0,up);B.z=mix(.02,0,up);B.x=.05*Math.sin(t*1.3)*(1-up);
   B.pitch=mix(b<OPEN?.30:.05,0,ease(span(b,11.6,13.0)));B.roll=(1-up)*(.07*Math.sin(b*2.6)+.05*Math.sin(b*5.3+1));B.turn=0;
   // The back straightens from below: spine, chest, neck; the head stays bowed until the prayer.
   const j=(from,to)=>{const u=span(b,from,to);return 1-(.86*push(u*.9)+.14*ease(u));};

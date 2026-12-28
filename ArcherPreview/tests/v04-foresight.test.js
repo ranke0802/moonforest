@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FreeCamera,NullEngine,Scene,Vector3} from '@babylonjs/core';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
-import {FORESIGHT,RED,createForesight,foreseen,plainSight} from '../src/v03/foresight-fx.js';
+import {FORESIGHT,RED,createForesight,foreseen,plainSight,FAN} from '../src/v03/foresight-fx.js';
 import {attackPath,pathLine,strikingLimbs} from '../src/v03/foresight-path.js';
 import {createAttackLines,LINES} from '../src/v03/attack-lines.js';
 import {addChargeWindup,tellState} from '../src/v03/attack-tells.js';
@@ -75,7 +75,7 @@ test('one stroke for a cut, two edges and a mark where it lands for a heavy one,
  const fore=createForesight({scene,encounters:()=>list,ground:()=>.4,now:()=>clock,plain:true});await fore.preparation;
  const step=(frames=1)=>{for(let i=0;i<frames;i++){clock+=1000*DT;fore.update();}return fore.inspect();};
  step();assert.equal(fore.mesh.isEnabled(false),false,'nothing is drawn while nobody strikes');
- const cut=bare();list=[cut];let seen=step(20);assert.equal(seen.live,1);assert.equal(seen.strips,1);assert.equal(seen.slots[0].kind,1);assert.equal(fore.mesh.isEnabled(false),true);assert.equal(fore.mesh.subMeshes[0].indexCount,(N-1)*6);
+ const cut=bare();list=[cut];let seen=step(20);assert.equal(seen.live,1);assert.equal(seen.strips,4,'its way, and the place where it hurts');assert.equal(seen.slots[0].kind,1);assert.equal(fore.mesh.isEnabled(false),true);assert.equal(fore.mesh.subMeshes[0].indexCount,(N-1)*6*4);
  // From the side it is said to come from: who faces +z has her right at -x.
  for(const [line,sign] of [['high_right',1],['high_left',-1]]){fore.reset();cut.attackLine={line};step(20);const rows=ribbon(fore);assert.ok((rows.at(-2)[0]-rows[2][0])*sign>.5,line+' from '+rows[2][0].toFixed(2)+' to '+rows.at(-2)[0].toFixed(2));}
  // It has struck: the rest goes with the blow, quickly.
@@ -83,20 +83,22 @@ test('one stroke for a cut, two edges and a mark where it lands for a heavy one,
  // Broken off by a stagger: it fades, it does not strike.
  const broken=bare();list=[broken];step(10);broken.brain.stagger=1;assert.equal(step().slots[0]?.flashing,false);assert.equal(step(Math.ceil(FORESIGHT.fade/DT)+1).live,0);
  const heavy=bare({kind:'hobgoblin-boss',attackBodyHeight:2.9},{move:null});heavy.isHeavyAttack=()=>true;heavy.brain.profile.heavy=true;list=[heavy];seen=step(20);
- if(seen.slots[0].heavy)assert.equal(seen.strips,2,'and where it comes down');
+ if(seen.slots[0].heavy)assert.equal(seen.strips,4);
  const archer=bare({kind:'goblin-archer',aim:new Vector3(0,.4,-3),profile:{missile:'arrow'}},{});list=[archer];fore.reset();seen=step(20);assert.equal(seen.slots[0]?.kind,3);const rows=ribbon(fore);assert.ok(Math.abs(rows.at(-1)[2]+3)<.6&&Math.abs(rows[0][2]-3)<.6,'from the bow to whom it is meant for');
  // A foe the story hides says nothing.
  fore.reset();list=[bare({storyHold:true,actor:{position:new Vector3(),rotation:{y:0},isEnabled:()=>false}})];assert.equal(step(5).live,0);
  fore.dispose();assert.deepEqual([scene.meshes.length,scene.materials.length],before.slice(0,2));
 });
 
-test('anyone else says where and from which side on the ground alone, and turns with the guard that is lit',async t=>{
+test('anyone else shows the place itself on the ground, from under its own body, filled as the blow comes',async t=>{
  for(const kind of ['wolf','gray-wolf','stylized-wolf','wolf-3','goblin-warrior','goblin-archer','goblin-shaman','hobgoblin-boss'])assert.equal(foreseen({kind}),true,kind);
  for(const kind of ['bear','elena','ghoul-warrior','zombie'])assert.equal(foreseen({kind}),false,kind);for(const id of ['fox','boar'])assert.equal(foreseen({kind:'wolf',regularWolfId:id}),false,id);
  const {scene}=stage(t);let clock=1000;const ghoul=bare({kind:'ghoul-warrior'}),fore=createForesight({scene,encounters:()=>[ghoul],ground:()=>.4,now:()=>clock,plain:false});t.after(()=>fore.dispose());await fore.preparation;
  const step=n=>{for(let i=0;i<n;i++){clock+=1000*DT;fore.update();}return fore.inspect();};
- // Its side is not settled when it begins: straight on, then from her right, then from her left.
- for(const [line,sign] of [[null,0],['high_right',1],['low_left',-1]]){ghoul.attackLine={line};assert.equal(step(18).strips,1);const rows=ribbon(fore);assert.ok(rows.every(row=>Math.abs(row[1]-.46)<1e-3),'on the ground');const over=rows.at(-2)[0]-rows[2][0];assert.ok(sign?over*sign>.5:Math.abs(over)<.1,line+' '+over.toFixed(2));}
+ const told=Object.assign(tellState(ghoul),{brain:ghoul.brain,serial:3,windup:true,remaining:.6,total:.6});
+ assert.equal(step(18).strips,3);const p=fore.mesh.getVerticesData('position'),cue=fore.mesh.getVerticesData('cue'),look=fore.mesh.getVerticesData('look'),at=ghoul.actor.position;let near=9,far=0,filled=cue[3];
+ for(let v=0;v<3*N*2;v++){assert.ok(cue[v*4+3]>=FAN&&cue[v*4+3]<FAN+1);assert.ok(Math.abs(p[v*3+1]-.46)<1e-3,'on the ground');const d=Math.hypot(p[v*3]-at.x,p[v*3+2]-at.z);near=Math.min(near,d);far=Math.max(far,d);}
+ assert.ok(near<1e-6,'from under its own body');assert.ok(Math.abs(far-look[2]*1.03)<1e-3,'as far as it reaches');told.remaining=.2;step(2);assert.ok(fore.mesh.getVerticesData('cue')[3]>filled+.3,'filled as the blow comes');
 });
 
 test('a lesson: the bite that is met in the middle is drawn straight on',async t=>{

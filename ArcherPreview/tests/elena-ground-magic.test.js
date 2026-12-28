@@ -80,9 +80,9 @@ for(const angle of [0,Math.PI/2,.71,-2.4])test(`corridor and cross have exact ro
   assert.ok(!hit(cross,at(cross,l+.31,0,center),.3));
 });
 
-for(const angle of [0,.8,-2.2])test(`fan retains radial safe zone and exact arc/side boundaries at rotation ${angle}`,()=>{
+for(const angle of [0,.8,-2.2])test(`fan begins under her own body and keeps exact arc/side boundaries at rotation ${angle}`,()=>{
   const plan=makeSpellPlan('fan',{x:29,y:6,z:-27},{x:29+Math.sin(angle)*7,z:-27+Math.cos(angle)*7}),shape=plan.shapes[0],r=7;
-  assert.ok(hit(plan,at(plan,0,r)));assert.ok(!hit(plan,plan.origin,.3));assert.ok(!hit(plan,at(plan,0,-r),.3));
+  assert.ok(hit(plan,at(plan,0,r)));assert.equal(shape.innerRadius,0);assert.ok(hit(plan,at(plan,0,.4)));assert.ok(!hit(plan,at(plan,0,-r),.3));
   assert.ok(hit(plan,at(plan,0,shape.outerRadius+.29),.3));assert.ok(!hit(plan,at(plan,0,shape.outerRadius+.31),.3));
   for(const side of [-1,1]){
     const edge=shape.halfAngle*side;

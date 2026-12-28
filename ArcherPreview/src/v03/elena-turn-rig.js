@@ -23,8 +23,9 @@ const BACK=Object.freeze(['DEF_Spine','DEF_Chest','DEF_Neck','DEF_Head']);
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 // What a limb of hers can do (2026-12-28, user: "이런식으로 휘어지는건 어떻게 안되는건가? 관절처럼 보이게 해달라고 했는데"): fold: how far an elbow shuts; wrist: how far
 // a hand that bears no weight leans from its forearm (a planted one leans as the idle has it); lift: how high off the floor (metres, full
-// size) it is free; pace: how fast it turns on the wrist, radians a second; roll: how fast the elbow goes round.
-export const REACH_OF_A_JOINT=Object.freeze({fold:138*Math.PI/180,wrist:33*Math.PI/180,lift:.42,pace:5.2,roll:3.6});
+// size) it is free. elbow, hand: how fast the elbow goes round to its side and a free hand to its turn, a second: they follow, they are not
+// stopped at a limit (stopped, a limb between two limits trembled; user, 2026-12-28 15:14: "변신할 때 튀어나오는 팔다리가 엄청 떨리는데").
+export const REACH_OF_A_JOINT=Object.freeze({fold:138*Math.PI/180,wrist:33*Math.PI/180,lift:.42,elbow:8,hand:18});
 const FOLD_COS=Math.cos(REACH_OF_A_JOINT.fold);
 
 export function createTurnRig(){
@@ -36,10 +37,10 @@ export function createTurnRig(){
   // px,py,pz: a wanted side for the elbow (the world), when it is not all zero.
   want:{x:0,y:0,z:0,own:1,reach:0,claw:0,size:1,bend:0,px:0,py:0,pz:0,packed:0},
   // What came of it (world): the shoulder, the elbow, the wrist, the fingertips, and the idle's own wrist.
-  shoulder:new Vector3(),idleShoulder:new Vector3(),elbow:new Vector3(),wrist:new Vector3(),tip:new Vector3(),home:new Vector3(),homeElbow:new Vector3(),homeQ:new Quaternion(),hinge:new Vector3(),pole:new Vector3(),reachDir:new Vector3(),line:new Vector3(0,1,0),knuckles:new Vector3(0,1,0),onWrist:new Quaternion(),elbowSide:new Vector3(),told:false,upperQ:new Quaternion(),foreQ:new Quaternion()}));
+  shoulder:new Vector3(),idleShoulder:new Vector3(),elbow:new Vector3(),wrist:new Vector3(),tip:new Vector3(),home:new Vector3(),homeElbow:new Vector3(),homeQ:new Quaternion(),hinge:new Vector3(),pole:new Vector3(),reachDir:new Vector3(),line:new Vector3(0,1,0),knuckles:new Vector3(0,1,0),handWas:new Quaternion(),elbowSide:new Vector3(),told:false,upperQ:new Quaternion(),foreQ:new Quaternion()}));
  const back=BACK.map(()=>({node:null,q:new Quaternion(),parentQ:new Quaternion()})),hair=[],cloth=[],kept=[],mane=[];
  const body={scale:1,torso:1,strands:1,x:0,y:0,z:0,pitch:0,roll:0,turn:0},bow={spine:0,chest:0,neck:0,head:0,side:0},arms={open:0,node:[null,null]};
- let foe=null,animator=null,abdomen=null,halo=null,haloSize=1,head=null,clasp=null;
+ let lastSize=0,foe=null,animator=null,abdomen=null,halo=null,haloSize=1,head=null,clasp=null;
  // Work values.
  const m=new Matrix(),m2=new Matrix(),inv=new Matrix(),vs=new Vector3(),a=new Vector3(),b=new Vector3(),c=new Vector3(),d=new Vector3(),axisX=new Vector3(),axisY=new Vector3(),axisZ=new Vector3(),q=new Quaternion(),q2=new Quaternion(),q3=new Quaternion(),bodyQ=new Quaternion(),headAt=new Vector3(),at=new Vector3(),turnQ=new Quaternion(),axisN=new Vector3(),h1=new Vector3(),d2=new Vector3(),fore=new Vector3(),keepQ=new Quaternion(),handQ=new Quaternion(),turn2=new Quaternion(),turn3=new Quaternion(),rest0=new Quaternion(),up=new Vector3(0,1,0),down=new Vector3(0,-1,0),one=new Vector3(1,1,1);
  function keep(node){if(node&&!kept.some(k=>k.node===node))kept.push({node,p:node.position.clone(),s:node.scaling.clone(),q:node.rotationQuaternion?.clone()??null});}
@@ -162,6 +163,8 @@ export function createTurnRig(){
    for(let i=0;i<cloth.length;i++)strand(cloth[i],abdomen,i-1,S);
    // 6 · the limbs.
    const world=abdomen.getWorldMatrix(),bq=abdomen.absoluteRotationQuaternion;
+   // Under a cut of the picture her size changes at once (elena-turn-cut.js): nothing is followed across it.
+   if(Math.abs(S-lastSize)>.03*S)for(const l of limbs)l.told=false;lastSize=S;
    for(let i=0;i<limbs.length;i++){
     const l=limbs[i],w=l.want;if(!l.upper||!l.fore||!l.palm)continue;
     const size=Math.max(.02,w.size),s=S*size;l.upper.scaling.scaleInPlace(size);
@@ -170,14 +173,20 @@ export function createTurnRig(){
     // Where the wrist is to be: the idle's own place (lower for a smaller hand), or the cut's.
     const hx=l.home.x,hy=foe.actor.position.y+(l.home.y-foe.actor.position.y)*s,hz=l.home.z;
     a.copyFromFloats(w.x+(hx-w.x)*o,w.y+(hy-w.y)*o,w.z+(hz-w.z)*o);
-    // Never farther than the limb is long: along the floor first, then straight at it.
+    const up0=(1-w.packed)*clamp((a.y-hy)/(REACH_OF_A_JOINT.lift*s)),free=up0*up0*(3-2*up0);
+    // Never farther than the limb is long: a hand at the floor comes in along the floor, one in the air straight at the shoulder, and what is between
+    // the two is between them (a choice of one or the other threw the hand half a metre from one picture to the next).
     const most=(l1+l2)*.985;let dx=a.x-l.shoulder.x,dy=a.y-l.shoulder.y,dz=a.z-l.shoulder.z;const far=Math.hypot(dx,dy,dz);
-    if(far>most){const flat=Math.hypot(dx,dz),room=Math.sqrt(Math.max(0,most*most-dy*dy));if(Math.abs(dy)<most*.95&&flat>1e-4){const k=Math.min(1,room/flat);dx*=k;dz*=k;}else{const k=most/far;dx*=k;dy*=k;dz*=k;}a.copyFromFloats(l.shoulder.x+dx,l.shoulder.y+dy,l.shoulder.z+dz);}
-    const dist=Math.max(1e-3,Math.hypot(dx,dy,dz)),near=Math.max(Math.abs(l1-l2)*1.02+1e-3,(1-w.packed)*Math.min(Math.sqrt(l1*l1+l2*l2+2*l1*l2*FOLD_COS),Vector3.Distance(l.home,l.idleShoulder)*s)),D=Math.max(dist,near);
+    if(far>most){
+     const flat=Math.hypot(dx,dz)||1e-6,deep=Math.min(Math.abs(dy),most*.97)*Math.sign(dy),in0=Math.min(1,Math.sqrt(most*most-deep*deep)/flat),in1=most/far;
+     dx*=in0+(in1-in0)*free;dz*=in0+(in1-in0)*free;dy=deep+(dy*in1-deep)*free;
+     const now=Math.hypot(dx,dy,dz);if(now>most){dx*=most/now;dy*=most/now;dz*=most/now;}
+    }
+    const dist=Math.max(1e-3,Math.hypot(dx,dy,dz)),near=Math.max(Math.abs(l1-l2)*1.02+1e-3,free*Math.min(Math.sqrt(l1*l1+l2*l2+2*l1*l2*FOLD_COS),Vector3.Distance(l.home,l.idleShoulder)*s)),D=Math.max(dist,near);
     // The elbow stands out to the side it does when the whole limb is swung over to its new line as it is (nothing twists);
     // the cut may ask for another side: up and away from her, or one it names.
     b.copyFromFloats(dx/dist,dy/dist,dz/dist);
-    // Never shut like a hose: a hand that would come nearer to the shoulder than a folded arm stays before it.
+    // Never shut like a hose: a hand off the floor that would come nearer to the shoulder than a folded arm stays before it.
     if(dist<near){dx=b.x*near;dy=b.y*near;dz=b.z*near;}
     swing(l.reachDir,b,q);c.copyFrom(l.pole).applyRotationQuaternionInPlace(q);
     if(w.px||w.py||w.pz)d.copyFromFloats(w.px,w.py,w.pz);else d.copyFromFloats(l.homeElbow.x-foe.actor.position.x,2.6,l.homeElbow.z-foe.actor.position.z);
@@ -186,7 +195,7 @@ export function createTurnRig(){
     // The elbow goes round her side, it does not change sides from one picture to the next.
     if(l.told&&dt<.12&&w.packed<1){
      d.copyFrom(l.elbowSide);k=d.x*b.x+d.y*b.y+d.z*b.z;d.x-=b.x*k;d.y-=b.y*k;d.z-=b.z*k;
-     if(d.lengthSquared()>1e-4){d.normalize();const step=REACH_OF_A_JOINT.roll*dt;Vector3.CrossToRef(d,c,d2);const apart=Math.atan2(Vector3.Dot(d2,b),Vector3.Dot(d,c));if(Math.abs(apart)>step){Quaternion.RotationAxisToRef(b,Math.sign(apart)*step,q);c.copyFrom(d).applyRotationQuaternionInPlace(q);}}
+     if(d.lengthSquared()>1e-4){d.normalize();Vector3.CrossToRef(d,c,d2);const apart=Math.atan2(Vector3.Dot(d2,b),Vector3.Dot(d,c));Quaternion.RotationAxisToRef(b,apart*(1-Math.exp(-REACH_OF_A_JOINT.elbow*dt)),q);c.copyFrom(d).applyRotationQuaternionInPlace(q);}
     }
     l.elbowSide.copyFrom(c);
     const along=clamp((l1*l1-l2*l2+D*D)/(2*D),-l1,l1),high=Math.sqrt(Math.max(0,l1*l1-along*along));
@@ -195,7 +204,6 @@ export function createTurnRig(){
     // plane it was modelled in and in no other (2026-12-24, user: an arm bent "like a pipe": the bend went across the
     // modelled one, and the skin took it up all along the limb). What twist is left is the shoulder's.
     l.wrist.copyFromFloats(l.shoulder.x+dx,l.shoulder.y+dy,l.shoulder.z+dz);
-    d2.copyFrom(l.knuckles).applyRotationQuaternionInPlace(l.homeQ);b.copyFrom(l.home).subtractInPlace(l.homeElbow).normalize();const own=Math.max(REACH_OF_A_JOINT.wrist,Math.acos(clamp(Vector3.Dot(d2,b),-1,1)));
     keepQ.copyFrom(l.foreQ);a.copyFrom(l.elbow).subtractInPlace(l.shoulder);fore.copyFrom(l.wrist).subtractInPlace(l.elbow);Vector3.CrossToRef(a,fore,axisN);axisN.normalize();a.normalize();fore.normalize();
     d2.copyFrom(l.homeElbow).subtractInPlace(l.idleShoulder).normalize();hinged(d2,l.hinge,a,axisN,q);q.multiplyToRef(l.upperQ,q2);l.upperQ.copyFrom(q2);local(l.upper,bq,l.upperQ);
     d2.copyFrom(l.home).subtractInPlace(l.homeElbow).normalize();hinged(d2,l.hinge,fore,axisN,q);q.multiplyToRef(l.foreQ,q2);l.foreQ.copyFrom(q2);local(l.fore,l.upperQ,l.foreQ);
@@ -206,12 +214,13 @@ export function createTurnRig(){
      d2.copyFrom(l.line).applyRotationQuaternionInPlace(handQ);swing(d2,fore,q);Quaternion.SlerpToRef(rest0,q,.75*k1,q);q.multiplyToRef(handQ,q2);keepQ.copyFrom(l.homeQ);Quaternion.SlerpToRef(keepQ,q2,k1,l.homeQ);
     }
     // Off the floor the hand goes no farther from the line of its forearm than a wrist lets it.
-    const free=(1-w.packed)*clamp((l.wrist.y-hy)/(REACH_OF_A_JOINT.lift*s));d2.copyFrom(l.knuckles).applyRotationQuaternionInPlace(l.homeQ);const lean=Math.acos(clamp(Vector3.Dot(d2,fore),-1,1));
-    if(free>0){const most=own+(REACH_OF_A_JOINT.wrist-own)*free*free*(3-2*free);if(lean>most){swing(d2,fore,q);Quaternion.SlerpToRef(rest0,q,(lean-most)/lean,q);q.multiplyToRef(l.homeQ,q2);l.homeQ.copyFrom(q2);}}
-    // And it turns there no faster than a hand does: seen from the forearm, so a planted one still stays where it is on the floor.
-    l.foreQ.conjugateToRef(q3);q3.multiplyToRef(l.homeQ,q);
-    if(l.told&&dt<.12&&w.packed<1){const near0=Math.min(1,Math.abs(q.x*l.onWrist.x+q.y*l.onWrist.y+q.z*l.onWrist.z+q.w*l.onWrist.w)),apart=2*Math.acos(near0),step=REACH_OF_A_JOINT.pace*dt;if(apart>step){Quaternion.SlerpToRef(l.onWrist,q,step/apart,q);l.foreQ.multiplyToRef(q,l.homeQ);}}
-    l.onWrist.copyFrom(q);l.told=true;
+    d2.copyFrom(l.knuckles).applyRotationQuaternionInPlace(l.homeQ);const lean=Math.acos(clamp(Vector3.Dot(d2,fore),-1,1));
+    // As much of what is too much is taken back as the hand is off the floor: nothing at the floor itself, and no step between the two.
+    const over=(lean-REACH_OF_A_JOINT.wrist)*free;if(over>0){swing(d2,fore,q);Quaternion.SlerpToRef(rest0,q,over/lean,q);q.multiplyToRef(l.homeQ,q2);l.homeQ.copyFrom(q2);}
+    // And it comes to that turn as a hand does, not from one picture to the next. Followed in the world: one that is planted lies still there.
+    if(l.told&&dt<.12&&w.packed<1){Quaternion.SlerpToRef(l.handWas,l.homeQ,1-Math.exp(-REACH_OF_A_JOINT.hand*dt),q);l.homeQ.copyFrom(q);}
+    d2.copyFrom(l.knuckles).applyRotationQuaternionInPlace(l.homeQ);const after=Math.acos(clamp(Vector3.Dot(d2,fore),-1,1)),still=(after-1.05*REACH_OF_A_JOINT.wrist)*free;if(still>0){swing(d2,fore,q);Quaternion.SlerpToRef(rest0,q,still/after,q);q.multiplyToRef(l.homeQ,q2);l.homeQ.copyFrom(q2);}
+    l.handWas.copyFrom(l.homeQ);l.told=true;
     local(l.palm,l.foreQ,l.homeQ);
     d.copyFrom(up).applyRotationQuaternionInPlace(l.homeQ);l.tip.copyFromFloats(l.wrist.x+d.x*l.spec.hand*s,l.wrist.y+d.y*l.spec.hand*s,l.wrist.z+d.z*l.spec.hand*s);
     if(w.claw)for(let f=0;f<l.fingers.length;f++){const g=l.fingers[f];Quaternion.RotationAxisToRef(axisUnit,w.claw*(g.k===1?.55:.9),q);g.node.rotationQuaternion.multiplyToRef(q,g.node.rotationQuaternion);}

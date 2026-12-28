@@ -6,7 +6,7 @@ export const ELENA_GROUND_PATTERNS=Object.freeze(['corridor','fan','ring','cross
 export const ELENA_GROUND_MAX_RANGE=14;
 export const ELENA_GROUND_FLASH_TIME=.22;
 export const ELENA_GROUND_TOPOLOGY_LIMIT=7;
-const TAU=Math.PI*2,EPS=1e-8,STEP=.7,RIM_WIDTH=.085;
+const TAU=Math.PI*2,EPS=1e-8,STEP=.7,RIM_WIDTH=.10;
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const finite=(n,fallback)=>Number.isFinite(n)?n:fallback;
 const point=(p,fallback={x:0,y:0,z:0})=>({x:finite(p?.x,fallback.x),y:finite(p?.y,fallback.y),z:finite(p?.z,fallback.z)});
@@ -23,15 +23,16 @@ export function makeSpellPlan(pattern,origin,target,options={}){
   const direction=length>EPS?{x:dx/length,z:dz/length}:{x:0,z:1};
   const bossRadius=clamp(finite(options.bossRadius,.8*scale),.1,Math.min(1.5*scale,range*.3));
   target=limitPoint(origin,target,Math.min(9,range));
+  // A lane and a fan begin under her own body, in the picture and in what is hit (user 2026-12-28: "몬스터 부분도 포함해서 해야하는거 아닌가?").
   const shapes=[];
   if(options.targetRadius>0){
     const radius=Math.min(options.targetRadius,range*.45);
     shapes.push({kind:'circle',center:limitPoint(origin,target,range-radius),radius});
   }else if(pattern==='corridor'){
     const halfWidth=clamp(finite(options.halfWidth,1.35*scale),.35,range*Math.min(.6,.3*scale)),end=Math.sqrt(range*range-halfWidth*halfWidth);
-    shapes.push({kind:'rect',center:offset(origin,direction,(bossRadius+end)/2),direction,halfLength:(end-bossRadius)/2,halfWidth});
+    shapes.push({kind:'rect',center:offset(origin,direction,end/2),direction,halfLength:end/2,halfWidth});
   }else if(pattern==='fan'){
-    shapes.push({kind:'sector',center:origin,direction,innerRadius:bossRadius,outerRadius:range,halfAngle:clamp(finite(options.halfAngle,Math.PI*.3),.25,Math.PI*.45)});
+    shapes.push({kind:'sector',center:origin,direction,innerRadius:0,outerRadius:range,halfAngle:clamp(finite(options.halfAngle,Math.PI*.3),.25,Math.PI*.45)});
   }else if(pattern==='ring'){
     const outerRadius=clamp(finite(options.radius,8.2*scale),Math.max(1,bossRadius+.5),range),innerRadius=clamp(finite(options.innerRadius,2.8*scale),bossRadius,outerRadius-.25);
     shapes.push({kind:'ring',center:origin,innerRadius,outerRadius});
@@ -93,7 +94,7 @@ function rectangle(data,shape,terrain,lift){
 }
 function polar(data,shape,inner,outer,start,end,terrain,lift){
   const direction=shape.direction??{x:0,z:1},sweep=end-start;
-  grid(data,Math.max(1,Math.ceil((outer-inner)/STEP)),Math.max(8,Math.ceil(sweep*outer/STEP)),(u,v)=>{
+  grid(data,Math.max(1,Math.ceil((outer-inner)/STEP)),Math.max(8,Math.ceil(Math.abs(sweep)/TAU*44),Math.ceil(sweep*outer/STEP)),(u,v)=>{
     const r=inner+(outer-inner)*u,a=start+sweep*v;return offset(shape.center,direction,Math.cos(a)*r,Math.sin(a)*r);
   },terrain,shape.center.y,lift);
 }

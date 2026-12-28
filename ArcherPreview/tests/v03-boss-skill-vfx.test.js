@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MeshBuilder, NullEngine, Scene, Vector3 } from '@babylonjs/core';
+import { FreeCamera, MeshBuilder, NullEngine, Scene, Vector3 } from '@babylonjs/core';
 import { WebGL2ShaderProcessor } from '@babylonjs/core/Engines/WebGL/webGL2ShaderProcessors.js';
 import { createWorld } from '../src/world.js';
 import { prepareMapMaterials } from '../src/map-shader-cache.js';
@@ -288,6 +288,26 @@ test('the circle of a cast stands clear before her, and the ray leaves from its 
   const end = new Vector3(short.position.x + fx * Math.cos(short.rotation.x) * length, short.position.y - Math.sin(short.rotation.x) * length, short.position.z + fz * Math.cos(short.rotation.x) * length);
   assert.ok(Vector3.Distance(end, stop) < 0.12, `ends ${Vector3.Distance(end, stop).toFixed(2)} m from the blade`);
   assert.equal(scene.meshes.filter(m => m.name.startsWith('v03-bs-seal-') && m.isEnabled(false)).length, 2, 'the circle under her and the one it leaves');
+  vfx.dispose();
+});
+// User, 2026-12-28: "이거 발사할 때 마법진 사라짐. 발사 도중에도 마법진 유지되어야 함".
+test('the circle stands whole from the cast until the ray has burnt out, and is never seen edge-on', () => {
+  const scene = new Scene(new NullEngine()), camera = new FreeCamera('eye', new Vector3(10, 3, 0), scene);
+  camera.getViewMatrix(true);
+  const vfx = createBossSkillVfx({ scene, ground: () => 0, prepare: false }), at = new Vector3(0, 0, 0);
+  const shown = (kind) => scene.meshes.filter(m => m.name.startsWith(kind) && m.isEnabled(false));
+  const upright = () => shown('v03-bs-seal-').filter(m => Math.abs(m.rotation.x) > 1), whole = m => { const p = m.material._floats.uProgress; return p >= 0.09 && p <= 0.74; };
+  const run = (seconds, each = () => {}) => { for (let t = 0; t < seconds; t += 1 / 60) { vfx.update(1 / 60); each(t); } };
+  // Cast straight ahead, seen from the side.
+  vfx.elenaCastAura(at, true, 0, { dur: 1.45, ray: true });
+  run(1.4);
+  assert.equal(upright().length, 1); assert.ok(whole(upright()[0]), 'still whole as the ray leaves');
+  const facing = m => { const x = 10 - m.position.x, z = 0 - m.position.z; return Math.abs(Math.sin(m.rotation.y) * x + Math.cos(m.rotation.y) * z) / Math.hypot(x, z); };
+  assert.ok(facing(upright()[0]) > 0.5, 'half its width is seen: ' + facing(upright()[0]).toFixed(2));
+  vfx.elenaDeathRay(new Vector3(0, 1.65, 0), 0, true, { casterPos: at, length: 14, radius: 0.75 });
+  let burning = 0;
+  run(1.2, () => { if (!shown('v03-bs-beam-').length) return; burning++; assert.equal(upright().length, 1); assert.ok(whole(upright()[0])); assert.ok(shown('v03-bs-seal-').some(m => Math.abs(m.rotation.x) < 1 && m.scaling.x === 4.4 && whole(m)), 'and the one under her'); assert.ok(facing(upright()[0]) > 0.5); });
+  assert.ok(burning > 30);
   vfx.dispose();
 });
 test('the circle opens the way she casts, not the way she stood before she turned', () => {

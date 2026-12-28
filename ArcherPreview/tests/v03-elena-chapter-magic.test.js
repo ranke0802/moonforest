@@ -148,7 +148,7 @@ test('Elena 1P and 2P telegraphs unify all patterns into crimson cast-time Shade
     assert.ok(spell.material.emissiveColor.r>.75&&spell.material.emissiveColor.g<.3&&spell.material.emissiveColor.b<.25,`${spec.magic} uses crimson fill`);
     assert.ok(spell.rimMaterial.emissiveColor.r>.5&&spell.rimMaterial.emissiveColor.g<.2&&spell.rimMaterial.emissiveColor.b<.15,`${spec.magic} uses crimson rim`);
     spell.show(0.4,1.0,{flash:false});
-    assert.equal(spell.mesh.isEnabled(),true);assert.equal(spell.rim.isEnabled(),true);
+    assert.equal(spell.mesh.isEnabled(),true);assert.equal(spell.rim.isEnabled(),false,'the border is drawn with the rest');
     assert.ok(Math.abs(spell._fillState.x-0.4)<1e-6,'cast-time progress drives advancing wave');
     assert.equal(spell._fillState.y,0,'no impact flash before impact');
     spell.show(1.0,1.0,{flash:true});

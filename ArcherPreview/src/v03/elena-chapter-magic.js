@@ -6,6 +6,7 @@ import {playerDimensions} from '../player-dimensions.js';
 import {hitScale} from '../hit-scale.js';
 import {shieldIntercepts} from '../player-strikes.js';
 import {hitMarkMaterial} from './hit-marks.js';
+import {GROUND_WARNING_GLSL} from './ground-warning.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 import {createMagicView} from './elena-magic-view.js';
 import {createElenaRites} from './elena-rites.js';
@@ -17,9 +18,7 @@ const PLAYER_REACH={radius:0},ON_AXIS=Object.freeze({radius:0});
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const RITE_SPELLS=new Set(['pillars','shards','drain','swords','wail']);
 
-// Where the witch's spell will land, told by the ground as a beast's blow is (attack-telegraph-fx.js, painted anew 2026-12-23):
-// soot with a torn hem on the true border, cracks in it, a front of embers that arrives with the spell. Hers burn cold:
-// from dried blood to rose, with a breath of violet over them.
+// Where the witch's spell will land, drawn as every other blow's is (ground-warning.js): a red line, an even red, the line that runs to it.
 const ELENA_TELEGRAPH_VERTEX=`
  precision highp float;
  attribute vec3 position;
@@ -32,73 +31,56 @@ const ELENA_TELEGRAPH_VERTEX=`
 
 const ELENA_TELEGRAPH_FRAGMENT=`
  precision highp float;
- uniform sampler2D uAtlas;
  uniform vec4 uState;  // x: prog [0..1], y: impactFlash [0..1], z: domainBoost [0..1], w: isRim [0|1]
- uniform vec4 uShape;  // x: kind (0 circle, 1 rect, 2 ring, 3 cluster), y: originX, z: originZ, w: span
- uniform vec4 uExtra;  // rect:(dirX,dirZ,halfW,0) | ring:(innerR,0,0,0) | cluster:(c1x,c1z,c2x,c2z)
+ uniform vec4 uShape;  // x: kind (0 circle, 1 rect, 2 ring, 3 cluster, 4 sector, 5 cross), y: originX, z: originZ, w: span
+ uniform vec4 uExtra;  // rect:(dirX,dirZ,halfW,0) | ring:(innerR,0,0,0) | cluster:(c1x,c1z,c2x,c2z) | sector:(dirX,dirZ,halfAngle,0) | cross:(dirX,dirZ,halfW,0)
  varying vec3 vWorld;
  ${CAVE_FOG_GLSL}
+ ${GROUND_WARNING_GLSL}
 
  void main(){
   if(caveFogHidesInk(vWorld)) discard;
   float prog = clamp(uState.x, 0.0, 1.0);
   float impactFlash = clamp(uState.y, 0.0, 1.0);
-  float domainBoost = uState.z;
-  float isRim = uState.w;
-
-  float lock = smoothstep(0.80, 0.97, prog), hot0 = max(lock, impactFlash);
-  vec3 low = vec3(0.30, 0.020, 0.050), mid = vec3(0.86, 0.12, 0.17), hot = vec3(1.0, 0.72, 0.62);
-  vec4 grit = texture2D(uAtlas, vWorld.zx * 0.79);
-  if(isRim > 0.5){
-   // The hem: a line of embers with gaps in it that closes as the spell comes.
-   float there = smoothstep(0.20 - 0.24 * hot0, 0.48 - 0.24 * hot0, grit.r * 0.55 + grit.a * 0.5), heat = clamp(0.40 + 0.16 * prog + 0.60 * hot0, 0.0, 1.0);
-   vec3 ember = mix(mix(low, mid, smoothstep(0.10, 0.52, heat)), hot, smoothstep(0.66, 1.0, heat));
-   float a = mix(0.62, 0.95, there) * (1.0 + domainBoost * 0.05);
-   gl_FragColor = vec4(mix(vec3(0.040, 0.020, 0.030), ember, there) * a, min(0.96, a));
-   return;
-  }
-
   float kind = uShape.x;
   vec2 origin = uShape.yz;
   float span = max(0.05, uShape.w);
-  // go: 0 where the spell starts, 1 where it ends. hem: metres to the border. reach: metres from the one to the other.
-  float go, hem, reach = span;
+  // go: 0 where the spell starts, 1 where it ends. reach: metres from the one to the other. hem: metres to the border.
+  float go, reach = span, hem;
   if(kind < 0.5){
    float d = length(vWorld.xz - origin);
    go = clamp(d / span, 0.0, 1.0);hem = span - d;
   } else if(kind < 1.5){
    // From her to the far end of the lane.
    vec2 rel = vWorld.xz - origin, dir = uExtra.xy;
-   float along = dot(rel, dir), across = abs(rel.x * dir.y - rel.y * dir.x);
-   go = clamp(along / span, 0.0, 1.0);hem = min(max(0.15, uExtra.z) - across, min(along + 0.12, span - along));
+   float along = dot(rel, dir);
+   go = clamp(along / span, 0.0, 1.0);hem = min(uExtra.z - abs(rel.x * dir.y - rel.y * dir.x), min(along, span - along));
   } else if(kind < 2.5){
    // A ring, from the safe place in it outward.
    float d = length(vWorld.xz - origin), inner = uExtra.x;
    reach = max(0.05, span - inner);go = clamp((d - inner) / reach, 0.0, 1.0);hem = min(d - inner, span - d);
-  } else {
+  } else if(kind < 3.5){
    // Up to three places at once.
    float d = min(length(vWorld.xz - origin), min(length(vWorld.xz - uExtra.xy), length(vWorld.xz - uExtra.zw)));
    go = clamp(d / span, 0.0, 1.0);hem = span - d;
+  } else {
+   vec2 rel = vWorld.xz - origin, dir = uExtra.xy;
+   float along = dot(rel, dir), across = abs(rel.x * dir.y - rel.y * dir.x), d = length(rel);
+   if(kind < 4.5){
+    // A fan, from under her own feet.
+    float rest = uExtra.z - atan(across, along);
+    go = clamp(d / span, 0.0, 1.0);hem = min(span - d, rest < 1.57 ? d * sin(rest) : d);
+   } else {
+    // Two lanes crossed.
+    float wide = uExtra.z;along = abs(along);
+    go = clamp(max(along, across) / span, 0.0, 1.0);hem = max(min(wide - across, span - along), min(wide - along, span - across));
+   }
   }
-  vec4 earth = texture2D(uAtlas, vWorld.xz * 0.21);
-  float wander = (earth.g - 0.5) * 0.34 + (grit.g - 0.5) * 0.12;
-  float ahead = (go - prog) * reach + wander * 0.9, burnt = smoothstep(0.06, -0.06, ahead);
-  // Cracks where the noise of the ground folds, wider toward where the spell comes from.
-  float fold = abs(earth.g + 0.35 * (grit.g - 0.5) - 0.5), wide = 0.030 * (1.15 - 0.55 * go), cut = 1.0 - smoothstep(wide * 0.75, wide, fold), core = 1.0 - smoothstep(wide * 0.20, wide * 0.55, fold);
-  float line = (1.0 - smoothstep(0.012, 0.055 + 0.05 * grit.r, abs(ahead))) * smoothstep(0.30, 0.52, grit.g * 0.6 + earth.r * 0.55) * smoothstep(0.03, 0.10, prog) * (1.0 - impactFlash);
-  float trail = burnt * exp(min(0.0, ahead) * 1.1), heat = clamp(max(max(core * max(trail * 0.95 + 0.14 * burnt, hot0 * burnt), line * 0.92), impactFlash * core), 0.0, 1.0);
-  vec3 ember = mix(mix(low, mid, smoothstep(0.10, 0.52, heat)), hot, smoothstep(0.66, 1.0, heat));
-  float soot = 0.17 + 0.25 * burnt + 0.40 * (1.0 - smoothstep(0.02, 0.42, hem + 0.12 * (grit.g - 0.5)));
-  soot = max(min(0.74, soot * (0.62 + 0.62 * earth.a)), cut * 0.86);
-  float glow = smoothstep(0.08, 0.40, heat), near = (1.0 - smoothstep(0.0, 0.34, abs(ahead))) * 0.12 * step(0.03, prog) * (1.0 - impactFlash) + (0.05 + 0.05 * domainBoost) * burnt + 0.16 * impactFlash;
-  float a = max(soot, glow * 0.94);
-  vec3 col = mix(vec3(0.042, 0.022, 0.036) * a, ember * a, glow) + mix(mid, vec3(0.44, 0.14, 0.62), 0.45) * near * (1.0 - glow);
-  gl_FragColor = vec4(col, clamp(a, 0.0, 0.96));
+  gl_FragColor = groundWarning(hem, (go - prog) * reach, prog, impactFlash);
  }`;
 
-export function makeCrimsonTelegraphMaterial(scene,name,atlas,emissive){
-  const mat=hitMarkMaterial(scene,name,ELENA_TELEGRAPH_VERTEX,ELENA_TELEGRAPH_FRAGMENT,['position'],['uState','uShape','uExtra'],['uAtlas']);
-  mat.setTexture('uAtlas',atlas);
+export function makeCrimsonTelegraphMaterial(scene,name,emissive){
+  const mat=hitMarkMaterial(scene,name,ELENA_TELEGRAPH_VERTEX,ELENA_TELEGRAPH_FRAGMENT,['position'],['uState','uShape','uExtra'],[]);
   mat.emissiveColor=emissive;
   return mat;
 }
@@ -108,8 +90,8 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
     super(world);
     const oldFill=this.material,oldRim=this.rimMaterial;
     this._atlas=acquireVfxAtlas(world.scene);
-    this.material=makeCrimsonTelegraphMaterial(world.scene,'elena-crimson-telegraph-fill',this._atlas,new Color3(.84,.22,.16));
-    this.rimMaterial=makeCrimsonTelegraphMaterial(world.scene,'elena-crimson-telegraph-rim',this._atlas,new Color3(.58,.11,.09));
+    this.material=makeCrimsonTelegraphMaterial(world.scene,'elena-crimson-telegraph-fill',new Color3(.84,.22,.16));
+    this.rimMaterial=makeCrimsonTelegraphMaterial(world.scene,'elena-crimson-telegraph-rim',new Color3(.58,.11,.09));
     this.mesh.material=this.material;
     this.rim.material=this.rimMaterial;
     oldFill.dispose();oldRim.dispose();
@@ -168,9 +150,12 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       }else if(s.kind==='circle'){
         this._shapeVec.set(0,s.center.x,s.center.z,Math.max(.05,s.radius));
         this._extraVec.set(0,0,0,0);
+      }else if(s.kind==='sector'){
+        this._shapeVec.set(4,s.center.x,s.center.z,Math.max(.1,s.outerRadius));
+        this._extraVec.set(s.direction.x,s.direction.z,s.halfAngle,0);
       }else{
-        this._shapeVec.set(0,s.center.x,s.center.z,Math.max(.1,s.outerRadius??s.halfLength??2.5));
-        this._extraVec.set(0,0,0,0);
+        this._shapeVec.set(5,s.center.x,s.center.z,Math.max(.1,s.halfLength));
+        this._extraVec.set(s.direction.x,s.direction.z,Math.max(.15,s.halfWidth),0);
       }
       this._syncUniforms(0,0,this.world?.elenaDomainActive===true?1:0);
     }
@@ -179,7 +164,8 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
   show(elapsed,impactTime,{flash=false}={}){
     if(this.disposed)return;
     const visible=!!this.plan&&this.plan.ground.fill.indices.length>0&&Number.isFinite(elapsed)&&Number.isFinite(impactTime)&&elapsed>=0&&(flash||elapsed<=impactTime+ELENA_GROUND_FLASH_TIME);
-    this.mesh.setEnabled(visible);this.rim.setEnabled(visible);
+    // The border is drawn with the rest (groundWarning): no strip of its own.
+    this.mesh.setEnabled(visible);this.rim.setEnabled(false);
     if(!visible)return;
     const prog=clamp(elapsed/Math.max(.001,impactTime),0,1);
     const active=flash||elapsed>=impactTime;

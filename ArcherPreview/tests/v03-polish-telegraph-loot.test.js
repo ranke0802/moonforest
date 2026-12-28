@@ -22,7 +22,7 @@ import {
   pointInTelegraph,
   syncFoeTelegraphZone,
 } from '../src/v03/attack-telegraph-fx.js';
-import {createForesight} from '../src/v03/foresight-fx.js';
+import {GROUND, createForesight} from '../src/v03/foresight-fx.js';
 import {WolfV02Telegraph} from '../src/wolf-v02-telegraph.js';
 import {WolfV02RunRamLayer} from '../src/wolf-v02-run-ram.js';
 
@@ -149,7 +149,7 @@ test('RPG attack telegraph classifies rect charge, cone cleave, and circle AOE/r
   let lying = 0;
   for (let i = 0; i < 48; i++) {
     const x = posData[i * 3], y = posData[i * 3 + 1], z = posData[i * 3 + 2];
-    assert.equal(cue[i * 4 + 3], 0, 'the wolf that charges comes first: a straight line');
+    assert.equal(cue[i * 4 + 3], GROUND, 'the wolf that charges comes first: a straight line, on the ground');
     if (Math.abs(y - (terrain.heightAt(x, z) + 0.06)) < 1e-4) lying++;
   }
   assert.equal(lying, 48, 'its line wraps terrain height');

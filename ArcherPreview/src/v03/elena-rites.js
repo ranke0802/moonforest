@@ -25,6 +25,7 @@ import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
+import {GROUND_WARNING_GLSL} from './ground-warning.js';
 import {bindCaveFogMaterial} from '../cave-fog-binding.js';
 import {canvasCss} from '../canvas-size.js';
 import {INK_FADE} from '../character-ink-shaders.js';
@@ -49,11 +50,14 @@ attribute vec3 position;attribute vec2 uv;attribute vec4 color;
 uniform mat4 viewProjection;
 varying vec2 vUv;varying vec4 vState;varying vec3 vWorld;
 void main(){vUv=uv;vState=color;vWorld=position;gl_Position=viewProjection*vec4(position,1.);}`;
-// state: x kind (0 disc, 1 lane, 2 wave), y progress, z flash, w opacity
+// state: x kind (0 disc, 1 lane, 2 wave) and a hundredth of its size in metres (disc: radius, lane: half its width), y progress, z flash, w opacity.
+// Disc and lane: ground-warning.js, as every blow is told.
 const markFragment=`precision highp float;
 uniform sampler2D uAtlas;uniform float uTime;uniform float uWitch;
 varying vec2 vUv;varying vec4 vState;varying vec3 vWorld;
 ${CAVE_FOG_GLSL}
+${GROUND_WARNING_GLSL}
+#define LONG ${RITES.swords.length.toFixed(2)}
 void main(){
  if(vState.w<.01||caveFogHidesInk(vWorld))discard;
  vec3 ink=mix(vec3(.30,.03,.05),vec3(.13,.03,.19),uWitch),mid=mix(vec3(.86,.20,.16),vec3(.74,.16,.44),uWitch),rim=mix(vec3(.60,.10,.09),vec3(.44,.09,.40),uWitch),lock=vec3(1.,.92,.74);
@@ -72,15 +76,10 @@ void main(){
   float sheet=.14+1.15*smoothstep(.32,.78,c1.g*.6+c2.g*.45),a=clamp(pow(1.-h,1.25)*sheet*.95,0.,.92)*far*vState.w;if(a<.01)discard;
   gl_FragColor=vec4(mix(mid*1.08,white,pow(1.-h,4.)*.6)*a,a);return;
  }
- float fill,edge,along;
- if(vState.x<.5){vec2 p=(vUv*2.-1.)*1.06;float r=length(p);if(r>1.02)discard;fill=r;edge=1.-r;along=r;}
- else{vec2 p=vec2((vUv.x*2.-1.)*1.08,vUv.y);if(abs(p.x)>1.02)discard;fill=vUv.y;edge=min(1.-abs(p.x),min(vUv.y,1.-vUv.y)*9.);along=vUv.y;}
- float hot=max(smoothstep(.80,.93,progress),flash);
- float line=1.-smoothstep(.035,.085,edge+(paper.g-.5)*.03);
- float front=max(.02,progress),filled=1.-smoothstep(front-.05,front+.02,fill+(paper.r-.5)*.04),wave=exp(-pow((fill-front)/.045,2.))*smoothstep(.04,.14,progress);
- float a=(.10+filled*(.20+.10*progress)*(.74+.26*paper.a)+wave*.30+line*(.58+.30*progress)+flash*.34)*vState.w;
- vec3 c=mix(mix(ink,mid,.55+.45*filled),lock,clamp(wave*.62+line*hot*.72+flash*.5,0.,1.));c=mix(c,rim,line*(1.-hot)*.8);
- a=clamp(a,0.,.92);if(a<.012)discard;gl_FragColor=vec4(c*a,a);
+ float size=fract(vState.x)*100.,hem,ahead;
+ if(vState.x<.5){float r=length(vUv*2.-1.)*1.06*size;hem=size-r;ahead=r-progress*size;}
+ else{float across=abs(vUv.x*2.-1.)*1.08*size,far=vUv.y*LONG;hem=min(size-across,min(far,LONG-far));ahead=far-progress*LONG;}
+ vec4 told=groundWarning(hem,ahead,progress,flash)*vState.w;if(told.a<.012)discard;gl_FragColor=told;
 }`;
 const solidVertex=`precision highp float;
 attribute vec3 position;attribute vec3 normal;attribute vec4 color;
@@ -210,7 +209,7 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,clear:ope
  // The cast is over: the rite begins. origin: where she stands; aimAt: the place her circle marked.
  function begin(kind,{origin,aimAt,yaw=0,damage=30}){
   if(disposed)return;live=1;
-  if(kind==='pillars'){take(kind,aimAt.x,aimAt.z,yaw,damage);pillar(aimAt.x,aimAt.z,damage,false);return;}
+  if(kind==='pillars'){take(kind,aimAt.x,aimAt.z,yaw,damage);pillar(aimAt.x,aimAt.z,damage);return;}
   if(kind==='shards'){const y=(origin.y??ground(origin.x,origin.z))+1.15;take(kind,origin.x,origin.z,yaw,damage).y=y;loose(origin.x,y,origin.z,yaw,rules.shards.count,rules.shards.spread,rules.shards.gap);vfx()?.riteShardLaunch?.({x:origin.x,y,z:origin.z},yaw,witch);sound('shards',origin);return;}
   if(kind==='swords'){
    const R=rules.swords,start=random()*TAU,rite=take(kind,known.x,known.z,start,damage);
@@ -222,7 +221,7 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,clear:ope
  function runRite(rite,dt){
   rite.t+=dt;
   if(rite.kind==='pillars'){
-   const R=rules.pillars;while(rite.step<R.count-1&&rite.t>=rite.step*R.gap){rite.step++;const ahead=rite.step%2?R.lead:0,x=known.x+known.vx*ahead,z=known.z+known.vz*ahead,mark=disc(x,z,R.radius,R.fuse);mark.done='pillar';mark.damage=rite.damage;vfx()?.riteSeal?.({x,y:ground(x,z),z},R.radius*1.16,R.fuse+1.0,witch);}
+   const R=rules.pillars;while(rite.step<R.count-1&&rite.t>=rite.step*R.gap){rite.step++;const ahead=rite.step%2?R.lead:0,x=known.x+known.vx*ahead,z=known.z+known.vz*ahead,mark=disc(x,z,R.radius,R.fuse);mark.done='pillar';mark.damage=rite.damage;}
    if(rite.t>R.count*R.gap+R.fuse)rite.kind=null;
   }else if(rite.kind==='shards'){
    // A second, narrower handful after the first: aimed where the player stands, shown line by line, then let go along them.
@@ -286,7 +285,7 @@ export function createElenaRites({scene,witch=false,atlas,ground=()=>0,clear:ope
   for(const mark of marks){
    if(mark.on){mark.age+=dt;if(mark.age>=mark.fuse+mark.after)mark.on=false;}
    const base=mark.index*per,progress=mark.on?clamp01(mark.age/mark.fuse):0,flash=mark.on&&mark.age>=mark.fuse?1-(mark.age-mark.fuse)/mark.after:0,opacity=mark.on?(mark.age>=mark.fuse?flash:Math.min(1,mark.age*9)):0;any||=mark.on;
-   for(let v=base;v<base+per;v++){const o=v*4;state[o]=mark.kind;state[o+1]=progress;state[o+2]=flash;state[o+3]=opacity;}
+   for(let v=base;v<base+per;v++){const o=v*4;state[o]=mark.kind+(mark.kind?mark.half:mark.r)*.01;state[o+1]=progress;state[o+2]=flash;state[o+3]=opacity;}
   }
   if(any||marksMesh.isEnabled(false)){if(placed){marksMesh.updateVerticesData('position',place,false);placed=false;}marksMesh.updateVerticesData('color',state,false);}
   if(any!==marksMesh.isEnabled(false))marksMesh.setEnabled(any);return any;

@@ -18,6 +18,7 @@ import {BoundingInfo,Mesh,Vector3,VertexData} from '@babylonjs/core';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {hitMarkMaterial} from './hit-marks.js';
+import {GROUND_WARNING_GLSL,RED} from './ground-warning.js';
 import {tellState} from './attack-tells.js';
 import {SHAPE_CIRCLE,SHAPE_RECT,syncFoeTelegraphZone} from './attack-telegraph-fx.js';
 import {classifyGpuTier,readRendererInfo} from '../renderer-diagnostics.js';
@@ -26,7 +27,7 @@ import {createForesightShapes} from './foresight-shape.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 // trail: metres of the real trail (attack-cue-fx.js WIDTH) for a foe of 1.6 m; wider: how much broader the picture is. seconds: drawn, wiped, faded.
-export const FORESIGHT=Object.freeze({slots:8,strips:12,trail:.34,wider:2.05,heavier:1.12,draw:.26,wipe:.13,fade:.12,bright:.24,lane:.56,flight:.26,shape:1.13});
+export const FORESIGHT=Object.freeze({slots:8,strips:32,trail:.34,wider:2.05,heavier:1.12,draw:.26,wipe:.13,fade:.12,bright:.24,lane:.56,flight:.26,shape:1.13});
 // Painted without a graphics chip, or by the weakest: the strokes alone, no red body.
 // So is a phone or a tablet: a body drawn once more is what it can spare least in a fight.
 const touched=()=>{try{return globalThis.matchMedia?.('(pointer:coarse)')?.matches===true;}catch{return false;}};
@@ -35,7 +36,12 @@ export const plainSight=(engine,touch=touched())=>touch||/^(software|integrated-
 // and from which side with a red stroke on the ground, no more.
 const SEEN=/^(wolf|gray-wolf|stylized-wolf|wolf-3|goblin|hobgoblin)/;
 export const foreseen=foe=>SEEN.test(foe?.regularWolfId??foe?.kind??'');
-export const RED=Object.freeze({told:Object.freeze([196/255,30/255,34/255]),near:Object.freeze([1,58/255,48/255])});
+export {RED};
+// What lies on the ground is not a stroke but the place the blow hurts, from under the foe's own body, filled as the blow comes (ground-warning.js):
+// a lane (strokes = GROUND; look: half its width in metres, wiped to, its length, how far it is filled) or a fan or disc (strokes = FAN + how far it is
+// filled, + 1 more as it flashes; look: metres aside and ahead of the foe, its reach, half its angle). BANDS: rings of a fan, so that it follows the ground.
+export const GROUND=8,FAN=16;
+const BANDS=3;
 const N=PATH.points,VERTS=FORESIGHT.strips*N*2,LIFT=.06;
 
 const vertex=`
@@ -49,7 +55,7 @@ const vertex=`
  varying vec3 vPoint;
  void main(){vCue=cue;vLook=look;vPoint=position;gl_Position=viewProjection*vec4(position,1.);}`;
 // cue: along 0..1, across -1..1 (1: the outer side of a cut), strength, strokes (0: a straight line, 1: a cut, 2: a cut no guard
-// stops: a second edge outside the first). look: drawn to, wiped to, near 0..1, seed.
+// stops: a second edge outside the first; GROUND and FAN: above). look: drawn to, wiped to, near 0..1, seed.
 const fragment=`
  precision highp float;
  uniform sampler2D uAtlas;
@@ -58,9 +64,24 @@ const fragment=`
  varying vec4 vLook;
  varying vec3 vPoint;
  ${CAVE_FOG_GLSL}
+ ${GROUND_WARNING_GLSL}
  void main(){
   float u=vCue.x,v=vCue.y,strokes=vCue.w,cutting=step(.5,strokes);
-  if(vCue.z<=.004||u>vLook.x)discard;
+  if(vCue.z<=.004||(strokes<4.&&u>vLook.x))discard;
+  // On the ground: the place itself.
+  if(strokes>4.){
+   if(caveFogHidesInk(vPoint))discard;
+   float hem,ahead,filled,flash=0.;
+   if(strokes>15.){
+    float told=strokes-16.,d=length(vLook.xy),rest=vLook.w-abs(atan(vLook.x,vLook.y));
+    filled=min(1.,told);flash=max(0.,told-1.);hem=vLook.z-d;ahead=d-filled*vLook.z;if(vLook.w<3.1)hem=min(hem,rest<1.57?d*sin(rest):d);
+   }else{
+    if(u<vLook.y)discard;
+    filled=vLook.w;hem=min(vLook.x*(1.-abs(v)),vLook.z*min(u,1.-u));ahead=(u-filled)*vLook.z;
+   }
+   if(hem<-.02)discard;
+   gl_FragColor=groundWarning(hem,ahead,filled,flash)*vCue.z;return;
+  }
   // Thin where it begins, broad toward its end, a point at the end: the way it goes is in its shape.
   float full=u<.78?.06+.94*pow(u*1.282,.80):sqrt(max(0.,(1.-u)*4.546)),d=v/max(.01,full);
   if(abs(d)>1.||caveFogHidesInk(vPoint))discard;
@@ -99,7 +120,7 @@ export function createForesight({scene,encounters=()=>null,ground=()=>NaN,camera
  const atlas=acquireVfxAtlas(scene);mesh.material=hitMarkMaterial(scene,'v03-foresight',vertex,fragment,['position','cue','look'],['uTime'],['uAtlas']);if(atlas)mesh.material.setTexture('uAtlas',atlas);mesh.material.setFloat('uTime',0);
  mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.receiveShadows=false;mesh.doNotSyncBoundingInfo=true;mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1e4,-1e4,-1e4),new Vector3(1e4,1e4,1e4)));mesh.subMeshes[0].setBoundingInfo(mesh.getBoundingInfo());mesh.setEnabled(false);
  const shapes=plain?null:createForesightShapes({scene});
- const slots=Array.from({length:FORESIGHT.slots},()=>({on:false,seen:false,foe:null,key:null,kind:0,path:null,leap:null,age:0,after:-1,heavy:false,seed:0,size:1,wipe:0,near:0,strength:1,x:0,y:0,z:0,yaw:0,length:0,start:0,tx:0,ty:0,tz:0,arrive:0,shape:null,gone:0,room:1e9,radius:0,wide:0,draw:FORESIGHT.draw,struck:false,wipeFrom:0,drawn:0,run:0,fixed:false,flat:false,side:null,sx:0,sy:0,sz:0,told:false,own:new Float32Array(N*3)}));
+ const slots=Array.from({length:FORESIGHT.slots},()=>({on:false,seen:false,foe:null,key:null,kind:0,path:null,leap:null,age:0,after:-1,heavy:false,seed:0,size:1,wipe:0,near:0,strength:1,x:0,y:0,z:0,yaw:0,length:0,start:0,tx:0,ty:0,tz:0,arrive:0,shape:null,gone:0,room:1e9,radius:0,wide:0,draw:FORESIGHT.draw,struck:false,wipeFrom:0,drawn:0,run:0,fixed:false,flat:false,side:null,sx:0,sy:0,sz:0,told:false,whole:0,fill:0,zone:0,zx:0,zy:0,zz:0,zyaw:0,reach:1,angle:1,wideOf:1,from:0,far:1,own:new Float32Array(N*3)}));
  const line=new Float32Array(N*3),eye=new Vector3(),along=new Vector3(),side=new Vector3(),look=new Vector3();
  let ready=false,disposed=false,live=0,used=0,serial=.23,last=now()/1000;
  const preparation=Promise.all([prepareModelShaders({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:false}),shapes?.preparation]).then(()=>{ready=!disposed;}).catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.4] foresight preparation',error);});
@@ -119,16 +140,34 @@ export function createForesight({scene,encounters=()=>null,ground=()=>NaN,camera
     // A cut lies mostly outside the way of the weapon's point: it must not fold up in the middle of a tight turn.
     const v=(base+i)*2+e,g=strokes>0?(e?1.15:-.85):e?1:-1,p=v*3,c=v*4;positions[p]=line[o]+side.x*g;positions[p+1]=line[o+1]+side.y*g;positions[p+2]=line[o+2]+side.z*g;
     if(flat){const h=ground(positions[p],positions[p+2]);if(Number.isFinite(h))positions[p+1]=h+LIFT;}
-    cues[c+2]=strength*clear;cues[c+3]=strokes;looks[c]=drawn;looks[c+1]=wiped;looks[c+2]=near;looks[c+3]=seed;
+    cues[c+2]=strength*clear;cues[c+3]=strokes+(flat?GROUND:0);looks[c]=drawn;looks[c+1]=wiped;looks[c+2]=near;looks[c+3]=seed;
    }
   }
+ }
+ // The place in front of (or all round) a foe: rings of N points, a little over its border, which the picture itself draws.
+ function fan(slot,flash){
+  const half=slot.zone===SHAPE_CIRCLE?Math.PI:Math.min(Math.PI,Math.max(.2,slot.angle)),R=slot.reach,wide=half>=Math.PI?Math.PI:Math.min(Math.PI,half+.12),code=FAN+Math.min(.999,slot.fill)+(flash>0?.001+flash*.99:0),sin=Math.sin(slot.zyaw),cos=Math.cos(slot.zyaw);
+  for(let band=0;band<BANDS&&used<FORESIGHT.strips;band++){
+   const base=used++*N;
+   for(let i=0;i<N;i++)for(let e=0;e<2;e++){
+    const a=(i/(N-1)*2-1)*wide,d=(band+e)/BANDS*R*(band+e===BANDS?1.03:1),x=Math.sin(a)*d,z=Math.cos(a)*d,v=(base+i)*2+e,p=v*3,c=v*4;
+    const wx=positions[p]=slot.zx+x*cos+z*sin,wz=positions[p+2]=slot.zz+z*cos-x*sin,h=ground(wx,wz);positions[p+1]=(Number.isFinite(h)?h:slot.zy)+LIFT;
+    cues[c+2]=slot.strength;cues[c+3]=code;looks[c]=x;looks[c+1]=z;looks[c+2]=R;looks[c+3]=half;
+   }
+  }
+ }
+ // A lane of the ground from `from` to `to` metres ahead of where the blow starts.
+ function lane(x,y,z,yaw,from,to,half,strength,wiped,fill){
+  const sin=Math.sin(yaw),cos=Math.cos(yaw);for(let i=0;i<N;i++){const d=from+(to-from)*i/(N-1);line[i*3]=x+sin*d;line[i*3+1]=y;line[i*3+2]=z+cos*d;}
+  strip(half,true,strength,0,half,wiped,to-from,fill);
  }
  // A wolf's body turns with its clip; its path is laid along the way it set out.
  function place(slot,foe){const p=foe.actor.position;slot.x=p.x;slot.y=p.y;slot.z=p.z;slot.yaw=foe.v02ContactParts&&foe.brain?.action&&Number.isFinite(foe.motionYaw)?foe.motionYaw:foe.actor.rotation?.y??0;}
  // What the foe is about to do, once per attack. kind 1: a way in the air, 2: a charge, 3: a flight.
  function begin(slot,foe,zone,key){
-  slot.on=true;slot.foe=foe;slot.key=key;slot.age=0;slot.after=-1;slot.wipe=0;slot.near=0;slot.strength=1;slot.path=null;slot.shape=null;slot.leap=null;slot.side=null;slot.told=!!foe.storyTell;slot.flat=!foreseen(foe);slot.fixed=slot.struck=false;slot.seed=(serial=(serial+.381966)%1);
+  slot.on=true;slot.foe=foe;slot.key=key;slot.age=0;slot.after=-1;slot.wipe=0;slot.near=0;slot.whole=0;slot.fill=0;slot.strength=1;slot.path=null;slot.shape=null;slot.leap=null;slot.side=null;slot.told=!!foe.storyTell;slot.flat=!foreseen(foe);slot.fixed=slot.struck=false;slot.seed=(serial=(serial+.381966)%1);
   const b=foe.brain,missile=foe.profile?.missile,charge=zone.shape===SHAPE_RECT&&(!!b.chargeWindup?.pending||!!b.boarPreparation||!!b.action?.momentumRam||!!foe.storyTell);
+  slot.zone=zone.shape;slot.zx=zone.cx;slot.zy=zone.cy;slot.zz=zone.cz;slot.zyaw=zone.yaw;slot.reach=Math.max(.3,zone.radius);slot.angle=zone.halfAngle;slot.wideOf=zone.width;slot.from=Math.min(0,zone.startOffset);slot.far=zone.startOffset+zone.length;
   slot.draw=FORESIGHT.draw;slot.size=Math.max(.8,Math.min(1.75,(foe.attackBodyHeight??foe.model?.height??foe.height??1.6)/1.6));
   slot.heavy=zone.danger===1;
   if(missile){slot.kind=3;return;}
@@ -157,23 +196,23 @@ export function createForesight({scene,encounters=()=>null,ground=()=>NaN,camera
   for(let i=0;i<N;i++){const k=i/(N-1),a=line==='center'?0:from*wide*(1-2*k),r=line==='center'?.35+far*k:far;slot.own[i*3]=Math.sin(a)*r;slot.own[i*3+1]=body*(high+.10-.20*k);slot.own[i*3+2]=Math.cos(a)*r;}
  }
  function drawPath(slot,foe){
+  if(slot.flat){drawPlace(slot);return;}
   // The side was settled only now: the stroke goes with the guard that is lit.
   if(!slot.path&&slot.after<0&&(foe.attackLine?.line??'center')!==slot.side)across(slot,foe);
   const path=slot.path,cos=Math.cos(slot.yaw),sin=Math.sin(slot.yaw),p=path?.points??slot.own,m=path?.moved,back=m?Math.max(0,m[m.length-1]-slot.room)+Math.min(slot.gone,slot.room):0;
   for(let i=0;i<N;i++){const x=p[i*3],z=p[i*3+2]-back;line[i*3]=slot.x+x*cos+z*sin;line[i*3+1]=slot.y+p[i*3+1];line[i*3+2]=slot.z+z*cos-x*sin;}
   const half=FORESIGHT.trail*FORESIGHT.wider*.5*Math.min(1.38,slot.size)*(slot.heavy?FORESIGHT.heavier:1);
-  strip(half,slot.flat,slot.strength,slot.heavy?2:1,slot.drawn,slot.wipe,slot.near,slot.seed,slot.x,slot.y+.95*slot.size,slot.z);
-  // Where a smash comes down: a short stroke on the ground under the last of its way.
-  if(slot.heavy&&!slot.flat){
-   const at=Math.min(N-1,Math.round((path?.hit??.7)*(N-1))),ex=line[at*3],ez=line[at*3+2],len=.75*slot.size,first=smooth((slot.age-slot.draw*.7)/.12);
-   for(let i=0;i<N;i++){const k=i/(N-1)*2.-1.;line[i*3]=ex+sin*k*len;line[i*3+2]=ez+cos*k*len;line[i*3+1]=slot.y;}
-   strip(half*.40,true,slot.strength*.92,0,first,slot.after>=0?1:0,slot.near,slot.seed+.4);
-  }
+  strip(half,false,slot.strength,slot.heavy?2:1,slot.drawn,slot.wipe,slot.near,slot.seed,slot.x,slot.y+.95*slot.size,slot.z);
+  // And the place on the ground, for every foe and every blow alike (user 2026-12-28: "보스몬스터 포함 모든 몬스터 … 통일").
+  drawPlace(slot);
+ }
+ // Where the blow hurts: the same place the hit test reads (attack-telegraph-fx.js), so that what is shown is what hurts.
+ function drawPlace(slot){
+  if(slot.zone===SHAPE_RECT)lane(slot.zx,slot.zy,slot.zz,slot.zyaw,slot.from,slot.far,slot.wideOf*.5,slot.strength,0,slot.fill);
+  else fan(slot,slot.after>=0&&slot.struck?1-slot.after/FORESIGHT.wipe:0);
  }
  function drawCharge(slot){
-  const sin=Math.sin(slot.yaw),cos=Math.cos(slot.yaw);
-  for(let i=0;i<N;i++){const d=.35+(slot.length-.35)*i/(N-1);line[i*3]=slot.x+sin*d;line[i*3+1]=slot.y;line[i*3+2]=slot.z+cos*d;}
-  strip(FORESIGHT.lane*.5*Math.max(1,slot.size),true,slot.strength,0,slot.drawn,slot.wipe,slot.near,slot.seed);
+  const charge=slot.zone===SHAPE_RECT&&!slot.leap;lane(slot.x,slot.y,slot.z,slot.yaw,charge?slot.from:0,slot.length,charge?slot.wideOf*.5:FORESIGHT.lane*Math.max(1,slot.size),slot.strength,slot.wipe,slot.fill);
   if(slot.shape)shapes.show(slot.shape,slot,slot.run,ground);
  }
  function drawFlight(slot,foe){
@@ -199,6 +238,10 @@ export function createForesight({scene,encounters=()=>null,ground=()=>NaN,camera
     if(!slot){for(const one of slots)if(!one.on){slot=one;break;}if(!slot)continue;begin(slot,foe,zone,key);}
     slot.seen=true;const s=tellState(foe),remaining=s.windup&&s.remaining>=0?s.remaining:slot.kind===3?(1-zone.progress)*.8:0;
     slot.near=Math.max(slot.near,smooth(1-remaining/FORESIGHT.bright));
+    // Filled from where it starts, evenly, and full as the blow comes.
+    // On the first frame of an attack the foe's clock (attack-tells.js) may still be that of the last one: then it is not begun.
+    if(s.windup&&s.remaining>=0){if(!slot.whole)slot.whole=Math.max(.05,s.remaining);slot.fill=Math.max(slot.fill,Math.min(1,1-s.remaining/slot.whole));}
+    else if(slot.whole||slot.age>.12)slot.fill=1;
     if(slot.leap){place(slot,foe);const gone=leapNow(slot.leap,foe.brain.time??0);slot.x-=Math.sin(slot.yaw)*gone;slot.z-=Math.cos(slot.yaw)*gone;slot.wipe=Math.max(slot.wipe,Math.min(1,gone/slot.length));}
     else if(slot.kind===2){if(!slot.age){slot.x=zone.cx;slot.y=zone.cy;slot.z=zone.cz;slot.yaw=zone.yaw;}
      // It is on its way: the ground behind it is no longer to be feared.
@@ -215,7 +258,7 @@ export function createForesight({scene,encounters=()=>null,ground=()=>NaN,camera
     }
     if(slot.after>=0){
      slot.after+=dt;const span=slot.struck?FORESIGHT.wipe:FORESIGHT.fade,k=slot.after/span;if(k>=1){release(slot);continue;}
-     if(slot.struck)slot.wipe=slot.wipeFrom+(1.05-slot.wipeFrom)*k;else slot.strength=1-k;
+     if(slot.struck)slot.wipe=slot.wipeFrom+(1.05-slot.wipeFrom)*k;if(!slot.struck||slot.flat&&slot.kind===1)slot.strength=1-k;
     }
     slot.drawn=ease(slot.age/slot.draw);slot.run=slot.age/.35;
     if(slot.kind===1)drawPath(slot,foe);else if(slot.kind===2)drawCharge(slot);else drawFlight(slot,foe);

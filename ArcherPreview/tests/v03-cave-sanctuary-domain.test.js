@@ -495,6 +495,15 @@ test('0.3 Elena 2P domain enforces strict allowlist isolation (hides chests, roc
     assert.equal(strayDesk.isEnabled(), false, 'cave desk prop is hidden during 2P domain');
     assert.equal(strayRock.isEnabled(), false, 'stray cave rock is hidden during 2P domain');
 
+    // The turn skipped: she stands there while the domain still holds the saint for its foe. Seen again as soon as it is she.
+    const witchActor = new TransformNode('guardian-bear-world', world.scene);
+    dom.update(0.016, { player: playerRoot, boss });
+    assert.equal(witchActor.isEnabled(), false);
+    const witch = { actor: witchActor, brain: { hp: 1800, maxHp: 1800 } };
+    for (let i = 0; i < 3; i++) dom.update(0.016, { player: playerRoot, boss: witch });
+    assert.equal(witchActor.isEnabled(), true, 'the witch is seen in the fight after a skipped turn');
+    dom.update(0.016, { player: playerRoot, boss });
+
     // Late-arriving async chest/prop spawned mid-domain is caught on the very next update tick
     const lateChest = new TransformNode('quest-prop-late-chest', world.scene);
     // Simulating VillageGeometryStreaming -> caveFog.updateRecords() trying to re-enable a workbench mid-domain

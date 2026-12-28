@@ -514,6 +514,18 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     hiddenSeen.add(node);
     hiddenRoots.push(node);
   };
+  // Whoever is fought in here is seen. The turn skipped: the witch stands in the world a moment before the domain is told that it is she
+  // and no more the saint, was put away with the cave, and stayed so for the whole fight (2026-12-28).
+  function meet(boss) {
+    if (!boss) return;
+    lastBossRef = boss;
+    if (!hiddenSeen.size) return;
+    for (const node of new Set([topRoot(boss.actor), boss.actor])) {
+      if (!node || !hiddenSeen.delete(node)) continue;
+      hiddenRoots.splice(hiddenRoots.indexOf(node), 1);
+      if (!node.isDisposed?.() && !boss.corpseGone) node.setEnabled(true);
+    }
+  }
   const hideList = (records) => {
     if (!records) return;
     const iter = typeof records.values === 'function' ? records.values() : records;
@@ -772,7 +784,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     if (disposed || !world.cave || mode === 'active') return false;
     if (!ensureBuilt()) return false;
     if (player) lastPlayerRef = player;
-    if (boss) lastBossRef = boss;
+    meet(boss);
     origin.set(at?.x ?? arenaCenter.x, arenaCenter.y, at?.z ?? arenaCenter.z);
     mode = 'active';
     phaseT = DOMAIN_EXPAND_SECONDS;
@@ -829,7 +841,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
 
   function update(dt, { player = null, boss = null } = {}) {
     if (player) lastPlayerRef = player;
-    if (boss) lastBossRef = boss;
+    meet(boss);
     if (disposed || mode === 'idle' || !built) return;
     const step = Math.min(0.05, Math.max(0, dt || 0));
     clock += step;

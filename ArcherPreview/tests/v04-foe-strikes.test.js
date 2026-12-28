@@ -80,8 +80,8 @@ for(const kind of ['goblin-warrior','hobgoblin-boss','ghoul-warrior','zombie'])t
   assert.ok(LINES.includes(blow.told.line)&&blow.told.line!=='center',name+' is told');
   const before=track[blow.frame-6].hand.side,after=track[Math.min(track.length-1,blow.frame+6)].hand.side,from=before>after?'right':'left';
   assert.ok(Math.abs(before-after)>.08,name+' crosses');assert.ok(blow.told.line.endsWith(from),`${name}: lit ${blow.told.line}, comes from the ${from}`);
-  // Others than goblins and the hobgoblin: on the ground, from the lit side.
-  if(!foreseen({kind})){const rows=blow.stroke?.waiting??blow.stroke?.last.rows;assert.ok(rows,name+' is shown');const over=rows.at(-2)[0]-rows[2][0];assert.ok(blow.told.line.endsWith(over<0?'right':'left'),`${name}: lit ${blow.told.line}, drawn over ${over.toFixed(2)}`);continue;}
+  // Others than goblins and the hobgoblin: the place on the ground where it hurts.
+  if(!foreseen({kind})){const rows=blow.stroke?.waiting??blow.stroke?.last.rows;assert.ok(rows,name+' is shown');continue;}
   // The stroke itself, seen as she sees it, goes from the side that is lit.
   {const rows=blow.stroke.waiting,side=from==='right'?-1:1;assert.ok((rows.at(-1)[0]-rows[0][0])*side>-.35,`${name}: lit ${blow.told.line}, drawn from ${rows[0][0].toFixed(2)} to ${rows.at(-1)[0].toFixed(2)}`);}
   // The red stroke: there in time, whole before the blow, and the blow passes in it (user 2026-12-23: "공격하는 라인을 미리").
