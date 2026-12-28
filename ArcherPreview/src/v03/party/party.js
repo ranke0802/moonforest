@@ -96,7 +96,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // What the story asks besides who is there: roster.swap false keeps the played one; ghost: a companion who is gone (a
  // picture without light; ghostAt: where he lies); call: someone who can be called and does not stand here. stageAct:
  // party/stage-director.js draws both bodies. numb 0..1: his last fight. performing: one clip of its own (a herb pulled).
- let rival=null,lying=null,mayswap=true,ghost=null,ghostAt=null,call=null,stageAct=null,numb=0,performing=null,veiled=false;const soon={id:null,heavy:true,seconds:0},slowed={x:0,y:0,run:false};
+ let rival=null,lying=null,mayswap=true,ghost=null,ghostAt=null,call=null,stageAct=null,numb=0,performing=null,acting=null,veiled=false;const soon={id:null,heavy:true,seconds:0},slowed={x:0,y:0,run:false};
  // roster.place: where the one who is not played waits until the leader comes near ({x,z,yaw?,map}). Until they have met
  // he is there and nowhere else: not at her side after a load, a trip or another map (0.4, 2026-12-23).
  const waiting=()=>post!==null&&!met,atPost=()=>waiting()&&(!post.map||post.map===world()?.mapId);
@@ -173,7 +173,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   return job=Promise.all([job,build(scene,current)]).then(async()=>{if(!current())return false;if(now===turn){built=now;fails=0;settle();if(members.includes('joachim'))await warmSword(current);}return true;})
    .catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] party unavailable',error);if(current()&&now===turn){job=null;built=now;fails++;}return false;});
  }
- const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);if(!on()||disposed)return;behold(dt);aimHerEyes();meetEyes();const riding=world()?.riding;for(const body of bodies.values())body.live?.(dt,riding);};
+ const draw=()=>{const dt=drawDt;drawDt=0;pose(dt);if(!on()||disposed)return;behold(dt);aimHerEyes();meetEyes();const riding=world()?.riding;for(const body of bodies.values())body.live?.(dt,riding);acting?.after?.();};
  // Always the last of the layers: a horse mounted later adds its rider's seat behind this one.
  function watch(){
   const line=scene?.onBeforeRenderObservable,all=line?.observers;if(!line||observer&&all?.at(-1)===observer)return;
@@ -644,6 +644,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
     else{
      here.x=actor.position.x;here.y=actor.position.y;here.z=actor.position.z;body.at(here.x,here.y,here.z,heading());
      if(own){if(state==='getUp'&&(c?.action?.time??0)>=HER_FALL.rise)body.play('Idle_Stand',{rise:HER_FALL.rising});else if(down)body.play(HER_FALL.clip,{loop:false,time:c?.action?.time??0,at:HER_FALL[state]});else body.play('Running',{rate:Math.max(.9,Math.min(1.5,pace/ELENA_PACE.run))});}
+     else if(acting&&active==='elena'&&acting.at>=0)body.play('Idle_Stand');
      else if(performing?.id===active){/* its own clip runs */}
      else if(casting||gather){/* the cast's clip runs */if(body.mode!=='clip'){const spec=casting?.spec??CAST.charge,show=casting?casting.shown:shown;body.play(show?.clip??spec.clip,{rate:casting||show?spec.rate:0,loop:false,time:casting?.t??spec.hold,at:show?.at??null});}}
      // Her hands held up behind the veil (cover).
@@ -657,6 +658,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    }
    if(riding)hangIrons(active,1);
    body.pose(dt,{carrier:carrier(),forwardYaw:api.forwardYaw?.()??0,hands:!/^(dodge|death|dead)/.test(state),saddle:riding?seatOf(active):null});
+   if(acting&&active==='elena'&&!riding)acting.draw(dt,body);
    if(veiled)body.root?.setEnabled(false);
    drawAlly(dt,enabled);
   }
@@ -671,7 +673,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   }
 
  // ---- on and off the horse: party-mount.js says who, when and where; each body climbs by itself (party-climb.js) ----
- const mount=createPartyMount({openSpot:p=>openSpot(api,p),onStage:mountStage}),climbers=new Map();
+ let herald=false;const mount=createPartyMount({openSpot:p=>openSpot(api,p),onStage:mountStage}),climbers=new Map();
  // From the whistle on his body moves by itself, so his sword is the copy on his own hip; until he has settled into the
  // warrior's stance again when he is played (settling, seconds). Before the whistle he puts the real one away.
  let lent=false,settling=0;function climbing(){return settling>0||mount.on&&world()?.riding?.phase!=='sheathing';}
@@ -731,7 +733,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    else body.play('Idle_Stand');
    body.at(one.x,heightAt(one.x,one.z),one.z,one.yaw);body.pose(dt);body.record?.living?.set(BUSY);
   }
-  if(one.played)made.whistle(riding.whistling??0);
+  if(mount.whistler===one)made.whistle(riding.whistling??0);
  }
  function drawRiders(dt,enabled){const riding=world().riding;fencer?.rest();drawRider(mount.front,dt,enabled,riding);if(mount.duo)drawRider(mount.rear,dt,enabled,riding);}
 
@@ -775,9 +777,11 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   expect(ids){if(wanted)wanted.soon=[...new Set([...wanted.soon,...ids.filter(id=>!wanted.members.includes(id))])];},
   prepare,release,swap,cover:coverFrom,heal,skillHeld,attackHeld,
   // Who gets on the horse that is called now (riding-horse.js `partner`), or null: nobody of theirs is here.
+  // herald: the next time it is Joachim who whistles, whoever is played (chapter-stage.js).
+  set herald(on){herald=on===true;},
   mountCrew(){
    if(!on()||disposed||stageAct||!ready())return null;const duo=!!ally&&members.length>1&&!waiting()&&!ally.posted;
-   return mount.with({members,active,ally:duo?ally.self:null});
+   return mount.with({members,active,ally:duo?ally.self:null,herald});
   },
   get active(){return on()?active:null;},get members(){return members;},get on(){return on();},get ready(){return ready();},/** Their bodies are still on the way (not: given up twice). */get coming(){return on()&&!ready()&&fails<2;},get casting(){return casterNow();},get striking(){return striking;},/** The ray of a volley that is landing now ({last}), or null. */get raining(){return raining;},get dark(){return dark;},
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
@@ -831,6 +835,8 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   set rival(value){rival=value;},get rival(){return rival;},
   // One clip of Elena's own, in play (a herb pulled out of the ground).
   perform(clip,{id='elena',seconds=null,rate=1,from=0}={}){const body=bodies.get(id);if(!members.includes(id)||!body?.length(clip))return 0;endCast();const time=seconds??(body.length(clip)-from)/rate;performing={id,left:time};body.play(clip,{rate,loop:false,restart:true,time:from});if(id===allyId)ally?.hold(time);return time;},
+  // What she does with her hands in play, over her standing clip (party-gather.js: {at, draw(dt,body)}), or null.
+  act(what){acting=what??null;},
   // His arms and legs stop answering: 0 as ever, 1 hardly at all.
   set numb(value){numb=Math.max(0,Math.min(1,value));},get numb(){return numb;},get ghost(){return ghost;},
   // Her light at a place, outside of play (a beat of a told scene). vain: it comes and does not hold.

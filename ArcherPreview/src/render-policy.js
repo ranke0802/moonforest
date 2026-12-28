@@ -1,5 +1,9 @@
-export const RENDER_SCALE_PERCENTAGES=Object.freeze([75,85,100]);
-export const defaultRenderScale=()=>85;
+// 100 by default since 2026-12-29 (user: "캐릭터와 점점 멀어질 수록 해상도 흐려지고"): at 85 a full HD monitor was drawn at 1632x918 and stretched, and a phone at 1.27 of its CSS pixels.
+// Over 100: more than the quality level gives, for whoever wants the figures far off as clear as the near ones and has the machine for it.
+export const RENDER_SCALE_PERCENTAGES=Object.freeze([75,85,100,125,150]);
+export const defaultRenderScale=()=>100;
+// What a cool or warm phone may draw at most (thermal-guard.js) goes up with a choice over 100; a hot one keeps its limit.
+export const touchRatioLimit=(thermal,percent=100)=>thermal.maxTouchPixelRatio*(thermal.stage<2&&percent>100?percent/100:1);
 export function normalizeRenderScale(value,touchDevice=false){
   const percent=Number(value);
   return RENDER_SCALE_PERCENTAGES.includes(percent)?percent:defaultRenderScale(touchDevice);

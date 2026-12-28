@@ -277,3 +277,26 @@ test('heavy frames alone do not hold a phone at 30 FPS; a phone that has slowed 
   assert.equal(guard.profile.activeFpsCap, 60, 'no slower than it began, whatever the frames cost at the lower clock');
   assert.equal(guard.inspect().history.at(-1).reason, 'not-slowed');
 });
+
+// S23 record 2026-12-28: held for the fourth time, the wait had doubled to 320 s; the phone was as quick as at its start long before that.
+test('held again and again, a phone that is as quick as at its start is let go without the doubled wait', () => {
+  let pace = 6;
+  const guard = createThermalGuard({ touchDevice: true, storage: new Map(), gauge: () => pace }), run = (seconds, workMs) => { for (let t = 0; t < seconds * 1000; t += 20) guard.sample(20, { active: true, workMs, adaptiveLevel: 4 }); };
+  run(120, 18);
+  for (let k = 0; k < 4; k++) { pace = 9; run(80, 18); assert.equal(guard.stage, 2, 'held, time ' + k); pace = 6; run(75, 18); assert.equal(guard.stage, 1, 'let go, time ' + k); }
+  // Only a little slower than at the start is not cooled: there the doubled wait stays.
+  pace = 9; run(80, 18); assert.equal(guard.stage, 2); pace = 6.6; run(200, 18); assert.equal(guard.stage, 2, 'still held');
+});
+
+// The same record: chapter 2 is told for minutes on end, and the guard's clock stood still through every talk.
+test('a phone that cools through a long talk is let go in the first seconds of play after it, not before', () => {
+  let pace = 6;
+  const guard = createThermalGuard({ touchDevice: true, storage: new Map(), gauge: () => pace });
+  const run = (seconds, state) => { for (let t = 0; t < seconds * 1000; t += 20) guard.sample(20, { active: true, workMs: 18, adaptiveLevel: 4, ...state }); };
+  run(120); pace = 9; run(80); assert.equal(guard.stage, 2, 'held');
+  pace = 6; run(200, { active: false, told: true }); assert.equal(guard.stage, 2, 'nothing changes on the picture of a talk');
+  run(4); assert.equal(guard.stage, 1, 'let go');
+  // Still hot after the talk: held on. And a covered screen (neither played nor told) counts for nothing.
+  pace = 9; run(80); assert.equal(guard.stage, 2); run(200, { active: false, told: true }); run(4); assert.equal(guard.stage, 2, 'still slow');
+  pace = 6; run(200, { active: false }); run(4); assert.equal(guard.stage, 2, 'behind the loading cover no time is counted');
+});

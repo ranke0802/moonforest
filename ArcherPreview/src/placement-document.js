@@ -48,7 +48,9 @@ function compatiblePlainsRevision(base,previous){return base.mapId==='great-plai
 // layout's quantized fingerprint. Works saved before the change still open in
 // both; a later layout change has another key and fails closed.
 const COMPATIBLE_REVISIONS=Object.freeze({
- 'base-v1-091c11088a21af52':Object.freeze(['base-v1-dfcef8a7a32c80a1','base-v1-df702ffd5fbba4a6']), // village: Chrome, Node
+ // village: 2026-12-28 four trees of the plains hill that is seen beyond the gate stand up to 2.1 m higher (great-plains-terrain.js); nothing in the
+ // village itself moved, so works on the layout before it (the first) and on that one's Chrome and Node fingerprints stay valid.
+ 'base-v1-a7626a4cc2ce6f68':Object.freeze(['base-v1-091c11088a21af52','base-v1-dfcef8a7a32c80a1','base-v1-df702ffd5fbba4a6']),
  'base-v1-6c71198d08adea5d':Object.freeze(['base-v1-00f8a9ea1431804a','base-v1-00b8ad6c8679e30d']), // monster-forest
  'base-v1-a35b08b13f52d1e0':Object.freeze(['base-v1-f1081839e71bd192','base-v1-ec3bab9e672e6ec3']), // witch-cave
 });

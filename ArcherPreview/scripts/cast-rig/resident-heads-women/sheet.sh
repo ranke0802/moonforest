@@ -1,0 +1,2 @@
+# sheet.sh NAME : the sheet of face.py, packed (KTX2) into m/NAME-face.ktx2 and m/NAME-face.js
+set -e; cd /home/claude/heads3; node ../face14/swaptex.mjs --sheet w/cf/soft/$1-head.png m/$1-face.ktx2; (echo "// $1: the face of her new head near (scripts/cast-rig/resident-heads/): at rest nothing of it is seen, the model's own paint is."; printf 'export default '; cat w/cf/soft/$1-head.json; echo ';') > m/$1-face.js

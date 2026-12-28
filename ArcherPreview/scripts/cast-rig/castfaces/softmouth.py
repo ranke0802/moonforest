@@ -22,7 +22,7 @@ SHAPES={
  'S':dict(width=.69,tall=.40,most=.092,over=.10,corner=.09,round=.7,teeth=1,tongue=1),'s':dict(width=.66,tall=.085,least=.018,over=.30,corner=.08,round=.4,half=1),
  'surprised':dict(width=.39,tall=.84,most=.130,over=.34,corner=0,oval=1,tongue=1)}
 # Of each face: how wide its cheeks are, mm (the lines and how far a mouth may open go by it).
-FACE=dict(rika=87,herbalist=160,smith=150,youth=137,driver=137,valtan=143,chief=145,elder=160,innkeeper=155,vivian=128,guard=132,**{'innkeeper-head':155,'chief-head':134,'valtan-head':138,'sword-instructor':143,'chief-son':143,'trainee-boy':176,'trainee-girl':172})
+FACE=dict(rika=87,herbalist=160,smith=150,youth=137,driver=137,valtan=143,chief=145,elder=160,innkeeper=155,vivian=128,guard=132,**{'innkeeper-head':155,'chief-head':134,'valtan-head':138,'herbalist-head':160,'elder-head':160,'halian-head':138,'sword-instructor':143,'chief-son':143,'trainee-boy':176,'trainee-girl':172})
 def tones(skin):
     # skin: bgr 0..255. The colours of a mouth in that face: line, the dark within, tongue, teeth, the shade under the lower lip.
     s=np.asarray(skin,'f4');deep=1-float(s@np.array([.114,.587,.299]))/255;rgb=lambda r,g,b:s*np.array([b,g,r],'f4');light=float(np.clip(deep*1.3,.35,.6));pale=float(np.clip(1-deep*2.6,0,1))   # pale: a hole as dark as on a brown face looks like a bead on a white one
@@ -72,7 +72,9 @@ def drawings(ground,box,mouth,skin,wide,tilt=0,room=None,names=tuple(SHAPES)):
 # Heads that were made anew have no entry in looks.py and people.py: what is needed of them here. mouth: middle, line, half width of the shut one, mm; box: what draw.py had of the face.
 HEADS={'innkeeper-head':dict(mouth=(-13.8,1549.4,25.6),box=(-96,72,1518,1668),mats=['-head'],near=15,zmin=60),
  'chief-head':dict(mouth=(-.5,1623.3,26.6),box=(-70.3,65.1,1594.3,1724.4),mats=['-head'],near=10,zmin=20),
- 'valtan-head':dict(mouth=(-2.0,1239.1,30.6),box=(-70.2,65.3,1209.6,1339.9),mats=['-head'],near=10,zmin=20)}
+ 'valtan-head':dict(mouth=(-2.0,1239.1,30.6),box=(-70.2,65.3,1209.6,1339.9),mats=['-head'],near=10,zmin=20),
+ 'herbalist-head':dict(mouth=(.5,1597,22),box=(-84,84,1566,1716),mats=['-head'],near=10,zmin=20),'elder-head':dict(mouth=(1,1545.3,32),box=(-82,82,1508,1662),mats=['-head'],near=10,zmin=20),
+ 'halian-head':dict(mouth=(1,1594.3,25.5),box=(-75,75,1562,1700),mats=['-head'],near=10,zmin=20)}
 def known():
     from people import PEOPLE
     for k,v in HEADS.items():DR.LOOKS.setdefault(k,{q:o for q,o in v.items() if q not in('mats','near')});PEOPLE.setdefault(k,{q:o for q,o in v.items() if q in('mats','near')})

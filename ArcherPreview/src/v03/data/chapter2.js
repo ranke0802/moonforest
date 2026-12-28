@@ -1,6 +1,7 @@
 import {JOURNAL_QUEST_IDS} from '../chapter-progress.js';
 import {ROUTES} from './chapter1.js';
 import {guards2} from './militia.js';
+import {restPlaces} from '../village-works.js';
 import {trainees2} from './trainees.js';
 import {ACT1} from './chapter2/act1.js';
 import {ACT2} from './chapter2/act2.js';
@@ -86,6 +87,7 @@ const LEAD_VIVIAN=Object.freeze({id:'vivian',calls:['c2-vivian-call-1','c2-vivia
  'monster-forest':Object.freeze({start:'c2-vivian-go',arrive:'c2-vivian-here',to:[[-1,-2.4],[-3.8,-7.3],[-7.2,-11.9],[-11.2,-16.4],[-15.6,-20.5],[-19.4,-24.9],[-17.9,-30.7],[-13.2,-33.9],[-7.6,-35.9],[-1.6,-35.6],[3.7,-34],[9.6,-32.3],[15.6,-31.9],[21.3,-32.3],[25.4,-35.2]].map(([x,z])=>Object.freeze({x,z}))}),
 })});
 const LEADING=['E28/forest','E28/camp'];
+const COT=restPlaces[2],SICK=['E22/herbalist','E22/ward','E22/mend','E22/eased'],ILL=['E22/arrive',...SICK,'E22/alarm','E22/gate','E22/wound','E22/tend','E22/meet','E22/cover','E22/rounds'];
 const TENDER='v03_elena_saint';
 const NPCS=Object.freeze([
  {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.4,z:51.5,yaw:.5,roam:false,idle:'c2-idle-youth',idleAt:Object.fromEntries(LEADING.map(key=>[key,'c2-idle-youth-lead'])),absent:[...ABED,...STAY]},
@@ -102,10 +104,12 @@ const NPCS=Object.freeze([
  // The watch of the palisade (data/militia.js): not at night, when he stands there alone, nor from the last evening on.
  ...guards2(ABED),
  // Baltan's pupils (data/trainees.js): by day; at night and from the last evening on they are at home.
- ...trainees2([...new Set([...ABED,...STAY,'E24/night','E24/hold','E24/swap','E24/after','E24/count','E26/raid','E27/soup','E27/moon','E27/ring','E27/wish','E29/promise','E30/water'])]),
+ ...trainees2([...new Set([...ABED,...STAY,'E24/night','E24/hold','E24/swap','E24/after','E24/count','E26/raid','E27/soup','E27/moon','E27/ring','E27/wish','E29/promise','E30/water'])],ILL),
+ // One of them on her first day (party/sickbed.js): he is well the next morning.
+ {id:'sick-boy',name:'꼬마 훈련병',visual:'trainee-boy',map:'village',x:COT.x-.09,z:COT.z-.36,yaw:COT.yaw,roam:false,idle:'c2-idle-sick-boy',during:['E22/arrive',...SICK]},
  {id:'herbalist',name:'약초사',visual:'herbalist',map:'village',x:PLACES.ward.x,z:PLACES.ward.z,yaw:.9,roam:1.1,idle:'c2-idle-herbalist',absent:INDOORS,menu:'herbalist-menu'},
  {id:'elder',name:'할머니',visual:'elder',map:'village',x:4.2,z:-2.6,yaw:-1.9,roam:1.4,idle:'c2-idle-elder',absent:ABED},
- {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-79.6,z:-26.9,yaw:-2.4,roam:false,during:['E21/wagon','E21/horse','E21/thanks','E21/village']},
+ {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-79.6,z:-26.9,yaw:-2.4,roam:false,during:['E21/prologue','E21/wagon','E21/horse','E21/thanks','E21/village']},
  {id:'driver',name:'마부',visual:'driver',map:'great-plains',x:-72.6,z:-23.4,yaw:-2.4,roam:false,during:['E32/road']},
  {id:'joachim',name:'요아힘',visual:'joachim',...POST,roam:false,idle:'c2-idle-joachim',during:JOACHIM_AT_POST},
  // She who breaks the suppressor (c2-fall comes with her mark in the picture of the device). Until then she waits out of sight in the
@@ -151,6 +155,8 @@ export function elenaJournal(lang){
  const WILD={wild:true,front:-Infinity},MET={id:'youth',x:-.6,z:60.4,near:1.6,pace:3.4,yaw:0};
  const QUESTS=[
   quest('E21',40,[
+   // From where chapter 1 left her to the same road a year before; it can be passed over the first time already, and is told shorter once it was seen (story.js again).
+   ['prologue',scene('great-plains','c2-prologue',{wait:0,skip:true,first:true,again:'c2-prologue-again'})],
    ['wagon',scene('great-plains','c2-wagon',{wait:0,skip:true,lame:true})],
    // lame: the wagon's horse holds up his near foreleg (wagon-horse.js). The driver speaks as soon as he stands on it again.
    ['horse',{type:'tend',map:'great-plains',at:PLACES.horse,lame:true}],
@@ -166,6 +172,10 @@ export function elenaJournal(lang){
     // Who speaks is in the picture, and her face when it is she (story-gather.js). As she thanks him his hand goes to the red cord of his sword, and it is there when she sees it.
     shots:[{wide:true},{on:'hero',from:'chief'},{on:'chief'},{on:'halian'},{on:'hero',from:'halian',act:{halian:'Touch_Cord'}},{on:'halian',act:{halian:'Touch_Cord'}},{two:'chief'},{on:'hero',from:'chief'}]})],
    ['herbalist',talk('herbalist','c2-herbalist',{lead:LEAD_HALIAN})],
+   // First of all the one who is worst off, and it is she who does it (F inside the picture); then the relief, and after that the kettle (user 2026-12-28).
+   ['ward',scene('village','c2-ward',{wait:.1})],
+   ['mend',{type:'tend',map:'village',beat:beat('F','close','heal',{patient:'g',wakes:'abedWake',pose:'tendBed',cue:{set:'cot',cam:'hands',e:{pose:'tendBed',look:'arm'}}})}],
+   ['eased',scene('village','c2-eased',{wait:.2})],
    ['alarm',scene('village','c2-alarm',{wait:1.6,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.4}],shots:[{on:'youth',near:.88},{on:'hero',from:'youth'},{on:'youth',near:.88},{on:'hero',from:'youth'}]})],
    ['gate',{type:'defeat',map:'village',count:3,school:true,at:PALISADE,arrival:word('gate'),raid:raid([GOBLIN,GOBLIN,GOBLIN],{maxAlive:3,hp:.4,damage:.5,near:11})}],
    ['wound',scene('village','c2-wound',{wait:1.2})],
@@ -180,9 +190,14 @@ export function elenaJournal(lang){
   quest('E23',60,[
    ['excuse',scene('village','c2-excuse',{at:near(PLACES.ward,10),wait:.8})],
    ['coal',talk('smith','c2-coal')],
-   // There and back in the dark: the road leads over the plains, where he has never seen the blossoms (E25), so it is not walked.
-   ['edge',{type:'defeat',map:'monster-forest',carry:'warrior-v4',count:4,at:PLACES.edge,raid:raid([GOBLIN,GOBLIN,GOBLIN,GOBLIN],{from:{x:4.4,z:20},front:12,maxAlive:3,hp:.45,damage:.4})}],
-   ['coal2',talk('smith','c2-coal-done',{map:'village',carry:'warrior-v3',chat:'c2-coal-walk',chatWhen:'before'})],
+   // They go there themselves, and the first horse of the chapter is learnt on the way (user 2026-12-28: "바로 마물의 숲으로 이동함. 이런거 없애줘. 플레이어가 이동할
+   // 수 있게 해주고 … 말타고 가는 튜토리얼을 여기에 달아줘"). The blossoms of the road have fallen by now (season, c2-excuse).
+   ['out',{type:'reach',map:'great-plains',chat:'c2-coal-out',chatWhen:'moving'}],
+   ['horse',scene('great-plains','c2-horse-call',{wait:.7})],
+   // herald: he whistles for it this once, whoever is played (party-mount.js).
+   ['ride',{type:'reach',map:'monster-forest',herald:true,chat:'c2-ride',chatWhen:'riding'}],
+   ['edge',{type:'defeat',map:'monster-forest',chat:'c2-edge-down',chatWhen:'now',count:4,at:PLACES.edge,raid:raid([GOBLIN,GOBLIN,GOBLIN,GOBLIN],{from:{x:4.4,z:20},front:12,maxAlive:3,hp:.45,damage:.4})}],
+   ['coal2',talk('smith','c2-coal-done',{map:'village',chat:'c2-coal-walk',chatWhen:'before',chatNext:'c2-coal-home',nextWhen:'riding',nextOn:'great-plains'})],
    ['well',scene('village','c2-excuse-well',{at:near(PLACES.ward,10),wait:.6})],
    ['valtan',talk('foster-father','c2-valtan')],
   ]),
@@ -195,12 +210,13 @@ export function elenaJournal(lang){
   ]),
   quest('E25',160,[
    ['fever',talk('innkeeper','c2-fever')],
-   ['ride',{type:'reach',map:'great-plains',chat:'c2-ride',chatWhen:'riding'}],
-   ['herbs',{type:'talk',map:'great-plains',targets:['herb-1','herb-2','herb-3'],dialogues:{},chat:'c2-ride-plains',chatWhen:'moving',
+   ['ride',{type:'reach',map:'great-plains',chat:'c2-ride-again',chatWhen:'riding'}],
+   ['herbs',{type:'talk',map:'great-plains',targets:['herb-1','herb-2','herb-3'],dialogues:{},chat:'c2-herb-look',chatWhen:'moving',
     // With the second herb the wind gets up and the sky goes dark; with the last it begins to rain, and they go to the tree through it (user 2026-12-26).
     sky:{after:2,weather:'cloudy',cloud:.9,seconds:6}}],
-   ['rain',scene('great-plains','c2-rain',{at:near(PLACES.hill,4.2),wait:.4})],
-   ['back',{type:'reach',map:'village'}],
+   // Somebody says that it is a shower as it begins; under the tree it is told to its end, the clouds open, and they go home in the sun (user 2026-12-28).
+   ['rain',scene('great-plains','c2-rain',{at:near(PLACES.hill,4.2),wait:.4,chat:'c2-shower',chatWhen:'now'})],
+   ['back',{type:'reach',map:'village',chat:'c2-after-rain',chatWhen:'moving'}],
    ['wake',scene('village','c2-wake',{at:{x:-3.4,z:10.6,radius:7},wait:.4})],
    ['boar',talk('elder','c2-boar')],
    ['field',{type:'defeat',map:'great-plains',count:2,at:PLACES.field,raid:raid([WILD_BOAR,WILD_BOAR],{...WILD,from:{x:-41,z:-38.5},maxAlive:2,hp:1.1,damage:.9})}],
@@ -300,17 +316,18 @@ export function elenaJournal(lang){
   // there the moment Halian had said that none was left (seen 2026-12-24).
   // Out on the errands of the summer only those come whom the story brings, and nothing bites on the way home.
   HUSH:Object.freeze([Object.freeze({at:Object.freeze(['E23/edge','E23/coal2']),map:'monster-forest',x:3,z:30,radius:34}),
+   Object.freeze({at:Object.freeze(['E23/horse','E23/ride','E23/coal2']),map:'great-plains',x:0,z:0,radius:400}),
    Object.freeze({at:Object.freeze(['E25/field','E25/cart','E25/road','E25/salt']),map:'great-plains',x:-60,z:-26,radius:60}),
    Object.freeze({at:Object.freeze(['E28/camp','E28/vial','E28/home']),map:'monster-forest',x:0,z:1,radius:24}),
    // What they say to each other on the horse is not said while a wolf bites (red team, 2026-12-24).
-   Object.freeze({at:Object.freeze(['E25/ride','E25/herbs','E25/rain']),map:'great-plains',x:0,z:0,radius:400}),
+   Object.freeze({at:Object.freeze(['E25/ride','E25/herbs','E25/rain','E25/back']),map:'great-plains',x:0,z:0,radius:400}),
    // That night she gets up at the witch's hand and goes down with her: nothing of the wood comes near the witch.
    Object.freeze({at:Object.freeze(['E31/woods','E31/cave']),map:'monster-forest',x:0,z:0,radius:400})]),
   RIVAL_AT:PLACES.rival,
   FAMILIAR:'E26/captain',
   // Elena is the apprentice saint until the night she gives herself away (E32), and again once all is told and it is spring.
   // Joachim is only Joachim once she has called him by his name (E24), and whoever comes in with the sword wears no rank for her.
-  CALLED:(name,log)=>name==='엘레나'&&(!log||log.finished||!log.hasReached('E32'))?'견습성녀 엘레나':name==='요아힘'&&log&&(log.finished||log.hasReached('E25'))?'#요아힘':name==='리카'&&log&&(log.finished||log.hasReached('E33'))?'#리카':null,
+  CALLED:(name,log)=>name==='엘레나'&&log?.step?.()?.id==='prologue'?'#엘레나':name==='엘레나'&&(!log||log.finished||!log.hasReached('E32'))?'견습성녀 엘레나':name==='요아힘'&&log&&(log.finished||log.hasReached('E25'))?'#요아힘':name==='리카'&&log&&(log.finished||log.hasReached('E33'))?'#리카':null,
   // Quests that end on something no number should follow: what they give is given without a word (red team, 2026-12-24).
   QUIET:Object.freeze(['E25','E27','E29','E30','E31','E32','E33','E34']),
   // Steps over which nothing of the game is written: no loot, no "out of breath". Before they have spoken she is not asked to dress him either.
@@ -338,25 +355,30 @@ export function elenaJournal(lang){
    lesson('his-cut',HIS,{until:'cut',times:2,who:'joachim',fight:true,target:'#attack-button'}),
    lesson('his-guard',HIS,{until:'guard',who:'joachim',fight:true,close:6,target:'#attack-button'}),
    lesson('his-dodge',HIS,{until:'dodge',who:'joachim',fight:true,close:4.5,target:'#dodge-button'}),
-   // The horse is theirs from here on, and its button stands there for the first time.
-   lesson('ride',['E25/ride'],{until:'ride',target:'.v03-ride-toggle'}),
+   // The horse is theirs from here on, and its button stands there for the first time: called, ridden, made to run, and left where the wood begins.
+   lesson('ride',['E23/ride','E25/ride'],{until:'ride',seconds:75,target:'.v03-ride-toggle'}),
+   lesson('run',['E23/ride','E25/ride','E25/herbs'],{until:'run',mounted:true,target:'#dodge-button'}),
+   lesson('alight',['E23/edge'],{until:'foot',mounted:true,holds:true,target:'.v03-ride-toggle'}),
   ],
-  // She comes on a hired wagon and has no horse; Joachim borrows one for the two of them ("말이 한 필 있습니다", c2-fever).
-  HORSE:'E25/ride',
+  // She comes on a hired wagon and has no horse; Joachim calls one for the two of them ("한 필뿐이라서요", c2-horse-call).
+  HORSE:'E23/ride',
+  // Where the sun falls first as a scene lets the rain stop (nature-weather.js): out on the meadow before the two under the oak.
+  SUNBREAK:Object.freeze({'E25/rain':Object.freeze({x:-42.6,z:-9.6})}),
   // And that night she goes on foot: the horse does not come at her whistle.
   ON_FOOT:Object.freeze(['E30/run','E31/cave']),
   PARTY:[
+   {at:'E21/prologue',members:['elena'],hour:9.5,from:{x:-87.2,z:-32.7,yaw:1.35},music:TENDER},
    {at:'E21/wagon',members:['elena'],hour:9.5,from:{x:-87.2,z:-32.7,yaw:1.35}},
    // She is where the story is: set down before the gate, at the gate when the goblins come, at the clinic that night. Five times
    // fifty-five metres to and fro across the village with nothing on the way were most of this act (red team 2026-12-24).
    {at:'E22/arrive',members:['elena'],hour:11,from:{x:.2,z:58.6,yaw:Math.PI}},
-   {at:'E22/alarm',members:['elena'],hour:16.4},
-   {at:'E22/gate',members:both,swap:false,hour:17.2,place:{map:'village',x:.6,z:58.5},from:{x:.35,z:42.5,yaw:0}},
+   {at:'E22/alarm',members:['elena'],hour:17.2},
+   // She runs there herself (until 2026-12-28 the last word had set her down at the gate): the goblins wait until she is near (raid.near).
+   {at:'E22/gate',members:both,swap:false,hour:17.2,eased:true,place:{map:'village',x:.6,z:58.5}},
    {at:'E22/meet',members:both,swap:false,hour:18.2},
    {at:'E22/bell',members:['elena'],hour:22.2,from:{x:-3.2,z:-.9,yaw:Math.PI}},
    {at:'E22/rounds',members:['elena'],hour:8.6,from:{x:-3.4,z:-4.2,yaw:Math.PI+.35}},
-   {at:'E23/excuse',members:both,swap:false,hour:10.5,place:{map:'village',x:-2.4,z:-.4,yaw:-2.4}},
-   {at:'E23/coal2',members:both,swap:false,hour:10.5,from:{x:7.4,z:5.4,yaw:1.7}},
+   {at:'E23/excuse',members:both,swap:false,hour:10.5,place:{map:'village',x:-2.4,z:-.4,yaw:-2.4,once:true}},
    {at:'E23/well',members:both,swap:false,hour:18.2,from:{x:-3.2,z:.6,yaw:Math.PI}},
    {at:'E23/valtan',members:['elena'],hour:11.5},
    {at:'E24/night',members:both,swap:false,hour:21.6,place:POST,from:{x:.4,z:31,yaw:0}},
@@ -364,8 +386,10 @@ export function elenaJournal(lang){
    // Another morning: she is up and about by the inn, not where last night's watch ended, fifty metres outside.
    // A grey sky: it will rain (c2-fever says so). Past noon: the hill is near ("타고 가면 금방"), and they are home in the evening.
    {at:'E25/fever',members:both,hour:13,weather:'cloudy',from:{x:.4,z:20.5,yaw:Math.PI}},
-   // No dark between: the first drops, then rain, while they still walk (chapter-stage.js gentle). It is over when they are home (E25/wake).
+   // No dark between: the first drops, then rain, while they still walk (chapter-stage.js gentle). It stops in the scene itself (E25/back).
    {at:'E25/rain',members:both,hour:13.3,weather:'rain',gentle:{seconds:4,wait:5.5},music:TENDER},
+   // The scene under the tree has brought the sun out itself (c2-rain: hour, weather), so nothing goes dark here; and it stays dry on the way home.
+   {at:'E25/back',members:both,hour:15.6,weather:'clear',eased:true},
    {at:'E25/wake',members:both,hour:19.4,weather:'clear'},
    // Summer mornings: what the village asks of them.
    {at:'E25/boar',members:both,hour:9.5,weather:'clear'},

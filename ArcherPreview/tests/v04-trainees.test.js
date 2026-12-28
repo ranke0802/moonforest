@@ -26,9 +26,15 @@ function stage(){
   makeBody:({root})=>({root,seats:{hand:()=>({node:root,turn:{},place:{},size:1})},draw(what){if(what.stroke)seen.add(what.stroke.id);return what.arms||!!what.stroke;},forget(){}})});
  return {t,cast,calls,made,seen,story,set raid(v){raid=v;},run(s){for(let i=0;i<s*20;i++){t.update(.05,{ready:true,mapId:api.world.mapId});for(const m of cast)m.visual.fn?.(m.visual,{},.05);}},api};
 }
-test('they practise, rest, and stand still while somebody talks',async()=>{
+test('they practise, rest, and go on while others talk; who is spoken to himself lets his sword sink',async()=>{
  const s=stage();s.run(.1);await Promise.resolve();await Promise.resolve();s.run(30);assert.deepEqual([...s.seen].sort(),['oberhau-left','oberhau-right','scheitelhau']);assert.equal(s.made.length,2);
- s.story.dialogueOpen=true;s.run(.2);for(const f of s.t.rows.values())assert.ok(!f.what.arms&&!f.what.stroke);s.story.dialogueOpen=false;s.seen.clear();s.run(20);assert.ok(s.seen.size>1);
+ // User 2026-12-28: "뒤에 있는 꼬마가 검술 수련 하다 말고 멈춤 … 그냥 자연스럽게 하던 행동 하게 해줘." (Rika spoke with Valtan.)
+ s.story.dialogueOpen=s.story.cutActive=true;s.story.talksWith=()=>false;s.seen.clear();s.run(30);assert.deepEqual([...s.seen].sort(),['oberhau-left','oberhau-right','scheitelhau']);
+ s.story.talksWith=member=>member.npc.id==='trainee-boy';s.run(.2);const [boy,girl]=[...s.t.rows.values()];assert.ok(!boy.what.arms&&!boy.what.stroke);let cuts=0;for(let i=0;i<20;i++){s.run(1);assert.ok(!boy.what.stroke);if(girl.what.stroke)cuts++;}assert.ok(cuts>3);
+ s.story.talksWith=()=>false;s.story.dialogueOpen=s.story.cutActive=false;s.seen.clear();s.run(20);assert.ok(s.seen.size>1);
+ // She stands where the wooden sword would go: he waits in his guard. Behind him she is in nobody's way.
+ const npc=boy.member.npc,ahead={x:npc.x+Math.sin(npc.yaw)*1,z:npc.z+Math.cos(npc.yaw)*1},behind={x:npc.x-Math.sin(npc.yaw)*.9,z:npc.z-Math.cos(npc.yaw)*.9};let at=ahead;boy.visual.position={x:npc.x,z:npc.z};s.api.getPlayer=()=>({position:at});
+ for(let i=0;i<20;i++){s.run(1);assert.ok(!boy.what.stroke);}at=behind;cuts=0;for(let i=0;i<20;i++){s.run(1);if(boy.what.stroke)cuts++;}assert.ok(cuts>3);
  s.t.leave();assert.ok(s.made.every(one=>one.gone&&one.mesh.parent===null));assert.equal(s.t.rows.size,0);
 });
 test('the bell: they run to the door, are let go there, nobody comes out before it is over',()=>{

@@ -110,7 +110,8 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   if(on){f.what.pose=resting(f)?.pose==='sit'?'hurtSit':'hurt';f.visual.layer?.(f.layer);if(!line.includes(f))settle(f);}
   else{unbind(f);if(!line.includes(f)&&/^hurt/.test(f.what.pose??''))f.what.pose=null;}
  }
- const resting=f=>api.world?.mapId==='village'?restPlaces[f.id]??null:null;
+ // Whoever leads the defense of the palisade answers for it at the gate, hurt or not: from his cot he could not be found for the next stage.
+ const resting=f=>api.world?.mapId==='village'&&story.waves?.leads?.(f.id)!==true?restPlaces[f.id]??null:null;
  // The place the wounded have (data/militia.js restPlaces), set down there while nobody looks.
  function settle(f){
   const place=resting(f),p=f.visual.position;if(!place||!p||flat(place,p)<.5)return;
@@ -404,7 +405,15 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
   },
   // Lines of somebody who is hurt and has nothing of the story to say (story.js interact), or null.
   sore(member){const id=member?.npc?.id;if(!fighters[id]||!wounds.is(id))return null;const list=WOUNDED[id]??WOUNDED.any,n=(clock/7|0)%list.length;return [{who:member.npc.name,text:words(list)[n]}];},
-  hurt:id=>wounds.is(id),fighting:member=>{const f=member&&rows.get(member.npc.id);return !!f&&line.includes(f);},
+  hurt:id=>wounds.is(id),
+  // In the middle of it: nothing is said to him now. While they keep their places between two waves (phase 'rest') anybody of them can be spoken to
+  // (user 2026-12-28: after a stage nobody answered for the whole of those sixteen seconds).
+  fighting:member=>{const f=member&&rows.get(member.npc.id);return !!f&&phase!=='rest'&&line.includes(f);},
+  // Somebody is spoken to (story.js interact). Out of the line he turns to her and answers; he stays there as long as the others would have, then goes home.
+  heed(member){
+   const f=member&&rows.get(member.npc.id),at=f?line.indexOf(f):-1;if(at<0||phase!=='rest')return;
+   line.splice(at,1);release(f,true);f.left=Math.max(f.left,restLeft);
+  },
   // A new record in this place: everybody is well.
   fresh(name){bound=name;wounds.bind(name??WOUND_KEY,{fresh:true});for(const f of rows.values())if(!line.includes(f))setHurt(f,false);},
   leave(keepArms=false){

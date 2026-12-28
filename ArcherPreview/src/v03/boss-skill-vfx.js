@@ -1437,26 +1437,6 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       spawnParticle(wisp);
     },
 
-    wrestleBurst(origin) {
-      if (!origin || !Number.isFinite(origin.x)) return;
-      const th = BOSS_SKILL_THEMES.guardianBear;
-      const fy = floorAt(origin.x, origin.z, origin.y);
-      spawnArc({
-        x: origin.x, y: fy + 0.14, z: origin.z, yaw: 0, pitch: 0, roll: 0,
-        radius: 1.45, width: 0.34, sweep: TAU * 0.96, dur: 0.38, spinRate: 2.0,
-        intensity: 1.3, deep: th.deep, mid: th.mid, core: th.core,
-      });
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * TAU, spd = 2.2 + Math.random() * 2.5;
-        spawnParticle({
-          x: origin.x, y: fy + 0.2, z: origin.z,
-          vx: Math.cos(a) * spd, vy: 0.9 + Math.random() * 1.4, vz: Math.sin(a) * spd,
-          mode: i % 2 ? 1 : 2, grav: i % 2 ? -1.4 : -8.0, size: i % 2 ? 0.30 : 0.09,
-          dur: 0.45, color: i % 2 ? VFX_PALETTE.dustPlains : th.core, bounce: !(i % 2), floorY: fy,
-        });
-      }
-    },
-
     // ========================================================================================
     // 1. ALPHA WOLF / WOLVES / FOX / BOAR
     // ========================================================================================

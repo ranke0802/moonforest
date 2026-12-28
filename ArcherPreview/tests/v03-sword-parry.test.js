@@ -249,41 +249,13 @@ test('Village Doppelganger uses 5x HP (500 vs 500) with 50% execution scaling an
   assert.equal(rival.rivalStamina, RIVAL_STAMINA.max - RIVAL_STAMINA.attackCost - RIVAL_STAMINA.parriedPenalty);
 });
 
-test('Doppelganger consumes stamina on strikes, enters defensive stamina recovery when low, and recovers back to combat; wrestling succeeds on guard/bind and only counters mid-strike', () => {
+test('Doppelganger consumes stamina on strikes, enters defensive stamina recovery when low, and recovers back to combat', () => {
   const rival = createDuelRival({ maxHp: DOPPELGANGER_MAX_HP });
   const bind = createBladeBindPhysics();
   const pPos = new Vector3(0, 0, 0);
   rival.pos.set(0, 0, 0.78);
 
-  // 1. Wrestling against a rival holding guard (lever_hold) succeeds cleanly (fixes always-counter bug!)
-  rival.ctrl.triggerGuard('ochs_right', { keepHolding: true });
-  for (let i = 0; i < 8; i++) rival.ctrl.step(0.05);
-  assert.equal(rival.state.mode, 'lever_hold');
-  assert.equal(rival.inflictWrestleThrow(pPos, bind), true);
-  assert.equal(rival.rivalLife.state, 'thrown_falling');
-
-  // 2. Wrestling blindly into an ACTIVE mid-swing strike gets countered fairly
-  rival.reset();
-  rival.pos.set(0, 0, 0.78);
-  rival.ctrl.triggerGuard('vom_tag', { keepHolding: true });
-  for (let i = 0; i < 8; i++) rival.ctrl.step(0.05);
-  rival.ctrl.triggerGuard('alber', { keepHolding: true });
-  for (let i = 0; i < 5; i++) rival.ctrl.step(0.04); // mid-strike phase ~0.35
-  const prevHp = rival.playerHp;
-  assert.equal(rival.inflictWrestleThrow(pPos, bind), false);
-  assert.ok(rival.playerHp < prevHp, 'countered mid-strike');
-
-  // 3. Even if bind was released right at grapple start, `hadBind: true` honors the bind-to-wrestle throw!
-  rival.reset();
-  rival.pos.set(0, 0, 0.78);
-  rival.ctrl.triggerGuard('vom_tag', { keepHolding: true });
-  for (let i = 0; i < 8; i++) rival.ctrl.step(0.05);
-  rival.ctrl.triggerGuard('alber', { keepHolding: true });
-  for (let i = 0; i < 5; i++) rival.ctrl.step(0.04);
-  assert.equal(rival.inflictWrestleThrow(pPos, bind, null, { hadBind: true }), true);
-  assert.equal(rival.rivalLife.state, 'thrown_falling');
-
-  // 4. Rival stamina drain -> recovery mode -> full recovery exit
+  // Rival stamina drain -> recovery mode -> full recovery exit
   rival.reset();
   rival.pos.set(0, 0, 1.8);
   assert.equal(rival.rivalStamina, 100);

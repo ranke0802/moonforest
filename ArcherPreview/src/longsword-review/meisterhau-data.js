@@ -259,8 +259,6 @@ export const COMBAT_BALANCE = Object.freeze({
   optimalMeasureMinM: 1.05,    // Longsword sweet-spot starts at >=1.05m (cramped clinch reduces cut power!)
   clinchCutDmgScale: 0.55,     // Cuts inside <1.05m deal reduced damage (encourages real measure!)
   counterInterruptBonus: 10,   // Fast thrust/cut interrupting slow breaker/Umschlagen windup
-  wrestleCooldownSec: 6.5,     // Prevents F-wrestling spam
-  wrestleCounterDmg: 16,       // Penalty when blindly wrestling into an active/free enemy blade
   thrownDownWindowSec: 2.0,    // Tight, thrilling window to land the -50% HP neck plunge
   passiveContactCdSec: 1.40,   // Prevents close-range blade-rubbing cheese
   passiveContactMaxDistM: 1.15,// Idle mid-range guard never farms free passive tip damage!

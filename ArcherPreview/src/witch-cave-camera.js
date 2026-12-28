@@ -129,6 +129,8 @@ export class CaveCameraGuard {
   // lifting it onto the high terrain shoulder and looking into the next room.
   const actor=world.caveFog?.playerRoot?.position??(world.caveFog?.playerView?.w>0?world.caveFog.playerView:null);
   const lowSubject=this.exact&&world.v03?.cameraFocus?.lowSubject===true;
+  // A picture composed for one tested place may put its lens nearer to the stone than a camera that follows somebody (elena-farewell.js: a face on the floor).
+  const near=lowSubject?world.v03.cameraFocus.padding:0,padding=near>0?Math.min(.3,near):.3;
   const dimensions=playerDimensions(world.caveFog?.playerRoot),minimumFocus=this.stable?dimensions.stableFocusHeight:1.55*dimensions.ratio;
   if(actor){
    const anchorY=world.terrain.heightAt(actor.x,actor.z)+minimumFocus,eyeY=Math.max(anchorY,this.base.y),dx=this.base.x-actor.x,dz=this.base.z-actor.z,length=Math.hypot(dx,dz),count=Math.max(1,Math.ceil(length/.3));
@@ -142,11 +144,11 @@ export class CaveCameraGuard {
   const floor=world.terrain.heightAt(actor?.x??this.base.x,actor?.z??this.base.z),roof=caveCameraCeilingHeight(this.base.x,this.base.z);
   // A scripted insert on the fallen saint or the shroud can look below the warrior's chin.
   // Keep the solid-camera ray and its padding, and measure clearance at the framed subject.
-  const pivotFloor=lowSubject?world.terrain.heightAt(this.base.x,this.base.z)+.24:floor+minimumFocus;
+  const pivotFloor=lowSubject?world.terrain.heightAt(this.base.x,this.base.z)+Math.min(.24,padding+.02):floor+minimumFocus;
   this.base.y=Math.max(pivotFloor,Math.min(roof-.65,this.base.y));
   const key=this.lastKey,upward=this.exact!==true;
-  if(this.lastWall!==world.terrain.destructibleWall||this.lastTerrain!==world.terrain||this.lastCollision!==world.terrain.authoredCaveCollision||this.lastUpward!==upward||this.base.x!==key[0]||this.base.y!==key[1]||this.base.z!==key[2]||camera.alpha!==key[3]||camera.beta!==key[4]||this.savedRadius!==key[5]){
-   this.framing=caveReadableCamera(world.terrain,this.base,camera.alpha,camera.beta,this.savedRadius,{bodyScale:dimensions.ratio,upward});key[0]=this.base.x;key[1]=this.base.y;key[2]=this.base.z;key[3]=camera.alpha;key[4]=camera.beta;key[5]=this.savedRadius;this.lastWall=world.terrain.destructibleWall;this.lastTerrain=world.terrain;this.lastCollision=world.terrain.authoredCaveCollision;this.lastUpward=upward;
+  if(this.lastPadding!==padding||this.lastWall!==world.terrain.destructibleWall||this.lastTerrain!==world.terrain||this.lastCollision!==world.terrain.authoredCaveCollision||this.lastUpward!==upward||this.base.x!==key[0]||this.base.y!==key[1]||this.base.z!==key[2]||camera.alpha!==key[3]||camera.beta!==key[4]||this.savedRadius!==key[5]){
+   this.framing=caveReadableCamera(world.terrain,this.base,camera.alpha,camera.beta,this.savedRadius,{bodyScale:dimensions.ratio,upward,padding});this.lastPadding=padding;key[0]=this.base.x;key[1]=this.base.y;key[2]=this.base.z;key[3]=camera.alpha;key[4]=camera.beta;key[5]=this.savedRadius;this.lastWall=world.terrain.destructibleWall;this.lastTerrain=world.terrain;this.lastCollision=world.terrain.authoredCaveCollision;this.lastUpward=upward;
   }
   const targetCorrection=this.framing.beta-this.savedBeta;
   // Requested input remains authoritative. The transient correction eases in
@@ -155,7 +157,7 @@ export class CaveCameraGuard {
   this.pitchCorrection+=(targetCorrection-this.pitchCorrection)*(1-Math.exp(-this.dt*8));
   if(Math.abs(this.pitchCorrection-targetCorrection)<.001)this.pitchCorrection=targetCorrection;
   camera.beta=Math.max(.25,this.savedBeta+this.pitchCorrection);
-  const allowed=camera.beta===this.framing.beta?this.framing.radius:caveSafeCameraRadius(world.terrain,this.base,camera.alpha,camera.beta,this.savedRadius,{bodyScale:dimensions.ratio,upward});
+  const allowed=camera.beta===this.framing.beta?this.framing.radius:caveSafeCameraRadius(world.terrain,this.base,camera.alpha,camera.beta,this.savedRadius,{bodyScale:dimensions.ratio,upward,padding});
   this.allowed=allowed;
   const recovered=Number.isFinite(this.effectiveRadius)?this.effectiveRadius+(allowed-this.effectiveRadius)*(1-Math.exp(-this.dt*8)):allowed;
   this.effectiveRadius=Math.min(allowed,recovered);

@@ -59,6 +59,8 @@ test('the innkeeper asks first: one greeting over talk / rest / leave; opening t
   // 숙박: rests once, writes the journey, says so, and the talk ends.
   await armed();v.entries()[1].click();await tick();
   assert.deepEqual(v.rests,[1]);assert.ok(v.touches.length>=1);assert.equal(v.story.dialogueOpen,false);
+  // It waits for the talk to go off the screen, and for the name of the village shown a moment before (play-hud.js COVERS, PLACE_SECONDS).
+  for(let i=0;i<60&&!v.$('.v03-banner').textContent;i++){v.frame();await new Promise(r=>setTimeout(r,100));}
   assert.equal(v.$('.v03-banner').textContent,ko.ui['hud.rested']);
  }finally{v.story.dispose();}
 });

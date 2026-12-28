@@ -1,0 +1,5 @@
+// unktx.mjs in.ktx2 out.png ... : pictures back to PNG
+import {createRequire} from 'node:module';import fs from 'node:fs';
+const G='/home/claude/ranke0802/moonforest/ArcherPreview/',sharp=createRequire(G)('sharp'),B=G+'node_modules/@babylonjs/core/assets/Basis/';fs.writeFileSync('/home/claude/heads3/w/basis.cjs',fs.readFileSync(B+'basis_transcoder.js','utf8')+'\nmodule.exports=typeof BASIS!=="undefined"?BASIS:Module;');
+const mod=await createRequire('/home/claude/heads3/w/')('./basis.cjs')({wasmBinary:fs.readFileSync(B+'basis_transcoder.wasm')});mod.initializeBasis();
+for(let a=2;a<process.argv.length;a+=2){const k=new mod.KTX2File(new Uint8Array(fs.readFileSync(process.argv[a])));if(!k.startTranscoding())throw new Error('ktx2');const w=k.getWidth(),h=k.getHeight(),d=new Uint8Array(k.getImageTranscodedSizeInBytes(0,0,0,13));k.transcodeImage(d,0,0,0,13,0,-1,-1);await sharp(Buffer.from(d),{raw:{width:w,height:h,channels:4}}).removeAlpha().png().toFile(process.argv[a+1]);console.log(process.argv[a+1],w,h);k.close();k.delete();}

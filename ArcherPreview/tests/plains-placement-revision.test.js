@@ -74,7 +74,7 @@ test('only the two audited aliases normalize, with every saved pose and removal 
 
 // 2026-12-02: every map fingerprints quantized (Chrome and Node differ in the last bit of Math.cos).
 test('other map revisions are quantized and cannot consume a plains-only alias',()=>{
-  const expected={village:'base-v1-091c11088a21af52','monster-forest':'base-v1-6c71198d08adea5d','witch-cave':'base-v1-a35b08b13f52d1e0'};
+  const expected={village:'base-v1-a7626a4cc2ce6f68','monster-forest':'base-v1-6c71198d08adea5d','witch-cave':'base-v1-a35b08b13f52d1e0'};
   for(const [mapId,revision]of Object.entries(expected)){
     const native=createBasePlacementManifest(mapId,{catalog:ASSET_CATALOG});assert.equal(native.baseRevision,revision);
     for(const previous of LEGACY)assert.throws(()=>validatePlacementDocument({...createEmptyPlacementDocument(native),baseRevision:previous},{catalog:ASSET_CATALOG,baseManifest:native}),conflict);
@@ -107,7 +107,7 @@ test('real CLI dry-run and registration hash the normalized deployed header with
 
 test('each map accepts only its own audited browser and build fingerprints of the 2026-12-02 layout',()=>{
   const native=createBasePlacementManifest('village',{catalog:ASSET_CATALOG});
-  for(const previous of ['base-v1-dfcef8a7a32c80a1','base-v1-df702ffd5fbba4a6']){
+  for(const previous of ['base-v1-091c11088a21af52','base-v1-dfcef8a7a32c80a1','base-v1-df702ffd5fbba4a6']){
     const accepted=validatePlacementDocument({...createEmptyPlacementDocument(native),baseRevision:previous},{catalog:ASSET_CATALOG,baseManifest:native});
     assert.equal(accepted.baseRevision,native.baseRevision,'an accepted work is rebased onto the quantized fingerprint');
   }

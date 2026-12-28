@@ -93,7 +93,6 @@ test('boss-skill-vfx: WebGL2 ES300 shader assembly, cave floor terrain alignment
     vfx.poisonMireSkill(origin, 1.8, 'shaman', { dur: 1.5 });
     vfx.swordParrySparks(muzzle, { clash: true, broken: true });
     vfx.emitSteelSparks(muzzle, { count: 14, speedMul: 1.1, gold: false });
-    vfx.wrestleBurst(origin);
 
     vfx.update(0.05);
     assert.ok(vfx.inspect().activeDC > 0, 'active skills render while alive');

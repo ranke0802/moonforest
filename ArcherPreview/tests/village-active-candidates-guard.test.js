@@ -116,3 +116,30 @@ test('verify guard counts and fixes what the event path missed on the same query
  selected(verify.scene);
  assert.equal(verify.candidates.stats.mismatches, 1);
 });
+
+test('the list for the camera leaves out what its own loop would drop, and nothing else', t => {
+ const engine = new NullEngine(); engine.getCaps().instancedArrays = true;
+ const scene = new Scene(engine), camera = new FreeCamera('camera', new Vector3(0, 3, -6), scene);
+ const source = MeshBuilder.CreateBox('source', {}, scene); source.isVisible = false; source.material = new StandardMaterial('material', scene);
+ const candidates = new VillageActiveCandidates(scene, {guard: 'events', view: true}), all = candidates.inView;
+ let seed = 5; const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, items = [];
+ for (let i = 0; i < 160; i++) {
+  const mesh = source.createInstance('i' + i); mesh.position.set(random() * 60 - 30, random() * 4, random() * 60 - 30); mesh.scaling.setAll(.3 + 4 * random()); mesh.rotation.y = random() * 6;
+  mesh.computeWorldMatrix(true); mesh.freezeWorldMatrix(); candidates.add(mesh); items.push(mesh);
+ }
+ // Not of the map: always looked at by the camera's own loop, except when it is switched off.
+ const walker = MeshBuilder.CreateBox('walker', {}, scene), hidden = MeshBuilder.CreateBox('hidden', {}, scene); hidden.setEnabled(false); items[0].alwaysSelectAsActiveMesh = true;
+ t.after(() => { candidates.dispose(); scene.dispose(); engine.dispose(); });
+ const active = () => { const list = scene.getActiveMeshes(); return list.data.slice(0, list.length).map(mesh => mesh.name); };
+ let least = Infinity, most = 0;
+ for (let k = 0; k < 120; k++) {
+  camera.position.set(random() * 40 - 20, 1 + random() * 9, random() * 40 - 20); camera.rotation.set(random() - .3, random() * 6.3, 0); walker.position.x = random() * 50 - 25;
+  if (k % 5 === 0) items[1 + Math.floor(random() * 150)].setEnabled(random() < .6);
+  candidates.inView = all; scene.render(); const short = active(), asked = scene.getActiveMeshCandidates(), names = asked.data.slice(0, asked.length).map(mesh => mesh.name);
+  assert.ok(names.includes('walker') && names.includes('i0') && !names.includes('hidden')); least = Math.min(least, names.length); most = Math.max(most, names.length);
+  candidates.inView = function () { return this.result; }; scene.render(); assert.deepEqual(short, active(), 'view ' + k);
+ }
+ assert.ok(least < 60 && most < 163, 'the list is really shorter: ' + least + ' to ' + most);
+ // A scene that looks at everything gets everything.
+ candidates.inView = all; scene.skipFrustumClipping = true; assert.equal(scene.getActiveMeshCandidates().length, candidates.result.length);
+});

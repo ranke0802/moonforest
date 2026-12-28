@@ -7,7 +7,8 @@ const [first,second]=traineePlaces;
 // near: metres from the player from which on they are there (story.js: made when he comes, gone when he is far).
 const child=(id,visual,at,idle,absent)=>Object.freeze({id,name:'꼬마 훈련병',visual,map:'village',x:at.x,z:at.z,yaw:at.yaw,roam:false,near:34,idle,...(absent?{absent}:{})});
 export const TRAINEES_1=Object.freeze([child('trainee-boy','trainee-boy',first,'trainee-boy-idle'),child('trainee-girl','trainee-girl',second,'trainee-girl-idle')]);
-export const trainees2=absent=>[child('trainee-boy','trainee-boy',first,'trainee-boy-idle',absent),child('trainee-girl','trainee-girl',second,'trainee-girl-idle',absent)];
+// ill: the first day of chapter 2, when he lies in the ward (chapter2.js sick-boy) and she practises alone.
+export const trainees2=(absent,ill=[])=>[child('trainee-boy','trainee-boy',first,'trainee-boy-idle',[...absent,...ill]),child('trainee-girl','trainee-girl',second,'trainee-girl-idle',absent)];
 
 // How each of them practises. cuts: of the recorded strokes (party-strokes.json); rate: a child's arm, slower than the swordsman's;
 // wait: seconds in the guard between two; row: cuts before a rest; rest: seconds with the sword down, looking at Baltan.

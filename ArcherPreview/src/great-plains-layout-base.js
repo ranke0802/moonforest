@@ -22,7 +22,7 @@ export const PLAINS_ROUTES=[
  {id:'forest-road',width:4.8,gateway:true,points:[...forestApproach,...FOREST_EDGE_ROAD.slice(1)],samples:[...sampleGroundCurve(forestApproach,{step:.65}).slice(0,-1),...FOREST_EDGE_ROAD]},
  {id:'royal-road',width:5.1,points:[[-5,25],[1,40],[2,57],[1,77],[-3,107]]},
  {id:'lookout-loop',width:2.8,points:[[-61,-20],[-57,-37],[-41,-43],[-24,-42],[-9,-34],[2,-20],[-1,-7],[-5,25]]},
- {id:'lookout-top',width:2.8,points:[[-61,-20],[-52,-20],[-43,-20],[-35,-20],[-26,-19]]},
+ {id:'lookout-top',width:2.8,points:[[-61,-20],[-55,-21.6],[-49,-24.2],[-43.5,-23.6],[-39,-21],[-35,-20],[-26,-19]]},
  {id:'meadow-loop',width:2.8,points:[[-61,-20],[-64,-2],[-64,18],[-55,37],[-35,42],[-18,35],[-5,25]]},
  {id:'caravan-spur',width:3.5,points:[[2,57],[13,62],[16,72],[8,82],[1,84]]},
  {id:'forest-rest',width:2.5,points:[[49,-32],[48,-44],[51,-51],[59,-50]]},

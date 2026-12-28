@@ -1,0 +1,9 @@
+// geodump.mjs in out-dir : the body as the game has it today, in the shape base.py reads (p0 .. , tex, info.json)
+import {createRequire} from 'node:module';import fs from 'node:fs';
+const R=createRequire('/home/claude/work/tools/node_modules/x.js'),imp=async n=>import(R.resolve(n)).then(m=>m.default&&!m.NodeIO&&!m.MeshoptDecoder?m.default:m);
+const {NodeIO}=await imp('@gltf-transform/core'),{ALL_EXTENSIONS}=await imp('@gltf-transform/extensions'),{MeshoptDecoder}=await imp('meshoptimizer');await MeshoptDecoder.ready;
+const [,,f,out]=process.argv,doc=await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder}).read(f),root=doc.getRoot(),names=root.listSkins()[0].listJoints().map(n=>n.getName());fs.mkdirSync(out,{recursive:true});const parts=[];
+const get=(a,k)=>{const o=new Float32Array(a.getCount()*k),e=[];for(let i=0;i<a.getCount();i++){a.getElement(i,e);for(let j=0;j<k;j++)o[i*k+j]=e[j];}return o;};
+root.listMeshes().flatMap(m=>m.listPrimitives()).forEach((p,i)=>{const w=(e,a)=>fs.writeFileSync(`${out}/p${i}.${e}`,Buffer.from(a.buffer,a.byteOffset,a.byteLength));w('pos',get(p.getAttribute('POSITION'),3));w('nrm',get(p.getAttribute('NORMAL'),3));w('uv',get(p.getAttribute('TEXCOORD_0'),2));w('jnt',get(p.getAttribute('JOINTS_0'),4));w('wgt',get(p.getAttribute('WEIGHTS_0'),4));w('idx',Uint32Array.from(p.getIndices().getArray()));
+ const t=p.getMaterial().getBaseColorTexture();fs.writeFileSync(`${out}/tex${i}.ktx2`,t.getImage());parts.push({material:p.getMaterial().getName(),count:p.getAttribute('POSITION').getCount(),tris:p.getIndices().getCount()/3,joints:names,tex:`tex${i}.png`});});
+fs.writeFileSync(out+'/info.json',JSON.stringify({parts,clips:root.listAnimations().map(a=>a.getName()),ibm:Array.from(root.listSkins()[0].getInverseBindMatrices().getArray())}));console.log(f.split('/').pop().slice(0,16),parts.map(p=>[p.material,p.tris,p.count]));

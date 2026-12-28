@@ -256,8 +256,11 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
   assert.equal(h.document.querySelector('[data-chapter="3"]'),null,'chapters that cannot be played are not listed');
   h.api.world.scene.addPendingData=null; // no models here: the wagon of the first scene never comes
   h.click('[data-chapter="2"]');await settle(40);tick();assert.equal(h.save.meta().chapter,2);
-  // The spring opens on the wagon road (without the wagon's model, as here, in the plain window).
+  // The spring opens with its prologue (2026-12-28), then on the wagon road (without the models, as here, in the plain window). Read through, it does not wait for its pictures.
   assert.equal(h.shell.story.log.quest().id,'E21');assert.equal(h.document.querySelector('.v03-quest-onward').hidden,true);
+  assert.equal(h.shell.story.log.step().id,'prologue');assert.equal(h.document.querySelector('.v04-scene-skip')!==null,true);
+  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++){tick();if(i%10===0)await new Promise(r=>setTimeout(r,10));}
+  assert.match(h.document.querySelector('.v03-dialogue-text').textContent,/요아힘도 같이/);await finishDialogue();
   const said=()=>h.shell.story.dialogueOpen&&/몬트하임/.test(h.document.querySelector('.v03-dialogue-text').textContent);
   for(let i=0;i<800&&!said();i++){tick();if(i%10===0)await new Promise(r=>setTimeout(r,10));}
   assert.ok(said());await finishDialogue();
@@ -278,7 +281,7 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
   const completed=h.save.journey.getItem(questKey(2));
   const status=()=>chapterProgress(h.save.journey,{1:QUESTS,2:elenaJournal('ko').QUESTS});
   assert.deepEqual([...status().done].sort(),[1,2]);assert.equal(status().available(3),false);
-  await back();await panel();h.click('[data-replay="2"]');await settle(40);tick();assert.equal(h.shell.story.log.step().id,'wagon');
+  await back();await panel();h.click('[data-replay="2"]');await settle(40);tick();assert.equal(h.shell.story.log.step().id,'prologue');
   assert.equal(h.save.journey.getItem(questKey(2)),completed);
   await back();await panel();h.click('[data-chapter="1"]');await settle(40);assert.equal(h.shell.story.log.finished,true);
   assert.equal(h.log.filter(e=>e.startsWith('gold:v03-quest-M09')).length,1);assert.equal(h.save.index()[1].used,false);
@@ -908,7 +911,8 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  assert.equal(h.save.meta().title,'달빛 여관');
  // The quest's end is a guide card (not the banner in the middle): title, the quest, what comes next.
  h.shell.update(.016);assert.equal(hud('.v03-tip-title').textContent,'퀘스트 완료');assert.equal(hud('.v03-tip-lead').textContent,'늑대와 마차');assert.equal(hud('.v03-tip-text').textContent,'다음 · 달빛 여관');assert.doesNotMatch(hud('.v03-banner').textContent,/완료/);
- // Arriving in the village shows its name in the middle of the screen.
+ // Arriving in the village shows its name in the middle of the screen, once the line on arriving is over (2026-12-28: it waited behind the talk).
+ await new Promise(r=>setTimeout(r,300));
  assert.equal(hud('.v03-place-name').textContent,'몬트하임 마을');assert.equal(hud('.v03-place').hidden,false);assert.ok(hud('.v03-place').classList.contains('is-shown'));
  // A light hello at the gate first: his reunion, then the pointer to the inn (2026-11-30).
  h.player.position={x:youth.x,z:youth.z};h.shell.update(.016);await settle();assert.equal(hud('.v03-dialogue').hidden,false,'he speaks first, nothing is pressed (2026-12-28)');

@@ -17,7 +17,7 @@ const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8').replac
 const storage=()=>{const values=new Map();return {values,getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};};
 
 test('explicit 3D percentages multiply each existing quality cap, including below one CSS pixel, without changing FPS',()=>{
- for(const touch of [true,false])for(const [quality,cap] of Object.entries(touch?{high:2,balanced:1.5,battery:1}:{high:3,balanced:2,battery:1}))for(const percent of [75,85,100]){
+ for(const touch of [true,false])for(const [quality,cap] of Object.entries(touch?{high:2,balanced:1.5,battery:1}:{high:3,balanced:2,battery:1}))for(const percent of [75,85,100,125,150]){
   assert.equal(renderPixelRatio(4,quality,touch,percent),cap*percent/100);
   assert.equal(renderPixelRatio(1,quality,touch,percent),percent/100);
   // Device default frame cap (446ec38): 60 on touch, 120 on PC; the 3D percentage never changes it.
@@ -25,22 +25,22 @@ test('explicit 3D percentages multiply each existing quality cap, including belo
  }
  assert.equal(renderPixelRatio(3,'battery',true,75),.75);
  assert.equal(renderPixelRatio(NaN,'unknown',true,85),.85);
- for(const value of [0,50,150,NaN,'broken'])assert.equal(renderPixelRatio(3,'high',true,value),1.7);
+ for(const value of [0,50,200,NaN,'broken'])assert.equal(renderPixelRatio(3,'high',true,value),2);
 });
 
 test('device defaults, saved percentages, malformed storage and denied writes survive control recreation',()=>{
  for(const touch of [true,false]){
   const saved=storage(),select=Object.assign(new EventTarget(),{value:''});let applied;
   let control=setupRenderScaleControl({select,storage:saved,touchDevice:touch,onChange:value=>applied=value});
-  assert.equal(control.value,85);assert.equal(applied,control.value);
+  assert.equal(control.value,100);assert.equal(applied,control.value);
   for(const percent of [75,100,85]){select.value=String(percent);select.dispatchEvent(new Event('change'));assert.equal(applied,percent);assert.equal(saved.values.get(RENDER_SCALE_KEY),String(percent));}
   control.dispose();select.value='75';select.dispatchEvent(new Event('change'));assert.equal(applied,85);
   control=setupRenderScaleControl({select,storage:saved,touchDevice:touch});assert.equal(control.value,85);control.dispose();
   saved.setItem(RENDER_SCALE_KEY,'100');control=setupRenderScaleControl({select,storage:saved,touchDevice:touch});assert.equal(control.value,100);control.dispose();
-  for(const value of [null,'','0','90','NaN','{"percent":75}'])assert.equal(readRenderScale({getItem:()=>value},touch),85);
+  for(const value of [null,'','0','90','NaN','{"percent":75}'])assert.equal(readRenderScale({getItem:()=>value},touch),100);
  }
  const denied={getItem(){throw Error('denied');},setItem(){throw Error('denied');}},select=Object.assign(new EventTarget(),{value:''});
- const control=setupRenderScaleControl({select,storage:denied,touchDevice:true});assert.equal(control.value,85);select.value='75';select.dispatchEvent(new Event('change'));assert.equal(control.value,75);control.dispose();
+ const control=setupRenderScaleControl({select,storage:denied,touchDevice:true});assert.equal(control.value,100);select.value='75';select.dispatchEvent(new Event('change'));assert.equal(control.value,75);control.dispose();
 });
 
 test('new control lives beside the actual quality and 30/60/120 controls and never replaces existing HUD nodes',t=>{
@@ -50,8 +50,8 @@ test('new control lives beside the actual quality and 30/60/120 controls and nev
  // linkedom lacks a select.value setter; preserve its real DOM/event behavior.
  const prototype=Object.getPrototypeOf(fps);Object.defineProperty(prototype,'value',{configurable:true,get(){return this._value??this.options[0]?.value;},set(value){this._value=value;}});
  const control=setupRenderScaleControl({host,storage:storage(),touchDevice:true});t.after(()=>control.dispose());
- assert.deepEqual([...control.select.options].map(option=>option.value),['75','85','100']);assert.equal(control.select.value,'85');assert.equal(control.select.closest('.settings-display-options'),host);
- assert.match(document.getElementById('render-scale-help').textContent,/글자와 버튼 크기는 같습니다/);assert.equal(control.select.getAttribute('aria-describedby'),'render-scale-help');
+ assert.deepEqual([...control.select.options].map(option=>option.value),['75','85','100','125','150']);assert.equal(control.select.value,'100');assert.equal(control.select.closest('.settings-display-options'),host);
+ assert.match(document.getElementById('render-scale-help').textContent,/기본 100%/);assert.equal(control.select.getAttribute('aria-describedby'),'render-scale-help');
  control.select.value='75';control.select.dispatchEvent(new document.defaultView.Event('change'));assert.equal(control.value,75);
  for(const [id,node] of [['quality-select',quality],['frame-rate-select',fps],['viewport',canvas],['attack-button',hud]])assert.equal(document.getElementById(id),node);
  // 30/60/120 choice since 446ec38 ("PC frame cap 120 FPS by default; 30/60/120 choice").

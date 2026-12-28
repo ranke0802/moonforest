@@ -10,6 +10,7 @@ import {strikeLungeStep,applyStrikeTravel,strikeAimRange,STARFALL_REACH_SCALE} f
 import {createFoeLift} from './v03/camera-foe-lift.js';
 import {createLowerFraming} from './camera-framing.js';
 import './ready-check-skip.js'; // an unmarked material is not asked again before every draw (?readyskip=0)
+import {dialogOpen,setText} from './dom-write.js';import './still-pose-skip.js'; // a skeleton whose joints stand where they stood keeps its palette (?posekeep=0)
 import {PlayerMeleeAim,meleeNeckPoint,meleeApproachPoint} from './player-melee-aim.js';
 import './styles.css';
 import './dot-minimap.css';
@@ -159,7 +160,7 @@ import {inspectKtxWorkerPool} from './ktx-worker-supervisor.js';
 import {inspectMeshoptWorkerPool} from './meshopt-worker-supervisor.js';
 import {inspectMapTerrainCache} from './map-terrain-cache.js';
 import {inspectMapNavigationCache} from './map-navigation-cache.js';
-import { renderPixelRatio, RenderActivity } from './render-policy.js';
+import { renderPixelRatio,touchRatioLimit, RenderActivity } from './render-policy.js';
 import {setupFrameRateControl,FRAME_RATE_KEY} from './frame-rate-settings.js';
 import {enableSplitTextureUpload,splitTextureUploadStats,splitUploadPreference,villageArrivalUpload} from './split-texture-upload.js';
 import {animationCompaction,setAnimationCompaction} from './animation-compaction.js';
@@ -194,7 +195,7 @@ setupSettingsPanel();
 setupSummonPanel({openButton:!devControlsHidden()});
 const elements=new Map();
 const $ = selector => {if(!elements.has(selector))elements.set(selector,document.querySelector(selector));return elements.get(selector);};
-const text=(selector,value)=>{const node=$(selector);value=tr(value);if(node.textContent!==value)node.textContent=value;};
+const text=(selector,value)=>{const node=$(selector);setText(node,tr(value));};
 const canvas = $('#viewport');
 const audio=new GameAudio(),actionAudio=new ActionAudio(audio);
 audio.bindUnlock(document);
@@ -738,7 +739,7 @@ function applyRenderQuality() {
   let ratio = renderPixelRatio(window.devicePixelRatio, qualityMode, touchDevice,renderScaleControl.value,versionRoute.edition?{gpuTier,adaptiveLevel:adaptivePerformance.level}:null)*adaptivePerformance.settings.scale;
   const thermal=thermalGuard?.profile??null;
   if(touchDevice&&thermal){
-    ratio=Math.max(.75,Math.min(thermal.maxTouchPixelRatio,ratio*thermal.renderScaleMul));
+    ratio=Math.max(.75,Math.min(touchRatioLimit(thermal,renderScaleControl.value),ratio*thermal.renderScaleMul));
   }
   if(nearPicture)ratio=Math.max(ratio,Math.min(window.devicePixelRatio||1,NEAR_RATIO));
   const viewportKey=`${canvas.clientWidth}:${canvas.clientHeight}:${ratio}`;
@@ -768,7 +769,7 @@ function toast(message, {stamina=false}={}) {
   // During a talk it is not on the picture (v03.css); a notice that nobody could read stands again when the talk is over
   // (2026-12-25: "말을 얻었습니다" lay across the chief's chest while he spoke).
   let unread=false;const done=()=>{
-    if(document.documentElement?.dataset?.v03Talk!==undefined){unread=true;toastTimer=setTimeout(done,300);return;}
+    const seen=document.documentElement?.dataset;if(seen&&(seen.v03Talk!==undefined||seen.v03Window!==undefined||seen.v04Stage!==undefined||seen.v03Cinema!==undefined)){unread=true;toastTimer=setTimeout(done,300);return;}
     if(unread){unread=false;toastTimer=setTimeout(done,3000);return;}
     staminaNoticeAnchor?.reset();$('#toast').hidden = true;
   };
@@ -1527,7 +1528,7 @@ const caveFogOptions={force:false,encounters:EMPTY_LIST};
 function syncCaveFog(force=false){if(actor&&!actor.isDisposed()&&world.caveFog){caveFogOptions.force=force;caveFogOptions.encounters=boss?.encounters??EMPTY_LIST;world.caveFog.update(actor,elapsed,caveFogOptions);caveFogOptions.encounters=EMPTY_LIST;}}
 // render() scratch, reused every frame (the ready branch): each receiver reads (destructures) it during the call and keeps nothing.
 const renderLimitState={busy:false,quality:null,thermalRest:false,overlayOpen:false,restFps:30,activeCap:null};
-const thermalSampleState={active:false,workMs:undefined,adaptiveLevel:0,domainActive:false};
+const thermalSampleState={active:false,told:false,workMs:undefined,adaptiveLevel:0,domainActive:false};
 const chainRunTransition={clipTime:0,loop:true,blendDuration:.12};
 const playerAudioState={character:'',position:null,duration:1,clipTime:0,strideScale:1,mounted:false};
 const ATTACK_STATES=new Set(['attack','moveAttack','slash','judgment','shieldPush']);
@@ -1606,7 +1607,8 @@ function render(dt) {
   setFrameWorkContext(world.scene,frameWork);
   world.v03?.update(dt);
   world.riding?.updateAvailability();
-  if(world.chapterResidents&&!mapTransition?.busy)world.chapterResidents.update(dt,world.v03?.playing,world.v03?.story?.sceneActive||input?.suspended||(document.hidden&&!playsHidden())||!boss?.playerAlive);
+  // The buttons are taken away while somebody talks; what lives around them goes on all the same (user 2026-12-28: the cat stopped with the talk).
+  if(world.chapterResidents&&!mapTransition?.busy){const story=world.v03?.story,away=story?.sceneActive||(document.hidden&&!playsHidden())||!boss?.playerAlive;world.chapterResidents.update(dt,world.v03?.playing,away||input?.suspended&&story?.chatting!==true,!away);}
   if(world.v03&&(shownGreatAttack||controller?.action?.greatAttack)&&(!world.v03.playing||world.v03.story?.sceneActive||world.v03.story?.dialogueOpen||world.v03.blocksGame))interruptGreatAttack();
   // 0.3 slow motion (short, story-driven): the rest of the frame runs scaled.
   const realDt=dt;
@@ -1972,7 +1974,7 @@ function render(dt) {
     frameDiagnostics.measure('hudUpdateMs',hudUpdateStart);
   }
   statusTime += dt;
-  if (statusTime > .5) { const fps=Math.round(engine.getFps());if(versionRoute.edition&&!compactMeterEnabled)$('#live-fps').hidden=true;else text('#live-fps',compactMeterEnabled?compactPerformanceText(fps,refreshMeter.hz,sampleTextureMemory(engine)):refreshMeter.hz?`${fps} FPS · ${refreshMeter.hz}Hz`:`${fps} FPS`);$('#render-status').textContent = `${fps} FPS · ${engine.getRenderWidth()}×${engine.getRenderHeight()} · 최대 ${engine.maxFPS} FPS · ${ready ? 'LIVE' : 'LOADING'}`; statusTime = 0; }
+  if (statusTime > .5) { const fps=Math.round(engine.getFps());if(versionRoute.edition&&!compactMeterEnabled)$('#live-fps').hidden=true;else text('#live-fps',compactMeterEnabled?compactPerformanceText(fps,refreshMeter.hz,sampleTextureMemory(engine)):refreshMeter.hz?`${fps} FPS · ${refreshMeter.hz}Hz`:`${fps} FPS`);setText($('#render-status'),`${fps} FPS · ${engine.getRenderWidth()}×${engine.getRenderHeight()} · 최대 ${engine.maxFPS} FPS · ${ready ? 'LIVE' : 'LOADING'}`); statusTime = 0; }
   const sceneCallStart=frameDiagnostics.mark();
   if(world.plainsDecor && versionRoute.edition){
     const exploring=simulateFrame&&ready&&!loadingAsset&&!mapTransition?.busy&&world.v03?.playing&&!world.v03.story?.sceneActive&&boss?.playerAlive&&!boss.combatCount;
@@ -2469,10 +2471,10 @@ try {
     if(characterMenuOpening||characterMenu?.open)return;
     const firstCollectedFrame=frameDiagnostics.beginFrame((ready||!!world.toolLease?.active)&&!loadingAsset&&frameLoop.running,engine.maxFPS);
     if(frameDiagnostics.collecting)shaderBirths.beginFrame(firstCollectedFrame);
-    const sampleActive=ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!frameLoop.background&&(!windowBlurred||touchDevice)&&!world.v03?.covered&&!world.v03?.staged;
+    const sampleSeen=ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!frameLoop.background&&(!windowBlurred||touchDevice)&&!world.v03?.covered,sampleActive=sampleSeen&&!world.v03?.staged;
     if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:sampleActive&&!world.elenaDomainActive,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.()),targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
     if(thermalGuard){
-      thermalSampleState.active=sampleActive;
+      thermalSampleState.active=sampleActive;thermalSampleState.told=sampleSeen&&!sampleActive;
       thermalSampleState.workMs=frameLoop.workMs??undefined;
       thermalSampleState.adaptiveLevel=adaptivePerformance.level;
       thermalSampleState.domainActive=!!world.elenaDomainActive;
@@ -2768,7 +2770,7 @@ try {
       if(world.scene.isDisposed)throw new Error('맵을 다시 열어 주세요.');
       // Refilled on every call (before and after the battle each frame); the runtime reads it at once.
       const authoredMonsterState={ready:false,dead:false,paused:false};
-      const runtime=createAuthoredMonsterRuntime({world,battle:boss,active,getPlayer:()=>actor,getFocus:()=>world.v03?.questSpot??null,barred:id=>world.v03?.denAway?.(id)===true,storage:journeyStorage,defaultDocument:defaults?.PLAINS_MONSTER_SPAWNS,defaultRevision:defaults?.PLAINS_MONSTER_SPAWNS_REVISION,getState:()=>{const s=authoredMonsterState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.dead=controller?.dead||boss.playerHp<=0;s.paused=(document.hidden&&!playsHidden())||!!document.querySelector('dialog[open]')||!!world.toolLease?.active||!!world.storyboardOpening?.blocksGame;return s;},onDefeat:(event,row)=>{if(row.rewardEnabled)townServices?.defeat(event);if(chapterQuests)chapterQuests.defeat(event,{rewardEnabled:row.rewardEnabled,dropAssetId:row.drop.assetId,dropEffectEnabled:row.drop.effectEnabled});else if(row.rewardEnabled)goldLoot.drop(event.kind,event.position);world.developmentStoryboardLive?.defeat(event);try{world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.4]',error);}},onError:error=>console.error('[몬스터 배치]',error)});
+      const runtime=createAuthoredMonsterRuntime({world,battle:boss,active,getPlayer:()=>actor,getFocus:()=>world.v03?.questSpot??null,barred:id=>world.v03?.denAway?.(id)===true,storage:journeyStorage,defaultDocument:defaults?.PLAINS_MONSTER_SPAWNS,defaultRevision:defaults?.PLAINS_MONSTER_SPAWNS_REVISION,getState:()=>{const s=authoredMonsterState;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.dead=controller?.dead||boss.playerHp<=0;s.paused=(document.hidden&&!playsHidden())||dialogOpen()||!!world.toolLease?.active||!!world.storyboardOpening?.blocksGame;return s;},onDefeat:(event,row)=>{if(row.rewardEnabled)townServices?.defeat(event);if(chapterQuests)chapterQuests.defeat(event,{rewardEnabled:row.rewardEnabled,dropAssetId:row.drop.assetId,dropEffectEnabled:row.drop.effectEnabled});else if(row.rewardEnabled)goldLoot.drop(event.kind,event.position);world.developmentStoryboardLive?.defeat(event);try{world.v03?.defeat(event);}catch(error){console.error('[MoonForest 0.4]',error);}},onError:error=>console.error('[몬스터 배치]',error)});
       world.authoredMonsters=runtime;world.scene.onDisposeObservable.addOnce(()=>runtime.dispose());return runtime;
     }).catch(error=>{authoredMonsterTask=null;throw error;});world.authoredMonstersTask=authoredMonsterTask;return authoredMonsterTask.then(runtime=>{if(active)runtime.activate?.();return runtime;});
   };

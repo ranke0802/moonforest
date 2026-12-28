@@ -34,10 +34,9 @@ import { createBossPreparation } from '../boss-preparation.js';
 import { prepareModelShaders } from '../boss-shader-warmup.js';
 import { CAVE_PILOT_LANTERNS, CAVE_PLATFORM_SPECS } from './cave-platforms.js';
 import { CAVE_CLUE_LANTERNS } from './cave-dungeon.js';
-import { caveFogRootEnabled } from '../cave-fog-of-war.js';
+import { TreeViewSurface } from '../tree-view-surface.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
-const CAVE_OCCLUDER_ASSET_RE = /^cave-(?:0[1-6]|s0[13])-/i;
 
 // Pure scalar 0-alloc 3D segment-vs-AABB slab test for camera sightline occlusion culling.
 // Only matches obstacles sitting between the camera eye (tLo <= 0 catches eye penetration) and
@@ -79,6 +78,39 @@ export function segmentHitsAabb(ex, ey, ez, sx, sy, sz, minX, minY, minZ, maxX, 
     if (t0 > t1) return false;
   }
   return t0 <= t1;
+}
+
+/** A landmark as the camera's sight line asks for it: its box (asked first) and its real surface, shared by its copies. */
+export function landmarkSight(holder, surfaces = new Map()) {
+  const b = holder.getHierarchyBoundingVectors(true);
+  if (!b?.min || !b?.max || !Number.isFinite(b.min.x) || !Number.isFinite(b.max.x) || b.max.x < b.min.x) return null;
+  const parts = [];
+  for (const m of holder.getChildMeshes(false)) {
+    const source = m.sourceMesh ?? m, geometry = source.geometry;
+    if (!geometry || !m.getTotalVertices?.()) continue;
+    if (!surfaces.has(geometry)) surfaces.set(geometry, new TreeViewSurface(source));
+    parts.push({ surface: surfaces.get(geometry), inverse: m.computeWorldMatrix(true).clone().invert() });
+  }
+  return {
+    holder, parts,
+    minX: b.min.x, minY: b.min.y, minZ: b.min.z,
+    maxX: b.max.x, maxY: b.max.y, maxZ: b.max.z,
+    culled: false,
+  };
+}
+
+// Is there stone of it on the line, not only its box? (2026-12-28, user: "가까이 다가가면 돌이 사라져서 갈 수 있을것처럼 보임")
+// The box of an arch is mostly the way through it, and whoever stood in it was in its box: the arch about the barred west
+// gate went, and beside the bars the way looked open.
+const sightEye = new Vector3(), sightEnd = new Vector3();
+export function stoneOnLine(o, ex, ey, ez, tx, ty, tz) {
+  for (let i = 0; i < o.parts.length; i++) {
+    const part = o.parts[i];
+    Vector3.TransformCoordinatesFromFloatsToRef(ex, ey, ez, part.inverse, sightEye);
+    Vector3.TransformCoordinatesFromFloatsToRef(tx, ty, tz, part.inverse, sightEnd);
+    if (part.surface.intersects(sightEye, sightEnd)) return true;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -472,8 +504,6 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
   const ownedMeshes = [];
   const ownedNodes = [];
   const occluderHolders = [];
-  const wallRecords = [];
-  let lastWallSignature = '';
   let culledCount = 0;
   const skyScratch = createFxSkyScratch();
   let active = false;
@@ -483,7 +513,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
   let landmarksStarted = false;
 
   function clearSightlineOcclusion() {
-    if (!culledCount && !occluderHolders.length && !wallRecords.length) return;
+    if (!culledCount && !occluderHolders.length) return;
     const allowShow = active && !domainHidden && !disposed;
     for (let i = 0; i < occluderHolders.length; i++) {
       const entry = occluderHolders[i];
@@ -491,47 +521,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       entry.culled = false;
       if (allowShow && entry.holder && !entry.holder.isDisposed?.()) entry.holder.setEnabled(true);
     }
-    for (let i = 0; i < wallRecords.length; i++) {
-      const entry = wallRecords[i];
-      if (!entry.culled) continue;
-      entry.culled = false;
-      const rec = entry.record;
-      rec.cameraSightCulled = false;
-      if (allowShow && rec.root && !rec.root.isDisposed?.()) rec.root.setEnabled(caveFogRootEnabled(rec));
-    }
     culledCount = 0;
-  }
-
-  function refreshWallRecords() {
-    const base = world.villagePrepared?.records ?? world.villageRenderRecords ?? null;
-    const authored = world.authoredPlacements?.records ?? null;
-    const baseLen = Array.isArray(base) ? base.length : (base?.size ?? 0);
-    const authoredLen = Array.isArray(authored) ? authored.length : (authored?.size ?? 0);
-    const sig = `${baseLen}:${authoredLen}`;
-    if (sig === lastWallSignature) return;
-    clearSightlineOcclusion();
-    lastWallSignature = sig;
-    wallRecords.length = 0;
-    const collect = (records) => {
-      if (!records) return;
-      const iter = typeof records.values === 'function' ? records.values() : records;
-      for (const rec of iter) {
-        if (!rec?.root || rec.root.isDisposed?.()) continue;
-        const assetId = rec.placement?.asset ?? rec.instance?.assetId ?? '';
-        if (!CAVE_OCCLUDER_ASSET_RE.test(assetId)) continue;
-        const min = rec.min ?? rec.bounds?.min;
-        const max = rec.max ?? rec.bounds?.max;
-        if (!min || !max || !Number.isFinite(min.x) || !Number.isFinite(max.x)) continue;
-        wallRecords.push({
-          record: rec,
-          minX: min.x, minY: min.y, minZ: min.z,
-          maxX: max.x, maxY: max.y, maxZ: max.z,
-          culled: false,
-        });
-      }
-    };
-    collect(base);
-    collect(authored);
   }
 
   function updateSightlineOcclusion(playerPos = null) {
@@ -552,40 +542,29 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       clearSightlineOcclusion();
       return 0;
     }
-    const hasPlayerRay = !!(playerPos && Number.isFinite(playerPos.x) && Number.isFinite(playerPos.z) &&
-      ((playerPos.x - tgt.x) ** 2 + (playerPos.z - tgt.z) ** 2 > 0.16));
-    const sx2 = hasPlayerRay ? playerPos.x - ex : 0;
-    const sy2 = hasPlayerRay ? (playerPos.y ?? tgt.y) + 1.15 - ey : 0;
-    const sz2 = hasPlayerRay ? playerPos.z - ez : 0;
-
-    refreshWallRecords();
+    const hasPlayer = !!(playerPos && Number.isFinite(playerPos.x) && Number.isFinite(playerPos.z));
+    const px = hasPlayer ? playerPos.x : tgt.x, pz = hasPlayer ? playerPos.z : tgt.z;
+    const py = hasPlayer ? (playerPos.y ?? tgt.y - 1.35) : tgt.y - 1.35;
+    // Half her width to each side of the line of sight.
+    const wide = 0.3 / Math.max(0.3, Math.hypot(px - ex, pz - ez)), wx = -(pz - ez) * wide, wz = (px - ex) * wide;
     let hidden = 0;
 
-    // 1) 0.3 Cathedral Great Columns, Arches, Lake Spires & Dead Trees (not in 0.2 CAVE_CAMERA_DATA!)
+    // The great columns, arches, lake spires and dead trees that are added here: the solid camera (witch-cave-camera.js) does
+    // not know them. The cave's own rock is not asked: that camera never lets it come between the eye and her, and where a
+    // staged shot does, tree-occlusion.js looks at its real surface.
     for (let i = 0; i < occluderHolders.length; i++) {
       const o = occluderHolders[i];
       if (!o.holder || o.holder.isDisposed?.()) continue;
-      const hit = segmentHitsAabb(ex, ey, ez, sx1, sy1, sz1, o.minX, o.minY, o.minZ, o.maxX, o.maxY, o.maxZ, 0.78, -0.08, 0.94)
-        || (hasPlayerRay && segmentHitsAabb(ex, ey, ez, sx2, sy2, sz2, o.minX, o.minY, o.minZ, o.maxX, o.maxY, o.maxZ, 0.72, -0.06, 0.90));
+      const hit = (segmentHitsAabb(ex, ey, ez, sx1, sy1, sz1, o.minX, o.minY, o.minZ, o.maxX, o.maxY, o.maxZ, 0.78, -0.08, 0.94)
+        || segmentHitsAabb(ex, ey, ez, px - ex, py + 1.15 - ey, pz - ez, o.minX, o.minY, o.minZ, o.maxX, o.maxY, o.maxZ, 0.72, -0.06, 0.90))
+        && (stoneOnLine(o, ex, ey, ez, tgt.x, tgt.y, tgt.z)
+          || stoneOnLine(o, ex, ey, ez, px + wx, py + 1.15, pz + wz)
+          || stoneOnLine(o, ex, ey, ez, px - wx, py + 1.15, pz - wz)
+          || stoneOnLine(o, ex, ey, ez, px, py + 0.4, pz));
       if (hit) hidden++;
       if (hit !== o.culled) {
         o.culled = hit;
         o.holder.setEnabled(!hit);
-      }
-    }
-
-    // 2) Structural cave wall/column/rock records blocking the camera eye-to-focus corridor
-    for (let i = 0; i < wallRecords.length; i++) {
-      const o = wallRecords[i];
-      const rec = o.record;
-      if (!rec.root || rec.root.isDisposed?.()) continue;
-      const hit = segmentHitsAabb(ex, ey, ez, sx1, sy1, sz1, o.minX, o.minY, o.minZ, o.maxX, o.maxY, o.maxZ, 0.58, -0.08, 0.90)
-        || (hasPlayerRay && segmentHitsAabb(ex, ey, ez, sx2, sy2, sz2, o.minX, o.minY, o.minZ, o.maxX, o.maxY, o.maxZ, 0.52, -0.06, 0.86));
-      if (hit) hidden++;
-      if (hit !== o.culled) {
-        o.culled = hit;
-        rec.cameraSightCulled = hit;
-        rec.root.setEnabled(hit ? false : caveFogRootEnabled(rec));
       }
     }
     culledCount = hidden;
@@ -602,8 +581,6 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
   function release() {
     clearSightlineOcclusion();
     occluderHolders.length = 0;
-    wallRecords.length = 0;
-    lastWallSignature = '';
     visitSerial++;
     active = false;
     landmarksStarted = false;
@@ -969,18 +946,12 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       // Cache world-space AABBs once for structural sanctuary landmarks (columns/arches/spires/trees)
       // so per-frame camera sightline occlusion culling runs in <0.02 ms with zero allocations.
       occluderHolders.length = 0;
+      const surfaces = new Map();
       for (const h of hiddenHolders) {
         if (!h || h.isDisposed?.() || !/^v03-cave-(?:arch|col|spire|deadtree)-/.test(h.name)) continue;
         try {
-          const b = h.getHierarchyBoundingVectors(true);
-          if (b?.min && b?.max && Number.isFinite(b.min.x) && Number.isFinite(b.max.x) && b.max.x >= b.min.x) {
-            occluderHolders.push({
-              holder: h,
-              minX: b.min.x, minY: b.min.y, minZ: b.min.z,
-              maxX: b.max.x, maxY: b.max.y, maxZ: b.max.z,
-              culled: false,
-            });
-          }
+          const sight = landmarkSight(h, surfaces);
+          if (sight) occluderHolders.push(sight);
         } catch { /* ignore bounds error in headless stubs */ }
       }
 

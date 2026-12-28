@@ -125,6 +125,7 @@ varying float vSeed;
 uniform vec3 uColor;
 uniform float uIntensity;
 uniform float uTime;
+uniform float uOpen;
 void main(void){
   float x=vUv.x*2.0-1.0;
   float edgeZero=max(0.0,1.0-x*x);
@@ -133,10 +134,12 @@ void main(void){
   float s1=0.5+0.5*sin(vUv.x*12.56+vSeed*10.0+uTime*0.14);
   float s2=0.5+0.5*sin(vUv.x*21.99-vSeed*7.0-uTime*0.09);
   float strands=0.66+0.34*(s1*0.65+s2*0.35);
-  float foot=smoothstep(0.0,0.08,vUv.y);
+  // Where the clouds open (uOpen) three stand in one another before the eyes: they thin out over the last ten metres and carry no
+  // brighter ring there, which was a burnt white cone on the grass (main, 2026-12-29).
+  float foot=mix(smoothstep(0.0,0.08,vUv.y),smoothstep(0.02,0.16,vUv.y),uOpen);
   float top=smoothstep(1.0,0.22,vUv.y);
   float gOff=(vUv.y-0.07)*10.0;
-  float groundKiss=1.0+0.55*exp(-(gOff*gOff));
+  float groundKiss=1.0+0.55*(1.0-uOpen)*exp(-(gOff*gOff));
   float a=across*strands*foot*top*groundKiss*vAlpha*uIntensity;
   gl_FragColor=vec4(uColor*a,clamp(a,0.0,1.0));
 }`;
@@ -284,6 +287,8 @@ function fillIdentityMatrices(count){
   return out;
 }
 
+// Drops on the grass in the first sun after rain, drawn with the pollen's own motes; where the other shafts stand from the first, metres.
+const GLINT=Object.freeze({box:new Vector3(18,1.0,18),size:.046,drift:.02,light:1.5,a:new Color3(1,.98,.90),b:new Color3(.86,.95,1)}),RAY_ASIDE=Object.freeze([[0,0],[-6.5,4.2],[5.6,7.4]]);
 export const RAIN_PLAY=Object.freeze({box:new Vector3(16,8,16),streak:new Vector3(0.015,0.62,1.2)});
 export const RAIN_NEAR=Object.freeze({box:new Vector3(7.5,4.4,7.5),streak:new Vector3(0.006,0.34,1.1),ahead:5.2});
 /** A picture lower than about four metres at her place is a close one; it stays so up to five. */
@@ -299,7 +304,8 @@ export function createV03NatureWeather(world,{ios=false}={}){
   const rainCount=ios?480:touch?620:800;
   const rippleCount=ios?44:touch?56:72;
   const some=(count,amount)=>Math.max(1,Math.min(count,Math.ceil(count*amount*amount)));
-  const rayCount=1;
+  // One shaft on the plains; a few beside each other where the clouds open after rain (state.sunAt). One draw.
+  const rayCount=3;
 
   // 1. Soft radial glow motes (pollen by day, fireflies by night/forest)
   const glowMesh=buildQuad('v03-weather-glow',scene,false);
@@ -391,7 +397,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   const godrayMesh=buildQuad('v03-weather-godrays',scene,false);
   const godrayMat=new ShaderMaterial('v03-weather-godrays-mat',scene,{vertexSource:GODRAY_VERTEX,fragmentSource:GODRAY_FRAGMENT},{
     attributes:['position','uv','raySeed','rayGround'],
-    uniforms:['world','viewProjection','uCenter','uEyePos','uRayDir','uTime','uColor','uIntensity'],
+    uniforms:['world','viewProjection','uCenter','uEyePos','uRayDir','uTime','uColor','uIntensity','uOpen'],
     needAlphaBlending:true,
     needAlphaTesting:false,
   });
@@ -401,11 +407,11 @@ export function createV03NatureWeather(world,{ios=false}={}){
   godrayMesh.material=godrayMat;
   const raySeeds=new Float32Array(rayCount*4);
   const rayGround=new Float32Array(rayCount*4);
-  raySeeds[3]=0.35;
+  raySeeds[3]=0.35;raySeeds[7]=.62;raySeeds[11]=.08;
   godrayMesh.thinInstanceSetBuffer('matrix',fillIdentityMatrices(rayCount),16,true);
   godrayMesh.thinInstanceSetBuffer('raySeed',raySeeds,4,true);
   godrayMesh.thinInstanceSetBuffer('rayGround',rayGround,4,false);
-  godrayMesh.thinInstanceCount=rayCount;
+  godrayMesh.thinInstanceCount=1;
   godrayMesh.setEnabled(false);
   let lastRayX=1e9,lastRayZ=1e9,lastRayDirX=1e9,lastRayDirZ=1e9;
   const rayDirVec=new Vector3(0.45,0.68,-0.55);
@@ -416,7 +422,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   godrayMat.setVector3('uRayDir',rayDirVec);
   godrayMat.setFloat('uTime',0);
   godrayMat.setColor3('uColor',rayColor);
-  godrayMat.setFloat('uIntensity',0);
+  godrayMat.setFloat('uIntensity',0);godrayMat.setFloat('uOpen',0);
 
   const pollenBox=new Vector3(26,5.5,26);
   const fireflyBox=new Vector3(26,4.4,26);
@@ -424,7 +430,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
   let rainNear=null;
   const excludeZone=new Vector4(0,0,0,0);
   const colorA=new Color3(1.0,0.95,0.72),colorB=new Color3(0.84,1.0,0.76);
-  let mode='none',enabled=false,rainAmount=0,skipPollen=false,caveApproach=0,disposed=false;
+  let mode='none',enabled=false,rainAmount=0,glint=0,skipPollen=false,caveApproach=0,disposed=false;
   glowMat.setVector3('uBoxSize',pollenBox);
   glowMat.setVector4('uExclude',excludeZone);
   // The streaks are few, so they stand where the lens looks: about her in play, and in a close
@@ -465,12 +471,21 @@ export function createV03NatureWeather(world,{ios=false}={}){
     if(godrayMesh.isEnabled()!==showGodrays)godrayMesh.setEnabled(showGodrays);
   }
 
+  // 0..1: the clouds have opened in a told scene; when that is over the shafts go in OPEN_OUT seconds, and only then the one of the plains is back in its own place.
+  let opened=0,usual=1;const OPEN_IN=1.2,OPEN_OUT=5;
+  function opens(dt,state){
+    const told=(state?.afterRain??0)>.01&&!!state.sunAt&&scene.metadata?.toldScene===true;
+    opened=told?Math.min(1,opened+dt/OPEN_IN):state?.sunAt?Math.max(0,opened-dt/OPEN_OUT):0;usual=opened>0?0:Math.min(1,usual+dt/OPEN_OUT);
+  }
+  // A warm phone gives these up (thermal-guard.js), but not in the one picture that is about them. Two draws, for seconds.
+  const spared=state=>state?.skipPollen===true&&!(opened>0);
+
   function syncState(state){
     if(disposed)return;
     enabled=!!state?.nature&&!world.cave;
     mode=enabled?(state?.particleMode??'none'):'none';
     rainAmount=enabled&&Number.isFinite(state?.rainIntensity)?Math.max(0,Math.min(1,state.rainIntensity)):0;
-    skipPollen=state?.skipPollen===true;
+    skipPollen=spared(state);
     caveApproach=enabled&&world.mapId==='monster-forest'&&Number.isFinite(state?.caveApproach)?Math.max(0,Math.min(1,state.caveApproach)):0;
     const phase=state?.timePhase??state?.timeMode;
     if(mode==='firefly'){
@@ -496,13 +511,15 @@ export function createV03NatureWeather(world,{ios=false}={}){
     applyVisibility();
   }
 
-  function update(seconds,_dt,playerPos,state){
+  function update(seconds,dt,playerPos,state){
     if(disposed||!enabled||world.cave)return;
+    opens(Number.isFinite(dt)?dt:0,state);
     if(state){
       const nextRain=Number.isFinite(state.rainIntensity)?Math.max(0,Math.min(1,state.rainIntensity)):0;
       const nextMode=state.particleMode??'none';
-      const nextSkip=state.skipPollen===true;
+      const nextSkip=spared(state);
       const nextApproach=world.mapId==='monster-forest'&&Number.isFinite(state.caveApproach)?Math.max(0,Math.min(1,state.caveApproach)):0;
+      const nextGlint=nextMode==='pollen'&&(state.afterRain??0)>.02;if(nextGlint!==glint>0)glowStyleDirty=true;glint=nextGlint?state.afterRain:0;
       if(nextMode!==mode||nextSkip!==skipPollen||Math.abs(nextRain-rainAmount)>0.015||Math.abs(nextApproach-caveApproach)>0.04){
         syncState(state);
       }
@@ -517,22 +534,23 @@ export function createV03NatureWeather(world,{ios=false}={}){
       const isFirefly=mode==='firefly';
       const eye=world.camera?.globalPosition??world.camera?.position??center;
       const fade=isFirefly?Math.max(0.45,1-rainAmount*0.55):Math.max(0,1-rainAmount);
-      center.set(px,py+(isFirefly?1.35:2.1),pz);
+      // After rain the same motes lie still on the grass and flash: drops in the sun.
+      center.set(px,py+(isFirefly?1.35:glint>0?GLINT.box.y*.42:2.1),pz);
       glowMat.setFloat('uTime',seconds);
       glowMat.setVector3('uCenter',center);
       glowMat.setVector3('uEyePos',eye);
-      const glowIntensity=(isFirefly?1.55:0.56)*fade;
+      const glowIntensity=glint>0?GLINT.light*Math.min(1,glint*1.6)*(state?.skipPollen===true?opened:1):(isFirefly?1.55:0.56)*fade;
       if(glowStyleDirty){
         glowStyleDirty=false;
         glowMesh.thinInstanceCount=isFirefly?fireflyCount:moteCount;
-        glowMat.setVector3('uBoxSize',isFirefly?fireflyBox:pollenBox);
+        glowMat.setVector3('uBoxSize',isFirefly?fireflyBox:glint>0?GLINT.box:pollenBox);
         // Allow gentle sparse night fireflies across Montheim Village too.
         excludeZone.set(0,0,0,0.0);
         glowMat.setVector4('uExclude',excludeZone);
-        glowMat.setFloat('uScale',isFirefly?0.135:0.058);
-        glowMat.setFloat('uSpeed',isFirefly?0.72:0.55);
-        glowMat.setColor3('uColorA',colorA);
-        glowMat.setColor3('uColorB',colorB);
+        glowMat.setFloat('uScale',isFirefly?0.135:glint>0?GLINT.size:0.058);
+        glowMat.setFloat('uSpeed',isFirefly?0.72:glint>0?GLINT.drift:0.55);
+        glowMat.setColor3('uColorA',glint>0?GLINT.a:colorA);
+        glowMat.setColor3('uColorB',glint>0?GLINT.b:colorB);
         glowMat.setFloat('uIntensity',glowIntensity);
         lastGlowIntensity=glowIntensity;
       }else if(Math.abs(glowIntensity-lastGlowIntensity)>0.005){
@@ -566,13 +584,14 @@ export function createV03NatureWeather(world,{ios=false}={}){
       const rayTile=92;
       const gx=Math.round((px+22)/rayTile)*rayTile-22;
       const gz=Math.round((pz-8)/rayTile)*rayTile+8;
-      if(gx!==lastRayX||gz!==lastRayZ){
-        lastRayX=gx;lastRayZ=gz;
-        const gy=world.terrain?.heightAt?.(gx,gz)??py;
-        rayGround[0]=gx;
-        rayGround[1]=Number.isFinite(gy)?gy:py;
-        rayGround[2]=gz;
-        rayGround[3]=1;
+      // Where the clouds open after rain.
+      const open=opened>0?state.sunAt:null,ax=open?open.x:gx,az=open?open.z:gz;
+      if(ax!==lastRayX||az!==lastRayZ){
+        lastRayX=ax;lastRayZ=az;godrayMesh.thinInstanceCount=open?rayCount:1;
+        for(let i=0;i<rayCount;i++){
+          const x=ax+RAY_ASIDE[i][0],z=az+RAY_ASIDE[i][1],gy=world.terrain?.heightAt?.(x,z)??py;
+          rayGround[i*4]=x;rayGround[i*4+1]=Number.isFinite(gy)?gy:py;rayGround[i*4+2]=z;rayGround[i*4+3]=1;
+        }
         godrayMesh.thinInstanceBufferUpdated('rayGround');
       }
       const phase=state?.timePhase??state?.timeMode;
@@ -585,13 +604,14 @@ export function createV03NatureWeather(world,{ios=false}={}){
       }
       const srcElev=srcDir?Math.max(0,Math.min(1,(srcDir[1]-0.02)/0.18)):1;
       const rainSoft=Math.max(0,1-rainAmount*1.15);
-      const baseInt=isNight?0.42:(phase==='sunset'||phase==='dusk'||phase==='dawn')?0.40:0.34;
+      const baseInt=open?(.28+.20*Math.min(1,state.afterRain*1.4))*opened*opened*(3-2*opened):usual*(isNight?0.42:(phase==='sunset'||phase==='dusk'||phase==='dawn')?0.40:0.34);
       center.set(px,py,pz);
       godrayMat.setFloat('uTime',seconds);
       godrayMat.setVector3('uCenter',center);
       godrayMat.setVector3('uEyePos',eye);
       godrayMat.setVector3('uRayDir',rayDirVec);
       godrayMat.setColor3('uColor',rayColor);
+      godrayMat.setFloat('uOpen',open?1:0);
       godrayMat.setFloat('uIntensity',baseInt*srcElev*rainSoft);
     }
     if(rainMesh.isEnabled()){

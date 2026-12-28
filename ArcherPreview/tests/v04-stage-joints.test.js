@@ -10,6 +10,7 @@ import {createDirectCastWorld} from '../src/v03/cast-direct.js';
 import {createPartyBody} from '../src/v03/party/party-body.js';
 import {createStageDirector} from '../src/v03/party/stage-director.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
+import {STAGE_SETS} from '../src/v03/data/chapter2/stage.js';
 import {SCENERY_ITEMS} from '../src/v03/scenery-items.js';
 import {HINGES,bonesOf} from '../src/v03/joint-settle.js';
 import {createStance} from '../src/v03/villager-stance.js';
@@ -45,7 +46,9 @@ async function put(t,{fallen=false}={}){
  const bell=new TransformNode('v03-scenery-watch-bell',scene),hung=SCENERY_ITEMS.find(row=>row.id==='watch-bell');bell.position.set(hung.x,hung.lift,hung.z);
  const others=new Map(),member=id=>{if(!others.has(id)){const visual={height:1.75,position:null,settled:Promise.resolve(),place(x,y,z,yaw){visual.position={x,y,z,yaw};},roam(){},talk(){},gesture(){}};others.set(id,{npc:{id},visual});}return others.get(id);};
  const at={x:0,y:0,z:0,yaw:0,along:0},carriage={at,seat:{feet:[0,.94,1.34]},ready:true,settled:async()=>{},edge:()=>({x:-88,z:-12}),begin(from){this.roll(from);return true;},roll(a){at.along=a;at.z=-a;return at;},end(){},driver:null},restore=useFrameClock();
- const director=createStageDirector({doc:document,carriage:()=>carriage,member,api:{world,input:{setSuspended(){}},getPlayer:()=>({position:new Vector3(),rotation:{y:0}}),forwardYaw:()=>0},party:{on:true,active:'elena',body:name=>bodies.get(name)??null,stage:value=>{act=value;}}});
+ // The boy on his cot (party/sickbed.js): his breast, for her hands, and his face.
+ const C=STAGE_SETS.cot,[,ahead]=C.people.g,lies=(from,up)=>out=>{out.x=C.at.x+Math.sin(C.yaw)*(ahead+from);out.y=up;out.z=C.at.z+Math.cos(C.yaw)*(ahead+from);return true;},cot={pose(){},breast:lies(0,.62),face:lies(-.24,.66)};
+ const director=createStageDirector({doc:document,cot,carriage:()=>carriage,member,api:{world,input:{setSuspended(){}},getPlayer:()=>({position:new Vector3(),rotation:{y:0}}),forwardYaw:()=>0},party:{on:true,active:'elena',body:name=>bodies.get(name)??null,stage:value=>{act=value;}}});
  const end=()=>{restore();director.dispose();for(const body of bodies.values())body.dispose();};t.after(end);
  const frame=async(dt=1/30)=>{passTime(dt*1000);director.update(dt);const f=director.cameraFocus;if(f){camera.target.set(f.x,f.y,f.z);camera.getViewMatrix(true);}act?.draw(dt,bodies);for(const body of bodies.values())body.live(dt);await new Promise(resolve=>setImmediate(resolve));};
  return {director,bodies,frame,async frames(n){for(let i=0;i<n;i++)await frame();},async open(cue){let up=false;void director.open(cue).then(()=>{up=true;});for(let i=0;i<900&&!up;i++)await frame();}};

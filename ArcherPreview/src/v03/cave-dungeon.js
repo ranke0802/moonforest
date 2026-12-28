@@ -491,6 +491,7 @@ export function createCaveDungeon({
     if (!modalOpen) return;
     modalOpen = false;
     if (modal) modal.hidden = true;
+    delete doc?.documentElement?.dataset?.v03Window;
     if (modalKeyHandler && doc?.removeEventListener) {
       doc.removeEventListener('keydown', modalKeyHandler, true);
       modalKeyHandler = null;
@@ -538,6 +539,8 @@ export function createCaveDungeon({
     if (q('.v03-relic-close')) q('.v03-relic-close').textContent = t('caveDungeon.close');
     modal.hidden = false;
     modalOpen = true;
+    // The HUD goes for as long as it is up (v03.css), and what it has to say waits (play-hud.js, reward-celebration.js).
+    if (doc?.documentElement?.dataset) doc.documentElement.dataset.v03Window = '';
     onModalChange(true);
     if (doc?.addEventListener && !modalKeyHandler) {
       modalKeyHandler = ev => {
@@ -579,9 +582,7 @@ export function createCaveDungeon({
     if (newlyFound && !thought.has('read')) readDue = true;
     persist();
     api?.playSound?.('item', { volume: 0.75 });
-    if (newlyFound) {
-      hud?.flash?.(t('caveDungeon.clueFoundFlash', { title: t(clue.titleKey), n: foundClues.size, total: CAVE_DUNGEON_CLUES.length }));
-    }
+    // Its window says what was found and how many there are: no line at the top besides (it came up behind the window, or after it a second time).
     showClueModal(clue);
     return true;
   }

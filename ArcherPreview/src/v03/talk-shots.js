@@ -271,6 +271,8 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
    if(!was||camera!==was.camera)return; // another map has its own
    camera.lowerRadiusLimit=was.lower;camera.upperRadiusLimit=was.upper;camera.upperBetaLimit=was.betaUpper;camera.minZ=was.minZ;camera.radius=was.radius;camera.beta=was.beta;camera.alpha=was.alpha;
   },
+  // What is laid out for this talk ({me, partner, them, her, both, over, at, guest}), or null: whoever walks about keeps out of it (talk-room.js).
+  get film(){return talk;},
   get active(){return !!talk;},get cameraFocus(){return talk?focus:null;},get shot(){return shot||null;},
   inspect:()=>talk?{shot,alpha:+alpha.toFixed(2),beta:+beta.toFixed(2),radius:+radius.toFixed(2),me:talk.me,both:!!talk.both,her:!!talk.her,guest:talk.guest?{x:talk.guest.x,z:talk.guest.z}:null}:null,
  };

@@ -20,7 +20,8 @@ function pictures(g){
   const at=g.key()+' '+(line?.text??name),now=g.director.inspect();
   if(!want){assert.ok(!line?.cue?.black||g.director.night,at+' is told in the dark');return;}
   assert.equal(now.active,true,at+': the picture is up');assert.equal(now.set,want,at);assert.deepEqual(now.late,[],at);
-  assert.deepEqual(now.people.map(one=>one.role).filter(role=>role!=='n'&&role!=='v').sort(),Object.keys(STAGE_SETS[want].people).sort(),at+': everybody the set names, nobody else');
+  assert.deepEqual(now.people.map(one=>one.role).filter(role=>role!=='n'&&role!=='v').sort(),Object.keys(STAGE_SETS[want].people).filter(role=>role!=='n').sort(),at+': everybody the set names, nobody else');
+  if(STAGE_SETS[want].people.n)assert.ok(now.people.some(one=>one.role==='n'),at+': Jena too');
   const row=rowAt(g.content.PARTY,g.quests,g.quest,g.step);
   for(const role of Object.keys(STAGE_SETS[want].people)){
    const one=g.director.person(role);
@@ -55,7 +56,7 @@ test('foes whose models do not come at first are sent for again: the count can a
 test('the light of the day does not jump before the player’s eyes',async t=>{
  quiet(t);const restore=useFrameClock(),g=createChapter2();t.after(()=>{g.dispose();restore();});
  let hour=null,step=null,arrived=0;const jumps=[];
- const set=g.sky.setHour;g.sky.setHour=h=>{const gap=hour===null?0:Math.abs(h-hour);if(gap>=.4&&!g.director.covered&&!g.director.night&&!arrived)jumps.push(`${g.key()} ${hour} → ${h}`);hour=h;set(h);};
+ const set=g.sky.setHour;g.sky.setHour=h=>{const gap=hour===null?0:Math.abs(h-hour);/* a painting over the picture hides it as well */const painted=!!g.document.querySelector('.v03-dialogue-portrait.is-journal.is-in');if(gap>=.4&&!g.director.covered&&!g.director.night&&!arrived&&!painted)jumps.push(`${g.key()} ${hour} → ${h}`);hour=h;set(h);};
  const go=g.go;g.go=map=>{arrived=1;go(map);};
  while(g.step){step=g.step;arrived=0;if(!await play(g,step))break;}
  assert.equal(g.story.log.finished,true);assert.deepEqual(jumps,[]);

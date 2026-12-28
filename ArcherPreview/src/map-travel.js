@@ -18,10 +18,11 @@ export function clampVillageExit(position,previous){
 // The common-coordinate strips cover both shoulders and the nearby trees.
 // Arrival retains the player's offset; the return trigger distinguishes
 // intentional outward movement from arriving or standing in the strip.
+// Asked every frame for every portal: along the road first, the look through the road's samples only within reach of its end.
 export function roadPortalContains(mapId,portal,position){
  if(!portal?.roadPassage||!position)return false;
- if(mapId==='village'&&portal.destination==='warrior-plains')return Math.abs(position.x-exitRoadX(position.z))<=20&&position.z>=73&&position.z<=78;
- if(mapId==='great-plains'&&portal.destination==='warrior-v3'){const p=plainsToVillageInto(position,roadPoint);return Math.abs(p.x-exitRoadX(p.z))<=20&&p.z>=70&&p.z<=77.5;}
+ if(mapId==='village'&&portal.destination==='warrior-plains')return position.z>=73&&position.z<=78&&Math.abs(position.x-exitRoadX(position.z))<=20;
+ if(mapId==='great-plains'&&portal.destination==='warrior-v3'){const p=plainsToVillageInto(position,roadPoint);return p.z>=70&&p.z<=77.5&&Math.abs(p.x-exitRoadX(p.z))<=20;}
  if(mapId==='monster-forest'&&portal.destination==='warrior-plains')return Math.abs(position.x)<=18&&position.z>=48&&position.z<=56;
  if(mapId==='great-plains'&&portal.destination==='warrior-v4'){const p=plainsToForestInto(position,roadPoint);return Math.abs(p.x)<=18&&p.z>=45&&p.z<=54;}
  return false;

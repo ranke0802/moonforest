@@ -104,8 +104,9 @@ test('chapter 1: to the title in the middle of the ambush, or while the skip goe
 // ----- the wagon scenes of chapter 2 -----
 const RIDES=[['E21/wagon','c2-wagon'],['E32/road','c2-road']];
 const stage=g=>({key:g.key(),at:[g.hero.position.x,g.hero.position.z].map(v=>+v.toFixed(2)),map:g.state.mapId,hour:g.sky.hour,active:g.director.active,covered:g.director.covered,suspended:g.api.input.suspended,members:[...g.party.members],camera:{alpha:+g.world.camera.alpha.toFixed(3),beta:+g.world.camera.beta.toFixed(3),radius:g.world.camera.radius,upper:g.world.camera.upperRadiusLimit},talk:g.story.dialogueOpen,wagon:g.wagon?.on??false});
-test('chapter 2: the steps that may be skipped are the wagon’s two, in the data',()=>{
- assert.deepEqual(elenaJournal('ko').QUESTS.flatMap(quest=>quest.steps.filter(step=>step.skip).map(step=>[quest.id+'/'+step.id,step.scene])),RIDES);
+test('chapter 2: the steps that may be skipped are its prologue, from the first time on, and the wagon’s two, in the data',()=>{
+ const steps=elenaJournal('ko').QUESTS.flatMap(quest=>quest.steps.filter(step=>step.skip).map(step=>[quest.id+'/'+step.id,step.scene,step.first===true]));
+ assert.deepEqual(steps,[['E21/prologue','c2-prologue',true],...RIDES.map(row=>[...row,false])]);
 });
 for(const [at,line] of RIDES)test(`chapter 2 ${line}: skipped while it opens, at its first line or its fourth, the story stands where reading it leaves it`,async t=>{
  quiet(t);const restore=useFrameClock();t.after(restore);const local=memory(),button=g=>g.document.querySelector('.v04-scene-skip');
@@ -124,7 +125,7 @@ for(const [at,line] of RIDES)test(`chapter 2 ${line}: skipped while it opens, at
  }
 });
 test('a scene that was left at the title has not been seen; its button goes with it',async t=>{
- quiet(t);const restore=useFrameClock();t.after(restore);const local=memory(),g=createChapter2({local});
+ quiet(t);const restore=useFrameClock();t.after(restore);const local=memory(),g=createChapter2({local,at:'E21/wagon'});
  await g.until(()=>g.story.dialogueOpen);g.title();await g.frames(3);assert.equal(local.length,0);g.resume();assert.ok(await play(g));assert.equal(local.length,1);g.dispose();
- const h=createChapter2({local});await h.until(()=>h.story.dialogueOpen);assert.equal(h.document.querySelector('.v04-scene-skip').hidden,false);h.title();assert.equal(h.document.querySelector('.v04-scene-skip').hidden,true);h.dispose();
+ const h=createChapter2({local,at:'E21/wagon'});await h.until(()=>h.story.dialogueOpen);assert.equal(h.document.querySelector('.v04-scene-skip').hidden,false);h.title();assert.equal(h.document.querySelector('.v04-scene-skip').hidden,true);h.dispose();
 });

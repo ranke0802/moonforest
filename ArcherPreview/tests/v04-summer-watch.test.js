@@ -131,3 +131,8 @@ test('no gold for a night here, experience as ever: the foes carry the mark, and
  const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');assert.match(read('main.js'),/townServices\?\.defeat\(event\);world\.v03\?\.defeat\(event\);\s*if\(event\.purse!==false\)goldLoot\.drop/);
  const boot=read('v03/boot.js');for(const wire of ['makeTorches:','lines:id=>stage2.lines(id)','get summer(){return stage2.summer;}','stage2.summer.fresh(key)'])assert.ok(boot.includes(wire),wire);
 });
+test('no name stands twice in what the story gives away: the second had taken the place of the first (tell, 2026-12-28)',()=>{
+ const source=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8'),from=source.lastIndexOf('\n return {'),body=source.slice(from),names=[];assert.ok(from>0);
+ for(const m of body.matchAll(/^  (?:async )?(?:get )?([A-Za-z_$][\w$]*)(?=[(,:])/gm))names.push(m[1]);
+ assert.ok(names.length>30,'names: '+names.length);assert.deepEqual(names.filter((name,i)=>names.indexOf(name)!==i),[]);
+});

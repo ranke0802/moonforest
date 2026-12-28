@@ -118,6 +118,8 @@ void main(void){
   vec4 baseWorld=finalWorld*vec4(0.0,0.0,0.0,1.0);
   float distCenter=length(baseWorld.xz-uMeadowRange.xy);
   float scaleFade=1.0-smoothstep(uMeadowRange.z,uMeadowRange.w,distCenter);
+  // The lens of the prologue (world.meadowBrush, wider than anybody's step): what it is about to touch is small, and grows as it draws away.
+  if(uPlayerPos.w>1.9)scaleFade*=smoothstep(0.50,1.20,length(baseWorld.xz-uPlayerPos.xz));
   if(scaleFade<0.05){
     vUv=uv;vWorldPos=baseWorld.xyz;vGroundRgb=vec3(0.32,0.40,0.22);vMelt=1.0;vTintSeed=grassMeta.z;vWave=0.0;
     gl_Position=vec4(2.0,2.0,2.0,1.0);
@@ -241,6 +243,7 @@ uniform vec4 uMeadowRange;
 uniform vec2 uTerrainBounds;
 uniform vec2 uGroundUvScale;
 uniform float uHasGroundMap;
+uniform vec3 uEyePos;
 uniform sampler2D uGroundMap;
 varying vec2 vUv;
 varying vec3 vWorldPos;
@@ -253,6 +256,8 @@ void main(void){
   vec4 baseWorld=finalWorld*vec4(0.0,0.0,0.0,1.0);
   float distCenter=length(baseWorld.xz-uMeadowRange.xy);
   float scaleFade=1.0-smoothstep(uMeadowRange.z,uMeadowRange.w,distCenter);
+  // The lens of the prologue (world.meadowBrush, wider than anybody's step): what it is about to touch is small, and grows as it draws away.
+  if(uPlayerPos.w>1.9)scaleFade*=smoothstep(0.50,1.20,length(baseWorld.xz-uPlayerPos.xz));
   if(scaleFade<0.06){
     vUv=uv;vWorldPos=baseWorld.xyz;vGroundRgb=vec3(0.32,0.40,0.22);vPart=partMask;vColorIdx=flowerMeta.x;vMelt=1.0;
     gl_Position=vec4(2.0,2.0,2.0,1.0);
@@ -272,9 +277,10 @@ void main(void){
       return;
     }
   }
-  vec3 localPos=position;
-  localPos.y*=scaleFade;
-  vec4 worldPos=finalWorld*vec4(localPos,1.0);
+  // On bare soil and far off a plant is small, not flat: only its height had shrunk, and coins of petals lay about on the ground (main, 2026-12-29).
+  vec4 worldPos=finalWorld*vec4(position*scaleFade,1.0);
+  // The stalk is one ribbon and always turned to the lens: edge on it was not there and the blossoms hung in the air.
+  if(partMask<0.5){vec3 toLens=uEyePos-worldPos.xyz;vec2 across=vec2(toLens.z,-toLens.x)/max(0.001,length(toLens.xz));worldPos.xz+=across*(uv.x-0.5)*mix(0.030,0.018,uv.y)*length(finalWorld[1].xyz)*max(scaleFade,0.6);}
   float bend=mix(uv.y*uv.y,0.85+uv.y*0.15,partMask);
   float gust=(sin(uTime*2.0+baseWorld.x*0.24+baseWorld.z*0.16+flowerMeta.y)+sin(uTime*3.4+baseWorld.z*0.5)*0.38)*0.10*uWindStrength*bend*scaleFade;
   worldPos.x+=gust;
@@ -311,7 +317,8 @@ void main(void){
   vec3 groundCol=vGroundRgb*uGroundTint;
   vec3 col;
   if(vPart<0.5){
-    col=groundCol*mix(0.82,1.02,vUv.y);
+    // Green on whatever ground: in the colour of the soil under it the stalk was not to be seen.
+    col=mix(groundCol,vec3(0.24,0.36,0.13)*uGroundTint,0.62)*mix(0.80,1.04,vUv.y);
   }else{
     // Subtle natural sRGB wildflower tones with warm golden stamen center -> soft outer petals
     vec3 c0=mix(vec3(0.86,0.84,0.75),vec3(0.56,0.78,0.88),uNightMode);
@@ -381,9 +388,9 @@ function buildWildflowerMesh(scene){
     const ca=Math.cos(a),sa=Math.sin(a);
     const ox=ca*r,oz=sa*r;
     const h=0.34+s*0.06,lx=ca*0.065,lz=sa*0.065;
-    const rx=-sa*0.015,rz=ca*0.015;
     let base=positions.length/3;
-    positions.push(ox-rx,0,oz-rz, ox+rx,0,oz+rz, ox+lx-rx*0.6,h,oz+lz-rz*0.6, ox+lx+rx*0.6,h,oz+lz+rz*0.6);
+    // Both sides of the stalk on its middle line: the shader gives it its width.
+    positions.push(ox,0,oz, ox,0,oz, ox+lx,h,oz+lz, ox+lx,h,oz+lz);
     uvs.push(0,0, 1,0, 0,0.9, 1,0.9);
     masks.push(0,0,0,0);
     indices.push(base,base+1,base+2, base+1,base+3,base+2);
@@ -818,7 +825,8 @@ export function createV03NatureMeadow(world,{ios=false}={}){
       trailX+=(px-trailX)*rate;trailZ+=(pz-trailZ)*rate;
       trailStrength=Math.min(1,step*1.4);
     }
-    playerVec.set(px,py,pz,1.35);
+    // Who walks through it presses it aside; in the prologue of chapter 2 it is the lens (party/spring-film.js).
+    const brush=world.meadowBrush;if(brush)playerVec.set(brush.x,brush.y,brush.z,brush.r);else playerVec.set(px,py,pz,1.35);
     trailVec.set(trailX,py,trailZ,trailStrength);
     // Keep grass 100% full-grown across 0..86% of the forward-shifted field (0..43m ahead on S23),
     // tapering only in the far rim where color has already melted into the painted ground texture.

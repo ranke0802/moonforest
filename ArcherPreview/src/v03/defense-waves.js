@@ -299,6 +299,8 @@ export function createWaveErrand({api,storage=()=>null,hud,content,results=()=>{
  }
  return {
   get errand(){return errand;},
+  // Whether the stages are this one's to begin, and have been taken.
+  leads(npc){return ready()&&step.targets.includes(npc)&&log.isActive(id);},
   get stage(){return run?.stage??0;},
   get phase(){return run?.phase??null;},
   get lost(){return lost;},

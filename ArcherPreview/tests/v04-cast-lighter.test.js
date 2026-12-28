@@ -8,7 +8,7 @@ import {MeshoptDecoder} from 'meshoptimizer';
 import '@babylonjs/loaders/glTF/index.js';
 import {readBinaryMapContainer} from '../src/map-container.js';
 import {coverPreparation} from '../src/boss-preparation.js';
-import {DIRECT_CAST,createDirectCastWorld} from '../src/v03/cast-direct.js';
+import {castSpec,createDirectCastWorld} from '../src/v03/cast-direct.js';
 import {CAST_LIGHTER,castLighterFor,lightenCast} from '../src/v03/cast-lighter.js';
 import {isRuntimeOutline} from '../src/character-outlines.js';
 import {selectShadowLod} from '../src/shadow-lod.js';
@@ -26,7 +26,7 @@ async function load(scene,url){
 }
 async function stage(id,flags){
  const engine=new NullEngine({renderWidth:844,renderHeight:390}),scene=new Scene(engine),camera=new ArcRotateCamera('c',0,1.2,8,new Vector3(0,1,0),scene);scene.activeCamera=camera;
- const world={scene,gameplayV03:true,...flags},spec=DIRECT_CAST[id],direct=createDirectCastWorld(world,spec,{load,initializeDecoders:async()=>{}}),uncover=coverPreparation();
+ const world={scene,gameplayV03:true,...flags},spec=castSpec(id),direct=createDirectCastWorld(world,spec,{load,initializeDecoders:async()=>{}}),uncover=coverPreparation();
  const before={meshes:scene.meshes.length,geometries:scene.geometries.length},record=await direct.add('one',{position:[0,0,0]}),mid={meshes:scene.meshes.length,geometries:scene.geometries.length};
  const lighter=lightenCast(world,record,spec.height);await lighter.settled;uncover();
  const drawn=record.encounter.asset.meshes.filter(mesh=>mesh.getTotalVertices());
@@ -56,7 +56,7 @@ for(const id of ['apprentice-elena','joachim'])test(id+': whatever stands in for
  // the engine keeps a disposed level in the list and draws it. A body that lives on is whole at every distance, without copies and with new ones.
  const whole=()=>{for(const radius of [3,CAST_LIGHTER.far+3,CAST_LIGHTER.distant+4]){s.camera.radius=radius;s.camera.getViewMatrix(true);for(const mesh of s.drawn){const other=mesh.getLOD(s.camera);assert.ok(other&&!other.isDisposed()&&other.getTotalIndices()>0,mesh.name+' at '+radius+' m');}}
   for(const mesh of s.bodies)assert.ok(!selectShadowLod(mesh)?.isDisposed(),mesh.name+' in the shadow');};
- whole();const again=lightenCast({scene:s.scene,gameplayV03:true,touchDevice:true},s.record,DIRECT_CAST[id].height);await again.settled;assert.equal(again.made,swaps.length);whole();again.dispose();whole();
+ whole();const again=lightenCast({scene:s.scene,gameplayV03:true,touchDevice:true},s.record,castSpec(id).height);await again.settled;assert.equal(again.made,swaps.length);whole();again.dispose();whole();
  s.direct.remove();assert.equal(s.scene.meshes.length,s.before.meshes);s.end();
 });
 test('a dense body loses most of its triangles far off and in the shadow; one that is light already stays as it is',async()=>{
@@ -69,7 +69,9 @@ test('a dense body loses most of its triangles far off and in the shadow; one th
  assert.ok(far<full*.5&&shadow<far,`${full} ${far} ${shadow}`);lighter.dispose();scene.dispose();engine.dispose();
 });
 
-test('with the interior lines switched on, a model that gets them stays whole at every distance',async()=>{
+test('with the interior lines switched on, a model that gets them stays whole at every distance',async t=>{
+ // Halian as he was (?residents=old): his new head is painted with its lines and gets none.
+ globalThis.moonforestResidentHeads=false;t.after(()=>{delete globalThis.moonforestResidentHeads;});
  const {setInteriorInkEnabled}=await import('../src/character-interior-ink.js'),s=await stage('chief-son',{touchDevice:true});s.camera.radius=CAST_LIGHTER.far+3;s.camera.getViewMatrix(true);
  const far=()=>s.drawn.filter(mesh=>mesh.getLOD(s.camera)!==mesh).length,off=far();
  setInteriorInkEnabled(true);assert.equal(far(),0);setInteriorInkEnabled(false);assert.equal(far(),off);assert.equal(s.lighter.made>0,off>0);

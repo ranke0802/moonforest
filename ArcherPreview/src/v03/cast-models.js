@@ -88,6 +88,14 @@ export const CAST_PROFILES=Object.freeze({
 const RUNNERS=new Set(['youth','trainee-boy','trainee-girl']);
 // Lines that depend on where a face is seen from (face-line.js): the edge of the jaw on the camera's side, the ridge of the nose on the other. Only for a head of its own.
 const LINES=Object.freeze({youth:jeffreyLines});
+// A head too small for its body (user 2026-12-28, twice: "제프리 머리크기가 이상할정도로 작음"): the joint is made larger, so the approved net and paint stay as they are and all that
+// hangs from the head (lids, mouth, jaw line, eyes, ink) grows with it. Jeffrey's was 28 cm from chin to hair, six of them to his height; at 1.18 it was as large as Joachim's,
+// and the user asked for a little less ("보초병 조금만 더 키워줘. 제프리는 조금만 줄여줘"); the watchman's, an eighth of his height, grows a little too. No clip scales a joint.
+export const HEADS=Object.freeze({youth:Object.freeze({head:1.13,neck:1.07}),guard:Object.freeze({head:1.12,neck:1.06})});
+export function growHead(nodes,size){
+ const joint=name=>nodes?.find(node=>new RegExp('(^|[: .])'+name+'$').test(node.name)),neck=joint('Neck'),head=joint('Head');if(!size||!neck||!head)return false;
+ neck.scaling.setAll(size.neck);head.scaling.setAll(size.head/size.neck);neck.markAsDirty?.();head.markAsDirty?.();return true;
+}
 // Going round somebody: how much of each step goes to the side, and how near a corner that is taken counts as reached.
 const PASS=Object.freeze({aside:.35,near:.95}),crowd=[],stepTo={x:0,z:0},stepFrom={x:0,z:0};
 const DEFAULT_PROFILE=Object.freeze({animRate:1,walkRate:1,fidgetChance:.4,roamChance:.55,fidgets:FIDGETS,talk:TALK_CLIPS});
@@ -465,6 +473,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    if(block){block.dispose();block=null;}
    world.setTransform(instanceId,transform());
    const rec=world.get(instanceId);if(rec?.ready&&!length(rec,live.clip))live.clip=idleClip(rec);
+   if(rec?.ready)growHead(rec.encounter?.asset?.transformNodes,HEADS[key]);
    // The residents share their clips: whoever comes first has them put right (a model of its own did it while it was built).
    if(rec?.ready&&!direct){await standWellInTurn(rec.encounter?.asset,{id:assetId,root:rec.encounter?.actor,tall:(spec.height??1.7)/scale},ownTime);if(disposed)return;await careForClipsInTurn(rec.encounter?.asset,{id:assetId,scene},ownTime);if(disposed)return;}
    // From here on the body moves: its face, its lines and its lighter copies come to it as they are made.
@@ -501,6 +510,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // Lets the actor stroll within radius of home (the story owns placement:
    // place() moves home too). free(x,z): walkable; player(): {x,y,z} or null.
    roam(options){live.roam=options?{radius:options.radius??2.5,home:{x:pose?.position[0]??0,z:pose?.position[2]??0},free:options.free??null,heightAt:options.heightAt??null,player:options.player??null}:null;if(!live.roam&&live.mode==='walk')live.mode='idle';},
+   // A step of his own clock from outside the world's frames (forge-smithy.js: the world stands still behind the smith's bench, he does not).
+   live(dt){actor.tick(dt,true);},
    // Where the actor stands now (it may have strolled off its placed spot).
    get position(){if(!pose)return null;where.x=pose.position[0];where.z=pose.position[2];return where;},
    // Story moves: walk to a spot (then face yaw), or play one gesture.
@@ -573,6 +584,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    },
    // Speaks: the mouth moves for so many seconds (living-face.js); 0: is silent. mood: the face for this line.
    speak(seconds,mood=null,text=null){npc?.get?.(instanceId)?.living?.speak?.(seconds,mood,text);},
+   // His eyes, kept so until told otherwise: 0 open, 1 shut (the boy with the fever, party/sickbed.js).
+   lids(amount=0){npc?.get?.(instanceId)?.living?.shut?.(amount);},
    // Whom somebody held in a seat (hold()) looks at while he speaks and a moment after, a point in the world; null: the road before him.
    // keep: he does not take his eyes off it (else he looks and looks away, as one does with company); further: radians his shoulders are turned to it.
    look(at=null,{keep=false,further:more=0}={}){attention=at;fixed=keep;further=more;},

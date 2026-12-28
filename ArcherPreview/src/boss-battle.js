@@ -557,6 +557,9 @@ export class BossBattle {
     for (const boss of this.encounters) {
       // Far, undrawn foes (see update) have no contact with the player.
       if(!boss.active||boss.corpseGone||boss._far||(boss._ambientSleeping&&boss.ambientUpdatePeriod(player)>0))continue;
+      // Put away for a told picture (v03/party/chapter-stage.js hush): not drawn, not thinking. All seventeen of the plains took their whole pose
+      // here through every talk of chapter 2, 2 to 3 ms a frame on the S23 (record 2026-12-28), against .5 to 1 in ordinary play.
+      if(boss.storyHold&&boss.actor?.isEnabled?.(false)===false){ran=true;continue;}
       ran = true;
       const canceled = version !== this.actionVersion || this.grab.active;
       // A mauling owner needs the real frozen knockdown pose for its own bite

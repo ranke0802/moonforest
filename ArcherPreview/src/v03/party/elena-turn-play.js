@@ -8,7 +8,7 @@ const STEP=Object.freeze({id:'saint',kind:'elena'}),MAP='witch-cave';
 // Metres a second of her own walk, seconds into her cast at which the light leaves the player's hand, how far back and how much higher the camera goes: her
 // body is four metres high and stood before the one she fights.
 const GAIT=1.35,OWN=.33679936916927244*MOURNING_SIZE_SCALE,CAST=Object.freeze({at:1.0,rate:1.7}),BACK=8,ABOVE=.42;
-export function createElenaTurnPlay({api,doc=globalThis.document,t=key=>key,party,ground=()=>0,load=()=>import('../elena-fight.js')}){
+export function createElenaTurnPlay({api,doc=globalThis.document,t=key=>key,party,ground=()=>0,line=()=>'',tell=null,load=()=>import('../elena-fight.js')}){
  let fight=null,warming=null,serial=0,phase=null,left=0,witch=null,zoomed=null,clip=null,clock=0,action=0,at=null,yaw=0,rival=null,reach=0;
  const motion={clipTime:0,actionId:'played-idle',loop:true},battle=()=>api.battle,player=()=>api.getPlayer?.()??null;
  // Rika as the cut knows its hero: a place and a turn. The cut may set her aside, seven metres from the altar.
@@ -18,7 +18,8 @@ export function createElenaTurnPlay({api,doc=globalThis.document,t=key=>key,part
   if(warming)return warming;const mine=++serial;
   return warming=Promise.resolve(load()).then(async({createElenaFight})=>{
    if(mine!==serial)return false;
-   fight=createElenaFight({api,doc,t,line:()=>'',say:()=>{},ground,introduced:()=>true,makeVivian:()=>({root:null,place(){},dispose(){},settled:Promise.resolve(true)})});
+   // Its words are chapter 1's, but for Rika's own thoughts, which Elena does not hear, and for what she herself has just said (c2-fear).
+   fight=createElenaFight({api,doc,t,line:(id,i)=>id==='elena-turn'?'':line(id,i),heard:text=>!/^\s*[（(]/.test(text),say:()=>{},tell:tell?(who,text,seconds)=>tell(who==='hero'?'리카':who?'엘레나':null,text,seconds):null,ground,introduced:()=>true,makeVivian:()=>({root:null,place(){},dispose(){},settled:Promise.resolve(true)})});
    await Promise.all([fight.prepare(MAP),Promise.resolve(battle()?.preloadMourning?.()).catch(()=>false)]);return mine===serial;
   }).catch(error=>{if(mine===serial)warming=null;console.warn('[MoonForest 0.4] the turn is unavailable',error);return false;});
  }

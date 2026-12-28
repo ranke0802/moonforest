@@ -9,6 +9,7 @@
 // fog, river, meadow and weather particles receive the remastered palette.
 import {Color3,Vector2,Vector3,Vector4} from '@babylonjs/core';
 import {SKY_HORIZON} from '../sky.js';
+import {setText} from '../dom-write.js';
 import {plainsRenderRange} from '../plains-view-distance.js';
 import {t} from './i18n.js';
 
@@ -19,6 +20,8 @@ export const V03_WEATHERS=Object.freeze(['clear','cloudy','fog','rain']);
 // 24 real minutes per 24 game hours (1 game hour = 1 real minute, night = 12 real minutes).
 export const V03_DAY_SECONDS=24*60;
 export const V03_START_HOUR=9;
+// Seconds until the grass is dry after a rain.
+const DRY_SECONDS=110;
 const WEATHER_BLEND_SECONDS=10;
 // How much of the sun's red, green and blue a rain sky keeps back.
 const OVERCAST=Object.freeze([0.40,0.35,0.24]);
@@ -633,6 +636,8 @@ export function createV03Remaster({
     held:false,told:false,
     // How long a change of weather takes, and how dark it gets before rain (0: as that weather has it).
     blend:WEATHER_BLEND_SECONDS,cloudTo:0,
+    // How wet everything still is from the last rain (1: it rains or has just stopped), and where the sun falls first ({x,z}, a told scene's) or null.
+    wet:0,sunAt:null,
   };
   const timeFixed=()=>prefs.time!=='auto'&&!clock.held;
   function loadClockFromStorage(){
@@ -735,9 +740,9 @@ export function createV03Remaster({
     const key=`${iconKey}|${clockText}|${weatherLabel}|${phase}|${w}`;
     if(key===lastChipKey)return;
     lastChipKey=key;
-    chipIcon.innerHTML=CHIP_ICONS[iconKey]??CHIP_ICONS.sun;
-    chipTime.textContent=clockText;
-    chipWeather.textContent=weatherLabel;
+    if(iconKey!==chipIcon.dataset?.icon){chipIcon.innerHTML=CHIP_ICONS[iconKey]??CHIP_ICONS.sun;if(chipIcon.dataset)chipIcon.dataset.icon=iconKey;}
+    setText(chipTime,clockText);
+    setText(chipWeather,weatherLabel);
     chip.dataset.phase=phase;
     chip.dataset.weather=w;
     chip.setAttribute('aria-label',`${clockText} · ${weatherLabel}`);
@@ -833,6 +838,8 @@ export function createV03Remaster({
     state.rainIntensity=cave?0:clock.rain;
     state.fogIntensity=cave?0:clock.fog;
     state.cloudIntensity=cave?0:clock.cloud;
+    // The sun on what the rain has left behind, 0..1 (nature-weather.js): none while it falls or the sky is shut, and it dries.
+    state.afterRain=cave?0:clock.wet*(1-clock.rain)*(1-Math.min(1,clock.cloud/WEATHER_TARGETS.cloudy.cloud))*(1-(state.skyNight??0));state.sunAt=clock.sunAt;
 
     if(active){
       copyTriple(baseSun,preset.sunTint);
@@ -1097,6 +1104,7 @@ export function createV03Remaster({
       clock.rain=ease(clock.rain,tgt.rain);
       clock.fog=ease(clock.fog,tgt.fog);
     }
+    clock.wet=clock.rain>.5?1:Math.max(0,clock.wet-dt/DRY_SECONDS);if(clock.wet<=0)clock.sunAt=null;
     clock.refreshTimer-=dt;
     if(clock.refreshTimer<=0){
       clock.refreshTimer=CLOCK_REFRESH_SECONDS;
@@ -1210,8 +1218,9 @@ export function createV03Remaster({
       apply();saveClock();
     },
     // seconds: how long it takes to come. cloud: how dark the sky gets meanwhile (0..1), where that weather alone is lighter.
-    setAutoWeather(weather,hours=2.5,{instant=false,seconds=WEATHER_BLEND_SECONDS,cloud=0}={}){
-      if(!V03_WEATHERS.includes(weather))return false;
+    // sun: where the first sun falls as it clears ({x,z}).
+    setAutoWeather(weather,hours=2.5,{instant=false,seconds=WEATHER_BLEND_SECONDS,cloud=0,sun=null}={}){
+      if(!V03_WEATHERS.includes(weather))return false;if(sun)clock.sunAt=sun;
       clock.blend=Math.max(.5,seconds);clock.cloudTo=cloud;
       clock.autoWeather=weather;
       clock.weatherLeft=Math.max(0.2,Number(hours)||2.5);

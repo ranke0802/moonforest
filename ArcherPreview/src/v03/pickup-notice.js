@@ -5,6 +5,9 @@ import {itemName} from './town-items.js';
 
 const SHOW_MS=4800,MIN_UPDATE_MS=1200,REWARD_MS=6000,REWARD_WAITING=3,FADE_MS=500;
 
+// Whatever hides the stack (v03.css).
+const UNSEEN=['data-v03-talk','data-v03-window','data-v03-cinema','data-v04-stage','data-v04-still','data-loading'];
+
 // compare(id): how much a picked-up piece of gear beats the one worn in its slot (a number > 0), or null.
 // equip(id): wears it. A better piece's row gets a "+N 착용" button (2026-12-08, user); a press wears it and the
 // row says so. The row keeps its time; the button is the only control in the stack.
@@ -17,6 +20,7 @@ export function createPickupNotice(root,{compare=null,equip=null,wearer=null}={}
  // Quest and errand rewards share this place (2026-11-29, U13~U19): one row for the
  // whole reward (experience, gold, items), so it never stacks with a second copy.
  const visible=new Map(),waiting=new Map(),rewards=[];let rewardSeq=0;
+ const html=doc.documentElement,unseen=()=>UNSEEN.some(name=>html?.hasAttribute?.(name)===true);
  function name(id,n){
   const count=n.toLocaleString(language());
   return id==='gold'?t('reward.gold',{n:count}):itemName(id)+(n>1?' × '+count:'');
@@ -27,7 +31,8 @@ export function createPickupNotice(root,{compare=null,equip=null,wearer=null}={}
   entry.expires=Date.now()+ms;
   const fadeAt=Math.max(0,ms-FADE_MS);
   entry.fadeTimer=setTimeout(()=>{entry.row.classList.add('is-fading');},fadeAt);
-  entry.timer=setTimeout(()=>{entry.row.remove();visible.delete(id);reveal();},ms);
+  // Its time ran out behind a talk, a picture or a window: nobody has read it. It stays until it has been seen for a moment.
+  entry.timer=setTimeout(()=>{if(unseen()){expireAfter(id,entry,MIN_UPDATE_MS);return;}entry.row.remove();visible.delete(id);reveal();},ms);
  }
  function reveal(){
   // On a phone lying down the ribbons lay over half the width of a fight (2026-12-24): there the thing's name says it all, with a plus.

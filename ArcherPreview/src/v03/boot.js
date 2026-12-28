@@ -82,6 +82,8 @@ import {createPartyChat} from './party/party-chat.js';
 import {createPartyRival} from './party/party-rival.js';
 import {createElenaTurnPlay} from './party/elena-turn-play.js';
 import {createStageDirector} from './party/stage-director.js';
+import {createSpringFilm} from './party/spring-film.js';
+import {createSickbed} from './party/sickbed.js';
 import {createMilitia} from './militia/militia.js';
 import {createTrainees} from './village-trainees.js';
 import {fetchCast} from './cast-direct.js';
@@ -495,7 +497,7 @@ export function setupV03(api){
  const rewards=createRewardCelebration({doc,playCue:cue=>playRewardCue(cue,api.playSound)});
  const partyFrame={playing:false,blocked:false,ready:false};
  const rewardFrame={scene:null,player:null,mapId:null,s:null,
-  allowed(){const s=this.s;return state.screen==='play'&&!!s?.ready&&!s.failed&&!doc.hidden&&!story.sceneActive&&!story.cutActive&&!story.dialogueOpen&&!gate.active&&!opening.covering&&!doc.querySelector?.('dialog[open]');},
+  allowed(){const s=this.s;return state.screen==='play'&&!!s?.ready&&!s.failed&&!doc.hidden&&!story.sceneActive&&!story.cutActive&&!story.dialogueOpen&&!gate.active&&!opening.covering&&html.dataset.v03Window===undefined&&!doc.querySelector?.('dialog[open]');},
   // A level-up no longer waits for the quest banner or the quest card (2026-12-08, user): they step
   // back for its seconds (holdBanner, yieldTip) and come again after.
   bannerFree(){return story.levelCanTake();},
@@ -612,15 +614,16 @@ export function setupV03(api){
  // The scenes' own sounds by name (data/chapter2/act*.js cues).
  const STAGE_SOUNDS={bell:['v03_watch_bell',{volume:1}],bellsoft:['v03_watch_bell',{volume:.45,rate:.97}],alarm:['v03_alarm_bell',{volume:.9}],dart:['v04_poison_dart'],heart:['v04_heartbeat'],shatter:['v04_emblem_shatter'],bargain:['v04_dark_bargain'],tear:['v04_turn_tear',{volume:.9,rate:.8}],orb:['v04_light_gather',{volume:.7,rate:1.25}],herb:['gold_pickup',{volume:.35,rate:1.35}],whinny:['v03_horse_whinny',{volume:.8}]};
  const stageSound=(cue,options)=>{if(cue==='suppressor'){story.suppressor?.burst?.({sound:part=>part==='gather'?api.playSound?.('v04_light_gather',{volume:.9,rate:.7}):api.playSound?.('v04_emblem_shatter',{volume:1,rate:.72})});return;}if(cue==='silence'){api.setQuiet?.(true,.8);return;}const row=STAGE_SOUNDS[cue];if(row)api.playSound?.(row[0],row[1]);else api.playSound?.(cue,options);};
- const director=createStageDirector({doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>stage2?.cueSky(cue)});
+ const sickbed=createSickbed({member:id=>story?.member?.(id)??null});
+ const director=createStageDirector({doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>stage2?.cueSky(cue),cot:sickbed,hidden:()=>opening.covering===true,makeFilm:()=>createSpringFilm({api,hours:hour=>api.world?.v03Remaster?.setHour?.(hour)})});
  const partyChat=createPartyChat({doc,host:root,onSay:(who,text)=>story?.speaks?.(who,text)});
- stage2=createChapterStage({api,story,party,director,makeTorches:spots=>createWatchTorches({world:api.world,spots,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeHorde:()=>createHordeLights({scene:api.world.scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,sound:(cue,options)=>api.playSound?.(cue,options)}),chat:partyChat,content:sharedStory,sound:stageSound,makeTurn:()=>createElenaTurnPlay({api,doc,t,party,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeRival:()=>createPartyRival({api,doc,host:root,incoming:foe=>party.incoming(foe),gathering:()=>!!party.gathering,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
+ stage2=createChapterStage({api,story,party,director,bed:sickbed,makeTorches:spots=>createWatchTorches({world:api.world,spots,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeHorde:()=>createHordeLights({scene:api.world.scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,sound:(cue,options)=>api.playSound?.(cue,options)}),chat:partyChat,content:sharedStory,sound:stageSound,makeTurn:()=>createElenaTurnPlay({api,doc,t,party,line:(id,i)=>sharedStory.DIALOGUES?.[id]?.[i]?.text??'',tell:(who,text)=>story.tellCut?.(who,text),ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeRival:()=>createPartyRival({api,doc,host:root,incoming:foe=>party.incoming(foe),gathering:()=>!!party.gathering,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
  // The village's own fighters (0.4, user 2026-12-24): both chapters. Wounds are kept per chapter, beside the chapter's record.
  militia=createMilitia({api,story,content:sharedStory,language,storage:()=>save.journey,chapterKey:()=>story.storeKey?story.storeKey+':militia':WOUND_KEY,ally:()=>party.companion,onKill:foe=>party.spared(foe),sound:(cue,options)=>api.playSound?.(cue,options)});
  trainees=createTrainees({api,story});
  // Whom her light is for besides the two of them: the step's own patient, else who is hurt round her (party.js whom).
  party.patients=list=>stage2.tended(list)??militia.tended(list);
- story.attach({away:(id,member)=>trainees.away(id,member),sore:member=>militia.sore(member),fighting:member=>militia.fighting(member),fresh:key=>{militia.fresh(key?key+':militia':WOUND_KEY);stage2.summer.fresh(key);},lines:id=>stage2.lines(id),get summer(){return stage2.summer;},stage:director,party,use:npc=>stage2.use(npc),part:(event,how)=>stage2.part(event,how),get leaving(){return stage2.leaving;},rested:()=>stage2.rested(),gone:npc=>stage2.gone(npc),get turn(){return stage2.turn;},get leading(){return stage2.leading;},get toward(){return stage2.toward;},catchDeath:()=>stage2.catchDeath(),get behind(){return stage2.behind;},get busy(){return stage2.busy;}});
+ story.attach({away:(id,member)=>trainees.away(id,member),sore:member=>militia.sore(member),fighting:member=>militia.fighting(member),heed:member=>militia.heed(member),fresh:key=>{militia.fresh(key?key+':militia':WOUND_KEY);stage2.summer.fresh(key);},lines:id=>stage2.lines(id),get summer(){return stage2.summer;},stage:director,party,use:(npc,member)=>stage2.use(npc,member),part:(event,how)=>stage2.part(event,how),get leaving(){return stage2.leaving;},rested:()=>stage2.rested(),gone:npc=>stage2.gone(npc),get turn(){return stage2.turn;},get leading(){return stage2.leading;},get toward(){return stage2.toward;},catchDeath:()=>stage2.catchDeath(),get behind(){return stage2.behind;},get busy(){return stage2.busy;},get speaking(){return stage2.speaking;}});
  // The title is revealed only once its scene is fully drawn: the attract
  // battle is in place and scenery streaming has been quiet for a moment.
  const REVEAL_QUIET=.15,REVEAL_LIMIT=1.0,PLACE_WAIT=5000;
@@ -746,7 +749,7 @@ export function setupV03(api){
  // The Witch of Grief has fallen: after the boss-clear banner, the story that waits behind this one. It opens when chapter 1 is told to its end.
  function soonAfterBoss(){
   const chapter=chaptersFor(save.journey),words=chapter.id===1?chapterSoonWords(1):null;
-  if(words&&!chapter.available(words.next))rewards.unlock({...words,picture:PORTRAITS.saint});
+  if(words&&!chapter.available(words.next))rewards.unlock(words);
  }
  const openEnd=()=>{endCard??=createChapterEnd({doc,host:()=>doc.getElementById('app')??doc.body,go:goToChapter,walk:id=>{if(id===2&&gameState().mapId!=='village')void Promise.resolve(api.travel?.('warrior-v3')).catch(error=>console.warn('[MoonForest 0.4] village after the chapter',error));},toTitle:()=>{save.touch(metaPatch());saveStore?.captureSlotBackup(save.slot);void runBeforePageReload().finally(()=>view.location.reload());}});endCard.open(over.id);};
  // The story's last word has been said (now), or a record is read whose chapter is told already.
@@ -1149,6 +1152,8 @@ export function setupV03(api){
    opening.cover();
    // Where the player stood: the title's showcase fight wanders, continuing puts them back here.
    const at=api.getPlayer()?.position;state.returnPose=at&&Number.isFinite(at.x)&&Number.isFinite(at.z)?{x:at.x,z:at.z,map:gameState().mapId}:null;
+   // What still waits to be shown belongs to this record: "the next story: Chapter 2", cut short on the way home, came up in the middle of chapter 2.
+   rewards.clear();
    playerCombatLock.reset();story.stop();api.stopWorld();state.worldStarted=false;
    if(gameState().character!=='warrior-plains'&&typeof api.travel==='function'){
     const moved=await api.travel('warrior-plains');
@@ -1395,7 +1400,6 @@ export function setupV03(api){
   get attackThreat(){return attackLines.threat;},
   get attackLineBook(){return attackLines.book;},
   swordParrySparks(origin,opts){if(state.screen==='play')bossSkillVfx?.swordParrySparks(origin,opts);},
-  wrestleBurst(origin){if(state.screen==='play')bossSkillVfx?.wrestleBurst(origin);},
   onEnemySkillImpact,
   onShamanLaunch(fromPos,toPos){if(skillVfxVisible(fromPos))bossSkillVfx.shamanPoisonLaunch(fromPos,toPos);},
   onShamanPoisonLand(pos,radius=1.6,dur=3.6){if(!skillVfxVisible(pos))return false;bossSkillVfx.poisonMireSkill(pos,radius,'shaman',{dur});return true;},
@@ -1693,7 +1697,7 @@ export function setupV03(api){
     }
     state.playSeconds+=dt;state.sinceSave+=dt;story.update(dt,s);stage2.update(dt,s);
     chapterEndFrame(dt);
-    partyFrame.playing=!story.sceneActive&&!story.cutActive;partyFrame.blocked=story.dialogueOpen||input.suspended===true||gate.active===true||!s.ready;partyFrame.talking=story.dialogueOpen;partyFrame.ready=s.ready&&!state.arriving;party.update(dt*story.timeScale*combatFeel.timeScale,partyFrame);
+    partyFrame.playing=!story.sceneActive&&!story.cutActive;partyFrame.blocked=story.dialogueOpen||input.suspended===true||gate.active===true||!s.ready;partyFrame.talking=story.dialogueOpen||story.chatting;partyFrame.ready=s.ready&&!state.arriving;party.update(dt*story.timeScale*combatFeel.timeScale,partyFrame);
     militia.update(dt*story.timeScale*combatFeel.timeScale,s);trainees.update(dt*story.timeScale*combatFeel.timeScale,s);
     combatTarget.update(dt,api.getController()?.state,api.getPlayer()?.position,s.mapId);
     if(story.sceneActive!==state.trailScene){state.trailScene=story.sceneActive;state.wagonShown=false;trail.mark(state.trailScene?'play:opening-scene':'play');}
@@ -1712,7 +1716,7 @@ export function setupV03(api){
    teleport(x,z,yaw=0){return api.resetStage({x,z,yaw});},
    travel(id){return api.travel(id);},
    // The boss-clear banner with a sample reward (to look at it without the fight).
-   bossClear(){rewards.bossLoot({'rune-shard':1,'ritual-blade':1});rewards.unlock({...chapterSoonWords(1),picture:PORTRAITS.saint});return rewards.reward({xp:300,gold:300,boss:'elena'});},
+   bossClear(){rewards.bossLoot({'rune-shard':1,'ritual-blade':1});rewards.unlock(chapterSoonWords(1));return rewards.reward({xp:300,gold:300,boss:'elena'});},
    // Height/walkability samples for laying out story spots: [[x,z],...] → [{x,z,h,free}]
    probe(points){const w=api.world;return points.map(([x,z])=>({x,z,h:+(w.terrain?.heightAt?.(x,z)??0).toFixed(2),free:w.navigation?.free?.({x,z},.6)??null}));},
    travel:id=>api.travel(id),

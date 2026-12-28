@@ -17,6 +17,7 @@ import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {applyCharacterSurfaceStyle} from '../character-style.js';
 import {NpcToonBands} from '../npc-look.js';
+import {writeVertices} from '../vertex-write.js';
 
 const same=name=>Object.freeze({eyes:name,mouth:name});
 // What each expression is made of. neutral: the painted face itself.
@@ -136,7 +137,7 @@ export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'
  }
  function write(){
   let any=false;for(let layer=0;layer<layers.length;layer++){const [part,over]=layers[layer];if(part==='base')put(layer,ground,close?1:0);else if(part==='lid')put(layer,lid,lid?1:0);else{const p=parts[part];put(layer,over?p.over:p.under,over?p.b:p.a);}any||=drawn[layer].alpha>0;}
-  if(dirtyUv)mesh.updateVerticesData(VertexBuffer.UVKind,uv);if(dirtyColor)mesh.updateVerticesData(VertexBuffer.ColorKind,color);dirtyUv=dirtyColor=false;mesh.isVisible=any&&(close||!rest);
+  if(dirtyUv)writeVertices(mesh,VertexBuffer.UVKind,uv);if(dirtyColor)writeVertices(mesh,VertexBuffer.ColorKind,color);dirtyUv=dirtyColor=false;mesh.isVisible=any&&(close||!rest);
  }
  const at=()=>aside??rest;   // the open eyes of a face at rest: straight ahead, to a side, or under raised brows
  const known=name=>FACES[name]?name:'neutral',has=(part,name)=>source.cells[part]?.[name]?name:null;   // a face that has no drawing for a part (his smile has no blush) leaves it as painted

@@ -47,9 +47,8 @@ test('the hammer arm and the left hand come from the player side; an owned piece
    assert.equal(scene.getMeshByName('v03-forge-piece-surface').geometry,geometry,'the real shape, not the block');
    assert.deepEqual(bench.placeholders.includes('forge-blade'),false);
    bench.layout({x:640,y:360},canvas.getBoundingClientRect());try{bench.draw(0);}catch{/* NullEngine: the rig is placed before drawing */}
-   const eye=camera.position,distance=name=>Vector3.Distance(eye,scene.getTransformNodeByName(name)?.getAbsolutePosition()??scene.getMeshByName(name).getAbsolutePosition());
-   const strike=scene.getMeshByName('v03-forge-flash').getAbsolutePosition();
-   assert.ok(distance('v03-forge-arm')<Vector3.Distance(eye,strike),'the elbow is nearer the eye than the strike point');
+   const eye=camera.position,strike=scene.getMeshByName('v03-forge-flash').getAbsolutePosition(),swing=scene.getTransformNodeByName('v03-forge-swing').getWorldMatrix();
+   assert.ok(Vector3.Distance(eye,Vector3.TransformCoordinates(new Vector3(-.33*.74,0,0),swing))<Vector3.Distance(eye,strike),'the butt of the hammer is nearer the eye than the strike point');
    assert.equal(scene.getMeshByName('v03-forge-hammer').parent.name,'v03-forge-swing');
 
   }finally{bench.dispose();}
@@ -67,12 +66,11 @@ test('the forge fits both hands from the shipped warrior and releases its own me
  const actor=await readMapContainer(scene,gltf,'',{skipMaterials:true});actor.addAllToScene();
  const bench=createForgeBench({scene,camera,canvas:{},slot:'armor',itemId:'guard-armor',warriorMeshes:actor.meshes});
  for(const side of ['left','right']){
-  const arm=scene.getMeshByName('v03-forge-'+side+'-forearm');assert.ok(arm?.getTotalVertices()>100);
-  assert.ok(arm.getVerticesData('uv'));assert.equal(arm.skeleton,null);
-  assert.equal(arm.parent.name,side==='right'?'v03-forge-swing':'v03-forge-bench');
-  const grip=side==='right'?new Vector3(-(FORGE_VIEW.arm+.03),0,0):null,box=arm.getBoundingInfo().boundingBox;
-  assert.ok(box.extendSize.length()>.1&&box.extendSize.length()<.65,'real forearm bounds: '+box.extendSize.length());
-  if(grip)assert.ok(Vector3.Distance(grip,box.center)<.4);
+  const arm=scene.getMeshByName('v03-forge-arms');assert.ok(arm?.getTotalVertices()>100);
+  assert.ok(arm.getVerticesData('uv'));assert.notEqual(arm.skeleton,actor.meshes.find(m=>m.skeleton).skeleton,'its own bones: the world\'s warrior is only read');
+  assert.equal(arm.parent.name,'v03-forge-bench');
+  // 2026-12-28 (user: an arm ended in mid-air): both whole arms, shoulders and all, in one mesh.
+  const names=arm.skeleton.bones.map(b=>b.name),prefix=side==='right'?'Right':'Left';for(const joint of ['Shoulder','Arm','ForeArm','Hand','HandIndex1'])assert.ok(names.includes(prefix+joint),prefix+joint);
   assert.ok(arm.getChildMeshes().some(m=>m.metadata.moonforestOutline));
  }
  assert.ok(scene.getMeshByName('v03-forge-guard-armor'));
@@ -100,7 +98,7 @@ test('the bench cuts the forearms past instance buffers and an aura shell, and a
  assert.ok(arm.parts.length>0,'the forearm is cut');assert.ok(arm.parts.every(p=>p.source!==aura),'not from the aura shell');
  for(const {mesh} of arm.parts){assert.ok(!mesh.getVertexBuffer('world0'),'no instance buffer on the cut');mesh.dispose();}
  const bench=createForgeBench({scene,camera,canvas,slot:'sword',warriorMeshes:actor.meshes});
- assert.ok(scene.getMeshByName('v03-forge-left-forearm')&&scene.getMeshByName('v03-forge-right-forearm'));bench.dispose();
+ assert.ok(scene.getMeshByName('v03-forge-arms'));bench.dispose();
  // A bench that throws halfway (here: a body whose data cannot be read) leaves the scene as it was.
  const broken={name:'Warrior_Body_broken',skeleton:body.skeleton,metadata:{},getVerticesData(){throw new Error('unreadable');}};
  const count=()=>[scene.meshes.length,scene.transformNodes.length,scene.materials.filter(m=>m.name.startsWith('v03-forge-')).length];

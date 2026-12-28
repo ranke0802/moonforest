@@ -6,7 +6,8 @@
 //   her fall is seen (no black at the blow) · Rika lowers her sword and asks her home · she turns to the altar on her knees and reaches out one hand ·
 //   Rika takes a step, and she hears someone come to take him · her heart is heard; what the suppressor holds down answers it and runs to her.
 // Then the turn as it was: the hush, the shadow with too many arms, the flesh (elena-turn-cut.js).
-// Only the first time (the short turn has none); the skip button skips it with the rest.
+// Before every turn, the short one too: what is said here is why she turns. Until 2026-12-28 it was left out for whoever had once watched the turn, in any game on that
+// phone, and so the one it was written for never heard a word of it (user: "제작했던 엘레나 변신 사이에 대화가 적용 안됨"). The skip button skips it with the rest.
 //
 // Places are metres from her place on the floor, in her own frame while she faces the altar: side (her left is +), up, forward.
 import {createBonePose} from './bone-pose.js';
@@ -16,22 +17,22 @@ const S=(from,at,a,b,r,fov)=>Object.freeze({from,at:Object.freeze(at),a:Object.f
 export const OMEN=Object.freeze({
  // Seconds in which she is seen to go down; the black at its end, under which the two are placed; sink: where in the clip of the kneel she begins (its share).
  fall:2.1,dark:.28,sink:.12,
- seconds:10.4,open:.45,shut:.35,
+ seconds:12.2,open:.45,shut:.35,
  yaw:Math.PI,                // she faces the altar, her back to the hero
  hero:Object.freeze([.62,-2.75]),step:Object.freeze({at:5.75,seconds:.55,metres:.7}),
  // Her hand: rises, holds toward him, sinks a little as it does not reach; the last beats draw her down.
- reach:Object.freeze({at:3.0,seconds:1.5,sink:7.6}),
- hearts:Object.freeze([4.7,6.2,7.35,8.2,8.9,9.45,9.9]),
- answer:7.45,flows:Object.freeze([[7.45,.27],[8.2,.55],[8.9,.82],[9.45,1]].map(Object.freeze)), // with these beats what the suppressor holds comes so far of the way to her (elena-omen-spill.js)
+ reach:Object.freeze({at:3.0,seconds:1.5,sink:8.6}),
+ hearts:Object.freeze([4.7,6.2,7.5,8.6,9.5,10.25,10.85,11.3,11.7]),
+ answer:8.6,flows:Object.freeze([[8.6,.27],[9.5,.55],[10.25,.82],[10.85,1]].map(Object.freeze)), // with these beats what the suppressor holds comes so far of the way to her (elena-omen-spill.js)
  // [when, which line of 'elena-omen', whose, seconds]
- lines:Object.freeze([[.55,0,'hero',2.3],[3.35,1,'her',2.1],[6.0,2,'her',2.2],[8.35,3,'hero',2.0]].map(Object.freeze)),
+ lines:Object.freeze([[.55,0,'hero',2.6],[3.35,1,'her',2.4],[6.0,2,'her',2.9],[9.15,3,'hero',2.75]].map(Object.freeze)),
 });
 // a: radians round her from her front (+ toward her right hand); b: 90 degrees is level; r: metres. The last looks past her at the suppressor.
 export const OMEN_SHOTS=Object.freeze([
  S(0,   [.18,.92,-1.05],[Math.PI-.42,Math.PI-.36],[1.36,1.36],[5.4,5.0],.72),
  S(2.85,[.05,.84,.30],[.44,.30],[1.50,1.51],[2.15,1.72],.62),
  S(5.45,[.12,.92,-1.0],[-1.08,-1.0],[1.44,1.45],[4.7,4.45],.70),
- Object.freeze({from:7.3,past:true,at:Object.freeze([0,1.28,0]),a:Object.freeze([.62,.52]),b:Object.freeze([1.25,1.28]),r:Object.freeze([5.6,5.0]),fov:.74}),
+ Object.freeze({from:8.45,past:true,at:Object.freeze([0,1.28,0]),a:Object.freeze([.62,.52]),b:Object.freeze([1.25,1.28]),r:Object.freeze([5.6,5.0]),fov:.74}),
 ]);
 export function omenShot(t){let i=0;while(i+1<OMEN_SHOTS.length&&t>=OMEN_SHOTS[i+1].from)i++;return i;}
 // Where the lens is for second t. place: {x,y,z}; device: the suppressor's place, or null (then the shot before it stays). Written into view.
@@ -50,7 +51,7 @@ export function omenHeart(t){let v=0;for(const at of OMEN.hearts){const u=t-at;i
 // 0..1: how far it has come: a pull with every beat, a slow crawl between them.
 export function omenFlow(t){let v=0,from=0;for(let i=0;i<OMEN.flows.length;i++){const [at,to]=OMEN.flows[i],until=OMEN.flows[i+1]?.[0]??OMEN.seconds;if(t<at)break;const u=t-at;v=from+(to-from)*(.80*ease(u/.42)+.20*clamp(u/(until-at)));from=to;}return v;}
 // 0..1: the dark that gathers under her once the first hand is there.
-export const omenPool=t=>ease((t-9.2)/1.1);
+export const omenPool=t=>ease((t-10.9)/1.1);
 
 const M='mixamorig:';
 // From the kneel (fallen-elena.js poses.kneel) with her back bent and her arms hanging, to her back half raised, her face up and the left arm out before her.

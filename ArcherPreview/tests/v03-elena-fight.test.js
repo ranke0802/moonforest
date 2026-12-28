@@ -9,6 +9,7 @@ import {createElenaFight,ELENA_FIGHT} from '../src/v03/elena-fight.js';
 import {caveFogFallback} from '../src/cave-fog-binding.js';
 import {ENTRANCE} from '../src/v03/elena-entrance.js';
 import {OMEN} from '../src/v03/elena-omen.js';
+import {FAREWELL,FAREWELL_SHOTS} from '../src/v03/elena-farewell.js';
 import {TURN_CUT,turnSeconds} from '../src/v03/elena-turn-cut.js';
 import * as chapter1 from '../src/v03/data/chapter1.js';
 
@@ -117,24 +118,27 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  const E=ELENA_FIGHT.ending;await r.tick(Math.round((E.clip+E.hold)/.1)-2);assert.equal(r.document.querySelector('.v03-turn-veil'),null,'no veil while she goes down');
  await r.tick(3);assert.ok(r.document.querySelector('.v03-turn-veil').classList.contains('is-on'));
  assert.deepEqual(r.calls,[],'the saint is asked for only once the veil is dark');
- await r.tick(5);assert.deepEqual(r.calls,[{reset:true,phase:1,home:{x:31,z:-24}}]);
+ await r.tick(5);assert.deepEqual(r.calls,[{reset:true,phase:1,home:FAREWELL.at}],'told before the altar, wherever the witch fell (2026-12-28)');
  await r.tick(6);const fallen=r.battle.encounters[0];
  assert.equal(typeof fallen.storyHold,'function');fallen.storyHold(.1);assert.equal(fallen.animator.clips.at(-1),'Knock_Down');
- assert.deepEqual(r.played,['elena-fall']);await r.tick(5);assert.deepEqual(r.played,['elena-fall'],'the talk holds the scene');assert.equal(r.fight.inspect().endingShot,'SWORD');assert.ok(r.camera.beta>1.2&&r.camera.beta<Math.PI/2,'near level, over the hero (2026-12-02: it looked down on the bodies)');
- // Under the veil she was turned to lie across the line from the hero through her, her left toward the rift.
- assert.ok(Number.isFinite(fallen.actor.rotation?.y)||fallen.actor.rotation===undefined);
+ // Her face, before anybody speaks (elena-farewell.js); then the talk.
+ const F=ELENA_FIGHT,ticks=seconds=>Math.ceil(seconds/.1);
+ assert.deepEqual(r.played,[]);assert.equal(r.fight.inspect().endingShot,'FACE');assert.equal(fallen.storyFace,'closed');
+ await r.tick(ticks(F.hand));assert.deepEqual(r.played,['elena-fall']);await r.tick(5);assert.deepEqual(r.played,['elena-fall'],'the talk holds the scene');r.fight.line(0,{});await r.tick(1);assert.equal(r.fight.inspect().endingShot,'TWO');assert.ok(r.camera.beta>1.2&&r.camera.beta<Math.PI/2+.3,'low, from beside her: '+r.camera.beta);
  r.close();await r.tick(2);const named=()=>r.scene.transformNodes.map(n=>n.name),node=name=>r.scene.transformNodes.find(n=>n.name===name);
- assert.ok(named().includes('v03-actor-elena-fall-rift')&&named().includes('v03-actor-elena-fall-vivian'),named().join());
- assert.equal(enabled('v03-elena-rift'),false,'brief silence before the tear');await r.tick(4);assert.ok(enabled('v03-elena-rift'),'the space tears before Vivian appears');assert.equal(node('v03-actor-elena-fall-vivian').isEnabled(),false,'Vivian is not out yet');
- await r.tick(6);assert.equal(node('v03-actor-elena-fall-vivian').isEnabled(),true,'she steps out of it');
- assert.equal(r.played.length,1,'no talk while it opens');await r.tick(16);assert.deepEqual(r.played,['elena-fall','elena-vivian']);
- r.close();await r.tick(20);assert.ok(named().includes('v03-actor-elena-fall-joachim-shroud'));assert.deepEqual(r.played.at(-1),'elena-shroud');
- // Astra 0026: all that comes after her stands beyond her. 2026-12-02: as seen from the hero (he stood at
- // 29,-20 when she fell at 31,-24 and is stood before her under the veil); it was as seen from the camera.
- {const ax=31-29,az=-24+20,n=Math.hypot(ax,az);for(const key of ['rift','vivian','joachim-shroud']){const q=node('v03-actor-elena-fall-'+key).position;assert.ok(((q.x-31)*ax+(q.z+24)*az)/n>1,key+' beyond her');}}
+ assert.ok(named().includes('v03-actor-elena-fall-vivian'),named().join());
+ await r.tick(ticks(F.rift.tear)-4);assert.equal(enabled('v03-elena-rift'),false,'the lamps go, steps are heard, before the tear');await r.tick(6);assert.ok(enabled('v03-elena-rift'),'the space tears before Vivian appears');assert.equal(node('v03-actor-elena-fall-vivian').isEnabled(),false,'Vivian is not out yet');
+ await r.tick(ticks(F.rift.step[0]-F.rift.tear)+2);assert.equal(node('v03-actor-elena-fall-vivian').isEnabled(),true,'she steps out of it');
+ assert.equal(r.played.length,1,'no talk while it opens');await r.tick(ticks(F.rift.talk-F.rift.step[0]));assert.deepEqual(r.played,['elena-fall','elena-vivian']);
+ r.close();await r.tick(ticks(F.shroud.hand));assert.ok(Math.abs(r.player.position.x-29-FAREWELL.rika.bar[0])<1e-9,'Rika stands between them');await r.tick(ticks(F.shroud.talk-F.shroud.hand)+2);assert.deepEqual(r.played.at(-1),'elena-shroud');
+ assert.ok(Math.abs(r.player.position.x-29-FAREWELL.rika.swept[0])<1e-9,'and is swept aside');
+ r.fight.line(1,{});await r.tick(3);assert.ok(named().includes('v03-actor-elena-fall-joachim-shroud'),'laid there over her second line');
+ // All that comes after her stands on the altar's side of her.
+ for(const key of ['vivian','joachim-shroud'])assert.ok(-31.8-node('v03-actor-elena-fall-'+key).position.z>1,key+' beyond her');
  // She breaks the suppressor before she goes (user 2026-12-24; here there is none, and she only speaks of it).
  r.close();await r.tick(3);assert.equal(r.played.at(-1),'elena-seal');assert.deepEqual(r.hidden,[]);
- r.close();await r.tick(22);assert.deepEqual(r.hidden,[1],'the saint goes with Vivian');assert.equal(named().filter(n=>n.startsWith('v03-actor-elena-fall')).length,0,'blocks disposed');
+ r.close();await r.tick(ticks(F.vanish.gone)+2);assert.deepEqual(r.hidden,[1],'the saint goes with Vivian');assert.equal(r.fight.inspect().endingShot,'TAKE');
+ await r.tick(ticks(F.vanish.talk-F.vanish.gone)+2);assert.equal(named().filter(n=>/elena-fall-(vivian|joachim)/.test(n)).length,0,'they are gone');
  assert.equal(enabled('v03-elena-rift'),false,'the rift closed');
  assert.deepEqual(r.played,['elena-fall','elena-vivian','elena-shroud','elena-seal','elena-gone']);
  // A quiet beat on the empty altar after her last line before control comes back.
@@ -179,8 +183,9 @@ test('the entrance: a cut over her talk, a shot per line, her title after it',()
 // The arms and the rift are made and compiled on arriving in her cave; leaving takes them; four visits
 // leave the scene as it was.
 test('the cut pieces live for the cave visit and leave nothing behind',async()=>{
- // The 1x1 cave-fog sampler is the scene's, shared by every cave material (the witch's limbs bind it).
- const r=rig();caveFogFallback(r.scene);const count=()=>[r.scene.meshes.length,r.scene.materials.length,r.scene.geometries.length,r.scene.textures.length].join('/'),before=count();
+ // The 1x1 cave-fog sampler is the scene's, shared by every cave material (the witch's limbs bind it); so are the plain
+ // colours of the blocks that stand in for models that do not come here (placeholder-actor.js).
+ const r=rig();caveFogFallback(r.scene);const count=()=>[r.scene.meshes.length,r.scene.materials.filter(m=>!m.name.startsWith('v03-block-')).length,r.scene.geometries.length,r.scene.textures.length].join('/'),before=count();
  for(let round=0;round<4;round++){
   assert.equal(r.fight.prepare('monster-forest'),null,'only her cave');
   const ready=r.fight.prepare('witch-cave');assert.ok(ready);assert.equal(r.fight.prepare('witch-cave'),ready,'once per visit');
@@ -207,7 +212,7 @@ test('her fall cut short (a stop, a map change) counts nothing; a late saint sti
  let release;r.battle.activateResident=function(player,options){r.calls.push(options);return new Promise(res=>{release=()=>{const saint=r.foe(1,1200);saint.brain.durations={Knock_Down:2};this.encounters.splice(0,this.encounters.length,saint);res(true);};});};
  const E=ELENA_FIGHT.ending;witch.brain.hp=0;await r.tick(Math.round((E.clip+E.hold+ELENA_FIGHT.dark)/.1)+3);assert.equal(r.calls.length,1);
  await r.tick(50);assert.deepEqual(r.played,[],'still waiting under the veil at 5 s');
- release();await r.tick(8);assert.deepEqual(r.played,['elena-fall']);const saint=r.battle.encounters[0];assert.equal(typeof saint.storyHold,'function');
+ release();await r.tick(8+Math.ceil(ELENA_FIGHT.hand/.1));assert.deepEqual(r.played,['elena-fall']);const saint=r.battle.encounters[0];assert.equal(typeof saint.storyHold,'function');
  r.fight.reset();assert.equal(r.fight.cutActive,false);assert.deepEqual(r.ended,[],'a reset is not her fall playing out');
  assert.equal(r.camera.radius,6);assert.equal(r.camera.beta,1.2);assert.equal(saint.storyHold,null);
  r.scene.dispose();r.engine.dispose();
@@ -236,36 +241,36 @@ test('the witch title sees her from her front with room for all of her, independ
  }
 });
 
-test('ending shots follow the spoken line, push in within a shot and return the lens',async t=>{
+test('ending shots follow the spoken line, move within a shot and return the lens',async t=>{
  const r=rig();t.after(()=>{r.fight.reset();r.engine.dispose();});
  const witch=r.foe(2,1);r.battle.encounters.push(witch);r.battle.residentPhase=2;r.setIntro(true);
- r.frame();witch.brain.hp=0;
- for(let i=0;i<150&&!r.played.length;i++)await r.tick(1);
+ r.frame();witch.brain.hp=0;const shots=new Set();
+ const until=async id=>{for(let i=0;i<300&&r.played.at(-1)!==id;i++){await r.tick(1);if(r.fight.inspect().endingShot)shots.add(r.fight.inspect().endingShot);}assert.equal(r.played.at(-1),id);};
  async function check(names){
   for(const [index,name] of names.entries()){
-   r.fight.line(index,{});await r.tick(1);assert.equal(r.fight.inspect().endingShot,name);
+   r.fight.line(index,{});await r.tick(1);assert.equal(r.fight.inspect().endingShot,name);shots.add(name);
    assert.ok(r.camera.radius>0&&Number.isFinite(r.camera.fov));
   }
  }
- await check(['SWORD','SAINT','HAND','PLEA']);
- const far=r.camera.radius,lens=r.camera.fov;
- await r.tick(20);assert.ok(r.camera.radius<far,'a slow push toward the hand she holds up');assert.equal(r.camera.fov,lens,'the lens stays');
- r.close();await r.tick(30);await check(['REVEAL','PAIR','VIVIAN']);
- r.close();await r.tick(25);r.player.rotation={y:Math.PI};await check(['CLOTH','RIKA']);
- // Her face once in the whole fall, from before it: 9 degrees off her front, no nearer than a metre and a half.
- {const front=Math.atan2(Math.cos(Math.PI),Math.sin(Math.PI)),off=Math.atan2(Math.sin(r.camera.alpha-front),Math.cos(r.camera.alpha-front));assert.ok(Math.abs(off)<=.2&&r.camera.radius>=1.45,'before her face: '+off.toFixed(2));assert.ok(Math.hypot(r.fight.cameraFocus.x-r.player.position.x,r.fight.cameraFocus.z-r.player.position.z)<.05);}
- delete r.player.rotation;r.fight.line(1,{});await r.tick(1);assert.equal(r.fight.inspect().endingShot,'HESITATE','no clean place before her: all of them');
- r.close();await r.tick(3);await check(['LOOK_BACK','LOOK_BACK','LOOK_BACK','LOOK_BACK']);
- r.close();await r.tick(26);await check(['EMPTY']);
+ await until('elena-fall');await check(['TWO','FACE','TWO','TWO']);
+ const eye=()=>[r.camera.alpha,r.camera.beta,r.camera.radius].join(),was=eye(),lens=r.camera.fov;
+ await r.tick(20);assert.notEqual(eye(),was,'a slow push however long somebody reads');assert.equal(r.camera.fov,lens,'the lens stays');
+ // Her face is hers alone: nobody's legs stand behind it.
+ r.fight.line(1,{});await r.tick(1);assert.ok(r.player.position.x-29>2,'out of the picture');r.fight.line(2,{});await r.tick(1);assert.ok(Math.abs(r.player.position.x-29-FAREWELL.rika.knee[0])<1e-9,'and back by her');
+ r.close();await until('elena-vivian');await check(['COME','FACE','VIVIAN']);
+ r.close();await until('elena-shroud');await check(['BAR','BAR']);
+ r.close();await until('elena-seal');await check(['COME','COME','VIVIAN','VIVIAN']);
+ r.close();await until('elena-gone');await check(['LEFT']);
+ assert.deepEqual([...shots].sort(),Object.keys(FAREWELL_SHOTS).sort(),'seven pictures, all of them used');
  r.close();await r.tick(30);assert.equal(r.camera.fov,.8);assert.deepEqual(r.ended,['fall']);
 });
 
 test('skip is available throughout the ending, releases controls and ignores a late dialogue close',async t=>{
- for(const phase of ['collapse','dark','elena-fall','rift','elena-shroud','elena-seal','vanish','elena-gone']){
+ for(const phase of ['collapse','dark','hand','elena-fall','rift','shroud','elena-shroud','elena-seal','vanish','elena-gone']){
   const r=rig();try{
    const witch=r.foe(2,1);r.battle.encounters.push(witch);r.battle.residentPhase=2;r.setIntro(true);
    r.frame();witch.brain.hp=0;
-   for(let i=0;i<330;i++){
+   for(let i=0;i<500;i++){
     await r.tick(1);const active=r.fight.inspect().fall;
     if(active===phase)break;
     if(['elena-fall','elena-vivian','elena-shroud','elena-seal'].includes(active))r.close();
@@ -292,7 +297,7 @@ test('phase 2 Mourning Witch state persists across reload/reset and clears only 
  const fight=createElenaFight({
   api:{battle:r.battle,world:{camera:r.camera,scene:r.scene},input:{setSuspended(){}}},
   doc:r.document,line:(id,i)=>`${id}:${i}`,say(){},playScene:()=>Promise.resolve(true),
-  savedPhase:()=>persisted,savePhase:p=>{persisted=p===2?2:1;},introduced:()=>true,
+  savedPhase:()=>persisted,savePhase:p=>{persisted=p===2||p==='turn'?p:1;},turnOwed:()=>persisted==='turn',introduced:()=>true,
  });
  try{
   const saint=r.foe(1,1200);r.battle.encounters.push(saint);
@@ -300,7 +305,9 @@ test('phase 2 Mourning Witch state persists across reload/reset and clears only 
   assert.equal(persisted,1);
   saint.brain.hp=0;
   fight.update(.1,{mapId:'witch-cave',step:r.step,player:{position:{x:29,y:0,z:-20}}});
-  assert.equal(persisted,2,'turning persists phase 2 immediately');
+  assert.equal(persisted,'turn','her turn is owed until it has been told');
+  for(let i=0;i<600&&fight.cutActive;i++)fight.update(.1,{mapId:'witch-cave',step:r.step,player:{position:{x:29,y:0,z:-20}}});
+  assert.equal(persisted,2,'over: the witch from now on');
   // Simulate full reload: a brand new ElenaFight instance reads savedPhase()=2 before any update().
   const reloaded=createElenaFight({
    api:{battle:{encounters:[],combat:{invulnerable:0},residentPhase:1},world:{camera:r.camera,scene:r.scene},input:{setSuspended(){}}},

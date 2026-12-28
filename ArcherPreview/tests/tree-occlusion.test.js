@@ -164,6 +164,20 @@ test('0.4: what is tall keeps its lowest rim when it is taken out of the picture
   assert.ok(STUB_HEIGHT>.4&&STUB_HEIGHT<1,'below her waist');
   const engine=new NullEngine(),scene=new Scene(engine);try{
     const make=stub=>{const m=MeshBuilder.CreateBox('b',{},scene);m.material=new StandardMaterial('m',scene);prepareTreeOcclusion([m],{stub});return m.material.pluginManager.getPlugin('MoonforestTreeCoverage');};
-    const code=make(true).getCustomCode('fragment').CUSTOM_FRAGMENT_MAIN_BEGIN;assert.match(code,/vTreeHigh > 0\.70 && vTreeCoverage < threshold/);assert.ok(make(false));
+    const code=make(true).getCustomCode('fragment').CUSTOM_FRAGMENT_MAIN_BEGIN;assert.match(code,/kept = max\(vTreeCoverage, vTreeTrunk[\s\S]*vTreeHigh > 0\.70 && kept < threshold/);assert.ok(make(false));
+  }finally{scene.dispose();engine.dispose();}
+});
+
+// The oak on the lookout hill: its roots alone stood beside the two as a brown lump (main, 2026-12-29).
+test('0.4: the one old oak keeps its trunk when only its leaves make way; every other tree goes down to its rim as before',async()=>{
+  const {viewRole,readCoverage,trunkCoverage}=await import('../src/tree-occlusion.js'),v04={gameplayV03:true},{GREAT_PLAINS_PLACEMENTS:rows}=await import('../src/great-plains-layout.js').then(m=>({GREAT_PLAINS_PLACEMENTS:m.greatPlainsPlacements?.()??[]}));
+  if(rows.length)assert.ok(rows.some(row=>row.id==='lookout-oak'),'it still has that name');
+  assert.equal(viewRole(v04,'tree','tree','tree-01-round-oak','lookout-oak').viewTrunk,true);assert.equal(viewRole(v04,'tree','tree','tree-01-round-oak','meadow-oak-4').viewTrunk,undefined);assert.equal(viewRole({},'tree','tree','tree-01-round-oak','lookout-oak').viewTrunk,undefined);
+  for(const v of [0,.4,1]){assert.equal(readCoverage(v),v);for(const trunk of [0,.5,1]){assert.ok(trunkCoverage(v,trunk)<=-1);assert.ok(Math.abs(readCoverage(trunkCoverage(v,trunk))-v)<1e-9);assert.equal(Math.floor(-trunkCoverage(v,trunk)-1),trunk*64);}}
+  const engine=new NullEngine(),scene=new Scene(engine);try{
+    const root=new TransformNode('oak',scene),trunk=MeshBuilder.CreateBox('trunk',{width:1.4,height:5,depth:.6},scene);root.position.z=-5;root.metadata=viewRole(v04,'tree','tree','tree-01-round-oak','lookout-oak');trunk.parent=root;trunk.position.y=2.5;
+    prepareTreeOcclusion([trunk],{stub:true});trunk.computeWorldMatrix(true);const occlusion=new TreeOcclusion([root],{crownCoverage:0,viewCoverage:0}),shown=()=>readCoverage(trunk.instancedBuffers.treeCoverage);
+    assert.equal(shown(),1);for(let i=0;i<20;i++)occlusion.update(new Vector3(0,2,-10),new Vector3(0,0,0),.1);assert.equal(shown(),0);assert.equal(trunk.instancedBuffers.treeCoverage,-1,'in the way of her, its trunk goes too: no dots before her');
+    for(let i=0;i<20;i++)occlusion.update(new Vector3(9,2,-5),new Vector3(9,0,0),.1);assert.equal(shown(),1);
   }finally{scene.dispose();engine.dispose();}
 });

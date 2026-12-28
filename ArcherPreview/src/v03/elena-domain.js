@@ -679,10 +679,8 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
       shatterDom.setAttribute('aria-hidden', 'true');
       shatterDom.style.cssText =
         'position:fixed;inset:0;pointer-events:none;opacity:0;z-index:848;' +
-        'background:linear-gradient(28deg,transparent 49.4%,rgba(255,230,248,.92) 49.8%,rgba(255,230,248,.92) 50.2%,transparent 50.6%),' +
-        'linear-gradient(-37deg,transparent 49.4%,rgba(215,175,255,.88) 49.8%,rgba(215,175,255,.88) 50.2%,transparent 50.6%),' +
-        'linear-gradient(81deg,transparent 49.5%,rgba(255,255,255,.88) 49.9%,rgba(255,255,255,.88) 50.1%,transparent 50.5%),' +
-        'radial-gradient(circle at 50% 50%,rgba(255,248,255,.88),rgba(240,120,175,.42) 52%,rgba(34,16,52,.35) 84%);';
+        // (Until 2026-12-28 three straight streaks crossed the picture here like a star drawn in a comic.)
+        'background:radial-gradient(circle at 50% 50%,rgba(255,248,255,.88),rgba(240,120,175,.42) 52%,rgba(34,16,52,.35) 84%);';
       doc.body.append(shatterDom);
     }
     // Peak glass-shatter flash masks the single cave restoration without forcing a synchronous layout reflow.

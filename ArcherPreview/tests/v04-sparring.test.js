@@ -44,7 +44,7 @@ function bouts(random,seen){
   for(let i=0;i<60*70;i++){
    if(random()<.05){player.clearStrikeCooldown?.();if(random()<.2)player.triggerThrust({});else player.triggerGuard(ids[Math.floor(random()*ids.length)],{keepHolding:true});}
    if(random()<.004)player.releaseToIdle();
-   if(i%900===450)rival.inflictWrestleThrow(at,bind,player,{hadBind:random()<.7});if(i%900===510)rival.completeNeckExecution(bind);
+   if(i%900===450&&rival.rivalLife.state==='alive')rival.rivalLife.state='thrown_down';if(i%900===460)rival.completeNeckExecution(bind);
    const mineNow=player.step(1/60,{inBind:bind.state.active}),state=rival.step(1/60,{playerPos:at,playerState:mineNow,bindState:bind.state});
    const gap=rival.pos.length();if(gap>1.9||gap<.7)rival.pos.scaleInPlace((1.1+random()*.5)/Math.max(gap,.01));
    put(mine,at,rival.pos,mineNow);put(theirs,rival.pos,at,state);

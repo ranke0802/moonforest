@@ -105,11 +105,12 @@ test('a piece of any sword or shield is an owned copy that leaves the worn equip
     const plain = await equipment.forgePiece('original', '');
     assert.deepEqual(Array.from(plain.geometry.getVerticesData('position')), Array.from(sword.geometry.getVerticesData('position'), v => Math.fround(v)), 'the standard sword when the item has no shape of its own');
     const club = await equipment.forgePiece('original', 'trophy:hobgoblin-club');
-    assert.equal(leases, 1); assert.equal(released, 1, 'the field weapon is let go once copied'); assert.equal(club.geometry.isDisposed(), false);
+    assert.equal(leases, 1); assert.equal(released, 0, 'the field weapon is held while its painting is on the piece'); assert.equal(club.geometry.isDisposed(), false);
     const guard = await equipment.piece('shield', 'violet-silver');
     assert.deepEqual(Array.from(guard.geometry.getVerticesData('position')), Array.from(shield.geometry.getVerticesData('position'), v => Math.fround(v)));
     assert.deepEqual([sword.geometry, shield.geometry, sword.material, shield.material], worn, 'the worn pieces are untouched');
     for (const piece of [fang, plain, club, guard]) { piece.dispose(); piece.dispose(); }
+    assert.equal(released, 1, 'and let go once, with it');
     assert.equal(fang.geometry.isDisposed(), true); assert.equal(scene.materials.includes(fang.material), false);
     assert.ok(scene.textures.includes(source.emissiveTexture), 'the painting stays');
     equipment.dispose();

@@ -8,6 +8,7 @@ import {createWeaponConditionHud} from './weapon-condition-hud.js';
 import {createPotionHud} from './potion-hud.js';
 import {LEDGER_PERSON,personName} from './party-gear.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
+import {SMITHY} from './village-works.js';
 
 // random: the economy's dice (temper wear, blessed crafting); tests fix it.
 export function setupTownServices({root,world,wallet,legacy,player,battle,controls,appearance,getWarriorMeshes,canInteract,onPause,notify,sound,usePotion,canOpenPotionPicker,onPotionLayout,onLevelUp=null,random=Math.random}){
@@ -144,7 +145,10 @@ export function setupTownServices({root,world,wallet,legacy,player,battle,contro
  function forgeStage(){
   const scene=world.scene,camera=world.camera,canvas=scene?.getEngine?.()?.getRenderingCanvas?.();
   if(!scene||scene.isDisposed||!camera||!canvas)return null;
-  return {scene,camera,canvas,warriorMeshes:getWarriorMeshes?.()??[],piece(id){
+  // The village's own smithy round the bench (forge-smithy.js), where it stands loaded, and the smith by his fire.
+  const mesh=world.villageRenderRecords?.find(record=>record.placement?.id===SMITHY.id)?.meshes?.[0]??null;
+  const smithy=mesh&&!mesh.isDisposed?.()?{mesh,smith:world.v03?.story?.castVisual?.('smith')??null}:null;
+  return {scene,camera,canvas,smithy,warriorMeshes:getWarriorMeshes?.()??[],piece(id){
    const item=TOWN_ITEMS[id],slot=item?.slot,gear=appearance(),worn=gear?.slots?.[slot]?.mesh;
    if((slot==='sword'||slot==='shield')&&items().equipped[slot]===id&&worn?.geometry)return {mesh:worn};
    if((slot==='sword'||slot==='shield')&&gear?.piece)return gear.piece(slot,item.finish,item.profile).catch(error=>{console.warn('[Forge bench] piece unavailable',id,error);return null;});

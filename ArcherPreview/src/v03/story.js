@@ -33,14 +33,16 @@ import {createAuthoredPlacementNavigation} from '../authored-placement-navigatio
 import {createWagonHorse} from './wagon-horse.js';
 import {createReinsman} from './wagon-reins.js';
 import {horseRate} from './horse-gait.js';
-import {createWagonRig} from './wagon-rig.js';
+import {createWagonRig,jolt as roadJolt} from './wagon-rig.js';
 import {createCaveGate} from './cave-gate.js';
 import {createCaveDungeon} from './cave-dungeon.js';
 import {createWagonModel,WAGON_SEAT} from './wagon-model.js';
 import {createSitPose} from './sit-pose.js';
 import {createCoachDrillController} from './story-coach-drill.js';
 import {createPartyLessons} from './party/party-lessons.js';
+import {ridingLabels} from './riding-locale.js';
 import {BASICS} from './chapter-progress.js';
+import {createTalkRoom} from './talk-room.js';
 import {createTalkShots} from './talk-shots.js';
 import {speakingMs} from './typewriter.js';
 import {createHeroBlink} from './hero-blink.js';
@@ -157,16 +159,21 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const PICK_KEY='v03-reward-pick-v1';let pickKey=PICK_KEY;
  const PAGE_KEY='v03-quest-page-v1';let pageKey=PAGE_KEY,questPage=null,firstErrand=null;// firstErrand: the panel's first errand page (refreshErrands)
  // M08 Elena phase 2 (Mourning Witch) persistence per record (2026-12-04): once she transforms, reload/death resumes at phase 2.
- const ELENA_PHASE_KEY='v03-elena-phase-v1';let elenaPhaseKey=ELENA_PHASE_KEY,savedElenaPhase=1;
- function loadElenaPhase(){let v=null;try{v=save.journey.getItem(elenaPhaseKey);}catch{/* phase 1 */}savedElenaPhase=v==='2'&&!log.isDone(ELENA_FIGHT.quest)?2:1;}
+ const ELENA_PHASE_KEY='v03-elena-phase-v1';let elenaPhaseKey=ELENA_PHASE_KEY,savedElenaPhase=1,elenaTurnOwed=false;
+ // Her turn, watched to its end in this game (elena-fight.js: then it is told short). Kept with the game: until 2026-12-28 it was kept for the whole phone.
+ const elenaTurnSeen=()=>{try{return save.journey.getItem(elenaPhaseKey+':turn')==='1';}catch{return false;}},markElenaTurn=()=>{try{save.journey.setItem(elenaPhaseKey+':turn','1');}catch{/* told whole again */}};
+ function loadElenaPhase(){let v=null;try{v=save.journey.getItem(elenaPhaseKey);}catch{/* phase 1 */}savedElenaPhase=v==='2'&&!log.isDone(ELENA_FIGHT.quest)?2:1;elenaTurnOwed=v==='turn'&&!log.isDone(ELENA_FIGHT.quest);}
  function storeElenaPhase(phase){
+  // 'turn': she is turning now; until that is over the record says so, and coming back begins there.
+  if(phase==='turn'){elenaTurnOwed=true;try{if(!log.isDone(ELENA_FIGHT.quest))save.journey.setItem(elenaPhaseKey,'turn');}catch{/* kept in memory */}return;}
   const next=phase===2&&!log.isDone(ELENA_FIGHT.quest)?2:1;
-  if(next===savedElenaPhase&&phase!==0)return;
+  if(next===savedElenaPhase&&phase!==0&&!elenaTurnOwed)return;
+  elenaTurnOwed=false;
   savedElenaPhase=next;
   try{if(next===2)save.journey.setItem(elenaPhaseKey,'2');else save.journey.removeItem(elenaPhaseKey);}catch{/* kept in memory */}
  }
  // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
- const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood);gather?.line(index);if(index===1&&comer)withTalk();shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},onBefore:before=>{const stage=told?.stage;if(!stage?.active)return false;stage.line({cue:before});return true;},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
+ const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood);gather?.line(index);if(index===1&&comer)withTalk();shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},running:()=>told?.stage?.showing!==false,onBefore:before=>{const stage=told?.stage;if(!stage?.active)return false;stage.line({cue:before});return true;},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
  // Warm the art cache through dialogue.warm() so decodedArts stays populated before the first line.
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
  // "Skip" on a wagon scene that was watched to its end before: the opening below, and told scenes whose step says so (QUESTS skip).
@@ -183,12 +190,40 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  }
  function showTalkPrompt(member,kind){
   const lang=language();
-  if(talkPrompt.value!==null&&talkPrompt.member===member&&talkPrompt.kind===kind&&talkPrompt.lang===lang)return;
-  const name=member.npc.word&&content.WORDS?.[member.npc.word]||speaker(member.npc.name),act=member.npc.act&&content.WORDS?.[member.npc.act]||null;
+  const seated=mounted()&&member.npc.clue===true;
+  if(talkPrompt.value!==null&&talkPrompt.member===member&&talkPrompt.kind===kind&&talkPrompt.lang===lang&&talkPrompt.seated===seated)return;
+  const name=member.npc.word&&content.WORDS?.[member.npc.word]||speaker(member.npc.name),own=member.npc.act&&content.WORDS?.[member.npc.act]||null,act=seated?t('prompt.getDown',{act:own??t('prompt.actionInspect')}):own;
   const value=kind==='blocked'?{key:null,name,action:t('prompt.clearFoes'),mark:null,label:t('prompt.clearFoes'),blocked:true}
    // No ? or ! after the button (2026-11-20, user): the mark over the actor's head says it.
    :{key:touch?null:'E',name,action:act??t(kind==='inspect'?'prompt.actionInspect':kind==='quest'?'prompt.actionQuest':'prompt.actionIdle'),mark:null,label:act?name+' · '+act:t(kind==='inspect'?'prompt.inspect':kind==='quest'?'prompt.talkQuest':'prompt.talkIdle',{name}),act:'talk'};
-  setPrompt(value);talkPrompt.value=value;talkPrompt.member=member;talkPrompt.kind=kind;talkPrompt.lang=lang;
+  setPrompt(value);talkPrompt.value=value;talkPrompt.member=member;talkPrompt.kind=kind;talkPrompt.lang=lang;talkPrompt.seated=seated;
+ }
+ // What is done with the hands is done on foot, in both chapters (user 2026-12-28: a herb had been taken from the saddle, with no motion at all): the button says so, they
+ // get off, and it goes on by itself (interact). Talk leaves the saddle as it always did (converse).
+ const mounted=()=>api.world?.riding?.active===true;
+ const downPrompt={of:null,lang:null,value:null},upPrompt={lang:null,value:null},HORSE_NEAR=3.2;
+ function afoot(prompt){
+  if(!prompt||!mounted())return prompt;const lang=language();
+  if(downPrompt.of!==prompt||downPrompt.lang!==lang){const action=t('prompt.getDown',{act:prompt.action??prompt.label});downPrompt.of=prompt;downPrompt.lang=lang;downPrompt.value={...prompt,action,label:action};}
+  return downPrompt.value;
+ }
+ // Their horse stands and waits (riding-horse.js waitingAt): near it the button is for getting on again.
+ function horseNear(p=api.getPlayer?.()?.position){const at=api.world?.riding?.waitingAt;return !!at&&!!p&&(p.x-at.x)**2+(p.z-at.z)**2<HORSE_NEAR*HORSE_NEAR;}
+ function mountPrompt(){
+  if(!horseNear())return null;const lang=language();if(upPrompt.lang!==lang){const action=ridingLabels(doc).mount;upPrompt.lang=lang;upPrompt.value={key:touch?null:'E',action,label:action,mark:null,act:'push'};}return upPrompt.value;
+ }
+ // The horse may stand and wait while they are at `at`: it is not in the way there, nor on the way to it.
+ function horseClear(at){
+  const actor=api.getPlayer?.(),p=actor?.position;if(!p||!at)return true;const yaw=actor.rotation.y-(api.forwardYaw?.()??0),s=Math.sin(yaw),c=Math.cos(yaw),dx=at.x-p.x,dz=at.z-p.z,ahead=dx*s+dz*c,side=dx*c-dz*s;
+  for(let i=0;i<=8;i++){const a=-.09+(ahead+.09)*i/8,b=.94+(side-.94)*i/8,off=a>.91?a-.91:a<-1.44?-1.44-a:0;if(Math.hypot(off,b)<.78)return false;}
+  return true;
+ }
+ // Off the horse, then the same again. at: where it is done.
+ let gettingDown=false;
+ async function onFoot(at,again){
+  if(gettingDown)return true;gettingDown=true;const mine=life,waits=horseClear(at);setPrompt(null);
+  try{if(!await api.world.riding.getDown({wait:waits}))return false;if(!waits)await new Promise(resolve=>setTimeout(resolve,700));}finally{gettingDown=false;}
+  return started&&!disposed&&mine===life&&!talking&&!dialogue.open&&api.battle.combatCount===0?again():false;
  }
  // kind 1: push now; 0: wait for the driver's call; 2: not at the wagon yet.
  function showLiftPrompt(kind){
@@ -348,13 +383,14 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  }
  // summary: the same reward as numbers, for the gold burst and chips (reward-celebration.js).
  const REWARD_NOTICE_DELAY=1.4,BOSS_NOTICE_DELAY=.5,rewardNotices=[];
- function screenCovered(){return talking||dialogue.open||scene.active||turning()||!!doc.querySelector?.('dialog[open]');}
+ function screenCovered(){return talking||dialogue.open||scene.active||turning()||caveDungeon.modalOpen||!!doc.querySelector?.('dialog[open]');}
  // U26 (2026-11-29): the play HUD steps back while the opening scene plays, as it does in a talk
  // (html[data-v03-cinema], v03.css). Written only when it changes.
  let cinemaShown=false,bossBarCheck=0,bossBarShown=false;
  // People standing about keep a called horse (and a dismount) out of them (U47): radius 0.45 m each.
- const CAST_BODY=.45;
- function castBlocks(p,radius){for(let i=0;i<cast.length;i++){const m=cast[i];if(!Number.isFinite(m.x)||!Number.isFinite(m.z))continue;const r=radius+CAST_BODY,dx=m.x-p.x,dz=m.z-p.z;if(dx*dx+dz*dz<r*r)return true;}return false;}
+ const CAST_BODY=.45,HORSE_BODY=Object.freeze([.45,-.35,-1.1]);
+ // (A herb or a trace on the ground is nobody: they get off beside it.)
+ function castBlocks(p,radius){for(let i=0;i<cast.length;i++){const m=cast[i];if(m.npc.clue===true||!Number.isFinite(m.x)||!Number.isFinite(m.z))continue;const r=radius+CAST_BODY,dx=m.x-p.x,dz=m.z-p.z;if(dx*dx+dz*dz<r*r)return true;}return false;}
  function cinema(on){if(on===cinemaShown)return;cinemaShown=on;const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v03Cinema='';else delete data.v03Cinema;}
  function flushRewardNotices(dt){
   if(!rewardNotices.length)return;
@@ -698,7 +734,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const breaksSoon=()=>{const id=log.quest()?.id;return content.SUPPRESSOR?id==='E33':id===ELENA_FIGHT.quest||id==='M12';};
  const elenaFight=createElenaFight({api,doc,t,touch,lang:language,relic:id=>caveDungeon.hasClue(id),suppressor:()=>suppressor.state?suppressor:null,line:(id,index)=>content.DIALOGUES[id]?.[index]?.text??'',
   say:(member,text,seconds)=>{if(text)sayOver(member,text,seconds);else if(!member)clearBubble();},onStage:()=>refresh(),playScene:sceneTalk,cancelScene:()=>dialogue.cancel(),ground:(x,z)=>heightAt(x,z),onCutEnd:fallEnded,
-  introduced:()=>staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step),turnSeen:()=>sceneSkip.seen('elena-turn'),onTurnSeen:()=>sceneSkip.mark('elena-turn'),
+  introduced:()=>elenaTurnOwed||staged.introduced.has(ELENA_FIGHT.quest+'/'+ELENA_FIGHT.step),turnSeen:elenaTurnSeen,onTurnSeen:markElenaTurn,turnOwed:()=>elenaTurnOwed,tell:(who,text)=>tellCut(who==='hero'?'나':who?'엘레나':null,text),
   savedPhase:()=>log.isDone(ELENA_FIGHT.quest)?1:savedElenaPhase,savePhase:storeElenaPhase});
  // Her fall has played: the held defeat finishes M08 now; the level-up waits for the quest card
  // and the rewards (Astra 0024: all three started together when control came back).
@@ -815,7 +851,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const wantPhase=residentPhase||step.phase;
   if(livingFoe(step.kind,wantPhase)){
    staged.key=key;staged.since=null;if(tune)tuneFoes(step.kind,tune);
-   if(inside&&step.intro&&wantPhase!==2&&!staged.introduced.has(key)&&content.DIALOGUES[step.intro]&&api.battle.combatCount===0){
+   if(inside&&step.intro&&wantPhase!==2&&!(step.kind==='elena'&&elenaTurnOwed)&&!staged.introduced.has(key)&&content.DIALOGUES[step.intro]&&api.battle.combatCount===0){
     staged.introduced.add(key);staged.busy=true;talking=true;api.input.setSuspended(true);
     // Elena's entrance is a cut: the camera takes her lines and the hero's (elena-fight.js).
     const framed=step.intro==='elena-start'&&elenaFight.beginIntro();
@@ -907,7 +943,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // overdraw around the player where the combat effects already are.
   const opening=log.quest()?.id==='M00'&&log.step()?.id==='fight';
   // A sparring with the ink shadow is a fight too, though no monster is counted.
-  if(!createGuide||guide.failed||talking||dialogue.open||!player||!(log.step()||questPage||afterLine())||opening||combatLocksTravel()||api.world?.villageDoppelganger?.active
+  if(!createGuide||guide.failed||talking||dialogue.open||turning()/* a told cut: it hung beside Vivian's face as a white ball */||!player||!(log.step()||questPage||afterLine())||opening||combatLocksTravel()||api.world?.villageDoppelganger?.active
    // Somebody goes before them himself (chapter 2: Jeffrey, party/party-guide.js); the light comes when they have lost him.
    ||told?.leading===true){restGuide();guideCue.block();
    // The view comes round to whoever goes before them, as it does for the light (E31: Vivian set out behind the camera, 2026-12-24).
@@ -1159,7 +1195,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  function stroll(npc,visual,world){
   if(npc.clue||npc.roam===false||npc.id==='driver')return;
-  visual.roam?.({radius:npc.roam??3.2,free:(x,z)=>{for(const other of cast){if(other.npc.id===npc.id||other.npc.clue===true)continue;const ox=other.x-x,oz=other.z-z;if(ox*ox+oz*oz<4)return false;}try{return world.navigation?.free?.({x,z},.4)??true;}catch{return true;}},heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0,player:heroSeen});
+  visual.roam?.({radius:npc.roam??3.2,free:(x,z)=>{if(talkRoom.on&&talkRoom.crosses(x,z))return false;for(const other of cast){if(other.npc.id===npc.id||other.npc.clue===true)continue;const ox=other.x-x,oz=other.z-z;if(ox*ox+oz*oz<4)return false;}try{return world.navigation?.free?.({x,z},.4)??true;}catch{return true;}},heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0,player:()=>besideTalk(npc)?null:heroSeen()});
  }
  // Back to his own place and his stroll (a told scene had him elsewhere: party/stage-director.js).
  function rehome(member){
@@ -1188,7 +1224,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(scene.active)return n;
   for(const other of cast){if(other===member||other.npc.clue===true)continue;const at=other.visual.position;if(!at)continue;list[n*3]=at.x;list[n*3+1]=at.z;list[n*3+2]=room;n++;}
   const he=api.getPlayer?.()?.position,by=told?.party?.besideAt;if(he){list[n*3]=he.x;list[n*3+1]=he.z;list[n*3+2]=room;n++;}if(by){list[n*3]=by.x;list[n*3+1]=by.z;list[n*3+2]=room;n++;}
-  return n;
+  return talkRoom.on&&member!==near?talkRoom.circles(list,n):n;
  }
  function walkIn(member,world){
   const {npc,visual}=member,spot={x:member.x,z:member.z};
@@ -1358,6 +1394,12 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const [quest,step]=content.FAMILIAR.split('/'),later=log.hasReached(quest,step)?'~2':'',who=told?.party?.active&&told.party.active!=='elena'?'@'+told.party.active:'';
   return (who&&later&&lines[id+who+later])||(who&&lines[id+who])||(!who&&later&&lines[id+later])||lines[id];
  }
+ // Everybody but the two goes on with his day while they talk (user 2026-12-28), without a look at her and out of their picture (talk-room.js).
+ const talkRoom=createTalkRoom(),chatting=()=>(talking||dialogue.open)&&!scene.active&&!turning()&&told?.stage?.active!==true&&told?.leaving!==true,besideTalk=npc=>talkRoom.on&&near?.npc!==npc&&comer?.id!==npc.id;
+ function keepRoom(){
+  if(!chatting()){if(talkRoom.on)talkRoom.clear();return;}
+  const camera=api.world?.camera;talkRoom.set(api.getPlayer?.()?.position,near?.visual.position??(comer?castMember(comer.id,false)?.visual.position:null)??null,shots.film,camera?.globalPosition??camera?.position??null);
+ }
  // A told scene in which somebody runs up to them and they talk (QUESTS scene: talkWith, an id of its gather): he is seen coming with his
  // first line; from the second on the camera is that of a talk, on whoever speaks (talk-shots.js).
  let comer=null;
@@ -1369,8 +1411,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // A thing on the ground that is taken, not talked to (NPCS clue with no line: herbs, a bell).
  async function useSpot(member){
   talking=true;setPrompt(null);
-  try{await told?.use?.(member.npc,member);}finally{talking=false;}
-  if(started&&!disposed&&log.isTarget(member.npc.id)){const event={type:'talk',npc:member.npc.id},light=await (told?.part?.(event)??null);if(started&&!disposed&&log.isTarget(member.npc.id))emit(event);light?.();}
+  let had=true;try{had=await told?.use?.(member.npc,member);}finally{talking=false;}
+  if(had!==false&&started&&!disposed&&log.isTarget(member.npc.id)){const event={type:'talk',npc:member.npc.id},light=await (told?.part?.(event)??null);if(started&&!disposed&&log.isTarget(member.npc.id))emit(event);light?.();}
   return true;
  }
  // ----- chapter 1: what a step asks of the music, the hour and the road (0.4, 2026-12-25; chapter 2 has its own rows, party/chapter-stage.js) -----
@@ -1418,6 +1460,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   if(!started||talking||dialogue.open||api.battle.combatCount>0||api.world?.villageDoppelganger?.active)return false;
   // While the wagon waits, E means push (at the roof side next to the driver).
   if(lift.active)return nearLift(api.getPlayer?.()?.position)?push():false;
+  if(gettingDown)return false;
+  if(mounted()&&api.world.riding.getDown&&(near?near.npc.clue===true:caveGate.near)){const one=near;return onFoot(one?.visual.position??null,()=>{if(one&&cast.includes(one))near=one;return interact();});}
+  if(!near&&horseNear()&&!(caveGate.near||told?.summer?.near||api.world?.treasureInteract?.open)){void api.world.riding.getOn?.();return true;}
   if(!near)return caveDungeon.inspectNear()||caveGate.turn()||depths.begin()||told?.summer?.act()||api.world?.treasureInteract?.open?.()===true;
   const member=near,npc=member.npc.id,menu=SERVICE_MENUS[npc];
   // With a sword in hand only: the saint of chapter 2 has none to spar with (party/party.js).
@@ -1470,7 +1515,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    return played;
   }
   if(member.npc.clue===true)deeds.inspect++;else deeds.talk++;
-  talking=true;setPrompt(null);api.input.setSuspended(true);
+  talking=true;setPrompt(null);api.input.setSuspended(true);told?.heed?.(member);
   member.visual.talk?.(true,heroSeen);partner(member.visual);
   // The camera goes to them (talk-shots.js); in front of a bench or a shop it is back where it was.
   const film=()=>{if(member.npc.clue!==true)shots.begin(member,(script().lines??[]).map(line=>line.who));},release=()=>shots.end();film();
@@ -1661,7 +1706,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     const yaw=prop.yaw??0,fx=Math.sin(yaw),fz=Math.cos(yaw);beat+=dt;at.x=prop.x-fx*along;at.z=prop.z-fz*along;at.y=heightAt(at.x,at.z);at.yaw=yaw;at.along=along;
     rigPose.along=along;rigPose.tip=0;rigPose.side=WAGON_FALL;rigRest.rest=false;wagonRig.pose(rigPose,rigRest);wagonModel.roll?.(total-along);
     if(wagonHorse){wagonHorse.place(at.x+fx*3.55,at.z+fz*3.55,yaw);const walks=speed>.06,play=clip??(walks?'Horse_Walk':'Horse_Idle');wagonHorse.play(play);if(play==='Horse_Walk')wagonHorse.speed?.(horseRate(play,speed));}
-    const member=driver(),F=WAGON_SEAT.feet;if(member){const x=at.x+fx*F[2]+fz*aside,z=at.z+fz*F[2]-fx*aside;member.x=x;member.z=z;member.visual.hold?.('Sit_Ride',0);reinsman.drive(member,speed);member.visual.place(x,at.y+F[1]+(speed>.05?Math.abs(Math.sin(beat*6.3))*.014:0),z,yaw);}
+    const member=driver(),F=WAGON_SEAT.feet;if(member){const x=at.x+fx*F[2]+fz*aside,z=at.z+fz*F[2]-fx*aside;member.x=x;member.z=z;member.visual.hold?.('Sit_Ride',0);reinsman.drive(member,speed);member.visual.place(x,at.y+F[1]+roadJolt(beat,speed),z,yaw);}
     return at;
    },
    // The edge of the trees where the driver of the warrior's wagon will see the Witch of Grief (omenSpot above).
@@ -1919,7 +1964,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // clip, feet on the footboard), then is thrown clear by the fall.
   if(now<SCENE.throw){
    // On the bench he rides the wagon's jolts (a small bounce while it rolls), still once it stops.
-   const F=WAGON_SEAT.feet,x=W0.x+fx*F[2],z=W0.z+fz*F[2],bob=rideSpeed(now)>.05?Math.abs(Math.sin(now*6.3))*.014:0;
+   const F=WAGON_SEAT.feet,x=W0.x+fx*F[2],z=W0.z+fz*F[2],bob=roadJolt(now,rideSpeed(now));
    scene.driver.x=x;scene.driver.z=z;scene.driver.visual.hold?.('Sit_Ride',0);reinsman.drive(scene.driver,rideSpeed(now));scene.driver.visual.place(x,ground+F[1]+bob,z,P.yaw);
    // What he sees he looks at (user 2026-12-28: "마부가 정면만 보고 있음 늑대오는거 발견하고 늑대를 봐야함"): the edge of the trees when something is there,
    // then the wolf, from the moment it breaks out until he is thrown.
@@ -2151,6 +2196,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   lids.made?.speak(who==='나'?seconds:0,text);
  }
  function sayOver(member,text,seconds=2.4,float=false,mood=null){if(!float)member.visual?.speak?.(Math.min(seconds,speakingMs(text)/1000),mood,text);bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text,{float,who:nameOver(member)});}
+ // A line of a cut that goes on by itself, under its picture (elena-fight.js). null: it is over.
+ function tellCut(who,text){if(!text){hud.setCaption(null);return;}speaks(who,text);hud.setCaption({who:speaker(who),text});}
  function clearBubble(){if(!bubble.member)return;bubble.member=null;hud.setBubble(null);}
  function updateBubble(dt){
   const member=bubble.member;if(!member)return;
@@ -2352,7 +2399,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // Kept with the cards as well: chapter 2 has a card for some of it.
   learnt(id){if(!tips.seen.has(id)){tips.seen.add(id);saveTips();}},
  };
- const lessons=createPartyLessons({api,hud,touch,html:doc.documentElement,rows:()=>content.LESSONS??null,party:()=>told?.party??null,alone:()=>!content.PARTY,own:lessonMoments}),lessonState={ready:false,engaged:false};
+ const lessons=createPartyLessons({api,hud,touch,html:doc.documentElement,rows:()=>content.LESSONS??null,party:()=>told?.party??null,alone:()=>!content.PARTY,own:lessonMoments,talks:()=>told?.speaking===true}),lessonState={ready:false,engaged:false};
  function teach(dt){
   if(!content.LESSONS){coach(dt);return;}
   if(!content.PARTY){
@@ -2385,7 +2432,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   if(event.code==='KeyF'&&!event.repeat&&!event.defaultPrevented&&started&&!talking&&!dialogue.open&&elenaFight.pleaPrompt&&!doc.querySelector('dialog[open]')){event.preventDefault();event.stopPropagation();void interact();return;}
   if(event.code!=='KeyE'||event.repeat||event.defaultPrevented||!started||dialogue.open)return;
   if(doc.querySelector('dialog[open]'))return;
-  if(near||lift.active||caveGate.near||caveDungeon.near||depths.near||told?.summer?.near){event.preventDefault();event.stopPropagation();void interact();}
+  if(near||horseNear()||lift.active||caveGate.near||caveDungeon.near||depths.near||told?.summer?.near){event.preventDefault();event.stopPropagation();void interact();}
  };
  // Capture phase: the game's own key handler on window (E = potion) must not
  // also receive the key that starts a conversation.
@@ -2432,9 +2479,12 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    tips.yieldFor=Math.max(tips.yieldFor,seconds);
   },
   get dialogueOpen(){return dialogue.open;},
+  // Two talk in the world (a shop or a bench they went to from there counts too), and no told picture is up: everybody else goes on (main.js, village-trainees.js).
+  // talksWith: this one is spoken to now. keepsOut: a place an animal is not to walk into meanwhile.
+  get chatting(){return started&&!disposed&&chatting();},talksWith:member=>(talking||dialogue.open)&&near===member,keepsOut:(x,z,room)=>talkRoom.on&&talkRoom.crosses(x,z,room),
   // main.js: something the hero has done himself, counted for the lessons.
   deed(name){if(started&&typeof deeds[name]==='number')deeds[name]++;},
-  get teaching(){return content.LESSONS?lessons.holds:false;},get lessons(){return lessons;},get shots(){return shots;},
+  get teaching(){return content.LESSONS?lessons.holds:false;},/** The words of a lesson stand on the screen. */get lessonUp(){return lessons.up;},get lessons(){return lessons;},get shots(){return shots;},
   get near(){return near!==null||lift.active||caveGate.near||caveDungeon.near||depths.near||told?.summer?.near===true;},
   get suppressor(){return suppressor;},get depths(){return depths;},
   get caveDungeon(){return caveDungeon;},
@@ -2463,6 +2513,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   get cameraFocus(){return scene.active?scene.cameraFocus:gather.cameraFocus??shots.cameraFocus??told?.stage?.cameraFocus??told?.turn?.cameraFocus??elenaFight.cameraFocus;},
   // boot.js: {stage, party, use(npc), busy} of a chapter played by two (party/chapter-stage.js); its steps' own events.
   attach(hands){told=hands;},
+  // Off the horse first, then `again` (a chest: town-treasure.js). at: {x, z}.
+  afoot(at,again){if(gettingDown)return false;void onFoot(at,again);return true;},
   // Lines told in the world that belong to no step (party/summer-watch.js), on their own stage when the first cue has one. stay: the picture, or the
   // dark, is left up for whoever asked. Resolves with whether they were read to the end.
   async tell(lines,{stay=false}={}){
@@ -2485,6 +2537,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // Not in chapter two either (no M08 there): its replayed fight summons her itself (stageFight).
   elenaResidentWanted:()=>elenaFight.residentWanted(!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest)),
   resetCombatTransient(){told?.party?.revive?.();slow.left=0;restoreSlowZoom();elenaFight.resetCombat?.();},
+  tellCut,
   get cutActive(){return turning()||gather.shotUp||shots.active||told?.stage?.active===true;},
   get endingActive(){return elenaFight.endingActive;},
   // The warrior lies in the wagon bed during the opening: main.js keeps him off the ground snap.
@@ -2544,7 +2597,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(fresh){greeted.clear();try{save.journey.removeItem(greetKey);}catch{/* optional */}}
    pageKey=key?key+':page':PAGE_KEY;loadPage();if(fresh){questPage=null;storePage();}
    pickKey=key?key+':picks':PICK_KEY;if(fresh){try{save.journey.removeItem(pickKey);}catch{/* optional */}}
-   elenaPhaseKey=key?key+':elena-phase':ELENA_PHASE_KEY;if(fresh){savedElenaPhase=1;try{save.journey.removeItem(elenaPhaseKey);}catch{/* optional */}}else loadElenaPhase();
+   elenaPhaseKey=key?key+':elena-phase':ELENA_PHASE_KEY;if(fresh){savedElenaPhase=1;elenaTurnOwed=false;try{save.journey.removeItem(elenaPhaseKey);save.journey.removeItem(elenaPhaseKey+':turn');}catch{/* optional */}}else loadElenaPhase();
    api.onTownEvent?.(event=>errandEvent(event));
    // A new game opens on the wolf at the wagon (once the cast is placed).
    // A record continued during M00/fight restarts from the post-ambush tutorial fight
@@ -2569,7 +2622,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    cancelRaidWarning();lessons.leave();
    if(scene.active){try{endScene();}catch(error){console.warn('[MoonForest 0.4] scene left open',error);scene.active=false;showPlayer(true);api.input.setSuspended(false);}}
    scene.pending=false;scene.pendingFor=0;giveBack(true);holdHour(false);hourStep=null;
-   try{dialogue.cancel();}catch{/* nothing open */}sceneSkip.close();talking=false;life++;comer=null;gather.end();shots.end();
+   try{dialogue.cancel();}catch{/* nothing open */}sceneSkip.close();talking=false;life++;comer=null;gather.end();shots.end();talkRoom.clear();
    elenaFight.reset();heldDefeat=null;
    clearCast();caveGate.release();caveDungeon.release();suppressor.release();depths.stop();mapId=null;started=false;gateGreeted=false;
    api.onTownEvent?.(null);hud.setQuestPages(null);errandMarks.clear();waves.stop();
@@ -2644,7 +2697,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if((isTold||reading?.reading&&reading.type==='reach'&&reading.map===mapId&&onSpot)&&!talking&&!dialogue.open&&api.battle.combatCount===0){
     talking=true;api.input.setSuspended(true);const mine=life;
     const placeAfter=pendingPlaceName;pendingPlaceName=null;
-    const line=isTold?reading.scene:reading.reading,lines=told?.lines?.(line)??content.DIALOGUES[line],lead=isTold?lines?.[0]?.cue:null,stage=told?.stage??null;
+    const line=isTold?reading.scene:reading.reading,/* again (QUESTS): told shorter once it was seen */lines=(isTold&&reading.again&&sceneSkip.seen(line)?content.DIALOGUES[reading.again]:null)??told?.lines?.(line)??content.DIALOGUES[line],lead=isTold?lines?.[0]?.cue:null,stage=told?.stage??null;
     // A scene with a set of its own is played on the stage (its people are put there); else the villagers come up.
     const staged=!!stage&&(!!lead?.set||!!lead?.black||stage.active);if(isTold&&!lead?.set){
      if(reading.talkWith){comer={id:reading.talkWith,lines};if(told?.party?.on&&api.world?.riding?.active)api.world.riding.leave?.();}
@@ -2655,13 +2708,13 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     let passed=false,leave=null;const say=()=>{if(!staged&&!isTold)musing(lines);const run=dialogue.play(lines);if(dialogue.open)onScene?.(line);return run;};
     const watched=staged?stage.open(lead).then(up=>{if(passed)return null;if(told)told.opened=up;return disposed||!started||mine!==life?null:say();}):isTold&&reading.dark&&!content.PARTY?inDark(reading,()=>disposed||!started||mine!==life?null:say()):say();
     const playing=reading.skip&&isTold?Promise.race([watched,new Promise(resolve=>{leave=resolve;})]):watched;
-    if(leave)sceneSkip.open(line,()=>{if(passed||mine!==life)return;passed=true;stage?.pass?.(lines);if(!dialogue.pass())onScene?.(line);leave(lines);});
+    if(leave)sceneSkip.open(line,()=>{if(passed||mine!==life)return;passed=true;stage?.pass?.(lines);if(!dialogue.pass())onScene?.(line);leave(lines);},reading.first===true);
     // The picture may have to go dark before the story steps on (party/chapter-stage.js part).
     const event=isTold?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined},over=()=>{if(started&&!disposed&&mine===life&&log.step()===reading)emit(event);};
     void playing.then(async played=>{if(!played||!started||mine!==life||log.step()!==reading)return;if(leave)sceneSkip.close(!passed);const light=await (told?.part?.(event,{passed})??null);over();light?.();}).finally(()=>{if(mine!==life)return;if(leave)sceneSkip.close();endSceneTalk();gather.end();stage?.close(passed?0:undefined);talking=false;giveBack();if(started&&!disposed){api.input.setSuspended(told?.leaving===true);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
    }else if(pendingPlaceName){hud.showPlace(pendingPlaceName);}
    blinkHero(dt);leaves.update(dt,api.world?.scene,content.leaves?.(log)??null);clueItems(dt);gather.update(dt);if(!talking)told?.party?.mood?.(null);if(shots.active){if(talking)shots.update(dt);else shots.end();}
-   waves.update(dt,mapId,talking||dialogue.open);
+   keepRoom();waves.update(dt,mapId,talking||dialogue.open);
    // Before anything that ends this frame early: it breaks in the middle of a cut.
    stoneInput.mapId=mapId;stoneInput.soon=mapId===ELENA_FIGHT.map&&breaksSoon();stoneInput.broken=content.SUPPRESSOR?.broken?.(log)??log.isDone(ELENA_FIGHT.quest);stoneInput.hidden=content.SUPPRESSOR?.hidden?.(log)===true;suppressor.update(dt,stoneInput);
    // Nothing of the game is written over these steps (content.STILL; v03.css [data-v04-still]).
@@ -2706,7 +2759,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
        const dx=member.x-player.x,dz=member.z-player.z,sq=dx*dx+dz*dz;
        if(sq>=TALK_RANGE_SQ)continue;
        const dist=Math.sqrt(sq),dot=dist>1e-4?(dx*fx+dz*fz)/dist:1;
-       const score=dist-dot*.85-(asked?.includes(member.npc.id)&&!spoken.includes(member.npc.id)?1:0);
+       // So does whoever an errand waits on (his mark): after a stage at the palisade six stand together, and it is Jeffrey she has to tell.
+       const score=dist-dot*.85-(asked?.includes(member.npc.id)&&!spoken.includes(member.npc.id)?1:errandMarks.has(member.npc.id)&&member.npc.waves!==false?.6:0);
        if(score<bestScore){bestScore=score;best=member;}
       }
      }
@@ -2721,14 +2775,15 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
      const jeffrey=cast.find(member=>member.npc.id==='youth');
      if(jeffrey&&(player.z<=JEFFREY_GATE.passZ||api.world.navigation?.segmentClear?.({x:player.x,y:0,z:player.z},{x:jeffrey.x,y:0,z:jeffrey.z},.40,true)!==false)){gateGreeted=true;near=jeffrey;void interact();}
     }
-    if(talking||dialogue.open){}
+    if(talking||dialogue.open||gettingDown&&near){}
     else if(api.world?.villageDoppelganger?.active)setPrompt(null);
     else if(elenaFight.pleaPrompt)setPrompt(elenaFight.pleaPrompt);
     else if(blocked&&(blocked.npc.clue===true||log.isTarget(blocked.npc.id)||errandMarks.has(blocked.npc.id)))showTalkPrompt(blocked,'blocked');
     else if(near){
      const quest=log.isTarget(near.npc.id)||(near.npc.waves===false?quietMarks:errandMarks).has(near.npc.id),clue=near.npc.clue===true;
      showTalkPrompt(near,clue?'inspect':quest?'quest':'idle');
-    }else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?caveGate.prompt:depths.near?depths.prompt:told?.summer?.prompt??api.world?.treasureInteract?.prompt??null;setPrompt(alt&&api.battle.combatCount===0?alt:null);}
+    }else if(gettingDown)setPrompt(null);
+    else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?afoot(caveGate.prompt):depths.near?depths.prompt:told?.summer?.prompt??api.world?.treasureInteract?.prompt??mountPrompt();setPrompt(alt&&api.battle.combatCount===0?alt:null);}
    }
    if((errandPoll-=dt)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
    updateBubble(dt);shieldTalk();teach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,told?.stage?.active===true?null:player);updateMarkers(player);
@@ -2746,6 +2801,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    }
    // The companion steps out of the way by himself (party.js); one who cannot, between two walls, is not walked through.
    const by=position===told?.party?.besideAt?null:told?.party?.besideAt;if(by&&monsters){bodyList[count*3]=by.x;bodyList[count*3+1]=by.z;bodyList[count*3+2]=.42;count++;}
+   // Their horse, while it waits: two rounds along its back.
+   const horse=api.world.riding?.waitingAt;if(horse)for(const along of HORSE_BODY){bodyList[count*3]=horse.x+Math.sin(horse.yaw)*along;bodyList[count*3+1]=horse.z+Math.cos(horse.yaw)*along;bodyList[count*3+2]=radius+.42;count++;}
    if(monsters&&!api.world.riding?.galloping){
     const foes=api.battle.encounters;
     if(foes)for(let index=0;index<foes.length;index++){

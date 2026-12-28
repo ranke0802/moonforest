@@ -7,7 +7,8 @@
 //
 // Data (data/chapter2.js LESSONS), in the order they are taught: {id, at:['quest/step'], until, times, who, fight, near, after, needs,
 // holds, seconds, target, text, keys, touch}.
-//   until: a deed of party.js (deeds), 'dodge', his 'cut' and 'guard', 'near' (at the step's place), 'ride' (on the horse), or 'who:<id>' (that one is played now). times: how often it has to be done.
+//   until: a deed of party.js (deeds), 'dodge', his 'cut' and 'guard', 'near' (at the step's place), 'ride' (on the horse), 'run' (it has run for a moment), 'foot' (off it again),
+//   or 'who:<id>' (that one is played now). times: how often it has to be done. mounted: only while they ride.
 //   close: not before a foe is that near (metres); once shown it stays.
 //   who: only while this one is played. fight: only while a fight is on. near: only where the step wants them. after: not before that
 //   lesson is known. needs: the step waits for it itself, so it is shown there whatever is known, for as long as it takes
@@ -24,9 +25,9 @@
 // What he does by himself before it was said is known. One that was read (glance) and not done waits for the next fight or step.
 export const LESSON=Object.freeze({seconds:24,tries:2,breath:.8,again:4,hold:45,wait:7,look:.5,floor:.3,safe:.35,glance:5,sprint:.8});
 
-export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>null,html=null,alone=()=>false,own=null}){
+export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>null,html=null,alone=()=>false,own=null,talks=()=>false}){
  let store=null,key='',known=new Set(),tries={},list=null,step=null,stepKey='',due=[],now=null,shown=0,from=0,pause=0,held=0,look=0,wasDodge=false,dodges=0,cuts=0,guards=0,wasCut=false,wasGuard=false,strikeId=null,up=false,waited=0;
- let solo=false,runs=0,ran=0,wasEngaged=false,base=null;const opened=new Set();
+ let solo=false,runs=0,ran=0,wasEngaged=false,base=null,galloped=0;const opened=new Set();
  function load(){known=new Set();tries={};try{const value=JSON.parse(store?.getItem(key)??'null');for(const id of value?.known??[])if(typeof id==='string')known.add(id);for(const [id,n] of Object.entries(value?.tries??{}))if(Number.isInteger(n))tries[id]=n;}catch{/* taught anew */}}
  function keep(){try{store?.setItem(key,JSON.stringify({known:[...known],tries}));}catch{/* learnt anyway */}}
  const learnt=id=>known.has(id)||(tries[id]??0)>=LESSON.tries;
@@ -38,7 +39,7 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
  const did=row=>row.until==='ride'?mounted():count(row.until)>base[row.until];
  const wanted=row=>(!row.at||row.at.includes(stepKey))&&(row.needs||!learnt(row.id));
  const there=()=>{const p=api.getPlayer?.()?.position,at=step?.at;return !!p&&!!at&&(p.x-at.x)**2+(p.z-at.z)**2<=(at.radius??4)**2;};
- const met=row=>solo?did(row):row.until==='near'?there():row.until==='ride'?mounted():row.until.startsWith('who:')?party()?.active===row.until.slice(4):count(row.until)-from>=(row.times??1);
+ const met=row=>solo?did(row):row.until==='near'?there():row.until==='ride'?mounted():row.until==='foot'?!mounted():row.until==='run'?galloped>=LESSON.sprint:row.until.startsWith('who:')?party()?.active===row.until.slice(4):count(row.until)-from>=(row.times??1);
  // His sword's own (chapter 2): a cut, tapped or drawn from a guard; a guard taken up.
  const CUTS=/^(attack|slash|judgment)$/;
  function sword(){
@@ -53,12 +54,14 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
   for(let i=0;i<foes.length;i++){const foe=foes[i],at=foe.active&&foe.brain?.hp>0?foe.actor?.position:null;if(at&&(p.x-at.x)**2+(p.z-at.z)**2<=reach*reach)return true;}
   return false;
  }
- function fits(row,engaged){
+ // words: the two are talking over the play (talks): on the horse nothing is taught meanwhile, both stand at the foot of the screen (seen 2026-12-28).
+ function fits(row,engaged,words=true){
   if(solo){
    if(row.when&&!opened.has(row.when)||row.calm&&engaged||row.fight&&!engaged||mounted()||row.style&&row.style!==own?.style?.())return false;
    if(row.live&&own?.here?.(row.live)!==true)return false;
    return row===now||!(row.start&&own?.here?.(row.start)!==true||row.foe&&!foeWithin(row.foe));
   }
+  if(row.mounted&&(!mounted()||words&&row!==now&&talks()))return false;
   if(row.who&&party()?.active!==row.who||row.fight&&!engaged||row.after&&!learnt(row.after))return false;
   if(row.near&&!there()||row.until==='near'&&row!==now&&there())return false;
   if(row.close&&row!==now&&!foeWithin(row.close))return false;
@@ -95,8 +98,8 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
   // quest, step: where the story is; ready: play runs, nobody talks, no picture is up; engaged: a fight is on.
   update(dt,quest,at,{ready,engaged}){
    const all=rows();if(!all)return false;solo=alone()===true;
-   if(all!==list||at!==step){list=all;step=at;stepKey=quest&&at?quest.id+'/'+at.id:'';due=all.filter(wanted);held=0;pause=0;waited=0;drop();}
-   const rolling=api.getController?.()?.state==='dodge';if(rolling&&!wasDodge)dodges++;wasDodge=rolling;if(!solo&&party()?.active==='joachim')sword();
+   if(all!==list||at!==step){list=all;step=at;galloped=0;stepKey=quest&&at?quest.id+'/'+at.id:'';due=all.filter(wanted);held=0;pause=0;waited=0;drop();}
+   const rolling=api.getController?.()?.state==='dodge';if(rolling&&!wasDodge)dodges++;wasDodge=rolling;if(!solo&&party()?.active==='joachim')sword();if(!solo&&galloped<LESSON.sprint&&api.world?.riding?.running===true)galloped+=dt;
    if(solo){
     if(api.getController?.()?.sprinting===true&&!mounted()){if(ran<LESSON.sprint&&(ran+=dt)>=LESSON.sprint)runs++;}else ran=0;
     // Another fight, another chance.
@@ -122,7 +125,7 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
    return true;
   },
   // The raid of this step waits while the two are shown something first.
-  get holds(){if(held>=LESSON.hold||!party()?.ready)return false;for(let i=0;i<due.length;i++)if(due[i].holds&&(now===due[i]||pause>0||fits(due[i],false)))return true;return false;},
+  get holds(){if(held>=LESSON.hold||!party()?.ready)return false;for(let i=0;i<due.length;i++)if(due[i].holds&&(now===due[i]||pause>0||fits(due[i],false,false)))return true;return false;},
   // A lesson's words are on the screen.
   get up(){return up;},
   leave(){step=null;stepKey='';due=[];pause=0;drop();},

@@ -81,8 +81,9 @@ const MAX_HISTORY = 16;
 // sum took as long at the end as at the start. Held at 30, a phone runs at a lower clock and the same frame costs more, so work can neither
 // prove heat nor show that it has gone.) `gauge` times that sum (some 5 ms, hence rarely): FIRST readings are the phone as it began; it counts as
 // slowed when the middle of the last RECENT is SLOWER times that, as recovered below EASED. Held, it is asked again after PROBE_MS, each time
-// it had to be held again after twice as long.
-export const HEAT = Object.freeze({ every: 10000, first: 5, recent: 3, slower: 1.35, eased: 1.2, probe: 40000, probeMost: 320000 });
+// it had to be held again after twice as long. But one that is as quick as at its start (WELL) while it is held has cooled: it does not wait
+// for the doubled time (S23 record 2026-12-28: the fourth hold ran 15 minutes, the last three of them with the sum back at its first time).
+export const HEAT = Object.freeze({ every: 10000, first: 5, recent: 3, slower: 1.35, eased: 1.2, well: 1.05, probe: 40000, probeMost: 320000 });
 
 export function createThermalGuard({
   touchDevice = false,
@@ -153,8 +154,12 @@ export function createThermalGuard({
   }
 
   // Feed per-frame timing & hardware hints. Zero allocations on hot path; evaluates every 2s window.
-  function sample(intervalMs, { active = true, workMs = null, adaptiveLevel = 0, cpuPressure = null, domainActive = false, displayCapSlots = 1 } = {}) {
+  function sample(intervalMs, { active = true, workMs = null, adaptiveLevel = 0, cpuPressure = null, domainActive = false, displayCapSlots = 1, told = false } = {}) {
     if (!touchDevice || mode !== 'auto') return null;
+    // A talk or a told scene says nothing of the game's own work, but the phone cools through it all the same: the time held goes on and the
+    // sum is read. Let go only in play, by the next window. (S23 record 2026-12-28: chapter 2 is told for minutes on end, and there the clock
+    // of the hold stood still: 15 minutes at 30 and 24 FPS, the last ones on a phone as quick as at its start.)
+    if (told && stage === 2 && intervalMs > 0 && intervalMs <= 250) { heldMs += intervalMs; read(intervalMs); }
     if (!active || !(intervalMs > 0) || intervalMs > 250 || domainActive) {
       resetWindow();
       return null;
@@ -229,7 +234,7 @@ export function createThermalGuard({
 
     // Held at 30 and no slower than it was: let it run again.
     heldMs += dtMs;
-    if (gauge && !pressureHot && heldMs >= probeMs && slowness() > 0 && slowness() < HEAT.eased) {
+    if (gauge && !pressureHot && slowness() > 0 && (heldMs >= probeMs && slowness() < HEAT.eased || heldMs >= HEAT.probe && slowness() < HEAT.well)) {
       probeMs = Math.min(HEAT.probeMost, probeMs * 2);
       setStage(1, 'not-slowed', avgWork);
       return activeProfile();

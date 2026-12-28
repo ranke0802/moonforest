@@ -43,6 +43,17 @@ export function blocksView(camera, target, min, max, padding = .18) {
 // over half a phone's screen, and over her, was no better than the roof. The low rim says where the wall still is.
 export const STUB_HEIGHT=.7;
 const STUB_KINDS=new Set(['tree','building','tower','landmark','wall']);
+// The one old oak they sit under (E25): three metres of roots with nothing over them were a brown lump beside the two (2026-12-29). Where only its leaves go
+// because they fill the picture, its trunk stays whole up to where the leaves begin: no dots on it. Standing between the eye and her it goes like every other tree.
+const TRUNK_KEPT=new Set(['lookout-oak']),TRUNK=Object.freeze({from:4.3,to:4.8,steps:64,reach:3.4});
+// Its foot is wide: when the way from the lens to her passes this near its middle, it lies over the foreground.
+function trunkInWay(tree,camera,player){
+  const cx=(tree.minX+tree.maxX)/2-camera.x,cz=(tree.minZ+tree.maxZ)/2-camera.z,dx=player.x-camera.x,dz=player.z-camera.z,long=dx*dx+dz*dz;
+  const t=long>0?Math.max(0,Math.min(1,(cx*dx+cz*dz)/long)):0,x=cx-dx*t,z=cz-dz*t;
+  return x*x+z*z<TRUNK.reach*TRUNK.reach;
+}
+/** What the shader gets for such a tree: how much of the trunk stays (0 to 1) and its coverage in one number below zero. */
+export const trunkCoverage=(value,trunk=0)=>-(1+Math.round(trunk*TRUNK.steps)+value/2),readCoverage=value=>value<0?(-value-1-Math.floor(-value-1))*2:value;
 /** Only what is tall keeps one: of a bush or a pile of wood it would be nearly all. */
 export const keepsStub=(world,category,id)=>world?.gameplayV03===true&&(STUB_KINDS.has(category)||TALL_PROPS.has(id));
 // Screen-door transparency keeps opaque depth testing and native GPU instances.
@@ -57,6 +68,7 @@ class TreeCoverage extends MaterialPluginBase {
         varying float vTreeCoverage;
         #ifdef MOONFOREST_TREE_STUB
         varying float vTreeHigh;
+        varying float vTreeTrunk;
         #endif
         #ifdef INSTANCES
         attribute float treeCoverage;
@@ -64,11 +76,15 @@ class TreeCoverage extends MaterialPluginBase {
       CUSTOM_VERTEX_MAIN_BEGIN: `
         vTreeCoverage = 1.0;
         #ifdef INSTANCES
-        vTreeCoverage = treeCoverage;
+        vTreeCoverage = treeCoverage < 0.0 ? fract(-treeCoverage) * 2.0 : treeCoverage;
         #endif`,
       CUSTOM_VERTEX_MAIN_END: `
         #ifdef MOONFOREST_TREE_STUB
         vTreeHigh = worldPos.y - finalWorld[3].y;
+        vTreeTrunk = 0.0;
+        #ifdef INSTANCES
+        vTreeTrunk = treeCoverage < 0.0 ? floor(-treeCoverage - 1.0) / ${TRUNK.steps.toFixed(1)} : 0.0;
+        #endif
         #endif`,
     };
     if (type === 'fragment') return {
@@ -76,6 +92,7 @@ class TreeCoverage extends MaterialPluginBase {
         varying float vTreeCoverage;
         #ifdef MOONFOREST_TREE_STUB
         varying float vTreeHigh;
+        varying float vTreeTrunk;
         #endif
         float treeBayer2(vec2 p) { return 2.0 * mod(p.x + p.y, 2.0) + mod(p.y, 2.0); }`,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
@@ -83,7 +100,8 @@ class TreeCoverage extends MaterialPluginBase {
           vec2 p = mod(floor(gl_FragCoord.xy), 4.0);
           float threshold = (4.0 * treeBayer2(mod(p, 2.0)) + treeBayer2(floor(p / 2.0)) + 0.5) / 16.0;
           #ifdef MOONFOREST_TREE_STUB
-          if (vTreeHigh > ${STUB_HEIGHT.toFixed(2)} && vTreeCoverage < threshold) discard;
+          float kept = max(vTreeCoverage, vTreeTrunk * (1.0 - smoothstep(${TRUNK.from.toFixed(2)}, ${TRUNK.to.toFixed(2)}, vTreeHigh)));
+          if (vTreeHigh > ${STUB_HEIGHT.toFixed(2)} && kept < threshold) discard;
           #else
           if (vTreeCoverage < threshold) discard;
           #endif
@@ -106,8 +124,10 @@ export const NEAR_LENS_ASSETS=new Set(['bush','forest-05-thorn-bramble','rail-fe
 // What a wall is made of never goes for the lens' sake alone: behind it lies a room or the other side of a yard.
 const STRUCTURE_KINDS=new Set(['building','tower','wall','landmark']),STRUCTURE_CATEGORIES=new Set(['building','tower','wall','defense','background','ground']);
 /** Written on a placement's root: how its scenery makes way (viewCrown, viewNear). Caves keep their own camera and walls. */
-export function viewRole(world,kind,category,id){
+// placed: which one of them it is.
+export function viewRole(world,kind,category,id,placed=null){
   const role={};
+  if(world?.gameplayV03===true&&TRUNK_KEPT.has(placed))role.viewTrunk=true;
   if(kind==='tree'||category==='tree')role.viewCrown=true;
   if(world?.gameplayV03!==true||world.cave)return role;
   if(NEAR_LENS_ASSETS.has(id))role.viewNear='only';
@@ -139,9 +159,11 @@ const NEAR_HASTE=2.5;
 function stepCoverage(trees,step){
   for (let t=0,len=trees.length;t<len;t++) {
     const tree=trees[t];
-    if (tree.coverage === tree.target) continue;
+    const stands = tree.trunk && (tree.whole || tree.target === 1) ? 1 : 0;
+    if (tree.coverage === tree.target && (!tree.trunk || tree.stands === stands)) continue;
+    if (tree.trunk) tree.stands += Math.sign(stands - tree.stands) * Math.min(step, Math.abs(stands - tree.stands));
     tree.coverage += Math.sign(tree.target - tree.coverage) * Math.min(tree.atLens ? step * NEAR_HASTE : step, Math.abs(tree.target - tree.coverage));
-    for (let m=0,meshes=tree.meshes;m<meshes.length;m++) meshes[m].instancedBuffers.treeCoverage = tree.coverage;
+    for (let m=0,meshes=tree.meshes;m<meshes.length;m++) meshes[m].instancedBuffers.treeCoverage = tree.trunk ? trunkCoverage(tree.coverage,tree.stands) : tree.coverage;
   }
 }
 export class TreeOcclusion {
@@ -186,7 +208,7 @@ export class TreeOcclusion {
       // Trees only: the crown part of the box (above the trunk, corners cut).
       const crown=root.metadata?.viewCrown===true?{minX:minX+(maxX-minX)*CROWN_INSET,maxX:maxX-(maxX-minX)*CROWN_INSET,minY:minY+(maxY-minY)*CROWN_TRUNK,maxY,minZ:minZ+(maxZ-minZ)*CROWN_INSET,maxZ:maxZ-(maxZ-minZ)*CROWN_INSET}:null;
       const old=this.byRoot.get(root),index=old?.index??this.trees.length;
-      const tree={meshes,parts,min,max,minX,minY,minZ,maxX,maxY,maxZ,crown,near:root.metadata?.viewNear!==undefined,nearOnly:root.metadata?.viewNear==='only',atLens:old?.atLens??false,linger:old?.linger??0,index,coverage:old?.coverage??1,target:old?.target??1};
+      const tree={meshes,parts,min,max,minX,minY,minZ,maxX,maxY,maxZ,crown,near:root.metadata?.viewNear!==undefined,nearOnly:root.metadata?.viewNear==='only',trunk:root.metadata?.viewTrunk===true,atLens:old?.atLens??false,whole:old?.whole??false,stands:old?.stands??1,linger:old?.linger??0,index,coverage:old?.coverage??1,target:old?.target??1};
       const need=(index+1)*4;
       if(need>this.treeBounds.length){
         let cap=Math.max(64,this.treeBounds.length);
@@ -195,7 +217,7 @@ export class TreeOcclusion {
       }
       const b=index*4;
       this.treeBounds[b]=minX;this.treeBounds[b+1]=maxX;this.treeBounds[b+2]=minZ;this.treeBounds[b+3]=maxZ;
-      for(const mesh of meshes)mesh.instancedBuffers.treeCoverage=tree.coverage;
+      for(const mesh of meshes)mesh.instancedBuffers.treeCoverage=tree.trunk?trunkCoverage(tree.coverage,tree.stands):tree.coverage;
       this.byRoot.set(root,tree);
       this.trees[index]=tree;
     }
@@ -253,6 +275,10 @@ export class TreeOcclusion {
     return false;
   }
   checkTargets(camera,player,dimensions,lens=null) {
+    this.sortTargets(camera,player,dimensions,lens);
+    for(let t=0,trees=this.trees;t<trees.length;t++){const tree=trees[t];if(tree.trunk&&tree.whole&&trunkInWay(tree,camera,player))tree.whole=false;}
+  }
+  sortTargets(camera,player,dimensions,lens) {
     const camX=camera.x,camY=camera.y,camZ=camera.z,plX=player.x,plY=player.y,plZ=player.z;
     this.head._x=plX;this.head._y=plY+dimensions.headHeight;this.head._z=plZ;this.head._isDirty=true;
     this.chest._x=plX;this.chest._y=plY+dimensions.chestHeight;this.chest._z=plZ;this.chest._isDirty=true;
@@ -270,18 +296,18 @@ export class TreeOcclusion {
     const trees=this.trees,bounds=this.treeBounds,depth=lens?lensDepth(lens,plX,plY+dimensions.chestHeight,plZ)-CROWN_SHARE.nearer:0,reach=CROWN_SHARE.reach,far=LENS_NEAR.far;
     for (let t=0,b=0,len=trees.length;t<len;t++,b+=4) {
       const tree=trees[t],held=tree.target===0;
-      tree.atLens=false;
+      tree.atLens=false;tree.whole=false;
       // 0.4: a crown that fills a corner of the picture, though nobody stands behind it (crown-share.js).
       // Once gone it is held until its middle is as far off as she is: at that border it came and went with every step.
       const over=tree.crown;
       if(lens&&over&&camX>bounds[b]-reach&&camX<bounds[b+1]+reach&&camZ>bounds[b+2]-reach&&camZ<bounds[b+3]+reach){
         const share=crownShare(lens,(over.minX+over.maxX)/2,(over.minY+over.maxY)/2,(over.minZ+over.maxZ)/2,(over.maxX-over.minX+over.maxZ-over.minZ+over.maxY-over.minY)/6,held?depth+CROWN_SHARE.nearer:depth);
-        if(share>(held?CROWN_SHARE.back:CROWN_SHARE.out)){tree.target=0;continue;}
+        if(share>(held?CROWN_SHARE.back:CROWN_SHARE.out)){tree.target=0;tree.whole=true;continue;}
       }
       // 0.4 (2026-12-28, user: leaves over the whole picture though she stood in the open): whatever hangs right before the lens.
-      if(lens&&tree.near&&camX>bounds[b]-far&&camX<bounds[b+1]+far&&camZ>bounds[b+2]-far&&camZ<bounds[b+3]+far&&this.coversLens(tree,camera,lens,held,depth+CROWN_SHARE.nearer)){tree.target=0;tree.atLens=true;tree.linger=LENS_NEAR.linger;continue;}
+      if(lens&&tree.near&&camX>bounds[b]-far&&camX<bounds[b+1]+far&&camZ>bounds[b+2]-far&&camZ<bounds[b+3]+far&&this.coversLens(tree,camera,lens,held,depth+CROWN_SHARE.nearer)){tree.target=0;tree.atLens=tree.whole=true;tree.linger=LENS_NEAR.linger;continue;}
       // Between two sprays of leaves the lens is free for a step: that is no reason to bring them back.
-      if(tree.linger>0){tree.linger--;tree.target=0;continue;}
+      if(tree.linger>0){tree.linger--;tree.target=0;tree.whole=true;continue;}
       if(tree.nearOnly){if(tree.target!==1)tree.target=1;continue;}
       if(maxX<bounds[b]||minX>bounds[b+1]||maxZ<bounds[b+2]||minZ>bounds[b+3]){if(tree.target!==1)tree.target=1;continue;}
       // A camera inside a crown sees leaves across the whole screen even

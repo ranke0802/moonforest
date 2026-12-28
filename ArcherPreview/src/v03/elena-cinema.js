@@ -352,15 +352,16 @@ export function createRift(scene){
    }
   },
   // Vertical amethyst/crimson veil & transmutation aura for Elena's turn, Joachim's shroud, and departure dissolve.
-  setPillar(x,y,z,strength,{height=2.4,radius=1.1,glow=1.15,time=null,crimson=false,deep=false,seal=false}={}){
+  setPillar(x,y,z,strength,{height=2.4,radius=1.1,glow=1.15,time=null,crimson=false,deep=false,seal=false,motes=false}={}){
    const visible=strength>.01;
    if(visible!==pillarShown){pillarShown=visible;pillar.setEnabled(visible);}
    const wantSeal=visible&&seal;
    if(wantSeal!==sealShown){
     sealShown=wantSeal;
     groundGlow.setEnabled(wantSeal||shown);
-    if(!shown)shards.setEnabled(wantSeal);
    }
+   // motes: the grains of light alone, without anything on the floor (what is left of the witch as she comes apart).
+   if(!shown){const wantMotes=visible&&(seal||motes);if(shards.isEnabled()!==wantMotes)shards.setEnabled(wantMotes);}
    if(!visible)return;
    const t=Number.isFinite(time)?time:clock;
    const colA=crimson?turnColA:deep?deepColA:defaultColA,colB=crimson?turnColB:deep?deepColB:defaultColB;
@@ -371,6 +372,8 @@ export function createRift(scene){
     groundGlow.position.set(x,y,z);groundGlow.scaling.set(radius*1.65,1,radius*1.65);
     groundGlow._riftTime=t;groundGlow._riftGlow=glow*1.15;groundGlow._riftAlpha=Math.min(1,strength*1.1);
     groundGlow._riftColA=colA;groundGlow._riftColB=colB;
+   }
+   if(seal||motes){
     if(!shown){
      shards.position.set(x,y,z);shards.scaling.setAll(1);
      moteMat.setFloat('riftTime',t*1.35);moteMat.setFloat('riftHeight',height);moteMat.setFloat('riftRadius',radius*1.15);
@@ -379,6 +382,7 @@ export function createRift(scene){
    }
   },
   hide(){
+   if(!shown)shards.setEnabled(false);
    if(shown){shown=false;mesh.setEnabled(false);shards.setEnabled(false);groundGlow.setEnabled(false);}
    if(pillarShown){pillarShown=false;pillar.setEnabled(false);}
    if(sealShown){sealShown=false;groundGlow.setEnabled(false);shards.setEnabled(false);}
@@ -389,5 +393,27 @@ export function createRift(scene){
     Promise.all([material.forceCompilationAsync(mesh),moteMat.forceCompilationAsync(shards),veilMat.forceCompilationAsync(groundGlow),veilMat.forceCompilationAsync(pillar)]).catch(()=>{}));
   },
   dispose(){mesh.dispose();shards.dispose();groundGlow.dispose();pillar.dispose();material.dispose();moteMat.dispose();veilMat.dispose();},
+ };
+}
+
+// ── The long shadow of somebody who stands before the tear ─────────────────────────────────────
+// Laid flat on the stone and drawn out from her feet: a head, shoulders, a wide hem, its edge soft (alpha of the corners, no texture). One mesh, one draw while shown.
+const FIGURE=[[0,.20],[.10,.36],[.30,.33],[.55,.25],[.70,.27],[.78,.22],[.82,.10],[.87,.13],[.94,.12],[1,.02]];// [share of its length, half its width]
+export function createLongShadow(scene){
+ const data=new VertexData(),positions=[],colors=[],indices=[],SOFT=[[-1.45,0],[-.72,1],[0,1],[.72,1],[1.45,0]],rows=30;
+ for(let i=0;i<=rows;i++){
+  const t=i/rows;let k=0;while(k+2<FIGURE.length&&t>FIGURE[k+1][0])k++;const [a,w0]=FIGURE[k],[b,w1]=FIGURE[k+1],u=Math.max(0,Math.min(1,(t-a)/(b-a))),w=w0+(w1-w0)*u*u*(3-2*u),fade=(1-.55*t)*Math.min(1,(1-t)*9);
+  for(const [side,dark] of SOFT){positions.push(side*w,0,t);colors.push(0,0,0,dark*fade);}
+ }
+ for(let i=0;i<rows;i++)for(let j=0;j<4;j++){const a=i*5+j;indices.push(a,a+1,a+5,a+1,a+6,a+5);}
+ data.positions=positions;data.colors=colors;data.indices=indices;
+ const mesh=new Mesh('v03-elena-long-shadow',scene),material=new StandardMaterial('v03-elena-long-shadow',scene);data.applyToMesh(mesh);
+ material.disableLighting=true;material.diffuseColor=material.specularColor=Color3.Black();material.emissiveColor=Color3.FromHexString('#0a0416');material.backFaceCulling=false;material.disableDepthWrite=true;material.zOffset=-2;
+ mesh.material=material;mesh.hasVertexAlpha=true;mesh.isPickable=false;mesh.applyFog=false;mesh.setEnabled(false);let shown=false;
+ return {mesh,
+  // From her feet, `long` metres toward yaw; dark: 0..1.
+  set(x,y,z,yaw,long,dark){const on=dark>.01&&long>.05;if(on!==shown){shown=on;mesh.setEnabled(on);}if(!on)return;mesh.position.set(x,y+.014,z);mesh.rotation.y=yaw;mesh.scaling.set(1+.10*long,1,long);mesh.visibility=dark;},
+  hide(){if(shown){shown=false;mesh.setEnabled(false);}},
+  prepare(){return material.forceCompilationAsync(mesh).catch(()=>{});},dispose(){mesh.dispose();material.dispose();},
  };
 }

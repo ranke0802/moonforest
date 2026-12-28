@@ -2,12 +2,33 @@
 // A row: [speaker, picture, ko, en, ja, zh, vi]. picture: a painting's name, 1 = her portrait before the fall, 0 = the
 // speaker's own. An object between rows is a cue for the stage of the line after it (party/stage-director.js).
 export const ACT1=Object.freeze({
+ // How the chapter begins (user 2026-12-28): from where chapter 1 left her to the same road a year before (party/spring-film.js). What flower it is nobody says: the player digs
+ // it up himself on the hill (E25). It goes on by itself (auto: seconds after a line stands there, dialogue.js), a press is quicker.
+ 'c2-prologue':[
+  {black:1,sound:"heart",auto:2},
+  ["엘레나",1,"…요아힘도 같이 가는 거지?","…Joachim is coming too, isn’t he?","…ヨアヒムも、一緒なんでしょう？","……约阿希姆也一起走，对吧？","…Joachim cũng đi cùng, phải không?"],
+  {auto:2.2},
+  ["비비앙",0,"그래. 도착하면 깨워 줄 테니까 눈 감고 있어.","Yes. I’ll wake you when we’re there. Keep your eyes closed.","ええ。着いたら起こしてあげるから、目を閉じていなさい。","嗯。到了我会叫醒你，闭上眼睛吧。","Ừ. Đến nơi ta sẽ gọi dậy. Cứ nhắm mắt đi."],
+  {set:"ride",cam:"hand",hour:23.2,auto:4.6},
+  ["엘레나",1,"(말라 버린 꽃 한 송이를 꼭 쥐고 있었다.)","(I was holding tight to a single dried flower.)","（枯れてしまった花を一輪、ぎゅっと握っていた。）","（我紧紧握着一朵干枯的花。）","(Tôi nắm chặt một bông hoa đã khô.)"],
+  {cam:"bloom",auto:3.4},
+  ["엘레나",1,"(그해 봄에는 이 길이 온통 꽃이었다.)","(That spring, this whole road was in flower.)","（あの年の春、この道は花でいっぱいだった。）","（那年春天，这条路上开满了花。）","(Mùa xuân năm ấy, cả con đường này nở đầy hoa.)"],
+  {before:{seconds:9.4,sound:"whinny"},title:1,auto:3.6},
+  ["",0,"2장 · 엘레나의 봄","Chapter 2 · Elena’s Spring","2章 · エレナの春","第2章 · 艾莲娜的春天","Chương 2 · Mùa xuân của Elena"],
+ ],
+ // Seen to its end before: the flower, the road, the name of the chapter.
+ 'c2-prologue-again':[
+  {set:"ride",cam:"bloom",hour:23.2,auto:2.4},
+  ["엘레나",1,"(그해 봄에는 이 길이 온통 꽃이었다.)","(That spring, this whole road was in flower.)","（あの年の春、この道は花でいっぱいだった。）","（那年春天，这条路上开满了花。）","(Mùa xuân năm ấy, cả con đường này nở đầy hoa.)"],
+  {before:{seconds:9,sound:"whinny"},title:1,auto:3},
+  ["",0,"2장 · 엘레나의 봄","Chapter 2 · Elena’s Spring","2章 · エレナの春","第2章 · 艾莲娜的春天","Chương 2 · Mùa xuân của Elena"],
+ ],
  'c2-wagon':[
-  // Shot for shot the opening of chapter 1 (stage.js ride): from high over the plains, the two on the bench, the driver, the edge of
-  // the trees where nobody stands yet. There the wolf came; here a horse goes lame.
-  {set:"ride",cam:"plains",hold:5.4,then:"bed"},
+  // Until 2026-12-28 these were the pictures of chapter 1, one for one, from high over the plains on. Now it begins at her: her hands on the bag with the violet ribbon that
+  // she will tie on his arm, then the two on the bench, and the road as they see it from under the canvas.
+  {set:"ride",cam:"lap",hold:3.6,then:"bed"},
   ["마부",0,"아가씨, 다 왔소. 저 언덕만 넘으면 몬트하임이라오.","Nearly there, miss. Mondheim is just over that hill.","お嬢さん、もうすぐだよ。あの丘を越えりゃモントハイムさ。","姑娘，快到了。翻过那座山坡就是蒙特海姆。","Sắp đến rồi cô ơi. Qua ngọn đồi kia là Mondheim đấy."],
-  {cam:"driver"},
+  {cam:"within"},
   ["마부",0,"꽃철에 딱 맞춰 왔소. 이 길은 일 년에 열흘만 이렇다오.","You came right on time for the blossoms. This road only looks like this ten days a year.","ちょうど花の盛りに来なすったね。この道がこうなるのは、年に十日だけだよ。","你来得正是花季。这条路一年里只有十天是这副模样。","Cô đến đúng mùa hoa rồi đấy. Con đường này mỗi năm chỉ được mười ngày như thế thôi."],
   {cam:"pass",e:{face:"smile",look:"driver"}},
   ["엘레나",1,"열흘이요? 그럼 저는 운이 좋네요.","Ten days? Then I’m lucky.","十日だけ？じゃあ、私は運がいいですね。","只有十天？那我运气真好。","Mười ngày thôi ạ? Vậy là tôi may mắn rồi."],
@@ -57,18 +78,49 @@ export const ACT1=Object.freeze({
  ],
  'c2-halian-call':[["할리안",0,"이쪽입니다, 성녀님.","This way, Saint.","こちらです、聖女様。","这边，圣女大人。","Lối này, thưa Thánh nữ."]],
  'c2-herbalist':[
-  // They meet for the first time (user 2026-12-23: Jena spoke like somebody who had worked with her for days). An afternoon goes by in it.
+  // They meet for the first time (user 2026-12-23: Jena spoke like somebody who had worked with her for days), and there is no time for it: first the one who is worst off
+  // (user 2026-12-28: "처음에 성녀가 물 못데우는 뻘짓하는데 그러지말고 병자부터 치료하고 그 이후에 어설픈 행동 하는걸로 바꿔줘").
   ["약초사",0,"내일 오신다고 들었는데… 어, 성녀님이세요? 저, 제나라고 해요. 여기 약제사예요.","They told me tomorrow… oh. Are you the Saint? I’m, um, Jena. The apothecary here.","明日いらっしゃるって聞いてたのに…え、聖女様ですか？あの、ジェナです。ここの薬師です。","不是说明天才到吗……啊，您就是圣女大人？那个，我叫婕娜，是这里的药剂师。","Tôi nghe nói mai mới đến mà… Ơ, là Thánh nữ ạ? Tôi, tôi là Jena. Dược sư ở đây ạ."],
   {e:{face:"smile"}},
-  ["엘레나",1,"엘레나예요. 다친 분들부터 볼게요. 저는 뭘 하면 될까요?","I’m Elena. Let me see the wounded first. What can I do?","エレナです。怪我をした方から診ますね。私は何をすればいいですか？","我是艾莲娜。先看伤员吧。我该做什么？","Tôi là Elena. Cho tôi xem người bị thương trước. Tôi nên làm gì ạ?"],
-  ["약초사",0,"서, 성녀님이 하실 일은 아닌데… 그럼 물만 좀 봐 주세요. 붕대는 제가 빨게요. 손대지 마시고요!","S-Saints shouldn’t have to… just the water, then, please. I’ll wash the bandages. Don’t you touch them!","せ、聖女様のなさることじゃ…じゃあ、お湯だけお願いします。包帯は私が洗いますから。お手を触れずに！","圣、圣女大人哪能干这个……那就请您看着水吧。绷带我来洗，您千万别动手！","V-việc này đâu phải của Thánh nữ… Vậy xin trông giúp nồi nước ạ. Băng để tôi giặt, xin đừng đụng tay!"],
-  {e:{face:"surprised"}},
+  ["엘레나",1,"엘레나예요. 제일 급한 분부터 볼게요. 누구예요?","I’m Elena. Let me see the most urgent one first. Who is it?","エレナです。いちばん急ぐ方から診ますね。どなたですか？","我是艾莲娜。先看最急的吧。是哪一位？","Tôi là Elena. Cho tôi xem người nguy cấp nhất trước. Là ai ạ?"],
+  {e:{face:"worried"}},
+  ["약초사",0,"다른 분들은 괜찮은데, 아이가 하나 있어요. 울타리를 넘다 긁힌 상처가 곪아서 열이 안 내려요.","The others are holding up, but there’s a boy. He cut himself climbing a fence, it festered, and his fever won’t come down.","ほかの方たちは大丈夫なんですが、子どもがひとり。柵を越えるときに擦った傷が膿んで、熱が下がらないんです。","其他人都还好，可是有个孩子。翻篱笆时划伤的地方化了脓，烧一直不退。","Những người khác thì không sao, nhưng có một đứa bé. Cháu trèo rào bị xước, vết thương mưng mủ nên sốt mãi không hạ."],
+  ["약초사",0,"약도 다 써 봤어요. 이쪽이에요, 빨리요!","I’ve tried every medicine I have. This way, quickly!","薬も全部試しました。こっちです、早く！","药也全试过了。这边，快！","Thuốc gì tôi cũng thử cả rồi. Lối này, nhanh lên ạ!"],
+ ],
+ // By the cot in the ward. The boy is one of Baltan's two pupils (data/trainees.js): from the next morning on he stands before his post again.
+ 'c2-ward':[
+  {set:"cot",cam:"wide",e:{face:"worried"}},
+  ["약초사",0,"아까부터는 불러도 대답을 안 해요.","For a while now he hasn’t answered when I call him.","さっきから、呼んでも返事をしないんです。","刚才起，叫他也不答应了。","Từ nãy đến giờ gọi cháu cũng không thưa."],
+  {cam:"boy"},
+  ["꼬마 훈련병",0,"…추워요…","…I’m cold…","…さむい…","……好冷……","…Lạnh quá…"],
+  {cam:"e"},
+  ["엘레나",1,"응, 춥지. 조금만 참아. 금방 따뜻해질 거야.","I know, you’re cold. Just a little longer. You’ll be warm soon.","うん、寒いよね。もう少しだけ我慢してね。すぐあったかくなるから。","嗯，很冷吧。再忍一下下，马上就暖和了。","Ừ, lạnh lắm phải không. Ráng một chút thôi. Sẽ ấm ngay mà."],
+  {cam:"hands",e:{look:"arm"}},
+  ["엘레나",1,"(옷깃 아래 상처가 벌겋게 부어 있었다. 손을 대기도 전에 열이 느껴졌다.)","(Under his collar the wound was red and swollen. I could feel the heat of it before I touched him.)","（襟の下の傷は赤く腫れていた。触れる前から、熱が伝わってきた。）","（衣领下的伤口又红又肿。手还没碰到，就感觉到了热度。）","(Vết thương dưới cổ áo sưng đỏ. Tay tôi chưa chạm vào đã thấy nóng.)"],
+ ],
+ 'c2-eased':[
+  {set:"cot",cam:"boy",g:{pose:"abedWake",look:"e"},e:{pose:"besideBed",look:"g"}},
+  ["꼬마 훈련병",0,"…어? 안 추워요.","…Oh? I’m not cold any more.","…あれ？ さむくない。","……咦？不冷了。","…Ơ? Hết lạnh rồi."],
+  {cam:"e",e:{face:"smile"}},
+  ["엘레나",1,"다행이다. 어디 아픈 데는 없어?","Thank goodness. Does it hurt anywhere?","よかった。どこか痛いところはない？","太好了。有没有哪里疼？","May quá. Em có đau ở đâu không?"],
+  {cam:"boy"},
+  ["꼬마 훈련병",0,"배고파요.","I’m hungry.","おなかすいた。","我饿了。","Em đói."],
+  {cam:"wide",e:{face:"warm"}},
+  ["약초사",0,"상처가 아물었어요. 열도… 열도 내렸어요!","The wound has closed. And the fever… the fever’s gone!","傷がふさがってます。熱も…熱も下がりました！","伤口合上了。烧也……烧也退了！","Vết thương khép lại rồi. Sốt cũng… sốt cũng hạ rồi!"],
+  {cam:"n",n:{look:"e"}},
+  ["약초사",0,"…저 지금 우는 거 아니에요. 죽, 죽 끓여 올게요!","…I’m not crying. Porridge. I’ll go and make him some porridge!","…泣いてませんからね。お、お粥を作ってきます！","……我才没有哭呢。粥，我去煮粥！","…Tôi không khóc đâu nhé. Cháo, để tôi đi nấu cháo!"],
+  {black:1},
+  ["",0,"남은 사람들까지 모두 돌보고 나니 어느새 해가 기울어 있었다.","By the time everyone else had been seen to, the sun was already low.","残りの人たちもみんな診終えた頃には、もう日が傾いていた。","等其他人也都照料完，太阳已经偏西了。","Chăm sóc xong cả những người còn lại thì mặt trời đã xế."],
+  // And only then the kettle.
+  {set:"kettle",cam:"two",hour:16.4,e:{face:"neutral"}},
+  ["약초사",0,"이제 붕대만 갈면 끝이에요. 붕대는 제가 빨 테니까, 성녀님은 물 좀 데워 주실래요?","Only the bandages left. I’ll wash them, so could you warm some water, Saint?","あとは包帯を替えるだけです。包帯は私が洗いますから、聖女様はお湯を沸かしてもらえますか？","只剩换绷带了。绷带我来洗，圣女大人能帮忙烧点水吗？","Chỉ còn thay băng nữa là xong. Băng để tôi giặt, Thánh nữ đun giúp nồi nước được không ạ?"],
+  {cam:"e",e:{face:"smile",look:"down"}},
   ["엘레나",1,"물은 자신 있어요. …앗, 뜨거.","Water I can manage. …Ow, hot.","お湯なら任せてください。…あつっ。","水我还是有把握的。……啊，好烫。","Nước thì tôi làm được. …Á, nóng."],
-  ["",0,"다친 사람을 모두 돌보고 나니 어느새 해가 기울어 있었다. 그때까지도 나는 물 온도를 제대로 맞추지 못해 제나를 몇 번이나 불렀다.","By the time the last of the wounded had been seen to, the sun was already low. I still couldn’t get the water right, and had called Jena over more than once.","怪我人をみんな診終えた頃には、もう日が傾いていた。それでも私はお湯の加減がうまくいかず、何度もジェナを呼んでいた。","等伤员都照料完，太阳已经偏西了。可我还是掌握不好水温，叫了婕娜好几次。","Chăm sóc xong hết người bị thương thì mặt trời đã xế. Vậy mà tôi vẫn chưa pha được nước cho vừa, cứ phải gọi Jena mấy lần."],
+  {cam:"two",e:{face:"surprised",look:"n"}},
   ["약초사",0,"손목 안쪽을 먼저 대 보세요. 거기가 괜찮으면 상처에도 괜찮아요.","Try the inside of your wrist first. If it’s fine there, it’s fine for a wound.","先に手首の内側を当ててみてください。そこが平気なら、傷にも大丈夫です。","先用手腕内侧试试。那里受得了，伤口也就受得了。","Thử bằng mặt trong cổ tay trước ạ. Chỗ đó chịu được thì vết thương cũng chịu được."],
   {e:{face:"sad"}},
-  ["엘레나",1,"기도는 한 번에 되는데, 물은 왜 안 될까요.","My prayers work the first time. Why won’t water?","お祈りは一回で届くのに、お湯はどうして駄目なんでしょう。","祷告一次就灵，水怎么就不行呢。","Cầu nguyện thì một lần là được, sao nước lại không nhỉ."],
-  {e:{face:"smile"}},
+  ["엘레나",1,"…이번엔 너무 식었어요. 기도는 한 번에 되는데, 물은 왜 안 될까요.","…Now it’s gone too cold. My prayers work the first time. Why won’t water?","…今度はぬるくなりました。お祈りは一回で届くのに、お湯はどうして駄目なんでしょう。","……这回又太凉了。祷告一次就灵，水怎么就不行呢。","…Lần này lại nguội quá. Cầu nguyện thì một lần là được, sao nước lại không nhỉ."],
+  {cam:"n",e:{face:"smile"}},
   ["약초사",0,"성녀님도 못 하시는 게 있구나. …아, 죄송해요. 그게 왠지 안심이 돼서요.","So there are things a Saint can’t do. …Oh, I’m sorry. It’s just a relief, somehow.","聖女様にも、できないことがあるんだ。…あ、すみません。なんだか、ほっとして。","原来圣女大人也有做不来的事呀。……啊，对不起。不知怎么，反倒松了口气。","Hóa ra Thánh nữ cũng có việc không làm được. …A, xin lỗi ạ. Tự nhiên tôi thấy nhẹ cả người."],
  ],
  'c2-alarm':[
@@ -132,7 +184,8 @@ export const ACT1=Object.freeze({
  ],
  'c2-excuse':[
   {set:"ward2",cam:"two",hour:10.5,caption:1,j:{pose:"show",look:"e"},e:{look:"arm"}},
-  ["",0,"다음 날.","The next day.","翌日。","第二天。","Hôm sau."],
+ // The blossoms are gone by then: he has never seen them (data/chapter2.js season), and from here the two ride by that road.
+  ["",0,"며칠이 지났다. 길가의 꽃은 모두 졌다.","A few days went by. The blossoms along the road had all fallen.","数日が過ぎた。道沿いの花は、もうみんな散っていた。","过了几天。路边的花已经全谢了。","Mấy ngày trôi qua. Hoa dọc đường đã rụng hết."],
   ["요아힘","excuse","끈이 풀렸습니다. 그리고 가시가 박혔습니다.","The ribbon came loose. Also, I have a splinter.","紐がほどけました。それと、とげが刺さりました。","带子松了。还有，扎了根刺。","Dải lụa tuột rồi. Với lại tôi bị dằm đâm."],
   ["엘레나","excuse","어디요. …이거요? 안 보이는데요.","Where? …This? I can’t see it.","どこですか。…これ？見えないんですけど。","哪儿？……这个？看不见呀。","Đâu nào. …Cái này á? Tôi có thấy gì đâu."],
   ["요아힘","excuse","아픕니다. 꽤.","It hurts. Quite a bit.","痛いです。けっこう。","很疼。挺疼的。","Đau lắm. Khá đau đấy."],
@@ -147,11 +200,56 @@ export const ACT1=Object.freeze({
   ["엘레나",1,"저도 갈게요. 다치면 바로 봐 드릴 수 있잖아요.","I’m coming, too. If you get hurt, I can see to it right away.","私も行きます。怪我をしても、すぐに診られるでしょう。","我也去。您要是受伤，我马上就能看。","Tôi cũng đi. Nếu anh bị thương thì tôi xem được ngay mà."],
   ["요아힘",0,"…그럼 제 뒤에 계십시오.","…Then stay behind me.","…では、俺の後ろにいてください。","……那请您待在我身后。","…Vậy thì người đứng sau tôi nhé."],
  ],
+ // On their way out of the village, over the play. They go there themselves (user 2026-12-28: "대장장이에게 부탁받고 바로 마물의 숲으로 이동함. 이런거 없애줘").
+ 'c2-coal-out':[
+  ["엘레나",1,"숯이 없으면 대장간이 멈추는 거예요?","Does the forge stop without charcoal?","炭がないと、鍛冶場は止まってしまうんですか？","没有木炭，铁匠铺就得停工吗？","Không có than thì lò rèn phải nghỉ ạ?"],
+  ["요아힘",0,"네. 목책에 박을 못도 못 만듭니다.","Yes. No nails for the palisade, either.","はい。柵に打つ釘も作れません。","是的。连钉木栅的钉子也打不了。","Vâng. Đến đinh đóng hàng rào cũng không làm được."],
+  ["엘레나",1,"그럼 서둘러야겠네요.","Then we had better hurry.","じゃあ、急がないと。","那得赶快了。","Vậy thì phải nhanh lên thôi."],
+ ],
+ // The first time they ride together (user 2026-12-28). Until then it was in E25, for the herbs.
+ 'c2-horse-call':[
+  {set:"roadside",cam:"two"},
+  ["요아힘",0,"숲까지는 말을 타고 가시죠. 휘파람을 불면 옵니다.","Let’s ride to the forest. The horse comes when I whistle.","森までは馬で行きましょう。口笛を吹けば来ます。","去林子就骑马吧。一吹口哨它就来。","Ta cưỡi ngựa đến rừng nhé. Tôi huýt sáo là nó tới."],
+  {e:{face:"surprised"}},
+  ["엘레나",1,"…둘이서요?","…The two of us?","…二人で、ですか？","……两个人一起？","…Hai người ạ?"],
+  {cam:"j",j:{face:"shy"}},
+  ["요아힘",0,"한 필뿐이라서요. 불편하시면 저는 걷겠습니다.","There’s only the one. If you’d rather not, I can walk.","一頭しかいないので。お嫌でしたら、俺は歩きます。","只有这一匹。您要是觉得不方便，我走着去。","Chỉ có một con thôi. Nếu người ngại thì tôi đi bộ."],
+  {cam:"two",e:{face:"smile"},j:{face:"neutral"}},
+  ["엘레나",1,"아니에요, 같이 타요. …그런데 저, 말에 타는 건 처음이에요.","No, let’s ride together. …Only, I’ve never been on a horse before.","いえ、一緒に乗りましょう。…ただ私、馬に乗るのは初めてなんです。","不用，一起骑吧。……不过，我还是第一次骑马。","Không đâu, cùng cưỡi đi ạ. …Có điều tôi chưa cưỡi ngựa bao giờ."],
+  {j:{face:"smile"}},
+  ["요아힘",0,"제가 앞에 타겠습니다.","I’ll sit in front.","俺が前に乗ります。","我坐前面。","Tôi sẽ ngồi phía trước."],
+ ],
+ // On the horse, over the play: the first ride.
+ 'c2-ride':[
+  ["엘레나",1,"저, 어디를 잡아야 해요?","Um, what do I hold on to?","あの、どこにつかまればいいですか？","那个，我该抓哪里？","Ừm, tôi phải bám vào đâu ạ?"],
+  ["요아힘",0,"안장 뒤에 고리가 있을 겁니다.","There should be a ring behind the saddle.","鞍の後ろに輪があるはずです。","马鞍后面应该有个环。","Phía sau yên chắc có cái vòng."],
+  ["엘레나",1,"없는데요.","There isn’t.","ありませんけど。","没有呀。","Không có đâu ạ."],
+  ["요아힘",0,"…그럼 제 허리를 잡으십시오.","…Then hold on to my waist.","…では、俺の腰につかまってください。","……那请抓住我的腰。","…Vậy thì người ôm lấy eo tôi."],
+  ["엘레나",1,"…이렇게요?","…Like this?","…こう、ですか？","……这样吗？","…Thế này ạ?"],
+  ["요아힘",0,"네. 꽉 잡으십시오. 떨어지면 큰일 납니다.","Yes. Hold tight. You don’t want to fall.","はい。しっかりつかまって。落ちたら大変です。","对。请抓紧。摔下去可不得了。","Vâng. Bám chặt vào. Ngã thì nguy lắm."],
+ ],
+ // Where the wood begins they get down: he says so as they ride in.
+ 'c2-edge-down':[
+  ["요아힘",0,"여기서부터는 걸어서 가시죠. 말이 겁을 먹습니다.","We go on foot from here. The horse would shy.","ここからは歩いて行きましょう。馬が怯えます。","从这里开始走过去吧。马会受惊的。","Từ đây ta đi bộ thôi. Ngựa hoảng mất."],
+  ["엘레나",1,"네. 뒤에 있을게요.","All right. I’ll stay behind you.","はい。後ろにいますね。","好。我待在您后面。","Vâng. Tôi sẽ ở phía sau."],
+ ],
  // Said over the play, the fight just over (party/party-chat.js).
  'c2-coal-walk':[
   ["엘레나",1,"다친 데 없어요?","Are you hurt anywhere?","怪我はないですか？","没受伤吧？","Anh có bị thương ở đâu không?"],
   ["요아힘",0,"없습니다. 성녀님은요?","No. And you, Saint?","ありません。聖女様は？","没有。圣女大人呢？","Không ạ. Còn Thánh nữ?"],
   ["엘레나",1,"저도 괜찮아요.","I’m all right, too.","私も大丈夫です。","我也没事。","Tôi cũng không sao."],
+ ],
+ // On the horse again, going home over the plains: the road without its blossoms. (On the way there the ride was over before it was said.)
+ 'c2-coal-home':[
+  ["엘레나",1,"아까보다는 덜 무섭네요.","It’s less frightening than before.","さっきよりは怖くないです。","没有刚才那么怕了。","Đỡ sợ hơn lúc nãy rồi."],
+  ["요아힘",0,"…아까는 무서우셨습니까?","…You were frightened?","…さっきは、怖かったんですか？","……刚才您害怕了吗？","…Lúc nãy người sợ ạ?"],
+  ["엘레나",1,"조금요. 그래서 꽉 잡았잖아요.","A little. That’s why I held on so tight.","少しだけ。だから、しっかりつかまってたでしょう。","有一点。所以才抓得那么紧呀。","Một chút. Vì thế tôi mới bám chặt thế chứ."],
+  ["엘레나",1,"제가 올 때는 여기가 전부 꽃길이었어요.","When I came, this was all blossoms.","私が来たときは、ここがずっと花の道でした。","我来的时候，这里一路都是花。","Lúc tôi đến, chỗ này toàn là hoa."],
+  ["요아힘",0,"목책에서도 보입니다. 저 멀리가 분홍색이라.","I can see it from the palisade. It turns pink, far off.","柵からも見えます。遠くが桃色になるので。","从木栅上也看得见。远处会变成粉色。","Từ hàng rào cũng thấy được. Đằng xa cứ hồng lên."],
+  ["엘레나",1,"꽃 필 때는 한 번도 안 와 봤어요?","You’ve never come while it’s in flower?","花の頃に来たことは、一度もないんですか？","花开的时候，您一次都没来过？","Lúc hoa nở, anh chưa đến lần nào sao?"],
+  ["요아힘",0,"꽃 필 때는 고블린도 자주 옵니다.","The goblins come often, too, when the trees are in bloom.","花の咲く頃は、ゴブリンもよく来るんです。","花开的时候，哥布林也来得勤。","Mùa hoa nở thì goblin cũng hay đến."],
+  ["엘레나",1,"하루도 못 비워요?","Not even for a day?","一日も空けられないんですか？","一天也走不开吗？","Bỏ một ngày cũng không được ạ?"],
+  ["요아힘",0,"…하루는, 생각해 본 적이 없습니다.","…A day. I’ve never thought about it.","…一日は、考えたことがありませんでした。","……一天。我没想过。","…Một ngày thì tôi chưa từng nghĩ tới."],
  ],
  'c2-coal-done':[
   ["대장장이",0,"벌써 다녀왔냐. 덕분에 불을 안 꺼뜨리게 됐다. 고맙습니다, 성녀님.","Back already? Thanks to you two, my fire won’t go out. I’m grateful, Saint.","もう戻ったのか。おかげで火を落とさずに済む。ありがとうございます、聖女様。","这么快就回来了？多亏你们，炉火不用熄了。谢谢您，圣女大人。","Về rồi đấy à. Nhờ thế mà lò không phải tắt. Cảm ơn Thánh nữ."],

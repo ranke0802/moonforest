@@ -9,7 +9,7 @@ import { cameraRenderPass } from '../src/render-variant-state.js';
 import { applyVillageToon } from '../src/village-toon.js';
 import { prepareTreeOcclusion } from '../src/tree-occlusion.js';
 import { prepareVillageInstancing } from '../src/village-instancing.js';
-import { createV03CaveSanctuary, segmentHitsAabb } from '../src/v03/cave-sanctuary.js';
+import { createV03CaveSanctuary, landmarkSight, segmentHitsAabb, stoneOnLine } from '../src/v03/cave-sanctuary.js';
 import { createElenaDomain, domainTodForHpRatio } from '../src/v03/elena-domain.js';
 import { parseCavePreview, createCavePreviewController } from '../src/v03/cave-preview.js';
 import { CAVE_BOSS } from '../src/witch-cave-layout.js';
@@ -526,7 +526,7 @@ test('0.3 Elena 2P domain enforces strict allowlist isolation (hides chests, roc
   }
 });
 
-test('0.3 cave sightline occlusion hides only camera-blocking rock/wall records without hiding background walls or altars', () => {
+test('the cave sight line takes off an added landmark only when its stone is in the way, and never the rock of the cave itself', () => {
   assert.equal(segmentHitsAabb(0, 2, 10, 0, 0, -10, -1, 0, 4, 1, 6, 6, 0.5), true, 'wall between camera (z=10) and focus (z=0) hits');
   assert.equal(segmentHitsAabb(0, 2, 10, 0, 0, -10, -1, 0, -6, 1, 6, -4, 0.5), false, 'wall behind focus (z=-5) is never culled');
 
@@ -534,36 +534,30 @@ test('0.3 cave sightline occlusion hides only camera-blocking rock/wall records 
   const world = createWorld(engine, { cave: true, gameplayV03: true, touchDevice: false });
   try {
     const sanc = createV03CaveSanctuary(world, { ios: false });
-    const blockingRoot = new TransformNode('cave-wall-front', world.scene);
-    const behindRoot = new TransformNode('cave-wall-back', world.scene);
-    const altarRoot = new TransformNode('cave-altar', world.scene);
-    world.villagePrepared = {
-      records: [
-        { root: blockingRoot, placement: { asset: 'cave-01-eroded-wall' }, min: new Vector3(28, 4, -25), max: new Vector3(30, 12, -23) },
-        { root: behindRoot, placement: { asset: 'cave-01-eroded-wall' }, min: new Vector3(28, 4, -37), max: new Vector3(30, 12, -35) },
-        { root: altarRoot, placement: { asset: 'cave-15-resurrection-altar' }, min: new Vector3(28, 4, -25), max: new Vector3(30, 8, -23) },
-      ],
-    };
+    // The rock of the cave is the solid camera's business (witch-cave-camera.js, v04-cave-rock-stays.test.js).
+    const rockRoot = new TransformNode('cave-wall-front', world.scene);
+    world.villagePrepared = { records: [{ root: rockRoot, placement: { asset: 'cave-01-eroded-wall' }, min: new Vector3(28, 4, -25), max: new Vector3(30, 12, -23) }] };
     world.camera.setTarget(new Vector3(29, 7, -30));
     world.camera.alpha = Math.PI / 2;
     world.camera.beta = Math.PI / 2;
     world.camera.radius = 10;
     world.camera.computeWorldMatrix();
     world.camera.getViewMatrix(true);
+    assert.equal(sanc.updateSightlineOcclusion(new Vector3(29, 6, -30)), 0);
+    assert.equal(rockRoot.isEnabled(), true, 'the rock of the cave stays');
 
-    const hidden = sanc.updateSightlineOcclusion(new Vector3(29, 6, -30));
-    assert.equal(hidden, 1, 'only the single blocking rock wall is culled');
-    assert.equal(blockingRoot.isEnabled(), false, 'blocking rock wall between camera and boss is hidden');
-    assert.equal(behindRoot.isEnabled(), true, 'background wall behind boss remains visible');
-    assert.equal(altarRoot.isEnabled(), true, 'non-wall sanctuary altar is never sightline-culled');
-
-    // Moving camera to a clear angle immediately restores the wall
-    world.camera.alpha = 0;
-    world.camera.computeWorldMatrix();
-    world.camera.getViewMatrix(true);
-    const hiddenAfter = sanc.updateSightlineOcclusion(new Vector3(29, 6, -30));
-    assert.equal(hiddenAfter, 0);
-    assert.equal(blockingRoot.isEnabled(), true, 'blocking wall restores as soon as sightline clears');
+    // A gateway: two posts and a lintel. Its box is mostly the way through it.
+    const gateway = new TransformNode('v03-cave-arch-test', world.scene);
+    for (const [w, h, x, y] of [[1, 4, -2, 2], [1, 4, 2, 2], [5, 1, 0, 4.5]]) {
+      const stone = MeshBuilder.CreateBox('stone', { width: w, height: h, depth: 2 }, world.scene);
+      stone.parent = gateway; stone.position.set(x, y, 0);
+    }
+    const sight = landmarkSight(gateway);
+    assert.equal(sight.parts.length, 3);
+    assert.equal(segmentHitsAabb(0, 2, 6, 0, -.8, -6, sight.minX, sight.minY, sight.minZ, sight.maxX, sight.maxY, sight.maxZ), true, 'she stands in its box');
+    assert.equal(stoneOnLine(sight, 0, 2, 6, 0, 1.2, 0), false, 'in the opening nothing hides her');
+    assert.equal(stoneOnLine(sight, 2, 2, 6, 2, 1.2, -4), true, 'behind a post it does');
+    assert.equal(stoneOnLine(sight, 2, 2, 0, 2, 1.2, 5), true, 'and with the eye inside the post');
     sanc.dispose();
   } finally {
     engine.dispose();

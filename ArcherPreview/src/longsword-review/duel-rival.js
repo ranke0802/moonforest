@@ -210,7 +210,6 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
   let rivalGuardCampSec = 0;
   let lastPlayerGuardId = '';
   let lastRivalGuardId = '';
-  let wrestleCooldown = 0;
   let clinchGraceTimer = 0;
   let wasInClinch = false;
   let aiReactCounter = 0;
@@ -263,63 +262,10 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
     playerBlocks: 0,
     rivalBlocks: 0,
     umschlagenHits: 0,
-    wrestleThrows: 0,
     executions: 0,
     lastBanner: t('spar.intro'),
     bannerTone: 'normal', // 'normal' | 'bind' | 'counter' | 'warn' | 'hit'
   };
-
-  function canWrestleRival(playerPos, bindActive = false, playerState = null) {
-    if (playerLife.state !== 'alive' || rivalLife.state !== 'alive') return false;
-    if (wrestleCooldown > 1e-4) return false;
-    // Wrestling (Ringen) is ONLY possible when body-to-body chest contact is reached (<= 0.88m)!
-    const d = Vector3.Distance(playerPos, pos);
-    return !!(playerState?.active || bindActive) && d <= 0.88;
-  }
-
-  function inflictWrestleThrow(playerPos, bindPhysics, playerCtrl = null, { hadBind = false } = {}) {
-    if (rivalLife.state !== 'alive' || wrestleCooldown > 1e-4) return false;
-    wrestleCooldown = COMBAT_BALANCE.wrestleCooldownSec;
-    // Fair Ringen am Schwert Rule:
-    //   - Succeeds cleanly when blades were bound (`hadBind` or live bind), Rival is staggered/recovering/holding guard/idle!
-    //   - Only gets countered when blindly charging head-on into an ACTIVE incoming sword cut/thrust (`rivalMidStrike`)!
-    const rSt = ctrl.state;
-    const inActiveBind = Boolean(hadBind || bindPhysics?.state?.active || rSt.mode === 'lever_clash');
-    const rivalStaggered = staggerTimer > 0 || rSt.mode === 'lever_deflect' || rSt.mode === 'lever_clash';
-    const rivalMidStrike = (rSt.mode === 'lever_move' && !!rSt.transition?.isStrike && rSt.phase >= 0.10 && rSt.phase <= 0.78) ||
-      (rSt.tapAttack && rSt.tapActiveHit);
-    const rivalFreeAlert = !inActiveBind && !rivalStaggered && !rivalRecoveringStamina && rivalMidStrike;
-    if (rivalFreeAlert) {
-      playerHp = Math.max(0, playerHp - COMBAT_BALANCE.wrestleCounterDmg);
-      stats.rivalHits++;
-      bindPhysics?.releaseBind(0.5);
-      const dx = playerPos.x - pos.x, dz = playerPos.z - pos.z;
-      const d = Math.hypot(dx, dz) || 1;
-      playerPos.x = clamp(playerPos.x + (dx / d) * 0.65, -15, 15);
-      playerPos.z = clamp(playerPos.z + (dz / d) * 0.65, -15, 15);
-      playerCtrl?.applyDeflect?.('alber', { staggerSec: 0.30, label: '⚡ 레슬링 역카운터 피격!', wide: false });
-      stats.lastBanner = t('spar.grappleCountered', { n: COMBAT_BALANCE.wrestleCounterDmg });
-      stats.bannerTone = 'warn';
-      if (playerHp <= 0) { playerCtrl?.releaseToIdle?.(); triggerKnockdown('player', bindPhysics); }
-      return false;
-    }
-
-    rivalLife.state = 'thrown_falling';
-    rivalLife.elapsed = 0;
-    wrestleExecuted = false;
-    pendingStrikeTo = null; pendingStrikeWait = 0; bindHoldTimer = 0;
-    ctrl.releaseToIdle();
-    bindPhysics?.releaseBind(0.85);
-    // Drive Rival ~0.58m backward onto the ground from the shoulder-to-belly knee-hook tackle!
-    const dx = pos.x - playerPos.x, dz = pos.z - playerPos.z;
-    const d = Math.hypot(dx, dz) || 1;
-    pos.x = clamp(pos.x + (dx / d) * 0.58, -14, 14);
-    pos.z = clamp(pos.z + (dz / d) * 0.58, -14, 14);
-    stats.wrestleThrows++;
-    stats.lastBanner = t('spar.thrown');
-    stats.bannerTone = 'counter';
-    return true;
-  }
 
   function canExecuteRival(playerPos) {
     if (playerLife.state !== 'alive' || wrestleExecuted) return false;
@@ -414,7 +360,6 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
     rivalPoise = COMBAT_BALANCE.maxPoise;
     playerGuardCampSec = 0; rivalGuardCampSec = 0;
     lastPlayerGuardId = ''; lastRivalGuardId = '';
-    wrestleCooldown = 0;
     clinchGraceTimer = 0; wasInClinch = false;
     aiReactCounter = 0; lastReactedStrikeId = -1; playerThrustStreak = 0; playerCutStreak = 0; lastPlayerMoveKind = '';
     playerLife.state = 'alive'; playerLife.elapsed = 0;
@@ -433,7 +378,6 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
     if (playerRiposteWindow > 0) playerRiposteWindow = Math.max(0, playerRiposteWindow - h);
     if (playerContactCd > 0) playerContactCd = Math.max(0, playerContactCd - h);
     if (rivalContactCd > 0) rivalContactCd = Math.max(0, rivalContactCd - h);
-    if (wrestleCooldown > 0) wrestleCooldown = Math.max(0, wrestleCooldown - h);
 
     // Update symmetric Guard Poise (prevents infinite passive turtling while rewarding active footwork/offense!)
     // During mobile 1-thumb 3.0s release grace (`stanceGraceRemain > 0`), pause camp drain so releasing to press Wrestle never taxes poise!
@@ -1717,8 +1661,6 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
     reset,
     step,
     resolveExchange,
-    canWrestleRival,
-    inflictWrestleThrow,
     canExecuteRival,
     completeNeckExecution,
     get aiMode() { return aiMode; },
@@ -1737,7 +1679,6 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
     get rivalStamina() { return rivalStamina; },
     get rivalMaxStamina() { return RIVAL_STAMINA.max; },
     get rivalRecoveringStamina() { return rivalRecoveringStamina; },
-    get wrestleCooldown() { return wrestleCooldown; },
     get rivalFlinch() { return rivalFlinch; },
     get roundResetSeq() { return roundResetSeq; },
     get playerLife() { return playerLife; },

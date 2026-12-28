@@ -11,7 +11,7 @@ import {POSES} from '../src/v03/party/party-poses.js';
 import {OBJECTIVES,TIP_TEXT,TITLES,WORDS} from '../src/v03/data/chapter2/text.js';
 
 // Every step with its place in the story: who is in the party, who lives in the streets just then, the cues of its scene.
-const ROLES={e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika'};
+const ROLES={e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist',g:'sick-boy'};
 function* steps(){
  const story=elenaJournal('ko');for(const quest of story.QUESTS)for(const step of quest.steps){
   const key=quest.id+'/'+step.id,row=rowAt(story.PARTY,story.QUESTS,quest,step),here=story.NPCS.filter(npc=>npc.map===step.map&&(!npc.during||npc.during.includes(key))&&!npc.absent?.includes(key));
@@ -36,16 +36,16 @@ test('chapter 2: fourteen quests in order, the same steps, lines and paintings i
  }
 });
 test('every cue stands: its set, its people, its poses, its camera',()=>{
- const sets=new Set(Object.keys(STAGE_SETS)),cams=new Set(['two','wide','e','j','h','r','ej','hands','jback','back','back2','moonwide','high','high2']),looks=new Set(['e','j','h','c','r','n','arm','out','down','driver']);
+ const sets=new Set(Object.keys(STAGE_SETS)),cams=new Set(['two','wide','e','j','h','r','ej','hands','jback','back','back2','moonwide','high','high2','n']),looks=new Set(['e','j','h','c','r','n','g','arm','out','down','driver','sky']);
  // The wagon's own shots (stage-director.js rideShot).
- const ride=new Set(['plains','bed','bed2','bed3','driver','driver2','trees','pass','limp','stop','over','over2','eface','far','near']);
+ const ride=new Set(['plains','lap','within','bed','bed2','bed3','driver','driver2','trees','pass','limp','stop','over','over2','eface','far','near']);
  const story=elenaJournal('ko'),cues=[];for(const [id,lines] of Object.entries(story.DIALOGUES)){let set=null;for(const line of lines)if(line.cue){set=line.cue.set??set;cues.push([id,line.cue,set]);}}
  for(const quest of story.QUESTS)for(const step of quest.steps)if(step.beat)cues.push([step.id,step.beat.cue,step.beat.cue.set]);
  assert.ok(cues.length>60);
  for(const [id,cue,set] of cues){
   if(cue.set)assert.ok(sets.has(cue.set),id+' set '+cue.set);
-  for(const cam of [cue.cam,cue.then])if(cam)assert.ok(STAGE_SETS[set]?.ride?ride.has(cam):cams.has(cam)||STAGE_SETS[set]?.cams?.[cam],id+' cam '+cam);
-  for(const role of ['e','j','h','c','r','n'])if(cue[role]){if(cue[role].pose)assert.ok(POSES[cue[role].pose],id+' pose '+cue[role].pose);if(cue[role].look)assert.ok(looks.has(cue[role].look),id+' look '+cue[role].look);assert.ok(!set||STAGE_SETS[set].people[role]||cue[role].at,`${id}: ${role} stands in ${set}`);}
+  for(const cam of [cue.cam,cue.then])if(cam)assert.ok(STAGE_SETS[set]?.film?.includes(cam)||STAGE_SETS[set]?.ride?ride.has(cam)||STAGE_SETS[set].film?.includes(cam):cams.has(cam)||STAGE_SETS[set]?.cams?.[cam],id+' cam '+cam);
+  for(const role of ['e','j','h','c','r','n','g'])if(cue[role]){if(cue[role].pose)assert.ok(POSES[cue[role].pose],id+' pose '+cue[role].pose);if(cue[role].look)assert.ok(looks.has(cue[role].look),id+' look '+cue[role].look);assert.ok(!set||STAGE_SETS[set].people[role]||cue[role].at,`${id}: ${role} stands in ${set}`);}
  }
 });
 test('who stands in the party follows the story: he is met at the gate, they change hands from E24, and after that evening nobody answers',()=>{
@@ -63,7 +63,7 @@ test('raids: what already fell stays fallen, and every queue matches its count',
 });
 test('told scenes, her light, the change of hands and the bell advance only by their own events',()=>{
  const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},log=createQuestLog({quests:elenaJournal('ko').QUESTS,storage,key:'t'});log.reset();
- assert.equal(log.step().id,'wagon');assert.equal(log.notify({type:'scene',id:'meet'}).changed,false);assert.equal(log.notify({type:'scene',id:'wagon'}).stepDone,true);
+ assert.equal(log.step().id,'prologue');assert.equal(log.notify({type:'scene',id:'prologue'}).stepDone,true);assert.equal(log.step().id,'wagon');assert.equal(log.notify({type:'scene',id:'meet'}).changed,false);assert.equal(log.notify({type:'scene',id:'wagon'}).stepDone,true);
  assert.equal(log.step().id,'horse');assert.equal(log.notify({type:'swap',id:'horse'}).changed,false);assert.equal(log.notify({type:'tend',id:'horse'}).stepDone,true);assert.equal(log.step().id,'thanks');
 });
 test('a walk through the village needs three of the four, in any order',()=>{
@@ -107,7 +107,7 @@ test('everybody a set names is in the story at that step: in the party (or the o
 });
 test('who speaks: in the picture or a voice from beside it, never the one who has fallen, and the saint’s face only until the cave',()=>{
  // Said from outside the picture: Jeffrey from the tower, Jena from her door, Vivian; the driver from his bench; Rika over the one on the floor.
- const AWAY=new Set(['제프리','약초사','비비앙']),STAGED={엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r'};let fallen=false;
+ const AWAY=new Set(['제프리','약초사','비비앙']),STAGED={엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r','꼬마 훈련병':'g'};let fallen=false;
  for(const {key,step,row,lines,story} of steps()){
   let set=null;for(const line of story.DIALOGUES[step.scene]??[]){
    if(line.cue?.black)set=null;set=line.cue?.set??set;if(!line.who||!set||line.illustration)continue;
@@ -117,7 +117,7 @@ test('who speaks: in the picture or a voice from beside it, never the one who ha
    // One line is his after the fall: the last of the chapter, in the dark.
    if(fallen&&line.who==='요아힘')assert.ok(key==='E34/hand'&&line===lines.at(-1),`${key}: ${line.text}`);
    if(line.face)assert.ok(!row.dark,`${key}: ${line.text} shows the saint`);if(line.who==='엘레나'&&!line.illustration)assert.equal(!!line.face,!row.dark,`${key}: ${line.text}`);
-   assert.ok(!line.who||portraitFor(line.who),line.who+' has a portrait');
+   /* the boy is seen himself: a told scene shows no portraits */assert.ok(!line.who||line.who==='꼬마 훈련병'||portraitFor(line.who),line.who+' has a portrait');
   }
   if(key==='E30/farewell')fallen=true;
  }

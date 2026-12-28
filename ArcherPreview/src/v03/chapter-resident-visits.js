@@ -3,6 +3,7 @@ import {createVillageGate} from './village-gate.js';
 
 // The plains have their beasts from elsewhere (authored-monster-runtime.js): of a visit there is only the raid the story may send.
 const supported=new Set(['monster-forest','witch-cave','village','great-plains']);
+const TOLD=Object.freeze({told:true});
 const RETRIES=3,RETRY_SECONDS=5;
 
 // Each import and its scene objects belong to exactly one visit. Starting a
@@ -54,9 +55,10 @@ export function createChapterResidentVisits({world,battle,getPlayer,onDefeat,pla
   }
   // Diagnostics for the frame recording (main.js probe): what this visit's residents are doing.
   function inspect(){return map?{map,loading,ready:!!actors,failures,lastError,...(actors?.inspect?.()??{})}:null;}
-  return {enter,leave,inspect,raid:raidFor,get gate(){return gate;},rest:on=>actors?.rest?.(on),summonWitchDead:(...args)=>actors?.summonWitchDead?.(...args),update(dt,playing,paused=false){
+  return {enter,leave,inspect,raid:raidFor,get gate(){return gate;},rest:on=>actors?.rest?.(on),summonWitchDead:(...args)=>actors?.summonWitchDead?.(...args),update(dt,playing,paused=false,told=false){
     if(!playing){if(map)leave();return;}
-    if(paused)return;
+    // A told picture: what lives here is not begun anew and nobody comes, but the animals of the village are not to stand like stuffed ones.
+    if(paused){if(told&&map==='village'&&world.mapId===map&&actors){const player=getPlayer();if(player)actors.update(dt,player.position,TOLD);}return;}
     clock+=dt;
     if(world.mapId!==map){if(map||supported.has(world.mapId))enter(world.mapId);return;}
     if(!actors&&!loading&&failedAt>=0&&failures<=RETRIES&&clock-failedAt>=RETRY_SECONDS){const next=map;leave();enter(next,true);return;}

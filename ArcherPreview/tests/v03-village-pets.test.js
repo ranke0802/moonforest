@@ -105,3 +105,17 @@ test('behind the arrival cover every pet is loaded one after another; without a 
     assert.equal(order.length,1);assert.equal(released,1);
   }finally{release();}
 });
+
+// User 2026-12-28: "고양이도 멈춤." A way that ended less than a millimetre before its place was never over: the cat stood still from then on (45 s after it had come, measured).
+test('they go about all day long, at any frame rate, and walk into nobody',async()=>{
+  for(const fps of [60,30,24]){
+    const at=new Map(),people=[{npc:{id:'a'},visual:{position:{x:5.2,z:6.9}}},{npc:{id:'b'},visual:{position:{x:-3.4,z:12.4}}}],player={x:3.1,z:7.4};
+    const pets=createVillagePets({...world,v03:{story:{people}}},{models:Object.fromEntries(VILLAGE_PETS.map(p=>[p.id,p.id])),view:{prepare(){},hidden:()=>false},
+      load:async(_s,_u,id)=>({pose(x,_y,z,_yaw,walking){const was=at.get(id)??{x,z,way:0,late:0};was.way+=Math.hypot(x-was.x,z-was.z);if(late)was.late+=Math.hypot(x-was.x,z-was.z);was.x=x;was.z=z;was.walking=walking;at.set(id,was);},dispose(){}})});
+    let late=false;for(let i=0;i<fps*2;i++){pets.update(1/fps,{x:0,z:5});if(i%8===0)await untilLoaded();}
+    for(let i=0;i<fps*600;i++){late=i>fps*480;pets.update(1/fps,player);const cat=at.get('scarf-cat'),dog=at.get('adventurer-dog');
+      for(const one of [cat,dog])for(const p of [player,...people.map(m=>m.visual.position)])if(one.walking)assert.ok(Math.hypot(one.x-p.x,one.z-p.z)>.42,'through somebody');}
+    for(const pet of VILLAGE_PETS){const row=at.get(pet.id);assert.ok(row.way>40,`${fps} fps, ${pet.id}: ${row.way.toFixed(1)} m in ten minutes`);assert.ok(row.late>4,`${fps} fps, ${pet.id}: ${row.late.toFixed(1)} m in the last two`);}
+    pets.dispose();
+  }
+});

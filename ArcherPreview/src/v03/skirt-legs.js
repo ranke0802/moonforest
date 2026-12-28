@@ -154,5 +154,6 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
   // on a lap that lies level what lies on it comes off upward: no farther than the top
   const c=Math.cos(turn),over=soft&&low>TOP?(low-TOP)/Math.max(.25,Math.sin(turn)):Infinity,deep=Math.min((wide-r)*c,over);if(!(deep>-.2))return -1;away.copyFromFloats(spot.x/r*c,Math.sin(turn),spot.z/r*c).rotateByQuaternionToRef(facing,away);return deep*scale;
  }
- return {strips,rest,update,inside,astride,perch,heave,get need(){return [Array.from(need1),Array.from(need2)];}};
+ // upper, lower: how each strip leans as it was cut (radians); hem: metres of its lower half.
+ return {strips,cut:{upper:A1,lower:A2,hem:L2},rest,update,inside,astride,perch,heave,get need(){return [Array.from(need1),Array.from(need2)];}};
 }

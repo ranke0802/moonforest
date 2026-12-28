@@ -1,6 +1,8 @@
 // Who gets on the horse when, and who stands where meanwhile (0.4, chapter 2, user 2026-12-23):
 //  - alone: the one who is played whistles, gets on and gets off;
 //  - both there: the one who is played whistles; Joachim gets on first, Elena behind him; Elena gets off first, then he.
+//    Once, the first time they ride (herald), he whistles for it though she is the one who is played.
+//  - the horse has waited where they got off (board): nobody whistles, they walk to it.
 //
 // Decisions and walking only: no scene, no DOM. riding-horse.js asks it (its `partner`) and owns the horse, the phases and
 // the warrior (who stays the object that is played, unseen); party.js draws the bodies from `front` and `rear`.
@@ -23,6 +25,8 @@ export const MOUNT=Object.freeze({
  clear:.14,
  walk:1.9,run:4.3,accel:7,turn:8,iron:5.5,radius:.32,
  patience:Object.freeze({hold:1.8,arrive:2.4,step:1.1}),
+ // Seconds he stands and whistles before he walks to where he gets on.
+ whistle:1.0,
  // Whoever is farther off than this comes from just behind the one who called.
  far:8,
 });
@@ -33,7 +37,7 @@ const makeRider=()=>({id:null,played:false,x:0,z:0,yaw:0,t:0,down:false,gait:'id
 // openSpot(point): somewhere near it they can stand. onStage(name): call, up, near, follow, seated; down, aside, last; off.
 export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
  const front=makeRider(),rear=makeRider(),people=[front,rear],foot={x:0,y:0,z:0},horse={x:0,z:0};
- let who=null,on=false,duo=false,stage='',heading=0,world=null,held=0,late=0,iron=0,room=0,played=front;
+ let who=null,on=false,duo=false,stage='',heading=0,world=null,held=0,late=0,iron=0,room=0,played=front,caller=front,sent=true,wait=0;
  const toward01=(value,to,step)=>value<to?Math.min(to,value+step):Math.max(to,value-step);
  const go=next=>{stage=next;onStage(next);};
  const floor=p=>world?.terrain?.heightAt?.(p.x,p.z)??0;
@@ -77,12 +81,12 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
   const {members,active,ally=null}=who;world=w;on=true;duo=members.length>1&&!!ally;iron=room=held=late=0;
   const first=duo?'joachim':active;front.id=first;rear.id=duo?members.find(id=>id!==first):null;
   for(const one of people){one.played=one.id===active;one.t=0;one.down=false;one.speed=0;one.walking=false;one.path.length=0;one.gait='idle';one.went=0;one.still=MOUNT.plant;one.ready=false;}
-  played=front.played?front:rear;
+  played=front.played?front:rear;caller=duo&&who.herald===true?front:played;sent=caller===played;wait=MOUNT.patience.arrive;
  }
  return {
   front,rear,get on(){return on;},get duo(){return duo;},get stage(){return stage;},get heading(){return heading;},
   // 0..1: his foot is out of the iron for her; his sheath is swung out of her way.
-  get iron(){return iron;},get room(){return room;},get played(){return played;},
+  get iron(){return iron;},get room(){return room;},get played(){return played;},/** Who whistles. */get whistler(){return caller;},
   // Joachim has a sword to put away before he whistles; she has not.
   get armed(){return played.id==='joachim';},
   // How far up the one who is played sits (the camera goes with them).
@@ -110,13 +114,22 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
    }
    heading=yaw+found.turn;foot.x=found.at.x;foot.z=found.at.z;foot.y=floor(foot);beside(heading);
    rear.wait=found.wait;played.face=heading;
-   if(played===rear)send(front,foot.x,foot.z,heading);else send(rear,rear.wait.x,rear.wait.z,toward(rear.wait,horse));
+   if(played===rear){if(sent)send(front,foot.x,foot.z,heading);}else send(rear,rear.wait.x,rear.wait.z,toward(rear.wait,horse));
    go('call');return {route:found.route,turn:found.turn,foot};
+  },
+  // The horse stands where they left it: {x, z}, turned to `yaw`. Everybody walks to their place; false: no room there any more.
+  board(w,actor,yaw,at,turned){
+   begin(w);heading=turned;const here=actor.position;played.x=here.x;played.z=here.z;played.yaw=yaw;caller=null;sent=true;
+   const place=findHorseDismount(w,at,turned);if(!place){on=false;return false;}foot.x=place.x;foot.z=place.z;foot.y=floor(foot);horse.x=at.x;horse.z=at.z;
+   if(duo){const other=played===front?rear:front;other.x=who.ally.x;other.z=who.ally.z;other.yaw=other.face=who.ally.yaw;rear.wait=aside(foot,heading)??along(foot,heading,...MOUNT.aside[0]);send(rear,rear.wait.x,rear.wait.z,toward(rear.wait,horse));rear.ready=true;}
+   send(front,foot.x,foot.z,heading);wait=Math.max(MOUNT.patience.arrive,Math.max(left(front),duo?left(rear):0)/2.2+1.2);go('call');return true;
   },
   // Every frame until the horse stands there. whistled: seconds since the whistle began. turning: the caller is still turned to the horse by riding-horse.js.
   approach(dt,whistled,yaw){
-   if(yaw!==undefined&&!played.walking)played.yaw=yaw;
-   if(!duo)return;
+   if(yaw!==undefined&&!played.walking&&caller)played.yaw=yaw;
+   if(!duo){if(!caller)walk(played,dt);return;}
+   if(!caller){walk(front,dt);walk(rear,dt);return;}
+   if(!sent&&whistled>=MOUNT.whistle){sent=true;send(front,foot.x,foot.z,heading);}
    const other=played===front?rear:front;walk(other,dt);
    // Somebody stands on the place itself (she called where there was no room beside her): she makes room when she has whistled.
    if(played===rear&&!played.ready&&whistled>.7){played.ready=true;if(flat(played,rear.wait)>.05)send(played,rear.wait.x,rear.wait.z,toward(rear.wait,horse));else played.face=toward(played,horse);}
@@ -124,7 +137,7 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
   },
   // The horse waits out of sight while somebody still crosses its way. route: {points}.
   hold(dt,route){
-   if(!duo||held>MOUNT.patience.hold)return false;held+=dt;
+   if(!duo||held>MOUNT.patience.hold)return false;held+=dt;if(!sent)return true;
    const other=played===front?rear:front;if(!other.walking)return false;
    const across=(other.x-foot.x)*Math.cos(heading)-(other.z-foot.z)*Math.sin(heading);if(across>-.25)return false;
    let length=0;for(let i=1;i<route.points.length;i++)length+=flat(route.points[i-1],route.points[i]);
@@ -132,7 +145,7 @@ export function createPartyMount({openSpot=p=>p,onStage=()=>{}}={}){
   },
   // The horse stands: may the first one get on? True once, and the climb is on.
   arrived(dt){
-   if(duo){late+=dt;const open=!front.walking&&front.still>=MOUNT.plant&&Math.abs(wrap(front.yaw-heading))<.7&&(!rear.walking||flat(rear,foot)>.95);if(!open&&late<MOUNT.patience.arrive)return false;put(front);if(late>=MOUNT.patience.arrive)put(rear);}
+   if(duo||!caller){late+=dt;const open=!front.walking&&front.still>=MOUNT.plant&&Math.abs(wrap(front.yaw-heading))<.7&&(!duo||!rear.walking||flat(rear,foot)>.95);if(!open&&late<wait)return false;put(front);if(late>=wait)put(rear);}
    late=0;front.face=heading;go('up');return true;
   },
   // ---- up: true when everybody sits ----

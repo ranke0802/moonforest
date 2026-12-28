@@ -1,3 +1,4 @@
+import {setHidden} from '../dom-write.js';
 import {CHAPTER_POINTS} from '../chapter-quest-points.js';
 import {createQuestProps} from '../chapter-quest-props.js';
 import {chestVanishCoverage} from '../chest-opening.js';
@@ -33,7 +34,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   if(remaining<=0){vanishingAuthored.delete(id);vanishExpired=true;}
  };
  let loading=false,retryAt=0,seenFailures=props.stats.modelFailures,savedDropsReady=false;
- let labelTier=0,labelLang='',pendingChest=null;
+ let labelTier=0,labelLang='',labelSeat=false,pendingChest=null;
  const vanishingAuthored=new Map();
  let lastAuthoredRuntime=null;
  const doc=root.ownerDocument,button=doc.createElement('button'),pickup=createPickupNotice(root,{equip,wearer,compare:id=>{
@@ -52,7 +53,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
  const promptMark=doc.createElement('span');promptMark.className='v03-prompt-mark';promptMark.setAttribute('aria-hidden','true');promptMark.textContent='◆';
  promptText.append(promptName,promptAction);button.append(promptKey,promptText,promptMark);
  root.append(button);
- const hidePrompt=()=>{button.hidden=true;button.classList.remove('is-in');if(world.treasureInteract)world.treasureInteract=null;};
+ const hidePrompt=()=>{if(!button.hidden){button.hidden=true;button.classList.remove('is-in');}if(world.treasureInteract)world.treasureInteract=null;};
  // A drop shows its item (drop-looks.js): a real sword or shield, or the item's picture; modelFor stays
  // the saved prop model (older readers and the herb).
  const visual=()=>drops??=makeDrops(world,{onError:e=>console.warn('[Town items]',e),looks:world.scene?createDropLooks(world.scene,{gear}):null});
@@ -171,8 +172,10 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   lastAuthoredRuntime=runtime;stamp=world.placementRevision??0;
  }
  world.openAuthoredChest=openAuthored;world.isAuthoredChestOpened=authoredOpened;
- button.onclick=()=>open(nearest);
- function onKey(e){if(e.code==='KeyE'&&!e.repeat&&!e.defaultPrevented&&nearest&&!world.v03?.story?.near&&open(nearest)){e.preventDefault();e.stopImmediatePropagation();}}
+ // From the saddle nobody reaches into a chest: they get down, then it is opened (story.js afoot).
+ const reachFor=point=>point&&world.riding?.active&&world.riding.getDown&&world.v03?.story?.afoot?world.v03.story.afoot(point,()=>open(point)):open(point);
+ button.onclick=()=>reachFor(nearest);
+ function onKey(e){if(e.code==='KeyE'&&!e.repeat&&!e.defaultPrevented&&nearest&&!world.v03?.story?.near&&reachFor(nearest)){e.preventDefault();e.stopImmediatePropagation();}}
  doc.defaultView.addEventListener('keydown',onKey,true);
  const isFieldChest=p=>p.treasure||(p.map==='great-plains'&&p.model==='chest-common'&&!p.requires);
  function enter(){
@@ -252,18 +255,18 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
     }
     nearest=found;
     if(!nearest){hidePrompt();}else{
-     button.hidden=false;button.classList.add('is-in');button.dataset.tier=String(nearest.tier||1);
-     promptKey.hidden=root.dataset?.hudInput==='touch';
-     if(nearest.tier!==labelTier||language()!==labelLang){
-      labelTier=nearest.tier;labelLang=language();
-      const full=t('treasure.open',{tier:labelTier}),parts=full.split(' · ');
+     if(button.hidden){button.hidden=false;button.classList.add('is-in');}const tier=String(nearest.tier||1);if(button.dataset.tier!==tier)button.dataset.tier=tier;
+     setHidden(promptKey,root.dataset?.hudInput==='touch');
+     const seated=world.riding?.active===true;if(nearest.tier!==labelTier||language()!==labelLang||seated!==labelSeat){
+      labelTier=nearest.tier;labelLang=language();labelSeat=seated;
+      const own=t('treasure.open',{tier:labelTier}).split(' · ');if(seated)own[0]=t('prompt.getDown',{act:own[0]});const full=own.join(' · '),parts=own;
       promptName.textContent=parts[1]??full;promptAction.textContent=parts[1]?parts[0]:'';
       button.setAttribute('aria-label',full);
      }
      const label=button.getAttribute('aria-label')||promptName.textContent;
      const action=promptAction.textContent||label;
      if(!world.treasureInteract||world.treasureInteract.label!==label){
-      world.treasureInteract={label,prompt:{act:'push',action,label,touchOnly:true},open:()=>open(nearest)};
+      world.treasureInteract={label,prompt:{act:'push',action,label,touchOnly:true},open:()=>reachFor(nearest)};
      }
     }
     const all=economy.state.drops;let n=0;

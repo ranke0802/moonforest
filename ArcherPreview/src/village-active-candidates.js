@@ -1,4 +1,4 @@
-import {Camera,InstancedMesh,Mesh,Node} from '@babylonjs/core';
+import {AbstractMesh,Camera,InstancedMesh,Mesh,Node} from '@babylonjs/core';
 import {selectShadowLod} from './shadow-lod.js';
 
 const LOD_HOLD_FRAMES=8;
@@ -60,6 +60,12 @@ function selectLod(mesh,camera){
  }
  return mesh.getLOD(camera);
 }
+const nativeInFrustum=AbstractMesh.prototype.isInFrustum;
+function outside(sphere,planes){
+ const c=sphere.centerWorld,x=c._x,y=c._y,z=c._z,radius=-sphere.radiusWorld;
+ for(let i=0;i<6;i++){const plane=planes[i],n=plane.normal;if(n._x*x+n._y*y+n._z*z+plane.d<=radius)return true;}
+ return false;
+}
 const emptyRoot=mesh=>mesh.isEnabled===Node.prototype.isEnabled&&mesh.isReady===Mesh.prototype.isReady&&mesh.getTotalVertices===Mesh.prototype.getTotalVertices&&
  !mesh.geometry&&!mesh.material&&!mesh.subMeshes?.length&&!mesh.skeleton&&!mesh.morphTargetManager&&!mesh.hasThinInstances&&!mesh.actionManager;
 const disabledRecord=record=>record.mesh.isEnabled===Node.prototype.isEnabled&&!record.mesh.isEnabled()&&record.mesh.isReady===record.isReady;
@@ -82,9 +88,10 @@ export function candidateGuardFromLocation(fallback='full'){
 // Only native frozen map instances are registered. Dynamic actors, quest
 // props, source meshes and any custom candidate provider retain their order.
 export class VillageActiveCandidates {
- constructor(scene,{holdLod=false,guard=candidateGuardFromLocation()}={}){
+ constructor(scene,{holdLod=false,guard=candidateGuardFromLocation(),view=false}={}){
   this.scene=scene;this.previous=scene.getActiveMeshCandidates;this.tracked=new WeakMap();this.disposed=false;
   this.records=new Set();this.disabled=[];this.roots=[];this.dirty=true;this.meshes=null;this.meshCount=-1;
+  this.view=view;this.seen={data:[],length:0};
   this.result={data:[],length:0};this.stats={scanned:0,submitted:0,skipped:0,owned:0,registryChecks:0,sceneScans:0,cacheHits:0};
   this.guard=GUARDS.has(guard)?guard:'full';this.sweepDisabled=0;this.sweepRoots=0;
   // The default stats shape is unchanged; only the trial modes add fields.
@@ -134,7 +141,8 @@ export class VillageActiveCandidates {
     }
     data.length=count;this.result.length=count;this.meshes=list.data;this.meshCount=list.length;this.dirty=false;this.stats.sceneScans=list.length;
    }else this.stats.cacheHits++;
-   this.stats.scanned=list.length;this.stats.submitted=this.result.length;this.stats.skipped=list.length-this.result.length;return this.result;
+   this.stats.scanned=list.length;this.stats.submitted=this.result.length;this.stats.skipped=list.length-this.result.length;
+   return this.view&&scene.frustumPlanes&&!scene.skipFrustumClipping?this.inView(scene.frustumPlanes):this.result;
   };
   scene.getActiveMeshCandidates=this.provider;
   // Babylon picks a LOD for every instance on every frame (screen coverage,
@@ -184,6 +192,25 @@ export class VillageActiveCandidates {
   if(kind===2){record.omit=emptyRoot(mesh);record.rootIndex=this.roots.length;this.roots.push(record);}
   changed();this.invalidate();
   return record;
+ }
+ // What the camera's own loop would drop anyway, dropped before it does its full round of a mesh (ready, matrix, level of
+ // detail, boxes; some 3 us each on a two-core machine): whatever is disabled, and a still thing of the map whose sphere lies
+ // outside one plane, by the very sum of BoundingSphere.isInFrustum. Everything else, and the order, stays: what is drawn is the same.
+ // S23 record 2026-12-28: 18 % of a frame's scripts went into this loop, with 250 of 730 (village) in view.
+ inView(planes){
+  const from=this.result.data,to=this.seen.data,length=this.result.length;let count=0;
+  for(let i=0;i<length;i++){
+   const mesh=from[i];
+   if(!mesh.isEnabled())continue;
+   if(mesh._villageLodOwned===true&&mesh.isWorldMatrixFrozen&&!mesh.alwaysSelectAsActiveMesh&&mesh.isInFrustum===nativeInFrustum&&outside(mesh.getBoundingInfo().boundingSphere,planes)){
+    // The list of instances of its last level is emptied every frame, in view or not: the shadow pass writes into the same one.
+    mesh._currentLOD?._preActivate();continue;
+   }
+   to[count++]=mesh;
+  }
+  // The rest of the array is let go, so that a removed mesh is not held here.
+  if(to.length>count)to.length=count;
+  this.seen.length=count;this.stats.submitted=count;this.stats.skipped=this.stats.scanned-count;return this.seen;
  }
  // Event modes: a bounded slice of each list per query, round robin.
  sweep(){
@@ -237,6 +264,6 @@ export class VillageActiveCandidates {
   for(const record of this.records)this.unregister(record);
   if(this.scene.getActiveMeshCandidates===this.provider)this.scene.getActiveMeshCandidates=this.previous;
   if(this.lodSelector&&this.scene.customLODSelector===this.lodSelector)this.scene.customLODSelector=this.previousLodSelector;
-  this.result.data.length=0;this.result.length=0;this.tracked=new WeakMap();this.meshes=null;
+  this.result.data.length=0;this.result.length=0;this.seen.data.length=0;this.seen.length=0;this.tracked=new WeakMap();this.meshes=null;
  }
 }

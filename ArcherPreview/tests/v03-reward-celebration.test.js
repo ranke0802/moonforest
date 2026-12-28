@@ -231,15 +231,15 @@ test('boss clear: the middle banner with the quest reward and her loot as cells;
 
 test('after the boss-clear banner the next story is named, once; cut short it comes back when the screen is free',()=>{
  const f=celebration(),hud=f.c.hud;let read=0;
- f.c.unlock({kicker:'다음 이야기',title:'2장 엘레나의 봄',name:'그해 봄',hint:'마을로 돌아가 1장을 마무리하면 열립니다',picture:'/saint.webp',onRead:()=>read++});
+ f.c.unlock({kicker:'다음 이야기',title:'2장 엘레나의 봄',name:'그해 봄',hint:'마을로 돌아가 1장을 마무리하면 열립니다',onRead:()=>read++});
  f.c.reward({xp:300,gold:300,boss:'elena'});
  f.step(.1);assert.equal(hud.boss.dataset.tone,undefined,'the clear comes first');assert.equal(hud.boss.hidden,false);
  f.step(.1,Math.ceil(BOSS_SECONDS/.1)+1);assert.equal(hud.boss.hidden,true);
  f.step(.1,9);assert.equal(hud.boss.dataset.tone,'moon');assert.match(hud.boss.textContent,/2장 엘레나의 봄/);assert.match(hud.boss.textContent,/1장을 마무리하면/);
- assert.equal(hud.boss.querySelector('.v03-boss-face').hidden,false);assert.equal(hud.boss.querySelector('img').getAttribute('src'),'/saint.webp');
+ assert.equal(hud.boss.querySelector('img'),null,'words alone (user 2026-12-28)');
  f.step(.1,8);f.frame.free=false;f.step(.1);assert.equal(hud.boss.hidden,true);assert.equal(read,0);
  f.frame.free=true;f.step(.1,9);assert.equal(hud.boss.dataset.tone,'moon','back again');
- f.step(.1,Math.ceil(UNLOCK_SECONDS/.1)+1);assert.equal(hud.boss.hidden,true);assert.equal(read,1);assert.equal(hud.boss.dataset.tone,undefined);assert.equal(hud.boss.querySelector('.v03-boss-face').hidden,true);
+ f.step(.1,Math.ceil(UNLOCK_SECONDS/.1)+1);assert.equal(hud.boss.hidden,true);assert.equal(read,1);assert.equal(hud.boss.dataset.tone,undefined);
  f.step(.1,60);assert.equal(hud.boss.hidden,true);assert.equal(f.c.waiting,false);
  f.close();
 });

@@ -108,6 +108,17 @@ export const POSES=Object.freeze({
  // On his back where he fell, and on the stone bed (the whole body laid down: `lay`; story-poses.js LIE_CHAINS' frame).
  lying:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,hands:wrists([10,4,0],[62,4,0]),chains:L([[m('Spine'),m('Spine1'),[1,.02,.02]],[m('Spine1'),m('Spine2'),[1,.03,.03]],[m('Spine2'),m('Neck'),[1,.05,.04]],[m('Neck'),m('Head'),[1,.1,.16]]],
   limb('Left','arm',[-.97,-.16,.13],[-.98,.05,.02]),limb('Right','arm',[-.86,-.05,-.55],[-.35,.62,.85]),limb('Left','leg',[-1,-.03,.24],[-1,-.05,.05]),limb('Right','leg',[-1,.2,-.2],[-1,-.22,.02]),[foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])])}),
+ // Ill in bed, one hand on his breast, his head sunk to one side; and awake, turned to who sits at his right; under a quilt that is laid to this shape (party/sickbed.js: arms and legs are where they were).
+ abed:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,seconds:1.2,chains:L([[m('Spine'),m('Spine1'),[1,.03,0]],[m('Spine1'),m('Spine2'),[1,.05,0]],[m('Spine2'),m('Neck'),[1,.10,0]],[m('Neck'),m('Head'),[1,.20,.22]]],
+  limb('Left','arm',[-.95,.02,.24],[-.96,.06,-.04]),limb('Right','arm',[-.90,.06,-.38],[-.10,.40,.90]),limb('Left','leg',[-1,.04,.05],[-1,-.04,.01]),limb('Right','leg',[-1,.05,-.05],[-1,-.05,-.01]),[foot('Left',[-.5,.9,.12]),foot('Right',[-.5,.9,-.12])])}),
+ abedWake:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,eyes:0,seconds:1.2,chains:L([[m('Spine'),m('Spine1'),[1,.05,0]],[m('Spine1'),m('Spine2'),[1,.08,0]],[m('Spine2'),m('Neck'),[1,.16,-.04]],[m('Neck'),m('Head'),[1,.34,-.30]]],
+  limb('Left','arm',[-.95,.02,.24],[-.96,.06,-.04]),limb('Right','arm',[-.90,.06,-.38],[-.10,.40,.90]),limb('Left','leg',[-1,.04,.05],[-1,-.04,.01]),limb('Right','leg',[-1,.05,-.05],[-1,-.05,-.01]),[foot('Left',[-.5,.9,.12]),foot('Right',[-.5,.9,-.12])])}),
+ // On her knees beside a bed, upright, both hands laid on the breast of who lies there (stage-director.js chestOf).
+ tendBed:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.46,0],[1,.64,0],[1,.70,0],[1,.40,0]),legs([-.62,1,.14],[-.11,-1,-.02]),feet([-.3,-1,0]),arms([-.72,.70,.12],[-.22,1,-.24])),reach:'chest',
+  points:Object.freeze({left:Object.freeze([-.06,1,-.2]),right:Object.freeze([-.06,1,.2])}),thumbs:Object.freeze({left:Object.freeze([.3,0,-1]),right:Object.freeze([.3,0,1])})}),
+ // The same when it is done: back on her heels, her hands in her lap.
+ besideBed:Object.freeze({clip:'Idle_Stand',rest:'all',seconds:.9,chains:L(back([1,.12,0],[1,.17,0],[1,.20,0],[1,.24,0]),legs([-.62,1,.14],[-.11,-1,-.02]),feet([-.3,-1,0]),arms([-.96,.26,.10],[-.34,1,-.40])),
+  points:Object.freeze({left:Object.freeze([-.45,1,-.35]),right:Object.freeze([-.45,1,.35])})}),
  // Awake on her back in the leaves, unable to move: legs together, one hand on her breast.
  lyingWake:Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true,eyes:.3,chains:L([[m('Spine'),m('Spine1'),[1,.02,.01]],[m('Spine1'),m('Spine2'),[1,.03,.01]],[m('Spine2'),m('Neck'),[1,.05,.02]],[m('Neck'),m('Head'),[1,.1,.2]]],
   limb('Left','arm',[-.86,-.22,.46],[-.7,.02,.42]),limb('Right','arm',[-.88,-.1,-.42],[.12,.62,.86]),limb('Left','leg',[-1,.02,.05],[-1,-.04,.02]),limb('Right','leg',[-1,.1,-.04],[-1,-.14,.04]),[foot('Left',[-.5,.9,.2]),foot('Right',[-.5,.9,-.16])])}),
@@ -208,10 +219,11 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
   get pose(){return now;},get left(){return left;},
   // The next pose; at once (a cut) or over a moment.
   set(pose,{cut=false}={}){if(pose===now)return;was=cut?null:now;now=pose;blend=cut?1:0;if(cut){lift=NaN;settle?.reset();}},
+  // firm 0..1: how far the hands are at what they reach for, whatever the pose does under them (party-gather.js); false: they come with the pose.
   // look: a point in the world, or null (ahead). facing: the body's yaw. Returns how far the root must be raised above the
   // ground for the pose to rest on it (0 for a standing clip).
-  apply(dt,{look=null,toward=null,down=0,facing=0,seconds=.45,reach=null,bow=null,cut=false}={}){
-   const busy=!!(now?.reach||now?.given);blend=Math.min(1,blend+dt/Math.max(.01,now?.seconds??seconds));const k=blend*blend*(3-2*blend);facingNow=facing;line?.freshen();
+  apply(dt,{look=null,toward=null,down=0,facing=0,seconds=.45,reach=null,bow=null,cut=false,firm=false}={}){
+   const busy=!!(now?.reach||now?.given);blend=Math.min(1,blend+dt/Math.max(.01,now?.seconds??seconds));const k=blend*blend*(3-2*blend),grasps=firm===false?k:+firm;facingNow=facing;line?.freshen();
    // The chest goes part of the way with the look; the chains then lay the spine's bones on their lines without undoing that.
    if(!now?.asleep&&Math.abs(trunk)>.002)for(let i=0;i<2;i++){Quaternion.RotationAxisToRef(axis,chestOf(trunk,busy)*.5,turn);rotate(waist[i],turn);}
    if(was&&blend<1)chainsOf(was)?.apply(now?.chains?1:1-k);else was=null;
@@ -231,10 +243,10 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
    // A face taken from near by is bowed no more than `bow` (stage-lens.js): the head comes up again by what is too much, the eyes stay down.
    {const now2=bow===null?null:bowed(),want=now2===null?0:Math.max(0,now2-bow);held=cut||dt===0?want:held+(want-held)*(1-Math.exp(-dt*7));if(held>.004&&now2!==null)turnHead(0,-held,facing+yaw);}
    // The hands to their places, the collar bones with the arms that are raised for it, and the hands once more from there.
-   if(reach){if(reach.left)bend(arms[0],reach.left,k);if(reach.right)bend(arms[1],reach.right,k);}
+   if(reach){if(reach.left)bend(arms[0],reach.left,grasps);if(reach.right)bend(arms[1],reach.right,grasps);}
    settle?.collars(posed);
-   if(reach&&settle){if(reach.left)bend(arms[0],reach.left,k);if(reach.right)bend(arms[1],reach.right,k);}
-   if(now?.points&&reach){if(now.points.left)point(0,now.points.left,k,now.thumbs?.left);if(now.points.right)point(1,now.points.right,k,now.thumbs?.right);if(now.grip){close(0,now.grip,k);close(1,now.grip,k);}}
+   if(reach&&settle){if(reach.left)bend(arms[0],reach.left,grasps);if(reach.right)bend(arms[1],reach.right,grasps);}
+   if(now?.points&&reach){if(now.points.left)point(0,now.points.left,grasps,now.thumbs?.left);if(now.points.right)point(1,now.points.right,grasps,now.thumbs?.right);if(now.grip){if(reach.left)close(0,now.grip,grasps);if(reach.right)close(1,now.grip,grasps);}}
    if(settle){how.legs=!!(now?.rest||was?.rest);how.hands=now?.hands??null;how.from=was?.hands??null;how.blend=was?k:1;settle.apply(posed,how);}
    const need=now?.rest?contact.lift(sole*height/1.7):0;
    if(!Number.isFinite(lift))lift=need;else lift+=(need-lift)*(was||blend<1?1-Math.exp(-dt*9):1);

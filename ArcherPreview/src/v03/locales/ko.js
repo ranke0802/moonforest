@@ -78,7 +78,7 @@ export default {
   'sky.clear':'맑음','sky.cloudy':'흐림','sky.fog':'안개','sky.rain':'비','sky.storm':'폭풍','sky.cave':'동굴','rotate.install':'앱으로 설치 (항상 가로 화면)','rotate.title':'화면을 가로로 돌려 주세요','rotate.tap':'화면을 누르면 가로 전체 화면으로 전환합니다.','rotate.ios':'가로로 돌려야 플레이할 수 있습니다. 홈 화면에 추가하면 주소창 없이 전체 화면으로 즐길 수 있습니다.','ios.add':'홈 화면에 추가하기','ios.step1':'Safari 아래쪽의 공유 버튼(□↑)을 누릅니다.','ios.step2':"목록에서 '홈 화면에 추가'를 고릅니다.",'ios.step3':'홈 화면의 MoonForest 아이콘으로 실행하고 가로로 돌려 플레이합니다.',
   'hud.main':'메인','hud.chapterNext':'이야기의 다음 장','reward.got':'보상 · {items}','reward.gold':'{n} G','reward.potions':'회복 물약 {n}개','reward.armor.leather':'가죽 갑옷 (방어력 +2)','combat.justGuard':'저스트 가드!','hud.complete':'완료 · {done}','hud.completeNext':'완료 · {done}  →  {next}','hud.questDone':'퀘스트 완료','hud.questNext':'다음 · {next}','hud.rested':'쉬었습니다 · 여정을 기록했습니다',
   'prompt.actionQuest':'이야기하기','prompt.actionIdle':'말 걸기','prompt.wagonName':'마차','caveGate.winch':'권양기','caveGate.turn':'돌리기','caveGate.locked':'굳게 닫힌 철창이다. 안쪽 어딘가에서 열 수 있을 것 같다.','caveGate.opened':'철창이 열렸다. 입구로 돌아가는 지름길이다.',
-  'caveDungeon.inspect':'단서 조사','caveDungeon.plea':'외치기','caveDungeon.close':'닫기','caveDungeon.clueCounter':'성녀의 단서 {n} / {total}','caveDungeon.clueFoundFlash':'성녀의 단서 발견 · {title} ({n}/{total})',
+  'caveDungeon.inspect':'단서 조사','caveDungeon.plea':'외치기','caveDungeon.close':'닫기','caveDungeon.clueCounter':'성녀의 단서 {n} / {total}',
   'caveDungeon.shrineName':'월광의 은총 석비','caveDungeon.shrineAction':'축복 받기','caveDungeon.shrineBlessed':'월광의 은총! 체력 완전 회복 · +{gold} G','caveDungeon.shrineSpent':'월광이 상처를 부드럽게 어루만졌습니다 · 체력 회복',
   'caveDungeon.hudStage0':'제1구역 · 순례자의 회랑 마물 ({n}/{total}) · 단서 {clues}/3',
   'caveDungeon.hudStage1':'제2구역 · 월광 수몰 광장 마물 ({n}/{total}) · 단서 {clues}/3',
@@ -106,6 +106,7 @@ export default {
   'prompt.talkIdle':({name})=>name+'에게 말 걸기',
   // 2026-11-27 (1127-story): looking at a clue in the forest.
   'prompt.clearFoes':'주변의 적을 먼저 물리치세요',
+  'prompt.getDown':'내려서 {act}',
   'prompt.actionInspect':'살펴보기','prompt.inspect':({name})=>name+' 살펴보기',
   // Character menu, village shops and items (2026-11-24).
   'char.aria':'캐릭터 메뉴','char.pages':'캐릭터 화면','char.tab.Status':'상태','char.tab.Inventory':'가방','char.tab.Skills':'스킬','char.health':'체력','char.stamina':'스태미나',
@@ -161,8 +162,8 @@ export default {
   'spar.toast.reset':'대련 위치와 체력을 초기화했습니다.','spar.toast.level':'도플갱어 난이도 [{level}] · {desc}',
   'spar.toast.again':'대련 체력 초기화 — 다시 시작합니다!','spar.toast.round':'승부 종료 — 양측 HP·스태미나를 초기화해 새 라운드를 시작합니다!','spar.lost':'대련 패배! 쓰러졌다가 일어나면 양측 체력을 초기화해 재대결합니다',
   'spar.won':'도플갱어 격파! 잠시 후 양측 체력을 초기화해 재대결합니다','spar.rolledOut':'회피 구르기로 검 경합 이탈!','spar.shieldHeld':'방패로 도플갱어 검격 방어!','spar.intro':'1:1 동일 검사 대전 · 붉은 칸으로 받아치고 빈틈을 베세요!',
-  'spar.rivalDown':'라이벌 HP 소진! 쓰러졌습니다 — 2초 뒤 양측 체력을 초기화해 재대결합니다!','spar.meDown':'HP 모두 소진! 쓰러졌습니다 — 잠시 후 양측 체력을 초기화해 재대결합니다!','spar.grappleCountered':'상대가 칼을 휘두르는 도중 레슬링 돌진 → 역카운터! (-{n} HP)',
-  'spar.thrown':'어깨 배 들이받기 + 무릎 감아 메치기!! 지금 넘어진 상대를 공격해 검을 꽂으세요(-50% HP)!','spar.finished':'급소 검 꽂기 (-50% HP) → 라이벌 쓰러짐! (2초 뒤 양측 체력 초기화)','spar.pierced':'급소 검 꽂기! -50% HP (라이벌 남은 HP {hp} · 곧 기상)',
+  'spar.rivalDown':'라이벌 HP 소진! 쓰러졌습니다 — 2초 뒤 양측 체력을 초기화해 재대결합니다!','spar.meDown':'HP 모두 소진! 쓰러졌습니다 — 잠시 후 양측 체력을 초기화해 재대결합니다!',
+  'spar.finished':'급소 검 꽂기 (-50% HP) → 라이벌 쓰러짐! (2초 뒤 양측 체력 초기화)','spar.pierced':'급소 검 꽂기! -50% HP (라이벌 남은 HP {hp} · 곧 기상)',
   'spar.level':'라이벌 난이도 [{level}] · {desc}','spar.free':'1:1 자유 대전 [{level}] · {desc}','spar.drillBind':'바인드·머리뒤 회전 연습 · 상대 검을 맞대고 인접 이동(끌기) 또는 좌옥스→우옥스(머리뒤 회전)를 해보세요!',
   'spar.drillFall':'폼탁 내려찍기 반복 · 11시/1시 옥스(머리 뒤 검)로 막아 바인드를 만들고 반격해 보세요!','spar.rising':'넘어진 라이벌이 일어나고 있습니다!','spar.returning':'라이벌이 일어나며 부활 중…','spar.newRound':'승부 종료 — 양측 HP·스태미나 초기화! 새 라운드 시작!',
   'spar.rivalUp':'라이벌 기상 완료! 다시 1:1 대전 시작!','spar.warnFall':'라이벌 폼 탁(12시) 내려찍기 예고! → 좌/우 옥스(11시/1시)로 머리 위 방어!','spar.noviceCombo':'[{tier}] 라이벌이 일반공격 1·2타 연격을 시도합니다! (옥스로 막아보세요)',
@@ -232,5 +233,5 @@ export default {
   'alchemy.hint.bearBile':'약초에 곰의 활력과 야수의 뼈 기운이 어우러지는 영약.','alchemy.hint.moonElixir':'달이슬 약초, 고대 마력 조각, 평원의 활력이 하나 되는 황금 비약.','alchemy.hint.crimsonTonic':'달이슬 약초에 어두운 음기의 송곳니와 무덤 흙을 섞은 진홍 강장제.',
  },
  // Display names (2026-12-09, user: Role · Name; omit role when none): speaker keys stay as written in data/chapter1.js (portraits).
- story:{speakers:{"제프리":"정찰병 · 제프리","약초사":"약제사 · 제나","여관 주인":"여관주인 · 밀로나","양아버지":"검술교관 · 발탄","마부":"마부 · 군타","촌장":"촌장 · 오르반","대장장이":"대장장이 · 가릭","할머니":"할리파 할머니","나":"중급 용병 · 리카","리카":"중급 용병 · 리카","요아힘":"중급 검사 · 요아힘","할리안":"수비대장 · 할리안",'#요아힘':"요아힘",'#리카':"리카","견습성녀 엘레나":"견습성녀 · 엘레나"}},
+ story:{speakers:{"제프리":"정찰병 · 제프리","약초사":"약제사 · 제나","여관 주인":"여관주인 · 밀로나","양아버지":"검술교관 · 발탄","마부":"마부 · 군타","촌장":"촌장 · 오르반","대장장이":"대장장이 · 가릭","할머니":"할리파 할머니","나":"중급 용병 · 리카","리카":"중급 용병 · 리카","요아힘":"중급 검사 · 요아힘","할리안":"수비대장 · 할리안",'#요아힘':"요아힘",'#엘레나':"엘레나",'#리카':"리카","견습성녀 엘레나":"견습성녀 · 엘레나"}},
 };

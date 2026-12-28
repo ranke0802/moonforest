@@ -19,7 +19,7 @@ const lines=(g,id)=>g.content.DIALOGUES[id].map(line=>line.text);
 
 test('the days are not counted any more: the steps of E23 and E25, in their order',()=>{
  const story=elenaJournal('ko'),steps=id=>story.QUESTS.find(q=>q.id===id).steps.map(s=>s.id).join(' ');
- assert.equal(steps('E23'),'excuse coal edge coal2 well valtan');assert.equal(steps('E25'),'fever ride herbs rain back wake boar field cart road salt');
+ assert.equal(steps('E23'),'excuse coal out horse ride edge coal2 well valtan');assert.equal(steps('E25'),'fever ride herbs rain back wake boar field cart road salt');
  assert.equal(story.DIALOGUES['c2-excuse'].length,4);assert.doesNotMatch(JSON.stringify(story.DIALOGUES),/닷새째|열흘째|종이에 베였/);
  // The hill is near, and it is about to rain (user 2026-12-26).
  const said=story.DIALOGUES['c2-fever'].map(l=>l.text).join(' ');assert.match(said,/걸어서도 다녀올 만한 거리인데.*비가 올 것 같아요/);assert.doesNotMatch(said,/한밤중/);
@@ -27,22 +27,33 @@ test('the days are not counted any more: the steps of E23 and E25, in their orde
  assert.equal(story.PARTY.find(row=>row.at==='E23/excuse').swap,false);
  assert.equal(story.PARTY.find(row=>row.at==='E25/boar').hour,9.5,'by day');
 });
-test('the forest and back: one trip each way, in the dark, what they say after the fight before they go home, and she stands by the smith',async t=>{
- const g=begin(t,{at:'E23/coal'}),seen=trips(g),rows=heard(g);assert.ok(await play(g));assert.equal(g.key(),'E23/edge');assert.equal(g.stage.leaving,true);assert.equal(g.director.night,true,'dark from the last word on');
- assert.ok(await g.until(()=>g.state.mapId==='monster-forest'&&!g.stage.leaving,900));assert.deepEqual([...g.party.members],['elena','joachim']);assert.equal(g.party.swap(),false,'nobody changes hands before E24');assert.equal(g.api.input.suspended,false);
- await g.frames(60);assert.equal(g.stage.raiding,false,'a few steps to walk first');
- assert.ok(await play(g));assert.equal(g.key(),'E23/coal2');assert.equal(g.stage.leaving,false,'they speak first');assert.equal(g.state.mapId,'monster-forest');
- assert.ok(await g.until(()=>g.state.mapId==='village'&&!g.stage.leaving,1500));assert.deepEqual(seen,['monster-forest','village']);
- assert.deepEqual(rows.map(row=>row.text),lines(g,'c2-coal-walk'));assert.ok(rows.every(row=>row.map==='monster-forest'&&!row.dark));
- const smith=g.story.castVisual('smith').position,p=g.hero.position;assert.ok(Math.hypot(p.x-smith.x,p.z-smith.z)<5,'set down near him');
+// User 2026-12-28: "대장장이에게 부탁받고 바로 마물의 숲으로 이동함. 이런거 없애줘. 플레이어가 이동할 수 있게 해주고": nobody is carried there or back.
+test('the forest and back on their own feet and their horse: no trip the story makes, no dark, and the talk of the way',async t=>{
+ const g=begin(t,{at:'E23/coal'}),seen=trips(g),rows=heard(g);g.world.riding={active:false,phase:'on-foot',withhold(on){this.withheld=on;},leave(){this.active=false;},stand(){},unstand(){}};
+ assert.ok(await play(g));assert.equal(g.key(),'E23/out');await g.frames(150);assert.equal(g.stage.leaving,false);assert.equal(g.director.night,false);assert.equal(g.director.covered,false,'light again');assert.equal(g.state.mapId,'village','she is where she spoke with him');assert.equal(g.api.input.suspended,false);assert.equal(g.world.riding.withheld,true,'no horse yet');
+ const walk=async(seconds,step=.12)=>{for(let i=0;i<seconds*30;i++){g.hero.position.x+=step*(i%60<30?1:-1);await g.frames(1);}};
+ await walk(22);assert.deepEqual(rows.map(row=>row.text),lines(g,'c2-coal-out'));rows.length=0;
+ g.trip('great-plains');stand(g,{x:-87,z:-32.7});assert.ok(await g.until(()=>g.key()==='E23/horse',60));assert.ok(await play(g));assert.equal(g.key(),'E23/ride');await g.frames(30);assert.equal(g.world.riding.withheld,false,'and now there is one');assert.equal(g.party.swap(),false,'nobody changes hands before E24');
+ // Said in the saddle only.
+ await walk(4);assert.deepEqual(rows,[]);g.world.riding.active=true;await walk(75);assert.deepEqual(rows.map(row=>row.text),lines(g,'c2-ride'));rows.length=0;
+ g.trip('monster-forest');await g.frames(20);assert.equal(g.key(),'E23/edge');assert.equal(g.stage.raiding,false,'a few steps first');assert.ok(await g.until(()=>rows.length===2,400));assert.deepEqual(rows.map(row=>row.text),lines(g,'c2-edge-down'));await g.until(()=>!g.chat.active,300);rows.length=0;
+ g.world.riding.active=false;assert.ok(await play(g));assert.equal(g.key(),'E23/coal2');await g.frames(420);assert.equal(g.state.mapId,'monster-forest','nobody takes them home');assert.deepEqual(rows.map(row=>row.text),lines(g,'c2-coal-walk'));rows.length=0;
+ g.world.riding.active=true;await walk(12);assert.deepEqual(rows,[],'not under the trees of the wood');g.trip('great-plains');await walk(48);assert.deepEqual(rows.map(row=>row.text),lines(g,'c2-coal-home'));assert.match(rows.map(row=>row.text).join(),/꽃길.*생각해 본 적이/);assert.ok(rows.every(row=>!row.dark));
+ g.trip('village');g.world.riding.active=false;assert.deepEqual(seen,[],'the story has made no trip');
  assert.ok(await play(g));assert.equal(g.key(),'E23/well');assert.ok(await g.until(()=>g.story.dialogueOpen,400),'the evening at the sickroom begins by itself');assert.equal(g.sky.hour,18.2);assert.ok(await play(g));assert.equal(g.key(),'E23/valtan');
 });
-test('a record in the middle of it: at the edge of the forest from the village, on the way home from the forest and from the village',async t=>{
+test('a record in the middle of it goes on where it was left: nothing carries it off',async t=>{
  quiet(t);const restore=useFrameClock();t.after(restore);
- for(const [at,from] of [['E23/edge','village'],['E23/coal2','monster-forest'],['E23/coal2','village']]){
-  const g=createChapter2({at});try{g.go(from);trips(g);g.stage.sync();const rows=heard(g);assert.ok(await g.until(()=>!g.stage.leaving&&g.state.mapId===g.step.map,2500),at+' '+from);await g.frames(40);
-   assert.equal(rows.length,at==='E23/coal2'&&from==='monster-forest'?3:0,at+' '+from);assert.ok(await play(g),at+' '+from);}finally{g.dispose();}
+ for(const [at,from] of [['E23/out','village'],['E23/horse','great-plains'],['E23/ride','great-plains'],['E23/ride','village'],['E23/edge','village'],['E23/edge','great-plains'],['E23/coal2','monster-forest'],['E23/coal2','village']]){
+  const g=createChapter2({at});try{g.go(from);const seen=trips(g);g.stage.sync();if(at!=='E23/horse')await g.frames(200);assert.deepEqual(seen,[],at+' '+from);assert.equal(g.stage.leaving,false);assert.equal(g.state.mapId,from,at+' '+from);assert.ok(await play(g),at+' '+from);}finally{g.dispose();}
  }
+});
+// What the story still does by itself (docs of the change: 2026-12-28): the wagon that brings her, the night of the leaves, the spring a year later and back.
+test('only where time or the story leaps is she taken to another place',()=>{
+ const story=elenaJournal('ko'),taken=story.QUESTS.flatMap(q=>q.steps.filter(s=>s.carry).map(s=>q.id+'/'+s.id));assert.deepEqual(taken,['E21/village','E31/woods','E32/road','E33/rika']);
+ // Set down elsewhere on the same map (from): only as another part of the day, or somebody else, begins.
+ const rows=story.PARTY,late=[];for(let i=1;i<rows.length;i++)if(rows[i].from&&rows[i].hour!==rows[i-1].hour)late.push(rows[i].at);
+ /* the wagon has the prologue's own place: for a record that opens there */assert.deepEqual(rows.filter(row=>row.from&&row.at!=='E21/wagon').map(row=>row.at).slice(1),late);assert.ok(!rows.find(row=>row.at==='E22/gate').from,'she runs to the gate');
 });
 test('the plains: only the beasts the story sends count, the light leads to them, and Jeffrey runs up as they come home',async t=>{
  // Beasts at rest in their own ground are no fight (boss-battle.js): the light leads on past them.
@@ -73,7 +84,9 @@ test('an older record keeps its place: Valtan stays Valtan; a new one names its 
  assert.equal(read({v:2,id:'E23',quest:index,step:0,count:0,done:[]}),'excuse');assert.equal(read({v:2,id:'E23',quest:index,step:1,count:0,done:[]}),'valtan');
  assert.equal(readCursor({v:2,id:'E23',quest:index,step:1,count:0,done:[]},quests.map(q=>q.id)).step,1,'bare ids are read as before');
  const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},log=createQuestLog({quests,storage,key:'t'});storage.setItem('t',JSON.stringify({v:2,id:'E23',quest:index,at:'coal',step:1,count:0,done:[]}));
- log.load();assert.equal(log.step().id,'coal');log.notify({type:'talk',npc:'smith'});assert.equal(JSON.parse(store.get('t')).at,'edge');
+ log.load();assert.equal(log.step().id,'coal');log.notify({type:'talk',npc:'smith'});assert.equal(JSON.parse(store.get('t')).at,'out');
+ // One written in the forest before its way there was walked (2026-12-28) stays in the forest.
+ storage.setItem('t',JSON.stringify({v:2,id:'E23',quest:index,at:'edge',step:2,count:0,done:[]}));log.load();assert.equal(log.step().id,'edge');
  for(let i=0;i<2;i++)log.notify({type:'defeat',kind:'goblin-warrior',family:'goblin',map:'monster-forest'});const again=createQuestLog({quests,storage,key:'t'});assert.ok(again.load());assert.equal(again.step().id,'edge');assert.equal(again.snapshot().count,2);
  // E25 grew at its end only: older numbers stand.
  const e25=quests.findIndex(q=>q.id==='E25');for(const [i,id] of ['fever','ride','herbs','rain','back','wake'].entries())assert.equal(read({v:2,id:'E25',quest:e25,step:i,count:0,done:[]}),id);

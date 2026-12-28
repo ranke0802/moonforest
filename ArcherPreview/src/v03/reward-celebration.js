@@ -100,7 +100,7 @@ export function createRewardCelebration({doc,mount,reduced=reducedMotion,playCue
    pendingReward=addReward(pendingReward??{gold:0,xp:0,potions:0,armor:null},summary);
    return true;
   },
-  // summary: {kicker, title, name, hint, picture, onRead}; shown after the boss-clear and special banners.
+  // summary: {kicker, title, name, hint, onRead}; shown after the boss-clear and special banners.
   unlock(summary){if(disposed||!summary?.title)return false;pendingUnlock=summary;unlockWait=UNLOCK_BREATH;return true;},
   // gains: {itemId: count} the boss's last fall put in the bag. true: the banner will show them (the
   // caller then shows no pickup row).

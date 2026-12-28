@@ -20,7 +20,7 @@ test('the ribbons: closed at both ends, within the head, small',()=>{
 test('one mesh; written when the view changes, not every frame; gone with dispose',()=>{
  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;const camera=new FreeCamera('c',new Vector3(0,1.6,2),scene),head=new TransformNode('mixamorig:Head',scene),meshes=scene.meshes.length,materials=scene.materials.length;
  const line=createFaceLine({scene,head,spec:{...spec,center:[0,0,0]}});assert.equal(scene.meshes.length,meshes+1);
- let writes=0;const own=line.mesh.updateVerticesData.bind(line.mesh);line.mesh.updateVerticesData=(...a)=>{writes++;return own(...a);};
+ let writes=0;const chip=line.mesh.getEngine(),lists=['color','uv'].map(kind=>line.mesh.getVertexBuffer(kind)?.getBuffer()),own=chip.updateDynamicVertexBuffer;chip.updateDynamicVertexBuffer=function(list,...a){if(lists.includes(list))writes++;return own.call(this,list,...a);};
  const look=(yaw)=>{camera.position.set(2*Math.sin(yaw*Math.PI/180),0,2*Math.cos(yaw*Math.PI/180));camera.computeWorldMatrix(true);line.update(camera);};
  look(0);assert.equal(line.mesh.isVisible,false);look(60);assert.equal(line.mesh.isVisible,true);assert.deepEqual(line.strengths,[0,1]);const before=writes;for(let k=0;k<20;k++)look(60);assert.equal(writes,before);look(-60);assert.deepEqual(line.strengths,[1,0]);
  line.dispose();assert.equal(scene.meshes.length,meshes);assert.equal(scene.materials.length,materials);assert.equal(scene.onBeforeCameraRenderObservable.hasObservers(),false);engine.dispose();

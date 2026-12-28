@@ -16,7 +16,8 @@ import {evenLook} from '../npc-look.js';
 // By the cast's own word for them (cast-models.js, cast-direct.js). The addresses are written out: the build follows them.
 export const CAST_FACES=Object.freeze({
  driver:Object.freeze({url:new URL('./models/cast-faces/driver.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/driver.js'),lines:()=>import('./data/face-line-gunta.json',{with:{type:'json'}}),painted:true,bare:Object.freeze([[-.034,1.561,.021,.015],[.036,1.562,.021,.015]])}),
- 'chief-son':Object.freeze({url:new URL('./models/cast-faces/chief-son.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/chief-son.js')}),
+ 'chief-son':Object.freeze({url:new URL('./models/cast-faces/chief-son.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/chief-son.js'),
+  own:Object.freeze({url:new URL('./models/cast-faces/halian-head.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/halian-head.js'),bare:Object.freeze([[-.0362,1.6601,.0240,.0100],[.0384,1.6600,.0240,.0100]])})}),
  vivian:Object.freeze({url:new URL('./models/cast-faces/vivian.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/vivian.js')}),
  'trainee-boy':Object.freeze({url:new URL('./models/cast-faces/trainee-boy.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/trainee-boy.js')}),
  'trainee-girl':Object.freeze({url:new URL('./models/cast-faces/trainee-girl.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/trainee-girl.js')}),
@@ -26,9 +27,9 @@ export const CAST_FACES=Object.freeze({
  innkeeper:Object.freeze({url:new URL('./models/cast-faces/innkeeper.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/innkeeper.js'),
   own:Object.freeze({url:new URL('./models/cast-faces/innkeeper-head.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/innkeeper-head.js'),bare:Object.freeze([[-.0645,1.6240,.038,.0160],[.0375,1.6240,.043,.0165]])})}),
  elder:Object.freeze({url:new URL('./models/cast-faces/elder.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/elder.js'),
-  own:Object.freeze({url:new URL('./models/cast-faces/elder-head.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/elder-head.js'),bare:Object.freeze([[-.0444,1.6160,.0260,.0140],[.0476,1.6165,.0260,.0140]])})}),
+  own:Object.freeze({url:new URL('./models/cast-faces/elder-head.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/elder-head.js'),bare:Object.freeze([[-.0444,1.6210,.0260,.0140],[.0476,1.6215,.0260,.0140]])})}),
  herbalist:Object.freeze({url:new URL('./models/cast-faces/herbalist.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/herbalist.js'),
-  own:Object.freeze({url:new URL('./models/cast-faces/herbalist-head.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/herbalist-head.js'),bare:Object.freeze([[-.0503,1.6674,.0290,.0180],[.0512,1.6672,.0290,.0180]])})}),
+  own:Object.freeze({url:new URL('./models/cast-faces/herbalist-head.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/herbalist-head.js'),bare:Object.freeze([[-.0503,1.6724,.0290,.0180],[.0512,1.6722,.0290,.0180]])})}),
  youth:Object.freeze({url:new URL('./models/cast-faces/youth.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/youth.js')}),
  chief:Object.freeze({url:new URL('./models/cast-faces/chief.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/chief.js'),
   own:Object.freeze({url:new URL('./models/cast-faces/chief-head.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/chief-head.js'),bare:Object.freeze([[-.0374,1.6878,.026,.0125],[.0367,1.6878,.026,.0125]])})}),

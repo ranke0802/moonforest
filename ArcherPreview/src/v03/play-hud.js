@@ -54,11 +54,12 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  // it says. One timer at most; it runs only while a line waits.
  // The place name on arrival takes the lane too, first (Astra 0020, 2026-11-29: on the first
  // village arrival LEVEL UP, the horse line and the place name showed at once).
- // Under the loading card (html[data-loading]) the HUD is display:none and a CSS animation
+ // Under the loading card (html[data-loading]), and behind a window, a talk or a told picture, the HUD is display:none and a CSS animation
  // there starts over when the card lifts, so a line shown under it was not seen. The lane is
  // busy while covered; lines wait. When the card lifts a waiting place name goes first and a
  // line not yet seen to its end (still not hidden) goes again after it; with no place name
  // waiting, a line still up holds the lane anew for its seconds.
+ const COVERS=['data-loading','data-v03-window','data-v03-talk','data-v04-stage','data-v03-cinema'];
  const lane={until:0,queue:[],timer:null,seconds:0,holder:null,covered:false};
  const clock=now??(()=>doc.defaultView?.performance?.now?.()??Date.now());
  const bannerSeconds=text=>Math.min(6,Math.max(3.6,2.4+String(text).length*.06));
@@ -66,7 +67,7 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
  const isPlace=item=>!!(item&&typeof item==='object'&&'place' in item);
  const bannerText=item=>typeof item==='string'?item:item?.banner??null;
  function laneCovered(){
-  const on=docEl?.hasAttribute?.('data-loading')===true;
+  let on=false;for(let i=0;i<COVERS.length&&!on;i++)on=docEl?.hasAttribute?.(COVERS[i])===true;
   if(on===lane.covered)return on;
   lane.covered=on;
   if(!on){
@@ -302,7 +303,7 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    held.hidden=!blocked;held.textContent=blocked?value.action:'';
    if(blocked)prompt.setAttribute('aria-disabled','true');else prompt.removeAttribute('aria-disabled');
    promptKey.textContent=value.key??'';promptKey.hidden=!value.key;promptName.textContent=value.name;promptAction.textContent=value.action;
-   promptMark.textContent=value.mark==='*'||value.mark==='+'?'?':(value.mark??'');promptMark.hidden=!value.mark;promptMark.dataset.mark=value.mark??'';
+   const sign=value.mark==='*'||value.mark==='+'?'?':[...(value.mark??'')].length===1?value.mark:'';promptMark.textContent=sign;promptMark.hidden=!sign;/* a kind that is a word ('clue') is no sign */promptMark.dataset.mark=value.mark??'';
    prompt.setAttribute('aria-label',value.label??`${value.name} ${value.action}`);
    prompt.hidden=false;prompt.classList.remove('is-in');void prompt.offsetWidth;prompt.classList.add('is-in');
   },

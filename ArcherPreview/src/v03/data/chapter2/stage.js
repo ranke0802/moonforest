@@ -4,13 +4,15 @@
 // and how high over the floor her hands take its rope), wait (where the warrior's
 // actor stands meanwhile, when the floor is not hers to walk on), pose/look (what they start with), cams (shots of its own:
 // eye and aim as [right, ahead, up] in the set's frame), horse (theirs stands there, saddled: right, ahead, turn), stay (who of the village is not sent out of the picture).
+import {APOTHECARY,restPlaces} from '../../village-works.js';
 const deg=v=>v*Math.PI/180;
+const COT=restPlaces[2];
 const TOWER=Object.freeze({x:8.6,z:50.1});   // village-works.js BELL_TOWER
 export const STAGE_SETS=Object.freeze({
- // The first road, in the wagon (user 2026-12-23: chapter 2 begins as chapter 1 does). ride: metres to go when it starts, when a
+ // The first road, in the wagon. film: shots of the prologue on the same road (party/spring-film.js), the wagon still far up it. ride: metres to go when it starts, when a
  // reader has let it come too near its place, and where it is as a shot begins. She sits beside the driver, on his right, as in the
  // painting (user 2026-12-23): the bench is 1.2 m wide, its top at 1.36, the footboard at .92 (wagon-model.js). aside: the room he makes.
- ride:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[-.345,1.27,0,.955]},pose:{e:'bench'},look:{e:'driver'},ride:Object.freeze({from:17.9,again:15,aside:.33,at:Object.freeze({pass:16,trees:9.2,limp:1.05})})}),
+ ride:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[-.345,1.27,0,.955]},pose:{e:'bench'},look:{e:'driver'},film:Object.freeze(['hand','bloom']),ride:Object.freeze({from:17.9,again:15,aside:.33,at:Object.freeze({hand:33,bloom:33,lap:17.9,pass:16,trees:9.2,limp:1.05})})}),
  // She has healed his horse and they go on (E21, party/chapter-stage.js away): from its place the wagon moves off, both on the bench. off: how fast
  // it gets, metres a second, and how quickly.
  leave:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[-.345,1.27,0,.955]},pose:{e:'bench'},look:{e:'out'},cam:'away',ride:Object.freeze({from:0,again:0,aside:.33,off:Object.freeze({speed:1.15,rate:.75})})}),
@@ -30,11 +32,22 @@ export const STAGE_SETS=Object.freeze({
  // The same place: she ties the ribbon on his arm, both on their feet (summer.js TYING). Where they stand and the lens are those of ward2 as she
  // ties it there (act3.js c2-water), measured on their bodies: change both or neither.
  gateTie:Object.freeze({at:{x:-1.0,z:60.2},yaw:deg(0),side:1,clear:16,people:{e:[.54,.74,184],j:[.5,.05,-85]},pose:{e:'tieStand',j:'giveArm'},look:{e:'arm',j:'e'},cam:'hands',cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03}}}),
+ // In the ward: the boy on the cot at its end (village-works.js restPlaces 2), she on her knees at his right, Jena beyond its foot. breast, rise: how her hands lie on him.
+ cot:Object.freeze({at:{x:COT.x,z:COT.z},yaw:COT.yaw,side:-1,needs:'ward',people:{g:[-.09,-.36,0],e:[-.75,-.32,90],n:[.66,1.15,202]},pose:{e:'tendBed',g:'abed'},look:{e:'g',n:'g'},breast:.03,rise:.07,clear:7,cams:{
+  // Until 2026-12-28 Jena stood between the lens and the two of them. Now she is at the foot of it, to their side: past her the bed and who kneels there.
+  wide:{eye:[-.36,2.80,1.50],aim:[.02,-.10,.80],drift:.03},boy:{eye:[.50,.14,1.04],aim:[-.14,-.44,.66],drift:.03},e:{eye:[.66,-.13,1.14],aim:[-.42,-.46,.75],drift:.02},hands:{eye:[.74,-.22,1.20],aim:[-.18,-.40,.68],drift:.02},n:{eye:[.10,.10,1.46],aim:[.60,1.0,1.38],drift:.02}}}),
+ // Late that afternoon at the apothecary's counter, the pot over its fire beside her: the water she cannot get right.
+ kettle:Object.freeze({at:{x:-4.92,z:-2.36},yaw:APOTHECARY.yaw,side:1,people:{e:[-.52,0,46],n:[.50,.05,-66]},look:{e:'n',n:'e'},cams:{
+  two:{eye:[-.02,2.60,1.62],aim:[.02,0,1.18],drift:.03},e:{eye:[.06,1.22,1.50],aim:[-.58,-.05,1.32],drift:.02},n:{eye:[-.46,1.30,1.56],aim:[.48,.02,1.34],drift:.02}}}),
  // The sickroom's front.
  ward:Object.freeze({at:{x:-3.4,z:-1.4},yaw:deg(180),side:1,people:{e:[0,0,160]},look:{e:'out'},out:deg(0),stay:['herbalist']}),
  ward2:Object.freeze({at:{x:-3.2,z:-1.2},yaw:deg(180),side:1,people:{e:[-.5,0,85],j:[.5,.05,-85]},look:{e:'j',j:'e'},cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03},palms:{eye:[.74,-.74,1.64],aim:[-.10,.03,1.28],drift:.03}}}),
  // Under the old oak on the lookout hill, its trunk at their backs, the plains and the village road below.
- tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-28],j:[-.36,0,24]},look:{e:'j',j:'e'},horse:[3.7,-1.2,-60],cams:{e:{eye:[-.02,1.10,1.02],aim:[.35,.02,.76],drift:.03},rain:{eye:[-1.2,5.6,1.7],aim:[1.0,.2,.85],drift:.03}}}),
+ tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-28],j:[-.36,0,24]},look:{e:'j',j:'e'},horse:[3.3,-4.9,-60],cams:{e:{eye:[-.02,1.10,1.02],aim:[.35,.02,.76],drift:.03},j:{eye:[.06,1.12,1.08],aim:[-.33,.02,.80],drift:.03},rain:{eye:[-1.2,5.6,1.7],aim:[1.0,.2,.85],drift:.03},
+  // Both faces, from before them; and from beside the trunk, over their shoulders, the meadow as the sun comes out.
+  both:{eye:[.16,2.05,1.05],aim:[0,0,.74],drift:.03},light:{eye:[1.5,-1.0,1.26],aim:[-.05,2.4,1.12],drift:.02}}}),
+ // The plains, a few steps from where the road from the village comes in: they stand beside it as he speaks of the horse (E23).
+ roadside:Object.freeze({at:{x:-84.2,z:-31.6},yaw:deg(63),out:deg(63),side:-1,people:{e:[.52,0,-68],j:[-.52,.08,72]},look:{e:'j',j:'e'}}),
  // Up in the bell tower: its boards are 5.82 m up, a rail on every side.
  // hide: the rope that is let down to the ground for the guards (militia-arms.js) went right through the picture, between the two (seen 2026-12-25).
  tower:Object.freeze({at:TOWER,y:5.84,hide:Object.freeze(['v04-bell-rope']),bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.04],hands:[1.40,1.26]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},

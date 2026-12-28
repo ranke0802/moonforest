@@ -615,7 +615,9 @@ test('3D forge bench uses painterly smithy backdrop, camera-locked toon shading,
       assert.equal(anvil.metadata?.forgeToon, true, 'anvil uses camera-locked smithy toon shader');
       assert.equal(hammer.metadata?.forgeToon, true, 'hammer uses camera-locked smithy toon shader');
       assert.ok(anvilInk.metadata.outlinePixels <= 0.46, `anvil outline is fine & crisp (got ${anvilInk.metadata.outlinePixels})`);
-      assert.ok(FORGE_VIEW.elbow[0] <= 0.48, `right elbow narrowed to natural knight shoulder width (got ${FORGE_VIEW.elbow[0]})`);
+      // 2026-12-28: whole arms from her own shoulders (v04-forge-smithy.test.js measures the joints).
+      const wide = FORGE_VIEW.shoulder.Right[0] - FORGE_VIEW.shoulder.Left[0];
+      assert.ok(wide > 0.3 && wide <= 0.48, `natural knight shoulder width (got ${wide})`);
       bench.layout({ x: 640, y: 360 }, canvas.getBoundingClientRect());
       try { bench.draw(200, 0.5); } catch { /* NullEngine */ }
       assert.ok(anvil.metadata.forgeLightDir.length() > 0.99, 'camera-locked smithy key light direction stays normalized');

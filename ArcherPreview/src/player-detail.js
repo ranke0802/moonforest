@@ -8,7 +8,8 @@ export const playerDetailBias=distance=>-.45*smooth(2.5,5,distance)*(1-smooth(28
 // painted strokes; farther away several strokes share a pixel and a mip that fine makes them sparkle as she moves
 // (sampled from the 2K body picture, 1080 lines: 34 % more change between frames than without a bias at 8 m, 28 % at
 // 11 m). Between these camera distances it goes down to the share that is left, so the strokes melt together instead.
-export const FAR_STROKES=Object.freeze({from:6,to:11,keep:.45});
+// From 9 m on, no longer from 6 (user 2026-12-29: she lost her sharpness as the camera went back): play is at 8.5 m.
+export const FAR_STROKES=Object.freeze({from:9,to:14,keep:.45});
 export const playerSharpBias=distance=>playerDetailBias(distance)*1.55*(1-(1-FAR_STROKES.keep)*smooth(FAR_STROKES.from,FAR_STROKES.to,distance));
 export const CHARACTER_CAS_GLSL=`
 vec3 mfCharacterCas(sampler2D s, vec2 uv, vec3 c, float bias, float amount) {

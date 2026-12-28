@@ -40,10 +40,13 @@ const villageRoadside=placement=>placement.z>=40&&Math.abs(placement.x-exitRoadX
 // 0.4 (2026-12-28): how far from the village's middle a tree's leaves can still reach the lens: she walks to 48 m, the eye is
 // up to 14 m behind her, a crown reaches 5 to 6 m from its trunk. Until then the ring ended at 54 m, and past it nothing gave way.
 const VILLAGE_LENS_REACH=70;
+// The arch the west gate of the cave hangs in (v03/cave-gate.js): without it the way beside the bars looks open (2026-12-28).
+export const CAVE_GATE_ROCK=new Set(['cavern-88']);
 /** Which placements give way to the eye. 'background' is scenery that no one walks to, but the camera behind her does go there: the
  *  trees about the village gate as the plains draw them hung before the lens and were never asked. Trees only: the rest of it is
  *  one picture of a whole village, or cliffs. */
 export function givesWay(world,placement,config){
+  if(world.cave&&CAVE_GATE_ROCK.has(placement.id))return false;
   const tree=placement.kind==='tree'||config?.category==='tree';
   if(placement.background&&!(world.gameplayV03===true&&tree))return false;
   if(world.forest||world.plains||world.cave)return true;
@@ -109,7 +112,7 @@ export async function prepareVillageStart(world,{signal,lifetime,timeoutMs,timer
     const asset=assets.get(placement.asset);if(!asset)throw new Error('Missing village asset '+placement.asset);
     const {root,facing}=createVillageTransform(world,placement,asset.config),bounds=placementBounds(world,placement,asset.config);
     const essentialStructural=world.cave&&asset.config.essentialStructural===true;
-    root.metadata={...root.metadata,...viewRole(world,placement.kind,asset.config.category,placement.asset)};
+    root.metadata={...root.metadata,...viewRole(world,placement.kind,asset.config.category,placement.asset,placement.id)};
     return {root,facing,placement,bounds,min:bounds.min,max:bounds.max,meshes:[],blocksPlayerView:asset.cover,essentialStructural,structuralReady:!essentialStructural};
   });
   world.caveFog?.updateRecords(records);
@@ -219,7 +222,7 @@ export function loadStreamedVillage(world,{
     const instanceOptions={transformGltfRoot:world.mapId==='village'&&world.edition==='moonforest-0.4'};
     const stats=world.environment={ready:false,mode:world.mapId??'village',sourceAssets:assets.size,loadedAssets:0,homes:world.mapId==='village'?20:0,instances:0,missing:[],loadedLods:{0:0,1:0,2:0},largestTexture:0,geometryLod:true,textureTier:'근거리 최대 4K / 중거리 1K / 원거리 512·256',geometryPending:0,geometryError:null,modelFailure:null,initialLodModels:plan.length};
     const guard=candidateGuardFromLocation(world.edition==='moonforest-0.4'?'events':'full');
-    const visibility=new VillageVisibility(world,records,{touch:world.touchDevice}),outlines=new VillageOutlines(world,[],stats),candidates=new VillageActiveCandidates(world.scene,{holdLod:true,guard});stats.activeMeshCandidates=candidates.stats;
+    const visibility=new VillageVisibility(world,records,{touch:world.touchDevice}),outlines=new VillageOutlines(world,[],stats),candidates=new VillageActiveCandidates(world.scene,{holdLod:true,guard,view:world.edition==='moonforest-0.4'});stats.activeMeshCandidates=candidates.stats;
     // Diagnostic handle only (render-target-diagnostics.js inspectVillageInk): a WeakRef, so the
     // scene-lived world never keeps this map's ink, materials or meshes alive.
     world.villageOutlinesRef=new WeakRef(outlines);

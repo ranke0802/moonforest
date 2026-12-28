@@ -29,7 +29,7 @@ test('nothing is drawn while the face is as painted; an expression, speech and a
 });
 test('closed eyes do not blink, and the buffers are written only when something changes',()=>{
  const b=body(),s=b.sheet;s.set('closed');for(let i=0;i<30;i++)s.step(.016);s.show(1);assert.equal(s.stage,-1);
- let writes=0;const own=s.mesh.updateVerticesData.bind(s.mesh);s.mesh.updateVerticesData=(...a)=>{writes++;return own(...a);};for(let i=0;i<120;i++)s.step(.016);assert.equal(writes,0);b.engine.dispose();
+ let writes=0;const chip=s.mesh.getEngine(),lists=['color','uv'].map(kind=>s.mesh.getVertexBuffer(kind)?.getBuffer()),own=chip.updateDynamicVertexBuffer;chip.updateDynamicVertexBuffer=function(list,...a){if(lists.includes(list))writes++;return own.call(this,list,...a);};for(let i=0;i<120;i++)s.step(.016);assert.equal(writes,0);b.engine.dispose();
 });
 test('parts lie in the order they are drawn: eyes, tears and blush, lids, mouth; and all of it before the ink of the hair',()=>{
  assert.deepEqual(LAYERS.map(l=>l[0]),['base','eyes','eyes','cheek','cheek','lid','mouth','mouth']);const b=body();assert.equal(b.sheet.mesh.alphaIndex,0);assert.equal(b.sheet.paint.disableDepthWrite,true);b.engine.dispose();

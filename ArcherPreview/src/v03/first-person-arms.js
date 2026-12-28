@@ -3,13 +3,14 @@ import {Matrix,Mesh,VertexData} from '@babylonjs/core';
 // Keep the original skin, joint weights and painted gloves. Only triangles on the
 // hand and forearm enter the view model. No second actor, skeleton or animation clock.
 const prepared=new WeakMap();
-function cutArm(source,side){
+// upper: the whole arm with its shoulder (the smith's bench, forge-arm.js).
+export function cutArm(source,side,{upper=false}={}){
   const joints=source.getVerticesData('matricesIndices'),weights=source.getVerticesData('matricesWeights');
   if(!joints||!weights)return null;
   const extra=source.getVerticesData('matricesIndicesExtra'),extraWeights=source.getVerticesData('matricesWeightsExtra');
   const bones=new Set();
   for(const [index,b] of source.skeleton.bones.entries()){
-    const n=b.name.split(':').pop();if(n===side+'ForeArm'||n.startsWith(side+'Hand'))bones.add(b.getIndex?.()??index);
+    const n=b.name.split(':').pop();if(n===side+'ForeArm'||n.startsWith(side+'Hand')||upper&&(n===side+'Arm'||n===side+'Shoulder'))bones.add(b.getIndex?.()??index);
   }
   const count=source.getTotalVertices(),selected=new Uint8Array(count);
   for(let i=0;i<count;i++){
@@ -39,13 +40,15 @@ function cutArm(source,side){
   return data;
 }
 
+export const isWarriorBody=source=>!!source.skeleton&&!source.metadata?.moonforestOutline&&!/outline/i.test(source.name)&&
+ (/^Warrior_Body/.test(source.name)||!!source.metadata?.moonforestMergedFrom?.some(n=>/^Warrior_Body/.test(n)));
+
 export function firstPersonArm(meshes,equipment,display,side){
  const parts=[],inverse=Matrix.Identity(),relative=Matrix.Identity();
  for(const source of meshes){
   // The body itself: not its outline, nor a shell copied from it (the starfall aura is named
   // 'v03-starfall-aura:Warrior_Body_…' and draws with its own glow material).
-  if(!source.skeleton||source.metadata?.moonforestOutline||/outline/i.test(source.name)||
-     !(/^Warrior_Body/.test(source.name)||source.metadata?.moonforestMergedFrom?.some(n=>/^Warrior_Body/.test(n))))continue;
+  if(!isWarriorBody(source))continue;
   let cuts=prepared.get(source);
   if(!cuts||cuts.geometry!==source.geometry){cuts={geometry:source.geometry};prepared.set(source,cuts);}
   if(!(side in cuts))cuts[side]=cutArm(source,side);

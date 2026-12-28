@@ -10,6 +10,7 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {writeVertices} from '../vertex-write.js';
 
 // near..far: metres to the camera, beyond which the line is thinner than a pixel and goes. step: a change smaller than this is not written.
 export const FACE_LINE=Object.freeze({near:5,far:9,step:.015,fade:Object.freeze({from:12,full:35,hold:120,gone:150})});
@@ -44,7 +45,7 @@ export function createFaceLine({scene,head,spec,skin=null,id='face'}){
    let s=lineStrength(spans[k].row,yaw,distance,FACE_LINE,spec.near,spec.far);if(s<.01)s=0;any||=s>0;if(s!==0&&s!==1&&Math.abs(s-now[k])<FACE_LINE.step||s===now[k])continue;
    now[k]=s;dirty=true;for(let i=0,o=spans[k].first*4+3,a=spans[k].row.a;i<a.length;i++)color[o+i*4]=a[i]*s;
   }
-  if(dirty)mesh.updateVerticesData(VertexBuffer.ColorKind,color);mesh.isVisible=any;
+  if(dirty)writeVertices(mesh,VertexBuffer.ColorKind,color);mesh.isVisible=any;
  }
  const observer=scene.onBeforeCameraRenderObservable?.add(update);
  return {mesh,strengths:now,update,ready:()=>paint.forceCompilationAsync(mesh),dispose(){if(observer)scene.onBeforeCameraRenderObservable.remove(observer);mesh.dispose(false,false);paint.dispose();}};

@@ -17,7 +17,12 @@ export const VILLAGE_PETS = Object.freeze([
   {id:'courier-bird', origin:[1.5,-3.8], speed:.34, roam:2.1, radius:.09},
   {id:'map-mouse', origin:[-4.2,-.2], speed:.22, roam:2.3, radius:.08},
 ]);
+// How far an animal's side stays from the lines of a talk.
+const PET_ROOM=.4;
+// Half of somebody who stands there, his feet apart.
+const BODY_ROOM=.34;
 const LOAD_RADIUS=14, HIDE_RADIUS=23, NEAR_PREP_RADIUS=4.5;
+const NOTHING=Object.freeze({});
 const distance2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
@@ -108,14 +113,27 @@ async function loadVisual(scene,url,id,signal){
 // Created per playable village visit, disposed on title / travel. The pending
 // import owns late disposal, even when it finishes in another scene.
 export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=new AmbientView()}={}){
-  let disposed=false,pending=false,clock=0,nearSleepers=false,playerX=0,playerZ=0;
+  let disposed=false,pending=false,still=false,talking=false,clock=0,nearSleepers=false,playerX=0,playerZ=0;const player={x:0,z:0};
   const visit=new AbortController();
   const residents=VILLAGE_PETS.filter(s=>models[s.id]).map((config,i)=>{
     const home={x:config.origin[0],z:config.origin[1]};
     return {config,home,x:home.x,z:home.z,y:world.terrain?.heightAt?.(home.x,home.z)??0,yaw:i*1.4,wait:1.2+i*.85,serial:i,
       target:null,visual:null,nextCheck:0,lastUpdate:0,hidden:true,walking:false,retryAt:0,anchored:false};
   });
+  const keepsOut=(x,z,room)=>world.v03?.story?.keepsOut?.(x,z,room)===true;
+  // Seconds it sits before it sets out again.
+  const restOf=p=>2.5+(p.serial*.618034%1)*5.5;
+  const nearer=(b,p,x,z,room)=>{const d=(b.x-x)**2+(b.z-z)**2;return d<room*room&&d<(b.x-p.x)**2+(b.z-p.z)**2;};
+  // One more step would bring it into somebody who stands or walks there: the player, the villagers, another animal.
+  function underfoot(p,x,z){
+    const room=BODY_ROOM+p.config.radius;player.x=playerX;player.z=playerZ;if(nearer(player,p,x,z,room))return true;
+    const cast=world.v03?.story?.people;if(cast)for(let i=0;i<cast.length;i++){const one=cast[i];if(one.npc?.clue===true)continue;const at=one.visual?.position??one;if(nearer(at,p,x,z,room))return true;}
+    for(const other of residents)if(other!==p&&other.visual&&nearer(other,p,x,z,p.config.radius+other.config.radius+.06))return true;
+    return false;
+  }
   function tickPet(p,elapsed){
+    // A told picture is up: it sits where it is, and walks into no shot of it.
+    if(still){p.target=null;p.wait=Math.max(p.wait,.5);return false;}
     if(!p.target){
       p.wait-=elapsed;
       if(p.wait<=0){
@@ -126,14 +144,22 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
     let walking=false;
     if(p.target){
       const dx=p.target.x-p.x,dz=p.target.z-p.z,d=Math.hypot(dx,dz);
+      // A step that ends a hair before the place is the end of the way too. Until 2026-12-28 that hair (under a millimetre) was never walked and no
+      // other way was chosen: one of the cat's ways in six ended so at 60 frames a second, and it stood there for the rest of the visit.
+      if(d<=.004){p.target=null;p.wait=restOf(p);return false;}
       const desired=Math.atan2(dx,dz),diff=wrap(desired-p.yaw);
       p.yaw+=Math.sign(diff)*Math.min(Math.abs(diff),4.8*elapsed);
-      if(Math.abs(wrap(desired-p.yaw))<.25&&d>.001){
-        const step=Math.min(d,p.config.speed*elapsed);
-        p.x+=dx/d*step;p.z+=dz/d*step;walking=step>0;
-        if(step>=d){p.target=null;p.wait=2+(p.serial%4)*.7;}
+      if(Math.abs(wrap(desired-p.yaw))<.25){
+        const step=Math.min(d,p.config.speed*elapsed),x=p.x+dx/d*step,z=p.z+dz/d*step,room=PET_ROOM+p.config.radius;
+        // Two talk there, or their picture is taken from there (talk-room.js): it stops short of it and thinks of something else.
+        // Nor into anybody's feet.
+        if(keepsOut(x,z,room)&&!keepsOut(p.x,p.z,room)||underfoot(p,x,z)){p.target=null;p.wait=.8+(p.serial%3)*.5;}
+        else{
+          p.x=x;p.z=z;walking=step>0;
+          if(step>=d){p.target=null;p.wait=restOf(p);}
+        }
       }
-    }else{
+    }else if(!talking){
       const pdx=playerX-p.x,pdz=playerZ-p.z,pd2=pdx*pdx+pdz*pdz;
       if(pd2>.04&&pd2<=12.25){
         const diff=wrap(Math.atan2(pdx,pdz)-p.yaw);
@@ -186,8 +212,10 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
     }).finally(()=>{pending=false;});
   }
   return {
-    update(dt,player){
+    // told: a told scene has the screen (stage-director.js): they stay where they are, alive.
+    update(dt,player,{told=false}=NOTHING){
       if(disposed||!player||!residents.length||!world.navigation)return;
+      still=told;talking=world.v03?.story?.chatting===true;
       clock+=Math.max(0,Math.min(.25,dt));
       nearSleepers=false;playerX=player.x;playerZ=player.z;
       let viewReady=false;

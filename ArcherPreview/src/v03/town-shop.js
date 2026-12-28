@@ -514,7 +514,7 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
    if(ticket!==benchTicket||benchFor!==id){if(!piece?.mesh)piece?.dispose?.();return;}
    benchPending=false;
    try{
-    bench=createForgeBench({scene:place.scene,camera:place.camera,canvas:place.canvas,piece,itemId:id,warriorMeshes:place.warriorMeshes,slot:TOWN_ITEMS[id].slot,reduced:reducedMotion,models});
+    bench=createForgeBench({scene:place.scene,camera:place.camera,canvas:place.canvas,piece,itemId:id,warriorMeshes:place.warriorMeshes,slot:TOWN_ITEMS[id].slot,reduced:reducedMotion,models,smithy:place.smithy??null});
     benchCanvas=place.canvas;void bench.warm();
     if(forging?.id===id){bench.reset();layoutBench();}
    }catch(error){if(!piece?.mesh)piece?.dispose?.();console.warn('[Forge bench] 3D bench unavailable',error);bench=null;benchFor=null;}
@@ -549,7 +549,9 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const f=forging;if(!f)return;
   const area=f.area.getBoundingClientRect?.(),spot=f.focus.getBoundingClientRect?.();
   if(!area?.width||!spot?.width)return;
-  const x=spot.left+spot.width/2,y=spot.top+spot.height/2;
+  // In 3D the strike point lies a little low, so that the smithy shows above it, and on a wide field a little
+  // to the right, so that the hand on the sword's grip clears the panels.
+  const deep=!!bench,wide=spot.width>spot.height*1.6,x=spot.left+spot.width*(deep&&wide?.53:.5),y=spot.top+spot.height*(deep?.57:.5);
   let radius=Math.min(spot.width,spot.height)*.46;
   if(bench&&benchCanvas){
    const pixels=bench.layout({x,y},benchCanvas.getBoundingClientRect());

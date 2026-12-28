@@ -67,7 +67,7 @@ test('?chapter=2 takes over what the real record has learnt, but never these les
 test('five languages, short, on real steps, pointing at buttons that are there',()=>{
  for(const lang of ['ko','en','ja','zh','vi']){const {LESSONS,QUESTS}=elenaJournal(lang);
   for(const one of LESSONS){for(const key of ['text','keys','touch'])assert.ok(one[key]&&one[key].length<52,lang+' '+one.id+' '+key);for(const at of one.at){const [quest,step]=at.split('/');assert.ok(QUESTS.find(row=>row.id===quest)?.steps.some(row=>row.id===step),at);}
-   assert.ok(one.id==='walk'||one.id==='ride'&&/'v03-ride-toggle'/.test(readFileSync(new URL('../src/v03/riding-controls.js',import.meta.url),'utf8'))||HUD_SELECTORS.some(selector=>one.target.startsWith(selector)),one.target);}}
+   assert.ok(one.id==='walk'||/^(ride|alight)$/.test(one.id)&&/'v03-ride-toggle'/.test(readFileSync(new URL('../src/v03/riding-controls.js',import.meta.url),'utf8'))||HUD_SELECTORS.some(selector=>one.target.startsWith(selector)),one.target);}}
  assert.ok(row({content:elenaJournal('ko')},'bless').holds);
 });
 
@@ -77,4 +77,19 @@ test('the last goblin is not kept alive for a lesson that does not come: a few s
  far();await g.until(()=>g.lesson().now==='bolt');await tap(.05);await tap(.05);await g.frames(30);far();await tap(CAST.hold+.5);far();await g.frames(30);assert.equal(g.lesson().now,null);
  all[2].brain.hp=.01;await g.frames(30*2);assert.ok(all[2].brain.hp>.01,'kept for a moment');far();await g.frames(Math.ceil(30*(LESSON.wait+1)));all[2].brain.hp=.01;await g.frames(4);assert.equal(all[2].brain.hp,.01,'and then he may fall');
  assert.ok(!g.lesson().known.includes('dodge'));assert.equal(g.lesson().tries.dodge??0,0,'it counts for nothing');
+});
+// Both stand at the foot of the screen: on the first ride "말 달리기" lay over "저, 어디를 잡아야 해요?" (seen in the game 2026-12-28).
+test('on the horse a lesson and their talk never stand in one another: first what is shown, then what is said; at the wood the other way round',async t=>{
+ const g=start(t,{at:'E23/ride',map:'great-plains'}),box=g.document.querySelector('.v04-chat');g.world.riding={active:false,phase:'on-foot',withhold(){},leave(){this.active=false;},stand(){},unstand(){}};await g.until(()=>g.party.ready);
+ let both=0,said=0,shown=0;const frame=g.frame.bind(g);g.frame=dt=>{frame(dt);const words=box.classList.contains('is-in'),lesson=g.shows()!==null;if(words)said++;if(lesson)shown++;if(words&&lesson)both++;};
+ const walk=async seconds=>{for(let i=0;i<seconds*30;i++){g.hero.position.x+=.12*(i%60<30?1:-1);await g.frames(1);}};
+ await g.frames(60);assert.equal(g.lesson().now,'ride');g.world.riding.active=true;await walk(6);assert.equal(g.lesson().now,'run');assert.equal(said,0,'nobody talks over it');
+ g.world.riding.running=true;await walk(3);assert.ok(g.lesson().known.includes('run'));await walk(12);assert.ok(said>60,'and then they talk');
+ g.trip('monster-forest');await g.until(()=>g.key()==='E23/edge',60);said=shown=0;await g.frames(60);assert.ok(said>0);assert.equal(shown,0,'he says it first');
+ assert.ok(await g.until(()=>g.lesson().now==='alight',600));assert.ok(g.story.teaching,'nobody attacks them on the horse');g.world.riding.active=false;await g.frames(20);assert.equal(g.shows(),null);assert.equal(both,0);
+});
+// Seen in play 2026-12-29: a record opened on the way to the forest had her alone on the horse and alone in the wood, though he spoke.
+test('a record opened on the way to the forest has him beside her',async t=>{
+ for(const [at,map] of [['E23/out','village'],['E23/ride','great-plains'],['E23/edge','monster-forest'],['E23/coal2','monster-forest']]){
+  const g=start(t,{at,map});await g.until(()=>g.party.ready);await g.frames(20);assert.equal(g.party.inspect().ally?.id,'joachim',at+' on '+map);}
 });

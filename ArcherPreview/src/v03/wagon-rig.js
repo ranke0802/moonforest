@@ -19,6 +19,9 @@ let tipSign=0;
 export function tipQuaternion(out,yaw,side,angle){Quaternion.RotationYawPitchRollToRef(yaw,0,0,out);Quaternion.RotationAxisToRef(AXIS_Z,side*topSign()*angle,roll);return out.multiplyInPlace(roll);}
 function topSign(){if(!tipSign){const probe=Vector3.TransformCoordinates(new Vector3(0,1,0),Matrix.RotationZ(.3));tipSign=probe.x>0?1:-1;}return tipSign;}
 
+// What the road does to whoever sits on the bench: metres up, slow and round, gone with the pace. Until 2026-12-28 it was |sin|, 14 mm that turned
+// round in a corner twice a second and broke off at once as the wagon stopped.
+export const jolt=(time,speed=1)=>Math.min(1,Math.max(0,speed)/.5)*(.0065+.0040*Math.sin(time*2.3)+.0025*Math.sin(time*3.9+1.2));
 // getRoot(): the wagon's root TransformNode (rotationQuaternion = its yaw) or null.
 // getContact(): the model's outline points in the root's frame (Float32Array
 // xyz, wagon-model.js) or null. With them the tipped wagon is set down on the

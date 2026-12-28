@@ -92,7 +92,9 @@ test('economy defense: shield then armor, as the old slot loop',()=>{
  }
 });
 
-test('cast actor: position is one object per actor that follows the pose; a stroll stops for the player',async()=>{
+test('cast actor: position is one object per actor that follows the pose; a stroll stops for the player',async t=>{
+ // The bare scene of this test carries her earlier model (?residents=old); the new head is loaded from its own file.
+ globalThis.moonforestResidentHeads=false;t.after(()=>{delete globalThis.moonforestResidentHeads;});
  const observers=[];let clock=0;
  const scene={isDisposed:false,onBeforeRenderObservable:{add(fn){observers.push(fn);return fn;},remove(fn){observers.splice(observers.indexOf(fn),1);}}};
  const records=new Map(),samples=[];

@@ -45,34 +45,35 @@ export const ACT2=Object.freeze({
  'c2-fever':[
   ["여관 주인",0,"성녀님, 방앗간 집 막내가 사흘째 열이 안 내려요. 당장 위험한 건 아니라는데, 아이 엄마가 잠을 못 자요.","Saint, the miller’s youngest has had a fever for three days. They say there’s no danger yet, but the mother can’t sleep.","聖女様、粉屋の末っ子の熱が三日も下がらないんです。すぐに危ないわけじゃないそうですけど、母親が眠れてなくて。","圣女大人，磨坊家的小儿子烧了三天没退。说是眼下没有危险，可孩子他妈一直睡不着。","Thưa Thánh nữ, con út nhà cối xay sốt ba ngày rồi chưa hạ. Nghe nói chưa nguy hiểm ngay, nhưng mẹ cháu không ngủ được."],
   {e:{face:"worried"}},
-  ["엘레나",1,"제 빛으로 상처는 닫아도 열은 못 내려요. 약이 있어야 해요.","My light can close a wound, but it can’t bring down a fever. We need medicine.","私の光は、傷は閉じても、熱は下げられないんです。薬がないと。","我的光能合上伤口，却退不了烧。得有药才行。","Ánh sáng của tôi khép được vết thương, nhưng không hạ được sốt. Phải có thuốc."],
+  // Not what she did for the boy on her first day: his fever came from a wound (act1.js c2-herbalist).
+  ["엘레나",1,"상처가 덧나서 나는 열이면 제 빛으로도 내리는데, 이건 병이에요. 약이 있어야 해요.","If it came from a wound, my light could bring it down. But this is an illness. We need medicine.","傷から来る熱なら、私の光でも下げられます。でも、これは病気なんです。薬がないと。","如果是伤口引起的烧，我的光还能退。可这是病，得有药才行。","Sốt do vết thương thì ánh sáng của tôi hạ được. Nhưng đây là bệnh. Phải có thuốc."],
   ["여관 주인",0,"제나 말로는 대평원 언덕의 달맞이풀이면 된대요. 걸어서도 다녀올 만한 거리인데, 하늘이 흐린 게 곧 비가 올 것 같아요.","Jena says moonwort from the hill on the plains would do. It’s near enough to walk, but the sky is so grey, I think it will rain soon.","ジェナが言うには、大平原の丘の月見草があればいいそうです。歩いても行ける距離なんですけど、空が曇ってて、もうすぐ雨になりそうで。","婕娜说，大平原山坡上的月见草就行。走着去也不算远，可天阴着，像是快要下雨了。","Jena bảo chỉ cần cỏ nguyệt kiến trên đồi ở đại bình nguyên là được. Đi bộ cũng không xa, nhưng trời âm u thế này, chắc sắp mưa rồi."],
-  {j:{face:"shy"}},
-  ["요아힘",0,"말이 한 필 있습니다. 타고 가면 금방입니다. …둘이 타도 됩니다.","I have a horse. It won’t take long if we ride. …It can carry two.","馬が一頭います。乗っていけばすぐです。…二人で乗れます。","我有一匹马。骑马去很快就到。……可以坐两个人。","Tôi có một con ngựa. Cưỡi ngựa đi thì nhanh lắm. …Cưỡi hai người cũng được."],
-  {e:{face:"shy"}},
-  ["엘레나",1,"…둘이요?","…Two?","…二人、ですか？","……两个人？","…Hai người ạ?"],
+  // The second time they ride together: nobody asks any more whether it carries two (the first time: act1.js c2-horse-call).
+  ["요아힘",0,"말을 타고 가면 금방입니다. 제가 모시고 가겠습니다.","It won’t take long on the horse. I’ll take you there.","馬で行けばすぐです。俺がお連れします。","骑马去很快就到。我带你去。","Cưỡi ngựa đi thì nhanh lắm. Để tôi đưa cô đi."],
+  {e:{face:"smile"}},
+  ["엘레나",1,"고마워요. 비 오기 전에 다녀와요.","Thank you. Let’s be back before it rains.","ありがとう。雨が降る前に行ってきましょう。","谢谢。趁还没下雨，快去快回吧。","Cảm ơn anh. Mình đi rồi về trước khi mưa nhé."],
   ["여관 주인",0,"그럼 얼른 다녀오세요. 아이는 제가 보고 있을게요.","Go on, then. I’ll look after the child.","じゃあ、早く行ってきてください。子どもは私が見てますから。","那就快去快回。孩子我来看着。","Vậy hai người đi nhanh đi. Cháu bé để tôi trông cho."],
  ],
  // Said on the way, over the play (party/party-chat.js): no window, no stop.
- 'c2-ride':[
-  ["엘레나",1,"저, 어디를 잡아야 해요?","Um, what do I hold on to?","あの、どこにつかまればいいですか？","那个，我该抓哪里？","Ừm, tôi phải bám vào đâu ạ?"],
-  ["요아힘",0,"안장 뒤에 고리가 있을 겁니다.","There should be a ring behind the saddle.","鞍の後ろに輪があるはずです。","马鞍后面应该有个环。","Phía sau yên chắc có cái vòng."],
-  ["엘레나",1,"없는데요.","There isn’t.","ありませんけど。","没有呀。","Không có đâu ạ."],
-  ["요아힘",0,"…그럼 제 허리를 잡으십시오.","…Then hold on to my waist.","…では、俺の腰につかまってください。","……那就抓住我的腰。","…Vậy thì ôm lấy eo tôi."],
-  ["엘레나",1,"…이렇게요?","…Like this?","…こう、ですか？","……这样吗？","…Thế này ạ?"],
-  ["요아힘",0,"네. 꽉 잡으십시오. 떨어지면 큰일 납니다.","Yes. Hold tight. You don’t want to fall.","はい。しっかりつかまって。落ちたら大変です。","对。抓紧了。摔下去可不得了。","Vâng. Bám chặt vào. Ngã thì nguy lắm."],
+ 'c2-ride-again':[
+  ["엘레나",1,"이번에는 어디 잡는지 안 물어볼게요.","I won’t ask what to hold on to this time.","今度は、どこにつかまるか訊きませんよ。","这次我不问该抓哪里了。","Lần này tôi không hỏi phải bám vào đâu nữa."],
+  ["요아힘",0,"…네. 그때처럼 잡으시면 됩니다.","…Yes. The same as last time will do.","…はい。あのときみたいに、つかまってください。","……嗯。像上次那样抓着就行。","…Vâng. Cứ bám như lần trước là được."],
+  ["엘레나",1,"하늘이 점점 어두워지네요.","The sky keeps getting darker.","空がだんだん暗くなってきましたね。","天越来越暗了。","Trời mỗi lúc một tối nhỉ."],
+  ["요아힘",0,"조금 달리겠습니다.","I’ll go a little faster.","少し急ぎます。","我骑快一点。","Tôi cho ngựa chạy nhanh hơn một chút."],
  ],
- 'c2-ride-plains':[
-  ["엘레나",1,"제가 올 때는 여기가 전부 꽃길이었어요.","When I came, this was all blossoms.","私が来たときは、ここがずっと花の道でした。","我来的时候，这里一路都是花。","Lúc tôi đến, chỗ này toàn là hoa."],
-  ["요아힘",0,"목책에서도 보입니다. 저 멀리가 분홍색이라.","I can see it from the palisade. It turns pink, far off.","柵からも見えます。遠くが桃色になるので。","从木栅上也看得见。远处会变成粉色。","Từ hàng rào cũng thấy được. Đằng xa cứ hồng lên."],
-  ["엘레나",1,"꽃 필 때는 한 번도 안 와 봤어요?","You’ve never come while it’s in flower?","花の頃に来たことは、一度もないんですか？","花开的时候，你一次都没来过？","Lúc hoa nở, anh chưa đến lần nào sao?"],
-  ["요아힘",0,"꽃 필 때는 고블린도 자주 옵니다.","The goblins come often, too, when the trees are in bloom.","花の咲く頃は、ゴブリンもよく来るんです。","花开的时候，哥布林也来得勤。","Mùa hoa nở thì goblin cũng hay đến."],
-  ["엘레나",1,"하루도 못 비워요?","Not even for a day?","一日も空けられないんですか？","一天也走不开吗？","Bỏ một ngày cũng không được ạ?"],
-  ["요아힘",0,"…하루는, 생각해 본 적이 없습니다.","…A day. I’ve never thought about it.","…一日は、考えたことがありませんでした。","……一天。我没想过。","…Một ngày thì tôi chưa từng nghĩ tới."],
+ 'c2-herb-look':[
+  ["요아힘",0,"달맞이풀은 어떻게 생겼습니까?","What does moonwort look like?","月見草って、どんな草ですか？","月见草长什么样？","Cỏ nguyệt kiến trông thế nào?"],
+  ["엘레나",1,"작고 노란 꽃이 여러 송이 모여서 펴요. 뿌리째 캐야 해요.","Small yellow flowers, a few of them together. We need the roots, too.","小さな黄色い花が、いくつか集まって咲くんです。根ごと採らないと。","小小的黄花，好几朵开在一起。得连根挖出来。","Hoa vàng nhỏ, mấy bông mọc chụm lại. Phải lấy cả rễ."],
+  ["요아힘",0,"보이면 말씀하십시오. 세우겠습니다.","Tell me when you see one. I’ll stop.","見つけたら言ってください。止めます。","看到了就告诉我。我停下来。","Thấy thì cô bảo nhé. Tôi dừng lại."],
+ ],
+ // As the first drops fall, over the play: what kind of rain it is (user 2026-12-28: "소나기라는 언급을 하고 잠시 비를 피했다가 이야기가 끝나면 햇빛이 비추는 연출 후에").
+ 'c2-shower':[
+  ["엘레나",1,"앗, 비 와요!","Oh, it’s raining!","あっ、雨！","啊，下雨了！","A, mưa rồi!"],
+  ["요아힘",0,"소나기입니다. 금방 그칠 겁니다. 저 나무 아래로 가시죠.","Just a shower. It will pass soon. Let’s get under that tree.","にわか雨です。すぐやみますよ。あの木の下へ行きましょう。","是阵雨，一会儿就停。到那棵树下去吧。","Mưa rào thôi, lát là tạnh. Ta vào dưới gốc cây kia đi."],
  ],
  'c2-rain':[
   {set:"tree",cam:"wide",weather:"rain",e:{face:"worried",pose:"stand",look:"j"},j:{pose:"stand",look:"e"}},
-  ["엘레나",1,"이쪽이요! 나무 아래!","Over here! Under the tree!","こっちです！木の下！","这边！到树下来！","Lại đây! Dưới gốc cây!"],
+  ["엘레나",1,"약초는 안 젖었어요. 가방에 넣어 뒀거든요.","The herbs are dry. They’re in my bag.","薬草は濡れてません。鞄に入れておいたので。","草药没淋湿，都放在包里了。","Thuốc không bị ướt đâu. Tôi cất trong túi rồi."],
   ["요아힘",0,"이거 쓰십시오. 저는 젖어도 됩니다.","Take this. I don’t mind the rain.","これを使ってください。俺は濡れても平気です。","您用这个。我淋湿没关系。","Cô dùng cái này đi. Tôi ướt cũng không sao."],
   {e:{face:"smile"}},
   ["엘레나",1,"둘이 써요. 이리 와요. 감기 걸려요.","We’ll share. Come here. You’ll catch cold.","二人で使いましょう。こっちに来て。風邪ひきますよ。","一起用。过来，会着凉的。","Dùng chung đi. Lại đây. Anh cảm lạnh mất."],
@@ -93,15 +94,33 @@ export const ACT2=Object.freeze({
   ["엘레나","rain-tree","(그래서 매일 밤 빠지지 않고 종을 치는 거구나.)","(So that is why he rings the bell every night, without fail.)","（だから毎晩、欠かさず鐘を鳴らしているんだ。）","（原来是因为这个，他才每天夜里都去敲钟。）","(Thì ra vì thế mà đêm nào anh cũng đánh chuông, không sót một đêm.)"],
   {crop:[63,48,1.8]},
   ["엘레나","rain-tree","저는 고아원에서 자랐어요. 역병이 돌던 겨울에, 동생들이 하나씩 못 일어났고요.","I grew up in an orphanage. The winter of the plague, my little ones stopped getting up. One by one.","私は孤児院で育ちました。疫病の冬に、弟や妹がひとりずつ起きられなくなって。","我是在孤儿院长大的。闹瘟疫的那个冬天，弟弟妹妹一个接一个起不来了。","Tôi lớn lên ở trại trẻ mồ côi. Mùa đông có dịch, mấy đứa em lần lượt không dậy nổi nữa."],
-  {crop:[62,50,2.4]},
+  // The painting hides it: the afternoon has gone on when the two are seen again.
+  {crop:[62,50,2.4],hour:15.6},
   ["엘레나","rain-tree","저를 다 드릴 테니 살려 달라고 빌었어요. 그날 처음 빛이 났어요.","I prayed: take all of me, only let them live. That was the first time the light came.","私を全部あげるから助けてって、祈りました。その日、初めて光が出たんです。","我祷告说，把我整个人都给您，请救救他们。那天，光第一次出现了。","Tôi cầu xin: con dâng hết bản thân, xin cứu các em. Hôm đó ánh sáng lần đầu xuất hiện."],
   ["엘레나","rain-tree","약속을 어기면 빛이 사라질 거예요. 그러면 누군가는 못 살아요. …그래서 저는, 저를 위해서는 아무것도 바라면 안 돼요.","If I break the promise, the light will go. Then someone won’t live. …So I mustn’t wish for anything for myself.","約束を破ったら、光は消えます。そうしたら、助からない人が出る。…だから私は、自分のためには何も望んじゃいけないんです。","要是违背约定，光就会消失。那样就会有人活不下来。……所以我不能为自己求任何东西。","Nếu tôi thất hứa, ánh sáng sẽ biến mất. Khi đó sẽ có người không sống nổi. …Nên tôi không được mong gì cho riêng mình."],
-  {cam:"ej",j:{face:"smile",look:"e"},e:{face:"neutral",look:"j"}},
+  // Both of them from before (stage.js tree.cams): over his shoulder the back of his head took half of the picture (user 2026-12-28).
+  {cam:"both",j:{face:"smile",look:"e"},e:{face:"neutral",look:"j"}},
   ["요아힘",0,"…춥지 않습니까?","…Aren’t you cold?","…寒くありませんか？","……你不冷吗？","…Elena không lạnh à?"],
-  {e:{face:"shy"}},
+  {cam:"e",e:{face:"shy"}},
   ["엘레나",1,"…조금요. 불이 있으면 좋겠어요.","…A little. I wish we had a fire.","…少しだけ。火があるといいのに。","……有一点。要是有火就好了。","…Một chút. Giá mà có lửa."],
-  {cam:"two",j:{face:"warm",pose:"sitClose",look:"e",at:[-.33,0,12]},e:{face:"warm"}},
+  {cam:"j",j:{face:"warm",pose:"sitClose",look:"e",at:[-.33,0,12]},e:{face:"warm"}},
   ["요아힘",0,"그 정도는 바라도 될 겁니다. 제가 여신님이면 그건 봐 드립니다.","That much you’re allowed to want. If I were the goddess, I’d let it pass.","それくらいは望んでいいはずです。俺が女神様なら、見逃します。","这点小事总可以想要吧。我要是女神，就当没看见。","Chừng đó thì cô được phép mong. Nếu tôi là nữ thần, tôi sẽ bỏ qua."],
+  // The shower is over: it thins and stops under a grey sky, however long somebody reads; then the clouds open before their eyes, light runs over the wet meadow, and it is on them.
+  {cam:"both",weather:"cloudy",slow:4,j:{face:"neutral",look:"sky"},e:{face:"surprised",look:"sky"}},
+  ["엘레나",1,"어, 빗소리가 작아졌어요.","Oh, the rain is getting softer.","あ、雨の音が小さくなりました。","咦，雨声小了。","Ơ, tiếng mưa nhỏ dần rồi."],
+  {before:{seconds:6.4,cam:"light",weather:"clear",slow:4.2,e:{face:"bright",look:"sky"},j:{face:"warm",look:"sky"}}},
+  ["엘레나",1,"해가 나왔어요.","The sun’s come out.","お日さまが出てきました。","太阳出来了。","Nắng lên rồi."],
+  {cam:"both",j:{face:"smile",look:"e"},e:{face:"warm",look:"out"}},
+  ["엘레나",1,"조금만 더 와도 괜찮았는데.","It could have gone on a little longer.","もう少し降っててもよかったのに。","再多下一会儿也没关系呀。","Mưa thêm chút nữa cũng được mà."],
+  ["요아힘",0,"…비가요?","…The rain?","…雨が、ですか？","……你是说雨？","…Mưa ạ?"],
+  {cam:"e",e:{face:"shy",look:"j"}},
+  ["엘레나",1,"아니에요. 가요, 아이가 기다려요.","Never mind. Come on, the child is waiting.","何でもないです。行きましょう、あの子が待ってます。","没什么。走吧，孩子还等着呢。","Không có gì. Đi thôi, cháu bé đang chờ."],
+ ],
+ // Home through the wet grass, over the play.
+ 'c2-after-rain':[
+  ["요아힘",0,"소매가 다 젖었습니다. 돌아가면 불부터 피우겠습니다.","Your sleeves are soaked. I’ll light a fire as soon as we’re back.","袖がすっかり濡れてます。戻ったら、まず火を起こします。","你袖子都湿透了。回去我先生火。","Tay áo cô ướt hết rồi. Về đến nơi tôi nhóm lửa ngay."],
+  ["엘레나",1,"…불, 바라도 되는 거였죠?","…A fire. I was allowed to want that, wasn’t I?","…火は、望んでもいいんでしたよね。","……火，是可以想要的，对吧？","…Lửa thì tôi được phép mong, đúng không?"],
+  ["요아힘",0,"네. 봐 드린다고 했습니다.","Yes. I said I’d let it pass.","はい。見逃すと言いました。","对。我说过当没看见。","Vâng. Tôi nói sẽ bỏ qua rồi mà."],
  ],
  'c2-wake':[
   ["","treatment-night","약초를 달여 아이에게 먹이고, 누운 사람들 사이를 밤새 오갔다. 열은 새벽에 내렸다. 문밖에서 아이 이름을 부르는 소리가 들렸다.","We brewed the herb and gave it to the boy, and all night I went from bed to bed. The fever broke at dawn. Outside the door I heard someone calling the child’s name.","薬草を煎じて子どもに飲ませ、夜通し寝台のあいだを行き来した。熱は明け方に下がった。扉の外で、子どもの名を呼ぶ声がした。","熬了草药喂孩子喝下，整夜在病床之间来回照看。天快亮时烧退了。门外传来呼唤孩子名字的声音。","Chúng tôi sắc thuốc cho thằng bé uống, rồi cả đêm tôi đi lại giữa các giường bệnh. Rạng sáng thì cơn sốt lui. Ngoài cửa có tiếng gọi tên đứa trẻ."],

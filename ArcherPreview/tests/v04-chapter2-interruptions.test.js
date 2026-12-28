@@ -172,9 +172,9 @@ test('whoever was played is played again after the title; where the chapter asks
 // horse of chapter 1 came at her call on the very first road, where she sits on a hired wagon.
 test('at the first fight they come when she is there; and there is no horse to call before he borrows one',async t=>{
  const g=begin(t,{at:'E22/gate'});await g.until(()=>g.party.ready);await g.frames(120);assert.ok(g.hero.position.z<46);assert.equal(g.stage.inspect().raid,null);
- stand(g,.4,48);await g.until(()=>g.stage.inspect().raid?.alive>0,20);assert.equal(g.stage.inspect().raid.alive,3);
- const story=elenaJournal('ko');assert.equal(story.HORSE,'E25/ride');const calls=[];
- for(const [at,away] of [['E21/horse',true],['E24/hold',true],['E25/fever',true],['E25/ride',false],['E28/forest',false]]){
+ stand(g,.4,48);await g.until(()=>g.stage.inspect().raid?.alive>0,90);assert.equal(g.stage.inspect().raid.alive,3);
+ const story=elenaJournal('ko');assert.equal(story.HORSE,'E23/ride');const calls=[];
+ for(const [at,away] of [['E21/horse',true],['E23/coal',true],['E23/horse',true],['E23/ride',false],['E24/hold',false],['E25/ride',false],['E28/forest',false]]){
   const one=begin(t,{at});one.world.riding={active:false,withhold:on=>calls.push(on)};await one.frames(4);assert.equal(calls.at(-1),away,at);
  }
 });

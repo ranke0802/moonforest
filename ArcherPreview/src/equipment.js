@@ -206,7 +206,7 @@ export class WarriorEquipment {
   }
   // The smith's bench (2026-11-30, user: a sword that is not worn showed a block). An owned copy of any
   // sword's shape (finish and profile as in selectTrophy), on its own clone of the sword material with
-  // that finish's palette. A field weapon's file is held only while its geometry is copied. Resolves
+  // that finish's palette. A field weapon's file is held as long as the piece (its painting is in it). Resolves
   // {geometry, material, sideOrientation, ink, dispose}; the bench disposes it (geometry and material,
   // not the shared painting) when it closes.
   // forgePiece is the sword's; piece(slot, …) serves the shield too (a shield has one shape: the
@@ -235,10 +235,13 @@ export class WarriorEquipment {
       if (cloned && cloned !== entry.original.emissiveTexture && cloned !== material.emissiveTexture) cloned.dispose();
       new EquipmentPalette(material, slot).variant = style.value;
       const outline = entry.mesh.getChildMeshes?.(true).find(mesh => mesh.metadata?.moonforestOutline && mesh.material);
+      // A field weapon's painting is the lease's own: let go with the shape already copied, the bench waited for a picture that
+      // was gone, and a dagger or a club was never drawn (2026-12-28). It goes with the piece.
+      const held = trophy ? lease : null; lease = null;
       let gone = false;
       return { geometry, material, sideOrientation: source?.sideOrientation ?? entry.mesh.sideOrientation, metadata: entry.mesh.metadata,
         ink: outline ? { material: outline.material, sideOrientation: outline.sideOrientation, metadata: outline.metadata } : null,
-        dispose() { if (gone) return; gone = true; if (!geometry.isDisposed?.()) geometry.dispose(); material.dispose(false, false); } };
+        dispose() { if (gone) return; gone = true; if (!geometry.isDisposed?.()) geometry.dispose(); material.dispose(false, false); held?.dispose(); } };
     } finally { if (trophy) lease?.dispose(); }
   }
   inspect() { return Object.fromEntries(Object.entries(this.slots).map(([slot, entry]) => [slot, entry.style])); }

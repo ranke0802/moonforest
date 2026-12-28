@@ -11,6 +11,8 @@ import {inSight} from './party/party-ground.js';
 import {dressProp} from './prop-models.js';
 
 const {rod,box,at}=shapeParts,WOOD='#a98254',DARK='#6f5136',WRAP='#6e3f35';
+// Metres from him: his arm and the wooden sword.
+const REACH=1.3;
 const waster=()=>[[box(.034,.60,.013),WOOD,at(0,.37,0)],[rod(.05,.010,.004,6),WOOD,at(0,.69,0)],[box(.17,.022,.024),DARK,at(0,.065,0)],[rod(.17,.0135,.0125),WRAP,at(0,-.03,0)],[rod(.03,.020,.018),DARK,at(0,-.125,0)]];
 
 export function createTrainees({api,story,drill:getDrill=loadDrill,makeBody=createMilitiaBody,dress=dressProp,shape=buildShape,random=Math.random}){
@@ -38,8 +40,14 @@ export function createTrainees({api,story,drill:getDrill=loadDrill,makeBody=crea
   }
   if(f.seen>.35)f.body.forget();f.seen=0;return f.body.draw(f.what,dt);
  }
+ // Somebody stands where the wooden sword would go: he waits in his guard until there is room.
+ function inReach(f){
+  const p=api.getPlayer?.()?.position,at=f.visual.position;if(!p||!at)return false;const dx=p.x-at.x,dz=p.z-at.z,d=Math.hypot(dx,dz),yaw=f.what.yaw;
+  return d<REACH&&dx*Math.sin(yaw)+dz*Math.cos(yaw)>-.15*d;
+ }
  function step(f,dt,quiet){
   const w=f.what;
+  if(!f.run&&!quiet&&f.mode!=='rest'&&inReach(f)){w.arms=true;w.stroke=null;f.cut=null;f.mode='wait';f.left=Math.max(f.left,.5);return;}
   if(f.run||quiet){w.arms=false;w.stroke=null;f.cut=null;if(!f.run)f.left=Math.max(f.left,.6);f.mode='wait';return;}
   if(f.mode==='cut'){f.at+=dt*f.spec.rate;w.at=f.at;if(f.at>=f.cut.seconds){f.cut=null;w.stroke=null;f.row--;f.mode=f.row<=0?'rest':'wait';f.left=between(f.row<=0?f.spec.rest:f.spec.wait);}return;}
   w.arms=f.mode!=='rest';f.left-=dt;if(f.left>0)return;
@@ -59,8 +67,9 @@ export function createTrainees({api,story,drill:getDrill=loadDrill,makeBody=crea
     const member=cast[i];if(!DRILL[member.npc.id])continue;there=true;const f=rowOf(member);f.seen+=dt;
     if(raid&&!f.run){f.run=true;f.visual.walkTo?.(SHELTER_DOOR.x,SHELTER_DOOR.z,{yaw:0,speed:3.1,heightAt:(x,z)=>api.world.terrain?.heightAt?.(x,z)??0});}
     f.what.yaw=f.visual.yaw??member.npc.yaw??0;
-    // Nobody practises on the way out of the rain or under the eave (rain-shelter.js).
-    step(f,dt,story.dialogueOpen||story.cutActive||story.sceneActive||f.visual.walking===true||member.shelter?.out===true);
+    // While others talk beside them they go on (user 2026-12-28: the boy behind Rika stopped in the middle of his practice as she spoke with Valtan); only
+    // who is spoken to himself lets his sword sink. Nobody practises on the way out of the rain or under the eave (rain-shelter.js).
+    step(f,dt,story.sceneActive||story.talksWith?.(member)===true||f.visual.driven===true||f.visual.walking===true||member.shelter?.out===true);
    }
    for(const f of rows.values())if(!cast.includes(f.member))forget(f);
    if(there&&!drill)job??=Promise.resolve(getDrill()).then(value=>{drill=value;}).catch(error=>{job=null;console.warn('[MoonForest 0.4] trainees drill',error);});

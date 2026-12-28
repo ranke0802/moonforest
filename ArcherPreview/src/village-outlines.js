@@ -9,6 +9,7 @@ import {CAVE_FOG_GLSL} from './cave-fog-cover.js';
 import {bindCaveFogMaterial} from './cave-fog-binding.js';
 import {CAVE_LABORATORY_CLIP_GLSL,activeLaboratoryClip} from './cave-laboratory-geometry.js';
 import {lootRarity} from './loot-rarity.js';
+import {readCoverage} from './tree-occlusion.js';
 
 const vertexSource=(tinted,fragmentFog)=>`precision highp float;
 attribute vec3 position;attribute vec3 normal;
@@ -332,7 +333,7 @@ export class VillageOutlines {
     this.selectedMeshes.clear();
     for(const entry of this.selected){
       const {record,mesh}=entry;
-      const coverage=mesh.instancedBuffers?.treeCoverage??1;
+      const coverage=readCoverage(mesh.instancedBuffers?.treeCoverage??1);
       const ink=entry.rubbleInk??mesh.instancedBuffers.villageInk;
       ink.set(record.fogVisible!==false&&record.root.isEnabled()?coverage*(this.fadeCoverage>0?Math.min(1,(entry.coverage-this.minimumCoverage)/this.fadeCoverage):1):0,entry.inkWidth);
       if(ink.x>0)this.selectedMeshes.add(mesh);

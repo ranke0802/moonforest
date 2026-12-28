@@ -7,9 +7,16 @@ import {isSoftVegetation} from './scenery-collision-policy.js';
 import {VILLAGE_PLAINS_BOUNDARY as boundary,villageToPlains,boundaryExteriorPlacement,isVillageBoundaryTree} from './village-plains-boundary.js';
 import {forestEdgeWeight,joinForestEdge} from './plains-forest-edge.js';
 import {applyPlainsTreeTransition} from './plains-tree-transition.js';
-import {PLAINS_RADIUS,PLAINS_LOOKOUT,PLAINS_CLEARINGS,PLAINS_ROUTES,PLAINS_STREAM,PLAINS_TREASURE_ANCHORS,plainsRoadDistance,plainsStreamDistance,plainsObstacles as obstaclesOf} from './great-plains-layout-base.js';
+import {PLAINS_RADIUS,PLAINS_LOOKOUT,PLAINS_CLEARINGS,PLAINS_ROUTES,PLAINS_STREAM,PLAINS_TREASURE_ANCHORS,plainsStreamDistance,plainsObstacles as obstaclesOf} from './great-plains-layout-base.js';
+import {sampleGroundCurve} from './village-ground-layout.js';
 export * from './great-plains-layout-base.js';
 
+// The track up the lookout hill moved on 2026-12-28 (great-plains-terrain.js). What stands on the plains was sown while it still ran
+// straight along z=-20, and the draw goes by how far each place is from a road: it keeps measuring to the old line, so
+// that not one tuft or stone anywhere else moves. On the new line nothing stood (tests/v04-plains-road-level.test.js).
+const SOWN_TRACK={width:2.8,samples:sampleGroundCurve([[-61,-20],[-52,-20],[-43,-20],[-35,-20],[-26,-19]],{step:.8})};
+const sownRoads=[...PLAINS_ROUTES.filter(r=>r.id!=='lookout-top'),SOWN_TRACK];
+function plainsRoadDistance(x,z){let best=Infinity;for(const r of sownRoads)for(const [px,pz]of r.samples)best=Math.min(best,Math.hypot(x-px,z-pz)-r.width*.5);for(const c of PLAINS_CLEARINGS)best=Math.min(best,Math.hypot(x-c.x,z-c.z)-c.r);return best;}
 const seedRandom=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 // Small, authored islands leave the meadow and the landmark sightlines open.
 // These offsets only vary within each grove; they never scatter over the map.

@@ -1,14 +1,15 @@
 // What a told chapter asks of the stage beyond quests and talk (0.4, chapter 2): who is in the party at this point of
 // the story, the hour and the weather, and raids at the palisade as part of a quest step.
 // Data comes with the chapter (data/chapter2.js): PARTY rows {at:'quest/step', members, dark, hour, weather, swap, ghost,
-// ghostAt, call, from}: the last row reached holds. Steps of its own (quests.js PARTY_STEPS): tend (her light, near `at`),
+// ghostAt, call, from, eased}: the last row reached holds (eased: the scene before it has brought its hour and weather itself, or nobody sees who joins: nothing goes dark). Steps of its own (quests.js PARTY_STEPS): tend (her light, near `at`),
 // swap (hands changed), use, numb (his last fight), duel (party-rival.js). One with `beat` waits for its key inside a told scene's picture
-// (stage-director.js). `chat` is said over the play (party-chat.js). A defeat or numb step may carry `raid`: {queue:[kind], hp, damage, from, maxAlive}; the foes come through
+// (stage-director.js). `chat` is said over the play (party-chat.js), `chatNext` after it once they go on (nextWhen: as chatWhen; nextOn: on that map). A defeat or numb step may carry `raid`: {queue:[kind], hp, damage, from, maxAlive}; the foes come through
 // the village's own raid factory (defense-waves.js) and what already fell stays fallen after a retry.
 import {ENEMY_ARENA_RADIUS} from '../../world-limits.js';
 import {openSpot} from './party-ground.js';
 import {createPartyGuide} from './party-guide.js';
 import {createSummerWatch} from './summer-watch.js';
+import {createPartyGather} from './party-gather.js';
 
 // How a beast is held while a scene is told: it does nothing. told: the lessons' own release (story-coach-drill.js) leaves it alone.
 const STILL=Object.assign(()=>{},{told:true});
@@ -44,15 +45,16 @@ export function raidPlan(step,done){
  const r=step.raid;return {stage:1,queue:r.queue.slice(Math.min(done,r.queue.length)),hp:r.hp??1,damage:r.damage??1,elite:{hp:.6,damage:.75,...r.elite},eliteKind:'hobgoblin-boss',at:step.at,from:r.from,maxAlive:r.maxAlive??4,...(r.front!==undefined?{front:r.front}:{}),...(r.wild?{wild:true}:{}),...(r.fury?{fury:true}:{})};
 }
 
-export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},makeRival=null,makeTurn=null,makeHorde=null,makeTorches=null}){
- let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,absent=0,carried=null,beating=null,said=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,taught=0,quietFor=0,sent=null,treated=null,swing=null,leaving=null,disposed=false;
+export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},bed=null,makeRival=null,makeTurn=null,makeHorde=null,makeTorches=null}){
+ let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,absent=0,carried=null,beating=null,said=null,saidNext=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,taught=0,quietFor=0,sent=null,treated=null,swing=null,leaving=null,disposed=false;
  const guide=createPartyGuide({api,story,chat,lines:id=>content.DIALOGUES[id]??null,other:()=>party.ally??null});
+ const gather=createPartyGather({api,party,sound});
  const place={quest:null,step:null},later=ms=>new Promise(resolve=>setTimeout(resolve,ms)),lines=id=>content.DIALOGUES[id]??null;
  const heroAt=()=>api.getPlayer?.()?.position??null,within=at=>{const p=heroAt();return !!p&&(!at||(p.x-at.x)**2+(p.z-at.z)**2<=(at.radius??4)**2);};
  // The nights at the palisade that are no step of the quest (summer-watch.js): while it is one, its row stands instead of the step's.
  const summer=createSummerWatch({api,story,party,content,director,sound,plan:raidPlan,put:at=>put(at),repaint:()=>syncRow(),makeTorches,wait:later});
  // The hour or the company of the next step is another one.
- const jumps=(a,b)=>!!a&&!!b&&a!==b&&(Math.abs((a.hour??0)-(b.hour??0))>=.4||!b.gentle&&(a.weather??'clear')!==(b.weather??'clear')||a.members.length!==b.members.length||a.members.some(id=>!b.members.includes(id)));
+ const jumps=(a,b)=>!!a&&!!b&&a!==b&&!b.eased&&(Math.abs((a.hour??0)-(b.hour??0))>=.4||!b.gentle&&(a.weather??'clear')!==(b.weather??'clear')||a.members.length!==b.members.length||a.members.some(id=>!b.members.includes(id)));
  // ---- carried to another map (a step with `carry`) ----
  // User 2026-12-25: "마부와 대화 끝나고 다음으로 전개되는게 매끄럽지 않음". After the last word the camera had jumped back to the play, the buttons
  // had come back and she stood there for more than a second before the loading picture came; and at the gate it was light at once. Now it is
@@ -98,7 +100,9 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   if(!content.PARTY||!row||!director?.curtain||director.night||!s)return null;
   if(s.type==='talk'&&log.snapshot().done.length+1<(s.need??s.targets.length)||event&&event.type!==s.type)return null;
   const i=q.steps.indexOf(s),then=content.QUESTS[content.QUESTS.indexOf(q)+1],next=q.steps[i+1]?rowAt(content.PARTY,content.QUESTS,q,q.steps[i+1]):then?rowAt(content.PARTY,content.QUESTS,then,then.steps[0]):endRow();
-  return jumps(row,next)?director.curtain():null;
+  // The prologue brings the morning itself; passed over in its night, or told without its pictures, it goes dark for it.
+  const now=s.first?api.world?.v03Remaster?.hour:null,night=Number.isFinite(now)&&Number.isFinite(next?.hour)&&Math.abs(now-next.hour)>=.4;
+  return night||jumps(row,next)?director.curtain():null;
  }
  function syncRow(){
   const next=summer.row??(content.PARTY?rowAt(content.PARTY,content.QUESTS,quest,step):null);
@@ -110,7 +114,10 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   // does not begin the next day in the saddle (both seen in play, 2026-12-24).
   if(row&&now&&Math.abs((row.hour??0)-(now.hour??0))>=1)party.unbless?.();
   if(row&&now&&(now.hour??0)<(row.hour??0)&&api.world?.riding?.active)api.world.riding.leave?.();comes=!!row&&row!==now&&!!now?.gentle;soak=0;row=now;
-  party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:now.place,swap:now.swap,ghost:now.ghost,ghostAt:now.ghostAt,call:now.call,soon:joining(content.PARTY,now)}:null);
+  // once: he waits there for that one scene. A record opened later in the quest has him beside her: on the plains, on the way to the
+  // forest, he was nowhere after a reload (seen in play, 2026-12-29).
+  const waits=now?.place&&!(now.place.once&&now.at!==quest?.id+'/'+step?.id)?now.place:null;
+  party.set(now?.members?.length?{members:now.members,active:now.active,dark:now.dark,place:waits,swap:now.swap,ghost:now.ghost,ghostAt:now.ghostAt,call:now.call,soon:joining(content.PARTY,now)}:null);
   // Only on the map the step is told on: a record opened somewhere else begins where it was left.
   if(now?.from&&now.at===(quest?.id+'/'+step?.id)){if(!step?.map||!api.world?.mapId||api.world.mapId===step.map)put(now.from);else if(step.carry)landing=now;}
   score(now?.music??null);
@@ -133,13 +140,14 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  let comes=false,soak=0,dim=false;
  const gathered=s=>!!s?.sky&&(story.log?.snapshot?.().done.length??0)>=s.sky.after;
  let cueHour=null,cueWeather=null;
- function paintSky(instant=true){
+ // slow: seconds a weather takes that a line of a scene brings (cueSky); sun: where the first light then falls ({x,z}).
+ function paintSky(instant=true,slow=0,sun=null){
   const sky=api.world?.v03Remaster;if(!sky?.setHour)return;const told=row?.hour!=null&&row.at!=='#end';sky.holdHour?.(told);sky.holdWeather?.(told);if(row?.hour==null)return;
   sky.setHour(cueHour??row.hour);const now=dim&&!comes?step?.sky:null;held=0;
-  sky.setAutoWeather?.(now?.weather??cueWeather??row.weather??"clear",4,now?{instant,seconds:now.seconds,cloud:now.cloud}:comes?{instant:false,seconds:row.gentle.seconds}:{instant});
+  sky.setAutoWeather?.(now?.weather??cueWeather??row.weather??"clear",4,now?{instant,seconds:now.seconds,cloud:now.cloud}:slow?{instant:false,seconds:slow,sun}:comes?{instant:false,seconds:row.gentle.seconds}:{instant});
  }
  // A line's own hour (stage-director.js): kept until the step is over.
- function cueSky(cue){if(cue.hour!=null)cueHour=cue.hour;if(cue.weather)cueWeather=cue.weather;paintSky();}
+ function cueSky(cue){if(cue.hour!=null)cueHour=cue.hour;if(cue.weather)cueWeather=cue.weather;paintSky(true,cue.weather&&cue.slow||0,cue.weather&&cue.slow?content.SUNBREAK?.[quest?.id+'/'+step?.id]??null:null);}
  function emptied(calm){for(const foe of api.battle?.encounters??[]){const at=foe.active&&!foe.storyHold&&!foe.raider&&foe.brain?.hp>0?foe.actor?.position:null;if(at&&Math.hypot(at.x-calm.x,at.z-calm.z)<calm.radius)foe.storyHold=()=>{foe.actor.setEnabled?.(false);foe.actor.position.y=-40;};}}
  function stopRaid(){raid?.stop?.();raid=null;}
  function startRaid(){
@@ -162,7 +170,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  // ---- a key inside the picture ----
  const ACTS={
   // Her light into a wound: it closes, or it comes and does not hold.
-  async heal(b){const at=director.person('j')??director.person('e')??heroAt();const chest=at?.rig?.find?.('mixamorig:Spine2')?.absolutePosition;if(at)party.glow(at,{vain:b.vain===true,fade:Number(/(\d)$/.exec(b.say??'')?.[1]??1),chest,close:true});if(at&&!b.vain&&Number.isFinite(at.x))closed(at);director.cue({e:{pose:b.pose??'kneel',look:'arm'}});await later(b.vain?1250:1700);},
+  async heal(b){const at=(b.patient?director.person(b.patient):null)??director.person('j')??director.person('e')??heroAt();const chest=at?.rig?.find?.('mixamorig:Spine2')?.absolutePosition;/* Whoever lies in the ward has a light of his own (sickbed.js). */const own=!!b.patient&&bed?.tend()===true;if(own)sound('v04_heal_prayer',{volume:1});else{if(at)party.glow(at,{vain:b.vain===true,fade:Number(/(\d)$/.exec(b.say??'')?.[1]??1),chest,close:true});if(at&&!b.vain&&Number.isFinite(at.x))closed(at);}director.cue({e:{pose:b.pose??'kneel',look:'arm'},...(b.wakes?{[b.patient]:{pose:b.wakes}}:{})});await later(b.vain?1250:b.wakes?2600:1700);},
   async bell(){await director.pull?.();sound('v03_watch_bell',{volume:.6});await later(2400);},
   async swap(b){if(b.vain)await later(900);else sound('charge_ready',{volume:.3,rate:1.1});},
  };
@@ -305,15 +313,27 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   if(horse)mendHorse();else if(s.type==='tend'&&s.at&&!s.sick)closed(s.at);
   if(s.type==='swap'||s.type==='tend')void later(horse?HORSE.seconds*1000:s.type==='tend'?PEOPLE*1000:900).then(()=>done(s));
  }
+ const NEXT=3.2;let nextIn=0,off=0; // seconds on the way between the two talks of a step (chatNext)
  // What was said on the way belongs to its own step. Said on a walk, it is finished first (the next scene waits: busy);
  // called out in a run or a fight, it is over with it, and never comes up again over a later picture.
- const lingers=()=>!!said&&said!==step&&chat?.active===true&&chat.id===said.chat;
+ const lingers=()=>!!said&&chat?.active===true&&(said!==step?chat.id===said.chat||chat.id===said.chatNext:step.type==='scene'&&chat.id===step.chat);
  function endChat(next){if(lingers()&&((said.chatWhen??'now')==='now'||next?.map!==said.map))chat.stop();}
  // Whether Elena's ribbon is on Joachim's arm yet (content.RIBBON 'quest/step'); the line in which she ties it says so itself.
  const tied=log=>{if(!content.RIBBON)return true;const [quest,step]=content.RIBBON.split('/');return log.hasReached(quest,step);};
  // Lines over the play: when the step starts, while they ride, or once they are on their way.
+ const goes=when=>!!api.world?.riding?.active||when!=='riding';
  function stepChat(dt,s,state){
+  // What is said in the saddle is over with it, once its own step is.
+  if(said&&said!==s&&said.chatWhen==='riding'&&chat?.active&&chat.id===said.chat&&!api.world?.riding?.active&&state.ready){if((off+=dt)>.6)chat.stop();}else off=0;
+  // While something is being shown them it is not talked over (party-lessons.js waits for the talk in the same way).
+  if(story.lessonUp===true&&(s?.chatWhen==='riding'||s?.chatWhen==='moving'||said===s))return;
+  // The second talk of a long way: when the first one is over and they have gone on for a while.
+  if(s?.chatNext&&said===s&&saidNext!==s&&chat&&!chat.active&&lines(s.chatNext)&&!story.dialogueOpen&&!director?.active&&(api.battle?.combatCount??0)===0){
+   if(moving>1.2&&goes(s.nextWhen??s.chatWhen)&&(!s.nextOn||s.nextOn===state.mapId))nextIn+=dt;if(nextIn<NEXT)return;saidNext=s;nextIn=0;chat.play(s.chatNext,lines(s.chatNext));return;
+  }
   if(!s?.chat||s.type==='numb'||!chat||said===s||chat.active||!lines(s.chat))return;
+  // A scene that opens where she stands already says it itself.
+  if(s.type==='scene'&&s.chatWhen==='now'&&s.at&&within(s.at)){said=s;return;}
   if(s.chatWhen==='before'){if(s.map===state.mapId||(api.battle?.combatCount??0)>0||(quietFor+=dt)<1.3||story.dialogueOpen||director?.active)return;said=s;chat.play(s.chat,lines(s.chat));return;}
   const when=s.chatWhen??'now',riding=!!api.world?.riding?.active;if(story.dialogueOpen||director?.active)return;
   if(when==='riding'&&!riding)return;if((when==='moving'||when==='riding')&&moving<2.2)return;
@@ -321,6 +341,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  }
  return {
   heard,cueSky,part,tended,
+  /** They talk over the play, or are about to: what a step begins with. */get speaking(){if(!chat)return false;if(chat.active)return true;const s=story.log?.step?.();return !!s?.chat&&s.type!=='numb'&&(s.chatWhen??'now')==='now'&&said!==s&&!!lines(s.chat);},
   /** On the way to another map by the story: dark, and nothing of the play on the screen. */get leaving(){return !!leaving||summer.turning;},
   // The summer nights at the palisade; what a scene says with a number in it (content.COUNTED), or null: its lines as they are.
   summer,lines:id=>content.COUNTED?.[id]?.(party.kills??null)??null,
@@ -339,12 +360,20 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   foesToCome:map=>content.PARTY&&story.started?foesToCome(content.QUESTS,story.log.quest(),story.log.step(),map):[],
   get row(){return row;},get raiding(){return !!raid;},get busy(){return !!beating||!rivalReady||lingers()||comes&&soak<row.gentle.wait;},get rival(){return rival;},
   // A herb out of the ground, in play.
-  async use(npc){if(npc.word==='herb'){const time=party.perform('Pull_Radish',{seconds:2.1,rate:1.5});sound('herb',{});await later(Math.max(500,time*900));const now=step?.sky;if(now&&!dim&&story.log?.step?.()===step&&story.log.snapshot().done.length+1>=now.after){dim=true;paintSky(false);}}},
+  // She kneels and takes it herself (party-gather.js), whoever was played; where that cannot be, her clip of old. Resolves with false when it was left.
+  async use(npc,member){if(npc.word==='herb'){
+   if(party.active==='joachim'&&party.members?.includes('elena'))party.swap('elena');
+   const hands=gather.begin(member?.visual?.position??npc,member?.visual);
+   if(hands){api.input?.setSuspended?.(true);const whole=await hands;if(!disposed&&!story.dialogueOpen&&!director?.active)api.input?.setSuspended?.(leaving!==null);if(!whole)return false;}
+   else{const time=party.perform('Pull_Radish',{seconds:2.1,rate:1.5});sound('herb',{});await later(Math.max(500,time*900));}
+   const now=step?.sky;if(now&&!dim&&story.log?.step?.()===step&&story.log.snapshot().done.length+1>=now.after){dim=true;paintSky(false);}}return true;},
   // map: where a trip is arriving, its cover still up. Who is wanted there is built with the rest.
   sync(map=null){
    // The trip to the title comes through here too: nobody is wanted there, and the record starts anew.
    if(!story.started){row=null;leaving=null;return;}
    const log=story.log;quest=log?.quest?.()??null;step=log?.step?.()??null;syncRow();if(map)land(map);
+   // The prologue is told in the dark first: what its pictures are made of is asked for as that begins.
+   if(step?.first&&(map??api.world?.mapId)===step.map)void director?.prepareFilm?.();
    // A record opened at a step that carries her off: dark behind the loading picture already.
    if(!leaving&&step?.carry&&content.PARTY&&director?.open&&(map??api.world?.mapId)!==step.map&&!parting(step,map??api.world?.mapId)){sent=step;void setOut(step,true);}
    const next=map&&content.PARTY?rowOnArrival(content.PARTY,content.QUESTS,quest,step,map):null;
@@ -356,14 +385,15 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(!story.started||!content.PARTY){if(row){api.world?.v03Remaster?.holdHour?.(false);api.world?.v03Remaster?.holdWeather?.(false);}guide.reset();if(row||party.on){row=null;party.set(null);score(null);}if(raid)stopRaid();summer.leave();if(director?.active)director.leave();leaving=null;director?.day?.();chat?.stop();return;}
    const log=story.log,q=log.quest(),s=log.step(),p=heroAt();answered=Math.max(0,answered-dt);
    if(p&&dt>0){const went=Math.hypot(p.x-lastX,p.z-lastZ);lastX=p.x;lastZ=p.z;if(went<4)moving=went/dt>1.2?moving+dt:Math.max(0,moving-dt*.5);}
-   if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;party.tie?.(tied(log));endChat(s);needRival(q);cueHour=cueWeather=null;dim=gathered(s);numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}rest=s?.raid?.after??1.2;taught=quietFor=0;sent=null;
+   if(q!==place.quest||s!==place.step){const led=place.step?.type;place.quest=quest=q;place.step=step=s;party.tie?.(tied(log));endChat(s);needRival(q);cueHour=cueWeather=null;dim=gathered(s);numb=null;party.numb=0;if(raid&&!s?.raid){raid.end?.();raid=null;}rest=s?.raid?.after??1.2;taught=quietFor=nextIn=0;sent=null;
     // A fight or a key of the player's led here: the hour turns behind the fade the next scene opens with. A map trip has hidden it already.
     if(led==='defeat'||led==='tend')turnRow(s);else syncRow();
     // The light comes back in the hour of the new step, not in that of the old one.
     if(director?.night&&s?.type!=='scene'&&!leaving)director.day();
     if(!leaving&&s?.carry&&s.map!==state.mapId&&director?.open&&!parting(s,state.mapId)){sent=s;void setOut(s,true);}
-    if(s?.type==='tend'||s?.beat)party.freshen?.();}
+    party.herald=s?.herald===true;if(s?.type==='tend'||s?.beat)party.freshen?.();}
    if(state.mapId!==mapId){mapId=state.mapId;horde?.dispose();horde=null;dropTurn();if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;}needRival(q);raid=null;moving=0;if(!director?.opens?.(mapId))director?.leave();paintSky();}
+   gather.update(dt);
    const watching=summer.update(dt,state);
    if(rival)rival.lowered=s?.lowered===true;stepHorde(dt,s,state);
    // Where the chapter wants no beasts (content.PEACE): they are out of sight, and it is nobody's fight.
@@ -373,7 +403,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(!leaving&&s?.chatWhen==='before'&&s.carry&&sent!==s&&s.map!==state.mapId&&state.ready&&director?.open&&!parting(s,state.mapId)){sent=s;void setOut(s,true);}
    if(said===s&&s?.chatWhen==='before'&&s.map===state.mapId&&chat?.active&&chat.id===s.chat)chat.stop();
    if(swing)stepSwing(dt);if(leaving)stepTrip(dt,s,state);
-   director?.update(dt);hush(director?.active===true);chat?.update(dt,story.dialogueOpen||!state.ready);
+   if(bed)bed.update();director?.update(dt);hush(director?.active===true);chat?.update(dt,story.dialogueOpen||!state.ready);
    if(s?.lead||guide.member)guide.update(dt,s,state.mapId,state.ready&&!story.dialogueOpen&&!story.sceneActive&&director?.active!==true);stepChat(dt,s,state);
    // The clock runs on by itself (a game hour a minute): the story's hour is put back now and then.
    if(comes)soak+=dt;if(row?.hour!=null&&row.at!=='#end'&&(held+=dt)>20)paintSky();
@@ -413,7 +443,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   rested(){if(!row)return;party.revive?.();paintSky();},
   // Up to where a raid's foes may come from (tests, and a guard for data).
   limit:ENEMY_ARENA_RADIUS,
-  leave(){left++;summer.leave();horde?.dispose();horde=null;swing=null;treated=null;leaving=null;dropTurn();guide.leave();hush(false);director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
+  leave(){left++;bed?.leave();gather.leave();summer.leave();horde?.dispose();horde=null;swing=null;treated=null;leaving=null;dropTurn();guide.leave();hush(false);director?.day?.();score(null);cueHour=cueWeather=null;carried=null;if(rival){party.rival=null;rival.dispose();rival=null;rivalReady=true;bout=null;api.holdCombatMusic?.(false);}stopRaid();director?.leave();chat?.stop();numb=null;},
   dispose(){disposed=true;summer.dispose();horde?.dispose();horde=null;dropTurn();hush(false);rival?.dispose();stopRaid();director?.dispose();chat?.dispose();row=null;},
   inspect:()=>({row:row?.at??null,raid:raid?{left:raid.left,alive:raid.alive}:null,numb:numb?{...numb}:null,beat:beating?.id??null,chat:chat?.id??null,rival:rival?.inspect()??null,stage:director?.inspect()??null,summer:summer.inspect()}),
  };

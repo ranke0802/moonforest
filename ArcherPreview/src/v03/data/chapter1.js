@@ -567,7 +567,7 @@ export const DIALOGUES=Object.freeze({
  'elena-fall':[
   {who:'나',text:'성녀님, 이제 그만해요. 검은 거둘게요. 해치러 온 게 아니에요.'},
   {who:'엘레나',text:'내가 지켜 준 사람들이… 그 사람을 앗아갔어. 여신님도 나를 버렸고.'},
-  {who:'엘레나',text:'아무것도 되찾지 못했는데… 이대로 끝낼 수는 없어. 요아힘… 요아힘…'},
+  {who:'엘레나',text:'아무것도 되찾지 못했어. 이번에도… 손이 안 닿아.'},
   {who:'엘레나',text:'보고 있지? 다 알아… 도와줘, 비비앙. 아직 끝낼 수 없어!'},
  ],
  'elena-vivian':[
@@ -576,8 +576,8 @@ export const DIALOGUES=Object.freeze({
   {who:'비비앙',text:'그래. 혼자 두지 않을게.',mood:'smile'},
  ],
  'elena-shroud':[
-  {who:'나',text:'(천에 싸인 사람이야. 얼굴은 보이지 않아.)'},
-  {who:'나',text:'(막아야 해… 아니, 마력이 너무 불안정해. 지금 베면 성녀님까지 휩쓸려. 손을 쓸 수가 없어.)'},
+  {who:'나',text:'(몸이 안 움직여. 저 여자는 이쪽을 보지도 않았는데…)'},
+  {who:'나',text:'(천에 싸인 사람이야. 얼굴은 안 보여. 성녀님이 그쪽으로 손을 뻗고 있어.)'},
  ],
  // She has broken the suppressor (elena-fight.js 'seal', suppressor.js; user 2026-12-24): what sleeps in the cave wakes from now on (cave-depths.js).
  'elena-seal':[
@@ -587,7 +587,7 @@ export const DIALOGUES=Object.freeze({
   {who:'비비앙',text:'이 인과율에 엮이다니. 너도 참 안됐구나.'},
  ],
  'elena-gone':[
-  {who:'나',text:'(…사라졌어. 동굴 전체가 울리고 있어. 여기 더 있으면 안 돼. 먼저 마을에 알리자.)'},
+  {who:'나',text:'(꽃 몇 송이만 남았어. …동굴 전체가 울리고 있어. 여기 더 있으면 안 돼. 먼저 마을에 알리자.)'},
  ],
  // The cave awake (W02, cave-depths.js).
  'father-depths':[

@@ -9,9 +9,9 @@
     },
     "village": {
       "path": "authored/maps/village.r23.json",
-      "sha256": "e6fa1cc5eb4006f08ffb95bf50e05e4defd5bc1153853c8b1b39634d8834323a",
+      "sha256": "3602ccb42eb0331c958f7ea9dc78690bc327a01348b6fd1405ee0e47d1f72eaf",
       "revision": 23,
-      "baseRevision": "base-v1-091c11088a21af52"
+      "baseRevision": "base-v1-a7626a4cc2ce6f68"
     }
   }
 }

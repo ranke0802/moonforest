@@ -868,56 +868,56 @@
       "lods": [
         {
           "level": 0,
-          "model": "./content/6ee4f5103dce45d72dc72063fa3eb412f1c48d01c84c8a9859e0e16678668cc0.gltf",
+          "model": "./content/35bc61dc701020d1da752cd29373af12510eab3cbcfffef981d9414179838cc2.gltf",
           "resources": [
-            "./content/a4240543ffbd31c4246c8c0430458caf8f7a65db2e0836998c632fcedaa06ead.bin",
-            "./content/675677ee5aae0cf07c044757facd3652b4e6eb71558e0ca628a91f85ef955a38.ktx2",
-            "./content/6ee4f5103dce45d72dc72063fa3eb412f1c48d01c84c8a9859e0e16678668cc0.gltf"
+            "./content/02ab12cc92b72a8eaba9168622d4135e40856d49d4f3b36ea968af3ec80e72f9.bin",
+            "./content/856f74e37b711ac2bd6849354154cf7b79d25cb65bd210b6e743f83c9f1f0c20.ktx2",
+            "./content/35bc61dc701020d1da752cd29373af12510eab3cbcfffef981d9414179838cc2.gltf"
           ],
           "triangles": 9434,
           "textureSize": 2048,
           "normalMap": false,
-          "bytes": 1335308
+          "bytes": 1341976
         },
         {
           "level": 1,
-          "model": "./content/6ee4f5103dce45d72dc72063fa3eb412f1c48d01c84c8a9859e0e16678668cc0.gltf",
+          "model": "./content/35bc61dc701020d1da752cd29373af12510eab3cbcfffef981d9414179838cc2.gltf",
           "resources": [
-            "./content/a4240543ffbd31c4246c8c0430458caf8f7a65db2e0836998c632fcedaa06ead.bin",
-            "./content/675677ee5aae0cf07c044757facd3652b4e6eb71558e0ca628a91f85ef955a38.ktx2",
-            "./content/6ee4f5103dce45d72dc72063fa3eb412f1c48d01c84c8a9859e0e16678668cc0.gltf"
+            "./content/02ab12cc92b72a8eaba9168622d4135e40856d49d4f3b36ea968af3ec80e72f9.bin",
+            "./content/856f74e37b711ac2bd6849354154cf7b79d25cb65bd210b6e743f83c9f1f0c20.ktx2",
+            "./content/35bc61dc701020d1da752cd29373af12510eab3cbcfffef981d9414179838cc2.gltf"
           ],
           "triangles": 9434,
           "textureSize": 2048,
           "normalMap": false,
-          "bytes": 1335308
+          "bytes": 1341976
         },
         {
           "level": 2,
-          "model": "./content/6ee4f5103dce45d72dc72063fa3eb412f1c48d01c84c8a9859e0e16678668cc0.gltf",
+          "model": "./content/35bc61dc701020d1da752cd29373af12510eab3cbcfffef981d9414179838cc2.gltf",
           "resources": [
-            "./content/a4240543ffbd31c4246c8c0430458caf8f7a65db2e0836998c632fcedaa06ead.bin",
-            "./content/675677ee5aae0cf07c044757facd3652b4e6eb71558e0ca628a91f85ef955a38.ktx2",
-            "./content/6ee4f5103dce45d72dc72063fa3eb412f1c48d01c84c8a9859e0e16678668cc0.gltf"
+            "./content/02ab12cc92b72a8eaba9168622d4135e40856d49d4f3b36ea968af3ec80e72f9.bin",
+            "./content/856f74e37b711ac2bd6849354154cf7b79d25cb65bd210b6e743f83c9f1f0c20.ktx2",
+            "./content/35bc61dc701020d1da752cd29373af12510eab3cbcfffef981d9414179838cc2.gltf"
           ],
           "triangles": 9434,
           "textureSize": 2048,
           "normalMap": false,
-          "bytes": 1335308
+          "bytes": 1341976
         }
       ],
       "mobileNear": {
         "level": 0,
-        "model": "./content/6ee4f5103dce45d72dc72063fa3eb412f1c48d01c84c8a9859e0e16678668cc0.gltf",
+        "model": "./content/35bc61dc701020d1da752cd29373af12510eab3cbcfffef981d9414179838cc2.gltf",
         "resources": [
-          "./content/a4240543ffbd31c4246c8c0430458caf8f7a65db2e0836998c632fcedaa06ead.bin",
-          "./content/675677ee5aae0cf07c044757facd3652b4e6eb71558e0ca628a91f85ef955a38.ktx2",
-          "./content/6ee4f5103dce45d72dc72063fa3eb412f1c48d01c84c8a9859e0e16678668cc0.gltf"
+          "./content/02ab12cc92b72a8eaba9168622d4135e40856d49d4f3b36ea968af3ec80e72f9.bin",
+          "./content/856f74e37b711ac2bd6849354154cf7b79d25cb65bd210b6e743f83c9f1f0c20.ktx2",
+          "./content/35bc61dc701020d1da752cd29373af12510eab3cbcfffef981d9414179838cc2.gltf"
         ],
         "triangles": 9434,
         "textureSize": 2048,
         "normalMap": false,
-        "bytes": 1335308
+        "bytes": 1341976
       }
     }
   },
@@ -1509,7 +1509,7 @@
       "grove": "lookout-west",
       "zone": "meadow",
       "sourcePlacementId": "grove-lookout-west-tree-0",
-      "elevation": 0.36971232295036316,
+      "elevation": 0.5161303728818893,
       "background": true,
       "villagePlainsOutskirts": true
     },
@@ -1541,7 +1541,7 @@
       "grove": "lookout-west",
       "zone": "meadow",
       "sourcePlacementId": "grove-lookout-west-tree-1",
-      "elevation": 0.5003659025640446,
+      "elevation": 2.7200805723838837,
       "background": true,
       "villagePlainsOutskirts": true
     },
@@ -1557,7 +1557,7 @@
       "grove": "lookout-west",
       "zone": "meadow",
       "sourcePlacementId": "grove-lookout-west-tree-3",
-      "elevation": 1.2249134870090348,
+      "elevation": 1.32577692132901,
       "background": true,
       "villagePlainsOutskirts": true
     },
@@ -1852,18 +1852,18 @@
     "./content/a7b54e904e0f1f4357bc36df12943b4a4c7ec64f4f3df29ac6aaf8c38ac1def0.bin",
     "./content/2274c97252f7a9feeca642a220f4d5cead6dae976a15820dd25cdea069205b9d.ktx2",
     "./content/6f08abe85f3f4e48233c4662a1f59453fee6f2d81cf38d20354ae06e95988960.ktx2",
-    "./content/6ee4f5103dce45d72dc72063fa3eb412f1c48d01c84c8a9859e0e16678668cc0.gltf",
-    "./content/a4240543ffbd31c4246c8c0430458caf8f7a65db2e0836998c632fcedaa06ead.bin",
-    "./content/675677ee5aae0cf07c044757facd3652b4e6eb71558e0ca628a91f85ef955a38.ktx2"
+    "./content/35bc61dc701020d1da752cd29373af12510eab3cbcfffef981d9414179838cc2.gltf",
+    "./content/02ab12cc92b72a8eaba9168622d4135e40856d49d4f3b36ea968af3ec80e72f9.bin",
+    "./content/856f74e37b711ac2bd6849354154cf7b79d25cb65bd210b6e743f83c9f1f0c20.ktx2"
   ],
   "ground": {
     "version": 1,
     "span": 288,
     "color": {
-      "url": "./content/675677ee5aae0cf07c044757facd3652b4e6eb71558e0ca628a91f85ef955a38.ktx2",
+      "url": "./content/856f74e37b711ac2bd6849354154cf7b79d25cb65bd210b6e743f83c9f1f0c20.ktx2",
       "width": 2048,
       "height": 2048,
-      "bytes": 1197481,
+      "bytes": 1204097,
       "codec": "etc1s",
       "alpha": true,
       "gpuBlockBytes": 16
@@ -1883,7 +1883,7 @@
     "detailSamples": 2,
     "method": "plains-village-palette-brushwork-own-roads-lookout-and-stream",
     "resources": [
-      "./content/675677ee5aae0cf07c044757facd3652b4e6eb71558e0ca628a91f85ef955a38.ktx2",
+      "./content/856f74e37b711ac2bd6849354154cf7b79d25cb65bd210b6e743f83c9f1f0c20.ktx2",
       "./content/b0e685dfeec9bbd05a6e7af9fca4a2ae5d62ce09fcf689b4895cc099ddfc6f9e.png"
     ],
     "compression": "KTX2 color; lossless linear packed detail",
@@ -1919,8 +1919,8 @@
       "maxZ": 178
     },
     "boundaryYaw": 1.1659045405098132,
-    "plainsManifestSha256": "1999dcf9efdaf577add833bda372491a91bc7baf7523b5fa8f1ea4a58d4debde",
-    "groundManifestSha256": "fae2d5c32dc7efe9c1994c168809d59d9c1453e2351ff22b722feac376d7a66f",
-    "terrainSha256": "97eb8b1678ada2929067f26a92be6d8887a1171c3d8ea2c66a936804416dfc88"
+    "plainsManifestSha256": "412da48d98913a0fe9c86d7578f5479cf61e7d2da9ef96d577fc2b88568a37fc",
+    "groundManifestSha256": "aa6bf0d3cff28458a0822c89089eae574ed328678e872b0ff7d5988e71a85537",
+    "terrainSha256": "1f3bbaaa5c5cbe3d55bcb2acdacddfd0b3fc1479b1c95cb06afca9cd42a48a5f"
   }
 }

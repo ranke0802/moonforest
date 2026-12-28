@@ -58,3 +58,11 @@ test('their sheets blink, look aside, frown and speak, word by word, and are dra
   assert.equal(data.cells.base,undefined,'at rest the face is its own paint');let triangles=0;for(const s of Object.values(data.sheets))triangles+=s.i.length/3;assert.ok(triangles<1600,key+' triangles '+triangles);assert.ok(statSync(fileURLToPath(own.url)).size<6e5,key);
  }
 });
+test('every sheet lies on the face it is for: eyes, lids and mouth on its skin (Jena spoke through the bridge of her nose, 2026-12-28)',async()=>{
+ for(const [key,url] of Object.entries({innkeeper:DIRECT_CAST.innkeeper.url,chief:DIRECT_CAST.chief.url,valtan:VALTAN_HEAD,herbalist:DIRECT_CAST.herbalist.url,elder:DIRECT_CAST.elder.url,'chief-son':DIRECT_CAST['chief-son'].url})){
+  const D=readGlb(readFileSync(fileURLToPath(url))),head=D.gltf.meshes.flatMap(m=>m.primitives).find(p=>/-head$/.test(name(D,p))),P=D.accessor(head.attributes.POSITION),skin=D.gltf.skins[0],j=skin.joints.findIndex(n=>/(^|:)Head$/.test(D.gltf.nodes[n].name)),m=D.accessor(skin.inverseBindMatrices).slice(j*16,j*16+16),Q=[];
+  for(let i=0;i<P.length;i+=3)Q.push([0,1,2].map(k=>P[i]*m[k]+P[i+1]*m[4+k]+P[i+2]*m[8+k]+m[12+k]));
+  const {sheets,joints}=(await CAST_FACES[key].own.data()).default;assert.equal(joints,undefined,key+': it hangs from the head');
+  for(const [part,s] of Object.entries(sheets)){let sum=0,n=0;for(let i=0;i<s.p.length;i+=9,n++){let best=1;for(const q of Q)best=Math.min(best,Math.hypot(q[0]-s.p[i],q[1]-s.p[i+1],q[2]-s.p[i+2]));sum+=best;assert.ok(best<.012,`${key} ${part}: ${(best*1000).toFixed(1)} mm off the face`);}assert.ok(sum/n<.0036,`${key} ${part} ${(sum/n*1000).toFixed(1)} mm`);}
+ }
+});

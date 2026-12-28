@@ -16,7 +16,7 @@ import {isRuntimeOutline} from '../src/character-outlines.js';
 import {SHORT,shortenBends} from '../src/mourning-elbows.js';
 import * as chapter1 from '../src/v03/data/chapter1.js';
 
-// Ticks of what comes before the turn, the first time (elena-omen.js).
+// Ticks of what comes before the turn (elena-omen.js).
 const BEFORE=Math.ceil((OMEN.fall+OMEN.seconds)*30)+2;
 const step=chapter1.QUESTS.find(q=>q.id==='M08').steps[0];
 async function stage(t,{seen=false,reduced=false}={}){
@@ -88,8 +88,8 @@ test('the whole cut with the real witch: nothing pops, hands keep the floor, the
 });
 
 test('the short version for who has seen it, and the skip',async t=>{
- const s=await stage(t,{seen:true});s.saint.brain.hp=0;let n=0;while(!s.parts().cut.domainFired&&n<400){await s.tick();n++;}
- assert.ok(n/30<6,'to the domain in '+(n/30).toFixed(1)+' s');assert.equal(s.parts().cut.held,s.witch());s.fight.reset();
+ const s=await stage(t,{seen:true});s.saint.brain.hp=0;let n=0;while(!s.parts().cut.domainFired&&n<400+BEFORE){await s.tick();n++;}
+ assert.ok((n-BEFORE)/30<6,'to the domain in '+((n-BEFORE)/30).toFixed(1)+' s after what is said before it, which is said every time (2026-12-28)');assert.equal(s.parts().cut.held,s.witch());s.fight.reset();
  // Skipped before she is in: the veil holds until she stands there, then the fight.
  const q=await stage(t);q.saint.brain.hp=0;for(let i=0;i<30;i++)await q.tick();const button=q.document.querySelector('.v03-ending-skip');assert.ok(button);button.click();
  assert.equal(q.fight.cutActive,true);assert.ok(q.document.querySelector('.v03-turn-veil').classList.contains('is-on'));

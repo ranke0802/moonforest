@@ -70,6 +70,7 @@ const HEAD2=Object.freeze({
  elena:Object.freeze({url:new URL('./models/apprentice-elena-head2.glb',import.meta.url),sleeves:new URL('./models/apprentice-elena-sleeves.glb',import.meta.url),faces:Object.freeze({id:'elena',url:new URL('./models/apprentice-elena-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-elena.json',{with:{type:'json'}})})}),
  joachim:Object.freeze({url:new URL('./models/joachim-head2.glb',import.meta.url),faces:Object.freeze({id:'joachim',url:new URL('./models/joachim-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-joachim.json',{with:{type:'json'}})}),line:()=>import('./data/face-line-joachim.json',{with:{type:'json'}})}),
 });
+const HALIAN_BEFORE=Object.freeze({id:'moonforest-halian',life:'chief-son',url:new URL('./models/halian.glb',import.meta.url),height:1.8,look:RESIDENT_LOOK});
 export const DIRECT_CAST=Object.freeze({
  driver:Object.freeze({id:'moonforest-coachman',life:'driver',url:new URL('./models/coachman.glb',import.meta.url),height:1.73,look:RESIDENT_LOOK}),
  // id: the resident's, so that everything known of her body (joint-care.js, posture.js, militia) goes on for her; height: that model's.
@@ -80,7 +81,9 @@ export const DIRECT_CAST=Object.freeze({
  elder:Object.freeze({id:'moonforest-tripo-elder-woman',life:'elder',resident:true,url:new URL('./models/elder-head.glb',import.meta.url),height:1.85,look:INNKEEPER_LOOK}),
  chief:Object.freeze({id:'moonforest-tripo-merchant',life:'chief',resident:true,url:new URL('./models/chief-head.glb',import.meta.url),height:1.85,look:MEN_LOOK}),
  // Halian (2026-12-02, Tripo + Meshy rig, 18 clips): the chief's son, before the cave (flashbacks).
- 'chief-son':Object.freeze({id:'moonforest-halian',life:'chief-son',url:new URL('./models/halian.glb',import.meta.url),height:1.8,look:RESIDENT_LOOK}),
+ // Since 2026-12-28 with a head of his own (user: "원화 기준으로 새로 머리만 만들어"), wherever he stands, the wounds of chapter 2 too; before: with ?residents=old, as he was. His file has only the clips that
+ // somebody asks for by name.
+ 'chief-son':Object.freeze({id:'moonforest-halian',life:'chief-son',resident:true,url:new URL('./models/halian-head.glb',import.meta.url),height:1.8,look:MEN_LOOK,before:HALIAN_BEFORE}),
  // Vivian (the figure of chapter 1's end, cast-catalog.js): she goes before Elena to the cave in chapter 2 (E31, 2026-12-24).
  vivian:Object.freeze({id:'moonforest-vivian',life:'vivian',url:new URL('./models/vivian.glb',import.meta.url),height:1.65,look:VIVIAN_LOOK,clips:Object.freeze({Idle_4:'Idle_Stand',Walking:'Casual_Walk'})}),
  // The two guards of the village (user 2026-12-24, Tripo and our own rig, 7 clips): one picture for both (shared-paint.js).
@@ -100,7 +103,7 @@ export const DIRECT_CAST=Object.freeze({
  joachim:Object.freeze({id:'moonforest-joachim',url:new URL('./models/joachim.glb',import.meta.url),lids:Object.freeze({id:'joachim',url:new URL('./models/joachim-lids.webp',import.meta.url).href}),height:1.7,look:JOACHIM_LOOK,head2:HEAD2.joachim,clips:Object.freeze({Listening_Gesture:'Idle_Stand',Idle_Stand:'Stretch'})}),
 });
 // Who somebody is today: the Fallen Saint in her robe, or as she was (fallen-elena.js).
-export const castSpec=id=>{const spec=DIRECT_CAST[id];if(spec?.resident&&!newResidents())return undefined;return spec?.robe&&newFallen()?spec.robe:spec;};
+export const castSpec=id=>{const spec=DIRECT_CAST[id];if(spec?.resident&&!newResidents())return spec.before;return spec?.robe&&newFallen()?spec.robe:spec;};
 // The files of these people into the browser's own store, behind everything else that is loading: nothing is read or built yet.
 export function fetchCast(ids,{get=globalThis.fetch}={}){
  for(const id of ids){const spec=castSpec(id),head2=newHeads()?spec?.head2:null;for(const url of [bodyOf(head2)??spec?.url,head2?.faces?.url??spec?.faces?.url])if(url)try{void Promise.resolve(get(url,{priority:'low'})).then(response=>response?.arrayBuffer?.()).catch(()=>{});}catch{/* they come when they are needed */}}
