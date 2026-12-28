@@ -23,7 +23,7 @@ const settle=async(n=3)=>{for(let i=0;i<n;i++)await new Promise(resolve=>setTime
 // The real story of chapter 1 at a step, on stand-ins. seen: the cards an older record has read.
 function play(at,{map='village',seen=null,journey=memory(),touch=false}={}){
  setPack('ko',ko);
- const {document,window}=parseHTML('<html><body><main id="app"><button id="attack-button"></button><button id="dodge-button"></button><button id="potion-button"></button><button id="v03-ls-wrestle" hidden></button><button class="v03-ride-toggle" hidden></button></main></body></html>');
+ const {document,window}=parseHTML('<html><body><main id="app"><button id="attack-button"></button><button id="dodge-button"></button><button id="potion-button"></button><button class="v03-ride-toggle" hidden></button></main></body></html>');
  window.matchMedia=query=>({matches:touch&&query.includes('coarse'),addEventListener(){},removeEventListener(){}});
  for(const button of document.querySelectorAll('button'))button.getBoundingClientRect=()=>({left:10,top:10,width:50,height:50});
  const [questId,stepId]=at.split('/'),quest=QUESTS.findIndex(q=>q.id===questId),step=QUESTS[quest].steps.findIndex(s=>s.id===stepId);
@@ -70,20 +70,17 @@ test('talk, sprint, the horse, a closer look: said where it is needed, over when
  const trace=play('M07/trace',{map:'monster-forest',seen:[...quiet,'sprint','talk']});
  try{trace.stand('clue-cave');trace.frames(3);assert.equal(trace.says,'살펴보기');trace.document.querySelector('.v03-prompt').click();await settle();trace.frames(2);assert.equal(trace.says,null);assert.ok(trace.state.known.includes('clues'));}finally{trace.story.dispose();}
 });
-test('in a fight: the potion, the side a blow comes from, the ram, the heavy cut, the counter; each by its own deed',()=>{
+test('in a fight: the potion, the side a blow comes from, the heavy cut, the counter; each by its own deed',()=>{
  const g=play('M03/hunt',{map:'great-plains',seen:[...quiet,'sprint','talk']});
  try{
   g.fight(true);g.battle.encounters[0].actor.position.x=g.player.position.x+20;g.frames(5);assert.equal(g.says,null,'nobody near yet');
   g.fight(true);g.frames(5);assert.equal(g.says,'공격이 오는 쪽 막기');
   g.feel.note('block',g.battle.encounters[0],'GUARD');g.frames(3);assert.equal(g.says,'공격이 오는 쪽 막기','a blade merely held is not it');
   g.feel.note('block',g.battle.encounters[0],'PARRY');g.frames(3);assert.equal(g.says,null);
-  const wrestle=g.document.getElementById('v03-ls-wrestle');wrestle.hidden=false;wrestle.classList.add('is-ready');g.frames(40);assert.equal(g.says,'붙어서 들이받기');assert.equal(g.how,'F');
-  wrestle.classList.remove('is-ready');g.frames(10);assert.equal(g.says,'붙어서 들이받기','once said it stays');
-  g.world.v03Longsword.state={mode:'lever_move',transition:{arcStyle:'wrestle_throw'}};g.frames(3);g.world.v03Longsword.state={mode:'idle',transition:null};g.frames(3);assert.equal(g.says,null);
   for(let i=0;i<6;i++)g.feel.note('enemy',g.battle.encounters[0],10,false);g.frames(40);assert.equal(g.says,'강공격으로 내려 베기');g.feel.note('enemy',g.battle.encounters[0],20,true);g.frames(3);assert.equal(g.says,null);
   g.feel.note('evade');g.frames(40);assert.equal(g.says,'피한 직후 베기');g.feel.note('evade');g.feel.note('enemy',g.battle.encounters[0],10,false);g.frames(3);assert.equal(g.says,null);
   g.battle.combat.hp=200;g.bottles=0;g.frames(40);assert.equal(g.says,null,'nothing to drink');g.bottles=1;g.frames(5);assert.equal(g.says,'물약 마시기');g.story.deed('potion');g.frames(3);assert.equal(g.says,null);
-  assert.deepEqual(g.state.known.filter(id=>!['sprint','talk'].includes(id)).sort(),['counter','grapple','heavy-hunt','lines','potion']);
+  assert.deepEqual(g.state.known.filter(id=>!['sprint','talk'].includes(id)).sort(),['counter','heavy-hunt','lines','potion']);
  }finally{g.story.dispose();}
  const shield=play('M03/hunt',{map:'great-plains',seen:[...quiet,'sprint','talk']});
  try{shield.style='shield';shield.fight(true);shield.frames(40);assert.equal(shield.says,null,'the red guards are the longsword’s');}finally{shield.story.dispose();}
@@ -151,7 +148,7 @@ test('five languages, short, on real steps, the ring on buttons that are there; 
  const riding=readFileSync(new URL('../src/v03/riding-controls.js',import.meta.url),'utf8');
  for(const row of LESSONS){
   for(const at of row.at??[]){const [quest,step]=at.split('/');assert.ok(QUESTS.find(q=>q.id===quest)?.steps.some(s=>s.id===step),at);}
-  assert.ok(row.target==='.v03-ride-toggle'&&riding.includes("'v03-ride-toggle'")||HUD_SELECTORS.some(selector=>row.target.startsWith(selector))||/^#(attack|dodge|potion)-button$|^#v03-ls-wrestle$/.test(row.target),row.target);
+  assert.ok(row.target==='.v03-ride-toggle'&&riding.includes("'v03-ride-toggle'")||HUD_SELECTORS.some(selector=>row.target.startsWith(selector))||/^#(attack|dodge|potion)-button$/.test(row.target),row.target);
   assert.ok(row.id==='ride'||TIPS.find(tip=>tip.id===row.id)?.lesson,row.id);
  }
  assert.deepEqual(TIPS.filter(tip=>!tip.lesson).map(tip=>tip.id),['quest-pages','guide','boss','stamina','rest'],'the cards that are left: what can only be told');

@@ -24,7 +24,8 @@ import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
  globalThis.OffscreenCanvas??=class{constructor(w,h){this.width=w;this.height=h;}getContext(){return ctx;}};}
 const base=new URL('../public/assets/',import.meta.url);
 const APPROACH='bc70ff9e9c809de821a746d2d364643ff29043ebbe236a20d5e520c81af94aa6.gltf';
-const settle=(promise,ms)=>Promise.race([promise.then(v=>({state:'resolved',v}),e=>({state:'rejected',e})),new Promise(r=>setTimeout(()=>r({state:'pending'}),ms))]);
+// The clock is stopped once the promise is settled: left running, it kept the finished test file open for twenty seconds.
+const settle=(promise,ms)=>{let timer;return Promise.race([promise.then(v=>({state:'resolved',v}),e=>({state:'rejected',e})),new Promise(r=>{timer=setTimeout(()=>r({state:'pending'}),ms);})]).finally(()=>clearTimeout(timer));};
 const tick=()=>new Promise(r=>setTimeout(r,0));
 
 function primitivesOnly(value,path='modelWait'){

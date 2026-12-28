@@ -1,7 +1,7 @@
 import { MaterialPluginBase, Vector3 } from '@babylonjs/core';
 import { TreeViewSurface } from './tree-view-surface.js';
 import {LEGACY_PLAYER_DIMENSIONS} from './player-dimensions.js';
-import {CROWN_SHARE,crownShare,lensDepth} from './crown-share.js';
+import {CROWN_SHARE,LENS_NEAR,LENS_RAYS,crownShare,lensDepth,lensRayEnd} from './crown-share.js';
 
 // Cheap candidate rejection only. Empty space inside this box cannot cause fading.
 function blocksViewScalar(cx, cy, cz, tx, ty, tz, minX, minY, minZ, maxX, maxY, maxZ, padding) {
@@ -100,6 +100,20 @@ export const TALL_PROPS=new Set(['watchtower','well','market-stall','covered-wag
 // between the camera and the hero (the firewood after a dodge covered half the screen).
 // Their meshes already carry the coverage plugin; this only lists them for the check.
 export const LOW_COVER_PROPS=new Set(['firewood','handcart','crate-barrel-cluster']);
+// 0.4 (2026-12-28): too low or slight to hide her for long, but a lens beside one of these sees nothing else. They only
+// go out of the way of the lens itself (LENS_NEAR); standing between it and her they stay as they are.
+export const NEAR_LENS_ASSETS=new Set(['bush','forest-05-thorn-bramble','rail-fence','forest-03-fallen-log','training-dummy','apothecary']);
+// What a wall is made of never goes for the lens' sake alone: behind it lies a room or the other side of a yard.
+const STRUCTURE_KINDS=new Set(['building','tower','wall','landmark']),STRUCTURE_CATEGORIES=new Set(['building','tower','wall','defense','background','ground']);
+/** Written on a placement's root: how its scenery makes way (viewCrown, viewNear). Caves keep their own camera and walls. */
+export function viewRole(world,kind,category,id){
+  const role={};
+  if(kind==='tree'||category==='tree')role.viewCrown=true;
+  if(world?.gameplayV03!==true||world.cave)return role;
+  if(NEAR_LENS_ASSETS.has(id))role.viewNear='only';
+  else if(!STRUCTURE_KINDS.has(kind)&&!STRUCTURE_CATEGORIES.has(category))role.viewNear=true;
+  return role;
+}
 // stub: what is thinned out keeps its lowest rim (keepsStub).
 export function prepareTreeOcclusion(meshes,{stub=false}={}) {
   for (const mesh of meshes) {
@@ -120,11 +134,13 @@ const CROWN_INSET=0,CROWN_TRUNK=.3,CROWN_COVERAGE=.125;
 // Scenery between the camera and the player keeps this share of its pixels.
 // It was .45: a crown in the way laid a dense dot screen over the whole view.
 const VIEW_COVERAGE=.15;
+// At the lens a quarter of a second of leaves is a green flash over the whole picture: there it goes in a tenth.
+const NEAR_HASTE=2.5;
 function stepCoverage(trees,step){
   for (let t=0,len=trees.length;t<len;t++) {
     const tree=trees[t];
     if (tree.coverage === tree.target) continue;
-    tree.coverage += Math.sign(tree.target - tree.coverage) * Math.min(step, Math.abs(tree.target - tree.coverage));
+    tree.coverage += Math.sign(tree.target - tree.coverage) * Math.min(tree.atLens ? step * NEAR_HASTE : step, Math.abs(tree.target - tree.coverage));
     for (let m=0,meshes=tree.meshes;m<meshes.length;m++) meshes[m].instancedBuffers.treeCoverage = tree.coverage;
   }
 }
@@ -143,7 +159,7 @@ export class TreeOcclusion {
     this.surfaceFor=surfaceFor;this.byRoot=new Map();this.trees=[];this.treeBounds=new Float64Array(64);this.refreshRoots(roots);
     this.checkIn = 0;
     this.head = new Vector3(); this.chest = new Vector3();
-    this.localCamera=new Vector3();this.localTarget=new Vector3();
+    this.localCamera=new Vector3();this.localTarget=new Vector3();this.rayEnd=new Vector3();
     // 0.3 conversations (U48, 2026-11-29): the one being talked to is kept in view too
     // (an oak hid the seated foster father). Numbers only, no reference to the NPC.
     this.partner=false;this.partnerX=0;this.partnerZ=0;this.partnerUpper=new Vector3();this.partnerLower=new Vector3();
@@ -170,7 +186,7 @@ export class TreeOcclusion {
       // Trees only: the crown part of the box (above the trunk, corners cut).
       const crown=root.metadata?.viewCrown===true?{minX:minX+(maxX-minX)*CROWN_INSET,maxX:maxX-(maxX-minX)*CROWN_INSET,minY:minY+(maxY-minY)*CROWN_TRUNK,maxY,minZ:minZ+(maxZ-minZ)*CROWN_INSET,maxZ:maxZ-(maxZ-minZ)*CROWN_INSET}:null;
       const old=this.byRoot.get(root),index=old?.index??this.trees.length;
-      const tree={meshes,parts,min,max,minX,minY,minZ,maxX,maxY,maxZ,crown,index,coverage:old?.coverage??1,target:old?.target??1};
+      const tree={meshes,parts,min,max,minX,minY,minZ,maxX,maxY,maxZ,crown,near:root.metadata?.viewNear!==undefined,nearOnly:root.metadata?.viewNear==='only',atLens:old?.atLens??false,linger:old?.linger??0,index,coverage:old?.coverage??1,target:old?.target??1};
       const need=(index+1)*4;
       if(need>this.treeBounds.length){
         let cap=Math.max(64,this.treeBounds.length);
@@ -185,20 +201,50 @@ export class TreeOcclusion {
     }
     this.checkIn=0;
   }
+  // The level of detail of a part that is drawn from here.
+  drawnSurface(part,camX,camY,camZ){
+    const dx=camX-part.cx,dy=camY-part.cy,dz=camZ-part.cz;
+    const distance=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    const projectionDistance=part.screenCoverage&&part.camera.mode===1?part.camera.minZ:distance;
+    const coverage=part.screenCoverage?Math.PI*(part.radius*part.camera.minZ/Math.max(projectionDistance,.001))**2/part.camera.screenArea:0;
+    let surface=part.levels[0].surface;
+    for (let i=1,levels=part.levels;i<levels.length;i++) {
+      if (part.screenCoverage?coverage>=levels[i].distance:distance<=levels[i].distance) break;
+      surface=levels[i].surface;
+    }
+    return surface;
+  }
+  // Whether a thing lies over the picture right before the lens, though she may stand in the open: some of nine sight lines spread
+  // over the frame meet its real surface at once (LENS_NEAR). The empty corners of its box, and all that is beside or behind the
+  // lens, count for nothing. `ahead`: her own depth; what is past her hides nothing.
+  coversLens(tree,camera,lens,held,ahead){
+    const camX=camera.x,camY=camera.y,camZ=camera.z,reach=Math.min(LENS_NEAR.out,ahead)+(held?LENS_NEAR.slack:0);
+    if(camY<tree.minY-LENS_NEAR.far||camY>tree.maxY+LENS_NEAR.far)return false;
+    // Inside a crown there are leaves on every side; it is left by half a metre before it comes back.
+    const crown=tree.crown,room=held?LENS_NEAR.room:0;
+    if(crown&&camX>crown.minX-room&&camX<crown.maxX+room&&camY>crown.minY-room&&camY<crown.maxY+room&&camZ>crown.minZ-room&&camZ<crown.maxZ+room)return true;
+    // The eye is her own (first person): what she walks up to stays.
+    if(ahead<LENS_NEAR.least)return false;
+    const need=held?LENS_NEAR.keep:LENS_NEAR.hits,end=this.rayEnd;
+    let hits=0;
+    for(let p=0,parts=tree.parts;p<parts.length;p++){
+      const part=parts[p],surface=this.drawnSurface(part,camX,camY,camZ);
+      if(!surface)continue;
+      Vector3.TransformCoordinatesFromFloatsToRef(camX,camY,camZ,part.inverse,this.localCamera);
+      for(let i=0;i<LENS_RAYS;i++){
+        lensRayEnd(lens,camera,i,reach,end);
+        if(!blocksViewScalar(camX,camY,camZ,end._x,end._y,end._z,tree.minX,tree.minY,tree.minZ,tree.maxX,tree.maxY,tree.maxZ,0))continue;
+        Vector3.TransformCoordinatesFromFloatsToRef(end._x,end._y,end._z,part.inverse,this.localTarget);
+        if(surface.intersects(this.localCamera,this.localTarget)&&++hits>=need)return true;
+      }
+    }
+    return false;
+  }
   obstructs(tree,camera,target) {
     const camX=camera.x,camY=camera.y,camZ=camera.z,tgtX=target.x,tgtY=target.y,tgtZ=target.z;
     if (!blocksViewScalar(camX,camY,camZ,tgtX,tgtY,tgtZ,tree.minX,tree.minY,tree.minZ,tree.maxX,tree.maxY,tree.maxZ,0)) return false;
     for (let p=0,parts=tree.parts;p<parts.length;p++) {
-      const part=parts[p];
-      const dx=camX-part.cx,dy=camY-part.cy,dz=camZ-part.cz;
-      const distance=Math.sqrt(dx*dx+dy*dy+dz*dz);
-      const projectionDistance=part.screenCoverage&&part.camera.mode===1?part.camera.minZ:distance;
-      const coverage=part.screenCoverage?Math.PI*(part.radius*part.camera.minZ/Math.max(projectionDistance,.001))**2/part.camera.screenArea:0;
-      let surface=part.levels[0].surface;
-      for (let i=1,levels=part.levels;i<levels.length;i++) {
-        if (part.screenCoverage?coverage>=levels[i].distance:distance<=levels[i].distance) break;
-        surface=levels[i].surface;
-      }
+      const part=parts[p],surface=this.drawnSurface(part,camX,camY,camZ);
       if (!surface) continue;
       Vector3.TransformCoordinatesFromFloatsToRef(camX,camY,camZ,part.inverse,this.localCamera);
       Vector3.TransformCoordinatesFromFloatsToRef(tgtX,tgtY,tgtZ,part.inverse,this.localTarget);
@@ -221,15 +267,22 @@ export class TreeOcclusion {
     // Keep exact 3D and surface/LOD tests for every overlapping box.
     const minX=Math.min(camX,plX,px),maxX=Math.max(camX,plX,px),minZ=Math.min(camZ,plZ,pz),maxZ=Math.max(camZ,plZ,pz);
     // Indexed loops + flattened Float64Array bounds avoid Vector3 getters and HeapNumbers per tree.
-    const trees=this.trees,bounds=this.treeBounds,depth=lens?lensDepth(lens,plX,plY+dimensions.chestHeight,plZ)-CROWN_SHARE.nearer:0,reach=CROWN_SHARE.reach;
+    const trees=this.trees,bounds=this.treeBounds,depth=lens?lensDepth(lens,plX,plY+dimensions.chestHeight,plZ)-CROWN_SHARE.nearer:0,reach=CROWN_SHARE.reach,far=LENS_NEAR.far;
     for (let t=0,b=0,len=trees.length;t<len;t++,b+=4) {
-      const tree=trees[t];
+      const tree=trees[t],held=tree.target===0;
+      tree.atLens=false;
       // 0.4: a crown that fills a corner of the picture, though nobody stands behind it (crown-share.js).
+      // Once gone it is held until its middle is as far off as she is: at that border it came and went with every step.
       const over=tree.crown;
       if(lens&&over&&camX>bounds[b]-reach&&camX<bounds[b+1]+reach&&camZ>bounds[b+2]-reach&&camZ<bounds[b+3]+reach){
-        const share=crownShare(lens,(over.minX+over.maxX)/2,(over.minY+over.maxY)/2,(over.minZ+over.maxZ)/2,(over.maxX-over.minX+over.maxZ-over.minZ+over.maxY-over.minY)/6,depth);
-        if(share>(tree.target===0?CROWN_SHARE.back:CROWN_SHARE.out)){tree.target=0;continue;}
+        const share=crownShare(lens,(over.minX+over.maxX)/2,(over.minY+over.maxY)/2,(over.minZ+over.maxZ)/2,(over.maxX-over.minX+over.maxZ-over.minZ+over.maxY-over.minY)/6,held?depth+CROWN_SHARE.nearer:depth);
+        if(share>(held?CROWN_SHARE.back:CROWN_SHARE.out)){tree.target=0;continue;}
       }
+      // 0.4 (2026-12-28, user: leaves over the whole picture though she stood in the open): whatever hangs right before the lens.
+      if(lens&&tree.near&&camX>bounds[b]-far&&camX<bounds[b+1]+far&&camZ>bounds[b+2]-far&&camZ<bounds[b+3]+far&&this.coversLens(tree,camera,lens,held,depth+CROWN_SHARE.nearer)){tree.target=0;tree.atLens=true;tree.linger=LENS_NEAR.linger;continue;}
+      // Between two sprays of leaves the lens is free for a step: that is no reason to bring them back.
+      if(tree.linger>0){tree.linger--;tree.target=0;continue;}
+      if(tree.nearOnly){if(tree.target!==1)tree.target=1;continue;}
       if(maxX<bounds[b]||minX>bounds[b+1]||maxZ<bounds[b+2]||minZ>bounds[b+3]){if(tree.target!==1)tree.target=1;continue;}
       // A camera inside a crown sees leaves across the whole screen even
       // when its line to the player passes between them (village arrival).
@@ -242,7 +295,7 @@ export class TreeOcclusion {
   }
   // whole: a staged scene places its own eye (0.4, stage-director.js); nothing is thinned out for the player's sake.
   update(camera, player, dt,dimensions=LEGACY_PLAYER_DIMENSIONS,whole=false,lens=null) {
-    if(whole){for(const tree of this.trees)tree.target=1;this.checkIn=0;stepCoverage(this.trees,1);return;}
+    if(whole){for(const tree of this.trees){tree.target=1;tree.atLens=false;tree.linger=0;}this.checkIn=0;stepCoverage(this.trees,1);return;}
     this.checkIn -= dt;
     if (this.checkIn <= 0) {
       this.checkIn = .1;

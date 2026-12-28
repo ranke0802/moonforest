@@ -6,13 +6,14 @@
 // blow exactly when the bare guard shift it replaces would have (sword-parry.js reads `answers`). A shift that nothing is
 // lit for stays the shift it was.
 //
-// Also here, because they belong to the same sign: which guard a push of the thumb, the mouse or the keys asks for while
-// the guard is held, and the short arrow from the guard held now to the lit one. Pure: no scene, no DOM.
+// Also here, because it belongs to the same sign: the arrow head from the guard held now to the lit one. Pure: no scene, no DOM.
+// The sword's one button does all of it: the guard button beside it and the grapple are gone (user 2026-12-28: "칼 하나로 막기 다하는거임").
 import {GUARDS} from '../longsword-review/meisterhau-data.js';
 import {guardMeetsLine,LINE_GUARD,LINE_VECTOR} from './attack-lines.js';
+import {bandHead} from './blade-band.js';
 
 // reach: beyond this (metres to its body) a blow that is not close yet is only met with the guard: a cut now would find air.
-export const ANSWER=Object.freeze({reach:2.8,soon:.5,push:.5,back:.36,snap:.5,key:.3,quiet:.55,early:.25});
+export const ANSWER=Object.freeze({reach:2.8,soon:.5,key:.3});
 
 // The cut that takes `to` from `from`. Named by the way it travels, as classifyTransition names the longer ones.
 export function answerCut(from,to){
@@ -40,30 +41,13 @@ export function answerShift(from,to,plain,threat,gap=0){
  return answerCut(from,to);
 }
 
-// The guard a push asks for while the guard is held. x right, y up, 1 at the rim; from: the guard held now. Only guards
-// that defend: the four quarters and the middle. The lit one takes a wider share of the ring, a thumb is not that exact.
-export function pushedGuard(x,y,line,from='zwerch_hub'){
- const r=Math.hypot(x,y);if(r<(from==='zwerch_hub'?ANSWER.push:ANSWER.back))return 'zwerch_hub';
- const v=line&&line!=='center'?LINE_VECTOR[line]:null;
- if(v&&(x*v[0]+y*v[1])/(r*Math.hypot(v[0],v[1]))>=ANSWER.snap)return LINE_GUARD[line];
- return (y>=0?'ochs_':'pflug_')+(x<0?'left':'right');
-}
-// The movement keys have no slant of their own: left or right toward the lit side is enough, up or down must not
-// contradict it; forward meets a straight blow. '' when they ask for nothing.
+// J held: the movement keys have no slant of their own. Left or right toward the lit side is enough, up or down must not
+// contradict it; forward meets a straight blow. '' when they ask for nothing that meets it.
 export function keyedGuard(x,y,line){
  if(!line)return '';const k=ANSWER.key,v=LINE_VECTOR[line];
- if(line==='center')return y>=k&&Math.abs(x)<k?LINE_GUARD.center:'';
+ if(line==='center')return Math.abs(x)<k?LINE_GUARD.center:'';
  return Math.abs(x)>=k&&x*v[0]>0&&(Math.abs(y)<k||y*v[1]>0)?LINE_GUARD[line]:'';
 }
 
-// The arrow on the ring, in the ring's own units (viewBox 200, middle 100): from the guard held now to the lit one.
-// '' when there is nowhere to go.
-const RIM=50,HUB=19,HALF=4,HEAD=15,WING=10.5;
-export function answerArrow(from,to){
- const a=GUARDS[from],b=GUARDS[to];if(!a||!b||from===to)return '';
- const x0=a.isHub?b.x*HUB:a.x*RIM,y0=a.isHub?-b.y*HUB:-a.y*RIM,x1=b.isHub?a.x*(HUB-5):b.x*RIM,y1=b.isHub?-a.y*(HUB-5):-b.y*RIM;
- const d=Math.hypot(x1-x0,y1-y0);if(d<1)return '';
- const ux=(x1-x0)/d,uy=(y1-y0)/d,head=Math.min(HEAD,d*.6),nx=x1-ux*head,ny=y1-uy*head;
- const p=(x,y,side,wide)=>`${(100+x-uy*side*wide).toFixed(1)} ${(100+y+ux*side*wide).toFixed(1)}`;
- return `M ${p(x0,y0,-1,HALF)} L ${p(nx,ny,-1,HALF)} L ${p(nx,ny,-1,WING)} L ${p(x1,y1,0,0)} L ${p(nx,ny,1,WING)} L ${p(nx,ny,1,HALF)} L ${p(x0,y0,1,HALF)} Z`;
-}
+// The arrow head on the button (blade-band.js): from the guard held now to the lit one. '' when there is nowhere to go.
+export const answerArrow=(from,to,kind)=>bandHead(GUARDS[from],GUARDS[to],kind);

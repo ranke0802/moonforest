@@ -46,6 +46,24 @@
    잘 그려진 일곱(`over`)은 평소 그림을 건드리지 않고, 눈꺼풀은 `lids.py`가 만든 것을 `CAST_OUT/lids/`에서 가져온다. 리카와 타락한 엘레나는 `lids.py`만 쓴다. `CAST_OUT/look-이름.jpg`를 눈으로 본다.
    `jaw`: 턱끝이 목뼈에 묶여 고개를 숙이면 턱선이 톱니처럼 깨지는 얼굴의 점 목록. 모델 파일은 그대로 두고 `cast-life.js`의 `firmJaw`가 불러온 뒤에 옮긴다.
 4. `PACK=… CAST_OUT=… ./ship.sh 이름…`: KTX2로 묶어 `src/v03/models/cast-faces/`와 `src/v03/data/cast-faces/`에 넣는다. 쓰는 곳은 `src/v03/cast-life.js`(주민)와 `src/v03/hero-blink.js`(리카).
+5. 말하는 입은 그 위에 `softmouth.py`로 다시 그린다(2026-12-28 사용자: "입모양은 d안으로 가자", 첫 그림을 보고 "군타 입모양 왜케 기괴하지"). **`draw.py`·`plain.py`·`lids.py`로 시트를 새로 만들었거나 새 머리를 달았으면 이것을 다시 돌린다.** 엘레나와 요아힘의 시트에는 쓰지 않는다(원화의 입).
+   - 그리는 것: 크게 `A`·`E`·`O`, 반쯤 `e`·`o`, 웃는 얼굴로 말할 때 `S`(크게)·`s`(반쯤), `surprised`. 언제 어느 것을 쓰는지는 `src/v03/speech-line.js`의 `phrasePlan`과 `face-sheet.js`의 `shape`.
+   - 기준(`tests/v04-mouths.test.js`가 지킨다. 너비는 다문 입선에 대한 비율): 말하는 입 55~65%, 오 35~40%, 웃으며 말하는 입 75% 이하. 안은 그 살색에서 뽑은 어두운 갈색, 윗니는 얇은 한 줄(높이의 20% 이하), 혀는 `A`·`O`·`S`·`surprised`에만 아래 1/3 이하. 반쯤 벌린 입은 어두운 선 하나와 아랫입술 그림자뿐이고 붉은 채움은 없다. 모양은 `SHAPES`, 색은 `tones` 한 곳에서 바꾼다. 한 사람만 다르게 칠하지 않는다.
+   - 순서(`PACK`: `sharp`와 `ktx2-encoder`가 있는 폴더, `CAST_DUMP`: 1번에서 모델을 푼 폴더):
+     ```
+     cd scripts/cast-rig/castfaces; G=../../../src/v03/models/cast-faces
+     PACK=… node sheet-png.mjs /tmp/soft/sheet $G/이름.ktx2                 # 지금 시트를 PNG로(SOFT_SHEET)
+     CAST_DUMP=… python3 softmouth.py 이름                                  # /tmp/soft/out(SOFT_OUT)에 png·json·rects.json. 한 사람 1초 안팎
+     PACK=… SOFT_OUT=/tmp/soft/out ./soft-ship.sh 이름                      # 게임 파일에 넣는다. 한 사람 10초쯤. 입이 아닌 압축 덩어리는 예전 것 그대로라 눈·눈꺼풀은 한 화소도 안 바뀐다
+     PACK=… node sheet-png.mjs /tmp/soft/new $G/이름.ktx2
+     python3 mouth-measure.py /tmp/soft/new ../../../tests/fixtures/mouth-measures.json 이름   # 게임에 들어간 그림을 잰다
+     cd ../../..; node --test tests/v04-mouths.test.js
+     ```
+     그림을 볼 때는 `soft-ship.sh` 전에 `SOFT_OUT/이름.png`로 먼저 본다. 시트가 바뀌었는데 재지 않으면 시험이 "another picture than the measured one"으로 알려 준다.
+   - **새 머리(`이름-head`)는 먼저 두 줄을 넣는다.** `HEADS`에 `mouth=(가운데 x, 다문 입선 y, 다문 입의 반너비)`, `box`(그 얼굴을 그린 상자), `mats`(머리 재질 이름의 끝), `near`, `zmin`: 모두 밀리미터이고 `draw.py`에 준 `LOOKS`·`PEOPLE` 값 그대로다. `FACE`에는 볼에서 볼까지의 너비. 반너비는 **그림에 보이는 입선의 반**이어야 한다: 모든 너비가 이것에서 나온다. 돌출된 입술이 있으면 `RELIEF`(기본 3, 밀로나 6, 군타 8)를 올린다.
+     시트에는 `draw.py`가 그린 `A`·`E`·`O` 세 칸이 있어야 한다(셋을 견주어 입 밑의 살을 찾는다). 4번(`ship.sh`)으로 한 번 넣은 뒤 위 순서대로 한다. `draw.py` 결과에서 바로 하려면 `SOFT_SHEET`와 `SOFT_DATA`를 모두 `CAST_OUT`으로 둔다(`이름.json`을 읽는다).
+     `CAST_FACES`에 `own`으로 실린 새 머리는 시험이 저절로 찾으므로 `mouth-measure.py`까지 해야 통과한다.
+   - 수염: 시트가 덮지 않는 수염 위로도 입은 제 선까지 그려진다(아랫입술이 잘리지 않게). 그물이 모자라면 입을 낮추고 출력의 `fit`이 1보다 작아진다(대장장이 `A` 0.6). 0.45까지 내려가면 상자가 틀린 것이다.
 
 ## 확인
 - `studio/`: **모델을 고칠 때는 이것으로 본다.** `cast-direct.js` 그대로(카툰, 외곽선, 천) 두 모델만 띄우는 화면이라 한 번에 20초가 안 걸린다(게임 전체는 8분). `build.sh` 한 번, 그다음 `COLS=4 node st.mjs out.jpg e=e55.glb j=j41.glb e:Running:.05:-35:.75:1.28 …`(누구:동작:시각:각도:높이 폭:가운데 높이). `cape-arms.js`를 바꾸면 `build.sh` 뒤 `RELOAD=1`.

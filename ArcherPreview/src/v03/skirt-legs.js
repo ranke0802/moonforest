@@ -4,6 +4,7 @@
 // leg reaches it, it leans out as far as the leg needs and no further, so a stride pushes the front out in one plane and the back
 // hangs; what the legs take up is drawn in on the other sides; it goes out with the leg and falls back a little later.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {length2} from './plain-length.js';
 
 // Lengths in the model's own metres (it stands 1.65), angles in radians. at/knee/hem: how far out a strip is at those heights,
 // ahead first, then round by her left. thigh/shin/boot: how thick the leg is there, with a finger's breadth of air.
@@ -41,13 +42,19 @@ const DIR=Array.from({length:N},(_,i)=>{const f=i*2*Math.PI/N;return [Math.sin(f
 // How far out a strip has to be for a bead of the leg. The strips on either side of it share the load (their cloth is one), so a
 // bead that is not more than NEXT round from a strip counts for it in full; between two legs far apart the cloth sinks.
 const NEXT=.50;
-function reach(bead,dx,dz,apart){const x=bead[0],z=bead[2],far=Math.hypot(x,z);if(far<1e-5)return bead[3];const round=Math.acos(clamp((x*dx+z*dz)/far,-1,1)),past=Math.max(0,round-NEXT+.16*apart);return far*Math.cos(Math.min(Math.PI,past*(1+.7*apart)))+bead[3];}
+// bead: where it is (x, y, z), how thick, how far out (x and z), and here what came of it. Numbers are left in lists and not handed over, which would make an
+// object of each: this is asked 400 times a frame. KNEES[0]: how far the knees are apart, 0..1.
+const KNEES=new Float64Array(1);
+function reach(bead,strip){
+ const far=bead[4];if(far<1e-5){bead[5]=bead[3];return;}const dx=DIR[strip][0],dz=DIR[strip][1],apart=KNEES[0];
+ const round=Math.acos(clamp((bead[0]*dx+bead[2]*dz)/far,-1,1)),past=Math.max(0,round-NEXT+.16*apart);bead[5]=far*Math.cos(Math.min(Math.PI,past*(1+.7*apart)))+bead[3];
+}
 
 // Where a strip of length `long`, hung at the origin at the angle `at`, comes to lie when a round thing stands in its way: `out` and `down` to
 // the middle of that, `r` its half thickness (a thigh is thicker fore and aft). It gives way outward, over it; what it does not touch leaves it
 // as it hangs. For short stiff strips on a lifted thigh.
 export function giveWay(at,out,down,r,long){
- const far=Math.hypot(out,down);if(far<=r)return Math.max(at,Math.PI/2);if(far>=long+r)return at;
+ const far=length2(out,down);if(far<=r)return Math.max(at,Math.PI/2);if(far>=long+r)return at;
  const to=Math.atan2(out,down),touch=Math.sqrt(far*far-r*r),half=touch<=long?Math.asin(r/far):Math.acos(clamp((long*long+far*far-r*r)/(2*long*far),-1,1));
  return at>to-half&&at<to+half?to+half:at;
 }
@@ -56,9 +63,9 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node]));spec??=named.has(TASSET.name+'0A')?TASSET:SKIRT;const hips=named.get('Hips'),strips=[];
  for(let i=0;i<N;i++){const a=named.get(spec.name+i+'A'),b=named.get(spec.name+i+'B');if(!a||!b)return null;for(const n of [a,b])n.rotationQuaternion=n.rotationQuaternion??n.rotation.toQuaternion();strips.push({a,b,restA:a.rotationQuaternion.clone(),restB:b.rotationQuaternion.clone(),x:0,y:0});}
  const legs=['Left','Right'].map(s=>['UpLeg','Leg','Foot'].map(b=>named.get(s+b))),toes=['Left','Right'].map(s=>named.get(s+'ToeBase')??null),boot=toes[0]&&toes[1]?spec.boot:[],sole=boot.length?spec.sole:[];if(!hips||legs.some(l=>l.some(n=>!n)))return null;
- const [y0,y1,y2]=spec.heights,L1=[],L2=[],A1=[],A2=[];for(let i=0;i<N;i++){const r=spec.knee[i]-spec.at[i];L1.push(Math.hypot(r,y0-y1));A1.push(Math.atan2(r,y0-y1));A2.push(Math.atan2(spec.hem[i]-spec.knee[i],y1-y2));L2.push(Math.hypot(spec.hem[i]-spec.knee[i],y1-y2));}
+ const [y0,y1,y2]=spec.heights,L1=[],L2=[],A1=[],A2=[];for(let i=0;i<N;i++){const r=spec.knee[i]-spec.at[i];L1.push(length2(r,y0-y1));A1.push(Math.atan2(r,y0-y1));A2.push(Math.atan2(spec.hem[i]-spec.knee[i],y1-y2));L2.push(length2(spec.hem[i]-spec.knee[i],y1-y2));}
  const line=[];for(const end of legs.map((l,i)=>boot.length?toes[i]:l[2])){const own=[];for(let n=end;n?.computeWorldMatrix;n=n.parent)own.unshift(n);for(const n of own)if(!line.includes(n))line.push(n);}
- const S=[],need1=new Float64Array(N),need2=new Float64Array(N);for(let i=0;i<2*(spec.thigh.length+spec.shin.length+boot.length+sole.length);i++)S.push([0,0,0,0]);
+ const S=[],need1=new Float64Array(N),need2=new Float64Array(N);for(let i=0;i<2*(spec.thigh.length+spec.shin.length+boot.length+sole.length);i++)S.push(new Float64Array(6));
  const sat=[0,0],aim=[[0,1],[0,1]];   // stiff strips: how far each thigh is raised over level (somebody sits on the ground), and which way it points
  let live=false,vx=0,vz=0,ready=false;const seat=new Vector3(),facing=new Quaternion(),unfacing=new Quaternion();let scale=1;
  // astride(weight): 0 on her feet .. 1 on the horse, where the cloth itself has the shape (ride-cloth.js) and the strips stand still under it.
@@ -68,7 +75,7 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  // How far the horse's croup stands over where it does at rest (metres; skirt-drop.js).
  function heave(up=0){croup=clamp((up-STIR.croupFrom)*STIR.croup,0,STIR.croupMost);}
  function astride(weight=0,still=false){ridden=spec.stiff?0:clamp(weight,0,1);quiet=still;if(!ridden)stir.fill(0);}
- const over=(a,s,i,dx,dz,apart,top)=>giveWay(a,reach(s,dx,dz,apart)-s[3]-spec.at[i],top-s[1],s[3]*(.80+(dz>0?.20:-.14)*dz*dz),L1[i]+L2[i]);
+ const over=(a,s,i,dz,top)=>{reach(s,i);return giveWay(a,s[5]-s[3]-spec.at[i],top-s[1],s[3]*(.80+(dz>0?.20:-.14)*dz*dz),L1[i]+L2[i]);};
  function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.a.scaling.setAll(1);s.x=s.y=0;}drawnUp=false;stir.fill(0);live=false;vx=vy=vz=0;}
  function update(seconds){
   if(!(seconds>0))return;
@@ -79,26 +86,28 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
   const w=(1-ridden)*spec.level*(1-smooth(.45,1.05,Math.acos(clamp(up.y,-1,1))));want.copyFromFloats(up.x*(1-w),up.y+(1-up.y)*w,up.z*(1-w)).normalize();Quaternion.FromUnitVectorsToRef(up,want,lean);lean.multiplyToRef(hipsTurn,frame);Quaternion.InverseToRef(frame,inverse);
   point.copyFromFloats(spec.middle[0]*size,0,spec.middle[1]*size).rotateByQuaternionToRef(hipsTurn,centre);centre.addInPlace(hips.getAbsolutePosition());
   // the legs, as beads in that frame
-  let k=0;const bead=(from,to,rows)=>{const p=from.getAbsolutePosition(),q=to.getAbsolutePosition();for(const [t,r] of rows){point.copyFromFloats(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t,p.z+(q.z-p.z)*t).subtractInPlace(centre);point.rotateByQuaternionToRef(inverse,point);const s=S[k++];s[0]=point.x/size;s[1]=point.y/size;s[2]=point.z/size;s[3]=r;}};
+  let k=0;const bead=(from,to,rows)=>{const p=from.getAbsolutePosition(),q=to.getAbsolutePosition();for(let j=0;j<rows.length;j++){const t=rows[j][0],r=rows[j][1];point.copyFromFloats(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t,p.z+(q.z-p.z)*t).subtractInPlace(centre);point.rotateByQuaternionToRef(inverse,point);const s=S[k++];s[0]=point.x/size;s[1]=point.y/size;s[2]=point.z/size;s[3]=r;}};
   // the foot's own frame: its line runs to the toes, the sole is on its z side. Only with the knee bent as one kneels: a stride never bends it so far
   const heel=(hip,knee,foot,toe)=>{const b=foot.getAbsolutePosition();along.copyFrom(knee.getAbsolutePosition()).subtractInPlace(hip.getAbsolutePosition()).normalize();under.copyFrom(b).subtractInPlace(knee.getAbsolutePosition()).normalize();const bent=smooth(.30,.04,Vector3.Dot(along,under));
    along.copyFrom(toe.getAbsolutePosition()).subtractInPlace(b);under.copyFromFloats(0,0,bent).rotateByQuaternionToRef(foot.absoluteRotationQuaternion,under);
-   for(const [t,deep,r] of sole){point.copyFromFloats(b.x+along.x*t+under.x*deep*size,b.y+along.y*t+under.y*deep*size,b.z+along.z*t+under.z*deep*size).subtractInPlace(centre);point.rotateByQuaternionToRef(inverse,point);const s=S[k++];s[0]=point.x/size;s[1]=point.y/size;s[2]=point.z/size;s[3]=r*bent;}};
-  legs.forEach(([hip,knee,foot],i)=>{bead(hip,knee,spec.thigh);bead(knee,foot,spec.shin);if(boot.length)bead(foot,toes[i],boot);if(sole.length)heel(hip,knee,foot,toes[i]);});
+   for(let j=0;j<sole.length;j++){const t=sole[j][0],deep=sole[j][1],r=sole[j][2];point.copyFromFloats(b.x+along.x*t+under.x*deep*size,b.y+along.y*t+under.y*deep*size,b.z+along.z*t+under.z*deep*size).subtractInPlace(centre);point.rotateByQuaternionToRef(inverse,point);const s=S[k++];s[0]=point.x/size;s[1]=point.y/size;s[2]=point.z/size;s[3]=r*bent;}};
+  for(let i=0;i<legs.length;i++){const hip=legs[i][0],knee=legs[i][1],foot=legs[i][2];bead(hip,knee,spec.thigh);bead(knee,foot,spec.shin);if(boot.length)bead(foot,toes[i],boot);if(sole.length)heel(hip,knee,foot,toes[i]);}
+  for(let j=0;j<S.length;j++)S[j][4]=length2(S[j][0],S[j][2]);
   // knees far apart (in the saddle): the cloth falls between them instead of being drawn from knee to knee
-  if(spec.stiff)for(let i=0;i<2;i++){const p=legs[i][0].getAbsolutePosition(),q=legs[i][1].getAbsolutePosition();sat[i]=smooth(.03,.12,(q.y-p.y)/size);if(!sat[i])continue;point.copyFrom(q).subtractInPlace(p).rotateByQuaternionToRef(inverse,point);const l=Math.hypot(point.x,point.z)||1;aim[i][0]=point.x/l;aim[i][1]=point.z/l;}
-  const n1=spec.thigh.length,n2=spec.shin.length+boot.length+sole.length,ka=S[n1-1],kb=S[2*n1+n2-1],apart=smooth(.30,.46,Math.hypot(ka[0]-kb[0],ka[2]-kb[2])*(Math.sign(ka[0]-kb[0])>0?Math.abs(ka[0]-kb[0])/Math.max(1e-6,Math.hypot(ka[0]-kb[0],ka[2]-kb[2])):0));
+  if(spec.stiff)for(let i=0;i<2;i++){const p=legs[i][0].getAbsolutePosition(),q=legs[i][1].getAbsolutePosition();sat[i]=smooth(.03,.12,(q.y-p.y)/size);if(!sat[i])continue;point.copyFrom(q).subtractInPlace(p).rotateByQuaternionToRef(inverse,point);const l=length2(point.x,point.z)||1;aim[i][0]=point.x/l;aim[i][1]=point.z/l;}
+  const n1=spec.thigh.length,n2=spec.shin.length+boot.length+sole.length,ka=S[n1-1],kb=S[2*n1+n2-1],apart=smooth(.30,.46,length2(ka[0]-kb[0],ka[2]-kb[2])*(Math.sign(ka[0]-kb[0])>0?Math.abs(ka[0]-kb[0])/Math.max(1e-6,length2(ka[0]-kb[0],ka[2]-kb[2])):0));
+  KNEES[0]=apart;
   // how fast she goes, seen from herself: the front lies on the legs, the back trails
   const c=hips.getAbsolutePosition();if(!live){before.copyFrom(c);}
   point.copyFrom(c).subtractInPlace(before);before.copyFrom(c);const jump=point.lengthSquared()>1.44;point.rotateByQuaternionToRef(inverse,point);const f=1-Math.exp(-seconds*6);if(jump)vx=vy=vz=0;else{vx+=(clamp(point.x/seconds/size,-7,7)-vx)*f;vy+=(clamp(point.y/seconds/size,-3,3)-vy)*(1-Math.exp(-seconds*18));vz+=(clamp(point.z/seconds/size,-7,7)-vz)*f;}
   const top=y0-spec.hips;let push=0;
   for(let i=0;i<N;i++){
-   const [dx,dz]=DIR[i];let a=-1;if(spec.stiff){a=A1[i];
+   const dx=DIR[i][0],dz=DIR[i][1];let a=-1;if(spec.stiff){a=A1[i];
     // A thigh raised before somebody who sits lifts what lies on it; what hangs beside and behind him goes on hanging, or nearly.
-    if(sat[0]||sat[1]){for(let leg=0;leg<2;leg++){let own=A1[i];for(let turn=0;turn<2;turn++)for(let j=leg*(n1+n2);j<(leg+1)*(n1+n2);j++)own=over(own,S[j],i,dx,dz,apart,top);a=Math.max(a,A1[i]+(own-A1[i])*(1-sat[leg]*(1-smooth(-.1,.85,dx*aim[leg][0]+dz*aim[leg][1]))));}}
-    else for(let turn=0;turn<2;turn++)for(const s of S)a=over(a,s,i,dx,dz,apart,top);
+    if(sat[0]||sat[1]){for(let leg=0;leg<2;leg++){let own=A1[i];for(let turn=0;turn<2;turn++)for(let j=leg*(n1+n2);j<(leg+1)*(n1+n2);j++)own=over(own,S[j],i,dz,top);a=Math.max(a,A1[i]+(own-A1[i])*(1-sat[leg]*(1-smooth(-.1,.85,dx*aim[leg][0]+dz*aim[leg][1]))));}}
+    else for(let turn=0;turn<2;turn++)for(let j=0;j<S.length;j++)a=over(a,S[j],i,dz,top);
     if(a<=A1[i])a=-1;}else
-   for(const s of S){const depth=top-s[1];if(depth<-.12)continue;const out=reach(s,dx,dz,apart)-s[3]-spec.at[i],down=Math.max(depth,.01),far=Math.hypot(out,down);if(out<=-s[3])continue;
+   for(let j=0;j<S.length;j++){const s=S[j],depth=top-s[1];if(depth<-.12)continue;reach(s,i);const out=s[5]-s[3]-spec.at[i],down=Math.max(depth,.01),far=length2(out,down);if(out<=-s[3])continue;
     if(far<=L1[i]+.05)a=Math.max(a,Math.min(Math.atan2(out+s[3],down)+.09,Math.atan2(out,down)+Math.asin(Math.min(1,s[3]/far)),1.52));
     // past the upper half's end (a calf kicked back, or under her when she kneels): it leans as far as the lower half, laid as level as it goes, needs to pass over that
     else if(far<L1[i]+L2[i]+.02)a=Math.max(a,spec.hemMost+Math.asin(clamp((s[3]+out*Math.cos(spec.hemMost)-depth*Math.sin(spec.hemMost))/L1[i],-1,1)));}
@@ -107,19 +116,19 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
   const drawn=Math.min(spec.least,push/N*spec.taken*N/3);
   const ka1=1-Math.exp(-seconds*spec.out),kb1=1-Math.exp(-seconds*spec.back),ka2=1-Math.exp(-seconds*spec.hemOut),kb2=1-Math.exp(-seconds*spec.hemBack);
   for(let i=0;i<N;i++){
-   const [dx,dz]=DIR[i],s=strips[i],blow=clamp(-(vx*dx+vz*dz)*spec.blow,-spec.blowMost,spec.blowMost);
+   const dx=DIR[i][0],dz=DIR[i][1],s=strips[i],blow=clamp(-(vx*dx+vz*dz)*spec.blow,-spec.blowMost,spec.blowMost);
    const a1=clamp(Math.max(need1[i],A1[i]-drawn+blow),-.1,1.75),x=a1-A1[i];s.x=live&&!jump?s.x+(x-s.x)*(x>s.x?ka1:kb1):x;if(need1[i]>0)s.x=Math.max(s.x,Math.min(1.75,need1[i])-A1[i]); // a leg does not wait for the cloth
    // the lower half hangs from where the upper one ends, and lies on the shin if that is further out
    const t=A1[i]+s.x,rx=spec.at[i]+L1[i]*Math.sin(t),dy=L1[i]*Math.cos(t);let b=-1;const stiffly=A2[i]+spec.follow*s.x;
    if(!spec.stiff)
-   for(const q of S){const depth=top-q[1]-dy;if(depth<-.14||depth>spec.deep)continue;const out=reach(q,dx,dz,apart)-q[3]-rx,down=Math.max(depth,.035),far=Math.hypot(out,down);
+   for(let j=0;j<S.length;j++){const q=S[j],depth=top-q[1]-dy;if(depth<-.14||depth>spec.deep)continue;reach(q,i);const out=q[5]-q[3]-rx,down=Math.max(depth,.035),far=length2(out,down);
     // over the calf, not only past it: a shin kicked back lies nearly level, and its thickness is to be cleared upward
     if(out>-q[3])b=Math.max(b,Math.atan2(out,down)+Math.asin(Math.min(1,q[3]/far)));}
    need2[i]=b;const hang=(spec.stiff?stiffly:A2[i]*(1-.6*smooth(.15,.8,s.x)))+blow*1.4,a2=clamp(Math.max(b,hang),-.35,spec.hemMost),y=a2-A2[i];s.y=live&&!jump?s.y+(y-s.y)*(y>s.y?ka2:kb2):y;if(b>-1)s.y=Math.max(s.y,Math.min(spec.hemMost,b)-A2[i]);
   }
   live=ready=true;seat.copyFrom(centre);facing.copyFrom(frame);unfacing.copyFrom(inverse);scale=size;
   for(let i=0;i<N;i++){
-   const [dx,dz]=DIR[i],s=strips[i];axis.copyFromFloats(-dz,0,dx);let x=s.x,y=s.y;
+   const dx=DIR[i][0],dz=DIR[i][1],s=strips[i];axis.copyFromFloats(-dz,0,dx);let x=s.x,y=s.y;
    if(ridden){const to=quiet||dz>.01?0:clamp(-(vx*dx+vz*dz)*STIR.wind,0,STIR.windMost)+clamp(-vy*STIR.fall,0,STIR.fallMost)*(.4-.6*dz);stir[i]+=(to-stir[i])*(1-Math.exp(-seconds*STIR.follow));const up=dz>.01?0:croup*(.3-.7*dz);x+=(stir[i]+up*.4-x)*ridden;y+=(stir[i]*STIR.low+up*1.4-y)*ridden;}
    if(perched||drawnUp){const p=PERCH[i];if(p){x+=(p[1]-A1[i]-x)*perched;y+=(p[2]-A2[i]-y)*perched;}s.a.scaling.setAll(p?1+(p[0]-1)*perched:1);}
    Quaternion.InverseToRef(hips.absoluteRotationQuaternion,parent);Quaternion.RotationAxisToRef(axis,x,lean);parent.multiplyToRef(frame,mix);mix.multiplyToRef(lean,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();
@@ -135,13 +144,13 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  // girth: what is round the point (a sleeve) meets a bag sooner. soft: for cloth that comes to rest on it: over the waist there is less and less of it, and none at the bag's
  // own top (TOP). Asked without, it ends at once 3 cm over the waist, in the middle of the bag's slope, and what lay there fell in and was thrown out again every frame.
  function inside(at,away,girth=0,soft=false){
-  if(!ready||ridden>.5)return -1;spot.copyFrom(at).subtractInPlace(seat);spot.rotateByQuaternionToRef(unfacing,spot);spot.scaleInPlace(1/scale);const r=Math.hypot(spot.x,spot.z),low=y0-spec.hips-spot.y;if(low<(soft?TOP-.12:-.03)||r<1e-4)return -1;
+  if(!ready||ridden>.5)return -1;spot.copyFrom(at).subtractInPlace(seat);spot.rotateByQuaternionToRef(unfacing,spot);spot.scaleInPlace(1/scale);const r=length2(spot.x,spot.z),low=y0-spec.hips-spot.y;if(low<(soft?TOP-.12:-.03)||r<1e-4)return -1;
   const round=Math.atan2(spot.x,spot.z),q=((round/(2*Math.PI)*N)%N+N)%N,i0=Math.floor(q)%N,t=q-Math.floor(q);let wide=0,turn=0,sum=0;
-  for(const [i,w] of [[i0,1-t],[(i0+1)%N,t]]){const s=strips[i],a=clamp(A1[i]+s.x,-.2,1.45),d=L1[i]*Math.cos(a);let lean,R;
+  for(let side=0;side<2;side++){const i=side?(i0+1)%N:i0,w=side?t:1-t;const s=strips[i],a=clamp(A1[i]+s.x,-.2,1.45),d=L1[i]*Math.cos(a);let lean,R;
    if(low<=d||L1[i]*Math.sin(a)+spec.at[i]>r&&low<d+.02){lean=a;R=spec.at[i]+Math.max(0,low)*Math.tan(a);}else{lean=clamp(A2[i]+s.y,-.3,1.45);const e=low-d;if(e>L2[i]*Math.cos(lean)+.01)continue;R=spec.at[i]+L1[i]*Math.sin(a)+e*Math.tan(lean);}
    wide+=R*w;turn+=lean*w;sum+=w;}
   if(sum<.35)return -1;wide*=(soft?smooth(TOP,-.03,low):1)/sum;turn/=sum;
-  for(const b of spec.bumps){const off=Math.abs(Math.atan2(Math.sin(round-b.at),Math.cos(round-b.at)));wide+=(b.out+(b.wide<3?girth:0))*(1-smooth(b.wide*.75,b.wide*1.25,off))*smooth(b.from-.02,b.from+.01,low)*(1-smooth(b.to-.01,b.to+.02,low));}
+  for(let j=0;j<spec.bumps.length;j++){const b=spec.bumps[j],off=Math.abs(Math.atan2(Math.sin(round-b.at),Math.cos(round-b.at)));wide+=(b.out+(b.wide<3?girth:0))*(1-smooth(b.wide*.75,b.wide*1.25,off))*smooth(b.from-.02,b.from+.01,low)*(1-smooth(b.to-.01,b.to+.02,low));}
   // on a lap that lies level what lies on it comes off upward: no farther than the top
   const c=Math.cos(turn),over=soft&&low>TOP?(low-TOP)/Math.max(.25,Math.sin(turn)):Infinity,deep=Math.min((wide-r)*c,over);if(!(deep>-.2))return -1;away.copyFromFloats(spot.x/r*c,Math.sin(turn),spot.z/r*c).rotateByQuaternionToRef(facing,away);return deep*scale;
  }

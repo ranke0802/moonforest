@@ -15,6 +15,8 @@ import {DIRECT_CAST} from '../src/v03/cast-direct.js';
 import {createCinematicPoseSampler} from '../src/cinematic-pose-sampler.js';
 import {OWN,standWell} from '../src/v03/posture.js';
 import {bonesOf} from '../src/v03/joint-settle.js';
+import {skipWaits} from './helpers/skip-waits.js';
+skipWaits();
 
 const D=180/Math.PI,json=path=>JSON.parse(readFileSync(new URL(path,import.meta.url)));
 async function resident(scene,key){
@@ -62,6 +64,8 @@ test('everybody of the village stands upright on both feet with bent elbows, whi
  }
 });
 test('Jena is drawn from far away: her lighter copies hold the weights her body has, after her jaw was given to her head',async()=>{
+ // Her earlier model, which stays the fallback (?residents=old): the head of 2026-12-28 is drawn from its own file.
+ const heads=globalThis.moonforestResidentHeads;globalThis.moonforestResidentHeads=false;
  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;scene.activeCamera=new ArcRotateCamera('c',.4,1.1,9,Vector3.Zero(),scene);
  try{
   let record=null;const npc={async add(assetId){const {asset}=await resident(scene,'herbalist'),root=standing(scene,'herbalist',asset),mesh=asset.meshes.find(m=>m.getTotalVertices());mesh.material=new PBRMaterial('herbalist',scene);const encounter={actor:root,asset,config:{animations:{idle:'Idle_Stand'}}};
@@ -71,7 +75,7 @@ test('Jena is drawn from far away: her lighter copies hold the weights her body 
   assert.ok(far.length>0,'a lighter copy');const weights=mesh.geometry.getVertexBuffer(VertexBuffer.MatricesWeightsKind);
   for(const {mesh:copy} of far)assert.equal(copy.geometry.getVertexBuffer(VertexBuffer.MatricesWeightsKind)._buffer,weights._buffer,copy.name);assert.ok(weights._buffer.getBuffer()!==null);
   visual.dispose();
- }finally{scene.dispose();engine.dispose();}
+ }finally{globalThis.moonforestResidentHeads=heads;scene.dispose();engine.dispose();}
 });
 test('the mouths of the chief, Halian and the coachman hang from their heads, lie on their skin and move while they speak',async()=>{
  const {createCastLife,CAST_FACES}=await import('../src/v03/cast-life.js');

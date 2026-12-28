@@ -19,6 +19,8 @@ import {CAST_FACES,createCastLife} from '../src/v03/cast-life.js';
 import {HERO_FACE,createHeroBlink} from '../src/v03/hero-blink.js';
 import {decoders} from './helpers/cast-rig.js';
 import {bareStage,partyStage} from './helpers/party-stage.js';
+import {skipWaits} from './helpers/skip-waits.js';
+skipWaits();
 
 const observers=line=>line?.observers.filter(row=>!row._willBeUnregistered).length??0;
 const count=scene=>({meshes:scene.meshes.length,nodes:scene.transformNodes.length,materials:scene.materials.length,textures:scene.textures.length,geometries:scene.geometries.length,skeletons:scene.skeletons.length,clips:scene.animationGroups.length,particles:scene.particleSystems.length,

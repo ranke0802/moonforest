@@ -94,7 +94,7 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'(…뭐, 뭐야?)'},
   {who:'마부',text:'느, 늑대다! 워, 워어!',mood:'surprised'},
   {who:'마부',text:'아이고, 마, 말이…!',mood:'surprised'},
-  {who:'나',text:'(일단 마부부터 지키자.)'},
+  {who:'나',text:'(일단 늑대부터 처리하자.)'},
   // 2026-12-03: the driver stiffens on the bench before the wolf breaks out.
   {who:'마부',text:'…응?',mood:'surprised'},
   // 2026-12-23 (user: chapter 2 is to begin with Elena in the wagon, as an echo): said to both of them on the same road.
@@ -828,7 +828,7 @@ export const COMBAT_HINTS=Object.freeze([
  {id:'dodge',text:'돌진을 회피',keys:'Shift',touch:'장화 버튼',target:'#dodge-button',allow:['move','camera','dodge'],wolf:'charge',done:{evade:true}},
  {id:'attack',text:'가볍게 두 번 베기',keys:'J · 좌클릭 짧게 2번',touch:'검 버튼 짧게 2번',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['attack'],combo:2,blows:2}},
  {id:'cut',style:'longsword',text:'자세를 잡고 내려 베기',keys:'좌클릭을 누른 채 위로, 이어서 아래로 · 또는 J를 누른 채 W, S',touch:'검 버튼을 누른 채 위로, 이어서 아래로',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{cuts:1}},
- {id:'parry',style:'longsword',text:'물기를 받아치기',keys:'좌클릭을 누른 채 붉은 칸으로 · 또는 직전에 F',touch:'검 버튼을 누른 채 붉은 칸으로',target:'#attack-button',allow:['move','camera','attack','guard'],wolf:'snap',done:{block:true}},
+ {id:'parry',style:'longsword',text:'물기를 받아치기',keys:'붉은 테두리가 뜨면 좌클릭을 누르고 있기',touch:'붉은 테두리가 뜨면 검 버튼을 누르고 있기',target:'#attack-button',allow:['move','camera','attack','guard'],wolf:'snap',done:{block:true}},
  {id:'guard',style:'shield',text:'물기를 방어',keys:'F 길게 · 직전 방어 시 패링',touch:'방패 길게 · 직전 방어 시 패링',target:'#guard-button',allow:['move','camera','guard'],wolf:'snap',done:{block:true}},
  {id:'push',style:'shield',text:'방패 밀치기',keys:'F 짧게',touch:'방패 버튼 짧게',target:'#guard-button',allow:['move','camera','guard'],wolf:'stand',done:{states:['shieldPush']}},
  {id:'heavy',style:'shield',text:'강공격',keys:'J · 좌클릭 길게',touch:'검 버튼 길게',target:'#attack-button',allow:['move','camera','attack'],wolf:'stand',done:{states:['judgment'],charged:true}},
@@ -854,7 +854,6 @@ export const TIPS=Object.freeze([
  {id:'clues',lesson:true,when:'step:M07/trace',title:'살펴보기',keys:'수상한 물건 가까이에서 E 키로 살펴봅니다.',touch:'가까이 가면 뜨는 버튼으로 살펴봅니다.',text:'찾은 것은 목표에 표시됩니다.'},
  // 1127-combat: the heavy attack again once the hunt has only used plain hits; the dodge counter the first time it opens.
  {id:'lines',lesson:true,combat:true,when:'step:M03/hunt',title:'공격이 오는 쪽',target:'#attack-button',keys:'붉은 칸으로 옮기면 막으며 벱니다.',touch:'붉은 칸으로 끌면 막으며 벱니다.',text:'화면 끝 화살표는 안 보이는 적입니다.'},
- {id:'grapple',lesson:true,combat:true,when:'grapple',title:'몸싸움',target:'#v03-ls-wrestle',keys:'바짝 붙었을 때 F로 들이받습니다.',touch:'바짝 붙었을 때 막기 버튼을 누르세요.',text:'떨어져 있을 때 누르면 검으로 막습니다.'},
  {id:'heavy-hunt',lesson:true,combat:true,when:'light-streak',title:'강공격',target:'#attack-button',keys:'위쪽 자세에서 아래로 내려 베세요.',touch:'위쪽 자세에서 아래로 내려 베세요.',text:'강공격으로 마무리하면 경험치 +50%.'},
  {id:'counter',lesson:true,combat:true,when:'dodge-counter',title:'회피 반격',target:'#attack-button',keys:'피한 직후 J로 반격하세요.',touch:'피한 직후 검 버튼으로 반격하세요.',text:'2초 동안 세 번까지 피해가 커집니다.'},
 ]);
@@ -872,5 +871,4 @@ export const LESSONS=Object.freeze([
  {id:'counter',when:'dodge-counter',fight:true,until:'counter',target:'#attack-button',text:'피한 직후 베기',keys:'Shift, 이어서 J',touch:'장화 버튼, 이어서 검 버튼'},
  {id:'lines',at:HUNTS,style:'longsword',fight:true,foe:5,until:'parry',target:'#attack-button',text:'공격이 오는 쪽 막기',keys:'좌클릭을 누른 채 붉은 칸으로',touch:'검 버튼을 누른 채 붉은 칸으로'},
  {id:'heavy-hunt',when:'light-streak',style:'longsword',fight:true,until:'heavy',target:'#attack-button',text:'강공격으로 내려 베기',keys:'좌클릭을 누른 채 위로, 이어서 아래로',touch:'검 버튼 누른 채 위로, 이어서 아래로'},
- {id:'grapple',at:HUNTS,style:'longsword',fight:true,start:'wrestle',until:'wrestle',target:'#v03-ls-wrestle',text:'붙어서 들이받기',keys:'F',touch:'막기 버튼'},
 ]);

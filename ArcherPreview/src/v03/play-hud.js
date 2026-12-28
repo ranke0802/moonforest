@@ -362,9 +362,13 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
   dispose(){for(const puff of puffs)clearTimeout(puff.timer);clearTimeout(guideTimer);guideTimer=0;guideText=null;questSize?.disconnect();html.style.removeProperty('--v03-quest-end');view?.removeEventListener?.('resize',onResize);clearTimeout(lane.timer);lane.timer=null;lane.queue.length=0;if(combat.on)writeCombat(false);releasePrompt();interactButton.dispose();pager.dispose();root.remove();},
  };
  function placeRing(selector){
-  const target=selector?doc.querySelector(selector):null,box=target&&!target.hidden&&target.offsetParent!==null?target.getBoundingClientRect?.():target&&!target.hidden?target.getBoundingClientRect?.():null;
+  const target=selector?doc.querySelector(selector):null;let box=target&&!target.hidden&&target.offsetParent!==null?target.getBoundingClientRect?.():target&&!target.hidden?target.getBoundingClientRect?.():null;
   if(!box||!box.width||!box.height){ring.hidden=true;return;}
-  const size=Math.max(box.width,box.height)+18;
+  let size=Math.max(box.width,box.height)+18;
+  // With the mouse the attack button's box holds its key letter too, and the band of guards stands round the painted disc
+  // alone (blade-band.js): the ring goes round the band, not across it.
+  const face=box.width>box.height*1.2&&target.classList.contains('has-blade-band')?target.querySelector('.hud-v1-sprite')?.getBoundingClientRect?.():null;
+  if(face?.width>0){box=face;size=face.width*1.75;}
   ring.style.width=ring.style.height=size+'px';ring.style.left=box.left+box.width/2-size/2+'px';ring.style.top=box.top+box.height/2-size/2+'px';ring.hidden=false;
  }
 }

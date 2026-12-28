@@ -57,11 +57,17 @@ import {createElenaFight,ELENA_FIGHT} from './elena-fight.js';
 import {createOmen} from './omen.js';
 import {createSceneSkip} from './scene-skip.js';
 import {createSceneryItems} from './scenery-items.js';
+import {createRainShelter} from './rain-shelter.js';
 
+// Whoever is seen in a talk has his eyes 15 to 22 cm under the top the camera reckons with (talk-shots.js TALK.drop, eye), which puts them 68 to 73 % up the picture. Rika's
+// are at 1.38 m, under a great deal of hair: reckoned as somebody of 1.70 hers were at 60 % in every picture of her (user 2026-12-28: "다른 캐릭터들에 비해 너무 아래를 잡는거 같음").
+const RIKA_FACE=1.54;
 const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
 // Village north gate (village-works.js VILLAGE_GATE; Jeffrey inside it at x=-2.4, z=51.5):
 // when M01/jeffrey is active, walking past Jeffrey through the gate triggers his greeting automatically.
-const JEFFREY_GATE=Object.freeze({passZ:50.4,sideZ:51.8,minZ:41,halfX:6.2});
+// hailZ: from here on he calls to her, as soon as nothing stands between them, on ground as broad as she is, which the talk's own camera needs too (user 2026-12-28: "제프리 지나서 말걸지말고 좀 앞에서 말 걸게");
+// passZ: past him at the latest.
+const JEFFREY_GATE=Object.freeze({hailZ:55.4,passZ:50.4,minZ:41,halfX:6.2});
 // Per-frame helpers read these instead of building them (allocation audit 2026-12-02).
 const NO_ROWS=Object.freeze([]),NO_FIELDS=Object.freeze({});
 // The shops in key order (townHost): STOCK and RECIPES gain no shop at run time.
@@ -216,9 +222,16 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const turning=()=>elenaFight.cutActive||told?.turn?.cutActive===true;
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false,sparringTold=false,life=0; // life: one per start(), so a scene left at the title does not come back into the next
  const gather=createGather({api,cast,log:{step:()=>log.step()},stroll:member=>{if(api.world)stroll(member.npc,member.visual,api.world);}});
+ // They get out of the rain (rain-shelter.js), as long as nobody else has them and no scene is told.
+ const shelter=createRainShelter({api,cast,home:npc=>findFreeSpot(api.world?.navigation,npc),stroll:member=>{if(api.world)stroll(member.npc,member.visual,api.world);},others:(member,list,n,room)=>othersOf(member,list,n,room),asked:id=>log.isTarget(id)||errandMarks.has(id),
+  taken:member=>{
+   const {npc,visual}=member,step=log.step(),rows=step?.gather;if(member.walkingIn||member.tied||visual.driven===true||step?.lead?.id===npc.id||npc.near&&api.world?.chapterResidents?.gate?.raid===true)return true;
+   if(rows)for(let i=0;i<rows.length;i++)if(rows[i].id===npc.id)return true;return false;
+  },
+  paused:member=>scene.active||gather.active||told?.stage?.active===true||told?.leaving===true||(talking||dialogue.open)&&near===member});
  // The camera of a talk with somebody who stands there (talk-shots.js). bystanders: rewritten for each talk.
  const PLAYED={elena:'엘레나',joachim:'요아힘'},bystanders=()=>{const out=cast.filter(member=>member.npc.clue!==true).map(member=>member.visual.position??member),beside=told?.party?.ally;if(beside)out.push(beside);return out;};
- const shots=createTalkShots({api,people:bystanders,heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??1.7,
+ const shots=createTalkShots({api,people:bystanders,heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??RIKA_FACE,heroTop:()=>told?.party?.body?.(told.party.active)?.height??1.7,
   third:()=>{const id=told?.party?.companion?told.party.ally?.id:null;return id?{id,name:PLAYED[id],height:told.party.body?.(id)?.height??1.7}:null;},stand:spot=>told?.party?.beside?.(spot)??false});
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
  const leaves=createSeasonTint();
@@ -521,7 +534,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const walkable=(x,z)=>{const nav=api.world.navigation;if(!nav?.free)return true;walkPoint.x=x;walkPoint.z=z;try{return nav.free(walkPoint,.22);}catch{return true;}};
  // Straight hop from the player to a point, used only for the short orbit.
  const clearLine=(from,x,z)=>{for(let i=1;i<=3;i++){const k=i/3;if(!walkable(from.x+(x-from.x)*k,from.z+(z-from.z)*k))return false;}return true;};
- const guide={visual:null,track:createGuideTrack(),key:null,originX:0,originZ:0,age:0,time:0,failed:false,shown:false,x:0,y:0,z:0,ox:0,oy:0,oz:0,sway:0,lift:1.25,lead:GUIDE_LEAD.far,waitSpin:0},guidePoint={x:0,z:0},guideCue=createGuideCue();
+ const guide={visual:null,track:createGuideTrack(),key:null,originX:0,originZ:0,age:0,time:0,failed:false,shown:false,x:0,y:0,z:0,ox:0,oy:0,oz:0,sway:0,lift:1.25,lead:GUIDE_LEAD.far,waitSpin:0,goalX:0,goalZ:0},guidePoint={x:0,z:0},guideCue=createGuideCue();
  // The way handed to guide.track.setPath (it copies the points) and the track's per-frame input:
  // rewritten in place. guideCells keeps the {x,z} cells; guideWay is cut to the way's length.
  const guideWay=[],guideCells=[],trackInput={stopShort:0,mounted:undefined,lead:0};
@@ -918,7 +931,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   guide.age+=dt;
   // Rebuild when the goal changes, a chasing foe moves, or after 5 m / stray (REJOIN=12 in
   // guide-track.js keeps the light anchored on the new path without snapping behind the player).
-  if(target.key!==guide.key||(target.chase&&guide.age>1.2)||(guide.age>GUIDE_LEAD.every&&(Math.hypot(player.x-guide.originX,player.z-guide.originZ)>5||guide.track.offRoute>GUIDE_LEAD.stray))){
+  // Whoever it leads to may have gone somewhere else meanwhile (out of the rain: rain-shelter.js).
+  if(target.key!==guide.key||(target.chase&&guide.age>1.2)||(guide.age>GUIDE_LEAD.every&&(Math.hypot(guidePoint.x-guide.goalX,guidePoint.z-guide.goalZ)>2.5||Math.hypot(player.x-guide.originX,player.z-guide.originZ)>5||guide.track.offRoute>GUIDE_LEAD.stray))){
    let n=wayAt(0,player.x,player.z);
    // Walkable route at the player's own width, so the light only goes where the player can.
    // Along the roads where the map has them (guide-roads.js, 2026-12-08), else the shortest way.
@@ -928,7 +942,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    // beyond it (the village gate road) are reached by the last straight leg.
    const last=guideWay[n-1];
    if(n<2||Math.hypot(last.x-guidePoint.x,last.z-guidePoint.z)>1)n=wayAt(n,guidePoint.x,guidePoint.z);
-   guideWay.length=n;guide.track.setPath(guideWay);guide.key=target.key;guide.originX=player.x;guide.originZ=player.z;guide.age=0;
+   guideWay.length=n;guide.track.setPath(guideWay);guide.key=target.key;guide.originX=player.x;guide.originZ=player.z;guide.goalX=guidePoint.x;guide.goalZ=guidePoint.z;guide.age=0;
   }
   const before=guide.track.distance;
   trackInput.stopShort=target.stopShort;trackInput.mounted=api.world.riding?.active;trackInput.lead=guideLead(player,blend,time);
@@ -1095,7 +1109,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function blink(){
   if(typeof document==='undefined')return;const veil=document.createElement('div');veil.className='v03-blink';veil.setAttribute('aria-hidden','true');veil.addEventListener('animationend',()=>veil.remove());document.body.append(veil);setTimeout(()=>veil.remove(),700);
  }
- function clearCast(keepWagon=false){gather.clear();reinsman.letGo();if(!keepWagon)dropOmen();clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;cherries?.dispose();cherries=null;blossoms?.dispose();blossoms=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
+ function clearCast(keepWagon=false){gather.clear();shelter.clear();reinsman.letGo();if(!keepWagon)dropOmen();clearCover();if(!keepWagon)clearWagon();endLift();resetDriver();stopRoute();clearBubble();thanks.done=false;driverMember=null;for(const member of cast)member.visual.dispose();cast.length=0;scenery?.dispose();scenery=null;cherries?.dispose();cherries=null;blossoms?.dispose();blossoms=null;castMap=null;castSettled=null;near=null;setPrompt(null);markers?.clear();markerMap=null;}
  function placeProps(id,signal){
   const props=(content.PROPS??[]).filter(prop=>prop.map===id&&(!prop.quests||prop.quests.includes(log.quest()?.id)));
   // The wolf's hiding place: a bush clump on open ground with a clear run to
@@ -1152,8 +1166,10 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const world=api.world;if(!cast.includes(member)||!world)return;const {npc,visual}=member;
   // The story has gone on to a step he is not here for.
   if(!npcHere(npc)){dropMember(member);return;}
-  const spot=findFreeSpot(world.navigation,npc);
+  const spot=findFreeSpot(world.navigation,npc),was=visual.position??member,far=Math.hypot(was.x-spot.x,was.z-spot.z);shelter.release(member);
   visual.talk?.(false);visual.place(spot.x,world.terrain?.heightAt?.(spot.x,spot.z)??0,spot.z,npc.yaw??0);member.x=spot.x;member.z=spot.z;stroll(npc,visual,world);
+  // Set down at home from elsewhere while it rains: under his roof at once. Whoever has walked up to his place goes there on foot.
+  if(far>1.2)shelter.settle(member);
  }
  function addMember(npc,world,scene,openingSignal){
   // Waiting for a told scene (QUESTS gather) he stands at his post there, not at his own place.
@@ -1162,14 +1178,16 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // Village folk stroll around their spot and return near home when they drift; the driver stays by his wagon.
   if(stand===npc)stroll(npc,visual,world);
   if(npc.held)visual.hold?.(npc.held.clip,npc.held.at);
-  const member={npc,visual,x:spot.x,z:spot.z};cast.push(member);if(npc.id!=='driver'&&!npc.clue)visual.people?.((list,n)=>othersOf(member,list,n));return member;
+  const member={npc,visual,x:spot.x,z:spot.z};cast.push(member);if(npc.id!=='driver'&&!npc.clue)visual.people?.((list,n)=>othersOf(member,list,n));
+  // It rains as he is made: he is under a roof already.
+  if(stand===npc)shelter.settle(member);return member;
  }
  // Nobody walks through anybody (user 2026-12-25: "캐릭터들이 이동할 때 서로 관통함"): everyone else of the cast, the one who is played and the one
  // beside them, as circles for whoever walks (cast-models.js people). In the opening's scene the bodies go where it puts them.
- function othersOf(member,list,n){
+ function othersOf(member,list,n,room=ELBOWS){
   if(scene.active)return n;
-  for(const other of cast){if(other===member||other.npc.clue===true)continue;const at=other.visual.position;if(!at)continue;list[n*3]=at.x;list[n*3+1]=at.z;list[n*3+2]=ELBOWS;n++;}
-  const he=api.getPlayer?.()?.position,by=told?.party?.besideAt;if(he){list[n*3]=he.x;list[n*3+1]=he.z;list[n*3+2]=ELBOWS;n++;}if(by){list[n*3]=by.x;list[n*3+1]=by.z;list[n*3+2]=ELBOWS;n++;}
+  for(const other of cast){if(other===member||other.npc.clue===true)continue;const at=other.visual.position;if(!at)continue;list[n*3]=at.x;list[n*3+1]=at.z;list[n*3+2]=room;n++;}
+  const he=api.getPlayer?.()?.position,by=told?.party?.besideAt;if(he){list[n*3]=he.x;list[n*3+1]=he.z;list[n*3+2]=room;n++;}if(by){list[n*3]=by.x;list[n*3+1]=by.z;list[n*3+2]=room;n++;}
   return n;
  }
  function walkIn(member,world){
@@ -1903,6 +1921,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // On the bench he rides the wagon's jolts (a small bounce while it rolls), still once it stops.
    const F=WAGON_SEAT.feet,x=W0.x+fx*F[2],z=W0.z+fz*F[2],bob=rideSpeed(now)>.05?Math.abs(Math.sin(now*6.3))*.014:0;
    scene.driver.x=x;scene.driver.z=z;scene.driver.visual.hold?.('Sit_Ride',0);reinsman.drive(scene.driver,rideSpeed(now));scene.driver.visual.place(x,ground+F[1]+bob,z,P.yaw);
+   // What he sees he looks at (user 2026-12-28: "마부가 정면만 보고 있음 늑대오는거 발견하고 늑대를 봐야함"): the edge of the trees when something is there,
+   // then the wolf, from the moment it breaks out until he is thrown.
+   driverSees(now,x,ground,z,P.yaw);
   }
   else if(!scene.thrown){scene.thrown=true;throwDriver();}
   // The warrior: asleep in the bed, sits up after the scream, thrown out in the fall.
@@ -2028,9 +2049,16 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   camera.alpha=clearAlpha(alphaFrom(P.guard,W),P.guard,propsOnMap(mapId));camera.beta=scene.beta;camera.radius=scene.radius;
   scene.focus.x=P.guard.x;scene.focus.z=P.guard.z;scene.focus.y=heightAt(P.guard.x,P.guard.z)+1.45;scene.cameraFocus=scene.focus;scene.leaving=true;
  }
+ const seenAt=new Vector3(),seenHow={keep:true,further:0};
+ function driverSees(now,x,y,z,yaw){
+  const visual=scene.driver?.visual;if(!visual?.look)return;
+  const wolf=now>=SCENE.attack,at=now>=SCENE.crash?null:wolf?scene.wolfAt:now>=SCENE.tense?scene.omenAt:null;if(!at){visual.look(null);reinsman.face(0,true);return;}
+  seenAt.set(at.x,heightAt(at.x,at.z)+(wolf?.75:1.5),at.z);const rel=Math.atan2(at.x-x,at.z-z)-yaw;
+  seenHow.further=reinsman.face(Math.atan2(Math.sin(rel),Math.cos(rel)));visual.look(seenAt,seenHow);
+ }
  // Off the bench as the wagon goes over (story-driver-lift.js); without his skeleton he stands where he would have landed.
  function throwDriver(){
-  const P=scene.points,member=scene.driver;reinsman.letGo();if(layDriver(member,'thrown'))return;
+  const P=scene.points,member=scene.driver;member?.visual?.look?.(null);reinsman.letGo();if(layDriver(member,'thrown'))return;
   member.visual.overlay?.(null);member.visual.hold?.(null);member.x=P.D.x;member.z=P.D.z;member.visual.place(P.D.x,heightAt(P.D.x,P.D.z),P.D.z,Math.atan2(P.charge.x-P.D.x,P.charge.z-P.D.z));
  }
  function endScene(){
@@ -2110,17 +2138,17 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  function dropLids(){lids.made?.dispose();lids.made=null;lids.of=null;}
  function blinkHero(dt){
   // Where she stands at ease in play too (hero-life.js): the camera may be right before her face.
-  const own=content.PARTY?null:api.world?.heroLife,on=!content.PARTY&&(!!inPicture()||own?.awake===true);if(on)void heroLids();lids.made?.update(dt,on,scene.active&&scene.sleeping&&scene.doze>.35,own?.awake?own.lids:0);
+  const own=content.PARTY?null:api.world?.heroLife,on=!content.PARTY&&(!!inPicture()||own?.awake===true);if(on)void heroLids();lids.made?.update(dt,on,scene.active&&scene.sleeping&&scene.doze>.35,own?.awake?own.lids:0,own?.awake?own.living:null);
  }
  // Whoever says a line moves the mouth as long as it takes to say it (cast-life.js), or until the next line; whoever spoke before is silent. mood: the face for it (chapter1.js).
  function speaks(who,text,mood=null){
   let one=null;const me=api.getPlayer?.()?.position;let least=Infinity;
   for(const member of cast){if(member.npc.name!==who||!member.visual?.speak)continue;const at=member.visual.position??member,far=me?(at.x-me.x)**2+(at.z-me.z)**2:0;if(far<least){least=far;one=member;}}
   for(const member of cast)if(member!==one)member.visual?.speak?.(0);
-  const seconds=text?speakingMs(text)/1000:0;one?.visual.speak(seconds,mood,text);told?.party?.speak?.(who,seconds);
+  const seconds=text?speakingMs(text)/1000:0;one?.visual.speak(seconds,mood,text);told?.party?.speak?.(who,seconds,text);
   // The saint of the cave has a face of her own in 0.4 (fallen-boss.js).
   const foes=api.battle?.encounters;if(foes)for(let i=0;i<foes.length;i++)foes[i].life?.speak(who==='엘레나'&&!one?seconds:0);
-  lids.made?.speak(who==='나'?seconds:0);
+  lids.made?.speak(who==='나'?seconds:0,text);
  }
  function sayOver(member,text,seconds=2.4,float=false,mood=null){if(!float)member.visual?.speak?.(Math.min(seconds,speakingMs(text)/1000),mood,text);bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text,{float,who:nameOver(member)});}
  function clearBubble(){if(!bubble.member)return;bubble.member=null;hud.setBubble(null);}
@@ -2308,14 +2336,13 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  const {strike,lessonWolf,allows,showLocks,directWolf,coach}=coachDrill;
  // The lessons learnt by doing them (content.LESSONS, party/party-lessons.js). Chapter 1 has them after its first fight's own.
  // deeds: what the hero of chapter 1 has done himself on this page.
- const deeds={talk:0,inspect:0,potion:0,wrestle:0,thrown:false},rideButton={node:null};
+ const deeds={talk:0,inspect:0,potion:0},rideButton={node:null};
  const lessonMoments={
   deeds:name=>name==='counter'?combatFeel?.tally?.counterHits??0:name==='heavy'?combatFeel?.tally?.heavy??0:name==='parry'?combatFeel?.tally?.parries??0:deeds[name]??0,
   here(name){
    if(name==='npc')return near!==null&&near.npc.clue!==true;
    if(name==='clue')return near!==null&&near.npc.clue===true;
    if(name==='potion'){const c=api.battle?.combat;return !!c&&c.hp>0&&c.hp<c.maxHp*.75&&api.canDrink?.()!==false;}
-   if(name==='wrestle')return doc.getElementById('v03-ls-wrestle')?.classList.contains('is-ready')===true;
    if(name==='horse'){if(!rideButton.node?.isConnected)rideButton.node=doc.querySelector('.v03-ride-toggle');return !!rideButton.node&&!rideButton.node.hidden&&!rideButton.node.disabled;}
    return false;
   },
@@ -2325,12 +2352,11 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   // Kept with the cards as well: chapter 2 has a card for some of it.
   learnt(id){if(!tips.seen.has(id)){tips.seen.add(id);saveTips();}},
  };
- function watchThrow(){const s=api.world?.v03Longsword?.state,on=s?.mode==='lever_move'&&s.transition?.arcStyle==='wrestle_throw';if(on&&!deeds.thrown)deeds.wrestle++;deeds.thrown=on;}
  const lessons=createPartyLessons({api,hud,touch,html:doc.documentElement,rows:()=>content.LESSONS??null,party:()=>told?.party??null,alone:()=>!content.PARTY,own:lessonMoments}),lessonState={ready:false,engaged:false};
  function teach(dt){
   if(!content.LESSONS){coach(dt);return;}
   if(!content.PARTY){
-   coach(dt);watchThrow();
+   coach(dt);
    // The first fight has its own, in its own order, until they are through.
    const quest=log.quest();if(quest?.id==='M00'&&log.step()?.id==='fight'&&coachState.index<(content.COMBAT_HINTS?.length??0))return;
   }
@@ -2586,7 +2612,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    let pendingPlaceName=null;
    if(s.mapId!==mapId){
     // arrive() may have built this place's cast behind the loading picture already.
-    mapId=s.mapId;gateGreeted=false;hudSpace?.rescan();visitKills.clear();if(castMap!==mapId)buildCast(mapId);if(!log.step()?.reading)emit({type:'reach',map:mapId});if(hourStep?.map!==mapId)hourStep=null;hourOn(mapId,false);
+    mapId=s.mapId;gateGreeted=false;hudSpace?.rescan();visitKills.clear();if(castMap!==mapId)buildCast(mapId);shelter.arrive();if(!log.step()?.reading)emit({type:'reach',map:mapId});if(hourStep?.map!==mapId)hourStep=null;hourOn(mapId,false);
     // The place's name in the middle of the screen on arrival (2026-11-20,
     // user). Not over the opening scene; if an arrival monologue plays immediately, wait until it closes.
     if(!scene.pending&&!scene.active){
@@ -2650,7 +2676,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(turning()){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
    for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}
-   syncNear(dt);blossoms?.update(dt,api.getPlayer?.()?.position?.z??0);
+   shelter.update(dt);syncNear(dt);blossoms?.update(dt,api.getPlayer?.()?.position?.z??0);
    const playerActor=api.getPlayer?.()??null,player=playerActor?.position;
    if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active||carriage.on?null:wagonDown()||lift.active?'down':'up');
    driverMotion();
@@ -2691,9 +2717,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     const blocked=near&&api.battle.combatCount>0?near:null;
     if(blocked)near=null;
     if(!gateGreeted&&mapId==='village'&&log.quest()?.id==='M01'&&log.step()?.id==='jeffrey'&&
-      Math.abs(player.x)<=JEFFREY_GATE.halfX&&player.z>=JEFFREY_GATE.minZ&&(player.z<=JEFFREY_GATE.passZ||(!near&&player.z<=JEFFREY_GATE.sideZ))&&api.battle.combatCount===0){
+      Math.abs(player.x)<=JEFFREY_GATE.halfX&&player.z>=JEFFREY_GATE.minZ&&player.z<=JEFFREY_GATE.hailZ&&api.battle.combatCount===0){
      const jeffrey=cast.find(member=>member.npc.id==='youth');
-     if(jeffrey){gateGreeted=true;near=jeffrey;void interact();}
+     if(jeffrey&&(player.z<=JEFFREY_GATE.passZ||api.world.navigation?.segmentClear?.({x:player.x,y:0,z:player.z},{x:jeffrey.x,y:0,z:jeffrey.z},.40,true)!==false)){gateGreeted=true;near=jeffrey;void interact();}
     }
     if(talking||dialogue.open){}
     else if(api.world?.villageDoppelganger?.active)setPrompt(null);
@@ -2733,6 +2759,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    return count?blockBodies(position,previous,bodyList,count):0;
   },
   // QA: a cast member's visual (gesture, position) by NPC id.
+  rainShelter:()=>shelter.inspect(),
   castVisual:id=>cast.find(member=>member.npc.id===id)?.visual??null,
   // Zero-allocation iterator over visible story NPCs & wagon horse for actor-contact-shadows.js.
   forEachCastShadow(fn){

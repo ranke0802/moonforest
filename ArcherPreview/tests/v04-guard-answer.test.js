@@ -7,9 +7,10 @@ import {ArcRotateCamera,NullEngine,Scene,Vector3} from '@babylonjs/core';
 import {createLongswordBiomechanics} from '../src/longsword-review/longsword-biomechanics.js';
 import {createWarriorRig} from './helpers/warrior-rig.js';
 import {createV03LongswordRuntime} from '../src/v03/v03-longsword-runtime.js';
-import {createLeverController} from '../src/longsword-review/lever-controller.js';
+import {createLeverController,LEVER_CONFIG} from '../src/longsword-review/lever-controller.js';
 import {classifyTransition,GUARDS} from '../src/longsword-review/meisterhau-data.js';
-import {answerArrow,answerCut,answerShift,keyedGuard,pushedGuard,ANSWER} from '../src/v03/guard-answer.js';
+import {BANDS} from '../src/v03/blade-band.js';
+import {answerArrow,answerCut,answerShift,keyedGuard,ANSWER} from '../src/v03/guard-answer.js';
 import {guardMeetsLine,LINES,LINE_GUARD} from '../src/v03/attack-lines.js';
 import {evaluateSwordParry} from '../src/v03/sword-parry.js';
 import {guardCutDamage,GUARD_CUT} from '../src/v03/strike-power.js';
@@ -61,22 +62,19 @@ test('the lever: one cut costs one cut; too soon after another, or out of breath
  run(.6);breath=true;line=null;take('zwerch_hub');run(.4);take('ochs_left');assert.equal(lever.state.transition.kind,'guard_shift');assert.equal(spent,1);
 });
 
-test('a push of the thumb, the mouse or the keys asks for the lit guard',()=>{
- assert.equal(pushedGuard(.1,.1,'high_left'),'zwerch_hub');
- for(const line of SIDES){const g=GUARDS[LINE_GUARD[line]];assert.equal(pushedGuard(g.x,g.y,line),LINE_GUARD[line]);assert.equal(pushedGuard(Math.sign(g.x)*.8,0,line),LINE_GUARD[line],'straight aside is near enough');assert.equal(pushedGuard(-g.x,-g.y,line),(g.y<0?'ochs_':'pflug_')+(g.x>0?'left':'right'),'the wrong way stays the wrong way');}
- assert.equal(pushedGuard(.4,.1,'center','ochs_right'),'ochs_right');assert.equal(pushedGuard(.2,.1,'center','ochs_right'),'zwerch_hub');
- assert.equal(keyedGuard(-1,0,'high_left'),'ochs_left');assert.equal(keyedGuard(-1,0,'low_left'),'pflug_left');assert.equal(keyedGuard(-.7,-.7,'high_left'),'','down is not up');
- assert.equal(keyedGuard(1,0,'high_left'),'');assert.equal(keyedGuard(0,1,'center'),'zwerch_hub');assert.equal(keyedGuard(-1,0,null),'');
+test('J held: the keys toward the lit side ask for the guard that meets it',()=>{
+ for(const line of SIDES){const g=GUARDS[LINE_GUARD[line]];assert.equal(keyedGuard(Math.sign(g.x),0,line),LINE_GUARD[line],'straight aside is near enough');assert.equal(keyedGuard(-Math.sign(g.x),0,line),'');}
+ assert.equal(keyedGuard(-.7,-.7,'high_left'),'','down is not up');assert.equal(keyedGuard(0,0,'center'),'zwerch_hub');assert.equal(keyedGuard(0,1,'center'),'zwerch_hub');assert.equal(keyedGuard(-1,0,'center'),'');assert.equal(keyedGuard(-1,0,null),'');
 });
 
-test('the arrow runs from the guard held now to the lit one and stays inside the ring',()=>{
+test('the arrow head points out to the side to take, or from the side held now back to the middle, inside the rim',()=>{
  const points=d=>[...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(m=>[m[1]-100,100-m[2]]);
- for(const from of IDS)for(const line of LINES){
-  const to=LINE_GUARD[line],d=answerArrow(from,to);if(from===to){assert.equal(d,'');continue;}
-  const p=points(d),tip=p[3],tail=[(p[0][0]+p[6][0])/2,(p[0][1]+p[6][1])/2];assert.equal(p.length,7);
-  for(const [x,y] of p)assert.ok(Math.hypot(x,y)<=60,`${from}>${to}`);
-  const a=GUARDS[from],b=GUARDS[to],along=(tip[0]-tail[0])*(b.x-a.x)+(tip[1]-tail[1])*(b.y-a.y);assert.ok(along>0,`${from}>${to} points there`);
-  if(!b.isHub)assert.ok(tip[0]*b.x+tip[1]*b.y>45,'up to the lit part');
+ for(const kind of ['touch','pc'])for(const from of IDS)for(const line of LINES){
+  const to=LINE_GUARD[line],d=answerArrow(from,to,kind);if(from===to){assert.equal(d,'');continue;}
+  const p=points(d),[tip,left,right]=p,base=[(left[0]+right[0])/2,(left[1]+right[1])/2];assert.equal(p.length,3);
+  for(const [x,y] of p)assert.ok(Math.hypot(x,y)<BANDS[kind].unit,`${from}>${to} on the button`);
+  const side=GUARDS[to].isHub?GUARDS[from]:GUARDS[to],out=(tip[0]-base[0])*side.x+(tip[1]-base[1])*side.y;
+  assert.ok(GUARDS[to].isHub?out<0:out>0,`${from}>${to} points there`);assert.ok(base[0]*side.x+base[1]*side.y>0,'at that side');
  }
 });
 
@@ -88,70 +86,63 @@ function ring({input='pc',style='longsword',rest=null}={}){
  const ctrl={state:'idle',stamina:100,spent:0,action:null,spendStamina(){ctrl.spent++;return true;}},view=[1,0,0,0, 0,1,0,0, 0,0,1,1, 0,0,0,0];
  const taps=[],rt=createV03LongswordRuntime({doc:document,root:document.getElementById('app'),canvas:document.getElementById('c'),getWorld:()=>null,getPlayer:()=>player,getAnimator:()=>null,getController:()=>ctrl,getCamera:()=>({alpha:-Math.PI/2,getTransformationMatrix:()=>({m:view})}),
   getBattle:()=>({combatCount:1,encounters:[foe],nearestTarget:()=>foe}),getScabbard:()=>null,getMoveInput:()=>move,isEligible:()=>true,getDoppelganger:()=>null,getThreat:()=>threat,getRestGuard:()=>rest,getStyle:()=>style,onTapAttack:()=>taps.push(1)});
- const pad=document.getElementById('v03-ls-pad'),guard=document.getElementById('v03-ls-wrestle');guard.getBoundingClientRect=spot(640,240,60);
+ const pad=document.getElementById('v03-ls-pad');
  const fire=(node,type,props)=>{const e=new win.Event(type,{bubbles:true,cancelable:true});Object.assign(e,props);node.dispatchEvent(e);};
  let serial=0;
- return {document,win,pad,guard,rt,ctrl,foe,move,threat,taps,fire,
+ return {document,win,pad,rt,ctrl,foe,move,threat,taps,fire,
   run(s){for(let t=0;t<s;t+=DT){if(threat.line)threat.remaining=Math.max(0,threat.remaining-DT);rt.stepBeforeAnim(DT,{x:0,y:0});}},
   blow(line,remaining=.6,far=1.8){foe.actor.position.z=far;Object.assign(threat,{foe,line,remaining,serial:++serial});},calm(){Object.assign(threat,{foe:null,line:null,remaining:-1});},
   hit:line=>rt.evaluateIncomingHit({foe,line}),has:name=>pad.classList.contains(name),lit:()=>[...pad.querySelectorAll('.is-threat')].length,arrow:()=>pad.querySelector('.ls-answer').getAttribute('d')};
 }
 
-test('F and A: the red side is taken with the key, the blow is turned and the foe is cut, for one cut of stamina',()=>{
- const r=ring();r.foe.actor.position.z=5;r.run(.1);r.blow('high_left',.7);r.run(DT);
- assert.ok(r.has('has-threat'));assert.equal(r.lit(),1);assert.ok(!r.has('is-met'));assert.equal(r.arrow(),answerArrow('zwerch_hub','ochs_left'));
- assert.ok(r.rt.pressDefence());r.run(.2);assert.equal(r.rt.state.currentGuard,'zwerch_hub');assert.ok(r.has('is-lever-open'),'held: the ring is open');assert.ok(!r.has('is-met'));
+// User 2026-12-28, of the guard button beside it: "없애. 지금 방식에서는 칼 하나로 막기 다하는거임. 레슬링도 없애자."
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),HOLD=LEVER_CONFIG.holdEnterSec*1000+30;
+test('one sword button does it all: no second button, and F, Q and the right mouse button raise no guard',()=>{
+ for(const input of ['pc','touch']){
+  const r=ring({input}),c=r.document.getElementById('c');assert.equal(r.document.querySelectorAll('button').length,1);r.blow('center',.2);
+  for(const code of ['KeyF','KeyQ'])r.fire(r.win,'keydown',{code});
+  r.fire(c,'pointerdown',{pointerType:'mouse',pointerId:3,button:2,buttons:2,clientX:9,clientY:9});r.fire(c,'pointerup',{pointerType:'mouse',pointerId:3,button:2,buttons:0,clientX:9,clientY:9});
+  r.run(DT*3);assert.equal(r.rt.state.active,false,input);assert.equal(r.hit('center').outcome,'none');for(const gone of ['pressDefence','triggerWrestle','triggerParryTap'])assert.equal(gone in r.rt,false);r.rt.dispose();
+ }
+});
+test('J and A: the red side is taken with the key, the blow is turned and the foe is cut, for one cut of stamina',async()=>{
+ const r=ring();r.foe.actor.position.z=5;r.run(.1);r.blow('high_left',.9);r.run(DT);
+ assert.ok(r.has('has-threat'));assert.equal(r.lit(),1);assert.ok(!r.has('is-met'));assert.equal(r.arrow(),answerArrow('zwerch_hub','ochs_left','pc'));
+ r.rt.keyAttack(true);await wait(HOLD);r.run(.2);assert.equal(r.rt.state.currentGuard,'zwerch_hub');assert.ok(r.has('is-lever-open'),'held: the ring is open');assert.ok(!r.has('is-met'));
  r.move.x=-1;r.run(DT*2);assert.equal(r.rt.state.currentGuard,'ochs_left');assert.ok(r.rt.state.transition.answers);assert.ok(r.has('is-met'),'blue at once: the way there is the parry');assert.equal(r.ctrl.spent,1);
  let cut=false;for(let i=0;i<8;i++){r.run(DT*.9);cut||=r.rt.state.activeCut;}assert.ok(cut);
  const met=r.hit('high_left');assert.equal(met.outcome,'clash_parry');assert.equal(met.reason,'answering_cut');assert.equal(met.damageScale,0);
- // The side it does not cover still goes half through once it is held.
- r.calm();r.run(.35);assert.equal(r.hit('low_right').damageScale,.5);
- // Nothing comes any more: back to the middle by itself, F still down; let go, the blade comes down.
- r.move.x=0;r.run(1.1);assert.equal(r.rt.state.currentGuard,'zwerch_hub');assert.ok(r.rt.state.active);r.rt.releaseDefence();r.run(.4);assert.equal(r.rt.state.active,false);r.rt.dispose();
+ r.move.x=0;r.calm();r.rt.keyAttack(false);r.run(1.2);assert.equal(r.rt.state.active,false,'let go, the blade comes down');r.rt.dispose();
 });
-
-test('a key that was down for walking answers nothing; pressed again it does; forward meets the straight blow',()=>{
- const r=ring();r.foe.actor.position.z=5;r.blow('low_left',.75);r.run(DT);r.rt.pressDefence();r.calm();r.move.x=-1;r.run(.8);
- r.blow('low_left',.75);r.run(.2);assert.equal(r.rt.state.currentGuard,'zwerch_hub');r.move.x=0;r.run(DT*2);r.move.x=-1;r.run(DT*2);assert.equal(r.rt.state.currentGuard,'pflug_left');
- r.run(.7);r.blow('center',.6);r.move.x=0;r.run(DT*2);assert.ok(!r.has('is-met'));assert.equal(r.arrow(),answerArrow('pflug_left','zwerch_hub'));assert.ok(r.pad.querySelector('.ls-hub-ring').classList.contains('is-threat'));
- r.move.y=1;r.run(DT*2);assert.equal(r.rt.state.currentGuard,'zwerch_hub');assert.ok(r.rt.state.transition.answers);assert.ok(r.has('is-met'));r.rt.dispose();
+test('J held and a key that was down for walking answers nothing; pressed again it does',async()=>{
+ const r=ring();r.foe.actor.position.z=5;r.rt.keyAttack(true);await wait(HOLD);r.move.x=-1;r.run(.8);const walked=r.rt.state.currentGuard;assert.equal(walked,'zwerch_left');
+ r.blow('low_left',.9);r.run(.2);assert.equal(r.rt.state.currentGuard,walked);r.move.x=0;r.run(DT*2);r.move.x=-1;r.run(.25);assert.equal(r.rt.state.currentGuard,'pflug_left');assert.ok(r.has('is-met'));r.rt.dispose();
 });
-
 // User 2026-12-28, of the guard before Elena: "옥스로 막도록 해줘. 공격 자체도 상반신 공격이기도 하고."
-test('before Elena the guard comes up high, turns her light, and goes back there by itself',()=>{
- const r=ring({rest:'ochs_left'});r.foe.actor.position.z=6;r.run(.1);assert.ok(r.rt.pressDefence());r.run(.1);assert.equal(r.rt.state.currentGuard,'ochs_left');assert.ok(!r.rt.state.transition.isStrike,'no cut in it');
- const met=r.hit(null);assert.ok(['timing_parry','clash_parry'].includes(met.outcome),met.outcome);assert.equal(met.damageScale,0);
- r.run(.8);assert.equal(r.hit(null).outcome,'blade_block');
- r.move.x=1;r.run(.3);r.move.x=0;r.run(1.4);assert.equal(r.rt.state.currentGuard,'ochs_left');r.rt.releaseDefence();r.run(.4);assert.equal(r.rt.state.active,false);r.rt.dispose();
+test('before Elena the sword held comes up high, turns her light, and goes back there from another side',async()=>{
+ for(const by of ['mouse','J']){
+  const r=ring({rest:'ochs_left'}),c=r.document.getElementById('c');c.setPointerCapture=()=>{};r.foe.actor.position.z=6;r.run(.1);
+  const at=(type,x,y,more={})=>r.fire(c,type,{pointerType:'mouse',pointerId:1,button:0,buttons:1,clientX:x,clientY:y,movementX:0,movementY:0,...more});
+  if(by==='J'){r.rt.keyAttack(true);await wait(HOLD);}else at('pointerdown',300,300);
+  let met=null;for(let i=0;i<30&&r.rt.state.currentGuard!=='ochs_left';i++)r.run(DT);assert.equal(r.rt.state.currentGuard,'ochs_left',by);assert.ok(!r.rt.state.transition.isStrike,'no cut in it');
+  met=r.hit(null);assert.ok(['timing_parry','clash_parry'].includes(met.outcome),met.outcome);assert.equal(met.damageScale,0);
+  r.run(.8);assert.equal(r.rt.state.currentGuard,'ochs_left');assert.equal(r.hit(null).outcome,'blade_block');
+  if(by==='mouse'){at('pointermove',330,300);r.run(.5);assert.equal(r.rt.state.currentGuard,'zwerch_right');at('pointermove',300,300);r.run(.9);assert.equal(r.rt.state.currentGuard,'ochs_left','back in the middle it is the high one again');}
+  r.rt.dispose();
+ }
 });
-
-test('F and the mouse: moving it moves the blade; with a button down it is the ring or the camera as before',()=>{
- const r=ring(),mouse=(movementX,movementY,buttons=0)=>r.fire(r.document.getElementById('c'),'pointermove',{pointerType:'mouse',pointerId:1,movementX,movementY,buttons});
- r.foe.actor.position.z=5;r.blow('high_right',.7);r.run(DT);mouse(40,-40);r.run(DT);assert.equal(r.rt.state.active,false,'no guard held');
- r.rt.pressDefence();r.run(.2);mouse(20,-20,2);r.run(DT);assert.equal(r.rt.state.currentGuard,'zwerch_hub','the camera turns');
- mouse(9,-9);mouse(9,-9);r.run(DT);assert.equal(r.rt.state.currentGuard,'ochs_right');assert.ok(r.rt.state.transition.answers);assert.equal(r.hit('high_right').reason,'answering_cut');
- mouse(-15,14);r.run(.4);assert.equal(r.rt.state.currentGuard,'zwerch_hub');r.rt.dispose();
-});
-
-test('touch: the ring opens round the guard button, a drag to the red side parries and cuts',()=>{
- const r=ring({input:'touch'});r.foe.actor.position.z=5;assert.ok(r.has('is-touch-ring'));r.blow('low_right',.7);r.run(DT);assert.equal(r.pad.style.left,'742.0px','round the sword while nothing is held');assert.ok(r.has('has-threat'));
- r.fire(r.guard,'pointerdown',{pointerType:'touch',pointerId:7,button:0,clientX:640,clientY:240});r.run(.2);
- assert.ok(r.has('is-lever-open'));assert.equal(r.pad.style.left,'640.0px');assert.equal(r.pad.style.top,'240.0px');assert.equal(r.arrow(),answerArrow('zwerch_hub','pflug_right'));
- r.move.x=-1;r.run(.1);assert.equal(r.rt.state.currentGuard,'zwerch_hub','the stick of the other thumb only walks');
- r.fire(r.guard,'pointermove',{pointerType:'touch',pointerId:7,clientX:668,clientY:266});r.run(DT*2);assert.equal(r.rt.state.currentGuard,'pflug_right');assert.ok(r.has('is-met'));assert.equal(r.hit('low_right').outcome,'clash_parry');
- r.fire(r.guard,'pointerup',{pointerType:'touch',pointerId:7});r.run(.8);assert.equal(r.rt.state.active,false,'the cut is finished, then the blade comes down');r.run(DT);assert.equal(r.pad.style.left,'742.0px');r.rt.dispose();
-});
-
-test('the ring held with the left button answers too; the quick cut of J still comes under a held F',()=>{
+test('the ring held with the left button, and the thumb on the sword, answer too',()=>{
  const r=ring(),c=r.document.getElementById('c');c.setPointerCapture=()=>{};r.foe.actor.position.z=5;r.blow('low_left',.7);r.run(DT);
  const at=(type,x,y,more={})=>r.fire(c,type,{pointerType:'mouse',pointerId:1,button:0,buttons:1,clientX:x,clientY:y,movementX:0,movementY:0,...more});
- at('pointerdown',300,300);r.run(.2);at('pointermove',272,328);r.run(DT*2);assert.equal(r.rt.state.currentGuard,'pflug_left');assert.ok(r.rt.state.transition.answers);at('pointerup',272,328,{buttons:0});r.run(1);
- r.calm();r.blow('center',.7);r.rt.pressDefence();r.run(.2);r.rt.keyAttack(true);r.run(DT);r.rt.keyAttack(false);assert.equal(r.taps.length,1);
- r.ctrl.action={state:'slash'};r.run(.3);assert.equal(r.rt.state.active,false,'the guard waits for the swing');r.ctrl.action=null;r.run(.2);assert.equal(r.rt.state.currentGuard,'zwerch_hub');assert.ok(r.rt.state.active);r.rt.dispose();
+ at('pointerdown',300,300);r.run(.2);at('pointermove',272,328);r.run(DT*2);assert.equal(r.rt.state.currentGuard,'pflug_left');assert.ok(r.rt.state.transition.answers);r.rt.dispose();
+ const f=ring({input:'touch'}),sword=f.document.getElementById('attack-button'),thumb=(type,x,y)=>f.fire(sword,type,{pointerType:'touch',pointerId:7,button:0,clientX:x,clientY:y});f.foe.actor.position.z=5;f.blow('low_right',.9);f.run(DT);
+ assert.equal(f.pad.style.left,'742.0px');assert.ok(f.has('has-threat'));thumb('pointerdown',742,302);f.run(.3);assert.ok(f.has('is-lever-open'));assert.equal(f.arrow(),answerArrow('zwerch_hub','pflug_right'));
+ f.move.x=-1;f.run(.1);assert.equal(f.rt.state.currentGuard,'zwerch_hub','the stick of the other thumb only walks');
+ thumb('pointermove',782,342);f.run(DT*3);assert.equal(f.rt.state.currentGuard,'pflug_right');assert.ok(f.has('is-met'));assert.equal(f.hit('low_right').outcome,'clash_parry');f.rt.dispose();
 });
 
 test('behind a shield nothing of this happens',()=>{
- const r=ring({style:'shield'});r.run(.1);r.blow('high_left',.6);r.run(DT*2);assert.ok(!r.has('has-threat'));assert.equal(r.rt.pressDefence(),false);
+ const r=ring({style:'shield'});r.run(.1);r.blow('high_left',.6);r.run(DT*2);assert.ok(!r.has('has-threat'));
  r.rt.lever.triggerGuard('zwerch_left',{keepHolding:true});r.run(DT);assert.equal(r.rt.state.transition.answers,undefined);assert.equal(r.rt.state.transition.isStrike,false);assert.equal(r.ctrl.spent,0);r.rt.dispose();
 });
 
@@ -162,12 +153,11 @@ test('a foe behind the eye or beside the picture is marked outside the ring, one
  r.calm();r.run(DT);assert.ok(!r.has('is-unseen'));r.rt.dispose();
 });
 
-test('red comes, bright red lands, blue is held: no amber left; the arrow is part of the ring that the HUD editor moves',()=>{
+test('red comes, bright red lands, blue is held: no amber left; the band has no place of its own in the HUD editor',()=>{
  const r=ring(),css=r.document.getElementById('v03-longsword-style').textContent;
  for(const old of ['255,148,48','#ffd08a','255,92,40'])assert.ok(!css.includes(old),old);
  assert.match(css,/\.ls-wedge\.is-threat\{fill:rgba\(196,30,34/);assert.match(css,/is-threat-near \.ls-wedge\.is-threat\{fill:rgb\(255,58,48\)/);assert.match(css,/is-met \.ls-wedge\.is-threat\{fill:rgba\(120,196,255/);
- assert.equal(r.pad.querySelector('.ls-answer').closest('#v03-ls-pad'),r.pad);const row=HUD_GROUPS.find(group=>group.id==='ring');assert.equal(r.document.querySelector(row.selector),r.pad);r.rt.dispose();
- const touch=ring({input:'touch'});assert.equal(touch.document.querySelector(row.selector),null,'on touch it goes with the button it opens round');touch.rt.dispose();
+ assert.equal(r.pad.querySelector('.ls-answer').closest('#v03-ls-pad'),r.pad);r.run(DT);assert.equal(r.pad.style.left,'742.0px','with the mouse too it stands round the attack button and goes where that goes');assert.equal(HUD_GROUPS.some(group=>r.document.querySelector(group.selector)===r.pad),false);r.rt.dispose();
 });
 
 test('while a blow stays lit the ring is not written again every frame',()=>{

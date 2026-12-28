@@ -17,7 +17,7 @@ import {applyCharacterSurfaceStyle} from '../character-style.js';
 import {NpcToonBands} from '../npc-look.js';
 import {GESTURES,createGestures} from './idle-gestures.js';
 import {REST_NEAR} from './face-sheet.js';
-import {mouthPlan} from './speech-line.js';
+import {mouthPlan,phrasePlan} from './speech-line.js';
 import {aimFace,createEyes} from './eye-line.js';
 import sheets from './data/eyelids.json' with {type:'json'};
 
@@ -39,15 +39,17 @@ export function createSpeech(random=Math.random){
   // A phrase of the line has just begun (1), or the last word of a question (2): read once a frame by the brows.
   beat:0,
   get on(){return left>0;},get left(){return left;},
+  // Word by word (speech-line.js phrasePlan): everybody but Elena.
+  get phrased(){return plan?.phrased===true;},
   // text: the line itself; its own vowels then (speech-line.js), else any.
-  start(seconds,sheet,text=null){const was=left>0;plan=text?mouthPlan(text,seconds):null;spent=0;step=-1;this.beat=0;left=Math.max(0,seconds);if(!left&&was){vowel=-1;sheet?.say?.(null);}},
+  start(seconds,sheet,text=null){const was=left>0;plan=text?(sheet?.phrased?phrasePlan:mouthPlan)(text,seconds):null;spent=0;step=-1;this.beat=0;left=Math.max(0,seconds);if(!left&&was){vowel=-1;sheet?.say?.(null);}},
   step(seconds,sheet){
    if(left<=0)return;left-=seconds;const of=sheet?.vowels;if(!of?.length)return;
    if(left<=0){vowel=-1;sheet.say(null);return;}
    if(plan){
     spent+=seconds;let now=step;while(now<plan.ends.length-1&&(now<0||spent>=plan.ends[now]))now++;if(now===step)return;
     for(let i=step+1;i<=now;i++)if(plan.starts[i])this.beat=1;if(plan.asks&&now>=plan.ends.length-3&&step<plan.ends.length-3)this.beat=2;
-    step=now;const mouth=plan.mouths[now];sheet.say(mouth&&(of.includes(mouth)?mouth:of[0]));return;
+    step=now;const mouth=plan.mouths[now];if(plan.phrased){sheet.say(sheet.shape(mouth));return;}sheet.say(mouth&&(of.includes(mouth)?mouth:of[0]));return;
    }
    if((syllable-=seconds)>0)return;
    if(vowel>=0&&random()<SPEECH.meet){vowel=-1;syllable=SPEECH.rest;sheet.say(null);return;}
@@ -97,6 +99,8 @@ const LENS=Math.tan(.4);
 export const TALK_GAP=25;
 // The brows with a phrase: how often, seconds, how fast they go up; nod: radians the head goes with it. The eyes before the head: from so many radians on, for so many seconds.
 export const ACCENT=Object.freeze({often:.55,hold:.42,asks:.8,blend:.13,nod:.045});
+// The small nod with which a phrase begins (not Elena's), where the brows bring none: radians.
+export const BOW=.035;
 export const LEAD=Object.freeze({least:.07,seconds:.34});
 const nodding=x=>x<=0?0:4*x*(1-x);   // 1 falling to 0: out and back
 // id: whose own gestures (idle-gestures.js); the lids know it. manner: the expression (face-sheet.js) he has while he speaks when nobody has asked him for one; null: none.
@@ -109,7 +113,7 @@ export function createLiving({scene,nodes,root,eyes:place=null,lids=null,id=lids
  for(let node=head?.node;node?.computeWorldMatrix;node=node.parent)line.unshift(node);
  let clock=random()*6.28,wind=0,blinkAt=1+random()*3,blinking=-1,more=0,held=0,wanted=0,glance=null,rest=2+random()*GLANCE.wait,yaw=0,pitch=0,free=true,still=false,talks=false,alone=99,was=null,seated=false,tilted=0,carried=false,breathing=1,seen=false;const last=new Vector3(),gestures=createGestures({nodes,root,id,random});
  // mark: where somebody is; follow 0..1: how much of the face is theirs; faceYaw, facePitch: where it looks now, from the way the body faces (pitch: down).
- const mark=new Vector3(),faced=new Vector3();const speech=createSpeech(random);let asked=null,way=manner,hold=MANNER_HOLD,after=0,marked=false,follow=0,faceYaw=0,facePitch=0,share=WATCH.neck,swing=0,swung=0;
+ const mark=new Vector3(),faced=new Vector3();const speech=createSpeech(random);let asked=null,way=manner,hold=MANNER_HOLD,after=0,marked=false,follow=0,faceYaw=0,facePitch=0,share=WATCH.neck,reach=WATCH.yaw,swing=0,swung=0;
  const shown=new Set();
  // Whoever has somebody to look at does not look at the gloves.
  if(gestures)gestures.barred=name=>talks&&(speech.on||alone<TALK_GAP||shown.has(name))||marked&&(GESTURES[id]?.[name]?.head[1]??0)>.12;
@@ -134,10 +138,10 @@ export function createLiving({scene,nodes,root,eyes:place=null,lids=null,id=lids
   lids?.show(shut);
  }
  // The brows with the words: up for a moment where a phrase begins, now and then, and for a question; and the eyes a little before the head on a look aside. Only on a sheet that has such eyes.
- let raised=0,lead=0,said='',led=false;const eyesOf=()=>lids?.looks??null;
+ let raised=0,lead=0,said='',led=false,deepest=ACCENT.nod;const bow=()=>{if(tilted<.02){tilted=1;deepest=BOW;}};const eyesOf=()=>lids?.looks??null;
  function brows(seconds){
-  const has=eyesOf(),beat=speech.beat;speech.beat=0;if(!has)return;
-  if(raised>0)raised-=seconds;else if(beat&&has.raise&&(beat===2||random()<ACCENT.often)){raised=beat===2?ACCENT.asks:ACCENT.hold;if(tilted<.02)tilted=1;}
+  const has=eyesOf(),beat=speech.beat;speech.beat=0;if(beat&&speech.phrased)bow();if(!has)return;
+  if(raised>0)raised-=seconds;else if(beat&&has.raise&&(beat===2||random()<ACCENT.often)){raised=beat===2?ACCENT.asks:ACCENT.hold;if(tilted<.02)tilted=1;if(tilted===1)deepest=ACCENT.nod;}
   if(lead>0)lead-=seconds;const now=lead>0?said:raised>0?'raise':null;lids.glance(now,{blend:lead>0||now===null&&said?.05:ACCENT.blend});if(lead<=0)said='';
  }
  // Which way the eyes go first: the face's own left is +.
@@ -168,7 +172,7 @@ export function createLiving({scene,nodes,root,eyes:place=null,lids=null,id=lids
   look(seconds,pace);clock+=seconds*6.2832*(BREATH.rate+(BREATH.fast-BREATH.rate)*wind);
   if(far>BREATH.near||!chest||!line.length)return;
   const standing=1-Math.min(1,pace/1.2)*.6,wave=Math.sin(clock)+.18*Math.sin(clock*2+.6),b=breathing*standing,deep=(BREATH.chest+(BREATH.chestFast-BREATH.chest)*wind)*b*wave,lift=(BREATH.shoulder+(BREATH.shoulderFast-BREATH.shoulder)*wind)*b*wave;
-  const own=1-follow,aside=yaw+(gestures?.yaw??0)*own,nod=pitch+(gestures?.pitch??0)*own+ACCENT.nod*nodding(tilted),tilt=gestures?.tilt??0;
+  const own=1-follow,aside=yaw+(gestures?.yaw??0)*own,nod=pitch+(gestures?.pitch??0)*own+deepest*nodding(tilted),tilt=gestures?.tilt??0;
   if(!b&&!aside&&!nod&&!tilt&&!follow)return;
   // the pose is newer than what the last frame left there
   line[0].computeWorldMatrix(true);for(let i=1;i<line.length;i++){line[i].markAsDirty();line[i].computeWorldMatrix();}
@@ -187,7 +191,7 @@ export function createLiving({scene,nodes,root,eyes:place=null,lids=null,id=lids
    if(sees)sees.at(seat);else seat.copyFrom(at);aims.way=now;aims.head=at;aims.neck=neck?.node.getAbsolutePosition()??null;aims.to=mark;aims.yawShare=neck?share:0;aims.nodShare=neck?WATCH.nod:0;aimFace(aimed,aims);
    const rel=turnOf(aimed.yaw-body);
    // Straight behind him there is no nearer side: the shoulder he looks over already.
-   const want=Math.abs(rel)>WATCH.back?(faceYaw<0?-1:1)*WATCH.yaw:Math.max(-WATCH.yaw,Math.min(WATCH.yaw,rel)),down=Math.max(-WATCH.up,Math.min(WATCH.down,aimed.nod));
+   const want=Math.abs(rel)>WATCH.back?(faceYaw<0?-1:1)*reach:Math.max(-reach,Math.min(reach,rel)),down=Math.max(-WATCH.up,Math.min(WATCH.down,aimed.nod));
    if(follow<.02){faceYaw=nowYaw;facePitch=nowPitch;}
    // the eyes are there before the face is
    if(Math.abs(want-faceYaw)>.2){if(!led){led=true;leads(want-faceYaw);}}else if(Math.abs(want-faceYaw)<.06)led=false;
@@ -195,7 +199,7 @@ export function createLiving({scene,nodes,root,eyes:place=null,lids=null,id=lids
    const gap=want-faceYaw;if(Math.abs(gap)<.03||Math.sign(gap)!==swung){swing=0;swung=Math.sign(gap);}swing=Math.min(WATCH.rate,swing+WATCH.start*seconds);
    const k=1-Math.exp(-seconds*WATCH.ease),most=WATCH.rate*seconds,far=swing*seconds;faceYaw+=Math.max(-far,Math.min(far,gap*k));facePitch+=Math.max(-most,Math.min(most,(down-facePitch)*k));
   }
-  const aside=neck?share:0,nodded=neck?WATCH.nod:0,turnBy=(faceYaw-nowYaw)*follow,nodBy=(facePitch-nowPitch)*follow;
+  const aside=neck?share:0,nodded=neck?WATCH.nod:0,turnBy=(faceYaw-nowYaw)*follow,nodBy=(facePitch-nowPitch+(speech.phrased?deepest*nodding(tilted):0))*follow;
   // the nod about the axis of the way he faces by then
   lean(neck,up,turnBy*aside);neck&&head.node.markAsDirty();lean(head,up,turnBy*(1-aside));const heading=body+nowYaw+turnBy;spot.copyFromFloats(Math.cos(heading),0,-Math.sin(heading));lean(neck,spot,nodBy*nodded);neck&&head.node.markAsDirty();lean(head,spot,nodBy*(1-nodded));
  }
@@ -210,6 +214,8 @@ export function createLiving({scene,nodes,root,eyes:place=null,lids=null,id=lids
    speech.start(seconds,lids,text);
   },get speaking(){return speech.on;},
   // eyes: 0 open … 1 shut, held until told otherwise (asleep, praying, gone)
+  // The nod alone, for a body whose mouth is another's work (hero-blink.js).
+  bow,
   shut(amount=0){wanted=Math.max(0,Math.min(1,amount));if(!seen)held=wanted;},
   // free: may look about as it likes; breath: 0..1. still: stands and waits, nothing is asked of it (said anew every time, or it is not so);
   // blend: the pose is on its way from another one. talk: somebody speaks with them. What they do of their own goes on then (user 2026-12-26: "대화 중 이런 행동 나오는건 좋다고 봄. 반복적으로
@@ -218,8 +224,9 @@ export function createLiving({scene,nodes,root,eyes:place=null,lids=null,id=lids
   // Whoever draws this body late in the frame calls update() itself, after the pose: by its own observer it came before that, and everything
   // but the blinks was written over (chapter 2 until 2026-12-23: no breath, no gesture, no glance was ever seen in the game).
   lead(){if(observer)scene.onBeforeRenderObservable.remove(observer);observer=null;},
-  // Somebody to look at, as a point in the world (their eyes); null: nobody any more. Said anew every frame while it holds. neck: its share of the turn aside.
-  watch(at,neck=WATCH.neck){if(marked&&!at&&Math.abs(faceYaw)>.2)leads(-faceYaw);if(marked!==!!at)led=false;marked=!!at;share=neck;if(at)mark.copyFromFloats(at.x,at.y,at.z);},
+  // Somebody to look at, as a point in the world (their eyes); null: nobody any more. Said anew every frame while it holds. neck: its share of the turn aside; further: how far
+  // his shoulders are turned already, so much further can he look (wagon-reins.js face).
+  watch(at,neck=WATCH.neck,further=0){reach=WATCH.yaw+further;if(marked&&!at&&Math.abs(faceYaw)>.2)leads(-faceYaw);if(marked!==!!at)led=false;marked=!!at;share=neck;if(at)mark.copyFromFloats(at.x,at.y,at.z);},
   gestures,eyes:sees,
   get state(){return {held,wanted,blinking,wind,yaw,pitch,stage:lids?.stage??-1,marked,follow,faceYaw,facePitch};},
   // The pose as it was under all this: for a body whose own pose is put on in layers (hero-life.js).

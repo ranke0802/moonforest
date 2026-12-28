@@ -105,7 +105,7 @@ test('whoever goes down kneels, is left alone, is hurt afterwards and does not c
  const foes=horde(8);for(const f of foes){f.attackDamage=()=>400;f.brain.hp=f.brain.maxHp=9000;}const g=raid({foes,playerDps:5});await g.run(40);
  const fallen=g.militia.line.filter(f=>f.mode==='down');assert.ok(fallen.length>=2,'fallen '+fallen.length);assert.ok(fallen.every(f=>!f.prey.open&&foes.every(o=>o.prey!==f.prey)&&f.what.pose==='down'));
  const one=fallen[0];g.militia.heard({type:'tend',x:one.x,z:one.z});assert.equal(one.mode==='down',false);assert.ok(one.hp>=one.maxHp*.3);await g.run(25);
- const still=g.militia.line.filter(f=>f.mode==='down').map(f=>f.id);assert.ok(still.length);g.finish();await g.run(1);assert.equal(g.militia.calling,null);assert.deepEqual(g.militia.wounds.list.sort(),still.sort());assert.ok(foes.every(f=>!f.prey));
+ const still=g.militia.line.filter(f=>f.mode==='down').map(f=>f.id);assert.ok(still.length);g.finish();await g.run(1);assert.ok(FIGHTERS&&still.every(id=>g.cast.find(m=>m.npc.id===id).tied===true),'nobody sends them out of the rain (rain-shelter.js)');assert.equal(g.militia.calling,null);assert.deepEqual(g.militia.wounds.list.sort(),still.sort());assert.ok(foes.every(f=>!f.prey));
  const m=g.cast.find(m=>m.npc.id===still[0]);assert.ok(g.militia.sore(m)[0].text.length>5);assert.equal(m.visual.easy,.62);
  const h=raid({foes:horde(4),hurt:[still[0]]});await h.run(6);assert.ok(!h.militia.line.some(f=>f.id===still[0]));assert.ok(h.militia.line.length>=5);
 });

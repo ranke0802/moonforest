@@ -1,7 +1,10 @@
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {loadOwnedModel} from './owned-model.js';
-import {INSTRUCTOR_MODEL,INSTRUCTOR_OLD,newValtan} from './seated-instructor-asset.js';
+import {INSTRUCTOR_MODEL,INSTRUCTOR_OLD,VALTAN_HEAD,newValtan} from './seated-instructor-asset.js';
+import {MEN_LOOK,newResidents} from './cast-direct.js';
+import {initializeVillageMeshopt} from '../village-meshopt.js';
+import {initializeVillageKtx2} from '../village-ktx2.js';
 import {applyMonsterToon} from '../monster-toon.js';
 import {attachCharacterOutlines} from '../character-outlines.js';
 import {applyNpcLook} from '../npc-look.js';
@@ -53,9 +56,12 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   current.start(true);
   if(!visible)current.pause();
  }
- // Himself; should that file not come, as he was before (seated-instructor-asset.js): his place is never empty.
- let his=newValtan()?'valtan':'sword-instructor';const old=()=>load(scene,new URL(INSTRUCTOR_OLD,base));
- const settled=(his==='valtan'?load(scene,new URL(INSTRUCTOR_MODEL,base)).catch(error=>{if(disposed)throw error;console.warn('[MoonForest 0.4] Baltan as he was: his new model did not come',error);his='sword-instructor';return old();}):old()).then(async asset=>{
+ // Himself; should that file not come, as he was before (seated-instructor-asset.js), one step back after the other: his place is never empty.
+ let his=newValtan()?'valtan':'sword-instructor',made=his==='valtan'&&newResidents();
+ const back=(error,what)=>{if(disposed)throw error;console.warn('[MoonForest 0.4] '+what,error);},old=()=>load(scene,new URL(INSTRUCTOR_OLD,base)),grey=()=>load(scene,new URL(INSTRUCTOR_MODEL,base)).catch(error=>{back(error,'Baltan as he was: his new model did not come');his='sword-instructor';return old();});
+ // (its net is packed, unlike theirs: the decoders first)
+ const headed=async()=>{if(load===loadOwnedModel)await Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);if(disposed)throw new Error('gone');return load(scene,VALTAN_HEAD);};
+ const settled=(made?headed().catch(error=>{back(error,'Baltan with his old head: the new one did not come');made=false;return grey();}):his==='valtan'?grey():old()).then(async asset=>{
   if(disposed){asset.dispose();return;}
   owned=asset;
   for(const node of asset.rootNodes)node.parent=root;
@@ -65,7 +71,7 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   // materials belong to this actor and may be released when he leaves the map.
   for(const mesh of asset.meshes)if(mesh.material)asset.own(mesh.material);
   attachCharacterOutlines(asset,'scarecrow');
-  applyNpcLook(asset,{outlinePixels:.4,interior:false,brightness:1.2},{person:true});
+  applyNpcLook(asset,made?MEN_LOOK:{outlinePixels:.4,interior:false,brightness:1.2},{person:true});
   for(const group of asset.animationGroups){
    group.stop();groups.set(group.name,group);
    const track=group.targetedAnimations.find(t=>t.target.name==='Head'&&t.animation.targetProperty==='rotationQuaternion');

@@ -1,0 +1,2 @@
+# run.sh NAME [thinbody] : from w/NAME-full.pkl to m/NAME.glb and m/NAME-face.*
+set -e; cd /home/claude/heads2; python3 headthin.py $1 > w/$1-ht.log 2>&1; [ -f w/$1-bodythin.pkl ] && [ w/$1-bodythin.pkl -nt w/$1-full.pkl ] || python3 bodyplain.py $1; bash pack.sh $1 headthin bodythin $1 1495000 > w/$1-pk.log 2>&1; python3 facedump.py $1 headthin w/$1-headthin.png 2048; python3 face.py $1 > w/$1-face.log 2>&1; bash sheet.sh $1 > /dev/null; echo done $1 $(date +%T) $(stat -c %s m/$1.glb)

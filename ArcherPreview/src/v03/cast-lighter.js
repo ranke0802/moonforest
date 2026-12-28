@@ -45,8 +45,8 @@ export function lightenCast(world,record,height,{key=null,cull=true}={}){
   // Some rigs are bound in centimetres: the size of their unit is read from the model's own height.
   let low=Infinity,high=-Infinity;for(const mesh of bodies){const p=mesh.getVerticesData(VertexBuffer.PositionKind);places.set(mesh,p);for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
   const metre=(high-low)/height;if(!(metre>0))return;
-  // A face on a sheet of its own (…-face) is a hole in the head round it: the edge of that hole stays, or it would open in the lighter copies.
-  const rim=bodies.some(mesh=>/-face|^driver-head/.test(mesh.material?.name??''));
+  // A face on a sheet of its own (…-face), and a head sewn to its shoulders (the coachman's, Milona's), is a hole in the body round it: the edge of that hole stays, or it would open in the lighter copies.
+  const rim=bodies.some(mesh=>/-face|^(chief|valtan|driver|innkeeper|herbalist|elder|chief-son)-head/.test(mesh.material?.name??''));
   for(const [index,mesh] of bodies.entries()){
    const triangles=mesh.getTotalIndices()/3;if(triangles<CAST_LIGHTER.smallest)continue;
    const name=key&&`${key}#${index}#${triangles}`;let lists=known.get(name);

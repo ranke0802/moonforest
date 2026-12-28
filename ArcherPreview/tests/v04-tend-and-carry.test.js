@@ -13,6 +13,8 @@ import {createPartyMagic} from '../src/v03/party/party-magic.js';
 import {createWagonHorse} from '../src/v03/wagon-horse.js';
 import {decoders} from './helpers/cast-rig.js';
 import {createWounds} from '../src/v03/militia/militia-wounds.js';
+import {skipWaits} from './helpers/skip-waits.js';
+skipWaits();
 
 const quiet=t=>{const real=console.warn;console.warn=(...a)=>{if(!/unavailable|skipped|suppressor|chapter travel/.test(String(a[0])))real(...a);};t.after(()=>{console.warn=real;});};
 const start=(t,options)=>{quiet(t);const restore=useFrameClock(),g=createChapter2(options);t.after(()=>{g.dispose();restore();});return g;};

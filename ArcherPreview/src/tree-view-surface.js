@@ -1,6 +1,8 @@
 // A static, shared triangle BVH. Built once per tree geometry (including LODs),
 // so the 10 Hz view check visits small leaves instead of scanning every polygon.
 const LEAF_SIZE = 32;
+// One ray at a time: written over by every question (nine to a tree near the lens, ten times a second).
+const RAY_START=new Float64Array(3),RAY_DELTA=new Float64Array(3);
 
 export class TreeViewSurface {
   constructor(mesh) {
@@ -55,7 +57,7 @@ export class TreeViewSurface {
   intersects(origin,target) {
     this.lastTriangleTests=0;
     if (this.empty) return false;
-    const start=[origin.x,origin.y,origin.z], delta=[target.x-origin.x,target.y-origin.y,target.z-origin.z];
+    const start=RAY_START, delta=RAY_DELTA;start[0]=origin.x;start[1]=origin.y;start[2]=origin.z;delta[0]=target.x-origin.x;delta[1]=target.y-origin.y;delta[2]=target.z-origin.z;
     const stack=this.stack;stack.length=0;stack.push(0);
     const p=this.positions, indices=this.indices;
     while (stack.length) {

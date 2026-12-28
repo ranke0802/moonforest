@@ -13,6 +13,7 @@
 //   - Cost: 40 particles, zero per-frame heap allocations, zero extra meshes/shaders/FBOs,
 //     designed for Galaxy S23 / iPhone 14 Pro 60 FPS (<0.15ms/frame).
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {length2,length3} from './plain-length.js';
 
 export const CLOTH_ROWS=9;
 export const CLOTH_COLS=5;
@@ -138,7 +139,7 @@ export function createClothSim({
     const h=0.5*(segDown[r*cols+c]+segDown[r*cols+c+1]);
     const wTop=segAcross[r*(cols-1)+c];
     const wBot=segAcross[(r+1)*(cols-1)+c];
-    const diag=Math.hypot(h,0.5*(wTop+wBot));
+    const diag=length2(h,0.5*(wTop+wBot));
     const idx=r*(cols-1)+c;
     segShearA[idx]=diag;
     segShearB[idx]=diag;
@@ -177,13 +178,13 @@ export function createClothSim({
  // Clean symmetrical hanging drape from the current Row 0 pins along backDir (-Z of Spine2) & down (-Y).
  function reset(backX=0,backY=0,backZ=-1,scale=1){
   lastScale=scale>0.1?scale:1;
-  const bLen=Math.hypot(backX,backY,backZ)||1;
+  const bLen=length3(backX,backY,backZ)||1;
   const bx=backX/bLen,by=backY/bLen,bz=backZ/bLen;
   // Compute pin center & horizontal axis from Row 0
   const l0x=pin[0],l0y=pin[1],l0z=pin[2];
   const r0x=pin[(cols-1)*3],r0y=pin[(cols-1)*3+1],r0z=pin[(cols-1)*3+2];
   let ax=r0x-l0x,ay=r0y-l0y,az=r0z-l0z;
-  const aLen=Math.hypot(ax,ay,az)||1;
+  const aLen=length3(ax,ay,az)||1;
   ax/=aLen;ay/=aLen;az/=aLen;
   const cx=0.5*(l0x+r0x),cy=0.5*(l0y+r0y),cz=0.5*(l0z+r0z);
 
@@ -223,7 +224,11 @@ export function createClothSim({
   started=true;
  }
 
- function solveDistance(iA,iB,wA,wB,minLen,maxLen,stiffness){
+ // What one pull between two particles goes by: their two weights, the least and the most length, how stiff. It is asked some 800 times a step, and V8 puts
+ // every fractional number handed to a function on the heap: 63 KB a frame of nothing else (2026-12-28). They lie here instead; the two places are whole numbers.
+ const pull=new Float64Array(5);
+ function solveDistance(iA,iB){
+  const wA=pull[0],wB=pull[1],minLen=pull[2],maxLen=pull[3],stiffness=pull[4];
   const wSum=wA+wB;
   if(wSum<=1e-9)return;
   const oA=iA*3,oB=iB*3;
@@ -314,6 +319,8 @@ export function createClothSim({
   const headHalfW=Math.max(torsoHalfW,0.255*scale);
   const headRampStart=neckY-0.02*scale;
   const headRampInv=1/Math.max(0.02,0.08*scale);
+  // A number of its own: `y` set to the argument itself (null or a number) was made an object for every particle.
+  const hasFloor=floorY!==null,low=hasFloor?+floorY:0;
 
   for(let r=1;r<rows;r++){
    for(let c=0;c<cols;c++){
@@ -324,7 +331,7 @@ export function createClothSim({
     //    and extends upward past the head/bob-hair volume so jump descents, braking, or rear headwind
     //    can NEVER push cloth through chest, torso, thighs, or hair!
     if(hasGuard&&y<=(upright?headTopY:neckY+0.08)){
-     const tSpine=hasTop?clamp((y-goy)*invSpanY,0,1):0;
+     const tSpine=hasTop?Math.max(0,Math.min(1,(y-goy)*invSpanY)):0;
      const ox=gox+(topX-gox)*tSpine,oy=goy+(topY-goy)*tSpine,oz=goz+(topZ-goz)*tSpine;
      const rx=x-ox,ry=y-oy,rz=z-oz;
      const lat=rx*grx+ry*gry+rz*grz;
@@ -333,7 +340,7 @@ export function createClothSim({
      const inTorso=y>=hipsY-0.14;
      let halfW,backLimit,curveAmt;
      if(inHead){
-      const headT=clamp((y-headRampStart)*headRampInv,0,1);
+      const headT=Math.max(0,Math.min(1,(y-headRampStart)*headRampInv));
       halfW=torsoHalfW+(headHalfW-torsoHalfW)*headT;
       backLimit=torsoBackZ-(0.092*scale)*headT;
       curveAmt=(0.048-0.024*headT)*scale;
@@ -382,13 +389,13 @@ export function createClothSim({
 
     // 3. Re-enforce tilted-spine torso & head-hair rear wall after capsules so no capsule ever ejects cloth forward!
     if(hasGuard&&y>=hipsY-0.14&&y<=(upright?headTopY:neckY+0.05)){
-     const tSpine=hasTop?clamp((y-goy)*invSpanY,0,1):0;
+     const tSpine=hasTop?Math.max(0,Math.min(1,(y-goy)*invSpanY)):0;
      const ox=gox+(topX-gox)*tSpine,oy=goy+(topY-goy)*tSpine,oz=goz+(topZ-goz)*tSpine;
      const rx=x-ox,ry=y-oy,rz=z-oz;
      const lat=rx*grx+ry*gry+rz*grz;
      const fwd=rx*gfx+ry*gfy+rz*gfz;
      if(upright&&y>headRampStart){
-      const headT=clamp((y-headRampStart)*headRampInv,0,1);
+      const headT=Math.max(0,Math.min(1,(y-headRampStart)*headRampInv));
       const halfW=(torsoHalfW+(headHalfW-torsoHalfW)*headT)*0.96;
       const limit=torsoBackZ+0.04*(1-headT)-(0.080*scale)*headT;
       if(Math.abs(lat)<halfW&&fwd>limit){
@@ -418,7 +425,7 @@ export function createClothSim({
      }
     }
 
-    if(floorY!==null&&y<floorY)y=floorY;
+    if(hasFloor&&y<low)y=low;
     pos[o]=x;pos[o+1]=y;pos[o+2]=z;
    }
   }
@@ -435,7 +442,7 @@ export function createClothSim({
     const ux=pos[oR]-pos[oL],uy=pos[oR+1]-pos[oL+1],uz=pos[oR+2]-pos[oL+2];
     const vx=pos[oD]-pos[oU],vy=pos[oD+1]-pos[oU+1],vz=pos[oD+2]-pos[oU+2];
     let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
-    const nLen=Math.hypot(nx,ny,nz);
+    const nLen=length3(nx,ny,nz);
     const o=(r*cols+c)*3;
     if(nLen>1e-8){normals[o]=nx/nLen;normals[o+1]=ny/nLen;normals[o+2]=nz/nLen;}
     else{normals[o]=0;normals[o+1]=0;normals[o+2]=-1;}
@@ -461,15 +468,15 @@ export function createClothSim({
   // so Spine2's inherent 16-deg bind-pose twist never shoves the cape crookedly to one side!
   const shAx=pin[(cols-1)*3]-pin[0],shAz=pin[(cols-1)*3+2]-pin[2];
   let bnx=shAz,bny=0,bnz=-shAx;
-  const bLen=Math.hypot(bnx,bnz);
+  const bLen=length2(bnx,bnz);
   if(bLen>1e-5){bnx/=bLen;bnz/=bLen;}
   else{
-   const fbLen=Math.hypot(backX,backY,backZ)||1;
+   const fbLen=length3(backX,backY,backZ)||1;
    bnx=backX/fbLen;bny=backY/fbLen;bnz=backZ/fbLen;
   }
 
   // Compute ambient wind direction & base speed (per-row gust propagation added inside row loop below!)
-  const wLen=Math.hypot(env.windX,env.windZ)||1;
+  const wLen=length2(env.windX,env.windZ)||1;
   const wDirX=env.windX/wLen,wDirZ=env.windZ/wLen;
   const wBase=Math.max(0,env.windSpeed*cfg.windScale);
 
@@ -479,7 +486,7 @@ export function createClothSim({
   const shVz=(pin[midPinOff+2]-prevPin[midPinOff+2])*invH;
   const shVyK=1-Math.exp(-h*22);
   smoothShVy+=(shVy-smoothShVy)*shVyK;
-  const relFlowSpeed=Math.hypot(wDirX*wBase-virtualVelX-shVx,wDirZ*wBase-virtualVelZ-shVz);
+  const relFlowSpeed=length2(wDirX*wBase-virtualVelX-shVx,wDirZ*wBase-virtualVelZ-shVz);
 
   // Advance DOWNWARD traveling wave phases monotonically (strictly Shoulder -> Hem: phase - k_r * r!).
   const fMul=cfg.flutterFreq;
@@ -612,7 +619,7 @@ export function createClothSim({
     const wU=invMass[r-1],wD=invMass[r];
     for(let c=0;c<cols;c++){
      const L=segDown[(r-1)*cols+c]*scale;
-     solveDistance((r-1)*cols+c,r*cols+c,wU,wD,L*0.95,L*1.015,0.95);
+     pull[0]=wU;pull[1]=wD;pull[2]=L*0.95;pull[3]=L*1.015;pull[4]=0.95;solveDistance((r-1)*cols+c,r*cols+c);
     }
    }
    // 2b. Structural horizontal (alternating sweep direction for perfect left-right symmetry!)
@@ -622,7 +629,7 @@ export function createClothSim({
     for(let step=0;step<cols-1;step++){
      const c=rev?(cols-2-step):step;
      const W=segAcross[r*(cols-1)+c]*scale;
-     solveDistance(r*cols+c,r*cols+c+1,w,w,W*0.91,W*1.03,acrossK);
+     pull[0]=w;pull[1]=w;pull[2]=W*0.91;pull[3]=W*1.03;pull[4]=acrossK;solveDistance(r*cols+c,r*cols+c+1);
     }
    }
    // 2c. Diagonal shear (alternating A/B order every pass -> mathematically symmetric, zero skew!)
@@ -634,11 +641,11 @@ export function createClothSim({
       const dA=segShearA[(r-1)*(cols-1)+c]*scale;
       const dB=segShearB[(r-1)*(cols-1)+c]*scale;
       if(rev){
-       solveDistance((r-1)*cols+c+1,r*cols+c,wU,wD,dB*0.90,dB*1.05,shearK);
-       solveDistance((r-1)*cols+c,r*cols+c+1,wU,wD,dA*0.90,dA*1.05,shearK);
+       pull[0]=wU;pull[1]=wD;pull[2]=dB*0.90;pull[3]=dB*1.05;pull[4]=shearK;solveDistance((r-1)*cols+c+1,r*cols+c);
+       pull[0]=wU;pull[1]=wD;pull[2]=dA*0.90;pull[3]=dA*1.05;pull[4]=shearK;solveDistance((r-1)*cols+c,r*cols+c+1);
       }else{
-       solveDistance((r-1)*cols+c,r*cols+c+1,wU,wD,dA*0.90,dA*1.05,shearK);
-       solveDistance((r-1)*cols+c+1,r*cols+c,wU,wD,dB*0.90,dB*1.05,shearK);
+       pull[0]=wU;pull[1]=wD;pull[2]=dA*0.90;pull[3]=dA*1.05;pull[4]=shearK;solveDistance((r-1)*cols+c,r*cols+c+1);
+       pull[0]=wU;pull[1]=wD;pull[2]=dB*0.90;pull[3]=dB*1.05;pull[4]=shearK;solveDistance((r-1)*cols+c+1,r*cols+c);
       }
      }
     }
@@ -649,7 +656,7 @@ export function createClothSim({
      const wU=invMass[r-2],wD=invMass[r];
      for(let c=0;c<cols;c++){
       const B=segBendDown[(r-2)*cols+c]*scale;
-      solveDistance((r-2)*cols+c,r*cols+c,wU,wD,B*0.82,B*1.02,bendK);
+      pull[0]=wU;pull[1]=wD;pull[2]=B*0.82;pull[3]=B*1.02;pull[4]=bendK;solveDistance((r-2)*cols+c,r*cols+c);
      }
     }
     for(let r=1;r<rows;r++){
@@ -661,7 +668,7 @@ export function createClothSim({
      const rowBendK=cols>=9?(bendK*(0.75+0.65*rf)):(bendK*0.8);
      for(let c=0;c<cols-2;c++){
       const B=segBendAcross[r*(cols-2)+c]*scale;
-      solveDistance(r*cols+c,r*cols+c+2,w,w,B*minBendMul,B*1.03,rowBendK);
+      pull[0]=w;pull[1]=w;pull[2]=B*minBendMul;pull[3]=B*1.03;pull[4]=rowBendK;solveDistance(r*cols+c,r*cols+c+2);
      }
     }
    }
@@ -729,7 +736,7 @@ export function createClothSim({
    if(!started){reset(backX,backY,backZ,s);return;}
    // Check Row 0 center jump (teleport/map switch)
    const jx=pin[midPinOff]-prevPin[midPinOff],jy=pin[midPinOff+1]-prevPin[midPinOff+1],jz=pin[midPinOff+2]-prevPin[midPinOff+2];
-   if(Math.hypot(jx,jy,jz)>cfg.jump){reset(backX,backY,backZ,s);return;}
+   if(length3(jx,jy,jz)>cfg.jump){reset(backX,backY,backZ,s);return;}
    if(!(dt>0)){
     prevPin.set(pin);
     return;
@@ -769,11 +776,11 @@ const BODY_CAPSULES=Object.freeze([
 // using Babylon's native RotationQuaternionFromAxisToRef (zero allocations, exact handedness).
 const vTanX=new Vector3(),vTanY=new Vector3(),vTanZ=new Vector3();
 function frameQuatFromTangentsToRef(ax,ay,az,dx,dy,dz,out){
- const dLen=Math.hypot(dx,dy,dz);
+ const dLen=length3(dx,dy,dz);
  if(dLen<1e-7){out.set(0,0,0,1);return false;}
  const yx=dx/dLen,yy=dy/dLen,yz=dz/dLen;
  let zx=ay*yz-az*yy,zy=az*yx-ax*yz,zz=ax*yy-ay*yx;
- const zLen=Math.hypot(zx,zy,zz);
+ const zLen=length3(zx,zy,zz);
  if(zLen<1e-7){out.set(0,0,0,1);return false;}
  zx/=zLen;zy/=zLen;zz/=zLen;
  const xx=yy*zz-yz*zy,xy=yz*zx-yx*zz,xz=yx*zy-yy*zx;
@@ -814,7 +821,7 @@ export function createCapeClothController({
 
  // Snapshot bind-pose local positions & symmetrized rest edge lengths (in Spine2 local units * spineScale).
  const initWorld=spine.computeWorldMatrix(true);
- const initScale=Math.hypot(initWorld.m[0],initWorld.m[1],initWorld.m[2])||1.8146;
+ const initScale=length3(initWorld.m[0],initWorld.m[1],initWorld.m[2])||1.8146;
  for(let i=0;i<count;i++){
   const p=grid[i].position;
   bindPos[i*3]=p.x;bindPos[i*3+1]=p.y;bindPos[i*3+2]=p.z;
@@ -826,13 +833,13 @@ export function createCapeClothController({
  for(let r=0;r<CLOTH_ROWS-1;r++){
   for(let c=0;c<CLOTH_COLS;c++){
    const o0=(r*CLOTH_COLS+c)*3,o1=((r+1)*CLOTH_COLS+c)*3;
-   rawDown[r*CLOTH_COLS+c]=Math.hypot(bindPos[o1]-bindPos[o0],bindPos[o1+1]-bindPos[o0+1],bindPos[o1+2]-bindPos[o0+2])*initScale;
+   rawDown[r*CLOTH_COLS+c]=length3(bindPos[o1]-bindPos[o0],bindPos[o1+1]-bindPos[o0+1],bindPos[o1+2]-bindPos[o0+2])*initScale;
   }
  }
  for(let r=0;r<CLOTH_ROWS;r++){
   for(let c=0;c<CLOTH_COLS-1;c++){
    const o0=(r*CLOTH_COLS+c)*3,o1=(r*CLOTH_COLS+c+1)*3;
-   rawAcross[r*(CLOTH_COLS-1)+c]=Math.hypot(bindPos[o1]-bindPos[o0],bindPos[o1+1]-bindPos[o0+1],bindPos[o1+2]-bindPos[o0+2])*initScale;
+   rawAcross[r*(CLOTH_COLS-1)+c]=length3(bindPos[o1]-bindPos[o0],bindPos[o1+1]-bindPos[o0+1],bindPos[o1+2]-bindPos[o0+2])*initScale;
   }
  }
  const symDown=new Float32Array(rawDown.length);
@@ -908,7 +915,7 @@ export function createCapeClothController({
  function step(dt,{floorY=null,virtualVel=null}={}){
   if(!enabled||!spine.isEnabled?.()||root.isDisposed?.())return false;
   const world=spine.computeWorldMatrix(true),m=world.m;
-  const curScale=Math.hypot(m[0],m[1],m[2])||initScale;
+  const curScale=length3(m[0],m[1],m[2])||initScale;
   const relScale=curScale/initScale;
 
   // Spine2 -X points backward behind the warrior's shoulder blades
@@ -939,7 +946,7 @@ export function createCapeClothController({
   }
   if(backShieldActive){
    // Compact torso pad when shield is worn on back (keeps cape neatly tucked behind backplate)
-   const bLen=Math.hypot(backX,backY,backZ)||1;
+   const bLen=length3(backX,backY,backZ)||1;
    const bx=backX/bLen,by=backY/bLen,bz=backZ/bLen;
    const o=nCap*CAPSULE_STRIDE;
    capsules[o]=m[12]+bx*0.01;capsules[o+1]=m[13]+0.03;capsules[o+2]=m[14]+bz*0.01;
@@ -999,7 +1006,7 @@ export function createCapeClothController({
 
  function reset(){
   const m=spine.computeWorldMatrix(true).m;
-  const curScale=Math.hypot(m[0],m[1],m[2])||initScale;
+  const curScale=length3(m[0],m[1],m[2])||initScale;
   readRow0Pins(m);
   sim.reset(-m[0],-m[1],-m[2],curScale/initScale);
  }

@@ -19,17 +19,18 @@ export async function createHeroBlink({scene,model,spec=HERO_FACE,random=Math.ra
  const speech=createSpeech(random);let next=1+random()*2,t=-1,twice=false,shown=false,held=0;
  return {
   get sheet(){return sheet;},get stage(){return sheet?.stage??-1;},get skin(){return skin;},
+  // body: her own living body (hero-life.js), which nods a little where a phrase of hers begins.
   // on: her face is in the picture; asleep: her eyes are shut; low: how far she has lowered them over something she looks at (hero-life.js).
-  update(dt,on,asleep=false,low=0){
+  update(dt,on,asleep=false,low=0,body=null){
    if(!on){if(shown){shown=false;held=0;t=-1;sheet?.show(0);speech.start(0,sheet);sheet?.step(1);}return;}
    if(!sheet)return;shown=true;held+=((asleep?1:0)-held)*(1-Math.exp(-dt*7));if(!asleep&&held<.02)held=0;
    let shut=Math.max(held,low);
    if(t>=0){t+=dt;shut=Math.max(shut,lidAt(t));if(t>=BLINK.close+BLINK.shut+BLINK.open){t=-1;if(twice){twice=false;next=BLINK.again;}else{next=BLINK.wait+random()*BLINK.spread;twice=random()<BLINK.twice;}}}
    else if((next-=dt)<=0&&!asleep)t=0;
-   sheet.show(shut);speech.step(dt,sheet);sheet.step(dt);
+   sheet.show(shut);speech.step(dt,sheet);if(speech.beat){speech.beat=0;if(speech.phrased)body?.bow?.();}sheet.step(dt);
   },
-  // Says something for so many seconds; 0: is silent. Only while her face is in the picture (update with on).
-  speak(seconds=0){if(sheet)speech.start(seconds,sheet);},get speaking(){return speech.on;},
+  // Says something for so many seconds; 0: is silent. text: the line, whose own words her mouth says then (speech-line.js). Only while her face is in the picture (update with on).
+  speak(seconds=0,text=null){if(sheet)speech.start(seconds,sheet,text);},get speaking(){return speech.on;},
   dispose(){speech.reset();if(gone&&!skin.isDisposed())skin.onDisposeObservable.remove(gone);gone=null;sheet?.dispose();sheet=null;},
  };
 }

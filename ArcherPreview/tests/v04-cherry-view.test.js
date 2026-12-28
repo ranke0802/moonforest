@@ -70,6 +70,15 @@ test('the fallen petals go with the last tree that is drawn, and come back with 
  camera.alpha=Math.PI/2;scene.render();cherries.update(1);assert.equal(cherries.drawn('a'),false);assert.equal(fallen.isEnabled(false),false);
  camera.alpha=-Math.PI/2;scene.render();cherries.update(1);assert.equal(fallen.isEnabled(false),true);cherries.dispose();engine.dispose();
 });
+// User 2026-12-28, a picture of nothing but leaves: "캐릭터가 물체 뒤에 있지 않은 상태에서 화면을 가리는 경우 그냥 깨끗하게 보이도록 해줘".
+test('a crown the eye is in is gone altogether, one between the eye and her is seen through as before',async()=>{
+ const {engine,scene,camera,cherries}=await road({places:[{id:'lens',x:0,z:-7.7,yaw:0,scale:1}]}),ghost=scene.getMeshByName('v04-cherry-ghost');
+ camera.beta=1.05;camera.radius=9;scene.render();for(let i=0;i<30;i++)cherries.update(.05);
+ assert.equal(ghost.thinInstanceCount,1);assert.equal(ghost.material.alpha,0);assert.equal(ghost.isVisible,false,'and costs no draw');
+ camera.radius=15;scene.render();for(let i=0;i<40;i++)cherries.update(.05);
+ if(ghost.isEnabled(false)){assert.ok(Math.abs(ghost.material.alpha-CHERRY_VIEW.ghost)<1e-6);assert.equal(ghost.isVisible,true);}
+ cherries.dispose();engine.dispose();
+});
 test('the far trees are drawn from their own places, not from those of the crown that is seen through',async()=>{
  const {engine,scene,cherries}=await road();scene.render();cherries.update(1);
  const far=scene.getMeshByName('cherry-far'),ghost=scene.getMeshByName('v04-cherry-ghost');

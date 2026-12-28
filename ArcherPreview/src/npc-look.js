@@ -18,8 +18,21 @@ const PLAIN_INK_GAP=.32;
 // A face that is a net of its own: the edge of the jaw over the throat, none of the nose over the cheek.
 const FACE_INK_GAP=.025;
 const careOff=()=>globalThis.moonforestFaceCare===false||/[?&]faces=old\b/.test(globalThis.location?.search??'');
+// One look for every person of the story (user 2026-12-28: "엘레나 기준으로 맞춰줘. 통일감때문에 중요한 부분임."): the apprentice's own shade, line and brightness (v03/cast-direct.js PAINTED_LOOK), whatever
+// the model's file says. Before, three ways of painting stood side by side: hers and Joachim's, the paint alone (Milona, Jena, Vivian) and three bands of tone (everybody else).
+// What still differs is where a line may lie inside the figure (inkGap in applyNpcLook). ?look=old (or globalThis.moonforestOneLook=false before they are loaded) shows them as they were.
+export const PERSON_LOOK=Object.freeze({outline:true,outlinePixels:.6,interior:false,interiorStrength:0,brightness:.875,painted:true,ink:Object.freeze([.27,.165,.155])});
+// The sheets that were lifted to 1.2 under three bands are painted darker than hers (cheek 185 of 255 beside her 210 at her own .875): their middle band, 1.1, is what one saw of them, and gives 205.
+const DARK_PAINT=1.1;
+export const oneLook=()=>globalThis.moonforestOneLook??!/[?&]look=old\b/.test(globalThis.location?.search??'');
+export function personLook(value={}){
+ if(value.painted===true||!oneLook())return value;
+ const {plain,even,...own}=value;return {...own,...PERSON_LOOK,brightness:value.brightness===undefined||value.brightness>1?DARK_PAINT:PERSON_LOOK.brightness};
+}
+// monster-toon.js names its paint after the model's own: …-head-painted-unlit. Until 2026-12-28 the names were looked for without this, and no face or head was ever told from its body here.
+const PAINT_NAME=/-painted-unlit$/;
 const DEFAULT_NPC_LIGHT=new Vector3(-.35,.65,.75).normalize();
-export function npcLookProfile(value={}){return {toon:true,pbr:false,outline:value.outline!==false,outlinePixels:bounded(value.outlinePixels,0,4,.6),interior:value.interior!==false,interiorStrength:bounded(value.interiorStrength,0,1,.25),brightness:bounded(value.brightness,.1,3,1.2),...(Number(value.lineMost)>0?{lineMost:bounded(value.lineMost,0,4,1)}:{}),...(value.painted===true?{painted:true}:{}),...(value.plain===true?{plain:true,interior:false,interiorStrength:0}:{}),...(value.even===true?{even:true}:{}),...(Array.isArray(value.ink)?{ink:Object.freeze(value.ink.slice(0,3).map(v=>bounded(v,0,1,0)))}:{})};}
+export function npcLookProfile(value={}){return {toon:true,pbr:false,outline:value.outline!==false,outlinePixels:bounded(value.outlinePixels,0,4,.6),interior:value.interior!==false,interiorStrength:bounded(value.interiorStrength,0,1,.25),brightness:bounded(value.brightness,.1,3,1.2),...(Number(value.lineMost)>0?{lineMost:bounded(value.lineMost,0,4,1)}:{}),...(Number(value.inkGap)>0?{inkGap:bounded(value.inkGap,.0005,.32,.012)}:{}),...(Number(value.headGap)>0?{headGap:bounded(value.headGap,.0005,.32,.012)}:{}),...(value.painted===true?{painted:true}:{}),...(value.plain===true?{plain:true,interior:false,interiorStrength:0}:{}),...(value.even===true?{even:true}:{}),...(Array.isArray(value.ink)?{ink:Object.freeze(value.ink.slice(0,3).map(v=>bounded(v,0,1,0)))}:{})};}
 // A villager's face, where it is a net of its own (…-face) or a sheet over it (cast-life.js): one tone, between the two lighter ones of the rest of him, and no line within it (user 2026-12-26: the
 // tones broke over its facets). Hair, neck and clothes keep theirs. look.even: also a head that is one net with its hair (…-head: Jeffrey), and where the whole body is one net, all of it: the paint
 // of those has light and shade of its own.
@@ -72,7 +85,7 @@ export function applyNpcLook(asset,value={}, {root,referenceHeight=1.85,baseScal
  const cast=person&&inkScreenFadeEnabled()&&!careOff();
  // Supplied InteriorInk is a normal/depth screen contour, never albedo or
  // triangle-edge derivatives. Keep the older surface-style crease branch off.
- const look=npcLookProfile(value),faces=/-face$/,heads=/-(face|head)$/,parted=asset.meshes.some(mesh=>heads.test(mesh.material?.name??'')),face=mesh=>{const name=mesh?.material?.name??'';return faces.test(name)||look.even===true&&(parted?heads.test(name):true);},style={outline:look.outline&&look.outlinePixels>0,outlineWidth:look.outlinePixels,internal:false,internalStrength:0,brightness:1};
+ const one=cast&&oneLook()&&value.painted!==true,look=npcLookProfile(one?personLook(value):value),faces=/-face$/,heads=/-(face|head)$/,named=mesh=>{const name=mesh?.material?.name??'';return oneLook()?name.replace(PAINT_NAME,''):name;},parted=asset.meshes.some(mesh=>heads.test(named(mesh))),face=mesh=>{const name=named(mesh);return faces.test(name)||value.even===true&&(parted?heads.test(name):true);},style={outline:look.outline&&look.outlinePixels>0,outlineWidth:look.outlinePixels,internal:false,internalStrength:0,brightness:1};
  applyCharacterSurfaceStyle(asset,'npc');
  // Open cloth (sleeves, shawls, aprons) shows its inside instead of the black
  // outline hull behind it (2026-11-20, user: black shards at sleeves in gestures).
@@ -84,7 +97,11 @@ export function applyNpcLook(asset,value={}, {root,referenceHeight=1.85,baseScal
    mesh.metadata.outlinePixels=look.outlinePixels;
    mesh.metadata.outlineTint=look.ink?new Color3(...look.ink):cast?castOutline:npcOutline;
    if(look.lineMost)mesh.metadata.heroLineMost=look.lineMost;
-   if(cast&&!look.painted)mesh.metadata.inkGap=look.plain?PLAIN_INK_GAP:face(mesh.parent)?FACE_INK_GAP:CAST_INK_GAP;
+   // inkGap: a head of its own, as fine as Elena's (cast-direct.js INNKEEPER_LOOK), says itself how near the next surface may lie.
+   // one: her cloth's gap (character-outlines.js PAINTED_INK_GAP) where it said none of its own.
+   if(cast&&value.painted!==true){const gap=look.inkGap??(value.plain&&!one?PLAIN_INK_GAP:value.plain||face(mesh.parent)?FACE_INK_GAP:one?undefined:CAST_INK_GAP);if(gap)mesh.metadata.inkGap=gap;}
+   // headGap: the head alone, on a painted body whose cloth keeps the painted gap (cast-direct.js JOACHIM_LOOK).
+   if(look.headGap&&heads.test(named(mesh.parent)))mesh.metadata.inkGap=look.headGap;
    // 0.4 (user 2026-12-24: everybody else's line was heavier than Rika's): their hull takes her line, as wide and as pale as hers at the same
    // distance. A width of its own (.4 to .6 px whatever the distance, in full ink) was two to three times hers in play.
    // cast (0.4, user 2026-12-26: "얼굴 퀄리티 차이가 엘레나랑 다른 캐릭터 사이에 큰 격차가 있음"): a person's ink is Elena's and Joachim's: their brown, and none where a lock lies on the

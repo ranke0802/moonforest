@@ -16,6 +16,8 @@ import {elenaJournal} from '../src/v03/data/chapter2.js';
 import {HINGES,bonesOf} from '../src/v03/joint-settle.js';
 import {createMeter} from './helpers/joint-angles.js';
 import {Matrix} from '@babylonjs/core';
+import {skipWaits} from './helpers/skip-waits.js';
+skipWaits();
 
 (0,eval)(readFileSync(new URL('../scripts/check-penetration.js',import.meta.url),'utf8'));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),skins=body=>body.record.encounter.asset.meshes.filter(m=>m.getTotalVertices?.()&&m.skeleton&&!/outline|ink/i.test(m.name)&&!m.metadata?.moonforestOutline);
@@ -51,7 +53,8 @@ async function scene(t){
  t.after(()=>{director.dispose();for(const body of bodies.values())body.dispose();});
  return {director,bodies,frames(n){for(let i=0;i<n;i++){director.update(1/30);act?.draw(1/30,bodies);for(const body of bodies.values()){body.record.living?.update(1/30);body.record.cloth?.update(1/30);}}}};
 }
-const root=body=>body.record.encounter.actor,worst=(a,b,parts)=>Math.max(0,...checkPenetration(root(a),root(b)).parts.filter(row=>parts.test(row.part)).map(row=>row.depth));
+// How deep in him she is, measured once for a moment and then asked part by part.
+const root=body=>body.record.encounter.actor,depths=(a,b)=>{const rows=checkPenetration(root(a),root(b)).parts;return parts=>Math.max(0,...rows.filter(row=>parts.test(row.part)).map(row=>row.depth));};
 for(const [name,cue] of [
  ['on the arm he holds out (E22)',{set:'gate',cam:'hands',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'arm',at:[-.02,.72,170]}}],
  ['on his breast where he fell (E30)',{set:'fallen',cam:'near',e:{pose:'kneelLow',look:'arm'}}],
@@ -60,7 +63,7 @@ for(const [name,cue] of [
  for(let moment=0;moment<8;moment++){
   s.frames(13);const hands=['Left','Right'].map(side=>reach(e,j,side));
   for(const d of hands)assert.ok(d<.016,moment+': '+hands.map(v=>(v*100).toFixed(1)+' cm').join(', '));
-  assert.ok(worst(e,j,/^(hand|arm)/)<=.022,moment+": hands in him");assert.ok(worst(e,j,/^(head|body|leg)/)<=.012,moment+": she in him");
+  const worst=depths(e,j);assert.ok(worst(/^(hand|arm)/)<=.022,moment+": hands in him");assert.ok(worst(/^(head|body|leg)/)<=.012,moment+": she in him");
  }
 });
 // User 2026-12-26: "천 묶을때 손가락 관통함. 어깨 자세 불편해보임." Every time she ties the ribbon: an end is between the fingers of each hand until the knot is drawn, no finger is in his arm, his armour or
@@ -73,7 +76,7 @@ for(const [name,{cues},wide] of [['kneeling at his side (E22)',told('c2-meet','�
  for(let time=0;time<5.6;){
   const n=time?7:1;s.frames(n);time+=n/30;const ends=root(e).getScene().getMeshByName('v04-ribbon-ends'),held=!!ends?.isEnabled(false);
   if(held&&time>.1){seen++;const p=ends.getVerticesData('position'),row=6;for(const [k,side] of [[0,'Left'],[1,'Right']]){const at=(k*16+12)*row,end=[(p[at]+p[at+3])/2,(p[at+1]+p[at+4])/2,(p[at+2]+p[at+5])/2];let near=9;for(const v of handOf(e,side))near=Math.min(near,gap(v,end));assert.ok(near<.014,`${time.toFixed(1)}: ${side} holds nothing, ${(near*100).toFixed(1)} cm`);}}
-  const inHim=worst(e,j,/^hand/);deep=Math.max(deep,inHim);assert.ok(inHim<=.003,time.toFixed(1)+': fingers in him '+inHim);assert.ok(worst(e,j,/^arm/)<=(wide?.022:.012),time.toFixed(1)+': a sleeve in him '+worst(e,j,/^arm/));if(time>.25)assert.ok(worst(e,j,/^(head|body|leg)/)<=.02,time.toFixed(1)+': she in him '+worst(e,j,/^(head|body|leg)/));
+  const worst=depths(e,j),inHim=worst(/^hand/);deep=Math.max(deep,inHim);assert.ok(inHim<=.003,time.toFixed(1)+': fingers in him '+inHim);assert.ok(worst(/^arm/)<=(wide?.022:.012),time.toFixed(1)+': a sleeve in him '+worst(/^arm/));if(time>.25)assert.ok(worst(/^(head|body|leg)/)<=.02,time.toFixed(1)+': she in him '+worst(/^(head|body|leg)/));
   const a=meter();for(const k of ['L','R']){low=Math.min(low,time>.3&&time<4.2?a[k+'.elbow']:180);high=Math.max(high,a[k+'.armLift']);assert.ok(Math.abs(a[k+'.wristFlex'])<42&&Math.abs(a[k+'.wristSide'])<26,time.toFixed(1)+' '+k+' wrist '+a[k+'.wristFlex'].toFixed(0)+' '+a[k+'.wristSide'].toFixed(0));}
   assert.ok(his);
  }

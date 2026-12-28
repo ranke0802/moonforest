@@ -53,7 +53,7 @@ function petalMesh(name,scene,color){
 }
 export function createCherryRoad({world,scene,places,season='bloom',random=Math.random,load=loadOwnedModel,day=()=>1,shadows=wantsShadows(),told=()=>false,ground=(x,z)=>world.terrain?.heightAt?.(x,z)??0}){
  const controller=new AbortController(),casters=[];
- let asset=null,near=null,far=null,ghost=null,shade=null,ghostAlpha=1,tries=0,petals=null,fallen=null,disposed=false,clock=0,drift=[],observer=null,lens=null,lensBox={},last=0,hourLight=-1,aheadX=0,aheadZ=0;
+ let asset=null,near=null,far=null,ghost=null,shade=null,ghostAlpha=1,atLens=false,tries=0,petals=null,fallen=null,disposed=false,clock=0,drift=[],observer=null,lens=null,lensBox={},last=0,hourLight=-1,aheadX=0,aheadZ=0;
  const rows=places.map(p=>({...p,y:(p.y??ground(p.x,p.z))-.05,how:-1,share:0})),buffers={shade:new Float32Array(places.length*16),near:new Float32Array(rows.length*16),far:new Float32Array(rows.length*16),ghost:new Float32Array(rows.length*16)},shares=new Float32Array(rows.length).fill(1);
  for(const row of rows){row.matrix=new Float32Array(16);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,row.yaw,Q);Matrix.ComposeToRef(S.setAll(row.scale),Q,P.copyFromFloats(row.x,row.y,row.z),M);M.copyToArray(row.matrix);}
  const settled=plant();
@@ -88,12 +88,14 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   if(!asset&&++tries<3){setTimeout(()=>{if(!disposed&&!scene.isDisposed)void plant();},5000*tries);return;}
   console.warn('[MoonForest 0.4] cherry trees unavailable',error);
  });}
+ // The eye in a crown or at its very edge: everything it sees is that crown.
+ const inside=(row,eye,room)=>{const R=CHERRY_VIEW.crown*row.scale;return Math.hypot(eye.x-row.x,eye.z-row.z)<R+room&&eye.y>row.y+2.3*row.scale-1&&eye.y<row.y+7*row.scale+1;};
  // Whether a crown stands in the way from the eye to its subject.
  function hides(row,eye,at){
   const R=CHERRY_VIEW.crown*row.scale,low=row.y+2.3*row.scale,high=row.y+7*row.scale,dx=at.x-eye.x,dz=at.z-eye.z,l=dx*dx+dz*dz||1e-6,k=Math.max(0,Math.min(.92,((row.x-eye.x)*dx+(row.z-eye.z)*dz)/l));
   if(lens&&crownShare(lens,row.x,(low+high)/2,row.z,R,lensDepth(lens,at.x,at.y,at.z)-CROWN_SHARE.nearer)>(row.how===2?CROWN_SHARE.back:CROWN_SHARE.out))return true;
   // Right at the lens, beside the view of her: one flat pink corner of a leaf over the first picture that is played (2026-12-24).
-  if(Math.hypot(eye.x-row.x,eye.z-row.z)<R+1.6&&eye.y>low-1&&eye.y<high+1)return true;
+  if(inside(row,eye,1.6))return true;
   if(Math.hypot(eye.x+dx*k-row.x,eye.z+dz*k-row.z)>R)return false;const y=eye.y+(at.y-eye.y)*k;return y>low-.4&&y<high;
  }
  // Past this a tree is the colour of the fog and nothing else.
@@ -104,6 +106,8 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   lens=view!==true&&camera.getViewMatrix?readLens(camera,scene.getEngine().getAspectRatio(camera),lensBox):null;
   for(const row of rows){const d=Math.hypot(row.x-eye.x,row.z-eye.z),how=d>end+5*row.scale||d>CHERRY_VIEW.shade&&behindEye(m,row)?3:view!==true&&d<26&&hides(row,eye,at)?2:(row.how===1?d<CHERRY_VIEW.back:d<CHERRY_VIEW.near)?1:0;const share=casts&&how!==3&&shadesMap(world.lighting,row)?shadeShare(Math.hypot(row.x-at.x,row.z-at.z),row.scale,world.villageVisibility?.touch===true):0;if(share!==row.share){row.share=share;moved=true;}if(how!==row.how){row.how=how;changed=true;}}
   if(moved&&shade){let e=0;for(const row of rows)if(row.share>0){buffers.shade.set(row.matrix,16*e);shares[e++]=row.share;}show(shade,e);if(e)shade.thinInstanceBufferUpdated(shadowFadeAttribute);world.lighting?.invalidateStaticShadows?.();}
+  // Such a one is gone altogether, not a veil over the whole picture (user 2026-12-28: "캐릭터가 물체 뒤에 있지 않은 상태에서 화면을 가리는 경우 그냥 깨끗하게 보이도록").
+  let veil=false;for(const row of rows)if(row.how===2&&inside(row,eye,atLens?1.6:.8)){veil=true;break;}atLens=veil;
   if(!changed)return;for(const row of rows){if(row.how===2)buffers.ghost.set(row.matrix,16*c++);else if(row.how===1)buffers.near.set(row.matrix,16*a++);else if(row.how===0)buffers.far.set(row.matrix,16*b++);}
   if(c&&!ghost.thinInstanceCount)ghostAlpha=.9;
   show(near,a);show(far,b);show(ghost,c);
@@ -138,7 +142,7 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   if((clock-=dt)<=0){clock=CHERRY_VIEW.sort;sort();
    // Unlit petals follow the hour.
    const light=Math.max(.16,Math.min(1,day()));if(petals&&Math.abs(light-hourLight)>.03){hourLight=light;petals.material.emissiveColor.set(.98*light,.80*light,.85*light);fallen.material.emissiveColor.set(.93*light,.72*light,.78*light);}}
-  if(ghost?.isEnabled(false)&&ghostAlpha>CHERRY_VIEW.ghost){ghostAlpha=Math.max(CHERRY_VIEW.ghost,ghostAlpha-dt*3.2);ghost.material.alpha=ghostAlpha;}
+  if(ghost?.isEnabled(false)){const to=atLens?0:CHERRY_VIEW.ghost;if(ghostAlpha!==to){ghostAlpha=ghostAlpha>to?Math.max(to,ghostAlpha-dt*(atLens?8:3.2)):Math.min(to,ghostAlpha+dt);ghost.material.alpha=ghostAlpha;ghost.isVisible=ghostAlpha>.01;}}
   blow(dt);
  }
  return {

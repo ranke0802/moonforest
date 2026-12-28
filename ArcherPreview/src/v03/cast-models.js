@@ -190,7 +190,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   const direct=castSpec(key)??null,assetId=direct?.id??CAST_MODELS[key];
   if(!assetId)return fallback(scene,key,{id});
   const spec=ACTOR_VISUALS[key]??{label:key,height:1.7},scale=(spec.height??1.7)/(direct?.height??MODEL_HEIGHT);
-  let eyes=null,directWorld=null,lighter=null,line=null,life=null,attention=null,attended=0,heeds=false,heedLeft=1.5,talked=false;
+  let eyes=null,directWorld=null,lighter=null,line=null,life=null,attention=null,fixed=false,further=0,attended=0,heeds=false,heedLeft=1.5,talked=false;
   const instanceId=`v03-cast-${String(id).replace(/[^A-Za-z0-9._:-]/g,'-')}-${++serial}`;
   let pose=null,ready=false,disposed=false,npc=null,block=null,wake=null,overlay=null,overlayEvery=0;
   let clock=Math.random()*4,watch=null,gaze=null,calm=null,run=null,calmWeight=CALM.rest,stance=null,stanceWeight=1,gazeWeight=0,releaseAt=0,time=0,pending=0;const eye=new Vector3();
@@ -218,12 +218,12 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    if(!scene.isDisposed)setTimeout(()=>{if(!disposed&&!scene.isDisposed)void spawn();},++attempts<=RETRY_LIMIT?RETRY_MS*attempts:LATE_RETRY_MS)?.unref?.();
   };
   // The face on the pose of this frame. at: somebody to look at, by the neck of living-face.js; undefined: the gaze below has done it.
-  const alive=(record,dt,may,at)=>{const living=record.living;if(!living)return;living.set(may);if(at!==undefined)living.watch(at,NECK);living.update(dt);};
+  const alive=(record,dt,may,at)=>{const living=record.living;if(!living)return;living.set(may);if(at!==undefined)living.watch(at,NECK,at&&at===attention?further:0);living.update(dt);};
   // Pose the root directly: the shared runtime's own setters refuse records
   // once its map bookkeeping moves on, and this actor is owned by the story.
   const apply=record=>{const root=record.encounter.actor,yaw=pose.yaw,p=pose.position;root.position.copyFromFloats(p[0],p[1],p[2]);root.rotationQuaternion?.copyFromFloats(0,Math.sin(yaw/2),0,Math.cos(yaw/2));root.computeWorldMatrix(true);};
   // Behaviour state (all per actor, no per-frame allocation).
-  const live={people:null,walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,actualSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',turning:false,clip:IDLE,from:null,fromTime:0,fade:0,fromStill:false,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},around:null,pushed:false,roam:null,talking:false,talkIndex:0,yaw:null,face:null};
+  const live={people:null,walkYaw:null,walkHeight:null,walkSpeed:WALK_SPEED,actualSpeed:WALK_SPEED,route:null,routeIndex:0,gestureLeft:0,mode:'idle',turning:false,clip:IDLE,from:null,fromTime:0,fade:0,fromStill:false,clipTime:0,next:2+Math.random()*4,target:{x:0,z:0},around:null,pushed:false,roam:null,talking:false,talkIndex:0,yaw:null,face:null,stand:null,turnsIn:false,free:null};
   const skip=SKIP_CLIPS[assetId];
   const profile=CAST_PROFILES[key]??DEFAULT_PROFILE;
   const notice=profile.notice??NOTICE;
@@ -348,6 +348,11 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     }
     return;
    }
+   // He keeps this place (stand()): turned to somebody, or just come, he steps round until he looks out again.
+   if(live.stand!==null&&live.mode!=='walk'&&live.gestureLeft<=0){
+    const off=Math.abs(wrap(live.stand-live.yaw));
+    if(canWalkTurn?off>=(live.turning?TURN_STEP_STOP:PROXIMITY_TURN_START):off>.02){if(canWalkTurn){live.turning=true;play(record,WALK);}turnToward(live.stand,dt*.80);return;}
+   }
    if(live.turning){live.turning=false;if(live.mode!=='walk')play(record,base);}
    settleFidget(record);
    if(live.gestureLeft>0){live.gestureLeft-=dt;if(live.gestureLeft<=0)chooseIdle(record);return;}
@@ -356,14 +361,14 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     const tx=live.target.x-pose.position[0],tz=live.target.z-pose.position[2],far=Math.hypot(tx,tz)||1e-6,gap=far-(live.pushed?PASS.near:0);live.pushed=false;
     // A route (walkTo via): the next corner follows on without stopping.
     if(gap<.15&&live.route&&++live.routeIndex<live.route.length){const p=live.route[live.routeIndex];live.target.x=p.x;live.target.z=p.z;live.next=20;if(!(run?.weight>.5))return;return behave(record,dt);}
-    if(gap<.15||live.next<=0){live.route=null;if(live.walkYaw!==null){live.yaw=live.walkYaw;pose.yaw=live.walkYaw;live.walkYaw=null;}scriptedWalk=false;chooseIdle(record);return;}
+    if(gap<.15||live.next<=0){live.route=null;const turnsIn=live.turnsIn&&live.walkYaw!==null;if(turnsIn)live.stand=live.walkYaw;else if(live.walkYaw!==null){live.yaw=live.walkYaw;pose.yaw=live.walkYaw;}live.walkYaw=null;scriptedWalk=false;chooseIdle(record);if(turnsIn&&canWalkTurn){live.turning=true;play(record,WALK);}return;}
     const aligned=turnToward(Math.atan2(tx,tz),dt);const pace=live.walkYaw!==null?live.walkSpeed:WALK_SPEED*profile.walkRate*easy,
      // A runner takes a bend without slowing down to a creep.
      speed=aligned||run?.weight>.5&&Math.abs(wrap(Math.atan2(tx,tz)-live.yaw))<.9?pace:pace*.35,step=Math.min(far,speed*dt);
     let x=pose.position[0]+tx/far*step,z=pose.position[2]+tz/far*step;
     // He goes round whoever stands in his way (walkTo around): out on the edge of their place, always a little to one side.
     let n=live.around?live.around(crowd):0;if(live.people)n=live.people(crowd,n);stepTo.x=x;stepTo.z=z;stepFrom.x=pose.position[0];stepFrom.z=pose.position[2];
-    if(n>0&&blockBodies(stepTo,stepFrom,crowd,n)>0){stepTo.x=x+tz/far*PASS.aside*step;stepTo.z=z-tx/far*PASS.aside*step;blockBodies(stepTo,stepFrom,crowd,n);x=stepTo.x;z=stepTo.z;live.pushed=true;}
+    if(n>0&&blockBodies(stepTo,stepFrom,crowd,n)>0){stepTo.x=x+tz/far*PASS.aside*step;stepTo.z=z-tx/far*PASS.aside*step;blockBodies(stepTo,stepFrom,crowd,n);x=stepTo.x;z=stepTo.z;live.pushed=true;if(live.free&&!live.free(x,z)){x=stepFrom.x;z=stepFrom.z;}}
     if(live.walkYaw===null&&!scriptedWalk&&live.roam?.free&&!live.roam.free(x,z)){chooseIdle(record);return;}
     pose.position[0]=x;pose.position[2]=z;pose.position[1]=(live.walkHeight??live.roam?.heightAt)?.(x,z)??pose.position[1];
     live.actualSpeed=dt>1e-5?step/dt:pace;
@@ -373,7 +378,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
     }
     return;
    }
-   if(live.next<=0){if(!(live.roam&&Math.random()<profile.roamChance&&chooseWalk(record)))chooseIdle(record);}
+   if(live.next<=0){if(!(live.roam&&live.stand===null&&Math.random()<profile.roamChance&&chooseWalk(record)))chooseIdle(record);}
   }
   const actor={
    tick(dt,force=false){
@@ -420,7 +425,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
      // On the bench, with the reins (wagon-reins.js: `rides`), he looks about, breathes and turns to whom he speaks; under any other pose of the story he is told what to do. Until 2026-12-26
      // the reins counted as such a pose, and he sat there like a doll ("엘레나는 깜빡이고 자연스러운데 생활반응도 없음").
      const talks=record.living?.speaking===true;if(talks)attended=LOOK_AFTER;else attended-=dt;if((heedLeft-=dt)<=0){heeds=!heeds;const row=HEED[talks?'speaks':'listens'][heeds?0:1];heedLeft=row[0]+Math.random()*row[1];}else if(talks&&!talked){heeds=true;heedLeft=HEED.speaks[0][0]+Math.random()*HEED.speaks[0][1];}talked=talks;
-     alive(record,dt,overlay&&!overlay.rides?LAID:SEATED,attention&&(overlay&&!overlay.rides?attended>0:heeds)?attention:null);
+     alive(record,dt,overlay&&!overlay.rides?LAID:SEATED,attention&&(fixed||(overlay&&!overlay.rides?attended>0:heeds))?attention:null);
      return;
     }
     const cur=length(record,live.clip)||4,w=live.fade>0?1-live.fade/FADE:1;
@@ -487,7 +492,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    },
    place(x,y,z,yaw=0){
     if(sleeping)actor.tick(0,true);
-    scriptedWalk=false;live.route=null;live.turning=false;
+    scriptedWalk=false;live.route=null;live.turning=false;live.stand=null;
     pose={position:[x,y,z],yaw};live.yaw=yaw;if(live.roam){live.roam.home.x=x;live.roam.home.z=z;}if(live.mode==='walk')live.mode='idle';
     if(block)return block.place(x,y,z,yaw);
     if(wake){const resolve=wake;wake=null;resolve();}
@@ -502,8 +507,10 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // speed: metres a second (the clip keeps step with it).
    // via: corners ({x,z}) to pass on the way, in order (a navigation path).
    // around(list): fills list with (x, z, radius) of people to go round and returns how many (body-block.js); asked every step.
-   walkTo(x,z,{yaw=null,heightAt=null,speed=WALK_SPEED,via=null,around=null}={}){
-    if(!pose)return;live.around=around;live.pushed=false;
+   // turn: he steps round to yaw where he stops and keeps looking there (stand()), instead of being turned at once. free(x,z): where he may be
+   // pushed as he goes round somebody; elsewhere he waits.
+   walkTo(x,z,{yaw=null,heightAt=null,speed=WALK_SPEED,via=null,around=null,turn=false,free=null}={}){
+    if(!pose)return;live.around=around;live.pushed=false;live.stand=null;live.turnsIn=turn;live.free=free;
     if(sleeping)actor.tick(0,true);
     live.route=via?.length?[...via,{x,z}]:null;live.routeIndex=0;
     const first=live.route?.[0];
@@ -513,6 +520,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    },
    // Everybody else on the map, for whatever way he goes (his stroll too): people(list, n) adds theirs from n on and returns how many.
    people(fn){live.people=typeof fn==='function'?fn:null;},
+   // He stays where he is and looks that way whenever nobody is by him (no stroll); null: he goes about again.
+   stand(yaw=null){live.stand=Number.isFinite(yaw)?yaw:null;},
    // Another pace on the way he is on.
    pace(speed){live.walkSpeed=speed;},
    get walking(){return live.mode==='walk'&&live.walkYaw!==null;},get yaw(){return pose?.yaw;},
@@ -527,7 +536,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // runs every frame.
    overlay(fn){if(sleeping)actor.tick(0,true);overlay=typeof fn==='function'?fn:null;overlayEvery=0;},
    // See `drive` and `layer` above; null gives the body back. A stroll goes on from where it was left.
-   drive(d){if(drive===d)return;if(sleeping)actor.tick(0,true);drive=d??null;live.route=null;live.walkYaw=null;scriptedWalk=false;live.turning=false;if(live.mode==='walk')live.mode='idle';live.next=1.5;},
+   drive(d){if(drive===d)return;if(sleeping)actor.tick(0,true);drive=d??null;live.route=null;live.walkYaw=null;live.stand=null;scriptedWalk=false;live.turning=false;if(live.mode==='walk')live.mode='idle';live.next=1.5;},
    get driven(){return drive!==null;},
    layer(fn){layer=typeof fn==='function'?fn:null;},get layered(){return layer!==null;},
    slow(rate=1){easy=rate;},
@@ -565,7 +574,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // Speaks: the mouth moves for so many seconds (living-face.js); 0: is silent. mood: the face for this line.
    speak(seconds,mood=null,text=null){npc?.get?.(instanceId)?.living?.speak?.(seconds,mood,text);},
    // Whom somebody held in a seat (hold()) looks at while he speaks and a moment after, a point in the world; null: the road before him.
-   look(at=null){attention=at;},
+   // keep: he does not take his eyes off it (else he looks and looks away, as one does with company); further: radians his shoulders are turned to it.
+   look(at=null,{keep=false,further:more=0}={}){attention=at;fixed=keep;further=more;},
    // The middle between his eyes, in the world (eye-line.js); false while there is no body to have them.
    eyes(out){
     const record=npc?.get?.(instanceId),own=record?.ready?eyes??=record.living?.eyes??createEyes(record.encounter.asset.transformNodes,key==='apprentice-elena'?'elena':key):null;if(!own||!pose)return false;

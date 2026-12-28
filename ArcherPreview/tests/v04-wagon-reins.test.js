@@ -8,7 +8,7 @@ import {GLTFLoader} from '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import {createDirectCastWorld} from '../src/v03/cast-direct.js';
 import {createPartyBody} from '../src/v03/party/party-body.js';
 import {WAGON_SEAT} from '../src/v03/wagon-model.js';
-import {createReinsGrip,createReinsman,createWagonReins} from '../src/v03/wagon-reins.js';
+import {TURN,createReinsGrip,createReinsman,createWagonReins} from '../src/v03/wagon-reins.js';
 import {createWagonHorse} from '../src/v03/wagon-horse.js';
 import {bareCast,decoders} from './helpers/cast-rig.js';
 
@@ -89,6 +89,26 @@ test('the pose is over his seated clip while he drives and gone when he does not
  man.drive(b);assert.equal(a.visual.over,null);assert.equal(typeof b.visual.over,'function');man.leave();assert.equal(b.visual.over,null);assert.equal(held.at(-1),null);
  // Thrown off the bench: the fall lays its own pose over him first.
  man.drive(a);const fall=()=>{};a.visual.overlay(fall);man.letGo();man.leave();assert.equal(a.visual.over,fall);
+});
+
+// 2026-12-28 (user: "늑대오는거 발견하고 늑대를 봐야함"): his shoulders come round to what he looks at; the reins stay in his fists and off the horse.
+test('turned aside on his bench: a part of the way and no farther, slowly, with the reins in both fists and clear of the horse',async t=>{
+ const s=await stage(t),{driver,reins}=s,{root,record}=driver,asset=record.encounter.asset,node=name=>asset.transformNodes.find(one=>one.name==='mixamorig:'+name),heading=()=>{const m=node('Spine2').getWorldMatrix().m;return Math.atan2(m[8],m[10]);};
+ let pose=null;const man=createReinsman(()=>reins),member={visual:{overlay(fn){pose=fn;}}},frame=()=>{man.drive(member,0);driver.pose(0);pose(root,asset,1/30);for(const one of asset.transformNodes)one.computeWorldMatrix(true);reins.update();};
+ for(let i=0;i<10;i++)frame();const ahead=heading();
+ for(const angle of [1.55,-1.55]){
+  man.face(0);for(let i=0;i<75;i++)frame();let was=heading(),most=0;for(let i=0;i<75;i++){assert.ok(Math.abs(man.face(angle))<=TURN.most+1e-9);frame();const now=heading();most=Math.max(most,Math.abs(now-was));was=now;}
+  const by=heading()-ahead;assert.ok(Math.abs(by-Math.sign(angle)*TURN.most)<.03,`${angle}: ${by.toFixed(3)}`);assert.ok(most<5*Math.PI/180,'in one frame '+(most*180/Math.PI).toFixed(1));assert.ok(Math.abs(man.face(angle)-TURN.most)<.01);
+  assert.equal(reins.held,true);
+  for(const [clip,k] of [['Horse_Walk',.2],['Horse_Walk',.7],['Horse_Nervous',.3],['Horse_Nervous',.8],['Horse_Rear',.4],['Horse_Rear',.9]]){
+   s.at(clip,k);reins.update();const skin=skinOf(s.skin);
+   for(let side=0;side<2;side++){const first=side*POINTS,name=side?'RightHand':'LeftHand';assert.ok(Vector3.Distance(s.point(first+FRONT+BACK-1),node(name+'Middle1').getAbsolutePosition())<.075,clip+': out of his '+name);
+    for(let i=0;i<FRONT+BACK-1;i++){const P=s.point(first+i),half=P.add(s.point(first+i+1)).scaleInPlace(.5);for(const one of [P,half]){const d=clearance(skin,one);assert.ok(d>.002,`${angle} ${clip} ${k}: ${(d*100).toFixed(1)} cm at ${side?'right':'left'} ${i}`);}}}
+  }
+ }
+ man.face(0);for(let i=0;i<90;i++)frame();assert.ok(Math.abs(heading()-ahead)<.02,'and back to the road');
+ // Off the bench: whoever drives next begins straight.
+ man.face(1.55);for(let i=0;i<60;i++)frame();man.letGo();assert.equal(man.face(0),0);
 });
 
 test('the wagon horse of the game brings them and takes them away with it: three visits, nothing kept; the ridden horse has its own',async t=>{

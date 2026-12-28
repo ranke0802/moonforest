@@ -27,8 +27,8 @@ test('shipped direct cast models: KTX2 colour, Meshopt, one skin, the cast clip 
   assert.deepEqual(new Set(doc.extensionsRequired),new Set(['KHR_texture_basisu','EXT_meshopt_compression']),key);
   assert.equal(doc.skins.length,1,key);
   // Chapter 2's two wear their own paintings (0.4): a sheet of their own for the face, 2048 at most. The coachman's and Halian's
-  // faces were drawn anew on a sheet of 1024 (2026-12-24).
-  assert.equal(doc.images.length,spec.look.painted||['driver','chief-son'].includes(key)?2:1,key);
+  // faces were drawn anew on a sheet of 1024 (2026-12-24); a villager with a new head has one of 1024 for it (2026-12-28).
+  assert.equal(doc.images.length,spec.look.painted||spec.resident||['driver','chief-son'].includes(key)?2:1,key);
   const clips=new Set(doc.animations.map(a=>spec.clips?.[a.name]??a.name));
   for(const clip of key==='vivian'?['Idle_Stand','Casual_Walk']:BASE)assert.ok(clips.has(clip),`${key}: ${clip}`);
   // Push_Wagon (2026-12-02, user): both hands on the wagon when it is righted.

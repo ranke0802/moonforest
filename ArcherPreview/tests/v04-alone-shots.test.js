@@ -31,6 +31,15 @@ test('over her shoulder she and what she sees are both in the picture; then her 
   g.shots.end();g.same();
  }
 });
+// 2026-12-28: her face is reckoned lower than her head's top is (story.js RIKA_FACE); what is seen over her shoulder still goes over the hair.
+test('where her face is and where her head ends are two heights: over the shoulder by the one, her own shot by the other',()=>{
+ const eyeOf=options=>{const camera={...VIEW},player={position:{x:0,y:0,z:0},rotation:{y:0}},shots=createTalkShots({api:{world:{camera,riding:{active:false},terrain:{heightAt:()=>0},navigation:{segmentClear:()=>true,free:()=>true}},getPlayer:()=>player,forwardYaw:()=>0},reduced:()=>true,...options}),y=()=>shots.cameraFocus.y+camera.radius*Math.cos(camera.beta);
+  assert.equal(shots.alone({x:0,z:12},LINES),true);const over=y();shots.line('나',1,2,'hero');assert.equal(shots.shot,'hero');const hero=y(),mark=shots.cameraFocus.y;shots.end();return {over,hero,mark};};
+ const both=eyeOf({heroHeight:()=>1.7}),two=eyeOf({heroHeight:()=>1.5,heroTop:()=>1.7}),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' '+b);
+ near(two.over,both.over);near(both.hero-two.hero,.2);near(both.mark-two.mark,.2);
+ // Whoever is played in chapter 2 has one height for both.
+ const elena=eyeOf({heroHeight:()=>1.6});near(both.over-elena.over,.1);near(both.hero-elena.hero,.1);
+});
 test('what she sees may walk: the picture goes with it, nothing is held after the talk',()=>{
  const g=place(),bear={x:0,z:10};g.shots.alone(bear,LINES);const alpha=g.camera.alpha,e=g.eye();bear.x=4;for(let i=0;i<120;i++)g.shots.update(1/30);
  assert.ok(Math.abs(g.camera.alpha-alpha)>.2);const f=g.shots.cameraFocus,now=g.eye();assert.ok(Math.hypot(now.x-e.x,now.z-e.z)<.01,'the eye stands');

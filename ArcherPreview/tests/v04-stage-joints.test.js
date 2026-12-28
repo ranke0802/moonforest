@@ -36,7 +36,7 @@ function meterOf(asset,hinge){
  const meter=createMeter(nodes,{flexTo:hinge&&{L:hinge[0],R:hinge[1]}}),world=()=>{for(const one of all)one.node.computeWorldMatrix(true);return i=>all[i].node.getWorldMatrix().m;};
  // A forearm with joints of its own spreads the hand's turn along itself (arm-anatomy.js): what the wrist has is not at the wrist.
  const spread=(asset.transformNodes??[]).some(node=>/arm_f1L$/.test(node.name));
- return {measure(){const out=meter.measure(world());if(spread)for(const key of ['L.twistAtWrist','R.twistAtWrist'])if(Math.abs(out[key])<=80)out[key]=0;return out;},turns(){world();const kept=all.map(one=>Array.from(one.node.getWorldMatrix().m));return meter.turns(i=>kept[i]);}};
+ return {measure(){const out=meter.measure(world());if(spread)for(const key of ['L.twistAtWrist','R.twistAtWrist'])if(Math.abs(out[key])<=80)out[key]=0;return out;},/* of the pose measure() has just laid out */turns(){const kept=all.map(one=>Array.from(one.node.getWorldMatrix().m));return meter.turns(i=>kept[i]);}};
 }
 const wrong=angles=>Object.keys(angles).filter(key=>typeof angles[key]==='number').map(key=>[key,angles[key],over(key,angles[key],angles)]).filter(row=>row[2]>.6);
 async function put(t,{fallen=false}={}){

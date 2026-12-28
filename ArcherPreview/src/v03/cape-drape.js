@@ -7,6 +7,7 @@
 // Lifetime: one per body, with its nodes. No allocation per frame; one table for every body, unpacked when the first is made.
 import TABLE from './data/elena-cape-drape.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {length2} from './plain-length.js';
 
 const SHARES=Object.freeze([0,.15,.4,.7]),UNIT=10,MORE=1.45;   // the table's places are in decimetres, so that they weigh as much as the turns beside them
 const chestTurn=new Quaternion(),armTurn=new Quaternion(),inverse=new Quaternion(),part=new Quaternion(),swing=new Quaternion(),twist=new Quaternion(),turn=new Quaternion(),trail=new Quaternion(),mix=new Quaternion();
@@ -71,7 +72,7 @@ export function createCapeDrape(nodes){
      for(let b=0;b<body.length;b++){const under=body[b];let x=0,y=0,z=0;
       for(let i=5;i<under.length;i+=5){const m=worlds[under[i]],w=under[i+1],p=under[i+2],q=under[i+3],r=under[i+4];x+=w*(p*m[0]+q*m[4]+r*m[8]+m[12]);y+=w*(p*m[1]+q*m[5]+r*m[9]+m[13]);z+=w*(p*m[2]+q*m[6]+r*m[10]+m[14]);}
       v.copyFromFloats(x,y,z).subtractInPlace(chest.getAbsolutePosition()).rotateByQuaternionToRef(inverse,v);v.scaleInPlace(1/size).subtractInPlace(place);
-      const past=Math.hypot(v.x*under[4]-v.z*under[2],v.y),push=Math.min((under[1]+v.x*under[2]+v.z*under[4])*MORE,.09)*Math.max(0,Math.min(1,(.16-past)/.06));if(push>most){most=push;nx=under[2];nz=under[4];}}
+      const past=length2(v.x*under[4]-v.z*under[2],v.y),push=Math.min((under[1]+v.x*under[2]+v.z*under[4])*MORE,.09)*Math.max(0,Math.min(1,(.16-past)/.06));if(push>most){most=push;nx=under[2];nz=under[4];}}
      if(most>0){place.x+=nx*most;place.z+=nz*most;place.rotateByQuaternionToRef(stand,node.position);}
     }
     stand.multiplyToRef(turn,node.rotationQuaternion);node.rotationQuaternion.normalize();node.markAsDirty();

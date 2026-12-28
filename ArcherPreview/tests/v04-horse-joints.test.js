@@ -8,6 +8,8 @@ import {GLTFLoader} from '@babylonjs/loaders/glTF/2.0/glTFLoader.js';
 import '@babylonjs/loaders/glTF/index.js';
 import {createWagonHorse} from '../src/v03/wagon-horse.js';
 import {decoders} from './helpers/cast-rig.js';
+import {skipWaits} from './helpers/skip-waits.js';
+skipWaits();
 
 const UNIT=2.05/87; // metres in a unit of the model
 async function stand(t,{mounted=false}={}){

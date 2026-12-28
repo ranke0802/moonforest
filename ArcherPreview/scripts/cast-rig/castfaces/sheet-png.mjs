@@ -1,0 +1,6 @@
+// sheet-png.mjs OUTDIR a.ktx2 … : sheets of the faces unpacked to OUTDIR/a.png, for softmouth.py (SOFT_SHEET) and mouth-measure.py. PACK: a folder that has sharp and ktx2-encoder in node_modules.
+import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';import {pathToFileURL} from 'node:url';
+const home=path.resolve(process.env.PACK||'.'),sharp=createRequire(path.join(home,'x.js'))('sharp'),dir=path.join(home,'node_modules/ktx2-encoder/dist'),files=fs.readdirSync(dir,{recursive:true}).filter(f=>/wasm$|basis.*js$/.test(f)),of=rule=>path.join(dir,files.find(f=>rule.test(f))),mod=await import(pathToFileURL(of(/basis_encoder.*js$/)).href);
+const B=await (mod.default??mod)({wasmBinary:fs.readFileSync(of(/wasm$/))});B.initializeBasis();
+const [,,out,...list]=process.argv;fs.mkdirSync(out,{recursive:true});
+for(const file of list){const k=new B.KTX2File(new Uint8Array(fs.readFileSync(file)));k.startTranscoding();const width=k.getWidth(),height=k.getHeight(),px=new Uint8Array(k.getImageTranscodedSizeInBytes(0,0,0,13));k.transcodeImage(px,0,0,0,13,0,-1,-1);await sharp(Buffer.from(px),{raw:{width,height,channels:4}}).png().toFile(path.join(out,path.basename(file,'.ktx2')+'.png'));k.close();k.delete();}

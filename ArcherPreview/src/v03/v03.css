@@ -625,7 +625,6 @@ html[data-edition="moonforest-0.4"] #app>#boss-hud.boss-hud[data-hud="fixed"],
 html[data-edition="moonforest-0.4"] #app[data-raster-hud] #player-hud[data-hud=fixed][data-hud]{font-size:calc(13px * var(--hud-text,1))}
 html[data-edition="moonforest-0.4"] #death-hint{font-size:clamp(13px,1.2vw,14px)}
 html[data-edition="moonforest-0.4"] .boss-acquisition-item{font-size:max(13px,.75em);max-width:120px}
-html[data-edition="moonforest-0.4"] .v03-ls-wrestle-btn>kbd{font-size:calc(13px * var(--hud-text,1))}
 /* The region dialog's own text and the HUD editor. */
 @media(orientation:landscape) and (max-height:540px){html[data-edition="moonforest-0.4"] #minimap-travel-dialog{font-size:13px}}
 html[data-edition="moonforest-0.4"] .hud-layout-panel :is(small,p,summary),
@@ -926,7 +925,7 @@ html[data-v03-zoom] #app>:is(.topbar,#gold-balance,#dot-minimap,.right-tools,.bo
 html[data-v03-zoom][data-world] #app>.boss-hud[data-hud="world"],
 /* Chapter 2's pieces and the longsword's button (user 2026-12-23: they kept their pixel size, so on a big window the healing
    button lay over the dodge). tests/v04-hud-list.test.js: whatever is fixed on the play screen is enlarged with the rest. */
-html[data-v03-zoom] :is(.v03-party,.v03-party-heal,.v03-ls-wrestle-btn,.v04-beat,.v04-scene-skip,.v03-ending-skip,.v04-chat,.v04-rival,.v03-dungeon-hud),
+html[data-v03-zoom] :is(.v03-party,.v03-party-heal,.v04-beat,.v04-scene-skip,.v03-ending-skip,.v04-chat,.v04-rival,.v03-dungeon-hud),
 html[data-v03-zoom] :is(.motion-speed-dialog,.help-dialog,.minimap-travel-dialog,.death-screen){zoom:var(--v03-ui,1)}
 /* The shops, the character menu and its horse palette, and confirmations too (2026-12-08, user: on a
    small window the smith's rows overlapped; every screen should fit its size). */

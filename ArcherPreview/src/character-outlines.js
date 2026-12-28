@@ -126,7 +126,8 @@ export function outlineMaterial(scene,exterior=false) {
   let cache=materials.get(scene);if(!cache){cache=new Map();materials.set(scene,cache);}
   if(cache.has(exterior))return cache.get(exterior);
   // 'hero', 'painted-hero' (applyNpcLook): the people around her, in her line. Blended, for that thinned ink.
-  const hero=exterior==='hero'||exterior==='painted-hero',painted=exterior==='painted'||exterior==='painted-hero';
+  // 'pet-line': an animal's outer edge alone (its body's stencil keeps the hull out), in that same line.
+  const pet=exterior==='pet-line',hero=exterior==='hero'||exterior==='painted-hero'||pet,painted=exterior==='painted'||exterior==='painted-hero';
   const suffix = exterior===true ? '-mourning-exterior' : exterior ? `-${exterior}-exterior` : '';
   const material = new ShaderMaterial('moonforest-character-outline'+suffix, scene,
     { vertexSource, fragmentSource }, {
@@ -148,7 +149,7 @@ export function outlineMaterial(scene,exterior=false) {
   const srgb=x=>x<=.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-.055;
   const inkColor=exterior===true?new Color3(...[.028,.022,.030].map(srgb)):new Color3(.035,.025,.035);
   material.setColor3('outlineColor', inkColor);
-  if(exterior&&!painted&&!hero)configureCharacterExteriorStencil(null,material,exterior==='pet'?PET_STENCIL_BIT:exterior==='enemy'?2:1);
+  if(exterior&&!painted&&(!hero||pet))configureCharacterExteriorStencil(null,material,pet||exterior==='pet'?PET_STENCIL_BIT:exterior==='enemy'?2:1);
   material.setFloat('outlineWidth', .004);
   material.setFloat('outlineOpacity', 1);
   material.setFloat('hitFlash', 0);

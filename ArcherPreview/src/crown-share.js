@@ -19,3 +19,14 @@ export function crownShare(lens,x,y,z,r,depth=Infinity){
 }
 /** The depth of a point before the lens. */
 export const lensDepth=(lens,x,y,z)=>(x*lens.m[2]+y*lens.m[6]+z*lens.m[10]+lens.m[14])*lens.side;
+// Right before the lens (2026-12-28): a thing that `hits` of nine sight lines meet within `out` metres of depth lies over the picture and
+// goes, wherever its middle is. It is held until not even `keep` of them meets it `slack` metres farther, so that nothing flickers at
+// the border. least: nearer than this to the one who is played, the eye is her own. room: how far a crown is left before it is back.
+// linger: tenths of a second it stays gone after that. far: no sight line is longer (the corner of a wide phone's frame at out + slack); past it a box is not asked.
+export const LENS_NEAR=Object.freeze({out:1.5,slack:.7,hits:2,keep:1,least:.8,room:.5,linger:4,far:2.7});
+export const LENS_RAYS=9;
+/** Where the i-th of them ends, `depth` metres before the lens: the middle of the picture and eight points .62 of the way to its edges. */
+export function lensRayEnd(lens,eye,i,depth,out){
+ const m=lens.m,v=depth*lens.tan*.62*((i/3|0)-1),u=depth*lens.tan*lens.aspect*.62*(i%3-1),d=depth*lens.side;
+ return out.copyFromFloats(eye.x+m[0]*u+m[1]*v+m[2]*d,eye.y+m[4]*u+m[5]*v+m[6]*d,eye.z+m[8]*u+m[9]*v+m[10]*d);
+}

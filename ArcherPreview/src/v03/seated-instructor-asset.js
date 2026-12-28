@@ -4,3 +4,6 @@ export const INSTRUCTOR_OLD = 'assets/content/5a51996ed08c842be8b8f7fba9e4bbe1b8
 // of his own colours. ?valtan=old (or globalThis.moonforestNewValtan=false before he is loaded) shows him as he was; whichever is off is not loaded.
 export const INSTRUCTOR_MODEL = 'assets/content/78f9e2f8f350a6d0281f50dcab804d2c41fc0d5034ee2f5b258f4166c274c174.gltf';
 export const newValtan=()=>globalThis.moonforestNewValtan??!/[?&]valtan=old\b/.test(globalThis.location?.search??'');
+// Baltan with a head of his own (scripts/cast-rig/resident-heads/; user 2026-12-28: "원화 기준으로 새로 머리만 만들어"): that body, chair and clips, his own hair and the two lines of his scar. With
+// ?residents=old (cast-direct.js newResidents) he is the one above; the names of both are written out so that the build follows them.
+export const VALTAN_HEAD=new URL('./models/valtan-head.glb',import.meta.url);

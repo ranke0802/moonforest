@@ -119,7 +119,7 @@ export const LESSON_TEXT=Object.freeze({
  back:[["다시 엘레나로 교대","Back to Elena","もう一度エレナに交代","换回艾莲娜","Đổi lại sang Elena"],["Tab","Tab","Tab","Tab","Tab"],["엘레나 얼굴 누르기","Tap Elena’s portrait","エレナの顔を押す","点艾莲娜的头像","Chạm chân dung Elena"]],
  // Joachim's, when he is the one who begins (E26).
  'his-cut':[["검으로 베기","Cut with the sword","剣で斬る","用剑斩击","Chém bằng kiếm"],["J · 좌클릭 짧게","Tap J or left click","J · 左クリックを短く","短按J · 左键","Nhấn nhanh J · chuột trái"],["검 버튼 짧게","Tap the sword button","剣ボタンを短く押す","短按剑按钮","Nhấn nhanh nút kiếm"]],
- 'his-guard':[["검으로 막기","Guard with the sword","剣で受ける","用剑格挡","Đỡ bằng kiếm"],["F 길게","Hold F","Fを長押し","长按F","Giữ F"],["막기 버튼 길게","Hold the guard button","防御ボタンを長押し","长按格挡按钮","Giữ nút đỡ"]],
+ 'his-guard':[["검으로 막기","Guard with the sword","剣で受ける","用剑格挡","Đỡ bằng kiếm"],["좌클릭을 누른 채 붉은 쪽으로","Hold left click, drag toward red","左クリックを押したまま赤い側へ","按住左键拖向红色一侧","Giữ chuột trái, kéo về phía đỏ"],["검 버튼을 누른 채 붉은 쪽으로","Hold the sword, drag toward red","剣ボタンを押したまま赤い側へ","按住剑按钮拖向红色一侧","Giữ nút kiếm, kéo về phía đỏ"]],
  'his-dodge':[["굴러서 피하기","Roll out of the way","転がって避ける","翻滚闪避","Lăn người né đòn"],["Shift","Shift","Shift","Shift","Shift"],["장화 버튼","The boot button","ブーツのボタン","靴子按钮","Nút chiếc ủng"]],
  ride:[["말 부르기","Call the horse","馬を呼ぶ","唤马","Gọi ngựa"],["H","H","H","H","H"],["말 머리 버튼","The horse’s-head button","馬の頭のボタン","马头按钮","Nút đầu ngựa"]],
  bless:[["둘 다 스태미나 회복 2배","Both recover stamina twice as fast","二人のスタミナ回復2倍","两人体力恢复加倍","Cả hai hồi thể lực gấp đôi"],["F 길게","Hold F","Fを長押し","长按F","Giữ F"],["치유 버튼 길게","Hold the healing button","癒やしボタンを長押し","长按治愈按钮","Giữ nút hồi máu"]],

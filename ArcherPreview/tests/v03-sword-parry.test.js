@@ -60,16 +60,8 @@ test('Timing + Clash-Cut Parry evaluates timing window, mid-swing clash, sustain
   assert.equal(timing.damageScale, 0);
   assert.equal(timing.staminaDelta, SWORD_PARRY_CONFIG.parryStaminaGain);
 
-  // 2. Quick parry tap -> Timing Parry even from idle
-  const tap = evaluateSwordParry({
-    eligible: true,
-    lsState: { active: false, mode: 'idle', currentGuard: 'zwerch_hub' },
-    parryTapRemain: 0.15,
-    playerPos, playerYaw: 0, sourcePos: frontFoe,
-    stamina: 5,
-  }, {});
-  assert.equal(tap.outcome, 'timing_parry');
-  assert.equal(tap.damageScale, 0);
+  // 2. Idle: nothing turns a blow but the sword's own guard (the quick parry tap went with the guard button, 2026-12-28)
+  assert.equal(evaluateSwordParry({ eligible: true, lsState: { active: false, mode: 'idle', currentGuard: 'zwerch_hub' }, playerPos, playerYaw: 0, sourcePos: frontFoe, stamina: 5 }, {}).outcome, 'none');
 
   // 3. Mid-swing Clash-Cut Parry (Meisterhau counter)
   const clash = evaluateSwordParry({
@@ -119,10 +111,10 @@ test('Timing + Clash-Cut Parry evaluates timing window, mid-swing clash, sustain
   assert.equal(gBreak.damageScale, 1);
 
   // 7. Unparryables: grab, ignoresGuard, rear ambush, ineligible
-  assert.equal(evaluateSwordParry({ eligible: true, parryTapRemain: 0.2, playerPos, playerYaw: 0, sourcePos: frontFoe, grab: true }, {}).outcome, 'none');
-  assert.equal(evaluateSwordParry({ eligible: true, parryTapRemain: 0.2, playerPos, playerYaw: 0, sourcePos: frontFoe, ignoresGuard: true }, {}).outcome, 'none');
-  assert.equal(evaluateSwordParry({ eligible: true, parryTapRemain: 0.2, playerPos, playerYaw: 0, sourcePos: rearFoe }, {}).outcome, 'none');
-  assert.equal(evaluateSwordParry({ eligible: false, parryTapRemain: 0.2, playerPos, playerYaw: 0, sourcePos: frontFoe }, {}).outcome, 'none');
+  assert.equal(evaluateSwordParry({ eligible: true, lsState: { active: true, mode: 'lever_hold', currentGuard: 'ochs_left' }, guardChangeAge: 0.1, playerPos, playerYaw: 0, sourcePos: frontFoe, grab: true }, {}).outcome, 'none');
+  assert.equal(evaluateSwordParry({ eligible: true, lsState: { active: true, mode: 'lever_hold', currentGuard: 'ochs_left' }, guardChangeAge: 0.1, playerPos, playerYaw: 0, sourcePos: frontFoe, ignoresGuard: true }, {}).outcome, 'none');
+  assert.equal(evaluateSwordParry({ eligible: true, lsState: { active: true, mode: 'lever_hold', currentGuard: 'ochs_left' }, guardChangeAge: 0.1, playerPos, playerYaw: 0, sourcePos: rearFoe }, {}).outcome, 'none');
+  assert.equal(evaluateSwordParry({ eligible: false, lsState: { active: true, mode: 'lever_hold', currentGuard: 'ochs_left' }, guardChangeAge: 0.1, playerPos, playerYaw: 0, sourcePos: frontFoe }, {}).outcome, 'none');
 });
 
 test('Boss posture tracker accumulates parries cleanly and decays after timeout', () => {
@@ -516,16 +508,14 @@ test('Unified swordsmanship HUD keeps native #attack-button, removes duplicate d
   // Step once to sync HUD
   rt.stepBeforeAnim(0.016, { x: 0, y: 0 });
   const pad = document.getElementById('v03-ls-pad');
-  const wrestle = document.getElementById('v03-ls-wrestle');
   assert.ok(pad, '8-direction ring mounted');
-  assert.ok(wrestle, 'grapple button mounted');
+  assert.equal(document.getElementById('v03-ls-wrestle'), null, 'the guard and grapple button is gone (2026-12-28)');
   assert.equal(document.getElementById('v03-ls-dodge'), null, 'duplicate dodge button removed');
   assert.equal(attackBtn.hidden, false, 'native #attack-button stays visible');
   assert.equal(pad.querySelectorAll('text').length, 0, 'zero SVG text labels on 8-direction ring');
   assert.equal(pad.querySelector('.ls-lever-badge'), null, 'Korean top badge removed');
   assert.equal(pad.querySelector('.ls-attack-face'), null, 'fake mobile face button removed');
   assert.equal(/[가-힣]/.test(pad.textContent), false, 'zero Korean characters inside pad');
-  assert.equal(/[가-힣]/.test(wrestle.textContent), false, 'zero Korean characters inside wrestle button');
   assert.equal(pad.classList.contains('is-touch-ring'), true, 'touch mode uses outer-ring anchor');
   assert.equal(pad.style.left, '742.0px', 'touch ring centers exactly on native #attack-button X');
   assert.equal(pad.style.top, '302.0px', 'touch ring centers exactly on native #attack-button Y');

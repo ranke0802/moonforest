@@ -61,7 +61,7 @@ import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} 
 import {CaveCameraGuard,cavePlayerMarkerClear} from './witch-cave-camera.js';
 import {OutdoorCameraGuard} from './outdoor-camera-guard.js';
 import {waitForSceneReady} from './scene-ready.js';
-import {worldSpawn,mapForCharacter,isWorldCharacter,travelUrl} from './map-route.js';
+import {MAP_PORTALS,worldSpawn,mapForCharacter,isWorldCharacter,travelUrl} from './map-route.js';
 import {createMapPortal,consumeTravel,villageTravelLimit,clampVillageExit,safeRoadArrival,VILLAGE_EXIT_LIMIT} from './map-travel.js';
 import { createWorld,replaceWorldMap } from './world.js';
 import {prepareFixedLayouts,fixedLayoutsForCharacter,fixedLayoutStats} from './fixed-layouts.js';
@@ -105,7 +105,7 @@ import {createJumpPose} from './v03/jump-pose.js';
 import {createPlayerGaze} from './v03/player-gaze.js';
 import {createWarriorScabbard} from './v03/warrior-scabbard.js';
 import {createBackpedalPose,isBackpedalInput} from './v03/backpedal-pose.js';
-import {swordsmanshipMode,onSwordsmanshipModeChange,SWORD_GUARD_ICON} from './v03/swordsmanship-mode.js';
+import {swordsmanshipMode,onSwordsmanshipModeChange} from './v03/swordsmanship-mode.js';
 import {blowsOf} from './v03/strike-power.js';
 import {personState} from './v03/party-gear.js';
 import {createFootDust} from './v03/foot-dust.js';
@@ -272,7 +272,9 @@ const isForest=()=>character==='warrior-v4';
 const isPlains=()=>character==='warrior-plains';
 const isCave=()=>character==='warrior-v5';
 let resumePose=null,travelResume=false;
-const mapSpawn=()=>resumePose??worldSpawn(character,location.search,VILLAGE_SPAWN);
+// 0.3 and later: whoever comes to the village without a place of his own there stands on the road before its gate. A page that was loaded
+// anew on the way (a new release while playing, v03/boot.js reloadInto) has lost the road's address: he stood in the middle of the plaza (user 2026-12-28).
+const mapSpawn=()=>resumePose??worldSpawn(character,location.search,world?.gameplayV03?MAP_PORTALS['great-plains'].arrival:VILLAGE_SPAWN);
 let mapPortal;
 let chapterQuests;
 // The 0.3 title/prologue must not record quest actions or progress.
@@ -892,12 +894,9 @@ const actions = {
     if(held&&world?.riding?.active){world.riding.dismount();return true;}
     // The Chain of Light: the press is held (a tap throws on release, a hold aims with a crosshair);
     // a guard already held when it went on still gets its release.
-    if(!held&&source==='keyboard')world?.v03Longsword?.releaseDefence();
     if(world?.v03?.chainEquipped&&!shieldInput.sources.size)return held?world.v03.chainPress(source)===true:(world.v03.chainRelease(source),false);
-    if(held&&world?.gameplayV03&&noShieldArm()){
-      if(source==='keyboard'&&world?.v03Longsword?.eligible){world.v03Longsword.pressDefence();return true;}
-      return false;
-    }
+    // Without a shield there is nothing under F: the sword's own button guards (user 2026-12-28).
+    if(held&&world?.gameplayV03&&noShieldArm())return false;
     return shieldInput.setHeld(source,held,pointerType);
   },
   cancelShieldInput(source){world?.v03?.chainCancel?.(source);return shieldInput.cancel(source);},
@@ -1163,6 +1162,9 @@ function v03ResetStage(stage){
   // A story stage always wins over any remembered position. If the exact spot
   // is blocked, the nearest free spot beside it is used (never the map spawn).
   if(stage)resumePose=null;
+  // Without one, the place kept in the record: the title was reached over a fresh page, which had read and let go of it already, and
+  // whoever went on stood at the map's entrance (user 2026-12-28: "왜 마을 한 가운데서 시작함?").
+  else if(world.gameplayV03)resumePose??=readMapResume(journeyStorage,character,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});
   const radius=playerDimensions(actor).moveRadius,onMap=!!stage&&Number.isFinite(stage.x)&&Number.isFinite(stage.z)&&(!stage.map||stage.map===world.mapId);
   const near=onMap&&world.navigation?.free?.(stage,radius,movementLimit(stage))!==true?world.navigation?.findFree?.(stage,radius,movementLimit(stage)):null;
   if(near){stage={...stage,x:near.x,z:near.z};}
@@ -1174,6 +1176,8 @@ function v03ResetStage(stage){
   applyHitFlash(container.meshes,0);resetCamera();
   // Start behind the warrior, looking where they face.
   if(yaw!==null){world.camera.alpha=-Math.PI/2-yaw;world.camera.beta=1.2;syncCameraFocus(0,{snap:true});}
+  else if(resumePose&&world.gameplayV03)restoreMapCamera();
+  else if(!staged&&isVillage()&&world.gameplayV03){applyMinimapArrivalPose(actor,world.camera,input.panOffset,{destination:character,position:spawn});world.camera.beta=1.25;syncCameraFocus(0,{snap:true});}
   syncCaveFog(true);world.lighting.follow(actor.position,true);updateButtons();
   preCombatPose.valid=false;
   // 0.3 stage reset during play on the cave map: resetBattle() hid Elena above, so restore her at the active phase (2026-12-04).
@@ -1421,7 +1425,7 @@ async function loadCharacter() {
     resetCamera();
     // First entry faces the warrior; an explicit portal arrival or saved
     // camera keeps its own orientation, preserving map continuity/resume.
-    if(isV2()&&!arrival&&!resumePose&&!villageOverview&&!villageHorizon&&!elenaReviewMode){world.camera.alpha=Math.PI/2+actor.rotation.y-(config.forwardYaw||0);world.camera.beta=1.25;syncCameraFocus(0,{snap:true});}
+    if(isV2()&&!arrival&&!resumePose&&!villageOverview&&!villageHorizon&&!elenaReviewMode){world.camera.alpha=Math.PI/2+actor.rotation.y-(config.forwardYaw||0);world.camera.beta=1.25;if(isVillage()&&world.gameplayV03)applyMinimapArrivalPose(actor,world.camera,input.panOffset,{destination:character,position:mapSpawn()});syncCameraFocus(0,{snap:true});}
     restoreMapCamera(); updateButtons();
     await skyReady;loadMark('load:player-set-up');
     // 0.3: after M08 Vivian has taken Elena; she no longer waits in the cave (elena-fight.js).
@@ -2714,7 +2718,7 @@ try {
     hudLayout=setupHudLayout({root:$('#app'),storage:equipmentStorage,getReady:()=>ready&&!loadingAsset&&!mapTransition?.busy&&!frameLoop?.failed&&!controller?.dead,resetInput:()=>{input?.reset();cancelAttackInput();},onPauseChange:()=>reconcilePlayback(),onClose:message=>{world.v03Longsword?.invalidateAnchor?.();toast(message);},
       // 0.3: its own quest panel, and a reviewed landscape layout (portrait keeps the authored default).
       ...(versionRoute.edition?{selectors:{quest:'.v03-quest',potion:POTION_SLOTS_HUD_SELECTOR},orientationDefaults:{landscape:hudLandscapeV03},readableText:true,
-        ridingPlace:()=>world?.v03?.party?.casting?'heal':noShieldArm()?'wrestle':null}:{})});
+        ridingPlace:()=>world?.v03?.party?.casting?'heal':null}:{})});
     if(import.meta.hot)import.meta.hot.dispose(()=>{hudLayout?.dispose();commercialUi?.dispose();});
   }
   if(releaseEnabled&&new URLSearchParams(location.search).get('actorLab')==='1'){
@@ -2976,7 +2980,7 @@ try {
           getSprintHeld:()=>!!(input?.dodgeSprintGesture?.sprinting||controller?.sprintHeld),
           getThreat:()=>world.v03?.attackThreat??null,
           // Elena's light and shards come at head and chest (user 2026-12-28: "옥스로 막도록 해줘. 공격 자체도 상반신 공격이기도 하고").
-          getRestGuard:()=>boss?.encounters?.some(foe=>foe.kind==='elena'&&foe.active&&foe.brain?.hp>0)?'ochs_left':null,getStyle:()=>world.v03?.party?.on||world.v03?.titleFight||townServices?.shieldSlotEmpty?'longsword':'shield',getAlways:()=>world.v03?.party?.on===true,
+          getRestGuard:()=>boss?.encounters?.some(foe=>foe.kind==='elena'&&foe.active&&foe.brain?.hp>0)?'ochs_left':null,getStyle:()=>world.v03?.party?.on||world.v03?.titleFight||townServices?.shieldSlotEmpty?'longsword':'shield',
           onTapAttack:()=>actions.attack(),onDodgeRoll:()=>actions.dodge(),
           constrainPlayer:prev=>constrainPlayerPosition(prev),
           playSound:(cue,opts)=>{try{audio.play(cue,opts);}catch{}},
@@ -3215,15 +3219,6 @@ try {
       const dispose=()=>{window.removeEventListener('keydown',shortcut);hudTooltips.dispose();statusLaunch.remove();launch.remove();characterMenu?.dispose();characterMenu=null;};
       scene.onDisposeObservable.addOnce(dispose);
       if(import.meta.hot)import.meta.hot.dispose(dispose);
-    }
-    // The sword's guard button stands where the shield's was; it exists from the start so the HUD editor can place it.
-    if(!document.getElementById('v03-ls-wrestle')){
-      const wrestleStub=document.createElement('button');
-      wrestleStub.id='v03-ls-wrestle';wrestleStub.type='button';wrestleStub.className='v03-ls-wrestle-btn';
-      wrestleStub.dataset.ui='';wrestleStub.hidden=true;wrestleStub.setAttribute('aria-label',t('hud.swordGuard'));
-      wrestleStub.innerHTML=SWORD_GUARD_ICON;
-      $('#app')?.appendChild(wrestleStub);
-      world.scene.onDisposeObservable.addOnce(()=>{wrestleStub.remove();});
     }
     hudLayout?.rebind?.();
     // 0.3 layered (recoverable) health on monster bars.

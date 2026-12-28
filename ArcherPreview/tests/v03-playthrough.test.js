@@ -33,6 +33,8 @@ import {PARTY_STEPS} from '../src/v03/quests.js';
 import {RECIPES} from '../src/v03/town-items.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
 import {LEGACY_ORDER} from '../src/v03/quest-migration.js';
+import {skipWaits} from './helpers/skip-waits.js';
+skipWaits(); // what the game waits for in real time is not sat through (helpers/skip-waits.js)
 
 // Another test may play with this page and this player (v04-chapter1-end.test.js): it takes them without the runs below.
 // playthroughWords: only the walks of these languages (v03-playthrough-words-*.test.js), so that the five run beside each

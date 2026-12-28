@@ -169,19 +169,18 @@ test('a CSS-zoomed panel keeps the editor in step: offsets divided by its zoom, 
  assert.equal(hud.style.translate.split(' ')[0],'128px','10% of 1920px on screen is 128px inside a 1.5x zoom');assert.equal(Number(hud.style.scale),1.2);
  assert.equal(f.ui.inspect().items.health.x,.1);f.ui.dispose();
 });
-test('wrestle inherits shield coordinates when missing, is editable in-place, and re-editing after save never clones combat buttons to top-left',()=>{
+test('where the sword\'s guard button was put the left-hand button stands now, and re-editing after save never clones combat buttons to top-left',()=>{
  const legacy={version:1,items:defaultHudLayout()};
- delete legacy.items.wrestle;
- legacy.items.shield={x:-.15,y:-.13,scale:1.5};
+ legacy.items.shield={x:0,y:0,scale:1};legacy.items.wrestle={x:-.15,y:-.13,scale:1.5};delete legacy.items.heal;
  const parsed=parseHudLayout(legacy);
- assert.deepEqual(parsed.wrestle,{x:-.15,y:-.13,scale:1.5},'missing wrestle inherits shield placement');
+ assert.deepEqual(parsed.shield,{x:-.15,y:-.13,scale:1.5});assert.deepEqual(parsed.heal,parsed.shield);assert.equal('wrestle' in parsed,false,'gone since 2026-12-28');
  const storage=store();
  storage.setItem(HUD_LAYOUT_KEY,JSON.stringify(legacy));
  const f=fixture(storage);
- const wrestle=f.root.ownerDocument.createElement('button');
- wrestle.id='v03-ls-wrestle';wrestle.hidden=true;
- wrestle.getBoundingClientRect=()=>wrestle.hasAttribute('data-hud-edit-reveal')?{left:720,top:340,right:800,bottom:420,width:80,height:80}:{left:0,top:0,right:0,bottom:0,width:0,height:0};
- f.root.append(wrestle);f.ui.rebind();
+ const heal=f.root.ownerDocument.createElement('button');
+ heal.className='v03-party-heal';heal.hidden=true;
+ heal.getBoundingClientRect=()=>heal.hasAttribute('data-hud-edit-reveal')?{left:720,top:340,right:800,bottom:420,width:80,height:80}:{left:0,top:0,right:0,bottom:0,width:0,height:0};
+ f.root.append(heal);f.ui.rebind();
  // First edit session: check componentChoice (simulating user editing diagnostics sub-items), move attack, save.
  f.ui.open();
  f.dialog.querySelector('[data-hud-components]').checked=true;
@@ -190,16 +189,16 @@ test('wrestle inherits shield coordinates when missing, is editable in-place, an
  f.set('x',-12);f.set('y',-18);f.command('save');
  assert.equal(f.dialog.querySelector('[data-hud-components]').checked,false,'component checkbox resets after save');
  assert.equal(f.ui.inspect().items.attack.x,-.12);
- // Second edit session: re-open, select shield & wrestle, drag/edit & save cleanly with zero preview ghost clones.
+ // Second edit session: re-open, select shield & heal, drag/edit & save cleanly with zero preview ghost clones.
  f.ui.open();
  assert.equal(f.dialog.querySelector('#hud-layout-preview').children.length,0,'re-open starts with empty preview');
  f.choose('shield');
  assert.equal(f.dialog.querySelector('#hud-layout-preview').children.length,0,'shield never cloned into preview on re-edit');
- f.choose('wrestle');
- assert.equal(wrestle.hasAttribute('data-hud-edit-reveal'),true,'hidden wrestle button reveals in-place for editing');
+ f.choose('heal');
+ assert.equal(heal.hasAttribute('data-hud-edit-reveal'),true,'hidden healing button reveals in-place for editing');
  f.set('x',-20);f.set('scale',140);f.command('save');
- assert.equal(wrestle.hasAttribute('data-hud-edit-reveal'),false,'in-place reveal clears on save');
- assert.equal(f.ui.inspect().items.wrestle.x,-.2);assert.equal(f.ui.inspect().items.wrestle.scale,1.4);
+ assert.equal(heal.hasAttribute('data-hud-edit-reveal'),false,'in-place reveal clears on save');
+ assert.equal(f.ui.inspect().items.heal.x,-.2);assert.equal(f.ui.inspect().items.heal.scale,1.4);
  f.ui.dispose();
 });
 test('a button made after the last rebind finds the shield\'s place by itself (Elena\'s healing light lay over the attack button)',async()=>{
@@ -211,10 +210,10 @@ test('a button made after the last rebind finds the shield\'s place by itself (E
 });
 
 test('who moved the attack and the dodge without a shield to move finds the left-hand skill halfway between them; the list begins with what is under the thumb',()=>{
- const raw=defaultHudLayout(),items=JSON.parse(JSON.stringify(raw));delete items.heal;delete items.wrestle;
+ const raw=defaultHudLayout(),items=JSON.parse(JSON.stringify(raw));delete items.heal;
  assert.deepEqual(parseHudLayout({version:1,items}).heal,{x:0,y:0,scale:1});
  items.attack={x:.03,y:-.02,scale:1.2};items.dodge={x:.01,y:0,scale:1};
- const beside=parseHudLayout({version:1,items});assert.deepEqual(beside.heal,{x:.02,y:-.01,scale:1.1});assert.deepEqual(beside.wrestle,beside.heal);
+ const beside=parseHudLayout({version:1,items});assert.deepEqual(beside.heal,{x:.02,y:-.01,scale:1.1});
  items.shield={x:-.1,y:0,scale:1};assert.deepEqual(parseHudLayout({version:1,items}).heal,{x:-.1,y:0,scale:1});
  items.heal={x:.2,y:.1,scale:1};assert.deepEqual(parseHudLayout({version:1,items}).heal,{x:.2,y:.1,scale:1});
  const f=fixture();assert.equal(f.dialog.querySelector('#hud-layout-selection option').value,'attack');

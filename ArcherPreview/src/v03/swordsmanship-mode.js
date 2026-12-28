@@ -2,8 +2,6 @@
 // With no shield worn, holding the attack button (or the left click) and dragging takes one of eight
 // guards; going from one guard to another is a cut. A shield in the shield slot brings back the
 // one-handed sword and shield. The switch below turns the guards off for anyone who only wants to tap.
-// One defensive button (F): meets a blow with the blade; against a foe within arm's reach that is not striking it grapples.
-export const SWORD_GUARD_ICON = '<svg class="is-blade" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 26 22.5 9.5 26 6l-1 5L10 27M7 20l6 6M5 28l3-3M20 4c-7 2-13 7-15 14"/></svg><svg class="is-grapple" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 21c0-4 2.5-6.5 7-6.5s7 2.5 7 6.5M12 11a4 4 0 1 1 8 0M6 16l4-2m16 2-4-2M10 25l4-5m8 5-4-5"/></svg><kbd>F</kbd>';
 export const SWORDSMANSHIP_MODE_KEY = 'moonforest:swordsmanship-mode:v1';
 
 let value = null;

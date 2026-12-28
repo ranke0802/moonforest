@@ -6,6 +6,8 @@ import {createCastVisuals,CAST_PROFILES} from '../src/v03/cast-models.js';
 import {NullEngine,Scene,FreeCamera,Vector3} from '@babylonjs/core';
 import {AmbientView} from '../src/ambient-view.js';
 
+// These are about the villagers who share the residents' runtime (loadRuntime below): the innkeeper stands for them, with the model she shared until 2026-12-28 (cast-direct.js newResidents).
+globalThis.moonforestResidentHeads=false;
 function harness(){
  const observers=[];let clock=0;
  const scene={isDisposed:false,onBeforeRenderObservable:{add(fn){observers.push(fn);return fn;},remove(fn){observers.splice(observers.indexOf(fn),1);}}};

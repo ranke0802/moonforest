@@ -6,7 +6,8 @@ import {MapLoadLifetime,mapLoadAbortError} from './map-load-lifetime.js';
 import {instantiateStaticMap} from './static-map-instances.js';
 import {prepareVillageInstancing} from './village-instancing.js';
 import {applyVillageToon} from './village-toon.js';
-import {keepsStub,prepareTreeOcclusion,TreeOcclusion,TALL_PROPS,LOW_COVER_PROPS} from './tree-occlusion.js';
+import {keepsStub,prepareTreeOcclusion,viewRole,TreeOcclusion,TALL_PROPS,LOW_COVER_PROPS,NEAR_LENS_ASSETS} from './tree-occlusion.js';
+import {readLens} from './crown-share.js';
 import {configureVillageSurfaceCulling,installVillageGeometry} from './village-streamed-environment.js';
 import {villageLodSources,hasVillageGeometry} from './village-lod.js';
 import {VillageGeometryStreaming} from './village-demand.js';
@@ -223,7 +224,7 @@ export class AuthoredPlacementRuntime {
    const meshes=root.getChildMeshes().filter(mesh=>mesh.getTotalVertices()>0);
    for(const mesh of meshes){mesh.isPickable=true;mesh.metadata={...mesh.metadata,placementInstanceId:instance.instanceId,authoredPlacement:true};}
    root.metadata={placementInstanceId:instance.instanceId,authoredPlacement:true};
-   const record={root,facing,meshes,entry,instance:clone(instance),placement:{id:instance.instanceId,asset:entry.key,kind:entry.catalog.placement.sourceKind??'prop',scale:instance.transform.scale,...(instance.assetId==='chest-common'?{lootTier:instance.chest?.tier??1}:{})},blocksPlayerView:['tree','rock'].includes(entry.catalog.placement.sourceKind)||TALL_PROPS.has(instance.assetId)||this.world.gameplayV03===true&&LOW_COVER_PROPS.has(instance.assetId)};if(entry.catalog.placement.sourceKind==='tree')root.metadata={...root.metadata,viewCrown:true};
+   const record={root,facing,meshes,entry,instance:clone(instance),placement:{id:instance.instanceId,asset:entry.key,kind:entry.catalog.placement.sourceKind??'prop',scale:instance.transform.scale,...(instance.assetId==='chest-common'?{lootTier:instance.chest?.tier??1}:{})},blocksPlayerView:['tree','rock'].includes(entry.catalog.placement.sourceKind)||TALL_PROPS.has(instance.assetId)||this.world.gameplayV03===true&&LOW_COVER_PROPS.has(instance.assetId)||this.world.gameplayV03===true&&!this.world.cave&&NEAR_LENS_ASSETS.has(instance.assetId)};root.metadata={...root.metadata,...viewRole(this.world,entry.catalog.placement.sourceKind,entry.config.category,instance.assetId)};
    this._setTransform(record,instance,terrain);if(instance.assetId==='chest-common')record.chestOpening=createChestOpening(root,{opened:this.lootedChests.has(instance.instanceId)||this.world.isAuthoredChestOpened?.(instance.instanceId)===true,meshes});this.stats.instancesCreated++;return record;
   }catch(error){root.dispose();this._release(entry);throw error;}
  }
@@ -413,7 +414,7 @@ export class AuthoredPlacementRuntime {
   for(const opening of this.openingChests)if(!opening.advance(dt))this.openingChests.delete(opening);
   const position=this.world.toolLease?.active?this.world.camera.getTarget():this.lastPlayer?.position??this.world.camera.target??this.world.camera.getTarget();
   this.visibility?.update(this.world.camera.globalPosition,position,Math.max(0,Number.isFinite(dt)?dt:0));
-  if(this.treeOcclusion){if(this.world.toolLease?.active){for(const tree of this.treeOcclusion.trees){tree.coverage=tree.target=1;for(const mesh of tree.meshes)if(mesh.instancedBuffers)mesh.instancedBuffers.treeCoverage=1;}}else this.treeOcclusion.update(this.world.camera.globalPosition,position,Math.max(0,Number.isFinite(dt)?dt:0));}
+  if(this.treeOcclusion){if(this.world.toolLease?.active){for(const tree of this.treeOcclusion.trees){tree.coverage=tree.target=1;for(const mesh of tree.meshes)if(mesh.instancedBuffers)mesh.instancedBuffers.treeCoverage=1;}}else this.treeOcclusion.update(this.world.camera.globalPosition,position,Math.max(0,Number.isFinite(dt)?dt:0),undefined,this.world.v03?.director?.active===true,this.world.v03?readLens(this.world.camera,this.scene.getEngine().getAspectRatio(this.world.camera),this.treeLens??={}):null);}
   if(this.existingPreview)this.existingPreview.record.root.setEnabled(true);
  }
  _publishNavigation(obstacles,revision,clearance){

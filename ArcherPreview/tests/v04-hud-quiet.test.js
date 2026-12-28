@@ -5,16 +5,14 @@ import {parseHTML} from 'linkedom';
 import {createV03LongswordRuntime} from '../src/v03/v03-longsword-runtime.js';
 import {createThreatEdge} from '../src/v03/threat-edge.js';
 
-for(const input of ['touch','pc'])test(`the sword's own button (${input}): shown and put away once, not written again every frame`,()=>{
+for(const input of ['touch','pc'])test(`the sword's band (${input}): while nothing happens nothing is written, in a fight and out of it`,()=>{
  const {document}=parseHTML(`<html><body><div id="app" data-hud-input="${input}"><div class="action-controls"><button id="attack-button" type="button"></button></div></div></body></html>`);
- document.getElementById('attack-button').getBoundingClientRect=()=>({left:700,top:260,width:84,height:84,right:784,bottom:344});
+ const attack=document.getElementById('attack-button');attack.getBoundingClientRect=()=>({left:700,top:260,width:84,height:84,right:784,bottom:344});
  let fight=0;const runtime=createV03LongswordRuntime({doc:document,root:document.getElementById('app'),canvas:null,getWorld:()=>null,getPlayer:()=>null,getAnimator:()=>null,getController:()=>null,getCamera:()=>null,getBattle:()=>({combatCount:fight}),getScabbard:()=>null,getMoveInput:()=>({x:0,y:0}),isEligible:()=>true,getDoppelganger:()=>null});
- const button=document.getElementById('v03-ls-wrestle'),run=n=>{for(let i=0;i<n;i++)runtime.stepBeforeAnim(1/60,{x:0,y:0});};run(2);
- let writes=0,held=button.hidden;Object.defineProperty(button,'hidden',{configurable:true,get:()=>held,set(value){writes++;held=value;}});
- assert.equal(held,true);run(60);assert.equal(writes,0,'hidden, and told so again');
- fight=1;run(60);assert.equal(held,false);assert.equal(writes,1);
- fight=0;run(60);assert.equal(held,true);assert.equal(writes,2);
- delete button.hidden;runtime.dispose();
+ const pad=document.getElementById('v03-ls-pad'),run=n=>{for(let i=0;i<n;i++)runtime.stepBeforeAnim(1/60,{x:0,y:0});};run(2);
+ let writes=0;for(const node of [attack,pad,...pad.querySelectorAll('*')]){const own=node.setAttribute.bind(node);node.setAttribute=(...args)=>{writes++;own(...args);};let held=node.hidden;Object.defineProperty(node,'hidden',{configurable:true,get:()=>held,set(value){writes++;held=value;}});}
+ for(fight of [0,1,0]){run(60);assert.equal(writes,0,'fight '+fight);}
+ assert.equal(document.querySelectorAll('button').length,1,'the sword has one button');runtime.dispose();
 });
 
 test('the arrows at the edge hold a layer only while they point at somebody',()=>{

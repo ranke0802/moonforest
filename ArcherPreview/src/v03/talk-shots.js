@@ -109,7 +109,7 @@ export function faceEye(me,ux,uz,sign,{clear,others=[]}){
 // called in the lines ('나', '엘레나', '요아힘').
 // third(): who is with the hero and may speak in the talk, {id,name,height} or null; stand(spot): he goes there ({x,z,yaw,at: whom he
 // looks at}), null: he is free again. Until 2026-12-24 his words were heard over the innkeeper's face ("…둘이 타도 됩니다").
-export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight=()=>1.7,third=()=>null,stand=()=>false,reduced=reducedMotion}){
+export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight=()=>1.7,heroTop=heroHeight,third=()=>null,stand=()=>false,reduced=reducedMotion}){
  const focus={x:0,y:0,z:0,snap:true};
  let talk=null,saved=null,shot='',time=0,alpha=0,beta=0,radius=0;
  const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
@@ -183,7 +183,7 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
   focus.x=eye.x+talk.dx*reach;focus.y=talk.ey+talk.dy*reach;focus.z=eye.z+talk.dz*reach;
  }
  function lone(name){
-  if(name===shot)return;const {me,sign,tall}=talk,y=ground(me.x,me.z)+tall;
+  if(name===shot)return;const {me,sign,seenTall}=talk,y=ground(me.x,me.z)+seenTall;
   if(name==='over'&&talk.over){talk.dx=talk.dy=talk.dz=0;sight(1);look('over',talk.over,talk.ey,focus.x,focus.y,focus.z);return;}
   if(name==='hero'&&talk.her)look('hero',talk.her,y-TALK.level,me.x,y-TALK.middle,me.z);
  }
@@ -196,7 +196,7 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
    if(!first||!camera||!Number.isFinite(camera.radius)||!Number.isFinite(camera.alpha)||!actor?.position||api.world?.riding?.active||api.world?.firstPerson?.active)return false;
    const from={x:actor.position.x,z:actor.position.z},turn=api.forwardYaw?.()??0,ahead=(actor.rotation?.y??0)-turn;
    if(at&&!(Math.hypot(at.x-from.x,at.z-from.z)>.6))at=null;
-   const all=[...people(),...others].filter(one=>one&&one!==at&&Math.hypot(one.x-from.x,one.z-from.z)>.3),want=name=>lines.some(line=>line.shot===name),tall=heroHeight()??1.7,foe=at!==null&&others.includes(at);
+   const all=[...people(),...others].filter(one=>one&&one!==at&&Math.hypot(one.x-from.x,one.z-from.z)>.3),want=name=>lines.some(line=>line.shot===name),tall=heroTop()??1.7,seenTall=heroHeight()??1.7,foe=at!==null&&others.includes(at);
    const seen=at??{x:from.x+Math.sin(ahead)*8,z:from.z+Math.cos(ahead)*8};let me=from,base=0,open=0;
    const free=(a,b,room)=>room==='view'?clear(a,b,open):clear(a,b)&&clear(b,b,Math.min(open,1.2)),opts={clear:free,others:all,rise(eye){
     // Somebody she looks at is seen whole, not behind a rock or a trunk.
@@ -221,7 +221,7 @@ export function createTalkShots({api,people=()=>[],heroName=()=>'나',heroHeight
    }
    if(!best)return false;({me,ux,uz,base}=best);
    if(me!==from){actor.position.x=me.x;actor.position.z=me.z;api.world?.terrain?.place?.(actor.position);}
-   talk={alone:true,member:{npc:{name:null}},guest:null,me,at:seen,sign:best.sign,over:best.over,her:best.her,tall,ey:best.over?Math.max(base+tall+TALK.rise,ground(best.over.x,best.over.z)+.7):0,dx:0,dy:0,dz:0};
+   talk={alone:true,member:{npc:{name:null}},guest:null,me,at:seen,sign:best.sign,over:best.over,her:best.her,tall,seenTall,ey:best.over?Math.max(base+tall+TALK.rise,ground(best.over.x,best.over.z)+.7):0,dx:0,dy:0,dz:0};
    saved={camera,radius:camera.radius,beta:camera.beta,alpha:camera.alpha,upper:camera.upperRadiusLimit,lower:camera.lowerRadiusLimit,betaUpper:camera.upperBetaLimit,minZ:camera.minZ};
    if(actor.rotation)actor.rotation.y=Math.atan2(ux,uz)+turn;
    shot='';lone(first);return true;

@@ -8,7 +8,7 @@ import {CAST_ENTRIES} from '../src/v03/cast-catalog.js';
 import {ASSET_CATALOG} from '../src/asset-catalog.js';
 import {NPCS,DIALOGUES} from '../src/v03/data/chapter1.js';
 import {createSeatedInstructor} from '../src/v03/seated-instructor.js';
-import {INSTRUCTOR_MODEL,INSTRUCTOR_OLD} from '../src/v03/seated-instructor-asset.js';
+import {INSTRUCTOR_MODEL,INSTRUCTOR_OLD,VALTAN_HEAD} from '../src/v03/seated-instructor-asset.js';
 import {cameraRenderPass} from '../src/render-variant-state.js';
 import {mapNavigation} from '../src/world.js';
 import {villagePlacements} from '../src/fixed-layouts.js';
@@ -221,8 +221,8 @@ test('when his new model does not come the instructor sits there as he was; once
  const engine=new NullEngine(),scene=new Scene(engine),warn=console.warn;console.warn=()=>{};
  try{
   const asked=[];createSeatedInstructor(scene,async(_scene,url)=>{asked.push(url.pathname);throw new Error('offline');},'https://example.invalid/');await new Promise(resolve=>setTimeout(resolve,5));
-  assert.deepEqual(asked,['/'+INSTRUCTOR_MODEL,'/'+INSTRUCTOR_OLD]);
+  assert.deepEqual(asked,[VALTAN_HEAD.pathname,'/'+INSTRUCTOR_MODEL,'/'+INSTRUCTOR_OLD]);
   asked.length=0;let fail;const gone=createSeatedInstructor(scene,(_scene,url)=>{asked.push(url.pathname);return new Promise((_,reject)=>{fail=reject;});},'https://example.invalid/');gone.dispose();fail(new Error('gone'));await new Promise(resolve=>setTimeout(resolve,5));
-  assert.deepEqual(asked,['/'+INSTRUCTOR_MODEL]);
+  assert.deepEqual(asked,[VALTAN_HEAD.pathname]);
  }finally{console.warn=warn;scene.dispose();engine.dispose();}
 });

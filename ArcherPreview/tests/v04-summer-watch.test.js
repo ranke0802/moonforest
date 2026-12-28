@@ -90,9 +90,9 @@ test('left in the middle, for another map or the title: nothing of the night sta
 });
 test('his sword is shown to whoever has not seen it: on the first night, or at the full moon; and that fight begins with him',async t=>{
  const g=begin(t,{at:'E26/raid'});await g.until(()=>g.party.ready);await g.frames(5);assert.equal(g.party.active,'joachim');g.stand({x:0,z:55});await g.until(()=>g.foes.made.length>0,400);
- const blade=g.world.v03Longsword={state:{mode:'idle',strikeId:0,transition:null},defending:false},now=()=>g.story.lessons.inspect().now;assert.ok(await g.until(()=>now()==='his-cut',200));
+ const blade=g.world.v03Longsword={state:{mode:'idle',strikeId:0,transition:null},isGuardingBlade:false},now=()=>g.story.lessons.inspect().now;assert.ok(await g.until(()=>now()==='his-cut',200));
  for(let i=0;i<2;i++){g.controller.state='attack';await g.frames(2);g.controller.state='idle';await g.frames(2);}for(const foe of g.foes.made){foe.encounter.actor.position.x=g.hero.position.x+2;foe.encounter.actor.position.z=g.hero.position.z;}
- assert.ok(await g.until(()=>now()==='his-guard',200));blade.defending=true;await g.frames(3);blade.defending=false;assert.ok(await g.until(()=>now()==='his-dodge',200));g.controller.state='dodge';await g.frames(2);g.controller.state='idle';await g.frames(40);
+ assert.ok(await g.until(()=>now()==='his-guard',200));blade.isGuardingBlade=true;await g.frames(3);blade.isGuardingBlade=false;assert.ok(await g.until(()=>now()==='his-dodge',200));g.controller.state='dodge';await g.frames(2);g.controller.state='idle';await g.frames(40);
  for(const id of ['his-cut','his-guard','his-dodge'])assert.ok(g.story.lessons.inspect().known.includes(id),id);
  // Tab is hers and his as ever, and she is not called back before anybody has come.
  assert.ok(!g.content.LESSONS.find(row=>row.id==='back').at.includes('E26/raid'));

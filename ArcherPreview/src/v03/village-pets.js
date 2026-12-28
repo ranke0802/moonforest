@@ -1,11 +1,15 @@
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {AmbientView} from '../ambient-view.js';
 import {applyMonsterToon} from '../monster-toon.js';
-import {attachCharacterOutlines} from '../character-outlines.js';
+import {attachCharacterOutlines,isRuntimeOutline,outlineMaterial} from '../character-outlines.js';
+import {inkScreenFadeEnabled} from '../character-ink-shaders.js';
+import {PERSON_LOOK,oneLook} from '../npc-look.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {createBossPreparation,preparationCovered} from '../boss-preparation.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {loadOwnedModel} from './owned-model.js';
 import {PET_MODELS} from './village-pet-assets.js';
+import {closeCracks} from './net-cracks.js';
 
 export const VILLAGE_PETS = Object.freeze([
   {id:'adventurer-dog', origin:[-4.1,13.9], speed:.59, roam:4.2, radius:.22},
@@ -44,6 +48,18 @@ export function pickPetStep(nav,origin,at,config,seed) {
   return null;
 }
 
+// Their outer edge alone, in the people's line (user 2026-12-28, over the dog: "강아지, 고양이, 쥐, 새는 내부선 안그려도 될거같은데 너무 지저분해"). The black flecks on the body were no lines but the ink hull,
+// seen through cracks of the net. The cracks are filled (net-cracks.js); where a wider one is left, the inside of the body is drawn, and where the body is, the stencil lets no ink through.
+function wearOneLine(owner){
+  if(!oneLook())return;
+  for(const mesh of owner.meshes){
+    if(!mesh.material)continue;
+    if(!isRuntimeOutline(mesh)){mesh.material.backFaceCulling=false;continue;}
+    if(!inkScreenFadeEnabled())continue;
+    mesh.material=outlineMaterial(mesh.getScene(),'pet-line');mesh.metadata={...mesh.metadata,outlineTint:new Color3(...PERSON_LOOK.ink)};
+  }
+}
+
 async function loadVisual(scene,url,id,signal){
   const owner=await loadOwnedModel(scene,url,{signal});
   let root;
@@ -54,6 +70,7 @@ async function loadVisual(scene,url,id,signal){
     for(const mesh of owner.meshes){mesh.isPickable=false;mesh.receiveShadows=true;}
     const job=createBossPreparation({label:'pet',scene,isCurrent:()=>!signal?.aborted&&!scene.isDisposed});
     for(const group of owner.animationGroups)group.stop();
+    if(oneLook())for(const mesh of owner.meshes)if(mesh.getTotalVertices())await job.step('pet-net',()=>closeCracks(mesh));
     await job.step('pet-paint',()=>{
       applyMonsterToon(owner);
       for(const mesh of owner.meshes){
@@ -61,7 +78,7 @@ async function loadVisual(scene,url,id,signal){
         if(mesh.material?.metadata?.moonforestMonsterToon)owner.own(mesh.material);
       }
     });
-    await job.step('pet-outline',()=>attachCharacterOutlines(owner,'wolf',{skipBoneProof:true}));
+    await job.step('pet-outline',()=>{attachCharacterOutlines(owner,'wolf',{skipBoneProof:true});wearOneLine(owner);});
     await prepareModelShaders(owner,{preparation:job,includeInstanceVariants:false,keepPrograms:false});
     const clips=new Map(owner.animationGroups.map(g=>[g.name,g]));
     let current,sleepClip=null,sleepFrame=0,sleepTime=0;

@@ -380,8 +380,8 @@ function mood(cue){
  if(stageAct||!cue&&!moody)return;moody=!!cue&&(moody||!!(cue.e?.face||cue.j?.face));
  for(const [role,id] of FACED){const face=cue?cue[role]?.face:'neutral';if(face)bodies.get(id)?.record?.living?.face?.(face);}
 }
-// Whose words are on the screen: that mouth moves for so many seconds, the other's is still.
-function speak(who,seconds=0){for(const [,id] of FACED)bodies.get(id)?.record?.living?.speak?.(who===NAMED[id]?seconds:0);rival?.speak?.(who===NAMED.rika?seconds:0);}
+// Whose words are on the screen: that mouth moves for so many seconds, the other's is still. text: the line; Joachim's and Rika's mouths say its words (speech-line.js), Elena's moves as it always has.
+function speak(who,seconds=0,text=null){for(const [,id] of FACED)bodies.get(id)?.record?.living?.speak?.(who===NAMED[id]?seconds:0,null,id==='elena'?null:text);rival?.speak?.(who===NAMED.rika?seconds:0,text);}
 const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.shown&&(id!==active||stageAct&&at&&Math.hypot(body.place.x-at.x,body.place.z-at.z)>.5))fn(body.place.x,body.place.y,body.place.z,SHADE,SHADE,body.yaw);};
  const around={leader,foes:null,alert:false,navigation:null,limit:null,regards:null}; // what the ally looks at, rewritten each frame
  function fenced(foe,{power,heavy,sweep}){
@@ -578,7 +578,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
  }
  function lower(){
   cover.left=0;if(cover.slots)for(const slot of cover.slots)if(slot.active&&slot.age<slot.dur-.25)slot.age=slot.dur-.25;cover.slots=null;
-  if(cover.raised){cover.raised=false;const sword=world()?.v03Longsword,now=sword?.lever?.state;if(now?.mode==='lever_hold'&&now.currentGuard===SWAP.guard&&!sword.defending)sword.lever.releaseToIdle();}
+  if(cover.raised){cover.raised=false;const sword=world()?.v03Longsword,now=sword?.lever?.state;if(now?.mode==='lever_hold'&&now.currentGuard===SWAP.guard)sword.lever.releaseToIdle();}
  }
  function stepCover(dt){
   if(!(cover.left>0))return;if((cover.left-=dt)<=0){lower();return;}

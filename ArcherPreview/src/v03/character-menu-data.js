@@ -99,11 +99,11 @@ export function combatSkills(content,touch,allows,shield=true){
   const controls={combo:lesson('attack'),heavy:lesson('heavy'),guard:lesson('guard'),push:lesson('push'),
     justGuard:{keys:t('char.skill.justGuardKeys'),touch:t('char.skill.justGuardTouch')},dodge:lesson('dodge'),sprint};
   const text={combo:'guide.comboText',justGuard:'guide.justGuardText'};
-  const grapple=content.TIPS.find(row=>row.id==='grapple'),blade=shield?{}:{
+  const blade=shield?{}:{
     heavy:{name:t('char.skill.stanceCut'),text:t('char.skillText.stanceCut'),keys:lesson('cut').keys,touch:lesson('cut').touch},
-    guard:{name:t('char.skill.bladeGuard'),text:t('char.skillText.bladeGuard'),keys:'F',touch:t('char.skill.bladeGuardTouch')},
+    guard:{name:t('char.skill.bladeGuard'),text:t('char.skillText.bladeGuard'),keys:t('char.skill.bladeGuardKeys'),touch:t('char.skill.bladeGuardTouch')},
     justGuard:{name:t('guide.answer'),text:t('char.skillText.bladeAnswer'),keys:t('guide.answerKeys'),touch:t('guide.answerTouch')},
-    push:{name:grapple.title,text:grapple.text,keys:grapple.keys,touch:grapple.touch}};
+    push:{name:t('guide.withShield',{name:t('char.skill.push')}),text:t('char.skillText.push'),keys:lesson('push').keys,touch:lesson('push').touch}};
   return SKILL_TREE.map(node=>{
     const own=blade[node.id],{keys,touch:tap}=own??controls[node.id];
     return {...node,name:own?.name??t('char.skill.'+node.id),text:own?.text??t(text[node.id]??'char.skillText.'+node.id),

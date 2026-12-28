@@ -106,7 +106,8 @@ export function computeSteeredStep(stepSpec, moveRight = 0, moveFwd = 0, out = {
 
 // answerShift(from, to, plain): what a change of guard becomes while a blow is on its way (0.4, v03/guard-answer.js); null
 // or absent: the change stays what classifyTransition makes of it. Only the player's own controller has it.
-export function createLeverController({ clipDurations = { slash: 1.08, attack: 1.50 }, onConsumeStrikeStamina = null, answerShift = null } = {}) {
+// restGuard(): the guard the blade comes up in while nothing is pointed at, instead of the middle; null: the middle (0.4: before Elena the high one).
+export function createLeverController({ clipDurations = { slash: 1.08, attack: 1.50 }, onConsumeStrikeStamina = null, answerShift = null, restGuard = null } = {}) {
   let durations = { slash: clipDurations.slash ?? 1.08, attack: clipDurations.attack ?? 1.50 };
   let activeMaxRadiusPx = LEVER_CONFIG.maxRadiusPx;
   let activeOuterEnterR = LEVER_CONFIG.outerEnterR;
@@ -114,8 +115,14 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
   let holdEnterSec = LEVER_CONFIG.holdEnterSec, dragEnterPx = LEVER_CONFIG.dragEnterPx;
 
   // 'all': the eight guards of the longsword. 'heavy': the five striking stances of sword and shield.
-  let sectorOf = classifyLeverSector;
-  function setGuardSet(set) { sectorOf = set === 'heavy' ? classifyHeavySector : classifyLeverSector; }
+  let classify = classifyLeverSector;
+  function setGuardSet(set) { classify = set === 'heavy' ? classifyHeavySector : classifyLeverSector; }
+  function sectorOf(nx, ny, current, enterR, returnR) {
+    const rest = restGuard?.() ?? null;
+    if (!rest) return classify(nx, ny, current, enterR, returnR);
+    const id = classify(nx, ny, current === rest ? 'zwerch_hub' : current, enterR, returnR);
+    return id === 'zwerch_hub' ? rest : id;
+  }
 
   function setInputProfile({ maxRadiusPx, outerEnterR, hubReturnR } = {}) {
     if (Number.isFinite(maxRadiusPx) && maxRadiusPx >= 16) activeMaxRadiusPx = maxRadiusPx;
@@ -927,11 +934,11 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
         pendingSector = null;
         pendingSectorTimer = 0;
         effectiveHovered = currentGuard;
-      } else if (rawHovered === 'zwerch_hub') {
+      } else if (rawHovered === 'zwerch_hub' || leverMag < activeHubReturnR) {
         pendingSector = null;
         pendingSectorTimer = 0;
         hubDwellTimer += h;
-        effectiveHovered = hubDwellTimer >= LEVER_CONFIG.hubDwellSec ? 'zwerch_hub' : currentGuard;
+        effectiveHovered = hubDwellTimer >= LEVER_CONFIG.hubDwellSec ? rawHovered : currentGuard;
       } else {
         hubDwellTimer = 0;
         const fromG = GUARDS[currentGuard] ?? GUARDS.zwerch_hub;

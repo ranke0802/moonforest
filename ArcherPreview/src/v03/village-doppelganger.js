@@ -589,15 +589,6 @@ export function createVillageDoppelganger({
     toast?.(t('spar.toast.level', { level, desc: rivalLevelNote(next) }));
   });
 
-  function canWrestle() {
-    const player = getPlayer?.();
-    if (!active || !player || finisherState.kind) return false;
-    if (rival.playerLife.state !== 'alive' || rival.rivalLife.state !== 'alive') return false;
-    if (rival.wrestleCooldown > 1e-4) return false;
-    // Authentic body-to-body clinch reach (<= 0.96m) — works both in active stance/bind and right after releasing lever!
-    return Vector3.Distance(player.position, rival.pos) <= 0.96;
-  }
-
   function canExecute() {
     const player = getPlayer?.();
     if (!active || !player) return false;
@@ -615,40 +606,6 @@ export function createVillageDoppelganger({
       rival.stats.lastBanner = t('spar.rolledOut');
       rival.stats.bannerTone = 'normal';
     }
-    return true;
-  }
-
-  function tryWrestle() {
-    const player = getPlayer?.();
-    const lsRT = getLongsword?.();
-    if (!active || !player || !lsRT?.eligible || finisherState.kind) return false;
-    if (rival.playerLife.state !== 'alive' || rival.rivalLife.state !== 'alive') return false;
-    const d = Vector3.Distance(player.position, rival.pos);
-    if (rival.wrestleCooldown > 0.05) {
-      toast?.(t('spar.toast.grappleWait', { s: rival.wrestleCooldown.toFixed(1) }));
-      return false;
-    }
-    if (d > 0.96) {
-      toast?.(t('spar.toast.grappleNear', { m: d.toFixed(2) }));
-      return false;
-    }
-    const ctrl = getController?.();
-    if (ctrl && !ctrl.spendStamina?.('slash', 10)) {
-      toast?.(t('spar.toast.noStamina'));
-      return false;
-    }
-    // Capture bind state BEFORE releasing bind so bind-to-wrestle is ALWAYS honored!
-    const hadBindOnStart = Boolean(bindPhysics.state.active || lsRT.state.mode === 'lever_clash' || rival.state?.mode === 'lever_clash');
-    // Detach active mouse drag/pointer-lock cleanly so mouse jitter never cancels the grapple, then face rival!
-    lsRT.prepareForFinisher?.();
-    const dx = rival.pos.x - player.position.x, dz = rival.pos.z - player.position.z;
-    if (dx * dx + dz * dz > 1e-4) player.rotation.y = Math.atan2(dx, dz);
-    hitstopRemain = 0;
-    bindPhysics.releaseBind(0.85);
-    lsRT.lever.beginWrestleThrow();
-    finisherState.kind = 'wrestle';
-    finisherState.triggered = false;
-    finisherState.hadBindOnStart = hadBindOnStart;
     return true;
   }
 
@@ -741,23 +698,8 @@ export function createVillageDoppelganger({
       playerKnockdownStarted = false;
     }
 
-    // Drive active Wrestle Throw / Neck Execution milestones
-    if (finisherState.kind === 'wrestle' && lsRT) {
-      if (ls.mode !== 'lever_move' || ls.transition?.arcStyle !== 'wrestle_throw') {
-        finisherState.kind = null; finisherState.triggered = false;
-      } else if (!finisherState.triggered && ls.phase >= 0.36) {
-        finisherState.triggered = true;
-        vNeckWorld.set(rival.pos.x, rival.pos.y + 0.88, rival.pos.z);
-        emitSparks(vNeckWorld, 16, 0.95);
-        getWorld?.()?.v03?.wrestleBurst?.(rival.pos);
-        flashPoint?.('heavy', vNeckWorld, 0.84);
-        playSound?.('shield_up', { position: rival.pos, volume: 0.7 });
-        if (!rival.inflictWrestleThrow(player.position, bindPhysics, lsRT.lever, { hadBind: !!finisherState.hadBindOnStart })) {
-          finisherState.kind = null; finisherState.triggered = false; finisherState.hadBindOnStart = false;
-        }
-        hitstopRemain = Math.max(hitstopRemain, 0.065);
-      }
-    } else if (finisherState.kind === 'execute' && lsRT) {
+    // Drive active Neck Execution milestones
+    if (finisherState.kind === 'execute' && lsRT) {
       if (ls.mode !== 'lever_move' || ls.transition?.arcStyle !== 'execute_neck') {
         finisherState.kind = null; finisherState.triggered = false;
       } else {
@@ -859,18 +801,6 @@ export function createVillageDoppelganger({
         vBeforeRival.copyFrom(player.position);
         player.position.x = rival.pos.x + (pdx / pd) * 0.86;
         player.position.z = rival.pos.z + (pdz / pd) * 0.86;
-        constrainPlayer?.(vBeforeRival);
-        world.terrain?.place?.(player.position);
-      }
-    } else if (finisherState.kind === 'wrestle' && ls.phase < 0.45) {
-      // Tighten chest-to-belly tackle drive during shoulder ram!
-      const pdx = rival.pos.x - player.position.x, pdz = rival.pos.z - player.position.z;
-      const pd = Math.hypot(pdx, pdz);
-      if (pd > 0.56 && pd < 1.35) {
-        vBeforeRival.copyFrom(player.position);
-        const stepIn = Math.min(pd - 0.54, 3.8 * simDt);
-        player.position.x += (pdx / pd) * stepIn;
-        player.position.z += (pdz / pd) * stepIn;
         constrainPlayer?.(vBeforeRival);
         world.terrain?.place?.(player.position);
       }
@@ -1192,9 +1122,7 @@ export function createVillageDoppelganger({
     get rivalRecoveringStamina() { return rival.rivalRecoveringStamina; },
     start,
     stop,
-    canWrestle,
     canExecute,
-    tryWrestle,
     tryExecute,
     onPlayerDodge,
     updateBeforeAnim,

@@ -56,7 +56,7 @@ test('styles written by the 0.4 page and its scripts keep the same floor',()=>{
 // v03.css or never on a 0.4 screen; a new small rule there has to be put in one of the two lists.
 test('every small text of the shared stylesheets is raised or absent on 0.4',()=>{
  const RAISED=['.boss-hud','.player-hud','#player-hud','#player-health','.gold-drop-label','#stream-loading','.map-travel','#map-travel','#cave-inspect','#potion-count','#potion-status','#dot-minimap>strong','.minimap-travel-dialog','.minimap-region-grid small','.minimap-travel-status',
-  '.hud-layout-panel','.v03-ls-wrestle-btn>kbd','#death-hint','.boss-acquisition-item','.keyboard-hint','.gold-balance','#gold-balance','[data-hud-sprite]>kbd'];
+  '.hud-layout-panel','#death-hint','.boss-acquisition-item','.keyboard-hint','.gold-balance','#gold-balance','[data-hud-sprite]>kbd'];
  const ABSENT=[
   [/\.(brand|commercial-top|tool-switch|run-button|joystick-hint)\b/,'hidden by the raster HUD'],
   [/^\.dot-minimap (small|strong)$|minimap-travel-launch span/,'the small line is hidden and the strong one is #dot-minimap>strong'],

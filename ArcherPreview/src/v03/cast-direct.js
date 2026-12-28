@@ -6,6 +6,7 @@
 // Lifetime: one per actor. add() loads the model, remove() releases everything it made (model, root,
 // shadow casters); the story removes the actor with the map's cast. Nothing is kept per scene.
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {applyMonsterToon} from '../monster-toon.js';
 import {applyNpcLook} from '../npc-look.js';
@@ -38,11 +39,19 @@ const EVEN_LOOK=Object.freeze({...RESIDENT_LOOK,even:true,brightness:.9});
 const VIVIAN_LOOK=Object.freeze({...RESIDENT_LOOK,plain:true,brightness:.88});
 // Elena and Joachim of chapter 2 wear their own paintings (2026-12-22): the colours and ink lines are in the paint already.
 export const PAINTED_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels:.6,interior:false,interiorStrength:0,brightness:.875,painted:true,ink:Object.freeze([.27,.165,.155])});
+// Joachim's locks (user 2026-12-28: "요아힘도 외곽선이나 내부선이 제대로 반영 안된거 같은데. 밀로나급 퀄리티로 업글 가능한가", "현재 모델에서"): the same head, its hair painted again with the lines between the locks, their shade and
+// their shine (scripts/cast-rig/joachim-hair/), and Milona's ink on it: a line wherever two millimetres lie between a lock and what is behind it. His clothes keep the painted gap.
+const JOACHIM_LOOK=Object.freeze({...PAINTED_LOOK,headGap:.002});
 // The Fallen Saint's hair is white and her skin pale: at the others' brightness both burn out in the game's light and her face is lost (user 2026-12-25). Her
 // own is lower, so that hair, face and eyes stay apart; the dark of her robe is made up for in her texture.
 // Her line is the apprentice's: the same hull, width and brown (user 2026-12-28, twice: "테두리가 엘레나랑 너무 차이남", "2장 플레이어블 엘레나랑 타락한 성녀 엘레나 외곽선,
 // 테두리가 왜캐 다름 … 최대한 맞춰줘"). From 12-26 to then it was held at .6 css pixels and a darker brown.
 export const FALLEN_LOOK=Object.freeze({...PAINTED_LOOK,brightness:.61});
+// Milona, the innkeeper, with a head of her own (user 2026-12-28: "각 안나오면 원화 기준으로 새로 머리만 만들어", "엘레나와 리카 정도 퀄리티로 외곽선"): the paint as it is, as the women of the village have it
+// (resident-face-models.js r3), and the ink of the painted heads: a line wherever two millimetres lie between a lock, the jaw or the nose and what is behind them. Her net is fine enough for it.
+const INNKEEPER_LOOK=Object.freeze({...RESIDENT_LOOK,plain:true,brightness:.88,inkGap:.002});
+// The chief and Baltan with heads of their own (the same words of the user): their clothes are painted darker than hers and keep the brightness they had.
+export const MEN_LOOK=Object.freeze({...RESIDENT_LOOK,plain:true,inkGap:.002});
 // Clips are renamed to the cast's words when the model is built (Idle_Stand, Casual_Walk, Stand_and_Chat,
 // Talk_with_Hands_Open; Sit_Ride is the coachman's seated pose on the wagon bench); Halian's and young
 // Elena's other clips keep their own names. Docs/0.3/ASSETS.md lists the sources.
@@ -54,12 +63,22 @@ export const newHeads=()=>globalThis.moonforestNewHeads??!/[?&]heads=old\b/.test
 // (cape-drape.js; scripts/cast-rig/elena-arm/). The same head, hands, skirt, bones and clips. ?elenaarm=old (or globalThis.moonforestElenaArms=false before she is loaded) shows her as she was.
 export const newArms=()=>globalThis.moonforestElenaArms??!/[?&]elenaarm=old\b/.test(globalThis.location?.search??'');
 const bodyOf=head2=>(newArms()?head2?.sleeves:null)??head2?.url;
+// The villagers with new heads on the bodies they had (scripts/cast-rig/resident-heads/): ON since 2026-12-28; ?residents=old (or globalThis.moonforestResidentHeads=false before they are loaded)
+// gives the shared resident sheets of before (cast-models.js CAST_MODELS). Whichever is off is not loaded.
+export const newResidents=()=>globalThis.moonforestResidentHeads??!/[?&]residents=old\b/.test(globalThis.location?.search??'');
 const HEAD2=Object.freeze({
  elena:Object.freeze({url:new URL('./models/apprentice-elena-head2.glb',import.meta.url),sleeves:new URL('./models/apprentice-elena-sleeves.glb',import.meta.url),faces:Object.freeze({id:'elena',url:new URL('./models/apprentice-elena-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-elena.json',{with:{type:'json'}})})}),
  joachim:Object.freeze({url:new URL('./models/joachim-head2.glb',import.meta.url),faces:Object.freeze({id:'joachim',url:new URL('./models/joachim-faces.ktx2',import.meta.url).href,data:()=>import('./data/faces-joachim.json',{with:{type:'json'}})}),line:()=>import('./data/face-line-joachim.json',{with:{type:'json'}})}),
 });
 export const DIRECT_CAST=Object.freeze({
  driver:Object.freeze({id:'moonforest-coachman',life:'driver',url:new URL('./models/coachman.glb',import.meta.url),height:1.73,look:RESIDENT_LOOK}),
+ // id: the resident's, so that everything known of her body (joint-care.js, posture.js, militia) goes on for her; height: that model's.
+ innkeeper:Object.freeze({id:'moonforest-tripo-farmer',life:'innkeeper',resident:true,url:new URL('./models/innkeeper-head.glb',import.meta.url),height:1.85,look:INNKEEPER_LOOK}),
+ // Jena (user 2026-12-28): the head new down to her violet bow, the plait over her shoulder her body's own, in the colour of the new hair (scripts/cast-rig/resident-heads/).
+ herbalist:Object.freeze({id:'moonforest-tripo-herbalist',life:'herbalist',resident:true,url:new URL('./models/herbalist-head.glb',import.meta.url),height:1.85,look:INNKEEPER_LOOK}),
+ // The grandmother (the same day): the wrinkles and the red of her cheeks are the drawing's.
+ elder:Object.freeze({id:'moonforest-tripo-elder-woman',life:'elder',resident:true,url:new URL('./models/elder-head.glb',import.meta.url),height:1.85,look:INNKEEPER_LOOK}),
+ chief:Object.freeze({id:'moonforest-tripo-merchant',life:'chief',resident:true,url:new URL('./models/chief-head.glb',import.meta.url),height:1.85,look:MEN_LOOK}),
  // Halian (2026-12-02, Tripo + Meshy rig, 18 clips): the chief's son, before the cave (flashbacks).
  'chief-son':Object.freeze({id:'moonforest-halian',life:'chief-son',url:new URL('./models/halian.glb',import.meta.url),height:1.8,look:RESIDENT_LOOK}),
  // Vivian (the figure of chapter 1's end, cast-catalog.js): she goes before Elena to the cave in chapter 2 (E31, 2026-12-24).
@@ -78,10 +97,10 @@ export const DIRECT_CAST=Object.freeze({
  'fallen-elena':Object.freeze({id:'moonforest-fallen-elena',life:'fallen-elena',file:'elena.json',robe:Object.freeze({id:'moonforest-fallen-elena',url:FALLEN_ELENA.url,faces:FALLEN_ELENA.faces,height:FALLEN_ELENA.height,size:1.60/FALLEN_ELENA.height,look:FALLEN_LOOK}),height:1.6,look:RESIDENT_LOOK,clips:Object.freeze({Elena_Idle:'Idle_Stand',Walking:'Casual_Walk'}),
   stands:Object.freeze({mage_soell_cast:'mage_soell_cast_4',falling_down:'Knock_Down',Prone_Reach_Help:'Knock_Down',Pull_Radish:'mage_soell_cast_5'})}),
  // clips: his file's Idle_Stand is a long stretch with both hands over his head; he stands as he listens.
- joachim:Object.freeze({id:'moonforest-joachim',url:new URL('./models/joachim.glb',import.meta.url),lids:Object.freeze({id:'joachim',url:new URL('./models/joachim-lids.webp',import.meta.url).href}),height:1.7,look:PAINTED_LOOK,head2:HEAD2.joachim,clips:Object.freeze({Listening_Gesture:'Idle_Stand',Idle_Stand:'Stretch'})}),
+ joachim:Object.freeze({id:'moonforest-joachim',url:new URL('./models/joachim.glb',import.meta.url),lids:Object.freeze({id:'joachim',url:new URL('./models/joachim-lids.webp',import.meta.url).href}),height:1.7,look:JOACHIM_LOOK,head2:HEAD2.joachim,clips:Object.freeze({Listening_Gesture:'Idle_Stand',Idle_Stand:'Stretch'})}),
 });
 // Who somebody is today: the Fallen Saint in her robe, or as she was (fallen-elena.js).
-export const castSpec=id=>{const spec=DIRECT_CAST[id];return spec?.robe&&newFallen()?spec.robe:spec;};
+export const castSpec=id=>{const spec=DIRECT_CAST[id];if(spec?.resident&&!newResidents())return undefined;return spec?.robe&&newFallen()?spec.robe:spec;};
 // The files of these people into the browser's own store, behind everything else that is loading: nothing is read or built yet.
 export function fetchCast(ids,{get=globalThis.fetch}={}){
  for(const id of ids){const spec=castSpec(id),head2=newHeads()?spec?.head2:null;for(const url of [bodyOf(head2)??spec?.url,head2?.faces?.url??spec?.faces?.url])if(url)try{void Promise.resolve(get(url,{priority:'low'})).then(response=>response?.arrayBuffer?.()).catch(()=>{});}catch{/* they come when they are needed */}}
@@ -107,8 +126,12 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    if(removed||scene.isDisposed){model.dispose();throw mapLoadAbortError();}
    asset=model;root=new TransformNode(instanceId,scene);root.setEnabled(false);root.position.copyFromFloats(...position);
    root.rotationQuaternion=root.rotationQuaternion??root.rotation.toQuaternion();root.rotationQuaternion.copyFromFloats(...rotation);root.scaling.setAll(scale);
-   for(const node of model.rootNodes)node.parent=root;
+   // The residents' clips wander: Stand_and_Chat stands half a metre beside where it began, and whoever came to it slid there. The shared sheets hold the hips over their own place
+   // (cinematic-visual-adapter.js, rootMotion 'in-place'); so does the same body with a new head.
+   let hold=null;if(spec.resident){const carrier=new TransformNode(instanceId+' carrier',scene);carrier.parent=root;hold={npcCarrier:carrier,npcCarrierOrigin:carrier.position.clone(),npcMotionRoot:model.transformNodes?.find(node=>/(^|[: .])Hips$/.test(node.name))??null,npcMotionAnchor:null};}
+   for(const node of model.rootNodes)node.parent=hold?.npcCarrier??root;
    for(const group of model.animationGroups)group.stop();
+   if(hold?.npcMotionRoot){for(let line=[],node=hold.npcMotionRoot;node;node=node.parent){line.unshift(node);if(!node.parent)for(const one of line)one.computeWorldMatrix(true);}hold.npcMotionAnchor=Vector3.TransformCoordinates(hold.npcMotionRoot.getAbsolutePosition(),Matrix.Invert(root.getWorldMatrix()));}
    await job.step('coachman-look',()=>{
     for(const mesh of model.meshes){
      mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;
@@ -129,7 +152,7 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    await careForClipsInTurn(model,{id:spec.id,scene},()=>job.pause());job.check();
    // Elena casts with her feet under her (elena-stance.js).
    if(/elena/.test(spec.id)){await closeStanceInTurn(model,()=>job.pause());job.check();}
-   const encounter={actor:root,asset:model,config:{animations:{idle:IDLE}}},sampler=createCinematicPoseSampler(encounter);
+   const encounter={actor:root,asset:model,config:{animations:{idle:IDLE},...(hold?.npcMotionAnchor?{npc:{rootMotion:'in-place'}}:{})},...hold},sampler=createCinematicPoseSampler(encounter);
    const first=clipDurations[clipId]?clipId:clipDurations[IDLE]?IDLE:null;
    if(first)sampler.sample([{clipId:first,time:0,weight:1}],0);
    // Every program is asked for before the first is waited for: one after the other they took most of a body's way onto the title (2026-12-25).

@@ -21,99 +21,58 @@ import { guardMeetsLine, LINE_GUARD } from './attack-lines.js';
 import { POINTER_LOCK_GRACE_MS } from '../longsword-review/lever-pad-ui.js';
 import { t } from './i18n.js';
 import { guardCutDamage } from './strike-power.js';
-import {isStriking} from './blade-rules.js';
-import { answerArrow, answerShift, keyedGuard, pushedGuard, ANSWER } from './guard-answer.js';
+import { BAND_HOLD, BANDS, layBand, RING_BOX, SPRITE_DISC } from './blade-band.js';
+import { answerArrow, answerShift, keyedGuard } from './guard-answer.js';
 import { screenSide } from './threat-edge.js';
-import { SWORD_GUARD_ICON } from './swordsmanship-mode.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
 
-// How far the thumb travels from the guard button to the rim of the ring.
-const PUSH_PX = 44;
 
 const STYLE_ID = 'v03-longsword-style';
 const STYLE_CSS = `
-/* Unified MoonForest 0.4 Swordsmanship HUD — matches --mf-disc-* opacity/palette with zero Korean labels. */
-.v03-ls-pad{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 66px);width:116px;height:116px;z-index:26;user-select:none;-webkit-user-select:none;touch-action:none;pointer-events:auto;opacity:var(--mf-touch-art,.58);transition:opacity .12s ease,transform .14s cubic-bezier(.2,.9,.3,1)}
+/* The band round the attack button (blade-band.js); while the guard button is held on touch, round that one. */
+.v03-ls-pad{position:fixed;left:0;top:0;width:116px;height:116px;z-index:26;transform:translate(-50%,-50%);user-select:none;-webkit-user-select:none;touch-action:none;pointer-events:none;opacity:var(--mf-touch-art,.58);transition:opacity .12s ease;--ls-line:1.7;--ls-near:2.3;--ls-case:3.4}
 .v03-ls-pad[hidden]{display:none!important}
-.v03-ls-pad.is-lever-open{opacity:.92}
+.v03-ls-pad.is-lever-open{opacity:.94}
 .v03-ls-pad .ls-lever-svg{width:100%;height:100%;display:block;overflow:visible}
-.v03-ls-pad .ls-wedge{fill:rgba(44,39,29,.42);stroke:rgba(223,180,129,.44);stroke-width:1.15;transition:fill .07s ease,stroke .07s ease,opacity .07s ease}
-.v03-ls-pad .ls-wedge.is-active{fill:rgba(244,209,122,.82);stroke:#fff4cc;stroke-width:1.8;filter:drop-shadow(0 0 6px rgba(255,224,132,.78))}
-.v03-ls-pad .ls-hub-ring{fill:rgba(30,26,20,.38);stroke:rgba(223,180,129,.46);stroke-width:1.4;transition:fill .07s ease,stroke .07s ease}
-.v03-ls-pad .ls-hub-ring.is-active:not(.is-threat){fill:rgba(235,198,112,.30);stroke:#fff3c8;stroke-width:2.1;filter:drop-shadow(0 0 5px rgba(255,224,132,.65))}
-.v03-ls-pad .ls-hub-center-guide{fill:none;stroke:rgba(235,209,170,.24);stroke-dasharray:2.2 2.4;stroke-width:1}
-.v03-ls-pad .ls-lever-line{stroke:#f7e2a4;stroke-width:1.6;stroke-linecap:round;opacity:.62;pointer-events:none}
-.v03-ls-pad .ls-lever-knob{fill:#f7e2a4;stroke:#241e14;stroke-width:1.5;opacity:.88;pointer-events:none}
+.v03-ls-pad .ls-lever-svg>*{pointer-events:none}
+.v03-ls-pad .ls-wedge{fill:rgba(235,209,170,.68);stroke:rgba(22,16,8,.62);stroke-width:var(--ls-case);stroke-linejoin:round;paint-order:stroke}
+.v03-ls-pad .ls-wedge.is-active{fill:#f6d67f;stroke:#fff6d8;stroke-width:var(--ls-line);paint-order:normal}
+.v03-ls-pad .ls-hub-ring{display:none;fill-rule:evenodd;stroke-width:var(--ls-line)}
+.v03-ls-pad .ls-hub-ring.is-active{display:block;fill:#f6d67f;stroke:rgba(22,16,8,.5)}
+.v03-ls-pad.is-parry-ready .ls-hub-ring:not(.is-threat){display:block;fill:#ffe57a;stroke:#fffbe0;filter:drop-shadow(0 0 5px rgba(255,214,92,.95))}
+/* Where the mouse takes hold of it: painted with nothing. */
+.v03-ls-pad .ls-hub-center-guide{fill:transparent}
+.v03-ls-pad:not(.is-touch-ring) .ls-lever-svg>.ls-hub-center-guide{pointer-events:all}
+.v03-ls-pad .ls-lever-knob{display:none;fill:#f7e2a4;stroke:#241e14;stroke-width:1.4}
+.v03-ls-pad.is-lever-open:not(.is-touch-ring) .ls-lever-knob{display:block}
 /* Sword and shield: four striking stances and the middle. */
 .v03-ls-pad.is-heavy-set .ls-wedge.is-guard{display:none}
 /* The guard that meets the coming blow (attack-lines.js): red while it comes, bright red just before it lands, blue once the sword is there. */
-.v03-ls-pad .ls-wedge{transform-origin:100px 100px}
-.v03-ls-pad .ls-wedge.is-threat{fill:rgba(196,30,34,.9);stroke:#ffd9d2;stroke-width:2.6;transform:scale(1.09)}
-.v03-ls-pad .ls-hub-ring.is-threat{fill:rgba(196,30,34,.42);stroke:rgb(196,30,34);stroke-width:7}
-.v03-ls-pad.is-threat-near .ls-wedge.is-threat{fill:rgb(255,58,48);stroke:#fff}
-.v03-ls-pad.is-threat-near .ls-hub-ring.is-threat{fill:rgba(255,58,48,.55);stroke:rgb(255,58,48)}
-.v03-ls-pad.is-met .ls-wedge.is-threat{fill:rgba(120,196,255,.72);stroke:#e6f6ff;transform:none}
-.v03-ls-pad.is-met .ls-hub-ring.is-threat{fill:rgba(120,196,255,.40);stroke:#a8dcff;stroke-width:4}
-/* Where to move the blade, and (outside the ring) where a foe out of the picture stands. */
-.v03-ls-pad .ls-answer,.v03-ls-pad .ls-unseen{fill:rgb(196,30,34);stroke:#1c0506;stroke-width:4;stroke-linejoin:round;paint-order:stroke;pointer-events:none}
+.v03-ls-pad .ls-wedge.is-threat{fill:rgba(196,30,34,.96);stroke:#ffd9d2;stroke-width:var(--ls-line);paint-order:normal}
+.v03-ls-pad .ls-hub-ring.is-threat{display:block;fill:rgba(196,30,34,.96);stroke:#ffd9d2}
+.v03-ls-pad.is-threat-near .ls-wedge.is-threat{fill:rgb(255,58,48);stroke:#fff;stroke-width:var(--ls-near)}
+.v03-ls-pad.is-threat-near .ls-hub-ring.is-threat{fill:rgb(255,58,48);stroke:#fff}
+.v03-ls-pad.is-met .ls-wedge.is-threat{fill:rgba(120,196,255,.96);stroke:#eef9ff}
+.v03-ls-pad.is-met .ls-hub-ring.is-threat{fill:rgba(120,196,255,.96);stroke:#eef9ff}
+/* Where to move the blade, and (outside the band) where a foe out of the picture stands. */
+.v03-ls-pad .ls-answer,.v03-ls-pad .ls-unseen{fill:rgb(196,30,34);stroke:#1c0506;stroke-width:var(--ls-case);stroke-linejoin:round;paint-order:stroke}
 .v03-ls-pad.is-threat-near .ls-answer,.v03-ls-pad.is-threat-near .ls-unseen{fill:rgb(255,58,48);stroke:#2a0204}
 .v03-ls-pad.is-met .ls-answer{display:none}
 .v03-ls-pad:not(.has-threat) .ls-answer,.v03-ls-pad:not(.is-unseen) .ls-unseen{display:none}
-.v03-ls-pad:not(.is-touch-ring){transform-origin:100% 100%}
-.v03-ls-pad.has-threat:not(.is-touch-ring){opacity:1;transform:scale(1.3)}
-html[data-v03-zoom] .v03-ls-pad:not(.is-touch-ring){zoom:var(--v03-ui,1)}
-.v03-ls-pad.is-touch-ring{translate:none!important;scale:none!important}
-.v03-ls-pad.is-parry-ready .ls-hub-ring{stroke:#ffe57a;stroke-width:2.4;filter:drop-shadow(0 0 7px rgba(255,214,92,.88))}
+/* A blow is coming: only brighter, never larger. */
+.v03-ls-pad.has-threat{opacity:1}
+/* The key letter makes room for the band; the button wakes with it. */
+#app[data-raster-hud][data-hud-input=pc] .action-controls[data-character] #attack-button.has-blade-band>kbd{left:50px}
+html #app[data-raster-hud][data-hud-input=pc] .action-controls[data-character] #attack-button.is-blade-open{opacity:.95}
 body.v03-ls-cursor-hidden,body.v03-ls-cursor-hidden *{cursor:none!important}
-/* Touch / Mobile: keep native #attack-button visible and pop ONLY the 8-direction ring around its outer rim on hold/drag! */
-#app[data-hud-input=touch] .v03-ls-pad,
-.v03-ls-pad.is-touch-ring{right:auto;bottom:auto;left:calc(89% - env(safe-area-inset-right) * .5);top:calc(79% - env(safe-area-inset-bottom) * .4);transform:translate(-50%,-50%) scale(.76);opacity:0;pointer-events:none!important;z-index:24}
-#app[data-hud-input=touch] .v03-ls-pad.is-lever-open,
-.v03-ls-pad.is-touch-ring.is-lever-open{transform:translate(-50%,-50%) scale(1);opacity:.94}
-/* A blow is coming and no finger is on the button yet: the ring shows where to drag. */
-.v03-ls-pad.is-touch-ring.has-threat{opacity:1!important}
-.v03-ls-pad.is-touch-ring.has-threat:not(.is-lever-open){transform:translate(-50%,-50%) scale(1)}
-#app[data-hud-input=touch] .v03-ls-pad .ls-hub-ring:not(.is-threat),
-.v03-ls-pad.is-touch-ring .ls-hub-ring:not(.is-threat){fill:transparent;stroke:rgba(223,180,129,.35);stroke-width:1.4}
-#app[data-hud-input=touch] .v03-ls-pad .ls-hub-ring.is-active:not(.is-threat),
-.v03-ls-pad.is-touch-ring .ls-hub-ring.is-active:not(.is-threat){fill:rgba(244,209,122,.16);stroke:#fff3c8;stroke-width:2.4}
-#app[data-hud-input=touch] .v03-ls-pad .ls-hub-center-guide,
-#app[data-hud-input=touch] .v03-ls-pad .ls-lever-line,
-#app[data-hud-input=touch] .v03-ls-pad .ls-lever-knob,
-.v03-ls-pad.is-touch-ring .ls-hub-center-guide,
-.v03-ls-pad.is-touch-ring .ls-lever-line,
-.v03-ls-pad.is-touch-ring .ls-lever-knob{display:none}
-/* Unified Grapple (Wrestle) button — aligned pixel-for-pixel with #guard-button on both PC & touch */
-.v03-ls-wrestle-btn{position:fixed;right:144px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:40px;height:40px;padding:0;border-radius:50%;z-index:27;display:grid;place-items:center;background:var(--mf-disc-face,#524937);border:1.8px solid var(--mf-disc-rim,#dfb481);color:var(--mf-disc-ink,#ebd1aa);opacity:var(--mf-touch-art,.58);cursor:pointer;touch-action:none;transition:opacity .12s ease,transform .08s ease,border-color .12s ease}
-.v03-ls-wrestle-btn[hidden]{display:none!important}
-.v03-ls-wrestle-btn:active{transform:scale(var(--mf-press-scale,.94));opacity:var(--mf-touch-art-press,.84)}
-.v03-ls-wrestle-btn svg{width:54%;height:54%;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.v03-ls-wrestle-btn>svg.is-grapple,.v03-ls-wrestle-btn.is-ready>svg.is-blade{display:none}
-.v03-ls-wrestle-btn.is-ready>svg.is-grapple{display:block}
-.v03-ls-wrestle-btn>kbd{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);display:grid;place-items:center;min-width:var(--mf-kbd-size,20px);height:var(--mf-kbd-size,20px);padding:0 4px;font:13px/1 var(--v03-font,MoonforestUI,sans-serif);color:var(--mf-kbd-ink,#eadfbd);background:var(--mf-kbd-bg,#1d241ccc);border:1px solid var(--mf-kbd-line,#a39369);border-radius:var(--mf-radius,4px);box-shadow:inset 0 -2px 0 #0b080c;pointer-events:none}
-.v03-ls-wrestle-btn.is-ready{opacity:.92;border-color:#ffe7a6;color:#fff6d6;box-shadow:0 0 10px rgba(255,216,122,.65)}
-#app[data-hud-input=touch] .v03-ls-wrestle-btn{right:auto;bottom:auto;left:calc(80% - env(safe-area-inset-right) * .5);top:calc(64% - env(safe-area-inset-bottom) * .4);width:var(--hud-v1-small,60px);height:var(--hud-v1-small,60px);transform:translate(-50%,-50%)}
-#app[data-hud-input=touch] .v03-ls-wrestle-btn:active{transform:translate(-50%,-50%) scale(var(--mf-press-scale,.94))}
-#app[data-hud-input=touch] .v03-ls-wrestle-btn>kbd{display:none}
+/* On touch it is there while a finger holds the button, and when a blow is coming: then it shows where to drag. */
+.v03-ls-pad.is-touch-ring{z-index:28;opacity:0;--ls-line:.95;--ls-near:1.28;--ls-case:1.9}
+.v03-ls-pad.is-touch-ring.is-lever-open{opacity:.94}
+.v03-ls-pad.is-touch-ring.has-threat{opacity:1}
 `;
-
-function polarToSvg(cx, cy, r, degFromTop) {
-  const rad = (degFromTop - 90) * (Math.PI / 180);
-  return [cx + Math.cos(rad) * r, cy + Math.sin(rad) * r];
-}
-
-function makeWedgePath(cx, cy, rIn, rOut, degStart, degEnd) {
-  const [x1, y1] = polarToSvg(cx, cy, rOut, degStart);
-  const [x2, y2] = polarToSvg(cx, cy, rOut, degEnd);
-  const [x3, y3] = polarToSvg(cx, cy, rIn, degEnd);
-  const [x4, y4] = polarToSvg(cx, cy, rIn, degStart);
-  const span = ((degEnd - degStart) % 360 + 360) % 360;
-  const large = span > 180 ? 1 : 0;
-  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rOut} ${rOut} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} A ${rIn} ${rIn} 0 ${large} 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z`;
-}
 
 // Compute crescent sword-wave roll angle (radians from warrior's left toward up) matching the
 // intentional guard-to-guard swing plane (e.g. 11->5 = +45°, 1->7 = -45°, 9->3 = 0°, 12->6 = ±90°),
@@ -157,10 +116,9 @@ export function createV03LongswordRuntime({
   getDoppelganger,
   getSprintHeld,
   getThreat,
-  // The guard a pressed guard comes up in while no line is lit: before Elena her high one (getRestGuard).
+  // The guard the blade comes up in while no side is pointed at: before Elena the high one (user 2026-12-28: "옥스로 막도록 해줘").
   getRestGuard,
   getStyle,
-  getAlways,
   onTapAttack,
   onDodgeRoll,
   constrainPlayer,
@@ -176,15 +134,17 @@ export function createV03LongswordRuntime({
     doc.head.appendChild(st);
   }
 
+  const restGuard = () => (style === 'shield' ? null : getRestGuard?.() ?? null);
   const lever = createLeverController({
+    restGuard,
     onConsumeStrikeStamina: () => {
       const ctrl = getController?.();
       return ctrl ? ctrl.spendStamina('slash', V2_STAMINA_COST.slash) : true;
     },
     // Into the guard that is lit: guard and cut in one (guard-answer.js). The J key takes its stances to strike from
-    // them later, and behind a shield no guard is lit.
+    // them later, except the one that is lit (stepKeyAttack), and behind a shield no guard is lit.
     answerShift: (from, to, plain) => {
-      if (style === 'shield' || key.down) return null;
+      if (style === 'shield' || key.down && !key.answers) return null;
       const threat = getThreat?.(), a = getPlayer?.()?.position, b = threat?.foe?.actor?.position;
       return answerShift(from, to, plain, threat, a && b ? Math.hypot(b.x - a.x, b.z - a.z) - (threat.foe.bodyRadius ?? threat.foe.radius ?? 0.45) : 0);
     },
@@ -199,16 +159,12 @@ export function createV03LongswordRuntime({
   let lastStrikeSoundId = -1;
   let lastWaveStrikeId = -1;
   let pendingDrawAction = null; // null | { kind: 'thrust' } | { kind: 'tap' }
-  const fieldWrestle = { active: false, triggered: false, target: null, cooldown: 0 };
-  const vWrestlePos = new Vector3();
   let wasRolling = false;
   let postRollFaceTimer = 0;
   let savedGuardForDodge = null;
   let savedDodgeNx = 0, savedDodgeNy = 0;
-  let parryTapRemain = 0;
   let clashCooldown = 0;
   let parryFlashRemain = 0;
-  let rightTapDownAt = 0, rightTapX = 0, rightTapY = 0, rightTapMoved = false;
   const parryOutScratch = { outcome: 'none', reason: 'none', damageScale: 1, staminaDelta: 0 };
   const bladeMidScratch = { x: 0, y: 0, z: 0 };
   const bladeWayScratch = { x: 0, y: 0, z: 0 };
@@ -271,14 +227,12 @@ export function createV03LongswordRuntime({
     if (mode === 'pc') return false;
     return !Boolean(win?.matchMedia?.('(pointer: fine) and (min-width: 861px)')?.matches);
   };
-  const size = 200;
+  const size = RING_BOX;
   const cx = size / 2, cy = size / 2;
-  // Inner radius matches ~51% of outer ring so on mobile the 8 wedges sprout cleanly around the native #attack-button rim!
+  // A press on the ring farther out than this takes the guard on that side at once (startLever). It is a matter of the
+  // hand and not of what is drawn: it stayed when the ring became a band.
   const rInner = 52;
-  const rOuter = 94;
-  const rVis = 73;
-  const knobR = 9;
-  const guideR = 19;
+  const rVis = 17.3, knobR = 4.1; // the dot of the mouse, inside the button
 
   if (!isTouchHud()) {
     lever.setInputProfile({ maxRadiusPx: 30, outerEnterR: 0.58, hubReturnR: 0.45 });
@@ -296,119 +250,111 @@ export function createV03LongswordRuntime({
   svg.setAttribute('class', 'ls-lever-svg');
 
   const wedgeEls = new Map();
-  const wedgeAngles = {
-    vom_tag: [-22.5, 22.5],
-    ochs_right: [22.5, 67.5],
-    zwerch_right: [67.5, 112.5],
-    pflug_right: [112.5, 157.5],
-    alber: [157.5, 202.5],
-    pflug_left: [202.5, 247.5],
-    zwerch_left: [247.5, 292.5],
-    ochs_left: [292.5, 337.5],
-  };
   for (const s of GUARD_SECTORS) {
-    const [a0, a1] = wedgeAngles[s.id];
     const path = doc.createElementNS(SVG_NS, 'path');
-    path.setAttribute('d', makeWedgePath(cx, cy, rInner + 3.5, rOuter, a0 + 2.2, a1 - 2.2));
     path.setAttribute('class', HEAVY_STRIKE[s.id] === undefined ? 'ls-wedge is-guard' : 'ls-wedge');
     svg.appendChild(path);
     wedgeEls.set(s.id, path);
   }
 
-  const hubCircle = doc.createElementNS(SVG_NS, 'circle');
-  hubCircle.setAttribute('cx', cx); hubCircle.setAttribute('cy', cy); hubCircle.setAttribute('r', rInner - 1.5);
+  const hubCircle = doc.createElementNS(SVG_NS, 'path');
   hubCircle.setAttribute('class', 'ls-hub-ring');
   svg.appendChild(hubCircle);
 
-  const centerDot = doc.createElementNS(SVG_NS, 'circle');
-  centerDot.setAttribute('cx', cx); centerDot.setAttribute('cy', cy); centerDot.setAttribute('r', guideR);
-  centerDot.setAttribute('class', 'ls-hub-center-guide');
-  svg.appendChild(centerDot);
-
-  const line = doc.createElementNS(SVG_NS, 'line');
-  line.setAttribute('x1', cx); line.setAttribute('y1', cy);
-  line.setAttribute('x2', cx); line.setAttribute('y2', cy);
-  line.setAttribute('class', 'ls-lever-line');
-  svg.appendChild(line);
+  const holdPlace = doc.createElementNS(SVG_NS, 'path');
+  holdPlace.setAttribute('d', BAND_HOLD);
+  holdPlace.setAttribute('class', 'ls-hub-center-guide');
+  svg.appendChild(holdPlace);
 
   const knob = doc.createElementNS(SVG_NS, 'circle');
   knob.setAttribute('cx', cx); knob.setAttribute('cy', cy); knob.setAttribute('r', knobR);
   knob.setAttribute('class', 'ls-lever-knob');
   svg.appendChild(knob);
 
-  // The red arrow from the guard held now to the lit one, and the mark outside the ring for a foe out of the picture.
+  // The arrow head toward the lit guard, and the mark outside the band for a foe out of the picture.
   const answerMark = doc.createElementNS(SVG_NS, 'path');
   answerMark.setAttribute('class', 'ls-answer');
   svg.appendChild(answerMark);
   const unseenMark = doc.createElementNS(SVG_NS, 'path');
   unseenMark.setAttribute('class', 'ls-unseen');
-  unseenMark.setAttribute('d', 'M 84 -7 L 100 -21 L 116 -7 L 116 2 L 100 -11 L 84 2 Z');
   svg.appendChild(unseenMark);
-
-  const vCursor = doc.createElementNS(SVG_NS, 'path');
-  vCursor.setAttribute('d', 'M 0 0 L 0 13 L 3.8 9.8 L 7 15.5 L 9.2 14.3 L 6 8.6 L 10.6 8.6 Z');
-  vCursor.setAttribute('fill', '#ffffff');
-  vCursor.setAttribute('stroke', '#15181e');
-  vCursor.setAttribute('stroke-width', '1.4');
-  vCursor.setAttribute('style', 'pointer-events:none;display:none');
-  svg.appendChild(vCursor);
 
   padHost.append(svg);
   root.appendChild(padHost);
 
-  // Close-quarters Grapple (Wrestle / Execute) button — reuse pre-mounted 0.3 button if present so HUD editor always binds it.
-  const existingWrestle = doc.getElementById('v03-ls-wrestle');
-  const ownsWrestleBtn = !existingWrestle;
-  const wrestleBtn = existingWrestle ?? doc.createElement('button');
-  if (ownsWrestleBtn) {
-    wrestleBtn.id = 'v03-ls-wrestle';
-    wrestleBtn.type = 'button';
-    wrestleBtn.className = 'v03-ls-wrestle-btn';
-    wrestleBtn.dataset.ui = '';
-    wrestleBtn.hidden = true;
-    wrestleBtn.setAttribute('aria-label', t('hud.swordGuard'));
-    wrestleBtn.innerHTML = SWORD_GUARD_ICON;
-    root.appendChild(wrestleBtn);
-  }
-
-  // The guard held with F or its button (stepDefence): the push of the thumb or the mouse, -1..1; button: held by its button.
-  const aim = { x: 0, y: 0, button: false, startX: 0, startY: 0, moved: false, side: '', since: 9, serial: -1, lit: 9, quiet: 0 };
   let anchorDirty = true;
   let lastRingLeft = '', lastRingTop = '', lastRingSize = '';
   let lastKx = NaN, lastKy = NaN;
+  let band = null, bandKey = '';
   const invalidateAnchor = () => { anchorDirty = true; };
+  const attackBtn = doc.getElementById('attack-button');
+  // The painted disc of a button, not its box: with the mouse the box holds the key letter too.
+  function discOf(node) {
+    if (!node || node.hidden) return null;
+    const art = node.querySelector?.('.hud-v1-sprite') ?? node.querySelector?.('.jump-face');
+    let r = art?.getBoundingClientRect?.(), part = art && !art.classList.contains('jump-face') ? SPRITE_DISC : 1;
+    if (!(r?.width > 0)) { r = node.getBoundingClientRect(); part = SPRITE_DISC; }
+    if (!(r.width > 0) || !(r.height > 0)) return null;
+    return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5, r: Math.min(r.width, r.height) * 0.5 * part };
+  }
 
+  // Which shape each piece has now. Called when one of them changes, not every frame.
+  function drawBand() {
+    if (!band) return;
+    const straight = lastThreatLine === 'center', lit = lastThreatLine ? LINE_GUARD[lastThreatLine] : '';
+    for (const [id, el] of wedgeEls) {
+      const piece = band.pieces[id]; if (!piece) continue;
+      const d = id === lit ? piece.take : id === lastGuardHl ? (straight ? piece.beside : piece.held) : piece.quiet;
+      if (el.getAttribute('d') !== d) el.setAttribute('d', d);
+    }
+    const hoop = straight ? band.straight : band.quiet;
+    if (hubCircle.getAttribute('d') !== hoop) hubCircle.setAttribute('d', hoop);
+    if (unseenMark.getAttribute('d') !== band.mark) unseenMark.setAttribute('d', band.mark);
+  }
+
+  // Reads the page, so only after something moved: a new window, another button under the thumb, the HUD editor.
   function syncTouchRingAnchor(force = false) {
     const touchMode = isTouchHud();
-    padHost.classList.toggle('is-touch-ring', touchMode);
-    if (!touchMode) {
-      anchorDirty = true;
-      if (lastRingLeft) {
-        padHost.style.left = '';
-        padHost.style.top = '';
-        padHost.style.width = '';
-        padHost.style.height = '';
-        lastRingLeft = lastRingTop = lastRingSize = '';
-      }
-      return;
+    if (touchMode !== padHost.classList.contains('is-touch-ring')) padHost.classList.toggle('is-touch-ring', touchMode);
+    if (force !== true && !anchorDirty) return;
+    anchorDirty = false;
+    const own = discOf(attackBtn);
+    if (!own || own.r < 5) return;
+    const kind = touchMode ? 'touch' : 'pc', things = [];
+    for (const node of [doc.getElementById('guard-button'), doc.getElementById('dodge-button'), doc.getElementById('jump-button'), doc.getElementById('potion-button')]) {
+      const other = discOf(node);
+      if (other) things.push({ x: other.x - own.x, y: other.y - own.y, r: other.r });
     }
-    if (!force && !anchorDirty) return;
-    const attackBtn = doc.getElementById('attack-button');
-    if (!attackBtn) return;
-    // Round the thumb that is down: the hand on the guard button would cover a ring at the attack button.
-    const size = attackBtn.getBoundingClientRect(), own = aim.button ? wrestleBtn.getBoundingClientRect() : null;
-    const rect = own?.width > 12 && own.height > 12 ? own : size;
-    if (size.width > 12 && size.height > 12) {
-      const btnDiam = Math.min(size.width, size.height);
-      const padSize = `${Math.round(btnDiam * 1.92)}px`;
-      const ax = `${(rect.left + rect.width * 0.5).toFixed(1)}px`;
-      const ay = `${(rect.top + rect.height * 0.5).toFixed(1)}px`;
-      if (ax !== lastRingLeft) { padHost.style.left = ax; lastRingLeft = ax; }
-      if (ay !== lastRingTop) { padHost.style.top = ay; lastRingTop = ay; }
-      if (padSize !== lastRingSize) { padHost.style.width = padSize; padHost.style.height = padSize; lastRingSize = padSize; }
-      anchorDirty = false;
+    if (!touchMode) for (const node of [attackBtn.querySelector('kbd'), root?.querySelector?.('.keyboard-hint')]) {
+      const box = node?.getBoundingClientRect?.();
+      if (box?.width > 0) things.push({ l: box.left - own.x, rt: box.right - own.x, t: box.top - own.y, b: box.bottom - own.y });
     }
+    const wide = win?.innerWidth, high = win?.innerHeight;
+    // The edges of the window: four walls.
+    if (wide > 0 && high > 0) things.push({ l: -9e3, rt: 9e3, t: -9e3, b: -own.y }, { l: -9e3, rt: 9e3, t: high - own.y, b: 9e3 }, { l: -9e3, rt: -own.x, t: -9e3, b: 9e3 }, { l: wide - own.x, rt: 9e3, t: -9e3, b: 9e3 });
+    band = layBand(kind, own.r, things, 3, style === 'shield');
+    drawBand();
+    const padSize = `${(own.r / BANDS[kind].unit * size).toFixed(1)}px`, ax = `${own.x.toFixed(1)}px`, ay = `${own.y.toFixed(1)}px`;
+    if (ax !== lastRingLeft) { padHost.style.left = ax; lastRingLeft = ax; }
+    if (ay !== lastRingTop) { padHost.style.top = ay; lastRingTop = ay; }
+    if (padSize !== lastRingSize) { padHost.style.width = padSize; padHost.style.height = padSize; lastRingSize = padSize; }
   }
+
+  // The HUD editor and its layout write a button's place into its style, after the window has told us of its new size.
+  // Only those three are looked at: the attack button's style also carries its charge.
+  const placeOf = () => {
+    let key = '';
+    for (const node of [attackBtn, doc.getElementById('dodge-button'), doc.getElementById('jump-button'), doc.getElementById('potion-button')]) if (node) key += `${node.hidden ? 1 : 0}${node.style.translate}/${node.style.scale};`;
+    return key;
+  };
+  const watcher = typeof win?.MutationObserver === 'function' ? new win.MutationObserver(() => {
+    const key = placeOf();
+    if (key === bandKey) return;
+    bandKey = key; anchorDirty = true;
+    // The game stands still while the HUD is edited: follow the button there and then.
+    if (!padHost.hidden && root?.hasAttribute?.('data-hud-editing')) syncTouchRingAnchor();
+  }) : null;
+  if (watcher) for (const node of [attackBtn, doc.getElementById('dodge-button'), doc.getElementById('jump-button'), doc.getElementById('potion-button')]) if (node) watcher.observe(node, { attributes: true, attributeFilter: ['style', 'hidden'] });
 
   // ---------------- Pointer & Pointer-Lock Lever Input (Canvas Right-Click untouched!) ----------------
   let leverPointerId = null;
@@ -422,7 +368,7 @@ export function createV03LongswordRuntime({
   let deferredForDraw = false;
   let deferredInfo = null;
   let pressStartMs = 0;
-  let lastGuardHl = '';
+  let lastGuardHl = '', bladeOpen = false;
   let lastThreatLine = null, lastThreatNear = false, lastMet = false, lastArrow = '', lastUnseen = '';
   const foeSide = { x: 0, y: 0, behind: false, seen: true };
 
@@ -446,7 +392,6 @@ export function createV03LongswordRuntime({
   };
   const setCursorLocked = locked => {
     doc.body.classList.toggle('v03-ls-cursor-hidden', !!locked);
-    vCursor.style.display = locked ? '' : 'none';
   };
   const cancelLockGrace = () => {
     if (lockGraceTimer !== null) { win.clearTimeout(lockGraceTimer); lockGraceTimer = null; }
@@ -484,49 +429,9 @@ export function createV03LongswordRuntime({
     return ls.mode === 'lever_move' && (ls.transition?.arcStyle === 'wrestle_throw' || ls.transition?.arcStyle === 'execute_neck');
   }
 
-  function findCloseFieldEnemy(actor) {
-    const battle = getBattle?.();
-    if (!actor || !battle?.encounters?.length) return null;
-    let best = null, bestD = Infinity;
-    for (const foe of battle.encounters) {
-      if (!foe?.active || foe.corpseGone || !(foe.brain?.hp > 0) || !foe.actor?.position) continue;
-      const d = Vector3.Distance(actor.position, foe.actor.position);
-      const reach = Math.max(1.15, (foe.bodyRadius ?? foe.radius ?? 0.45) + 0.78);
-      if (d <= reach && d < bestD) { best = foe; bestD = d; }
-    }
-    return best;
-  }
-
   function prepareForFinisher() {
     cancelPointer();
     getScabbard?.()?.cancelAttackDraw?.();
-  }
-
-  function triggerWrestle() {
-    if (!isEligible() || isFinisherActive()) return false;
-    const ctrl = getController?.();
-    if (ctrl?.state === 'dodge' || ctrl?.action?.state === 'dodge') return false;
-    const dop = getDoppelganger?.();
-    if (dop?.active) {
-      if (dop.tryExecute?.()) return true;
-      return !!dop.tryWrestle?.();
-    }
-    // Main-game field combat: allow authentic shoulder-to-belly Ringen grapple against close living enemies!
-    const actor = getPlayer?.();
-    if (!actor) return false;
-    if (fieldWrestle.cooldown > 0.05) return false;
-    const target = findCloseFieldEnemy(actor);
-    if (!target) return false;
-    prepareForFinisher();
-    const dx = target.actor.position.x - actor.position.x;
-    const dz = target.actor.position.z - actor.position.z;
-    if (dx * dx + dz * dz > 1e-4) actor.rotation.y = Math.atan2(dx, dz);
-    lever.beginWrestleThrow();
-    fieldWrestle.active = true;
-    fieldWrestle.triggered = false;
-    fieldWrestle.target = target;
-    fieldWrestle.cooldown = 3.0;
-    return true;
   }
 
   // Sword and shield against the two-handed longsword: read every frame, applied when it changes.
@@ -540,10 +445,11 @@ export function createV03LongswordRuntime({
     cancelPointer(); releaseKeyAttack(false); lever.releaseToIdle();
     lever.setGuardSet(style === 'shield' ? 'heavy' : 'all');
     padHost.classList.toggle('is-heavy-set', style === 'shield');
+    anchorDirty = true;
   }
   // Letting go of a held attack strikes from the stance it was held in (the shield style always, the J key in both).
   function strikeFromStance() {
-    const target = HEAVY_STRIKE[lever.state.currentGuard];
+    const held = lever.state.currentGuard, target = HEAVY_STRIKE[held === restGuard() ? 'zwerch_hub' : held];
     if (target === undefined) return false;
     dropStance = true;
     return target === null ? lever.triggerThrust({ inBind: getInBind() }) : lever.triggerGuard(target, { keepHolding: false });
@@ -551,7 +457,7 @@ export function createV03LongswordRuntime({
 
   // J: a tap is the light cut; held, the arrow or WASD direction picks the stance (forward overhead, back low, the
   // sides across, none straight ahead) and letting go strikes.
-  const key = { down: false, at: 0, open: false, strike: 0, stance: '' };
+  const key = { down: false, at: 0, open: false, strike: 0, stance: '', answers: false, serial: -1, walked: 0 };
   function releaseKeyAttack(strike) {
     const wasOpen = key.open;
     key.down = false; key.open = false; key.stance = '';
@@ -579,74 +485,16 @@ export function createV03LongswordRuntime({
     if (!key.open && performance.now() - key.at < LEVER_CONFIG.holdEnterSec * 1000) return;
     if (!key.open) { key.open = true; key.strike = lever.state.strikeId; }
     const mv = currentMoveLocal();
-    const stance = Math.abs(mv.x) < 0.3 && Math.abs(mv.y) < 0.3 ? 'zwerch_hub'
-      : Math.abs(mv.y) >= Math.abs(mv.x) ? (mv.y > 0 ? 'vom_tag' : 'alber') : (mv.x > 0 ? 'zwerch_right' : 'zwerch_left');
+    // The lit side takes the guard that meets it. Not with a key that was down for walking when it lit: that one asks for nothing.
+    const threat = getThreat?.(), line = threat?.line ?? null, side = (mv.x > 0.3 ? 1 : mv.x < -0.3 ? 2 : 0) + (mv.y > 0.3 ? 4 : mv.y < -0.3 ? 8 : 0);
+    if (line && threat.serial !== key.serial) { key.serial = threat.serial; key.walked = side; } else if (side !== key.walked) key.walked = 0;
+    const lit = side && side === key.walked ? '' : keyedGuard(mv.x, mv.y, line);
+    const stance = lit || (Math.abs(mv.x) < 0.3 && Math.abs(mv.y) < 0.3 ? restGuard() ?? 'zwerch_hub'
+      : Math.abs(mv.y) >= Math.abs(mv.x) ? (mv.y > 0 ? 'vom_tag' : 'alber') : (mv.x > 0 ? 'zwerch_right' : 'zwerch_left'));
     if (stance === key.stance && lever.state.active) return;
+    key.answers = !!lit;
     key.stance = stance;
     lever.triggerGuard(stance, { keepHolding: true });
-  }
-
-  // F, or the guard button: a foe in arm's reach that is not about to strike is grappled; otherwise the blade comes
-  // up. Pressed just before a blow lands it turns it whatever its line; held, it stays up and takes half.
-  // While it is held the blade goes where it is pushed: the thumb dragged from the button, the mouse moved, or the
-  // movement keys toward the lit side (guard-answer.js). Into the lit guard that push is guard and cut in one.
-  let defenceHeld = false;
-  const restGuard = () => getRestGuard?.() ?? 'zwerch_hub';
-  function pressDefence(button = null) {
-    if (!isEligible() || isFinisherActive() || style === 'shield') return false;
-    if (getDoppelganger?.()?.active && triggerWrestle()) return true;
-    const threat = getThreat?.();
-    const struckSoon = !!threat?.line && threat.remaining < 0.8;
-    if (!struckSoon && triggerWrestle()) return true;
-    if (!triggerParryTap()) return false;
-    defenceHeld = true;
-    aim.x = aim.y = 0; aim.moved = false; aim.quiet = 0; aim.side = ''; aim.since = 9;
-    if (aim.button !== !!button) { aim.button = !!button; anchorDirty = true; }
-    if (button) { aim.startX = button.clientX; aim.startY = button.clientY; }
-    if (leverPointerId === null) lever.triggerGuard(restGuard(), { keepHolding: true, defensiveOnly: true });
-    return true;
-  }
-  function dropDefence() {
-    defenceHeld = false;
-    if (aim.button) { aim.button = false; anchorDirty = true; }
-  }
-  function releaseDefence() {
-    if (!defenceHeld) return;
-    dropDefence();
-    if (leverPointerId !== null) return;
-    // A cut under way is finished, then the blade comes down.
-    if (lever.state.mode === 'lever_move') dropStance = true;
-    else lever.releaseToIdle();
-  }
-  function pushDefence(x, y) {
-    const r = Math.hypot(x, y), k = r > 1 ? 1 / r : 1;
-    aim.x = x * k; aim.y = y * k; aim.moved = true;
-  }
-  function stepDefence(dt) {
-    if (!defenceHeld || leverPointerId !== null || isFinisherActive()) return;
-    const threat = getThreat?.(), line = threat?.line ?? null, s = lever.state;
-    // Raised again after the ring was let go, a roll or a blow: held means held.
-    if (s.mode === 'idle' || s.mode === 'lever_exit') {
-      const act = getController?.()?.action?.state;
-      if (!act || act === 'idle') lever.triggerGuard(restGuard(), { keepHolding: true, defensiveOnly: true });
-      return;
-    }
-    if (s.stanceGraceRemain > 0) lever.triggerGuard(s.currentGuard, { keepHolding: true });
-    let want = '';
-    const rest = restGuard();
-    if (aim.moved) { aim.moved = false; want = pushedGuard(aim.x, aim.y, line, s.currentGuard === rest ? 'zwerch_hub' : s.currentGuard); if (want === 'zwerch_hub') want = rest; }
-    if (!aim.button) {
-      // A key pressed for this blow, or a moment before it was lit: one that was down for walking asks for nothing.
-      const mv = currentMoveLocal(), side = (mv.x > 0.3 ? 'r' : mv.x < -0.3 ? 'l' : '') + (mv.y > 0.3 ? 'u' : mv.y < -0.3 ? 'd' : '');
-      if (side !== aim.side) { aim.side = side; aim.since = 0; } else aim.since += dt;
-      const serial = line ? threat.serial : -1;
-      if (serial !== aim.serial) { aim.serial = serial; aim.lit = 0; } else aim.lit += dt;
-      if (side && aim.since <= aim.lit + ANSWER.early) want = keyedGuard(mv.x, mv.y, line) || want;
-    }
-    // Back to the middle, from where every side is as near, once nothing comes any more.
-    aim.quiet = line ? 0 : aim.quiet + dt;
-    if (!want && aim.quiet > ANSWER.quiet && s.mode === 'lever_hold' && s.currentGuard !== rest && Math.hypot(aim.x, aim.y) < ANSWER.push) want = rest;
-    if (want && want !== s.currentGuard && want !== s.queuedGuard) lever.triggerGuard(want, { keepHolding: true });
   }
 
   function currentMoveLocal() {
@@ -872,23 +720,6 @@ export function createV03LongswordRuntime({
   padHost.addEventListener('pointerup', endLever, sig);
   padHost.addEventListener('pointercancel', endLever, sig);
 
-  wrestleBtn.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    e.preventDefault(); e.stopPropagation();
-    try { wrestleBtn.setPointerCapture?.(e.pointerId); } catch { /* the release below still arrives */ }
-    pressDefence(e);
-  }, sig);
-  wrestleBtn.addEventListener('pointermove', e => {
-    if (defenceHeld && aim.button) pushDefence((e.clientX - aim.startX) / PUSH_PX, -(e.clientY - aim.startY) / PUSH_PX);
-  }, sig);
-  // F is down and no button of the mouse is: moving it moves the blade.
-  win?.addEventListener('pointermove', e => {
-    if (!defenceHeld || aim.button || leverPointerId !== null || e.pointerType !== 'mouse' || e.buttons) return;
-    const px = lever.config?.maxRadiusPx ?? 30;
-    if (e.movementX || e.movementY) pushDefence(aim.x + e.movementX / px, aim.y - e.movementY / px);
-  }, sig);
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) wrestleBtn.addEventListener(type, releaseDefence, sig);
-
   // Hook in capture phase onto native #attack-button so main.js's original listeners stay untouched
   // while Swordsmanship Mode cleanly owns taps & hold-drags (except when showing .v03-interact)!
   const nativeAttackBtn = doc.getElementById('attack-button');
@@ -928,43 +759,17 @@ export function createV03LongswordRuntime({
       if (ownsAttackBtn()) e.stopImmediatePropagation();
     }, capSig);
   }
-  win?.addEventListener('resize', syncTouchRingAnchor, sig);
 
   // Canvas left-mouse lever hook (leaves right-mouse orbit, wheel zoom & touch camera 100% to PlaygroundInput!)
-  // Quick right-click tap (< 0.22s, < 10px drag) triggers a crisp blade-parry guard snap without disturbing orbit drags!
-  function triggerParryTap() {
-    if (!isEligible() || isFinisherActive() || style === 'shield') return false;
-    const ctrl = getController?.();
-    if (ctrl?.dead || ctrl?.captured || ctrl?.knockedDown || ctrl?.groggy) return false;
-    const scab = getScabbard?.();
-    if (scab?.swordInScabbard) scab.beginAttackDraw?.({ held: true });
-    parryTapRemain = SWORD_PARRY_CONFIG.timingWindowSec;
-    if (!lever.state.active) {
-      lever.triggerGuard(restGuard(), { keepHolding: false, defensiveOnly: true });
-    } else if (lever.state.mode === 'lever_hold') {
-      lever.triggerGuard(lever.state.currentGuard, { keepHolding: lever.pressed, defensiveOnly: true });
-    }
-    return true;
-  }
-
   if (canvas) {
     canvas.addEventListener('pointerdown', e => {
       if (e.pointerType !== 'mouse' || !isEligible()) return;
       if (doc.querySelector('dialog[open]')) return;
-      if (e.button === 2) {
-        rightTapDownAt = performance.now();
-        rightTapX = e.clientX; rightTapY = e.clientY;
-        rightTapMoved = false;
-        return;
-      }
       if (e.button !== 0) return;
       startLever(e, 'canvas', false);
     }, sig);
     canvas.addEventListener('pointermove', e => {
       if (e.pointerType !== 'mouse') return;
-      if (rightTapDownAt > 0 && !rightTapMoved) {
-        if (Math.hypot(e.clientX - rightTapX, e.clientY - rightTapY) > 10) rightTapMoved = true;
-      }
       if (leverSource === 'canvas' && e.pointerId === leverPointerId) {
         if ((e.buttons & 1) === 0) endLever(e);
         else moveLever(e);
@@ -973,11 +778,6 @@ export function createV03LongswordRuntime({
       }
     }, sig);
     const onCanvasUp = e => {
-      if (e.pointerType === 'mouse' && e.button === 2 && rightTapDownAt > 0) {
-        const dtMs = performance.now() - rightTapDownAt;
-        rightTapDownAt = 0;
-        if (!rightTapMoved && dtMs <= 220 && isEligible()) triggerParryTap();
-      }
       if (e.pointerType === 'mouse' && leverSource === 'canvas' && e.pointerId === leverPointerId) endLever(e);
     };
     canvas.addEventListener('pointerup', onCanvasUp, sig);
@@ -987,12 +787,7 @@ export function createV03LongswordRuntime({
   win?.addEventListener('keydown', e => {
     if (e.repeat || !isEligible()) return;
     if (doc.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName ?? '')) return;
-    if (e.code === 'KeyQ') {
-      if (triggerParryTap()) e.preventDefault();
-    } else if (e.code === 'KeyF') {
-      // main.js actions.setShieldHeld brings F here (pressDefence); this is the fallback when it was not consumed.
-      if (!e.defaultPrevented && !defenceHeld && pressDefence()) e.preventDefault();
-    } else if (e.code === 'KeyE') {
+    if (e.code === 'KeyE') {
       // Only trigger Thrust if no NPC/story interaction prompt is waiting!
       const promptShown = doc.querySelector('.v03-prompt:not([hidden])');
       if (promptShown) return;
@@ -1014,7 +809,7 @@ export function createV03LongswordRuntime({
 
   win?.addEventListener('resize', invalidateAnchor, sig);
   win?.addEventListener('blur', () => {
-    cancelPointer(); releaseKeyAttack(false); dropDefence();
+    cancelPointer(); releaseKeyAttack(false);
     lever.releaseToIdle();
   }, sig);
 
@@ -1071,13 +866,14 @@ export function createV03LongswordRuntime({
       hubCircle.classList.toggle('is-threat', lit === 'zwerch_hub');
       for (const [id, el] of wedgeEls) el.classList.toggle('is-threat', id === lit);
       padHost.classList.toggle('has-threat', !!line);
+      drawBand();
     }
     if (near !== lastThreatNear) { lastThreatNear = near; padHost.classList.toggle('is-threat-near', near); }
     if (met !== lastMet) { lastMet = met; padHost.classList.toggle('is-met', met); }
     const way = line && !met ? from + lit : '';
-    if (way !== lastArrow) { lastArrow = way; if (way) answerMark.setAttribute('d', answerArrow(from, lit)); }
+    if (way !== lastArrow) { lastArrow = way; if (way) answerMark.setAttribute('d', answerArrow(from, lit, isTouchHud() ? 'touch' : 'pc')); }
   }
-  // A foe behind the eye or beside the picture: its side, in steps of ten degrees, outside the ring.
+  // A foe behind the eye or beside the picture: its side, in steps of ten degrees, outside the band.
   function showUnseen(foe) {
     const m = foe ? getCamera?.()?.getTransformationMatrix?.()?.m : null, p = foe?.actor?.position;
     let turn = '';
@@ -1095,14 +891,15 @@ export function createV03LongswordRuntime({
     if (eligible !== wasEligible) {
       wasEligible = eligible;
       padHost.hidden = !eligible;
+      attackBtn?.classList.toggle('has-blade-band', eligible);
+      if (!eligible) { bladeOpen = false; attackBtn?.classList.remove('is-blade-open'); }
       if (eligible) syncTouchRingAnchor(true);
       if (!eligible) {
         cancelPointer();
         lever.releaseToIdle();
-        if (!root?.hasAttribute?.('data-hud-editing')) wrestleBtn.hidden = true;
       }
     }
-    if (!eligible) { if (defenceHeld) dropDefence(); if (lastThreatLine) { showThreat(null, false); showUnseen(null); } return; }
+    if (!eligible) { if (lastThreatLine) { showThreat(null, false); showUnseen(null); } return; }
 
     const touchMode = isTouchHud();
     if (touchMode !== padHost.classList.contains('is-touch-ring')) {
@@ -1122,11 +919,11 @@ export function createV03LongswordRuntime({
     const heldLongEnough = leverPointerId !== null && (performance.now() - pressStartMs) >= 1000 * (touchMode && lastPointerType !== 'mouse' ? LEVER_CONFIG.touchHoldEnterSec : LEVER_CONFIG.holdEnterSec);
     const openWheel = !touchMode
       ? (active || inLockGrace)
-      : ((leverPointerId !== null && (active || engagedThisPress || heldLongEnough)) || inLockGrace || defenceHeld);
+      : ((leverPointerId !== null && (active || engagedThisPress || heldLongEnough)) || inLockGrace);
     // The HUD editor moves the buttons without a resize.
     const editing = !!root?.hasAttribute?.('data-hud-editing');
     if (editing !== wasEditing) { wasEditing = editing; anchorDirty = true; }
-    if (touchMode && anchorDirty && (openWheel || lastThreatLine)) syncTouchRingAnchor(false);
+    if (anchorDirty && (!touchMode || openWheel || lastThreatLine)) syncTouchRingAnchor();
     padHost.classList.toggle('is-lever-open', openWheel);
     padHost.classList.toggle('is-stance-grace', isStanceGrace);
     const parryReady = Boolean(parryFlashRemain > 0 || getWorld?.()?.v03?.parryCounterOpen);
@@ -1134,8 +931,8 @@ export function createV03LongswordRuntime({
 
     if (!touchMode) {
       const free = leverPointerId === null;
-      const nx = free && defenceHeld ? aim.x : free && inLockGrace ? graceNx : (ls?.leverNx ?? 0);
-      const ny = free && defenceHeld ? aim.y : free && inLockGrace ? graceNy : (ls?.leverNy ?? 0);
+      const nx = free && inLockGrace ? graceNx : (ls?.leverNx ?? 0);
+      const ny = free && inLockGrace ? graceNy : (ls?.leverNy ?? 0);
       const kx = Math.round((cx + nx * rVis) * 10) * 0.1;
       const ky = Math.round((cy - ny * rVis) * 10) * 0.1;
       if (kx !== lastKx || ky !== lastKy) {
@@ -1143,9 +940,6 @@ export function createV03LongswordRuntime({
         const sx = kx.toFixed(1), sy = ky.toFixed(1);
         knob.setAttribute('cx', sx);
         knob.setAttribute('cy', sy);
-        line.setAttribute('x2', sx);
-        line.setAttribute('y2', sy);
-        vCursor.setAttribute('transform', `translate(${sx}, ${sy})`);
       }
     }
 
@@ -1154,6 +948,7 @@ export function createV03LongswordRuntime({
       lastGuardHl = hlGuard;
       hubCircle.classList.toggle('is-active', hlGuard === 'zwerch_hub');
       for (const [id, el] of wedgeEls) el.classList.toggle('is-active', id === hlGuard);
+      drawBand();
     }
 
     // The blow to answer (attack-lines.js): its guard lights up, brighter in the last quarter second.
@@ -1161,37 +956,18 @@ export function createV03LongswordRuntime({
     const threatLine = style === 'shield' ? null : threat?.line ?? null;
     showThreat(threatLine, !!threatLine && threat.remaining < 0.26, active ? ls.currentGuard : 'zwerch_hub', !!threatLine && meetsLine(threatLine));
     if (threatLine || lastUnseen) showUnseen(threatLine ? threat.foe : null);
+    const awake = openWheel || !!threatLine;
+    if (awake !== bladeOpen) { bladeOpen = awake; attackBtn?.classList.toggle('is-blade-open', awake); }
 
-    // Wrestle / Execute button: unified icon-only disc (no Korean labels), shown during Doppelganger duel or close combat
-    const dop = getDoppelganger?.();
-    const actor = getPlayer?.();
-    const closeFoe = !dop?.active ? findCloseFieldEnemy(actor) : null;
-    const battleActive = (getBattle?.()?.combatCount ?? 0) > 0;
-    const showWrestle = style !== 'shield' && !!(getAlways?.() || dop?.active || closeFoe || battleActive || threatLine || defenceHeld);
-    // Written only when it changes: a hidden attribute set again is a changed attribute to the browser.
-    if (wrestleBtn.hidden === showWrestle && !root?.hasAttribute?.('data-hud-editing')) wrestleBtn.hidden = !showWrestle;
-    if (showWrestle) {
-      if (dop?.active) {
-        const canExec = !!dop.canExecute?.();
-        const canWres = !!dop.canWrestle?.(ls);
-        wrestleBtn.classList.toggle('is-ready', canExec || canWres);
-      } else {
-        const readyField = !!closeFoe && fieldWrestle.cooldown <= 0.05 && !(threatLine && threat.remaining < 0.8);
-        wrestleBtn.classList.toggle('is-ready', readyField);
-      }
-    }
   }
 
   // Called in main.js render(dt) BEFORE controller.update & animator.update!
   function stepBeforeAnim(dt, movement) {
     syncStyle();
-    if (fieldWrestle.cooldown > 0) fieldWrestle.cooldown = Math.max(0, fieldWrestle.cooldown - dt);
-    if (parryTapRemain > 0) parryTapRemain = Math.max(0, parryTapRemain - dt);
     if (clashCooldown > 0) clashCooldown = Math.max(0, clashCooldown - dt);
     if (parryFlashRemain > 0) parryFlashRemain = Math.max(0, parryFlashRemain - dt);
     const eligible = Boolean(isEligible());
     if (!eligible) {
-      fieldWrestle.active = false; fieldWrestle.target = null;
       syncHud(lever.state, false, false);
       walkState.blend = 0; walkState.sprintBlend = 0; walkState.useClipRun = false;
       return false;
@@ -1216,7 +992,6 @@ export function createV03LongswordRuntime({
         }
         wasRolling = true;
       }
-      fieldWrestle.active = false; fieldWrestle.target = null;
       if (lever.state.active) lever.cancelForDodge();
       syncHud(lever.state, true, true);
       return false;
@@ -1224,7 +999,6 @@ export function createV03LongswordRuntime({
     if (ctrl.airborne || ctrl.dead || ctrl.captured || ctrl.staggered || ctrl.groggy || ctrl.knockedDown) {
       wasRolling = false;
       savedGuardForDodge = null;
-      fieldWrestle.active = false; fieldWrestle.target = null;
       if (lever.state.active) lever.cancelForDodge();
       syncHud(lever.state, true, false);
       return false;
@@ -1260,50 +1034,8 @@ export function createV03LongswordRuntime({
 
     if (style === 'shield' && lever.state.active && lever.state.mode !== 'lever_move' && shieldRaised()) { cancelPointer(); releaseKeyAttack(false); lever.releaseToIdle(); }
     stepKeyAttack();
-    stepDefence(dt);
     const ls = lever.step(dt, { moveRight: localRight, moveFwd: localFwd, inBind: getInBind() });
-    if (dropStance && ls.mode === 'lever_hold') { dropStance = false; if (leverPointerId === null && !key.down && !defenceHeld) lever.releaseToIdle(); }
-
-    // Field enemy Ringen wrestle throw impact milestone (phase >= 0.36): shoulder-to-belly stagger & shove!
-    if (fieldWrestle.active) {
-      if (ls.mode !== 'lever_move' || ls.transition?.arcStyle !== 'wrestle_throw') {
-        fieldWrestle.active = false; fieldWrestle.triggered = false; fieldWrestle.target = null;
-      } else {
-        const tgt = fieldWrestle.target;
-        if (tgt?.actor?.position && tgt.brain?.hp > 0) {
-          const tx = tgt.actor.position.x - actor.position.x, tz = tgt.actor.position.z - actor.position.z;
-          const td = Math.hypot(tx, tz);
-          if (td > 1e-4) actor.rotation.y = Math.atan2(tx, tz);
-          if (!fieldWrestle.triggered && ls.phase >= 0.36) {
-            fieldWrestle.triggered = true;
-            playSound?.('land', { position: tgt.actor.position, volume: 0.78 });
-            vWrestlePos.copyFrom(tgt.actor.position); vWrestlePos.y += 0.95;
-            getWorld?.()?.v03?.surfaceImpact?.(vWrestlePos, true, false, 'heavy', false, 0.86);
-            getWorld?.()?.v03?.wrestleBurst?.(tgt.actor.position);
-            const battle = getBattle?.();
-            const pushed = battle?.applyShieldPush?.(actor.position, actor.rotation.y, 18) ?? false;
-            if (typeof tgt.brain?.hit === 'function' && !pushed) {
-              // Grappled in the middle of its blow, it goes on with it (blade-rules.js).
-              const on = !!battle?.combat?.blade && isStriking(tgt.brain);
-              tgt.brain.hit(on ? { damage: 18, keepPattern: true, noKnockdown: true } : { damage: 18, heavy: true, noKnockdown: true, stun: 0.55 });
-              vWrestlePos.copyFrom(tgt.actor.position); vWrestlePos.y += 1.1;
-              showDamageNumber?.(vWrestlePos, 18, true, 'enemy');
-            } else if (!pushed && typeof tgt.brain?.takeDamage === 'function') {
-              tgt.brain.takeDamage(18, { stagger: true, heavy: true, noKnockdown: true });
-              vWrestlePos.copyFrom(tgt.actor.position); vWrestlePos.y += 1.1;
-              showDamageNumber?.(vWrestlePos, 18, true, 'enemy');
-            }
-            if (td > 1e-4 && tgt.actor.position) {
-              const prevT = vWrestlePos.copyFrom(tgt.actor.position);
-              tgt.actor.position.x += (tx / td) * 0.72;
-              tgt.actor.position.z += (tz / td) * 0.72;
-              getWorld?.()?.navigation?.constrain?.(tgt.actor.position, prevT, tgt.bodyRadius ?? 0.45);
-              getWorld?.()?.terrain?.place?.(tgt.actor.position);
-            }
-          }
-        }
-      }
-    }
+    if (dropStance && ls.mode === 'lever_hold') { dropStance = false; if (leverPointerId === null && !key.down) lever.releaseToIdle(); }
 
     // Hold stamina regeneration ONLY during an active strike swing (while holding swordsmanship stance, stamina recovers normally!)
     if (ls.mode === 'lever_move' && ls.transition?.isStrike && ctrl) {
@@ -1575,7 +1307,6 @@ export function createV03LongswordRuntime({
       lsState: lever.state,
       guardChangeAge: lever.state.guardChangeAge ?? 99,
       clashCooldown,
-      parryTapRemain,
       playerPos: actor?.position ?? null,
       playerYaw: actor?.rotation?.y ?? 0,
       sourcePos: source ?? foe?.actor?.position ?? null,
@@ -1586,12 +1317,10 @@ export function createV03LongswordRuntime({
       neverBroken: foe?.combatProfile?.breaksGuard === false,
     }, parryOutScratch);
     if (res.outcome === 'timing_parry' || res.outcome === 'clash_parry') {
-      parryTapRemain = 0;
       if (res.outcome === 'clash_parry' && res.reason !== 'answering_cut') clashCooldown = SWORD_PARRY_CONFIG.clashCooldownSec;
       parryFlashRemain = 0.45;
       lever.clearStrikeCooldown();
     } else if (res.outcome === 'guard_break') {
-      parryTapRemain = 0;
       lever.applyDeflect('alber', { staggerSec: 0.35, wide: true, blowDown: true });
     }
     const m = biomech?.metrics;
@@ -1616,13 +1345,11 @@ export function createV03LongswordRuntime({
 
   function reset() {
     wasRolling = false;
-    dropDefence(); dropStance = false; releaseKeyAttack(false);
+    dropStance = false; releaseKeyAttack(false);
     lastWaveStrikeId = -1;
     savedGuardForDodge = null;
-    parryTapRemain = 0;
     clashCooldown = 0;
     parryFlashRemain = 0;
-    rightTapDownAt = 0;
     cancelPointer();
     lever.reset();
     trailValid = false;
@@ -1634,12 +1361,12 @@ export function createV03LongswordRuntime({
     if (disposed) return;
     disposed = true;
     abort.abort();
+    watcher?.disconnect();
+    attackBtn?.classList.remove('has-blade-band', 'is-blade-open');
     cancelPointer();
     biomech?.dispose?.();
     biomech = null;
     padHost.remove();
-    if (ownsWrestleBtn) wrestleBtn.remove();
-    else { wrestleBtn.hidden = true; wrestleBtn.classList.remove('is-ready'); }
   }
 
   return {
@@ -1663,13 +1390,8 @@ export function createV03LongswordRuntime({
     },
     isFinisherActive,
     prepareForFinisher,
-    triggerWrestle,
-    pressDefence,
-    releaseDefence,
-    get defending() { return defenceHeld; },
     keyAttack,
     get style() { return style; },
-    triggerParryTap,
     meetsLine,
     evaluateIncomingHit,
     cancelForDodge() {
@@ -1680,7 +1402,6 @@ export function createV03LongswordRuntime({
         savedDodgeNy = lever.state.leverNy ?? 0;
       }
       wasRolling = true;
-      fieldWrestle.active = false; fieldWrestle.target = null;
       // Preserve active mouse/touch hold if the player tapped Shift while holding left-click!
       if (leverPointerId === null) cancelPointer();
       lever.cancelForDodge();

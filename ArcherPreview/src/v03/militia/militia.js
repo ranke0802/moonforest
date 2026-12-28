@@ -129,6 +129,8 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
    const f=rowOf(member);if(line.includes(f))continue;
    if(spec.always&&arms?.get(spec.weapon)&&!f.want){f.want=worn(f);}
    setHurt(f,hurt);if(f.moveHome)settle(f);
+   // On his way home from the line, or among the wounded: nobody sends him out of the rain (rain-shelter.js).
+   member.tied=!!f.back||f.hurt||f.moveHome===true;
    if((f.want||f.hurt||f.body&&!f.body.done)&&!f.visual.layered)f.visual.layer(f.layer);
    // The weapon he walked home with is back in its place as soon as nobody sees it.
    if(f.want==='back'&&!spec.always){const p=f.visual.position;if(!p||!inSight(api,p.x,p.z,26)){f.want=null;arms?.store(spec.weapon,{cut:true});}}
@@ -187,7 +189,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  }
  function release(f,won){
   const fell=f.mode==='down';f.prey.open=false;f.foe=null;f.what.pose=f.what.stroke=f.what.reach=null;f.what.arms=false;f.what.speed=0;
-  if(f.want)f.want=worn(f);f.visual.drive?.(null);f.maxHp=f.bar.brain.maxHp=f.spec.hp;f.hp=f.maxHp;f.mode='';f.back=1;f.left=2.2+random()*2.2;f.member.x=f.x;f.member.z=f.z;
+  if(f.want)f.want=worn(f);f.visual.drive?.(null);f.maxHp=f.bar.brain.maxHp=f.spec.hp;f.hp=f.maxHp;f.mode='';f.back=1;f.left=2.2+random()*2.2;f.member.x=f.x;f.member.z=f.z;f.member.tied=true;
   if(won&&tells()){if(f.earned)wounds.owe(f.id);else if(f.owed)wounds.quit(f.id);}f.owed=f.earned=false;
   if(fell&&won){wounds.hurt(f.id);setHurt(f,true);}else if(f.hurt)f.what.pose='hurt';
  }

@@ -25,19 +25,19 @@ test('Elena’s light goes from the screen while she rides and is back when she 
  party.set({members:['joachim'],active:'joachim'});await party.prepare();run(3);assert.equal(light(),true);riding.active=true;run(1);assert.equal(light(),true);party.dispose();
 });
 test('the way down stands where the skill stood that it takes the place of, and the shield’s button is back in its own place after',()=>{
- const {document,window}=parseHTML('<html><body><main id="app" data-hud-input="touch"><section class="top-actions"></section><button id="attack-button"></button><button id="guard-button"></button><button id="dodge-button"></button><button class="v03-party-heal"></button><button id="v03-ls-wrestle"></button><dialog id="motion-speed-dialog"><div class="settings-sections"></div></dialog></main></body></html>'),root=document.querySelector('#app');
+ const {document,window}=parseHTML('<html><body><main id="app" data-hud-input="touch"><section class="top-actions"></section><button id="attack-button"></button><button id="guard-button"></button><button id="dodge-button"></button><button class="v03-party-heal"></button><dialog id="motion-speed-dialog"><div class="settings-sections"></div></dialog></main></body></html>'),root=document.querySelector('#app');
  selects(document);
- const spots={'attack-button':[800,300],'guard-button':[700,250],'dodge-button':[700,350],'v03-ls-wrestle':[700,250]};for(const node of root.querySelectorAll('button')){const at=spots[node.id]??(node.className==='v03-party-heal'?[700,250]:null);if(at)node.getBoundingClientRect=()=>({x:at[0],y:at[1],left:at[0],top:at[1],width:60,height:60});}
+ const spots={'attack-button':[800,300],'guard-button':[700,250],'dodge-button':[700,350]};for(const node of root.querySelectorAll('button')){const at=spots[node.id]??(node.className==='v03-party-heal'?[700,250]:null);if(at)node.getBoundingClientRect=()=>({x:at[0],y:at[1],left:at[0],top:at[1],width:60,height:60});}
  root.getBoundingClientRect=()=>({left:0,top:0,width:900,height:420,right:900,bottom:420});
  const queue=[];window.requestAnimationFrame=fn=>queue.push(fn);window.cancelAnimationFrame=()=>{};window.ResizeObserver=undefined;
  // He has moved his attack and dodge: the light lies between them (likeShield), the shield's button where it always was.
- const items=structuredClone(landscape.items);items.shield={x:0,y:0,scale:1};delete items.heal;delete items.wrestle;items.attack={x:-.05,y:-.05,scale:1.2};items.dodge={x:-.15,y:.05,scale:1.2};
+ const items=structuredClone(landscape.items);items.shield={x:0,y:0,scale:1};delete items.heal;items.attack={x:-.05,y:-.05,scale:1.2};items.dodge={x:-.15,y:.05,scale:1.2};
  const own=parseHudLayout({version:1,items});let place='heal';
  const ui=setupHudLayout({root,storage:{getItem:key=>key===HUD_LAYOUT_KEY+':landscape'?JSON.stringify({version:1,items}):null,setItem(){}},orientationDefaults:{landscape},ridingPlace:()=>place});
- const flush=()=>{while(queue.length)queue.shift()();},guard=document.getElementById('guard-button'),heal=document.querySelector('.v03-party-heal'),wrestle=document.getElementById('v03-ls-wrestle');flush();
+ const flush=()=>{while(queue.length)queue.shift()();},guard=document.getElementById('guard-button'),heal=document.querySelector('.v03-party-heal');flush();
  const at=node=>[node.style.translate,node.style.scale].join();assert.notDeepEqual(own.heal,own.shield);assert.notEqual(at(guard),at(heal),'on foot each has its own place');const before=at(guard);
  const ride=on=>{root.dataset.v03Riding=on?'mounted':'dismounting';root.dispatchEvent(new window.Event('v03ridingchange',{bubbles:true}));flush();};
- for(place of ['heal','wrestle']){ride(true);assert.equal(at(guard),at(place==='heal'?heal:wrestle),place);ride(false);assert.equal(at(guard),before);}
+ for(place of ['heal']){ride(true);assert.equal(at(guard),at(heal),place);ride(false);assert.equal(at(guard),before);}
  place=null;ride(true);assert.equal(at(guard),before,'with a shield worn it is its own button');ui.dispose();
 });
 test('in the saddle her attack button is the horse’s charge again, not the light',()=>{

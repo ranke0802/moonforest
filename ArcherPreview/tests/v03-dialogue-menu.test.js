@@ -17,6 +17,8 @@ import en from '../src/v03/locales/en.js';
 import ja from '../src/v03/locales/ja.js';
 import vi from '../src/v03/locales/vi.js';
 import zh from '../src/v03/locales/zh.js';
+import {skipWaits} from './helpers/skip-waits.js';
+skipWaits();
 
 const PACKS={ko,en,ja,vi,zh};
 function stage({typing=false,coarse=false}={}){

@@ -59,7 +59,8 @@ export function createTrainees({api,story,drill:getDrill=loadDrill,makeBody=crea
     const member=cast[i];if(!DRILL[member.npc.id])continue;there=true;const f=rowOf(member);f.seen+=dt;
     if(raid&&!f.run){f.run=true;f.visual.walkTo?.(SHELTER_DOOR.x,SHELTER_DOOR.z,{yaw:0,speed:3.1,heightAt:(x,z)=>api.world.terrain?.heightAt?.(x,z)??0});}
     f.what.yaw=f.visual.yaw??member.npc.yaw??0;
-    step(f,dt,story.dialogueOpen||story.cutActive||story.sceneActive||f.visual.walking===true);
+    // Nobody practises on the way out of the rain or under the eave (rain-shelter.js).
+    step(f,dt,story.dialogueOpen||story.cutActive||story.sceneActive||f.visual.walking===true||member.shelter?.out===true);
    }
    for(const f of rows.values())if(!cast.includes(f.member))forget(f);
    if(there&&!drill)job??=Promise.resolve(getDrill()).then(value=>{drill=value;}).catch(error=>{job=null;console.warn('[MoonForest 0.4] trainees drill',error);});

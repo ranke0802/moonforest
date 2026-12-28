@@ -10,7 +10,7 @@ import {createVillageTransform} from './village-transform.js';
 import {placementBounds,villageDemand,VillageGeometryStreaming} from './village-demand.js';
 import {villageLodSources,hasVillageGeometry,VILLAGE_LOD_COVERAGE} from './village-lod.js';
 import {VillageVisibility} from './village-visibility.js';
-import {TreeOcclusion,keepsStub,prepareTreeOcclusion,TALL_PROPS,LOW_COVER_PROPS} from './tree-occlusion.js';
+import {TreeOcclusion,keepsStub,prepareTreeOcclusion,viewRole,TALL_PROPS,LOW_COVER_PROPS,NEAR_LENS_ASSETS} from './tree-occlusion.js';
 import {exitRoadX} from './map-travel.js';
 import {VillageOutlines} from './village-outlines.js';
 import {VillageTextureStreaming} from './village-texture-streaming.js';
@@ -37,6 +37,18 @@ const tallProps=TALL_PROPS;
 // reach), but the exit road runs through that forest out to z 78: trees along
 // it, and within the camera's reach of it, fade as well.
 const villageRoadside=placement=>placement.z>=40&&Math.abs(placement.x-exitRoadX(placement.z))<=36;
+// 0.4 (2026-12-28): how far from the village's middle a tree's leaves can still reach the lens: she walks to 48 m, the eye is
+// up to 14 m behind her, a crown reaches 5 to 6 m from its trunk. Until then the ring ended at 54 m, and past it nothing gave way.
+const VILLAGE_LENS_REACH=70;
+/** Which placements give way to the eye. 'background' is scenery that no one walks to, but the camera behind her does go there: the
+ *  trees about the village gate as the plains draw them hung before the lens and were never asked. Trees only: the rest of it is
+ *  one picture of a whole village, or cliffs. */
+export function givesWay(world,placement,config){
+  const tree=placement.kind==='tree'||config?.category==='tree';
+  if(placement.background&&!(world.gameplayV03===true&&tree))return false;
+  if(world.forest||world.plains||world.cave)return true;
+  return Math.hypot(placement.x,placement.z)<(world.gameplayV03===true&&(tree||placement.kind==='shrub')?VILLAGE_LENS_REACH:54)||villageRoadside(placement);
+}
 // These authored two-sided surfaces have real open edges in every packed LOD.
 // Keep the source's coloured back faces instead of leaving only the ink hull.
 // Solid walls, foundations and the closed canopy retain the ordinary policy.
@@ -91,13 +103,13 @@ export async function prepareVillageStart(world,{signal,lifetime,timeoutMs,timer
   const manifest=sceneryManifestFor(world,original);
   if(world.villagePrepared)return world.villagePrepared;
   if(!manifest.complete||manifest.developmentFixture)throw new Error('완성된 마을 에셋이 필요합니다.');
-  const assets=new Map(Object.entries(manifest.assets).map(([id,config])=>[id,{config,levels:villageLodSources(config,world.touchDevice,world.gameplayV03),tiers:new Map(),baseLevel:Infinity,cover:['building','tree','rock'].includes(config.category)||tallProps.has(id)||world.gameplayV03===true&&LOW_COVER_PROPS.has(id)}]));
+  const assets=new Map(Object.entries(manifest.assets).map(([id,config])=>[id,{config,levels:villageLodSources(config,world.touchDevice,world.gameplayV03),tiers:new Map(),baseLevel:Infinity,cover:['building','tree','rock'].includes(config.category)||tallProps.has(id)||world.gameplayV03===true&&LOW_COVER_PROPS.has(id)||world.gameplayV03===true&&!world.cave&&NEAR_LENS_ASSETS.has(id)}]));
   const sourcePlacements=world.duelArena?filterDuelArenaPlacements(world.placements??villagePlacements(),world.duelArena):(world.placements??villagePlacements());
   const records=vistaRenderPlacements(world,sourcePlacements).map(placement=>{
     const asset=assets.get(placement.asset);if(!asset)throw new Error('Missing village asset '+placement.asset);
     const {root,facing}=createVillageTransform(world,placement,asset.config),bounds=placementBounds(world,placement,asset.config);
     const essentialStructural=world.cave&&asset.config.essentialStructural===true;
-    if(placement.kind==='tree'||asset.config.category==='tree')root.metadata={...root.metadata,viewCrown:true};
+    root.metadata={...root.metadata,...viewRole(world,placement.kind,asset.config.category,placement.asset)};
     return {root,facing,placement,bounds,min:bounds.min,max:bounds.max,meshes:[],blocksPlayerView:asset.cover,essentialStructural,structuralReady:!essentialStructural};
   });
   world.caveFog?.updateRecords(records);
@@ -319,7 +331,7 @@ export function loadStreamedVillage(world,{
       // Cave rock walls use a narrow eye-to-player cutaway; never fade an
       // entire room wall like a tree canopy and reveal rooms behind it.
       step('occlusion');
-      const covered=instances.filter(r=>r.blocksPlayerView&&!r.placement.background&&!(world.cave&&caveStructuralRecord(r,asset))&&(world.forest||world.plains||world.cave||Math.hypot(r.placement.x,r.placement.z)<54||villageRoadside(r.placement)));
+      const covered=instances.filter(r=>r.blocksPlayerView&&!(world.cave&&caveStructuralRecord(r,asset))&&givesWay(world,r.placement,asset.config));
       for(const record of covered){
         if(work.due('occlusion:'+id))await lifetime.run(()=>work.yield());lifetime.check();
         since=performance.now();world.treeOcclusion.refreshRoots([record.root]);stageTime('occlusion',since,id,level);

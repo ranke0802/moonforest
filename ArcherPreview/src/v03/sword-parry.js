@@ -97,7 +97,6 @@ export function evaluateSwordParry({
   lsState = null,
   guardChangeAge = Infinity,
   clashCooldown = 0,
-  parryTapRemain = 0,
   playerPos = null,
   playerYaw = 0,
   sourcePos = null,
@@ -142,14 +141,7 @@ export function evaluateSwordParry({
   const isStriking = cutting && !answering;
   const isTapSwinging = mode === 'tap_combo' && !!lsState?.tapAttack;
 
-  // 1. Timing Parry: quick blade-parry tap OR freshly entered/shifted defensive guard within timing window
-  if (parryTapRemain > 0) {
-    out.outcome = 'timing_parry';
-    out.reason = 'parry_tap';
-    out.damageScale = 0;
-    out.staminaDelta = SWORD_PARRY_CONFIG.parryStaminaGain;
-    return out;
-  }
+  // 1. Timing Parry: a defensive guard freshly taken or shifted to within the timing window
   if (lsState?.active && !isStriking && isDefGuard && guardChangeAge <= SWORD_PARRY_CONFIG.timingWindowSec) {
     out.outcome = answering ? 'clash_parry' : 'timing_parry';
     out.reason = answering ? 'answering_cut' : 'fresh_guard_shift';

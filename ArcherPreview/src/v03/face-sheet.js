@@ -34,6 +34,13 @@ export const FACE_BLEND=Object.freeze({face:.22,mouth:.05});
 // Only for the two of chapter 2, who have all five vowels; `pain` is the art's drawn-back mouth, its corners down.
 const HEAVY=new Set(['sad','cry','worried','angry','pain','tired']),HEAVY_MOUTHS=Object.freeze({joachim:Object.freeze(['O','U','I','pain'])}),HEAVY_MOUTH=Object.freeze(['A','O','U','I']);
 export const mouthsOf=(all,face,id)=>all.length>=5&&HEAVY.has(face)?HEAVY_MOUTHS[id]??HEAVY_MOUTH:all;
+// Who speaks a word at a time, half open on the way to wide open (speech-line.js phrasePlan, user 2026-12-28: "입모양은 d안으로 가자"): everybody but Elena, whose drawings and whose way of
+// speaking stay as they are.
+const ELENA=new Set(['elena','fallen-elena']);
+// Joachim has no half open mouths of his own ('e', 'o', castfaces/softmouth.py): of the art's five his O is a low one and his U a small one. A heavy face speaks without the two whose corners go up.
+const JOACHIM=Object.freeze({A:'A',E:'E',O:'U',e:'O',o:'U'}),JOACHIM_HEAVY=Object.freeze({A:'O',E:'I',O:'O',e:'U',o:'U'});
+// Who smiles speaks with the corners up ('S', 's'): his straight mouths between two smiles looked like another mood. The round ones are the same.
+const SMILING=new Set(['smile','warm','bright']),SMILES=Object.freeze({A:'S',E:'S',e:'s'});
 // Eyes that are shut already have no lids to close.
 const SHUT=new Set(['closed','pain']);
 // Each part lies twice, the old drawing under the new one; the lids over all.
@@ -141,6 +148,9 @@ export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'
   set(name='neutral',{blend=FACE_BLEND.face}={}){
    name=known(name);if(name===face)return;face=name;const f=FACES[name];turnPart(parts.eyes,has('eyes',f.eyes)??at(),blend);turnPart(parts.cheek,has('cheek',f.cheek),blend*1.4);if(!word)turnPart(parts.mouth,has('mouth',f.mouth),cut?0:blend);moving=true;
   },
+  // A mouth of phrasePlan ('A','E','O' wide, 'e','o' half open) as this sheet has it and as the face goes; a sheet without half open ones shows its whole ones.
+  phrased:!ELENA.has(id)&&vowels.length>0,
+  shape(mouth){if(!mouth)return null;if(id==='joachim')return (HEAVY.has(face)?JOACHIM_HEAVY:JOACHIM)[mouth];const glad=SMILING.has(face)?SMILES[mouth]:null;return glad&&source.cells.mouth?.[glad]?glad:source.cells.mouth?.[mouth]?mouth:mouth.toUpperCase();},
   say(vowel=null,{blend=FACE_BLEND.mouth}={}){
    vowel=source.cells.mouth?.[vowel]?vowel:null;if(vowel===word)return;word=vowel;turnPart(parts.mouth,word??has('mouth',FACES[face].mouth),cut?0:blend);moving=true;
   },

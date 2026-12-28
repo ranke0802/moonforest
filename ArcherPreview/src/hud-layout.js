@@ -49,9 +49,6 @@ export const HUD_GROUPS=Object.freeze([
   ['streamLoading','#stream-loading','추가 로딩 표시',false,.6,2],
   // 0.3 only (moonforest-0.4.html): absent elsewhere, so nothing is placed there.
   ['jump','#jump-button','점프',false,.85,1.25],
-  ['wrestle','#v03-ls-wrestle','검 막기 · 레슬링',false,.85,1.25],
-  // With the mouse the ring of guards stands on its own; on touch it opens round the thumb and goes with that button.
-  ['ring','.v03-ls-pad:not(.is-touch-ring)','검술 링 (자세 8방향)',false,.6,2.5],
   // Chapter 2 (party/). Rule (CLAUDE.md, user 2026-12-22): whatever is put on the play screen gets its row here.
   ['heal','.v03-party-heal','엘레나의 빛 (힐 · 축복)',false,.85,1.25],
   ['party','.v03-party','동료 얼굴 (교대)',false,.85,1.4],
@@ -72,18 +69,22 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // its own translate lengths, so written offsets are divided by its zoom, and
 // the responsive scale is taken on the window as the zoomed panels see it.
 const cssZoom=node=>{const zoom=node?.currentCSSZoom;return zoom>0&&Number.isFinite(zoom)?zoom:1;};
-const combatControls=new Set(['shield','potion','dodge','attack','jump','wrestle','heal']);
+// Parts that stand on their own no longer. A layout saved with one is still read: the band of guards goes with the attack
+// button now (2026-12-28), before it was a ring with a place of its own.
+// The sword's guard button went the same day (user: "칼 하나로 막기 다하는거임"); where it was put, the left-hand button stands (parseHudLayout).
+const RETIRED=new Set(['ring','wrestle']);
+const combatControls=new Set(['shield','potion','dodge','attack','jump','heal']);
 // The left-hand skill of whoever is played stands in one place: where the shield's button was put. A player who moved the
 // attack and the dodge while there was no shield to move finds it halfway between the two, not under one of them.
-const likeShield=new Set(['wrestle','heal']);
+const likeShield=new Set(['heal']);
 const besideSword=({shield,attack,dodge})=>shield.x||shield.y||shield.scale!==1?{...shield}:{x:(attack.x+dodge.x)/2,y:(attack.y+dodge.y)/2,scale:clamp((attack.scale+dodge.scale)/2,.85,5)};
 const alwaysSeen=new Set(['heal','party']);
 // In the list to choose from, what is under the thumb comes together (chapter 2's two were at the end of fifty rows, 2026-12-23).
-const LIST_FIRST=['attack','dodge','shield','wrestle','heal','party','potion','jump','joystick','health','map','quest'];
+const LIST_FIRST=['attack','dodge','shield','heal','party','potion','jump','joystick','health','map','quest'];
 const listOrder=rows=>{const at=g=>{const i=LIST_FIRST.indexOf(g.id);return i<0?LIST_FIRST.length:i;};return [...rows].sort((a,b)=>at(a)-at(b));};
 // Nested elements inherit their parent's responsive scale. The saved scale is
 // still an independent multiplier so an edited HUD follows later resizes.
-const responsiveGroups=new Set(['health','gold','quest','tools','map','diagnostics','shield','potion','dodge','attack','boss','brand','jump','wrestle','heal','party']);
+const responsiveGroups=new Set(['health','gold','quest','tools','map','diagnostics','shield','potion','dodge','attack','boss','brand','jump','heal','party']);
 export function responsiveHudScale(viewport){
   if(!viewport?.width||!viewport?.height)return 1;
   return clamp(Math.min(viewport.width/1280,viewport.height/720),.8,1.2);
@@ -95,14 +96,14 @@ function componentId(group,base,node){const path=[];let current=node;while(curre
 export const defaultHudLayout=()=>parseHudLayout(authoredDefault);
 export function parseHudLayout(raw){
   const value=typeof raw==='string'?JSON.parse(raw):raw;
-  if(value?.version!==1||!value.items||Array.isArray(value.items)||Object.keys(value.items).length>256||Object.keys(value.items).some(id=>!HUD_GROUPS.some(g=>g.id===id)&&(!componentParts(id)||!HUD_GROUPS.some(g=>g.id===componentParts(id).group))))throw Error('올바른 HUD 배치 파일이 아닙니다.');
+  if(value?.version!==1||!value.items||Array.isArray(value.items)||Object.keys(value.items).length>256||Object.keys(value.items).some(id=>!RETIRED.has(id)&&!RETIRED.has(componentParts(id)?.group)&&!HUD_GROUPS.some(g=>g.id===id)&&(!componentParts(id)||!HUD_GROUPS.some(g=>g.id===componentParts(id).group))))throw Error('올바른 HUD 배치 파일이 아닙니다.');
   const result={};
   for(const [index,g] of HUD_GROUPS.entries()){
-    const v=value.items[g.id]??(likeShield.has(g.id)&&result.shield&&result.attack&&result.dodge?besideSword(result):index>=10?{x:0,y:0,scale:1}:null);
+    const v=(g.id==='shield'?value.items.wrestle:null)??value.items[g.id]??(likeShield.has(g.id)&&result.shield&&result.attack&&result.dodge?besideSword(result):index>=10?{x:0,y:0,scale:1}:null);
     if(!v||Object.keys(v).length!==3||!['x','y','scale'].every(k=>typeof v[k]==='number'&&Number.isFinite(v[k]))||Math.abs(v.x)>1||Math.abs(v.y)>1||v.scale<g.min||v.scale>g.max)throw Error('HUD 위치 또는 크기 범위를 확인해 주세요.');
     result[g.id]={x:g.locked?0:v.x,y:g.locked?0:v.y,scale:v.scale};
   }
-  for(const [id,v] of Object.entries(value.items))if(componentParts(id)){if(!v||Object.keys(v).length!==3||!['x','y','scale'].every(k=>typeof v[k]==='number'&&Number.isFinite(v[k]))||Math.abs(v.x)>1||Math.abs(v.y)>1||v.scale<.6||v.scale>5)throw Error('UI 위치 또는 크기 범위를 확인해 주세요.');result[id]={x:v.x,y:v.y,scale:v.scale};}
+  for(const [id,v] of Object.entries(value.items))if(componentParts(id)&&!RETIRED.has(componentParts(id).group)){if(!v||Object.keys(v).length!==3||!['x','y','scale'].every(k=>typeof v[k]==='number'&&Number.isFinite(v[k]))||Math.abs(v.x)>1||Math.abs(v.y)>1||v.scale<.6||v.scale>5)throw Error('UI 위치 또는 크기 범위를 확인해 주세요.');result[id]={x:v.x,y:v.y,scale:v.scale};}
   return result;
 }
 export function resolveHudBox(group,value,box,viewport,responsiveScale=1){
@@ -125,7 +126,7 @@ export function resolveHudBox(group,value,box,viewport,responsiveScale=1){
 // that default for landscape and the authored default for portrait.
 export const POTION_SLOTS_HUD_SELECTOR='#app[data-potion-slots][data-hud-input=pc] .mf-potion-bar, #app:not([data-potion-slots]) #potion-button, #app:not([data-hud-input=pc]) #potion-button';
 // ridingPlace (0.4): in the saddle the shield's button is the way down, and stands where the skill it takes the place of stands:
-// returns that group's id ('heal', 'wrestle') or null.
+// returns that group's id ('heal') or null.
 // readableText (0.4): a group drawn smaller than authored gets --hud-text = 1/scale, which its words are multiplied by.
 export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{},onPauseChange=()=>{},onClose=()=>{},selectors={},orientationDefaults=null,readableText=false,ridingPlace=null}){
   const doc=root.ownerDocument,win=doc.defaultView;
@@ -170,15 +171,8 @@ export function setupHudLayout({root,storage,getReady=()=>true,resetInput=()=>{}
     if(isCombat&&componentInput.checked)componentInput.checked=false;
     componentInput.disabled=isCombat;
     const isDialog=g.node.tagName==='DIALOG';
-    // Reveal hidden wrestle button in-place when shield is unequipped/hidden (or wrestle is selected),
-    // and reveal any selected hidden combat button in-place inside its real container so it keeps its
+    // A selected hidden combat button is revealed in-place inside its real container, so it keeps its
     // exact authored CSS position & size instead of warping to top-left (0,0) in #hud-layout-preview.
-    const wrestleGroup=groups.find(row=>row.id==='wrestle');
-    const shieldGroup=groups.find(row=>row.id==='shield');
-    if(wrestleGroup&&wrestleGroup.node.hidden){
-      const shieldHidden=!shieldGroup||shieldGroup.node.hidden||shieldGroup.node.getBoundingClientRect().width===0;
-      if(g.id==='wrestle'||shieldHidden)wrestleGroup.node.setAttribute('data-hud-edit-reveal','');
-    }
     // Chapter 2's faces and healing button stand there from the first look, not only when they are found in the list.
     for(const row of groups)if(alwaysSeen.has(row.id)&&row.node.hidden)row.node.setAttribute('data-hud-edit-reveal','');
     if(isCombat){

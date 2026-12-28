@@ -42,7 +42,7 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
  // His sword's own (chapter 2): a cut, tapped or drawn from a guard; a guard taken up.
  const CUTS=/^(attack|slash|judgment)$/;
  function sword(){
-  const c=api.getController?.(),blade=api.world?.v03Longsword,s=blade?.state,cut=CUTS.test(c?.state??''),guard=blade?.defending===true,drawn=s?.transition?.isStrike===true&&s.mode==='lever_move'?s.strikeId:strikeId;
+  const c=api.getController?.(),blade=api.world?.v03Longsword,s=blade?.state,cut=CUTS.test(c?.state??''),guard=blade?.isGuardingBlade===true,drawn=s?.transition?.isStrike===true&&s.mode==='lever_move'?s.strikeId:strikeId;
   if(cut&&!wasCut||drawn!==strikeId&&drawn!=null)cuts++;if(guard&&!wasGuard)guards++;wasCut=cut;wasGuard=guard;strikeId=drawn;
  }
  // The first fight of a kind holds its last foe back until they have been shown: the step's, or the first summer night's (summer-watch.js).

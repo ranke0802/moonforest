@@ -336,7 +336,7 @@ export function elenaJournal(lang){
    lesson('dodge',FIGHTS,{until:'dodge',who:'elena',fight:true,close:4.5,target:'#dodge-button'}),
    // His sword, the first time he is the one who begins: the first summer night at the palisade (party/summer-watch.js), or else the full moon's fight.
    lesson('his-cut',HIS,{until:'cut',times:2,who:'joachim',fight:true,target:'#attack-button'}),
-   lesson('his-guard',HIS,{until:'guard',who:'joachim',fight:true,close:6,target:'#v03-ls-wrestle'}),
+   lesson('his-guard',HIS,{until:'guard',who:'joachim',fight:true,close:6,target:'#attack-button'}),
    lesson('his-dodge',HIS,{until:'dodge',who:'joachim',fight:true,close:4.5,target:'#dodge-button'}),
    // The horse is theirs from here on, and its button stands there for the first time.
    lesson('ride',['E25/ride'],{until:'ride',target:'.v03-ride-toggle'}),

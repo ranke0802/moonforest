@@ -13,6 +13,8 @@ import {setupV03,AMBUSH,TITLE_FOE,OPENING_STAGE} from '../src/v03/boot.js';
 import {createSaveSession,readIntent} from '../src/v03/save-slots.js';
 import {setTypewriterEnabled} from '../src/v03/typewriter.js';
 import {CHOICE_ARM_MS} from '../src/v03/dialogue.js';
+import {skipWaits} from './helpers/skip-waits.js';
+skipWaits();
 
 // These flows assert whole lines and one key per line; typing is covered by
 // tests/v03-typewriter.test.js.
@@ -909,8 +911,7 @@ test('story: first fight coaching, driver talk, village cast, rest effect and sa
  // Arriving in the village shows its name in the middle of the screen.
  assert.equal(hud('.v03-place-name').textContent,'몬트하임 마을');assert.equal(hud('.v03-place').hidden,false);assert.ok(hud('.v03-place').classList.contains('is-shown'));
  // A light hello at the gate first: his reunion, then the pointer to the inn (2026-11-30).
- h.player.position={x:youth.x,z:youth.z};h.shell.update(.016);assert.match(hud('.v03-prompt').getAttribute('aria-label'),/제프리/);
- key('KeyE');await settle();
+ h.player.position={x:youth.x,z:youth.z};h.shell.update(.016);await settle();assert.equal(hud('.v03-dialogue').hidden,false,'he speaks first, nothing is pressed (2026-12-28)');
  for(let i=0;i<DIALOGUES['youth-greet'].length+DIALOGUES['jeffrey-gate'].length;i++){key('KeyE');await settle(2);}await settle();
  h.shell.update(.016);assert.equal(hud('.v03-dialogue').hidden,true);assert.equal(hud('.v03-quest-objective').textContent,'밀로나와 대화');
  assert.deepEqual(h.marks.at(-1),[{x:-3.4,z:10.6,glyph:'?'}],'then the innkeeper carries the ? on the minimap');
@@ -1187,11 +1188,11 @@ test('village palisade gate: trying to walk past Jeffrey during M01/jeffrey auto
  assert.equal(h.shell.story.log.step().id,'jeffrey');
  assert.equal(h.document.querySelector('.v03-dialogue').hidden,true,'does not fire at the far north entrance road');
 
- // In through the new north gate (doors at z 55.2) on its far side, without pressing E: he stands inside of it since 2026-12-24
- // (x -2.4, z 51.5) and calls out as he is passed, before the first house is reached.
+ // In through the new north gate (doors at z 55.2), without pressing E: he stands inside of it since 2026-12-24 (x -2.4, z 51.5)
+ // and calls to her as she comes to the doors, not once she has passed him (user 2026-12-28).
  const jeffrey=NPCS.find(npc=>npc.id==='youth'&&npc.map==='village');let called=NaN;
  for(let z=58;z>46&&Number.isNaN(called);z-=.25){h.player.position={x:1.2,z};h.shell.update(.016);await settle(2);if(!h.document.querySelector('.v03-dialogue').hidden)called=z;}
- assert.ok(called<55.2&&called>jeffrey.z-.5,'Jeffrey calls out by himself to who walks past him: '+called);
+ assert.ok(called<=55.4&&called>jeffrey.z+2,'Jeffrey calls out by himself to who comes in, well before she is beside him: '+called);
 
  const key=code=>h.document.dispatchEvent(Object.assign(new h.window.Event('keydown',{bubbles:true,cancelable:true}),{code}));
  for(let i=0;i<DIALOGUES['youth-greet'].length+DIALOGUES['jeffrey-gate'].length;i++){key('KeyE');await settle(2);}await settle();
