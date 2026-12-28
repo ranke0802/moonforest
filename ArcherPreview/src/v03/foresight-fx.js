@@ -120,7 +120,7 @@ export function createForesight({scene,encounters=()=>null,ground=()=>NaN,camera
  const atlas=acquireVfxAtlas(scene);mesh.material=hitMarkMaterial(scene,'v03-foresight',vertex,fragment,['position','cue','look'],['uTime'],['uAtlas']);if(atlas)mesh.material.setTexture('uAtlas',atlas);mesh.material.setFloat('uTime',0);
  mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.receiveShadows=false;mesh.doNotSyncBoundingInfo=true;mesh.setBoundingInfo(new BoundingInfo(new Vector3(-1e4,-1e4,-1e4),new Vector3(1e4,1e4,1e4)));mesh.subMeshes[0].setBoundingInfo(mesh.getBoundingInfo());mesh.setEnabled(false);
  const shapes=plain?null:createForesightShapes({scene});
- const slots=Array.from({length:FORESIGHT.slots},()=>({on:false,seen:false,foe:null,key:null,kind:0,path:null,leap:null,age:0,after:-1,heavy:false,seed:0,size:1,wipe:0,near:0,strength:1,x:0,y:0,z:0,yaw:0,length:0,start:0,tx:0,ty:0,tz:0,arrive:0,shape:null,gone:0,room:1e9,radius:0,wide:0,draw:FORESIGHT.draw,struck:false,wipeFrom:0,drawn:0,run:0,fixed:false,flat:false,side:null,sx:0,sy:0,sz:0,told:false,whole:0,fill:0,zone:0,zx:0,zy:0,zz:0,zyaw:0,reach:1,angle:1,wideOf:1,from:0,far:1,own:new Float32Array(N*3)}));
+ const slots=Array.from({length:FORESIGHT.slots},()=>({on:false,seen:false,foe:null,key:null,kind:0,path:null,leap:null,age:0,after:-1,heavy:false,seed:0,size:1,wipe:0,near:0,strength:1,x:0,y:0,z:0,yaw:0,length:0,start:0,tx:0,ty:0,tz:0,arrive:0,shape:null,gone:0,room:1e9,radius:0,wide:0,draw:FORESIGHT.draw,struck:false,wipeFrom:0,drawn:0,run:0,fixed:false,flat:false,side:null,sx:0,sy:0,sz:0,told:false,whole:0,fill:0,zone:0,zx:0,zy:0,zz:0,zyaw:0,reach:1,angle:1,wideOf:1,from:0,far:1,own:new Float32Array(N*3),pts:new Float32Array(BANDS*N*2*5),at:new Float64Array(7).fill(NaN)}));
  const line=new Float32Array(N*3),eye=new Vector3(),along=new Vector3(),side=new Vector3(),look=new Vector3();
  let ready=false,disposed=false,live=0,used=0,serial=.23,last=now()/1000;
  const preparation=Promise.all([prepareModelShaders({meshes:[mesh]},{includeInstanceVariants:false,keepPrograms:false}),shapes?.preparation]).then(()=>{ready=!disposed;}).catch(error=>{if(!disposed&&!scene.isDisposed)console.warn('[MoonForest 0.4] foresight preparation',error);});
@@ -144,22 +144,41 @@ export function createForesight({scene,encounters=()=>null,ground=()=>NaN,camera
    }
   }
  }
+ // Where a place lies is worked out once: the same place in the next frame takes the points it already has (the ground under
+ // 84 points of eight blows, asked for 60 times a second, was most of what this file left to be collected).
+ function laid(slot,a,b,c,d,e,f,g){
+  const m=slot.at;if(m[0]===a&&m[1]===b&&m[2]===c&&m[3]===d&&m[4]===e&&m[5]===f&&m[6]===g)return true;
+  m[0]=a;m[1]=b;m[2]=c;m[3]=d;m[4]=e;m[5]=f;m[6]=g;return false;
+ }
  // The place in front of (or all round) a foe: rings of N points, a little over its border, which the picture itself draws.
  function fan(slot,flash){
-  const half=slot.zone===SHAPE_CIRCLE?Math.PI:Math.min(Math.PI,Math.max(.2,slot.angle)),R=slot.reach,wide=half>=Math.PI?Math.PI:Math.min(Math.PI,half+.12),code=FAN+Math.min(.999,slot.fill)+(flash>0?.001+flash*.99:0),sin=Math.sin(slot.zyaw),cos=Math.cos(slot.zyaw);
-  for(let band=0;band<BANDS&&used<FORESIGHT.strips;band++){
+  const half=slot.zone===SHAPE_CIRCLE?Math.PI:Math.min(Math.PI,Math.max(.2,slot.angle)),R=slot.reach,wide=half>=Math.PI?Math.PI:Math.min(Math.PI,half+.12),code=FAN+Math.min(.999,slot.fill)+(flash>0?.001+flash*.99:0),pts=slot.pts;
+  if(!laid(slot,1,slot.zx,slot.zz,slot.zyaw,R,half,slot.zy)){
+   const sin=Math.sin(slot.zyaw),cos=Math.cos(slot.zyaw);
+   for(let band=0,q=0;band<BANDS;band++)for(let i=0;i<N;i++)for(let e=0;e<2;e++,q+=5){
+    const a=(i/(N-1)*2-1)*wide,d=(band+e)/BANDS*R*(band+e===BANDS?1.03:1),x=Math.sin(a)*d,z=Math.cos(a)*d,wx=slot.zx+x*cos+z*sin,wz=slot.zz+z*cos-x*sin,h=ground(wx,wz);
+    pts[q]=wx;pts[q+1]=(Number.isFinite(h)?h:slot.zy)+LIFT;pts[q+2]=wz;pts[q+3]=x;pts[q+4]=z;
+   }
+  }
+  for(let band=0,q=0;band<BANDS&&used<FORESIGHT.strips;band++){
    const base=used++*N;
-   for(let i=0;i<N;i++)for(let e=0;e<2;e++){
-    const a=(i/(N-1)*2-1)*wide,d=(band+e)/BANDS*R*(band+e===BANDS?1.03:1),x=Math.sin(a)*d,z=Math.cos(a)*d,v=(base+i)*2+e,p=v*3,c=v*4;
-    const wx=positions[p]=slot.zx+x*cos+z*sin,wz=positions[p+2]=slot.zz+z*cos-x*sin,h=ground(wx,wz);positions[p+1]=(Number.isFinite(h)?h:slot.zy)+LIFT;
-    cues[c+2]=slot.strength;cues[c+3]=code;looks[c]=x;looks[c+1]=z;looks[c+2]=R;looks[c+3]=half;
+   for(let i=0;i<N*2;i++,q+=5){
+    const v=base*2+i,p=v*3,c=v*4;positions[p]=pts[q];positions[p+1]=pts[q+1];positions[p+2]=pts[q+2];
+    cues[c+2]=slot.strength;cues[c+3]=code;looks[c]=pts[q+3];looks[c+1]=pts[q+4];looks[c+2]=R;looks[c+3]=half;
    }
   }
  }
  // A lane of the ground from `from` to `to` metres ahead of where the blow starts.
- function lane(x,y,z,yaw,from,to,half,strength,wiped,fill){
-  const sin=Math.sin(yaw),cos=Math.cos(yaw);for(let i=0;i<N;i++){const d=from+(to-from)*i/(N-1);line[i*3]=x+sin*d;line[i*3+1]=y;line[i*3+2]=z+cos*d;}
-  strip(half,true,strength,0,half,wiped,to-from,fill);
+ function lane(slot,x,y,z,yaw,from,to,half,wiped){
+  if(used>=FORESIGHT.strips)return;const pts=slot.pts,base=used++*N;
+  if(!laid(slot,2,x,z,yaw,from,to,half)){
+   const sin=Math.sin(yaw),cos=Math.cos(yaw);
+   for(let i=0,q=0;i<N;i++)for(let e=0;e<2;e++,q+=5){const d=from+(to-from)*i/(N-1),w=e?half:-half,wx=x+sin*d+cos*w,wz=z+cos*d-sin*w,h=ground(wx,wz);pts[q]=wx;pts[q+1]=(Number.isFinite(h)?h:y)+LIFT;pts[q+2]=wz;}
+  }
+  for(let i=0,q=0;i<N*2;i++,q+=5){
+   const v=base*2+i,p=v*3,c=v*4;positions[p]=pts[q];positions[p+1]=pts[q+1];positions[p+2]=pts[q+2];
+   cues[c+2]=slot.strength;cues[c+3]=GROUND;looks[c]=half;looks[c+1]=wiped;looks[c+2]=to-from;looks[c+3]=slot.fill;
+  }
  }
  // A wolf's body turns with its clip; its path is laid along the way it set out.
  function place(slot,foe){const p=foe.actor.position;slot.x=p.x;slot.y=p.y;slot.z=p.z;slot.yaw=foe.v02ContactParts&&foe.brain?.action&&Number.isFinite(foe.motionYaw)?foe.motionYaw:foe.actor.rotation?.y??0;}
@@ -208,11 +227,11 @@ export function createForesight({scene,encounters=()=>null,ground=()=>NaN,camera
  }
  // Where the blow hurts: the same place the hit test reads (attack-telegraph-fx.js), so that what is shown is what hurts.
  function drawPlace(slot){
-  if(slot.zone===SHAPE_RECT)lane(slot.zx,slot.zy,slot.zz,slot.zyaw,slot.from,slot.far,slot.wideOf*.5,slot.strength,0,slot.fill);
+  if(slot.zone===SHAPE_RECT)lane(slot,slot.zx,slot.zy,slot.zz,slot.zyaw,slot.from,slot.far,slot.wideOf*.5,0);
   else fan(slot,slot.after>=0&&slot.struck?1-slot.after/FORESIGHT.wipe:0);
  }
  function drawCharge(slot){
-  const charge=slot.zone===SHAPE_RECT&&!slot.leap;lane(slot.x,slot.y,slot.z,slot.yaw,charge?slot.from:0,slot.length,charge?slot.wideOf*.5:FORESIGHT.lane*Math.max(1,slot.size),slot.strength,slot.wipe,slot.fill);
+  const charge=slot.zone===SHAPE_RECT&&!slot.leap;lane(slot,slot.x,slot.y,slot.z,slot.yaw,charge?slot.from:0,slot.length,charge?slot.wideOf*.5:FORESIGHT.lane*Math.max(1,slot.size),slot.wipe);
   if(slot.shape)shapes.show(slot.shape,slot,slot.run,ground);
  }
  function drawFlight(slot,foe){

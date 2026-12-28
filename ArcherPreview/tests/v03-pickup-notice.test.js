@@ -188,7 +188,8 @@ test('chest and monster pickups announce committed bag changes once, including c
  assert.ok(treasure.defeat({kind:'goblin-warrior',position:origin}));
  assert.equal(rows().length,0,'defeat alone does not grant inventory');
  assert.deepEqual(economy.state.drops.map(d=>d.rewards),[{'iron-scrap':1},{'raider-dagger':1}]);
- pos=economy.state.drops[0].position;for(let i=0;i<8&&rows().length<2;i++)treasure.tick(.3);
+ // Where the two fall is drawn by lot: when the second lies out of reach of the first she walks on to it.
+ for(let i=0;i<8&&rows().length<2;i++){pos=economy.state.drops[0]?.position??pos;treasure.tick(.3);}
  assert.deepEqual(rows().map(row=>row.querySelector('[data-item-icon]').dataset.itemIcon).sort(),['iron-scrap','raider-dagger']);
  const restored=createTownEconomy(new GoldLoot({storage}));
  assert.equal(restored.state.bag['iron-scrap'],1);assert.equal(restored.state.bag['raider-dagger'],1);assert.equal(restored.state.drops.length,0);
