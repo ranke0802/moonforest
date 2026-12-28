@@ -126,7 +126,8 @@ test('their walk: no jump, no turn in one frame, round to look out, and no strol
  live(20);scene.metadata.v03Remaster.rainIntensity=1;live(28);
  const under=()=>rows.forEach(m=>{const s=byId(OWN_SHELTER[m.npc.id][0]);assert.ok(flat(m.visual.position,s)<=.3,`${m.npc.id} ${flat(m.visual.position,s).toFixed(2)}`);assert.ok(Math.abs(Math.atan2(Math.sin(m.visual.yaw-s.yaw),Math.cos(m.visual.yaw-s.yaw)))<.5,m.npc.id+' looks '+m.visual.yaw.toFixed(2));});under();live(40,under);
  // She comes up to the grandmother, is looked at, and goes: the old woman looks out again.
- Object.assign(player,{x:2.4,z:-4.6});live(5);const elder=rows[3],toHer=Math.atan2(player.x-elder.visual.position.x,player.z-elder.visual.position.z);assert.ok(Math.abs(Math.atan2(Math.sin(elder.visual.yaw-toHer),Math.cos(elder.visual.yaw-toHer)))<.5);
+ // A gesture begun before she came is made to its end first (cast-models.js behave: 9 s at the elder's .84), only then does she step round.
+ Object.assign(player,{x:2.4,z:-4.6});live(9/.84+5);const elder=rows[3],toHer=Math.atan2(player.x-elder.visual.position.x,player.z-elder.visual.position.z);assert.ok(Math.abs(Math.atan2(Math.sin(elder.visual.yaw-toHer),Math.cos(elder.visual.yaw-toHer)))<.5);
  // Spoken to as the rain ends she stays; then she goes home.
  elder.visual.talk(true,()=>player);live(1);elder.visual.talk(false);player.z=40;live(6);under();
  scene.metadata.v03Remaster.rainIntensity=0;live(34);for(const m of rows){assert.ok(flat(m.visual.position,m.npc)<=(m.npc.roam??3.2)*1.1,m.npc.id+' is home');assert.equal(m.shelter.phase,'');}
