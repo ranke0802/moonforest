@@ -216,23 +216,26 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       const yaw=Math.atan2(direction.x,direction.z);
       beam.position.set(origin.x,origin.y+(owner.phase===2?1.65:.98),origin.z);
       beam.rotation.y=yaw;
+      // Who is hit first, and whether it is held off: the ray that is drawn ends on the blade that met it.
+      let stop=null;
+      if(!safe&&this.intersects(plan,player)){
+        this.source.copyFrom(beam.position);
+        this.guard.copyFrom(player.position);this.guard.y+=playerDimensions(player).guardHeight;
+        owner.guardMet=false;owner.receiveBossHit({damage:spec.damage,bodyContact:true,shieldContact:shieldIntercepts(this.source,this.guard,shield),action,source:this.source});
+        if(owner.guardMet)stop=this.guard.addInPlaceFromFloats(-direction.x*.6,.38,-direction.z*.6);
+      }
       const proVfx=this.world?.v03?.bossSkillVfx;
       if(proVfx?.ready){
         beam.setEnabled(false);
         proVfx.elenaDeathRay(beam.position,yaw,owner.phase===2,{
           // The circle under her stays through three shots of the repeated ray (one circle per shot lay four deep).
           casterPos:origin,hand:owner.phase===2?owner.nodes?.['DEF_FrontHand.L_Palm']?.getAbsolutePosition?.()??null:null,spawnGround:!(owner.brain?.raysFired>1)||owner.brain.raysFired%3===1,length,
-          radius:Math.max(owner.phase===2?.44:.30,shape.halfWidth*.92),
+          radius:Math.max(owner.phase===2?.44:.30,shape.halfWidth*.92),stop,
         });
       }else{
         beam.scaling.set(shape.halfWidth*2.8,1,length);beam.age=0;beam.opacity=1;beam.setEnabled(true);
       }
       if(!safe&&owner.phase===2)playElenaSfx(this.world?.v03?.playSound,'rayFire',{position:beam.position});
-      if(!safe&&this.intersects(plan,player)){
-        this.source.copyFrom(beam.position);
-        this.guard.copyFrom(player.position);this.guard.y+=playerDimensions(player).guardHeight;
-        owner.receiveBossHit({damage:spec.damage,bodyContact:true,shieldContact:shieldIntercepts(this.source,this.guard,shield),action,source:this.source});
-      }
       return;
     }
     const ground=this.world.terrain?.heightAt(shape.center.x,shape.center.z)??shape.center.y;
@@ -344,7 +347,7 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
           const aimed=this.plan&&String(this.serial).split(':')[0]===String(brain.serial)?this.plan.direction:null;
           if(this._castVfxSerial!==brain.serial&&(aimed||(brain.castWarningElapsed||0)>.12)){
             this._castVfxSerial=brain.serial;
-            proVfx.elenaCastAura(p,owner.phase===2,aimed?Math.atan2(aimed.x,aimed.z):owner.actor.rotation?.y??0,{dur:Math.max(.9,dur+.25)});
+            proVfx.elenaCastAura(p,owner.phase===2,aimed?Math.atan2(aimed.x,aimed.z):owner.actor.rotation?.y??0,{dur:Math.max(.9,dur+.25),ray:brain.spell?.magic==='ray'});
           }
         }else{
           const scale=owner.phase===2?1.85:1.05;

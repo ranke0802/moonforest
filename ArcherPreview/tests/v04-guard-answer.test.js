@@ -81,13 +81,13 @@ test('the arrow runs from the guard held now to the lit one and stays inside the
 });
 
 // The whole ring, with a warrior at the origin who faces +z and one foe before him.
-function ring({input='pc',style='longsword'}={}){
+function ring({input='pc',style='longsword',rest=null}={}){
  const {document}=parseHTML(`<html><head></head><body><div id="app" data-hud-input="${input}"><button id="attack-button" type="button"></button></div><canvas id="c"></canvas></body></html>`),win=document.defaultView;
  const spot=(x,y,d)=>()=>({left:x-d/2,top:y-d/2,width:d,height:d,right:x+d/2,bottom:y+d/2});document.getElementById('attack-button').getBoundingClientRect=spot(742,302,84);
  const player={position:new Vector3(0,0,0),rotation:{y:0},getDescendants:()=>[]},foe={active:true,actor:{position:new Vector3(0,0,1.8)},brain:{hp:50,profile:{}},radius:.45},move={x:0,y:0},threat={foe:null,line:null,remaining:-1,serial:0};
  const ctrl={state:'idle',stamina:100,spent:0,action:null,spendStamina(){ctrl.spent++;return true;}},view=[1,0,0,0, 0,1,0,0, 0,0,1,1, 0,0,0,0];
  const taps=[],rt=createV03LongswordRuntime({doc:document,root:document.getElementById('app'),canvas:document.getElementById('c'),getWorld:()=>null,getPlayer:()=>player,getAnimator:()=>null,getController:()=>ctrl,getCamera:()=>({alpha:-Math.PI/2,getTransformationMatrix:()=>({m:view})}),
-  getBattle:()=>({combatCount:1,encounters:[foe],nearestTarget:()=>foe}),getScabbard:()=>null,getMoveInput:()=>move,isEligible:()=>true,getDoppelganger:()=>null,getThreat:()=>threat,getStyle:()=>style,onTapAttack:()=>taps.push(1)});
+  getBattle:()=>({combatCount:1,encounters:[foe],nearestTarget:()=>foe}),getScabbard:()=>null,getMoveInput:()=>move,isEligible:()=>true,getDoppelganger:()=>null,getThreat:()=>threat,getRestGuard:()=>rest,getStyle:()=>style,onTapAttack:()=>taps.push(1)});
  const pad=document.getElementById('v03-ls-pad'),guard=document.getElementById('v03-ls-wrestle');guard.getBoundingClientRect=spot(640,240,60);
  const fire=(node,type,props)=>{const e=new win.Event(type,{bubbles:true,cancelable:true});Object.assign(e,props);node.dispatchEvent(e);};
  let serial=0;
@@ -115,6 +115,14 @@ test('a key that was down for walking answers nothing; pressed again it does; fo
  r.blow('low_left',.75);r.run(.2);assert.equal(r.rt.state.currentGuard,'zwerch_hub');r.move.x=0;r.run(DT*2);r.move.x=-1;r.run(DT*2);assert.equal(r.rt.state.currentGuard,'pflug_left');
  r.run(.7);r.blow('center',.6);r.move.x=0;r.run(DT*2);assert.ok(!r.has('is-met'));assert.equal(r.arrow(),answerArrow('pflug_left','zwerch_hub'));assert.ok(r.pad.querySelector('.ls-hub-ring').classList.contains('is-threat'));
  r.move.y=1;r.run(DT*2);assert.equal(r.rt.state.currentGuard,'zwerch_hub');assert.ok(r.rt.state.transition.answers);assert.ok(r.has('is-met'));r.rt.dispose();
+});
+
+// User 2026-12-28, of the guard before Elena: "옥스로 막도록 해줘. 공격 자체도 상반신 공격이기도 하고."
+test('before Elena the guard comes up high, turns her light, and goes back there by itself',()=>{
+ const r=ring({rest:'ochs_left'});r.foe.actor.position.z=6;r.run(.1);assert.ok(r.rt.pressDefence());r.run(.1);assert.equal(r.rt.state.currentGuard,'ochs_left');assert.ok(!r.rt.state.transition.isStrike,'no cut in it');
+ const met=r.hit(null);assert.ok(['timing_parry','clash_parry'].includes(met.outcome),met.outcome);assert.equal(met.damageScale,0);
+ r.run(.8);assert.equal(r.hit(null).outcome,'blade_block');
+ r.move.x=1;r.run(.3);r.move.x=0;r.run(1.4);assert.equal(r.rt.state.currentGuard,'ochs_left');r.rt.releaseDefence();r.run(.4);assert.equal(r.rt.state.active,false);r.rt.dispose();
 });
 
 test('F and the mouse: moving it moves the blade; with a button down it is the ring or the camera as before',()=>{

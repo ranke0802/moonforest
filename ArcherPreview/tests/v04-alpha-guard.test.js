@@ -20,6 +20,8 @@ test('its charge into a raised shield: no health lost, nobody falls, no BREAK; i
   try{met=e.receiveBossHit({event:{capture:false},damage:100,heavy:true,bodyContact:true,shieldContact:way!=='blade',action});}finally{e.v02RamPhase=null;e.onPlayerHit=hit;}
   const lost=before-battle.playerHp;
   assert.equal(met,true,way+' resolved');
+  // Caught on the blade her body does not go white as if she had been hit (user 2026-12-28).
+  assert.equal(e.playerReaction.flashRemaining>0,way==='old',way);
   if(way==='old'){assert.ok(lost>50);assert.equal(falls,1);assert.ok(said.includes('BREAK'));}
   else{assert.equal(falls,0,way+' stands');assert.ok(!said.some(word=>/BREAK/.test(String(word))),said.join());assert.equal(e.v02Ram.authorized,false);if(way==='shield')assert.equal(lost,0);else assert.ok(lost>0&&lost<=26,'lost '+lost);}
  }}finally{battle.combat.trySwordParry=null;await a.dispose();}

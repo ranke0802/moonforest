@@ -822,7 +822,9 @@ export class BossEncounter {
     const casting=action?.state==='shieldPush'&&action.actionId!=null;
     // The shield may cross a body hit while the sword is drawn back. A
     // charging warrior takes that hit, including a knockdown, through armor.
+    this.guardMet=false;
     if((shieldContact&&!(action?.greatAttack?.charging&&bodyContact))||casting){
+      this.guardMet=true;
       const wasMourningArmored=this.kind==='elena'&&this.phase===2&&this.brain.chapterMagic&&!(this.brain.stagger>0)&&(this.brain.mode==='attack'||(this.brain.repositioning&&this.brain.moveKind==='charge'));
       const justAt=this.combat.justGuard,justNow=!!(justAt&&casting&&Number.isFinite(action?.actionElapsed)&&action.actionElapsed<=justAt.window),guarded=!!this.combat.blade&&!justNow;
       // 0.4: a shield that is only held up checks the blow and the foe goes on with it; one raised at the right moment is a parry.
@@ -843,6 +845,7 @@ export class BossEncounter {
       this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight,0)),'BLOCK',false,'block',0,false,null,this);this.onChange(this);
     }else{
       const swordParry=this.combat.trySwordParry?.(this,{source,grab,ignoresGuard,damage,heavy,push,line:this.attackLine?.line??null});
+      this.guardMet=swordParry?.outcome==='timing_parry'||swordParry?.outcome==='clash_parry'||swordParry?.outcome==='blade_block';
       if(swordParry&&(swordParry.outcome==='timing_parry'||swordParry.outcome==='clash_parry')){
         this.brain.parry();
         let posture=null;
@@ -862,7 +865,7 @@ export class BossEncounter {
       }else if(swordParry&&swordParry.outcome==='blade_block'){
         try{this.combat.onSwordBlock?.(this,swordParry);}catch(error){console.warn('[sword block]',error);}
         const kept=swordParry.damageScale??.25,mitigated=kept>0?Math.max(1,Math.round(damage*kept)):0;
-        if(mitigated)this.hitPlayer(mitigated,source,{superArmor:true,knockdown:false,push:Math.min(push||0,.24)});
+        if(mitigated)this.hitPlayer(mitigated,source,{superArmor:true,knockdown:false,push:Math.min(push||0,.24),guarded:true});
         this.lastHit=`검 방어 · −${mitigated}`;
         this.onDamage(this.player.position.add(new Vector3(0,playerDimensions(this.player).feedbackHeight+.16,0)),'GUARD',false,'block',0,false,null,this);
         this.onChange(this);
@@ -876,7 +879,7 @@ export class BossEncounter {
     }
     return true;
   }
-  hitPlayer(damage,source,{superArmor=false,critical:fixedCritical,grabImpact=false,knockdown=false,landed=false,push=0}={}){
+  hitPlayer(damage,source,{superArmor=false,critical:fixedCritical,grabImpact=false,knockdown=false,landed=false,push=0,guarded=false}={}){
     if(this.externalHold>0||this.dialoguePaused)return;
     if((this.playerInvulnerable&&!grabImpact)||!this.playerAlive)return;
     const critical=fixedCritical??(source?rearDamage(damage,source,this.player.position,facingYaw(this.playerNodes,this.player.rotation?.y||0)).critical:false);
@@ -890,6 +893,8 @@ export class BossEncounter {
     if(this.playerHp<previousHp)this.combat.onPlayerDamaged?.();
     // push (metres, 0.3 chapter foes): a longer shove than the 28 cm flinch.
     this.playerReaction.start(source?this.player.position.subtract(source):new Vector3(0,0,-1),{recoil:!landed&&(!superArmor||knockdown),...(push>.28?{distance:push}:{})});
+    // Caught on the blade: the blade shows it (onSwordBlock). A body white all over reads as a hit (user 2026-12-28: "그냥 맞는거 처럼 보임").
+    if(guarded)this.playerReaction.flashRemaining=0;
     if(knockdown)this.onPlayerHit(PLAYER_STAGGER,{knockdown:true,landed});
     else if(!grabImpact)this.onPlayerHit(PLAYER_STAGGER);
     this.lastHit=this.playerHp?`전사 피격 · −${damage}`:'전투 종료 · 보스를 다시 소환하세요';

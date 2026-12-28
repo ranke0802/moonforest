@@ -22,7 +22,7 @@ export const OMEN=Object.freeze({
  // Her hand: rises, holds toward him, sinks a little as it does not reach; the last beats draw her down.
  reach:Object.freeze({at:3.0,seconds:1.5,sink:7.6}),
  hearts:Object.freeze([4.7,6.2,7.35,8.2,8.9,9.45,9.9]),
- answer:7.45,flows:Object.freeze([7.5,8.2,8.9,9.45]), // the circle under her; the suppressor's light runs to her
+ answer:7.45,flows:Object.freeze([[7.45,.27],[8.2,.55],[8.9,.82],[9.45,1]].map(Object.freeze)), // with these beats what the suppressor holds comes so far of the way to her (elena-omen-spill.js)
  // [when, which line of 'elena-omen', whose, seconds]
  lines:Object.freeze([[.55,0,'hero',2.3],[3.35,1,'her',2.1],[6.0,2,'her',2.2],[8.35,3,'hero',2.0]].map(Object.freeze)),
 });
@@ -31,7 +31,7 @@ export const OMEN_SHOTS=Object.freeze([
  S(0,   [.18,.92,-1.05],[Math.PI-.42,Math.PI-.36],[1.36,1.36],[5.4,5.0],.72),
  S(2.85,[.05,.84,.30],[.44,.30],[1.50,1.51],[2.15,1.72],.62),
  S(5.45,[.12,.92,-1.0],[-1.08,-1.0],[1.44,1.45],[4.7,4.45],.70),
- Object.freeze({from:7.3,past:true,at:Object.freeze([0,.98,0]),a:Object.freeze([.62,.52]),b:Object.freeze([1.36,1.38]),r:Object.freeze([5.2,4.6]),fov:.66}),
+ Object.freeze({from:7.3,past:true,at:Object.freeze([0,1.28,0]),a:Object.freeze([.62,.52]),b:Object.freeze([1.25,1.28]),r:Object.freeze([5.6,5.0]),fov:.74}),
 ]);
 export function omenShot(t){let i=0;while(i+1<OMEN_SHOTS.length&&t>=OMEN_SHOTS[i+1].from)i++;return i;}
 // Where the lens is for second t. place: {x,y,z}; device: the suppressor's place, or null (then the shot before it stays). Written into view.
@@ -46,6 +46,11 @@ export function omenView(view,t,place,device,still=false){
 // 0..1: her hand's way out, and the heart.
 export function omenReach(t){const R=OMEN.reach;return ease((t-R.at)/R.seconds)*(1-.18*ease((t-R.at-1.7)/1.2))*(1-.55*ease((t-R.sink)/1.6));}
 export function omenHeart(t){let v=0;for(const at of OMEN.hearts){const u=t-at;if(u>=0&&u<.8)v=Math.max(v,Math.exp(-u*6)+.5*Math.exp(-Math.abs(u-.24)*15));}return Math.min(1,v);}
+
+// 0..1: how far it has come: a pull with every beat, a slow crawl between them.
+export function omenFlow(t){let v=0,from=0;for(let i=0;i<OMEN.flows.length;i++){const [at,to]=OMEN.flows[i],until=OMEN.flows[i+1]?.[0]??OMEN.seconds;if(t<at)break;const u=t-at;v=from+(to-from)*(.80*ease(u/.42)+.20*clamp(u/(until-at)));from=to;}return v;}
+// 0..1: the dark that gathers under her once the first hand is there.
+export const omenPool=t=>ease((t-9.2)/1.1);
 
 const M='mixamorig:';
 // From the kneel (fallen-elena.js poses.kneel) with her back bent and her arms hanging, to her back half raised, her face up and the left arm out before her.

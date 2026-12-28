@@ -57,7 +57,8 @@ import {createTurnInk} from './elena-turn-ink.js';
 import {TURN_CUT,createTurnShow,turnBeat,turnSeconds} from './elena-turn-cut.js';
 import {createSaintFallPose} from './elena-fall-pose.js';
 import {ENTRANCE,entranceShots,entranceView} from './elena-entrance.js';
-import {OMEN,createOmenPose,omenHeart,omenReach,omenView} from './elena-omen.js';
+import {OMEN,createOmenPose,omenFlow,omenHeart,omenPool,omenReach,omenView} from './elena-omen.js';
+import {createOmenSpill} from './elena-omen-spill.js';
 import {createElenaDomain,DOMAIN_CRACK_SECONDS} from './elena-domain.js';
 import {playElenaSfx} from './elena-sfx.js';
 import {createElenaPlea} from './elena-plea.js';
@@ -187,7 +188,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  // The turn's own clock keeps running while it waits for her (t); one closure for its sounds.
  const turn={show:null,t:0};
  // What comes before the turn (elena-omen.js). t: its second, below 0 while her fall is seen.
- const omen={on:false,t:0,staged:false,quiet:false,said:0,beat:0,flow:0,answered:false,pose:null,x:0,z:0,view:{x:0,y:0,z:0,alpha:0,beta:1.4,radius:4,fov:.7,cut:false,shot:-1}};
+ const omen={on:false,t:0,staged:false,quiet:false,said:0,beat:0,answered:false,pose:null,x:0,z:0,view:{x:0,y:0,z:0,alpha:0,beta:1.4,radius:4,fov:.7,cut:false,shot:-1}};
  const rika={visual:{get position(){return player?.position??null;},height:1.62}};
  let sign=0,signBeat=0,signed=false;
  let stage=0,halfSaid=false,fightStep=false,player=null,frameDom=null,fx=null,fxScene=null,fxReady=null,dropped=false;
@@ -220,11 +221,11 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    }
   }});
   const light=!!(api.world?.touchDevice||api.world?.lighting?.lowShadow),mass=createTurnMass(scene,{light}),veilMesh=createTurnVeil(scene);
-  fx={arms:createTurnArms(scene),rift:createRift(scene),domain,mass,veil:veilMesh,rig:createTurnRig(),ink:createTurnInk(scene),show:null};
+  fx={arms:createTurnArms(scene),rift:createRift(scene),domain,mass,veil:veilMesh,rig:createTurnRig(),spill:createOmenSpill(scene),ink:createTurnInk(scene),show:null};
   fx.show=createTurnShow({mass:fx.mass,veil:fx.veil,rig:fx.rig,heightAt:ground});
   return fx;
  }
- function disposeEffects(){if(fxReady)dropped=true;fx?.domain?.dispose();fx?.vivian?.dispose();fx?.shroud?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx?.show?.reset();fx?.rig?.release();fx?.ink?.dispose();fx?.mass?.dispose();fx?.veil?.dispose();fx=null;fxScene=null;fxReady=null;}
+ function disposeEffects(){if(fxReady)dropped=true;fx?.domain?.dispose();fx?.vivian?.dispose();fx?.shroud?.dispose();fx?.spill?.dispose();fx?.arms.dispose();fx?.rift.dispose();fx?.show?.reset();fx?.rig?.release();fx?.ink?.dispose();fx?.mass?.dispose();fx?.veil?.dispose();fx=null;fxScene=null;fxReady=null;}
  function setStage(next){if(next===2)savePhase(2);if(next!==stage){stage=next;onStage(stage);}}
  function hold(foe,pose){
   if(cut.held===foe)return;release();cut.held=foe;
@@ -288,7 +289,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  function start(kind,x,y,z){
   const camera=api.world?.camera;plea.hush();
   cut.active=true;cut.kind=kind;cut.time=0;cut.revealAt=null;cut.opened=cut.scored=false;cut.staged=cut.asked=cut.wiped=false;cut.seconds=cut.late=cut.after=0;cut.lineSaid=false;cut.pulsed=false;cut.flashed=false;cut.domainFired=false;cut.titled=false;cut.shake=0;
-  if(kind==='turn'){savePhase(2);turn.t=0;const seen=turnSeen()===true;cut.short=seen||reduced()===true;omen.on=prelude&&!seen;omen.t=-OMEN.fall;omen.staged=omen.quiet=false;omen.said=omen.beat=0;omen.answered=false;omen.flow=0;omen.pose=null;omen.view.shot=-1;}
+  if(kind==='turn'){savePhase(2);turn.t=0;const seen=turnSeen()===true;cut.short=seen||reduced()===true;omen.on=prelude&&!seen;omen.t=-OMEN.fall;omen.staged=omen.quiet=false;omen.said=omen.beat=0;omen.answered=false;omen.pose=null;omen.view.shot=-1;}
   cut.radius=camera?.radius??null;cut.limit=camera?.upperRadiusLimit??null;cut.lower=camera?.lowerRadiusLimit??null;cut.beta=camera?.beta??null;cut.betaLimit=camera?.upperBetaLimit??null;cut.alpha=camera?.alpha??null;
   cut.camera=camera??null;cut.fov=Number.isFinite(camera?.fov)?camera.fov:null;
   // At the default zoom the radius already sits at its upper limit (Astra 0023): the limits open for the cut
@@ -433,7 +434,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  }
  // ── what comes before the turn (elena-omen.js) ──
  function endOmen(first){
-  if(!omen.on)return;omen.on=false;omen.pose=null;if(omen.said)say(null,'',0);suppressor()?.stir?.(0);if(first){release();veins(first,0);}
+  if(!omen.on)return;omen.on=false;fx?.spill?.hide();omen.pose=null;if(omen.said)say(null,'',0);suppressor()?.stir?.(0);if(first){release();veins(first,0);}
   // On into the turn under the black this ends in.
   cut.time=F.turn.lead;
  }
@@ -462,12 +463,12 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   if(hero&&k>0&&k<w.metres+.001){const s=Math.sin(O.yaw),c=Math.cos(O.yaw);hero.x=omen.x+k*s;hero.z=omen.z+k*c;hero.y=ground(hero.x,hero.z);}
   if(omen.said<O.lines.length&&t>=O.lines[omen.said][0]){const [,i,who,seconds]=O.lines[omen.said++];say(who==='hero'?rika:over(first,ELENA_SIZE.bodyHeight*.62),line('elena-omen',i),seconds);if(who==='her')first?.life?.speak?.(seconds*.7);}
   if(omen.beat<O.hearts.length&&t>=O.hearts[omen.beat]){const n=omen.beat++;playElenaSfx(api.playSound,'turnHeart',{volumeScale:.5+.08*n});if(reduced()!==true&&n>1)cut.shake=Math.max(cut.shake,.008+.004*n);}
-  const heart=omenHeart(t);veins(first,ease((t-4.6)/4)*(.35+.6*heart));
+  const heart=omenHeart(t);veins(first,Math.min(1,ease((t-4.6)/4)*(.30+.45*heart)+.45*omenPool(t)));
   suppressor()?.stir?.(ease((t-O.answer+.5)/1.2)*(.45+.55*heart));
-  // The circle opens under her, and with every beat after it more of the light runs over to her.
-  const vfx=api.world?.v03?.bossSkillVfx,from=suppressor()?.at;
-  if(!omen.answered&&t>=O.answer){omen.answered=true;vfx?.elenaOmenCircle?.(cut.at,O.seconds-O.answer+.3);playElenaSfx(api.playSound,'turnRise',{volumeScale:.4});}
-  if(from&&omen.flow<O.flows.length&&t>=O.flows[omen.flow])vfx?.elenaOmenFlow?.({x:from.x,y:ground(from.x,from.z)+1.5,z:from.z},cut.at,omen.flow++);
+  // What the suppressor holds down runs to her over the floor, farther with every beat (elena-omen-spill.js).
+  const from=suppressor()?.at,spill=made?.spill;
+  if(!omen.answered&&t>=O.answer){omen.answered=true;if(from)spill?.lay(from,cut.at,ground);playElenaSfx(api.playSound,'turnRise',{volumeScale:.4});}
+  if(omen.answered&&from)spill?.set(omenFlow(t),omenPool(t),heart,t);
   shootTurn(omenView(omen.view,t,cut.at,suppressor()?.at??null,reduced()===true));return true;
  }
  function updateTurn(dt,first,second){
@@ -928,7 +929,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
    // The shroud model (prop-models.js) settles once it is loaded and its programs are built; the
    // block stand-in has no `settled` and compiles its one material here.
    const cloth=made.shroud.meshes[0],shroudReady=made.shroud.settled??cloth?.material?.forceCompilationAsync(cloth);
-   return fxReady=Promise.all([made.mass.prepare(),made.veil.prepare(),made.arms.prepare(),made.rift.prepare(),made.domain?.prepare?.(),made.vivian.settled,shroudReady]).then(()=>true,()=>false);
+   return fxReady=Promise.all([made.mass.prepare(),made.veil.prepare(),made.spill.prepare(),made.arms.prepare(),made.rift.prepare(),made.domain?.prepare?.(),made.vivian.settled,shroudReady]).then(()=>true,()=>false);
   },
   // story.js: the entrance talk is about to play (true: this cut frames it).
   beginIntro(){

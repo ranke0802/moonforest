@@ -2974,7 +2974,9 @@ try {
           getMoveInput:()=>world.v03?.pilotMovement??input?.value?.(),getBaseRunSpeed:()=>controller?.speeds?.run??4.4371,
           isEligible:isSwordsmanshipEligible,getDoppelganger:()=>world.villageDoppelganger,
           getSprintHeld:()=>!!(input?.dodgeSprintGesture?.sprinting||controller?.sprintHeld),
-          getThreat:()=>world.v03?.attackThreat??null,getStyle:()=>world.v03?.party?.on||world.v03?.titleFight||townServices?.shieldSlotEmpty?'longsword':'shield',getAlways:()=>world.v03?.party?.on===true,
+          getThreat:()=>world.v03?.attackThreat??null,
+          // Elena's light and shards come at head and chest (user 2026-12-28: "옥스로 막도록 해줘. 공격 자체도 상반신 공격이기도 하고").
+          getRestGuard:()=>boss?.encounters?.some(foe=>foe.kind==='elena'&&foe.active&&foe.brain?.hp>0)?'ochs_left':null,getStyle:()=>world.v03?.party?.on||world.v03?.titleFight||townServices?.shieldSlotEmpty?'longsword':'shield',getAlways:()=>world.v03?.party?.on===true,
           onTapAttack:()=>actions.attack(),onDodgeRoll:()=>actions.dodge(),
           constrainPlayer:prev=>constrainPlayerPosition(prev),
           playSound:(cue,opts)=>{try{audio.play(cue,opts);}catch{}},

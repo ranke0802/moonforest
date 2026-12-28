@@ -254,13 +254,16 @@ test('the circle of a cast stands clear before her, and the ray leaves from its 
   const scene = new Scene(new NullEngine());
   const vfx = createBossSkillVfx({ scene, ground: () => 0, prepare: false });
   const upright = () => scene.meshes.filter(m => m.name.startsWith('v03-bs-seal-') && m.isEnabled(false) && Math.abs(m.rotation.x) > 1);
-  const LIMBS = 3.85, FINGERS = 4.55, at = new Vector3(3, 0, -2), yaw = 0.7, fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const FINGERS = 4.55, at = new Vector3(3, 0, -2), yaw = 0.7, fx = Math.sin(yaw), fz = Math.cos(yaw);
   const ahead = m => (m.position.x - at.x) * fx + (m.position.z - at.z) * fz;
   vfx.elenaCastAura(at, true, yaw, { dur: 1 });
+  assert.equal(upright().length, 0, 'a spell that is no ray leaves her body free');
+  vfx.reset();
+  vfx.elenaCastAura(at, true, yaw, { dur: 1, ray: true });
   assert.equal(upright().length, 1);
   const [cast] = upright();
   assert.ok(ahead(cast) > FINGERS, `${ahead(cast).toFixed(2)} m before her`);
-  assert.ok(CAST_CIRCLE.witch.runes > LIMBS, 'the wall of runes stands outside her limbs');
+  assert.ok(!scene.meshes.some(m => m.name.startsWith('v03-bs-column-') && m.isEnabled(false)), 'no wall of runes round her');
   assert.ok(cast.position.y - cast.scaling.x > 0.2, 'over the floor');
   const opened = cast.position.clone();
   vfx.reset();
@@ -277,6 +280,14 @@ test('the circle of a cast stands clear before her, and the ray leaves from its 
   vfx.reset();
   vfx.elenaDeathRay(at.add(new Vector3(0, 1.65, 0)), yaw, true, { casterPos: at, length: 3 });
   assert.ok(ahead(upright()[0]) < 3);
+  // Met by a blade 8 m before her it ends there and goes by on both sides; no ring opens on the floor behind.
+  vfx.reset();
+  const stop = new Vector3(at.x + fx * 8, 1.33, at.z + fz * 8);
+  vfx.elenaDeathRay(at.add(new Vector3(0, 1.65, 0)), yaw, true, { casterPos: at, length: 14, radius: 0.75, hand, stop });
+  const short = scene.meshes.find(m => m.name.startsWith('v03-bs-beam-') && m.isEnabled(false)), length = short.material.getEffect ? short.material._floats.uLength : 0;
+  const end = new Vector3(short.position.x + fx * Math.cos(short.rotation.x) * length, short.position.y - Math.sin(short.rotation.x) * length, short.position.z + fz * Math.cos(short.rotation.x) * length);
+  assert.ok(Vector3.Distance(end, stop) < 0.12, `ends ${Vector3.Distance(end, stop).toFixed(2)} m from the blade`);
+  assert.equal(scene.meshes.filter(m => m.name.startsWith('v03-bs-seal-') && m.isEnabled(false)).length, 2, 'the circle under her and the one it leaves');
   vfx.dispose();
 });
 test('the circle opens the way she casts, not the way she stood before she turned', () => {

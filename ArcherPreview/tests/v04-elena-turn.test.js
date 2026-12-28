@@ -6,7 +6,7 @@ import {ArcRotateCamera,Quaternion,Vector3} from '@babylonjs/core';
 import {parseHTML} from 'linkedom';
 import {elenaFixture} from './helpers/elena-fixture.js';
 import {createElenaFight,ELENA_FIGHT} from '../src/v03/elena-fight.js';
-import {OMEN,OMEN_SHOTS,omenHeart,omenReach,omenView} from '../src/v03/elena-omen.js';
+import {OMEN,OMEN_SHOTS,omenFlow,omenHeart,omenPool,omenReach,omenView} from '../src/v03/elena-omen.js';
 import {TURN_CUT,TURN_SHOTS,createTurnShow,turnBeat,turnSeconds} from '../src/v03/elena-turn-cut.js';
 import {createTurnMass,createTurnVeil,MASS_LOBES,skinReach} from '../src/v03/elena-turn-mass.js';
 import {createTurnRig,RIG_LIMBS} from '../src/v03/elena-turn-rig.js';
@@ -187,7 +187,7 @@ test('nothing of her is drawn out like toffee: skin, hair and cloth keep their l
 // 2026-12-28 (user: "처치하고 아무런 전조도 없이 갑자기 변신하니까 너무 어색하게 느껴짐. 개연성도 떨어지고"): she goes down, reaches for him, is not left alone, and is answered.
 test('before the turn: her fall is seen, one hand goes out to him, Rika steps nearer, the light answers; then the turn, once only',async t=>{
  const s=await stage(t),said=[],seen={reach:0,step:0,shots:new Set(),wrist:0},rad=180/Math.PI;s.fight.dispose();
- const heard=[],flows=[],stirs=[];s.world.v03={...s.world.v03,bossSkillVfx:{elenaOmenCircle:(...a)=>flows.push(['circle',...a]),elenaOmenFlow:(...a)=>flows.push(['flow',...a])}};
+ const heard=[],stirs=[];let spill=0,came=0;
  const api={battle:s.battle,world:s.world,input:{setSuspended(){}},playSound:key=>heard.push(key),hush(){},takeMusic(){},enterMusic(){},giveMusicBack(){}};
  const fight=createElenaFight({api,doc:s.document,line:(id,i)=>id+i,say:(who,text)=>text&&said.push(text),ground:(x,z)=>s.world.terrain.heightAt(x,z),introduced:()=>true,turnSeen:()=>false,reduced:()=>false,suppressor:()=>({at:{x:37.7,z:-38.6},stir:v=>stirs.push(v)}),makeVivian:()=>({root:null,place(){},dispose(){},settled:Promise.resolve()})});
  t.after(()=>fight.dispose());const player=s.player;
@@ -198,6 +198,8 @@ test('before the turn: her fall is seen, one hand goes out to him, Rika steps ne
  saint.brain.hp=0;let before=null,hand=null,low=null,n=0;
  while(n<1200){await tick();n++;const {cut,omen}=fight.parts();if(!omen.on)break;assert.ok(cut.active);
   if(omen.t<-OMEN.dark-.05)assert.equal(omen.staged,false);if(omen.t<0)continue;
+  if(omen.answered&&omen.t<OMEN.seconds){const m=s.scene.getMeshByName('v04-elena-omen-spill');assert.ok(m.isEnabled(false));spill++;came=Math.max(came,omenFlow(omen.t));
+   const p=m.getVerticesData('position');if(spill===1)for(let i=0;i<p.length;i+=3)assert.ok(Math.abs(p[i+1]-saint.actor.position.y)<.6&&Number.isFinite(p[i]),'on the floor');}
   seen.shots.add(omen.view.shot);before??=player.position.clone();
   assert.ok(s.camera.radius>=omen.view.radius*.97,`shot ${omen.view.shot} is free of rock`);
   if(omen.t>1&&omen.t<2)low=at('LeftHand');
@@ -208,7 +210,9 @@ test('before the turn: her fall is seen, one hand goes out to him, Rika steps ne
  assert.ok(Math.abs(n/30-OMEN.fall-OMEN.seconds)<.2,'its length: '+(n/30).toFixed(2));
  assert.ok(hand.y-saint.actor.position.y>.3&&low.z-hand.z>.25,`her hand goes up and out toward the altar: ${(hand.y-low.y).toFixed(2)} ${(low.z-hand.z).toFixed(2)}`);assert.ok(seen.wrist<=35,'wrist '+seen.wrist.toFixed(0));
  assert.equal(seen.shots.size,OMEN_SHOTS.length);assert.deepEqual(said.filter(x=>x.startsWith('elena-omen')),[0,1,2,3].map(i=>'elena-omen'+i));
- assert.equal(chapter1.DIALOGUES['elena-omen'].length,4);assert.equal(flows.filter(f=>f[0]==='circle').length,1);assert.equal(flows.filter(f=>f[0]==='flow').length,OMEN.flows.length);
+ assert.equal(chapter1.DIALOGUES['elena-omen'].length,4);
+ // It comes out from under the suppressor and reaches her; nothing of it is left when the turn begins.
+ assert.ok(spill>60&&came>.98,`shown ${spill} frames, ${came.toFixed(2)} of the way`);assert.equal(s.scene.getMeshByName('v04-elena-omen-spill').isEnabled(false),false);
  assert.ok(Math.max(...stirs)>.6&&stirs.at(-1)===0);
  for(let i=0;i<20;i++)await tick();const {cut}=fight.parts();assert.ok(cut.active&&cut.staged&&cut.held===saint);assert.ok(Math.abs(saint.actor.rotation.y)<1e-6,'she faces the hero again for the turn');
 });
@@ -216,4 +220,5 @@ test('the numbers of what comes before: shots in order, the last looks past her 
  let from=-1;for(const s of OMEN_SHOTS){assert.ok(s.from>from);from=s.from;}assert.ok(from<OMEN.seconds);
  const v={shot:-1},w={shot:-1},p={x:0,y:0,z:0};omenView(v,9,p,{x:9,z:-13});omenView(w,9,p,null);assert.equal(v.shot,OMEN_SHOTS.length-1);assert.equal(w.shot,OMEN_SHOTS.length-2);
  for(let t=0;t<=OMEN.seconds;t+=.05){assert.ok(omenReach(t)>=0&&omenReach(t)<=1);assert.ok(omenHeart(t)>=0&&omenHeart(t)<=1);}
+ let come=0;for(let t=0;t<=OMEN.seconds;t+=.02){const v=omenFlow(t);assert.ok(v>=come-1e-9&&v-come<.03&&v<=1,`it only comes nearer, without a jump: ${t.toFixed(2)}`);come=v;if(t<OMEN.answer)assert.equal(v,0);if(v<.8)assert.ok(omenPool(t)<.02,'the dark gathers once it is there');}assert.ok(come>.99&&omenPool(OMEN.seconds)>.99);
 });

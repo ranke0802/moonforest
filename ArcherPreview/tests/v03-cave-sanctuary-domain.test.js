@@ -101,6 +101,7 @@ test('Mourning Elena 2P Domain Expansion (Mirror of Sorrow) expands, hides cave,
     const saltGround = world.scene.getMeshByName('v03-domain-salt-ground');
     assert.ok(saltGround, 'domain mirror ground exists');
     assert.ok(saltGround.position.y > CAVE_BOSS.height && saltGround.position.y < CAVE_BOSS.height + 0.02, 'mirror floor sits strictly below +0.045 telegraphs');
+    assert.ok(saltGround.position.y > CAVE_BOSS.height + 0.0185, 'and over the stones of the cave floor while they are still there');
 
     const mockPlayer = { position: new Vector3(CAVE_BOSS.x - 5, CAVE_BOSS.height, CAVE_BOSS.z + 2) };
     const mockBoss = { actor: { position: new Vector3(CAVE_BOSS.x, CAVE_BOSS.height, CAVE_BOSS.z) }, brain: { hp: 1000, maxHp: 1000, actionId: 'idle' } };

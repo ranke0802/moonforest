@@ -263,6 +263,7 @@ export const DOMAIN_ARENA_RADIUS = 24;
 export const DOMAIN_EXPAND_SECONDS = 2.2;
 export const DOMAIN_CRACK_SECONDS = 1.4;
 export const DOMAIN_SHATTER_SECONDS = 1.6;
+const OPENING_LIFT = 0.0135; // still under the telegraphs; the depth offset does the rest
 const SHOCK_TINT_AMETHYST = new Color3(0.92, 0.62, 1.0);
 const SHOCK_TINT_GOLD = new Color3(1.0, 0.86, 0.42);
 
@@ -580,6 +581,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
 
       savedGroundEnabled = world.ground ? world.ground.isEnabled() : true;
       if (world.ground && !world.ground.isDisposed?.()) world.ground.setEnabled(false);
+      if (ground) { ground.position.y = arenaY; saltMat.zOffset = 0; }
       world.caveAtmosphere?.setDomainHidden?.(true);
       world.caveSanctuary?.setDomainHidden?.(true);
       world.cavePlatforms?.setDomainHidden?.(true);
@@ -752,6 +754,10 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     saltMat.setFloat('uShockStrength', shockStrength);
     saltMat.setColor3('uShockTint', SHOCK_TINT_AMETHYST);
 
+    // While the cave's own floor still lies there: over its stones, which stand up to 2 cm out of it (user 2026-12-28: dark holes in the
+    // floor as the domain opened).
+    ground.position.y = arenaY + OPENING_LIFT;
+    saltMat.zOffset = -3;
     ground.setEnabled(true);
     shell.position.copyFrom(origin);
     shell.scaling.setAll(radius);

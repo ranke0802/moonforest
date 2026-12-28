@@ -157,6 +157,8 @@ export function createV03LongswordRuntime({
   getDoppelganger,
   getSprintHeld,
   getThreat,
+  // The guard a pressed guard comes up in while no line is lit: before Elena her high one (getRestGuard).
+  getRestGuard,
   getStyle,
   getAlways,
   onTapAttack,
@@ -589,6 +591,7 @@ export function createV03LongswordRuntime({
   // While it is held the blade goes where it is pushed: the thumb dragged from the button, the mouse moved, or the
   // movement keys toward the lit side (guard-answer.js). Into the lit guard that push is guard and cut in one.
   let defenceHeld = false;
+  const restGuard = () => getRestGuard?.() ?? 'zwerch_hub';
   function pressDefence(button = null) {
     if (!isEligible() || isFinisherActive() || style === 'shield') return false;
     if (getDoppelganger?.()?.active && triggerWrestle()) return true;
@@ -600,7 +603,7 @@ export function createV03LongswordRuntime({
     aim.x = aim.y = 0; aim.moved = false; aim.quiet = 0; aim.side = ''; aim.since = 9;
     if (aim.button !== !!button) { aim.button = !!button; anchorDirty = true; }
     if (button) { aim.startX = button.clientX; aim.startY = button.clientY; }
-    if (leverPointerId === null) lever.triggerGuard('zwerch_hub', { keepHolding: true, defensiveOnly: true });
+    if (leverPointerId === null) lever.triggerGuard(restGuard(), { keepHolding: true, defensiveOnly: true });
     return true;
   }
   function dropDefence() {
@@ -625,12 +628,13 @@ export function createV03LongswordRuntime({
     // Raised again after the ring was let go, a roll or a blow: held means held.
     if (s.mode === 'idle' || s.mode === 'lever_exit') {
       const act = getController?.()?.action?.state;
-      if (!act || act === 'idle') lever.triggerGuard('zwerch_hub', { keepHolding: true, defensiveOnly: true });
+      if (!act || act === 'idle') lever.triggerGuard(restGuard(), { keepHolding: true, defensiveOnly: true });
       return;
     }
     if (s.stanceGraceRemain > 0) lever.triggerGuard(s.currentGuard, { keepHolding: true });
     let want = '';
-    if (aim.moved) { aim.moved = false; want = pushedGuard(aim.x, aim.y, line, s.currentGuard); }
+    const rest = restGuard();
+    if (aim.moved) { aim.moved = false; want = pushedGuard(aim.x, aim.y, line, s.currentGuard === rest ? 'zwerch_hub' : s.currentGuard); if (want === 'zwerch_hub') want = rest; }
     if (!aim.button) {
       // A key pressed for this blow, or a moment before it was lit: one that was down for walking asks for nothing.
       const mv = currentMoveLocal(), side = (mv.x > 0.3 ? 'r' : mv.x < -0.3 ? 'l' : '') + (mv.y > 0.3 ? 'u' : mv.y < -0.3 ? 'd' : '');
@@ -641,7 +645,7 @@ export function createV03LongswordRuntime({
     }
     // Back to the middle, from where every side is as near, once nothing comes any more.
     aim.quiet = line ? 0 : aim.quiet + dt;
-    if (!want && aim.quiet > ANSWER.quiet && s.mode === 'lever_hold' && s.currentGuard !== 'zwerch_hub' && Math.hypot(aim.x, aim.y) < ANSWER.push) want = 'zwerch_hub';
+    if (!want && aim.quiet > ANSWER.quiet && s.mode === 'lever_hold' && s.currentGuard !== rest && Math.hypot(aim.x, aim.y) < ANSWER.push) want = rest;
     if (want && want !== s.currentGuard && want !== s.queuedGuard) lever.triggerGuard(want, { keepHolding: true });
   }
 
@@ -936,7 +940,7 @@ export function createV03LongswordRuntime({
     if (scab?.swordInScabbard) scab.beginAttackDraw?.({ held: true });
     parryTapRemain = SWORD_PARRY_CONFIG.timingWindowSec;
     if (!lever.state.active) {
-      lever.triggerGuard('zwerch_hub', { keepHolding: false, defensiveOnly: true });
+      lever.triggerGuard(restGuard(), { keepHolding: false, defensiveOnly: true });
     } else if (lever.state.mode === 'lever_hold') {
       lever.triggerGuard(lever.state.currentGuard, { keepHolding: lever.pressed, defensiveOnly: true });
     }
