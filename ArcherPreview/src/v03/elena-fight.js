@@ -229,6 +229,9 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
  function setStage(next){if(next===2)savePhase(2);if(next!==stage){stage=next;onStage(stage);}}
  function hold(foe,pose){
   if(cut.held===foe)return;release();cut.held=foe;
+  // Beaten in the middle of a cast: from here on the story moves her, not her own step, so what lay on the floor goes now
+  // (the red of the blow that never came was left lying through her fall and her turn, 2026-12-28).
+  if(!(foe.brain?.hp>0))foe.spell?.endFight?.();
   if(pose==='still'){foe.storyHold=still;return;}
   if(pose==='rise'){
    // The witch: her idle, and the turn's pose over it (elena-turn-rig.js); then the tears where her limbs really are.

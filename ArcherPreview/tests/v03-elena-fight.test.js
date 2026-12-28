@@ -77,7 +77,8 @@ test('stages, the half line, the turn cut and her fall with Vivian',async()=>{
  r.setIntro(true);r.frame();assert.equal(r.fight.stage,1);assert.equal(r.fight.stepText(r.step),r.step.fight[0]);assert.deepEqual(r.stages,[1]);
  saint.brain.hp=600;r.frame();r.frame();assert.deepEqual(r.said,[['elena-half:0',1.7]],'once, over her head');
  // She falls (2026-11-30): letterbox, arms out of her, a red pulse, then a white flash when the swap is asked for.
- saint.brain.hp=0;r.frame();
+ let taken=0;saint.spell={endFight(){taken++;}};r.frame();assert.equal(taken,0);saint.brain.hp=0;r.frame();
+ assert.ok(taken>=1,'the red of a blow that will not come is off the floor before the story takes her');
  assert.equal(r.fight.cutActive,true);assert.deepEqual(r.suspended,[true]);assert.ok(r.battle.combat.invulnerable>0);assert.ok(r.fight.cameraFocus);
  assert.ok($('.v03-cine').classList.contains('is-bars'),'letterbox');assert.ok($('.v03-ending-skip'),'it can be skipped like her fall');
  // 2026-12-24 (user: the finished witch popped out): flesh closes over the kneeling saint; the witch is asked for under it.
