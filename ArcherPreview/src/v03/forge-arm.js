@@ -84,7 +84,7 @@ export function createForgeArms(scene,sources,{parent,reach}){
  const skeleton=new Skeleton('v03-forge-arms','v03-forge-arms',scene);skeleton.useTextureToStoreBoneMatrices=rig.useTextureToStoreBoneMatrices;skeleton.doNotSerialize=true;
  const slot=new Map(names.map((name,i)=>[name,i])),bones=names.map(name=>new Bone(name,skeleton,null,Matrix.Identity(),Matrix.Identity(),Matrix.Identity())),meshes=[],flesh={Left:[],Right:[]};
  for(const source of bodies){
-  const cuts=[];for(const side of ['Left','Right']){const data=cutArm(source,side,{upper:true});if(data)cuts.push([side,data]);}
+  const cuts=[];for(const side of ['Left','Right']){const data=cutArm(source,side);if(data)cuts.push([side,data]);}
   // A few stray corners of the hair and skin sheets hang on the arm's bones: not worth a draw.
   if(!cuts.length||cuts.reduce((n,[,data])=>n+data.indices.length/3,0)<200)continue;
   for(const [side,data] of cuts){

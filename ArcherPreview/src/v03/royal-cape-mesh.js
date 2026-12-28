@@ -34,6 +34,7 @@ import {
  GUARD_STRIDE,
  createClothSim,
 } from './cape-cloth-sim.js';
+import {backplateZ,buildBackplate,underPlate} from './warrior-backplate.js';
 
 export const ROYAL_CAPE_ROWS=11;
 export const ROYAL_CAPE_COLS=13;
@@ -207,6 +208,14 @@ function buildClaspStrapsGeometry(){
   }
  }
 
+ // The cowl stood off her shoulders at both sides and one saw daylight behind it: each side edge is turned in to the shoulder (2026-12-29).
+ const turned=outerQuads.length;
+ for(const side of [0,C-1]){
+  const s=side?1:-1,[high,low]=[[.150,1.437,-.006],[.150,1.345,-.018]].map(([x,y,z],r)=>addVert([s*x,y,z],side?.95:.05,.05+r*.5,.70)),edge=r=>cowlGrid[r][side];
+  outerQuads.push([edge(0),high,edge(1),edge(2)],[high,edge(2),low,edge(3)]);
+ }
+ const turnedEnd=outerQuads.length;
+
  // 2. Left (+1) & Right (-1) pleated front chest-clasp shoulder drapes (4 columns per wing!)
  //    Shares exact 4 vertices of crestRow on each side ([0,1,2,3] right, [9,10,11,12] left),
  //    drapes naturally OVER the inner-upper cap of both silver pauldrons (|x| up to 0.178m,
@@ -257,7 +266,8 @@ function buildClaspStrapsGeometry(){
  // 3. Smooth outward mid-surface normals (oriented away from chest center [0, 1.32, 0.04])
  const nMid=midWorld.length;
  const midNorm=Array.from({length:nMid},()=>[0,0,0]);
- for(const [a,b,c,d] of outerQuads){
+ for(const [k,[a,b,c,d]] of outerQuads.entries()){
+  if(k>=turned&&k<turnedEnd)continue; // they would turn the cowl's own edge
   const pA=midWorld[a],pB=midWorld[b],pC=midWorld[c],pD=midWorld[d];
   const e1x=pB[0]-pA[0],e1y=pB[1]-pA[1],e1z=pB[2]-pA[2];
   const e2x=pC[0]-pA[0],e2y=pC[1]-pA[1],e2z=pC[2]-pA[2];
@@ -293,23 +303,24 @@ function buildClaspStrapsGeometry(){
   colors.push(sh,sh,sh,1);
  }
  const outerOnlyIndices=[];
- const pushCheckedQuad=(a,b,c,d)=>{
+ const pushCheckedQuad=(a,b,c,d,ink)=>{
   const pA=midWorld[a],pB=midWorld[b],pC=midWorld[c];
   const e1x=pB[0]-pA[0],e1y=pB[1]-pA[1],e1z=pB[2]-pA[2];
   const e2x=pC[0]-pA[0],e2y=pC[1]-pA[1],e2z=pC[2]-pA[2];
   const nx=e1y*e2z-e1z*e2y,ny=e1z*e2x-e1x*e2z,nz=e1x*e2y-e1y*e2x;
-  const rn=midNorm[a];
+  const rn=ink?midNorm[a]:[pA[0]<0?-1:1,.3,.2]; // a side turned in is seen from beside her
   if(nx*rn[0]+ny*rn[1]+nz*rn[2]>=0){
    indices.push(a,c,b,b,c,d);
-   outerOnlyIndices.push(a,c,b,b,c,d);
-   indices.push(nMid+a,nMid+b,nMid+c,nMid+b,nMid+d,nMid+c);
+   if(ink)outerOnlyIndices.push(a,c,b,b,c,d);
+   if(ink)indices.push(nMid+a,nMid+b,nMid+c,nMid+b,nMid+d,nMid+c);
   }else{
    indices.push(a,b,c,b,d,c);
-   outerOnlyIndices.push(a,b,c,b,d,c);
-   indices.push(nMid+a,nMid+c,nMid+b,nMid+b,nMid+c,nMid+d);
+   if(ink)outerOnlyIndices.push(a,b,c,b,d,c);
+   if(ink)indices.push(nMid+a,nMid+c,nMid+b,nMid+b,nMid+c,nMid+d);
   }
  };
- for(const [a,b,c,d] of outerQuads)pushCheckedQuad(a,b,c,d);
+ // The sides turned in have no outline of their own, and nobody sees them from within.
+ outerQuads.forEach(([a,b,c,d],i)=>pushCheckedQuad(a,b,c,d,i<turned||i>=turnedEnd));
 
  // Close thin cloth perimeter rim around neck opening, clasp tips, and outer shoulder drapes
  const stitchBorder=(loop)=>{
@@ -616,15 +627,9 @@ function buildSkinnedBodyHoleSealData(bodyMesh){
   if(bestA<0)break;
   const va=verts[bestA],vb=verts[bestB];
   let mx=(va.x+vb.x)*0.5,my=(va.y+vb.y)*0.5,mz=(va.z+vb.z)*0.5;
-  // Gently contour newly created interior backplate vertices outward (-Z) along natural upper-back curvature
-  const wx=mx*scale,wy=my*scale,wz=mz*scale;
-  if(Math.abs(wx)<0.120&&wy>1.195&&wy<1.395&&wz<0.035){
-   const targetZ=-0.041+(wx*wx)*2.4+Math.max(0,1.32-wy)*0.22;
-   if(wz>targetZ){
-    const shift=Math.min(0.016,wz-targetZ);
-    mz=(wz-shift)/scale;
-   }
-  }
+  // Inside the back the cloth lies under the steel plate (warrior-backplate.js), clear of it when the shoulders move.
+  const wx=mx*scale,wy=my*scale;
+  if(Math.abs(wx)<0.150&&wy>1.160&&wy<1.410&&mz*scale<0.06)mz=Math.max(mz,(backplateZ(wx,wy)+0.020)/scale);
   const skin=blendSkin(va,vb);
   const midId=verts.length;
   verts.push({x:mx,y:my,z:mz,j:skin.j,w:skin.w,isBoundary:false});
@@ -648,20 +653,26 @@ function buildSkinnedBodyHoleSealData(bodyMesh){
  // 5. Emit per-triangle UV-isolated vertices mapped strictly inside Warrior_Body's 2K `tripo_mat` islands
  //    (0 atlas bleed between steel armor & dark charcoal gambeson, 0 extra VRAM!)
  const positions=[],uvs=[],colors=[],indices=[],matricesIndices=[],matricesWeights=[];
+ const bone=new Map((bodyMesh.skeleton.bones??[]).map((b,i)=>[String(b.name??'').split(':').pop(),i])),plated=bone.has('Spine')&&bone.has('Spine1')&&bone.has('Spine2');
  for(let t=0;t<tris.length;t++){
   const [ia,ib,ic]=tris[t];
   const pa=verts[ia],pb=verts[ib],pc=verts[ic];
   const mx=((pa.x+pb.x+pc.x)/3)*scale;
   const my=((pa.y+pb.y+pc.y)/3)*scale;
   const mz=((pa.z+pb.z+pc.z)/3)*scale;
+  // Under the plate nothing is needed, and what hangs on the arms there would come through it when they swing.
+  if(plated&&underPlate(mx,my,mz))continue;
   // Classify triangle region cleanly with zero jagged color borders:
   //   - Front-upper pauldron cutouts (esp. torn right pauldron x<-0.105, z>0.068, y>1.32) -> weathered steel!
   //   - Back torso, armpits, inner chest/pauldron sockets, collarbones & neck -> uniform dark charcoal gambeson!
   const isPauldronPatch=Math.abs(mx)>0.110&&mz>0.068&&my>1.320;
   const isSteel=isPauldronPatch;
-  const u0=isSteel?STEEL_U0:GAMBESON_U0,u1=isSteel?STEEL_U1:GAMBESON_U1;
-  const v0=isSteel?STEEL_V0:GAMBESON_V0,v1=isSteel?STEEL_V1:GAMBESON_V1;
-  const baseShade=isPauldronPatch?0.96:0.86;
+  // Over the shoulders and round the neck behind, scraps of the first cape are left on her body: what lies between them is the same cloth
+  // (2026-12-29; black patches among purple ones until then).
+  const isCloth=!isSteel&&((my>1.405&&mz<0.105&&Math.abs(mx)>0.045)||(my>1.33&&mz<0.03&&Math.abs(mx)>0.105)||(my>1.30&&mz<-0.004&&Math.abs(mx)>0.145));
+  const u0=isSteel?STEEL_U0:isCloth?ATLAS_U0:GAMBESON_U0,u1=isSteel?STEEL_U1:isCloth?ATLAS_U1:GAMBESON_U1;
+  const v0=isSteel?STEEL_V0:isCloth?ATLAS_V0:GAMBESON_V0,v1=isSteel?STEEL_V1:isCloth?ATLAS_V1:GAMBESON_V1;
+  const baseShade=isPauldronPatch?0.96:isCloth?0.80:0.86;
 
   const baseIdx=positions.length/3;
   const triVerts=[pa,pb,pc];
@@ -677,6 +688,18 @@ function buildSkinnedBodyHoleSealData(bodyMesh){
    matricesWeights.push(v.w[0],v.w[1],v.w[2],v.w[3]);
   }
   indices.push(baseIdx,baseIdx+1,baseIdx+2);
+ }
+ // 6. The steel plate over it, skinned to the spine.
+ if(plated){
+  const plate=buildBackplate(),first=positions.length/3;
+  for(let i=0;i<plate.rows.length;i++){
+   const [x,y,z]=plate.rows[i],k=plate.shade[i];positions.push(x/scale,y/scale,z/scale);
+   uvs.push(STEEL_U0+(STEEL_U1-STEEL_U0)*Math.max(.03,Math.min(.97,.5+x*3.2)),STEEL_V0+(STEEL_V1-STEEL_V0)*Math.max(.03,Math.min(.97,(1.405-y)*3.9)));
+   colors.push(k,k,k,1);
+   for(const [name] of plate.weights[i])matricesIndices.push(bone.get(name));matricesIndices.push(0);
+   for(const [,w] of plate.weights[i])matricesWeights.push(w);matricesWeights.push(0);
+  }
+  for(const i of plate.index)indices.push(first+i);
  }
  const normals=new Float32Array(positions.length);
  VertexData.ComputeNormals(positions,indices,normals);

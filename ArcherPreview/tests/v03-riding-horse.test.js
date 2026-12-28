@@ -180,15 +180,15 @@ test('a gallop launches from rest along the horse heading, steers, and returns t
   ride.steerGallop(neutral,cameraAngle,.1);
   assert.ok(Math.abs(neutral.x)<1e-8);
   assert.equal(neutral.y,-1);
-  assert.ok(ride.travelSpeed(2)>3.4&&ride.travelSpeed(2)<15);
+  assert.ok(ride.travelSpeed(2)>3&&ride.travelSpeed(2)<15);
   const steer={x:1,y:0};
   ride.steerGallop(steer,cameraAngle,.15);
   assert.deepEqual(steer,{x:1,y:0});
   assert.equal(ride.travelSpeed(2),15);
   for(let i=0;i<150;i++)ride.steerGallop({x:0,y:0},0,1/60);
-  assert.equal(ride.travelSpeed(2),3.4);
+  assert.equal(ride.travelSpeed(2),3);
   ride.startGallop();ride.steerGallop(steer,0,.25);ride.stopGallop();
-  assert.equal(ride.travelSpeed(2),3.4);
+  assert.equal(ride.travelSpeed(2),3);
   // 2026-12-08 (user): the charge waits 15 s.
   assert.equal(ride.startGallop(),false,'the charge waits');assert.match(h.notices.at(-1),/\d/);
   h.tick(15);
@@ -196,7 +196,7 @@ test('a gallop launches from rest along the horse heading, steers, and returns t
   assert.ok(ride.active);assert.ok(ride.startGallop());
   ride.dismount();assert.equal(ride.inspect().state,'dismounting');h.advance();
   assert.equal(ride.active,false);assert.equal(ride.startGallop(),false);
-  assert.equal(ride.travelSpeed(2),3.4);
+  assert.equal(ride.travelSpeed(2),3);
 });
 
 test('the rider is released on landing while the departing horse still owns its scene resources',async()=>{

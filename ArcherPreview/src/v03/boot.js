@@ -1520,6 +1520,8 @@ export function setupV03(api){
   },
   aimTarget(position,nearest,starts=true,reachScale=1){return state.screen==='play'?combatTarget.aim(position,nearest,starts,reachScale):nearest;},
   get aimReach(){return state.screen==='play'?combatTarget.reach:0;},
+  // main.js: how much of the player's pace on foot is theirs who walk now (party.js).
+  get footPace(){return state.screen==='play'&&!state.disposed?party.footPace:1;},
   get chainFoe(){return state.screen==='play'?combatTarget.chainFoe:null;},
   story,
   get pilotMovement(){return state.attract?(api.world?.v03Longsword?swordPilot:pilot).movement:null;},

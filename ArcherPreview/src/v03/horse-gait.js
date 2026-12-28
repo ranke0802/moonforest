@@ -11,9 +11,10 @@ export const HORSE_STRIDE=Object.freeze(Object.fromEntries(Object.entries(UNITS_
 // Rates outside these look wrong in another way (a sprinting walk, a slow-motion gallop): there the
 // feet slide a little instead.
 const LIMITS=Object.freeze({Horse_Walk:[.35,2.4],Horse_Gallop:[.45,2.6]});
+import {EASED,stepRate} from './step-rate.js';
 // Above this a ridden horse gallops (a walk would need more than about 2.3x).
 export const HORSE_WALK_MAX=1.6;
 export function horseRate(clip,speed){
  const stride=HORSE_STRIDE[clip];if(!stride||!(speed>0))return 1;
- const [low,high]=LIMITS[clip];return Math.max(low,Math.min(high,speed/stride));
+ const [low,high]=LIMITS[clip];return Math.max(low,Math.min(high,clip==='Horse_Gallop'?stepRate(speed/stride,EASED.gallop):speed/stride));
 }

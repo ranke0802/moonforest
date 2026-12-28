@@ -1,7 +1,7 @@
 // The smith's own smithy round the bench (2026-12-28, user: "대장간 모델 만들었으니 대장간에서 작업하게 해주고"). Until then a painted
 // picture hung behind the anvil. Now the bench stands where the anvil of the village's smithy stands (village-works.js SMITHY) and that
 // building is drawn round it, with its own material: the hour, the rain and the roof's shadow lie on it as they do outside.
-// A copy without its anvil, stump and leaning hammer (the bench's own stand there), its coals glowing, the smith by his fire.
+// A copy without its anvil, stump and leaning hammer (the bench's own stand there) and without its bellows, its coals glowing, the smith by his fire.
 //
 // Lifetime: made and disposed by one bench (forge-bench.js). It owns the copied vertices (about 9,000, 0.4 MB) and one glow; the
 // building's material and picture, and the smith's shapes, skeleton and paint, are the village's and only borrowed.
@@ -18,7 +18,10 @@ export const SMITHY_BENCH=Object.freeze({
  anvil:Object.freeze([-.62,1.62]),floor:.155,
  // What the bench's own things stand in for.
  clear:Object.freeze({x:Object.freeze([-1.42,.36]),z:Object.freeze([.9,2.5]),low:.2,high:1.3}),
- smith:Object.freeze({at:Object.freeze([1.02,-1.18]),turn:-.42}),
+ // The bellows on their trestle at her left elbow: from her own eyes they filled a third of a wide picture (2026-12-29).
+ bellows:Object.freeze({x:Object.freeze([-2.62,-1.42]),z:Object.freeze([.1,2.2]),low:.2,high:2}),
+ // Beyond the anvil's left end: her hammer and her hand are on the right of the picture and do not cover his face.
+ smith:Object.freeze({at:Object.freeze([-1.85,-1.6]),turn:.36}),
  fire:Object.freeze({at:Object.freeze([1.62,.93,-.55]),halo:.62,floor:Object.freeze([1.05,.02,.35]),pool:1.5}),
 });
 export const SMITHY_ID=SMITHY.id;
@@ -26,11 +29,11 @@ const v=new Vector3(),part=new Matrix();
 
 function shell(scene,source,world){
  const data=new VertexData(),P=source.getVerticesData('position'),I=source.getIndices();if(!P?.length||!I?.length)return null;
- // Which corners stand in the anvil's place, measured on the building as it stands.
- const b=SMITHY_BENCH.clear,c=Math.cos(SMITHY.yaw),s=Math.sin(SMITHY.yaw),n=P.length/3,inside=new Uint8Array(n),base=world.getTranslation().y;
+ // Which corners stand in the anvil's place or are the bellows', measured on the building as it stands.
+ const rooms=[SMITHY_BENCH.clear,SMITHY_BENCH.bellows],c=Math.cos(SMITHY.yaw),s=Math.sin(SMITHY.yaw),n=P.length/3,inside=new Uint8Array(n),base=world.getTranslation().y;
  for(let i=0;i<n;i++){
   Vector3.TransformCoordinatesFromFloatsToRef(P[i*3],P[i*3+1],P[i*3+2],world,v);const dx=v.x-SMITHY.x,dz=v.z-SMITHY.z,x=dx*c-dz*s,z=dx*s+dz*c,y=v.y-base;
-  if(x>b.x[0]&&x<b.x[1]&&z>b.z[0]&&z<b.z[1]&&y<b.high)inside[i]=y>b.low?3:1;
+  for(const b of rooms)if(x>b.x[0]&&x<b.x[1]&&z>b.z[0]&&z<b.z[1]&&y<b.high)inside[i]=y>b.low?3:1;
  }
  const kept=[];for(let i=0;i<I.length;i+=3){const a=inside[I[i]],e=inside[I[i+1]],f=inside[I[i+2]];if(a&&e&&f&&(a|e|f)&2)continue;kept.push(I[i],I[i+1],I[i+2]);}
  for(const kind of ['position','normal','uv','color']){const values=kind==='position'?P:source.getVerticesData(kind);if(values)data.set(new Float32Array(values),kind);}

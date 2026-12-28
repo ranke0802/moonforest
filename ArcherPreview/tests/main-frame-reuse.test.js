@@ -22,7 +22,7 @@ test('the run step on scratch vectors moves and turns exactly like clone/new/sca
  const block=between('    if (result.moving) {',"    if(result.state==='dodge'){wasDodgeRoll=true;"),scratch=between('const recoilBefore=new Vector3()',';\n')+';let postRollFaceTime=0;';
  // The expression it replaced (2026-12-02), kept here as the reference.
  const reference=`if (result.moving) {const beforeMove=actor.position.clone();const alpha = world.camera.alpha;const forward = new Vector3(-Math.cos(alpha), 0, -Math.sin(alpha));const right = new Vector3(-forward.z, 0, forward.x);
-  const direction = forward.scale(movement.y).add(right.scale(movement.x)).normalize();const travelSpeed=world.riding?.active?world.riding.travelSpeed(result.speed):result.speed;
+  const direction = forward.scale(movement.y).add(right.scale(movement.x)).normalize();const travelSpeed=world.riding?.active?world.riding.travelSpeed(result.speed):result.speed*(world.v03?.footPace??1);
   actor.position.addInPlace(direction.scale(travelSpeed * (result.movementDt??dt)));constrainPlayerPosition(beforeMove);
   sprintRequested=travelSpeed*(result.movementDt??dt);sprintActual=Math.hypot(actor.position.x-beforeMove.x,actor.position.z-beforeMove.z);
   if ((!attacking || !shotTarget)&&!world.v03?.chainAiming&&result.state!=='chainThrow') faceHeading(Math.atan2(direction.x, direction.z) + (config.forwardYaw || 0), dt);}`;

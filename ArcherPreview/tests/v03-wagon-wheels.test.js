@@ -60,7 +60,7 @@ test('the wagon wheels: two axles rolling forward by the distance, four draws an
 
 test('horse clips play at the pace their hooves cover the ground',()=>{
  assert.ok(Math.abs(HORSE_STRIDE.Horse_Walk-.695)<.01&&Math.abs(HORSE_STRIDE.Horse_Gallop-5.905)<.01,JSON.stringify(HORSE_STRIDE));
- assert.equal(horseRate('Horse_Walk',HORSE_STRIDE.Horse_Walk),1);assert.ok(Math.abs(horseRate('Horse_Gallop',11.81)-2)<.01);
+ assert.equal(horseRate('Horse_Walk',HORSE_STRIDE.Horse_Walk),1);assert.equal(horseRate('Horse_Gallop',HORSE_STRIDE.Horse_Gallop),1);
  assert.equal(horseRate('Horse_Walk',9),2.4,'a walk never sprints');assert.equal(horseRate('Horse_Gallop',.5),.45);assert.equal(horseRate('Horse_Idle',3),1);
  assert.ok(horseRate('Horse_Walk',HORSE_WALK_MAX)<2.4,'the ridden walk hands over to the gallop before it races');
 });

@@ -549,9 +549,9 @@ export function createTownShop({root,economy,onChange,onPause,sound=null,stage=n
   const f=forging;if(!f)return;
   const area=f.area.getBoundingClientRect?.(),spot=f.focus.getBoundingClientRect?.();
   if(!area?.width||!spot?.width)return;
-  // In 3D the strike point lies a little low, so that the smithy shows above it, and on a wide field a little
+  // In 3D the strike point lies a little low, so that the smithy shows above it (on a wide field the smith's face under the title), and there a little
   // to the right, so that the hand on the sword's grip clears the panels.
-  const deep=!!bench,wide=spot.width>spot.height*1.6,x=spot.left+spot.width*(deep&&wide?.53:.5),y=spot.top+spot.height*(deep?.57:.5);
+  const deep=!!bench,wide=spot.width>spot.height*1.6,x=spot.left+spot.width*(deep&&wide?.53:.5),y=spot.top+spot.height*(deep?wide?.62:.57:.5);
   let radius=Math.min(spot.width,spot.height)*.46;
   if(bench&&benchCanvas){
    const pixels=bench.layout({x,y},benchCanvas.getBoundingClientRect());

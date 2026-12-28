@@ -37,23 +37,31 @@ const FORGE_LIGHT_LOCAL=new Vector3(-.44,.72,.54).normalize();
 
 // Not in any camera's default mask: the main render never draws these.
 export const FORGE_LAYER=0x10000000;
-// look: degrees below the horizon; fov: the eye's own (radians, upright); half: the half extent (m) that must fit the view;
-// near: no eye stands farther off than this (a narrow screen shows less of the anvil instead: from farther off the shoulders would show).
+// 2026-12-29 (user: "팔 모양 이상함. 1인칭으로 하고 상완부 부분은 안보여도 되니까 위치나 비율 잘 조절해줘"): her own eyes over the anvil. The eye
+// always stands before the strike point, and a wide or narrow layout only moves the picture over it (a shifted lens, place()): the two
+// arms come from the lower corners alike on every screen, and nothing above the elbow is ever in the picture.
+// look: degrees below the horizon; fov: the eye's own (radians, upright); near: from the eye to the strike point along its look (m);
+// under: how far the strike point lies under the look (share of near); wide: the least half width of the picture (share of the
+// distance: an upright phone opens the lens until both hands' work is in it); side: the most it shows to the right of the strike point
+// (a very wide screen closes the lens a little, or her right elbow would come in).
 // arm: elbow to grip (m); length: a piece's long side. In the game's own proportions (2026-12-02, user: the
 // hands were too big for the sword; measured on the warrior: elbow to grip 0.31, field sword 0.74, shield 0.70,
 // where the bench had 0.38, 0.64 and 0.42). The anvil and hammer models are in the same units.
-export const FORGE_VIEW=Object.freeze({look:16,fov:1.06,halfX:.56,halfY:.385,near:.66,distance:6,arm:.31,
+export const FORGE_VIEW=Object.freeze({look:15,fov:1.24,near:.49,under:.195,wide:.5,side:1.42,distance:6,arm:.31,
  length:Object.freeze({sword:.74,shield:.7,armor:.46}),
  // A blade lies with its guard at the anvil's edge, so that a hand can close round the grip; the hammer lands mid-blade.
  // pommel, grip: where the pommel lies and how far from it the hand holds (a longer blade grows the other way).
- pommel:-.502,grip:.107,
+ // turn: the blade lies slantwise over the anvil (degrees), its grip towards her: her elbow stays by her side, out of the picture.
+ pommel:-.42,grip:.107,turn:28,
  // The hammer's handle, from the strike to the hand, seen from above (degrees from the eye's way towards the right) and how far it rises.
  // size: of the shared hammer model, whose handle was as thick as her wrist.
- handle:Object.freeze({side:64,rise:4,size:.74,radius:.0205}),
- // The shoulders she leans over the anvil with, and where each elbow points (outward: with it by
- // the side the forearm would have to be wrung for a hand that lies over the handle). Below the picture's lower edge at every width.
- shoulder:Object.freeze({Left:Object.freeze([-.29,-.19,.37]),Right:Object.freeze([.10,-.10,.54])}),
- pole:Object.freeze({Left:Object.freeze([-.95,.31,0]),Right:Object.freeze([.85,.53,0])}),
+ handle:Object.freeze({side:73,rise:1,size:.74,radius:.0205}),
+ // The open hand that holds a shield or a coat down: where it lies (x, z), on what is there, and how far it is turned inwards.
+ palm:Object.freeze({shield:Object.freeze([-.20,.15]),armor:Object.freeze([-.17,.11]),turn:14}),
+ // The shoulders, under and behind her eyes, and where each elbow points; both from the strike point. Neither is ever seen: they give
+ // the forearms their way into the picture (from its lower corners) and the wrists their ease.
+ shoulder:Object.freeze({Left:Object.freeze([-.18,-.14,.586]),Right:Object.freeze([.172,-.044,.531])}),
+ pole:Object.freeze({Left:Object.freeze([-.50,.87,.06]),Right:Object.freeze([.72,.66,-.18])}),
  rest:.4,strikeMs:85,holdMs:70,liftMs:380});
 // Per grade: sparks, flash strength, shake (px), colour of the flash and the heat.
 export const FORGE_FX=Object.freeze({
@@ -219,20 +227,24 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
  const centre=box.center.scale(scale),turned=new Vector3();
  Vector3.TransformCoordinatesToRef(centre,Matrix.FromQuaternionToRef(surface.rotationQuaternion,new Matrix()),turned);
  const thick=axes.extent[axes.thin]*scale,half=axes.extent[axes.length]*scale/2,shift=slot==='sword'?FORGE_VIEW.pommel+half:0;
- surface.position.set(-turned.x,thick/2-turned.y,-turned.z);holder.position.x=shift;
+ surface.position.set(-turned.x,thick/2-turned.y,-turned.z);
+ const lies=slot==='sword'?FORGE_VIEW.turn*Math.PI/180:0,lieX=Math.cos(lies),lieZ=-Math.sin(lies);
  // What lies over the anvil touches it (a guard or a pommel is thicker than the blade and hangs free at its edge); where the hammer
  // lands, and what the hand closes on, are read off the piece itself.
- const strike=new Vector3(.03,thick,0),gripX=shift-half+(slot==='sword'?FORGE_VIEW.grip:.09),held={y:thick/2,z:slot==='sword'?0:.07,radius:.013,top:thick};
+ const strike=new Vector3(.03,thick,0),palm=FORGE_VIEW.palm[slot],gripX=palm?palm[0]:shift-half+FORGE_VIEW.grip,held={x:gripX,y:thick/2,z:palm?palm[1]:0,radius:.013,top:thick};
  {const P=surface.getVerticesData('position'),lay=Matrix.Compose(surface.scaling,surface.rotationQuaternion,surface.position),p=new Vector3();
   let low=9,high=-9,a=9,b=-9,c=9,d=-9;
   for(let i=0;i<(P?.length??0);i+=3){
    Vector3.TransformCoordinatesFromFloatsToRef(P[i],P[i+1],P[i+2],lay,p);const x=p.x+shift;
    if(x>-.29&&x<.23&&p.y<low)low=p.y;
    if(Math.abs(x-strike.x)<.06&&Math.abs(p.z)<.06&&p.y>high)high=p.y;
-   if(Math.abs(x-gripX)<.03&&(slot==='sword'||Math.abs(p.z-.07)<.05)){if(p.y<a)a=p.y;if(p.y>b)b=p.y;if(p.z<c)c=p.z;if(p.z>d)d=p.z;}
+   if(Math.abs(x-gripX)<.03&&(slot==='sword'||Math.abs(p.z-held.z)<.04)){if(p.y<a)a=p.y;if(p.y>b)b=p.y;if(p.z<c)c=p.z;if(p.z>d)d=p.z;}
   }
   if(low<9&&high>-9){surface.position.y-=low;strike.y=high-low;}else low=0;
-  if(b>a){held.y=(a+b)/2-low;if(slot==='sword')held.z=(c+d)/2;held.top=b-low;held.radius=clamp((b-a+d-c)/4,.007,.028);}}
+  if(b>a){held.y=(a+b)/2-low;if(slot==='sword')held.z=(c+d)/2;held.top=b-low;held.radius=clamp((b-a+d-c)/4,.007,.028);}
+  // Turned about the strike point.
+  holder.rotationQuaternion=Quaternion.RotationAxis(Vector3.Up(),lies);holder.position.set(strike.x+(shift-strike.x)*lieX,0,(shift-strike.x)*lieZ);
+  if(slot==='sword'){const x=gripX-strike.x;held.x=strike.x+x*lieX-held.z*lieZ;held.z=x*lieZ+held.z*lieX;}}
  // Heat glow: the same surface again, additive, tinted (warm, then the grade's colour).
  const heatMaterial=additive(scene,'v03-forge-heat'),heat=keep(new Mesh('v03-forge-heat',scene));
  surface.geometry.applyToMesh(heat);heat.useVertexColors=false;heat.material=heatMaterial;heat.parent=surface;heat.visibility=.04;
@@ -255,17 +267,17 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
   arms.hold('Right',FORGE_VIEW.handle.radius);
   // The left hand closes on a sword's grip; a shield or a coat it holds down with the flat of the hand.
   if(slot==='sword')arms.hold('Left',held.radius);else arms.hold('Left',0,{open:true});
-  shoulder.set(...FORGE_VIEW.shoulder.Left);arms.pose('Left',shoulder,new Vector3(gripX,slot==='sword'?held.y:held.top+.004,held.z),Vector3.Right(),new Vector3(...FORGE_VIEW.pole.Left));
+  shoulder.set(...FORGE_VIEW.shoulder.Left).addInPlace(strike);arms.pose('Left',shoulder,new Vector3(held.x,slot==='sword'?held.y:held.top+.004,held.z),slot==='sword'?new Vector3(lieX,0,lieZ):new Vector3(Math.cos(FORGE_VIEW.palm.turn*Math.PI/180),0,-Math.sin(FORGE_VIEW.palm.turn*Math.PI/180)),new Vector3(...FORGE_VIEW.pole.Left));
  }
  const poleRight=new Vector3(...FORGE_VIEW.pole.Right);
  // The blow (angle: hammerAngle's radians over the struck pose): the wrist turns the hammer up, elbow and shoulder carry the hand after it.
  function swingTo(angle){
   const turn=angle*1.25,c=Math.cos(turn),n=Math.sin(turn);
   X.set(butt.x*c-lift.x*n,butt.y*c-lift.y*n,butt.z*c-lift.z*n);Y.set(butt.x*n+lift.x*c,butt.y*n+lift.y*c,butt.z*n+lift.z*c);Vector3.CrossToRef(X,Y,Z);
-  hold.set(rest.x+angle*.05,rest.y+angle*.13,rest.z+angle*.06);
+  hold.set(rest.x+angle*.05,rest.y+angle*.13,rest.z+angle*.10);
   Quaternion.RotationQuaternionFromAxisToRef(X,Y,Z,swing.rotationQuaternion);
   swing.position.set(hold.x-X.x*wrap.x-Y.x*wrap.y,hold.y-X.y*wrap.x-Y.y*wrap.y,hold.z-X.z*wrap.x-Y.z*wrap.y);
-  if(arms){const s=FORGE_VIEW.shoulder.Right;shoulder.set(s[0]+angle*.02,s[1]+angle*.06,s[2]+angle*.04);along.copyFrom(X).scaleInPlace(-1);arms.pose('Right',shoulder,hold,along,poleRight);arms.flush();}
+  if(arms){const s=FORGE_VIEW.shoulder.Right;shoulder.set(strike.x+s[0]+angle*.02,strike.y+s[1]+angle*.06,s[2]+angle*.04);along.copyFrom(X).scaleInPlace(-1);arms.pose('Right',shoulder,hold,along,poleRight);arms.flush();}
  }
  // Anvil flash: a disc, white in the middle and black (nothing, additive) at the rim.
  const flashMaterial=additive(scene,'v03-forge-flash'),flash=keep(CreateDisc('v03-forge-flash',{radius:.24,tessellation:28},scene));
@@ -294,8 +306,8 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
  const renderer=new ObjectRenderer('v03-forge-bench',scene);
  renderer.renderParticles=false;renderer.renderSprites=false;renderer.renderList=meshes;renderer.activeCamera=eye;
  // View placement (set by layout): the rig's frame in the camera's view space.
- const inverse=new Matrix(),local=new Matrix(),placed=new Matrix(),view=new Matrix(),unused=new Vector3(),bgLocal=new Matrix(),bgPlaced=new Matrix(),tilt=new Quaternion(),bgRot=Quaternion.Identity(),offset=new Vector3(),spread=new Vector3(),bgOffset=new Vector3(),bgScale=new Vector3(),lightView=new Vector3();
- let away=FORGE_VIEW.distance,reach=1,ground=null;
+ const inverse=new Matrix(),local=new Matrix(),placed=new Matrix(),view=new Matrix(),unused=new Vector3(),bgLocal=new Matrix(),bgPlaced=new Matrix(),tilt=new Quaternion(),bgRot=Quaternion.Identity(),offset=new Vector3(),before=new Vector3(),spread=new Vector3(),bgOffset=new Vector3(),lens=new Matrix(),bgScale=new Vector3(),lightView=new Vector3();
+ let away=FORGE_VIEW.distance,reach=1,ground=null,tan=Math.tan(FORGE_VIEW.fov/2);
  // The game scene is right-handed, so camera-forward is negative view Z.
  const forward=scene.useRightHandedSystem?-1:1;
  lightView.set(FORGE_LIGHT_LOCAL.x,FORGE_LIGHT_LOCAL.y,-forward*FORGE_LIGHT_LOCAL.z).normalize();
@@ -308,9 +320,9 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
  // focus: where the strike point sits, in CSS pixels of the page; rect: the canvas's.
  function layout(focus,rect){
   if(disposed||!rect?.width||!rect?.height)return 0;
-  const tan=Math.tan(FORGE_VIEW.fov/2),aspect=rect.width/rect.height;
+  const aspect=rect.width/rect.height;const beside=(1-(focus.x-rect.left)/rect.width)*2*aspect;tan=Math.max(Math.min(Math.tan(FORGE_VIEW.fov/2),FORGE_VIEW.side/beside),FORGE_VIEW.wide/aspect);eye.fov=2*Math.atan(tan);
   viewAspect=aspect;fitBackdrop();
-  const natural=Math.min(FORGE_VIEW.near,Math.max(FORGE_VIEW.halfX/(tan*aspect),FORGE_VIEW.halfY/tan));
+  const natural=FORGE_VIEW.near;
   // In the smithy the bench has its own size and the eye goes to it; before a picture it is laid before the game's camera.
   away=yard?natural:FORGE_VIEW.distance;reach=natural;fit=away/natural;
   focusX=focus.x-rect.left-rect.width/2;focusY=rect.top+rect.height/2-focus.y;pixelHeight=rect.height;laid=true;
@@ -318,8 +330,13 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
   return rect.height/(2*natural*tan);
  }
  function place(shakeX,shakeY){
-  const tan=Math.tan(FORGE_VIEW.fov/2),metres=2*away*tan/pixelHeight;
-  offset.set((focusX+shakeX)*metres,(focusY+shakeY)*metres,forward*away);spread.setAll(fit);
+  const metres=2*away*tan/pixelHeight,under=FORGE_VIEW.under;
+  offset.set(shakeX*metres,shakeY*metres-under*away,forward*away);spread.setAll(fit);offset.subtractInPlace(before.copyFrom(strike).scaleInPlace(fit).applyRotationQuaternionInPlace(tilt));
+  // The lens: the strike point, straight before the eye, is drawn where the ring is.
+  const right=2*focusX/(pixelHeight*viewAspect),up=2*focusY/pixelHeight+under/tan;
+  eye.unfreezeProjectionMatrix();lens.copyFrom(eye.getProjectionMatrix(true));
+  {const m=lens.m;Matrix.FromValuesToRef(m[0],m[1],m[2],m[3],m[4],m[5],m[6],m[7],m[8]+right*m[11],m[9]+up*m[11],m[10],m[11],m[12],m[13],m[14],m[15],lens);}
+  eye.freezeProjectionMatrix(lens);
   Matrix.ComposeToRef(spread,tilt,offset,local);
   if(yard){
    // The bench stands on the floor of the smithy; the eye is where that puts it.
@@ -330,7 +347,7 @@ function buildForgeBench({scene,camera,canvas,piece=null,itemId=null,warriorMesh
    placed.decompose(root.scaling,root.rotationQuaternion,root.position);
    // The picture sits behind the anvil (a little less shaken than it).
    const bgDist=away+2.5,bgH=2*bgDist*tan*1.12,bgW=bgH*viewAspect,bgMetres=2*bgDist*tan/pixelHeight;
-   bgOffset.set(shakeX*bgMetres*.35,shakeY*bgMetres*.35,forward*bgDist);bgScale.set(bgW,bgH,1);
+   bgOffset.set(shakeX*bgMetres*.35-right*bgDist*tan*viewAspect,shakeY*bgMetres*.35-up*bgDist*tan,forward*bgDist);bgScale.set(bgW,bgH,1);
    Matrix.ComposeToRef(bgScale,bgRot,bgOffset,bgLocal);bgLocal.multiplyToRef(inverse,bgPlaced);
    bgPlaced.decompose(backdrop.node.scaling,backdrop.node.rotationQuaternion,backdrop.node.position);backdrop.node.computeWorldMatrix(true);
   }

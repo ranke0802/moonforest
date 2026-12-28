@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {ArcRotateCamera,Matrix,Mesh,MeshBuilder,NullEngine,Quaternion,Scene,StandardMaterial,Vector3,VertexData} from '@babylonjs/core';
 import {createForgeBench,FORGE_VIEW} from '../src/v03/forge-bench.js';
 import {SMITHY_BENCH,SMITHY_ID} from '../src/v03/forge-smithy.js';
-import {SMITHY,VILLAGE_WORKS} from '../src/v03/village-works.js';
+import {SMITHY,VILLAGE_WORKS,worksPoint} from '../src/v03/village-works.js';
 import {createMeter,flips,over,FLIP} from './helpers/joint-angles.js';
 import {createWarriorRig} from './helpers/warrior-rig.js';
 import {readRuntimeGltf} from './helpers/read-runtime-gltf.js';
@@ -14,9 +14,9 @@ import {readMapContainer} from '../src/map-container.js';
 
 const canvas={getBoundingClientRect:()=>({left:0,top:0,width:1280,height:720})};
 // [what, width, height, where the strike point sits (share of the width)]: the bench's own layouts (forge-bench.css).
-const SCREENS=[['phone 2340x1080',2340,1080,.70],['phone 16:9',1280,720,.70],['tablet 4:3',1600,1200,.52],['PC 16:9',1920,1080,.51],['PC 21:9',2560,1080,.51],['tablet 4:3, crafting',1600,1200,.62],['PC 21:9, crafting',2560,1080,.60],['phone upright',1080,2340,.5]];
+const SCREENS=[['phone 2340x1080',2340,1080,.70],['phone 16:9',1280,720,.72],['tablet 4:3',1600,1200,.52],['PC 16:9',1920,1080,.51],['PC 21:9',2560,1080,.51],['tablet 4:3, crafting',1600,1200,.62],['PC 21:9, crafting',2560,1080,.60],['phone upright',1080,2340,.5,[.243,.3,.5]]];
 const stage=()=>{const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;return {engine,scene,camera:new ArcRotateCamera('play',.6,1.1,11,new Vector3(2,1,5),scene)};};
-const lay=(bench,[,w,h,x],y=.575)=>bench.layout({x:w*x,y:h*y},{left:0,top:0,width:w,height:h});
+const lay=(bench,[,w,h,x],y=w>h*1.6?.625:.575)=>bench.layout({x:w*x,y:h*y},{left:0,top:0,width:w,height:h});
 const tick=(bench,t,pulse)=>{try{bench.draw(t,pulse);}catch{/* NullEngine: placed before it draws */}};
 async function smithyMesh(scene){
  const base=new URL('../public/assets/',import.meta.url),config=JSON.parse(readFileSync(new URL('village-works.json',base))).assets.smithy;
@@ -87,7 +87,7 @@ test('both arms: joints within a person\'s reach, no jump, through the whole blo
  const {engine,scene,camera}=stage();t.after(()=>engine.dispose());
  const hero=await createWarriorRig(scene),skeleton=hero.container.meshes.find(m=>/^Warrior_Body/.test(m.name)&&m.skeleton).skeleton;
  const sword=hero.container.meshes.find(m=>m.name==='Golden_Oathblade');
- for(const slot of ['sword','shield']){
+ for(const slot of ['sword','shield','armor']){
   const bench=createForgeBench({scene,camera,canvas,slot,piece:slot==='sword'?{mesh:sword}:null,warriorMeshes:hero.container.meshes.filter(m=>m.getTotalVertices?.()>0)});
   lay(bench,SCREENS[0]);const {meter,read}=meterOf(bench,skeleton),worst={},bad=[];let before=null,most=0,mostAt='';
   // The ring closes and opens (450 ms each way), a blow falls from the top and lifts, then the last one stays down.
@@ -102,33 +102,47 @@ test('both arms: joints within a person\'s reach, no jump, through the whole blo
   if(process.env.SHOW)console.log(slot,Object.fromEntries(Object.entries(worst).map(([k,v])=>[k,v.map(Math.round).join('..')])),'fastest',most.toFixed(1),mostAt);
   assert.deepEqual(bad,[]);assert.ok(most<FLIP,`${mostAt}: ${most.toFixed(0)} degrees in a frame`);
   // At ease but for the blow itself: the wrist stays within what is comfortable (CLAUDE.md, 인체 관절 각도).
-  for(const side of ['L','R']){const f=worst[side+'.wristFlex'],s=worst[side+'.wristSide'],w=worst[side+'.foreTwist'],e=worst[side+'.elbow'];assert.ok(f[0]>-35&&f[1]<35,side+' wrist '+f);assert.ok(s[0]>-30&&s[1]<35,side+' wrist to the side '+s);assert.ok(w[0]>-85&&w[1]<85,side+' forearm '+w);assert.ok(e[0]>0&&e[1]<145,side+' elbow '+e);}
+  for(const side of ['L','R']){const f=worst[side+'.wristFlex'],s=worst[side+'.wristSide'],w=worst[side+'.foreTwist'],e=worst[side+'.elbow'];assert.ok(f[0]>-35&&f[1]<35,side+' wrist '+f);assert.ok(s[0]>-20.5&&s[1]<20.5,side+' wrist to the side '+s);assert.ok(w[0]>-80&&w[1]<80,side+' forearm '+w);assert.ok(e[0]>0&&e[1]<145,side+' elbow '+e);}
   // Neither arm had to be drawn out to reach.
   assert.ok(bench.arms.parts.Left.stretch<=.001&&bench.arms.parts.Right.stretch<=.001);
   bench.dispose();
  }
 });
 
-// The user's picture: an arm that ends in mid-air. The arm's open edge (where it was cut from the body) must lie outside every screen.
-test('no screen shows where an arm was cut: phone, tablet, PC, wide PC, crafting and an upright phone',async t=>{
+// User 2026-12-28: an arm that ended in mid-air; 2026-12-29: "팔 모양 이상함. 1인칭으로 하고 상완부 부분은 안보여도 되니까 위치나 비율 잘 조절해줘". Of the arms only
+// the hands and the forearms are drawn, and the elbow's end of them (and with it the cut) lies outside every screen, all through the blow.
+test('her own two hands: no screen shows an elbow or where an arm was cut, both hands and the smith\'s face are in the picture',async t=>{
  const {engine,scene,camera}=stage();t.after(()=>engine.dispose());
- const hero=await createWarriorRig(scene),smithy=MeshBuilder.CreateBox('smithy',{size:.01},scene);smithy.material=new StandardMaterial('m',scene);smithy.position.set(SMITHY.x,SMITHY.yOffset,SMITHY.z);
- for(const slot of ['sword','shield'])for(const yard of [{mesh:smithy},null]){
-  const bench=createForgeBench({scene,camera,canvas,slot,piece:null,warriorMeshes:hero.container.meshes.filter(m=>m.getTotalVertices?.()>0),smithy:yard});
-  const mesh=scene.getMeshByName('v03-forge-arms'),P=mesh.getVerticesData('position'),I=mesh.getIndices(),J=mesh.getVerticesData('matricesIndices'),W=mesh.getVerticesData('matricesWeights'),bones=mesh.skeleton.bones;
-  const key=i=>P[i*3].toFixed(4)+','+P[i*3+1].toFixed(4)+','+P[i*3+2].toFixed(4),edges=new Map();
-  for(let i=0;i<I.length;i+=3)for(let k=0;k<3;k++){const a=key(I[i+k]),b=key(I[i+(k+1)%3]),id=a<b?a+'|'+b:b+'|'+a,row=edges.get(id);if(row)row.n++;else edges.set(id,{n:1,i:I[i+k]});}
-  // The cut: open edges at the shoulder and above the elbow (a glove's cuff and a plate's rim are open edges too, and may be seen).
-  const cut=[];for(const {n,i} of edges.values()){if(n>1)continue;let best=0;for(let j=1;j<4;j++)if(W[i*4+j]>W[i*4+best])best=j;if(/(Shoulder|Arm)$/.test(bones[J[i*4+best]].name)&&!/ForeArm$/.test(bones[J[i*4+best]].name))cut.push(i);}
-  assert.ok(cut.length>30,'the cut is found: '+cut.length);
-  for(const screen of SCREENS)for(const [name,pulse,strike] of [['raised',1],['low',0],['landed',1,true]])for(const y of [.5,.6]){
+ const hero=await createWarriorRig(scene),sword=hero.container.meshes.find(m=>m.name==='Golden_Oathblade'),smithy=MeshBuilder.CreateBox('smithy',{size:.01},scene);smithy.material=new StandardMaterial('m',scene);smithy.position.set(SMITHY.x,SMITHY.yOffset,SMITHY.z);
+ for(const slot of ['sword','shield','armor'])for(const yard of [{mesh:smithy},null]){
+  const bench=createForgeBench({scene,camera,canvas,slot,piece:slot==='sword'?{mesh:sword}:null,itemId:slot==='armor'?'leather-coat':null,warriorMeshes:hero.container.meshes.filter(m=>m.getTotalVertices?.()>0),smithy:yard});
+  const mesh=scene.getMeshByName('v03-forge-arms'),P=mesh.getVerticesData('position'),J=mesh.getVerticesData('matricesIndices'),W=mesh.getVerticesData('matricesWeights'),bones=mesh.skeleton.bones,elbow=[],hands={Left:[],Right:[]};
+  // How far along the forearm a corner sits (0 at the elbow, 1 at the wrist).
+  for(let i=0;i<P.length/3;i++){
+   let best=0;for(let j=1;j<4;j++)if(W[i*4+j]>W[i*4+best])best=j;const name=bones[J[i*4+best]].name,side=name.startsWith('Left')?'Left':'Right',{o}=bench.arms.parts[side];
+   const along=Vector3.Dot(new Vector3(P[i*3],P[i*3+1],P[i*3+2]).subtractInPlace(o.fore),o.f)/o.lower;
+   assert.ok(along>-.35,'nothing of the upper arm is drawn: '+along.toFixed(2));if(along<.2)elbow.push(i);if(name===side+'Hand')hands[side].push(i);
+  }
+  assert.ok(elbow.length>30,'the elbow\'s end is found: '+elbow.length);
+  const at=(i,vp)=>{const p=new Vector3();for(let j=0;j<4;j++){const w=W[i*4+j];if(w)p.addInPlace(Vector3.TransformCoordinates(new Vector3(P[i*3],P[i*3+1],P[i*3+2]),bones[J[i*4+j]].getLocalMatrix()).scale(w));}return seen(Vector3.TransformCoordinates(p,mesh.getWorldMatrix()),vp);};
+  const seen=(q,m)=>[0,1,2,3].map(r=>q.x*m[r]+q.y*m[4+r]+q.z*m[8+r]+m[12+r]);
+  for(const screen of SCREENS)for(const [name,pulse,strike] of [['raised',1],['rest',.45],['low',0],['landed',1,85],['lifted',1,320]])for(const y of screen[4]??[.51,.55,.6]){
    engine.getRenderWidth=()=>screen[1];engine.getRenderHeight=()=>screen[2];bench.reset();lay(bench,screen,y);
-   if(strike){bench.strike('Perfect',0);tick(bench,100,1);}else tick(bench,5000,pulse);
-   const {eye}=bench,vp=eye.getViewMatrix(true).multiply(eye.getProjectionMatrix(true)).m,world=mesh.computeWorldMatrix(true);let least=9;
-   for(const i of cut){const p=new Vector3();for(let j=0;j<4;j++){const w=W[i*4+j];if(w)p.addInPlace(Vector3.TransformCoordinates(new Vector3(P[i*3],P[i*3+1],P[i*3+2]),bones[J[i*4+j]].getLocalMatrix()).scale(w));}
-    const q=Vector3.TransformCoordinates(p,world),[x,Y,,w]=[0,1,2,3].map(r=>q.x*vp[r]+q.y*vp[4+r]+q.z*vp[8+r]+vp[12+r]);if(w<=eye.minZ)continue;least=Math.min(least,Math.max(Math.abs(x),Math.abs(Y))/w);}
-   if(process.env.SHOW)console.log(slot,screen[0],name,least.toFixed(2));
-   assert.ok(least>1.04,`${slot} ${screen[0]} ${name}: an arm's cut end is in the picture (${least.toFixed(2)} of the way to the edge)`);
+   if(strike){bench.strike('Perfect',0);tick(bench,strike,1);}else tick(bench,5000,pulse);
+   const {eye}=bench,vp=eye.getViewMatrix(true).multiply(eye.getProjectionMatrix(true)).m,where=`${slot} ${screen[0]} ${name} ${y}`;mesh.computeWorldMatrix(true);let least=9;
+   for(const i of elbow){const [x,Y,,w]=at(i,vp);if(w<=eye.minZ)continue;least=Math.min(least,Math.max(Math.abs(x),Math.abs(Y))/w);}
+   if(process.env.SHOW&&least<1.12)console.log(where,least.toFixed(2));
+   assert.ok(least>1.02,`${where}: the elbow's end of an arm is in the picture (${least.toFixed(2)} of the way to the edge)`);
+   // The strike point lies where the ring is drawn; both hands are in a wide picture whenever the hammer is down
+   // (a small phone's panels leave the bench its right quarter only: there the hammer's hand goes over the edge).
+   const hit=seen(scene.getMeshByName('v03-forge-flash').getAbsolutePosition().add(new Vector3(0,0,0)),vp);assert.ok(Math.abs(hit[0]/hit[3]-(screen[3]*2-1))<.02,where+': under the ring '+(hit[0]/hit[3]).toFixed(2));
+   if(screen[1]>screen[2]*1.7&&screen[3]<.71&&name!=='raised'&&name!=='lifted')for(const side of ['Left','Right']){const part=hands[side].filter(i=>{const [x,Y,,w]=at(i,vp);return w>eye.minZ&&Math.abs(x)<w&&Math.abs(Y)<w;}).length/hands[side].length;assert.ok(part>.6,`${where}: ${side} hand ${part.toFixed(2)} in the picture`);}
+   // The smith by the back wall: his face is in the picture and not behind the hammer (a 21:9 screen is too low for his head).
+   if(yard&&screen[1]>screen[2]&&screen[1]<screen[2]*2.2&&y>.52){
+    const p=worksPoint(SMITHY,...SMITHY_BENCH.smith.at),[x,Y,,w]=seen(new Vector3(p.x,SMITHY.yOffset+SMITHY_BENCH.floor+1.7,p.z),vp);assert.ok(Math.abs(x/w)<1&&Y/w<1,`${where}: the smith's face ${(x/w).toFixed(2)}, ${(Y/w).toFixed(2)}`);
+    const head=scene.getMeshByName('v03-forge-hammer')??scene.meshes.find(m=>/hammer/.test(m.name)&&m.getTotalVertices());const box=head.computeWorldMatrix(true)&&(head.refreshBoundingInfo?.(),head.getBoundingInfo().boundingBox.vectorsWorld).map(q=>{const c=seen(q,vp);return c[0]/c[3];});
+    assert.ok(Math.min(...box)>x/w+.03,`${where}: the hammer hides his face`);
+   }
   }
   bench.dispose();
  }

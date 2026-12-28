@@ -19,6 +19,7 @@ import {createDuelist,foeBody} from './party-duelist.js';
 import {createPartyFencer} from './party-fencer.js';
 import {createPartyBody} from './party-body.js';
 import {ELENA_PACE,HER_FALL,elenaMotionOn,neckTo,throwOf} from '../elena-motion.js';
+import {SKIRT_PACE,stepRate} from '../step-rate.js';
 import {createPartyHud} from './party-hud.js';
 import {createPartyMagic,strikeFoe} from './party-magic.js';
 import {loadStrokes} from './party-strokes.js';
@@ -436,7 +437,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   if(performing?.id===allyId){/* its own clip runs */}
   else if(!allyStroke&&!fencing){
    const drawn=blade&&(inFight||!!ally.focus);if(blade)placeSword(drawn);
-   const step=stepsOf(allyId);if(out.gait==='run')body.play('Running',{rate:Math.max(step.least,Math.min(1.3,out.speed/(step.run??4.3)))});
+   const step=stepsOf(allyId);if(out.gait==='run')body.play('Running',{rate:Math.max(step.least,Math.min(1.3,stepRate(out.speed/(step.run??4.3))))});
    else if(out.gait==='walk')body.play('Casual_Walk',{rate:Math.max(step.least,Math.min(1.6,out.speed/(step.walk??1.3)))});
    else if(out.gait==='back')body.play('Casual_Walk',{rate:-Math.max(step.least,Math.min(1.55,out.speed/(step.back??BACKWARD)))});
    else if(out.gait==='turn'&&!drawn)body.play('Casual_Walk',STEPS);
@@ -651,7 +652,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
      else if(cover.left>0&&pace<1.5)body.play(CAST.charge.clip,{rate:0,loop:false,time:CAST.charge.hold});
      // Backing away with her face to it (user 2026-12-23: she had run forward on the spot while she went back): her own walk, backwards, with short steps.
      else if(pace>.35&&ahead<-.35)body.play('Casual_Walk',{rate:-Math.max(step.least,Math.min(1.55,pace/(step.back??BACKWARD)))});
-     else if(pace>2.3)body.play('Running',{rate:Math.max(step.least,Math.min(1.45,pace/(step.run??4.2)))});
+     else if(pace>2.3)body.play('Running',{rate:Math.max(step.least,Math.min(1.45,stepRate(pace/(step.run??4.2))))});
      else if(pace>.35)body.play('Casual_Walk',{rate:Math.max(step.least,Math.min(1.7,pace/(step.walk??1.25)))});
      else body.play('Idle_Stand');
     }
@@ -783,7 +784,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    if(!on()||disposed||stageAct||!ready())return null;const duo=!!ally&&members.length>1&&!waiting()&&!ally.posted;
    return mount.with({members,active,ally:duo?ally.self:null,herald});
   },
-  get active(){return on()?active:null;},get members(){return members;},get on(){return on();},get ready(){return ready();},/** Their bodies are still on the way (not: given up twice). */get coming(){return on()&&!ready()&&fails<2;},get casting(){return casterNow();},get striking(){return striking;},/** The ray of a volley that is landing now ({last}), or null. */get raining(){return raining;},get dark(){return dark;},
+  get active(){return on()?active:null;},/** Of the player's pace on foot. */get footPace(){return on()&&active==='elena'?SKIRT_PACE:1;},get members(){return members;},get on(){return on();},get ready(){return ready();},/** Their bodies are still on the way (not: given up twice). */get coming(){return on()&&!ready()&&fails<2;},get casting(){return casterNow();},get striking(){return striking;},/** The ray of a volley that is landing now ({last}), or null. */get raining(){return raining;},get dark(){return dark;},
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
   // The companion's own place on the ground (no copy), while he walks on his own feet; null in a told picture and on a horse.
   // Where the companion stands in play, for those who walk round them. (Until 2026-12-26 it bore the name of beside(spot) below, which hid it.)

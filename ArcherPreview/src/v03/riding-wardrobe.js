@@ -9,7 +9,7 @@ const COLOR_KEY='v03:stable:coat';
 export const FIRST_COAT=Object.freeze({warrior:'#ffffff',party:'#db3e00'});
 // 2026-11-27: the held run (×1.35 the riding pace) and the charge (attack input)
 // are separate; the charge is at least 1.45× the full run (riding-horse.js travelSpeed).
-export const RIDING_STATS=Object.freeze({speedMultiplier:1.7,runMultiplier:1.35,gallopSpeed:15,gallopOverRun:1.45,gallopSeconds:2.4});
+export const RIDING_STATS=Object.freeze({speedMultiplier:1.5,runMultiplier:1.25,gallopSpeed:15,gallopOverRun:1.45,gallopSeconds:2.4});
 
 export function createRidingWardrobe({world,storage,owned,fieldHorse,canBorrow=()=>true,makeHorse}){
   let picked=null,session=null;

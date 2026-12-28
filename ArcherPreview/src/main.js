@@ -1843,7 +1843,7 @@ function render(dt) {
       const direction = followAlign
         ? ((result.backpedaling || movement.y < -0.25) ? forward.scaleToRef(-1, moveDirection) : moveDirection.copyFrom(forward))
         : forward.scaleToRef(movement.y,moveDirection).addInPlace(right.scaleToRef(movement.x,moveStep)).normalize();
-      const travelSpeed=world.riding?.active?world.riding.travelSpeed(result.speed):result.speed;
+      const travelSpeed=world.riding?.active?world.riding.travelSpeed(result.speed):result.speed*(world.v03?.footPace??1);
       actor.position.addInPlace(direction.scaleToRef(travelSpeed * (result.movementDt??dt),moveStep));
       constrainPlayerPosition(beforeMove);
       const movedX=actor.position.x-beforeMove.x,movedZ=actor.position.z-beforeMove.z;
