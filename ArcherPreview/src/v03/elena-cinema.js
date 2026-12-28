@@ -195,7 +195,9 @@ void main(){
  vec3 right=vec3(view[0][0],view[1][0],view[2][0]);
  vec3 up=vec3(view[0][1],view[1][1],view[2][1]);
  float twinkle=0.72+0.28*sin(riftTime*3.6+seed*3.0);
- float sz=(0.045+0.055*position.z)*twinkle;
+ // A grain that drifts before the lens stays a grain: beside Vivian's face one was a white ball (2026-12-29).
+ float near=clamp(-(view*vec4(center,1.0)).z/5.0,0.12,1.0);
+ float sz=(0.045+0.055*position.z)*twinkle*near;
  vec3 wp=center+(right*(uv.x*2.0-1.0)+up*(uv.y*2.0-1.0))*sz;
  vUv=uv;vCol=vec4(color.rgb,color.a*twinkle*smoothstep(0.0,0.14,y/max(riftHeight,0.1))*smoothstep(1.0,0.80,y/max(riftHeight,0.1)));
  gl_Position=viewProjection*vec4(wp,1.0);

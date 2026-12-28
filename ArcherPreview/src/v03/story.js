@@ -943,7 +943,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // overdraw around the player where the combat effects already are.
   const opening=log.quest()?.id==='M00'&&log.step()?.id==='fight';
   // A sparring with the ink shadow is a fight too, though no monster is counted.
-  if(!createGuide||guide.failed||talking||dialogue.open||turning()/* a told cut: it hung beside Vivian's face as a white ball */||!player||!(log.step()||questPage||afterLine())||opening||combatLocksTravel()||api.world?.villageDoppelganger?.active
+  if(!createGuide||guide.failed||talking||dialogue.open||!player||!(log.step()||questPage||afterLine())||opening||combatLocksTravel()||api.world?.villageDoppelganger?.active
    // Somebody goes before them himself (chapter 2: Jeffrey, party/party-guide.js); the light comes when they have lost him.
    ||told?.leading===true){restGuide();guideCue.block();
    // The view comes round to whoever goes before them, as it does for the light (E31: Vivian set out behind the camera, 2026-12-24).
