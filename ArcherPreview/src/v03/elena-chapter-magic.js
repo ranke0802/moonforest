@@ -317,7 +317,7 @@ export class ChapterElenaMagic extends GroundSpellTelegraph {
       if(shieldIntercepts(blow.source,this.guard,shield)||action?.state==='shieldPush'&&action.actionId!=null){this.feedback(owner,player,'BLOCK',false,'block',0);return 'block';}
       const parry=owner.combat.trySwordParry?.(owner,{source:blow.source,grab:false,ignoresGuard:false,damage:blow.damage,heavy:false,push:0,line:null});
       if(parry?.outcome==='timing_parry'||parry?.outcome==='clash_parry'){this.feedback(owner,player,'PARRY',true,'block',.18);this.world?.v03?.playSound?.('parry',{volume:.7,rate:1.08,position:player.position});return 'parry';}
-      if(parry?.outcome==='blade_block'){const kept=parry.damageScale??.25;try{owner.combat.onSwordBlock?.(owner,parry);}catch{/* feedback only */}if(kept>0)owner.hitPlayer(Math.max(1,Math.round(blow.damage*kept)),blow.source,{superArmor:true,push:.1});this.feedback(owner,player,'GUARD',false,'block',.16);return 'block';}
+      if(parry?.outcome==='blade_block'){const kept=parry.damageScale??.25;try{owner.combat.onSwordBlock?.(owner,parry);}catch{/* feedback only */}if(kept>0)owner.hitPlayer(Math.max(1,Math.round(blow.damage*kept)),blow.source,{superArmor:true,push:.1,guarded:true});this.feedback(owner,player,'GUARD',false,'block',.16);return 'block';}
     }
     owner.hitPlayer(blow.damage,blow.kind==='wail'||blow.guard?blow.source:null,{critical:false,push:blow.kind==='wail'?.5:0});return 'hit';
   }

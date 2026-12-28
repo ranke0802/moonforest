@@ -131,14 +131,14 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
  // How low she lies: deep in the flesh, then (all her limbs down) heaved up through it.
  const low=b=>b<OPEN?-1.20:mix(-2.25,-.90,.35*push(span(b,9.90,10.5))+.35*ease(span(b,9.96,10.4))+.3*ease(span(b,10.36,10.78)));
  function limbs(b,t){
-  const R=rig.limbs,S0=limbScale(b),grow=S0/rig.body.scale,open=ease(span(b,13.55,14.75))*(1-ease(span(b,cut.end+.25,cut.end+1.7)));
+  const R=rig.limbs,S0=limbScale(b),grow=S0/rig.body.scale,open=ease(span(b,13.4,15.05))*(1-ease(span(b,cut.end+.0,cut.end+2.3)));
   for(let i=0;i<R.length;i++){
    const l=R[i],w=l.want,c=cut.limbs[i];if(!c)continue;
    const inside=span(b,c.press,c.split),out=span(b,c.split,c.land);
    // Which way it goes out (the world), and how far its own skin is that way.
    const ox=c.out[0]*place.c+c.out[2]*place.s,oz=-c.out[0]*place.s+c.out[2]*place.c,oy=c.out[1];
    const skin=mass.shown?mass.reach(ox,oy,oz):0,hand=l.spec.hand*S0;
-   w.size=grow;w.own=0;w.bend=w.px=w.py=w.pz=0;
+   w.size=grow;w.own=0;w.bend=w.px=w.py=w.pz=0;w.packed=1-ease(span(b,c.split,c.split+.1));
    if(b<c.split){
     // Folded inside; then it presses: push, stick, push.
     const force=c.jerk?ease(inside*1.6-.6):.55*push(inside*2.1)*(inside<.47?1:.82)+.45*ease((inside-.5)*2),deep=mix(.10,Math.max(.12,skin-hand*1.30),force);
@@ -156,9 +156,12 @@ export function createTurnShow({mass,veil,rig,cut=TURN_CUT,heightAt=()=>0}){
    }
   }
   if(open>0)for(let k=0;k<cut.retable.length;k++){
-   const row=cut.retable[k],l=R[row.i];if(!l)continue;const w=l.want,o=ease(clamp(open*1.35-k*.11)),arc=Math.sin(Math.PI*o)*.9*Math.sign(row.at[0]);
-   const s=row.at[0]+arc,f=row.at[2]-.25*Math.sin(Math.PI*o),x=wx(s,f),z=wz(s,f),y=place.y+row.at[1]+.04*Math.sin(t*1.1+k);
-   w.x=mix(l.home.x,x,o);w.y=mix(l.home.y,y,o);w.z=mix(l.home.z,z,o);w.own=0;w.reach=ease(o*1.5);w.claw=-.22*o;
+   const row=cut.retable[k],l=R[row.i];if(!l)continue;const w=l.want,o=ease(clamp(open*1.35-k*.11));
+   const s=row.at[0],f=row.at[2],x=wx(s,f),z=wz(s,f),y=place.y+row.at[1]+.04*Math.sin(t*1.1+k);
+   // Round the shoulder, as an arm goes up and comes down: in a straight line the hand went past the shoulder and the arm shut like a hose.
+   const S=l.shoulder,ax=l.home.x-S.x,ay=l.home.y-S.y,az=l.home.z-S.z,bx=x-S.x,by=y-S.y,bz=z-S.z,la=Math.hypot(ax,ay,az)||1,lb=Math.hypot(bx,by,bz)||1,side=.9*Math.sin(Math.PI*o)*Math.sign(row.at[0]);
+   let gx=mix(ax/la,bx/lb,o)+side*place.c,gy=mix(ay/la,by/lb,o),gz=mix(az/la,bz/lb,o)-side*place.s;const g=mix(la,lb,o)/(Math.hypot(gx,gy,gz)||1);
+   w.x=S.x+gx*g;w.y=S.y+gy*g;w.z=S.z+gz*g;w.own=0;w.reach=ease(o*1.5);w.claw=-.22*o;
    // The elbow's side: named (row.elbow), so that the arm folds as an arm does.
    const e=row.elbow;w.px=e[0]*place.c+e[2]*place.s;w.py=e[1];w.pz=-e[0]*place.s+e[2]*place.c;w.bend=o;
   }

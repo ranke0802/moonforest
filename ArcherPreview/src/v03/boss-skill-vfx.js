@@ -1832,7 +1832,7 @@ export function createBossSkillVfx({ scene, ground = () => 0, prepare = true } =
       const fy = floorAt(pos.x, pos.z, pos.y);
       const fx = Math.sin(dirYaw), fz = Math.cos(dirYaw);
       spawnSeal({ x: pos.x + fx * 0.6, y: fy, z: pos.z + fz * 0.6, radius: 6.8, dur: 2.25, kind: 3, sides: 4, additive: false, deep: th.deep, mid: th.mid, core: th.core, accent: th.crimson });
-      spawnSeal({ x: pos.x + fx * 2.6, y: fy + 2.25, z: pos.z + fz * 2.6, radius: 2.0, dur: 2.0, kind: 0, sides: 4, pitch: Math.PI * 0.5, yaw: dirYaw, additive: false, deep: th.deep, mid: th.crimson, core: th.core, accent: th.mid });
+      // (No upright circle: 2.6 m before her it stood in her own limbs, and nothing came out of it.)
       for (let i = 0; i < 24; i++) {
         const a = (i / 24) * TAU, spd = 3.2 + Math.random() * 4.4;
         spawnParticle({

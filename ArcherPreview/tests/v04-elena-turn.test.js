@@ -141,6 +141,23 @@ test('an elbow is a hinge: no arm that bursts out or is raised in prayer bends i
  for(const {i} of TURN_CUT.retable){const r=seen.get(i);assert.ok(r.b>15&&r.elbow>15&&r.elbow<115,`${RIG_LIMBS[i].name} shows an elbow: ${r.elbow.toFixed(0)}`);assert.ok(r.wrist<50,`${RIG_LIMBS[i].name} holds its hand on: ${r.wrist.toFixed(0)}`);}
 });
 
+// User, 2026-12-28 13:26, of the second in which she lets the raised arms down: "이런식으로 휘어지는건 어떻게 안되는건가? 관절처럼 보이게 해달라고 했는데".
+test('an arm off the floor is an arm at every moment: the wrist within what a wrist can do, no elbow shut like a hose, no joint that jumps',async t=>{
+ const s=await stage(t),rad=180/Math.PI,worst={wrist:[0],elbow:[0],jump:[0]},last=new Map(),angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,Vector3.Dot(a,b))))*rad,put=(k,v,...at)=>{if(v>worst[k][0])worst[k]=[+v.toFixed(0),...at];};s.saint.brain.hp=0;
+ let after=0;
+ for(let i=0;i<1000+BEFORE;i++){
+  await s.tick();const {cut,fx}=s.parts();if(!cut.active)break;const w=s.witch();if(!w?.active||cut.held!==w)continue;const b=fx.show.beat,R=fx.rig,floor=w.actor.position.y;if(b<TURN_CUT.crawl)continue;if(b>TURN_CUT.end+.5)after++;
+  R.limbs.forEach((l,k)=>{
+   if(l.spec.foot||b<TURN_CUT.limbs[k].split+.1)return;
+   const at=n=>{n.computeWorldMatrix(true);return n.getAbsolutePosition().clone();},S=at(l.upper),E=at(l.fore),W=at(l.palm),mid=at(l.fingers.find(f=>/Finger3_1$/.test(f.node.name)).node),u=E.subtract(S).normalize(),f=W.subtract(E).normalize(),h=mid.subtract(W).normalize();
+   const name=l.spec.name+' '+b.toFixed(2);put('elbow',angle(u,f),name);if(W.y-l.home.y>.5)put('wrist',angle(f,h),name,(W.y-floor).toFixed(1));
+   const was=last.get(k);if(was&&b>TURN_CUT.rise&&b-was.b<.05){put('jump',angle(u,was.u),name,'upper');put('jump',angle(f,was.f),name,'fore');put('jump',angle(h,was.h),name,'hand');}last.set(k,{b,u,f,h});
+  });
+ }
+ assert.ok(after>30,'to the end of the prayer');
+ assert.ok(worst.wrist[0]<=45&&worst.elbow[0]<=140&&worst.jump[0]<=18,JSON.stringify(worst));
+});
+
 test('the ink line: both bodies wear the hero\'s line from the first picture to the last, and get their own back',async t=>{
  const s=await stage(t),hulls=foe=>foe.asset.meshes.filter(isRuntimeOutline),own=foe=>hulls(foe).map(m=>[m.material,{...m.metadata}]);
  for(let i=0;i<20;i++)await s.tick();const saint=own(s.saint),witch=own(s.witch());assert.ok(saint.length&&witch.length);
