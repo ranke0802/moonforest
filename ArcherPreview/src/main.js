@@ -328,12 +328,12 @@ const meleeTargetPoint=new Vector3();
 // 0.3: a foe between the camera and the hero lifts the camera a little (U06, v03/camera-foe-lift.js).
 const foeLift=createFoeLift(),foeLiftFocus=new Vector3();
 // 0.3: keep the warrior framed in the lower half of the screen across zoom levels (camera-framing.js).
-const lowerFraming=createLowerFraming(),lowerFramingOptions={active:false,snap:false,focusHeight:1.35,headHeight:1.60,bodyScale:1,scene:null};
+const lowerFraming=createLowerFraming(),lowerFramingOptions={active:false,snap:false,focusHeight:1.35,headHeight:1.60,bodyScale:1,scene:null,close:0};
 function syncLowerFraming(dt,snap=false){
   const cam=world?.camera;if(!cam)return;
   const active=!!(world.gameplayV03&&world.v03?.playing&&!world.v03.blocksGame&&!world.v03.cameraFocus&&!world.v03.story?.sceneActive&&!world.v03.story?.cutActive&&!world.firstPerson?.active&&!elenaReview&&!(isVillage()&&villageOverview)&&!world.toolLease?.active&&actor&&!actor.isDisposed());
   const opts=lowerFramingOptions;
-  opts.active=active;opts.snap=snap;opts.scene=world.scene;
+  opts.active=active;opts.snap=snap;opts.scene=world.scene;opts.close=cameraFollow?.close??0;
   if(active){
     // raised: 0 on the ground, 1 in the saddle, between them while the two of chapter 2 get on or off.
     const dims=playerDimensions(actor),raised=world.riding?.raised??0;

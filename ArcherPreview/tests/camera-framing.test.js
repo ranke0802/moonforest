@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { NullEngine, Scene, ArcRotateCamera, Vector3, Matrix } from '@babylonjs/core';
 import { LOWER_FRAMING, computeLowerFramingOffset, createLowerFraming } from '../src/camera-framing.js';
 import { WARRIOR_DIMENSIONS } from '../src/player-dimensions.js';
+import { CameraFollow, UPPER_BODY } from '../src/camera-follow.js';
 
 function createCameraRig(width = 1280, height = 720) {
   const engine = new NullEngine({ renderWidth: width, renderHeight: height, textureSize: 256, deterministicLockstep: false, lockstepMaxSteps: 1 });
@@ -132,4 +133,28 @@ test('delta updates preserve additive camera kicks and cleanly restore on inacti
   } finally {
     rig.engine.dispose();
   }
+});
+
+test('close by the picture is of her upper body: head in the upper third, down to the hips; at fighting distances it is the lower-half framing', () => {
+  const rig = createCameraRig();
+  try {
+    const follow = new CameraFollow(), framing = createLowerFraming(), D = WARRIOR_DIMENSIONS;
+    const actor = { position: new Vector3(0, 0, 0), metadata: { playerDimensions: D } };
+    const at = (radius, beta = 1.45) => {
+      rig.camera.radius = radius; rig.camera.beta = beta;
+      rig.camera.setTarget(follow.focus(actor, null, null, radius).clone(), false, false, true);
+      framing.update(rig.camera, { active: true, snap: true, focusHeight: D.stableFocusHeight, headHeight: D.height, bodyScale: D.ratio, close: follow.close, scene: rig.scene }, 1 / 60);
+      return y => projectY(rig.camera, rig.viewport, rig.height, y);
+    };
+    const near = at(1.7);
+    assert.ok(near(D.height) > .03 && near(D.height) < .16, `top of the head at ${near(D.height).toFixed(3)}`);
+    assert.ok(near(D.height * .92) < 1 / 3, 'eyes in the upper third');
+    assert.ok(near(D.height * .5) < 1, 'hips in the picture');
+    const own = LOWER_FRAMING.centerAboveHead * D.ratio + D.height;
+    for (const radius of [UPPER_BODY.from, 6.5, 8.5, 13]) assert.ok(Math.abs(at(radius)(own) - .5) < 1e-4, `as before at ${radius} m`);
+    let last = at(UPPER_BODY.from)(D.height);
+    for (let r = UPPER_BODY.from; r >= 1.7; r -= .1) { const y = at(r)(D.height); assert.ok(Math.abs(y - last) < .04, `no jump at ${r.toFixed(1)}: ${(y - last).toFixed(3)}`); last = y; }
+    follow.update({ zoomUpperBody: false });
+    assert.ok(Math.abs(at(1.7)(own) - .5) < 1e-4, 'switched off it is as it was');
+  } finally { rig.engine.dispose(); }
 });

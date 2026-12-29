@@ -16,8 +16,8 @@ export function playerChinTarget(actor,head){
 // On by default since 2026-12-29 (user: her face in the very middle and nothing below the shoulders is a stuffy picture; as with Elena the upper body is to be
 // seen). What was saved before then says nothing about it: the box was only ever off because that was the default.
 const VIEW=2;
-// Camera distances (metres) between which "upper body when zoomed in" takes over: untouched at the first, whole at the second.
-export const UPPER_BODY=Object.freeze({from:9,full:4});
+// Camera distances (metres) between which "upper body when zoomed in" takes over: untouched at the first (every distance one fights at), whole at the second.
+export const UPPER_BODY=Object.freeze({from:5.5,full:2.5});
 const near=(radius,from,full)=>{const t=Math.max(0,Math.min(1,(from-radius)/(from-full)));return t*t*(3-2*t);};
 
 // The player actor is the ground/world anchor. Jump, roll and running bob are
@@ -35,7 +35,8 @@ export class CameraFollow {
   focus(actor,head,enemyPosition=null,radius=Infinity,mounted=false){
     const size=playerDimensions(actor);this.stableFocusHeight=size.stableFocusHeight;
     // The closer the view, the more it looks at the chest instead of the head (user 2026-12-23, an option): from a distance nothing changes.
-    const lower=this.settings.zoomUpperBody?(size.stableFocusHeight-(size.upperBodyHeight??size.stableFocusHeight))*near(radius,UPPER_BODY.from,UPPER_BODY.full):0;this.lowered=lower;
+    // close: how far (0..1); the lower-half framing (camera-framing.js) gives way by the same share, or she would stand at the foot of a near picture.
+    const close=this.close=this.settings.zoomUpperBody?near(radius,UPPER_BODY.from,UPPER_BODY.full):0,lower=(size.stableFocusHeight-(size.upperBodyHeight??size.stableFocusHeight))*close;this.lowered=lower;
     if(this.settings.followMotion){const focus=combatFocus(playerHeadTarget(actor,head),enemyPosition,radius);focus.y-=lower;return focus;}
     this.center.copyFrom(actor.position);this.center.y+=this.stableFocusHeight;
     if(mounted&&head&&radius<8.5){

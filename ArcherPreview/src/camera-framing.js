@@ -12,6 +12,8 @@
 // Zooming in/out therefore magnifies strictly around the screen center rather than
 // drifting toward the character's head, while placing the warrior's full body cleanly
 // in the lower half of the screen at normal and zoomed-out distances.
+// Near by (state.close, 0..1: "upper body when zoomed in", camera-follow.js) the offset fades out: a close picture is of her upper body, not of
+// the ground before her (user 2026-12-29).
 // Zero per-frame heap allocation.
 
 export const LOWER_FRAMING = Object.freeze({
@@ -108,7 +110,7 @@ export function createLowerFraming(config = LOWER_FRAMING) {
         state.bodyScale ?? 1,
         config,
       );
-      return applyDelta(camera, raw * weight, state.scene ?? null);
+      return applyDelta(camera, raw * weight * (1 - Math.max(0, Math.min(1, state.close ?? 0))), state.scene ?? null);
     },
 
     inspect() {
