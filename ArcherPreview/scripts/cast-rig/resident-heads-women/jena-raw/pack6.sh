@@ -1,0 +1,3 @@
+# pack6.sh out share : head sheet (1024) and model, six clips
+set -e; cd /home/claude/heads4; SRC=$(python3 -c "from people import *;print(P['herbalist']['src'])"); E=w/herbalist-j6-1024; node enc.mjs w/herbalist-j6.png 1024 $E v2 >/dev/null; rm -rf w/uq-6; node uq.mjs dump $E-v2.ktx2 w/uq-6; HEADSTAGE=j6 python3 uq.py herbalist w/uq-6 $2 | head -1; node uq.mjs pack $E-v2.ktx2 w/uq-6 $E-s.ktx2 >/dev/null; rm -rf w/uq-6
+KEEP=Idle_Stand,Casual_Walk,Talk_with_Hands_Open,Stand_and_Chat,Big_Wave_Hello,Listening_Gesture node pack.mjs w/bin-6 $SRC m/$1.glb herbalist-head $E-s.ktx2 w/p3-e80.ktx2 | grep -v prune

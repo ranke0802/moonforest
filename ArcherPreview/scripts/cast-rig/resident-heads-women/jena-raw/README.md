@@ -1,0 +1,4 @@
+# Jena's head as it was generated (2026-12-29)
+The generated head keeps its shape; only its plait is new. Run in a copy of the folder above this one (these files over those of the same name), in this order:
+`undent.py` (left shoulder without the old plait's dent) → `place.py herbalist` (`jena.raw_as_it_is`) → `way4.py` (the plait's way) → `plait4.py --fresh` (three strands, small bow and loose hair at the new end) → `hold4.py` (curls follow the shoulders) → `push5.py` (out of the cloth in all clips) → `headthin.py herbalist --head 18950 --tag .R` (its result copied to `w/herbalist-r1.pkl/.png`) → `strands.py herbalist r1` → `cel.py herbalist r1` → `join6.py r1` → `pack6.sh OUT 260`.
+Checks: `test6.py` (crossings in the clips as played), `devi.py` (distance from the generated head), `samepose.mjs` (poses).
