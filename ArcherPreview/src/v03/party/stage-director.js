@@ -139,8 +139,10 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   regard(one);
  }
  const far=new Vector3(),near=new Vector3();
+ // No set, nowhere to look: a villager's eyes stay on what he looked at for a moment after the scene (cast-models.js GAZE_LINGER) and ask once more when it is down already
+ // (2026-12-29: Jena, turned from the bed, looked "out" of a set that was gone, and the game stopped).
  function lookAt(one){
-  const look=one.look;if(!look||look==='down')return null;
+  const look=one.look;if(!set||!look||look==='down')return null;
   // The one who drives, beside her.
   if(look==='driver'){if(!way)return null;if(carriage().driver?.visual.eyes?.(far))return far;const F=carriage().seat.feet,aside=set.ride.aside??0,s=Math.sin(set.yaw),c=Math.cos(set.yaw);return far.set(set.at.x+s*F[2]+c*aside,set.y+F[1]+1.30,set.at.z+c*F[2]-s*aside);}
   if(look==='out'&&way&&set.ride.edge)return far.set(set.at.x+Math.sin(set.yaw)*1.4,set.y+1.8,set.at.z+Math.cos(set.yaw)*1.4);

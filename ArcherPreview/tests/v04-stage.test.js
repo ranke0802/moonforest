@@ -133,3 +133,15 @@ test('the goblins at the gate wait for the two of them; a model that never comes
  const g=createChapter2({at,load:()=>late});try{stand(g);await g.frames(300);assert.equal(g.party.ready,false);assert.equal(g.foes.made.length,0);free();assert.ok(await g.until(()=>g.party.ready,300));assert.ok(await g.until(()=>g.foes.made.length>0,300));}finally{g.dispose();}
  const never=createChapter2({at,load:()=>new Promise(()=>{})});try{stand(never);await never.frames(30*50);assert.ok(never.foes.made.length>0);}finally{never.dispose();}
 });
+// The public build stopped after Jena's line at the sickbed (2026-12-29): a villager's eyes stay where they were for a moment after a talk, and asked where "out" was when the set was gone.
+test('a villager asked where he looks when the picture is down already looks nowhere, and the game goes on',async t=>{
+ quiet(t);const restore=useFrameClock();t.after(restore);
+ for(const look of ['out','sky','e'])for(const [at,id,cue] of [['E22/ward','herbalist',{set:'cot',cam:'n',n:{look}}],['E28/vial','halian',{set:'backs',cam:'wide',h:{look}}]]){
+  let eyes=null;const g=createChapter2({at,member:who=>who===id?{talk(on,to){if(on)eyes=to;}}:null});
+  try{
+   g.director.line({cue});assert.ok(await g.until(()=>g.director.active&&!g.director.covered&&eyes,900),at+' '+look);
+   if(look!=='e')assert.ok(Number.isFinite(eyes()?.x),at+' '+look);
+   g.director.end();await g.frames(2);assert.equal(g.director.active,false);assert.equal(eyes(),null,at+' '+look);
+  }finally{g.dispose();}
+ }
+});
