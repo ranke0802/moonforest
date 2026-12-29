@@ -9,6 +9,8 @@ import {FOREST_CAVE} from '../monster-forest-layout.js';
 import {isSoftVegetation} from '../scenery-collision-policy.js';
 import {CAVE_BREACH_PLACEMENT} from './data/destructibles.js';
 import {PLAINS_ROUTES} from '../great-plains-layout-base.js';
+import {VISTA_GROUND_ASSET,villagePlainsThings,vistaGroundConfig} from './village-plains-vista.js';
+import outskirtsManifest from '../../public/assets/village-plains-outskirts-r2.json' with {type:'json'};
 
 // Seven cliff buttresses were planted at sea level. These four either pierce
 // the bear's fighting shelf or place an invisible solid underneath its path.
@@ -16,8 +18,6 @@ import {PLAINS_ROUTES} from '../great-plains-layout-base.js';
 const summitRocks = new Set(['lookout-rock-0','lookout-rock-1','lookout-rock-2','lookout-rock-5']);
 const excludedVillagePlacements = new Set([
   'tree-01-round-oak-129','rail-fence-533','handcart-553', // Footprint of the inn addition.
-  // The plains took these four of the lookout's cliffs away (summitRocks), and so does its picture in the village.
-  ...[...summitRocks].map(id=>'village-plains-outskirts-'+id),
 ]);
 const extensions = new WeakMap();
 const immutableBases = new WeakMap();
@@ -33,7 +33,8 @@ function structure(id,asset,x,z,yaw,kind,scale=1,extra={}) {
 // What the traveller sees of the new wall from outside (0.4, village-works.js): the gatehouse with its doors, the bell tower and
 // the sections of the forecourt, in the far models of the village itself.
 export const villageGate = Object.freeze(VILLAGE_WORKS.filter(p=>p.z>47&&p.asset!=='flagstones'));
-export const villageWorksAssets = worksManifest.assets;
+// And the ground of the plains beyond the north road: the older piece of it with today's net (village-plains-vista.js).
+export const villageWorksAssets = {...worksManifest.assets,[VISTA_GROUND_ASSET]:vistaGroundConfig(outskirtsManifest.assets[VISTA_GROUND_ASSET])};
 
 // The tall timber house becomes the guest wing of home-18's existing broad,
 // low workshop roof. Its east-facing frontage opens onto the innkeeper's lane.
@@ -46,21 +47,6 @@ export const villagePolish = Object.freeze([
   structure('v03-south-gate-firewood','firewood',3.1,-39.2,-.15,'prop',.82),
   structure('v03-south-gate-rock-w','rock-01-mossy-boulder',-7.4,-39.4,.9,'rock',.44,{yOffset:-.18}),
   structure('v03-south-gate-rock-e','rock-01-mossy-boulder',7.4,-39.4,2.3,'rock',.42,{yOffset:-.16}),
-]);
-
-// 0.3 Montheim Village -> Great Plains north-gate true 3D continuity: reuse existing
-// village.json KTX2 assets (covered-wagon + rail-fence, 0 extra textures/models) at exact
-// plainsToVillage coordinates matching Great Plains entrance landmarks (wagon + road fences).
-export const villagePlainsVistaProps = Object.freeze([
-  {id:'v03-vista-opening-wagon',asset:'covered-wagon',x:0.79,z:100.30,yaw:-3.244,scale:1,elevation:0.213,kind:'prop',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
-  {id:'v03-vista-rail-25',asset:'rail-fence',x:5.60,z:85.72,yaw:-1.466,scale:0.85,elevation:0.120,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
-  {id:'v03-vista-rail-26',asset:'rail-fence',x:7.05,z:91.63,yaw:-1.466,scale:0.85,elevation:0.137,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
-  {id:'v03-vista-rail-27',asset:'rail-fence',x:6.65,z:98.32,yaw:-1.566,scale:0.85,elevation:0.117,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
-  {id:'v03-vista-rail-9',asset:'rail-fence',x:-21.05,z:127.60,yaw:-1.666,scale:0.85,elevation:0.618,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
-  {id:'v03-vista-rail-10',asset:'rail-fence',x:-22.37,z:134.69,yaw:-1.666,scale:0.85,elevation:0.201,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
-  {id:'v03-vista-rail-11',asset:'rail-fence',x:-13.44,z:150.45,yaw:-1.716,scale:0.85,elevation:-0.039,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
-  {id:'v03-vista-rail-12',asset:'rail-fence',x:-14.75,z:157.54,yaw:-1.766,scale:0.85,elevation:-0.126,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
-  {id:'v03-vista-rail-13',asset:'rail-fence',x:-16.98,z:165.03,yaw:-1.816,scale:0.85,elevation:0.050,kind:'fence',decorative:true,background:true,colliderRadius:0,villagePlainsOutskirts:true},
 ]);
 
 // 0.3 Great Plains shallow river fords (flat stepping stones + bank markers that
@@ -244,7 +230,10 @@ export function settlementPlacements(mapId,base) {
   }else if(mapId==='monster-forest'){
     placements=[...base.map(clampForestOuterTree),...forestGoblinCamp,...forestCaveApproach];
   }else if(mapId==='village'){
-    placements=[...base.filter(p=>!excludedVillagePlacements.has(p.id)&&keepsPlace(p)),inn,...VILLAGE_WORKS,...villagePolish,...villagePlainsVistaProps];
+    placements=[...base.filter(p=>!excludedVillagePlacements.has(p.id)&&(p.villagePlainsOutskirts?p.asset===VISTA_GROUND_ASSET:keepsPlace(p))),inn,...VILLAGE_WORKS,...villagePolish,
+      // Beyond the gate: what stands on the plains today, each thing in its own place, and no wagon (until 2026-12-29 one stood on
+      // the road here since the 0.3 picture of the opening, in every chapter). Without the vista's ground (tests, tools) none of it.
+      ...(base.some(p=>p.villagePlainsOutskirts)?villagePlainsThings:[])];
   }else{
     placements=[...base.filter(p=>!summitRocks.has(p.id)).map(besideRoad),...farGate,...plainsFords,...plainsRuins];
   }

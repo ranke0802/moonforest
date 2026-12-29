@@ -21,8 +21,8 @@ export const touchSeconds=(mode,knees=false)=>TOUCH[mode].down+TOUCH[mode].hold+
 // back. mouth: where its mouth is when it eats [up, ahead], bow: how far neck and head go down for that. away: metres from her to its middle, for a hand on it and
 // for a hand before it: of somebody on the balls of her feet, and on her knees (then her skirt lies before her, and it stands beyond the hem).
 export const STROKES=Object.freeze({
- 'adventurer-dog':Object.freeze({from:Object.freeze([.549,.120]),to:Object.freeze([.508,.036]),slope:12*D,mouth:Object.freeze([.35,.317]),bow:.30,away:Object.freeze([.72,.92]),held:Object.freeze([.785,.98])}),
- 'scarf-cat':Object.freeze({from:Object.freeze([.407,.118]),to:Object.freeze([.348,.034]),slope:24*D,mouth:Object.freeze([.235,.230]),bow:.34,away:Object.freeze([.64,.88]),held:Object.freeze([.675,.885])}),
+ 'adventurer-dog':Object.freeze({from:Object.freeze([.553,.120]),to:Object.freeze([.512,.036]),slope:12*D,mouth:Object.freeze([.35,.317]),bow:.30,away:Object.freeze([.72,.92]),held:Object.freeze([.785,.955])}),
+ 'scarf-cat':Object.freeze({from:Object.freeze([.407,.118]),to:Object.freeze([.348,.034]),slope:24*D,mouth:Object.freeze([.235,.230]),bow:.34,away:Object.freeze([.64,.88]),held:Object.freeze([.675,.878])}),
  'courier-bird':Object.freeze({from:Object.freeze([.264,.050]),to:Object.freeze([.212,.000]),slope:43*D,mouth:Object.freeze([.165,.172]),bow:.16,away:Object.freeze([.47,.86]),held:Object.freeze([.52,.875])}),
  'map-mouse':Object.freeze({from:Object.freeze([.257,.036]),to:Object.freeze([.201,-.020]),slope:43*D,mouth:Object.freeze([.150,.115]),bow:.18,away:Object.freeze([.45,.82]),held:Object.freeze([.47,.83])}),
 });
@@ -31,8 +31,8 @@ export const STROKES=Object.freeze({
 // it stands for a stroke and for food (longer legs).
 export const HANDS=Object.freeze({
  rika:Object.freeze({palm:Object.freeze([.078,0,.031]),food:Object.freeze([.150,.010,.034]),drop:.36,back:.02,heels:Object.freeze([.44,.86]),bow:Object.freeze([.66,1.10]),aside:.40}),
- joachim:Object.freeze({palm:Object.freeze([.085,0,.041]),food:Object.freeze([.160,.010,.050]),drop:.54,back:.02,heels:Object.freeze([.56,1.04]),bow:Object.freeze([.86,1.55]),aside:.56,far:Object.freeze([.02,.08])}),
- elena:Object.freeze({palm:Object.freeze([.075,0,.022]),food:Object.freeze([.126,.010,.022]),kneel:true,bow:Object.freeze([.55,1.35]),aside:.20}),
+ joachim:Object.freeze({palm:Object.freeze([.085,0,.040]),food:Object.freeze([.160,.010,.050]),drop:.54,back:.02,heels:Object.freeze([.56,1.04]),bow:Object.freeze([.86,1.55]),aside:.56,far:Object.freeze([.02,.08])}),
+ elena:Object.freeze({palm:Object.freeze([.075,0,.0195]),food:Object.freeze([.112,.010,.022]),kneel:true,bow:Object.freeze([.55,1.35]),aside:.20}),
 });
 // How far before the ball of the foot the knee comes to be, and how far out the hand swings, metres.
 const KNEE=.14,ARC=.12,SOFT=.80;

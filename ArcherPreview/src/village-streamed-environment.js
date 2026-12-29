@@ -6,6 +6,7 @@ import {plainsGateAssets,forestCampAssets,villageWorksAssets} from './v03/settle
 import {vistaRenderPlacements} from './v03/scenery-diagnostics.js';
 import outskirtsManifest from '../public/assets/village-plains-outskirts-r2.json' with {type:'json'};
 import {applyVillagePlainsOutskirtsGround,isVillagePlainsOutskirtsGround} from './village-plains-outskirts-ground.js';
+import {vistaGroundData} from './v03/village-plains-vista.js';
 import {createVillageTransform} from './village-transform.js';
 import {placementBounds,villageDemand,VillageGeometryStreaming} from './village-demand.js';
 import {villageLodSources,hasVillageGeometry,VILLAGE_LOD_COVERAGE} from './village-lod.js';
@@ -269,11 +270,13 @@ export function loadStreamedVillage(world,{
         step('container');
         const container=staged??await lifetime.run(()=>loadContainer(model,world.scene,{signal:lifetime.signal,lifetime,wait}),{onLate:container=>container?.dispose()});
         if(staged)stats.stagedModels=(stats.stagedModels??0)+1;
+        // The ground beyond the village gate comes with its patch (0.4).
+        beforeInstall=container;const net=asset.config.vistaGround?await lifetime.run(()=>vistaGroundData()):null;
         step('setup');
-        beforeInstall=container;lifetime.check();containers.push(container);
+        lifetime.check();containers.push(container);
         since=performance.now();
         const meshes=geometry(container);
-        applyVillagePlainsOutskirtsGround(world,container,{config:asset.config});
+        applyVillagePlainsOutskirtsGround(world,container,{config:asset.config,net});
         if(world.cave&&asset.config.category==='rock')for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,caveRockTone:true,caveRockPaletteOnly:asset.config.surfaceStyle==='cave-palette',caveLegacyLaboratoryClip:laboratoryLegacySource(id)};
         else if(!world.cave){
           const cat=asset.config.category;

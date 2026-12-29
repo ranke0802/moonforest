@@ -6,6 +6,8 @@ import {ShadowFadeBudget,shadowFadeAttribute} from './village-shadow-fade.js';
 import {caveFogAllowsRecord,caveFogRootEnabled} from './cave-fog-of-war.js';
 import {markStaticShadowCaster} from './static-shadow-cache.js';
 import {sceneryDistanceRange as cinematicSceneryRange} from './scenery-distance-state.js';
+import {followVillageVista} from './outdoor-vista.js';
+import {villageToPlains} from './village-plains-boundary.js';
 
 export function cellKey(x,z,size=16){return `${Math.floor(x/size)}:${Math.floor(z/size)}`;}
 
@@ -20,7 +22,8 @@ export function isBackdropReplacedTree(world,placement){
   if(world.villageOverview)return false;
   const r=Math.hypot(placement.x,placement.z);
   if(world.mapId==='village'){
-    if(placement.villagePlainsOutskirts)return placement.z>=150;
+    // Beyond the gate the same trees give way to the painted ring as on the plains themselves (0.4, 2026-12-29; until then all from z 150).
+    if(placement.villagePlainsOutskirts){const p=villageToPlains(placement);return Math.hypot(p.x,p.z)>106;}
     if(placement.z>39&&Math.abs(placement.x)<28)return false;
     return r>54;
   }
@@ -52,6 +55,9 @@ function syncShadowState(distanceFade,record){
 
 // Coarse CPU rejection complements Babylon's per-instance frustum culling.
 // Decisions include each cell's full bounds, never its center alone.
+// The plains beyond the village gate are seen as far as from the plains' own side of it, as near as the budget allows: there a
+// tree 130 m off is drawn, here it ended at 103 m on a phone.
+const VISTA_REACH=1.35,VISTA_REACH_TOUCH=1.1;
 function pushCell(cell){this.push(cell);}
 function extractFrustumPlanes(m,out){
   const m3=m[3],m7=m[7],m11=m[11],m15=m[15];
@@ -76,7 +82,7 @@ function setCellDetailFar(cell,detailFar){
   cell.detailFar=detailFar;
   for(let k=0,records=cell.records;k<records.length;k++){const r=records[k];if(r.placement.kind==='ground-detail'){r.detailCulled=detailFar;r.root.setEnabled(caveFogRootEnabled(r));}}
 }
-function cullCells(cells,bounds,p,camX,camY,camZ,range,detailRange,stats){
+function cullCells(cells,bounds,p,camX,camY,camZ,range,detailRange,stats,vistaReach){
   let activeCells=0,activeInstances=0;
   for(let c=0,b=0,len=cells.length;c<len;c++,b+=8){
     const cell=cells[c];
@@ -86,7 +92,7 @@ function cullCells(cells,bounds,p,camX,camY,camZ,range,detailRange,stats){
     let active=false;
     // Hysteresis prevents distant village/forest tree cells from blinking on/off as the
     // camera walks or orbits near the cull edge.
-    const effectiveRange=cell.active?range+6:range;
+    const reach=cell.vista===true?range*vistaReach:range,effectiveRange=cell.active?reach+6:reach;
     if(distance<effectiveRange){
       const limit=-radius-(cell.active?8:5);
       active=
@@ -148,8 +154,8 @@ export class VillageVisibility {
         record.root?.setEnabled?.(false);
       }
       const key=cellKey(record.placement.x,record.placement.z);
-      if(!this.cells.has(key))this.cells.set(key,{records:[],indices:[],min:new Vector3(Infinity,Infinity,Infinity),max:new Vector3(-Infinity,-Infinity,-Infinity),active:true,detailFar:false});
-      const cell=this.cells.get(key);cell.records.push(record);cell.indices.push(index);
+      if(!this.cells.has(key))this.cells.set(key,{records:[],indices:[],min:new Vector3(Infinity,Infinity,Infinity),max:new Vector3(-Infinity,-Infinity,-Infinity),active:true,detailFar:false,vista:true});
+      const cell=this.cells.get(key);cell.records.push(record);if(record.placement.villagePlainsOutskirts!==true)cell.vista=false;cell.indices.push(index);
       cell.min.minimizeInPlace(record.min);cell.max.maximizeInPlace(record.max);
     }
     for(const cell of this.cells.values()){
@@ -234,8 +240,9 @@ export class VillageVisibility {
     this.timer=.16;this.camX=camX;this.camY=camY;this.camZ=camZ;this.camera._x=camX;this.camera._y=camY;this.camera._z=camZ;this.camera._isDirty=true;
     this.hasView=true;this.view.set(transform.m);
     const p=this.planeData;extractFrustumPlanes(transform.m,p);
+    followVillageVista(this.world);
     const cells=this.cellArray();
-    cullCells(cells,this.cellBounds,p,camX,camY,camZ,range,detailRange,this.stats);
+    cullCells(cells,this.cellBounds,p,camX,camY,camZ,range,detailRange,this.stats,this.touch?VISTA_REACH_TOUCH:VISTA_REACH);
   }
   updateShadows(dt){
     const active=this.shadowFade.update(dt);

@@ -7,7 +7,7 @@ import { NullEngine, Scene, TransformNode, Vector3, Quaternion, Matrix, Mesh, Ar
 import { createWorld, replaceWorldMap } from '../src/world.js';
 import { SKY_YAW_DAMP } from '../src/sky.js';
 import { FAR_BACKDROP_YAW_DAMP } from '../src/mountain-backdrop.js';
-import { settlementPlacements, villagePlainsVistaProps } from '../src/v03/settlement-scenery.js';
+import { settlementPlacements } from '../src/v03/settlement-scenery.js';
 import { villagePlacements } from '../src/fixed-layouts.js';
 import { VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS } from '../src/village-plains-outskirts.js';
 import { createScabbardStance, STANCE_TIMING, measureSwordBladeFit, DEFAULT_SCABBARD_CONFIG } from '../src/v03/scabbard-stance.js';
@@ -205,7 +205,7 @@ test('Night fireflies stay visible even under thermal skipPollen and inside Mont
   }
 });
 
-test('Village -> Great Plains north-gate vista uses real 3D outskirts wagon & rail fences instead of mismatched 2D WebP billboard', () => {
+test('Village -> Great Plains north-gate vista uses real 3D outskirts things & rail fences instead of mismatched 2D WebP billboard', () => {
   const engine = new NullEngine();
   try {
     const world = withEditionDoc(() => createWorld(engine, { village: true, gameplayV03: true, touchDevice: false }));
@@ -217,15 +217,15 @@ test('Village -> Great Plains north-gate vista uses real 3D outskirts wagon & ra
 
   const town03 = settlementPlacements('village', [...villagePlacements(), ...VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS]);
   const villageManifest = JSON.parse(readFileSync(resolve(import.meta.dirname, '../public/assets/village.json'), 'utf8'));
-  const wagon = town03.find(p => p.id === 'v03-vista-opening-wagon');
-  assert.ok(wagon && wagon.asset === 'covered-wagon', 'real 3D covered wagon placed on north Great Plains road');
-  assert.ok(Math.abs(wagon.x - 0.79) < 0.05 && Math.abs(wagon.z - 100.3) < 0.1, 'wagon matches exact plainsToVillage coordinates');
-  assert.equal(wagon.colliderRadius, 0, 'outskirts vista wagon adds zero village collision');
-  const fences = villagePlainsVistaProps.filter(p => p.asset === 'rail-fence');
+  // The wagon of the opening stood here in every chapter until 2026-12-29 (tests/v04-village-plains-vista.test.js).
+  assert.ok(!town03.some(p => p.villagePlainsOutskirts && p.asset === 'covered-wagon'));
+  const beyond = town03.filter(p => p.villagePlainsOutskirts && p.kind !== 'ground-detail');
+  const fences = beyond.filter(p => p.asset === 'rail-fence');
   assert.ok(fences.length >= 8, 'real 3D Great Plains rail fences mirror road shoulder & meadow');
-  for (const prop of villagePlainsVistaProps) {
-    assert.ok(town03.includes(prop), `${prop.id} included in 0.3 village overlay`);
-    assert.ok(villageManifest.assets[prop.asset], `${prop.asset} reuses existing village.json KTX2 asset (0 extra models/textures)`);
+  const outskirts = JSON.parse(readFileSync(resolve(import.meta.dirname, '../public/assets/village-plains-outskirts-r2.json'), 'utf8'));
+  for (const prop of beyond) {
+    assert.equal(prop.colliderRadius, 0, 'the vista adds zero village collision');
+    assert.ok(villageManifest.assets[prop.asset] ?? outskirts.assets[prop.asset], `${prop.asset} reuses existing village.json KTX2 asset (0 extra models/textures)`);
   }
 });
 

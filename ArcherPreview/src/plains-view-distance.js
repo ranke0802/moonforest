@@ -39,7 +39,10 @@ export function plainsRenderRange(world,touch=world.touchDevice){
       const vistaFog=vista>1?1+(vista-1)*(touch?0.62:0.55):1;
       const baseCull=touch?100/base.cellCull:134/base.cellCull;
       const vistaCull=vista>1?1+(vista-1)*(touch?0.04:0.20):1;
-      return scaledRange(base,guard*baseFogS*vistaFog,guard*baseCull*vistaCull,guard*baseFogE*vistaFog);
+      // At the gate the air is that of the plains (0.4, 2026-12-29): there it ended 60 to 80 m farther off, and the whole
+      // distance turned clearer in the moment of crossing. The road out leads from the one to the other.
+      const share=Math.min(1,(vista-1)/.75),far=normalizePlainsViewDistance(world.plainsViewDistance),fogS=baseFogS*vistaFog,fogE=baseFogE*vistaFog;
+      return scaledRange(base,guard*(fogS+(Math.max(fogS,far*1.15)-fogS)*share),guard*baseCull*vistaCull,guard*(fogE+(Math.max(fogE,far*1.48)-fogE)*share));
     }
     if(world.mapId==='monster-forest'){
       const fogS=touch?86/base.fogStart:112/base.fogStart;

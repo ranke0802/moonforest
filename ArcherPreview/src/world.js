@@ -1,3 +1,4 @@
+import {installSolidFade} from './solid-fade.js';
 import {groundManifestOf} from './ground-manifest.js';
 import { ArcRotateCamera, Color3, Color4, DirectionalLight, DynamicTexture, HemisphericLight, MeshBuilder, Scene, ShadowGenerator, StandardMaterial, Vector3 } from '@babylonjs/core';
 import { ArenaNavigation } from './navigation.js';
@@ -23,7 +24,7 @@ import {plainsObstacles} from './great-plains-layout-base.js';
 import {cherryObstacles,cherryPlaces} from './v03/cherry-layout.js';
 import {plainsCliffObstacles} from './plains-cliff-collision.js';
 import {VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS} from './village-plains-outskirts.js';
-import {villageOutskirtsSkirtHeight} from './village-outskirts-skirt.js';
+import {villageOutskirtsSkirtHeight,villageVistaSkirtHeight} from './village-outskirts-skirt.js';
 import {createGreatPlainsTerrain,createGreatPlainsV03Terrain} from './great-plains-terrain.js';
 import {configurePlainsDecor} from './great-plains-decor.js';
 import {settlementPlacements,forestSettlementObstacles} from './v03/settlement-scenery.js';
@@ -41,7 +42,6 @@ import {mapTerrainFactory} from './map-terrain-factory.js';
 import {configureCaveFog} from './cave-fog-runtime.js';
 import {CAMERA_LOWER_BETA,ARCHER_UPPER_BETA,WARRIOR_UPPER_BETA} from './camera-pitch.js';
 import {installShadowReadyCache,shadowReadyCacheAllowed} from './shadow-ready-cache.js';
-import {installSolidFade} from './solid-fade.js';
 // The village and its prebuilt plains outskirts, one frozen list per page (the
 // village layout is prepared before the village loads: fixed-layouts.js).
 let villageLayout=null,villageLayoutSource=null;
@@ -140,7 +140,7 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   configureOutdoorVista({mountains,sky,lighting,camera},{village,plains,villageNotch:village&&!forest&&!cave&&!plains});
 
   const terrain=village?cachedMapTerrain(engine,plains?(gameplayV03?createGreatPlainsV03Terrain:createGreatPlainsTerrain):cave?createWitchCaveTerrain:forest?createMonsterForestTerrain:createVillageTerrain):new TerrainHeightField();
-  const ground = createTerrainGround(scene,terrain,{borderExtension:plains?PLAINS_GROUND_BORDER:SCENERY_VIEW_DISTANCE,borderHeight:village&&!plains&&!forest&&!cave?villageOutskirtsSkirtHeight:null});
+  const ground = createTerrainGround(scene,terrain,{borderExtension:plains?PLAINS_GROUND_BORDER:SCENERY_VIEW_DISTANCE,borderHeight:village&&!plains&&!forest&&!cave?(gameplayV03?villageVistaSkirtHeight:villageOutskirtsSkirtHeight):null});
   const material = new StandardMaterial('forest-floor-material', scene);
   material.diffuseColor = new Color3(.65, .68, .58);
   material.specularColor = new Color3(.03, .04, .05);
@@ -220,7 +220,7 @@ export function replaceWorldMap(world,character,{deferNavigationWarm=false}={}){
   const navWarmOptions={radii:mapId==='great-plains'?[.34,.7,1.7]:[.34,.7],limits:enemyWarmLimits(),character,villageExitCorridor:mapId==='village'&&enemyWarmLimits().length>0};
   world.warmNavigation=(signal)=>warmMapNavigationAsync(world.scene.getEngine(),world.navigation,mapId,ENEMY_ARENA_RADIUS,{...navWarmOptions,signal});
   if(!deferNavigationWarm)warmMapNavigation(world.scene.getEngine(),world.navigation,mapId,ENEMY_ARENA_RADIUS,navWarmOptions);
-  world.ground=createTerrainGround(world.scene,world.terrain,{borderExtension:plains?PLAINS_GROUND_BORDER:SCENERY_VIEW_DISTANCE,borderHeight:!plains&&!forest&&!cave?villageOutskirtsSkirtHeight:null});
+  world.ground=createTerrainGround(world.scene,world.terrain,{borderExtension:plains?PLAINS_GROUND_BORDER:SCENERY_VIEW_DISTANCE,borderHeight:!plains&&!forest&&!cave?(world.gameplayV03?villageVistaSkirtHeight:villageOutskirtsSkirtHeight):null});
   world.floorMaterial=new StandardMaterial('forest-floor-material',world.scene);
   world.floorMaterial.specularColor=Color3.Black();world.ground.material=world.floorMaterial;
   world.ground.isPickable=false;world.ground.freezeWorldMatrix();world.lighting.registerMeshes([world.ground]);

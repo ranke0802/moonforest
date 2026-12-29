@@ -4,7 +4,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {exi
 import {plainsPlacements,villagePlacements} from '../src/fixed-layouts.js';import {plainsGateAssets,settlementPlacements} from '../src/v03/settlement-scenery.js';
 import {cherryPlaces} from '../src/v03/cherry-layout.js';import {greatPlainsHeight} from '../src/great-plains-terrain.js';import {plainsToVillage,villageToPlains,VILLAGE_PLAINS_BOUNDARY as boundary} from '../src/village-plains-boundary.js';
 import {BLOSSOMS_AFTER,VILLAGE_BLOSSOMS,createVillageBlossoms} from '../src/v03/village-blossoms.js';import {PALISADE_RING,VILLAGE_WORKS} from '../src/v03/village-works.js';
-import {VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS} from '../src/village-plains-outskirts.js';import {villageLodSources} from '../src/village-lod.js';
+import {villageLodSources} from '../src/village-lod.js';
 const json=name=>JSON.parse(readFileSync(new URL('../public/assets/'+name,import.meta.url),'utf8')),plains=settlementPlacements('great-plains',plainsPlacements());
 
 test('every cherry beyond the portal stands in the village where it stands on the plains, and no other',()=>{
@@ -18,11 +18,7 @@ test('they come a moment after the village, at once for who walks north, and go 
  const road=one.road;one.dispose();assert.ok(road.disposed);one.update(9,60);assert.equal(calls.length,1);
  const two=createVillageBlossoms({world:{},scene:{},make});two.update(.016,50);assert.equal(calls.length,2);
 });
-test('the other things of the plains near the village are today\'s: what the plains gave up is not shown either',()=>{
- const here=new Set(settlementPlacements('village',[...villagePlacements(),...VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS]).map(p=>p.sourcePlacementId).filter(Boolean)),there=new Map(plains.map(p=>[p.id,p]));
- assert.ok(here.size>40);for(const id of here)assert.ok(there.has(id),id);
- for(const p of VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS)if(here.has(p.sourcePlacementId)){const v=plainsToVillage(there.get(p.sourcePlacementId));assert.ok(Math.hypot(v.x-p.x,v.z-p.z)<.05,p.id);}
-});
+// The other things beyond the gate: tests/v04-village-plains-vista.test.js.
 test('from the plains: the whole new ring round a shell that has lost its low walls, within the weight it had',()=>{
  const ring=plains.filter(p=>/^vista-v04-palisade-/.test(p.id));assert.equal(ring.length,PALISADE_RING.length);assert.ok(ring.every(p=>p.background&&!p.colliderRadius));
  for(const id of ['v04-gatehouse-north','v04-bell-tower'])assert.ok(plains.some(p=>p.id==='vista-'+id));assert.ok(VILLAGE_WORKS.length>ring.length);

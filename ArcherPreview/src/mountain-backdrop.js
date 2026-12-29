@@ -1,4 +1,5 @@
 import { Color3, Constants, Mesh, PBRMaterial, RawTexture, ShaderMaterial, Texture, Vector2, VertexData } from '@babylonjs/core';
+import { plainsToVillage } from './village-plains-boundary.js';
 const HORIZON_MOUNTAINS_URL = new URL('./v03/art/horizon-mountains.webp', import.meta.url).href;
 const MIDGROUND_FOREST_URL = new URL('./v03/art/midground-forest-ring.webp', import.meta.url).href;
 
@@ -235,6 +236,33 @@ export function buildMidgroundRingGeometry(mode = 'village') {
   return { positions, uvs, uvs2, indices };
 }
 
+// From the village's gate the woods at the far rim are those round the plains, standing where they stand there (0.4, 2026-12-29:
+// beyond the gate the ring was open and the land ended in the bare mountains). The panels of the village's own ring that are
+// wholly clear there are drawn as the far woods instead, every fourth pillar of the plains' ring in the village's metres: no
+// triangle more, and a draw call as before. All maps carry the pillars (one mesh, refilled at a change of map); only the village uses them.
+const WOODS = 12, WOODS_STEP = 4;
+export function buildMidgroundGeometry(mode = 'village') {
+  const ring = buildMidgroundRingGeometry(mode), first = ring.positions.length / 3;
+  if (mode !== 'village') {
+    for (let i = 0; i < WOODS; i++) { ring.positions.push(0, -6, 0, 0, -6, 0); ring.uvs.push(0, 0, 0, 0); ring.uvs2.push(0, 0, 0, 0); }
+    return ring;
+  }
+  const far = buildMidgroundRingGeometry('great-plains'), n = far.positions.length / 6 - 1, tiles = far.uvs[n * 4], seen = i => plainsToVillage({ x: far.positions[(i % n) * 6], z: far.positions[(i % n) * 6 + 2] });
+  // The run of the ring that lies before the gate, not the part pushed out behind the village.
+  let start = 0; while (seen(start).z > 72) start++; while (seen(start).z <= 72) start++;
+  let count = 0; while (seen(start + count).z > 72) count++;
+  start += Math.max(0, Math.floor((count - 1 - (WOODS - 1) * WOODS_STEP) / 2));
+  for (let i = 0; i < WOODS; i++) {
+    const at = start + i * WOODS_STEP, j = at % n, p = seen(at), u = far.uvs[j * 4] + (at >= n ? tiles : 0), fade = i === 0 || i === WOODS - 1 ? 0 : 1;
+    ring.positions.push(p.x, far.positions[j * 6 + 1], p.z, p.x, far.positions[j * 6 + 4], p.z); ring.uvs.push(u, 0, u, 1); ring.uvs2.push(fade, 0, fade, 0);
+  }
+  let panel = 0;
+  for (let i = 0; i < n && panel < WOODS - 1; i++) if (!ring.uvs2[i * 4] && !ring.uvs2[(i + 1) * 4]) {
+    const a = first + panel++ * 2; ring.indices.splice(i * 6, 6, a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  return ring;
+}
+
 function createPaintedHorizonBackdrop(scene, { touchDevice = false, cave = false } = {}) {
   // Infinite-distance Alpine peak cylinder: horizon-mountains.webp is 2048x768 (2.67:1).
   // Use even repeatU=6 with height=31m so broad, calm alpine ranges wrap seamlessly under
@@ -298,7 +326,7 @@ function createPaintedHorizonBackdrop(scene, { touchDevice = false, cave = false
   // Midground painted forest treeline ring: bridges warm olive 3D foreground trees with
   // cool alpine peaks, hides distant pale fog skirts, and replaces unreachable outer pop-in trees.
   const midMesh = new Mesh('forest-midground-ring', scene);
-  const midGeom = buildMidgroundRingGeometry('village');
+  const midGeom = buildMidgroundGeometry('village');
   const midData = new VertexData();
   midData.positions = midGeom.positions;
   midData.uvs = midGeom.uvs;

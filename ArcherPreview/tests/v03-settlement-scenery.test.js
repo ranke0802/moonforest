@@ -55,7 +55,7 @@ test('bear respawn, fighting shelf and chest do not have a buried rock collider;
 test('the town shows the lookout hill as the plains have it: without the four cliffs taken away there, with the others and its terrain',()=>{
   const copies=town.filter(p=>p.villagePlainsOutskirts&&p.sourcePlacementId?.startsWith('lookout-rock-'));
   assert.equal(copies.length,7);
-  const gone=copies.filter(p=>!town03.includes(p)).map(p=>p.sourcePlacementId).sort();
+  const shown=new Set(town03.map(p=>p.sourcePlacementId).filter(Boolean)),gone=copies.map(p=>p.sourcePlacementId).filter(id=>!shown.has(id)).sort();
   assert.deepEqual(gone,['lookout-rock-0','lookout-rock-1','lookout-rock-2','lookout-rock-5']);
   assert.ok(town03.includes(town.find(p=>p.asset==='village-plains-outskirts-ground')));
 });
@@ -141,10 +141,11 @@ test('0.3 outdoor vista ring keeps north gate >=120m clear, encloses forest tree
   assert.match(mid.material._shaderPath.fragmentSource,/\buImageProc\b/);
   assert.match(mid.material._shaderPath.fragmentSource,/vec3\(0\.12,\s*0\.16,\s*0\.10\)/);
 
-  // Lookout oak at z=137.7 stays 3D from village; far plains east rim trees are replaced
+  // Lookout oak at z=137.7 stays 3D from village, and so does every tree the plains draw themselves (2026-12-29); past their rim the ring does.
   const w03v={gameplayV03:true,mapId:'village'},w03p={gameplayV03:true,mapId:'great-plains'};
   assert.equal(isBackdropReplacedTree(w03v,{kind:'tree',x:13.7,z:137.7,villagePlainsOutskirts:true}),false);
-  assert.equal(isBackdropReplacedTree(w03v,{kind:'tree',x:2.2,z:159.0,villagePlainsOutskirts:true}),true);
+  assert.equal(isBackdropReplacedTree(w03v,{kind:'tree',x:2.2,z:159.0,villagePlainsOutskirts:true}),false);
+  assert.equal(isBackdropReplacedTree(w03v,{kind:'tree',x:5.2,z:290.0,villagePlainsOutskirts:true}),true);
   assert.equal(isBackdropReplacedTree(w03p,{kind:'tree',id:'forest-east-84',asset:'tree-01-round-oak',x:112,z:-28}),true);
   assert.equal(isBackdropReplacedTree(w03p,{kind:'tree',id:'forest-north-6',asset:'forest-01-sickly-oak',x:114,z:-77}),false);
 });

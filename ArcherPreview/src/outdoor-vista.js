@@ -1,7 +1,7 @@
 import {VILLAGE_PLAINS_BOUNDARY as boundary} from './village-plains-boundary.js';
 import {PLAINS_RADIUS} from './great-plains-layout-base.js';
 import {greatPlainsHeight} from './great-plains-terrain.js';
-import {MOUNTAIN_RIDGE_LAYOUT,buildMidgroundRingGeometry} from './mountain-backdrop.js';
+import {MOUNTAIN_RIDGE_LAYOUT,buildMidgroundGeometry} from './mountain-backdrop.js';
 
 export const PLAINS_VISTA_FAR=1024;
 export const VILLAGE_MOUNTAIN_SCALE=Object.freeze([1.9,1.3,1.9]);
@@ -47,6 +47,16 @@ export function villageVistaPositions(source){
  return out;
 }
 
+// The mountains stand lower over the village's roofs than over the open plains. On the road out they rise to the height they have
+// on the other side, with the fog that opens there (remaster-theme.js updateVillageNorthVista: villageVistaScale 1 → 1.75), so
+// that nothing jumps at the line. Called with the scenery's own update; writes only when the step changes.
+const PEAKS=Object.freeze({village:.90,plains:1.10}),VISTA_OPEN=1.75;
+export const villageVistaShare=world=>world.mapId==='village'&&world.villageVistaScale>1?Math.min(1,(world.villageVistaScale-1)/(VISTA_OPEN-1)):0;
+export function followVillageVista(world){
+ const mesh=world.mountains;if(world.mapId!=='village'||!mesh?.metadata?.paintedPanorama)return;
+ const height=PEAKS.village+(PEAKS.plains-PEAKS.village)*villageVistaShare(world);if(Math.abs(mesh.scaling.y-height)>1e-6)mesh.scaling.y=height;
+}
+
 const states=new WeakMap();
 export function configureOutdoorVista(world,{village=true,plains=false,villageNotch=village}={}){
  const mesh=world.mountains;
@@ -54,18 +64,19 @@ export function configureOutdoorVista(world,{village=true,plains=false,villageNo
   const mode=plains?'great-plains':villageNotch?'village':'monster-forest';
   mesh.unfreezeWorldMatrix();
   // Infinite-distance Alpine peak cylinder: tuned elevation per map so generous sky opens above roofs & treetops.
-  if(plains)mesh.scaling.set(1,1.10,1);
-  else if(villageNotch)mesh.scaling.set(1,0.90,1);
+  if(plains)mesh.scaling.set(1,PEAKS.plains,1);
+  else if(villageNotch)mesh.scaling.set(1,PEAKS.village,1);
   else mesh.scaling.set(1,0.96,1);
   mesh.rotation.y=plains?boundary.yaw:0;
 
   const mid=mesh.metadata.midgroundRing;
   if(mid&&!mid.isDisposed?.()){
    if(mid.metadata?.mode!==mode){
-    const g=buildMidgroundRingGeometry(mode);
+    const g=buildMidgroundGeometry(mode);
     mid.setVerticesData('position',g.positions,false);
     mid.setVerticesData('uv',g.uvs,false);
     mid.setVerticesData('uv2',g.uvs2,false);
+    mid.setIndices(g.indices);
     mid.refreshBoundingInfo();
     mid.metadata.mode=mode;
    }

@@ -16,6 +16,8 @@ import {PLAINS_CLEARINGS,PLAINS_ROUTES,PLAINS_STREAM} from '../great-plains-layo
 import {FOREST_CLEARINGS,FOREST_ROUTES} from '../monster-forest-layout.js';
 import {VILLAGE_GROUND_ROUTES,sampleGroundCurve} from '../village-ground-layout.js';
 import {onVillageFloor} from './village-works.js';
+import {villageToPlains} from '../village-plains-boundary.js';
+import {VISTA_GROUND,vistaNetHeight,vistaNetReady} from './village-plains-vista.js';
 import {createBossPreparation} from '../boss-preparation.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 
@@ -127,7 +129,10 @@ void main(void){
   }
   vec3 gCol=vec3(0.32,0.40,0.22);
   if(uHasGroundMap>0.5){
-    vec2 gUv=vec2((baseWorld.x+uTerrainBounds.x)*uTerrainBounds.y,(baseWorld.z+uTerrainBounds.x)*uTerrainBounds.y);
+    vec2 gAt=baseWorld.xz;
+    // Past the edge of the village's picture of its ground there is only its last row, drawn out: the green beside the road instead.
+    if(gAt.y>uTerrainBounds.x-0.6)gAt=vec2(gAt.x+(gAt.x<0.0?-9.0:9.0),uTerrainBounds.x-3.0-mod(gAt.y,5.0));
+    vec2 gUv=vec2((gAt.x+uTerrainBounds.x)*uTerrainBounds.y,(gAt.y+uTerrainBounds.x)*uTerrainBounds.y);
     gUv.y=gUv.y*uGroundUvScale.x+uGroundUvScale.y;
     vec4 gSample=texture2D(uGroundMap,clamp(gUv,0.002,0.998));
     gCol=gSample.rgb;
@@ -265,7 +270,10 @@ void main(void){
   }
   vec3 gCol=vec3(0.32,0.40,0.22);
   if(uHasGroundMap>0.5){
-    vec2 gUv=vec2((baseWorld.x+uTerrainBounds.x)*uTerrainBounds.y,(baseWorld.z+uTerrainBounds.x)*uTerrainBounds.y);
+    vec2 gAt=baseWorld.xz;
+    // Past the edge of the village's picture of its ground there is only its last row, drawn out: the green beside the road instead.
+    if(gAt.y>uTerrainBounds.x-0.6)gAt=vec2(gAt.x+(gAt.x<0.0?-9.0:9.0),uTerrainBounds.x-3.0-mod(gAt.y,5.0));
+    vec2 gUv=vec2((gAt.x+uTerrainBounds.x)*uTerrainBounds.y,(gAt.y+uTerrainBounds.x)*uTerrainBounds.y);
     gUv.y=gUv.y*uGroundUvScale.x+uGroundUvScale.y;
     vec4 gSample=texture2D(uGroundMap,clamp(gUv,0.002,0.998));
     gCol=gSample.rgb;
@@ -597,6 +605,12 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     }else if(mapId==='monster-forest'){
       if(x*x+z*z>74*74)return NaN;
       if(onForestRoad(x,z))return NaN;
+    }else if(mapId==='village'&&z>VISTA_GROUND.minZ+.5){
+      // Beyond the gate it grows as on the plains (0.4, 2026-12-29): off their roads, on their ground.
+      const p=villageToPlains({x,z});
+      if(p.x*p.x+p.z*p.z>102*102||onPlainsRoad(p.x,p.z)||nearPlainsStream(p.x,p.z))return NaN;
+      const y=vistaNetHeight(x,z);
+      return Math.abs(vistaNetHeight(x+0.8,z)-y)>0.58||Math.abs(vistaNetHeight(x,z+0.8)-y)>0.58?NaN:y;
     }else if(mapId==='village'){
       // Cover the entire village AND the north-gate exit corridor out to z=79.5 so grass
       // and wildflowers continue seamlessly across the plains boundary without a bare strip.
@@ -627,7 +641,9 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     if(existing)return existing;
     const x0=cx*chunkSize,z0=cz*chunkSize;
     const densityBoost=mapId==='village'?0.96:mapId==='monster-forest'?0.88:1.0;
-    const gTarget=Math.round(grassPerChunk*densityBoost);
+    // Phones: beyond the gate, with trees and rocks standing there too, one tuft in five is left out.
+    const beyondGate=mapId==='village'&&z0>=80&&touch?0.8:1;
+    const gTarget=Math.round(grassPerChunk*densityBoost*beyondGate);
     // Natural meadow clustering: 6 patch centers per 8x8m chunk, stored in round-robin
     // patch-interleaved order so even mild density scaling keeps all 6 patches evenly populated
     // instead of wiping half the chunk's patches!
@@ -703,7 +719,9 @@ export function createV03NatureMeadow(world,{ios=false}={}){
     chunkCache.set(key,val);
   }
 
+  let waitsForVista=false;
   function rebuildAround(px,pz,fwdX,fwdZ,force=false){
+    if(waitsForVista&&vistaNetReady()){waitsForVista=false;pendingChunks=true;}
     const cx=Math.floor(px/chunkSize),cz=Math.floor(pz/chunkSize);
     const moved=cx!==lastChunkX||cz!==lastChunkZ;
     // Also refresh when the camera rotates noticeably (>= ~18 deg) so the forward cone
@@ -739,6 +757,9 @@ export function createV03NatureMeadow(world,{ios=false}={}){
       let chunk=chunkCache.get(key);
       if(chunk){
         touchChunk(key,chunk);
+      }else if(mapId==='village'&&wz-halfChunk>VISTA_GROUND.minZ&&!vistaNetReady()){
+        // The ground beyond the gate is still on its way: its grass comes with it.
+        waitsForVista=true;continue;
       }else{
         if(builtNew>0&&budgetMs<Infinity){
           const elapsedMs=(typeof performance!=='undefined'?performance.now():Date.now())-startMs;

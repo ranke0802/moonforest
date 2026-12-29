@@ -1,4 +1,4 @@
-import {Color3,Material,MaterialPluginBase,StandardMaterial} from '@babylonjs/core';
+import {AbstractMesh,Color3,Material,MaterialPluginBase,StandardMaterial,SubMesh,VertexData} from '@babylonjs/core';
 import {VillageGroundDetail} from './village-ground.js';
 import {VillageGroundShade} from './village-toon.js';
 
@@ -24,7 +24,26 @@ export function isVillagePlainsOutskirtsGround(config){return config?.surfaceSty
 // loads, before toon/lighting/shader preparation. No fetch, observer or texture
 // clone is added. The container owns replacements and its original glTF albedo;
 // the existing world-floor owner alone releases the borrowed packed detail.
-export function applyVillagePlainsOutskirtsGround(world,container,{config}={}){
+// net (0.4, v03/village-plains-vista.js): the plains' ground as far as it is seen from the gate, in the village's metres; it takes
+// the place of the shipped piece's own, whose place (its bounding box's foot) the meshes keep.
+function weaveGround(mesh,net,place){
+ const data=new VertexData(),positions=new Float32Array(net.positions);
+ for(let i=0;i<positions.length;i+=3){positions[i]-=place.x;positions[i+1]-=place.elevation-.025;positions[i+2]-=place.z;}
+ data.positions=positions;data.normals=net.normals;data.uvs=net.uvs;data.indices=net.indices;data.applyToMesh(mesh,false);mesh.refreshBoundingInfo();
+}
+// The village's floor is one mesh of 51,200 triangles, drawn whole wherever one looked. In strips across the road (its rows run
+// from the north to the south) the part behind the eye is left out: from the gate 38,400 of them, which pay for what stands beyond it.
+export const FLOOR_CUTS=Object.freeze([40,0]);
+export function stripFloor(ground,cuts=FLOOR_CUTS){
+ const total=ground?.getTotalIndices?.()??0,vertices=ground?.getTotalVertices?.()??0,side=Math.round(Math.sqrt(vertices));
+ if(!total||ground.subMeshes?.length!==1||side*side!==vertices||total!==(side-1)*(side-1)*6)return false;
+ const p=ground.getVerticesData('position'),row=(side-1)*6,starts=[0];if(!(p[2]>p[(side-1)*side*3+2]))return false;
+ for(const cut of cuts)for(let j=1;j<side-1;j++)if(p[j*side*3+2]<=cut+1e-6){if(j>starts.at(-1))starts.push(j);break;}
+ if(starts.length<2)return false;
+ // By the box, not by the sphere round it (Babylon's default): the sphere of a strip 370 m wide is everywhere.
+ ground.cullingStrategy=AbstractMesh.CULLINGSTRATEGY_STANDARD;ground.releaseSubMeshes();starts.forEach((from,i)=>{const to=starts[i+1]??side-1;new SubMesh(0,from*side,(to-from+1)*side,from*row,(to-from)*row,ground);});return true;
+}
+export function applyVillagePlainsOutskirtsGround(world,container,{config,net=null}={}){
  if(!isVillagePlainsOutskirtsGround(config))return false;
  const detail=world.floorMaterial?.pluginManager?.getPlugin('MoonforestGroundDetail')?.texture;
  if(!detail||!world.lighting)throw new Error('대평원 외경 지면보다 마을 바닥 재질을 먼저 준비해야 합니다.');
@@ -49,10 +68,16 @@ export function applyVillagePlainsOutskirtsGround(world,container,{config}={}){
    replacements.set(original,material);
   }
   mesh.material=material;mesh.metadata={...mesh.metadata,villageOutskirtsGround:true,villageNoOutline:true,villageNoShadowCaster:true};
+  const place=net&&config.vistaGround?world.placements?.find(p=>p.asset==='village-plains-outskirts-ground'):null;if(place)weaveGround(mesh,net,place);
+  // The piece is wound like the floor it was cut from, but a glTF mesh is taken to be wound the other way, and this material,
+  // unlike the file's two-sided one, draws front faces only: from November to 2026-12-29 nothing of it was seen but the backs of
+  // the steepest slopes, and the village's drawn-out floor stood in for the plains.
+  if(world.ground)mesh.sideOrientation=world.ground.sideOrientation;
   // Village's yaw=0 blue-rim directional light hits the -Z-facing lookout hill head-on,
   // washing the slope chalky pale compared to Great Plains' yaw=1.166 lighting.
   const rimExcluded=world.lighting?.rim?.excludedMeshes;
   if(Array.isArray(rimExcluded)&&!rimExcluded.includes(mesh))rimExcluded.push(mesh);
  }
+ if(net&&config.vistaGround)stripFloor(world.ground);
  return true;
 }

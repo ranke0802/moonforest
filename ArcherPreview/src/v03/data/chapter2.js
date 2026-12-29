@@ -21,6 +21,8 @@ import {IDLE,OBJECTIVES,TIP_TEXT,LESSON_TEXT,TITLES,WORDS} from './chapter2/text
 // PARTY: who stands in the world from that step on, whose light it is, the hour, the weather.
 const LANG={ko:0,en:1,ja:2,zh:3,vi:4};
 export const LINES=Object.freeze({...ACT1,...ACT2,...ACT3,...ACT4,...SUMMER_LINES,...IDLE});
+// Pictures for a line between two scenes that used to stand on black (user 2026-12-29): shown while it is told, no page of their own in the gallery, which has one per scene under its quest's name.
+const BRIDGES=new Set(['evening-ward','scarf-dawn','doze-dawn','full-moon-eve','torches','winter-vigil','winter-mouth','wolves-road','held-hand']);
 const PAINTINGS=Object.freeze({
  'spring-wagon':new URL('../chapter2/spring-wagon.webp',import.meta.url).href,
  'first-aid':new URL('../chapter2/first-aid.webp',import.meta.url).href,
@@ -140,7 +142,7 @@ export function elenaJournal(lang){
   for(const row of rows){
    if(!Array.isArray(row)){const {crop:look,fx:show,...rest}=row;if(look!==undefined){crop=look;fx=null;}if(show!==undefined)fx=show;if(Object.keys(rest).length)cue={...cue,...rest};continue;}
    const [who,picture,...texts]=row;
-   lines.push({who,text:texts[i],...(typeof picture==='string'?{illustration:PAINTINGS[picture],...(crop?{crop}:{}),...(fx?{fx}:{})}:picture===1?{face:'saint',...(texts[0].startsWith('(')?{self:true}:{})}:{}),...(cue?{cue}:{})});cue=null;
+   lines.push({who,text:texts[i],...(typeof picture==='string'?{illustration:PAINTINGS[picture],...(BRIDGES.has(picture)?{bridge:true}:{}),...(crop?{crop}:{}),...(fx?{fx}:{})}:picture===1?{face:'saint',...(texts[0].startsWith('(')?{self:true}:{})}:{}),...(cue?{cue}:{})});cue=null;
   }
   return lines;
  };

@@ -68,7 +68,7 @@ test('E23, the edge of the forest: all four who come are seen from the first fra
  const f=await field(t,'E23/edge'),{g,battle,hero}=f;await g.until(()=>g.party.ready);
  // As she comes in: near enough for the two of the camp who live there, not yet for the raid.
  hero.position.set(4,0,44);assert.ok(await f.until(()=>battle.encounters.some(foe=>foe.id==='trail-scouts-0')&&battle.encounters.some(foe=>foe.id==='trail-scouts-1')),'the scouts of the camp stand on this very spot');
- await f.frames(4);for(const foe of battle.encounters){assert.equal(foe.storyHold,GONE,foe.id);assert.equal(drawn(foe),false);assert.ok(Math.abs(foe.actor.position.y)<1,'where it stood');}
+ assert.ok(await f.until(()=>['trail-scouts-0','trail-scouts-1'].every(id=>[...f.stats.foes].some(foe=>foe.id===id)),300),'both are awake there');await f.frames(4);for(const foe of battle.encounters){assert.equal(foe.storyHold,GONE,foe.id);assert.equal(drawn(foe),false);assert.ok(Math.abs(foe.actor.position.y)<1,'where it stood');}
  hero.position.set(3.6,0,33);assert.ok(await f.until(()=>battle.encounters.filter(foe=>foe.raider).length===3),'three at once');
  const volley=createVolley({foes:()=>battle.encounters,chest:(foe,out)=>{out.x=foe.actor.position.x;out.y=1;out.z=foe.actor.position.z;return out;},circles:{front(){},pour(){}},shoot(){}});
  const aimed=()=>{const p=hero.position;for(let s=0;s<=1.3;s+=1/30){volley.hold({x:p.x,y:1.2,z:p.z},Math.PI,s);volley.update(1/30);}const got=volley.rows.slice(0,volley.count).map(row=>row.foe).filter(Boolean);volley.reset();return got;};
