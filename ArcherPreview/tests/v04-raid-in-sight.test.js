@@ -73,7 +73,7 @@ test('E23, the edge of the forest: all four who come are seen from the first fra
  const volley=createVolley({foes:()=>battle.encounters,chest:(foe,out)=>{out.x=foe.actor.position.x;out.y=1;out.z=foe.actor.position.z;return out;},circles:{front(){},pour(){}},shoot(){}});
  const aimed=()=>{const p=hero.position;for(let s=0;s<=1.3;s+=1/30){volley.hold({x:p.x,y:1.2,z:p.z},Math.PI,s);volley.update(1/30);}const got=volley.rows.slice(0,volley.count).map(row=>row.foe).filter(Boolean);volley.reset();return got;};
  let falls=0;for(let i=0;i<4;i++){
-  assert.ok(await f.until(()=>battle.encounters.some(foe=>foe.raider&&canStrike(foe)&&Math.hypot(foe.actor.position.x-hero.position.x,foe.actor.position.z-hero.position.z)<14)),'number '+(i+1));
+  assert.ok(await f.until(()=>battle.encounters.some(foe=>foe.raider&&canStrike(foe)&&Math.hypot(foe.actor.position.x-hero.position.x,foe.actor.position.z-hero.position.z)<14)),'number '+(i+1));await f.frames(1);/* a frame of the game after it has arrived */
   const got=aimed();assert.ok(got.length>0&&got.every(foe=>foe.raider&&seen(foe)),'her light goes for those of the raid alone: '+got.map(foe=>foe.id));
   // Looking away and back between two of them.
   if(i===1){f.look(false);await f.frames(20);for(const foe of battle.encounters)if(foe.active)assert.equal(foe.renderVisible,false);assert.deepEqual(aimed(),[],'beyond the end of the view');f.look(true);await f.frames(2);}
