@@ -12,6 +12,8 @@ import {PET_MODELS} from './village-pet-assets.js';
 import {closeCracks} from './net-cracks.js';
 import {blockBodies} from './body-block.js';
 import {createPetPose,petState} from './pet-pose.js';
+import {villageTravelLimit} from '../village-ground-layout.js';
+import {ARENA_RADIUS} from '../world-limits.js';
 import {FOLLOW,placeAside,placeBehind,placeUnseen} from './pet-place.js';
 
 export const VILLAGE_PETS = Object.freeze([
@@ -145,9 +147,11 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
   }
   // ----- those that follow -----
   const circles=[],before={x:0,z:0},next={x:0,z:0},foe={x:0,z:0},NOBODY=Object.freeze([]);let trail=0,trailX=NaN,trailZ=NaN,standing=0,pace=0,fight=false,away=false,cut=false,count=0,viewed=false;
-  const terrain=(x,z)=>world.terrain?.heightAt?.(x,z)??0,eye=()=>world.camera?.globalPosition??null,apart=(p,x,z)=>{for(const other of residents)if(other!==p&&other.visual&&!other.unseen&&other.mode!=='gone'&&(other.x-x)**2+(other.z-z)**2<(p.config.radius+other.config.radius+.2)**2)return false;return true;},openAt=p=>(x,z)=>{next.x=x;next.z=z;return world.navigation.free(next,p.config.radius)&&!keepsOut(x,z,PET_ROOM+p.config.radius)&&apart(p,x,z);};
+  const terrain=(x,z)=>world.terrain?.heightAt?.(x,z)??0,eye=()=>world.camera?.globalPosition??null,apart=(p,x,z)=>{for(const other of residents)if(other!==p&&other.visual&&!other.unseen&&other.mode!=='gone'&&(other.x-x)**2+(other.z-z)**2<(p.config.radius+other.config.radius+.2)**2)return false;return true;},openAt=p=>(x,z)=>{next.x=x;next.z=z;return world.navigation.free(next,p.config.radius,reach(next))&&!keepsOut(x,z,PET_ROOM+p.config.radius)&&apart(p,x,z);};
   const look=()=>{if(!viewed){view.prepare(world,false);viewed=true;}},seen=(x,z)=>{look();return !view.hidden(x,terrain(x,z)+.4,z,.9);};
   const follower=p=>p.mode==='with';
+  // As far as she goes herself: out of the gate and down the road too (it stopped at the village's own circle, 48 m, and she went the last twenty alone).
+  const reach=at=>world.mapId==='village'?villageTravelLimit(at,ARENA_RADIUS):undefined;
   // Everybody it is not to walk through: her, the people, the one who goes with her, monsters, the others of its kind.
   function round(p){
     let n=0;const own=p.config.radius,put=(x,z,room)=>{circles[n*3]=x;circles[n*3+1]=z;circles[n*3+2]=room;n++;};
@@ -167,11 +171,11 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
       let k=0,best=Infinity;for(let i=0;i<n;i++){const q=Math.hypot(circles[i*3]-p.x,circles[i*3+1]-p.z)-circles[i*3+2];if(q<best){best=q;k=i;}}
       const ax=circles[k*3]-before.x,az=circles[k*3+1]-before.z,l=Math.hypot(ax,az)||1,side=(ax*dz-az*dx)>0?1:-1;p.x=before.x+(az/l*side*-1)*step*.8+(p.x-before.x)*.2;p.z=before.z+(ax/l*side)*step*.8+(p.z-before.z)*.2;blockBodies(p,before,circles,n);
     }
-    world.navigation.constrain?.(p,before,p.config.radius);return Math.hypot(p.x-before.x,p.z-before.z);
+    world.navigation.constrain?.(p,before,p.config.radius,reach(before));return Math.hypot(p.x-before.x,p.z-before.z);
   }
   // Somebody has walked up to it: out of her way.
   function giveWay(p){
-    const n=round(p);for(let i=0;i<n;i++){const dx=p.x-circles[i*3],dz=p.z-circles[i*3+1],d=Math.hypot(dx,dz),room=circles[i*3+2];if(d>=room-.004)continue;before.x=p.x;before.z=p.z;const by=Math.min(room-d,.05);p.x+=(d>1e-4?dx/d:1)*by;p.z+=(d>1e-4?dz/d:0)*by;world.navigation.constrain?.(p,before,p.config.radius);}
+    const n=round(p);for(let i=0;i<n;i++){const dx=p.x-circles[i*3],dz=p.z-circles[i*3+1],d=Math.hypot(dx,dz),room=circles[i*3+2];if(d>=room-.004)continue;before.x=p.x;before.z=p.z;const by=Math.min(room-d,.05);p.x+=(d>1e-4?dx/d:1)*by;p.z+=(d>1e-4?dz/d:0)*by;world.navigation.constrain?.(p,before,p.config.radius,reach(before));}
   }
   // Out of sight behind the lens; when there is no such place it waits where it is, unseen.
   function setDown(p){

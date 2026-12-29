@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setImmediate as loaded} from 'node:timers/promises';
 import {villageObstacles} from '../src/village-layout.js';
+import {setEnemyTravelRule} from '../src/world-limits.js';
+import {clampVillageExit} from '../src/map-travel.js';
+import {VILLAGE_EXIT_LIMIT,villageTravelLimit} from '../src/village-ground-layout.js';
 import {VillageNavigation} from '../src/village-navigation.js';
 import {createVillagePets,VILLAGE_PETS} from '../src/v03/village-pets.js';
 import {FOLLOW,placeAside,placeBehind,placeUnseen} from '../src/v03/pet-place.js';
@@ -78,4 +81,13 @@ test('sent home it walks home and lives there as before; called, it comes along;
  s.bonds.stay('adventurer-dog',false);await s.wait(4);assert.equal(dog.mode,'with');assert.ok(flat(dog,s.player)<4);s.pets.dispose();
  const out=stage({ids:['scarf-cat','map-mouse'],outside:true});await out.wait(3);assert.deepEqual([...out.drawn.keys()].sort(),['map-mouse','scarf-cat']);assert.equal(seen(out),2);
  out.bonds.stay('scarf-cat',true);await out.wait(20);assert.deepEqual(out.freed,['scarf-cat'],'out of sight it is let go');assert.equal(out.by('scarf-cat').mode,'gone');out.pets.dispose();
+});
+
+// Found on 2026-12-29 while filming: at the gate all four stood still on the village's own circle, 48 m, and she went down the road without them.
+test('out of the gate and down the road they stay with her, to where the plains begin',async t=>{
+ // As main.js has it for everybody who walks there.
+ setEnemyTravelRule({limit:(position,normal)=>villageTravelLimit(position,normal+.5)-.5,clamp:clampVillageExit,outside:(point,limit)=>limit>48&&Math.hypot(point.x,point.z)>48&&villageTravelLimit(point,0)===0,warmLimits:()=>[VILLAGE_EXIT_LIMIT-.5]});t.after(()=>setEnemyTravelRule(null));
+ const s=stage({at:{x:.3,z:24}});s.world.mapId='village';await s.wait(3);assert.equal(seen(s),4);let far=0;
+ await s.go(.3,66,4.9,()=>{if(s.player.z>53)for(const p of s.pets.residents)if(s.drawn.get(p.config.id)?.visible)far=Math.max(far,flat(p,s.player));});await s.wait(2);
+ for(const p of s.pets.residents)assert.ok(p.z>58&&flat(p,s.player)<6&&s.drawn.get(p.config.id).visible,`${p.config.id} at ${p.x.toFixed(1)},${p.z.toFixed(1)}`);assert.ok(far<7,'beyond the gate, the farthest '+far.toFixed(1));
 });
