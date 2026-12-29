@@ -2065,7 +2065,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   }else if(shot===5){
    // The warrior jerks awake in the bed (the horse's scream).
    const seat=seatAt(W0),B=ground+BED;
-   frameEye(seat.x+fx*1.1+rx*.4,B+1.08+jolt,seat.z+fz*1.1+rz*.4,seat.x,B+.78+jolt*.5,seat.z);
+   // Down to her lap, her head in the upper third (user 2026-12-29: her face stood in the very middle, cut at the shoulders).
+   frameEye(seat.x+fx*1.3+rx*.46,B+.98+jolt,seat.z+fz*1.3+rz*.46,seat.x,B+.58+jolt*.5,seat.z);
   }else if(shot===6){
    // From the front quarter: the horse goes down, the driver is thrown clear ahead and the wagon goes over.
    // 2026-12-23: it was seen from 13 m off and 6 m up by a camera that stood still, the wagon a fifth of the picture high,

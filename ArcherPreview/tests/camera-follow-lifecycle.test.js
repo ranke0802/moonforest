@@ -34,7 +34,8 @@ const bootSource=between('  cameraFollow=new CameraFollow(','  world.villageOver
 const deathSource=source.split('\n').find(line=>line.startsWith('const deathScreen=setupDeathScreen('));
 assert.ok(deathSource);
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`);
-const saved=()=>{const values=new Map(),writes=[];return {writes,getItem:key=>values.get(key),setItem(key,value){values.set(key,value);writes.push({key,value});}};};
+// The view at the height of the head is measured here: "upper body when zoomed in" (on by default since 2026-12-29) is off.
+const saved=()=>{const values=new Map([['moonforest-camera-motion-follow-v1','{"zoomUpperBody":false,"view":2}']]),writes=[];return {writes,getItem:key=>values.get(key),setItem(key,value){values.set(key,value);writes.push({key,value});}};};
 const noop=()=>{};
 const results=[];
 

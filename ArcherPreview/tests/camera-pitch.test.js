@@ -73,7 +73,7 @@ test('the actual main paused-render and settings callbacks correct the eye befor
  const {engine,scene,camera,pitch,input}=fixture(t),actor=new TransformNode('paused-player',scene),source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
  const start=source.indexOf('function syncCameraFocus('),renderStart=source.indexOf('function render(dt)',start),renderEnd=source.indexOf('  elapsed += dt;',renderStart);
  const focusFunction=source.slice(start,renderStart),pausedRender=source.slice(renderStart,renderEnd)+'}';let fogCalls=0,hudCalls=0,lootCalls=0;
- const follow=new CameraFollow();follow.update({followMotion:true});
+ const follow=new CameraFollow();follow.update({followMotion:true,zoomUpperBody:false});
  // Main module state at its declared defaults. jumpPose stays null until a 0.3 warrior with a jump lift loads,
  // so syncCameraFocus takes the plain chin focus measured here.
  const main=new Function('actor','cameraPitch','cameraFollow','boss','elenaReview','input','world','isVillage','villageOverview','Vector3','mapDeparture','screenProjection','updateHealthBars','goldLootView','syncCaveFog','updateStaminaNotice','contextRecovery','setFrameWorkContext','engine',

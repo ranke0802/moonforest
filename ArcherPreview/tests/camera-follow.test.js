@@ -23,7 +23,7 @@ test('distant enemies cannot drag the player off screen in the expanded arena',(
 });
 
 test('mounted close zoom follows the seated head while the wide view uses the regular anchor',()=>{
- const follow=new CameraFollow(),actor={position:new Vector3(4,1,2)};
+ const follow=new CameraFollow(),actor={position:new Vector3(4,1,2)};follow.update({zoomUpperBody:false});
  const head={absolutePosition:new Vector3(4.1,3.42,1.95),computeWorldMatrix(){}};
  const far=follow.focus(actor,head,null,9,true).clone();
  const near=follow.focus(actor,head,null,1.7,true).clone();

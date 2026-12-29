@@ -13,6 +13,9 @@ export function playerChinTarget(actor,head){
   return actor.position.add(new Vector3(0,playerDimensions(actor).chinHeight,0));
 }
 
+// On by default since 2026-12-29 (user: her face in the very middle and nothing below the shoulders is a stuffy picture; as with Elena the upper body is to be
+// seen). What was saved before then says nothing about it: the box was only ever off because that was the default.
+const VIEW=2;
 // Camera distances (metres) between which "upper body when zoomed in" takes over: untouched at the first, whole at the second.
 export const UPPER_BODY=Object.freeze({from:9,full:4});
 const near=(radius,from,full)=>{const t=Math.max(0,Math.min(1,(from-radius)/(from-full)));return t*t*(3-2*t);};
@@ -21,13 +24,13 @@ const near=(radius,from,full)=>{const t=Math.max(0,Math.min(1,(from-radius)/(fro
 // authored below it in the rig, so a fixed world-height focus excludes them.
 export class CameraFollow {
   constructor({storage,key='moonforest-camera-motion-follow-v1'}={}){
-    this.storage=storage;this.key=key;this.settings={followMotion:false,zoomUpperBody:false,backpedal:true};this.center=new Vector3();
-    try{const saved=JSON.parse(storage?.getItem(key)??'null');for(const name of Object.keys(this.settings))if(typeof saved?.[name]==='boolean')this.settings[name]=saved[name];}catch{/* Use the stable default when storage is unavailable. */}
+    this.storage=storage;this.key=key;this.settings={followMotion:false,zoomUpperBody:true,backpedal:true};this.center=new Vector3();
+    try{const saved=JSON.parse(storage?.getItem(key)??'null');for(const name of Object.keys(this.settings))if(typeof saved?.[name]==='boolean'&&(name!=='zoomUpperBody'||saved.view===VIEW))this.settings[name]=saved[name];}catch{/* Use the stable default when storage is unavailable. */}
   }
   update(patch){
     for(const [name,value] of Object.entries(patch))if(!(name in this.settings)||typeof value!=='boolean')throw new TypeError('Invalid camera motion follow');
     Object.assign(this.settings,patch);
-    try{this.storage?.setItem(this.key,JSON.stringify(this.settings));}catch{/* Session preference still applies. */}
+    try{this.storage?.setItem(this.key,JSON.stringify({...this.settings,view:VIEW}));}catch{/* Session preference still applies. */}
   }
   focus(actor,head,enemyPosition=null,radius=Infinity,mounted=false){
     const size=playerDimensions(actor);this.stableFocusHeight=size.stableFocusHeight;

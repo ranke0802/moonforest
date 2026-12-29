@@ -40,7 +40,7 @@ test('actual V6 running, jumping judgment and rolling poses keep a stable center
  t.after(()=>loader.dispose());const actor=new TransformNode('stable-player',scene);actor.scaling.setAll(config.scale);actor.position.set(29,6,-25.5);
  for(const node of new Set([...asset.meshes,...asset.transformNodes]))if(!node.parent)node.parent=actor;
  const nodes=orderPoseNodes([...asset.meshes,...asset.transformNodes]),head=asset.transformNodes.find(n=>n.name==='mixamorig:Head'),animator=new CharacterAnimator(asset.animationGroups,config.animations);assert.ok(head);t.after(()=>animator.dispose());
- const camera=new ArcRotateCamera('actual-game-camera',1.1,1.18,8.5,Vector3.Zero(),scene),follow=new CameraFollow(),pitch=new CameraPitch(camera,{warrior:true}),world={scene,camera};
+ const camera=new ArcRotateCamera('actual-game-camera',1.1,1.18,8.5,Vector3.Zero(),scene),follow=new CameraFollow(),pitch=new CameraPitch(camera,{warrior:true}),world={scene,camera};follow.update({zoomUpperBody:false});
  camera.inputs.clear();const sync=bindMainFocus({actor,head,follow,pitch,world,boss:{nearestTarget:()=>({actor:{position:new Vector3(35,6,-20)}})}});
  const heights=[];let poses=0;
  for(const state of ['run','judgment','dodge'])for(let frame=0;frame<=40;frame++){
@@ -59,7 +59,7 @@ test('actual V6 running, jumping judgment and rolling poses keep a stable center
 
 test('real camera option defaults unchecked, persists independently and updates a paused camera immediately',t=>{
  const dom=parseHTML(readFileSync(new URL('../index.html',import.meta.url),'utf8')),previous=globalThis.document;globalThis.document=dom.document;t.after(()=>{globalThis.document=previous;});setupSettingsPanel();
- const engine=new NullEngine(),scene=new Scene(engine),actor=new TransformNode('settings-player',scene),camera=new ArcRotateCamera('settings-camera',.8,1.18,8.5,Vector3.Zero(),scene),pitch=new CameraPitch(camera,{warrior:true}),saved=storage(),follow=new CameraFollow({storage:saved});t.after(()=>{scene.dispose();engine.dispose();});
+ const engine=new NullEngine(),scene=new Scene(engine),actor=new TransformNode('settings-player',scene),camera=new ArcRotateCamera('settings-camera',.8,1.18,8.5,Vector3.Zero(),scene),pitch=new CameraPitch(camera,{warrior:true}),saved=storage(),follow=new CameraFollow({storage:saved});t.after(()=>{scene.dispose();engine.dispose();});follow.update({zoomUpperBody:false});
  let invalidations=0;const sync=bindMainFocus({actor,follow,pitch,world:{scene,camera}}),controls=setupCameraFollowControls(follow,{doc:dom.document,onChange:()=>{sync(0,{snap:true});invalidations++;}}),input=dom.document.getElementById('camera-follow-motion');
  assert.equal(input.checked,false);assert.equal(input.closest('details').querySelector('summary').textContent,'화면 · 카메라');assert.match(input.parentElement.textContent,/캐릭터 모션 따라가기/);
  sync(0,{snap:true});near(camera.target.y,1.5);const radius=camera.radius,alpha=camera.alpha,beta=camera.beta;
@@ -69,11 +69,16 @@ test('real camera option defaults unchecked, persists independently and updates 
  const denied=new CameraFollow({storage:{getItem(){throw Error('denied');},setItem(){throw Error('denied');}}});denied.update({followMotion:true});assert.equal(denied.settings.followMotion,true);assert.throws(()=>denied.update({followMotion:1}),TypeError);
 });
 
-test('zoomed in on the upper body: an option, off by default, gradual, and nothing from a distance',t=>{
+test('zoomed in on the upper body: on by default, gradual, and nothing from a distance',t=>{
  const dom=parseHTML(readFileSync(new URL('../index.html',import.meta.url),'utf8')),previous=globalThis.document;globalThis.document=dom.document;t.after(()=>{globalThis.document=previous;});setupSettingsPanel();
  const engine=new NullEngine(),scene=new Scene(engine),actor=new TransformNode('zoom-player',scene),saved=storage(),follow=new CameraFollow({storage:saved});t.after(()=>{scene.dispose();engine.dispose();});actor.metadata={playerDimensions:WARRIOR_DIMENSIONS};
  const at=radius=>follow.focus(actor,null,null,radius).y,head=WARRIOR_DIMENSIONS.stableFocusHeight;let changed=0;setupCameraFollowControls(follow,{doc:dom.document,onChange:()=>changed++});
- const input=dom.document.getElementById('camera-zoom-upper-body');assert.equal(input.checked,false);near(at(1.7),head);
+ const input=dom.document.getElementById('camera-zoom-upper-body');assert.equal(input.checked,true);near(at(1.7),WARRIOR_DIMENSIONS.upperBodyHeight);
+ // Her head in the upper third, nothing of it cut, and the picture down to her hips.
+ {const half=1.7*Math.tan(.325),up=y=>(y-at(1.7))/half,top=up(WARRIOR_DIMENSIONS.height);assert.ok(top>.7&&top<.95,'top of the head at '+top);assert.ok(at(1.7)-half<WARRIOR_DIMENSIONS.height*.45);}
+ // What was saved while it was off by default does not keep it off; what the player chooses from now on stays.
+ assert.equal(new CameraFollow({storage:{getItem:()=>'{"followMotion":true,"zoomUpperBody":false,"backpedal":false}'}}).settings.zoomUpperBody,true);
+ input.checked=false;input.dispatchEvent(new dom.window.Event('change'));near(at(1.7),head);assert.equal(new CameraFollow({storage:saved}).settings.zoomUpperBody,false);changed=0;
  input.checked=true;input.dispatchEvent(new dom.window.Event('change'));assert.equal(changed,1);assert.deepEqual(new CameraFollow({storage:saved}).settings,{followMotion:false,zoomUpperBody:true,backpedal:true});
  const back=dom.document.getElementById('move-backpedal');assert.equal(back.checked,true);back.checked=false;back.dispatchEvent(new dom.window.Event('change'));assert.equal(new CameraFollow({storage:saved}).settings.backpedal,false);
  near(at(17),head);near(at(UPPER_BODY.from),head);near(at(UPPER_BODY.full),WARRIOR_DIMENSIONS.upperBodyHeight);near(at(1.7),WARRIOR_DIMENSIONS.upperBodyHeight);
