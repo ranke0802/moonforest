@@ -73,7 +73,7 @@ export const wordsOf=(rows,lang)=>rows.map(row=>row[LANG[lang]??1]);
 export const IDLE_LINES=Object.freeze({
  'guard-idle-1':[['성문은 저희가 밤낮으로 봅니다. 걱정 마십시오.','We watch the gate day and night. Don’t worry.','門は俺たちが昼も夜も見ています。ご安心を。','城门我们白天黑夜都看着。放心吧。','Cổng để chúng tôi canh cả ngày lẫn đêm. Cứ yên tâm.']],
  'guard-idle-2':[['종소리가 나면 창부터 잡으세요. 저희는 그렇게 배웠습니다.','When the bell rings, reach for a spear first. That is how we were taught.','鐘が鳴ったら、まず槍を取れ。俺たちはそう教わりました。','钟一响，先抓长枪。我们就是这么学的。','Nghe chuông là chộp lấy giáo trước đã. Chúng tôi được dạy vậy.']],
- 'c2-idle-guard-1':[['성녀님, 이쪽은 바람이 셉니다. 안쪽 길로 다니세요.','It’s windy on this side, my lady. Take the inner path.','聖女様、こちらは風が強いです。内側の道をどうぞ。','圣女大人，这边风大。请走里面的路。','Thánh nữ, phía này gió mạnh. Người đi đường trong nhé.']],
+ 'c2-idle-guard-1':[['성녀님, 이쪽은 바람이 셉니다. 안쪽 길로 다니세요.','It’s windy on this side, Saint. Take the inner path.','聖女様、こちらは風が強いです。内側の道をどうぞ。','圣女大人，这边风大。请走里面的路。','Thánh nữ, phía này gió mạnh. Người đi đường trong nhé.']],
  'c2-idle-guard-2':[['종이 울리면 저희가 먼저 뜁니다. 그러라고 있는 사람들이니까요.','When the bell rings, we run first. That’s what we’re here for.','鐘が鳴れば、俺たちが真っ先に走ります。そのためにいるんですから。','钟一响，我们先跑过去。我们就是干这个的。','Chuông vang là chúng tôi chạy trước. Chúng tôi ở đây vì việc đó mà.']],
 });
 // Called out in the fight; one voice at a time.
@@ -81,13 +81,13 @@ export const SHOUTS=Object.freeze({
  bell:[['고블린이다!! 종을 울려라!!','Goblins!! Ring the bell!!','ゴブリンだ！！鐘を鳴らせ！！','哥布林来了！！敲钟！！','Goblin!! Đánh chuông mau!!'],['목책으로!! 다들 목책으로!!','To the palisade!! Everyone!!','柵へ！！みんな柵へ！！','去木栅！！都去木栅！！','Ra hàng rào!! Mọi người ra hàng rào!!']],
  chief:[['한 걸음도 물러서지 말게!!','Not one step back!!','一歩も下がるな！！','一步也别退！！','Không lùi một bước!!']],
  innkeeper:[['우리 집 문 앞까지는 못 와!!','You’re not getting to my door!!','うちの店先までは来させないよ！！','别想到我家门口！！','Đừng hòng tới cửa quán ta!!']],
- smith:[['이놈들, 달군 쇠 맛을 봐라!!','Have a taste of iron!!','鉄の味を教えてやる！！','尝尝铁的滋味！！','Nếm mùi sắt đi!!']],
+ smith:[['이놈들, 달군 쇠 맛을 봐라!!','Have a taste of hot iron!!','鉄の味を教えてやる！！','尝尝铁的滋味！！','Nếm mùi sắt đi!!']],
  youth:[['저도 싸울 수 있어요!','I can fight, too!','俺だって戦えます！','我也能打！','Em cũng đánh được!']],
  halian:[['…뒤는 내가 본다.','…I’ll watch the rear.','…後ろは俺が見る。','……后面我来看。','…Phía sau để ta.']],
  'guard-1':[['옆을 비우지 마!!','Close the gap!!','脇を空けるな！！','别空出侧面！！','Đừng để hở sườn!!']],
  'guard-2':[['여기는 막았습니다!','This side holds!','こっちは抑えました！','这边守住了！','Bên này giữ được rồi!']],
  // Said by whoever owes her, instead of his own first word.
- owed:[['성녀님 덕분에 나았습니다! 제가 앞에 설게요!','The saint healed me! I’ll take the front!','聖女様のおかげで治りました！俺が前に立ちます！','多亏圣女大人，我的伤好了！我来站前面！','Nhờ Thánh nữ mà tôi khỏi rồi! Để tôi đứng phía trước!'],['이제 멀쩡합니다! 같이 막겠습니다!','I’m well again! I’ll hold them off with you!','もう大丈夫です！一緒に防ぎます！','我已经没事了！我来一起守！','Tôi khỏe lại rồi! Tôi sẽ cùng chặn chúng!']],
+ owed:[['성녀님 덕분에 나았습니다! 제가 앞에 설게요!','The Saint healed me! I’ll take the front!','聖女様のおかげで治りました！俺が前に立ちます！','多亏圣女大人，我的伤好了！我来站前面！','Nhờ Thánh nữ mà tôi khỏi rồi! Để tôi đứng phía trước!'],['이제 멀쩡합니다! 같이 막겠습니다!','I’m well again! I’ll hold them off with you!','もう大丈夫です！一緒に防ぎます！','我已经没事了！我来一起守！','Tôi khỏe lại rồi! Tôi sẽ cùng chặn chúng!']],
  down:[['윽… 난 됐어, 앞을 봐!','Ugh… I’m fine. Eyes front!','くっ…俺はいい、前を見ろ！','呃……别管我，看前面！','Ự… Kệ tôi, nhìn phía trước!'],['다리가… 말을 안 듣네.','My leg… it won’t listen.','足が…言うことを聞かない。','腿……不听使唤了。','Chân… không nghe lời nữa.']],
  healed:[['고맙습니다. 한결 낫네요.','Thank you. That’s much better.','ありがとうございます。だいぶ楽になりました。','谢谢。好多了。','Cảm ơn. Đỡ nhiều rồi.']],
 });

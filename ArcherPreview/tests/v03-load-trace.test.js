@@ -166,7 +166,7 @@ test('phones enter through the shell: the time before this document is carried; 
 test('the marks are wired where a first-time player waits',()=>{
  const scripts=[...page.matchAll(/<script id="([^"]+)"/g)].map(m=>m[1]);
  // 0.4 copies the records of 0.3 first (once): whatever reads the storage comes after it.
- assert.deepEqual(scripts.slice(0,3),['moonforest-shell-redirect','moonforest-save-import','moonforest-load-marks'],'before every other script and stylesheet');
+ assert.deepEqual(scripts.slice(0,4),['moonforest-address','moonforest-shell-redirect','moonforest-save-import','moonforest-load-marks'],'before every other script and stylesheet');
  assert.ok(page.indexOf('id="moonforest-load-marks"')<page.indexOf('<link rel="stylesheet"'));
  assert.match(inline('moonforest-shell-redirect'),/sessionStorage\.setItem\('moonforest:entry-at:v1',String\(Math\.round\(performance\.timeOrigin\)\)\);\}catch\(error\)\{\}\s*location\.replace\(/);
  const splash=inline('moonforest-v03-splash');

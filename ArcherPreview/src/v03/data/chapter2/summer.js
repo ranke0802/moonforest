@@ -32,7 +32,7 @@ export const SUMMER_WORDS=Object.freeze({
 export const SUMMER_LINES=Object.freeze({
  'c2-summer-1':[
   {set:"gateNight",cam:"two",e:{look:"j"},j:{look:"out"}},
-  ["요아힘",0,"횃불을 켜면 그걸 보고 옵니다. 놔두면 한꺼번에 몰려오고요.","If we light the torches, they see them and come. Leave it, and they all come at once.","松明を灯せば、それを見て来ます。放っておけば、一度に押し寄せてきます。","点上火把，它们看见就会过来。要是不管，就会一下子全涌来。","Thắp đuốc lên là chúng thấy mà đến. Cứ để yên thì chúng kéo đến cùng một lúc."],
+  ["요아힘",0,"횃불을 켜면 그걸 보고 옵니다. 놔두면 한꺼번에 몰려오고요.","If we light the torches, the goblins see them and come. If we don’t, they all come at once.","松明を灯せば、それを見て来ます。放っておけば、一度に押し寄せてきます。","点上火把，它们看见就会过来。要是不管，就会一下子全涌来。","Thắp đuốc lên là chúng thấy mà đến. Cứ để yên thì chúng kéo đến cùng một lúc."],
   {cam:"e",j:{look:"e"}},
   ["엘레나",1,"조금씩 불러서 막는 거네요.","So we draw them a few at a time.","少しずつ呼んで防ぐんですね。","就是一点一点引过来挡住，对吧。","Vậy là mình gọi chúng đến từng ít một để chặn."],
  ],
@@ -71,7 +71,7 @@ const ASK=Object.freeze({
  saint:["성녀님은요?","And you, Saint?","聖女様は？","圣女大人呢？","Còn Thánh nữ?"],
  elena:["엘레나는요?","And you, Elena?","エレナは？","艾莲娜呢？","Còn Elena?"],
 });
-const ZERO=["저는 하나도요.","Not one, for me.","俺は一匹も。","我一个也没有。","Tôi thì chẳng được con nào."];
+const ZERO=["저는 하나도요.","Not a single one.","俺は一匹も。","我一个也没有。","Tôi thì chẳng được con nào."];
 const asks=(j,whom)=>each(i=>(j>0?of(j,i)+(i===2||i===3?'。':'.'):ZERO[i])+(i===2||i===3?'':' ')+ASK[whom][i]);
 // c2-count (E24): its own lines, only the numbers in them changed. counts: {joachim, elena}, or null: nobody counted (as it was written: four
 // and three). None of hers: then he has nothing to say to it either, and his line goes.

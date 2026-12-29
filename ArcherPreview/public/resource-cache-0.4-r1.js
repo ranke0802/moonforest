@@ -12,6 +12,8 @@ const editionDocument=new URL('./moonforest-0.4.html',self.registration.scope);
 const shellDocument=new URL('./moonforest-shell.html',self.registration.scope);
 const hashedModule=/^[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css|png|webp|woff2|mp3|wav|svg)$/;
 const transient=new Set([502,503,504]);
+// A client keeps the address it was opened at, and Cloudflare Pages opens these pages without ".html".
+const named=page=>page.pathname.replace(/\/(moonforest-(?:0\.4|shell))$/,'/$1.html');
 let moduleWrites=0;
 async function trimModuleCache(target){
  try{
@@ -74,7 +76,7 @@ async function fetchModule(event){
  const page=client&&new URL(client.url);
  const delay=retryDelay(first);
  // Game imports belong to the iframe; the shell also loads a viewport module of its own.
- const eligible=page?.origin===editionDocument.origin&&(page.pathname===editionDocument.pathname||page.pathname===shellDocument.pathname);
+ const eligible=page?.origin===editionDocument.origin&&(named(page)===editionDocument.pathname||named(page)===shellDocument.pathname);
  if(!eligible||delay===null){
   if(first)return first;
   throw error;

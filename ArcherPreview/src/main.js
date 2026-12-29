@@ -180,7 +180,7 @@ import {createThermalGuard} from './v03/thermal-guard.js';
 import {runBeforePageReload} from './page-reload-hooks.js';
 import {DodgeSprintGesture} from './dodge-sprint-input.js';
 // Shared-game text in the 0.3 player's language (identity in Korean / 0.2).
-import {t,tr,startLanguage} from './v03/i18n.js';
+import {t,tr,startLanguage,translateTree} from './v03/i18n.js';
 import {trackRenderTargetHealth,inspectSceneRenderTarget,inspectVillageInk,contextHealth} from './render-target-diagnostics.js';
 import {createAudioLiveness} from './audio-liveness.js';
 import {suspendTextBlip} from './v03/text-blip.js';
@@ -3232,5 +3232,8 @@ try {
   }
   loadCharacter();
 } catch (error) {
-  loadingView.fail('3D 화면을 시작하지 못했습니다','진단을 복사해 전달한 뒤 페이지를 새로고침해 주세요.',{error,phase:'engine-initialization',retry:false});console.error(error);
+  const say=()=>loadingView.fail('3D 화면을 시작하지 못했습니다',engine?'진단을 복사해 전달한 뒤 페이지를 새로고침해 주세요.':'3D 그래픽(WebGL)이 필요합니다. 브라우저 설정에서 하드웨어 가속을 켜거나, 최신 Chrome, Edge, Safari로 열어 주세요.',{error,phase:'engine-initialization',retry:false});
+  say();console.error(error);
+  // The language pack is still on its way here, and nothing after this line would translate the card (user 2026-12-29).
+  if(globalThis.__moonforestSplash)void startLanguage().then(()=>{say();translateTree(document.getElementById('loading'));});
 }

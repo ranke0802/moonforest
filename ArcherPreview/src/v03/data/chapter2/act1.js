@@ -47,16 +47,16 @@ export const ACT1=Object.freeze({
  ],
  'c2-horse':[
   ["마부",0,"방금 그 빛은… 그럼 새로 오신다는 성녀님이…","That light just now… Then you’re the new Saint they…","今の光は…じゃあ、新しくいらっしゃる聖女様ってのは…","刚才那道光……难道您就是新来的圣女大人……","Ánh sáng vừa rồi… Vậy cô chính là Thánh nữ mới…"],
-  ["마부",0,"아이고, 교회 심부름 오신 분인 줄만 알고 아까부터 말을 막 했습니다.","Oh dear. I took you for somebody on an errand for the church, and I’ve been talking any old how.","ああ、教会のお使いの方とばかり思って、さっきから失礼な口をきいてました。","哎呀，我还当您是给教会跑腿的，一路上说话没大没小的。","Trời ơi, tôi cứ tưởng cô là người chạy việc cho giáo hội, nãy giờ ăn nói bừa bãi quá."],
+  ["마부",0,"아이고, 교회 심부름 오신 분인 줄만 알고 아까부터 말을 막 했습니다.","Oh dear. I took you for someone on an errand for the church, and I’ve been running my mouth.","ああ、教会のお使いの方とばかり思って、さっきから失礼な口をきいてました。","哎呀，我还当您是给教会跑腿的，一路上说话没大没小的。","Trời ơi, tôi cứ tưởng cô là người chạy việc cho giáo hội, nãy giờ ăn nói bừa bãi quá."],
   {e:{face:"smile"}},
   ["엘레나",1,"아가씨가 좋은데요. 성녀님이라고 하면 다들 어려워하시거든요.","I like “miss.” When it’s “Saint,” everyone gets so careful around me.","お嬢さんのほうがいいです。聖女様って呼ぶと、みんなかしこまっちゃうので。","我喜欢“姑娘”。一叫圣女大人，大家就都拘束起来了。","Tôi thích được gọi là “cô” hơn. Hễ gọi Thánh nữ là ai cũng giữ kẽ với tôi."],
-  ["마부",0,"그럼… 마을까지만 아가씨라고 하겠습니다. 저 목책 안에서는 다들 성녀님이라고 부를 겁니다.","Then… miss, as far as the village. Past that palisade they’ll all be calling you Saint.","じゃあ…村までは、お嬢さんで。あの柵の中じゃ、みんな聖女様って呼びますよ。","那……到村口之前我就叫您姑娘。进了那道木栅，大家可都会叫您圣女大人。","Vậy… từ đây đến làng thôi, tôi gọi là cô nhé. Vào trong hàng rào kia là ai cũng sẽ gọi cô là Thánh nữ đấy."],
+  ["마부",0,"그럼… 마을까지만 아가씨라고 하겠습니다. 저 목책 안에서는 다들 성녀님이라고 부를 겁니다.","Then… I’ll call you miss as far as the village. Past that palisade they’ll all be calling you Saint.","じゃあ…村までは、お嬢さんで。あの柵の中じゃ、みんな聖女様って呼びますよ。","那……到村口之前我就叫您姑娘。进了那道木栅，大家可都会叫您圣女大人。","Vậy… từ đây đến làng thôi, tôi gọi là cô nhé. Vào trong hàng rào kia là ai cũng sẽ gọi cô là Thánh nữ đấy."],
  ],
  'c2-arrive':[
   ["촌장",0,"먼 길 오셨습니다, 성녀님. 누추한 곳이라 면목이 없습니다.","You have come a long way, Saint. I am ashamed we have so little to offer.","遠いところをようこそお越しくださいました、聖女様。むさ苦しい所で面目もございません。","圣女大人，您一路辛苦了。地方简陋，实在惭愧。","Thánh nữ đường xa vất vả rồi. Nơi này tồi tàn, chúng tôi thật hổ thẹn."],
   {e:{face:"smile"}},
   ["엘레나",1,"아직 견습이에요. 엘레나라고 불러 주세요.","I’m still an apprentice. Please, call me Elena.","まだ見習いです。エレナと呼んでください。","我还是见习。请叫我艾莲娜。","Tôi vẫn đang học việc. Cứ gọi tôi là Elena."],
-  ["촌장",0,"그럴 수야 없지요. …할리안, 인사드려라. 제 아들입니다. 마을 수비를 맡고 있습니다.","That would never do. …Halian, greet her. My son. He has charge of our guard.","そうはまいりません。…ハリアン、ご挨拶を。息子です。村の守りを任せております。","那可使不得。……哈利安，来见礼。这是犬子，负责守村。","Sao dám ạ. …Halian, chào Thánh nữ đi. Đây là con trai tôi, lo việc canh giữ làng."],
+  ["촌장",0,"그럴 수야 없지요. …할리안, 인사드려라. 제 아들입니다. 마을 수비를 맡고 있습니다.","That would never do. …Halian, greet her. My son. He’s in charge of our guard.","そうはまいりません。…ハリアン、ご挨拶を。息子です。村の守りを任せております。","那可使不得。……哈利安，来见礼。这是犬子，负责守村。","Sao dám ạ. …Halian, chào Thánh nữ đi. Đây là con trai tôi, lo việc canh giữ làng."],
   ["할리안",0,"짐은 제가 들겠습니다, 성녀님. 무겁습니다.","Let me carry your bags, Saint. They’re heavy.","荷物は俺が持ちます、聖女様。重いですから。","圣女大人，行李我来拿。挺沉的。","Để tôi xách hành lý, thưa Thánh nữ. Nặng lắm."],
   {e:{face:"smile"}},
   ["엘레나",1,"고마워요, 할리안 씨.","Thank you, Halian.","ありがとうございます、ハリアンさん。","谢谢你，哈利安先生。","Cảm ơn anh, Halian."],
@@ -125,7 +125,7 @@ export const ACT1=Object.freeze({
  ],
  'c2-alarm':[
   {sound:"alarm",e:{face:"surprised"}},
-  ["제프리",0,"성녀님! 목책에 고블린이요! 보초 아저씨들은 서쪽 울타리에 나가 있어서, 요아힘 형이 혼자 막고 있어요!","Saint! Goblins at the palisade! The guards are out at the west fence, and Joachim’s holding them alone!","聖女様！柵にゴブリンが！見張りのおじさんたちは西の柵に出てて、ヨアヒム兄さんがひとりで止めてます！","圣女大人！木栅那边来哥布林了！守卫大叔们都去西边围栏了，约阿希姆哥一个人在挡着！","Thánh nữ! Goblin ở hàng rào! Mấy chú lính gác ra hàng rào phía tây cả rồi, anh Joachim đang chặn một mình!"],
+  ["제프리",0,"성녀님! 목책에 고블린이요! 보초 아저씨들은 서쪽 울타리에 나가 있어서, 요아힘 형이 혼자 막고 있어요!","Saint! Goblins at the palisade! The guards are out at the west fence, and Joachim’s holding them off alone!","聖女様！柵にゴブリンが！見張りのおじさんたちは西の柵に出てて、ヨアヒム兄さんがひとりで止めてます！","圣女大人！木栅那边来哥布林了！守卫大叔们都去西边围栏了，约阿希姆哥一个人在挡着！","Thánh nữ! Goblin ở hàng rào! Mấy chú lính gác ra hàng rào phía tây cả rồi, anh Joachim đang chặn một mình!"],
   {e:{face:"worried"}},
   ["엘레나",1,"혼자요? 할리안 씨는요?","Alone? Where is Halian?","ひとりで？ハリアンさんは？","一个人？哈利安先生呢？","Một mình? Còn anh Halian?"],
   ["제프리",0,"사람을 모으러 간다고… 한참 됐어요.","He said he’d fetch people… That was a long while ago.","人を集めに行くって…もうだいぶ経ちます。","他说去叫人……都过去好一会儿了。","Anh ấy bảo đi gọi người… lâu lắm rồi ạ."],
@@ -155,7 +155,7 @@ export const ACT1=Object.freeze({
   {cam:"ribbon2",e:{face:"smile",look:"j"}},
   ["엘레나",1,"풀리면 다시 오세요. 제가 묶어 드릴게요.","If it comes loose, come back. I’ll tie it for you.","ほどけたら、また来てください。結び直しますから。","松了就再来找我，我给您系上。","Nếu tuột thì anh quay lại nhé. Tôi buộc lại cho."],
   {j:{face:"shy"}},
-  ["요아힘",0,"…네. 풀리면 오겠습니다.","…Yes. If it comes loose.","…はい。ほどけたら、来ます。","……好。松了我就来。","…Vâng. Nếu tuột thì tôi đến."],
+  ["요아힘",0,"…네. 풀리면 오겠습니다.","…I will. If it comes loose.","…はい。ほどけたら、来ます。","……好。松了我就来。","…Vâng. Nếu tuột thì tôi đến."],
  ],
  'c2-cover':[
   {set:"gateHalian",cam:"wide"},
@@ -230,7 +230,7 @@ export const ACT1=Object.freeze({
  ],
  // Where the wood begins they get down: he says so as they ride in.
  'c2-edge-down':[
-  ["요아힘",0,"여기서부터는 걸어서 가시죠. 말이 겁을 먹습니다.","We go on foot from here. The horse would shy.","ここからは歩いて行きましょう。馬が怯えます。","从这里开始走过去吧。马会受惊的。","Từ đây ta đi bộ thôi. Ngựa hoảng mất."],
+  ["요아힘",0,"여기서부터는 걸어서 가시죠. 말이 겁을 먹습니다.","We go on foot from here. The horse will spook.","ここからは歩いて行きましょう。馬が怯えます。","从这里开始走过去吧。马会受惊的。","Từ đây ta đi bộ thôi. Ngựa hoảng mất."],
   ["엘레나",1,"네. 뒤에 있을게요.","All right. I’ll stay behind you.","はい。後ろにいますね。","好。我待在您后面。","Vâng. Tôi sẽ ở phía sau."],
  ],
  // Said over the play, the fight just over (party/party-chat.js).
@@ -273,16 +273,16 @@ export const ACT1=Object.freeze({
   ["요아힘",0,"그럼 내일 또 검사받으러 오겠습니다.","Then I’ll come for another inspection tomorrow.","では、明日も検査を受けに来ます。","那我明天再来接受检查。","Vậy mai tôi lại đến kiểm tra tiếp."],
  ],
  'c2-valtan':[
-  ["발탄",0,"성녀님. 이 늙은이는 다친 데가 없습니다. 다른 사람부터 보십시오.","Saint. This old man has no wounds. Please, see to the others first.","聖女様。この年寄りに怪我はありません。ほかの者から診てやってください。","圣女大人，我这老头子没有伤。您先看别人吧。","Thưa Thánh nữ, lão già này không bị thương. Xin xem cho người khác trước."],
+  ["발탄",0,"성녀님. 이 늙은이는 다친 데가 없습니다. 다른 사람부터 보십시오.","Saint. There’s nothing wrong with this old man. Please, see to the others first.","聖女様。この年寄りに怪我はありません。ほかの者から診てやってください。","圣女大人，我这老头子没有伤。您先看别人吧。","Thưa Thánh nữ, lão già này không bị thương. Xin xem cho người khác trước."],
   {e:{face:"smile"}},
   ["엘레나",1,"요아힘 씨 일로 왔어요. 선생님께 검을 배우셨다고 해서요.","It’s about Joachim. They say he learned the sword from you.","ヨアヒムさんのことで来ました。先生に剣を習ったと聞いて。","我是为约阿希姆先生的事来的。听说他的剑是跟您学的。","Tôi đến vì chuyện anh Joachim. Nghe nói anh ấy học kiếm từ thầy."],
   ["발탄",0,"딸이 집을 나간 해 겨울이었지요. 온몸에 그을음을 묻힌 녀석이 문 앞에 서 있더군요.","It was the winter of the year my daughter left. A boy stood at my door, black with soot from head to foot.","娘が家を出た年の冬でした。全身煤だらけの若造が、戸口に立っておりまして。","那是我女儿离家那年的冬天。一个浑身烟灰的小子站在我门口。","Đó là mùa đông năm con gái tôi rời nhà. Một thằng nhóc đen nhẻm bồ hóng đứng trước cửa."],
   ["발탄",0,"목검이 하나 남아 있었습니다. 쥐여 줬더니, 지금껏 내려놓질 않습니다.","There was one wooden sword left in the house. I put it in his hand. He hasn’t set it down since.","木剣が一本、余っておりました。握らせたら、今日まで置こうとしません。","家里正好剩一把木剑。我塞给他，他到现在都没放下。","Trong nhà còn thừa một thanh kiếm gỗ. Tôi dúi vào tay nó, đến giờ nó vẫn chưa buông."],
-  ["발탄",0,"검을 들면 앞발부터 여는 버릇이 있지요. 저한테 배운 겁니다. 이제는 저보다 낫습니다.","He opens with his front foot when he takes up a sword. He got that from me. He’s better than I am now.","剣を構えると、前足から開く癖があるでしょう。私が教えたものです。今では私より上ですよ。","他一举剑就先开前脚，那是跟我学的。如今比我强了。","Hễ cầm kiếm là nó mở chân trước ra đầu tiên. Học từ tôi đấy. Giờ thì giỏi hơn tôi rồi."],
+  ["발탄",0,"검을 들면 앞발부터 여는 버릇이 있지요. 저한테 배운 겁니다. 이제는 저보다 낫습니다.","He turns his front foot out first when he takes up a sword. He got that from me. He’s better than I am now.","剣を構えると、前足から開く癖があるでしょう。私が教えたものです。今では私より上ですよ。","他一举剑就先开前脚，那是跟我学的。如今比我强了。","Hễ cầm kiếm là nó mở chân trước ra đầu tiên. Học từ tôi đấy. Giờ thì giỏi hơn tôi rồi."],
   {e:{face:"surprised"}},
   ["엘레나",1,"그을음이요?","Soot?","煤、ですか？","烟灰？","Bồ hóng ạ?"],
   {e:{face:"sad"}},
-  ["발탄",0,"본인이 말할 때까지 묻지 않았습니다. 성녀님도 그래 주십시오.","I have not asked. I wait for him to speak of it. I beg you to do the same, Saint.","本人が話すまで訊かんことにしております。聖女様も、どうかそのように。","他自己不说，我就不问。也请圣女大人如此。","Nó chưa kể thì tôi không hỏi. Xin Thánh nữ cũng làm vậy cho."],
-  ["발탄",0,"다만 하나. 저 녀석은 누워서 자는 법이 없습니다. 그건 이 늙은이도 못 고쳤습니다.","Only this. The boy never lies down to sleep. That, even I could not mend.","ただ、ひとつだけ。あいつは横になって寝ることがない。それだけは、わしにも直せませなんだ。","只有一样。那小子从不躺着睡觉。这一点，连我也没能给他改过来。","Chỉ một điều. Thằng bé không bao giờ nằm xuống ngủ. Cái đó thì lão già này cũng chịu."],
+  ["발탄",0,"본인이 말할 때까지 묻지 않았습니다. 성녀님도 그래 주십시오.","I never asked. I’m waiting for him to speak of it himself. Please do the same, Saint.","本人が話すまで訊かんことにしております。聖女様も、どうかそのように。","他自己不说，我就不问。也请圣女大人如此。","Nó chưa kể thì tôi không hỏi. Xin Thánh nữ cũng làm vậy cho."],
+  ["발탄",0,"다만 하나. 저 녀석은 누워서 자는 법이 없습니다. 그건 이 늙은이도 못 고쳤습니다.","Only one thing. The boy never lies down to sleep. Even I couldn’t cure him of that.","ただ、ひとつだけ。あいつは横になって寝ることがない。それだけは、わしにも直せませなんだ。","只有一样。那小子从不躺着睡觉。这一点，连我也没能给他改过来。","Chỉ một điều. Thằng bé không bao giờ nằm xuống ngủ. Cái đó thì lão già này cũng chịu."],
  ],
 });

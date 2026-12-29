@@ -36,7 +36,7 @@ import {horseRate} from './horse-gait.js';
 import {createWagonRig,jolt as roadJolt} from './wagon-rig.js';
 import {createCaveGate} from './cave-gate.js';
 import {createCaveDungeon} from './cave-dungeon.js';
-import {createWagonModel,WAGON_SEAT} from './wagon-model.js';
+import {createWagonModel,STORY_WAGONS,WAGON_SEAT} from './wagon-model.js';
 import {createSitPose} from './sit-pose.js';
 import {createCoachDrillController} from './story-coach-drill.js';
 import {createPartyLessons} from './party/party-lessons.js';
@@ -1660,7 +1660,6 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  const wagonRig=createWagonRig({getRoot:()=>wagonModel?.root??null,getContact:()=>wagonModel?.contact??null,heightAt:(x,z)=>heightAt(x,z)});
  // The map's placed wagon stays for collision; the shafted story wagon is drawn instead. The other chapter's own wagon,
  // left on the map when the player went from one chapter to the other on this page, belongs to nobody here.
- const STORY_WAGONS=Object.freeze(['v03-opening-wagon','v04-spring-wagon','v04-rika-wagon']);
  function hidePlacedWagon(){
   const records=api.world?.authoredPlacements?.records;if(!records?.get)return;const own=openingWagon(),due=!!own&&(!own.quests||own.quests.includes(log.quest()?.id));
   for(let i=0;i<STORY_WAGONS.length;i++){

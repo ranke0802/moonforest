@@ -40,7 +40,7 @@ export function startLanguage(view=globalThis){
  // when the logo ends, and tells the splash when the pack is here: the picker
  // waits for that before the logo.
  const splash=view.__moonforestSplash;
- starting??=Promise.resolve(splash?.picked??splash?.done).then(()=>useLanguage(readLanguage(view.localStorage)??'ko',{doc:view.document??null})).finally(()=>{try{splash?.packReady?.();}catch{/* the splash is gone */}});
+ starting??=Promise.resolve(splash?.picked??splash?.done).then(()=>useLanguage(readLanguage(view.localStorage)??splash?.guess??'ko',{doc:view.document??null})).finally(()=>{try{splash?.packReady?.();}catch{/* the splash is gone */}});
  return starting;
 }
 // Test hook: install a pack directly.

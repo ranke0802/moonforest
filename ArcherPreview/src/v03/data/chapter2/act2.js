@@ -47,7 +47,7 @@ export const ACT2=Object.freeze({
   {e:{face:"worried"}},
   // Not what she did for the boy on her first day: his fever came from a wound (act1.js c2-herbalist).
   ["엘레나",1,"상처가 덧나서 나는 열이면 제 빛으로도 내리는데, 이건 병이에요. 약이 있어야 해요.","If it came from a wound, my light could bring it down. But this is an illness. We need medicine.","傷から来る熱なら、私の光でも下げられます。でも、これは病気なんです。薬がないと。","如果是伤口引起的烧，我的光还能退。可这是病，得有药才行。","Sốt do vết thương thì ánh sáng của tôi hạ được. Nhưng đây là bệnh. Phải có thuốc."],
-  ["여관 주인",0,"제나 말로는 대평원 언덕의 달맞이풀이면 된대요. 걸어서도 다녀올 만한 거리인데, 하늘이 흐린 게 곧 비가 올 것 같아요.","Jena says moonwort from the hill on the plains would do. It’s near enough to walk, but the sky is so grey, I think it will rain soon.","ジェナが言うには、大平原の丘の月見草があればいいそうです。歩いても行ける距離なんですけど、空が曇ってて、もうすぐ雨になりそうで。","婕娜说，大平原山坡上的月见草就行。走着去也不算远，可天阴着，像是快要下雨了。","Jena bảo chỉ cần cỏ nguyệt kiến trên đồi ở đại bình nguyên là được. Đi bộ cũng không xa, nhưng trời âm u thế này, chắc sắp mưa rồi."],
+  ["여관 주인",0,"제나 말로는 대평원 언덕의 달맞이풀이면 된대요. 걸어서도 다녀올 만한 거리인데, 하늘이 흐린 게 곧 비가 올 것 같아요.","Jena says moonwort from the hill on the plains would do. It’s near enough to walk, but the sky is so grey. I think it’ll rain soon.","ジェナが言うには、大平原の丘の月見草があればいいそうです。歩いても行ける距離なんですけど、空が曇ってて、もうすぐ雨になりそうで。","婕娜说，大平原山坡上的月见草就行。走着去也不算远，可天阴着，像是快要下雨了。","Jena bảo chỉ cần cỏ nguyệt kiến trên đồi ở đại bình nguyên là được. Đi bộ cũng không xa, nhưng trời âm u thế này, chắc sắp mưa rồi."],
   // The second time they ride together: nobody asks any more whether it carries two (the first time: act1.js c2-horse-call).
   ["요아힘",0,"말을 타고 가면 금방입니다. 제가 모시고 가겠습니다.","It won’t take long on the horse. I’ll take you there.","馬で行けばすぐです。俺がお連れします。","骑马去很快就到。我带你去。","Cưỡi ngựa đi thì nhanh lắm. Để tôi đưa cô đi."],
   {e:{face:"smile"}},
@@ -57,7 +57,7 @@ export const ACT2=Object.freeze({
  // Said on the way, over the play (party/party-chat.js): no window, no stop.
  'c2-ride-again':[
   ["엘레나",1,"이번에는 어디 잡는지 안 물어볼게요.","I won’t ask what to hold on to this time.","今度は、どこにつかまるか訊きませんよ。","这次我不问该抓哪里了。","Lần này tôi không hỏi phải bám vào đâu nữa."],
-  ["요아힘",0,"…네. 그때처럼 잡으시면 됩니다.","…Yes. The same as last time will do.","…はい。あのときみたいに、つかまってください。","……嗯。像上次那样抓着就行。","…Vâng. Cứ bám như lần trước là được."],
+  ["요아힘",0,"…네. 그때처럼 잡으시면 됩니다.","…Yes. Just hold on the way you did last time.","…はい。あのときみたいに、つかまってください。","……嗯。像上次那样抓着就行。","…Vâng. Cứ bám như lần trước là được."],
   ["엘레나",1,"하늘이 점점 어두워지네요.","The sky keeps getting darker.","空がだんだん暗くなってきましたね。","天越来越暗了。","Trời mỗi lúc một tối nhỉ."],
   ["요아힘",0,"조금 달리겠습니다.","I’ll go a little faster.","少し急ぎます。","我骑快一点。","Tôi cho ngựa chạy nhanh hơn một chút."],
  ],
@@ -82,7 +82,7 @@ export const ACT2=Object.freeze({
   ["","rain-tree","우리는 스카프 한 장을 머리 위로 들고 나란히 앉았다. 빗소리가 커서, 무슨 말을 해도 괜찮을 것 같았다.","We sat side by side, holding one scarf over our heads. The rain was so loud it felt as if we could say anything.","私たちは一枚のスカーフを頭の上に掲げて、並んで座った。雨音が大きくて、何を言っても大丈夫な気がした。","我们把一条围巾举在头顶，并肩坐着。雨声很大，好像说什么都没关系。","Chúng tôi ngồi cạnh nhau, giơ chung một chiếc khăn trên đầu. Tiếng mưa to đến mức tưởng như nói gì cũng được."],
   ["요아힘","rain-tree","스승님이 제 얘기를 하셨죠.","My master told you about me, didn’t he.","師匠が俺の話をしたでしょう。","师父跟您说起过我吧。","Thầy đã kể về tôi rồi, phải không."],
   ["엘레나","rain-tree","누워서 안 잔다는 것만요.","Only that you never lie down to sleep.","横になって寝ないってことだけ。","只说了你从不躺着睡。","Chỉ kể là anh không bao giờ nằm xuống ngủ."],
-  ["요아힘","rain-tree","제 고향은 밤에 탔습니다. 망루를 보던 사람이 잠들어서, 아무도 종을 못 쳤어요.","My home burned in the night. The one on watch fell asleep, so no one rang the bell.","俺の故郷は、夜に焼けました。見張りが眠ってしまって、誰も鐘を鳴らせなかった。","我的家乡是在夜里烧掉的。守望的人睡着了，没有人敲钟。","Quê tôi cháy trong đêm. Người gác chòi ngủ quên, chẳng ai đánh chuông."],
+  ["요아힘","rain-tree","제 고향은 밤에 탔습니다. 망루를 보던 사람이 잠들어서, 아무도 종을 못 쳤어요.","My home village burned in the night. The one on watch fell asleep, so no one rang the bell.","俺の故郷は、夜に焼けました。見張りが眠ってしまって、誰も鐘を鳴らせなかった。","我的家乡是在夜里烧掉的。守望的人睡着了，没有人敲钟。","Quê tôi cháy trong đêm. Người gác chòi ngủ quên, chẳng ai đánh chuông."],
   {crop:[63,48,2.1]},
   ["엘레나","rain-tree","…그 사람을 원망해요?","…Do you hate him for it?","…その人を、恨んでいますか？","……你恨那个人吗？","…Anh có oán người đó không?"],
   {crop:[38,38,2.1]},
@@ -93,7 +93,7 @@ export const ACT2=Object.freeze({
   ["요아힘","rain-tree","그 말은, 처음 듣습니다.","No one has ever told me that.","そう言われたのは、初めてです。","这句话，我是第一次听到。","Câu đó, lần đầu tiên tôi được nghe."],
   ["엘레나","rain-tree","(그래서 매일 밤 빠지지 않고 종을 치는 거구나.)","(So that is why he rings the bell every night, without fail.)","（だから毎晩、欠かさず鐘を鳴らしているんだ。）","（原来是因为这个，他才每天夜里都去敲钟。）","(Thì ra vì thế mà đêm nào anh cũng đánh chuông, không sót một đêm.)"],
   {crop:[63,48,1.8]},
-  ["엘레나","rain-tree","저는 고아원에서 자랐어요. 역병이 돌던 겨울에, 동생들이 하나씩 못 일어났고요.","I grew up in an orphanage. The winter of the plague, my little ones stopped getting up. One by one.","私は孤児院で育ちました。疫病の冬に、弟や妹がひとりずつ起きられなくなって。","我是在孤儿院长大的。闹瘟疫的那个冬天，弟弟妹妹一个接一个起不来了。","Tôi lớn lên ở trại trẻ mồ côi. Mùa đông có dịch, mấy đứa em lần lượt không dậy nổi nữa."],
+  ["엘레나","rain-tree","저는 고아원에서 자랐어요. 역병이 돌던 겨울에, 동생들이 하나씩 못 일어났고요.","I grew up in an orphanage. The winter of the plague, the little ones stopped getting up. One by one.","私は孤児院で育ちました。疫病の冬に、弟や妹がひとりずつ起きられなくなって。","我是在孤儿院长大的。闹瘟疫的那个冬天，弟弟妹妹一个接一个起不来了。","Tôi lớn lên ở trại trẻ mồ côi. Mùa đông có dịch, mấy đứa em lần lượt không dậy nổi nữa."],
   // The painting hides it: the afternoon has gone on when the two are seen again.
   {crop:[62,50,2.4],hour:15.6},
   ["엘레나","rain-tree","저를 다 드릴 테니 살려 달라고 빌었어요. 그날 처음 빛이 났어요.","I prayed: take all of me, only let them live. That was the first time the light came.","私を全部あげるから助けてって、祈りました。その日、初めて光が出たんです。","我祷告说，把我整个人都给您，请救救他们。那天，光第一次出现了。","Tôi cầu xin: con dâng hết bản thân, xin cứu các em. Hôm đó ánh sáng lần đầu xuất hiện."],
@@ -175,7 +175,7 @@ export const ACT2=Object.freeze({
   ["촌장",0,"요아힘, 잠깐 이리 오게. …가을 보름날, 마을 사람들 앞에서 수비대장 자리를 자네에게 맡길 생각이네.","Joachim, over here a moment. …At the autumn full moon, before the whole village, I mean to make you captain of the guard.","ヨアヒム、ちょっとこっちへ。…秋の満月の日、村の皆の前で、守備隊長の役目をお前に任せるつもりだ。","约阿希姆，过来一下。……秋天月圆那天，我打算当着全村人的面，把守备队长的位子交给你。","Joachim, lại đây một chút. …Đến rằm mùa thu, trước mặt cả làng, ta định giao chức đội trưởng cho cháu."],
   {j:{face:"worried"}},
   ["요아힘",0,"할리안이 맡아 온 자리입니다.","That post is Halian’s.","ハリアンが務めてきた役目です。","那一直是哈利安的位子。","Đó là vị trí của Halian ạ."],
-  ["촌장",0,"사람들은 벌써 자네를 보고 버티고 있어. 할리안에게는 내가 따로 말하겠네. 그때까지는 자네만 알고 있게.","People already look to you to hold on. I’ll speak to Halian myself. Until then, keep it to yourself.","皆はもう、お前を見て踏ん張っている。ハリアンには私から話す。それまでは、お前の胸にしまっておいてくれ。","大家早就是看着你才撑下来的。哈利安那边，我会亲自跟他说。在那之前，你先别声张。","Mọi người đã trông vào cậu mà trụ vững rồi. Với Halian, ta sẽ nói riêng. Cho đến lúc đó, chỉ mình cậu biết thôi."],
+  ["촌장",0,"사람들은 벌써 자네를 보고 버티고 있어. 할리안에게는 내가 따로 말하겠네. 그때까지는 자네만 알고 있게.","People are already holding on because of you. I’ll speak to Halian myself. Until then, keep it to yourself.","皆はもう、お前を見て踏ん張っている。ハリアンには私から話す。それまでは、お前の胸にしまっておいてくれ。","大家早就是看着你才撑下来的。哈利安那边，我会亲自跟他说。在那之前，你先别声张。","Mọi người đã trông vào cậu mà trụ vững rồi. Với Halian, ta sẽ nói riêng. Cho đến lúc đó, chỉ mình cậu biết thôi."],
   {cam:"h",e:{face:"worried"}},
   ["엘레나",1,"(박수를 치던 할리안이 손을 멈추고 이쪽을 보고 있었다. 거리가 있어서, 들리지는 않았을 거라고 생각했다.)","(Halian had stopped clapping and was looking our way. He was some distance off, so I thought he couldn’t have heard.)","（拍手をしていたハリアンが手を止めて、こちらを見ていた。離れていたから、聞こえてはいないだろうと思った。）","（正在鼓掌的哈利安停下手，看着我们这边。隔着一段距离，我想他应该没有听见。）","(Halian đang vỗ tay thì dừng lại, nhìn về phía chúng tôi. Cách một quãng nên tôi nghĩ anh ta không nghe thấy.)"],
  ],
@@ -183,7 +183,7 @@ export const ACT2=Object.freeze({
   {set:"backs",cam:"wide"},
   ["요아힘",0,"할리안. 부탁이 하나 있다.","Halian. I have something to ask you.","ハリアン。ひとつ頼みがある。","哈利安。我有件事拜托你。","Halian. Tôi có việc muốn nhờ."],
   {j:{face:"smile"}},
-  ["요아힘",0,"다음부터는 내 등을 봐 줘. 너 말고는 맡길 사람이 없다.","From now on, watch my back. There’s no one else I’d ask.","次からは、俺の背中を見てくれ。お前のほかに任せられる奴がいない。","以后，帮我看着背后。除了你，我没人可托。","Từ lần sau, trông lưng cho tôi. Ngoài cậu ra tôi chẳng giao cho ai được."],
+  ["요아힘",0,"다음부터는 내 등을 봐 줘. 너 말고는 맡길 사람이 없다.","From now on, watch my back. There’s no one else I’d trust with it.","次からは、俺の背中を見てくれ。お前のほかに任せられる奴がいない。","以后，帮我看着背后。除了你，我没人可托。","Từ lần sau, trông lưng cho tôi. Ngoài cậu ra tôi chẳng giao cho ai được."],
   {cam:"h",h:{look:"j"}},
   ["할리안",0,"나한테? 그날 내가 어디 있었는지 알면서?","Me? When you know where I was that day?","俺に？あの日、俺がどこにいたか知ってるくせに？","我？你明明知道那天我在哪儿。","Tao á? Mày biết hôm đó tao ở đâu mà."],
   {j:{face:"warm"}},

@@ -1,7 +1,15 @@
-Moonforest Archer — animation review build
+MoonForest 0.4
 
-Character and bow: user-provided Meshy assets, adapted in Blender.
-Current WIP: Walk wrist posture and Death hair/prop behavior remain under review.
+AI tools used to make this game
+One developer chose, directed and reviewed the results.
+- Meshy (https://www.meshy.ai): 3D models made from pictures, including village buildings and props, and rigs and motion of some characters.
+- Tripo (https://www.tripo3d.ai): 3D models of characters, monsters and villagers, and new heads for some of them.
+- ElevenLabs (https://elevenlabs.io): music, part of the sound effects, and the prologue narration.
+- ChatGPT (OpenAI) and Gemini (Google): 2D art, concept art and story pictures.
+- Claude (Anthropic) and Codex (OpenAI): program code and model-processing scripts. Codex also made two dialogue portraits.
+Generated models and pictures were edited, reduced, re-rigged or repainted for the game.
+Recorded and licensed sounds are credited in AUDIO_CREDITS.txt.
+Product names belong to their owners. None of them endorses this game.
 
 Motion sources
 - CMU Graphics Lab Motion Capture Database: subject 16, trial 36.

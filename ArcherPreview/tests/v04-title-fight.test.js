@@ -46,6 +46,12 @@ test('without chapter 1 told: Rika, one wolf, the longsword, nothing of the pair
  const f=title();await f.attract.startAttract();assert.deepEqual(f.calls,['longsword','wolves 1']);f.attract.driveAttract(1/60);assert.ok(!f.calls.includes('party')&&!f.calls.includes('shield pilot'));assert.equal(f.controller.stamina,100);assert.equal(f.actor.enabled,true);
  f.attract.stopAttract();assert.ok(f.calls.includes('lowered'));
 });
+test('no wagon at the title: the story’s own stays on the map after play, and the wolf stood in it; it is back when the title is left',async()=>{
+ const f=title(),mesh=on=>({isVisible:on}),shown=mesh(true),other=mesh(false),late=mesh(true),cart=mesh(true),records=new Map([['v03-opening-wagon',{meshes:[shown,other]}],['v04-rika-wagon',{}],['handcart-1',{meshes:[cart]}]]);
+ f.api.world.authoredPlacements={records};const begun=f.attract.startAttract();assert.equal(shown.isVisible,false,'from the first frame');await begun;
+ records.set('v04-rika-wagon',{meshes:[late]});f.attract.driveAttract(1/60);assert.equal(late.isVisible,false,'loaded only now');assert.equal(cart.isVisible,true);
+ f.attract.stopAttract();assert.deepEqual([shown,other,late].map(m=>m.isVisible),[true,false,true]);
+});
 test('chapter 1 told: nobody stands there until both have come, then the wolf (a second one hid Elena, 2026-12-24); leaving the title gives the warrior back',async()=>{
  const f=title({told:true});await f.attract.startAttract();assert.deepEqual(f.calls,['longsword','set','prepare false','wolves 1']);assert.deepEqual(f.party.row,{members:['joachim','elena'],active:'joachim',swap:false,title:true});assert.equal(f.actor.enabled,true);
  f.attract.driveAttract(1/60);assert.ok(f.calls.includes('party'));f.attract.stopAttract();assert.equal(f.actor.enabled,true);

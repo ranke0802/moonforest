@@ -43,9 +43,24 @@ jobs:
           MOONFOREST_RELEASE_CI: '1'
       - uses: actions/configure-pages@v6
       - name: Verify and stage the site
-        run: |
-          node ArcherPreview/scripts/stage-edition-pages.mjs _site
-          node ArcherPreview/scripts/stage-edition-beside.mjs "$RUNNER_TEMP/site-0.3" _site
+        run: node ArcherPreview/scripts/stage-edition-pages.mjs _site
+      # The 0.4 site for Cloudflare Pages, before 0.3 is laid beside it. Whatever goes wrong here does not hold back
+      # GitHub Pages: the job "cloudflare" below then finds no files and says so.
+      - name: Stage the site for Cloudflare Pages
+        id: cloudflare
+        continue-on-error: true
+        run: node ArcherPreview/scripts/stage-cloudflare-pages.mjs _site "$RUNNER_TEMP/site-cloudflare"
+      - uses: actions/upload-artifact@v4
+        if: steps.cloudflare.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: site-cloudflare
+          path: ${{ runner.temp }}/site-cloudflare
+          include-hidden-files: true
+          compression-level: 1
+          retention-days: 3
+      - name: Lay 0.3 beside it
+        run: node ArcherPreview/scripts/stage-edition-beside.mjs "$RUNNER_TEMP/site-0.3" _site
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
@@ -102,3 +117,31 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v5
         id: deployment
+  # The same 0.4 on Cloudflare Pages (user 2026-12-29: many players). The repository variable CLOUDFLARE_BRANCH says where:
+  # "main" is https://moonforest.pages.dev itself; without it the build goes to https://preview.moonforest.pages.dev only.
+  cloudflare:
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: See whether the key is there
+        id: key
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then echo "set=yes" >> "$GITHUB_OUTPUT"; else echo "::notice::No Cloudflare key yet: nothing is sent there."; fi
+      - uses: actions/download-artifact@v4
+        if: steps.key.outputs.set == 'yes'
+        with:
+          name: site-cloudflare
+          path: site
+      - uses: actions/setup-node@v7
+        if: steps.key.outputs.set == 'yes'
+        with:
+          node-version: '24'
+      - name: Send it to Cloudflare Pages
+        if: steps.key.outputs.set == 'yes'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_BRANCH: ${{ vars.CLOUDFLARE_BRANCH || 'preview' }}
+        run: npx --yes wrangler@4.177.0 pages deploy site --project-name=moonforest --branch="$CLOUDFLARE_BRANCH" --commit-hash="$GITHUB_SHA" --commit-dirty=true

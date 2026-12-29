@@ -2,6 +2,14 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
+    <script id="moonforest-address">
+      // Cloudflare Pages serves this page without ".html" and sends the address with it there. The edition, the resource
+      // worker and the reloads all go by the full name, so it is put back before anything reads it. Nothing is loaded for it.
+      (function(){try{
+        var name='/moonforest-shell';
+        if(location.pathname.slice(-name.length)===name)history.replaceState(history.state,'',location.pathname+'.html'+location.search+location.hash);
+      }catch(error){}})();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="stylesheet" href="./src/v03/game-viewport.css" />
     <script type="module" src="./src/v03/game-viewport.js"></script>

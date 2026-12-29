@@ -20,6 +20,8 @@ const MODEL=new URL('./models/covered-wagon-v3.glb',import.meta.url);
 // Where the seated driver goes, in the root's frame (heading +Z): his feet on the footboard (y .92),
 // the bench top at 1.36, his back at the front wall (z 1.13). hips: the seated clip's hip height over
 // the feet for a 1.73 m driver (Sit_Ride, coachman.glb), scaled by the actor's height.
+// The map's own copies of the wagons the story brings (data/chapter1.js, chapter2/stage.js PROPS).
+export const STORY_WAGONS=Object.freeze(['v03-opening-wagon','v04-spring-wagon','v04-rika-wagon']);
 export const WAGON_SEAT=Object.freeze({feet:Object.freeze([0,.94,1.34]),hips:.614,height:1.73});
 // The wagon's heading is the root's local +Z. The world is right-handed, so the
 // glTF loader does not mirror the model: its front (shafts) needs +PI/2 here

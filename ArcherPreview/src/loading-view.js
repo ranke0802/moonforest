@@ -172,7 +172,7 @@ export function createLoadingView(doc=document,{clipboard=globalThis.navigator?.
       }catch{/* Storage can be unavailable in private browsing. */}
       get('loading-title').textContent=tr(title);get('loading-text').textContent=tr(message);
       get('retry-load').hidden=!retry;get('retry-load').textContent=tr(retryLabel);get('loading-progress').style.width='0%';track.setAttribute('aria-valuenow','0');
-      if(detail)detail.hidden=false;if(summary)summary.textContent=`${failure.name}: ${failure.message}`+(failure.code?`\n${tr('코드')}: ${failure.code}`:'')+(failure.stage||phase?`\n${tr('단계')}: ${failure.stage??phase}`:'')+(failure.loaderMessage?`\n${tr('상세')}: ${failure.loaderMessage}`:'');if(stack)stack.textContent=[failure.stack,failure.cause?.stack].filter(Boolean).join(`\n\n${tr('원인')}:\n`)||tr('추가 호출 기록이 없습니다.');if(copy)copy.hidden=false;
+      if(detail)detail.hidden=false;if(summary)summary.textContent=`${failure.name}: ${tr(failure.message)}`+(failure.code?`\n${tr('코드')}: ${failure.code}`:'')+(failure.stage||phase?`\n${tr('단계')}: ${failure.stage??phase}`:'')+(failure.loaderMessage?`\n${tr('상세')}: ${failure.loaderMessage}`:'');if(stack)stack.textContent=[failure.stack,failure.cause?.stack].filter(Boolean).join(`\n\n${tr('원인')}:\n`)||tr('추가 호출 기록이 없습니다.');if(copy)copy.hidden=false;
     },
     stream(state){
       get('stream-loading').hidden=state.complete||state.total===0||state.unavailable;

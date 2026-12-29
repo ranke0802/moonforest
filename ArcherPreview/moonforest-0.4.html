@@ -2,6 +2,14 @@
 <html lang="ko" data-loading="true" class="v03-viewport">
   <head>
     <meta charset="UTF-8" />
+    <script id="moonforest-address">
+      // Cloudflare Pages serves this page without ".html" and sends the address with it there. The edition, the resource
+      // worker and the reloads all go by the full name, so it is put back before anything reads it. Nothing is loaded for it.
+      (function(){try{
+        var name='/moonforest-0.4';
+        if(location.pathname.slice(-name.length)===name)history.replaceState(history.state,'',location.pathname+'.html'+location.search+location.hash);
+      }catch(error){}})();
+    </script>
     <script id="moonforest-shell-redirect">
       // Phones play inside moonforest-shell.html: that outer page keeps
       // fullscreen and the landscape lock while this page reloads itself
@@ -319,7 +327,8 @@
         const layer=document.getElementById('v03-splash'),text=layer.firstElementChild;
         const loadMark=name=>window.__moonforestLoadMark?.(name);loadMark('splash:script');
         let finish,removed=false,skipped=false;const done=new Promise(resolve=>{finish=resolve;});
-        const remove=()=>{if(removed)return;removed=true;loadMark('splash:removed');finish();layer.classList.add('is-gone');setTimeout(()=>layer.remove(),700);};
+        // Taken away before a language was chosen (the game could not start): the error card speaks the browser's.
+        const remove=()=>{if(removed)return;removed=true;picked(lang);layer.querySelector('.v03-lang-pick')?.remove();loadMark('splash:removed');finish();layer.classList.add('is-gone');setTimeout(()=>layer.remove(),700);};
         // picked: resolves with the language once it is known (at once when it was
         // stored, on the click otherwise). packReady(): called by src/v03/i18n.js
         // when that language's pack has been loaded.
@@ -331,9 +340,13 @@
         const applyLang=id=>{const row=LANGS.find(item=>item[0]===id);if(row){document.documentElement.lang=row[2];document.documentElement.dataset.lang=id;}return !!row;};
         let lang=null;try{lang=localStorage.getItem(LANG_KEY);}catch{}
         const known=applyLang(lang);if(known){picked(lang);loadMark('lang:stored');}
+        // First visit: the picker stands on the browser's own language (English when the game does not have it), and what is said before
+        // anybody has chosen is said in it (user 2026-12-29; it stood on Korean for everybody). Not stored: the choice is still theirs.
+        else{let own=[];try{own=[...(navigator.languages?.length?navigator.languages:[navigator.language])];}catch{}
+          lang=own.map(tag=>String(tag).toLowerCase().split('-')[0]).find(id=>LANGS.some(item=>item[0]===id))??'en';applyLang(lang);window.__moonforestSplash.guess=lang;}
         // The static loading card, before the game script runs.
         const LOADING={en:'Loading',ja:'読み込み中',vi:'Đang tải',zh:'载入中'}[lang];
-        if(known&&LOADING)for(const id of ['loading-title','loading-text']){const node=document.getElementById(id);if(node)node.textContent=LOADING;}
+        if(LOADING)for(const id of ['loading-title','loading-text']){const node=document.getElementById(id);if(node)node.textContent=LOADING;}
         // A record chosen on the previous document (or a language change) skips the logo.
         let intent=null,skipLogo=null;try{intent=sessionStorage.getItem('moonforest-0.4:intent:v1');skipLogo=sessionStorage.getItem('moonforest-0.4:skip-logo');if(skipLogo)sessionStorage.removeItem('moonforest-0.4:skip-logo');}catch{}
         // ?holdlogo=1 (measurement only): the logo layer stays until the first load has finished.
@@ -366,7 +379,7 @@
           box.addEventListener('keydown',event=>{if(chosen||!['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(event.key))return;event.preventDefault();
             const at=buttons.indexOf(document.activeElement),step=event.key==='ArrowRight'||event.key==='ArrowDown'?1:-1;mark(buttons[(Math.max(0,at)+step+buttons.length)%buttons.length]);});
           const line=document.createElement('div');line.className='v03-lang-line';line.setAttribute('aria-hidden','true');line.append(document.createElement('i'));
-          box.append(list,line);layer.append(box);layer.classList.add('is-picking');layer.removeAttribute('aria-hidden');mark(buttons[0]);loadMark('lang:shown');
+          box.append(list,line);layer.append(box);layer.classList.add('is-picking');layer.removeAttribute('aria-hidden');mark(buttons[LANGS.findIndex(item=>item[0]===lang)]??buttons[0]);loadMark('lang:shown');
         });
         const skip=()=>{skipped=true;layer.classList.add('is-skip');};
         // The logo never keeps a loaded game waiting: read for 1.2 s, it leaves at once.
@@ -395,10 +408,18 @@
         const fail=reason=>{
           if(entered||failed)return;failed=true;clearTimeout(timer);
           document.documentElement.dataset.loading='true';get('loading').hidden=false;get('loading').classList.add('error');
-          get('loading-title').textContent='게임 실행 파일을 불러오지 못했습니다';
-          get('loading-text').textContent='연결을 확인한 뒤 다시 불러오기를 눌러 주세요. 저장된 진행과 리소스는 지우지 않습니다.';
-          get('loading-error').hidden=false;get('loading-error-message').textContent='시작 단계: '+reason+'\n버전: MoonForest 0.4 · '+(new URL(location.href).searchParams.get('rev')||'현재 빌드');
-          const button=get('retry-load');button.hidden=false;button.textContent='다시 불러오기';button.addEventListener('click',retry,{once:true});
+          // No language pack can be loaded here: the few words are kept in place, by the language the splash has set.
+          const say={
+            ko:['게임 실행 파일을 불러오지 못했습니다','연결을 확인한 뒤 다시 불러오기를 눌러 주세요. 저장된 진행과 리소스는 지우지 않습니다.','시작 단계: ','버전: ','현재 빌드','다시 불러오기'],
+            en:['The game files could not be loaded','Check your connection, then press Reload. Your saved progress is not deleted.','Stage: ','Version: ','current build','Reload'],
+            ja:['ゲームファイルを読み込めませんでした','接続を確認してから「再読み込み」を押してください。セーブデータは消えません。','開始段階: ','バージョン: ','現在のビルド','再読み込み'],
+            vi:['Không tải được tệp trò chơi','Hãy kiểm tra kết nối rồi nhấn Tải lại. Tiến trình đã lưu không bị xóa.','Giai đoạn: ','Phiên bản: ','bản hiện tại','Tải lại'],
+            zh:['无法加载游戏文件','请检查网络连接，然后点击重新载入。已保存的进度不会被删除。','启动阶段: ','版本: ','当前版本','重新载入'],
+          },words=say[document.documentElement.dataset.lang]||say.ko;
+          get('loading-title').textContent=words[0];
+          get('loading-text').textContent=words[1];
+          get('loading-error').hidden=false;get('loading-error-message').textContent=words[2]+reason+'\n'+words[3]+'MoonForest 0.4 · '+(new URL(location.href).searchParams.get('rev')||words[4]);
+          const button=get('retry-load');button.hidden=false;button.textContent=words[5];button.addEventListener('click',retry,{once:true});
         };
         const error=event=>{if(event.target?.tagName==='SCRIPT'||event.target===window)fail(event.message||'실행 파일 요청 또는 모듈 해석 실패');};
         window.addEventListener('error',error,true);

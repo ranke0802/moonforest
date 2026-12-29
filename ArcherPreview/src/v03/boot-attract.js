@@ -1,6 +1,7 @@
 // Title-screen plains wolf showcase controller extracted from boot.js (R5, 2026-12-10).
 // Owns alpha-wolf soft fade-in, orbit camera crown avoidance, and attract AI pilot loop.
 import {crownBoxes, clearView} from './title-camera.js';
+import {STORY_WAGONS} from './wagon-model.js';
 
 // Free of the jaws at the title: the wolf is thrown back (metres a second, which fall off: about a sixth of it in metres) and he gets up. longest:
 // seconds he is ever held there.
@@ -31,6 +32,21 @@ export function createTitleAttractController({
   for (let i = 0; i < meshes.length; i++) meshes[i].visibility = value;
   if (Array.isArray(foe?.meshes)) for (let i = 0; i < foe.meshes.length; i++) foe.meshes[i].visibility = value;
   if (foe?.actor && 'visibility' in foe.actor) foe.actor.visibility = value;
+ }
+
+ // The story's wagon stays on the map when somebody comes back to the title from play, and nothing keeps a beast out of it while no
+ // story runs: the wolf stood in the middle of it (user 2026-12-29, who wants no wagon here at all). Its meshes are let go again with the title.
+ const wagonMeshes = [];
+ function putWagonsAway() {
+  const records = api.world?.authoredPlacements?.records; if (!records?.get) return;
+  for (let i = 0; i < STORY_WAGONS.length; i++) {
+   const meshes = records.get(STORY_WAGONS[i])?.meshes; if (!meshes) continue;
+   for (let k = 0; k < meshes.length; k++) if (meshes[k].isVisible) { meshes[k].isVisible = false; wagonMeshes.push(meshes[k]); }
+  }
+ }
+ function bringWagonsBack() {
+  for (const mesh of wagonMeshes) if (!mesh.isDisposed?.()) mesh.isVisible = true;
+  wagonMeshes.length = 0;
  }
 
  function ensureSavedCamera() {
@@ -104,6 +120,7 @@ export function createTitleAttractController({
   if (state.attract && swordPilot) { api.world?.v03Longsword?.reset?.(); lines?.reset(); }
   state.attract = false; state.held = 0; state.attractFade = 1; state.crowns = null; pilot.reset(); swordPilot?.reset();
   state.pair = false; focus.weight = 0; showHero(true);
+  bringWagonsBack();
   if (state.savedCamera) {
    const camera = api.world.camera, saved = state.savedCamera;
    camera.alpha = saved.alpha; camera.beta = saved.beta; camera.radius = saved.radius;
@@ -114,6 +131,7 @@ export function createTitleAttractController({
  async function startAttract() {
   if (state.summoning || state.attract || state.screen !== 'title') return;
   state.summoning = true; if (party && pair()) drawCurtain();
+  putWagonsAway();
   try {
    input.setSuspended(true);
    // The longsword and the two bodies come side by side.
@@ -153,6 +171,7 @@ export function createTitleAttractController({
   const player = api.getPlayer(), controller = api.getController();
   if (!player || !controller) return;
   battle.combat.hp = battle.combat.maxHp;
+  putWagonsAway(); // it may be loaded only now
   if (state.attractFade < 1) {
    state.attractFade = Math.min(1, state.attractFade + Math.max(0, dt) / titleFoeFadeSeconds);
    const u = state.attractFade, alpha = u >= 1 ? 1 : .02 + .98 * u * u * (3 - 2 * u);

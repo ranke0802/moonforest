@@ -46,7 +46,7 @@ for(const id of LANGS)test(`${id} translates runtime labels`,async()=>{
 });
 test('English names and the fullscreen caption',async()=>{
  await useLanguage('en');
- assert.equal(tr('회색 늑대'),'Gray Wolf');assert.equal(tr('전체'),'Full');assert.equal(tr('달리기 이동'),'Run');
+ assert.equal(tr('회색 늑대'),'Grey Wolf');assert.equal(tr('전체'),'Full');assert.equal(tr('달리기 이동'),'Run');
 });
 test('settings text added after the language loads is translated while the dialog is open',async()=>{
  await useLanguage('en');
