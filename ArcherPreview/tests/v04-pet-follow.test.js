@@ -91,3 +91,15 @@ test('out of the gate and down the road they stay with her, to where the plains 
  await s.go(.3,66,4.9,()=>{if(s.player.z>53)for(const p of s.pets.residents)if(s.drawn.get(p.config.id)?.visible)far=Math.max(far,flat(p,s.player));});await s.wait(2);
  for(const p of s.pets.residents)assert.ok(p.z>58&&flat(p,s.player)<6&&s.drawn.get(p.config.id).visible,`${p.config.id} at ${p.x.toFixed(1)},${p.z.toFixed(1)}`);assert.ok(far<7,'beyond the gate, the farthest '+far.toFixed(1));
 });
+
+// The cat stood in Elena's skirt while she stroked the dog (seen while filming, 2026-12-29).
+test('while she is down beside one of them the others stay out of her skirt',async()=>{
+ const s=stage({at:{x:0,z:12}});await s.wait(4);assert.equal(seen(s),4);const dog=s.by('adventurer-dog'),others=s.pets.residents.filter(p=>p!==dog);
+ for(const near of others){
+  // It sits half-way to its place, so near that it would not get up by itself; she goes down beside it.
+  const x0=near.x-s.player.x,z0=near.z-s.player.z,l=Math.hypot(x0,z0),way=Math.atan2(x0,z0)-.9;near.x=s.player.x+x0/l*Math.max(.5,l-1);near.z=s.player.z+z0/l*Math.max(.5,l-1);near.going=false;
+  s.pets.meet(dog,s.player.x+Math.sin(way)*.92,s.player.z+Math.cos(way)*.92,way+Math.PI);await s.wait(1.4);
+  for(let i=0;i<60;i++){await s.step();const x=s.player.x+Math.sin(way)*.25,z=s.player.z+Math.cos(way)*.25;for(const p of others)assert.ok(Math.hypot(p.x-x,p.z-z)>.72+p.config.radius-.06,`${p.config.id} in her skirt, ${Math.hypot(p.x-x,p.z-z).toFixed(2)}`);}
+  await s.wait(3);
+ }
+});

@@ -24,6 +24,8 @@ export const VILLAGE_PETS = Object.freeze([
 ]);
 // How far an animal's side stays from the lines of a talk.
 const PET_ROOM=.4;
+// Round somebody who has gone down on her knees beside one of them.
+const SKIRT_ROOM=.72;
 // Half of somebody who stands there, his feet apart.
 const BODY_ROOM=.34;
 const LOAD_RADIUS=14, HIDE_RADIUS=23, NEAR_PREP_RADIUS=4.5;
@@ -153,9 +155,13 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
   // As far as she goes herself: out of the gate and down the road too (it stopped at the village's own circle, 48 m, and she went the last twenty alone).
   const reach=at=>world.mapId==='village'?villageTravelLimit(at,ARENA_RADIUS):undefined;
   // Everybody it is not to walk through: her, the people, the one who goes with her, monsters, the others of its kind.
+  function heldBy(){for(const one of residents)if(one.mode==='met')return one;return null;}
   function round(p){
     let n=0;const own=p.config.radius,put=(x,z,room)=>{circles[n*3]=x;circles[n*3+1]=z;circles[n*3+2]=room;n++;};
-    put(playerX,playerZ,BODY_ROOM+own);const story=world.v03?.story,cast=story?.people;if(cast)for(let i=0;i<cast.length;i++){const one=cast[i];if(one.npc?.clue===true)continue;const at=one.visual?.position??one;put(at.x,at.z,BODY_ROOM+own);}
+    put(playerX,playerZ,BODY_ROOM+own);
+    // She is down beside one of them: her skirt lies round her and before her (the cat stood in it, 2026-12-29).
+    const held=heldBy();if(held&&held!==p){const dx=held.x-playerX,dz=held.z-playerZ,l=Math.hypot(dx,dz)||1;put(playerX+dx/l*.25,playerZ+dz/l*.25,SKIRT_ROOM+own);}
+    const story=world.v03?.story,cast=story?.people;if(cast)for(let i=0;i<cast.length;i++){const one=cast[i];if(one.npc?.clue===true)continue;const at=one.visual?.position??one;put(at.x,at.z,BODY_ROOM+own);}
     const ally=world.v03?.party?.ally;if(ally&&Number.isFinite(ally.x))put(ally.x,ally.z,BODY_ROOM+own);
     const foes=battle?.encounters;if(foes)for(let i=0;i<foes.length;i++){const one=foes[i],at=one.actor?.position;if(one.active&&at)put(at.x,at.z,(one.bodyRadius??one.radius??.45)+own+.35);}
     for(const other of residents)if(other!==p&&other.visual&&other.mode!=='gone'&&!other.unseen)put(other.x,other.z,own+other.config.radius+.10);
