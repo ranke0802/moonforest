@@ -19,7 +19,7 @@ function nodeFixture(url){
   assert.equal(doc.materials.length,1);assert.equal(doc.meshes.length,1);assert.ok(doc.accessors[p.indices].count/3<=6500);
   assert.deepEqual(doc.animations.map(a=>a.name),['Idle','Walk']);
   assert.ok(!(doc.extensionsUsed??[]).some(name=>/audio/i.test(name)));
-  assert.ok(j.length===12||j.length===24);assert.ok(doc.extensionsRequired.includes('KHR_texture_basisu'));
+  assert.equal(j.length,/mouse/.test(url.href)?12:/bird/.test(url.href)?18:24);assert.ok(doc.extensionsRequired.includes('KHR_texture_basisu'));
   const image=doc.bufferViews[doc.images[0].bufferView],base=image.byteOffset;
   assert.equal(payload.readUint32LE(base+20),2048);assert.equal(payload.readUint32LE(base+40),12);
   const a=doc.accessors[p.attributes.WEIGHTS_0],i=doc.accessors[p.attributes.JOINTS_0];
@@ -112,5 +112,17 @@ test('an actual dog behind the camera stops its skin tracks; camera orbit restor
     assert.ok(gait.getCurrentFrame()>gait.from);
     assert.equal(imports,1);
     pets.dispose();assert.equal(scene.skeletons.length,0);assert.equal(scene.animationGroups.length,0);
+  }finally{pets.dispose();scene.dispose();engine.dispose();}
+});
+
+// The user of the film (2026-12-29): "영상에서 동물들 그림자가 없네".
+test('an animal casts a shadow with its body, not with its ink, and leaves the sun’s list when it goes',async t=>{
+  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;const list=new Set(),cfg=VILLAGE_PETS[0],url=PET_MODELS[cfg.id];
+  t.mock.method(globalThis,'fetch',async()=>new Response(nodeFixture(url)));
+  const shadows={getShadowMap:()=>null,addShadowCaster(mesh,below){assert.equal(below,false);list.add(mesh);},removeShadowCaster(mesh){list.delete(mesh);}};
+  const player={x:cfg.origin[0],z:cfg.origin[1]},pets=createVillagePets({scene,shadows,navigation:{free:()=>true,segmentClear:()=>true},terrain:{heightAt:()=>0}},{models:{[cfg.id]:url},view:{prepare(){},hidden:()=>false}});
+  try{
+    pets.update(.016,player);for(let i=0;i<200&&!list.size;i++){await delay(5);pets.update(0,player);}
+    assert.deepEqual([...list].map(mesh=>mesh.name),[cfg.id+'-painted']);pets.dispose();assert.equal(list.size,0);
   }finally{pets.dispose();scene.dispose();engine.dispose();}
 });

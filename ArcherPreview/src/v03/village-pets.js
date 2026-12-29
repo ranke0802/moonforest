@@ -74,8 +74,10 @@ function wearOneLine(owner){
   }
 }
 
-async function loadVisual(scene,url,id,signal){
-  const owner=await loadOwnedModel(scene,url,{signal});
+// shadows: the sun's map. Until 2026-12-29 the animals only received shadows and stood on nothing (the user, of the film: "영상에서 동물들 그림자가 없네"). One draw each in that map, at most four; it leaves
+// out whoever is hidden or beyond the range of the device's tier (scene-lighting.js).
+async function loadVisual(scene,url,id,signal,shadows=null){
+  const owner=await loadOwnedModel(scene,url,{signal}),casters=[];
   let root;
   try{
     signal?.throwIfAborted();
@@ -93,7 +95,8 @@ async function loadVisual(scene,url,id,signal){
       }
     });
     await job.step('pet-outline',()=>{attachCharacterOutlines(owner,'wolf',{skipBoneProof:true});wearOneLine(owner);});
-    await prepareModelShaders(owner,{preparation:job,includeInstanceVariants:false,keepPrograms:false});
+    await prepareModelShaders(owner,{preparation:job,includeInstanceVariants:false,keepPrograms:false,shadows});
+    if(shadows)for(const mesh of owner.meshes)if(mesh.getTotalVertices()&&!isRuntimeOutline(mesh)){shadows.addShadowCaster(mesh,false);casters.push(mesh);}
     const clips=new Map(owner.animationGroups.map(g=>[g.name,g])),body=createPetPose({root,nodes:owner.transformNodes,clips});
     let current,sleepClip=null,sleepFrame=0,sleepTime=0;
     return {
@@ -118,9 +121,9 @@ async function loadVisual(scene,url,id,signal){
         }
         if(visible){root.position.set(x,y,z);root.rotation.y=yaw;}
       },
-      dispose(){owner.dispose();root.dispose();}
+      dispose(){for(const mesh of casters)shadows.removeShadowCaster(mesh,false);casters.length=0;owner.dispose();root.dispose();}
     };
-  }catch(error){owner.dispose();root?.dispose();throw error;}
+  }catch(error){for(const mesh of casters)shadows.removeShadowCaster(mesh,false);owner.dispose();root?.dispose();throw error;}
 }
 
 // Created per playable village visit, disposed on title / travel. The pending
@@ -320,7 +323,7 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
       p.home={x:free.x,z:free.z};p.x=free.x;p.z=free.z;p.anchored=true;
     }
     pending=true;
-    return Promise.resolve().then(()=>disposed?null:load(world.scene,models[p.config.id],p.config.id,visit.signal)).then(visual=>{
+    return Promise.resolve().then(()=>disposed?null:load(world.scene,models[p.config.id],p.config.id,visit.signal,world.shadows??null)).then(visual=>{
       if(!visual)return;
       if(disposed){visual.dispose();return;}
       p.visual=visual;p.lastUpdate=clock;p.nextCheck=0;
@@ -363,7 +366,7 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
           continue;
         }
         const d2=distance2(p,player);
-        // Pets only receive shadows. No offscreen pet can cast one into view.
+        // Hidden when well outside the view: its shadow goes with it.
         if(!viewReady && (p.visual ? d2<=HIDE_RADIUS**2 : !pending&&d2<best&&clock>=p.retryAt)){
           view.prepare(world,false);viewReady=true;
         }
