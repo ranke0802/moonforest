@@ -7,3 +7,7 @@ Order for a woman: `place.py` → `lockends.py NAME` (the ends of loose locks, b
 12,000 triangles left the outer edge of the hair up to 3 mm off the generated head: corners near by. Now 18,000 (grandmother) or 20,000 (the others): half a millimetre. The face was and is untouched (chief and Baltan had theirs thinned by up to .3 mm: whole again).
 `headthin.py NAME --head 20000 --tag .T` → `strands.py NAME stage` (reads which way the locks run, w/NAME-stage-lines.npz) → `drawhair.py NAME stage` (strokes, shade, shine; colours in people.py/cast.py `hairdraw`) → `headinto.sh NAME stage-drawn out` (head alone into the finished model; body, joints, clips stay).
 Jena: `plait.py` (three strands, `dress.py` under it) and `join.py` before `pack2.sh`. Chief and Baltan: `shift.py` first (what clear.py had moved for the scarf); their hair keeps its drawing. Milona: `front.py` after `drawhair.py` (her front as it was).
+
+## 2026-12-29: Jena's body
+`body3.py` (left shoulder, bodice and arm are the right ones in the mirror; corners rounded) → `ribbon.py` (band, bow, five locks) → `lay3.py` (sheet of its own, collar opened, what is apron, dress, belt) → `paint3.py --fresh` (the clothes drawn) → `final3.py` (weights, the cloth gives way under the plait) → `pack4.sh out e80 300` (KEEP= names the clips).
+`bones.py` dumps the poses as the game plays them; `push4.py` moves bow and hair out of the cloth in every one of them (then lay3, paint3, final3 again); `look4.py` measures plait, neck and collar. The raw clips are not what is played: posture and joint care turn the arms.

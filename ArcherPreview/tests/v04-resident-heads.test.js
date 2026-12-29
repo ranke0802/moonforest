@@ -3,7 +3,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync,statSync} from 'node:fs';import {fileURLToPath} from 'node:url';
 import {NullEngine,Scene,Vector3} from '@babylonjs/core';import {MeshoptDecoder} from 'meshoptimizer';import {readGlb} from '../scripts/cast-rig/hero-way.mjs';
 import {DIRECT_CAST,MEN_LOOK,castSpec,createDirectCastWorld} from '../src/v03/cast-direct.js';
-import {CAST_MODELS} from '../src/v03/cast-models.js';
+import {CAST_MODELS,CAST_PROFILES} from '../src/v03/cast-models.js';
 import {CAST_FACES} from '../src/v03/cast-life.js';
 import {CAST_LIGHTER} from '../src/v03/cast-lighter.js';
 import {createSeatedInstructor} from '../src/v03/seated-instructor.js';
@@ -32,12 +32,22 @@ test('light: 17,000 to 20,000 triangles for a head, 34,000 in all; 1.5 MB; one p
  assert.deepEqual(read('valtan').gltf.animations.map(a=>a.name),['Seated_Idle','Seated_Teach']);
 });
 test('Jena, the grandmother and Halian: the same net, the same sheets; Jena’s plait is three strands on her shoulder, held by shoulder and arm, not by the head alone',()=>{
- for(const [key,material,most] of [['herbalist','herbalist-head',1.5e6],['elder','elder-head',1.6e6],['chief-son','chief-son-head',1.5e6]]){
-  const file=fileURLToPath(DIRECT_CAST[key].url),D=readGlb(readFileSync(file)),parts=D.gltf.meshes.flatMap(m=>m.primitives),head=parts.find(p=>name(D,p)===material),size=statSync(file).size,plait=key==='herbalist'?1900:0;
-  assert.equal(parts.length,2,key+': two draws');assert.ok(count(D,head)<=NEAR[1]+plait&&count(D,head)>NEAR[0],key+' '+count(D,head));assert.ok(parts.reduce((s,p)=>s+count(D,p),0)<=38000,key);assert.ok(size<most,key+' '+size);
+ for(const [key,material,most] of [['herbalist','herbalist-head',1.6e6],['elder','elder-head',1.6e6],['chief-son','chief-son-head',1.5e6]]){
+  const file=fileURLToPath(DIRECT_CAST[key].url),D=readGlb(readFileSync(file)),parts=D.gltf.meshes.flatMap(m=>m.primitives),head=parts.find(p=>name(D,p)===material),size=statSync(file).size,plait=key==='herbalist'?2500:0,most3=key==='herbalist'?45000:38000;   // hers: the plait, and the loose hair under its ribbon (2026-12-29)
+  assert.equal(parts.length,2,key+': two draws');assert.ok(count(D,head)<=NEAR[1]+plait&&count(D,head)>NEAR[0],key+' '+count(D,head));assert.ok(parts.reduce((s,p)=>s+count(D,p),0)<=most3,key);assert.ok(size<most,key+' '+size);
  }
  const D=readGlb(readFileSync(fileURLToPath(DIRECT_CAST.herbalist.url))),head=D.gltf.meshes.flatMap(m=>m.primitives).find(p=>name(D,p)==='herbalist-head'),J=D.accessor(head.attributes.JOINTS_0),W=D.accessor(head.attributes.WEIGHTS_0),names=D.gltf.skins[0].joints.map(i=>D.gltf.nodes[i].name.replace('mixamorig:',''));let low=0;
  for(let i=0;i<W.length;i+=4){let best=0;for(let k=1;k<4;k++)if(W[i+k]>W[i+best])best=k;if(['LeftShoulder','LeftArm'].includes(names[J[i+best]]))low++;}assert.ok(low>400,'corners of the plait on her shoulder '+low);
+});
+// (user, of Jena, 2026-12-29: "제나 왜이래 진짜.. 그냥 원래 모델에 머리만 바꾼거 아니야?"): her clothes drawn as in her portrait on a rounder body; the end of the plait is a bow and loose hair, no longer a lump melted into her sleeve.
+test('Jena’s new body stands on the joints and clips she had; nobody asks her for the nod she lost; every corner is held, bow and loose hair by her left side',()=>{
+ const before=JSON.parse(readFileSync(new URL('../public/assets/content/670617e944b46a2e6c7b1d511fe280526e2ccdfe8fca56738d1d315b9630a145.gltf',import.meta.url),'utf8')),D=readGlb(readFileSync(fileURLToPath(DIRECT_CAST.herbalist.url))),names=g=>g.skins[0].joints.map(i=>g.nodes[i].name);
+ assert.deepEqual(names(D.gltf),names(before));const place=g=>new Map(g.nodes.map(n=>[n.name,[...(n.translation??[0,0,0]),...(n.rotation??[0,0,0,1]),...(n.scale??[1,1,1])]]));const a=place(D.gltf),b=place(before);for(const n of names(before))assert.ok(a.get(n).every((v,i)=>Math.abs(v-b.get(n)[i])<1e-4),n);
+ const clips=D.gltf.animations.map(c=>c.name);assert.deepEqual(clips.slice().sort(),before.animations.map(c=>c.name).filter(n=>n!=='Agree_Gesture').sort());const mine=CAST_PROFILES.herbalist;for(const n of [...mine.fidgets,...mine.talk])assert.ok(clips.includes(n),n);
+ const parts=D.gltf.meshes.flatMap(m=>m.primitives),body=parts.find(p=>name(D,p)==='herbalist');assert.ok(count(D,body)<=22000,'body '+count(D,body));
+ for(const p of parts){const W=D.accessor(p.attributes.WEIGHTS_0),J=D.accessor(p.attributes.JOINTS_0),one=D.gltf.accessors[p.attributes.WEIGHTS_0].componentType===5121?255:D.gltf.accessors[p.attributes.WEIGHTS_0].componentType===5123?65535:1;for(let i=0;i<W.length;i+=4){const s=(W[i]+W[i+1]+W[i+2]+W[i+3])/one;assert.ok(Math.abs(s-1)<.02,'held by '+s);}assert.ok(Math.max(...J)<names(before).length);}
+ // both sleeves are whole: her left arm has as many triangles as the right one
+ const P=D.accessor(body.attributes.POSITION),I=D.accessor(body.indices);let l=0,r=0;for(let t=0;t<I.length;t+=3){const x=(P[I[t]*3]+P[I[t+1]*3]+P[I[t+2]*3])/3,y=(P[I[t]*3+1]+P[I[t+1]*3+1]+P[I[t+2]*3+1])/3;if(y>1.02&&y<1.3){if(x>.24)l++;if(x<-.24)r++;}}assert.ok(r>400&&Math.abs(l-r)<1100&&l>=r,'left '+l+' right '+r);
 });
 test('head and shoulders meet corner on corner and are held alike there: no gap opens however they turn',()=>{
  for(const key in MEN){
