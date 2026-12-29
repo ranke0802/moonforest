@@ -107,7 +107,7 @@ export const ACT1=Object.freeze({
   ["꼬마 훈련병",0,"배고파요.","I’m hungry.","おなかすいた。","我饿了。","Em đói."],
   {cam:"wide",e:{face:"warm"}},
   ["약초사",0,"상처가 아물었어요. 열도… 열도 내렸어요!","The wound has closed. And the fever… the fever’s gone!","傷がふさがってます。熱も…熱も下がりました！","伤口合上了。烧也……烧也退了！","Vết thương khép lại rồi. Sốt cũng… sốt cũng hạ rồi!"],
-  {cam:"n",n:{look:"e"}},
+  {cam:"n",n:{look:"out"}},
   ["약초사",0,"…저 지금 우는 거 아니에요. 죽, 죽 끓여 올게요!","…I’m not crying. Porridge. I’ll go and make him some porridge!","…泣いてませんからね。お、お粥を作ってきます！","……我才没有哭呢。粥，我去煮粥！","…Tôi không khóc đâu nhé. Cháo, để tôi đi nấu cháo!"],
   {black:1},
   ["","evening-ward","남은 사람들까지 모두 돌보고 나니 어느새 해가 기울어 있었다.","By the time everyone else had been seen to, the sun was already low.","残りの人たちもみんな診終えた頃には、もう日が傾いていた。","等其他人也都照料完，太阳已经偏西了。","Chăm sóc xong cả những người còn lại thì mặt trời đã xế."],

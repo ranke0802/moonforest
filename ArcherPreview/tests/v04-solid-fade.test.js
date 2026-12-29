@@ -11,7 +11,7 @@ function stage(t){
  const box=(name,options={})=>{const mesh=MeshBuilder.CreateBox(name,{},scene);mesh.material=new StandardMaterial(name,scene);Object.assign(mesh.material,options.material);if(options.metadata)mesh.metadata=options.metadata;return mesh;};
  // What is drawn after another, and whether colour was written.
  const log=[];let colour=true;const write=engine.setColorWrite.bind(engine);engine.setColorWrite=on=>{colour=on;write(on);};
- const watch=mesh=>{for(const part of mesh.subMeshes){const draw=part.render.bind(part);part.render=blend=>{log.push([mesh.name,colour?'paint':'depth']);return draw(blend);};}};
+ const watch=mesh=>{for(const part of mesh.subMeshes){const draw=part.render.bind(part);part.render=blend=>{assert.equal(engine.getColorWrite(),true,'a material that hears there is no colour turns black, and stays so: '+mesh.name);log.push([mesh.name,colour?'paint':'depth']);return draw(blend);};}};
  return {engine,scene,box,watch,log,fade,frame:()=>{log.length=0;scene.render();return log.map(row=>row.join(' '));},colour:()=>colour};
 }
 test('the depth of every part is laid down before the first coat of paint, and colour is written again after it',t=>{
@@ -19,6 +19,7 @@ test('the depth of every part is laid down before the first coat of paint, and c
  let order=s.frame();assert.ok(!order.some(row=>/depth/.test(row)),'nothing more is drawn while it stands there: '+order);
  body.visibility=club.visibility=.5;order=s.frame();const depth=order.filter(row=>/depth/.test(row)).sort();assert.deepEqual(depth,['body depth','club depth']);
  assert.ok(Math.max(...depth.map(row=>order.indexOf(row)))<order.findIndex(row=>/^(body|club) paint/.test(row)),order.join());assert.equal(s.colour(),true);assert.ok(order.includes('leaf paint')&&!order.includes('leaf depth'));
+ assert.equal(s.engine.getColorWrite(),true);assert.equal(Object.hasOwn(s.engine,'getColorWrite'),false);
  body.visibility=club.visibility=0;assert.ok(!s.frame().some(row=>/body|club/.test(row)),'gone');
 });
 test('only bodies that would be solid: no leaves, no light, no outline',t=>{

@@ -845,9 +845,11 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   glow(at,{vain=false,fade=1,chest=null,close=false}={}){if(!magic)return;const y=heightAt(at.x,at.z);
    // A picture taken near the two (close): the light is under her hands, not a sign over their faces. It has less left each
    // time it is asked for in vain.
-   if(close){const k=vain?Math.max(.25,1.1-fade*.34):1,s=magic.gather({dark:dark?1:0});s.held=false;s.x=chest?.x??at.x;s.y=(chest?.y??(at.y??y)+.9)+.12;s.z=chest?.z??at.z;s.size=.30+.34*k;s.seconds=vain?.7+.5*k:1.7;s.strength=k;
-    // The circle is that of her healing in play (user 2026-12-29: "이 장면에서 나오는 회복 이펙트가 예전 이펙트임": this scene alone still had the plain ring of before). In vain it is small and goes at once.
-    const under={x:s.x,y:at.y??y,z:s.z};if(!vfx()?.blessing?.(under,{kind:'heal',dur:s.seconds+.1,size:vain?.3+.2*k:.7,column:false})?.length)magic.ring({...under,radius:vain?.5+.35*k:1.15,seconds:s.seconds+.1,dark:dark?1:0,strength:vain?.45*k:.8});sound('v04_heal_prayer',{volume:vain?.32+.4*k:1,rate:vain?.92+.04*k:1});return;}
+   if(close){const k=vain?Math.max(.25,1.1-fade*.34):1,seconds=vain?.8+.5*k:1.8,under={x:chest?.x??at.x,y:at.y??y,z:chest?.z??at.z};
+    // The circle is that of her healing in play (user 2026-12-29: "이 장면에서 나오는 회복 이펙트가 예전 이펙트임"), and nothing of the light of before with it: its star and broken ring stood over his chest.
+    // In vain it is small and goes at once. Only without the pictures of light (vfx) is there the plain one.
+    if(!vfx()?.blessing?.(under,{kind:'heal',dur:seconds,size:vain?.3+.2*k:.7,column:false})?.length){const s=magic.gather({dark:dark?1:0});s.held=false;s.x=under.x;s.y=(chest?.y??(at.y??y)+.9)+.12;s.z=under.z;s.size=.30+.34*k;s.seconds=seconds-.1;s.strength=k;magic.ring({...under,radius:vain?.5+.35*k:1.15,seconds,dark:dark?1:0,strength:vain?.45*k:.8});}
+    sound('v04_heal_prayer',{volume:vain?.32+.4*k:1,rate:vain?.92+.04*k:1});return;}
    const lit=vfx()?.blessing?.({x:at.x,y:at.y??y,z:at.z},{kind:'heal',...(vain?{dur:1.1,size:.72,column:false}:{})});if(!lit?.length)magic.ring({x:at.x,y:at.y??y,z:at.z,radius:vain?1.25:1.7,seconds:vain?1.1:1.8,dark:dark?1:0,strength:vain?.8:1});magic.burst(at.x,(at.y??y)+.55,at.z,{size:vain?.9:1.35,dark:dark?1:0,seconds:vain?.7:.9});sound('v04_heal_prayer',{volume:vain?.68:1,rate:vain?.92:1});},
   // The next heal and blessing are there at once (a step or a lesson that asks for one).
   anew,speak,freshen(){healWait=blessWait=0;},unbless(){if(blessed>0)endBless();},
