@@ -10,6 +10,7 @@
 // - A blow aimed his way he steps off the line and answers; between chains he circles in guard, never standing still.
 import {createLeverController} from '../../longsword-review/lever-controller.js';
 import {classifyTransition} from '../../longsword-review/meisterhau-data.js';
+import {canStrike} from '../../foe-seen.js';
 
 export const DUEL=Object.freeze({
  near:3.35,leap:Object.freeze([2.7,5.2]),stand:1.28,step:2.9,back:1.9,side:1.75,
@@ -115,7 +116,7 @@ export function createDuelist({random=Math.random}={}){
    const s=ctrl.state;if(!s.activeCut||!foes)return 0;if(struck.id!==s.strikeId){struck.id=s.strikeId;struck.set.clear();}
    const tr=s.transition,sweep=tr.arcStyle==='spin_cleave',tier=tr.powerTier??1,reach=(sweep?DUEL.sweep:DUEL.reach)+(tr.arcStyle==='thrust'?.35:tr.arcStyle==='circle_feint'?.3:0);let n=0;
    for(const foe of foes){
-    if(!foe?.active||!(foe.brain?.hp>0)||foe.renderVisible===false||struck.set.has(foe))continue;
+    if(!canStrike(foe)||struck.set.has(foe))continue;
     const p=foe.actor.position,d=flat(self,p);if(d>reach+foeBody(foe))continue;
     if(!sweep&&Math.abs(wrap(Math.atan2(p.x-self.x,p.z-self.z)-self.yaw))>DUEL.arc)continue;
     struck.set.add(foe);n++;hit(foe,{power:(DUEL.power[tier]??1)*(tr.arcStyle==='circle_feint'?1.15:1),heavy:tier>=3,sweep});

@@ -12,9 +12,10 @@
 // rule applies again then.
 // One reference each for the target and the chain and a few numbers: no
 // lists, nothing allocated, a couple of comparisons per frame.
+import {drawn} from '../foe-seen.js';
 export const TARGET_REACH=9,TARGET_FAR=16,TARGET_IDLE=8,CHAIN_HOLD=1.6;
 const ATTACKS=new Set(['attack','slash','judgment','moveAttack','shieldPush']);
-const alive=foe=>!!foe&&foe.active!==false&&foe.brain?.hp>0&&!!foe.actor?.position;
+const alive=foe=>!!foe&&foe.active!==false&&foe.brain?.hp>0&&!!foe.actor?.position&&drawn(foe);
 const within=(foe,position,limit)=>{const p=foe.actor.position,dx=p.x-position.x,dz=p.z-position.z;return dx*dx+dz*dz<=limit*limit;};
 
 export function createCombatTarget(){

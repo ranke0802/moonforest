@@ -20,6 +20,7 @@ export const ALLY=Object.freeze({
  radius:.34,repath:.6,stuck:2.6,
 });
 import {DUEL,foeBody} from './party-duelist.js';
+import {canStrike as alive} from '../../foe-seen.js';
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 // duelist (party-duelist.js): how a blade fights once near; without one he makes single cuts.
@@ -29,7 +30,6 @@ export function createAlly({style='blade',random=Math.random,duelist=null,close=
  let focus=null,focusFor=0,speed=0,wait=.6,healWait=4,path=null,pathAt=0,clock=0,stuck=0,moving=false,busy=0,side=1,sideFor=0,target=null,post=false,fought=0,aside=0,turning=false,resting=0,restGoes=false,awayX=0,awayZ=1;
  const hop={t:0,seconds:0,x0:0,z0:0,x1:0,z1:0};
  const between=([a,b])=>a+random()*(b-a);
- const alive=foe=>!!foe?.active&&foe.brain?.hp>0&&foe.renderVisible!==false;
  // Whom to go for: the one the leader has just struck (from anywhere in sight), then whoever is at the leader's throat,
  // then the nearest. alert: a fight is on; without one only the leader's own target counts.
  function choose(foes,leader,seek,alert){

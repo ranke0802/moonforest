@@ -3,6 +3,7 @@
 // by the difference from what it added last frame, so the player's own orbit is kept.
 // Foes are not faded: seeing them is the fight. Per frame: one segment test per foe,
 // no allocation.
+import {canStrike} from '../foe-seen.js';
 export const FOE_LIFT=Object.freeze({lift:.28,rise:1.6,fall:.8,clearHold:.6,size:.95});
 export function createFoeLift(){
  let applied=0,clearFor=0;const base={x:0,y:0,z:0};
@@ -20,7 +21,7 @@ export function createFoeLift(){
   if(!(len2>1e-6))return false;
   for(let i=0;i<foes.length;i++){
    const foe=foes[i];
-   if(!foe?.active||!(foe.brain?.hp>0))continue;
+   if(!canStrike(foe))continue;
    const p=foe.actor?.position;if(!p)continue;
    const r=(foe.radius??.7)*FOE_LIFT.size,cy=p.y+r;
    const t=((p.x-eye.x)*dx+(cy-eye.y)*dy+(p.z-eye.z)*dz)/len2;

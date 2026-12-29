@@ -1,6 +1,9 @@
+import {putAway} from './foe-seen.js';
 // Battle HUD priority is independent of animated head positions. No picking,
 // scene traversal, extra render pass or GPU resource is needed.
 export function encounterInCombat(encounter){
+  // Put away by the story, it is in no fight: no bar, no music, nobody waits for its end.
+  if(putAway(encounter))return false;
   const territory=encounter?.territoryState;
   if(territory?.enabled)return territory.engaged===true;
   return encounter?.kind!=='elena'||encounter.engaged!==false;

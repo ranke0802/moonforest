@@ -114,7 +114,7 @@ test('all owned items open the matching detail and equipped and shop icons use t
  const shopDialog=root.querySelector('dialog');modal(shopDialog);
  for(const name of ['smith','herbalist']){
   const openShop=shop.show(name),icons=new Set(drawn(shopDialog));
-  for(const id of Object.keys(STOCK[name]))assert.ok(icons.has(id),name+' '+id);
+  for(const id of Object.keys(STOCK[name]))assert.ok(icons.has(itemPicture(id)),name+' '+id);
   shop.close();await openShop;
  }
  shop.dispose();services.dispose();

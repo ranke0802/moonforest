@@ -192,6 +192,9 @@ const TALK=Object.freeze({
  'c2-idle-halian~2':[L("할리안","…바쁘시죠. 별일 아닙니다. 가 보세요.","…You must be busy. It’s nothing. Please, go on.","…お忙しいでしょう。何でもありません。どうぞ行ってください。","……您忙吧。没什么事，请便。","…Người bận mà. Không có gì đâu. Người cứ đi đi.")],
  'c2-idle-halian@joachim':[L("할리안","어. 왔냐.","Oh. You.","ああ。来たか。","哦，来了。","Ờ. Đến à.")],
  'c2-idle-halian@joachim~2':[L("할리안","…나한테 할 말 없어? …됐다.","…Nothing you want to tell me? …Forget it.","…俺に言うことはないのか。…もういい。","……你没有话要跟我说吗？……算了。","…Mày không có gì muốn nói với tao à? …Thôi, bỏ đi.")],
+ // He has only just brought her there and nobody has been seen to yet (user 2026-12-29: his other words are for later).
+ 'c2-idle-halian-led':[L("할리안","약제사는 바로 저쪽에 있습니다. 안에 누운 사람부터 봐 주십시오, 성녀님.","The apothecary is just over there. Please see to the one lying inside first, Saint.","薬師はすぐそこにいます。中で寝ている者から診てやってください、聖女様。","药剂师就在那边。请先看看躺在里面的人，圣女大人。","Dược sư ở ngay đằng kia. Xin Thánh nữ xem cho người đang nằm bên trong trước.")],
+ 'c2-idle-halian-led~2':[L("할리안","필요한 게 있으면 부르십시오. 저는 여기 있겠습니다.","Call me if you need anything. I’ll be right here.","必要なものがあれば呼んでください。私はここにいます。","需要什么就叫我。我就在这里。","Cần gì xin cứ gọi. Tôi ở ngay đây.")],
  'c2-idle-halian-watch':[L("할리안","…앞이나 봐. 뒤는… 내가 볼 테니까.","…Eyes front. The back… I’ve got the back.","…前だけ見てろ。後ろは…俺が見るから。","……看前面。后面……有我看着。","…Lo nhìn phía trước đi. Phía sau… để tôi.")],
  'c2-idle-joachim':[L("요아힘","끈은 아직 안 풀렸습니다.","The ribbon hasn’t come loose yet.","紐はまだほどけてません。","带子还没松。","Dải ruy băng vẫn chưa tuột.")],
  'inn-menu':[L("여관 주인","어서 오세요, 성녀님. 필요한 거 있으세요?","Welcome, Saint. Is there anything you need?","いらっしゃい、聖女様。何かご入用ですか？","欢迎，圣女大人。需要什么吗？","Mời Thánh nữ vào. Người cần gì không ạ?")],
@@ -245,6 +248,8 @@ const REPLIES=Object.freeze({
  'c2-idle-youth~2':E("알려 줘서 고마워요. 이따 볼게요.","Thank you for telling me. I’ll see to it later.","教えてくれてありがとう。あとで診ますね。","谢谢你告诉我。我一会儿去看看。","Cảm ơn em đã báo. Lát nữa tôi sẽ xem."),
  'c2-idle-youth@joachim':J("나중에. 오늘은 일찍 자.","Another time. Go to bed early tonight.","また今度な。今日は早く寝ろ。","以后吧。今天早点睡。","Để sau. Hôm nay em ngủ sớm đi."),
  'c2-idle-youth@joachim~2':J("…일이나 해라.","…Get back to work.","…仕事に戻れ。","……干活去。","…Lo làm việc đi."),
+ 'c2-idle-halian-led':E("네, 바로 가 볼게요.","Yes. I’ll go right away.","はい、すぐ行きます。","好，我这就去。","Vâng, tôi đi ngay đây."),
+ 'c2-idle-halian-led~2':E("고마워요, 할리안 씨.","Thank you, Halian.","ありがとうございます、ハリアンさん。","谢谢您，哈利安先生。","Cảm ơn anh, Halian."),
  'c2-idle-halian':E("마음만 받을게요. 고마워요, 할리안 씨.","It’s kind of you to offer. Thank you, Halian.","お気持ちだけいただきます。ありがとうございます、ハリアンさん。","心意我领了。谢谢您，哈利安先生。","Tôi xin nhận tấm lòng thôi. Cảm ơn anh Halian."),
  'c2-idle-halian~2':E("무슨 일 있으면 언제든 말해 주세요.","If anything is wrong, please tell me. Any time.","何かあったら、いつでも言ってくださいね。","要是有什么事，随时跟我说。","Có chuyện gì thì cứ nói với tôi nhé, lúc nào cũng được."),
  'c2-idle-halian@joachim':J("어. 별일 없지?","Yeah. Everything all right?","ああ。変わりないか？","嗯。没什么事吧？","Ừ. Không có chuyện gì chứ?"),

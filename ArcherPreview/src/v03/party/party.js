@@ -32,6 +32,7 @@ import {POSES,createActorPose,layBody} from './party-poses.js';
 import {createPartyMount} from './party-mount.js';
 import {createKills} from './party-kills.js';
 import {createHands,handsAsWere} from './party-blow.js';
+import {canStrike} from '../../foe-seen.js';
 import {WHISTLE,createClimber} from './party-climb.js';
 import {prepareSwordPrograms} from '../sword-programs.js';
 
@@ -218,7 +219,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function nearestFoe(from,reach,yaw=null){
   let best=null,score=Infinity;
   for(const foe of foesNow()??[]){
-   if(!foe?.active||!(foe.brain?.hp>0)||foe.renderVisible===false)continue;
+   if(!canStrike(foe))continue;
    const p=foe.actor.position,dx=p.x-from.x,dz=p.z-from.z,d=Math.hypot(dx,dz);if(d>reach)continue;
    const value=d+(yaw===null?0:Math.abs(wrap(Math.atan2(dx,dz)-yaw))*3.2);if(value<score){score=value;best=foe;}
   }
@@ -255,7 +256,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   if(c.kind==='bless'){bless();return;}
   // The gathered light pours out of the circles before her (party-volley.js), and she stands behind it until it has.
   if(c.kind==='lance'&&magic.pour&&!lanceAsWas()){const seconds=magic.pour((power,circles)=>lightRain(attack(),power,circles));if(seconds>0){c.pour=seconds;sound(dark?'v04_dark_bolt':'v04_light_lance',{volume:.8,rate:dark?.9:1.12});return;}}
-  const lance=c.kind==='lance';if(c.target&&!(c.target.active&&c.target.brain?.hp>0))c.target=nearestFoe(hero().position,CAST.reach,c.yaw);
+  const lance=c.kind==='lance';if(c.target&&!canStrike(c.target))c.target=nearestFoe(hero().position,CAST.reach,c.yaw);
   magic.cast({from:handOf(body,c.yaw,lance?.62:.5,1.18),yaw:c.yaw,target:c.target,damage:lance?lightLance(attack()):lightBolt(attack()),heavy:lance,dark:dark?1:0,pierce:lance?1:0});
   sound(dark?'v04_dark_bolt':lance?'v04_light_lance':'v04_light_bolt',{volume:1,rate:lance?dark?.93:1:.97+Math.random()*.07});
  }
@@ -462,7 +463,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   const he=bodies.get('joachim'),she=bodies.get('elena');if(!he?.shown||!members.includes('joachim'))return null;const at=he.place;
   // Beside them in a talk he has a part in (beside): between the two, where the lens is; turned to her he was seen half from the side.
   if(stood&&allyId==='joachim'){sight.set(stood.x,faced?.(facing)===true?facing.y:at.y+1.52,stood.z);return 'talk';}
-  let foe=allyId==='joachim'?ally?.target??null:null,near=SIGHT.foe;if(!foe?.active||!(foe.brain?.hp>0)){foe=null;for(const one of foesNow()??[]){if(!one?.active||one.storyHold||!(one.brain?.hp>0)||one.renderVisible===false)continue;const p=one.actor.position,d=Math.hypot(p.x-at.x,p.z-at.z);if(d<near){near=d;foe=one;}}}
+  let foe=allyId==='joachim'?ally?.target??null:null,near=SIGHT.foe;if(!canStrike(foe)){foe=null;for(const one of foesNow()??[]){if(!canStrike(one)||one.storyHold)continue;const p=one.actor.position,d=Math.hypot(p.x-at.x,p.z-at.z);if(d<near){near=d;foe=one;}}}
   if(foe){const p=foe.actor.position;sight.set(p.x,p.y+SIGHT.foeUp*(foe.height??1.7),p.z);return 'foe';}
   const head=members.includes('elena')&&she?.shown?she.rig?.joint?.('Head')?.node??null:null;if(!head||Math.hypot(she.place.x-at.x,she.place.z-at.z)>SIGHT.near)return null;
   if(!she.record?.living?.eyes?.at(sight)){sight.copyFrom(head.absolutePosition);sight.y+=SIGHT.eyes;}return 'elena';
@@ -477,7 +478,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   if(!elenaMotionOn()||stageAct||mount.on||pillion||!members.includes('elena'))return;const she=bodies.get('elena'),living=she?.record?.living;if(!living?.watch||!she.shown||she.mode!=='clip')return;
   const played=active==='elena',busy=played?!!casting||gather:!!allyStroke?.cast;if(played&&!playing||!busy&&(played?pace:ally?.pace??0)>2.3)return;
   let foe=played?casting?.target??null:ally?.target??null,x,y,z;if(played&&casting?.care){x=near.x;z=near.z;y=she.place.y+.9;}
-  else{if(played&&casting&&(casting.kind==='heal'||casting.kind==='bless'))return;if(!foe?.active||!(foe.brain?.hp>0))foe=nearestFoe(she.place,busy?CAST.reach:SIGHT.near);if(!foe)return;const p=foe.actor.position;x=p.x;y=p.y+SIGHT.foeUp*(foe.height??1.7);z=p.z;}
+  else{if(played&&casting&&(casting.kind==='heal'||casting.kind==='bless'))return;if(!canStrike(foe))foe=nearestFoe(she.place,busy?CAST.reach:SIGHT.near);if(!foe)return;const p=foe.actor.position;x=p.x;y=p.y+SIGHT.foeUp*(foe.height??1.7);z=p.z;}
   if(herRig!==she.rig){herRig=she.rig;herHead=herRig.joint('Head')?.node??null;herArms[0]=herRig.joint('LeftArm')?.node??null;herArms[1]=herRig.joint('RightArm')?.node??null;}if(!herHead)return;
   const mark=neckTo(herEyes,herHead,herArms,x,y,z,she.yaw);if(mark)living.watch(mark);
  }
@@ -529,7 +530,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
  // Whoever is upon the one who calls: a foe in the middle of a blow first, then the nearest; one that is busy with a villager last.
  function threatTo(from,reach=SWAP.near){
   let best=null,score=Infinity;const list=foesNow();if(list)for(let i=0;i<list.length;i++){
-   const foe=list[i];if(!foe?.active||foe.storyHold||!(foe.brain?.hp>0)||foe.renderVisible===false)continue;const p=foe.actor.position,d=Math.hypot(p.x-from.x,p.z-from.z);if(d>reach)continue;
+   const foe=list[i];if(!canStrike(foe)||foe.storyHold)continue;const p=foe.actor.position,d=Math.hypot(p.x-from.x,p.z-from.z);if(d>reach)continue;
    const value=d-(foe.brain.mode==='attack'&&d<4?3:0)+(foe.prey?4:0);if(value<score){score=value;best=foe;}
   }
   return best;
@@ -539,7 +540,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
  const probe={x:0,z:0},wide={x:0,z:0};
  // Nobody's body is there: no foe, no villager. room: half the width of whoever is to stand there.
  function clear(x,z,room){
-  const list=foesNow();if(list)for(let i=0;i<list.length;i++){const foe=list[i];if(!foe?.active||!(foe.brain?.hp>0))continue;const p=foe.actor.position;if(Math.hypot(p.x-x,p.z-z)<foeBody(foe)+room)return false;}
+  const list=foesNow();if(list)for(let i=0;i<list.length;i++){const foe=list[i];if(!canStrike(foe))continue;const p=foe.actor.position;if(Math.hypot(p.x-x,p.z-z)<foeBody(foe)+room)return false;}
   probe.x=x;probe.z=z;wide.x=x+40;wide.z=z;return !(world()?.v03?.blockBodies?.(probe,wide,room,false)>0);
  }
  const straight=(a,b)=>world()?.navigation?.segmentClear?.(a,b,.3)!==false;
@@ -659,7 +660,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    }
    if(riding)hangIrons(active,1);
    body.pose(dt,{carrier:carrier(),forwardYaw:api.forwardYaw?.()??0,hands:!/^(dodge|death|dead)/.test(state),saddle:riding?seatOf(active):null});
-   if(acting&&active==='elena'&&!riding)acting.draw(dt,body);
+   if(acting&&(acting.who??'elena')===active&&!riding)acting.draw(dt,body);
    if(veiled)body.root?.setEnabled(false);
    drawAlly(dt,enabled);
   }
@@ -845,8 +846,9 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    // A picture taken near the two (close): the light is under her hands, not a sign over their faces. It has less left each
    // time it is asked for in vain.
    if(close){const k=vain?Math.max(.25,1.1-fade*.34):1,s=magic.gather({dark:dark?1:0});s.held=false;s.x=chest?.x??at.x;s.y=(chest?.y??(at.y??y)+.9)+.12;s.z=chest?.z??at.z;s.size=.30+.34*k;s.seconds=vain?.7+.5*k:1.7;s.strength=k;
-    magic.ring({x:s.x,y:at.y??y,z:s.z,radius:vain?.5+.35*k:1.15,seconds:s.seconds+.1,dark:dark?1:0,strength:vain?.45*k:.8});sound('v04_heal_prayer',{volume:vain?.32+.4*k:1,rate:vain?.92+.04*k:1});return;}
-   magic.ring({x:at.x,y:at.y??y,z:at.z,radius:vain?1.25:1.7,seconds:vain?1.1:1.8,dark:dark?1:0,strength:vain?.8:1});magic.burst(at.x,(at.y??y)+.55,at.z,{size:vain?.9:1.35,dark:dark?1:0,seconds:vain?.7:.9});if(!vain)vfx()?.blessing?.({x:at.x,y:at.y??y,z:at.z},{kind:'heal'});sound('v04_heal_prayer',{volume:vain?.68:1,rate:vain?.92:1});},
+    // The circle is that of her healing in play (user 2026-12-29: "이 장면에서 나오는 회복 이펙트가 예전 이펙트임": this scene alone still had the plain ring of before). In vain it is small and goes at once.
+    const under={x:s.x,y:at.y??y,z:s.z};if(!vfx()?.blessing?.(under,{kind:'heal',dur:s.seconds+.1,size:vain?.3+.2*k:.7,column:false})?.length)magic.ring({...under,radius:vain?.5+.35*k:1.15,seconds:s.seconds+.1,dark:dark?1:0,strength:vain?.45*k:.8});sound('v04_heal_prayer',{volume:vain?.32+.4*k:1,rate:vain?.92+.04*k:1});return;}
+   const lit=vfx()?.blessing?.({x:at.x,y:at.y??y,z:at.z},{kind:'heal',...(vain?{dur:1.1,size:.72,column:false}:{})});if(!lit?.length)magic.ring({x:at.x,y:at.y??y,z:at.z,radius:vain?1.25:1.7,seconds:vain?1.1:1.8,dark:dark?1:0,strength:vain?.8:1});magic.burst(at.x,(at.y??y)+.55,at.z,{size:vain?.9:1.35,dark:dark?1:0,seconds:vain?.7:.9});sound('v04_heal_prayer',{volume:vain?.68:1,rate:vain?.92:1});},
   // The next heal and blessing are there at once (a step or a lesson that asks for one).
   anew,speak,freshen(){healWait=blessWait=0;},unbless(){if(blessed>0)endBless();},
   // Once per game frame. state: {playing, blocked}.

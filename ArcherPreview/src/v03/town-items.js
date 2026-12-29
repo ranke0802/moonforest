@@ -59,6 +59,8 @@ export const TOWN_ITEMS=Object.freeze({
  // Secret cauldron elixirs (2026-12-10, herbalist alchemy): borrow existing bottle art after light-chain.
  'moon-elixir':{type:'Supplies',quick:true,sell:24,icon:'potion'},
  'crimson-tonic':{type:'Supplies',quick:true,sell:22,icon:'bear-bile'},
+ // For the animals of the village (pet-bond.js PET_FOOD, 2026-12-29): the plain thing all four of them eat. Drawn as the meat.
+ 'pet-treat':{...mat(1),icon:'boar-meat'},
 });
 // Who drops a material (LOOT_TABLES, the likeliest first), by the name over its head: said where a piece is short of it.
 const DROPPED_BY=Object.freeze({'iron-scrap':['고블린'],'wolf-fang':['회색 늑대'],'wolf-bone':['회색 늑대'],'wolf-pelt':['회색 늑대'],'alpha-wolf-fang':['우두머리 늑대'],
@@ -111,7 +113,7 @@ export function treasureRewards(tier,random=Math.random){
 }
 export const STOCK={
  smith:{'oathblade':55,'goblin-cleaver':95,'field-shield':30,'oak-shield':65,'silver-shield':155,'light-chain':120,'leather-coat':55,'guard-armor':165,'iron-scrap':7},
- herbalist:{potion:15,'stamina-tonic':29,'moon-herb':4}
+ herbalist:{potion:15,'stamina-tonic':29,'moon-herb':4,'pet-treat':3}
 };
 export const RECIPES={
  smith:{'alpha-fang-blade':{gold:0,inputs:{'alpha-wolf-fang':1,'iron-scrap':2}},
@@ -181,6 +183,7 @@ export const boostText=(key,id)=>{const b=BOOSTS[id];return t(key,{seconds:b.sec
 // What a supply does, or null for gear and materials.
 export function itemNote(id){
  if(id==='potion')return t('item.note.potion',{amount:POTION.amount*POTION.pulses,seconds:POTION.pulses*POTION.interval});
+ if(id==='pet-treat')return t('item.note.pet-treat');
  if(TOWN_ITEMS[id]?.chain)return t('item.note.'+id,{seconds:CHAIN_RULES.cooldown});
  if(BOOSTS[id]?.heal)return t('item.note.elixir',{amount:POTION.amount*POTION.pulses,seconds:BOOSTS[id].seconds,pct:Math.round((BOOSTS[id].rate-1)*100)});
  return BOOSTS[id]?boostText('item.note.boost',id):null;

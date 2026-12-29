@@ -25,6 +25,7 @@ import { PlayerCombat } from './player-combat.js';
 import {playerDimensions,playerHurtBonus,playerHurtRadius} from './player-dimensions.js';
 import { orderPoseNodes, refreshPoseMatrices, refreshPoseBranch } from './pose-matrices.js';
 import { isEnemySolid, dodgeSeparation } from './enemy-collision.js';
+import {canStrike} from './foe-seen.js';
 import { armoredDamage } from './equipment-stats.js';
 import { EnemyDeath,enableEnemyFade } from './enemy-death.js';
 import { createTerrainRing } from './terrain-mesh.js';
@@ -249,6 +250,8 @@ export class BossEncounter {
       }else{this.animator?.dispose();this.animator=this.prepareAnimator();}
       preparation?.stats.steps.push({name:'summon-animator',ms:Math.max(0,performance.now()-animatorStart)});
       this.brain=this.createBrain(this.animator.durations);
+      // What the story had put away is this foe's no longer (foe-seen.js).
+      if(this.storyHold?.away)this.storyHold=null;
       if(this.world?.gameplayV03===true&&this.category!=='npc'&&this.kind!=='npc'&&Number.isFinite(this.brain?.maxHp)&&this.brain.maxHp>0){
         this.brain.hp=this.brain.maxHp=Math.round(this.brain.maxHp*V03_MONSTER_HP_MULTIPLIER);
       }
@@ -610,6 +613,8 @@ export class BossEncounter {
     const distance=this.prepareContactPose(player,result);
     if(this.kind==='bear'&&this.bearCombatContact){this.bearCombatContact.applyPose(player);this.bearCombatContact.sample();}
     const d=this.contactPoseDirection;
+    // Whoever cannot be seen cannot be struck.
+    if(sample&&!canStrike(this))sample=null;
     const needsSight=(sample&&this.playerAlive&&this.brain.hp>0)||this.pendingEvents.length>0;
     const clearSight=!needsSight||!this.world.navigation||this.world.navigation.segmentClear(player.position,this.actor.position,0,true);
     if(sample&&clearSight&&!this.grab.active&&this.playerAlive&&this.brain.hp>0){

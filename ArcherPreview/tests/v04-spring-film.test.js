@@ -42,9 +42,9 @@ test('the film: nothing of the map is seen until the light comes, the stem stays
   film.dispose();for(let i=0;i<4;i++)await new Promise(resolve=>setTimeout(resolve,0));/* the engine's own once-only cleanup goes with the next frame */scene.onBeforeRenderObservable.notifyObservers(scene);await new Promise(resolve=>setTimeout(resolve,5));first??=count();assert.deepEqual(count(),first,'visit '+visit);
  }
 });
-test('chapter 2 from its first moment: the dark, her voice, by itself to the wagon; then the first words of the driver',async t=>{
+test('chapter 2 from its first moment: her hand and the dry flower, her voice, by itself to the wagon; then the first words of the driver',async t=>{
  quiet(t);const restore=useFrameClock();t.after(restore);const g=createChapter2({local:memory()});t.after(()=>g.dispose());assert.equal(g.key(),'E21/prologue');
- assert.ok(await g.until(()=>g.story.dialogueOpen,60));assert.equal(g.director.covered,true,'told in the dark');assert.equal(g.document.querySelector('.v04-scene-skip').hidden,false,'it can be passed over the first time');
+ assert.ok(await g.until(()=>g.story.dialogueOpen,60));assert.equal(g.director.covered,false,'not in the dark (user 2026-12-29)');assert.equal(g.director.inspect().cam,'hand');assert.equal(g.document.querySelector('.v04-scene-skip').hidden,false,'it can be passed over the first time');
  let frames=0,title=0;while(g.key()==='E21/prologue'&&frames<30*90){await g.frames(1);frames++;if(g.document.querySelector('.v03-dialogue').classList.contains('is-title'))title++;}
  assert.equal(g.key(),'E21/wagon','nobody pressed anything');const seconds=frames/30;t.diagnostic(`the prologue takes ${seconds.toFixed(1)} s without the typing`);assert.ok(seconds>18&&seconds<60,'seconds: '+seconds);assert.ok(title>60,'the name of the chapter stands there');
  assert.ok(await g.until(()=>g.story.dialogueOpen&&g.director.active&&!g.director.covered,400));assert.equal(g.director.set,'ride');assert.equal(g.document.querySelector('.v03-dialogue').classList.contains('is-title'),false);

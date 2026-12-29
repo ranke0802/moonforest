@@ -40,6 +40,16 @@ const PAINTINGS=Object.freeze({
  laboratory:new URL('../chapter2/laboratory.webp',import.meta.url).href,
  'demon-throne':new URL('../chapter2/demon-throne.webp',import.meta.url).href,
  hand:new URL('../chapter2/hand.webp',import.meta.url).href,
+ // Where words had stood on plain black (user 2026-12-29: "검은 화면에 텍스트 치는거 자제 … gpt로 이미지 만들어서 webp로 변환 후 적용할 것. 대화면 피시 고려해서 고화질로"): 2560 wide.
+ 'evening-ward':new URL('../chapter2/evening-ward.webp',import.meta.url).href,
+ 'scarf-dawn':new URL('../chapter2/scarf-dawn.webp',import.meta.url).href,
+ 'doze-dawn':new URL('../chapter2/doze-dawn.webp',import.meta.url).href,
+ 'full-moon-eve':new URL('../chapter2/full-moon-eve.webp',import.meta.url).href,
+ 'torches':new URL('../chapter2/torches.webp',import.meta.url).href,
+ 'winter-vigil':new URL('../chapter2/winter-vigil.webp',import.meta.url).href,
+ 'winter-mouth':new URL('../chapter2/winter-mouth.webp',import.meta.url).href,
+ 'wolves-road':new URL('../chapter2/wolves-road.webp',import.meta.url).href,
+ 'held-hand':new URL('../chapter2/held-hand.webp',import.meta.url).href,
 });
 // WILD_…: beasts of the plains that the story brings (wild-beasts.js), as they are out there.
 const WILD_BOAR='wild-boar',WILD_WOLF='wild-wolf';
@@ -99,7 +109,7 @@ const NPCS=Object.freeze([
  {id:'innkeeper',name:'여관 주인',visual:'innkeeper',map:'village',x:-3.4,z:10.6,yaw:1.2,idle:'c2-idle-inn',absent:ABED,menu:'inn-menu'},
  {id:'foster-father',name:'발탄',visual:'sword-instructor',map:'village',x:6.7,z:16.9,yaw:Math.PI,roam:false,idle:'c2-idle-valtan',absent:ABED},
  {id:'chief',name:'촌장',visual:'chief',map:'village',x:7.2,z:9.4,yaw:-2.2,idle:'c2-idle-chief',absent:ABED},
- {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:9.1,z:10.6,yaw:-2.0,roam:false,idle:'c2-idle-halian',absent:HALIAN_AWAY},
+ {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:9.1,z:10.6,yaw:-2.0,roam:false,idle:'c2-idle-halian',idleAt:{'E22/herbalist':'c2-idle-halian-led'},absent:HALIAN_AWAY},
  {id:'smith',name:'대장장이',visual:'smith',map:'village',x:10.55,z:4.6,yaw:-1.35,roam:false,idle:'c2-idle-smith',absent:ABED,menu:'smith-menu'},
  // The watch of the palisade (data/militia.js): not at night, when he stands there alone, nor from the last evening on.
  ...guards2(ABED),
@@ -221,9 +231,9 @@ export function elenaJournal(lang){
    ['boar',talk('elder','c2-boar')],
    ['field',{type:'defeat',map:'great-plains',count:2,at:PLACES.field,raid:raid([WILD_BOAR,WILD_BOAR],{...WILD,from:{x:-41,z:-38.5},maxAlive:2,hp:1.1,damage:.9})}],
    // He runs up to them as they come home; from the second line on the camera is that of a talk (story.js talkWith).
-   ['cart',scene('village','c2-cart',{at:PLACES.met,wait:.3,chat:'c2-field-walk',chatWhen:'before',talkWith:'youth',gather:[MET]})],
+   ['cart',scene('village','c2-cart',{at:PLACES.met,wait:.3,chat:'c2-field-walk',chatWhen:'before',talkWith:'youth',gather:[MET],shots:[{wide:true}]})],
    ['road',{type:'defeat',map:'great-plains',count:4,at:PLACES.road,raid:raid([WILD_WOLF,WILD_WOLF,WILD_WOLF,WILD_WOLF],{...WILD,from:{x:-48.5,z:-13},maxAlive:4,hp:.95,damage:.8})}],
-   ['salt',scene('village','c2-salt',{at:PLACES.met,wait:.3,talkWith:'youth',gather:[MET]})],
+   ['salt',scene('village','c2-salt',{at:PLACES.met,wait:.3,talkWith:'youth',gather:[MET],shots:[{wide:true}]})],
   ]),
   quest('E26',200,[
    ['plan',talk('chief','c2-plan')],
@@ -250,7 +260,9 @@ export function elenaJournal(lang){
   ]),
   quest('E30',0,[
    ['water',scene('village','c2-water',{at:near(PLACES.ward,6),wait:.4})],
-   ['bell',scene('village','c2-alarm-last',{wait:1.2,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.6}]})],
+   ['bell',scene('village','c2-alarm-last',{wait:1.2,gather:[{id:'youth',x:-1.4,z:12,near:1.6,pace:3.6}],
+    // All three of them have their words here (user 2026-12-29: whoever speaks is seen): the one of the two who is not played stands beside her.
+    shots:[{on:'youth'},{on:'youth'},{on:'joachim',from:'youth'},{on:'joachim',from:'youth'},{on:'elena',from:'youth'},{on:'joachim',from:'youth'}]})],
    ['stand',{type:'defeat',map:'village',count:7,at:PALISADE,raid:raid([GOBLIN,GOBLIN,ARCHER,GOBLIN,GOBLIN,GOBLIN,GOBLIN],{maxAlive:5,hp:.38,damage:.6,fury:true}),uncounted:true,horde:true}],
    ['dart',scene('village','c2-dart',{wait:.9,horde:true})],
    ['numb',{type:'numb',horde:true,map:'village',at:PALISADE,chat:'c2-numb',raid:raid([GOBLIN,GOBLIN,GOBLIN,HOB],{maxAlive:4,hp:9,damage:.34})}],

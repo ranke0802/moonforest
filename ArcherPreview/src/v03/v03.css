@@ -239,6 +239,14 @@ html[data-v03-combat] .v03-quest-aside{display:none}
 /* Under the hero, never over them (user, 2026-12-22: in a 910x514 window the plate hid the character). */
 .v03-prompt{position:absolute;left:50%;bottom:clamp(74px,calc(14.5vh / var(--v03-ui,1)),132px);display:flex;align-items:center;gap:12px;min-height:46px;padding:7px 34px 7px 12px;pointer-events:auto;font:inherit;color:#f4ead0;text-align:left;background:linear-gradient(90deg,#101a1400,#101a14d9 14%,#101a14d9 72%,#101a1400);border:0;border-radius:0;cursor:pointer;touch-action:manipulation;opacity:0;transform:translate(-50%,6px);transition:opacity .22s ease,transform .22s ease}
 .v03-prompt.is-in{opacity:1;transform:translate(-50%,0)}
+/* The other choices at an animal of the village (pet-plates.js): food to the right of the prompt, home or along to its left. */
+.v03-prompt.v03-prompt-more{left:calc(var(--v03-prompt-half,80px) + 6px + 50%);transform:translate(0,6px);max-width:min(300px,34vw);padding-right:26px}
+.v03-prompt.v03-prompt-more.is-in{transform:translate(0,0)}
+.v03-prompt.v03-prompt-home{left:auto;right:calc(var(--v03-prompt-half,80px) + 6px + 50%)}
+.v03-prompt.v03-prompt-more[hidden]{display:none}
+.v03-prompt.v03-prompt-more.is-off{cursor:default}
+.v03-prompt.v03-prompt-more.is-off :is(.v03-prompt-key,.v03-prompt-name){opacity:.45}
+.v03-prompt.v03-prompt-more .v03-prompt-action{white-space:normal}
 /* A caption (the driver's count while the wagon is pushed) sits where the prompt is: the prompt stands above it. */
 .v03-hud.has-caption .v03-prompt{bottom:calc(var(--v03-caption-bottom) + 124px)}
 /* Where a spoken line sits; on a short PC window it rises above a lesson line under the hero (0019). */

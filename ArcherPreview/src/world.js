@@ -41,6 +41,7 @@ import {mapTerrainFactory} from './map-terrain-factory.js';
 import {configureCaveFog} from './cave-fog-runtime.js';
 import {CAMERA_LOWER_BETA,ARCHER_UPPER_BETA,WARRIOR_UPPER_BETA} from './camera-pitch.js';
 import {installShadowReadyCache,shadowReadyCacheAllowed} from './shadow-ready-cache.js';
+import {installSolidFade} from './solid-fade.js';
 // The village and its prebuilt plains outskirts, one frozen list per page (the
 // village layout is prepared before the village loads: fixed-layouts.js).
 let villageLayout=null,villageLayoutSource=null;
@@ -94,6 +95,7 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   village=village||forest||cave||plains;
   setWorldCharacter(plains?'warrior-plains':cave?'warrior-v5':forest?'warrior-v4':village?'warrior-v3':'archer');
   const scene = new Scene(engine);
+  installSolidFade(scene);
   // Input uses our joystick/camera router and analytic combat shapes, never mesh picking.
   scene.skipPointerMovePicking = scene.skipPointerDownPicking = scene.skipPointerUpPicking = true;
   // Babylon releases capture on any mouse button release, including during a

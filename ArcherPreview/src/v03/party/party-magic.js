@@ -17,6 +17,7 @@ import {acquireRuneStrip,releaseRuneStrip} from '../vfx-runes.js';
 import {SIGN,createPartyCircles} from './party-circle.js';
 import {LIGHT,createPartyLight} from './party-light.js';
 import {createVolley} from './party-volley.js';
+import {canStrike} from '../../foe-seen.js';
 
 export const MAGIC=Object.freeze({rays:12,ray:Object.freeze({speed:54,life:.42,radius:.30,long:12.5,wide:.20,fade:.17}),bolts:8,slots:20,motes:72,bolt:Object.freeze({speed:17,turn:5.5,life:1.5,radius:.42,size:.34}),lance:Object.freeze({speed:24,turn:3.2,life:1.4,radius:.62,size:.62})});
 // Looks: half length and half width of a bolt's head, metres of trail, its half width, metres between two points of its
@@ -39,7 +40,7 @@ const hitSpec={id:'party',damage:0,heavy:false,stun:.11,interruptsBoss:false},pu
 // quiet: no number and nothing of the player's own feel of a blow (a villager's, militia/militia.js).
 export function strikeFoe(foe,{damage,heavy=false,stun=.11,x=0,z=0,force=3.2,share=1,keep=false,quiet=false,rain=false}={}){
  const brain=foe?.brain;
- if(!foe?.active||!(brain?.hp>0)||!(damage>0))return 'missed';
+ if(!canStrike(foe)||!(damage>0))return 'missed';
  if(brain.defense)return brain.defense==='block'?'blocked':'passed';
  hitSpec.damage=Math.max(1,Math.round(damage));hitSpec.heavy=heavy;hitSpec.stun=stun;
  const hands=foe.combat?.hands??null;
@@ -102,7 +103,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
   const list=encounters();if(!list)return null;
   const dx=s.x-bx,dy=s.y-by,dz=s.z-bz,span=dx*dx+dy*dy+dz*dz||1e-9;let best=null,bestAt=2;
   for(const foe of list){
-   if(!foe?.active||!(foe.brain?.hp>0)||foe===s.last||foe.renderVisible===false)continue;
+   if(foe===s.last||!canStrike(foe))continue;
    foeChest(foe,aim);const k=Math.max(0,Math.min(1,((aim.x-bx)*dx+(aim.y-by)*dy+(aim.z-bz)*dz)/span)),px=bx+dx*k-aim.x,py=by+dy*k-aim.y,pz=bz+dz*k-aim.z,half=(foe.attackBodyHeight??1.5)*.52;
    const reach=s.rule.radius+foeRadius(foe);if(px*px+pz*pz<=reach*reach&&Math.abs(py)<=half+s.rule.radius&&k<bestAt){best=foe;bestAt=k;}
   }
@@ -110,7 +111,7 @@ export function createPartyMagic({scene,camera=()=>scene.activeCamera,encounters
  }
  function fly(s,dt){
   const bx=s.x,by=s.y,bz=s.z,speed=s.rule.speed;
-  if(s.target?.active&&s.target.brain?.hp>0&&s.target!==s.last){
+  if(s.target&&s.target!==s.last&&canStrike(s.target)){
    foeChest(s.target,aim);const ax=aim.x-s.x,ay=aim.y-s.y,az=aim.z-s.z,d=Math.hypot(ax,ay,az)||1,k=Math.min(1,s.rule.turn*dt*(d<3?3:1));
    s.vx+=(ax/d-s.vx)*k;s.vy+=(ay/d-s.vy)*k;s.vz+=(az/d-s.vz)*k;const l=Math.hypot(s.vx,s.vy,s.vz)||1;s.vx/=l;s.vy/=l;s.vz/=l;
   }

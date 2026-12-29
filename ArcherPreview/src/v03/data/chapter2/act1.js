@@ -5,11 +5,11 @@ export const ACT1=Object.freeze({
  // How the chapter begins (user 2026-12-28): from where chapter 1 left her to the same road a year before (party/spring-film.js). What flower it is nobody says: the player digs
  // it up himself on the hill (E25). It goes on by itself (auto: seconds after a line stands there, dialogue.js), a press is quicker.
  'c2-prologue':[
-  {black:1,sound:"heart",auto:2},
+  {set:"ride",cam:"hand",hour:23.2,sound:"heart",auto:2},
   ["엘레나",1,"…요아힘도 같이 가는 거지?","…Joachim is coming too, isn’t he?","…ヨアヒムも、一緒なんでしょう？","……约阿希姆也一起走，对吧？","…Joachim cũng đi cùng, phải không?"],
   {auto:2.2},
   ["비비앙",0,"그래. 도착하면 깨워 줄 테니까 눈 감고 있어.","Yes. I’ll wake you when we’re there. Keep your eyes closed.","ええ。着いたら起こしてあげるから、目を閉じていなさい。","嗯。到了我会叫醒你，闭上眼睛吧。","Ừ. Đến nơi ta sẽ gọi dậy. Cứ nhắm mắt đi."],
-  {set:"ride",cam:"hand",hour:23.2,auto:4.6},
+  {auto:4.6},
   ["엘레나",1,"(말라 버린 꽃 한 송이를 꼭 쥐고 있었다.)","(I was holding tight to a single dried flower.)","（枯れてしまった花を一輪、ぎゅっと握っていた。）","（我紧紧握着一朵干枯的花。）","(Tôi nắm chặt một bông hoa đã khô.)"],
   {cam:"bloom",auto:3.4},
   ["엘레나",1,"(그해 봄에는 이 길이 온통 꽃이었다.)","(That spring, this whole road was in flower.)","（あの年の春、この道は花でいっぱいだった。）","（那年春天，这条路上开满了花。）","(Mùa xuân năm ấy, cả con đường này nở đầy hoa.)"],
@@ -110,7 +110,7 @@ export const ACT1=Object.freeze({
   {cam:"n",n:{look:"e"}},
   ["약초사",0,"…저 지금 우는 거 아니에요. 죽, 죽 끓여 올게요!","…I’m not crying. Porridge. I’ll go and make him some porridge!","…泣いてませんからね。お、お粥を作ってきます！","……我才没有哭呢。粥，我去煮粥！","…Tôi không khóc đâu nhé. Cháo, để tôi đi nấu cháo!"],
   {black:1},
-  ["",0,"남은 사람들까지 모두 돌보고 나니 어느새 해가 기울어 있었다.","By the time everyone else had been seen to, the sun was already low.","残りの人たちもみんな診終えた頃には、もう日が傾いていた。","等其他人也都照料完，太阳已经偏西了。","Chăm sóc xong cả những người còn lại thì mặt trời đã xế."],
+  ["","evening-ward","남은 사람들까지 모두 돌보고 나니 어느새 해가 기울어 있었다.","By the time everyone else had been seen to, the sun was already low.","残りの人たちもみんな診終えた頃には、もう日が傾いていた。","等其他人也都照料完，太阳已经偏西了。","Chăm sóc xong cả những người còn lại thì mặt trời đã xế."],
   // And only then the kettle.
   {set:"kettle",cam:"two",hour:16.4,e:{face:"neutral"}},
   ["약초사",0,"이제 붕대만 갈면 끝이에요. 붕대는 제가 빨 테니까, 성녀님은 물 좀 데워 주실래요?","Only the bandages left. I’ll wash them, so could you warm some water, Saint?","あとは包帯を替えるだけです。包帯は私が洗いますから、聖女様はお湯を沸かしてもらえますか？","只剩换绷带了。绷带我来洗，圣女大人能帮忙烧点水吗？","Chỉ còn thay băng nữa là xong. Băng để tôi giặt, Thánh nữ đun giúp nồi nước được không ạ?"],

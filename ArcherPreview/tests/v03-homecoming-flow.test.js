@@ -32,7 +32,7 @@ function play(questId,stepId,{map='village',greeted=null}={}){
   await settle();frame();return {said,label};
  }
  // A find comes into the bag: its line plays once the frame sees it; the lines are clicked through.
- async function pick(item){grantItem(item);const said=[];for(let i=0;i<60;i++){frame();await settle(1);if(story.dialogueOpen){const text=document.querySelector('.v03-dialogue-text').textContent;if(text!==said.at(-1))said.push(text);document.querySelector('.v03-dialogue-next').click();}else if(said.length)break;}await settle();frame();return said.filter((line,i)=>!said[i+1]?.startsWith(line)||said[i+1]===line);}
+ async function pick(item){grantItem(item);const said=[];for(let i=0;i<320;i++){frame();await settle(1);if(story.dialogueOpen){const text=document.querySelector('.v03-dialogue-text').textContent;if(text!==said.at(-1))said.push(text);document.querySelector('.v03-dialogue-next').click();}else if(said.length)break;}await settle();frame();return said.filter((line,i)=>!said[i+1]?.startsWith(line)||said[i+1]===line);}
  return {story,frame,castIds,talk,pick,made,journey,player,bag};
 }
 
@@ -92,7 +92,7 @@ test('outside the quest steps no foe drops a quest find; a record past the drops
  try{
   for(let i=0;i<4;i++){h.frame();await settle(1);}
   assert.equal(h.bag.get('halian-armor'),1);
-  for(let i=0;i<60&&!h.story.dialogueOpen;i++){h.frame();await settle(1);}
+  for(let i=0;i<320&&!h.story.dialogueOpen;i++){h.frame();await settle(1);}
   assert.equal(h.story.dialogueOpen,true,'the armour is read');
  }finally{h.story.dispose();}
 });

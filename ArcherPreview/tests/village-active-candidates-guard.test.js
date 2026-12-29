@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NullEngine, Scene, FreeCamera, Vector3, Mesh, MeshBuilder, StandardMaterial, TransformNode} from '@babylonjs/core';
+import {NullEngine, Scene, FreeCamera, Vector3, Mesh, MeshBuilder, RenderTargetTexture, StandardMaterial, TransformNode} from '@babylonjs/core';
 import {VillageActiveCandidates, candidateGuardFromLocation} from '../src/village-active-candidates.js';
 
 // 2026-11-24: the event guard modes (?candidates=events|verify) must select
@@ -142,4 +142,20 @@ test('the list for the camera leaves out what its own loop would drop, and nothi
  assert.ok(least < 60 && most < 163, 'the list is really shorter: ' + least + ' to ' + most);
  // A scene that looks at everything gets everything.
  candidates.inView = all; scene.skipFrustumClipping = true; assert.equal(scene.getActiveMeshCandidates().length, candidates.result.length);
+});
+
+test('no level chosen while a map is drawn empties the list of those already in it: every shadow in every frame', t => {
+ const engine = new NullEngine(); engine.getCaps().instancedArrays = true;
+ const scene = new Scene(engine), camera = new FreeCamera('camera', new Vector3(0, 1.5, 0), scene); camera.minZ = .1;
+ const source = MeshBuilder.CreateBox('source', {}, scene), far = MeshBuilder.CreateBox('far', {}, scene); source.isVisible = false; source.material = far.material = new StandardMaterial('material', scene);
+ source.addLODLevel(2, far);
+ const candidates = new VillageActiveCandidates(scene, {holdLod: true, guard: 'events', view: true}), items = [];
+ // Before the camera and behind it.
+ for (let i = 0; i < 24; i++) { const mesh = source.createInstance('i' + i); mesh.position.set((i % 6) * 2 - 5, 0, i < 12 ? 9 + i : -9 - i); mesh.computeWorldMatrix(true); mesh.freezeWorldMatrix(); candidates.add(mesh); items.push(mesh); }
+ const map = new RenderTargetTexture('map', 64, scene, {generateDepthBuffer: true}); map.renderList = items; map.activeCamera = null; scene.customRenderTargets.push(map);
+ t.after(() => { candidates.dispose(); scene.dispose(); engine.dispose(); });
+ const native = far._getInstancesRenderList; let most = 0; const counts = [];
+ far._getInstancesRenderList = function (id, ...rest) { const batch = native.call(this, id, ...rest); if (scene._isInIntermediateRendering()) most = Math.max(most, batch.visibleInstances[id]?.length ?? 0); return batch; };
+ for (let k = 0; k < 60; k++) { most = 0; scene.render(); counts.push(most); }
+ assert.deepEqual([...new Set(counts.slice(4))], [24]);
 });

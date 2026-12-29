@@ -24,6 +24,7 @@ import { guardCutDamage } from './strike-power.js';
 import { BAND_HOLD, BANDS, layBand, RING_BOX, SPRITE_DISC } from './blade-band.js';
 import { answerArrow, answerShift, keyedGuard } from './guard-answer.js';
 import { screenSide } from './threat-edge.js';
+import { canStrike } from '../foe-seen.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -1091,7 +1092,7 @@ export function createV03LongswordRuntime({
       if (battleStop?.encounters?.length) {
         for (let i = 0; i < battleStop.encounters.length; i++) {
           const foe = battleStop.encounters[i];
-          if (!foe?.active || foe.corpseGone || !(foe.brain?.hp > 0) || !foe.actor?.position) continue;
+          if (!canStrike(foe)) continue;
           checkDashStop(foe.actor.position.x, foe.actor.position.z, foe.radius ?? foe.bodyRadius ?? 0.48);
         }
       }

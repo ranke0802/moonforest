@@ -20,6 +20,10 @@ const spawnId=()=>globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+Mat
 export const CHEST_VANISH_SECONDS=5;
 export const PICKUP_RADIUS=1.3;
 export const MAGNET_RADIUS=3.8;
+// What the story looks for (story.js questDrops) is seen before it is had (user 2026-12-29: "플레이어랑 좀 떨어진 곳으로 퀘스트 아이템이 떨어지고 플레이어가 그거 먹으면 컷씬으로 진행되게
+// 해줘"): it comes down so far from the player, metres, and is not drawn to him. He walks up to it.
+export const QUEST_DROP=Object.freeze({near:3.6,far:5.6});
+const QUEST_PREFIX='quest:';
 const MAGNET_COLLECT_RADIUS=.72,MAGNET_RELEASE_RADIUS=6.5,MAGNET_START_SPEED=4.2,MAGNET_ACCEL=26,MAGNET_MAX_SPEED=16,MAGNET_LIFT=.65,MAGNET_TIMEOUT=1.8;
 export function createTownTreasure({root,world,economy,canInteract,player,sound,equip=null,wearer=null,props=createQuestProps(world,{vanishOpenedAfter:CHEST_VANISH_SECONDS}),makeDrops=createItemDropView,gear=null,fieldChestsEnabled=new URLSearchParams(globalThis.location?.search).get('fieldChests')!=='0'}){
  let drops=null,map=null,points=[],nearest=null,nearDrops=[],stamp=-1,clock=0,nextScan=0,loaded=false,hadVisibleDrops=false,domainSuppressed=false;
@@ -34,7 +38,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   if(remaining<=0){vanishingAuthored.delete(id);vanishExpired=true;}
  };
  let loading=false,retryAt=0,seenFailures=props.stats.modelFailures,savedDropsReady=false;
- let labelTier=0,labelLang='',labelSeat=false,pendingChest=null;
+ let labelTier=0,labelLang='',pendingChest=null;
  const vanishingAuthored=new Map();
  let lastAuthoredRuntime=null;
  const doc=root.ownerDocument,button=doc.createElement('button'),pickup=createPickupNotice(root,{equip,wearer,compare:id=>{
@@ -87,6 +91,24 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   const poses=scatterChestLoot(world,position,items.length,lootSeed(prefix),anchor);
   items.forEach((item,i)=>batch.rows.push({id:prefix+':'+i,mapId:world.mapId,model:modelFor(item),...poses[i],
    rewards:{[item]:1},tier:tier||1,effectEnabled}));
+ }
+ // A place for a find: open ground he can walk to in a straight line, as near as may be to where the foe fell. Null: nowhere (it lies where other loot does).
+ function questSpot(from,me,seed){
+  const nav=world.navigation,base=Math.atan2(from.x-me.x,from.z-me.z);let best=null,least=Infinity;
+  for(let far=QUEST_DROP.near;far<=QUEST_DROP.far;far+=.5)for(let i=0;i<16;i++){
+   const turn=(i%2?1:-1)*Math.ceil(i/2)*Math.PI/8+(seed%7-3)*.02,x=me.x+Math.sin(base+turn)*far,z=me.z+Math.cos(base+turn)*far,p={x,z};
+   if(nav?.free&&!nav.free(p,.45)||!reach(me,p)||nav?.segmentClear&&!nav.segmentClear(me,p,.35,true))continue;
+   const score=Math.hypot(x-from.x,z-from.z)+Math.abs(turn)*.4;if(score<least){least=score;best=p;}
+  }
+  return best;
+ }
+ function appendQuest(batch,capacity,from,finds){
+  const me=player(),left={};let n=0;
+  for(const [id,count] of Object.entries(finds)){
+   const spot=me&&n<capacity?questSpot(from,me,n*3+id.length):null;if(!spot){left[id]=count;continue;}n++;
+   const y=from.y??ground(from);batch.rows.push({id:QUEST_PREFIX+spawnId()+':0',mapId:world.mapId,model:modelFor(id),origin:{x:from.x,y:y+.55,z:from.z},position:{x:spot.x,y:ground(spot),z:spot.z},rewards:{[id]:1},tier:3,effectEnabled:true});
+  }
+  return left;
  }
  function saveDrops(batch,chestId,experience,replace,boss=false){
   const before=economy.state.bag;
@@ -172,8 +194,8 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   lastAuthoredRuntime=runtime;stamp=world.placementRevision??0;
  }
  world.openAuthoredChest=openAuthored;world.isAuthoredChestOpened=authoredOpened;
- // From the saddle nobody reaches into a chest: they get down, then it is opened (story.js afoot).
- const reachFor=point=>point&&world.riding?.active&&world.riding.getDown&&world.v03?.story?.afoot?world.v03.story.afoot(point,()=>open(point)):open(point);
+ // A chest is opened from the saddle too (user 2026-12-29; for a day they had got down for it).
+ const reachFor=point=>open(point);
  button.onclick=()=>reachFor(nearest);
  function onKey(e){if(e.code==='KeyE'&&!e.repeat&&!e.defaultPrevented&&nearest&&!world.v03?.story?.near&&reachFor(nearest)){e.preventDefault();e.stopImmediatePropagation();}}
  doc.defaultView.addEventListener('keydown',onKey,true);
@@ -192,14 +214,15 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
   noticeReward(text){return !!world.v03?.playing&&pickup.reward(text);},
   defeat(event,experience=0){if(!world.v03?.playing||!event?.position)return false;
    // Quest finds first (story.js questDrops: only while that step is open), then the kind's own loot.
-   const quest=world.v03.questDrops?.(event)??null,rewards=quest?{...quest,...monsterRewards(event.kind)}:monsterRewards(event.kind);
-   if(!Object.keys(rewards).length)return false;
+   const quest=world.v03.questDrops?.(event)??null,rewards=monsterRewards(event.kind);
+   if(!quest&&!Object.keys(rewards).length)return false;
    // The witch's last fall (2026-12-02, user: the boss's rewards shown together when she is cleared): her
    // loot goes straight into the bag (as when the field is at its pickup cap) and the boss-clear banner
    // shows it, instead of lying on the altar floor under the ending.
    const boss=event.kind==='elena'&&event.phase===2;
-   const batch={rows:[],intoBag:{}};
-   appendDrops(batch,boss?0:MAX_GROUND_DROPS-economy.state.drops.length,'foe:'+spawnId(),event.position,rewards,1,false,player());
+   const batch={rows:[],intoBag:{}};let free=boss?0:MAX_GROUND_DROPS-economy.state.drops.length;
+   if(quest){const left=appendQuest(batch,free,event.position,quest);free-=batch.rows.length;if(Object.keys(left).length){const at=batch.rows.length;appendDrops(batch,free,QUEST_PREFIX+spawnId(),event.position,left,1,false,player());free-=batch.rows.length-at;}}
+   appendDrops(batch,free,'foe:'+spawnId(),event.position,rewards,1,false,player());
    return saveDrops(batch,null,experience,undefined,boss);
   },
   tick(dt){
@@ -257,9 +280,9 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
     if(!nearest){hidePrompt();}else{
      if(button.hidden){button.hidden=false;button.classList.add('is-in');}const tier=String(nearest.tier||1);if(button.dataset.tier!==tier)button.dataset.tier=tier;
      setHidden(promptKey,root.dataset?.hudInput==='touch');
-     const seated=world.riding?.active===true;if(nearest.tier!==labelTier||language()!==labelLang||seated!==labelSeat){
-      labelTier=nearest.tier;labelLang=language();labelSeat=seated;
-      const own=t('treasure.open',{tier:labelTier}).split(' · ');if(seated)own[0]=t('prompt.getDown',{act:own[0]});const full=own.join(' · '),parts=own;
+     if(nearest.tier!==labelTier||language()!==labelLang){
+      labelTier=nearest.tier;labelLang=language();
+      const parts=t('treasure.open',{tier:labelTier}).split(' · '),full=parts.join(' · ');
       promptName.textContent=parts[1]??full;promptAction.textContent=parts[1]?parts[0]:'';
       button.setAttribute('aria-label',full);
      }
@@ -283,7 +306,7 @@ export function createTownTreasure({root,world,economy,canInteract,player,sound,
      if(!m){
       const away=dist(me,d.position);
       if(away<=PICKUP_RADIUS&&reach(me,d.position)){take[taking++]=d.id;continue;}
-      if(away<=MAGNET_RADIUS&&reach(me,d.position)){
+      if(away<=MAGNET_RADIUS&&!d.id.startsWith(QUEST_PREFIX)&&reach(me,d.position)){
        m={x:d.position.x,y:d.position.y??ground(d.position),z:d.position.z,speed:MAGNET_START_SPEED,age:0};
        magnets.set(d.id,m);
       }else continue;

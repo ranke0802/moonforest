@@ -116,7 +116,7 @@ export function createArms({scene,wanted=null,rack=RACK,bell=BELL,heightAt=()=>0
    // Jeffrey's sword stayed in the air behind Joachim's shoulder.
    gone(){
     if(disposed||!parent||parent.isDisposed?.()||where!=='back'&&where!=='hip'&&where!=='hand')return;
-    parent.computeWorldMatrix(true);const under=parent.getAbsolutePosition().y<-30;if(under===node.isEnabled(false))node.setEnabled(!under);
+    parent.computeWorldMatrix(true);const under=parent.getAbsolutePosition().y<-30||parent.isEnabled?.()===false;/* or he is left out of a told picture (cast-models.js veil) */if(under===node.isEnabled(false))node.setEnabled(!under);
    },
    // Nobody has it and it has no place in the rack: out of sight.
    loose(){parent=seat=where=null;left=0;node.setEnabled(false);},

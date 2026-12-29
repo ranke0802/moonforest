@@ -23,6 +23,7 @@
 //   start: that has to be so to begin with; once shown it stays. foe: the same, with a foe that near (metres).
 //   calm: never in a fight. style: only with this way of fighting. until: counted by the story (own.deeds), or 'sprint', 'ride'.
 // What he does by himself before it was said is known. One that was read (glance) and not done waits for the next fight or step.
+import {canStrike} from '../../foe-seen.js';
 export const LESSON=Object.freeze({seconds:24,tries:2,breath:.8,again:4,hold:45,wait:7,look:.5,floor:.3,safe:.35,glance:5,sprint:.8});
 
 export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>null,html=null,alone=()=>false,own=null,talks=()=>false}){
@@ -51,7 +52,7 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
  // Somebody is there to dodge: she had been told to with the goblins still at the edge of the wood (2026-12-24).
  function foeWithin(reach){
   const p=api.getPlayer?.()?.position,foes=api.battle?.encounters;if(!p||!foes)return false;
-  for(let i=0;i<foes.length;i++){const foe=foes[i],at=foe.active&&foe.brain?.hp>0?foe.actor?.position:null;if(at&&(p.x-at.x)**2+(p.z-at.z)**2<=reach*reach)return true;}
+  for(let i=0;i<foes.length;i++){const foe=foes[i],at=canStrike(foe)?foe.actor.position:null;if(at&&(p.x-at.x)**2+(p.z-at.z)**2<=reach*reach)return true;}
   return false;
  }
  // words: the two are talking over the play (talks): on the horse nothing is taught meanwhile, both stand at the foot of the screen (seen 2026-12-28).
@@ -82,7 +83,7 @@ export function createPartyLessons({api,hud,touch=false,rows=()=>null,party=()=>
  // The first fight is short and Joachim is quick: its last foe stands, and she is not cut down, while she is being shown how.
  function school(){
   const b=api.battle,combat=b?.combat;if(combat&&combat.hp>0&&combat.maxHp>0)combat.hp=Math.max(combat.hp,combat.maxHp*LESSON.safe);
-  const foes=b?.encounters;let last=null;if(foes)for(let i=0;i<foes.length;i++){const foe=foes[i];if(!foe.active||!(foe.brain?.hp>0))continue;if(last)return;last=foe;}
+  const foes=b?.encounters;let last=null;if(foes)for(let i=0;i<foes.length;i++){const foe=foes[i];if(!canStrike(foe))continue;if(last)return;last=foe;}
   if(last)last.brain.hp=Math.max(last.brain.hp,(last.brain.maxHp??1)*LESSON.floor);
  }
  return {

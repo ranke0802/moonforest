@@ -14,6 +14,7 @@ import { ElenaEncounter } from './elena-encounter.js';
 import { MourningElenaEncounter } from './mourning-elena-encounter.js';
 import { ELENA_HOME, ELENA_SIZE, MOURNING_SIZE } from './elena-spec.js';
 import { isEnemySolid } from './enemy-collision.js';
+import {canStrike,putAway} from './foe-seen.js';
 import { ENEMY_ARENA_RADIUS, enemyLimitAt, clampEnemyTravel } from './world-limits.js';
 import { createBossPreparation } from './boss-preparation.js';
 import { ArenaNavigation, navigationWork } from './navigation.js';
@@ -467,7 +468,7 @@ export class BossBattle {
   nearestTarget(position) {
     let target = null, nearest = Infinity;
     for (const boss of this.encounters) {
-      if (!boss.active || boss.brain.hp <= 0 || (boss.kind==='elena'&&!boss.engaged)) continue;
+      if (!canStrike(boss) || (boss.kind==='elena'&&!boss.engaged)) continue;
       const distance = Vector3.DistanceSquared(position, boss.actor.position);
       if (distance < nearest) { nearest = distance; target = boss; }
     }
@@ -531,7 +532,7 @@ export class BossBattle {
     }
     if(this.world.prefetchResources&&this.encounters.some(engagedSaint))this.preloadMourning({modelsOnly:this.encounters.some(manualElena)});
     const running=this.frameEncounters;while(running.length)running.pop(); // pop keeps the capacity (length=0 drops it)
-    for(const boss of this.encounters)if(boss.active&&!boss.corpseGone){(boss.separationFrom??=new Vector3()).copyFrom(boss.actor.position);running.push(boss);}
+    for(const boss of this.encounters)if(boss.active&&!boss.corpseGone&&!putAway(boss)){(boss.separationFrom??=new Vector3()).copyFrom(boss.actor.position);running.push(boss);}
     const separationBegan=profile?clock():0;
     // 0.3 keeps separationWorkspace (inspect) idle as before; its frames reuse frameSeparation instead of a new workspace each.
     if(running.length>1)separateBosses(running,this.combat.grabOwner,this.world.release==='moonforest-0.2'?this.separationWorkspace:this.frameSeparation);
@@ -559,7 +560,7 @@ export class BossBattle {
       if(!boss.active||boss.corpseGone||boss._far||(boss._ambientSleeping&&boss.ambientUpdatePeriod(player)>0))continue;
       // Put away for a told picture (v03/party/chapter-stage.js hush): not drawn, not thinking. All seventeen of the plains took their whole pose
       // here through every talk of chapter 2, 2 to 3 ms a frame on the S23 (record 2026-12-28), against .5 to 1 in ordinary play.
-      if(boss.storyHold&&boss.actor?.isEnabled?.(false)===false){ran=true;continue;}
+      if(putAway(boss)){ran=true;continue;}
       ran = true;
       const canceled = version !== this.actionVersion || this.grab.active;
       // A mauling owner needs the real frozen knockdown pose for its own bite

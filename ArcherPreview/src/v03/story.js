@@ -10,6 +10,7 @@ import {STRIKE_LUNGE} from './strike-approach.js';
 import {WOLF_V02_BRACE,WOLF_V02_SNAP} from '../wolf-v02-spec.js';
 import {blockBodies,NPC_BODY_RADIUS} from './body-block.js';
 import {isEnemySolid} from '../enemy-collision.js';
+import {GONE} from '../foe-seen.js';
 import {createQuestLog} from './quests.js';
 import {createErrandLog} from './errands.js';
 import {createWaveErrand} from './defense-waves.js';
@@ -173,7 +174,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{if(next===2)save.journey.setItem(elenaPhaseKey,'2');else save.journey.removeItem(elenaPhaseKey);}catch{/* kept in memory */}
  }
  // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
- const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood);gather?.line(index);if(index===1&&comer)withTalk();shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},running:()=>told?.stage?.showing!==false,onBefore:before=>{const stage=told?.stage;if(!stage?.active)return false;stage.line({cue:before});return true;},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
+ const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood);gather?.line(index,said.who);if(index===1&&comer)withTalk();shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},running:()=>told?.stage?.showing!==false,onBefore:before=>{const stage=told?.stage;if(!stage?.active)return false;stage.line({cue:before});return true;},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
  // Warm the art cache through dialogue.warm() so decodedArts stays populated before the first line.
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
  // "Skip" on a wagon scene that was watched to its end before: the opening below, and told scenes whose step says so (QUESTS skip).
@@ -190,7 +191,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  }
  function showTalkPrompt(member,kind){
   const lang=language();
-  const seated=mounted()&&member.npc.clue===true;
+  const seated=mounted()&&plucked(member.npc);
   if(talkPrompt.value!==null&&talkPrompt.member===member&&talkPrompt.kind===kind&&talkPrompt.lang===lang&&talkPrompt.seated===seated)return;
   const name=member.npc.word&&content.WORDS?.[member.npc.word]||speaker(member.npc.name),own=member.npc.act&&content.WORDS?.[member.npc.act]||null,act=seated?t('prompt.getDown',{act:own??t('prompt.actionInspect')}):own;
   const value=kind==='blocked'?{key:null,name,action:t('prompt.clearFoes'),mark:null,label:t('prompt.clearFoes'),blocked:true}
@@ -198,6 +199,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
    :{key:touch?null:'E',name,action:act??t(kind==='inspect'?'prompt.actionInspect':kind==='quest'?'prompt.actionQuest':'prompt.actionIdle'),mark:null,label:act?name+' · '+act:t(kind==='inspect'?'prompt.inspect':kind==='quest'?'prompt.talkQuest':'prompt.talkIdle',{name}),act:'talk'};
   setPrompt(value);talkPrompt.value=value;talkPrompt.member=member;talkPrompt.kind=kind;talkPrompt.lang=lang;talkPrompt.seated=seated;
  }
+ // From the saddle everything goes on: chests, finds, what is looked at, whoever is talked to (user 2026-12-29: "이건 꽃 채집 같은거에만 적용해줘 … 퀘스트 진행은 말 탄 상태에서도 진행 가능하게 해줘").
+ // Only what is plucked out of the ground is not.
+ const plucked=npc=>npc.clue===true&&npc.act==='dig';
  // What is done with the hands is done on foot, in both chapters (user 2026-12-28: a herb had been taken from the saddle, with no motion at all): the button says so, they
  // get off, and it goes on by itself (interact). Talk leaves the saddle as it always did (converse).
  const mounted=()=>api.world?.riding?.active===true;
@@ -256,7 +260,9 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // Elena's turn is up: the one that is fought (elena-fight.js) or the one that is played (party/elena-turn-play.js).
  const turning=()=>elenaFight.cutActive||told?.turn?.cutActive===true;
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false,sparringTold=false,life=0; // life: one per start(), so a scene left at the title does not come back into the next
- const gather=createGather({api,cast,log:{step:()=>log.step()},stroll:member=>{if(api.world)stroll(member.npc,member.visual,api.world);}});
+ const gather=createGather({api,cast,log:{step:()=>log.step()},stroll:member=>{if(api.world)stroll(member.npc,member.visual,api.world);},
+  // The two of chapter 2, the horse and the wagon, as the camera of a talk has them (below).
+  mate:()=>withHer(),stand:spot=>told?.party?.beside?.(spot)??false,played:()=>told?.party?.active??null,solid:()=>solids(),heroHeight:()=>told?.party?.body?.(told.party.active)?.height??1.7});
  // They get out of the rain (rain-shelter.js), as long as nobody else has them and no scene is told.
  const shelter=createRainShelter({api,cast,home:npc=>findFreeSpot(api.world?.navigation,npc),stroll:member=>{if(api.world)stroll(member.npc,member.visual,api.world);},others:(member,list,n,room)=>othersOf(member,list,n,room),asked:id=>log.isTarget(id)||errandMarks.has(id),
   taken:member=>{
@@ -265,9 +271,13 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   },
   paused:member=>scene.active||gather.active||told?.stage?.active===true||told?.leaving===true||(talking||dialogue.open)&&near===member});
  // The camera of a talk with somebody who stands there (talk-shots.js). bystanders: rewritten for each talk.
- const PLAYED={elena:'엘레나',joachim:'요아힘'},bystanders=()=>{const out=cast.filter(member=>member.npc.clue!==true).map(member=>member.visual.position??member),beside=told?.party?.ally;if(beside)out.push(beside);return out;};
- const shots=createTalkShots({api,people:bystanders,heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??RIKA_FACE,heroTop:()=>told?.party?.body?.(told.party.active)?.height??1.7,
-  third:()=>{const id=told?.party?.companion?told.party.ally?.id:null;return id?{id,name:PLAYED[id],height:told.party.body?.(id)?.height??1.7}:null;},stand:spot=>told?.party?.beside?.(spot)??false});
+ const PLAYED={elena:'엘레나',joachim:'요아힘'},bystanders=()=>{const out=[];for(const member of cast)if(member.npc.clue!==true){const at=member.visual.position??member;out.push({get x(){return at.x;},get z(){return at.z;},height:member.visual.height??1.7,member});}const beside=told?.party?.ally;if(beside)out.push(beside);return out;};
+ const shaftHorse={x:0,z:0,yaw:0,wide:.42,back:1.15,ahead:1.75},horseThere=()=>{const root=wagonHorse?.root;if(!root||root.isDisposed?.()||horseState.down)return null;shaftHorse.x=root.position.x;shaftHorse.z=root.position.z;shaftHorse.yaw=root.rotation.y;return shaftHorse;};
+ // What stands there and is no part of the map's paths: the horse, and the wagon behind it. Two boxes, written again each time.
+ const upright={x:0,z:0,yaw:0,wide:.95,back:2.1,ahead:2.1},solidRows=[],solids=()=>{const horse=horseThere();solidRows.length=0;if(!horse)return null;const yaw=horse.yaw;upright.x=horse.x-Math.sin(yaw)*3.55;upright.z=horse.z-Math.cos(yaw)*3.55;upright.yaw=yaw;solidRows.push(horse,upright);return solidRows;};
+ const withHer=()=>{const id=told?.party?.companion?told.party.ally?.id:null;return id?{id,name:PLAYED[id],height:told.party.body?.(id)?.height??1.7}:null;};
+ const shots=createTalkShots({api,people:bystanders,solid:solids,heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??RIKA_FACE,heroTop:()=>told?.party?.body?.(told.party.active)?.height??1.7,
+  third:withHer,veil:(one,on)=>one.member?.visual.veil?.(on),stand:spot=>told?.party?.beside?.(spot)??false});
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
  const leaves=createSeasonTint();
  let castMap=null,castSettled=null,scenery=null,cherries=null,blossoms=null;
@@ -618,7 +628,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // Lead toward the nearest living foe, stopping short of it.
   let best=null,bestSq=Infinity;
   const quota=step.quota&&openKinds;
-  for(const foe of api.battle.encounters??NO_ROWS){if(!foe.active||!(foe.brain?.hp>0)||!matchesFoe(foe,wildKind(step),step.phase)||quota&&!openKinds.has(foe.summonKind??foe.kind))continue;const p=foe.actor.position,sq=(p.x-player.x)**2+(p.z-player.z)**2;if(sq<bestSq){best=p;bestSq=sq;}}
+  for(const foe of api.battle.encounters??NO_ROWS){if(!foe.active||foe.storyHold===GONE||!(foe.brain?.hp>0)||!matchesFoe(foe,wildKind(step),step.phase)||quota&&!openKinds.has(foe.summonKind??foe.kind))continue;const p=foe.actor.position,sq=(p.x-player.x)**2+(p.z-player.z)**2;if(sq<bestSq){best=p;bestSq=sq;}}
   if(best&&bestSq<16)return null;
   if(best){guidePoint.x=best.x;guidePoint.z=best.z;return setGoal('foe',undefined,2.6,true);}
   // No beast awake nearby: lead to the nearest plains den instead of vanishing.
@@ -694,6 +704,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
     if(!log.isTarget(id))continue;
     const member=castMember(id,false);
     if(member){const sq=(member.x-player.x)**2+(member.z-player.z)**2;if(sq<bestSq){best=member;bestSq=sq;}}
+    // It lies here: the light leads to it.
+    const lies=step.items?.[id]?api.lyingItem?.(step.items[id]):null;if(lies){guidePoint.x=lies.x;guidePoint.z=lies.z;return setGoal(keyFor(npcKey,'npc:',id),false,.6);}
     // A find left lying (QUESTS items): the light leads back to the map whose foes drop it.
     else away??=npcHome(id)??(step.items?.[id]?log.quest()?.steps.find(row=>row.drops?.some(drop=>drop.item===step.items[id])):null)??null;
    }
@@ -718,7 +730,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  const livingFoe=(kind,phase)=>{
   const list=api.battle.encounters??NO_ROWS;
-  for(let i=0;i<list.length;i++){const foe=list[i];if(foe.active&&foe.brain&&(foe.brain.hp>0||foe.death&&!foe.death.started)&&matchesFoe(foe,kind,phase))return true;}
+  for(let i=0;i<list.length;i++){const foe=list[i];if(foe.active&&foe.storyHold!==GONE&&foe.brain&&(foe.brain.hp>0||foe.death&&!foe.death.started)&&matchesFoe(foe,kind,phase))return true;}
   return false;
  };
  // Story fights: a defeat step with {at,summon} calls its foes once the player
@@ -749,7 +761,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // added). Reading steps (talk, items {npc:item}): a clue is read when its item comes into the bag; the line plays
  // once the fight is over, then counts for its step. A record with the step open and the item missing (an older
  // save, a drop lost at the field's cap) gets it on the next kill of that step's foes, or in hand on arrival.
- const clueSeen=new Map(),clueQueue=[],clueDropped=new Set();let clueClock=0,clueMap=null;
+ const clueSeen=new Map(),clueQueue=[],clueDropped=new Set();let clueClock=0,clueMap=null,clueRest=0;
+ // Seconds between a find in the bag, or the end of the fight it fell in, and the scene about it: its name and picture are read first (user 2026-12-29: "무슨 아이템을 습득했는지 확인이 안됨").
+ const CLUE_READ=3,clueLies=item=>api.itemLying?.(item)===true;
  const questReads=quest=>{for(let i=0;i<quest.steps.length;i++)if(quest.steps[i].items)return true;return false;};
  function readingItems(step){return step?.type==='talk'&&step.items?step.items:null;}
  function questDrops(event){
@@ -771,7 +785,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // A reading step still missing an item: the next foe of the kind that drops it brings it (only on its map).
   const items=readingItems(step);
   if(items&&quest)for(const npc of step.targets){
-   const item=items[npc];if(!item||api.itemCount?.(item)>0||clueDropped.has(item)||log.snapshot().done.includes(npc))continue;
+   const item=items[npc];if(!item||api.itemCount?.(item)>0||clueDropped.has(item)||clueLies(item)||log.snapshot().done.includes(npc))continue;
    const from=quest.steps.find(row=>row.drops?.some(drop=>drop.item===item));
    if(from&&kindOf(from)&&(!from.map||from.map===mapId)){(out??={})[item]=1;clueDropped.add(item);}
   }
@@ -785,16 +799,20 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   for(const row of quest.steps)if(row.items)for(const npc in row.items){
    const item=row.items[npc],have=api.itemCount?.(item)??0,seen=clueSeen.get(item);
    if(seen===undefined){clueSeen.set(item,have);continue;}
-   if(have>seen&&!clueQueue.includes(npc))clueQueue.push(npc);
+   if(have>seen&&!clueQueue.includes(npc)){clueQueue.push(npc);clueRest=CLUE_READ;}
    clueSeen.set(item,have);
   }
   if(items){
    // In hand already (read before this step began, or in an older save): it counts now.
    for(const npc of step.targets){const item=items[npc];if(item&&!clueQueue.includes(npc)&&log.isTarget(npc)&&(api.itemCount?.(item)??0)>0)emit({type:'talk',npc});}
    // The step began, or the player arrived where it is, and an item never dropped this session: handed over.
-   if(mapId+'/'+step.id!==clueMap){clueMap=mapId+'/'+step.id;const from=quest.steps.find(row=>row.drops);if(from?.map===mapId)for(const npc of step.targets){const item=items[npc];if(item&&log.isTarget(npc)&&!(api.itemCount?.(item)>0)&&!clueDropped.has(item)&&!quest.steps.slice(quest.steps.indexOf(step)).some(row=>row.drops?.some(drop=>drop.item===item)))api.grantItem?.(item,1);}}
+   if(mapId+'/'+step.id!==clueMap){clueMap=mapId+'/'+step.id;const from=quest.steps.find(row=>row.drops);if(from?.map===mapId)for(const npc of step.targets){const item=items[npc];if(item&&log.isTarget(npc)&&!(api.itemCount?.(item)>0)&&!clueDropped.has(item)&&!clueLies(item)&&!quest.steps.slice(quest.steps.indexOf(step)).some(row=>row.drops?.some(drop=>drop.item===item)))api.grantItem?.(item,1);}}
   }
-  if(!clueQueue.length||talking||dialogue.open||api.battle.combatCount>0)return;
+  if(!clueQueue.length||talking||dialogue.open)return;
+  if(api.battle.combatCount>0){clueRest=CLUE_READ;return;}
+  // Another find of the quest still lies there: they pick it up first, or its fall is lost behind the scene.
+  for(const row of quest.steps)if(row.items)for(const npc in row.items)if(clueLies(row.items[npc]))return;
+  if((clueRest-=.25)>0)return;
   const npc=clueQueue.shift(),id=content.DIALOGUES[npc]?npc:null;
   if(!id){if(log.isTarget(npc))emit({type:'talk',npc});return;}
   api.input.setSuspended(true);
@@ -1398,7 +1416,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  const talkRoom=createTalkRoom(),chatting=()=>(talking||dialogue.open)&&!scene.active&&!turning()&&told?.stage?.active!==true&&told?.leaving!==true,besideTalk=npc=>talkRoom.on&&near?.npc!==npc&&comer?.id!==npc.id;
  function keepRoom(){
   if(!chatting()){if(talkRoom.on)talkRoom.clear();return;}
-  const camera=api.world?.camera;talkRoom.set(api.getPlayer?.()?.position,near?.visual.position??(comer?castMember(comer.id,false)?.visual.position:null)??null,shots.film,camera?.globalPosition??camera?.position??null);
+  const camera=api.world?.camera;talkRoom.set(api.getPlayer?.()?.position,near?.visual.position??(comer?castMember(comer.id,false)?.visual.position:null)??null,shots.film??gather.film,camera?.globalPosition??camera?.position??null);
  }
  // A told scene in which somebody runs up to them and they talk (QUESTS scene: talkWith, an id of its gather): he is seen coming with his
  // first line; from the second on the camera is that of a talk, on whoever speaks (talk-shots.js).
@@ -1461,9 +1479,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   // While the wagon waits, E means push (at the roof side next to the driver).
   if(lift.active)return nearLift(api.getPlayer?.()?.position)?push():false;
   if(gettingDown)return false;
-  if(mounted()&&api.world.riding.getDown&&(near?near.npc.clue===true:caveGate.near)){const one=near;return onFoot(one?.visual.position??null,()=>{if(one&&cast.includes(one))near=one;return interact();});}
+  if(mounted()&&api.world.riding.getDown&&(near?plucked(near.npc):caveGate.near)){const one=near;return onFoot(one?.visual.position??null,()=>{if(one&&cast.includes(one))near=one;return interact();});}
   if(!near&&horseNear()&&!(caveGate.near||told?.summer?.near||api.world?.treasureInteract?.open)){void api.world.riding.getOn?.();return true;}
-  if(!near)return caveDungeon.inspectNear()||caveGate.turn()||depths.begin()||told?.summer?.act()||api.world?.treasureInteract?.open?.()===true;
+  if(!near)return caveDungeon.inspectNear()||caveGate.turn()||depths.begin()||told?.summer?.act()||api.world?.treasureInteract?.open?.()===true||api.world?.chapterResidents?.pets?.act()===true;
   const member=near,npc=member.npc.id,menu=SERVICE_MENUS[npc];
   // With a sword in hand only: the saint of chapter 2 has none to spar with (party/party.js).
   const isBaltanSparring=npc==='foster-father'&&typeof api.startDoppelgangerDuel==='function'&&api.world?.mapId==='village'&&told?.party?.casting!==true;
@@ -2431,7 +2449,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   if(event.code==='KeyF'&&!event.repeat&&!event.defaultPrevented&&started&&!talking&&!dialogue.open&&elenaFight.pleaPrompt&&!doc.querySelector('dialog[open]')){event.preventDefault();event.stopPropagation();void interact();return;}
   if(event.code!=='KeyE'||event.repeat||event.defaultPrevented||!started||dialogue.open)return;
   if(doc.querySelector('dialog[open]'))return;
-  if(near||horseNear()||lift.active||caveGate.near||caveDungeon.near||depths.near||told?.summer?.near){event.preventDefault();event.stopPropagation();void interact();}
+  if(near||horseNear()||lift.active||caveGate.near||caveDungeon.near||depths.near||told?.summer?.near||api.world?.chapterResidents?.pets?.near){event.preventDefault();event.stopPropagation();void interact();}
  };
  // Capture phase: the game's own key handler on window (E = potion) must not
  // also receive the key that starts a conversation.
@@ -2537,6 +2555,13 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   elenaResidentWanted:()=>elenaFight.residentWanted(!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest)),
   resetCombatTransient(){told?.party?.revive?.();slow.left=0;restoreSlowZoom();elenaFight.resetCombat?.();},
   tellCut,
+  // A picture is told: no animal that goes along with her stands in it (village-pets.js). A talk's own camera is not one.
+  get pictured(){return scene.active||turning()||gather.shotUp||told?.stage?.active===true||told?.leaving===true;},
+  // A word or a heart that drifts up from a point of the world.
+  puff(text,point,options){
+   const world=api.world,camera=world?.camera,engine=world?.scene?.getEngine?.();if(!started||disposed||!camera||!engine)return;const scale=engine.getHardwareScalingLevel(),width=engine.getRenderWidth()*scale,height=engine.getRenderHeight()*scale;
+   Vector3.TransformCoordinatesToRef(point,world.scene.getTransformMatrix(),bubble.screen);if(bubble.screen.z<0||bubble.screen.z>1)return;hud.puff?.(text,(bubble.screen.x*.5+.5)*width,(1-(bubble.screen.y*.5+.5))*height,options);
+  },
   get cutActive(){return turning()||gather.shotUp||shots.active||told?.stage?.active===true;},
   get endingActive(){return elenaFight.endingActive;},
   // The warrior lies in the wagon bed during the opening: main.js keeps him off the ground snap.
@@ -2700,7 +2725,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     // A scene with a set of its own is played on the stage (its people are put there); else the villagers come up.
     const staged=!!stage&&(!!lead?.set||!!lead?.black||stage.active);if(isTold&&!lead?.set){
      if(reading.talkWith){comer={id:reading.talkWith,lines};if(told?.party?.on&&api.world?.riding?.active)api.world.riding.leave?.();}
-     gather.begin(reading);
+     gather.begin(reading,lines?.[0]?.who??null);
     }if(told)told.opened=!!lead?.set;
     // skip: seen before, the rest is passed over (scene-skip.js) as if its last line had been read, also while the picture is still coming.
     if(isTold)lend(reading.music);
@@ -2782,7 +2807,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
      const quest=log.isTarget(near.npc.id)||(near.npc.waves===false?quietMarks:errandMarks).has(near.npc.id),clue=near.npc.clue===true;
      showTalkPrompt(near,clue?'inspect':quest?'quest':'idle');
     }else if(gettingDown)setPrompt(null);
-    else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?afoot(caveGate.prompt):depths.near?depths.prompt:told?.summer?.prompt??api.world?.treasureInteract?.prompt??mountPrompt();setPrompt(alt&&api.battle.combatCount===0?alt:null);}
+    else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?afoot(caveGate.prompt):depths.near?depths.prompt:told?.summer?.prompt??api.world?.treasureInteract?.prompt??mountPrompt()??api.world?.chapterResidents?.pets?.prompt??null;setPrompt(alt&&api.battle.combatCount===0?alt:null);}
    }
    if((errandPoll-=dt)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
    updateBubble(dt);shieldTalk();teach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,told?.stage?.active===true?null:player);updateMarkers(player);

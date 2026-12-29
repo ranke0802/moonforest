@@ -81,10 +81,10 @@ export const ACT4=Object.freeze({
   {black:1},
   // What she lays at her own door, and only what she believes: the bottle she had not asked about (act3.js c2-vial), and what she had wanted
   // for herself (act2.js c2-rain, act3.js c2-water). Of Joachim alone; it stands well away from E31/door (user 2026-12-26).
-  ["",0,"숲에서 병이 부딪치는 소리를 들었을 때 물어봤어야 했다. 그랬다면 그는 아직 살아 있을지도 모른다.","I should have asked when I heard the bottles clink in the forest. If I had, he might still be alive.","森で瓶の触れ合う音を聞いたとき、尋ねるべきだった。そうしていれば、彼はまだ生きていたかもしれない。","在林子里听见瓶子相碰的声音时，我就该问一句。那样的话，他也许现在还活着。","Lúc nghe tiếng lọ va nhau trong rừng, lẽ ra tôi phải hỏi. Nếu hỏi thì có lẽ giờ này anh vẫn còn sống."],
-  ["",0,"그날 나는 제나에게 기다릴 사람이 있다고 말했다. 나를 위해 그를 바랐기 때문에, 여신님이 빛을 거두신 것만 같았다.","That day I had told Jena there was someone I would be waiting for. I couldn’t help thinking the goddess had taken back the light because I had wanted him for myself.","あの日、私はジェナに、待つ人がいると話した。自分のために彼を望んだから、女神様が光を取り上げてしまわれたのだと思えてならなかった。","那天我告诉婕娜，我有要等的人。我总觉得，是因为我为了自己而想要他，女神才收回了光。","Hôm ấy tôi đã nói với Jena rằng mình có người để đợi. Tôi cứ nghĩ, vì tôi mong có anh cho riêng mình nên nữ thần mới lấy lại ánh sáng."],
-  ["",0,"겨울이 지나는 동안, 그의 목소리가 잘 떠오르지 않는 날이 생겼다.","As the winter went by, there were days when I could hardly call his voice to mind.","冬が過ぎていくうちに、彼の声をうまく思い出せない日が出てきた。","冬天一天天过去，有些日子，我已经想不太起他的声音了。","Mùa đông trôi dần, đã có những ngày tôi không còn nhớ rõ giọng anh."],
-  ["",0,"그가 하던 것처럼 “교대” 하고 소리 내어 말해 보았다. 몇 번을 해 보아도 그의 말투와는 달랐다.","I tried saying “Relief” out loud, the way he used to. However many times I tried, it never sounded like him.","彼がしていたように、「交代」と声に出して言ってみた。何度やってみても、彼の言い方とは違っていた。","我学着他的样子，出声说了句“换岗”。试了好多遍，还是跟他说的不一样。","Tôi thử nói thành tiếng “Đổi ca” giống như anh vẫn nói. Thử bao nhiêu lần cũng không giống giọng anh."],
+  ["","winter-vigil","숲에서 병이 부딪치는 소리를 들었을 때 물어봤어야 했다. 그랬다면 그는 아직 살아 있을지도 모른다.","I should have asked when I heard the bottles clink in the forest. If I had, he might still be alive.","森で瓶の触れ合う音を聞いたとき、尋ねるべきだった。そうしていれば、彼はまだ生きていたかもしれない。","在林子里听见瓶子相碰的声音时，我就该问一句。那样的话，他也许现在还活着。","Lúc nghe tiếng lọ va nhau trong rừng, lẽ ra tôi phải hỏi. Nếu hỏi thì có lẽ giờ này anh vẫn còn sống."],
+  ["","winter-vigil","그날 나는 제나에게 기다릴 사람이 있다고 말했다. 나를 위해 그를 바랐기 때문에, 여신님이 빛을 거두신 것만 같았다.","That day I had told Jena there was someone I would be waiting for. I couldn’t help thinking the goddess had taken back the light because I had wanted him for myself.","あの日、私はジェナに、待つ人がいると話した。自分のために彼を望んだから、女神様が光を取り上げてしまわれたのだと思えてならなかった。","那天我告诉婕娜，我有要等的人。我总觉得，是因为我为了自己而想要他，女神才收回了光。","Hôm ấy tôi đã nói với Jena rằng mình có người để đợi. Tôi cứ nghĩ, vì tôi mong có anh cho riêng mình nên nữ thần mới lấy lại ánh sáng."],
+  ["","winter-mouth","겨울이 지나는 동안, 그의 목소리가 잘 떠오르지 않는 날이 생겼다.","As the winter went by, there were days when I could hardly call his voice to mind.","冬が過ぎていくうちに、彼の声をうまく思い出せない日が出てきた。","冬天一天天过去，有些日子，我已经想不太起他的声音了。","Mùa đông trôi dần, đã có những ngày tôi không còn nhớ rõ giọng anh."],
+  ["","winter-mouth","그가 하던 것처럼 “교대” 하고 소리 내어 말해 보았다. 몇 번을 해 보아도 그의 말투와는 달랐다.","I tried saying “Relief” out loud, the way he used to. However many times I tried, it never sounded like him.","彼がしていたように、「交代」と声に出して言ってみた。何度やってみても、彼の言い方とは違っていた。","我学着他的样子，出声说了句“换岗”。试了好多遍，还是跟他说的不一样。","Tôi thử nói thành tiếng “Đổi ca” giống như anh vẫn nói. Thử bao nhiêu lần cũng không giống giọng anh."],
  ],
  // The spring they had meant to walk in together. The driver says what he said to her (act1.js c2-wagon), and what she
  // answered him then comes back to her.
@@ -103,7 +103,7 @@ export const ACT4=Object.freeze({
   {cam:"near"},
   ["",0,"저 사람도 마을에 가면 요아힘처럼 될 것 같았다. 겁을 주면 돌아갈 줄 알았다.","I was afraid that if she went to that village, she would end up like Joachim. I thought if I frightened her, she would turn back.","あの人も村に行けば、ヨアヒムのようになってしまう気がした。怖がらせれば、引き返すと思っていた。","我怕那个人到了村子，也会变得和约阿希姆一样。我以为吓一吓她，她就会回去。","Tôi sợ người ấy vào làng rồi cũng sẽ như Joachim. Tôi tưởng dọa một chút thì cô ấy sẽ quay về."],
   {black:1,sound:"whinny"},
-  ["",0,"그런데 늑대들은 내 말을 듣지 않고 마차로 달려들었다.","But the wolves did not listen to me. They went straight for the wagon.","けれど狼たちは私の言うことを聞かず、馬車に飛びかかっていった。","可是狼群没有听我的话，径直朝马车扑了过去。","Nhưng lũ sói không nghe lời tôi mà lao thẳng vào cỗ xe."],
+  ["","wolves-road","그런데 늑대들은 내 말을 듣지 않고 마차로 달려들었다.","But the wolves did not listen to me. They went straight for the wagon.","けれど狼たちは私の言うことを聞かず、馬車に飛びかかっていった。","可是狼群没有听我的话，径直朝马车扑了过去。","Nhưng lũ sói không nghe lời tôi mà lao thẳng vào cỗ xe."],
  ],
  // Her side of chapter 1's 'elena-start', word for word where the two of them speak.
  'c2-rika':[
@@ -146,7 +146,7 @@ export const ACT4=Object.freeze({
   ["",0,"비비앙은 다시 일어선 검사를 흘끗 보았다. 이상하게도 놀란 얼굴이 아니었다.","Vivian glanced at the swordswoman, who had got to her feet again. Strangely, she didn’t look surprised.","ヴィヴィアンは、また立ち上がった剣士をちらりと見た。不思議なことに、驚いた顔ではなかった。","薇薇安瞥了一眼又站起来的剑士。奇怪的是，她脸上并没有惊讶。","Vivian liếc nhìn người kiếm sĩ vừa đứng dậy lần nữa. Lạ thay, gương mặt cô ta không hề ngạc nhiên."],
   // Told in the dark: in the picture he still lies on the stone.
   {black:1},
-  ["",0,"비비앙이 어둠을 열고 요아힘을 데려와 내 곁에 눕혀 주었다. 나는 그의 손을 잡았다.","Vivian opened the darkness, brought Joachim through, and laid him down beside me. I took his hand.","ヴィヴィアンが闇を開き、ヨアヒムを連れてきて、私のそばに寝かせてくれた。私は彼の手を握った。","薇薇安打开黑暗，把约阿希姆带了过来，让他躺在我身边。我握住了他的手。","Vivian mở bóng tối ra, đưa Joachim đến và đặt anh nằm cạnh tôi. Tôi nắm lấy tay anh."],
+  ["","held-hand","비비앙이 어둠을 열고 요아힘을 데려와 내 곁에 눕혀 주었다. 나는 그의 손을 잡았다.","Vivian opened the darkness, brought Joachim through, and laid him down beside me. I took his hand.","ヴィヴィアンが闇を開き、ヨアヒムを連れてきて、私のそばに寝かせてくれた。私は彼の手を握った。","薇薇安打开黑暗，把约阿希姆带了过来，让他躺在我身边。我握住了他的手。","Vivian mở bóng tối ra, đưa Joachim đến và đặt anh nằm cạnh tôi. Tôi nắm lấy tay anh."],
  ],
  'c2-table':[
   {black:1,crop:[12,22,3]},

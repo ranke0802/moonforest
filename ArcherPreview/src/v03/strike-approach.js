@@ -1,6 +1,7 @@
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {isLowMeleeTarget,meleeApproachPoint} from '../player-melee-aim.js';
 import {constrainDodge} from '../dodge-collision.js';
+import {canStrike} from '../foe-seen.js';
 import {GREAT_ATTACK_BASE_RADIUS,GREAT_ATTACK_IMPACT,GREAT_ATTACK_POSE} from './great-attack.js';
 import {playerDimensions} from '../player-dimensions.js';
 import {PLAYER_STRIKE_AIM_YAW} from '../player-strikes.js';
@@ -43,7 +44,7 @@ function greatAttackStep(cast,player,foe,manual,profile,ratio,clipTime,aimReach)
   if(cast.dashTime===undefined){
     cast.dashTime=0;cast.dashDistance=0;
     cast.dashLimit=strikeAimRange(foe,aimReach,STARFALL_REACH_SCALE);
-    cast.target=!manual&&foe?.active&&foe.brain?.hp>0&&Vector3.Distance(feet,foe.actor.position)<=cast.dashLimit?foe:null;
+    cast.target=!manual&&canStrike(foe)&&Vector3.Distance(feet,foe.actor.position)<=cast.dashLimit?foe:null;
     // Large bosses keep their physical body clearance when the warrior lands.
     cast.standoff=Math.max(profile.stop,(cast.target?.radius??0)+playerDimensions(player).standingClearance);
   }
@@ -52,7 +53,7 @@ function greatAttackStep(cast,player,foe,manual,profile,ratio,clipTime,aimReach)
   if(t<=prior)return 0;
   cast.dashTime=t;
   const easedStep=(1-prior)**2-(1-t)**2;
-  if(!cast.target?.active||!(cast.target.brain?.hp>0)){
+  if(!canStrike(cast.target)){
     cast.target=null;
     const step=Math.min(cast.dashLimit-cast.dashDistance,profile.distance*ratio*easedStep);
     cast.dashDistance+=step;
@@ -76,7 +77,7 @@ export function strikeLungeStep(state,player,action,profile,foe,nearest,manual,r
   const phase=Math.min(1,(action.clipTime??0)/end);
   if(fitted&&state.id===action.actionId&&state.finished)return 0;
   const track=fitted?(manual?null:foe):foe??(profile.reach?nearest:null);
-  const live=track?.active&&track.brain?.hp>0,p=player.position;
+  const live=canStrike(track),p=player.position;
   const root=live?track.actor.position:null;
   const goal=live&&fitted?meleeApproachPoint(track,point):root;
   const rootGap=root?(fitted?Math.hypot(root.x-p.x,root.z-p.z):Vector3.Distance(p,root)):Infinity;

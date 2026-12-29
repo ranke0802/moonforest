@@ -189,7 +189,7 @@ export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPr
   if(!line)return false;
   if(name==='hand'){
    // The arm that hangs, the ends of her white plait beside it, and what the hand holds; whole she would hang in the air (main, 2026-12-28). Steady: she sways in it, the lens does not (no place of hers is asked for).
-   const h=point(FILM.carried.along,FILM.carried.right,eye),k=ease((t-1.2)/5.2),V=FILM.view,put=(a,b,to)=>{const r=lerp(a[0],b[0],k),u=lerp(a[1],b[1],k),f=lerp(a[2],b[2],k);to.set(h.x+line.fz*r+line.fx*f,h.y+u,h.z-line.fx*r+line.fz*f);};
+   const h=point(FILM.carried.along,FILM.carried.right,eye),k=ease((t-1.2)/11),V=FILM.view,put=(a,b,to)=>{const r=lerp(a[0],b[0],k),u=lerp(a[1],b[1],k),f=lerp(a[2],b[2],k);to.set(h.x+line.fz*r+line.fx*f,h.y+u,h.z-line.fx*r+line.fz*f);};
    put(V.aim[0],V.aim[1],aim);put(V.eye[0],V.eye[1],palm);eye.copyFrom(palm);shell?.position.copyFrom(eye);shell?.scaling.setAll(FILM.shell);return true;
   }
   const B=FILM.bloom,late=name==='title'?1:0,go=late||span(t,B.leave),base=at.y;

@@ -164,7 +164,8 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   let phase='on-foot', travel=null, standing=null, transfer=null, transferTime=0, preMountSheathing=false, callSoundPlayed=false;
   let crew=null;const focus=new Vector3();
   // Where it waits for them, or null: {actor, x, z, yaw, reins}. far: metres they may go before it leaves.
-  let stays=null;const WAIT_FAR=13;
+  // They are done and walk on, or stay about: it goes its own way (user 2026-12-29: "그렇게 내린 말은 안사라짐"; until then it stood within 13 m for as long as they liked).
+  let stays=null,stood=0;const WAIT_FAR=6.5,WAIT_LONG=14;
   let whistleRig=null, whistleTime=0, route=null, departRoute=null, savedPrograms=false, turning=null;
   const transferring=()=>phase==='mounting'||phase==='dismounting';
   const locksRider=()=>phase==='approaching'||transferring();
@@ -521,7 +522,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       if(!opacity)leave();
       return;
     }
-    if(phase==='waiting'){const p=player()?.position;if(!p||Math.hypot(p.x-stays.x,p.z-stays.z)>WAIT_FAR)sendOff();return;}
+    if(phase==='waiting'){const p=player()?.position;if(!p||(stood+=dt)>WAIT_LONG||Math.hypot(p.x-stays.x,p.z-stays.z)>WAIT_FAR)sendOff();return;}
     if(phase==='departing'){
       if(travel.update(delta)){leave();return;}
       sounds?.run(travel.speed,1-travel.progress);return;
@@ -573,7 +574,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       if(transferTime<=0){
         if(crew){carry(rider,true);crew.end();crew=null;}else Object.assign(rider.position,standing);
         releaseRider();
-        if(stays){phase='waiting';display();lands(true);return;}
+        if(stays){phase='waiting';stood=0;display();lands(true);return;}
         lands(true);
         phase='departing';travel=startHorseTravel(horse,departRoute,{departing:true,saddle});
         clip=departRoute.stationary?'Horse_Idle':'Horse_Gallop';display();

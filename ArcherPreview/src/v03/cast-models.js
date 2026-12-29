@@ -91,7 +91,9 @@ const LINES=Object.freeze({youth:jeffreyLines});
 // A head too small for its body (user 2026-12-28, twice: "제프리 머리크기가 이상할정도로 작음"): the joint is made larger, so the approved net and paint stay as they are and all that
 // hangs from the head (lids, mouth, jaw line, eyes, ink) grows with it. Jeffrey's was 28 cm from chin to hair, six of them to his height; at 1.18 it was as large as Joachim's,
 // and the user asked for a little less ("보초병 조금만 더 키워줘. 제프리는 조금만 줄여줘"); the watchman's, an eighth of his height, grows a little too. No clip scales a joint.
-export const HEADS=Object.freeze({youth:Object.freeze({head:1.13,neck:1.07}),guard:Object.freeze({head:1.12,neck:1.06})});
+// Baltan's two pupils the other way round (user 2026-12-29: "아이모델 크기가 비정상적으로 큼 특히 머리가 너무 큼. 다른 캐릭터들과 어느정도 규격을 맞춰야 함"): 32 cm of head on 132 cm, where Elena has 25 on 160.
+// Now 23 cm on about 124, a child's share beside theirs.
+export const HEADS=Object.freeze({youth:Object.freeze({head:1.13,neck:1.07}),guard:Object.freeze({head:1.12,neck:1.06}),'trainee-boy':Object.freeze({head:.72,neck:.84}),'trainee-girl':Object.freeze({head:.75,neck:.86})});
 export function growHead(nodes,size){
  const joint=name=>nodes?.find(node=>new RegExp('(^|[: .])'+name+'$').test(node.name)),neck=joint('Neck'),head=joint('Head');if(!size||!neck||!head)return false;
  neck.scaling.setAll(size.neck);head.scaling.setAll(size.head/size.neck);neck.markAsDirty?.();head.markAsDirty?.();return true;
@@ -203,7 +205,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   let pose=null,ready=false,disposed=false,npc=null,block=null,wake=null,overlay=null,overlayEvery=0;
   let clock=Math.random()*4,watch=null,gaze=null,calm=null,run=null,calmWeight=CALM.rest,stance=null,stanceWeight=1,gazeWeight=0,releaseAt=0,time=0,pending=0;const eye=new Vector3();
   const stagger=(serial*.61803398875)%1;
-  let sleeping=false,hiddenInterval=0,scriptedWalk=false,ownIdle=null;
+  let unseen=false,sleeping=false,hiddenInterval=0,scriptedWalk=false,ownIdle=null;
   // A held pose (hold()): one clip at one time, sampled once; the story moves the root (the driver on the
   // wagon bench). An overlay still runs over it. heldSample is the sampler's input, reused.
   let held=null,heldSampled=false;
@@ -477,7 +479,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // The residents share their clips: whoever comes first has them put right (a model of its own did it while it was built).
    if(rec?.ready&&!direct){await standWellInTurn(rec.encounter?.asset,{id:assetId,root:rec.encounter?.actor,tall:(spec.height??1.7)/scale},ownTime);if(disposed)return;await careForClipsInTurn(rec.encounter?.asset,{id:assetId,scene},ownTime);if(disposed)return;}
    // From here on the body moves: its face, its lines and its lighter copies come to it as they are made.
-   ready=true;actors.add(actor);
+   ready=true;actors.add(actor);if(unseen)rec?.encounter?.actor?.setEnabled(false);
    if(rec?.ready&&LINES[key]){
     const model=rec.encounter.asset,head=(model?.transformNodes??[]).find(node=>/(^|:)Head$/.test(node.name)),skin=(model?.meshes??[]).find(mesh=>/-head/.test(mesh.material?.name??''));
     line=skin?createFaceLine({scene:skin.getScene(),head,spec:LINES[key],skin,id:instanceId}):null;await line?.ready().catch(()=>{});if(disposed){line?.dispose();line=null;return;}
@@ -510,6 +512,9 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // Lets the actor stroll within radius of home (the story owns placement:
    // place() moves home too). free(x,z): walkable; player(): {x,y,z} or null.
    roam(options){live.roam=options?{radius:options.radius??2.5,home:{x:pose?.position[0]??0,z:pose?.position[2]??0},free:options.free??null,heightAt:options.heightAt??null,player:options.player??null}:null;if(!live.roam&&live.mode==='walk')live.mode='idle';},
+   // Left out of the picture of a told scene from one cut to another (clear-view.js): he is not drawn, and stands where he stands.
+   veil(on){if(on===unseen)return;unseen=on;if(ready)npc?.get?.(instanceId)?.encounter?.actor?.setEnabled(!on);block?.root?.setEnabled?.(!on);},
+   get veiled(){return unseen;},
    // A step of his own clock from outside the world's frames (forge-smithy.js: the world stands still behind the smith's bench, he does not).
    live(dt){actor.tick(dt,true);},
    // Where the actor stands now (it may have strolled off its placed spot).

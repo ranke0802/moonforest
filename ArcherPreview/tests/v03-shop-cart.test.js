@@ -200,8 +200,8 @@ test('keyboard: W/S or the arrows move between items, A/D change the quantity, E
   assert.equal(s.selected(),0);
   assert.equal(s.press('KeyW').defaultPrevented,true);assert.equal(s.selected(),0,'stays on the first row');
   s.press('KeyS');assert.equal(s.selected(),1);s.press('ArrowDown');assert.equal(s.selected(),2);
-  s.press('KeyS');assert.equal(s.selected(),2,'stays on the last row');
-  s.press('ArrowUp');assert.equal(s.selected(),1);s.press('KeyW');assert.equal(s.selected(),0);
+  const last=ids.length-1;for(let i=2;i<ids.length+1;i++)s.press('KeyS');assert.equal(s.selected(),last,'stays on the last row');
+  for(let i=last;i>2;i--)s.press('ArrowUp');s.press('ArrowUp');assert.equal(s.selected(),1);s.press('KeyW');assert.equal(s.selected(),0);
   s.press('KeyD');s.press('ArrowRight');s.press('KeyD');assert.equal(s.count(ids[0]),'3');
   s.press('KeyA');s.press('ArrowLeft');assert.equal(s.count(ids[0]),'1');
   s.press('KeyA');s.press('KeyA');assert.equal(s.count(ids[0]),'0','never below nothing');

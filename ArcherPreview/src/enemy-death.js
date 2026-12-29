@@ -1,6 +1,7 @@
 import {prepareEnemyExteriorOutline,isRuntimeOutline} from './character-outlines.js';
 import {configureCharacterExteriorStencil} from './character-ink-stencil.js';
 import {orderEnemyFadeInkAfterSurfaces} from './character-render-cost.js';
+import {fadeAsBody} from './solid-fade.js';
 
 export const CORPSE_FADE_SECONDS=10;
 export const MOURNING_DEATH_HOLD_SECONDS=.65;
@@ -20,6 +21,7 @@ export class EnemyDeath {
 
 const fadeMaterials=new WeakSet();
 export function enableEnemyFade(asset){
+  fadeAsBody(asset.meshes);
   for(const mesh of asset.meshes){
     if(!mesh.getTotalVertices?.())continue;
     mesh.metadata={...mesh.metadata,moonforestEnemyFade:true};

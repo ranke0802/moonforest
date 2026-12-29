@@ -61,6 +61,9 @@ export const HUD_GROUPS=Object.freeze([
   // Older than the rule, found missing on 2026-12-23. The cave's line is built in the cave.
   ['tip','.v03-tip','조작 팁',false,.6,2],
   ['prompt','.v03-prompt','말 걸기 안내',false,.6,2],
+  // Beside it, at an animal of the village (v03/pet-plates.js); built when the first one is met.
+  ['petFeed','.v03-prompt-feed','동물 먹이 주기',false,.6,2],
+  ['petHome','.v03-prompt-home','동물 집에 보내기 · 부르기',false,.6,2],
   ['caveProgress','.v03-dungeon-hud','동굴 진행 표시',false,.6,2],
 ].map(([id,selector,label,locked,min])=>Object.freeze({id,selector,label,locked,min,max:5})));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));

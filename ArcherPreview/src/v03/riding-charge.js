@@ -1,4 +1,5 @@
 import {applyHitFlash} from '../hit-feedback.js';
+import {canStrike} from '../foe-seen.js';
 
 // Mounted charge ("쾌속 질주 · 들이받기", 2026-11-27 user review): while the
 // gallop runs, foes in front of the horse take 30-50 damage once per gallop and
@@ -28,7 +29,7 @@ export function isRamBoss(encounter){
 export function createRidingRam({random=Math.random}={}){
   let struck=new WeakSet(),serial=0;
   function eligible(e){
-    return !!e&&e.active&&!e.corpseGone&&!e._far&&!e.storyNpcId&&e.brain&&e.brain.hp>0&&!e.grab?.active&&e.actor?.position;
+    return canStrike(e)&&!e._far&&!e.storyNpcId&&!e.grab?.active&&e.actor.position;
   }
   function apply(e,player,fx,fz,damage){
     const boss=isRamBoss(e),brain=e.brain;

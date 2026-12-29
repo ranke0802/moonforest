@@ -1,6 +1,7 @@
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {armoredDamage} from '../equipment-stats.js';
 import {applyHitFlash} from '../hit-feedback.js';
+import {canStrike} from '../foe-seen.js';
 
 // Called only while a heavy fragment is visibly travelling. The same collapse
 // can hit several actors, and each actor takes damage only once from that collapse.
@@ -39,7 +40,7 @@ export function createFallingContact(getPlayer,getBattle,canHit){
    }
   }
   for(const e of battle.encounters){
-   if(!e.active||!e.actor||!(e.brain?.hp>0)||typeof e.brain.hit!=='function'||e.type==='npc'||e.category==='npc'||e.config?.npc||state.hazard.has(e))continue;
+   if(!canStrike(e)||typeof e.brain.hit!=='function'||e.type==='npc'||e.category==='npc'||e.config?.npc||state.hazard.has(e))continue;
    if(!touches(p,tree,wood,e.actor.position,e.config?.height??1.3,.32))continue;
    state.hazard.add(e);
    if(!e.brain.hit(event))continue;

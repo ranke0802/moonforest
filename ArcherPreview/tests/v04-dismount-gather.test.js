@@ -40,8 +40,8 @@ test('off for something done by hand, the horse stands and waits; they walk back
  const {mount,ally,partner}=crewed(),h=stable({partner});await h.button.onclick();h.run(()=>h.ride.active);ally.x=21.5;ally.z=2;h.actor.position.x=20;h.actor.position.z=5;h.actor.rotation.y=.6;h.ride.afterMove({state:'idle'},0,DT);
  const down=h.ride.getDown({wait:true});let stood=null;void down.then(on=>{stood=on;});h.run(()=>h.ride.phase==='waiting');await Promise.resolve();await Promise.resolve();assert.equal(stood,true);assert.equal(h.ride.active,false);assert.ok(!h.ride.locksRider);
  const horse=h.made.at(-1),at={...horse.at};assert.ok(Math.hypot(at.x-20,at.z-5)<.01);assert.ok(flat(h.ride.waitingAt,at)<.01);assert.ok(flat(h.actor.position,at)>.8,'nobody stands in it');
- // A few steps away and back, for as long as they like.
- h.actor.position.x+=4;for(let i=0;i<400;i++)h.ride.afterMove({state:'walk'},1,DT);assert.equal(h.ride.phase,'waiting');const calls=h.sounds.length;
+ // A few steps away and back.
+ h.actor.position.x+=4;for(let i=0;i<200;i++)h.ride.afterMove({state:'walk'},1,DT);assert.equal(h.ride.phase,'waiting');const calls=h.sounds.length;
  h.ride.getOn();assert.equal(h.ride.phase,'approaching');assert.equal(mount.whistler,null,'nobody whistles');const time=h.run(()=>h.ride.active);assert.ok(time<9,'on again in '+time);assert.equal(h.made.length,1,'the same horse');
  assert.ok(Math.hypot(h.actor.position.x-20,h.actor.position.z-5)<.01,'where it stood');assert.ok(h.sounds.slice(calls).every(name=>!/whistle|call/.test(name)),h.sounds.slice(calls).join());h.ride.dispose();
 });

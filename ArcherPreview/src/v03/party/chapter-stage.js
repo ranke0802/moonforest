@@ -10,9 +10,8 @@ import {openSpot} from './party-ground.js';
 import {createPartyGuide} from './party-guide.js';
 import {createSummerWatch} from './summer-watch.js';
 import {createPartyGather} from './party-gather.js';
+import {GONE,STILL} from '../../foe-seen.js';
 
-// How a beast is held while a scene is told: it does nothing. told: the lessons' own release (story-coach-drill.js) leaves it alone.
-const STILL=Object.assign(()=>{},{told:true});
 export function placeIndex(quests,at){
  const [quest,step]=at.split('/'),q=quests.findIndex(row=>row.id===quest);if(q<0)return -1;
  const s=step?quests[q].steps.findIndex(row=>row.id===step):0;return s<0?-1:q*1000+s;
@@ -148,7 +147,16 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  }
  // A line's own hour (stage-director.js): kept until the step is over.
  function cueSky(cue){if(cue.hour!=null)cueHour=cue.hour;if(cue.weather)cueWeather=cue.weather;paintSky(true,cue.weather&&cue.slow||0,cue.weather&&cue.slow?content.SUNBREAK?.[quest?.id+'/'+step?.id]??null:null);}
- function emptied(calm){for(const foe of api.battle?.encounters??[]){const at=foe.active&&!foe.storyHold&&!foe.raider&&foe.brain?.hp>0?foe.actor?.position:null;if(at&&Math.hypot(at.x-calm.x,at.z-calm.z)<calm.radius)foe.storyHold=()=>{foe.actor.setEnabled?.(false);foe.actor.position.y=-40;};}}
+ // Whoever lives there is put away as it comes (foe-seen.js: unseen, so nobody's target either), but for those the story itself sends (sent).
+ // They were sunk under the ground as well, and lifted back onto it by the battle in the same frame: alive, unseen, and in reach of every light
+ // (user 2026-12-29). fighting: a raid is on; nobody who is in it already goes up in the air before their eyes.
+ function emptied(calm,fighting=false){
+  const foes=api.battle?.encounters;if(!foes)return;
+  for(let i=0;i<foes.length;i++){
+   const foe=foes[i],at=foe.active&&!foe.storyHold&&!foe.raider&&!foe.sent&&foe.brain?.hp>0?foe.actor?.position:null;if(!at||fighting&&foe.engaged===true||Math.hypot(at.x-calm.x,at.z-calm.z)>=calm.radius)continue;
+   foe.storyHold=GONE;foe.actor.setEnabled?.(false);
+  }
+ }
  function stopRaid(){raid?.stop?.();raid=null;}
  function startRaid(){
   const visit=api.world?.chapterResidents?.raid?.();if(!visit)return false;
@@ -398,8 +406,8 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(rival)rival.lowered=s?.lowered===true;stepHorde(dt,s,state);
    // Where the chapter wants no beasts (content.PEACE): they are out of sight, and it is nobody's fight.
    if(content.PEACE?.map===state.mapId)emptied(content.PEACE);
-   // The same for the while of a few steps, and not once those have come whom the step itself sends (content.HUSH).
-   if((!raid||s?.raid?.wild)&&q&&s&&content.HUSH)for(const calm of content.HUSH)if(calm.map===state.mapId&&calm.at.includes(q.id+'/'+s.id))emptied(calm);
+   // The same for the while of a few steps (content.HUSH), also while the raid of the step is on: those who came to live there meanwhile fought in it.
+   if(q&&s&&content.HUSH)for(let i=0;i<content.HUSH.length;i++){const calm=content.HUSH[i];if(calm.map===state.mapId&&calm.at.includes(q.id+'/'+s.id))emptied(calm,!!raid);}
    if(!leaving&&s?.chatWhen==='before'&&s.carry&&sent!==s&&s.map!==state.mapId&&state.ready&&director?.open&&!parting(s,state.mapId)){sent=s;void setOut(s,true);}
    if(said===s&&s?.chatWhen==='before'&&s.map===state.mapId&&chat?.active&&chat.id===s.chat)chat.stop();
    if(swing)stepSwing(dt);if(leaving)stepTrip(dt,s,state);

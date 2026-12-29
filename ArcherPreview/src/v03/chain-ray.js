@@ -7,6 +7,7 @@
 // Bounded work: the foes of the battle, the placement cells the ray crosses, about range/AIM_STEP
 // height samples. Nothing allocates unless exact=true (the throw itself picks the struck meshes).
 import {castSceneryRay} from '../scenery-strikes.js';
+import {drawn} from '../foe-seen.js';
 import {foeHoldHeight} from './data/light-chain.js';
 // Math.hypot boxes its arguments (about 17 bytes a call in V8); the frame paths use this instead.
 const hyp=(a,b,c=0)=>Math.sqrt(a*a+b*b+c*c);
@@ -16,7 +17,7 @@ const NONE=Object.freeze([]);
 const BISECT=8;
 
 export const livingFoe=foe=>!!foe&&foe.active!==false&&!foe.corpseGone&&foe.brain?.hp>0&&!!foe.actor?.position&&!foe.storyHold&&
- foe.fogVisible!==false&&(foe.kind!=='elena'||foe.engaged===true);
+ drawn(foe)&&(foe.kind!=='elena'||foe.engaged===true);
 
 // The camera's screen-centre ray into o and d (unit). Babylon's camera world matrix is the inverse of
 // its view matrix: its translation is the eye, -Z (right-handed scene) or +Z is the view direction.

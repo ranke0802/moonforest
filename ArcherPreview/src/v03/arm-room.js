@@ -17,7 +17,8 @@ export function createArmRoom(nodes,root,skirt,{spec=ROOM}={}){
  function update(seconds){
   if(!(seconds>0))return;const size=Math.abs(root.absoluteScaling.y)||1;
   for(const o of sides){
-   undo(o);o.line[0].computeWorldMatrix(true);for(let i=1;i<o.line.length;i++){o.line[i].markAsDirty();o.line[i].computeWorldMatrix();}
+   undo(o);if(o.busy){o.angle=0;continue;} // the hand is at something, and whoever put it there has seen to the cloth (pet-touch.js)
+   o.line[0].computeWorldMatrix(true);for(let i=1;i<o.line.length;i++){o.line[i].markAsDirty();o.line[i].computeWorldMatrix();}
    shoulder.copyFrom(o.up.getAbsolutePosition());const e=o.fore.getAbsolutePosition(),h=o.hand.getAbsolutePosition(),p=o.points;
    if(o.tip){o.tip.computeWorldMatrix(true);p[1].copyFrom(o.tip.getAbsolutePosition());p[0].copyFrom(p[1]).subtractInPlace(h).scaleInPlace(.42).addInPlace(p[1]);}
    else{p[0].copyFrom(h).subtractInPlace(e).normalize().scaleInPlace(.15*size).addInPlace(h);p[1].copyFrom(h).addInPlace(p[0]).scaleInPlace(.5);}

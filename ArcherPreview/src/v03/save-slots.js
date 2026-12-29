@@ -9,9 +9,9 @@ const INDEX_KEY='slots:v1',INTENT_KEY='intent:v1',LAST_KEY='last-slot:v1';
 export const INHERITED_PREFERENCES=Object.freeze(['archer-render-quality','moonforest-frame-rate-v2','moonforest-render-scale-v1','moonforest-plains-view-distance-v2','moonforest-weather-v1','moonforest-sword-trail-v1','moonforest-camera-motion-follow-v1','moonforest-camera-upward-limit-v1','moonforest-player-texture-pc-v1','moonforest-movement-speed-v1','moonforest-character-style-v1']);
 // What belongs to the people of one chapter and not to the record (0.4, user 2026-12-22: chapter 1 and chapter 2 keep
 // their gear apart): the ledger (bag, gear, gold, growth, opened chests), where they stand, their horse, what they have
-// broken. Chapter 1 keeps the plain keys every older save has; a later chapter's stand beside them as 'ch2:<key>'.
+// broken, how fond the animals of the village are of them. Chapter 1 keeps the plain keys every older save has; a later chapter's stand beside them as 'ch2:<key>'.
 const CHAPTERS_KEY='v03-chapters-v1';
-const CHAPTER_OWN=new Set(['moonforest-gold-ledger-v1','moonforest-gold-v1','moonforest-v03-armor-v1','moonforest-map-position-v1','v03:stable:horse','v03:stable:coat']);
+const CHAPTER_OWN=new Set(['moonforest-gold-ledger-v1','moonforest-gold-v1','moonforest-v03-armor-v1','moonforest-map-position-v1','v03:stable:horse','v03:stable:coat','v04-pets-v1']);
 const CHAPTER_WORLD=/^v03-(?:fragments|destroyed|cleared)-v1:/;
 export const chapterOwns=key=>CHAPTER_OWN.has(key)||CHAPTER_WORLD.test(key);
 // A key as its loader knows it, without the chapter in front.

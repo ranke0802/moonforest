@@ -104,7 +104,7 @@ export const ACT3=Object.freeze({
  ],
  'c2-water':[
   {black:1},
-  ["",0,"이틀이 지났다. 보름을 하루 앞둔 저녁이었다.","Two days went by. It was the evening before the full moon.","二日が過ぎた。満月の前の晩だった。","过了两天。是满月前一天的傍晚。","Hai ngày trôi qua. Đó là buổi tối trước đêm rằm."],
+  ["","full-moon-eve","이틀이 지났다. 보름을 하루 앞둔 저녁이었다.","Two days went by. It was the evening before the full moon.","二日が過ぎた。満月の前の晩だった。","过了两天。是满月前一天的傍晚。","Hai ngày trôi qua. Đó là buổi tối trước đêm rằm."],
   {set:"ward2",cam:"wide",hour:19.4,n:{at:[-1.62,.30,72],look:"e"},e:{at:[-.5,0,-62],face:"smile",look:"n"},j:{look:"e"}},
   ["약초사",0,"이제 물 온도를 한 번에 맞추시네요, 성녀님.","You get the water right the first time now, Saint.","もうお湯加減、一度で合わせられますね、聖女様。","圣女大人，您现在一次就能调好水温了。","Giờ Thánh nữ canh nước một lần là vừa rồi đấy ạ."],
   ["엘레나",1,"손목 안쪽으로요. 저, 오늘은 좀 늦을 거예요. 기다릴 사람이 있어서요.","The inside of the wrist. Um, I’ll be late tonight. There’s someone I’m waiting for.","手首の内側で。あの、今日は少し遅くなります。待つ人がいるので。","用手腕内侧试的。那个，今天我会晚一点。有个人要等。","Bằng mặt trong cổ tay ạ. À, hôm nay tôi về muộn nhé. Tôi phải đợi một người."],
@@ -156,7 +156,7 @@ export const ACT3=Object.freeze({
   ["","unreached","그가 손을 뻗었다. 나는 달리면서 손을 뻗었다.","He reached out his hand. Running, I reached out mine.","彼が手を伸ばした。私も走りながら、手を伸ばした。","他伸出了手。我一边跑，一边也伸出手。","Anh đưa tay ra. Vừa chạy, tôi vừa vươn tay."],
   ["","unreached","닿지 않았다.","I couldn’t reach him.","届かなかった。","没有碰到。","Không chạm tới."],
   {black:1},
-  ["",0,"고블린들이 언제 물러갔는지 기억나지 않는다. 고개를 들었을 때는 횃불을 든 사람들이 다가오고 있었다.","I don’t remember when the goblins withdrew. When I raised my head, people with torches were coming toward us.","ゴブリンがいつ引き上げたのか、覚えていない。顔を上げたときには、松明を持った人たちが近づいてきていた。","我不记得哥布林是什么时候退走的。抬起头时，拿着火把的人们正朝这边走来。","Tôi không nhớ lũ yêu tinh rút đi lúc nào. Khi ngẩng đầu lên, tôi thấy những người cầm đuốc đang tiến lại gần."],
+  ["","torches","고블린들이 언제 물러갔는지 기억나지 않는다. 고개를 들었을 때는 횃불을 든 사람들이 다가오고 있었다.","I don’t remember when the goblins withdrew. When I raised my head, people with torches were coming toward us.","ゴブリンがいつ引き上げたのか、覚えていない。顔を上げたときには、松明を持った人たちが近づいてきていた。","我不记得哥布林是什么时候退走的。抬起头时，拿着火把的人们正朝这边走来。","Tôi không nhớ lũ yêu tinh rút đi lúc nào. Khi ngẩng đầu lên, tôi thấy những người cầm đuốc đang tiến lại gần."],
  ],
  'c2-close-1':[
   ["엘레나",1,"됐어요. 금방 닫혀요. 금방…","There. It’ll close in a moment. In a moment…","大丈夫。すぐ塞がります。すぐに…","好了，马上就能合上。马上……","Được rồi. Khép lại ngay thôi. Ngay thôi…"],

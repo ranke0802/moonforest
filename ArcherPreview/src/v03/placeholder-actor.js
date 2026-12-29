@@ -115,6 +115,7 @@ export function createActorVisual(scene,key,{id=key}={}){
    root.position.set(x,y,z);root.rotation.y=yaw;root.computeWorldMatrix(true);
    for(const mesh of meshes){mesh.computeWorldMatrix(true);mesh.freezeWorldMatrix();}
   },
+  veil(on){root.setEnabled(!on);},
   dispose(){for(const mesh of meshes)mesh.dispose(false,false);root.dispose();},
  };
 }

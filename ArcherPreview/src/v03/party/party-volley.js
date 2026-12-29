@@ -9,6 +9,7 @@
 //
 // This file says which circles, where, whose turn it is and how much; party-magic.js flies the rays, party-circle.js draws.
 // No allocation per frame.
+import {canStrike as alive} from '../../foe-seen.js';
 export const VOLLEY=Object.freeze({
  most:5,from:.23,first:.42,next:.17,full:1.12, // seconds the button is down: the first circle begins, is written, each further one, all that can be gathered
  rays:Object.freeze([12,18]),more:2,cap:24,every:.07,longest:1.3, // rays of one circle, for each further one, at most; seconds between two, and of all of them
@@ -24,7 +25,7 @@ export function createVolley({foes=()=>null,chest,sees=()=>true,circles,shoot,ra
  // One ray as it leaves; read by shoot() during the call. first, last: of those for this foe.
  const ray={x:0,y:0,z:0,yaw:0,pitch:0,foe:null,damage:0,dark:0,first:false,last:false,id:0,n:0};
  let count=0,mode='off',yaw=0,down=0,quiet=0,gone=0,spin=0,dark=0,left=0,rays=0,due=0,turn=0,total=0,every=VOLLEY.every,given=0,serial=0;
- const alive=foe=>!!foe?.active&&foe.brain?.hp>0&&foe.renderVisible!==false,near=foe=>{const p=foe.actor.position;return Math.hypot(p.x-hand.x,p.z-hand.z);};
+ const near=foe=>{const p=foe.actor.position;return Math.hypot(p.x-hand.x,p.z-hand.z);};
  const aside=foe=>{const p=foe.actor.position;return wrap(Math.atan2(p.x-hand.x,p.z-hand.z)-yaw);};
  const taken=foe=>{for(let i=0;i<count;i++)if(rows[i].foe===foe)return true;return false;};
  const fits=(foe,more=0)=>alive(foe)&&near(foe)<VOLLEY.reach+more&&Math.abs(aside(foe))<VOLLEY.wide+more*.2;

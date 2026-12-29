@@ -38,7 +38,7 @@ export const SUMMER_LINES=Object.freeze({
  ],
  // One of them has fallen: nobody dies of it, and the night is not counted.
  'c2-summer-lost':[
-  {black:1},
+  {set:"gateNight",cam:"j",j:{look:"e"},e:{look:"j",face:"worried"}},
   ["요아힘",0,"오늘은 여기까지 하죠. 다들 무사합니다.","Let’s leave it there for tonight. Everyone is safe.","今日はここまでにしましょう。皆、無事です。","今晚就到这里吧。大家都平安。","Hôm nay đến đây thôi. Mọi người đều bình an."],
  ],
 });

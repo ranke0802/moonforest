@@ -1763,7 +1763,7 @@ function render(dt) {
     const nextRest=!!thermal?.idleRest&&!busy&&frameLimit<=(thermal.idleFpsCap??30);
     if(nextRest!==thermalResting){thermalResting=nextRest;applyAdaptiveShadows();}
     const playerAnimationStart=frameDiagnostics.mark();
-    heroLife?.restore();world.v03Longsword?.restore?.();jumpPose?.restore();meleeAim?.restore();backpedalPose?.restore();warriorScabbard?.restore();playerGaze?.restore();meleeAimDt=dt;
+    world.chapterResidents?.pets?.restore();heroLife?.restore();world.v03Longsword?.restore?.();jumpPose?.restore();meleeAim?.restore();backpedalPose?.restore();warriorScabbard?.restore();playerGaze?.restore();meleeAimDt=dt;
     // 0.3 jump: a Blender jump clip (or the plunge's fallback clip) when one covers this frame.
     const jumpShown=jumpPose?.animation(result)??null;
     if(lsActive){
@@ -2274,7 +2274,7 @@ try {
       }
     }
     if(playerGaze){
-      const canGaze=!!(world.gameplayV03&&world.v03?.playing&&!lsNowActive&&!world.firstPerson?.active&&!world.riding?.active&&!world.v03.story?.sceneActive&&!world.v03.holdsPlayer&&!combatResult.airborne&&!combatResult.captured&&!combatResult.staggered&&!combatResult.groggy&&!combatResult.guarding&&!ATTACK_STATES.has(combatResult.state)&&!controller?.dead);
+      const petting=world.chapterResidents?.pets?.busy===true,canGaze=!!(!petting&&world.gameplayV03&&world.v03?.playing&&!lsNowActive&&!world.firstPerson?.active&&!world.riding?.active&&!world.v03.story?.sceneActive&&!world.v03.holdsPlayer&&!combatResult.airborne&&!combatResult.captured&&!combatResult.staggered&&!combatResult.groggy&&!combatResult.guarding&&!ATTACK_STATES.has(combatResult.state)&&!controller?.dead);
       playerGaze.apply(meleeAimDt,canGaze);
       // At ease with the blade in its sheath she lives as the others do (v03/hero-life.js). Made at the first such moment, out of her own standing pose.
       const talk=!!world.v03?.story?.dialogueOpen,atEase=canGaze&&warriorScabbard?.mode==='noncombat'&&!warriorScabbard.transitioning&&combatResult.state==='idle'&&!combatResult.moving&&!(boss?.combatCount>0)&&!world.villageDoppelganger?.active&&!world.v03.party?.on;
@@ -2282,6 +2282,7 @@ try {
       if(atEase&&!createHeroLife&&!heroLifeAsked){heroLifeAsked=true;import('./v03/hero-life.js').then(made=>{createHeroLife=made.createHeroLife;},error=>{console.warn('[MoonForest 0.4] hero life',error);setTimeout(()=>{heroLifeAsked=false;},3e4);});}
       if(atEase&&createHeroLife&&!heroLife&&container)heroLife=world.heroLife=createHeroLife({scene:world.scene,actor,nodes:container.transformNodes,forwardYaw:()=>config?.forwardYaw??0});
       heroLife?.update(meleeAimDt,{quiet:atEase,looks:!talk,talk});
+      if(petting)world.chapterResidents.pets.pose(meleeAimDt);
     }
     frameDiagnostics.measure('playerMeleeAimMs',meleeAimStart);
     const attackBonus=(world.v03?.playing&&townServices)?townServices.attackPower+(world.v03.strikeBonus??0):equippedSwordBonus();
@@ -2936,7 +2937,11 @@ try {
     }
     if(needGameplayV03){
       const {createChapterResidentVisits}=chapterResidentsMod,{createRidingHorse}=ridingHorseMod;
-      world.chapterResidents=createChapterResidentVisits({world,battle:boss,getPlayer:()=>actor,playSound:(cue,options)=>{try{audio.play(cue,options);}catch{/* sound is optional */}},onDefeat:event=>{
+      world.chapterResidents=createChapterResidentVisits({world,battle:boss,getPlayer:()=>actor,
+        // The animals that are fond of whoever is played, and a hand on them (v03/pet-meeting.js).
+        storage:versionRoute.edition?journeyStorage:null,petHands:{getPlayer:()=>actor,battle:boss,playerModel:()=>container,getController:()=>controller,forwardYaw:()=>config?.forwardYaw??0,move:()=>allowed('move')?input.value():null,
+          bag:()=>townServices?.economy?.state.bag??null,spend:id=>townServices?.economy?.spend(id)===true,weapon:()=>!world.v03?.party?.on&&NON_SWORDSMANSHIP_TROPHIES.has(equipment?.slots?.sword?.profile??'')?equipment.slots.sword.mesh??null:null},
+        playSound:(cue,options)=>{try{audio.play(cue,options);}catch{/* sound is optional */}},onDefeat:event=>{
         townServices?.defeat(event);world.v03?.defeat(event);
         if(event.purse!==false)goldLoot.drop(event.kind,event.position,{canLand:(_from,to)=>world.navigation.free(to,.09),heightAt:(x,z)=>world.terrain.heightAt(x,z)});
       }});
@@ -3127,7 +3132,9 @@ try {
       // Errands (v03/errands.js): bag items, village service events.
       grantItem:(id,count)=>{if(!townServices?.economy.grant(id,count))return false;townServices.apply();return true;},
       noticeReward:text=>townServices?.noticeReward(text)===true,
-      spendItem:(id,count)=>!!townServices?.economy.spend(id,count),itemCount:id=>townServices?.economy.state.bag[id]??0,canDrink:()=>townServices?.canDrink()===true,
+      spendItem:(id,count)=>!!townServices?.economy.spend(id,count),itemCount:id=>townServices?.economy.state.bag[id]??0,
+      // Where a find of the story lies on this map ({x,z}), or null; itemLying: whether it does.
+      lyingItem:id=>townServices?.economy.state.drops.find(drop=>drop.mapId===world.mapId&&drop.rewards[id]>0)?.position??null,itemLying(id){return this.lyingItem(id)!==null;},canDrink:()=>townServices?.canDrink()===true,
       // Jeffrey's defense errand: a lost stage puts the gear wear back as it was at the talk.
       gearCondition:()=>townServices?.economy.wearSnapshot()??null,restoreGearCondition:snapshot=>{if(townServices?.economy.restoreWear(snapshot))townServices.apply();},
       onTownEvent:fn=>{if(townServices)townServices.economy.onEvent=fn;},

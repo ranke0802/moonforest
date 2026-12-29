@@ -3,6 +3,7 @@ import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {CAVE_FOG_GLSL} from '../cave-fog-cover.js';
 import {bindCaveFogMaterial} from '../cave-fog-binding.js';
 import {applyHitFlash} from '../hit-feedback.js';
+import {canStrike} from '../foe-seen.js';
 import {boostSwordStrike} from '../equipment-stats.js';
 import {PLAYER_STRIKES} from '../player-strikes.js';
 import {SWORD_WAVE_CAPACITY,WAVE_FLIGHT,WAVE_SWINGS,swordWaveStats,waveDamage} from './sword-wave-data.js';
@@ -142,7 +143,7 @@ function crescentGeometry(){
 const unit=x=>x<0?0:x>1?1:x;
 const strikeWindow=(state,id)=>{const list=PLAYER_STRIKES[state];if(list)for(let i=0;i<list.length;i++)if(list[i].id===id)return list[i];return null;};
 function eligible(e){
- return !!e&&e.active&&!e.death?.started&&!e.corpseGone&&!e._far&&!e.storyNpcId&&!!e.brain&&e.brain.hp>0&&!e.grab?.active&&!!e.actor?.position;
+ return canStrike(e)&&!e.death?.started&&!e._far&&!e.storyNpcId&&!e.grab?.active&&!!e.actor.position;
 }
 
 // Shared by the warrior's wind-up and each actual release. Ties retain encounter order.

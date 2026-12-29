@@ -40,5 +40,5 @@ test('his head is a little smaller than Joachim\'s and stays so through every cl
  }finally{scene.dispose();engine.dispose();}
 });
 test('a body without a row, or without the joints, is left alone',()=>{
- assert.equal(growHead([],HEADS.youth),false);assert.equal(growHead([{name:'mixamorig:Head'},{name:'mixamorig:Neck'}],undefined),false);assert.deepEqual(Object.keys(HEADS),['youth','guard']);
+ assert.equal(growHead([],HEADS.youth),false);assert.equal(growHead([{name:'mixamorig:Head'},{name:'mixamorig:Neck'}],undefined),false);assert.deepEqual(Object.keys(HEADS),['youth','guard','trainee-boy','trainee-girl']);
 });

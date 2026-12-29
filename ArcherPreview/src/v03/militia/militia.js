@@ -13,6 +13,7 @@ import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {BELL,CALLS,FIGHTERS,GATE,HEALING,OWING,RACK,SHOUTS,WOUNDED,restPlaces,wordsOf} from '../data/militia.js';
 import {MILITIA_GRIPS} from '../data/militia-grips.js';
 import {VILLAGE_GATE} from '../village-works.js';
+import {canStrike} from '../../foe-seen.js';
 import {blockBodies} from '../body-block.js';
 import {speaker} from '../i18n.js';
 import {inSight,openSpot,roadWay} from '../party/party-ground.js';
@@ -250,7 +251,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  function chooseFoe(f){
   const list=foes(),post=postOf(f),leash=f.spec.rear?MILITIA.rear:MILITIA.leash;let best=null,score=Infinity;
   for(let i=0;i<list.length;i++){
-   const foe=list[i];if(!foe.raider||!free(foe)||foe.renderVisible===false)continue;const p=foe.actor.position,d=flat(p,f),mine=foe.prey===f.prey;if(Math.hypot(p.x-post.x,p.z-post.z)>leash+(mine?2.4:0))continue;
+   const foe=list[i];if(!foe.raider||!canStrike(foe))continue;const p=foe.actor.position,d=flat(p,f),mine=foe.prey===f.prey;if(Math.hypot(p.x-post.x,p.z-post.z)>leash+(mine?2.4:0))continue;
    // Two of them on one is enough; what goes for the player is the player's first.
    let on=0;for(let k=0;k<line.length;k++)if(line[k]!==f&&line[k].foe===foe)on++;if(on>1&&!mine)continue;
    const value=d-(mine?4:0)+on*1.2+(foe.prey?0:1.5)-(foe===f.foe?.8:0);if(value<score){score=value;best=foe;}

@@ -35,7 +35,7 @@ export const STAGE_SETS=Object.freeze({
  // In the ward: the boy on the cot at its end (village-works.js restPlaces 2), she on her knees at his right, Jena beyond its foot. breast, rise: how her hands lie on him.
  cot:Object.freeze({at:{x:COT.x,z:COT.z},yaw:COT.yaw,side:-1,needs:'ward',people:{g:[-.09,-.36,0],e:[-.75,-.32,90],n:[.66,1.15,202]},pose:{e:'tendBed',g:'abed'},look:{e:'g',n:'g'},breast:.03,rise:.07,clear:7,cams:{
   // Until 2026-12-28 Jena stood between the lens and the two of them. Now she is at the foot of it, to their side: past her the bed and who kneels there.
-  wide:{eye:[-.36,2.80,1.50],aim:[.02,-.10,.80],drift:.03},boy:{eye:[.50,.14,1.04],aim:[-.14,-.44,.66],drift:.03},e:{eye:[.66,-.13,1.14],aim:[-.42,-.46,.75],drift:.02},hands:{eye:[.74,-.22,1.20],aim:[-.18,-.40,.68],drift:.02},n:{eye:[.10,.10,1.46],aim:[.60,1.0,1.38],drift:.02}}}),
+  wide:{eye:[-.36,2.80,1.50],aim:[.02,-.10,.80],drift:.03},boy:{eye:[.50,.14,1.04],aim:[-.14,-.44,.66],drift:.03},e:{eye:[.66,-.13,1.14],aim:[-.42,-.46,.75],drift:.02},hands:{eye:[.74,-.22,1.20],aim:[-.18,-.40,.68],drift:.02},/* from where Elena kneels: seen from above, the bowed head was all brow and chin (user 2026-12-29) */n:{eye:[-.22,.02,1.16],aim:[.60,1.02,1.36],drift:.02}}}),
  // Late that afternoon at the apothecary's counter, the pot over its fire beside her: the water she cannot get right.
  kettle:Object.freeze({at:{x:-4.92,z:-2.36},yaw:APOTHECARY.yaw,side:1,people:{e:[-.52,0,46],n:[.50,.05,-66]},look:{e:'n',n:'e'},cams:{
   two:{eye:[-.02,2.60,1.62],aim:[.02,0,1.18],drift:.03},e:{eye:[.06,1.22,1.50],aim:[-.58,-.05,1.32],drift:.02},n:{eye:[-.46,1.30,1.56],aim:[.48,.02,1.34],drift:.02}}}),

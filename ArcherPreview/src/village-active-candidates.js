@@ -32,7 +32,9 @@ function selectSourceLod(source,camera,bSphere){
    if(lodMesh){
     if(lodMesh.delayLoadState===4){lodMesh._checkDelayState();return source;}
     if(lodMesh.delayLoadState===2)return source;
-    lodMesh._preActivate();
+    // While a map is drawn (shadows) the lists of the round under way stay. A bush out of view, whose level is chosen anew there, emptied the list of all the
+    // others at that level: every fourteenth frame another one had no shadow (user 2026-12-29: "배경이 깜빡이며 매우떨림"; the camera's loop had chosen for it until 12-28).
+    if(source.getScene()._isInIntermediateRendering?.()!==true)lodMesh._preActivate();
     lodMesh._updateSubMeshesBoundingInfo(source.worldMatrixFromCache);
    }
    if(source.onLODLevelSelection)source.onLODLevelSelection(compareValue,source,lodMesh);
