@@ -12,8 +12,9 @@ test('on: her own model under the resident’s name; with ?residents=old the sha
  assert.equal(newResidents(),true);assert.equal(castSpec('innkeeper'),spec);assert.equal(spec.id,CAST_MODELS.innkeeper,'elbows, posture and all else that is known of her body');
  try{globalThis.moonforestResidentHeads=false;assert.equal(castSpec('innkeeper'),undefined);assert.equal(castSpec('driver'),DIRECT_CAST.driver,'nobody else changes');}finally{delete globalThis.moonforestResidentHeads;}
 });
-test('the triangles are where one looks: at most 12,000 for the head, 25,000 in all; two draws; her clips and joints as they were',()=>{
- assert.equal(parts.length,2);assert.ok(head&&body);assert.ok(count(head)<=12000&&count(head)>9000,'head '+count(head));assert.ok(count(head)+count(body)<=25000);assert.ok(statSync(fileURLToPath(spec.url)).size<1.5e6);
+// (12,000 until 2026-12-29: the edge of her hair was seen as corners near by, see v04-resident-heads.test.js)
+test('the triangles are where one looks: at most 20,000 for the head, 31,000 in all; two draws; her clips and joints as they were',()=>{
+ assert.equal(parts.length,2);assert.ok(head&&body);assert.ok(count(head)<=20000&&count(head)>17000,'head '+count(head));assert.ok(count(head)+count(body)<=31000);assert.ok(statSync(fileURLToPath(spec.url)).size<1.5e6);
  assert.deepEqual(D.gltf.animations.map(a=>a.name).sort(),manifest.npc.clips.map(c=>c.key).sort());assert.equal(D.gltf.skins[0].joints.length,66);assert.ok(!D.gltf.materials.some(m=>/-face$/.test(m.name)),'the old face is gone');
 });
 test('head and shoulders meet corner on corner, and are held alike there: no gap opens however she turns',()=>{

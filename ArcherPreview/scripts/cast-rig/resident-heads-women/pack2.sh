@@ -1,0 +1,5 @@
+# pack2.sh NAME head-stage body-stage out size lam [bodyq] : for the game: the head's sheet UASTC with blocks shared (uq.py, lam), the body's ETC1S. The encoded sheets are kept until their pictures change.
+set -e; cd /home/claude/heads3; N=$1; S=$2; Z=$5; Q=${7:-e192}; B=w/bin-$4; python3 bins.py $N $S $3 $B; SRC=$(python3 -c "from people import *;print(P['$N']['src'])"); MAT=$(python3 -c "from people import *;print(P['$N']['mat'])")
+E=w/$N-$S-$Z; [ $E-v2.ktx2 -nt w/$N-$S.png ] || node enc.mjs w/$N-$S.png $Z $E v2
+cmp -s $B/body.png w/$N-$3-pic.png && [ -f w/$N-$3-$Q.ktx2 ] || { cp $B/body.png w/$N-$3-pic.png; node enc.mjs $B/body.png $(python3 -c "import cv2;print(min(2048,cv2.imread('$B/body.png').shape[0]))") w/$N-$3 $Q; }
+rm -rf w/uq-$4; node uq.mjs dump $E-v2.ktx2 w/uq-$4; HEADSTAGE=$S python3 uq.py $N w/uq-$4 $6 > w/uq-$4.log; head -1 w/uq-$4.log; node uq.mjs pack $E-v2.ktx2 w/uq-$4 $E-s$6.ktx2 | cut -d' ' -f2; node pack.mjs $B $SRC m/$4.glb $MAT $E-s$6.ktx2 w/$N-$3-$Q.ktx2 | grep -v prune; rm -rf $B w/uq-$4

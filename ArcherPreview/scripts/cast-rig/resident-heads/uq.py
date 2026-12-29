@@ -2,7 +2,7 @@
 #  The face counts most (nothing but a flat place of skin is ever shared there), then the hair on the forehead, then the rest; what no triangle uses costs nothing. Levels: w/uq/N.px, N.bk of uq.mjs.
 from base import *
 import pickle
-who,D,lam=sys.argv[1],sys.argv[2],float(sys.argv[3]);body='--body' in sys.argv;info=json.load(open(D+'/info.json'));p=pickle.load(open(HERE+'/w/%s-%s.pkl'%(who,'bodythin' if body else 'headthin'),'rb'))['parts']['body' if body else 'head'];T=info[0][0]
+who,D,lam=sys.argv[1],sys.argv[2],float(sys.argv[3]);body='--body' in sys.argv;info=json.load(open(D+'/info.json'));p=pickle.load(open(HERE+'/w/%s-%s.pkl'%(who,'bodythin' if body else os.environ.get('HEADSTAGE','headthin')),'rb'))['parts']['body' if body else 'head'];T=info[0][0]
 Q=ras(np.c_[p['U']*T,np.zeros(len(p['U']))],p['F'],T,T)[1];k=p['kind'];wt=np.where(k=='hands',3.,1.) if body else np.where(k=='face',12.,np.where(np.isin(k,['front hair','beard']),2.,1.));W=np.where(Q>=0,wt[np.maximum(Q,0)],0).astype('f4')
 # (a step in the tone of a block shows on plain cloth and skin long before its grain does: the mean of each colour counts TONE times)
 TONE=float(os.environ.get('TONE','2.2'))

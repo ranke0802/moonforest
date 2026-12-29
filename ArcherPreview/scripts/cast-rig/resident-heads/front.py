@@ -1,0 +1,8 @@
+# front.py innkeeper stage : her face, her brows and the hair round it as they are in the shipped model; the new drawing begins behind. w/NAME-STAGE-drawn.png in place
+from base import *
+import pickle
+from scipy.spatial import cKDTree
+n,s=sys.argv[1:3];D='/tmp/hd/g/'+n;P,U=[np.fromfile(D+'/p1.%s'%e,'f4').reshape(-1,k).astype(float) for e,k in(('pos',3),('uv',2))];F=np.fromfile(D+'/p1.idx','u4').reshape(-1,3).astype(int);t=cv2.imread(D+'/tex1.png');O=HERE+'/w/%s-%s'%(n,s);q=pickle.load(open(O+'.pkl','rb'));h=q['parts']['head'];pic=cv2.imread(O+'-drawn.png').astype('f4');T=pic.shape[0]
+_,Q,B=ras(np.c_[h['U']*T,np.zeros(len(h['U']))],h['F'],T,T);hit=Q>=0;f=h['F'][Q[hit]];X=(h['P'][f]*B[hit][...,None]).sum(1);N=(h['N'][f]*B[hit][...,None]).sum(1);R=(X-q['at'])/q['S'];face=np.isin(h['kind'],['face','neck front'])[Q[hit]];w=np.where(face,1.,ss(.13,.23,R[:,2]+.10*np.clip(N[:,2],-.5,1)));i=np.flatnonzero(w>0)
+e=P[F];ar=np.linalg.norm(np.cross(e[:,1]-e[:,0],e[:,2]-e[:,0]),axis=1)/2;rng=np.random.default_rng(1);j=np.repeat(np.arange(len(F)),rng.poisson(ar/.0004**2)+3);b=rng.dirichlet((1,1,1),len(j));p1=(e[j]*b[...,None]).sum(1);g=np.cross(e[:,1]-e[:,0],e[:,2]-e[:,0]);g/=np.linalg.norm(g,axis=1,keepdims=True)+1e-15;c1=samp(t,(U[F[j]]*b[...,None]).sum(1)).astype(float)
+dd,k=cKDTree(np.c_[p1,g[j]*.0015]).query(np.c_[X[i],N[i]*.0015],k=5,workers=-1);v=np.exp(-(dd/.0004)**2)+1e-9/(1e-5+dd);c=(c1[k]*v[...,None]).sum(1)/v.sum(1)[:,None];a=(w[i]*(1-ss(.002,.004,dd[:,0])))[:,None];yy,xx=np.nonzero(hit);pic[yy[i],xx[i]]=pic[yy[i],xx[i]]*(1-a)+c*a;cv2.imwrite(O+'-drawn.png',pic.clip(0,255).round().astype('u1'));print('as shipped: texels',int((a>.5).sum()),'of',int(hit.sum()))

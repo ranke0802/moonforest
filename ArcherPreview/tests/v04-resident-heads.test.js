@@ -20,13 +20,24 @@ test('on: their own models under the residents’ names; ?residents=old gives wh
   const asked=[];createSeatedInstructor(scene,async(_scene,url)=>{asked.push(url.pathname);throw new Error('offline');},'https://example.invalid/');await new Promise(resolve=>setTimeout(resolve,5));assert.equal(asked[0],'/'+INSTRUCTOR_MODEL,'nothing of the new one is asked for');
  }finally{delete globalThis.moonforestResidentHeads;console.warn=warn;scene.dispose();engine.dispose();}
 });
-test('light: at most 12,000 triangles for a head, 25,500 in all; 1.5 MB; one picture of 1024 for the head, 2048 for the body',()=>{
+// 2026-12-29 (user, of Jena: "제나 모델 새로 만들었는데 왜이럼. 폴리곤 줄이면서 얼굴이랑 앞머리도 같이 줄인거 아니야?"): with 12,000 triangles the outer edge of the hair stood up to 3 mm off the generated head and was seen as corners near by.
+// With 18,000 to 20,000 it is half a millimetre. That is what they have now, and not more: each is drawn twice (body and ink).
+const NEAR=[17000,20000];
+test('light: 17,000 to 20,000 triangles for a head, 34,000 in all; 1.5 MB; one picture of 1024 for the head, 2048 for the body',()=>{
  for(const key in MEN){
-  const D=read(key),parts=D.gltf.meshes.flatMap(m=>m.primitives),head=parts.find(p=>name(D,p)===key+'-head'),size=statSync(fileURLToPath(MEN[key])).size;assert.ok(head,key);assert.ok(count(D,head)<=12000&&count(D,head)>9000,key+' '+count(D,head));
-  assert.ok(parts.reduce((s,p)=>s+count(D,p),0)<=25500,key);assert.ok(size<1.5e6,key+' '+size);assert.ok(!D.gltf.materials.some(m=>/-face$/.test(m.name)),'the old face is gone');
+  const D=read(key),parts=D.gltf.meshes.flatMap(m=>m.primitives),head=parts.find(p=>name(D,p)===key+'-head'),size=statSync(fileURLToPath(MEN[key])).size;assert.ok(head,key);assert.ok(count(D,head)<=NEAR[1]&&count(D,head)>NEAR[0],key+' '+count(D,head));
+  assert.ok(parts.reduce((s,p)=>s+count(D,p),0)<=34000,key);assert.ok(size<1.5e6,key+' '+size);assert.ok(!D.gltf.materials.some(m=>/-face$/.test(m.name)),'the old face is gone');
   const bytes=readFileSync(fileURLToPath(MEN[key])),n=bytes.readUInt32LE(12),px=D.gltf.images.map(image=>{const v=D.gltf.bufferViews[image.bufferView];return bytes.readUInt32LE(28+n+(v.byteOffset??0)+20);}).sort((a,b)=>a-b);assert.deepEqual(px,[1024,2048],key);
  }
  assert.deepEqual(read('valtan').gltf.animations.map(a=>a.name),['Seated_Idle','Seated_Teach']);
+});
+test('Jena, the grandmother and Halian: the same net, the same sheets; Jena’s plait is three strands on her shoulder, held by shoulder and arm, not by the head alone',()=>{
+ for(const [key,material,most] of [['herbalist','herbalist-head',1.5e6],['elder','elder-head',1.6e6],['chief-son','chief-son-head',1.5e6]]){
+  const file=fileURLToPath(DIRECT_CAST[key].url),D=readGlb(readFileSync(file)),parts=D.gltf.meshes.flatMap(m=>m.primitives),head=parts.find(p=>name(D,p)===material),size=statSync(file).size,plait=key==='herbalist'?1900:0;
+  assert.equal(parts.length,2,key+': two draws');assert.ok(count(D,head)<=NEAR[1]+plait&&count(D,head)>NEAR[0],key+' '+count(D,head));assert.ok(parts.reduce((s,p)=>s+count(D,p),0)<=38000,key);assert.ok(size<most,key+' '+size);
+ }
+ const D=readGlb(readFileSync(fileURLToPath(DIRECT_CAST.herbalist.url))),head=D.gltf.meshes.flatMap(m=>m.primitives).find(p=>name(D,p)==='herbalist-head'),J=D.accessor(head.attributes.JOINTS_0),W=D.accessor(head.attributes.WEIGHTS_0),names=D.gltf.skins[0].joints.map(i=>D.gltf.nodes[i].name.replace('mixamorig:',''));let low=0;
+ for(let i=0;i<W.length;i+=4){let best=0;for(let k=1;k<4;k++)if(W[i+k]>W[i+best])best=k;if(['LeftShoulder','LeftArm'].includes(names[J[i+best]]))low++;}assert.ok(low>400,'corners of the plait on her shoulder '+low);
 });
 test('head and shoulders meet corner on corner and are held alike there: no gap opens however they turn',()=>{
  for(const key in MEN){

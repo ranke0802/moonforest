@@ -14,7 +14,7 @@ GUNTA=dict(ahead=-.045,head='/home/claude/ranke0802/moonforest/Sources/actors/co
 # (a body whose parts need no errors of their own: hands as they are, the rest up to four tenths of a millimetre)
 HANDS=dict(parts=lambda j,m,c:np.where(np.char.find(j.astype(str),'Hand')>=0,'hands','cloth').astype(object),still=('hands',),errors={'cloth':.42})
 CAST={
- 'innkeeper':dict(
+ 'innkeeper':dict(hairdraw=dict(base=(115,82,70),shade=(.80,.77,.77),deep=(.58,.54,.55),stroke=(.60,.56,.56),light=(1.24,1.23,1.22),shine_a=.7,stroke_a=.9,strokes=.13,tone=.10,edge=(.085,.12),low=(.20,.26)),nodraw=lambda c:c@np.array([.299,.587,.114])>128,
   # the body: what belongs together (joint that holds it most, middle, colour R,G,B), what stays as it is, and how far each of the others may move, mm
   parts=lambda j,m,c:np.select([np.char.find(j.astype(str),'Hand')>=0,np.isin(j,['LeftShoulder','LeftArm','LeftForeArm','RightShoulder','RightArm','RightForeArm'])&(abs(m[:,0])>.10),(m[:,1]<.40),(m[:,1]<.60)&np.isin(j,['LeftUpLeg','LeftLeg','RightUpLeg','RightLeg']),(m[:,1]>1.02)&(m[:,1]<1.20)|(c[:,0]-c[:,1]>38)&(c[:,0]<130)&(m[:,1]>.88)&(m[:,1]<1.2),(m[:,1]<1.05)],['hands','arms','boots','trousers','belt','skirt'],'chest').astype(object),
   still=('hands',),errors={'boots':.52,'trousers':.52,'belt':.52,'skirt':.7,'chest':.42,'arms':.35},dump='innkeeper',asset='moonforest-tripo-farmer',src=GAME+'public/assets/content/f08af6043d5ea6f1da75f67115a1600d1e55feb017a2dfb5d5f35035d7700aa5.gltf',mat='innkeeper-head',height=1.72,

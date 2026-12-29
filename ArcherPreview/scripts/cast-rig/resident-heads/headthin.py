@@ -4,7 +4,7 @@
 from thinlib import *
 from cast import person,CAST
 import pickle,xatlas
-who=sys.argv[1];O=HERE+'/w/'+who;arg=lambda k,v:type(v)(sys.argv[sys.argv.index(k)+1]) if k in sys.argv else v
+TAG=sys.argv[sys.argv.index('--tag')+1] if '--tag' in sys.argv else '';who=sys.argv[1];O=HERE+'/w/'+who;arg=lambda k,v:type(v)(sys.argv[sys.argv.index(k)+1]) if k in sys.argv else v
 d=pickle.load(open(O+'-full.pkl','rb'));C={**d['C'],**({} if d['C'].get('stand_in') else CAST[who])};S,at=d['S'],d['at'];CTX.update(names=d['names'])
 # ---------------------------------------------------------------- the head
 h=d['parts']['head'];P,F=h['P'].astype(float),h['F'].astype(int);want=arg('--head',12000);tex=cv2.imread(O+'-head.png');m=h['raw'][F].mean(1);c=np.median(np.stack([samp(tex,(h['U'][F]*np.array(b)[None,:,None]).sum(1)) for b in((1/3,)*3,(.6,.2,.2),(.2,.6,.2),(.2,.2,.6))],1),1)[:,::-1].astype(float)
@@ -54,7 +54,7 @@ tip=(np.linalg.norm(nv,axis=1)/np.maximum(nq,1)<arg('--tip',.25))&(nq>2)&(ishair
 p=dict(P=V,N=Nw,U=np.c_[(ishair>.5)*1.,np.zeros(n)]);hold=lambda fr:(lambda q:(q.__setitem__(G0[~fr].ravel(),1),q|lock)[1])(np.zeros(n,bool));cw=.0025
 def go(e0,e1,e2,want):
     easy=[];base0=np.zeros(n,bool);base0[G0[fine_].ravel()]=1;base0|=rim|tip
-    for k_e,mm in C.get('easy',{}).items():
+    for k_e,mm in ({} if want>12000 else C.get('easy',{})).items():
         on=(K1==k_e)&~fine_;q=np.zeros(n,bool);q[G0[~on].ravel()]=1;easy.append(dict(name=k_e,lock=q|base0,target=0,error=mm/1000))
     D=easy+[dict(name='crown, bun, nape',lock=hold(~firm1&~loose),target=0,error=e2*.5),dict(name='seldom seen',lock=hold(deep),target=0,error=e0),dict(name='loose locks',lock=hold(loose),target=0,error=e1),dict(name='all but the firm',lock=lock,target=want,error=e2)];return run(p,G0,D,[],color=cw,nrm=.0005)
 print({k:int((K1==k).sum()) for k in firmk},'eyes and mouth',int(fine_.sum()));print('locks that stand free',int(loose.sum()),'seldom seen',int(deep.sum()),'tips',int(tip.sum()),'firm',int(firm1.sum()))
@@ -64,7 +64,17 @@ if '--easy' in sys.argv:
 if '--sweep' in sys.argv:
     for e in((.004,.0008,.0015),(.005,.001,.002),(.006,.0012,.003),(.006,.0009,.004)):Q,l=go(*e,want);print([x*1000 for x in e],[x['to'] for x in l],'edge',{k:float(v) for k,v in outline(V,G0,Q).items()},flush=True)
     sys.exit()
-F2,log=go(*C.get('errs',(arg('--e0',.006),arg('--e1',.0012),arg('--e2',.003))),want)
+# a net with room (--head over 12000): the passes that go by error alone give way until they leave what is asked for; the last one goes down to it, wherever it costs least
+e_=list(C.get('errs',(arg('--e0',.006),arg('--e1',.0012),arg('--e2',.003))))
+if want>=len(G0):F2,log=G0.copy(),[]
+else:
+    for _ in range(14):
+        F2,log=go(*e_[:2],e_[2],want)
+        if len(F2)>=want*.985:break
+        e_=[x*.8 for x in e_[:2]]+[e_[2]*.8]
+    F2,log=go(e_[0],e_[1],e_[2],want) if len(F2)<want else (F2,log)
+    if len(F2)>want*1.01:F2,log=run(dict(P=V,N=Nw,U=np.c_[(ishair>.5)*1.,np.zeros(n)]),F2,[dict(name='down to it',lock=lock,target=want,error=.02)],[],color=.0025,nrm=.0005)
+    print('errors, mm',[round(x*1000,2) for x in e_],'passes',[(x['name'],x['to']) for x in log])
 # ---- what is left, and how far it is from what it was
 t_=cKDTree(mt);K2=K1[t_.query(V[F2].mean(1))[1]];same={tuple(sorted(q)):i for i,q in enumerate(G0.tolist())};mate=np.array([same.get(tuple(sorted(q)),-1) for q in F2.tolist()]);K2[mate>=0]=K1[mate[mate>=0]];da,db=off(V,G0,F2);ol={k:float(v) for k,v in outline(V,G0,F2).items()};rows=[];print('\n%-14s %8s %8s %8s %12s %8s'%('head','before','seen','after','off mm 99%','most'))
 for k in firmk+['its inside','sewn skin','neck behind','back hair ']:
@@ -127,6 +137,6 @@ print('-> left',int((hm&sk_(out)).sum()))
 im=out.astype('f4');m=hit.astype('f4')
 for _ in range(max(6,px//128)):
     b1=cv2.blur(im*m[...,None],(3,3));w1=cv2.blur(m,(3,3));nw_=(m==0)&(w1>0);im[nw_]=b1[nw_]/w1[nw_][...,None];m[nw_]=1
-im[m==0]=np.median(out[hit],0);pic=im.clip(0,255).round().astype('u1');cv2.imwrite(O+'-headthin.png',pic)
+im[m==0]=np.median(out[hit],0);pic=im.clip(0,255).round().astype('u1');cv2.imwrite(O+TAG+'-headthin.png',pic)
 q=dict(P=V[VV],N=Nw[VV],U=UU,J=h['J'][f_][VV],W=h['W'][f_][VV],F=FN,rim=rim[VV],kind=K2,raw=((V-at)/S)[VV])
-pickle.dump({**d,'parts':dict(head=q)},open(O+'-headthin.pkl','wb'));json.dump(dict(rows=rows,edge=ol,all=[len(F),len(G0),len(F2)],vertices=len(VV)),open(O+'-headthin.json','w'));print('head: corners',len(VV),'triangles',len(FN))
+pickle.dump({**d,'parts':dict(head=q)},open(O+TAG+'-headthin.pkl','wb'));json.dump(dict(rows=rows,edge=ol,all=[len(F),len(G0),len(F2)],vertices=len(VV)),open(O+TAG+'-headthin.json','w'));print('head: corners',len(VV),'triangles',len(FN))

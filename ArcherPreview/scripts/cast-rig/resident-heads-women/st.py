@@ -4,6 +4,8 @@ from PIL import Image,ImageDraw,ImageFont
 def q(o):return json.loads(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:9871/',json.dumps(o).encode()),timeout=300).read())
 PAGE='ArcherPreviewSite'
 def up(fresh=True):
+    # one browser at a time on this machine; ours goes with the script
+    fcntl.flock(_L,fcntl.LOCK_EX);atexit.register(quit)
     try:urllib.request.urlopen('http://127.0.0.1:4451/cast-studio.html')
     except Exception:subprocess.Popen(['node','/home/claude/heads3/studio/serve.mjs'],start_new_session=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:q({'js':'1'})
@@ -35,6 +37,8 @@ def sheet(path,rows,labels=None,size=26):
             Q.paste(im,(x*w,y*h))
             if labels and labels[y] and x<len(labels[y]) and labels[y][x]:t=labels[y][x];b=d.textbbox((x*w+14,y*h+10),t,font=FT(size));d.rectangle((b[0]-8,b[1]-6,b[2]+8,b[3]+7),fill=(40,30,42));d.text((x*w+14,y*h+10),t,font=FT(size),fill=(244,240,241))
     Q.save(path,quality=93);print(path,Q.size)
+import atexit,fcntl
+_L=open('/tmp/mf-browser.lock','w')
 def quit():
     try:q({'quit':1})
     except Exception:pass

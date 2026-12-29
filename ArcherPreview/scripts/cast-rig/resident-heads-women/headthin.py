@@ -6,7 +6,7 @@ from cast import person,CAST
 from people import P as PEOPLE
 CAST={**CAST,**PEOPLE}
 import pickle,xatlas
-who=sys.argv[1];O=HERE+'/w/'+who;arg=lambda k,v:type(v)(sys.argv[sys.argv.index(k)+1]) if k in sys.argv else v
+TAG=sys.argv[sys.argv.index('--tag')+1] if '--tag' in sys.argv else '';who=sys.argv[1];O=HERE+'/w/'+who;arg=lambda k,v:type(v)(sys.argv[sys.argv.index(k)+1]) if k in sys.argv else v
 d=pickle.load(open(O+'-full.pkl','rb'));C={**d['C'],**({} if d['C'].get('stand_in') else CAST[who])};S,at=d['S'],d['at'];CTX.update(names=d['names'])
 # ---------------------------------------------------------------- the head
 h=d['parts']['head'];P,F=h['P'].astype(float),h['F'].astype(int);want=arg('--head',12000);tex=cv2.imread(O+'-head.png');m=h['raw'][F].mean(1);c=np.median(np.stack([samp(tex,(h['U'][F]*np.array(b)[None,:,None]).sum(1)) for b in((1/3,)*3,(.6,.2,.2),(.2,.6,.2),(.2,.2,.6))],1),1)[:,::-1].astype(float)
@@ -60,7 +60,17 @@ print('locks that stand free',int(loose.sum()),'seldom seen',int(deep.sum()),'ti
 if '--sweep' in sys.argv:
     for e in((.004,.0008,.0015),(.005,.001,.002),(.006,.0012,.003),(.006,.0009,.004)):Q,l=go(*e,want);print([x*1000 for x in e],[x['to'] for x in l],'edge',{k:float(v) for k,v in outline(V,G0,Q).items()},flush=True)
     sys.exit()
-F2,log=go(arg('--e0',.006),arg('--e1',.0012),arg('--e2',.003),want)
+# a net with room (--head over 12000): the passes that go by error alone give way until they leave what is asked for; the last one goes down to it, wherever it costs least
+e_=[arg('--e0',.006),arg('--e1',.0012),arg('--e2',.003)]
+if want>=len(G0):F2,log=G0.copy(),[]
+else:
+    for _ in range(14):
+        F2,log=go(*e_[:2],e_[2],want)
+        if len(F2)>=want*.985:break
+        e_=[x*.8 for x in e_[:2]]+[e_[2]*.8]
+    F2,log=go(e_[0],e_[1],e_[2],want) if len(F2)<want else (F2,log)
+    if len(F2)>want*1.01:F2,log=run(dict(P=V,N=Nw,U=np.c_[(ishair>.5)*1.,np.zeros(n)]),F2,[dict(name='down to it',lock=lock,target=want,error=.02)],[],color=.0025,nrm=.0005)
+    print('errors, mm',[round(x*1000,2) for x in e_],'passes',[(x['name'],x['to']) for x in log])
 # ---- what is left, and how far it is from what it was
 t_=cKDTree(mt);K2=K1[t_.query(V[F2].mean(1))[1]];same={tuple(sorted(q)):i for i,q in enumerate(G0.tolist())};mate=np.array([same.get(tuple(sorted(q)),-1) for q in F2.tolist()]);K2[mate>=0]=K1[mate[mate>=0]];da,db=off(V,G0,F2);ol={k:float(v) for k,v in outline(V,G0,F2).items()};rows=[];print('\n%-14s %8s %8s %8s %12s %8s'%('head','before','seen','after','off mm 99%','most'))
 for k in firmk+['its inside','sewn skin','neck behind','back hair ']:
@@ -72,8 +82,9 @@ def lay(tpu):
     A=xatlas.Atlas();sets=[]
     for g in(0,1,2):
         t=F2[grp==g];u=np.unique(t);to=np.full(len(V),-1);to[u]=np.arange(len(u));sets.append((np.flatnonzero(grp==g),u));A.add_mesh((V[u]*fine[g]).astype('f4'),to[t].astype('u4'),Nw[u].astype('f4'))
+    if 'tile' in C:a_,b_,k_t=C['tile'];A.add_mesh((np.array([[0,0,0],[a_,0,0],[a_,b_,0],[0,b_,0]])*k_t).astype('f4'),np.array([[0,1,2],[0,2,3]],'u4'),np.tile([0,0,1],(4,1)).astype('f4'))   # a drawing that is used again and again (plait.py)
     co=xatlas.ChartOptions();co.max_iterations=2;co.max_cost=C.get('cost',2.5);po=xatlas.PackOptions();po.resolution=px;po.padding=max(4,px//256);po.texels_per_unit=tpu;po.bruteForce=False;po.create_image=False;po.rotate_charts=True;A.generate(co,po);return A,sets
-area=np.linalg.norm(np.cross(V[F2[:,1]]-V[F2[:,0]],V[F2[:,2]]-V[F2[:,0]]),axis=1)/2;tpu=px*np.sqrt(.70/(area*np.array(fine)[grp]**2).sum())
+area_t=np.prod(C['tile'][:2])*C['tile'][2]**2 if 'tile' in C else 0;area=np.linalg.norm(np.cross(V[F2[:,1]]-V[F2[:,0]],V[F2[:,2]]-V[F2[:,0]]),axis=1)/2;tpu=px*np.sqrt(.70/((area*np.array(fine)[grp]**2).sum()+area_t))
 for _ in range(12):
     A,sets=lay(tpu)
     if A.atlas_count==1 and A.width<=px and A.height<=px:break
@@ -81,6 +92,7 @@ for _ in range(12):
 print('new sheet: charts',A.chart_count,'filled %.2f'%A.utilization,'texels a metre',round(tpu),'-> face %.3f mm a texel'%(1000/tpu/fine[0]))
 VV,UU,FF,own=[],[],[],np.zeros(len(F2),int);base=0;FN=np.zeros((len(F2),3),int)
 for g,(ti,u) in enumerate(sets):vm,ix,uv=A[g];VV.append(u[vm]);uv=np.asarray(uv,float);uv*=np.array([A.width,A.height])/px;UU.append(uv);FN[ti]=ix.astype(int)+base;base+=len(vm)
+if 'tile' in C:vm,_,uv=A[3];d['tile']=(np.asarray(uv,float)*np.array([A.width,A.height])/px)[np.argsort(vm)];print('tile, texels',(np.linalg.norm(np.diff(d['tile'][:3],axis=0),axis=1)*px).round(),'corners',len(vm))
 VV=np.concatenate(VV);UU=np.concatenate(UU);assert (VV[FN]==F2).all()
 # ---- painted from the dense net
 T0=tex.shape[0];HF=Head(C['head']);t4=HF.tex;t2=cv2.resize(t4,(T0,T0),interpolation=cv2.INTER_AREA);del HF
@@ -123,6 +135,6 @@ print('-> left',int((hm&sk_(out)).sum()))
 im=out.astype('f4');m=hit.astype('f4')
 for _ in range(max(6,px//128)):
     b1=cv2.blur(im*m[...,None],(3,3));w1=cv2.blur(m,(3,3));nw_=(m==0)&(w1>0);im[nw_]=b1[nw_]/w1[nw_][...,None];m[nw_]=1
-im[m==0]=np.median(out[hit],0);pic=im.clip(0,255).round().astype('u1');cv2.imwrite(O+'-headthin.png',pic)
+im[m==0]=np.median(out[hit],0);pic=im.clip(0,255).round().astype('u1');cv2.imwrite(O+TAG+'-headthin.png',pic)
 q=dict(P=V[VV],N=Nw[VV],U=UU,J=h['J'][f_][VV],W=h['W'][f_][VV],F=FN,rim=rim[VV],kind=K2,raw=((V-at)/S)[VV])
-pickle.dump({**d,'parts':dict(head=q)},open(O+'-headthin.pkl','wb'));json.dump(dict(rows=rows,edge=ol,all=[len(F),len(G0),len(F2)],vertices=len(VV)),open(O+'-headthin.json','w'));print('head: corners',len(VV),'triangles',len(FN))
+pickle.dump({**d,'parts':dict(head=q)},open(O+TAG+'-headthin.pkl','wb'));json.dump(dict(rows=rows,edge=ol,all=[len(F),len(G0),len(F2)],vertices=len(VV)),open(O+TAG+'-headthin.json','w'));print('head: corners',len(VV),'triangles',len(FN))
