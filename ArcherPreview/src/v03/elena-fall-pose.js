@@ -29,13 +29,14 @@ export const SAINT_PLEA_CHAINS=Object.freeze([
  row('Neck','Head',[1,-.20,.14],[1,.02,.16]),row('Head','HeadTop_End',[1,-.02,.22],[1,.10,.22]),
  row('LeftArm','LeftForeArm',[.22,-.26,1],[.14,-.24,1]),row('LeftForeArm','LeftHand',[.46,.26,1],[.36,1,.62]),
 ]);
-// Lifted, and lying in somebody's arms: one under her back, one under her knees (elena-farewell.js VIVIAN_HOLD). The back rises to the shoulders, the head has fallen
-// back and away from whoever holds her, the shins hang; the arm on that side lies on her, the other has slid off and hangs.
+// Lifted, and lying in somebody's arms: one under her back, one under her knees (elena-farewell.js VIVIAN_HOLD). The back leans up, the head rests
+// toward whoever holds her, the shins hang; the arm on that side lies on her, the other has slid off and hangs. (Until 2026-12-29 her head was thrown back below her
+// shoulders and the hood hung from it as the flat piece it is on the floor; user: "깨진 모델이 그대로 보임. 데려갈때는 원래상태로 보여줘야함".)
 export const SAINT_HANG_CHAINS=Object.freeze([
- row('Hips','Spine',[1,.02,0],[1,.10,0]),row('Spine','Spine1',[1,.12,0],[1,.24,0]),row('Spine1','Spine2',[1,.10,0],[1,.34,0]),row('Spine2','Neck',[1,-.10,.02],[1,.22,-.02]),
- row('Neck','Head',[1,-.26,.12],[1,-.30,-.10]),row('Head','HeadTop_End',[1,-.06,.20],[1,-.62,-.24]),
- row('LeftArm','LeftForeArm',[.30,-.26,1],[-1,.02,.22]),row('LeftForeArm','LeftHand',[.52,-.14,1],[-.62,.42,-.80]),
- row('RightArm','RightForeArm',[-1,-.30,-.42],[-.30,-1,-.34]),row('RightForeArm','RightHand',[-.30,.62,.80],[-.02,-1,-.02]),
+ row('Hips','Spine',[1,.02,0],[1,.16,.02]),row('Spine','Spine1',[1,.12,0],[1,.28,.04]),row('Spine1','Spine2',[1,.10,0],[1,.4,.06]),row('Spine2','Neck',[1,-.10,.02],[1,.46,.1]),
+ row('Neck','Head',[1,-.26,.12],[1,.36,.34]),row('Head','HeadTop_End',[1,-.06,.20],[1,.3,.5]),
+ row('LeftArm','LeftForeArm',[.30,-.26,1],[-1,.05,-.02]),row('LeftForeArm','LeftHand',[.52,-.14,1],[-.6,.24,-.85]),
+ row('RightArm','RightForeArm',[-1,-.30,-.42],[-.62,-1,-.40]),row('RightForeArm','RightHand',[-.30,.62,.80],[-.10,-1,.02]),
  row('LeftUpLeg','LeftLeg',[-1,-.06,.08],[-1,.40,.04]),row('LeftLeg','LeftFoot',[-1,-.04,.02],[-.34,-1,-.02]),row('LeftFoot','LeftToeBase',[-.45,.8,.42],[-1,-.55,.10]),
  row('RightUpLeg','RightLeg',[-1,.20,.02],[-1,.44,-.02]),row('RightLeg','RightFoot',[-1,-.27,.10],[-.32,-1,.02]),row('RightFoot','RightToeBase',[-.42,.8,-.40],[-1,-.62,-.10]),
 ]);
@@ -88,7 +89,7 @@ export function createSaintFallPose(root,{nodes=null}={}){
    if(p>0)plea.apply(1,clamp01(p*r*(1-T*.5)+shake*p*.5));
    if(h>0)hang.apply(1,h);
    if(settle){how.from=HANDS.lie;how.hands=h>0?HANDS.hang:HANDS.up;how.blend=h>0?h:r;settle.apply(1,how);}
-   const side=(1-h)*(1-(1-SAINT_LIE.up)*p*r);roll(neck,head,SAINT_LIE.neck*side);roll(head,crown,SAINT_LIE.head*side-.25*h);
+   const side=(1-h)*(1-(1-SAINT_LIE.up)*p*r);roll(neck,head,SAINT_LIE.neck*side);roll(head,crown,SAINT_LIE.head*side+.30*h);
   },
  };
 }
@@ -100,11 +101,11 @@ export function createSaintFallPose(root,{nodes=null}={}){
 const GOWN=Object.freeze([
  {knee:[.00,.205],hem:[.02,.150],out:[0,1],hang:[[.00,.30],[.00,-.02]],over:[0,1]},
  {knee:[.13,.170],hem:[.20,.085],out:[.55,.84],hang:[[.12,.28],[.09,-.05]],over:[.55,.84]},
- {knee:[.23,.050],hem:[.33,.040],out:[.75,.66],hang:[[.18,.08],[.17,-.24]],over:[1,.05]},
- {knee:[.15,.034],hem:[.20,.030],out:[.10,-1],hang:[[.12,-.055],[.12,-.34]],over:[.6,-.8]},
- {knee:[.00,.030],hem:[.01,.030],out:[0,-1],hang:[[.00,-.08],[.00,-.36]],over:[0,-1]},
- {knee:[-.15,.034],hem:[-.19,.030],out:[-.10,-1],hang:[[-.12,-.055],[-.12,-.34]],over:[-.6,-.8]},
- {knee:[-.23,.055],hem:[-.31,.040],out:[-.75,.66],hang:[[-.18,.08],[-.17,-.24]],over:[-1,.05]},
+ {knee:[.23,.050],hem:[.33,.040],out:[.75,.66],hang:[[.205,.05],[.18,-.24]],over:[1,.05]},
+ {knee:[.15,.034],hem:[.20,.030],out:[.10,-1],hang:[[.14,-.095],[.12,-.36]],over:[.6,-.8]},
+ {knee:[.00,.030],hem:[.01,.030],out:[0,-1],hang:[[.00,-.175],[.00,-.44]],over:[0,-1]},
+ {knee:[-.15,.034],hem:[-.19,.030],out:[-.10,-1],hang:[[-.14,-.135],[-.12,-.40]],over:[-.6,-.8]},
+ {knee:[-.23,.055],hem:[-.31,.040],out:[-.75,.66],hang:[[-.205,.05],[-.18,-.24]],over:[-1,.05]},
  {knee:[-.13,.205],hem:[-.17,.110],out:[-.45,.89],hang:[[-.12,.28],[-.09,-.05]],over:[-.55,.84]},
 ].map(Object.freeze));
 // How high her hips' joint is as she lies.
@@ -154,18 +155,22 @@ export function createHoodFall(asset,root){
  for(let i=first*4;i<(first+many)*4;i++)if(moved[i]===skull){moved[i]=joint;taken++;}
  if(!taken)return null;
  const before={p:node.position.clone(),q:(node.rotationQuaternion??=node.rotation.toQuaternion()).clone(),s:node.scaling.clone()},M=new Matrix(),N=new Matrix(),left2=new Vector3(),head2=new Vector3(),place=new Vector3(),along=new Vector3(),off=new Vector3();
+ const worn=own.multiply(bones[skull].getAbsoluteInverseBindMatrix()),s0=new Vector3(),s1=new Vector3(),p0=new Vector3(),p1=new Vector3(),q0=new Quaternion(),q1=new Quaternion();
  const mine=new VertexBuffer(mesh.getEngine(),moved,'matricesIndices',false,false,4);geometry.setVerticesBuffer(mine,null,false);
  return {taken,
-  // After everything else has been hung (cloth-trail.js turns that joint too). hanging 0..1: 0 on the floor above her head; lifted it hangs from her nape.
+  // After everything else has been hung (cloth-trail.js turns that joint too). hanging 0..1: 0 flat on the floor above her head; as she is lifted it closes round
+  // her head again, and at 1 its joint carries it exactly as her head does, as while she stood.
   lay(hanging=0){
    const m=root.computeWorldMatrix(true).m,size=Math.abs(root.absoluteScaling?.y)||1,floor=root.absolutePosition.y,g=clamp01(hanging);
    head2.copyFromFloats(-m[8],0,-m[10]).normalize();left2.copyFromFloats(m[0],0,m[2]).normalize();head.computeWorldMatrix(true);const c=head.absolutePosition;
-   // Its picture's own axes (her left, the crown, the face): her left, away from her (hanging: down), up (hanging: away from her).
-   const a=size*H.wide*(1-.3*g),b=size*H.long,f=size*H.flat,h=floor+H.floor*size+.16*f,turn=g*Math.PI*.46,co=Math.cos(turn),si=Math.sin(turn);
-   along.copyFromFloats(head2.x*co,-si,head2.z*co);off.copyFromFloats(head2.x*si,co,head2.z*si);
-   place.copyFromFloats(c.x+head2.x*(H.over*(1-g)-.05*g)*size,h+(c.y-.07*size-h)*g,c.z+head2.z*(H.over*(1-g)-.05*g)*size);
+   // Its picture's own axes (her left, the crown, the face): her left, away from her, up.
+   const a=size*H.wide,b=size*H.long,f=size*H.flat,h=c.y-(c.y-floor-H.floor*size-.16*f)*(1-g);
+   along.copyFrom(head2);off.copyFromFloats(0,1,0);
+   place.copyFromFloats(c.x+head2.x*H.over*size,h,c.z+head2.z*H.over*size);
    Matrix.FromValuesToRef(left2.x*a,0,left2.z*a,0,along.x*b,along.y*b,along.z*b,0,off.x*f,off.y*f,off.z*f,0,place.x-(left2.x*a*at.x+along.x*b*at.y+off.x*f*at.z),place.y-(along.y*b*at.y+off.y*f*at.z),place.z-(left2.z*a*at.x+along.z*b*at.y+off.z*f*at.z),1,M);
-   own.multiplyToRef(M,N);node.parent.computeWorldMatrix(true).invertToRef(M);N.multiplyToRef(M,N);N.decompose(node.scaling,node.rotationQuaternion,node.position);node.markAsDirty();node.computeWorldMatrix(true);
+   own.multiplyToRef(M,N);
+   if(g>0){N.decompose(s0,q0,p0);worn.multiplyToRef(head.getWorldMatrix(),N);N.decompose(s1,q1,p1);Vector3.LerpToRef(s0,s1,g,s0);Quaternion.SlerpToRef(q0,q1,g,q0);Vector3.LerpToRef(p0,p1,g,p0);Matrix.ComposeToRef(s0,q0,p0,N);}
+   node.parent.computeWorldMatrix(true).invertToRef(M);N.multiplyToRef(M,N);N.decompose(node.scaling,node.rotationQuaternion,node.position);node.markAsDirty();node.computeWorldMatrix(true);
   },
   clear(){if(!geometry.isDisposed?.()&&geometry.getVertexBuffer('matricesIndices')===mine)geometry.setVerticesBuffer(was,null,false);mine.dispose();node.position.copyFrom(before.p);node.rotationQuaternion.copyFrom(before.q);node.scaling.copyFrom(before.s);},
  };

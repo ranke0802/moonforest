@@ -26,7 +26,7 @@ export const FAREWELL=Object.freeze({
  rika:Object.freeze({first:Object.freeze([2.5,-1.3]),knee:Object.freeze([-.80,-.78]),bar:Object.freeze([-.62,1.22]),swept:Object.freeze([-2.10,.62]),last:Object.freeze([-.95,-.35])}),
  vivian:Object.freeze([.46,2.12]),rift:Object.freeze([.46,3.0]),shroud:Object.freeze([-.72,1.16]),left:Object.freeze([-.62,.42]),
  // In Vivian's arms: where her hips are from Vivian's root, in Vivian's own frame [to her left, up, ahead].
- arms:Object.freeze([.06,1.04,.37]),
+ arms:Object.freeze([.07,1.175,.49]),
 });
 export const FAREWELL_SHOTS=Object.freeze({
  FACE:  S([-.55,.30,1.14],[-.53,.28,.86],[-.60,.165,.32],[-.59,.165,.26],.58,9),
@@ -69,12 +69,12 @@ export const RIKA_BAR=Object.freeze([
 // Vivian's arms under her: at the back and under the knees, the palms up; her face down toward the one she holds. In her own frame [up, front, left].
 export const VIVIAN_HOLD=Object.freeze([
  row('Neck','Head',[1,.22,-.04]),row('Head','HeadTop_End',[1,.42,-.10]),
- row('LeftArm','LeftForeArm',[-1,.34,.26]),row('LeftForeArm','LeftHand',[-.06,1,.22]),
- row('RightArm','RightForeArm',[-1,.34,-.26]),row('RightForeArm','RightHand',[.02,1,-.30]),
+ row('LeftArm','LeftForeArm',[-1,.3,.63]),row('LeftForeArm','LeftHand',[-.45,1,.05]),
+ row('RightArm','RightForeArm',[-1,.38,-.27]),row('RightForeArm','RightHand',[-.2,1,.38]),
 ]);
-const HOLD=wrists([-70,-14,0],[-70,-14,0]);
+const HOLD=wrists([-90,42,0],[-42,-50,0]);
 // Her hands' height over her feet as she stands and holds.
-const HELD=1.11;
+const HELD=1.055;
 export function createVivianHold(root,{nodes=null}={}){
  if(typeof root?.getDescendants!=='function')return null;
  const list=nodes??root.getDescendants(false),pose=createBonePose(root,VIVIAN_HOLD,{nodes:list}),skin=root.getChildMeshes?.(false).find(mesh=>mesh.skeleton?.bones.some(bone=>/LeftForeArm$/.test(bone.name)))?.skeleton;if(!pose.ready)return null;

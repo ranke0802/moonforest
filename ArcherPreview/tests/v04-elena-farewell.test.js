@@ -97,6 +97,13 @@ test('the taking, with the real bodies: she lies on the stone, comes into Vivian
    if(cut.time>F.vanish.into[1]&&cut.time<F.vanish.turn[1]){
     held++;const at=name=>s.model.transformNodes.find(q=>q.name.endsWith(name)).getAbsolutePosition(),hips=saint.nodes['mixamorig:Hips'].getAbsolutePosition(),knee=saint.nodes['mixamorig:LeftLeg'].getAbsolutePosition(),neck=saint.nodes['mixamorig:Neck'].getAbsolutePosition();
     assert.ok(low>.25,'off the floor: '+low.toFixed(2));for(const hand of ['LeftHand','RightHand'])assert.ok(at(hand).y<Math.max(knee.y,neck.y)&&at(hand).y>hips.y-.25,`a hand under her: ${hand} ${(at(hand).y-y0).toFixed(2)}, hips ${(hips.y-y0).toFixed(2)}, knee ${(knee.y-y0).toFixed(2)}, neck ${(neck.y-y0).toFixed(2)} at ${cut.time.toFixed(1)}`);
+    // In somebody's arms she is as she was on her feet (user 2026-12-29: "깨진 모델이 그대로 보임. 데려갈때는 원래상태로 보여줘야함"): the hood is on her head, not a flat
+    // piece that hangs from it: its joint carries it exactly as her head would.
+    const bones=mesh.skeleton.bones,cloth0=bones.find(b=>b.name===SAINT_HOOD.joint),skull=bones.find(b=>/Head$/.test(b.name)),carried=b=>b.getAbsoluteInverseBindMatrix().multiply(b.getTransformNode().computeWorldMatrix(true)).m,by=carried(cloth0),as=carried(skull);
+    for(let i=0;i<16;i++)assert.ok(Math.abs(by[i]-as[i])<.004,`her hood is on her head: ${i} ${by[i].toFixed(3)} ${as[i].toFixed(3)} at ${cut.time.toFixed(2)}`);
+    // Her back leans up, her head is not thrown back below it, and Vivian's hands are close under her, not beside.
+    assert.ok(neck.y>hips.y+.02&&saint.nodes['mixamorig:Head'].getAbsolutePosition().y>neck.y,'she leans on that arm');
+    for(const hand of ['LeftHand','RightHand']){const h=at(hand);let near=9;for(const r of rows)near=Math.min(near,Math.hypot(r[0]-h.x,r[1]-h.y,r[2]-h.z));assert.ok(near<.09,`${hand} holds her: ${(near*100).toFixed(1)} cm`);}
     // Her knees are under the robe: from the side nothing is seen of a thigh.
     const cloth=rows.filter(r=>/^cloth_sk/.test(r[3]));assert.ok(Math.max(...cloth.map(r=>r[1]))>knee.y,'the robe lies over her knees');
    }
