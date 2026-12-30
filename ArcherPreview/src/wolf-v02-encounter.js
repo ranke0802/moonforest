@@ -1,6 +1,7 @@
 import {Vector3} from '@babylonjs/core';
 import {addChargeWindup} from './v03/attack-tells.js';
 import {WolfEncounter} from './wolf-encounter.js';
+import {noteLyingPlace} from './wolf-lie.js';
 import {WolfV02Brain,WOLF_V02_COMBAT_PROFILES,WOLF_V02_KNOCKBACK_SCALE,WOLF_V02_ORBIT,WOLF_V02_GAIT,WOLF_V02_BRACE,WOLF_V02_DEATH,WOLF_V02_BACK_RUN,WOLF_V02_AIR_REACTION} from './wolf-v02-spec.js';
 import {WOLF_CLIPS} from './wolf-spec.js';
 import {playerDimensions,playerHurtRadius} from './player-dimensions.js';
@@ -170,7 +171,7 @@ export class WolfV02Encounter extends WolfEncounter{
   }
 
   // The pose waits (WolfAnimator.later): from here on the first who asks pays, for the body's place at the carrier, for the joints at the root.
-  owePose(){if(!this.poseOwed)calmFoes.owed++;this.poseOwed=this.rootOwed=true;this.carrier.markAsDirty();}
+  owePose(){noteLyingPlace(this);if(!this.poseOwed)calmFoes.owed++;this.poseOwed=this.rootOwed=true;this.carrier.markAsDirty();}
   // At peace the layers above the clip do nothing; the clip and the root's own way out of it are the whole pose.
   payRoot(){this.rootOwed=false;if(this.animator.late){calmFoes.roots++;this.animator.writeRoot();}super.alignPose();}
   payPose(){
@@ -199,6 +200,7 @@ export class WolfV02Encounter extends WolfEncounter{
 
   alignPose(){
     if(this.feetOwed.on&&this.stepsComing())this.payFeet();
+    noteLyingPlace(this);
     this.poseOwed=this.rootOwed=false;if(this.animator.late){calmFoes.written++;this.animator.write();}
     this.v02Pose??=new WolfV02LocomotionPose(this);
     this.v02Pose.restore();
