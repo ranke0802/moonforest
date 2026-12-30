@@ -33,7 +33,8 @@ test('she is shown unless somebody asks for the old Rika: the address, then the 
 });
 
 test('while she is off nothing of hers is loaded: only the switch and its row are part of the game',()=>{
- const small=new Set(['flag.js','setting.js']),walk=dir=>readdirSync(new URL(dir,SRC),{withFileTypes:true}).flatMap(e=>e.isDirectory()?(dir+e.name==='v03/rika-new'?[]:walk(dir+e.name+'/')):/\.js$/.test(e.name)?[dir+e.name]:[]);
+ // (later.js: when she is put on; it knows nothing of her body and brings only what every start has)
+ const small=new Set(['flag.js','setting.js','later.js']),own=new Set(['./flag.js','../chapter-progress.js','../save-slots.js']),walk=dir=>readdirSync(new URL(dir,SRC),{withFileTypes:true}).flatMap(e=>e.isDirectory()?(dir+e.name==='v03/rika-new'?[]:walk(dir+e.name+'/')):/\.js$/.test(e.name)?[dir+e.name]:[]);
  let asked=0;
  for(const file of walk('')){const s=read(file);if(!s.includes('rika-new/'))continue;
   for(const [,name] of s.matchAll(/(?:^|[\s;}])(?:import|export)\s[^'"()]*?from\s*['"][^'"]*rika-new\/([^'"]+)['"]/g)){assert.ok(small.has(name),file+' imports '+name+' for everybody');asked++;}
@@ -41,7 +42,7 @@ test('while she is off nothing of hers is loaded: only the switch and its row ar
   for(const m of s.matchAll(/import\(\s*['"][^'"]*rika-new\/([^'"]+)['"]\s*\)/g)){const before=s.slice(Math.max(0,m.index-900),m.index);assert.match(before,/wantsNewRika\(\)|newRika\b|rikaNew\b/,file+' fetches '+m[1]+' without asking whether she is on');asked++;}
  }
  assert.ok(asked>=4,'the hooks are where this test looks for them');
- for(const name of small)for(const [,from] of read('v03/rika-new/'+name).matchAll(/from\s*['"]([^'"]+)['"]/g))assert.equal(from,'./flag.js',name+' brings more along');
+ for(const name of small)for(const [,from] of read('v03/rika-new/'+name).matchAll(/from\s*['"]([^'"]+)['"]/g))assert.ok(own.has(from),name+' brings '+from+' along');
  // the two words her skirt puts into the game's own cloth are empty
  assert.equal(OWN.skirt,null);assert.equal(OWN.noRoom,null);
 });
