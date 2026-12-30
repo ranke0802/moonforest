@@ -135,5 +135,5 @@ if(Math.abs(e)>1e-4||Math.abs(rr)>1e-4){kit.reach(o.s+'Arm',W,{pole,keep:false})
    const time=thrusts?s.strikeT:s.guardT,k=tap?1:thrusts?1-smooth(...CUT.thrust,time):s.ring?s.tap?1-smooth(...CUT.tap,time):1-smooth(CUT.till,CUT.gone,time):1-smooth(0,CUT.tapGone*.9,past),way=!s.ring?null:s.tap?s.tapFrom?s.tapFrom+'>'+s.guard+' tap':null:thrusts?'thrust '+s.guard:s.wasGuard?s.wasGuard+'>'+s.guard:null;debug.w=k;debug.way=way;
    const z=/zwerch/;spin=s.ring&&z.test(s.guard??'')&&z.test(s.wasGuard??'')&&s.guard!==s.wasGuard&&s.guardT<.5?1:0;
    if(!on)turnWas=hipYaw();
-   if(!s.airborne)doLegs(dt,s,k);kit.read();doArms(dt,s,k,way,time);doHead(dt,k,s.ring);on=true;}};
+   if(!s.airborne&&!s.planted)doLegs(dt,s,k);kit.read();doArms(dt,s,k,way,time);doHead(dt,k,s.ring);on=true;}};
 }
