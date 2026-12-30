@@ -85,12 +85,14 @@ export function* addWood(skin){
   for(let i=0;i<line.length;i++){const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dy,dz)||1,t=[dx/l,dy/l,dz/l],u=Math.abs(t[1])>.9?[1,0,0]:[0,1,0],s=[t[1]*u[2]-t[2]*u[1],t[2]*u[0]-t[0]*u[2],t[0]*u[1]-t[1]*u[0]],k=1/(Math.hypot(...s)||1),S=s.map(v=>v*k),Q=[t[1]*S[2]-t[2]*S[1],t[2]*S[0]-t[0]*S[2],t[0]*S[1]-t[1]*S[0]];
    for(let j=0;j<sides;j++){const g=j/sides*Math.PI*2,x=Math.cos(g),y=Math.sin(g),n=[S[0]*x+Q[0]*y,S[1]*x+Q[1]*y,S[2]*x+Q[2]*y],r=line[i][3]*(1+.22*Math.sin(g*2+i*.9));P.push(line[i][0]+n[0]*r,line[i][1]+n[1]*r,line[i][2]+n[2]*r);N.push(n[0],n[1],n[2]);}
    if(i)for(let j=0;j<sides;j++){const A=start+(i-1)*sides+j,B=start+(i-1)*sides+(j+1)%sides,C=A+sides,D=B+sides;idx.push(A,B,C,B,D,C);}}};
+ const hanging=[];// how far each point of a hanging root is from the roof, and how long the whole (give-way.js)
  for(const [x,z,down,thick,lean] of ROOTS){
-  columnAt(x,z,c);let y=c.height+4.5;while(y<ROCK.y1-1&&rockAt(c,y)>0)y+=.25;const n=9,line=[],key=tileOf(x,z),free=Math.min(down,Math.max(1.4,y-c.height-3.1));
+  const first=P.length;columnAt(x,z,c);let y=c.height+4.5;while(y<ROCK.y1-1&&rockAt(c,y)>0)y+=.25;const n=9,line=[],key=tileOf(x,z),free=Math.min(down,Math.max(1.4,y-c.height-3.1));
   for(let i=0;i<=n;i++){const t=i/n,s=t*free,w=Math.sin(s*.85+x)*.30*t+Math.sin(s*2.1+z)*.10*t;line.push([x+Math.cos(lean)*(s*.18+w)+Math.sin(lean*3)*w*.6,y+.7-s-.7*(i?1:0)*Math.min(1,t*3),z+Math.sin(lean)*(s*.18+w)+Math.cos(lean*2)*w*.6,Math.max(.014,thick*Math.pow(1-t,.8)*(1+.25*(noise(s*1.3,x,z)-.5)))]);}
   tube(line,6,key);
   // two or three side roots, thin
   for(let k=0;k<3;k++){const at=line[2+k*2],a=lean+1.4+k*2.2,own=[];for(let i=0;i<=5;i++){const t=i/5,s=t*(free*.34);own.push([at[0]+Math.cos(a)*(s*.8+.2*Math.sin(s*3)),at[1]-s*.75-.12*Math.sin(t*3),at[2]+Math.sin(a)*(s*.8),Math.max(.010,at[3]*.52*(1-t*.86))]);}tube(own,5,key);}
+  let low=y;for(let i=first;i<P.length;i+=3)low=Math.min(low,P[i+1]);for(let i=first;i<P.length;i+=3)hanging.push(Math.max(0,y+.7-P[i+1]),y+.7-low);
  }
  // Old roots that came in through the roof and went down the wall, half sunk in it, feeling their way round every bulge; they fork, and their ends lie on the floor.
  {const f=(x,y,z)=>{columnAt(x,z,c);return rockAt(c,y);},rnd=(i,k)=>noise(i*2.13+.4,k*1.71,i*.77+k*3.1),up=(x,y,z)=>{const e=.22,g=[f(x+e,y,z)-f(x-e,y,z),f(x,y+e,z)-f(x,y-e,z),f(x,y,z+e)-f(x,y,z-e)],l=Math.hypot(...g)||1;return g.map(v=>v/l);};
@@ -111,5 +113,5 @@ export function* addWood(skin){
  let extra=0;for(const l of T.values())extra+=l.length;const out=new Uint32Array(skin.indices.length+extra),tiles=[];let o=0;
  for(const t of skin.tiles){const start=o;out.set(skin.indices.subarray(t.start,t.start+t.count),o);o+=t.count;const own=T.get(t.key);if(own){out.set(own,o);o+=own.length;T.delete(t.key);}tiles.push({start,count:o-start,key:t.key});}
  for(const [key,own] of T){tiles.push({start:o,count:own.length,key});out.set(own,o);o+=own.length;}
- return {...skin,positions:pos,normals:nor,indices:out,tiles,wood,blocks,more};
+ return {...skin,positions:pos,normals:nor,indices:out,tiles,wood,blocks,more,gives:[...(skin.gives??[]),{from:V,data:Float32Array.from(hanging)}]};
 }

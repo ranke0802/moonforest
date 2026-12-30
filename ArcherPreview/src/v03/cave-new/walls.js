@@ -28,8 +28,9 @@ export function setShut(id,test){if(test)shut.set(id,test);else shut.delete(id);
 const FREE=[...STONES.map(([x,z,,s,r])=>({x,z,r:r+.03,h:2.05*s,tip:.2})),...VESSELS.map(([x,z,r,h])=>({x,z,r:r*1.22,h:h+.75,tip:1})),{x:CAGE.x,z:CAGE.z,r:0,h:CAGE.h+.1,tip:1,yaw:CAGE.yaw,a:CAGE.w/2+.04,b:CAGE.d/2+.04}];
 let buds=null;// (the small mana stones that grow out of the walls, as far as they reach into the room)
 function freeStanding(x,y,z,padding){
- buds??=wallGrowths().map(w=>[w.x+w.up[0]*.55*w.size,w.y+w.up[1]*.55*w.size,w.z+w.up[2]*.55*w.size,.62*w.size]);
- for(let i=0;i<buds.length;i++){const b=buds[i],dx=x-b[0],dy=y-b[1],dz=z-b[2],r=b[3]+padding*.5;if(dx<r&&dx>-r&&dz<r&&dz>-r&&dx*dx+dy*dy+dz*dz<r*r)return true;}
+ // (three balls a growth: its belly, its middle, the points of the long ones; all of them hang in the hall of the mana stones, nowhere else is any asked)
+ buds??=wallGrowths().flatMap(w=>[[.55,.62],[1.25,.50],[1.85,.28]].map(([out,r])=>[w.x+w.up[0]*out*w.size,w.y+w.up[1]*out*w.size,w.z+w.up[2]*out*w.size,r*w.size]));
+ if(x<-8&&z>-8&&z<39)for(let i=0;i<buds.length;i++){const b=buds[i],dx=x-b[0],dy=y-b[1],dz=z-b[2],r=b[3]+padding*.5;if(dx<r&&dx>-r&&dz<r&&dz>-r&&dx*dx+dy*dy+dz*dz<r*r)return true;}
  for(let i=0;i<FREE.length;i++){
   const o=FREE[i],dx=x-o.x,dz=z-o.z,R=(o.a?o.a+o.b:o.r)+padding;if(dx>R||dx<-R||dz>R||dz<-R)continue;o.foot??=at(fields().height,o.x,o.z);const up=(y-o.foot)/o.h;if(up>1||up<-.2)continue;
   if(o.a){const C=Math.cos(o.yaw),S=Math.sin(o.yaw);if(Math.abs(dx*C-dz*S)<o.a+padding&&Math.abs(dx*S+dz*C)<o.b+padding)return true;continue;}

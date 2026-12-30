@@ -19,6 +19,7 @@ import {groundArt,gather,releaseGroundArt} from '../look/ground-art.js';
 import {lookOn} from '../look/options.js';
 import {LOOK_FILES} from '../look/files.js';
 import {STONE_PAINT_GLSL,TINT_SCALE,TONES} from './paint.js';
+import {GIVE_GLSL} from './give-way.js';
 import {newCave,prepareNewCave,inspectNewCave} from './ready.js';
 import {floorMesh} from './terrain.js';
 import {lights} from './light.js';
@@ -93,8 +94,11 @@ export function paintCaveFloor(world){
 // ----- the rock
 const ROCK_VERTEX=`precision highp float;
 attribute vec3 position;attribute vec3 normal;attribute vec4 caveLight;attribute vec4 caveKind;attribute vec4 caveTint;attribute vec4 caveWay;
-uniform mat4 world,viewProjection;varying vec3 vP;varying vec3 vN;varying vec4 vL;varying vec4 vK;varying vec4 vT;varying vec4 vW;
-void main(){vec4 at=world*vec4(position,1.);vP=at.xyz;vN=mat3(world)*normal;vL=caveLight;vK=caveKind;vT=vec4(caveTint.rgb*${(1/TINT_SCALE).toFixed(4)},caveTint.a);vW=vec4(caveWay.xyz*2.-1.,caveWay.w);gl_Position=viewProjection*at;}`;
+uniform mat4 world,viewProjection;uniform vec3 eye;uniform vec4 caveLamp;varying vec3 vP;varying vec3 vN;varying vec4 vL;varying vec4 vK;varying vec4 vT;varying vec4 vW;
+${GIVE_GLSL}
+// (vP stays where the point was: the paint does not swim over a stone that draws back)
+void main(){vec4 at=world*vec4(position,1.);vP=at.xyz;vN=mat3(world)*normal;vL=caveLight;vK=caveKind;vT=vec4(caveTint.rgb*${(1/TINT_SCALE).toFixed(4)},caveTint.a);vW=vec4(caveWay.xyz*2.-1.,caveWay.w);
+ float go=caveGive(at.xyz,caveKind.zw,caveWay.w,eye,caveLamp);at.y+=go;if(caveGives(caveWay.w))vK.zw=vec2(0.);gl_Position=viewProjection*at;}`;
 const ROCK_FRAGMENT=`precision highp float;precision highp sampler2DArray;
 varying vec3 vP;varying vec3 vN;varying vec4 vL;varying vec4 vK;varying vec4 vT;varying vec4 vW;
 uniform vec3 eye;uniform vec4 caveLamp;uniform float caveArt,caveTime;

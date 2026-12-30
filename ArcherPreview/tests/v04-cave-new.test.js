@@ -10,6 +10,7 @@ const {columnAt,rockAt}=await import('../src/v03/cave-new/rock.js');
 const {prepareNewCave,newCave}=await import('../src/v03/cave-new/ready.js');
 const {createCaveDoors,SHUT_BODIES,pastBar}=await import('../src/v03/cave-new/doors.js');
 const {WAY_OUT}=await import('../src/v03/cave-new/way-out.js');
+const {GIVE,givesWay}=await import('../src/v03/cave-new/give-way.js');
 const places=await import('../src/v03/cave-new/places.js');
 const {REVIEW_PLACES}=await import('../src/v03/cave-new/review.js');
 const {CaveNavigation}=await import('../src/witch-cave-navigation.js');
@@ -82,31 +83,44 @@ test('the lens never ends in rock and never looks at her through rock, whichever
 function between(){
  const r=made.rock,g=made.stones,P=new Float32Array(r.positions.length+g.positions.length),I=new Uint32Array(r.indices.length+g.indices.length),S=.8,O=[-58,-4,-58],D=[158,48,150],cells=new Map(),own=r.positions.length/3,cellOf=(v,a)=>Math.floor((v-O[a])/S);
  P.set(r.positions);P.set(g.positions,r.positions.length);I.set(r.indices);for(let i=0;i<g.indices.length;i++)I[r.indices.length+i]=g.indices[i]+own;
- for(let t=0;t<I.length;t+=3){const lo=[],hi=[];for(let a=0;a<3;a++){const x=P[I[t]*3+a],y=P[I[t+1]*3+a],z=P[I[t+2]*3+a];lo[a]=Math.max(0,cellOf(Math.min(x,y,z),a));hi[a]=Math.min(D[a]-1,cellOf(Math.max(x,y,z),a));}
+ // dripstones and hanging roots give way (give-way.js): they are asked where the vertex program puts them for this lens and this place of hers, out of the very bytes it gets
+ const soft=new Map(),metres=v=>v/255*GIVE.metres,sort=v=>v<own?r.way[v*4+3]:0,gives=v=>{const q=sort(v);return q===GIVE.hang||q===GIVE.root||q===GIVE.stand;},moved=v=>[P[v*3],P[v*3+1]+givesWay(P[v*3],P[v*3+1],P[v*3+2],metres(r.kind[v*4+2]),metres(r.kind[v*4+3])*(sort(v)===GIVE.stand?-1:1),soft.eye,soft.her),P[v*3+2]];
+ for(let t=0;t<I.length;t+=3)if(gives(I[t]))for(const key of new Set([0,1,2].map(k=>Math.floor(P[I[t+k]*3]/2)*1000+Math.floor(P[I[t+k]*3+2]/2)))){const l=soft.get(key);l?l.push(t):soft.set(key,[t]);}
+ const near=(ax,ay,az,her)=>{soft.eye=[ax,ay,az];soft.her=her;const n=Math.ceil(Math.hypot(her[0]-ax,her[2]-az))+1,seen=new Set(),out=[];for(let i=0;i<=n;i++)for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++)for(const t of soft.get((Math.floor((ax+(her[0]-ax)*i/n)/2)+u)*1000+Math.floor((az+(her[2]-az)*i/n)/2)+v)??[])if(!seen.has(t)){seen.add(t);out.push([I[t],moved(I[t]),moved(I[t+1]),moved(I[t+2])]);}return out;};
+ for(let t=0;t<I.length;t+=3){if(gives(I[t]))continue;const lo=[],hi=[];for(let a=0;a<3;a++){const x=P[I[t]*3+a],y=P[I[t+1]*3+a],z=P[I[t+2]*3+a];lo[a]=Math.max(0,cellOf(Math.min(x,y,z),a));hi[a]=Math.min(D[a]-1,cellOf(Math.max(x,y,z),a));}
   for(let i=lo[0];i<=hi[0];i++)for(let j=lo[1];j<=hi[1];j++)for(let k=lo[2];k<=hi[2];k++){const id=i+D[0]*(j+D[1]*k),l=cells.get(id);l?l.push(t):cells.set(id,[t]);}}
- // the first triangle on the way from the lens to a point of her, or -1
- return (ax,ay,az,bx,by,bz)=>{
+ // the first triangle on the way from the lens to a point of her, or -1; her: where she is (1.05 m over the ground), for what gives way
+ const first=(ax,ay,az,bx,by,bz,hanging)=>{
+  for(const [v,A,B,C] of hanging){const dx=bx-ax,dy=by-ay,dz=bz-az,ux=B[0]-A[0],uy=B[1]-A[1],uz=B[2]-A[2],vx=C[0]-A[0],vy=C[1]-A[1],vz=C[2]-A[2],px=dy*vz-dz*vy,py=dz*vx-dx*vz,pz=dx*vy-dy*vx,det=ux*px+uy*py+uz*pz;if(Math.abs(det)<1e-9)continue;const tx=ax-A[0],ty=ay-A[1],tz=az-A[2],u=(tx*px+ty*py+tz*pz)/det;if(u<0||u>1)continue;const qx=ty*uz-tz*uy,qy=tz*ux-tx*uz,qz=tx*uy-ty*ux,q=(dx*qx+dy*qy+dz*qz)/det;if(q<0||u+q>1)continue;const w=(vx*qx+vy*qy+vz*qz)/det;if(w>.01&&w<.97)return v;}
   const dx=bx-ax,dy=by-ay,dz=bz-az,n=Math.ceil(Math.hypot(dx,dy,dz)/(S*.4));let last=-1;
   for(let s=0;s<=n;s++){const f=s/n,i=cellOf(ax+dx*f,0),j=cellOf(ay+dy*f,1),k=cellOf(az+dz*f,2),id=i+D[0]*(j+D[1]*k);if(id===last)continue;last=id;const list=cells.get(id);if(!list)continue;
    for(const t of list){const A=I[t]*3,B=I[t+1]*3,C=I[t+2]*3,ux=P[B]-P[A],uy=P[B+1]-P[A+1],uz=P[B+2]-P[A+2],vx=P[C]-P[A],vy=P[C+1]-P[A+1],vz=P[C+2]-P[A+2],px=dy*vz-dz*vy,py=dz*vx-dx*vz,pz=dx*vy-dy*vx,det=ux*px+uy*py+uz*pz;if(Math.abs(det)<1e-9)continue;
     const tx=ax-P[A],ty=ay-P[A+1],tz=az-P[A+2],u=(tx*px+ty*py+tz*pz)/det;if(u<0||u>1)continue;const qx=ty*uz-tz*uy,qy=tz*ux-tx*uz,qz=tx*uy-ty*ux,v=(dx*qx+dy*qy+dz*qz)/det;if(v<0||u+v>1)continue;const w=(vx*qx+vy*qy+vz*qz)/det;if(w>.01&&w<.97)return I[t];}}
   return -1;
  };
+ return {first,near,soft};
 }
 test('nothing the cave draws stands between the lens and her: at the start, in every room, on every way, near and far, from low and from above',t=>{
- const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;t.after(()=>engine.dispose());const camera=new ArcRotateCamera('lens',0,1.18,4.8,Vector3.Zero(),scene),world={scene,camera,terrain,cave:true},guard=new CaveCameraGuard(world),first=between(),gem=made.rock.positions.length/3;
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;t.after(()=>engine.dispose());const camera=new ArcRotateCamera('lens',0,1.18,4.8,Vector3.Zero(),scene),world={scene,camera,terrain,cave:true},guard=new CaveCameraGuard(world),{first,near,soft}=between(),gem=made.rock.positions.length/3;
  const look=(x,z,alpha,beta,radius)=>{
   const h=terrain.heightAt(x,z);camera.target.set(x,h+1.55,z);camera.alpha=alpha;camera.beta=beta;camera.radius=radius;guard.follow(new Vector3(x,h+1.55,z),1/60,{snap:true});guard.beginFrame();const e=camera.globalPosition.clone();guard.endFrame();
-  const dx=x-e.x,dz=z-e.z,l=Math.hypot(dx,dz)||1,ex=-dz/l*.2,ez=dx/l*.2,what=[];for(const [up,side] of [[1.62,0],[1.25,0],[.85,0],[1.38,1],[1.38,-1]]){const v=first(e.x,e.y,e.z,x+ex*side,h+up,z+ez*side);if(v>=0)what.push(v);}return what;};
+  const dx=x-e.x,dz=z-e.z,l=Math.hypot(dx,dz)||1,ex=-dz/l*.2,ez=dx/l*.2,what=[],hanging=near(e.x,e.y,e.z,[x,h+1.05,z]);for(const [up,side] of [[1.62,0],[1.25,0],[.85,0],[1.38,1],[1.38,-1]]){const v=first(e.x,e.y,e.z,x+ex*side,h+up,z+ez*side,hanging);if(v>=0)what.push(v);}return what;};
  const places=[...REVIEW_PLACES,{name:'start',x:CAVE_SPAWN.x,z:CAVE_SPAWN.z,look:[CAVE_BOSS.x,CAVE_BOSS.z]}];
  for(const p of places){const free=open.findFree({x:p.x,z:p.z},BODY,CAVE_RADIUS);assert.ok(Math.hypot(free.x-p.x,free.z-p.z)<.05,p.name+' is not free');assert.deepEqual(look(p.x,p.z,Math.atan2(p.z-p.look[1],p.x-p.look[0]),p.beta??1.22,p.radius??9.5),[],'something stands before her: '+p.name);}
  let all=0,hidden=0;const solid=[];
  for(const way of WAYS)for(let i=1;i<way.line.length;i++){const a=way.line[i-1],b=way.line[i],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/2.6));
   for(let k=0;k<n;k++){const p=open.findFree({x:a[0]+(b[0]-a[0])*k/n,z:a[1]+(b[1]-a[1])*k/n},BODY,CAVE_RADIUS);
    for(const [beta,radius] of [[1.22,9.5],[1.0,9.5],[1.3,4.8]])for(let turn=0;turn<12;turn++){const what=look(p.x,p.z,turn*Math.PI/6+.13,beta,radius);all++;if(what.length<3)continue;hidden++;
-    // only what hangs from the roof and is thin may ever come before her for a moment: never rock, slab, column, crystal or cage
-    if(what[0]<made.rock.own||what[0]>=gem)solid.push(`${way.id} ${p.x.toFixed(1)},${p.z.toFixed(1)} turn ${turn} beta ${beta}`);}}}
- assert.deepEqual(solid,[]);assert.ok(all>2500);assert.ok(hidden/all<.0012,`she is hidden in ${hidden} of ${all} looks`);t.diagnostic(`${hidden} of ${all} looks with something hanging before her`);
+    solid.push(`${way.id} ${p.x.toFixed(1)},${p.z.toFixed(1)} turn ${turn} beta ${beta}: ${what[0]>=gem?'crystal':what[0]<made.rock.own?'rock':'thing'}`);}}}
+ // nothing may hide her, nor what hangs from the roof: that draws back
+ assert.deepEqual(solid,[]);assert.ok(all>2500);assert.ok(soft.size>100,'nothing in the skin says that it gives way');t.diagnostic(`${hidden} of ${all} looks with something before her`);
+});
+test('what draws back does so softly, only as far as it is in the way, and comes back',()=>{
+ // a dripstone of 5 m half way between the lens and her, its root 7 m up: its tip hangs 2 m over the ground, the line to her head passes at 2.9
+ const eye=[0,4,-6],her=[0,1.05,0],go=(x,z,deep,root=7,e=eye)=>givesWay(x,root-deep,z,deep,5,e,her),tip=go(0,-3,5);assert.ok(tip>4.8&&tip<=5,'its tip goes up to the roof: '+tip);assert.equal(go(0,-3,0),0,'its root stays');
+ assert.equal(go(GIVE.far,-3,5),0,'one beside the line hangs as it did');assert.equal(go(0,-3,5,9),0,'one that ends over the line too');assert.equal(go(0,3,5),0,'and one behind her');
+ let last=null,most=0;for(let x=-2;x<=2;x+=.02){const y=go(x,-3,5);if(last!==null)most=Math.max(most,Math.abs(y-last));last=y;}assert.ok(most<.14,'2 cm of the lens move it '+most.toFixed(2)+' m');
+ assert.ok(givesWay(0,3,-3,3,-3,eye,her)<-2.8,'what stands on the ground goes down');
 });
 
 test('whatever the game puts into the cave stands on its floor, free of rock, and can be reached from the entrance',()=>{

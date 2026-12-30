@@ -26,13 +26,14 @@ export function* placeDrips(){
 /** Lays them into a skin that rock.js has grown: more positions, normals, indices, in the same tiles. */
 export function* addDrips(skin){
  const list=yield* placeDrips(),SIDES=6,RINGS=[[-.5,2.3],[.05,1.5],[.17,1.24],[.215,1.0],[.42,.90],[.47,.71],[.70,.56],[.745,.40],[.91,.24]]/* each time a lip hangs over the next piece */,T=ROCK.tile,tx=Math.ceil((ROCK.x1-ROCK.x0)/T);
- const own=(RINGS.length*SIDES)+1,tris=((RINGS.length-1)*2+1)*SIDES,V=skin.positions.length/3,pos=new Float32Array(skin.positions.length+list.length*own*3),nor=new Float32Array(pos.length),tile=new Map();
+ const own=(RINGS.length*SIDES)+1,tris=((RINGS.length-1)*2+1)*SIDES,V=skin.positions.length/3,pos=new Float32Array(skin.positions.length+list.length*own*3),nor=new Float32Array(pos.length),give=new Float32Array(list.length*own*2)/* (give-way.js) */,tile=new Map();
  pos.set(skin.positions);nor.set(skin.normals);let v=V;
  for(const d of list){
   const s=d.up?1:-1,start=v,key=Math.floor((d.z-ROCK.z0)/T)*tx+Math.floor((d.x-ROCK.x0)/T),lx=(noise(d.x*3.1,2,d.z*2.7)-.5)*.16,lz=(noise(d.x*2.3,5,d.z*3.3)-.5)*.16,idx=[];
   for(const [t,w] of RINGS)for(let i=0;i<SIDES;i++){const a=i/SIDES*Math.PI*2+d.k,bump=1+.34*(noise(Math.cos(a)*1.1+d.k*.7,t*2.6+d.k,Math.sin(a)*1.1)-.5)+(t<.3?.10*Math.sin(a*3+d.k):0),r=d.r*w*bump*(d.up?1.15:1);pos[v*3]=d.x+Math.cos(a)*r+lx*d.l*Math.max(0,t);pos[v*3+1]=d.y+s*(t<0?-.45-d.l*.06:t*d.l);pos[v*3+2]=d.z+Math.sin(a)*r+lz*d.l*Math.max(0,t);const ny=(t<.12?-s*-.75:s*.16);const k=1/Math.sqrt(1+ny*ny);nor[v*3]=Math.cos(a)*k;nor[v*3+1]=ny*k;nor[v*3+2]=Math.sin(a)*k;v++;}
   pos[v*3]=d.x+lx*d.l;pos[v*3+1]=d.y+s*d.l;pos[v*3+2]=d.z+lz*d.l;nor[v*3+1]=s;v++;
   for(let r=0;r<RINGS.length-1;r++)for(let i=0;i<SIDES;i++){const a=start+r*SIDES+i,b=start+r*SIDES+(i+1)%SIDES,c=a+SIDES,e=b+SIDES;if(d.up)idx.push(a,b,c,b,e,c);else idx.push(a,c,b,b,c,e);}
+  {const root=.45+d.l*.06,long=d.l+root;for(let k=start;k<v;k++){give[(k-V)*2]=Math.max(0,(d.up?pos[k*3+1]-d.y:d.y-pos[k*3+1])+root);give[(k-V)*2+1]=d.up?-long:long;}}
   const last=start+(RINGS.length-1)*SIDES,tip=v-1;for(let i=0;i<SIDES;i++){const a=last+i,b=last+(i+1)%SIDES;if(d.up)idx.push(a,b,tip);else idx.push(a,tip,b);}
   (tile.get(key)??tile.set(key,[]).get(key)).push(idx);
  }
@@ -41,7 +42,7 @@ export function* addDrips(skin){
  const out=new Uint32Array(skin.indices.length+list.length*tris*3),tiles=[];let o=0;const keyOf=t=>{const p=skin.indices[t.start]*3;return Math.max(0,Math.min(Math.ceil((ROCK.z1-ROCK.z0)/T)-1,Math.floor((skin.positions[p+2]-ROCK.z0)/T)))*tx+Math.max(0,Math.min(tx-1,Math.floor((skin.positions[p]-ROCK.x0)/T)));};
  for(const t of skin.tiles){const start=o;out.set(skin.indices.subarray(t.start,t.start+t.count),o);o+=t.count;const key=t.key??keyOf(t),more=tile.get(key);if(more){for(const idx of more){out.set(idx,o);o+=idx.length;}tile.delete(key);}tiles.push({start,count:o-start,key});}
  for(const [key,more] of tile){const start=o;for(const idx of more){out.set(idx,o);o+=idx.length;}tiles.push({start,count:o-start,key});}
- return {...skin,positions:pos,normals:nor,indices:out,tiles,drips:list.length};
+ return {...skin,positions:pos,normals:nor,indices:out,tiles,drips:list.length,gives:[...(skin.gives??[]),{from:V,data:give}]};
 }
 // ----- the columns that carry the vault: stone that dripped together from above and below. A thick foot, lobe over lobe with a ragged lower edge, flutes that run down, a crown that spreads into the roof;
 // one here and there has broken, and what is left of it stands and hangs. What one cannot walk through is round them (places.js obstacles), so up to a man's height they keep to it.

@@ -2,6 +2,7 @@
 //  light  4 bytes: the light that falls there (its root, red green blue) and how open the place is (dark in the clefts)
 //  kind   4 bytes: wet, green (moss and roots), floor (0 wall .. 1 lies flat beside the ground one walks on), gravel (along the walls, by the water)
 //  tint   4 bytes: the stone's own colour, linear, times TINT_SCALE: the zones' colours (paint.js TONES) run into one another over some metres, so no line is seen where one ends; old leaves (by the mouth)
+//  (what gives way to the lens, dripstones and hanging roots, carries its length in the last two bytes of `kind` and its sort in the last of `way`: give-way.js)
 //  way    4 bytes: where most of the light comes from (0..255 for -1..1, the shorter the more it comes from everywhere); flow: 255 stone that ran and has no joints (dripstone, columns), 128 made by people (its tint is half as bright as it should be), 50 a step of the stair (no water stands on it)
 // No engine here: worked out in the worker or in slices, right after rock.js.
 import {columnAt,rockAt} from './rock.js';
@@ -9,6 +10,7 @@ import {lightAt} from './light.js';
 import {fields,at,brookAt} from './fields.js';
 import {ROOMS,WAYS,BROOK,BOULDERS} from './plan.js';
 import {TONES,TINT_SCALE} from './paint.js';
+import {markGiving} from './give-way.js';
 export const ZONES=Object.freeze(['mouth','roots','mana','mine','cell','lake','hall','dawn','wood']);
 const ZONE={mouth:0,throat:0,balcony:0,pocket:1,roots:1,crack:1,ledge:1,mana:2,'mana-nook':2,'mana-spring':2,lip:2,mine:3,lab:3,drain:3,cell:4,slit:5,shore:5,back:5,stair:5,hall:6,'hall-west':6,'hall-east':6,dawn:7};
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);},byte=v=>Math.round(Math.max(0,Math.min(1,v))*255);
@@ -23,7 +25,7 @@ export function zonesAt(x,z,out={}){
 }
 export const zoneAt=(x,z)=>zonesAt(x,z).zone;
 /** floor: this is the ground one walks on. wood: {from, to}: the vertices that are roots. */
-export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,columns=null,stones=null,blocks=null,things=null,ferns=null,steps=null},{floor=false}={}){
+export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,columns=null,stones=null,blocks=null,things=null,ferns=null,steps=null,gives=null},{floor=false}={}){
  const n=positions.length/3,light=new Uint8Array(n*4),kind=new Uint8Array(n*4),tint=new Uint8Array(n*4),way=new Uint8Array(n*4),Z={},mid=new Float32Array(n*3),count=new Uint16Array(n),c={},rgb=[0,0,0,0,0,0],g=fields();
  for(let i=0;i<indices.length;i+=3)for(let k=0;k<3;k++){const a=indices[i+k]*3,b=indices[i+(k+1)%3];mid[b*3]+=positions[a];mid[b*3+1]+=positions[a+1];mid[b*3+2]+=positions[a+2];count[b]++;}
  yield 0;
@@ -51,5 +53,5 @@ export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,
   if(own3){const o3=(i-own3.from)*3;for(let k=0;k<3;k++)tint[q+k]=byte(own3.tint[o3+k]*TINT_SCALE*.5);tint[q+3]=0;kind[q]=kind[q+1]=kind[q+2]=kind[q+3]=0;way[q+3]=128;}
   if(i%700===699)yield i/n;
  }
- return {light,kind,tint,way};
+ markGiving(gives,kind,way);return {light,kind,tint,way};
 }
