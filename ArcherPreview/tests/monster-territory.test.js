@@ -231,6 +231,26 @@ test('alpha rests without peaceful wandering, watches lying down, rises for comb
  await adapter.dispose();
 });
 
+// The witch's new cave (2026-12-30): a bear in a boxer's guard, his paws over his head, looked like a man in a costume. He sleeps now, in his own motion of getting up.
+test('a bear that sleeps at home sits in the first moments of his own clip, breathes, is woken, fights, walks home and sits down again the way he sat',async t=>{
+ const f=await fixture(t);f.world.mapId='witch-cave';f.world.terrain.heightAt=()=>0;f.world.terrain.place=p=>{p.y=0;};f.player.position.set(0,0,30);
+ const adapter=f.factory('guardian-bear.standard'),zone={x:0,z:0,radius:13,combatRadius:6,wanderRadius:2.1,returnRadius:.35,reengageRadius:10,sleeps:true};
+ await adapter.activate({position:new Vector3(),rotationY:-2.93,row:{territory:zone}},{preparation:prepare()});const e=adapter.encounter,hip=()=>{e.update(1/60,f.player);e.alignPose();return e.nodes['mixamorig:Hips'].getAbsolutePosition().y;},run=(seconds,each)=>{for(let i=0;i<seconds*60;i++){e.update(1/60,f.player);each?.(i);}},off=()=>Math.abs(Math.atan2(Math.sin(e.actor.rotation.y+2.93),Math.cos(e.actor.rotation.y+2.93)));
+ // asleep: he sits, he breathes, slowly to and fro, he goes nowhere
+ let low=9,high=-9,last=null,most=0;run(12,()=>{assert.equal(e.brain.state,'Stand_Up3');assert.equal(e.territoryState.asleep(),true);assert.equal(adapter.snapshot().territory.ambientMoving,false);low=Math.min(low,e.brain.time);high=Math.max(high,e.brain.time);if(last!==null)most=Math.max(most,Math.abs(e.brain.time-last));last=e.brain.time;});
+ assert.ok(low>=0&&high<=.52&&high-low>.4,`his breath goes from ${low} to ${high}`);assert.ok(most<.008,'no jump in it: '+most);assert.ok(hip()<.75,'he sits on the ground: his hips are '+hip()+' m high');assert.ok(Math.hypot(e.actor.position.x,e.actor.position.z)<1e-6);
+ // somebody at the edge of his hall does not wake him, nor does his head follow
+ f.player.position.set(0,0,9);run(4,()=>{assert.equal(e.territoryState.phase,'watch');assert.equal(e.territoryState.asleep(),true);assert.ok(e.brain.time<=.52);});const front=()=>{e.alignPose();return e.nodes.headfront.getAbsolutePosition().subtract(e.nodes['mixamorig:Head'].getAbsolutePosition()).normalize();},before=front();f.player.position.set(7,0,5);e.update(0,f.player);assert.ok(Vector3.Dot(before,front())>.999,'his head turned in his sleep');
+ // near by: he gets up with the rest of the same motion, and then he fights as ever
+ f.player.position.set(0,0,4.5);run(1.2);assert.equal(e.territoryState.engaged,true);assert.equal(adapter.snapshot().territory.rising,true);let t0=e.brain.time,frames=0;while(adapter.snapshot().territory.rising&&frames++<400){e.update(1/60,f.player);assert.ok(e.brain.time>=t0-1e-9||!adapter.snapshot().territory.rising,'he gets up without going back');t0=e.brain.time;}
+ assert.ok(frames>90&&frames<200,'on his feet after '+(frames/60).toFixed(1)+' s');assert.equal(e.brain.state,'Block6','his guard is for the fight');assert.ok(hip()>1);
+ // she is gone: home, down, his back to the stone again
+ f.player.position.set(0,0,60);run(14);assert.equal(e.territoryState.phase,'ambient');run(8);assert.equal(e.territoryState.asleep(),true);assert.equal(e.brain.state,'Stand_Up3');assert.ok(e.brain.time<=.52);assert.ok(off()<.02,'he sits turned by '+off());assert.ok(hip()<.75);
+ // struck in his sleep: he is awake at once, and does not sit down before he is home again
+ f.player.position.set(0,0,4.5);assert.equal(e.brain.hit({damage:10,heavy:false}),true);assert.equal(e.territoryState.engaged,true);run(3,()=>{});assert.notEqual(e.territoryState.asleep(),true);f.player.position.set(0,0,60);let sat=false;run(2,()=>{if(e.territoryState.phase==='disengage'&&e.brain.state==='Stand_Up3'&&e.brain.time<.6)sat=true;});assert.equal(sat,false,'he dropped back into his seat in the middle of the hall');
+ await adapter.dispose();
+});
+
 test('production solo wolf notices at the expanded outer boundary and starts combat inside the doubled inner boundary',async t=>{
  const f=await fixture(t);f.world.mapId='village';const row=PLAINS_MONSTER_SPAWNS.maps['great-plains'].find(r=>r.id==='plains-village-wolf-south-1'),territory={...row.territory,x:0,z:0};
  f.player.position.set(0,0,19);const adapter=f.factory(row.definitionId);await adapter.activate({position:new Vector3(),row:{territory}},{preparation:prepare()});const e=adapter.encounter;

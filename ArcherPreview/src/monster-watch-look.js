@@ -44,6 +44,7 @@ export class MonsterWatchLook{
  }
  apply(){
   this.restore();const e=this.e,state=e.territoryState,b=e.brain;
+  if(state?.asleep?.())return false; // (a bear that sleeps looks at nobody: monster-territory.js)
   if(e.kind!=='bear'||!e.bearSize||!state?.enabled||(state.phase!=='watch'&&state.phase!=='disengage')||e.active===false||!b||b.hp<=0||b.stagger>0||b.mode!=='idle'||!e.player?.position||this.slots.length!==2)return false;
   for(const slot of this.slots)if(!slot.node.rotationQuaternion||!slot.node.parent)return false;
   const position=e.player.position;if(!Number.isFinite(position.x)||!Number.isFinite(position.y)||!Number.isFinite(position.z))return false;

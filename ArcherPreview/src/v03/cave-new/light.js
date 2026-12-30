@@ -35,7 +35,7 @@ export function lights(){
   ...wallGrowths().filter(w=>w.size>.38).map((w,i)=>light('growth-'+i,'stone',w.x+w.up[0]*.5*w.size,w.y+w.up[1]*.5*w.size,w.z+w.up[2]*.5*w.size,C.mana,1.5+2.4*w.size,2.6+2.2*w.size)),
   light('mana-air','glow',-33,12.5,18,[.30,.62,.66],4.2,22),light('spring-air','glow',-34.6,11.2,26.6,[.26,.60,.66],6.0,11),
   light('lab-air','glow',-35,7.4,-18,C.violet,4.2,16),
-  light('cell','candle',-6.2,4.0,-34.9,C.flame,3.0,9),
+  light('cell','candle',-6.1,3.75,-34.8,C.flame,1.9,8),
   ...LANTERNS.map(([x,z,soft=1],i)=>light('lantern-'+i,'lantern',x,h(x,z)+1.05,z,C.flame,5.6*soft,10.5)),
  ]);
 }

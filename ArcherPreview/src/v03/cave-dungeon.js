@@ -262,7 +262,7 @@ export function createCaveDungeon({
       clues.push({ spec, altarY });
 
       // Grounded ancient carved stone slab (cave-14-hidden-pressure-stone)
-      if (!spec.lift) items.push({ // (in the new cave one of the three lies on a table: cave-new/places.js CLUES)
+      if (!CAVE_NEW) items.push({ // (in the new cave one of the three lies on a table, two on broken plates of its own stone: cave-new/places.js CLUES, litter.js plates)
         key: `v03-clue-slab-${spec.id}`,
         asset: 'cave-14-hidden-pressure-stone',
         x: spec.x,
