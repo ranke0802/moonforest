@@ -39,9 +39,10 @@ test('while she is off nothing of hers is loaded: only the switch and its row ar
  for(const file of walk('')){const s=read(file);if(!s.includes('rika-new/'))continue;
   for(const [,name] of s.matchAll(/(?:^|[\s;}])(?:import|export)\s[^'"()]*?from\s*['"][^'"]*rika-new\/([^'"]+)['"]/g)){assert.ok(small.has(name),file+' imports '+name+' for everybody');asked++;}
   // what is fetched later stands behind the switch, or behind the body that is only there when she is on
-  for(const m of s.matchAll(/import\(\s*['"][^'"]*rika-new\/([^'"]+)['"]\s*\)/g)){const before=s.slice(Math.max(0,m.index-900),m.index);assert.match(before,/wantsNewRika\(\)|newRika\b|rikaNew\b/,file+' fetches '+m[1]+' without asking whether she is on');asked++;}
+  for(const m of s.matchAll(/import\(\s*['"][^'"]*rika-new\/([^'"]+)['"]\s*\)/g)){const before=s.slice(Math.max(0,m.index-900),m.index);assert.match(before,/wantsNewRika\(\)|newRika\b|rikaNew\b|unseenAway\(\)/,file+' fetches '+m[1]+' without asking whether she is on');asked++;}
  }
  assert.ok(asked>=4,'the hooks are where this test looks for them');
+ assert.match(read('main.js'),/const unseenAway=\(\)=>[^;]*?wantsNewRika\(\)/,'unseenAway asks whether she is on');
  for(const name of small)for(const [,from] of read('v03/rika-new/'+name).matchAll(/from\s*['"]([^'"]+)['"]/g))assert.ok(own.has(from),name+' brings '+from+' along');
  // the two words her skirt puts into the game's own cloth are empty
  assert.equal(OWN.skirt,null);assert.equal(OWN.noRoom,null);
