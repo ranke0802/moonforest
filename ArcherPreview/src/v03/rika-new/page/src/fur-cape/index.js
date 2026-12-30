@@ -21,10 +21,10 @@ import {createWear} from './wear.js';
 const short=n=>n.replace(/^.*mixamorig:/,'');
 // ---- paint. Everything is lit over the shoulder of whoever looks, in flat steps, as her skin is painted; colours as they are seen.
 const COMMON='precision highp float;uniform vec3 lamp;uniform vec3 ahead;';
-// The cloth's outer face is drawn towards the eye, in depth only: a centimetre at the collar, pullMost from a hand's breadth below it on (PULL_BY: with the left half shut, thrown open, and how much more while it passes the arm).
+// The cloth's outer face is drawn towards the eye, in depth only: a centimetre at the collar, pullMost from a hand's breadth below it on (PULL_BY: with both arms under the cape; with one out of it: what is before the cloth then must stay before it).
 // Whatever of her comes nearer than that to the cloth from within does not show;
-// an arm before the open cape has the lining behind it, and that is not drawn forward. nape: the middle of her neck.
-const PULL_BY=[.060,.020,.28],pullOf=o=>PULL_BY[0]+(PULL_BY[1]-PULL_BY[0])*o+PULL_BY[2]*o*(1-o);
+// the lining is not drawn forward. nape: the middle of her neck.
+const PULL_BY=[.060,.030],pullOf=o=>PULL_BY[0]+(PULL_BY[1]-PULL_BY[0])*o;
 const PULL='uniform mat4 world;uniform mat4 viewProjection;uniform vec3 eyeAt;uniform vec3 nape;uniform float pullMost;float pullBy(vec3 p){return mix(.010,pullMost,smoothstep(.10,.26,distance(p,nape)));}vec4 before(vec4 w,vec3 n,float by){vec3 d=normalize(eyeAt-w.xyz);vec4 p=viewProjection*w,q=viewProjection*vec4(w.xyz+d*by*clamp(dot(n,d)/.12,0.,1.),1.);p.z=q.z/q.w*p.w;return p;}';
 const CLOTH_VS='precision highp float;attribute vec3 position;attribute vec3 normal;attribute vec4 mark;'+PULL+'varying vec3 vN;varying vec3 vP;varying vec4 vM;void main(){vec4 w=world*vec4(position,1.);vN=normal;vP=w.xyz;vM=mark;gl_Position=before(w,normal,pullBy(w.xyz));}';
 // mark: how far from the cloth's edge, how far along it (m), how deep in a hollow between two folds, how many times narrower than it was cut (where it is gathered close the lining is in the dark)
@@ -47,24 +47,23 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
  let on=false,made=null;const root=rika.root,now={ms:0,frames:0,most:0};
  function build(){
   const data=JSON.parse(text('fur-cape.json')),B=createBody(data),raw=atob(data.drapes.data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-  const cloth=createCloth({ring:B.ring,held:B.held}),sheet=createSheet(cloth),{C,R}=cloth,drapes=createDrapes({shapes:data.drapes.shapes,data:new Int16Array(bytes.buffer)},C,R),trim=createTrim({sheet,C,shut:drapes.S.shut}),wear=createWear(data.joints,cloth.ang);
+  const cloth=createCloth({ring:B.ring,held:B.held}),sheet=createSheet(cloth),{C,R}=cloth,drapes=createDrapes({shapes:data.drapes.shapes,data:new Int16Array(bytes.buffer)},C,R),trim=createTrim({sheet,C,shut:B.rest}),wear=createWear(data.joints,data.drapes.keys);
   // her joints, by name; the way each has from where it was bound
   const skin=rika.record.encounter.asset.meshes.find(m=>m.skeleton&&m.getTotalVertices()&&!m.metadata?.moonforestOutline),bones=skin.skeleton.bones,own=data.joints.map(n=>{const b=bones.find(x=>short(x.name)===n);if(!b)throw new Error('fur-cape.json is of another model: '+n);return b;}),nodes=own.map(b=>b.getTransformNode?.()??b._linkedTransformNode),nj=nodes.length,chest=data.joints.indexOf('Spine2');
   const bound=[...new Set([...B.bound,chest])],back=bound.map(i=>own[i].getAbsoluteInverseBindMatrix().clone()),W=new Float64Array(nj*12),M=new Float64Array(nj*12),mat=new Matrix(),line=createJointLine(root,nodes);
   const put=(O,o,m)=>{O[o]=m[0];O[o+1]=m[1];O[o+2]=m[2];O[o+3]=m[4];O[o+4]=m[5];O[o+5]=m[6];O[o+6]=m[8];O[o+7]=m[9];O[o+8]=m[10];O[o+9]=m[12];O[o+10]=m[13];O[o+11]=m[14];};
-  const n=B.count,K=new Float64Array((n+4)*9),SK=new Float64Array(84),H=new Float64Array(C*R*3),aim=new Float64Array(C*3*B.ridge),yoke=new Float64Array(C*3),neck=new Float64Array(3),closure=cloth.pin.subarray((2*C-2)*3,(2*C+2)*3),env={skirt:B.hasSkirt?SK:null,arm:B.arm,home:H,pose:null,shut:1,wx:0,wy:0,wz:0,floor:.012},pommel=new Float64Array(3);
+  const n=B.count,K=new Float64Array((n+4)*9),SK=new Float64Array(84),H=new Float64Array(C*R*3),aim=new Float64Array(C*3*B.ridge),yoke=new Float64Array(C*3),neck=new Float64Array(3),closure=cloth.pin.subarray((2*C-2)*3,(2*C+2)*3),env={skirt:B.hasSkirt?SK:null,arm:B.arm,ties:B.holds,home:H,pose:null,shut:1,wx:0,wy:0,wz:0,floor:.012},pommel=new Float64Array(3);
   // more bodies: the sheath from its throat down, the hilt before it or in her hands, and the free pieces of the two straps the sheath hangs from (sheath-straps.js, if she has them)
   const rod=(i,m,x0,y0,z0,x1,y1,z1,ra,rb,slip)=>{const o=(n+i)*9;K[o]=x0*m[0]+y0*m[4]+z0*m[8]+m[12];K[o+1]=x0*m[1]+y0*m[5]+z0*m[9]+m[13];K[o+2]=x0*m[2]+y0*m[6]+z0*m[10]+m[14];K[o+3]=x1*m[0]+y1*m[4]+z1*m[8]+m[12];K[o+4]=x1*m[1]+y1*m[5]+z1*m[9]+m[13];K[o+5]=x1*m[2]+y1*m[6]+z1*m[10]+m[14];K[o+6]=ra;K[o+7]=rb;K[o+8]=slip;},away=i=>{const o=(n+i)*9;K.fill(0,o,o+9);K[o+1]=K[o+4]=-60;K[o+4]-=.1;K[o+6]=K[o+7]=.01;};
   const home=new Vector3(),was=new Vector3();
   // where she is and what she does
   function read(dt){
    line.freshen();for(let i=0;i<nj;i++)put(W,i*12,nodes[i].getWorldMatrix().m);bound.forEach((j,i)=>{back[i].multiplyToRef(nodes[j].getWorldMatrix(),mat);put(M,j*12,mat.m);});home.copyFrom(root.position);
-   B.place(W,rika.scale,K,SK);const s=rika.mode==='clip'?null:sheath(),w=rika.mode==='clip'?null:sword(),N=rika.mode==='clip'?null:rika.now;
+   B.place(W,rika.scale,K,SK);const s=rika.mode==='clip'?null:sheath(),w=rika.mode==='clip'?null:sword();
    if(s){s.computeWorldMatrix(true);rod(0,s.getWorldMatrix().m,0,.07,-.007,-.004,-.455,-.007,.050,.036,.2);}else away(0);if(w){w.computeWorldMatrix(true);rod(1,w.getWorldMatrix().m,0,.40,0,0,1.09,0,.026,.026,.1);}else away(1);
    const straps=s?rika.straps:null,G=straps?.shape;for(let q=0;q<2;q++){if(!G?.positions||!(G.rings?.[q]>8)){away(2+q);continue;}const m=straps.mesh.getWorldMatrix().m,o=(n+2+q)*9;for(let e=0;e<2;e++){const c=(G.first[q]+(e?8:3)*12)*3,P=G.positions,x=(P[c]+P[c+18])/2,y=(P[c+1]+P[c+19])/2,z=(P[c+2]+P[c+20])/2;for(let k=0;k<3;k++)K[o+e*3+k]=x*m[k]+y*m[4+k]+z*m[8+k]+m[12+k];}K[o+6]=K[o+7]=.017;K[o+8]=.2;}
-   const busy=!!N&&(!!N.guard||!!N.drawing||N.attackT!=null||N.strikeT!=null||!!N.airborne||N.speed>2||N.rollT!=null&&N.rollT>=0&&N.rollT<1);
    B.neck(M,neck);
-   const p=env.pose=wear.read(dt,W,M,neck,busy,!!N?.inSheath);env.shut=p.shut;B.pins(M,cloth.pin,p.open[0],p.open[1],aim,yoke);drapes.mix(p.open[0],p.open[1],p.hilt,M,chest*12,p,rika.scale,H);
+   const p=env.pose=wear.read(dt,W,M,neck,!!s);env.shut=p.shut;B.pins(M,cloth.pin,0,0,aim,yoke);drapes.mix(p.share,M,chest*12,p,rika.scale,H,r=>B.base(W,M,K,rika.scale,H,r));
    const low=ground?ground(home.x,home.z):0;env.floor=home.y-low>.2?null:low+.012;}
   function shown(dt){sheet.draw(dt);trim.update(dt,cloth.pin,yoke,closure,M,chest*12,env);fine.fill();fresh=true;}
   // ---- what is drawn
@@ -77,7 +76,7 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
   const lines=createInk({scene,node,black,fur,hare,chain,trim,sheet:fine.sheet,own:inked,pull:PULL,metal:[.006,.005],paint,joint:nodes[chest]}),meshes=[black,fur,hare,chain,...lines.meshes];shadows?.addShadowCaster(black,false);node.setEnabled(false);
   const lamp=new Vector3(),ahead=new Vector3(),nape=new Vector3(),seat=new Matrix();let fresh=false;
   // where she is shown for the picture alone (the two side by side) her cape is shown too; the light goes with the eye
-  const draw=()=>{if(!on||!made?.ready)return;root.position.subtractToRef(home,node.position);const cam=scene.activeCamera,m=cam.getWorldMatrix().m,l=Math.hypot(m[8],m[9],m[10])*(scene.useRightHandedSystem?-1:1),r=Math.hypot(m[0],m[1],m[2]);lamp.set(m[0]/r*-.52+m[4]*.50-m[8]/l*.42,m[1]/r*-.52+m[5]*.50-m[9]/l*.42+.25,m[2]/r*-.52+m[6]*.50-m[10]/l*.42);ahead.set(m[8]/l,m[9]/l,m[10]/l);const eye=cam.globalPosition,at=env.pose?.at,most=pullOf(env.pose?.open[1]??0);if(at)nape.set(at[0]+node.position.x,at[1]+node.position.y,at[2]+node.position.z);
+  const draw=()=>{if(!on||!made?.ready)return;root.position.subtractToRef(home,node.position);const cam=scene.activeCamera,m=cam.getWorldMatrix().m,l=Math.hypot(m[8],m[9],m[10])*(scene.useRightHandedSystem?-1:1),r=Math.hypot(m[0],m[1],m[2]);lamp.set(m[0]/r*-.52+m[4]*.50-m[8]/l*.42,m[1]/r*-.52+m[5]*.50-m[9]/l*.42+.25,m[2]/r*-.52+m[6]*.50-m[10]/l*.42);ahead.set(m[8]/l,m[9]/l,m[10]/l);const eye=cam.globalPosition,at=env.pose?.at,most=pullOf(env.pose?Math.max(env.pose.out[0],env.pose.out[1]):0);if(at)nape.set(at[0]+node.position.x,at[1]+node.position.y,at[2]+node.position.z);
    for(const q of [black,hare,chain]){const s=q.material;s.setVector3('lamp',lamp);s.setVector3('ahead',ahead);s.setVector3('eyeAt',eye);s.setVector3('nape',nape);s.setFloat('pullMost',most);paint?.bind(s,nodes[chest]);}
    const pixel=2*Math.tan(cam.fov/2)/scene.getEngine().getRenderHeight();chain.material.setFloat('pixel',pixel);if(fresh)Matrix.FromArrayToRef(trim.seat,0,seat);if(fine.show([black,lines.meshes[0]],pixel,Vector3.Distance(eye,nape)))fresh=true;coat.look({lamp,ahead,eye,nape,pixel,most});lines.look({eye,nape,pixel,seat,most});
    if(!fresh)return;fresh=false;black.updateVerticesData(VertexBuffer.PositionKind,fine.P);black.updateVerticesData(VertexBuffer.NormalKind,fine.N);deeps.update(marks);chain.updateVerticesData(VertexBuffer.PositionKind,G.P);chain.updateVerticesData(VertexBuffer.NormalKind,G.T);for(let i=0;i<G.n;i++)cm[i*2+1]=G.L[i];links.update(cm);lines.follow();hare.material.setMatrix('seat',seat);};
