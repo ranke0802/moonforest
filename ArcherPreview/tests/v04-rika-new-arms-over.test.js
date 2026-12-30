@@ -2,9 +2,10 @@
 // cape's own outer face is, in the programs of her body, of the sword and of their lines. Here: whose corners those are, that nobody else's line changes, and that without a cape nothing is nearer than it is.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Vector3} from '@babylonjs/core';
+import {ArcRotateCamera,MeshBuilder,PBRMaterial,Vector3} from '@babylonjs/core';
 import {outlineMaterial} from '../src/character-outlines.js';
-import {SLIT,createArmOver,thingIn} from '../src/v03/rika-new/arm-over.js';
+import {SLIT,createArmOver,slitOf,thingIn} from '../src/v03/rika-new/arm-over.js';
+import {createForgeBench} from '../src/v03/forge-bench.js';
 import {attachScenes} from '../src/v03/rika-new/stage.js';
 import {newRikaPlayer,newRikaStage,newRikaStep} from './helpers/new-rika-stage.js';
 
@@ -54,4 +55,24 @@ test('a line of its own for whoever has something of his own in it; everybody el
  assert.notEqual(own,plain);assert.equal(outlineMaterial(scene,'painted-hero',more),own);assert.equal(outlineMaterial(scene,'painted-hero'),plain);assert.equal(own.name,plain.name);assert.ok(!text.includes('uniform vec4 u;'));
  const v=own.shaderPath.vertexSource;assert.ok(v.indexOf('uniform vec4 u;')<v.indexOf('void main')&&v.endsWith('gl_Position.z+=u.x;}'));assert.equal(v.replace('uniform vec4 u;\n','').replace('gl_Position.z+=u.x;',''),text);assert.ok(own.options.attributes.includes('armAt')&&own.options.uniforms.includes('u')&&!plain.options.uniforms.includes('u'));
  assert.doesNotThrow(()=>createArmOver().from(undefined));
+});
+// 2026-12-31, main and the filmer: on the anvil lay her hilt with a stub of steel, and the hammer fell on the bare face of it. The bench draws a copy of the worn sword in the worn sword's own paint, and the paint was told of the sheath.
+test('the smith’s bench has the whole blade, whether she wears the sword put away or has it in her hand; its line too, and the worn one is what it was',async t=>{
+ const st=newRikaStage();t.after(()=>st.release());const p=await newRikaPlayer(st,{newRika:true}),sword=p.played.rika.puppet.body.sword,step=n=>{for(let i=0;i<n;i++)newRikaStep(st,[p],1/60);},camera=new ArcRotateCamera('bench',.6,1.1,11,new Vector3(2,1,5),st.scene),canvas={getBoundingClientRect:()=>({left:0,top:0,width:1280,height:720})};
+ // how long a sword is drawn, and how far its blade reaches from the guard: in its own measure along y, the guard at .5
+ const drawn=mesh=>{const P=mesh.getVerticesData('position'),slit=slitOf(mesh);let low=9,high=-9,whole=9;for(let i=0;i<P.length;i+=3){const y=thingIn(slit,P[i],P[i+1],P[i+2])[1];low=Math.min(low,y);high=Math.max(high,y);whole=Math.min(whole,P[i+1]);}return {blade:SLIT.root-low,all:high-low,whole:SLIT.root-whole};};
+ const bench=()=>{const b=createForgeBench({scene:st.scene,camera,canvas,piece:{mesh:sword},itemId:null,slot:'sword'});try{const steel=st.scene.getMeshByName('v03-forge-piece-surface'),line=st.scene.getMeshByName('v03-forge-piece-ink')??st.scene.getMeshByName('v03-forge-piece-surface-ink');assert.ok(steel&&line);assert.equal(steel.geometry,sword.geometry);return [{...drawn(steel),long:drawn(steel).all*steel.scaling.y},drawn(line)];}finally{b.dispose();}};
+ step(60);const away=drawn(sword);assert.ok(away.blade<.05&&away.whole>1,'she wears it put away: '+JSON.stringify(away));
+ const check=what=>{const [steel,line]=bench();assert.ok(Math.abs(steel.blade-steel.whole)<1e-9,`${what}: ${steel.blade.toFixed(3)} of ${steel.whole.toFixed(3)} of the blade lie on the anvil`);assert.ok(Math.abs(line.blade-line.whole)<1e-9,what+': its line');assert.ok(steel.long>.6,'as long as a sword lies there: '+steel.long.toFixed(2)+' m');};
+ check('put away');p.guard('ochs_left');step(50);assert.ok(drawn(sword).blade>1,'drawn');check('in her hand');assert.deepEqual(drawn(sword).blade,drawn(sword).whole);
+});
+test('the paint asks whose the mesh is: the sword she holds ends at the mouth of its sheath, a copy in the same paint does not, and a second one goes by its own',()=>{
+ const st=newRikaStage();try{const {scene}=st,engine=scene.getEngine(),camera=new ArcRotateCamera('eye',.6,1.1,11,new Vector3(2,1,5),scene);scene.activeCamera=camera;scene.updateTransformMatrix(true);const two=Object.getOwnPropertyDescriptor(engine,'webGLVersion');Object.defineProperty(engine,'webGLVersion',{value:2,configurable:true});
+  try{const paint=new PBRMaterial('steel',scene),[hers,his,copy]=['hers','his','copy'].map(name=>{const m=MeshBuilder.CreateBox(name,{size:1},scene);m.material=paint;return m;}),a=createArmOver(),b=createArmOver();a.hold(hers);b.hold(his);a.hers.slit.set([.1,.5,.2,0,.01,.02,.3,.5]);
+   const plugin=paint.pluginManager.getPlugin('MoonforestArmOver'),told=mesh=>{const got={};plugin.hardBindForSubMesh({updateFloat4(name,...v){got[name]=v;}},scene,engine,mesh.subMeshes[0]);return got;};
+   assert.ok(Math.abs(told(hers).thingMouth[1]-.5)<1e-6);assert.ok(Math.abs(told(hers).thingSlit[3]-.5)<1e-6);for(const other of [his,copy])assert.ok(told(other).thingSlit[3]<-900,other.name+' is whole');assert.deepEqual(told(copy).armNape.slice(3),[0],'and no nearer than it is');
+   assert.equal(slitOf(hers)[7],.5);assert.ok(slitOf(copy)[7]<-900&&slitOf(null)[7]<-900);
+   b.hers.slit.set([0,.3,0,0,.01,.02,.3,.5]);assert.ok(Math.abs(told(his).thingMouth[1]-.3)<1e-6);assert.ok(Math.abs(told(hers).thingMouth[1]-.5)<1e-6);a.letGo();assert.ok(told(hers).thingSlit[3]<-900);
+  }finally{if(two)Object.defineProperty(engine,'webGLVersion',two);else delete engine.webGLVersion;}
+ }finally{st.release();}
 });
