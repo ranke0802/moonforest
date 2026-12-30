@@ -63,9 +63,12 @@ void main(){
 }`);
 const SIZE=1024;
 const THIN=.15;   // a slim stem's shade is still seen: it ties the shade of the crown to its tree
+// On the way to the forest road the game turns the light, a little in every frame (plains-boundary-atmosphere.js). A dot of this picture is 28 cm wide: below one degree even the tip of the tallest tree's shade moves by no more than half of one.
+// So it is laid anew at every full degree, and once more when the light has come to rest; a turn asks only where each shade lies now, what stands there stays.
+const DEGREE=Math.cos(Math.PI/200),REST=.25;   // a little below one, so that two steps of half a degree are enough
 export function createShade({scene,engine,map,light}){
  if(!(engine.webGLVersion>=2)||!map?.terrain?.heightAt)return null;
- const terrain=map.terrain,span=terrain.size??288,half=span/2,crowns=[],solids=[],dir=light.sun.toward,laid=new Vector3();let own=null,stale=true,due=false,ready=false,disposed=false,wait=0,count=0,known=-1;
+ const terrain=map.terrain,span=terrain.size??288,half=span/2,crowns=[],solids=[],dir=light.sun.toward,laid=new Vector3(),seen=new Vector3();let own=null,still=0,stale=true,due=false,ready=false,disposed=false,wait=0,count=0,known=-1;
  // the height of the land, 16 bits in two bytes
  const G=Math.min(256,(terrain.subdivisions??160)+1),step=span/(G-1),px=new Uint8Array(G*G*4);let lo=Infinity,hi=-Infinity;const H=new Float32Array(G*G);
  for(let j=0;j<G;j++)for(let i=0;i<G;i++){const h=terrain.heightAt(-half+i*step,half-j*step);H[j*G+i]=h;if(h<lo)lo=h;if(h>hi)hi=h;}const range=Math.max(.01,hi-lo);
@@ -78,18 +81,28 @@ export function createShade({scene,engine,map,light}){
   const m=new ShaderMaterial(name,scene,{vertexSource:VERTEX,fragmentSource:FRAGMENT},{attributes:['position','body','form','field'],uniforms:['land','toward','grid','crowns'],samplers:['heights','tile'],needAlphaBlending:true});
   m.backFaceCulling=false;m.disableDepthWrite=true;m.alphaMode=Constants.ALPHA_MULTIPLY;m.setVector4('land',new Vector4(-half,-half,1/span,half));m.setVector4('grid',new Vector4(G,1/step,lo,range));m.setTexture('heights',heights);m.setTexture('tile',light.tile);m.setFloat('crowns',name==='look-shade-crowns'?1:0);mesh.material=m;target.renderList.push(mesh);return mesh;
  };
- const crownMesh=make('look-shade-crowns'),solidMesh=make('look-shade-solids'),both=[crownMesh,solidMesh];
+ const fields=new Map(),crownMesh=make('look-shade-crowns'),solidMesh=make('look-shade-solids'),both=[crownMesh,solidMesh];
  function lay(mesh,list){
-  const n=list.length;mesh.setEnabled(n>0);if(!n){mesh.thinInstanceCount=0;return;}
-  const matrix=new Float32Array(n*16),body=new Float32Array(n*4),form=new Float32Array(n*4),field=new Float32Array(n*4),ax=-dir.x/Math.max(.2,dir.y),az=-dir.z/Math.max(.2,dir.y);
+  const n=list.length;mesh.setEnabled(n>0);fields.set(mesh,null);if(!n){mesh.thinInstanceCount=0;return;}
+  const matrix=new Float32Array(n*16),body=new Float32Array(n*4),form=new Float32Array(n*4),field=new Float32Array(n*4);
   list.forEach((b,i)=>{
    matrix[i*16]=matrix[i*16+5]=matrix[i*16+10]=matrix[i*16+15]=1;body.set([b.x,b.y,b.z,b.type],i*4);form.set([b.rx,b.ry,b.rz,b.last],i*4);
-   // where its shade can lie: from its foot to the end of the longest ray, and room for its girth, its lumps and a slope
-   const g=b.ground,wide=Math.hypot(b.rx,b.rz)*(b.type===0?1.5:1)+.6,low=Math.max(0,b.y-b.ry-g),high=b.y+b.ry*(b.type===3?2:1)*(b.type===0?1.35:1)-g+2.2,x0=Math.min(b.x+ax*low,b.x+ax*high)-wide,x1=Math.max(b.x+ax*low,b.x+ax*high)+wide,z0=Math.min(b.z+az*low,b.z+az*high)-wide,z1=Math.max(b.z+az*low,b.z+az*high)+wide;
-   field.set([x0,z0,x1-x0,z1-z0],i*4);
   });
-  mesh.thinInstanceSetBuffer('matrix',matrix,16,true);mesh.thinInstanceSetBuffer('body',body,4,true);mesh.thinInstanceSetBuffer('form',form,4,true);mesh.thinInstanceSetBuffer('field',field,4,true);
+  aim(list,field);fields.set(mesh,field);
+  mesh.thinInstanceSetBuffer('matrix',matrix,16,true);mesh.thinInstanceSetBuffer('body',body,4,true);mesh.thinInstanceSetBuffer('form',form,4,true);mesh.thinInstanceSetBuffer('field',field,4,false);
  }
+ // where its shade can lie: from its foot to the end of the longest ray, and room for its girth, its lumps and a slope
+ function aim(list,field){
+  const ax=-dir.x/Math.max(.2,dir.y),az=-dir.z/Math.max(.2,dir.y);
+  for(let i=0;i<list.length;i++){
+   const b=list[i];
+   const g=b.ground,wide=Math.hypot(b.rx,b.rz)*(b.type===0?1.5:1)+.6,low=Math.max(0,b.y-b.ry-g),high=b.y+b.ry*(b.type===3?2:1)*(b.type===0?1.35:1)-g+2.2,x0=Math.min(b.x+ax*low,b.x+ax*high)-wide,x1=Math.max(b.x+ax*low,b.x+ax*high)+wide,z0=Math.min(b.z+az*low,b.z+az*high)-wide,z1=Math.max(b.z+az*low,b.z+az*high)+wide;
+   field[i*4]=x0;field[i*4+1]=z0;field[i*4+2]=x1-x0;field[i*4+3]=z1-z0;
+  }
+ }
+ // The light has turned: every shade lies elsewhere, the bodies are the same.
+ function turned(mesh,list){const field=fields.get(mesh);if(!field)return;aim(list,field);mesh.thinInstanceBufferUpdated('field');}
+ function turn(){laid.copyFrom(dir);still=0;due=true;turned(crownMesh,crowns);turned(solidMesh,solids);}
  const heightAt=(x,z)=>terrain.heightAt(x,z)??0,crown=(x,y,z,reach,foot,top,thick)=>crowns.push({type:0,x,y:y+(foot+top)/2,z,rx:reach,ry:Math.max(.2,(top-foot)/2),rz:reach,last:thick,ground:y}),post=(x,y,z,r,h)=>solids.push({type:2,x,y:y+h/2,z,rx:r*.86,ry:h/2,rz:r*.86,last:0,ground:y});
  function gather(){
   crowns.length=solids.length=0;
@@ -112,9 +125,10 @@ export function createShade({scene,engine,map,light}){
   dirty(){stale=true;},
   update(dt){
    if(disposed)return;if((wait-=dt)<0){wait=1;if((map.placements?.length??0)!==known)stale=true;}
-   // the picture quality turns the light (scene-lighting.js): then all of it lies the other way
-   if(!stale&&(laid.x!==dir.x||laid.y!==dir.y||laid.z!==dir.z))stale=true;
-   if(stale){stale=false;due=true;laid.copyFrom(dir);gather();}
+   if(stale){stale=false;due=true;laid.copyFrom(dir);still=0;gather();}
+   // the picture quality turns the light (scene-lighting.js), and the way to the forest road does
+   else if(laid.x!==dir.x||laid.y!==dir.y||laid.z!==dir.z){still=seen.x===dir.x&&seen.y===dir.y&&seen.z===dir.z?still+dt:0;if(still>=REST||Math.abs(laid.y-dir.y)>.005||laid.x*dir.x+laid.z*dir.z<DEGREE*Math.hypot(laid.x,laid.z)*Math.hypot(dir.x,dir.z))turn();}
+   seen.copyFrom(dir);
    if(!due)return;for(const mesh of both)mesh.material.setVector3('toward',dir);
    for(const mesh of both)if(mesh.isEnabled()&&!mesh.material.isReady(mesh,true))return;
    target.render(false);due=false;if(!ready){ready=true;light.setShade(place);}

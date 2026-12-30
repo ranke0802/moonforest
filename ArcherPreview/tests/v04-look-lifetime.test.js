@@ -79,7 +79,7 @@ test('the moon comes down in the cave where its three cones stood, and gives the
 });
 test('the light that turns with the picture quality lays the shade anew, and nothing else does',()=>{
  setupLook({store:store(),search:''});const {engine,scene,camera,map}=world(),look=createLook({scene,engine,camera,map,parts:[]});look.mapChanged();let laid=0;const spots=look.ctx.shade;look.update(.016);
- const mesh=scene.getMeshByName('look-shade-crowns'),put=mesh.thinInstanceSetBuffer;mesh.thinInstanceSetBuffer=function(kind,...rest){if(kind==='field')laid++;return put.call(this,kind,...rest);};
+ const mesh=scene.getMeshByName('look-shade-crowns'),put=mesh.thinInstanceSetBuffer;mesh.thinInstanceSetBuffer=function(kind,...rest){if(kind==='field')laid++;return put.call(this,kind,...rest);};const renew=mesh.thinInstanceBufferUpdated;mesh.thinInstanceBufferUpdated=function(kind){if(kind==='field')laid++;return renew.call(this,kind);};
  for(let i=0;i<20;i++)look.update(.016);assert.equal(laid,0);map.lighting.key.direction=new Vector3(.4,-1,.3);for(let i=0;i<5;i++)look.update(.016);assert.equal(laid,1);
  assert.ok(Math.abs(look.ctx.sun.toward.length()-1)<1e-6&&look.ctx.sun.toward.x<0);assert.ok(spots.count>0);look.dispose();disposeLook();engine.dispose();
 });

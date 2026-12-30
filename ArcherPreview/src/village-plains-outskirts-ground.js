@@ -24,7 +24,9 @@ export function isVillagePlainsOutskirtsGround(config){return config?.surfaceSty
 // 0.4, where the new look of the land is worn (v03/look): this piece comes without its file (1.3 MB, 5.9 MB on the graphics chip). Its net is that of v03/village-plains-vista.js anyhow, and the new ground
 // paints it together with the village's. Given back: a container as the loader makes one, with one empty triangle in it that weaveGround() fills.
 export function bareVista(scene){
- const container=new AssetContainer(scene),mesh=new Mesh('village-plains-outskirts-ground',scene),data=new VertexData();data.positions=[0,0,0,0,0,0,0,0,0];data.normals=[0,1,0,0,1,0,0,1,0];data.uvs=[0,0,0,0,0,0];data.indices=[0,1,2];data.applyToMesh(mesh);
+ const container=new AssetContainer(scene),own=scene.onDisposeObservable.observers.at(-1),dispose=container.dispose.bind(container),mesh=new Mesh('village-plains-outskirts-ground',scene),data=new VertexData();data.positions=[0,0,0,0,0,0,0,0,0];data.normals=[0,1,0,0,1,0,0,1,0];data.uvs=[0,0,0,0,0,0];data.indices=[0,1,2];data.applyToMesh(mesh);
+ // Babylon 9.31 leaves the listener its container hangs on the scene there for good; it goes with the container (as map-container.js does it for those it reads).
+ container.dispose=()=>{scene.onDisposeObservable.remove(own);dispose();};
  mesh.material=new StandardMaterial('village-plains-outskirts-ground',scene);container.meshes.push(mesh);container.materials.push(mesh.material);container.removeAllFromScene();return container;
 }
 
