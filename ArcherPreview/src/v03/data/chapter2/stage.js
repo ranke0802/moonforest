@@ -22,53 +22,56 @@ export const STAGE_SETS=Object.freeze({
  // it gets, metres a second, and how quickly.
  leave:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[-.345,1.27,0,.955]},pose:{e:'bench'},look:{e:'out'},cam:'away',ride:Object.freeze({from:0,again:0,aside:.33,off:Object.freeze({speed:1.15,rate:.75})})}),
  // A year later at the edge of the trees by the same road: she stands where the warrior's driver sees her (story.js omenSpot).
- watch:Object.freeze({at:{x:0,z:0},yaw:0,play:'act4b-wolves',people:{e:[0,0,0]},look:{e:'out'},ride:Object.freeze({from:17.9,again:12,edge:true,at:Object.freeze({over:15.5,far:10.5,near:8.3})})}),
+ watch:Object.freeze({at:{x:0,z:0},yaw:0,play:'act4b-wolves',/* the stack of wood right before the horse as it goes up */hide:Object.freeze(['grove-gate-wood']),people:{e:[0,0,0]},look:{e:'out'},ride:Object.freeze({from:17.9,again:12,edge:true,at:Object.freeze({over:15.5,far:10.5,near:8.3})})}),
  // Inside the gate, on the road, clear of its open leaves (the gatehouse of 2026-12-24 stands at z 55.2 and they swing in to 52: until then a
  // leaf stood between the two of them, and the next scene was filmed from inside it): the evening of the first fight. His hurt arm is the left, on the far side from the
  // camera: she kneels there (act1.js), and both faces are seen over it.
- /* out: where the sun of her first evening goes down (hung there for `dusk`: plays/sky-hung.js) */gate:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(0),out:deg(-121),side:1,play:'sky-only',people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},cams:{ej:{eye:[.30,-.95,1.02],aim:[-.10,.52,.70],drift:.03},
+ /* out: where the sun of her first evening goes down (hung there for `dusk`: plays/sky-hung.js) */gate:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(0),out:deg(-121),side:1,play:'sky-only',people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},cams:{/* past him to her, nothing of him before her (until 2026-12-30 his shoulder lay over a third of her breast) */ej:{eye:[-.62,-1.50,1.25],aim:[.10,.45,.80],drift:.03},
   // The ribbon on his left arm: over her shoulder with his face, then past the arm to hers.
   ribbon:{eye:[-.92,-.46,.74],aim:[.30,.40,.62],drift:.02},ribbon2:{eye:[-.72,-.80,.86],aim:[.30,.38,.66],drift:.02},
   // Her hands on the wound: past her, both of them whole. The common one stood behind his shoulder plate here.
   hands:{eye:[-.62,-.86,1.12],aim:[.14,.30,.64],drift:.02},
   // Both of them against the low sun (c2-meet).
   dusk:{eye:[3.72,1.44,1.02],aim:[-.2,.32,1.00],drift:.01,sun:Object.freeze([-121,8.3])}}}),
- gateHalian:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(180),side:1,people:{j:[1.2,.2,-70],e:[.1,.5,-60],h:[-1.3,-.2,75]},look:{e:'h',j:'h',h:'j'},cams:{boots:{eye:[-2.25,-1.15,.50],aim:[-.95,.05,.14],drift:.02}}}),
+ gateHalian:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(180),side:1,people:{j:[1.2,.2,-70],e:[.1,.5,-60],h:[-1.3,-.2,75]},look:{e:'h',j:'h',h:'j'},cams:{/* his boots, and Joachim's behind them; Elena stood behind his legs */boots:{eye:[-1.70,-1.50,.46],aim:[-1.00,-.05,.20],drift:.02}}}),
  // The palisade at night: before the gate, looking out.
- gateNight:Object.freeze({at:{x:-1.0,z:60.2},yaw:deg(0),out:deg(0),side:1,clear:16,people:{e:[.55,0,-70],j:[-.55,.1,70]},look:{e:'j',j:'e'}}),
+ gateNight:Object.freeze({at:{x:-1.0,z:60.2},yaw:deg(0),out:deg(0),side:1,clear:16,people:{e:[.55,0,-70],j:[-.55,.1,70]},look:{e:'j',j:'e'},cams:{
+  // Both of them in profile, neither turned away, the night before them; and from out there, both faces, the palisade behind them.
+  wide:{eye:[-.10,-3.60,1.70],aim:[0,.05,1.06],drift:.03},two:{eye:[0,3.10,1.55],aim:[0,.05,1.20],drift:.03}}}),
  // The same place: she ties the ribbon on his arm, both on their feet (summer.js TYING). Where they stand and the lens are those of ward2 as she
  // ties it there (act3.js c2-water), measured on their bodies: change both or neither.
  gateTie:Object.freeze({at:{x:-1.0,z:60.2},yaw:deg(0),side:1,clear:16,people:{e:[.54,.74,184],j:[.5,.05,-85]},pose:{e:'tieStand',j:'giveArm'},look:{e:'arm',j:'e'},cam:'hands',cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03}}}),
  // In the ward: the boy on the cot at its end (village-works.js restPlaces 2), she on her knees at his right, Jena beyond its foot. breast, rise: how her hands lie on him.
  cot:Object.freeze({at:{x:COT.x,z:COT.z},yaw:COT.yaw,side:-1,needs:'ward',people:{g:[-.09,-.36,0],e:[-.75,-.32,90],n:[.66,1.15,202]},pose:{e:'tendBed',g:'abed'},look:{e:'g',n:'g'},breast:.03,rise:.064,clear:7,cams:{
   // Until 2026-12-28 Jena stood between the lens and the two of them. Now she is at the foot of it, to their side: past her the bed and who kneels there.
-  wide:{eye:[-.36,2.80,1.50],aim:[.02,-.10,.80],drift:.03},boy:{eye:[.50,.14,1.04],aim:[-.14,-.44,.66],drift:.03},e:{eye:[.66,-.13,1.14],aim:[-.42,-.46,.75],drift:.02},hands:{eye:[.74,-.22,1.20],aim:[-.18,-.40,.68],drift:.02},/* She has turned from the bed, not to be seen crying: a little above her eyes, the two of them behind her. From below with her head bowed to the bed her chin lay on the collar and she had no neck (user 2026-12-29, twice) */n:{eye:[.23,2.80,1.47],aim:[.66,1.10,1.29],drift:.02}}}),
+  // (2026-12-30: from the other side of the bed: she who speaks here showed her back, a third of the picture high.)
+  wide:{eye:[1.80,-.35,1.55],aim:[.08,.35,1.04],fov:.80,drift:.02},boy:{eye:[.50,.14,1.04],aim:[-.14,-.44,.66],drift:.03},e:{eye:[.66,-.13,1.14],aim:[-.42,-.46,.75],drift:.02},hands:{eye:[.74,-.22,1.20],aim:[-.18,-.40,.68],drift:.02},/* She has turned from the bed, not to be seen crying: a little above her eyes, the two of them behind her. From below with her head bowed to the bed her chin lay on the collar and she had no neck (user 2026-12-29, twice) */n:{eye:[.23,2.80,1.47],aim:[.66,1.10,1.29],drift:.02}}}),
  // Late that afternoon at the apothecary's counter, the pot over its fire beside her: the water she cannot get right.
  kettle:Object.freeze({at:{x:-4.92,z:-2.36},yaw:APOTHECARY.yaw,side:1,people:{e:[-.52,0,46],n:[.50,.05,-66]},look:{e:'n',n:'e'},cams:{
   two:{eye:[-.02,2.60,1.62],aim:[.02,0,1.18],drift:.03},e:{eye:[.06,1.22,1.50],aim:[-.58,-.05,1.32],drift:.02},n:{eye:[-.46,1.30,1.56],aim:[.48,.02,1.34],drift:.02}}}),
  // The sickroom's front.
- ward:Object.freeze({at:{x:-3.4,z:-1.4},yaw:deg(180),side:1,people:{e:[0,0,160]},look:{e:'out'},out:deg(0),stay:['herbalist']}),
+ ward:Object.freeze({at:{x:-3.4,z:-1.4},yaw:deg(180),side:1,people:{e:[0,0,160]},look:{e:'out'},out:deg(0),stay:['herbalist'],/* she and Jena at her stall behind her, the well out of the picture */cams:{wide:{eye:[.45,-3.00,1.68],aim:[.35,.20,1.10],drift:.03}}}),
  ward2:Object.freeze({at:{x:-3.2,z:-1.2},yaw:deg(180),side:1,people:{e:[-.5,0,85],j:[.5,.05,-85]},look:{e:'j',j:'e'},cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03},palms:{eye:[.74,-.74,1.64],aim:[-.10,.03,1.28],drift:.03}}}),
  // The plains, a few steps from where the road from the village comes in: they stand beside it as he speaks of the horse (E23).
  roadside:Object.freeze({at:{x:-84.2,z:-31.6},yaw:deg(63),out:deg(63),side:-1,people:{e:[.52,0,-68],j:[-.52,.08,72]},look:{e:'j',j:'e'}}),
  // Up in the bell tower: its boards are 5.82 m up, a rail on every side.
  // hide: the rope that is let down to the ground for the guards (militia-arms.js) went right through the picture, between the two (seen 2026-12-25).
- tower:Object.freeze({at:TOWER,y:5.84,hide:Object.freeze(['v04-bell-rope']),/* hangs the moon */play:'act12-moon',bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.04],hands:[1.40,1.26]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
+ tower:Object.freeze({at:TOWER,y:5.84,hide:Object.freeze(['v04-bell-rope']),/* hangs the moon */play:'act12-moon',bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.04],/* its rope ends at 1.11 */hands:[1.27,1.15]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
   // From outside, over the points of the palisade, the moon beside the roof (cams {moon}: plays/act12-moon.js hangs it there).
   // Every other picture up here is taken from inside or over the rails: none of them may cut the two in half.
-  cams:{moonwide:{eye:[-3.55,6.1,-1.35],aim:[1.05,1.12,1.95],drift:.01,moon:Object.freeze([113,30])},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},two:{eye:[.12,1.95,1.62],aim:[0,0,.72],drift:.02},hands:{eye:[.10,.98,1.12],aim:[-.02,.08,.62],drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},
+  cams:{moonwide:{eye:[-3.55,6.1,-1.35],aim:[1.05,1.12,1.95],drift:.01,moon:Object.freeze([113,30])},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},/* over the rail, which is under the picture */two:{eye:[.10,2.30,2.20],aim:[0,0,.84],fov:.55,drift:.02},/* from his side: she who ties it, her face, his */hands:{eye:[-.55,2.25,2.15],aim:[-.04,.08,.84],fov:.55,drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},
    // As they talk on their feet: from the air before the tower, over the rail, the village behind them; nothing stands before either (the author 2026-12-30: "컷씬 중에 물체에 가리는건 최대한 지양해줘"). moonwide is for a moment without words.
    stand:{eye:[-.05,2.9,1.75],aim:[-.05,0,1.40],fov:.5,drift:.02},
    // Seated, both faces near, neither looking at the other (c2-moon "평생이면요?").
    both:{eye:[-.06,1.16,.87],aim:[-.06,.03,.76],drift:.02},
    // Seated: past her to him, his face, hers.
    eside:{eye:[1.05,.62,.98],aim:[-.02,-.02,.70],drift:.02},jsit:{eye:[.10,1.0,.98],aim:[-.42,.04,.76],drift:.02},esit:{eye:[.02,.98,.94],aim:[.32,-.06,.70],drift:.02},
-   // She rings; he sleeps on.
-   bell:{eye:[-1.10,-.44,1.50],aim:[.05,-.29,1.29],drift:.02}}}),
+   // She rings and looks down at him, who sleeps on: from where he sits, up to her face. (Until 18:52 on 2026-12-30 from beside her, the rope at the height of her eyes: her own sleeve lay before her face.)
+   bell:{eye:[-.72,.14,.96],aim:[.09,-.38,1.36],fov:.62,drift:.02}}}),
  council:Object.freeze({at:{x:.4,z:45.0},yaw:deg(180),side:1,people:{j:[.85,-.55,-14],e:[-.85,-.10,24],c:[.1,1.25,180],h:[2.45,.35,-118]},look:{e:'c',j:'c',c:'j',h:'j'},cams:{j:{eye:[.60,.80,1.62],aim:[.88,-.55,1.50]},wide:{eye:[-1.1,-4.3,2.35],aim:[.35,.2,.95],drift:.02},
   // The chief and Joachim apart from the rest, and Halian behind them, nearer than they think.
   aside:{eye:[-.55,-1.55,1.62],aim:[1.0,.55,1.36],drift:.02}}}),
- backs:Object.freeze({at:{x:-.4,z:47.6},yaw:deg(0),out:deg(0),side:1,people:{j:[.35,.9,0],h:[-.75,-.6,15]},look:{j:'h',h:'out'}}),
+ backs:Object.freeze({at:{x:-.4,z:47.6},yaw:deg(0),out:deg(0),side:1,people:{j:[.35,.9,0],h:[-.75,-.6,15]},look:{j:'h',h:'out'},/* he speaks over his shoulder: from before him, Halian behind him, both faces */cams:{wide:{eye:[-1.60,2.00,1.60],aim:[-.15,.25,1.32],drift:.03}}}),
  // The shaman's camp in the rain: Halian over the jars, the two of them behind him.
  camp:Object.freeze({at:{x:3.0,z:3.7},yaw:deg(35),out:deg(35),side:-1,people:{h:[.95,.85,-20],j:[-.62,-.35,12],e:[.15,-.62,10]},look:{e:'h',j:'h',h:'down'},reach:1.1}),
  // The last evening (road), the dart, her run to him, the torches, farewell: stage-act3.js.
@@ -80,7 +83,9 @@ export const STAGE_SETS=Object.freeze({
  // Seen from right above, her face the right way up and over the words, her length away into the leaves.
  woods:Object.freeze({at:{x:2.2,z:5.4},yaw:deg(30),side:1,people:{e:[0,0,152]},pose:{e:'lyingWake'},cams:{high:{eye:[.10,-1.05,4.3],aim:[.10,-.42,0],drift:.02},high2:{eye:[-.10,-.32,1.95],aim:[-.10,.06,.1],drift:.02}}}),
  // The heart of the cave: the way in is ahead, the stone bed behind her, and he on it: it is him she stands before.
- altar:Object.freeze({at:{x:29,z:-26},needs:'cave-15-resurrection-altar',yaw:deg(0),side:-1,people:{e:[0,-1.4,0],r:[0,2.6,180],j:[0,-13.55,270,2.12]},pose:{j:'lying'},look:{e:'r'},cams:{wide:{eye:[1.3,7.1,1.92],aim:[0,.6,.92],drift:.03},him:{eye:[1.0,.75,1.58],aim:[.42,-6,1.5],drift:.03},e:{eye:[.75,-.31,1.50],aim:[0,-1.4,1.30],drift:.03},r:{eye:[-.62,1.12,1.50],aim:[.02,2.6,1.40],drift:.03},stance:{eye:[-1.15,-.75,.62],aim:[.12,2.5,.92],drift:.03,hem:1.02},
+ altar:Object.freeze({at:{x:29,z:-26},needs:'cave-15-resurrection-altar',yaw:deg(0),side:-1,people:{e:[0,-1.4,0],r:[0,2.6,180],j:[0,-13.55,270,2.12]},pose:{j:'lying'},look:{e:'r'},cams:{wide:{eye:[1.3,7.1,1.92],aim:[0,.6,.92],drift:.03},him:{eye:[1.0,.75,1.58],aim:[.42,-6,1.5],drift:.03},e:{eye:[.75,-.31,1.50],aim:[0,-1.4,1.30],drift:.03},/* down to her belt, where she puts the sword away */r:{eye:[-.62,1.12,1.50],aim:[.02,2.6,1.30],fov:.64,drift:.03},stance:{eye:[-1.15,-.75,.62],aim:[.12,2.5,.92],drift:.03,hem:1.02},
+  // Nearer to her as it goes on (c2-fear: until 2026-12-30 five lines were one and the same picture of her): her face, from the other side; and with her hand held out, the stone behind her.
+  enear:{eye:[.47,-.50,1.47],aim:[0,-1.4,1.36],fov:.52,drift:.03},eside:{eye:[-.60,-.44,1.46],aim:[.02,-1.4,1.34],fov:.56,drift:.03},begs:{eye:[.95,2.6,1.60],aim:[-.03,-1.5,1.20],fov:.50,drift:.03},
   // Her face as she looks at him on the stone, before anybody has come (the first two lines of c2-rika were said to her back).
   eface:{eye:[.42,-2.80,1.46],aim:[0,-1.4,1.36],fov:.56,drift:.03},
   // His hand on the stone (act4.js c2-fear): no change of set in the middle of the fight.
@@ -93,10 +98,12 @@ export const STAGE_SETS=Object.freeze({
  altarFall:Object.freeze({at:{x:29,z:-34.2},needs:'cave-15-resurrection-altar',floor:true,yaw:deg(180),side:-1,people:{e:[0,1.02,180],r:[1.1,-.35,-39],j:[0,5.35,90,2.12]},pose:{j:'lying'},cams:{low:{eye:[-3.3,-.75,.81],aim:[-.05,2.05,.74],fov:.74,drift:.02},
   // Her face and the hand that does not reach the step, from right above; the same nearer, as she calls (until 2026-12-30 from beside her, where the hood hid her face).
   high:{eye:[-.10,.84,1.62],aim:[.02,1.42,.15],fov:.62,drift:.02},
+  // She who has watched it, from beside her pillar (where the next set has her too: stage-act4b.js laidBeside).
+  vface:{eye:[-3.20,.92,1.55],aim:[-4.42,1.86,1.36],fov:.50,drift:.02},vnear:{eye:[-3.36,1.02,1.53],aim:[-4.42,1.87,1.42],fov:.46,drift:.02},
   // Vivian's suppressor to the right of the altar (suppressor.js).
   device:{eye:[-2.6,-.9,1.7],aim:[-8.7,4.4,1.55],drift:.03},
   // Tried in the game on phone and PC (2026-12-25): Rika whole with her on the floor; her face and the hand; him on the stone.
-  rikaLow:{eye:[-4.0,.2,1.3],aim:[.5,.5,.5],drift:.02},pleaLow:{eye:[-.22,1.00,1.34],aim:[-.06,1.48,.15],fov:.62,drift:.02},stoneLow:{eye:[-2.4,1.8,2.9],aim:[.1,5.35,1.95],drift:.02}}}),
+  rikaLow:{eye:[-4.0,.2,1.3],aim:[.5,.5,.5],drift:.02},/* she who speaks down to her, seen from where Elena's head lies */rikaUp:{eye:[.35,1.85,1.26],aim:[1.03,-.35,1.31],fov:.52,drift:.02},pleaLow:{eye:[-.22,1.00,1.34],aim:[-.06,1.48,.15],fov:.62,drift:.02},stoneLow:{eye:[-2.4,1.8,2.9],aim:[.1,5.35,1.95],drift:.02}}}),
  // The stone bed in the inner room: she has climbed up beside him (the Fallen Saint's body, whose skirt is the wider one).
  room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.06,-.37,0]},breast:.20,rise:.14,pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
  ...ACT12_SETS,...STREAM_SETS,...ACT3_SETS,...ACT4A_SETS,...ACT4B_SETS,

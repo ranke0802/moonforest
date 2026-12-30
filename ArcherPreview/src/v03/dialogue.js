@@ -196,9 +196,10 @@ export function createDialogue({doc,mount=doc.body,later=nextFrame(doc.defaultVi
  let away=null;const LOOK=1000;
  function wait(before){
   // Nobody there to show it: the line at once.
-  let up=false;try{up=onBefore(before)===true;}catch(error){console.warn('[Dialogue] picture before a line',error);}if(!up){show();return;}
-  const mine={at:now(),timer:null};away=mine;typewriter.stop();layer.classList.add('is-away');paintFx.show(null);hideArt();
-  mine.timer=setTimeout(()=>{if(away===mine)arrive(true);},before.seconds*1000);
+  // (onBefore gives true, or a function that says whether the picture is to be seen yet: the words wait for it, some seconds at most)
+  let up=false;try{up=onBefore(before);}catch(error){console.warn('[Dialogue] picture before a line',error);}if(up!==true&&typeof up!=='function'){show();return;}
+  const mine={at:now(),timer:null,more:0};away=mine;typewriter.stop();layer.classList.add('is-away');paintFx.show(null);hideArt();
+  const due=()=>{if(away!==mine)return;if(typeof up==='function'&&!up()&&++mine.more<=50){mine.timer=setTimeout(due,120);return;}arrive(true);};mine.timer=setTimeout(due,before.seconds*1000);
  }
  function arrive(softly){if(!away)return;clearTimeout(away.timer);away=null;layer.classList.remove('is-away');if(!lines)return;layer.classList.toggle('is-soft',softly);show();}
  function step(event){

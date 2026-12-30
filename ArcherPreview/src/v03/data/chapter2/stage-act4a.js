@@ -5,22 +5,22 @@
 const STONE=Object.freeze({at:{x:29,z:-39.5},y:6,floor:true,yaw:0,out:0,side:-1,needs:'cave-15-resurrection-altar',clear:30,play:'act4a-cave'}),BESIDE=Object.freeze({j:[0,-.42,270,2.12],h:[0,.42,270,2.12],v:[-1.76,-.02,90,2.12]});
 const CAVE_CAMS=Object.freeze({
  // From the way in: the stone and who lies on it, she before it, small. Nearer: the four of them.
- far:{eye:[1.55,8.9,3.45],aim:[.10,.6,1.18],drift:.03},over:{eye:[.35,4.15,3.05],aim:[-.06,-.05,2.60],drift:.02},
+ far:{eye:[1.55,8.9,3.45],aim:[.10,.6,1.18],drift:.03},/* from over the two, so that the one behind is seen as well (2026-12-30) */over:{eye:[.10,3.90,3.80],aim:[-.06,-.12,2.50],drift:.02},
  // The black pillar right of the stone (suppressor.js), Vivian before it.
  pillar:{eye:[2.9,6.3,1.62],aim:[8.1,1.3,1.42],drift:.02},
  vface:{eye:[7.0,4.35,1.45],aim:[6.75,2.75,1.35],drift:.02},
  // Her face over his; the same over Halian's, with her hand.
- sleeps:{eye:[-.86,-1.32,2.60],aim:[.62,-.38,2.62],fov:.5,drift:.02},brow:{eye:[-.72,1.86,2.62],aim:[.58,.36,2.50],fov:.5,drift:.02},
+ sleeps:{eye:[-.86,-1.32,2.90],aim:[.62,-.38,2.60],fov:.5,drift:.02},brow:{eye:[-.45,1.85,3.00],aim:[.56,.34,2.50],fov:.54,drift:.02},
  // On the floor before the stone.
  wolf:{eye:[1.05,7.75,.98],aim:[.42,4.70,.62],drift:.02},risen:{eye:[-1.5,18.6,1.95],aim:[.34,6.2,1.16],fov:.42,drift:.02}});
 export const ACT4A_SETS=Object.freeze({
  // c2-lab: the first days with the stone. things: the prayer book and the cup on its edge; figures: whom the play brings, and where [right, ahead, turn, size].
  lab:Object.freeze({...STONE,people:{...BESIDE,e:[.55,4.15,184]},pose:{j:'lying',h:'lying'},look:{e:'j',v:'e'},things:Object.freeze({up:2.125,book:[1.28,.56],turn:.42,cup:[1.05,.66]}),brow:Object.freeze({back:.240,up:.156,side:.046}),beast:Object.freeze({back:.14,up:.13}),
-  figures:Object.freeze({wolf:[-.35,5.25,118],risen:[[-2.25,10.9,174],[-3.35,12.9,168],[.42,11.7,187],[2.05,10.3,184]]}),cams:{...CAVE_CAMS,
+  figures:Object.freeze({wolf:[-.35,5.25,118],risen:[[-2.25,10.9,174],[-3.35,12.9,168],[-.10,11.7,187],[2.05,10.3,184]]}),cams:{...CAVE_CAMS,
    things:{eye:[2.10,1.72,2.60],aim:[.98,.26,2.22],fov:.5,drift:.03}}}),
  // c2-halian: the living one.
  raised:Object.freeze({...STONE,people:{...BESIDE,e:[1.04,.38,270,2.12]},pose:{j:'lying',h:'lying',e:'atHead'},look:{e:'v',v:'h'},brow:Object.freeze({back:.225,up:.120,side:.046}),figures:Object.freeze({ghoul:[-1.42,5.5,8,.79]}),cams:{...CAVE_CAMS,
-   gone:{eye:[-2.1,9.0,1.42],aim:[-.10,4.5,1.12],fov:.58,drift:.02},hip:{eye:[-2.95,6.30,1.10],aim:[-1.48,5.55,.98],fov:.5,drift:.02},
+   gone:{eye:[-.70,9.10,1.45],aim:[.10,4.50,1.14],fov:.60,drift:.02},/* from before him: she who has called him stands beside him, not behind */hip:{eye:[-1.75,7.40,1.18],aim:[-1.12,5.55,1.02],fov:.58,drift:.02},
    // Vivian on the stone, looking down; the two of them on the floor, after it.
    v:{eye:[-.34,1.12,3.40],aim:[-1.76,-.02,3.52],drift:.02},vface:{eye:[1.10,4.85,1.46],aim:[2.45,4.35,1.42],drift:.02},eface:{eye:[.22,5.35,1.32],aim:[.62,3.95,1.30],drift:.02}}}),
  // c2-door (party/plays/act4a-door.js): the inn's guest wing, its door shut, her room over it. The frame: right and left as one looks at the house, metres from its wall, metres over the ground.

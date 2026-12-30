@@ -179,6 +179,7 @@ export const ACT1=Object.freeze({
   ["약초사",0,"요아힘 씨가 매일 밤 쳐요. 오늘도 다들 무사하다고.","Joachim rings it every night. To say that everyone is safe.","ヨアヒムさんが毎晩鳴らすんです。今日もみんな無事だって。","约阿希姆先生每晚都敲。意思是今天大家也都平安。","Đêm nào anh Joachim cũng đánh. Báo rằng hôm nay mọi người vẫn bình an."],
   {cam:"e",e:{face:"worried"}},
   ["엘레나",1,"매일 밤이요? 그럼 그 사람은 언제 자요?","Every night? Then when does he sleep?","毎晩？じゃあ、あの人はいつ寝るんですか？","每晚？那他什么时候睡觉？","Đêm nào cũng vậy? Thế anh ấy ngủ lúc nào?"],
+  {cam:"wide"},
   ["약초사",0,"…그러고 보니, 자는 걸 본 적이 없네요.","…Now that you ask, I’ve never seen him asleep.","…そういえば、寝ているところを見たことがありません。","……这么一说，我还从没见他睡过。","…Nghĩ lại thì tôi chưa từng thấy anh ấy ngủ."],
  ],
  // The morning after (user 2026-12-30: "보초병 치료한 후 아무런 반응이나 이야기 전개 없이 바로 며칠이 지났다로 넘어가는게 매우 어색함"). The two were hurt at the west fence last evening, while he held the gate

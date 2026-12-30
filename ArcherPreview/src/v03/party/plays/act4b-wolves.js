@@ -3,7 +3,8 @@
 // The beasts are the plains' own (authored-monster-runtime.js guest), made as those are, never in the fight, given back with the picture.
 
 // Metres in her own frame, on the way from her to the horse: [ahead, aside] where each comes from, how far from the horse he stops and on which side of it; late: seconds he is behind the first.
-export const PACK=Object.freeze([Object.freeze({from:[-3.4,1.35],stops:[2.35,1.3],late:0}),Object.freeze({from:[-4.6,-1.75],stops:[2.7,-1.5],late:.22}),Object.freeze({from:[-6.2,2.5],stops:[3.3,2.9],late:.46})]);
+// (wide enough of her: the lens is over her shoulder, and none of them fills a fifth of the picture as he comes past it)
+export const PACK=Object.freeze([Object.freeze({from:[-3.4,2.15],stops:[2.35,1.3],late:0}),Object.freeze({from:[-4.6,-3.1],stops:[2.7,-1.5],late:.22}),Object.freeze({from:[-6.2,3.4],stops:[3.3,2.9],late:.46})]);
 // Metres a second, and of the clip at its own pace; seconds: when the horse goes up, how long that takes, when the lens is on her face.
 export const RUSH=Object.freeze({speed:6.4,clip:6.2,rears:.95,rearing:2.1,face:3.4});
 const RUN='Wolf_Run_R5',WATCH='Circle_Watch_R5',KIND='gray-wolf.r1';

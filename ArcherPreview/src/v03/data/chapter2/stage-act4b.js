@@ -10,6 +10,8 @@ export const ACT4B_SETS=Object.freeze({
  // The nights by the stone, that winter (c2-sleepless, party/plays/act4b-vigil.js): the frame and the places are those of `lab` (stage-act4a.js): from the floor of the cave, `ahead` toward the way in; the stone's top 2.12 up.
  // He on it, she on her heels at his head, Vivian at his feet; lamp: between him and her, on the stone.
  vigil:Object.freeze({at:{x:29,z:-39.5},y:6,yaw:0,out:0,side:-1,needs:'cave-15-resurrection-altar',clear:30,play:'act4b-vigil',lamp:Object.freeze([.70,.36,30,2.125]),people:{j:[0,-.42,270,2.12],e:[1,-.36,270,2.12],v:[-1.76,-.02,90,2.12]},pose:{j:'lying',e:'atHead'},look:{e:'j',v:'e'},cam:'all',cams:{
+  // From where the snow comes in: the stone in it, the lamp, the two of them small (the first picture, without a word).
+  above:{eye:[2.8,6.6,9.0],aim:[-.05,-.10,1.75],fov:.56,drift:.03},
   all:{eye:[.62,3.95,3.22],aim:[-.12,-.14,2.62],fov:.58,drift:.02},eface:{eye:[-.30,.66,2.96],aim:[.90,-.32,2.90],fov:.46,drift:.02},vface:{eye:[-.42,1.12,3.46],aim:[-1.74,-.02,3.46],fov:.50,drift:.02},
   // Past his face to hers; her hands and her face, from over his breast.
   sleeps:{eye:[-.86,-1.32,2.60],aim:[.62,-.38,2.62],fov:.5,drift:.02},empty:{eye:[-.32,-.10,3.10],aim:[.84,-.35,2.81],fov:.58,drift:.02}}}),
