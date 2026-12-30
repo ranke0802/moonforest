@@ -13,6 +13,7 @@ import {createCastVisuals} from '../cast-models.js';
 import {createPartyBody} from './party-body.js';
 import {createStageDirector} from './stage-director.js';
 import {STAGE_SETS} from '../data/chapter2/stage.js';
+import {wantsNewRika} from '../rika-new/flag.js';
 // The cave's own models round a place (things {x,z,r}: metres), on its floor as one dark sheet, in the blue of the night: for the picture of a place.
 async function furnish(world,light,{x,z,r=9}){
  const {scene}=world,[{createWitchCaveTerrain},{CAVE_PLACEMENTS},{loadOwnedModel},{initializeVillageMeshopt},{initializeVillageKtx2},{Mesh},{VertexData},{StandardMaterial},{TransformNode}]=await Promise.all([import('../../witch-cave-terrain.js'),import('../../witch-cave-layout.js'),import('../owned-model.js'),import('../../village-meshopt.js'),import('../../village-ktx2.js'),import('@babylonjs/core/Meshes/mesh.js'),import('@babylonjs/core/Meshes/mesh.vertexData.js'),import('@babylonjs/core/Materials/standardMaterial.js'),import('@babylonjs/core/Meshes/transformNode.js')]);
@@ -44,7 +45,7 @@ async function hisSword(world,body,{bare=false,slim=false}={}){
  await Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()]);const base=new URL('/assets/',location.href),config=await (await fetch(new URL('warrior-v3-mobile2k.json',base))).json(),model=await LoadAssetContainerAsync(new URL(config.model,base).href,scene,{pluginOptions:{gltf:{skipMaterials:true}}});
  model.addAllToScene();for(const g of model.animationGroups)g.stop();const actor=new TransformNode('bench-warrior',scene),nodes=[...model.transformNodes,...model.meshes];for(const n of new Set(nodes))if(!n.parent)n.parent=actor;configurePlayerSize(actor,config,{warrior:true});actor.position.set(0,-40,0);
  const sword=nodes.find(n=>n.name==='Golden_Oathblade'),steel=new StandardMaterial('bench-steel',scene);steel.diffuseColor=new Color3(.62,.66,.72);for(const m of [sword,...sword.getChildMeshes()])if(m.getTotalVertices?.())m.material=steel;for(const m of model.meshes)if(m.skeleton)m.isVisible=false;
- const scabbard=createWarriorScabbard({scene,actor,nodes,sword,initialMode:'noncombat',bare});await scabbard.ready;let hers=null;if(slim){const {createSlimSheath}=await import('../rika-new/sheath.js');hers=await createSlimSheath({scene});hers?.hang(scabbard.scabbardAnchor);hers?.size();}
+ const scabbard=createWarriorScabbard({scene,actor,nodes,sword,initialMode:'noncombat',bare});await scabbard.ready;let hers=null;if(slim&&wantsNewRika()){const {createSlimSheath}=await import('../rika-new/sheath.js');hers=await createSlimSheath({scene});hers?.hang(scabbard.scabbardAnchor);hers?.size();}
  actor.computeWorldMatrix(true);const make=()=>createPartySword({scene,actor,scabbard,body,heroAsset:model,heroScale:actor.absoluteScaling.x});
  return {scabbard,hers,own:make(),again(){this.own?.dispose();this.own=make();}};
 }
