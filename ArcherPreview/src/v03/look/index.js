@@ -7,6 +7,7 @@ import * as options from './options.js';
 import {LOOK_FILES} from './files.js';
 import {createSkyLight} from './sky-light.js';
 import {createFinal,finalPossible} from './sky-final.js';
+import {createKept} from './kept-land.js';
 import {createShade} from './sky-shade.js';
 import {createGovernor} from './sky-governor.js';
 import {LEAP,createVeil} from './sky-veil.js';
@@ -39,6 +40,8 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
  function giveWay(dt){const at=ctx.focus(),high=tall(),who=partner(),fought=foe(),known=eye.x===eye.x,from=known?eye:camera.globalPosition,view=known?lens:null;ctx.veil.update(dt,from,at,high,who,fought,view);ctx.rockVeil.update(dt,from,at,high,who,fought,view);}
  // The last pass stays for as long as the look, also while the land is shown as it was: it holds the smoothing of edges.
  const final=finalPossible(engine)&&!engine.getCreationOptions?.().antialias?createFinal({...ctx,season,focus:ctx.focus}):null;
+ // The land kept while the lens rests (kept-land.js): a trial, off without ?reuse=1.
+ const kept=createKept({scene,engine,camera,stamp:options.stamp,ground:(x,z)=>map.terrain?.heightAt?.(x,z)});
  // The two painted rings of the distance (sky-far.js): the same for every map, so they stay with the look.
  const far=map.mountains?createFar({scene,map,light,asset:lookAsset}):null;ctx.far=far;
  const governor=createGovernor({options});
@@ -78,12 +81,12 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
   // Looks at once whether the story has turned the season (otherwise once a second).
   turn,
   // Told by whoever runs the frames: how long the last one took (sky-governor.js).
-  governor,final,mapChanged(){final?.mapChanged(map);build();},
+  governor,final,kept,mapChanged(){kept?.mapChanged();final?.mapChanged(map);build();},
   update(dt){
-   if(disposed)return;if((ask-=dt)<=0){ask=1;turn();}light.update(dt);far?.update();ctx.shade?.update(dt);if(was)giveWay(dt);final?.update(dt,was);
+   if(disposed)return;if((ask-=dt)<=0){ask=1;turn();}light.update(dt);far?.update();ctx.shade?.update(dt);if(was)giveWay(dt);final?.update(dt,was);kept?.update(dt);
    for(let i=0;i<live.length;i++){const row=live[i];if(row.hidden)continue;try{row.part.update?.(dt);}catch(error){say(row.name,'update',error);live.splice(i--,1);try{row.part.dispose?.();}catch{/* gone */}}}
   },
   cost(){return [...live,...(final?[{name:'final',part:final}]:[])].map(row=>({name:row.name,...(row.part.cost?.()??{})}));},
-  dispose(){if(disposed)return;disposed=true;stop();scene.onBeforeRenderObservable.remove(drawing);clear();letGo(true);final?.dispose();governor.dispose();wear(false);far?.dispose();light.dispose();},
+  dispose(){if(disposed)return;disposed=true;stop();scene.onBeforeRenderObservable.remove(drawing);clear();letGo(true);kept?.dispose();final?.dispose();governor.dispose();wear(false);far?.dispose();light.dispose();},
  };
 }
