@@ -7,6 +7,7 @@
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {redrawShell} from '../mesh-simplify.js';
+import {atOnce,inTurn} from './in-turn.js';
 
 const told=(name,flag)=>globalThis[flag]??!new RegExp('[?&]'+name+'=old\\b').test(globalThis.location?.search??'');
 export const newChins=()=>told('chin','moonforestChins');
@@ -80,14 +81,19 @@ function holdOf(mesh,bones){
 // side), so that skull, cheek, jaw and brim lose their facets. The corners that were there stay, and with them the paint. Both sides of a seam give the same place, for it is reckoned from the
 // two ends alone; the outer sides of what is divided stay straight, or a crack would open to the rest. Where the drawn face lies (near: how much, 0..1), the net stays flat under it.
 export const FINER=Object.freeze({most:3000,bulge:.11,clear:.008,full:.024});
-export function finerHead({indices,positions,normals,uvs,joints,weights},hold,near=()=>1){
+export function finerHead(net,hold,near){return atOnce(finerHeadWork(net,hold,near));}
+// The same a little at a time: it may be left for a while wherever it yields (in-turn.js). LEAF: triangles from one such place to the next. The net it is given stays as it is.
+const LEAF=128;
+function* finerHeadWork({indices,positions,normals,uvs,joints,weights},hold,near=()=>1){
  const total=positions.length/3,use=i=>hold[i]>.5,key=i=>Math.round(positions[i*3]*2e5)+','+Math.round(positions[i*3+1]*2e5)+','+Math.round(positions[i*3+2]*2e5),ids=new Map(),spot=new Int32Array(total);
  const mine=[];for(let t=0;t<indices.length;t+=3)if(use(indices[t])&&use(indices[t+1])&&use(indices[t+2]))mine.push(t);
  if(!mine.length)return null;
- for(const t of mine)for(let k=0;k<3;k++){const i=indices[t+k],id=key(i);if(!ids.has(id))ids.set(id,ids.size);spot[i]=ids.get(id);}
+ let leaf=0;for(const t of mine){for(let k=0;k<3;k++){const i=indices[t+k],id=key(i);if(!ids.has(id))ids.set(id,ids.size);spot[i]=ids.get(id);}if(++leaf%LEAF===0)yield;}
+ yield;
  // one normal a place
  const N=new Float64Array(ids.size*3),seen=new Uint8Array(total),sides=new Map();
  for(const t of mine)for(let k=0;k<3;k++){const i=indices[t+k],j=indices[t+(k+1)%3];if(!seen[i]){seen[i]=1;for(let d=0;d<3;d++)N[spot[i]*3+d]+=normals[i*3+d];}const a=Math.min(spot[i],spot[j]),b=Math.max(spot[i],spot[j]),side=a*65536+b;sides.set(side,(sides.get(side)??0)+1);}
+ yield;
  for(let i=0;i<N.length;i+=3){const l=Math.hypot(N[i],N[i+1],N[i+2])||1;N[i]/=l;N[i+1]/=l;N[i+2]/=l;}
  const P=[],M=[],U=[],J=[],W=[],made=new Map(),out=[],flat=[];
  const middle=(i,j)=>{
@@ -104,7 +110,8 @@ export function finerHead({indices,positions,normals,uvs,joints,weights},hold,ne
   const best=[...by].sort((x,y)=>y[1]-x[1]).slice(0,4),sum=best.reduce((v,x)=>v+x[1],0)||1;for(let k=0;k<4;k++){J.push(best[k]?.[0]??0);W.push((best[k]?.[1]??0)/sum);}
   made.set(same,at);return at;
  };
- const list=new Set(mine);for(let t=0;t<indices.length;t+=3){const a=indices[t],b=indices[t+1],c=indices[t+2];if(!list.has(t)){out.push(a,b,c);continue;}const x=middle(a,b),y=middle(b,c),z=middle(c,a);out.push(a,x,z,x,b,y,z,y,c,x,y,z);}
+ const list=new Set(mine);for(let t=0;t<indices.length;t+=3){const a=indices[t],b=indices[t+1],c=indices[t+2];if(!list.has(t)){out.push(a,b,c);continue;}const x=middle(a,b),y=middle(b,c),z=middle(c,a);out.push(a,x,z,x,b,y,z,y,c,x,y,z);if(++leaf%LEAF===0)yield;}
+ yield;
  const both=(old,more)=>{const all=new Float32Array(old.length+more.length);all.set(old);all.set(more,old.length);return all;};
  return {indices:Uint32Array.from(out),positions:both(positions,P),normals:both(normals,M),uvs:uvs?both(uvs,U):null,joints:both(joints,J),weights:both(weights,W),divided:mine.length,flat};
 }
@@ -143,16 +150,21 @@ function keepBounds(geometry,change){
  const held=[...geometry.meshes].map(mesh=>{const box=mesh.getBoundingInfo();return [mesh,box.minimum.clone(),box.maximum.clone()];});change();
  for(const [mesh,low,high] of held)mesh.getBoundingInfo().reConstruct(low,high,mesh.getWorldMatrix());
 }
+const READ=Object.freeze([['positions',VertexBuffer.PositionKind],['normals',VertexBuffer.NormalKind],['uvs',VertexBuffer.UVKind],['joints',VertexBuffer.MatricesIndicesKind],['weights',VertexBuffer.MatricesWeightsKind]]);
 const KINDS=new Set([VertexBuffer.PositionKind,VertexBuffer.NormalKind,VertexBuffer.UVKind,VertexBuffer.MatricesIndicesKind,VertexBuffer.MatricesWeightsKind]);
 // on: what lies on the face, as places where the model is bound, [x,y,z,…] of the model's unit.
-function finer(mesh,hold,on,unit){
+// A little at a time as well; what is drawn changes in one go at the end. It goes on when the one it was begun for has left: others may wear the same net.
+function* finer(mesh,hold,on,unit){
  const geometry=mesh.geometry;if(!geometry||round.has(geometry)||mesh.subMeshes?.length!==1||geometry.getVerticesDataKinds().some(kind=>!KINDS.has(kind)))return 0;round.add(geometry);
- const get=kind=>{const data=mesh.getVerticesData(kind);return data&&Float32Array.from(data);},indices=mesh.getIndices(),total=mesh.getTotalVertices(),held=Array.from({length:total},(_,i)=>hold(i));
+ const get=kind=>{const data=geometry.getVerticesData(kind);return data&&Float32Array.from(data);},indices=mesh.getIndices(),total=mesh.getTotalVertices(),held=Array.from({length:total},(_,i)=>hold(i));
  let count=0;for(let t=0;t<indices.length;t+=3)if(held[indices[t]]>.5&&held[indices[t+1]]>.5&&held[indices[t+2]]>.5)count++;if(!count||count>FINER.most)return 0;
+ yield;
  // the drawn parts lie on one another: each place once; most of a head is not near any of them
  const places=[],known=new Set(),low=[1e9,1e9,1e9],high=[-1e9,-1e9,-1e9],wide=FINER.full/unit;for(let i=0;i<on.length;i+=3){const key=on[i].toFixed(5)+on[i+1].toFixed(5)+on[i+2].toFixed(5);if(known.has(key))continue;known.add(key);for(let k=0;k<3;k++){places.push(on[i+k]);low[k]=Math.min(low[k],on[i+k]-wide);high[k]=Math.max(high[k],on[i+k]+wide);}}
  const near=(x,y,z)=>{if(x<low[0]||y<low[1]||z<low[2]||x>high[0]||y>high[1]||z>high[2])return 1;let best=1e9;for(let i=0;i<places.length;i+=3){const a=places[i]-x,b=places[i+1]-y,c=places[i+2]-z,d=a*a+b*b+c*c;if(d<best)best=d;}return step(FINER.clear,FINER.full,Math.sqrt(best)*unit);};
- const next=finerHead({indices,positions:get(VertexBuffer.PositionKind),normals:get(VertexBuffer.NormalKind),uvs:get(VertexBuffer.UVKind),joints:get(VertexBuffer.MatricesIndicesKind),weights:get(VertexBuffer.MatricesWeightsKind)},held,near);if(!next)return 0;
+ // reading is the longest of it: the files keep their numbers short, and each has to be made a whole one
+ const net={indices};for(const [name,kind] of READ){yield;if(geometry.isDisposed())return 0;net[name]=get(kind);}
+ yield;const next=yield* finerHeadWork(net,held,near);if(!next||geometry.isDisposed())return 0;
  keepBounds(geometry,()=>{
   geometry.setVerticesData(VertexBuffer.PositionKind,next.positions,false);geometry.setVerticesData(VertexBuffer.NormalKind,next.normals,false);if(next.uvs)geometry.setVerticesData(VertexBuffer.UVKind,next.uvs,false);
   geometry.setVerticesData(VertexBuffer.MatricesIndicesKind,next.joints,false);geometry.setVerticesData(VertexBuffer.MatricesWeightsKind,next.weights,false);geometry.setIndices(next.indices,next.positions.length/3);
@@ -160,33 +172,47 @@ function finer(mesh,hold,on,unit){
  middles.set(geometry,next.flat);return next.divided;
 }
 const round=new WeakSet(),done=new WeakSet(),middles=new WeakMap();
-function work(mesh,c,hold,to,from){
+// changes: what is to be put into the nets when all of it is worked out; now: what a net will hold then (geometry -> its places and normals).
+function* work(mesh,c,hold,to,from,changes,now){
  const geometry=mesh?.geometry;if(!geometry||done.has(geometry))return 0;done.add(geometry);
- const positions=mesh.getVerticesData(VertexBuffer.PositionKind),normals=mesh.getVerticesData(VertexBuffer.NormalKind);if(!positions)return 0;
+ const positions=geometry.getVerticesData(VertexBuffer.PositionKind);yield;const normals=geometry.isDisposed()?null:geometry.getVerticesData(VertexBuffer.NormalKind);if(!positions)return 0;yield;
  const p=Float32Array.from(positions),n=normals?Float32Array.from(normals):null,count=shapeChin(c,p,n,hold,to,from);if(!count)return 0;
  // what lies on the face bends only at its corners: under it the net does the same, or it would come through
  const flat=middles.get(geometry);if(flat)for(let q=0;q<flat.length;q+=3){const a=flat[q]*3,b=flat[q+1]*3,d=flat[q+2]*3;for(let k=0;k<3;k++)p[a+k]=(p[b+k]+p[d+k])/2;}
- const updatable=mesh.getVertexBuffer(VertexBuffer.PositionKind)?.isUpdatable()??false;
- keepBounds(geometry,()=>mesh.setVerticesData(VertexBuffer.PositionKind,p,updatable));if(n)mesh.setVerticesData(VertexBuffer.NormalKind,n,mesh.getVertexBuffer(VertexBuffer.NormalKind)?.isUpdatable()??false);return count;
+ now.set(geometry,{p,n});changes.push(()=>{
+  if(geometry.isDisposed())return;const updatable=geometry.getVertexBuffer(VertexBuffer.PositionKind)?.isUpdatable()??false;
+  keepBounds(geometry,()=>geometry.setVerticesData(VertexBuffer.PositionKind,p,updatable));if(n)geometry.setVerticesData(VertexBuffer.NormalKind,n,geometry.getVertexBuffer(VertexBuffer.NormalKind)?.isUpdatable()??false);
+ });return count;
 }
 const lit=new WeakSet();
-function light(mesh,head,hold,to,from,unit){
- const geometry=mesh?.geometry;if(!geometry||lit.has(geometry))return 0;lit.add(geometry);
- const positions=mesh.getVerticesData(VertexBuffer.PositionKind),normals=mesh.getVerticesData(VertexBuffer.NormalKind);if(!positions||!normals)return 0;
+function* light(mesh,head,hold,to,from,unit,changes,now){
+ const geometry=mesh?.geometry;if(!geometry||lit.has(geometry)||geometry.isDisposed())return 0;lit.add(geometry);const own=now.get(geometry);
+ const positions=own?own.p:geometry.getVerticesData(VertexBuffer.PositionKind);yield;const normals=own?own.n:geometry.isDisposed()?null:geometry.getVerticesData(VertexBuffer.NormalKind);if(!positions||!normals)return 0;yield;
  const out=Float32Array.from(normals),p=[0,0,0],n=[0,0,0];let count=0;
  for(let i=0;i<positions.length/3;i++){
-  const h=hold?hold(i):1;if(h<.45)continue;for(let k=0;k<3;k++){p[k]=positions[i*3+k];n[k]=normals[i*3+k];}if(to){turn(to,p,true);turn(to,n,false);const s=Math.hypot(...n)||1;for(let k=0;k<3;k++)n[k]/=s;}
+  if(i%2048===2047)yield;const h=hold?hold(i):1;if(h<.45)continue;for(let k=0;k<3;k++){p[k]=positions[i*3+k];n[k]=normals[i*3+k];}if(to){turn(to,p,true);turn(to,n,false);const s=Math.hypot(...n)||1;for(let k=0;k<3;k++)n[k]/=s;}
   if(!roundNormal(p[0]*unit,p[1]*unit,p[2]*unit,head,h,n))continue;if(from){turn(from,n,false);const s=Math.hypot(...n)||1;for(let k=0;k<3;k++)n[k]/=s;}count++;for(let k=0;k<3;k++)out[i*3+k]=n[k];
  }
- if(count)mesh.setVerticesData(VertexBuffer.NormalKind,out,mesh.getVertexBuffer(VertexBuffer.NormalKind)?.isUpdatable()??false);return count;
+ if(count)changes.push(()=>{if(!geometry.isDisposed())geometry.setVerticesData(VertexBuffer.NormalKind,out,geometry.getVertexBuffer(VertexBuffer.NormalKind)?.isUpdatable()??false);});return count;
 }
 // key: whose (as in cast-life.js); skins: the drawn meshes of the body (its ink shares their nets); on: meshes that lie on the face, held by the head or skinned as it is.
-// The finer net first, a mesh at a time with a pause between them: it is the longest of this work, and a villager may be built while one plays.
-export async function refineHead(skins,on=[],pause=()=>new Promise(resolve=>setTimeout(resolve,0))){
+// The finer net first: it is the longest of this work, and a villager may be built while one plays. 4 ms at a time (in-turn.js) since 2026-12-30; before that one head was one stop of 20 ms on a computer.
+// Two of one model wear one net: the second waits until the first is through with it, or what he puts in would be lost under what the first still writes.
+const busy=new WeakMap();
+async function alone(meshes,work,pause){
+ const nets=[...new Set(meshes.map(mesh=>mesh?.geometry).filter(Boolean))];for(let taken;taken=nets.find(net=>busy.has(net));)await busy.get(taken);
+ let free;const through=new Promise(resolve=>{free=resolve;});for(const net of nets)busy.set(net,through);
+ try{return await inTurn(work,pause);}finally{for(const net of nets)busy.delete(net);free();}
+}
+export const ownTask=()=>new Promise(resolve=>setTimeout(resolve,0));
+export async function refineHead(skins,on=[],pause=ownTask){
  if(!newFaces())return 0;const head=skins.find(mesh=>mesh?.skeleton)?.skeleton.bones.find(bone=>/(^|:)Head$/.test(bone.name));if(!head)return 0;
  const to=Matrix.Invert(head.getAbsoluteInverseBindMatrix()).m,over=[],p=[0,0,0];let count=0;
  for(const mesh of on){const places=mesh?.getVerticesData(VertexBuffer.PositionKind),sides=mesh?.getIndices();if(!places||!sides)continue;const laid=[];for(let i=0;i<places.length;i+=3){for(let k=0;k<3;k++)p[k]=places[i+k];if(!mesh.skeleton)turn(to,p,true);laid.push(p[0],p[1],p[2]);}coverOf(laid,sides,FINER.clear,over);}
- for(const mesh of skins){if(!mesh?.skeleton||mesh.isDisposed())continue;const hold=holdOf(mesh,mesh.skeleton.bones);if(!hold)continue;const some=finer(mesh,hold,over,1);count+=some;if(some)await pause();}
+ for(const mesh of skins){
+  if(!mesh?.skeleton||mesh.isDisposed())continue;await pause();if(mesh.isDisposed())continue;const hold=holdOf(mesh,mesh.skeleton.bones);if(!hold)continue;
+  count+=await alone([mesh],finer(mesh,hold,over,1),pause);
+ }
  return count;
 }
 // Whose heads stay as their models have them, net, chin and light (npc-look.js plain).
@@ -204,16 +230,19 @@ export function bareInk(shells,zones,front=.04){
  return count;
 }
 // painted: a head with a painting of its own (Joachim), whose light is in the paint.
-export function shapeFace(key,skins,on=[],{painted=false}={}){
+export function shapeFace(key,skins,on,options){return atOnce(shapeFaceWork(key,skins,on,options));}
+// The same a little at a time; skin and sheet change in one go when all of it is worked out.
+export const shapeFaceInTurn=(key,skins,on=[],options,pause=ownTask)=>alone([...skins,...on],shapeFaceWork(key,skins,on,options),pause);
+function* shapeFaceWork(key,skins,on=[],{painted=false}={}){
  if(PLAIN_HEADS.has(key))return 0;
  const c=newChins()?CHINS[key]:null,care=!painted&&newFaces();if(!c&&!care)return 0;
  const first=skins.find(mesh=>mesh?.skeleton);if(!first)return 0;
  const bones=first.skeleton.bones,head=bones.find(bone=>/(^|:)Head$/.test(bone.name));if(!head)return 0;
- const from=head.getAbsoluteInverseBindMatrix(),to=Matrix.Invert(from),unit=c?.unit??1,at=[to.m[12]*unit,to.m[13]*unit,to.m[14]*unit];let count=0;
+ const from=head.getAbsoluteInverseBindMatrix(),to=Matrix.Invert(from),unit=c?.unit??1,at=[to.m[12]*unit,to.m[13]*unit,to.m[14]*unit],changes=[],now=new Map();let count=0;
  // of the body only what hangs on its bones: a chair or a sword beside it is no part of the face
  for(const mesh of [...skins,...on]){
   if(!mesh||!mesh.skeleton&&!on.includes(mesh))continue;const hold=mesh.skeleton?holdOf(mesh,mesh.skeleton.bones):null,[a,b]=mesh.skeleton?[null,null]:[to.m,from.m];
-  if(c)count+=work(mesh,c,hold,a,b);if(care)count+=light(mesh,at,hold,a,b,unit);
+  if(c)count+=yield* work(mesh,c,hold,a,b,changes,now);if(care)count+=yield* light(mesh,at,hold,a,b,unit,changes,now);yield;
  }
- return count;
+ for(const change of changes)change();return count;
 }

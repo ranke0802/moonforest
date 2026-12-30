@@ -10,6 +10,9 @@
 // a later refreshBoundingInfo() call behaves exactly as the SDK's.
 import {BoundingInfo,Mesh,VertexBuffer} from '@babylonjs/core';
 const POSED=Object.freeze({applySkeleton:true,applyMorph:true,updatePositionsArray:false}),KEEP=3;
+// All faces at rest: the SDK would still ask every target at every number (the witch of lament: 33 of 54 ms on a computer) and add nothing.
+const AT_REST=Object.freeze({...POSED,applyMorph:false}),moved=manager=>{for(let i=0;i<manager.numTargets;i++)if(manager.getTarget(i).influence!==0)return true;return false;};
+const posed=mesh=>mesh.morphTargetManager&&moved(mesh.morphTargetManager)?POSED:AT_REST;
 const entries=new WeakMap();   // Geometry -> newest-first list of {buffer,vertices,influencers,matrices,influences,ranges,minimum,maximum,subs}
 export const posedBoundsStats={computed:0,reused:0};
 // SubMesh.refreshBoundingInfo leaves a global sub-mesh (and one without geometry) alone.
@@ -42,11 +45,11 @@ function capture(mesh,buffer,matrices){
 // compute(options): the SDK refresh for this mesh. Returns the mesh, as refreshBoundingInfo does.
 export function refreshPosedCloneBounds(mesh,compute){
  const geometry=mesh.geometry,buffer=geometry?.getVertexBuffer(VertexBuffer.PositionKind)??null;
- if(!buffer||!mesh.subMeshes||mesh.hasBoundingInfo&&mesh.getBoundingInfo().isLocked||mesh.bakedVertexAnimationManager?.isEnabled){compute(POSED);return mesh;}
+ if(!buffer||!mesh.subMeshes||mesh.hasBoundingInfo&&mesh.getBoundingInfo().isLocked||mesh.bakedVertexAnimationManager?.isEnabled){compute(posed(mesh));return mesh;}
  const matrices=mesh.skeleton?mesh.skeleton.getTransformMatrices(mesh):null;
  let list=entries.get(geometry);
  if(list)for(let i=0;i<list.length;i++)if(matches(list[i],mesh,buffer,matrices)){replay(mesh,list[i]);posedBoundsStats.reused++;return mesh;}
- compute(POSED);posedBoundsStats.computed++;
+ compute(posed(mesh));posedBoundsStats.computed++;
  if(!list){list=[];entries.set(geometry,list);}
  list.unshift(capture(mesh,buffer,matrices));if(list.length>KEEP)list.length=KEEP;
  return mesh;
