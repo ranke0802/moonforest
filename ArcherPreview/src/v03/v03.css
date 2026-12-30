@@ -131,7 +131,7 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 /* Pictures of the told scenes (gallery-view.js, 2026-12-30): two and more in a row, a press shows one over the whole screen. */
 .v03-panel-box.is-gallery{width:min(880px,100%);overscroll-behavior:contain}
 /* The way back stays in reach however long the list is. */
-.v03-panel-box.is-gallery>.v03-panel-back{display:block;position:sticky;bottom:0;background:#16261c!important;box-shadow:0 0 0 5px #101a14}
+.v03-panel-box.is-gallery>.v03-panel-back{display:block;position:sticky;bottom:8px;background:#16261c!important;box-shadow:0 0 0 5px #101a14}
 .v03-gallery-entries.has-pictures{grid-template-columns:repeat(auto-fill,minmax(min(calc(50% - 5px),158px),1fr));gap:12px 10px;margin-top:6px}
 .v03-gallery-entries.has-pictures>li{display:grid;align-content:start}
 .v03-gallery-entries.has-pictures>li>span{display:grid;place-items:center;aspect-ratio:16/9;padding:6px;border-radius:3px;box-shadow:inset 0 0 0 1px #ae925942;text-align:center;opacity:.72}
