@@ -9,35 +9,43 @@ export const underStair=(x,z)=>x>STAIR.x0&&x<STAIR.x1&&z<STAIR.z0&&z>STAIR.z1;
 // The floor's rim beside the ramp: how far out from the middle it ends, on one side.
 function rim(side,z){const g=fields().floor;let d=4;while(d<7.2&&at(g,STAIR.middle+side*d,z)<.02)d+=.05;return d;}
 export function stairMesh(terrain){
- const P=[],N=[],I=[],S=[],{x0,x1,z0,z1,foot,steps,riser,middle}=STAIR,g=fields().floor,COLS=30,w=(x1-x0)/COLS;
+ const P=[],N=[],I=[],S=[],{x0,x1,z0,z1,foot,steps,riser,middle}=STAIR,g=fields().floor,COLS=24,w=(x1-x0)/COLS;
  const put=(x,y,z,nx,ny,nz,s)=>{P.push(x,y,z);N.push(nx,ny,nz);S.push(s);return P.length/3-1;},quad=(a,b,c,d)=>I.push(a,b,c,a,c,d);// corners counter-clockwise as seen from outside, turned below
  // where the ramp has climbed to the middle of each riser, in every column
  const lines=[];
- for(let j=0;j<=COLS;j++){
-  const x=x0+j*w,cross=[z0];let z=z0;for(let k=1;k<=steps;k++){const level=foot+riser*(k-.5);while(z>z1+.02&&terrain.heightAt(x,z)<level)z-=.02;cross.push(z);}cross.push(z1);
-  const worn=.032*Math.exp(-(((x-middle)/2.3)**2));
-  lines.push({x,rim:at(g,x,-6),row:cross.map((c,k)=>{
-   if(k===0||k>steps)return {z:c,y:k===0?terrain.heightAt(x,c):foot+riser*steps,chip:0};
-   const chip=Math.max(0,noise(x*1.15+k*5.3,2.5,k*1.9)-.66)*.42,shift=(noise(x*.9,k*3.7,4.2)-.5)*.10+(noise(x*3.1,k*2.3,9)-.5)*.035;
-   return {z:c+shift-chip*.55,y:foot+riser*k-worn*(k<steps?1:.4)+(noise(x*1.6,k*1.3,7)-.5)*.018,chip};})});
+ for(let j=0;j<=COLS;j++){const x=x0+j*w,cross=[z0];let z=z0;for(let k=1;k<=steps;k++){const level=foot+riser*(k-.5);while(z>z1+.02&&terrain.heightAt(x,z)<level)z-=.02;cross.push(z);}cross.push(z1);lines.push(cross);}
+ const edge=(k,x)=>{const u=Math.max(0,Math.min(COLS-1e-6,(x-x0)/w)),j=u|0;return lines[j][k]+(lines[j+1][k]-lines[j][k])*(u-j);};
+ // One row of slabs a step, each cut and laid by hand: a little before or behind its neighbour, a little higher or lower, its edge worn, here and there a corner gone; dark joints between them.
+ const dice=(k,i,n)=>noise(k*3.17+i*1.93+.5,n*2.71+.3,k*1.37-i*2.11)-.5,wornAt=x=>.034*Math.exp(-(((x-middle)/2.3)**2)),seen=(x,z)=>at(g,x,z)<.5,rows=[];
+ for(let k=0;k<=steps;k++){
+  if(!k){rows.push([{a:x0,b:x1,go:0,up:0,tilt:0}]);continue;}
+  const row=[];let x=x0-(dice(k,99,1)+.5)*1.1,i=0;while(x<x1){const b=x+1.02+(dice(k,i,2)+.5)*1.15;row.push({a:Math.max(x0,x),b:Math.min(x1,b),go:dice(k,i,3)*.085,up:dice(k,i,4)*.030,tilt:dice(k,i,5)*.020,sunk:dice(k,i,6)>.34?.035:0});x=b;i++;}
+  rows.push(row.filter(q=>q.b-q.a>.05));
  }
- const seen=(x,z)=>at(g,x,z)<.5;
- for(let j=0;j<COLS;j++){
-  const a=lines[j],b=lines[j+1];
-  for(let k=0;k<=steps;k++){
-   const p=a.row[k],q=b.row[k],u=a.row[k+1],v=b.row[k+1];if(!seen(a.x,p.z)&&!seen(b.x,q.z)&&!seen(a.x,u.z)&&!seen(b.x,v.z))continue;
-   const e=k?.028:0,pb=e+p.chip,qb=e+q.chip;
+ // the front of step k at x: where its riser stands, how high its tread lies, how much of its edge is broken away
+ const front=(k,x,q)=>{if(!k)return {z:z0,y:terrain.heightAt(x,z0),chip:0};const last=k===steps,m=(q.a+q.b)/2,out=Math.min(x-q.a,q.b-x),chip=(Math.max(0,noise(x*1.35+k*5.3,2.5,k*1.9)-.68)*.5+Math.max(0,.10-out)*(dice(k,Math.round(q.a*3),7)>.12?.9:.12));
+  return {z:edge(k,x)+q.go+(noise(x*2.3,k*2.3,9)-.5)*.03-chip*.5,y:foot+riser*k-(last?.4:1)*(wornAt(x)+q.sunk)+(last?0:q.up+q.tilt*(x-m)),chip};};
+ const heightOf=(k,x)=>{const row=rows[k],q=row.find(o=>x>=o.a&&x<=o.b)??row[0];return k?front(k,x,q).y:terrain.heightAt(x,edge(1,x));};
+ for(let k=0;k<=steps;k++)rows[k].forEach((q,i)=>{
+  const n=Math.max(1,Math.round((q.b-q.a)/(k?.52:.9))),gap=k?.012:0,A=q.a+gap,B=q.b-gap,last=k===steps,cols=Array.from({length:n+1},(_,c)=>A+(B-A)*c/n);
+  // dark between two slabs
+  if(k&&i<rows[k].length-1){const a=q.b-.016,b=q.b+.016,p=front(k,q.b,q);if(seen(q.b,p.z)){const y=p.y-.012,back=last?z1:edge(k+1,q.b)-.05;quad(put(a,y,p.z-.03,0,1,0,.30),put(b,y,p.z-.03,0,1,0,.30),put(b,y,back,0,1,0,.30),put(a,y,back,0,1,0,.30));const low=heightOf(k-1,q.b);quad(put(a,low,p.z-.03,0,0,1,.30),put(b,low,p.z-.03,0,0,1,.30),put(b,y,p.z-.03,0,0,1,.30),put(a,y,p.z-.03,0,0,1,.30));}}
+  for(let c=0;c<n;c++){
+   const ax=cols[c],bx=cols[c+1],p=front(k,ax,q),r=front(k,bx,q),uz=k===steps?z1:edge(k+1,ax),vz=k===steps?z1:edge(k+1,bx);if(!seen(ax,p.z)&&!seen(bx,r.z)&&!seen(ax,uz)&&!seen(bx,vz))continue;
+   const e=k?.026:0,pb=e+p.chip,qb=e+r.chip;
    if(k){
-    const below=a.row[k-1].y,under=b.row[k-1].y;
-    quad(put(a.x,below,p.z,0,0,1,.50),put(b.x,under,q.z,0,0,1,.50),put(b.x,q.y-qb,q.z,0,.08,1,.92),put(a.x,p.y-pb,p.z,0,.08,1,.92));
-    quad(put(a.x,p.y-pb,p.z,0,.62,.78,1.12),put(b.x,q.y-qb,q.z,0,.62,.78,1.12),put(b.x,q.y,q.z-qb*1.3,0,.86,.5,1.12),put(a.x,p.y,p.z-pb*1.3,0,.86,.5,1.12));
+    const below=heightOf(k-1,ax)-.02,under=heightOf(k-1,bx)-.02;
+    quad(put(ax,below,p.z,0,0,1,.44),put(bx,under,r.z,0,0,1,.44),put(bx,r.y-qb,r.z,0,.08,1,.86),put(ax,p.y-pb,p.z,0,.08,1,.86));
+    quad(put(ax,p.y-pb,p.z,0,.62,.78,1.15),put(bx,r.y-qb,r.z,0,.62,.78,1.15),put(bx,r.y,r.z-qb*1.3,0,.86,.5,1.15),put(ax,p.y,p.z-pb*1.3,0,.86,.5,1.15));
+    // the ends of the slab, where the next one lies deeper or further back
+    for(const [x,o,s] of c===0&&c===n-1?[[ax,p,-1],[bx,r,1]]:c===0?[[ax,p,-1]]:c===n-1?[[bx,r,1]]:[]){const t=s<0?pb:qb;quad(put(x,o.y-.12,o.z,s,0,0,.5),put(x,o.y-.12,o.z-.5,s,0,0,.5),put(x,o.y,o.z-.5,s,0,0,.8),put(x,o.y,o.z-t*1.3,s,0,0,.9));}
    }
    // the tread, darker where the next step stands on it
-   const back=Math.min(.13,Math.max(.02,(p.z-u.z)*.35)),f0=p.z-pb*1.3,f1=q.z-qb*1.3,m0=Math.min(f0,u.z+back),m1=Math.min(f1,v.z+back),last=k===steps;
-   const c0=put(a.x,p.y,f0,0,1,0,1),c1=put(b.x,q.y,f1,0,1,0,1),d0=put(a.x,p.y,m0,0,1,0,last?1:.92),d1=put(b.x,q.y,m1,0,1,0,last?1:.92);quad(c0,c1,d1,d0);
-   const e0=put(a.x,p.y,u.z-.05*(last?0:1),0,1,0,last?1:.46),e1=put(b.x,q.y,v.z-.05*(last?0:1),0,1,0,last?1:.46);quad(d0,d1,e1,e0);
+   const back=Math.min(.13,Math.max(.02,(p.z-uz)*.35)),f0=p.z-pb*1.3,f1=r.z-qb*1.3,m0=Math.min(f0,uz+back),m1=Math.min(f1,vz+back),hide=last?0:.09;
+   quad(put(ax,p.y,f0,0,1,0,1),put(bx,r.y,f1,0,1,0,1),put(bx,k?r.y:terrain.heightAt(bx,m1),m1,0,1,0,last?1:.92),put(ax,k?p.y:terrain.heightAt(ax,m0),m0,0,1,0,last?1:.92));
+   quad(put(ax,k?p.y:terrain.heightAt(ax,m0),m0,0,1,0,last?1:.92),put(bx,k?r.y:terrain.heightAt(bx,m1),m1,0,1,0,last?1:.92),put(bx,k?r.y:terrain.heightAt(bx,vz),vz-hide,0,1,0,last?1:.44),put(ax,k?p.y:terrain.heightAt(ax,uz),uz-hide,0,1,0,last?1:.44));
   }
- }
+ });
  // the stones along both sides: low, each a little otherwise, a few broken down
  const stone=(side,za,zb,wide,high,seed)=>{
   const r=i=>noise(seed*1.7+i*3.3,seed*.9,i*2.1)-.5,X=z=>middle+side*(rim(side,z)+.10),A={x:X(za)+r(1)*.05,y:terrain.heightAt(X(za)-side*.35,za)},B={x:X(zb)+r(2)*.05,y:terrain.heightAt(X(zb)-side*.35,zb)},c=.045;
