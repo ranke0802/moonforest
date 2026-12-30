@@ -74,7 +74,8 @@ export function createHeroNet({scene,root,meshes,height,key=null,closed=()=>fals
   for(let s=0;s<sets.length;s++){const {geometry,source,skin,ink,ours}=sets[s],all=geometry.meshes;for(let m=0;m<all.length;m++){
    const mesh=all[m],parts=mesh.subMeshes;if(!parts||parts.length!==1)continue;const part=parts[0],{starts,counts}=isRuntimeOutline(mesh)?ink:skin,to=now!==0&&hers(mesh,source)?now:0;
    if(part.indexStart===starts[to]&&part.indexCount===counts[to]||ours.get(part.indexStart)!==part.indexCount)continue;
-   part.indexStart=starts[to];part.indexCount=counts[to];
+   // (a part that is not the whole of its mesh any more is asked for bounds of its own, and what is see-through is sorted by them: it has none, so it gets the mesh's; without them the game stopped, 2026-12-30)
+   part.indexStart=starts[to];part.indexCount=counts[to];part.setBoundingInfo(mesh.getBoundingInfo());
   }}
  }
  function look(){if(sets.length!==0)put(wants());}

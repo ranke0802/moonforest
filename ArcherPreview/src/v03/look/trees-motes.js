@@ -12,10 +12,13 @@ import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import * as options from './options.js';
 import {roadGap} from './trees-place.js';
+import {roofsNear} from './wet-shelter.js';
 
 const {min,max,sqrt,sin,cos,floor,abs}=Math,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 export const KIND=Object.freeze({pollen:0,firefly:1,fall:2,lie:3,dust:4,ember:5,rain:6,snow:7,splash:8,drift:9});
 export const SLOTS=12;
+// Roofs round her that the fireflies keep away from: eleven stand nearest where the village is densest.
+export const ROOFED=12;
 // How many of each at the most: on a phone, on a computer.
 export const MOST=Object.freeze({pollen:[56,84],firefly:[40,56],fall:[70,110],drift:[300,420],lie:[15,20],dust:[30,40],ember:[20,28],rain:[430,640],snow:[340,520],splash:[34,46]});
 const hash=n=>{const v=sin(n*127.1+11.7)*43758.5453;return v-floor(v);};
@@ -32,6 +35,7 @@ uniform highp vec4 lkWind;
 uniform highp vec4 moAt;     // whom the camera follows: x, y, z; how much it rains or snows
 uniform highp vec4 moSlots[${SLOTS*3}]; // a tree that sheds: x,y,z,reach | foot and top of its crown, how much, how solid its colour | slope of the ground x,z, colour number, begun at
 uniform highp vec4 moTone[4]; // the first one's fourth number: how much of what falls is in the air round her
+uniform highp vec4 moRoofs[${ROOFED*2}]; // a roof: its middle x,z, half its width, half its depth | cos and sin of its turn
 uniform highp vec4 moPath;    // how far the wind has gone since the beginning, metres (x, z)
 `+light+`
 varying highp vec2 vUv;
@@ -49,6 +53,9 @@ void main(void){
   vec3 mid=moAt.xyz+vec3(0.,fly?1.2:2.2,0.),rel=mod(raw-mid,box)-box*.5;p=mid+rel;
   vec3 e=1.-abs(rel)/(box*.5);fade=smoothstep(0.,.25,min(e.x,min(e.y,e.z)));vec3 v=p-lkEye.xyz;float d=length(v);fade*=smoothstep(.7,2.4,d);
   if(fly){
+   // none in a house (in the ward at night they hung before the two who talked there), none in the rain, and none like a lamp right before the lens
+   for(int i=0;i<${ROOFED};i++){vec4 R=moRoofs[i*2],T=moRoofs[i*2+1];vec2 o=p.xz-R.xy,a=abs(vec2(o.x*T.x-o.y*T.y,o.x*T.y+o.y*T.x))-R.zw;fade*=smoothstep(-.05,.35,max(a.x,a.y));}
+   fade*=1.-smoothstep(.02,.15,moAt.w);size*=min(1.,d*.2);
    // a short glow, a long dark, each in its own time, rising a little while it glows
    float beat=fract(t*(.16+.10*own)+own*7.),glow=smoothstep(0.,.06,beat)*smoothstep(.34,.10,beat);p.y+=glow*.16;size*=.7+.6*glow;c*=glow*1.6;vColour=vec4(c*fade,0.);
   }else{
@@ -93,7 +100,9 @@ void main(void){
  }else if(kind==${KIND.dust}||kind==${KIND.ember}){
   float age=(t-world1.y)/world1.w;if(age<0.||age>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
   if(kind==${KIND.dust}){
-   float g=age*world1.w,slow=(1.-exp(-g*3.2))/3.2;p=world0.xyz+world2.xyz*slow+vec3(lkWind.x*.25*g,.10*g,lkWind.y*.25*g)+vec3(lkWind.x*.35,-1.,lkWind.y*.35)*(world2.w*(g-(1.-exp(-2.2*g))/2.2));   // (world2.w: what comes down, m/s: snow from a bough)size*=.45+1.35*sqrt(age);
+   float g=age*world1.w,slow=(1.-exp(-g*3.2))/3.2;p=world0.xyz+world2.xyz*slow+vec3(lkWind.x*.25*g,.10*g,lkWind.y*.25*g)+vec3(lkWind.x*.35,-1.,lkWind.y*.35)*(world2.w*(g-(1.-exp(-2.2*g))/2.2));
+   // (world2.w: what comes down, metres a second: snow from a bough. Dust grows as it goes)
+   if(world2.w<=0.)size*=.45+1.35*sqrt(age);
    float a=age*7.+own*6.28;q=vec2(q.x*cos(a*.12)-q.y*sin(a*.12),q.x*sin(a*.12)+q.y*cos(a*.12));p+=(right*q.x+up*q.y*.72)*size;p.y+=size*.42;
    fade=smoothstep(0.,.10,age)*(1.-age)*(1.-age)*world3.w;float sun=lkSunOnGround(p,-1.);vColour=vec4(c*(lkSun.rgb*.85*sun+lkSkyA.rgb),1.)*fade;
   }else{
@@ -147,9 +156,9 @@ const OLD_AIR=/^(v03-weather-glow|v04-cherry-(petals|fallen)|plains-drifting-lea
 export function createMotes(ctx,{trees=()=>null}={}){
  const {scene,light,map,touch}=ctx,most=k=>MOST[k][touch?0:1],veiled=new Map(),mesh=new Mesh('look-motes',scene),data=new VertexData();
  data.positions=[-1,-1,0,1,-1,0,1,1,0,-1,1,0];data.indices=[0,1,2,0,2,3];data.applyToMesh(mesh);
- const bare=text=>text.replace(/\/\/[^\n]*/g,''),material=new ShaderMaterial('look-motes',scene,{vertexSource:bare(VERTEX(light.glsl)),fragmentSource:bare(FRAGMENT(light.glsl))},{attributes:['position'],uniforms:['viewProjection','view','lkWind','moAt','moSlots','moTone','moPath',...light.names],samplers:[...light.samplers],needAlphaBlending:true});
+ const bare=text=>text.replace(/\/\/[^\n]*/g,''),material=new ShaderMaterial('look-motes',scene,{vertexSource:bare(VERTEX(light.glsl)),fragmentSource:bare(FRAGMENT(light.glsl))},{attributes:['position'],uniforms:['viewProjection','view','lkWind','moAt','moSlots','moTone','moRoofs','moPath',...light.names],samplers:[...light.samplers],needAlphaBlending:true});
  material.backFaceCulling=false;material.disableDepthWrite=true;material.alphaMode=Constants.ALPHA_PREMULTIPLIED;light.wear(material);
- const at=new Vector4(0,0,0,0),path=new Vector4(0,0,0,0),slots=new Float32Array(SLOTS*12),tones=new Float32Array(16);material.setVector4('moAt',at);material.setVector4('moPath',path);material.setVector4('lkWind',light.sun.wind);material.setArray4('moSlots',slots);material.setArray4('moTone',tones);
+ const at=new Vector4(0,0,0,0),path=new Vector4(0,0,0,0),slots=new Float32Array(SLOTS*12),tones=new Float32Array(16),roofs=new Float32Array(ROOFED*8);material.setVector4('moAt',at);material.setVector4('moPath',path);material.setVector4('lkWind',light.sun.wind);material.setArray4('moSlots',slots);material.setArray4('moTone',tones);material.setArray4('moRoofs',roofs);roofsNear(null,0,0,roofs);
  const lie=most('lie'),total=most('pollen')+most('firefly')+most('fall')+most('drift')+lie*SLOTS+most('dust')+most('ember')+max(most('rain')+most('splash'),most('snow')),rows=new Float32Array(total*16);
  mesh.material=material;mesh.isPickable=false;mesh.doNotSyncBoundingInfo=true;mesh.alwaysSelectAsActiveMesh=true;mesh.alphaIndex=40;mesh.metadata={lookPart:'motes'};mesh.thinInstanceSetBuffer('matrix',rows,16,false);mesh.thinInstanceCount=0;mesh.setEnabled(false);
  let wanted=true,count=0,mode='',dustAt=0,dustFrom=0,emberFrom=0,emberAt=0,splashFrom=0,clock=0,stride=0,side=1,lastX=NaN,lastZ=NaN,speed=0,disposed=false,dirty=false,shown=false,wait=0,number=0,fires=[],emberDue=0,splashDue=0,owed=0,quiet=false,known=-1,newest=null,sought='';
@@ -244,9 +253,9 @@ export function createMotes(ctx,{trees=()=>null}={}){
    }
    if(!shown){shown=true;mode='';wait=0;mesh.setEnabled(true);}
    at.x=p.x;at.y=map.terrain?.heightAt?.(p.x,p.z)??p.y;at.z=p.z;at.w=max(w.rain,w.snow);
-   {const v=light.sun.wind;path.x+=v.x*now;path.y+=v.y*now;}burning(dt);const night=light.sun.night>.5,want=(night?(ctx.winter>.5?'':'f'):w.rain<.3&&!(ctx.winter>.5)&&!(w.snow>.02)?'p':'')+'l'+(ctx.season==='autumn'?'a':trees()?.bloom?.()?'b':'')+(w.rain>.02?'r':'')+(w.snow>.02&&!ctx.flakes?'s':'')+(fires.length?'e'+fires.length:'');
+   {const v=light.sun.wind;path.x+=v.x*now;path.y+=v.y*now;}burning(dt);const night=light.sun.night>.5,want=(night?(ctx.winter>.5||w.rain>.15?'':'f'):w.rain<.3&&!(ctx.winter>.5)&&!(w.snow>.02)?'p':'')+'l'+(ctx.season==='autumn'?'a':trees()?.bloom?.()?'b':'')+(w.rain>.02?'r':'')+(w.snow>.02&&!ctx.flakes?'s':'')+(fires.length?'e'+fires.length:'');
    if(want!==mode){mode=want;gather(want);}
-   if((wait-=dt)<=0){wait=.4;shedding();veil(true);}ripen(dt);
+   if((wait-=dt)<=0){wait=.4;shedding();veil(true);if(night)roofsNear(map.placements,p.x,p.z,roofs);}ripen(dt);
    steps(dt,p);sift(dt);
    if(fires.length&&(emberDue-=dt)<=0){emberDue=.16;const f=fires[floor(hash(clock)*fires.length)];if((f.x-p.x)**2+(f.z-p.z)**2<400){const i=emberFrom+emberAt;emberAt=(emberAt+1)%most('ember');put(i,[f.x+(hash(clock+1)-.5)*.3,f.y+.1,f.z+(hash(clock+2)-.5)*.3,hash(clock+3),KIND.ember,light.sun.wind.w,.012+.012*hash(clock+4),1.1+1.3*hash(clock+5),0,0,0,0,1,.36,.07,1]);dirty=true;}}
    if(w.rain>.15&&(splashDue-=dt)<=0){splashDue=.055/max(.3,w.rain);const k=floor(clock*18)%most('splash'),a=hash(clock*1.3)*6.283,d=.8+sqrt(hash(clock*2.1))*7.5,x=p.x+cos(a)*d,z=p.z+sin(a)*d;put(splashFrom+k,[x,(map.terrain?.heightAt?.(x,z)??at.y)+.01,z,hash(clock),KIND.splash,light.sun.wind.w,.035+.035*hash(clock+7),.26+.10*hash(clock+8),0,0,0,0,1,1,1,1]);dirty=true;}

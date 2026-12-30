@@ -10,7 +10,8 @@ export const CHARACTER_AIR=Object.freeze({
  rain:Object.freeze([.80,.86,.94]),mist:Object.freeze([.93,.95,.98]),cloud:Object.freeze([.93,.95,.98]),
  pale:Object.freeze({rain:.16,mist:.10,cloud:.05,night:.14}),   // colour lost
  // in the shade of a crown or a house (v03/look/figure-shade.js): what is left of red, green and blue as one sees it, and how much of that a figure takes while a told scene is on
- shade:Object.freeze([.74,.80,.90]),shadeTold:.75,
+ // (.74 .80 .90 on the first evening: skin went lilac, most of all in the snow)
+ shade:Object.freeze([.795,.80,.85]),shadeTold:.75,
 });
 // what the shade takes, in linear light
 const LOST=CHARACTER_AIR.shade.map(v=>1-v**2.2);

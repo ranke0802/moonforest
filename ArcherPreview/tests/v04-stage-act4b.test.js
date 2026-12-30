@@ -12,6 +12,8 @@ import {createStageDirector} from '../src/v03/party/stage-director.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
 import {STIRS,WAKES,firstBreath,stirring} from '../src/v03/party/plays/act4b-hand.js';
 import {THAW,middle} from '../src/v03/party/plays/act4b-road.js';
+import {laidShape,sheetOver} from '../src/v03/party/plays/act4b-laid-shape.js';
+import makeWolf from '../src/v03/party/plays/act4b-wolves.js';
 import {bareCast} from './helpers/cast-rig.js';
 import {bareStage} from './helpers/party-stage.js';
 import {passTime,useFrameClock} from './helpers/chapter2-fixture.js';
@@ -25,11 +27,12 @@ async function put(t,{map='witch-cave',look=null,hours=[]}={}){
  const director=createStageDirector({doc:document,member,sky:cue=>{if(cue.hour!=null)hours.push(cue.hour);},api:{world,input:{setSuspended(){}},getPlayer:()=>({position:new Vector3(),rotation:{y:0}}),forwardYaw:()=>0},party:{on:true,active:'elena',body:name=>bodies.get(name)??null,stage:value=>{act=value;}}});
  t.after(()=>{restore();director.dispose();for(const body of bodies.values())body.dispose();console.warn=warn;});
  const frame=async(dt=1/30)=>{passTime(dt*1000);director.update(dt);const f=director.cameraFocus;if(f){camera.target.set(f.x,f.y,f.z);camera.getViewMatrix(true);}act?.draw(dt,bodies);for(const body of bodies.values())body.live(dt);await new Promise(resolve=>setImmediate(resolve));};
- return {director,bodies,frame,async frames(n){for(let i=0;i<n;i++)await frame();},async open(cue){let up=false;void director.open(cue).then(()=>{up=true;});for(let i=0;i<900&&!up;i++)await frame();assert.ok(up);}};
+ return {director,bodies,scene,frame,async frames(n){for(let i=0;i<n;i++)await frame();},async open(cue){let up=false;void director.open(cue).then(()=>{up=true;});for(let i=0;i<900&&!up;i++)await frame();assert.ok(up);}};
 }
 // One hand's skin in the world: its corners and its faces.
-function hand(body,side){
- const pts=[],tris=[],re=new RegExp(side+'Hand|hand_.*'+side[0]+'$');
+const hand=(body,side)=>flesh(body,new RegExp(side+'Hand|hand_.*'+side[0]+'$'));
+function flesh(body,re){
+ const pts=[],tris=[];
  for(const mesh of body.record.encounter.asset.meshes){
   if(!mesh.getTotalVertices?.()||!mesh.isEnabled()||SKIP.test(mesh.name)||!mesh.skeleton)continue;const P=mesh.getVerticesData('position'),I=mesh.getIndices(),J=mesh.getVerticesData('matricesIndices'),W=mesh.getVerticesData('matricesWeights'),at=new Map();
   for(let i=0;i<P.length/3;i++){let k=0;for(let q=1;q<4;q++)if(W[i*4+q]>W[i*4+k])k=q;if(re.test(mesh.skeleton.bones[J[i*4+k]].name))at.set(i,null);}if(!at.size)continue;
@@ -58,6 +61,40 @@ test('c2-fall: he is laid beside her out of the dark, her hand goes into his and
  assert.equal(first.near,0,'not yet');s.director.cue({cam:line.cam});
  for(const wait of [2,40,90]){await s.frames(wait);const {deep,near}=one();assert.ok(near>=60,near+' corners of her hand lie on his');assert.ok(deep<=.006,'no hand in a hand: '+(deep*1000).toFixed(1)+' mm');}
  const low=Math.min(...hand(j.body,'Left').pts.map(p=>p[1]));assert.ok(low>-.004&&low<.012,'the back of his hand on the stone: '+low);
+});
+test('c2-fall: he lies under his sheet with her ribbon across: nothing of him comes through it, his left hand is out of it, it lies on nothing of hers; it goes with the scene',async t=>{
+ const s=await put(t),{before:{seconds,fade,...cue}}=cues('c2-fall').find(one=>one.before?.set==='laidBeside');await s.open(cue);await s.frames(6);
+ const e=s.director.person('e'),j=s.director.person('j'),cloth=()=>s.scene.getMeshByName('v04-told-shroud'),mesh=cloth();assert.ok(mesh?.isEnabled(),'he is under it when the picture opens');
+ const shape=laidShape(),over=sheetOver(shape),m=mesh.computeWorldMatrix(true).clone().invert().m,his=p=>[p[0]*m[0]+p[1]*m[4]+p[2]*m[8]+m[12],p[0]*m[1]+p[1]*m[5]+p[2]*m[9]+m[13],p[0]*m[2]+p[1]*m[6]+p[2]*m[10]+m[14]];
+ assert.deepEqual(Array.from(mesh.getVerticesData('position')).slice(0,60).map(v=>+v.toFixed(5)),shape.positions.slice(0,60).map(v=>+v.toFixed(5)));
+ // every corner of him and the middle of every face: under it, or beyond its hem
+ const all=flesh(j.body,/./),pts=[...all.pts,...all.tris.map(([a,b,c])=>[0,1,2].map(i=>(a[i]+b[i]+c[i])/3))].map(his);let under=0,out=0,through=0,worst=0;for(const [l,u,f] of pts){const top=over(l,f);if(top===null){out++;continue;}under++;if(u>top+.0005){through++;worst=Math.max(worst,u-top);}}
+ assert.ok(under>out*5,`${under} under it, ${out} beyond it`);assert.ok(through<=under*.001,`${through} come through it, the worst ${(worst*1000).toFixed(1)} mm`);
+ const glove=hand(j.body,'Left').pts.map(his),free=glove.filter(([l,,f])=>over(l,f)===null).length;assert.ok(free>glove.length*.97,`his hand is out of it: ${free} of ${glove.length}`);
+ // hers: wherever something of her is over it, it is over it
+ for(const frames of [1,60]){await s.frames(frames);let in_=0,deep=0;for(const [l,u,f] of flesh(e.body,/./).pts.map(his)){const top=over(l,f);if(top!==null&&u<top-.002&&u>-.01){in_++;deep=Math.max(deep,top-u);}}assert.equal(in_,0,`the sheet lies in her: ${in_} corners, ${(deep*1000).toFixed(0)} mm`);}
+ s.director.end();assert.equal(cloth(),null,'gone with the scene');
+});
+// The grey wolf of the plains as the game builds him, without its fight.
+async function greyWolf(t){
+ const {NullEngine,Scene,FreeCamera,TransformNode}=await import('@babylonjs/core'),{GLTFFileLoader}=await import('@babylonjs/loaders/glTF/glTFFileLoader.js');await import('@babylonjs/loaders/glTF/2.0/glTFLoader.js');await import('@babylonjs/loaders/glTF/2.0/Extensions/index.js');
+ const {readRuntimeGltf}=await import('./helpers/read-runtime-gltf.js'),{WolfAnimator}=await import('../src/wolf-animation.js'),{readFileSync}=await import('node:fs'),engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;new FreeCamera('camera',new Vector3(0,5,-10),scene);
+ const base=new URL('../public/assets/',import.meta.url),config=JSON.parse(readFileSync(new URL('gray-wolf.json',base))),read=await readRuntimeGltf(new URL(config.model,base)),gltf=structuredClone(read.gltf);for(const key of ['extensionsUsed','extensionsRequired'])gltf[key]=(gltf[key]??[]).filter(x=>x!=='EXT_meshopt_compression'&&x!=='KHR_texture_basisu');
+ for(const buffer of gltf.buffers)if(buffer.uri)buffer.uri='data:application/octet-stream;base64,'+read.files.get(buffer.uri).data.toString('base64');const loader=new GLTFFileLoader();loader.skipMaterials=true;const asset=await loader.loadAssetContainerAsync(scene,{json:gltf},'');asset.addAllToScene();
+ const actor=new TransformNode('wolf',scene),carrier=new TransformNode('carrier',scene);carrier.parent=actor;for(const node of [...asset.meshes,...asset.transformNodes])if(!node.parent)node.parent=carrier;actor.scaling.setAll(config.scale);t.after(()=>{loader.dispose();scene.dispose();engine.dispose();});
+ return {actor,carrier,asset,config,animator:new WolfAnimator(asset,config)};
+}
+test('c2-road, its last line: one wolf, past her and over the grass to the wagon; his paws stay where they stand, he springs, and lands before the horse',async t=>{
+ const encounter=await greyWolf(t),asked=[],heard=[],cues=[],gone=[],yaw=-2.078,at={x:40,z:-12},horse={x:at.x+Math.sin(yaw)*3.9,z:at.z+Math.cos(yaw)*3.9},e={x:horse.x+Math.cos(yaw)*16.4+Math.sin(yaw)*8.9,z:horse.z-Math.sin(yaw)*16.4+Math.cos(yaw)*8.9};
+ const play=makeWolf({api:{world:{mapId:'great-plains',authoredMonsters:{guest:kind=>{asked.push(kind);return {encounter,async prepareVisible(){},async dispose(){gone.push(kind);}};}}}},people:new Map([['e',e]]),set:{at,yaw},height:()=>0,horse:name=>heard.push(name),cue:cue=>cues.push(cue)});
+ await play.prepare();for(let i=0;i<20;i++)await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(asked,['gray-wolf.r1'],'one');play.open();play.act('wolves');
+ const paws=['fore.L.paw','fore.R.paw','hind.L.paw','hind.R.paw'].map(name=>encounter.asset.transformNodes.find(node=>node.name===name)),pelvis=encounter.asset.transformNodes.find(node=>node.name==='pelvis'),dt=1/60,seen=[];
+ for(let f=0;f<270;f++){play.update(dt);encounter.actor.computeWorldMatrix(true);for(const node of encounter.asset.transformNodes)node.computeWorldMatrix(true);seen.push({p:pelvis.getAbsolutePosition().clone(),paws:paws.map(node=>node.getAbsolutePosition().clone())});}
+ let quick=0,back=0,slip=[],high=0;const l=Math.hypot(horse.x-e.x,horse.z-e.z),far=p=>((p.x-e.x)*(horse.x-e.x)+(p.z-e.z)*(horse.z-e.z))/l;
+ for(let f=1;f<seen.length;f++){const a=seen[f-1],b=seen[f],d=Math.hypot(b.p.x-a.p.x,b.p.z-a.p.z);quick=Math.max(quick,d/dt);if(f<seen.length-60)back=Math.max(back,far(a.p)-far(b.p));if(f<150)high=Math.max(high,b.p.y);for(let k=0;k<4;k++)if(a.paws[k].y<.10&&b.paws[k].y<.10&&f>8)slip.push(Math.hypot(b.paws[k].x-a.paws[k].x,b.paws[k].z-a.paws[k].z)/dt);}
+ slip.sort((a,b)=>a-b);assert.ok(quick<9.5,'nowhere does he jump on: '+quick.toFixed(1)+' m/s');assert.ok(back<.03,'nor back: '+back);assert.ok(slip.length>60&&slip[slip.length>>1]<.9,`what stands stays: ${slip[slip.length>>1].toFixed(2)} m/s of 6, ${slip.length}`);
+ const up=Math.max(...seen.map(s=>s.p.y));assert.ok(up>high+.12,'he springs: '+up.toFixed(2)+' over '+high.toFixed(2));const end=seen.at(-1).p,left=Math.hypot(end.x-horse.x,end.z-horse.z);assert.ok(left>1.7&&left<3.2,'he lands before the horse, not in it: '+left.toFixed(2));
+ assert.deepEqual(heard,['Horse_Nervous','Horse_Rear','Horse_Nervous']);assert.deepEqual(cues,[{cam:'eface',e:{face:'worried'}}]);play.close();assert.deepEqual(gone,['gray-wolf.r1'],'given back');
 });
 test('c2-hand: his hand between both of hers; two of his fingers stir, nothing else of the glove moves; his glove is given back; his last word is said in the dark',async t=>{
  const s=await put(t),rows=elenaJournal('ko').DIALOGUES['c2-hand'];assert.equal(rows.at(-1).cue.black,1);assert.ok(rows.every(row=>!row.illustration));

@@ -5,6 +5,7 @@ import {WolfGrab} from './wolf-grab.js';
 import {WolfBrain,WOLF_BALANCE,WOLF_BY_NAME,WOLF_SCALE} from './wolf-spec.js';
 import {applyMonsterToon} from './monster-toon.js';
 import {playerDimensions} from './player-dimensions.js';
+import {leanWithGround,layingWolfDown} from './wolf-lie.js';
 
 export class WolfEncounter extends BossEncounter{
  constructor(...args){super(...args);this.kind='wolf';this.displayName='우두머리 · 늑대';this.retainAnimatorForPool=true;this.balance=WOLF_BALANCE;this.radius=this.balance.radius;this.separationRadius=this.balance.separationRadius;this.stopDistance=this.balance.stopDistance;this.renderRangePadding=3*WOLF_SCALE;this.inverseRoot=Quaternion.Identity();this.offset=new Vector3();
@@ -12,6 +13,8 @@ export class WolfEncounter extends BossEncounter{
  }
  createBrain(durations){return new WolfBrain(durations,this.balance);}
  createAnimator(){return new WolfAnimator(this.asset,this.config);}
+ // How a kind lies is reckoned once, a few poses at a time between two pictures.
+ async prepareAnimatorAsync(preparation){await preparation.run(layingWolfDown(this.asset,this.config));return preparation.step('animator',()=>this.prepareAnimator());}
  preparePaint(){applyMonsterToon(this.asset);for(const mesh of this.asset.meshes)mesh.metadata={...mesh.metadata,characterStyleOverrideGroup:'wolf'};}
  motionSpec(name){return WOLF_BY_NAME[name];}
  attackRange(spec){return spec?.range??this.balance.biteRange;}
@@ -64,7 +67,9 @@ export class WolfEncounter extends BossEncounter{
   // Cancel ONLY the sampled root's planar transform in a carrier. Preserve
   // every pelvis/chest translation, including R8's authored airborne height.
   const root=this.animator.root,q=root.rotationQuaternion,yaw=Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z));Quaternion.RotationYawPitchRollToRef(-yaw,0,0,this.inverseRoot);this.carrier.rotationQuaternion??=Quaternion.Identity();this.carrier.rotationQuaternion.copyFrom(this.inverseRoot);
-  this.offset.set(-root.position.x,0,-root.position.z);this.offset.rotateByQuaternionToRef(this.inverseRoot,this.offset);this.carrier.position.copyFrom(this.offset);this.actor.computeWorldMatrix(true);this.carrier.computeWorldMatrix(true);
+  // One that lies leans as the ground does under it; one that stands stands upright.
+  const lift=leanWithGround(this);
+  this.offset.set(-root.position.x,0,-root.position.z);this.offset.rotateByQuaternionToRef(this.carrier.rotationQuaternion,this.offset);this.offset.y+=lift;this.carrier.position.copyFrom(this.offset);this.actor.computeWorldMatrix(true);this.carrier.computeWorldMatrix(true);
   // Babylon's imported __root__ is a Mesh, not a TransformNode. Refresh it
   // before bone nodes when correcting twice within one engine render frame.
   this.animator.ensurePoseCurrent();

@@ -1,9 +1,16 @@
 // What was one line in the dark with a painting under it until 2026-12-30 (c2-fall; stage-act4b.js laidBeside). Out of the dark that Vivian has opened: he lies beside Elena on the stone floor, his left hand open where it
 // fell. Hers goes over to it (picture `brought`), and lies in it, palm in palm (picture `held`); it stays there for the rest of the scene.
 // Where the hands are was worked out on both skins (/home/claude/story/s4/h, tests/v04-stage-act4b.test.js): palm on palm, nothing deeper in the other than two millimetres.
+// He lies under the sheet he is seen in on the next stones (c2-table), only that hand out of it (act4b-laid-shape.js): 10,152 faces, more than a play may have as a rule, for it fills half of the picture near by.
 // The dark behind Vivian is chapter 1's own (elena-cinema.js createRift). Nothing is made per frame; it is there only in the first picture and gone with the play.
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {dressProp} from '../../prop-models.js';
 import {m} from '../pose-parts.js';
+import {laidShape} from './act4b-laid-shape.js';
 import {ease,lyingHead} from './act4a-parts.js';
 import {wristThere} from './wrist-there.js';
 
@@ -16,17 +23,27 @@ export const DARKNESS=Object.freeze({place:Object.freeze([2.25,1.15]),height:2.5
 export const NEARS=Object.freeze({from:.5,over:6,eye:[[.42,-.42,1.36],[.43,.16,.80]],aim:[[.46,1.10,.08],[.49,.93,.06]],fov:[.50,.44]});
 export const HEADS=Object.freeze({hers:.50,his:.16});
 const mix=(a,b,k)=>a+(b-a)*k;
+// The sheet over him: linen, her violet ribbon across; painted as every thing of the story is. {mesh, settled, dispose()}
+const LINEN=Object.freeze([.55,.50,.44]),RIBBON=Object.freeze([.170,.070,.235]);
+function sheet(scene){
+ const {positions,normals,marks,indices}=laidShape(),mesh=new Mesh('v04-told-shroud',scene),data=new VertexData(),paint=new PBRMaterial('v04-told-shroud-paint',scene),colors=[];for(let i=0;i<marks.length;i+=2){const light=.24+.76*marks[i+1]**2;colors.push(...(marks[i]?RIBBON:LINEN).map(c=>c*light),1);}
+ Object.assign(data,{positions,normals,colors,indices,uvs:new Array(marks.length).fill(0)});data.applyToMesh(mesh);paint.albedoColor=Color3.White();paint.metallic=0;paint.roughness=1;paint.backFaceCulling=false;mesh.material=paint;mesh.hasVertexAlpha=false;mesh.isPickable=false;mesh.setEnabled(false);
+ const materials=new Set([paint]),asset={mesh,meshes:[mesh],skeletons:[],transformNodes:[],animationGroups:[],rootNodes:[mesh],own(one){if(one)materials.add(one);}};
+ asset.settled=dressProp(scene,asset,{brightness:1}).catch(()=>null);asset.dispose=()=>{for(const one of asset.meshes.slice())if(!one.isDisposed())one.dispose();for(const one of materials)one.dispose();};return asset;
+}
 export default function make(stage){
  const at=role=>stage.people.get(role),to={left:null,right:null},his=new Vector3(),hers=new Vector3(),P=new Vector3(),her=lyingHead(),him=lyingHead();
- let rift=null,time=0,held=false;
+ let rift=null,cloth=null,time=0,held=false;
+ // Over him where he lies, once for the whole scene.
+ const cover=()=>{const j=at('j');if(!cloth||!j||cloth.mesh.isEnabled(false))return;cloth.mesh.position.set(j.x,j.y,j.z);cloth.mesh.rotation.y=j.yaw;cloth.mesh.setEnabled(true);};
  // From somebody's mark, in the way he lies: to his left, up, toward his feet.
  const from=(one,[l,u,f],base,out)=>{const s=Math.sin(one.yaw),c=Math.cos(one.yaw),q=one.rig?.left??1;return out.set(base.x+c*q*l+s*f,base.y+u,base.z-s*q*l+c*f);};
  const way=()=>held?1:ease((time-TAKES.sets)/(TAKES.there-TAKES.sets));
  return {
   async prepare(){
-   const scene=stage.scene;if(!scene?.getEngine)return;try{const {createRift}=await import('../../elena-cinema.js');rift=createRift(scene);await rift.prepare?.();}catch(error){console.warn('[MoonForest 0.4] the dark behind her',error);rift?.dispose?.();rift=null;}
+   const scene=stage.scene;if(!scene?.getEngine)return;cloth=sheet(scene);await cloth.settled;try{const {createRift}=await import('../../elena-cinema.js');rift=createRift(scene);await rift.prepare?.();}catch(error){console.warn('[MoonForest 0.4] the dark behind her',error);rift?.dispose?.();rift=null;}
   },
-  open(){time=0;held=false;},
+  open(){time=0;held=false;cover();},
   shot(name){if(name==='brought'){time=0;held=false;}else held=true;if(name!=='brought')rift?.hide?.();},
   update(dt){
    her.undo();him.undo();time+=dt;if(stage.cam!=='brought'||!rift)return;
@@ -43,11 +60,12 @@ export default function make(stage){
    const k=way();from(one,HANDS.hers,P,hers);if(k<1){from(one,HANDS.from,hers,P);Vector3.LerpToRef(P,hers,k,hers);hers.y+=HANDS.over*Math.sin(Math.PI*k);}to.right=hers;return to;
   },
   draw(){
+   cover();
    const e=at('e'),j=at('j'),k=held?1:ease((time-.5)/1.4);
    if(e?.rig)her.turn(e.rig.find(m('Neck')),e.rig.find(m('Head')),-HEADS.hers*(.35+.65*k)*(e.rig.left??1));if(j?.rig)him.turn(j.rig.find(m('Neck')),j.rig.find(m('Head')),-HEADS.his*(j.rig.left??1));
    if(e?.rig&&way()>=1&&to)wristThere(e.rig,'Right',hers,.08);
   },
-  close(){her.undo();him.undo();rift?.hide?.();rift?.dispose?.();rift=null;},
+  close(){her.undo();him.undo();cloth?.dispose();cloth=null;rift?.hide?.();rift?.dispose?.();rift=null;},
   inspect:()=>({taken:way(),dark:!!rift}),
  };
 }

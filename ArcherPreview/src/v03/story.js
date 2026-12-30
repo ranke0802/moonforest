@@ -2668,7 +2668,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   cancelRaidWarning,
   stop(){
    cancelOpeningCast();
-   if(!started)return false;dropLids();
+   if(!started)return false;dropLids();heldPlace=null;hud.leavePlace?.();
    cancelRaidWarning();lessons.leave();
    if(scene.active){try{endScene();}catch(error){console.warn('[MoonForest 0.4] scene left open',error);scene.active=false;showPlayer(true);api.input.setSuspended(false);}}
    scene.pending=false;scene.pendingFor=0;giveBack(true);holdHour(false);hourStep=null;

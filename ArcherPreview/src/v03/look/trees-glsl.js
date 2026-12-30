@@ -8,6 +8,7 @@
 // (ground-snow-glsl.js); a twig or a bough carries it as a white line above its dark one, which is the same picture looked at a little lower down.
 import {CELL} from './trees-grow.js';
 import {BARK_HIGH} from './trees-wood.js';
+import {CARDS_CUT,CUT_GLSL,ROOT} from './trees-cut.js';
 import {SNOW_GLSL} from './ground-snow-glsl.js';
 export const LEAF_BLOCK=32,WOOD_BLOCK=6,TONES=5,DRESSES=12,BARKS=7;
 // Steps of the far card from its foot to its top (it is raised and sways as the tree does).
@@ -51,9 +52,10 @@ vec2 trSway(float up){
 const HEAD=`
 precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;
 `;
-export const leafVertex=light=>HEAD+`
-attribute vec3 position;   // corner -1..1, which of the 32
-`+light+SNOW_GLSL+COMMON+`
+// cut: the four corners of a card stand close round its picture (trees-cut.js) instead of round everything.
+export const leafVertex=(light,cut=CARDS_CUT)=>HEAD+`
+attribute vec3 position;   // which corner (0 to 3; of a whole card: -1 or 1 across and up), which of the 32
+`+light+SNOW_GLSL+COMMON+(cut?CUT_GLSL:'')+`
 uniform highp sampler2D trCards;
 varying highp vec3 vCell;
 varying highp vec4 vLight;  // band of light, light through the leaf, rim, glint of its wax | twigs, and boughs under snow: band of light, how far the picture is moved for what lies on it 2, how much lies there
@@ -62,6 +64,8 @@ varying mediump vec3 vTint;
 varying mediump vec3 vSky;
 varying mediump vec3 vWhite;     // the snow on it, as it is lit here
 flat varying highp ivec2 vKind;  // dress, share of the tree that is drawn (0..64)
+vec3 trSky(vec3 n){return clamp(lkSky(n)/max(lkSkyA.rgb,vec3(.02)),vec3(.65),vec3(1.4));}
+vec2 trLit;vec3 trSnowy(vec3 n){n=normalize(n*.55+vec3(0.,.75,0.));return lkSnowLight(n,dot(n,lkToward.xyz)-lkToward.y,0.,trLit.x,trLit.y);}
 void main(void){
  trCs=vec2(cos(world1.x),sin(world1.x));
  int id=int(world1.w+.5)+int(position.z+.5);ivec2 at=ivec2((id&255)<<2,id>>8);
@@ -73,14 +77,16 @@ void main(void){
  {float how=own<trSeason.z?floor(trSeason.w*.25):mod(trSeason.w,4.);if(trSheds(dress)){float bare=trBare(dress,how);on*=wintry?bare:1.-bare;}
   // (what a cherry has kept in autumn is gone in winter)
   if(wintry&&!twig&&dress>5.5&&dress<6.5&&how>1.5)on=0.;}
- float worn=own<trSeason.z?trSeason.y:trSeason.x;if(layer>${CELL['bloom-a']-1}.5&&layer<${CELL['bloom-b']}.5)layer+=worn;bool rosy=!wintry&&dress>5.5&&dress<6.5&&worn>-.5;
+ float worn=own<trSeason.z?trSeason.y:trSeason.x;if(layer>${CELL['bloom-a']-1}.5&&layer<${CELL['bloom-b']}.5)layer+=worn;${cut?`int nth=int(position.x+.5);
+ // (snow lies above the outline of a fan: its card stays whole)
+ vec2 me=fir&&lkSnow.x>0.?vec2(nth==1||nth==2?1.:-1.,nth>1?1.:-1.):trCorner(int(layer+.5),nth);`:'vec2 me=position.xy;'}bool rosy=!wintry&&dress>5.5&&dress<6.5&&worn>-.5;
  // (a spray of twigs has its place at its root, and its root on a limb: it goes where the wood goes, woodVertex)
  float broad=wintry?mix(world2.y,world1.z,smoothstep(.55,2.2,length(a.xz))):world1.z;
  vec3 p=trTurn(vec3(a.x*broad,a.y,a.z*broad))*size;p.y+=wintry?trLift(a.y,1.4):world1.y;if(fir)p.y-=trSink(a.xz)*size;
  float t=lkWind.w,gust=.35+lkWind.z;
  p.xz+=trSway(max(p.y,0.));
  // a bough moves slowly in itself, a leaf quickly
- float ph=own*6.283+world3.w,edge=length(a.xz)*.12,tip=twig?position.y*.5+.5:1.;
+ float ph=own*6.283+world3.w,edge=length(a.xz)*.12,tip=twig?me.y*.5+.5:1.;
  p+=tip*vec3(lkWind.x,-.35,lkWind.y)*(sin(t*1.7+ph)+.5*sin(t*2.9+ph*2.3))*.020*size*gust*(.4+edge);
  vec2 push=trPush(world0.xyz+p,p.y);p.xz+=push;p.y-=dot(push,push)*.35;
  vec3 w=world0.xyz+p,look=trTurn(trWay(d.xy)),grow=trTurn(trWay(b.xy)-vec3(0.,fir&&!hangs?.16*lkSnow.x:0.,0.)),big=trTurn(trWay(b.zw)),sky=trTurn(trWay(c.xy));
@@ -95,31 +101,41 @@ void main(void){
   // It never turns to the eye: a flat thing like a feather, only a little less thin when one looks along it; its root stays where it is, its tip shivers.
   seen=1.;face=normalize(look+v*(facing*1.4));right=normalize(cross(grow,face));up=grow;flutter=0.;kept=false;
  }
- vec2 q=vec2(position.x+position.y*flutter,position.y-position.x*flutter)*(hangs?vec2(.86,1.):kept?vec2(1.):vec2(.84+.34*fract(own*7.3),1.12-.28*fract(own*13.7)));
- // (narrow at its root, as its picture is)
- float slim=1.;if(twig){slim=mix(.40,1.,position.y*.5+.5);q=vec2((own>.5?1.:-1.)*turn*position.x*slim+tip*tip*sin(t*(2.3+1.9*own)+ph*2.)*(.006+.030*gust*lkWind.z),position.y+1.);}
- vec3 off=right*q.x+up*q.y;
- w+=off*(a.w*size*on*seen);
+ // where the way up lies in the picture: what is seen so far below a place stands under it, and carries what lies there
+ vec2 lies=vec2(0.);if(lkSnow.x>0.&&(twig||fir)){float half_=max(a.w*size,.05),deep=twig?min(lkSnow.y*.34,.032):min(lkSnow.y*1.1,.10)+.10*half_;lies=vec2((twig&&own<=.5?-right.y:right.y)/(twig?turn:1.),up.y)*(deep/(2.*half_));}
+ vec2 wide=hangs?vec2(.86,1.):kept?vec2(1.):vec2(.84+.34*fract(own*7.3),1.12-.28*fract(own*13.7));
+ // (a spray is narrow at its root, as its picture is; its tip shivers)
+ float slim=twig?${ROOT.toFixed(2)}:1.,side=(own>.5?1.:-1.)*turn,shiver=twig?sin(t*(2.3+1.9*own)+ph*2.)*(.006+.030*gust*lkWind.z):0.;
+${cut?` vec2 q=twig?vec2(side*me.x+(me.y*.5+.5)*shiver,me.y+1.):vec2(me.x+me.y*flutter,me.y-me.x*flutter)*wide;
+ // The light is reckoned where the whole card has its corners and laid between them as the chip lays it over its two triangles: a card that is cut is as light and as dark as a whole one, dot by dot.
+ // share: how much of the first of them (left, below), of the third (right, above) and of the one on this side of the diagonal counts here.
+ float rise=me.y*.5+.5;bool low=nth<2;vec3 share=low?vec3(0.,rise,.5*(1.-rise+(me.x-rise)/slim)):vec3(1.-rise,.5*(rise+me.x+slim*(1.-rise)),0.);if(low)share.x=1.-share.y-share.z;else share.z=rise-share.y;
+ vec2 beside=low?vec2(1.,-1.):vec2(-1.,1.);
+ vec2 q0=twig?vec2(-side*slim,0.):vec2(-1.-flutter,-1.+flutter)*wide,q1=twig?vec2(side+shiver,2.):vec2(1.+flutter,1.-flutter)*wide,q2=twig?vec2(side*beside.x*(low?slim:1.)+(low?0.:shiver),beside.y+1.):vec2(beside.x+beside.y*flutter,beside.y-beside.x*flutter)*wide;
+ float much=kept?.34:.62;vec3 n0=normalize(sky+(right*q0.x+up*q0.y)*much),n1=normalize(sky+(right*q1.x+up*q1.y)*much),n2=normalize(sky+(right*q2.x+up*q2.y)*much);
+ mat3 nn=mat3(n0,n1,n2);`:` if(twig)me.x*=mix(slim,1.,me.y*.5+.5);
+ vec2 q=twig?vec2(side*me.x+(me.y*.5+.5)*shiver,me.y+1.):vec2(me.x+me.y*flutter,me.y-me.x*flutter)*wide;
+ vec3 nn=normalize(sky+(right*q.x+up*q.y)*(kept?.34:.62));`}
+ w+=(right*q.x+up*q.y)*(a.w*size*on*seen);
  // light: the bunch is a piece of a round cushion, so its light runs on over its edge; the crown as a whole is light towards the sun and above, dark below and behind
- vec3 nn=normalize(sky+off*(kept?.34:.62));float open=mix(1.,c.z,trOn.z),ndl=dot(nn,lkToward.xyz),sun=lkClouds(world0.xz+p.xz*.3),whole=dot(big,lkToward.xyz);
+ // (l, h: how far each of the corners looks towards the light, and towards half way between light and eye)
+ ${cut?'vec3':'float'} l=${cut?'lkToward.xyz*nn':'dot(nn,lkToward.xyz)'},h=${cut?'normalize(v+lkToward.xyz)*nn':'dot(nn,normalize(v+lkToward.xyz))'};float open=mix(1.,c.z,trOn.z),sun=lkClouds(world0.xz+p.xz*.3),whole=dot(big,lkToward.xyz);
  // a fir is light and dark by tiers, not by halves: every fan lies in the shade of the one above it and comes out into the light at its end
- vLight.x=clamp(kept?.57+.43*ndl:.48+.52*ndl,0.,1.)*mix(.46,1.,open)*mix(fir?.80:.62,fir?1.05:1.10,smoothstep(-.75,.75,whole))*mix(.70,1.,sun)+(own-.5)*(kept?.20:.05)+(kept?(fir&&!hangs?position.y*.46-.20:position.y*.29-.15):0.);if(kept&&!hangs)vLight.x*=mix(.55,1.,smoothstep(-.30,.20,facing));
+ vLight.x=${cut?'dot(share,':'('}clamp(kept?.57+.43*l:.48+.52*l,0.,1.))*mix(.46,1.,open)*mix(fir?.80:.62,fir?1.05:1.10,smoothstep(-.75,.75,whole))*mix(.70,1.,sun)+(own-.5)*(kept?.20:.05)+(kept?(fir&&!hangs?me.y*.46-.20:me.y*.29-.15):0.);if(kept&&!hangs)vLight.x*=mix(.55,1.,smoothstep(-.30,.20,facing));
  float against=max(-dot(v,lkToward.xyz),0.);
  float gap=smoothstep(.50,.95,open)*(rosy?1.:smoothstep(.45,.85,fract(own*5.7)));
- vLight.y=trOn.x*sun*(against*against*(.22+.95*gap)+.10*smoothstep(-.1,-.7,ndl)*open);
- vLight.z=trOn.x*sun*smoothstep(.34,-.20,facing)*smoothstep(-.10,.5,ndl)*(.02+.50*against)*(kept?.3:1.);
- vLight.w=trOn.y*sun*smoothstep(.86-.10*lkOut.w,.99,dot(nn,normalize(v+lkToward.xyz)))*smoothstep(.0,.35,ndl)*(rosy?0.:kept?.35:.75+.5*lkOut.w);
- vCell=vec3(position.x*slim*.5+.5,position.y*.5+.5,layer+own*.4);
+ vLight.y=trOn.x*sun*(against*against*(.22+.95*gap)+.10*${cut?'dot(share,':'('}smoothstep(-.1,-.7,l))*open);
+ vLight.z=trOn.x*sun*smoothstep(.34,-.20,facing)*${cut?'dot(share,':'('}smoothstep(-.10,.5,l))*(.02+.50*against)*(kept?.3:1.);
+ vLight.w=trOn.y*sun*${cut?'dot(share,':'('}smoothstep(.86-.10*lkOut.w,.99,h)*smoothstep(.0,.35,l))*(rosy?0.:kept?.35:.75+.5*lkOut.w);
+ vCell=vec3(me*.5+.5,layer+own*.4);
  vAir=lkAirOf(w);
- vSky=mix(vec3(1.),clamp(lkSky(nn)/max(lkSkyA.rgb,vec3(.02)),vec3(.65),vec3(1.4)),.20*lkEye.w);
+ vSky=mix(vec3(1.),${cut?'trSky(nn[0])*share.x+trSky(nn[1])*share.y+trSky(nn[2])*share.z':'trSky(nn)'},.20*lkEye.w);
  if(rosy){vLight.x+=.05+.05*high;vSky=mix(vSky,vec3(1.),.75);}
  vWhite=vec3(0.);
- if(twig)vLight=vec4(clamp(.50+.40*ndl,0.,1.)*mix(.66,1.,open)*mix(.72,1.,sun)+(own-.5)*.16,0.,0.,0.);
+ if(twig)vLight=vec4(${cut?'dot(share,':'('}clamp(.50+.40*l,0.,1.))*mix(.66,1.,open)*mix(.72,1.,sun)+(own-.5)*.16,0.,0.,0.);
  if(lkSnow.x>0.&&(twig||fir)){
-  // where the way up lies in the picture: what is seen so far below a place stands under it, and carries what lies there
-  vec3 r=twig&&own<=.5?-right:right;float half_=max(a.w*size,.05),deep=twig?min(lkSnow.y*.34,.032):min(lkSnow.y*1.1,.10)+.10*half_;
-  vLight.yz=vec2(r.y/(twig?turn:1.),up.y)*(deep/(2.*half_));
-  vec3 ns=normalize(nn*.55+vec3(0.,.75,0.));vWhite=lkSnowLight(ns,dot(ns,lkToward.xyz)-lkToward.y,0.,sun*mix(.55,1.,open),mix(.6,1.,open));
+  vLight.yz=lies;
+  trLit=vec2(sun*mix(.55,1.,open),mix(.6,1.,open));vWhite=${cut?'trSnowy(nn[0])*share.x+trSnowy(nn[1])*share.y+trSnowy(nn[2])*share.z':'trSnowy(nn)'};
   // twigs: what one sees of it from above; boughs: how much there is on this one
   vLight.w=twig?smoothstep(.15,.75,v.y)*abs(face.y)*.7:hangs?-.80-(c.z<.2?9.:0.):-.10+.26*smoothstep(-.1,.7,look.y)+.45*(c.z-.75)+(own-.5)*.20;
  }
@@ -147,6 +163,7 @@ float trCover(float inside,int share){
 }
 // The same for what is only lines (twigs): there is no outline, only how much of the pixel they cover. From afar they are a veil, and its share has to be right between two steps of the samples: the eye's own grain decides.
 float trLace(float c,int share){
+ if(c<.015)discard;   // (nothing there: no need to ask the grain)
  if(trVeil.x>1.5){if(c<.04)discard;return c*float(share)/64.;}
  if(trVeil.x>.5)share=64;
  c+=(texelFetch(lkTile,ivec2(gl_FragCoord.xy)&255,0).a-.5)*(trVeil.y>.5?.22:.8)*step(.015,c);
