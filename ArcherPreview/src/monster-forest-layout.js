@@ -1,5 +1,6 @@
 import {sampleGroundCurve} from './village-ground-layout.js';
 import {isSoftVegetation} from './scenery-collision-policy.js';
+import {nearestEdge} from './nearest-sample.js';
 export {FOREST_SPAWN,FOREST_RADIUS} from './map-route.js';
 
 export const FOREST_CLEARINGS=[{x:0,z:42,r:7},{x:0,z:0,r:11},{x:-29,z:16,r:8},{x:29,z:12,r:8},{x:-20,z:-27,r:7},{x:27,z:-34,r:8}];
@@ -11,12 +12,8 @@ export const FOREST_ROUTES=[
   {width:4.2,points:[[29,12],[34,-4],[25,-16],[27,-34]]},
 ].map(route=>({...route,samples:sampleGroundCurve(route.points,{step:.65})}));
 
-export function forestRoadDistance(x,z){
-  let best=Infinity;
-  for(const route of FOREST_ROUTES)for(const [px,pz]of route.samples)best=Math.min(best,Math.hypot(x-px,z-pz)-route.width*.5);
-  for(const c of FOREST_CLEARINGS)best=Math.min(best,Math.hypot(x-c.x,z-c.z)-c.r);
-  return best;
-}
+/** Metres to the edge of the nearest road or clearing, less than 0 on it. */
+export const forestRoadDistance=nearestEdge(FOREST_ROUTES,FOREST_CLEARINGS);
 const specs=[
   ['forest-01-sickly-oak',128,'tree',.62,3.3],['forest-02-dead-tree',32,'tree',.48,2.6],
   ['tree-02-slender-pine',208,'tree',.48,3.6],['forest-03-fallen-log',18,'prop',1.4,2.6],
