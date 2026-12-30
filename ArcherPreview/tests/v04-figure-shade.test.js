@@ -21,6 +21,8 @@ test('the same bodies that lay the shade on the land shade a figure: under a cro
  const walls={crowns:[],solids:[house(0,0),trunk(20,0),rock(40,0)]},past=(x,z=0,y=1)=>sunAt(walls,toward,x,y,z);
  assert.equal(past(-3.2),0,'behind the wall');assert.equal(past(3.5),1,'before it');assert.equal(past(0),0,'under its roof');assert.equal(past(-6),1,'where its shade ends');assert.equal(past(19.2),1,'a trunk is too slim for a whole person');assert.equal(past(37.9,0,.5),0,'behind a rock');
  assert.equal(sunAt(shade,{x:1,y:0,z:0},-2,1,0),1,'no sun over the edge of the land: nothing to take');
+ // a stall: beside its table she is within its box, but in the sun; in the shade of its roof she is where that falls. The well's little roof is not asked at all
+ const well={crowns:[],solids:[{type:3,x:0,y:1,z:0,rx:1.5,ry:1,rz:1.2,last:0,ground:0,airy:1}]},by=(x,z=0,y=1.2)=>sunAt(well,toward,x,y,z);assert.equal(by(1.4),1,'on its sunny side');assert.equal(by(0,1.6),1,'before it');assert.equal(by(-1.2),0,'where the shade of its roof falls');assert.equal(by(-4),1);well.solids[0].airy=2;assert.equal(by(-1.2),1);
 });
 
 test('he goes over into the shade within a third of a second and out of it again, at a cut at once; the hour’s four numbers are only his while he stands in it',t=>{

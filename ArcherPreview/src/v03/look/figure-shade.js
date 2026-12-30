@@ -12,6 +12,7 @@ export const figureShadeWanted=()=>{try{return new URLSearchParams(globalThis.lo
 function met(b,ox,oy,oz,dx,dy,dz){
  const c=Math.cos(b.last),s=Math.sin(b.last),x=c*ox-s*oz,z=s*ox+c*oz,ex=c*dx-s*dz,ez=s*dx+c*dz;
  if(b.type<1.5){const qx=x/b.rx,qy=oy/b.ry,qz=z/b.rz,fx=ex/b.rx,fy=dy/b.ry,fz=ez/b.rz,ff=fx*fx+fy*fy+fz*fz,t=-(qx*fx+qy*fy+qz*fz)/ff;return t>0&&qx*qx+qy*qy+qz*qz-t*t*ff<1;}
+ if(b.airy)return roof(b,x,oy,z,ex,dy,ez);
  let near=-Infinity,far=Infinity;
  for(let k=0;k<3;k++){const o=k===0?x:k===1?oy:z,d=k===0?ex:k===1?dy:ez,h=k===0?b.rx:k===1?b.ry:b.rz;if(Math.abs(d)<1e-6){if(Math.abs(o)>h)return roof(b,x,oy,z,ex,dy,ez);continue;}const p=(-h-o)/d,q=(h-o)/d;near=Math.max(near,Math.min(p,q));far=Math.min(far,Math.max(p,q));}
  return near<far&&far>0||roof(b,x,oy,z,ex,dy,ez);
@@ -30,7 +31,7 @@ export function sunAt(shade,toward,x,y,z){
   const qx=ox/rx,qy=oy/ry,qz=oz/rz,ex=tx/rx,ey=ty/ry,ez=tz/rz,ee=ex*ex+ey*ey+ez*ez,t=-(qx*ex+qy*ey+qz*ez)/ee;if(!(t>0))continue;
   const m=qx*qx+qy*qy+qz*qz-t*t*ee;if(m>=1)continue;open*=Math.max(.10,Math.exp(-2*Math.pow(1-m,.95)/Math.sqrt(ee)*b.last*.34));if(open<.05)return .05;
  }
- for(let i=0;i<solids.length;i++){const b=solids[i];if(b.type===2&&Math.max(b.rx,b.rz)<THIN)continue;const ox=x-b.x,oz=z-b.z;if(ox>45||ox<-45||oz>45||oz<-45)continue;if(met(b,ox,y-b.y,oz,tx,ty,tz))return 0;}
+ for(let i=0;i<solids.length;i++){const b=solids[i];if(b.airy===2||b.type===2&&Math.max(b.rx,b.rz)<THIN)continue;const ox=x-b.x,oz=z-b.z;if(ox>45||ox<-45||oz>45||oz<-45)continue;if(met(b,ox,y-b.y,oz,tx,ty,tz))return 0;}
  return open;
 }
 
