@@ -22,7 +22,8 @@ export const LEAD=Object.freeze({
  // how high her hips stand in a guard (m, her own size) where the borrowed ones sink for a leg that could not reach across (vom Tag after a blow: 8 cm); so fast they rise (1/s)
  tall:Object.freeze({vom_tag:.776}),rise:9,
  // while a guard changes and while she leaps her hips go no lower than so far under where they stood (m); landed, they give way so fast (m/s), and never more than this is made up for (m); how high both feet leap in it
- dip:.02,give:.45,made:.27,hop:.035,
+ // (off: how soon they are up there: at 144 pictures a second the ground went by under a foot four millimetres high)
+ dip:.02,give:.45,made:.27,hop:.035,off:4.4,
  // both feet leave the ground because she herself goes up: so far (m), so quickly (1/s)
  crest:.06,springs:22,
  // how high her hips stand in a guard (m, her own size; vom Tag: tall): there they go meanwhile (1/s), and so long after the change (s) the borrowed ones may take to come back
@@ -65,7 +66,7 @@ export function create({kit,rig}){
  // The dash (the feints from vom Tag cross four metres in a third of a second, a change to the side half a metre in a fifth): no steps, a leap. Seen from her the feet go over from how they stood to how they are to stand
  const leap={on:false,t:0,rel:[],up:[],pitch:[]};
  function flies(dt,s){const L=LEAD.fly,y=heading(),K=top.scaling.y,c=Math.cos(y),n=Math.sin(y);if(!leap.on){leap.on=true;leap.t=0;leap.hx=seat?.x??hips.p.x;leap.hz=seat?.z??hips.p.z;leap.rel=feet.map(o=>o.rel??seen(o.x,o.z,o.yaw));leap.up=feet.map(o=>o.up);leap.pitch=feet.map(o=>o.pitch);}
-  leap.t+=dt;const k=clamp(leap.t/L[1],0,1),e=k*k*(3-2*k),high=LEAD.hop*Math.sin(Math.PI/2*Math.min(1,k*2.4)),hx=(hips.p.x-leap.hx)*(1-e),hz=(hips.p.z-leap.hz)*(1-e);/* (they go with her hips, which are ahead of her root by up to 17 cm in the leap: the rear leg was stretched from 55 degrees to 4 in one picture) */
+  leap.t+=dt;const k=clamp(leap.t/L[1],0,1),e=k*k*(3-2*k),high=LEAD.hop*Math.sin(Math.PI/2*Math.min(1,k*LEAD.off)),hx=(hips.p.x-leap.hx)*(1-e),hz=(hips.p.z-leap.hz)*(1-e);/* (they go with her hips, which are ahead of her root by up to 17 cm in the leap: the rear leg was stretched from 55 degrees to 4 in one picture) */
   feet.forEach((o,i)=>{const w=asked(o,s,0),b=seen(w.x,w.z,w.yaw),a=leap.rel[i],x=(mix(a.x,b.x,e)+hx)*K,z=(mix(a.z,b.z,e)+hz)*K;o.x=top.position.x+x*c+z*n;o.z=top.position.z-x*n+z*c;o.yaw=y+a.yaw+wrap(b.yaw-a.yaw)*e;o.up=leap.up[i]*(1-k)*(1-k)+high;o.pitch=leap.pitch[i]*(1-k)*(1-k)+16*D*Math.sin(Math.PI/2*Math.min(1,k*2.4));o.u=1;o.gone=0;o.settles=false;o.vx=o.vz=0;});
   if(pace<L[2]&&leap.t>.07){leap.on=false;feet.forEach(o=>{o.from={x:o.x,z:o.z,yaw:o.yaw,pitch:o.pitch,up:o.up,vx:0,vz:0};o.u=0;o.far=0;o.time=L[3];o.ax=null;o.lands=true;});}}
  // The whirl from one side to the other (Zwerch to Zwerch): the whole of her goes round once in a tenth of a second. No foot stays on the ground under that: she leaps, both feet go round with her hips and come down
