@@ -10,13 +10,13 @@
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
-import {soleAt} from './trace-soles.js';
+import {SOLE,soleAt} from './trace-shape.js';
+export {SOLE};
 
 /** cells in a metre, cells across, steps that are kept, steps a cell knows, how many of them may stay there, metres round the hero in which steps are seen */
 export const PER_METRE=8,ACROSS=256,SLOTS=1024,ROOM=6,STAY=4,REACH=15.5;
 /** seconds in which a step goes that too many others lie over */
 export const WANE=1.6;
-export const SOLE=Object.freeze({boot:0,shoe:1,paw:2,hoof:3,wheel:4});
 /** rows of the texture before the second map */
 export const MORE=ACROSS/2+SLOTS*4/ACROSS;
 const WIDE=ACROSS/2,TALL=MORE+WIDE,NEXT=WIDE*MORE*4,MASK=ACROSS-1,HALF=.5/PER_METRE*1.4143;
