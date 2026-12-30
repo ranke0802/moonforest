@@ -2,9 +2,10 @@
 // is drawn and rastered from each side into a small depth picture; what counts is a picture point whose nearest triangle hangs on a thigh bone, with neighbours that
 // do too (a lone point is a seam between two triangles). bareLeg(asset) → (others, centre) → square centimetres from the worst side.
 export const SIDES=[];for(const up of [-.12,.18,.55])for(let k=0;k<10;k++)SIDES.push([k*Math.PI/5+up,up]);
-export function bareLeg(asset,{size=170,far=3.2,fov=.62}={}){
+// skin: not the four faces of the disc that closes the apprentice's skirt from within (flat, 60 cm over the ground as it was made, its corners carried by the thighs): cloth, painted as cloth.
+export function bareLeg(asset,{size=170,far=3.2,fov=.62,skin=false}={}){
  const legs=new Map(),drawn=mesh=>mesh.getTotalVertices?.()&&mesh.isEnabled()&&!/silhouette|outline/i.test(mesh.name)&&!mesh.metadata?.moonforestOutline;
- for(const mesh of asset.meshes){if(!mesh.getTotalVertices?.()||!mesh.skeleton||/silhouette|outline/i.test(mesh.name))continue;const joints=mesh.getVerticesData('matricesIndices'),weights=mesh.getVerticesData('matricesWeights'),tri=mesh.getIndices(),thigh=mesh.skeleton.bones.map(bone=>/UpLeg$/.test(bone.name)),is=i=>{let b=0;for(let k=1;k<4;k++)if(weights[i*4+k]>weights[i*4+b])b=k;return thigh[joints[i*4+b]];},own=new Uint8Array(tri.length/3);for(let i=0;i<own.length;i++)own[i]=is(tri[i*3])&&is(tri[i*3+1])&&is(tri[i*3+2])?1:0;legs.set(mesh,own);}
+ for(const mesh of asset.meshes){if(!mesh.getTotalVertices?.()||!mesh.skeleton||/silhouette|outline/i.test(mesh.name))continue;const joints=mesh.getVerticesData('matricesIndices'),weights=mesh.getVerticesData('matricesWeights'),tri=mesh.getIndices(),thigh=mesh.skeleton.bones.map(bone=>/UpLeg$/.test(bone.name)),is=i=>{let b=0;for(let k=1;k<4;k++)if(weights[i*4+k]>weights[i*4+b])b=k;return thigh[joints[i*4+b]];},own=new Uint8Array(tri.length/3),made=skin?mesh.getVerticesData('position'):null,disc=i=>[0,1,2].every(k=>Math.abs(made[tri[i*3+k]*3+1]-.605)<.012);for(let i=0;i<own.length;i++)own[i]=is(tri[i*3])&&is(tri[i*3+1])&&is(tri[i*3+2])&&!(made&&disc(i))?1:0;legs.set(mesh,own);}
  const depth=new Float32Array(size*size),what=new Uint8Array(size*size),zoom=size/2/Math.tan(fov/2);
  if(![...legs.values()].some(own=>own.includes(1)))throw new Error('no thighs found');
  return (others,centre)=>{

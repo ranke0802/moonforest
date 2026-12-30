@@ -10,7 +10,7 @@ import {createV03LongswordRuntime} from '../src/v03/v03-longsword-runtime.js';
 import {createLeverController,LEVER_CONFIG} from '../src/longsword-review/lever-controller.js';
 import {classifyTransition,GUARDS} from '../src/longsword-review/meisterhau-data.js';
 import {BANDS} from '../src/v03/blade-band.js';
-import {answerArrow,answerCut,answerShift,keyedGuard,ANSWER} from '../src/v03/guard-answer.js';
+import {answerArrow,answerCut,answerShift,keyedGuard,ANSWER,keyRingGuard,slantLetGo,KEY_SLACK_MS} from '../src/v03/guard-answer.js';
 import {guardMeetsLine,LINES,LINE_GUARD} from '../src/v03/attack-lines.js';
 import {evaluateSwordParry} from '../src/v03/sword-parry.js';
 import {guardCutDamage,GUARD_CUT} from '../src/v03/strike-power.js';
@@ -117,6 +117,19 @@ test('J and A: the red side is taken with the key, the blow is turned and the fo
 test('J held and a key that was down for walking answers nothing; pressed again it does',async()=>{
  const r=ring();r.foe.actor.position.z=5;r.rt.keyAttack(true);await wait(HOLD);r.move.x=-1;r.run(.8);const walked=r.rt.state.currentGuard;assert.equal(walked,'zwerch_left');
  r.blow('low_left',.9);r.run(.2);assert.equal(r.rt.state.currentGuard,walked);r.move.x=0;r.run(DT*2);r.move.x=-1;r.run(.25);assert.equal(r.rt.state.currentGuard,'pflug_left');assert.ok(r.has('is-met'));r.rt.dispose();
+});
+// User 2026-12-30: "지금 키보드로 플레이할 때 j 누른 상태에서 방향키 상하 좌우만 됨. 대각선도 적용해줘."
+test('J held: two keys at once are the slants of the ring, one key the straight ones, and letting one go a moment early swings nowhere else',async()=>{
+ const S=Math.SQRT1_2,ways=[[0,1,'vom_tag'],[S,S,'ochs_right'],[1,0,'zwerch_right'],[S,-S,'pflug_right'],[0,-1,'alber'],[-S,-S,'pflug_left'],[-1,0,'zwerch_left'],[-S,S,'ochs_left']];
+ for(const [x,y,id] of ways){assert.equal(keyRingGuard(x,y),id);assert.equal(keyRingGuard(Math.sign(x)*(Math.abs(x)>.1),Math.sign(y)*(Math.abs(y)>.1)),id,'also where the keys are not made one long');assert.ok(Math.sign(GUARDS[id].x)===Math.sign(x)&&Math.sign(GUARDS[id].y)===Math.sign(y),id+' lies there on the ring');}
+ assert.equal(keyRingGuard(0,0),'');assert.equal(slantLetGo('ochs_right',0,1),true);assert.equal(slantLetGo('ochs_right',0,0),true);assert.equal(slantLetGo('ochs_right',0,-1),false);assert.equal(slantLetGo('vom_tag',1,0),false);assert.equal(slantLetGo('ochs_right',-S,S),false);
+ const r=ring();r.foe.actor.position.z=5;r.rt.keyAttack(true);await wait(HOLD);
+ for(const [x,y,id] of ways){r.move.x=x;r.move.y=y;r.run(DT);await wait(KEY_SLACK_MS+20);r.run(.5);assert.equal(r.rt.state.currentGuard,id);}
+ // From the slant: one key up a moment before the other and before J. The cut comes out of the slant.
+ r.move.x=S;r.move.y=S;r.run(.5);assert.equal(r.rt.state.currentGuard,'ochs_right');r.move.x=0;r.run(DT*2);assert.equal(r.rt.state.currentGuard,'ochs_right','not yet');r.move.y=0;r.run(DT);assert.equal(r.rt.state.currentGuard,'ochs_right');
+ r.rt.keyAttack(false);r.run(DT);assert.equal(r.rt.state.transition.isStrike,true);r.run(1.4);
+ // Held longer with one key it is that key's guard.
+ r.rt.keyAttack(true);await wait(HOLD);r.move.x=S;r.move.y=S;r.run(.5);r.move.x=0;r.move.y=1;r.run(DT);await wait(KEY_SLACK_MS+20);r.run(.5);assert.equal(r.rt.state.currentGuard,'vom_tag');r.rt.dispose();
 });
 // User 2026-12-28, of the guard before Elena: "옥스로 막도록 해줘. 공격 자체도 상반신 공격이기도 하고."
 test('before Elena the sword held comes up high, turns her light, and goes back there from another side',async()=>{

@@ -23,7 +23,7 @@ import { POINTER_LOCK_GRACE_MS } from '../longsword-review/lever-pad-ui.js';
 import { t } from './i18n.js';
 import { guardCutDamage } from './strike-power.js';
 import { BAND_HOLD, BANDS, layBand, RING_BOX, SPRITE_DISC } from './blade-band.js';
-import { answerArrow, answerShift, keyedGuard } from './guard-answer.js';
+import { answerArrow, answerShift, keyedGuard, keyRingGuard, KEY_SLACK_MS, slantLetGo } from './guard-answer.js';
 import { screenSide } from './threat-edge.js';
 import { canStrike } from '../foe-seen.js';
 import { isLowMeleeTarget } from '../player-melee-aim.js';
@@ -485,8 +485,9 @@ export function createV03LongswordRuntime({
   }
 
   // J: a tap is the light cut; held, the arrow or WASD direction picks the stance (forward overhead, back low, the
-  // sides across, none straight ahead) and letting go strikes.
-  const key = { down: false, at: 0, open: false, strike: 0, stance: '', answers: false, serial: -1, walked: 0 };
+  // sides across, none straight ahead) and letting go strikes. Two keys at once are the slants between them, as on the ring
+  // (user 2026-12-30: "j 누른 상태에서 방향키 상하 좌우만 됨. 대각선도 적용해줘"): forward and a side the Ochs, back and a side the Pflug.
+  const key = { down: false, at: 0, open: false, strike: 0, stance: '', answers: false, serial: -1, walked: 0, slack: 0 };
   function releaseKeyAttack(strike) {
     const wasOpen = key.open;
     key.down = false; key.open = false; key.stance = '';
@@ -518,9 +519,11 @@ export function createV03LongswordRuntime({
     const threat = getThreat?.(), line = threat?.line ?? null, side = (mv.x > 0.3 ? 1 : mv.x < -0.3 ? 2 : 0) + (mv.y > 0.3 ? 4 : mv.y < -0.3 ? 8 : 0);
     if (line && threat.serial !== key.serial) { key.serial = threat.serial; key.walked = side; } else if (side !== key.walked) key.walked = 0;
     const lit = side && side === key.walked ? '' : keyedGuard(mv.x, mv.y, line);
-    const stance = lit || (Math.abs(mv.x) < 0.3 && Math.abs(mv.y) < 0.3 ? restGuard() ?? 'zwerch_hub'
-      : Math.abs(mv.y) >= Math.abs(mv.x) ? (mv.y > 0 ? 'vom_tag' : 'alber') : (mv.x > 0 ? 'zwerch_right' : 'zwerch_left'));
-    if (stance === key.stance && lever.state.active) return;
+    const stance = lit || keyRingGuard(mv.x, mv.y) || (restGuard() ?? 'zwerch_hub');
+    if (stance === key.stance && lever.state.active) { key.slack = 0; return; }
+    // Two fingers never leave two keys in the same moment: from a slant to one of its two neighbours only when that is still asked for a little later.
+    if (!lit && slantLetGo(key.stance, mv.x, mv.y)) { key.slack ||= performance.now(); if (performance.now() - key.slack < KEY_SLACK_MS) return; }
+    key.slack = 0;
     key.answers = !!lit;
     key.stance = stance;
     lever.triggerGuard(stance, { keepHolding: true });

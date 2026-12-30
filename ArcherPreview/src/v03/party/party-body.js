@@ -64,7 +64,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
    return job??=direct.add('party-'+id,{position:[0,-60,0]}).then(made=>{
     if(disposed){direct.remove();return null;}
     const lighten=bare=>{lighter=lightenCast(world,made,height,{key:bare?id+'-bare':id});};lighten(false);
-    record=made;made.living?.lead?.();made.cloth?.lead?.();rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);roll=id==='apprentice-elena'?createElenaRoll(rig):null;root().setEnabled(false);
+    record=made;made.living?.lead?.();made.cloth?.lead?.();rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);roll=/^(apprentice|fallen)-elena$/.test(id)?createElenaRoll(rig):null;root().setEnabled(false);
     for(const mesh of made.encounter.asset.meshes??[])mesh.metadata={...mesh.metadata,aura};
     if(id==='joachim'){arm=createBareArm(made.encounter.asset,{before(){lighter?.dispose();lighter=null;},after:lighten});arm.set(!tied);}
     void sheet?.then(data=>{if(data&&!disposed)for(const mesh of made.encounter.asset.meshes??[])if(mesh.metadata?.moonforestOutline!==true&&(ride??=createRideCloth(mesh,data,legRods(mesh)))){drop=createSkirtDrop(mesh,ride,rig);if(perched)ride.bare?.(true);break;}});
@@ -150,7 +150,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   // last layer. By their own observers (taken off in load) they came before it: the breath was written over, and the skirt made room for the
   // legs of the frame before (seen through it at 15 pictures a second: 384 dots of leg against 191 now, 2026-12-23).
   // riding: the horse they may be on (a skirt lies on its croup).
-  live(dt,riding=null){if(!shown||!record)return;record.living?.update(dt);drop?.croup(riding,record.cloth?.skirt);record.cloth?.update(dt);drop?.update(dt);},
+  live(dt,riding=null){if(!shown||!record)return;record.living?.update(dt);drop?.croup(riding,record.cloth?.skirt);record.cloth?.update(dt);if(roll&&(mode==='roll'||loose>0))roll.lie(place.y);drop?.update(dt);},
   // A picture of it while it does something else (the character window of a rider): it stands at that place in its own standing clip, cloth
   // and all, for as long as `render` takes, and is then joint for joint as it was. The standing pose is worked out once and kept.
   stood(x,y,z,heading,render){

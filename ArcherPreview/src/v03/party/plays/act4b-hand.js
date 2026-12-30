@@ -14,7 +14,7 @@ import {clayLamp} from './act12-things.js';
 import {ease,handOf,softLights} from './act4a-parts.js';
 
 // Her two wrists from the middle of his hand, in her own frame [to that wrist's side, up, ahead]; how far along his hand that middle is.
-export const HOLDS=Object.freeze({left:Object.freeze([.0272,-.0086,-.0730]),right:Object.freeze([.0570,-.0125,-.0528]),middle:.62});
+export const HOLDS=Object.freeze({left:Object.freeze([.0448,.0456,-.0577]),right:Object.freeze([.0608,.0025,-.0312]),middle:.62});
 const LAMP=Object.freeze([1,.70,.36]),WARM=Object.freeze([1,.56,.25]),GOLD=Object.freeze([1,.82,.52]);
 const span=(t,a,b)=>ease((t-a)/(b-a)),mix=(a,b,k)=>a+(b-a)*k;
 // Seconds of the picture `fingers`: when they bend, how long it takes, how far (radians at the first joint; the second goes half as far); the other finger comes a little later and less.

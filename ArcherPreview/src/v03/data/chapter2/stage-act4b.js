@@ -19,7 +19,7 @@ export const ACT4B_SETS=Object.freeze({
   device:{eye:[-2.6,-.9,1.7],aim:[-8.7,4.4,1.55],drift:.03},rikaLow:{eye:[-4.0,.2,1.3],aim:[.5,.5,.5],drift:.02}}}),
  // The bed in the inner room, for the last time (c2-hand, party/plays/act4b-hand.js): she on her knees at his left, his left hand between both of hers, as at the gate (stage-act3.js farewell). lamp: at his head.
  // shots: [right, ahead, up], from and to: both; his hand in hers; over (her face above him); his.
- bedside:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:Math.PI,side:1,play:'act4b-hand',lamp:Object.freeze([-.78,.62,200,.005]),people:{j:[0,.45,90],e:[0,-.33,0]},pose:{e:'holdsHand',j:'heldAsleep'},look:{e:'j'},cam:'both',shots:Object.freeze({
+ bedside:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:Math.PI,side:1,play:'act4b-hand',lamp:Object.freeze([-.78,.62,200,.005]),people:{j:[0,.45,90],e:[0,-.31,0]},pose:{e:'holdsHand',j:'heldAsleep'},look:{e:'j'},cam:'both',shots:Object.freeze({
   both:{eye:[[-1.02,1.86,.98],[-.92,1.70,.92]],aim:[[-.06,.06,.40],[-.06,.06,.40]],fov:.54,seconds:8},fingers:{eye:[[.58,.72,.66],[.50,.64,.60]],aim:[[.04,.17,.34],[.04,.17,.34]],fov:.34,seconds:6},
   over:{eye:[[-.74,.50,.80],[-.66,.44,.76]],aim:[[-.04,-.02,.62],[-.05,.00,.60]],fov:.48,seconds:4},his:{eye:[[.10,.56,1.00],[.02,.54,.86]],aim:[[-.38,.44,.18],[-.38,.44,.18]],fov:.42,seconds:7}})}),
 });
