@@ -74,7 +74,7 @@ import {createMapPortal,travelWaiting,consumeTravel,villageTravelLimit,clampVill
 import { createWorld,replaceWorldMap } from './world.js';
 import {prepareFixedLayouts,fixedLayoutsForCharacter,fixedLayoutStats} from './fixed-layouts.js';
 import {loadTrackedContainer} from './map-container.js';
-import {recentResourceDownloadStats,ResourceDownloads,seenFor} from './resource-downloads.js';import {aheadStats,endAhead} from './files-ahead.js';import {manifestReadStats,readMapManifest} from './map-manifests.js';import {createLaterFiles} from './later-files.js';
+import {recentResourceDownloadStats,ResourceDownloads,seenFor} from './resource-downloads.js';import {aheadStats,endAhead,keepStartPrograms,startPrograms} from './files-ahead.js';import {manifestReadStats,readMapManifest} from './map-manifests.js';import {createLaterFiles} from './later-files.js';
 import { PlaygroundInput } from './input.js';
 import { CharacterController, STATE_LABELS, normalizeAttackSpeed } from './controller.js';
 import { CharacterAnimator } from './animation.js';
@@ -322,7 +322,7 @@ const villageForceMobile=villageReviewEnabled&&new URLSearchParams(location.sear
 let villageReview;
 const treeLens={};
 let programs=null,programsBegun=null,loadBegun=false; // what this place needs of shader programs (program-lists.js); whether the first load has its cover
-const PRIME_WAIT_MS=120,PRIME_MS=900;
+const PRIME_WAIT_MS=120,PRIME_MS=900,PROGRAM_SLICE_MS=30; // (the texts of a start take the script that long at a time: nothing moves yet, and every pause waits behind the start's long tasks)
 let heroShade=null; // her lighter copy for the sun's map (v03/cast-lighter.js)
 let heroNet=null; // her shorter lists of triangles while she is small in the picture (v03/hero-net.js)
 let playerFiles=null; // her own files, on the line before there is a world (startup-resources.js beginPlayerFiles)
@@ -2189,10 +2189,12 @@ try {
   if(versionRoute.edition==='moonforest-0.4'){
     // Until the first load has its own cover the splash is in front of everything.
     const queue=installProgramQueue(engine,{covered:()=>!loadBegun||preparationCovered()||document.documentElement.dataset.loading!==undefined});
-    programs=createProgramLists({queue,shipped:async place=>SHIPPED_PROGRAMS[place]?fetch(SHIPPED_PROGRAMS[place],{priority:'low'}):null,carry:new URLSearchParams(location.search).get('programlist')==='1',release:runningMainModule(document)});
+    // The build has written a list for this kind of device (scripts/start-programs/run.mjs): the page holds it ready.
+    const ours=place=>SHIPPED_PROGRAMS[place+(touchDevice?'@touch':'@desktop')];
+    programs=createProgramLists({queue,trusted:place=>!!ours(place),shipped:async place=>{const file=ours(place)??SHIPPED_PROGRAMS[place];return file?startPrograms(file):null;},kept:place=>{if(ours(place))keepStartPrograms(ours(place));},carry:new URLSearchParams(location.search).get('programlist')==='1',release:runningMainModule(document)});
     // A page that goes straight into a record needs other things than the title: a list of its own.
     let straight=false;try{straight=!!sessionStorage.getItem(versionRoute.edition+':intent:v1');}catch{/* no storage: the title's list */}
-    onCover(()=>{queue.flush();if(!programs.stats.place?.startsWith('start'))void programs.settle();});programsBegun=programs.begin(straight?'start:'+character:'start').catch(()=>0);
+    onCover(()=>{queue.flush();if(!programs.stats.place?.startsWith('start'))void programs.settle();});programsBegun=programs.begin(straight?'start:'+character:'start',{slice:PROGRAM_SLICE_MS}).catch(()=>0);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)void programs.settle();});
   }
   // What had been built when a load mark was taken (load-trace.js SAMPLE_FIELDS). Marks only, never per frame.
@@ -3433,7 +3435,7 @@ try {
     bossHealthBars.decorate=(element,foe)=>world.v03?.decorateFoeBar?.(element,foe);
     // Development-only handle for QA from the console; never present in a build.
     // The same handle on a build when the address carries ?qa (inspection only).
-    if(import.meta.env.DEV||new URLSearchParams(location.search).has('qa')){window.moonforestV03=world.v03;window.moonforestQA={fast:setFast,get dayCycle(){return world.dayCycle;},get meadow(){return world.meadow;},get world(){return world;},get engine(){return engine;},get battle(){return boss;},get player(){return actor;},get preparedShaders(){return inspectPreparedEffects(engine);}};}
+    if(import.meta.env.DEV||new URLSearchParams(location.search).has('qa')){window.moonforestV03=world.v03;window.moonforestQA={fast:setFast,get programs(){return programReport();},get dayCycle(){return world.dayCycle;},get meadow(){return world.meadow;},get world(){return world;},get engine(){return engine;},get battle(){return boss;},get player(){return actor;},get preparedShaders(){return inspectPreparedEffects(engine);}};}
     if(import.meta.hot)import.meta.hot.dispose(()=>world.v03?.dispose());
   }
   loadCharacter();

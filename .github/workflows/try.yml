@@ -23,10 +23,12 @@ jobs:
           npm ci --prefix ArcherPreview --ignore-scripts --no-audit --no-fund
       # Builds the 0.4-only site from the pushed source (0.1 and 0.2 are no longer
       # published): its own resource index and bundles, only the files 0.4 can ask for.
+      # MOONFOREST_START_PROGRAMS: the game is started twice in Node to write down the shader programs of a first start (about a minute); only the site that is published carries them.
       - name: Build MoonForest from source
         run: node ArcherPreview/scripts/ci-build-releases.mjs
         env:
           MOONFOREST_RELEASE_CI: '1'
+          MOONFOREST_START_PROGRAMS: '1'
       - name: Verify and stage the site
         run: node ArcherPreview/scripts/stage-edition-pages.mjs _site
       - name: Stage the site for Cloudflare Pages
