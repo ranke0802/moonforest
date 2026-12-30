@@ -67,7 +67,8 @@ const srgb = v => (v <= .0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - .0
 const SMOKE_BONES = Object.freeze(['Spine2', 'LeftArm', 'RightForeArm', 'LeftUpLeg', 'Hips', 'RightLeg', 'Neck']);
 
 // root: the actor's root node, whose meshes (equipment included) belong to this actor alone.
-export function createInkShadowLook({ root, nodes = root.getDescendants(false), random = Math.random } = {}) {
+// worn: meshes of a body worn over it that stand elsewhere in the scene (rika-new/double.js), or none.
+export function createInkShadowLook({ root, nodes = root.getDescendants(false), worn = null, random = Math.random } = {}) {
   const state = { attack: 0 };
   // One colour object each: the hulls hold it, so a strike changes them all without touching a mesh.
   const hullLinear = new Color3(...INK_SHADOW.hullCalm), hullDisplay = new Color3();
@@ -86,7 +87,7 @@ export function createInkShadowLook({ root, nodes = root.getDescendants(false), 
   }
 
   function apply() {
-    for (const mesh of root.getChildMeshes(false)) {
+    for (const mesh of worn ? [...root.getChildMeshes(false), ...worn] : root.getChildMeshes(false)) {
       const material = mesh.material;
       if (!mesh.getTotalVertices?.() || !material || mesh.metadata?.inkShadow) continue;
       mesh.metadata = { ...mesh.metadata, inkShadow: true };

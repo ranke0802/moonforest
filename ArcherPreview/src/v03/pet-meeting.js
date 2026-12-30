@@ -23,7 +23,8 @@ export function createPetMeeting({world,bonds,api,doc=globalThis.document,plates
  let pets=null,near=null,spot=null,ask=0,still=0,lastX=NaN,lastZ=NaN,run=null,melt=0,asked=false,food=null,bodies=new WeakMap(),treat=null,paint=null,disposed=false,laid=null,sheath=null,hidden=null;
  const at=new Vector3(),look=new Vector3(),normal=new Vector3(),held=new Vector3(),way={},before={x:0,z:0},spots={pet:{x:0,z:0,yaw:0,side:0},feed:{x:0,z:0,yaw:0,side:0}},ground=(x,z)=>world.terrain?.heightAt?.(x,z)??0;
  const story=()=>world.v03?.story,party=()=>world.v03?.party,yawOf=actor=>actor.rotation.y-(api.forwardYaw?.()??0);
- const who=()=>{const two=party();return two?.on?two.active:'rika';};
+ // Rika in another body (rika-new/scenes.js), or null. She kneels to an animal, as Elena does: places and seconds are Elena's.
+ const hers=()=>party()?.on?null:api.getPlayer?.()?.metadata?.rikaNew??null,who=()=>{const two=party();return two?.on?two.active:hers()?'elena':'rika';};
  const prompt={key:'E',name:'',action:'',label:'',mark:null,act:'push'};let shown=null;
  const touchPlay=()=>story()?.touch===true;
 
@@ -51,6 +52,7 @@ export function createPetMeeting({world,bonds,api,doc=globalThis.document,plates
  function bodyFor(id){
   let key,made;const two=party();
   if(two?.on){const body=two.body?.(id);if(!body?.ready||!body.root)return null;key=body;made=bodies.get(key);if(!made)bodies.set(key,made=createTouchBody({id,root:body.root,nodes:body.rig.joints.map(joint=>joint.node),bones:body.rig.joints,hinge:HINGES[body.spec?.id],height:body.height,eyes:body.record?.living?.eyes??null,room:body.record?.cloth?.room??null}));}
+  else if(hers()){key=hers();made=bodies.get(key);if(!made)bodies.set(key,made=key.touch());}
   else{const model=api.playerModel?.(),actor=api.getPlayer();if(!model?.skeletons?.length||!actor)return null;key=model;made=bodies.get(key);if(!made)bodies.set(key,made=createTouchBody({id,root:actor,nodes:model.transformNodes,bones:bonesOf(model),hinge:HINGES.warrior,height:1.47}));}
   return made??null;
  }
@@ -124,7 +126,7 @@ export function createPetMeeting({world,bonds,api,doc=globalThis.document,plates
  }
  function restore(){
   if(sheath?.on){sheath.on=false;if(!sheath.node.isDisposed?.()){sheath.node.position.copyFrom(sheath.position);sheath.node.rotationQuaternion.copyFrom(sheath.turn);}}
-  if(!laid?.on)return;laid.on=false;for(let i=0;i<laid.joints.length;i++)laid.joints[i].rotationQuaternion.copyFrom(laid.base[i]);laid.of.hips.position.copyFrom(laid.hips);
+  if(!laid?.on)return;laid.on=false;if(laid.of.later)return;for(let i=0;i<laid.joints.length;i++)laid.joints[i].rotationQuaternion.copyFrom(laid.base[i]);laid.of.hips.position.copyFrom(laid.hips);
  }
  // carried: a party body's root, which is set anew each frame; Rika's hips otherwise.
  const rootAt=new Vector3(),hipsAt=new Vector3(),hipsNow=new Vector3();
@@ -194,7 +196,9 @@ export function createPetMeeting({world,bonds,api,doc=globalThis.document,plates
   detach(){if(run)over(false);restore();pets=null;near=null;show(false);},
   update,restore,
   /** main.js, last over Rika's own pose. */
-  pose(dt){if((run||melt>0)&&!two()){const body=run?.body??laid?.of;if(body)lay(dt,body,null);}},
+  pose(dt){if((run||melt>0)&&!two()){const body=run?.body??laid?.of;if(body&&!body.later)lay(dt,body,null);}},
+  /** A body that is laid over hers later in the frame (rika-new/scenes.js). carried: {root}. */
+  poseLater(dt,carried){const body=run?.body??laid?.of;if((run||melt>0)&&body?.later)lay(dt,body,carried);},
   get busy(){return run!==null||melt>0;},get running(){return run;},get pets(){return pets;},
   /** story.js asks for it when nothing else has the button. */
   get prompt(){if(run||!near)return null;asked=true;return words();},

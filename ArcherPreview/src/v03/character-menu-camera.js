@@ -63,7 +63,9 @@ export function createCharacterPortrait(scene){
     if(standing?.idle!==standingIdle)standing=standingPose(standingIdle,meshes);
     return standing.draw(saddle,options.ridingEquipment,options.royalCape,()=>drawModel(options));
   }
-  function drawModel({camera,actor,meshes,height,width:breadth=0,canvasRect,frameRect,turn=0,pitch=PORTRAIT_PITCH,zoom=1}){
+  // level: seen from no lower than her own height (rika-new/stage.js: a short skirt); seen: told when the camera stands (her black cape is lit from over the shoulder of whoever looks).
+  function drawModel({camera,actor,meshes,height,width:breadth=0,canvasRect,frameRect,turn=0,pitch:tilt=PORTRAIT_PITCH,zoom=1,level=false,seen=null}){
+    const pitch=level?Math.min(tilt,Math.PI/2):tilt;
     if(disposed||scene.isDisposed||!camera||!actor||!frameRect.height||!frameRect.width||!canvasRect.width||!canvasRect.height)return false;
     const target=camera.target,offset=camera.targetScreenOffset,oldX=offset.x,oldY=offset.y;
     const {alpha,beta,radius}=camera;
@@ -87,7 +89,7 @@ export function createCharacterPortrait(scene){
       camera.alpha=Math.PI/2-actor.rotation.y+turn;camera.beta=pitch;
       camera.radius=Math.max(camera.lowerRadiusLimit??.2,distance);
       const metersPerPixel=2*camera.radius*halfFov/canvasRect.height;
-      offset.set(cx*metersPerPixel,cy*metersPerPixel);camera.getViewMatrix(true);
+      offset.set(cx*metersPerPixel,cy*metersPerPixel);camera.getViewMatrix(true);seen?.();
       // Use the supplied model's mesh list. A rider, effect or world prop may
       // share its hierarchy but belongs outside this portrait.
       renderer.renderList=(meshes??[]).filter(m=>m.getTotalVertices?.()>0&&m.isEnabled()&&m.isVisible);

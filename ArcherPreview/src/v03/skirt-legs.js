@@ -37,6 +37,8 @@ export const STIR=Object.freeze({wind:.011,windMost:.085,fall:.085,fallMost:.085
 // radians, and what is behind her goes with her a little (trail, radians for each metre a second). rise, fall: how fast that comes and goes (1/s). Who says where water is: scene.metadata.wading (look/water-wade.js); without it nothing of this is asked.
 export const AFLOAT=Object.freeze({sink:.012,most:1.22,trail:.055,trailMost:.24,rise:7,fall:3.5});
 export const PERCH=Object.freeze([null,null,[.42,.85,1.42],[.22,.12,.12],[.20,.04,.04],[.22,.12,.12],[.40,.82,1.36],null]);
+// A body with a skirt measured on itself (the new Rika, rika-new/body.js) says so while it is made: skirt(nodes) => its measures or null; noRoom(nodes): its arms keep clear by themselves (arm-room.js).
+export const OWN={skirt:null,noRoom:null};
 const N=8,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 const hipsTurn=new Quaternion(),frame=new Quaternion(),inverse=new Quaternion(),parent=new Quaternion(),lean=new Quaternion(),mix=new Quaternion();
 const up=new Vector3(),want=new Vector3(),axis=new Vector3(),centre=new Vector3(),point=new Vector3(),before=new Vector3(),along=new Vector3(),under=new Vector3();
@@ -63,7 +65,7 @@ export function giveWay(at,out,down,r,long){
 }
 
 export function createSkirtLegs(nodes,root,{spec=null}={}){
- const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node]));spec??=named.has(TASSET.name+'0A')?TASSET:SKIRT;const hips=named.get('Hips'),strips=[];
+ const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node]));spec??=OWN.skirt?.(nodes)??(named.has(TASSET.name+'0A')?TASSET:SKIRT);const hips=named.get('Hips'),strips=[];
  for(let i=0;i<N;i++){const a=named.get(spec.name+i+'A'),b=named.get(spec.name+i+'B');if(!a||!b)return null;for(const n of [a,b])n.rotationQuaternion=n.rotationQuaternion??n.rotation.toQuaternion();strips.push({a,b,restA:a.rotationQuaternion.clone(),restB:b.rotationQuaternion.clone(),x:0,y:0});}
  const legs=['Left','Right'].map(s=>['UpLeg','Leg','Foot'].map(b=>named.get(s+b))),toes=['Left','Right'].map(s=>named.get(s+'ToeBase')??null),boot=toes[0]&&toes[1]?spec.boot:[],sole=boot.length?spec.sole:[];if(!hips||legs.some(l=>l.some(n=>!n)))return null;
  const [y0,y1,y2]=spec.heights,L1=[],L2=[],A1=[],A2=[];for(let i=0;i<N;i++){const r=spec.knee[i]-spec.at[i];L1.push(length2(r,y0-y1));A1.push(Math.atan2(r,y0-y1));A2.push(Math.atan2(spec.hem[i]-spec.knee[i],y1-y2));L2.push(length2(spec.hem[i]-spec.knee[i],y1-y2));}

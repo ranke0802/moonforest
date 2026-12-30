@@ -1,0 +1,65 @@
+// The new Rika over another instance of the old one: the Rika whom Elena meets in chapter 2 (party/party-fencer.js, visible) and the shadow of ink that Baltan sets against her
+// (village-doppelganger.js). They stand with the sword in both hands, step, cut and roll, and the shadow falls and gets up. So this body is told the same words as the played one is with the
+// sword in both hands (frame.js), and no others; her own standing, walking and running are not wanted here.
+//
+//  const double=await createDouble({world,scene,container,root,sword,scabbard,idle,cape});   root: the node the old model hangs from; idle: its standing clip; cape: false: none, whatever is chosen (cloak.js)
+//  double.draw(dt,{y,state,roll,down,moving})   once a frame, when the pose of the old skeleton is complete, before the picture.   y: the ground; state: the longsword's (lever-controller.js) or null;
+//    roll: 0..1 of a roll, or null; down: she is thrown, lies there or gets up: clip 'knockdown' or 'getUp', time: how far it is
+// Sword and sheath are back on the old skeleton after each picture. Lifetime: whoever made it calls dispose(), before the old model goes. Nothing is made per frame.
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {wornSeat} from '../party/party-sword.js';
+import {bareModel,clothe} from './old-skin.js';
+import {createNewRika} from './body.js';
+import {SEAT} from './frame.js';
+import {createScenes} from './scenes.js';
+
+// Along the sword, in its own measure: where her right hand has it (frame.js). Farther than this in one frame (metres) she has been put somewhere else.
+// From a guard into a roll, out of it, down to the ground and up again the old pose is another one from one frame to the next (steel and cape hid it): over so many seconds this body goes from the one into the other.
+const GLIDE=.15,GRIP_AT=.62,AWAY=1.2;
+
+/** The old model without the pictures of its skin, which is not drawn: what the loader takes in place of the file, or null. */
+export const bare=url=>bareModel(url).catch(()=>null);
+/** Her old skin after all, when there is no new body. */
+export const dressAgain=(scene,container,source)=>source?clothe({scene,container,source}):null;
+
+export async function createDouble({world,scene=world.scene,container,root,sword=null,scabbard=null,idle=null,cape=true}){
+ const body=await createNewRika({world,scene,container,actor:root,sword,scabbard:()=>scabbard,idle,cape});if(!body)return null;
+ const {rika,puppet,rig}=body,{saddle}=puppet.body,by=new Map([...container.transformNodes,...container.meshes].filter(n=>/^mixamorig:/.test(n.name)).map(n=>[n.name.slice(10),n])),
+  scenes=createScenes({rig,root:body.root,scene,game:name=>by.get(name)??null,meshes:body.meshes.filter(m=>m.skeleton&&m.metadata?.moonforestOutline!==true&&!m.metadata?.skirtLining&&!m.metadata?.foldShade),fit:()=>rika.fit,fingers:()=>rika.grip2,puppet:()=>puppet,record:body.rika.record});
+ scabbard?.wear?.(wornSeat(SEAT));
+ const BOTH=[true,true],RIGHT=[false,true],mouth={p:new Vector3(),d:new Vector3()},hilt={p:new Vector3(),t:new Vector3(),on:true},at=new Vector3(NaN,0,0),turned=new Quaternion();
+ const told={state:'idle',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},guard:null,wasGuard:null,guardT:9,strikeT:null,ring:false,attackT:null,drawing:null,drawT:0,inSheath:false,hilt:null,mouth,holds:BOTH,yaw:0,result:null,id:undefined};
+ const carry={mode:null,still:true,mouth,full:false,closes:.45,rise:0,pace:0,step:null,yaw:0,lean:0,aside:0,stretch:1,rest:1,sole:false,lunge:0,hilt:null,moved:o=>{saddle.position.copyFrom(o).scaleInPlace(rika.scale/root.scaling.x);}};
+ const fallen={knockedDown:true,state:'knockdown',clipTime:0},foot={bears:0,lies:false,own:false,terrain:null},state={plain:false,adapt:null,footing:foot,skirt:null,hands:true,grip:true,holds:BOTH,on:BOTH,look:null,ground:0,now:told,carry};let disposed=false,ring=false,rolls=false,lies=false,mode=null,glide=0;
+ // a place, or a way, of the world as she has it: from where she stands, turned as she is
+ const inside=v=>{v.subtractInPlace(saddle.getAbsolutePosition()).rotateByQuaternionToRef(turned,v);return v.scaleInPlace(1/rika.scale);};
+ // ---- the edges between those ways: the copy of the old skeleton goes over, sword in hand, so that hand and hilt stay together
+ const joints=puppet.asset.skeletons[0].bones.map(bone=>bone.getTransformNode()),row=()=>[...joints,sword].map(()=>({q:new Quaternion(),p:new Vector3()})),shown=row(),from=row();
+ function over(dt){
+  const next=rolls?'roll':lies?'down':ring?'ring':'free';if(next!==mode){if(mode){glide=GLIDE;for(let i=0;i<shown.length;i++){from[i].q.copyFrom(shown[i].q);from[i].p.copyFrom(shown[i].p);}}mode=next;}
+  const t=glide/GLIDE,k=t*t*(3-2*t);for(let i=0;i<shown.length;i++){const n=i<joints.length?joints[i]:sword,q=n?.rotationQuaternion;if(!q)continue;if(k>0){Quaternion.SlerpToRef(q,from[i].q,k,q);Vector3.LerpToRef(n.position,from[i].p,k,n.position);n.markAsDirty();}shown[i].q.copyFrom(q);shown[i].p.copyFrom(n.position);}
+  glide=Math.max(0,glide-dt);
+ }
+ // The words, when the copy of the old skeleton stands as it does (body.js begin).
+ function before(dt){
+  over(dt);puppet.settle();Quaternion.RotationAxisToRef(Vector3.UpReadOnly,-told.yaw,turned);const n=scabbard?.scabbardAnchor;
+  if(n){n.computeWorldMatrix(true).getTranslationToRef(mouth.p);inside(mouth.p);Vector3.TransformNormalToRef(Vector3.UpReadOnly,n.getWorldMatrix(),mouth.d);mouth.d.normalize().rotateByQuaternionToRef(turned,mouth.d);}
+  if(sword){const M=sword.computeWorldMatrix(true);Vector3.TransformCoordinatesFromFloatsToRef(0,GRIP_AT,0,M,hilt.p);inside(hilt.p);Vector3.TransformNormalToRef(Vector3.DownReadOnly,M,hilt.t);hilt.t.normalize().rotateByQuaternionToRef(turned,hilt.t);}
+ }
+ state.before=before;
+ const behind=scene.onAfterRenderObservable.add(()=>body.leave()),first=scene.onBeforeRenderObservable.add(()=>{if(!root.isEnabled())body.show(false);});
+ return {
+  body,root:body.root,meshes:body.meshes,get shown(){return body.shown;},
+  draw(dt,{y,state:sword2=null,roll=null,down=false,clip='knockdown',time=0,moving=false,sheathed=false}){
+   if(disposed)return;const N=told,p=root.position;if(Math.hypot(p.x-at.x,p.z-at.z)>AWAY||!(at.x===at.x)){body.leave();body.rest();scenes.rest();mode=null;glide=0;}at.copyFrom(p);
+   rolls=roll!==null;lies=down;ring=!!sword2?.active&&!rolls&&!down;const g=ring?sword2.currentGuard??null:null,id=sword2?.strikeId;
+   // (as frame.js has it: a blow that leaves the guard what it was is a thrust)
+   if(g!==N.guard){N.wasGuard=N.guard;N.guard=g;N.guardT=0;}else N.guardT+=dt;if(id!==N.id){if(N.id!==undefined&&g&&N.guardT>0)N.strikeT=0;N.id=id;}else if(N.strikeT!=null&&(N.strikeT+=dt)>1.2)N.strikeT=null;
+   N.inSheath=sheathed;N.state=rolls?'dodge':down?'knockdown':'idle';N.rollT=rolls?Math.max(0,Math.min(1,roll)):null;N.ring=ring;N.moving=moving;N.yaw=carry.yaw=root.rotation.y;carry.still=!moving;N.hilt=ring?null:hilt;carry.hilt=ring?null:hilt;N.holds=state.holds=state.on=ring?BOTH:RIGHT;
+   fallen.state=clip;fallen.clipTime=time;N.result=down?fallen:null;foot.bears=ring||rolls?0:1;foot.terrain=rolls?null:world.terrain??null;
+   state.plain=false;state.adapt=state.skirt=null;state.hands=!rolls;state.grip=ring;state.ground=y;scenes.ask(dt,state);body.take(dt,state);
+  },
+  rest(){at.x=NaN;},
+  dispose(){if(disposed)return;disposed=true;scene.onAfterRenderObservable.remove(behind);scene.onBeforeRenderObservable.remove(first);scenes.dispose();body.dispose();},
+ };
+}

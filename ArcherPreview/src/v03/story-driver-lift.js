@@ -331,6 +331,9 @@ export function createDriverLiftController({
    lift.pose.apply(lift.weight, lift.high, lift.step);
    const at = lift.root.position;
    at.y = heightAt(at.x, at.z) - (lift.pose.feetAbove() - lift.rest);
+   // Another body for her (rika-new/scenes.js): her own hands on its side, her own feet on the ground.
+   const other = lift.root.metadata?.rikaNew, prop = other ? openingWagon() : null;
+   if (prop) other.told('push', lift.weight, heightAt(at.x, at.z), wagonRig.tip, ((at.x - prop.x) * Math.cos(prop.yaw ?? 0) - (at.z - prop.z) * Math.sin(prop.yaw ?? 0)) * wagonFall);
   });
  }
 
@@ -443,8 +446,9 @@ export function createDriverLiftController({
    if (prop && root) {
     const yaw = prop.yaw ?? 0, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw) * wagonFall, rz = -Math.sin(yaw) * wagonFall;
     const R = liftReach(wagonRig.tip), k = Math.min(1, dt * 10), at = root.position, face = Math.atan2(-rx, -rz);
-    at.x += (prop.x + rx * R.out + fx * LIFT_ALONG.player - at.x) * k;
-    at.z += (prop.z + rz * R.out + fz * LIFT_ALONG.player - at.z) * k;
+    const other = root.metadata?.rikaNew, out = other ? other.stands(wagonRig.tip) : R.out, px = prop.x + rx * out + fx * LIFT_ALONG.player, pz = prop.z + rz * out + fz * LIFT_ALONG.player, go = other ? other.pace(at, px, pz, k, dt) : k;
+    at.x += (px - at.x) * go;
+    at.z += (pz - at.z) * go;
     if (root.rotation) root.rotation.y = face;
     const helperOut = R.out + HELPER_OUT_CLEARANCE;
     const tx = prop.x + rx * helperOut + fx * LIFT_ALONG.helper, tz = prop.z + rz * helperOut + fz * LIFT_ALONG.helper, stands = lift.member?.visual.position;

@@ -19,18 +19,21 @@ import {createHeroBlink} from '../hero-blink.js';
 import {dressHeroHead} from '../hero-head.js';
 import {careForClips} from '../joint-care.js';import {careOnce,clipKey,keptClips} from '../kept-clips.js';
 import {bonesOf} from '../joint-settle.js';
+import {wantsNewRika} from '../rika-new/flag.js';
 
 const short=name=>String(name??'').replace(/^.* /,'');
 // trails(): whether the player wants blades to leave a trail (the setting of the warrior's own).
 // visible: the whole warrior stands there, painted and inked as ever (party-rival.js: Rika at the cave's heart).
 export async function createPartyFencer({scene,world=null,visible=false,home=null,base,isCurrent=()=>true,trails=()=>true,load=LoadAssetContainerAsync,fetchJson=url=>fetch(url).then(response=>{if(!response.ok)throw new Error('fencer '+response.status);return response.json();})}){
  const config=await fetchJson(new URL('warrior-v3-mobile2k.json',base));
+ // The new Rika over this one (rika-new/double.js): her old skin is not drawn, nor are its pictures fetched; no cape, no old lids.
+ const file=new URL(config.model,base),other=visible&&world&&wantsNewRika()?await import('../rika-new/double.js').catch(()=>null):null,bare=other?await other.bare(file):null;let double=null;const how={y:0,state:null,roll:null,moving:false};
  const laid=visible?keptClips().read(clipKey('warrior-v3',config.model)):null;
- const container=await load(new URL(config.model,base).href,scene,visible?{}:{pluginOptions:{gltf:{skipMaterials:true}}});
+ const container=await load(bare?.text??file.href,scene,bare?{rootUrl:new URL('.',file).href,pluginExtension:'.gltf'}:visible?{}:{pluginOptions:{gltf:{skipMaterials:true}}});
  const drop=()=>{try{container.dispose();}catch{/* gone with the scene */}};
  if(scene.isDisposed||!isCurrent()){drop();return null;}
  container.addAllToScene();for(const group of container.animationGroups)group.stop();
- let written=null;if(visible){await dressHeroHead({scene,container});written=await laid;if(scene.isDisposed||!isCurrent()){drop();return null;}}
+ let written=null;if(visible){if(!bare)await dressHeroHead({scene,container});written=await laid;if(scene.isDisposed||!isCurrent()){drop();return null;}}
  const root=new TransformNode('v03-party-fencer',scene);
  for(const node of new Set([...container.meshes,...container.transformNodes]))if(!node.parent)node.parent=root;
  configurePlayerSize(root,config,{warrior:true});
@@ -52,12 +55,13 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
  let scabbard=null,cape=null,anew=true,hungX=0,hungZ=0;
  if(visible){
   try{scabbard=createWarriorScabbard({scene,actor:root,nodes,sword,shield:null,lighting:world?.lighting,shadows:world?.shadows,initialMode:'combat',combatSwordScale:SWORD_COMBAT_LENGTH_SCALE});await scabbard.ready;}catch(error){console.warn('[MoonForest 0.4] rival scabbard',error);}
-  try{cape=createCapeTuner({scene,root,scabbardAnchor:scabbard?.scabbardAnchor,shadows:world?.shadows});}catch(error){console.warn('[MoonForest 0.4] rival cape',error);}
+  if(!other)try{cape=createCapeTuner({scene,root,scabbardAnchor:scabbard?.scabbardAnchor,shadows:world?.shadows});}catch(error){console.warn('[MoonForest 0.4] rival cape',error);}
   if(scene.isDisposed||!isCurrent()){drop();root.dispose();return null;}
  }
+ if(other){try{double=await other.createDouble({world,scene,container,root,sword,scabbard,idle:animator.clips.idle});}catch(error){console.warn('[MoonForest 0.4] new Rika',error);}if(!double)void other.dressAgain(scene,container,bare);}
  let trail=null;try{trail=createSwordTrailV03(scene,{shown:trails});}catch{trail=null;}
  // She blinks where a told scene looks at her (stage-director.js marks it on the scene), not in the bout.
- const blink=visible?await createHeroBlink({scene,model:container}):null;if(scene.isDisposed||!isCurrent()){blink?.dispose();trail?.dispose?.();drop();root.dispose();return null;}
+ const blink=visible?await createHeroBlink({scene,model:container}):null;if(scene.isDisposed||!isCurrent()){blink?.dispose();trail?.dispose?.();double?.dispose();drop();root.dispose();return null;}
  const blade=[[0,0,0],[0,0,0]],previous=[[0,0,0],[0,0,0]],sample={contacts:[{blade,previous}]},put=(row,p)=>{row[0]=p.x;row[1]=p.y;row[2]=p.z;};
  const asset={skeletons:container.skeletons,transformNodes:container.transformNodes,meshes:container.meshes};let clock=0,disposed=false,shown=false;
  return {
@@ -66,11 +70,11 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
   pose(dt,{state,x,y,z,yaw,aim,walk}){
    if(disposed)return;bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;
    animator.transition('idle',{loop:true,timeScale:.7,blendDuration:.12});animator.update(dt);root.computeWorldMatrix(true);
-   bio.apply({leverState:state,floorY:y,targetWorldPos:aim,walk,bindPull:null});shown=true;blink?.update(dt,scene.metadata?.toldScene===true);
+   bio.apply({leverState:state,floorY:y,targetWorldPos:aim,walk,bindPull:null});shown=true;how.state=state;how.roll=null;how.moving=walk?.blend>.05;blink?.update(dt,scene.metadata?.toldScene===true);
   },
   // The warrior's own roll, t seconds into its clip: the clip has her whole body, the sword stays in the hand.
   roll(dt,{x,y,z,yaw,t}){
-   if(disposed||!names.dodge)return;bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;animator.transition('dodge',{clipTime:t,actionId:'roll',loop:false,blendDuration:.06});animator.update(dt);root.computeWorldMatrix(true);shown=true;trail?.update(null,'idle',clock+=dt);
+   if(disposed||!names.dodge)return;bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;animator.transition('dodge',{clipTime:t,actionId:'roll',loop:false,blendDuration:.06});animator.update(dt);root.computeWorldMatrix(true);shown=true;how.state=null;how.roll=t/(animator.durations.dodge||1);trail?.update(null,'idle',clock+=dt);
   },
   // The blade's path through the air, as in the duel; ember for the heavy ones.
   trail(dt,state){
@@ -87,8 +91,10 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
   // The cloth, once the pose is complete (visible only).
   // Set down somewhere else, it hangs anew: it had stayed behind, six metres from her, when she came in again (seen in play 2026-12-24).
   cloth(dt,y){
-   const p=root.position;if(anew||Math.hypot(p.x-hungX,p.z-hungZ)>1.2){anew=false;cape?.reset?.();}hungX=p.x;hungZ=p.z;cape?.step?.(dt,y);
+   const p=root.position;if(anew||Math.hypot(p.x-hungX,p.z-hungZ)>1.2){anew=false;cape?.reset?.();}hungX=p.x;hungZ=p.z;cape?.step?.(dt,y);if(double){how.y=y;double.draw(dt,how);}
   },get meshes(){return container.meshes;},
-  dispose(){if(disposed)return;disposed=true;blink?.dispose();try{cape?.dispose?.();scabbard?.dispose?.();}catch{/* gone with the scene */}trail?.dispose?.();animator.dispose?.();bio.dispose?.();drop();root.dispose(false,false);},
+  /** The new Rika's body over hers (rika-new/double.js), or null. */
+  get worn(){return double;},
+  dispose(){if(disposed)return;disposed=true;blink?.dispose();double?.dispose();try{cape?.dispose?.();scabbard?.dispose?.();}catch{/* gone with the scene */}trail?.dispose?.();animator.dispose?.();bio.dispose?.();drop();root.dispose(false,false);},
  };
 }

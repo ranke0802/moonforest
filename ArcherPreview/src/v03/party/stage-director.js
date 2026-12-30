@@ -12,6 +12,7 @@ import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {openSpot} from './party-ground.js';
 import {POSES,createActorPose,layBody} from './party-poses.js';
 import {HINGES} from '../joint-settle.js';
+import {wantsNewRika} from '../rika-new/flag.js';
 import {STAGE_SETS} from '../data/chapter2/stage.js';
 import {LENS,SOLO,alone,face,seen,standBack} from './stage-lens.js';
 import {CLEAR,aspectOf,inFrame,judge} from '../clear-view.js';
@@ -326,7 +327,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   const e=people.get('e'),j=people.get('j'),h=people.get('h'),mid=middle(b),fx=Math.sin(set.yaw),fz=Math.cos(set.yaw),side=set.side??1,ox=Math.sin(set.out??set.yaw),oz=Math.cos(set.out??set.yaw);
   const own=set.cams?.[name];drift=.03;
   if(name==='n'&&!own&&people.get('n'))close(people.get('n'),e,1.5);
-  else if(own){const put=(row,out)=>{const [r,f,u]=row;out.set(set.at.x+fz*r+fx*f,(set.y??height(set.at.x,set.at.z))+u,set.at.z-fx*r+fz*f);};put(own.eye,eye);put(own.aim,aim);drift=own.drift??.03;}
+  else if(own){const put=(row,out)=>{const [r,f,u]=row;out.set(set.at.x+fz*r+fx*f,(set.y??height(set.at.x,set.at.z))+u,set.at.z-fx*r+fz*f);};put(own.eye,eye);put(own.aim,aim);drift=own.drift??.03;/* no lens under the hem of the new Rika's skirt */if(own.hem&&wantsNewRika())eye.y+=own.hem-own.eye[2];}
   else if(name==='e'&&e)close(e,j??h??people.get('r')??people.get('n'));
   else if(name==='j'&&j)close(j,h&&j.look==='h'?h:e);
   else if(name==='h'&&h)close(h,h.look==='j'||!e?j??e:e,1.4);

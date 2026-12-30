@@ -55,7 +55,7 @@ export function lightenCast(world,record,height,{key=null,cull=true,drawn:pictur
   let low=Infinity,high=-Infinity;for(const mesh of bodies){const p=mesh.getVerticesData(VertexBuffer.PositionKind);places.set(mesh,p);for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
   const metre=(high-low)/height;if(!(metre>0))return;
   // A face on a sheet of its own (…-face), and a head sewn to its shoulders (the coachman's, Milona's), is a hole in the body round it: the edge of that hole stays, or it would open in the lighter copies.
-  const rim=bodies.some(mesh=>/-face|^(chief|valtan|driver|innkeeper|herbalist|elder|chief-son)-head/.test(mesh.material?.name??''));
+  const rim=bodies.some(mesh=>/-face|^(chief|valtan|driver|innkeeper|herbalist|elder|chief-son|rika)-head/.test(mesh.material?.name??''));
   for(const [index,mesh] of bodies.entries()){
    const triangles=mesh.getTotalIndices()/3;if(triangles<CAST_LIGHTER.smallest)continue;
    const name=key&&`${key}#${index}#${triangles}`;let lists=known.get(name);
@@ -64,7 +64,7 @@ export function lightenCast(world,record,height,{key=null,cull=true,drawn:pictur
    const [far,distant,shadow]=lists;
    // A head of its own (Elena, Joachim, Jeffrey, the coachman; the Fallen Saint is one piece with hers) stays whole until it is a few pixels tall: seven metres is where the player stands behind them, and a
    // told scene looks at a face from there through a long lens (user 2026-12-23: with a fifth of its triangles it was not her face any more).
-   const face=/^((elena|joachim|youth|driver)-head|fallen-elena)/.test(mesh.material?.name??'');
+   const face=/^((elena|joachim|youth|driver|rika)-head|fallen-elena)/.test(mesh.material?.name??'');
    for(const [list,from,word] of pictured?[[face?null:far,CAST_LIGHTER.far,'far'],[distant,CAST_LIGHTER.distant,'distant']]:[])if(list)for(const drawn of [mesh,...mesh.getChildMeshes(true).filter(isRuntimeOutline)]){
     const copy=lighterMesh(drawn,drawn.name+' / '+word,list);if(!copy)continue;drawn.addLODLevel(entire?1e9:from,copy);made.push(copy);levels.push([drawn,drawn.getLODLevels().find(level=>level.mesh===copy),from]);if(mesh.metadata?.npcLook?.interior)inked.push([drawn,drawn.getLODLevels().find(level=>level.mesh===copy),from]);}
    if(inked.length&&interiorInkOn())whole(true);

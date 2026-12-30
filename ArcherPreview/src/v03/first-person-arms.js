@@ -41,7 +41,7 @@ export function cutArm(source,side,{upper=false}={}){
 }
 
 export const isWarriorBody=source=>!!source.skeleton&&!source.metadata?.moonforestOutline&&!/outline/i.test(source.name)&&
- (/^Warrior_Body/.test(source.name)||!!source.metadata?.moonforestMergedFrom?.some(n=>/^Warrior_Body/.test(n)));
+ (/^Warrior_Body/.test(source.name)||source.metadata?.rikaNewBody===true||!!source.metadata?.moonforestMergedFrom?.some(n=>/^Warrior_Body/.test(n)));
 
 export function firstPersonArm(meshes,equipment,display,side){
  const parts=[],inverse=Matrix.Identity(),relative=Matrix.Identity();

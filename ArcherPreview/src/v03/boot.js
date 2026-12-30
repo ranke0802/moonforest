@@ -41,6 +41,7 @@ import {setupSpeechMode,mountSpeechSettings} from './speech-mode.js';
 import {setupCameraTurn,mountCameraTurnSettings} from './camera-turn.js';
 import {setupGuideLight,mountGuideLightSettings} from './guide-light-mode.js';
 import {setupSwordsmanshipMode,mountSwordsmanshipSettings} from './swordsmanship-mode.js';
+import {wantsNewRika} from './rika-new/flag.js';import {mountRikaLookSetting} from './rika-new/setting.js';
 import {createAttackCues,mountAttackTrailSettings} from './attack-cue-fx.js';
 import {createAttackLines} from './attack-lines.js';
 import {createThreatEdge} from './threat-edge.js';
@@ -462,7 +463,7 @@ export function setupV03(api){
   cape?.dispose();cape=null;
  }
  function bindCape(){
-  if(!capeWanted)return;
+  if(!capeWanted||wantsNewRika())return;// (the new Rika wears none of the old one's steel and purple)
   const root=api.getPlayer?.()??null,scene=api.world?.scene??null;
   if(cape&&cape.root===root&&cape.scene===scene)return;
   clearCape();if(!root||!scene)return;
@@ -1078,7 +1079,7 @@ export function setupV03(api){
   if(api.thermalGuard)mountThermalSettings({doc,host,guard:api.thermalGuard,t});
   mountCameraTurnSettings({doc,host,t});mountGuideLightSettings({doc,host,t});mountAttackTrailSettings({doc,host,t});
   mountSwordsmanshipSettings({doc,host,t});
-  hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});
+  hudBlur.mount({host:dialog.querySelector('#frame-diagnostics-options'),t});mountRikaLookSetting({host:dialog.querySelector('#frame-diagnostics-options'),t});
   loadTrace.mount({host:dialog.querySelector('#frame-diagnostics-options'),t,context:()=>api.loadTraceContext?.()??null,onRunBench:()=>{dialog.close?.();api.wake?.();return startBench('orbit');}});
   const credits=dialog.querySelector('#v03-audio-credits');
   if(credits){

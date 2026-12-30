@@ -8,6 +8,8 @@ import {BLINK,createSpeech,lidAt} from './living-face.js';
 export const HERO_FACE=Object.freeze({material:'V6_Face_Web_Colour',url:new URL('./models/cast-faces/rika.ktx2',import.meta.url).href,data:()=>import('./data/cast-faces/rika.js')});
 // model: {meshes, transformNodes} of the warrior. Null for a body without her face.
 export async function createHeroBlink({scene,model,spec=HERO_FACE,random=Math.random}){
+ // Another body worn over this one (rika-new/): lids and mouth are that body's.
+ if(model?.rikaNew)return model.rikaNew.face?.()??null;
  const skin=model?.meshes?.find(mesh=>mesh.material?.name===spec.material&&mesh.getTotalVertices?.()>0&&mesh.skeleton);if(!skin||skin.isDisposed())return null;
  let sheet=null,gone=null;
  try{

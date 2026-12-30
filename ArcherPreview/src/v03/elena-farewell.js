@@ -41,9 +41,11 @@ export const FAREWELL_SHOTS=Object.freeze({
 export const FAREWELL_LINES=Object.freeze({
  'elena-fall':['TWO','FACE','TWO','TWO'],'elena-vivian':['COME','FACE','VIVIAN'],'elena-shroud':['BAR','BAR'],'elena-seal':['COME','COME','VIVIAN','VIVIAN'],'elena-gone':['LEFT'],
 });
+// The same two pictures of the new Rika (rika-new/), who kneels in a short skirt: the lens is not lower than its hem.
+export const OTHER=Object.freeze({TWO:S([-.66,.47,1.34],[-.70,.46,1.18],[-.62,.375,-.20],[-.63,.385,-.20],.98,9),LEFT:S([.02,.62,2.00],[.30,.96,3.10],[-.66,.33,-.30],[-.50,.41,-.10],.90,10)});
 // Where the lens is `t` seconds into a shot. view: x y z it looks at, alpha beta radius as the follow camera has them.
-export function farewellView(view,name,t,floor,still=false){
- const s=FAREWELL_SHOTS[name],u=still?.5:ease(t/s.push),[a,b]=s.eye,[c,d]=s.look,A=FAREWELL.at;
+export function farewellView(view,name,t,floor,still=false,other=false){
+ const s=other&&OTHER[name]||FAREWELL_SHOTS[name],u=still?.5:ease(t/s.push),[a,b]=s.eye,[c,d]=s.look,A=FAREWELL.at;
  const x=mix(c[0],d[0],u),y=mix(c[1],d[1],u),z=mix(c[2],d[2],u),dx=mix(a[0],b[0],u)-x,dy=mix(a[1],b[1],u)-y,dz=-(mix(a[2],b[2],u)-z),r=Math.hypot(dx,dy,dz);
  view.x=A.x+x;view.y=floor+y;view.z=A.z-z;view.radius=r;view.alpha=Math.atan2(dz,dx);view.beta=Math.acos(dy/r);view.fov=s.fov;return view;
 }

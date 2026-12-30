@@ -741,6 +741,8 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     get galloping(){return gallopRemaining>0;},get locksRider(){return locksRider()&&!travellingTo;},
     // While a crew gets on or off: its steps, the saddle, the whistle (0..1) and the reins between two hands (0.4, party/party.js).
     get crew(){return crew;},get saddle(){return saddle;},
+    // For another body over this one (rika-new/ride.js): how far up (0 on the ground .. 1 in the saddle), where on the ground the way begins or ends, the reins to other hands.
+    get climbing(){return transferring()?Math.max(0,Math.min(1,transferTime/(phase==='mounting'?MOUNT_SECONDS:DISMOUNT_SECONDS))):phase==='mounted'?1:0;},get standing(){return standing;},reins(left,right){updateReins?.(left,right);},
     get whistling(){return preMountSheathing||phase!=='loading'&&phase!=='approaching'||whistleTime>=.85?0:Math.max(0,Math.min(1,whistleTime/.12,(.85-whistleTime)/.18));},
     holdReins(left,right){if(crew&&transferring())updateReins?.(left,right);},
     // The camera goes up and down with the one who is played (main.js syncCameraFocus). Written over `target`, on which it stood.

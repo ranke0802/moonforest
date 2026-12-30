@@ -1,0 +1,85 @@
+// The new Rika and the horse: the whistle, getting on and off, the seat, the reins. The old one's way (riding-transfer-pose.js: the far leg swung over the croup, the near foot in an iron as high
+// as her hips) bares the leg under a short skirt, her seat is fitted to steel breeches and her hands to other arms. The old skeleton goes on riding as before (the seat of the camera, of blows, of a
+// fall); this body takes the horse in its own way, in the same seconds: up on her hands with her legs together, the near foot in the iron when her hips are over it, the far leg folded across
+// (the way Elena has, riding-transfer-pose.js `skirted`); then her own weight in the saddle, her feet in irons let down to the length of her legs, a rein in each fist.
+//
+//  const ride=createRide({scene,rig,root,poser,hull,riding,fingers}); riding(): the horse as riding-horse.js gives it out, or null.
+//  ride.ask(state) → true while she is about it; then ride.pose(dt) instead of a scene's; ride.after(): the reins, when her hands are where they stay.
+// Told in the saddle's own metres [to the near side (her left), up, toward the horse's head]. Lifetime: with the body. Nothing is made per frame.
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
+import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {createRiderTransferPose,SKIRTED} from '../riding-transfer-pose.js';
+import {setLeathers} from '../riding-saddle.js';
+
+const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,ease=v=>{v=clamp(v);return v*v*(3-2*v);},smooth=(a,b,v)=>ease((v-a)/(b-a));
+export const ASTRIDE=Object.freeze([{twist:'Hips',a:'RightUpLeg',b:'LeftUpLeg'},['Hips','Spine',[1,.03,0]],['Spine','Spine1',[1,.07,0]],['Spine1','Spine2',[1,.09,0]]]);
+// hips: her hips' joint; irons: how much lower and farther out they hang for her legs; tread: where the ball of her foot stands; knee: to which side it goes [up, front, left];
+// cloth: how high the skirt lies behind her; toe: where the foot points; hand: her wrist; elbow; lean: how far her trunk goes forward at a gallop.
+export const SADDLE=Object.freeze({hips:[0,.217,-.040],irons:Object.freeze({up:-.05,out:.055}),tread:[.41,-.405,.166],foot:[-.12,1,.16],knee:[.10,.82,1],hand:[.095,.315,.215],elbow:[-1,-.35,.42],cloth:.108,fingers:[.02,1,-.22]});
+// The saddle was made to steel breeches: a pad on each side as high as her thigh is thick, a hollow in the middle for the plates behind. For her it is an ordinary one: along its middle [from the horse's
+// tail to its head, how high], and lower to the sides [from the middle, by how much].
+const SEAT=[[-.21,.085],[-.15,.116],[-.10,.098],[-.06,.088],[0,.088],[.04,.100],[.083,.140],[.131,.105],[.17,.095]],FALL=[[0,0],[.055,.006],[.10,.026],[.135,.052],[.175,.080],[.21,.104]];
+const along=(rows,v)=>{let i=1;while(i<rows.length-1&&v>rows[i][0])i++;const a=rows[i-1],b=rows[i],k=clamp((v-a[0])/(b[0]-a[0]));return a[1]+(b[1]-a[1])*k;};
+export function fitSeat(saddle){
+ const own=saddle?.metadata?.leathers;if(!own||own.hers||own.now)return false;own.hers=true;const P=own.points,hung=new Set(own.hung);
+ for(let i=0;i<P.length/3;i++){const x=Math.abs(P[i*3]),y=P[i*3+1],z=P[i*3+2];if(hung.has(i)){/* the straps run along the inside of her calf */const t=clamp((-.03-y)/.23);P[i*3]-=Math.sign(P[i*3])*.030*Math.sin(Math.PI*t);continue;}if(x>.2101||z<-.2101||z>.1701)continue;const top=along(SEAT,z)-along(FALL,x);if(y>top||x<.09&&z>-.12&&z<-.045&&y>-.001&&y<top&&y>.009)P[i*3+1]=top;}
+ const normals=[];VertexData.ComputeNormals(P,saddle.getIndices(),normals,{useRightHandedSystem:saddle.getScene().useRightHandedSystem});saddle.updateVerticesData('normal',Float32Array.from(normals));return true;
+}
+// Elena's way up (riding-transfer-pose.js SKIRTED); Rika's legs are longer: less of a crouch before she springs, or her knees would fly.
+// The most that a joint of an arm turns in 1/30 s on the way (radians).
+const STEP=.40;
+const WAY=Object.freeze({...SKIRTED,stand:[[.10,0,-.045,.0],[.19,-.02,-.075,.005]],off:[.13,.255]});
+// The whistle: two fingers of the right hand at her lips: upper arm, forearm.
+export const WHISTLE=Object.freeze([['RightArm','RightForeArm',[-.62,.62,-.34]],['RightForeArm','RightHand',[.865,-.11,.49]]]);
+
+export function createRide({scene,rig,root,poser:p,hull,riding,fingers=()=>null}){
+ const J=p.J,seat=p.rows(ASTRIDE),whistle=p.rows(WHISTLE),v=new Vector3(),w=new Vector3(),x=new Vector3(),y=new Vector3(),back=new Quaternion(),flat=[0,0],dir=(o,out,m=1)=>out.copyFromFloats(o[2]*m,o[0],o[1]);
+ const inside=(at,out)=>{at.subtractToRef(root.position,out);Quaternion.InverseToRef(root.rotationQuaternion,back);out.rotateByQuaternionToRef(back,out);return out.scaleInPlace(1/root.scaling.y);};
+ let saddle=null;const on=(a,b,c,out)=>{v.copyFromFloats(a,b,c);Vector3.TransformCoordinatesToRef(v,saddle.getWorldMatrix(),v);return inside(v,out);};
+ // a hand closed round something thin (cast.js: the fist of a free hand)
+ const close=(i,k)=>{const f=fingers()?.[i];if(!f?.free)return;for(let n=0;n<f.row.length;n++){const r=f.row[n];Quaternion.SlerpToRef(r.open,f.free[n],k,r.node.rotationQuaternion);r.node.markAsDirty();}};
+ // ---- in the saddle
+ function sit(){
+  const S=SADDLE;saddle.computeWorldMatrix(true);p.read();p.lay(seat);p.fresh(p.hips);on(S.hips[0],S.hips[1],S.hips[2],w);p.hipsTo(w.x,w.y,w.z);
+  for(let i=0;i<2;i++){const m=i?-1:1;on(m*(S.tread[0]+S.irons.out),S.tread[1]+S.irons.up,S.tread[2],w);const L=p.limbs[i?'RightUpLeg':'LeftUpLeg'];
+   // the ball of the foot on the tread: the ankle behind and above it
+   dir(S.foot,x,1);x.x*=m;x.normalize();const long=Vector3.Distance(L.C.restP,L.T.restP);w.subtractInPlace(x.scaleInPlace(long));w.y+=L.T.restP.y;p.reach(i?'RightUpLeg':'LeftUpLeg',w,dir(S.knee,y).multiplyByFloats(m,1,1));
+   dir(S.foot,x);x.x*=m;point(L,x);}
+  p.knees(flat);
+  for(let i=0;i<2;i++){const m=i?-1:1;on(m*S.hand[0],S.hand[1],S.hand[2],w);dir(S.elbow,y);y.x*=m;p.reach(i?'RightArm':'LeftArm',w,y);dir(S.fingers,x);x.x*=m;p.hand(i,x,y.copyFromFloats(-m,-.12,0));close(i,.88);}
+ }
+ function point(L,to){p.fresh(L.T);L.T.p.subtractToRef(L.C.p,y).normalize();Quaternion.FromUnitVectorsToRef(y,to.normalize(),back);back.multiplyToRef(L.C.q,turned);p.set(L.C,turned.normalize());}
+ const turned=new Quaternion();
+ // ---- up and down: riding-transfer-pose.js on this body, carried by its own root. The anchor is where she stands, turned as she stands.
+ const anchor=new TransformNode('rika-new mount ground',scene),base=new Quaternion(),from=new Vector3(),spun=new Quaternion(),far=new Vector3(),joints=new Map(),also=[];anchor.rotationQuaternion=new Quaternion();
+ for(const {name,node} of rig.joints){if(!joints.has('mixamorig:'+name))joints.set('mixamorig:'+name,node);if(!/^cloth_|^half_/.test(name))also.push(node);}
+ const lift={position:new Vector3(),rotation:new Vector3(),markAsDirty(){this.position.rotateByQuaternionToRef(anchor.rotationQuaternion,far);root.position.copyFrom(from).addInPlace(far);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,this.rotation.y,spun);spun.multiplyToRef(base,root.rotationQuaternion);root.markAsDirty();}};
+ let climbing=false;const transfer=createRiderTransferPose(anchor,{lift,joints,also,bones:rig.joints,skirted:WAY});
+ const seated=()=>{sit();root.markAsDirty();base.copyFrom(root.rotationQuaternion);from.copyFrom(root.position);lift.position.setAll(0);lift.rotation.setAll(0);};
+ // The pose she stands in now, her soles on the ground, is where the way up begins and the way down ends.
+ function stand(){p.read();p.hipsTo(p.hips.p.x,p.hips.p.y-Math.min(hull.low('LeftBoot'),hull.low('RightBoot')),p.hips.p.z);anchor.position.copyFrom(root.position);anchor.rotationQuaternion.copyFrom(root.rotationQuaternion);anchor.markAsDirty();root.markAsDirty();for(let i=0;i<rig.joints.length;i++)rig.joints[i].node.markAsDirty();transfer.capture();}
+ stand();
+ function climb(horse,dt){
+  const t=horse.climbing,spot=horse.standing,down=horse.phase==='dismounting';saddle.computeWorldMatrix(true);
+  if(!climbing){climbing=true;root.position.y=spot.y;if(!down)stand();else{anchor.rotationQuaternion.copyFrom(root.rotationQuaternion);}anchor.position.copyFromFloats(spot.x,spot.y,spot.z);anchor.markAsDirty();}
+  transfer.apply(t,saddle,anchor.position,seated,down,0);
+  // An arm that lets go of the saddle does not fly to her side.
+  const most=STEP*Math.min(2,dt*30);for(const o of arms){const q=o.node.rotationQuaternion;if(o.on){const c=Math.min(1,Math.abs(Quaternion.Dot(o.q,q))),turn=2*Math.acos(c);if(turn>most){Quaternion.SlerpToRef(o.q,q,most/turn,q);o.node.markAsDirty();}}o.q.copyFrom(q);o.on=dt>0;}
+ }
+ const arms=['Left','Right'].flatMap(s=>['Shoulder','Arm','ForeArm','Hand'].map(n=>J(s+n))).filter(Boolean).map(j=>({node:j.node,q:new Quaternion(),on:false}));
+ let what=null;const skirt={hold:0,lap:0,floor:0,behind:0},hands=['LeftHandMiddle1','RightHandMiddle1'].map(n=>J(n).node);
+ return {
+  skirt,get what(){return what;},
+  ask(state){const horse=riding?.();what=null;if(!horse||horse.crew){climbing=false;return false;}const phase=horse.phase;
+   if(phase==='mounted')what='sit';else if(phase==='mounting'||phase==='dismounting')what='climb';else if(horse.whistling>0)what='whistle';if(what!=='climb'){climbing=false;for(const o of arms)o.on=false;}if(!what)return false;
+   saddle=horse.saddle;if(what!=='whistle'&&!saddle){what=null;return false;}const k=what==='sit'?1:what==='climb'?1:0;skirt.hold=skirt.lap=k;state.plain=what!=='whistle';return true;},
+  pose(dt){const horse=riding();if(what==='whistle'){p.read();p.keep();p.lay(whistle);p.mix(horse.whistling);return;}
+   fitSeat(saddle);setLeathers(saddle,SADDLE.irons.up,SADDLE.irons.out);if(what==='sit')sit();else climb(horse,dt);
+   // the back of her skirt comes to lie on the leather as she sits down
+   const k=what==='sit'?1:smooth(.86,1,horse.climbing);skirt.behind=k;skirt.floor=on(0,SADDLE.cloth,-.10,w).y;},
+  // the reins to her hands, when they are where they stay
+  after(){if(what!=='sit'&&what!=='climb')return;const horse=riding();if(!horse?.reins)return;if(what==='climb'&&horse.climbing<.18)return;for(const n of hands)n.computeWorldMatrix(true);horse.reins(hands[0],hands[1]);},
+  dispose(){anchor.dispose();saddle=null;},
+ };
+}

@@ -1,0 +1,51 @@
+// What the new Rika wears over her shoulders (src/v03/rika-new/cloak.js, wardrobe.js): nothing, the purple cape, or the black one with fur. The choice, what the game lays on the black one's own paint, and that neither
+// leaves anything behind.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {CLOAKS,CLOAK_KEY,airText,chooseCloak,cloakChoice,forgetCloak} from '../src/v03/rika-new/cloak.js';
+import {newRikaPlayer,newRikaStage,newRikaStep} from './helpers/new-rika-stage.js';
+
+const store=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v))};};
+const inWindow=(window,work)=>{const before=globalThis.window;globalThis.window=window;forgetCloak();try{return work();}finally{globalThis.window=before;forgetCloak();}};
+const pause=ms=>new Promise(done=>setTimeout(done,ms)),hung=async p=>{for(let i=0;i<200&&!p.played.rika.cloak.ready;i++)await pause(10);assert.ok(p.played.rika.cloak.ready,'the cape '+cloakChoice()+' is made');};
+const steps=(st,p,seconds)=>{for(let i=0;i<seconds*60;i++)newRikaStep(st,[p]);};
+
+test('the choice: the purple cape until somebody takes another, kept from game to game',()=>{
+ const localStorage=store(),page=search=>({localStorage,location:{search}});
+ inWindow(page(''),()=>{assert.equal(cloakChoice(),'purple');assert.equal(chooseCloak('no such cape'),false);assert.equal(chooseCloak('fur'),true);assert.equal(cloakChoice(),'fur');assert.equal(localStorage.getItem(CLOAK_KEY),'fur');});
+ inWindow(page(''),()=>assert.equal(cloakChoice(),'fur','the next game'));inWindow(page('?cloak=none'),()=>assert.equal(cloakChoice(),'none','the address goes first'));
+ localStorage.setItem(CLOAK_KEY,'something else');inWindow(page(''),()=>assert.equal(cloakChoice(),'purple'));
+ inWindow({get localStorage(){throw new Error('blocked');},location:{search:''}},()=>{assert.equal(cloakChoice(),'purple');assert.equal(chooseCloak('none'),true);assert.equal(cloakChoice(),'none','for this game');});
+});
+
+test('three buttons in her window, in five languages; what is taken is marked and the picture drawn again',async()=>{
+ const {parseHTML}=await import('linkedom'),{document,window}=parseHTML('<html><body><section></section></body></html>'),{mountWardrobe}=await import('../src/v03/rika-new/wardrobe.js'),host=document.querySelector('section');
+ await inWindow({localStorage:store(),location:{search:''}},async()=>{
+  let drawn=0;const row=mountWardrobe({host,changed:()=>drawn++,hung:async()=>{}}),pressed=()=>row.buttons.filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.cloak);
+  assert.deepEqual(row.buttons.map(b=>b.dataset.cloak),[...CLOAKS]);assert.deepEqual(pressed(),['purple']);assert.equal(document.getElementById(row.element.getAttribute('aria-labelledby'))?.tagName,'SMALL');
+  row.buttons[2].dispatchEvent(new window.Event('click'));assert.deepEqual(pressed(),['fur']);assert.equal(cloakChoice(),'fur');await pause(1);assert.equal(drawn,2,'at once, and when it hangs');});
+ for(const lang of ['ko','en','ja','vi','zh']){const {default:words}=await import(`../src/v03/locales/${lang}.js`);for(const key of ['char.cloak',...CLOAKS.map(id=>'char.cloak.'+id)])assert.ok(words[key]?.length>1||lang==='zh'&&words[key]?.length,lang+' '+key);assert.equal(new Set(CLOAKS.map(id=>words['char.cloak.'+id])).size,3,lang);}
+});
+
+test('hour, weather and mist go over all four paints of the black cape, once',()=>{
+ const source=readFileSync(new URL('../src/v03/rika-new/page/src/fur-cape/index.js',import.meta.url),'utf8'),shaders=[...source.matchAll(/const (\w+_FS)=/g)].map(m=>m[1]);assert.deepEqual(shaders,['CLOTH_FS','FUR_FS','HARE_FS','CHAIN_FS']);
+ for(const line of ['void main(){vec3 c=vec3(1.);gl_FragColor=vec4(c,1.);}','void main(){gl_FragColor=vec4(mix(c,LINE,step(.5,vL)),1.);}']){const out=airText(line);assert.equal(out.match(/gl_FragColor=/g).length,1);assert.match(out,/gl_FragColor=vec4\(airy\(.+\),1\.\);\}$/);assert.ok(out.indexOf('vec3 airy')<out.indexOf('void main'));}
+ assert.throws(()=>airText('void main(){gl_FragColor=c;}'),/another shader/);
+});
+
+test('either cape lies on her and hangs, is changed in the middle of a run, and goes without a trace',async t=>{
+ globalThis.window??={};forgetCloak();const st=newRikaStage(),{scene}=st;t.after(()=>{forgetCloak();st.release();});const p=await newRikaPlayer(st),kinds=['meshes','transformNodes','materials','textures','geometries'],watched=['onBeforeRenderObservable','onAfterRenderObservable','onDisposeObservable'];
+ const count=async()=>{await pause(20);newRikaStep(st,[p]);await pause(20);return Object.fromEntries([...kinds.map(k=>[k,scene[k].length]),...watched.map(k=>[k,scene[k].observers.length])]);};let first=null;
+ for(let round=0;round<4;round++){
+  for(const id of ['purple','fur']){
+   chooseCloak(id);if(!p.played)await p.wear();await hung(p);const {rika}=p.played,{cloak}=rika;assert.equal(cloak.worn,id);steps(st,p,.5);p.move.y=1;steps(st,p,1);p.move.y=0;steps(st,p,.6);
+   const sheet=cloak.meshes[0],P=sheet.getVerticesData('position'),at=rika.root.position;let low=9,far=0;for(let i=0;i<P.length;i+=3){assert.ok(Number.isFinite(P[i]+P[i+1]+P[i+2]),id+': a corner is nowhere');low=Math.min(low,P[i+1]-at.y);far=Math.max(far,Math.hypot(P[i]-at.x,P[i+2]-at.z));}
+   assert.ok(low>.02&&low<1,`${id}: its hem is ${low.toFixed(2)} m over the ground`);assert.ok(far<1.6,`${id}: a corner is ${far.toFixed(2)} m away from her`);
+   assert.ok(rika.meshes.includes(sheet),'it is one of what is drawn of her');assert.equal(sheet.metadata.hangsOn,rika.joint('Spine2'),'and rain finds her by it');
+   if(id==='fur')for(const m of cloak.meshes)assert.ok(/airy\(/.test(m.material.shaderPath?.fragmentSource??m.material._shaderPath?.fragmentSource),m.name+' has the light of the hour');
+  }
+  chooseCloak('none');steps(st,p,.1);assert.equal(p.played.rika.cloak.meshes.length,0);p.takeOff();const now=await count();if(first)assert.deepEqual(now,first,'round '+(round+1));first??=now;
+ }
+ p.dispose();
+});

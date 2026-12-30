@@ -15,6 +15,7 @@ import { configurePlayerSize } from '../player-dimensions.js';
 import { applyCharacterSurfaceStyle } from '../character-style.js';
 import { attachCharacterOutlines } from '../character-outlines.js';
 import { createCapeTuner } from '../motion-review/cape-tuner.js';
+import { wantsNewRika } from './rika-new/flag.js';
 import { createCombatReactionPose, REACTION_DURATIONS, warpGetUpTime, warpKnockdownTime } from '../motion-review/combat-reaction-pose.js';
 import { createWarriorScabbard, SWORD_COMBAT_LENGTH_SCALE } from './warrior-scabbard.js';
 import { createSwordTrailV03 } from './sword-trail-v03.js';
@@ -177,6 +178,8 @@ export function createVillageDoppelganger({
   let rivalBiomech = null;
   let rivalScabbard = null;
   let rivalCape = null;
+  let rivalDouble = null;
+  const rivalDoubleFrame = { y: 0, state: null, roll: null, down: false, clip: 'knockdown', time: 0, moving: false };
   let rivalReaction = null;
   let rivalInk = null;
   const rivalInkFrame = { striking: false, vfx: null };
@@ -374,8 +377,11 @@ export function createVillageDoppelganger({
     const rootUrl = modelUrl.href.slice(0, modelUrl.href.lastIndexOf('/') + 1);
     const fileName = modelUrl.pathname.split('/').pop();
 
+    // The new Rika's shadow (rika-new/double.js): the old skin is not drawn, nor are its pictures fetched; no cape.
+    const anew = wantsNewRika() ? await import('./rika-new/double.js').catch(() => null) : null;
+    const bare = anew && fileName.endsWith('.gltf') ? await anew.bare(modelUrl) : null;
     const container = await loadTrackedContainer(scene, () =>
-      SceneLoader.LoadAssetContainerAsync(rootUrl, fileName, scene, null, fileName.endsWith('.gltf') ? '.gltf' : '.glb')
+      SceneLoader.LoadAssetContainerAsync(rootUrl, bare?.text ?? fileName, scene, null, fileName.endsWith('.gltf') ? '.gltf' : '.glb')
     );
     if (disposed || scene.isDisposed) { container.dispose(); return false; }
     container.addAllToScene();
@@ -436,11 +442,12 @@ export function createVillageDoppelganger({
       applyInitialScale: false,
     });
     bio.setSwordScale(SWORD_COMBAT_LENGTH_SCALE);
-    const cp = createCapeTuner({ scene, root: rootNode, scabbardAnchor: scab.scabbardAnchor, shadows: world.shadows });
+    const cp = anew ? null : createCapeTuner({ scene, root: rootNode, scabbardAnchor: scab.scabbardAnchor, shadows: world.shadows });
     const react = createCombatReactionPose({ actor: rootNode, nodes: allNodes });
     await scab.ready;
     bio.setSwordScale(SWORD_COMBAT_LENGTH_SCALE);
-    const ink = createInkShadowLook({ root: rootNode, nodes: allNodes });
+    const double = await anew?.createDouble({ world, scene, container, root: rootNode, sword: swordNode, scabbard: scab, idle: anim.clips.idle, cape: false }).catch(error => { console.warn('[MoonForest 0.4] new Rika', error); return null; }) ?? null;
+    const ink = createInkShadowLook({ root: rootNode, nodes: allNodes, worn: double?.meshes ?? null });
     await ink.prepare({ shadows: world.shadows });
 
     const ring = MeshBuilder.CreateTorus('v03-dop-ring', { diameter: 0.92, thickness: 0.025, tessellation: 24 }, scene);
@@ -458,6 +465,7 @@ export function createVillageDoppelganger({
     rivalBiomech = bio;
     rivalScabbard = scab;
     rivalCape = cp;
+    rivalDouble = double;
     rivalReaction = react;
     rivalInk = ink;
     rivalNeckNode = allNodes.find(n => n?.name === 'mixamorig:Neck' || n?.name?.endsWith(' mixamorig:Neck')) ?? null;
@@ -476,6 +484,8 @@ export function createVillageDoppelganger({
     floorRing = null;
     rivalInk?.dispose();
     rivalInk = null;
+    rivalDouble?.dispose();
+    rivalDouble = null;
     try { rivalCape?.dispose?.(); } catch {}
     rivalCape = null;
     try { rivalScabbard?.dispose?.(); } catch {}
@@ -632,12 +642,14 @@ export function createVillageDoppelganger({
       const isFalling = life.state === 'falling' || life.state === 'thrown_falling';
       const t = isFalling ? life.elapsed : REACTION_DURATIONS.knockdownImproved;
       anim.transition('knockdown', { clipTime: warpKnockdownTime(t, kdDur), loop: false, blendDuration: 0.08 });
+      rivalDoubleFrame.clip = 'knockdown'; rivalDoubleFrame.time = warpKnockdownTime(t, kdDur);
       anim.update(1 / 60);
       react?.apply({ kind: 'knockdown', elapsed: t, progress: clamp(t / REACTION_DURATIONS.knockdownImproved, 0, 1), floorY });
     } else if (life.state === 'getting_up') {
       const guDur = anim.durations.getUp ?? 0.967;
       const t = life.elapsed;
       anim.transition('getUp', { clipTime: warpGetUpTime(t, guDur), loop: false, blendDuration: 0.08 });
+      rivalDoubleFrame.clip = 'getUp'; rivalDoubleFrame.time = warpGetUpTime(t, guDur);
       anim.update(1 / 60);
       react?.apply({ kind: 'getUp', elapsed: t, progress: clamp(t / REACTION_DURATIONS.getUpImproved, 0, 1), floorY });
     }
@@ -1033,6 +1045,11 @@ export function createVillageDoppelganger({
 
     // Step rival royal cloth cape with scabbard collision
     rivalCape?.step(dt, rival.pos.y);
+    if (rivalDouble) {
+      const how = rivalDoubleFrame, alive = rival.rivalLife.state === 'alive';
+      how.y = rival.pos.y; how.state = alive ? rival.state : null; how.down = !alive; how.moving = rival.walkState.blend > 0.15;
+      rivalDouble.draw(dt, how);
+    }
 
     // Change-guarded HUD update
     if (hudCache.pHp !== rival.playerHp) {

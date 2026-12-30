@@ -68,10 +68,10 @@ const front=new Vector3(),side=new Vector3(),wrist=new Vector3(),palm=new Vector
 
 /**
  * One body that can go down to an animal. id: HANDS. root: what the joints hang from (it stands on the ground and looks along +z); nodes; bones, hinge: joint-settle.js;
- * height; eyes: eye-line.js or null. room: arm-room.js of that body: over raised knees it would take the arm for one that hangs in the cloth, and throw it aside.
+ * height; eyes: eye-line.js or null. own: hands of its own instead of those of `id` (another body for the same person, rika-new/touch.js). room: arm-room.js of that body: over raised knees it would take the arm for one that hangs in the cloth, and throw it aside.
  */
-export function createTouchBody({id,root,nodes,bones,hinge=null,eyes=null,height=1.7,room=null}){
- const spec=HANDS[id],row=rows(spec.kneel===true),rig=createActorPose(root,{nodes,height,bones,hinge,eyes:eyes??createEyes(nodes,id==='rika'?'warrior':id)}),find=rig.find,sign=rig.left;
+export function createTouchBody({id,root,nodes,bones,hinge=null,eyes=null,height=1.7,room=null,own=null}){
+ const spec=own??HANDS[id],row=rows(spec.kneel===true),rig=createActorPose(root,{nodes,height,bones,hinge,eyes:eyes??createEyes(nodes,id==='rika'?'warrior':id)}),find=rig.find,sign=rig.left;
  const hips=find(m('Hips')),hand=find(m('RightHand')),chest=find(m('Spine2')),shoulder=find(m('RightArm')),fore=find(m('RightForeArm'));
  const legs=['Left','Right'].map((name,i)=>({i,l:name==='Left'?1:-1,thigh:find(m(name+'UpLeg')),shin:find(m(name+'Leg')),foot:find(m(name+'Foot')),toe:find(m(name+'ToeBase')),ankle:new Vector3(),tip:new Vector3(),ahead:new Vector3(),sole:new Quaternion(),ball:new Quaternion(),a:0,b:0}));
  if(!hips||!hand||!chest||!shoulder||!fore||legs.some(leg=>!leg.thigh||!leg.shin||!leg.foot||!leg.toe))return null;

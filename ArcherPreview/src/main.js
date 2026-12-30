@@ -113,6 +113,7 @@ import {createPlayerGaze} from './v03/player-gaze.js';
 import {createWarriorScabbard} from './v03/warrior-scabbard.js';
 import {createBackpedalPose,isBackpedalInput} from './v03/backpedal-pose.js';
 import {swordsmanshipMode,onSwordsmanshipModeChange} from './v03/swordsmanship-mode.js';
+import {wantsNewRika} from './v03/rika-new/flag.js';
 import {blowsOf} from './v03/strike-power.js';
 import {personState} from './v03/party-gear.js';
 import {createFootDust} from './v03/foot-dust.js';
@@ -1240,6 +1241,8 @@ function v03ResetStage(stage){
 const playerProfile=()=>versionRoute.edition?selectV03PlayerTextures(character,engine.getCaps(),undefined,{storage:v03RawStorage,legacyStorage:equipmentStorage,search:location.search})
   :selectPlayerTextureProfile(character,engine.getCaps(),undefined,{release:versionRoute.release,desktopPreference:playerTextureSettings.value,desktopCompressedSize:versionRoute.edition?4096:8192});
 const playerManifestUrl=profile=>new URL(`${import.meta.env.BASE_URL}assets/${profile.manifest}.json`, location.href);
+// ?rika=new: the pictures of the old skin, which nobody sees then, are not asked for (v03/rika-new/old-skin.js).
+const unseenAway=()=>isV2()&&versionRoute.edition&&wantsNewRika()?{player:own=>import('./v03/rika-new/old-skin.js').then(skin=>skin.spare(own),()=>own)}:null;
 // What the placed props of the map are made of, for the first download.
 const placedFiles=async()=>versionRoute.edition==='moonforest-0.4'&&fastOn('overlap')?authoredMapResources(world,{storage:journeyStorage}):[];
 // 0.4: the first map is built while its files are still coming (?fast-overlap=0: first everything is fetched, then it is built).
@@ -1320,6 +1323,8 @@ async function loadCharacter() {
     playerTextureSelection={status:'selected',...selectedProfile};
     playerTextureSettings.sync(selectedProfile);
     const manifestUrl = playerManifestUrl(selectedProfile);
+    // ?rika=new: her own files are on their way from here on (v03/rika-new/).
+    const oldSkin=unseenAway()&&!world.v03?.laterChapter?await import('./v03/rika-new/old-skin.js').catch(()=>null):null;let bare=null;if(oldSkin)void import('./v03/rika-new/files.js').then(files=>files.openRikaFiles()).catch(()=>{});
     cameraBefore?.();cameraBefore=null;placeFirstCamera(arrival);
     loadDiagnostics.phase('download');loadMark('load:download');
     const begun=earlyStart;earlyStart=null;
@@ -1328,10 +1333,10 @@ async function loadCharacter() {
     if(isVillage()&&!villageReviewEnabled){
       const fetchFirst=begun?begun.take:(url,...rest)=>prepareStartupResources(world,url,...rest),bytes=s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},stream=s=>loadingView.stream(s);
       if(overlapStart()){
-        let tell;const told=new Promise(resolve=>{tell=resolve;}),job=fetchFirst(manifestUrl,bytes,stream,{playerFiles,placedFiles,onModelPlan:plan=>{modelBytes=plan;},onPlan:plan=>tell(plan)});
+        let tell;const told=new Promise(resolve=>{tell=resolve;}),job=fetchFirst(manifestUrl,bytes,stream,{playerFiles,placedFiles,onModelPlan:plan=>{modelBytes=plan;},onPlan:plan=>tell(plan),...unseenAway()});
         const plan=await Promise.race([told,job.then(player=>({player}))]);config=plan.player;
         if(plan.ready){files=plan;whole=job.then(()=>{whole=null;noteFirstFiles();loadMark('load:files');loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);if(modelBytes)loadingView.modelBytes(modelBytes,loadingGeneration);cardStep?.();cardStep=null;});whole.catch(()=>{});}
-      }else config=await fetchFirst(manifestUrl,bytes,stream,versionRoute.edition?{onModelPlan:plan=>{modelBytes=plan;}}:undefined);
+      }else config=await fetchFirst(manifestUrl,bytes,stream,versionRoute.edition?{onModelPlan:plan=>{modelBytes=plan;},...unseenAway()}:undefined);
     }
     else {const response=await fetch(manifestUrl,{cache:'no-cache'});if(!response.ok)throw new Error('캐릭터 설정 파일을 불러오지 못했습니다.');config=await response.json();}
     if(!whole)noteFirstFiles();if(files?.later.length)laterFiles?.addAll(files.later);
@@ -1343,7 +1348,8 @@ async function loadCharacter() {
     if(modelBytes)loadingView.modelBytes(modelBytes,loadingGeneration);
     // Her body is read in as soon as its files are here, beside the map that is being built; it joins the scene where it always did.
     const modelUrl = new URL(config.model, manifestUrl), rootUrl = new URL('.', modelUrl).href;
-    const readBody=()=>loadTrackedContainer(world.scene, () => SceneLoader.LoadAssetContainerAsync(rootUrl, modelUrl.pathname.split('/').pop() + modelUrl.search, world.scene, null, modelUrl.pathname.endsWith('.gltf') ? '.gltf' : '.glb'));
+    const readBody=async()=>{if(oldSkin&&modelUrl.pathname.endsWith('.gltf'))bare=await oldSkin.bareModel(modelUrl).catch(()=>null);
+      return loadTrackedContainer(world.scene, () => SceneLoader.LoadAssetContainerAsync(rootUrl, bare?.text ?? modelUrl.pathname.split('/').pop() + modelUrl.search, world.scene, null, modelUrl.pathname.endsWith('.gltf') ? '.gltf' : '.glb'));};
     // Whatever is read ahead is read after our own decoders are named (found by C, 2026-12-30: Babylon fetched its own from another house and chapter 2 did not start).
     const decodersNamed=files?files.ready('decoders').then(()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()])):null;decodersNamed?.catch(()=>{});
     if(files&&!config.legacyCacheMap){bodyAhead=Promise.all([files.ready('player'),decodersNamed]).then(readBody);bodyAhead.catch(()=>{});}
@@ -1368,7 +1374,7 @@ async function loadCharacter() {
     await migrateCachedGlb(config, manifestUrl);loadMark('load:cache-migrated');
     // Her clips with the joints put right, as they were written down the last time (v03/kept-clips.js).
     const heroClips=isV2()&&versionRoute.edition==='moonforest-0.4'?keptClips().read(clipKey('warrior-v3',config.model)):null;
-    judgedShield=null;meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;heroLife?.dispose();heroLife=world.heroLife=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
+    world.newRika?.dispose();world.newRika=null;judgedShield=null;meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;heroLife?.dispose();heroLife=world.heroLife=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
     heroShade?.dispose();heroShade=null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
@@ -1381,7 +1387,7 @@ async function loadCharacter() {
     container.addAllToScene();loadMark('load:player-ready');
     if(modelBytes)modelReady(config.resources);
     // 0.4: Rika's head finished (v03/hero-head.js), before anything joins, thins or copies its meshes.
-    if(isV2()&&versionRoute.edition==='moonforest-0.4'){const owned=container,{dressHeroHead}=await import('./v03/hero-head.js');await dressHeroHead({scene:world.scene,container:owned});}
+    if(isV2()&&versionRoute.edition==='moonforest-0.4'&&!bare){const owned=container,{dressHeroHead}=await import('./v03/hero-head.js');await dressHeroHead({scene:world.scene,container:owned});}
     // 0.3: join rigid shield parts and same-material baked outlines (35 → ~19 player draws). ?mergeplayer=0 turns it off.
     // Before anything copies or joins the shield's meshes: the board off her arm (v03/shield-seat.js).
     if(isV2()&&versionRoute.edition)seatShield(container);
@@ -1437,7 +1443,7 @@ async function loadCharacter() {
     applyPlayerDetail(container,world.camera,{v03Sharpen:!!world.gameplayV03});
     // 0.4: her body and hair are 58,000 triangles in the sun's map too, more than a third of all in it. There the copy the villagers have is enough: a
     // sixth of one point of a phone's map (v03/cast-lighter.js). Made beside the game; nothing waits for it. ?fast-heroshade=0
-    if(versionRoute.edition==='moonforest-0.4'&&fastOn('heroshade')){const cast=container.meshes.filter(castsPlayerShadow);heroShade=lightenCast(world,{encounter:{asset:{meshes:cast},actor}},figureHeight(actor,cast),{key:'hero-'+config.model,cull:false,drawn:false});}
+    if(versionRoute.edition==='moonforest-0.4'&&fastOn('heroshade')&&!oldSkin){const cast=container.meshes.filter(castsPlayerShadow);heroShade=lightenCast(world,{encounter:{asset:{meshes:cast},actor}},figureHeight(actor,cast),{key:'hero-'+config.model,cull:false,drawn:false});}
     applyCharacterSurfaceStyle(container,'player');
     if (isWarrior()) attachCharacterOutlines(container, 'warrior');
     if (config.expectedMaxBoneInfluences && maxInfluences < config.expectedMaxBoneInfluences) throw new Error('모델의 스키닝 가중치가 설정과 일치하지 않습니다. 내보낸 파일을 확인해야 합니다.');
@@ -1495,6 +1501,9 @@ async function loadCharacter() {
     // Loading can finish while iOS has paused RAF. Sample the actual idle now,
     // rather than revealing the exported bind pose until a simulation tick.
     animator.update(0);
+    // ?rika=new: another body over this one, which goes on doing all the work (v03/rika-new/). Not to be had, she is as she was. (Chapter 2 plays others.)
+    if(isV2()&&world.gameplayV03&&wantsNewRika()&&!world.v03?.laterChapter)try{const {playNewRika}=await import('./v03/rika-new/frame.js');world.newRika=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on}});if(world.newRika)(await import('./v03/rika-new/stage.js')).attachScenes({world,actor,container,played:world.newRika});}catch(error){console.warn('[new Rika]',error);}
+    if(bare&&!world.newRika)void oldSkin.clothe({scene:world.scene,container,source:bare});
     $('#sword-select').disabled = !equipment; $('#shield-select').disabled = !equipment;
     $('#build-tag').textContent = isCave()?'CAVERN / 05':isPlains()?'PLAINS / 06':isForest()?'FOREST / 04':isVillage() ? 'VILLAGE / 03' : config.version || 'ARCHER / 01';
     $('#character-select').value = releaseSelectionValue(releaseEnabled,character,uiTestEnabled,world?.release);
@@ -2162,7 +2171,7 @@ try {
   loadMark('engine:created');
   // The lists the first load reads, and the resource worker, are asked for while the engine and the world are being made.
   if(versionRoute.edition==='moonforest-0.4'&&fastOn('start')&&isVillage()&&!villageReviewEnabled){void initializeResourceCache();const map=mapForCharacter(character);void warmStartupLists(playerManifestUrl(playerProfile()),{village:map,ground:groundManifestOf(map)});
-    if(overlapStart())playerFiles=beginPlayerFiles(playerManifestUrl(playerProfile()),{edition:versionRoute.edition});}
+    if(overlapStart())playerFiles=beginPlayerFiles(playerManifestUrl(playerProfile()),{edition:versionRoute.edition,...unseenAway()});}
   const updateGraphicsDevice=()=>{
     if(versionRoute.edition){
       const smith=versionRoute.edition==='moonforest-0.4'?smithTextureTier(engine.getCaps()):{};
@@ -2281,7 +2290,7 @@ try {
   cameraPitch=new CameraPitch(world.camera,{warrior:isWarrior(),storage:equipmentStorage});
   world.firstPerson?.dispose();
   world.firstPerson=world.gameplayV03?createFirstPersonView({camera:world.camera,zoom:cameraZoom,storage:equipmentStorage,
-    getHead:()=>playerHead,getActor:()=>actor,getAction:()=>combatResult,getMeshes:()=>container?.meshes??[],allowed:firstPersonAllowed}):null;
+    getHead:()=>playerHead,getActor:()=>actor,getAction:()=>combatResult,getMeshes:()=>world.newRika?.drawn??container?.meshes??[],allowed:firstPersonAllowed}):null;
   if(world.firstPerson){
     const mode=world.firstPerson,label=document.createElement('label'),toggle=document.createElement('input');
     toggle.type='checkbox';toggle.checked=mode.enabled;toggle.addEventListener('change',()=>mode.setEnabled(toggle.checked));
@@ -3048,7 +3057,7 @@ try {
     if(versionRoute.edition==='moonforest-0.4'&&fastOn('start')&&isVillage()&&!villageReviewEnabled&&!travelWaiting(travelStorage))try{
       resumePose=readMapResume(journeyStorage,character,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});
       world.caveFog?.update(mapSpawn(),elapsed,{force:true});cameraBefore=holdCamera();placeFirstCamera();
-      earlyStart=beginStartupResources(world,playerManifestUrl(playerProfile()),{key:firstPlanKey,overlap:overlapStart(),playerFiles,placedFiles,onEnd:error=>loadMark('start:'+(error?'early-failed':'early-done'))});loadMark('start:early');
+      earlyStart=beginStartupResources(world,playerManifestUrl(playerProfile()),{key:firstPlanKey,overlap:overlapStart(),playerFiles,placedFiles,...unseenAway(),onEnd:error=>loadMark('start:'+(error?'early-failed':'early-done'))});loadMark('start:early');
     }catch(error){earlyStart?.drop();earlyStart=null;console.warn('[early start]',error);}
     const [
       {setupV03,setupHudTooltips},
@@ -3077,7 +3086,7 @@ try {
       world.destruction=createDestruction(world,{storage:journeyStorage,preferences:equipmentStorage,enabledByDefault:false,onNavigationChanged:()=>minimap.invalidate(world),
         onFallingContact:createFallingContact(()=>actor,()=>boss,()=>!!world.v03?.playing&&!world.v03.story?.sceneActive&&!world.v03.story?.dialogueOpen&&!loadingAsset&&!mapTransition?.busy)});
       world.scene.onDisposeObservable.addOnce(()=>world.destruction.dispose());
-      townServices=setupTownServices({world,root:$('#app'),getWarriorMeshes:()=>container?.meshes??[],wallet:goldLoot,player:()=>actor?.position,battle:()=>boss,controls:()=>controller,appearance:()=>equipment,
+      townServices=setupTownServices({world,root:$('#app'),getWarriorMeshes:()=>world.newRika?.drawn??container?.meshes??[],wallet:goldLoot,player:()=>actor?.position,battle:()=>boss,controls:()=>controller,appearance:()=>equipment,
         usePotion:actions.potion,canOpenPotionPicker:()=>actions.potionSlotsEnabled()&&ready&&!input.suspended&&!document.hidden&&!document.querySelector('dialog[open]')&&allowed('potion')&&!controller.dead&&!controller.captured&&!controller.groggy,onPotionLayout:()=>hudLayout?.refresh(),
         legacy:()=>v03Save.meta().used&&journeyStorage.chapter===1?{...equipmentChoices,armor:journeyStorage.getItem(V03_ARMOR_KEY)}:{},
         canInteract:()=>!!world.v03?.playing&&!world.v03.blocksGame&&!world.v03.story?.sceneActive&&!world.v03.story?.dialogueOpen&&!loadingAsset&&!mapTransition?.busy&&boss.playerAlive&&!boss.combatCount&&!controller?.captured&&!controller?.groggy&&!document.querySelector('dialog[open]'),
@@ -3336,6 +3345,7 @@ try {
             // Chapter 2: whoever is played stands where the warrior would (party.js); the portrait is of that body.
             subject:who=>{const party=world.v03?.party,figure=party?.on?party.figure?.(who??undefined):null;
               if(actor&&figure)return {camera:world.camera,scene,actor,royalCape:null,standingIdle:null,ridingEquipment:null,canvasRect:canvas.getBoundingClientRect(),...figure};
+              const worn=world.newRika?.figure?.(world.riding?.riderEquipment?{idle:animator?.clips.idle,gear:world.riding.riderEquipment}:null);if(actor&&worn)return {camera:world.camera,scene,actor,royalCape:null,standingIdle:null,ridingEquipment:null,canvasRect:canvas.getBoundingClientRect(),...worn};
               return actor&&({camera:world.camera,scene,actor,
               meshes:world.royalCape?.portraitMeshes?[...(container?.meshes??[]),...world.royalCape.portraitMeshes]:container?.meshes,
               royalCape:world.royalCape??null,height:playerDimensions(actor).height,
@@ -3348,7 +3358,7 @@ try {
                 canUseSlot:slot=>allowed('potion')&&!controller.captured&&!controller.groggy&&townServices?.canDrink(slot),
                 hp:boss.playerHp,maxHp:boss.playerMaxHp,stamina:controller.stamina,maxStamina:controller.maxStamina,
                 gold:goldLoot.balance,potions:townServices?.remaining??boss.potions.remaining,canUsePotion:allowed('potion')&&!controller.captured&&!controller.groggy&&(townServices?townServices.canDrink():boss.canUsePotion),
-                touch:root.dataset.hudInput==='touch',allows:allowed};
+                touch:root.dataset.hudInput==='touch',allows:allowed,wardrobe:world.v03?.party?.on?null:world.newRika?.wardrobe??null};
               // Two people, two pages (party-gear.js).
               return townServices&&world.v03?.party?.on?personState(base,{party:world.v03.party,who,worth:townServices.worth,blowsFor:light=>blowsOf({style:strikeStyle(light),attack:townServices.attackPower})}):base;
             },

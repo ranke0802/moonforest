@@ -57,7 +57,7 @@ function showEquipment(camera,meshes){
  // original visibility/enable switch for combat, equipment and shadow draws.
  for(const mesh of meshes)if(mesh.geometry){hidden.push([mesh,mesh.layerMask]);mesh.layerMask=0;}
  return {
-  get hand(){return grip;},
+  get hand(){return grip;},arms(){for(const {arm} of parts)arm.sync();},
   block(just){recoil=just?1.45:1;},
   update(eye,action,dt){
    if(!parts.length)return;
@@ -145,6 +145,8 @@ export function createFirstPersonView({camera,zoom=null,storage=null,getHead,get
    return enter(closest);
   },
   get hand(){return gear?.hand??null;},
+  /** The arms once more where they are now: a body whose pose comes later in the frame (rika-new/stage.js). */
+  arms(){gear?.arms();},
   block(just=false){gear?.block(just);},
   update(dt){
    if(!active)return null;
