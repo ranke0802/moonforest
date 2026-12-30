@@ -202,7 +202,7 @@ export default {
   // 1127-combat: dodge counter, heavy finish, level growth.
   'combat.counter':'反击！','combat.heavyFinish':'重击收尾！经验 +50%','levelup.growth':'最大生命 +{hp} · 攻击力 +{attack}','levelup.hp':'最大生命 +{n}','levelup.attack':'攻击力 +{n}',
   // Credits and third-party license links (CC-BY 4.0 & OSS notices).
-  'credits.title':'鸣谢与许可证','credits.note':'音乐与音效署名（含 CC-BY 4.0）以及第三方开源许可证声明。','credits.audioPage':'音频鸣谢页面','credits.audioText':'完整音频署名 (TXT)','credits.horseAudio':'马匹音效署名','credits.licenses':'第三方许可证','credits.notice':'版权与声明 (NOTICE)',
+  'credits.title':'鸣谢与许可证','credits.note':'制作本游戏所用的 AI 工具，以及声音和软件的来源与许可证（含 CC-BY 4.0）。','credits.audioText':'完整音频署名 (TXT)','credits.horseAudio':'马匹音效署名','credits.licenses':'第三方许可证','credits.notice':'所用 AI 工具与声明',
   'toast.storageFull':'浏览器存储空间已满，请清理旧存档。','transfer.delete':'删除','transfer.deleteAria':'删除栏位 {slot} 记录','transfer.deleted':'已删除栏位 {slot} 的记录。','confirm.deleteSlotTitle':'删除记录','confirm.deleteSlot':'要删除栏位 {slot} 的存档记录吗？删除后无法恢复。','confirm.deleteSlotAccept':'删除',
   'duel.boss.wolf':'头狼','duel.boss.bear':'灰熊','duel.parryCount':'🔥 格挡 {n}','duel.hitCount':'受击 {n}','duel.noHit':'NO HIT','duel.noHitShort':'无伤','duel.noHitFull':'无伤 NO HIT','duel.retry':'↺ 重试','duel.story':'主线 →','duel.clearTime':'通关时间','duel.riposte':'反击一闪','duel.hitsScore':'受击 / 分数','duel.retryKey':'↺ 立即重试 (R)','duel.savePng':'📸 保存战绩卡 PNG','duel.copyShare':'📋 复制战绩与链接','duel.startStory':'⚔ 开始主线','duel.victory':'击败 {boss}！','duel.defeat':'败于 {boss}','duel.newBest':'★ 刷新个人最佳','duel.rankTitle.S+':'月光化身 · PERFECT','duel.rankTitle.S':'月光剑圣','duel.rankTitle.A':'银色守护者','duel.rankTitle.B':'月森战士','duel.rankTitle.C':'生还者','duel.rankTitle.D':'战败 · 再战','duel.rankTag':'[{rank}级]','duel.shareParry':'🔥格挡{n}次','duel.shareRiposte':'⚡反击一闪{n}次','duel.shareHits':'受击{n}次','duel.scoreText':'{n}分','duel.shareLine':'🌙 MOONFOREST {boss} 1对1决斗 {tags}','duel.shareChallenge':'来挑战 → {url}','duel.times':'{n}次','duel.pngSaved':'战绩卡 PNG 已保存。','duel.pngUnsupported':'当前环境不支持保存图片。','duel.shared':'已打开分享界面。','duel.copied':'已复制战绩与挑战链接！',
   // The animals of the village (pet-meeting.js): what the buttons at one say, and what is given to it.
@@ -414,7 +414,7 @@ export default {
   '일시정지':'已暂停','실행 오류':'错误','치명타':'暴击',
   '고블린 전사':'哥布林战士','고블린 궁수':'哥布林弓手','고블린 주술사':'哥布林萨满','홉고블린':'霍布哥布林','구울 전사':'食尸鬼战士','전사 · 고블린':'哥布林战士','궁수 · 고블린':'哥布林弓手','주술사 · 고블린':'哥布林萨满','홉 · 고블린':'霍布哥布林','전사 · 구울':'食尸鬼战士','좀비':'僵尸','검은 늑대':'黑狼','검은 · 늑대':'黑狼','마물화된 검은곰':'魔化灰熊','마물화 · 그리즐리 베어':'魔化灰熊',
   '최대 확대에서 1인칭으로 전환':'放大至上限后切换为第一人称',
-  '전투 루프와 짧은 전환음으로 편집했습니다.':'已剪辑为战斗循环配乐和短转场音效。',
+  '짧은 신호음 네 개로 편집했습니다.':'已剪辑为四段短提示音。',
   '음악 · 효과음 크레딧':'音乐与音效鸣谢','전체 출처와 라이선스':'全部来源与许可协议',
   '건물 텍스처':'建筑纹理','일반 · 2K':'标准 · 2K','고화질 · 4K':'高清 · 4K',
   "진단 JSON 다운로드":"下载诊断 JSON","진단 JSON 다운로드를 요청했습니다.":"已请求下载诊断 JSON。","파일 저장을 열지 못했습니다. 기록 복사를 눌러 주세요.":"无法打开下载。请选择复制记录。",'몬트하임 마을':'蒙特海姆村','윈드몬 대평원':'温德蒙大平原',

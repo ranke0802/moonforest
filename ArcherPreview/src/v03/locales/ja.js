@@ -209,7 +209,7 @@ export default {
   // 1127-combat: dodge counter, heavy finish, level growth.
   'combat.counter':'カウンター！','combat.heavyFinish':'強攻撃でとどめ！ 経験値+50%','levelup.growth':'最大HP +{hp} · 攻撃力 +{attack}','levelup.hp':'最大HP +{n}','levelup.attack':'攻撃力 +{n}',
   // Credits and third-party license links (CC-BY 4.0 & OSS notices).
-  'credits.title':'クレジット・ライセンス','credits.note':'音楽・効果音の出典（CC-BY 4.0 を含む）とサードパーティライセンス文書です。','credits.audioPage':'オーディオクレジット案内','credits.audioText':'オーディオ出典一覧 (TXT)','credits.horseAudio':'馬の効果音クレジット','credits.licenses':'サードパーティライセンス','credits.notice':'著作権・告知 (NOTICE)',
+  'credits.title':'クレジット・ライセンス','credits.note':'このゲームの制作に使ったAIツールと、音・ソフトウェアの出典とライセンスです（CC-BY 4.0 を含む）。','credits.audioText':'オーディオ出典一覧 (TXT)','credits.horseAudio':'馬の効果音クレジット','credits.licenses':'サードパーティライセンス','credits.notice':'使用したAIツール・告知',
   'toast.storageFull':'ブラウザの保存容量がいっぱいです。古い記録を整理してください。','transfer.delete':'削除','transfer.deleteAria':'スロット{slot}の記録を削除','transfer.deleted':'スロット{slot}の記録を削除しました。','confirm.deleteSlotTitle':'記録を削除','confirm.deleteSlot':'スロット{slot}の保存記録を削除しますか？削除後は元に戻せません。','confirm.deleteSlotAccept':'削除',
   'duel.boss.wolf':'群れの長狼','duel.boss.bear':'グリズリーベア','duel.parryCount':'🔥 パリィ {n}','duel.hitCount':'被弾 {n}','duel.noHit':'NO HIT','duel.noHitShort':'ノーダメージ','duel.noHitFull':'ノーダメージ NO HIT','duel.retry':'↺ 再挑戦','duel.story':'本編 →','duel.clearTime':'クリアタイム','duel.riposte':'反撃一閃','duel.hitsScore':'被弾 / スコア','duel.retryKey':'↺ すぐ再挑戦 (R)','duel.savePng':'📸 カードPNG保存','duel.copyShare':'📋 記録・リンクをコピー','duel.startStory':'⚔ 本編をはじめる','duel.victory':'{boss} 撃破！','duel.defeat':'{boss}に倒されました','duel.newBest':'★ 自己ベスト更新','duel.rankTitle.S+':'月光の化身 · PERFECT','duel.rankTitle.S':'月光の剣聖','duel.rankTitle.A':'銀の守護者','duel.rankTitle.B':'月森の戦士','duel.rankTitle.C':'生存者','duel.rankTitle.D':'敗北 · 再挑戦','duel.rankTag':'[{rank}ランク]','duel.shareParry':'🔥パリィ{n}回','duel.shareRiposte':'⚡反撃一閃{n}回','duel.shareHits':'被弾{n}回','duel.scoreText':'{n}点','duel.shareLine':'🌙 MOONFOREST {boss} 1対1決闘 {tags}','duel.shareChallenge':'挑戦する → {url}','duel.times':'{n}回','duel.pngSaved':'記録カードPNGを保存しました。','duel.pngUnsupported':'この環境では画像保存に対応していません。','duel.shared':'共有メニューを開きました。','duel.copied':'記録と挑戦リンクをコピーしました！',
   // The animals of the village (pet-meeting.js): what the buttons at one say, and what is given to it.
@@ -421,7 +421,7 @@ export default {
   '일시정지':'一時停止','실행 오류':'エラー','치명타':'クリティカル',
   '고블린 전사':'ゴブリン戦士','고블린 궁수':'ゴブリン弓兵','고블린 주술사':'ゴブリン呪術師','홉고블린':'ホブゴブリン','구울 전사':'グール戦士','전사 · 고블린':'ゴブリン戦士','궁수 · 고블린':'ゴブリン弓兵','주술사 · 고블린':'ゴブリン呪術師','홉 · 고블린':'ホブゴブリン','전사 · 구울':'グール戦士','좀비':'ゾンビ','검은 늑대':'黒狼','검은 · 늑대':'黒狼','마물화된 검은곰':'魔物化グリズリー','마물화 · 그리즐리 베어':'魔物化グリズリー',
   '최대 확대에서 1인칭으로 전환':'最大ズームを超えると一人称に切り替える',
-  '전투 루프와 짧은 전환음으로 편집했습니다.':'戦闘ループと短い転換音に編集しています。',
+  '짧은 신호음 네 개로 편집했습니다.':'四つの短い合図音に編集しています。',
   '음악 · 효과음 크레딧':'音楽・効果音のクレジット','전체 출처와 라이선스':'すべての出典とライセンス',
   '건물 텍스처':'建物のテクスチャ','일반 · 2K':'標準 · 2K','고화질 · 4K':'高画質 · 4K',
   "진단 JSON 다운로드":"診断JSONをダウンロード","진단 JSON 다운로드를 요청했습니다.":"診断JSONのダウンロードを要求しました。","파일 저장을 열지 못했습니다. 기록 복사를 눌러 주세요.":"ファイルを保存できません。「記録をコピー」を選んでください。",'몬트하임 마을':'モントハイム村','윈드몬 대평원':'ウィンドモーン大平原',

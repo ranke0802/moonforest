@@ -1,3 +1,17 @@
+MOONFOREST 0.4: MUSIC AND SOUND — 2026-12-30
+
+Music: eight tracks made by the developer with ElevenLabs Music. No other music
+plays in version 0.4.
+The narration of the prologue and part of the sound effects: made with ElevenLabs.
+A few effects (level-up, the forge, the watchtower bell, the horse's charge) were
+computed by the project's own scripts. The other sounds are the recordings
+credited below and, for the horse, in v03/horse-audio-r1/AUDIO_CREDITS.txt.
+Of the orchestral music credited below, version 0.4 has only short excerpts of
+'The Summoning', in four cues: a great beast appears, defeat, standing up again,
+victory. The full tracks are the music of earlier versions.
+The AI tools the game was made with are listed in NOTICE.txt.
+
+
 MOONFOREST AUDIO CREDITS — 2026-10-22
 
 Music and orchestral stings

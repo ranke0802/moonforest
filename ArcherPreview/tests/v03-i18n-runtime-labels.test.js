@@ -19,7 +19,7 @@ test('the player settings expose translated music attribution and the complete s
   const credits=document.querySelector('#motion-speed-dialog details#v03-audio-credits');
   assert.ok(credits,'the settings used at the title and in play contain the credits');
   assert.equal(credits.querySelector('summary').textContent,label);
-  assert.match(credits.textContent,/Scott Buckley/);assert.match(credits.textContent,/Additional Sound FX by Will Leamon/);
+  assert.match(credits.textContent,/Scott Buckley/);assert.match(credits.textContent,/Additional Sound FX by Will Leamon/);assert.match(credits.textContent,/Music \(eight tracks\).*ElevenLabs/);
   const full=credits.querySelector('a[hreflang="en"]');
   if(lang!=='ko')assert.doesNotMatch(credits.textContent,/[가-힣]/);
   assert.equal(full.target,'_blank');assert.equal(full.rel,'noopener');
@@ -28,7 +28,9 @@ test('the player settings expose translated music attribution and the complete s
  }
  const filename='AUDIO_CREDITS.txt',credits=(await readFile(new URL('../public/'+filename,import.meta.url),'utf8')).replace(/\r\n/g,'\n');
  const descriptor=inventory.files.find(row=>row.path===filename);
- assert.equal(createHash('sha256').update(credits).digest('hex'),descriptor.sha256);
+ // The recordings' part is word for word what was published with 0.2; above it stands what 0.4 plays (2026-12-30).
+ const at=credits.indexOf('MOONFOREST AUDIO CREDITS — 2026-10-22');assert.ok(at>0);assert.match(credits.slice(0,at),/eight tracks made by the developer with ElevenLabs Music/);
+ assert.equal(createHash('sha256').update(credits.slice(at)).digest('hex'),descriptor.sha256);
  assert.match(credits,/A Dragon's Lullaby/);assert.match(credits,/Anabasis I/);
  assert.match(credits,/Changes:/);assert.match(credits,/OGA-BY-3.0.txt/);
  await useLanguage('ko');

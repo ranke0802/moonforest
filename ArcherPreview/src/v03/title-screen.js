@@ -5,11 +5,10 @@ import {createDrawingVeil} from './drawing-veil.js';
 import {galleryPanel} from './gallery-view.js';
 const MENU=['new','load','gallery','settings','quit'];
 export const CREDIT_LINKS=Object.freeze([
- Object.freeze({id:'audioPage',href:'./audio-credits.html',key:'credits.audioPage',lang:'ko'}),
+ Object.freeze({id:'notice',href:'./NOTICE.txt',key:'credits.notice',lang:'en'}),
  Object.freeze({id:'audioText',href:'./AUDIO_CREDITS.txt',key:'credits.audioText',lang:'en'}),
  Object.freeze({id:'horseAudio',href:'./v03/horse-audio-r1/AUDIO_CREDITS.txt',key:'credits.horseAudio',lang:'en'}),
  Object.freeze({id:'licenses',href:'./THIRD_PARTY_LICENSES.txt',key:'credits.licenses',lang:'en'}),
- Object.freeze({id:'notice',href:'./NOTICE.txt',key:'credits.notice',lang:'en'}),
 ]);
 // Set once the title's world has been fully drawn on this browser.
 export const WORLD_DRAWN_KEY='moonforest:world-drawn:v1';
