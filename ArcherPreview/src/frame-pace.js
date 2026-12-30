@@ -15,6 +15,7 @@ import {fastOn} from './fast-switch.js';
 // Whoever has to do less when time is short reads it here, from engine.customAnimationFrameRequester.pace, and measures nothing himself: `load` = the part
 // of a picture's time that its work took over the last second (more than 1: too slow, also when the script is quick and the graphics chip is late),
 // `stage` = the heat guard's 0 cool, 1 warm, 2 hot, `lean` = how many steps of the lighting's ladder (look/sky-governor.js) it wants taken at the least.
+// `look`: asked at every refresh, drawn or not (touch-lag.js, while a performance record runs).
 // Lifetime: one for the engine; it holds nothing but the engine's own callback. Off: ?fast-pace=0 (or ?fast=0), then the engine's own way.
 const RATES=[240,165,144,120,100,90,75,72,60,50,48,40,30,24];
 // Refreshes looked at; how many of the shortest gaps are not trusted; the part of a refresh by which one may be early.
@@ -29,7 +30,7 @@ export class FramePace{
   this.period=0;this.last=null;this.before=null;this.light=true;this.hasty=false;this.credit=0;this.count=0;this.owed=0;this.cap=0;this.exact=1;this.spread=false;
   this.gaps=new Float64Array(SEEN);this.order=new Float64Array(SEEN);
   this.drawn=0;this.passed=0;
-  this.load=0;this.stage=0;this.lean=0;this.since=null;this.spent=0;this.pictures=0;
+  this.load=0;this.stage=0;this.lean=0;this.look=null;this.since=null;this.spent=0;this.pictures=0;
  }
  // Every refresh the browser tells us of, drawn or not.
  saw(time){
@@ -104,7 +105,7 @@ export function installFramePace(engine,{view=globalThis,now=()=>view.performanc
  function refresh(time){
   asked=0;if(wanted===null)return;
   if(!(time>0))time=now();
-  pace.saw(time);
+  pace.saw(time);if(pace.look!==null)pace.look();
   if(!pace.due(time,engine.maxFPS)){pace.passed++;pace.light=true;ask();return;}
   const cap=engine.maxFPS,draw=wanted;pace.drew(time,cap);wanted=null;const from=now();draw(time);const spent=now()-from;pace.light=spent<LIGHT;pace.worked(time,spent,cap);
  }

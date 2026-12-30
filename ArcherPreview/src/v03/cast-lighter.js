@@ -13,23 +13,42 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {followInteriorInk,interiorInkOn} from '../character-interior-ink.js';
 import {isRuntimeOutline} from '../character-outlines.js';
 import {fewerTriangles,lighterMesh} from '../mesh-simplify.js';
+import {fastSwitch} from '../fast-switch.js';
 
 export const CAST_LIGHTER=Object.freeze({far:7,paint:.003,distant:26,coarse:.012,shadow:.010,smallest:6000,middle:.52,reach:1.45});
 const wanted=()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('castlod')!=='0';}catch{return true;}};
 // Where a finer copy is a loss: touch screens and PCs whose shadow map is the small one (world.js lowShadow).
 export const castLighterFor=world=>!!world?.gameplayV03&&!!(world.touchDevice||world.lighting?.lowShadow)&&wanted();
 
-// The whole figure as one sphere round its middle. root: the node it stands on; height: its size in metres.
-export function cullBody(meshes,root,height){
- let x=0,y=0,z=0,r=0;
+// Does this ball reach into the picture? planes: the six of the camera, facing inwards.
+export function ballSeen(planes,x,y,z,r){for(let i=0;i<planes.length;i++){const plane=planes[i],n=plane.normal;if(n._x*x+n._y*y+n._z*z+plane.d<-r)return false;}return true;}
+// The villagers who share one way of moving (cinematic-visual-adapter.js), what somebody wears or has painted on his face, and the marks over heads
+// (quest-markers.js) stood on the list of every picture, behind the camera too, until 2026-12-30: in the two villages 8 of 83 and 7 of 68 draws of which
+// no corner was in the picture. Their shadows are drawn from a list of their own and stay. Off: ?fast-people=0.
+let people=fastSwitch('people',value=>{people=value;});
+export const peopleLeftOut=()=>people;
+// How often one who has just come is drawn wherever he stands, as before: what the graphics chip makes of him at his first draw is made then, not when he walks into view.
+const GREET=24,FIGURE=Symbol('is this figure in the picture');
+// The whole figure as one sphere round its middle. root: the node it stands on; height: its size in metres. villager: ours only while the switch is on.
+export function cullBody(meshes,root,height,villager=false){
+ let greet=villager?GREET:0;
  const seen=function(planes){
-  root.computeWorldMatrix();const at=root.getAbsolutePosition();x=at.x;y=at.y+height*CAST_LIGHTER.middle;z=at.z;r=height*CAST_LIGHTER.reach;
-  for(let i=0;i<planes.length;i++){const plane=planes[i],n=plane.normal;if(n._x*x+n._y*y+n._z*z+plane.d<-r)return false;}
-  return true;
+  if(villager){if(!people)return true;if(greet>0){greet--;return true;}}
+  root.computeWorldMatrix();const at=root.getAbsolutePosition();return ballSeen(planes,at.x,at.y+height*CAST_LIGHTER.middle,at.z,height*CAST_LIGHTER.reach);
  };
+ if(root)root[FIGURE]=seen;
  // One answer for all of its meshes (active-mesh-board.js asks it once a round).
  seen.round={at:-1,seen:true};
  for(const mesh of meshes)if(mesh.getTotalVertices?.()){mesh.alwaysSelectAsActiveMesh=false;mesh.isInFrustum=seen;}
+}
+// What hangs on a figure (a belt, a sheath, the sheet with a face) is in the picture when he is. While it hangs on nobody who is known here (laid on the ground) it is drawn always, as before.
+export function goesWithFigure(mesh){
+ let above=null,figure=null;mesh.alwaysSelectAsActiveMesh=false;
+ mesh.isInFrustum=planes=>{
+  if(!people)return true;
+  if(figure===null||mesh.parent!==above){above=mesh.parent;figure=null;for(let node=above;node;node=node.parent)if(node[FIGURE]!==undefined){figure=node[FIGURE];break;}}
+  return figure===null||figure(planes);
+ };
 }
 // The figure's size in metres, from its meshes as they stand in the model's own pose.
 export function figureHeight(root,meshes){
@@ -40,7 +59,7 @@ export function figureHeight(root,meshes){
 // The lists already worked out in this session, by the model's address (a model of the cast is loaded anew on every map).
 const known=new Map();
 // record: what cast-direct.js add() gave, or a villager's (npc-world.js); height: the figure's size in metres; key: names the
-// model; cull: whether its culling is ours. Nothing waits for the copies: they take their places when they are there
+// model; cull: whether its culling is ours ('villager': only while ?fast-people is on). Nothing waits for the copies: they take their places when they are there
 // (settled, for tests). dispose(): before the model itself goes.
 // drawn: false makes the shadow's copy only (the hero, who is always near).
 export function lightenCast(world,record,height,{key=null,cull=true,drawn:pictured=true}={}){
@@ -48,7 +67,7 @@ export function lightenCast(world,record,height,{key=null,cull=true,drawn:pictur
  // The interior lines are found in a pass of its own from the model itself: a copy in the picture would not lie on it. While
  // that switch is on (it is off unless the player turns it on) such a model stays whole at every distance.
  const whole=on=>{for(const [drawn,level,from] of inked){level.distanceOrScreenCoverage=on?1e9:from;drawn._sortLODLevels();}},unfollow=followInteriorInk(whole);
- if(cull)cullBody(model.meshes,record.encounter.actor,height);
+ if(cull)cullBody(model.meshes??[],record.encounter.actor,height,cull==='villager');
  async function copies(){
   const bodies=model.meshes.filter(mesh=>mesh.getTotalVertices?.()&&mesh.geometry&&mesh.subMeshes?.length===1&&!mesh.morphTargetManager&&!isRuntimeOutline(mesh)),places=new Map();
   // Some rigs are bound in centimetres: the size of their unit is read from the model's own height.

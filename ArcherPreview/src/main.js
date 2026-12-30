@@ -64,7 +64,7 @@ import {createMapTransition,carryPortalPose} from './map-transition.js';
 import {captureVillagePlainsHandoff} from './village-plains-handoff.js';
 import {updatePlainsBoundaryAtmosphere} from './plains-boundary-atmosphere.js';
 import {travelWaypoint} from './map-waypoints.js';
-import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs,createSpreadCalibration} from './display-refresh.js';import {installFramePace} from './frame-pace.js';import {installQuietGL} from './quiet-gl.js';import {createCoveredWorld} from './covered-world.js';import {createDeviceCondition,calibrationDue} from './device-condition.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
+import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs,createSpreadCalibration} from './display-refresh.js';import {installFramePace} from './frame-pace.js';import {createTouchLag} from './touch-lag.js';import {installQuietGL} from './quiet-gl.js';import {createCoveredWorld} from './covered-world.js';import {createDeviceCondition,calibrationDue} from './device-condition.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
 import {CaveCameraGuard,cavePlayerMarkerClear} from './witch-cave-camera.js';
 import {OutdoorCameraGuard} from './outdoor-camera-guard.js';
 import {waitForSceneReady} from './scene-ready.js';
@@ -671,7 +671,7 @@ const mapWorkDiagnostics=()=>({
   }:null,
 });
 // The screen's refreshes a second. The pacer (frame-pace.js, 0.4) knows them; without it a loop of its own counts them.
-let framePace=null;
+let framePace=null,touchLag=null;
 const PACED=versionRoute.edition==='moonforest-0.4'&&fastOn('pace');
 const refreshMeter=PACED?{get hz(){return framePace?.hz??null;}}:createRefreshMeter(window);
 // The rate the heat guard holds a hot phone at: 45, never less (thermal-guard.js), and under a finger too. Until 2026-12-30 every movement of a finger took
@@ -697,7 +697,9 @@ function recordingProbe(){
     // Engine-held textures (all maps, retained species included) and the frame guard's level, each second (2026-11-23).
     engineTextures:gpuTextures?.count??null,textureMB:gpuTextures?.megabytes??null,...(compactMeterEnabled?{texturePeakMiB:gpuTextures?.peakMiB??null}:{}),uncompressedTextureMB:gpuTextures?.uncompressedMegabytes??null,retainedTextureSourceMB:gpuTextures?.retainedSourceMegabytes??null,adaptiveLevel:adaptivePerformance.level,frozenActorMaterials:world?.actorMaterialFreeze?world.actorMaterialFreeze.frozenNow:null,materialThaws:world?.actorMaterialFreeze?world.actorMaterialFreeze.thaws:null,
     // Whether the loading picture still covers the stage at this second: frames behind it are counted too (2026-11-23).
-    covered:document.documentElement.dataset.loading!==undefined};
+    covered:document.documentElement.dataset.loading!==undefined,
+    // From the finger to the picture, the touches of this second (touch-lag.js).
+    ...(typeof touchLag==='object'&&touchLag?{touch:touchLag.take()}:{})};
 }
 const shaderBirths=createShaderBirthWatch(()=>engine,undefined,()=>world?.scene);
 const meleeMissWatch=new MeleeMissWatch();
@@ -2141,6 +2143,8 @@ try {
   // wait for the rest of the page (`desynchronized`), which may show a touch a few milliseconds sooner and may tear.
   engine = new Engine(canvas, !lookCanvas({edition:versionRoute.edition,storage:equipmentStorage}), { alpha: !(versionRoute.edition==='moonforest-0.4'&&fastOn('opaque')), desynchronized: new URLSearchParams(location.search).get('desync')==='1', preserveDrawingBuffer: false, stencil: true, powerPreference: touchDevice ? 'default' : 'high-performance', loseContextOnDispose: true });
   if(PACED)framePace=installFramePace(engine);
+  // From the finger to the picture: written down in a performance record (touch-lag.js).
+  if(PACED)touchLag=createTouchLag({gl:()=>engine?._gl??null,pace:framePace});
   // 0.4: graphics calls that say what is so already are left out (quiet-gl.js, ?fast-calls=0).
   if(versionRoute.edition==='moonforest-0.4')installQuietGL(engine);
   trackRenderTargetHealth(engine);
@@ -2612,6 +2616,7 @@ try {
     if(characterMenuOpening||characterMenu?.open)return;
     const firstCollectedFrame=frameDiagnostics.beginFrame((ready||!!world.toolLease?.active)&&!loadingAsset&&frameLoop.running,engine.maxFPS);
     if(frameDiagnostics.collecting)shaderBirths.beginFrame(firstCollectedFrame);
+    if(typeof touchLag==='object'&&touchLag){touchLag.follow(frameDiagnostics.collecting);touchLag.begins();}
     const sampleSeen=ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!frameLoop.background&&(!windowBlurred||touchDevice)&&!world.v03?.covered,sampleActive=sampleSeen&&!world.v03?.staged;
     if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:sampleActive&&!world.elenaDomainActive,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.()),targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
     if(world.look){lookSample.target=1000/Math.min(engine.maxFPS||60,60);lookSample.spent=frameLoop.workMs??-1;lookSample.active=sampleActive;world.look.sample(frameLoop.intervalMs||dt*1000,lookSample);}
@@ -2643,6 +2648,7 @@ try {
         frameDiagnostics.set('shaderCompileAttempts',shaderBirths.frameAttempts);
         frameDiagnostics.set('shaderCompileAttemptsBetweenFrames',shaderBirths.betweenAttempts);
       }
+      if(typeof touchLag==='object')touchLag?.sent();
       frameDiagnostics.endFrame();
     }
   });
