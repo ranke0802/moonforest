@@ -7,8 +7,8 @@ import {ease,frameOf,shapedLight} from './act4a-parts.js';
 import {skyHung} from './sky-hung.js';
 
 // The afternoon: seconds in which it goes by, from which hour to which, a step. Whoever goes on before it is over sees the rest of it in the next picture, a little quicker (haste): the light never jumps.
-// to: warm light, the sun low, as the words of the next picture have it (until 2026-12-30, 19:32, it was 16.4: bright day), and just before the hour of E22/alarm.
-export const AFTERNOON=Object.freeze({seconds:3,from:12.2,to:17.1,step:.1,haste:1.8});
+// to: warm light, the sun low, as the words of the next picture have it (until 2026-12-30 it was 16.4: bright day), and just before the hour of E22/alarm.
+export const AFTERNOON=Object.freeze({seconds:3,from:12.2,to:18,step:.1,haste:1.8});
 const WOOL=Object.freeze([Object.freeze({wool:'#857658',hem:'#b0a184'}),Object.freeze({wool:'#4d5a55',hem:'#7d8a82'}),Object.freeze({wool:'#6b5046',hem:'#a38a78'})]),LOW=Object.freeze([1,.66,.34]);
 export default function make(stage,row){
  const scene=stage.scene,sky=skyHung(stage),own=[];let quilts=null,sun=null,gone=0,ran=-1;

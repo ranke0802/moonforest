@@ -107,7 +107,7 @@ export const ACT1=Object.freeze({
   {before:{seconds:4.4,fade:1,set:"evening",cam:"row",hour:12.2,e:{face:"neutral"}},set:"evening",cam:"sun",e:{at:[.40,1.24,52,.05],pose:"stand",look:"out",face:"neutral"}},
   ["",0,"남은 사람들까지 모두 돌보고 나니 어느새 해가 기울어 있었다.","By the time everyone else had been seen to, the sun was already low.","残りの人たちもみんな診終えた頃には、もう日が傾いていた。","等其他人也都照料完，太阳已经偏西了。","Chăm sóc xong cả những người còn lại thì mặt trời đã xế."],
   // And only then the kettle.
-  {set:"kettle",cam:"two",hour:17.1,e:{face:"neutral"}},
+  {set:"kettle",cam:"two",hour:18.1,e:{face:"neutral"}},
   ["약초사",0,"이제 붕대만 갈면 끝이에요. 붕대는 제가 빨 테니까, 성녀님은 물 좀 데워 주실래요?","Only the bandages left. I’ll wash them, so could you warm some water, Saint?","あとは包帯を替えるだけです。包帯は私が洗いますから、聖女様はお湯を沸かしてもらえますか？","只剩换绷带了。绷带我来洗，圣女大人能帮忙烧点水吗？","Chỉ còn thay băng nữa là xong. Băng để tôi giặt, Thánh nữ đun giúp nồi nước được không ạ?"],
   {cam:"e",e:{face:"smile",look:"down"}},
   ["엘레나",1,"물은 자신 있어요. …앗, 뜨거.","Water I can manage. …Ow, hot.","お湯なら任せてください。…あつっ。","水我还是有把握的。……啊，好烫。","Nước thì tôi làm được. …Á, nóng."],

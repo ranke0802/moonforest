@@ -32,7 +32,7 @@ export const STAGE_SETS=Object.freeze({
   // Her hands on the wound: past her, both of them whole. The common one stood behind his shoulder plate here.
   hands:{eye:[-.62,-.86,1.12],aim:[.14,.30,.64],drift:.02},
   // Both of them against the low sun (c2-meet).
-  dusk:{eye:[3.72,1.44,1.02],aim:[-.2,.32,1.00],drift:.01,sun:Object.freeze([-121,8.3])}}}),
+  /* the sun itself, in the gap between the trees over the palisade, left of the two (where the light comes from, 33 degrees farther right, it would stand behind the roof) */dusk:{eye:[3.72,1.44,1.02],aim:[-.2,.32,1.00],drift:.01,sun:Object.freeze([-88,9.8])}}}),
  gateHalian:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(180),side:1,people:{j:[1.2,.2,-70],e:[.1,.5,-60],h:[-1.3,-.2,75]},look:{e:'h',j:'h',h:'j'},cams:{/* her face as she asks Halian, from beside him; the common one stood behind her */e:{eye:[-1.19,.39,1.46],aim:[.10,.50,1.38],drift:.02},/* his boots, and Joachim's behind them; Elena stood behind his legs */boots:{eye:[-1.70,-1.50,.46],aim:[-1.00,-.05,.20],drift:.02}}}),
  // The palisade at night: before the gate, looking out.
  gateNight:Object.freeze({at:{x:-1.0,z:60.2},yaw:deg(0),out:deg(0),side:1,clear:16,people:{e:[.55,0,-70],j:[-.55,.1,70]},look:{e:'j',j:'e'},cams:{
