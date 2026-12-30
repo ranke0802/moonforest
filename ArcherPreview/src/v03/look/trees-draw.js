@@ -15,7 +15,7 @@ import {Constants} from '@babylonjs/core/Engines/constants.js';
 import '@babylonjs/core/Engines/Extensions/engine.alphaToCoverage.js';
 import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {CARD,PATCH,PATCH_POINTS,ACROSS,ALONG} from './trees-grow.js';
-import {CELL_SIZE,TEXTURE_WIDTH,CARDS_A_ROW,PATCHES_A_ROW} from './trees-library.js';
+import {CELL_SIZE,TEXTURE_WIDTH,CARDS_A_ROW,PATCHES_A_ROW,fromHalf} from './trees-library.js';
 import {BARKS,DRESSES,FAR_STEPS,LEAF_BLOCK,TONES,WOOD_BLOCK,farFragment,farVertex,leafFragment,leafVertex,woodFragment,woodVertex} from './trees-glsl.js';
 import {SIDES,UNDER,farLayout,farTextures,farTurn,sideOf} from './trees-far.js';
 import {cardMesh} from './trees-cut.js';
@@ -48,7 +48,15 @@ export function sharesAt(level,out){
 const ends=(much,at)=>{const m=Math.round(max(0,min(1,much))*15);return m?m+16*at:0;};
 // How bare the land stands (trees-glsl.js trBare): in autumn the cherries alone, in winter all that shed their leaves. The gate of the village in the third act of chapter 2 needs the first ("지금은 가지만 있지만요").
 export const howBare=season=>season==='winter'?2:season==='autumn'?1:0;
+// Near the lens the wood in a crown lies up to a hand's breadth deeper than it is, in spots like leaves (trees-glsl.js woodFragment, own). A program that says its own depth takes the chip's early test away: it works out all of that
+// wood, hidden or not (under the first cherries of the plains 160 % of the picture for 2 % that stay). But only limbs thicker than six centimetres and above two metres ever do it, and only where there are leaves: all other wood goes
+// into a list without. DEEP: from where on, metres (height, radius), a hair below what the program says.
+// ?fast-wooddepth=0: all near wood says its own depth. ?fast-wood=0: its programs read everything everywhere (woodFragment, lean). Both can be turned while the page runs (moonforestQA.fast).
+export const DEEP=Object.freeze({high:1.999,thick:.0299});
+let split=fastSwitch('wooddepth',value=>{split=!!value;}),lean=fastSwitch('wood',value=>{lean=!!value;});
 const CHERRY=6,isBare=(s,t,how)=>s.wn>0&&(how===2||how===1&&t.dress===CHERRY);
+// (as trees-glsl.js trBare says it, by the dress alone)
+const standsBare=(dress,how)=>how===2?dress<5||dress===6||dress===7||dress===9:how===1&&dress===CHERRY;
 const WORLD=['world0','world1','world2','world3'];
 const mesh_=(name,scene,p,i)=>{const m=new Mesh(name,scene),d=new VertexData();d.positions=p;d.indices=i;d.applyToMesh(m);return m;};
 function leafMesh(name,scene){const {p,i}=cardMesh(LEAF_BLOCK);return mesh_(name,scene,p,i);}
@@ -110,6 +118,14 @@ function ballsOf(shapes){
  if(!shapes.every(s=>s.balls))return null;const all=[],put=list=>{const at=all.length/4;for(const v of list)all.push(v/100);return list.length?at:-1;};
  for(const s of shapes){s.b0=put(s.balls.leaf);s.bt=put(s.balls.twig);s.bw=put(s.balls.wood);s.o0=nearFirst(s.balls.leaf);s.ot=nearFirst(s.balls.twig);}return new Float32Array(all);
 }
+// How high and how thick every block of wood is at its most (m at size 1), by the number of its ball: DEEP. (Half floats above nought stand in the order of their numbers.)
+function mostOf(shapes,wood,balls){
+ if(!balls)return null;const most=new Float32Array(balls.length/2);
+ for(const s of shapes)if(s.bw>=0){const [from,n]=s.wood[0];for(let k=0;k*WOOD_BLOCK<n;k++){
+  let high=0,thick=0;for(let o=(from+k*WOOD_BLOCK)*PATCH,end=o+WOOD_BLOCK*PATCH;o<end;o+=PATCH/PATCH_POINTS){const y=wood[o+1],r=wood[o+11];if(y<0x7c00&&y>high)high=y;if(r<0x7c00&&r>thick)thick=r;}
+  most[(s.bw+k)*2]=fromHalf(high);most[(s.bw+k)*2+1]=fromHalf(thick);}}
+ return most;
+}
 // In a crown, too, near ones first: what stands before hides what stands behind, and the chip leaves it out before it has painted it (counted by ground-cache at the cherry road: the leaves' program runs for 72 of a hundred dots of the
 // picture instead of 98). For each of TURNS ways to look at a tree, a step of its own turn, the numbers of its blocks from the near side to the far one; worked out once.
 const TURNS=16,turnOf=(x,z,yaw)=>{const a=(Math.atan2(z,x)+yaw)/(2*Math.PI)*TURNS;return (Math.round(a)%TURNS+TURNS)%TURNS;};
@@ -118,13 +134,14 @@ function nearFirst(balls){
 }
 // The address: fast-blocks=0 (or fast=0): every tree whole, as until 2026-12-30. (Read here: the lab's page has no fast-switch.js.)
 const refused=()=>{try{const q=new URLSearchParams(globalThis.location?.search??'');return q.get('fast')==='0'||q.get('fast-blocks')==='0';}catch{return false;}};
+const TEXTS={leaf:[leafVertex,leafFragment],wood:[woodVertex,woodFragment],near:[l=>woodVertex(l,true),l=>woodFragment(l,true)],woodFull:[woodVertex,l=>woodFragment(l,false,false)],nearFull:[l=>woodVertex(l,true),l=>woodFragment(l,true,false)],far:[farVertex,farFragment]};
 /** What all maps share: the shapes as numbers, the painted cells and the far pages, on the chip once. */
 export class TreeStock{
  // bare: how bare the trees stand in the far pictures it was given (howBare); ask: fetches the others (trees-keep.js)
  constructor({scene,library,cells,far=null,bare=0,ask=null}){
   const cards=floats(scene,library.cards,CARDS_A_ROW,CARD),wood=floats(scene,library.wood,PATCHES_A_ROW,PATCH);cards.texture.name='look-trees-cards';wood.texture.name='look-trees-points';
   const paint=new RawTexture2DArray(cells.data,CELL_SIZE,CELL_SIZE,cells.layers,Constants.TEXTUREFORMAT_RGBA,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);paint.name='look-trees-cells';paint.wrapU=paint.wrapV=Texture.WRAP_ADDRESSMODE;paint.anisotropicFilteringLevel=2;
-  const page=far?farTextures(scene,far):null;Object.assign(this,{library:{shapes:library.shapes,cardCount:library.cardCount,patchCount:library.patchCount,balls:ballsOf(library.shapes)},cards:cards.texture,wood:wood.texture,paint,page,layout:far?farLayout(library.shapes):null,bare,ask,asked:bare,disposed:false});
+  const page=far?farTextures(scene,far):null;const balls=ballsOf(library.shapes);Object.assign(this,{library:{shapes:library.shapes,cardCount:library.cardCount,patchCount:library.patchCount,balls,most:mostOf(library.shapes,library.wood,balls)},cards:cards.texture,wood:wood.texture,paint,page,layout:far?farLayout(library.shapes):null,bare,ask,asked:bare,disposed:false});
   this.textures=[cards.texture,wood.texture,paint,...(page?[page.shade,page.way]:[])];this.bytes=cards.bytes+wood.bytes+Math.round(cells.data.byteLength*4/3)+(page?.bytes??0);
  }
  /** The far pictures of the other half of the year are fetched when they are needed for the first time, and put where these are. */
@@ -145,12 +162,14 @@ export class TreeField{
   this.cut=0;this.want=0;this.idle=0;this.turn=0;this.edges=new Float64Array(8);this.mask=7;this.whole=7;
   this.tones=new Float32Array(TONES*DRESSES*3);this.aim=new Float32Array(this.tones.length);this.before=new Float32Array(this.tones.length);this.turned=1;this.barks=new Float32Array((BARKS+1)*BARK_TONES*3);this.on=new Vector4(1,1,1,3);this.who=new Vector4(0,-99,0,.62);this.seasonal=new Vector4(0,0,0,0);
   this.stood=new Float32Array(64);for(let k=0;k<4;k++)for(let i=0;i<16;i++)this.stood[k*16+i]=i%5===0?1:0;
+  // (as program-queue.js: the page of the phones has none)
+  scene.getEngine()._gl?.getExtension?.('EXT_conservative_depth');
   // Babylon cuts the text at every semicolon, those in a remark too: remarks go first.
-  const engine=scene.getEngine(),bare=text=>text.replace(/\/\/[^\n]*/g,''),texts={leaf:[leafVertex,leafFragment],wood:[woodVertex,woodFragment],near:[l=>woodVertex(l,true),l=>woodFragment(l,true)],far:[farVertex,farFragment]};for(const k in texts)texts[k]={vertexSource:bare(texts[k][0](light.glsl)),fragmentSource:bare(texts[k][1](light.glsl))};
+  const engine=scene.getEngine(),bare=text=>text.replace(/\/\/[^\n]*/g,''),made={},texts=kind=>made[kind]??={vertexSource:bare(TEXTS[kind][0](light.glsl)),fragmentSource:bare(TEXTS[kind][1](light.glsl))};
   this.materials=[];
   // way: 0 as it stands, 1 its depth alone, 2 the colour of the veil over that depth. The three of a kind share one program.
   const make=(name,kind,way)=>{
-   const m=new ShaderMaterial(name,scene,texts[kind],{attributes:['position'],uniforms:['viewProjection','lkWind','trOn','trWho','trFell','trVeil','trTones','trBarks','trSeason','trPage',...light.names],samplers:[kind==='leaf'?'trCards':kind==='far'?'trFar':'trWood',kind==='far'?'trFarWay':'trCells',...light.samplers],...(way?{needAlphaBlending:true}:{needAlphaTesting:true})});
+   const m=new ShaderMaterial(name,scene,texts(lean||kind!=='wood'&&kind!=='near'?kind:kind+'Full'),{attributes:['position'],uniforms:['viewProjection','lkWind','trOn','trWho','trFell','trVeil','trTones','trBarks','trSeason','trPage',...light.names],samplers:[kind==='leaf'?'trCards':kind==='far'?'trFar':'trWood',kind==='far'?'trFarWay':'trCells',...light.samplers],...(way?{needAlphaBlending:true}:{needAlphaTesting:true})});
    light.wear(m);m.backFaceCulling=false;
    // several samples a pixel here: the chip writes a share of them; in a mirror's picture with one sample whole pixels are left out
    m.onBindObservable.add(()=>{const many=engine.currentSampleCount>1;m.getEffect()?.setFloat2('trVeil',way,many?1:0);engine.setAlphaToCoverage(many&&way<2);});
@@ -161,10 +180,13 @@ export class TreeField{
    else{m.setTexture(kind==='leaf'?'trCards':'trWood',kind==='leaf'?cards:wood);m.setTexture('trCells',paint);}
    this.materials.push(m);return m;};
   const list=(name,kind,way,most,order=0,share=null)=>{
-   const mesh=kind==='leaf'?leafMesh(name,scene):kind==='far'?farMesh(name,scene):woodMesh(name,scene,kind==='wood'&&!way?2:1,share!==null);mesh.material=share??make(name,kind,way);mesh.isPickable=false;mesh.receiveShadows=false;mesh.doNotSyncBoundingInfo=true;mesh.alwaysSelectAsActiveMesh=true;mesh.metadata={lookPart:'trees'};
+   const mesh=kind==='leaf'?leafMesh(name,scene):kind==='far'?farMesh(name,scene):woodMesh(name,scene,kind==='wood'&&!way&&!/close/.test(name)?2:1,/far/.test(name));mesh.material=share??make(name,kind,way);mesh.isPickable=false;mesh.receiveShadows=false;mesh.doNotSyncBoundingInfo=true;mesh.alwaysSelectAsActiveMesh=true;mesh.metadata={lookPart:'trees'};
    if(way){mesh.renderingGroupId=VEIL_GROUP;mesh.alphaIndex=order;}mesh.onAfterRenderObservable.add(()=>engine.setAlphaToCoverage(false));return new Rows(mesh,most,this);};
   // (which of them is drawn first: arrange())
-  this.fine=list('look-trees-wood-near','near',0,1536);this.wood=list('look-trees-wood','wood',0,4096);this.slim=list('look-trees-wood-far','wood',0,4096,0,this.wood.mesh.material);this.leaf=list('look-trees-leaves','leaf',0,most);this.card=page?list('look-trees-far','far',0,768):null;
+  this.fine=list('look-trees-wood-near','near',0,1536);this.close=list('look-trees-wood-close','wood',0,1536,0,make('look-trees-wood','wood',0));this.wood=list('look-trees-wood','wood',0,4096,0,this.close.mesh.material);this.slim=list('look-trees-wood-far','wood',0,4096,0,this.wood.mesh.material);this.leaf=list('look-trees-leaves','leaf',0,most);this.card=page?list('look-trees-far','far',0,768):null;
+  // (?fast-wood turned while the page runs: the two other programs are made when they are asked for first, and take the places and the numbers of these)
+  this.lean=lean;this.split=split;const pairs={[lean]:[this.fine.mesh.material,this.wood.mesh.material]};
+  this.turnWood=()=>{const had=pairs[this.lean],now=pairs[lean]??=[make('look-trees-wood-near','near',0),make('look-trees-wood','wood',0)];now.forEach((m,i)=>{const n=m.uniqueId;m.uniqueId=had[i].uniqueId;had[i].uniqueId=n;});this.lean=lean;this.fine.mesh.material=now[0];for(const r of [this.close,this.wood,this.slim])r.mesh.material=now[1];};
   // the veil: both depths, then both colours
   this.veil=[list('look-trees-veil-leaves-depth','leaf',1,192,1),list('look-trees-veil-wood-depth','wood',1,384,2),list('look-trees-veil-leaves','leaf',2,192,3),list('look-trees-veil-wood','wood',2,384,4)];
   scene.setRenderingAutoClearDepthStencil?.(VEIL_GROUP,false,false,false);
@@ -181,7 +203,7 @@ export class TreeField{
   const first=leavesFirst&&bare<2;if(this.first===first)return;this.first=first;
   const row=[this.fine,this.wood,this.leaf].map(r=>r.mesh.material),ids=row.map(m=>m.uniqueId).sort((a,b)=>a-b);if(first)row.unshift(row.pop());row.forEach((m,i)=>{m.uniqueId=ids[i];});
  }
- get meshes(){return [this.leaf,this.wood,this.slim,this.fine,...(this.card?[this.card]:[]),...this.veil].map(r=>r.mesh);}
+ get meshes(){return [this.leaf,this.wood,this.slim,this.fine,this.close,...(this.card?[this.card]:[]),...this.veil].map(r=>r.mesh);}
  /** list: [{shape (number in the library), x,y,z, yaw, size, lift (metres the crown is raised), wide (crown), girth (stem), tint:[r,g,b], phase, dress, bark, veil:0..1 (1: whole), none, cut}]; the rows stay the caller's: change them and call touch(). */
  setTrees(list){
   this.trees=list;const n=list.length;this.order=new Int32Array(n);this.half=new Uint8Array(n);this.dist=new Float32Array(n);this.slots=new Int32Array(NEAR_STEPS+1);
@@ -227,7 +249,7 @@ export class TreeField{
   // near ones first (in steps of three metres): what stands before hides what stands behind, and the chip leaves it out
   const slots=this.slots;slots.fill(0);for(let i=0;i<trees.length;i++)if(dist[i]<1e8)slots[min(NEAR_STEPS,(dist[i]/3|0)+1)]++;
   for(let i=1;i<=NEAR_STEPS;i++)slots[i]+=slots[i-1];for(let i=0;i<trees.length;i++)if(dist[i]<1e8)order[slots[min(NEAR_STEPS-1,dist[i]/3|0)]++]=i;
-  const {leaf,wood,slim,fine,card,veil,shares}=this,how=floor(this.seasonal.w/4);leaf.n=wood.n=slim.n=fine.n=veil[0].n=veil[1].n=0;if(card)card.n=0;let moving=false,veiled=0;
+  const {leaf,wood,slim,fine,close,card,veil,shares}=this,how=floor(this.seasonal.w/4);leaf.n=wood.n=slim.n=fine.n=close.n=veil[0].n=veil[1].n=0;if(card)card.n=0;let moving=false,veiled=0;
   for(let i=0;i<n;i++){
    const t=trees[order[i]],s=shapes[t.shape],d=dist[order[i]],L=card&&!t.cut?this.layout.list[t.shape]:null,dx=t.x-e.x,dz=t.z-e.z,from=s.wood[0][0],every=s.wood[0][1],limbs=s.wood[1][1],thick=s.wood[2][1];
    // which weight it should have, and how far it is on the way there
@@ -238,7 +260,7 @@ export class TreeField{
    sharesAt(t.level,shares);
    // what is soft and small ends some way off: it fades there
    const fade=t.last?min(1,(t.last-d)/6):1;
-   if(shares[2]>0)this.putLeaves(leaf,t,s,shares[2]*fade);if(shares[0]>0)this.putWood(fine,t,from,every,shares[0]*fade,s.bw);
+   if(shares[2]>0)this.putLeaves(leaf,t,s,shares[2]*fade);if(shares[0]>0)this.putNear(t,s,from,every,shares[0]*fade,standsBare(t.dress,how));
    if(shares[1]>0){
     const away=sqrt(dx*dx+dz*dz),rows=away<SLIM?wood:slim,all=shares[1]*fade,some=max(0,min(1,((bare?BARE.limbs:LIMBS)-away)/8))*all,thin=max(0,min(1,((bare?BARE.twigs:TWIGS)-away)/6))*all,big=BIG.has(s.kind)?1:0;
     this.putWood(rows,t,from,thick,all,s.bw,limbs>thick?ends(1-some/all,2+big):0);if(some>.02&&limbs>thick)this.putWood(rows,t,from+thick,limbs-thick,some,s.bw+thick/WOOD_BLOCK,every>limbs?ends(1-thin/all,big):0);if(thin>.02&&every>limbs)this.putWood(rows,t,from+limbs,every-limbs,thin,s.bw+limbs/WOOD_BLOCK);}
@@ -250,12 +272,12 @@ export class TreeField{
     if(t.turned>=1)this.putCard(t,L,t.side,shares[3]);else if(t.turned<.5){this.putCard(t,L,t.was,shares[3]);this.putCard(t,L,t.side,shares[3]*t.turned*2);}else{this.putCard(t,L,t.side,shares[3]);this.putCard(t,L,t.was,shares[3]*(2-2*t.turned));}
    }
   }
-  if(this.cut){leaf.sort();fine.sort();wood.sort();slim.sort();card?.sort();veil[0].sort();veil[1].sort();}
-  leaf.send();fine.send();wood.send();slim.send();card?.send();
+  if(this.cut){leaf.sort();fine.sort();close.sort();wood.sort();slim.sort();card?.sort();veil[0].sort();veil[1].sort();}
+  leaf.send();fine.send();close.send();wood.send();slim.send();card?.send();
   // the colours of the veil are the same rows as its depths
   for(let k=0;k<2;k++){const a=veil[k],b=veil[k+2];b.n=a.n;b.begins.set(a.begins);if(a.n)b.data.set(a.data.subarray(0,a.n*16));a.send();b.send();}
   if(moving)this.dirty=true;
-  const q=this.sent,leaves=leaf.n+2*veil[0].n,logs=wood.n+slim.n+fine.n+2*veil[1].n;q.trees=n;q.leaves=leaves;q.wood=logs;q.far=card?.n??0;q.veiled=veiled;q.triangles=leaves*LEAF_BLOCK*2+(wood.n+slim.n*2/3+2*(fine.n+2*veil[1].n))*WOOD_BLOCK*ACROSS*ALONG+q.far*FAR_STEPS*2;q.draws=(leaf.n?1:0)+(wood.n?1:0)+(slim.n?1:0)+(fine.n?1:0)+(q.far?1:0)+(veiled?4:0);
+  const q=this.sent,leaves=leaf.n+2*veil[0].n,logs=wood.n+slim.n+fine.n+close.n+2*veil[1].n;q.trees=n;q.leaves=leaves;q.wood=logs;q.far=card?.n??0;q.veiled=veiled;q.triangles=leaves*LEAF_BLOCK*2+(wood.n+slim.n*2/3+2*(fine.n+close.n+2*veil[1].n))*WOOD_BLOCK*ACROSS*ALONG+q.far*FAR_STEPS*2;q.draws=(leaf.n?1:0)+(wood.n?1:0)+(slim.n?1:0)+(fine.n?1:0)+(close.n?1:0)+(q.far?1:0)+(veiled?4:0);
  }
  // The tree that is written down next. part: some of it may lie beyond the picture; then its blocks are asked one by one. (One that was felled lies as trees-fall.js has it, and a bush ducks under whoever walks through it: always whole.)
  stand(t,s,d,part){
@@ -293,6 +315,11 @@ export class TreeField{
   const B=rows.data,part=ball>=0&&this.here.part;
   for(let k=0,blocks=ceil(n/WOOD_BLOCK);k<blocks&&rows.n<rows.most;k++){if(part){if(!this.within(ball+k,0))continue;}else this.mask=this.whole;rows.side[rows.n]=this.mask;const o=rows.n++*16;B[o]=t.x;B[o+1]=t.y;B[o+2]=t.z;B[o+3]=t.size;B[o+4]=t.yaw;B[o+5]=t.lift;B[o+6]=t.wide;B[o+7]=from+k*WOOD_BLOCK;B[o+8]=t.cut;B[o+9]=t.bends?-t.girth:t.girth;B[o+10]=share;B[o+11]=t.bark+16*t.dress+256*tip;B[o+12]=t.tint[0];B[o+13]=t.tint[1];B[o+14]=t.tint[2];B[o+15]=t.phase;}
  }
+ // Near wood: what may lie deeper than it is into one list, all else into the other (DEEP). (Nothing in the program makes a point higher than its height times the size and the whole lift, or thicker than by the wider of crown and stem.)
+ putNear(t,s,from,n,share,bare){
+  const most=this.library.most,{fine,close}=this,wide=max(t.wide,t.girth)*t.size;if(!split||!most||s.bw<0){this.putWood(fine,t,from,n,share,s.bw);return;}
+  for(let k=0,b=s.bw;k<n;k+=WOOD_BLOCK,b++)this.putWood(!bare&&most[b*2]*t.size+t.lift>DEEP.high&&most[b*2+1]*wide>DEEP.thick?fine:close,t,from+k,WOOD_BLOCK,share,b);
+ }
  // (a crown that comes down to the ground has no bare stem whose girth has to be kept apart from it)
  putCard(t,L,side,share){
   const rows=this.card;if(rows.n>=rows.most)return;rows.side[rows.n]=this.whole;const C=rows.data,o=rows.n++*16,[x,y]=L.at[side],S=this.library.shapes[t.shape];C[o]=t.x;C[o+1]=t.y;C[o+2]=t.z;C[o+3]=t.size;C[o+4]=t.yaw;C[o+5]=t.lift;C[o+6]=floor((S.low>S.top*.30?t.girth:t.wide)*100+.5)+min(.499,t.wide*.5);C[o+7]=share;
@@ -308,7 +335,7 @@ export class TreeField{
    if(this.worn){this.before.set(this.tones);cells.x=cells.z>.5?cells.y:cells.x;cells.z=0;this.turned=0;}else{cells.x=bloom?0:-2;cells.z=1;}
    cells.y=bloom?0:-2;cells.w=(this.worn?was:bare)+4*bare;this.worn=look;l[0]=-1;this.dirty=true;
   }
-  this.arrange(floor(cells.w/4));
+  this.arrange(floor(cells.w/4));if(this.lean!==lean)this.turnWood();if(this.split!==split){this.split=split;this.dirty=true;}
   if(abs(sun.r-l[0])+abs(sun.g-l[1])+abs(sun.b-l[2])+abs(sky.r-l[3])+abs(sky.g-l[4])+abs(sky.b-l[5])>.002){l[0]=sun.r;l[1]=sun.g;l[2]=sun.b;l[3]=sky.r;l[4]=sky.g;l[5]=sky.b;dressForHour(this.aim,this.barks,season,sun,sky,bloom);paint=true;}
   // (what is far off changes at once, half way through)
   if(this.turned>=.5){const bare=howBare(season),stock=this.stock;if(stock.asked!==bare)stock.turn(bare);if(this.pageAt)this.pageAt.x=stock.bare;}

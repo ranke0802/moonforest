@@ -58,6 +58,9 @@ export const programText=(source,defines)=>VERSION+(defines?defines+'\n':'')+sou
 export function installProgramQueue(engine,{on=fastOn('programs'),covered=()=>false,timer=(f,ms)=>setTimeout(f,ms),now=()=>performance.now()}={}){
  const gl=engine?._gl,stats={mode:'off',asked:0,ahead:0,hits:0,waitedFor:0,built:0,batches:0,failed:0,buildMs:0,answerMs:0,dropped:0,atOnce:0,atOnceMs:0,atOnceMaxMs:0,later:0,laterBuilt:0};
  const off={stats,offer:()=>0,drop:()=>0,flush(){},prime:()=>0,rest:async()=>true,watch(){},release(){},isLate:()=>false,light:false,free:0,onAsk:null,isLater:null,get idle(){return true;},get waiting(){return 0;},get wanted(){return 0;}};
+ // That a depth only ever lies deeper than the surface (the wood of a crown near the lens, v03/look/trees-glsl.js woodFragment) can be told to the chip where the browser knows the word. It has to be turned on before the first program is built,
+ // those that are built ahead too.
+ gl?.getExtension?.('EXT_conservative_depth');
  if(!on||!gl?.fenceSync||!gl.getSyncParameter||!(engine.webGLVersion>1))return off;
  // With the extension the engine never waits: its own way stays, and only programs built ahead are handed out.
  const native=!!engine._caps?.parallelShaderCompile;stats.mode=native?'extension':'fence';

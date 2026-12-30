@@ -92,7 +92,7 @@ function shows(A,leaf,t,air,P){
  return false;
 }
 const treeOf=(map,A)=>{const t=map.rows.find(q=>Math.fround(q.x)===A[0]&&Math.fround(q.z)===A[2]&&Math.fround(q.y)===A[1]);assert.ok(t);return t;};
-const listsOf=field=>[[field.leaf,1],[field.fine,0],[field.wood,0],[field.slim,0]];
+const listsOf=field=>[[field.leaf,1],[field.fine,0],[field.close,0],[field.wood,0],[field.slim,0]];
 test('on three maps, summer and winter: of what is left out nothing can be seen, before the lists are written again',()=>{
  const Y=yard(),{camera}=Y;
  try{
@@ -100,7 +100,7 @@ test('on three maps, summer and winter: of what is left out nothing can be seen,
    const field=Y.field(map,season);let left=0,sent=0,near=0,nearAll=0;
    for(let i=0;i<18;i++){
     const at=Y.stand(map,i),eye=camera.position.clone(),lists=blocks=>{field.blocks=blocks;field.dirty=true;field.choose(camera);const out=new Map();for(const [list,kind] of listsOf(field))for(let k=0;k<list.n;k++)out.set(key(list.data,k*16)+(kind?'l':'w'),list.data.slice(k*16,k*16+16));return out;};
-    field.update(null,1);lists(true);field.update(null,1);const whole=lists(false),fine=field.fine.n,some_=lists(true);near+=field.fine.n;nearAll+=fine;sent+=some_.size;for(const k of some_.keys())assert.ok(whole.has(k));
+    field.update(null,1);lists(true);field.update(null,1);const whole=lists(false),fine=field.fine.n+field.close.n,some_=lists(true);near+=field.fine.n+field.close.n;nearAll+=fine;sent+=some_.size;for(const k of some_.keys())assert.ok(whole.has(k));
     // Now the lens goes on a little without the lists being written again, and the wind blows as it likes.
     camera.position.addInPlace(some3().scale(.13));camera.setTarget(camera.position.add(new Vector3(at.x,at.y,at.z).subtract(eye).normalize().add(some3().scale(.014))));const P=sides(Y.see()),air=weather(at,season);
     for(const [k,A] of whole){if(some_.has(k))continue;left++;const t=treeOf(map,A);assert.ok(!t.bends&&!t.cut);if(shows(A,k.endsWith('l'),t,air,P))assert.fail(`${map.id}, ${season}, lens ${i}: ${k.endsWith('l')?'a bunch':'wood'} of ${t.kind} can be seen and is not sent`);}
