@@ -34,8 +34,8 @@ const LISTS=['_opaqueSubMeshes','_alphaTestSubMeshes','_transparentSubMeshes','_
 const WORDS=5;
 export const keptPossible=engine=>engine.webGLVersion>=2&&!engine.isWebGPU&&typeof engine._gl?.blitFramebuffer==='function'&&typeof engine.wrapWebGLTexture==='function';
 const drawnBy=part=>part._renderingMesh??part._mesh;
-// Houses, fences and carts mark their points (village-toon.js, bit 4), and the ink of each goes only where none of the others is marked. The marks are not handed over with colour and depth. So all of them are land, from
-// the first picture on, as long as none moves; while one does (a cart that rolls), everything is drawn as ever.
+// Houses, fences and carts mark their points (village-toon.js, bit 4), and the ink of each goes only where none of the others is marked. The marks are not handed over with colour and depth. So all of them are land,
+// also one that has only just come to a stand; while one moves (a cart that rolls), everything is drawn as ever.
 const INKED=4,inked=material=>{const s=material?.stencil;return !!s&&s.enabled===true&&(s.funcRef&INKED)!==0;};
 // Does this picture have its samples, depth and stencil in the form that can be handed over (sky-final.js: the picture before the last pass)?
 const lends=target=>!!target&&target._generateDepthBuffer===true&&target._generateStencilBuffer===true&&!target._depthStencilTexture&&!!target._framebuffer&&!target.isMulti&&!target.isCube&&target.texture?.type===Constants.TEXTURETYPE_UNSIGNED_BYTE&&target.texture.format===Constants.TEXTUREFORMAT_RGBA;
@@ -77,10 +77,10 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  }
 
  // ---- what belongs to the land
- // A place that has not changed for STILL pictures, no bones, no shape that is written anew. Everything else is drawn in every picture.
- function noteOf(mesh){let n=notes.get(mesh);if(n===undefined)notes.set(mesh,n={id:++number,seen:-1,still:0,moved:false,m:new Float32Array(16),never:!!(mesh.skeleton||mesh.morphTargetManager||mesh.billboardMode||mesh.metadata?.moonforestEffect||mesh.getVertexBuffer?.(VertexBuffer.PositionKind)?.isUpdatable?.())});return n;}
+ // Whatever has no bones and no shape that is written anew, as long as it stays where it was first seen; once it has moved, only when it has stood for STILL pictures. Everything else is drawn in every picture.
+ function noteOf(mesh){let n=notes.get(mesh);if(n===undefined)notes.set(mesh,n={id:++number,seen:-1,still:S.still,moved:false,m:new Float32Array(16),never:!!(mesh.skeleton||mesh.morphTargetManager||mesh.billboardMode||mesh.metadata?.moonforestEffect||mesh.getVertexBuffer?.(VertexBuffer.PositionKind)?.isUpdatable?.())});return n;}
  function stands(mesh,n){
-  if(n.never||mesh.skeleton)return false;if(n.seen!==told){const m=mesh.getWorldMatrix().m,o=n.m,known=n.seen>=0;let same=true;for(let i=0;i<16;i++)if(o[i]!==m[i]){same=false;o[i]=m[i];}n.moved=known&&!same;n.still=known&&same?n.still+1:0;n.seen=told;}
+  if(n.never||mesh.skeleton)return false;if(n.seen!==told){const m=mesh.getWorldMatrix().m,o=n.m,known=n.seen>=0;let same=true;for(let i=0;i<16;i++)if(o[i]!==m[i]){same=false;o[i]=m[i];}n.moved=known&&!same;if(known)n.still=same?n.still+1:0;n.seen=told;}
   return n.still>=S.still;
  }
  const behind=mesh=>mesh.alphaIndex<=S.behind&&mesh.material?.disableDepthWrite===true;
@@ -93,7 +93,6 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
    for(let i=0;i<list.length;i++){
     const part=data[i],mesh=drawnBy(part),own=noteOf(mesh),paint=part.getMaterial();
     if(!(mark[i]=(k===CLEAR?behind(mesh):stands(mesh,own)||!own.never&&!own.moved&&inked(paint))?1:0)){
-     // (a piece of the land that has only just come into the picture is no somebody)
      if(k!==CLEAR&&!seen.bar&&(own.never||own.still<3)){const c=mesh.getBoundingInfo().boundingSphere.centerWorld,x=c.x-e.x,z=c.z-e.z;if(x*x+z*z>S.wood*S.wood||inked(paint))seen.bar=true;}continue;
     }
     const o=WORDS*n++;if(o+WORDS>rows.length){const more=new Float64Array(rows.length*2);more.set(rows);rows=more;}

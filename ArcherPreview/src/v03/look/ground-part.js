@@ -1,7 +1,7 @@
 // L1's part of the new look: ground, road, grass, rocks (2026-12-30). One entry for all of them, because they share one site map, one set of painted grounds and one tone.
 import {siteMaps,siteRows,trodden} from './ground-site.js';
 import {groundArt,releaseGroundArt} from './ground-art.js';
-import {createGroundCover,createGroundTone,freeSite,siteTextures} from './ground-cover.js';
+import {askGround,createGroundCover,createGroundTone,freeSite,siteTextures} from './ground-cover.js';
 import {createMeadow,meadowTile,tileSteps} from './ground-grass.js';
 import {createStones} from './ground-stones.js';
 import {createBloom} from './ground-bloom.js';
@@ -33,6 +33,13 @@ function hideOld(scene,map){
 // From the village's gate one sees the plains: a piece of their ground (village-plains-vista.js). It wears the same new ground and the same meadow, from a map of its own (ground-vista.js). In the game that piece is an
 // instance (static-map-instances.js): it bears no mark itself, and the mesh it is taken from, which bears it and is dressed, is not in the scene's list.
 export function vistaMeshes(scene){const found=new Set();for(const mesh of scene.meshes){const from=mesh.sourceMesh??mesh;if(from.metadata?.villageOutskirtsGround===true&&from.getTotalVertices()>0)found.add(from);}return [...found];}
+/** While the map's own files are still on their way (index.js ahead(), the first load): the painted grounds and the great rocks are asked for, and the ground's program, the dearest of the game (ground-cover.js askGround).
+ *  Nothing is put on. Water and tracks are the same ones the part takes when it comes (they are shared by map, and worked out once): free() lets go of them, after it had its turn. */
+export function aheadGround(ctx){
+ const {scene,map}=ctx;if(!siteMaps.includes(map.mapId)||!(scene.getEngine().webGLVersion>=2))return null;
+ groundArt({scene,asset:ctx.asset});const tone=createGroundTone(ctx),water=waterGround(ctx),trace=traceGround(ctx);
+ return {done:askGround({scene,map,tone,light:ctx.light,water,trace}),free(){tone.table?.dispose();water.release();trace.release();}};
+}
 export function createGround(ctx){
  const {scene,map,options}=ctx;if(!siteMaps.includes(map.mapId)||!(scene.getEngine().webGLVersion>=2))return null;
  let gone=false,round=0,laid=null,cover=null,site=null,meadow=null,rocks=null,bloom=null,away=null,siteMs=0;const art=groundArt({scene,asset:ctx.asset}),tone=createGroundTone(ctx),water=waterGround(ctx),trace=traceGround(ctx),clear=createClearings(ctx);
@@ -102,6 +109,6 @@ export function createGround(ctx){
    if(map.mapId==='village'&&--ask<=0){ask=12;if(vista?.meshes.some(mesh=>mesh.isDisposed()))shutGate();if(!vista&&scene.meshes.length!==seen){seen=scene.meshes.length;void beyond();}}
   },
   cost(){const m=meadow?.cost(),r=rocks?.cost(),b=bloom?.cost(),v=vista?.meadow?.cost();return {draws:(m?.draws??0)+(r?.draws??0)+(b?.draws??0)+(v?.draws??0),triangles:(m?.triangles??0)+(r?.triangles??0)+(b?.triangles??0)+(v?.triangles??0),grass:m,beyond:v,rocks:r,flowers:b,textureMB:+(((art.bytes??0)+(site?.bytes??0)+(vista?.site?.bytes??0)+(r?.bytes??0))/1048576).toFixed(1),siteMs:Math.round(siteMs),shown:!!cover?.shown};},
-  dispose(){if(gone)return;strip();gone=true;scene.onBeforeRenderObservable.remove(sight);clear.dispose();water.release();trace.release();if(!options.lookOn())releaseGroundArt(scene);},
+  dispose(){if(gone)return;strip();gone=true;scene.onBeforeRenderObservable.remove(sight);clear.dispose();tone.table?.dispose();water.release();trace.release();if(!options.lookOn())releaseGroundArt(scene);},
  };
 }

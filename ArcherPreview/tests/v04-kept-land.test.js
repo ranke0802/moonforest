@@ -64,7 +64,7 @@ test('a piece that moves, goes or is painted over is right in the very same pict
  check('moved',()=>{box.position.x+=.4;});check('half seen',()=>{box.visibility=.999;});box.dispose();
 });
 
-test('houses and carts, whose ink asks where others of their kind are: land from their first picture on, and as ever while one of them rolls',()=>{
+test('what is seen for the first time is land at once; while a house or a cart moves, whose ink asks where others of their kind are, everything is drawn as ever',()=>{
  rest();const paint=yard.sources[0].material.clone('cart paint');assert.equal(paint.stencil.enabled&&paint.stencil.funcRef,4,'marked as the scenery is (village-toon.js)');
  const cart=MeshBuilder.CreateBox('cart',{size:.5},scene);cart.material=paint;cart.position.set(1,.3,1);for(let i=0;i<4;i++)draw();rest();cart.setEnabled(false);draw();rest();
  // a thing nobody has seen yet

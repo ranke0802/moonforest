@@ -17,8 +17,9 @@ export function gather(sheet,n,out,at=0){
  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const k=at+(r*n+c)*4,s=r*w+c;for(let i=0;i<4;i++)out[k+i]=sheet[(s+quarter[i])*4];}
  return out;
 }
-async function sheetOf(url,n,doc){
- const image=new (doc.defaultView??globalThis).Image();image.decoding='async';image.src=url;await image.decode();
+const pictureOf=(url,doc)=>{const image=new (doc.defaultView??globalThis).Image();image.decoding='async';image.src=url;return image;};
+async function sheetOf(image,n,doc){
+ await image.decode();
  const canvas=doc.createElement('canvas');canvas.width=canvas.height=2*n;const pen=canvas.getContext('2d',{willReadFrequently:true});pen.drawImage(image,0,0);
  const data=pen.getImageData(0,0,2*n,2*n).data;canvas.width=canvas.height=0;return data;
 }
@@ -33,9 +34,10 @@ export function groundArt({scene,asset,doc=globalThis.document}){
  function free(){if(gone)return;gone=true;kept.delete(scene);scene.onDisposeObservable.remove(observer);art.layers?.dispose();art.noise?.dispose();art.layers=art.noise=art.noiseData=art.rocks=art.forms=null;art.ready=false;}
  art.free=free;
  art.promise=(async()=>{
-  const n=LAYER_SIZE,all=new Uint8Array(n*n*4*LAYERS.length);
-  for(let i=0;i<LAYERS.length;i++){gather(await sheetOf(asset(`ground-${LAYERS[i]}.webp`),n,doc),n,all,i*n*n*4);if(gone)return art;await turn();}
-  const small=gather(await sheetOf(asset('ground-noise.webp'),NOISE_SIZE,doc),NOISE_SIZE,new Uint8Array(NOISE_SIZE*NOISE_SIZE*4));if(gone)return art;
+  // all of them are asked for at once and taken apart one after the other (one by one, each was asked for when the last had been unpacked: six ways there and back on a first visit)
+  const n=LAYER_SIZE,all=new Uint8Array(n*n*4*LAYERS.length),sheets=[...LAYERS.map(name=>`ground-${name}.webp`),'ground-noise.webp'].map(name=>pictureOf(asset(name),doc));
+  for(let i=0;i<LAYERS.length;i++){gather(await sheetOf(sheets[i],n,doc),n,all,i*n*n*4);if(gone)return art;await turn();}
+  const small=gather(await sheetOf(sheets[LAYERS.length],NOISE_SIZE,doc),NOISE_SIZE,new Uint8Array(NOISE_SIZE*NOISE_SIZE*4));if(gone)return art;
   const layers=new RawTexture2DArray(all,n,n,LAYERS.length,Constants.TEXTUREFORMAT_RGBA,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);layers.name='look-ground-layers';layers.wrapU=layers.wrapV=Texture.WRAP_ADDRESSMODE;layers.anisotropicFilteringLevel=4;layers.gammaSpace=false;
   const noise=RawTexture.CreateRGBATexture(small,NOISE_SIZE,NOISE_SIZE,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);noise.name='look-ground-noise';noise.wrapU=noise.wrapV=Texture.WRAP_ADDRESSMODE;noise.gammaSpace=false;
   art.layers=layers;art.noise=noise;art.noiseData=small;art.bytes=Math.round((all.length+small.length)*4/3);art.ready=true;return art;

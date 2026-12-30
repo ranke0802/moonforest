@@ -112,7 +112,7 @@ function trophyBladeGeometry(base,profile){
 export class WarriorEquipment {
   // loadModel(url, scene) resolves an asset container holding one mesh (tests pass their own).
   constructor(container, choices = {}, { loadModel = (url, scene) => loadTrackedContainer(scene, () => SceneLoader.LoadAssetContainerAsync(url.href ?? String(url), '', scene, undefined, '.glb')),
-    loadTrophy = (scene,id)=>import('./v03/foe-weapons.js').then(({acquireFoeWeapon})=>acquireFoeWeapon(scene,id)) } = {}) {
+    loadTrophy = (scene,id)=>import('./v03/foe-weapons.js').then(({acquireFoeWeapon})=>acquireFoeWeapon(scene,id)), later = null } = {}) {
     this.slots = {}; this.loadModel = loadModel; this.loadTrophy=loadTrophy; this.shapes = new Map(); this.blades = new Map(); this.shapeTicket = 0; this.disposed = false;
     for (const [slot, name] of Object.entries(MESH_NAMES)) {
       const mesh = container.meshes.find(candidate => candidate.name === name);
@@ -127,9 +127,28 @@ export class WarriorEquipment {
       if (clonedMap && clonedMap !== original.emissiveTexture) clonedMap.dispose();
       const palette = new EquipmentPalette(material, slot);
       mesh.material = material;
-      this.slots[slot] = { mesh, original, material, palette, style: 'original' };
+      this.slots[slot] = { mesh, original, material, palette, style: 'original', wait: later?.[slot] ? { read: later[slot], job: null, hid: new Set() } : null };
       this.select(slot, choices[slot]);
     }
+    this.made = true; this.veil();
+  }
+  // 0.4 with the new Rika (later: v03/rika-new/old-skin.js gearPictures): the painting of the shield and that of the standard sword are read in when one of them is worn, 8 MB that a first visit does not wait for.
+  // As long as its painting is not there such a piece is not drawn. veil(): once more, when shells have been hung on the pieces.
+  veil() { for (const slot of Object.keys(this.slots)) this.hide(slot, !!this.slots[slot].wait && this.standard(slot)); }
+  standard(slot) { const entry = this.slots[slot]; return entry.material.emissiveTexture === entry.original.emissiveTexture; }
+  hide(slot, on) {
+    const entry = this.slots[slot], hid = entry?.wait?.hid; if (!hid) return;
+    if (on) { for (const mesh of [entry.mesh, ...entry.mesh.getChildMeshes(true)]) if (mesh.isVisible) { mesh.isVisible = false; hid.add(mesh); } }
+    else { for (const mesh of hid) if (!mesh.isDisposed()) mesh.isVisible = true; hid.clear(); }
+  }
+  picture(slot) {
+    const entry = this.slots[slot], wait = entry?.wait; if (!wait) return Promise.resolve(true);
+    if (this.standard(slot)) this.hide(slot, true);
+    return wait.job ??= wait.read(entry.original.emissiveTexture, texture => {
+      if (this.disposed) return false;
+      const old = entry.original.emissiveTexture; if (entry.material.emissiveTexture === old) entry.material.emissiveTexture = texture;
+      entry.original.emissiveTexture = texture; return true;
+    }).then(on => { if (on) { this.hide(slot, false); entry.wait = null; } return on; }, error => { wait.job = null; if (!this.disposed) { this.hide(slot, false); console.warn('[Equipment] painting unavailable', slot, error); } return false; });
   }
   select(slot, id) {
     const entry = this.slots[slot];
@@ -138,6 +157,7 @@ export class WarriorEquipment {
     entry.palette.variant = style.value;
     entry.style = style.id;
     if (slot === 'sword') this.shape(style.model ?? null);
+    if (this.made && entry.wait && (slot !== 'sword' || !entry.model)) void this.picture(slot);
     return style.id;
   }
   // The sword's shape: null is the standard sword. A model is loaded once (a small file, on first use) and its
@@ -158,7 +178,7 @@ export class WarriorEquipment {
       this.shapes.set(model,pending);
     }
     pending.then(container => { if (this.disposed) { container.dispose(); return; } for (const tex of container.textures ?? []) { if (!releaseRetainedUrlTextureBuffer(tex)) compactRetainedTextureBuffer(tex); } if (ticket === this.shapeTicket){this.wear(container);this.releaseTrophies(model);} })
-      .catch(error => { this.shapes.delete(model); console.warn('[Equipment] sword model unavailable', model, error); });
+      .catch(error => { this.shapes.delete(model); console.warn('[Equipment] sword model unavailable', model, error); if (!this.disposed && ticket === this.shapeTicket) void this.picture('sword'); });
   }
   releaseTrophies(equipped){
     for(const [id,pending] of this.shapes)if(id.startsWith('trophy:')&&id!==equipped){
@@ -173,6 +193,7 @@ export class WarriorEquipment {
     entry.palette.variant=style.value;entry.style=style.id;
     if(profile?.startsWith('trophy:'))this.shape(profile);
     else this.shape(style.model??null,profile);
+    if(this.made&&entry.wait&&!entry.model)void this.picture('sword');
   }
   wear(container) {
     const entry = this.slots.sword, standard = entry.geometry ??= entry.mesh.geometry;
@@ -203,6 +224,7 @@ export class WarriorEquipment {
     entry.worn = next;
     const painting = source?.material?.albedoTexture ?? source?.material?.diffuseTexture ?? source?.material?.emissiveTexture;
     entry.material.emissiveTexture = painting ?? entry.original.emissiveTexture;
+    if (entry.wait && !this.disposed) { if (painting) this.hide('sword', false); else void this.picture('sword'); }
   }
   // The smith's bench (2026-11-30, user: a sword that is not worn showed a block). An owned copy of any
   // sword's shape (finish and profile as in selectTrophy), on its own clone of the sword material with
@@ -230,6 +252,7 @@ export class WarriorEquipment {
       const base = source?.geometry ?? entry.geometry ?? entry.mesh.geometry;
       const geometry = bend ? trophyBladeGeometry(base, bend) : base.copy(slot + '-piece');
       const painting = source?.material?.albedoTexture ?? source?.material?.diffuseTexture ?? source?.material?.emissiveTexture ?? null;
+      if (!painting && entry.wait) { await this.picture(slot); if (this.disposed) return null; }
       const material = entry.original.clone(`${entry.original.name} / forge`), cloned = material.emissiveTexture;
       material.emissiveTexture = painting ?? entry.original.emissiveTexture;
       if (cloned && cloned !== entry.original.emissiveTexture && cloned !== material.emissiveTexture) cloned.dispose();
@@ -247,6 +270,7 @@ export class WarriorEquipment {
   inspect() { return Object.fromEntries(Object.entries(this.slots).map(([slot, entry]) => [slot, entry.style])); }
   dispose() {
     this.disposed = true; this.shapeTicket++;
+    for (const slot of Object.keys(this.slots)) this.hide(slot, false);
     if (this.slots.sword?.geometry) {this.slots.sword.profile='';this.wear(null);}
     for (const pending of this.shapes.values()) pending.then(container => container.dispose()).catch(() => {});
     this.shapes.clear();for(const geometry of this.blades.values())geometry.dispose();this.blades.clear();

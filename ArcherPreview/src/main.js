@@ -130,7 +130,7 @@ import { setupSettingsPanel } from './settings-panel.js';
 import {setupMovementSpeedSettings} from './movement-speed-settings.js';
 import {setupWeatherSettings} from './weather-settings.js';
 import {createV03Remaster} from './v03/remaster-theme.js';
-import {lookCanvas} from './v03/look/canvas.js';
+import {canvasSmooths,finishInPrograms,lookCanvas} from './v03/look/canvas.js';
 import {lookOn} from './v03/look/options.js';
 import {createV03NatureMeadow} from './v03/nature-meadow.js';
 import {createV03NatureWeather} from './v03/nature-weather.js';
@@ -1254,7 +1254,7 @@ const playerProfile=()=>versionRoute.edition?selectV03PlayerTextures(character,e
 const playerManifestUrl=profile=>new URL(`${import.meta.env.BASE_URL}assets/${profile.manifest}.json`, location.href);
 // The new Rika: the pictures of the old skin, which nobody sees under her, are not asked for (v03/rika-new/old-skin.js). Whoever played chapter 2 last goes on as Elena: everything as ever then.
 const elenaNext=()=>{try{const at='moonforest-0.4:';return JSON.parse(v03RawStorage.getItem(at+'slots:v1'))?.[v03RawStorage.getItem(at+'last-slot:v1')]?.chapter===2;}catch{return false;}};
-const unseenAway=()=>isV2()&&versionRoute.edition&&wantsNewRika()&&!elenaNext()?{player:own=>import('./v03/rika-new/old-skin.js').then(skin=>skin.spare(own),()=>own)}:null;
+const unseenAway=()=>isV2()&&versionRoute.edition&&wantsNewRika()&&!elenaNext()?{player:own=>import('./v03/rika-new/old-skin.js').then(skin=>{void skin.bonesAhead();return skin.spare(own);},()=>own)}:null;
 // What the placed props of the map are made of, for the first download.
 const placedFiles=async()=>versionRoute.edition==='moonforest-0.4'&&fastOn('overlap')?authoredMapResources(world,{storage:journeyStorage}):[];
 // 0.4: the first map is built while its files are still coming (?fast-overlap=0: first everything is fetched, then it is built).
@@ -1351,7 +1351,7 @@ async function loadCharacter() {
       }else config=await fetchFirst(manifestUrl,bytes,stream,versionRoute.edition?{onModelPlan:plan=>{modelBytes=plan;},...oldSkin?unseenAway():null}:undefined);
     }
     else {const response=await fetch(manifestUrl,{cache:'no-cache'});if(!response.ok)throw new Error('캐릭터 설정 파일을 불러오지 못했습니다.');config=await response.json();}
-    if(!whole)noteFirstFiles();if(files?.later.length)laterFiles?.addAll(files.later);
+    if(!whole)noteFirstFiles();if(files?.later.length)laterFiles?.addAll(files.later);if(config.gear?.length)laterFiles?.addAll(config.gear); // (shield and standard sword: v03/rika-new/old-skin.js)
     loadMark('load:model');if(!whole){loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);}card(()=>loadingView.stage('map',0,.2,loadingGeneration));
     const modelReady=resources=>{
       modelBytes.finish(resources);
@@ -1404,9 +1404,9 @@ async function loadCharacter() {
     // Before anything copies or joins the shield's meshes: the board off her arm (v03/shield-seat.js).
     if(isV2()&&versionRoute.edition)seatShield(container);
     if (isWarrior()&&versionRoute.edition) mergePlayerMeshes(container,{keep:['Bunnyguard_Shield','Golden_Oathblade'],enabled:new URLSearchParams(location.search).get('mergeplayer')!=='0'});
-    if (isWarrior()) equipment = new WarriorEquipment(container, equipmentChoices);
+    if (isWarrior()) equipment = new WarriorEquipment(container, equipmentChoices, {later:bare?oldSkin.gearPictures({scene:world.scene,container,config,base:manifestUrl}):null});
     // 0.3: the player's baked inverted-hull outlines keep half their triangles (shape-only meshes).
-    if (isWarrior()&&simplifyEnabled()){const owned=container;void simplifierReady().then(ok=>{if(!ok||container!==owned)return;for(const mesh of owned.meshes)if(/_Outline\b|_Outline \+/.test(mesh.name)&&!mesh.isDisposed())simplifyOwnMesh(mesh,{ratio:.5,error:.01});});}
+    if (isWarrior()&&simplifyEnabled()&&!bare){const owned=container;void simplifierReady().then(ok=>{if(!ok||container!==owned)return;for(const mesh of owned.meshes)if(/_Outline\b|_Outline \+/.test(mesh.name)&&!mesh.isDisposed())simplifyOwnMesh(mesh,{ratio:.5,error:.01});});}
     for (const group of container.animationGroups) group.stop();
     actor = new TransformNode('player-world-transform', world.scene);
     if(isVillage()){actor.position.set(mapSpawn().x,0,mapSpawn().z);world.terrain.place(actor.position);}
@@ -1458,6 +1458,7 @@ async function loadCharacter() {
     if(versionRoute.edition==='moonforest-0.4'&&fastOn('heroshade')&&!oldSkin){const cast=container.meshes.filter(castsPlayerShadow);heroShade=lightenCast(world,{encounter:{asset:{meshes:cast},actor}},figureHeight(actor,cast),{key:'hero-'+config.model,cull:false,drawn:false});}
     applyCharacterSurfaceStyle(container,'player');
     if (isWarrior()) attachCharacterOutlines(container, 'warrior');
+    equipment?.veil?.();
     // 0.4, a trial (?heronet=1): fewer of her triangles while she is small in the picture. Nothing waits for it. She is whole wherever the game or a told scene brings the camera to her.
     world.heroNear=()=>!lowerFramingOptions.active||!!world?.v03?.story?.dialogueOpen;
     if(versionRoute.edition==='moonforest-0.4'&&heroNetWanted()&&!oldSkin)heroNet=createHeroNet({scene:world.scene,root:actor,meshes:container.meshes,height:dimensions.height,key:'hero-'+config.model,closed:world.heroNear});
@@ -1490,7 +1491,7 @@ async function loadCharacter() {
       warriorScabbard=world.warriorScabbard=createWarriorScabbard({
         scene:world.scene,actor,nodes:container.transformNodes,sword:swordNode,shield:shieldNode,
         lighting:world.lighting,shadows:world.shadows,
-        initialMode:world.v03?.playing&&!(boss?.combatCount>0)?'noncombat':'combat',
+        initialMode:world.v03?.playing&&!(boss?.combatCount>0)?'noncombat':'combat',bare:!!bare,
       });
     }
     if(isV2()&&world.gameplayV03&&actor.metadata?.jumpLift){
@@ -1519,6 +1520,7 @@ async function loadCharacter() {
     // ?rika=new: another body over this one, which goes on doing all the work (v03/rika-new/). Not to be had, she is as she was. (Chapter 2 plays others.)
     if(isV2()&&world.gameplayV03&&wantsNewRika()&&!world.v03?.laterChapter)try{const {playNewRika}=await import('./v03/rika-new/frame.js');world.newRika=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on,fight:()=>boss?.combatCount>0||!!world.villageDoppelganger?.active,scene:()=>!!(world.v03?.story?.sceneActive||world.v03?.story?.dialogueOpen)}});if(world.newRika)(await import('./v03/rika-new/stage.js')).attachScenes({world,actor,container,played:world.newRika});}catch(error){console.warn('[new Rika]',error);}
     if(bare&&!world.newRika)void oldSkin.clothe({scene:world.scene,container,source:bare});
+    if(bare&&!world.newRika?.rika?.sheath)void warriorScabbard?.paint?.();
     $('#sword-select').disabled = !equipment; $('#shield-select').disabled = !equipment;
     $('#build-tag').textContent = isCave()?'CAVERN / 05':isPlains()?'PLAINS / 06':isForest()?'FOREST / 04':isVillage() ? 'VILLAGE / 03' : config.version || 'ARCHER / 01';
     $('#character-select').value = releaseSelectionValue(releaseEnabled,character,uiTestEnabled,world?.release);
@@ -2164,13 +2166,15 @@ function travelFromMinimap(href){
 
 try {
   if (!Engine.isSupported()) throw new Error('이 브라우저에서 WebGL을 사용할 수 없습니다.');
-  // With the new look of the land its last pass smooths the edges (v03/look/sky-final.js); a canvas that does so as well would do it twice.
+  // Who smooths the edges, the canvas or a picture of the new look's own (v03/look/canvas.js canvasSmooths, ?fast-last=1): never both.
   // 0.4: an opaque canvas. Every pixel of it is opaque anyway and the page behind it is black, so the picture is the same, and the browser may hand it to the
   // screen as it is instead of blending it over the page (?fast-opaque=0). ?desync=1, off by default, for a comparison on the phone: a canvas that does not
   // wait for the rest of the page (`desynchronized`), which may show a touch a few milliseconds sooner and may tear.
   // The look itself (v03/look/game.js with all its parts) comes beside the start, not in it.
   const newLook=lookCanvas({edition:versionRoute.edition,storage:equipmentStorage}),lookGame=newLook?import('./v03/look/game.js'):null;lookGame?.catch(()=>{});
-  engine = new Engine(canvas, !newLook, { alpha: !(versionRoute.edition==='moonforest-0.4'&&fastOn('opaque')), desynchronized: new URLSearchParams(location.search).get('desync')==='1', preserveDrawingBuffer: false, stencil: true, powerPreference: touchDevice ? 'default' : 'high-performance', loseContextOnDispose: true });
+  engine = new Engine(canvas, canvasSmooths(newLook), { alpha: !(versionRoute.edition==='moonforest-0.4'&&fastOn('opaque')), desynchronized: new URLSearchParams(location.search).get('desync')==='1', preserveDrawingBuffer: false, stencil: true, powerPreference: touchDevice ? 'default' : 'high-performance', loseContextOnDispose: true });
+  // Tone and noise at the end of every program instead of a pass over the whole picture (v03/look/sky-done.js): before the first program is made.
+  finishInPrograms(engine,newLook);
   if(PACED)framePace=installFramePace(engine);
   // From the finger to the picture: written down in a performance record (touch-lag.js).
   if(PACED)touchLag=createTouchLag({gl:()=>engine?._gl??null,pace:framePace});
@@ -2244,13 +2248,13 @@ try {
   // Actual hidden/modal suspension is still owned by syncPlayback below.
   engine.renderEvenInBackground=cinematicAuthoringPreview||playsHidden();
   applyRenderQuality();
-  await startupLayouts;
+  loadMark('start:asked');await startupLayouts;loadMark('start:layouts');
   // While the script makes the world (about a second on the phone) the graphics process would have nothing to do: of the programs known from the last
   // time as many as fit are handed over first. The list is a small file of the device's own store; a tenth of a second is all it is waited for.
-  if(programsBegun){let late;await Promise.race([programsBegun,new Promise(go=>{late=setTimeout(go,PRIME_WAIT_MS);})]);clearTimeout(late);programQueueFor(engine)?.prime(PRIME_MS);}
+  if(programsBegun){let late;await Promise.race([programsBegun,new Promise(go=>{late=setTimeout(go,PRIME_WAIT_MS);})]);clearTimeout(late);programQueueFor(engine)?.prime(PRIME_MS);loadMark('start:programs');}
   world = createWorld(engine,{village:isVillage(),forest:isForest(),cave:isCave(),plains:isPlains(),warrior:isWarrior(),touchDevice,lowShadow:!!versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice),gameplayV03:!!versionRoute.edition,deferNavigationWarm:!!versionRoute.edition&&isVillage()});
   if(versionRoute.edition&&isVillage())world.pendingNavigationWarm=world.warmNavigation?.().catch(()=>null);
-  programQueueFor(engine)?.watch(world.scene);
+  loadMark('start:world');programQueueFor(engine)?.watch(world.scene);
   if(LATER){
     // Quiet: the menu, or a talk. Never in play, on the road, or in a page nobody sees.
     laterFiles=createLaterFiles({fetchFile:fetchLater,quiet:()=>!document.hidden&&!loadingAsset&&!mapTransition?.busy&&(world.v03?.screen==='title'||world.v03?.story?.dialogueOpen===true)});
@@ -2273,7 +2277,7 @@ try {
     world.scene.onDisposeObservable.addOnce(()=>{remaster.dispose();world.caveSanctuary=null;world.cavePlatforms=null;});
     try{world.look=(await lookGame)?.installLook({world,engine,touch:touchDevice,foes:()=>boss?.encounters??null,tall:()=>playerDimensions(actor)?.height??1.6,focus:()=>{const told=world.v03?.cameraFocus;return told&&Number.isFinite(told.x)?told:actor?.position??null;}})??null;}catch(error){console.warn('[MoonForest look] left out',error);world.look=null;}
   }
-  world.frameDiagnostics=frameDiagnostics;
+  world.frameDiagnostics=frameDiagnostics;loadMark('start:look');
   // 0.3: freeze drawn character materials (v03/actor-material-freeze.js); on trial with ?matfreeze=1.
   if(versionRoute.edition&&new URLSearchParams(location.search).get('matfreeze')==='1')world.actorMaterialFreeze=createActorMaterialFreeze(world.scene);
   if(new URLSearchParams(location.search).get('posetrace')==='1')void import('./pose-trace.js').then(({installPoseTrace})=>installPoseTrace({scene:world.scene,getEncounters:()=>boss?.encounters,getPlayer:()=>actor,getShield:()=>shieldNode})).catch(error=>console.warn('[pose trace]',error));
@@ -3087,6 +3091,8 @@ try {
       world.caveFog?.update(mapSpawn(),elapsed,{force:true});cameraBefore=holdCamera();placeFirstCamera();
       earlyStart=beginStartupResources(world,playerManifestUrl(playerProfile()),{key:firstPlanKey,overlap:overlapStart(),playerFiles,placedFiles,...unseenAway(),onEnd:error=>loadMark('start:'+(error?'early-failed':'early-done'))});loadMark('start:early');
     }catch(error){earlyStart?.drop();earlyStart=null;console.warn('[early start]',error);}
+    // 0.4: the land's own pictures and its dearest program beside the map's files, not after them (v03/look/index.js ahead(); ?fast-ahead=0: when the map stands, as before). Quality and shadows are set by here: they are in the program's text.
+    if(versionRoute.edition==='moonforest-0.4'&&fastOn('ahead')&&isVillage()){world.look?.ahead();loadMark('land:ahead');}
     const [
       {setupV03,setupHudTooltips},
       destructionMod,

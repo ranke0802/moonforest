@@ -21,6 +21,8 @@ import { createScabbardStance, DEFAULT_SCABBARD_CONFIG, STANCE_TIMING } from './
 
 // -v2 (2026-12-24): the same model with its picture compressed (scripts/cast-rig/pack-sheath.mjs), 5.3 MB of graphics memory for 21.3.
 const SCABBARD_GLB_URL = new URL('./models/props/warrior-scabbard-v2.glb', import.meta.url);
+// The same without its picture, 34 KB for 2.8 MB (scripts/cast-rig/rika-new/bones.mjs): where a sheath of her own hangs over it (rika-new/sheath.js) nobody sees this one; fit, anchor and belt are read from it all the same.
+const SCABBARD_BARE_URL = new URL('./models/props/warrior-scabbard-v2-bare.glb', import.meta.url);
 const NON_SCABBARD_TROPHIES = new Set(['trophy:goblin-archer-bow', 'trophy:goblin-shaman-staff', 'trophy:hobgoblin-club']);
 
 // 0.3 sword length standard: all swords are 1.15x longer in combat EXCEPT Alpha Fangblade (already 1.5x) & non-sword trophies.
@@ -55,6 +57,7 @@ export function createWarriorScabbard({
   loadModel = null,
   initialMode = 'noncombat',
   combatSwordScale = SWORD_COMBAT_LENGTH_SCALE,
+  bare = false,
 } = {}) {
   const stance = createScabbardStance({
     scene,
@@ -87,7 +90,7 @@ export function createWarriorScabbard({
   // Load the 730-triangle stationary scabbard GLB asynchronously (safe no-op on NullEngine/test mocks).
   const hasRealWebGL = !!(scene && !scene.isDisposed && scene.getEngine?.()?._gl);
   const ready = (loadModel || hasRealWebGL)
-    ? (loadModel ? Promise.resolve() : initializeVillageKtx2().catch(() => {})).then(() => loadGlb(SCABBARD_GLB_URL, scene)).then(container => {
+    ? (loadModel ? Promise.resolve() : initializeVillageKtx2().catch(() => {})).then(() => loadGlb(bare ? SCABBARD_BARE_URL : SCABBARD_GLB_URL, scene)).then(container => {
       if (disposed || !container || scene?.isDisposed) {
         container?.dispose?.();
         return false;
@@ -145,6 +148,20 @@ export function createWarriorScabbard({
       return false;
     })
     : Promise.resolve(false);
+
+  // The picture after all: the new body, or the sheath of her own, could not be had.
+  async function paint() {
+    if (!bare || !(await ready) || disposed || !bare) return false;
+    bare = false;
+    const full = await loadGlb(SCABBARD_GLB_URL, scene).catch(() => null), from = full?.materials?.find(m => m.albedoTexture), picture = from?.albedoTexture;
+    if (disposed || !picture) { full?.dispose?.(); return false; }
+    const old = new Set();
+    for (const material of scabbardContainer.materials ?? []) if (material.albedoTexture) { old.add(material.albedoTexture); material.albedoTexture = picture; }
+    from.albedoTexture = null; full.textures.splice(full.textures.indexOf(picture), 1);
+    scabbardContainer.textures = [...(scabbardContainer.textures ?? []).filter(t => !old.has(t)), picture];
+    for (const t of old) t.dispose(); full.dispose();
+    return true;
+  }
 
   function beginPreMountSheathe() {
     if (disposed) return false;
@@ -447,6 +464,7 @@ export function createWarriorScabbard({
       if (combatScaleOverride !== null) stance.setCombatScale(combatScaleOverride);
     },
     get beltHarnessMesh() { return stance.beltHarnessMesh; },
+    paint,
     // Another body wears it (0.4, chapter 2): its seat on the hip, or null for her own.
     wear(seat) { if (seat) stance.setConfig(seat); else stance.setConfig(DEFAULT_SCABBARD_CONFIG); },
     get scabbardAnchor() { return stance.scabbardAnchor; },

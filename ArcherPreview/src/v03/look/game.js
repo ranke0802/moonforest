@@ -27,6 +27,8 @@ export function installLook({world,engine,touch=false,edition=world.edition,focu
  let here=null,took=null;
  const api={
   look,get final(){return look.final;},
+  // The first load of a page: long before the map stands, while its files are on the line and this thread mostly waits. arrive() takes over what is there (?fast-ahead=0 in main.js: everything only then, as before).
+  ahead(){return look.ahead();},
   // The map stands (its models may still be coming in): parts are made, their files fetched, their programs built. Until a part can be drawn the land is as it was.
   arrive(){
    if(here===world.mapId)return;here=world.mapId;const from=performance.now();look.mapChanged();took={here,made:Math.round(performance.now()-from)};const mine=took;

@@ -27,5 +27,11 @@ export function takeStock(ctx,pace=async()=>{}){
  own.observer=ctx.scene.onDisposeObservable?.addOnce?.(()=>{if(kept===own)dropStock();})??null;
  return own.promise;
 }
+/** While the map's own files are still on their way (index.js ahead(), the first load): the stock is fetched, unpacked and put on the chip beside them. Whoever plants takes it over as it is by then. */
+export function aheadStock(ctx){
+ // the page of far pictures is unpacked last, when the shapes are read; on the line it is now (the browser's own store has it by then)
+ if(!globalThis.__lookBytes)void fetch(ctx.asset(howBare(ctx.season)===2?'far-winter.webp':'far.webp')).then(answer=>answer.arrayBuffer()).catch(()=>{});
+ return {done:takeStock(ctx,createPace())};
+}
 export function dropStock(){const own=kept;kept=null;if(!own)return;own.dead=true;own.stock?.dispose();if(own.observer&&!own.scene.isDisposed)own.scene.onDisposeObservable.remove(own.observer);}
 export const stockBytes=()=>kept?.stock?.bytes??0;

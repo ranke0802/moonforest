@@ -54,9 +54,11 @@ export function createMonsterGroupScheduler({spawn,commit=()=>{},canCommit=()=>t
   const near=new Set();for(const group of ordered){let best=Infinity;for(const row of group.members){const d=(row.x-player.x)**2+(row.z-player.z)**2;if(d<best)best=d;}if(Math.sqrt(best)<=NEAR_FOCUS)near.add(group);}
   return near;
  }
+ // Asked in every picture: the packs are put in order only when one of them is due; else there is nothing to begin (2026-12-30).
+ const WAITS=['waiting','capacity-wait','prepare-wait'];
  function startReady(){
-  if(disposed||!warming&&(paused||!canCommit()))return;let preparing=[...groups.values()].filter(group=>group.pending).length;
-  for(const group of byFocus())if(['waiting','capacity-wait','prepare-wait'].includes(group.state)&&group.remaining===0){
+  if(disposed||!warming&&(paused||!canCommit()))return;let due=false,preparing=0;for(const group of groups.values()){if(group.pending)preparing++;if(group.remaining===0&&WAITS.includes(group.state))due=true;}if(!due)return;
+  for(const group of byFocus())if(WAITS.includes(group.state)&&group.remaining===0){
    if(warming&&warmSet&&!warmSet.has(group))continue;
    if(preparing>=preparationLimit){group.state='prepare-wait';continue;}
    const admission=canLaunch(group.members);if(admission!==true){group.state='capacity-wait';group.capacityReason=typeof admission==='string'?admission:'capacity';continue;}
