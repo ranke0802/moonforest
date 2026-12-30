@@ -8,19 +8,20 @@
 // every run, with nothing changed in between. Inside a square a corner is worked out once for nearly all triangles round it, not twice as with rows as long as the map.
 //
 // The picture is the same to the last value: the same triangles with the same corners in the same turn, less those whose whole square lies beyond one side of what the lens sees. Asked with the numbers the chip will use at this very draw
-// (scene.getTransformMatrix()), so it holds for whoever looks: the lens, the mirror in the water, a strip of the kept land. The ground throws no shadow and is in no shadow map.
+// (scene.getTransformMatrix()), so it holds for whoever looks: the lens, the mirror in the water. While one strip of the kept land is drawn (kept-strip.js) only what lies in that strip is sent. The ground throws no shadow and is in no shadow map.
 //
 // mesh.getIndices() is what it was, in rows (ground-trodden.js, terrain-edit.js and the picking read it): only the chip's copy lies in the other order. If that copy is not ours any more (the list has been set anew, the graphics
 // chip had lost everything), all of it is drawn until it is there again.
 import {fastSwitch} from './fast-switch.js';
+import {strip} from './v03/look/kept-strip.js';
 
 // mesh[RUNS]: {draw(part,pieces)} what draw-lane.js does instead of one draw of the whole range. Babylon's own way comes here through mesh._draw. pieces: 0, or 1 where the ground is drawn as one instance of itself (it is in every map of
 // the outdoors: scene-lighting.js registerMeshes gives everything that gets shadows a value for its instances).
 export const RUNS=Symbol('of its triangles only those runs that the lens sees');
 export const CELLS=8,MOST=8;
 const HALF=4;
-// Metres that a square may lie beyond the edge before it is left out: far more than the chip's own rounding.
-const EDGE=.05;
+// Metres that a square may lie beyond the edge before it is left out: far more than the chip's own rounding. BESIDE: the same for the two edges of a strip, as a share of the picture's width (some three to eight points).
+const EDGE=.05,BESIDE=.004;
 let on=fastSwitch('squares',value=>{on=value;});
 
 /** The place of square (c,r) on Hilbert's curve through n by n of them, n a power of two. */
@@ -40,7 +41,7 @@ export class Squares{
   this.first=new Uint32Array(this.count+1);let k=0;for(let d=0;d<this.count;d++){this.first[d]=k;const q=this.at[d];if(q>=0){const c=q%across,r=(q-c)/across;k+=(Math.min(n,(c+1)*cells)-c*cells)*(Math.min(n,(r+1)*cells)-r*cells)*6;}}this.first[this.count]=k;
   // The spaces they take (x, y, z from and to), and of four, sixteen .. neighbours together: on the curve these stand one after the other. base: where those of a step begin.
   this.base=[];let boxes=0;for(let l=0;l<=top;l++){this.base.push(boxes);boxes+=this.count>>2*l;}this.boxes=new Float32Array(boxes*6);this.measure(points);
-  this.planes=new Float64Array(24);this.eye=new Float64Array(16).fill(NaN);
+  this.planes=new Float64Array(24);this.eye=new Float64Array(18).fill(NaN);
   // the runs: from and how many, in places of the list; runs of them, drawn triangles together
   this.from=new Uint32Array(this.count+1);this.to=new Uint32Array(this.count+1);this.runs=0;this.drawn=0;
  }
@@ -64,12 +65,15 @@ export class Squares{
   }
   return out;
  }
- /** What is seen with these sixteen numbers (world to picture, Babylon's order). True when it is another choice than the last time. */
- look(m){
-  const {eye}=this;let same=true;for(let i=0;i<16;i++)if(eye[i]!==m[i]){eye[i]=m[i];same=false;}if(same)return false;
+ /** What is seen with these sixteen numbers (world to picture, Babylon's order), of the picture's width only from left to right (shares of it). True when it is another choice than the last time. */
+ look(m,left=0,right=1){
+  const {eye}=this;let same=eye[16]===left&&eye[17]===right;for(let i=0;i<16;i++)if(eye[i]!==m[i]){eye[i]=m[i];same=false;}if(same)return false;eye[16]=left;eye[17]=right;
   // The six sides of what is seen, their inside positive, in metres.
   const {planes,boxes,base,first,top,count,from,to}=this;
-  for(let i=0;i<6;i++){const k=i>>1,s=i&1?-1:1,o=i*4,a=m[3]+s*m[k],b=m[7]+s*m[4+k],c=m[11]+s*m[8+k],l=1/(Math.sqrt(a*a+b*b+c*c)||1);planes[o]=a*l;planes[o+1]=b*l;planes[o+2]=c*l;planes[o+3]=(m[15]+s*m[12+k])*l;}
+  for(let i=0;i<6;i++){
+   // (of the two at the sides: where the strip begins and ends, -1 to 1 across the picture)
+   const k=i>>1,s=i&1?-1:1,o=i*4,w=i===0&&left>0?1-2*(left-BESIDE):i===1&&right<1?2*(right+BESIDE)-1:1,a=w*m[3]+s*m[k],b=w*m[7]+s*m[4+k],c=w*m[11]+s*m[8+k],l=1/(Math.sqrt(a*a+b*b+c*c)||1);planes[o]=a*l;planes[o+1]=b*l;planes[o+2]=c*l;planes[o+3]=(w*m[15]+s*m[12+k])*l;
+  }
   let runs=0,d=0,step=top;
   while(d<count){
    const size=1<<2*step,start=first[d],end=first[d+size];let out=start===end,whole=true;
@@ -102,7 +106,7 @@ export function cutGround(mesh,options){
  /** The corners are bound. Gives how many places of the list were drawn. */
  function draw(part,pieces=0){
   if(!fits(part)){engine.drawElementsType(0,part.indexStart,part.indexCount,pieces);return part.indexCount;}
-  if(squares.look(scene.getTransformMatrix().m))filled=-1;const {runs,from,to}=squares;if(runs===0)return 0;
+  if(squares.look(scene.getTransformMatrix().m,strip.from,strip.to))filled=-1;const {runs,from,to}=squares;if(runs===0)return 0;
   if(several===null||runs===1)for(let i=0;i<runs;i++)engine.drawElementsType(0,from[i],to[i]-from[i],pieces);
   else{
    const gl=engine._gl,wide=ours.is32Bits;if(filled!==runs){filled=runs;for(let i=0;i<runs;i++){counts[i]=to[i]-from[i];offsets[i]=from[i]*(wide?4:2);}}
