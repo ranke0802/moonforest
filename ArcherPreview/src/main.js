@@ -357,7 +357,8 @@ async function settleWorldBehindCover(maxMs=2500,travel=false){
   // Something in the picture waits for a program: drawing it again and asking every mesh would tell the same, and takes the time the queue needs.
   const now=performance.now(),busy=building();if(busy)built+=now-at;at=now;if(busy){clean=0;seen=rendered;continue;}
   if(rendered===seen){try{sc.render();}catch{return;}}seen=rendered;
-  let pending=false;for(const mesh of sc.meshes){if(mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled()&&!mesh.isReady(true)){pending=true;break;}}
+  // (Whoever carries a number for each of his copies is drawn the instanced way though he has none, like the ground: the engine is told, else it asks for a program here that nobody draws with. Seen on a cold graphics chip, 2026-12-30.)
+  let pending=false;for(const mesh of sc.meshes){if(mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled()&&!mesh.isReady(true,!!mesh._userInstancedBuffersStorage&&mesh._internalAbstractMeshDataInfo?._actAsRegularMesh!==true)){pending=true;break;}}
   if(!pending&&waitTextures){
    const env=world?.environment;
    if((env?.highTexturePending??0)>0||env?.highTextureArrivalSettling===true)pending=true;
