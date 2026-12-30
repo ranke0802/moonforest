@@ -14,7 +14,8 @@ import {createTrodden,netOf} from '../src/v03/look/ground-trodden.js';
 import {LOOK_LIGHT_GLSL} from '../src/v03/look/sky-glsl.js';
 import {GRASS_GLSL,PRINT_GLSL,TRACE_GLSL} from '../src/v03/look/trace-glsl.js';
 import {ACROSS,PER_METRE,REACH,SLOTS,SOLE,createTraceMap} from '../src/v03/look/trace-map.js';
-import {SOLES,soleAt,soleNumbers} from '../src/v03/look/trace-soles.js';
+import {soleAt} from '../src/v03/look/trace-shape.js';
+import {SOLES,soleNumbers} from '../src/v03/look/trace-soles.js';
 
 // The shader's own trSole (trace-glsl.js), asked by a graphics library at 22 places of each sole, those next to its edge: x, y in lengths of the sole, then: how far to the edge, straight away from it, weight. Boot, shoe, paw, hoof.
 const SAID=[
