@@ -19,18 +19,18 @@ const TAKES=Object.freeze({from:Object.freeze([.060,.045]),comes:1.1,closes:.5,d
 const FOLDED=Object.freeze([-.188,.172,.128]),HELD=Object.freeze({at:Object.freeze([-.190,.139,-.014]),turn:.16});
 const UP=Object.freeze(new Vector3(0,1,0));
 export default function make(stage,set){
- const at=frameOf(set,stage.height),head=lyingHead(),hand={left:new Vector3()},fold={left:new Vector3()},hers=handOf(),turnHand=handTurner(),hold=createClasp(),f=new Vector3(),t=new Vector3(),palm=new Vector3(),controller=new AbortController();let emblem=null,gone=false;const half=[]/* with its outline */,turned=new Quaternion(),place=new Vector3();let light=null,time=0,lit=0,want=0,burns=0,flame=0,name='',up=false,vivian=null;
+ const at=frameOf(set,stage.height),head=lyingHead(),hand={left:new Vector3()},fold={left:new Vector3()},hers=handOf(),turnHand=handTurner(),hold=createClasp(),f=new Vector3(),t=new Vector3(),palm=new Vector3(),controller=new AbortController();let emblem=null,gone=false;const half=[]/* with its outline */,turned=new Quaternion(),place=new Vector3();let light=null,time=0,lit=0,want=0,burns=0,flame=0,name='',up=false,watch=null;
  // Where her wrist belongs while her hand lies in the one that is held out to her.
- const lent=out=>{if(!hers.read(stage.people.get('v')?.rig,'Right'))return false;hold.lies(hers,out);return true;};
+ let his=null;const lent=out=>{his=hold.hand(stage.people.get('v')?.rig);if(!his)return false;hold.lies(his,out);return true;};
  // How far her hand has come, and how far the two are closed: in the shot in which it is taken; in every later one they hold each other.
  const come=()=>name==='hands'?ease(stage.age/TAKES.comes):1,closed=()=>name==='hands'?ease((stage.age-TAKES.comes)/TAKES.closes):1;
- const comes=out=>{const k=1-come();if(k>0){hers.fingers.scaleAndAddToRef(TAKES.from[0]*k,out);hers.palm.scaleAndAddToRef(TAKES.from[1]*k,out);}};
- const laid=rig=>{comes(hand.left);hold.spans(rig,hand.left);wristThere(rig,'Left',hand.left,.3);hold.lies(hers,null,f,t);turnHand(rig,'Left',f,t);};
- // Vivian is posed last of all (stage-villager.js): only then is it known where her hand is in this frame, and hers is laid into it.
+ const comes=out=>{const k=1-come();if(k>0){his.fingers.scaleAndAddToRef(TAKES.from[0]*k,out);his.palm.scaleAndAddToRef(TAKES.from[1]*k,out);}};
+ const laid=rig=>{comes(hand.left);hold.spans(rig,hand.left);wristThere(rig,'Left',hand.left,.3);hold.lies(his,null,f,t);turnHand(rig,'Left',f,t);};
+ // Vivian is posed last of all, before the picture is drawn, and breathes on top of it: only then is it known where her hand is, and hers is laid into it (an observer of its own, made after hers).
  function clasp(){
   const e=stage.people.get('e'),v=stage.people.get('v'),held=!!e?.rig&&CLASPED.has(e.pose)&&!stage.veiled?.('v');if(!held||!lent(hand.left)){hold.close(v?.rig,0);return;}
   // Vivian's palm turns to her as far as her wrist asks for it.
-  laid(e.rig);const by=hold.eases(e.rig,hers);if(by){hold.turn(v.rig,hers,by);lent(hand.left);laid(e.rig);}lent(hand.left);laid(e.rig);
+  laid(e.rig);const by=hold.eases(e.rig,his);if(by){hold.turn(v.rig,his,by);lent(hand.left);laid(e.rig);}
   hold.close(v.rig,closed(),name==='hands');hold.curl(e.rig,closed());
  }
  return {
@@ -40,7 +40,7 @@ export default function make(stage,set){
     if(gone){model.dispose();return;}emblem=model;for(const mesh of model.meshes){if(!mesh.getTotalVertices?.())continue;mesh.parent=null;mesh.isPickable=false;mesh.setEnabled(false);if(/-half/.test(mesh.name)){half.push(mesh);mesh.position=place;mesh.rotationQuaternion=turned;}}
    }).catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] the emblem in the picture',error);})]);
   },
-  open(){time=lit=want=burns=flame=0;up=false;light?.show(true);},
+  open(){time=lit=want=burns=flame=0;up=false;light?.show(true);watch=stage.scene.onBeforeRenderObservable.add(clasp);},
   shot(next){name=next;if(next==='voice')want=1;if(/^(high|high2)$/.test(next))want=lit=0;if(next==='hands')up=false;},
   // 'flame': over her open hand. 'take': it goes out in the other one's.
   act(what){if(what==='flame')burns=1;else if(what==='take')burns=0;},
@@ -50,7 +50,7 @@ export default function make(stage,set){
    if(!lent(hand.left))return null;comes(hand.left);return hand;
   },
   update(dt){
-   head.undo();time+=dt;const v=stage.people.get('v')?.figure;if(v&&v!==vivian){vivian=v;v.over=clasp;}
+   head.undo();time+=dt;/* whoever was loaded since has an observer behind this one */if(watch){const all=stage.scene.onBeforeRenderObservable;if(all.observers.at(-1)!==watch)all.makeObserverBottomPriority(watch);}
    lit+=(want-lit)*(1-Math.exp(-dt*3/LIGHT.comes));flame+=(burns-flame)*(1-Math.exp(-dt*(burns?2.2:5)));
    // The hand is taken; a moment, and she is on her feet.
    if(name==='hands'&&!up&&stage.people.get('e')?.pose==='takeHand'&&stage.age>TAKES.drawn){up=true;stage.cue({cam:'stand',e:{at:set.stands.e,pose:'drawn'},v:{at:set.stands.v,pose:'vDraw'}});}
@@ -66,7 +66,7 @@ export default function make(stage,set){
    else{const g=at(-.34,.30,.40);light.spot(2,0,-99,0,0,0,PALE,0);light.spot(3,g[0],g[1],g[2],.42,.36,VIOLET,.20*b);}
    light.send();
   },
-  close(){gone=true;controller.abort();hold.dispose();if(vivian)vivian.over=null;vivian=null;head.undo();light?.dispose();emblem?.dispose();light=emblem=null;half.length=0;},
+  close(){gone=true;controller.abort();hold.dispose();if(watch)stage.scene?.onBeforeRenderObservable.remove(watch);watch=null;head.undo();light?.dispose();emblem?.dispose();light=emblem=null;half.length=0;},
  };
  // A place on her breast, by the root of the neck; f: the way to her head.
  function over(rig,[u,h,l],out){

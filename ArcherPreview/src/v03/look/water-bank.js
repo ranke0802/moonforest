@@ -13,7 +13,7 @@ import {STRIDE} from './water-grow.js';
 const bare=text=>text.replace(/\/\/[^\n]*/g,'');
 const vertex=light=>bare(`precision highp float;
 attribute vec3 position;attribute vec4 root;attribute vec4 normal;attribute vec4 color;
-uniform mat4 viewProjection;uniform vec4 wind;uniform vec4 walker;uniform vec4 season;
+uniform mat4 viewProjection;uniform vec4 wind;uniform vec4 walker;uniform vec4 season;uniform vec2 reach;
 varying vec3 vP;varying vec3 vN;varying vec4 vC;varying vec2 vH;varying vec4 vAir;
 ${light}
 void main(){
@@ -32,6 +32,8 @@ void main(){
  if(root.w>25.)paint=min(paint*season.yzw,vec3(1.));
  // winter: straw, bleached and broken down by a quarter, on its upper side a little snow; the lilies have gone under; what stands in the mirror of the crowns is grey twigs
  if(lkSnow.z>0.){float light_=dot(paint,vec3(.30,.50,.20));if(bend>0.){paint=mix(paint,mix(vec3(.44,.40,.29),vec3(.80,.74,.57),clamp(light_*1.5,0.,1.)),.90*lkSnow.z);p.y-=root.w*.24*lkSnow.z;}else if(bend>-.001)p.y-=.45*smoothstep(.15,.85,lkSnow.z);if(root.w>25.)paint=mix(paint,vec3(.47,.43,.41)*(.55+.7*light_),lkSnow.z);}
+ // At the end of what is drawn at all (reach: metres from the eye) stones and stalks have sunk into the ground, over a dozen metres of way: until 2026-12-30 the whole bank stood there from one step to the next.
+ if(root.w<25.){float gone=smoothstep(reach.x,reach.y,distance(root.xy,lkEye.xz));if(gone>0.){if(bend>0.)p.xz=mix(p.xz,root.xy,gone);p.y-=(max(root.w,0.)+.07)*gone;}}
  vP=p;vN=normal.xyz;vC=vec4(paint,color.a);vH=vec2(root.w,bend);vAir=lkAirOf(p);gl_Position=viewProjection*vec4(p,1.);
 }`);
 const fragment=light=>bare(`precision highp float;
@@ -69,11 +71,12 @@ function bodyOf(name,scene,grown,box){
  mesh.setBoundingInfo(new BoundingInfo(new Vector3(box[0]-1,-1.2,box[2]-1),new Vector3(box[1]+1,box[4]??2.2,box[3]+1)));mesh.doNotSyncBoundingInfo=true;mesh.isPickable=false;mesh.receiveShadows=false;mesh.freezeWorldMatrix();mesh.metadata={lookWater:true};return mesh;
 }
 const SEASON=Object.freeze({spring:[.20,1.12,1.14,1.18],summer:[.09,1,1,1],autumn:[.62,1.55,.92,.88],winter:[1.05,1,1,1]});
-export function createWaterBank({scene,light,grown,doubles=null,runBox,focus,wet,options,season='summer'}){
+/** ends: [from where on it sinks into the ground, where nothing of it is left], metres from the eye */
+export function createWaterBank({scene,light,grown,doubles=null,runBox,focus,wet,options,season='summer',ends=[54,69]}){
  const mesh=bodyOf('look-water-bank',scene,grown,runBox);
- const material=new ShaderMaterial('look-water-bank',scene,{vertexSource:vertex(light.glsl),fragmentSource:fragment(light.glsl)},{attributes:['position','root','normal','color'],uniforms:['viewProjection','wind','walker','season','bank','sunWay',...light.names],samplers:[...light.samplers]});
+ const material=new ShaderMaterial('look-water-bank',scene,{vertexSource:vertex(light.glsl),fragmentSource:fragment(light.glsl)},{attributes:['position','root','normal','color'],uniforms:['viewProjection','wind','walker','season','reach','bank','sunWay',...light.names],samplers:[...light.samplers]});
  material.backFaceCulling=false;light.wear(material);const nobody=new Vector3(1e6,0,1e6),now=Float32Array.from(SEASON[season]??SEASON.summer);let want=SEASON[season]??SEASON.summer;
- const bound=material.onBindObservable.add(()=>{const e=material.getEffect(),s=light.sun,f=focus?.()??nobody,w=wet.sunWay;e.setFloat4('wind',s.wind.x,s.wind.y,s.wind.z,s.wind.w);e.setFloat4('walker',f.x,f.y??0,f.z,0);e.setFloat4('season',now[0],now[1],now[2],now[3]);e.setFloat4('bank',options.on('scatter')?1:0,wet.land.film,options.on('rough')?1:0,0);e.setFloat4('sunWay',w.x,w.y,w.z,1-s.night*.6);});
+ const bound=material.onBindObservable.add(()=>{const e=material.getEffect(),s=light.sun,f=focus?.()??nobody,w=wet.sunWay;e.setFloat4('wind',s.wind.x,s.wind.y,s.wind.z,s.wind.w);e.setFloat4('walker',f.x,f.y??0,f.z,0);e.setFloat4('season',now[0],now[1],now[2],now[3]);e.setFloat2('reach',ends[0],ends[1]);e.setFloat4('bank',options.on('scatter')?1:0,wet.land.film,options.on('rough')?1:0,0);e.setFloat4('sunWay',w.x,w.y,w.z,1-s.night*.6);});
  mesh.material=material;
  // The doubles are never seen but in the water: no camera has their layer, the mirror draws its list without asking for layers.
  const twin=doubles?.count?bodyOf('look-water-doubles',scene,doubles,[runBox[0]-40,runBox[1]+40,runBox[2]-40,runBox[3]+40,26]):null;if(twin){twin.material=material;twin.layerMask=0;}

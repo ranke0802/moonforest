@@ -23,9 +23,9 @@ export const ACT3_POSES=Object.freeze({
  besideHer:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[-1,-.03,.20],[-1,.15,.02])),reach:'play',points:both([-1,.12,.34],null),thumbs:both([0,1,0],null)}),
  // The inside of her left wrist held up before her: that is where she tries the water now (c2-water).
  wristUp:Object.freeze({clip:'Idle_Stand',rest:null,seconds:.7,chains:L(limb('Left','arm',[-.90,.44,.12],[.42,1,-.34])),hands:wrists([-58,-12,0],null)}),
- // Halian behind Joachim's back (c2-dart): the short pipe in his fist at his thigh; then the fist before his mouth, the forearm upright, the thumb's side to his face (plays/act3-dart.js).
+ // Halian behind Joachim's back (c2-dart): the short pipe in his fist at his thigh; then the fist before his mouth, the forearm upright, the thumb's side to his face (plays/act3-dart.js); the arm's own lines are those it ends in there, so that nothing jumps when the hand is let go again.
  pipeLow:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-1,.04,-.20],[-1,.22,-.02])),seconds:.8}),
- pipeUp:Object.freeze({clip:'Idle_Stand',rest:null,seconds:1.5,chains:L(limb('Right','arm',[-.80,.62,-.30],[.80,.34,.52])),reach:'play',points:both(null,[.86,.16,.48]),thumbs:both(null,[.10,-1,.12]),grip:Object.freeze({right:Object.freeze([1.05,1.25,.7])})}),
+ pipeUp:Object.freeze({clip:'Idle_Stand',rest:null,seconds:1.5,chains:L(limb('Right','arm',[-.501,.865,-.003],[.83,.07,.554])),reach:'play',points:both(null,[.86,.16,.48]),thumbs:both(null,[.10,-1,.12]),grip:Object.freeze({right:Object.freeze([1.05,1.25,.7])})}),
  // Joachim before the gate that night, when all is over: on his knees and upright, his back to the village (E30/run); eyes: how far they are shut.
  lastStand:Object.freeze({low:true,clip:'Idle_Stand',rest:'all',eyes:.6,bowed:.30,chains:L(back([1,.10,0],[1,.17,.02],[1,.22,.03],[1,.34,.04]),onKnees(),limb('Left','arm',[-1,.10,.24],[-1,.34,-.06]),limb('Right','arm',[-1,.06,-.26],[-1,.26,.06]))}),
  // He has turned to her and holds his left hand out (c2-reach): it sinks by itself.

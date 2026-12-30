@@ -8,7 +8,7 @@ import {ease,lyingHead} from './act4a-parts.js';
 import {wristThere} from './wrist-there.js';
 
 // His wrist, from the mark he lies on [to his left, up, toward his feet]; hers from his wrist [to her left, up, toward her feet]; from: where hers comes from.
-export const HANDS=Object.freeze({his:Object.freeze([.413,.0493,.240]),hers:Object.freeze([.1419,.0467,.0156]),from:Object.freeze([.226,.016,.120]),over:.055});
+export const HANDS=Object.freeze({his:Object.freeze([.413,.0493,.240]),hers:Object.freeze([.0913,.0458,.0016]),from:Object.freeze([.226,.016,.120]),over:.055});
 // Seconds of the first picture: her hand sets out, and is there. rift: how long the dark behind Vivian stays open, how long it takes to close; heads: how far each is turned to the other (radians).
 export const TAKES=Object.freeze({sets:1.05,there:2.35});
 export const DARKNESS=Object.freeze({place:Object.freeze([2.25,1.15]),height:2.55,stays:1.5,shuts:1.9});

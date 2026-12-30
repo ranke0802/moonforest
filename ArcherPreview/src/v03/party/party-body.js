@@ -48,10 +48,13 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  const length=name=>record?.entry.geometry.clipDurations[real(name)]??0;
  // Whose pose this body can take: the warrior's own, and the fencer's (party-fencer.js), each read once.
  function bind(asset){const key=asset.skeletons?.[0];let row=binds.get(key);if(!row){const from=readRig(asset);row={from,retarget:createRetarget(from,rig,{fit:1,hinge:HINGES[spec.id],grip:GRIPS[id]})};binds.set(key,row);}return row;}
- function fadeFrom(seconds=FADE){rising=false;if(memory&&shown){memory.store();fade=span=seconds;}}
+ function fadeFrom(seconds=FADE){rising=false;out=mode==='roll';if(memory&&shown){memory.store();fade=span=seconds;}}
  // Knees to feet: between the two poses the soles would hang in the air; the body is let down until a knee or a sole stands on it (joint, metres over the ground when it does).
  const STANDS=[['LeftToeBase',.033],['RightToeBase',.033],['LeftFoot',.095],['RightFoot',.095],['LeftLeg',.075],['RightLeg',.075]],stands=[];
  function land(node,gone){let low=Infinity;for(let i=0;i<STANDS.length;i++){const joint=stands[i]??=rig.joint(STANDS[i][0])?.node??null;if(joint)low=Math.min(low,jointAt(joint).y-place.y-STANDS[i][1]);}if(low<9){const w=Math.min(1,gone*5);node.position.y-=low*w*w*(3-2*w);}}
+ // Into the roll she goes with a small leap: her feet change their places while nothing stands on them, and no sole is under the ground on the way; nor is one on the way out of it.
+ const LEAP=.05;let out=false;
+ function leap(node,left){let low=Infinity;for(let i=0;i<4;i++){const joint=stands[i]??=rig.joint(STANDS[i][0])?.node??null;if(joint)low=Math.min(low,jointAt(joint).y-place.y-STANDS[i][1]);}node.position.y+=Math.max(0,low<9?-low:0)+(out?0:LEAP*4*left*(1-left));}
  return {
   id,spec,aura,tie(on){tied=on!==false;arm?.set(!tied);},get bareArm(){return arm?.bare===true;},get ready(){return !!record&&!disposed;},get record(){return record;},get root(){return root();},get rig(){return rig;},
   get clip(){return mode==='clip'?clip:null;},get clipTime(){return clipTime;},get mode(){return mode;},place,get yaw(){return yaw;},get height(){return height;},
@@ -99,7 +102,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   stroke(write,{restart=false}={}){if(mode==='stroke'&&clip===write&&!restart)return;fadeFrom();mode='stroke';clip=write;clipTime=0;clipRate=1;},
   get strokeTime(){return mode==='stroke'?clipTime:0;},
   // Her own roll at so many seconds of the controller's clip (the controller goes on moving her); false: this body has none.
-  tumble(seconds){if(!roll)return false;if(mode!=='roll'||seconds<clipTime-.1){fadeFrom();mode='roll';clip=null;}clipTime=seconds;return true;},
+  tumble(seconds){if(!roll)return false;if(mode!=='roll'||seconds<clipTime-.1){fadeFrom();out=false;mode='roll';clip=null;}clipTime=seconds;return true;},
   // Once per rendered frame, after the warrior's own pose is complete.
   // carrier: the node the warrior's model hangs from (jump height, saddle), read when the body follows her.
   // mounted 0..1: how far they are in that saddle (a skirt lies on the horse: ride-cloth.js), while they get on or off.
@@ -140,7 +143,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
    }
    // Broken off in the middle of it (a blow): the cloth lets go of her as the pose changes, not at once.
    if(roll){if(over)loose=FADE;else if(loose>0){loose-=dt;roll.ease(loose/FADE);}record.cloth?.skirt?.wrap?.(roll.wrap,roll.laid);}
-   if(fade>0){const k=fade/span;memory.blend(span>FADE?k*k*(3-2*k):k);if(rising)land(node,1-k);fade=Math.max(0,fade-dt);}
+   if(fade>0){const k=fade/span;memory.blend(span>FADE?k*k*(3-2*k):k);if(rising)land(node,1-k);else if(over||out)leap(node,k);fade=Math.max(0,fade-dt);}
    node.computeWorldMatrix(true);
   },
   // Life (living-face.js), then cloth (cloth-trail.js), on the finished pose of this frame, whoever wrote it: the party asks for both after its

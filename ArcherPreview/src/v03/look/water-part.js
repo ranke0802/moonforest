@@ -29,6 +29,8 @@ function waders(ctx,keep,find,now,box){
  map.wading=said.wading=wading;const waterAt=(x,z)=>{const w=wading.at(x,z);return w&&w.deep>.03?w.y:-Infinity;};ground.waterAt=waterAt;
  keep({dispose(){splash.dispose();wading.dispose();if(map.wading===wading)map.wading=null;if(scene.metadata?.wading===wading)scene.metadata.wading=null;if(ground.waterAt===waterAt)delete ground.waterAt;}});return {wading,splash};
 }
+/** The forest's thread of water: its middle, from how far it is drawn at all, over which metres it comes out of the ground. */
+export const THREAD=Object.freeze({x:25,z:-32,seen:66,ends:Object.freeze([34,48])});
 export function createWater(ctx){
  const {scene,map,options,weather}=ctx,own=[],keep=x=>(own.push(x),x),engine=scene.getEngine(),heightAt=(x,z)=>map.terrain.heightAt(x,z);
  const wet=waterGround(ctx);own.push({dispose:()=>wet.release()});
@@ -38,10 +40,10 @@ export function createWater(ctx){
  // The water's clock, for everything that moves in it. Set back every ten minutes: the shaders keep their fine steps.
  let time=0,on=true;const now=()=>time,tick=(dt,wading)=>{time+=dt;if(time>600){time-=600;wading?.back(600);}};
  if(!run){
-  const well=map.mapId==='village'?wellWater(ctx,wet,keep):null,edge=wet.thread?keep(createWaterBank({scene,light:ctx.light,grown:growBank(planThread(RILL,heightAt),{light:ctx.touch}),runBox:[...wet.box,3],focus:ctx.focus,wet,options,season:ctx.season})):null,feet=wet.thread?waders(ctx,keep,threadFinder(RILL,heightAt),now,wet.box):null;
-  // The stones and the grass of the thread are drawn within forty metres of it.
+  const well=map.mapId==='village'?wellWater(ctx,wet,keep):null,edge=wet.thread?keep(createWaterBank({scene,light:ctx.light,grown:growBank(planThread(RILL,heightAt),{light:ctx.touch}),runBox:[...wet.box,3],focus:ctx.focus,wet,options,season:ctx.season,ends:THREAD.ends})):null,feet=wet.thread?waders(ctx,keep,threadFinder(RILL,heightAt),now,wet.box):null;
+  // The stones and the grass of the thread are drawn within sixty-six metres of its middle; by then they have sunk into the ground (water-bank.js ends).
   return {wet,well,edge,wading:feet?.wading??null,ready:compiled(scene,[well?.mesh,edge?.mesh,feet?.splash.mesh]),season(name){edge?.season(name);},show(v){on=v;worn?.[v?'on':'off']();if(!v){if(well)well.mesh.isVisible=false;if(edge)edge.mesh.isVisible=false;if(feet)feet.splash.mesh.isVisible=false;}},
-   update(dt){if(!on)return;tick(dt,feet?.wading);wet.update(dt);well?.update(dt);edge?.update(dt);if(feet){feet.wading.update(dt);feet.splash.update();}const e=scene.activeCamera?.globalPosition;if(edge&&e){const dx=e.x-25,dz=e.z+32;edge.mesh.isVisible=dx*dx+dz*dz<2500;}},
+   update(dt){if(!on)return;tick(dt,feet?.wading);wet.update(dt);well?.update(dt);edge?.update(dt);if(feet){feet.wading.update(dt);feet.splash.update();}const e=scene.activeCamera?.globalPosition;if(edge&&e){const dx=e.x-THREAD.x,dz=e.z-THREAD.z;edge.mesh.isVisible=dx*dx+dz*dz<THREAD.seen**2;}},
    cost:()=>({draws:(well?1:0)+(edge?.mesh.isVisible?1:0)+(feet?.splash.mesh.isVisible?1:0),triangles:(well?24:0)+(edge?.mesh.isVisible?edge.triangles:0)+(feet?.splash.mesh.isVisible?feet.splash.triangles:0),textureMB:.09}),dispose:free};
  }
  // The old stream: hidden while the new one stands, or in the new land not made at all until somebody wants it back (great-plains-decor.js).
@@ -68,7 +70,7 @@ export function createWater(ctx){
   const shapeMap=keep(new RawTexture(picture.data,picture.width,picture.height,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Texture.BILINEAR_SAMPLINGMODE));shapeMap.name='look-water-stream';shapeMap.wrapU=shapeMap.wrapV=Texture.CLAMP_ADDRESSMODE;material.setTexture('shapeMap',shapeMap);
   const mesh=body.mesh=keep(new Mesh('look-water-stream',scene)),data=new VertexData();data.positions=shape.positions;data.uvs=shape.uvs;data.indices=shape.indices;data.applyToMesh(mesh,false);
   mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=false;mesh.checkCollisions=false;mesh.freezeWorldMatrix();mesh.alphaIndex=-400;mesh.metadata={lookWater:true};mesh.isVisible=false;
-  const bank=body.bank=keep(createWaterBank({scene,light:ctx.light,grown,doubles,runBox:wet.box,focus:ctx.focus,wet,options,season:turned??ctx.season})),mirror=body.mirror=keep(createWaterMirror({scene,engine,map,options,touch:ctx.touch,face:wet}));bank.mesh.isVisible=false;
+  const bank=body.bank=keep(createWaterBank({scene,light:ctx.light,grown,doubles,runBox:wet.box,focus:ctx.focus,wet,options,season:turned??ctx.season,ends:ctx.touch?[26,37]:[54,69]})),mirror=body.mirror=keep(createWaterMirror({scene,engine,map,options,touch:ctx.touch,face:wet}));bank.mesh.isVisible=false;
   body.plan=plan;body.triangles=shape.indices.length/3;body.textureMB=+((picture.data.length+128*128*4*1.33+256*16+512*8)/1048576).toFixed(2);mirror.still.push(bank.mesh);if(bank.twin)mirror.still.push(bank.twin);
   const bound=material.onBindObservable.add(()=>{
    const e=material.getEffect(),cam=scene.activeCamera,way=wet.sunWay,shut=clamp(weather.cloud/.74),night=ctx.sun.night;

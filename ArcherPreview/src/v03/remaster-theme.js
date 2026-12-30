@@ -11,6 +11,7 @@ import {Color3,Vector2,Vector3,Vector4} from '@babylonjs/core';
 import {SKY_HORIZON} from '../sky.js';
 import {setText} from '../dom-write.js';
 import {plainsRenderRange} from '../plains-view-distance.js';
+import {followVillageVista,villageVistaShare} from '../outdoor-vista.js';
 import {t} from './i18n.js';
 
 export const V03_REMASTER_KEY='moonforest:v03-remaster:v1';
@@ -51,10 +52,13 @@ export function timePhaseForHour(hour){
   return 'dusk';
 }
 
+const BELOW=.1;   // sin(.1*pi)*.54-.12: far enough down for both
 export function moonDirectionForHour(hour,out){
   const h=wrapHour(hour);
-  const u=((h+24-18)%24)/12; // 18:00 -> 0 (east rise), 00:00 -> 0.5 (high), 06:00 -> 1 (west set)
-  if(u>1){
+  // 18:00 -> 0 (east rise), 00:00 -> 0.5 (high), 06:00 -> 1 (west set). It comes up from below the land and goes down behind it (BELOW of its way more at either end):
+  // until 2026-12-30 it went out like a lamp seven degrees over the mountains, at the stroke of six.
+  const v=((h+24-18)%24)/12,u=v>2-BELOW?v-2:v;
+  if(u>1+BELOW){
     if(out){out[0]=0;out[1]=-1;out[2]=0;return out;}
     return [0,-1,0];
   }
@@ -69,7 +73,7 @@ export function moonDirectionForHour(hour,out){
 export function sunDirectionForHour(hour,out){
   const h=wrapHour(hour);
   const u=(h-5.8)/12.6; // 05:48 sunrise (east) -> 12:06 high -> 18:24 sunset (west)
-  if(u<0||u>1){
+  if(u<-BELOW||u>1+BELOW){
     if(out){out[0]=0;out[1]=-1;out[2]=0;return out;}
     return [0,-1,0];
   }
@@ -754,7 +758,7 @@ export function createV03Remaster({
     chip.setAttribute('aria-label',`${clockText} · ${weatherLabel}`);
   }
 
-  let disposed=false,lastVistaScale=1,lastDemandVista=1,lastCaveApproach=0,lastMountainKey='',lastBgOutlines=null;
+  let disposed=false,lastVistaScale=1,lastVistaStep=1,lastDemandVista=1,lastCaveApproach=0,lastMountainKey='',lastBgOutlines=null;
   let meadow=null,weatherFx=null,caveSanctuary=null,cavePlatforms=null;
   const listeners=new Set();
 
@@ -791,8 +795,10 @@ export function createV03Remaster({
       targetEnd=lerp(targetEnd,fogE,clock.fog);
     }
     if(clock.rain>0.005){
-      const rainStartCap=world.mapId==='village'&&world.villageVistaScale>1.05?108:68;
-      const rainEndCap=world.mapId==='village'&&world.villageVistaScale>1.05?205:158;
+      // (goes over with the road out to the north gate, as everything else there: until 2026-12-30 it jumped by forty metres within one step)
+      const open=villageVistaShare(world);
+      const rainStartCap=68+40*open;
+      const rainEndCap=158+47*open;
       const rainS=Math.min(baseStart,rainStartCap);
       const rainE=Math.min(baseEnd,rainEndCap);
       targetStart=lerp(targetStart,rainS,clock.rain);
@@ -1052,23 +1058,28 @@ export function createV03Remaster({
 
   function updateVillageNorthVista(playerPos,state){
     if(world.mapId!=='village'||world.cave||!state?.active){
-      if(world.villageVistaScale&&world.villageVistaScale!==1){world.villageVistaScale=1;lastVistaScale=1;lastDemandVista=1;}
+      if(world.villageVistaScale&&world.villageVistaScale!==1){world.villageVistaScale=1;lastVistaScale=1;lastVistaStep=1;lastDemandVista=1;}
       return;
     }
     const pz=Number.isFinite(playerPos?.z)?playerPos.z:0;
     // Smoothly widen north-gate fog (up to 1.75x) while plainsRenderRange caps scenery cull
     // expansion on mobile so the lookout hill never clips into fog without exploding triangles.
-    // Quantize to 0.05 steps (15 steps) to avoid churning visibility/demand every meter walked.
+    // The air, the far dots and the height of the mountains follow every step she takes (author 2026-12-30, "원경이 깜빡거림": until then they went in 15 jumps of two metres of way each); only what is
+    // counted anew for it, which cells are drawn and which models are fetched, goes on in steps of 0.05.
     const tNorm=Math.max(0,Math.min(1,(pz-26)/34));
     const smooth=tNorm*tNorm*(3-2*tNorm);
-    const next=Math.round((1+smooth*0.75)*20)/20;
+    const next=Math.round((1+smooth*0.75)*800)/800;
     if(next===lastVistaScale)return;
     lastVistaScale=next;
     world.villageVistaScale=next;
     applyOutdoorFog(world.scene,state);
+    followVillageVista(world);
+    const step=Math.round(next*20)/20;
+    if(step===lastVistaStep)return;
+    lastVistaStep=step;
     if(world.villageVisibility)world.villageVisibility.timer=0;
-    if(Math.abs(next-lastDemandVista)>=0.15||(next===1&&lastDemandVista!==1)||(next>=1.75&&lastDemandVista<1.75)){
-      lastDemandVista=next;
+    if(Math.abs(step-lastDemandVista)>=0.15||(step===1&&lastDemandVista!==1)||(step>=1.75&&lastDemandVista<1.75)){
+      lastDemandVista=step;
       world.villageStreaming?.demand?.invalidate?.();
     }
   }
@@ -1083,7 +1094,8 @@ export function createV03Remaster({
     const dist=Math.hypot(px-28,pz+43);
     const tNorm=Math.max(0,Math.min(1,(28-dist)/21));
     const smooth=tNorm*tNorm*(3-2*tNorm);
-    const next=Math.round(smooth*20)/20;
+    // With every step, not in twenty jumps: the colour of the air is worked out from it (look/sky-light.js).
+    const next=Math.round(smooth*800)/800;
     if(next===lastCaveApproach)return;
     lastCaveApproach=next;
     state.caveApproach=next;
@@ -1264,7 +1276,7 @@ export function createV03Remaster({
     onMapChanged(){
       if(!world?.cave)sound?.prepare?.();
       clearTonePulse();
-      world.villageVistaScale=1;lastVistaScale=1;lastDemandVista=1;lastCaveApproach=0;lastMountainKey='';lastChipKey='';lastBgOutlines=null;
+      world.villageVistaScale=1;lastVistaScale=1;lastVistaStep=1;lastDemandVista=1;lastCaveApproach=0;lastMountainKey='';lastChipKey='';lastBgOutlines=null;
       const st=world?.scene?.metadata?.v03Remaster;if(st)st.caveApproach=0;
       meadow?.onMapChanged?.();
       weatherFx?.onMapChanged?.();

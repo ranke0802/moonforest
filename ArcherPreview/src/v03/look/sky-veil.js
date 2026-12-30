@@ -54,7 +54,7 @@ export function createVeil({least=VEIL.least}={}){
   const vx=x-ex,vz=z-ez,wx=trees[o]-ex,wz=trees[o+2]-ez,l=vx*vx+vz*vz,s=l>0?max(0,min(1,(wx*vx+wz*vz)/l)):0,dx=wx-vx*s,dz=wz-vz*s;return dx*dx+dz*dz<reach*reach;
  };
  return {
-  get share(){return share;},get list(){return list;},get count(){return n;},
+  get share(){return share;},get list(){return list;},get count(){return n;},/* the trees themselves, eight numbers each, or null: what a lens of a talk keeps clear of (lens-things.js) */get spots(){return trees;},
   // goes up whenever any share has moved: whoever keeps lists of his own looks here first
   get changed(){return changed;},
   trees(spots,c=spots?spots.length/8:0){

@@ -4,8 +4,8 @@ const deg=v=>v*Math.PI/180;
 export const ACT3_SETS=Object.freeze({
  // The evening before the full moon (c2-water), where she could not get the water right half a year ago (stage.js kettle: the same place, the pot over its fire beside her). evening: from the yard, the lamp of the stall and
  // the sky over its roof. pair: the two of them near.
- potEve:Object.freeze({at:{x:-4.92,z:-2.36},yaw:APOTHECARY.yaw,side:1,people:{e:[-.52,0,46],n:[.50,.05,-66]},look:{e:'n',n:'e'},cams:{
-  evening:{eye:[-.75,4.7,1.12],aim:[-.02,0,1.62],drift:.03},pair:{eye:[-.02,2.60,1.62],aim:[.02,0,1.18],drift:.03}}}),
+ potEve:Object.freeze({at:{x:-4.92,z:-2.36},yaw:APOTHECARY.yaw,side:1,play:'act3-eve',people:{e:[-.52,0,46],n:[.50,.05,-66]},look:{e:'n',n:'e'},cams:{
+  evening:{eye:[-.75,4.7,1.12],aim:[-.02,0,1.62],moon:[187,21],drift:.03},pair:{eye:[-.02,2.60,1.62],aim:[.02,0,1.18],drift:.03}}}),
  // The last evening (c2-promise): outside the gate, the road down to the plains, the cherries beside it bare. gateway: from inside the gatehouse, its timber dark on both sides, the two of them small before
  // the road. boughs: with a long lens, over their shoulders into the bare trees. hands: from behind, at the height of the two hands between them (plays/act3-hands.js).
  road:Object.freeze({at:{x:-.3,z:61.2},clear:12,yaw:deg(0),out:deg(0),side:1,play:'act3-hands',people:{e:[.33,0,0],j:[-.33,0,0]},pose:{e:'besideHim',j:'besideHer'},look:{e:'out',j:'out'},cams:{
@@ -14,9 +14,9 @@ export const ACT3_SETS=Object.freeze({
   // Both faces, from the road.
   both:{eye:[.16,2.20,1.52],aim:[.02,0,1.40],drift:.02}}}),
  // He asks, and looks out at the road again; two steps behind him, at his right shoulder, Halian (c2-dart, plays/act3-dart.js). behind: from before Joachim, past his face at the edge to the one he trusts his back
- // to. neck: from there, as it strikes.
+ // to. j: his face, and behind his shoulder that one. struck: nearer, as it strikes: his face, his hand on its way to his neck, and the pipe behind him going down again.
  dart:Object.freeze({at:{x:-.3,z:61},yaw:deg(0),out:deg(-14),side:1,play:'act3-dart',people:{j:[0,1.4,0],h:[-.45,-.45,14]},pose:{h:'pipeLow'},look:{j:'out',h:'j'},cams:{
-  behind:{eye:[-.81,2.93,1.53],aim:[-.03,.03,1.47],fov:.42,drift:.01},jback:{eye:[.42,-.22,1.66],aim:[-.02,1.42,1.50],drift:.03}}}),
+  behind:{eye:[-.81,2.93,1.53],aim:[-.03,.03,1.47],fov:.42,drift:.01},j:{eye:[-.42,2.74,1.60],aim:[-.12,1.40,1.47],drift:.02},struck:{eye:[-.32,3.02,1.52],aim:[-.10,1.40,1.42],fov:.52,drift:.03}}}),
  // She runs to him (c2-reach, plays/act3-reach.js): he on his knees where he fell (fallen), turned to the village; hand: close behind his hand; apart: from the side, both of them and what lies between.
  reach:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),out:deg(0),side:1,clear:40,play:'act3-reach',sword:[.62,.95,-64],people:{j:[0,.5,180],e:[-.26,-9,0]},pose:{j:'reachesBack',e:'runsReaching'},look:{j:'e',e:'j'},cams:{
   hand:{eye:[-.80,3.0,.50],aim:[-.02,-1.94,1.11],drift:0},apart:{eye:[-5.6,-.9,.92],aim:[0,-1.05,.70],drift:.02}}}),

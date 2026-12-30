@@ -78,9 +78,9 @@ async function playTo(g,last='E25/wake',{who=null}={}){
   }else if(key==='E25/herbs'){
    if(who&&g.party.active!==who){await g.wait(()=>g.party.swap(who)!==false,2);await g.frames(30);}
    const i=[0,1,2].find(i=>!g.story.log.snapshot().done.includes('herb-'+(i+1)));const way=await g.walk(STREAM.herbs[i],{near:.9});assert.ok(way.there,'to plant '+(i+1));assert.ok(await g.wait(()=>g.story.near,3),'the plant is in reach');const at={x:p.x,z:p.z};g.press('KeyE');
-   assert.ok(await g.wait(()=>g.key()!==key||g.story.log.snapshot().done.includes('herb-'+(i+1)),16),'plant '+(i+1)+' is dug');seen.herbs.push({i,...way,kneels:flat(p,STREAM.herbs[i]),stepped:flat(p,at),chat:g.chat.id,free:!g.api.input.suspended});tell('plant',seen.herbs.at(-1));
+   assert.ok(await g.wait(()=>g.key()!==key||g.story.log.snapshot().done.includes('herb-'+(i+1)),16),'plant '+(i+1)+' is dug');seen.herbs.push({i,...way,kneels:flat(p,STREAM.herbs[i]),stepped:flat(p,at),chat:g.chat.id,free:!g.api.input.suspended,gap:g.ally().gap});tell('plant',seen.herbs.at(-1));
   }else if(key==='E25/rain'){
-   seen.back=await g.walk(STREAM.seat,{stop:()=>g.director.active||g.story.dialogueOpen,near:.5});tell('back',seen.back);assert.ok(seen.back.there);assert.ok(await g.wait(()=>g.story.dialogueOpen,16),'the picture under the oak');seen.said[key]=await g.read();await g.wait(()=>g.key()!==key&&!g.director.active,16);await g.frames(20);seen.oak={x:p.x,z:p.z,horse:g.ride.phase,free:!g.api.input.suspended};tell(seen.oak);
+   seen.back=await g.walk(STREAM.seat,{stop:()=>g.director.active||g.story.dialogueOpen,near:.5});tell('back',seen.back);assert.ok(seen.back.there);assert.ok(await g.wait(()=>g.story.dialogueOpen,16),'the picture under the oak');seen.said[key]=await g.read();await g.wait(()=>g.key()!==key&&!g.director.active,16);await g.frames(20);seen.oak={x:p.x,z:p.z,horse:g.ride.phase,free:!g.api.input.suspended,gap:g.ally().gap};tell(seen.oak);
   }else if(key==='E25/back'){
    /* a record that is opened far from it: another one is called */const made=g.horses.length,near=flat(p,STREAM.horse)<30;assert.ok(await g.mount(),'up again');if(near)assert.equal(g.horses.length,made,'on the one that has waited, no other is called');seen.home=await g.walk({x:-60,z:-20},{near:3});tell('home',seen.home);assert.ok(seen.home.there);assert.equal(g.ride.phase,'mounted');g.trip('village');
   }else assert.fail('what to do at '+key);
@@ -96,7 +96,7 @@ test('from the first word in the village to the way home: on the horse to the st
  assert.ok(flat(seen.bank,STREAM.bank)<2.5&&seen.bank.free&&seen.bank.horse==='waiting');assert.equal(water(seen.bank.x,seen.bank.z),null,'dry');
  // Through the water, to the knee, there and back; the plants are near each other.
  const [first,second,third]=seen.herbs;assert.ok(first.wet>4&&first.deep>.25&&first.deep<.4,'over: '+first.wet);assert.ok(second.wet===0&&third.wet===0&&second.seconds<6&&third.seconds<6);assert.ok(seen.back.wet>4&&seen.back.deep<.4,'and back');
- for(const plant of seen.herbs){assert.ok(Math.abs(plant.kneels-GATHER.reach)<.08,'she kneels before it: '+plant.kneels);assert.ok(plant.stepped<1);assert.ok(plant.free,'and is free again');}
+ for(const plant of seen.herbs){assert.ok(Math.abs(plant.kneels-GATHER.reach)<.08,'she kneels before it: '+plant.kneels);assert.ok(plant.stepped<1);assert.ok(plant.free,'and is free again');assert.ok(plant.gap<4.5,'the other one has waded over too: '+plant.gap);}assert.ok(seen.oak.gap<3);
  assert.equal(first.chat,'c2-wade');assert.equal(third.chat,'c2-wind');
  // The grass gives way round each of the three.
  for(const p of STREAM.herbs)assert.ok(g.low.some(q=>flat(p,q)<.05&&q.r>=.4),'low grass round '+p.x);

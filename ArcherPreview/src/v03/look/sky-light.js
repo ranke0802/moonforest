@@ -10,7 +10,7 @@ import * as options from './options.js';
 import {LOOK_LIGHT_GLSL,LOOK_SAMPLERS,LOOK_UNIFORMS} from './sky-glsl.js';
 import {createTile,turnTile} from './sky-tile.js';
 
-const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,lin=v=>Math.pow(Math.max(0,v),2.2),smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
+const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,lin=v=>Math.pow(Math.max(0,v),2.2),smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 // Directions spread evenly over the ball.
 const N=60,DIRS=new Float32Array(N*3);for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*2.399963;DIRS[i*3]=Math.cos(a)*r;DIRS[i*3+1]=y;DIRS[i*3+2]=Math.sin(a)*r;}
 // What the ground throws back: turf and earth, linear.
@@ -48,7 +48,7 @@ export function createSkyLight({scene,camera,map}){
   low:0,                                  // 0 at noon and in the night, 1 with the sun low (morning, evening)
   night:0,
  },time={hour:10},weather={kind:'clear',cloud:0,rain:0,fog:0,wet:0,snow:0};
- const u=Object.fromEntries(LOOK_UNIFORMS.map(name=>[name,new Vector4()])),tile=createTile(scene),white=RawTexture.CreateRGBATexture(new Uint8Array([255,255,255,0]),1,1,scene,false,false),worn=new Map(),state={glow:[0,0,0]},E=new Float32Array(12),horizon=[.6,.75,.85],seen=new Int32Array(12),sunPlace=new Vector3(),moonPlace=new Vector3(),given=new Vector3();
+ const u=Object.fromEntries(LOOK_UNIFORMS.map(name=>[name,new Vector4()])),tile=createTile(scene),white=RawTexture.CreateRGBATexture(new Uint8Array([255,255,255,0]),1,1,scene,false,false),worn=new Map(),state={glow:[0,0,0]},E=new Float32Array(12),horizon=[.6,.75,.85],seen=new Int32Array(16),sunPlace=new Vector3(),moonPlace=new Vector3(),given=new Vector3();
  // Snow: how deep it lies, how thick it falls, winter. What the story or the page asks for stands in ask and to; the numbers go there by themselves.
  // bare: which crowns have lost their leaves, 0 none, 1 the cherries (autumn: trees-draw.js), 2 all but the firs.
  const snow={lie:0,fall:0,winter:0,melting:0,ask:0,to:-1,cold:0,bare:0};
@@ -60,6 +60,8 @@ export function createSkyLight({scene,camera,map}){
  let turning=0;const shadeOfTrees=at=>{clearTimeout(turning);const now=()=>{if(!disposed)turnTile(tile,snow.cold?Math.atan2(-sun.toward.z,-sun.toward.x):NaN);};if(at)now();else turning=setTimeout(now,120);};
  const lay=(v,at=false)=>{v=clamp(v);if(at){snow.lie=v;snow.to=-1;}else snow.to=v;};
  let clock=0,gust=0,drift=0,shade=white,fresh=true,disposed=false,stamp=-1,year=0,toYear=0;
+ // How far she is on the village's road out to the plains, 0..1: there the night grows as light as it is on the other side, so that nothing jumps at the border.
+ const outside=()=>map?.mapId==='village'?clamp(((map.villageVistaScale??1)-1)/.75):0;
  // Whether a number has moved by a step since the colours were last worked out. No text is put together for it: this is asked every frame.
  const moved=(i,v)=>{v|=0;if(seen[i]===v)return false;seen[i]=v;return true;};
  // A painted light of the sky on the side the real one comes from, as high as the hour has it.
@@ -69,7 +71,7 @@ export function createSkyLight({scene,camera,map}){
  function colours(st){
   const s=st?.sunTint??[1.06,1.03,.94],a=st?.shadowTint??[.62,.81,.92],g=st?.groundShadowTint??[.47,.62,.78],night=st?.skyNight??0,cloud=clamp((st?.cloudIntensity??0)/.74),fc=scene.fogColor,sky=options.on('skylight');
   // Out of doors the road and its edge have to be read ten steps ahead at night (main, 2026-12-30; the forest's night was right as it is): land and wood get more of the moon there, the sky stays.
-  const moon=1+night*(MOON[map?.mapId]??0),cold=snow.winter,white=snow.lie*(options.on('snow')?1:0),
+  const moon=1+night*lerp(MOON[map?.mapId]??0,MOON['great-plains'],outside()),cold=snow.winter,white=snow.lie*(options.on('snow')?1:0),
    lit=[lin(s[0])*1.06*moon,lin(s[1])*1.04*moon,lin(s[2])*1.04*moon];
   // winter: a pale sun, rose and not orange in the evening; on white ground the summer's gold looked like sand
   if(cold>0){const m=(.2126*lit[0]+.7152*lit[1]+.0722*lit[2])*.97;for(let i=0;i<3;i++)lit[i]+=(m*ROSE[i]-lit[i])*.42*cold;}
@@ -106,7 +108,7 @@ export function createSkyLight({scene,camera,map}){
   u.lkSkyX.w=rain;u.lkSkyY.w=fog;
   u.lkAirAt.z=.90+.07*fog;u.lkAirAt.y=6;u.lkAirAt.w=sun.low;
   const c=scene.imageProcessingConfiguration;u.lkOut.set(c?.exposure??1.15,(c?.contrast??1.08)-1,options.on('softshadow')?1:0,weather.wet);
-  u.lkCloud.w=.42*(1-night*.8)*smooth(.95,.25,cloud)*(map?.mapId==='great-plains'?1:map?.mapId==='village'?.8:.5);
+  u.lkCloud.w=.42*(1-night*.8)*smooth(.95,.25,cloud)*(map?.mapId==='great-plains'?1:map?.mapId==='village'?lerp(.8,1,outside()):.5);
  }
  // Uniforms stay in a program from one drawing to the next: each program gets them once a frame, however many things are drawn with it. Pictures have to be named every time.
  function bind(effect){
@@ -134,6 +136,8 @@ export function createSkyLight({scene,camera,map}){
   if(scene.fogColor)sun.haze.copyFrom(scene.fogColor);sun.hazeStart=scene.fogStart;sun.hazeEnd=scene.fogEnd;
   const t=st?.sunTint;let turned=fresh||stamp!==options.stamp();if(t){if(moved(0,t[0]*400))turned=true;if(moved(1,t[1]*400))turned=true;if(moved(2,t[2]*400))turned=true;}
   if(moved(3,weather.cloud*50))turned=true;if(moved(4,weather.rain*50))turned=true;if(moved(5,weather.fog*50))turned=true;if(moved(6,weather.wet*20))turned=true;if(moved(7,time.hour*20))turned=true;if(moved(8,snow.winter*40))turned=true;if(moved(9,snow.fall*25))turned=true;if(moved(10,snow.lie*25))turned=true;
+  // the air changes with the place, too: on the forest's last steps to the cave (remaster-theme.js updateForestCaveApproach) and on the road out of the village, which leads into the light of the plains. By less than one shade of a screen at a time.
+  {const c=scene.fogColor;if(c){if(moved(11,c.r*500))turned=true;if(moved(12,c.g*500))turned=true;if(moved(13,c.b*500))turned=true;}if(moved(14,outside()*100))turned=true;}
   {const show=options.on('snow')?1:0,over=map?.sky?.lookSky;if(over){over.z=options.lookOn()?snow.winter:0;over.w=options.lookOn()?snow.fall*show:0;}u.lkSnow.set(snow.lie*show,snowDepth(snow.lie)*show,snow.winter,snow.fall*show);}
   if(turned){fresh=false;stamp=options.stamp();colours(st);}
   // the painted wood turns with the year (sky-far.js), as slowly as the trees near by do

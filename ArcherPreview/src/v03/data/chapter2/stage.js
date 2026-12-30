@@ -26,13 +26,13 @@ export const STAGE_SETS=Object.freeze({
  // Inside the gate, on the road, clear of its open leaves (the gatehouse of 2026-12-24 stands at z 55.2 and they swing in to 52: until then a
  // leaf stood between the two of them, and the next scene was filmed from inside it): the evening of the first fight. His hurt arm is the left, on the far side from the
  // camera: she kneels there (act1.js), and both faces are seen over it.
- /* out: where the sun of her first evening goes down */gate:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(0),out:deg(-121),side:1,people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},cams:{ej:{eye:[.30,-.95,1.02],aim:[-.10,.52,.70],drift:.03},
+ /* out: where the sun of her first evening goes down (hung there for `dusk`: plays/sky-hung.js) */gate:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(0),out:deg(-121),side:1,play:'sky-only',people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},cams:{ej:{eye:[.30,-.95,1.02],aim:[-.10,.52,.70],drift:.03},
   // The ribbon on his left arm: over her shoulder with his face, then past the arm to hers.
   ribbon:{eye:[-.92,-.46,.74],aim:[.30,.40,.62],drift:.02},ribbon2:{eye:[-.72,-.80,.86],aim:[.30,.38,.66],drift:.02},
   // Her hands on the wound: past her, both of them whole. The common one stood behind his shoulder plate here.
   hands:{eye:[-.62,-.86,1.12],aim:[.14,.30,.64],drift:.02},
   // Both of them against the low sun (c2-meet).
-  dusk:{eye:[3.72,1.44,1.02],aim:[-.2,.32,1.00],drift:.01}}}),
+  dusk:{eye:[3.72,1.44,1.02],aim:[-.2,.32,1.00],drift:.01,sun:Object.freeze([-121,8.3])}}}),
  gateHalian:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(180),side:1,people:{j:[1.2,.2,-70],e:[.1,.5,-60],h:[-1.3,-.2,75]},look:{e:'h',j:'h',h:'j'},cams:{boots:{eye:[-2.25,-1.15,.50],aim:[-.95,.05,.14],drift:.02}}}),
  // The palisade at night: before the gate, looking out.
  gateNight:Object.freeze({at:{x:-1.0,z:60.2},yaw:deg(0),out:deg(0),side:1,clear:16,people:{e:[.55,0,-70],j:[-.55,.1,70]},look:{e:'j',j:'e'}}),
@@ -57,6 +57,8 @@ export const STAGE_SETS=Object.freeze({
   // From outside, over the points of the palisade, the moon beside the roof (cams {moon}: plays/act12-moon.js hangs it there).
   // Every other picture up here is taken from inside or over the rails: none of them may cut the two in half.
   cams:{moonwide:{eye:[-3.55,6.1,-1.35],aim:[1.05,1.12,1.95],drift:.01,moon:Object.freeze([113,30])},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},two:{eye:[.12,1.95,1.62],aim:[0,0,.72],drift:.02},hands:{eye:[.10,.98,1.12],aim:[-.02,.08,.62],drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},
+   // As they talk on their feet: from the air before the tower, over the rail, the village behind them; nothing stands before either (the author 2026-12-30: "컷씬 중에 물체에 가리는건 최대한 지양해줘"). moonwide is for a moment without words.
+   stand:{eye:[-.05,2.9,1.75],aim:[-.05,0,1.40],fov:.5,drift:.02},
    // Seated, both faces near, neither looking at the other (c2-moon "평생이면요?").
    both:{eye:[-.05,1.14,1.02],aim:[-.05,0,.83],drift:.02},
    // Seated: past her to him, his face, hers.

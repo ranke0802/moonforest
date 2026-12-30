@@ -141,7 +141,7 @@ export const ACT3=Object.freeze({
   ["요아힘",0,"할리안! 뒤는 괜찮아?","Halian! How’s the rear?","ハリアン！後ろは大丈夫か！","哈利安！后面没事吧？","Halian! Phía sau ổn chứ?"],
   {cam:"behind",h:{look:"j"}},
   ["할리안",0,"…어.","…Yeah.","…ああ。","……嗯。","…Ừ."],
-  {cam:"jback",sound:"dart",flash:1,j:{face:"pain",pose:"hit"}},
+  {cam:"struck",sound:"dart",flash:1,j:{face:"pain",pose:"hit"}},
   ["요아힘",0,"…목에, 뭐가…","…My neck… something…","…首に、何か…","……脖子上……有什么……","…Cổ tôi… có cái gì…"],
  ],
  // Over the last fight he has, in his own head (party/party-chat.js).

@@ -38,7 +38,8 @@ export function plainsRenderRange(world,touch=world.touchDevice){
       const baseFogE=touch?162/base.fogEnd:205/base.fogEnd;
       const vistaFog=vista>1?1+(vista-1)*(touch?0.62:0.55):1;
       const baseCull=touch?100/base.cellCull:134/base.cellCull;
-      const vistaCull=vista>1?1+(vista-1)*(touch?0.04:0.20):1;
+      // Which cells are drawn goes on in steps of 0.05 (each is counted anew); the air follows every step (remaster-theme.js updateVillageNorthVista).
+      const step=Math.round(vista*20)/20,vistaCull=step>1?1+(step-1)*(touch?0.04:0.20):1;
       // At the gate the air is that of the plains (0.4, 2026-12-29): there it ended 60 to 80 m farther off, and the whole
       // distance turned clearer in the moment of crossing. The road out leads from the one to the other.
       const share=Math.min(1,(vista-1)/.75),far=normalizePlainsViewDistance(world.plainsViewDistance),fogS=baseFogS*vistaFog,fogE=baseFogE*vistaFog;

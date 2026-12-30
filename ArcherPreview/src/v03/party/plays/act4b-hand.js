@@ -11,7 +11,7 @@ import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {m} from '../pose-parts.js';
 import {clayLamp} from './act12-things.js';
-import {ease,softLights} from './act4a-parts.js';
+import {ease,handOf,softLights} from './act4a-parts.js';
 
 // Her two wrists from the middle of his hand, in her own frame [to that wrist's side, up, ahead] (as at the gate, act3-farewell.js HELD; its own here).
 export const HOLDS=Object.freeze({left:Object.freeze([.056,.040,-.070]),right:Object.freeze([.080,.036,-.004]),middle:.62});
@@ -28,7 +28,7 @@ export function stirring(t,late=0){let v=0;for(const s of STIRS){const u=t-s.at-
 export function firstBreath(t){const b=WAKES.breath;return b.rise*span(t,b.at,b.at+b.up)*(1-span(t,b.at+b.up+.35,b.at+b.up+.35+b.down));}
 
 export default function make(stage,set){
- const at=role=>stage.people.get(role),to={left:new Vector3(),right:new Vector3()},P=new Vector3(),turn=new Quaternion(),flame=new Vector3();
+ const at=role=>stage.people.get(role),to={left:new Vector3(),right:new Vector3()},P=new Vector3(),turn=new Quaternion(),world=new Quaternion(),back=new Quaternion(),axis=new Vector3(),hand=handOf(),flame=new Vector3();
  let lamp=null,glow=null,time=0,skin=null,shape=null,bent=false,tried=false;
  // From the joint of his chest, in the way he lies (act3-farewell.js onHim).
  const onHim=([head,up,own],out)=>{const j=at('j'),n=j?.rig?.find(m('Spine2'));if(!n)return false;n.computeWorldMatrix(true);out.copyFrom(n.absolutePosition);const s=Math.sin(j.yaw),c=Math.cos(j.yaw);out.x+=-s*head-c*own;out.y+=up;out.z+=-c*head+s*own;return true;};
@@ -63,6 +63,15 @@ export default function make(stage,set){
  function restOf(row){
   const bones=row.mesh.skeleton.bones;row.rest=row.nodes.map(({f})=>[1,2].map(k=>{const b=bones.find(x=>x.name.endsWith(f.name+k)),up=k===1?bones.find(x=>x.name.endsWith('LeftHand')):bones.find(x=>x.name.endsWith(f.name+1));const world=b.getAbsoluteInverseBindMatrix().clone().invert(),mine=world.multiply(up.getAbsoluteInverseBindMatrix()),q=new Quaternion();mine.decompose(undefined,q,undefined);return q.normalize();}));
  }
+ // Each of the two about the hand's own width, toward its palm; both joints, the second one half as far.
+ function curl(j){
+  const know=hand.read(j.rig,'Left');if(know){Vector3.CrossToRef(hand.fingers,hand.palm,axis);axis.normalize();}
+  for(const row of skin)for(let i=0;i<row.nodes.length;i++){
+   const n=row.nodes[i],v=know&&stage.cam==='fingers'?stirring(time,n.f.late)*n.f.share:0;
+   for(let q=0;q<2;q++){const node=q?n.second:n.first;if(!node?.rotationQuaternion||!node.parent)continue;node.rotationQuaternion.copyFrom(row.rest[i][q]);node.markAsDirty?.();node.computeWorldMatrix(true);if(!v)continue;
+    Quaternion.RotationAxisToRef(axis,v*(q?.55:1),turn);turn.multiplyToRef(node.absoluteRotationQuaternion,world);node.parent.absoluteRotationQuaternion.conjugateToRef(back);back.multiplyToRef(world,node.rotationQuaternion);node.markAsDirty?.();node.computeWorldMatrix(true);}
+  }
+ }
  function wear(on){if(!skin||bent===on)return;bent=on;for(const row of skin){if(row.mesh.isDisposed?.())continue;row.mesh.setVerticesData(VertexBuffer.MatricesIndicesKind,on?row.nI:row.I,false);row.mesh.setVerticesData(VertexBuffer.MatricesWeightsKind,on?row.nW:row.W,false);}}
  return {
   async prepare(){
@@ -89,7 +98,7 @@ export default function make(stage,set){
    if(j?.rig){
     // once, in the dark before the first of these pictures
     if(!tried){tried=true;hang();if(skin)for(const row of skin)restOf(row);wear(true);}
-    if(bent)for(const row of skin)row.nodes.forEach((n,i)=>{const f=n.f,v=stage.cam==='fingers'?stirring(time,f.late)*f.share:0;[n.first,n.second].forEach((node,q)=>{if(!node?.rotationQuaternion)return;Quaternion.RotationAxisToRef(CURL,-v*(q?.55:1),turn);row.rest[i][q].multiplyToRef(turn,node.rotationQuaternion);node.markAsDirty?.();});});
+    if(bent)curl(j);
     if(stage.cam==='lips')j.rig.chest?.(firstBreath(time));
    }
    if(!glow)return;const f=.94+.04*Math.sin(time*7.1)+.02*Math.sin(time*17.3),near=.72,b=stage.cam==='lips'?firstBreath(time)/WAKES.breath.rise:0;
@@ -103,5 +112,3 @@ export default function make(stage,set){
  };
 }
 const SIDES=Object.freeze(['left','right']);
-// The finger bones bend about their own x.
-const CURL=new Vector3(1,0,0);

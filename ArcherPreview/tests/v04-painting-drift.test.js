@@ -36,6 +36,8 @@ test('the drift goes on while lines are said over one painting, starts anew with
  next();assert.equal(entered,2);assert.equal(art.dataset.drift,String(driftOf('a/two.webp')));assert.ok(art.classList.contains('is-journal'));
  next();assert.equal(art.classList.contains('is-journal'),false,'a face does not drift');next();assert.equal(art.hidden,true,'nothing is left to move');
 });
-test('the chapter’s paintings do not all go the same way',()=>{
- const arts=new Set(Object.values(elenaJournal('ko').DIALOGUES).flat().map(line=>line.illustration).filter(Boolean));assert.ok(new Set([...arts].map(driftOf)).size>=3);
+// User 2026-12-30: "일단 2장에서 사이사이에 원화 들어가는거 다 빼자", "그 요아힘이 가시 박혔다고 온 씬 하나만 살리자", "그거랑 비맞을 때 같이 망토 쓰는거도 살리자".
+test('two paintings are left between the scenes of chapter 2, the thorn and the rain, and they do not go the same way',()=>{
+ const arts=[...new Set(Object.values(elenaJournal('ko').DIALOGUES).flat().map(line=>line.illustration).filter(Boolean))];
+ assert.equal(arts.length,2,arts.join(' '));assert.ok(arts.some(url=>/excuse/.test(url))&&arts.some(url=>/rain-tree/.test(url)),arts.join(' '));assert.equal(new Set(arts.map(driftOf)).size,2);
 });

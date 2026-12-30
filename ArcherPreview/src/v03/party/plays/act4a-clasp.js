@@ -24,7 +24,7 @@ export function shares(x,y,out=[0,0,0]){
 }
 export function createClasp(){
  const given=[]/* {mesh, had:[indices, weights]} */,hers=handOf(),f=new Vector3(),t=new Vector3(),p=new Vector3(),a=new Vector3(),b=new Vector3(),o=new Vector3(),q=new Quaternion(),turn=new Quaternion(),up=new Quaternion(),size=new Vector3();
- let hand=null,of=null;
+ let hand=null,of=null;const his={at:null,fingers:new Vector3(),thumb:new Vector3(),palm:new Vector3()};
  // ---- Vivian's hand ----
  // The three joints, how each lies on the hand in the bind pose, and what the hand's own measures are there (its metres along f, t, p).
  function learn(rig){
@@ -61,7 +61,9 @@ export function createClasp(){
  return {
   /** Vivian's hand, so far closed (0..1); waits: hers is on its way into it. Every frame while the scene stands, after her pose. */
   close(rig,k,waits=false){if(!rig||!learn(rig))return false;hand.root.computeWorldMatrix(true);const [mid,last,thumb]=hand.joints,[g1,g2,rise,over]=CLASP.his,[r0,o0]=waits?CLASP.wide:REST;bend(mid,g1*k,null);bend(last,g2*k,mid);bend(thumb,r0+(rise-r0)*k,null,o0+(over-o0)*k);return true;},
-  /** Where her wrist belongs in it; fingers, thumb: which way her hand then lies. v: Vivian's right hand (act4a-parts.js handOf, read in this frame). */
+  /** Vivian's right hand as it lies in this frame: {at, fingers, thumb, palm}, from the joint of the hand alone (its thumb's own joint goes with the thumb as that closes); null: not there. */
+  hand(rig){if(!rig||!learn(rig))return null;hand.root.computeWorldMatrix(true);const w=hand.root.getWorldMatrix();his.at=hand.root.absolutePosition;for(const [from,to] of [[hand.F,his.fingers],[hand.T,his.thumb],[hand.P,his.palm]]){Vector3.TransformNormalToRef(from,w,to);to.normalize();}return his;},
+  /** Where her wrist belongs in it; fingers, thumb: which way her hand then lies. v: hand(rig). */
   lies(v,at,fingers,thumb){
    const [x,y,z]=CLASP.at,c=Math.cos(CLASP.cross),s=Math.sin(CLASP.cross),d=Math.sin(CLASP.dip),e=Math.cos(CLASP.dip),r=Math.sin(CLASP.roll),u=Math.cos(CLASP.roll);
    if(at){at.copyFrom(v.at);v.fingers.scaleAndAddToRef(x,at);v.thumb.scaleAndAddToRef(y,at);v.palm.scaleAndAddToRef(z,at);}

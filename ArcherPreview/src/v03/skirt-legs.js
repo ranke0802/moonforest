@@ -175,7 +175,7 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  // girth: what is round the point (a sleeve) meets a bag sooner. soft: for cloth that comes to rest on it: over the waist there is less and less of it, and none at the bag's
  // own top (TOP). Asked without, it ends at once 3 cm over the waist, in the middle of the bag's slope, and what lay there fell in and was thrown out again every frame.
  function inside(at,away,girth=0,soft=false){
-  if(!ready||ridden>.5||wrapped>.5)return -1;spot.copyFrom(at).subtractInPlace(seat);spot.rotateByQuaternionToRef(unfacing,spot);spot.scaleInPlace(1/scale);const r=length2(spot._x,spot._z),low=y0-spec.hips-spot._y;if(low<(soft?TOP-.12:-.03)||r<1e-4)return -1;
+  if(!ready||ridden>.5||wrapped>.98)return -1;spot.copyFrom(at).subtractInPlace(seat);spot.rotateByQuaternionToRef(unfacing,spot);spot.scaleInPlace(1/scale);const r=length2(spot._x,spot._z),low=y0-spec.hips-spot._y;if(low<(soft?TOP-.12:-.03)||r<1e-4)return -1;
   const round=Math.atan2(spot._x,spot._z),q=((round/(2*Math.PI)*N)%N+N)%N,i0=Math.floor(q)%N,t=q-Math.floor(q);let wide=0,turn=0,sum=0;
   for(let side=0;side<2;side++){const i=side?(i0+1)%N:i0,w=side?t:1-t;const s=strips[i],a=clamp(A1[i]+s.x,-.2,1.45),d=L1[i]*Math.cos(a);let lean,R;
    if(low<=d||L1[i]*Math.sin(a)+spec.at[i]>r&&low<d+.02){lean=a;R=spec.at[i]+Math.max(0,low)*Math.tan(a);}else{lean=clamp(A2[i]+s.y,-.3,1.45);const e=low-d;if(e>L2[i]*Math.cos(lean)+.01)continue;R=spec.at[i]+L1[i]*Math.sin(a)+e*Math.tan(lean);}
@@ -183,7 +183,7 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
   if(sum<.35)return -1;wide*=(soft?smooth(TOP,-.03,low):1)/sum;turn/=sum;
   for(let j=0;j<spec.bumps.length;j++){const b=spec.bumps[j],off=Math.abs(Math.atan2(Math.sin(round-b.at),Math.cos(round-b.at)));wide+=(b.out+(b.wide<3?girth:0))*(1-smooth(b.wide*.75,b.wide*1.25,off))*smooth(b.from-.02,b.from+.01,low)*(1-smooth(b.to-.01,b.to+.02,low));}
   // on a lap that lies level what lies on it comes off upward: no farther than the top
-  const c=Math.cos(turn),over=soft&&low>TOP?(low-TOP)/Math.max(.25,Math.sin(turn)):Infinity,deep=Math.min((wide-r)*c,over);if(!(deep>-.2))return -1;away.copyFromFloats(spot._x/r*c,Math.sin(turn),spot._z/r*c).rotateByQuaternionToRef(facing,away);return deep*scale;
+  const c=Math.cos(turn),over=soft&&low>TOP?(low-TOP)/Math.max(.25,Math.sin(turn)):Infinity,deep=Math.min((wide-r)*c,over);if(!(deep>-.2))return -1;away.copyFromFloats(spot._x/r*c,Math.sin(turn),spot._z/r*c).rotateByQuaternionToRef(facing,away);return deep*scale*(1-wrapped);
  }
  // upper, lower: how each strip leans as it was cut (radians); hem: metres of its lower half.
  return {strips,cut:{upper:A1,lower:A2,hem:L2},rest,update,inside,astride,perch,heave,wrap,get need(){return [Array.from(need1),Array.from(need2)];}};

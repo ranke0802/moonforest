@@ -112,7 +112,7 @@ export const ACT2=Object.freeze({
   ["엘레나",1,"둘이 써요. 이리 와요. 감기 걸려요.","We’ll share. Come here. You’ll catch cold.","二人で使いましょう。こっちに来て。風邪ひきますよ。","一起用。过来，会着凉的。","Dùng chung đi. Lại đây. Anh cảm lạnh mất."],
   // before: a picture of its own, without a word, before the painting comes up softly (dialogue.js): the two and the horse in the rain.
   {before:{seconds:3.4,fade:1,cam:"rain",e:{face:"neutral",pose:"sitHeels",look:"out"},j:{face:"neutral",pose:"sitGroundB",look:"out"}}},
-  ["","rain-tree","우리는 스카프 한 장을 머리 위로 들고 나란히 앉았다. 빗소리가 커서, 무슨 말을 해도 괜찮을 것 같았다.","We sat side by side, holding one scarf over our heads. The rain was so loud it felt as if we could say anything.","私たちは一枚のスカーフを頭の上に掲げて、並んで座った。雨音が大きくて、何を言っても大丈夫な気がした。","我们把一条围巾举在头顶，并肩坐着。雨声很大，好像说什么都没关系。","Chúng tôi ngồi cạnh nhau, giơ chung một chiếc khăn trên đầu. Tiếng mưa to đến mức tưởng như nói gì cũng được."],
+  ["","rain-tree","우리는 그의 망토를 머리 위로 들고 나란히 앉았다. 빗소리가 커서, 무슨 말을 해도 괜찮을 것 같았다.","We sat side by side, holding his cloak over our heads. The rain was so loud it felt as if we could say anything.","私たちは彼のマントを頭の上に掲げて、並んで座った。雨音が大きくて、何を言っても大丈夫な気がした。","我们把他的斗篷举在头顶，并肩坐着。雨声很大，好像说什么都没关系。","Chúng tôi ngồi cạnh nhau, cùng giơ chiếc áo choàng của anh trên đầu. Tiếng mưa to đến mức tưởng như nói gì cũng được."],
   ["요아힘","rain-tree","스승님이 제 얘기를 하셨죠.","My master told you about me, didn’t he.","師匠が俺の話をしたでしょう。","师父跟你说起过我吧。","Thầy đã kể về tôi rồi, phải không."],
   ["엘레나","rain-tree","누워서 안 잔다는 것만요.","Only that you never lie down to sleep.","横になって寝ないってことだけ。","只说了你从不躺着睡。","Chỉ kể là anh không bao giờ nằm xuống ngủ."],
   ["요아힘","rain-tree","제 고향은 밤에 탔습니다. 망루를 보던 사람이 잠들어서, 아무도 종을 못 쳤어요.","My home village burned in the night. The one on watch fell asleep, so no one rang the bell.","俺の故郷は、夜に焼けました。見張りが眠ってしまって、誰も鐘を鳴らせなかった。","我的家乡是在夜里烧掉的。守望的人睡着了，没有人敲钟。","Quê tôi cháy trong đêm. Người gác chòi ngủ quên, chẳng ai đánh chuông."],
@@ -166,7 +166,7 @@ export const ACT2=Object.freeze({
   ["여관 주인",0,"눈을 떴어요, 성녀님! 물을 달래요!","He’s awake, Saint! He’s asking for water!","目を覚ましました、聖女様！お水が欲しいって！","他醒了，圣女大人！说要喝水！","Thằng bé tỉnh rồi, Thánh nữ ơi! Nó đòi uống nước!"],
   // Some while later: she asleep in the first sun, and only then the words.
   {before:{seconds:3.4,fade:1,cam:"chair",hour:6.35,i:{at:[-.34,1.24,176,-60]},e:{at:[1.10,.72,48,.045],pose:"dozeSit",face:"neutral",look:"down"}},e:{pose:"dozeWake",face:"surprised",look:"down"}},
-  ["",0,"의자에 앉은 채로 잠이 들었다. 눈을 떠 보니 어깨에 그의 초록색 스카프가 덮여 있었다.","I had fallen asleep in the chair. When I opened my eyes, his green scarf was over my shoulders.","椅子に座ったまま眠ってしまった。目を開けると、肩に彼の緑のスカーフが掛かっていた。","我坐在椅子上睡着了。睁开眼时，肩上盖着他那条绿色的围巾。","Tôi ngồi trên ghế rồi ngủ quên mất. Mở mắt ra thì thấy trên vai đắp chiếc khăn xanh của anh."],
+  ["",0,"의자에 앉은 채로 잠이 들었다. 눈을 떠 보니 어깨에 그의 초록색 망토가 덮여 있었다.","I had fallen asleep in the chair. When I opened my eyes, his green cloak was over my shoulders.","椅子に座ったまま眠ってしまった。目を開けると、肩に彼の緑のマントが掛かっていた。","我坐在椅子上睡着了。睁开眼时，肩上盖着他那件绿色的斗篷。","Tôi ngồi trên ghế rồi ngủ quên mất. Mở mắt ra thì thấy trên vai đắp chiếc áo choàng xanh của anh."],
   {cam:"wall",e:{face:"neutral",look:"j"}},
   ["",0,"밤중에 종소리를 들은 기억이 났다. 그는 종을 치러 갔다가 다시 이곳으로 돌아온 모양이었다.","I remembered hearing the bell in the night. He must have gone out to ring it, and then come back here.","夜中に鐘の音を聞いた覚えがあった。彼は鐘を鳴らしに行って、またここへ戻ってきたらしい。","我记得半夜里听见过钟声。看来他去敲了钟，又回到了这里。","Tôi nhớ lúc nửa đêm có nghe tiếng chuông. Hẳn là anh đi đánh chuông rồi lại quay về đây."],
   {cam:"knees"},
@@ -247,7 +247,7 @@ export const ACT2=Object.freeze({
   ["엘레나",1,"(할머니가 나를 이름으로 불러 주셨다. 대답을 하려는데 목이 메어서, 고개만 끄덕였다.)","(She had called me by my name. I tried to answer, but my throat closed up, and I only nodded.)","（おばあさんが、私を名前で呼んでくれた。返事をしようとしたのに声が詰まって、ただうなずいた。）","（奶奶叫了我的名字。我想答应一声，喉咙却哽住了，只点了点头。）","(Bà đã gọi tôi bằng tên. Tôi định thưa mà cổ họng nghẹn lại, nên chỉ gật đầu.)"],
  ],
  'c2-moon':[
-  {set:"tower",cam:"moonwide",e:{face:"smile",pose:"stand",look:"j"},j:{face:"worried",pose:"stand",look:"e",at:[-.42,.06,60]}},
+  {set:"tower",cam:"moonwide",hold:2.6,then:"stand",e:{face:"smile",pose:"stand",look:"j"},j:{face:"worried",pose:"stand",look:"e",at:[-.42,.06,60]}},
   ["요아힘",0,"어떻게 올라왔습니까. 사다리가 높은데.","How did you get up here? It’s a tall ladder.","どうやって上がってきたんですか。梯子、高いのに。","你怎么上来的？梯子很高的。","Em lên đây bằng cách nào? Thang cao lắm mà."],
   ["엘레나",1,"국을 안 쏟으려고 했더니 무서운 줄도 몰랐어요. 이리 와서 앉아요.","I was so busy not spilling the soup that I forgot to be scared. Come and sit.","スープをこぼさないようにしてたら、怖いのも忘れてました。こっちに来て座って。","光顾着别把汤洒了，都忘了害怕。过来坐。","Mải giữ cho canh khỏi đổ, em quên cả sợ. Lại đây ngồi đi."],
   ["요아힘",0,"서서 먹겠습니다.","I’ll eat standing.","立ったままいただきます。","我站着吃就好。","Tôi đứng ăn cũng được."],
@@ -290,7 +290,8 @@ export const ACT2=Object.freeze({
  'c2-ring':[
   {set:"tower",cam:"bell",e:{face:"warm",pose:"ring",look:"j",at:[.215,-.275,215]},j:{pose:"sleepWall",at:[-.46,.42,175]}},
   ["",0,"종을 칠 시간이 되어, 그가 깨지 않도록 살며시 한 번 울렸다.","When it was time for the bell, I rang it once, gently, so as not to wake him.","鐘を鳴らす時間になったので、彼を起こさないように、そっと一度だけ鳴らした。","到了敲钟的时候，我怕吵醒他，轻轻地敲了一下。","Đến giờ đánh chuông, tôi khẽ đánh một tiếng để anh khỏi thức giấc."],
-  {cam:"moonwide"},
+  // The tower under its moon while the bell dies away; then her face, over him who sleeps on.
+  {before:{seconds:3,cam:"moonwide"},cam:"e",e:{at:[.20,-.28,302],pose:"stand",look:"j",face:"warm"}},
   ["엘레나",1,"오늘도 모두 무사해요. …당신도요.","Everyone is safe tonight. …You too.","今日もみんな無事です。…あなたも。","今天大家也都平安。……你也是。","Hôm nay mọi người đều bình an. …Cả anh nữa."],
  ],
 });

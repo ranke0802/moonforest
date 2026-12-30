@@ -20,6 +20,7 @@ export const STAGE_PLAYS=(import.meta.env?.DEV||/[?&]qa\b/.test(globalThis.locat
  'act12-days':()=>import('./plays/act12-days.js'),
  'act12-vigil':()=>import('./plays/act12-vigil.js'),
  'act12-moon':()=>import('./plays/act12-moon.js'),
+ 'sky-only':()=>import('./plays/sky-only.js'),
  'act12-ward':()=>import('./plays/act12-ward.js'),
  'act3-hands':()=>import('./plays/act3-hands.js'),
  'act4b-hall':()=>import('./plays/act4b-hall.js'),'act4b-road':()=>import('./plays/act4b-road.js'),'act4b-wolves':()=>import('./plays/act4b-wolves.js'),
