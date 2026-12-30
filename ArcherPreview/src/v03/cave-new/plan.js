@@ -54,7 +54,7 @@ export const PILLARS=Object.freeze([
 ].map(Object.freeze));
 // Where a door hangs the rock leaves a mouth just wide and high enough for it: middle, which way it looks (0: one walks through along z), half width, height, half depth.
 export const FRAMES=Object.freeze([
- Object.freeze({id:'gate',x:37.6,z:20,yaw:1.715,half:3.2,top:4.28,deep:.85,hewn:Object.freeze({half:2.76,top:3.80,wide:.62,deep:.46})}),// hewn: the stones the iron is set in (wood.js)
+ Object.freeze({id:'gate',x:37.6,z:20,yaw:1.715,half:3.2,top:4.28,deep:.85,hewn:Object.freeze({half:2.76,top:3.80,wide:.66,deep:1.04})}),// hewn: the stones the iron is set in (wood.js)
  Object.freeze({id:'breach',x:-3.6,z:26.5,yaw:0,half:2.55,top:3.45,deep:.9}),
 ]);
 // The fall of rock that closes the dawn gap until the suppressor breaks: stones [x, z, height of the middle over the floor, half width, half height, half depth].
@@ -77,7 +77,17 @@ export const OUTLETS=Object.freeze([
  Object.freeze({id:'mouth',a:Object.freeze([39.4,15.7,48.2]),b:Object.freeze([46.2,17.2,59.6]),wide:3.5,high:3.5,sill:14.10,lean:.42,sky:'night'}),
  Object.freeze({id:'gap',a:Object.freeze([56.8,12.2,-27.6]),b:Object.freeze([61.4,14.6,-12.4]),wide:3.4,high:3.7,sill:10.42,lean:-.50,sky:'dawn'}),
 ]);
-// Great boulders of the cave's own stone (litter.js): x, z, half their width, radius of the body nobody walks through.
-export const BOULDERS=Object.freeze([[-30.6,9.9,1.30,1.15],[-29.8,30.4,1.15,1.05]].map(Object.freeze));
+// Great blocks of the cave's own stone that came down long ago (litter.js): middle, which way the front looks (0: +z), half their width, half their depth, how high; seat: how far its front leans back (degrees).
+// The second is the one the bear sleeps against (places.js CAMPS): its front is as steep as his back.
+export const BOULDERS=Object.freeze([
+ Object.freeze({x:-30.8,z:9.7,yaw:.75,wide:1.55,deep:1.05,high:1.10}),
+ Object.freeze({x:-29.6,z:30.6,yaw:-2.93,wide:1.50,deep:1.05,high:1.50,seat:22}),
+]);
+/** Where one sits who leans on it: `out` metres before the front at the floor. */
+export const before=(b,out)=>[b.x+Math.sin(b.yaw)*(b.deep+out),b.z+Math.cos(b.yaw)*(b.deep+out)];
+// Columns that have broken: how high the stump stands, where the rest begins again under the roof; drum: the piece that lies beside it [x, z, turn, half its length, radius].
+export const BROKEN=Object.freeze({'hall-pillar-7':Object.freeze({stump:3.4,rest:9.5}),'mana-pillar-2':Object.freeze({stump:1.75,rest:7.2,drum:Object.freeze([-37.95,29.7,.35,.95,.74])}),'shore-pillar-2':Object.freeze({stump:4.4,rest:13})});
+// A low step of broken plates under what somebody has laid down there (places.js CLUES): middle, turn.
+export const PLATES=Object.freeze([Object.freeze([-39.4,24.6,1.1]),Object.freeze([-34.2,-17.2,1.4])]);
 // The great crystals (light.js lights them, gems.js grows them, paint.js mirrors them): x, z, turn, size, radius on the ground, violet.
 export const STONES=Object.freeze([[-43.4,14.6,.3,3.2,2.3],[-45.2,24.2,.9,1.3,.8],[-20.6,21.4,2,1.1,.7],[-24.2,9.9,2.7,1.2,.7],[-18.4,17.6,.4,1,.6],[-36.4,8.6,1.2,.9,.6],[17.8,3.5,.6,.8,.5],[45.8,4.6,2,.8,.5],[-38,-25.6,1,.9,.6,true],[-26.4,-21.4,2,.7,.5,true]].map(Object.freeze));

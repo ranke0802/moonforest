@@ -63,13 +63,15 @@ export function wallGrowths(){
  }
  return grown=list;
 }
-/** A row across a way (doors.js): thick at the walls, dense enough that nobody would try. Its own place is its middle on the floor. */
+// What a row is made of: where along it (share of its half width), how far before or behind its line, how large (share of its height), how far it leans along the row and out of it.
+const CLUSTERS=[[-.80,.12,1,.30,.14],[.66,-.14,.80,-.26,.24],[-.10,.16,.60,.12,.30],[.27,-.12,.46,-.20,-.26],[-.42,-.20,.52,.22,-.30],[.99,.18,.56,-.40,.10],[-1.02,-.22,.50,.42,-.10]];
+/** A row across a way (doors.js): grown out of the foot of both walls, one great cluster, one of its size and a half, small ones between them, every one leaning its own way; dense enough that nobody would try.
+    Its own place is its middle on the floor. */
 export function barGeometry(bar){
- const h=heap(),g=fields(),rnd=chance(1300+Math.round(bar.x*7)),C=Math.cos(bar.yaw),S=Math.sin(bar.yaw),y0=at(g.height,bar.x,bar.z),colour=bar.violet?GEM_COLOURS.violet:GEM_COLOURS.mana,n=Math.round(bar.half*2/.62);
- for(let i=0;i<=n;i++){
-  const u=(i/n*2-1)*bar.half+(rnd()-.5)*.3,v=(rnd()-.5)*.55,x=bar.x+C*u+S*v,z=bar.z-S*u+C*v,y=at(g.height,x,z)-y0,edge=Math.abs(u)/bar.half,tall=bar.high*(.62+.38*rnd())*(.80+.25*edge*edge);
-  const lean=(rnd()-.5)*.5-(u/bar.half)*.10,over=(rnd()-.5)*.34;crystal(h,[C*u+S*v,y-.35,-S*u+C*v],[C*lean+S*over,1,-S*lean+C*over],tall+.35,.13+.13*rnd(),colour,rnd);
-  for(let k=0;k<4;k++){const a=rnd()*6.283,r=.18+.42*rnd(),e=rnd(),px=C*u+S*v+Math.cos(a)*r,pz=-S*u+C*v+Math.sin(a)*r;crystal(h,[px,at(g.height,bar.x+px,bar.z+pz)-y0-.12,pz],[Math.cos(a)*(.3+.9*rnd()),1,Math.sin(a)*(.3+.9*rnd())],.28+1.0*e*e,.04+.07*rnd(),colour,rnd);}
- }
+ const h=heap(),g=fields(),rnd=chance(1300+Math.round(bar.x*7)),C=Math.cos(bar.yaw),S=Math.sin(bar.yaw),y0=at(g.height,bar.x,bar.z),colour=bar.violet?GEM_COLOURS.violet:GEM_COLOURS.mana,turn=rnd()>.5?1:-1,ground=(x,z)=>at(g.height,bar.x+x,bar.z+z)-y0;
+ for(const [k,[along,off,share,lean,over]] of CLUSTERS.entries()){const u=turn*along*bar.half,v=off,x=C*u+S*v,z=-S*u+C*v,size=bar.high*share/2.24*(.94+.12*rnd()),a=turn*lean,up=[C*a+S*over,1,-S*a+C*over];
+  growth(h,x,ground(x,z)-.06,z,size,8800+k*61+Math.round(Math.abs(bar.x)*13),colour,{up,great:share>.7?5:4,ring:share>.7?12:9,crowd:share>.7?26:16,wide:share>.7?.46:.52});}
+ // at their feet, all along: what has only just begun to grow
+ for(let i=0;i<46;i++){const u=(i/45*2-1)*bar.half+(rnd()-.5)*.3,v=(rnd()-.5)*.9,x=C*u+S*v,z=-S*u+C*v,e=rnd(),l=.16+.62*e*e;crystal(h,[x,ground(x,z)-.08,z],[(rnd()-.5)*1.3,1,(rnd()-.5)*1.3],l,.030+.050*rnd()+l*.05,colour,rnd);}
  return {x:bar.x,y:y0,z:bar.z,...done(h)};
 }

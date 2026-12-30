@@ -11,6 +11,8 @@ import {caveSafeCameraRadius} from '../witch-cave-camera.js';
 import {ELENA_SIZE} from '../elena-spec.js';
 import {createElenaDomain,DOMAIN_CRACK_SECONDS} from './elena-domain.js';
 import {createCaveDungeon} from './cave-dungeon.js';
+import {createCaveGate} from './cave-gate.js';
+import {createCaveDoors} from './cave-new/doors.js';
 import {createCinemaFrame} from './elena-cinema.js';
 import {playElenaSfx} from './elena-sfx.js';
 import {reducedMotion} from './accessibility.js';
@@ -51,7 +53,7 @@ function buildSwitchHref(href,nextPreview){
 
 export function createCavePreviewController({doc,view,root,battle,combatFeel=null,api,mode}){
  const info=CAVE_PREVIEW_MODES[mode]??CAVE_PREVIEW_MODES.cave;
- let domain=null,dungeon=null,dungeonUnlocked=false,keyHandler=null,clueBtn=null,banner=null,disposed=false;
+ let domain=null,dungeon=null,gate=null,doors=null,dungeonUnlocked=false,keyHandler=null,clueBtn=null,banner=null,disposed=false;
  let cinema=null,turn=null,turnReady=null;
  let stage='idle'; // 'idle' | 'turn' | 'fight' | 'finish' | 'done'
  let stageT=0,expanded=false,shattered=false,runSerial=0,shake=0;
@@ -346,11 +348,15 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   (doc.body??root)?.append(banner);
  }
 
+ // What E and the button do here: look at a clue, or turn the winch of the bars.
+ const nearPrompt=()=>dungeon?.near&&!dungeon.modalOpen?dungeon.prompt??{}:gate?.near?gate.prompt??{}:null;
+ function useNear(){if(dungeon?.near)dungeon.inspectNear();else if(gate?.near)gate.turn();}
+
  function bindKeys(){
   if(!doc?.addEventListener||keyHandler)return;
   keyHandler=ev=>{
    if(mode==='cave'){
-    if(ev.code==='KeyE'&&!ev.repeat&&dungeon?.near){ev.preventDefault();ev.stopPropagation();dungeon.inspectNear();}
+    if(ev.code==='KeyE'&&!ev.repeat&&(dungeon?.near||gate?.near)){ev.preventDefault();ev.stopPropagation();useNear();}
     return;
    }
    if(mode==='elena2p'&&ev.code==='Escape'&&!ev.repeat){
@@ -414,6 +420,10 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
    dungeon?.dispose?.();
    dungeon=createCaveDungeon({api,hud:null,t,storage:()=>null,touch:!!api.world?.touchDevice,doc,onModalChange:open=>api.input?.setSuspended?.(open)});
    dungeon.bind(null,true);
+   // The new cave's back stair is barred (cave-gate.js): in the game the story brings the iron, here nobody else would, and the frame stood empty (seen by the author's review page, 2026-12-30).
+   gate?.dispose?.();gate=CAVE_NEW?createCaveGate({api,hud:{},t,storage:()=>null,touch:!!api.world?.touchDevice}):null;gate?.bind(null,true);
+   // And its rows of crystals (doors.js): they stop her here as they do in the game. The fall of rock before the dawn gap is gone, so that one can walk out there.
+   doors?.dispose?.();doors=CAVE_NEW?createCaveDoors({api,hud:{},t,storage:()=>null}):null;doors?.bind(null,true);
   }
   mountBanner();
   return true;
@@ -427,17 +437,20 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   const player=api.getPlayer?.();
   if(mode==='cave'&&dungeon){
    dungeon.update(dt,{mapId:currentMap,player:player?.position??null,cleared:dungeonUnlocked,preview2p:false,free:true});
-   if(inCave&&dungeon.near&&!dungeon.modalOpen){
+   gate?.update(dt,{mapId:currentMap,player:player?.position??null,cleared:dungeonUnlocked,free:!dungeon.near});
+   doors?.update(dt,{mapId:currentMap,player:player?.position??null,cleared:dungeonUnlocked,broken:true,free:true});
+   const prompt=inCave?nearPrompt():null;
+   if(prompt){
     if(!clueBtn&&doc?.createElement){
      clueBtn=doc.createElement('button');
      clueBtn.type='button';
      clueBtn.style.cssText='position:fixed;left:50%;bottom:max(26px,calc(env(safe-area-inset-bottom) + 18px));transform:translateX(-50%);z-index:46;padding:10px 20px;border-radius:999px;border:1px solid #e6c778cc;background:linear-gradient(160deg,#2a2040ee,#161124f2);color:#fff4d6;font:600 14px/1.2 var(--v03-font,sans-serif);box-shadow:0 6px 22px #000a;cursor:pointer;touch-action:manipulation;';
-     clueBtn.addEventListener('click',()=>dungeon?.inspectNear?.());
+     clueBtn.addEventListener('click',useNear);
      (doc.body??root)?.append(clueBtn);
     }
     if(clueBtn){
      clueBtn.hidden=false;
-     const label=dungeon.prompt?`${dungeon.prompt.name} · ${dungeon.prompt.action}`:t('caveDungeon.inspect');
+     const label=prompt.name?`${prompt.name} · ${prompt.action}`:t('caveDungeon.inspect');
      if(clueBtn.textContent!==label)clueBtn.textContent=label;
     }
    }else if(clueBtn){
@@ -510,7 +523,7 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   endCut({restoreBehind:false});
   if(keyHandler&&doc?.removeEventListener){doc.removeEventListener('keydown',keyHandler,true);keyHandler=null;}
   clueBtn?.remove?.();clueBtn=null;
-  dungeon?.dispose?.();dungeon=null;
+  dungeon?.dispose?.();dungeon=null;gate?.dispose?.();gate=null;doors?.dispose?.();doors=null;
   disposeElenaVisuals();
   banner?.remove?.();banner=null;
  }

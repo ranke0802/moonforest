@@ -32,7 +32,7 @@ float caveSoft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix
 vec3 caveStonePaint(vec3 p,vec3 normal,vec4 light,vec4 kind,vec4 tint,vec4 lay,vec3 eye,vec4 lamp,float shade){
  vec3 way=lay.xyz;float made=step(.3,lay.w)*step(lay.w,.7),flow=step(.7,lay.w);vec3 n=normalize(normal),to=eye-p;float far=length(to);to/=far;
  // an edge of the rock is an edge: where the face itself and the smoothed slant part, the face is right
- vec3 g=cross(dFdx(p),dFdy(p));g*=dot(g,n)<0.?-1.:1.;g/=max(length(g),1e-9);n=normalize(mix(n,g,smoothstep(.012,.09,1.-dot(g,n))*.82*(1.-kind.z)));
+ vec3 g=cross(dFdx(p),dFdy(p));g*=dot(g,n)<0.?-1.:1.;g/=max(length(g),1e-9);n=normalize(mix(n,g,smoothstep(.012,.09,1.-dot(g,n))*.82*(1.-kind.z)*(1.-flow)));
  vec3 w=pow(abs(n),vec3(6.));w/=w.x+w.y+w.z;
  float patchy=caveSoft(p.xz*.21+p.y*.17),dip=p.y+p.x*.12-p.z*.075+caveSoft(p.xz*.045)*2.4;// the beds lie a little aslant, the same on every side of a corner
  // --- blocks of metres (12 m a tile) and of a hand (3.1 m a tile)
@@ -54,7 +54,7 @@ float tone=near.r*.52+great.r*.48,strong=mix(1.25,.46,kind.z);
  float run=caveSoft(vec2((p.x+p.z)*.85+caveSoft(vec2(p.y*.6,p.x+p.z))*.35,p.y*.075+(p.x-p.z)*.05));streak=smoothstep(.56,.70,run)*(1.-smoothstep(.35,.75,abs(n.y)))*(1.+.4*step(.7,lay.w));
  }
  // stone that ran down: no beds, no joints; thin flutes from above to below, a ring where each coat ended
- if(flow>.01){float a=(p.x+p.z)*3.4,b=(p.x-p.z)*3.4,r=caveSoft(vec2(a,p.y*.42))+caveSoft(vec2(b+7.,p.y*.35)),r2=caveSoft(vec2(a+.35,p.y*.42))+caveSoft(vec2(b+7.35,p.y*.35)),coat=caveSoft(vec2(p.y*2.6+caveSoft(p.xz*2.)*1.4,3.));vec3 side=normalize(vec3(n.z,0.,-n.x)+1e-4);seam*=1.-flow;tilt=mix(tilt,side*(r2-r)*1.1+vec3(0.,(coat-.5)*.42,0.),flow*.86);open=mix(open,.80+.20*smoothstep(.55,1.15,r),flow*.94);tone=mix(tone,.50+.13*r*.5+.12*(coat-.5),flow*.85);}
+ if(flow>.01){float a=(p.x+p.z)*3.4,b=(p.x-p.z)*3.4,r=caveSoft(vec2(a,p.y*.42))+caveSoft(vec2(b+7.,p.y*.35)),r2=caveSoft(vec2(a+.35,p.y*.42))+caveSoft(vec2(b+7.35,p.y*.35)),coat=caveSoft(vec2(p.y*2.6+caveSoft(p.xz*2.)*1.4,3.));vec3 side=normalize(vec3(n.z,0.,-n.x)+1e-4);seam*=1.-flow;tilt=mix(tilt,side*(r2-r)*1.1+vec3(0.,(coat-.5)*.42,0.),flow*.62);open=mix(open,.80+.20*smoothstep(.55,1.15,r),flow*.66);tone=mix(tone,.50+.13*r*.5+.12*(coat-.5),flow*.55);}
  if(made>.5){tilt=vec3(0.);open=1.;tone=.565+(caveSoft(p.xz*23.+p.y*31.)-.5)*.10;}
  vec3 m=normalize(n-tilt*strong);
  // --- its colour: paler beds of limestone, darker of slate; here warmer, there colder; stains that ran down

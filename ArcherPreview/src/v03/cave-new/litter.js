@@ -3,7 +3,7 @@
 // Stones wear the rock's own paint (skin.js: nothing marked), leaves a colour of their own, dark at the root and light at the tip (things.js does the same for what people left).
 import {ROCK,noise,columnAt,rockAt,relief,layNets} from './rock.js';
 import {fields,at,brookAt} from './fields.js';
-import {PILLARS,BOULDERS} from './plan.js';
+import {PILLARS,BOULDERS,BROKEN,PLATES} from './plan.js';
 import {withParts} from './drip.js';
 import {ROOTED,TIPS} from './paint.js';
 export const LITTER=Object.freeze({stones:520,ferns:210});
@@ -32,22 +32,53 @@ function boulder(o,x,y,z,size,r){
  const ids=q.map((p,i)=>{let n=[p[0]-mid[0],(p[1]-mid[1])*1.5,p[2]-mid[2]];const l=Math.hypot(...n)||1;return o.put(p[0],p[1],p[2],n[0]/l,n[1]/l,n[2]/l);});
  for(const [a,b,d] of SIDES){const m=cross(q[a],q[b],q[d]),out=m[0]*(q[a][0]-mid[0])+m[1]*(q[a][1]-mid[1])+m[2]*(q[a][2]-mid[2])>0;if(q[a][1]<y-.05&&q[b][1]<y-.05&&q[d][1]<y-.05)continue;out?idx.push(ids[a],ids[d],ids[b]):idx.push(ids[a],ids[b],ids[d]);}
 }
-// A great block that came down long ago (plan.js BOULDERS): grown like the rock itself, only finer - flat sides where it broke off, its beds and chips the wall's own - and half sunk in the floor.
+// ----- what broke: grown like the rock itself, only finer, out of flat faces. The paint finds their edges by itself (paint.js).
+function* laid(o,box,cell,x,z,line){const skin=yield* layNets(box,cell,line,60),P=skin.positions,N=skin.normals,idx=o.list(x,z);if(!P.length)return;const from=o.put(P[0],P[1],P[2],N[0],N[1],N[2]);for(let i=3;i<P.length;i+=3)o.put(P[i],P[i+1],P[i+2],N[i],N[i+1],N[i+2]);for(const i of skin.indices)idx.push(from+i);yield 0;}
+const RAD=Math.PI/180,plane=(way,lean,far)=>{const a=way*RAD,t=lean*RAD;return [Math.sin(a)*Math.cos(t),Math.sin(t),Math.cos(a)*Math.cos(t),far*Math.cos(t)];};// way: 0 its front, 90 its left; lean: how far it leans back; far: metres from the middle at the floor
+const out=(planes,u,v,w)=>{let d=-1e9;for(const p of planes){const e=p[0]*u+p[1]*v+p[2]*w-p[3];if(e>d)d=e;}return d;};
+/** The shape of a great block (plan.js BOULDERS): metres to its stone, as rock.js rockAt; for whoever leans on it, too (tests/v04-cave-new.test.js). Its faces are flat, its corners gone, it is wider than high. */
+export function blockField(n){
+ const b=BOULDERS[n],r=chance(9100+n*77),foot=at(fields().height,b.x,b.z),A=Math.cos(b.yaw),B=Math.sin(b.yaw),j=m=>(r()-.5)*2*m,W=b.wide,D=b.deep,L=Math.hypot(W,D),
+  planes=[plane(0,b.seat??15,D),plane(180+j(9),13+j(5),D),plane(90+j(12),17+j(5),W),plane(-90+j(12),12+j(5),W*.96),plane(52+j(8),20+j(6),L*.80),plane(-128+j(8),24+j(6),L*.78),plane(128+j(8),14+j(5),L*.84),
+   [.10*(b.seat?0:1)+j(.05),1,j(.10),b.high],[.62,.76,-.18,b.high*.76+W*.42],[-.45,.80,-.40,b.high*.80+W*.34]];
+ return (X,Y,Z)=>{const dx=X-b.x,dz=Z-b.z;return out(planes,dx*A-dz*B,Math.max(-.1,Y-foot),dx*B+dz*A)+.17*relief(X*1.8+n*3.1,Y*1.8,Z*1.8)+.05*noise(X*3.1,Y*3.1,Z*3.1);};
+}
 function* greatBoulders(o){
- for(const [n,[x,z,size]] of BOULDERS.entries()){
-  const foot=at(fields().height,x,z),a=size,b=size*1.02,c=size*.90,y=foot+b*.30,turn=n*1.9+.6,A=Math.cos(turn),B=Math.sin(turn),r=.35,wide=Math.hypot(a,c)*.92+r,box={x0:x-wide,x1:x+wide,y0:foot-.45,y1:y+b+r,z0:z-wide,z1:z+wide};
-  const skin=yield* layNets(box,.21,(X,Z,line,ny,y0,step)=>{for(let j=0;j<ny;j++){const Y=y0+j*step,u=((X-x)*A-(Z-z)*B)/a,w=((X-x)*B+(Z-z)*A)/c,v=Math.max(0,Y-y)/b,round=Math.sqrt(u*u+v*v+w*w);let flat=0;
-   for(let k=0;k<7;k++){const q=k*2.399+n*1.7,e=(k-1.6)*.17,h=Math.sqrt(1-e*e);flat=Math.max(flat,(u*Math.cos(q)*h+v*e+w*Math.sin(q)*h)/(.72+.070*((k*3+n)%4)));}
-   // (under its waist it goes straight down into the floor: what broke off it lies round its foot)
-   line[j]=Math.min(.4,(Math.max(round*.94,flat)-1)*Math.min(a,b,c)+.34*relief(X*2.1+n*3.1,Y*2.1,Z*2.1)-.09-.16*Math.max(0,1-(Y-foot)/.35));}},40);
-  const P=skin.positions,N=skin.normals,idx=o.list(x,z),from=o.put(P[0],P[1],P[2],N[0],N[1],N[2]);for(let i=3;i<P.length;i+=3)o.put(P[i],P[i+1],P[i+2],N[i],N[i+1],N[i+2]);for(const i of skin.indices)idx.push(from+i);yield n;
+ for(const [n,b] of BOULDERS.entries()){
+  const r=chance(9400+n*77),foot=at(fields().height,b.x,b.z),A=Math.cos(b.yaw),B=Math.sin(b.yaw),W=b.wide,D=b.deep,R=Math.hypot(W,D)+.3,f=blockField(n);
+  yield* laid(o,{x0:b.x-R,x1:b.x+R,y0:foot-.42,y1:foot+b.high+.3,z0:b.z-R,z1:b.z+R},.17,b.x,b.z,(X,Z,line,ny,y0,step)=>{for(let k=0;k<ny;k++)line[k]=Math.min(.4,f(X,y0+k*step,Z));});
+  // what split off lies at its foot
+  for(let i=0;i<9;i++){const a=r()*6.283,k=1.02+.22*r(),x=b.x+(Math.sin(a)*W*A+Math.cos(a)*D*B)*k*1.04,z=b.z+(-Math.sin(a)*W*B+Math.cos(a)*D*A)*k*1.04;if(b.seat&&Math.cos(a)>.2)continue;chip(o,x,foot+.01,z,.08+.13*r()*r(),r);}
+ }
+}
+/** The stump of a column that broke: ribs and lobes of what once ran down, broken across at a slant, rough; the drum that came off it lies beside it, cracked through, and splinters round both. */
+function* stumps(o){
+ for(const p of PILLARS){const f=BROKEN[p.id];if(!f)continue;
+  const n=p.x*1.7+p.z,r=chance(Math.round(Math.abs(n)*97)+5),foot=at(fields().height,p.x,p.z),H=f.stump,ax=(r()-.5)*.62,az=(r()-.5)*.62,R=p.r*1.16,rib=(X,Y,Z,a,k)=>.13*noise(Math.cos(a)*2.3+n,Y*.22*k,Math.sin(a)*2.3)+.10*noise(Math.cos(a)*5.1+n,Y*.30*k,Math.sin(a)*5.1);
+  yield* laid(o,{x0:p.x-R-.5,x1:p.x+R+.5,y0:foot-.42,y1:foot+H+.9,z0:p.z-R-.5,z1:p.z+R+.5},.19,p.x,p.z,(X,Z,line,ny,y0,step)=>{const dx=X-p.x,dz=Z-p.z,d=Math.hypot(dx,dz),a=Math.atan2(dz,dx);
+   // where it broke: one slant, a step in it where a splinter held longer, small teeth
+   const split=noise(X*1.1+n,2,Z*1.1),cut=H+ax*dx+az*dz+(split>.56?.34:0)+.30*(noise(X*2.4,n,Z*2.4)-.5)+.12*(noise(X*6,n,Z*6)-.5);
+   for(let k=0;k<ny;k++){const Y=y0+k*step,h=Y-foot,round=p.r*(.80+.30*Math.exp(-Math.max(0,h)*1.1))+.16*noise(n,h*.9,3)+.10;line[k]=Math.min(.4,Math.max(d-round+rib(X,h,Z,a,1),h-cut)+.13*relief(X*1.6+n,Y*1.6,Z*1.6));}});
+  for(let i=0;i<8;i++){const a=r()*6.283,k=p.r*(1.0+.16*r());chip(o,p.x+Math.cos(a)*k,foot+.01,p.z+Math.sin(a)*k,.08+.12*r(),r);}
+  if(!f.drum)continue;const [x,z,yaw,half,rad]=f.drum,y=at(fields().height,x,z)+rad*.74,A=Math.cos(yaw),B=Math.sin(yaw),L=half+rad*.4;
+  yield* laid(o,{x0:x-L-.4,x1:x+L+.4,y0:y-rad-.1,y1:y+rad+.3,z0:z-L-.4,z1:z+L+.4},.18,x,z,(X,Z,line,ny,y0,step)=>{const dx=X-x,dz=Z-z,u=dx*A-dz*B,w=dx*B+dz*A;for(let k=0;k<ny;k++){const v=y0+k*step-y,a=Math.atan2(v,w),d=Math.hypot(v,w)-rad*(.92+.10*noise(u*.9,n,1))+rib(X,u*2,Z,a,1),
+    end=Math.max(u-half-.22*v-.22*(noise(v*2.4,w*2.4,n)-.5),-u-half+.16*w-.26*(noise(v*2.2+4,w*2.2,n)-.5)),crack=.030-Math.abs(u-.18+.22*v+.10*(noise(v*3,w*3,n)-.5));line[k]=Math.min(.4,Math.max(d,end,crack*2)+.10*relief(X*1.9,v*1.9+n,Z*1.9));}});
+  for(let i=0;i<7;i++){const s=i%2?1:-1,q=half+.12+.35*r(),t=(r()-.5)*rad*1.6;chip(o,x+(s*q)*A+t*B,at(fields().height,x,z)+.01,z-(s*q)*B+t*A,.07+.11*r(),r);}
+ }
+}
+/** Two broken plates one over the other, a hand and two hands high: what lies there was laid down by somebody. */
+function* plates(o){
+ for(const [n,[x,z,yaw]] of PLATES.entries()){const r=chance(6400+n*31),foot=at(fields().height,x,z);
+  for(const [dx,dz,W,D,y0,y1,t] of [[-.08,.05,.86,.60,-.12,.15,0],[.13,-.10,.58,.43,.12,.29,.34]]){const a=yaw+t,A=Math.cos(a),B=Math.sin(a),cx=x+dx*Math.cos(yaw)+dz*Math.sin(yaw),cz=z-dx*Math.sin(yaw)+dz*Math.cos(yaw),j=m=>(r()-.5)*2*m,planes=[plane(j(8),4,D),plane(180+j(8),6,D),plane(90+j(8),5,W),plane(-90+j(10),7,W),plane(48+j(8),10,Math.hypot(W,D)*.83),plane(-140+j(8),12,Math.hypot(W,D)*.86),[j(.03),1,j(.03),y1]],R=Math.hypot(W,D)+.1;
+   yield* laid(o,{x0:cx-R,x1:cx+R,y0:foot+y0-.06,y1:foot+y1+.12,z0:cz-R,z1:cz+R},.095,cx,cz,(X,Z,line,ny,Y0,step)=>{const ex=X-cx,ez=Z-cz,u=ex*A-ez*B,w=ex*B+ez*A;for(let k=0;k<ny;k++){const h=Y0+k*step-foot;line[k]=Math.min(.3,Math.max(out(planes,u,h,w),y0-h)+.035*relief(X*3+n,h*3,Z*3)+.02*noise(X*7,h*7,Z*7));}});}
+  for(let i=0;i<6;i++){const a=r()*6.283;chip(o,x+Math.cos(a)*(.86+.2*r()),foot+.005,z+Math.sin(a)*(.80+.2*r()),.045+.06*r(),r);}
  }
 }
 export function* addStones(skin){
- const o=collector(skin),r=chance(0x51a7e),f=fields();let laid=0,tries=0;yield* greatBoulders(o);
- const lay=(x,z,size,round)=>{const y=ground(x,z);if(y===null)return false;const e=ground(x+.18,z),w=ground(x,z+.18);if(e===null||w===null||Math.abs(e-y)>.15||Math.abs(w-y)>.15)return false;(round?boulder:chip)(o,x,y,z,size,r);laid++;return true;};
+ const o=collector(skin),r=chance(0x51a7e),f=fields();let count=0,tries=0;yield* greatBoulders(o);yield* stumps(o);yield* plates(o);
+ const lay=(x,z,size,round)=>{const y=ground(x,z);if(y===null)return false;const e=ground(x+.18,z),w=ground(x,z+.18);if(e===null||w===null||Math.abs(e-y)>.15||Math.abs(w-y)>.15)return false;(round?boulder:chip)(o,x,y,z,size,r);count++;return true;};
  // one large stone, its children beside it
- while(laid<LITTER.stones-90&&tries<9000){
+ while(count<LITTER.stones-90&&tries<9000){
   tries++;const x=ROCK.x0+2+r()*(ROCK.x1-ROCK.x0-4),z=ROCK.z0+2+r()*(ROCK.z1-ROCK.z0-4),d=at(f.floor,x,z);if(d<.02||d>1.15||at(f.lake,x,z)<.2)continue;if(noise(x*.21+4,3,z*.21)<.42)continue;
   const size=.09+.20*r()*r()+(d>.45?.10*r():0),round=noise(x*.09,8,z*.09)>.52;if(d<size*.55||!lay(x,z,size,round))continue;
   const many=Math.floor(r()*4.6);for(let i=0;i<many;i++){const a=r()*6.28,k=size*(1.1+1.7*r()),X=x+Math.cos(a)*k,Z=z+Math.sin(a)*k,s=size*(.22+.34*r());if(at(f.floor,X,Z)>s*.5)lay(X,Z,s,round&&r()>.4);}

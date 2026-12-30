@@ -16,13 +16,17 @@ const hewer=(P,N,T,V,tileOf)=>(ax,ay,az,bx,by,bz,wide,high,seed,worn=.04)=>{
   const face=p=>{const [a,b,d]=p,u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]];let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const q=Math.hypot(...n)||1;n=n.map(k=>k/q);
    const mx=(ax+bx)/2,my=(ay+by)/2+high/2,mz=(az+bz)/2,out=(a[0]-mx)*n[0]+(a[1]-my)*n[1]+(a[2]-mz)*n[2]>0;if(!out)n=n.map(k=>-k);const o=V+P.length/3;for(const e of p){P.push(...e);N.push(...n);}for(let i=2;i<p.length;i++)out?idx.push(o,o+i,o+i-1):idx.push(o,o+i-1,o+i);};
   for(let i=0;i<5;i++)face([A[i],A[i+1],B[i+1],B[i]]);face(A);face(B);};
-// The gate's iron is set in stone: a threshold, three stones on each side, three across.
+// The gate's iron is set in stone: single blocks with joints between them, long and short in turn, none as deep as its neighbour, so that the rock grows over the outer edge of some and others stand out of it
+// (rock.js columnAt frame: its mouth lies a hand inside their outer edges). Two sills one behind the other, trodden by whoever goes through.
 function gateStones(P,N,T,V,tileOf){
  const box=hewer(P,N,T,V,tileOf),c={};
- for(const f of FRAMES){if(!f.hewn)continue;const {half,top,wide,deep}=f.hewn,C=Math.cos(f.yaw),S=Math.sin(f.yaw),X=(u,v)=>f.x+u*C+v*S,Z=(u,v)=>f.z-u*S+v*C,y=Math.min(...[-half,0,half].map(u=>columnAt(X(u,0),Z(u,0),c).height));
-  box(X(-half-.1,0),y-.40,Z(-half-.1,0),X(half+.1,0),y-.40,Z(half+.1,0),deep*2.1,.45,3.3);
-  for(const side of [-1,1]){let h=y-.3;for(let i=0;i<3;i++){const tall=i<2?1.42:top-(h-y)+.02,u=side*(half+wide/2+noise(i*3.1,side*2+5,1)*.05);box(X(u-wide/2,0),h,Z(u-wide/2,0),X(u+wide/2,0),h,Z(u+wide/2,0),deep*2+(noise(i*2.3,side+3,2)-.5)*.10,tall-.025,20+i*3.7+side*7,.05);h+=tall;}}
-  let u=-half-wide;for(let i=0;i<3;i++){const long=(half*2+wide*2)/3+(i===1?.5:-.25);box(X(u+.012,0),y+top,Z(u+.012,0),X(u+long-.012,0),y+top,Z(u+long-.012,0),deep*2+.06,.62,40+i*5.1,.06);u+=long;}}
+ for(const f of FRAMES){if(!f.hewn)continue;const {half,top,wide,deep}=f.hewn,C=Math.cos(f.yaw),S=Math.sin(f.yaw),X=(u,v)=>f.x+u*C+v*S,Z=(u,v)=>f.z-u*S+v*C,y=Math.min(...[-half,0,half].map(u=>columnAt(X(u,0),Z(u,0),c).height)),q=(i,k)=>noise(i*3.1+k,k*2.3+5,i*1.7)-.5;
+  for(const [n,v] of [-1,1].entries())for(const [i,[u0,u1]] of [[-half-.1,-.18+n*.5],[-.15+n*.5,half+.1]].entries())box(X(u0,v*deep*.5),y-.42+q(i+n*3,1)*.03,Z(u0,v*deep*.5),X(u1,v*deep*.5),y-.42+q(i+n*3,1)*.03,Z(u1,v*deep*.5),deep*.99,.45,3.3+i*2.7+n*5.1,.05);
+  for(const side of [-1,1]){let h=y-.30;const courses=[1.02,.84,1.16];for(let i=0;i<4;i++){
+    const last=i===3,tall=last?top-(h-y)+.01:courses[i]*(1+q(i,side*2)*.16),long=wide*((i+(side>0?1:0))%2?1.42:1.0),D=deep*(1+q(i,side*4+9)*.22),u=side*(half+long/2+q(i,side)*.05);
+    box(X(u-long/2,0),h,Z(u-long/2,0),X(u+long/2,0),h,Z(u+long/2,0),D*2,tall-.028,20+i*3.7+side*7,.065);h+=tall;}}
+  // three across, the middle one wedged in, a little lower and further out
+  const whole=(half+wide)*2,parts=[.345,.30,.355];let u=-whole/2;for(let i=0;i<3;i++){const long=whole*parts[i],mid=i===1;box(X(u+.014,0),y+top-(mid?.05:0),Z(u+.014,0),X(u+long-.014,0),y+top-(mid?.05:0),Z(u+long-.014,0),deep*(mid?2.16:1.98),mid?.80:.66,40+i*5.1,.075);u+=long;}}
 }
 // Between the posts: the plinth they stand on, the rail where both its posts still stand, and what fell of it. Boxes with worn corners.
 function railing(P,N,T,V,tileOf){

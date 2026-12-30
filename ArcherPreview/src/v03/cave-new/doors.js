@@ -18,7 +18,7 @@ const dawnDoor=DOORS.find(door=>door.id==='dawn'),stoneX=PLUG.map(s=>[s[0]-s[3],
 /** What a body meets while each is shut. */
 export const SHUT_BODIES=F({
  dawn:box('dawn',(west+east)/2,(dawnDoor.a[1]+dawnDoor.b[1])/2,Math.PI/2,Math.abs(dawnDoor.a[1]-dawnDoor.b[1])/2+.6,(east-west)/2,9),
- ...Object.fromEntries(BARS.map(bar=>[bar.id,box(bar.id,bar.x,bar.z,bar.yaw,bar.half,.72,bar.high)])),
+ ...Object.fromEntries(BARS.map(bar=>[bar.id,box(bar.id,bar.x,bar.z,bar.yaw,bar.half,.95,bar.high)])),
 });
 const IDS=F(Object.keys(SHUT_BODIES)),ALL=F(Object.values(SHUT_BODIES).map(b=>b.id));
 /** Metres past the bar on the side one goes on to (negative before it), and how far beside its middle. */
@@ -32,7 +32,7 @@ export function insideShut(id,x,y,z,padding=.3){
   for(const s of stones){const dx=(x-s.x)/(s.a+padding),dy=(y-s.y)/(s.b+padding),dz=(z-s.z)/(s.c+padding);if(dx*dx+dy*dy+dz*dz<1.1)return true;}return false;
  }
  const bar=BARS.find(one=>one.id===id),dx=x-bar.x,dz=z-bar.z,C=Math.cos(bar.yaw),S=Math.sin(bar.yaw);
- return Math.abs(dx*C-dz*S)<bar.half+padding&&Math.abs(dx*S+dz*C)<.7+padding&&y<at(fields().height,bar.x,bar.z)+bar.high+padding;
+ return Math.abs(dx*C-dz*S)<bar.half+padding&&Math.abs(dx*S+dz*C)<.95+padding&&y<at(fields().height,bar.x,bar.z)+bar.high+padding;
 }
 const NOTHING=F({bind(){},update(){},release(){},dispose(){},isShut:()=>false,inspect:()=>null});
 export function createCaveDoors({api,hud,t,storage=()=>null}){
