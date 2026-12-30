@@ -5,10 +5,11 @@
 //  G.board(5,2,300,430)                 a board of 5 x 2 cells;   await G.one(x,y,'words',{around,up,far,high,fov,at,yaw})   one of them, now: around 0 from her front, 90 from her left; metres
 //  G.show()                             the board over the page, for the photograph; the next G.board takes it off
 (()=>{if(window.G)return;const rp=performance.now.bind(performance),rd=Date.now.bind(Date),raf=window.requestAnimationFrame.bind(window),st=window.setTimeout.bind(window),off=rd()-rp();let base=rp(),last=base,room=1e9;
- const C=window.__clk={step:450,frames:0,real:rp};const now=()=>{const r=rp();let d=r-last;last=r;d=Math.min(d,room);if(d>0){base+=d;room-=d;}return base;};
+ // step 0 (while the game loads): the machine's own time
+ const C=window.__clk={step:0,frames:0,real:rp};const now=()=>{const r=rp();let d=r-last;last=r;if(C.step)d=Math.min(d,room);if(d>0){base+=d;room-=d;}return base;};
  performance.now=now;Date.now=()=>Math.round(off+now());
  // the first thing of every picture: the clock gets the next one's time (at least a sixtieth of a second)
- const tick=()=>{now();const used=C.step-room;if(room<1e8&&used<16)base+=16-used;room=C.step;C.frames++;raf(tick);};raf(tick);window.requestAnimationFrame=f=>raf(()=>{try{f(base);}catch(e){console.error('raf '+(e.stack||e.message));}});
+ const tick=()=>{now();if(C.step){const used=C.step-room;if(room<1e8&&used<16)base+=16-used;room=C.step;}C.frames++;raf(tick);};raf(tick);window.requestAnimationFrame=f=>raf(()=>{try{f(base);}catch(e){console.error('raf '+(e.stack||e.message));}});
  const R=window.R=ms=>new Promise(r=>st(r,ms)),F=window.F=async n=>{const a=C.frames;while(C.frames-a<n)await R(4);};
  const G=window.G={err:[],get w(){return moonforestQA.world;},get v(){return moonforestV03;},get a(){return moonforestQA.player;},get rika(){return moonforestQA.world.newRika;},
   blind(on){const s=G.w.scene;if(on&&!G.r0){G.r0=s._renderForCamera;s._renderForCamera=()=>{};}else if(!on&&G.r0){delete s._renderForCamera;if(s._renderForCamera!==G.r0)s._renderForCamera=G.r0;G.r0=null;}},
