@@ -603,7 +603,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  return {
   get active(){return active;},get covered(){return covered;},get cameraFocus(){return active?focus:null;},get set(){return setId;},get waiting(){return !!beat;},/* the season this picture is told in, null: the story's own */get season(){return worn;},/* whose words a line is where two have one name (cue `by`: 'b'): story.js opens his mouth, not the nearest one's */idOf:role=>ROLE[role]??null,
   // Before a told scene opens: its stage goes up behind a short fade. Resolves when the first line may be said.
-  async open(cue){
+  // within: how long, in milliseconds, it may be waited for what the set is still in want of (a talk of the village).
+  async open(cue,{within=GATHER_MS}={}){
    closing=null;
    // Told in the dark: whatever stood here is taken down behind it, and it stays dark until the next set is up.
    if(cue?.black){const mine=turn();cover(true);night=true;await later(FADE_MS+20);if(mine===turnAt&&!disposed)end(true);return false;}
@@ -618,7 +619,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
     const mine=turn();cover(true);night=true;const there=await Promise.race([film.prepare(),later(FILM_FIRST_MS)])===true;if(disposed||mine!==turnAt)return false;
     if(!there){end(true);missed=cue;return false;}
    }
-   night=false;missed=null;const up=await change(cue,GATHER_MS);if(up===false&&!disposed)missed=cue;if(up&&cue.hold&&!disposed){/* not while the loading picture is still over it */for(let waits=0;waits<200&&hidden()&&!disposed;waits++)await later(100);await later(cue.hold*1000);if(active&&setId===cue.set&&cue.then)cut(cue.then);}return up&&active;
+   night=false;missed=null;const up=await change(cue,within);if(up===false&&!disposed)missed=cue;if(up&&cue.hold&&!disposed){/* not while the loading picture is still over it */for(let waits=0;waits<200&&hidden()&&!disposed;waits++)await later(100);await later(cue.hold*1000);if(active&&setId===cue.set&&cue.then)cut(cue.then);}return up&&active;
   },
   // Each line as it is shown (dialogue.js onLine).
   line(line,first=false){

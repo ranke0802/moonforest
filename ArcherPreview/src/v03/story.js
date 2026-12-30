@@ -1505,20 +1505,25 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  // Lines told in the world that belong to no step (party/summer-watch.js), on their own stage when the first cue has one. stay: the picture, or the
  // dark, is left up for whoever asked. Resolves with whether they were read to the end.
- async function tell(lines,{stay=false}={}){
+ // within: a talk of the village (tellTalk): so many milliseconds at most its picture keeps the words waiting; what is late comes behind them. A told scene waits as long as the stage itself does.
+ async function tell(lines,{stay=false,within=null}={}){
   if(!started||disposed||talking||dialogue.open||!lines?.length)return false;
   talking=true;setPrompt(null);api.input.setSuspended(true);const mine=life,stage=told?.stage??null,lead=lines[0].cue??null;
   try{
-   if(stage&&(lead?.set||lead?.black)){const up=await stage.open(lead);if(told)told.opened=up;if(disposed||!started||mine!==life)return false;}
+   if(stage&&(lead?.set||lead?.black)){
+    const opens=stage.open(lead,within?{within}:undefined),up=await(within?Promise.race([Promise.resolve(opens).catch(()=>false),new Promise(resolve=>setTimeout(resolve,within+(lead.hold??0)*1000+1000,false))]):opens);
+    if(told)told.opened=up;if(disposed||!started||mine!==life)return false;
+   }
    return !!await dialogue.play(lines)&&mine===life&&started&&!disposed;
   }finally{if(mine===life){if(!stay)stage?.close();talking=false;if(!stay&&started&&!disposed)api.input.setSuspended(told?.leaving===true);}}
  }
  // A talk of the story whose first line has a set of its own (c2-day-smith) is told on that stage, as a scene is: its people stand where the set has them and the lens is the set's (2026-12-30: at the smith's
- // elbow Joachim told her what the smith was not to hear). The rest of it is any talk's: the step counts it, and the picture stays until the story has gone on.
+ // elbow Joachim told her what the smith was not to hear). The rest of it is any talk's: the step counts it, and the picture stays until the story has gone on. Only where that picture can go up as it is (interact()):
+ // nobody waits for a model at somebody's elbow; else it is an ordinary talk.
  async function tellTalk(member,lines){
   const npc=member.npc.id,mine=life;deeds.talk++;told.heed?.(member);
   try{
-   if(!await tell(lines,{stay:true})||disposed||mine!==life)return true;
+   if(!await tell(lines,{stay:true,within:1000})||disposed||mine!==life)return true;
    const event={type:'talk',npc},light=await (told?.part?.(event)??null);if(disposed||mine!==life)return true;emit(event);light?.();markGreeted(npc);
   }finally{if(mine===life){told?.stage?.close?.();if(started&&!disposed&&told?.stage?.active!==true)api.input.setSuspended(told?.leaving===true);}}
   return true;
@@ -1550,13 +1555,14 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   };
   if(!services&&!script().lines)return member.npc.clue&&log.isTarget(npc)&&told?.use?useSpot(member):false;
   if(member===driverMember){thanks.done=true;if(route.member===member)stopRoute();}
-  {const own=script();if(own.questLine&&own.lines?.[0]?.cue?.set&&told?.stage&&told.party?.on)return tellTalk(member,own.lines);}
+  {const own=script(),set=own.questLine?own.lines?.[0]?.cue?.set:null;if(set&&told?.party?.on&&told.stage?.can?.(set)===true)return tellTalk(member,own.lines);}
   let stage=null;
   // before: lines said first in the same window (a service NPC's reunion ahead of a waiting quest line).
   async function converse(before=null){
    const {questLine,errand,lines:own}=script();
    if(!own)return null;
-   const lines=before?[...before,...own]:own;
+   // (a picture that could not go up now is not waited for in the dark either: told.stage.line)
+   const lines=(before?[...before,...own]:own).map(line=>line.cue?.set?{...line,cue:undefined}:line);
    // 0.4: what the story has to say is said on foot. From the saddle the camera stayed up there and the lines lay over the two of
    // them (the council before the raid, E26, 2026-12-24); the horse goes with the cut, and comes when it is called.
    if(questLine&&told?.party?.on&&api.world?.riding?.active)api.world.riding.leave?.();
