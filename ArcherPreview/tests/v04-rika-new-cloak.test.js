@@ -47,6 +47,8 @@ test('either cape lies on her and hangs, is changed in the middle of a run, and 
    assert.ok(rika.meshes.includes(sheet),'it is one of what is drawn of her');assert.equal(sheet.metadata.hangsOn,rika.joint('Spine2'),'and rain finds her by it');
    if(id==='fur')for(const m of cloak.meshes)assert.ok(/airy\(/.test(m.material.shaderPath?.fragmentSource??m.material._shaderPath?.fragmentSource),m.name+' has the light of the hour');
    if(id==='fur')for(const [name,word] of [['rika-fur-cape','wetC'],['rika-cape-fur','vWet']])assert.ok(cloak.meshes.find(m=>m.name===name).material.shaderPath.fragmentSource.includes(word),name+' gets wet');
+   // chapter 2 lets her straps go (party.js ownSheath): a shape without a mesh. When the title shows her again her cape is laid anew before they are there (2026-12-30: the game stopped at that)
+   if(id==='fur'){const had=rika.straps;rika.straps={mesh:null,shape:{positions:new Float32Array(9000),rings:[24,24],first:[0,700]},update(){},rest(){},show(){},dispose(){}};cloak.rest();steps(st,p,.05);rika.straps=had;cloak.rest();}
   }
   chooseCloak('none');steps(st,p,.1);assert.equal(p.played.rika.cloak.meshes.length,0);p.takeOff();const now=await count();if(first)assert.deepEqual(now,first,'round '+(round+1));first??=now;
  }
