@@ -52,6 +52,8 @@ function buildSwitchHref(href,nextPreview){
 export function createCavePreviewController({doc,view,root,battle,combatFeel=null,api,mode}){
  const info=CAVE_PREVIEW_MODES[mode]??CAVE_PREVIEW_MODES.cave;
  let domain=null,dungeon=null,gate=null,doors=null,dungeonUnlocked=false,keyHandler=null,clueBtn=null,banner=null,disposed=false;
+ let ride=null,rideAsked=false,cameIn=null; // the cave weighed on this device (cave-ride.js)
+ if(mode==='cave')view?.performance?.setResourceTimingBufferSize?.(3000); // (it also tells how much was fetched: the browser's own list ends at 250 files)
  let cinema=null,turn=null,turnReady=null;
  let stage='idle'; // 'idle' | 'turn' | 'fight' | 'finish' | 'done'
  let stageT=0,expanded=false,shattered=false,runSerial=0,shake=0;
@@ -328,6 +330,10 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
    });
    banner.append(toCathedral);
    }
+   const scales=doc.createElement('button');
+   scales.type='button';scales.textContent='재기 (1분)';scales.style.cssText=btnStyle;
+   scales.addEventListener('click',()=>{void weighCave();});
+   banner.append(scales);
    const toBoss=doc.createElement('button');
    toBoss.type='button';toBoss.textContent='2P 영역전개로';toBoss.style.cssText=btnStyle;
    toBoss.addEventListener('click',()=>{
@@ -344,6 +350,14 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   });
   banner.append(exit);
   (doc.body??root)?.append(banner);
+ }
+
+ // The cave weighed on this device: a phone does it by itself as soon as it is in, a PC when its button is pressed.
+ async function weighCave(byItself=false){
+  if(ride?.on||disposed||mode!=='cave')return;
+  const {createCaveRide,ridesByItself}=await import('./cave-ride.js');
+  if(disposed||ride?.on||byItself&&!ridesByItself(view?.location?.search,!!api.world?.touchDevice))return;
+  ride?.dispose();ride=createCaveRide({doc,view,api,jump:toReviewPlace,cameIn});ride.start();
  }
 
  // What E and the button do here: look at a clue, or turn the winch of the bars.
@@ -433,13 +447,17 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   if(disposed)return;
   const currentMap=api.world?.mapId??'witch-cave';
   const inCave=currentMap==='witch-cave';
-  if(banner&&banner.hidden!==!inCave)banner.hidden=!inCave;
+  if(cameIn===null){cameIn=view?.performance?.now?.()??null;}
+  if(!rideAsked&&mode==='cave'&&inCave&&banner){rideAsked=true;void weighCave(true).catch(error=>console.warn('[cave ride]',error));}
+  ride?.update();
+  const barHidden=!inCave||!!ride?.on||!!ride?.card;
+  if(banner&&banner.hidden!==barHidden)banner.hidden=barHidden;
   const player=api.getPlayer?.();
   if(mode==='cave'&&dungeon){
    dungeon.update(dt,{mapId:currentMap,player:player?.position??null,cleared:dungeonUnlocked,preview2p:false,free:true});
    gate?.update(dt,{mapId:currentMap,player:player?.position??null,cleared:dungeonUnlocked,free:!dungeon.near});
    doors?.update(dt,{mapId:currentMap,player:player?.position??null,cleared:dungeonUnlocked,broken:true,free:true});
-   const prompt=inCave?nearPrompt():null;
+   const prompt=inCave&&!ride?.on&&!ride?.card?nearPrompt():null;
    if(prompt){
     if(!clueBtn&&doc?.createElement){
      clueBtn=doc.createElement('button');
@@ -522,7 +540,7 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   runSerial++;
   endCut({restoreBehind:false});
   if(keyHandler&&doc?.removeEventListener){doc.removeEventListener('keydown',keyHandler,true);keyHandler=null;}
-  clueBtn?.remove?.();clueBtn=null;
+  clueBtn?.remove?.();clueBtn=null;ride?.dispose();ride=null;
   dungeon?.dispose?.();dungeon=null;gate?.dispose?.();gate=null;doors?.dispose?.();doors=null;
   disposeElenaVisuals();
   banner?.remove?.();banner=null;
