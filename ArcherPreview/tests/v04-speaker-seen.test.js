@@ -2,7 +2,7 @@
 // Every line of both chapters whose speaker stands there, through the story's own cameras, with everybody else where the data has them: tests/helpers/speaker-audit.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ASPECTS,gatheredRows,talkRows,toldRows,wordFor} from './helpers/speaker-audit.js';
+import {ASPECTS,gatheredRows,roomView,talkRows,toldRows,verdict,wordFor} from './helpers/speaker-audit.js';
 import {CLEAR,bodyOf,covers,hides,inFrame,judge} from '../src/v03/clear-view.js';
 import {createGather} from '../src/v03/story-gather.js';
 import {createTalkShots,crosses} from '../src/v03/talk-shots.js';
@@ -11,7 +11,14 @@ const list=rows=>rows.filter(row=>row.wrong.length).map(row=>`${row.scene} ${row
 for(const name of Object.keys(ASPECTS)){
  test(name+': gathered scenes, from every place she may stand in',()=>{const rows=gatheredRows(name);assert.ok(rows.length>200,'pictures '+rows.length);assert.deepEqual(list(rows),[]);assert.ok(rows.every(row=>row.camera!=='play'),'each line has a picture of its own');});
  test(name+': talks, with everybody of the village where he stands',()=>{const rows=talkRows(name);assert.ok(rows.length>2000,'pictures '+rows.length);assert.deepEqual(list(rows),[]);const own=rows.filter(row=>row.camera==='play');assert.deepEqual([...new Set(own.map(row=>row.scene))],[],'the talk has its own camera');});
- test(name+': told sets of chapter 2, from the first line to the last',async()=>{const rows=await toldRows(name);assert.ok(rows.length>140,'pictures '+rows.length);assert.deepEqual(list(rows),[]);});
+ test(name+': told sets of chapter 2, from the first line to the last',async()=>{
+  const rows=await toldRows(name);assert.ok(rows.length>140,'pictures '+rows.length);assert.deepEqual(list(rows),[]);
+  // Under the roofs of the clinic and the ward it is their real walls that are asked (roomView): one line of each, told from behind the back wall, is red.
+  for(const [id,set,x,z] of [['c2-bell-first','firstBell',-5,0],['c2-rounds-done','cots',0,-5]]){
+   const {pic}=rows.find(row=>row.scene===id&&row.pic?.set===set),{who}=pic,wall=await roomView(set);
+   assert.deepEqual(verdict({...pic,aspect:ASPECTS[name],others:[],wall}),[],id);assert.deepEqual(verdict({...pic,eye:{x:who.head.x+x,y:who.head.y,z:who.head.z+z},aim:who.head,aspect:ASPECTS[name],others:[],wall}),[['wall','']],id+' from behind the wall');
+  }
+ });
 }
 
 test('the measure: a head in the way, a shoulder at the edge, somebody behind, somebody the lens stands in',()=>{

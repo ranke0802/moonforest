@@ -2440,6 +2440,7 @@ try {
         isTitleAttract,
         weaponProfile:equipment?.slots?.sword?.profile??'',
         weaponId:townServices?.equippedSwordId??'',
+        unseen:world.v03?.party?.unseen===true,
       });
       const pendingAttack=warriorScabbard.consumeReadyAttackDraw?.();
       if(pendingAttack&&ready&&allowed('attack')&&!controller?.dead&&(!boss?.active||boss.playerAlive)&&!controller?.captured&&!controller?.staggered&&!controller?.groggy&&!world.riding?.active&&!world.v03?.story?.dialogueOpen&&!townServices?.isOpen?.()){

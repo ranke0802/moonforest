@@ -7,6 +7,7 @@ import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
+import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {GONE,GROUND_BODY,GROUND_DEFINITIONS} from './ground-glsl.js';
 import {RAMP_COUNT,groundRamp} from './ground-colours.js';
@@ -19,7 +20,7 @@ import {hardwareInstancesForSubMesh} from '../../render-variant-state.js';
 /** The numbers of L1's own surfaces, written once a frame: which of the four switches are on, the glow-worms about the hero at night, the colours of the season. Light and air come from ctx.light.
  *  ramp: the 21 colours (season(name) turns them within two seconds and a half), turned: goes up whenever they have changed. gone: trees and rocks that give way to the eye just now, four numbers each (lgGone in ground-glsl.js), goneTurned: goes up whenever they have changed. */
 export function createGroundTone({scene,options,season,map,veil=null,rockVeil=null,focus=null}){
- const {amounts,INDEX}=options,tone={on:new Float32Array([1,1,1,1]),worm:new Float32Array(4),sun:new Float32Array([0,1,0,1]),gone:new Float32Array(GONE*4),goneTurned:0,ramp:groundRamp(season),glow:1,turned:0,frame:0};let from=null,to=null,time=0;
+ const {amounts,INDEX}=options,tone={on:new Float32Array([1,1,1,1]),worm:new Float32Array(4),sun:new Float32Array([0,1,0,1]),gone:new Float32Array(GONE*4),goneTurned:0,quiet:false,ramp:groundRamp(season),glow:1,turned:0,frame:0};let from=null,to=null,time=0;
  // The dark earth at a foot reaches about a metre beyond the stem or the rock; from half as far again on nothing of it is changed. Should more of them be away at once than there is room for, then those nearest to her count.
  const veils=[veil,rockVeil].filter(Boolean),far=new Float32Array(GONE);let word=-1;
  function given(){
@@ -29,13 +30,14 @@ export function createGroundTone({scene,options,season,map,veil=null,rockVeil=nu
     while(k>0&&far[k-1]>d){far[k]=far[k-1];gone.copyWithin(k*4,(k-1)*4,k*4);k--;}far[k]=d;gone[k*4]=x;gone[k*4+1]=z;gone[k*4+2]=(spots[o+7]===5?spots[o+4]:spots[o+3])+2.4;gone[k*4+3]=1-share[i];}}
   if(n<GONE)gone[n*4+3]=0;tone.goneTurned++;
  }
- tone.season=name=>{from=tone.ramp.slice();to=groundRamp(name);time=0;};
+ tone.season=name=>{from=tone.ramp.slice();to=groundRamp(name);time=0;tone.quiet=false;};
  tone.update=(dt=0)=>{
   tone.frame++;
   if(to){time=Math.min(1,time+dt/2.5);const k=time*time*(3-2*time);for(let i=0;i<to.length;i++)tone.ramp[i]=from[i]+(to[i]-from[i])*k;tone.turned++;tone.table?.update(tone.ramp);if(time>=1)from=to=null;}
   tone.on[0]=amounts[INDEX.noise];tone.on[1]=amounts[INDEX.normal];tone.on[2]=amounts[INDEX.rough];tone.on[3]=amounts[INDEX.ao];tone.glow=amounts[INDEX.scatter];
   const worm=scene.metadata?.v03Remaster?.fireflyLight;if(worm)for(let i=0;i<4;i++)tone.worm[i]=worm[i];else tone.worm[3]=0;
   tone.sun[3]=map?.lighting?.shadowsActive===false||scene.shadowsEnabled===false?0:1;given();
+  tone.quiet=!to&&!(tone.worm[3]>0);   // the season does not turn, no light of fireflies wanders over it (ground-part.js calm)
  };
  tone.update();
  // the lean program's table (ground-cache.js), shared by all grounds of this visit; whoever made the tone frees it
@@ -100,7 +102,11 @@ const groundMaterial=(name,scene,old,source)=>{
  *  asked again as long as it is being built. Resolves when it is there. Nothing is drawn with it: the material goes, the engine keeps the program. */
 export async function askGround({scene,map,tone,light,water,trace,mesh=map.ground}){
  if(!mesh?.material||mesh.isDisposed())return false;const there={isReady:()=>true},site={wayTexture:there},material=groundMaterial('look-ground-ahead',scene,mesh.material,{art:{ready:true,layers:there,noise:there},site,tone,light,water,trace,lay:HOME_LAY});
- try{await material.forceCompilationAsync(mesh,{useInstances:hardwareInstancesForSubMesh(mesh,mesh.subMeshes?.[0])});return true;}catch{return false;/* said by the ground itself, when it asks again */}finally{if(!scene.isDisposed)material.dispose(false,false);}
+ // The engine leaves the shadows out of a program as long as nobody casts one (materialHelper.functions.js PrepareDefinesForLight), and so early nobody does: until 2026-12-30, 20:00 this was another program than the one the ground wears, and
+ // both were built. So somebody stands in the list who is never drawn.
+ const casters=map.lighting?.shadows?.getShadowMap?.()?.renderList,nobody=casters&&!casters.length?new Mesh('look-ground-ahead-caster',scene):null;if(nobody){nobody.isPickable=false;nobody.setEnabled(false);casters.push(nobody);}
+ try{await material.forceCompilationAsync(mesh,{useInstances:hardwareInstancesForSubMesh(mesh,mesh.subMeshes?.[0])});return true;}catch{return false;/* said by the ground itself, when it asks again */}
+ finally{if(!scene.isDisposed){material.dispose(false,false);if(nobody){const at=casters.indexOf(nobody);if(at>=0)casters.splice(at,1);nobody.dispose();}}}
 }
 
 /** meshes: whose ground it is (the map's own if nothing is said) · lay: cos, sin, shift of the site's metres against the map's (a piece of another map) */

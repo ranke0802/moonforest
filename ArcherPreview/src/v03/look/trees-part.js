@@ -89,6 +89,8 @@ export function createTrees(ctx){
  })().catch(error=>{if(!disposed)console.warn('[MoonForest look] trees',error);});
  const part={
   ready:done,state,bloom,get field(){return field;},get rows(){return rows;},get places(){return places;},get spots(){return state.spots;},
+  // Nothing of it is under way: while lens and people stand where they stood it need not be asked in every picture (index.js).
+  get calm(){return !!field?.shown&&!!view&&!busy&&!waiting.length&&field.turned>=1&&view.calm&&!falls.turning;},
   /** The land as it was and back again: nothing is freed, nothing fetched. */
   show(on){if(on===worn)return;worn=on;if(!prepared||disposed)return;if(on){hide();view.rest(true);field.visible=true;}else{falls.reset();if(felled){felled=0;field.setTrees(rows);}bare();view.rest(false);field.visible=false;}},
   /** One tree gives way as a whole: share 0..1 of it stays (1: it comes back). tree: its name in the map's list. The eye's own rule is ctx.veil. */

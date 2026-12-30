@@ -40,11 +40,13 @@ export default function make(stage,set=null){
    show(on){actor.setEnabled(on);},dispose(){one.playing?.stop();made.dispose();}};
   bodies.push(one);return one;
  }
+ // Nothing in his hands: the words say that he feels for a sword that is no longer there, and he came with the cleaver of those who fight in the cave (foe-weapons.js), held before his belly (2026-12-30).
+ const disarm=one=>{for(const hand of one.asset.transformNodes)if(/^Hand\.[RL]$/.test(hand.name))for(const held of hand.getDescendants(false,node=>/-weapon-grip$/.test(node.name)))held.setEnabled(false);};
  const showing=()=>{things?.mesh.setEnabled(!!set.things);wolf?.show(shot==='wolf');for(const one of risen)one.show(shot==='risen');ghoul?.show(/^(gone|hip)$/.test(shot));};
  return {
   async prepare(){
    light=softLights(stage.scene,'v04-cave-light',4,{over:false});own.push(light);if(set.things){things=table();own.push(things);}
-   const rows=set.figures??{};await Promise.all([light.settled,things?.settled,...(rows.wolf?[figure('corrupted-wolf',rows.wolf).then(one=>{wolf=one;})]:[]),...(rows.ghoul?[figure('ghoul-warrior',rows.ghoul).then(one=>{ghoul=one;if(one)one.arm=createBonePose(one.actor,FEELS.rows,{nodes:one.asset.transformNodes,left:1});})]:[]),
+   const rows=set.figures??{};await Promise.all([light.settled,things?.settled,...(rows.wolf?[figure('corrupted-wolf',rows.wolf).then(one=>{wolf=one;})]:[]),...(rows.ghoul?[figure('ghoul-warrior',rows.ghoul).then(one=>{ghoul=one;if(one)disarm(one);if(one)one.arm=createBonePose(one.actor,FEELS.rows,{nodes:one.asset.transformNodes,left:1});})]:[]),
     ...(rows.risen??[]).map((mark,i)=>figure('zombie',mark).then(one=>{if(one){one.i=i;risen.push(one);}}))]);
   },
   open(){time=0;since=wakes=-1;k=0;light?.show(true);h=stage.people.get('h')??null;

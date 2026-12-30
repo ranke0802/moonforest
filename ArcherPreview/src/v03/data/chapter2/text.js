@@ -33,7 +33,7 @@ export const OBJECTIVES=Object.freeze({
  "E22/meet":["요아힘과 이야기하기","Speak with Joachim","ヨアヒムと話す","和约阿希姆说话","Nói chuyện với Joachim"],
  "E22/cover":["돌아온 할리안","Halian returns","戻ってきたハリアン","回来的哈利安","Halian trở lại"],
  "E22/bell":["치료소로 돌아가기","Return to the sickroom","治療所に戻る","回治疗所","Về phòng chữa bệnh"],
- "E22/rounds":["병동의 환자 돌보기 (F)","Tend the patients in the sickroom (F)","病棟の患者を診る（F）","照料病棚里的伤员（F）","Chăm sóc người bệnh (F)"],
+ "E22/rounds":["치료소의 환자 돌보기 (F)","Tend the patients in the sickroom (F)","治療所の患者を診る（F）","照料治疗所里的伤员（F）","Chăm sóc người bệnh (F)"],
  "E22/thanks":["보초병들과 이야기하기","Speak with the guards","見張りの兵たちと話す","和卫兵们说话","Nói chuyện với lính gác"],
  "E23/excuse":["치료소로 가기","Go to the sickroom","治療所へ行く","前往治疗所","Đến phòng chữa bệnh"],
  "E23/coal":["대장장이와 이야기하기","Speak with the blacksmith","鍛冶屋と話す","和铁匠说话","Nói chuyện với thợ rèn"],
@@ -86,7 +86,7 @@ export const OBJECTIVES=Object.freeze({
  "E30/close1":["상처 닫기 (F)","Close the wound (F)","傷を塞ぐ（F）","合上伤口（F）","Khép vết thương (F)"],
  "E30/close2":["상처 닫기 (F)","Close the wound (F)","傷を塞ぐ（F）","合上伤口（F）","Khép vết thương (F)"],
  "E30/close3":["상처 닫기 (F)","Close the wound (F)","傷を塞ぐ（F）","合上伤口（F）","Khép vết thương (F)"],
- "E30/farewell":["요아힘","Joachim","ヨアヒム","约阿希姆","Joachim"],
+ "E30/farewell":["요아힘 곁에 있기","Stay with Joachim","ヨアヒムのそばにいる","陪在约阿希姆身边","Ở bên Joachim"],
  "E30/silence":["교대하기 (Tab)","Call “Relief” (Tab)","交代する（Tab）","换岗（Tab）","Đổi ca (Tab)"],
  "E30/rage":["횃불 너머의 할리안","Halian beyond the torches","松明の向こうのハリアン","火把那头的哈利安","Halian sau ánh đuốc"],
  "E31/door":["그날 밤","That night","その夜","那天夜里","Đêm ấy"],
@@ -108,7 +108,7 @@ export const OBJECTIVES=Object.freeze({
  "E34/relief":["교대하기 (Tab)","Call “Relief” (Tab)","交代する（Tab）","换岗（Tab）","Đổi ca (Tab)"],
  "E34/vain":["대답 없는 날들","Days without an answer","返事のない日々","没有回答的日子","Những ngày không lời đáp"],
  "E34/again":["교대하기 (Tab)","Call “Relief” (Tab)","交代する（Tab）","换岗（Tab）","Đổi ca (Tab)"],
- "E34/hand":["요아힘","Joachim","ヨアヒム","约阿希姆","Joachim"],
+ "E34/hand":["요아힘 곁에 있기","Stay with Joachim","ヨアヒムのそばにいる","陪在约阿希姆身边","Ở bên Joachim"],
 });
 export const TIP_TEXT=Object.freeze({
  // The three things she can do beside the quick light, each until it has been done once (user 2026-12-23).
@@ -162,13 +162,13 @@ const TALK=Object.freeze({
  // (She is beside him whenever he is the one who is played.)
  'c2-idle-inn@joachim~2':[L("여관 주인","마침 잘 왔어. 성녀님 저녁 싸 놨으니까 가는 길에 갖다 드려.","Good timing. I packed the Saint’s supper. Take it to her on your way.","ちょうどよかった。聖女様の夕飯、包んでおいたから、ついでに届けて。","来得正好。圣女大人的晚饭包好了，你顺路带过去。","Đến đúng lúc lắm. Bữa tối của Thánh nữ gói xong rồi, tiện đường mang qua cho người nhé.")],
  'c2-idle-valtan':[L("발탄","성녀님. 볼일이 있으시면 사람을 보내시지, 어찌 여기까지 걸음을 하셨습니까.","Saint. You should have sent someone for me. You need not have walked all this way.","聖女様。ご用なら人をお寄こしくだされば。わざわざお越しいただかずとも。","圣女大人，有事差个人来便是，何必亲自走这一趟。","Thánh nữ, có việc gì xin cứ sai người đến. Sao phải đích thân đi xa thế này.")],
- 'c2-idle-valtan~2':[L("발탄","(목소리를 낮추며) …무릎이 조금 아픕니다, 성녀님. 저 녀석한테는 말하지 마십시오.","(Lowering his voice) …My knee troubles me a little, Saint. Do not tell the boy.","（声を落として）…膝が少し痛みます、聖女様。あいつには内緒に願います。","（压低声音）……我膝盖有点疼，圣女大人。别告诉那小子。","(Hạ giọng) …Đầu gối tôi hơi đau, thưa Thánh nữ. Đừng nói với thằng bé nhé.")],
+ 'c2-idle-valtan~2':[L("발탄","…무릎이 조금 아픕니다, 성녀님. 저 녀석한테는 말하지 마십시오.","…My knee troubles me a little, Saint. Do not tell the boy.","…膝が少し痛みます、聖女様。あいつには内緒に願います。","……我膝盖有点疼，圣女大人。别告诉那小子。","…Đầu gối tôi hơi đau, thưa Thánh nữ. Đừng nói với thằng bé nhé.")],
  'c2-idle-valtan@joachim':[L("발탄","발이 늦다. 다시.","Your feet are slow. Again.","足が遅い。もう一度だ。","脚慢了。再来。","Chân chậm quá. Lại lần nữa.")],
  'c2-idle-valtan@joachim~2':[L("발탄","이기려고만 들지 마라. 살아서 돌아오는 게 먼저다.","Don’t think only of winning. Coming back alive comes first.","勝つことばかり考えるな。生きて帰るのが先だ。","别光想着赢。活着回来才是第一。","Đừng chỉ nghĩ đến thắng. Sống mà về mới là trước nhất.")],
  'c2-idle-elder':[L("할머니","아이고, 성녀님이 이런 누추한 데를 다 오셨네. 앉으실 데가 없어서 어쩌나.","Goodness, the Saint, in a poor place like this. And not a decent seat to offer you.","おやまあ、聖女様がこんなむさ苦しい所へ。お座りいただく所もなくてねえ。","哎呀，圣女大人竟到这种地方来。连个坐的地方都没有，这可怎么好。","Ôi chao, Thánh nữ mà đến chỗ tồi tàn thế này. Chẳng có chỗ nào mời ngồi, làm sao bây giờ.")],
  'c2-idle-elder~2':[L("할머니","엘레나야, 볼이 쏙 들어갔네. 국 끓여 놨다. 식기 전에 먹어라.","Elena, dear, your cheeks have gone all hollow. I’ve made soup. Eat it before it gets cold.","エレナや、頬がこけてるじゃないか。スープができてるよ。冷めないうちにお食べ。","艾莲娜呀，脸颊都凹下去了。汤煮好了，趁热喝吧。","Elena à, má cháu hóp cả lại rồi. Bà nấu canh rồi đấy. Ăn đi kẻo nguội nhé.")],
  'c2-idle-elder@joachim':[L("할머니","너는 국 두 그릇이지? 서서 먹지 말고.","Two bowls for you, isn’t it? And don’t eat standing up.","あんたはスープ二杯だろ？立って食べるんじゃないよ。","你要两碗汤吧？别站着吃。","Cháu hai bát canh chứ gì? Đừng có đứng mà ăn.")],
- 'c2-idle-elder@joachim~2':[L("할머니","(귀엣말로) 그 아이 좋아하는 게 뭔지 아누? 당근이다. 네 그릇에 있거든 덜어 줘라.","(In his ear) Know what that girl likes? Carrots. If there are any in your bowl, give her yours.","（耳打ちして）あの子の好物を知ってるかい？人参だよ。あんたの器にあったら、分けてやりな。","（咬耳朵）知道那孩子爱吃什么吗？胡萝卜。你碗里要是有，就拨给她。","(Thì thầm) Biết con bé thích gì không? Cà rốt đấy. Trong bát cháu mà có thì sớt cho nó.")],
+ 'c2-idle-elder@joachim~2':[L("할머니","그 아이 좋아하는 게 뭔지 아누? 당근이다. 네 그릇에 있거든 덜어 줘라.","Know what that girl likes? Carrots. If there are any in your bowl, give her yours.","あの子の好物を知ってるかい？人参だよ。あんたの器にあったら、分けてやりな。","知道那孩子爱吃什么吗？胡萝卜。你碗里要是有，就拨给她。","Biết con bé thích gì không? Cà rốt đấy. Trong bát cháu mà có thì sớt cho nó.")],
  'trainee-boy-idle':[L("꼬마 훈련병","하나, 둘! …셋은 아직 안 배웠어요.","One, two! …We haven’t got to three yet.","いち、に！…さんは、まだ習ってません。","一、二！……三还没学呢。","Một, hai! …Ba thì cháu chưa học.")],
  'trainee-girl-idle':[L("꼬마 훈련병","발탄 아저씨가 발부터 보래요. 검은 그다음이래요.","Master Valtan says feet first. The sword comes after.","ヴァルタンさんが、まず足を見なさいって。剣はそのあとだって。","瓦尔坦师傅说，先看脚，然后才是剑。","Chú Valtan bảo nhìn chân trước. Kiếm để sau ạ.")],
  'c2-idle-guard-1':[L("보초병","성녀님, 이쪽은 바람이 셉니다. 안쪽 길로 다니세요.","It’s windy on this side, Saint. Take the inner path.","聖女様、こちらは風が強いです。内側の道をどうぞ。","圣女大人，这边风大。请走里面的路。","Thánh nữ, phía này gió mạnh. Người đi đường trong nhé.")],

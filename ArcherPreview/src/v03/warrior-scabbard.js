@@ -18,6 +18,10 @@ import { applyPlayerDetail } from '../player-detail.js';
 import { compactRetainedTextureBuffer, releaseRetainedUrlTextureBuffer } from '../texture-memory.js';
 import { initializeVillageKtx2 } from '../village-ktx2.js';
 import { createScabbardStance, DEFAULT_SCABBARD_CONFIG, STANCE_TIMING } from './scabbard-stance.js';
+import { fastSwitch } from '../fast-switch.js';
+
+// Chapter 2: her own model is hidden while Elena is played, and its arms were worked out in every picture all the same (3.8 % of the script, 2026-12-30). Off: ?fast-hiddenarms=0.
+let hiddenArms = fastSwitch('hiddenarms', value => { hiddenArms = value; });
 
 // -v2 (2026-12-24): the same model with its picture compressed (scripts/cast-rig/pack-sheath.mjs), 5.3 MB of graphics memory for 21.3.
 const SCABBARD_GLB_URL = new URL('./models/props/warrior-scabbard-v2.glb', import.meta.url);
@@ -282,8 +286,10 @@ export function createWarriorScabbard({
     raised = null,
     weaponProfile = '',
     weaponId = '',
+    unseen = false,
   } = {}) {
     if (disposed) return false;
+    stance.unseen = unseen === true && hiddenArms;
     const step = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0;
     if (preMountActive) preMountElapsed += step;
 

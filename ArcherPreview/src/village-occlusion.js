@@ -3,7 +3,13 @@ import '@babylonjs/core/Engines/Extensions/engine.query.js';
 import '@babylonjs/core/Rendering/boundingBoxRenderer.js';
 import {caveFogRootEnabled} from './cave-fog-of-war.js';
 import {sceneryProjection} from './village-scenery-cache.js';import {pictureLeftOut} from './covered-world.js';
+import {fastSwitch} from './fast-switch.js';
 
+// While the lens rests the answers do not change by themselves: a group that was seen twice in a row is asked again after a second and a half (being seen costs nothing but its drawing),
+// one that is hidden or not yet known after three tenths of one as before (whoever stood before it may have gone). Until the next turn comes nothing is gone through at all;
+// before, two boxes were drawn and all groups looked at in every single picture. 2026-12-30. Off: ?fast-askless=0.
+const ASK_MS=300,ASK_SEEN_MS=1500;
+let askLess=typeof fastSwitch==='function'?fastSwitch('askless',value=>{askLess=value;}):true;
 export function stableOcclusion(hiddenSamples,visibleResult){return visibleResult?0:hiddenSamples+1;}
 // afterRender's group test, a module function rather than a closure per frame.
 const queryCandidate=r=>r.cellActive!==false&&r.fogVisible!==false;
@@ -48,7 +54,7 @@ function installQueryIndexRecovery(scene,engine){
 export class VillageOcclusion {
   constructor(world,records,stats){
     this.world=world;this.engine=world.scene.getEngine();this.stats=stats;this.groups=[];
-    this.view=null;this.epoch=0;this.stableFrames=0;this.cursor=0;this.disabled=false;this.contextLost=false;this.sharpenSuspended=false;this.near=new Plane(0,0,0,0);
+    this.view=null;this.epoch=0;this.stableFrames=0;this.cursor=0;this.disabled=false;this.contextLost=false;this.sharpenSuspended=false;this.near=new Plane(0,0,0,0);this.quietUntil=0;this.quietEpoch=-1;
     stats.occludedProps=0;stats.occlusionQueries=0;
     if(!this.engine.getCaps().supportOcclusionQuery)return;
     if(world.gameplayV03)installQueryIndexRecovery(world.scene,this.engine);
@@ -64,7 +70,7 @@ export class VillageOcclusion {
       min.subtractInPlace(new Vector3(.18,.18,.18));max.addInPlace(new Vector3(.18,.18,.18));
       const size=max.subtract(min),proxy=MeshBuilder.CreateBox(`village-visibility-proxy-${key}`,{width:size.x,height:size.y,depth:size.z},world.scene);
       proxy.position.copyFrom(min.add(max).scale(.5));proxy.isVisible=false;proxy.isPickable=false;proxy.setEnabled(false);proxy.computeWorldMatrix(true);proxy.freezeWorldMatrix();
-      this.groups.push({items,proxy,min,max,query:null,pending:false,epoch:0,hiddenSamples:0,anyOccluded:false,lastQuery:-Infinity});
+      this.groups.push({items,proxy,min,max,query:null,pending:false,epoch:0,hiddenSamples:0,seenSamples:0,anyOccluded:false,lastQuery:-Infinity});
     }
     if(world.gameplayV03&&this.groups.length){
       this.contextLost=this.engine._contextWasLost;
@@ -86,13 +92,13 @@ export class VillageOcclusion {
     this.afterDraw=world.scene.onAfterDrawPhaseObservable?.add(()=>{if(inPicture())ask();})??null;
   }
   reveal(group,force=false){
-    group.hiddenSamples=0;
+    group.hiddenSamples=0;group.seenSamples=0;
     if(!force&&!group.anyOccluded)return;
     group.anyOccluded=false;
     for(const r of group.items){r.occluded=false;r.root.setEnabled(caveFogRootEnabled(r));}
   }
   discardQueries(canDelete){
-    this.epoch++;this.stableFrames=0;this.cursor=0;this.stats.occludedProps=0;
+    this.epoch++;this.stableFrames=0;this.cursor=0;this.quietUntil=0;this.stats.occludedProps=0;
     for(const group of this.groups){
       if(canDelete&&group.query)this.engine.deleteQuery(group.query);
       group.query=null;group.pending=false;group.lastQuery=-Infinity;
@@ -138,7 +144,8 @@ export class VillageOcclusion {
       catch{/* the first query asks again */}
     }
     if(this.stableFrames<3)return;
-    const now=performance.now(),engine=this.engine,renderer=this.world.scene.getBoundingBoxRenderer(),camera=this.world.camera;
+    const now=performance.now();if(askLess&&this.quietEpoch===this.epoch&&now<this.quietUntil)return;
+    const engine=this.engine,renderer=this.world.scene.getBoundingBoxRenderer(),camera=this.world.camera;
     const screenOnly=isSingleCameraVillage(this.world);
     const planes=screenOnly?sceneryProjection(camera).planes:null;
     if(!planes)Frustum.GetNearPlaneToRef(camera.getTransformationMatrix(),this.near);
@@ -150,7 +157,7 @@ export class VillageOcclusion {
         if(engine.isQueryResultAvailable(g.query)){
           const visible=Boolean(engine.getQueryResult(g.query));g.pending=false;
           if(g.epoch!==this.epoch){this.reveal(g);continue;}
-          g.hiddenSamples=stableOcclusion(g.hiddenSamples,visible);
+          g.hiddenSamples=stableOcclusion(g.hiddenSamples,visible);g.seenSamples=visible?g.seenSamples+1:0;
           const hide=g.hiddenSamples>=2;
           if(hide||g.anyOccluded){
             g.anyOccluded=hide;
@@ -158,11 +165,11 @@ export class VillageOcclusion {
           }
         }else if(now-g.lastQuery>350){this.reveal(g);}
       }
-      let submitted=0;
+      let submitted=0,cold=false;
       for(let checked=0;checked<this.groups.length&&submitted<2;checked++){
         const g=this.groups[this.cursor++%this.groups.length];
         if(!safeQueryBounds(g.min,g.max,camera.globalPosition,near)){this.reveal(g);continue;}
-        if(g.pending||now-g.lastQuery<300||!g.items.some(queryCandidate))continue;
+        if(g.pending||now-g.lastQuery<(askLess&&g.seenSamples>1?ASK_SEEN_MS:ASK_MS)||!g.items.some(queryCandidate))continue;
         // An entirely off-screen box cannot save a camera draw. This only
         // skips issuing a query; it never hides an object or a shadow caster.
         if(planes){
@@ -172,16 +179,27 @@ export class VillageOcclusion {
         // Only a cold query pass needs an outside-query initialization call.
         // Once ready, the SDK binds everything for the one draw inside the
         // query; repeating that draw beforehand contributes no query samples.
+        cold=true;
         if(!queryShaderReady(renderer,g.proxy,engine)){
           renderer.renderOcclusionBoundingBox(g.proxy);
           if(!queryShaderReady(renderer,g.proxy,engine))continue;
         }
-        g.query??=engine.createQuery();
+        cold=false;g.query??=engine.createQuery();
         const algorithm=AbstractMesh.OCCLUSION_ALGORITHM_TYPE_CONSERVATIVE;
         if(!engine.beginOcclusionQuery(algorithm,g.query))continue;
         renderer.renderOcclusionBoundingBox(g.proxy);engine.endOcclusionQuery(algorithm);
         g.pending=true;g.epoch=this.epoch;g.lastQuery=now;submitted++;this.stats.occlusionQueries++;
       }
+      // When the next turn comes. An answer that is on its way, or a program not yet built, is looked for in every picture; a box beside the picture or too near the lens has no turn until the lens moves.
+      let next=Infinity;
+      for(const g of this.groups){
+        if(g.pending||cold){next=0;break;}
+        if(planes&&g.testPlanes===planes&&!g.onScreen||!safeQueryBounds(g.min,g.max,camera.globalPosition,near))continue;
+        const turn=g.lastQuery+(g.seenSamples>1?ASK_SEEN_MS:ASK_MS);
+        // (due and yet not asked: nothing of it is to be drawn just now, so soon again)
+        next=Math.min(next,turn>now?turn:now+ASK_MS/4);
+      }
+      this.quietUntil=next;this.quietEpoch=this.epoch;
     }catch{
       // Optional optimization fails open once; it cannot hide required scenery.
       this.disabled=true;for(const g of this.groups)this.reveal(g,true);

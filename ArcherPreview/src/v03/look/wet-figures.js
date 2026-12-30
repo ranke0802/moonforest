@@ -73,7 +73,7 @@ function greet(f,mesh){
  const away=f.mesh===null;f.seen=round;if(!away||world===null)return;
  // his own body stands for him, not what he carries
  if(mesh.skeleton!==f.of.deref()){f.seen=0;return;}
- f.mesh=mesh;live[count++]=f;measure(f,mesh);if(f.body===undefined)ask(f,mesh);f.x=NaN;f.ask=0;about(f,0);
+ f.mesh=mesh;live[count++]=f;measure(f,mesh);if(f.body===undefined)ask(f,mesh);f.x=NaN;f.ask=0;weatherNow();about(f,0);
  if(f.era!==era){f.era=era;settle(f.state,sky);}else if(now>f.left)leap(f.state,sky,now-f.left);
  show(f);
 }
@@ -169,6 +169,8 @@ export function shapeOf(f,mesh){
  let cloth=shapes.get(mesh);if(cloth===undefined)shapes.set(mesh,cloth=mesh.metadata?.royalCape===true||written(mesh)?clothOf(mesh):null);if(cloth!==null)return cloth;
  const w=mesh.worldMatrixFromCache.m;carried[0]=-Math.sqrt(w[0]*w[0]+w[1]*w[1]+w[2]*w[2]);carried[1]=0;carried[2]=f.tall;carried[3]=0;return carried;
 }
+// The weather is the same for everybody: asked once for all of them.
+let rains=0,snows=0,shines=0,dark=0;function weatherNow(){const c=world;rains=c?c.rain():0;snows=c?.snow?c.snow():0;shines=c?c.sun():0;dark=c?c.night():0;}
 // What is about him now, into the one `sky`.
 function about(f,dt){
  sky.shake=0;
@@ -182,7 +184,7 @@ function about(f,dt){
  f.x=x;f.y=y;f.z=z;
  if((f.ask-=dt)<=0){f.ask=.4+.2*f.seed;f.cover=c?.shelter?clamp(c.shelter(x,z)):0;f.fire=c?.fire?clamp(c.fire(x,y,z)):0;if(dt>0)measure(f,f.mesh);}
  const water=c?.map?.wading?.of(f.of.deref())??null;sky.deep=water?Math.max(0,water.deep):0;sky.spray=water?water.spray:0;f.level=sky.deep>0?water.level:-1e3;
- sky.rain=c?c.rain():0;sky.snow=c?.snow?c.snow():0;sky.sun=c?c.sun()*(1-.7*f.cover):0;sky.night=c?c.night():0;sky.cover=f.cover;sky.fire=f.fire;sky.speed=f.speed;
+ sky.rain=rains;sky.snow=snows;sky.sun=shines*(1-.7*f.cover);sky.night=dark;sky.cover=f.cover;sky.fire=f.fire;sky.speed=f.speed;
 }
 function show(f){const s=f.state,o=f.shown,k=most;const snow=s.snow>0&&white>0?4*Math.round(250*s.snow*white):0;if(!(k>0&&isWet(s))&&snow===0){o[0]=o[1]=o[2]=o[3]=0;return;}o[0]=s.rain*k;o[1]=s.dry+snow;   // (one number for both: he may be damp under his snow)
  o[2]=s.line*k;o[3]=s.fresh*k;o[4]=s.airy;o[5]=now%512;}
@@ -191,7 +193,7 @@ function show(f){const s=f.state,o=f.shown,k=most;const snow=s.snow>0&&white>0?4
 export function enter(here){world=here;leaveAll();}
 function leaveAll(){for(let i=0;i<count;i++){const f=live[i];f.left=now;f.mesh=null;live[i]=undefined;}count=0;}
 export function update(dt){
- if(!(dt>0))return;now+=dt;round++;most=world?.share?world.share():1;white=world?.white?world.white():1;
+ if(!(dt>0))return;now+=dt;round++;most=world?.share?world.share():1;white=world?.white?world.white():1;weatherNow();
  for(let i=0;i<count;i++){
   const f=live[i];
   if(round-f.seen>6||f.mesh.isDisposed()){f.left=now;f.mesh=null;live[i]=live[--count];live[count]=undefined;i--;continue;}
@@ -202,7 +204,7 @@ export function update(dt){
 /** Those drawn a moment ago: figureAt(0) .. figureAt(figures()-1). */
 export const figures=()=>count,figureAt=i=>live[i];
 /** Everybody as he would be who has stood here all the time: a game is begun, loaded, or another chapter with another hero (boot.js enterPlay). Also those who are not in the picture now. */
-export function begin(){era++;for(let i=0;i<count;i++){const f=live[i];f.era=era;f.ask=0;about(f,0);settle(f.state,sky);show(f);}}
+export function begin(){era++;weatherNow();for(let i=0;i<count;i++){const f=live[i];f.era=era;f.ask=0;about(f,0);settle(f.state,sky);show(f);}}
 /** Whoever a joint, a mesh or a skeleton belongs to, for paint with a shader of its own (wet-cape.js): shown, as the paint reads it; y, his soles in the world; tall. null: nobody. */
 export function shownOf(thing){return thing?bodies.get(thing)??joints.get(thing)??(typeof thing[OWN]==='object'?thing[OWN]:null):null;}
 /** His state, or null. */

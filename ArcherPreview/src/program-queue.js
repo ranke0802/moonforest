@@ -31,7 +31,9 @@ const QUEUED=0,BUILDING=1,DONE=2,FAILED=3;
 // there: the script thread has long tasks of its own, and between two batches the graphics process has nothing to do until the script looks again
 // (whole start in Node, 2026-12-30: a third of its time was lost with three in a batch). Each is handed over by itself (flush), so the browser can draw the page in between.
 // What is only known beforehand comes in larger ones (`aheadMs`): nobody waits for its first program, and nothing that is waited for shares a batch with it.
-export const BATCH=Object.freeze({play:1,covered:3,most:8,coveredMs:240,aheadMost:12,aheadMs:420});
+// With the extension (computers) the driver builds many side by side, each on a core of its own, and tells of each by itself: `side` of them are under way at a time and no one waits for another. In batches the ground's program, ten seconds on
+// a chip that has never had it, would have kept eleven others waiting, and all that come after them (author's PC, 2026-12-30: 197 programs at once are through after 2.2 s but for that one; one after the other 28 s).
+export const BATCH=Object.freeze({play:1,covered:3,most:8,coveredMs:240,aheadMost:12,aheadMs:420,side:64});
 const POLL_MS=4,VERSION='#version 300 es\n#define WEBGL2 \n';
 const queues=new WeakMap();
 export const programQueueFor=engine=>queues.get(engine)??null;
@@ -69,12 +71,12 @@ export function installProgramQueue(engine,{on=fastOn('programs'),covered=()=>fa
 
  const link=item=>{const v=half('v',item.v),f=half('f',item.f);gl.attachShader(item.program,v);gl.attachShader(item.program,f);gl.linkProgram(item.program);item.state=BUILDING;};
  function give(room=0){
-  if(batch&&!room||lost)return 0;
+  if(batch&&!room&&!native||lost)return 0;
   const mean=stats.built>=6?stats.buildMs/stats.built:0,hidden=covered(),size=(ms,limit)=>mean>0?Math.max(BATCH.covered,Math.min(limit,Math.round(ms/mean))):BATCH.covered,next=[];
-  let most=room||(hidden?size(BATCH.coveredMs,BATCH.most):BATCH.play);
+  let most=room||(native?Infinity:hidden?size(BATCH.coveredMs,BATCH.most):BATCH.play);
   while(next.length<most&&wanted.length){const item=wanted.shift();if(item.gone){spent(item);continue;}next.push(item);}
   // Nothing the engine waits for: one known beforehand, and only where nobody is looking.
-  if(!room){if(next.length)most=0;else if(hidden)most=size(BATCH.aheadMs,BATCH.aheadMost);}
+  if(!room){if(native)most=hidden?BATCH.side-(batch?.length??0):0;else if(next.length)most=0;else if(hidden)most=size(BATCH.aheadMs,BATCH.aheadMost);}
   while(next.length<most&&ahead.length&&hidden&&!held){const item=ahead.shift();if(item.gone||item.taken||item.state!==QUEUED)continue;next.push(item);}
   if(!next.length)return 0;
   if(!batch)started=now();
@@ -90,8 +92,11 @@ export function installProgramQueue(engine,{on=fastOn('programs'),covered=()=>fa
  function look(){
   if(!batch)return;
   if(gl.isContextLost()){lose();return;}
-  if(native){if(!batch.every(item=>item.gone||through(item)))return;}
-  else{if(gl.getSyncParameter(fence,gl.SYNC_STATUS)!==gl.SIGNALED)return;gl.deleteSync(fence);fence=null;}
+  if(native){
+   const there=batch.filter(item=>item.gone||through(item));if(!there.length)return;
+   const at=now(),rest=batch.filter(item=>!there.includes(item));batch=rest.length?rest:null;stats.buildMs+=batch?0:at-started;for(const item of there)if(!item.gone&&item.state===BUILDING)answer(item);stats.answerMs+=now()-at;return;
+  }
+  {if(gl.getSyncParameter(fence,gl.SYNC_STATUS)!==gl.SIGNALED)return;gl.deleteSync(fence);fence=null;}
   const rows=batch,at=now();batch=null;stats.buildMs+=at-started;
   for(const item of rows)if(!item.gone&&item.state===BUILDING)answer(item);
   stats.answerMs+=now()-at;
@@ -113,7 +118,7 @@ export function installProgramQueue(engine,{on=fastOn('programs'),covered=()=>fa
  function discard(item){unspare(item);if(!item.gone){item.gone=true;gl.deleteProgram(item.program);}spent(item);}
  function tick(){
   if(ticking||lost)return;ticking=true;
-  timer(()=>{ticking=false;if(lost||engine.isDisposed)return;look();if(!batch)give();if(batch||wanted.length||ahead.length&&covered()&&!held)tick();},batch?POLL_MS:0);
+  timer(()=>{ticking=false;if(lost||engine.isDisposed)return;look();if(!batch||native)give();if(batch||wanted.length||ahead.length&&covered()&&!held)tick();},batch?POLL_MS:0);
  }
  // The context is gone and everything in it: from here on the engine's own way, which also rebuilds what was drawn with.
  function lose(){

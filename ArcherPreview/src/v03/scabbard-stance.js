@@ -939,6 +939,8 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
    if(swordNode){swordNode.position.copyFrom(shownSword.pos);ensureQuat(swordNode).copyFrom(shownSword.rot);swordNode.scaling.copyFrom(shownSword.scale);swordNode.markAsDirty();}}
   return true;
  }
+ // unseen: her model is hidden and nobody copies it (party.js): modes, clocks, scales and where the sword hangs go on as ever, only how arms and trunk hang is not worked out; they stay as the clip has them.
+ let unseen=false;
  function solve(context){
   if(!judging){lastContext.state=context.state??'idle';lastContext.moving=!!context.moving;lastContext.sprinting=!!context.sprinting;lastContext.yields=context.yields??0;}
   const dt=Number.isFinite(context.dt)?Math.max(0,Math.min(0.1,context.dt)):0;
@@ -1010,6 +1012,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
 
   const hasDrawMotion=!!transition&&(state==='idle'||state==='run');
   if(!(relaxWeight>1e-4)&&!(combatGuardWeight>1e-4)&&!hasDrawMotion)return false;
+  if(unseen&&!judging)return false;
   if(!actor||actor.isDisposed?.()||!rArm||!rFore||!rHand)return false;
 
   // Drawing and sheathing move the sockets too and keep the full walk up the skeleton; the steady poses only turn joints.
@@ -1405,6 +1408,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
 
  return {
   get mode(){return mode;},
+  get unseen(){return unseen;},set unseen(on){unseen=on===true;},
   get transitioning(){return !!transition;},
   get transitionKind(){return transition?.kind??null;},
   get transitionProgress(){return transition?clamp01(transition.time/transition.duration):0;},

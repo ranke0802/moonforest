@@ -5,19 +5,20 @@ import {growRock,growPlug} from './rock.js';
 import {addDrips,addColumns} from './drip.js';
 import {addWood} from './wood.js';
 import {addThings} from './things.js';
+import {addStones,addFerns} from './litter.js';
 import {growSkin} from './skin.js';
 import {createNewCaveTerrain,floorMesh} from './terrain.js';
 import {growPaintedMap,adoptPaintedMap} from './paint-map.js';
-import {stonesGeometry} from './gems.js';
+import {stonesGeometry,wallGrowths,adoptGrowths} from './gems.js';
 let job=null,made=null,times=null;
 /** Everything of the cave that is worked out, one step at a time. */
 export function* growCave(){
  yield* growFields();
- const bare=yield* growRock(),rock=yield* addThings(yield* addWood(yield* addColumns(yield* addDrips(bare)))),coat=yield* growSkin({...rock,own:bare.positions.length/3});
+ const bare=yield* growRock(),rock=yield* addFerns(yield* addThings(yield* addStones(yield* addWood(yield* addColumns(yield* addDrips(bare)))))),coat=yield* growSkin({...rock,own:bare.positions.length/3});
  const floor=floorMesh(createNewCaveTerrain()),lie=yield* growSkin(floor,{floor:true});
  const map=yield* growPaintedMap(),plug=[];for(const stone of yield* growPlug())plug.push({...stone,...yield* growSkin(stone)});
  yield 1;const stones=stonesGeometry();
- return {map,plug,stones,rock:{positions:rock.positions,normals:rock.normals,indices:rock.indices,tiles:rock.tiles,/* how many of its points are the rock itself: dripstone and roots come after them */own:bare.positions.length/3,...coat},floor:{...floor,...lie}};
+ return {map,plug,stones,buds:wallGrowths(),rock:{positions:rock.positions,normals:rock.normals,indices:rock.indices,tiles:rock.tiles,/* how many of its points are the rock itself: dripstone and roots come after them */own:bare.positions.length/3,...coat},floor:{...floor,...lie}};
 }
 const buffers=v=>{const list=new Set();const walk=o=>{if(ArrayBuffer.isView(o))list.add(o.buffer);else if(o&&typeof o==='object')for(const k in o)walk(o[k]);};walk(v);return [...list];};
 /** What the worker posts: the cave and the fields it came from (the page needs them for feet, lens and doors). */
@@ -33,7 +34,7 @@ async function inSlices(slice=7){const run=growCave();let from=performance.now()
 export function prepareNewCave({worker=typeof Worker==='function'}={}){
  return job??=(async()=>{
   const from=performance.now();let how='worker';
-  if(worker)try{const told=await beside();if(!fieldsReady())adoptFields(told.fields);adoptPaintedMap(told.cave.map);made=told.cave;}catch(error){console.warn('[MoonForest 0.4] cave worker, grown on the page instead',error);}
+  if(worker)try{const told=await beside();if(!fieldsReady())adoptFields(told.fields);adoptPaintedMap(told.cave.map);adoptGrowths(told.cave.buds);made=told.cave;}catch(error){console.warn('[MoonForest 0.4] cave worker, grown on the page instead',error);}
   if(!made){how='slices';made=await inSlices();}
   times={how,ms:Math.round(performance.now()-from)};return made;
  })().catch(error=>{job=null;throw error;});

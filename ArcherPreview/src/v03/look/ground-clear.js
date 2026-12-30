@@ -10,11 +10,11 @@ export const LOW_FOR=/^(gold-(?!coin)|item-drop|v03-drop-(card|piece)-(?!source)
 const MOST=24,ROW=6;
 export function createClearings({scene,map,focus}){
  // held: x, z, radius, seconds it is still asked for, how far the grass has bent down 0..1, metres it stands behind the others · numbers: what the shader reads (x, z, radius, how far)
- const held=new Float32Array(MOST*ROW),numbers=new Array(CLEARINGS*4).fill(0),near=new Float32Array(CLEARINGS),state={numbers,count:0},list=[];let wait=0,known=-1,disposed=false;
+ const held=new Float32Array(MOST*ROW),numbers=new Array(CLEARINGS*4).fill(0),near=new Float32Array(CLEARINGS),state={numbers,count:0,busy:false},list=[];let wait=0,known=-1,disposed=false,woken=false;
  const ask=(x,z,radius=1,seconds=.6,later=0)=>{
   let slot=-1,least=1e9;
   for(let i=0;i<MOST;i++){const o=i*ROW;if(held[o+4]>0&&Math.abs(held[o]-x)<.35&&Math.abs(held[o+1]-z)<.35){slot=i;break;}const life=held[o+3]+held[o+4];if(life<least){least=life;slot=i;}}
-  const o=slot*ROW;if(Math.abs(held[o]-x)>=.35||Math.abs(held[o+1]-z)>=.35)held[o+4]=.001;held[o]=x;held[o+1]=z;held[o+2]=radius;held[o+3]=Math.max(held[o+3],seconds);held[o+5]=later;
+  const o=slot*ROW;if(Math.abs(held[o]-x)>=.35||Math.abs(held[o+1]-z)>=.35)held[o+4]=.001;held[o]=x;held[o+1]=z;held[o+2]=radius;held[o+3]=Math.max(held[o+3],seconds);held[o+5]=later;if(!state.busy)state.busy=woken=true;
  };
  map.lookClear=ask;if(scene.metadata)scene.metadata.lookClear=ask;else scene.metadata={lookClear:ask};
  function survey(){
@@ -24,17 +24,18 @@ export function createClearings({scene,map,focus}){
  }
  return Object.assign(state,{
   ask,
-  update(dt){
-   if(disposed)return;if((wait-=dt)<=0){wait=.15;survey();}
-   const at=focus?.();let n=0;
+  // now: the time of this picture alone; what has been asked for since the last time begins with that (the land may not have been asked for a few pictures: index.js).
+  update(dt,now=dt){
+   if(disposed)return;if((wait-=dt)<=0){wait=.15;survey();}if(woken){woken=false;dt=now;}
+   const at=focus?.();let n=0,busy=false;
    for(let i=0;i<MOST;i++){
-    const o=i*ROW;if(held[o+4]<=0)continue;held[o+3]-=dt;held[o+4]=held[o+3]>0?Math.min(1,held[o+4]+dt*7):held[o+4]-dt*2.2;if(held[o+4]<=0){held[o+3]=held[o+4]=0;continue;}
+    const o=i*ROW;if(held[o+4]<=0)continue;held[o+3]-=dt;held[o+4]=held[o+3]>0?Math.min(1,held[o+4]+dt*7):held[o+4]-dt*2.2;if(held[o+4]<=0){held[o+3]=held[o+4]=0;continue;}busy=true;
     const d=at?Math.hypot(held[o]-at.x,held[o+1]-at.z)-held[o+2]+held[o+5]:0;if(d>40)continue;
     // the nearest eight, in order
     let k=n<CLEARINGS?n++:CLEARINGS;while(k>0&&near[k-1]>d){if(k<CLEARINGS){near[k]=near[k-1];const a=k*4,b=a-4;numbers[a]=numbers[b];numbers[a+1]=numbers[b+1];numbers[a+2]=numbers[b+2];numbers[a+3]=numbers[b+3];}k--;}
     if(k<CLEARINGS){near[k]=d;const a=k*4;numbers[a]=held[o];numbers[a+1]=held[o+1];numbers[a+2]=held[o+2];numbers[a+3]=held[o+4];}
    }
-   state.count=n;
+   state.count=n;state.busy=busy;
   },
   dispose(){if(disposed)return;disposed=true;if(map.lookClear===ask)delete map.lookClear;if(scene.metadata?.lookClear===ask)delete scene.metadata.lookClear;list.length=0;},
  });

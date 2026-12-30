@@ -91,7 +91,7 @@ export const ACT4=Object.freeze({
   {act:"wakes"},
   ["",0,"눈을 뜬 그가 나를 알아보고 고개를 저었다. 그래도 나는 손을 떼지 않았다.","He opened his eyes, saw who I was, and shook his head. Even so, I did not take my hand away.","目を開けた彼は、私に気づいて首を横に振った。それでも私は、手を離さなかった。","他睁开眼，认出是我，摇了摇头。可我还是没有把手拿开。","Anh ta mở mắt, nhận ra tôi và lắc đầu. Dù vậy, tôi vẫn không bỏ tay ra."],
   {cam:"gone",sound:"heart",e:{at:[.62,3.95,342],pose:"calls",look:"play"},h:{at:[0,-30,0]},v:{at:[2.45,4.35,262],look:"e"}},
-  ["",0,"할리안이 몸을 일으켰다. 살은 검게 굳어 있었고, 이름을 불러도 돌아보지 않았다.","Halian got to his feet. His flesh had turned black and hard, and when I called his name he didn’t look round.","ハリアンが体を起こした。肌は黒く固まり、名前を呼んでも振り向かなかった。","哈利安站了起来。他的皮肉已经发黑变硬，叫他的名字，他也不回头。","Halian gượng dậy. Da thịt anh ta đã đen và cứng lại, gọi tên cũng không ngoảnh lại."],
+  ["",0,"할리안이 일어섰다. 온몸이 검게 굳어 있었고, 이름을 불러도 돌아보지 않았다.","Halian got to his feet. His whole body had turned black and hard, and when I called his name he didn’t look round.","ハリアンが立ち上がった。全身が黒く固まり、名前を呼んでも振り向かなかった。","哈利安站了起来。他全身已经发黑变硬，叫他的名字，他也不回头。","Halian đứng dậy. Toàn thân anh ta đã đen và cứng lại, gọi tên cũng không ngoảnh lại."],
   {cam:"hip"},
   ["",0,"그의 손은 검이 있던 허리춤을 자꾸 더듬었다. 붉은 끈을 만지던 버릇 그대로였다. 비비앙은 그를 구울 전사라고 불렀다.","His hand kept feeling at his hip where the sword used to be, just as he used to touch the red cord. Vivian called him a ghoul warrior.","彼の手は、剣のあった腰のあたりを何度も探っていた。赤い紐を触っていた癖のままだった。ヴィヴィアンは彼をグール戦士と呼んだ。","他的手不停地摸索着腰间原本挂剑的地方，还是从前摸红绳的那个习惯。薇薇安管他叫食尸鬼战士。","Tay anh ta cứ sờ soạng bên hông, chỗ từng đeo kiếm, y như thói quen sờ sợi dây đỏ ngày trước. Vivian gọi anh ta là chiến binh ghoul."],
   // These two faces are the scene.
@@ -301,7 +301,7 @@ export const ACT4=Object.freeze({
  ],
  'c2-fear':[
   {set:"altar",cam:"r",e:{look:"r"},r:{blade:"low"},sound:"heart"},
-  ["",0,"검사가 또 일어났다. 분명히 베였는데 상처도 없고, 숨도 흐트러지지 않았다.","The swordswoman was up again. I knew I had wounded her, yet there was no mark on her, and she wasn’t even out of breath.","剣士がまた起き上がった。確かに傷を負わせたのに、跡もなく、息も乱れていなかった。","那个剑士又站了起来。我明明伤到了她，她身上却没有伤口，气息也一点不乱。","Người kiếm sĩ lại đứng dậy. Rõ ràng đã bị thương, vậy mà trên người không có vết nào, hơi thở cũng không hề loạn."],
+  ["",0,"검사가 또 일어났다. 분명히 맞혔는데 상처도 없고, 숨도 흐트러지지 않았다.","The swordswoman was up again. I knew I had hit her, yet there wasn’t a mark on her, and she wasn’t even out of breath.","剣士がまた起き上がった。確かに当てたのに、傷もなく、息も乱れていなかった。","那个剑士又站了起来。我明明打中了她，她身上却没有伤，气息也一点不乱。","Người kiếm sĩ lại đứng dậy. Rõ ràng đã trúng đòn, vậy mà trên người không có vết thương nào, hơi thở cũng không hề loạn."],
   // His hand, as it lies there: the same stone, the same hour.
   {cam:"still"},
   ["",0,"나는 한 사람을 일으키려고 여섯 달을 썼다. 여섯 달 동안, 손가락 하나 움직이지 않았다.","I had spent six months trying to raise one man. In six months he had not moved a finger.","私は一人を起こすために、六か月を使った。六か月のあいだ、指一本動かなかった。","为了让一个人站起来，我用了六个月。六个月里，他连一根手指都没动过。","Tôi đã mất sáu tháng để dựng một người dậy. Suốt sáu tháng, anh không động một ngón tay."],

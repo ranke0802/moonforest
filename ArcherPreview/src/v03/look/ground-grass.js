@@ -145,6 +145,8 @@ export function createMeadow({scene,engine,camera,map,touch,options,light,sun,ar
  const waiting=(async()=>{for(const part of parts){part.mesh.thinInstanceCount=1;await material.forceCompilationAsync(part.mesh,{useInstances:true}).catch(()=>{});part.mesh.thinInstanceCount=0;}ready=!gone;})();
  return {
   waiting,parts,material,table,law,hero:at.hero,get ready(){return ready;},
+  // nothing of it is under way (ground-part.js calm)
+  get calm(){return !ready||reach===wanted&&stamp===options.stamp();},
   update(dt=.016){
    if(gone||!ready)return;const f=map.meadowBrush??focus?.();if(f){at.hero.x=f.x;at.hero.y=f.y;at.hero.z=f.z;at.hero.w=f===map.meadowBrush?f.r:.55;}   // who walks through it presses it aside; in the prologue of chapter 2 it is the lens
    at.on.set(tone.on[0],tone.on[1],tone.on[2],tone.on[3]);at.worm.set(tone.worm[0],tone.worm[1],tone.worm[2],tone.worm[3]);

@@ -49,6 +49,8 @@ export function stonesGeometry(){
 }
 let grown=null;
 /** Small growths out of the walls of the hall of the mana stones: where the rock stands steep, above a head's height, away from the ways. */
+/** What the worker found (ready.js): asked for again on the page by the lens (walls.js), which must not search the walls for it in the middle of a frame. */
+export const adoptGrowths=list=>{grown??=list;};
 export function wallGrowths(){
  if(grown)return grown;const rnd=chance(90210),list=[],c={},hall=ROOMS.filter(r=>/^mana/.test(r.id)),field=(x,y,z)=>{columnAt(x,z,c);return rockAt(c,y);};
  for(let n=0;n<420&&list.length<46;n++){

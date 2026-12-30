@@ -4,6 +4,7 @@
 // No engine, no page: runs in a worker, on the page in slices (growRock yields), or in Node, and gives the same bytes from the same seed everywhere.
 import {PILLARS,STEPS,HOLES,FRAMES,PLUG,OUTLETS} from './plan.js';
 import {fields,at,distances,brookAt,N,STEP,MIN} from './fields.js';
+const STAIR_AT=Object.freeze({z0:-1.1,z1:-12.7,x0:21.9,x1:36.2});// under the moonlight stair (stair.js) the stone lies half a metre deeper, or it would come up through the steps
 export const ROCK=Object.freeze({seed:30122026,cell:.62,x0:-56,x1:67,y0:-3.1,y1:33.5,z0:-56,z1:60,most:2.3,tile:14});
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);},clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const least=(a,b,k)=>{const h=k-Math.abs(a-b);return h>0?Math.min(a,b)-h*h/(4*k):Math.min(a,b);},most=(a,b,k)=>-least(-a,-b,k);
@@ -74,7 +75,7 @@ export function rockAt(c,y,plain=false){
  if(c.hole<3){const n=plain?0:(noise(x*.5,y*.4,z*.5)-.5)*1.5;up=most(up,-c.hole+n,1.2);}
  let d=least(wall,up,3.4);
  // the floor and what it falls off to: a cliff leans out toward its foot, into the lake or the scree
- let floor=y-c.ground+(plain?0:.05-.13*smooth(-.95,-.3,c.floor));// the rim of the floor is stone, a hand above what one walks on: it hides where the ground mesh ends
+ let floor=y-c.ground+(plain?0:.05-.13*smooth(-.95,-.3,c.floor)+(z<STAIR_AT.z0&&z>STAIR_AT.z1&&x>STAIR_AT.x0&&x<STAIR_AT.x1?.52*smooth(-.45,-1.05,c.floor)*smooth(0,.7,Math.min(STAIR_AT.z0-z,z-STAIR_AT.z1)):0));// the rim of the floor is stone, a hand above what one walks on: it hides where the ground mesh ends
  if(c.floor>-1.2){
   const drop=c.height-c.low;
   if(drop>.05){const deep=Math.max(0,c.height-y),side=c.floor-.75-Math.min(1.5,deep*.16)-(plain?0:Math.min(1,deep*.7)*.95*relief(x+31,y*1.2,z+17));floor=least(y-c.low-(plain?.35:.35*noise(x*.6,3,z*.6))+1.6*smooth(.2,-.7,c.floor)/* the scree beside a way does not lie on it */,most(floor,side,.45),1.1);}
@@ -83,7 +84,7 @@ export function rockAt(c,y,plain=false){
  d=least(d,floor,1.5);
  // a door's mouth: stone at both its sides and over it, as thick as the door needs, no further than the way is wide
  if(c.frame){
-  const {f,u,v}=c.frame,up=y-c.height,n=plain?0:clamp(.62*noise(x*.55+3,y*.48,z*.55)+.38*fold(x*.9,y*.8+5,z*.9)-.05,0,1),beside=Math.abs(u)-f.half,mouth=least(-beside+.14*n,f.top-up-(f.hewn?.12:.55)*smooth(.35,1,Math.abs(u)/f.half)+.16*n,f.hewn?.5:1.2);
+  const {f,u,v}=c.frame,up=y-c.height,n=plain?0:clamp(.62*noise(x*.55+3,y*.48,z*.55)+.38*fold(x*.9,y*.8+5,z*.9)-.05,0,1),half=plain&&f.hewn?f.hewn.half:f.half,high=plain&&f.hewn?f.hewn.top:f.top,beside=Math.abs(u)-half,mouth=least(-beside+.14*n,high-up-(f.hewn?.12:.55)*smooth(.35,1,Math.abs(u)/half)+.16*n,f.hewn?.5:1.2);
   // below a man's height it keeps to its line (places.js obstacles), above it bulges and hangs over as any rock does
   const out=.45+.95*smooth(1.7,4.4,up)+.4*smooth(.2,2.2,beside)*smooth(1.7,3.2,up),slab=Math.abs(v)-f.deep-out*(1-n),end=beside-FRAME_WIDE+(plain?0:.7*n);d=least(d,most(most(mouth,slab,.6),end,.8),.7);
  }

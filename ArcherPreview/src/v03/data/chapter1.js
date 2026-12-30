@@ -276,7 +276,7 @@ export const DIALOGUES=Object.freeze({
   {who:'촌장',text:'평안할 틈이 있었겠나. 마을 사정이 좋지 않네. …그래도 잘 왔네.',mood:'worried'},
  ],
  'elder-greet':[
-  {who:'할머니',text:'아이고, 이게 누구야! 얼마 만인지 가물가물하구먼… 다섯 해는 넘긴 것 같은데. 키만 훌쩍 커서 왔네. 밥은 먹었니?',mood:'smile'},
+  {who:'할머니',text:'아이고, 이게 누구야! 얼마 만인지 가물가물하구먼… 다섯 해는 넘긴 것 같은데. 아주 늠름해져서 왔네. 밥은 먹었니?',mood:'smile'},
   {who:'나',text:'할머니도 참. 오자마자 밥 얘기부터 하세요.'},
   {who:'할머니',text:'밥 얘기 말고 할 얘기가 뭐 있누. 그 먼 데서 몸 성히 왔으면 됐지. 배부터 채워라.',mood:'smile'},
  ],
@@ -539,7 +539,7 @@ export const DIALOGUES=Object.freeze({
  ],
  // What she left in the cave (cave-dungeon.js): why it is looked for, before the first of them and after it (user 2026-12-26).
  'cave-relic':[
-  {who:'나',text:'(벽감에 누가 두고 간 물건이 있어. 성녀님 것이라면, 무슨 일이 있었는지 알 수 있을지도 몰라.)',shot:'over'},
+  {who:'나',text:'(누가 여기 두고 간 물건이 있어. 성녀님 것이라면, 무슨 일이 있었는지 알 수 있을지도 몰라.)',shot:'over'},
  ],
  'cave-relic-read':[
   {who:'나',text:'(이 이야기를 하면… 성녀님이 돌아봐 줄지도 몰라.)',shot:'hero'},

@@ -48,7 +48,7 @@ export function createGround(ctx){
  let whole=false,worn=true;
  function wear(on){worn=on;if(!whole||gone)return;cover.show(on);if(on)away??=hideOld(scene,map);else{away?.back();away=null;}rocks.show(on);meadow.show(on);bloom?.show(on);if(vista?.shown){vista.cover.show(on);vista.meadow?.show(on);}}
  // The piece of the plains comes with the village's models, some time after the map: looked for every few frames.
- let vista=null,ask=0,seen=-1,hushed=false;
+ let vista=null,ask=0,seen=-1,hushed=false;   // ask: seconds
  // Everything that has to be worked out once is worked out in pieces of a few milliseconds; until it is there the land stays as it was. Nothing of it is waited for by a frame.
  async function slowly(rows,mine){
   for(;;){const from=performance.now(),most=pieceNow();let row;do{row=rows.next();if(row.done){siteMs+=performance.now()-from;return left(mine)?null:row.value;}}while(performance.now()-from<most);siteMs+=performance.now()-from;await nextTurn();if(left(mine))return null;}
@@ -97,16 +97,19 @@ export function createGround(ctx){
   get ready(){return ready;},tone,art,get site(){return site;},get rocks(){return rocks;},get meadow(){return meadow;},get bloom(){return bloom;},get vista(){return vista?.cover??null;},clear,
   // the whole look off and on again while one stands there (index.js)
   show:wear,
+  // Nothing of it is under way: while lens and people stand where they stood it need not be asked in every picture (index.js).
+  get calm(){return whole&&worn&&!hushed&&map.elenaDomainActive!==true&&(map.placementOverlay??null)===laid&&tone.quiet&&!clear.busy&&meadow.calm&&rocks.calm&&bloom?.calm!==false&&(!vista||vista.shown===true&&vista.meadow?.calm!==false);},
   // the story turns the season (chapter 2, E28)
   season(name){tone.season(name);bloom?.season(name);},
-  update(dt){
+  // dt: the time since it was asked last, now: that of this picture alone (index.js).
+  update(dt,now=dt){
    if(gone||!worn)return;tone.update(dt);
    // The author has moved something in his editor (or his own places came after the map): the land is laid once more round it.
    if(whole&&(map.placementOverlay??null)!==laid){strip();ready=start();}if(!whole)return;
    // Elena's domain puts the whole world away (elena-domain.js): grass and stones keep out of it, too.
    const domain=map.elenaDomainActive===true;if(domain!==hushed){hushed=domain;meadow.rest();bloom?.rest();rocks.rest();vista?.meadow?.rest();}if(domain)return;
-   clear.update(dt);meadow.update(dt);if(vista?.shown)vista.meadow?.update(dt);bloom?.update(dt);rocks.update(dt);away?.look(dt);
-   if(map.mapId==='village'&&--ask<=0){ask=12;if(vista?.meshes.some(mesh=>mesh.isDisposed()))shutGate();if(!vista&&scene.meshes.length!==seen){seen=scene.meshes.length;void beyond();}}
+   clear.update(dt,now);meadow.update(dt);if(vista?.shown)vista.meadow?.update(dt);bloom?.update(dt);rocks.update(dt);away?.look(dt);
+   if(map.mapId==='village'&&(ask-=dt)<=0){ask=.17;if(vista?.meshes.some(mesh=>mesh.isDisposed()))shutGate();if(!vista&&scene.meshes.length!==seen){seen=scene.meshes.length;void beyond();}}
   },
   cost(){const m=meadow?.cost(),r=rocks?.cost(),b=bloom?.cost(),v=vista?.meadow?.cost();return {draws:(m?.draws??0)+(r?.draws??0)+(b?.draws??0)+(v?.draws??0),triangles:(m?.triangles??0)+(r?.triangles??0)+(b?.triangles??0)+(v?.triangles??0),grass:m,beyond:v,rocks:r,flowers:b,textureMB:+(((art.bytes??0)+(site?.bytes??0)+(vista?.site?.bytes??0)+(r?.bytes??0))/1048576).toFixed(1),siteMs:Math.round(siteMs),shown:!!cover?.shown};},
   dispose(){if(gone)return;strip();gone=true;scene.onBeforeRenderObservable.remove(sight);clear.dispose();tone.table?.dispose();water.release();trace.release();if(!options.lookOn())releaseGroundArt(scene);},

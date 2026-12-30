@@ -315,7 +315,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
     else if(one.clip!==pose){one.clip=pose;const from=pose.at??0;body.play(pose.clip,{rate:pose.at!==undefined?0:1,loop:!pose.once&&pose.at===undefined,restart:pose.at!==undefined||pose.once===true,time:from>0&&from<=1?from*body.length(pose.clip)*.999:from});}
     const facing=one.yaw+turnedTo(one,dt);body.at(one.x,one.y+one.raise,one.z,facing);body.perch?.(one.pose==='bench');body.pose(dt);
     // A scene says where they look. Eyes: shut in sleep and in death (nobody breathes there who should not), half lowered over what the hands do.
-    const living=body.record?.living;if(living){living.set({look:false,breath:one.id==='joachim'&&pose.lay?0:.8});living.face?.(one.mood??'neutral',shotAge<.05?CUT_FACE:undefined);living.shut(pose.eyes??(pose.asleep?1:one.look==='down'||near&&one.look==='arm'?.3:0));}
+    const living=body.record?.living;if(living){living.set({look:false,breath:one.id==='joachim'&&pose.lay?0:pose.breath??.8/* (whose hands lie in another's breathes softly: with every breath they went up to five millimetres into them) */});living.face?.(one.mood??'neutral',shotAge<.05?CUT_FACE:undefined);living.shut(pose.eyes??(pose.asleep?1:one.look==='down'||near&&one.look==='arm'?.3:0));}
     if(pose.lay)layBody(one,body.root);
     if(one.tying!==undefined)one.tying+=dt;
     const look=one.leave?null:lookAt(one);

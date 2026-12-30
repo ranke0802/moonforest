@@ -42,11 +42,13 @@ export async function bench({canvas,map='witch-cave',fallen=true,height=()=>0,ri
  const sets={...STAGE_SETS};for(const id in cams??{})sets[id]={...sets[id],cams:{...sets[id].cams,...cams[id]}};
  const director=createStageDirector({doc:document,sets,member,api,sound:name=>sounds.push(name),party:{on:true,active:'elena',body:name=>bodies.get(name)??null,stage:value=>{act=value;}}});
  const frame=(dt=1/30,draw=false)=>{director.update(dt);const f=director.cameraFocus;if(f){camera.target.set(f.x,f.y,f.z);camera.getViewMatrix(true);}act?.draw(dt,bodies);for(const body of bodies.values())body.live(dt);for(const one of others.values())one.visual.update?.(dt);rival?.update(dt,false);if(draw)scene.render();else scene.onBeforeRenderObservable.notifyObservers(scene);/* villagers take their pose there: the lens of a near face and a hand in theirs are laid by it */};
+ // As in the game what a play lays over a clip (his arm at the hip) comes after the clips of that very picture.
+ let drawing=false;scene.onBeforeRenderObservable.add(()=>{if(drawing)act?.draw(0,bodies);});const picture=()=>{drawing=true;scene.render();drawing=false;};
  const rest=ms=>new Promise(done=>setTimeout(done,ms));
  return {director,scene,camera,engine,bodies,others,sounds,frame,member,rival,
   // The set goes up as the story puts it up.
   async open(cue){let up=null;void director.open(cue).then(value=>{up=value;});for(let i=0;i<3000&&up===null;i++){frame(1/30,i%6===0);await rest(12);}for(const one of others.values())await one.visual.settled;for(let i=0;i<12;i++)frame();return up;},
   line(cue){director.line({cue});},
   /** So many seconds on; the last two frames are drawn. */
-  run(seconds){const n=Math.max(1,Math.round(seconds*30));for(let i=0;i<n;i++)frame();scene.render();scene.render();return director.inspect();}};
+  run(seconds){const n=Math.max(1,Math.round(seconds*30));for(let i=0;i<n;i++)frame();picture();picture();return director.inspect();}};
 }
