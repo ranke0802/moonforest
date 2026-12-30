@@ -24,8 +24,10 @@ export function lowSunSky(hour,night,cloud,out){
  for(let n=0;n<LOW_SUN_COLOURS;n++){for(let c=0;c<3;c++){const o=n*3+c;out[n*4+c]=(a.row[o]+(b.row[o]-a.row[o])*k)/(1-(1-NIGHT[c])*night*DARK);}out[n*4+3]=0;}
  out[3]=much;return much;
 }
-// Where the sun is when it is not up yet or not up any more: its light still comes from there (x and z; remaster-theme.js sunDirectionForHour has none then).
-export const lowSunWay=(hour,out)=>{out[0]=hour<12?.856:-.856;out[1]=-.02;out[2]=-.517;return out;};
+// Where the sun is when it is not up yet or not up any more: its light still comes from there (remaster-theme.js sunDirectionForHour has no way for it then: it goes on from where that ends, this much under the land). With the look on, sun and
+// light have one side of the world for all the day: v03/look/sky-light.js keeps it there, as high as this.
+export const LOW_SUN_UNDER=-.0483;
+export const lowSunWay=(hour,out)=>{out[0]=hour<12?.8429:-.8429;out[1]=LOW_SUN_UNDER;out[2]=-.5359;return out;};
 /** The step for a program that paints a sky, after its colours of the day have been worked out and before a cloud is painted with them. The names are those of that program: row (the eight), way (where one looks, x and z), sun (the way to it),
  *  h (how high one looks, 0..1), edge (the colour at the edge of the land: it stays, the land ends in it), sky, warm, cool (what is changed: the sky there, lit cloud, its shade). */
 export const lowSunGlsl=({row,way,sun,h,edge,sky,warm,cool})=>`if(${row}[0].w>0.0){

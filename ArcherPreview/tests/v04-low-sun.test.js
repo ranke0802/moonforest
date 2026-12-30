@@ -8,6 +8,8 @@ import {LOW_SUN_COLOURS,LOW_SUN_HOURS,lowSunAt,lowSunGlsl,lowSunSky} from '../sr
 import {MovingSky} from '../src/sky.js';
 import {createWaterSky,WATER_SKY_GLSL,WATER_SKY_UNIFORMS} from '../src/v03/look/water-sky.js';
 import {createV03Remaster,sampleDayPalette} from '../src/v03/remaster-theme.js';
+import {createSkyLight} from '../src/v03/look/sky-light.js';
+import {disposeLook,setupLook} from '../src/v03/look/options.js';
 
 const none=()=>new Float32Array(LOW_SUN_COLOURS*4),at=(hour,cloud=0)=>{const out=none();lowSunSky(hour,sampleDayPalette(hour).skyNight,cloud,out);return out;},seen=(out,hour,n)=>{const night=sampleDayPalette(hour).skyNight;return [0,1,2].map(c=>out[n*4+c]*(1-(1-[.42,.50,.82][c])*night*.76));};
 test('only in the evening and in the morning; it comes and goes slowly, and nothing of it jumps',()=>{
@@ -40,4 +42,14 @@ test('the theme tells the sky once for every hour; the sun that is just under th
  assert.ok(tell(12).every(v=>v===0));assert.equal(tell(18.8)[3],1);assert.deepEqual(u.lowSun.map(v=>+v.toFixed(5)),Array.from(at(18.8)).map(v=>+v.toFixed(5)));assert.ok(u.sunDirection[0]<-.7&&u.sunDirection[1]>0);
  assert.ok(tell(19.9)[3]>0);assert.ok(u.sunDirection[0]<-.7&&Math.abs(u.sunDirection[1])<.1,'the west: '+u.sunDirection);assert.equal(state.sunDir[1],-1,'for all others it is down');assert.ok(tell(22).every(v=>v===0));assert.equal(u.sunDirection[1],-1);
  assert.ok(tell(4.55).every(v=>v===0));assert.ok(tell(5.6)[3]===1&&u.sunDirection[0]>.7,'the east');remaster.setAutoWeather('rain',9,{instant:true});assert.ok(tell(18.8).every(v=>v===0),'it rains');
+});
+test('the gold never changes sides: from one picture to the next the sun of the sky goes on by a hair, on its way down, under the land, and as it comes up; with the look it stands where the light of the land comes from, by day and by evening',t=>{
+ const store=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};},engine=new NullEngine(),scene=new Scene(engine),u={},key=new Vector3(-.2,-.78,-.98);setupLook({store:store(),search:''});const camera=new FreeCamera('c',new Vector3(0,4,-8),scene);camera.getViewMatrix(true);t.after(()=>{disposeLook();scene.dispose();engine.dispose();});scene.fogColor=new Color3(.6,.7,.75);
+ const material={setColor3(){},setFloat(){},setVector2(){},setVector3(k,v){u[k]=[v.x,v.y,v.z];},setVector4(){},setArray4(k,v){u[k]=Array.from(v);},_colors3:{},_vectors3:{}},world={edition:'moonforest-0.4',gameplayV03:true,mapId:'great-plains',scene,camera,sky:{material},terrain:{heightAt:()=>0},cave:false,lighting:{key:{direction:key}},navigation:{free:()=>true}};
+ const theme=createV03Remaster({world,storage:store(),getWeather:()=>'auto'});t.after(()=>theme.dispose?.());theme.apply({instantWeather:true});theme.holdWeather?.(true);theme.setAutoWeather('clear',9,{instant:true});const light=createSkyLight({scene,camera,map:world});t.after(()=>light.dispose());
+ const D=180/Math.PI,side=v=>Math.atan2(v[0],v[2])*D,apart=(a,b)=>Math.abs(((a-b)%360+540)%360-180);
+ for(const look of [true,false])for(const [from,to] of [[4.55,7.6],[17.3,20.19]]){let last=null,turned=0,rose=0,seen=0;
+  for(let h=from;h<=to;h+=.01){theme.setHour(h);if(look)light.update(1/60);const now=u.sunDirection.slice();seen+=u.lowSun[3]>0?1:0;if(last){turned=Math.max(turned,apart(side(now),side(last)));rose=Math.max(rose,Math.abs(Math.asin(now[1])-Math.asin(last[1]))*D);}if(look)assert.ok(apart(side(now),Math.atan2(.2,.98)*D)<.01,h.toFixed(2)+' h: where the light comes from');last=now;}
+  assert.ok(seen>200,'an evening and a morning: '+seen);assert.ok(turned<1,`${from} to ${to} h${look?'':', without the look'}: it turns by ${turned.toFixed(1)} degrees in one picture`);assert.ok(rose<.25,'and rises or sinks by '+rose.toFixed(2));}
+ theme.setHour(22);light.update(1/60);assert.equal(u.sunDirection[1],-1,'at night it is down');
 });
