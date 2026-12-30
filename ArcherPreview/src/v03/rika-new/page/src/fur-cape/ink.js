@@ -12,6 +12,7 @@ import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {CHARACTER_STYLE_DEFAULTS} from '../../../../../character-style-settings.js';
 import {INK_FADE} from '../../../../../character-ink-shaders.js';
+import {inkStrength} from '../../../../../ink-tone.js';
 import {FUR_PLACE} from './fur-paint.js';
 export const INK=Object.freeze({share:1.15,rim:1.05,// widths of ink and rim, in lines of hers
  fold:.0055,out:.050,edge:.0016,// how far behind the cloth (m): a fold must hang so far before the next for its light line; the ink stays round the whole; at the cut edges both lie close to it
@@ -31,7 +32,8 @@ vec2 onScreen(vec4 c,vec3 at,vec3 way){vec4 q=viewProjection*vec4(at+way*.004,1.
 vec2 unit(vec2 v){float l=length(v);return l>1e-5?v/l:vec2(0.);}
 // small things (a lock, the brooch, the chain) keep their lines only while a point of the screen is small beside them: 1 near by, 0 from about 3 m on
 float close(vec4 c){return 1.-smoothstep(.0013,.0028,1./perMetre(c.w));}
-float fades(vec3 at){return 1.-smoothstep(${INK.full.toFixed(1)},${INK.none.toFixed(1)},distance(eyeAt,at));}
+// wide.w: how strong the player wants every line (ink-tone.js); the rest is the cloth's own tone
+float fades(vec3 at){return wide.w*(1.-smoothstep(${INK.full.toFixed(1)},${INK.none.toFixed(1)},distance(eyeAt,at)));}
 `;
 const CLOTH_VS=HEAD+`attribute vec3 position;attribute vec3 normal;attribute vec4 mark;varying float vRim;void main(){bool rim=gl_InstanceID>0;vec3 at=(world*vec4(position,1.)).xyz,d=normalize(eyeAt-at);vec4 c=viewProjection*vec4(at,1.);float l=line(c.w),r=l*${f(INK.rim)},s=rim?r:r+l*${f(INK.share)},n=dot(normal,d),e=smoothstep(.030,.006,mark.x),gap=rim?mix(${f(INK.fold)},${f(INK.edge)},e):mix(${f(INK.out)},${f(INK.edge*1.6)},e);
  // moved aside on a slope it would come out before the cloth: so much farther back
@@ -65,6 +67,6 @@ export function createInk({scene,node,black,fur,hare,chain,trim,sheet,own=null,p
  moon.material.setFloat('own',metal[0]-.0016);links.material.setFloat('own',metal[1]-.0012);let shown=true;
  // follow: the cloth has moved; look: before each picture. seat: where the brooch sits (a matrix), its last row is the place the distance is taken from
  return {meshes,border:B,follow(){B.follow();data.updateDirectly(B.D,0);},look({eye,nape,pixel,seat,most=.060}){const m=seat.m,p=node.position,near=Math.hypot(m[12]+p.x-eye.x,m[13]+p.y-eye.y,m[14]+p.z-eye.z)<INK.none+.8;if(near!==shown){shown=near;for(const q of meshes)q.setEnabled(near);}if(!near)return;
-  const s=E.getHardwareScalingLevel?.()||1;frame.copyFromFloats(2/E.getRenderWidth(),2/E.getRenderHeight(),0,0);wide.copyFromFloats((scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth)/s,INK_FADE.hullMetres,INK_FADE.hullFloor,0);
+  const s=E.getHardwareScalingLevel?.()||1;frame.copyFromFloats(2/E.getRenderWidth(),2/E.getRenderHeight(),0,0);wide.copyFromFloats((scene.metadata?.characterStyleSettings?.player?.outlineWidth??CHARACTER_STYLE_DEFAULTS.player.outlineWidth)/s,INK_FADE.hullMetres,INK_FADE.hullFloor,inkStrength());
   for(const q of meshes){const t=q.material;paint?.bind(t,joint);t.setVector3('eyeAt',eye);t.setVector4('frame',frame);t.setVector4('wide',wide);t.setVector3('nape',nape);t.setFloat('pullMost',most);}
   tufts.material.setArray4('ring',trim.ring);tufts.material.setArray4('sway',trim.sway);links.material.setFloat('pixel',pixel);moon.material.setMatrix('seat',seat);}};}

@@ -28,7 +28,7 @@ test('every file is there under a name that carries its contents, and nothing el
  for(const [name,file] of Object.entries(LIST.files)){const data=readFileSync(at(name)),hash=createHash('sha256').update(data).digest('hex');assert.equal(data.length,file.bytes,name);assert.ok(file.file.includes('-'+hash.slice(0,8)+'.'),name+' is not what its name says');}
  assert.deepEqual(readdirSync(folder).sort(),Object.values(LIST.files).map(file=>file.file).sort());
  // Elena alone is 7.8 MB and her faces 1.7; the old Rika's own files 24.6 MB.
- assert.ok(files.weight()<6.4e6,'together '+files.weight());for(const need of ['rika.glb','moves.json','face-line.json','faces.ktx2','faces.json','cape.webp','fur-cape.json'])assert.ok(LIST.files[need],need);
+ assert.ok(files.weight()<6.4e6,'together '+files.weight());for(const need of ['rika.glb','moves.json','face-line.json','faces.ktx2','faces.json','cape.webp','fur-cape.bin'])assert.ok(LIST.files[need],need);
 });
 
 test('the build puts every file of hers on the site, under the address her code asks for',()=>{

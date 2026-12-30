@@ -20,7 +20,7 @@ export function newRikaStage(){
 let opened=null;
 export function newRikaFiles({glb=null}={}){
  return opened??=(async()=>{const files=await import('../../src/v03/rika-new/files.js');await decoders();
-  await files.openRikaFiles({ahead:false,fetch:async at=>{const name=String(at).split('/').pop().split('?')[0];try{const bytes=readFileSync(new URL(name,FILES));return {ok:true,status:200,text:async()=>bytes.toString('utf8')};}catch{return {ok:false,status:404};}}});
+  await files.openRikaFiles({ahead:false,fetch:async at=>{const name=String(at).split('/').pop().split('?')[0];try{const bytes=readFileSync(new URL(name,FILES));return {ok:true,status:200,text:async()=>bytes.toString('utf8'),arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};}catch{return {ok:false,status:404};}}});
   files.setModelLoader((scene,name)=>bareCast.load(scene,glb??new URL(readdirSync(FILES).find(f=>f===String(files.url(name)).split('/').pop()),FILES)));return files;})();
 }
 export const newRikaPlayer=(st,o={})=>buildPlayer(st,{load:loadWarriorContainer,config:warriorConfig(),files:newRikaFiles,sheath:scene=>readBinaryMapContainer(st.scene,readFileSync(SHEATH),'',{skipMaterials:true,fileName:'s.glb'}),...o});

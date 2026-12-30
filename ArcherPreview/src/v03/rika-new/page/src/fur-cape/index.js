@@ -8,7 +8,7 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {createJointLine} from '../../../../../pose-matrices.js';
-import {text} from '../../../files.js';
+import {bytes} from '../../../files.js';
 import {createBody} from './body.js';
 import {createCloth,createSheet} from './cloth.js';
 import {createDrapes} from './drapes.js';
@@ -17,6 +17,7 @@ import {createFurMesh} from './fur-paint.js';
 import {createInk} from './ink.js';
 import {createTrim} from './trim.js';
 import {createWear} from './wear.js';
+import {unpack} from './pack.js';
 
 const short=n=>n.replace(/^.*mixamorig:/,'');
 // ---- paint. Everything is lit over the shoulder of whoever looks, in flat steps, as her skin is painted; colours as they are seen.
@@ -46,13 +47,13 @@ const CHAIN_FS='#extension GL_OES_standard_derivatives : enable\n'+COMMON+SILVER
 export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=>null,ground=null,paint=null}){
  let on=false,made=null;const root=rika.root,now={ms:0,frames:0,most:0};
  function build(){
-  const data=JSON.parse(text('fur-cape.json')),B=createBody(data),raw=atob(data.drapes.data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-  const cloth=createCloth({ring:B.ring,held:B.held}),sheet=createSheet(cloth),{C,R}=cloth,drapes=createDrapes({shapes:data.drapes.shapes,data:new Int16Array(bytes.buffer)},C,R),trim=createTrim({sheet,C,shut:B.rest}),wear=createWear(data.joints,data.drapes.keys);
+  const data=unpack(bytes('fur-cape.bin')),B=createBody(data);
+  const cloth=createCloth({ring:B.ring,held:B.held}),sheet=createSheet(cloth),{C,R}=cloth,drapes=createDrapes(data.drapes,C,R),trim=createTrim({sheet,C,shut:B.rest}),wear=createWear(data.joints,data.drapes.keys);
   // her joints, by name; the way each has from where it was bound
   const skin=rika.record.encounter.asset.meshes.find(m=>m.skeleton&&m.getTotalVertices()&&!m.metadata?.moonforestOutline),bones=skin.skeleton.bones,own=data.joints.map(n=>{const b=bones.find(x=>short(x.name)===n);if(!b)throw new Error('fur-cape.json is of another model: '+n);return b;}),nodes=own.map(b=>b.getTransformNode?.()??b._linkedTransformNode),nj=nodes.length,chest=data.joints.indexOf('Spine2');
   const bound=[...new Set([...B.bound,chest])],back=bound.map(i=>own[i].getAbsoluteInverseBindMatrix().clone()),W=new Float64Array(nj*12),M=new Float64Array(nj*12),mat=new Matrix(),line=createJointLine(root,nodes);
   const put=(O,o,m)=>{O[o]=m[0];O[o+1]=m[1];O[o+2]=m[2];O[o+3]=m[4];O[o+4]=m[5];O[o+5]=m[6];O[o+6]=m[8];O[o+7]=m[9];O[o+8]=m[10];O[o+9]=m[12];O[o+10]=m[13];O[o+11]=m[14];};
-  const n=B.count,K=new Float64Array((n+4)*9),SK=new Float64Array(84),H=new Float64Array(C*R*3),aim=new Float64Array(C*3*B.ridge),yoke=new Float64Array(C*3),neck=new Float64Array(3),closure=cloth.pin.subarray((2*C-2)*3,(2*C+2)*3),env={skirt:B.hasSkirt?SK:null,arm:B.arm,ties:B.holds,home:H,pose:null,shut:1,wx:0,wy:0,wz:0,floor:.012},pommel=new Float64Array(3);
+  const n=B.count,K=new Float64Array((n+4)*9),SK=new Float64Array(84),H=new Float64Array(C*R*3),aim=new Float64Array(C*3*B.ridge),yoke=new Float64Array(C*3),neck=new Float64Array(3),closure=cloth.pin.subarray((2*C-2)*3,(2*C+2)*3),env={skirt:B.hasSkirt?SK:null,arm:B.arm,ties:drapes.tie,limb:B.limb,sideU:drapes.sideU,sideF:drapes.sideF,home:H,pose:null,shut:1,wx:0,wy:0,wz:0,floor:.012},pommel=new Float64Array(3);
   // more bodies: the sheath from its throat down, the hilt before it or in her hands, and the free pieces of the two straps the sheath hangs from (sheath-straps.js, if she has them)
   const rod=(i,m,x0,y0,z0,x1,y1,z1,ra,rb,slip)=>{const o=(n+i)*9;K[o]=x0*m[0]+y0*m[4]+z0*m[8]+m[12];K[o+1]=x0*m[1]+y0*m[5]+z0*m[9]+m[13];K[o+2]=x0*m[2]+y0*m[6]+z0*m[10]+m[14];K[o+3]=x1*m[0]+y1*m[4]+z1*m[8]+m[12];K[o+4]=x1*m[1]+y1*m[5]+z1*m[9]+m[13];K[o+5]=x1*m[2]+y1*m[6]+z1*m[10]+m[14];K[o+6]=ra;K[o+7]=rb;K[o+8]=slip;},away=i=>{const o=(n+i)*9;K.fill(0,o,o+9);K[o+1]=K[o+4]=-60;K[o+4]-=.1;K[o+6]=K[o+7]=.01;};
   const home=new Vector3(),was=new Vector3();
@@ -63,7 +64,7 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
    if(s){s.computeWorldMatrix(true);rod(0,s.getWorldMatrix().m,0,.07,-.007,-.004,-.455,-.007,.050,.036,.2);}else away(0);if(w){w.computeWorldMatrix(true);rod(1,w.getWorldMatrix().m,0,.40,0,0,1.09,0,.026,.026,.1);}else away(1);
    const straps=s?rika.straps:null,G=straps?.shape;for(let q=0;q<2;q++){if(!G?.positions||!(G.rings?.[q]>8)){away(2+q);continue;}const m=straps.mesh.getWorldMatrix().m,o=(n+2+q)*9;for(let e=0;e<2;e++){const c=(G.first[q]+(e?8:3)*12)*3,P=G.positions,x=(P[c]+P[c+18])/2,y=(P[c+1]+P[c+19])/2,z=(P[c+2]+P[c+20])/2;for(let k=0;k<3;k++)K[o+e*3+k]=x*m[k]+y*m[4+k]+z*m[8+k]+m[12+k];}K[o+6]=K[o+7]=.017;K[o+8]=.2;}
    B.neck(M,neck);
-   const p=env.pose=wear.read(dt,W,M,neck,!!s);env.shut=p.shut;B.pins(M,cloth.pin,0,0,aim,yoke);drapes.mix(p.share,M,chest*12,p,rika.scale,H,r=>B.base(W,M,K,rika.scale,H,r));
+   const p=env.pose=wear.read(dt,W,M,neck,!!s,rika.scale);env.shut=p.shut;B.pins(M,cloth.pin,0,0,aim,yoke);drapes.mix(p.share,p,rika.scale,B.held,cloth.pin,H);
    const low=ground?ground(home.x,home.z):0;env.floor=home.y-low>.2?null:low+.012;}
   function shown(dt){sheet.draw(dt);trim.update(dt,cloth.pin,yoke,closure,M,chest*12,env);fine.fill();fresh=true;}
   // ---- what is drawn

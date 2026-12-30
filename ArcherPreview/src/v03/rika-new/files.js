@@ -2,14 +2,14 @@
 // Only what the switch asks for is ever fetched: nobody imports this module while she is off (flag.js), and the module itself fetches nothing before openRikaFiles().
 //
 // Names and helpers are those of the page she comes from (its files.js and model.js), so that its modules run here unchanged: has, text, dataUrl, bytes, forget, loadModel, picture.
-// Words (measures, motions, nets) are read once and kept; model and pictures are read by the game's own loaders (owned-model.js, KTX2 and meshopt decoders) and belong to whoever loads them.
+// Words (measures, motions, nets) and small packed numbers (how the cape hangs) are read once and kept; model and pictures are read by the game's own loaders (owned-model.js, KTX2 and meshopt decoders) and belong to whoever loads them.
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {loadOwnedModel} from '../owned-model.js';
 import {initializeVillageMeshopt} from '../../village-meshopt.js';
 import {initializeVillageKtx2} from '../../village-ktx2.js';
 import LIST from './files-list.js';
 
-const texts=new Map(),gone=new Set();let opened=null,loader=null;
+const texts=new Map(),raws=new Map(),gone=new Set();let opened=null,loader=null;
 const base=()=>new URL((import.meta.env?.BASE_URL??'./')+LIST.folder,globalThis.location?.href??'http://localhost/');
 export const REVISION=LIST.revision,META=LIST.meta;
 export const has=name=>!gone.has(name)&&(!!LIST.files[name]||texts.has(name));
@@ -17,18 +17,18 @@ export const url=name=>LIST.files[name]?new URL(LIST.files[name].file,base()):nu
 // (the page's own word for it: there it is the picture itself, here its address)
 export const dataUrl=name=>has(name)?url(name)?.href??'':'';
 export const text=name=>{const s=texts.get(name);if(s===undefined)throw new Error('rika-new: '+name+' has not been opened');return s;};
-export const bytes=name=>new TextEncoder().encode(text(name));
-export function forget(name){texts.delete(name);gone.add(name);}
+export const bytes=name=>raws.get(name)??new TextEncoder().encode(text(name));
+export function forget(name){texts.delete(name);raws.delete(name);gone.add(name);}
 // What she weighs to download, for a loading bar: all of it, or the names given.
 export const weight=(names=Object.keys(LIST.files))=>names.reduce((sum,name)=>sum+(LIST.files[name]?.bytes??0),0);
 
-// Every word of hers, together; the model and her faces are only asked for, so that they are on their way meanwhile (the browser's own store has them when they are wanted). Once for all
+// Every word and number of hers, together; the model and her faces are only asked for, so that they are on their way meanwhile (the browser's own store has them when they are wanted). Once for all
 // bodies of hers; what did not come is asked for again at the next call.
 export function openRikaFiles({signal,fetch:get=globalThis.fetch,ahead=true}={}){
  return opened??=(async()=>{
   try{
    if(ahead)for(const name of ['rika.glb','faces.ktx2'])if(has(name))void Promise.resolve(get(url(name),{priority:'high'})).then(r=>r?.arrayBuffer?.()).catch(()=>{});
-   await Promise.all(Object.entries(LIST.files).filter(([name,file])=>file.text&&!texts.has(name)).map(async([name])=>{const r=await get(url(name),{signal});if(!r.ok)throw new Error('rika-new: '+name+' '+r.status);texts.set(name,await r.text());}));
+   await Promise.all(Object.entries(LIST.files).filter(([name,file])=>file.text&&!texts.has(name)||file.raw&&!raws.has(name)).map(async([name,file])=>{const r=await get(url(name),{signal});if(!r.ok)throw new Error('rika-new: '+name+' '+r.status);if(file.raw)raws.set(name,new Uint8Array(await r.arrayBuffer()));else texts.set(name,await r.text());}));
    texts.set('rika.json',JSON.stringify(LIST.meta));
   }catch(error){opened=null;throw error;}
  })();

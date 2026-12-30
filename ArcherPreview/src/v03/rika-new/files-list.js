@@ -1,6 +1,6 @@
 // Made by scripts/cast-rig/rika-new/make.sh, not by hand: what lies in public/assets/rika-r1/ and what each file is called in the code (files.js).
 export default Object.freeze({
- "revision": "37b1b808b5cd",
+ "revision": "388d490e7d70",
  "folder": "assets/rika-r1/",
  "files": {
   "rika.glb": {
@@ -30,10 +30,10 @@ export default Object.freeze({
    "file": "cape-0ac1c4c5.ktx2",
    "bytes": 26506
   },
-  "fur-cape.json": {
-   "file": "fur-cape-e0cdff6a.json",
-   "bytes": 173881,
-   "text": true
+  "fur-cape.bin": {
+   "file": "fur-cape-541310e0.bin",
+   "bytes": 63792,
+   "raw": true
   }
  },
  "meta": {
