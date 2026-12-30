@@ -8,7 +8,7 @@ import {createBloom} from './ground-bloom.js';
 import {createClearings} from './ground-clear.js';
 import {bedSteps} from './ground-flowers.js';
 import {NOISE_SIZE} from './ground-art.js';
-import {outlines,stampSteps,stoneSteps} from './ground-stones-place.js';
+import {formBoxes,outlines,stampSteps,stoneSteps} from './ground-stones-place.js';
 import {stoneTable} from './ground-stones-grow.js';
 import {greatSteps,halfSteps} from './ground-rocks.js';
 import {waterGround} from './water-ground.js';
@@ -73,7 +73,7 @@ export function createGround(ctx){
   const file=await art.rocks;if(left(mine))return;let great=null;try{great=file&&await slowly(greatSteps(file),mine);}catch(error){console.warn('[MoonForest look] the great rocks',error);}if(left(mine))return;
   const stones=await slowly(stoneSteps({placements,terrain:map.terrain,site:plan,kin:map.mapId==='monster-forest'?.5:0,great:great?.length??0}),mine);if(!stones)return;
   // the forms are the same on every map: worked out once, kept with the painted grounds
-  let forms=art.forms;if(!forms){forms=await slowly(stoneTable(2048,great),mine);if(!forms)return;forms.rims=outlines(forms);forms.half=await slowly(halfSteps(forms.data),mine);if(!forms.half)return;forms.data=null;art.forms=forms;}
+  let forms=art.forms;if(!forms){forms=await slowly(stoneTable(2048,great),mine);if(!forms)return;forms.rims=outlines(forms);forms.boxes=formBoxes(forms);forms.half=await slowly(halfSteps(forms.data),mine);if(!forms.half)return;forms.data=null;art.forms=forms;}
   await slowly(stampSteps(plan,stones,forms),mine);if(left(mine))return;const table=await slowly(tileSteps(plan,map.terrain),mine);if(!table)return;const tile=await slowly(meadowTile(ctx.touch),mine);if(!tile)return;
   await art.promise;if(left(mine))return;if(!art.ready)throw new Error('its painted grounds did not come');
   const beds=await slowly(bedSteps({noise:art.noiseData,n:NOISE_SIZE,site:plan}),mine);if(!beds)return;

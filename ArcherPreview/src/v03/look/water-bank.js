@@ -9,6 +9,7 @@ import {BoundingInfo} from '@babylonjs/core/Culling/boundingInfo.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {SNOW_GLSL} from './ground-snow-glsl.js';
 import {STRIDE} from './water-grow.js';
+import {cropOn,stretchesSeen} from './kept-crop.js';
 
 const bare=text=>text.replace(/\/\/[^\n]*/g,'');
 const vertex=light=>bare(`precision highp float;
@@ -70,6 +71,13 @@ function bodyOf(name,scene,grown,box){
  mesh.setIndices(grown.count>65535?grown.indices:Uint16Array.from(grown.indices),grown.count);
  mesh.setBoundingInfo(new BoundingInfo(new Vector3(box[0]-1,-1.2,box[2]-1),new Vector3(box[1]+1,box[4]??2.2,box[3]+1)));mesh.doNotSyncBoundingInfo=true;mesh.isPickable=false;mesh.receiveShadows=false;mesh.freezeWorldMatrix();mesh.metadata={lookWater:true};return mesh;
 }
+// The space that each stretch of it takes (x, y, z from and to), as far as the strongest gust bends a stalk and whoever wades there pushes it (1.2 m), and as deep as it sinks at the end of its reach and in winter.
+const BENDS=1.3,SINKS=1.6;
+export function roomsOf({corners,indices,marks}){
+ const n=marks.length-1,rooms=new Float32Array(n*6);
+ for(let c=0;c<n;c++){let a=Infinity,b=Infinity,d=Infinity,e=-Infinity,f=-Infinity,g=-Infinity;for(let i=marks[c];i<marks[c+1];i++){const o=indices[i]*9,x=corners[o],y=corners[o+1],z=corners[o+2];if(x<a)a=x;if(x>e)e=x;if(y<b)b=y;if(y>f)f=y;if(z<d)d=z;if(z>g)g=z;}rooms.set([a-BENDS,b-SINKS,d-BENDS,e+BENDS,f+.1,g+BENDS],c*6);}
+ return rooms;
+}
 const SEASON=Object.freeze({spring:[.20,1.12,1.14,1.18],summer:[.09,1,1,1],autumn:[.62,1.55,.92,.88],winter:[1.05,1,1,1]});
 /** ends: [from where on it sinks into the ground, where nothing of it is left], metres from the eye */
 export function createWaterBank({scene,light,grown,doubles=null,runBox,focus,wet,options,season='summer',ends=[54,69]}){
@@ -81,6 +89,8 @@ export function createWaterBank({scene,light,grown,doubles=null,runBox,focus,wet
  // The doubles are never seen but in the water: no camera has their layer, the mirror draws its list without asking for layers.
  const twin=doubles?.count?bodyOf('look-water-doubles',scene,doubles,[runBox[0]-40,runBox[1]+40,runBox[2]-40,runBox[3]+40,26]):null;if(twin){twin.material=material;twin.layerMask=0;}
  const part=mesh.subMeshes[0],total=grown.indices.length;
+ // Of what is near only the stretches that are seen, and in a strip of the kept land only those that reach into it.
+ if(cropOn())stretchesSeen(mesh,grown.marks,roomsOf(grown));
  return {
   mesh,material,twin,
   // The season turns in about two seconds, blade by blade.
