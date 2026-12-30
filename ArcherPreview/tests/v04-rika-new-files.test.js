@@ -1,4 +1,4 @@
-// The new Rika's files and her face (2026-12-30; switched off by default, src/v03/rika-new/flag.js): packed small, every corner and every picture as she was made, and a face that lives by the
+// The new Rika's files and her face (2026-12-30; src/v03/rika-new/flag.js): packed small, every corner and every picture as she was made, and a face that lives by the
 // game's own living-face.js. Made by scripts/cast-rig/rika-new/make.sh.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,7 +45,7 @@ test('the model: meshopt and KTX2 as the others have them, two draws, weights th
   let light=0;for(let i=0;i<n;i++){const w=[0,1,2,3].map(k=>W[i*4+k]);const sum=w.reduce((a,b)=>a+b);if(Math.abs(sum-(sum>2?255:1))>1e-3)light++;for(let k=0;k<4;k++)assert.ok(J[i*4+k]<g.skins[0].joints.length);}
   assert.equal(light,0,'corners whose weights do not add up');for(let i=1;i<P.length;i+=3){hi=Math.max(hi,P[i]);lo=Math.min(lo,P[i]);}for(const i of I)assert.ok(i<n);assert.equal(N.length>=n*3&&U.length===n*2,true);
  }
- assert.ok(Math.abs(hi-1.6285)<.002&&Math.abs(lo)<.002,'from '+lo+' to '+hi);/* page v18: head 29,989, body with shirt cloth and hands of eight rings 34,393 (before, one stiff piece: 56.8 thousand together); the old Rika's body and hair are 58 thousand */assert.ok(triangles>63e3&&triangles<66e3,'triangles '+triangles);
+ assert.ok(Math.abs(hi-1.6285)<.002&&Math.abs(lo)<.002,'from '+lo+' to '+hi);/* page v21: head 29,989, body with elbows, finer shirt cloth and hands of eight rings 39,623 (v18: 34,393); the old Rika's body and hair are 58 thousand */assert.ok(triangles>68e3&&triangles<71e3,'triangles '+triangles);
  const names=new Set(g.skins[0].joints.map(i=>g.nodes[i].name.replace('mixamorig:','')));for(const need of ['Hips','Spine2','Neck','Head','LeftHandThumb3','RightHandPinky3','cloth_sk0A','cloth_sk7B','bust_L','bust_R','cloth_puffL','half_foreR','fold_L','scapulaL','trapR','deltL','sleeveR','pitL','axfrontR','axrearL','cloth_bl0','cloth_bl7','cloth_puffR7','cloth_colL','cloth_lace'])assert.ok(names.has(need),need);
  assert.deepEqual(g.animations.map(a=>a.name),['Idle_Stand']);
 });

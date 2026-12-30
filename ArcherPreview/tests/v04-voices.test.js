@@ -31,5 +31,5 @@ test('Elena and Joachim speak their own lines; while one does the other is silen
 });
 test('Rika speaks aloud what she says in chapter 1; the one Elena meets in chapter 2 has the same mouth',()=>{
  const story=readFileSync(new URL('../src/v03/story.js',import.meta.url),'utf8'),rival=readFileSync(new URL('../src/v03/party/party-rival.js',import.meta.url),'utf8'),fencer=readFileSync(new URL('../src/v03/party/party-fencer.js',import.meta.url),'utf8');
- assert.match(story,/lids\.made\?\.speak\(who==='나'\?seconds:0,text\)/);assert.match(rival,/speak\(seconds=0,text=null\)\{fencer\?\.speak\?\.\(seconds,text\);\}/);assert.match(fencer,/speak\(seconds=0,text=null\)\{blink\?\.speak\(seconds,text\);\}/);
+ assert.match(story,/lids\.made\?\.speak\(who==='나'\?seconds:0,text(?:,who==='나'\?mood:null)?\)/);assert.match(rival,/speak\(seconds=0,text=null\)\{fencer\?\.speak\?\.\(seconds,text\);\}/);assert.match(fencer,/speak\(seconds=0,text=null\)\{blink\?\.speak\(seconds,text\);\}/);
 });

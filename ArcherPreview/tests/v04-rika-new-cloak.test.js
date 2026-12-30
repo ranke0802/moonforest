@@ -41,7 +41,8 @@ test('either cape lies on her and hangs, is changed in the middle of a run, and 
  for(let round=0;round<4;round++){
   for(const id of ['purple','fur']){
    chooseCloak(id);if(!p.played)await p.wear();await hung(p);const {rika}=p.played,{cloak}=rika;assert.equal(cloak.worn,id);steps(st,p,.5);p.move.y=1;steps(st,p,1);p.move.y=0;steps(st,p,.6);
-   const sheet=cloak.meshes[0],P=sheet.getVerticesData('position'),at=rika.root.position;let low=9,far=0;for(let i=0;i<P.length;i+=3){assert.ok(Number.isFinite(P[i]+P[i+1]+P[i+2]),id+': a corner is nowhere');low=Math.min(low,P[i+1]-at.y);far=Math.max(far,Math.hypot(P[i]-at.x,P[i+2]-at.z));}
+   // (the corners that are drawn: from afar the black cape is drawn with fewer, and those between are left where they were: page/src/fur-cape/fine.js)
+   const sheet=cloak.meshes[0],P=sheet.getVerticesData('position'),at=rika.root.position,part=sheet.subMeshes[0],corners=new Set(sheet.getIndices().slice(part.indexStart,part.indexStart+part.indexCount));assert.ok(corners.size>300,id);let low=9,far=0;for(const corner of corners){const i=corner*3;assert.ok(Number.isFinite(P[i]+P[i+1]+P[i+2]),id+': a corner is nowhere');low=Math.min(low,P[i+1]-at.y);far=Math.max(far,Math.hypot(P[i]-at.x,P[i+2]-at.z));}
    assert.ok(low>.02&&low<1,`${id}: its hem is ${low.toFixed(2)} m over the ground`);assert.ok(far<1.6,`${id}: a corner is ${far.toFixed(2)} m away from her`);
    assert.ok(rika.meshes.includes(sheet),'it is one of what is drawn of her');assert.equal(sheet.metadata.hangsOn,rika.joint('Spine2'),'and rain finds her by it');
    if(id==='fur')for(const m of cloak.meshes)assert.ok(/airy\(/.test(m.material.shaderPath?.fragmentSource??m.material._shaderPath?.fragmentSource),m.name+' has the light of the hour');
