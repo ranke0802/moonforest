@@ -1,0 +1,106 @@
+name: Test address (Cloudflare only)
+# A try-out build at its own address, https://try.moonforest.pages.dev, for a look on a phone before anything goes public (2026-12-30).
+# Pushing the branch "try" builds and tests exactly as a release does and sends the site to Cloudflare Pages alone; the public
+# game (branch archer, GitHub Pages and https://preview.moonforest.pages.dev) is not touched.
+on:
+  push:
+    branches: [try]
+permissions:
+  contents: read
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install locked test dependencies without asset preparation
+        run: |
+          npm ci --prefix ArcherPreview --ignore-scripts --no-audit --no-fund
+      # Builds the 0.4-only site from the pushed source (0.1 and 0.2 are no longer
+      # published): its own resource index and bundles, only the files 0.4 can ask for.
+      - name: Build MoonForest from source
+        run: node ArcherPreview/scripts/ci-build-releases.mjs
+        env:
+          MOONFOREST_RELEASE_CI: '1'
+      - name: Verify and stage the site
+        run: node ArcherPreview/scripts/stage-edition-pages.mjs _site
+      - name: Stage the site for Cloudflare Pages
+        run: node ArcherPreview/scripts/stage-cloudflare-pages.mjs _site "$RUNNER_TEMP/site-cloudflare"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-cloudflare
+          path: ${{ runner.temp }}/site-cloudflare
+          include-hidden-files: true
+          compression-level: 1
+          retention-days: 3
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {tier: core, shard: 1/2}
+          - {tier: core, shard: 2/2}
+          - {tier: playable, shard: 1/4}
+          - {tier: playable, shard: 2/4}
+          - {tier: playable, shard: 3/4}
+          - {tier: playable, shard: 4/4}
+    name: test (${{ matrix.tier }} ${{ matrix.shard }})
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install locked test dependencies without asset preparation
+        run: npm ci --prefix ArcherPreview --ignore-scripts --no-audit --no-fund
+      # Restores the shipped content and leaves the built site the contract tests look at.
+      - name: Build MoonForest from source
+        run: node ArcherPreview/scripts/ci-build-releases.mjs
+        env:
+          MOONFOREST_RELEASE_CI: '1'
+      - name: Verify source and release contracts without repacking assets
+        if: matrix.tier == 'core'
+        run: node ArcherPreview/scripts/ci-test-manifest.mjs --tier=core --concurrency=2 --shard=${{ matrix.shard }}
+      - name: Install GLSL validator for WebGL 2 effects
+        if: matrix.tier == 'playable'
+        run: |
+          if ! command -v glslangValidator >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends glslang-tools
+          fi
+      - name: Verify the playable chapter, gear, riding and village actors
+        if: matrix.tier == 'playable'
+        env:
+          MOONFOREST_GLSL_VALIDATOR: glslangValidator
+        run: node ArcherPreview/scripts/ci-test-manifest.mjs --tier=playable --expose-gc --concurrency=2 --shard=${{ matrix.shard }}
+  cloudflare:
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: See whether the key is there
+        id: key
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then echo "set=yes" >> "$GITHUB_OUTPUT"; else echo "::notice::No Cloudflare key yet: nothing is sent there."; fi
+      - uses: actions/download-artifact@v4
+        if: steps.key.outputs.set == 'yes'
+        with:
+          name: site-cloudflare
+          path: site
+      - uses: actions/setup-node@v7
+        if: steps.key.outputs.set == 'yes'
+        with:
+          node-version: '24'
+      - name: Send it to Cloudflare Pages
+        if: steps.key.outputs.set == 'yes'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_BRANCH: try
+        run: npx --yes wrangler@4.177.0 pages deploy site --project-name=moonforest --branch="$CLOUDFLARE_BRANCH" --commit-hash="$GITHUB_SHA" --commit-dirty=true
