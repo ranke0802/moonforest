@@ -1,6 +1,7 @@
 import {Quaternion,Vector3} from '@babylonjs/core';
 import {playerDimensions} from './player-dimensions.js';
 import {WOLF_V02_GAIT,WOLF_V02_BRACE} from './wolf-v02-spec.js';
+import {foesOn} from './calm-foes.js';
 
 const up=new Vector3(0,1,0),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const angleDelta=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
@@ -48,7 +49,9 @@ export class WolfV02LocomotionPose{
   // Babylon propagates this invalidation to children. Mark the changed joint
   // once, then refresh its cached descendants parent first without forcing or
   // recursively invalidating the same branch again for every descendant.
-  node.markAsDirty();for(const affected of this.slots.get(node).branch)affected.computeWorldMatrix();
+  // The joint itself is worked out at once (its turn in the world is read straight from it); what hangs from it when it is asked for: the engine makes a marked
+  // matrix there and then (?fast-foes=0: all at once).
+  node.markAsDirty();if(foesOn()){node.computeWorldMatrix();return;}for(const affected of this.slots.get(node).branch)affected.computeWorldMatrix();
  }
  setWorldRotation(node,rotation){
   // TransformNode caches the same matrix decomposition until its world matrix

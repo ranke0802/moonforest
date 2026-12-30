@@ -1,6 +1,7 @@
 import {Quaternion,Vector3} from '@babylonjs/core';
 import {playerDimensions} from './player-dimensions.js';
 import {orderPoseNodes} from './pose-matrices.js';
+import {foesOn} from './calm-foes.js';
 
 const up=new Vector3(0,1,0),clamp=(value,limit)=>Math.max(-limit,Math.min(limit,value)),angle=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 // The existing bear's headfront child is the measured forward marker. Never
@@ -15,7 +16,7 @@ export class MonsterWatchLook{
   this.origin=new Vector3();this.forward=new Vector3();this.target=new Vector3();this.right=new Vector3();
   this.delta=Quaternion.Identity();this.world=Quaternion.Identity();this.parent=Quaternion.Identity();this.desired=Quaternion.Identity();this.local=Quaternion.Identity();
  }
- refresh(slot){slot.node.markAsDirty();for(const node of slot.branch)node.computeWorldMatrix();}
+ refresh(slot){slot.node.markAsDirty();if(foesOn()){slot.node.computeWorldMatrix();return;}for(const node of slot.branch)node.computeWorldMatrix();} // what hangs from it is worked out when it is asked for (calm-foes.js)
  restore(){
   const samples=this.e.animator?.samples,sameSample=!Number.isFinite(samples)||samples===this.sample;
   for(const slot of this.slots){

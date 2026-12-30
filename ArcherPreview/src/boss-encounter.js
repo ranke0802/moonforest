@@ -24,6 +24,7 @@ import { BossGrab } from './boss-grab.js';
 import { PlayerCombat } from './player-combat.js';
 import {playerDimensions,playerHurtBonus,playerHurtRadius} from './player-dimensions.js';
 import { orderPoseNodes, refreshPoseMatrices, refreshPoseBranch } from './pose-matrices.js';
+import { OwedCarrier, calmFoes, foesOn, markPose } from './calm-foes.js';
 import { isEnemySolid, dodgeSeparation } from './enemy-collision.js';
 import {canStrike} from './foe-seen.js';
 import { armoredDamage } from './equipment-stats.js';
@@ -88,6 +89,9 @@ function rootSample(config,name,time,out){
   for(let k=0;k<a.length;k++){const v=a[k];out[k]=v+(b[k]-v)*t;}
   out.length=a.length;return out;
 }
+
+// Farther than any blade, leap or area of the player reaches within one action (calm-foes.js).
+const OUT_OF_REACH=16;
 
 export class BossEncounter {
   constructor(world,onChange,onDamage=()=>{},onPlayerHit=()=>{},{combat,loadAsset,onDefeat=()=>{},onPreparationStage=()=>{}}={}){
@@ -154,7 +158,7 @@ export class BossEncounter {
       for(const group of this.asset.animationGroups)group.stop();
       if(scene.isDisposed||scene!==this.world.scene){for(const mesh of this.asset.meshes)mesh.setEnabled(false);throw bossPreparationCancelled();}
       this.actor=new TransformNode('guardian-bear-world',this.world.scene);this.actor.setEnabled(false);
-      this.carrier=new TransformNode('guardian-bear-root-offset',this.world.scene);this.carrier.parent=this.actor;
+      this.carrier=new OwedCarrier('guardian-bear-root-offset',this.world.scene,this);this.carrier.parent=this.actor;
       for(const node of new Set([...this.asset.meshes,...this.asset.transformNodes]))if(!node.parent)node.parent=this.carrier;
       if(this.kind==='bear'&&(this.bearSize=bearEncounterSize(this.world))){
         // Keep the shared manifest/template and every source bone/clip intact.
@@ -454,11 +458,13 @@ export class BossEncounter {
     this.bearCombatContact?.restore();
     if(this.brain.hp<=0){this.updateDeath(dt);if(this.corpseGone)return;}
     this.dt=dt;this.player=player;
+    if(this.payPose===undefined)this.calm=this.atPeace!==undefined&&foesOn()&&this.atPeace(); // a wolf has found it out already (wolf-v02-encounter.js)
     // Per-encounter scratch (beforeMove, direction, travel, motion options, root samples): read only within this frame's calls.
     const beforeMove=(this.updateFrom??=new Vector3()).copyFrom(this.actor.position),navigation=this.movementNavigation;
     if(this.ownsCombat)this.combat.update(dt,player,this.onDamage);
     const direction=player.position.subtractToRef(this.actor.position,this.updateDirection??=new Vector3());direction.y=0;const distance=direction.length();
-    const blocked=this.world.navigation&&(this.motionRootTravel!==false||this.brain.mode!=='attack')&&!this.world.navigation.segmentClear(this.actor.position,player.position,0,true);
+    // Whoever is at peace does not ask whether the way to the player is free (calm-foes.js).
+    const blocked=this.calm!==true&&this.world.navigation&&(this.motionRootTravel!==false||this.brain.mode!=='attack')&&!this.world.navigation.segmentClear(this.actor.position,player.position,0,true);
     const dialoguePaused=this.dialoguePaused;
     const available=!dialoguePaused&&(!this.combat.grabOwner||this.combat.grabOwner===this);
     const bearReach=this.kind==='bear'&&this.bearSize?bearApproachDistances(this.bearSize,playerDimensions(player).moveRadius):null;
@@ -514,8 +520,7 @@ export class BossEncounter {
       }
       options.clipTime=animTime;options.castVariant=this.brain.spell?.motion;options.actionId=this.brain.serial;options.staggerRemaining=this.brain.stagger;options.loop=isMoving(this.brain.mode);options.blendDuration=isDowned(this.brain.mode)?.10:.16;
       // Elena of 0.4 (v03/elena-motion.js): another clip or another moment of it may stand for the brain's own.
-      this.animator.transition(this.acting?this.acting.show(options):this.brain.state,options);
-      this.animator.update(this._ambientWake?Math.max(dt,.2):dt);
+      this.playPose(this.acting?this.acting.show(options):this.brain.state,options,this._ambientWake?Math.max(dt,.2):dt);
     }
     // Two buffers: lastRoot (read by applyMotionRoot) is never the one written.
     const root=rootSample(this.config,this.brain.state,this.brain.time,this.lastRoot===this.rootSampleA?(this.rootSampleB??=[]):(this.rootSampleA??=[]));
@@ -604,12 +609,34 @@ export class BossEncounter {
     // Other aligners retain the existing full refresh unless they certify it.
     if(!poseCurrent||separated){
       this.poseNodes??=orderPoseNodes(Object.values(this.nodes));
-      if(this.animator?.ensurePoseCurrent)this.animator.ensurePoseCurrent();else refreshPoseMatrices(this.poseNodes);
+      if(this.animator?.ensurePoseCurrent)this.animator.ensurePoseCurrent();else if(foesOn())markPose(this.poseNodes);else refreshPoseMatrices(this.poseNodes);
     }
     this.contactPoseDirection=d;return distance;
   }
+  // The clip at its present moment. A wolf at peace may leave the joints as they are until somebody asks (calm-foes.js).
+  playPose(state,options,dt){
+    const animator=this.animator,later=this.calm===true&&this.payPose!==undefined&&this.atPeace();
+    if(later)animator.later=true;
+    animator.transition(state,options);animator.update(dt);
+    if(later){animator.later=false;if(animator.late)this.owePose();}
+  }
+  // At peace and out of everybody's reach: nothing can be touched, pushed or struck. What the pass leaves behind for later is left as ever.
+  passBy(player,result,sample){
+    calmFoes.passed++;this.player=player;this.playerMeleePoseReady=false;
+    const d=player.position.subtractToRef(this.actor.position,this.contactDirection??=new Vector3());d.y=0;
+    if(result.state==='dodge'||result.rollFrom!=null)this.dodgeContactClearance=true;
+    else if(d.length()>=this.radius+playerDimensions(player).standingClearance)this.dodgeContactClearance=false;
+    const gate=this.gate;
+    if(sample&&canStrike(this)&&this.playerAlive){if(gate.actionId!==sample.actionId){gate.reset();gate.actionId=sample.actionId;}const contacts=sample.contacts;gate.previous=(contacts?.length?contacts[contacts.length-1].blade:undefined)??sample.blade??null;}
+    else gate.previous=null;
+    // Nobody can see it (ambient-monster-updates.js): the pose waits. Else it is laid once, here.
+    if(this._unseen===true&&this.payPose!==undefined)this.owePose();
+    else if(this.alignPose()!==true)markPose(this.poseNodes??=orderPoseNodes(Object.values(this.nodes)));
+    return 0;
+  }
   poseAndContacts(player,result,sample,shield){
     if(!this.active||this.corpseGone)return;
+    if(this.calm===true&&foesOn()&&!this.pendingEvents.length&&!sample?.radialAttack&&this.atPeace()&&(player.position.x-this.actor.position.x)**2+(player.position.z-this.actor.position.z)**2>OUT_OF_REACH**2)return this.passBy(player,result,sample);
     // Its blow goes to the villager it has turned to, not to the player; the player's own blade still finds it below.
     if(this.prey&&this.pendingEvents.length){this.prey.struckBy(this,this.pendingEvents);this.pendingEvents.length=0;}
     let hitStop=0;

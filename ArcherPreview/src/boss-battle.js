@@ -503,12 +503,13 @@ export class BossBattle {
       let step=dt;slot++;
       // A story shot owns this actor (position, facing and clip): its own AI
       // must not also turn/move/re-clip it, or the two alternate frame by frame.
-      if(boss.storyHold&&boss.active){if(boss.impactFlight){this.world.heavyImpacts.cancel(boss);boss.v14Air?.reset();}boss._ambientSleeping=false;boss._ambientPending=0;try{boss.storyHold(step);}catch(error){boss.storyHold=null;console.warn('[story hold]',error);}continue;}
+      if(boss.storyHold&&boss.active){if(boss.poseOwed===true)boss.payPose();if(boss.impactFlight){this.world.heavyImpacts.cancel(boss);boss.v14Air?.reset();}boss._ambientSleeping=false;boss._ambientPending=0;try{boss.storyHold(step);}catch(error){boss.storyHold=null;console.warn('[story hold]',error);}continue;}
       // An outside hold (BossEncounter.holdExternally: 0.3's Chain of Light) runs on the frame's own time.
       const held=boss.externalHold>0;if(held)boss.stepExternalHold(dt);
       const managed=!!(this.ambientUpdates&&boss.territoryState?.enabled&&boss.ambientUpdatePeriod);
       const keepCombatRate=this.ambientUpdates&&(boss.engaged===true||boss.territoryState?.phase==='watch'||boss.territoryState?.phase==='disengage'||activeTravelModes.has(boss.brain?.mode));
       const far=boss._far=!managed&&!keepCombatRate&&interval>1&&boss.active&&boss.renderVisible===false&&boss.brain?.hp>0&&!boss.grab?.active&&boss.actor&&(boss.actor.position.x-player.position.x)**2+(boss.actor.position.z-player.position.z)**2>FAR_UPDATE_DISTANCE**2;
+      boss._unseen=false;
       if(managed){
         step=this.ambientUpdates.step(boss,player,dt,slot);
         if(step===null){boss._farSkipped=true;continue;}

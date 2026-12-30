@@ -23,7 +23,7 @@ const GROUP_SEEK=AnimationGroup.prototype.goToFrame,ANIMATABLE_SEEK=Animatable.p
 export const OLD=4;
 const TURN=0,PLACE=1,SIZE=2,REST=3,KIND={rotationQuaternion:TURN,position:PLACE,scaling:SIZE};
 // Where the keys of a plain channel lie: {v,f,first,keys}, or null.
-function lie(animation,turn){
+export function lie(animation,turn){
  if(!animation||animation.evaluate!==EVALUATE||animation._coreAnimation||animation._easingFunction)return null;
  if(turn?animation.dataType!==Animation.ANIMATIONTYPE_QUATERNION||animation.quaternionInterpolateFunction!==SLERP:animation.dataType!==Animation.ANIMATIONTYPE_VECTOR3||animation.vector3InterpolateFunction!==LERP)return null;
  const keys=animation._keys;if(!Array.isArray(keys)||!keys.length)return null;const {v,f,i:first}=keys[0];if(!v?.BYTES_PER_ELEMENT||!(f instanceof Float64Array)||!(first>=0))return null;

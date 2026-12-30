@@ -116,9 +116,10 @@ function wellWater(ctx,wet,keep){
   if((next-=dt)<=0){next=3.5+(count*2.7+time)%4;const o=at*4;rings[o]=WELL.x+.08*Math.sin(time*3);rings[o+1]=WELL.z+.08*Math.cos(time*5);rings[o+2]=time;rings[o+3]=.45;at=(at+1)%STEPS;count++;}
  }};
 }
-// Resolves when the programs of these meshes are built (behind the picture of an arrival, not at the first sight of water): true, or false when a device will not build them. It asks for eight seconds at most.
+// Resolves when the programs of these meshes are built (behind the picture of an arrival, not at the first sight of water): true, or false when a device will not build one of them (it says so) or a whole minute has not been enough.
+// (Until 2026-12-30 it gave up after eight seconds. A graphics chip that sees the game for the first time builds the programs of the whole land one after the other, and the ground alone takes it nine: a slow one would have kept the old river.)
 // From then on nobody asks a material again whether it is ready: Babylon would write its list of names anew for every draw.
-export function compiled(scene,meshes,most=8000){
- const list=meshes.filter(Boolean),from=performance.now();
- return new Promise(done=>{const ask=()=>{if(scene.isDisposed)return done(true);let all=true;for(const m of list)if(!m.isDisposed()&&!m.material.isReady(m))all=false;if(all){for(const m of list)if(!m.isDisposed())m.material.freeze();done(true);}else if(performance.now()-from>most)done(false);else setTimeout(ask,20);};ask();});
+export function compiled(scene,meshes,most=60000){
+ const list=meshes.filter(Boolean),from=performance.now(),refused=m=>{const effect=m.material.getEffect?.();return !!effect?.getCompilationError?.()&&effect.allFallbacksProcessed?.()!==false;};
+ return new Promise(done=>{const ask=()=>{if(scene.isDisposed)return done(true);let all=true,no=false;for(const m of list)if(!m.isDisposed()&&!m.material.isReady(m)){all=false;if(refused(m))no=true;}if(all){for(const m of list)if(!m.isDisposed())m.material.freeze();done(true);}else if(no||performance.now()-from>most)done(false);else setTimeout(ask,20);};ask();});
 }

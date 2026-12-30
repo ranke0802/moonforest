@@ -90,7 +90,7 @@ export const STAGE_SETS=Object.freeze({
  // Both of them in one picture: her on the floor, him on the slab (until 2026-12-24 the cave's camera guard had lifted the lens and she lay under
  // the caption). floor: the lens may look below a standing man's chin (witch-cave-camera.js lowSubject).
  // She falls reaching for the altar, where he lies (the slab of cave-15-resurrection-altar is 2.12 m above the floor).
- altarFall:Object.freeze({at:{x:29,z:-34.2},needs:'cave-15-resurrection-altar',floor:true,yaw:deg(180),side:-1,people:{e:[0,1.02,180],r:[1.1,-.35,-39],j:[0,5.35,90,2.12]},pose:{j:'lying'},cams:{low:{eye:[-3.3,-.75,.80],aim:[-.05,2.05,.74],fov:.74,drift:.02},
+ altarFall:Object.freeze({at:{x:29,z:-34.2},needs:'cave-15-resurrection-altar',floor:true,yaw:deg(180),side:-1,people:{e:[0,1.02,180],r:[1.1,-.35,-39],j:[0,5.35,90,2.12]},pose:{j:'lying'},cams:{low:{eye:[-3.3,-.75,.81],aim:[-.05,2.05,.74],fov:.74,drift:.02},
   // Her face and the hand that does not reach the step, from right above; the same nearer, as she calls (until 2026-12-30 from beside her, where the hood hid her face).
   high:{eye:[-.10,.84,1.62],aim:[.02,1.42,.15],fov:.62,drift:.02},
   // Vivian's suppressor to the right of the altar (suppressor.js).
