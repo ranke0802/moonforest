@@ -8,15 +8,16 @@
 // Shown for one frame, leave() puts it back, so hits and trail keep the game's place.
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {BLADE} from './grasp-table.js';
-import {createGrasp} from './grasp.js';
+import {createGrasp,createTrunk} from './grasp.js';
 // most, speed: metres on her the most it is moved to her hand, and how fast it is taken along (1/s)
 // cut: never faster than so many metres and degrees a second against her chest; back: what was left behind is made good so fast (1/s), with both hands on it and with one; ends: before the end of a laid way the game's own is gone over to
 // rest: a guard held longer than the first (s) lies still: what goes slower than so many metres and degrees a second is followed softly (the last, 1/s), from twice that on at once (a parry, a bind)
-export const HOLD=Object.freeze({most:.20,speed:36,cut:[7,1500],back:[30,24],ends:.20,rest:[.9,.18,40,12]});
+// near: grip and pommel as thick as the first (m, half) stay out of her trunk but for the second, moved no farther than the third and so fast (1/s; drawn back to her after the first cut the pommel lay 55 mm in her corset)
+export const HOLD=Object.freeze({most:.20,speed:36,cut:[7,1500],back:[30,24],ends:.20,rest:[.9,.18,40,12],near:[.020,.003,.09,34]});
 export function createSwordHold({rig,scale=()=>1,spec=HOLD}){
  const grip=createGrasp({rig}),d=new Vector3(),was=new Vector3(),wasQ=new Quaternion(),inv=new Matrix(),s=grip.sides[1];let n=null,up=null,on=false,w=0;
  // ---- seen from her chest: the grip's place (g) and the sword's turn (c), as the game has them; p0, q0: as they were shown last; gone: what is left behind, and how fast it is made good
- const chest=rig.joint('Spine2'),unchest=Quaternion.Inverse(chest.restQ),V=()=>new Vector3(),Q=()=>new Quaternion(),C=Q(),iC=Q(),g=V(),y=V(),e=V(),p0=V(),gone={p:V(),v:V(),r:V(),u:V(),on:false},b=Q(),c=Q(),c0=Q(),t=Q(),r=Q(),q0=Q(),laid={g:V(),q:Q()};let seen=false,key=null;
+ const trunk=createTrunk({rig}),chest=rig.joint('Spine2'),unchest=Quaternion.Inverse(chest.restQ),V=()=>new Vector3(),Q=()=>new Quaternion(),C=Q(),iC=Q(),g=V(),y=V(),e=V(),p0=V(),gone={p:V(),v:V(),r:V(),u:V(),on:false},at=V(),b=Q(),c=Q(),c0=Q(),t=Q(),r=Q(),q0=Q(),laid={g:V(),q:Q()};const aside=V();let seen=false,key=null;
  const fades=(x,v,k,dt)=>{const E=Math.exp(-k*dt);for(const a of ['x','y','z']){const m=(v[a]+k*x[a])*dt;v[a]=(v[a]-k*m)*E;x[a]=(x[a]+m)*E;}},none=()=>{for(const k of ['p','v','r','u'])gone[k].setAll(0);gone.on=false;};
  const half=q=>q.copyFromFloats(-q.z,q.w,q.x,-q.y),far4=(a,b)=>Math.abs(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w),nearer=(q,to)=>{const n=far4(q,to);t.copyFrom(q);half(t);if(far4(t,to)>n)q.copyFrom(t);return q;};// (q turned half about the sword's own axis: q (0 1 0 0))
  const bend=(q,o)=>{const k=q.w<0?-1:1,n=Math.sqrt(q.x*q.x+q.y*q.y+q.z*q.z),a=n<1e-9?0:2*Math.atan2(n,q.w*k)*k/n;return o.copyFromFloats(q.x*a,q.y*a,q.z*a);},turn=(v,o)=>{const l=v.length(),h=l<1e-9?.5:Math.sin(l/2)/l;return o.copyFromFloats(v.x*h,v.y*h,v.z*h,Math.cos(l/2));};
@@ -25,10 +26,13 @@ export function createSwordHold({rig,scale=()=>1,spec=HOLD}){
  function way(what,k){const w=what?.key?wayOf(what.key):null;if(!w)return 0;const n=w.length/7,end=(n-1)/30,left=(end-what.time)/spec.ends;if(!(left>0))return 0;const f=Math.max(0,Math.min(n-1.0001,what.time*30)),i=f|0,u=f-i,at=j=>{const r=m=>w[Math.max(0,Math.min(n-1,m))*7+j],p=r(i-1),q=r(i),x=r(i+1),v=r(i+2);return q+.5*((x-p)*u+(2*p-5*q+4*x-v)*u*u+(3*q-p-3*x+v)*u*u*u);};
   laid.g.copyFromFloats(at(0)*k,at(1)*k,at(2)*k);laid.q.copyFromFloats(at(3),at(4),at(5),at(6)).normalize();return left<1?left*left*(3-2*left):1;}
  function calm(dt,sword,both,what){
-  for(const l of line(chest.node))l.computeWorldMatrix(true);sword.computeWorldMatrix(true);const m=sword.getWorldMatrix().m,k=Math.hypot(m[4],m[5],m[6]),far=k*.62;b.copyFrom(sword.absoluteRotationQuaternion);chest.node.absoluteRotationQuaternion.multiplyToRef(unchest,C);Quaternion.InverseToRef(C,iC);
-  g.copyFromFloats(m[12]+m[4]*.62,m[13]+m[5]*.62,m[14]+m[6]*.62).subtractInPlace(chest.node.getAbsolutePosition()).rotateByQuaternionToRef(iC,g);iC.multiplyToRef(b,c);c0.copyFrom(c);
+  for(const l of line(chest.node))l.computeWorldMatrix(true);sword.computeWorldMatrix(true);const m=sword.getWorldMatrix().m,k=Math.hypot(m[4],m[5],m[6]),far=k*.62;b.copyFrom(sword.absoluteRotationQuaternion);const T=rig.trunk?.on?rig.trunk:null;/* (the chest as it was before she turned to the hilt, stance.js: the sword stays where it is in the world) */at.copyFrom(chest.node.getAbsolutePosition());if(T){chest.node.absoluteRotationQuaternion.multiplyToRef(T.L,t);t.multiplyToRef(unchest,C);T.d.rotateByQuaternionToRef(chest.node.absoluteRotationQuaternion,e);at.addInPlace(e.scaleInPlace(scale()));}else chest.node.absoluteRotationQuaternion.multiplyToRef(unchest,C);Quaternion.InverseToRef(C,iC);
+  g.copyFromFloats(m[12]+m[4]*.62,m[13]+m[5]*.62,m[14]+m[6]*.62).subtractInPlace(at).rotateByQuaternionToRef(iC,g);iC.multiplyToRef(b,c);c0.copyFrom(c);
   // where it should be: as the game has it, or on its laid way
-  const on1=both?way(what,k):0,now=on1>0?what.key:null;if(on1>0){nearer(laid.q,c);Quaternion.SlerpToRef(c,laid.q,on1,t);c.copyFrom(t);Vector3.LerpToRef(g,laid.g,on1,g);}
+  const on1=both?way(what,k):0,now=on1>0?what.key:null;if(on1>0){nearer(laid.q,c);Quaternion.SlerpToRef(c,laid.q,on1,t);c.copyFrom(t);Vector3.LerpToRef(g,laid.g,on1,g);}if(T&&both)g.addInPlace(e.copyFrom(T.by).scaleInPlace(scale()));
+  if(both&&trunk){trunk.see(scale());e.setAll(0);const O=chest.node.getAbsolutePosition(),[thick,free,most]=spec.near;for(let n=0;n<2;n++)for(const at of [.72,.86,1.09]){y.copyFromFloats(0,(at-.62)*k,0).rotateByQuaternionToRef(c,y);y.addInPlace(g).rotateByQuaternionToRef(C,y);y.addInPlace(O);const deep=trunk.at(y,thick)-free;if(deep>0){trunk.out.scaleToRef(deep,y);y.rotateByQuaternionToRef(iC,y);e.addInPlace(y);const l=e.length();if(l>most){y.setAll(0);e.scaleInPlace(most/l);}g.addInPlace(y);}}
+   // (as much as that, but not from one picture to the next)
+   g.subtractInPlace(e);const go=dt>0?1-Math.exp(-dt*spec.near[3]):1;aside.addInPlace(e.subtractInPlace(aside).scaleInPlace(go));g.addInPlace(aside);}else aside.setAll(0);
   if(seen&&dt>0){nearer(c,q0);const [vm,wm]=spec.cut,most=vm*dt*scale(),mw=wm*dt*Math.PI/180;let back=spec.back[both?0:1];
    // another way begins, or one is broken off: all of what lies between is left behind; else only what is faster than a sword goes
    p0.subtractToRef(g,e);if(now!==key){gone.p.copyFrom(e);gone.v.setAll(0);Quaternion.InverseToRef(c,t);q0.multiplyToRef(t,r);bend(r,gone.r);gone.u.setAll(0);gone.on=true;}
@@ -39,14 +43,14 @@ export function createSwordHold({rig,scale=()=>1,spec=HOLD}){
    g.addToRef(gone.p,y);y.subtractToRef(p0,e);const l=e.length();if(l>most){e.scaleInPlace(most/l);p0.addToRef(e,y);y.subtractToRef(g,gone.p);gone.v.setAll(0);gone.on=true;}
    turn(gone.r,t);t.multiplyToRef(c,b);Quaternion.InverseToRef(q0,t);b.multiplyToRef(t,r);bend(r,e);const a=e.length();if(a>mw){e.scaleInPlace(mw/a);turn(e,t);t.multiplyToRef(q0,b);Quaternion.InverseToRef(c,t);b.multiplyToRef(t,r);bend(r,gone.r);gone.u.setAll(0);gone.on=true;}
   }else{none();y.copyFrom(g);b.copyFrom(c);}
-  key=now;p0.copyFrom(y);q0.copyFrom(b).normalize();seen=true;if(!gone.on&&!(on1>0)&&far4(q0,c0)>1-1e-9)return;
+  key=now;p0.copyFrom(y);q0.copyFrom(b).normalize();seen=true;if(!gone.on&&!(on1>0)&&!(T&&both&&T.by.lengthSquared()>1e-9)&&far4(q0,c0)>1-1e-9)return;
   // there it is shown
-  keep(sword);C.multiplyToRef(q0,t);y.rotateByQuaternionToRef(C,g);g.addInPlace(chest.node.getAbsolutePosition());y.copyFromFloats(0,far,0).rotateByQuaternionToRef(t,y);g.subtractInPlace(y);
+  keep(sword);C.multiplyToRef(q0,t);y.rotateByQuaternionToRef(C,g);g.addInPlace(at);y.copyFromFloats(0,far,0).rotateByQuaternionToRef(t,y);g.subtractInPlace(y);
   const P=sword.parent;if(P){P.computeWorldMatrix(true).invertToRef(inv);Vector3.TransformCoordinatesToRef(g,inv,sword.position);Quaternion.InverseToRef(P.absoluteRotationQuaternion,b);b.multiplyToRef(t,sword.rotationQuaternion);}else{sword.position.copyFrom(g);sword.rotationQuaternion.copyFrom(t);}
   sword.rotationQuaternion.normalize();sword.markAsDirty();sword.computeWorldMatrix(true);
  }
  const line=x=>{if(line.of!==x){line.of=x;line.l=[];for(let k=x;k?.computeWorldMatrix;k=k.parent)line.l.unshift(k);}return line.l;},keep=sword=>{if(on)return;sword.rotationQuaternion??=sword.rotation.toQuaternion();n=sword;was.copyFrom(sword.position);wasQ.copyFrom(sword.rotationQuaternion);on=true;up=sword.parent;};
- return {leave(){if(on&&n.parent!==up)on=false;if(on){n.position.copyFrom(was);n.rotationQuaternion?.copyFrom(wasQ);n.markAsDirty();on=false;}},rest(){this.leave();w=0;seen=false;key=null;none();},get gone(){return gone;},
+ return {leave(){if(on&&n.parent!==up)on=false;if(on){n.position.copyFrom(was);n.rotationQuaternion?.copyFrom(wasQ);n.markAsDirty();on=false;}},rest(){this.leave();w=0;seen=false;key=null;aside.setAll(0);none();},get gone(){return gone;},
   // held: the sword follows her right hand; gives: it only comes as near as her arm needs it; both: two hands on it; what: {key,time} of the movement that is on (grasp.js onWay)
   update(dt,sword,held,gives=false,both=false,what=null){follow(dt,sword,held,gives);if(sword)calm(dt,sword,both,what);}};
  function follow(dt,sword,held,gives){

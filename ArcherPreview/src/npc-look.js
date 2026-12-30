@@ -113,7 +113,7 @@ export function applyNpcLook(asset,value={}, {root,referenceHeight=1.85,baseScal
    // distance. A width of its own (.4 to .6 px whatever the distance, in full ink) was two to three times hers in play.
    // cast (0.4, user 2026-12-26: "얼굴 퀄리티 차이가 엘레나랑 다른 캐릭터 사이에 큰 격차가 있음"): a person's ink is Elena's and Joachim's: their brown, and none where a lock lies on the
    // next one. As wide as before. Without it every facet of a villager's hair had a black stroke of its own.
-   if(inkScreenFadeEnabled()&&look.outlinePixels>0&&/^moonforest-character-outline(-painted-exterior)?$/.test(mesh.material?.name??''))mesh.material=outlineMaterial(mesh.getScene(),cast||/painted/.test(mesh.material.name)?'painted-hero':'hero');
+   if(inkScreenFadeEnabled()&&look.outlinePixels>0&&/^moonforest-character-outline(-painted-exterior)?$/.test(mesh.material?.name??''))mesh.material=outlineMaterial(mesh.getScene(),cast||/painted/.test(mesh.material.name)?'painted-hero':'hero',mesh.parent?.metadata?.inkMore??null);
    registerCharacterInk(mesh,'npc');mesh.setEnabled(style.outline);
   }else if(mesh.getTotalVertices?.()>0){
    if(mesh.material?.getClassName()==='PBRMaterial'&&!plugins.has(mesh.material))plugins.set(mesh.material,new NpcToonBands(mesh.material));
