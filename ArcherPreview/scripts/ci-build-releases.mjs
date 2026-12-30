@@ -4,6 +4,7 @@
 // published site folder) is restored from ArcherPreviewSite first, hash-checked against the inventories there.
 import {readFile,mkdir,copyFile,access} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
 import {resolve,dirname} from 'node:path';
 import {buildMoonforestEdition} from './build-moonforest-edition.mjs';
 
@@ -25,6 +26,13 @@ async function restoreShippedContent(){
  return {listed:items.length,restored};
 }
 console.log('shipped content',await restoreShippedContent());
+// The build that is published also carries which shader programs a first start needs (scripts/start-programs/run.mjs; only where it is asked for: the test machines build without). The game is started for that once as a phone and once as a computer, in
+// Node, on the files of this very build, so it comes when index and packs are there and before the bundling. A build without the lists is whole, too: first visits then build their programs as they are asked for.
+function startPrograms(){
+ console.log('== programs of a first start');
+ const run=spawnSync(process.execPath,[resolve(import.meta.dirname,'start-programs/run.mjs')],{cwd:project,stdio:'inherit',timeout:600000});
+ if(run.status!==0)console.log('::warning::The lists of shader programs could not be written; first visits build them as they are asked for.');
+}
 console.log('== build 0.4');
-const result=await buildMoonforestEdition();
+const result=await buildMoonforestEdition({filesReady:process.env.MOONFOREST_START_PROGRAMS==='1'?startPrograms:null});
 console.log(JSON.stringify({files:result.files,bytes:result.bytes,leftOutFiles:result.leftOutFiles,leftOutBytes:result.leftOutBytes}));

@@ -4,6 +4,13 @@ import {parseHTML} from 'linkedom';
 import {createSlowFx,mountSlowFxSettings,SLOW_FX_DEFAULT,SLOW_FX_KEY,SLOW_FX_RANGE} from '../src/v03/slow-fx.js';
 import {createLoadingLore,shuffled,LOAD_PLACES,LOAD_TIPS,LOAD_STORIES} from '../src/v03/loading-lore.js';
 import ko from '../src/v03/locales/ko.js';
+import en from '../src/v03/locales/en.js';
+import ja from '../src/v03/locales/ja.js';
+import zh from '../src/v03/locales/zh.js';
+import vi from '../src/v03/locales/vi.js';
+import {LORE,QUESTS} from '../src/v03/data/chapter1.js';
+import {elenaJournal} from '../src/v03/data/chapter2.js';
+import {createQuestLog} from '../src/v03/quests.js';
 
 const store=(seed={})=>{const map=new Map(Object.entries(seed));return {getItem:key=>map.has(key)?map.get(key):null,setItem:(key,value)=>map.set(key,String(value)),map};};
 
@@ -43,6 +50,28 @@ test('loading lore: every place, tip and story hint has its text',()=>{
  for(const id of LOAD_STORIES)assert.ok(ko.ui['load.story.'+id],id);
  let n=0;const order=shuffled(18,()=>((n=(n*31+7)%97)/97));
  assert.deepEqual([...order].sort((a,b)=>a-b),Array.from({length:18},(_,i)=>i),'a shuffle keeps every card once');
+});
+
+test('loading lore: the story lines tell no more than has been heard by then, in both chapters',()=>{
+ // A record at every step of the chapter, and the chapter's own lines for it.
+ const at=(quests,lore,quest,step)=>{
+  const key='k',log=createQuestLog({quests,key,storage:store({[key]:JSON.stringify({v:2,id:quests[quest]?.id??'#end',at:quests[quest]?.steps[step].id,quest,step,count:0,done:[]})})});
+  assert.equal(log.load(),true);return lore(log);
+ };
+ const firsts=(quests,lore)=>{const first={},last={};let now=null;quests.concat({id:'#end',steps:[{id:''}]}).forEach((quest,q)=>quest.steps.forEach((step,s)=>{
+  now=at(quests,lore,q,s);const key=quest.id+(step.id?'/'+step.id:'');for(const id of now){first[id]??=key;last[id]=key;}
+  for(const id of now)for(const [name,pack] of Object.entries({ko,en,ja,zh,vi}))assert.ok(pack.ui['load.story.'+id],name+' '+id);
+  assert.equal(new Set(now).size,now.length,key);
+ }));return {first,last,end:now};};
+ const one=firsts(QUESTS,LORE),begin='M00/fight';
+ assert.deepEqual(one.first,{elena:begin,road:begin,trust:begin,ledger:begin,remember:'M03/report',joachim:'M04/father',fence:'M04/ask',eyes:'M04/report',water:'M11/chief'});
+ assert.equal(one.last.elena,'M08/saint','she has been found');assert.equal(one.last.remember,'M08/saint');assert.ok(!one.end.includes('elena'));
+ const chapter=elenaJournal('ko'),two=firsts(chapter.QUESTS,chapter.LORE);
+ assert.deepEqual(two.first,{road:'E21/prologue',bell:'E22/rounds',relief:'E24/swap'},'the bell after Jena, the word after the two of them');
+ assert.deepEqual(at(chapter.QUESTS,chapter.LORE,chapter.QUESTS.findIndex(quest=>quest.id==='E30'),0),[],'nothing from the last evening on');
+ assert.deepEqual([...two.end].sort(),['bell','relief','road'],'and all of it once the chapter is told');
+ // Before the story has begun: what anybody may know. Nobody has named Joachim yet.
+ assert.deepEqual([...LOAD_STORIES],at(QUESTS,LORE,0,0));
 });
 
 test('loading lore: the place and one tip while the card shows, the next tip on a tap',()=>{

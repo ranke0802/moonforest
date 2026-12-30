@@ -20,7 +20,7 @@ const byte=v=>v<=0?0:v>=1?255:Math.round(v*255),short=v=>Math.round(Math.max(-1,
 
 export function createTraceMap({scene=null}={}){
  const words=new Uint32Array(WIDE*TALL*4),floats=new Float32Array(words.buffer),piece=new Uint32Array(WIDE*WIDE*4),bounds=new Float64Array(SLOTS*6),engine=scene?.getEngine?.()??null;
- let texture=null,next=1,made=0,sent=0;
+ let texture=null,next=1,made=0,sent=0,word=0,round=1;   // word: goes up with every step that comes, goes or is moved
  if(scene){texture=new RawTexture(words,WIDE,TALL,Constants.TEXTUREFORMAT_RGBA_INTEGER,scene,false,false,Texture.NEAREST_SAMPLINGMODE,Constants.TEXTURETYPE_UNSIGNED_INTEGER);texture.name='look-traces';texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;}
  const inner=()=>texture?._texture;
  const cell=(cx,cz)=>(((cz&MASK)>>1)*WIDE+((cx&MASK)>>1))*4+(cx&1)+2*(cz&1);
@@ -35,6 +35,7 @@ export function createTraceMap({scene=null}={}){
    else{const p=v&1023,q=(v>>>10)&1023,r=(v>>>20)&1023;if(p===slot)words[i]=q|(r<<10);else if(q===slot)words[i]=p|(r<<10);else if(r===slot)words[i]=p|(q<<10);}
   }
   send(x0>>1,x1>>1,z0>>1,z1>>1);
+  word++;
  }
  // The piece of the map from..to (in twos of cells), cut where it goes over the edge.
  function send(x0,x1,z0,z1){
@@ -51,7 +52,9 @@ export function createTraceMap({scene=null}={}){
   const o=spot(slot),b=slot*6;floats[o]=x;floats[o+1]=z;words[o+2]=(short(fx)|(short(fz)<<16))>>>0;bounds[b]=x;bounds[b+1]=z;bounds[b+2]=fx;bounds[b+3]=fz;
  }
  return {
-  texture,words,get made(){return made;},get sent(){return sent;},
+  texture,words,get word(){return word;},
+  /** six numbers a step (none if the fifth is 0): the middle of its sole, which way it points, how far it reaches ahead and to the side: what lies in its cells and nowhere else is of it (for whoever draws only where somebody has trodden: ground-trodden.js) */
+  bounds,get made(){return made;},get sent(){return sent;},
   /** A new step. x,z: the middle of the sole, fx,fz: which way it points (one long), kind: SOLE, long: metres, inner: 1 if the other foot stands to the side of (fz,-fx), -1 if to the other,
    *  deep: how hard it came down 0..1.6, run: 0..1, soft: how wet the ground was there 0..1, shoe: how wet the sole is 0..1, snow: metres of snow it stands in. earth, frost, now: the clocks (trace-part.js). Gives back its number. */
   put(x,z,fx,fz,kind,long,inner_,deep,run,soft,shoe,snow,earth,frost,now){
@@ -62,15 +65,19 @@ export function createTraceMap({scene=null}={}){
    cells(slot,true);hand(slot);made++;return slot;
   },
   /** The same step a few centimetres on: the foot has come to rest. */
-  move(slot,x,z,fx,fz){cells(slot,false);place(slot,x,z,fx,fz);cells(slot,true);hand(slot);},
+  move(slot,x,z,fx,fz){if(!(bounds[slot*6+4]>0))return;cells(slot,false);place(slot,x,z,fx,fz);cells(slot,true);hand(slot);},
   /** Takes one step away. */
   drop(slot){if(!(bounds[slot*6+4]>0))return;cells(slot,false);bounds[slot*6+4]=0;},
+  /** Takes away whatever nobody can see any more, a few steps at each call: gone by its own clock (1 after it was made; what was trodden in snow goes with the snow: white=false), and dry, and the grass has got up (seconds). */
+  tidy(earth,frost,now,white,seconds=32,many=8){
+   for(let i=0;i<many;i++){round=round>=SLOTS-1?1:round+1;if(!(bounds[round*6+4]>0))continue;const o=spot(round),snow=((words[o+3]>>>16)&255)>5;if(now-floats[o+6]>=seconds&&(snow?!white||frost-floats[o+5]>=1:earth-floats[o+4]>=1))this.drop(round);}
+  },
   /** which steps lie at a place, the newest first (for the tests) */
   at(x,z){const v=words[cell(Math.floor(x*PER_METRE),Math.floor(z*PER_METRE))];return [v&1023,(v>>>10)&1023,(v>>>20)&1023].filter(Boolean);},
   where:slot=>[bounds[slot*6],bounds[slot*6+1]],
   /** after the clocks were set back */
   back(earth,frost,now){for(let k=1;k<SLOTS;k++){const o=spot(k);floats[o+4]-=earth;floats[o+5]-=frost;floats[o+6]-=now;}if(texture)texture.update(words);},
-  clear(){words.fill(0);bounds.fill(0);next=1;if(texture)texture.update(words);},
+  clear(){words.fill(0);bounds.fill(0);word++;next=1;if(texture)texture.update(words);},
   dispose(){texture?.dispose();texture=null;},
  };
 }

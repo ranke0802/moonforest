@@ -9,6 +9,7 @@ import {isSoftVegetation} from './scenery-collision-policy.js';
 import {VILLAGE_PLAINS_BOUNDARY as boundary,villageToPlains} from './village-plains-boundary.js';
 import {FOREST_EDGE_ROAD,FOREST_EDGE_CLEARINGS} from './plains-forest-edge.js';
 import {forestToPlains} from './plains-forest-boundary.js';
+import {nearestEdge} from './nearest-sample.js';
 
 // Authored against plains-exterior.png; all landmarks have deliberate locations.
 export const PLAINS_RADIUS=106;
@@ -36,8 +37,9 @@ export const PLAINS_TREASURE_ANCHORS=[
  {id:'meadow-chest',asset:'chest-common',x:-61.5,z:58.5,kind:'prop',scale:1,colliderRadius:.6,yaw:.7,lootTier:1},
  {id:'lookout-chest',asset:'chest-common',x:-30.2,z:-23.7,kind:'prop',scale:1,colliderRadius:.6,yaw:Math.PI*.6,lootTier:2},
 ];
-export function plainsRoadDistance(x,z){let best=Infinity;for(const r of PLAINS_ROUTES)for(const [px,pz]of r.samples)best=Math.min(best,Math.hypot(x-px,z-pz)-r.width*.5);for(const c of PLAINS_CLEARINGS)best=Math.min(best,Math.hypot(x-c.x,z-c.z)-c.r);return best;}
-export function plainsStreamDistance(x,z){let best=Infinity;for(const [px,pz]of PLAINS_STREAM)best=Math.min(best,Math.hypot(x-px,z-pz));return best;}
+/** Metres to the edge of the nearest road or clearing, less than 0 on it; metres to the middle of the stream. */
+export const plainsRoadDistance=nearestEdge(PLAINS_ROUTES,PLAINS_CLEARINGS);
+export const plainsStreamDistance=nearestEdge([{width:0,samples:PLAINS_STREAM}]);
 export const PLAINS_RIVER_FORDS=Object.freeze([
  Object.freeze({id:'mid-east',x:77.6,z:14.5,halfWidth:4.3}),
  Object.freeze({id:'central-east',x:82.6,z:-0.9,halfWidth:4.3}),

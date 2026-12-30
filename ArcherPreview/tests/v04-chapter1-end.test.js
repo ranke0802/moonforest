@@ -69,7 +69,7 @@ test('a new game may begin in chapter 2 with nothing played: her chapter opens, 
  const seeded={local:seedSlot({cursor:at('M03'),map:'great-plains',credits:{old:900}}).local,session:seedSlot({cursor:told}).session},h=harness(seeded),notes=[],p=createPlayer(h,{notes});
  try{
   h.finishSplash();await h.reveal();await press(h,'[data-action="new"]');await press(h,'.v03-slot[data-slot="2"]');
-  assert.deepEqual([detail(h,1),detail(h,2)],[words.newSlot,words.newSlot]);assert.equal(h.document.querySelector('.v03-chapter-news'),null,'a choice, not a reward');assert.equal(h.document.querySelector('[data-replay]'),null);
+  assert.deepEqual([detail(h,1),detail(h,2)],[words.newSlot,words.after[2]],'open, and it says which comes first');assert.equal(h.document.querySelector('.v03-chapter-news'),null,'a choice, not a reward');assert.equal(h.document.querySelector('[data-replay]'),null);
   await press(h,'[data-chapter="2"]',40);p.frames(30);
   assert.equal(h.shell.screen,'play');assert.equal(h.save.slot,2);assert.equal(h.save.meta().chapter,2);assert.equal(h.shell.story.log.quest().id,'E21');
   assert.equal(h.save.journey.getItem(questKey(1)),null,'chapter 1 is not told by it');assert.equal(h.save.inspectSlot(1).getItem(questKey(1)).includes('M03'),true,'the other record stays');

@@ -62,6 +62,7 @@ export function createTraces(ctx){
    const f=ctx.focus(),land=landWet(),rain=weather.rain??0,lasts=rain>.25?LASTS.rain:LASTS.dry+(LASTS.wet-LASTS.dry)*smooth(.3,.9,land.film);
    at[0]=middle?.x??f.x;at[1]=middle?.z??f.z;at[2]=shown?much:0;at[3]=2*Math.tan(camera.fov/2)/Math.max(1,engine.getRenderHeight());
    now[0]+=dt/lasts;now[1]+=dt/(LASTS.snow+(LASTS.filled-LASTS.snow)*smooth(.02,.5,weather.snow??0));now[2]+=dt;
+   store.tidy(now[0],now[1],now[2],ctx.snow>=.02);
    // (who stands in the snow is a matter of the snow, not of the prints)
    if(at[2]>0||ctx.snowDepth>0||sinking){walkers.update(dt);sink.update(dt,shown?walkers.near:NONE);sinking=ctx.snowDepth>0||walkers.near.some(b=>b.sink>0);}
    // what flies up is made when the first snow lies, and lives in the seconds of the clock above

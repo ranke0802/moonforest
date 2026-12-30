@@ -27,8 +27,9 @@ async function uniteLists(previous,site){
  const united=uniteIndex(await read(previous,index),await read(site,index)),table={...await read(site,sizes),files:uniteSizes((await read(previous,sizes)).files,(await read(site,sizes)).files)};
  await writeFile(resolve(site,index),JSON.stringify(united)+'\n');await writeFile(resolve(site,sizes),JSON.stringify(table)+'\n');return true;
 }
-// NOTICE.txt: 0.4 names the tools of both (2026-12-29).
-const SHARED=new Set(['index.html','.nojekyll','ArcherPreviewSite/moonforest-shell.html','ArcherPreviewSite/NOTICE.txt',...LISTS]);
+// NOTICE.txt: 0.4 names the tools of both (2026-12-29). AUDIO_CREDITS.txt, audio-credits.html: every recording as before, and above it
+// which version it is that has the developer's own music (2026-12-30).
+const SHARED=new Set(['index.html','.nojekyll','ArcherPreviewSite/moonforest-shell.html',...['NOTICE.txt','AUDIO_CREDITS.txt','audio-credits.html'].map(name=>'ArcherPreviewSite/'+name),...LISTS]);
 async function files(root){
  const found=[];
  async function walk(directory){for(const entry of await readdir(directory,{withFileTypes:true})){const full=resolve(directory,entry.name);if(entry.isDirectory())await walk(full);else if(entry.isFile())found.push(relative(root,full).split(sep).join('/'));else throw new Error('A site holds only regular files: '+full);}}

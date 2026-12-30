@@ -38,7 +38,7 @@ uniform mat4 viewProjection;uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4
 uniform sampler2D lgNoise;uniform sampler2D lgWay;uniform sampler2D lgPlace;uniform sampler2D lgHold;uniform sampler2D lgTile;
 out vec3 vCol;
 ${light.glsl}
-${trace.glsl}
+${trace.grass??trace.glsl}
 ${SNOW_GLSL}
 ${SITE_GLSL.replace(/\/\/[^\n]*/g,'')}
 ${BLADE_GLSL.replace(/\/\/[^\n]*/g,'')}

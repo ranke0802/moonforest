@@ -90,7 +90,7 @@ export const ACT1=Object.freeze({
   {cam:"e"},
   ["엘레나",1,"응, 춥지. 조금만 참아. 금방 따뜻해질 거야.","I know, you’re cold. Just a little longer. You’ll be warm soon.","うん、寒いよね。もう少しだけ我慢してね。すぐあったかくなるから。","嗯，很冷吧。再忍一下下，马上就暖和了。","Ừ, lạnh lắm phải không. Ráng một chút thôi. Sẽ ấm ngay mà."],
   {cam:"hands",e:{look:"arm"}},
-  ["엘레나",1,"(옷깃 아래 상처가 벌겋게 부어 있었다. 손을 대기도 전에 열이 느껴졌다.)","(Under his collar the wound was red and swollen. I could feel the heat of it before I touched him.)","（襟の下の傷は赤く腫れていた。触れる前から、熱が伝わってきた。）","（衣领下的伤口又红又肿。手还没碰到，就感觉到了热度。）","(Vết thương dưới cổ áo sưng đỏ. Tay tôi chưa chạm vào đã thấy nóng.)"],
+  ["엘레나",1,"(옷깃 아래 상처가 벌겋게 부어 있었다. 옷 위로도 열이 느껴졌다.)","(Under his collar the wound was red and swollen. I could feel the heat of it through his clothes.)","（襟の下の傷は赤く腫れていた。服の上からでも、熱が伝わってきた。）","（衣领下的伤口又红又肿。隔着衣服也能感觉到热度。）","(Vết thương dưới cổ áo sưng đỏ. Qua lớp áo vẫn thấy nóng.)"],
  ],
  'c2-eased':[
   {set:"cot",cam:"boy",g:{pose:"abedWake",look:"e"},e:{pose:"besideBed",look:"g"}},
@@ -239,7 +239,7 @@ export const ACT1=Object.freeze({
  // The first time they ride together (user 2026-12-28). Until then it was in E25, for the herbs.
  'c2-horse-call':[
   {set:"roadside",cam:"two"},
-  ["요아힘",0,"숲까지는 말을 타고 가시죠. 휘파람을 불면 옵니다.","Let’s ride to the forest. The horse comes when I whistle.","森までは馬で行きましょう。口笛を吹けば来ます。","去林子就骑马吧。一吹口哨它就来。","Ta cưỡi ngựa đến rừng nhé. Tôi huýt sáo là nó tới."],
+  ["요아힘",0,"숲까지는 말을 타고 가시죠. 발탄 스승님이 키우신 말인데, 휘파람을 불면 옵니다.","Let’s ride to the forest. My master Valtan raised the horse, and he comes when I whistle.","森までは馬で行きましょう。師匠のヴァルタンさんが育てた馬で、口笛を吹けば来ます。","去林子就骑马吧。是瓦尔坦师父养大的马，一吹口哨就来。","Ta cưỡi ngựa đến rừng nhé. Ngựa thầy Valtan nuôi lớn đấy, tôi huýt sáo là nó tới."],
   {e:{face:"surprised"}},
   ["엘레나",1,"…둘이서요?","…The two of us?","…二人で、ですか？","……两个人一起？","…Hai người ạ?"],
   {cam:"j",j:{face:"shy"}},

@@ -395,8 +395,7 @@ test('a new device: restore the exported file into the empty boot slot from the 
  await h.press('[data-action="load"]');
  assert.equal(h.find('.v03-transfer-notice').textContent,t('transfer.noRecords'));
  assert.ok([...h.find('.v03-slots').querySelectorAll('[data-slot]')].every(slot=>slot.disabled));
- await h.escape();
- await h.press('[data-action="new"]');
+ // There, on that page: 새로하기 asks for no place where nothing is saved (2026-12-30).
  assert.equal(h.find('[data-transfer="export"]'),null);
  await h.press('[data-transfer="restore"][data-transfer-slot="1"]');
  const area=await waitFor(h.find,'.v03-transfer-paste textarea');area.value=made.text;

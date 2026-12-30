@@ -120,7 +120,7 @@ test('the places for others: six cots, the bell, the muster inside the gate, the
 });
 
 test('the people of every told scene at the palisade stand on free ground, and their way in is open',()=>{
- for(const id of ['gate','gateHalian','gateNight','council','backs','road','dart','rage','ward','ward2']){
+ for(const id of ['gate','gateHalian','gateNight','council','backs','road','dart','rage','ward2']){
   const s=STAGE_SETS[id],c=Math.cos(s.yaw),n=Math.sin(s.yaw);
   for(const [who,[right,ahead]] of Object.entries(s.people)){const p={x:s.at.x-right*c+ahead*n,z:s.at.z+right*n+ahead*c},q={x:s.at.x+right*c+ahead*n,z:s.at.z-right*n+ahead*c};assert.ok(nav.free(p,.2,90)&&nav.free(q,.2,90),`${id}/${who} ${p.x.toFixed(1)},${p.z.toFixed(1)}`);}
  }

@@ -418,7 +418,7 @@ async function playChapterOne(h,p,{errands=true,start='new',chapter=1}={}){
  const steps=[],runner=createErrandRunner(h,p),paid=new Map();
  if(start==='new'){
   h.finishSplash();await h.reveal();
-  h.click('[data-action="new"]');await settle();h.click('.v03-slot[data-slot="1"]');await settle();h.click('[data-chapter="1"]');await settle(40);
+  h.click('[data-action="new"]');await settle();if(h.document.querySelector('.v03-slot[data-slot="1"]')){h.click('.v03-slot[data-slot="1"]');await settle();}h.click('[data-chapter="1"]');await settle(40);
   if(h.shell.screen!=='play')p.note('막힘','새로하기 후 플레이 화면이 아님: '+h.shell.screen);
   p.frames(1400);
   if(h.shell.story.sceneActive)p.note('막힘','오프닝 장면이 끝나지 않음');

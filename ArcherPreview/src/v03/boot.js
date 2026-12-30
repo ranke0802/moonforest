@@ -971,7 +971,8 @@ export function setupV03(api){
   // 불러오기 → slot → chapter → that record (its current chapter continues where it was).
   if(action==='new'){
    if(!ready){api.toast?.(t('toast.preparing'));return;}
-   const slot=await pickSlot('new');if(slot===null)return;
+   // Without any record there is nothing to choose between: three empty places were the first thing a newcomer was asked about (2026-12-30). A file is restored from 불러오기, which is open then too (canLoad).
+   const slot=save.index().some(meta=>meta.used)?await pickSlot('new'):save.slot;if(slot===null)return;
    const meta=save.index()[slot-1];
    if(meta.used){
     const ok=await title.confirm({title:t('confirm.overwriteTitle'),message:t('confirm.overwrite',{slot}),accept:t('confirm.overwriteAccept')});if(!ok)return;

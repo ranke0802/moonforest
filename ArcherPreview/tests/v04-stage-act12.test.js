@@ -47,7 +47,7 @@ async function tower(t){
  const director=createStageDirector({doc:document,api:{world,input:{setSuspended(){}},getPlayer:()=>({position:new Vector3(),rotation:{y:0}}),forwardYaw:()=>0},party:{on:true,active:'elena',body:name=>bodies.get(name)??null,stage:value=>{act=value;}}});
  t.after(()=>{director.dispose();for(const body of bodies.values())body.dispose();});
  const frame=dt=>{director.update(dt);act?.draw(dt,bodies);for(const body of bodies.values()){body.record.living?.update(dt);body.record.cloth?.update(dt);}scene.onBeforeRenderObservable.notifyObservers(scene);};
- return {scene,director,bodies,sky,frame,async open(cue){let up=false;void director.open(cue).then(()=>{up=true;});/* the picture goes up in its own (real) time: hardly any of the story's goes by in it, however fast the machine is */for(let i=0;i<600&&!up;i++){frame(1/1000);await new Promise(done=>setTimeout(done,2));}assert.ok(director.active);}};
+ return {scene,director,bodies,sky,frame,get act(){return act;},async open(cue){let up=false;void director.open(cue).then(()=>{up=true;});/* the picture goes up in its own (real) time: hardly any of the story's goes by in it, however fast the machine is */for(let i=0;i<600&&!up;i++){frame(1/1000);await new Promise(done=>setTimeout(done,2));}assert.ok(director.active);}};
 }
 const root=body=>body.record.encounter.actor,joint=(one,name)=>{const node=one.rig.find('mixamorig:'+name);node.computeWorldMatrix(true);return node.absolutePosition;};
 test('in the tower his head sinks and comes down on her shoulder: slowly, never through her, his feet where they were; the moon hangs where each picture looks, and nothing is left of it',async t=>{
@@ -67,4 +67,18 @@ test('in the tower his head sinks and comes down on her shoulder: slowly, never 
  d.line({cue:{cam:'moon'}});for(let i=0;i<30;i++)s.frame(1/30);
  const row=STAGE_SETS.moonlit.cams.moon.moon,[x,y,z]=s.sky.vectors.moonDirection,yaw=Math.atan2(x,z)*180/Math.PI,high=Math.asin(y)*180/Math.PI;assert.ok(Math.abs(yaw-row[0])<.01,'yaw '+yaw);assert.ok(high<row[1]&&high>row[1]-row[3],'high '+high);
  d.end();s.sky.vectors={};for(let i=0;i<3;i++)s.frame(1/30);assert.deepEqual(s.sky.vectors,{},'nobody hangs it when the picture is down');assert.deepEqual(said,[]);
+});
+// 2026-12-30: in c2-meet it lay on the side where she kneels, under her knees, and only its grip and pommel were seen past his leg; in the rain under the hem of her skirt; as he slept at the wall of the tower under his boots.
+test('his sword, taken off as he sits down, lies beside him and in nobody: at the gate, under the oak, up in the tower',async t=>{
+ const s=await tower(t),{director:d}=s,LOW=['LeftLeg','RightLeg','LeftFoot','RightFoot','LeftToeBase','RightToeBase','LeftHand','RightHand','LeftHandMiddle1','RightHandMiddle1'];let least=9;
+ // From its pommel to the tip of the sheath, metres before and behind its mouth (party-sword.js lay()); skin reaches about 6 cm from a joint, the sheath 4 cm from its middle.
+ const near=(p,l)=>{const S=Math.sin(l.yaw),C=Math.cos(l.yaw),along=Math.max(-.92,Math.min(.29,(p.x-l.x)*S+(p.z-l.z)*C));return Math.hypot(p.x-l.x-S*along,p.z-l.z-C*along);};
+ const asked=async(name,cues)=>{for(const cue of cues){if(cue.set)await s.open(cue);else d.line({cue});for(let i=0;i<40;i++)s.frame(1/30);const lies=s.act.laid('joachim');assert.ok(lies,name+' he sits and it is off');
+   for(const role of ['e','j'])for(const bone of LOW){const p=joint(d.person(role),bone);if(p.y-(lies.y-.03)>.22)continue;const by=near(p,lies);least=Math.min(least,by);assert.ok(by>.115,`${name} ${cue.cam} ${role} ${bone} ${by.toFixed(3)} m`);}}
+  d.end();for(let i=0;i<3;i++)s.frame(1/30);};
+ await asked('c2-meet',[{set:'gate',cam:'ej',j:{pose:'sitOffer',look:'e'},e:{pose:'kneel',look:'j',at:[-.02,.72,170]}},{cam:'ribbon2',j:{pose:'sitTie'},e:{pose:'kneelTie',look:'arm',at:[.40,.745,172]}}]);
+ await asked('c2-rain',[{set:'tree',cam:'both',e:{pose:'sitHeels',look:'j'},j:{pose:'sitClose',look:'e',at:[-.33,0,12]}}]);
+ await asked('c2-moon',[{set:'tower',cam:'both',e:{pose:'sit',look:'out'},j:{pose:'sitB',look:'out',at:[-.42,.06,10]}},{cam:'hands',j:{pose:'sitTieUp'},e:{pose:'tie',look:'arm',at:[.35,.13,-97]}}]);
+ await asked('c2-ring',[{set:'tower',cam:'bell',e:{pose:'ring',look:'j',at:[.215,-.275,215]},j:{pose:'sleepWall',at:[-.46,.42,175]}}]);
+ t.diagnostic(`nobody nearer than ${least.toFixed(3)} m`);
 });

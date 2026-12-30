@@ -22,7 +22,14 @@ function steep(x,z){const y=greatPlainsHeight(x,z);let most=0;for(let i=0;i<8;i+
 // other side; of the free places the one nearest to where it was meant to be.
 const OFF=[0,.5,1,1.5,2.2,3,4,5,6.2],ALONG=[0,1.4,-1.4,2.6,-2.6,4,-4,5.4,-5.4],APART=3.4;
 const hash=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
+// Who walks, who draws the trees and who lays the ground ask for them, three times a start: the places among one list of things are worked out once (2026-12-30). A list that was changed since is another one; one that nobody holds any more goes, and its
+// places with it.
+const known=new WeakMap(),sumOf=list=>{let sum=list.length;for(let i=0;i<list.length;i++)sum+=list[i].x*(i%97+1)+list[i].z*(i%89+1)+(list[i].colliderRadius??.6);return sum;};
 export function cherryPlaces(taken=[]){
+ const sum=sumOf(taken),kept=known.get(taken);if(kept?.sum===sum)return kept.places;
+ const places=workOut(taken);known.set(taken,{sum,places});return places;
+}
+function workOut(taken){
  const road=PLAINS_ROUTES.find(row=>row.id==='village-road'),out=[];let gone=0,serial=0;
  const clear=p=>!CLEAR.some(([cx,cz,r])=>Math.hypot(p.x-cx,p.z-cz)<r)&&!taken.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<(q.colliderRadius??.6)+1.9),level=(p,[x,z])=>greatPlainsHeight(p.x,p.z)-greatPlainsHeight(x,z)<RISE,stands=(p,trunk,at)=>plainsRoadGap(p.x,p.z)-trunk>=ROAD_ROOM&&!steep(p.x,p.z)&&level(p,at);
  for(let i=1;i<road.samples.length-1;i++){

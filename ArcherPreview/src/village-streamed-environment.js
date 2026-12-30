@@ -286,7 +286,7 @@ export function loadStreamedVillage(world,{
         since=performance.now();
         const meshes=geometry(container);
         applyVillagePlainsOutskirtsGround(world,container,{config:asset.config,net});
-        if(id===GATE_LEAF_ASSET)dressGateLeaf(meshes); // its narrow sides were black
+        if(id===GATE_LEAF_ASSET)dressGateLeaf(meshes); // its free edge was black
         if(world.cave&&asset.config.category==='rock'){for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,caveRockTone:true,caveRockPaletteOnly:asset.config.surfaceStyle==='cave-palette',caveLegacyLaboratoryClip:laboratoryLegacySource(id)};}
         // What a thing is: its foot stands in shade and earth, old wood is weathered (village-toon.js). Until 2026-12-30 this never ran out of doors, its `else` hung on the loop's own `if`: older pages keep their look, the new land has it.
         else if(!world.cave&&landIsNew(world)){

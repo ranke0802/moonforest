@@ -105,6 +105,7 @@ export const DIALOGUES=Object.freeze({
  ],
  'driver-idle':[
   {who:'마부',text:'길 조심하거라. 요즘 평원 짐승들이 예전 같지 않다.',mood:'worried'},
+  {who:'마부',text:'작년 봄에 성녀님을 모시고 올 때는 이 길도 조용했단다. 꽃을 보시고는 운이 좋다고 웃으셨지.'},
  ],
  'inn-arrive':[
   {who:'나',text:'아버지 기별 받고 왔어. 교회 편지도 같이. 엘레나 성녀님이 여섯 달째 소식이 없대.'},
@@ -237,7 +238,7 @@ export const DIALOGUES=Object.freeze({
   {who:'보초병',text:'성문은 저희가 봅니다. 낮에는요. …밤에도 보고요.'},
  ],
  'guard-idle-2':[
-  {who:'보초병',text:'종소리가 나면 창부터 잡으세요. 저희는 그렇게 배웠습니다.'},
+  {who:'보초병',text:'종이 계속 울리면 창부터 잡으세요. 밤에 한 번만 울리면 다들 무사하다는 뜻이었는데… 그걸 치던 사람이 이제 없습니다.'},
  ],
  'trainee-boy-idle':[
   {who:'꼬마 훈련병',text:'하나, 둘! 하나, 둘! …아, 팔 아파요.'},
@@ -448,7 +449,7 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'성녀님 일도 여쭤보려고요. 아버지도 그분을 아셨어요?'},
   {who:'양아버지',text:'비 오는 날이면 묻지도 않고 와서 이 다리에 약을 갈아 주시던 분이다. …그분 얘기는 아직 쉽게 안 나오는구나.',mood:'worried'},
   {who:'양아버지',text:'그날 일은 나도 다 끝난 뒤에야 전해 들었다. 내 입으로 옮기느니, 그 자리에 있던 사람들한테 직접 듣는 게 나을 게다.',mood:'worried'},
-  {who:'양아버지',text:'그리고 네가 떠나던 해에 태어난 망아지 있지? 내가 여태 돌봤다. 이젠 제법 든든하게 컸다.',mood:'smile',shot:'hero'},
+  {who:'양아버지',text:'그리고 네가 떠나던 해에 태어난 망아지 있지? 제자 녀석이 타면서 길을 들였는데, 이젠 제법 든든하게 컸다.',mood:'smile',shot:'hero'},
   {who:'나',text:'그 망아지가요? 아직 데리고 계셨어요?'},
   {who:'양아버지',text:'이 다리로는 탈 일이 없으니 너 오기만 기다렸지. 오늘부터 네가 타거라. 길에서 부르면 온다.',mood:'smile'},
   {who:'양아버지',text:'촌장부터 찾아가라. 마을 일은 그 사람이 제일 잘 안다. 짐승 일로도 네 손이 필요할 게다.'},
@@ -735,6 +736,10 @@ export const QUESTS=Object.freeze([
 ]);
 // Their end is not announced (story.js emit, announceReward): no card and no reward text over what was just said. It is paid all the same.
 export const QUIET=Object.freeze(['M14','M09','M13']);
+// What the loading picture may say of the story (loading-lore.js): no more than Rika has heard. Joachim has a name for her once the chief has said it (chief-report), Jeffrey after her father has sent her to
+// him, the water from Jena; and once Elena has been found (M08), nobody is looking for her any more.
+export const LORE=log=>[...(log.isDone('M08')?[]:['elena']),'road','trust','ledger',...(log.hasReached('M03','report')&&!log.isDone('M08')?['remember']:[]),...(log.isDone('M03')?['joachim']:[]),
+ ...(log.hasReached('M04','ask')?['fence']:[]),...(log.hasReached('M04','report')?['eyes']:[]),...(log.hasReached('M11','chief')?['water']:[])];
 // Optional errands (선택 의뢰) between main quests, 2026-11-24. Each teaches one
 // village system and lets its giver tell what they themselves saw (errands.js).
 // after: main quest that must be done · offer/wait/done: the giver's dialogues.

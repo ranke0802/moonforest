@@ -19,10 +19,9 @@ const SAMPLE={contacts:[CONTACT]};
 const approx=(a,b,eps=1e-3)=>assert.ok(Math.abs(a-b)<=eps,`${a} != ${b}`);
 const round3=arr=>Array.from(arr).map(n=>Number(n.toFixed(2)));
 const EXPECTED_CREDIT_PATHS=[
- './audio-credits.html',
+ './NOTICE.txt',
  './AUDIO_CREDITS.txt',
  './THIRD_PARTY_LICENSES.txt',
- './NOTICE.txt',
  './v03/horse-audio-r1/AUDIO_CREDITS.txt',
 ];
 
@@ -199,8 +198,9 @@ test('credits & license files exist in public/ and are reachable from title foot
   assert.equal(existsSync(new URL('../public/'+rel,import.meta.url)),true,`public/${rel} must exist`);
  }
  assert.deepEqual(CREDIT_LINKS.map(row=>row.href).sort(),[...EXPECTED_CREDIT_PATHS].sort());
+ assert.equal(CREDIT_LINKS[0].href,'./NOTICE.txt','the AI tools are named first');
 
- // 1) Title screen: strictly keeps 5 menu entries, footer opens credits modal, settings shows all 5 links
+ // 1) Title screen: strictly keeps 5 menu entries, footer opens credits modal, settings shows all links
  const {document,window}=parseHTML('<html><body></body></html>');
  await useLanguage('ko');
  const title=createTitleScreen({doc:document,wait:async()=>{}});
@@ -212,14 +212,14 @@ test('credits & license files exist in public/ and are reachable from title foot
  assert.equal(footButton.closest('.v03-menu'),null);
  assert.equal(footButton.textContent,t('credits.title'));
 
- // Footer click opens credits modal with all 5 one-click links
+ // Footer click opens credits modal with all one-click links
  footButton.dispatchEvent(new window.Event('click',{bubbles:true}));
  const modalLinks=[...title.element.querySelectorAll('.v03-panel a.v03-credit-link')];
  assert.deepEqual(modalLinks.map(a=>a.getAttribute('href')).sort(),[...EXPECTED_CREDIT_PATHS].sort());
  for(const a of modalLinks){assert.equal(a.target,'_blank');assert.equal(a.rel,'noopener');}
  title.closePanel();
 
- // Settings panel also exposes all 5 one-click links while keeping language buttons & game settings intact
+ // Settings panel also exposes all one-click links while keeping language buttons & game settings intact
  const settingsPromise=title.showSettings({languages:LANGUAGES,current:'ko'});
  const settingsLinks=[...title.element.querySelectorAll('.v03-panel a.v03-credit-link')];
  assert.deepEqual(settingsLinks.map(a=>a.getAttribute('href')).sort(),[...EXPECTED_CREDIT_PATHS].sort());
@@ -230,7 +230,7 @@ test('credits & license files exist in public/ and are reachable from title foot
  assert.equal(await settingsPromise,null);
 
  // 2) All 5 locales define every credits.* key without Korean leaks, and relabel() updates footer
- const keys=['credits.title','credits.note','credits.audioPage','credits.audioText','credits.horseAudio','credits.licenses','credits.notice'];
+ const keys=['credits.title','credits.note','credits.audioText','credits.horseAudio','credits.licenses','credits.notice'];
  for(const {id} of LANGUAGES){
   await useLanguage(id);
   title.relabel();
@@ -243,7 +243,7 @@ test('credits & license files exist in public/ and are reachable from title foot
  }
  await useLanguage('ko');
 
- // 3) In-game settings dialog (#v03-audio-credits) receives all 5 links via boot.js tidySettings
+ // 3) In-game settings dialog (#v03-audio-credits) receives all links via boot.js tidySettings
  const htmlSource=readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8');
  const {document:gameDoc,window:gameWin}=parseHTML(htmlSource);
  Object.defineProperty(gameWin.HTMLSelectElement.prototype,'value',{configurable:true,get(){return this.querySelector('option[selected]')?.getAttribute('value')??this.querySelector('option')?.getAttribute('value')??'';},set(value){for(const o of this.querySelectorAll('option'))o.toggleAttribute('selected',o.getAttribute('value')===String(value));}});

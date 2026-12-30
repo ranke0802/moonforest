@@ -35,8 +35,9 @@ const EDITION_CODE_SPLITTING_GROUPS=[
 
 const project=resolve(import.meta.dirname,'..');
 const staysInPublic=path=>path.startsWith('assets/content/')||path.startsWith('assets/bundles/');
-export async function buildMoonforestEdition(){
- const repository=resolve(project,'..'),sourceProvenance={...await captureSourceProvenance(repository),...sourceCommitInfo(repository)};
+/** filesReady(): called when the resource index and the packs of this build are there and nothing is bundled yet: for what is written into src/generated from the finished files (ci-build-releases.mjs: the programs of a first start). */
+export async function buildMoonforestEdition({filesReady=null}={}){
+ const repository=resolve(project,'..'),provenance=async()=>({...await captureSourceProvenance(repository),...sourceCommitInfo(repository)});let sourceProvenance=await provenance();
  const outDir=resolve(project,'dist/moonforest-0.4'),publicRoot=resolve(project,'public');
  const child=relative(project,outDir);
  if(!child||child.startsWith('..')||isAbsolute(child))throw new Error('Build directory must stay inside the project');
@@ -46,6 +47,7 @@ export async function buildMoonforestEdition(){
  }catch(error){if(error.code!=='ENOENT')throw error;}
  const {files,manifestCount,left}=await collectEditionFiles(publicRoot);
  const {index:resourceIndex,audit:bundleAudit}=await buildEditionGraph(publicRoot,files);
+ if(filesReady){await filesReady();sourceProvenance=await provenance();}
  for(const path of ['assets/content/'+SMITH_COLOR_KTX2,...EDITION_PAGE_FILES,...EDITION_RIKA_FILES,...EDITION_STILL_FILES]){
   const absolute=deploymentPath(publicRoot,path);files.set(path,{absolute,bytes:(await readFile(absolute)).length});
  }

@@ -31,9 +31,10 @@ const QUEUED=0,BUILDING=1,DONE=2,FAILED=3;
 // there: the script thread has long tasks of its own, and between two batches the graphics process has nothing to do until the script looks again
 // (whole start in Node, 2026-12-30: a third of its time was lost with three in a batch). Each is handed over by itself (flush), so the browser can draw the page in between.
 // What is only known beforehand comes in larger ones (`aheadMs`): nobody waits for its first program, and nothing that is waited for shares a batch with it.
-// With the extension (computers) the driver builds many side by side, each on a core of its own, and tells of each by itself: `side` of them are under way at a time and no one waits for another. In batches the ground's program, ten seconds on
+// With the extension (computers) the driver builds many side by side, each on a core of its own, and tells of each by itself: `side` of them are under way at a time (all that a start needs: whoever holds some back has to come again, and the start's own
+// long tasks let nobody come for a second or two) and no one waits for another. In batches the ground's program, ten seconds on
 // a chip that has never had it, would have kept eleven others waiting, and all that come after them (author's PC, 2026-12-30: 197 programs at once are through after 2.2 s but for that one; one after the other 28 s).
-export const BATCH=Object.freeze({play:1,covered:3,most:8,coveredMs:240,aheadMost:12,aheadMs:420,side:64});
+export const BATCH=Object.freeze({play:1,covered:3,most:8,coveredMs:240,aheadMost:12,aheadMs:420,side:256});
 const POLL_MS=4,VERSION='#version 300 es\n#define WEBGL2 \n';
 const queues=new WeakMap();
 export const programQueueFor=engine=>queues.get(engine)??null;
@@ -195,9 +196,9 @@ export function installProgramQueue(engine,{on=fastOn('programs'),covered=()=>fa
   async rest(room=400){held=true;const end=now()+room;while(batch&&!lost&&now()<end)await new Promise(go=>timer(go,POLL_MS));return !batch;},
   /**
    * Before a long piece of the script's own work behind a cover, in which nobody can look after the queue: enough for about `ms` is handed over at once
-   * (at most `most` programs). Whoever then asks the driver something waits for all of it, so only where nothing of the kind follows.
+   * (at most `most` programs). Whoever then asks the driver something waits for all of it, so only where nothing of the kind follows. With the extension nobody waits: all of it.
    */
-  prime(ms,most=24){if(lost||!covered())return 0;const mean=stats.built>=6?stats.buildMs/stats.built:40;return give(Math.max(1,Math.min(most,Math.round(ms/Math.max(4,mean)))));},
+  prime(ms,most=24){if(lost||!covered())return 0;if(native)return give(BATCH.side);const mean=stats.built>=6?stats.buildMs/stats.built:40;return give(Math.max(1,Math.min(most,Math.round(ms/Math.max(4,mean)))));},
   /** The scene whose pictures the player looks at: between these two moments (and while its render targets are drawn) nothing may be missing. */
   watch(value){
    const before=value.onBeforeDrawPhaseObservable.add(()=>{picture=true;}),after=value.onAfterCameraRenderObservable.add(()=>{picture=false;});scene=value;

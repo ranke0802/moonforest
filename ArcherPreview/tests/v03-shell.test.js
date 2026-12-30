@@ -28,8 +28,8 @@ async function settle(times=12){for(let i=0;i<times;i++)await tick();}
 const armed=()=>new Promise(resolve=>setTimeout(resolve,CHOICE_ARM_MS+20));
 const menuShown=doc=>doc.querySelector('.v03-dialogue-choices')?.hidden===false;
 async function pickEntry(doc,at){await armed();const entries=[...doc.querySelectorAll('.v03-dialogue-choice')];entries.at(at).click();await settle(4);}
-// 새로하기 → a slot → chapter one; 불러오기 → a slot → a chapter (user, 2026-11-24 21:07).
-async function newGame(h,slot=1){h.click('[data-action="new"]');await settle();h.click(`.v03-slot[data-slot="${slot}"]`);await settle();h.click('[data-chapter="1"]');}
+// 새로하기 → a slot → chapter one; 불러오기 → a slot → a chapter (user, 2026-11-24 21:07). Where nothing is saved yet no slot is asked for (2026-12-30).
+async function newGame(h,slot=1){h.click('[data-action="new"]');await settle();const place=`.v03-slot[data-slot="${slot}"]`;if(h.document.querySelector(place)){h.click(place);await settle();}h.click('[data-chapter="1"]');}
 async function loadGame(h,slot,chapter=1){h.click('[data-action="load"]');await settle();h.click(`.v03-slot[data-slot="${slot}"]`);await settle();h.click(`[data-chapter="${chapter}"]`);}
 function memory(seed={}){
  const map=new Map(Object.entries(seed));

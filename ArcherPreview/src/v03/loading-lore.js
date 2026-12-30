@@ -10,7 +10,8 @@
 // transform of these small blocks animate (v03.css).
 export const LOAD_PLACES=Object.freeze(['village','great-plains','monster-forest','witch-cave']);
 export const LOAD_TIPS=Object.freeze(['combo','answer','sprint','stamina','potion','guide','rest','beast','heavy','dodge']);
-export const LOAD_STORIES=Object.freeze(['elena','remember','joachim','eyes','water','ledger','trust','fence']);
+// Of the story, while it has not begun yet (the first load of a new game): what anybody may know. What comes to it later is each chapter's own (LORE in data/chapter1.js and data/chapter2.js).
+export const LOAD_STORIES=Object.freeze(['elena','road','trust','ledger']);
 
 export function shuffled(count,random=Math.random){
  const order=Array.from({length:count},(_,i)=>i);
@@ -18,7 +19,7 @@ export function shuffled(count,random=Math.random){
  return order;
 }
 
-// stories(): the story lines that fit where the story is (chapter 2 has its own, and none at its end), or null for those of chapter 1.
+// stories(): the story lines that fit where the story is (the chapter's LORE; none at the end of chapter 2), or null for those anybody may know.
 export function createLoadingLore({doc,t,stories=()=>null,random=Math.random,Observer=doc.defaultView?.MutationObserver}){
  const overlay=doc.getElementById('loading'),info=doc.getElementById('loading-info');
  if(!overlay||overlay.querySelector('.v03-lore'))return null;
@@ -32,7 +33,7 @@ export function createLoadingLore({doc,t,stories=()=>null,random=Math.random,Obs
  const cards=told=>told&&!told.length?[]:[...LOAD_TIPS.map(id=>['tip',id]),...(told??LOAD_STORIES).map(id=>['story',id])];
  let told=null,deck=cards(null),order=shuffled(deck.length,random),at=-1,shownPlace=null,visible=false;
  function showNext(){
-  let now=null;try{now=stories()??null;}catch{/* those of chapter 1 */}
+  let now=null;try{now=stories()??null;}catch{/* those anybody may know */}
   if((now?.join()??null)!==(told?.join()??null)){told=now;deck=cards(now);order=shuffled(deck.length,random);at=-1;}
   if(!deck.length){tip.hidden=true;return;}
   at++;if(at>=order.length){order=shuffled(deck.length,random);at=0;}

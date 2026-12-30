@@ -65,6 +65,32 @@ test('the list that came with the game is taken when the device has none; broken
  const off=createProgramLists({queue:{stats:{mode:'off'}}});assert.equal(await off.begin('start'),0);
 });
 
+test('a list the game has written for this kind of device is built from at once; should it be wrong all the same, it goes like any other',async()=>{
+ const rows=Array.from({length:12},(_,n)=>[...pair(n),programHash(...pair(n))]),body=await new Response(new Blob([JSON.stringify(pack(rows))]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(),shipped=async()=>new Response(body),asked=[];
+ const a=made(caches(),{shipped,trusted:place=>{asked.push(place);return place==='start';}});assert.equal(await a.lists.begin('start'),12);assert.deepEqual(a.queue.offered,Array.from({length:12},(_,n)=>pair(n)));assert.deepEqual(asked,['start']);
+ for(let n=0;n<12;n++)a.queue.onAsk(...pair(n));assert.equal(a.lists.stats.hits,12);assert.equal(a.lists.stats.stale,false);assert.equal(a.queue.dropped,0);
+ const b=made(caches(),{shipped,trusted:()=>true});await b.lists.begin('start');for(let n=0;n<STALE;n++)b.queue.onAsk(...pair(30+n));assert.equal(b.lists.stats.stale,true);assert.equal(b.queue.dropped,1);
+ // what the device has written itself goes before the game's list
+ const storage=caches(),c=made(storage);await c.lists.begin('start');for(let n=0;n<3;n++)c.queue.onAsk(...pair(n));await c.lists.settle();const d=made(storage,{shipped,trusted:()=>true});assert.equal(await d.lists.begin('start'),3);assert.equal(d.lists.stats.from,'device');
+});
+
+test('a list that comes late is judged by what was truly asked: the right one stays, however much was asked before it, the wrong one goes at once',async()=>{
+ const rows=Array.from({length:24},(_,n)=>[...pair(n),programHash(...pair(n))]),wait=()=>{let open;const gate=new Promise(go=>{open=go;});return {gate,open};};
+ // 14 programs are asked for while it is on its way; it knows them all, so the 15th is no reason to throw it away (until 2026-12-30, 20:30 it was: a start with its own list took none of 140 programs)
+ const w=wait(),a=made(caches(),{trusted:()=>true,shipped:async()=>{await w.gate;return {list:pack(rows)};}}),begun=a.lists.begin('start');for(let n=0;n<14;n++)a.queue.onAsk(...pair(n));w.open();
+ assert.equal(await begun,10,'what is there already is not built again');assert.equal(a.lists.stats.hits,14);a.queue.onAsk(...pair(14));for(let n=40;n<44;n++)a.queue.onAsk(...pair(n));assert.equal(a.lists.stats.stale,false);assert.equal(a.queue.dropped,0);assert.equal(a.lists.stats.hits,15);
+ const x=wait(),b=made(caches(),{trusted:()=>true,shipped:async()=>{await x.gate;return {list:pack(rows)};}}),late=b.lists.begin('start');for(let n=0;n<STALE;n++)b.queue.onAsk(...pair(50+n));x.open();await late;assert.equal(b.lists.stats.hits,0);b.queue.onAsk(...pair(70));assert.equal(b.lists.stats.stale,true);assert.equal(b.queue.dropped,1);
+});
+
+test('after an update the list that came with the game goes before the older one of the device, and the device tells when it has its own again',async()=>{
+ const storage=caches(),rows=Array.from({length:6},(_,n)=>[...pair(20+n),programHash(...pair(20+n))]),told=[],asks=[],game={trusted:place=>place==='start',shipped:async place=>{asks.push(place);return {list:pack(rows)};},kept:place=>told.push(place)};
+ const a=made(storage,{...game,release:'one'});assert.equal(await a.lists.begin('start'),6);for(let n=0;n<6;n++)a.queue.onAsk(...pair(20+n));await a.lists.settle();assert.deepEqual(told,[],'nothing of its own to write: the game\'s list says it all');a.queue.onAsk(...pair(1));await a.lists.settle();assert.deepEqual(told,['start']);
+ const b=made(storage,{...game,release:'one'});assert.equal(await b.lists.begin('start'),7);assert.equal(b.lists.stats.from,'device');assert.equal(asks.length,1);
+ const c=made(storage,{...game,release:'two'});assert.equal(await c.lists.begin('start'),6);assert.equal(c.lists.stats.from,'game');assert.equal(asks.length,2);
+ // where the game has none for this kind of device, or it does not come, the older one is better than nothing (and proves itself first)
+ const d=made(storage,{...game,release:'two',trusted:()=>false});assert.equal(await d.lists.begin('start'),0);assert.equal(d.lists.stats.from,'device');const e=made(storage,{...game,release:'two',shipped:async()=>null});assert.equal(await e.lists.begin('start'),0);assert.equal(e.lists.stats.from,'device');
+});
+
 test('a list written by another release proves itself first: nothing is built before the game asks for one of it, and it goes as soon as most of it no longer fits',async()=>{
  const storage=caches(),beat=()=>new Promise(resolve=>setTimeout(resolve,5));
  const a=made(storage,{release:'moonforestV3-one.js'});await a.lists.begin('start');for(let n=0;n<14;n++)a.queue.onAsk(...pair(n));assert.equal(await a.lists.settle(),14);

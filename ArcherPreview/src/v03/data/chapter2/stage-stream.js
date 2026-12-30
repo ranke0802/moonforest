@@ -15,7 +15,7 @@ export const STREAM_SETS=Object.freeze({
   // The two on the right, the signpost beside them, and the way over free before the eye: the ford's stones, and each of the three plants on the other side (from behind them the post stood in the middle and she before the second one).
   go:{eye:at(68.2,9.6,1.90),aim:at(82.6,14.4,.37),drift:.03}}}),
  // Under the oak, its trunk at their backs, the stream before them.
- tree:Object.freeze({at:seat,yaw:seat.yaw,out:seat.yaw,side:-1,tether:true,people:{e:[.36,0,-28],j:[-.36,0,24]},look:{e:'j',j:'e'},horse:[-3.05,.35,48],cams:{
+ tree:Object.freeze({at:seat,yaw:seat.yaw,out:seat.yaw,side:-1,tether:true,people:{e:[.36,0,-28],j:[-.36,0,24]},look:{e:'j',j:'e'},/* on his free side: between the two it lay under the hem of her skirt */sword:[-.86,.06,10],horse:[-3.05,.35,48],cams:{
   /* both in profile (from farther to the left he spoke with his face turned away, 2026-12-30) */wide:{eye:[-.30,4.9,1.32],aim:[-.75,-.2,1.22],drift:.03},e:{eye:[-.02,1.10,1.02],aim:[.35,.02,.76],drift:.03},j:{eye:[.06,1.12,1.08],aim:[-.33,.02,.80],drift:.03},
   // From the far bank in the rain: rings on the water before them, the two small under the crown, the horse beside them (from the middle of the stream no water was in it, only an arm of the signpost at the edge).
   rain:{eye:near(82.1,15.75,1.30),aim:[-.5,0,.35],fov:.46,drift:.03},
