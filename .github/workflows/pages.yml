@@ -72,8 +72,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {tier: core, shard: 1/2}
-          - {tier: core, shard: 2/2}
+          - {tier: core, shard: 1/4}
+          - {tier: core, shard: 2/4}
+          - {tier: core, shard: 3/4}
+          - {tier: core, shard: 4/4}
           - {tier: playable, shard: 1/4}
           - {tier: playable, shard: 2/4}
           - {tier: playable, shard: 3/4}
