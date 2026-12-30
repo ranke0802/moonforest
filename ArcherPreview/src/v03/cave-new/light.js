@@ -26,8 +26,8 @@ export function lights(){
   ...wallGrowths().filter(w=>w.size>.38).map((w,i)=>light('growth-'+i,'stone',w.x+w.up[0]*.5*w.size,w.y+w.up[1]*.5*w.size,w.z+w.up[2]*.5*w.size,C.mana,1.5+2.4*w.size,2.6+2.2*w.size)),
   light('mana-air','glow',-33,12.5,18,[.30,.62,.66],4.2,22),
   light('lab-air','glow',-35,7.4,-18,C.violet,4.2,16),
-  light('cell','candle',-6.2,4.0,-34.9,C.flame,7.5,10),
-  ...LANTERNS.map(([x,z],i)=>light('lantern-'+i,'lantern',x,h(x,z)+1.05,z,C.flame,8.2,11)),
+  light('cell','candle',-6.2,4.0,-34.9,C.flame,3.6,9),
+  ...LANTERNS.map(([x,z],i)=>light('lantern-'+i,'lantern',x,h(x,z)+1.05,z,C.flame,5.6,10.5)),
  ]);
 }
 export const AMBIENT=Object.freeze([.0330,.0370,.0490]);
@@ -37,7 +37,7 @@ export function sees(ax,ay,az,bx,by,bz){
  for(let i=1;i<n;i++){
   const t=i/n,x=ax+dx*t,y=ay+dy*t,z=az+dz*t,room=.9-at(g.air,x,z);
   // (the stone stands back from the plan's line, up to two metres: from the depth of such a niche the way leads out into the open first)
-  if(niche){if(room<=.45&&t*far<3.4)continue;niche=false;}
+  if(niche){if(room<=.45&&t*far<5.5)continue;niche=false;}
   if(room<open){if(room<=0)return 0;open=room;}
   const floor=at(g.floor,x,z)<.2?at(g.height,x,z):at(g.low,x,z);if(y<floor-.3)return 0;}
  return open;

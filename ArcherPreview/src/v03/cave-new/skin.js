@@ -2,7 +2,7 @@
 //  light  4 bytes: the light that falls there (its root, red green blue) and how open the place is (dark in the clefts)
 //  kind   4 bytes: wet, green (moss and roots), floor (0 wall .. 1 lies flat beside the ground one walks on), gravel (along the walls, by the water)
 //  tint   4 bytes: the stone's own colour, linear, times TINT_SCALE: the zones' colours (paint.js TONES) run into one another over some metres, so no line is seen where one ends; old leaves (by the mouth)
-//  way    4 bytes: where most of the light comes from (0..255 for -1..1, the shorter the more it comes from everywhere); flow: 255 stone that ran and has no joints (dripstone, columns), 128 made by people (its tint is half as bright as it should be)
+//  way    4 bytes: where most of the light comes from (0..255 for -1..1, the shorter the more it comes from everywhere); flow: 255 stone that ran and has no joints (dripstone, columns), 128 made by people (its tint is half as bright as it should be), 50 a step of the stair (no water stands on it)
 // No engine here: worked out in the worker or in slices, right after rock.js.
 import {columnAt,rockAt} from './rock.js';
 import {lightAt} from './light.js';
@@ -23,7 +23,7 @@ export function zonesAt(x,z,out={}){
 }
 export const zoneAt=(x,z)=>zonesAt(x,z).zone;
 /** floor: this is the ground one walks on. wood: {from, to}: the vertices that are roots. */
-export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,columns=null,things=null},{floor=false}={}){
+export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,columns=null,things=null,steps=null},{floor=false}={}){
  const n=positions.length/3,light=new Uint8Array(n*4),kind=new Uint8Array(n*4),tint=new Uint8Array(n*4),way=new Uint8Array(n*4),Z={},mid=new Float32Array(n*3),count=new Uint16Array(n),c={},rgb=[0,0,0,0,0,0],g=fields();
  for(let i=0;i<indices.length;i+=3)for(let k=0;k<3;k++){const a=indices[i+k]*3,b=indices[i+(k+1)%3];mid[b*3]+=positions[a];mid[b*3+1]+=positions[a+1];mid[b*3+2]+=positions[a+2];count[b]++;}
  yield 0;
@@ -35,7 +35,7 @@ export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,
   let open=1;for(const r of [1.2,3]){columnAt(x+nx*r,z+nz*r,c);open-=Math.max(0,r-rockAt(c,y+ny*r,true))/r*.24;}
   // (the rim of the rock beside the floor is as open as the floor: else the line where the two meshes meet is seen)
   open=Math.max(.34,Math.min(1,shade?open*shade[i]:open-Math.max(-.10,Math.min(.34,cleft*1.05))*(floor?1:1-lies)));
-  lightAt(x,y,z,nx,ny,nz,rgb);for(let k=0;k<3;k++)light[q+k]=byte(Math.sqrt(rgb[k]*(.35+.65*open)));light[q+3]=byte(open);for(let k=0;k<3;k++)way[q+k]=byte(.5+.5*rgb[3+k]);way[q+3]=own&&i>=own&&i<(columns?.to??Infinity)?255:0;
+  lightAt(x,y,z,nx,ny,nz,rgb);for(let k=0;k<3;k++)light[q+k]=byte(Math.sqrt(rgb[k]*(.35+.65*open)));light[q+3]=byte(open);for(let k=0;k<3;k++)way[q+k]=byte(.5+.5*rgb[3+k]);way[q+3]=own&&i>=own&&i<(columns?.to??Infinity)?255:steps!==null&&i>=steps?50:0;
   const lake=at(g.lake,x,z),low=lake<4?smooth(3.2,.3,y)*smooth(4,.5,lake):0,brook=Math.sqrt((x-BROOK.line[2][0])**2+(z-BROOK.line[2][1])**2)<18?smooth(5,1.5,y-h)*.5:0;zonesAt(x,z,Z);
   // (down the right side of the moonlight stair a little water runs)
   const down=z<-.4&&z>-15&&x>30&&x<37?smooth(1.15,.35,Math.abs(x-33.9-.35*Math.sin(z*.8))):0,flat=smooth(.55,.85,ny),gravel=flat*Math.max(smooth(-2.3,-.1,d)*.86,lake<3.2?smooth(3.2,.2,lake)*.8:0,brook?smooth(3.4,1.1,brookAt(x,z)?.d??9)*.8:0),leaves=flat*Math.max(smooth(18,5,Math.hypot(x-40.6,z-49.6)),smooth(9,2.5,Math.hypot(x-57,z+26.4))*.7);

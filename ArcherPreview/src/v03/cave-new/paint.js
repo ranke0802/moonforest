@@ -4,7 +4,7 @@
 // in two sizes, so there are blocks of metres, of a hand and cracks of a finger. It is dark; light is only where a source throws it (light.js, worked out for every point with the way it comes from: a face
 // that looks at a crystal is lit, its neighbour is not). Where water ran down it is darker and glints. Moss sits in the cracks and thins out. On the floor lie gravel, old leaves by the mouth, puddles.
 //  light  rgb: root of the linear light, a: how open (dark in clefts)      kind  x wet, y green, z floor, w gravel      tint  rgb the zone's stone, a: old leaves
-//  lay    xyz where the light comes from, as long as it is one-sided (0: from everywhere), w 1 stone that ran: no joints, .5 made by people        shade 1 lit .. 0 in somebody's shadow
+//  lay    xyz where the light comes from, as long as it is one-sided (0: from everywhere), w 1 stone that ran: no joints, .5 made by people, .2 a step        shade 1 lit .. 0 in somebody's shadow
 import {STONES} from './light.js';
 import {placeAt} from './fields.js';
 export const TONES=Object.freeze({
@@ -44,15 +44,18 @@ float tone=near.r*.52+great.r*.48,strong=mix(1.25,.46,kind.z);
  float broken=smoothstep(.50,.66,caveSoft(p.xz*.115+p.y*.10+9.)*.70+patchy*.30),fine_=mix(.94,.34,broken),open=mix(1.,smoothstep(.06,.62,near.g),1.-fine_)*mix(1.,smoothstep(.06,.55,great.g),mix(.26,.92,broken));
  open=mix(open,mix(1.,smoothstep(.10,.60,great.g),.55),kind.z);strong*=mix(.72,1.,max(broken,kind.z));
  // the beds themselves: seams that run through the whole hall at one slope, some a hair, some a hand; the lip under each is paler
- float level=dip*.54+caveSoft(vec2(dip*.37,3.7))*1.7,k0=floor(level),f0=fract(level),heavy=caveHash(vec2(k0,5.)),ragged=(caveSoft(vec2(p.x+p.z,p.x-p.z)*1.7+k0*3.)-.5)*.055+(near.r-.5)*.05,off=f0-.5+ragged,seam=(1.-smoothstep(.004+.020*heavy*heavy,.014+.050*heavy*heavy,abs(off)))*(.35+.65*heavy)*smoothstep(.26,.56,caveSoft(vec2((p.x+p.z)*.23+k0*7.1,(p.x-p.z)*.23)))*(1.-smoothstep(.45,.85,abs(n.y)))*(1.-kind.z);
+ float seam=0.,slate=.22,streak=0.;
+ if(kind.z<.95){
+ float level=dip*.54+caveSoft(vec2(dip*.37,3.7))*1.7,k0=floor(level),f0=fract(level),heavy=caveHash(vec2(k0,5.)),ragged=(caveSoft(vec2(p.x+p.z,p.x-p.z)*1.7+k0*3.)-.5)*.055+(near.r-.5)*.05,off=f0-.5+ragged;seam=(1.-smoothstep(.004+.020*heavy*heavy,.014+.050*heavy*heavy,abs(off)))*(.35+.65*heavy)*smoothstep(.26,.56,caveSoft(vec2((p.x+p.z)*.23+k0*7.1,(p.x-p.z)*.23)))*(1.-smoothstep(.45,.85,abs(n.y)))*(1.-kind.z);
  open*=1.-.86*seam;tone+=(smoothstep(.02,.05,-off)-smoothstep(.05,.20,-off))*.10*heavy*(1.-smoothstep(.45,.85,abs(n.y)))*(1.-kind.z);tilt.y+=(smoothstep(-.10,-.01,off)-smoothstep(.01,.10,off))*.55*heavy*(1.-abs(n.y))*(1.-kind.z);
+ slate=smoothstep(.42,.58,caveSoft(vec2(dip*.52,p.x*.02+7.)));
+ float run=caveSoft(vec2((p.x+p.z)*.85+caveSoft(vec2(p.y*.6,p.x+p.z))*.35,p.y*.075+(p.x-p.z)*.05));streak=smoothstep(.56,.70,run)*(1.-smoothstep(.35,.75,abs(n.y)))*(1.+.4*step(.7,lay.w));
+ }
  // stone that ran down: no beds, no joints; thin flutes from above to below, a ring where each coat ended
  if(flow>.01){float a=(p.x+p.z)*3.4,b=(p.x-p.z)*3.4,r=caveSoft(vec2(a,p.y*.42))+caveSoft(vec2(b+7.,p.y*.35)),r2=caveSoft(vec2(a+.35,p.y*.42))+caveSoft(vec2(b+7.35,p.y*.35)),coat=caveSoft(vec2(p.y*2.6+caveSoft(p.xz*2.)*1.4,3.));vec3 side=normalize(vec3(n.z,0.,-n.x)+1e-4);seam*=1.-flow;tilt=mix(tilt,side*(r2-r)*1.1+vec3(0.,(coat-.5)*.42,0.),flow*.86);open=mix(open,.80+.20*smoothstep(.55,1.15,r),flow*.94);tone=mix(tone,.50+.13*r*.5+.12*(coat-.5),flow*.85);}
  if(made>.5){tilt=vec3(0.);open=1.;tone=.565+(caveSoft(p.xz*23.+p.y*31.)-.5)*.10;}
  vec3 m=normalize(n-tilt*strong);
  // --- its colour: paler beds of limestone, darker of slate; here warmer, there colder; stains that ran down
- float bed=caveSoft(vec2(dip*.52,p.x*.02+7.)),slate=smoothstep(.42,.58,bed);
- float run=caveSoft(vec2((p.x+p.z)*.85+caveSoft(vec2(p.y*.6,p.x+p.z))*.35,p.y*.075+(p.x-p.z)*.05)),streak=smoothstep(.56,.70,run)*(1.-smoothstep(.35,.75,abs(n.y)))*(1.+.4*flow);
  vec3 stone=made>.5?tint.rgb*2.*(.20+1.42*tone):tint.rgb*mix(vec3(1.20,1.14,1.02),vec3(.70,.75,.82),slate*(1.-.5*kind.z)*(1.-flow))*mix(vec3(1.07,1.,.92),vec3(.92,1.,1.09),patchy)*(.20+1.42*tone);
  // --- the floor: gravel along the walls and in hollows, old leaves the wind has carried in at the mouth
  float loose=0.;
@@ -60,7 +63,7 @@ float tone=near.r*.52+great.r*.48,strong=mix(1.25,.46,kind.z);
  if(tint.a>.02&&w.y>.4){vec4 r=caveLay(mat2(.8,.6,-.6,.8)*p.xz*.52,2.);float on=smoothstep(.0,.05,tint.a*1.3-.95+(caveSoft(p.xz*.9)-.5)*.9+(r.r-.5)*.9);stone=mix(stone,${v3(TONES.leaf)}*(.25+1.35*r.r)*mix(vec3(1.),vec3(.62,.70,.80),caveSoft(p.xz*2.3)),on*.92);m=normalize(mix(m,n-vec3(r.b-.5,0.,r.a-.5)*1.3,on));open=mix(open,.5+.6*r.r,on*.7);loose=max(loose,on);}
  // --- water: what has run down the wall, what drips on the floor, and puddles where it stands
  float damp=clamp(kind.x*(.55+.6*caveSoft(p.xz*.5+p.y*.8))+streak*(.30+.55*kind.x)+(1.-open)*.25*kind.x,0.,1.),pool=0.;
- if(kind.z>.5&&kind.x>.03){float low=caveSoft(p.xz*.33+2.7)*.66+caveSoft(p.xz*1.05)*.22+(1.-near.g)*.10;float fall=low-(.80-.25*kind.x)-loose*.10;pool=smoothstep(.0,.030,fall);damp=max(damp,smoothstep(-.13,.0,fall)*.9);}
+ if(kind.z>.5&&kind.x>.03){float low=caveSoft(p.xz*.33+2.7)*.66+caveSoft(p.xz*1.05)*.22+(1.-near.g)*.10;float fall=low-(.80-.25*kind.x)-loose*.10;fall-=step(abs(lay.w-.2),.1);pool=smoothstep(.0,.030,fall);damp=max(damp,smoothstep(-.13,.0,fall)*.9);}
  stone*=1.-.50*damp;
  // --- moss: in the cracks and on what lies level, thinner and thinner outward, in tufts of a finger
  if(kind.y>.02){float tuft=caveLay(p.xz*.95+p.y*.31,0.).r,seat=smoothstep(.25,.80,n.y),joint=1.-near.g*mix(1.,great.g,.7),grow=kind.y*(.34*seat+.46*smoothstep(.50,.80,patchy)*seat+.80*joint*(.35+.65*seat))-(.52+(tuft-.5)*1.05+(caveSoft(p.xz*2.1+p.y)-.5)*.46)-pool*.7-loose*.10;
