@@ -5,8 +5,8 @@ import {bindCaveFogMaterial} from '../cave-fog-binding.js';
 import {applyHitFlash} from '../hit-feedback.js';
 import {canStrike} from '../foe-seen.js';
 import {boostSwordStrike} from '../equipment-stats.js';
-import {PLAYER_STRIKES} from '../player-strikes.js';
-import {SWORD_WAVE_CAPACITY,WAVE_FLIGHT,WAVE_SWINGS,swordWaveStats,waveDamage} from './sword-wave-data.js';
+import {PLAYER_STRIKES,TAP_STRIKES} from '../player-strikes.js';
+import {SWORD_WAVE_CAPACITY,WAVE_FLIGHT,swordWaveStats,waveDamage,wavesOf} from './sword-wave-data.js';
 import {acquireVfxAtlas,releaseVfxAtlas} from './vfx-atlas.js';
 
 // The slash, thrust, follow-cut and each ordinary Judgment hit send a crescent along
@@ -141,7 +141,7 @@ function crescentGeometry(){
 }
 
 const unit=x=>x<0?0:x>1?1:x;
-const strikeWindow=(state,id)=>{const list=PLAYER_STRIKES[state];if(list)for(let i=0;i<list.length;i++)if(list[i].id===id)return list[i];return null;};
+const strikeWindow=(state,id,cut=null)=>{const list=(cut?TAP_STRIKES:PLAYER_STRIKES)[state];if(list)for(let i=0;i<list.length;i++)if(list[i].id===id)return list[i];return null;};
 function eligible(e){
  return canStrike(e)&&!e.death?.started&&!e._far&&!e.storyNpcId&&!e.grab?.active&&!!e.actor.position;
 }
@@ -318,8 +318,8 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
   if(!w.delay)launch(w,true);
   return w;
  }
- function fire(swing,state,actionId,blade,feet,level,attackBonus,strikeLift){
-  const window=strikeWindow(state,swing.window);
+ function fire(swing,state,actionId,blade,feet,level,attackBonus,strikeLift,cut=null){
+  const window=strikeWindow(state,swing.window,cut);
   const blow=swing.burstIndex!=null?window.burst[swing.burstIndex]+attackBonus:boostSwordStrike(window,attackBonus).damage;
   return fireSpec({actionId,windowId:swing.window,blow,heavy:state==='judgment',roll:swing.roll,thrust:!!swing.thrust,delay:swing.delay??0},blade,feet,level,strikeLift);
  }
@@ -536,7 +536,7 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
   strike(result,blade,feet,heading,level,attackBonus=0,strikeLift=0){
    if(feet){feetX=feet.x;feetY=feet.y;feetZ=feet.z;}
    if(Number.isFinite(heading))facing=heading;
-   const swings=result&&WAVE_SWINGS[result.state];
+   const swings=result&&wavesOf(result);
    if(disposed||!swings||result.greatAttack||result.actionId==null||result.staggered||result.captured||!(level>0)||!feet){
     if(!customWatch){
      if(meleeCount){melee.fill(null,0,meleeCount);meleeCount=0;}
@@ -551,12 +551,12 @@ export function createSwordWave({scene,navigation=null,ground=()=>NaN,clear=()=>
    const clip=result.clipTime??0;let fired=0;
    for(let i=0;i<swings.length;i++){
     const swing=swings[i];
-    const windowStart=strikeWindow(result.state,swing.window).from;
+    const windowStart=strikeWindow(result.state,swing.window,result.cut).from;
     if(meleeWindow===null||(swing.window!==meleeWindow&&lastClip<windowStart&&clip>=windowStart)){
      melee.fill(null,0,meleeCount);meleeCount=0;meleeWindow=swing.window;
     }
     if(lastClip<swing.at&&clip>=swing.at){
-     const w=fire(swing,result.state,result.actionId,blade,feet,level,attackBonus,strikeLift);
+     const w=fire(swing,result.state,result.actionId,blade,feet,level,attackBonus,strikeLift,result.cut);
      if(w)fired++;
     }
    }

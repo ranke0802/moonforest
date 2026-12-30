@@ -2,13 +2,15 @@
 // drawn. Elena is played here by many hands: who taps as fast as the light goes, who gathers lances, who keeps her distance, who rolls
 // late, who stands still. Every bout has another one.
 //   node scripts/train-rival.mjs train [bouts=12000] [seed=1]   writes src/v03/party/rival-learned.js
+//   node scripts/train-rival.mjs polish [bouts=4000] [states=10] [seed=1]   goes on from what she knows (after her own swordsmanship has changed): minutes, not hours
 //   node scripts/train-rival.mjs test  [bouts=60]               the learned one beside one who has learned nothing
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {parseHTML} from 'linkedom';
 import {createPartyRival} from '../src/v03/party/party-rival.js';
-import {DEEDS,STATES,createMind,pack} from '../src/v03/party/rival-mind.js';
+import {DEEDS,STATES,createMind,pack,unpack} from '../src/v03/party/rival-mind.js';
+import {LEARNED} from '../src/v03/party/rival-learned.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
 import {lightBolt,lightLance} from '../src/v03/strike-power.js';
 
@@ -75,23 +77,24 @@ export async function bout({hand,mind,bout:terms,attack=20,defense=4,rnd,spec=nu
 }
 // The lessons: neither side has a floor or a clock, so that nothing but the fight itself teaches.
 const LESSON={rises:3,least:0,ends:.02,longest:75};
-async function train(count,seed){
- const rnd=dice(seed),n=DEEDS.length,q=new Float32Array(STATES*n),seen=new Uint32Array(q.length);let best=null;const began=Date.now(),say=row=>console.log(((Date.now()-began)/1000).toFixed(0)+'s',JSON.stringify(row));
+async function train(count,seed,{from=null,states=Infinity,rounds=3}={}){
+ const rnd=dice(seed),n=DEEDS.length,q=from?Float32Array.from(from):new Float32Array(STATES*n),seen=new Uint32Array(q.length);let best=null;const began=Date.now(),say=row=>console.log(((Date.now()-began)/1000).toFixed(0)+'s',JSON.stringify(row));
+ if(from){const row=await test(300,q,99);best={worth:row.worth,q:Float32Array.from(q)};say(['as she is',row]);}
  for(let i=0;i<count;i++){
-  const t=i/count,mind=createMind({random:rnd,table:q,learn:.12*(1-t)+.012});mind.count=seen;
-  await bout({hand:anyHand(rnd),mind:exploring(mind,rnd,.45*(1-t)**1.5+.04),bout:{...LESSON,skill:Array(2).fill(rnd()<.7?1:0)},attack:between(rnd,14,28),defense:Math.round(between(rnd,2,8)),rnd});q.set(mind.q);
+  const t=i/count,mind=createMind({random:rnd,table:q,learn:(from?.04:.12)*(1-t)+.012});mind.count=seen;
+  await bout({hand:anyHand(rnd),mind:exploring(mind,rnd,(from?.12:.45)*(1-t)**1.5+.04),bout:{...LESSON,skill:Array(2).fill(rnd()<.7?1:0)},attack:between(rnd,14,28),defense:Math.round(between(rnd,2,8)),rnd});q.set(mind.q);
   // What she knows is weighed now and then, and the best of it kept: a table that is still learning goes up and down.
   if((i+1)%1000===0&&i>count*.3){const row=await test(300,q,99);if(!best||row.worth>best.worth){best={worth:row.worth,q:Float32Array.from(q)};say([i+1,row]);}}
  }
  q.set(best.q);
  // Then one situation after another, the ones she is in most often first: is another answer better in the same bouts? Kept only if it is.
- const often=[...Array(STATES).keys()].map(s=>({s,n:seen.slice(s*n,s*n+n).reduce((a,b)=>a+b,0)})).filter(row=>row.n>count*.05).sort((a,b)=>b.n-a.n);
- for(let round=0;round<3;round++){let worth=(await test(480,q,200+round)).worth,changed=0;
+ const often=[...Array(STATES).keys()].map(s=>({s,n:seen.slice(s*n,s*n+n).reduce((a,b)=>a+b,0)})).filter(row=>row.n>count*.05).sort((a,b)=>b.n-a.n).slice(0,states);
+ for(let round=0;round<rounds;round++){let worth=(await test(480,q,200+round)).worth,changed=0;
   for(const {s} of often){let b=0;for(let k=1;k<n;k++)if(q[s*n+k]>q[s*n+b])b=k;let top=b;
    for(let k=0;k<n;k++){if(k===b)continue;const was=q[s*n+k];q[s*n+k]=q[s*n+top]+.06;const now=(await test(480,q,200+round)).worth;if(now>worth+.01){worth=now;top=k;changed++;}else q[s*n+k]=was;}}
   say(['round',round,'changed',changed,'of',often.length,worth]);}
  const scale=Math.max(...q.map(Math.abs)),told={};
- fs.writeFileSync(OUT,`// Written by scripts/train-rival.mjs (${count} practice bouts, seed ${seed}): do not edit by hand.\nexport const LEARNED=Object.freeze({scale:${scale.toFixed(5)},table:${JSON.stringify(pack(q,scale))}});\n`);
+ fs.writeFileSync(OUT,`// Written by scripts/train-rival.mjs (${from?'polished: '+count+' more':count} practice bouts, seed ${seed}): do not edit by hand.\nexport const LEARNED=Object.freeze({scale:${scale.toFixed(5)},table:${JSON.stringify(pack(q,scale))}});\n`);
  for(let s=0;s<STATES;s++){let b=0;for(let k=1;k<n;k++)if(q[s*n+k]>q[s*n+b])b=k;(told[DEEDS[b]]??=[]).push(s);}
  console.log('seen',seen.filter(v=>v>30).length+'/'+seen.length,Object.entries(told).map(([k,v])=>k+':'+v.length).join(' '),JSON.stringify(await test(1200,q,7)));
 }
@@ -106,8 +109,9 @@ export async function test(count,table,seed=5,terms={rises:0,skill:[1,1],least:0
  for(const key in out)out[key]=+(out[key]/i).toFixed(3);out.worth=+(out.won*.6-out.fallen*.4+out.taken/230*.6-out.time*.004).toFixed(4);return out;
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
- const [,,what='test',a,b]=process.argv;
+ const [,,what='test',a,b,c]=process.argv;
  if(what==='train')await train(Number(a??12000),Number(b??1));
+ else if(what==='polish')await train(Number(a??4000),Number(c??1),{from:unpack(LEARNED.table,LEARNED.scale),states:Number(b??10),rounds:1});
  else{const n=Number(a??60);console.log('nothing learned',JSON.stringify(await test(n,new Float32Array(STATES*DEEDS.length))));console.log('learned        ',JSON.stringify(await test(n,null)));
   for(const id of ['duel','witch'])for(const [name,hand] of Object.entries(HANDS)){const rnd=dice(7),r=await bout({hand,mind:createMind({random:rnd}),bout:steps[id].bout,rnd});console.log(id,name.padEnd(9),r.over,r.time.toFixed(0)+'s','hp',r.hp,'fallen',r.fallen,'blocked',r.blocked,'evaded',r.evaded,'hit',r.hit);}}
 }

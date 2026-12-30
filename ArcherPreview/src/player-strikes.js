@@ -3,9 +3,12 @@ import { boostSwordStrike } from './equipment-stats.js';
 import {LEGACY_PLAYER_DIMENSIONS} from './player-dimensions.js';
 import {hitScale} from './hit-scale.js';
 import {JUDGMENT_STRIKE} from './player-strike-timings.js';
+import {TAP_BEATS} from './longsword-review/tap-cuts.js';
 // Thrust_Slash's two authored passes are centered left of the actor's forward
 // axis. Aim the whole action once; keep the source pose and real blade intact.
 export const PLAYER_STRIKE_AIM_YAW={attack:25*Math.PI/180};
+// (a cut of the longsword goes through the middle: tap-cuts.js)
+export const strikeAimYaw=(state,cut=null)=>cut?0:PLAYER_STRIKE_AIM_YAW[state]??0;
 export const PLAYER_STRIKES={
   attack:[{id:'thrust',from:.55,to:1.02,damage:18,interruptsBoss:false},{id:'follow-cut',from:1.08,to:1.65,damage:20,interruptsBoss:false,halfWidth:.3}],
   slash:[{id:'cut',from:.38,to:.80,damage:20,interruptsBoss:false,halfWidth:.3}],
@@ -13,6 +16,11 @@ export const PLAYER_STRIKES={
   judgment:[JUDGMENT_STRIKE],
   shieldPush:[{id:'shield-push',from:1.10,to:1.15,damage:10,stun:1.5}],
 };
+// 0.4: the same two taps as cuts of the longsword (result.cut: tap-cuts.js). What they do is told above; when the blade is where the foe is, there (both hits of the second
+// one lie in the one passage of the blade). In the clock of the old clips, which still counts the length of a tap.
+const CLIP={slash:1.5,attack:3};
+export const TAP_STRIKES=Object.freeze(Object.fromEntries(Object.entries(TAP_BEATS).map(([tap,beat])=>[tap,Object.freeze(beat.strikes.map((s,i)=>Object.freeze({id:s.id,from:s.from*CLIP[tap],to:s.to*CLIP[tap],damage:PLAYER_STRIKES[tap][i].damage,interruptsBoss:PLAYER_STRIKES[tap][i].interruptsBoss,halfWidth:.3})))])));
+export const strikesOf=result=>result?.cut?TAP_STRIKES[result.state]:PLAYER_STRIKES[result?.state];
 // 0.3 jump: how far the player's model is lifted above its feet (v03/jump-pose.js). The shield is
 // judged as if on the ground, so an air guard blocks what the same guard blocks standing.
 // 0.2 never sets it (0).
@@ -40,7 +48,7 @@ export class PlayerStrikeSampler{
     const blade=local.map(p=>Vector3.TransformCoordinates(Vector3.FromArray(p),node.getWorldMatrix()).asArray());
     if(lift>0)for(const point of blade)point[1]-=lift;
     const last=this.last?.actionId===result.actionId?this.last:null,from=last?.time??result.clipTime;
-    const strikes=!multiHit&&result.state==='attack'?[{id:'thrust-cut',from:.55,to:1.65,damage:18,interruptsBoss:false}]:PLAYER_STRIKES[result.state];
+    const strikes=!multiHit&&result.state==='attack'?[{id:'thrust-cut',from:.55,to:1.65,damage:18,interruptsBoss:false}]:strikesOf(result);
     const windows=(strikes?.filter(w=>result.clipTime>=w.from&&from<=w.to)||[])
       .map(w=>result.state==='shieldPush'?w:boostSwordStrike(w,attackBonus));
     const at=time=>last&&result.clipTime>from?blade.map((p,k)=>p.map((v,j)=>last.blade[k][j]+(v-last.blade[k][j])*Math.max(0,Math.min(1,(time-from)/(result.clipTime-from))))):blade;

@@ -1,4 +1,5 @@
 import {JUDGMENT_STRIKE} from '../player-strike-timings.js';
+import {TAP_BEATS,TAP_CUTS} from '../longsword-review/tap-cuts.js';
 // Skill menu and combat share these ranks and the ordinary Judgment hit timings.
 //
 // Balance: the wave never hits a foe the same swing already cut in melee, so a foe in front of the
@@ -50,6 +51,10 @@ export const WAVE_SWINGS=Object.freeze({
   burstIndex:i,delay:i*JUDGMENT_STRIKE.interval,
  }))),
 });
+// 0.4: the same taps as cuts of the longsword (result.cut). As many waves with the same damage as ever, each as its hit bites, all along the one way the blade goes (the first of the second tap as narrow as
+// the thrust it stands for).
+export const WAVE_CUTS=Object.freeze(TAP_CUTS.map(cut=>Object.freeze(TAP_BEATS[cut.tap].strikes.map((s,i)=>Object.freeze({window:s.id,at:(TAP_BEATS[cut.tap].land+i*.045)*(cut.tap==='slash'?1.5:3),roll:cut.wave*deg,thrust:cut.tap==='attack'&&i===0})))));
+export const wavesOf=result=>result?.cut?WAVE_CUTS[result.cut.index]:WAVE_SWINGS[result?.state];
 // Flight: speed (m/s), the crescent's half span (m) for a cut and a thrust, the height it settles to
 // above the ground, and the soonest a wave may start ahead of the feet.
 export const WAVE_FLIGHT=Object.freeze({speed:18,span:1.0,thrustSpan:.55,cruise:.9,settle:.08,startMin:.8,startMax:2.8,burst:.14});

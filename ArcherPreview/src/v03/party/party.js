@@ -33,6 +33,7 @@ import {createPartyMount} from './party-mount.js';
 import {createKills} from './party-kills.js';
 import {createHands,handsAsWere} from './party-blow.js';
 import {canStrike} from '../../foe-seen.js';
+import {isLowMeleeTarget} from '../../player-melee-aim.js';
 import {WHISTLE,createClimber} from './party-climb.js';
 import {prepareSwordPrograms} from '../sword-programs.js';
 
@@ -150,7 +151,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
   }),need.includes('joachim')?[getStrokes().then(found=>{strokes=found;}),
    // The longsword he fences with beside the player: the duel's own, on a skeleton nobody sees.
    Promise.resolve(makeFencer({scene:sceneNow,home:world()?.warriorScabbard?.swordHomeInfo??null,base:new URL(BASE+'assets/',doc.defaultView?.location?.href??'http://localhost/'),isCurrent:current,trails:()=>api.swordTrails?.()!==false}))
-    .then(made=>{if(!current()){made?.dispose();return;}fencer=made;duelist=made?createDuelist():null;}).catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] fencer unavailable',error);})]:[]));
+    .then(made=>{if(!current()){made?.dispose();return;}fencer=made;duelist=made?createDuelist({low:isLowMeleeTarget}):null;}).catch(error=>{if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] fencer unavailable',error);})]:[]));
  }
  // His sword's programs, whoever is played and whatever the shadows do later (sword-programs.js). A failure leaves them to the first drawing.
  async function warmSword(current){
@@ -386,8 +387,8 @@ function mood(cue){
 function speak(who,seconds=0,text=null){for(const [,id] of FACED)bodies.get(id)?.record?.living?.speak?.(who===NAMED[id]?seconds:0,null,id==='elena'?null:text);rival?.speak?.(who===NAMED.rika?seconds:0,text);}
 const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.shown&&(id!==active||stageAct&&at&&Math.hypot(body.place.x-at.x,body.place.z-at.z)>.5))fn(body.place.x,body.place.y,body.place.z,SHADE,SHADE,body.yaw);};
  const around={leader,foes:null,alert:false,navigation:null,limit:null,regards:null}; // what the ally looks at, rewritten each frame
- function fenced(foe,{power,heavy,sweep}){
-  const p=foe.actor.position,dx=p.x-ally.self.x,dz=p.z-ally.self.z,d=Math.hypot(dx,dz)||1,result=blowOf(foe,{damage:allyCut(attack(),power),heavy,stun:heavy?.32:.17,force:sweep?4.4:heavy?4.2:2.6,x:dx/d,z:dz/d});
+ function fenced(foe,{power,heavy}){
+  const p=foe.actor.position,dx=p.x-ally.self.x,dz=p.z-ally.self.z,d=Math.hypot(dx,dz)||1,result=blowOf(foe,{damage:allyCut(attack(),power),heavy,stun:heavy?.32:.17,force:heavy?4.2:2.6,x:dx/d,z:dz/d});
   if(result==='hit')sound('sword_hit_flesh',{volume:.34,rate:.95+Math.random()*.12,position:p});
  }
  // She turns back or runs up to him: he steps aside, past her shoulder, before their sleeves meet (user 2026-12-25: they went through each other).
@@ -409,8 +410,8 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   fencing=out.gait==='duel'&&!!fencer&&!!duelist;
   const blade=PARTY[allyId].style==='blade';
   if(fencing){
-   allyStroke=null;const now=duelist.state,moving=duelist.cutting;
-   if(moving&&now.strikeId!==cutId){cutId=now.strikeId;const heavy=(now.transition?.powerTier??1)>=3;sound(heavy?'v04_sword_heavy':'v04_sword_swing',{volume:heavy?.34:.3,rate:(heavy?1:.98)+Math.random()*.14,position:body.place});}
+   allyStroke=null;
+   if(duelist.loud&&duelist.stroke!==cutId){cutId=duelist.stroke;const heavy=duelist.heavy;sound(heavy?'v04_sword_heavy':'v04_sword_swing',{volume:heavy?.34:.3,rate:(heavy?1:.98)+Math.random()*.14,position:body.place});}
    duelist.blows(b?.encounters,ally.self,struck,fenced);
   }else if(out.act==='strike'&&strokes){
    const cut=strokes.cuts[Math.floor(Math.random()*strokes.cuts.length)];allyStroke={cut,target:out.target,hit:false};strokeAt=0;ally.hold(cut.seconds*.92);body.stroke(cut.write,{restart:true});placeSword(true);sound('v04_sword_swing',{volume:.3,rate:.94+Math.random()*.12,position:actor.position});
@@ -426,7 +427,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    if(s.cut){
     const u=strokeAt/s.cut.seconds;if(u>.18&&u<.55&&s.target?.active){const p=s.target.actor.position,gap=Math.hypot(p.x-ally.self.x,p.z-ally.self.z)-(s.target.radius??.5);if(gap>.95)ally.lunge(Math.min(gap-.95,dt*2.6),nav,limit);}
     if(!s.hit&&strokeAt>=s.cut.hit){s.hit=true;const foe=s.target;if(foe?.active&&foe.brain?.hp>0){const p=foe.actor.position,dx=p.x-ally.self.x,dz=p.z-ally.self.z,d=Math.hypot(dx,dz)||1;if(d<2.1+(foe.radius??.5)){const result=blowOf(foe,{damage:allySwing(attack(),s.cut.power),heavy:false,stun:.16,x:dx/d,z:dz/d});if(result==='hit')sound('boss_hit',{volume:.26,rate:1.06,position:p});}}}
-    if(strokeAt>=s.cut.seconds)allyStroke=null;
+    sword?.edge?.(s.cut.edge?.(strokeAt)??null,Math.min(strokeAt,s.cut.seconds-strokeAt)/.14);if(strokeAt>=s.cut.seconds)allyStroke=null;
    }else{
     const lead=(s.cast.at-s.cast.from)/s.cast.rate;
     if(!s.hit&&strokeAt>=lead){s.hit=true;const yaw=ally.self.yaw;if(s.bless)bless();
@@ -435,6 +436,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
     if(strokeAt>=(s.cast.end-s.cast.from)/s.cast.rate)allyStroke=null;
    }
   }
+  if(!allyStroke?.cut)sword?.edge?.(null);
   if(performing?.id===allyId){/* its own clip runs */}
   else if(!allyStroke&&!fencing){
    const drawn=blade&&(inFight||!!ally.focus);if(blade)placeSword(drawn);
@@ -669,7 +671,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
     const other=bodies.get(allyId);other.show(enabled);
     if(fencing&&enabled){
      const at=ally.self,foe=ally.target?.actor?.position,y=heightAt(at.x,at.z);if(foe)aim.set(foe.x,y,foe.z);else aim.set(at.x+Math.sin(at.yaw)*2,y,at.z+Math.cos(at.yaw)*2);
-     fencer.pose(dt,{state:duelist.state,x:at.x,y,z:at.z,yaw:at.yaw,aim,walk:duelist.walk});other.follow(fencer.asset);other.pose(dt,{carrier:fencer.root});sword?.follow(fencer.sword);fencer.trail(dt,duelist.state);
+     fencer.pose(dt,{state:duelist.state,cut:duelist.blow,x:at.x,y,z:at.z,yaw:at.yaw,aim,walk:duelist.walk});other.follow(fencer.asset);other.pose(dt,{carrier:fencer.root});sword?.follow(fencer.sword);fencer.trail(dt);
     }else{fencer?.rest();other.pose(dt);}
    }
   }

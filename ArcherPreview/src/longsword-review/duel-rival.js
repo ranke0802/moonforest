@@ -28,6 +28,10 @@ export const guardName = (id, fallback = 'side') => t('spar.guard.' + (GUARDS[id
 const cutName = state => state.tapAttack ? t(state.tapState === 'slash' ? 'spar.cut.first' : 'spar.cut.second')
   : state.transition?.arcStyle === 'thrust' ? t('spar.cut.thrust')
     : t('spar.cut.line', { from: guardName(state.fromGuard, 'blade'), to: guardName(state.toGuard) });
+// What a plain hit is to a guard: a light blow from the side its cut comes from (tap-cuts.js `zone`; the one who cuts, his own right and left); it breaks no guard and slips past none for the
+// way it goes (told as out of the middle). Behind a shield, the old one-handed clips: first from the right above, then from the left above.
+const TAP_BLOW = Object.freeze(Object.fromEntries(['high_right', 'high_left', 'low_right', 'low_left'].map(zone => [zone, Object.freeze({ kind: 'tap', attackZone: zone, poiseDamage: 16 })])));
+const tapBlow = state => TAP_BLOW[state.tapCut?.zone ?? (state.tapState === 'slash' ? 'high_right' : 'high_left')];
 // The two blows that break a guard: Zwerch to Zwerch, and Vom Tag to Alber.
 const breakerName = matchup => t(matchup.reason === 'zwerch_cross_blows_blade' ? 'spar.cut.zwerch' : 'spar.cut.fall');
 
@@ -1202,7 +1206,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
             rState.currentGuard,
             playerState.tapAttack ? 'zwerch_hub' : playerState.fromGuard,
             playerState.tapAttack ? 'pflug_left' : playerState.toGuard,
-            playerState.tapAttack ? { kind: 'tap', attackZone: 'high_right' } : playerState.transition
+            playerState.tapAttack ? tapBlow(playerState) : playerState.transition
           )
         : { outcome: 'bypass', deflectToGuard: null, staggerSec: 0, reason: rivalWindupBreakable ? 'counter_interrupt' : (rState.mode === 'lever_deflect' ? 'staggered_open' : 'unarmed') };
 
@@ -1394,7 +1398,7 @@ export function createDuelRival({ clipDurations = { slash: 1.08, attack: 1.50 },
             playerState.currentGuard,
             rState.tapAttack ? 'zwerch_hub' : rState.fromGuard,
             rState.tapAttack ? (rState.tapState === 'slash' ? 'pflug_left' : 'pflug_right') : rState.toGuard,
-            rState.tapAttack ? { kind: 'tap', attackZone: rState.tapState === 'slash' ? 'high_right' : 'high_left', poiseDamage: 16 } : rState.transition
+            rState.tapAttack ? tapBlow(rState) : rState.transition
           )
         : { outcome: 'bypass', deflectToGuard: null, staggerSec: 0, reason: playerWindupBreakable ? 'counter_interrupt' : (playerState.mode === 'lever_deflect' ? 'staggered_open' : 'unarmed') };
 

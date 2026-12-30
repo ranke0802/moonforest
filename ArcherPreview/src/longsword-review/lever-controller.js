@@ -3,6 +3,7 @@
 // Core Mechanics (User-verified design):
 //   - Short Left-Click / Button Tap (< 0.14s & < 12px): runs the EXACT in-game 1-2 normal combo
 //     (1st hit: `slash` @ 1.8x -> 2nd hit: `attack` @ 2.88x, 0.8s combo grace + input buffering!).
+//     With both hands on the hilt these are the four cuts of tap-cuts.js, one after the other.
 //   - Hold (>= 0.14s) OR Drag (>= 12px): enters two-handed Longsword Guard stance.
 //   - 8 Outer Directions = 8 Defensive Guards (Leger):
 //       12: Vom Tag | 1-2: Right Ochs | 3: Right Zwerch | 4-5: Right Pflug
@@ -18,6 +19,7 @@
 //     NOT accidentally cancel into hub! A short hub-dwell filter ignores quick center pass-throughs!).
 
 import { classifyTransition, GUARD_SECTORS, GUARDS } from './meisterhau-data.js';
+import { nextTapCut, TAP_BEATS, TAP_CUTS } from './tap-cuts.js';
 import { V2_ATTACK_BASE_RATE, V2_COMBO, V2_COMBO_GRACE, V2_MOTION_DEFAULTS } from '../warrior-v2.js';
 
 export const LEVER_CONFIG = Object.freeze({
@@ -116,7 +118,8 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
 
   // 'all': the eight guards of the longsword. 'heavy': the five striking stances of sword and shield.
   let classify = classifyLeverSector;
-  function setGuardSet(set) { classify = set === 'heavy' ? classifyHeavySector : classifyLeverSector; }
+  let twoHanded = true;
+  function setGuardSet(set) { twoHanded = set !== 'heavy'; classify = twoHanded ? classifyLeverSector : classifyHeavySector; }
   function sectorOf(nx, ny, current, enterR, returnR) {
     const rest = restGuard?.() ?? null;
     if (!rest) return classify(nx, ny, current, enterR, returnR);
@@ -166,6 +169,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
 
   // In-game identical 1-2 Normal Attack Combo state (matches WarriorV2Controller!)
   let tapComboIndex = 0;       // 0 -> 'slash' (1타), 1 -> 'attack' (2타)
+  let tapCut = null;           // which of the four cuts it is (tap-cuts.js); null behind a shield: the old one-handed clips
   let tapState = 'slash';      // 'slash' | 'attack'
   let tapClipTime = 0;
   let tapQueued = false;
@@ -198,6 +202,9 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
     tapRate: V2_ATTACK_BASE_RATE,
     tapActiveHit: false,
     tapActionId: 0,
+    tapCut: null,              // the cut (its guards and the zone it comes from), kept until the chain is over
+    tapShare: 0,               // 0..1 of this hit
+    tapHolds: false,           // the guard it ended in is held for the next one
     // Lever UI telemetry
     leverActive: false,
     leverNx: 0,
@@ -226,7 +233,8 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
 
   function startTapComboHit() {
     const kind = V2_COMBO[tapComboIndex % V2_COMBO.length]; // 'slash' -> 'attack'
-    tapComboIndex = (tapComboIndex + 1) % V2_COMBO.length;
+    tapCut = twoHanded ? nextTapCut(tapComboIndex > 0 && tapCut ? tapCut.index : -1) : null;
+    tapComboIndex = (tapComboIndex + 1) % TAP_CUTS.length;  // (four cuts; the two hits take turns in them)
     tapState = kind;
     tapClipTime = 0;
     tapQueued = false;
@@ -777,6 +785,17 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
     return beginGuardTransition(guardId, moveRight, moveFwd, inBind, defensiveOnly);
   }
 
+  // At once in this guard: somebody else has brought the sword there (a cut of the normal attack that is not run in here: v03/party/party-duelist.js).
+  function standIn(guardId) {
+    if (!GUARDS[guardId]) return false;
+    fromGuard = currentGuard = guardId; queuedGuard = null; activeTransition = classifyTransition(guardId, guardId);
+    mode = 'lever_hold'; modeTime = holdClock = guardChangeAge = strikeCooldown = 0; enterWeight = 1; releasePending = false; stanceGraceRemain = 0;
+    stepTotalFwd = stepTotalRight = stepPrevProgress = 0;
+    snapshot.mode = mode; snapshot.active = true; snapshot.weight = snapshot.phase = 1; snapshot.fromGuard = snapshot.toGuard = snapshot.currentGuard = guardId; snapshot.transition = activeTransition;
+    snapshot.activeCut = false; snapshot.holdClock = snapshot.stepDeltaFwd = snapshot.stepDeltaRight = 0;
+    return true;
+  }
+
   function triggerTapAttack() {
     if (mode === 'tap_combo') { tapQueued = true; return; }
     if (mode === 'idle') startTapComboHit();
@@ -890,6 +909,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
     tapComboIndex = 0;
     tapQueued = false;
     tapComboGrace = 0;
+    tapCut = null;
     stepTotalFwd = 0; stepTotalRight = 0; stepPrevProgress = 0;
     holdClock = 0;
     guardChangeAge = 99;
@@ -981,8 +1001,9 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
       tapRate = V2_ATTACK_BASE_RATE * (V2_MOTION_DEFAULTS[tapState] ?? 1);
       tapClipTime += h * tapRate;
       const frac = clamp(tapClipTime / Math.max(0.1, dur), 0, 1);
-      // In-game active blade windows: slash (~0.26..0.68), attack (~0.20..0.72)
-      tapActiveHit = tapState === 'slash' ? (frac >= 0.24 && frac <= 0.68) : (frac >= 0.18 && frac <= 0.74);
+      // In-game active blade windows: slash (~0.26..0.68), attack (~0.20..0.72); of the longsword's cuts: while the blade goes through
+      const hit = tapCut ? TAP_BEATS[tapState].hit : null;
+      tapActiveHit = hit ? (frac >= hit[0] && frac <= hit[1]) : tapState === 'slash' ? (frac >= 0.24 && frac <= 0.68) : (frac >= 0.18 && frac <= 0.74);
 
       if (tapClipTime >= dur) {
         if (tapQueued) {
@@ -990,8 +1011,8 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
         } else {
           mode = 'idle';
           modeTime = 0;
-          tapComboGrace = tapState === 'slash' ? V2_COMBO_GRACE : 0;
-          if (tapState !== 'slash') tapComboIndex = 0;
+          tapComboGrace = tapState === 'slash' || tapCut ? V2_COMBO_GRACE : 0;
+          if (tapState !== 'slash' && !tapCut) tapComboIndex = 0;
         }
       }
     } else if (mode === 'lever_enter') {
@@ -1183,6 +1204,9 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
     snapshot.tapRate = V2_ATTACK_BASE_RATE * (V2_MOTION_DEFAULTS[tapState] ?? 1);
     snapshot.tapActiveHit = tapActiveHit;
     snapshot.tapActionId = tapActionId;
+    snapshot.tapCut = tapCut;
+    snapshot.tapShare = clamp(tapClipTime / Math.max(0.1, durations[tapState] ?? 1.08), 0, 1);
+    snapshot.tapHolds = !!tapCut && mode === 'idle' && tapComboGrace > 0;
     snapshot.leverActive = pressed && (mode === 'lever_enter' || mode === 'lever_hold' || mode === 'lever_move');
     snapshot.leverNx = leverNx;
     snapshot.leverNy = leverNy;
@@ -1219,6 +1243,7 @@ export function createLeverController({ clipDurations = { slash: 1.08, attack: 1
     triggerThrust,
     beginWrestleThrow,
     beginNeckExecution,
+    standIn,
     triggerTapAttack,
     arrestIntoClash,
     applyDeflect,

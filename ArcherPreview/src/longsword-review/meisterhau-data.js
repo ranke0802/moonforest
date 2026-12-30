@@ -150,7 +150,11 @@ export const GUARDS = Object.freeze({
   }),
 
   // 6 o'clock: Alber (Fool's Guard) — upright inviting stance, hands lowered cleanly to hip/thigh level
-  // with relaxed downward-angled arms, point lowered ~42 deg toward the ground inviting an overhead cut!
+  // with relaxed downward-angled arms, point lowered toward the ground inviting an overhead cut!
+  // edge: the true edge looks at the ground, back and quillon up (author 2026-12-30: "검 면을 아래로 두는게 아니라 검 날을 아래로"; before, the flat did).
+  // placed: the edge its cuts are worked out with, as ever: hilt and point go where they always went, so that no blow changes.
+  // rest: where hilt and point are while the guard is held, seen from the hips (30 deg down, the hilt 12 cm lower than its cuts set out from and end at: with the
+  // edge down no body can hold it up there); run: in the In-Stance sprint. longsword-biomechanics.js evalGuardPose, layBlade; the arms: sword-arm-routes.js.
   alber: Object.freeze({
     ...GUARD_SECTORS[4],
     isHub: false,
@@ -158,7 +162,9 @@ export const GUARDS = Object.freeze({
     defendsLabel: '공격 전용 (방어 불가)',
     guard:  [-0.04, 0.34,  0.02],
     blade:  [-0.66, 0.75,  0.00],
-    edge:   [-0.28, -0.25, -0.93],
+    edge:   [-0.75, -0.66,  0.00],
+    placed: [-0.28, -0.25, -0.93],
+    rest:   Object.freeze({ guard: [-0.126, 0.454, 0.00], blade: [-0.500, 0.866, 0.00], run: Object.freeze({ guard: [-0.120, 0.300, 0.00], blade: [-0.469, 0.883, 0.00] }) }),
     poleR:  [-0.80, 0.18,  0.57],
     poleL:  [-0.80, 0.18, -0.57],
     hips:   { drop: 0.078, fwd: 0.03, right: 0.00, yaw: 0.10, pitch: 0.06, roll: 0.00 },

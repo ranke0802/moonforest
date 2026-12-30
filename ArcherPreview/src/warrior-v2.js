@@ -45,6 +45,9 @@ export class WarriorV2Controller {
     // Tap chain and per-step stamina override (an edition may lengthen the chain).
     this.combo=V2_COMBO;this.comboCost=null;this.greatAttackLevel=0;
     this.swordWaveLevel=0;
+    // 0.4: with the longsword a tap is one of four cuts from guard to guard (longsword-review/tap-cuts.js). (kind,action) => its row, or null for the clip of that name.
+    // The rules (which hit, its breath, damage and length) stay with the kind.
+    this.cutOf=null;
     // 0.3 (story.js sets it): a heavy that filled behind another motion fires only while still held.
     this.heldHeavyOnly=false;
     // 0.3 (v03/warrior-jump.js): enableJump() gives the controller a jump; 0.2 never does.
@@ -117,12 +120,14 @@ export class WarriorV2Controller {
       if(!this.spendStamina('slash',this.comboCost?.slash))return false;
       this.jump.airSlashUsed=true;this.lastAttack='slash';this.comboRemaining=0;
       this.action={id:++this.serial,state:'slash',time:0,elapsed:0,hitStop:0,air:true};
+      this.action.cut=this.cutOf?.('slash',this.action)??null;
       return true;
     }
     kind??=this.combo[this.attackIndex%this.combo.length];
     if(!this.spendStamina(kind,normal?this.comboCost?.[kind]:undefined))return false;
     if(normal)this.attackIndex++;
     this.lastAttack=kind;this.comboRemaining=0;this.action={id:++this.serial,state:kind,time:0,elapsed:0,hitStop:0};
+    if(normal)this.action.cut=this.cutOf?.(kind,this.action)??null;
     if(!normal&&kind==='judgment'&&Number.isInteger(this.greatAttackLevel)&&this.greatAttackLevel>0){
       // A heavy buffered behind another action can already have received its keyup.
       // Let go within the gauge's first third before it could start: an ordinary Judgment (no cast).
@@ -181,7 +186,7 @@ export class WarriorV2Controller {
     if(!force&&['judgment','dodge','plunge'].includes(this.action?.state))return false;
     const buffered=!force&&reason!=='blocked'?this.heavyIntent():null;
     if(this.jump?.airborne||this.jump?.plunge)this.jump.interrupt('hit');
-    this.hitPose={state:this.action?.state??this.state,clipTime:this.action?.time??this.time};
+    this.hitPose={state:this.action?.state??this.state,clipTime:this.action?.time??this.time,cut:this.action?.cut??null,cutId:this.action?.id??null};
     this.cancelAttack();this.staggerRemaining=Math.max(this.groggy?this.staggerRemaining:0,duration);this.staggerLocked=reason==='blocked';
     // Keep the physical hold and completed heavy through ordinary recovery.
     // Forced knockdown/capture, blocked attacks and lost focus still cancel it.
@@ -533,7 +538,7 @@ export class WarriorV2Controller {
     const moving=this.state==='run'||backpedalReq;
     const speed=this.state==='run'?this.runSpeed*magnitude*playbackRate:backpedalReq?backpedalSpeed(this.runSpeed,this.walkSpeedFactor,magnitude,{peaceful:!!input.backpedalPeaceful}):0;
     return {state:this.state,clipTime:this.action?.time??this.time,timeScale:playbackRate,moving,backpedaling:backpedalReq,speed,
-      loop:!this.action,greatAttack:this.action?.greatAttack,actionId:this.action?.id??null,actionElapsed:this.action?.elapsed??0,hitStopped,chargeProgress:this.chargeProgress,
+      loop:!this.action,greatAttack:this.action?.greatAttack,actionId:this.action?.id??null,cut:this.action?.cut??null,actionElapsed:this.action?.elapsed??0,hitStopped,chargeProgress:this.chargeProgress,
       guarding:this.guarding,shieldPending:this.shieldPending,
       rollFrom,rollTo,movementDt:idleDt,blendDuration:this.state==='dodge'?.06:this.state==='idle'?.24:.16,events:[]};
   }

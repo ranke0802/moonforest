@@ -927,7 +927,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
  function apply(context={}){try{const done=solve(context);if(applied&&settle?.ready){settle.keep(!walkUp);settle.apply(1,HOLDS);}return done;}finally{walkUp=true;keepWalking(true);}}
  // Where this pose would have the shield had her left arm come into it as given (shield-judge.js: how a blow is judged). The same pose once more over that
  // arm, no time passing; read() looks, then everything is as it was. left: [{node, now, came}], now: the arm as its clips have it. False: not this pose's doing.
- const heldQuats=touchedBones.map(()=>new Quaternion()),shownQuats=touchedBones.map(()=>new Quaternion()),shownSword={pos:new Vector3(),rot:new Quaternion(),scale:new Vector3()},lastContext={dt:0,state:'idle',moving:false,sprinting:false};
+ const heldQuats=touchedBones.map(()=>new Quaternion()),shownQuats=touchedBones.map(()=>new Quaternion()),shownSword={pos:new Vector3(),rot:new Quaternion(),scale:new Vector3()},lastContext={dt:0,state:'idle',moving:false,sprinting:false,yields:0};
  let judging=false;
  function judge(left,same,read){
   if(!applied)return false;for(const {node,now} of left){const i=touchedBones.indexOf(node);if(i<0||!same(savedQuats[i],now))return false;}
@@ -940,7 +940,7 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   return true;
  }
  function solve(context){
-  if(!judging){lastContext.state=context.state??'idle';lastContext.moving=!!context.moving;lastContext.sprinting=!!context.sprinting;}
+  if(!judging){lastContext.state=context.state??'idle';lastContext.moving=!!context.moving;lastContext.sprinting=!!context.sprinting;lastContext.yields=context.yields??0;}
   const dt=Number.isFinite(context.dt)?Math.max(0,Math.min(0.1,context.dt)):0;
   const enabled=context.enabled!==false;
   const state=context.state??'idle';
@@ -1270,8 +1270,9 @@ export function createScabbardStance({scene,actor,nodes=null,sword=null,shield=n
   }
 
   // ---------------- 2. CENTERED KNIGHT'S COMBAT-IDLE GUARD ----------------
+  // (yields: how much of her the longsword held in both hands has already, v03-longsword-runtime.js: this stands under it on the way up and down)
   if(combatGuardWeight>1e-4){
-   const gw=smooth(combatGuardWeight);
+   const gw=smooth(combatGuardWeight)*(1-clamp01(context.yields??0));
    // Unwind half of Idle_02's sideways right twist (+14 deg) so chest & sword frame the centerline!
    rotateSpine(0.24*gw,0,0);
    if(neck)rotateBoneWorld(neck,vUp,-0.15*gw);

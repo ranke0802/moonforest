@@ -3,26 +3,16 @@
 // an elbow was wrung by more than 40 degrees in 85% of these frames and turned over within a thirtieth of a second in one of five.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ArcRotateCamera,Matrix,NullEngine,Scene,Vector3} from '@babylonjs/core';
+import {ArcRotateCamera,NullEngine,Scene,Vector3} from '@babylonjs/core';
 import {createLongswordBiomechanics} from '../src/longsword-review/longsword-biomechanics.js';
-import {HINGES,bonesOf} from '../src/v03/joint-settle.js';
 import {createDirectCastWorld} from '../src/v03/cast-direct.js';
 import {createPartyBody} from '../src/v03/party/party-body.js';
 import {bareCast} from './helpers/cast-rig.js';
 import {createWarriorRig} from './helpers/warrior-rig.js';
 import {GUARD_IDS,runCleanCuts,runMoreSwordStates,runSwordStates} from './helpers/sword-pose-run.js';
-import {createMeter,flips,over,plain} from './helpers/joint-angles.js';
+import {flips,over} from './helpers/joint-angles.js';
+import {meterOf} from './helpers/warrior-meter.js';
 
-function meterOf(rig){
- const bones=bonesOf(rig.container),nodes=[],index=new Map(),bind=new Map();
- for(const bone of rig.container.skeletons[0].bones){const node=bone.getTransformNode?.()??bone._linkedTransformNode;if(node)bind.set(node,Matrix.Invert(bone.getAbsoluteInverseBindMatrix()));}
- const visit=node=>{if(index.has(node))return index.get(node);const up=bind.has(node.parent)?visit(node.parent):-1;index.set(node,nodes.length);nodes.push({node,name:node.name,parent:up,bind:Array.from(bind.get(node).m)});return nodes.length-1;};
- for(const {node} of bones)visit(node);
- // Where a finger ends (no skin hangs from it): as it lies on its parent.
- for(const node of rig.nodes)if(/Hand(Thumb|Index|Middle|Ring|Pinky)4$/.test(node.name)&&!index.has(node)&&index.has(node.parent)){const up=index.get(node.parent),q=node.rotationQuaternion;nodes.push({node,name:node.name,parent:up,bind:Array.from(Matrix.Compose(node.scaling,q,node.position).multiply(Matrix.FromArray(nodes[up].bind)).m)});index.set(node,nodes.length-1);}
- const [l,r]=HINGES.warrior,meter=createMeter(nodes,{flexTo:{L:l,R:r}}),world=i=>nodes[i].node.getWorldMatrix().m;
- return {settle(){for(const row of nodes)row.node.computeWorldMatrix(true);},measure:()=>meter.measure(world),turns:()=>meter.turns(world)};
-}
 function stage(t){const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>{scene.dispose();engine.dispose();});scene.useRightHandedSystem=true;scene.activeCamera=new ArcRotateCamera('c',0,1,5,Vector3.Zero(),scene);return scene;}
 async function swordsman(scene,name,arms){const rig=await createWarriorRig(scene,name),bio=createLongswordBiomechanics({scene,actor:rig.root,nodes:rig.nodes,applyInitialScale:false,arms});bio.setSwordScale(1.15);return {rig,bio,pose(context){bio.restore();rig.animator.update(1/60);rig.root.computeWorldMatrix(true);bio.apply(context);}};}
 const clip=one=>name=>one.rig.animator.transition(name,{loop:true,blendDuration:.12});
@@ -33,9 +23,8 @@ const ARM=/^[LR]\.(wrist|foreTwist|twist|elbow|clavicle)/,NOT_HELD=/^(one hand|t
 const LIMIT=[['wristFlex',.01],['wristSide',.08],['twistAtElbow',.075],['twistAtWrist',.08],['foreTwist',.48],['elbow',.015],['elbowSide',.001],['clavicle',.05],['knee',.03],['kneeSide',.01]],TURNS=.14;
 // Degrees beyond its limit in a guard that is held.
 const HELD={
- // Palms up under a hilt that stands before the belly, point down: a forearm turns 90 degrees palm up, and the sword is held where it always was (before: 173 and 175 degrees). Neither wrist nor skin
- // is beyond its limit; the turn is shared by elbow and wrist.
- alber:{'L.foreTwist':46,'R.foreTwist':24},
+ // Palms up under a hilt that stands before the belly, point down: since 2026-12-30 it rests lower and the edge looks down (v04-alber-edge.test.js); before, 46 and 24 over.
+ alber:{'R.foreTwist':4},
  zwerch_hub:{'L.foreTwist':14},pflug_left:{'R.foreTwist':6},zwerch_left:{'R.foreTwist':3},ochs_left:{'R.foreTwist':9},
 };
 // Cuts whose wrist goes beyond 68 degrees for a moment, and how far (before 2026-12-26: 111). Into and out of Vom Tag the hilt runs along the forearm, back over the shoulder: turning the hand
