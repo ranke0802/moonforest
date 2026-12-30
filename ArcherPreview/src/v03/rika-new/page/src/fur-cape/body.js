@@ -37,9 +37,14 @@ export function createBody({rods,skirt,hold,joints,yoke=null}){
      // and on a raised one it lies, there is no air between
      const far=(least-.012*scale)*g.near*u;if(far>0){a-=qx*far;b-=qy*far;d-=qz*far;}}
     H[o]=X+(a-X)*k;H[o+1]=Y+(b-Y)*k;H[o+2]=Z+(d-Z)*k;}},rest,holds,
-  // the middle of the neck line in THIS picture
-  neck(M,o){o[0]=o[1]=o[2]=0;for(let i=0;i<C;i++){one(i,M,v,0);for(let e=0;e<3;e++)o[e]+=v[e]/C;}return o;},
+  // the middle of the neck line in THIS picture (hold.middle: the place from which the falls are told, whatever the line itself does)
+  neck(M,o){if(hold.middle!=null){one(hold.middle,M,o,0);return o;}o[0]=o[1]=o[2]=0;for(let i=0;i<C;i++){one(i,M,v,0);for(let e=0;e<3;e++)o[e]+=v[e]/C;}return o;},
   // right, left: how far that arm is lifted out of the thrown-back cape (0 … 1): then the yoke lies on the ridge of the shoulder; aim: where the rows after it lie then; shut: the yoke as it lies closed
   pins(M,out,right,left,aim,shut=null){const w=C-2;for(let i=0;i<fixed;i++){one(i,M,out,i*3);if(i>=C&&i<C+w){if(shut){const o=i*3,q=o-C*3;shut[q]=out[o];shut[q+1]=out[o+1];shut[q+2]=out[o+2];}const g=i-C<w/2?right:left;if(g>.002){one(fixed+i-C,M,v,0);const o=i*3;out[o]+=(v[0]-out[o])*g;out[o+1]+=(v[1]-out[o+1])*g;out[o+2]+=(v[2]-out[o+2])*g;}}}
-   for(let i=0;i<w;i++)if((i<w/2?right:left)>.002)for(let r=1;r<hold.ridge;r++)one(fixed+w*r+i,M,aim,(w*(r-1)+i)*3);return out;}};
+   if(hold.middle!=null)even(out,shut,w);for(let i=0;i<w;i++)if((i<w/2?right:left)>.002)for(let r=1;r<hold.ridge;r++)one(fixed+w*r+i,M,aim,(w*(r-1)+i)*3);return out;}};
+ // Collar and yoke lie round her neck evenly, a little higher behind, however chest and shoulders lean: most of a slant to one side is taken out of them, and half of what they are lower or higher behind than that (upwards and downwards only;
+ // in front, where the brooch closes them, they stay with her chest). On the ground, rolling, nothing of it.
+ function even(o,shut,w){const mid=C>>1,a=(C-1-LEVEL.side)*3,b=LEVEL.side*3,e=(C-1)*3,m=mid*3,vx=o[a]-o[b],vy=o[a+1]-o[b+1],vz=o[a+2]-o[b+2],fx=(o[0]+o[e])*.5,fy=(o[1]+o[e+1])*.5,fz=(o[2]+o[e+2])*.5,ux=o[m]-fx,uy=o[m+1]-fy,uz=o[m+2]-fz,h=Math.sqrt(vx*vx+vz*vz)+1e-6,g=Math.sqrt(ux*ux+uz*uz)+1e-6,k1=LEVEL.roll*smooth(.6,.9,h/Math.sqrt(h*h+vy*vy))*vy/h,k2=LEVEL.back*smooth(.6,.9,g/Math.sqrt(g*g+uy*uy))*(LEVEL.high-uy/g),cx=(o[a]+o[b])*.5,cz=(o[a+2]+o[b+2])*.5;
+  for(let i=0;i<C+w;i++){const q=i*3,s=((o[q]-cx)*vx+(o[q+2]-cz)*vz)/h,t=((o[q]-fx)*ux+(o[q+2]-fz)*uz)/g;let by=(t>0?t*k2:0)-s*k1*smooth(-.02,.4,t/g);if(shut&&i>=C)shut[q-C*3+1]=o[q+1]+by;/* (for the fur: which way it lies) */if(i>=C&&by<0)by*=LEVEL.down;/* (the yoke lies on her shoulders: it is not pressed into them) */o[q+1]+=by;}}
 }
+export const LEVEL=Object.freeze({side:9,roll:.65,back:.5,high:.18,down:.2});
