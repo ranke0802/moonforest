@@ -8,7 +8,7 @@
 //  - EVERY seconds of the told time are over,   - the lens has moved so far that something in the picture may stand more than MOST of a point beside its place,
 //  - a piece of it has come, gone, moved or been painted over, or a switch of the look has changed,   - the picture has another size, or the graphics chip has lost everything,
 //  - somebody has gone on by more than a step in a run: his shadow lies on the land,   - a quarter of a second has gone by on the wall, whatever the game tells of the time (a menu lies over it and something in it was changed).
-// IN STRIPS (strips 3, the way of the phones): a picture in which the whole land is drawn costs its full price, the others less than half of it, and where the dear one does not fit into a sixtieth of a second the cheap ones do not help. So the land
+// IN STRIPS (strips 3, the ordinary way): a picture in which the whole land is drawn costs its full price, the others less than half of it, and where the dear one does not fit into a sixtieth of a second the cheap ones do not help. So the land
 // is cut into three upright strips, each with a small picture of its own, and in every picture one of them is drawn anew, the oldest, into a target no wider than itself (a chip that draws in tiles has a third of them to go through); then all three
 // are put down. Every picture costs about the same, nothing is older than two pictures. In a storm, with a lens that drifts and on a slow phone it is two halves. A strip that is not right any more (a piece of it has gone, the lens has moved too far)
 // is not waited for: what cannot be put down is drawn straight into the picture, as ever, so also then no picture costs much more than the usual one.
@@ -28,6 +28,7 @@ import {SmartArray} from '@babylonjs/core/Misc/smartArray.js';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
+import {WALK,createWalk} from './kept-walk.js';
 
 export const KEPT=Object.freeze({every:.042,most:1/2,calm:6,still:30,samples:4,
  // a storm bends the grass before the lens by some points in a picture: then the land is drawn for every second one. (gust: sky-light.js, 0..1)
@@ -42,6 +43,8 @@ export const KEPT=Object.freeze({every:.042,most:1/2,calm:6,still:30,samples:4,
  // strips: told seconds between two of them (one in every picture at sixty a second, one in every second at a hundred and twenty); halves instead of thirds when a picture takes longer than slow, in a storm, and when a third two pictures old
  // would lie more than finer of a point beside its place (a phone's points are a third as large as a computer's)
  turn:.010,slow:.0215,finer:.75,
+ // on the way (kept-walk.js): a share of the picture's width that things may have gone at most since the land was drawn, else it is drawn anew
+ lost:.2,
  // the three behind everything are drawn before all else that is clear (sky.js, mountain-backdrop.js: alphaIndex -1000000, -500, -480; the water comes at -400)
  behind:-480,
  // the painted wood is a ring round the map's middle (mountain-backdrop.js: 142 m on the plains, 96 in the village, 84 in the forest): who stands within this share of it stands before it. Is somebody farther out, everything is drawn as ever
@@ -49,12 +52,14 @@ export const KEPT=Object.freeze({every:.042,most:1/2,calm:6,still:30,samples:4,
 // The address: reuse=0 (or fast=0) turns it off for good, then not even the chip is asked; reuse=1 the whole land by turns, reuse=3 in strips, on whatever machine. (Read here: the lab's page has no fast-switch.js.)
 const said=()=>{try{const q=new URLSearchParams(globalThis.location?.search??'');return q.get('reuse')??(q.get('fast')==='0'?'0':'');}catch{return '';}};
 const refused=()=>said()==='0';
-/** 0: off, 1: the whole land in every third picture (a computer), 3: a strip of it in every picture (a phone). */
-export const keptWay=(touch=false,word=said())=>word==='0'?0:word==='1'?1:word==='3'?3:touch?3:1;
+/** 0: off, 1: the whole land in every third picture, 3: a strip of it in every picture: the ordinary way everywhere (phones since 20:55, computers since 21:10 on 30 December, when both had been compared with the usual picture, point by point). */
+export const keptWay=(word=said())=>word==='0'?0:word==='1'||word==='2'?1:3;
+/** Whether the land is carried on while the lens moves (kept-walk.js): a trial, reuse=2. */
+export const walkWanted=(word=said())=>word==='2';
 // LOOK_AS_IT_IS: whoever puts something at the end of every program (colour, noise: sky-done.js) leaves this one alone: the kept picture has it already.
 const VERTEX='precision highp float;attribute vec2 position;void main(){gl_Position=vec4(position,0.,1.);}';
 const FRAGMENT='#define LOOK_AS_IT_IS\nprecision highp float;precision highp int;uniform highp sampler2D landColour;uniform highp sampler2D landDepth;uniform highp float landAt;void main(){ivec2 p=ivec2(gl_FragCoord.xy)-ivec2(int(landAt),0);gl_FragColor=texelFetch(landColour,p,0);gl_FragDepth=texelFetch(landDepth,p,0).r;}';
-const LISTS=['_opaqueSubMeshes','_alphaTestSubMeshes','_transparentSubMeshes','_depthOnlySubMeshes'],CLEAR=2,CORNERS=[-1,-1,1,-1,-1,1,1,1];
+const UP={x:0,y:1,z:0},LISTS=['_opaqueSubMeshes','_alphaTestSubMeshes','_transparentSubMeshes','_depthOnlySubMeshes'],CLEAR=2,CORNERS=[-1,-1,1,-1,-1,1,1,1];
 // What is told of a piece of the land: who, which paint, how much of it is seen, its instances (crowd()), how many thin ones and how often they were sent.
 const WORDS=6;
 // Thin instances are sent to the chip by whoever moves them, and nothing of the mesh itself tells of it: counted here, on the mesh.
@@ -75,20 +80,20 @@ const lends=target=>!!target&&target._generateDepthBuffer===true&&target._genera
 
 /** stamp(): a number that changes with every switch of the look. ground(x,z): the height of the land there. opened(): told after another picture has been bound (sky-done.js keeps a note of it). gust(): how hard the wind blows, 0..1.
  *  now(): seconds on the wall. proof: false: the chip is not asked first whether it can (a stand-in that draws nothing). update(dt): the told time, before the picture. */
-export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=()=>{},gust=()=>0,now=()=>performance.now()/1000,proof=true,touch=false,on=keptWay(touch)>0,strips=keptWay(touch)||(touch?3:1),settings=KEPT}){
+export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=()=>{},gust=()=>0,now=()=>performance.now()/1000,proof=true,touch=false,on=keptWay()>0,strips=keptWay()||3,walking=walkWanted(),toward=()=>UP,settings=KEPT}){
  if(!keptPossible(engine))return null;teach();
  const S=settings,gl=engine._gl,notes=new WeakMap(),land=LISTS.map(()=>new SmartArray(64)),marks=LISTS.map(()=>new Uint8Array(256)),none=new SmartArray(1),raw=t=>t.getInternalTexture()._hardwareTexture.underlyingResource;
- const counts={plain:0,drawn:0,strip:0,straight:0,kept:0,lens:0,piece:0,time:0,stride:0,wall:0,parts:0};
+ const counts={plain:0,drawn:0,strip:0,straight:0,carried:0,fresh:0,kept:0,lens:0,piece:0,time:0,stride:0,wall:0,parts:0};
  // since: pictures since the land was drawn; at: when that was, on the wall; laid: goes up with every picture of the land, and while there is none with every picture. tiles: the strips it is cut into now; piece: what they are drawn in.
  // gap: told seconds since the land, or a strip of it, was drawn; beat: told seconds of a picture, and drift: points the lens goes in one, both evened out.
- let disposed=false,valid=false,calm=0,since=0,at=0,laid=0,tiles=[],piece=null,gap=0,beat=1/60,drift=0,told=0,hurried=0,number=0,said=-1,rows=new Float64Array(WORDS*160),pieces=-1,scale=0;
+ let disposed=false,valid=false,calm=0,since=0,at=0,laid=0,tiles=[],piece=null,gap=0,beat=1/60,drift=0,walk=null,turn=0,aside=false,told=0,hurried=0,number=0,said=-1,rows=new Float64Array(WORDS*160),pieces=-1,scale=0;
  let width=0,height=0,colour=null,depth=null,box=null,own=null,renderer=null,wrapper=null,able=proof?null:true,asked=null;
  const letGo=[gl.COLOR_ATTACHMENT0,gl.DEPTH_STENCIL_ATTACHMENT],letGoCanvas=[gl.COLOR,gl.DEPTH,gl.STENCIL],chosen=LISTS.map(()=>new SmartArray(64));
 
  // ---- the lens
  // Eight places that lie in the corners of the picture, four near and four far, and where in the picture they were (in points) when they were noted.
  // Such a note is made of the whole land when it is drawn (all), of every strip, and one more in every picture (last).
- const noteless=()=>({spots:new Float64Array(24),stood:new Float64Array(16)}),back=new Matrix(),all=noteless(),last=noteless(),lens={x:NaN,y:0,z:0},spot=[0,0];
+ const then=new Matrix(),noteless=()=>({spots:new Float64Array(24),stood:new Float64Array(16)}),back=new Matrix(),all=noteless(),last=noteless(),lens={x:NaN,y:0,z:0},spot=[0,0];
  // How near the nearest of the land can be: the ground at the lower edge of the picture, and what stands on it.
  function near(){
   const e=camera.globalPosition,h=ground?e.y-(ground(e.x,e.z)??0):2,down=Math.min(1,Math.abs(camera.getWorldMatrix().m[9])),low=Math.sin(Math.min(1.5,Math.asin(down)+camera.fov/2));
@@ -124,14 +129,14 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  }
  // Looked at once a picture, whatever its number of parts.
  function visit(mesh,n){
-  if(n.seen===told)return;const known=n.seen>=0,m=mesh.getWorldMatrix().m;n.seen=told;if(mesh.skeleton)return goes(n,m,known);if(n.never)return;
+  if(n.seen===told)return;const known=n.seen>=0,m=mesh.getWorldMatrix().m;n.seen=told;if(mesh.skeleton)return goes(mesh,n,m,known);if(n.never)return;
   const o=n.m;let same=true;for(let i=0;i<16;i++)if(o[i]!==m[i]){same=false;o[i]=m[i];}
   const many=crowd(mesh),sent=mesh._landSent|0;if(n.many!==many||n.sent!==sent){n.many=many;n.sent=sent;if(known&&n.stir<S.stir*1.5)n.stir++;}else if(n.stir>0)n.stir--;
   if(n.stir>=S.stir)same=false;n.moved=known&&!same;if(known)n.still=same?n.still+1:0;
  }
  // Somebody with bones: how far has he gone since the land was drawn, in metres and in points?
- function goes(n,m,known){
-  const x=m[12],y=m[13],z=m[14];if(!known){n.px=x;n.py=y;n.pz=z;}if(n.laid!==laid){n.laid=laid;n.x=n.px;n.y=n.py;n.z=n.pz;}n.px=x;n.py=y;n.pz=z;
+ function goes(mesh,n,m,known){
+  const x=m[12],y=m[13],z=m[14];if(walk!==null)walk.add(x,y,z,Math.min(2,Math.max(WALK.near,mesh.getBoundingInfo().boundingSphere.radiusWorld*.6)));if(!known){n.px=x;n.py=y;n.pz=z;}if(n.laid!==laid){n.laid=laid;n.x=n.px;n.y=n.py;n.z=n.pz;}n.px=x;n.py=y;n.pz=z;
   // (of three strips the oldest is two pictures behind him)
   const a=x-n.x,b=y-n.y,c=z-n.z,lag=tiles.length>2?2:1,d=(a*a+b*b+c*c)*lag*lag;if(!(d>S.stride*S.stride))return;const e=camera.globalPosition,p=x-e.x,q=y-e.y,r=z-e.z;if(d*scale*scale>S.steps*S.steps*(p*p+q*q+r*r))seen.strode=true;
  }
@@ -143,7 +148,7 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  // strode: somebody has gone on so far that his shadow on the land would be seen lying behind him.
  const seen={changed:false,bar:false,strode:false};
  function look(group){
-  let n=0,out=0,ring=0;seen.changed=seen.bar=seen.strode=false;
+  let n=0,out=0,ring=0;seen.changed=seen.bar=seen.strode=false;walk?.clear();
   for(let k=0;k<LISTS.length;k++){
    const list=group[LISTS[k]],data=list.data;let mark=marks[k];if(mark.length<list.length)mark=marks[k]=new Uint8Array(list.length*2);
    for(let i=0;i<list.length;i++){
@@ -185,8 +190,10 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  const samplesOf=target=>target._MSAAFramebuffer??target._framebuffer;
  // from: the picture that lends its samples, or null (the game draws straight into the canvas): then one is made.
  function make(from,w,h){
-  if(width===w&&height===h&&(own===null)===(from!==null))return;const known=pieces;free();pieces=known;width=w;height=h;if(from===null)own=sampled(w,h,'kept land');({colour,depth,box}=pair(w,h,'land'));
+  if(width===w&&height===h&&(own===null)===(from!==null))return;const known=pieces;free();pieces=known;width=w;height=h;if(from===null)own=sampled(w,h,'kept land');({colour,depth,box}=pair(w,h,'land'));if(walk)smooth(colour);turn=0;
  }
+ // Carried, a dot lies between those of the kept picture. (Put down as it is, it is fetched dot by dot, whatever stands here.)
+ const smooth=t=>engine.updateTextureSamplingMode(Constants.TEXTURE_BILINEAR_SAMPLINGMODE,t.getInternalTexture());
  function wipe(){engine.setColorWrite(true);engine.setDepthWrite(true);engine.clear(scene.clearColor,true,true,true);}
  // Colour and depth are handed over in one step, and the samples are let go: a phone, which draws in small tiles of its own memory, never writes them out.
  function handOver(many,to,w,h){gl.bindFramebuffer(gl.READ_FRAMEBUFFER,many);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,to);gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST);gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,letGo);gl.bindFramebuffer(gl.FRAMEBUFFER,many);}
@@ -202,7 +209,7 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  function drawLand(group,target){
   // (the engine would resolve the picture it leaves; there is nothing in it yet)
   if(own){engine._currentRenderTarget=null;engine.bindFramebuffer(own);engine.setViewport(camera.viewport);wipe();opened();}
-  render(group,land);handOver(samplesOf(own??target),box,width,height);
+  render(group,land);handOver(samplesOf(own??target),box,width,height);then.copyFrom(scene.getTransformMatrix());
   // Back to what was bound before, whatever that is.
   if(own){engine._currentRenderTarget=null;if(target)engine.bindFramebuffer(target);else engine._bindUnboundFramebuffer(null);engine.setViewport(camera.viewport);}
   // The main picture begins anew: nothing of what lay in it has to be fetched back.
@@ -293,36 +300,52 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  function prepare(){
   renderer??=new EffectRenderer(engine);wrapper??=new EffectWrapper({engine,name:'keptLand',vertexShader:VERTEX,fragmentShader:FRAGMENT,attributeNames:['position'],uniformNames:['landAt'],samplerNames:['landColour','landDepth']});
  }
+ // ---- the lens moves: every RATE-th picture whole, the others carried (kept-walk.js)
+ // Everything as ever where the kept picture is of no use: none there, another size, a cut, a turn so quick that little of it is left.
+ function onTheWay(group){
+  const target=engine._currentRenderTarget??null,w=engine.getRenderWidth(),h=engine.getRenderHeight(),far=box!==null&&width===w&&height===h&&turn>0?strayed(all):Infinity;
+  if(turn>0&&turn<WALK.rate&&far<w*S.lost){
+   turn++;marks[CLEAR].fill(0);take(group);
+   walk.carry({colour,depth,width,height,then,toward:toward(),reach:far});try{render(group,land);}finally{walk.done();}
+   counts.carried++;
+  }else{
+   take(group);make(lends(target)?target:null,w,h);drawLand(group,target);note(all);turn=1;putDown(colour,depth);counts.fresh++;
+  }
+  empty();laid++;
+ }
  function end(){valid=false;calm=since=hurried=gap=drift=0;pieces=-1;for(const t of tiles)t.good=false;}
 
  function draw(){
-  if(!on||disposed||scene.activeCamera!==camera)return;if(able!==true){counts.plain++;return;}
+  if(!on||disposed||aside||scene.activeCamera!==camera)return;if(able!==true){counts.plain++;return;}
   const group=scene._renderingManager._renderingGroups[0];if(!group)return;told++;if(!valid)laid++;scale=engine.getRenderHeight()*.5*Math.abs(scene.getProjectionMatrix().m[5]);look(group);
   let far=0;const most=finest();
   if(valid){
    // It drifts no longer, it moves; or somebody runs, and every picture would have to be a new one.
    if(strips>1){far=strayed(last);note(last);drift+=(Math.min(far,most*2)-drift)*.2;}else far=strayed(all);
-   const away=far>most;if(away)counts.lens++;if(seen.strode)counts.stride++;if(away||seen.strode)hurried++;else if(gap>0)hurried=0;if(hurried>3||far>6*most||seen.bar)end();
+   const away=far>most;if(away)counts.lens++;if(seen.strode)counts.stride++;if(away||seen.strode)hurried++;else if(gap>0)hurried=0;if(hurried>(walk?0:3)||far>6*most||seen.bar)end();
   }
-  if(!valid&&(!resting()||seen.bar||!wrapper.effect.isReady())){counts.plain++;return;}
-  const target=engine._currentRenderTarget??null,word=stamp();let anew=!valid||seen.strode;if(valid&&seen.changed){anew=true;counts.piece++;}if(word!==said){said=word;anew=true;}if(now()-at>S.stale&&!anew){anew=true;counts.wall++;}
+  if(!valid&&(!resting()||seen.bar||!wrapper.effect.isReady())){if(walk!==null&&!seen.bar&&wrapper.effect.isReady()&&walk.ready)return onTheWay(group);counts.plain++;return;}
+  turn=0;const target=engine._currentRenderTarget??null,word=stamp();let anew=!valid||seen.strode;if(valid&&seen.changed){anew=true;counts.piece++;}if(word!==said){said=word;anew=true;}if(now()-at>S.stale&&!anew){anew=true;counts.wall++;}
   take(group);
   if(strips>1){drawStrips(group,target,anew);valid=true;}else{
    make(lends(target)?target:null,engine.getRenderWidth(),engine.getRenderHeight());
    // By the told time, but never two in a row: a phone that is slow already would only have the copy on top.
    if(since>0&&gap>=(gust()>S.gust?S.stormy:S.every)-.004){anew=true;counts.time++;}
-   if(anew||!valid||far>most){drawLand(group,target);valid=true;gap=since=0;at=now();laid++;note(all);counts.drawn++;}
+   if(anew||!valid||far>most){drawLand(group,target);valid=true;turn=1;gap=since=0;at=now();laid++;note(all);counts.drawn++;}
    else{for(const mine of land)for(let i=0;i<mine.length;i++)passed(mine.data[i]);since++;counts.kept++;}
    putDown(colour,depth);
   }
   empty();
  }
  if(on||!refused())prepare();
+ const goOn=yes=>{if(yes===(walk!==null))return;if(yes){prepare();walk=createWalk({scene,engine,renderer});if(colour)smooth(colour);}else{walk.dispose();walk=null;}turn=0;};if(walking)goOn(true);
  const drawing=scene.onBeforeDrawPhaseObservable.add(draw),lost=engine.onContextLostObservable.add(()=>{free();asked=null;if(proof&&able!==false)able=null;});
  return {
   counts,
   /** 1: the whole land in every third picture; 3: a strip of it in every one. */
   get strips(){return strips;},set strips(n){n=n>1?3:1;if(n===strips)return;strips=n;free();},
+  /** Whether the land is carried on while the lens moves (a trial). */
+  get walking(){return walk!==null;},set walking(v){goOn(!!v);},
   /** Into how many strips it is cut just now. */
   get parts(){return tiles.length||1;},
   get on(){return on;},set on(v){v=!!v;if(v===on)return;on=v;if(on)prepare();else free();},
@@ -330,8 +353,10 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
   get resting(){return valid;},get pictures(){return {colour,depth,tiles};},
   /** Whether this chip can do it: null: not known yet. */
   get able(){return able;},
+  /** For a comparison: what is drawn meanwhile is drawn as ever, and nothing is let go. */
+  asEver(work){aside=true;try{return work();}finally{aside=false;}},
   update(dt){if(dt>0){gap+=dt;for(let i=0;i<tiles.length;i++)tiles[i].age+=dt;beat+=(Math.min(dt,.1)-beat)*.1;}trial();},
   mapChanged(){free();trial();},
-  dispose(){if(disposed)return;disposed=true;scene.onBeforeDrawPhaseObservable.remove(drawing);engine.onContextLostObservable.remove(lost);free();wrapper?.dispose();renderer?.dispose();wrapper=renderer=null;},
+  dispose(){if(disposed)return;disposed=true;scene.onBeforeDrawPhaseObservable.remove(drawing);engine.onContextLostObservable.remove(lost);free();walk?.dispose();walk=null;wrapper?.dispose();renderer?.dispose();wrapper=renderer=null;},
  };
 }

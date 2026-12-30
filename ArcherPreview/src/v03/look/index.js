@@ -60,7 +60,7 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
  // The last pass stays for as long as the look, also while the land is shown as it was: it holds the smoothing of edges.
  const final=finalPossible(engine)&&(!engine.getCreationOptions?.().antialias||doneFor(engine)||joinedWanted())?createFinal({...ctx,season,focus:ctx.focus}):null;
  // The land kept while the lens rests (kept-land.js).
- const kept=createKept({scene,engine,camera,touch,stamp:options.stamp,opened:()=>doneFor(engine)?.open(),ground:(x,z)=>map.terrain?.heightAt?.(x,z),gust:()=>light.sun.wind.z});
+ const kept=createKept({scene,engine,camera,touch,stamp:options.stamp,opened:()=>doneFor(engine)?.open(),ground:(x,z)=>map.terrain?.heightAt?.(x,z),gust:()=>light.sun.wind.z,toward:()=>light.sun.toward});
  // The two painted rings of the distance (sky-far.js): the same for every map, so they stay with the look.
  const far=map.mountains?createFar({scene,map,light,asset:lookAsset}):null;ctx.far=far;
  const governor=createGovernor({options});
