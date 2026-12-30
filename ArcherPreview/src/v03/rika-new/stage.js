@@ -57,7 +57,7 @@ export function attachScenes({world,actor,container,played}){
   const body=rika.record.encounter.asset.meshes.filter(m=>m.skeleton&&m.getTotalVertices?.()>0&&m.metadata?.moonforestOutline!==true),bone=body[0]?.skeleton.bones.find(b=>/(^|[: .])Head$/.test(b.name)),eye=rika.record.living?.eyePoint;if(!bone)return null;
   let low=Infinity,high=-Infinity;for(const m of body){const p=m.getVerticesData('position');for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
   const metre=(high-low)/rika.height,at=eye?Vector3.TransformCoordinates(Vector3.FromArray(eye),Matrix.Invert(bone.getAbsoluteInverseBindMatrix())):new Vector3(0,low+(FACE-.17)*metre,.08*metre);/* (no sheet of her face: about where they are) */
-  return createHeroNet({scene:world.scene,root:rika.root,meshes:rika.record.encounter.asset.meshes,height:rika.height,key:'rika-new',closed:()=>world.heroNear?.()??false,eyes:[at.x/metre,(at.y-low)/metre,at.z/metre],care:HERO_NET.shell});
+  return createHeroNet({scene:world.scene,root:rika.root,meshes:rika.record.encounter.asset.meshes,height:rika.height,key:'rika-new',closed:()=>world.heroNear?.()??false,eyes:[at.x/metre,(at.y-low)/metre,at.z/metre],care:HERO_NET.shell,steady:m=>!!m.skeleton/* (her head: page/src/battle-face.js moves her chin) */});
  }
  played.small=small;const net=heroNetWanted()?small():null;
  // What she wears over her shoulders, in the character window: what was chosen can be seen when its cloth and paint are there.
