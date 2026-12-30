@@ -144,3 +144,11 @@ test('the horse lines on a touch screen name the on-screen buttons, in every lan
   assert.equal(ridingLabels(doc(true)),touch,'one object per language (riding-horse.js compares by identity)');
  }
 });
+
+test('a place name that is up or waits for a cover to lift goes when one leaves for the title',ctx=>{
+ const {hud,banner}=hudFixture(ctx),document=banner().ownerDocument,root=document.documentElement,place=()=>document.querySelector('.v03-place');
+ hud.showPlace('몬트하임 마을');assert.equal(place().hidden,false);
+ hud.leavePlace();assert.equal(place().hidden,true);assert.equal(place().classList.contains('is-shown'),false,'nothing that could play again when the screen comes back');
+ root.setAttribute('data-loading','');hud.watchCover();hud.showPlace('윈드몬 대평원');hud.leavePlace();root.removeAttribute('data-loading');hud.watchCover();ctx.mock.timers.tick(6000);assert.equal(place().hidden,true,'the waiting one is forgotten');
+ hud.showPlace('마물의 숲');assert.equal(place().hidden,false);assert.match(place().textContent,/마물의 숲/);
+});

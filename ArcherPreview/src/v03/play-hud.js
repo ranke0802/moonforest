@@ -343,6 +343,11 @@ export function createPlayHud({doc,mount=doc.body,onInteract=()=>{},onQuestPage=
    if(laneCovered()||lane.holder==='level'&&clock()<lane.until){lane.queue.unshift({place:name});laneSchedule();return;}
    yieldBanner();showPlaceNow(name);
   },
+  // The title is asked for (story.js stop()): a name still up, or waiting for a cover to lift, belongs to where one was. (2026-12-30: "몬트하임 마을" stood over the first lesson on the plains.)
+  leavePlace(){
+   for(let i=lane.queue.length-1;i>=0;i--)if(isPlace(lane.queue[i]))lane.queue.splice(i,1);
+   if(!place.hidden){place.classList.remove('is-shown');place.hidden=true;}if(lane.holder==='place')lane.until=clock();
+  },
   // A boss bar fixed at the top centre is up (boss-health-bar.js). story.js asks only while a fight is on and a
   // tip is up or waiting: no layout read, one selector match.
   bossBarUp(){return !!doc.querySelector('#app>.boss-hud[data-hud="fixed"]:not([hidden])');},
