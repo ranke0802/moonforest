@@ -10,6 +10,9 @@ import {CAPE_WIND_PRESETS,CAPSULE_STRIDE,createClothSim} from '../src/v03/cape-c
 import {length2,length3} from '../src/v03/plain-length.js';
 import {SKIRT,TASSET,createSkirtLegs} from '../src/v03/skirt-legs.js';
 
+// Since 2026-12-30 Elena's skirt has weight (skirt-cloth.js) and no longer lies where it lay: that was the point of it. What was written down in the fixture is the follower without weight, and that one is
+// still at work under her roll, on the horse, on a bench and on the floor. So the old line is compared with the old follower (cloth: null); how the new cloth moves is told in v04-skirt-cloth.test.js.
+const BOARD={...SKIRT,cloth:null};
 const FILE=new URL('./fixtures/cloth-as-it-was.json',import.meta.url),WRITE=process.env.CLOTH_WRITE,was=WRITE?{}:JSON.parse(readFileSync(FILE,'utf8')),NEAR=1e-6;
 // How somebody goes: seconds -> thighs, shins (radians), metres ahead and up, turn; dt: the pace of the frames.
 const step=(t,rate,wide,bend)=>({l:Math.sin(t*rate)*wide,r:-Math.sin(t*rate)*wide,lk:Math.max(0,-Math.cos(t*rate))*bend,rk:Math.max(0,Math.cos(t*rate))*bend});
@@ -59,7 +62,7 @@ test('a length is Math.hypot to the last bit',()=>{
  for(const a of [[0,0,0],[NaN,1,2],[1,2,NaN],[1e200,1e200,0],[-0,0,5e-324]])assert.ok(Object.is(length3(...a),Math.hypot(...a)),a.join());
 });
 
-for(const [name,spec] of [['skirt',SKIRT],['tasset',TASSET]])test(`${name}: every corner lies where it lay, however she goes`,t=>{
+for(const [name,spec] of [['skirt',BOARD],['tasset',TASSET]])test(`${name}: every corner lies where it lay, however she goes`,t=>{
  const one=hung(spec);let most=0,moved=0,before=null;
  for(const [way,go] of Object.entries(WAYS)){let clock=0;for(let k=0;k<90;k++){const dt=PACES[(k/18|0)%5];clock+=dt;one.pose(go(clock));one.skirt.update(dt);if(k%15===14){const row=one.corners();if(before)moved=Math.max(moved,Math.abs(row[1]-before[1]));before=row;most=Math.max(most,compare(`${name} ${way}`,row));}}}
  one.engine.dispose();assert.ok(moved>.1);t.diagnostic(`furthest from the old: ${most} m`);
@@ -73,12 +76,12 @@ test('the cape: every corner lies where it lay, in still air, on the plains, at 
 async function garbage(frame,{warm=3000,frames=600}={}){
  for(let k=0;k<warm;k++)frame(k);const session=new inspector.Session();session.connect();const post=(method,params)=>new Promise((resolve,reject)=>session.post(method,params,(error,result)=>error?reject(error):resolve(result)));
  await post('HeapProfiler.enable');await post('HeapProfiler.startSampling',{samplingInterval:256,includeObjectsCollectedByMajorGC:true,includeObjectsCollectedByMinorGC:true});for(let k=0;k<frames;k++)frame(k);const {profile}=await post('HeapProfiler.stopSampling');session.disconnect();
- let bytes=0;const ours=/skirt-legs|cape-cloth-sim|plain-length/,walk=(node,inside)=>{const here=inside||ours.test(node.callFrame.url);if(here)bytes+=node.selfSize;for(const child of node.children??[])walk(child,here);};walk(profile.head,false);return bytes/1024/frames;
+ let bytes=0;const ours=/skirt-legs|skirt-cloth|cape-cloth-sim|plain-length/,walk=(node,inside)=>{const here=inside||ours.test(node.callFrame.url);if(here)bytes+=node.selfSize;for(const child of node.children??[])walk(child,here);};walk(profile.head,false);return bytes/1024/frames;
 }
 test('they leave next to nothing behind them',async t=>{
  const ways=Object.values(WAYS).slice(1,5).map(go=>Array.from({length:120},(_,k)=>go(k/60))),at=k=>ways[(k/120|0)%4][k%120];
  // Before: 93 (skirt), 45 (tasset), 107 (cape).
- for(const [name,most,make] of [['skirt',8,()=>{const one=hung(SKIRT);return k=>{one.pose(at(k));one.skirt.update(1/60);};}],['tasset',5,()=>{const one=hung(TASSET);return k=>{one.pose(at(k));one.skirt.update(1/60);};}],['cape',4,()=>{const one=worn('plains-rain');return k=>{one.pose(at(k));one.step(1/60);};}]]){
+ for(const [name,most,make] of [['skirt',8,()=>{const one=hung(BOARD);return k=>{one.pose(at(k));one.skirt.update(1/60);};}],['skirt with weight',8,()=>{const one=hung(SKIRT);return k=>{one.pose(at(k));one.skirt.update(1/60);};}],['tasset',5,()=>{const one=hung(TASSET);return k=>{one.pose(at(k));one.skirt.update(1/60);};}],['cape',4,()=>{const one=worn('plains-rain');return k=>{one.pose(at(k));one.step(1/60);};}]]){
   const kb=await garbage(make());t.diagnostic(`${name}: ${kb.toFixed(1)} KB a frame`);if(!WRITE)assert.ok(kb<most,`${name}: ${kb.toFixed(1)} KB a frame`);
  }
 });
