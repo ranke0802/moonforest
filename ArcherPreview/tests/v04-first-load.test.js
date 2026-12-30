@@ -34,7 +34,7 @@ function world(slow){
  const camera=scene.activeCamera=new ArcRotateCamera('c',1,1.2,6,new Vector3(-60,terrain.heightAt(-60,-20)+1.3,-20),scene);scene.metadata={v03Remaster:{active:true,hour:10,sunTint:[1.06,1.03,.94],shadowTint:[.62,.81,.92],groundShadowTint:[.47,.62,.78],skyNight:0,cloudIntensity:0,rainIntensity:0,fogIntensity:0}};
  const ambient=new HemisphericLight('moon-sky',new Vector3(0,1,.3),scene),key=new DirectionalLight('moon-key',new Vector3(-.4,-1,-.6),scene),rim=new DirectionalLight('blue-rim',new Vector3(.5,-.3,.7),scene),shadows=new ShadowGenerator(256,key);shadows.usePercentageCloserFiltering=true;
  const lighting=new SceneLighting(scene,{ambient,key,rim,shadows,touchDevice:true,village:true,gameplayV03:true}),floor=new StandardMaterial('floor',scene),mesh=MeshBuilder.CreateGround('forest-floor',{width:288,height:288,subdivisions:4},scene);
- mesh.material=floor;mesh.isPickable=false;mesh.freezeWorldMatrix();lighting.registerMeshes([mesh]);lighting.setQuality('high');
+ mesh.material=floor;mesh.isPickable=false;mesh.receiveShadows=true;mesh.freezeWorldMatrix();lighting.registerMeshes([mesh]);lighting.setQuality('high');
  const map={mapId:'great-plains',scene,camera,ground:mesh,floorMaterial:floor,placements:plains,villageRenderRecords:[],terrain,lighting};
  return {engine,scene,camera,map,mesh,floor,built,end(){releaseGroundArt(scene);disposeLook();scene.dispose();engine.dispose();}};
 }
@@ -42,13 +42,17 @@ async function start(){
  asked=[];globalThis.fetch=async()=>{await rest(20);return {ok:true,arrayBuffer:async()=>rocks.buffer.slice(rocks.byteOffset,rocks.byteOffset+rocks.length)};};setupLook({store:store(),search:''});
  const w=world(text=>text.includes('MOONFOREST_LOOK_GROUND')?900:5),look=createLook({...w,touch:true,parts:ground,focus:()=>({x:-60,y:terrain.heightAt(-60,-20),z:-20})});
  look.ahead();look.ahead();const early={grounds:w.built.filter(p=>p.ground).length,files:asked.length,worn:w.mesh.material.name};
- // the map's own files take their time; then it stands
- await rest(300);look.mapChanged();await look.parts[0].part.ready;const grounds=w.built.filter(p=>p.ground),worn=w.mesh.material,effect=worn.name==='look-ground'&&grounds.some(p=>p.effect===(w.scene.render(),w.mesh.subMeshes[0].effect));
- look.dispose();w.end();globalThis.fetch=page;return {early,grounds,worn:worn.name,effect};
+ // the map's own files take their time; then it stands, and the first who cast a shadow stand on it
+ await rest(300);const tree=MeshBuilder.CreateSphere('tree',{segments:2},w.scene);w.map.lighting.shadows.addShadowCaster(tree);look.mapChanged();await look.parts[0].part.ready;const grounds=w.built.filter(p=>p.ground),worn=w.mesh.material,effect=worn.name==='look-ground'&&grounds.some(p=>p.effect===(w.scene.render(),w.mesh.subMeshes[0].effect));
+ // (who asked early and the ground itself look every 16 ms whether the program is there: the one may see it a moment after the other)
+ const names=()=>w.map.lighting.shadows.getShadowMap().renderList.map(mesh=>mesh.name);for(let i=0;i<60&&names().length>1;i++)await rest(10);
+ const casters=names();look.dispose();w.end();globalThis.fetch=page;return {early,grounds,worn:worn.name,effect,casters};
 }
 test('the ground wears the program that was asked for before the map stood, and there is only that one',async()=>{
- const {early,grounds,worn,effect}=await start();
+ const {early,grounds,worn,effect,casters}=await start();
  assert.deepEqual(early,{grounds:1,files:6,worn:'floor'},'asked at once, once, with the painted grounds; nothing put on');assert.equal(grounds.length,1,'a second program of the ground');assert.equal(worn,'look-ground');assert.ok(effect,'it is the one that is worn');
+ // Nobody casts a shadow when it is asked for, and then the engine leaves the shadows out: the ground was built twice until that was seen (2026-12-30, 20:00).
+ assert.match(grounds[0].text,/#define SHADOWS\b/);assert.deepEqual(casters,['tree'],'the one who stood in the list for it is gone');
 });
 
 // ---- 2. what nobody sees is not fetched
