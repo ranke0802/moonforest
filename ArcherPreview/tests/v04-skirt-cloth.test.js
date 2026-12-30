@@ -90,6 +90,8 @@ test('from the horse, out of a roll and after a cut it goes on from where it lay
  for(const [on,off] of [[()=>l.skirt.astride(1),()=>l.skirt.astride(0)],[()=>l.skirt.perch(1),()=>l.skirt.perch(0)]]){on();film(l,.5,PACES['60'],0,0);off();l.step(1/60,0,0);const a=l.look();l.step(1/60,0,0);assert.ok(far(a,l.look())<.06);film(l,.6,PACES['60'],0,0);}
  // put down somewhere else in the middle of a run: no throw, no swing from the old place
  const s=lady();film(s,2.5,PACES['60'],0,0);const hang=s.look();s.root.position.x+=40;s.step(1/60,0,0);assert.ok(far(hang,s.look())<.01);s.step(1/60,0,0);assert.ok(far(hang,s.look())<.01);
+ // a cut that turns her round where she stands, or puts her half a metre aside: the same
+ Quaternion.RotationAxisToRef(Vector3.UpReadOnly,2.6,s.root.rotationQuaternion);s.root.position.z+=.5;s.skirt.update(1/60);const up=()=>[0,1,2,3,4,5,6,7].map(i=>s.at('hem'+i).y-s.at('mixamorig:Hips').y),then=up();for(let k=0;k<30;k++){s.skirt.update(1/60);assert.ok(far(then,up())<.004,'it swings after a cut');}
  s.dispose();l.dispose();
 });
 
