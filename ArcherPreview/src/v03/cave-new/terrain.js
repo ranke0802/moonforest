@@ -26,5 +26,5 @@ export function floorMesh(terrain){
  const vertex=(c,r)=>{const k=r*w+c;if(map[k]<0){map[k]=pos.length/3;pos.push(c*s-terrain.half,H[k],terrain.half-r*s);const a=slope(c,r);nor.push(a[0],a[1],a[2]);}return map[k];};
  for(let r=0;r<n;r++)for(let c=0;c<n;c++){if(!drawnCell(c,r))continue;const a=vertex(c,r),b=vertex(c+1,r),d=vertex(c,r+1),e=vertex(c+1,r+1);idx.push(a,e,b,a,d,e);}
  const plain=pos.length/3,stair=stairMesh(terrain),shade=new Float32Array(plain+stair.shade.length).fill(1);for(const v of stair.positions)pos.push(v);for(const v of stair.normals)nor.push(v);for(const i of stair.indices)idx.push(i+plain);shade.set(stair.shade,plain);
- return {positions:Float32Array.from(pos),normals:Float32Array.from(nor),indices:Uint32Array.from(idx),shade};
+ return {positions:Float32Array.from(pos),normals:Float32Array.from(nor),indices:Uint32Array.from(idx),shade,/* from this point on they are steps */steps:plain};
 }
