@@ -18,6 +18,7 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {applyCharacterSurfaceStyle} from '../character-style.js';
 import {NpcToonBands} from '../npc-look.js';
 import {writeVertices} from '../vertex-write.js';
+import {goesWithFigure} from './cast-lighter.js';
 
 const same=name=>Object.freeze({eyes:name,mouth:name});
 // What each expression is made of. neutral: the painted face itself.
@@ -95,7 +96,7 @@ export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'
  // first of all that is see-through: it is skin, and the ink of the hair in front (character-outlines.js: blended, set back in depth) goes over it
  mesh.alphaIndex=0;mesh.parent=head;
  if(flesh){mesh.parent=skin.parent;mesh.position.copyFrom(skin.position);mesh.rotationQuaternion=skin.rotationQuaternion?.clone()??null;mesh.rotation.copyFrom(skin.rotation);mesh.scaling.copyFrom(skin.scaling);mesh.skeleton=flesh;}
- mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.hasVertexAlpha=true;
+ mesh.isPickable=false;goesWithFigure(mesh);mesh.hasVertexAlpha=true;
  const paint=new PBRMaterial(id+' / face-painted-unlit',scene);
  // A picture that did not come (a phone on the move) is asked for again, each time after a longer while; without it nothing of the sheet is drawn.
  let tries=0,later=null;const again=()=>{if(tries>=SHEET_TRIES.length||scene.isDisposed)return;later=setTimeout(()=>{later=null;if(scene.isDisposed)return;texture._delayedOnError=again;texture.updateURL(url);},SHEET_TRIES[tries++]);};

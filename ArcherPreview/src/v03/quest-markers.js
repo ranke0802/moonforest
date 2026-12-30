@@ -7,6 +7,7 @@ import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
+import {ballSeen,peopleLeftOut} from './cast-lighter.js';
 
 // Dot-style glyphs in the game's palette: moon gold "?" (a quest waits) and
 // pale moon teal "!" (report back). Blocky 5×7 shapes drawn at 8 px per dot
@@ -72,7 +73,9 @@ export function createQuestMarkers(scene){
    if(!glyph){mark?.mesh.setEnabled(false);if(mark)mark.glyph=null;return;}
    if(!mark){
     const mesh=MeshBuilder.CreatePlane(`v03-marker-${id}`,{width:.4,height:.4*MARKER_TEXELS.height/MARKER_TEXELS.width},scene);
-    mesh.billboardMode=7;mesh.isPickable=false;mesh.doNotSyncBoundingInfo=true;mesh.alwaysSelectAsActiveMesh=true;
+    mesh.billboardMode=7;mesh.isPickable=false;mesh.doNotSyncBoundingInfo=true;
+    // A sheet of 0.4 by 0.6 m at most that turns to the eye: a ball round its middle says whether it is in the picture (?fast-people=0: always drawn).
+    mesh.isInFrustum=planes=>!peopleLeftOut()||ballSeen(planes,mesh.position._x,mesh.position._y,mesh.position._z,.7);
     // Drawn with the world's depth (2026-12-04, user: Jeffrey's "!" showed through a tree). Until then the marks
     // were in rendering group 1, which is drawn over everything in group 0.
     mark={mesh,glyph:null,x,y,z,size:1};marks.set(id,mark);

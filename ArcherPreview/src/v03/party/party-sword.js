@@ -4,6 +4,7 @@
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {DEFAULT_SCABBARD_CONFIG} from '../scabbard-stance.js';
+import {goesWithFigure} from '../cast-lighter.js';
 
 // hip: his hips are broader than hers and her two-handed grip would stand before his chest: metres outward (his left),
 // up and forward from her place; the sheath swung further back about its throat and its tip turned in behind the hand
@@ -36,7 +37,7 @@ export function createPartySword({scene,actor,scabbard,body,heroAsset,heroScale=
   const a=SWORD_SEAT,b=SWORD_SADDLE,out=mix(a.out,b.out,k),up=mix(a.up,b.up,k),fwd=mix(a.fwd,b.fwd,k),swing=mix(a.swing,b.swing,k),splay=mix(a.splay,b.splay,k);
   for(const {node,from,turn} of worn){turnTo(swing+(node===anchor?SWORD_ASIDE*aside:0),splay,swung);from.rotateByQuaternionToRef(swung,arm);node.position.copyFromFloats(throat.x+arm.x+fwd,throat.y+arm.y+up,throat.z+arm.z-out);swung.multiplyToRef(turn,node.rotationQuaternion);}
  };
- const show=node=>{for(const mesh of [node,...node.getDescendants(false)]){mesh.setEnabled?.(true);if(mesh.getTotalVertices){mesh.isVisible=true;mesh.isPickable=false;}}return node;};
+ const show=node=>{for(const mesh of [node,...node.getDescendants(false)]){mesh.setEnabled?.(true);if(mesh.getTotalVertices){mesh.isVisible=true;mesh.isPickable=false;goesWithFigure(mesh);}}return node;};
  const blade=show(source.clone('party-blade',hand)),anchorSource=scabbard.scabbardAnchor??find('v03-scabbard-anchor'),beltSource=scabbard.beltHarnessMesh??find('v03-scabbard-belt-harness');
  // The scabbard's own blade socket may hold the original sword right now: only the sheath itself is copied.
  let anchor=null;if(anchorSource){const inside=source.parent!==home.parent?source.parent:null;if(inside)source.parent=null;anchor=show(anchorSource.clone('party-scabbard',hip));if(inside)source.parent=inside;seat(anchor);}

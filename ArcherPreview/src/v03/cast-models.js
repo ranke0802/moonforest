@@ -489,7 +489,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // His jaw's line goes with his chin (face-care.js); the lighter copies are made of the net as it is then: made before her jaw was given to her head (cast-life.js
    // firmJaw), Jena's kept the weights that were thrown away with it, and beyond seven metres nothing of her was drawn (user 2026-12-26: "제나가 안보이다가 아주 가까이 가야 나타남").
    if(line?.mesh&&rec?.encounter?.asset)shapeFace(key,rec.encounter.asset.meshes.filter(mesh=>mesh.getTotalVertices?.()&&mesh.skeleton),[line.mesh]);
-   if(rec?.encounter?.asset)lighter=lightenCast(getWorld(),rec,spec.height??1.7,{key:assetId,cull:!!direct});
+   if(rec?.encounter?.asset)lighter=lightenCast(getWorld(),rec,spec.height??1.7,{key:assetId,cull:direct?true:'villager'});
    rec?.living?.lead?.();
   }).catch(swapToBlock).finally(()=>{pendingSpawn=null;});
   // Resolves once the model stands there (its textures uploaded) or the block took its place.
