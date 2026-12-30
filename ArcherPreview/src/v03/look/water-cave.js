@@ -19,12 +19,14 @@ const lin=c=>c.map(v=>Math.pow(v,2.2)),OLD=/^cave-(still-water|water-pool-\d|wat
 const CLEAR=lin([.34,.56,.53]),DEEP=lin([.085,.225,.275]);
 export function createCaveWater(ctx){
  const {scene,map,options}=ctx,engine=scene.getEngine(),own=[],keep=x=>(own.push(x),x),heightAt=(x,z)=>map.terrain.heightAt(x,z),wet=waterGround(ctx);own.push({dispose:()=>wet.release()});
- const old=scene.meshes.filter(m=>OLD.test(m.name)),falls=CAVE_WATERFALLS.map(f=>{const rows=caveFlowRows(f),land=rows.findIndex(r=>r[1]<=f.bottom+.02);return {f,rows:rows.slice(0,land+1)};}),feet=falls.map(({f,rows})=>{const a=rows.at(-2),p=rows.at(-1),l=Math.hypot(p[0]-a[0],p[2]-a[2])||1;return {x:p[0]+(p[0]-a[0])/l*.22,y:f.bottom,z:p[2]+(p[2]-a[2])/l*.22};});
+ // The old water: there and not drawn, or in the new land not made at all until somebody wants it back (witch-cave-atmosphere.js caveWaterLater).
+ const later=map.caveAtmosphere?.water?.back?map.caveAtmosphere.water:null;let old=scene.meshes.filter(m=>OLD.test(m.name));const oldWater=seen=>{if(seen&&later){later.back();old=scene.meshes.filter(m=>OLD.test(m.name));}for(const m of old)if(!m.isDisposed())m.isVisible=seen;};
+ const falls=CAVE_WATERFALLS.map(f=>{const rows=caveFlowRows(f),land=rows.findIndex(r=>r[1]<=f.bottom+.02);return {f,rows:rows.slice(0,land+1)};}),feet=falls.map(({f,rows})=>{const a=rows.at(-2),p=rows.at(-1),l=Math.hypot(p[0]-a[0],p[2]-a[2])||1;return {x:p[0]+(p[0]-a[0])/l*.22,y:f.bottom,z:p[2]+(p[2]-a[2])/l*.22};});
  const rocks=(map.placements??[]).filter(p=>p.kind==='rock'&&(p.colliderRadius||p.foundation)).map(p=>({x:p.x,z:p.z,r:p.colliderRadius??1.6*(p.scale??1)}));
  const sheet=poolSheet(CAVE_POOLS,heightAt,{rocks,feet});for(const {f,rows} of falls)fallBand(rows,f.yaw,sheet);
  const {material}=keep(createCaveSurface({scene,skin:wet.skin})),shapeMap=keep(new RawTexture(sheet.data,sheet.width,sheet.height,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Texture.BILINEAR_SAMPLINGMODE));shapeMap.name='look-water-pools';shapeMap.wrapU=shapeMap.wrapV=Texture.CLAMP_ADDRESSMODE;material.setTexture('shapeMap',shapeMap);
  const mesh=keep(new Mesh('look-water-cave',scene)),data=new VertexData();data.positions=sheet.positions;data.uvs=sheet.uvs;data.indices=sheet.indices;data.applyToMesh(mesh,false);mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=false;mesh.freezeWorldMatrix();mesh.alphaIndex=-400;mesh.metadata={lookWater:true};
- for(const m of old)m.isVisible=false;own.push({dispose(){for(const m of old)if(!m.isDisposed())m.isVisible=true;}});
+ oldWater(false);own.push({dispose(){for(const m of old)if(!m.isDisposed())m.isVisible=true;}});
  const mirror=keep(createWaterMirror({scene,engine,map,options,touch:ctx.touch,face:wet,still:true})),rings=new Float32Array(RINGS*4),foot=new Float32Array(8);feet.forEach((p,i)=>{foot[i*4]=p.x;foot[i*4+1]=p.y;foot[i*4+2]=p.z;});
  let shown=true,ringAt=0,ringCount=0,time=0,last=0,look=0,walked=0,lastX=1e9,lastZ=1e9;const sight={seen:Infinity,at:0,x:0,z:0,near:(x,z)=>{for(let i=0;i<CAVE_POOLS.length;i++){const p=CAVE_POOLS[i];if(Math.abs(p.height-sight.at)<.1&&((x-p.x)/(p.rx+3.5))**2+((z-p.z)/(p.rz+3.5))**2<1)return true;}return false;}};
  // The nearest water before the camera: its height is the mirror's.
@@ -44,7 +46,7 @@ export function createCaveWater(ctx){
   list.length=n;
  }
  const watch=scene.onBeforeRenderObservable.add(()=>{
-  const cam=scene.activeCamera;if(!cam||!shown)return;const on=!old.length||old[0].isDisposed()||old[0].isEnabled();if(mesh.isEnabled()!==on)mesh.setEnabled(on);if(!on){wet.mirrorOn=0;return;}
+  const cam=scene.activeCamera;if(!cam||!shown)return;const on=later?later.on:!old.length||old[0].isDisposed()||old[0].isEnabled();if(mesh.isEnabled()!==on)mesh.setEnabled(on);if(!on){wet.mirrorOn=0;return;}
   find(cam);const f=ctx.focus?.(),e=cam.globalPosition;mesh.isVisible=sight.seen<Infinity;if((look-=last)<=0&&sight.seen<46){look=1;gather(e);}sight.x=f?.x??e.x;sight.z=f?.z??e.z;mirror.update(last,sight);last=0;
  });own.push({dispose(){scene.onBeforeRenderObservable.remove(watch);}});
  const bound=material.onBindObservable.add(()=>{
@@ -54,7 +56,7 @@ export function createCaveWater(ctx){
  });own.push({dispose(){material.onBindObservable.remove(bound);}});
  let gone=false,broken=false;const part={
   mesh,mirror,sight,sheet,wet,
-  show(v){v=v&&!broken;shown=v;for(const m of old)if(!m.isDisposed())m.isVisible=!v;if(!v){mesh.setEnabled(false);mirror.rest();mirror.still.length=0;}else look=0;},
+  show(v){v=v&&!broken;shown=v;oldWater(!v);if(!v){mesh.setEnabled(false);mirror.rest();mirror.still.length=0;}else look=0;},
   update(dt){
    if(!shown)return;
    wet.update(dt);time=(time+dt)%600;last=dt;const f=ctx.focus?.();if(!f)return;const d=Math.hypot(f.x-lastX,f.z-lastZ);walked=d>4?0:walked+d;lastX=f.x;lastZ=f.z;

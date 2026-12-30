@@ -2,7 +2,7 @@
 import {siteMaps,siteRows} from './ground-site.js';
 import {groundArt,releaseGroundArt} from './ground-art.js';
 import {createGroundCover,createGroundTone,freeSite,siteTextures} from './ground-cover.js';
-import {createMeadow,tileSteps} from './ground-grass.js';
+import {createMeadow,meadowTile,tileSteps} from './ground-grass.js';
 import {createStones} from './ground-stones.js';
 import {createBloom} from './ground-bloom.js';
 import {createClearings} from './ground-clear.js';
@@ -54,12 +54,12 @@ export function createGround(ctx){
  async function make(mine){
   laid=map.placementOverlay??null;const placements=standsOf(map),plan=await slowly(siteRows({id:map.mapId,terrain:map.terrain,placements}),mine);if(!plan)return;
   const stones=await slowly(stoneSteps({placements,terrain:map.terrain,site:plan,kin:map.mapId==='monster-forest'?.5:0}),mine);if(!stones)return;
-  const forms=await slowly(stoneTable(),mine);if(!forms)return;await slowly(stampSteps(plan,stones,forms),mine);if(left(mine))return;const table=await slowly(tileSteps(plan,map.terrain),mine);if(!table)return;
+  const forms=await slowly(stoneTable(),mine);if(!forms)return;await slowly(stampSteps(plan,stones,forms),mine);if(left(mine))return;const table=await slowly(tileSteps(plan,map.terrain),mine);if(!table)return;const tile=await slowly(meadowTile(ctx.touch),mine);if(!tile)return;
   await art.promise;if(left(mine))return;if(!art.ready)throw new Error('its painted grounds did not come');
   const beds=await slowly(bedSteps({noise:art.noiseData,n:NOISE_SIZE,site:plan}),mine);if(!beds)return;
   // One thing after the other on its way to the graphics card, a frame between them.
   const with_={...ctx,art,site:plan,tone,clear};site=siteTextures(plan,scene);if(await turn(mine))return;
-  meadow=createMeadow({...with_,table});if(await turn(mine))return;bloom=createBloom({...with_,beds,hero:meadow.hero});if(await turn(mine))return;rocks=createStones({...with_,stones,table:forms});if(await turn(mine))return;
+  meadow=createMeadow({...with_,table,tile});if(await turn(mine))return;bloom=createBloom({...with_,beds,hero:meadow.hero,law:meadow.law});if(await turn(mine))return;rocks=createStones({...with_,stones,table:forms});if(await turn(mine))return;
   // The ground's material last: the engine draws solid things in the order in which their materials were made. The ground is the dearest to paint, grass the cheapest: what blades and stones hide is never painted.
   cover=createGroundCover({scene,map,art,site,tone,light:ctx.light,water});
   const [painted]=await Promise.all([cover.ready,meadow.waiting,bloom?.waiting,rocks.waiting]);if(left(mine))return;if(!painted)throw new Error('its program could not be built');whole=true;wear(worn);

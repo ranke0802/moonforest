@@ -122,7 +122,7 @@ export function createMeadow({scene,engine,camera,map,touch,options,light,sun,ar
  const order=blocksAround(rich.end);
  // How far the degrees of fineness reach. On a phone held upright as written above; lying, everything in the picture is less than half as high, and they are drawn in with it. A phone that gets warm (sky-governor.js,
  // options.pace('ao')) has the same meadow with fewer blades: nothing vanishes, they only become fewer and broader sooner. It goes over within a second and a half.
- const law={count,full:rich.full,even:rich.even,end:rich.end,knees:[...rich.knees],blocks:[...rich.blocks]},REACH=[1,.86,.74,.63];let reach=1,wanted=1,upright=1,high=0;
+ const law={count,whole:rich.knees[1],full:rich.full,even:rich.even,end:rich.end,knees:[...rich.knees],blocks:[...rich.blocks]},REACH=[1,.86,.74,.63];let reach=1,wanted=1,upright=1,high=0;
  const measure=()=>{const h=engine.getRenderHeight()*engine.getHardwareScalingLevel();if(h===high)return;high=h;upright=touch?Math.max(.62,Math.min(1,(h/740)**.62)):1;last[0]=NaN;stretch();};
  function stretch(){const s=reach*upright;law.full=rich.full*s;law.even=rich.even*(.4+.6*s);for(let i=0;i<2;i++){law.knees[i]=rich.knees[i]*s;law.blocks[i]=rich.blocks[i]*s;}at.thin.x=law.full;at.thin.y=law.even;at.knees.x=law.knees[0];at.knees.y=law.knees[1];}
  const draw=dt=>{reach=reach<wanted?Math.min(wanted,reach+dt*.25):Math.max(wanted,reach-dt*.25);stretch();last[0]=NaN;};

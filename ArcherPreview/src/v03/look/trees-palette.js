@@ -6,7 +6,7 @@ export const PALETTE=Object.freeze({
  birch:{spring:['#4a6440','#6d8d4c','#9dba63','#cbdb86','#edf6ac'],summer:['#46593a','#697f47','#98a85a','#c4cb7c','#e8eda2'],autumn:['#6d5c2c','#a08533','#d3b146','#f1d970','#fff6a4']},
  beech:{spring:['#3d5836','#5c7f43','#8dac55','#bfd274','#e8f39e'],summer:['#3a4d31','#566c3b','#83934a','#b2b869','#dfe28f'],autumn:['#5f3f26','#8e5a2c','#c37f37','#e6ab54','#fbd180']},
  young:{spring:['#4a6740','#6d914c','#9ebd62','#cddd86','#f0f8ae'],summer:['#445c3a','#668247','#94ac5a','#c1cc7a','#e7ee9f'],autumn:['#6a532a','#997331','#cd9d40','#eccb67','#fff098']},
- fir:{spring:['#213e36','#345848','#557e52','#87a967','#bfd88e'],summer:['#1e3932','#305143','#4d744c','#7b9d60','#b4cd86'],autumn:['#20382f','#334f42','#506f4a','#7c965c','#b3c681']},
+ fir:{spring:['#22392c','#36563f','#577c4c','#86a65f','#bfd88e'],summer:['#1f3429','#324f3a','#4f7247','#7a9a5a','#b4cd86'],autumn:['#213428','#344d39','#526d45','#7b9356','#b3c681']},
  cherry:{spring:['#b98d92','#d8a9ae','#f0cccb','#fdf1ec','#fff8f0'],summer:['#3f5534','#5f763e','#8c9d4e','#b9c06c','#e2e692'],autumn:['#6a3a28','#9c5230','#cf7a3c','#eda75a','#ffcf88']},
  bush:{spring:['#3d5033','#5c713d','#899a4d','#b5bf6c','#dfe592'],summer:['#3a492e','#576437','#808949','#abaf65','#d6d88a'],autumn:['#523f28','#7a5a30','#ab7f3c','#d2a858','#f0cf80']},
  fern:{spring:['#3b5534','#577a3f','#83a650','#b2cc6e','#e0f096'],summer:['#384f31','#53703b','#7d984b','#a9ba67','#d8e28d'],autumn:['#5a4326','#83602e','#b38a3f','#d6b35c','#f0d582']},

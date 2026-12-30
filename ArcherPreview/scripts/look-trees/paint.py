@@ -326,6 +326,22 @@ def fir_tongue(seed, count=15, wide=.30):
     return c.done()
 
 
+def fir_curtain(seed, count=25):
+    """What hangs from the whole length of a bough of a spruce: slim twigs side by side from one line down to points of unequal length."""
+    c = Cell(seed); r = c.r; rows = []
+    for i in range(count):
+        f = (i + .5) / count * 2 - 1 + r.normal() * .02; rows.append((r.random(), f, (.27 + .33 * r.random() ** .8) * (1 - .30 * f * f)))
+    rows.sort()
+    for deep in (1, 0):
+        for q, f, L in rows:
+            x, y = max(-.44, min(.44, f * .43)), -.36 + r.normal() * .012 + abs(f) * .02; a = math.pi / 2 - f * .12 + r.normal() * .05; a = a if abs(x + math.cos(a) * L) < .46 else math.pi / 2
+            tone = (.15 + .05 * q) if deep else (.36 + .20 * q + r.normal() * .04)
+            if not deep and L > .34:
+                for g, k in ((.34, 1), (.56, -1), (.74, 1)): c.comb(x + math.cos(a) * L * g, y + math.sin(a) * L * g, a + k * .42, L * (.24 - .12 * g), .0190, tone - .03, r.random(), bend=-k * .14, drop=.24, space=.016)
+            c.comb(x, y, a, L * (.90 if deep else 1), .031 if deep else .0265, tone, r.random() * (.5 if deep else 1), bend=f * .06, drop=.10 if deep else .36, space=.0165, blunt=.50)
+    return c.done()
+
+
 def frond(seed, pairs=17, wide=.235):
     c = Cell(seed); r = c.r; bow = .05 * (1 if seed % 2 else -1)
     mid = lambda t: (bow * math.sin(t * 2.8), -.48 + t * .955)
@@ -391,20 +407,37 @@ def relief(h, tone, wide=.64, high=.92, deep=.012):
     return np.stack([np.clip(tone, 0, 1), np.clip(h, 0, 1), np.clip(.5 + dx * .5, 0, 1), np.clip(.5 + dy * .5, 0, 1)], -1)
 
 
+def net(seed, nx, ny, cleft=.20, rough=1.0, jitter=.42, cracks=9., crack=.75, sway=1.0):
+    """The bark of an old tree: ridges that part and join again like the meshes of a net (long lozenges), clefts between them, ragged edges; every ridge broken across into plates. -> height 0..1, a number for every plate."""
+    r = np.random.default_rng(seed); X, Y = np.meshgrid(np.arange(N) / N, np.arange(N) / N)
+    jag = (wave(46, 30, seed + 5) - .5) * .020 + (wave(96, 70, seed + 6) - .5) * .012; X2 = X + sway * .035 * (wave(5, 3, seed + 1) - .5) + rough * jag; Y2 = Y + sway * .05 * (wave(4, 4, seed + 2) - .5) + rough * (wave(60, 40, seed + 7) - .5) * .016
+    best = np.full((N, N), 9.); second = best.copy(); num = np.zeros((N, N))
+    for i in range(nx):
+        up = .5 * (i % 2) + .45 * r.random()                           # every column stands at a height of its own: no level rows
+        for j in range(ny):
+            px = (i + .5 + (r.random() - .5) * jitter) / nx; py = (j + up + (r.random() - .5) * jitter * 1.2) / ny; q = r.random(); k = 1 + .30 * (r.random() - .5)
+            dx = ((X2 - px + .5) % 1 - .5) * nx; dy = ((Y2 - py + .5) % 1 - .5) * ny; d = np.sqrt(dx * dx * 1.15 + dy * dy * .80) * k
+            near = d < best; second = np.where(near, best, np.minimum(second, d)); num = np.where(near, q, num); best = np.where(near, d, best)
+    e = second - best; wide = .6 + .9 * wave(7, 6, seed + 11); h = ease(.03 * wide, .03 * wide + cleft, e)
+    # broken across: every ridge by itself, some of the cracks only half through
+    f = np.abs((Y2 * cracks + num * 7.3 + .35 * (wave(24, 5, seed + 13) - .5) + .5) % 1 - .5) * 2; gone = ease(.42, .60, wave(17, 9, seed + 14)); across = (1 - ease(.05, .17, f)) * gone
+    return np.clip(h * (1 - crack * across), 0, 1), num
+
+
 def bark(kind, seed):
     """Drawn as a hand would: a few large forms that follow the wood. What makes a kind is its relief; the shader lays light, line and moss into it."""
     fine = wave(44, 10, seed + 5) * .5 + wave(76, 20, seed + 6) * .5; big = wave(4, 3, seed + 3); r = np.random.default_rng(seed); X, Y = np.meshgrid(np.arange(N) / N, np.arange(N) / N)
-    if kind == 'oak':                                                  # deep long furrows, light flat ridges as broad as two fingers, cracked across into long blocks
-        h, q, f = ridges(seed, 7, 2, .60, .74, .34); cut = marks(seed + 30, 64, (.022, .060), (.0016, .0030), .030); h = np.clip(h * .96 + .06 * (fine - .5) - .50 * cut * (h > .5), 0, 1)
-        return relief(h, .46 + .18 * (h - .5) + .18 * (q - .5) + .16 * (big - .5) + .08 * (fine - .5), deep=.030)
+    if kind == 'oak':                                                  # deep dark clefts, light flat ridges two to five centimetres wide in a net of long lozenges, broken across into plates
+        h, q = net(seed, 11, 4, .26, 1.0, .50, 8., .80); top = ease(.55, 1., h); h = np.clip(h * (.80 + .20 * q) + .10 * (fine - .5) * top, 0, 1)
+        return relief(h, .42 + .24 * top + .16 * (q - .5) + .12 * (big - .5) + .12 * (wave(60, 26, seed + 9) - .5), deep=.026)
     if kind == 'dead':                                                 # weathered, split wide open
         h, q, f = ridges(seed, 5, 1, .75, .70, .22); return relief(h, .50 + .24 * (h - .5) + .14 * (q - .5) + .18 * (big - .5) + .10 * (fine - .5), deep=.026)
-    if kind == 'lime':                                                 # a close net of shallow furrows
-        h, q, f = ridges(seed, 9, 2, .50, .95, .42); h = np.clip(.30 + .70 * h, 0, 1)
-        return relief(h, .50 + .12 * (h - .7) + .12 * (q - .5) + .18 * (big - .5) + .06 * (fine - .5), deep=.018)
-    if kind == 'old':                                                  # the foot of an old cherry: torn upright in narrow strips, rough edges that stand off, remains of the level bands
-        h, q, f = ridges(seed, 11, 3, .45, .62, .40); cut = marks(seed + 30, 70, (.020, .060), (.0016, .0030), .030); h = np.clip(.10 + h * .88 + .12 * (fine - .5) - .45 * cut * (h > .5), 0, 1)
-        return relief(h, .46 + .16 * (h - .5) + .22 * (q - .5) + .16 * (big - .5) + .10 * (fine - .5), deep=.024)
+    if kind == 'lime':                                                 # the same net, finer and flatter
+        h, q = net(seed, 17, 5, .34, .8, .50, 9., .45); h = np.clip(.34 + .66 * h * (.86 + .14 * q) + .06 * (fine - .5), 0, 1)
+        return relief(h, .48 + .16 * (h - .7) + .12 * (q - .5) + .16 * (big - .5) + .10 * (wave(60, 26, seed + 9) - .5), deep=.015)
+    if kind == 'old':                                                  # the foot of an old cherry: split upright into rough blocks that stand off
+        h, q = net(seed, 13, 4, .30, 1.3, .60, 12., .85); h = np.clip(h * (.74 + .26 * q) + .12 * (fine - .5), 0, 1)
+        return relief(h, .44 + .18 * (h - .5) + .22 * (q - .5) + .14 * (big - .5) + .12 * (wave(60, 26, seed + 9) - .5), deep=.022)
     if kind == 'fir':                                                  # grey shingles with round lower edges, each lying over the one below it; red-brown only in the gaps between them
         h = np.full((N, N), .20); tone = np.full((N, N), .86) + .10 * (fine - .5); rows, cols = 11, 9
         for j in range(rows * cols):                                   # from the lowest row up
@@ -419,14 +452,14 @@ def bark(kind, seed):
             x, y, w = r.random(), r.random(), .06 + .06 * r.random(); dx, dy = (X - x + .5) % 1 - .5, (Y - y + .5) % 1 - .5; d = np.abs(dx) / w + np.abs(dy + dx * dx * 4 - .01) / (w * .50); scar = np.maximum(scar, np.clip(1.6 - d * 1.2, 0, 1))
         curl = wave(3, 9, seed + 2); h = np.clip(.86 - .86 * scar - .78 * dash + .10 * (curl - .5), 0, 1); return relief(h, .60 + .14 * (wave(4, 9, seed) - .5) + .05 * (fine - .5) - .10 * np.maximum(dash, scar), deep=.007)
     if kind == 'cherry':                                               # lenses of ochre cork with a dark rim, a finger to a hand long, in loose level rows; between them silky grey bark, drawn upright in fine streaks
-        band = np.zeros((N, N)); rim = np.zeros((N, N)); rows = 17
-        for k in range(rows):
-            y0 = (k + .5 + (r.random() - .5) * .8) / rows; x = r.random(); left = 1.0
-            while left > .04:
-                w = .020 + r.random() ** 1.7 * .060; gap = .020 + r.random() ** 1.2 * .230; cx = x + w; bow = (r.random() - .5) * .010; t = .0038 + w * .050 + r.random() * .0016
-                dx = (X - cx + .5) % 1 - .5; dy = (Y - y0 - (r.random() - .5) * .016 + .5) % 1 - .5 + bow * np.cos(np.clip(dx / w, -2, 2) * 1.5); d = np.abs(dx / w) ** 2.0 + (dy / t) ** 2
-                if r.random() < .80: band = np.maximum(band, np.clip(1.45 - d * 1.1, 0, 1)); rim = np.maximum(rim, np.clip(1 - np.abs(np.sqrt(d) - 1.28) / .42, 0, 1))
-                x += 2 * w + gap; left -= 2 * w + gap
+        band = np.zeros((N, N)); rim = np.zeros((N, N)); y0 = 0.
+        while y0 < .985:
+            y0 += .018 + r.random() ** 1.6 * .075; full = r.random(); x = r.random(); left = r.random() ** .5 * (1.0 if full > .25 else .4)
+            while left > .02:
+                kindof = r.random(); w = (.050 + .065 * r.random()) if kindof < .22 else (.007 + .010 * r.random()) if kindof < .55 else (.020 + .026 * r.random()); gap = (.006 + .02 * r.random()) if r.random() < .45 else (.05 + .24 * r.random() ** 1.3)
+                cx = x + w; bow = (r.random() - .5) * .014; t = .0030 + min(w, .05) * .058 + r.random() * .0014; yy = y0 + (r.random() - .5) * .014
+                dx = (X - cx + .5) % 1 - .5; dy = (Y - yy + .5) % 1 - .5 + bow * np.cos(np.clip(dx / w, -2, 2) * 1.5) + .0022 * (wave(50, 12, seed + 15) - .5); d = np.abs(dx / w) ** (2.0 if w < .04 else 3.2) + (dy / t) ** 2
+                band = np.maximum(band, np.clip(1.45 - d * 1.1, 0, 1)); rim = np.maximum(rim, np.clip(1 - np.abs(np.sqrt(d) - 1.28) / .42, 0, 1)); x += 2 * w + gap; left -= 2 * w + gap
         silk = wave(60, 5, seed + 2) * .6 + wave(110, 9, seed + 4) * .4; ring = marks(seed + 2, 5, (.14, .40), (.0030, .0048), .006); rim = rim * (band < .30)
         h = np.clip(.62 + .30 * band - .46 * rim + .14 * (silk - .5) - .45 * ring, 0, 1); tone = .44 + .20 * (silk - .5) + .20 * (big - .5) - .10 * ring
         return relief(h, np.where(band > .30, .82 + .18 * band, np.clip(tone, 0, .70)), deep=.009)
@@ -434,7 +467,7 @@ def bark(kind, seed):
         eye = np.zeros((N, N)); fold = np.zeros((N, N))
         for x, y, w in ((.22, .24, .075), (.70, .66, .095), (.47, .90, .045), (.90, .30, .050)):
             dx = (X - x + .5) % 1 - .5; dy = (Y - y + .5) % 1 - .5; d = np.hypot(dx / w, (dy + dx * dx * 2.2) / (w * .40)); eye = np.maximum(eye, np.clip(1 - np.abs(d - .72) / .26, 0, 1)); eye = np.maximum(eye, np.clip(1.1 - d * 2.6, 0, 1))
-            f = np.exp(-(dx / (w * 2.1)) ** 2 - (dy / (w * 1.15)) ** 2); fold = np.maximum(fold, f * (.5 + .5 * np.cos((np.abs(dy) + dx * dx * 2.6) / .0135 * 2 * np.pi)) * (d > 1.05))
+            f = np.exp(-(dx / (w * 1.7)) ** 2 - (dy / (w * .95)) ** 2); fold = np.maximum(fold, f * (.5 + .5 * np.cos((np.abs(dy) + dx * dx * 2.0 + .020 * (wave(9, 7, seed + 21) - .5)) / .030 * 2 * np.pi)) ** 3 * (d > 1.05) * ease(.30, .62, wave(7, 9, seed + 22)))
         line = marks(seed + 1, 46, (.02, .12), (.0024, .0038), .007); cloud = ease(.52, .66, wave(5, 5, seed + 9) * .7 + wave(13, 13, seed + 10) * .3)
         h = np.clip(.72 - .50 * eye - .24 * fold - .22 * line + .05 * (wave(9, 9, seed + 12) - .5), 0, 1); return relief(h, .50 + .20 * cloud + .10 * (big - .5) - .10 * eye, deep=.006)
     raise ValueError(kind)
@@ -463,6 +496,7 @@ RECIPES = {
     'bloom-b': lambda: bloom_twig(22),
     'fir-a': lambda: fir_tongue(34),
     'fir-b': lambda: fir_bough(31),
+    'fir-c': lambda: fir_curtain(36),
     'bush-a': lambda: bunch(41, 'hazel', .125, .088, 330, open_=.35, tones=(.40, .68)),
     'bush-b': lambda: spray(42, 'hazel', .135, .096, 11, spread=.78),
     'fern-a': lambda: frond(51),
@@ -481,7 +515,7 @@ def cell(name, folder):
 
 
 ORDER = ['oak-a', 'oak-b', 'lime-a', 'lime-b', 'birch-a', 'birch-b', 'beech-a', 'beech-b', 'bloom-a', 'bloom-b', 'fir-a', 'fir-b', 'bush-a', 'bush-b',
-         'fern-a', 'fern-b', 'leaves', 'rings', 'bark-oak', 'bark-lime', 'bark-birch', 'bark-fir', 'bark-cherry', 'bark-dead', 'bark-beech', 'bark-old']   # trees-grow.js CELLS
+         'fern-a', 'fern-b', 'leaves', 'rings', 'bark-oak', 'bark-lime', 'bark-birch', 'bark-fir', 'bark-cherry', 'bark-dead', 'bark-beech', 'bark-old', 'fir-c']   # trees-grow.js CELLS
 
 
 def pack(folder, out, quality=92):

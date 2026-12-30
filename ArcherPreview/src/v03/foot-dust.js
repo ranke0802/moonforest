@@ -112,7 +112,9 @@ export function createFootDust(actorRoot) {
         return;
       }
       const step = Number.isFinite(dt) ? Math.max(0, Math.min(.1, dt)) : 0;
-      const goal = Math.max(0, Math.min(1, targetStrength || 0));
+      // No dust in water: there the feet splash (0.4, look/water-wade.js).
+      const at = actorRoot.position, wet = scene.metadata?.wading?.at?.(at.x, at.z)?.deep > .02;
+      const goal = wet ? 0 : Math.max(0, Math.min(1, targetStrength || 0));
       if (step === 0 && goal === 0) {
         level = 0;
         if (mesh.isEnabled(false)) mesh.setEnabled(false);

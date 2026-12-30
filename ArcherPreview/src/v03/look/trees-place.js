@@ -37,6 +37,14 @@ export const CLEAR=Object.freeze({crown:3.2,cherry:3.35,fir:1.05,firByRoad:2.7,y
 const TINT={r:.09,g:.05,b:.08,v:.10};
 /** places: [{id,asset,x,y,z,scale,yaw,room?}] (room: metres free around the trunk) → rows for TreeField.setTrees(); each keeps `place`, its row in the list given. */
 export function plant(places,library,map){const steps=planting(places,library,map);let r;do r=steps.next();while(!r.done);return r.value;}
+// Things a crown does not grow into, besides houses, towers and walls.
+const TALL=new Set(['market-stall','covered-wagon','well','waypost']),HIGH=new Set(['building','tower','wall','landmark']);
+/** For every place in list: room, the metres from its stem to the next house, wall or well, by the true footprint of that thing as it stands (turned as village-collision.js turns it). records: the things of the map. */
+export function makeRoom(list,records){
+ const solid=[];for(const r of records){const p=r.placement;if(p&&(HIGH.has(p.kind)||TALL.has(p.asset)))solid.push([p.x,p.z,Math.cos(p.yaw??0),Math.sin(p.yaw??0),(p.footprint?.[0]??2.4)*.5,(p.footprint?.[1]??2.4)*.5]);}
+ for(const p of list){let free=1e9;for(const [x,z,c,s,w,d] of solid){const lx=p.x-x,lz=p.z-z,a=Math.max(0,Math.abs(lx*c-lz*s)-w),b=Math.max(0,Math.abs(lx*s+lz*c)-d);free=Math.min(free,Math.hypot(a,b));}p.room=free;}
+ return list;
+}
 export function* planting(places,library,map){
  const byKind=new Map();library.shapes.forEach((s,i)=>{if(!byKind.has(s.kind))byKind.set(s.kind,[]);byKind.get(s.kind).push(i);});
  const out=[],near=new Map(),cell=(x,z)=>Math.round(x/14)+':'+Math.round(z/14);
@@ -45,11 +53,13 @@ export function* planting(places,library,map){
   // shapes that already stand close by are taken last
   const seen=new Map();for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const q of near.get(Math.round(p.x/14)+i+':'+(Math.round(p.z/14)+j))??[]){const d=Math.hypot(q.x-p.x,q.z-p.z);seen.set(q.shape,Math.min(seen.get(q.shape)??1e9,d));}
   let shape=shapes[0],best=-1;shapes.forEach((s,k)=>{const v=Math.min(seen.get(s)??60,60)+r(10+k)*16;if(v>best){best=v;shape=s;}});
+  // close to a house the slimmest of its kind
+  if((p.room??1e9)<library.shapes[shape].reach*old.height*(p.scale??1)/library.shapes[shape].height)shape=shapes.reduce((a,b)=>library.shapes[b].reach/library.shapes[b].height<library.shapes[a].reach/library.shapes[a].height?b:a);
   // where the same shape has to stand near by once more, it shows another side
   let twin=null,gap=14;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const q of near.get(Math.round(p.x/14)+i+':'+(Math.round(p.z/14)+j))??[])if(q.shape===shape){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<gap){gap=d;twin=q;}}
   const yaw=kind==='log'?p.yaw:twin?twin.yaw+Math.PI*(.55+.9*r(6)):r(6)*Math.PI*2;
-  const s=library.shapes[shape],h=old.height*(p.scale??1),size=h/s.height*(.93+.16*r(3)),want=old.trunk*(p.scale??1);
-  const broad=p.broad??1,wide=clamp((p.room??1e9)/(s.reach*size),.62,.94+.12*r(4))*(broad===1?1:clamp(broad,.6,1.5)),by=roadGap(map,p.x,p.z)<5,foot=!s.cn||p.soft||kind==='bush'||kind==='log'||kind==='fern'?0:kind==='fir'?(by?CLEAR.firByRoad:CLEAR.fir):h<5.4?(by?CLEAR.young:0):kind==='cherry'?CLEAR.cherry:CLEAR.crown,lift=clamp(foot-s.low*size,0,CLEAR.most),v=1+(r(5)-.5)*2*TINT.v,row={place:index,shape,kind,x:p.x,y:p.y,z:p.z,yaw,size:kind==='log'?p.scale??1:size,wide:kind==='log'?1:wide,lift,girth:want>0?clamp(want*broad/(s.trunk*size),.7,2):1,phase:r(7)*6.283,dress:s.dress,bark:s.bark,veil:1,cut:0,bends:kind==='bush'||kind==='fern'||!!p.soft,last:kind==='fern'?47:p.soft?70:0,
+  const s=library.shapes[shape],h=old.height*(p.scale??1),size=h/s.height*(.93+.16*r(3)),want=Math.min(old.trunk*(p.scale??1),p.collider>.1?p.collider:1e9);   // (never thicker than what stops a walker)
+  const broad=p.broad??1,wide=clamp((p.room??1e9)/(s.reach*size),.40,.94+.12*r(4))*(broad===1?1:clamp(broad,.6,1.5)),by=roadGap(map,p.x,p.z)<5,foot=!s.cn||p.soft||kind==='bush'||kind==='log'||kind==='fern'?0:kind==='fir'?(by?CLEAR.firByRoad:CLEAR.fir):h<5.4?(by?CLEAR.young:0):kind==='cherry'?CLEAR.cherry:CLEAR.crown,lift=clamp(foot-s.low*size,0,CLEAR.most),v=1+(r(5)-.5)*2*TINT.v,row={place:index,shape,kind,x:p.x,y:p.y,z:p.z,yaw,size:kind==='log'?p.scale??1:size,wide:kind==='log'?1:wide,lift,girth:want>0?clamp(want*broad/(s.trunk*size),.7,2):1,phase:r(7)*6.283,dress:s.dress,bark:s.bark,veil:1,cut:0,bends:kind==='bush'||kind==='fern'||!!p.soft,last:kind==='fern'?47:p.soft?70:0,
    tint:[v*(1+(r(8)-.5)*2*TINT.r),v*(1+(r(8)-.5)*-TINT.g),v*(1+(r(9)-.5)*2*TINT.b)]};
   // ferns grow where a crown keeps the sun away: they never stand in full light
   if(kind==='fern'){row.tint[0]*=.56;row.tint[1]*=.68;row.tint[2]*=.62;}

@@ -33,6 +33,9 @@ export const STIR=Object.freeze({wind:.011,windMost:.085,fall:.085,fallMost:.085
 // On a bench with a wall at her back (the wagon's): what is behind her she sits on, and what is beside her lies on the seat. Until 2026-12-26 it hung through the boards like a bell, with
 // the cloth that closes it from within torn across the gap (his phone: grey shards under her skirt). For each strip, ahead first, round by her left: [how long it is drawn, lean of its
 // upper half, of its lower half] in radians; null: over the thighs, as the legs have it.
+// In water (0.4, 2026-12-30: one can wade through the stream): a long skirt does not hang down into it. Its lower half comes up and lies on the water, not quite level with it (sink, metres), spreads no farther than so many
+// radians, and what is behind her goes with her a little (trail, radians for each metre a second). rise, fall: how fast that comes and goes (1/s). Who says where water is: scene.metadata.wading (look/water-wade.js); without it nothing of this is asked.
+export const AFLOAT=Object.freeze({sink:.012,most:1.22,trail:.055,trailMost:.24,rise:7,fall:3.5});
 export const PERCH=Object.freeze([null,null,[.42,.85,1.42],[.22,.12,.12],[.20,.04,.04],[.22,.12,.12],[.40,.82,1.36],null]);
 const N=8,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 const hipsTurn=new Quaternion(),frame=new Quaternion(),inverse=new Quaternion(),parent=new Quaternion(),lean=new Quaternion(),mix=new Quaternion();
@@ -69,14 +72,14 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  const sat=[0,0],aim=[[0,1],[0,1]];   // stiff strips: how far each thigh is raised over level (somebody sits on the ground), and which way it points
  let live=false,vx=0,vz=0,ready=false;const seat=new Vector3(),facing=new Quaternion(),unfacing=new Quaternion();let scale=1;
  // astride(weight): 0 on her feet .. 1 on the horse, where the cloth itself has the shape (ride-cloth.js) and the strips stand still under it.
- let ridden=0,perched=0,drawnUp=false,vy=0,quiet=false,croup=0;const stir=new Float64Array(N);
+ let ridden=0,perched=0,drawnUp=false,vy=0,quiet=false,croup=0,afloat=0,level=0;const stir=new Float64Array(N);
  // still: nothing stirs (she is getting on or off, and the cloth is worked out by itself: skirt-fall.js).
  function perch(weight=0){perched=spec.stiff?0:clamp(weight,0,1);}
  // How far the horse's croup stands over where it does at rest (metres; skirt-drop.js).
  function heave(up=0){croup=clamp((up-STIR.croupFrom)*STIR.croup,0,STIR.croupMost);}
  function astride(weight=0,still=false){ridden=spec.stiff?0:clamp(weight,0,1);quiet=still;if(!ridden)stir.fill(0);}
  const over=(a,s,i,dz,top)=>{reach(s,i);return giveWay(a,s[5]-s[3]-spec.at[i],top-s[1],s[3]*(.80+(dz>0?.20:-.14)*dz*dz),L1[i]+L2[i]);};
- function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.a.scaling.setAll(1);s.x=s.y=0;}drawnUp=false;stir.fill(0);live=false;vx=vy=vz=0;}
+ function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.a.scaling.setAll(1);s.x=s.y=0;}drawnUp=false;stir.fill(0);live=false;vx=vy=vz=0;afloat=0;}
  function update(seconds){
   if(!(seconds>0))return;
   line[0].computeWorldMatrix(true);for(let i=1;i<line.length;i++){line[i].markAsDirty();line[i].computeWorldMatrix();}
@@ -128,10 +131,15 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
     if(out>-q[3])b=Math.max(b,Math.atan2(out,down)+Math.asin(Math.min(1,q[3]/far)));}
    need2[i]=b;const hang=(spec.stiff?stiffly:A2[i]*(1-.6*smooth(.15,.8,s.x)))+blow*1.4,a2=clamp(Math.max(b,hang),-.35,spec.hemMost),y=a2-A2[i];s.y=live&&!jump?s.y+(y-s.y)*(y>s.y?ka2:kb2):y;if(b>-1)s.y=Math.max(s.y,Math.min(spec.hemMost,b)-A2[i]);
   }
+  if(!spec.stiff){const wade=root.getScene?.().metadata?.wading,water=wade&&ridden<.5?wade.at(centre.x,centre.z):null;if(water)level=water.y;afloat+=((water?1:0)-afloat)*(1-Math.exp(-seconds*(water?AFLOAT.rise:AFLOAT.fall)));if(afloat<.004)afloat=0;}
   live=ready=true;seat.copyFrom(centre);facing.copyFrom(frame);unfacing.copyFrom(inverse);scale=size;
   for(let i=0;i<N;i++){
    const dx=DIR[i][0],dz=DIR[i][1],s=strips[i];axis.copyFromFloats(-dz,0,dx);let x=s.x,y=s.y;
    if(ridden){const to=quiet||dz>.01?0:clamp(-(vx*dx+vz*dz)*STIR.wind,0,STIR.windMost)+clamp(-vy*STIR.fall,0,STIR.fallMost)*(.4-.6*dz);stir[i]+=(to-stir[i])*(1-Math.exp(-seconds*STIR.follow));const up=dz>.01?0:croup*(.3-.7*dz);x+=(stir[i]+up*.4-x)*ridden;y+=(stir[i]*STIR.low+up*1.4-y)*ridden;}
+   if(afloat){
+    // how far down the lower half may still reach before its hem is under water; past that it leans out until it lies on it
+    const reachDown=(centre.y+(y0-spec.hips)*size-level+AFLOAT.sink)/size-L1[i]*Math.cos(A1[i]+x),lies=Math.acos(clamp(reachDown/L2[i],Math.cos(AFLOAT.most),1)),now=A2[i]+y;if(lies>now)y+=(lies-now+clamp(-(vx*dx+vz*dz)*AFLOAT.trail,-AFLOAT.trailMost*.5,AFLOAT.trailMost))*afloat;
+   }
    if(perched||drawnUp){const p=PERCH[i];if(p){x+=(p[1]-A1[i]-x)*perched;y+=(p[2]-A2[i]-y)*perched;}s.a.scaling.setAll(p?1+(p[0]-1)*perched:1);}
    Quaternion.InverseToRef(hips.absoluteRotationQuaternion,parent);Quaternion.RotationAxisToRef(axis,x,lean);parent.multiplyToRef(frame,mix);mix.multiplyToRef(lean,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();
    // the second joint against the first, both about the same line

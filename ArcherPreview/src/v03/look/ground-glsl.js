@@ -24,8 +24,8 @@ vec2 lgMass(float stroke,float farX,float midX,float midY,float worn,float crown
  float up=smoothstep(.53,.57,m),down=1.-smoothstep(.375,.415,m);
  return vec2(.43+.085*up-.105*down+(farX-.5)*.20+worn*.11+(stroke-.47)*.26,.985+.042*up-.062*down+(stroke-.47)*.50);
 }
-// between the feet of the grass it is dark, as far as its blades can be told apart; far off the ground is as light as blades and gaps together. d: metres to the eye
-float lgUnder(float d,float bare,float lush){return mix(1.,mix(.90,.80,lush),(1.-smoothstep(.45,.80,bare))*(1.-smoothstep(5.,22.,d)));}
+// between the feet of the grass it is dark; where the last blades have sunk away the ground is as light as blades and gaps together. d: metres to the eye
+float lgUnder(float d,float bare,float lush){return mix(1.,mix(mix(.90,.80,lush),.94,smoothstep(66.,108.,d)),1.-smoothstep(.45,.80,bare));}
 // how much earth and how much turf the ground shows where it is so bare: the paint ends before the tufts do, they stand out over it
 float lgEarth(float bare,float fray){return smoothstep(.10,.34,bare+fray*smoothstep(.0,.2,bare)*smoothstep(.8,.3,bare));}
 // where the grass stands high and thick (0..1): low fields, by patches a few steps wide
@@ -155,7 +155,8 @@ vec3 lgShown;
  vec3 c=stuff*(lkSun.rgb*band*(1.-shut*.62)+lkSky(N)*(1.-shut));
  vec3 H=normalize(lgV+lkToward.xyz);float shine=(smoothness+wet*w*.8)*lgOn.z,spec=smoothstep(.0,.012,dot(N,H)-mix(1.02,.958,min(shine,1.)))*sun_;
  c+=lkSun.rgb*.42*spec*min(1.,shine*1.6);if(grass>.01)c+=stuff*lkSun.rgb*lgThrough(lgV,${f(MEADOW.through)})*(sun_*grass);
- waterLight(c,lgP,N,lgV,lgW,sun_);
+ // (the sheen of rain lies on bare earth and stone; on grass it is broken up by the blades, which do not have it either)
+ {vec3 dull=c;waterLight(c,lgP,N,lgV,lgW,sun_);c=mix(c,dull,grass);}
  if(lgWorm.w>.001)c+=lgWormLight(stuff,length(lgP-lgWorm.xyz),lgWorm.w);
  lgShown=lkShow(lkAir(c,lgP));
 }`;

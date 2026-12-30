@@ -65,7 +65,9 @@ void waterLight(inout vec3 c,vec3 p,vec3 n,vec3 toEye,vec4 s,float sunny){
   // wet earth, stone and leaf: one crisp glint where it is smooth, a thin sheen of the sky where one looks along it
   // (the earth's own grain breaks it up: a flat place never lights up as one patch)
   vec4 q=texture2D(wgSkin,p.xz*2.3+.17);vec3 m=normalize(n+vec3(q.r-.5,0.,q.g-.5)*1.5);float h=dot(m,normalize(toEye+wgSunWay.xyz)),e=max(fwidth(h),.006);c+=wgSunWay.w*sunny*wgHow.x*wet*wet*smoothstep(.978-e,.978+e,h)*smoothstep(.50,.66,q.b)*vec3(.30,.29,.25);
-  float g=1.-clamp(dot(n,toEye),0.,1.);g*=g;c=mix(c,wgLow.rgb,.30*wgHow.x*wet*g*g);
+  float flat_=clamp(dot(n,toEye),0.,1.),g=1.-flat_;g*=g;
+  // not where the look runs flat over it: there the blades of the meadow stand before the wet ground, and they have no such sheen
+  c=mix(c,wgLow.rgb,.30*wgHow.x*wet*g*g*smoothstep(.09,.24,flat_));
  }
  if(s.z>.01){
   // a puddle: flat, so it has the sky in it; the rain draws rings, the wind only shivers

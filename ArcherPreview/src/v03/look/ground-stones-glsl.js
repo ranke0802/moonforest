@@ -37,9 +37,11 @@ vec3 lgStoneShade(vec3 p,vec3 n,vec4 kin,vec4 low){
  vec3 green=mix(vec3(.330,.372,.222),vec3(.520,.548,.325),clamp((mo.x-.47)*1.9+.46+n.y*.12+(nB.x-.5)*.5,0.,1.))*mix(vec3(1.03,1.,.94),vec3(.90,.98,.94),kin.y);alb=mix(alb*(1.-.20*rim*lgOn.x),green,moss*.93*lgOn.x);rs=mix(rs,vec3(mo.z*2.-1.,0.,mo.w*2.-1.)*.9,moss*lgOn.x);
  // the earth it stands in has splashed up on it
  alb=mix(alb,lgRow4(5,.15)*.82,(1.-smoothstep(.02,.26,low.x+(nC.x-.5)*.18))*.62*(1.-moss*.6));
- // --- light: a face is one tone, the relief of the stone breaks it only near by
+ // where two faces meet a fine dark line, as if drawn; the air takes it away with the rest
+ alb*=1.-.30*(1.-smoothstep(.0,1.3,abs(edge-.42)/max(fwidth(edge),.004)))*step(.02,edge)*(1.-moss)*(1.-lkAirOf(p).w)*lgOn.x;
+ // --- light: under a shut sky, where no sun tells the faces apart, the sky does: what looks up is light, a shoulder less, a wall about half, what hangs over dark, every face one of the four. In the sun a face is one tone, the relief of the stone breaks it only near by
  vec3 N=normalize(n+rs*lgOn.y*near*mix(.95,.40,moss));float band=lkBand(dot(N,lkToward.xyz)+.02),open=mix(1.,mix(.44,1.,smoothstep(-.02,.62,low.x))*(.86+.14*rk.x*1.6),lgOn.w);
- vec3 stuff=lgNight(lkLinear(alb)*mix(vec3(1.),vec3(.44,.47,.52),lkOut.w*.75*(1.-moss*.5))),c=stuff*(lkSun.rgb*band*sun_*mix(1.,open,.5)+lkSky(N)*open);
+ vec3 stuff=lgNight(lkLinear(alb)*mix(vec3(1.),vec3(.44,.47,.52),lkOut.w*.75*(1.-moss*.5))),c=stuff*(lkSun.rgb*band*sun_*mix(1.,open,.5)+lkSky(mix(N,normalize(vec3(n.x*.4,-.60+.55*smoothstep(-.12,-.05,n.y)+.55*smoothstep(.28,.35,n.y)+.50*smoothstep(.68,.75,n.y),n.z*.4)),.55+.35*lkOut.w))*open);
  // --- wet stone: one crisp glint
  vec3 H=normalize(v/d+lkToward.xyz);float shine=lkOut.w*lgOn.z*(1.-moss);c+=lkSun.rgb*.40*shine*sun_*smoothstep(.0,.012,dot(N,H)-.955);
  if(lgWorm.w>.001)c+=lgWormLight(stuff,length(p-lgWorm.xyz),lgWorm.w);

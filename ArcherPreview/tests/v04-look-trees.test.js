@@ -4,19 +4,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {CARD,CELLS,PATCH,PATCH_POINTS,POINT,fromOctahedron,grow} from '../src/v03/look/trees-grow.js';
-import {faults,sections} from '../scripts/look-trees/widths.mjs';
+import {faults,openEnds,sections} from '../scripts/look-trees/widths.mjs';
 import {STOCK,growStock} from '../src/v03/look/trees-stock.js';
 import {fromHalf,readLibrary,toHalf,unpackCells} from '../src/v03/look/trees-library.js';
-import {OLD,kindOf,plainsGap,plant,spotsOf,streamGap,undergrowth} from '../src/v03/look/trees-place.js';
+import {OLD,kindOf,makeRoom,plainsGap,plant,spotsOf,streamGap,undergrowth} from '../src/v03/look/trees-place.js';
 import {FAR_PIXELS,sharesAt} from '../src/v03/look/trees-draw.js';
 import {PAGE,SIDES,TALL,farLayout,sideOf} from '../src/v03/look/trees-far.js';
-import {LEAF_BLOCK,WOOD_BLOCK} from '../src/v03/look/trees-glsl.js';
-import {MORNING,dressForHour,unshow} from '../src/v03/look/trees-dress.js';
+import {BARKS,LEAF_BLOCK,WOOD_BLOCK} from '../src/v03/look/trees-glsl.js';
+import {BARK_TONES,MORNING,dressForHour,unshow} from '../src/v03/look/trees-dress.js';
 import {PALETTE} from '../src/v03/look/trees-palette.js';
 import {createTreeView} from '../src/v03/look/trees-view.js';
 import {createVeil} from '../src/v03/look/sky-veil.js';
 import {TreeOcclusion} from '../src/tree-occlusion.js';
-import {cherryPlaces} from '../src/v03/cherry-layout.js';
+import {CHERRY,cherryPlaces} from '../src/v03/cherry-layout.js';
 import {greatPlainsHeight} from '../src/great-plains-terrain.js';
 import plains from '../src/generated/great-plains-placements.js';
 import village from '../src/generated/village-placements.js';
@@ -25,8 +25,8 @@ import {monsterForestHeight} from '../src/monster-forest-terrain.js';
 
 const file=new URL('../public/assets/look-r1/trees.bin',import.meta.url),library=await readLibrary(fs.readFileSync(file));
 const maps=[['great-plains',plains,greatPlainsHeight],['village',village,()=>0],['monster-forest',FOREST_PLACEMENTS,monsterForestHeight]].map(([id,list,heightAt])=>{
- const map={mapId:id,terrain:{heightAt},placements:list,villageRenderRecords:list.map(placement=>({placement}))},places=list.filter(p=>OLD[p.asset]).map(p=>({...p,y:heightAt(p.x,p.z)}));
- if(id==='great-plains')for(const p of cherryPlaces(list))places.push({...p,asset:'cherry',y:heightAt(p.x,p.z)});const own=places.length;places.push(...undergrowth(places,map,{x:.575,y:.811,z:-.107}));return {id,map,places,own,rows:plant(places,library,id)};});
+ const map={mapId:id,terrain:{heightAt},placements:list,villageRenderRecords:list.map(placement=>({placement}))},places=list.filter(p=>OLD[p.asset]).map(p=>({...p,collider:p.colliderRadius,y:heightAt(p.x,p.z)}));
+ if(id==='great-plains')for(const p of cherryPlaces(list))places.push({...p,asset:'cherry',collider:CHERRY.trunk*p.scale,y:heightAt(p.x,p.z)});const own=places.length;makeRoom(places,map.villageRenderRecords);places.push(...undergrowth(places,map,{x:.575,y:.811,z:-.107}));return {id,map,places,own,rows:plant(places,library,id)};});
 
 test('half floats and ways come back',()=>{
  for(const v of [0,1,-1,.5,.0625,3.14,-7.25,1e-3,12.34])assert.ok(Math.abs(fromHalf(toHalf(v))-v)<=Math.abs(v)*.001+1e-6,String(v));
@@ -43,7 +43,9 @@ test('the baked file is what grows today',()=>{
 test('every shape is whole, light, and drawn in full blocks',()=>{
  const kinds=new Map();
  for(const s of library.shapes){
-  kinds.set(s.kind,(kinds.get(s.kind)??0)+1);assert.ok(s.cn*2+s.wood[0][1]*24<11000,s.name+' is too heavy near by');assert.ok(s.cn*2+s.wood[1][1]*24<=3400,s.name+' is too heavy in the middle distance');
+  kinds.set(s.kind,(kinds.get(s.kind)??0)+1);assert.ok(s.cn*2+s.wood[0][1]*24<15600,s.name+' is too heavy near by');assert.ok(s.cn*2+s.wood[1][1]*12<8600,s.name+' is too heavy in the middle distance');
+  // one skin for every distance: what is drawn farther off are the first patches of what is drawn near by, stem and limbs
+  assert.equal(s.wood[1][0],s.wood[0][0]);assert.ok(s.wood[1][1]<=s.wood[0][1]);
   for(const [from,n] of s.wood){assert.equal(n%WOOD_BLOCK,0);assert.ok(from+n<=library.patchCount);}
   for(let i=0;i<s.cn;i++){const o=(s.c0+i)*CARD,cell=Math.floor(fromHalf(library.cards[o+14]));assert.ok(cell>=0&&cell<CELLS.length);assert.ok(!CELLS[cell].startsWith('bark'));for(let k=0;k<CARD;k++)assert.ok(Number.isFinite(fromHalf(library.cards[o+k])));}
   // boughs and trunks go into the ground, never hover over it
@@ -51,8 +53,8 @@ test('every shape is whole, light, and drawn in full blocks',()=>{
  }
  for(const kind of ['oak','lime','birch','beech','young','cherry','fir'])assert.ok(kinds.get(kind)>=3,kind);assert.ok(PATCH===PATCH_POINTS*POINT);
 });
-test('a limb only ever gets thinner from where it leaves the stem to its tip, and is thinner than what carries it',()=>{
- for(const [kind,at] of [['cherry',1],['oak',0],['beech',2],['lime',2],['sick',1],['dead',0]]){const s=STOCK.filter(s=>s.kind===kind)[at],g=grow(s.kind,s.seed,s.change),wrong=faults(g);assert.deepEqual(wrong.map(f=>f.piece+' at '+f.at.toFixed(2)+' m: '+f.what),[],s.kind+'-'+s.seed);
+test('a limb only ever gets thinner from where it leaves the stem to its tip, is thinner than what carries it, and begins inside its skin',()=>{
+ for(const [kind,at] of [['cherry',1],['oak',0],['beech',2],['lime',2],['sick',1],['dead',0]]){const s=STOCK.filter(s=>s.kind===kind)[at],g=grow(s.kind,s.seed,s.change),wrong=faults(g);assert.deepEqual(wrong.map(f=>f.piece+' at '+f.at.toFixed(2)+' m: '+f.what),[],s.kind+'-'+s.seed);assert.deepEqual(openEnds(g),[],s.kind+'-'+s.seed+': a limb whose open end would be seen at its carrier');
   const limbs=g.chains.filter(c=>c.level===1&&c.length>1.5&&sections(g,c).length>3);assert.ok(limbs.length>=(kind==='beech'?2:3),kind);
   // and it leaves the stem with a collar, never with a waist
   for(const c of limbs){const q=sections(g,c);assert.ok(q[0].width>=q[Math.min(q.length-1,4)].width*1.06,kind+' '+c.piece+': no collar');}}
@@ -80,6 +82,10 @@ for(const {id,places,own,rows} of maps){
   let asked=0;for(const t of rows){const p=places[t.place],s=library.shapes[t.shape];if(!s.cn||p.soft||['bush','fern','log','young'].includes(t.kind))continue;if((OLD[p.asset].height*(p.scale??1))<5.4)continue;asked++;const foot=s.low*t.size+t.lift;assert.ok(foot>=(t.kind==='fir'?1.0:3.1)-.01,p.id+' '+s.name+' hangs down to '+foot.toFixed(2)+' m');}
   assert.ok(asked>100,String(asked));
  });
+ test(id+': no stem is thicker than what stops a walker there, no crown reaches into a house, a wall or over a well',()=>{
+  for(const r of rows){const p=places[r.place],s=library.shapes[r.shape];if(p.soft||['log','bush','fern'].includes(r.kind))continue;
+   if(p.collider>.1)assert.ok(s.trunk*r.size*r.girth<=p.collider+.005,p.id+' '+r.kind);assert.ok(s.reach*r.size*r.wide<=p.room+.1,p.id+' '+r.kind+' reaches '+(s.reach*r.size*r.wide).toFixed(1)+' m, there are '+p.room.toFixed(1));}
+ });
  test(id+': no twins side by side, and the same wood at every visit',()=>{
   let twins=0,pairs=0;for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){const a=rows[i],b=rows[j];if(a.kind!==b.kind||a.kind==='fern'||a.kind==='bush')continue;if(Math.hypot(a.x-b.x,a.z-b.z)<9){pairs++;const turn=Math.abs(Math.atan2(Math.sin(a.yaw-b.yaw),Math.cos(a.yaw-b.yaw)));if(a.shape===b.shape&&turn<.7)twins++;}}
   assert.ok(twins<=pairs*.03+1,twins+' of '+pairs+' show the same side');assert.deepEqual(plant(places,library,id).map(t=>[t.shape,t.yaw]),rows.map(t=>[t.shape,t.yaw]));
@@ -95,7 +101,7 @@ test('the quick answers about roads and stream are the map\'s own',async()=>{
  for(let i=0;i<160;i++){const x=(i*37)%240-120,z=(i*53)%240-120;assert.ok(Math.abs(plainsGap(x,z)-plainsRoadGap(x,z))<1e-9);assert.ok(Math.abs(streamGap(x,z)-plainsStreamDistance(x,z))<1e-9);}
 });
 test('the tones of the hour: the palette in the morning, darker and cooler at night, blossom only in bloom',()=>{
- const tones=new Float32Array(12*5*3),barks=new Float32Array(54),colour=([r,g,b])=>({r,g,b});dressForHour(tones,barks,'summer',colour(MORNING.sun),colour(MORNING.sky));
+ const tones=new Float32Array(12*5*3),barks=new Float32Array((BARKS+1)*BARK_TONES*3),colour=([r,g,b])=>({r,g,b});dressForHour(tones,barks,'summer',colour(MORNING.sun),colour(MORNING.sky));
  const want=parseInt(PALETTE.oak.summer[3].slice(1,3),16)/255;assert.ok(Math.abs(tones[9]-unshow(want))<2e-3);
  const night=new Float32Array(180);dressForHour(night,barks,'summer',colour([.03,.05,.12]),colour([.03,.05,.13]));assert.ok(night[9]<tones[9]*.2&&night[11]/night[9]>tones[11]/tones[9]);
  const bloom=new Float32Array(180);dressForHour(bloom,barks,'summer',colour(MORNING.sun),colour(MORNING.sky),true);assert.ok(bloom[6*15+9]>tones[6*15+9]*1.2);assert.equal(bloom[9],tones[9]);

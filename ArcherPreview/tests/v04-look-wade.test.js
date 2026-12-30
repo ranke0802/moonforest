@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
+import {Scene} from '@babylonjs/core/scene.js';
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import '../src/babylon-side-effects.js';
 import {createGreatPlainsV03Terrain} from '../src/great-plains-terrain.js';
 import {createMonsterForestTerrain} from '../src/monster-forest-terrain.js';
@@ -16,7 +19,8 @@ import {RILL,STREAM_LEVEL} from '../src/v03/look/water-ground.js';
 import {createWading,feetOf,KIND,STEPS,STEP_LIFE} from '../src/v03/look/water-wade.js';
 import {LOOK_WORDS} from '../src/v03/look/look-words.js';
 import {createWaterSound,WATER_SOUNDS} from '../src/v03/look/water-sound.js';
-import {SKIRT} from '../src/v03/skirt-legs.js';
+import {createSkirtLegs,SKIRT} from '../src/v03/skirt-legs.js';
+import {outdoorTerrainBlocked} from '../src/outdoor-camera-guard.js';
 
 const T=createGreatPlainsV03Terrain(),ground=(x,z)=>T.heightAt(x,z),run=calm(wetRuns(streamLine(PLAINS_STREAM,{step:.5,level:STREAM_LEVEL}),ground).reduce((a,b)=>b.rows.length>a.rows.length?b:a)),find=streamFinder([run],ground);
 const RIM=106,BODY=.34,open=new VillageNavigation(plainsObstacles(PLAINS,{fords:true,wade:true})),shut=new VillageNavigation(plainsObstacles(PLAINS,{fords:true}));
@@ -79,6 +83,9 @@ test('who runs splashes more than who walks; a fall more than both; standing onl
  for(let i=0;i<90;i++){time+=1/60;who.put(m.x-1.2+i*.026,ground(m.x,m.z),m.z);who.move(0,0,i>30&&i<60?-.62:0,0);w.update(1/60);}const burst=heard.filter(h=>h[0]===KIND.burst);assert.equal(burst.length,1,'one roll, one burst');assert.ok(w.of(who.skeleton).deep>.2&&w.of(who.skeleton).left===0,'and whoever paints her wet is told how deep she stands');assert.ok(burst[0][1]>race*.9);
  heard.length=0;for(let i=0;i<60*6;i++){time+=1/60;w.update(1/60);}assert.ok(heard.length>=3&&heard.length<=6,'breathing: '+heard.length);assert.ok(heard.every(h=>h[0]===KIND.rest&&h[1]<.2));assert.equal(w.legCount,2);assert.equal(w.hemOn,1);for(let i=0;i<8;i++){const r=Math.hypot(w.hem[i*4]-(m.x-1.2+89*.026),w.hem[i*4+1]-m.z);assert.ok(r>.15&&r<.32&&w.hem[i*4+2]>.2,'her hem goes into the water all round');}assert.ok(!w.flying,'and nothing flies');
 });
+test('with the shadows switched off everybody still splashes',()=>{
+ const who=puppet(),m=run.rows.reduce((a,b)=>Math.abs(b.z-5.2)<Math.abs(a.z-5.2)?b:a);let time=0;for(const list of [[],[{skeleton:null}]]){const w=createWading({scene:{meshes:[{skeleton:null},who.mesh]},map:{shadows:{getShadowMap:()=>({renderList:list})}},find,now:()=>time});for(let i=0;i<20;i++){time+=1/60;who.put(m.x,ground(m.x,m.z),m.z);w.update(1/60);}assert.equal(w.near.length,1);assert.equal(w.legCount,2);w.dispose();}
+});
 test('whoever paints figures wet is told: how deep, whether it rolled, and how long ago it left',()=>{
  const who=puppet(),m=run.rows.reduce((a,b)=>Math.abs(b.z-5.2)<Math.abs(a.z-5.2)?b:a);let time=0,x=m.x;const w=createWading({map:{shadows:{getShadowMap:()=>({renderList:[who.mesh]})}},find,now:()=>time}),go=n=>{for(let i=0;i<n;i++){time+=1/60;who.put(x,ground(x,m.z),m.z);w.update(1/60);}};
  assert.equal(w.of(who.skeleton),null);go(30);const a=w.of(who.skeleton);assert.ok(Math.abs(a.deep-(m.y-ground(m.x,m.z)))<.02&&a.left===0&&a.spray===0);
@@ -107,3 +114,22 @@ test('one sound for each foot that falls: soft for a walk, sharp for a run, its 
  for(const name of WATER_SOUNDS)assert.ok(existsSync('/home/claude/look-lab/assets/sound/'+name+'.mp3')||!existsSync('/home/claude/look-lab'),name);
 });
 test('the game itself does not play them yet: generated sounds wait for the author\'s yes',()=>{const files=['main.js','v03/boot.js','v03/sfx-extra.js','v03/look/game.js','v03/look/index.js','v03/look/water-part.js'];for(const f of files)assert.ok(!readFileSync(new URL('../src/'+f,import.meta.url),'utf8').includes('water-sound'),f);});
+
+// ---- her long skirt (skirt-legs.js) in it
+function lady(){
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;const nodes=[],add=(name,parent,x,y,z)=>{const n=new TransformNode(name,scene);n.parent=parent;n.position.set(x,y,z);n.rotationQuaternion=new Quaternion();nodes.push(n);return n;};
+ const root=add('elena',null,0,0,0),hips=add('mixamorig:Hips',root,.003,SKIRT.hips,.016);for(const [side,x,o] of [['Left',.071,1],['Right',-.077,-1]]){const hip=add('mixamorig:'+side+'UpLeg',hips,x,-.083,-.016),knee=add('mixamorig:'+side+'Leg',hip,.021*o,-.369,-.007);add('mixamorig:'+side+'Foot',knee,.013*o,-.388,-.023);}
+ const [y0,y1,y2]=SKIRT.heights;for(let i=0;i<8;i++){const f=i*Math.PI/4,dx=Math.sin(f),dz=Math.cos(f),a=SKIRT.at[i],k=SKIRT.knee[i]-a,h=SKIRT.hem[i]-SKIRT.knee[i],A=add('cloth_sk'+i+'A',hips,SKIRT.middle[0]+dx*a,y0-SKIRT.hips,SKIRT.middle[1]+dz*a),B=add('cloth_sk'+i+'B',A,dx*k,y1-y0,dz*k);add('hem'+i,B,dx*h,y2-y1,dz*h);}
+ const by=new Map(nodes.map(n=>[n.name,n])),hem=i=>{const n=by.get('hem'+i);n.computeWorldMatrix(true);return n.getAbsolutePosition();};
+ return {engine,scene,root,skirt:createSkirtLegs(nodes,root),hem};
+}
+test('a long skirt lies on the water with its hem, hangs again on land, and on dry land nothing of it is changed',()=>{
+ const l=lady(),dry=lady(),run=n=>{for(let i=0;i<n;i++){l.skirt.update(1/60);dry.skirt.update(1/60);}},lowest=x=>Math.min(...Array.from({length:8},(_,i)=>x.hem(i).y));run(90);assert.ok(Math.abs(lowest(l)-lowest(dry))<1e-12);
+ // 37 cm of water: her hem would hang six under it
+ l.scene.metadata={wading:{at:()=>({y:.37,deep:.37})}};run(120);assert.ok(lowest(dry)<.33);for(let i=0;i<8;i++){const h=l.hem(i);assert.ok(h.y>.37-.03&&h.y<.37+.03,`the hem of strip ${i} lies on the water: ${h.y.toFixed(3)}`);assert.ok(Math.hypot(h.x,h.z)<.55,'and does not fly out');}
+ // shallow water does not touch it
+ l.scene.metadata.wading.at=()=>({y:.12,deep:.12});run(240);assert.ok(Math.abs(lowest(l)-lowest(dry))<.002);l.scene.metadata.wading=null;run(200);for(let i=0;i<8;i++)assert.ok(Vector3.Distance(l.hem(i),dry.hem(i))<1e-3);l.engine.dispose();dry.engine.dispose();
+});
+test('the eye of the camera stays over the water, not only over its bed',()=>{
+ const terrain={heightAt:()=>-.64};assert.equal(outdoorTerrainBlocked(terrain,80,.1,5),false);terrain.waterAt=()=>-.27;assert.equal(outdoorTerrainBlocked(terrain,80,.1,5),true);assert.equal(outdoorTerrainBlocked(terrain,80,.4,5),false);terrain.waterAt=()=>-Infinity;assert.equal(outdoorTerrainBlocked(terrain,80,.1,5),false);
+});

@@ -10,8 +10,8 @@ void lgFlower(vec4 aRoot,vec4 aForm,vec4 aPart,vec4 aBed){
  // each to its ground: daisies in the open light, buttercups where it is damp, clover along the path
  float likes=sort<.5?1.-crown*1.3-br.y*.7:sort<1.5?.75+damp*.9-br.y*.6:sort<2.5?1.-crown*.4-br.y*.8:.55+smoothstep(.1,.6,br.y)*.6-crown*.5;
  float dense=smoothstep(lgPatch.x,lgPatch.x+.07,fN.y)*clamp(likes,0.,1.)*(1.-smoothstep(.12,.45,br.x))*smoothstep(.05,.2,foot)*smoothstep(.2,.5,plc.w)*min(1.,1.3*lgSeason[int(sort+.5)]);
- // it stands or it does not, whatever the distance; far off its colour goes over into the meadow's
- float left=dense-aRoot.w;if(left<=0.)return;float grown=smoothstep(0.,.10,left),lost=smoothstep(lgFar_*.58,lgFar_*.96,d);
+ // it stands or it does not, whatever the distance. A dot is never smaller than two pixels; as much as it is too large for that, its colour goes over into the meadow's
+ float left=dense-aRoot.w;if(left<=0.)return;float grown=smoothstep(0.,.10,left),lost=smoothstep(lgFar_*.60,lgFar_,d);
  for(int i=0;i<lgClearings;i++){vec4 z=lgClear[i];grown*=1.-(1.-smoothstep(z.z,z.z+.4,distance(at,z.xy)))*z.w;}if(grown<.02)return;
  vec4 stand=lgStand(at);vec3 root=vec3(at.x,stand.x-.02,at.y);grown*=smoothstep(.45,1.1,distance(root+vec3(0.,.25,0.),lkEye.xyz));if(grown<.05)return;
  float tall=(sort<.5?mix(.30,.46,aForm.x):sort<1.5?mix(.26,.40,aForm.x):sort<2.5?mix(.26,.42,aForm.x):mix(.13,.24,aForm.x))*mix(.95,1.45,lgLush(nA.x,nB.y,nC.x))*mix(1.,.55,br.y)*mix(.25,1.,grown);
@@ -25,7 +25,7 @@ void lgFlower(vec4 aRoot,vec4 aForm,vec4 aPart,vec4 aBed){
  }else{
   // the head: its middle axis leans to the light, every one a little otherwise
   vec3 axis=normalize(vec3(lkToward.xz*.62+(vec2(seed,fract(seed*7.7))-.5)*.75+lean*.5,.72).xzy);vec3 side=normalize(cross(axis,vec3(.31,.2,.93))),fwd=cross(side,axis);
-  float R=(sort<.5?.0215:sort<1.5?.0125:sort<2.5?.0165:.0115)*(.85+.3*fract(seed*3.3));R=max(R,px*1.25);
+  float R=(sort<.5?.0215:sort<1.5?.0125:sort<2.5?.0165:.0115)*(.85+.3*fract(seed*3.3)),true_=R;R=max(R,px*1.10);lost=1.-(1.-lost)*(true_*true_)/(R*R);
   float a=aPart.y+aForm.w,o=aPart.z,up;
   if(aPart.x<1.5){
    float pair=mod(aPart.w,2.);if(sort>.5&&sort<2.5)a+=(pair<.5?.13:-.13);                         // two and two make one broad petal

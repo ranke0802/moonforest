@@ -110,6 +110,10 @@ export class CharacterSurfaceStyle extends MaterialPluginBase{
   `};}
 }
 
+// What else lies on the paint of everybody drawn this way: rain and water (v03/look/wet-shade.js wearWet). Set before the first figure is loaded; without it no program has anything of that.
+let over=null;
+export function setFigureOver(value){over=value;}
+
 // The approved warrior already contains inverted-hull geometry. Keep it and
 // add a signed pixel correction after skinning; zero exactly preserves its pose.
 // 0.4 (inkHull): that hull is .6 to .9 mm thick plus .15 px, about .3 px at 6 m on a 1080 screen, and less than the
@@ -154,6 +158,7 @@ export function applyCharacterSurfaceStyle(asset,group){
     if(!mesh.getTotalVertices?.()||mesh.metadata?.moonforestOutline)continue;
     mesh.metadata={...mesh.metadata,characterStyleGroup:group};
     const material=mesh.material;if(material?.getClassName()!=='PBRMaterial')continue;
+    over?.(material,mesh);
     if(/outline/i.test(mesh.name)||/outline/i.test(material.name)){
       if(!inkPlugins.has(material)){inkPlugins.set(material,new AuthoredCharacterInk(material));}
       if(group==='player'&&inkScreenFadeEnabled()&&INK_FADE.hullFloor>0)inkPlugins.get(material).fade();

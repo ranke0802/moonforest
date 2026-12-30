@@ -1,6 +1,7 @@
 // The water of the new look (L4, 2026-12-30): where it is, what lies in it, how the land dries, and that nothing of it stays behind.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {ArcRotateCamera} from '@babylonjs/core/Cameras/arcRotateCamera.js';
@@ -22,6 +23,7 @@ import {landWet,rainOn,RILL,rillTable,STREAM_LEVEL,streamTable} from '../src/v03
 import waterParts from '../src/v03/look/water-index.js';
 import {createSkyLight} from '../src/v03/look/sky-light.js';
 import * as options from '../src/v03/look/options.js';
+import {configurePlainsDecor} from '../src/great-plains-decor.js';
 
 const plains=createGreatPlainsV03Terrain(),ground=(x,z)=>plains.heightAt(x,z),run=calm(wetRuns(streamLine(PLAINS_STREAM,{step:.5,level:STREAM_LEVEL}),ground).reduce((a,b)=>b.rows.length>a.rows.length?b:a));
 const ford=(x,z)=>Math.min(...PLAINS_RIVER_FORDS.map(f=>Math.hypot(f.x-x,f.z-z)-f.halfWidth)),avoid=(x,z)=>Math.min(plainsRoadDistance(x,z),ford(x,z)+1);
@@ -110,4 +112,20 @@ test('a device that will not build the new water keeps the old one',async t=>{
  options.setupLook({store:null,search:''});working.textures=false;const said=[],warn=console.warn;console.warn=(...a)=>said.push(a.join(' '));t.after(()=>{working.textures=true;console.warn=warn;});
  const s=stage('witch-cave',createWitchCaveTerrain(),[]),part=maker('witch-cave').create(s.ctx);assert.ok(s.old.every(m=>!m.isVisible));await part.ready;assert.ok(s.old.every(m=>m.isVisible),'the old pools stand again');assert.ok(said.some(l=>l.includes('[look]')));part.show(true);assert.ok(s.old.every(m=>m.isVisible),'and stay');
  part.dispose();s.light.dispose();options.disposeLook();s.scene.dispose();s.engine.dispose();
+});
+test('in the new land the game\'s old stream is not made; it comes when it is wanted back, and goes with its map',async()=>{
+ options.setupLook({store:null,search:''});const s=stage('great-plains',plains,PLAINS),{scene,map,ctx,light}=s;s.river.dispose();const stream=()=>scene.meshes.filter(m=>m.name==='plains-stream').length;
+ Object.assign(map,{edition:'moonforest-0.4',look:{},plains:true,gameplayV03:true,plainsDecor:null,isSceneryOff:true});const bare=count(scene);configurePlainsDecor(map);assert.equal(stream(),0,'nothing of the old stream is made');const {river}=map.plainsDecor;assert.equal(river.mesh,null);river.tick(1);river.setPlayer(1,2,0);
+ const part=maker('great-plains').create(ctx);await part.ready;assert.equal(stream(),0);assert.ok(part.mesh);part.show(false);assert.equal(stream(),1,'whoever wants the land as it was gets it');assert.equal(river.mesh.isEnabled(false),true);part.show(true);assert.equal(river.mesh.isEnabled(false),false);
+ part.dispose();map.plainsDecor.dispose();await new Promise(r=>setTimeout(r,5));scene.render();const now=count(scene);assert.equal(stream(),0);assert.equal(now.meshes,bare.meshes);assert.equal(now.materials,bare.materials);assert.equal(now.textures,bare.textures);
+ // the edition before, and the land without the new look: as ever
+ for(const change of [{edition:'moonforest-0.3'},{edition:'moonforest-0.4',look:null}]){Object.assign(map,change);configurePlainsDecor(map);assert.equal(stream(),1);map.plainsDecor.dispose();map.plainsDecor=null;}
+ light.dispose();options.disposeLook();scene.dispose();s.engine.dispose();
+});
+test('and in the cave: none of its old water is made; Elena\'s domain still takes the new one away; it comes back when wanted',async()=>{
+ options.setupLook({store:null,search:''});const s=stage('witch-cave',createWitchCaveTerrain(),[]),{scene,map,ctx,light}=s;for(const m of s.old)m.dispose();const kept={on:true,made:0,back(){if(!this.made++)for(const n of ['cave-still-water','cave-water-pool-1','cave-waterfall-0']){const m=new Mesh(n,scene);m.material=map.floorMaterial;}}};map.caveAtmosphere={water:kept};
+ const old=()=>scene.meshes.filter(m=>/^cave-(still|water)/.test(m.name)),frame=()=>{light.update(1/60);part.update(1/60);scene.render();},part=maker('witch-cave').create(ctx);await part.ready;frame();assert.equal(old().length,0);assert.equal(part.mesh.isEnabled(false),true);
+ kept.on=false;frame();assert.equal(part.mesh.isEnabled(false),false,'the domain hides it');kept.on=true;frame();assert.equal(part.mesh.isEnabled(false),true);
+ part.show(false);assert.equal(old().length,3);assert.ok(old().every(m=>m.isVisible));assert.equal(part.mesh.isEnabled(false),false);part.show(true);frame();assert.ok(old().every(m=>!m.isVisible));part.dispose();light.dispose();options.disposeLook();scene.dispose();s.engine.dispose();
+ const source=readFileSync(new URL('../src/witch-cave-atmosphere.js',import.meta.url),'utf8');assert.ok(source.includes("world.edition==='moonforest-0.4'&&world.look&&lookOn()?caveWaterLater(world):caveWater(world)"));
 });

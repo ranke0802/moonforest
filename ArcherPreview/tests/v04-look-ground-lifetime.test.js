@@ -73,3 +73,16 @@ test('a frame of it is cheap, walking and turning',async()=>{
  if(globalThis.gc){const made=fn=>{let best=1e9;for(let r=0;r<4;r++){gc();const a=process.memoryUsage().heapUsed;for(let i=0;i<1500;i++)fn();best=Math.min(best,(process.memoryUsage().heapUsed-a)/1500);}return best;},bare=Math.max(0,made(walk)),all=made(()=>{walk();part.update(.016);});console.log(`made in a frame: ${(all-bare).toFixed(0)} bytes (the walk itself ${bare.toFixed(0)})`);assert.ok(all-bare<1200);}
  look.dispose();disposeLook();engine.dispose();
 });
+test('a painted ground that does not come: the old land after all, and nothing of the new one is left',async()=>{
+ setupLook({store:store(),search:''});const w=world(),{engine,scene,camera,map,floor}=w,bare=count(scene),was=seen(w),decode=Picture.prototype.decode,warn=console.warn;let asked=0,woken=0;map.oldGround=async()=>{asked++;};map.oldMeadow=()=>{woken++;};
+ try{
+  releaseGroundArt(scene);Picture.prototype.decode=()=>Promise.reject(new Error('offline'));console.warn=()=>{};const look=createLook({scene,engine,camera,map,touch:true,parts:ground});look.mapChanged();const part=look.parts[0].part;await part.ready;
+  assert.equal(asked,1);assert.equal(woken,1);assert.equal(map.ground.material,floor);look.update(.016);look.update(.016);assert.deepEqual(part.cost().shown,false);look.dispose();assert.deepEqual(seen(w),was);releaseGroundArt(scene);assert.deepEqual(count(scene),bare);
+ }finally{Picture.prototype.decode=decode;console.warn=warn;disposeLook();scene.dispose();engine.dispose();}
+});
+test('something is moved by hand while one stands there: the land is laid once more round it',async()=>{
+ setupLook({store:store(),search:''});const w=world(),{engine,scene,camera,map}=w,look=createLook({scene,engine,camera,map,touch:true,parts:ground,focus:()=>({x:-60,y:0,z:-20})});look.mapChanged();const {part}=look.parts[0],first=part.ready;await first;look.update(.016);const whole=count(scene),id=part.rocks.stones.ids[3],row=()=>{const i=part.rocks.stones.ids.indexOf(id)*12,r=part.rocks.stones.rows;return [r[i],r[i+1],r[i+2]];},before=row();
+ map.placementOverlay={instances:[{instanceId:id,sourceInstanceId:id,assetId:'rock-01-mossy-boulder',transform:{position:[before[0]+4,1.5,before[2]-3],rotation:[0,0,0,1],scale:1.2},attachment:{offset:-.025}}],removedBaseIds:[]};
+ look.update(.016);assert.notEqual(part.ready,first);await part.ready;look.update(.016);const after=row();assert.ok(Math.abs(after[0]-before[0]-4)<1e-3&&Math.abs(after[1]-1.475)<1e-3&&Math.abs(after[2]-before[2]+3)<1e-3,after.join(' '));assert.equal(map.ground.material.name,'look-ground');assert.deepEqual(count(scene),whole,'laid again, not laid twice');
+ const again=part.ready;for(let i=0;i<5;i++)look.update(.016);assert.equal(part.ready,again,'once');look.dispose();disposeLook();scene.dispose();engine.dispose();
+});

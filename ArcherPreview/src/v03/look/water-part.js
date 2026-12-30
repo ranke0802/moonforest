@@ -23,8 +23,10 @@ const PAINT=Object.freeze({'great-plains':Object.freeze({clear:lin([.47,.58,.41]
 export async function slowly(steps,alive,slice=4){for(;;){const from=performance.now();let r;do{r=steps.next();if(r.done)return r.value;}while(performance.now()-from<slice);await new Promise(go=>setTimeout(go,0));if(!alive())return null;}}
 // Who wades here, and what flies: for the plains' stream and for the forest's thread.
 function waders(ctx,keep,find,now,box){
- const {scene,map,options}=ctx,wading=createWading({map,find,now,options}),splash=createSplash({scene,light:ctx.light,wading,options,now,box});map.wading=wading;
- keep({dispose(){splash.dispose();wading.dispose();if(map.wading===wading)map.wading=null;}});return {wading,splash};
+ const {scene,map,options}=ctx,wading=createWading({scene,map,find,now,options}),splash=createSplash({scene,light:ctx.light,wading,options,now,box}),ground=map.terrain,said=scene.metadata??={};
+ // map.wading: for the game and the page. scene.metadata.wading: for a figure's own cloth, which knows no map (skirt-legs.js). terrain.waterAt: for the camera, which asks only the ground (outdoor-camera-guard.js).
+ map.wading=said.wading=wading;const waterAt=(x,z)=>{const w=wading.at(x,z);return w&&w.deep>.03?w.y:-Infinity;};ground.waterAt=waterAt;
+ keep({dispose(){splash.dispose();wading.dispose();if(map.wading===wading)map.wading=null;if(scene.metadata?.wading===wading)scene.metadata.wading=null;if(ground.waterAt===waterAt)delete ground.waterAt;}});return {wading,splash};
 }
 export function createWater(ctx){
  const {scene,map,options,weather}=ctx,own=[],keep=x=>(own.push(x),x),engine=scene.getEngine(),heightAt=(x,z)=>map.terrain.heightAt(x,z);
@@ -41,7 +43,8 @@ export function createWater(ctx){
    update(dt){if(!on)return;tick(dt,feet?.wading);wet.update(dt);well?.update(dt);edge?.update(dt);if(feet){feet.wading.update(dt);feet.splash.update();}const e=scene.activeCamera?.globalPosition;if(edge&&e){const dx=e.x-25,dz=e.z+32;edge.mesh.isVisible=dx*dx+dz*dz<2500;}},
    cost:()=>({draws:(well?1:0)+(edge?.mesh.isVisible?1:0)+(feet?.splash.mesh.isVisible?1:0),triangles:(well?24:0)+(edge?.mesh.isVisible?edge.triangles:0)+(feet?.splash.mesh.isVisible?feet.splash.triangles:0),textureMB:.09}),dispose:free};
  }
- const paint=PAINT[map.mapId],old=map.plainsDecor?.river?.mesh??null,find=streamFinder([run],heightAt),{wading,splash}=waders(ctx,keep,find,now,wet.box);
+ // The old stream: hidden while the new one stands, or in the new land not made at all until somebody wants it back (great-plains-decor.js).
+ const paint=PAINT[map.mapId],river=map.plainsDecor?.river??null,oldRiver=on=>{if(on)river?.back?.();const m=river?.mesh;if(m&&!m.isDisposed?.())m.setEnabled(on);},find=streamFinder([run],heightAt),{wading,splash}=waders(ctx,keep,find,now,wet.box);
  // What is there already and touches the water: the map's own rocks. What we lay: stones, reeds, sedge, lilies (never on a road or a ford).
  const rocks=(map.placements??[]).filter(p=>p.kind==='rock'&&p.colliderRadius&&!p.background).map(p=>({x:p.x,z:p.z,r:p.colliderRadius*.92}));
  const toWater=(x,z)=>{let d=1e9;for(let i=0;i<run.rows.length;i+=3){const r=run.rows[i],dx=r.x-x,dz=r.z-z,q=dx*dx+dz*dz;if(q<d)d=q;}return Math.sqrt(d)-2.5;};
@@ -60,7 +63,7 @@ export function createWater(ctx){
   const plan=planBank(run,heightAt,{avoid:awayFromRoads(run,rocks)}),grown=await slowly(bankSteps(plan,{light:ctx.touch}),alive);if(!grown)return;
   const picture=await slowly(ribbonSteps(run,heightAt,{stones:[...plan.stones.filter(o=>o.y+o.r*o.tall>o.level-.01).map(o=>{const k=clamp((o.level-o.y)/(o.r*o.tall),-1,1);return {x:o.x,z:o.z,r:o.r*Math.sqrt(1-k*k)*1.02};}),...rocks]}),alive);if(!picture)return;
   const doubles=await slowly(doubleSteps(doublesOf(map.placements??[],toWater,heightAt)),alive);if(!doubles)return;
-  const shape=ribbonMesh(run),sky=keep(createWaterSky({scene,map})),{material}=keep(createWaterSurface({scene,light:ctx.light,skin:wet.skin}));
+  const shape=ribbonMesh(run),sky=keep(createWaterSky({scene,map,far:()=>ctx.far})),{material}=keep(createWaterSurface({scene,light:ctx.light,skin:wet.skin}));
   const shapeMap=keep(new RawTexture(picture.data,picture.width,picture.height,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Texture.BILINEAR_SAMPLINGMODE));shapeMap.name='look-water-stream';shapeMap.wrapU=shapeMap.wrapV=Texture.CLAMP_ADDRESSMODE;material.setTexture('shapeMap',shapeMap);
   const mesh=body.mesh=keep(new Mesh('look-water-stream',scene)),data=new VertexData();data.positions=shape.positions;data.uvs=shape.uvs;data.indices=shape.indices;data.applyToMesh(mesh,false);
   mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=false;mesh.checkCollisions=false;mesh.freezeWorldMatrix();mesh.alphaIndex=-400;mesh.metadata={lookWater:true};mesh.isVisible=false;
@@ -71,7 +74,7 @@ export function createWater(ctx){
    e.setFloat4('clock',time,weather.rain,0,2*Math.tan(cam.fov/2)/Math.max(1,engine.getRenderHeight()));e.setFloat4('sunWay',way.x,way.y,way.z,(1-shut)*(night>.42?.45:.95));
    e.setFloat3('clearColor',paint.clear[0],paint.clear[1],paint.clear[2]);e.setFloat3('deepColor',paint.deep[0],paint.deep[1],paint.deep[2]);
    e.setFloat4('how',options.on('mirror')?1:.55,paint.thick,wet.mirrorOn*(options.on('mirror')?1:0),.03);e.setFloat4('scale',DEEPEST,NEAR,sight.at,0);e.setFloat4('lid',0,0,0,0);e.setFloat4('rain',weather.rain,0,0,0);
-   e.setArray4('rings',wading.rings);e.setArray4('legs',wading.legs);e.setArray4('wakes',wading.wakes);e.setArray4('hem',wading.hem);e.setFloat4('stir',wading.stir[0],wading.stir[1],wading.stir[2],wading.stir[3]);e.setFloat4('counts',wading.legCount,wading.wakeCount,wading.hemOn,0);
+   e.setArray4('rings',wading.rings);e.setArray4('legs',wading.legs);e.setArray4('drag',wading.drag);e.setArray4('wakes',wading.wakes);e.setArray4('hem',wading.hem);e.setFloat4('stir',wading.stir[0],wading.stir[1],wading.stir[2],wading.stir[3]);e.setFloat4('counts',wading.legCount,wading.wakeCount,wading.hemOn,0);
    e.setTexture('mirrorMap',wet.mirror);e.setMatrix('mirrorView',wet.mirrorView);sky.write(e);
   });own.push({dispose(){material.onBindObservable.remove(bound);}});
   // Asked when the camera of this frame stands (after the game has moved it), so that a cut to the water never shows a frame without it.
@@ -79,24 +82,24 @@ export function createWater(ctx){
    const cam=scene.activeCamera;if(!cam||!on||!whole)return;look(cam);const any=sight.seen<Infinity,e=cam.globalPosition,f=ctx.focus?.();mesh.isVisible=any;shown=any?bank.near(e.z,ctx.touch?38:70):(bank.mesh.isVisible=false,0);sight.x=f?.x??e.x;sight.z=f?.z??e.z;mirror.update(last,sight);last=0;
   });own.push({dispose(){scene.onBeforeRenderObservable.remove(watch);}});
   const ok=await compiled(scene,[mesh,bank.mesh,splash.mesh]);if(gone)return;
-  if(!ok){console.warn('[look] the new water could not be built here; the old river stays');return;}
+  if(!ok){console.warn('[look] the new water could not be built here; the old river stays');oldRiver(true);return;}
   whole=true;part.show(on);
  }
  const part={
   run,find,wet,sight,wading,splash,get mesh(){return body.mesh;},get bank(){return body.bank;},get mirror(){return body.mirror;},get plan(){return body.plan;},
   season(name){turned=name;body.bank?.season(name);},
   // The land as it was, and back: nothing is freed, fetched or built.
-  show(v){on=v;worn?.[v?'on':'off']();if(!whole)return;old?.setEnabled(!v);if(!v){body.mesh.isVisible=body.bank.mesh.isVisible=splash.mesh.isVisible=false;body.mirror.rest();}},
+  show(v){on=v;worn?.[v?'on':'off']();if(!whole)return;oldRiver(!v);if(!v){body.mesh.isVisible=body.bank.mesh.isVisible=splash.mesh.isVisible=false;body.mirror.rest();}},
   update(dt){if(!on)return;tick(dt,wading);wet.update(dt);wading.update(dt,drift);splash.update();if(!whole)return;body.bank.update(dt);last=dt;},
-  cost(){return {draws:whole?(old?1:2)+(splash.mesh.isVisible?1:0):0,triangles:whole?body.triangles+shown+(splash.mesh.isVisible?splash.triangles:0):0,textureMB:body.textureMB};},
-  dispose(){gone=true;free();if(old&&!old.isDisposed?.())old.setEnabled(true);},
+  cost(){return {draws:whole?(river?.mesh?1:2)+(splash.mesh.isVisible?1:0):0,triangles:whole?body.triangles+shown+(splash.mesh.isVisible?splash.triangles:0):0,textureMB:body.textureMB};},
+  dispose(){gone=true;free();const m=river?.mesh;if(m&&!m.isDisposed?.())m.setEnabled(true);},
  };
- part.ready=build().catch(error=>console.warn('[look] water',error));
+ part.ready=build().catch(error=>{console.warn('[look] water',error);if(!gone)oldRiver(true);});
  return part;
 }
 // The dark round of water down in the village's well: sky at its rim, the well's own roof in the middle, now and then a drop off the bucket. Drawn only for whoever stands near enough to look in.
 function wellWater(ctx,wet,keep){
- const {scene,map,options,weather}=ctx,engine=scene.getEngine(),{material}=keep(createWaterSurface({scene,light:ctx.light,name:'look-water-well',skin:wet.skin})),sky=keep(createWaterSky({scene,map})),n=24,positions=[WELL.x,0,WELL.z],uvs=[.5,.5],indices=[],base=(map.terrain.heightAt(WELL.x,WELL.z)||0)+WELL.y;
+ const {scene,map,options,weather}=ctx,engine=scene.getEngine(),{material}=keep(createWaterSurface({scene,light:ctx.light,name:'look-water-well',skin:wet.skin})),sky=keep(createWaterSky({scene,map,far:()=>ctx.far})),n=24,positions=[WELL.x,0,WELL.z],uvs=[.5,.5],indices=[],base=(map.terrain.heightAt(WELL.x,WELL.z)||0)+WELL.y;
  const full=keep(RawTexture.CreateRGBATexture(new Uint8Array([255,255,127,127]),1,1,scene,false,false,Texture.NEAREST_SAMPLINGMODE));full.name='look-water-full';material.setTexture('shapeMap',full);
  for(let k=0;k<=n;k++){const a=k/n*Math.PI*2;positions.push(WELL.x+Math.cos(a)*WELL.r,0,WELL.z+Math.sin(a)*WELL.r);uvs.push(.5,.5);if(k)indices.push(0,k+1,k);}for(let i=1;i<positions.length;i+=3)positions[i]=base;
  const mesh=keep(new Mesh('look-water-well',scene)),data=new VertexData(),rings=new Float32Array(STEPS*4);data.positions=positions;data.uvs=uvs;data.indices=indices;data.applyToMesh(mesh,false);mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=false;mesh.freezeWorldMatrix();mesh.alphaIndex=-400;mesh.metadata={lookWater:true};

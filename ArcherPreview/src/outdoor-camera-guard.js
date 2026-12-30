@@ -20,6 +20,9 @@ export function outdoorTerrainBlocked(terrain, x, y, z, padding = OUTDOOR_CAMERA
   if (h2 > maxH) maxH = h2;
   if (h3 > maxH) maxH = h3;
   if (h4 > maxH) maxH = h4;
+  // The stream one can wade through (0.4, look/water-part.js): the eye stays over its surface, not only over its bed.
+  const water = terrain.waterAt?.(x, z);
+  if (water > maxH) maxH = water;
   return Number.isFinite(maxH) && maxH + padding >= y;
 }
 

@@ -7,7 +7,7 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 export const SIDES=8,PAGE=2048,UNDER=.10;
 // Texels from the foot to the top of its picture (steps of eight); kinds that are not here stay what they are at every distance.
-export const TALL=Object.freeze({oak:104,lime:104,birch:104,birches:104,beech:104,cherry:96,fir:112,sick:88,dead:80,young:64,bush:32});
+export const TALL=Object.freeze({oak:96,lime:96,birch:96,birches:96,beech:96,cherry:88,fir:112,sick:80,dead:72,young:64,bush:32});
 /** For every shape: {tall, half (m across from the stem, at size 1), wide (texels), at:[x,y]×8}, or null. And how high the page is. */
 export function farLayout(shapes,page=PAGE){
  const list=[];let x=0,y=0,row=0;

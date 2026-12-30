@@ -8,7 +8,7 @@ const store=(first={})=>{const map=new Map(Object.entries(first));return {getIte
 
 test('twelve switches, all on, until the player says otherwise; the choice is kept',()=>{
  const kept=store();setupLook({store:kept,search:''});
- assert.equal(LOOK_IDS.length,13);assert.ok(LOOK_IDS.includes('splash'));assert.ok(LOOK_IDS.every(id=>on(id)&&amount(id)===1));assert.ok(lookOn());
+ assert.equal(LOOK_IDS.length,14);assert.ok(LOOK_IDS.includes('splash')&&LOOK_IDS.includes('wet'));assert.ok(LOOK_IDS.every(id=>on(id)&&amount(id)===1));assert.ok(lookOn());
  assert.equal(change('mirror',false),false);assert.equal(on('mirror'),false);assert.equal(amounts[INDEX.mirror],0);
  assert.deepEqual(JSON.parse(kept.map.get(LOOK_KEY)).off,['mirror']);
  setupLook({store:kept,search:''});assert.equal(on('mirror'),false);assert.equal(on('grade'),true);

@@ -1,4 +1,4 @@
-// The switches of the land's look (0.4, 2026-12-30; the author: "이거 전부 옵션으로 넣고 켜고 끌 수 있도록 하되 모든 옵션 다 켜둬"): his twelve, and since 11:00 the splashing in the water (water-wade.js).
+// The switches of the land's look (0.4, 2026-12-30; the author: "이거 전부 옵션으로 넣고 켜고 끌 수 있도록 하되 모든 옵션 다 켜둬"): his twelve, since 11:00 the splashing in the water (water-wade.js), since 12:00 that people get wet and dry again (wet.js).
 // All of them are ON unless the player switched one off, on the phone too. One stored key; every part asks here, nothing in
 // a frame reads storage, and a switch works at once: a part keeps its shader and turns a number between 0 and 1.
 //
@@ -14,7 +14,7 @@
 import {reducedMotion,onAccessibilityChange} from '../accessibility.js';
 
 export const LOOK_KEY='moonforest:look:v1';
-export const LOOK_IDS=Object.freeze(['noise','normal','rough','ao','skylight','softshadow','mirror','scatter','motes','shafts','blur','grade','splash']);
+export const LOOK_IDS=Object.freeze(['noise','normal','rough','ao','skylight','softshadow','mirror','scatter','motes','shafts','blur','grade','splash','wet']);
 export const INDEX=Object.freeze(Object.fromEntries(LOOK_IDS.map((id,index)=>[id,index])));
 export const PACE_LEAST=3;
 const COUNT=LOOK_IDS.length,wanted=new Uint8Array(COUNT).fill(1),paces=new Uint8Array(COUNT),forced=new Int8Array(COUNT).fill(-1);

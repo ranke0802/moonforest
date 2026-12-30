@@ -4,7 +4,7 @@
 // A tree never changes its form with distance: near and in the middle all its bunches are drawn at their own size; far off (trees-draw.js FAR_PIXELS) its picture takes over, by a dissolve of equal size.
 // A tree that stands before the eye is drawn as a veil: first its depth alone, then its colour once over it, so that only the nearest leaf counts and the whole tree is one even glaze (trVeil).
 // The light comes from sky-glsl.js (one light for the whole land); the tones of a crown are its own paint, laid out in trees-dress.js.
-import {BARK_CELL,CELL} from './trees-grow.js';
+import {CELL} from './trees-grow.js';
 import {BARK_HIGH} from './trees-wood.js';
 export const LEAF_BLOCK=32,WOOD_BLOCK=6,TONES=5,DRESSES=12,BARKS=7;
 // Steps of the far card from its foot to its top (it is raised and sways as the tree does).
@@ -76,9 +76,12 @@ void main(void){
  w+=off*(a.w*size*on*seen);
  // light: the bunch is a piece of a round cushion, so its light runs on over its edge; the crown as a whole is light towards the sun and above, dark below and behind
  vec3 nn=normalize(sky+off*(kept?.34:.62));float open=mix(1.,c.z,trOn.z),ndl=dot(nn,lkToward.xyz),sun=lkClouds(world0.xz+p.xz*.3),whole=dot(big,lkToward.xyz);
- vLight.x=clamp(kept?.57+.43*ndl:.48+.52*ndl,0.,1.)*mix(.46,1.,open)*mix(.62,1.10,smoothstep(-.75,.75,whole))*mix(.70,1.,sun)+(own-.5)*(kept?.20:.05)+(kept?position.y*.29-.15:0.);if(kept&&!hangs)vLight.x*=mix(.55,1.,smoothstep(-.30,.20,facing));
+ // a fir is light and dark by tiers, not by halves: every fan lies in the shade of the one above it and comes out into the light at its end
+ bool fir=world2.w>4.5&&world2.w<5.5;
+ vLight.x=clamp(kept?.57+.43*ndl:.48+.52*ndl,0.,1.)*mix(.46,1.,open)*mix(fir?.80:.62,fir?1.05:1.10,smoothstep(-.75,.75,whole))*mix(.70,1.,sun)+(own-.5)*(kept?.20:.05)+(kept?(fir&&!hangs?position.y*.46-.20:position.y*.29-.15):0.);if(kept&&!hangs)vLight.x*=mix(.55,1.,smoothstep(-.30,.20,facing));
  float against=max(-dot(v,lkToward.xyz),0.);
- vLight.y=trOn.x*sun*(against*against*(.30+.80*open)+.12*smoothstep(-.1,-.7,ndl)*open);
+ float gap=smoothstep(.50,.95,open)*(rosy?1.:smoothstep(.45,.85,fract(own*5.7)));
+ vLight.y=trOn.x*sun*(against*against*(.22+.95*gap)+.10*smoothstep(-.1,-.7,ndl)*open);
  vLight.z=trOn.x*sun*smoothstep(.34,-.20,facing)*smoothstep(-.10,.5,ndl)*(.02+.50*against)*(kept?.3:1.);
  vLight.w=trOn.y*sun*smoothstep(.86-.10*lkOut.w,.99,dot(nn,normalize(v+lkToward.xyz)))*smoothstep(.0,.35,ndl)*(rosy?0.:kept?.35:.75+.5*lkOut.w);
  vCell=vec3(position.xy*.5+.5,layer);
@@ -123,8 +126,8 @@ void main(void){
  c=mix(c,trTones[k+2]*mix(vec3(1.),vSky,.3),smoothstep(.34,.52,t));
  c=mix(c,trTones[k+3],smoothstep(.58,.76,t));
  c*=.93+.14*q.r;
- // the sun behind the leaf: bright where one leaf lies alone, darker where they lie over each other
- float thin=clamp((1.15-q.b*1.25)*vLight.y+vLight.z*smoothstep(.4,.75,t),0.,1.);
+ // The sun behind the crown: a breath of it everywhere, and here and there one leaf that lets it through. Which leaf it is says its own number, never the edge of the picture: that would draw a bright line round every bunch.
+ float alone=smoothstep(.62,.90,q.g)*smoothstep(1.,.50,q.b),thin=clamp(vLight.y*(vKind.x==6?.34:.13+.80*alone)+vLight.z*smoothstep(.45,.80,t)*.55,0.,1.);
  c=mix(c,trTones[k+4]*(.75+.45*q.r),thin);
  c=mix(c,trTones[k+3]*1.12+lkSun.rgb*.10,vLight.w*step(.62,q.g)*smoothstep(.50,.72,q.r));
  c*=vTint*(1.-.13*lkOut.w);
@@ -173,16 +176,18 @@ export const woodFragment=(light,own=false)=>HEAD+`
 varying highp vec4 vBark;varying highp vec4 vAt;varying highp vec3 vNormal;varying highp vec4 vAir;varying highp vec3 vPlace;varying mediump vec4 vTint;flat varying highp ivec4 vKind;${own?'flat varying highp vec2 vDeep;':''}
 uniform highp sampler2DArray trCells;
 uniform highp vec3 trTones[${TONES*DRESSES}];
-uniform highp vec3 trBarks[${3*BARKS}];
+uniform highp vec3 trBarks[${5*BARKS+5}];
 uniform highp vec4 trOn;
 uniform highp vec4 lkWind;
 `+light+PIXEL+`
+// what a slope across and along the bark means in the world: how its two numbers run over the picture says which way they go on the surface
+vec3 trSlope(vec3 n,vec3 px,vec3 py,vec2 ux,vec2 uy,vec2 s){vec3 a=cross(py,n),b=cross(n,px),T=a*ux.x+b*uy.x,B=a*ux.y+b*uy.y;return (T*s.x+B*s.y)*inversesqrt(max(max(dot(T,T),dot(B,B)),1e-24));}
 void main(void){
  float tall=vAt.w;if(vKind.w<0?int(tall*100.)<-vKind.w:vKind.w>0&&int(tall*100.)>vKind.w)discard;
  vec3 n=normalize(vNormal),c,eye=lkEye.xyz-vPlace;float away=length(eye),cover;
 ${own?` // A bunch of leaves is a flat picture: a limb that runs through it would be cut off by a straight line, like a sawn stump. So the wood in a crown lies up to a hand's breadth deeper than it is, in spots of the size and shape
  // of leaves: at the cut the leaves lie over it one by one. Above everyone's head only, and not at a joint.
- float back=.13*smoothstep(2.0,2.9,tall)*smoothstep(.90,1.,vAt.x)*smoothstep(.42,.58,texture(trCells,vec3(vPlace.xy*1.3+vPlace.z*vec2(1.07,.53),${CELL.leaves}.)).r);
+ float back=.13*smoothstep(2.0,2.9,tall)*smoothstep(.90,1.,vAt.x)*smoothstep(.030,.060,vAt.z)*smoothstep(.42,.58,texture(trCells,vec3(vPlace.xy*1.3+vPlace.z*vec2(1.07,.53),${CELL.leaves}.)).r);
  gl_FragDepth=back>.004?.5+.5*(vDeep.x+vDeep.y*gl_FragCoord.w/(1.+back*gl_FragCoord.w)):gl_FragCoord.z;`:''}
  if(vAt.y<0.){
   // the heart of a clump: leaves deep in the crown
@@ -192,34 +197,42 @@ ${own?` // A bunch of leaves is a flat picture: a limb that runs through it woul
   c=mix(trTones[k]*s,trTones[k+1]*s,smoothstep(.20,.36,t));c=mix(c,trTones[k+2],smoothstep(.52,.68,t)*.6*vTint.w)*vTint.xyz;
  }else{
   cover=trCover(1.,vKind.y);
-  float layer=float(vKind.z==${BARKS-1}?${BARK_CELL[BARKS-1]}:${CELL['bark-oak']}+vKind.z),own=clamp(vAt.x,0.,1.);bool cut=vBark.x>50.;
-  // R light and dark of the bark, G how far the next drawn furrow is, B moss, A a number for every plate. Over a fork the bark of the stem runs over into that of the limb.
-  vec4 q=cut?texture(trCells,vec3(vBark.xy,${CELL.rings}.)):mix(texture(trCells,vec3(vBark.zw,layer)),texture(trCells,vec3(vBark.xy,layer)),own);
-  // the same bark from another place takes turns with it, so that nothing is seen twice within reach of the eye
-  if(!cut){vec2 o=vec2(.37,.61);vec4 q2=mix(texture(trCells,vec3(vBark.zw*vec2(-1.,1.)+o,layer)),texture(trCells,vec3(vBark.xy*vec2(-1.,1.)+o,layer)),own);
-   q=mix(q,q2,smoothstep(.40,.60,texture2D(lkTile,vPlace.xz*.13+vPlace.y*vec2(.23,.17)).r));}
-  // a beech is smooth: the marks of the cell it borrows are only hinted at
-  if(vKind.z==${BARKS-1}&&!cut)q=mix(vec4(.55,1.,q.b,.5),q,vec4(.40,.40,1.,.5));
-  float open=mix(1.,vAt.y,trOn.z),more=step(1.5,trOn.w),grain=mod(trOn.w,2.),slim=smoothstep(.012,.07,vAt.z),ndl=dot(n,lkToward.xyz);
-  // The shade of the crown comes down over a metre and a half, broken by leaves and by the bark itself; no line runs across the stem.
-  float leaf=texture2D(lkTile,vBark.xy*vec2(.34,.46)+lkWind.xy*sin(lkWind.w*.6)*.010).r,lit=smoothstep(.30,.86,open+(leaf-.5)*.42+(q.r-.5)*.22)*mix(1.,vTint.w,.8),sunny=clamp(.46+.54*ndl,0.,1.);
-  float t=mix(min(sunny,.50),sunny,lit)*mix(.76,1.,open)+(q.r-.5)*mix(.08,.26,grain)*mix(.5,1.,slim)*mix(.6,1.,more);
-  float w=max(fwidth(t)*1.3,.045);int k=vKind.z*3;
-  vec3 s=mix(vec3(1.),clamp(lkSky(n)/max(lkSkyA.rgb,vec3(.02)),vec3(.65),vec3(1.4)),.24*lkEye.w),deep=trBarks[k]*s;
-  // three planes of paint, a fourth of light in the shade itself, and the furrows as drawn lines
-  c=deep*mix(.90,1.14,trEdge(.50,q.r+.10*(open-.5),max(fwidth(q.r)*1.3,.10)));
-  c=mix(c,trBarks[k+1]*mix(vec3(1.),s,.5),trEdge(.33,t,w));c=mix(c,trBarks[k+2],trEdge(.68,t,w)*.80);
-  c*=1.+(q.a-.5)*.16*grain;
-  float line=(1.-trEdge(.30,q.g,max(fwidth(q.g)*1.2,.10)))*slim*grain*smoothstep(30.,9.,away);if(!cut)c=mix(c,deep*.84,line*.62);else c*=vec3(1.22,1.02,.80);
-  // deep in the crown the wood stands in the light its leaves let through: it takes something of their shade, so that a piece seen through a gap belongs to the tree
-  int w0=vKind.x*${TONES};c=mix(c,mix(trTones[w0],trTones[w0+1],.55)*s*vTint.xyz,smoothstep(.58,.36,vAt.y)*trOn.z*mix(vKind.x==6?.36:vKind.x==2?.10:.22,vKind.x==2?.20:.50,smoothstep(6.,18.,away)));
-  // moss low down on the side away from the sun: it sits in the furrows first and runs out upwards in tufts; the foot goes dark into the ground
-  float side=smoothstep(.25,-.65,dot(normalize(n.xz+vec2(.0001)),normalize(lkToward.xz+vec2(.0001)))),moss=side*smoothstep(1.05,.05,tall+(q.b-.5)*1.1+(q.g-.5)*.35)*grain*slim;
-  c=mix(c,trTones[1]*mix(.74,1.22,q.r)*s,trEdge(.40,moss*(.55+.6*q.b),.30)*.58);
-  c*=mix(.70,1.,smoothstep(0.,.60,open))*mix(.60,1.,smoothstep(-.02,.15,tall+(q.b-.5)*.12))*(1.-.24*lkOut.w);
-  // smooth or wet bark takes one soft light, in long pieces along the grain
-  float shine=trOn.y*vTint.w*smoothstep(.950-.05*lkOut.w,.985,dot(n,normalize(eye/away+lkToward.xyz)))*step(.46,q.r)*open;
-  c+=trBarks[k+2]*shine*(lkOut.w+(k==${3*(CELL['bark-cherry']-CELL['bark-oak'])}?.26:.06));
+  float own=clamp(vAt.x,0.,1.),layer=float(${CELL['bark-oak']}+vKind.z);bool cut=vBark.x>50.,aged=vKind.z==${CELL['bark-cherry']-CELL['bark-oak']}||vKind.z==${CELL['bark-birch']-CELL['bark-oak']};
+  float open=mix(1.,vAt.y,trOn.z),more=step(1.5,trOn.w),grain=mod(trOn.w,2.),slim=smoothstep(.010,.045,vAt.z);
+  vec3 px=dFdx(vPlace),py=dFdy(vPlace);vec4 ux=dFdx(vBark),uy=dFdy(vBark);
+  float cloud=texture2D(lkTile,vPlace.xz*.21+vPlace.y*vec2(.31,.23)).r,tuft=texture2D(lkTile,vPlace.xy*.83+vPlace.z*vec2(.61,.37)).r;
+  // R tone (above .75: what is of another colour), G height (0 the ground of a furrow), B A its slope across and along. The same bark from another place takes turns with it, so that nothing is seen twice within
+  // reach of the eye, and one goes over into the other along the furrows; the feet of cherries and birches wear old, torn bark instead.
+  vec4 q=texture(trCells,vec3(vBark.xy,cut?${CELL.rings}.:layer)),q2=texture(trCells,vec3(aged?vBark.xy:vBark.xy*vec2(-1.,1.)+vec2(.37,.61),aged?${CELL['bark-old']}.:layer)),q3=texture(trCells,vec3(vBark.zw,layer));
+  if(!aged)q2.b=1.-q2.b;
+  float other=aged?1.-smoothstep(.30,1.10,tall+(cloud-.5)*.9):smoothstep(.40,.60,cloud);other=cut?0.:smoothstep(.34,.66,other+(q2.g-q.g)*.36*step(.01,other)*step(other,.99));q=mix(q,q2,other);
+  // over a fork the bark of what carries it runs over into that of the limb
+  vec3 bump=trSlope(n,px,py,ux.xy,uy.xy,q.ba*2.-1.)*own+trSlope(n,px,py,ux.zw,uy.zw,q3.ba*2.-1.)*(1.-own);float joint=1.-own;q=mix(q3,q,own);
+  if(cut){bump=vec3(0.);q.g=.8;q.r=min(q.r,.74);}
+  if(grain<.5){q=vec4(.5,.75,.5,.5);bump=vec3(0.);}
+  vec3 nb=normalize(n-bump*1.7*more*slim);float ndl=dot(nb,lkToward.xyz),round_=dot(n,lkToward.xyz);
+  // The shade of the crown comes down over a metre and a half, broken by leaves; no line runs across the stem.
+  float leaf=texture2D(lkTile,vBark.xy*vec2(.22,.30)+lkWind.xy*sin(lkWind.w*.6)*.010).r,lit=smoothstep(.30,.86,open+(leaf-.5)*.42)*mix(1.,vTint.w,.8);
+  float t=clamp(.46+.40*ndl+.14*round_,0.,1.)+(min(q.r,.72)-.5)*.30+(q.g-.6)*.10;t=mix(min(t,.56),t,lit)*mix(.80,1.,open);
+  float w=max(fwidth(t)*1.2,.06)+joint*.16;int k=vKind.z*5;
+  vec3 s=mix(vec3(1.),clamp(lkSky(n)/max(lkSkyA.rgb,vec3(.02)),vec3(.70),vec3(1.3)),.22*lkEye.w),deep=trBarks[k]*s;
+  // three planes of paint, cool in the shade and warm in the light; then what is of another colour, and the furrows as drawn lines
+  c=mix(trBarks[k+1]*s,trBarks[k+2]*mix(vec3(1.),s,.4),trEdge(.38,t,w));c=mix(c,trBarks[k+3],trEdge(.71,t,w)*.85*lit);
+  c*=1.+(min(q.r,.72)-.5)*.30;
+  float mark=smoothstep(.73,.79,q.r)*slim;c=mix(c,trBarks[k+4]*(.62+.55*clamp(t,0.,1.)),mark*.85);
+  float line=1.-trEdge(.26,q.g,max(fwidth(q.g)*1.2,.10));c=mix(c,deep,line*slim*.84*smoothstep(46.,14.,away));if(cut)c*=vec3(1.22,1.02,.80);
+  // deep in the crown the wood stands in the light its leaves let through: it takes something of their shade (not under blossom: that would make it violet; within a fir it is all but lost in the dark)
+  int w0=vKind.x*${TONES};if(vKind.x!=6)c=mix(c,mix(trTones[w0],trTones[w0+1],.55)*s*vTint.xyz,smoothstep(.58,.36,vAt.y)*trOn.z*(vKind.x==5?.86:mix(vKind.x==2?.10:.20,vKind.x==2?.20:.46,smoothstep(6.,20.,away))));
+  // Moss on the side away from the sun: olive, brown-green in the shade. It creeps up in the clefts, a yard high at the most, and closes over the ridges only near the foot; its edge is soft everywhere.
+  // Over the last hand's breadths the foot takes the colour of the ground it stands in. (Both stand after the barks in trBarks.)
+  float side=smoothstep(.25,-.80,dot(normalize(n.xz+vec2(.0001)),normalize(lkToward.xz+vec2(.0001)))),wool=texture2D(lkTile,vPlace.xy*2.3+vPlace.z*vec2(1.7,1.1)).r;
+  float moss=side*(1.-smoothstep(-.05,1.20,tall+(cloud-.5)*.35))*grain*slim,grown=moss*1.05+(.62-q.g)*.62*step(.02,moss)+(wool-.5)*.16;int m=${5*BARKS};
+  c=mix(c,mix(mix(trBarks[m+1],trBarks[m+2],smoothstep(.35,.65,wool)),trBarks[m+3],smoothstep(.50,.72,t)*lit*.6)*mix(vec3(1.),s,.5)*mix(.72,1.,q.g),smoothstep(.34,.80,grown)*.80);
+  c=mix(c,trBarks[m+4]*s*mix(.80,1.08,tuft),(1.-smoothstep(-.04,.22,tall+(tuft-.5)*.12))*.66);
+  c*=mix(.74,1.,smoothstep(0.,.60,open))*(1.-.24*lkOut.w);
+  // smooth or wet bark takes one soft light, drawn out along the grain: silk on a cherry, a breath of it on beech and birch
+  float shine=trOn.y*vTint.w*smoothstep(.930-.05*lkOut.w,.990,dot(nb,normalize(eye/away+lkToward.xyz)))*open*lit*(1.-mark);
+  c+=trBarks[k+3]*shine*(lkOut.w+(vKind.z==${CELL['bark-cherry']-CELL['bark-oak']}?.34*(1.-other):vKind.z==${CELL['bark-beech']-CELL['bark-oak']}||vKind.z==${CELL['bark-birch']-CELL['bark-oak']}?.14:.05));
  }
  gl_FragColor=vec4(lkShow(mix(c,vAir.rgb,vAir.a)),cover);
 }
@@ -251,7 +264,7 @@ export const farFragment=light=>HEAD+`
 varying highp vec4 vUv;varying highp vec4 vAir;varying mediump vec4 vTint;varying highp vec3 vRay;flat varying highp ivec3 vKind;flat varying highp vec4 vBox;
 uniform highp sampler2D trFar;uniform highp sampler2D trFarWay;
 uniform highp vec3 trTones[${TONES*DRESSES}];
-uniform highp vec3 trBarks[${3*BARKS}];
+uniform highp vec3 trBarks[${5*BARKS+5}];
 uniform highp vec4 trOn;
 uniform highp vec4 trSeason;
 `+light+PIXEL+`
@@ -269,8 +282,8 @@ void main(void){
   float against=max(-dot(normalize(vRay),lkToward.xyz),0.);c=mix(c,trTones[k+4],clamp(trOn.x*sun*against*against*(.16+.42*own),0.,1.));
   c*=vTint.xyz*(rosy?mix(vec3(1.,.985,.985),vec3(1.02,1.01,1.),high):mix(vec3(.94,.98,1.03),vec3(1.03,1.01,.96),high))*(1.-.13*lkOut.w);
  }else{
-  int k=vKind.y*3;float own=mix(.80,1.-q.r*2.,mix(.4,1.,trOn.z)),t=clamp(.46+.54*ndl,0.,1.)*(.30+.72*own);
-  c=mix(trBarks[k]*s,trBarks[k+1]*mix(vec3(1.),s,.5),trEdge(.33,t,.10));c=mix(c,trBarks[k+2],trEdge(.68,t,.10)*.80)*mix(.72,1.,own)*(1.-.24*lkOut.w);
+  int k=vKind.y*5;float own=mix(.80,1.-q.r*2.,mix(.4,1.,trOn.z)),t=clamp(.46+.54*ndl,0.,1.)*(.30+.72*own);
+  c=mix(trBarks[k+1]*s,trBarks[k+2]*mix(vec3(1.),s,.4),trEdge(.38,t,.12));c=mix(c,trBarks[k+3],trEdge(.71,t,.12)*.80)*mix(.72,1.,own)*(1.-.24*lkOut.w);
  }
  gl_FragColor=vec4(lkShow(mix(c,vAir.rgb,vAir.a)),cover);
 }

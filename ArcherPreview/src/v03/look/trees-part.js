@@ -4,15 +4,13 @@
 import {createPace} from './trees-library.js';
 import {TreeField} from './trees-draw.js';
 import {takeStock} from './trees-keep.js';
-import {OLD,planting,spotsOf,undergrowing} from './trees-place.js';
+import {OLD,makeRoom,planting,spotsOf,undergrowing} from './trees-place.js';
 import {createTreeView} from './trees-view.js';
 import {createFalls} from './trees-fall.js';
 import {createMotes} from './trees-motes.js';
 import {cherryPlaces} from '../cherry-layout.js';
 import {VILLAGE_BLOSSOMS} from '../village-blossoms.js';
 
-// Things a crown does not grow into, besides houses, towers and walls.
-const TALL=new Set(['market-stall','covered-wagon','well','waypost']);
 // The meshes of the present blossom road (cherry-trees.js), by the names it gives them.
 const CHERRY=/^(cherry-near|cherry-far|v04-cherry-)/;
 export function createTrees(ctx){
@@ -21,7 +19,7 @@ export function createTrees(ctx){
  // Which of the map's things are ours, and where their feet are.
  function survey(){
   const records=map?.villageRenderRecords??[],out=[],foot=(x,z,other=0)=>{const h=map.terrain?.heightAt?.(x,z);return Number.isFinite(h)?h:other;};
-  for(const record of records){const p=record.placement;if(!p||!OLD[p.asset])continue;out.push({id:p.id,asset:p.asset,x:p.x,z:p.z,scale:p.scale??1,yaw:p.yaw??0,y:(p.elevation??foot(p.x,p.z,record.root?.position?.y))-.03,record});}
+  for(const record of records){const p=record.placement;if(!p||!OLD[p.asset])continue;out.push({id:p.id,asset:p.asset,x:p.x,z:p.z,scale:p.scale??1,yaw:p.yaw??0,collider:p.colliderRadius,y:(p.elevation??foot(p.x,p.z,record.root?.position?.y))-.03,record});}
   // what the author has placed by hand stands in a list of its own; the map's own thing of the same name is struck out there (trees-view.js leaves it away)
   for(const record of map?.authoredPlacementRecords??[]){
    const p=record.placement,asset=record.instance?.assetId,at=record.root?.position;if(!p||!at||!OLD[asset]||record.authoredSuppressed)continue;
@@ -32,11 +30,8 @@ export function createTrees(ctx){
   if(map?.mapId==='village')for(const p of VILLAGE_BLOSSOMS)out.push({id:p.id,asset:'cherry',x:p.x,z:p.z,scale:p.scale,yaw:p.yaw,y:p.y-.05,beyond:true});
   return out;
  }
- // Metres free around a trunk before the next house or wall: the crown does not grow into it.
- function room(list){
-  const solid=(map?.villageRenderRecords??[]).filter(r=>['building','tower','wall','landmark'].includes(r.placement?.kind)||TALL.has(r.placement?.asset)).map(r=>({x:r.placement.x,z:r.placement.z,r:r.placement.footprint?Math.hypot(...r.placement.footprint)*.42:1.5}));
-  for(const p of list){let free=1e9;for(const s of solid)free=Math.min(free,Math.hypot(s.x-p.x,s.z-p.z)-s.r+.5);p.room=Math.max(1,free);}
- }
+ // Metres free around a trunk before the next house, wall or well: the crown does not grow into it (trees-place.js).
+ const room=list=>makeRoom(list,map?.villageRenderRecords??[]);
  // Records whose model has not come yet: it is hidden in the very frame in which it does.
  let waiting=[];const cover=record=>{for(let i=0;i<record.meshes.length;i++){const mesh=record.meshes[i];if(mesh.isVisible){mesh.isVisible=false;hidden.add(mesh);}}};
  function watch(){let n=0;for(let i=0;i<waiting.length;i++){const record=waiting[i];if(record.meshes.length)cover(record);else waiting[n++]=record;}waiting.length=n;}

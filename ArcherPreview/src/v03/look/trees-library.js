@@ -13,7 +13,7 @@ export function toHalf(value){
 export function fromHalf(h){const s=h&0x8000?-1:1,e=(h>>10)&31,m=h&1023;return e===0?s*m*5.9604644775390625e-8:e===31?s*Infinity:s*Math.pow(2,e-25)*(1024+m);}
 // Steps no eye tells apart, so that the file stays small: metres in 3 mm (wood) and 8 mm (leaves), ways in a hundredth, shade in a thirtieth.
 const STEP_WOOD=[320,320,320,40,96,96,128,128,128,128,32,256],STEP_CARD=[128,128,128,128,64,64,64,64,64,64,48,64,64,64,64,32];
-/** shapes: [{name,kind,dress,bark,...,cards:Float32Array,wood:[all of it, its first part: stem and limbs]}] -> the bytes before they are deflated (bake.mjs does that): 'MFT3', length of a JSON text, the text,
+/** shapes: [{name,kind,dress,bark,...,cards:Float32Array,wood:[all of it, its first part: stem and limbs, the first of that: stem and thick limbs]}] -> the bytes before they are deflated (bake.mjs does that): 'MFT3', length of a JSON text, the text,
  *  then the half floats of all cards and all wood, one number of every bunch or point after the other, each as its difference from the one before, low bytes first. */
 export function packLibrary(shapes){
  let c=0,w=0;const rows=[];

@@ -2,6 +2,7 @@ import {Color3,Color4,Mesh,MeshBuilder,ShaderMaterial,Vector3,VertexData,Constan
 import {CAVE_PLACEMENTS,CAVE_POOLS,CAVE_WATERFALLS,caveRoofHeight} from './witch-cave-layout.js';
 import {caveSurfaceStyle} from './witch-cave-surfaces.js';
 import {caveFlowGeometry} from './witch-cave-water.js';
+import {lookOn} from './v03/look/options.js';
 import {CAVE_FOG_START,CAVE_FOG_END,CAVE_VIEW_GLSL,CAVE_VIEW_UNIFORMS} from './witch-cave-visibility.js';
 import {CAVE_FOG_GLSL} from './cave-fog-cover.js';
 import {CAVE_ROCK_GLSL} from './cave-rock-shell.js';
@@ -144,6 +145,12 @@ function bindCaveFog(world,material){
  material.onBindObservable.add(()=>{if(world.caveFog)world.caveFog.bind(material,material._activeEffect);else material.setFloat('caveFogActive',0);if(material.options.samplers.includes('cavePaintLightMap'))bindCavePaintLight(material,world,material._activeEffect);if(material.options.uniforms.includes('eye'))material.setVector3('eye',world.camera.globalPosition);});
  return material;
 }
+// The new land (0.4, 2026-12-30) has a lake, pools and falls of its own (look/water-cave.js): of the old ones nothing is made. back() makes them after all, when a device cannot build the new ones or the player wants the cave as it was.
+// on: whether water is to be seen at all just now (Elena's domain takes the cave away); the new water asks that here.
+function caveWaterLater(world){
+ let made=null,gone=false,on=true;
+ return {meshes:[],get on(){return on;},setEnabled(value){on=value;made?.setEnabled(value);},tick(time){made?.tick(time);},back(){if(!made&&!gone){made=caveWater(world);made.setEnabled(on);}return made;},dispose(){gone=true;made?.dispose();}};
+}
 function caveWater(world){
  const scene=world.scene,materials=[],meshes=[],v03=world.gameplayV03===true;
  const material=bindCaveFog(world,new ShaderMaterial('cave-painted-water',scene,{vertexSource,fragmentSource:v03?v03WaterFragment:fragmentSource},{attributes:['position'],uniforms:['world','worldViewProjection','time','eye',...fogUniforms,...CAVE_PAINT_UNIFORMS],samplers:['caveFogMap',...CAVE_PAINT_SAMPLERS]}));materials.push(material);
@@ -215,11 +222,11 @@ export function configureCaveAtmosphere(world){
   // characters or legacy materials. Their near lighting/style remains intact.
   world.scene.fogColor=v03?new Color3(.032,.056,.145):new Color3(.024,.028,.038);
   world.scene.fogStart=v03?34:CAVE_FOG_START;world.scene.fogEnd=v03?126:CAVE_FOG_END;
-  const paint=new CavePaintLightRuntime(world),water=caveWater(world),style=caveSurfaceStyle(world),lanternSupports=createCaveLanternSupports(world,style);
+  const paint=new CavePaintLightRuntime(world),water=world.edition==='moonforest-0.4'&&world.look&&lookOn()?caveWaterLater(world):caveWater(world),style=caveSurfaceStyle(world),lanternSupports=createCaveLanternSupports(world,style);
   const glows=[caveGlow(world,'votive-lantern','#e6b46b',.8),caveGlow(world,'soul-collector-arm','#ad8dd3',2.784,.774)],ceiling=caveCeiling(world);
   const right=Vector3.Right(),up=Vector3.Up();
   let laboratoryRevision=null,domainHidden=false;
-  world.caveAtmosphere={attachMaterial:material=>style.attach(material),setDomainHidden(hidden){
+  world.caveAtmosphere={water,attachMaterial:material=>style.attach(material),setDomainHidden(hidden){
     const next=hidden===true;if(next===domainHidden)return;domainHidden=next;
     water.setEnabled(!next);ceiling.setEnabled(!next);for(const g of glows)g.setEnabled(!next);
     if(lanternSupports?.mesh&&!lanternSupports.mesh.isDisposed?.())lanternSupports.mesh.setEnabled(!next);
