@@ -13,7 +13,6 @@ import {playRewardCue} from './reward-cues.js';
 import {createGallery} from './gallery.js';
 import {createOpening} from './opening.js';
 import {createAttractPilot,createSwordPilot} from './attract-pilot.js';
-import {SLOT_COUNT} from './save-slots.js';
 import {createTitleAttractController} from './boot-attract.js';
 import {createStory} from './story.js';
 import {createConfirmDialog} from './confirm-dialog.js';
@@ -76,6 +75,7 @@ import {recordedQuestIds} from './character-progression.js';
 import {LEGACY_TITLE_IDS} from './quest-migration.js';
 import {CHAPTERS,chapterProgress,openNewGame,questKey,tipsOf} from './chapter-progress.js';
 import {blankRecord,tellEarlierChapters} from './chapter-trial.js';
+import {toldIn} from './rika-new/later.js';
 import {createParty} from './party/party.js';
 import {createChapterStage} from './party/chapter-stage.js';
 import {createHordeLights} from './party/horde-lights.js';
@@ -695,8 +695,16 @@ export function setupV03(api){
   titleCamera:TITLE_CAMERA,titleLookAhead:TITLE_LOOK_AHEAD,
   swordPilot,lines:attackLines,party,wait,pair:()=>chapterOneTold(),curtain:on=>{state.curtained=on;title.setCurtain(on);if(!on)uncoverTitle();},
  });
+ // Whether others than she are seen when the page stands, so that the start need not dress her (main.js loadCharacter, rika-new/later.js): the two of chapter 2 on the title of whoever has told chapter 1, a record of chapter 2 that the page goes
+ // straight into, that chapter being played.
+ const heroAway=()=>!duel&&!cavePreview&&(state.screen==='play'?!!sharedStory.PARTY:state.screen==='resume'?chaptersFor(save.journey).id!==1:(state.screen==='boot'||state.screen==='title')&&chapterOneTold());
+ // Now she is wanted: resolves when she can be seen, null if she can be already. A minute at most: her files may have to come first. hidden: something covers the whole picture, so her programs need not come one by one (coverPreparation).
+ function needHero(hidden=false){
+  const job=api.dressHero?.();if(!job)return null;const release=hidden?coverPreparation():null;
+  return Promise.race([Promise.resolve(job).catch(error=>console.warn('[MoonForest 0.4] heroine',error)),wait(60000)]).finally(()=>release?.());
+ }
  // Whether any record here has told chapter 1: the same mark that opens chapter 2 in the chapter list.
- function chapterOneTold(){for(let slot=1;slot<=SLOT_COUNT;slot++){const journey=save.inspectSlot?.(slot)??(slot===save.slot?save.journey:null);if(journey&&chaptersFor(journey).done.has(1))return true;}return false;}
+ function chapterOneTold(){return toldIn(save,questSets);}
 
  // ----- starting a game -----
  // While a record is being continued on another map (state.arriving) the page still stands on
@@ -805,6 +813,8 @@ export function setupV03(api){
   stage2.sync();let covered=true;const area=gameState().mapId,here=resume&&!state.arriving,place=here?[story.arrive?.(area),api.world?.chapterResidents?.enter?.(area),warmFoes(area,()=>covered)].filter(Boolean):[],release=place.length?coverPreparation():null;
   try{
    if(party.on&&!state.arriving)await Promise.race([party.prepare(),wait(20000)]);
+   // She, or whoever else is played: not before they can be seen. (A trip to the record's own map keeps her as she is, so she is dressed before it.)
+   if(!party.on)await needHero(true);
    if(place.length)await Promise.race([Promise.allSettled(place),wait(PLACE_WAIT)]);
    // A chapter that begins with a picture of its own (chapter 2: spring-film.js): the loading picture goes when that stands, not before.
    const first=state.arriving?null:stage2.prologue?.();if(first)await Promise.race([first,wait(20000)]);
@@ -924,6 +934,8 @@ export function setupV03(api){
    if(!moved||gameState().mapId!==OPENING_STAGE.map){reloadInto(save.slot,replay?'load':'new',replay?'warrior-plains':null);return;}
   }
   api.resetStage(OPENING_STAGE);title.hide();
+  // She is dressed while the dream is told; enterPlay waits for it. (On a phone of Apple one thing after the other: their memory.)
+  const dressed=needHero();if(appleTouch)await dressed;
   await finishOpening(dream);
  }
  async function continueHere(){
@@ -1174,6 +1186,7 @@ export function setupV03(api){
     if(!moved||state.disposed)return false;
    }
    api.resetStage(gameState().mapId===state.returnPose?.map?(state.returnPose??undefined):undefined);
+   if(!chapterOneTold())await needHero(true); // the title is hers: a game begun in chapter 2 comes back to it, and the page may have gone straight there
    state.ambush=false;state.sinceSave=0;state.trailScene=false;
    screen('title');title.setEnabled('load',canLoad());title.show();
    void startAttract();
@@ -1197,7 +1210,7 @@ export function setupV03(api){
  // Rika's title too: at 20 Mbit a second her wolf came twenty seconds after the menu, behind six kinds of beasts nobody was to meet yet.
  const primeAfter=stage=>void Promise.race([stage,wait(20000)]).then(primeAfterReveal,primeAfterReveal);
  function primeAfterReveal(){
-  if(appleTouch||state.disposed||state.screen!=='title')return;
+  if(state.disposed||state.screen!=='title')return;api.heroAhead?.();if(appleTouch)return;
   prepareWorld();try{void Promise.resolve(api.prefetchScore?.(scoreOf('opening'))).catch(()=>{});void prologueVoice.prepare();}catch{/* music is optional */}
  }
  // The loading card's progress (#loading-progress width, #loading-bytes
@@ -1583,6 +1596,7 @@ export function setupV03(api){
   denAway:id=>sharedStory.PEACE?.dens?.includes(id)===true,
   // Chapter 2 or a later one is told (chapter-wildlife.js: whose goblins stand in the forest).
   get laterChapter(){return !!sharedStory.PARTY;},
+  get heroAway(){return heroAway();},
   get playing(){return state.screen==='play';},
   // town-services.js announceLevel: true when the 0.3 level-up moment takes the event.
   celebrateLevel(event){return rewards.levelUp(event);},
@@ -1722,6 +1736,8 @@ export function setupV03(api){
     if(story.sceneActive)vitality.present();else vitality.update(dt,militia.friends);
     cursors.set(story.dialogueOpen||story.sceneActive?'ui':battle.combatCount>0?'combat':story.near?'talk':'play');
     maybeStartWorld();
+    // Nobody of the chapter's two is there, and she is not dressed yet: whatever way led here, she comes (rika-new/later.js; null: she is).
+    if(!party.on&&!state.busy&&!state.arriving)api.dressHero?.();
     if(state.sinceSave>=15){state.sinceSave=0;save.touch(metaPatch());}
    }
   },

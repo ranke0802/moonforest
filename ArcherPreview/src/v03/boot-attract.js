@@ -100,10 +100,12 @@ export function createTitleAttractController({
  }
 
  function showHero(on) { const actor = api.getPlayer?.(); if (state.heroHidden === !on) return; state.heroHidden = !on; actor?.setEnabled?.(on); }
+ // She alone. The start has not dressed her where the two were to stand (rika-new/later.js): then nobody is on the road until she is.
+ async function herself() { const job = api.dressHero?.(); if (!job) return; showHero(false); await Promise.resolve(job).catch(() => {}); if (state.screen === 'title') showHero(true); }
  // Joachim and Elena once chapter 1 has been told (user 2026-12-24). Their bodies come after the title stands, never before it:
  // the way to the first picture is as long as it was. Until they are there nobody stands on the road; without them it is Rika.
  async function gatherPair() {
-  if (!party || !pair()) return false;
+  if (!party || !pair()) { await herself(); return false; }
   showHero(false);
   try {
    party.set({members: ['joachim', 'elena'], active: 'joachim', swap: false, title: true});
@@ -111,7 +113,7 @@ export function createTitleAttractController({
   } catch (error) { console.warn('[MoonForest 0.4] title pair unavailable', error); }
   if (state.screen !== 'title') return false;
   if (party.ready) return true;
-  party.set(null); showHero(true); return false;
+  party.set(null); await herself(); if (state.screen === 'title') showHero(true); return false;
  }
 
  function stopAttract() {

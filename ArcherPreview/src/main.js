@@ -116,6 +116,7 @@ import {createWarriorScabbard} from './v03/warrior-scabbard.js';
 import {createBackpedalPose,isBackpedalInput} from './v03/backpedal-pose.js';
 import {swordsmanshipMode,onSwordsmanshipModeChange} from './v03/swordsmanship-mode.js';
 import {wantsNewRika} from './v03/rika-new/flag.js';
+import {dressLater,othersFirst} from './v03/rika-new/later.js';
 import {blowsOf} from './v03/strike-power.js';
 import {personState} from './v03/party-gear.js';
 import {createFootDust} from './v03/foot-dust.js';
@@ -1278,9 +1279,10 @@ function v03ResetStage(stage){
 const playerProfile=()=>versionRoute.edition?selectV03PlayerTextures(character,engine.getCaps(),undefined,{storage:v03RawStorage,legacyStorage:equipmentStorage,search:location.search})
   :selectPlayerTextureProfile(character,engine.getCaps(),undefined,{release:versionRoute.release,desktopPreference:playerTextureSettings.value,desktopCompressedSize:versionRoute.edition?4096:8192});
 const playerManifestUrl=profile=>new URL(`${import.meta.env.BASE_URL}assets/${profile.manifest}.json`, location.href);
-// The new Rika: the pictures of the old skin, which nobody sees under her, are not asked for (v03/rika-new/old-skin.js). Whoever played chapter 2 last goes on as Elena: everything as ever then.
-const elenaNext=()=>{try{const at='moonforest-0.4:';return JSON.parse(v03RawStorage.getItem(at+'slots:v1'))?.[v03RawStorage.getItem(at+'last-slot:v1')]?.chapter===2;}catch{return false;}};
-const unseenAway=()=>isV2()&&versionRoute.edition&&wantsNewRika()&&!elenaNext()?{player:own=>import('./v03/rika-new/old-skin.js').then(skin=>{void skin.bonesAhead();return skin.spare(own);},()=>own)}:null;
+// The new Rika: the pictures of the old skin, which nobody sees under her, are not asked for (v03/rika-new/old-skin.js), nor is it seen where Elena and Joachim are played.
+const unseenAway=()=>isV2()&&versionRoute.edition&&wantsNewRika()?{player:own=>import('./v03/rika-new/old-skin.js').then(skin=>{void skin.bonesAhead();return skin.spare(own);},()=>own)}:null;
+// Her own files on the line before anybody asks for her (v03/rika-new/files.js).
+const openHerFiles=()=>import('./v03/rika-new/files.js').then(files=>files.openRikaFiles()).catch(()=>{});
 // What the placed props of the map are made of, for the first download.
 const placedFiles=async()=>versionRoute.edition==='moonforest-0.4'&&fastOn('overlap')?authoredMapResources(world,{storage:journeyStorage}):[];
 // 0.4: the first map is built while its files are still coming (?fast-overlap=0: first everything is fetched, then it is built).
@@ -1362,7 +1364,7 @@ async function loadCharacter() {
     playerTextureSettings.sync(selectedProfile);
     const manifestUrl = playerManifestUrl(selectedProfile);
     // her own files are on their way from here on at the latest (v03/rika-new/)
-    const oldSkin=wantsNewRika()&&unseenAway()&&!world.v03?.laterChapter?await import('./v03/rika-new/old-skin.js').catch(()=>null):null;let bare=null;if(oldSkin)void import('./v03/rika-new/files.js').then(files=>files.openRikaFiles()).catch(()=>{});
+    const oldSkin=unseenAway()?await import('./v03/rika-new/old-skin.js').catch(()=>null):null;let bare=null;if(oldSkin&&!world.v03?.heroAway)void openHerFiles();
     cameraBefore?.();cameraBefore=null;placeFirstCamera(arrival);
     loadDiagnostics.phase('download');loadMark('load:download');
     const begun=earlyStart;earlyStart=null;
@@ -1412,7 +1414,7 @@ async function loadCharacter() {
     await migrateCachedGlb(config, manifestUrl);loadMark('load:cache-migrated');
     // Her clips with the joints put right, as they were written down the last time (v03/kept-clips.js).
     const heroClips=isV2()&&versionRoute.edition==='moonforest-0.4'?keptClips().read(clipKey('warrior-v3',config.model)):null;
-    world.newRika?.dispose();world.newRika=null;judgedShield=null;meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;heroLife?.dispose();heroLife=world.heroLife=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
+    world.dressHero=null;world.newRika?.dispose();world.newRika=null;judgedShield=null;meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;heroLife?.dispose();heroLife=world.heroLife=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
     heroShade?.dispose();heroShade=null;heroNet?.dispose(true);heroNet=null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
@@ -1544,9 +1546,18 @@ async function loadCharacter() {
     // rather than revealing the exported bind pose until a simulation tick.
     animator.update(0);
     // ?rika=new: another body over this one, which goes on doing all the work (v03/rika-new/). Not to be had, she is as she was. (Chapter 2 plays others.)
-    if(isV2()&&world.gameplayV03&&wantsNewRika()&&!world.v03?.laterChapter)try{const {playNewRika}=await import('./v03/rika-new/frame.js');world.newRika=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on,fight:()=>boss?.combatCount>0||!!world.villageDoppelganger?.active,scene:()=>!!(world.v03?.story?.sceneActive||world.v03?.story?.dialogueOpen)}});if(world.newRika)(await import('./v03/rika-new/stage.js')).attachScenes({world,actor,container,played:world.newRika});}catch(error){console.warn('[new Rika]',error);}
-    if(bare&&!world.newRika)void oldSkin.clothe({scene:world.scene,container,source:bare});
-    if(bare&&!world.newRika?.rika?.sheath)void warriorScabbard?.paint?.();
+    const body=container,wears=isV2()&&world.gameplayV03&&wantsNewRika(),wear=async()=>{let made=null;try{
+      const {playNewRika}=await import('./v03/rika-new/frame.js');made=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on,fight:()=>boss?.combatCount>0||!!world.villageDoppelganger?.active,scene:()=>!!(world.v03?.story?.sceneActive||world.v03?.story?.dialogueOpen)}});
+      // (with her scenes, or not at all: half of her would stop the load)
+      if(made){const {attachScenes}=await import('./v03/rika-new/stage.js');if(container===body){attachScenes({world,actor,container,played:made});world.newRika=made;return;}}
+      made?.dispose();
+    }catch(error){made?.dispose();console.warn('[new Rika]',error);}};
+    // without a new body her old skin's pictures, without a sheath of hers the paint of the game's own
+    const finish=()=>Promise.all([bare&&!world.newRika?oldSkin.clothe({scene:world.scene,container:body,source:bare}):null,bare&&!world.newRika?.rika?.sheath?warriorScabbard?.paint?.():null]);
+    const paintHer=own=>{const generation=world.toolGeneration;return prepareModelShaders(world.newRika?{meshes:world.newRika.drawn}:body,{...own,preparation:createBossPreparation({label:'player',scene:world.scene,isCurrent:()=>container===body&&world.toolGeneration===generation&&!world.scene.isDisposed}),shadows:world.shadows});};
+    // Others are seen first (boot.js heroAway): she is put on when somebody needs her (v03/rika-new/later.js; boot.js needHero, boot-attract.js). A trip to another map keeps her as she is: only the land changes.
+    if(wears&&world.v03?.heroAway===true)world.dressHero=dressLater({world,body,isCurrent:()=>container===body&&!world.scene.isDisposed,wear,finish,paint:()=>paintHer()});
+    else{if(wears)await wear();await Promise.race([finish(),new Promise(resolve=>setTimeout(resolve,8000))]);}
     if(files?.soon.length)bringBehind(files.soon);
     $('#sword-select').disabled = !equipment; $('#shield-select').disabled = !equipment;
     $('#build-tag').textContent = isCave()?'CAVERN / 05':isPlains()?'PLAINS / 06':isForest()?'FOREST / 04':isVillage() ? 'VILLAGE / 03' : config.version || 'ARCHER / 01';
@@ -1586,8 +1597,7 @@ async function loadCharacter() {
     if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,{reset:true,phase});}
     await prepareElenaReview();world.authoredPlacements?.update(0,actor);
     loadDiagnostics.phase('screen');loadMark('load:screen');loadingView.stage('shaders',.45,.8,loadingGeneration);
-    const preparedPlayer=container,preparedGeneration=world.toolGeneration;
-    await prepareModelShaders(world.newRika?{meshes:world.newRika.drawn}:preparedPlayer,{onProgress:(done,total)=>loadingView.stageProgress(done/total,loadingGeneration),preparation:createBossPreparation({label:'player',scene:world.scene,isCurrent:()=>container===preparedPlayer&&world.toolGeneration===preparedGeneration&&!world.scene.isDisposed}),shadows:world.shadows});
+    if(!world.dressHero)await paintHer({onProgress:(done,total)=>loadingView.stageProgress(done/total,loadingGeneration)});
     loadMark('load:player-shaders');loadingView.stage('effects',.8,1,loadingGeneration);
     // Keep the loading artwork through shader readiness and the first correctly
     // configured character/UI frame. Do not expose the legacy default scene.
@@ -2232,8 +2242,8 @@ try {
   // The lists the first load reads, and the resource worker, are asked for while the engine and the world are being made.
   if(versionRoute.edition==='moonforest-0.4'&&fastOn('start')&&isVillage()&&!villageReviewEnabled){void initializeResourceCache();const map=mapForCharacter(character);void warmStartupLists(playerManifestUrl(playerProfile()),{village:map,ground:groundManifestOf(map)});
     if(overlapStart())playerFiles=beginPlayerFiles(playerManifestUrl(playerProfile()),{edition:versionRoute.edition,...unseenAway()});
-    // her own files, while the title is still up
-    if(wantsNewRika()&&unseenAway())void import('./v03/rika-new/files.js').then(files=>files.openRikaFiles()).catch(()=>{});}
+    // her own files, while the title is still up; when others stand on it, behind the menu (heroAhead)
+    if(unseenAway()&&!othersFirst(v03Save))void openHerFiles();}
   const updateGraphicsDevice=()=>{
     if(versionRoute.edition){
       const smith=versionRoute.edition==='moonforest-0.4'?smithTextureTier(engine.getCaps()):{};
@@ -3258,7 +3268,7 @@ try {
     world.v03=setupV03({root:$('#app'),save:v03Save,trialChapter:v03Trial?.chapter??null,world,input,actions,battle:boss,toast,thermalGuard,
       // How the warrior fights now: the longsword's guards, sword and shield, or plain swings (guards turned off).
       // The title's fight: the longsword is there and in her hands (no shield), or the record's own things again.
-      longsword:()=>ensureV03Longsword(),dressAgain:()=>townServices?.apply?.(),
+      longsword:()=>ensureV03Longsword(),dressAgain:()=>townServices?.apply?.(),dressHero:()=>world.dressHero?.(),heroAhead:()=>{if(world.dressHero)void openHerFiles();},
       combatStyle:()=>world.v03?.party?.style??(townServices?.shieldSlotEmpty?(swordsmanshipMode()?'longsword':'plain'):'shield'),
       shieldWorn:()=>!world.v03?.party?.on&&!!townServices?.shieldWorn,
       // Chapter 2 (v03/party): the player's model to hide and to copy, what a blow is worth, how far one may go.
