@@ -80,7 +80,7 @@ export const DIALOGUES=Object.freeze({
   {who:'마부',text:'어이쿠, 섰다 섰어! …아이고, 바퀴 굴대가 뚝 부러졌구나.',mood:'surprised'},
   {who:'마부',text:'그래도 다행이다. 몬트하임이 바로 저기니 여기서부턴 조금만 걸으면 된다.',mood:'smile'},
   {who:'마부',text:'목숨을 구해 줬으니 뭐라도 줘야 할 판이구나. 하나밖에 없는 딸을 아비 없는 자식 만들 뻔했다… 정말 고맙다.',mood:'smile',shot:'two'},
-  {who:'마부',text:'오 년 만의 고향이라 했지? 달빛 여관부터 들르게. 밀로나가 자네를 만나면 좋아하겠구만.',mood:'smile',shot:'hero'},
+  {who:'마부',text:'오 년 만의 고향이라 했지? 달빛 여관부터 들르거라. 밀로나가 너를 만나면 좋아하겠구나.',mood:'smile',shot:'hero'},
  ],
  // After the prologue, the road into the forest before the warrior has been home (2026-12-02, user:
  // the hero says it in the dialogue window; story.refuseTravel, map-travel storyGate).
@@ -681,7 +681,7 @@ export const QUESTS=Object.freeze([
  ]},
  // choice (1127-chapter): the report ends with a pick (dialogue menu); the id is saved (story.js
  // rewardOf) and pays that reward. reward stays the first one for readers that know no choice.
- {id:'M04',reward:{gold:120,armor:'leather'},choice:{line:'jeffrey-bear-reward',options:[{id:'leather',reward:{gold:120,armor:'leather'}},{id:'potions',reward:{gold:120,potions:3}},{id:'gold',reward:{gold:240}}]},title:'대평원의 곰',steps:[
+ {id:'M04',reward:{gold:120,armor:'leather'},choice:{line:'jeffrey-bear-reward',options:[{id:'leather',reward:{gold:120,armor:'leather'}},{id:'potions',reward:{gold:120,potions:3}},{id:'gold',reward:{gold:180}}]},title:'대평원의 곰',steps:[
   {id:'father',text:'발탄에게 묻기',type:'talk',targets:['foster-father'],dialogues:{'foster-father':'instructor-joachim'}},
   {id:'ask',text:'제프리 찾아가기',type:'talk',targets:['youth'],dialogues:{youth:'jeffrey-bear'}},
   {id:'bear',text:'평원 언덕 곰 처치',type:'defeat',kind:'bear',count:1,map:'great-plains',at:{x:-25,z:-16,radius:15},tune:{hp:580,damage:.6,rest:.75,telegraph:.3},intro:'bear-start',arrival:'대평원의 곰이 모습을 드러냈다'},

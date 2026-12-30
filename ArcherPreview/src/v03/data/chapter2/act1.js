@@ -45,6 +45,8 @@ export const ACT1=Object.freeze({
   {e:{face:"smile"}},
   ["엘레나",1,"아가씨가 좋은데요. 성녀님이라고 하면 다들 어려워하시거든요.","I like “miss.” When it’s “Saint,” everyone gets so careful around me.","お嬢さんのほうがいいです。聖女様って呼ぶと、みんなかしこまっちゃうので。","我喜欢“姑娘”。一叫圣女大人，大家就都拘束起来了。","Tôi thích được gọi là “cô” hơn. Hễ gọi Thánh nữ là ai cũng giữ kẽ với tôi."],
   ["마부",0,"그럼… 마을까지만 아가씨라고 하겠습니다. 저 목책 안에서는 다들 성녀님이라고 부를 겁니다.","Then… I’ll call you miss as far as the village. Past that palisade they’ll all be calling you Saint.","じゃあ…村までは、お嬢さんで。あの柵の中じゃ、みんな聖女様って呼びますよ。","那……到村口之前我就叫您姑娘。进了那道木栅，大家可都会叫您圣女大人。","Vậy… từ đây đến làng thôi, tôi gọi là cô nhé. Vào trong hàng rào kia là ai cũng sẽ gọi cô là Thánh nữ đấy."],
+  // The flower that lies in the prayer book of chapter 1 (caveDungeon.clue1Desc) and that she holds, dried, at the end of this story (c2-prologue): here it is picked (author, 2026-12-31).
+  ["엘레나",1,"(길가에 푸른 꽃이 피어 있었다. 한 송이를 꺾어 기도서 사이에 끼웠다.)","(Blue flowers were blooming by the road. I picked one and pressed it between the pages of my prayer book.)","（道端に青い花が咲いていた。一輪摘んで、祈祷書のあいだに挟んだ。）","（路边开着蓝色的花。我摘了一朵，夹进祈祷书里。）","(Ven đường nở những bông hoa màu xanh lam. Tôi hái một bông, ép vào giữa cuốn sách cầu nguyện.)"],
  ],
  'c2-arrive':[
   ["촌장",0,"먼 길 오셨습니다, 성녀님. 누추한 곳이라 면목이 없습니다.","You have come a long way, Saint. I am ashamed we have so little to offer.","遠いところをようこそお越しくださいました、聖女様。むさ苦しい所で面目もございません。","圣女大人，您一路辛苦了。地方简陋，实在惭愧。","Thánh nữ đường xa vất vả rồi. Nơi này tồi tàn, chúng tôi thật hổ thẹn."],

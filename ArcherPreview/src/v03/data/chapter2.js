@@ -171,7 +171,7 @@ export function elenaJournal(lang){
    ['wagon',scene('great-plains','c2-wagon',{wait:0,skip:true,lame:true})],
    // lame: the wagon's horse holds up his near foreleg (wagon-horse.js). The driver speaks as soon as he stands on it again.
    ['horse',{type:'tend',map:'great-plains',at:PLACES.horse,lame:true}],
-   ['thanks',scene('great-plains','c2-horse',{wait:.3,gather:[{id:'driver',x:-83.4,z:-29.6,near:1.8,pace:1.8}],shots:[{two:'driver'},{on:'driver'},{on:'hero',from:'driver'},{on:'driver'}]})],
+   ['thanks',scene('great-plains','c2-horse',{wait:.3,gather:[{id:'driver',x:-83.4,z:-29.6,near:1.8,pace:1.8}],shots:[{two:'driver'},{on:'driver'},{on:'hero',from:'driver'},{on:'driver'},{on:'hero'}]})],
    // The wagon takes her there (red team 2026-12-24: the village lay behind her back and the camera's, and a wolf on the way).
    // away: what is seen of her leaving, before it goes dark (chapter-stage.js): the wagon, the two on its bench, moving on.
    ['village',{type:'reach',map:'village',carry:'warrior-v3',away:{set:'leave',cam:'away',seconds:2.6,sound:'whinny'}}],

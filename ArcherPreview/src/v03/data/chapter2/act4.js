@@ -273,7 +273,7 @@ export const ACT4=Object.freeze({
   {cam:"lips",sound:"heart",e:{face:"worried"}},
   ["",0,"나는 숨도 제대로 쉬지 못하고 그의 얼굴을 들여다보았다. 입술이 천천히 움직였다.","Hardly breathing, I bent close to look at his face. His lips were slowly moving.","私は息をするのも忘れて、彼の顔をのぞき込んだ。唇が、ゆっくりと動いた。","我屏着呼吸，凑近看他的脸。他的嘴唇慢慢地动了。","Tôi nín thở cúi nhìn gương mặt anh. Đôi môi anh chậm rãi mấp máy."],
   {black:1},
-  ["",0,"…엘..레나","…El…ena","…エレ‥ナ","……艾莲..娜","…E..lena"],
+  ["",0,"…엘…레나","…El…ena","…エレ…ナ","……艾莲……娜","…E…lena"],
  ],
  'c2-rise-1':[
   ["엘레나",0,"…일어났어? 분명히 쓰러졌는데.","…She got up? She fell. I saw her fall.","…起き上がった？確かに、倒れたのに。","……她站起来了？明明倒下了。","…Đứng dậy rồi sao? Rõ ràng đã ngã xuống."],
@@ -310,7 +310,7 @@ export const ACT4=Object.freeze({
   {cam:"stance",r:{at:[0,1.8,180],blade:"low"}},
   ["",0,"검사가 요아힘이 누운 쪽으로 한 걸음 더 들어왔다.","The swordswoman took another step toward where Joachim lay.","剣士が、ヨアヒムの眠るほうへ、もう一歩入ってきた。","那个剑士朝约阿希姆躺着的地方又走近了一步。","Người kiếm sĩ bước thêm một bước về phía Joachim đang nằm."],
   {cam:"enear",sound:"heart",e:{face:"cry"}},
-  ["",0,"빼앗긴다. 또. 이번에는 내 눈앞에서.","They will take him. Again. This time before my eyes.","奪われる。また。今度は、私の目の前で。","又要被夺走了。这一次，就在我眼前。","Lại sắp bị cướp mất. Lần này, ngay trước mắt tôi."],
+  ["",0,"그를 또 빼앗길 것 같았다.","They were going to take him from me again.","また、彼を奪われる気がした。","我觉得，他又要被夺走了。","Tôi thấy anh sắp bị cướp đi một lần nữa."],
   {cam:"begs",e:{pose:"calls",look:"out"},r:{at:[0,-30,0]}},
   ["엘레나",0,"돌려줘… 그 사람을 돌려줘!","Give him back… Give him back to me!","返して…あの人を返して！","还给我……把他还给我！","Trả anh ấy lại… Trả anh ấy lại cho ta!"],
   // (Rika is back on her mark, sword up: the turn begins from there)

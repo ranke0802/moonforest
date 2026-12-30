@@ -15,7 +15,7 @@ import {HEADERS} from '../scripts/stage-cloudflare-pages.mjs';
 
 // What is said in each picture, in Korean: whoever puts a line into one of these scenes moves its number in pages.js.
 const SAID={'c2-prologue':'그래. 도착하면','c2-wagon':'…다음 봄에는','c2-eased':'다행이다.','c2-meet':'풀리면 다시 오세요.','c2-excuse':'아픕니다. 꽤.','c2-excuse-well':'손을 내민','c2-relief':'옆 사람이','c2-stream':'뿌리가','c2-rain':'우리는 그의 망토를','c2-wake':'의자에 앉은 채로',
- 'c2-your-back':'다음부터는','c2-moon':'그는 한참을','c2-promise':'…하루는 제가','c2-dart':'…목에','c2-reach':'닿지','c2-farewell':'와 줬네요','c2-door':'일지는','c2-woods':'나는 비비앙이','c2-lab':'자는 거야.','c2-halian':'할리안의 이마에','c2-road':'요아힘과','c2-rika':'엘레나 성녀님?','c2-fear':'빼앗긴다.',
+ 'c2-your-back':'다음부터는','c2-moon':'그는 한참을','c2-promise':'…하루는 제가','c2-dart':'…목에','c2-reach':'닿지','c2-farewell':'와 줬네요','c2-door':'일지는','c2-woods':'나는 비비앙이','c2-lab':'자는 거야.','c2-halian':'할리안의 이마에','c2-road':'요아힘과','c2-rika':'엘레나 성녀님?','c2-fear':'그를 또',
  'c2-fall':'비비앙이 어둠을','c2-table':'그것을 보면서도','c2-hand':'교대하러'};
 const LANGS=['ko','en','ja','zh','vi'],folder=new URL('../public/'+STILLS_FOLDER,import.meta.url);
 test('the pages are told scenes, each once, in the order of the story, and the line under each picture is said in five languages',()=>{
