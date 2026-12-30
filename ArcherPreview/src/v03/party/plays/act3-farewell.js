@@ -6,8 +6,8 @@
 //  above   all the light she has, under both her hands; nobody puts it out, it goes by itself.
 // No wound is shown and no blood. Nothing is made per frame; the needle and the light are one draw each, there only in their own pictures, and gone with the play.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {m} from '../pose-parts.js';
-import {HELD_UP_TIE,NEEDLE_TIE} from '../poses/act3.js';
+import {PINCH,m} from '../pose-parts.js';
+import {HELD_UP_GRASP,NEEDLE_GRASP} from '../poses/act3.js';
 import {TENDING} from '../sickbed.js';
 import {createGlowCards} from './glow-cards.js';
 import {wristThere} from './wrist-there.js';
@@ -26,7 +26,7 @@ export const NEEDLE=Object.freeze({skin:[.080,.058,.062],out:[-.04,.62,.78],in:.
 export const TURNED=Object.freeze({his:.42,eface:.42,needle:.80,cheek:.50,lets:.40});
 // His left hand between both of hers, from the middle of it in her own frame [to that hand's side, up, ahead] (right: her right one, whose fingers lie across his palm); was: that middle from the joint of his chest while they hold it [toward his feet, up, to his left], kept when it is
 // theirs no more. covers: when one of hers goes down to the ribbon on his arm, seconds; over: from there to her wrist; breast: where the other one goes then, from the joint of his chest.
-export const HELD=Object.freeze({hers:[.056,.040,-.070],right:[.080,.036,-.004],was:[.15,.31,.26],covers:Object.freeze({from:1.35,over:1.5}),over:[.000,.085,-.070],breast:[-.02,.135,-.11]});
+export const HELD=Object.freeze({hers:[.063,.040,-.072],right:[.080,.036,-.004],was:[.15,.31,.26],covers:Object.freeze({from:1.35,over:1.5}),over:[.000,.085,-.070],breast:[-.02,.135,-.11]});
 // The lens of two of the pictures, in the set's frame: his face and the hands. Nobody's face but his is in them. lets: from over his right hip: his face, her two hands that still hold what is no longer in them, and his own,
 // open on the earth. (Until 18:36 on 2026-12-30 from below at his left: her arm lay before his face as it went down to the ribbon.)
 export const SEEN=Object.freeze({cheek:Object.freeze({eye:[.42,.32,.95],aim:[-.13,.31,.24],fov:.50}),lets:Object.freeze({eye:[.60,.70,1.30],aim:[.05,.23,.04],fov:.57})});
@@ -35,6 +35,14 @@ export const POURS=Object.freeze({up:1.3,holds:2.5,dies:2.6,on:.16,wide:[.30,.80
 const ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v),mix=(a,b,k)=>a+(b-a)*k;
 /** How bright her light is, `t` seconds after she begins: 0..1. It never flares: every breath of it is less than the one before. */
 export function pouring(t){const {up,holds,dies}=POURS;if(t<=0)return 0;if(t<up)return ease(t/up);if(t<up+holds)return 1-.10*(t-up)/holds+.035*Math.sin(t*7.3);const k=(t-up-holds)/dies;return k>=1?0:(1-k)*(1-k)*.9*(.72+.28*Math.cos(k*Math.PI*6));}
+// From her right wrist to what is between her finger and thumb ([up, front, left] in her frame), `k` of the way from drawsNeedle to seesNeedle: as the hand is held then (party-poses.js between), not halfway between two places:
+// until 2026-12-30, 18:45, finger and thumb went by three centimetres beside the needle on the way.
+const TIE=[0,0,0],F=[0,0,0],T=[0,0,0],size=v=>Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2])||1;
+function pinchOf(k,out){
+ const a=NEEDLE_GRASP.points.right,b=HELD_UP_GRASP.points.right,c=NEEDLE_GRASP.thumbs.right,d=HELD_UP_GRASP.thumbs.right,la=size(a),lb=size(b),lc=size(c),ld=size(d);
+ for(let i=0;i<3;i++){F[i]=a[i]/la*(1-k)+b[i]/lb*k;T[i]=c[i]/lc*(1-k)+d[i]/ld*k;}const f=size(F);for(let i=0;i<3;i++)F[i]/=f;const along=F[0]*T[0]+F[1]*T[1]+F[2]*T[2];for(let i=0;i<3;i++)T[i]-=F[i]*along;const t=size(T);for(let i=0;i<3;i++)T[i]/=t;
+ for(let i=0;i<3;i++){const n=(i+1)%3,o=(i+2)%3;out[i]=F[i]*PINCH[0]+T[i]*PINCH[1]-(F[n]*T[o]-F[o]*T[n])*PINCH[2];}return out;
+}
 const SHARES=Object.freeze([[0,'Neck',.45],[1,'Head',.55]]);
 export default function farewell(stage){
  const at=role=>stage.people.get(role),to={left:null,right:null},left=new Vector3(),right=new Vector3(),wrist=new Vector3(),P=new Vector3(),Q=new Vector3(),way=new Vector3(),lies=new Vector3(),tilt=new Quaternion();
@@ -90,7 +98,7 @@ export default function farewell(stage){
    const e=at('e'),j=at('j');if(!e||!j)return null;to.left=to.right=null;const s=Math.sin(e.yaw),c=Math.cos(e.yaw);
    if(one.role==='j')return null;const own=([l,u,f],out)=>out.set(one.x+c*l*one.rig.left+s*f,stage.height(one.x,one.z)+u,one.z-s*l*one.rig.left+c*f);
    if(one.pose==='drawsNeedle'||one.pose==='seesNeedle'){
-    if(!hold())return null;const a=NEEDLE_TIE.right,b=HELD_UP_TIE.right,k=risen,u=mix(a[0],b[0],k),f=mix(a[1],b[1],k),l=mix(a[2],b[2],k);right.set(P.x-(s*f+c*l),P.y-u,P.z-(c*f-s*l));to.right=right;
+    if(!hold())return null;const k=risen;pinchOf(k,TIE);right.set(P.x-(s*TIE[1]+c*TIE[2]),P.y-TIE[0],P.z-(c*TIE[1]-s*TIE[2]));to.right=right;
     if(onHim('Head',NEEDLE.head,left)){if(k>0){own(NEEDLE.knee,Q);Vector3.LerpToRef(left,Q,k,left);left.y+=.05*Math.sin(k*Math.PI);}to.left=left;}return to;
    }
    if(one.pose==='holdsHim'||one.pose==='coversHand'){
