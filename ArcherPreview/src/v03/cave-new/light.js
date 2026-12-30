@@ -8,7 +8,7 @@ import {fields,at} from './fields.js';
 import {wallGrowths} from './gems.js';
 const C=Object.freeze({moon:[.72,.82,1],night:[.46,.56,.84],air:[.50,.58,.78],mana:[.16,.76,.84],violet:[.60,.28,.95],flame:[1,.58,.24],dawn:[1,.62,.44]});
 const light=(id,kind,x,y,z,color,power,reach,more={})=>Object.freeze({id,kind,x,y,z,color,power,reach,...more});
-export const LANTERNS=Object.freeze([[33.2,33.6],[11.6,25.6],[-10.4,28.2],[-38.6,-2.6],[-18.4,-25],[2.2,-15.2],[21.4,-2.9],[36.6,-2.9],[44.6,15.8],[-3.6,-27.4],[-11.2,-34.2],[-24.4,29.6]].map(Object.freeze));
+export const LANTERNS=Object.freeze([[33.2,33.6],[11.6,25.6],[-10.4,28.2],[-38.6,-2.6],[-18.4,-25],[2.2,-15.2],[21.4,-2.9],[36.6,-2.9],[44.6,15.8],[-3.6,-27.4,.55],[-11.2,-34.2,.42],[-24.4,29.6]].map(Object.freeze));
 // Mana stones: x, z, yaw, size, radius of the body, violet.
 export const STONES=Object.freeze([[-43.4,14.6,.3,3.2,2.3],[-45.2,24.2,.9,1.3,.8],[-20.6,21.4,2,1.1,.7],[-24.2,9.9,2.7,1.2,.7],[-18.4,17.6,.4,1,.6],[-36.4,8.6,1.2,.9,.6],[17.8,3.5,.6,.8,.5],[45.8,4.6,2,.8,.5],[-38,-25.6,1,.9,.6,true],[-26.4,-21.4,2,.7,.5,true]].map(Object.freeze));
 let list=null;
@@ -17,6 +17,8 @@ export function lights(){
  return list=Object.freeze([
   light('moon','shaft',29,10.6,-37,C.moon,24,34,{from:[moon.x,30,moon.z],to:[FIXED.altar.x,6,FIXED.altar.z],r:moon.r}),
   light('lake','shaft',4,3,11,C.night,9,20,{from:[faint.x,30,faint.z],to:[3,0,10],r:faint.r}),
+  // the two cracks in the roof (plan.js HOLES): a thin ray each, a bright patch where it meets the floor
+  ...HOLES.slice(2).map(o=>light(o.id,'shaft',o.to.x+(o.x-o.to.x)*.16,o.to.y+2.6,o.to.z+(o.z-o.to.z)*.16,C.moon,4.6,13,{from:[o.x,30,o.z],to:[o.to.x,o.to.y,o.to.z],r:o.r,bright:1.5})),
   light('hall-air','glow',29,15,-28,C.air,6.2,31),
   light('lake-air','glow',24,14,4,C.air,4.6,33),
   light('mouth','door',40.6,17.5,49.6,C.night,17,18),
@@ -26,8 +28,8 @@ export function lights(){
   ...wallGrowths().filter(w=>w.size>.38).map((w,i)=>light('growth-'+i,'stone',w.x+w.up[0]*.5*w.size,w.y+w.up[1]*.5*w.size,w.z+w.up[2]*.5*w.size,C.mana,1.5+2.4*w.size,2.6+2.2*w.size)),
   light('mana-air','glow',-33,12.5,18,[.30,.62,.66],4.2,22),
   light('lab-air','glow',-35,7.4,-18,C.violet,4.2,16),
-  light('cell','candle',-6.2,4.0,-34.9,C.flame,3.6,9),
-  ...LANTERNS.map(([x,z],i)=>light('lantern-'+i,'lantern',x,h(x,z)+1.05,z,C.flame,5.6,10.5)),
+  light('cell','candle',-6.2,4.0,-34.9,C.flame,3.0,9),
+  ...LANTERNS.map(([x,z,soft=1],i)=>light('lantern-'+i,'lantern',x,h(x,z)+1.05,z,C.flame,5.6*soft,10.5)),
  ]);
 }
 export const AMBIENT=Object.freeze([.0330,.0370,.0490]);
@@ -53,6 +55,6 @@ export function lightAt(x,y,z,nx,ny,nz,out,soft=.34){
   out[0]+=l.color[0]*v*open;out[1]+=l.color[1]*v*open;out[2]+=l.color[2]*v*open;const k=v*open*Math.max(l.color[0],l.color[1],l.color[2]),glow=l.kind==='glow'?.35:1;wx+=dx/d*k*glow;wy+=dy/d*k*glow;wz+=dz/d*k*glow;sum+=k;
  }
  // straight in the beam of the moon
- for(let i=0;i<2;i++){const l=all[i],t=(y-l.to[1])/(l.from[1]-l.to[1]);if(t<-.1||t>1.2)continue;const cx=l.to[0]+(l.from[0]-l.to[0])*t,cz=l.to[2]+(l.from[2]-l.to[2])*t,e=Math.sqrt((x-cx)**2+(z-cz)**2)/(l.r*.86);if(e>1.25)continue;const v=(1-Math.min(1,Math.max(0,(e-.55)/.7)))*(.3+.7*Math.max(0,ny))*(i?.5:.95);out[0]+=l.color[0]*v;out[1]+=l.color[1]*v;out[2]+=l.color[2]*v;const ax=l.from[0]-l.to[0],ay=l.from[1]-l.to[1],az=l.from[2]-l.to[2],al=Math.hypot(ax,ay,az);wx+=ax/al*v;wy+=ay/al*v;wz+=az/al*v;sum+=v;}
+ for(let i=0;i<HOLES.length;i++){const l=all[i],t=(y-l.to[1])/(l.from[1]-l.to[1]);if(t<-.1||t>1.2)continue;const cx=l.to[0]+(l.from[0]-l.to[0])*t,cz=l.to[2]+(l.from[2]-l.to[2])*t,e=Math.sqrt((x-cx)**2+(z-cz)**2)/(l.r*.86);if(e>1.25)continue;const v=(1-Math.min(1,Math.max(0,(e-.55)/.7)))*(.3+.7*Math.max(0,ny))*(l.bright??(i?.5:.95));out[0]+=l.color[0]*v;out[1]+=l.color[1]*v;out[2]+=l.color[2]*v;const ax=l.from[0]-l.to[0],ay=l.from[1]-l.to[1],az=l.from[2]-l.to[2],al=Math.hypot(ax,ay,az);wx+=ax/al*v;wy+=ay/al*v;wz+=az/al*v;sum+=v;}
  out[3]=wx/sum;out[4]=wy/sum;out[5]=wz/sum;return out;
 }

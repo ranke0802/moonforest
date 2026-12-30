@@ -43,7 +43,9 @@ export const SPRING=Object.freeze({x:-46.8,z:30.8,top:17,bottom:8});
 // The stepping rocks from the edge of the mana hall to the shore (jumps): x, z, half width, half depth, top.
 export const STEPS=Object.freeze([[-12.6,13.4,2.1,1.8,5.0],[-8.4,12.2,2.1,1.8,4.35],[-3.4,10.8,2.8,2.3,3.7],[1.4,9,2.1,1.8,3.05],[4.9,6.6,2.1,1.8,2.4],[8,4.4,1.8,1.5,1.8]].map(Object.freeze));
 // Holes in the roof and what the light through them falls on.
-export const HOLES=Object.freeze([Object.freeze({id:'oculus',x:32.4,z:-34.6,r:4.6,to:Object.freeze({x:29,z:-39.5,y:6}),kind:'moon'}),Object.freeze({id:'root-hole',x:6,z:14,r:1.8,to:Object.freeze({x:3,z:10,y:0}),kind:'faint'})]);
+export const HOLES=Object.freeze([Object.freeze({id:'oculus',x:32.4,z:-34.6,r:4.6,to:Object.freeze({x:29,z:-39.5,y:6}),kind:'moon'}),Object.freeze({id:'root-hole',x:6,z:14,r:1.8,to:Object.freeze({x:3,z:10,y:0}),kind:'faint'}),
+ // two cracks in the roof: over the first room, just before whoever comes in, and over the cliff where one looks down on the lake
+ Object.freeze({id:'mouth-crack',x:35.6,z:41.4,r:1.15,to:Object.freeze({x:33.6,z:38.6,y:13.6}),kind:'faint'}),Object.freeze({id:'cliff-crack',x:19.4,z:25.2,r:1.3,to:Object.freeze({x:21.6,z:20.4,y:12.5}),kind:'faint'})]);
 // Pillars that carry the vault; r: what one cannot walk through. In the witch's hall a ring outside the circle she fights in, behind it an aisle all the way round.
 export const PILLARS=Object.freeze([
  ...[-2.05,-2.68,2.68,2.05,1.45,-1.45,.86,-.86].map((a,i)=>({id:'hall-pillar-'+(i+1),x:+(29+Math.sin(a)*16.2).toFixed(2),z:+(-30+Math.cos(a)*16.2).toFixed(2),r:1.4,room:'hall'})),

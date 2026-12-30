@@ -12,6 +12,8 @@ export const TONES=Object.freeze({
  stone:Object.freeze([[.056,.050,.041],[.054,.046,.035],[.042,.046,.047],[.049,.043,.045],[.062,.049,.036],[.043,.046,.049],[.051,.051,.057],[.064,.053,.045],[.040,.028,.018]]),
  air:Object.freeze([.0030,.0046,.0092]),moss:Object.freeze([.0080,.0125,.0060]),mossTip:Object.freeze([.0215,.0300,.0120]),mossDry:Object.freeze([.0330,.0320,.0110]),ochre:Object.freeze([.0370,.0262,.0105]),lamp:Object.freeze([.185,.140,.092]),leaf:Object.freeze([.068,.040,.019]),
 });
+/** A leaf where it stands and at its tip (litter.js). */
+export const ROOTED=Object.freeze([.0095,.0150,.0070]),TIPS=Object.freeze([.0400,.0560,.0200]);
 /** The colour of the stone lies in the skin (skin.js tint), blended from TONES.stone, this many times as bright. */
 export const TINT_SCALE=8;
 /** Crystals a puddle can show (light.js STONES, the largest first). */
@@ -80,6 +82,13 @@ float tone=near.r*.52+great.r*.48,strong=mix(1.25,.46,kind.z);
  if(pool>.01){vec3 r=reflect(-to,normalize(vec3((caveSoft(p.xz*3.1)-.5)*.055+tilt.x*.02,1.,(caveSoft(p.zx*3.1+4.)-.5)*.055+tilt.z*.02)));float f=.05+.95*pow(1.-max(to.y,0.),4.);vec3 seen=${v3(TONES.air)}*1.6+lit*pow(max(0.,dot(r,way/max(one,.05))),24.)*.06*one;
   for(int k=0;k<${MIRRORED};k++){vec4 e=caveGems[k];vec2 d=e.xz-p.xz;float rr=dot(r.xz,r.xz),t=dot(d,r.xz)/max(rr,1e-4);if(t<=0.||t>40.)continue;float up=(p.y+r.y*t-e.y)/e.w,off=length(p.xz+r.xz*t-e.xz);seen+=caveGemTone[k].rgb*(1.-smoothstep(.15,1.15,off/(caveGemTone[k].a*max(.05,1.05-up*.85))))*smoothstep(-.12,.05,up)*(1.-smoothstep(.45,1.1,up))*.80;}
   col=mix(col*(1.-.35*pool),mix(col*.42,seen,clamp(f+.16,0.,1.)),pool*.94);}
+ // --- a thin run of water: over the lip of the sanctuary, down the right side of the moonlight stair and across the shore into the lake
+ if(p.z<4.4&&p.z>-16.4&&abs(p.x-34.5)<1.7&&n.y+n.z>.3){
+  float mid=34.5+.30*sin(p.z*.8)+.20*sin(p.z*2.1+1.),wide=.30+.30*caveSoft(vec2(p.z*.8,4.)),off=abs(p.x-mid)/wide+(caveSoft(p.xz*4.3)-.5)*.7,rill=smoothstep(1.2,.72,off)*smoothstep(-16.2,-14.4,p.z)*smoothstep(4.4,3.2,p.z);
+  if(rill>.01){float falls=smoothstep(.45,.85,n.z);
+   float down=caveSoft(vec2(p.x*19.,p.y*3.4+caveTime*2.7))*.6+caveSoft(vec2(p.x*37.+4.,p.y*6.+caveTime*4.1))*.45,on=caveSoft(vec2(p.x*7.+sin(p.z*5.)*.3,p.z*2.6-caveTime*1.5))*.6+caveSoft(vec2(p.x*17.+3.,p.z*6.5-caveTime*2.3))*.45;
+   float white=mix(smoothstep(.60,.86,on)*.55,.25+.95*smoothstep(.44,.80,down),falls);vec3 back=reflect(-to,normalize(vec3((on-.5)*.35,1.,(caveSoft(p.zx*6.+caveTime*.8)-.5)*.30)));
+   vec3 sheet=col*.40+lit*(.010+.085*white)+vec3(.020,.026,.036)*(.35+white)+lit*pow(max(0.,dot(back,way/max(one,.05))),18.)*.10*one+${v3(TONES.air)}*2.2*pow(1.-max(to.y,0.),3.);col=mix(col,sheet,rill);}}
  float haze=1.-exp(-max(0.,far-7.)*.0105);col=mix(col,${v3(TONES.air)}*(1.+1.5*L/s*min(1.,s*2.)),haze*.74);
  col*=1.9;col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);return pow(clamp(col,0.,1.),vec3(.4545));
 }`;

@@ -4,6 +4,7 @@
 // No engine, no page: runs in a worker, on the page in slices (growRock yields), or in Node, and gives the same bytes from the same seed everywhere.
 import {PILLARS,STEPS,HOLES,FRAMES,PLUG,OUTLETS} from './plan.js';
 import {fields,at,distances,brookAt,N,STEP,MIN} from './fields.js';
+const STAIR_AT=Object.freeze({z0:-1.1,z1:-12.7,x0:21.9,x1:36.2});// under the moonlight stair (stair.js) the stone lies half a metre deeper, or it would come up through the steps
 export const ROCK=Object.freeze({seed:30122026,cell:.62,x0:-56,x1:67,y0:-3.1,y1:33.5,z0:-56,z1:60,most:2.3,tile:14});
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);},clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const least=(a,b,k)=>{const h=k-Math.abs(a-b);return h>0?Math.min(a,b)-h*h/(4*k):Math.min(a,b);},most=(a,b,k)=>-least(-a,-b,k);
@@ -74,7 +75,7 @@ export function rockAt(c,y,plain=false){
  if(c.hole<3){const n=plain?0:(noise(x*.5,y*.4,z*.5)-.5)*1.5;up=most(up,-c.hole+n,1.2);}
  let d=least(wall,up,3.4);
  // the floor and what it falls off to: a cliff leans out toward its foot, into the lake or the scree
- let floor=y-c.ground+(plain?0:.05-.13*smooth(-.95,-.3,c.floor));// the rim of the floor is stone, a hand above what one walks on: it hides where the ground mesh ends
+ let floor=y-c.ground+(plain?0:.05-.13*smooth(-.95,-.3,c.floor)+(z<STAIR_AT.z0&&z>STAIR_AT.z1&&x>STAIR_AT.x0&&x<STAIR_AT.x1?.52*smooth(-.45,-1.05,c.floor)*smooth(0,.7,Math.min(STAIR_AT.z0-z,z-STAIR_AT.z1)):0));// the rim of the floor is stone, a hand above what one walks on: it hides where the ground mesh ends
  if(c.floor>-1.2){
   const drop=c.height-c.low;
   if(drop>.05){const deep=Math.max(0,c.height-y),side=c.floor-.75-Math.min(1.5,deep*.16)-(plain?0:Math.min(1,deep*.7)*.95*relief(x+31,y*1.2,z+17));floor=least(y-c.low-(plain?.35:.35*noise(x*.6,3,z*.6))+1.6*smooth(.2,-.7,c.floor)/* the scree beside a way does not lie on it */,most(floor,side,.45),1.1);}

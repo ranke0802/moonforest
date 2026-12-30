@@ -40,6 +40,7 @@ function rockArt(scene){
  return t;
 }
 const artOf=scene=>groundArt({scene,asset:name=>LOOK_FILES[name]});
+const beat={t:0};// seconds of the visit, for water that runs in the paint
 const lampOf=(world,out)=>{const p=world.caveFog?.playerView,on=p?.w>0?1:0;out[0]=p?.x??0;out[1]=p?.y??0;out[2]=p?.z??0;out[3]=on;return out;};
 
 // ----- the floor: the ground mesh every map has, but only where one walks
@@ -54,8 +55,8 @@ class CaveFloorPaint extends MaterialPluginBase{
  getClassName(){return 'MoonforestCaveFloorPaint';}
  getAttributes(attributes){attributes.push('caveLight','caveKind','caveTint','caveWay');}
  getSamplers(samplers){samplers.push('caveStoneArt','caveRockArt');}
- getUniforms(){return {ubo:[{name:'caveLamp',size:4,type:'vec4'},{name:'caveArt',size:1,type:'float'}],fragment:'uniform vec4 caveLamp;uniform float caveArt;'};}
- bindForSubMesh(buffer){const scene=this._material.getScene(),art=artOf(scene),l=lampOf(this.world,this.lamp);buffer.updateFloat4('caveLamp',l[0],l[1],l[2],l[3]);buffer.updateFloat('caveArt',art.ready&&rockArt(scene).isReady()?1:0);buffer.setTexture('caveStoneArt',art.ready?art.layers:plainArt(scene));buffer.setTexture('caveRockArt',rockArt(scene));}
+ getUniforms(){return {ubo:[{name:'caveLamp',size:4,type:'vec4'},{name:'caveArt',size:1,type:'float'},{name:'caveTime',size:1,type:'float'}],fragment:'uniform vec4 caveLamp;uniform float caveArt;uniform float caveTime;'};}
+ bindForSubMesh(buffer){const scene=this._material.getScene(),art=artOf(scene),l=lampOf(this.world,this.lamp);buffer.updateFloat4('caveLamp',l[0],l[1],l[2],l[3]);buffer.updateFloat('caveArt',art.ready&&rockArt(scene).isReady()?1:0);buffer.updateFloat('caveTime',beat.t);buffer.setTexture('caveStoneArt',art.ready?art.layers:plainArt(scene));buffer.setTexture('caveRockArt',rockArt(scene));}
  getCustomCode(type){
   if(type==='vertex')return {CUSTOM_VERTEX_DEFINITIONS:'attribute vec4 caveLight;attribute vec4 caveKind;attribute vec4 caveTint;attribute vec4 caveWay;varying vec4 vCaveLight;varying vec4 vCaveKind;varying vec4 vCaveTint;varying vec4 vCaveWay;',CUSTOM_VERTEX_MAIN_END:`vCaveLight=caveLight;vCaveKind=caveKind;vCaveTint=vec4(caveTint.rgb*${(1/TINT_SCALE).toFixed(4)},caveTint.a);vCaveWay=vec4(caveWay.xyz*2.-1.,caveWay.w);`};
   return {CUSTOM_FRAGMENT_DEFINITIONS:'precision highp sampler2DArray;varying vec4 vCaveLight;varying vec4 vCaveKind;varying vec4 vCaveTint;varying vec4 vCaveWay;'+STONE_PAINT_GLSL,
@@ -80,13 +81,13 @@ uniform mat4 world,viewProjection;varying vec3 vP;varying vec3 vN;varying vec4 v
 void main(){vec4 at=world*vec4(position,1.);vP=at.xyz;vN=mat3(world)*normal;vL=caveLight;vK=caveKind;vT=vec4(caveTint.rgb*${(1/TINT_SCALE).toFixed(4)},caveTint.a);vW=vec4(caveWay.xyz*2.-1.,caveWay.w);gl_Position=viewProjection*at;}`;
 const ROCK_FRAGMENT=`precision highp float;precision highp sampler2DArray;
 varying vec3 vP;varying vec3 vN;varying vec4 vL;varying vec4 vK;varying vec4 vT;varying vec4 vW;
-uniform vec3 eye;uniform vec4 caveLamp;uniform float caveArt;
+uniform vec3 eye;uniform vec4 caveLamp;uniform float caveArt,caveTime;
 ${STONE_PAINT_GLSL}
 void main(){gl_FragColor=vec4(caveStonePaint(vP,vN,vL,vK,vT,vW,eye,caveLamp,1.),1.);}`;
 export function createRockMaterial(scene,world){
- const material=new ShaderMaterial('cave-new-rock',scene,{vertexSource:ROCK_VERTEX,fragmentSource:ROCK_FRAGMENT},{attributes:['position','normal','caveLight','caveKind','caveTint','caveWay'],uniforms:['world','viewProjection','eye','caveLamp','caveArt'],samplers:['caveStoneArt','caveRockArt']}),lamp=[0,0,0,0];
+ const material=new ShaderMaterial('cave-new-rock',scene,{vertexSource:ROCK_VERTEX,fragmentSource:ROCK_FRAGMENT},{attributes:['position','normal','caveLight','caveKind','caveTint','caveWay'],uniforms:['world','viewProjection','eye','caveLamp','caveArt','caveTime'],samplers:['caveStoneArt','caveRockArt']}),lamp=[0,0,0,0];
  const plain=plainArt(scene);if(plain){material.setTexture('caveStoneArt',plain);material.setTexture('caveRockArt',rockArt(scene));}material.setFloat('caveArt',0);
- material.onBindObservable.add(()=>{const e=material.getEffect();if(!e)return;const art=artOf(scene),l=lampOf(world,lamp),c=(world.camera??scene.activeCamera).globalPosition;e.setVector3('eye',c);e.setFloat4('caveLamp',l[0],l[1],l[2],l[3]);const own=rockArt(scene);e.setFloat('caveArt',art.ready&&own.isReady()?1:0);e.setTexture('caveStoneArt',art.ready?art.layers:plainArt(scene));e.setTexture('caveRockArt',own);});
+ material.onBindObservable.add(()=>{const e=material.getEffect();if(!e)return;const art=artOf(scene),l=lampOf(world,lamp),c=(world.camera??scene.activeCamera).globalPosition;e.setVector3('eye',c);e.setFloat4('caveLamp',l[0],l[1],l[2],l[3]);e.setFloat('caveTime',beat.t);const own=rockArt(scene);e.setFloat('caveArt',art.ready&&own.isReady()?1:0);e.setTexture('caveStoneArt',art.ready?art.layers:plainArt(scene));e.setTexture('caveRockArt',own);});
  return material;
 }
 function rockMesh(scene,world,rock,material){
@@ -194,7 +195,7 @@ export function installNewCave(world,{style,water,paint,glows=[],supports=null,f
   shut:{set(id,k){k=Math.max(0,Math.min(1,k));if(doors.get(id)===k)return;doors.set(id,k);if(things){things.pose(id,k);for(const [m,seen] of things.seen(id))m.setEnabled(seen&&!hidden);}},get:id=>doors.get(id)??0},
   setDomainHidden(next){next=next===true;if(next===hidden)return;hidden=next;water.setEnabled(!next);for(const m of meshes())m.setEnabled(!next);still();for(const g of glows)g.setEnabled(!next);if(supports?.mesh&&!supports.mesh.isDisposed?.())supports.mesh.setEnabled(!next);},
   activateLaboratoryGeometry:()=>false,
-  tick(time){if(hidden)return;clock=time;gemsMaterial.setFloat('time',clock);open.material.setFloat('time',clock);water.tick(time);const m=world.camera.getWorldMatrix().m;right.set(m[0],m[1],m[2]);up.set(m[4],m[5],m[6]);facing(right,up);},
+  tick(time){if(hidden)return;clock=beat.t=time;gemsMaterial.setFloat('time',clock);open.material.setFloat('time',clock);water.tick(time);const m=world.camera.getWorldMatrix().m;right.set(m[0],m[1],m[2]);up.set(m[4],m[5],m[6]);facing(right,up);},
   inspect:()=>({...style.inspect(),paintedLight:paint.inspect(),newCave:inspectNewCave(),domainHidden:hidden}),
   dispose(){if(gone)return;gone=true;mesh?.dispose();stones?.dispose();things?.dispose();open.mesh.dispose();open.material.dispose();material.dispose();gemsMaterial.dispose();for(const g of glows)g.dispose();supports?.dispose?.();style.dispose();water.dispose();paint.dispose();},
  };
