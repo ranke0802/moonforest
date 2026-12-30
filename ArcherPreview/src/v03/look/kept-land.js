@@ -23,8 +23,8 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 export const KEPT=Object.freeze({every:.042,most:1/2,calm:6,still:30,samples:4,
  // the three behind everything are drawn before all else that is clear (sky.js, mountain-backdrop.js: alphaIndex -1000000, -500, -480; the water comes at -400)
  behind:-480,
- // whoever stands farther off than this may stand behind the painted wood: then everything is drawn as ever
- wood:80});
+ // the painted wood is a ring round the map's middle (mountain-backdrop.js: 142 m on the plains, 96 in the village, 84 in the forest): who stands within this share of it stands before it. Is somebody farther out, everything is drawn as ever
+ wood:.9});
 const wanted=()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('reuse')==='1';}catch{return false;}};
 // LOOK_AS_IT_IS: whoever puts something at the end of every program (colour, noise: sky-done.js) leaves this one alone: the kept picture has it already.
 const VERTEX='precision highp float;attribute vec2 position;void main(){gl_Position=vec4(position,0.,1.);}';
@@ -84,23 +84,27 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
   return n.still>=S.still;
  }
  const behind=mesh=>mesh.alphaIndex<=S.behind&&mesh.material?.disableDepthWrite===true;
+ // How far from the map's middle nobody can be behind it: its nearest side (before the village's gate a piece of it stands farther out).
+ const ringOf=mesh=>{const {minimumWorld:a,maximumWorld:b}=mesh.getBoundingInfo().boundingBox;return S.wood*Math.min(Math.abs(a.x),Math.abs(b.x),Math.abs(a.z),Math.abs(b.z));};
  // Looks through the lists of this picture and marks what is land. changed: it is not the same land as the last time. bar: this picture cannot be put together (somebody may stand behind the painted wood, a cart rolls).
  const seen={changed:false,bar:false};
  function look(group){
-  const e=camera.globalPosition;let n=0;seen.changed=seen.bar=false;
+  let n=0,out=0,ring=0;seen.changed=seen.bar=false;
   for(let k=0;k<LISTS.length;k++){
    const list=group[LISTS[k]],data=list.data;let mark=marks[k];if(mark.length<list.length)mark=marks[k]=new Uint8Array(list.length*2);
    for(let i=0;i<list.length;i++){
     const part=data[i],mesh=drawnBy(part),own=noteOf(mesh),paint=part.getMaterial();
     if(!(mark[i]=(k===CLEAR?behind(mesh):stands(mesh,own)||!own.never&&!own.moved&&inked(paint))?1:0)){
-     if(k!==CLEAR&&!seen.bar&&(own.never||own.still<3)){const c=mesh.getBoundingInfo().boundingSphere.centerWorld,x=c.x-e.x,z=c.z-e.z;if(x*x+z*z>S.wood*S.wood||inked(paint))seen.bar=true;}continue;
+     // (cloth that is worked out anew says that it lies in the middle of the map; who wears it is asked as well)
+     if(k!==CLEAR){const c=mesh.getBoundingInfo().boundingSphere.centerWorld,far=c.x*c.x+c.z*c.z;if(far>out)out=far;if(inked(paint))seen.bar=true;}continue;
     }
+    if(k===CLEAR&&mesh.alphaIndex===S.behind&&!mesh.infiniteDistance)ring=own.ring??=ringOf(mesh);
     const o=WORDS*n++;if(o+WORDS>rows.length){const more=new Float64Array(rows.length*2);more.set(rows);rows=more;}
     const some=mesh._getInstanceDataStorage?.().visibleInstances;
     word(o,own.id+(part._id??0)*1e-3);word(o+1,paint?.uniqueId??-1);word(o+2,mesh.visibility);word(o+3,some?some.version??some[scene.getRenderId()]?.length??0:-1);word(o+4,mesh.thinInstanceCount??0);
    }
   }
-  if(n!==pieces){pieces=n;seen.changed=true;}counts.parts=n;
+  if(ring>0&&out>ring*ring)seen.bar=true;if(n!==pieces){pieces=n;seen.changed=true;}counts.parts=n;
  }
  function word(o,v){if(rows[o]!==v){rows[o]=v;seen.changed=true;}}
  // Takes what is marked out of the lists.
