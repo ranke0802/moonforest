@@ -1,4 +1,4 @@
-import {CAVE_PLACEMENTS} from './witch-cave-layout.js';
+import {CAVE_PLACEMENTS} from './cave-layout.js';
 import {CAVE_FOG_VISIBLE} from './cave-fog-of-war.js';
 
 const at=asset=>CAVE_PLACEMENTS.find(p=>p.asset===asset);

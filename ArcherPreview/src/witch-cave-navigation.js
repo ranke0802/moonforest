@@ -1,11 +1,12 @@
 import {VillageNavigation} from './village-navigation.js';
-import {caveClearance} from './witch-cave-terrain.js';
+import {caveClearance} from './cave-terrain.js';
 import {caveMeshClearance} from './witch-cave-collision.js';
 import {ARENA_RADIUS} from './world-limits.js';
 import {caveLaboratoryClearance} from './cave-laboratory-collision.js';
+import {CAVE_NEW} from './v03/cave-new/switch.js';
 // The old coarse geometry/terrain policies remain unchanged. Only the new
 // native structure uses its exact, conservatively quantised local certificate.
-const clearance=(x,z)=>Math.min(caveClearance(x,z),caveMeshClearance(x,z),caveLaboratoryClearance(x,z));
+const clearance=CAVE_NEW?caveClearance:(x,z)=>Math.min(caveClearance(x,z),caveMeshClearance(x,z),caveLaboratoryClearance(x,z));
 export class CaveNavigation extends VillageNavigation {
   // Cave corridors are narrow: every actor keeps its exact route grid.
   sharedRouteGrids=false;

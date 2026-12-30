@@ -21,6 +21,8 @@ import { prepareModelShaders } from '../boss-shader-warmup.js';
 import { loadOwnedModel } from './owned-model.js';
 import { releaseCaveNavLayer } from './cave-nav-layers.js';
 import { CAVE_OCULUS_SHRINE } from './cave-platforms.js';
+import { CAVE_NEW } from './cave-new/switch.js';
+import { CLUES } from './cave-new/places.js';
 
 const CLUE_ART_URLS = Object.freeze({
   'prayer-book': new URL('./art/clue-prayer-book.webp', import.meta.url).href,
@@ -32,6 +34,8 @@ const CLUE_ART_URLS = Object.freeze({
 export const CAVE_DUNGEON_SEALS = Object.freeze([]);
 export const CAVE_DUNGEON_SEAL_IDS = Object.freeze([]);
 
+// In the new cave each stands where its story is: the chalice by the spring, the journal in the laboratory, the prayer book in her room.
+const inThisCave = clue => CAVE_NEW ? Object.freeze({ ...clue, x: CLUES[clue.id].x, z: CLUES[clue.id].z, yaw: CLUES[clue.id].yaw, lanternOffset: CLUES[clue.id].lantern, whereKey: clue.whereKey + 'New' }) : clue;
 export const CAVE_DUNGEON_CLUES = Object.freeze([
   Object.freeze({
     id: 'prayer-book',
@@ -84,7 +88,7 @@ export const CAVE_DUNGEON_CLUES = Object.freeze([
     descKey: 'caveDungeon.clue3Desc',
     thoughtKey: 'caveDungeon.clue3Thought',
   }),
-]);
+].map(inThisCave));
 
 // Exported so cave-sanctuary.js folds these 3 clue votive lanterns into its single 1-draw flame buffer.
 export const CAVE_CLUE_LANTERNS = Object.freeze(

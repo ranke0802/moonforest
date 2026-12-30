@@ -37,6 +37,7 @@ import {createReinsman} from './wagon-reins.js';
 import {horseRate} from './horse-gait.js';
 import {createWagonRig,jolt as roadJolt} from './wagon-rig.js';
 import {createCaveGate} from './cave-gate.js';
+import {createCaveDoors} from './cave-new/doors.js';
 import {createCaveDungeon} from './cave-dungeon.js';
 import {createWagonModel,STORY_WAGONS,WAGON_SEAT} from './wagon-model.js';
 import {createSitPose} from './sit-pose.js';
@@ -180,7 +181,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{if(next===2)save.journey.setItem(elenaPhaseKey,'2');else save.journey.removeItem(elenaPhaseKey);}catch{/* kept in memory */}
  }
  // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
- const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood,told?.stage?.idOf?.(said.cue?.by));gather?.line(index,said.who);if(index===1&&comer)withTalk();shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},running:()=>told?.stage?.showing!==false,onBefore:before=>{const stage=told?.stage;if(!stage?.active)return false;stage.line({cue:before});return true;},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
+ const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood,told?.stage?.idOf?.(said.cue?.by));gather?.line(index,said.who);if(index===1&&comer)withTalk();shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},running:()=>told?.stage?.showing!==false,onBefore:before=>{const stage=told?.stage;if(!stage?.active)return false;stage.line({cue:before});return ()=>!stage.covered;},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
  // Warm the art cache through dialogue.warm() so decodedArts stays populated before the first line.
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
  // "Skip" on a wagon scene that was watched to its end before: the opening below, and told scenes whose step says so (QUESTS skip).
@@ -250,6 +251,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // Jeffrey's defense errand (W01, defense-waves.js): stages, rewards and a lost stage's undo.
  // The witch cave's west gate and its winch (cave-gate.js, 2026-12-08).
  const caveGate=createCaveGate({api,hud,t,storage:()=>save.journey,touch});
+ // What else shuts a way in the new cave (?cave=new); nothing at all in the old one.
+ const caveDoors=createCaveDoors({api,hud,t,storage:()=>save.journey}),doorInput={mapId:null,player:null,cleared:false,broken:false,free:true};
  // 0.3 Witch Cave 4-chamber sealed dungeon & Saint Elena clue relics (cave-dungeon.js).
  const caveDungeon=createCaveDungeon({api,hud,t,storage:()=>save.journey,touch,doc,onModalChange:open=>api.input?.setSuspended?.(open),think:(id,at)=>thinkAloud(id,at)});
  const waves=createWaveErrand({api,storage:()=>save.journey,hud,content,results:rows=>errandResults(rows),announce:(parts,summary)=>announceReward(parts,summary),refresh:()=>refreshErrands(),focus:id=>selectPage(id)});
@@ -2620,7 +2623,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(errands.step('S08')?.id==='blade'&&(api.itemCount?.('alpha-fang-blade')??0)>0){
     errands.notify({type:'town',action:'craft',item:'alpha-fang-blade'});
    }
-   caveGate.bind(key,fresh);
+   caveGate.bind(key,fresh);caveDoors.bind(key,fresh);
    caveDungeon.bind(key,fresh);
    errandPoll=0;greetKey=key?key+':greeted':GREET_KEY;loadGreeted();
    if(fresh){greeted.clear();try{save.journey.removeItem(greetKey);}catch{/* optional */}}
@@ -2653,7 +2656,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    scene.pending=false;scene.pendingFor=0;giveBack(true);holdHour(false);hourStep=null;
    try{dialogue.cancel();}catch{/* nothing open */}sceneSkip.close();talking=false;life++;comer=null;gather.end();shots.end();talkRoom.clear();
    elenaFight.reset();heldDefeat=null;
-   clearCast();caveGate.release();caveDungeon.release();suppressor.release();depths.stop();mapId=null;started=false;gateGreeted=false;
+   clearCast();caveGate.release();caveDoors.release();caveDungeon.release();suppressor.release();depths.stop();mapId=null;started=false;gateGreeted=false;
    api.onTownEvent?.(null);hud.setQuestPages(null);errandMarks.clear();waves.stop();
    guide.visual?.hide();guide.key=null;guide.shown=false;guide.ox=0;guide.oy=0;guide.oz=0;guide.waitSpin=0;
    try{api.setMapMarkers?.([]);}catch{/* optional */}
@@ -2748,6 +2751,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    keepRoom();waves.update(all,mapId,talking||dialogue.open);
    // Before anything that ends this frame early: it breaks in the middle of a cut.
    stoneInput.mapId=mapId;stoneInput.soon=mapId===ELENA_FIGHT.map&&breaksSoon();stoneInput.broken=content.SUPPRESSOR?.broken?.(log)??log.isDone(ELENA_FIGHT.quest);stoneInput.hidden=content.SUPPRESSOR?.hidden?.(log)===true;suppressor.update(dt,stoneInput);
+   doorInput.mapId=mapId;doorInput.player=api.getPlayer?.()?.position??null;doorInput.cleared=!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest);doorInput.broken=stoneInput.broken||suppressor.state==='broken';doorInput.free=!talking&&!dialogue.open;caveDoors.update(dt,doorInput);doorInput.player=null;
    // Nothing of the game is written over these steps (content.STILL; v03.css [data-v04-still]).
    {const on=!!content.STILL&&!log.finished&&content.STILL.includes(log.quest()?.id+'/'+log.step()?.id);if(on!==still){still=on;doc.documentElement.toggleAttribute?.('data-v04-still',on);if(on)hud.guide?.(null);}}
    hidePlacedWagon();updateCover(dt);
@@ -2888,6 +2892,6 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   },
   inspectDialogueOpen:()=>dialogue.inspectOpen(),
   inspect:()=>({sceneTime:scene.active?+scene.time.toFixed(2):null,driver:fallen.state,lift:lift.active?{x:lift.spot.x,z:lift.spot.z,count:lift.count}:null,started,mapId,cast:cast.map(member=>({id:member.npc.id,x:member.x,z:member.z})),near:near?.npc.id??null,quest:log.quest()?.id??null,step:log.step()?.id??null,objective:log.objective(),dialogue:dialogue.open,hint:coachState.index,guideVisible:guide.visual?.visible===true,guide:guide.key,guideAt:guide.key?{x:+guide.track.position.x.toFixed(1),z:+guide.track.position.z.toFixed(1)}:null,tips:[...tips.seen],tip:tips.showing?.id??null,justGuards:combatState.justCount}),
-  dispose(){if(disposed)return;cueCombat(false);giveBack(true);holdHour(false);disposed=true;dropLids();leaves.dispose();sceneSkip.dispose();caveGate.dispose();caveDungeon.dispose();suppressor.dispose();depths.stop();elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
+  dispose(){if(disposed)return;cueCombat(false);giveBack(true);holdHour(false);disposed=true;dropLids();leaves.dispose();sceneSkip.dispose();caveGate.dispose();caveDoors.dispose();caveDungeon.dispose();suppressor.dispose();depths.stop();elenaFight.dispose();cinema(false);if(api.world?.ridingBlockers===castBlocks)api.world.ridingBlockers=null;hudSpace?.dispose();hudSpace=null;restoreSlowZoom();zoom.camera=null;cancelOpeningCast();cancelRaidWarning();api.onTownEvent?.(null);stopSleepPose();doc.removeEventListener('keydown',onKey,true);guide.visual?.dispose();guide.visual=null;clearCast();markers?.dispose();markers=null;api.setMapMarkers?.([]);dialogue.dispose();hud.dispose();},
  };
 }

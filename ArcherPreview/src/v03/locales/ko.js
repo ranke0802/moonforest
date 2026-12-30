@@ -92,6 +92,7 @@ export default {
   'caveDungeon.seal1Locked':'제1 월광 결계다. 순례자의 회랑의 마물을 모두 처치해야 열린다.',
   'caveDungeon.seal2Locked':'제2 월광 결계다. 수몰 광장과 중앙 다리의 마물을 모두 처치해야 열린다.',
   'caveDungeon.seal3Locked':'최심부 성소 결계다. 연금 공방에 남은 성녀의 마지막 기록을 찾아야 열린다.',
+  'caveDungeon.clue1WhereNew':'엘레나의 방 · 침상 곁','caveDungeon.clue2WhereNew':'마석 홀 · 샘가의 바위','caveDungeon.clue3WhereNew':'할리안의 실험실 · 작업대 앞','caveNew.barred':'마석이 길을 막고 있다. 이 안의 마물을 쓰러뜨리면 스러질 것 같다.','caveNew.opened':'마석이 스러지고 길이 열렸다.',
   'caveDungeon.clue1Title':'빛바랜 성녀의 기도서','caveDungeon.clue1Where':'제1구역 · 순례자의 회랑 석단',
   'caveDungeon.clue1Desc':'물기에 젖어 누렇게 바랜 기도서. 몬트하임 주민들의 이름과 기도문이 빼곡히 적혀 있고, 마지막 장에 푸른 꽃 한 송이가 끼워져 있다.',
   'caveDungeon.clue1Thought':'(마을 사람들 이름이 다 적혀 있어. 성녀님 거야. 여기 계셨던 거네.)',

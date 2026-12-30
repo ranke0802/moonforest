@@ -1,5 +1,5 @@
 import {Mesh,VertexData,PBRMaterial,Color3} from '@babylonjs/core';
-import {CAVE_PLACEMENTS} from './witch-cave-layout.js';
+import {CAVE_PLACEMENTS} from './cave-layout.js';
 import {applyVillageToon} from './village-toon.js';
 
 // Small iron wall plates/shelves support the existing freestanding lantern.

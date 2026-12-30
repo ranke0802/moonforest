@@ -18,7 +18,7 @@ import {initializeVillageKtx2} from './village-ktx2.js';
 import {initializeVillageMeshopt} from './village-meshopt.js';
 import {prepareMapMaterials,createInitialMapPreparation,primeMapMaterials} from './map-shader-cache.js';
 import {villageObstacles} from './village-layout-base.js';
-import {laboratoryLegacySource} from './cave-laboratory-geometry.js';
+import {laboratoryLegacySource} from './cave-layout.js';
 import {deriveRouteGrids,createAuthoredPlacementNavigation} from './authored-placement-navigation.js';
 export {deriveRouteGrids,createAuthoredPlacementNavigation};
 import {caveFogRootEnabled} from './cave-fog-of-war.js';

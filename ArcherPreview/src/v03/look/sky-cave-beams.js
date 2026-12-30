@@ -8,16 +8,22 @@ import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {bare} from './sky-glsl.js';
+import {CAVE_NEW} from '../cave-new/switch.js';
+import {SHAFT_ENDS} from '../cave-new/places.js';
 
 // Middle, width above and below, length: the same three places as the cones; all lean by .14.
 export const SHAFTS=Object.freeze([[-15,9.5,8.5,4,10,26],[-38,10.5,39,2.4,5.8,24],[7,10.5,25,2.5,6,24]].map(Object.freeze));
 const LEAN=.14,SHEETS=4,CONE=/^v03-cave-ray-\d/;
 // The sheets of one shaft: where they stand in it (share of its half width, angle), how wide, how bright.
 export function sheetsOf([x,y,z,above,below,long],k=0){
- const s=Math.sin(LEAN)*long/2,c=Math.cos(LEAN)*long/2,rows=[];
+ const s=Math.sin(LEAN)*long/2,c=Math.cos(LEAN)*long/2;return sheetsBetween([x-s,y-c,z],[x+s,y+c,z],below,above,k);
+}
+/** The same for a shaft from one place to another (the new cave: from the hole in the roof to what its light falls on). */
+export function sheetsBetween(low,high,below,above,k=0){
+ const rows=[];
  for(let i=0;i<=SHEETS;i++){
   const wide=i===0,a=k*1.9+i*2.399963,r=wide?0:.10+.46*Math.sqrt((i-.5)/SHEETS),w=wide?1:.34+.26*(((i*.618+k*.37)%1)),dx=Math.cos(a)*r,dz=Math.sin(a)*r;
-  rows.push([x-s+dx*below/2,y-c,z+dz*below/2,w*below/2, x+s+dx*above/2,y+c,z+dz*above/2,w*above/2, (k*.413+i*.271)%1,wide?.60:.26+.22*((i*.77+k*.21)%1),wide?0:1,0]);
+  rows.push([low[0]+dx*below/2,low[1],low[2]+dz*below/2,w*below/2, high[0]+dx*above/2,high[1],high[2]+dz*above/2,w*above/2, (k*.413+i*.271)%1,wide?.60:.26+.22*((i*.77+k*.21)%1),wide?0:1,0]);
  }
  return rows;
 }
@@ -45,7 +51,7 @@ void main(){
 export function createCaveBeams(ctx){
  const {scene,light,options}=ctx,mesh=new Mesh('look-cave-beams',scene),d=new VertexData();d.positions=[-1,0,0,1,0,0,1,1,0,-1,1,0];d.indices=[0,1,2,0,2,3];d.applyToMesh(mesh);
  mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.doNotSyncBoundingInfo=true;mesh.alphaIndex=900;mesh.metadata={caveNoShadow:true};mesh.setEnabled(false);
- const rows=SHAFTS.flatMap(sheetsOf),n=rows.length,matrix=new Float32Array(n*16),low=new Float32Array(n*4),high=new Float32Array(n*4),how=new Float32Array(n*4);
+ const rows=CAVE_NEW?SHAFT_ENDS.flatMap((s,k)=>sheetsBetween(s.low,s.high,s.below,s.above,k)):SHAFTS.flatMap(sheetsOf),n=rows.length,matrix=new Float32Array(n*16),low=new Float32Array(n*4),high=new Float32Array(n*4),how=new Float32Array(n*4);
  rows.forEach((r,i)=>{matrix[i*16]=matrix[i*16+5]=matrix[i*16+10]=matrix[i*16+15]=1;low.set(r.slice(0,4),i*4);high.set(r.slice(4,8),i*4);how.set(r.slice(8),i*4);});
  mesh.thinInstanceSetBuffer('matrix',matrix,16,true);mesh.thinInstanceSetBuffer('low',low,4,true);mesh.thinInstanceSetBuffer('high',high,4,true);mesh.thinInstanceSetBuffer('how',how,4,true);
  const material=new ShaderMaterial('look-cave-beams',scene,{vertexSource:VERTEX(light),fragmentSource:FRAGMENT(light)},{attributes:['position','low','high','how'],uniforms:['viewProjection','power',...light.names],samplers:[...light.samplers],needAlphaBlending:true});

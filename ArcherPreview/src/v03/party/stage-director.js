@@ -4,6 +4,7 @@
 //
 // Cue (data/chapter2/act*.js): {act (of the set's play, stage-plays.js), set, cam, hour, weather, slow (seconds the weather takes, before the reader’s eyes), fade, sound, flash, silence, hold, then, halt, by (whose words they are, a role, where two have one name), e:{pose, look}, j:{…}, h:{…}, c:{…}}
 //   season: 'bloom' | 'green' | 'autumn' | 'winter' (snow: [how deep it lies, how thick it falls], 0..1), until another cue names one, null, or the stage comes down; white: this change goes through white, slowly, not through the dark.
+//   r:{blade}: how Rika has her sword (party-rival.js): 'stance', 'low', 'drawn', 'sheathed'; ['drawn','sheathed',1.2]: first so, 1.2 s later so.
 //   e Elena, j Joachim, h Halian, c the chief, r Rika, n the herbalist. look: 'e'|'j'|'h'|'c'|'n' that person's face, 'arm' the other's hands, 'hand' his own (the higher one), 'driver' the coachman beside her, 'down', 'out', 'sky'.
 //
 // The warrior's actor waits at the played one's place; the bodies are the party's (party.js hands them over while a stage
@@ -16,7 +17,7 @@ import {HINGES} from '../joint-settle.js';
 import {wantsNewRika} from '../rika-new/flag.js';
 import {STAGE_SETS} from '../data/chapter2/stage.js';
 import {LENS,SOLO,alone,face,seen,standBack} from './stage-lens.js';
-import {CLEAR,aspectOf,inFrame,judge} from '../clear-view.js';
+import {CLEAR,aspectOf,covers,hides,inFrame,judge} from '../clear-view.js';
 import {jolt} from '../wagon-rig.js';
 import {createRibbonTie,crossedAt,knotAt,slackAt,tyingAt,TYING_TIMES} from './ribbon-tie.js';
 import {STAGE_PLAYS} from './stage-plays.js';
@@ -110,14 +111,14 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
 
  // What hangs into this set's pictures (hide: names of nodes, or of things the map itself has placed) is put away while it is up, and so is what comes or is shown again meanwhile: the wagon's models were still on
  // their way as the winter road began, and one stood there without horse or driver, before the line that tells of it (2026-12-30). By name it is looked for only when the scene has got other nodes than at the last look.
- const put=new Map(),known=new Map();let nodes=-1;
- const putAway=names=>{for(const [one,mask] of put)if(!one.isDisposed?.()){if(mask===null)one.setEnabled(true);else one.layerMask=mask;}put.clear();known.clear();nodes=-1;putMore(names);};
+ const put=new Map(),known=new Map(),rows=new Map();let nodes=-1;
+ const putAway=names=>{for(const [one,mask] of put)if(!one.isDisposed?.()){if(mask===null)one.setEnabled(true);else one.layerMask=mask;}put.clear();known.clear();rows.clear();nodes=-1;putMore(names);};
  function putMore(names){
   if(!names)return;const now=api.world?.scene,n=now?.transformNodes?.length??0,anew=n!==nodes,placed=api.world?.authoredPlacements?.records;nodes=n;
   for(const name of names){
    let node=known.get(name);if(anew&&(!node||node.isDisposed())){node=now?.getTransformNodeByName?.(name)??null;if(node)known.set(name,node);}
    if(node&&!node.isDisposed()&&node.isEnabled(false)){node.setEnabled(false);put.set(node,null);}
-   const own=placed?.get?.(name)?.meshes;if(own)for(let i=0;i<own.length;i++)if(own[i].layerMask){put.set(own[i],own[i].layerMask);own[i].layerMask=0;}
+   let row=placed?.get?.(name)??rows.get(name)??null;if(!row&&anew){row=api.world?.villageRenderRecords?.find?.(one=>one.placement?.id===name)??null;if(row)rows.set(name,row);}const own=row?.meshes;if(own)for(let i=0;i<own.length;i++)if(own[i].layerMask){put.set(own[i],own[i].layerMask);own[i].layerMask=0;}
   }
  }
 
@@ -179,6 +180,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   // Whoever goes looks where they go. The turned head is in the pose the walk grows out of (party-body.js memory) and is not turned once more on top of it.
   if(cue.leave){one.leave=1;if(one.body)one.rig?.reset();}
   if(cue.clip&&one.npc)one.npc.visual.gesture?.(cue.clip);
+  if(cue.blade&&one.npc)one.npc.visual.blade?.(cue.blade,cuts);
   regard(one);
  }
  const far=new Vector3(),near=new Vector3();
@@ -295,7 +297,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
    if(set.sword)return Object.assign(bed,spot(set.sword),{y:(set.y??0)+.03+(set.y===undefined?height(one.x,one.z):0)});
    const s=Math.sin(one.yaw),c=Math.cos(one.yaw);bed.x=one.x+c*.44+s*.12;bed.z=one.z-s*.44+c*.12;bed.y=(set.y??height(bed.x,bed.z))+.03;bed.yaw=one.yaw;return bed;},
   holds:id=>{for(const one of people.values())if(one.id===id&&one.body)return true;return false;},
-  lying:id=>{for(const one of people.values())if(one.id===id)return one.pose==='lying'||one.pose==='lyingWake';return false;},
+  // Whoever lies has no sword at the hip: it stood up out of him (E33/fall, 2026-12-30). A set that says where it lies (`sword`) shows it there.
+  lying:id=>{for(const one of people.values())if(one.id===id)return !!POSES[one.pose]?.lay&&!set?.sword;return false;},
   // Once a frame, after every other layer. bodies: Map id → body.
   draw(dt,bodies){
    for(const one of people.values())if(one.body)embody(one);
@@ -355,6 +358,18 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   else if(TURNS.has(name)&&!way){const one=people.get(speaker);if(one&&one.role!=='g'&&!one.leave){const me=bodyFor(one),x=aim.x,y=aim.y,z=aim.z;for(let k=.1;k<=.95&&!inFrame(me,eye,aim,fov,pictured.aspect,TURNED);k+=.1){aim.x=lerp(x,one.head.x,k);aim.y=lerp(y,one.head.y-.2,k);aim.z=lerp(z,one.head.z,k);}}}
   for(const one of people.values())one.npc?.visual.veil?.(veiled.has(one.role));
  }
+ // Whoever of the village stands about is sent out near the middle of a set (clear). The lens of a wide picture is five metres off it, and he may stand between the two: he steps out too (user
+ // 2026-12-30: nothing stands before the people of a told picture). Asked with the cut, not per frame.
+ const IDLE=.04,idler={x:0,z:0,foot:0,crown:0,head:null,lies:false,listens:false,who:null},hid={face:0,breast:0};
+ function uncrowd(fov){
+  if(way||!set)return;const aspect=aspectOf(api.world?.camera);let nearest=Infinity;for(const one of people.values())if(!veiled.has(one.role)&&!one.leave)nearest=Math.min(nearest,Math.hypot(one.head.x-eye.x,one.head.z-eye.z));if(nearest===Infinity)return;
+  for(const other of others()){
+   if(other.npc.clue||set.stay?.includes(other.npc.id)||aside.includes(other))continue;const at=other.visual.position??other;let ours=false;for(const one of people.values())if(one.npc===other)ours=true;if(ours||at.y<-20)continue;
+   idler.x=at.x;idler.z=at.z;idler.foot=at.y??height(at.x,at.z);idler.crown=idler.foot+(other.visual.height??1.75);const near=Math.hypot(at.x-eye.x,at.z-eye.z);let out=near<CLEAR.lens||near<nearest-CLEAR.before&&covers(idler,eye,aim,fov,aspect)>IDLE;
+   if(!out)for(const one of people.values()){if(veiled.has(one.role)||one.leave||Math.hypot(one.head.x-eye.x,one.head.z-eye.z)<near)continue;hides(idler,bodyFor(one),eye,hid);if(hid.face>0||hid.breast>0){out=true;break;}}
+   if(out)sendOut(other,at);
+  }
+ }
  // Somebody else speaks in the same picture and it is too narrow for him (a tablet).
  function turnTo(){const one=people.get(speaker);if(!active||way||!one||one.leave||one.role==='g'||!TURNS.has(cam)||inFrame(bodyFor(one),eye0,aim0,api.world?.camera?.fov??.8,aspectOf(api.world?.camera)))return;shoot(cam);}
  // Every shot goes through here before it is taken: no large face askew (stage-lens.js).
@@ -373,7 +388,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   if(way){if(!filmed(setId,name)||!film?.look(name,shotAge,eye,aim))rollingShot(name);eye0.copyFrom(eye);aim0.copyFrom(aim);return;}
   const e=people.get('e'),j=people.get('j'),h=people.get('h'),mid=middle(b),fx=Math.sin(set.yaw),fz=Math.cos(set.yaw),side=set.side??1,ox=Math.sin(set.out??set.yaw),oz=Math.cos(set.out??set.yaw);
   const own=set.cams?.[name];drift=.03;longer(own?.fov);
-  if(play?.look?.(name,shotAge,eye,aim)){veiled.clear();close1=null;eye0.copyFrom(eye);aim0.copyFrom(aim);drift=0;return;}
+  if(play?.look?.(name,shotAge,eye,aim)){veiled.clear();close1=null;if(shotAge<.05)uncrowd(api.world?.camera?.fov??.8);eye0.copyFrom(eye);aim0.copyFrom(aim);drift=0;return;}
   if(name==='n'&&!own&&people.get('n'))close(people.get('n'),e,1.5);
   else if(own){const put=(row,out)=>{const [r,f,u]=row;out.set(set.at.x+fz*r+fx*f,(set.y??height(set.at.x,set.at.z))+u,set.at.z-fx*r+fz*f);};put(own.eye,eye);put(own.aim,aim);drift=own.drift??.03;/* no lens under the hem of the new Rika's skirt */if(own.hem&&wantsNewRika())eye.y+=own.hem-own.eye[2];}
   else if(name==='e'&&e)close(e,j??h??people.get('r')??people.get('n'));
@@ -387,7 +402,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   else if(name==='moonwide'){eye.set(mid.x+ox*6.4+oz*2.6,mid.y-1.5,mid.z+oz*6.4-ox*2.6);aim.set(mid.x,mid.y+.15,mid.z);drift=.02;}
   else if(name==='high'||name==='high2'){const up=name==='high'?4.4:2.5,low=set.low??0;eye.set(mid.x-fx*(1.1+low),mid.y+up,mid.z-fz*(1.1+low));aim.set(mid.x-fx*low,mid.y-.1,mid.z-fz*low);}
   else{const away=(name==='wide'?5.2:2.75)*(set.reach??1);eye.set(mid.x-fx*side*away+fz*(name==='wide'?1.3:.25),mid.y+(name==='wide'?.45:.02),mid.z-fz*side*away-fx*(name==='wide'?1.3:.25));aim.set(mid.x,mid.y-(name==='wide'?.55:.46),mid.z);}
-  lens(name);eye0.copyFrom(eye);aim0.copyFrom(aim);
+  lens(name);if(shotAge<.05)uncrowd(api.world?.camera?.fov??.8);eye0.copyFrom(eye);aim0.copyFrom(aim);
  }
  function frame(dt){
   const camera=api.world?.camera;if(!camera||!set)return;shotAge+=dt;
@@ -509,9 +524,10 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  }
  // Whoever else happens to stand in the picture steps out of it until the stage comes down.
  const aside=[];
- function clear(){for(const other of others()){if([...people.values()].some(one=>one.npc===other)||aside.includes(other)||other.npc.clue||set.stay?.includes(other.npc.id)||way&&other===carriage()?.driver)continue;const at=other.visual.position??other;if(Math.hypot(at.x-set.at.x,at.z-set.at.z)>(set.clear??4.2))continue;aside.push(other);other.visual.roam?.(null);other.visual.place(at.x,-60,at.z,other.npc.yaw??0);}}
+ const sendOut=(other,at)=>{aside.push(other);other.visual.roam?.(null);other.visual.place(at.x,-60,at.z,other.npc.yaw??0);};
+ function clear(){for(const other of others()){if([...people.values()].some(one=>one.npc===other)||aside.includes(other)||other.npc.clue||set.stay?.includes(other.npc.id)||way&&other===carriage()?.driver)continue;const at=other.visual.position??other;if(Math.hypot(at.x-set.at.x,at.z-set.at.z)>(set.clear??4.2))continue;sendOut(other,at);}}
  function letBack(){for(const other of aside.splice(0))rehome(other);}
- const letGo=one=>{if(one.npc){one.figure?.end();if(one.mood!=='neutral')one.npc.visual.face?.('neutral');one.npc.visual.veil?.(false);rehome(one.npc);}one.body?.record?.living?.face?.('neutral');one.body?.perch?.(false);};
+ const letGo=one=>{if(one.npc){one.figure?.end();if(one.mood!=='neutral')one.npc.visual.face?.('neutral');one.npc.visual.veil?.(false);one.npc.visual.blade?.(null,true);rehome(one.npc);}one.body?.record?.living?.face?.('neutral');one.body?.perch?.(false);};
  // Everybody a set names, on stage only when their bodies have come: the two of the party in the form the story has them
  // in now (party.js builds them anew when Elena turns dark), the villagers and Rika as their models settle.
  const bodied=id=>{const who=sets[id]?.people??{};if(sets[id]?.ride&&!carriage()?.ready)return false;for(const role in who)if(ours(role)&&!party.body?.(ROLE[role])?.ready)return false;return true;};

@@ -1,8 +1,11 @@
 import {Vector3} from '@babylonjs/core';
 import {upwardFocusLift} from './camera-pitch.js';
 import {playerDimensions} from './player-dimensions.js';
-import {caveRoofHeight} from './witch-cave-layout.js';
+import {caveRoofHeight} from './cave-layout.js';
 import {laboratoryVaultHeight} from './cave-laboratory-vault.js';
+import {CAVE_NEW} from './v03/cave-new/switch.js';
+import {lensBlocked,roofOver} from './v03/cave-new/walls.js';
+import {prepareNewCave} from './v03/cave-new/ready.js';
 
 // Sparse occupancy: a 16-bit cell lookup plus one 256-bit profile per run.
 // Empty air allocates no vertical profile, and repeated neighbouring columns
@@ -14,6 +17,7 @@ const decode=text=>{const raw=atob(text),bytes=new Uint8Array(raw.length);for(le
 // page that opens on the plains or in the village (2026-11-23).
 let DATA=null,lookup=null,profiles=null,fieldLoad=null;
 export function prepareCaveCameraField(){
+ if(CAVE_NEW)return prepareNewCave();// the new cave asks the rock itself; it is waited for in the same place
  return fieldLoad??=import('./witch-cave-camera-data.js').then(({CAVE_CAMERA_DATA})=>{
   const nextLookup=new Uint16Array(decode(CAVE_CAMERA_DATA.lookup)),nextProfiles=new Uint32Array(decode(CAVE_CAMERA_DATA.profiles));
   DATA=CAVE_CAMERA_DATA;lookup=nextLookup;profiles=nextProfiles;return true;
@@ -23,13 +27,14 @@ export const caveCameraFieldReady=()=>lookup!==null;
 // Match caveCeiling's actual 64-sector / 12-ring triangles. The analytic dome
 // lies above its chords near the rim, so the formula alone can miss a ceiling.
 const roofVertices=new Float64Array(13*65*3);
-for(let ring=0;ring<=12;ring++)for(let i=0;i<=64;i++){const angle=i/64*Math.PI*2,x=Math.cos(angle)*ring*6,z=Math.sin(angle)*ring*6,at=(ring*65+i)*3;roofVertices[at]=x;roofVertices[at+1]=caveRoofHeight(x,z)+.6*Math.sin(x*.24)*Math.cos(z*.19);roofVertices[at+2]=z;}
+if(!CAVE_NEW)for(let ring=0;ring<=12;ring++)for(let i=0;i<=64;i++){const angle=i/64*Math.PI*2,x=Math.cos(angle)*ring*6,z=Math.sin(angle)*ring*6,at=(ring*65+i)*3;roofVertices[at]=x;roofVertices[at+1]=caveRoofHeight(x,z)+.6*Math.sin(x*.24)*Math.cos(z*.19);roofVertices[at+2]=z;}
 function roofTriangleHeight(x,z,a,b,c){
  a*=3;b*=3;c*=3;const ax=roofVertices[a],az=roofVertices[a+2],bx=roofVertices[b],bz=roofVertices[b+2],cx=roofVertices[c],cz=roofVertices[c+2];
  const denom=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz),u=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/denom,v=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/denom;
  return u>=-1e-6&&v>=-1e-6&&u+v<=1.000001?u*roofVertices[a+1]+v*roofVertices[b+1]+(1-u-v)*roofVertices[c+1]:NaN;
 }
 export function caveCameraCeilingHeight(x,z){
+ if(CAVE_NEW)return roofOver(x,z);
  const angle=(Math.atan2(z,x)+Math.PI*2)%(Math.PI*2),sector=Math.min(63,Math.floor(angle/(Math.PI*2)*64)),width=Math.PI*2/64;
  const ring=Math.max(1,Math.min(12,Math.ceil(Math.hypot(x,z)*Math.cos(angle-(sector+.5)*width)/(6*Math.cos(width*.5))))),at=ring*65+sector+1;
  const first=roofTriangleHeight(x,z,at,at-1,at-66),outer=Number.isFinite(first)?first:roofTriangleHeight(x,z,at,at-66,at-65);
@@ -52,6 +57,7 @@ export function caveCameraBlocked(terrain,x,y,z,padding=.3){
  if(Math.hypot(x,z)>70)return true;
  const wall=terrain.destructibleWall;
  if(wall&&y>=wall.minY-padding&&y<=wall.maxY+padding&&wall.covers(x,z,padding))return true;
+ if(CAVE_NEW)return lensBlocked(x,y,z,padding);
  if(terrain.heightAt(x,z)+padding>=y)return true;
  if(caveCameraCeilingHeight(x,z)-padding<=y)return true;
  return terrain.authoredCaveCollision?terrain.authoredCaveCollision.cameraBlocked(x,y,z,padding):caveCameraRockBlocked(x,y,z,padding);

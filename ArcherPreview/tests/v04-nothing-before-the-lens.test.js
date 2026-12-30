@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {MOST,gathered,gateways,say,talksNear} from './helpers/lens-audit.js';
 import {THINGS,between,look,stands,thingsOf,treeThing} from '../src/v03/lens-things.js';
 import {createTalkShots} from '../src/v03/talk-shots.js';
+import {createStageDirector} from '../src/v03/party/stage-director.js';
+import {passTime,useFrameClock} from './helpers/chapter2-fixture.js';
 
 const spoilt=rows=>rows.filter(r=>r.cost>0).map(say);
 for(const open of [1,.5,0])test(`at the village gate, the leaves ${open===1?'open':open?'half way':'shut'}: two who talk anywhere in the gateway`,async()=>{
@@ -46,4 +48,17 @@ test('the things of a running map: the leaves as they stand now, nothing of what
  // A nearer model of it has come meanwhile: the row is a new one, and it is back all the same.
  t={...t};world.treeOcclusion.byRoot.set(cart,t);list[1].hide(false);assert.equal(t.out,false);assert.equal(t.target,1);assert.equal(mesh.instancedBuffers.treeCoverage,1);
  assert.deepEqual(thingsOf(null,0,0),[]);
+});
+// A told picture of chapter 2: the wide lens stands five metres off, and whoever of the village stands about there was between it and the two (only who is near the middle of the set was sent out).
+test('told sets: whoever of the village stands between the lens and the people steps out with the cut, nobody else does, and he is back when the picture is over',async t=>{
+ const {parseHTML}=await import('linkedom'),{document}=parseHTML('<html><head></head><body></body></html>'),restore=useFrameClock();
+ const one=(id,x,z,extra={})=>{const position={x,y:0,z};return {npc:{id,yaw:0,...extra},x,z,visual:{height:1.75,position,settled:Promise.resolve(),place(nx,y,nz){position.x=nx;position.y=y;position.z=nz;},roam(){},talk(){},gesture(){},veil(){}}};};
+ const halian=one('halian',9,9),chief=one('chief',9,9),before=one('before',.35,2.9),beside=one('beside',3.6,2.9),behind=one('behind',.2,-3.5),stays=one('stays',-.3,2.8),all=[halian,chief,before,beside,behind,stays],back=[];
+ const camera={fov:.65,radius:9,alpha:1,beta:1,minZ:.2,upperRadiusLimit:18,lowerRadiusLimit:4,getEngine:()=>({getRenderWidth:()=>1600,getRenderHeight:()=>800})},SET={at:{x:0,z:0},yaw:0,side:-1,clear:1.5,stay:['stays'],people:{h:[-.5,0,40],c:[.5,0,-40]},look:{h:'c',c:'h'},cams:{wide:{eye:[0,5.2,1.7],aim:[0,0,1.2]},near:{eye:[0,1.9,1.6],aim:[0,0,1.4]}}};
+ const director=createStageDirector({doc:document,sets:{here:SET},plays:{},member:id=>all.find(row=>row.npc.id===id)??null,others:()=>all,rehome:row=>{back.push(row.npc.id);row.visual.place(row.x,0,row.z);},party:{on:true,active:'elena',body:()=>null,stage(){}},api:{world:{camera,mapId:'village',scene:{metadata:{},getTransformNodeByName:()=>null},terrain:{heightAt:()=>0}},input:{setSuspended(){}},getPlayer:()=>null,forwardYaw:()=>0}});
+ t.after(()=>{director.dispose();restore();});
+ const run=async n=>{for(let i=0;i<n;i++){passTime(33);director.update(.033);await new Promise(resolve=>setImmediate(resolve));}};void director.open({set:'here',cam:'near'});await run(30);assert.equal(director.active,true);
+ assert.equal(before.visual.position.y,0,'behind the near lens: he is in nobody’s way');director.cue({cam:'wide'});await run(2);
+ assert.equal(before.visual.position.y,-60,'he stood before them');for(const row of [beside,behind,stays])assert.equal(row.visual.position.y,0,row.npc.id);assert.deepEqual(back,[]);
+ director.end();assert.ok(back.includes('before'));assert.equal(before.visual.position.y,0);assert.ok(!back.includes('beside')&&!back.includes('behind'));
 });

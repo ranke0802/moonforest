@@ -68,7 +68,8 @@ export const POSES=kept_({
  // Asleep against her shoulder (she sits at his left).
  sleep:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',asleep:true,chains:L(back([1,.18,.28],[1,.32,.54],[1,.38,.68],[.85,.4,1]),seated(.6,.28),feet([-.18,1,.14]),limb('Left','arm',[-1,.85,.20],[-.22,1,-.07]),limb('Right','arm',[-1,.51,-.26],[-.18,1,-.06])),hands:KNEES}),
  // Her head tipped toward his, on her right.
- sitLean:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.02,-.05],[1,.08,-.1],[1,.1,-.15],[1,.1,-.4]),onHeels(),lap()),hands:LAP}),
+ // Somebody sleeps on her shoulder (act12.js sleepLean): she keeps still. at: the standing clip under her stands still too; with it her shoulder went 34 mm to and fro under his head, every two seconds.
+ sitLean:Object.freeze({clip:'Idle_Stand',at:.2,rest:'all',chains:L(back([1,.02,-.03],[1,.05,-.05],[1,.07,-.05],[1,.08,-.08]),onHeels(),lap()),hands:LAP}),
  sleepWall:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',asleep:true,chains:L(back([1,-.14,0],[1,-.02,0],[1,.16,0],[.8,.62,.14]),seated(.55,.24),feet([-.18,1,.14]),limb('Left','arm',[-1,.82,.16],[.12,1,-.08]),limb('Right','arm',[-1,.96,-.65],[-.18,1,.07])),hands:KNEES}),
  // Showing a finger; giving an arm; tying at an arm; watching over the rail; ringing.
  show:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-.62,.78,-.18],[.42,1,.2]))}),
@@ -82,8 +83,8 @@ export const POSES=kept_({
  watch:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-.86,.5,-.2],[-.2,1,.1]))}),
  // Both hands round the bell's rope, one over the other, thumbs up (user 2026-12-23: "성녀가 종을 잡고 있지 않음"): the palms face each other, the rope
  // goes through the fists (stage-director.js ropeOf sets the wrists beside it, grip closes the fingers: first joint, second, thumb).
- ring:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.03,0],[1,.05,0],[1,.06,0],[1,.10,0]),limb('Left','arm',[-.60,.80,.28],[.80,.60,-.15]),limb('Right','arm',[-.85,.55,-.25],[.60,.80,.20])),reach:'rope',
-  points:Object.freeze({left:Object.freeze([.16,1,-.10]),right:Object.freeze([.16,1,.10])}),thumbs:Object.freeze({left:Object.freeze([1,-.1,0]),right:Object.freeze([1,-.1,0])}),grip:Object.freeze([1.05,1.25,.7])}),
+ ring:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.03,0],[1,.05,0],[1,.06,0],[1,.10,0]),limb('Left','arm',[-.55,.55,.55],[.30,.75,-.60]),limb('Right','arm',[-.70,.45,-.55],[.30,.75,.60])),reach:'rope',
+  points:Object.freeze({left:Object.freeze([.12,1,-.60]),right:Object.freeze([.20,1,.60])}),thumbs:Object.freeze({left:Object.freeze([1,-.1,0]),right:Object.freeze([1,-.1,0])}),grip:Object.freeze([1.05,1.25,.7])}),
  hold:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(arms([-.8,.56,.14],[.02,1,-.56]))}),
  // The dart: a hand to the neck, the back giving way.
  hit:Object.freeze({seconds:.86,clip:'Idle_Stand',rest:null,chains:L(back([1,.2,.04],[1,.3,.06],[1,.32,.06],[.9,.5,.16]),limb('Right','arm',[-.17,.8,-.57],[.59,-.25,.77]),limb('Left','arm',[-1,.24,.3],[-.6,.9,.1])),reach:'nape',points:Object.freeze({right:Object.freeze([.71,-.66,.82])}),thumbs:Object.freeze({right:Object.freeze([-.32,-.32,.57])})}),

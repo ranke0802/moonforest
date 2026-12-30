@@ -8,14 +8,16 @@
 // The errand that opens it (data/chapter1.js W02, step type 'depths') is over after its last level; the cave goes on for ever.
 import {t} from './i18n.js';
 import {SUPPRESSORS} from './suppressor.js';
+import {newer} from './cave-new/switch.js';
+import {DEPTHS,DEPTH_WAYS as NEW_WAYS} from './cave-new/places.js';
 
 const STORE_KEY='v04-depths-v1';
 // Where the cave is wide enough to fight; near: how near its middle one has to come.
-export const DEPTH_ROOMS=Object.freeze({
+export const DEPTH_ROOMS=newer(Object.freeze({
  refuge:Object.freeze({x:-30,z:19,near:8}),lab:Object.freeze({x:-35,z:-17,near:8.5}),hall:Object.freeze({x:7,z:27,near:8.5}),plaza:Object.freeze({x:35,z:9,near:9}),altar:Object.freeze({x:29,z:-28,near:11}),
-});
+}),DEPTHS);
 // Ways from the mouth to the altar, each along the cave's own paths (witch-cave-layout.js CAVE_ROUTES).
-export const DEPTH_WAYS=Object.freeze([['refuge','lab','altar'],['hall','plaza','altar'],['refuge','hall','plaza','altar'],['refuge','lab','plaza','altar']].map(Object.freeze));
+export const DEPTH_WAYS=newer(Object.freeze([['refuge','lab','altar'],['hall','plaza','altar'],['refuge','hall','plaza','altar'],['refuge','lab','plaza','altar']].map(Object.freeze)),NEW_WAYS);
 // What may be odd about a level, from the second on.
 export const DEPTH_ODDS=Object.freeze({tough:Object.freeze({hp:1.25}),fierce:Object.freeze({damage:1.2}),many:Object.freeze({more:1})});
 const dice=seed=>{let s=seed>>>0||1;return ()=>{s=(s+0x6D2B79F5)>>>0;let v=Math.imul(s^s>>>15,1|s);v=v+Math.imul(v^v>>>7,61|v)^v;return ((v^v>>>14)>>>0)/4294967296;};};

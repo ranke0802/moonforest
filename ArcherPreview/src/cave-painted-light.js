@@ -1,4 +1,4 @@
-import {CAVE_PLACEMENTS,CAVE_BOSS,caveSurface} from './witch-cave-layout.js';
+import {CAVE_PLACEMENTS,CAVE_BOSS,caveSurface} from './cave-layout.js';
 import {caveRockOccludes} from './witch-cave-sight.js';
 
 export const CAVE_PAINT_LIGHT_CONFIG=Object.freeze({version:3,width:128,height:128,rect:Object.freeze([-72,-72,144,144]),floorMin:-8,floorMax:24,heightStart:1.25,heightEnd:8,heightMinimum:.24,losStep:.25,losRadius:.14,bilinearGuardRadius:1.265,endSurfaceMargin:.8});
