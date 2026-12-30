@@ -1,3 +1,4 @@
+import {fastOn} from './fast-switch.js';
 import {instantiateStaticMap} from './static-map-instances.js';
 import {loadMapContainer} from './map-container.js';
 import {readMapManifest} from './map-manifests.js';
@@ -202,6 +203,8 @@ export function loadStreamedVillage(world,{
   initialize=async options=>{await initializeVillageKtx2(options);await initializeVillageMeshopt(options);},
   ground=applyVillageGround,
   loadContainer=loadMapContainer,onInitialModelReady=null,
+  // 0.4: the plan's files are still on their way (startup-resources.js onPlan): files.ready(paths or 'decoders'/'ground') tells when some of them are here.
+  files=null,
   signal,modelTimeoutMs=MAP_MODEL_TIMEOUT_MS,modelTimers,setupTimeoutMs=modelTimeoutMs,setupTimers=modelTimers,
 }={}){
   if(world.villagePromise)return world.villagePromise;
@@ -212,6 +215,8 @@ export function loadStreamedVillage(world,{
   // Only this owner can clear the fields; a retry may already own the same world.
   world.releaseEnvironment=async()=>{controller.abort(mapLoadAbortError());if(world.villageLoadOwner===owner){for(const r of ownedPrepared?.records??[])r.root.dispose();Object.assign(world,{villageLoadOwner:null,villagePrepared:null,villagePromise:null,releaseEnvironment:null});}};
   world.villagePromise=(async()=>{
+    // Waited for before any deadline begins: a slow line is not a failure.
+    if(files)await Promise.all([files.ready('decoders'),files.ready('ground')]);
     if(controller.signal.aborted)throw controller.signal.reason;
     const setup=new MapLoadLifetime({signal:controller.signal,timeoutMs:setupTimeoutMs,timers:setupTimers,stage:'map-plan'}),snapshot=mapLoadSnapshot(world),setupObserver=world.scene.onDisposeObservable.addOnce(()=>controller.abort(mapLoadAbortError()));let prepared;
     try{
@@ -385,7 +390,8 @@ export function loadStreamedVillage(world,{
     const disposeObserver=world.scene.onDisposeObservable.addOnce(dispose);
     world.releaseEnvironment=async()=>{stop();await Promise.allSettled([...pendingLoads,streaming.pending,textures?.pendingTask].filter(Boolean));cleanup();};
     try{
-      await streaming.initial(plan,{concurrency:world.gameplayV03?3:1,onError:error=>controller.abort(error)});
+      // 0.4: six at a time. A model is mostly waited for (S23: every file asked of the store takes 20 to 37 ms, one after the other within a model); the work itself is done by the decoders' own threads.
+      await streaming.initial(plan,{concurrency:world.gameplayV03?world.edition==='moonforest-0.4'&&fastOn('overlap')?6:3:1,onError:error=>controller.abort(error),ready:files?request=>files.ready(assets.get(request.id).levels.find(l=>l.level===request.level).resources):null});
       initializing=false;onInitialModelReady=null;
       if(disposed)throw stacklessError(()=>Object.assign(new Error('Map load was released'),{name:'AbortError'}));
       textures=world.duelArena?null:new VillageTextureStreaming(world,assets,records,url,stats,{cacheCandidates:true});

@@ -61,6 +61,21 @@ export function preloadAuthoredMap(mapId,{storage,registry=index,baseUrl=globalT
  return task;
 }
 
+// 0.4: the village's new wall and yards take the place of a few edited props too (v03/village-works.js).
+async function placedOnly(world,document){
+ if(!world.gameplayV03||world.mapId!=='village')return document;
+ const {keepsPlace}=await import('./v03/village-works.js');return {...document,instances:document.instances.filter(row=>keepsPlace({id:row.instanceId,asset:row.assetId,kind:row.assetId.startsWith('tree')?'tree':row.assetId==='rail-fence'?'fence':'shrub',x:row.transform.position[0],z:row.transform.position[2]}))};
+}
+/** What the placed props of this map are made of: with the first download instead of one after the other behind it (2026-12-30). Names nothing if the list cannot be read. */
+export async function authoredMapResources(world,options={}){
+ try{
+  const reference=authoredMapReference(world.mapId,options.storage,options.registry);if(!reference||world.duelArena)return [];
+  const placed=reference.document??await preloadAuthoredMap(world.mapId,options);if(!placed?.instances)return [];
+  const [{ASSET_CATALOG},{placedSources}]=await loadAuthoredModules(),{instances}=await placedOnly(world,placed);
+  return [...new Set((await Promise.all(placedSources(instances,{catalog:ASSET_CATALOG,world,baseUrl:new URL(import.meta.env?.BASE_URL??'/',globalThis.location?.href??'http://localhost/')}))).flat())];
+ }catch{return [];}
+}
+
 export async function loadAuthoredMap(world,{storage,registry=index,onCommit=()=>{},baseUrl=globalThis.location?.href,runtimeOptions={}}={}){
  const reference=authoredMapReference(world.mapId,storage,registry);if(!reference)return null;
  const mapId=world.mapId,scene=world.scene,generation=world.toolGeneration;
@@ -87,8 +102,7 @@ export async function loadAuthoredMap(world,{storage,registry=index,onCommit=()=
  if(world.mapId!==mapId||world.toolGeneration!==generation)throw Object.assign(new Error('배치 로딩 중 지역이 변경되었습니다.'),{name:'AbortError'});
  if(reference.kind==='project-file'&&(document.revision!==reference.revision||document.baseRevision!==reference.baseRevision))throw new Error('배치 파일 revision/baseRevision이 레지스트리와 다릅니다.');
  document=validatePlacementDocument(document,{catalog:ASSET_CATALOG,baseManifest:createBasePlacementManifest(mapId,{catalog:ASSET_CATALOG,placements:world.placements})});
- // 0.4: the village's new wall and yards take the place of a few edited props too (v03/village-works.js).
- if(world.gameplayV03&&mapId==='village'){const {keepsPlace}=await import('./v03/village-works.js');document={...document,instances:document.instances.filter(row=>keepsPlace({id:row.instanceId,asset:row.assetId,kind:row.assetId.startsWith('tree')?'tree':row.assetId==='rail-fence'?'fence':'shrub',x:row.transform.position[0],z:row.transform.position[2]}))};}
+ document=await placedOnly(world,document);
  if(world.mapId!==mapId||world.toolGeneration!==generation)throw Object.assign(new Error('배치 로딩 중 지역이 변경되었습니다.'),{name:'AbortError'});
  const existing=world.authoredPlacements,reuse=existing&&!existing.disposed&&existing.mapId===mapId;
  const runtime=reuse?existing:new AuthoredPlacementRuntime(world,{...runtimeOptions,catalog:ASSET_CATALOG,onCommit});

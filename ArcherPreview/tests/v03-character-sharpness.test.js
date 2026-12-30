@@ -194,8 +194,9 @@ test('mobile thermal guard defends >=1.30 DPR resolution floor across all stages
   assert.ok(THERMAL_PROFILES.auto2.maxTouchPixelRatio >= 1.30);
   assert.ok(THERMAL_PROFILES.cool.maxTouchPixelRatio >= 1.30);
   assert.ok(THERMAL_PROFILES.auto0.detailCullCap <= 44);
-  assert.ok(THERMAL_PROFILES.auto1.detailCullCap <= 32 && THERMAL_PROFILES.auto1.actorShadowRange <= 18);
-  assert.ok(THERMAL_PROFILES.auto2.detailCullCap <= 24 && THERMAL_PROFILES.auto2.actorShadowRange <= 12);
+  // 2026-12-30: the unseen first; small things on the ground go only once the phone is hot.
+  assert.ok(THERMAL_PROFILES.auto1.detailCullCap <= 44 && THERMAL_PROFILES.auto1.actorShadowRange <= 18);
+  assert.ok(THERMAL_PROFILES.auto2.detailCullCap <= 32 && THERMAL_PROFILES.auto2b.detailCullCap <= 24 && THERMAL_PROFILES.auto2.actorShadowRange <= 12);
 });
 
 test('approved soft-cloth cape tuning is active in 0.3 cape-spring.js', () => {

@@ -1,5 +1,6 @@
 import {Skeleton} from '@babylonjs/core/Bones/skeleton.js';
 import {Stage} from '@babylonjs/core/sceneComponent.js';
+import {adoptSkeleton,holds,makePalette} from './pose-core.js'; // the palettes that did change, by the small module (?fast-pose=0)
 
 // Two things Babylon does again every frame though nothing has changed. What is drawn is the same, bit for bit.
 //
@@ -31,18 +32,30 @@ function same(bones,row){
  }
  return equal;
 }
+// The same for a skeleton whose joints are at hand in a list (pose-core.js).
+function sameJoints(nodes,row){
+ let equal=true;
+ for(let i=0,at=0;i<nodes.length;i++,at+=10){
+  const node=nodes[i],p=node._position,s=node._scaling,q=node._rotationQuaternion,r=q??node._rotation,w=q?q._w:2;
+  if(equal&&row[at]===p._x&&row[at+1]===p._y&&row[at+2]===p._z&&row[at+3]===r._x&&row[at+4]===r._y&&row[at+5]===r._z&&row[at+6]===w&&row[at+7]===s._x&&row[at+8]===s._y&&row[at+9]===s._z)continue;
+  equal=false;row[at]=p._x;row[at+1]=p._y;row[at+2]=p._z;row[at+3]=r._x;row[at+4]=r._y;row[at+5]=r._z;row[at+6]=w;row[at+7]=s._x;row[at+8]=s._y;row[at+9]=s._z;
+ }
+ return equal;
+}
 const native=Skeleton.prototype.prepare;
 if(typeof native==='function')Skeleton.prototype.prepare=function(dontCheckFrameId=false){
  if(!on||this.needInitialSkinMatrix||!(this._numBonesWithLinkedTransformNode>0)||this.onBeforeComputeObservable?.hasObservers())return native.call(this,dontCheckFrameId);
  const render=this.getScene().getRenderId();
  if(!dontCheckFrameId&&this._currentRenderId===render)return;
  const size=this.bones.length*10;let kept=this[KEPT];
- if(!kept||kept.row.length!==size)kept=this[KEPT]={row:new Float64Array(size).fill(NaN),palette:null,chip:null};
+ if(!kept||kept.row.length!==size||kept.body!==null&&!holds(this,kept.body))kept=this[KEPT]={row:new Float64Array(size).fill(NaN),palette:null,chip:null,body:null};
  poseSkips.asked++;
- if(same(this.bones,kept.row)&&!this._isDirty&&kept.palette!==null&&kept.palette===this._transformMatrices&&kept.chip===chip(this)){
+ if((kept.body===null?same(this.bones,kept.row):sameJoints(kept.body.nodes,kept.row))&&!this._isDirty&&kept.palette!==null&&kept.palette===this._transformMatrices&&kept.chip===chip(this)){
   if(!dontCheckFrameId)this._currentRenderId=render;
   poseSkips.skipped++;return;
  }
+ if(kept.body===null&&kept.palette!==null){const body=adoptSkeleton(this);if(body){body.row.set(kept.row);kept.row=body.row;kept.body=body;}}
+ if(kept.body!==null&&makePalette(this,kept.body)){if(!dontCheckFrameId)this._currentRenderId=render;kept.palette=this._transformMatrices;kept.chip=chip(this);return;}
  native.call(this,dontCheckFrameId);
  kept.palette=this._transformMatrices;kept.chip=chip(this);
 };

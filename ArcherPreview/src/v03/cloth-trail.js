@@ -64,27 +64,27 @@ export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.rando
   if(eye&&Vector3.DistanceSquared(eye,root.getAbsolutePosition())>FAR*FAR){if(!idle)rest();return;}
   idle=false;clock+=seconds;held+=(wanted-held)*(1-Math.exp(-seconds*6));const steps=clamp(Math.round(seconds/STEP),1,MAX_STEPS),dt=Math.min(seconds,STEP*MAX_STEPS)/steps;
   root.computeWorldMatrix(true);root.getDirectionToRef(AHEAD,forward);forward.normalize();Vector3.CrossToRef(Vector3.UpReadOnly,forward,right);right.normalize();
-  const size=Math.abs(root.absoluteScaling.y)||1;
+  const size=Math.abs(root.absoluteScaling._y)||1;
   // what hangs on a skirt (a bag, a ribbon) goes where the skirt has gone, so after it
-  const swing=late=>{for(const j of joints){if(j.late!==late)continue;
+  const swing=late=>{for(let at=0;at<joints.length;at++){const j=joints[at];if(j.late!==late)continue;
    const {node,spec}=j;if(late)node.parent.computeWorldMatrix(true);node.rotationQuaternion.copyFrom(j.rest);node.computeWorldMatrix(true);
    pivot.copyFrom(node.getAbsolutePosition());
    // the joints were made upright, so the cloth's end at rest is straight down from them
    Vector3.DownReadOnly.rotateByQuaternionToRef(node.absoluteRotationQuaternion,down);
-   const length=spec.length*size,press=(spec.held??0)*held*size;home.copyFrom(pivot).addInPlaceFromFloats(down.x*length+forward.x*press,down.y*length,down.z*length+forward.z*press);
+   const length=spec.length*size,press=(spec.held??0)*held*size;home.copyFrom(pivot).addInPlaceFromFloats(down._x*length+forward._x*press,down._y*length,down._z*length+forward._z*press);
    if(!j.live||Vector3.DistanceSquared(home,j.last)>JUMP*JUMP){j.end.copyFrom(home);j.speed.setAll(0);j.live=true;j.last.copyFrom(home);}
-   const vx=(home.x-j.last.x)/seconds,vy=(home.y-j.last.y)/seconds,vz=(home.z-j.last.z)/seconds;
+   const vx=(home._x-j.last._x)/seconds,vy=(home._y-j.last._y)/seconds,vz=(home._z-j.last._z)/seconds;
    const sx=Math.sin(clock*1.7+j.phase)*spec.sway*size,sz=Math.sin(clock*1.1+j.phase*2)*spec.sway*size;
    for(let s=1;s<=steps;s++){
-    const k=s/steps,hx=j.last.x+(home.x-j.last.x)*k+right.x*sx-forward.x*Math.abs(sz)-vx*spec.air,hy=j.last.y+(home.y-j.last.y)*k-vy*spec.air*.5,hz=j.last.z+(home.z-j.last.z)*k+right.z*sx-forward.z*Math.abs(sz)-vz*spec.air;
-    j.speed.x+=((hx-j.end.x)*spec.pull+(vx-j.speed.x)*spec.damp)*dt;j.speed.y+=((hy-j.end.y)*spec.pull+(vy-j.speed.y)*spec.damp)*dt;j.speed.z+=((hz-j.end.z)*spec.pull+(vz-j.speed.z)*spec.damp)*dt;
-    j.end.x+=j.speed.x*dt;j.end.y+=j.speed.y*dt;j.end.z+=j.speed.z*dt;
+    const k=s/steps,hx=j.last._x+(home._x-j.last._x)*k+right._x*sx-forward._x*Math.abs(sz)-vx*spec.air,hy=j.last._y+(home._y-j.last._y)*k-vy*spec.air*.5,hz=j.last._z+(home._z-j.last._z)*k+right._z*sx-forward._z*Math.abs(sz)-vz*spec.air;
+    j.speed._x+=((hx-j.end._x)*spec.pull+(vx-j.speed._x)*spec.damp)*dt;j.speed._y+=((hy-j.end._y)*spec.pull+(vy-j.speed._y)*spec.damp)*dt;j.speed._z+=((hz-j.end._z)*spec.pull+(vz-j.speed._z)*spec.damp)*dt;
+    j.end._x+=j.speed._x*dt;j.end._y+=j.speed._y*dt;j.end._z+=j.speed._z*dt;
    }
    j.last.copyFrom(home);
    // within its room, measured from the body; a cord of a few centimetres (a cross on its chain) rises by its own measure, or its end goes over its own knot
    off.copyFrom(j.end).subtractInPlace(home);
-   const short=spec.length<.08,free=1-(spec.held?held*.85:0),f=clamp(Vector3.Dot(off,forward),-spec.back*free*size,spec.front*size),r=clamp(Vector3.Dot(off,right),-spec.side*free*size,spec.side*free*size),u=clamp(off.y,-(short?spec.length*.35:.02)*size,(short?spec.length*.35:.08)*size);
-   off.set(forward.x*f+right.x*r,u,forward.z*f+right.z*r);j.end.copyFrom(home).addInPlace(off);
+   const short=spec.length<.08,free=1-(spec.held?held*.85:0),f=clamp(Vector3.Dot(off,forward),-spec.back*free*size,spec.front*size),r=clamp(Vector3.Dot(off,right),-spec.side*free*size,spec.side*free*size),u=clamp(off._y,-(short?spec.length*.35:.02)*size,(short?spec.length*.35:.08)*size);
+   off.set(forward._x*f+right._x*r,u,forward._z*f+right._z*r);j.end.copyFrom(home).addInPlace(off);
    from.copyFrom(down).normalize();to.copyFrom(j.end).subtractInPlace(pivot).normalize();
    Quaternion.FromUnitVectorsToRef(from,to,turn);
    parentTurn.copyFrom(node.parent.absoluteRotationQuaternion);Quaternion.InverseToRef(parentTurn,inverse);

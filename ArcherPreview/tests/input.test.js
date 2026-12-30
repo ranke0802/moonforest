@@ -36,6 +36,17 @@ test('explicit editor/cinematic input ownership cancels holds and blocks gamepla
  f.input.setSuspended(false);window.emit('keydown',{code:'KeyJ',target:{tagName:'CANVAS'}});assert.equal(held.at(-1),true);f.input.dispose();
 });
 
+test('0.4: the knob goes with the picture, the stick itself with every report of the finger; other editions as before',()=>{
+ for(const together of [true,false]){
+  const {input,elements,pointer}=setup(together?{knobWithPicture:true}:{}),knob=elements['#joystick-knob'];let written=0,style=null;knob.style=new Proxy({},{set(o,k,v){if(k==='transform'){written++;style=v;}o[k]=v;return true;}});
+  pointer('pointerdown',1,120,650);assert.equal(written,1,'at once under the finger');const first=style;
+  for(let i=1;i<=6;i++){pointer('pointermove',1,120+4*i,650);assert.ok(input.value().x>0||i<2);}
+  const far=input.value().x;assert.ok(far>.2);assert.equal(written,together?1:7);if(together)assert.equal(style,first);
+  input.showStick();input.showStick();assert.equal(written,together?2:7,'once for a picture, and not again while the finger rests');assert.notEqual(style,first);
+  pointer('pointerup',1,144,650);assert.equal(elements['#joystick'].hidden,true);pointer('pointerdown',2,150,640);assert.equal(style,first,'a new touch begins in the middle');input.dispose();
+ }
+});
+
 test('UI context menu cancels movement without blur and stale repeats cannot resume it',()=>{
  const {input,canvas}=setup(),root=new Surface(),button=new Surface();root.contains=t=>t===button||t===canvas;canvas.closest=()=>root;
  window.emit('keydown',{code:'KeyW',target:{tagName:'BODY'}});window.emit('keydown',{code:'ShiftLeft',target:{tagName:'BODY'}});

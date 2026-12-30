@@ -14,6 +14,7 @@
 //     designed for Galaxy S23 / iPhone 14 Pro 60 FPS (<0.15ms/frame).
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {length2,length3} from './plain-length.js';
+import {clothCore,openCloth} from './cloth-core.js';
 
 export const CLOTH_ROWS=9;
 export const CLOTH_COLS=5;
@@ -90,23 +91,25 @@ export function createClothSim({
  acrossLengths=null,
 }={}){
  const count=rows*cols;
- const pos=new Float32Array(count*3);
- const prev=new Float32Array(count*3);
- const vel=new Float32Array(count*3);
- const pin=new Float32Array(cols*3);
- const prevPin=new Float32Array(cols*3);
+ // The numbers lie in the small module that also takes the step (cloth-core.js), or in arrays of their own where there is none; advance() below is what both do.
+ const core=openCloth(rows,cols),room=(name,length)=>core?core[name]:new Float32Array(length);
+ const pos=room('pos',count*3);
+ const prev=room('prev',count*3);
+ const vel=room('vel',count*3);
+ const pin=room('pin',cols*3);
+ const prevPin=room('prevPin',cols*3);
  const endPin=new Float32Array(cols*3);
- const normals=new Float32Array(count*3);
+ const normals=room('normals',count*3);
  const collarTarget=new Float32Array(cols*3);
 
  // Precomputed symmetrical rest lengths per edge (normalized to world scale 1.0; scaled dynamically by actorScale).
- const segDown=new Float32Array((rows-1)*cols);
- const cumDown=new Float32Array(rows*cols); // exact cumulative shoulder->row rest arc length for inextensible LRA tether!
- const segAcross=new Float32Array(rows*(cols-1));
- const segShearA=new Float32Array((rows-1)*(cols-1)); // (r-1,c) <-> (r,c+1)
- const segShearB=new Float32Array((rows-1)*(cols-1)); // (r-1,c+1) <-> (r,c)
- const segBendDown=new Float32Array(Math.max(0,rows-2)*cols);
- const segBendAcross=new Float32Array(rows*Math.max(0,cols-2));
+ const segDown=room('segDown',(rows-1)*cols);
+ const cumDown=room('cumDown',rows*cols); // exact cumulative shoulder->row rest arc length for inextensible LRA tether!
+ const segAcross=room('segAcross',rows*(cols-1));
+ const segShearA=room('segShearA',(rows-1)*(cols-1)); // (r-1,c) <-> (r,c+1)
+ const segShearB=room('segShearB',(rows-1)*(cols-1)); // (r-1,c+1) <-> (r,c)
+ const segBendDown=room('segBendDown',Math.max(0,rows-2)*cols);
+ const segBendAcross=room('segBendAcross',rows*Math.max(0,cols-2));
 
  function setRestLengths(downArr,acrossArr){
   for(let r=0;r<rows-1;r++){
@@ -159,7 +162,7 @@ export function createClothSim({
  setRestLengths(downLengths,acrossLengths);
 
  // Per-row inverse mass (Row 0 = 0 pinned, gradually lighter toward hem for responsive silky wave propagation).
- const invMass=new Float32Array(rows);
+ const invMass=room('invMass',rows);
  invMass[0]=0;
  for(let r=1;r<rows;r++){
   const t=r/(rows-1);
@@ -220,7 +223,7 @@ export function createClothSim({
    }
   }
   vel.fill(0);
-  smoothShVy=0;
+  smoothShVy=0;if(core)core.state[3]=0;
   started=true;
  }
 
@@ -451,6 +454,18 @@ export function createClothSim({
  }
 
  function advance(h,capsules,capsuleCount,floorY,bodyGuard,virtualVelX,virtualVelY,virtualVelZ,backX,backY,backZ,scale){
+  if(core){
+   if(capsuleCount<=core.most&&(!bodyGuard||bodyGuard.length>=15)){
+    // In the module: what changes from step to step is laid down, the rest lies there.
+    const g=core.given,top=!!bodyGuard&&bodyGuard.length>=18;
+    g[0]=h;g[1]=capsuleCount;g[2]=floorY!==null?1:0;g[3]=floorY!==null?+floorY:0;g[4]=bodyGuard?1:0;g[5]=top?1:0;g[6]=virtualVelX;g[7]=virtualVelY;g[8]=virtualVelZ;g[9]=backX;g[10]=backY;g[11]=backZ;g[12]=scale;
+    g[13]=cfg.damping;g[14]=cfg.gravity;g[15]=cfg.dragNormal;g[16]=cfg.dragTangent;g[17]=cfg.flutterAmp;g[18]=cfg.flutterFreq;g[19]=cfg.windScale;g[20]=cfg.shearStiff;g[21]=cfg.bendStiff;g[22]=cfg.acrossStiff;g[23]=cfg.collarGuide;g[24]=cfg.liftBias;
+    g[25]=Math.max(1,Math.min(6,cfg.iterations|0));g[26]=env.windX;g[27]=env.windZ;g[28]=env.windSpeed;g[29]=env.gustiness;g[30]=env.flutterBoost;
+    const put=core.capsules,n=capsuleCount*CAPSULE_STRIDE;for(let i=0;i<n;i++)put[i]=capsules[i];if(bodyGuard){const own=core.guard,m=top?18:15;for(let i=0;i<m;i++)own[i]=bodyGuard[i];}
+    core.advance();clothCore.steps++;return;
+   }
+   [clock,phase1,phase2,smoothShVy]=core.state;
+  }
   clock+=h;
   const invH=1/h;
   const dampPow=Math.pow(clamp(cfg.damping,0.85,0.999),h*60);
@@ -707,12 +722,13 @@ export function createClothSim({
    vel[o+1]=(pos[o+1]-prev[o+1])*invH;
    vel[o+2]=(pos[o+2]-prev[o+2])*invH;
   }
+  if(core)core.state.set([clock,phase1,phase2,smoothShVy]);
  }
 
  return {
   rows,cols,count,pos,prev,vel,pin,normals,
   get started(){return started;},
-  get clock(){return clock;},
+  get clock(){return core?core.state[0]:clock;},
   get tuning(){return {...cfg};},
   get environment(){return {...env};},
   setTuning(partial){

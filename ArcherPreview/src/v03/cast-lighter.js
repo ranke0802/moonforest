@@ -27,14 +27,23 @@ export function cullBody(meshes,root,height){
   for(let i=0;i<planes.length;i++){const plane=planes[i],n=plane.normal;if(n._x*x+n._y*y+n._z*z+plane.d<-r)return false;}
   return true;
  };
+ // One answer for all of its meshes (active-mesh-board.js asks it once a round).
+ seen.round={at:-1,seen:true};
  for(const mesh of meshes)if(mesh.getTotalVertices?.()){mesh.alwaysSelectAsActiveMesh=false;mesh.isInFrustum=seen;}
+}
+// The figure's size in metres, from its meshes as they stand in the model's own pose.
+export function figureHeight(root,meshes){
+ root?.computeWorldMatrix(true);let low=Infinity,high=-Infinity;
+ for(const mesh of meshes){mesh.computeWorldMatrix(true);const box=mesh.getBoundingInfo().boundingBox;low=Math.min(low,box.minimumWorld.y);high=Math.max(high,box.maximumWorld.y);}
+ return high>low?high-low:0;
 }
 // The lists already worked out in this session, by the model's address (a model of the cast is loaded anew on every map).
 const known=new Map();
 // record: what cast-direct.js add() gave, or a villager's (npc-world.js); height: the figure's size in metres; key: names the
 // model; cull: whether its culling is ours. Nothing waits for the copies: they take their places when they are there
 // (settled, for tests). dispose(): before the model itself goes.
-export function lightenCast(world,record,height,{key=null,cull=true}={}){
+// drawn: false makes the shadow's copy only (the hero, who is always near).
+export function lightenCast(world,record,height,{key=null,cull=true,drawn:pictured=true}={}){
  const model=record.encounter.asset,made=[],inked=[],levels=[],shades=[];let gone=false,entire=false;
  // The interior lines are found in a pass of its own from the model itself: a copy in the picture would not lie on it. While
  // that switch is on (it is off unless the player turns it on) such a model stays whole at every distance.
@@ -56,7 +65,7 @@ export function lightenCast(world,record,height,{key=null,cull=true}={}){
    // A head of its own (Elena, Joachim, Jeffrey, the coachman; the Fallen Saint is one piece with hers) stays whole until it is a few pixels tall: seven metres is where the player stands behind them, and a
    // told scene looks at a face from there through a long lens (user 2026-12-23: with a fifth of its triangles it was not her face any more).
    const face=/^((elena|joachim|youth|driver)-head|fallen-elena)/.test(mesh.material?.name??'');
-   for(const [list,from,word] of [[face?null:far,CAST_LIGHTER.far,'far'],[distant,CAST_LIGHTER.distant,'distant']])if(list)for(const drawn of [mesh,...mesh.getChildMeshes(true).filter(isRuntimeOutline)]){
+   for(const [list,from,word] of pictured?[[face?null:far,CAST_LIGHTER.far,'far'],[distant,CAST_LIGHTER.distant,'distant']]:[])if(list)for(const drawn of [mesh,...mesh.getChildMeshes(true).filter(isRuntimeOutline)]){
     const copy=lighterMesh(drawn,drawn.name+' / '+word,list);if(!copy)continue;drawn.addLODLevel(entire?1e9:from,copy);made.push(copy);levels.push([drawn,drawn.getLODLevels().find(level=>level.mesh===copy),from]);if(mesh.metadata?.npcLook?.interior)inked.push([drawn,drawn.getLODLevels().find(level=>level.mesh===copy),from]);}
    if(inked.length&&interiorInkOn())whole(true);
    const copy=shadow&&lighterMesh(mesh,mesh.name+' / shadow',shadow);if(copy){copy._masterMesh=mesh;(mesh.metadata??={}).shadowStandIn=entire?null:copy;made.push(copy);shades.push([mesh,copy]);}

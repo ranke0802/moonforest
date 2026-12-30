@@ -1,5 +1,6 @@
 import {readMaterialVariant,subMeshMaterial,cameraRenderPass} from './render-variant-state.js';
 import {createBossPreparation,preparationCovered} from './boss-preparation.js';
+import {askProgram,solidStands} from './solid-scenery.js';
 // Hold only a bounded set of linked programs across map disposal. No scene,
 // material, geometry or texture is retained. Babylon 9.31's createEffect and
 // Effect.dispose use this same reference counter for shared shader ownership.
@@ -40,8 +41,10 @@ export function primeMapMaterials(meshes,{material:override,instances=true}={}){
     for(const subMesh of mesh.subMeshes?.length?mesh.subMeshes:[null]){
       if(subs.has(subMesh))continue;subs.add(subMesh);
       const material=subMeshMaterial(mesh,subMesh,override);if(!material)continue;
-      const {ready,effect}=readMaterialVariant(mesh,subMesh,{material,instances,pass:cameraRenderPass(mesh.getScene?.())});
+      const pass=cameraRenderPass(mesh.getScene?.()),{ready,effect}=readMaterialVariant(mesh,subMesh,{material,instances,pass});
       if(ready)retainMapEffect(effect);
+      // Scenery has two programs (solid-scenery.js): the second is asked for at the same time.
+      if(askProgram(mesh,subMesh,true,pass)){const second=readMaterialVariant(mesh,subMesh,{material,instances,pass});if(second.ready)retainMapEffect(second.effect);askProgram(mesh,subMesh,false,pass);}
     }
   }
 }
@@ -73,14 +76,17 @@ export async function prepareMapMaterials(meshes,{material:override,cancelled=()
   try{
     while(pending.length&&!cancelled()){
       const before=pending.length;
-      for(let i=pending.length-1;i>=0;i--){const {mesh,material,subMesh}=pending[i];
+      for(let i=pending.length-1;i>=0;i--){const entry=pending[i],{mesh,material,subMesh}=entry;
         // Previously every pending submesh was forced ready in one task. The
         // actual SDK check remains atomic, but subsequent checks share the same
         // bounded preparation slices as actors/NPCs/cutscenes, even with logging off.
         await job.pause();if(cancelled())return;
-        const {ready,effect}=readMaterialVariant(mesh,subMesh,{material,instances,pass:cameraRenderPass(mesh.getScene?.())});
+        const pass=cameraRenderPass(mesh.getScene?.()),read=()=>readMaterialVariant(mesh,subMesh,{material,instances,pass});
+        let {ready,effect}=read();
+        // Scenery has two programs, with and without its dots (solid-scenery.js): once the first stands, the second is waited for.
+        if(ready&&!entry.first&&askProgram(mesh,subMesh,true,pass)){retainMapEffect(effect);entry.first=effect;job.checkpoint?.();({ready,effect}=read());}
         job.checkpoint?.();
-        if(ready){retainMapEffect(effect);pending.splice(i,1);}
+        if(ready){retainMapEffect(effect);if(entry.first)solidStands(subMesh,entry.first,effect);pending.splice(i,1);}
         else if(effect?.getCompilationError?.()&&effect.allFallbacksProcessed?.())throw new Error('화면 셰이더를 준비하지 못했습니다. 새로고침해 주세요.');
       }
       if(pending.length){

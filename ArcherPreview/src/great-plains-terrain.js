@@ -70,6 +70,8 @@ export const greatPlainsHeight=(x,z)=>sampleGreatPlainsHeight(x,z,plainsStreamDi
 const plainsField=height=>({size:PLAINS_SPAN,subdivisions:216,height});
 const createHeightField=height=>new TerrainHeightField(plainsField(height));
 const v03Height=(x,z)=>sampleGreatPlainsHeight(x,z,boundedStreamDistance);
+// The same number in a third of the time, for who asks in every picture (v03/village-blossoms.js; tests/v04-petal-ground.test.js).
+export const quickPlainsHeight=v03Height;
 export const createGreatPlainsTerrain=()=>createHeightField(greatPlainsHeight);
 export const createGreatPlainsV03Terrain=()=>createHeightField(v03Height);
 // The same terrain a row at a time (map-terrain-cache.js warmMapTerrain).

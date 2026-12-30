@@ -113,6 +113,11 @@ function* careKeyByKey(rig,tracks,{holds={},turn=76,second=60,every=0,aside=null
  return result.size?result:null;
 }
 
+/** The state careForClips leaves, for a body whose clips came back as they were written down (kept-clips.js). changed: animation → its keys as they came. */
+export function noteCared(asset,changed=new Map(),{keep=null}={}){
+ const nameOf=new Map(bonesOf(asset).map(row=>[row.node,row.name]));
+ for(const group of asset.animationGroups)for(const {target,animation} of group.targetedAnimations){done.add(animation);const keys=changed.get(animation);if(keys?.length)came.set(animation,{first:keys[0].value,keys:keep?.test(nameOf.get(target)??'')?keys:undefined});}
+}
 /** Every clip of a loaded model ({animationGroups, skeletons}), once. id: whose (data/joint-care.js, joint-settle.js HINGES).
  *  keep: the joints (a pattern of names) whose keys from before are kept as well. Returns what it did, or null. */
 export function careForClips(asset,options){return atOnce(clipByClip(asset,options));}

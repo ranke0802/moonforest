@@ -41,3 +41,17 @@ export function applyMonsterToon(asset) {
   }
   applyCharacterSurfaceStyle(asset,'boss');
 }
+
+// A painted copy lies in no container. It has to go when its source goes (boss-models.js): else it stays in the scene for good, and with it the
+// body that wore it last, because Babylon remembers the last mesh of every material. The pictures are the source's own and go with that.
+export function releaseMonsterToon(sources) {
+  let released = 0;
+  for (const source of sources ?? []) {
+    const toon = materials.get(source);
+    if (!toon) continue;
+    materials.delete(source);
+    toon.dispose(false, false);
+    released++;
+  }
+  return released;
+}

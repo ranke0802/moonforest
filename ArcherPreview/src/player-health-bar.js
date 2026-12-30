@@ -5,6 +5,7 @@ import { projectBossHealth } from './boss-health-bar.js';
 import {markerScreenAngle} from './combat-readability.js';
 import {playerDimensions} from './player-dimensions.js';
 import {tr} from './v03/i18n.js';
+import {lowBeat} from './v03/quiet-motion.js';
 
 export class PlayerHealthBar {
   constructor(label) {
@@ -41,6 +42,7 @@ export class PlayerHealthBar {
       this.progress.value = value;
       this.label.textContent = `HP ${value} / ${maxHp}`;
       this.element.dataset.low = String(value / maxHp <= .3);
+      lowBeat(this.element,value / maxHp <= .3);
     }
     }
     const staminaMax=Number.isFinite(maxStamina)&&maxStamina>0?maxStamina:100;
@@ -66,5 +68,5 @@ export class PlayerHealthBar {
     const rotate=`rotate(${angle}rad)`;if(this.arrow.style.transform!==rotate)this.arrow.style.transform=rotate;
     return true;
   }
-  dispose(){this.marker.remove();this.element.remove();}
+  dispose(){lowBeat(this.element,false);this.marker.remove();this.element.remove();}
 }

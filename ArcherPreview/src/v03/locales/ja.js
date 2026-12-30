@@ -198,8 +198,8 @@ export default {
   'settings.timeOfDay':'時間帯','settings.timeAuto':'自動（時間経過）','settings.timeMorning':'晴れた朝','settings.timeSunset':'黄金の夕暮れ','settings.timeMoonlit':'青い月夜',
   'settings.remaster':'背景リマスター・自然演出','settings.remasterOn':'オン（標準）','settings.remasterOff':'オフ（旧0.3）',
   'settings.bgOutlines':'背景の黒い輪郭線','settings.bgOutlinesOff':'オフ（標準・高速）','settings.bgOutlinesOn':'オン',
-  'settings.thermal':'発熱管理','settings.thermalAuto':'自動発熱抑制（標準）','settings.thermalCool':'低発熱モード（30 FPS・長時間）',
-  'settings.thermalMax':'最大パフォーマンス（制限なし）','settings.thermalNote':'会話・メニュー・待機時は自動で負荷を下げ、発熱前に解像度とフレームを滑らかに調整します。',
+  'settings.thermal':'発熱管理','settings.thermalAuto':'自動発熱抑制（標準）','settings.thermalCool':'低発熱モード（45 FPS・長時間）',
+  'settings.thermalMax':'最大パフォーマンス（制限なし）','settings.thermalNote':'会話・メニュー・待機時は自動で負荷を下げます。本体が熱くなると目立たない部分から減らし、毎秒45フレームより下げません。',
  // The cave awake (cave-depths.js, 0.4).
  'depths.stone':"壊れた抑制器",'depths.enter':"深層 第{n}段階へ",'depths.back':"洞窟の入り口へ戻る",'depths.start':"深層 第{n}段階",'depths.odd.tough':"しぶとい群れ",'depths.odd.fierce':"荒々しい群れ",'depths.odd.many':"数の多い群れ",'depths.room':"部屋 {k}/{m}",'depths.next':"部屋 {k}/{m} を片づけた · 次の部屋へ",'depths.done':"深層 第{n}段階を鎮めた",'depths.lost':"深層から押し戻された · 鎮めた部屋はそのまま",'depths.left':"洞窟を離れた。深層は最初から",'depths.shards':"ルーンの欠片 ×{n}",'depths.objective.idle':"{n}/{total}段階 · 洞窟の入り口の壊れた抑制器",'depths.objective.walk':"深層 第{n}段階 · 部屋 {k}/{m} へ",'depths.objective.fight':"残り {left} · 部屋 {k}/{m}",'depths.objective.report':"ヴァルタンに報告",
  'waves.start':'第{n}段階 襲撃！','waves.cleared':'第{n}段階 突破！','waves.allCleared':'全{n}段階を守り抜いた！','waves.lost':'柵から押し戻された · もう一度話しかけると同じ段階から','waves.cancelled':'村を離れたため防衛を中断した','waves.unavailable':'今は防衛を始められません','waves.objective.fight':'{n}/{total}段階 · 残りの魔物 {left}','waves.objective.idle':'{n}/{total}段階 · {who}に話しかける','waves.objective.report':'{total}/{total}段階突破 · {who}に知らせる',

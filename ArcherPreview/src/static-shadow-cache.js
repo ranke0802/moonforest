@@ -1,5 +1,6 @@
 import { EffectRenderer, EffectWrapper, ShadowGenerator, Vector3 } from '@babylonjs/core';
 import {selectShadowLodMesh} from './shadow-lod.js';
+import {installDepthOnly} from './shadow-depth-only.js';
 
 // Static shadow cache (2026-11-18).
 // Trees, rocks and buildings were redrawn into the shadow map every frame and
@@ -109,8 +110,9 @@ export function installStaticShadowCache(lighting,{decorate}={}){
   const map=cache.getShadowMap();
   // Plain (non-comparison) depth so it can be read back by the copy pass.
   map.createDepthStencilTexture(0,false,false,1,14,'MoonForestStaticShadowDepth');
+  if(lighting.gameplayV03===true)installDepthOnly(cache);
   map.renderList=mainMap.renderList;
-  const state={active:true,dirty:true,renders:0,copies:0,statics:[],last:[],position:new Vector3(NaN,0,0),direction:new Vector3(NaN,0,0),missing:false};
+  const state={active:true,dirty:true,renders:0,copies:0,statics:[],last:[],position:new Vector3(NaN,0,0),direction:new Vector3(NaN,0,0),missing:false,levels:0};
   map.getCustomRenderList=()=>state.statics;
   const isReady=cache.isReady.bind(cache);
   cache.isReady=(...args)=>{const ready=isReady(...args);if(!ready)state.missing=true;return ready;};
@@ -123,7 +125,7 @@ export function installStaticShadowCache(lighting,{decorate}={}){
   state.setShadowLodCamera=cam=>{
     shadowLodActive=!!cam;
     if(map?._objectRenderer)map._objectRenderer.cameraForLOD=cam;
-    state.dirty=true;
+    state.dirty=true;state.levels++;
   };
   state.readyFor=mesh=>{
     const source=mesh.sourceMesh??mesh;

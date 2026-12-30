@@ -186,8 +186,10 @@ export class GameAudio {
     for(const [name,volume] of [...this.loopWanted])if(this.buffers.has(name))this.loop(name,{volume});
   }
   stopLoop(name){const wanted=this.loopWanted.delete(name),voice=this.loops.get(name);if(!voice)return wanted;this.loops.delete(name);voice.stop();return true;}
+  // 0.4 (2026-12-30): the effects (56 files, 3.2 MB) wait while the first map's files are on the line. Nothing plays before the map stands.
+  holdEffects(value){const was=this.effectsHeld;this.effectsHeld=!!value;if(was&&!value&&this.resolvedManifestUrl)this.loadSoundEffects();}
   loadSoundEffects(){
-    if(this.disposed||!this.context||this.context.state==='closed'||this.sfxLoading)return this.sfxLoading;
+    if(this.disposed||this.effectsHeld||!this.context||this.context.state==='closed'||this.sfxLoading)return this.sfxLoading;
     const queue=[...this.sfxSources.values()].filter(source=>source.status==='new'||source.status==='failed'&&this.now()>=source.retryAt);
     if(!queue.length)return;
     const generation=this.audioGeneration,context=this.context;

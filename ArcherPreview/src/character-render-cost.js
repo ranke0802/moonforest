@@ -8,7 +8,9 @@ const fadeOrderedGroups=new WeakMap();
 // bucket moves behind the opaque surfaces, so their depth is available before
 // rasterizing a screen-filling inverted hull. No depth prepass or extra target.
 export function opaqueSurfaceBeforeInk(previous=RenderingGroup.PainterSortCompare){
-  return (a,b)=>Number(a.getMesh().metadata?.moonforestOutline===true)-Number(b.getMesh().metadata?.moonforestOutline===true)||previous(a,b);
+  const compare=(a,b)=>Number(a.getMesh().metadata?.moonforestOutline===true)-Number(b.getMesh().metadata?.moonforestOutline===true)||previous(a,b);
+  // Said for draw-lane.js, which keeps the order as long as the row of materials is the same.
+  compare.inkLast=previous;return compare;
 }
 
 export function orderCharacterInkAfterSurfaces(scene,groupId=0){

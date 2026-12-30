@@ -1,7 +1,7 @@
 import {devControlsHidden,devToolsWanted} from './v03/dev-controls.js';
 import {combatReturnPoint} from './combat-return.js';
 import {createTitleProbe} from './v03/title-probe.js';
-import {careForClips} from './v03/joint-care.js';
+import {careForClips} from './v03/joint-care.js';import {careOnce,clipKey,keptClips} from './v03/kept-clips.js';
 import {seatShield} from './v03/shield-seat.js';
 import {createJudgedShield} from './v03/shield-judge.js';
 import {DUEL_ARENA_RADIUS,DUEL_STAGE,parseDuelOptions} from './v03/duel-mode.js';
@@ -10,7 +10,13 @@ import {strikeLungeStep,applyStrikeTravel,strikeAimRange,STARFALL_REACH_SCALE} f
 import {createFoeLift} from './v03/camera-foe-lift.js';
 import {createLowerFraming} from './camera-framing.js';
 import './ready-check-skip.js'; // an unmarked material is not asked again before every draw (?readyskip=0)
+import './program-twins.js'; // two programs that differ by a word nobody reads are one (?fast-twins=0)
+import './draw-lane.js'; // a draw that is like the last one sends only what differs (?fast-lane=0)
 import {dialogOpen,setText} from './dom-write.js';import './still-pose-skip.js'; // a skeleton whose joints stand where they stood keeps its palette (?posekeep=0)
+import './same-shape.js'; // all meshes are laid out alike in the memory (?fast-shape=0)
+import './whole-numbers.js'; // a marked node keeps a small whole number: no new box in the memory for each reading of it (?fast-numbers=0)
+import './resting-clips.js'; // clips that are paused are not visited on every frame (?fast-rest=0)
+import './world-matrix.js'; // where a joint stands: the engine's numbers by a shorter way, and not again when nothing changed (?fast-matrix=0)
 import {PlayerMeleeAim,meleeNeckPoint,meleeApproachPoint} from './player-melee-aim.js';
 import './styles.css';
 import './dot-minimap.css';
@@ -23,7 +29,7 @@ import {releaseStorage} from './release-storage.js';
 import {editionStorage,createSaveSession,memoryStorage} from './v03/save-slots.js';
 import {anewDone,openChapterTrial} from './v03/chapter-trial.js';
 import {CHAPTER_KITS} from './v03/data/chapter-kits.js';
-import {loadAuthoredMap,preloadAuthoredMap} from './authored-map-loader.js';
+import {authoredMapResources,loadAuthoredMap,preloadAuthoredMap} from './authored-map-loader.js';import {initializeVillageMeshopt,requireOwnMeshopt} from './village-meshopt.js';import {initializeVillageKtx2,requireOwnKtx2} from './village-ktx2.js';
 import {authoringCharacter,setupAuthoringNavigation} from './authoring-navigation.js';
 import {setupAuthoredInteractions} from './authored-interactions.js';
 import './ui-test.css';
@@ -49,7 +55,7 @@ import {setupPlayerTextureSettings} from './player-texture-settings.js';
 import {setupBuildingTextureSettings} from './building-texture-settings.js';
 import {setFrameWorkContext,frameWorkSnapshot} from './frame-work-coordinator.js';
 import {prepareModelShaders} from './boss-shader-warmup.js';
-import {createBossPreparation,coverPreparation} from './boss-preparation.js';import {coveredMapPreparations} from './map-shader-cache.js';
+import {createBossPreparation,coverPreparation,preparationCovered,onCover} from './boss-preparation.js';import {installProgramQueue,programQueueFor} from './program-queue.js';import {createProgramLists} from './program-lists.js';import {runningMainModule} from './v03/stale-build.js';import {SHIPPED_PROGRAMS} from './generated/shipped-programs.js';import {fastOn,setFast} from './fast-switch.js';import {groundManifestOf} from './ground-manifest.js';import {coveredMapPreparations} from './map-shader-cache.js';
 import {inspectPreparedEffects} from './prepared-effect-lifetime.js';
 import {setupEffectReviewSettings} from './effect-review-settings.js';
 import './preparation-review-settings.css';
@@ -58,16 +64,16 @@ import {createMapTransition,carryPortalPose} from './map-transition.js';
 import {captureVillagePlainsHandoff} from './village-plains-handoff.js';
 import {updatePlainsBoundaryAtmosphere} from './plains-boundary-atmosphere.js';
 import {travelWaypoint} from './map-waypoints.js';
-import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs} from './display-refresh.js';import {createDeviceCondition,calibrationDue} from './device-condition.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
+import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs,createSpreadCalibration} from './display-refresh.js';import {installFramePace} from './frame-pace.js';import {installQuietGL} from './quiet-gl.js';import {createCoveredWorld} from './covered-world.js';import {createDeviceCondition,calibrationDue} from './device-condition.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
 import {CaveCameraGuard,cavePlayerMarkerClear} from './witch-cave-camera.js';
 import {OutdoorCameraGuard} from './outdoor-camera-guard.js';
 import {waitForSceneReady} from './scene-ready.js';
 import {MAP_PORTALS,worldSpawn,mapForCharacter,isWorldCharacter,travelUrl} from './map-route.js';
-import {createMapPortal,consumeTravel,villageTravelLimit,clampVillageExit,safeRoadArrival,VILLAGE_EXIT_LIMIT} from './map-travel.js';
+import {createMapPortal,travelWaiting,consumeTravel,villageTravelLimit,clampVillageExit,safeRoadArrival,VILLAGE_EXIT_LIMIT} from './map-travel.js';
 import { createWorld,replaceWorldMap } from './world.js';
 import {prepareFixedLayouts,fixedLayoutsForCharacter,fixedLayoutStats} from './fixed-layouts.js';
 import {loadTrackedContainer} from './map-container.js';
-import {recentResourceDownloadStats} from './resource-downloads.js';import {manifestReadStats} from './map-manifests.js';
+import {recentResourceDownloadStats,ResourceDownloads,seenFor} from './resource-downloads.js';import {manifestReadStats,readMapManifest} from './map-manifests.js';import {createLaterFiles} from './later-files.js';
 import { PlaygroundInput } from './input.js';
 import { CharacterController, STATE_LABELS, normalizeAttackSpeed } from './controller.js';
 import { CharacterAnimator } from './animation.js';
@@ -87,7 +93,7 @@ import { initializeResourceCache, migrateCachedGlb } from './resource-cache.js';
 import {createLoadingView} from './loading-view.js';
 import {createContextRecovery,createContextRecoveryNotice} from './context-recovery.js';
 import {villageContextRestoreError} from './village-instancing.js';
-import {prepareStartupResources,prepareMapResources} from './startup-resources.js';
+import {prepareStartupResources,beginPlayerFiles,beginStartupResources,warmStartupLists,prepareMapResources} from './startup-resources.js';
 import {createMapResourceInspector} from './map-resource-inspector.js';
 import {inspectContentRuntimeBudget} from './content-runtime-budget.js';
 import './map-resource-inspector.css';
@@ -183,7 +189,8 @@ import {DodgeSprintGesture} from './dodge-sprint-input.js';
 import {t,tr,startLanguage,translateTree} from './v03/i18n.js';
 import {trackRenderTargetHealth,inspectSceneRenderTarget,inspectVillageInk,contextHealth} from './render-target-diagnostics.js';
 import {createAudioLiveness} from './audio-liveness.js';
-import {suspendTextBlip} from './v03/text-blip.js';
+import {suspendTextBlip,lendSoundContext,settleTextBlip} from './v03/text-blip.js';
+import {figureHeight,lightenCast} from './v03/cast-lighter.js';
 import hudLandscapeV03 from './v03/data/hud-landscape.json' with {type:'json'};
 // 0.3 only (its splash defines __moonforestSplash): load the language before the loading card.
 if(globalThis.__moonforestSplash)void startLanguage();
@@ -198,6 +205,19 @@ const $ = selector => {if(!elements.has(selector))elements.set(selector,document
 const text=(selector,value)=>{const node=$(selector);setText(node,tr(value));};
 const canvas = $('#viewport');
 const audio=new GameAudio(),actionAudio=new ActionAudio(audio);
+// 0.4: what the menu does not need stays off the line until the first map's files are here (?fast-later=0: everything at once, as before).
+// First the sounds and the pictures of the buttons (all hidden behind the loading card), after the menu the loading pictures of the other maps (later-files.js).
+const LATER=releaseRoute(location.href).edition==='moonforest-0.4'&&fastOn('later'); // (versionRoute is made further down)
+let laterFiles=null,firstFilesIn=!LATER;
+if(LATER){audio.holdEffects(true);document.documentElement.dataset.laterArt='';}
+// One file into the store, on a line of its own: the scenery that still streams in is not queued behind it.
+let laterLine=null;
+async function fetchLater(path){
+  const base=new URL(`${import.meta.env.BASE_URL}assets/`,location.href);
+  laterLine??=new ResourceDownloads((await readMapManifest(new URL('resource-index.json',base))).files,base,{adaptiveCacheKeys:true,verifiedTtlMs:seenFor({gameplayV03:true,edition:versionRoute.edition})});
+  await laterLine.prepare([path]);
+}
+function noteFirstFiles(){if(firstFilesIn)return;firstFilesIn=true;audio.holdEffects(false);delete document.documentElement.dataset.laterArt;}
 audio.bindUnlock(document);
 const loading = $('#loading');
 const loadingView=createLoadingView();
@@ -206,6 +226,8 @@ $('#retry-load').addEventListener('click', retryLoading);
 const buttons = ['#run-button', '#attack-button', '#hit-button', '#death-button', '#guard-button', '#dodge-button', '#jump-button'].map($).filter(Boolean);
 const validCharacters = ['archer', 'warrior', 'warrior-v2', 'warrior-v3', 'warrior-plains', 'warrior-v4', 'warrior-v5'];
 const versionRoute=releaseRoute(location.href),releaseEnabled=versionRoute.enabled;
+// The dots of the talks sound in the game's own engine: one stream to the loudspeaker instead of two (text-blip.js; ?fast-dots=0).
+if(versionRoute.edition==='moonforest-0.4')lendSoundContext(()=>audio.context);
 // Load trace (0.3, v03/load-trace.js): the page's first script defines the mark; other pages have none.
 const loadMark=name=>globalThis.__moonforestLoadMark?.(name);
 loadMark('main:ready');
@@ -290,6 +312,11 @@ const villageReviewEnabled=import.meta.env.DEV&&isVillage()&&new URLSearchParams
 const villageForceMobile=villageReviewEnabled&&new URLSearchParams(location.search).get('villageMobile')==='1';
 let villageReview;
 const treeLens={};
+let programs=null,programsBegun=null,loadBegun=false; // what this place needs of shader programs (program-lists.js); whether the first load has its cover
+const PRIME_WAIT_MS=120,PRIME_MS=900;
+let heroShade=null; // her lighter copy for the sun's map (v03/cast-lighter.js)
+let playerFiles=null; // her own files, on the line before there is a world (startup-resources.js beginPlayerFiles)
+let earlyStart=null,cameraBefore=null; // the first load's plan and download, begun before it (startup-resources.js), and the way back to where the camera stood then
 let engine, world, actor, controller, animator, container, config, input, reviewFocus, cameraZoom, cameraPitch, cameraPitchControls, cameraFollow;
 let ready = false, loadingAsset = false, maxInfluences = 0, statusTime = 0, elapsed = 0;
 const lungeState={id:null,done:0,span:0,foe:null,reach:0};
@@ -300,6 +327,9 @@ let strikeByInput=false,guardFaced=false;
 // The loading cover lifts only after the world has really been drawn: game
 // frames run behind it until every visible mesh is ready (capped). Lifting it
 // on the first frame showed the bare sky colour for 0.1-0.3 s on every arrival.
+const PROGRAM_COVER_MS=9000;
+// How the shader programs came (program-queue.js: atOnce is what a seen frame had to wait for), for the records.
+const programReport=()=>programs?{programs:{queue:{...programQueueFor(engine)?.stats},list:{...programs.stats}},laterFiles:laterFiles?{...laterFiles.stats}:null}:{};
 async function settleWorldBehindCover(maxMs=2500,travel=false){
  const sc=world?.scene;if(!sc||sc.isDisposed)return;const start=performance.now();let rendered=0,seen=0,clean=0;
  // 0.3 map travel: keep the arrival picture up (up to 3 s, opt-out via ?arrivaltextures=0)
@@ -309,9 +339,15 @@ async function settleWorldBehindCover(maxMs=2500,travel=false){
  const limitMs=waitTextures?Math.min(maxMs,1200):maxMs;
  const minFrames=!travel&&world?.gameplayV03?2:6,minClean=!travel&&world?.gameplayV03?2:3;
  const o=sc.onAfterRenderObservable.add(()=>{rendered++;});
- try{while(performance.now()-start<limitMs){
+ // Programs the world waits for are part of it (program-queue.js): the engine used to stand still for them here, the cover now stays for them.
+ // That time is not the world's: what the next picture asks for has its full wait again.
+ let built=0,at=start;const building=()=>(engine?programQueueFor(engine)?.wanted:0)>0&&performance.now()-start<PROGRAM_COVER_MS;
+ try{while(performance.now()-start-built<limitMs||building()){
   await new Promise(resolve=>{const t=setTimeout(resolve,60);requestAnimationFrame(()=>{clearTimeout(t);resolve();});});
-  if(sc.isDisposed)return;if(rendered===seen){try{sc.render();}catch{return;}}seen=rendered;
+  if(sc.isDisposed)return;
+  // Something in the picture waits for a program: drawing it again and asking every mesh would tell the same, and takes the time the queue needs.
+  const now=performance.now(),busy=building();if(busy)built+=now-at;at=now;if(busy){clean=0;seen=rendered;continue;}
+  if(rendered===seen){try{sc.render();}catch{return;}}seen=rendered;
   let pending=false;for(const mesh of sc.meshes){if(mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled()&&!mesh.isReady(true)){pending=true;break;}}
   if(!pending&&waitTextures){
    const env=world?.environment;
@@ -319,6 +355,7 @@ async function settleWorldBehindCover(maxMs=2500,travel=false){
   }
   clean=pending?0:clean+1;if(rendered>=minFrames&&clean>=minClean)break;
  }}finally{sc.onAfterRenderObservable.remove(o);}
+ if(engine)await programQueueFor(engine)?.rest();
  // Map travel only (not the first load): still behind the arrival picture.
  if(travel)await warmAdaptiveShadowsBehindCover();
 }
@@ -464,8 +501,10 @@ equipmentStorage=releaseStorage(equipmentStorage,versionRoute.release);
 // 0.3 keeps its own preferences; progress lives in a save slot (journeyStorage).
 if(versionRoute.edition)equipmentStorage=editionStorage(v03RawStorage,equipmentStorage,versionRoute.edition);
 let thermalResting=false;
+// How quick the phone itself is, asked every ten seconds, a piece in each of eight pictures (?fast-gauge=0: all in one).
+const heatGauge=versionRoute.edition==='moonforest-0.4'&&touchDevice&&fastOn('gauge')?createSpreadCalibration():null;
 const thermalGuard=versionRoute.edition
-  ?createThermalGuard({gauge:()=>calibrationMs(),touchDevice,storage:equipmentStorage,getCpuPressure:()=>deviceCondition.sample().cpuPressure,onChange:()=>applyAdaptivePerformance()})
+  ?createThermalGuard({gauge:()=>heatGauge?heatGauge.ask():calibrationMs(),touchDevice,storage:equipmentStorage,getCpuPressure:()=>deviceCondition.sample().cpuPressure,onChange:()=>applyAdaptivePerformance()})
   :null;
 const buildingTextures=versionRoute.edition
   ?setupBuildingTextureSettings({host:$('.settings-display-options'),storage:equipmentStorage,fixed:'standard'}):null;
@@ -630,7 +669,14 @@ const mapWorkDiagnostics=()=>({
     lastPromoteMs:world.environment.highTextureLastPromoteMs??null,
   }:null,
 });
-const refreshMeter=createRefreshMeter(window);
+// The screen's refreshes a second. The pacer (frame-pace.js, 0.4) knows them; without it a loop of its own counts them.
+let framePace=null;
+const PACED=versionRoute.edition==='moonforest-0.4'&&fastOn('pace');
+const refreshMeter=PACED?{get hz(){return framePace?.hz??null;}}:createRefreshMeter(window);
+// The rate the heat guard holds a hot phone at: 45, never less (thermal-guard.js), and under a finger too. Until 2026-12-30 every movement of a finger took
+// the hold off: in the author's record of 12-28 the "30" of then ran at 40 to 60 and the phone never cooled while he played. ?fast-guard=0: as it was.
+const HOLD_STEADY=versionRoute.edition==='moonforest-0.4'&&fastOn('guard');
+const heldCap=()=>HOLD_STEADY?thermalGuard?.profile.activeFpsCap??null:null;
 // The frame and memory meter stays on the screen while the game is made (user 2026-12-22: "개발용 설정은 아직 숨기지마"; 2026-12-24: it was gone). ?fps=0 takes it off.
 const compactMeterEnabled = !!versionRoute.edition&&new URLSearchParams(location.search).get('fps')!=='0';
 const sampleTextureMemory = createTextureMemoryMeter();
@@ -665,7 +711,7 @@ const frameDiagnostics=createFrameDiagnostics({autoRecord:!!versionRoute.edition
   renderMetrics:()=>sceneDiagnostics.sample(),
   zoom:()=>cameraZoom?.snapshot()??null,
   memory:()=>readDiagnosticMemory(performance,{textureSample:compactMeterEnabled?sampleTextureMemory(engine):null,highTextureBytes:world?.environment?.highTextureBytes,highTextureBudget:world?.environment?.highTextureBudget,textures:world?.scene.textures.length,meshes:world?.scene.meshes.length,geometries:world?.scene.geometries.length}),
-  metadata:()=>({...mapWorkDiagnostics(),gpuTier,desktopFrameGuardActive:desktopFrameGuardActive(),shadowLodActive:world?.lighting?.shadowLodEnabled===true,adaptive:adaptivePerformance.inspect(),thermal:thermalGuard?.inspect?.()??null,nextMapPrefetch:world?.nextMapPrefetch?.inspect()??null,actorSourceCache:world?.scene?inspectActorSourceCache(world.scene):null,fixedLayouts:structuredClone(fixedLayoutStats),resourceDownloadVisits:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},speeds:{...movementSpeedSettings.value,attack:attackSpeed},splitUpload:splitTextureUploadStats(world?.scene?.getEngine?.()),animationCompaction:{...animationCompaction,ms:Math.round(animationCompaction.ms)},previousRun:world?.v03?.previousRun??null,...world?.v03?.recordMetadata?.(),...(combatTrail?{previousCombat:combatTrail.previous,currentCombat:combatTrail.current}:{}),meleeMisses:meleeMissWatch.snapshot(),textureMemory:estimateTextureMemory(world?.scene?.getEngine?.()),...(versionRoute.edition?{renderTarget:inspectSceneRenderTarget(world?.scene?.getEngine?.(),world?.scene?.activeCamera),villageInk:inspectVillageInk(world)}:{}),gcCanary:gcCanarySnapshot(world?.scene?.getEngine?.()),sceneResources:world?.scene?{meshes:world.scene.meshes?.length??null,skeletons:world.scene.skeletons?.length??null,animationGroups:world.scene.animationGroups?.length??null,sdkActiveAnimatablesIncludingPaused:world.scene._activeAnimatables?.length??null,materials:world.scene.materials?.length??null,textures:world.scene.textures?.length??null,geometries:world.scene.geometries?.length??null,transformNodes:world.scene.transformNodes?.length??null,disposeObserverKinds:observerKinds(world.scene.onDisposeObservable),sceneObservers:{beforeRender:world.scene.onBeforeRenderObservable?.observers?.length??null,afterRender:world.scene.onAfterRenderObservable?.observers?.length??null,dispose:world.scene.onDisposeObservable?.observers?.length??null}}:null,summonPreparation:boss?.lastSummon??null,animationBindings:{player:animator?.inspectBindingCache?.()??null,enemies:(boss?.encounters??[]).map(enemy=>({kind:enemy.kind,active:enemy.active,state:enemy.brain?.state??null,bindings:enemy.animator?.inspectBindingCache?.()??null}))},playerResources:{hp:boss?.playerHp??null,maxHp:boss?.playerMaxHp??null,stamina:controller?.stamina??null,maxStamina:controller?.maxStamina??null},plainsViewDistance:world?{selected:plainsViewDistanceControl.value,applied:world.mapId==='great-plains',range:plainsRenderRange(world)}:null,questProps:chapterQuests?.propDiagnostics?.()??null,playerSize:actor?playerDimensions(actor):null,mapTransition:mapTransition?.inspect?.()??null,viewportResize:world?.viewportResize?.snapshot?.()??null,goldLootPreparation:goldLootView?.inspect?.()??null,lastFrameError:frameFailure,playback:{ready,loading:loadingAsset,running:frameLoop?.running,failed:!!(frameLoop?.failed||frameLoop?.loadingFailed),frames:frameLoop?.frames},character,quality:qualityMode,touchDevice,userAgent:navigator.userAgent,bundle:document.querySelector('script[type="module"][src]')?.getAttribute('src'),build:buildChunks(),renderSize:engine?[engine.getRenderWidth(),engine.getRenderHeight()]:null,mapDecodeCache:inspectMapDecodeCache(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),skyLoad:world?.sky?.lastLoad??null,screenReady:world?.scene?.metadata?.screenReady??null,mapTerrainCache:inspectMapTerrainCache(engine),mapNavigationCache:inspectMapNavigationCache(engine),caveMaterials:world?.caveAtmosphere?.inspect()??null,cameraGuard:world?.caveCamera?.inspect()??null,resourceDownloads:world?.resourceDownloadStats??null,textureStreaming:world?.environment?Object.fromEntries(Object.entries(world.environment).filter(([key])=>key.startsWith('highTexture'))):null}),
+  metadata:()=>({...programReport(),...mapWorkDiagnostics(),gpuTier,desktopFrameGuardActive:desktopFrameGuardActive(),shadowLodActive:world?.lighting?.shadowLodEnabled===true,adaptive:adaptivePerformance.inspect(),thermal:thermalGuard?.inspect?.()??null,nextMapPrefetch:world?.nextMapPrefetch?.inspect()??null,actorSourceCache:world?.scene?inspectActorSourceCache(world.scene):null,fixedLayouts:structuredClone(fixedLayoutStats),resourceDownloadVisits:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},speeds:{...movementSpeedSettings.value,attack:attackSpeed},splitUpload:splitTextureUploadStats(world?.scene?.getEngine?.()),animationCompaction:{...animationCompaction,ms:Math.round(animationCompaction.ms)},previousRun:world?.v03?.previousRun??null,...world?.v03?.recordMetadata?.(),...(combatTrail?{previousCombat:combatTrail.previous,currentCombat:combatTrail.current}:{}),meleeMisses:meleeMissWatch.snapshot(),textureMemory:estimateTextureMemory(world?.scene?.getEngine?.()),...(versionRoute.edition?{renderTarget:inspectSceneRenderTarget(world?.scene?.getEngine?.(),world?.scene?.activeCamera),villageInk:inspectVillageInk(world)}:{}),gcCanary:gcCanarySnapshot(world?.scene?.getEngine?.()),sceneResources:world?.scene?{meshes:world.scene.meshes?.length??null,skeletons:world.scene.skeletons?.length??null,animationGroups:world.scene.animationGroups?.length??null,sdkActiveAnimatablesIncludingPaused:world.scene._activeAnimatables?.length??null,materials:world.scene.materials?.length??null,textures:world.scene.textures?.length??null,geometries:world.scene.geometries?.length??null,transformNodes:world.scene.transformNodes?.length??null,disposeObserverKinds:observerKinds(world.scene.onDisposeObservable),sceneObservers:{beforeRender:world.scene.onBeforeRenderObservable?.observers?.length??null,afterRender:world.scene.onAfterRenderObservable?.observers?.length??null,dispose:world.scene.onDisposeObservable?.observers?.length??null}}:null,summonPreparation:boss?.lastSummon??null,animationBindings:{player:animator?.inspectBindingCache?.()??null,enemies:(boss?.encounters??[]).map(enemy=>({kind:enemy.kind,active:enemy.active,state:enemy.brain?.state??null,bindings:enemy.animator?.inspectBindingCache?.()??null}))},playerResources:{hp:boss?.playerHp??null,maxHp:boss?.playerMaxHp??null,stamina:controller?.stamina??null,maxStamina:controller?.maxStamina??null},plainsViewDistance:world?{selected:plainsViewDistanceControl.value,applied:world.mapId==='great-plains',range:plainsRenderRange(world)}:null,questProps:chapterQuests?.propDiagnostics?.()??null,playerSize:actor?playerDimensions(actor):null,mapTransition:mapTransition?.inspect?.()??null,viewportResize:world?.viewportResize?.snapshot?.()??null,goldLootPreparation:goldLootView?.inspect?.()??null,lastFrameError:frameFailure,playback:{ready,loading:loadingAsset,running:frameLoop?.running,failed:!!(frameLoop?.failed||frameLoop?.loadingFailed),frames:frameLoop?.frames},character,quality:qualityMode,touchDevice,userAgent:navigator.userAgent,bundle:document.querySelector('script[type="module"][src]')?.getAttribute('src'),build:buildChunks(),renderSize:engine?[engine.getRenderWidth(),engine.getRenderHeight()]:null,mapDecodeCache:inspectMapDecodeCache(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),skyLoad:world?.sky?.lastLoad??null,screenReady:world?.scene?.metadata?.screenReady??null,mapTerrainCache:inspectMapTerrainCache(engine),mapNavigationCache:inspectMapNavigationCache(engine),caveMaterials:world?.caveAtmosphere?.inspect()??null,cameraGuard:world?.caveCamera?.inspect()??null,resourceDownloads:world?.resourceDownloadStats??null,textureStreaming:world?.environment?Object.fromEntries(Object.entries(world.environment).filter(([key])=>key.startsWith('highTexture'))):null}),
   context:()=>({...mapWorkDiagnostics(),activity:[combatResult?.moving?'이동':null,input?.cameraPointers.size?'회전/시점 조작':null,world?.environment?.geometryPending?'모델 준비':null,world?.environment?.highTexturePending?'텍스처 준비':null].filter(Boolean).join(' · ')||'플레이',
     ...viewpointSample(),
     cameraZoom:cameraZoom?.snapshot()??null,
@@ -731,7 +777,7 @@ function syncPhoneSharpen(){
 const NEAR_RATIO=2.25,nearAllowed=touchDevice&&versionRoute.edition&&!/[?&]nearpicture=0(?:&|$)/.test(location.search);let nearPicture=false,nearHold=0;
 function syncNearPicture(dt){
   if(!nearAllowed)return;
-  const thermal=thermalGuard?.profile,want=ready&&!!world?.v03?.story?.nearPicture&&qualityMode!=='battery'&&adaptivePerformance.level<=3&&!(thermal?.renderScaleMul<1);
+  const thermal=thermalGuard?.profile,want=ready&&!!world?.v03?.story?.nearPicture&&qualityMode!=='battery'&&adaptivePerformance.level<=3&&!(thermal?.renderScaleMul<1)&&!(thermal?.stage>=2);
   nearHold=want?.7:Math.max(0,nearHold-dt);const on=nearHold>0;if(on===nearPicture)return;nearPicture=on;applyRenderQuality();
 }
 function applyRenderQuality() {
@@ -755,7 +801,7 @@ function applyRenderQuality() {
   }
   resizeScreenProjection();
   renderActivity.wake();
-  engine.maxFPS=renderActivity.limit({quality:qualityMode,thermalRest:!!thermal?.idleRest,restFps:thermal?.idleFpsCap??30,activeCap:thermal?.activeFpsCap??null});
+  engine.maxFPS=renderActivity.limit({quality:qualityMode,thermalRest:!!thermal?.idleRest,restFps:thermal?.idleFpsCap??45,activeCap:thermal?.activeFpsCap??null});
   world?.lighting.setQuality(qualityMode);applyAdaptiveShadows();syncPhoneSharpen();
   $('#quality-select').value = qualityMode;
   if(!document.hidden)frameLoop?.invalidate();
@@ -1186,6 +1232,31 @@ function v03ResetStage(stage){
   return staged;
 }
 
+// What the plan of a world map is made from: the same for the early beginning and for the load itself (loadCharacter chooses her pictures in the same words).
+const playerProfile=()=>versionRoute.edition?selectV03PlayerTextures(character,engine.getCaps(),undefined,{storage:v03RawStorage,legacyStorage:equipmentStorage,search:location.search})
+  :selectPlayerTextureProfile(character,engine.getCaps(),undefined,{release:versionRoute.release,desktopPreference:playerTextureSettings.value,desktopCompressedSize:versionRoute.edition?4096:8192});
+const playerManifestUrl=profile=>new URL(`${import.meta.env.BASE_URL}assets/${profile.manifest}.json`, location.href);
+// What the placed props of the map are made of, for the first download.
+const placedFiles=async()=>versionRoute.edition==='moonforest-0.4'&&fastOn('overlap')?authoredMapResources(world,{storage:journeyStorage}):[];
+// 0.4: the first map is built while its files are still coming (?fast-overlap=0: first everything is fetched, then it is built).
+const overlapStart=()=>versionRoute.edition==='moonforest-0.4'&&fastOn('overlap')&&isVillage()&&!villageReviewEnabled;
+const firstPlanKey=()=>[character,mapSpawn().x,mapSpawn().z,...world.camera.getViewMatrix().m,...world.camera.getProjectionMatrix().m].join();
+// setTarget reads the angles from where the camera stood: placed twice it looks elsewhere, and the plan would be another one. The load goes back first.
+function holdCamera(){const c=world.camera,angles=[c.alpha,c.beta,c.radius],target=c.target.clone(),stood=c.position.clone();return()=>{c.setTarget(target,false,true,true);[c.alpha,c.beta,c.radius]=angles;c.position.copyFrom(stood);};}
+// 0.4: the plan is made for the view the load ends with (?fast-firstview=0: as before). Until 2026-12-30 it looked from 13 m beside her past the road,
+// because setTarget turned the camera, and what really stands before her came one model after the other behind the title's curtain (1.1 s).
+const FIRST_VIEW=versionRoute.edition==='moonforest-0.4'&&fastOn('firstview');
+function placeFirstCamera(arrival=null){
+  resetCamera();
+  if(!isVillage()||villageOverview)return;
+  const at=mapSpawn(),c=world.camera;c.setTarget(new Vector3(at.x,world.terrain.heightAt(at.x,at.z)+WARRIOR_DIMENSIONS.stableFocusHeight,at.z),false,FIRST_VIEW,FIRST_VIEW);
+  if(FIRST_VIEW){
+    const kept=resumePose?.camera;
+    if(kept){c.alpha=kept.alpha;c.beta=Math.max(c.lowerBetaLimit??.01,Math.min(c.upperBetaLimit??3.13,kept.beta));c.radius=kept.radius;cameraZoom?.apply();}
+    else if(isV2()&&!arrival&&!resumePose&&!villageHorizon){c.beta=1.25;applyMinimapArrivalPose({rotation:{y:0}},c,null,{destination:character,position:at});}
+  }
+  c.getViewMatrix();c.getProjectionMatrix();
+}
 function resetCamera() {
   if (!world) return;
   world.camera.alpha = Math.PI * .38; world.camera.beta = isVillage() ? .88 : isWarrior() ? 1.35 : 1.18;
@@ -1217,7 +1288,7 @@ async function loadCharacter() {
   const arrival=consumeTravel(travelStorage,character);
   resumePose=readMapResume(journeyStorage,character,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:!!arrival});
   world.caveFog?.update(mapSpawn(),elapsed,{force:true});
-  let modelBytes=null;
+  let modelBytes=null,bodyAhead=null;
   const loadingGeneration=loadingView.begin(character);if(world.villageStreaming)world.villageStreaming.active=false;
   boss?.hide();combatResult=null;strikeSampler.reset();preCombatPose.valid=false;
   goldLoot.clearDrops();goldLootView?.clear();$('#gold-balance').hidden=!isV2();
@@ -1233,6 +1304,7 @@ async function loadCharacter() {
   // altogether so asset loading and shader compilation own the main thread and GPU queue.
   // Kept on world like frameWorkState; render() and loadPhaseProbe read held.
   if(loadFast){world.coveredDraw??={held:0};}
+  loadBegun=true;
   try {
     await initializeResourceCache();loadMark('load:cache-ready');
     if(villageReview)await villageReview.startLoad();
@@ -1243,27 +1315,43 @@ async function loadCharacter() {
       :selectPlayerTextureProfile(character,caps,undefined,{release:versionRoute.release,desktopPreference:playerTextureSettings.value,desktopCompressedSize:versionRoute.edition?4096:8192});
     playerTextureSelection={status:'selected',...selectedProfile};
     playerTextureSettings.sync(selectedProfile);
-    const manifestName=selectedProfile.manifest;
-    const manifestUrl = new URL(`${import.meta.env.BASE_URL}assets/${manifestName}.json`, location.href);
-    resetCamera();
-    if(isVillage()&&!villageOverview){world.camera.setTarget(new Vector3(mapSpawn().x,world.terrain.heightAt(mapSpawn().x,mapSpawn().z)+WARRIOR_DIMENSIONS.stableFocusHeight,mapSpawn().z));world.camera.getViewMatrix();world.camera.getProjectionMatrix();}
+    const manifestUrl = playerManifestUrl(selectedProfile);
+    cameraBefore?.();cameraBefore=null;placeFirstCamera(arrival);
     loadDiagnostics.phase('download');loadMark('load:download');
-    if(isVillage()&&!villageReviewEnabled)config=await prepareStartupResources(world,manifestUrl,s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},s=>loadingView.stream(s),versionRoute.edition?{onModelPlan:plan=>{modelBytes=plan;}}:undefined);
+    const begun=earlyStart;earlyStart=null;
+    // files: the plan while its files are coming, whole: the end of that. The card speaks of the download as long as it lasts, then of the part that is reached by then.
+    let files=null,whole=null,cardStep=null;const card=step=>{if(whole)cardStep=step;else step();};
+    if(isVillage()&&!villageReviewEnabled){
+      const fetchFirst=begun?begun.take:(url,...rest)=>prepareStartupResources(world,url,...rest),bytes=s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},stream=s=>loadingView.stream(s);
+      if(overlapStart()){
+        let tell;const told=new Promise(resolve=>{tell=resolve;}),job=fetchFirst(manifestUrl,bytes,stream,{playerFiles,placedFiles,onModelPlan:plan=>{modelBytes=plan;},onPlan:plan=>tell(plan)});
+        const plan=await Promise.race([told,job.then(player=>({player}))]);config=plan.player;
+        if(plan.ready){files=plan;whole=job.then(()=>{whole=null;noteFirstFiles();loadMark('load:files');loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);if(modelBytes)loadingView.modelBytes(modelBytes,loadingGeneration);cardStep?.();cardStep=null;});whole.catch(()=>{});}
+      }else config=await fetchFirst(manifestUrl,bytes,stream,versionRoute.edition?{onModelPlan:plan=>{modelBytes=plan;}}:undefined);
+    }
     else {const response=await fetch(manifestUrl,{cache:'no-cache'});if(!response.ok)throw new Error('캐릭터 설정 파일을 불러오지 못했습니다.');config=await response.json();}
-    loadDiagnostics.phase('model');loadMark('load:model');loadingView.preparing(undefined,loadingGeneration);loadingView.stage('map',0,.2,loadingGeneration);
+    if(!whole)noteFirstFiles();if(files?.later.length)laterFiles?.addAll(files.later);
+    loadMark('load:model');if(!whole){loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);}card(()=>loadingView.stage('map',0,.2,loadingGeneration));
     const modelReady=resources=>{
       modelBytes.finish(resources);
       loadingView.modelBytes(modelBytes,loadingGeneration);
     };
     if(modelBytes)loadingView.modelBytes(modelBytes,loadingGeneration);
-    const skyReady=world.cave?Promise.resolve():world.sky.load(new URL(`${import.meta.env.BASE_URL}assets/sky.json`, location.href));
+    // Her body is read in as soon as its files are here, beside the map that is being built; it joins the scene where it always did.
+    const modelUrl = new URL(config.model, manifestUrl), rootUrl = new URL('.', modelUrl).href;
+    const readBody=()=>loadTrackedContainer(world.scene, () => SceneLoader.LoadAssetContainerAsync(rootUrl, modelUrl.pathname.split('/').pop() + modelUrl.search, world.scene, null, modelUrl.pathname.endsWith('.gltf') ? '.gltf' : '.glb'));
+    // Whatever is read ahead is read after our own decoders are named (found by C, 2026-12-30: Babylon fetched its own from another house and chapter 2 did not start).
+    const decodersNamed=files?files.ready('decoders').then(()=>Promise.all([initializeVillageMeshopt(),initializeVillageKtx2()])):null;decodersNamed?.catch(()=>{});
+    if(files&&!config.legacyCacheMap){bodyAhead=Promise.all([files.ready('player'),decodersNamed]).then(readBody);bodyAhead.catch(()=>{});}
+    const loadSky=()=>world.sky.load(new URL(`${import.meta.env.BASE_URL}assets/sky.json`, location.href)),skyReady=world.cave?Promise.resolve():files?files.ready('sky').then(loadSky):loadSky();
+    if(files)skyReady.catch(()=>{});// said again where it is waited for; a broken download is told by the map before
     if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){
       const bootCavePhase=world.v03?.elenaRetryPhase?.()??1;
-      void (bootCavePhase===2?boss.mourningModels:boss.elenaModels).load().catch(()=>{});
+      void (files?Promise.all([files.ready('guests'),decodersNamed]):Promise.resolve()).then(()=>(bootCavePhase===2?boss.mourningModels:boss.elenaModels).load()).catch(()=>{});
     }
     if(isVillage()){
       world.preloadAuthoredMap?.();
-      await loadVillage(world,modelBytes?{onInitialModelReady:modelReady}:undefined);loadMark('load:map-ready');loadingView.stage('world',.2,.4,loadingGeneration);
+      await loadVillage(world,modelBytes||files?{...(modelBytes?{onInitialModelReady:modelReady}:{}),...(files?{files}:{})}:undefined);loadMark('load:map-ready');card(()=>loadingView.stage('world',.2,.4,loadingGeneration));
       await world.loadAuthoredMap?.();loadMark('load:authored-map');
       await world.pendingNavigationWarm;world.pendingNavigationWarm=null;
       world.destruction?.enter();loadMark('load:world-entered');
@@ -1272,15 +1360,18 @@ async function loadCharacter() {
     }
     else {const {loadTrainingGround}=await import('./environment.js');await loadTrainingGround(world,training);}
     await migrateCachedGlb(config, manifestUrl);loadMark('load:cache-migrated');
-    const modelUrl = new URL(config.model, manifestUrl);
-    const rootUrl = new URL('.', modelUrl).href;
+    // Her clips with the joints put right, as they were written down the last time (v03/kept-clips.js).
+    const heroClips=isV2()&&versionRoute.edition==='moonforest-0.4'?keptClips().read(clipKey('warrior-v3',config.model)):null;
     judgedShield=null;meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;heroLife?.dispose();heroLife=world.heroLife=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
+    heroShade?.dispose();heroShade=null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
     boss?.combat?.v02Impact?.reset();
     if (actor) actor.dispose();
+    if(files){await files.ready('player');await whole;}
     loadMark('load:player-file');loadingView.stage('player',.4,.45,loadingGeneration);
-    container = await loadTrackedContainer(world.scene, () => SceneLoader.LoadAssetContainerAsync(rootUrl, modelUrl.pathname.split('/').pop() + modelUrl.search, world.scene, null, modelUrl.pathname.endsWith('.gltf') ? '.gltf' : '.glb'));
+    container = await (bodyAhead??readBody());bodyAhead=null;
+    const heroWritten=heroClips?await heroClips:null;
     container.addAllToScene();loadMark('load:player-ready');
     if(modelBytes)modelReady(config.resources);
     // 0.4: Rika's head finished (v03/hero-head.js), before anything joins, thins or copies its meshes.
@@ -1338,12 +1429,15 @@ async function loadCharacter() {
     }
     world.lighting.registerMeshes(container.meshes);
     applyPlayerDetail(container,world.camera,{v03Sharpen:!!world.gameplayV03});
+    // 0.4: her body and hair are 58,000 triangles in the sun's map too, more than a third of all in it. There the copy the villagers have is enough: a
+    // sixth of one point of a phone's map (v03/cast-lighter.js). Made beside the game; nothing waits for it. ?fast-heroshade=0
+    if(versionRoute.edition==='moonforest-0.4'&&fastOn('heroshade')){const cast=container.meshes.filter(castsPlayerShadow);heroShade=lightenCast(world,{encounter:{asset:{meshes:cast},actor}},figureHeight(actor,cast),{key:'hero-'+config.model,cull:false,drawn:false});}
     applyCharacterSurfaceStyle(container,'player');
     if (isWarrior()) attachCharacterOutlines(container, 'warrior');
     if (config.expectedMaxBoneInfluences && maxInfluences < config.expectedMaxBoneInfluences) throw new Error('모델의 스키닝 가중치가 설정과 일치하지 않습니다. 내보낸 파일을 확인해야 합니다.');
     // 0.3: every player clip keeps its bindings, created during loading, so a clip change never allocates (S23: 14 ms spikes).
     // 0.4: elbows, wrists and shoulders of her clips, once, before anything is bound to their keys (v03/joint-care.js).
-    if(isV2()&&versionRoute.edition)try{careForClips(container,{id:'warrior-v3',scene:world.scene,keep:/^Left/});}catch(error){console.warn('[joint care]',error);}
+    if(isV2()&&versionRoute.edition)try{const care={id:'warrior-v3',scene:world.scene,keep:/^Left/};if(heroClips)careOnce(container,care,{key:clipKey('warrior-v3',config.model),written:heroWritten});else careForClips(container,care);}catch(error){console.warn('[joint care]',error);}
     animator = new CharacterAnimator(container.animationGroups, config.animations,{bindingCacheSize:isV2()?(versionRoute.edition?Object.keys(config.animations).length:4):0,prewarmBindings:isV2()&&!!versionRoute.edition});
     const speeds=isV2()?Object.fromEntries(Object.entries(config.speeds??{}).map(([key,value])=>[key,value*dimensions.ratio])):config.speeds;
     const ControllerClass = isV2() ? WarriorV2Controller : isWarrior() ? (await import('./native-warrior.js')).NativeWarriorController : CharacterController;
@@ -1386,7 +1480,7 @@ async function loadCharacter() {
       // still up (Idle_02's full channel set, so the binding cache stays on and adoption prewarms).
       // A failure keeps the temporary pose. No model-path check: a release renames the model (live, 2026-11-30).
       const jumpOwner=container;
-      try{const {prepareWarriorJumpClips}=await import('./v03/warrior-jump-clips.js');const {groups}=await prepareWarriorJumpClips(jumpOwner);if(container===jumpOwner)jumpPose?.adoptClips(Object.values(groups));}
+      try{const {prepareWarriorJumpClips}=await import('./v03/warrior-jump-clips.js');const {groups}=await prepareWarriorJumpClips(jumpOwner,versionRoute.edition==='moonforest-0.4'?{file:config.model}:undefined);if(container===jumpOwner)jumpPose?.adoptClips(Object.values(groups));}
       catch(error){console.warn('[jump clips]',error);}
     }
     attackSources.clear();attackPointerTypes.clear(); shotTarget = null; shotActionId = null; hiddenArrowForAction = null;
@@ -1459,9 +1553,10 @@ async function loadCharacter() {
     world.cancelResourceDownloads?.();
     loadingView.fail(frameFailure?'게임 실행이 중단되었습니다':timedOut?'불러오기 시간이 초과되었습니다':'캐릭터를 불러오지 못했습니다',frameFailure?'다시 불러오기를 눌러 주세요. '+frameFailure.message:timedOut?'준비 작업의 응답이 없어 중단했습니다. 아래 버튼으로 다시 시도해 주세요.':'아래 오류 내용과 진단 복사 버튼으로 기록을 전달할 수 있습니다.',{error:frameFailure??error,phase:loadDiagnostics.snapshot()?.failedPhase??'startup'});
     equipment?.dispose(); equipment = null;
-    if (container) container.dispose(); container = null;
+    heroShade?.dispose();heroShade=null;if (container) container.dispose(); container = null;
+    bodyAhead?.then(late=>late?.dispose(),()=>{}); // read in for a load that has failed since
     updateButtons();
-  } finally { releaseLoadCover?.();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
+  } finally { noteFirstFiles();releaseLoadCover?.();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
 }
 
 async function retryLoading(){
@@ -1527,7 +1622,9 @@ const playerBarMarker={enabled:false,clearToPlayer:false,groundY:0},playerBarSta
 const caveFogOptions={force:false,encounters:EMPTY_LIST};
 function syncCaveFog(force=false){if(actor&&!actor.isDisposed()&&world.caveFog){caveFogOptions.force=force;caveFogOptions.encounters=boss?.encounters??EMPTY_LIST;world.caveFog.update(actor,elapsed,caveFogOptions);caveFogOptions.encounters=EMPTY_LIST;}}
 // render() scratch, reused every frame (the ready branch): each receiver reads (destructures) it during the call and keeps nothing.
-const renderLimitState={busy:false,quality:null,thermalRest:false,overlayOpen:false,restFps:30,activeCap:null};
+// 0.4: under a painting that fills the screen the world goes on but is not drawn (covered-world.js, ?fast-cover=0).
+const coveredWorld=versionRoute.edition==='moonforest-0.4'?createCoveredWorld({canvas,redraw:draw=>{if(!ready||!world?.scene)return;try{world.v03?.beforeRender?.();draw();}finally{world.v03?.afterRender?.();}}}):null;
+const renderLimitState={busy:false,quality:null,thermalRest:false,overlayOpen:false,restFps:45,activeCap:null};
 const thermalSampleState={active:false,told:false,workMs:undefined,adaptiveLevel:0,domainActive:false};
 const chainRunTransition={clipTime:0,loop:true,blendDuration:.12};
 const playerAudioState={character:'',position:null,duration:1,clipTime:0,strideScale:1,mounted:false};
@@ -1756,11 +1853,11 @@ function render(dt) {
     renderLimitState.busy=busy;renderLimitState.quality=qualityMode;
     renderLimitState.thermalRest=!!thermal?.idleRest;
     renderLimitState.overlayOpen=overlayOpen;
-    renderLimitState.restFps=thermal?.idleFpsCap??30;
-    renderLimitState.activeCap=thermal?.activeFpsCap??null;
+    renderLimitState.restFps=thermal?.idleFpsCap??45;
+    renderLimitState.activeCap=thermal?.activeFpsCap??null;if(framePace){framePace.stage=thermal?.stage??0;framePace.lean=thermal?.lean??0;}
     const frameLimit=renderActivity.limit(renderLimitState);
     if(engine.maxFPS!==frameLimit)engine.maxFPS=frameLimit;
-    const nextRest=!!thermal?.idleRest&&!busy&&frameLimit<=(thermal.idleFpsCap??30);
+    const nextRest=!!thermal?.idleRest&&renderActivity.resting(renderLimitState);
     if(nextRest!==thermalResting){thermalResting=nextRest;applyAdaptiveShadows();}
     const playerAnimationStart=frameDiagnostics.mark();
     world.chapterResidents?.pets?.restore();heroLife?.restore();world.v03Longsword?.restore?.();jumpPose?.restore();meleeAim?.restore();backpedalPose?.restore();warriorScabbard?.restore();playerGaze?.restore();meleeAimDt=dt;
@@ -1974,7 +2071,7 @@ function render(dt) {
     frameDiagnostics.measure('hudUpdateMs',hudUpdateStart);
   }
   statusTime += dt;
-  if (statusTime > .5) { const fps=Math.round(engine.getFps());if(versionRoute.edition&&!compactMeterEnabled)$('#live-fps').hidden=true;else text('#live-fps',compactMeterEnabled?compactPerformanceText(fps,refreshMeter.hz,sampleTextureMemory(engine)):refreshMeter.hz?`${fps} FPS · ${refreshMeter.hz}Hz`:`${fps} FPS`);setText($('#render-status'),`${fps} FPS · ${engine.getRenderWidth()}×${engine.getRenderHeight()} · 최대 ${engine.maxFPS} FPS · ${ready ? 'LIVE' : 'LOADING'}`); statusTime = 0; }
+  if (statusTime > .5) { settleTextBlip();const fps=Math.round(engine.getFps());if(versionRoute.edition&&!compactMeterEnabled)$('#live-fps').hidden=true;else text('#live-fps',compactMeterEnabled?compactPerformanceText(fps,refreshMeter.hz,sampleTextureMemory(engine)):refreshMeter.hz?`${fps} FPS · ${refreshMeter.hz}Hz`:`${fps} FPS`);setText($('#render-status'),`${fps} FPS · ${engine.getRenderWidth()}×${engine.getRenderHeight()} · 최대 ${engine.maxFPS} FPS · ${ready ? 'LIVE' : 'LOADING'}`); statusTime = 0; }
   const sceneCallStart=frameDiagnostics.mark();
   if(world.plainsDecor && versionRoute.edition){
     const exploring=simulateFrame&&ready&&!loadingAsset&&!mapTransition?.busy&&world.v03?.playing&&!world.v03.story?.sceneActive&&boss?.playerAlive&&!boss.combatCount;
@@ -1984,8 +2081,8 @@ function render(dt) {
     actorShadowState.player=actor;actorShadowState.playerVisible=actor?.isEnabled?.()!==false;actorShadowState.horse=world.riding;actorShadowState.encounters=boss?.encounters;actorShadowState.forEachNpc=forEachStandingShadow;actorShadowState.sceneryRecords=world.villageVisibility?.records??null;actorShadowState.lighting=world.lighting;actorShadowState.terrain=world.terrain;
     world.actorContactShadows.update(actorShadowState);
   }
-  syncNearPicture(dt);
-  try{world.v03?.beforeRender?.();world.scene.render(!(world.caveCamera?.applied||world.outdoorCamera?.applied));}finally{world.v03?.afterRender?.();}
+  syncNearPicture(dt);if(typeof input==='object')input?.showStick?.();
+  try{world.v03?.beforeRender?.();const turn=!(world.caveCamera?.applied||world.outdoorCamera?.applied);if(typeof coveredWorld==='object'&&coveredWorld)coveredWorld.render(world.scene,turn);else world.scene.render(turn);}finally{world.v03?.afterRender?.();}
   frameDiagnostics.measure('sceneCallMs',sceneCallStart);
   const projectedHudStart=frameDiagnostics.mark();
   screenProjection.beginFrame();
@@ -2031,11 +2128,33 @@ function travelFromMinimap(href){
 
 try {
   if (!Engine.isSupported()) throw new Error('이 브라우저에서 WebGL을 사용할 수 없습니다.');
-  engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, powerPreference: touchDevice ? 'default' : 'high-performance', loseContextOnDispose: true });
+  // 0.4: an opaque canvas. Every pixel of it is opaque anyway and the page behind it is black, so the picture is the same, and the browser may hand it to the
+  // screen as it is instead of blending it over the page (?fast-opaque=0). ?desync=1, off by default, for a comparison on the phone: a canvas that does not
+  // wait for the rest of the page (`desynchronized`), which may show a touch a few milliseconds sooner and may tear.
+  engine = new Engine(canvas, true, { alpha: !(versionRoute.edition==='moonforest-0.4'&&fastOn('opaque')), desynchronized: new URLSearchParams(location.search).get('desync')==='1', preserveDrawingBuffer: false, stencil: true, powerPreference: touchDevice ? 'default' : 'high-performance', loseContextOnDispose: true });
+  if(PACED)framePace=installFramePace(engine);
+  // 0.4: graphics calls that say what is so already are left out (quiet-gl.js, ?fast-calls=0).
+  if(versionRoute.edition==='moonforest-0.4')installQuietGL(engine);
   trackRenderTargetHealth(engine);
+  // 0.4: nothing that is read ahead can fetch a decoder from another house: whoever is too early waits until ours are named.
+  if(versionRoute.edition==='moonforest-0.4'){requireOwnMeshopt();requireOwnKtx2();}
+  // 0.4: shader programs are built without the script standing still, and those this device needed here the last time are built ahead,
+  // behind the covers (program-queue.js, program-lists.js; ?fast-programs=0 is the engine's own way).
+  if(versionRoute.edition==='moonforest-0.4'){
+    // Until the first load has its own cover the splash is in front of everything.
+    const queue=installProgramQueue(engine,{covered:()=>!loadBegun||preparationCovered()||document.documentElement.dataset.loading!==undefined});
+    programs=createProgramLists({queue,shipped:async place=>SHIPPED_PROGRAMS[place]?fetch(SHIPPED_PROGRAMS[place],{priority:'low'}):null,carry:new URLSearchParams(location.search).get('programlist')==='1',release:runningMainModule(document)});
+    // A page that goes straight into a record needs other things than the title: a list of its own.
+    let straight=false;try{straight=!!sessionStorage.getItem(versionRoute.edition+':intent:v1');}catch{/* no storage: the title's list */}
+    onCover(()=>{queue.flush();if(!programs.stats.place?.startsWith('start'))void programs.settle();});programsBegun=programs.begin(straight?'start:'+character:'start').catch(()=>0);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)void programs.settle();});
+  }
   // What had been built when a load mark was taken (load-trace.js SAMPLE_FIELDS). Marks only, never per frame.
   if(globalThis.__moonforestLoadMark)globalThis.__moonforestLoadSample=()=>[Object.keys(engine?._compiledEffects??{}).length,inspectKtxWorkerPool()?.counts?.completed??0,inspectMeshoptWorkerPool()?.counts?.completed??0,world?.scene?.meshes?.length??0,world?.scene?.textures?.length??0];
   loadMark('engine:created');
+  // The lists the first load reads, and the resource worker, are asked for while the engine and the world are being made.
+  if(versionRoute.edition==='moonforest-0.4'&&fastOn('start')&&isVillage()&&!villageReviewEnabled){void initializeResourceCache();const map=mapForCharacter(character);void warmStartupLists(playerManifestUrl(playerProfile()),{village:map,ground:groundManifestOf(map)});
+    if(overlapStart())playerFiles=beginPlayerFiles(playerManifestUrl(playerProfile()),{edition:versionRoute.edition});}
   const updateGraphicsDevice=()=>{
     if(versionRoute.edition){
       const smith=versionRoute.edition==='moonforest-0.4'?smithTextureTier(engine.getCaps()):{};
@@ -2083,8 +2202,17 @@ try {
   engine.renderEvenInBackground=cinematicAuthoringPreview||playsHidden();
   applyRenderQuality();
   await startupLayouts;
+  // While the script makes the world (about a second on the phone) the graphics process would have nothing to do: of the programs known from the last
+  // time as many as fit are handed over first. The list is a small file of the device's own store; a tenth of a second is all it is waited for.
+  if(programsBegun){let late;await Promise.race([programsBegun,new Promise(go=>{late=setTimeout(go,PRIME_WAIT_MS);})]);clearTimeout(late);programQueueFor(engine)?.prime(PRIME_MS);}
   world = createWorld(engine,{village:isVillage(),forest:isForest(),cave:isCave(),plains:isPlains(),warrior:isWarrior(),touchDevice,lowShadow:!!versionRoute.edition&&isConstrainedDesktopGpu(gpuTier,touchDevice),gameplayV03:!!versionRoute.edition,deferNavigationWarm:!!versionRoute.edition&&isVillage()});
   if(versionRoute.edition&&isVillage())world.pendingNavigationWarm=world.warmNavigation?.().catch(()=>null);
+  programQueueFor(engine)?.watch(world.scene);
+  if(LATER){
+    // Quiet: the menu, or a talk. Never in play, on the road, or in a page nobody sees.
+    laterFiles=createLaterFiles({fetchFile:fetchLater,quiet:()=>!document.hidden&&!loadingAsset&&!mapTransition?.busy&&(world.v03?.screen==='title'||world.v03?.story?.dialogueOpen===true)});
+    world.scene.onDisposeObservable.addOnce(()=>{laterFiles?.dispose();laterFiles=null;laterLine?.cancel();laterLine=null;});
+  }
   world.release=versionRoute.release;world.edition=versionRoute.edition??null;world.lowerFraming=lowerFraming;
   world.duelArena=world.gameplayV03&&parseDuelOptions(location.search).enabled?{x:DUEL_STAGE.x,z:DUEL_STAGE.z,radius:DUEL_ARENA_RADIUS}:null;
   world.buildingTextureSettings=buildingTextures;
@@ -2338,12 +2466,15 @@ try {
   world.trainingTargets=training;
   training.relocate(world.trainingSpawn);
   projectiles = createProjectiles(world.scene, target => training.hit(target));
+  actions.knobWithPicture=versionRoute.edition==='moonforest-0.4'&&fastOn('knob');
   input = new PlaygroundInput(canvas, world.camera, actions);
   if(cinematicAuthoringPreview)input.setSuspended(true);
   input.dodgeSprintGesture=new DodgeSprintGesture({onDodge:()=>actions.dodge(),onSprint:(held,seconds)=>controller?.setSprintHeld?.(held,seconds)});
-  const wakeRendering=()=>{renderActivity.wake();engine.maxFPS=renderActivity.limit({quality:qualityMode});if(frameLoop&&!frameLoop.running)reconcilePlayback();frameLoop?.recover();};
+  const wakeRendering=event=>{renderActivity.wake();engine.maxFPS=renderActivity.limit({quality:qualityMode,activeCap:typeof heldCap==='function'?heldCap():null});if(typeof framePace==='object'&&(event?.type==='pointerdown'||event?.type==='keydown'&&!event.repeat))framePace?.hurry();if(frameLoop&&!frameLoop.running)reconcilePlayback();frameLoop?.recover();};
   for(const event of ['pointerdown','keydown','wheel'])document.addEventListener(event,wakeRendering,{capture:true,passive:true});
-  document.addEventListener('pointermove',event=>{if(event.buttons)wakeRendering();},{capture:true,passive:true});
+  document.addEventListener('pointermove',event=>{if(event.buttons)wakeRendering(event);},{capture:true,passive:true});
+  // Letting go starts the dodge and the light cut: drawn at the next refresh like a touch.
+  for(const event of ['pointerup','keyup'])document.addEventListener(event,()=>framePace?.hurry(),{capture:true,passive:true});
   const diagnosticFullscreen=$('#diagnostic-fullscreen'),primaryFullscreen=$('#fullscreen-button');
   const toggleFullscreen=()=>primaryFullscreen?.click();
   diagnosticFullscreen?.addEventListener('click',toggleFullscreen);
@@ -2399,7 +2530,7 @@ try {
       url.searchParams.delete('elenaReview');
       url.searchParams.delete('waypoint');
       await prepareFixedLayouts(fixedLayoutsForCharacter(destination));
-      const deferNav=Boolean(world.gameplayV03);replaceWorldMap(world,destination,{deferNavigationWarm:deferNav});const navWarm=deferNav?world.warmNavigation?.().catch(()=>null):null;if(world.cave)ensureCaveStoryInspection();if(adaptivePerformance.enter(world.mapId))applyRenderQuality();applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);applyAdaptiveShadows();character=destination;history.replaceState(null,'',url);
+      const deferNav=Boolean(world.gameplayV03);replaceWorldMap(world,destination,{deferNavigationWarm:deferNav});if(typeof programs==='object'){void programs?.settle();void programs?.begin('map:'+world.mapId);}const navWarm=deferNav?world.warmNavigation?.().catch(()=>null):null;if(world.cave)ensureCaveStoryInspection();if(adaptivePerformance.enter(world.mapId))applyRenderQuality();applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);applyAdaptiveShadows();character=destination;history.replaceState(null,'',url);
       const handoff=context?.boundary?.to===destination?context.boundary:null;
       if(travelResume){travelResume=false;resumePose=readMapResume(journeyStorage,destination,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});}
       const spawn=handoff?.position??waypoint?.position??mapSpawn();actor.position.set(spawn.x,0,spawn.z);world.terrain.place(actor.position);preCombatPose.valid=false;
@@ -2414,7 +2545,7 @@ try {
       world.camera.getViewMatrix();world.camera.getProjectionMatrix();training.relocate(world.trainingSpawn);
       const skyReady=world.cave?Promise.resolve():world.sky.load(new URL(`${import.meta.env.BASE_URL}assets/sky.json`,location.href));
       loadDiagnostics.phase('download');
-      await prepareMapResources(world,new URL(`${import.meta.env.BASE_URL}assets/`,location.href),s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},s=>loadingView.stream(s));
+      await prepareMapResources(world,new URL(`${import.meta.env.BASE_URL}assets/`,location.href),s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},s=>loadingView.stream(s),typeof placedFiles==='function'?{placedFiles}:undefined);
       loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);
       const caveElenaWanted=isCave()&&world.v03?.elenaResidentWanted?.()!==false;
       const caveElenaPhase=caveElenaWanted?(world.v03?.elenaRetryPhase?.()??1):1;
@@ -2480,6 +2611,7 @@ try {
       thermalSampleState.adaptiveLevel=adaptivePerformance.level;
       thermalSampleState.domainActive=!!world.elenaDomainActive;
       thermalSampleState.displayCapSlots=adaptivePerformance.cap;
+      heatGauge?.step();
       if(thermalGuard.sample(frameLoop.intervalMs||dt*1000,thermalSampleState))applyAdaptivePerformance();
     }
     if(adaptivePerformance.enabled&&world.gameplayV03)warmAdaptiveShadows(world,ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&world.v03?.playing&&adaptivePerformance.settings.emergency&&adaptivePerformance.settings.shadows&&!boss.combatCount&&(thermalGuard?.stage??0)<2);
@@ -2901,6 +3033,13 @@ try {
   }
   if(versionRoute.edition){
     const needGameplayV03=Boolean(world.gameplayV03);
+    // 0.4: the first load's plan and download begin here, while the script below is still on its way (?fast-start=0: only when the load begins).
+    // Not for somebody on the road: where he comes out is known only when the load reads his travel.
+    if(versionRoute.edition==='moonforest-0.4'&&fastOn('start')&&isVillage()&&!villageReviewEnabled&&!travelWaiting(travelStorage))try{
+      resumePose=readMapResume(journeyStorage,character,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});
+      world.caveFog?.update(mapSpawn(),elapsed,{force:true});cameraBefore=holdCamera();placeFirstCamera();
+      earlyStart=beginStartupResources(world,playerManifestUrl(playerProfile()),{key:firstPlanKey,overlap:overlapStart(),playerFiles,placedFiles,onEnd:error=>loadMark('start:'+(error?'early-failed':'early-done'))});loadMark('start:early');
+    }catch(error){earlyStart?.drop();earlyStart=null;console.warn('[early start]',error);}
     const [
       {setupV03,setupHudTooltips},
       destructionMod,
@@ -2966,7 +3105,7 @@ try {
       if(!townServices||world.v03?.chainEquipped||world.v03?.party?.casting)return false;
       if(!title&&NON_SWORDSMANSHIP_TROPHIES.has(equipment?.slots?.sword?.profile??''))return false;
       if(!ready||loadingAsset||mapTransition?.busy||world.riding?.active||world.v03.story?.sceneActive||world.v03.story?.dialogueOpen)return false;
-      if(!title&&(townServices?.open||characterMenu?.open||document.querySelector('dialog[open]')))return false;
+      if(!title&&(townServices?.open||characterMenu?.open||dialogOpen()))return false;
       if(!controller||controller.dead||controller.airborne||controller.captured||controller.groggy||(boss?.active&&!boss.playerAlive))return false;
       return true;
     };
@@ -3063,7 +3202,8 @@ try {
       getState:()=>{const s=v03State;s.ready=ready&&!loadingAsset&&!mapTransition?.busy;s.failed=frameLoop?.failed===true||frameLoop?.loadingFailed===true||mapTransition?.failed===true;s.character=character;s.mapId=world.mapId;
         // Only block the title reveal veil on pending geometry; progressive high-res texture
         // upgrades stream seamlessly after the base textures are already crisp on screen.
-        s.pending=world.environment?.geometryPending??0;return s;},
+        // The title opens when nothing is still coming: neither models nor (0.4) programs that something in the picture waits for.
+        s.pending=(world.environment?.geometryPending??0)+(programQueueFor(engine)?.wanted??0);return s;},
       // Load trace (v03/load-trace.js): what the first load used, read when the menu appears or the file is asked for.
       // The black title's own measurements (v03/title-probe.js): first title of a page only, while the load trace still runs.
       titleProbe:(action,reason)=>{
@@ -3071,7 +3211,9 @@ try {
         else if(action==='stop')world.loadProbe?.stop(reason);
         else{world.loadProbe?.stop();world.loadProbe=null;loadPhaseProbe?.stop('left');loadPhaseProbe=null;}
       },
-      loadTraceContext:()=>({titleProbe:world.loadProbe?.report()??null,loadProbe:loadPhaseProbe?.report()??null,scenery:sceneryLoadStats(),load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
+      // The menu stands, or play has begun: what was needed until here is the list of the start, the rest is this map's.
+      startEnded:()=>{laterFiles?.open();if(programs?.stats.place?.startsWith('start'))setTimeout(()=>{if(!programs.stats.place?.startsWith('start'))return;void programs.settle();void programs.begin('map:'+world.mapId);},3000);},
+      loadTraceContext:()=>({...programReport(),titleProbe:world.loadProbe?.report()??null,loadProbe:loadPhaseProbe?.report()??null,scenery:sceneryLoadStats(),load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
         webgl:engine?.webGLVersion??null,parallelShaderCompile:!!engine?.getCaps?.().parallelShaderCompile,antialias:engine?.getCreationOptions?.().antialias??null,
         playerTextures:playerTextureSelection,renderResolution:renderResolution(),longTasks:longTaskLog?.snapshot()??null,preparedShaders:engine?inspectPreparedEffects(engine):null,
         compiledShaders:Object.keys(engine?._compiledEffects??{}).length,textureMemory:estimateTextureMemory(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),
@@ -3234,7 +3376,7 @@ try {
     bossHealthBars.decorate=(element,foe)=>world.v03?.decorateFoeBar?.(element,foe);
     // Development-only handle for QA from the console; never present in a build.
     // The same handle on a build when the address carries ?qa (inspection only).
-    if(import.meta.env.DEV||new URLSearchParams(location.search).has('qa')){window.moonforestV03=world.v03;window.moonforestQA={get dayCycle(){return world.dayCycle;},get meadow(){return world.meadow;},get world(){return world;},get engine(){return engine;},get battle(){return boss;},get player(){return actor;},get preparedShaders(){return inspectPreparedEffects(engine);}};}
+    if(import.meta.env.DEV||new URLSearchParams(location.search).has('qa')){window.moonforestV03=world.v03;window.moonforestQA={fast:setFast,get dayCycle(){return world.dayCycle;},get meadow(){return world.meadow;},get world(){return world;},get engine(){return engine;},get battle(){return boss;},get player(){return actor;},get preparedShaders(){return inspectPreparedEffects(engine);}};}
     if(import.meta.hot)import.meta.hot.dispose(()=>world.v03?.dispose());
   }
   loadCharacter();

@@ -1,4 +1,6 @@
 import {Color3,Constants,MaterialPluginBase} from '@babylonjs/core';
+import {fastOn,fastSwitch} from './fast-switch.js';
+import {SOLID_SWITCH,farClipStart} from './solid-scenery.js';
 
 export const VILLAGE_DISTANCE_TONE=Object.freeze({startRatio:.45,endRatio:.80,minimumStart:18,farFactor:.62});
 export function villageDistanceFactor(distance,fogStart=65,fogEnd=80,enabled=true){
@@ -12,44 +14,62 @@ export function villageDistanceCoverage(distance,fogStart=65,fogEnd=80,enabled=t
   return 1-t*t*(3-2*t);
 }
 
+// Scenery has no glint (applyVillageToon: specularIntensity 0, no environment), but the program worked one out for every pixel, a table
+// read, two microfacet terms and derivatives, and multiplied it by that nought, which is only a uniform to the compiler. Said here in
+// the program itself, all of it falls away; the sum stays the same to the bit. (RTX 4060, 2026-12-30: 27 % of what these materials cost
+// per pixel.) A material that is to glint must have its specularIntensity before it gets this shade. Off: ?fast-glint=0.
+export const noGlint=material=>fastOn('glint')&&material?.specularIntensity===0&&material.environmentIntensity===0;
+
+// Hour, weather, fog and cave are the same for every material of a picture. Their numbers are worked out once for it (two sets: the ground paints in
+// screen colours, everything else in linear ones) and lie on the scene itself, so nothing here holds a map. A scene that does not count its pictures
+// (a stand-in in a test), or has not drawn one yet, is asked every time. Off: ?fast-tone=0.
+const TONE=Symbol('tone of this picture');
+let once=fastSwitch('tone',value=>{once=value;});
+function toneOf(scene,ground){
+  const paint=scene.metadata?.cavePaintLighting,rm=scene.metadata?.v03Remaster,painted=!!(paint&&!paint.disposed),map=rm?.mapId,live=!!rm?.active,near=scene.fogStart,far=scene.fogEnd;
+  const render=scene.getRenderId?.()??-1,frame=scene.getEngine?.()?.frameId??-1,kept=scene[TONE]??=[{render:-2,frame:-2},{render:-2,frame:-2}],t=kept[ground?1:0];
+  // Another map, or other fog, before the next picture is drawn: worked out again.
+  if(once&&render>0&&t.render===render&&t.frame===frame&&t.map===map&&t.live===live&&t.painted===painted&&t.near===near&&t.fogEnd===far)return t;t.render=render;t.frame=frame;t.map=map;t.live=live;t.painted=painted;t.near=near;t.fogEnd=far;
+  const p=VILLAGE_DISTANCE_TONE;
+  const isCave=t.isCave=map==='witch-cave'||painted;
+  const startRatio=rm?.active&&!isCave?0.35:p.startRatio;
+  t.start=Math.max(p.minimumStart,scene.fogStart*startRatio);t.end=Math.max(t.start+1,scene.fogEnd*p.endRatio);t.far=painted?0:1;
+  t.clipStart=farClipStart(scene);t.clipEnd=Math.max(t.clipStart+1,rm?.active&&Number.isFinite(rm.farClipEnd)?rm.farClipEnd:scene.fogEnd);
+  t.active=live;if(!t.active)return t;
+  // VillageGroundShade runs on StandardMaterial (sRGB), while VillageToonShade runs on
+  // PBRMaterial (linear -> gamma 1/2.2). Convert outdoor PBR sun/shadow tints to linear
+  // so rocks, trees and bushes match terrain brightness and color temperature across day/sunset/night.
+  const sun=ground?rm.groundTint:rm.sunTint,sh=ground?rm.groundShadowTint:rm.shadowTint,toLinear=t.toLinear=!ground&&!isCave;
+  t.sr=toLinear?Math.max(0,sun[0])**2.2:sun[0];t.sg=toLinear?Math.max(0,sun[1])**2.2:sun[1];t.sb=toLinear?Math.max(0,sun[2])**2.2:sun[2];t.sat=rm.satBoost??1;
+  t.hr=toLinear?Math.max(0,sh[0])**2.2:sh[0];t.hg=toLinear?Math.max(0,sh[1])**2.2:sh[1];t.hb=toLinear?Math.max(0,sh[2])**2.2:sh[2];t.lift=rm.topLift??0;
+  const fc=scene.fogColor;
+  t.fr=fc?Math.max(0,fc.r)**2.2:.28;t.fg=fc?Math.max(0,fc.g)**2.2:.48;t.fb=fc?Math.max(0,fc.b)**2.2:.68;t.fog=Math.min(.84,0.42+(rm.fogIntensity??0)*0.40+(rm.skyNight??0)*0.10);
+  t.rockCool=rm.mapId==='monster-forest'?Math.min(1,0.72+(rm.caveApproach??0)*0.28):0;t.rain=rm.rainIntensity??0;t.nightLift=Math.max(0,Math.min(1,rm.skyNight??0))*0.92;
+  const fl=rm.fireflyLight,glows=!isCave&&fl&&fl[3]>0.001;t.f0=glows?fl[0]:0;t.f1=glows?fl[1]:0;t.f2=glows?fl[2]:0;t.f3=glows?fl[3]:0;
+  return t;
+}
+
 // Keep glTF's correct sRGB decoding and Babylon's shadow/instance support.
 // Replace the lighting result with painted color and three bright diffuse bands.
 export class VillageToonShade extends MaterialPluginBase {
-  constructor(material,lighting,{ground=false}={}){super(material,'MoonforestVillageToon',310,{MOONFOREST_VILLAGE_TOON:true,MOONFOREST_VILLAGE_GROUND_SHADE:ground},true,false);this.doNotSerialize=true;this.lighting=lighting;this._ground=ground;this.registerForExtraEvents=true;this._enable(true);}
+  constructor(material,lighting,{ground=false}={}){super(material,'MoonforestVillageToon',310,{MOONFOREST_VILLAGE_TOON:true,MOONFOREST_VILLAGE_GROUND_SHADE:ground,MOONFOREST_NO_GLINT:!ground&&noGlint(material),[SOLID_SWITCH]:false},true,false);this.doNotSerialize=true;this.lighting=lighting;this._ground=ground;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestVillageToonShade';}
   getUniforms(){return {ubo:[{name:'villageSun',size:4,type:'vec4'},{name:'villageFarTone',size:4,type:'vec4'},{name:'villageFarClip',size:2,type:'vec2'},{name:'villageRemasterSun',size:4,type:'vec4'},{name:'villageRemasterShadow',size:4,type:'vec4'},{name:'villageRemasterFog',size:4,type:'vec4'},{name:'villageRockStyle',size:4,type:'vec4'},{name:'villageGroundContact',size:4,type:'vec4'},{name:'villageFireflyLight',size:4,type:'vec4'}],fragment:'uniform vec4 villageSun;uniform vec4 villageFarTone;uniform vec2 villageFarClip;uniform vec4 villageRemasterSun;uniform vec4 villageRemasterShadow;uniform vec4 villageRemasterFog;uniform vec4 villageRockStyle;uniform vec4 villageGroundContact;uniform vec4 villageFireflyLight;'};}
   bindForSubMesh(buffer){const {direction,shadowsActive}=this.lighting;buffer.updateFloat4('villageSun',direction.x,direction.y,direction.z,shadowsActive?1:0);}
   hardBindForSubMesh(buffer){
-    const scene=this._material.getScene(),p=VILLAGE_DISTANCE_TONE,paint=scene.metadata?.cavePaintLighting,rm=scene.metadata?.v03Remaster;
-    const isCave=rm?.mapId==='witch-cave'||(paint&&!paint.disposed);
-    const startRatio=rm?.active&&!isCave?0.35:p.startRatio;
-    const start=Math.max(p.minimumStart,scene.fogStart*startRatio),end=Math.max(start+1,scene.fogEnd*p.endRatio);
+    const t=toneOf(this._material.getScene(),this._ground);
     // Retained/frozen LOD materials bind the CURRENT region, never the map in
     // which they were first loaded. CavePaint/FoW own all cave attenuation.
-    buffer.updateFloat4('villageFarTone',start,end,p.farFactor,paint&&!paint.disposed?0:1);
-    const clipStart=rm?.active&&Number.isFinite(rm.farClipStart)?rm.farClipStart:scene.fogStart;
-    const clipEnd=rm?.active&&Number.isFinite(rm.farClipEnd)?rm.farClipEnd:scene.fogEnd;
-    buffer.updateFloat2('villageFarClip',clipStart,Math.max(clipStart+1,clipEnd));
-    if(rm?.active){
-      const sun=this._ground?rm.groundTint:rm.sunTint,sh=this._ground?rm.groundShadowTint:rm.shadowTint;
-      // VillageGroundShade runs on StandardMaterial (sRGB), while VillageToonShade runs on
-      // PBRMaterial (linear -> gamma 1/2.2). Convert outdoor PBR sun/shadow tints to linear
-      // so rocks, trees and bushes match terrain brightness and color temperature across day/sunset/night.
-      const toLinear=!this._ground&&!isCave;
-      const sr=toLinear?Math.max(0,sun[0])**2.2:sun[0],sg=toLinear?Math.max(0,sun[1])**2.2:sun[1],sb=toLinear?Math.max(0,sun[2])**2.2:sun[2];
-      const hr=toLinear?Math.max(0,sh[0])**2.2:sh[0],hg=toLinear?Math.max(0,sh[1])**2.2:sh[1],hb=toLinear?Math.max(0,sh[2])**2.2:sh[2];
-      buffer.updateFloat4('villageRemasterSun',sr,sg,sb,rm.satBoost??1);
-      buffer.updateFloat4('villageRemasterShadow',hr,hg,hb,rm.topLift??0);
-      const fc=scene.fogColor;
-      const fr=fc?Math.max(0,fc.r)**2.2:.28,fg=fc?Math.max(0,fc.g)**2.2:.48,fb=fc?Math.max(0,fc.b)**2.2:.68;
-      buffer.updateFloat4('villageRemasterFog',fr,fg,fb,Math.min(.84,0.42+(rm.fogIntensity??0)*0.40+(rm.skyNight??0)*0.10));
-      const isForest=rm.mapId==='monster-forest';
-      const rockCool=isForest?Math.min(1,0.72+(rm.caveApproach??0)*0.28):0;
-      const isOutdoorRock=!this._ground&&!isCave&&this._material.metadata?.outdoorRockTone===true?1:0;
-      buffer.updateFloat4('villageRockStyle',isOutdoorRock,rockCool,this._ground?1:0,rm.rainIntensity??0);
-      if(toLinear){
-        const kind=this._material.metadata?.groundContactKind??(isOutdoorRock?'rock':null);
-        const nightLift=Math.max(0,Math.min(1,rm.skyNight??0))*0.92;
+    buffer.updateFloat4('villageFarTone',t.start,t.end,VILLAGE_DISTANCE_TONE.farFactor,t.far);
+    buffer.updateFloat2('villageFarClip',t.clipStart,t.clipEnd);
+    if(t.active){
+      buffer.updateFloat4('villageRemasterSun',t.sr,t.sg,t.sb,t.sat);
+      buffer.updateFloat4('villageRemasterShadow',t.hr,t.hg,t.hb,t.lift);
+      buffer.updateFloat4('villageRemasterFog',t.fr,t.fg,t.fb,t.fog);
+      const own=this._material.metadata,isOutdoorRock=!this._ground&&!t.isCave&&own?.outdoorRockTone===true?1:0;
+      buffer.updateFloat4('villageRockStyle',isOutdoorRock,t.rockCool,this._ground?1:0,t.rain);
+      if(t.toLinear){
+        const kind=own?.groundContactKind??(isOutdoorRock?'rock':null),nightLift=t.nightLift;
         if(kind==='rock')buffer.updateFloat4('villageGroundContact',0.78,0.54,0.28,nightLift);
         else if(kind==='tree')buffer.updateFloat4('villageGroundContact',1.05,0.52,0.26,nightLift);
         else if(kind==='plant')buffer.updateFloat4('villageGroundContact',0.52,0.56,0.34,nightLift);
@@ -58,12 +78,7 @@ export class VillageToonShade extends MaterialPluginBase {
       }else{
         buffer.updateFloat4('villageGroundContact',0,0,0,0);
       }
-      const fl=rm.fireflyLight;
-      if(!isCave&&fl&&fl[3]>0.001){
-        buffer.updateFloat4('villageFireflyLight',fl[0],fl[1],fl[2],fl[3]);
-      }else{
-        buffer.updateFloat4('villageFireflyLight',0,0,0,0);
-      }
+      buffer.updateFloat4('villageFireflyLight',t.f0,t.f1,t.f2,t.f3);
     }else{
       buffer.updateFloat4('villageRemasterSun',1,1,1,0);
       buffer.updateFloat4('villageRemasterShadow',.76,.76,.76,0);
@@ -93,12 +108,14 @@ export class VillageToonShade extends MaterialPluginBase {
         float villageCamDist=0.0;
         if(villageFarTone.w>0.5){
           villageCamDist=length(vPositionW-vEyePosition.xyz);
+          #ifndef MOONFOREST_SOLID
           float villageFarCoverage=1.0-smoothstep(villageFarClip.x,villageFarClip.y,villageCamDist);
           if(villageFarCoverage<0.999){
             vec2 villageFarPixel=mod(floor(gl_FragCoord.xy),4.0);
             float villageFarThreshold=(4.0*villageDistanceBayer2(mod(villageFarPixel,2.0))+villageDistanceBayer2(floor(villageFarPixel/2.0))+0.5)/16.0;
             if(villageFarCoverage<villageFarThreshold)discard;
           }
+          #endif
         }`,
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
       float villageFacing = dot(normalize(normalW), villageSun.xyz);
@@ -169,6 +186,9 @@ export class VillageToonShade extends MaterialPluginBase {
       }
       finalAmbient = vec3(0.0);
       finalEmissive = vec3(0.0);
+      #if defined(MOONFOREST_NO_GLINT) && defined(SPECULARTERM) && !defined(UNLIT)
+      finalSpecularScaled = vec3(0.0);
+      #endif
     `};
   }
 }

@@ -295,10 +295,17 @@ export class VillageGeometryStreaming {
       try{this.update(this.now());}finally{world.frameDiagnostics?.measure('sceneryGeometryMs',start??null);}
     });
   }
-  async initial(plan,{concurrency=1,onError=null}={}){
+  // ready(request) (0.4): resolves when the files of this model are in the store. Then what is there is built first, in the order of the plan.
+  async initial(plan,{concurrency=1,onError=null,ready=null}={}){
     const limit=Math.max(1,Math.floor(concurrency)||1);
-    if(limit<=1){for(const request of plan)if(!this.has(request))await this.load(request);return;}
+    if(limit<=1&&!ready){for(const request of plan)if(!this.has(request))await this.load(request);return;}
     const queue=plan.slice(),inFlightAssets=new Set(),active=new Set();let firstError=null;
+    const here=ready?new Set():null;let news=null,tell=null;
+    const wake=()=>{const go=tell;news=new Promise(resolve=>{tell=resolve;});go?.();};
+    if(ready){
+      wake();this.wakeInitial=wake;
+      for(const request of queue)Promise.resolve().then(()=>ready(request)).then(()=>{here.add(request);wake();},error=>{if(!firstError&&!this.disposed){firstError=error;try{onError?.(error);}catch{/* best-effort sibling abort */}}wake();});
+    }
     const launchNext=()=>{
       while(!firstError&&active.size<limit&&queue.length){
         let picked=-1;
@@ -306,6 +313,7 @@ export class VillageGeometryStreaming {
           const req=queue[i];
           if(inFlightAssets.has(req.id))continue;
           if(this.has(req)){queue.splice(i,1);i--;continue;}
+          if(here&&!here.has(req))continue;
           picked=i;break;
         }
         if(picked<0)break;
@@ -321,11 +329,13 @@ export class VillageGeometryStreaming {
         active.add(task);
       }
     };
-    while(!firstError&&(queue.length||active.size)){
+    while(!firstError&&!(here&&this.disposed)&&(queue.length||active.size)){
+      const next=news;
       launchNext();
-      if(!active.size)break;
-      await Promise.race(active);
+      if(!active.size&&!(here&&queue.length))break;
+      await Promise.race(here&&queue.length?[...active,next]:active);
     }
+    if(here)this.wakeInitial=null;
     if(active.size)await Promise.allSettled([...active]);
     if(firstError)throw firstError;
   }
@@ -414,5 +424,5 @@ export class VillageGeometryStreaming {
       console.warn('Village model stopped; no automatic retry.',request.id,request.level,error);
     }).finally(()=>{this.pending=null;this.stats.geometryPending=0;});
   }
-  dispose(){this.disposed=true;this.retryAt?.clear();this.settledAssets.clear();this.recordsByAsset=null;this.assets=null;this.world.scene.onAfterRenderObservable.remove(this.observer);}
+  dispose(){this.disposed=true;this.wakeInitial?.();this.retryAt?.clear();this.settledAssets.clear();this.recordsByAsset=null;this.assets=null;this.world.scene.onAfterRenderObservable.remove(this.observer);}
 }

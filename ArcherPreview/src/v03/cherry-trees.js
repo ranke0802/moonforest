@@ -28,8 +28,15 @@ import {shadowFadeAttribute} from '../village-shadow-fade.js';
 import {markStaticShadowCaster} from '../static-shadow-cache.js';
 import {CHERRY_SHADE} from './cherry-shade.js';
 import {CROWN_SHARE,crownShare,lensDepth,readLens} from '../crown-share.js';
+import {fastSwitch} from '../fast-switch.js';
 
 export const CHERRY_URL=new URL('./models/cherry.glb',import.meta.url);
+// A petal asks for the ground beneath it only when it can have come down to it since it last asked: it has sunk by so much, and nowhere round these trees does
+// the ground rise more than RISE metres on one (tests/v04-petal-ground.test.js). Beyond the village gate the 33 answers of a picture took 0.6 ms
+// (Node, 2026-12-30), now 0.03: a seventh of the questions, each in a third of the time (quickPlainsHeight). Off: ?fast-petals=0.
+export const RISE=8;
+let quick=fastSwitch('petals',value=>{quick=value;});
+export const petalsQuick=()=>quick;
 export const CHERRY_VIEW=Object.freeze({near:30,back:34,sort:.12,petals:44,range:17,fallen:24,brightness:1.5,crown:3.1,ghost:.22,shade:40,turn:.25,cast:32,castTouch:26,castBand:8});
 // m: the camera's view-projection; its last row gives the distance ahead of the eye. The whole tree has to be behind it.
 export function behindEye(m,row){return !!m&&row.x*m[3]+(row.y+4)*m[7]+row.z*m[11]+m[15]<-5*row.scale;}
@@ -118,7 +125,7 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   const n=rows.length*CHERRY_VIEW.fallen,data=new Float32Array(n*16);let i=0;
   for(const row of rows)for(let k=0;k<CHERRY_VIEW.fallen;k++){const a=random()*6.283,d=.5+Math.sqrt(random())*2.9*row.scale,x=row.x+Math.cos(a)*d,z=row.z+Math.sin(a)*d;Quaternion.RotationYawPitchRollToRef(random()*6.283,(random()-.5)*.5,(random()-.5)*.5,Q);Matrix.ComposeToRef(S.setAll(1+random()*.9),Q,P.copyFromFloats(x,ground(x,z)+.03,z),M);M.copyToArray(data,16*i++);}
   fallen=petalMesh('v04-cherry-fallen',scene,new Color3(.93,.72,.78));fallen.thinInstanceSetBuffer('matrix',data,16,true);fallen.alwaysSelectAsActiveMesh=true;fallen.setEnabled(rows.some(row=>row.how!==3));
-  petals=petalMesh('v04-cherry-petals',scene,new Color3(.98,.80,.85));drift=Array.from({length:CHERRY_VIEW.petals},()=>({x:0,y:-1,z:0,on:false,a:random()*6.283,b:random()*6.283,s:1+random()*.8,v:.5+random()*.5}));
+  petals=petalMesh('v04-cherry-petals',scene,new Color3(.98,.80,.85));drift=Array.from({length:CHERRY_VIEW.petals},()=>({x:0,y:-1,z:0,room:0,on:false,a:random()*6.283,b:random()*6.283,s:1+random()*.8,v:.5+random()*.5}));
   petals.thinInstanceSetBuffer('matrix',petalData,16,false);petals.thinInstanceCount=0;petals.alwaysSelectAsActiveMesh=true;petals.setEnabled(false);
  }
  const petalData=new Float32Array(CHERRY_VIEW.petals*16);
@@ -127,11 +134,12 @@ export function createCherryRoad({world,scene,places,season='bloom',random=Math.
   for(const p of drift){
    if(!p.on){
     // From the crown of a tree near what the camera looks at.
-    if(random()<dt*1.6){const row=rows[Math.floor(random()*rows.length)];if(Math.hypot(row.x-target.x,row.z-target.z)<CHERRY_VIEW.range){const a=random()*6.283,d=random()*2.4*row.scale;p.x=row.x+Math.cos(a)*d;p.z=row.z+Math.sin(a)*d;p.y=row.y+(2.6+random()*2.6)*row.scale;p.floor=row.y;p.on=true;}}
+    if(random()<dt*1.6){const row=rows[Math.floor(random()*rows.length)];if(Math.hypot(row.x-target.x,row.z-target.z)<CHERRY_VIEW.range){const a=random()*6.283,d=random()*2.4*row.scale;p.x=row.x+Math.cos(a)*d;p.z=row.z+Math.sin(a)*d;p.y=row.y+(2.6+random()*2.6)*row.scale;p.floor=row.y;p.room=0;p.on=true;}}
     continue;
    }
-   p.a+=dt*(1.3+p.v);p.b+=dt*(.9+p.v*1.4);p.y-=dt*(.42+.22*Math.sin(p.b));p.x+=dt*(.75+.35*Math.sin(p.a*.7));p.z+=dt*.45*Math.cos(p.b*.8);
-   if(p.y<p.floor-.6||p.y<ground(p.x,p.z)+.02){p.on=false;continue;}
+   p.a+=dt*(1.3+p.v);p.b+=dt*(.9+p.v*1.4);const sunk=dt*(.42+.22*Math.sin(p.b)),east=dt*(.75+.35*Math.sin(p.a*.7)),south=dt*.45*Math.cos(p.b*.8);p.y-=sunk;p.x+=east;p.z+=south;p.room-=sunk+RISE*(Math.abs(east)+Math.abs(south));
+   if(p.y<p.floor-.6){p.on=false;continue;}
+   if(!quick||!(p.room>0)){p.room=p.y-(ground(p.x,p.z)+.02);if(p.room<0){p.on=false;continue;}}
    Quaternion.RotationYawPitchRollToRef(p.a,Math.sin(p.b)*1.1,Math.cos(p.a*.9)*.9,Q);Matrix.ComposeToRef(S.setAll(p.s),Q,P.copyFromFloats(p.x,p.y,p.z),M);M.copyToArray(petalData,16*live++);
   }
   petals.thinInstanceCount=live;if(live)petals.thinInstanceBufferUpdated('matrix');if(petals.isEnabled(false)!==live>0)petals.setEnabled(live>0);

@@ -4,6 +4,7 @@ import {readMapManifest} from './map-manifests.js';
 import {MapLoadLifetime,mapLoadAbortError} from './map-load-lifetime.js';
 import {recoverMeshoptWorkerPool} from './meshopt-worker-supervisor.js';
 import {canPosedClone,posedClone} from './posed-bounds.js';
+import {releaseMonsterToon} from './monster-toon.js';
 
 export function instantiateBossModel(container, timings) {
   // Independent skeletons and animation targets; geometry/materials/textures stay shared.
@@ -189,7 +190,7 @@ export class BossModelLibrary {
   loadScoped(){return this.load();}
   dispose(){
     if(this.disposed)return;this.disposed=true;this.generation++;this.lifetime?.abort(mapLoadAbortError());
-    this.container?.dispose();this.container=null;
+    releaseMonsterToon(this.container?.materials);this.container?.dispose();this.container=null;
   }
   // Frees the loaded source while keeping the library usable: the next load()
   // reads it again (from the resource cache). 0.3 calls this for Elena when the
@@ -199,7 +200,7 @@ export class BossModelLibrary {
   release(){
     if(this.disposed||!this.container||(this.borrowedCount??0)>0)return false;
     this.generation++;this.lifetime?.abort(mapLoadAbortError());
-    this.container.dispose();this.container=null;this.pending=null;this.preloadOwners=null;
+    releaseMonsterToon(this.container.materials);this.container.dispose();this.container=null;this.pending=null;this.preloadOwners=null;
     this.releases=(this.releases??0)+1;return true;
   }
   async instantiate({preparation}={}) {

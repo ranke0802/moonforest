@@ -30,6 +30,20 @@ import {Color3} from '@babylonjs/core';
 const geometry=container=>container.meshes.filter(mesh=>mesh.getTotalVertices?.()>0);
 const clone=value=>structuredClone(value);
 
+/** The files of the near models of placed props, one promise for each kind (a kind that cannot be read names none). Also asked by the first download (authored-map-loader.js). */
+export function placedSources(instances,{catalog,baseUrl,world,readManifest=readMapManifest,signal,known=()=>false}){
+ const seen=new Set(),reads=[];
+ for(const instance of instances){
+  const key=instance.assetId+'@'+instance.assetVersion;if(seen.has(key)||known(key))continue;seen.add(key);
+  reads.push((async()=>{
+   const entry=placementCatalogAsset(catalog,instance.assetId,instance.assetVersion),url=new URL(entry.runtime.manifest,baseUrl);
+   const manifest=await readManifest(url,{signal}),config=manifest.assets?.[entry.runtime.assetKey];if(!config)return [];
+   const levels=config.geometryLod?villageLodSources(config,world.touchDevice,world.gameplayV03):config.lods?.length?config.lods:[{...config,level:0}];
+   return levels.find(row=>row.level===0)?.resources??[];
+  })().catch(()=>[]));
+ }
+ return reads;
+}
 export class AuthoredPlacementRuntime {
  constructor(world,{catalog,loadContainer=loadMapContainer,readManifest=readMapManifest,initialize=async()=>{await initializeVillageKtx2();await initializeVillageMeshopt();},onCommit=()=>{},limits={},baseUrl,publish=true}={}){
   this.world=world;this.scene=world.scene;this.mapId=world.mapId;this.ground=world.ground;this.catalog=catalog;this.loadContainer=loadContainer;this.readManifest=readManifest;this.initialize=initialize;this.onCommit=onCommit;
@@ -106,16 +120,7 @@ export class AuthoredPlacementRuntime {
  // Best effort: whatever fails here is met again by the loop, which reports it as before.
  async _warmSources(instances,generation){
   if(!this.world.gameplayV03||!this.world.prefetchResources)return;
-  const seen=new Set(),reads=[];
-  for(const instance of instances){
-   const key=this._key(instance);if(seen.has(key)||this.assets.has(key))continue;seen.add(key);
-   reads.push((async()=>{
-    const catalog=placementCatalogAsset(this.catalog,instance.assetId,instance.assetVersion),url=new URL(catalog.runtime.manifest,this.baseUrl);
-    const manifest=await this.readManifest(url,{signal:this.controller.signal}),config=manifest.assets?.[catalog.runtime.assetKey];if(!config)return [];
-    const levels=config.geometryLod?villageLodSources(config,this.world.touchDevice,this.world.gameplayV03):config.lods?.length?config.lods:[{...config,level:0}];
-    return levels.find(row=>row.level===0)?.resources??[];
-   })().catch(()=>[]));
-  }
+  const reads=placedSources(instances,{catalog:this.catalog,baseUrl:this.baseUrl,world:this.world,readManifest:this.readManifest,signal:this.controller.signal,known:key=>this.assets.has(key)});
   if(reads.length<2)return;
   const resources=[...new Set((await Promise.all(reads)).flat())];
   if(!resources.length||!this._current(generation))return;

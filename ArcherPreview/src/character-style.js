@@ -5,6 +5,7 @@ import {canvasCss} from './canvas-size.js';
 import {AIR_CODE,characterAir} from './character-air.js';
 import {AURA_CODE,auraPhase,auraStrength} from './character-aura.js';
 import {INK_FADE,inkScreenFade,inkScreenFadeEnabled} from './character-ink-shaders.js';
+import {fastOn} from './fast-switch.js';
 
 const scenes=new WeakMap(),surfacePlugins=new WeakMap(),inkPlugins=new WeakMap();
 // Master switch for every drawn interior line (material ink on the hero,
@@ -71,8 +72,15 @@ function creaseFade(mesh,engine){
   return inkScreenFade(CREASE_HEIGHT*(engine?canvasCss(engine).height||720:720)/(2*Math.tan(camera.fov/2)*Math.max(.1,distance)));
 }
 
+// Only foes are cut away in dots close before the eye, and only in first person (first-person-surface.js). The program of everybody else had that
+// `discard` too, and a program that may throw a pixel away costs the graphics chip more even where it never does (solid-scenery.js). So who is styled as
+// the hero, a villager or a thing on the ground gets a program without it. Should one of them be a foe one day, the first drawing that asks for the cut
+// brings it back. Off: ?fast-nearcut=0.
+export const NEAR_CUT='MOONFOREST_NEAR_CUT';
+const NEVER_CUT=new Set(['player','npc','drop']),spare=fastOn('nearcut');
+export const mayBeCut=group=>!spare||!NEVER_CUT.has(group);
 export class CharacterSurfaceStyle extends MaterialPluginBase{
-  constructor(material){super(material,'MoonforestCharacterStyle',335,{MOONFOREST_CHARACTER_STYLE:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
+  constructor(material,{cut=true}={}){super(material,'MoonforestCharacterStyle',335,{MOONFOREST_CHARACTER_STYLE:true,[NEAR_CUT]:cut},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestCharacterSurfaceStyle';}
   getUniforms(){return {ubo:[{name:'characterPaint',size:2,type:'vec2'},{name:'firstPersonNear',size:1,type:'float'},{name:'firstPersonFlash',size:1,type:'float'},{name:'characterAir',size:4,type:'vec4'},{name:'characterAura',size:2,type:'vec2'}],fragment:'uniform vec4 characterAir; uniform vec2 characterAura; uniform vec2 characterPaint; uniform float firstPersonNear; uniform float firstPersonFlash;'};}
   hardBindForSubMesh(buffer,scene,engine,subMesh){
@@ -82,13 +90,14 @@ export class CharacterSurfaceStyle extends MaterialPluginBase{
     // neutral on their approved surface; only adjustments add extra crease ink.
     const drawInterior=interiorLines&&style.internal&&!mesh.metadata?.exteriorInkOnly;
     const near=firstPersonCoverage(mesh);
+    if(near>0){const wrapper=subMesh._drawWrapper,defines=wrapper?.defines;if(defines?.[NEAR_CUT]===false){defines[NEAR_CUT]=true;defines.markAsUnprocessed();wrapper._wasPreviouslyReady=false;}}
     buffer.updateFloat4('characterAir',air[0],air[1],air[2],air[3]);
     buffer.updateFloat2('characterAura',auraStrength(mesh),auraPhase(mesh));
     buffer.updateFloat('firstPersonNear',near);
     buffer.updateFloat('firstPersonFlash',near&&!mesh.metadata?.elenaInlineFlash?(firstPersonFlashes.get(mesh)??0):0);
     buffer.updateFloat2('characterPaint',style.brightness/(boss?1.4:1),drawInterior?Math.max(0,style.internalStrength-(boss ? .26 : 0))*creaseFade(mesh,engine):0);
   }
-  getCustomCode(type){if(type!=='fragment')return null;return {CUSTOM_FRAGMENT_MAIN_BEGIN:firstPersonCut,CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:AURA_CODE+'\n    finalColor.rgb = mix(finalColor.rgb, vec3(1.0), firstPersonFlash);',CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
+  getCustomCode(type){if(type!=='fragment')return null;return {CUSTOM_FRAGMENT_MAIN_BEGIN:'\n#ifdef '+NEAR_CUT+'\n'+firstPersonCut+'\n#endif\n',CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:AURA_CODE+'\n    finalColor.rgb = mix(finalColor.rgb, vec3(1.0), firstPersonFlash);',CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:`
     float characterPaintFactor = characterPaint.x;
     if (characterPaint.y > 0.0) {
       float characterCrease = clamp(length(fwidth(normalW))*2.0,0.0,1.0);
@@ -154,6 +163,6 @@ export function applyCharacterSurfaceStyle(asset,group){
         mesh.metadata.characterInkNormalSign=direction<0?-1:1;
       }
       registerCharacterInk(mesh,group);
-    }else if(!surfacePlugins.has(material)){surfacePlugins.set(material,new CharacterSurfaceStyle(material));}
+    }else if(!surfacePlugins.has(material)){surfacePlugins.set(material,new CharacterSurfaceStyle(material,{cut:mayBeCut(group)}));}
   }
 }

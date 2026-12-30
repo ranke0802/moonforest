@@ -96,6 +96,7 @@ class TreeCoverage extends MaterialPluginBase {
         #endif
         float treeBayer2(vec2 p) { return 2.0 * mod(p.x + p.y, 2.0) + mod(p.y, 2.0); }`,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
+        #ifndef MOONFOREST_SOLID
         if (vTreeCoverage < 0.999) {
           vec2 p = mod(floor(gl_FragCoord.xy), 4.0);
           float threshold = (4.0 * treeBayer2(mod(p, 2.0)) + treeBayer2(floor(p / 2.0)) + 0.5) / 16.0;
@@ -105,7 +106,8 @@ class TreeCoverage extends MaterialPluginBase {
           #else
           if (vTreeCoverage < threshold) discard;
           #endif
-        }`,
+        }
+        #endif`,
     };
     return null;
   }

@@ -13,6 +13,7 @@ import {configureCharacterExteriorStencil} from './character-ink-stencil.js';
 import {orderCharacterInkAfterSurfaces,trimEmptyBoneSlots,trimEmptyBoneSlotsAsync} from './character-render-cost.js';
 import {prepareMourningCameraCulling,prepareMourningCameraCullingAsync} from './mourning-camera-culling.js';
 import {canPosedClone,posedClone} from './posed-bounds.js';
+import {quietly} from './quiet.js';
 import '@babylonjs/core/Shaders/ShadersInclude/bonesDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/bonesVertex.js';
 import '@babylonjs/core/Shaders/ShadersInclude/morphTargetsVertexGlobalDeclaration.js';
@@ -155,7 +156,7 @@ export function outlineMaterial(scene,exterior=false) {
   material.setFloat('hitFlash', 0);
   material.setFloat('firstPersonNear', 0);
   material.setFloat('caveFogActive', 0);
-  material.onBindObservable.add(mesh => {
+  material.onBindObservable.add(quietly(mesh => {
     const effect = readyShaderEffect(material._activeEffect??material.getEffect());
     if(!effect)return;
     effect.setFloat('firstPersonNear',firstPersonCoverage(mesh));
@@ -203,7 +204,7 @@ export function outlineMaterial(scene,exterior=false) {
     }
     if(painted){const projection=scene.getProjectionMatrix().m;effect.setFloat2('mourningDepthBias',projection[15]===0?mesh.metadata.inkGap??PAINTED_INK_GAP:0,-projection[14]);}
     effect?.setFloat('hitFlash', !caveWitch&&source&&(source.renderOverlay||source.metadata?.elenaInlineFlash) ? Math.max(0,source.overlayAlpha) : 0); // below zero: her veins (elena-style.js), not a flash
-  });
+  }));
   cache.set(exterior, material);
   return material;
 }

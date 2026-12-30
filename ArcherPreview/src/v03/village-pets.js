@@ -9,6 +9,8 @@ import {createBossPreparation,preparationCovered} from '../boss-preparation.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {loadOwnedModel} from './owned-model.js';
 import {PET_MODELS} from './village-pet-assets.js';
+import {figureHeight,lightenCast} from './cast-lighter.js';
+import {fastOn} from '../fast-switch.js';
 import {closeCracks} from './net-cracks.js';
 import {blockBodies} from './body-block.js';
 import {createPetPose,petState} from './pet-pose.js';
@@ -100,7 +102,7 @@ async function loadVisual(scene,url,id,signal,shadows=null){
     const clips=new Map(owner.animationGroups.map(g=>[g.name,g])),body=createPetPose({root,nodes:owner.transformNodes,clips});
     let current,sleepClip=null,sleepFrame=0,sleepTime=0;
     return {
-      root,body,
+      root,body,meshes:owner.meshes,
       // Somebody is with it, or it is with somebody (pet-pose.js). pose() takes it over again.
       act(state,dt){current?.stop();current=null;sleepClip=null;body.apply(state,dt);},
       pose(x,y,z,yaw,walking,speed,visible,clock=0){
@@ -235,7 +237,7 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
     const to=outside?p.goal:p.home,gap=Math.hypot(to.x-p.x,to.z-p.z);p.speed+=(ERRAND*1.4-p.speed)*Math.min(1,dt*5);const came=stride(p,to,p.speed*dt,dt);p.stuck=came<p.speed*dt*.25?p.stuck+dt:0;
     const far=Math.hypot(p.x-playerX,p.z-playerZ),unseen=far>4&&!seen(p.x,p.z);
     if(outside?unseen&&far>6||far>HIDE_RADIUS||p.stuck>4:gap<.4||unseen&&(far>9||p.stuck>2)){
-      if(outside){p.mode='gone';p.hidden=true;p.visual.dispose();p.visual=null;return;}
+      if(outside){p.mode='gone';p.hidden=true;leave(p);return;}
       if(gap>=.4){p.x=p.home.x;p.z=p.home.z;}p.mode='home';p.target=null;p.wait=restOf(p);p.hidden=false;p.y=terrain(p.x,p.z);p.sit=p.fly=0;p.visual.pose(p.x,p.y,p.z,p.yaw,false,1,true,clock);p.walking=false;return;
     }
     dress(p,dt,dt>0?came/dt:0,true);
@@ -315,6 +317,14 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
       if(p.mode==='home'&&p.hidden&&p.visual&&(p.x-playerX)**2+(p.z-playerZ)**2<=HIDE_RADIUS**2&&!view.hidden(p.x,p.y+.5,p.z,1.3))advance(p,false);
     }
   });
+  // 7,000 to 10,000 triangles each, drawn three times (body, ink, shadow), at the size of a thumb most of the time: from seven metres on, and in the sun's
+  // map, the copies the villagers have (cast-lighter.js; a third of a pixel, a sixth of a point of that map). ?fast-lighter=0 turns them off.
+  function lighten(visual,id){
+    const bodies=visual.meshes?.filter(mesh=>mesh.getTotalVertices?.()&&!isRuntimeOutline(mesh));if(!bodies?.length||!fastOn('lighter'))return null;
+    const height=figureHeight(visual.root,bodies);return height>.05?lightenCast(world,{encounter:{asset:{meshes:visual.meshes},actor:visual.root}},height,{key:'pet-'+id,cull:false}):null;
+  }
+  // The copies lie on the model's own buffers: they go first.
+  function leave(p){p.lighter?.dispose();p.lighter=null;p.visual?.dispose();p.visual=null;}
   // One pet's model, hidden at its home. One at a time (pending).
   function bring(p){
     if(!p.anchored&&p.mode==='home'){
@@ -326,7 +336,7 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
     return Promise.resolve().then(()=>disposed?null:load(world.scene,models[p.config.id],p.config.id,visit.signal,world.shadows??null)).then(visual=>{
       if(!visual)return;
       if(disposed){visual.dispose();return;}
-      p.visual=visual;p.lastUpdate=clock;p.nextCheck=0;
+      p.visual=visual;p.lastUpdate=clock;p.nextCheck=0;p.lighter=lighten(visual,p.config.id);
       p.y=world.terrain?.heightAt?.(p.x,p.z)??0;
       p.hidden=true;p.state.visible=false;if(p.mode==='with')p.unseen=true;
       visual.pose(p.x,p.y,p.z,p.yaw,false,1,false);
@@ -401,7 +411,7 @@ export function createVillagePets(world,{models=PET_MODELS,load=loadVisual,view=
     dispose(){
       if(disposed)return;
       disposed=true;visit.abort();if(observer)draw.remove(observer);
-      for(const p of residents){p.visual?.dispose();p.visual=null;}
+      for(const p of residents)leave(p);
     }
   };
 }

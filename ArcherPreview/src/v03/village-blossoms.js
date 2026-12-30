@@ -4,8 +4,8 @@
 // the same light of the hour (cherry-trees.js). They come a moment after the village, not under its loading veil, and are out of
 // anybody's reach: beyond the portal nobody walks, so they stop nobody and throw no shadow.
 // [x, z, height of the ground, yaw, scale] in the village; tests/v04-village-blossoms.test.js holds them to cherry-layout.js.
-import {createCherryRoad} from './cherry-trees.js';
-import {greatPlainsHeight} from '../great-plains-terrain.js';
+import {createCherryRoad,petalsQuick} from './cherry-trees.js';
+import {greatPlainsHeight,quickPlainsHeight} from '../great-plains-terrain.js';
 import {villageToPlains} from '../village-plains-boundary.js';
 import {sceneryFeatureEnabled} from './scenery-diagnostics.js';
 export const VILLAGE_BLOSSOMS=Object.freeze([
@@ -18,7 +18,7 @@ export const VILLAGE_BLOSSOMS=Object.freeze([
  [-13.565,154.239,-0.108,-0.935,1.109],
 ].map(([x,z,y,yaw,scale],i)=>Object.freeze({id:'v04-vista-cherry-'+i,x,z,y,yaw,scale})));
 export const BLOSSOMS_AFTER=3; // seconds of play in the village, or at once for who stands in its northern half
-const ground=(x,z)=>{const p=villageToPlains({x,z});return greatPlainsHeight(p.x,p.z);};
+const ground=(x,z)=>{const p=villageToPlains({x,z});return (petalsQuick()?quickPlainsHeight:greatPlainsHeight)(p.x,p.z);};
 export function createVillageBlossoms({world,scene,season='bloom',day,told,make=createCherryRoad}){
  let road=null,left=BLOSSOMS_AFTER,disposed=!sceneryFeatureEnabled(world,'vista'); // ?vista=0: none of the plains
  return {

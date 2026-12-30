@@ -1017,7 +1017,10 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
     shatterDom?.remove();
     shatterDom = null;
     if (mirror) {
+      // Babylon 9.31 takes the mirror off the scene first and then looks for the scene to take its listener off: that one stayed, and the mirror with it.
+      const listener = mirror._imageProcessingConfigChangeObserver;
       try { mirror.dispose(); } catch { /* ignore */ }
+      if (listener) scene.imageProcessingConfiguration?.onUpdateParameters.remove(listener);
       mirror = null;
     }
     if (fallbackMirrorTex) {

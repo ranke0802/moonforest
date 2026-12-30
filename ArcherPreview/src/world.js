@@ -1,4 +1,7 @@
 import {installSolidFade} from './solid-fade.js';
+import {installSolidScenery} from './solid-scenery.js';
+import {installLateClear} from './late-clear.js';
+import {installDepthOnly} from './shadow-depth-only.js';
 import {groundManifestOf} from './ground-manifest.js';
 import { ArcRotateCamera, Color3, Color4, DirectionalLight, DynamicTexture, HemisphericLight, MeshBuilder, Scene, ShadowGenerator, StandardMaterial, Vector3 } from '@babylonjs/core';
 import { ArenaNavigation } from './navigation.js';
@@ -96,6 +99,8 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   setWorldCharacter(plains?'warrior-plains':cave?'warrior-v5':forest?'warrior-v4':village?'warrior-v3':'archer');
   const scene = new Scene(engine);
   installSolidFade(scene);
+  if(gameplayV03&&village)installSolidScenery(scene);
+  if(gameplayV03)installLateClear(scene);
   // Input uses our joystick/camera router and analytic combat shapes, never mesh picking.
   scene.skipPointerMovePicking = scene.skipPointerDownPicking = scene.skipPointerUpPicking = true;
   // Babylon releases capture on any mouse button release, including during a
@@ -134,6 +139,7 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   shadows.filteringQuality = (touchDevice || lowShadow) ? ShadowGenerator.QUALITY_LOW : ShadowGenerator.QUALITY_MEDIUM;
   shadows.bias = .0008; shadows.normalBias = .02;
   shadows.setDarkness(.35);
+  if(gameplayV03)installDepthOnly(shadows);
   // 0.3: the per-caster readiness check is remembered between frames (shadow-ready-cache.js).
   if(gameplayV03&&shadowReadyCacheAllowed())installShadowReadyCache(shadows,{scene});
   const lighting=new SceneLighting(scene,{ambient,key,rim,shadows,touchDevice,lowShadow,village,gameplayV03});

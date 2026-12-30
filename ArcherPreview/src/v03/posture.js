@@ -127,6 +127,8 @@ function legTurns(s,leg,hips,out){
 export function standWell(asset,options){return atOnce(clipByClip(asset,options));}
 export function standWellInTurn(asset,options,pause){return inTurn(clipByClip(asset,options),pause);}
 const SECONDS=1/12,done=new WeakSet();
+/** This body's clips came back as they were written down (kept-clips.js): they are not laid anew again. */
+export function noteStood(asset,{id=null,spec=POSTURES[id]}={}){const mark=spec&&asset.animationGroups.find(group=>group.name===(spec.idle??'Idle_Stand'))?.targetedAnimations[0]?.animation;if(mark)done.add(mark);}
 function* clipByClip(asset,{id=null,root=null,tall=1.75,on=postureOn(),spec=POSTURES[id]}={}){
  if(!on||!spec||!root||!asset?.animationGroups?.length)return null;
  const groups=new Map(asset.animationGroups.map(group=>[group.name,group])),idle=groups.get(spec.idle??'Idle_Stand');if(!idle)return null;const mark=idle.targetedAnimations[0]?.animation;if(!mark||done.has(mark))return null;

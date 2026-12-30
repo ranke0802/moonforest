@@ -17,7 +17,7 @@ import {SWORD_COMBAT_LENGTH_SCALE,createWarriorScabbard} from '../warrior-scabba
 import {createSwordTrailV03} from '../sword-trail-v03.js';
 import {createHeroBlink} from '../hero-blink.js';
 import {dressHeroHead} from '../hero-head.js';
-import {careForClips} from '../joint-care.js';
+import {careForClips} from '../joint-care.js';import {careOnce,clipKey,keptClips} from '../kept-clips.js';
 import {bonesOf} from '../joint-settle.js';
 
 const short=name=>String(name??'').replace(/^.* /,'');
@@ -25,11 +25,12 @@ const short=name=>String(name??'').replace(/^.* /,'');
 // visible: the whole warrior stands there, painted and inked as ever (party-rival.js: Rika at the cave's heart).
 export async function createPartyFencer({scene,world=null,visible=false,home=null,base,isCurrent=()=>true,trails=()=>true,load=LoadAssetContainerAsync,fetchJson=url=>fetch(url).then(response=>{if(!response.ok)throw new Error('fencer '+response.status);return response.json();})}){
  const config=await fetchJson(new URL('warrior-v3-mobile2k.json',base));
+ const laid=visible?keptClips().read(clipKey('warrior-v3',config.model)):null;
  const container=await load(new URL(config.model,base).href,scene,visible?{}:{pluginOptions:{gltf:{skipMaterials:true}}});
  const drop=()=>{try{container.dispose();}catch{/* gone with the scene */}};
  if(scene.isDisposed||!isCurrent()){drop();return null;}
  container.addAllToScene();for(const group of container.animationGroups)group.stop();
- if(visible){await dressHeroHead({scene,container});if(scene.isDisposed||!isCurrent()){drop();return null;}}
+ let written=null;if(visible){await dressHeroHead({scene,container});written=await laid;if(scene.isDisposed||!isCurrent()){drop();return null;}}
  const root=new TransformNode('v03-party-fencer',scene);
  for(const node of new Set([...container.meshes,...container.transformNodes]))if(!node.parent)node.parent=root;
  configurePlayerSize(root,config,{warrior:true});
@@ -41,7 +42,7 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
  else for(const mesh of [...container.meshes]){mesh.isVisible=false;mesh.isPickable=false;mesh.layerMask=0;mesh.receiveShadows=false;}
  if(!visible)for(const mesh of container.meshes.filter(row=>row.skeleton)){for(const child of [...mesh.getChildren()])child.parent=mesh.parent;mesh.skeleton=null;mesh.geometry?.dispose?.();}
  const names={idle:config.animations.idle,...(visible?{dodge:config.animations.dodge}:{})};
- if(visible)careForClips(container,{id:'warrior-v3',scene});
+ if(visible){const key=clipKey('warrior-v3',config.model);careOnce(container,{id:'warrior-v3',scene},{key,written});}
  const animator=new CharacterAnimator(container.animationGroups,names,{bindingCacheSize:1,prewarmBindings:true});animator.transition('idle',{clipTime:0,loop:true});animator.update(0);
  const nodes=[...container.transformNodes,...container.meshes],find=name=>nodes.find(node=>short(node.name)===name)??null,sword=find('Golden_Oathblade');
  // Where the blade sits in the hand: her own sword's place in combat, on this skeleton's joint.

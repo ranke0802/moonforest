@@ -81,13 +81,28 @@ if(caveCliff>.001){
 #endif
 `;
 export class CaveSurfaceShade extends MaterialPluginBase {
- constructor(material,{ground=false,camera=null,openVista=false}={}){super(material,ground?'CaveGroundMood':'CaveRockMood',325,{MOONFOREST_CAVE_SURFACE:true,MOONFOREST_CAVE_SURFACE_GROUND:ground},true,true);this.doNotSerialize=true;this.ground=ground;this.camera=camera;this.openVista=!!openVista;this.active=true;}
+ constructor(material,{ground=false,camera=null,openVista=false}={}){super(material,ground?'CaveGroundMood':'CaveRockMood',325,{MOONFOREST_CAVE_SURFACE:true,MOONFOREST_CAVE_SURFACE_GROUND:ground,MOONFOREST_CAVE_CUTAWAY:!openVista},true,true);this.doNotSerialize=true;this.ground=ground;this.camera=camera;this.openVista=!!openVista;this.active=true;}
  getClassName(){return 'MoonforestCaveSurfaceShade';}
  getUniforms(){return {ubo:[{name:'caveMoodActive',size:1,type:'float'},{name:'caveCutawayActive',size:1,type:'float'},{name:'caveRockTone',size:1,type:'float'},{name:'caveRockPaintedWeight',size:1,type:'float'},{name:'caveLegacyLabClip',size:1,type:'float'},{name:'caveLaboratoryRect',size:4,type:'vec4'},{name:'caveEye',size:3,type:'vec3'},{name:'caveFocus',size:3,type:'vec3'},{name:'cavePlayerView',size:4,type:'vec4'},{name:'caveBossView',size:4,type:'vec4'}],fragment:'uniform float caveMoodActive;uniform float caveCutawayActive;uniform float caveRockTone;uniform float caveRockPaintedWeight;uniform float caveLegacyLabClip;uniform vec4 caveLaboratoryRect;uniform vec3 caveEye;uniform vec3 caveFocus;uniform vec4 cavePlayerView;uniform vec4 caveBossView;'};}
  bindForSubMesh(buffer){buffer.updateFloat('caveMoodActive',this.active?1:0);buffer.updateFloat('caveCutawayActive',this.active&&!this.openVista?1:0);buffer.updateFloat('caveRockTone',this._material.metadata?.caveRockTone?1:0);buffer.updateFloat('caveRockPaintedWeight',this._material.metadata?.caveRockPaletteOnly?0:CAVE_ROCK_UV_DETAIL);const clip=this.active&&activeLaboratoryClip(this._material.getScene(),this._material),rect=clip?.bounds;buffer.updateFloat('caveLegacyLabClip',clip?1:0);buffer.updateFloat4('caveLaboratoryRect',rect?.minX??0,rect?.minZ??0,rect?.maxX??0,rect?.maxZ??0);if(this.camera){buffer.updateVector3('caveEye',this.camera.globalPosition);buffer.updateVector3('caveFocus',this.camera.target);}const fog=this._material.getScene().metadata?.caveFogRuntime,p=fog?.playerView,b=fog?.bossView;buffer.updateFloat4('cavePlayerView',p?.x??0,p?.y??0,p?.z??0,p?.w??0);buffer.updateFloat4('caveBossView',b?.x??0,b?.y??0,b?.z??0,b?.w??0);}
+ // May a pixel of a piece standing here be cut away? solid-scenery.js asks before it draws the piece with the program that cannot (MOONFOREST_SOLID).
+ cuts(centre,radius){
+  if(!this.active)return false;if(!this.openVista)return true;
+  const b=activeLaboratoryClip(this._material.getScene(),this._material)?.bounds;
+  return !!b&&centre._x+radius>=b.minX&&centre._x-radius<=b.maxX&&centre._z+radius>=b.minZ&&centre._z-radius<=b.maxZ;
+ }
  getCustomCode(type){
   if(type!=='fragment')return null;
-  const common={CUSTOM_FRAGMENT_DEFINITIONS:CAVE_VIEW_GLSL+CAVE_ROCK_GLSL+CAVE_LABORATORY_CLIP_GLSL,CUSTOM_FRAGMENT_MAIN_BEGIN:'if(caveLaboratoryClip(vPositionW,caveLegacyLabClip,caveLaboratoryRect))discard;'+(this.ground?`\n#ifdef NORMAL\nif(caveMoodActive>.5 && caveCutawayActive>.5 && caveTerrainCutaway(vPositionW,vNormalW,caveEye,caveFocus))discard;\n#endif\n`:'if(caveMoodActive>.5 && caveCutawayActive>.5 && caveForegroundCutaway(vPositionW,caveEye,caveFocus))discard;')};
+  // `discard` costs the graphics chip dearly even where it never happens (solid-scenery.js), so it stands only where something can be cut: the views of
+  // 0.2 (openVista false), and in 0.4 the two old rock shapes (caveLegacyLaboratoryClip) where the new laboratory stands. Never the floor of 0.4.
+  const common={CUSTOM_FRAGMENT_DEFINITIONS:CAVE_VIEW_GLSL+CAVE_ROCK_GLSL+CAVE_LABORATORY_CLIP_GLSL,CUSTOM_FRAGMENT_MAIN_BEGIN:`
+#if !defined(MOONFOREST_SOLID) && (defined(MOONFOREST_CAVE_CUTAWAY) || !defined(MOONFOREST_CAVE_SURFACE_GROUND))
+if(caveLaboratoryClip(vPositionW,caveLegacyLabClip,caveLaboratoryRect))discard;
+#endif
+#if !defined(MOONFOREST_SOLID) && defined(MOONFOREST_CAVE_CUTAWAY)
+`+(this.ground?`#ifdef NORMAL\nif(caveMoodActive>.5 && caveCutawayActive>.5 && caveTerrainCutaway(vPositionW,vNormalW,caveEye,caveFocus))discard;\n#endif`:'if(caveMoodActive>.5 && caveCutawayActive>.5 && caveForegroundCutaway(vPositionW,caveEye,caveFocus))discard;')+`
+#endif
+`};
   // Babylon discovers hook names inside the base constructor, before ground
   // is assigned. Register both names so the floor works even before another
   // floor plugin is added during asynchronous texture loading.

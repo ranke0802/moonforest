@@ -62,6 +62,8 @@ export function safeRoadArrival(world,position,radius,limitFor){
  throw Error('지역 경계에서 안전한 도착 위치를 찾지 못했습니다.');
 }
 const key='moonforest-map-travel-v1';
+/** Whether somebody is on the way (the page was opened by a road): his place is known only when the travel is read. */
+export const travelWaiting=storage=>{try{return !!storage?.getItem(key);}catch{return true;}};
 export function consumeTravel(storage,character,now=Date.now()){
   try{
     const raw=storage?.getItem(key);storage?.removeItem(key);if(!raw)return null;

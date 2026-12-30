@@ -29,6 +29,8 @@ import {Animation} from '@babylonjs/core/Animations/animation.js';
 import {AnimationGroup} from '@babylonjs/core/Animations/animationGroup.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {asItCame,careForClips} from './joint-care.js';
+import {careOnce,clipKey,keptClips} from './kept-clips.js';
+import {packAnimationGroup} from '../animation-packing.js';
 
 export const WARRIOR_JUMP_SOURCE='867a628605740bc662fc1bb7b1c35e5f7ac594c5405737d62d47cae3872c5aab';
 export const WARRIOR_JUMP_BASE_CLIP='Idle_02';
@@ -109,15 +111,16 @@ export function installWarriorJumpClips(container,data,{model=null}={}){
    groups[clip.name]=group;durations[clip.name]=clip.duration;
   }
  }catch(error){for(const group of added)group.dispose();throw error;}
- for(const group of added)container.animationGroups.push(group);
+ for(const group of added){packAnimationGroup(group);container.animationGroups.push(group);} // their keys in number arrays, as every loaded clip's (animation-packing.js)
  const result={groups,animations:WARRIOR_JUMP_ANIMATIONS,durations};
  installed.set(container,result);
  return result;
 }
 
-/** Loads the data (cached) and installs the clips into the container. */
-export async function prepareWarriorJumpClips(container,options){
- const made=installWarriorJumpClips(container,await loadWarriorJumpClipData(),options);
- try{careForClips(container,{id:'warrior-v3',keep:/^Left/});}catch(error){console.warn('[jump clips] joints',error);}
+/** Loads the data (cached) and installs the clips into the container. file: the model's file, under whose name the joints put right are kept (kept-clips.js). */
+export async function prepareWarriorJumpClips(container,{file=null,...options}={}){
+ const key=file&&clipKey('warrior-v3-jump',file),written=key?keptClips().read(key):null;
+ const made=installWarriorJumpClips(container,await loadWarriorJumpClipData(),options),care={id:'warrior-v3',keep:/^Left/};
+ try{if(key)careOnce(container,care,{key,written:await written});else careForClips(container,care);}catch(error){console.warn('[jump clips] joints',error);}
  return made;
 }

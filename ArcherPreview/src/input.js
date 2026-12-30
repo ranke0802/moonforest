@@ -120,7 +120,7 @@ export class PlaygroundInput {
       this.joystick.style.top = `${e.clientY - box.top}px`;
       this.joystick.hidden = false;
       this.hint.style.opacity = 0;
-      this.moveStick(e);
+      this.moveStick(e); this.showStick();
     } else {
       this.cameraPointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, button: e.button });
       this.gesture = this.measureGesture();
@@ -187,7 +187,15 @@ export class PlaygroundInput {
     else if(Math.hypot(this.stickIntent.x,this.stickIntent.y)<=.08||Math.hypot(v.x-this.stickIntent.x,v.y-this.stickIntent.y)>.25){
       this.stickIntent={x:v.x,y:v.y};this.callbacks.move?.();
     }
-    this.knob.style.transform = `translate(${v.knobX}px,${v.knobY}px)`;
+    this.knobX = v.knobX; this.knobY = v.knobY; this.knobMoved = true;
+    // 0.4 (callbacks.knobWithPicture): the knob goes with the game's next picture (showStick). A phone reports a finger up to 120 times a second, and each
+    // time the whole page was put together anew for a knob that lies under the thumb, twice for one picture of the world it steers.
+    if (!this.callbacks.knobWithPicture) this.showStick();
+  }
+  // Called once per picture (main.js), and at once when the stick appears.
+  showStick() {
+    if (!this.knobMoved) return;
+    this.knobMoved = false; this.knob.style.transform = `translate(${this.knobX}px,${this.knobY}px)`;
   }
   pointerUp(e) {
     // Some browsers also drop capture when one button of a chord is released.

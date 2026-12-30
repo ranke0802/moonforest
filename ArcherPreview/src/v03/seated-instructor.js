@@ -12,16 +12,19 @@ import {prepareModelShaders} from '../boss-shader-warmup.js';
 import {createBossPreparation} from '../boss-preparation.js';
 import {createCastLife} from './cast-life.js';
 import {createEyes} from './eye-line.js';
+import {figureHeight,lightenCast} from './cast-lighter.js';
+import {isRuntimeOutline} from '../character-outlines.js';
+import {fastOn} from '../fast-switch.js';
 
 // He looks about when there is nobody to look at; his eyes are his own otherwise (look() below).
 const ALONE=Object.freeze({look:true,breath:1}),SEES=Object.freeze({look:false,breath:1});
 
 // His chair and prostheses stay planted. Only the upper body can gesture.
 // Skinning has five joints; out of view the scene observer pauses sampling.
-export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis.document?.baseURI) {
+export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis.document?.baseURI,world=null) {
  const root=new TransformNode('v03-seated-instructor',scene);
  let owned=null,disposed=false,life=null,observer=null,current=null,talking=false;
- let lastCheck=0,visible=true;
+ let lastCheck=0,visible=true,lighter=null;
  const groups=new Map();
  let target=null,onlooker=null,head=null,sampled=null,yaw=0,pitch=0;
  const seen=new Vector3();let sees=null;
@@ -95,6 +98,8 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   catch(error){if(!disposed&&error?.name!=='AbortError')console.warn('[MoonForest 0.4] seated instructor shaders were not prepared',error);}
   life=await createCastLife({scene,key:his,asset,root,alive:()=>!disposed});life?.lead();
   if(disposed){life?.dispose();life=null;return;}
+  // 58,000 triangles with his ink, a dozen steps from the training ground: from seven metres on the lighter copies everybody else has (cast-lighter.js; ?fast-lighter=0).
+  if(world&&fastOn('lighter')){const bodies=asset.meshes.filter(mesh=>mesh.getTotalVertices?.()&&!isRuntimeOutline(mesh)),height=bodies.length?figureHeight(root,bodies):0;if(height>.3)lighter=lightenCast(world,{encounter:{asset,actor:root}},height,{key:his,cull:false});}
   play();
   observer=scene.onBeforeRenderObservable.add(()=>{
    const now=performance.now();
@@ -120,6 +125,6 @@ export function createSeatedInstructor(scene,load=loadOwnedModel,base=globalThis
   eyes(out){sees??=life?.eyes??(owned?createEyes(owned.transformNodes,his):null);if(!sees)return false;sees.at(out);return true;},
   // Speaks: the mouth moves for so many seconds (living-face.js); 0: is silent.
   speak(seconds,mood=null,text=null){life?.speak(seconds,mood,text);},
-  dispose(){disposed=true;life?.dispose();life=null;if(observer)scene.onBeforeRenderObservable.remove(observer);target=onlooker=null;owned?.dispose();sampled?.dispose();groups.clear();root.dispose();}
+  dispose(){disposed=true;lighter?.dispose();lighter=null;life?.dispose();life=null;if(observer)scene.onBeforeRenderObservable.remove(observer);target=onlooker=null;owned?.dispose();sampled?.dispose();groups.clear();root.dispose();}
  };
 }

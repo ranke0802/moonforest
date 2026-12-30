@@ -4,6 +4,9 @@ import manifest from '../public/assets/map-loading-art.json' with {type:'json'};
 // from image display: visiting one map must not decode the other three images.
 export const loadingArtResources=Object.freeze([...manifest.resources]);
 
+/** The picture of one map, as the plan names it (0.4: the pictures of the other maps come after the menu). */
+export const loadingArtPath=mapId=>manifest.artworks[mapId]?.url??null;
+
 // Static metadata is available before any scene/model request. Resolve from the
 // app document rather than the JS chunk directory, including nested deployments.
 export function loadingArtFor(character){

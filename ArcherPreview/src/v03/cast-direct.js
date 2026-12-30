@@ -26,9 +26,10 @@ import {initializeVillageKtx2} from '../village-ktx2.js';
 import {mapLoadAbortError} from '../map-load-lifetime.js';
 import {loadOwnedModel} from './owned-model.js';
 import {FALLEN_ELENA,newFallen} from './fallen-elena.js';
-import {careForClipsInTurn} from './joint-care.js';
-import {standWellInTurn} from './posture.js';
-import {closeStanceInTurn} from './elena-stance.js';
+import {careForClipsInTurn,noteCared} from './joint-care.js';
+import {noteStood,standWellInTurn} from './posture.js';
+import {closeStanceInTurn,noteClosed} from './elena-stance.js';
+import {clipKey,keptClips,layClips,noteClips,writeClips} from './kept-clips.js';
 
 // The residents' painted look (cast-catalog.js, blacksmith npc.look).
 const RESIDENT_LOOK=Object.freeze({toon:true,pbr:false,outline:true,outlinePixels:.4,interior:true,interiorStrength:.25,brightness:1.2});
@@ -125,7 +126,7 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    release();removed=false;
    job=createBossPreparation({label:'cast',scene,isCurrent:()=>!removed&&!scene.isDisposed});
    await initializeDecoders();job.check();
-   const head2=newHeads()?spec.head2:null,model=await load(scene,bodyOf(head2)??spec.url??await assetUrl(spec.file),{signal:job.signal});
+   const head2=newHeads()?spec.head2:null,address=bodyOf(head2)??spec.url??await assetUrl(spec.file),store=keptClips(),key=clipKey(spec.id,address),laid=store.on?store.read(key):null,model=await load(scene,address,{signal:job.signal});
    if(removed||scene.isDisposed){model.dispose();throw mapLoadAbortError();}
    asset=model;root=new TransformNode(instanceId,scene);root.setEnabled(false);root.position.copyFromFloats(...position);
    root.rotationQuaternion=root.rotationQuaternion??root.rotation.toQuaternion();root.rotationQuaternion.copyFromFloats(...rotation);root.scaling.setAll(scale);
@@ -149,12 +150,15 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    const clipDurations={};
    for(const group of model.animationGroups){const own=spec.clips?.[group.name];if(own)group.name=own;}
    // How they stand and talk (posture.js), before anything else reads the clips.
-   await standWellInTurn(model,{id:spec.id,root,tall:spec.height},()=>job.pause());job.check();
+   // All of it was written down the last time (kept-clips.js): laid in as it was, or worked out and written down.
+   const written=laid?await job.wait(laid):null;let kept=false,before=null;if(written){await job.step('kept-clips',()=>{kept=layClips(model,written);});if(kept){noteStood(model,{id:spec.id});noteCared(model);if(/elena/.test(spec.id))noteClosed(model);}}
+   if(!kept){if(store.on)before=noteClips(model);await standWellInTurn(model,{id:spec.id,root,tall:spec.height},()=>job.pause());job.check();}
    for(const group of model.animationGroups){const fps=group.targetedAnimations[0]?.animation.framePerSecond||60;clipDurations[group.name]=(group.to-group.from)/fps;}
    // Elbows, wrists and shoulders of its clips, once (joint-care.js).
-   await careForClipsInTurn(model,{id:spec.id,scene},()=>job.pause());job.check();
+   if(!kept){await careForClipsInTurn(model,{id:spec.id,scene},()=>job.pause());job.check();}
    // Elena casts with her feet under her (elena-stance.js).
-   if(/elena/.test(spec.id)){await closeStanceInTurn(model,()=>job.pause());job.check();}
+   if(!kept&&/elena/.test(spec.id)){await closeStanceInTurn(model,()=>job.pause());job.check();}
+   if(before)await job.step('write-clips',()=>{const buffer=writeClips(model,before);before=null;if(buffer)void store.write(key,buffer);});
    const encounter={actor:root,asset:model,config:{animations:{idle:IDLE},...(hold?.npcMotionAnchor?{npc:{rootMotion:'in-place'}}:{})},...hold},sampler=createCinematicPoseSampler(encounter);
    const first=clipDurations[clipId]?clipId:clipDurations[IDLE]?IDLE:null;
    if(first)sampler.sample([{clipId:first,time:0,weight:1}],0);

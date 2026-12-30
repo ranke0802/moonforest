@@ -7,6 +7,7 @@ import {prepareMapMaterials} from './map-shader-cache.js';
 import {CAVE_VIEW_GLSL,CAVE_VIEW_UNIFORMS} from './witch-cave-visibility.js';
 import {CAVE_FOG_GLSL} from './cave-fog-cover.js';
 import {bindCaveFogMaterial} from './cave-fog-binding.js';
+import {quietly} from './quiet.js';
 import {CAVE_LABORATORY_CLIP_GLSL,activeLaboratoryClip} from './cave-laboratory-geometry.js';
 import {lootRarity} from './loot-rarity.js';
 import {readCoverage} from './tree-occlusion.js';
@@ -147,15 +148,16 @@ export class VillageOutlines {
       this.materialFor(original,tinted);
       if(this.sources.has(original)){for(const lod of original.getLODLevels())if(lod.mesh)this.sourceFor(lod.mesh,tinted);return;}
       this.sources.add(original);
-      const observer=original.onBeforeDrawObservable.add(()=>{
+      const observer=original.onBeforeDrawObservable.add(quietly(()=>{
         if(!this.drawing&&!world.scene._isInIntermediateRendering()&&!(this.isMonochromeSkipped()&&!this.tintedSources.has(original)))this.drawn.set(original,world.scene.getRenderId());
-      });
+      }));
       this.baseObservers.push({original,observer});
       for(const lod of original.getLODLevels())if(lod.mesh)this.sourceFor(lod.mesh,tinted);
     };
     this.rubbleMeshes=new Map();this.rubbleRecords=new Map();this.rubbleMaterial=null;
     this.entryMeshes=new Set();this.addRecords(records);
-    world.scene._afterRenderingMeshStage.registerStep(2,this,this.afterBase);
+    // afterBase() turns away at once from every mesh whose own draw has not been heard here (this.drawn): draw-lane.js need not ask it for those.
+    this.afterOwnDraw=true;world.scene._afterRenderingMeshStage.registerStep(2,this,this.afterBase);
     this.observer=world.scene.onBeforeRenderObservable.add(()=>this.update(performance.now()));
   }
   addRecords(records){
@@ -212,9 +214,9 @@ export class VillageOutlines {
     const record={root,meshes};
     for(const mesh of meshes){
       const entry={record,mesh,coverage:0,inkWidth:villageInkWidth(kind),rubbleInk:new Vector2()};
-      entry.observer=mesh.onBeforeDrawObservable.add(()=>{
+      entry.observer=mesh.onBeforeDrawObservable.add(quietly(()=>{
         if(!this.drawing&&!this.world.scene._isInIntermediateRendering())this.drawn.set(mesh,this.world.scene.getRenderId());
-      });
+      }));
       this.rubbleMeshes.set(mesh,entry);this.entries.push(entry);
     }
     record.observer=root.onDisposeObservable.addOnce(()=>this.removeRubble(record));

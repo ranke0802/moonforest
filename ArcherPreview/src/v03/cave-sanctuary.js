@@ -490,6 +490,14 @@ function unifySanctuaryMaterials(world, meshes, { caveRockTone = false, albedoTi
   }
 }
 
+// Another colour of the same surface. clone() copies its pictures as well, and each copy holds the loaded picture until it is thrown away itself.
+export function ownCopy(material, name, materials, pictures) {
+  const given = new Set(material.getActiveTextures()), copy = material.clone(name);
+  materials.push(copy);
+  for (const picture of copy.getActiveTextures()) if (!given.has(picture)) pictures.push(picture);
+  return copy;
+}
+
 export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = null } = {}) {
   const scene = world.scene;
   const mobile = ios || !!world.touchDevice;
@@ -501,6 +509,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
   let lakeMistMat = null;
   const ownedAssets = [];
   const ownedClonedMaterials = [];
+  const ownedClonedPictures = [];
   const ownedMeshes = [];
   const ownedNodes = [];
   const occluderHolders = [];
@@ -588,6 +597,8 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     ownedAssets.length = 0;
     for (const m of ownedClonedMaterials) { try { m.dispose(false, false); } catch { /* ignore */ } }
     ownedClonedMaterials.length = 0;
+    for (const t of ownedClonedPictures) { try { t.dispose(); } catch { /* ignore */ } }
+    ownedClonedPictures.length = 0;
     for (const m of ownedMeshes) { try { if (!m.isDisposed()) m.dispose(false, false); } catch { /* ignore */ } }
     ownedMeshes.length = 0;
     for (const n of ownedNodes) { try { if (!n.isDisposed()) n.dispose(); } catch { /* ignore */ } }
@@ -895,9 +906,8 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
           m.isVisible = false; m.isPickable = false;
           if (!m.getTotalVertices?.()) continue;
           if (!cyanMat && m.material) {
-            cyanMat = m.material.clone('v03-cave-fungi-cyan');
-            violetMat = m.material.clone('v03-cave-fungi-violet');
-            ownedClonedMaterials.push(cyanMat, violetMat);
+            cyanMat = ownCopy(m.material, 'v03-cave-fungi-cyan', ownedClonedMaterials, ownedClonedPictures);
+            violetMat = ownCopy(m.material, 'v03-cave-fungi-violet', ownedClonedMaterials, ownedClonedPictures);
           }
           const cSrc = m.clone(`v03-cave-fungi-cyan-src_${m.name}`, null, true);
           const vSrc = m.clone(`v03-cave-fungi-violet-src_${m.name}`, null, true);

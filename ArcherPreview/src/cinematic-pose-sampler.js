@@ -1,6 +1,7 @@
 import {Animation,Matrix,Quaternion,Vector3} from '@babylonjs/core';
 import {orderPoseNodes,refreshPoseBranch,refreshPoseMatrices} from './pose-matrices.js';
 import {deathHaloAdvance} from './mourning-motion-v2.js';
+import {OLD,clipRowsOn,layClip,layClips,markRows,rowsOfClip} from './clip-rows.js';
 
 const copy=value=>value?.clone?.()??value;
 
@@ -55,6 +56,8 @@ export function createCinematicPoseSampler(encounter){
  // Per-sampler scratch, used within one sample(): the weighted input clips (plain data, rewritten by the
  // next sample), the default idle clip, and the inverse root matrix and point (invertToRef reads every source
  // element before writing, the same values as clone().invert()).
+ // rowsByClip: the clips that have been sampled alone, read into rows (clip-rows.js); they go with this sampler.
+ const rowsByClip=new Map(),several=[],rowsFor=id=>{let rows=rowsByClip.get(id);if(rows===undefined)rowsByClip.set(id,rows=rowsOfClip(bindings,id,groups.get(id)));return rows;};
  const active=[],idle=defaultClip?[{clipId:defaultClip,time:0,weight:1}]:[],inverse=new Matrix(),rootPoint=new Vector3();
  return {
   defaultClip,bindings:bindings.length,
@@ -67,7 +70,17 @@ export function createCinematicPoseSampler(encounter){
    let count=0;if(input)for(let i=0;i<input.length;i++){const item=input[i];if(item.weight>0)active[count++]=item;}if(count)active.length=count;
    const animations=count?active:idle,poseTime=count?time:0;
    for(let i=0;i<animations.length;i++)if(!groups.has(animations[i].clipId))throw new Error('Cinematic clip is not prepared: '+animations[i].clipId);
-   for(let b=0;b<bindings.length;b++){
+   // One clip alone, as nearly always, or a fade between plain ones: in one walk, the same numbers.
+   let rows=null,laid=false;
+   if(!mourning&&clipRowsOn()){
+    if(animations.length===1){const id=animations[0].clipId;rows=rowsFor(id);if(rows!==null){if(layClip(rows,bindings,animations[0].time))markRows(rows);else{rowsByClip.delete(id);rows=null;}}laid=rows!==null&&rows.old===0;}
+    else{
+     let all=true;for(let i=0;i<animations.length&&all;i++)all=(several[i]=rowsFor(animations[i].clipId))!==null;
+     if(all){if(layClips(several,bindings,animations)){markRows(several[0]);laid=true;}else for(let i=0;i<animations.length;i++)if(several[i].old===0)rowsByClip.delete(animations[i].clipId);}
+    }
+   }
+   if(!laid)for(let b=0;b<bindings.length;b++){
+    if(rows!==null&&rows.kind[b]!==OLD)continue;
     const binding=bindings[b];
     // evaluate() may reuse its internal work value. Consume each sample into
     // the binding scratch before evaluating the same track again.

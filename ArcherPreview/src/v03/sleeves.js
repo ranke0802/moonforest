@@ -29,30 +29,30 @@ export function createSleeves(nodes,root,{spec=SLEEVE,skirt=null}={}){
  function rest(){for(const o of arms){[o.el,o.a,o.b,o.c].forEach((n,i)=>n.rotationQuaternion.copyFrom(o.rests[i]));o.live=false;}}
  const set=(node,parentWorld,worldTurn)=>{Quaternion.InverseToRef(parentWorld,inverse);inverse.multiplyToRef(worldTurn,node.rotationQuaternion);node.rotationQuaternion.normalize();node.markAsDirty();};
  function update(seconds){
-  if(!(seconds>0))return;const size=Math.abs(root.absoluteScaling.y)||1;
-  for(const o of arms){
+  if(!(seconds>0))return;const size=Math.abs(root.absoluteScaling._y)||1;
+  for(let at=0;at<arms.length;at++){const o=arms[at];
    o.line[0].computeWorldMatrix(true);for(let i=1;i<o.line.length;i++){o.line[i].markAsDirty();o.line[i].computeWorldMatrix();}
    const armTurn=o.arm.absoluteRotationQuaternion,foreTurn=o.fore.absoluteRotationQuaternion;
    armTurn.multiplyToRef(o.rests[0],qa);foreTurn.multiplyToRef(o.rests[1],qf);qa.normalize();qf.normalize();
    Quaternion.SlerpToRef(qa,qf,.5,half);set(o.el,armTurn,half);
    o.run.rotateByQuaternionToRef(qf,along);o.hang.rotateByQuaternionToRef(qf,side);
    // where it would hang: across the arm, as far as the arm is not hanging itself, and along it
-   const g=-along.y;down.copyFromFloats(-g*along.x,-1-g*along.y,-g*along.z);const level=down.length();if(level>1e-5)down.scaleInPlace(1/level);
+   const g=-along._y;down.copyFromFloats(-g*along._x,-1-g*along._y,-g*along._z);const level=down.length();if(level>1e-5)down.scaleInPlace(1/level);
    const k=smooth(.25,.70,level)*spec.share;want.copyFrom(side).scaleInPlace(1-k).addInPlace(down.scaleInPlace(k));if(want.lengthSquared()<1e-4)want.copyFrom(side);want.normalize();
    const lean=clamp(Math.atan2(g,Math.max(level,.05))*spec.share,-spec.up,spec.down)*smooth(.10,.45,level),reach=spec.long*size;
    cuff.copyFrom(o.fore.getAbsolutePosition());v.copyFrom(o.hand.getAbsolutePosition()).subtractInPlace(cuff).scaleInPlace(.8);cuff.addInPlace(v);let fresh=false;
    want.scaleInPlace(Math.cos(lean)*reach);v.copyFrom(along).scaleInPlace(Math.sin(lean)*reach);want.addInPlace(v).addInPlace(cuff);
    if(!o.live||Vector3.DistanceSquared(want,o.last)>JUMP*JUMP){o.end.copyFrom(want);o.speed.setAll(0);o.last.copyFrom(want);o.aside.setAll(0);fresh=true;o.live=true;}
-   const steps=clamp(Math.round(seconds/STEP),1,MAX_STEPS),dt=Math.min(seconds,STEP*MAX_STEPS)/steps,vx=(want.x-o.last.x)/seconds,vy=(want.y-o.last.y)/seconds,vz=(want.z-o.last.z)/seconds,e=o.end,u=o.speed,l=o.last;
+   const steps=clamp(Math.round(seconds/STEP),1,MAX_STEPS),dt=Math.min(seconds,STEP*MAX_STEPS)/steps,vx=(want._x-o.last._x)/seconds,vy=(want._y-o.last._y)/seconds,vz=(want._z-o.last._z)/seconds,e=o.end,u=o.speed,l=o.last;
    for(let s=1;s<=steps;s++){const t=s/steps;
-    u.x+=((l.x+(want.x-l.x)*t-vx*spec.air-e.x)*spec.pull+(vx-u.x)*spec.damp)*dt;u.y+=((l.y+(want.y-l.y)*t-vy*spec.air-e.y)*spec.pull+(vy-u.y)*spec.damp)*dt;u.z+=((l.z+(want.z-l.z)*t-vz*spec.air-e.z)*spec.pull+(vz-u.z)*spec.damp)*dt;
-    e.x+=u.x*dt;e.y+=u.y*dt;e.z+=u.z*dt;}
+    u._x+=((l._x+(want._x-l._x)*t-vx*spec.air-e._x)*spec.pull+(vx-u._x)*spec.damp)*dt;u._y+=((l._y+(want._y-l._y)*t-vy*spec.air-e._y)*spec.pull+(vy-u._y)*spec.damp)*dt;u._z+=((l._z+(want._z-l._z)*t-vz*spec.air-e._z)*spec.pull+(vz-u._z)*spec.damp)*dt;
+    e._x+=u._x*dt;e._y+=u._y*dt;e._z+=u._z*dt;}
    o.last.copyFrom(want);
    v.copyFrom(e).subtractInPlace(want);const off=v.length(),most=spec.most*size;if(off>most){v.scaleInPlace(most/off);e.copyFrom(want).addInPlace(v);}
    // it lies on the skirt and on the bag, not in them: its lowest point, and the middle of its hanging side
    const shown=o.shown.copyFrom(e);
    if(skirt?.inside){
-    for(const [part,air] of LIES){v.copyFrom(shown).subtractInPlace(cuff).scaleInPlace(part).addInPlace(cuff);const deep=skirt.inside(v,down,spec.girth,true)+air*size;if(deep>0){down.scaleInPlace(deep/part);shown.addInPlace(down);}}
+    for(let n=0;n<LIES.length;n++){const part=LIES[n][0],air=LIES[n][1];v.copyFrom(shown).subtractInPlace(cuff).scaleInPlace(part).addInPlace(cuff);const deep=skirt.inside(v,down,spec.girth,true)+air*size;if(deep>0){down.scaleInPlace(deep/part);shown.addInPlace(down);}}
     shown.subtractToRef(e,v);const k=fresh?1:1-Math.exp(-seconds*(v.lengthSquared()>=o.aside.lengthSquared()?spec.off:spec.back));o.aside.scaleInPlace(1-k).addInPlace(v.scaleInPlace(k));shown.copyFrom(e).addInPlace(o.aside);
    }
    // from there the turn about the arm and the lean along it

@@ -195,7 +195,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
   observer.remove=()=>scene.onBeforeRenderObservable.remove(observer);
  }
  function create(scene,key,{id=key,requireModel=false}={}){
-  if(key==='sword-instructor')return createSeatedInstructor(scene);
+  if(key==='sword-instructor')return createSeatedInstructor(scene,undefined,undefined,getWorld());
   // A role with a model of its own (cast-direct.js) loads it per actor; the rest share the NPC runtime.
   const direct=castSpec(key)??null,assetId=direct?.id??CAST_MODELS[key];
   if(!assetId)return fallback(scene,key,{id});

@@ -67,7 +67,7 @@ function transformedUnion(out,box,m){
 function outside(box,x,y,z,w,padding=0){return x*(x<0?box[0]:box[3])+y*(y<0?box[1]:box[4])+z*(z<0?box[2]:box[5])+w < -padding*Math.hypot(x,y,z);}
 
 export class MourningCameraBounds{
-  constructor(parts,scene){this.parts=parts;this.scene=scene;this.bounds=empty();this.skin=Matrix.Identity();this.combined=Matrix.Identity();this.frame=-1;this.valid=false;this.updates=0;this.queries=0;this.hooks=[];this.disposed=false;this.padding={pixels:0,world:0};this.cameraPlanes=Frustum.GetPlanes(Matrix.Identity());this.cameraMatrix=new Float64Array(16);this.cameraMatrix.fill(NaN);this.query=null;}
+  constructor(parts,scene){this.parts=parts;this.scene=scene;this.bounds=empty();this.skin=Matrix.Identity();this.combined=Matrix.Identity();this.frame=-1;this.valid=false;this.updates=0;this.queries=0;this.hooks=[];this.disposed=false;this.padding={pixels:0,world:0};this.cameraPlanes=Frustum.GetPlanes(Matrix.Identity());this.cameraMatrix=new Float64Array(16);this.cameraMatrix.fill(NaN);this.query=null;this.round={at:-1,seen:true};}
   update(force=false){
     if(this.disposed)return false;
     const frame=this.scene.getRenderId(),sceneFrame=this.scene.getFrameId();let changed=force||this.frame!==frame||this.sceneFrame!==sceneFrame,fresh=null;
@@ -159,7 +159,8 @@ export class MourningCameraBounds{
   attach(mesh){
     const original=mesh.isInFrustum,always=mesh.alwaysSelectAsActiveMesh,group=this;
     const hook=function(planes){return planes===group.scene._frustumPlanes?group.intersectsCamera():original.call(this,planes);};
-    this.hooks.push({mesh,original,always,hook});mesh.alwaysSelectAsActiveMesh=false;mesh.isInFrustum=hook;
+    // The whole body gives one answer to all of its meshes (active-mesh-board.js asks it once a round).
+    hook.round=this.round;this.hooks.push({mesh,original,always,hook});mesh.alwaysSelectAsActiveMesh=false;mesh.isInFrustum=hook;
     meshGroups.set(mesh,this);
   }
   dispose(){if(this.disposed)return;for(const {mesh,original,always,hook,disposeObserver}of this.hooks){if(meshGroups.get(mesh)===this)meshGroups.delete(mesh);if(mesh.isInFrustum===hook){mesh.isInFrustum=original;mesh.alwaysSelectAsActiveMesh=always;}if(disposeObserver)mesh.onDisposeObservable.remove(disposeObserver);}this.hooks.length=0;this.parts.length=0;this.query=null;this.disposed=true;}

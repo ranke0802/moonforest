@@ -25,6 +25,8 @@ const between=(from,to,out)=>{A.copyFrom(from).normalize();D.copyFrom(to).normal
 
 /** asset: {animationGroups, transformNodes}. Returns how many clips were rewritten. */
 export function closeStance(asset,{on=elenaMotionOn()}={}){return atOnce(clipByClip(asset,on));}
+/** Her clips came back as they were written down (kept-clips.js). */
+export function noteClosed(asset){for(const group of asset.animationGroups)for(const {animation} of group.targetedAnimations)if(animation.targetProperty==='position')done.add(animation);}
 export function closeStanceInTurn(asset,pause,{on=elenaMotionOn()}={}){return inTurn(clipByClip(asset,on),pause);}
 function* clipByClip(asset,on){
  if(!on||!asset?.animationGroups)return 0;let count=0;

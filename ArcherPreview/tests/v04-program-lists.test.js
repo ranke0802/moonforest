@@ -1,0 +1,104 @@
+// The programs a place needs, written down by the device itself (src/program-lists.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createProgramLists,packPrograms,readPrograms,programHash,PROGRAM_CACHE,STALE,AGE_LIMIT} from '../src/program-lists.js';
+
+// Texts as an engine makes them: long, and mostly the same lines in the same order.
+const common=Array.from({length:700},(_,i)=>i%9?`  value${i%37}+=noise(v.xy*${i}.);`:'}'),text=(kind,n)=>['#version 300 es',`#define KIND ${n}`,...common.slice(0,200+n*7),`/* ${kind} 한글 ${n} */`,...common.slice(260+n*3),''].join('\n');
+const pair=n=>[text('v',n%3),text('f',n)];
+const pack=rows=>{const it=packPrograms(rows);let step;do step=it.next();while(!step.done);return step.value;};
+const caches=()=>{const stores=new Map();return {stores,open:async name=>{if(!stores.has(name))stores.set(name,new Map());const m=stores.get(name);return {match:async k=>m.has(k)?new Response(m.get(k)):undefined,put:async(k,r)=>{m.set(k,await r.arrayBuffer());}};}};};
+const queueStub=()=>{const q={stats:{mode:'fence'},offered:[],dropped:0,onAsk:null,onGone:null,offer(t){q.offered.push(...t);return t.length;},drop(keep){q.dropped++;q.keeps=keep??null;return 0;}};return q;};
+const made=(storage,extra={})=>{const queue=queueStub();return {queue,lists:createProgramLists({queue,storage,pause:async()=>{},base:'https://game.example/x/moonforest-0.4.html',...extra})};};
+
+test('every text comes back letter for letter, and the list is small',async()=>{
+ const rows=Array.from({length:40},(_,n)=>[...pair(n),programHash(...pair(n)),n%4]),data=pack(rows),book=readPrograms(JSON.parse(JSON.stringify(data)));
+ assert.equal(book.length,40);for(let i=0;i<40;i++){assert.deepEqual(book.pair(i),pair(i));assert.equal(book.key(i),rows[i][2]);assert.equal(book.age(i),i%4);}
+ const raw=rows.reduce((n,r)=>n+r[0].length+r[1].length,0),bytes=(await new Response(new Blob([JSON.stringify(data)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()).byteLength;
+ assert.ok(bytes<raw/100,`${raw} characters in ${bytes} bytes`);
+ for(const bad of [null,{},{...data,format:9},{...data,keys:data.keys.slice(1)},{...data,runs:null}])assert.equal(readPrograms(bad),null);
+});
+
+test('the first time is written down, the second time is built ahead in the same order',async()=>{
+ const storage=caches(),a=made(storage);assert.equal(await a.lists.begin('start'),0);
+ for(let n=0;n<12;n++)a.queue.onAsk(...pair(n));assert.equal(await a.lists.settle(),12);assert.deepEqual([...storage.stores.keys()],[PROGRAM_CACHE]);
+ const b=made(storage);assert.equal(await b.lists.begin('start'),12);assert.equal(b.lists.stats.from,'device');assert.deepEqual(b.queue.offered,Array.from({length:12},(_,n)=>pair(n)));
+ for(let n=0;n<12;n++)b.queue.onAsk(...pair(n));assert.equal(b.lists.stats.hits,12);
+ const before=[...storage.stores.get(PROGRAM_CACHE).values()][0];await b.lists.settle();assert.equal([...storage.stores.get(PROGRAM_CACHE).values()][0],before,'nothing new, nothing written');
+});
+
+test('what is already there is not built ahead again; what was let go is',async()=>{
+ const storage=caches(),a=made(storage);await a.lists.begin('plains');for(let n=0;n<4;n++)a.queue.onAsk(...pair(n));await a.lists.settle();
+ const b=made(storage);await b.lists.begin('start');const name=b.queue.onAsk(...pair(1));b.queue.onAsk(...pair(2));b.queue.onGone(name);
+ assert.equal(await b.lists.begin('plains'),3);assert.deepEqual(b.queue.offered,[0,1,3].map(pair));
+});
+
+test('a list of another version is let go after a few programs, and written anew',async()=>{
+ const storage=caches(),a=made(storage);await a.lists.begin('start');for(let n=0;n<20;n++)a.queue.onAsk(...pair(n));await a.lists.settle();
+ const b=made(storage);await b.lists.begin('start');for(let n=0;n<20;n++){const [v,f]=pair(n);b.queue.onAsk(v+'//new',f+'//new');if(n+1<STALE)assert.equal(b.queue.dropped,0);}
+ assert.equal(b.queue.dropped,1);assert.equal(b.lists.stats.stale,true);assert.equal(await b.lists.settle(),20,'none of the old ones is kept');
+ const c=made(storage);await c.lists.begin('start');assert.ok(c.queue.offered.every(([v])=>v.endsWith('//new')));
+});
+
+test('a few that were not wanted stay for a while, then go',async()=>{
+ const storage=caches();let a=made(storage);await a.lists.begin('start');for(let n=0;n<10;n++)a.queue.onAsk(...pair(n));await a.lists.settle();
+ for(let round=1;round<=AGE_LIMIT;round++){
+  a=made(storage);await a.lists.begin('start');for(let n=1;n<10;n++)a.queue.onAsk(...pair(n));a.queue.onAsk(...pair(20+round));await a.lists.settle();
+  const b=made(storage);await b.lists.begin('start');assert.equal(b.queue.offered.some(([,f])=>f===pair(0)[1]),round<AGE_LIMIT,'round '+round);
+ }
+});
+
+test('the list that came with the game is taken when the device has none; broken or missing ones are nothing',async()=>{
+ const rows=[0,1,2].map(n=>[...pair(n),programHash(...pair(n))]),body=await new Response(new Blob([JSON.stringify(pack(rows))]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+ const shipped=async place=>place==='start'?new Response(body):null,beat=()=>new Promise(resolve=>setTimeout(resolve,5)),read=async m=>{for(let n=0;n<400&&!m.lists.stats.from;n++)await beat();};
+ // Written on another device: nothing of it is built before the game has asked for one that is in it.
+ const a=made(caches(),{shipped}),begun=a.lists.begin('start');await read(a);await beat();assert.equal(a.lists.stats.from,'game');assert.deepEqual(a.queue.offered,[]);
+ a.queue.onAsk(...pair(30));await beat();assert.deepEqual(a.queue.offered,[]);assert.equal(await begun,0,'and nobody waits for that');a.queue.onAsk(...pair(1));for(let n=0;n<400&&a.lists.stats.offered!==2;n++)await beat();assert.deepEqual(a.queue.offered,[0,2].map(pair),'all but the one that is there');
+ assert.equal(await a.lists.begin('else'),0);
+ // One was asked for before the list had come: it fits at once.
+ const g=made(caches(),{shipped}),early=g.lists.begin('start');g.queue.onAsk(...pair(0));assert.equal(await early,2);
+ // It fits nothing here: it is let go, and the next place begins without waiting for it.
+ const d=made(caches(),{shipped}),never=d.lists.begin('start');await read(d);for(let n=0;n<STALE;n++)d.queue.onAsk(...pair(20+n));assert.equal(await never,0);assert.equal(d.lists.stats.stale,true);assert.deepEqual(d.queue.offered,[]);
+ const e=made(caches(),{shipped}),left=e.lists.begin('start');await read(e);assert.equal(await e.lists.begin('else'),0);assert.equal(await left,0);
+ const b=made(caches(),{shipped:async()=>new Response('not a list')});assert.equal(await b.lists.begin('start'),0);assert.ok(b.lists.stats.failed);
+ const c=made(null);assert.equal(await c.lists.begin('start'),0);c.queue.onAsk(...pair(1));assert.equal(await c.lists.settle(),0);
+ const off=createProgramLists({queue:{stats:{mode:'off'}}});assert.equal(await off.begin('start'),0);
+});
+
+test('a list written by another release proves itself first: nothing is built before the game asks for one of it, and it goes as soon as most of it no longer fits',async()=>{
+ const storage=caches(),beat=()=>new Promise(resolve=>setTimeout(resolve,5));
+ const a=made(storage,{release:'moonforestV3-one.js'});await a.lists.begin('start');for(let n=0;n<14;n++)a.queue.onAsk(...pair(n));assert.equal(await a.lists.settle(),14);
+ const same=made(storage,{release:'moonforestV3-one.js'});assert.equal(await same.lists.begin('start'),14,'the same release: at once');
+ const b=made(storage,{release:'moonforestV3-two.js'});assert.equal(await b.lists.begin('start'),0,'nobody waits');await beat();assert.deepEqual(b.queue.offered,[]);
+ b.queue.onAsk(...pair(0));for(let n=0;n<200&&!b.lists.stats.offered;n++)await beat();assert.equal(b.queue.offered.length,13);assert.equal(b.lists.stats.stale,false);
+ // The release has changed the text of nearly everything: seven of the next eight are new.
+ b.queue.onAsk(...pair(1));for(let n=0;n<STALE-3;n++){b.queue.onAsk(...pair(40+n));assert.equal(b.lists.stats.stale,false);}b.queue.onAsk(...pair(60));assert.equal(b.lists.stats.stale,true);assert.equal(b.queue.dropped,1);
+ // With most of it still right it stays, whatever is new in between.
+ const c=made(storage,{release:'moonforestV3-two.js'});void c.lists.begin('start');await beat();for(let n=0;n<14;n++){c.queue.onAsk(...pair(n));if(n%2)c.queue.onAsk(...pair(80+n));}assert.equal(c.lists.stats.stale,false);assert.equal(c.queue.dropped,0);
+ assert.equal(await c.lists.settle(),21);const d=made(storage,{release:'moonforestV3-two.js'});assert.equal(await d.lists.begin('start'),21,'written anew by this release');
+});
+
+test('what the place before had and nobody asked for goes with it, but for what the next one knows, too; that is not built twice',async()=>{
+ const storage=caches(),write=async(place,list)=>{const a=made(storage);await a.lists.begin(place);for(const n of list)a.queue.onAsk(...pair(n));await a.lists.settle();a.lists.dispose();};
+ await write('one',[0,1,2]);await write('two',[2,5]);
+ const b=made(storage);assert.equal(await b.lists.begin('one'),3);assert.equal(b.queue.dropped,0);b.queue.onAsk(...pair(0));
+ assert.equal(await b.lists.begin('two'),1,'2 is there already');assert.equal(b.queue.dropped,1);assert.deepEqual([1,2,5].map(n=>b.queue.keeps(...pair(n))),[false,true,true]);assert.deepEqual(b.queue.offered.at(-1),pair(5));
+ assert.equal(await b.lists.begin('three'),0,'a place without a list');assert.equal(b.queue.dropped,2);assert.deepEqual([2,5].map(n=>b.queue.keeps(...pair(n))),[false,false]);
+ assert.equal(await b.lists.begin('two'),2,'they are built again when they are wanted again');
+});
+
+test('a place left before its list was read builds nothing for it',async()=>{
+ const storage=caches(),a=made(storage);await a.lists.begin('one');for(let n=0;n<5;n++)a.queue.onAsk(...pair(n));await a.lists.settle();
+ const b=made(storage),first=b.lists.begin('one'),second=b.lists.begin('two');assert.equal(await first,0);assert.equal(await second,0);assert.equal(b.queue.offered.length,0);b.lists.dispose();assert.equal(b.queue.onAsk,null);
+});
+
+test('a phone\'s own list comes home in a record and is packed for the game',async()=>{
+ const {packedLists,repack,indexSource}=await import('../scripts/ship-program-lists.mjs'),{gunzipSync}=await import('node:zlib');
+ const storage=caches(),a=made(storage,{carry:true});await a.lists.begin('map:village');for(let n=0;n<9;n++)a.queue.onAsk(...pair(n));await a.lists.settle();
+ const record=JSON.parse(JSON.stringify({metadata:{fps:60,programs:{queue:{},list:{...a.lists.stats}}}})),lists=packedLists(record);assert.deepEqual(Object.keys(lists),['map:village']);
+ const {programs,bytes}=repack(lists['map:village']),book=readPrograms(JSON.parse(gunzipSync(bytes)));assert.equal(programs,9);assert.deepEqual(Array.from({length:9},(_,i)=>book.pair(i)),Array.from({length:9},(_,i)=>pair(i)));
+ // What came home is taken by another phone of the kind.
+ const b=made(caches(),{shipped:async()=>new Response(bytes)}),begun=b.lists.begin('map:village');b.queue.onAsk(...pair(4));assert.equal(await begun,8);
+ assert.equal(made(caches()).lists.stats.packed,undefined);assert.equal(packedLists({a:{b:[1]}}),null);assert.throws(()=>repack(Buffer.from('no').toString('base64')));
+ assert.match(indexSource(['start','map:village']),/"map:village":new URL\('\.\/programs\/map-village\.bin',import\.meta\.url\)/);
+});

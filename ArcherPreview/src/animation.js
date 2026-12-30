@@ -1,4 +1,5 @@
 import {Animatable,Animation,AnimationGroup,Quaternion,RuntimeAnimation,Vector3} from '@babylonjs/core';
+import {clipRowsOn,layGroup,layGroups,rowsHold,rowsOfGroup,sameJoints} from './clip-rows.js';
 // group.goToFrame(frame,true) without Babylon's new Quaternion/Vector3 per LINEAR channel and frame (Quaternion.Slerp,
 // Vector3.Lerp): the same *ToRef math into one module scratch per type. RuntimeAnimation.setValue copies the value
 // into the runtime's own currentValue (or blends from it) before returning, so no channel keeps the scratch.
@@ -121,6 +122,19 @@ function recordBlendChannel(slot,runtime,frame,weight,touched,touchedRef){
   slot.runtimes[idx]=runtime;slot.weights[idx]=weight;
   slot.count=idx+1;slot.totalWeight+=weight;
 }
+// One clip of a cross-fade, channel by channel.
+function recordEntry(entry,frame,touched,touchedRef){
+  const animatables=entry.group.animatables,slots=entry._slots;
+  let s=0;
+  for(let a=0;a<animatables.length;a++){
+    const animatable=animatables[a],runtimes=animatable._runtimeAnimations;
+    if(!animatable.paused&&runtimes[0]){const fps=runtimes[0].animation.framePerSecond;animatable._frameToSyncFromJump=animatable._frameToSyncFromJump??runtimes[0].currentFrame;const delay=animatable.speedRatio===0?0:(((frame-animatable._frameToSyncFromJump)/fps)*1000)/animatable.speedRatio;animatable._manualJumpDelay=-delay;}
+    for(let r=0;r<runtimes.length;r++)recordBlendChannel(slots[s++],runtimes[r],frame,animatable.weight,touched,touchedRef);
+    if(!animatable.paused)animatable._goToFrame=frame;
+  }
+}
+// A cross-fade of plain clips over the same joints in one walk (clip-rows.js layGroups): what the loop of update() found out about each.
+const HELD=[],ROWS=[],FRAMES=[],WEIGHTS=[];
 function finalizeBlends(touched,touchedRef){
   const n=touchedRef.count;touchedRef.count=0;
   for(let i=0;i<n;i++){
@@ -217,6 +231,7 @@ export class CharacterAnimator {
     this._touchedSlots = [];
     this._touchedRef = {count: 0};
     this._seekEntries = [];
+    this._rowsLike = null;
     // Opt-in inactive bindings only; active fades keep their original lifetime.
     // The budget never exceeds the distinct clip count (one binding set per clip).
     this.bindingCacheSize=Math.min(Object.keys(names).length,Math.max(0,Math.floor(bindingCacheSize)||0));
@@ -411,6 +426,18 @@ export class CharacterAnimator {
     entry._slots=slots;entry._slotFirst=first;entry._slotCount=count;
     return slots;
   }
+  // The rows of an entry's clip, made once for its bindings; a clip that cannot be read that way is not asked again until it is bound anew.
+  _rowsFor(entry){
+    const lead=entry.group.animatables[0];
+    if(entry._rows&&rowsHold(entry._rows,entry.group))return true;
+    if(entry._rows===null&&entry._rowsLead===lead)return false;
+    entry._rowsLead=lead;entry._rows=rowsOfGroup(entry.group,this._rowsLike);if(entry._rows)this._rowsLike=entry._rows;
+    return entry._rows!==null&&rowsHold(entry._rows,entry.group);
+  }
+  _sameJoints(entries,count){
+    for(let i=0;i<count;i++)if(!this._rowsFor(entries[i])||i&&!sameJoints(entries[i]._rows,entries[0]._rows))return false;
+    return count<=8;
+  }
   update(dt) {
     dt = Number.isFinite(dt) ? Math.max(0, dt) : 0;
     activeOwner=this;activeDt=dt;activeTotalWeight=0;activeSeeking=0;activeCanBlend=this.directBlend;
@@ -425,6 +452,7 @@ export class CharacterAnimator {
     // clips use direct per-slot blending matching Babylon 9.31 ProcessLateAnimationBindings (off with ?animblend=native).
     const solo = SOLO_DIRECT && seeking === 1;
     const current = this.active.get(this.current);
+    const flat=directBlend&&clipRowsOn()&&this._sameJoints(entries,seeking);
     const touched=this._touchedSlots,touchedRef=this._touchedRef;
     for (let i=0;i<seeking;i++) {
       const entry=entries[i];entries[i]=null;
@@ -441,20 +469,20 @@ export class CharacterAnimator {
       const phase = duration > 0 ? entry.clipTime / duration : 0;
       const frame = entry.group.from + phase * (entry.group.to - entry.group.from);
       if(directBlend){
-        const animatables=entry.group.animatables,slots=entry._slots;
-        let s=0;
-        for(let a=0;a<animatables.length;a++){
-          const animatable=animatables[a],runtimes=animatable._runtimeAnimations;
-          if(!animatable.paused&&runtimes[0]){const fps=runtimes[0].animation.framePerSecond;animatable._frameToSyncFromJump=animatable._frameToSyncFromJump??runtimes[0].currentFrame;const delay=animatable.speedRatio===0?0:(((frame-animatable._frameToSyncFromJump)/fps)*1000)/animatable.speedRatio;animatable._manualJumpDelay=-delay;}
-          for(let r=0;r<runtimes.length;r++)recordBlendChannel(slots[s++],runtimes[r],frame,animatable.weight,touched,touchedRef);
-          if(!animatable.paused)animatable._goToFrame=frame;
-        }
+        if(flat){HELD[i]=entry;ROWS[i]=entry._rows;FRAMES[i]=frame;WEIGHTS[i]=entry.group.animatables[0].weight;continue;}
+        recordEntry(entry,frame,touched,touchedRef);
       }else{
+        // Alone at full weight: the whole clip in one walk (clip-rows.js).
+        const alone=solo&&entry.weight===1;
+        if(alone&&clipRowsOn()&&this._rowsFor(entry)&&layGroup(entry._rows,frame))continue;
         // useWeight=true is essential: otherwise goToFrame bypasses the cross-fade.
-        seekGroup(entry.group,frame,solo&&entry.weight===1);
+        seekGroup(entry.group,frame,alone);
       }
     }
-    if(directBlend)finalizeBlends(touched,touchedRef);
+    if(flat){
+      if(!layGroups(ROWS,FRAMES,WEIGHTS,seeking)){for(let i=0;i<seeking;i++)recordEntry(HELD[i],FRAMES[i],touched,touchedRef);finalizeBlends(touched,touchedRef);}
+      for(let i=0;i<seeking;i++)HELD[i]=ROWS[i]=null;
+    }else if(directBlend)finalizeBlends(touched,touchedRef);
   }
   inspectBindingCache(){
     return {enabled:this.bindingCacheSize>0,eligible:this.bindingCacheCompatible,limit:this.bindingCacheSize,cached:this.bindingCache.size,...this.bindingCounts,
@@ -466,9 +494,9 @@ export class CharacterAnimator {
   dispose() {
     const cached=new Set([...this.bindingCache.values()].map(entry=>entry.group));
     for (const group of this.bindingGroups()) group.stop(cached.has(group));
-    for (const entry of this.active.values()){entry._slots=null;entry._slotFirst=null;}
-    for (const entry of this.bindingCache.values()){entry._slots=null;entry._slotFirst=null;}
-    this._slotMap?.clear();this._slotMap=null;
+    for (const entry of this.active.values()){entry._slots=null;entry._slotFirst=null;entry._rows=undefined;entry._rowsLead=null;}
+    for (const entry of this.bindingCache.values()){entry._slots=null;entry._slotFirst=null;entry._rows=undefined;entry._rowsLead=null;}
+    this._slotMap?.clear();this._slotMap=null;this._rowsLike=null;
     this._touchedSlots.length=0;this._touchedRef.count=0;this._seekEntries.length=0;
     this.bindingCache.clear();this.active.clear();
   }

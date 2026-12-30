@@ -2,6 +2,7 @@ import { MaterialPluginBase, ShadowGenerator, Vector3 } from '@babylonjs/core';
 import {installVillageShadowFade,prepareShadowFade,shadowFadeAttribute} from './village-shadow-fade.js';
 import {installStaticShadowCache,releaseCachedRenderLists,staticShadowCasters} from './static-shadow-cache.js';
 import {SHADOW_LOD_CAMERA,selectShadowLod} from './shadow-lod.js';
+import {CasterTable,casterTableOn,MOVES,NOWHERE,STANDS,STANDS_HIDDEN} from './shadow-caster-table.js';
 
 // Painted character maps are emissive to retain their authored colors. Reuse the
 // existing PBR normals and shadow result instead of adding another render pass.
@@ -106,8 +107,31 @@ export function installShadowCasterCulling(shadows,lighting){
     statics.length=still;dynamics.length=moving;
     return lists;
   };
-  lighting.shadowCasterLists=partition;
-  map.getCustomRenderList=()=>lighting.staticShadows?.active?partition().dynamics:collect();
+  // The same two lists for the frames in which the still ones stay where they are (0.4, 2026-12-30): one caster by the rule of the two loops above.
+  const box=new Float64Array(16),ask=(mesh,outline)=>{
+    if(outline)return NOWHERE;
+    const sphere=mesh.getBoundingInfo?.()?.boundingSphere,actorRange=box[4];
+    if(sphere){
+      const center=sphere.centerWorld,ox=center._x-box[0],oy=center._y-box[1],oz=center._z-box[2],radius=sphere.radiusWorld,limit=box[3]+radius;
+      if(Math.abs(ox*basis[6]+oy*basis[7]+oz*basis[8])>limit||Math.abs(ox*basis[9]+oy*basis[10]+oz*basis[11])>limit)return NOWHERE;
+      if(mesh.skeleton&&(actorRange<=0||Math.sqrt(ox*ox+oy*oy+oz*oz)-radius>actorRange))return NOWHERE;
+    }else if(mesh.skeleton&&actorRange<=0)return NOWHERE;
+    if(staticShadowCasters.has(mesh)&&(mesh.instancedBuffers?.[shadowFadeAttribute]??1)>=.999&&(lighting.staticShadows?.readyFor?.(mesh)??true))return mesh.isEnabled()&&mesh.isVisible?STANDS:STANDS_HIDDEN;
+    return MOVES;
+  };
+  const table=new CasterTable({ask,outline:isOutlineCaster,still:mesh=>staticShadowCasters.has(mesh),fade:shadowFadeAttribute});let tableFrame=-1;
+  Object.defineProperty(table.lists,'all',{enumerable:true,get:collect});
+  const sorted=()=>{
+    if(!lighting.gameplayV03||!casterTableOn())return partition();
+    const id=lighting.scene.getFrameId();if(tableFrame===id)return table.lists;tableFrame=id;
+    const key=lighting.key,focus=lighting.focus;syncLightBasis(key.direction,basis,true);
+    box[0]=focus._x;box[1]=focus._y;box[2]=focus._z;box[3]=key.shadowFrustumSize*.5;box[4]=lighting.actorShadowRange??ACTOR_SHADOW_RANGE;for(let k=0;k<9;k++)box[5+k]=basis[k];
+    // Other levels of detail for the shadows: other programs, everybody is asked again.
+    box[14]=lighting.staticShadows?.levels??0;
+    return table.sort(map.renderList,box);
+  };
+  lighting.shadowCasterLists=sorted;lighting.casterTable=table;
+  map.getCustomRenderList=()=>lighting.staticShadows?.active?sorted().dynamics:collect();
 }
 
 export class SceneLighting {
@@ -217,7 +241,7 @@ export class SceneLighting {
   // Called once when a map is replaced (world.js replaceWorldMap), never per frame.
   // Babylon resets render-list lengths but keeps the arrays, so the live shadow
   // pass kept the casters of the left map's busiest frame in the unused tail (0007).
-  releaseRenderLists(){releaseCachedRenderLists(this.shadows?.getShadowMap?.());this.staticShadows?.releaseLists?.();}
+  releaseRenderLists(){releaseCachedRenderLists(this.shadows?.getShadowMap?.());this.staticShadows?.releaseLists?.();this.casterTable?.release();}
   setSceneShadows(enabled){
     if(this.scene.shadowsEnabled===enabled)return;
     this.scene.shadowsEnabled=enabled;

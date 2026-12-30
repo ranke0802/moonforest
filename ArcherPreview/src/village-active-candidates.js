@@ -1,5 +1,6 @@
 import {AbstractMesh,Camera,InstancedMesh,Mesh,Node} from '@babylonjs/core';
 import {selectShadowLod} from './shadow-lod.js';
+import {ActiveMeshBoard,NOTHING} from './active-mesh-board.js';
 
 const LOD_HOLD_FRAMES=8;
 const ORTHOGRAPHIC_CAMERA=Camera.ORTHOGRAPHIC_CAMERA;
@@ -95,11 +96,11 @@ export class VillageActiveCandidates {
   this.records=new Set();this.disabled=[];this.roots=[];this.dirty=true;this.meshes=null;this.meshCount=-1;
   this.view=view;this.seen={data:[],length:0};
   this.result={data:[],length:0};this.stats={scanned:0,submitted:0,skipped:0,owned:0,registryChecks:0,sceneScans:0,cacheHits:0};
-  this.guard=GUARDS.has(guard)?guard:'full';this.sweepDisabled=0;this.sweepRoots=0;
+  this.board=null;this.guard=GUARDS.has(guard)?guard:'full';this.sweepDisabled=0;this.sweepRoots=0;
   // The default stats shape is unchanged; only the trial modes add fields.
   if(this.guard!=='full'){this.stats.guard=this.guard;this.stats.mismatches=0;}
   this.meshAdded=scene.onNewMeshAddedObservable.add(()=>this.invalidate());
-  this.meshRemoved=scene.onMeshRemovedObservable.add(()=>this.invalidate());
+  this.meshRemoved=scene.onMeshRemovedObservable.add(mesh=>{this.invalidate();this.board?.left(mesh);});
   this.provider=()=>{
    const list=this.previous.call(scene);
    // An octree/custom filtered list owns its own selection; do not interfere.
@@ -108,6 +109,8 @@ export class VillageActiveCandidates {
    if(this.disposed)return list;
    this.stats.registryChecks=0;this.stats.sceneScans=0;
    if(list.data!==scene.meshes||list.length!==scene.meshes.length||scene.frameGraph||scene.activeCameras?.length>1){this.stats.scanned=list.length;this.stats.submitted=list.length;this.stats.skipped=0;return list;}
+   // 0.4: what stands still is a table of numbers there; the engine's own loop then has nothing left to do.
+   if(this.board!==null&&this.board.fits){this.board.run();return NOTHING;}
    if(this.guard!=='full'){
     this.sweep();
     if(this.guard==='verify')this.verifyAll();
@@ -164,7 +167,9 @@ export class VillageActiveCandidates {
    };
    scene.customLODSelector=this.lodSelector;
   }
+  if(view&&this.guard==='events'&&this.lodSelector)this.board=new ActiveMeshBoard(scene,this);
  }
+ isEmptyRoot(mesh){return emptyRoot(mesh);}
  add(mesh){
   if(this.disposed||!(mesh instanceof InstancedMesh)||!mesh.isWorldMatrixFrozen||this.tracked.has(mesh))return;
   mesh._villageLodOwned=true;this.register(mesh,1);
@@ -181,18 +186,18 @@ export class VillageActiveCandidates {
    if(kind===2)return;
    if(Node.prototype.isEnabled.call(mesh)){
     this.unwatch(record);
-    if(record.omit){record.omit=false;this.invalidate();}
+    if(record.omit){record.omit=false;this.dirty=true;}
    }else{
     if(record.disabledIndex<0){record.disabledIndex=this.disabled.length;this.disabled.push(record);}
     // The full guard sets the flag on its next query; the event modes have no
     // per-query pass over every record, so the notification decides now.
-    if(this.guard!=='full'||kind===3){const omit=disabledRecord(record);if(record.omit!==omit){record.omit=omit;this.invalidate();}}
+    if(this.guard!=='full'||kind===3){const omit=disabledRecord(record);if(record.omit!==omit){record.omit=omit;this.dirty=true;}}
    }
   };
   record.enabledObserver=mesh.onEffectiveEnabledStateChangedObservable.add(changed);
   record.disposeObserver=mesh.onDisposeObservable.add(()=>this.unregister(record));
   if(kind===2){record.omit=emptyRoot(mesh);record.rootIndex=this.roots.length;this.roots.push(record);}
-  changed();this.invalidate();
+  changed();this.invalidate();this.board?.touch(mesh);
   return record;
  }
  // What the camera's own loop would drop anyway, dropped before it does its full round of a mesh (ready, matrix, level of
@@ -248,7 +253,7 @@ export class VillageActiveCandidates {
    if(last!==record){last.rootIndex=record.rootIndex;this.roots[record.rootIndex]=last;}
    record.rootIndex=-1;
   }
-  this.invalidate();
+  this.invalidate();this.board?.touch(mesh);
  }
  unwatch(record){
   const index=record.disabledIndex;
@@ -259,9 +264,9 @@ export class VillageActiveCandidates {
  }
  // Babylon add/remove APIs invalidate automatically. Foreign code that edits
  // scene.meshes directly must invalidate after changing its order/membership.
- invalidate(){this.dirty=true;}
+ invalidate(){this.dirty=true;if(this.board!==null)this.board.dirty=true;}
  dispose(){
-  if(this.disposed)return;this.disposed=true;
+  if(this.disposed)return;this.disposed=true;this.board?.dispose();this.board=null;
   this.scene.onNewMeshAddedObservable.remove(this.meshAdded);this.scene.onMeshRemovedObservable.remove(this.meshRemoved);
   for(const record of this.records)this.unregister(record);
   if(this.scene.getActiveMeshCandidates===this.provider)this.scene.getActiveMeshCandidates=this.previous;

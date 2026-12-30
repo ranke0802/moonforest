@@ -4,11 +4,16 @@ import {MapLoadLifetime,stacklessError} from './map-load-lifetime.js';
 import {ResourceLoadLedger} from './resource-load-ledger.js';
 import {runtimeTimers} from './runtime-timers.js';
 import {resolveAssetBaseUrl,resolveImmutableAssetUrl} from './asset-base-url.js';
+import {fastOn} from './fast-switch.js';
 export function resourceUrl(path,base){
   const url=new URL(path,base);
   if(!CONTENT.test(url.pathname.split('/').at(-1)))throw new Error('Invalid content resource');
   url.search='';url.hash='';return url.href;
 }
+// How long a file seen in the store counts as there. Two minutes, until the phone's records of 2026-12-28: every question to the store took it 21 to
+// 37 ms, 57 to 95 of them on one map (1.6 to 2.1 s in which a texture or a nearer model was only waited for). A browser throws a site's store away as
+// a whole or not at all, and whoever reads a file that is gone gets it from the network as ever. 0.4: half an hour (?fast-store=0: two minutes).
+export const seenFor=world=>!world?.gameplayV03?0:world.edition==='moonforest-0.4'&&fastOn('store')?1800000:120000;
 export function downloadText({loaded,total}){return `${(loaded/1e6).toFixed(1)} / ${(total/1e6).toFixed(1)} MB`;}
 
 // A fixed plan counts only missing files. Stored bytes are never reported as a
@@ -65,7 +70,7 @@ async function boundedKeyProbe(read,timers,delay){
 }
 export const recentResourceDownloadStats=()=>recentStats.map(stats=>({...stats}));
 export class ResourceDownloads {
-  constructor(sizes,base,{cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),now=()=>performance.now(),index=null,idleTimeoutMs=30000,timers,ledgerMaxEntries=4096,ledgerTiming=null,probeCacheKeys=false,adaptiveCacheKeys=false,probeConcurrency=4,scanHistoryStorage,concurrency=1,packConcurrency=1,assetBase,verifiedTtlMs=0}={}){
+  constructor(sizes,base,{cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),now=()=>performance.now(),index=null,idleTimeoutMs=30000,timers,ledgerMaxEntries=4096,ledgerTiming=null,probeCacheKeys=false,adaptiveCacheKeys=false,probeConcurrency=4,scanHistoryStorage,concurrency=1,packConcurrency=1,assetBase,verifiedTtlMs=0,arrivals=false,firstWanted=false}={}){
     this.sizes=sizes;this.base=base;this.storage=cacheStorage;this.fetcher=fetcher;this.now=now;this.tail=Promise.resolve();this.storageUnavailable=false;
     this.assetBase=assetBase===undefined?resolveAssetBaseUrl():assetBase;
     this.probeCacheKeys=probeCacheKeys;this.adaptiveCacheKeys=adaptiveCacheKeys;
@@ -78,12 +83,15 @@ export class ResourceDownloads {
     this.probeConcurrency=Math.max(1,Math.min(12,Math.floor(probeConcurrency)||4));
     this.scanHistoryStorage=scanHistoryStorage!==undefined?scanHistoryStorage:defaultScanHistoryStorage(cacheStorage);
     this.concurrency=Math.max(1,Math.min(8,Math.floor(concurrency)||1));
+    this.firstWanted=firstWanted;
     this.packConcurrency=Math.max(1,Math.min(6,Math.floor(packConcurrency)||1));
     this.index=index?validateResourceIndex(index):null;
     // Cache Storage reads are counted apart from transfers (2026-11-24): how many
     // times a visit listed the cache's keys or matched one file, and how long.
     this.stats={revision:index?.revision??null,bundleRequests:0,fileRequests:0,extractedFiles:0,cacheHits:0,downloadBytes:0,jobs:0,cacheKeyLists:0,cacheKeyListMs:0,cacheKeyListMaxMs:0,cacheEntries:null,cacheMatches:0,cacheMatchMs:0,cacheProbeMode:probeCacheKeys,cacheAdaptiveMode:adaptiveCacheKeys,cacheAdaptiveSeeded:false,cacheAdaptiveFallbacks:0,cacheProbeUrls:0,cacheProbeBatches:0,cacheProbeMs:0,concurrency:this.concurrency,packConcurrency:this.packConcurrency,peakConcurrentTransfers:0};
     recentStats.push(this.stats);if(recentStats.length>8)recentStats.shift();
+    // Told file by file (2026-12-30): what is built from some of the files need not wait for the whole plan.
+    this.here=arrivals?new Set():null;this.waiting=new Map();this.settled=false;this.broken=null;
     this.abort=new AbortController();
     this.idleTimeoutMs=idleTimeoutMs;this.timers=timers;
     this.ledger=new ResourceLoadLedger({base,sizes,now,maxEntries:ledgerMaxEntries,timing:ledgerTiming});
@@ -105,6 +113,23 @@ export class ResourceDownloads {
   prepare(paths,onProgress=()=>{}){
     const job=this.tail.then(()=>this.run(paths,onProgress));this.tail=job.catch(()=>{});return job;
   }
+  noteStored(url){
+    if(!this.here||this.here.has(url))return;
+    this.here.add(url);const waiting=this.waiting.get(url);if(!waiting)return;
+    this.waiting.delete(url);for(const wait of waiting)if(--wait.left===0)wait.resolve();
+  }
+  /** Resolves once these files of the plan are in the store, or every file has to come by itself (no store). Rejects when the plan fails. */
+  whenStored(urls){
+    const missing=[...new Set(urls)].filter(url=>!this.here?.has(url));
+    if(!missing.length||this.settled)return Promise.resolve();
+    if(this.broken)return Promise.reject(this.broken);
+    return new Promise((resolve,reject)=>{const wait={left:missing.length,resolve,reject};for(const url of missing){const list=this.waiting.get(url);if(list)list.push(wait);else this.waiting.set(url,[wait]);}});
+  }
+  // The plan is through, or its files come by themselves: nobody waits any longer. With an error they all hear it.
+  settleArrivals(error=null){
+    if(!this.here||this.settled||this.broken)return;if(error)this.broken=error;else this.settled=true;
+    const waits=new Set([...this.waiting.values()].flat());this.waiting.clear();for(const wait of waits)if(error)wait.reject(error);else wait.resolve();
+  }
   recentlyVerified(url,at){
     const seen=this.verifiedUrls?.get(url);
     return seen!==undefined&&at>=seen&&at-seen<=this.verifiedTtlMs;
@@ -117,8 +142,8 @@ export class ResourceDownloads {
   async run(paths,onProgress){
     const lifetime=new MapLoadLifetime({signal:this.abort.signal,timeoutMs:this.idleTimeoutMs,timers:this.timers,stage:'resource-cache'});
     const job={phase:this.ledger.phase(),activeRow:null,failureRecorded:false};
-    try{return await lifetime.run(()=>this.runPlan(paths,state=>{lifetime.check();onProgress(state);},lifetime,job));}
-    catch(error){if(!job.failureRecorded)this.ledger.fail(job.activeRow,job.phase,error);lifetime.abort(error);this.stats.lastFailure={stage:lifetime.stage,message:String(error.message??error).slice(0,240),code:error.code??null};throw error;}
+    try{const state=await lifetime.run(()=>this.runPlan(paths,state=>{lifetime.check();onProgress(state);},lifetime,job));this.settleArrivals();return state;}
+    catch(error){this.settleArrivals(error);if(!job.failureRecorded)this.ledger.fail(job.activeRow,job.phase,error);lifetime.abort(error);this.stats.lastFailure={stage:lifetime.stage,message:String(error.message??error).slice(0,240),code:error.code??null};throw error;}
     finally{lifetime.close();this.stats.waitStage=null;}
   }
   async runPlan(paths,onProgress,lifetime,job){
@@ -246,13 +271,18 @@ export class ResourceDownloads {
       signal.throwIfAborted();
       const singleReused=!cachedUrls&&cache&&this.recentlyVerified(url,this.now());
       if(cachedUrls?cachedUrls.has(url):cache&&(singleReused||await readCache('match','resource-cache-match',()=>cache.match(url,{ignoreVary:true})))){
-        cached+=size;this.ledger.cached(row,phase);
+        cached+=size;this.ledger.cached(row,phase);this.noteStored(url);
         if(cache&&!singleReused&&!reusedUrls?.has(url))this.markVerified(url);
         continue;
       }
       missing.push({url,size});
     }
     const plan=planResourceTransfers(missing,canExtractResourceBundles()?this.index:null);
+    if(this.firstWanted&&plan.packs.length>1){
+      // The list names first what is needed first: a bundle comes as early as the first of its files.
+      const place=new Map(missing.map(({url},i)=>[url.slice(url.lastIndexOf('/')+1),i])),first=pack=>pack.files.reduce((least,name)=>Math.min(least,place.get(name)??Infinity),Infinity);
+      const at=new Map(plan.packs.map(pack=>[pack,first(pack)]));plan.packs.sort((x,y)=>at.get(x)-at.get(y));
+    }
     this.stats.cacheHits+=urls.length-missing.length;
     const state={loaded:0,total:plan.bytes,cached,complete:false,storageAvailable:!!cache};
     let lastProgress=-Infinity;
@@ -318,7 +348,7 @@ export class ResourceDownloads {
       const count=countFor(bundle);
       try{
         this.stats.bundleRequests++;
-        await step('resource-bundle',()=>extractResourceBundle({pack,index:this.index,base:this.base,fetchUrl,fetcher:this.fetcher,cache,signal:workerSignal,count,onFile:name=>{lifetime.renew('resource-bundle-cache');this.stats.extractedFiles++;const extractedUrl=new URL('content/'+name,this.base).href;this.markVerified(extractedUrl);this.ledger.extracted(rows.get(extractedUrl),phase,bundle);}}));
+        await step('resource-bundle',()=>extractResourceBundle({pack,index:this.index,base:this.base,fetchUrl,fetcher:this.fetcher,cache,signal:workerSignal,count,onFile:name=>{lifetime.renew('resource-bundle-cache');this.stats.extractedFiles++;const extractedUrl=new URL('content/'+name,this.base).href;this.markVerified(extractedUrl);this.noteStored(extractedUrl);this.ledger.extracted(rows.get(extractedUrl),phase,bundle);}}));
         this.ledger.finishBundle(bundle,phase,url,startedAtMs);
       }catch(error){
         if(storageDenied(error)){
@@ -378,7 +408,7 @@ export class ResourceDownloads {
         let data=body;
         if(!reader){data=await response.arrayBuffer();received=data.byteLength;if(received!==size)throw incomplete();count(received);}
         await step('resource-cache-write',()=>cache.put(url,new Response(data,{status:response.status,statusText:response.statusText,headers})));
-        this.markVerified(url);
+        this.markVerified(url);this.noteStored(url);
         this.ledger.complete(row,phase,url,startedAtMs);
       }catch(error){
         reader?.cancel(error).catch(()=>{});

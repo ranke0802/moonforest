@@ -8,14 +8,17 @@ import {installMapTextureLifetimeGuard} from './map-texture-lifetime.js';
 import {installKtxWorkerSupervisor,recoverKtxWorkerPool} from './ktx-worker-supervisor.js';
 
 let initialized;
-let loaderRegistered=false;
+let loaderRegistered=false,strict=false;
 // Fetch the SDK loader with the application module graph. A tab left open
 // across deployments must not discover a deleted lazy chunk on its first map.
 export function registerVillageKtxTextureLoader(){
   if(loaderRegistered)return;
   loaderRegistered=true;
-  for(const extension of ['.ktx','.ktx2'])registerTextureLoader(extension,async()=>new _KTXTextureLoader());
+  // A picture that is asked for while the decoder is being named waits for that: until then Babylon would fetch its own from another house.
+  for(const extension of ['.ktx','.ktx2'])registerTextureLoader(extension,async()=>{if(initialized)await initialized;else if(strict)await initializeVillageKtx2();return new _KTXTextureLoader();});
 }
+/** From now on no picture is unpacked with a decoder that is not ours, however early it is asked for (main.js, at the very start; see village-meshopt.js). */
+export function requireOwnKtx2(){strict=true;registerVillageKtxTextureLoader();}
 // Pin every decoder module to our own content-addressed cache. Transcoding is
 // off the render thread; one worker bounds CPU and transient WASM memory.
 export function initializeVillageKtx2({manifestUrl, ...options}={}){

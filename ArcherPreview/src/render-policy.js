@@ -2,8 +2,8 @@
 // Over 100: more than the quality level gives, for whoever wants the figures far off as clear as the near ones and has the machine for it.
 export const RENDER_SCALE_PERCENTAGES=Object.freeze([75,85,100,125,150]);
 export const defaultRenderScale=()=>100;
-// What a cool or warm phone may draw at most (thermal-guard.js) goes up with a choice over 100; a hot one keeps its limit.
-export const touchRatioLimit=(thermal,percent=100)=>thermal.maxTouchPixelRatio*(thermal.stage<2&&percent>100?percent/100:1);
+// What a phone may draw at most (thermal-guard.js) goes up with a choice over 100; one whose picture had to be made smaller for heat keeps its limit.
+export const touchRatioLimit=(thermal,percent=100)=>thermal.maxTouchPixelRatio*((thermal.stage<2||thermal.renderScaleMul>=1)&&percent>100?percent/100:1);
 export function normalizeRenderScale(value,touchDevice=false){
   const percent=Number(value);
   return RENDER_SCALE_PERCENTAGES.includes(percent)?percent:defaultRenderScale(touchDevice);
@@ -46,7 +46,12 @@ export class RenderActivity {
     if (tier === 'software' || tier === 'integrated-low' || tier === 'integrated-mid') this.targetFps = 60;
     return this.targetFps;
   }
-  limit({ busy = false, thermalRest = false, overlayOpen = false, restFps = 30, activeCap = null, idleMs = 3000 } = {}) {
+  // Nobody moves anything: a talk or a menu is open, or nothing has been touched for a while. (Not read off the rate: a hot phone runs at the resting
+  // rate all the time.)
+  resting({ busy = false, overlayOpen = false, idleMs = 3000 } = {}) {
+    return this.touchDevice && !busy && (overlayOpen || this.now() - this.lastActive >= idleMs);
+  }
+  limit({ busy = false, thermalRest = false, overlayOpen = false, restFps = 45, activeCap = null, idleMs = 3000 } = {}) {
     if (busy) this.wake();
     // Explicit user choice is independent of device and resolution quality.
     // Real frame time still drives simulation; this is a cap, not a time scale.

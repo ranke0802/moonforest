@@ -1,52 +1,82 @@
 // MoonForest 0.4 — Mobile Thermal Guard & Power Management (모바일 발열 억제 엔진)
 // 0.3-only module: zero impact on 0.2 or desktop defaults.
 // Combines:
-//   1. Minute-0 GPU/CPU efficiency on mobile (1.65 DPR cap in 'auto', idle/dialogue/menu 30 FPS rest,
+//   1. Minute-0 GPU/CPU efficiency on mobile (1.52 DPR cap in 'auto', talks, told scenes, menus and standing still at 45 FPS,
 //      mobile detailCull floor, static-idle shadow throttling)
 //   2. Proactive 3-stage thermal step-down (Stage 0 cool -> Stage 1 warm -> Stage 2 hot) watching
 //      real frame workMs, AdaptivePerformance level, and PressureObserver cpuPressure, with hysteresis
-//      cool-down recovery so phones never lock into a 35 FPS thermal death spiral
 //   3. One-tap user mode selector in Display Settings:
-//      - 'auto' (자동 발열 관리 · 기본 on mobile): 60 FPS cool -> warm GPU trim -> hot 30 FPS cool-down
-//      - 'cool' (저발열 모드): steady 30 FPS VSync lock + 1.35 DPR cap + trimmed meadow/shadows for cool marathon play
+//      - 'auto' (자동 발열 관리 · 기본 on mobile): 60 FPS cool and warm -> hot 45 FPS, never less
+//      - 'cool' (저발열 모드): steady 45 FPS + 1.32 DPR cap + trimmed meadow/shadows for cool marathon play
 //      - 'max'  (최대 성능 · 기본 on PC): disables automatic thermal downscaling
+//
+// The author, 2026-12-30: "뜨거워지면 30프레임으로 낮추지말고 45프레임까지로 해." "메뉴화면도 45프레임 하한 걸어." So 45 is the least anywhere (it was 30, 24 in
+// talks); only what does not move at all is not drawn (a dialog over a standing picture, a hidden tab). What
+// 30 used to win is won elsewhere, in this order, the unseen first; each step waits until the one before has had its time (HEAT.deeper):
+//   warm    1. the lighting's inner pictures (mirror, shafts, blur, contact shade: look/sky-governor.js, `lean` steps of its ladder) one size down
+//           2. people's shadows are drawn anew for every second picture, and only within 18 m
+//   hot     3. 45 pictures a second; `lean` 8; people's shadows within 12 m; small things on the ground up to 32 m
+//   hot b   4. `lean` 12, the end of the ladder; small things up to 24 m; no pollen
+//   hot c   5. and only now the picture itself: drawn 6 % smaller each way
+//   hot d   6. 10 % smaller, the last
+// Until 12-29 the picture was made smaller already when warm, and the S23 was "warm" from its 21st second on (12-28), from the work of loading.
+// Steps are taken back one by one, and only when the phone itself is as quick again as it was (`gauge`), not because a frame costs less.
 export const THERMAL_MODE_KEY = 'moonforest-v03-thermal-v1';
 export const THERMAL_MODES = Object.freeze(['auto', 'cool', 'max']);
 
 export const THERMAL_PROFILES = Object.freeze({
-  // Stage 0 (auto cool): crisp 60 FPS active play, 30 FPS rest during dialogue/menus/idle,
-  // 1.52 DPR cap keeps hero & boss edges crisp (~46% fewer pixels than 2.0 DPR on S23) while
-  // tightening distant small-prop culling (44m) to stay cool with 100% lush meadow grass.
+  // Stage 0 (auto cool): crisp 60 FPS active play, 1.52 DPR cap keeps hero & boss edges crisp (~46% fewer pixels than 2.0 DPR on S23)
+  // while tightening distant small-prop culling (44m) to stay cool with 100% lush meadow grass.
   auto0: Object.freeze({
-    stage: 0, label: 'cool', activeFpsCap: 60, idleFpsCap: 30, idleRest: true,
+    stage: 0, label: 'cool', activeFpsCap: 60, idleFpsCap: 45, idleRest: true,
     renderScaleMul: 1.0, maxTouchPixelRatio: 1.52,
-    meadowScale: 1.0, detailCullCap: 44, shadowRefresh: null, actorShadowRange: null, skipPollen: false,
+    meadowScale: 1.0, detailCullCap: 44, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
-  // Stage 1 (auto warm): proactive GPU wattage trim BEFORE chassis heats up; keeps full 60 FPS,
-  // protects character sharpness (1.40 DPR floor) by offsetting with tighter background prop & shadow range.
+  // Stage 1 (auto warm): only what nobody sees.
   auto1: Object.freeze({
-    stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 30, idleRest: true,
+    stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 45, idleRest: true,
+    renderScaleMul: 1.0, maxTouchPixelRatio: 1.52,
+    meadowScale: 1.0, detailCullCap: 44, shadowRefresh: 2, actorShadowRange: 18, skipPollen: false, lean: 3,
+  }),
+  // Stage 1 for a phone whose graphics chip is late while its script is quick (an iPhone at 32 pictures a second with 6 ms of work): there the
+  // number of pixels is what costs, so the picture is made a little smaller at once, as before.
+  auto1fill: Object.freeze({
+    stage: 1, label: 'warm', activeFpsCap: 60, idleFpsCap: 45, idleRest: true,
     renderScaleMul: 0.94, maxTouchPixelRatio: 1.40,
-    meadowScale: 0.90, detailCullCap: 32, shadowRefresh: 2, actorShadowRange: 18, skipPollen: true,
+    meadowScale: 0.90, detailCullCap: 32, shadowRefresh: 2, actorShadowRange: 18, skipPollen: true, lean: 8,
   }),
-  // Stage 2 (auto hot): breaks sustained thermal throttling with clean 2:1 VSync 30 FPS while
-  // defending a 1.30 DPR floor (preventing sub-450p blurry character soup) via tighter 24m prop / 12m shadow trim.
+  // Stage 2 (auto hot): 45 FPS, in play, talks and told scenes alike, and the steps 3 to 6 above.
   auto2: Object.freeze({
-    stage: 2, label: 'hot', activeFpsCap: 30, idleFpsCap: 24, idleRest: true,
-    renderScaleMul: 0.90, maxTouchPixelRatio: 1.30,
-    meadowScale: 0.82, detailCullCap: 24, shadowRefresh: 2, actorShadowRange: 12, skipPollen: true,
+    stage: 2, label: 'hot', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
+    renderScaleMul: 1.0, maxTouchPixelRatio: 1.52,
+    meadowScale: 1.0, detailCullCap: 32, shadowRefresh: 2, actorShadowRange: 12, skipPollen: false, lean: 8,
   }),
-  // Explicit low-heat marathon mode: cuts SoC wattage via locked 30 FPS while keeping crisp character readability.
+  auto2b: Object.freeze({
+    stage: 2, label: 'hot', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
+    renderScaleMul: 1.0, maxTouchPixelRatio: 1.52,
+    meadowScale: 1.0, detailCullCap: 24, shadowRefresh: 2, actorShadowRange: 12, skipPollen: true, lean: 12,
+  }),
+  auto2c: Object.freeze({
+    stage: 2, label: 'hot', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
+    renderScaleMul: 0.94, maxTouchPixelRatio: 1.43,
+    meadowScale: 1.0, detailCullCap: 24, shadowRefresh: 2, actorShadowRange: 12, skipPollen: true, lean: 12,
+  }),
+  auto2d: Object.freeze({
+    stage: 2, label: 'hot', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
+    renderScaleMul: 0.90, maxTouchPixelRatio: 1.37,
+    meadowScale: 1.0, detailCullCap: 24, shadowRefresh: 2, actorShadowRange: 12, skipPollen: true, lean: 12,
+  }),
+  // Explicit low-heat marathon mode: cuts SoC wattage via locked 45 FPS while keeping crisp character readability.
   cool: Object.freeze({
-    stage: 2, label: 'cool-lock', activeFpsCap: 30, idleFpsCap: 24, idleRest: true,
+    stage: 2, label: 'cool-lock', activeFpsCap: 45, idleFpsCap: 45, idleRest: true,
     renderScaleMul: 0.88, maxTouchPixelRatio: 1.32,
-    meadowScale: 0.85, detailCullCap: 28, shadowRefresh: 2, actorShadowRange: 14, skipPollen: true,
+    meadowScale: 0.85, detailCullCap: 28, shadowRefresh: 2, actorShadowRange: 14, skipPollen: true, lean: 12,
   }),
   // Uncapped max-performance mode (desktop default / user opt-out on mobile).
   max: Object.freeze({
     stage: 0, label: 'max', activeFpsCap: null, idleFpsCap: null, idleRest: false,
     renderScaleMul: 1.0, maxTouchPixelRatio: Infinity,
-    meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false,
+    meadowScale: 1.0, detailCullCap: 0, shadowRefresh: null, actorShadowRange: null, skipPollen: false, lean: 0,
   }),
 });
 
@@ -83,7 +113,9 @@ const MAX_HISTORY = 16;
 // slowed when the middle of the last RECENT is SLOWER times that, as recovered below EASED. Held, it is asked again after PROBE_MS, each time
 // it had to be held again after twice as long. But one that is as quick as at its start (WELL) while it is held has cooled: it does not wait
 // for the doubled time (S23 record 2026-12-28: the fourth hold ran 15 minutes, the last three of them with the sum back at its first time).
-export const HEAT = Object.freeze({ every: 10000, first: 5, recent: 3, slower: 1.35, eased: 1.2, well: 1.05, probe: 40000, probeMost: 320000 });
+// Still slowed after `deeper` ms of being held: the next of the steps above.
+export const HEAT = Object.freeze({ every: 10000, first: 5, recent: 3, slower: 1.35, eased: 1.2, well: 1.05, probe: 40000, probeMost: 320000, deeper: 60000 });
+const HOT_STEPS = [THERMAL_PROFILES.auto2, THERMAL_PROFILES.auto2b, THERMAL_PROFILES.auto2c, THERMAL_PROFILES.auto2d];
 
 export function createThermalGuard({
   touchDevice = false,
@@ -101,6 +133,7 @@ export function createThermalGuard({
   const history = [];
   const began = [], lately = [];
   let sinceGauge = Infinity, heldMs = 0, probeMs = HEAT.probe;
+  let depth = 0, sinceStep = 0, filled = false; // how many of the hot steps are taken; warm because of the graphics chip
   const middle = list => [...list].sort((a, b) => a - b)[list.length >> 1];
   // How many times slower than at the start; 0 until that is known.
   const slowness = () => began.length < HEAT.first || lately.length < HEAT.recent ? 0 : middle(lately) / middle(began);
@@ -118,7 +151,7 @@ export function createThermalGuard({
   function activeProfile() {
     if (!touchDevice || mode === 'max') return THERMAL_PROFILES.max;
     if (mode === 'cool') return THERMAL_PROFILES.cool;
-    return stage >= 2 ? THERMAL_PROFILES.auto2 : stage === 1 ? THERMAL_PROFILES.auto1 : THERMAL_PROFILES.auto0;
+    return stage >= 2 ? HOT_STEPS[depth] : stage === 1 ? (filled ? THERMAL_PROFILES.auto1fill : THERMAL_PROFILES.auto1) : THERMAL_PROFILES.auto0;
   }
 
   function emit(reason) {
@@ -135,6 +168,7 @@ export function createThermalGuard({
     if (next === stage) return false;
     const from = stage;
     stage = next;
+    filled = reason === 'gpu-bound';depth = 0;sinceStep = 0;
     warmMs = 0; hotMs = 0; coolMs = 0;
     changes++;
     history.push({ atMs: Math.round(now()), from, to: next, reason, avgWorkMs: Math.round(avgWorkMs * 10) / 10 });
@@ -143,11 +177,20 @@ export function createThermalGuard({
     return true;
   }
 
+  // One step further, or one back, within the hot stage.
+  function setDepth(next, reason, avgWorkMs) {
+    history.push({ atMs: Math.round(now()), from: 2, to: 2, depth: next, reason, avgWorkMs: Math.round(avgWorkMs * 10) / 10 });
+    if (history.length > MAX_HISTORY) history.shift();
+    depth = next; sinceStep = 0; changes++;
+    emit(reason);
+    return activeProfile();
+  }
+
   function setMode(next) {
     const clean = writeThermalMode(storage, next, touchDevice);
     if (clean === mode) return activeProfile();
     mode = clean;
-    if (mode !== 'auto') { stage = 0; warmMs = 0; hotMs = 0; coolMs = 0; resetWindow(); }
+    if (mode !== 'auto') { stage = 0; depth = 0; filled = false; warmMs = 0; hotMs = 0; coolMs = 0; resetWindow(); }
     changes++;
     emit('mode-change');
     return activeProfile();
@@ -159,7 +202,7 @@ export function createThermalGuard({
     // A talk or a told scene says nothing of the game's own work, but the phone cools through it all the same: the time held goes on and the
     // sum is read. Let go only in play, by the next window. (S23 record 2026-12-28: chapter 2 is told for minutes on end, and there the clock
     // of the hold stood still: 15 minutes at 30 and 24 FPS, the last ones on a phone as quick as at its start.)
-    if (told && stage === 2 && intervalMs > 0 && intervalMs <= 250) { heldMs += intervalMs; read(intervalMs); }
+    if (told && stage === 2 && intervalMs > 0 && intervalMs <= 250) { heldMs += intervalMs; sinceStep += intervalMs; read(intervalMs); }
     if (!active || !(intervalMs > 0) || intervalMs > 250 || domainActive) {
       resetWindow();
       return null;
@@ -209,7 +252,7 @@ export function createThermalGuard({
       // Never lock a cool phone into 30 FPS purely because adaptiveLevel reached 4 during
       // transient shader compiles while real per-frame work stays comfortably below 10.5 ms.
       const isHot = pressureHot || (avgWork >= 14.5 || (adaptiveLevel >= 4 && avgWork >= 10.5)) && (!gauge || slowness() >= HEAT.slower);
-      const isCool = avgWork > 0 && avgWork < 8.8 && adaptiveLevel <= 1 && !pressureWarm && !pressureHot;
+      const isCool = avgWork > 0 && avgWork < 8.8 && adaptiveLevel <= 1 && !pressureWarm && !pressureHot && slowness() < HEAT.eased;
       if (isHot) {
         coolMs = 0;
         hotMs += pressureHot ? dtMs * 2 : dtMs;
@@ -232,16 +275,22 @@ export function createThermalGuard({
       return null;
     }
 
-    // Held at 30 and no slower than it was: let it run again.
-    heldMs += dtMs;
-    if (gauge && !pressureHot && slowness() > 0 && (heldMs >= probeMs && slowness() < HEAT.eased || heldMs >= HEAT.probe && slowness() < HEAT.well)) {
+    heldMs += dtMs; sinceStep += dtMs;
+    const slow = gauge ? slowness() : 0;
+    // Held and no slower than it was: one step back, from the last to the first, then it runs again.
+    if (slow > 0 && !pressureHot && (heldMs >= probeMs && slow < HEAT.eased || heldMs >= HEAT.probe && slow < HEAT.well)) {
+      if (sinceStep < HEAT.every) return null; // each step back is answered by a new reading
+      if (depth > 0) return setDepth(depth - 1, 'eased', avgWork);
       probeMs = Math.min(HEAT.probeMost, probeMs * 2);
       setStage(1, 'not-slowed', avgWork);
       return activeProfile();
     }
-    // stage === 2 (hot 30 FPS cool-down): recover cleanly once work drops comfortably below threshold,
-    // including breaking the adaptiveLevel 4 <-> Stage 2 deadlock when real frame work is < 9.2 ms.
-    const canRecover = avgWork > 0 && ((avgWork < 10.5 && adaptiveLevel <= 2) || (avgWork < 9.2 && adaptiveLevel <= 4)) && !pressureHot;
+    // Still hot after its time: the next step. A phone that cannot be asked (no gauge) is judged by its work, as before.
+    const hotter = pressureHot || (slow > 0 ? slow >= HEAT.eased : avgWork >= 14.5);
+    if (hotter && depth < HOT_STEPS.length - 1 && sinceStep >= HEAT.deeper) return setDepth(depth + 1, 'still-hot', avgWork);
+    // Without a word from the phone itself: let go once the work has dropped comfortably below the threshold, including breaking the
+    // adaptiveLevel 4 <-> Stage 2 deadlock when real frame work is < 9.2 ms. A phone that says it is still slow stays held, whatever a frame costs.
+    const canRecover = !(slow >= HEAT.eased) && avgWork > 0 && ((avgWork < 10.5 && adaptiveLevel <= 2) || (avgWork < 9.2 && adaptiveLevel <= 4)) && !pressureHot;
     if (canRecover) {
       coolMs += dtMs;
       if (coolMs >= COOLDOWN_MS) {
@@ -257,6 +306,7 @@ export function createThermalGuard({
   return {
     get mode() { return mode; },
     get stage() { return stage; },
+    get depth() { return stage >= 2 ? depth : 0; },
     get profile() { return activeProfile(); },
     setMode,
     sample,
@@ -271,6 +321,8 @@ export function createThermalGuard({
         slowness: Math.round(slowness() * 100) / 100,
         activeFpsCap: p.activeFpsCap,
         idleFpsCap: p.idleFpsCap,
+        depth: stage >= 2 ? depth : 0,
+        lean: p.lean,
         renderScaleMul: p.renderScaleMul,
         maxTouchPixelRatio: Number.isFinite(p.maxTouchPixelRatio) ? p.maxTouchPixelRatio : null,
         meadowScale: p.meadowScale,

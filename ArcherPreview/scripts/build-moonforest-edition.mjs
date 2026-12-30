@@ -13,6 +13,7 @@ import {RELEASE_EDITION,RELEASE_EDITION_MANIFEST,sha256,publishedBytes,deploymen
 import {collectEditionFiles,buildEditionGraph,EDITION_PAGE_FILES} from './edition-deployment.mjs';
 import {SMITH_COLOR_KTX2} from '../src/v03/smith-texture.js';
 import {BABYLON_CODE_SPLITTING_GROUPS} from '../vite.config.js';
+import {preloadStartChunks} from './preload-start-chunks.mjs';
 
 const EDITION_CODE_SPLITTING_GROUPS=[
  ...BABYLON_CODE_SPLITTING_GROUPS,
@@ -53,7 +54,7 @@ export async function buildMoonforestEdition(){
  const define={__MOONFOREST_CACHE_GRAPH__:JSON.stringify(cacheGraph),__MOONFOREST_PACKED_ARCHER__:'true'};
  // The game ships the prebuilt layouts in src/generated/; never package stale ones.
  await assertFixedLayoutsCurrent();
- await build({root:project,publicDir:publicRoot,define,plugins:[packedForestArcher(project),{name:'verify-moonforest-0.4-runtime',generateBundle(_options,bundle){runtimeGraph=verifyRuntimeModuleGraph(bundle);}}],build:{outDir,emptyOutDir:true,copyPublicDir:false,rolldownOptions:{input:{moonforestV3:resolve(project,'moonforest-0.4.html'),moonforestShell:resolve(project,'moonforest-shell.html')},output:{codeSplitting:{groups:EDITION_CODE_SPLITTING_GROUPS}}}}});
+ await build({root:project,publicDir:publicRoot,define,plugins:[packedForestArcher(project),preloadStartChunks({page:'moonforest-0.4.html',report:({scripts,missing})=>console.log('start files',scripts.length,missing.length?'not found: '+missing.join(', '):'')}),{name:'verify-moonforest-0.4-runtime',generateBundle(_options,bundle){runtimeGraph=verifyRuntimeModuleGraph(bundle);}}],build:{outDir,emptyOutDir:true,copyPublicDir:false,rolldownOptions:{input:{moonforestV3:resolve(project,'moonforest-0.4.html'),moonforestShell:resolve(project,'moonforest-shell.html')},output:{codeSplitting:{groups:EDITION_CODE_SPLITTING_GROUPS}}}}});
  // Text files go into the build folder with platform-independent bytes; content and bundles are staged from public.
  const entries=new Map();
  const add=item=>{const old=entries.get(item.path);if(old&&(old.bytes!==item.bytes||old.sha256!==item.sha256))throw new Error('Conflicting release file: '+item.path);entries.set(item.path,item);};

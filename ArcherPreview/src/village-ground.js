@@ -1,5 +1,6 @@
 import {Texture,Color3,MaterialPluginBase} from '@babylonjs/core';
 import {VillageGroundShade} from './village-toon.js';
+import {fastOn} from './fast-switch.js';
 import {readMapManifest} from './map-manifests.js';
 import {MapLoadLifetime,mapLoadAbortError,mapLoadSnapshot,checkMapLoadSnapshot} from './map-load-lifetime.js';
 import {releaseMapTexture} from './map-texture-lifetime.js';
@@ -11,6 +12,7 @@ import {repairCachedResource} from './resource-repair.js';
 // no draw call; four more texture reads per ground pixel. WebGL2 only (textureGrad keeps the mip
 // level across cell edges); WebGL1 keeps the two plain reads. Off until approved: ?antitile=1.
 export const GROUND_HEX_TILING=(()=>{try{return new URLSearchParams(globalThis.location?.search??'').get('antitile')==='1';}catch{return false;}})();
+const FLOOR_GLINT_CUT=fastOn('glint'),black=color=>!!color&&color.r===0&&color.g===0&&color.b===0;
 const HEX_FUNCTIONS=`
 #if defined(MOONFOREST_GROUND_HEX) && defined(WEBGL2)
 vec2 mfHexHash(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453);}
@@ -35,7 +37,9 @@ vec2 mfHexDetail(vec2 uv){
 // Macro colors and the road mask are unique across the entire terrain.
 export class VillageGroundDetail extends MaterialPluginBase {
   constructor(material,texture,{hex=GROUND_HEX_TILING}={}){super(material,'MoonforestGroundDetail',305,{MOONFOREST_GROUND_DETAIL:true,MOONFOREST_GROUND_HEX:false},true,true);this.doNotSerialize=true;this.texture=texture;this.hex=hex===true;}
-  prepareDefines(defines){defines.MOONFOREST_GROUND_HEX=this.hex;}
+  // The floor has no glint (specularColor black), but its program worked out one for every light and multiplied it by that black.
+  // (RTX 4060, 2026-12-30: 18 % of the floor's cost per pixel. Off: ?fast-glint=0.)
+  prepareDefines(defines){defines.MOONFOREST_GROUND_HEX=this.hex;if(FLOOR_GLINT_CUT&&defines.SPECULARTERM&&black(this._material.specularColor))defines.SPECULARTERM=false;}
   getClassName(){return 'MoonforestVillageGroundDetail';}
   getSamplers(samplers){samplers.push('villageSurfaceSampler');}
   getActiveTextures(textures){textures.push(this.texture);}

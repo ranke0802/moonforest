@@ -39,32 +39,32 @@ export function createCapeDrape(nodes){
  }
  function rest(){for(const o of arms){for(const j of o.sleeve)j.node.rotationQuaternion.copyFrom(j.turn);for(const j of o.cloth){j.node.rotationQuaternion.copyFrom(j.turn);j.node.position.copyFrom(j.place);}o.turned=0;}}
  return {arms,rest,update(){
-  for(const o of arms){
+  for(let at=0;at<arms.length;at++){const o=arms[at];
    o.line[0].computeWorldMatrix(true);for(let i=1;i<o.line.length;i++){o.line[i].markAsDirty();o.line[i].computeWorldMatrix();}
    chest.absoluteRotationQuaternion.multiplyToRef(stand,chestTurn);chestTurn.normalize();o.arm.absoluteRotationQuaternion.multiplyToRef(o.held,armTurn);armTurn.normalize();
    // the way the arm has swung out of hanging, and its turn about itself on top of that
    Quaternion.InverseToRef(chestTurn,inverse);inverse.multiplyToRef(armTurn,part);o.upper.rotateByQuaternionToRef(part,way);Quaternion.FromUnitVectorsToRef(o.upper,way,swing);swing.normalize();
-   Quaternion.InverseToRef(swing,inverse);inverse.multiplyToRef(part,twist);let t=2*Math.atan2(twist.x*o.upper.x+twist.y*o.upper.y+twist.z*o.upper.z,twist.w);t=Math.atan2(Math.sin(t),Math.cos(t));
+   Quaternion.InverseToRef(swing,inverse);inverse.multiplyToRef(part,twist);let t=2*Math.atan2(twist._x*o.upper._x+twist._y*o.upper._y+twist._z*o.upper._z,twist._w);t=Math.atan2(Math.sin(t),Math.cos(t));
    while(t-o.turned>Math.PI)t-=2*Math.PI;while(t-o.turned<-Math.PI)t+=2*Math.PI;if(Math.abs(t)>3.8)t-=Math.sign(t)*2*Math.PI;o.turned=t;
    chestTurn.multiplyToRef(swing,mix);Quaternion.InverseToRef(o.arm.absoluteRotationQuaternion,inverse);
    for(let i=0;i<4;i++){const {node}=o.sleeve[i];Quaternion.RotationAxisToRef(o.upper,t*SHARES[i],turn);mix.multiplyToRef(turn,part);inverse.multiplyToRef(part,node.rotationQuaternion);node.rotationQuaternion.normalize();node.markAsDirty();}
    // the four ways of the table round this one
-   const lift=Math.min(lifts-1.001,Math.acos(Math.max(-1,Math.min(1,-way.y)))*180/Math.PI/step),round=(Math.atan2(way.z,way.x*o.sign)*180/Math.PI+180)/step,a=Math.floor(lift),f=lift-a,b0=Math.floor(round)%bearings,b1=(b0+1)%bearings,g=round-Math.floor(round),{wide,all,now}=o;
+   const lift=Math.min(lifts-1.001,Math.acos(Math.max(-1,Math.min(1,-way._y)))*180/Math.PI/step),round=(Math.atan2(way._z,way._x*o.sign)*180/Math.PI+180)/step,a=Math.floor(lift),f=lift-a,b0=Math.floor(round)%bearings,b1=(b0+1)%bearings,g=round-Math.floor(round),{wide,all,now}=o;
    const i00=(a*bearings+b0)*wide,i01=(a*bearings+b1)*wide,i10=i00+bearings*wide,i11=i01+bearings*wide,w00=(1-f)*(1-g),w01=(1-f)*g,w10=f*(1-g),w11=f*g;
    for(let k=0;k<wide;k++)now[k]=all[i00+k]*w00+all[i01+k]*w01+all[i10+k]*w10+all[i11+k]*w11;
    // how far the shoulder stands from where the table had it (a shrug), in the chest's upright frame
-   o.arm.getAbsolutePosition().subtractToRef(chest.getAbsolutePosition(),shoulder);Quaternion.InverseToRef(chestTurn,inverse);shoulder.rotateByQuaternionToRef(inverse,shoulder);const size=Math.abs(chest.absoluteScaling.y)||1;shoulder.scaleInPlace(1/size);
-   const n=count*7,sx=shoulder.x-o.home.x-now[n]/UNIT,sy=shoulder.y-o.home.y-now[n+1]/UNIT,far=shoulder.z-o.home.z-now[n+2]/UNIT,back=Math.max(0,Math.min(1,(lift*step-20)/40)),sz=far<0?far*back:far;
+   o.arm.getAbsolutePosition().subtractToRef(chest.getAbsolutePosition(),shoulder);Quaternion.InverseToRef(chestTurn,inverse);shoulder.rotateByQuaternionToRef(inverse,shoulder);const size=Math.abs(chest.absoluteScaling._y)||1;shoulder.scaleInPlace(1/size);
+   const n=count*7,sx=shoulder._x-o.home._x-now[n]/UNIT,sy=shoulder._y-o.home._y-now[n+1]/UNIT,far=shoulder._z-o.home._z-now[n+2]/UNIT,back=Math.max(0,Math.min(1,(lift*step-20)/40)),sz=far<0?far*back:far;
    // (a shoulder that comes forward takes the cloth over it along by a little more: what is sewn to the neck does not go; one that is drawn back from a hanging arm leaves it where it hangs)
    // how the cape trails (cloth-trail.js has turned it by now): the cloth that hung on it goes with it
-   freed.multiplyToRef(upright.rotationQuaternion,trail);if(trail.w<0)trail.scaleInPlace(-1);
-   for(const node of bones)if(node!==chest)node.computeWorldMatrix(true);
+   freed.multiplyToRef(upright.rotationQuaternion,trail);if(trail._w<0)trail.scaleInPlace(-1);
+   for(let i=0;i<bones.length;i++)if(bones[i]!==chest)bones[i].computeWorldMatrix(true);
    for(let j=0;j<count;j++){
     const k=j*7,{node,up}=o.cloth[j],body=o.body[j],s=sz>0?o.share[j]:Math.min(1,o.share[j]),c=o.trail[j];
     turn.copyFromFloats(now[k+3],now[k+4],now[k+5],now[k+6]+1);place.copyFromFloats(now[k]/UNIT+sx*s,now[k+1]/UNIT+sy*s,now[k+2]/UNIT+sz*s);
     place.addInPlace(up);
     place.rotateByQuaternionToRef(stand,node.position);
-    if(c>0){part.copyFromFloats(trail.x*c,trail.y*c,trail.z*c,1-c+trail.w*c);part.normalize();part.multiplyToRef(turn,turn);
+    if(c>0){part.copyFromFloats(trail._x*c,trail._y*c,trail._z*c,1-c+trail._w*c);part.normalize();part.multiplyToRef(turn,turn);
      v.copyFrom(node.position).subtractInPlace(pivot);stand.multiplyToRef(part,mix);mix.multiplyToRef(freed,mix);v.rotateByQuaternionToRef(mix,v);node.position.copyFrom(pivot).addInPlace(v);}
     // last of all: what is under it, as she bends, holds it off
     if(body.length){
@@ -72,8 +72,8 @@ export function createCapeDrape(nodes){
      for(let b=0;b<body.length;b++){const under=body[b];let x=0,y=0,z=0;
       for(let i=5;i<under.length;i+=5){const m=worlds[under[i]],w=under[i+1],p=under[i+2],q=under[i+3],r=under[i+4];x+=w*(p*m[0]+q*m[4]+r*m[8]+m[12]);y+=w*(p*m[1]+q*m[5]+r*m[9]+m[13]);z+=w*(p*m[2]+q*m[6]+r*m[10]+m[14]);}
       v.copyFromFloats(x,y,z).subtractInPlace(chest.getAbsolutePosition()).rotateByQuaternionToRef(inverse,v);v.scaleInPlace(1/size).subtractInPlace(place);
-      const past=length2(v.x*under[4]-v.z*under[2],v.y),push=Math.min((under[1]+v.x*under[2]+v.z*under[4])*MORE,.09)*Math.max(0,Math.min(1,(.16-past)/.06));if(push>most){most=push;nx=under[2];nz=under[4];}}
-     if(most>0){place.x+=nx*most;place.z+=nz*most;place.rotateByQuaternionToRef(stand,node.position);}
+      const past=length2(v._x*under[4]-v._z*under[2],v._y),push=Math.min((under[1]+v._x*under[2]+v._z*under[4])*MORE,.09)*Math.max(0,Math.min(1,(.16-past)/.06));if(push>most){most=push;nx=under[2];nz=under[4];}}
+     if(most>0){place._x+=nx*most;place._z+=nz*most;place.rotateByQuaternionToRef(stand,node.position);}
     }
     stand.multiplyToRef(turn,node.rotationQuaternion);node.rotationQuaternion.normalize();node.markAsDirty();
    }

@@ -2,7 +2,7 @@ import { AbstractMesh, Frustum, MeshBuilder, Plane, Vector3 } from '@babylonjs/c
 import '@babylonjs/core/Engines/Extensions/engine.query.js';
 import '@babylonjs/core/Rendering/boundingBoxRenderer.js';
 import {caveFogRootEnabled} from './cave-fog-of-war.js';
-import {sceneryProjection} from './village-scenery-cache.js';
+import {sceneryProjection} from './village-scenery-cache.js';import {pictureLeftOut} from './covered-world.js';
 
 export function stableOcclusion(hiddenSamples,visibleResult){return visibleResult?0:hiddenSamples+1;}
 // afterRender's group test, a module function rather than a closure per frame.
@@ -121,6 +121,8 @@ export class VillageOcclusion {
     this.stats.occludedProps=occludedProps;
   }
   afterRender(){
+    // No picture this time (a painting lies over the world): there is no depth to ask.
+    if(typeof pictureLeftOut==='function'&&pictureLeftOut(this.world.scene))return;
     if(this.disabled||this.contextLost||!this.groups.length||this.queryDepthUnavailable())return;
     // The query's program is made on the first drawn frame of the map (behind the title or the arrival
     // picture), not on the first query. Queries only start once the camera has stood still for three

@@ -20,9 +20,11 @@ export function bossPreparationFrame(signal){
 // waits, 248 ms without them. Read at every boundary: the moment the cover goes, a preparation
 // still running is as gentle as before. A caller that brings its own `frame` keeps it.
 // 0.3 road travel holds it (v03/next-map-prefetch.js travel -> arrived/cancel).
-let covers=0;
+let covers=0;const begun=new Set();
 export const COVERED_BUDGET_MS=8,COVERED_BLOCKS=256;
-export function coverPreparation(){covers++;let held=true;return ()=>{if(held){held=false;covers--;}};}
+// Called each time a cover comes on (program-queue.js builds ahead there). Returns the way out.
+export function onCover(listener){begun.add(listener);return ()=>begun.delete(listener);}
+export function coverPreparation(){if(++covers===1)for(const listener of begun)listener();let held=true;return ()=>{if(held){held=false;covers--;}};}
 export const preparationCovered=()=>covers>0;
 const coveredTask=()=>new Promise(resolve=>setTimeout(resolve,0));
 export function runPreparationSync(work){let next;do{next=work.next();}while(!next.done);return next.value;}
