@@ -1,12 +1,12 @@
-// The land kept while the lens rests (src/v03/look/kept-land.js, a trial: ?reuse=1): a small village on a stand-in graphics context that writes down everything each draw reads. While the land is
+// The land kept while the lens rests (src/v03/look/kept-land.js): a small village on a stand-in graphics context that writes down everything each draw reads. While the land is
 // kept only who moves and what is clear is drawn, each with the very numbers of the usual picture; the land itself is drawn anew, with the same numbers, as soon as anything of it or the lens has changed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PostProcess,Constants,MeshBuilder} from '@babylonjs/core';
+import {PostProcess,Constants,Matrix,MeshBuilder,StandardMaterial} from '@babylonjs/core';
 import {createYard} from './helpers/ledger-village.js';
 // The short way of drawing (draw-lane.js), as the game has it (main.js).
 import {laneCounts,setDrawLane} from '../src/draw-lane.js';
-import {createKept,KEPT} from '../src/v03/look/kept-land.js';
+import {createKept,KEPT,proven} from '../src/v03/look/kept-land.js';
 
 const DRAWS=/^draw/,words=d=>{const o={...d};delete o.target;return JSON.stringify(o);};
 // The draws into one target (the shadow maps have others), as lines that can be compared; the order is that of the picture.
@@ -15,8 +15,8 @@ const isCopy=line=>/landColour/.test(line),sorted=list=>[...list].sort();
 function same(a,b,what){assert.equal(a.length,b.length,what+': as many draws');const x=sorted(a),y=sorted(b);let n=0;for(let i=0;i<x.length;i++)if(x[i]!==y[i])n++;assert.equal(n,0,what+': '+n+' of '+x.length+' draws read other numbers');}
 const yard=await createYard({scenery:7,people:3,frames:50}),{scene,engine,camera,ledger,draw}=yard;
 const usual=()=>ledger.record(draw),mainOf=events=>events.filter(e=>DRAWS.test(e.kind)).at(-1).target;
-const kept=createKept({scene,engine,camera,on:false,ground:()=>0}),{counts}=kept,NAMES=['plain','drawn','kept','lens','piece','time'];
-const since=()=>{const was={...counts};return ()=>Object.fromEntries(NAMES.map(k=>[k,counts[k]-was[k]]));};
+let wall=0,wind=0;const kept=createKept({scene,engine,camera,on:false,ground:()=>0,now:()=>wall,gust:()=>wind,proof:false}),{counts}=kept,NAMES=['plain','drawn','kept','lens','piece','time'],MORE=[...NAMES,'stride','wall'];
+const since=(names=NAMES)=>{const was={...counts};return ()=>Object.fromEntries(names.map(k=>[k,counts[k]-was[k]]));};
 // The lens rests, and everything that stands is known (a piece that was first drawn later joins later).
 const rest=()=>{let quiet=0;for(let i=0;i<120&&quiet<KEPT.still;i++){const was=counts.piece;draw();quiet=kept.resting&&counts.piece===was?quiet+1:0;}assert.equal(kept.resting,true,'the lens rests');};
 
@@ -83,6 +83,65 @@ test('a drift is allowed for as long as nothing stands more than half a point be
  const k=since();for(let i=0;i<20;i++){camera.target.x+=.09;kept.update(1/60);draw();}assert.equal(k().plain,20);
  // and stands: kept again after some pictures, not in the first
  const q=since();draw();assert.equal(q().plain,1);rest();camera.target.copyFrom(target);draw();rest();
+});
+
+// Who of these is drawn into the main picture (true) or into that of the land.
+const inMain=(events,main,part)=>events.some(e=>DRAWS.test(e.kind)&&e.target===main&&part.test(words(e)));
+
+test('an instance that nobody tells of, and a flock that is sent to the chip in every picture: seen at once, then drawn like people, and land again when they stand',()=>{
+ kept.on=true;rest();const one=yard.instances[1],go=()=>{one.unfreezeWorldMatrix();one.position.x+=.05;one.freezeWorldMatrix();};
+ let n=since();go();draw();assert.deepEqual([n().drawn,n().piece],[1,1],'moved once');rest();
+ const parts=counts.parts;for(let i=0;i<KEPT.stir+2;i++){go();draw();}assert.ok(counts.parts<parts,'its kind is no longer land: '+counts.parts+' of '+parts);
+ // (its kind has the ink of the scenery: while it moves everything is drawn as ever)
+ n=since();for(let i=0;i<5;i++){go();draw();}assert.equal(n().plain,5);rest();assert.equal(counts.parts,parts,'land again');
+ const flock=MeshBuilder.CreateBox('flock',{size:.2},scene),rows=new Float32Array(32);flock.material=yard.floor.material;for(let k=0;k<2;k++)Matrix.Translation(k,2,0).copyToArray(rows,k*16);flock.thinInstanceSetBuffer('matrix',rows,16,false);draw();rest();
+ const fly=()=>{rows[12]+=.03;flock.thinInstanceBufferUpdated('matrix');};n=since();fly();draw();assert.deepEqual([n().drawn,n().piece],[1,1],'one stroke of the wings');rest();
+ const all=counts.parts;n=since();for(let i=0;i<KEPT.stir;i++){fly();kept.update(1/60);draw();}assert.equal(n().drawn,KEPT.stir,'until then the land is new in every picture');assert.equal(counts.parts,all-1);
+ // from now on it flies in every picture and the land rests
+ n=since();for(let i=0;i<30;i++){fly();kept.update(1/60);draw();}let r=n();assert.ok(r.kept>=19&&r.plain===0,JSON.stringify(r));for(let i=0;i<KEPT.still+KEPT.stir;i++)draw();assert.equal(counts.parts,all,'it has sat down');flock.dispose();draw();rest();
+});
+
+test('the shadow of somebody who walks or runs by follows with the land; a gallop ends it, and it comes back when he stands',()=>{
+ kept.on=true;rest();kept.update(KEPT.every);draw();const {root}=yard.crowd[0],home=root.position.clone(),far=camera.globalPosition.subtract(home).length();
+ const step=metres=>{root.position.x+=metres;kept.update(1/60);draw();};
+ // a walk, and a run
+ for(const speed of [1.2,6]){let n=since(MORE);for(let i=0;i<30;i++)step(speed/60*(i<15?1:-1));const r=n();assert.deepEqual([r.plain,r.kept],[0,20],speed+' m/s '+JSON.stringify(r));root.position.copyFrom(home);draw();rest();}
+ // a gallop (and at least six points of the picture): as ever after four
+ const fast=Math.max(15/60,7*far/(180*camera.getProjectionMatrix().m[5]));let n=since(MORE);for(let i=0;i<20;i++)step(fast*(i%10<5?1:-1));let r=n();assert.ok(r.plain>=15&&r.drawn<=4,JSON.stringify(r));assert.equal(kept.resting,false);
+ // he stands: kept again
+ for(let i=0;i<KEPT.calm+1;i++)draw();assert.equal(kept.resting,true);root.position.copyFrom(home);draw();rest();
+ // set down somewhere else by the story: right in that very picture
+ n=since(MORE);root.position.z+=3;draw();r=n();assert.deepEqual([r.drawn,r.stride],[1,1]);root.position.copyFrom(home);draw();rest();
+});
+
+test('a slow phone keeps every second one, a storm too, and under a menu the land is looked at four times a second on the wall',()=>{
+ kept.on=true;rest();kept.update(KEPT.every);draw();let n=since(MORE);for(let i=0;i<20;i++){kept.update(1/18);draw();}assert.deepEqual([n().drawn,n().kept],[10,10],'at eighteen pictures a second');
+ wind=.8;kept.update(KEPT.every);draw();draw();n=since(MORE);for(let i=0;i<20;i++){kept.update(1/60);draw();}assert.deepEqual([n().drawn,n().kept],[10,10],'in a storm');wind=0;
+ // no time is told, but a quarter of a second has gone by
+ draw();n=since(MORE);for(let i=0;i<12;i++){wall+=.05;draw();}assert.deepEqual([n().drawn,n().kept,n().wall],[2,10,2]);
+});
+
+test('whoever stands far off is no hindrance, only one behind the ring of the painted wood is; cloth that says it lies in the middle of the map is not asked',()=>{
+ kept.on=true;draw();rest();const wood=MeshBuilder.CreateCylinder('wood',{diameter:110,height:9,tessellation:32,sideOrientation:2},scene),paint=new StandardMaterial('wood paint',scene);paint.alpha=.9;paint.disableDepthWrite=true;wood.material=paint;wood.alphaIndex=KEPT.behind;wood.freezeWorldMatrix();
+ const {root}=yard.crowd[1],home=root.position.clone(),ahead=camera.target.subtract(camera.globalPosition).normalize();ahead.y=0;ahead.normalize();const stand=far=>{root.position.set(ahead.x*far,0,ahead.z*far);for(let i=0;i<3;i++)draw();};
+ draw();rest();stand(44);for(let i=0;i<12;i++)draw();assert.equal(kept.resting,true,'44 m from the middle, some 60 from the lens');let n=since();draw();assert.equal(n().kept,1);
+ stand(54);for(let i=0;i<12;i++)draw();assert.equal(kept.resting,false,'behind the wood');n=since();draw();assert.equal(n().plain,1);
+ root.position.copyFrom(home);draw();rest();
+ const cape=MeshBuilder.CreateGround('cape',{width:1,height:1,updatable:true},scene);cape.material=yard.floor.material;cape.alwaysSelectAsActiveMesh=true;cape.position.set(0,1,0);draw();rest();n=since();draw();assert.equal(n().kept,1);cape.dispose();wood.dispose();draw();rest();
+});
+
+test('the chip is asked first, nobody waits for its answer, and one that does not hand depth over draws as ever',async()=>{
+ kept.on=false;const good=new Uint8Array(16*16*4);for(let i=0;i<256;i++){good[i*4+(i%16<8?1:2)]=255;good[i*4+3]=255;}
+ assert.equal(proven(good),true);const flat=good.slice();for(let i=0;i<256;i++){flat[i*4+1]=0;flat[i*4+2]=255;}assert.equal(proven(flat),false,'what lies behind is seen');assert.equal(proven(new Uint8Array(1024)),false,'nothing came');
+ // (the stand-in keeps what it has once been asked for: put in before anybody asks)
+ const gl=engine._gl;let answer=good,done=false;gl.getBufferSubData=(_,__,to)=>to.set(answer);gl.clientWaitSync=()=>done?0x911A:0x911B;const warn=console.warn;console.warn=()=>{};
+ try{
+  const a=createKept({scene,engine,camera,on:true,ground:()=>0});assert.equal(a.able,null);await new Promise(r=>setTimeout(r,30));for(let i=0;i<20;i++)draw();assert.equal(a.resting,false);
+  for(let i=0;i<8;i++){a.update(1/60);draw();}assert.equal(a.able,null,'the chip has not answered yet');assert.equal(a.resting,false);done=true;a.update(1/60);assert.equal(a.able,true);for(let i=0;i<20;i++)draw();assert.equal(a.resting,true);a.dispose();
+  answer=flat;const b=createKept({scene,engine,camera,on:true,ground:()=>0});await new Promise(r=>setTimeout(r,30));for(let i=0;i<4;i++)b.update(1/60);assert.equal(b.able,false);const events=usual();for(let i=0;i<20;i++)draw();assert.equal(b.resting,false);assert.equal(events.some(e=>isCopy(words(e))),false);b.dispose();
+ }finally{console.warn=warn;done=true;}
+ // after the trial everything is drawn with the same numbers as before
+ draw();const x=usual(),main=mainOf(x);same(into(usual(),main),into(x,main),'after the trial');
 });
 
 test('it works in the picture of a last pass as well, without a target of its own',()=>{

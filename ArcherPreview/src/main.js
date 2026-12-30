@@ -2657,8 +2657,8 @@ try {
     if(frameDiagnostics.collecting)shaderBirths.beginFrame(firstCollectedFrame);
     if(typeof touchLag==='object'&&touchLag){touchLag.follow(frameDiagnostics.collecting);touchLag.begins();}
     const sampleSeen=ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!frameLoop.background&&(!windowBlurred||touchDevice)&&!world.v03?.covered,sampleActive=sampleSeen&&!world.v03?.staged;
-    if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:sampleActive&&!world.elenaDomainActive,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.()),targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
-    if(world.look){lookSample.target=1000/Math.min(engine.maxFPS||60,60);lookSample.spent=frameLoop.workMs??-1;lookSample.active=sampleActive;world.look.sample(frameLoop.intervalMs||dt*1000,lookSample);}
+    if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:sampleActive&&!world.elenaDomainActive,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.())||world.look?.resting===true,targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
+    if(world.look&&!world.look.resting){lookSample.target=1000/Math.min(engine.maxFPS||60,60);lookSample.spent=frameLoop.workMs??-1;lookSample.active=sampleActive;world.look.sample(frameLoop.intervalMs||dt*1000,lookSample);}
     if(thermalGuard){
       thermalSampleState.active=sampleActive;thermalSampleState.told=sampleSeen&&!sampleActive;
       thermalSampleState.workMs=frameLoop.workMs??undefined;
