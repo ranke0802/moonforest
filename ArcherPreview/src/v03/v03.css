@@ -129,9 +129,9 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 .v03-gallery-entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:7px 14px;flex-basis:100%;margin:4px 0 0;padding:0;list-style:none}
 .v03-gallery-entries li{display:flex;align-items:center;gap:8px;font-size:13px;overflow-wrap:anywhere}
 /* Pictures of the told scenes (gallery-view.js, 2026-12-30): two and more in a row, a press shows one over the whole screen. */
-.v03-panel-box.is-gallery{width:min(880px,100%);overscroll-behavior:contain}
-/* The way back stays in reach however long the list is. */
-.v03-panel-box.is-gallery>.v03-panel-back{display:block;position:sticky;bottom:8px;background:#16261c!important;box-shadow:0 0 0 5px #101a14}
+.v03-panel-box.is-gallery{width:min(880px,100%);overscroll-behavior:contain;--px:clamp(18px,calc(3.4vmin / var(--v03-ui,1)),30px);padding:var(--px) var(--px) 0}
+/* The way back stays in reach however long the list is: a foot the pictures go under. */
+.v03-gallery-foot{position:sticky;bottom:0;margin:0 calc(-1 * var(--px));padding:16px var(--px) 14px;background:linear-gradient(0deg,#0d1510 78%,#0d151000)}
 .v03-gallery-entries.has-pictures{grid-template-columns:repeat(auto-fill,minmax(min(calc(50% - 5px),158px),1fr));gap:12px 10px;margin-top:6px}
 .v03-gallery-entries.has-pictures>li{display:grid;align-content:start}
 .v03-gallery-entries.has-pictures>li>span{display:grid;place-items:center;aspect-ratio:16/9;padding:6px;border-radius:3px;box-shadow:inset 0 0 0 1px #ae925942;text-align:center;opacity:.72}

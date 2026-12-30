@@ -33,7 +33,7 @@ export function galleryPanel({doc,panel,box,sections,close}){
   list.append(row);
  }
  const back=el(doc,'button','v03-panel-back',t('panel.back'));back.type='button';back.addEventListener('click',()=>close(null));
- box.append(list,el(doc,'p','v03-panel-note',t('gallery.note')),back);
+ const foot=el(doc,'div','v03-gallery-foot');foot.append(back);box.append(list,el(doc,'p','v03-panel-note',t('gallery.note')),foot);
 
  function open(at){
   const node=el(doc,'div','v03-gallery-view'),figure=el(doc,'figure'),frame=el(doc,'div','v03-gallery-frame'),under=el(doc,'img'),large=el(doc,'img','v03-gallery-large'),words=el(doc,'figcaption');
