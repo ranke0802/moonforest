@@ -45,11 +45,13 @@ export function attachScenes({world,actor,container,played}){
    rika.over.from(cloak?.worn==='fur'?cloak.cape?.made:null);rika.over.sheathed(rika.sheath?rika.puppet.body.anchor:null);afresh(meshes);return draw();
   }finally{for(const {n,p,q,s} of hangs){n.position.copyFrom(p);n.rotationQuaternion.copyFrom(q);n.scaling.copyFrom(s);n.markAsDirty();}seat.set();root.position.copyFrom(at);root.rotationQuaternion.copyFrom(turned);root.computeWorldMatrix(true);rika.leave();}
  }
+ // (a window opened in the middle of a roll: her skirt is a net of its own then, laid on her thighs as they were in the roll, page/skirt-wrap.js. Standing she has her own.)
+ function inHerSkirt(draw){const fit=own.fit,wrap=fit?.wrap,was=wrap?.off()??0;if(!was)return draw();const {mesh}=fit.lining,seen=mesh.isVisible;mesh.isVisible=true;try{return draw();}finally{wrap.again(was);mesh.isVisible=seen;}}
  played.figure=riding=>{
   if(!rika.shown)return null;const sheath=world.warriorScabbard?.scabbardAnchor?.getChildMeshes?.(false)??[],belt=world.warriorScabbard?.beltHarnessMesh;
   // In the saddle too she is seen as she last stood, sword and sheath on her. Who has not yet seen her stand (a game that begins on horseback) sees her without them: they are still in the saddle.
   const sits=!!riding&&!kept,seated=new Set(sits?[...sheath,...rika.sheath?.meshes??[],...rika.straps?.mesh?[rika.straps.mesh,...rika.straps.mesh.getChildMeshes(true)]:[]]:[]),meshes=sits?rika.meshes.filter(m=>!seated.has(m)):[...new Set([...played.drawn,...sheath,...belt?[belt]:[]])];
-  return {height:rika.height,level:true,seen:()=>rika.cloak?.again(),meshes,stand:draw=>sits?upright(draw,meshes):atEase(draw,meshes)};
+  return {height:rika.height,level:true,seen:()=>rika.cloak?.again(),meshes,stand:draw=>inHerSkirt(()=>sits?upright(draw,meshes):atEase(draw,meshes))};
  };
  // While she is small in the picture fewer of her triangles are drawn (hero-net.js; ?heronet=0: always all of them): the same corners under a shorter list, her face and her hands whole; whoever comes near sees all
  // of her. Her cape has nets of its own (page/src/fur-cape/fine.js), the sword stays whole (a blade that ends at the sheath's mouth needs its corners).

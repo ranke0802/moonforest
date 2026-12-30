@@ -19,6 +19,7 @@ import {createPoseMemory} from '../party/party-rig.js';
 import {lightenCast} from '../cast-lighter.js';
 import {WARRIOR_HEIGHT} from '../../player-dimensions.js';
 import {applyPlayerDetail} from '../../player-detail.js';
+import {outlineMaterial} from '../../character-outlines.js';
 import {createPuppet} from './puppet.js';
 import {quickMatrices} from './quick.js';
 import {openRikaFiles} from './files.js';
@@ -45,20 +46,22 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
  const over=createArmOver(),dress=meshes=>{const skins=meshes.filter(m=>m.skeleton&&!isInk(m)&&m.getTotalVertices?.()>0);for(const m of skins)m.metadata={...m.metadata,moonforestPlayerFlash:true};if(camera)applyPlayerDetail({meshes:skins},camera,{v03Sharpen:true});over.wear(skins);};
  const place={scene,shadows:world.shadows,lighting:{registerMeshes(meshes){world.lighting?.registerMeshes?.(meshes);dress(meshes);}}};
  const rika=await alone(async()=>{try{return gone()?null:await addRika(place);}finally{OWN.skirt=OWN.noRoom=null;}});if(!rika)return null;
+ // The skirt that lies on her thighs in a roll (page/skirt-wrap.js): no arm, a line as her sheath has it, and lit up with her.
+ const wrap=rika.fit?.wrap??null;over.none([rika.fit?.lining?.mesh,rika.fit?.lining?.panel,wrap?.mesh]);if(wrap?.ink)wrap.ink.material=outlineMaterial(scene,/^moonforest-character-outline(?:-(.+)-exterior)?$/.exec(wrap.ink.material?.name?.replace(/\|.*$/,'')??'')?.[1]??false);
  rika.collars=createCollars(rika.rig);const {record,root,rig}=rika,asset=record.encounter.asset,grow=RIKA_HEIGHT/WARRIOR_HEIGHT;let puppet,sheath=null;
  try{const [living]=await Promise.all([wearFace({scene,record,root,along:[rika.line?.mesh]}),createSlimSheath({scene,lighting:world.lighting,shadows:world.shadows,camera,signal}).then(made=>{sheath=made;},error=>console.warn('[new Rika] her sheath',error))]);over.lines(asset.meshes);over.hold(sword);await over.ready();rika.battle=living?.battle??null;/* what a fight does to her face: page/src/cast.js alive() */
   if(gone())throw new Error('new Rika: the map has gone');puppet=createPuppet({scene,container,actor,carrier,grow});}catch(error){throwAway();if(gone())return null;throw error;}
  quickMatrices([root,...asset.rootNodes??[],...asset.transformNodes]);rig.body=asset.transformNodes.body=puppet.body;const release=createRelease({nodes:puppet.nodes,sword:sword??{rotationQuaternion:new Quaternion(),position:new Vector3(),markAsDirty(){},computeWorldMatrix(){}}});
- const lining=rika.fit?.lining??null,veil=rika.bust?.veil??null,lighter=lightenCast(world,record,RIKA_HEIGHT,{key:'rika-new'}),extra=[lining?.mesh,lining?.panel,rika.line?.mesh,record.living?.lids?.mesh,...veil?.meshes??[]].filter(Boolean),meshes=[...asset.meshes.filter(m=>m.getTotalVertices?.()>0),...extra.filter(m=>!asset.meshes.includes(m))],skins=asset.meshes.filter(m=>m.skeleton&&!isInk(m)&&m.getTotalVertices?.()>0);
+ const lining=rika.fit?.lining??null,veil=rika.bust?.veil??null,lighter=lightenCast(world,record,RIKA_HEIGHT,{key:'rika-new'}),extra=[lining?.mesh,lining?.panel,wrap?.mesh,wrap?.ink,rika.line?.mesh,record.living?.lids?.mesh,...veil?.meshes??[]].filter(Boolean),meshes=[...asset.meshes.filter(m=>m.getTotalVertices?.()>0),...extra.filter(m=>!asset.meshes.includes(m))],skins=asset.meshes.filter(m=>m.skeleton&&!isInk(m)&&m.getTotalVertices?.()>0);
  // ---- the old skin is not drawn, the old skeleton is not brought to the graphics card for it
- const old=container.meshes.filter(m=>m.skeleton&&m.getTotalVertices?.()>0),was=new Map();let worn=true,shown=null;
+ const old=container.meshes.filter(m=>m.skeleton&&m.getTotalVertices?.()>0),was=new Map();let worn=true,shown=null,laid=false;
  function hideOld(){for(let i=0;i<old.length;i++){const m=old[i];if(m.isVisible&&!m.isDisposed()){was.set(m,true);m.isVisible=false;(m.metadata??={}).wornUnder=true;/* its feet leave no prints and no rings on the water: hers do (look/trace-steps.js, water-wade.js) */}}}
  function showOld(){for(const m of was.keys())if(!m.isDisposed()){m.isVisible=true;delete m.metadata.wornUnder;}was.clear();}
  // her shield is a board and what holds it to the arm (shield-seat.js), each a node of its own on that hand
  const shields=shield?[shield,...container.meshes.filter(m=>m!==shield&&/^Shield_/.test(m.name)&&!m.metadata?.moonforestOutline&&/mixamorig:/.test(m.parent?.name??''))]:[];
  // ---- the game lights up the old skin (a blow, no breath left): this one shows it
  const lit=old[0]??null;let lights=false;
- function flash(){const on=!!lit?.renderOverlay;if(!on&&!lights)return;lights=on;for(let i=0;i<skins.length;i++){const m=skins[i];m.renderOverlay=on;if(on){m.overlayColor=lit.overlayColor;m.overlayAlpha=lit.overlayAlpha;}}}
+ function flash(){const on=!!lit?.renderOverlay;if(!on&&!lights)return;lights=on;for(let i=0;i<skins.length;i++){const m=skins[i];m.renderOverlay=on;if(on){m.overlayColor=lit.overlayColor;m.overlayAlpha=lit.overlayAlpha;}}if(wrap){const m=wrap.mesh;m.renderOverlay=on;if(on){m.overlayColor=lit.overlayColor;m.overlayAlpha=lit.overlayAlpha;}}}
  // ---- her sheath hangs from the slanting belt by two straps of its own, and what she wears over her shoulders lies over all of it: the last things of a frame (cast.js grasp)
  const straps=rika.straps=createSheathStraps({scene,rika,anchor:()=>puppet.body.anchor,harness:()=>puppet.body.harness,fit:()=>scabbard?.()?.swordFit??null,cloth:()=>rika.fit}),cloak=rika.cape=cape?createCloak({scene,world,rika,shadows:world.shadows,sheath:()=>puppet.body.anchor,sword:()=>puppet.body.sword,ground:()=>puppet.body.ground,rain:WET_CAPE}):null;
  // Whose sword, sheath, belt and cape are, for rain and water (look/wet-figures.js): while she is worn they hang on the copy or stand in the world, not on her own joints.
@@ -92,7 +95,7 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
   if(x===D[o]&&y===D[o+1]&&z===D[o+2]&&a===D[o+3]&&b===D[o+4]&&c===D[o+5]&&d===D[o+6]&&e===D[o+7]&&f===D[o+8]&&g===D[o+9])continue;
   p.copyFromFloats(D[o],D[o+1],D[o+2]);q.copyFromFloats(D[o+3],D[o+4],D[o+5],D[o+6]);s.copyFromFloats(D[o+7],D[o+8],D[o+9]);n.markAsDirty();D[o]=x;D[o+1]=y;D[o+2]=z;D[o+3]=a;D[o+4]=b;D[o+5]=c;D[o+6]=d;D[o+7]=e;D[o+8]=f;D[o+9]=g;}}
  const PLAIN=Object.freeze({plain:true}),nothing={state:'',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},guard:null,wasGuard:null,guardT:9,strikeT:null,ring:false,tap:false,attackT:null,drawing:null,drawT:0,inSheath:true,hilt:null,mouth:null,holds:[false,false],yaw:0,result:null,plain:true,scene:true,struck:null,caught:null,fight:false},NOBODY=[false,false];
- function throwAway(){for(const m of asset.meshes)try{world.shadows?.removeShadowCaster?.(m,false);}catch{/* it was none */}rika.cape?.dispose?.();rika.straps?.dispose();sheath?.dispose();rika.bust?.veil?.dispose();rika.line?.dispose();record.living?.dispose();record.cloth?.dispose();rika.fit?.lining?.dispose?.();asset.dispose();root.dispose();}
+ function throwAway(){for(const m of asset.meshes)try{world.shadows?.removeShadowCaster?.(m,false);}catch{/* it was none */}rika.cape?.dispose?.();rika.straps?.dispose();sheath?.dispose();rika.bust?.veil?.dispose();rika.line?.dispose();record.living?.dispose();record.cloth?.dispose();rika.fit?.wrap?.dispose();rika.fit?.lining?.dispose?.();asset.dispose();root.dispose();}
  const bare=n=>{const s=scabbard?.()??null;puppet.carry({sword,anchor:s?.scabbardAnchor??null,harness:s?.beltHarnessMesh??null,shields});sheath?.hang(puppet.body.anchor);marks();return n;};
  const api={
   rika,record,root,rig,puppet,get meshes(){return all();},release,footing,cloak,straps,sheath,over,height:RIKA_HEIGHT,scale:rika.scale,ready:Promise.resolve(true),old,
@@ -109,9 +112,11 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
   finish(dt,next=PLAIN){
    state=next;const quiet=!!next.plain;if(plain!==null&&quiet!==plain&&seen){memory.store();fade=FADE;if(quiet){for(const m of own)if(m.name!=='adapt')m.rest?.();}}
    plain=quiet;for(const m of own)if(m.name!=='adapt')m.off=quiet;look=next.look??null;looks=!quiet&&next.looks===true;const holds=next.holds??NOBODY;
-   if(rika.fit){const s=quiet?next.skirt:null,k=dt>0?1-Math.exp(-dt*12):s?1:0;if(quiet||lap.hold>0||lap.lap>0){for(const n of ['hold','lap']){lap[n]+=((s?.[n]??0)-lap[n])*k;if(lap[n]<.002)lap[n]=0;}rika.fit.hold=lap.hold;rika.fit.lap=lap.lap;}}
+   if(rika.fit){const s=quiet?next.skirt:null,k=dt>0?1-Math.exp(-dt*12):s?1:0;if(quiet||lap.hold>0||lap.lap>0){for(const n of ['hold','lap']){lap[n]+=((s?.[n]??0)-lap[n])*k;if(lap[n]<.002)lap[n]=0;}rika.fit.hold=lap.hold;rika.fit.lap=lap.lap;}rika.fit.wraps=!quiet;}
    if(quiet){nothing.holds=holds;nothing.yaw=next.now?.yaw??0;nothing.inSheath=next.now?.inSheath??true;nothing.hilt=next.now?.hilt??null;nothing.mouth=next.now?.mouth??null;nothing.scene=next.now?.scene??true;nothing.struck=next.now?.struck??null;nothing.caught=next.now?.caught??null;nothing.fight=next.now?.fight??false;}rika.now=quiet?nothing:next.now;
    rika.take(dt,puppet.asset,puppet.body.saddle,{hands:next.hands??true,grip:!!next.grip,holds,carry:quiet?null:next.carry??null});
+   // while the skirt is a net of its own the copies for a distance, which have it in one with her, stand back
+   if(wrap&&wrap.on!==laid){laid=wrap.on;lighter.near(laid);}
    if(sword)rika.grasp(dt,sword,next.on??holds);else{straps?.update(dt);cloak?.update(dt);}over.from(cloak?.worn==='fur'?cloak.cape?.made:null);over.sheathed(sheath?puppet.body.anchor:null);seen=posed=true;state=null;
   },
   take(dt,next=null){

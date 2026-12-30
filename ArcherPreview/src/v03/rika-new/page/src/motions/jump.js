@@ -38,6 +38,9 @@ export function create({kit,rig}){
  const note=to=>{for(const j of all){const o=to.get(j);o.q.copyFrom(j.q);o.p.copyFrom(j.p);o.l.copyFrom(j.node.rotationQuaternion);}};
  // ---- what is going on
  let w=0,legW=0,armW=0,on=false,lead=0,serial=null,twice=0,since=9,ran=false,pace=0,height=0,down=0,deep=.12,held=1,rolls=0,fresh=true,side=1,rest1=1;
+ // how far she herself has gone since the picture before, seen from her (her root comes after the place the game gives her: a planted foot was carried along by 5 cm a picture while she crouched for a leap in the run)
+ const top=(()=>{let n=hips.node;while(n.parent)n=n.parent;return n;})(),gone={x:0,z:0},stood=new Vector3(NaN,0,0);
+ const goes=yaw=>{const p=top.position,k=1/(top.scaling.y||1),x=(p.x-stood.x)*k,z=(p.z-stood.z)*k,c=Math.cos(yaw),q=Math.sin(yaw);if(Math.abs(x)+Math.abs(z)<1){gone.x=x*c-z*q;gone.z=x*q+z*c;}else gone.x=gone.z=0;stood.copyFrom(p);};
  const now=new Float64Array(N),speed=new Float64Array(N),want=new Float64Array(N),ground={toe:.048,hip:.938,x:0,z:0};// how she stands at ease, taken from her while she does
  const to=(k,dt)=>{for(let i=0;i<N;i++){if(fresh){now[i]=want[i];speed[i]=0;continue;}const x=now[i]-want[i],m=(speed[i]+k*x)*dt,E=Math.exp(-k*dt);speed[i]=(speed[i]-k*m)*E;now[i]=want[i]+(x+m)*E;}fresh=false;};
  const pose=(p,k=1,add=false)=>{for(let i=0;i<N;i++)want[i]=add?want[i]+p[i]*k:p[i];},between=(a,b,k)=>{for(let i=0;i<N;i++)want[i]=mix(a[i],b[i],k);};
@@ -66,7 +69,7 @@ export function create({kit,rig}){
   const L=legs.map(l=>born.get(l.t).p);ran=s.moving||s.sprinting||pace>.25;fresh=!(w>.02);
   // off a run the foot that is on the ground pushes; standing, the left knee leads: the right arm goes up with it
   lead=ran?(L[0].y-L[1].y>.02?0:L[1].y-L[0].y>.02?1:L[0].z>L[1].z?0:1):0;side=lead?-1:1;twice=0;since=9;
-  for(const l of legs){const t=born.get(l.t).p,c=born.get(l.c).p;l.spot.copyFrom(t);l.yaw=clamp(Math.atan2(t.x-c.x,t.z-c.z)/D-Math.atan2(l.toe.x,l.toe.z)/D,-20,20);l.down=!ran||l.i!==lead;l.held=l.down?1:0;l.tip=0;l.lands=false;}
+  for(const l of legs){const t=born.get(l.t).p,c=born.get(l.c).p;l.spot.copyFrom(t);l.yaw=clamp(Math.atan2(t.x-c.x,t.z-c.z)/D-Math.atan2(l.toe.x,l.toe.z)/D,-20,20);l.down=!ran||l.i!==lead;l.held=l.down?1:0;l.left=l.down?0:9;/* (a leg that swings when she leaps has left the ground long ago: it was drawn back by 34 cm for a picture) */l.tip=0;l.lands=false;}
   if(fresh){// from how she is: no jump in anything
    pose(K.stand);for(let i=0;i<N;i++)now[i]=want[i],speed[i]=0;fresh=false;now[1]=0;rest1=1;}
  }
@@ -74,7 +77,7 @@ export function create({kit,rig}){
   poses:K,get w(){return w;},legs,ground,get now(){return now;},
   leave(){hooked=true;back();},rest(){back();sword.on=false;kept=false;from=was;w=legW=armW=0;on=false;fresh=true;serial=null;down=0;since=9;for(const l of legs)l.stood=null;},
   update(dt,s){
-   const j=s.jump;if(!j||!(dt>0))return;const acting=/attack|slash|judgment|plunge/.test(s.state)||s.plunge||s.ring,rolling=s.rollT!=null,air=s.airborne,crouch=j.phase==='crouch';
+   const j=s.jump;if(!j||!(dt>0))return;goes(s.yaw);const acting=/attack|slash|judgment|plunge/.test(s.state)||s.plunge||s.ring,rolling=s.rollT!=null,air=s.airborne,crouch=j.phase==='crouch';
    const start=air&&!on,still=!air&&s.state==='idle'&&!s.moving&&!rolling&&!acting&&!s.back&&s.speed<.3;
    if(!air&&!on&&w<.001){// on the ground, and nothing of this here: remember how she stands
     pace=Math.min(1,(s.speed||0)/5);if(still&&s.landed>1){for(const l of legs){const o=l.stood??={ball:V3(),yaw:0};o.ball.copyFrom(l.t.p);const v=l.t.p.subtract(l.c.p);o.yaw=(Math.atan2(v.x,v.z)-Math.atan2(l.toe.x,l.toe.z))/D;}ground.hip=hips.p.y;ground.x=hips.p.x;ground.z=hips.p.z;}
@@ -119,7 +122,7 @@ export function create({kit,rig}){
     let foot=face.multiply(about(Y,l.sg*5)).multiply(about(X,Kn-F+T)),ankle=free,bend=0,pole=knee.subtract(S.add(free).scaleInPlace(.5)).addInPlace(at(new Vector3(l.sg*.004,0,.03),face)),toe=null;
     const floor=ground.toe-height;
     if(crouch||pushes||l.held>.001&&flies&&vy>0){// ---- pushing off: the ball of the foot stays where it stands, the heel comes up as the leg runs out of length
-     if(l.down&&flies){const c=Math.cos(s.yaw),q=Math.sin(s.yaw);l.spot.x-=(j.dx*c-j.dz*q);l.spot.z-=(j.dx*q+j.dz*c);}
+     if(l.down){l.spot.x-=gone.x;l.spot.z-=gone.z;}
      const ball=new Vector3(l.spot.x,floor,l.spot.z),long=(l.la+l.lb)*.992,most=first&&flies?22:44;let tip=0,A=null,q=null;for(;tip<=most;tip+=2){q=footAt(l,tip);A=ankleOver(l,ball,q);if(Vector3.Distance(A,S)<=long)break;}
      if(l.down&&flies)tip=Math.max(tip,most*.9*smooth(-.05,.15,height));
      if(l.down&&flies&&(tip>most||first&&height>.05)){l.down=false;}
@@ -127,8 +130,7 @@ export function create({kit,rig}){
      const k=l.held;ankle=Vector3.Lerp(free,A,k);foot=Quaternion.Slerp(foot,q,k);bend=l.tip*k;pole=Vector3.Lerp(pole,new Vector3(Math.sin(l.yaw*D)*.6,0,1).scaleInPlace(.1),k);
     }else if(reach>0&&!acting||!air){// ---- coming down: toes first, then heels
      if(air){const early=l.soon=pace>.15?first:!first,o=l.stood,x=pace>.15?l.sg*.075:(o?o.ball.x:l.sg*.10)+(l.i?-.012:.062),z=pace>.15?(first?.20:-.12)*pace+.05:(o?o.ball.z:l.i?-.05:.07)+(l.i?-.04:.06);const near=Math.min(.05,soon)/dt,c=Math.cos(s.yaw),q=Math.sin(s.yaw);/* it comes to the ground as fast as the ground goes by */l.spot.copyFromFloats(x+(j.dx*c-j.dz*q)*near,ground.toe,z+(j.dx*q+j.dz*c)*near);l.yaw=o&&pace<=.15?o.yaw:l.sg*6;l.lands=true;l.step=0;l.tip=mix(l.tip,24,.4);l.held=early?reach:0;}
-     else{l.tip=(l.pitch??24)*(1-smooth(l.soon?0:.05,l.soon?.075:.14,down));l.held=going&&!first?l.held*Math.exp(-dt*24):1;if(!l.lands){l.spot.copyFrom(was.get(l.t).p);l.lands=true;}if(going||s.speed>.5){// running on: the ground goes by under the foot
-       l.spot.z-=(s.back?-1:1)*s.speed*dt;}}
+     else{l.tip=(l.pitch??24)*(1-smooth(l.soon?0:.05,l.soon?.075:.14,down));l.held=going&&!first?l.held*Math.exp(-dt*24):1;if(!l.lands){l.spot.copyFrom(was.get(l.t).p);l.lands=true;}/* the ground goes by under the foot, as fast as she goes on */l.spot.x-=gone.x;l.spot.z-=gone.z;}
      let ball=new Vector3(l.spot.x,air?Math.max(floor,-9):ground.toe,l.spot.z),yaw=l.yaw;
      if(!air&&still){// into her stand: first the one foot, then the other goes the little way there is
       const B=was.get(l.t).p,C=was.get(l.c).p,k=l.i?smooth(.50,.64,down):smooth(.33,.52,down),far=Math.hypot(B.x-l.spot.x,B.z-l.spot.z),y=(Math.atan2(B.x-C.x,B.z-C.z)-Math.atan2(l.toe.x,l.toe.z))/D;ball=new Vector3(mix(l.spot.x,B.x,k),mix(ground.toe,B.y,k)+Math.min(.05,far*.7)*Math.sin(Math.PI*k),mix(l.spot.z,B.z,k));yaw=mix(l.yaw,y,k);l.gone=k;}
