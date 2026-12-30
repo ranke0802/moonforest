@@ -32,6 +32,7 @@ test('a start with its own list is handed nearly all of its programs ready, and 
   assert.ok(later>=40&&later<book.length*.7,later+' of '+book.length+' for later');assert.ok(is('MOONFOREST_LOOK_GROUND').every(pair=>!book.later(pairs.indexOf(pair))),'the ground is seen');
   const second=await run(['--trial','touch','--out',home],env);t.diagnostic(second.trim().split('\n').at(-1));const trial=JSON.parse(/^trial (.*)$/m.exec(second)[1]),wanted=trial.beforeMenu-trial.later;   // (what is asked for after the menu stands is nobody's list)
   assert.equal(trial.ahead,book.length-later,'what is seen is handed over, all of it');assert.ok(trial.hits>=.93*wanted,`${trial.hits} of ${wanted}\n${second}`);assert.ok(trial.dropped<=.07*trial.ahead,trial.dropped+' built for nothing');assert.equal(trial.twice,0);
-  assert.ok(trial.later>=.8*later,trial.later+' asked for by who can do without waiting');assert.ok(trial.atOnce<=4,trial.atOnce+' that the menu needed all the same');
+  // (notYet: not asked for at all before the menu. The start with a list does not wait for them, so its menu comes before some of them are thought of: how many depends on the machine)
+  assert.ok(trial.later+trial.notYet>=.9*later,`${trial.later} of ${later} asked for by who can do without waiting, ${trial.notYet} not before the menu`);assert.ok(trial.atOnce<=4,trial.atOnce+' that the menu needed all the same');
  }finally{rmSync(home,{recursive:true,force:true});}
 });

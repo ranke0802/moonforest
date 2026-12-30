@@ -1,3 +1,4 @@
+import {besideFight} from '../src/v03/title-camera.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -87,12 +88,16 @@ test('the first plan looks where the load ends: her back on the way she faces, o
  const engine=new NullEngine(),scene=new Scene(engine);
  try{
   const camera=new ArcRotateCamera('c',1.194,1.18,4.8,new Vector3(0,1.02,0),scene),world={camera,terrain:{heightAt:()=>.02}},spawn={x:-87,z:-32};
-  const make=(first,resumePose=null)=>new Function('world','resetCamera','isVillage','villageOverview','villageHorizon','mapSpawn','Vector3','WARRIOR_DIMENSIONS','FIRST_VIEW','resumePose','cameraZoom','isV2','applyMinimapArrivalPose','character','return '+body)(
-   world,()=>{camera.alpha=Math.PI*.38;camera.beta=.88;camera.radius=13;},()=>true,false,false,()=>spawn,Vector3,{stableFocusHeight:1.45},first,resumePose,{apply(){}},()=>true,applyMinimapArrivalPose,'warrior-plains');
+  const make=(first,resumePose=null,two=false)=>new Function('world','resetCamera','isVillage','villageOverview','villageHorizon','mapSpawn','Vector3','WARRIOR_DIMENSIONS','FIRST_VIEW','resumePose','cameraZoom','isV2','applyMinimapArrivalPose','character','turnToTwo','return '+body)(
+   world,()=>{camera.alpha=Math.PI*.38;camera.beta=.88;camera.radius=13;},()=>true,false,false,()=>spawn,Vector3,{stableFocusHeight:1.45},first,resumePose,{apply(){}},()=>true,applyMinimapArrivalPose,'warrior-plains',(lens,yaw)=>{if(two&&Number.isFinite(yaw))lens.alpha=besideFight(yaw);});
   const place=make(true);place();const once=[...camera.getViewMatrix().m];place();assert.deepEqual([...camera.getViewMatrix().m],once);
   const actor={rotation:{y:0}},end={alpha:0};applyMinimapArrivalPose(actor,end,null,{destination:'warrior-plains',position:spawn});assert.equal(camera.alpha,end.alpha);assert.equal(camera.beta,1.25);assert.equal(camera.radius,13);assert.equal(camera.target.x,-87);
   place({yaw:1});assert.equal(camera.beta,.88,'somebody who comes in on the road keeps the way he came');
   make(true,{yaw:0,camera:{alpha:2,beta:1.1,radius:9}})();assert.deepEqual([camera.alpha,camera.beta,camera.radius],[2,1.1,9]);
   make(true,{yaw:0})();assert.equal(camera.beta,.88);
+  // The title of Joachim and Elena is seen from the side of the fight, whichever way she had been left looking (v03/title-camera.js besideFight; the title's own lens goes there: v04-title-fight).
+  make(true,null,true)();assert.equal(camera.alpha,besideFight(actor.rotation.y));assert.ok(Math.abs(Math.atan2(Math.sin(camera.alpha-end.alpha),Math.cos(camera.alpha-end.alpha)))>2,'not from behind her');assert.equal(camera.beta,1.25);
+  make(true,{yaw:.4,camera:{alpha:2,beta:1.1,radius:9}},true)();assert.deepEqual([camera.alpha,camera.beta,camera.radius],[besideFight(.4),1.1,9]);
+  assert.match(text,/const turnToTwo=\(camera,yaw\)=>\{if\(twoOnTitle&&world\.firstPicture&&Number\.isFinite\(yaw\)\)camera\.alpha=besideFight\(yaw\);\};/);assert.match(text,/restoreMapCamera\(\);turnToTwo\(world\.camera,actor\.rotation\.y\);/,'and so the load ends');
  }finally{scene.dispose();engine.dispose();}
 });

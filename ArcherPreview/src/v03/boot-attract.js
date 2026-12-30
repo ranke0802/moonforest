@@ -1,6 +1,6 @@
 // Title-screen plains wolf showcase controller extracted from boot.js (R5, 2026-12-10).
 // Owns alpha-wolf soft fade-in, orbit camera crown avoidance, and attract AI pilot loop.
-import {crownBoxes, clearView} from './title-camera.js';
+import {TITLE_TURN, crownBoxes, clearView} from './title-camera.js';
 import {STORY_WAGONS} from './wagon-model.js';
 
 // Free of the jaws at the title: the wolf is thrown back (metres a second, which fall off: about a sixth of it in metres) and he gets up. longest:
@@ -8,7 +8,7 @@ import {STORY_WAGONS} from './wagon-model.js';
 const FREED = Object.freeze({shove: 4.6, longest: 5});
 // turn: radians the eye stands off the line hero → beast; sway, pace: it is never quite still; rate, most: how it goes there. left,
 // right: where the first and the last of them stand in the picture (-1..1). body, beast: half widths, metres. near, back: the arm. up: looked at.
-const VIEW = Object.freeze({turn: 1.02, sway: .16, pace: .22, rate: .7, most: .5, left: -.30, right: .95, body: .55, beast: 3.9, near: 6.5, back: 13, up: 1.05});
+const VIEW = Object.freeze({turn: TITLE_TURN, sway: .16, pace: .22, rate: .7, most: .5, left: -.30, right: .95, body: .55, beast: 3.9, near: 6.5, back: 13, up: 1.05});
 
 // The two are the picture of this title: until they stand on the road it stays behind a black curtain and the menu is there alone (user 2026-12-26:
 // the road was seen first, and they stood on it long after). settle: ms behind it for the camera to find them; longest: ms it is ever drawn.

@@ -693,8 +693,11 @@ export function setupV03(api){
   api,battle,input,actions,pilot,pilotInput,state,
   titleFoe:TITLE_FOE,titleFoeFadeSeconds:TITLE_FOE_FADE_SECONDS,
   titleCamera:TITLE_CAMERA,titleLookAhead:TITLE_LOOK_AHEAD,
-  swordPilot,lines:attackLines,party,wait,pair:()=>chapterOneTold(),curtain:on=>{state.curtained=on;title.setCurtain(on);if(!on)uncoverTitle();},
+  swordPilot,lines:attackLines,party,wait,pair:()=>chapterOneTold(),curtain:on=>{state.curtained=on;title.setCurtain(on);if(!on){uncoverTitle();twoStand();}},
  });
+ // Where the two stand on the title they are its picture: the start is over when they are there, not when the menu stands over the black (main.js startEnded: the rest of the map, what stands behind the lens and the next screens' files come then). Until
+ // 2026-12-30 all of that was asked for in the moment in which the two were.
+ function twoStand(){if(!state.startDue)return;state.startDue=false;loadTrace.after('title:two');api.startEnded?.();}
  // Whether others than she are seen when the page stands, so that the start need not dress her (main.js loadCharacter, rika-new/later.js): the two of chapter 2 on the title of whoever has told chapter 1, a record of chapter 2 that the page goes
  // straight into, that chapter being played.
  const heroAway=()=>!duel&&!cavePreview&&(state.screen==='play'?!!sharedStory.PARTY:state.screen==='resume'?chaptersFor(save.journey).id!==1:(state.screen==='boot'||state.screen==='title')&&chapterOneTold());
@@ -1658,7 +1661,7 @@ export function setupV03(api){
      state.quietTime=!(s.pending>0)?state.quietTime+dt:0;
      // With the two on the title the menu stands before a black curtain (boot-attract.js CURTAIN): there is no picture to be quiet for, and what they
      // wait for begins that second earlier.
-     if(state.pairTitle||state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT||wallElapsed>=REVEAL_LIMIT){api.titleProbe?.('stop',state.pairTitle?'curtain':state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);api.startEnded?.();if(!chapterOneTold())uncoverTitle();if(state.chaptersDue){const slot=state.chaptersDue;state.chaptersDue=null;void handle('load',slot);}primeAfter(startAttract());const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
+     if(state.pairTitle||state.quietTime>=REVEAL_QUIET||state.prepareTime>=REVEAL_LIMIT||wallElapsed>=REVEAL_LIMIT){api.titleProbe?.('stop',state.pairTitle?'curtain':state.quietTime>=REVEAL_QUIET?'quiet':'limit');state.revealed=true;title.setSceneReady(true);loadTrace.finish(api.loadTraceContext?.()??null);if(state.pairTitle)state.startDue=true;else api.startEnded?.();if(!chapterOneTold())uncoverTitle();if(state.chaptersDue){const slot=state.chaptersDue;state.chaptersDue=null;void handle('load',slot);}{const stage=startAttract();void Promise.resolve(stage).finally(twoStand);primeAfter(stage);}const took=drawing.measured;rememberPhaseMs('title:start',took.start*1000);rememberPhaseMs('title:pending',took.pending*1000);}
     }
     if(!state.revealed&&!(downloadWatch&&html.dataset.loading)){drawInput.dt=dt;drawInput.ready=state.sceneShown;drawInput.pending=s.pending??0;drawInput.summoning=false;drawInput.quietTime=state.quietTime;drawInput.prepareTime=state.prepareTime;showProgress(drawing.update(drawInput));}
     if(state.attract&&s.ready)try{driveAttract(dt);}catch(error){console.warn('[MoonForest 0.4] title battle stopped',error);stopAttract();}

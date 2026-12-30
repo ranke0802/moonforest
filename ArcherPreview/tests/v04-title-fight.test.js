@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSwordPilot,SWORD_PILOT} from '../src/v03/attract-pilot.js';
 import {createTitleAttractController} from '../src/v03/boot-attract.js';
+import {besideFight} from '../src/v03/title-camera.js';
 import {createLeverController} from '../src/longsword-review/lever-controller.js';
 
 const seeded=seed=>()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;};
@@ -64,6 +65,12 @@ test('she who is not dressed while the two stand there (main.js dressHero) is dr
 });
 test('a title that is hers though she is not dressed yet (the record that had told chapter 1 is gone): nobody is on the road until she is',async()=>{
  const f=title(),seen=[];let done=false;f.api.dressHero=()=>done?undefined:(async()=>{f.calls.push('dress');await null;await null;seen.push(f.actor.enabled);done=true;})();await f.attract.startAttract();assert.deepEqual(f.calls,['longsword','dress','wolves 1']);assert.deepEqual(seen,[false]);assert.equal(f.actor.enabled,true);
+});
+test('when the curtain opens the lens stands where the first plan of that title was made for (main.js turnToTwo): beside the fight',async()=>{
+ for(const yaw of [1.163,-2.4,0]){
+  const f=title({told:true,wait:()=>new Promise(()=>{})});f.actor.rotation={y:yaw};f.state.revealed=true;f.camera.alpha=-2.73;f.camera.target={x:0,y:1,z:0};await f.attract.startAttract();f.battle.encounters=[];for(let i=0;i<3;i++)f.attract.driveAttract(1/60);
+  const off=f.camera.alpha-besideFight(yaw);assert.ok(Math.abs(Math.atan2(Math.sin(off),Math.cos(off)))<.17,yaw+': '+off);
+ }
 });
 test('the world is behind a curtain until the two stand on the road, and the camera has found them by then',async()=>{
  const seen=[],waits=[],wait=ms=>new Promise(go=>waits.push({ms,go})),flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};

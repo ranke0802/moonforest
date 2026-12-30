@@ -73,3 +73,6 @@ export function clearAlpha(base,target,props,{clear=.9,swing=1.05,reach=16}={}){
  }
  return alpha;
 }
+// The picture of the title's fight is taken from its side: so far round (radians) from the line hero -> beast. yaw: which way the hero looks; the beast comes from there (boot-attract.js).
+export const TITLE_TURN=1.02;
+export const besideFight=yaw=>Math.PI/2-yaw+TITLE_TURN;
