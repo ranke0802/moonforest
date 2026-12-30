@@ -84,7 +84,7 @@ export function rockAt(c,y,plain=false){
  d=least(d,floor,1.5);
  // a door's mouth: stone at both its sides and over it, as thick as the door needs, no further than the way is wide
  if(c.frame){
-  const {f,u,v}=c.frame,up=y-c.height,n=plain?0:clamp(.62*noise(x*.55+3,y*.48,z*.55)+.38*fold(x*.9,y*.8+5,z*.9)-.05,0,1),beside=Math.abs(u)-f.half,mouth=least(-beside+.14*n,f.top-up-(f.hewn?.12:.55)*smooth(.35,1,Math.abs(u)/f.half)+.16*n,f.hewn?.5:1.2);
+  const {f,u,v}=c.frame,up=y-c.height,n=plain?0:clamp(.62*noise(x*.55+3,y*.48,z*.55)+.38*fold(x*.9,y*.8+5,z*.9)-.05,0,1),half=plain&&f.hewn?f.hewn.half:f.half,high=plain&&f.hewn?f.hewn.top:f.top,beside=Math.abs(u)-half,mouth=least(-beside+.14*n,high-up-(f.hewn?.12:.55)*smooth(.35,1,Math.abs(u)/half)+.16*n,f.hewn?.5:1.2);
   // below a man's height it keeps to its line (places.js obstacles), above it bulges and hangs over as any rock does
   const out=.45+.95*smooth(1.7,4.4,up)+.4*smooth(.2,2.2,beside)*smooth(1.7,3.2,up),slab=Math.abs(v)-f.deep-out*(1-n),end=beside-FRAME_WIDE+(plain?0:.7*n);d=least(d,most(most(mouth,slab,.6),end,.8),.7);
  }

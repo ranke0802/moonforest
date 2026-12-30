@@ -11,6 +11,7 @@ const {prepareNewCave,newCave}=await import('../src/v03/cave-new/ready.js');
 const {createCaveDoors,SHUT_BODIES,pastBar}=await import('../src/v03/cave-new/doors.js');
 const {WAY_OUT}=await import('../src/v03/cave-new/way-out.js');
 const places=await import('../src/v03/cave-new/places.js');
+const {REVIEW_PLACES}=await import('../src/v03/cave-new/review.js');
 const {CaveNavigation}=await import('../src/witch-cave-navigation.js');
 const {caveObstacles,CAVE_ENTRY,CAVE_BOSS,CAVE_PLACEMENTS,CAVE_WATERFALLS,caveFlowRows}=await import('../src/cave-layout.js');
 const {createWitchCaveTerrain}=await import('../src/cave-terrain.js');
@@ -74,6 +75,38 @@ test('the lens never ends in rock and never looks at her through rock, whichever
    }}
  }
  assert.ok(all>2500);assert.ok(near/all<.02,'a lens nearer than 2.2 m in '+(near/all*100).toFixed(1)+' % of all directions');
+});
+
+// Every triangle that is drawn (rock, slabs, columns, dripstone, roots, things people left, mana stones), not the fields the lens itself asks: on 2026-12-30 a slab of the mouth, which the fields knew nothing of, hid half of the
+// first picture of the cave. Whoever adds a body to the skin is caught here.
+function between(){
+ const r=made.rock,g=made.stones,P=new Float32Array(r.positions.length+g.positions.length),I=new Uint32Array(r.indices.length+g.indices.length),S=.8,O=[-58,-4,-58],D=[158,48,150],cells=new Map(),own=r.positions.length/3,cellOf=(v,a)=>Math.floor((v-O[a])/S);
+ P.set(r.positions);P.set(g.positions,r.positions.length);I.set(r.indices);for(let i=0;i<g.indices.length;i++)I[r.indices.length+i]=g.indices[i]+own;
+ for(let t=0;t<I.length;t+=3){const lo=[],hi=[];for(let a=0;a<3;a++){const x=P[I[t]*3+a],y=P[I[t+1]*3+a],z=P[I[t+2]*3+a];lo[a]=Math.max(0,cellOf(Math.min(x,y,z),a));hi[a]=Math.min(D[a]-1,cellOf(Math.max(x,y,z),a));}
+  for(let i=lo[0];i<=hi[0];i++)for(let j=lo[1];j<=hi[1];j++)for(let k=lo[2];k<=hi[2];k++){const id=i+D[0]*(j+D[1]*k),l=cells.get(id);l?l.push(t):cells.set(id,[t]);}}
+ // the first triangle on the way from the lens to a point of her, or -1
+ return (ax,ay,az,bx,by,bz)=>{
+  const dx=bx-ax,dy=by-ay,dz=bz-az,n=Math.ceil(Math.hypot(dx,dy,dz)/(S*.4));let last=-1;
+  for(let s=0;s<=n;s++){const f=s/n,i=cellOf(ax+dx*f,0),j=cellOf(ay+dy*f,1),k=cellOf(az+dz*f,2),id=i+D[0]*(j+D[1]*k);if(id===last)continue;last=id;const list=cells.get(id);if(!list)continue;
+   for(const t of list){const A=I[t]*3,B=I[t+1]*3,C=I[t+2]*3,ux=P[B]-P[A],uy=P[B+1]-P[A+1],uz=P[B+2]-P[A+2],vx=P[C]-P[A],vy=P[C+1]-P[A+1],vz=P[C+2]-P[A+2],px=dy*vz-dz*vy,py=dz*vx-dx*vz,pz=dx*vy-dy*vx,det=ux*px+uy*py+uz*pz;if(Math.abs(det)<1e-9)continue;
+    const tx=ax-P[A],ty=ay-P[A+1],tz=az-P[A+2],u=(tx*px+ty*py+tz*pz)/det;if(u<0||u>1)continue;const qx=ty*uz-tz*uy,qy=tz*ux-tx*uz,qz=tx*uy-ty*ux,v=(dx*qx+dy*qy+dz*qz)/det;if(v<0||u+v>1)continue;const w=(vx*qx+vy*qy+vz*qz)/det;if(w>.01&&w<.97)return I[t];}}
+  return -1;
+ };
+}
+test('nothing the cave draws stands between the lens and her: at the start, in every room, on every way, near and far, from low and from above',t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;t.after(()=>engine.dispose());const camera=new ArcRotateCamera('lens',0,1.18,4.8,Vector3.Zero(),scene),world={scene,camera,terrain,cave:true},guard=new CaveCameraGuard(world),first=between(),gem=made.rock.positions.length/3;
+ const look=(x,z,alpha,beta,radius)=>{
+  const h=terrain.heightAt(x,z);camera.target.set(x,h+1.55,z);camera.alpha=alpha;camera.beta=beta;camera.radius=radius;guard.follow(new Vector3(x,h+1.55,z),1/60,{snap:true});guard.beginFrame();const e=camera.globalPosition.clone();guard.endFrame();
+  const dx=x-e.x,dz=z-e.z,l=Math.hypot(dx,dz)||1,ex=-dz/l*.2,ez=dx/l*.2,what=[];for(const [up,side] of [[1.62,0],[1.25,0],[.85,0],[1.38,1],[1.38,-1]]){const v=first(e.x,e.y,e.z,x+ex*side,h+up,z+ez*side);if(v>=0)what.push(v);}return what;};
+ const places=[...REVIEW_PLACES,{name:'start',x:CAVE_SPAWN.x,z:CAVE_SPAWN.z,look:[CAVE_BOSS.x,CAVE_BOSS.z]}];
+ for(const p of places){const free=open.findFree({x:p.x,z:p.z},BODY,CAVE_RADIUS);assert.ok(Math.hypot(free.x-p.x,free.z-p.z)<.05,p.name+' is not free');assert.deepEqual(look(p.x,p.z,Math.atan2(p.z-p.look[1],p.x-p.look[0]),p.beta??1.22,p.radius??9.5),[],'something stands before her: '+p.name);}
+ let all=0,hidden=0;const solid=[];
+ for(const way of WAYS)for(let i=1;i<way.line.length;i++){const a=way.line[i-1],b=way.line[i],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/2.6));
+  for(let k=0;k<n;k++){const p=open.findFree({x:a[0]+(b[0]-a[0])*k/n,z:a[1]+(b[1]-a[1])*k/n},BODY,CAVE_RADIUS);
+   for(const [beta,radius] of [[1.22,9.5],[1.0,9.5],[1.3,4.8]])for(let turn=0;turn<12;turn++){const what=look(p.x,p.z,turn*Math.PI/6+.13,beta,radius);all++;if(what.length<3)continue;hidden++;
+    // only what hangs from the roof and is thin may ever come before her for a moment: never rock, slab, column, crystal or cage
+    if(what[0]<made.rock.own||what[0]>=gem)solid.push(`${way.id} ${p.x.toFixed(1)},${p.z.toFixed(1)} turn ${turn} beta ${beta}`);}}}
+ assert.deepEqual(solid,[]);assert.ok(all>2500);assert.ok(hidden/all<.0012,`she is hidden in ${hidden} of ${all} looks`);t.diagnostic(`${hidden} of ${all} looks with something hanging before her`);
 });
 
 test('whatever the game puts into the cave stands on its floor, free of rock, and can be reached from the entrance',()=>{

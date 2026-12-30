@@ -4,6 +4,8 @@
 // user verify the Moonlit Sanctuary cave redesign or the full 4-stage Elena 2P climax
 // (1P->2P transformation -> Mirror of Sorrow Domain Expansion -> 2P fight -> 3s shatter finish).
 import {CAVE_BOSS} from '../cave-layout.js';
+import {CAVE_NEW} from './cave-new/switch.js';
+import {REVIEW_PLACES} from './cave-new/review.js';
 import {CAVE_SPAWN} from '../map-route.js';
 import {caveSafeCameraRadius} from '../witch-cave-camera.js';
 import {ELENA_SIZE} from '../elena-spec.js';
@@ -81,6 +83,13 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
   camera.alpha=Math.atan2(-dz,-dx);
   camera.beta=1.22;
   camera.radius=mode==='elena2p'?10.5:9.5;
+ }
+
+ function toReviewPlace({x,z,look,radius=9.5,beta=1.22}){
+  const [lx,lz]=look;
+  api.resetStage?.({x,z,yaw:Math.atan2(lx-x,lz-z)});
+  placeCameraBehind(x,z,lx,lz);
+  if(api.world?.camera){api.world.camera.beta=beta;api.world.camera.radius=radius;}
  }
 
  function safePreviewRadius(alpha,beta,requested){
@@ -281,6 +290,13 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
    });
    banner.append(toCave);
   }else{
+   // the new cave (?cave=new) has rooms of its own: every one of them a button, she stands where one comes in and looks into it (cave-new/review.js)
+   if(CAVE_NEW)for(const place of REVIEW_PLACES){
+    const go=doc.createElement('button');
+    go.type='button';go.textContent=place.name;go.style.cssText=btnStyle;
+    go.addEventListener('click',()=>{if(!disposed)toReviewPlace(place);});
+    banner.append(go);
+   }else{
    const toLake=doc.createElement('button');
    toLake.type='button';toLake.textContent='호수 북안 (파일럿)';toLake.style.cssText=btnStyle;
    toLake.addEventListener('click',()=>{
@@ -311,6 +327,7 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
     if(api.world?.camera){api.world.camera.beta=1.14;api.world.camera.radius=10.5;}
    });
    banner.append(toCathedral);
+   }
    const toBoss=doc.createElement('button');
    toBoss.type='button';toBoss.textContent='2P 영역전개로';toBoss.style.cssText=btnStyle;
    toBoss.addEventListener('click',()=>{
