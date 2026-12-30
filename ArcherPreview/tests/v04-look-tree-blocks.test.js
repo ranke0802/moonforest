@@ -151,8 +151,7 @@ test('in a crown near blocks stand before far ones, from every side, and none is
    assert.equal(seen.size,blocks);for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){if(Math.abs(far[i]-far[j])<.5)continue;all++;if(far[i]<far[j])good++;}
   }
   assert.ok(good>all*.97,`${good} of ${all} pairs stand in the right order`);
-  // wood is drawn before the leaves that hide it or stand behind it (Babylon draws in the order of making)
-  const at=mesh=>Y.scene.meshes.indexOf(mesh);assert.ok(Math.max(at(field.fine.mesh),at(field.wood.mesh),at(field.slim.mesh))<at(field.leaf.mesh));field.dispose();
+  field.dispose();   // (which of the lists is drawn first: v04-look-tree-order.test.js)
  }finally{Y.end();}
 });
 

@@ -23,6 +23,7 @@ import {BARK_TONES,dressForHour} from './trees-dress.js';
 import * as options from './options.js';
 import {RUNS} from '../../ground-squares.js';
 import {strip} from './kept-strip.js';
+import {fastSwitch} from '../../fast-switch.js';
 
 const {min,max,sqrt,abs,ceil,floor}=Math;
 const NEAR_STEPS=64,STEP=64;
@@ -37,6 +38,8 @@ export const BARE=Object.freeze({twigs:36,limbs:60,pixels:215});
 export const ENDS=Object.freeze([.030,.046,.060,.085]);const BIG=new Set(['oak','lime','beech','sick']);
 // The group in which the veil is drawn: after everything else, over the same depth.
 const VEIL_GROUP=1;
+// ?fast-order=0 (and while the page runs, moonforestQA.fast('order',false)): the wood always before the leaves (TreeField.arrange).
+let leavesFirst=fastSwitch('order',value=>{leavesFirst=value;});
 /** Shares of the four things a tree can be drawn with, at a level between 0 (near) and 2 (far): twigs and all, fewer twigs, bunches, picture. The one that comes is whole before the one that goes begins to go. */
 export function sharesAt(level,out){
  const l=level;out[0]=l<=.5?1:l<1?2-2*l:0;out[1]=l<=0||l>=2?0:l<.5?2*l:l<=1.5?1:4-2*l;out[2]=l<=1.5?1:l<2?4-2*l:0;out[3]=l<=1?0:l<1.5?2*(l-1):1;return out;
@@ -160,7 +163,7 @@ export class TreeField{
   const list=(name,kind,way,most,order=0,share=null)=>{
    const mesh=kind==='leaf'?leafMesh(name,scene):kind==='far'?farMesh(name,scene):woodMesh(name,scene,kind==='wood'&&!way?2:1,share!==null);mesh.material=share??make(name,kind,way);mesh.isPickable=false;mesh.receiveShadows=false;mesh.doNotSyncBoundingInfo=true;mesh.alwaysSelectAsActiveMesh=true;mesh.metadata={lookPart:'trees'};
    if(way){mesh.renderingGroupId=VEIL_GROUP;mesh.alphaIndex=order;}mesh.onAfterRenderObservable.add(()=>engine.setAlphaToCoverage(false));return new Rows(mesh,most,this);};
-  // (they are drawn in the order in which they are made: wood before the leaves that stand behind it)
+  // (which of them is drawn first: arrange())
   this.fine=list('look-trees-wood-near','near',0,1536);this.wood=list('look-trees-wood','wood',0,4096);this.slim=list('look-trees-wood-far','wood',0,4096,0,this.wood.mesh.material);this.leaf=list('look-trees-leaves','leaf',0,most);this.card=page?list('look-trees-far','far',0,768):null;
   // the veil: both depths, then both colours
   this.veil=[list('look-trees-veil-leaves-depth','leaf',1,192,1),list('look-trees-veil-wood-depth','wood',1,384,2),list('look-trees-veil-leaves','leaf',2,192,3),list('look-trees-veil-wood','wood',2,384,4)];
@@ -168,6 +171,15 @@ export class TreeField{
   this.eye=[1e9,0,0];this.way=[0,0,0];this.dirty=true;this.shown=false;this.sent={trees:0,leaves:0,wood:0,far:0,veiled:0,triangles:0};this.stamp=-1;this.lit=[-1,-1,-1,-1,-1,-1];this.worn='';this.planes=new Float64Array(24);this.shares=[0,0,0,0];this.pass=0;this.step=0;this.px=0;
   // The place and the view of this very frame are known here, and nothing has been chosen yet.
   this.observer=scene.onBeforeCameraRenderObservable.add(camera=>{if(camera===scene.activeCamera)this.choose(camera);});
+ }
+ /** Which is drawn first, leaves or wood. The picture is the same, depth decides; but what is thrown away in parts, as both are, a phone's chip cannot sort by itself: whatever comes first is worked out under what comes later for nothing,
+  *  and a dot of wood reads eight pictures where one of leaves reads one. Counted with the game's own lens, thirteen metres behind her under the first cherries of the plains (gc/trees/first.py, squares of 2x2 dots, of a hundred of the
+  *  picture): wood 119 before the leaves, 27 after them; leaves 131 and 134. In winter it is the other way round: a bare spray hides nothing, a limb does.
+  *  Babylon draws the things of one list by the number of their material (RenderingGroup.PainterSortCompare), so the three hand their numbers round among themselves, and nothing else changes its place: what comes before all trees
+  *  (houses and their ink, which has no depth of its own) and after them (their far pictures) stays there. */
+ arrange(bare){
+  const first=leavesFirst&&bare<2;if(this.first===first)return;this.first=first;
+  const row=[this.fine,this.wood,this.leaf].map(r=>r.mesh.material),ids=row.map(m=>m.uniqueId).sort((a,b)=>a-b);if(first)row.unshift(row.pop());row.forEach((m,i)=>{m.uniqueId=ids[i];});
  }
  get meshes(){return [this.leaf,this.wood,this.slim,this.fine,...(this.card?[this.card]:[]),...this.veil].map(r=>r.mesh);}
  /** list: [{shape (number in the library), x,y,z, yaw, size, lift (metres the crown is raised), wide (crown), girth (stem), tint:[r,g,b], phase, dress, bark, veil:0..1 (1: whole), none, cut}]; the rows stay the caller's: change them and call touch(). */
@@ -296,6 +308,7 @@ export class TreeField{
    if(this.worn){this.before.set(this.tones);cells.x=cells.z>.5?cells.y:cells.x;cells.z=0;this.turned=0;}else{cells.x=bloom?0:-2;cells.z=1;}
    cells.y=bloom?0:-2;cells.w=(this.worn?was:bare)+4*bare;this.worn=look;l[0]=-1;this.dirty=true;
   }
+  this.arrange(floor(cells.w/4));
   if(abs(sun.r-l[0])+abs(sun.g-l[1])+abs(sun.b-l[2])+abs(sky.r-l[3])+abs(sky.g-l[4])+abs(sky.b-l[5])>.002){l[0]=sun.r;l[1]=sun.g;l[2]=sun.b;l[3]=sky.r;l[4]=sky.g;l[5]=sky.b;dressForHour(this.aim,this.barks,season,sun,sky,bloom);paint=true;}
   // (what is far off changes at once, half way through)
   if(this.turned>=.5){const bare=howBare(season),stock=this.stock;if(stock.asked!==bare)stock.turn(bare);if(this.pageAt)this.pageAt.x=stock.bare;}
