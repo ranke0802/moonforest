@@ -13,7 +13,7 @@ const VIEW = Object.freeze({turn: TITLE_TURN, sway: .16, pace: .22, rate: .7, mo
 // The two are the picture of this title: until they stand on the road it stays behind a black curtain and the menu is there alone (user 2026-12-26:
 // the road was seen first, and they stood on it long after). settle: ms behind it for the camera to find them; whole: ms at most until their first pictures
 // have all they are drawn with; longest: ms it is ever drawn.
-const CURTAIN = Object.freeze({settle: 260, whole: 2500, longest: 60000});
+const CURTAIN = Object.freeze({settle: 260, whole: 2500, longest: 6000});
 
 export function createTitleAttractController({
  api, battle, input, actions, pilot, pilotInput, state,
