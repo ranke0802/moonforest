@@ -43,8 +43,6 @@ export const KEPT=Object.freeze({every:.042,most:1/2,calm:6,still:30,samples:4,
  // strips: told seconds between two of them (one in every picture at sixty a second, one in every second at a hundred and twenty); halves instead of thirds when a picture takes longer than slow, in a storm, and when a third two pictures old
  // would lie more than finer of a point beside its place (a phone's points are a third as large as a computer's)
  turn:.010,slow:.0215,finer:.75,
- // on the way (kept-walk.js): a share of the picture's width that things may have gone at most since the land was drawn, else it is drawn anew
- lost:.2,
  // the three behind everything are drawn before all else that is clear (sky.js, mountain-backdrop.js: alphaIndex -1000000, -500, -480; the water comes at -400)
  behind:-480,
  // the painted wood is a ring round the map's middle (mountain-backdrop.js: 142 m on the plains, 96 in the village, 84 in the forest): who stands within this share of it stands before it. Is somebody farther out, everything is drawn as ever
@@ -53,8 +51,8 @@ export const KEPT=Object.freeze({every:.042,most:1/2,calm:6,still:30,samples:4,
 const said=()=>{try{const q=new URLSearchParams(globalThis.location?.search??'');return q.get('reuse')??(q.get('fast')==='0'?'0':'');}catch{return '';}};
 const refused=()=>said()==='0';
 /** 0: off, 1: the whole land in every third picture, 3: a strip of it in every picture: the ordinary way everywhere (phones since 20:55, computers since 21:10 on 30 December, when both had been compared with the usual picture, point by point). */
-export const keptWay=(word=said())=>word==='0'?0:word==='1'||word==='2'?1:3;
-/** Whether the land is carried on while the lens moves (kept-walk.js): a trial, reuse=2. */
+export const keptWay=(word=said())=>word==='0'?0:word==='1'?1:3;
+/** Whether the strips are used while the lens moves, too (kept-walk.js): a trial, reuse=2. */
 export const walkWanted=(word=said())=>word==='2';
 // LOOK_AS_IT_IS: whoever puts something at the end of every program (colour, noise: sky-done.js) leaves this one alone: the kept picture has it already.
 const VERTEX='precision highp float;attribute vec2 position;void main(){gl_Position=vec4(position,0.,1.);}';
@@ -83,17 +81,17 @@ const lends=target=>!!target&&target._generateDepthBuffer===true&&target._genera
 export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=()=>{},gust=()=>0,now=()=>performance.now()/1000,proof=true,touch=false,on=keptWay()>0,strips=keptWay()||3,walking=walkWanted(),toward=()=>UP,settings=KEPT}){
  if(!keptPossible(engine))return null;teach();
  const S=settings,gl=engine._gl,notes=new WeakMap(),land=LISTS.map(()=>new SmartArray(64)),marks=LISTS.map(()=>new Uint8Array(256)),none=new SmartArray(1),raw=t=>t.getInternalTexture()._hardwareTexture.underlyingResource;
- const counts={plain:0,drawn:0,strip:0,straight:0,carried:0,fresh:0,kept:0,lens:0,piece:0,time:0,stride:0,wall:0,parts:0};
+ const counts={plain:0,drawn:0,strip:0,straight:0,carried:0,kept:0,lens:0,piece:0,time:0,stride:0,wall:0,parts:0};
  // since: pictures since the land was drawn; at: when that was, on the wall; laid: goes up with every picture of the land, and while there is none with every picture. tiles: the strips it is cut into now; piece: what they are drawn in.
  // gap: told seconds since the land, or a strip of it, was drawn; beat: told seconds of a picture, and drift: points the lens goes in one, both evened out.
- let disposed=false,valid=false,calm=0,since=0,at=0,laid=0,tiles=[],piece=null,gap=0,beat=1/60,drift=0,walk=null,turn=0,aside=false,told=0,hurried=0,number=0,said=-1,rows=new Float64Array(WORDS*160),pieces=-1,scale=0;
+ let disposed=false,valid=false,calm=0,since=0,at=0,laid=0,tiles=[],piece=null,gap=0,beat=1/60,drift=0,walk=null,aside=false,told=0,hurried=0,number=0,said=-1,rows=new Float64Array(WORDS*160),pieces=-1,scale=0;
  let width=0,height=0,colour=null,depth=null,box=null,own=null,renderer=null,wrapper=null,able=proof?null:true,asked=null;
  const letGo=[gl.COLOR_ATTACHMENT0,gl.DEPTH_STENCIL_ATTACHMENT],letGoCanvas=[gl.COLOR,gl.DEPTH,gl.STENCIL],chosen=LISTS.map(()=>new SmartArray(64));
 
  // ---- the lens
  // Eight places that lie in the corners of the picture, four near and four far, and where in the picture they were (in points) when they were noted.
  // Such a note is made of the whole land when it is drawn (all), of every strip, and one more in every picture (last).
- const then=new Matrix(),noteless=()=>({spots:new Float64Array(24),stood:new Float64Array(16)}),back=new Matrix(),all=noteless(),last=noteless(),lens={x:NaN,y:0,z:0},spot=[0,0];
+ const noteless=()=>({spots:new Float64Array(24),stood:new Float64Array(16)}),back=new Matrix(),all=noteless(),last=noteless(),lens={x:NaN,y:0,z:0},spot=[0,0];
  // How near the nearest of the land can be: the ground at the lower edge of the picture, and what stands on it.
  function near(){
   const e=camera.globalPosition,h=ground?e.y-(ground(e.x,e.z)??0):2,down=Math.min(1,Math.abs(camera.getWorldMatrix().m[9])),low=Math.sin(Math.min(1.5,Math.asin(down)+camera.fov/2));
@@ -166,9 +164,9 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
   if(ring>0&&out>ring*ring)seen.bar=true;if(n!==pieces){pieces=n;seen.changed=true;}counts.parts=n;
  }
  function word(o,v){if(rows[o]!==v){rows[o]=v;seen.changed=true;}}
- // Takes what is marked out of the lists.
- function take(group){
-  for(let k=0;k<LISTS.length;k++){const list=group[LISTS[k]],data=list.data,mine=land[k],mark=marks[k];let stay=0;for(let i=0;i<list.length;i++)if(mark[i]===1)mine.push(data[i]);else data[stay++]=data[i];list.length=stay;}
+ // Takes what is marked out of the lists (behindToo: what stands behind everything is noted, but stays).
+ function take(group,behindToo=false){
+  for(let k=0;k<LISTS.length;k++){const list=group[LISTS[k]],data=list.data,mine=land[k],mark=marks[k],stays=behindToo&&k===CLEAR;let stay=0;for(let i=0;i<list.length;i++){if(mark[i]===1)mine.push(data[i]);if(mark[i]!==1||stays)data[stay++]=data[i];}list.length=stay;}
  }
  function empty(){for(const mine of land){for(let i=0;i<mine.length;i++)mine.data[i]=null;mine.length=0;}}
 
@@ -190,10 +188,8 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  const samplesOf=target=>target._MSAAFramebuffer??target._framebuffer;
  // from: the picture that lends its samples, or null (the game draws straight into the canvas): then one is made.
  function make(from,w,h){
-  if(width===w&&height===h&&(own===null)===(from!==null))return;const known=pieces;free();pieces=known;width=w;height=h;if(from===null)own=sampled(w,h,'kept land');({colour,depth,box}=pair(w,h,'land'));if(walk)smooth(colour);turn=0;
+  if(width===w&&height===h&&(own===null)===(from!==null))return;const known=pieces;free();pieces=known;width=w;height=h;if(from===null)own=sampled(w,h,'kept land');({colour,depth,box}=pair(w,h,'land'));
  }
- // Carried, a dot lies between those of the kept picture. (Put down as it is, it is fetched dot by dot, whatever stands here.)
- const smooth=t=>engine.updateTextureSamplingMode(Constants.TEXTURE_BILINEAR_SAMPLINGMODE,t.getInternalTexture());
  function wipe(){engine.setColorWrite(true);engine.setDepthWrite(true);engine.clear(scene.clearColor,true,true,true);}
  // Colour and depth are handed over in one step, and the samples are let go: a phone, which draws in small tiles of its own memory, never writes them out.
  function handOver(many,to,w,h){gl.bindFramebuffer(gl.READ_FRAMEBUFFER,many);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,to);gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST);gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,letGo);gl.bindFramebuffer(gl.FRAMEBUFFER,many);}
@@ -209,7 +205,7 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  function drawLand(group,target){
   // (the engine would resolve the picture it leaves; there is nothing in it yet)
   if(own){engine._currentRenderTarget=null;engine.bindFramebuffer(own);engine.setViewport(camera.viewport);wipe();opened();}
-  render(group,land);handOver(samplesOf(own??target),box,width,height);then.copyFrom(scene.getTransformMatrix());
+  render(group,land);handOver(samplesOf(own??target),box,width,height);
   // Back to what was bound before, whatever that is.
   if(own){engine._currentRenderTarget=null;if(target)engine.bindFramebuffer(target);else engine._bindUnboundFramebuffer(null);engine.setViewport(camera.viewport);}
   // The main picture begins anew: nothing of what lay in it has to be fetched back.
@@ -226,7 +222,9 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  // n strips of a picture w by h. (Their borders at every fourth point: what is thinned out in a pattern of four by four, leaves and stones, keeps it.)
  function cutInto(n,w,h,samples){
   if(tiles.length===n&&width===w&&height===h&&piece.samples===samples)return;uncut();width=w;height=h;let from=0,most=0;
-  for(let i=0;i<n;i++){const to=i===n-1?w:Math.round(w*(i+1)/n/4)*4,wide=to-from;tiles.push({x:from,w:wide,age:0,good:false,...noteless(),...pair(wide,h,'land')});if(wide>most)most=wide;from=to;}
+  for(let i=0;i<n;i++){const to=i===n-1?w:Math.round(w*(i+1)/n/4)*4,wide=to-from;const t={x:from,w:wide,age:0,good:false,then:new Matrix(),...noteless(),...pair(wide,h,'land')};tiles.push(t);
+   // Carried, a dot lies between those of the kept picture. (Put down as it is, it is fetched dot by dot, whatever stands here.)
+   if(walk)engine.updateTextureSamplingMode(Constants.TEXTURE_BILINEAR_SAMPLINGMODE,t.colour.getInternalTexture());if(wide>most)most=wide;from=to;}
   piece=sampledPiece(most,h,samples);
  }
  // Thirds, or halves when a third would grow too old for what moves (and thirds again only when that is well over: another cut makes other pictures).
@@ -245,7 +243,7 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  function drawTile(group,t){
   // (the picture has been wiped and nothing else: said to be worthless, else a chip that draws in tiles puts all of that away and fetches it again)
   gl.invalidateFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer?letGo:letGoCanvas);gl.bindFramebuffer(gl.FRAMEBUFFER,piece.many);engine._viewport(-t.x,0,width,height);wipe();pick(t.x,t.x+t.w);render(group,chosen);handOver(piece.many,t.box,t.w,height);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer);engine.setViewport(camera.viewport);wipe();note(t);t.age=0;t.good=true;counts.strip++;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer);engine.setViewport(camera.viewport);wipe();note(t);t.then.copyFrom(scene.getTransformMatrix());t.age=0;t.good=true;counts.strip++;
  }
  function drawStrips(group,target,anew){
   cutInto(cut(),engine.getRenderWidth(),engine.getRenderHeight(),target?target.samples??1:Math.min(S.samples,engine.getCaps().maxMSAASamples||1));
@@ -255,13 +253,14 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
   let a=width,b=0;for(const t of tiles)if(!t.good){if(t.x<a)a=t.x;if(t.x+t.w>b)b=t.x+t.w;}
   for(const t of tiles)if(t.x>=b||t.x+t.w<=a)putDown(t.colour,t.depth,Constants.ALWAYS,t);
   if(b>a){pick(a,b);engine.enableScissor(a,0,b-a,height);try{render(group,chosen);}finally{engine.disableScissor();}counts.straight++;}
-  for(const mine of land)for(let i=0;i<mine.length;i++)passed(mine.data[i]);for(const mine of chosen){for(let i=0;i<mine.length;i++)mine.data[i]=null;mine.length=0;}
-  if(!next)counts.kept++;
+  settle();if(!next)counts.kept++;
  }
- // tile: where in the picture it lies, else it is as large as the picture.
- function putDown(colour,depth,how=Constants.ALWAYS,tile=null){
+ // Whatever was not drawn counts as drawn; nothing is held on to.
+ function settle(){for(const mine of land)for(let i=0;i<mine.length;i++)passed(mine.data[i]);for(const mine of chosen){for(let i=0;i<mine.length;i++)mine.data[i]=null;mine.length=0;}}
+ // tile: where in the picture it lies, else it is as large as the picture. marked: the stencil is set already (kept-walk.js).
+ function putDown(colour,depth,how=Constants.ALWAYS,tile=null,marked=false){
   const {effect}=wrapper,stencil=engine.getStencilBuffer(),rule=engine.getDepthFunction();
-  renderer.applyEffectWrapper(wrapper,true,false);engine.setAlphaMode(Constants.ALPHA_DISABLE);engine.setColorWrite(true);engine.setDepthWrite(true);engine.setDepthFunction(how);
+  renderer.applyEffectWrapper(wrapper,true,marked);engine.setAlphaMode(Constants.ALPHA_DISABLE);engine.setColorWrite(true);engine.setDepthWrite(true);engine.setDepthFunction(how);
   if(tile)engine._viewport(tile.x,0,tile.w,tile.h??height);effect.setFloat('landAt',tile?tile.x:0);effect.setTexture('landColour',colour);effect.setTexture('landDepth',depth);renderer.draw();if(tile&&!tile.h)engine.setViewport(camera.viewport);
   if(rule===null||rule===undefined)engine.setDepthFunctionToLessOrEqual();else engine.setDepthFunction(rule);engine.setStencilBuffer(stencil);
   // Other pictures lie on the chip's units now: whoever comes next has to bind his own.
@@ -300,20 +299,17 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  function prepare(){
   renderer??=new EffectRenderer(engine);wrapper??=new EffectWrapper({engine,name:'keptLand',vertexShader:VERTEX,fragmentShader:FRAGMENT,attributeNames:['position'],uniformNames:['landAt'],samplerNames:['landColour','landDepth']});
  }
- // ---- the lens moves: every RATE-th picture whole, the others carried (kept-walk.js)
- // Everything as ever where the kept picture is of no use: none there, another size, a cut, a turn so quick that little of it is left.
+ // ---- the lens moves: strips as well, the others carried (kept-walk.js)
+ // What stands behind everything (sky, hills, wood) goes into the strip's picture, for the edges before it, and is drawn as ever over all that is open.
+ const nothing=new SmartArray(1);
  function onTheWay(group){
-  const target=engine._currentRenderTarget??null,w=engine.getRenderWidth(),h=engine.getRenderHeight(),far=box!==null&&width===w&&height===h&&turn>0?strayed(all):Infinity;
-  if(turn>0&&turn<WALK.rate&&far<w*S.lost){
-   turn++;marks[CLEAR].fill(0);take(group);
-   walk.carry({colour,depth,width,height,then,toward:toward(),reach:far});try{render(group,land);}finally{walk.done();}
-   counts.carried++;
-  }else{
-   take(group);make(lends(target)?target:null,w,h);drawLand(group,target);note(all);turn=1;putDown(colour,depth);counts.fresh++;
-  }
-  empty();laid++;
+  const target=engine._currentRenderTarget??null;take(group,true);cutInto(cut(),engine.getRenderWidth(),engine.getRenderHeight(),target?target.samples??1:Math.min(S.samples,engine.getCaps().maxMSAASamples||1));
+  let next=null,old=tiles[0];for(const t of tiles){if(t.good&&(t.age>WALK.old||strayed(t)>width*WALK.lost))t.good=false;if(!t.good)next??=t;if(t.age>old.age)old=t;}next??=old;drawTile(group,next);
+  walk.open();for(const t of tiles)if(t.good){const reach=t===next?0:strayed(t);if(reach<=S.most*.5){walk.mark();putDown(t.colour,t.depth,Constants.ALWAYS,t,true);}else walk.carry(t,{width,height,toward:toward(),reach});}
+  engine.setViewport(camera.viewport);walk.gaps();try{render(group,[land[0],land[1],nothing,land[3]]);}finally{walk.close();}
+  settle();gap=0;at=now();laid++;counts.carried++;
  }
- function end(){valid=false;calm=since=hurried=gap=drift=0;pieces=-1;for(const t of tiles)t.good=false;}
+ function end(){valid=false;calm=since=hurried=gap=drift=0;pieces=-1;if(walk===null)for(const t of tiles)t.good=false;}
 
  function draw(){
   if(!on||disposed||aside||scene.activeCamera!==camera)return;if(able!==true){counts.plain++;return;}
@@ -324,21 +320,21 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
    if(strips>1){far=strayed(last);note(last);drift+=(Math.min(far,most*2)-drift)*.2;}else far=strayed(all);
    const away=far>most;if(away)counts.lens++;if(seen.strode)counts.stride++;if(away||seen.strode)hurried++;else if(gap>0)hurried=0;if(hurried>(walk?0:3)||far>6*most||seen.bar)end();
   }
-  if(!valid&&(!resting()||seen.bar||!wrapper.effect.isReady())){if(walk!==null&&!seen.bar&&wrapper.effect.isReady()&&walk.ready)return onTheWay(group);counts.plain++;return;}
-  turn=0;const target=engine._currentRenderTarget??null,word=stamp();let anew=!valid||seen.strode;if(valid&&seen.changed){anew=true;counts.piece++;}if(word!==said){said=word;anew=true;}if(now()-at>S.stale&&!anew){anew=true;counts.wall++;}
+  if(!valid&&(!resting()||seen.bar||!wrapper.effect.isReady())){if(walk!==null&&!seen.bar&&wrapper.effect.isReady()&&walk.ready){if(strips>1){onTheWay(group);empty();return;}}counts.plain++;return;}
+  const target=engine._currentRenderTarget??null,word=stamp();let anew=!valid&&walk===null||seen.strode;if(valid&&seen.changed){anew=true;counts.piece++;}if(word!==said){said=word;anew=true;}if(now()-at>S.stale&&!anew){anew=true;counts.wall++;}
   take(group);
   if(strips>1){drawStrips(group,target,anew);valid=true;}else{
    make(lends(target)?target:null,engine.getRenderWidth(),engine.getRenderHeight());
    // By the told time, but never two in a row: a phone that is slow already would only have the copy on top.
    if(since>0&&gap>=(gust()>S.gust?S.stormy:S.every)-.004){anew=true;counts.time++;}
-   if(anew||!valid||far>most){drawLand(group,target);valid=true;turn=1;gap=since=0;at=now();laid++;note(all);counts.drawn++;}
+   if(anew||!valid||far>most){drawLand(group,target);valid=true;gap=since=0;at=now();laid++;note(all);counts.drawn++;}
    else{for(const mine of land)for(let i=0;i<mine.length;i++)passed(mine.data[i]);since++;counts.kept++;}
    putDown(colour,depth);
   }
   empty();
  }
  if(on||!refused())prepare();
- const goOn=yes=>{if(yes===(walk!==null))return;if(yes){prepare();walk=createWalk({scene,engine,renderer});if(colour)smooth(colour);}else{walk.dispose();walk=null;}turn=0;};if(walking)goOn(true);
+ const goOn=yes=>{if(yes===(walk!==null))return;if(yes){prepare();walk=createWalk({scene,engine,renderer});}else{walk.dispose();walk=null;}free();};if(walking)goOn(true);
  const drawing=scene.onBeforeDrawPhaseObservable.add(draw),lost=engine.onContextLostObservable.add(()=>{free();asked=null;if(proof&&able!==false)able=null;});
  return {
   counts,

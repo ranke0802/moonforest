@@ -22,7 +22,7 @@ const since=(names=NAMES)=>{const was={...counts};return ()=>Object.fromEntries(
 const rest=()=>{let quiet=0;for(let i=0;i<120&&quiet<KEPT.still;i++){const was=counts.piece;draw();quiet=kept.resting&&counts.piece===was?quiet+1:0;}assert.equal(kept.resting,true,'the lens rests');};
 
 test('ordinary everywhere, in strips; the address has the last word',()=>{
- assert.deepEqual(['','3','1','2','0'].map(word=>keptWay(word)),[3,3,1,1,0]);
+ assert.deepEqual(['','3','1','2','0'].map(word=>keptWay(word)),[3,3,1,3,0]);
 });
 
 test('off, it changes nothing: the same calls in the same order',()=>{
@@ -183,20 +183,21 @@ test('halves in a storm, with a lens that drifts and on a slow phone; a faster d
  r=go(20,1/60,slow(1.4));assert.ok(r.plain>=15,JSON.stringify(r));camera.target.copyFrom(home);draw();kept.strips=1;rest();assert.equal(kept.parts,1);
 });
 
-test('on the way (a trial, ?reuse=2): every second picture is drawn whole, the next one carried; what is not known is drawn as ever under the stencil, people with their own numbers',()=>{
- kept.on=true;kept.strips=1;rest();kept.walking=true;const isCarry=line=>/landWay/.test(line),COUNTS=[...NAMES,'fresh','carried'],home=camera.target.clone(),free=w=>w.replace(/"stencil":"[^"]*",?/,'');
- const go=()=>{camera.target.x+=.1;kept.update(1/60);};for(let i=0;i<6;i++){go();draw();}assert.equal(kept.resting,false);
- const n=since(COUNTS);for(let i=0;i<12;i++){go();draw();}assert.deepEqual([n().fresh,n().carried,n().plain],[6,6,0]);
- let was=counts.carried,events=null;for(let i=0;i<2&&counts.carried===was;i++){go();events=usual();}assert.equal(counts.carried,was+1);
- // the very same moment as ever
- const plain=kept.asEver(usual),main=mainOf(plain),all=into(plain,main),got=into(events,main);assert.ok(isCarry(got[0]),'the kept land at its new place lies first');assert.equal(got.filter(isCarry).length,1);assert.equal(events.some(e=>e.kind==='blitFramebuffer'),false,'nothing is handed over');
- assert.match(JSON.parse(got[0]).stencil,/128/,'it marks what is known');same(got.slice(1).map(free),all.map(free),'the rest');
- // the land draws only where no mark is; people, and whoever marks for himself, as ever
- const open=got.slice(1).filter(w=>/128/.test(JSON.parse(w).stencil)),changed=got.slice(1).filter(w=>!all.includes(w));assert.ok(open.length>=1);assert.deepEqual([...changed].sort(),[...open].sort());assert.equal(open.some(w=>/boneSampler|"uniform mBones/.test(w)),false);
- // she and the others are left out of what is carried
- const who=JSON.parse(got[0]);assert.ok(+who['uniform landCount']===3,'three people: '+who['uniform landCount']);
- // a cut: drawn whole; a stand: kept again
- camera.target.x+=30;const m=since(COUNTS);draw();assert.deepEqual([m().fresh,m().carried],[1,0]);camera.target.copyFrom(home);draw();rest();const q=since(COUNTS);for(let i=0;i<9;i++){kept.update(1/60);draw();}assert.deepEqual([q().drawn,q().kept,q().fresh+q().carried+q().plain],[3,6,0]);kept.walking=false;
+test('on the way (a trial, ?reuse=2): one strip is drawn anew in every picture, the others carried; what is not known is drawn as ever under the stencil, people with their own numbers',()=>{
+ kept.on=true;kept.strips=3;kept.walking=true;const isCarry=line=>/landWay/.test(line),COUNTS=[...NAMES,'strip','straight','carried'],home=camera.target.clone(),free=w=>w.replace(/"stencil":"[^"]*",?/,''),of=w=>JSON.parse(w);
+ for(let i=0;i<20;i++){kept.update(1/60);draw();}assert.equal(kept.resting,true);
+ const go=()=>{camera.target.x+=.1;kept.update(1/60);},n=since(COUNTS);for(let i=0;i<12;i++){go();draw();}assert.deepEqual([n().carried,n().strip,n().plain,n().drawn,n().straight],[12,12,0,0,0],'from the first step on');assert.equal(kept.resting,false);
+ go();const events=usual(),plain=kept.asEver(usual),main=mainOf(plain),all=into(plain,main),got=into(events,main),laid=got.filter(w=>isCopy(w));
+ // three strips lie first: the one that has just been drawn as it is, the two others carried, each in its place; all of them mark what is known
+ assert.equal(laid.length,3);assert.ok(got.slice(0,3).every(isCopy));assert.equal(laid.filter(isCarry).length,2);assert.deepEqual(laid.map(w=>of(w).viewport),['0,0,260,360','260,0,260,360','520,0,260,360']);for(const w of laid)assert.match(of(w).stencil,/128/);
+ assert.equal(events.filter(e=>e.kind==='blitFramebuffer').length,1,'one strip is handed over');
+ // then the land with its own numbers where no mark is, then the others as ever
+ const rest_=got.slice(3);same(rest_.map(free),all.map(free),'the rest');const open=rest_.filter(w=>/128/.test(of(w).stencil)),changed=rest_.filter(w=>!all.includes(w));assert.ok(open.length>=1);assert.deepEqual([...changed].sort(),[...open].sort());assert.equal(open.some(w=>/boneSampler|"uniform mBones/.test(w)),false);
+ for(const w of laid.filter(isCarry))assert.equal(+of(w)['uniform landCount'],3,'three people are left out');
+ // everybody is chosen again; a cut: one strip, and the rest as ever, in that very picture; a stand: kept again, without a whole one
+ camera.target.x+=30;const m=since(COUNTS);const cut=into(usual(),main);assert.deepEqual([m().carried,m().strip],[1,1]);assert.equal(cut.filter(isCopy).length,1);assert.equal(cut.some(isCarry),false);
+ camera.target.copyFrom(home);for(let i=0;i<30;i++){kept.update(1/60);draw();}assert.equal(kept.resting,true);const q=since(COUNTS);for(let i=0;i<9;i++){kept.update(1/60);draw();}assert.deepEqual([q().strip,q().carried,q().straight,q().plain],[9,0,0,0]);
+ kept.walking=false;kept.strips=1;draw();rest();
 });
 
 test('it works in the picture of a last pass as well, without a target of its own',()=>{
