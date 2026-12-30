@@ -2,6 +2,7 @@
 import {t} from './i18n.js';
 import {chapterPanel,chapterWords} from './chapter-select.js';
 import {createDrawingVeil} from './drawing-veil.js';
+import {galleryPanel} from './gallery-view.js';
 const MENU=['new','load','gallery','settings','quit'];
 export const CREDIT_LINKS=Object.freeze([
  Object.freeze({id:'audioPage',href:'./audio-credits.html',key:'credits.audioPage',lang:'ko'}),
@@ -86,7 +87,8 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
   if(resumeMeta)setContinue(resumeMeta);
  }
  label();
- let disposed=false,panelClose=null,lastFocus=null;
+ // panelKeys: a panel that moves in more than one row does its own keys (gallery-view.js).
+ let disposed=false,panelClose=null,panelKeys=null,lastFocus=null;
  function buildCreditsSection({heading=true}={}){
   const section=el(doc,'section','v03-credits-section');
   section.setAttribute('aria-label',t('credits.title'));
@@ -132,7 +134,7 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
  const unkey=()=>{if(layer.classList.contains('is-keyed'))layer.classList.remove('is-keyed');};
  layer.addEventListener('pointermove',unkey);layer.addEventListener('pointerdown',unkey);
  function closePanel(result=null){
-  if(panel.hidden)return;panel.hidden=true;panel.replaceChildren();layer.classList.remove('has-panel');
+  if(panel.hidden)return;panel.hidden=true;panelKeys=null;panel.replaceChildren();layer.classList.remove('has-panel');
   const done=panelClose;panelClose=null;lastFocus?.focus?.({preventScroll:true});lastFocus=null;done?.(result);
  }
  function openPanel(build,{focusLast=false}={}){
@@ -155,6 +157,7 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
  const onKey=event=>{
   if(disposed||layer.hidden||layer.classList.contains('is-leaving')||doc.querySelector('dialog[open]'))return;
   const tag=event.target?.tagName;if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA')return;
+  if(!panel.hidden&&panelKeys?.(event)){event.preventDefault();layer.classList.add('is-keyed');return;}
   if(event.key==='Tab'){
    if(!panel.hidden){
     const focusables=[...panel.querySelectorAll('button,a[href],input,select,[tabindex]')].filter(node=>!node.disabled&&!node.hidden&&node.getAttribute('tabindex')!=='-1');
@@ -236,30 +239,7 @@ export function createTitleScreen({doc,mount=doc.body,wait=ms=>new Promise(resol
    },{focusLast:true}).then(value=>value===true);
   },
   showGallery({sections}){
-   return openPanel((box,close)=>{
-    box.append(el(doc,'h2','v03-panel-title',t('gallery.title')));
-    const list=el(doc,'div','v03-gallery');
-    for(const section of sections){
-     const row=el(doc,'section','v03-gallery-row');row.dataset.category=section.id;
-     row.append(el(doc,'strong','',section.label));
-     if(section.note)row.append(el(doc,'small','',section.note));
-     else{
-      row.append(el(doc,'small','',`${section.entries.length} / ${section.total}`));
-      if(section.entries.length){
-       const entries=el(doc,'ul','v03-gallery-entries');
-       for(const entry of section.entries){
-        const item=el(doc,'li');
-        if(entry.image){const image=el(doc,'img');image.alt='';image.loading='lazy';image.src=entry.image;item.append(image);}
-        item.append(el(doc,'span','',entry.label));entries.append(item);
-       }
-       row.append(entries);
-      }else row.classList.add('is-locked');
-     }
-     list.append(row);
-    }
-    box.append(list,el(doc,'p','v03-panel-note',t('gallery.note')));
-    const back=el(doc,'button','v03-panel-back',t('panel.back'));back.type='button';back.addEventListener('click',()=>close(null));box.append(back);
-   });
+   return openPanel((box,close)=>{panelKeys=galleryPanel({doc,panel,box,sections,close}).keys;});
   },
   // Settings: language list (current one marked) and the game's own settings.
   // Resolves {language:id} | {game:true} | null.

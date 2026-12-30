@@ -18,6 +18,7 @@ import {resolve,dirname,relative,sep} from 'node:path';
 import {buildResourceBundles,verifyResourceBundles} from './resource-bundles.mjs';
 import {RELEASE_EDITION,RELEASE_EDITION_MANIFEST,sha256,deploymentPath,assertDescriptor} from './release-deployment.mjs';
 import RIKA_FILES from '../src/v03/rika-new/files-list.js';
+import {STILLS_FOLDER,STILL_FILES} from '../src/v03/data/chapter2/pages.js';
 
 export const EDITION_TEXTURE_LIMIT=2048;
 export const RETIRED_MANIFESTS=Object.freeze([
@@ -178,6 +179,8 @@ export async function buildEditionGraph(publicRoot,files){
 export const EDITION_PAGE_FILES=Object.freeze(['moonforest-0.4.webmanifest','resource-cache-0.4-r1.js','v03/horse-audio-r1/AUDIO_CREDITS.txt','v03/share-0.4.jpg']);
 // The new Rika's files (assets/rika-r1/): under names of their own, outside assets/content, so no manifest and no cache list knows them. Only the switch asks for them (src/v03/rika-new/flag.js).
 export const EDITION_RIKA_FILES=Object.freeze(Object.values(RIKA_FILES.files).map(file=>RIKA_FILES.folder+file.file));
+// The pictures of chapter 2's told scenes in the title's gallery: names of their own again, asked for only when it is opened.
+export const EDITION_STILL_FILES=Object.freeze(STILL_FILES.map(file=>STILLS_FOLDER+file));
 // The bare address of the site is the shortest link to pass on: it carries the preview of moonforest-0.4.html too
 // (tests/v04-share-preview.test.js keeps the pages the same).
 const SHARE_TAGS=`<meta name="description" content="MoonForest — 사라진 성녀를 찾아 숲의 경계 마을로 향하는 3D 액션 RPG."><meta property="og:type" content="website"><meta property="og:site_name" content="MoonForest"><meta property="og:title" content="MoonForest"><meta property="og:description" content="사라진 성녀를 찾아 숲의 경계 마을로. 브라우저에서 바로 시작하는 다크 판타지 액션 RPG."><meta property="og:url" content="https://ranke0802.github.io/moonforest/ArcherPreviewSite/moonforest-0.4.html"><meta property="og:image" content="https://ranke0802.github.io/moonforest/ArcherPreviewSite/v03/share-0.4.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`;

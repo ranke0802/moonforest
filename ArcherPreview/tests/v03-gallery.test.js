@@ -32,8 +32,7 @@ test('the title combines discoveries in used slots, separates borrowed rigs and 
  f.gallery.encounter({kind:'elena',phase:1});f.gallery.scene('warm');f.gallery.scene('wagon');
  const before=f.writes,[scenes,bestiary,titles]=f.sections();
  assert.equal(scenes.entries.length,2);
- const book=elenaJournal('ko'),painted=book.QUESTS.flatMap(quest=>quest.steps).map(step=>step.scene??Object.values(step.dialogues??{})[0]).filter(id=>book.DIALOGUES[id]?.some(line=>line.illustration&&!line.bridge)||book.PAINTED?.[id]).length;
- assert.ok(painted>=9,'chapter 2 has its paintings');assert.equal(scenes.total,7+painted);assert.equal(bestiary.total,18);
+ const pages=Object.keys(elenaJournal('ko').PAGES).length;assert.ok(pages>=17,'chapter 2 has its pages');assert.equal(scenes.total,7+pages);assert.equal(bestiary.total,18);
  assert.deepEqual(new Set(bestiary.entries.map(row=>row.label)),new Set(['검은 · 늑대','비탄의 마녀 · 엘레나','타락한 성녀 · 엘레나','궁수 · 고블린']));
  assert.equal(titles.entries,undefined);assert.match(titles.note,/현재 획득할 수 있는 칭호가 없습니다/);
  assert.equal(f.writes,before,'opening the title never rewrites the saves');
@@ -52,7 +51,7 @@ test('legacy checkpoints, optional hunts and named kills restore only directly e
  put(GOLD_LEDGER_KEY,{version:1,balance:0,town:{progression:{quests:['E22']}}});
  const [scenes,bestiary]=f.sections();
  // The blossom road (E21, played in the replay) and the evening at the palisade (E22, its reward paid).
- assert.deepEqual(scenes.entries.map(row=>row.label),['벚꽃길','목책의 사람']);assert.ok(scenes.entries.every(row=>row.image));
+ assert.deepEqual([...new Set(scenes.entries.map(row=>row.label))],['벚꽃길','목책의 사람']);assert.ok(scenes.entries.every(row=>row.image));
  assert.deepEqual(new Set(bestiary.entries.map(row=>row.label)),new Set(['우두머리 · 늑대','그리즐리 베어','궁수 · 고블린','좀비']));
  put(questKey(1),{quest:chapter.QUESTS.length,step:9,done:[]});put(questKey(2,true),{});
  s.setItem(CHAPTER_SAVE,'syntax error');put(GOLD_LEDGER_KEY,{version:2,balance:0,town:{progression:{quests:['E22']}}});

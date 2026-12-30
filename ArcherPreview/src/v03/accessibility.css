@@ -14,7 +14,7 @@
 html[data-mf-text] :is(.v03-menu,.v03-panel-box,.v03-hud,.v03-dialogue-box,.v03-confirm,.mf-character-menu,.mf-town-shop,#motion-speed-dialog,#help-dialog,#minimap-travel-dialog,.mf-pickup-notice,.v03-duel-hud,.v03-duel-result,.v03-dop-hud) :is(p,span,small,strong,b,em,label,summary,button,h1,h2,h3,h4,li,dt,dd,output,select,legend,th,td,a,cite):not(:is(p,span,small,strong,b,em,label,summary,button,h1,h2,h3,h4,li,dt,dd,output,select,legend,th,td,a,cite) *):not(.mf-a11y-fixed,.mf-a11y-fixed *,[aria-hidden="true"],svg *){zoom:var(--mf-text-scale,1)}
 /* The panels whose root is itself the text (menu entries are the root's children),
    and the dialogue line, which is aria-hidden (its words are read from a twin). */
-html[data-mf-text] :is(.v03-title-kicker,.v03-title-sub,.v03-veil-note,.v03-veil-memory,.v03-dialogue-text,#app>#toast,#app>.chapter-toast){zoom:var(--mf-text-scale,1)}
+html[data-mf-text] :is(.v03-title-kicker,.v03-title-sub,.v03-veil-note,.v03-veil-memory,.v03-dialogue-text,.v03-gallery-view figcaption,#app>#toast,#app>.chapter-toast){zoom:var(--mf-text-scale,1)}
 html[data-mf-text] :is(.v03-dialogue-text,.v03-dialogue-choice,.v03-quest-objective,.v03-errand-step,.v03-tip-body,.v03-caption-text,.v03-menu-item){overflow-wrap:anywhere}
 html[data-mf-text] :is(.mf-shop-row strong,.mf-shop-row small,.mf-bench-picker-label>small,.v03-slot-title,.v03-slot-detail){white-space:normal}
 html[data-mf-text] .v03-dialogue-choices{flex-wrap:wrap}

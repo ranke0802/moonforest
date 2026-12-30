@@ -9,6 +9,7 @@ import {ACT3} from './chapter2/act3.js';
 import {ACT4} from './chapter2/act4.js';
 import {SUMMER,SUMMER_LINES,SUMMER_WORDS,TYING,countLines,summerCount} from './chapter2/summer.js';
 import {IDLE,OBJECTIVES,TIP_TEXT,LESSON_TEXT,TITLES,WORDS} from './chapter2/text.js';
+import {PAGES as TOLD_PAGES,stillOf} from './chapter2/pages.js';
 import {STREAM} from './chapter2/stream.js';
 import {newer} from '../cave-new/switch.js';
 import {HIDDEN_VIVIAN} from '../cave-new/places.js';
@@ -24,8 +25,7 @@ import {HIDDEN_VIVIAN} from '../cave-new/places.js';
 // PARTY: who stands in the world from that step on, whose light it is, the hour, the weather.
 const LANG={ko:0,en:1,ja:2,zh:3,vi:4};
 export const LINES=Object.freeze({...ACT1,...ACT2,...ACT3,...ACT4,...SUMMER_LINES,...IDLE});
-// Pictures for a line between two scenes that used to stand on black (user 2026-12-29): shown while it is told, no page of their own in the gallery, which has one per scene under its quest's name.
-const BRIDGES=new Set(['evening-ward','scarf-dawn','doze-dawn','full-moon-eve','torches','winter-vigil','winter-mouth','wolves-road','held-hand']);
+// Told with a painting to this day: excuse and rain-tree. The others are what the gallery shows for a scene as long as it has no picture of the scene itself (chapter2/pages.js).
 const PAINTINGS=Object.freeze({
  'spring-wagon':new URL('../chapter2/spring-wagon.webp',import.meta.url).href,
  'first-aid':new URL('../chapter2/first-aid.webp',import.meta.url).href,
@@ -33,28 +33,15 @@ const PAINTINGS=Object.freeze({
  'rain-tree':new URL('../chapter2/rain-tree.webp',import.meta.url).href,
  'treatment-night':new URL('../chapter2/treatment-night.webp',import.meta.url).href,
  'moon-talk':new URL('../chapter2/moon-talk.webp',import.meta.url).href,
- 'palisade-moon':new URL('../chapter2/palisade-moon.webp',import.meta.url).href,
  'one-day':new URL('../chapter2/one-day.webp',import.meta.url).href,
  dart:new URL('../chapter2/dart.webp',import.meta.url).href,
  unreached:new URL('../chapter2/unreached.webp',import.meta.url).href,
  farewell:new URL('../chapter2/farewell.webp',import.meta.url).href,
  'empty-door':new URL('../chapter2/empty-door.webp',import.meta.url).href,
- 'broken-emblem':new URL('../chapter2/broken-emblem.webp',import.meta.url).href,
- prayer:new URL('../chapter2/prayer.webp',import.meta.url).href,
  bargain:new URL('../chapter2/bargain.webp',import.meta.url).href,
  laboratory:new URL('../chapter2/laboratory.webp',import.meta.url).href,
  'demon-throne':new URL('../chapter2/demon-throne.webp',import.meta.url).href,
  hand:new URL('../chapter2/hand.webp',import.meta.url).href,
- // Where words had stood on plain black (user 2026-12-29: "검은 화면에 텍스트 치는거 자제 … gpt로 이미지 만들어서 webp로 변환 후 적용할 것. 대화면 피시 고려해서 고화질로"): 2560 wide.
- 'evening-ward':new URL('../chapter2/evening-ward.webp',import.meta.url).href,
- 'scarf-dawn':new URL('../chapter2/scarf-dawn.webp',import.meta.url).href,
- 'doze-dawn':new URL('../chapter2/doze-dawn.webp',import.meta.url).href,
- 'full-moon-eve':new URL('../chapter2/full-moon-eve.webp',import.meta.url).href,
- 'torches':new URL('../chapter2/torches.webp',import.meta.url).href,
- 'winter-vigil':new URL('../chapter2/winter-vigil.webp',import.meta.url).href,
- 'winter-mouth':new URL('../chapter2/winter-mouth.webp',import.meta.url).href,
- 'wolves-road':new URL('../chapter2/wolves-road.webp',import.meta.url).href,
- 'held-hand':new URL('../chapter2/held-hand.webp',import.meta.url).href,
 });
 // WILD_…: beasts of the plains that the story brings (wild-beasts.js), as they are out there.
 const WILD_BOAR='wild-boar',WILD_WOLF='wild-wolf';
@@ -152,15 +139,15 @@ export function elenaJournal(lang){
   for(const row of rows){
    if(!Array.isArray(row)){const {crop:look,fx:show,...rest}=row;if(look!==undefined){crop=look;fx=null;}if(show!==undefined)fx=show;if(Object.keys(rest).length)cue={...cue,...rest};continue;}
    const [who,picture,...texts]=row;
-   lines.push({who,text:texts[i],...(typeof picture==='string'?{illustration:PAINTINGS[picture],...(BRIDGES.has(picture)?{bridge:true}:{}),...(crop?{crop}:{}),...(fx?{fx}:{})}:picture===1?{face:'saint',...(texts[0].startsWith('(')?{self:true}:{})}:{}),...(cue?{cue}:{})});cue=null;
+   lines.push({who,text:texts[i],...(typeof picture==='string'?{illustration:PAINTINGS[picture],...(crop?{crop}:{}),...(fx?{fx}:{})}:picture===1?{face:'saint',...(texts[0].startsWith('(')?{self:true}:{})}:{}),...(cue?{cue}:{})});cue=null;
   }
   return lines;
  };
  const DIALOGUES=Object.fromEntries(Object.entries(LINES).map(([id,rows])=>[id,told(rows)]));
- // Their wagon under the blossoms cut into the ride (user 2026-12-26: "갑자기 원화 나오는게 좀 위화감드네"): the scene stays in the world, the painting in the gallery.
- // The same for every scene that is told by the models since 2026-12-30: the page it had, so that nobody loses one he has found.
+ // The painting a scene had before it was told by the models: its page in the gallery until its own picture is there.
  const PAINTED=Object.fromEntries(Object.entries({'c2-wagon':'spring-wagon','c2-meet':'first-aid','c2-wake':'treatment-night','c2-moon':'moon-talk','c2-promise':'one-day','c2-dart':'dart','c2-reach':'unreached',
   'c2-farewell':'farewell','c2-door':'empty-door','c2-woods':'bargain','c2-lab':'laboratory','c2-halian':'laboratory','c2-fear':'laboratory','c2-table':'demon-throne','c2-hand':'hand'}).map(([id,name])=>[id,PAINTINGS[name]]));
+ const PAGES=Object.fromEntries(TOLD_PAGES.map(([id,at])=>[id,{...(stillOf(id)??{image:DIALOGUES[id].find(line=>line.illustration)?.illustration??PAINTED[id]}),words:DIALOGUES[id][at].text}]).filter(([,page])=>page.image));
  const step=(quest,id,row)=>({id,text:OBJECTIVES[quest+'/'+id][i],...row});
  const quest=(id,gold,rows)=>({id,title:TITLES[id][i],reward:{gold},steps:rows.map(([name,row])=>step(id,name,row))});
  const talk=(npc,line,more)=>({type:'talk',targets:[npc],dialogues:{[npc]:line},...more});
@@ -333,7 +320,7 @@ export function elenaJournal(lang){
  const both=['elena','joachim'];
  return {PROPS:[{id:'v04-spring-wagon',asset:'covered-wagon',map:'great-plains',...PLACES.wagon,collision:'none',quests:['E21']},
   // The warrior's wagon a year later (data/chapter1.js PROPS v03-opening-wagon), on its way.
-  {id:'v04-rika-wagon',asset:'covered-wagon',map:'great-plains',x:-71.49,z:-25.83,yaw:-2.078,collision:'none',quests:['E32']}],COMBAT_HINTS:[],REUNIONS:false,ERRANDS:[],NPCS,ROUTES,QUESTS,PAINTED,DIALOGUES,CHAPTER_END_NOTE:word('end'),
+  {id:'v04-rika-wagon',asset:'covered-wagon',map:'great-plains',x:-71.49,z:-25.83,yaw:-2.078,collision:'none',quests:['E32']}],COMBAT_HINTS:[],REUNIONS:false,ERRANDS:[],NPCS,ROUTES,QUESTS,PAGES,DIALOGUES,CHAPTER_END_NOTE:word('end'),
   WORDS:Object.fromEntries(Object.keys(WORDS).map(key=>[key,word(key)])),
   // Idle talk changes once the summer has been spent together (user 2026-12-22: careful at first).
   // The blossom road of the plains: in flower when she comes and once all is told, green through the summer between.

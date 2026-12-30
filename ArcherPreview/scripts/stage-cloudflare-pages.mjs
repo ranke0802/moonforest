@@ -12,7 +12,7 @@ export const FILE_LIMIT=25*1024*1024,FILES_LIMIT=20_000;
 export const GITHUB_SITE='https://ranke0802.github.io/moonforest/',CLOUDFLARE_SITE='https://moonforest.pages.dev/';
 const YEAR='  Cache-Control: public, max-age=31536000, immutable\n';
 // One rule at most matches a path: two values of one header would be joined.
-export const HEADERS=['assets/content/*','assets/bundles/*','assets/*.js','assets/*.css','assets/*.woff2'].map(path=>`/ArcherPreviewSite/${path}\n${YEAR}`).join('\n');
+export const HEADERS=['assets/content/*','assets/bundles/*','assets/chapter2-stills/*','assets/*.js','assets/*.css','assets/*.woff2'].map(path=>`/ArcherPreviewSite/${path}\n${YEAR}`).join('\n');
 export const MISSING='<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MoonForest</title><style>body{background:#000;color:#ece0bc;font:18px system-ui;padding:3rem}a{color:#e6cf8f}</style></head><body><p><a href="/">MoonForest</a></p></body></html>\n';
 
 async function list(root){

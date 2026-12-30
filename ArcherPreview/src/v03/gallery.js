@@ -20,9 +20,6 @@ function monsterId(kind,phase){
  return Object.hasOwn(monsters,id)?id:null;
 }
 const journalScene=step=>step.scene??step.reading??(step.dialogues&&Object.values(step.dialogues)[0]);
-// The painting of a told scene: the first line of it that has one. A talk without one is no gallery page.
-// PAINTED: of a scene that is told in the world alone, and whose painting is kept here.
-const painting=(journal,id)=>journal.DIALOGUES[id]?.find(line=>line.illustration&&!line.bridge)?.illustration??journal.PAINTED?.[id]??null;
 const prefix='v03-gallery-v1:';
 
 // The title combines the three existing slots. A separate, additive fact per
@@ -48,13 +45,13 @@ export function createGallery(save){
    if(id)mark(monsterKeys[id]);
   },
   sections(chapter,journal){
-   const sceneRows=new Map([['intro',{label:t('meta.dream'),image:INTRO.image}],
-    ...DREAM_BEATS.map(beat=>[beat.tone,{label:t(beat.key).split('\n')[0],image:beat.image}]),
+   const sceneRows=new Map([['intro',{label:t('meta.dream'),image:INTRO.image,words:t('opening.intro.1')}],
+    ...DREAM_BEATS.map(beat=>{const [label,...words]=t(beat.key).split('\n');return [beat.tone,{label,image:beat.image,words:words.join(' ')}];}),
     ['wagon',{label:chapter.QUESTS.find(row=>row.id==='M00')?.title??t('meta.dream')}],
    ]);
    for(const quest of journal.QUESTS)for(const step of quest.steps){
-    const id=journalScene(step);
-    const image=id&&painting(journal,id);if(image)sceneRows.set(id,{label:quest.title,image});
+    // Which told scenes are pages, and what is seen on them (data/chapter2/pages.js): {image, small, words}. Several may stand under one quest's name.
+    const id=journalScene(step),page=id&&journal.PAGES?.[id];if(page)sceneRows.set(id,{label:quest.title,...page});
    }
    const found=new Set();
    for(const meta of save.index()){

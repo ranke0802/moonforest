@@ -388,6 +388,7 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/v03-sfx-extra.test.js',
   'ArcherPreview/tests/shader-birth-watch.test.js',
   'ArcherPreview/tests/v03-gallery.test.js',
+  'ArcherPreview/tests/v04-gallery-pages.test.js',
   'ArcherPreview/tests/v03-quest-settlement.test.js',
   'ArcherPreview/tests/v03-first-person-view.test.js',
   'ArcherPreview/tests/camera-follow-lifecycle.test.js',

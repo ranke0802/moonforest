@@ -44,9 +44,9 @@ test('her skirt lies on the bench and hangs before it, not through its boards no
  assert.ok(list.length>5000);assert.ok(through<list.length*.02,'corners in the wood: '+through);
  const skirt=s.body.record.cloth.skirt;assert.ok(skirt.strips[4].a.scaling.x<.5);s.director.end();s.body.show(true);s.body.play('Idle_Stand',{cut:true});for(let i=0;i<3;i++){s.body.pose(1/30);s.body.live(1/30);}for(const strip of skirt.strips)assert.equal(strip.a.scaling.x,1);
 });
-test('the ride is told in the world to its last word; its painting is kept in the gallery',()=>{
+test('the ride is told in the world to its last word; it is a page of the gallery',()=>{
  const journal=elenaJournal('ko'),lines=journal.DIALOGUES['c2-wagon'];assert.ok(lines.length>=9);for(const line of lines)assert.equal(line.illustration,undefined,line.text);
  const line=lines.find(one=>/다음 봄에는/.test(one.text));assert.equal(line.cue.cam,'bed2');assert.equal(line.who,'엘레나');
  const store=new Map([['v03-gallery-v1:scene:c2-wagon','1']]),storage={getItem:key=>store.get(key)??null,setItem(){}},gallery=createGallery({slot:1,journey:storage,index:()=>[{slot:1,used:true}],inspectSlot:()=>storage});
- const row=gallery.sections({QUESTS:[]},journal).find(one=>one.id==='scenes').entries.find(one=>/spring-wagon/.test(String(one.image)));assert.ok(row,'the wagon under the blossoms');
+ const row=gallery.sections({QUESTS:[]},journal).find(one=>one.id==='scenes').entries.find(one=>/spring-wagon|c2-wagon/.test(String(one.image)));assert.ok(row,'the wagon under the blossoms');
 });
