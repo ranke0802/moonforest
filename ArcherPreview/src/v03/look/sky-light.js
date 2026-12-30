@@ -9,7 +9,7 @@ import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import * as options from './options.js';
 import {LOOK_LIGHT_GLSL,LOOK_SAMPLERS,LOOK_UNIFORMS} from './sky-glsl.js';
 import {createTile,turnTile} from './sky-tile.js';
-import {LOW_SUN_UNDER,lowSunAt} from '../../low-sun.js';
+import {LOW_SUN_UNDER,lowSunAt,lowSunHides} from '../../low-sun.js';
 
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,lin=v=>Math.pow(Math.max(0,v),2.2),smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 // Directions spread evenly over the ball.
@@ -145,7 +145,7 @@ export function createSkyLight({scene,camera,map}){
   // the painted wood turns with the year (sky-far.js), as slowly as the trees near by do
   if(year!==toYear){const step=dt*.8;year=Math.abs(toYear-year)<=step?toYear:year+(toYear<year?-step:step);}u.lkSkyZ.w=year;
   // The painted sun and moon (sky.js) stand on the side the light and the shadows come from, as high as the hour has them: until now they were on the other side of the sky than their shadows (seen 2026-12-30).
-  const sky=map?.sky?.material;if(sky&&st?.active&&map.mapId!=='witch-cave'&&options.lookOn()){hang(sky,'sunDirection',st.sunDir,sunPlace,lowSunAt(time.hour)>0);hang(sky,'moonDirection',st.moonDir,moonPlace);}
+  const sky=map?.sky?.material;if(sky&&st?.active&&map.mapId!=='witch-cave'&&options.lookOn()){hang(sky,'sunDirection',st.sunDir,sunPlace,lowSunAt(time.hour)>0);hang(sky,'moonDirection',st.moonDir,moonPlace);const night=sky._vectors4?.skyNight;if(night)night.w=lowSunHides(time.hour);}
   // one wind
   const want=clamp(.12+.10*Math.sin(clock*.31)+.10*Math.sin(clock*.113+1.7)+(st?.gust??0)*.7);gust+=(want-gust)*Math.min(1,dt*1.5);const strong=.55+1.1*gust;sun.wind.copyFromFloats(.82*strong,.57*strong,gust,clock);
   const f=map?.lighting?.focus,half=(map?.lighting?.key?.shadowFrustumSize??56)/2;if(f)u.lkNear.set(f.x,f.z,half*.62,half*.90);

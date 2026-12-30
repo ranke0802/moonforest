@@ -77,7 +77,7 @@ void main() {
     skyGrad = mix(skyGrad, zenithDay, smoothstep(.20, .82, h));
     vec3 warmTop = mix(vec3(1.0, .98, .92), vec3(.76, .80, .85), weatherCloud * .78);
     vec3 coolShade = mix(vec3(.66, .76, .90), vec3(.42, .47, .55), weatherCloud * .75);
-    ${lowSunGlsl({row:'lowSun',way:'direction.xz',sun:'sunDirection',h:'h',edge:'horizon',sky:'skyGrad',warm:'warmTop',cool:'coolShade'})}
+    ${lowSunGlsl({row:'lowSun',way:'direction',sun:'sunDirection',h:'h',edge:'horizon',sky:'skyGrad',warm:'warmTop',cool:'coolShade'})}
     if (lookSky.x > 0.0) cloudLift = mix(cloudLift, 0.42 * smoothstep(0.26, 0.40, cloudLift + cloudFine * 0.55) + 0.58 * smoothstep(0.52, 0.72, cloudLift + cloudFine * 0.45), 0.72 * crisp);
     vec3 paintedCloud = mix(coolShade, warmTop, cloudLift);
     float bankMask = smoothstep(.04, .24, h) * smoothstep(.98, .32, h) * cloudDensity;
@@ -116,12 +116,14 @@ void main() {
     float seed = fract(sin(dot(cell, vec2(1.29898, 7.8233))) * 437.585);
     vec2 starOff = (vec2(fract(seed * 17.3), fract(seed * 37.9)) - 0.5) * 0.52;
 #endif
+    // (w: what of the lights of the night waits until the evening is gone; low-sun.js)
+    float lights = skyNight.x * (1.0 - skyNight.w);
     float starDot = 1.0 - smoothstep(0.02, 0.14, length(starF - starOff));
     float star = step(.982, seed) * starDot * smoothstep(.06, .32, direction.y) * (1.0 - weatherCloud);
-    color += vec3(0.96, 0.98, 1.0) * star * skyNight.x * (.65 + .35 * sin(skyNight.y + seed * 40.0));
+    color += vec3(0.96, 0.98, 1.0) * star * lights * (.65 + .35 * sin(skyNight.y + seed * 40.0));
     float moon = dot(direction, moonDirection);
-    color += vec3(.98, .95, .84) * smoothstep(.9982, .9990, moon) * skyNight.x * (1.0 - weatherCloud * .8);
-    color += vec3(.30, .36, .52) * smoothstep(.93, 1.0, moon) * skyNight.x * .5;
+    color += vec3(.98, .95, .84) * smoothstep(.9982, .9990, moon) * lights * (1.0 - weatherCloud * .8);
+    color += vec3(.30, .36, .52) * smoothstep(.93, 1.0, moon) * lights * .5;
   }
   // 0.3 subtle warm atmospheric halo around daytime sun only (moon stays serene with its
   // soft lunar halo above; descending ground shafts live in 3D world space in nature-weather.js).

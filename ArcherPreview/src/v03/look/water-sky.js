@@ -23,12 +23,12 @@ vec3 waterSky(vec3 d){
  vec3 cl=texture2D(wsCloudMap,d.xz/(h+.35)*.28+wsDrift,1.).rgb;float gray=dot(cl,vec3(.299,.587,.114));cl=mix(cl,vec3(gray*.76),wsCloud);
  float body=clamp(mix(smoothstep(-.34,-.04,cl.r-cl.b),.86,wsCloud*.45),0.,1.),lift=clamp(smoothstep(-.26,.04,cl.r-cl.b)*.85+h*.22,0.,1.);
  vec3 cool=mix(vec3(.66,.76,.90),vec3(.42,.47,.55),wsCloud*.75),warm=mix(vec3(1.,.98,.92),vec3(.76,.80,.85),wsCloud*.78);
- ${lowSunGlsl({row:'wsLow',way:'d.xz',sun:'wsSun',h:'h',edge:'wsHorizon',sky:'c',warm:'warm',cool:'cool'})}
+ ${lowSunGlsl({row:'wsLow',way:'d',sun:'wsSun',h:'h',edge:'wsHorizon',sky:'c',warm:'warm',cool:'cool'})}
  vec3 bank=mix(cool,warm,lift);
  c=mix(c,bank,smoothstep(.04,.24,h)*smoothstep(.98,.32,h)*body*mix(.82,.92,wsCloud));
  float low=1.-smoothstep(0.,.5,h);c+=wsGlow*low*low*(.48+.52*clamp(dot(normalize(d.xz+1e-4),vec2(-.78,.62)),0.,1.));
  c=mix(c,c*vec3(.42,.50,.82),wsNight.x*.76);
- float m=dot(d,wsMoon);c+=(vec3(.98,.95,.84)*smoothstep(.9966,.9984,m)*(1.-wsCloud*.8)+vec3(.15,.18,.26)*smoothstep(.93,1.,m))*wsNight.x;
+ float m=dot(d,wsMoon);c+=(vec3(.98,.95,.84)*smoothstep(.9966,.9984,m)*(1.-wsCloud*.8)+vec3(.15,.18,.26)*smoothstep(.93,1.,m))*(wsNight.x*(1.-wsNight.w));
  return wsPicture(c,wsImage);
 }
 // The ring of the wood in one direction. The line has 256 posts and cannot be read smoothly by the chip (whole floats), so it is done here, between the two nearest: read post by post every 1.4 degrees of the wood showed one and the same column of

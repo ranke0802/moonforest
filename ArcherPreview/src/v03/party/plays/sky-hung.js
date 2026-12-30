@@ -10,7 +10,7 @@ export function skyHung(stage){
   if(!row)return;const yaw=stage.set.yaw+row[0]*D,high=(row[1]-clamp(stage.age*(row[2]??0),0,row[3]??0))*D,flat=Math.cos(high);
   to.set(Math.sin(yaw)*flat,Math.sin(high),Math.cos(yaw)*flat);sky.setVector3(name,to);
  }
- function hang(){const shot=stage.set?.cams?.[stage.cam],sky=stage.api.world?.sky?.material;if(!shot||!sky?.setVector3)return;put(sky,'moonDirection',shot.moon);put(sky,'sunDirection',shot.sun);}
+ function hang(){const shot=stage.set?.cams?.[stage.cam],sky=stage.api.world?.sky?.material;if(!shot||!sky?.setVector3)return;put(sky,'moonDirection',shot.moon);if(shot.moon&&sky._vectors4?.skyNight)sky._vectors4.skyNight.w=0;/* a moon that is asked for is there, also in the evening (low-sun.js) */put(sky,'sunDirection',shot.sun);}
  return {
   // Last of all that is done before a frame is drawn: the land's own light has put them back by then.
   open(){scene=stage.scene;seen=scene?.onBeforeRenderObservable?.add(hang)??null;},
