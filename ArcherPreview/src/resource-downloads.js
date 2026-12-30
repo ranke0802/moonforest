@@ -5,6 +5,7 @@ import {ResourceLoadLedger} from './resource-load-ledger.js';
 import {runtimeTimers} from './runtime-timers.js';
 import {resolveAssetBaseUrl,resolveImmutableAssetUrl} from './asset-base-url.js';
 import {fastOn} from './fast-switch.js';
+import {fetchAhead} from './files-ahead.js';
 export function resourceUrl(path,base){
   const url=new URL(path,base);
   if(!CONTENT.test(url.pathname.split('/').at(-1)))throw new Error('Invalid content resource');
@@ -70,7 +71,7 @@ async function boundedKeyProbe(read,timers,delay){
 }
 export const recentResourceDownloadStats=()=>recentStats.map(stats=>({...stats}));
 export class ResourceDownloads {
-  constructor(sizes,base,{cacheStorage=getResourceCacheStorage(),fetcher=(...args)=>fetch(...args),now=()=>performance.now(),index=null,idleTimeoutMs=30000,timers,ledgerMaxEntries=4096,ledgerTiming=null,probeCacheKeys=false,adaptiveCacheKeys=false,probeConcurrency=4,scanHistoryStorage,concurrency=1,packConcurrency=1,assetBase,verifiedTtlMs=0,arrivals=false,firstWanted=false}={}){
+  constructor(sizes,base,{cacheStorage=getResourceCacheStorage(),fetcher=fetchAhead,now=()=>performance.now(),index=null,idleTimeoutMs=30000,timers,ledgerMaxEntries=4096,ledgerTiming=null,probeCacheKeys=false,adaptiveCacheKeys=false,probeConcurrency=4,scanHistoryStorage,concurrency=1,packConcurrency=1,assetBase,verifiedTtlMs=0,arrivals=false,firstWanted=false}={}){
     this.sizes=sizes;this.base=base;this.storage=cacheStorage;this.fetcher=fetcher;this.now=now;this.tail=Promise.resolve();this.storageUnavailable=false;
     this.assetBase=assetBase===undefined?resolveAssetBaseUrl():assetBase;
     this.probeCacheKeys=probeCacheKeys;this.adaptiveCacheKeys=adaptiveCacheKeys;

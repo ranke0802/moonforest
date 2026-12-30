@@ -73,7 +73,7 @@ import {createMapPortal,travelWaiting,consumeTravel,villageTravelLimit,clampVill
 import { createWorld,replaceWorldMap } from './world.js';
 import {prepareFixedLayouts,fixedLayoutsForCharacter,fixedLayoutStats} from './fixed-layouts.js';
 import {loadTrackedContainer} from './map-container.js';
-import {recentResourceDownloadStats,ResourceDownloads,seenFor} from './resource-downloads.js';import {manifestReadStats,readMapManifest} from './map-manifests.js';import {createLaterFiles} from './later-files.js';
+import {recentResourceDownloadStats,ResourceDownloads,seenFor} from './resource-downloads.js';import {aheadStats,endAhead} from './files-ahead.js';import {manifestReadStats,readMapManifest} from './map-manifests.js';import {createLaterFiles} from './later-files.js';
 import { PlaygroundInput } from './input.js';
 import { CharacterController, STATE_LABELS, normalizeAttackSpeed } from './controller.js';
 import { CharacterAnimator } from './animation.js';
@@ -1572,7 +1572,7 @@ async function loadCharacter() {
     loadDiagnostics.finish();loadMark('load:first-frames');
     mapResourceInspector.captureReady();
     if(world.villageStreaming)world.villageStreaming.active=true;await Promise.all([settleWorldBehindCover(),world.look?.settled(LAND_WAIT)]);assertFrameHealthy();
-    loadMark('load:complete');
+    loadMark('load:complete');endAhead();
     loadingView.reveal(loadingGeneration);showMinimap();
     if (!motionSpeedControls.isOpen()) canvas.focus({ preventScroll: true });
     frameLoop?.invalidate();
@@ -3267,7 +3267,7 @@ try {
       },
       // The menu stands, or play has begun: what was needed until here is the list of the start, the rest is this map's.
       startEnded:()=>{laterFiles?.open();if(programs?.stats.place?.startsWith('start'))setTimeout(()=>{if(!programs.stats.place?.startsWith('start'))return;void programs.settle();void programs.begin('map:'+world.mapId);},3000);},
-      loadTraceContext:()=>({...programReport(),titleProbe:world.loadProbe?.report()??null,loadProbe:loadPhaseProbe?.report()??null,scenery:sceneryLoadStats(),load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
+      loadTraceContext:()=>({...programReport(),titleProbe:world.loadProbe?.report()??null,loadProbe:loadPhaseProbe?.report()??null,scenery:sceneryLoadStats(),load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),ahead:{...aheadStats},manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
         webgl:engine?.webGLVersion??null,parallelShaderCompile:!!engine?.getCaps?.().parallelShaderCompile,antialias:engine?.getCreationOptions?.().antialias??null,
         playerTextures:playerTextureSelection,renderResolution:renderResolution(),longTasks:longTaskLog?.snapshot()??null,preparedShaders:engine?inspectPreparedEffects(engine):null,
         compiledShaders:Object.keys(engine?._compiledEffects??{}).length,textureMemory:estimateTextureMemory(engine),ktxWorker:inspectKtxWorkerPool(),meshoptWorker:inspectMeshoptWorkerPool(),

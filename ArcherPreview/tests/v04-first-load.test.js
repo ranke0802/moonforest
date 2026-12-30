@@ -90,3 +90,33 @@ test('a painting that does not come leaves the piece to be seen as it is, and is
  const g=gear(),warn=console.warn;console.warn=nothing;try{g.worn.select('shield','original');g.reads[0].fail();await rest(1);assert.equal(g.seen('shield'),'true,true');g.worn.select('shield','original');assert.equal(g.reads.length,2);}finally{console.warn=warn;}
  g.worn.dispose();const plain=new WarriorEquipment(g.container,{});assert.equal(plain.slots.sword.wait,null);assert.equal(plain.slots.sword.mesh.isVisible,true);await plain.picture('shield');plain.dispose();g.scene.dispose();g.engine.dispose();
 });
+
+// ---- 3. the page itself asks for what every first visit needs
+test('the page fetches the files of a first visit before the script is there, only then, and the downloads take each over once',async()=>{
+ const {startFilesScript}=await import('../scripts/preload-start-chunks.mjs'),{AHEAD_KEY,BEEN_HERE,aheadStats,endAhead,fetchAhead}=await import('../src/files-ahead.js');
+ const own={caches:globalThis.caches,fetch:globalThis.fetch,matchMedia:globalThis.matchMedia,leaving:globalThis.__moonforestLeaving},kept=new Map(),gets=[];let worker=false,answer=async()=>new Response('abc',{status:200,headers:{'Content-Type':'model/x'}});
+ const storage={getItem:k=>kept.get(k)??null,setItem:(k,v)=>kept.set(k,v)},links=[],run=(search='')=>{links.length=0;gets.length=0;globalThis.__moonforestAhead=null;Function('location','document','localStorage','navigator','fetch',startFilesScript(['a.js'],[],{image:['p.webp'],fetch:['m.glb'],content:{all:['bundles/one.gz'],desktop:['content/d.bin'],touch:['content/t.bin']}}))({search,href:'https://x.test/game/page.html'+search},{createElement:()=>({}),head:{appendChild:link=>links.push(link)}},storage,worker?{serviceWorker:{controller:{}}}:{},(url,init)=>{gets.push([url,init.cache,init.priority]);return answer();});};
+ globalThis.caches={};globalThis.matchMedia=()=>({matches:true});
+ try{
+  run();assert.deepEqual(links.map(l=>[l.rel,l.as??null,l.href,l.crossOrigin??null]),[['modulepreload',null,'./a.js',''],['preload','fetch','./m.glb',''],['preload','image','./p.webp',null]]);
+  assert.deepEqual(gets,[['https://x.test/game/assets/bundles/one.gz','no-store','low'],['https://x.test/game/assets/content/t.bin','force-cache','low']],'a phone gets what phones need');
+  // taken over once: the second question goes to the server, and so does what the page never asked for
+  let asked=0;globalThis.fetch=async()=>{asked++;return new Response('server');};const before=aheadStats.taken,got=await fetchAhead('https://x.test/game/assets/bundles/one.gz',{cache:'no-store'});assert.equal(await got.text(),'abc');assert.equal(got.status,200);assert.equal(got.headers.get('Content-Type'),'model/x');assert.equal(asked,0);assert.equal(aheadStats.taken,before+1);
+  assert.equal(await(await fetchAhead('https://x.test/game/assets/bundles/one.gz')).text(),'server');assert.equal(await(await fetchAhead('https://x.test/game/other')).text(),'server');assert.equal(asked,2);
+  // whoever lets go does not wait for it
+  const stop=new AbortController(),late=fetchAhead('https://x.test/game/assets/content/t.bin',{signal:stop.signal});stop.abort(new Error('left'));await assert.rejects(late,/left/);
+  // what did not come is asked for as ever
+  answer=async()=>new Response('no',{status:404});run();assert.equal(await(await fetchAhead('https://x.test/game/assets/content/t.bin')).text(),'server');
+  // the next visit has everything in the store; the old way when the address says so; nothing from a page that is being left for another
+  endAhead(storage);assert.equal(kept.get(AHEAD_KEY),'1');assert.equal(globalThis.__moonforestAhead,null);run();assert.equal(gets.length,0);assert.equal(links.length,3);kept.clear();
+  // whoever has been here before this was written, and whoever has the game's worker, has them too
+  for(const key of BEEN_HERE){kept.set(key,'{}');run();assert.equal(gets.length,0,key);kept.clear();}worker=true;run();assert.equal(gets.length,0);worker=false;run();assert.equal(gets.length,2);globalThis.__moonforestAhead=null;
+  run('?fast-ahead=0');assert.equal(gets.length,0);assert.deepEqual(links.map(l=>l.rel),['modulepreload']);run('?fast=0');assert.equal(links.length+gets.length,0);globalThis.__moonforestLeaving=true;run();assert.equal(links.length+gets.length,0);
+ }finally{globalThis.caches=own.caches;globalThis.fetch=own.fetch;globalThis.matchMedia=own.matchMedia;globalThis.__moonforestLeaving=own.leaving;globalThis.__moonforestAhead=null;}
+});
+test('what the page names is there: the art in the source, the packs and files in the index, nothing twice and nothing that nobody sees',assets,async()=>{
+ const {START_ART,START_CONTENT,startArt}=await import('../scripts/preload-start-chunks.mjs'),index=JSON.parse(readFileSync(at('public/assets/resource-index.json'))),packs=new Set(index.bundles.map(pack=>pack.url)),all=[...START_CONTENT.all,...START_CONTENT.desktop,...START_CONTENT.touch];
+ for(const [as,path] of START_ART){assert.ok(existsSync(at(path)),path);assert.ok(['image','fetch'].includes(as));}
+ for(const path of all)assert.ok(path.startsWith('bundles/')?packs.has(path):index.files[path.slice(8)],path+': write the list again (scripts/start-content.mjs)');assert.equal(new Set(all).size,all.length);assert.ok(!all.some(path=>UNSEEN_FILES.has(file(path))||BONES_OF.has(file(path))||Object.values(GEAR_FILES).flat().includes(file(path))));
+ const bundle=Object.fromEntries(START_ART.map(([,path],i)=>{const name=path.split('/').at(-1),dot=name.lastIndexOf('.'),fileName=`assets/${name.slice(0,dot)}-Ab3_dE-9${name.slice(dot)}`;return [fileName,{type:'asset',fileName,...(i%2?{originalFileNames:[path]}:{})}];})),found=startArt(bundle);assert.deepEqual(found.missing,[]);assert.equal(found.image.length+found.fetch.length,START_ART.length);assert.deepEqual(startArt({}).missing.length,START_ART.length);
+});

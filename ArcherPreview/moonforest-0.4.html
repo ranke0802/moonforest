@@ -21,6 +21,7 @@
         if(!(root.requestFullscreen||root.webkitRequestFullscreen))return;
         if(!(window.matchMedia&&matchMedia('(pointer: coarse)').matches))return;
         query.set('game',location.pathname.split('/').pop()||'moonforest-0.4.html');
+        window.__moonforestLeaving=true; // (nothing is asked for ahead by a page that is being left)
         // Load trace: when this first document started, for the page that comes after the hand-over.
         try{sessionStorage.setItem('moonforest:entry-at:v1',String(Math.round(performance.timeOrigin)));}catch(error){}
         location.replace('moonforest-shell.html?'+query.toString());
