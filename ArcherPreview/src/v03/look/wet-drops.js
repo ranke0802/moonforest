@@ -35,7 +35,7 @@ void main(){
   // round as it lets go, longer the faster it falls, never finer than the picture can show
   float v=${FALL.toFixed(1)}*t,r=max(b.y,clock.y*away*.62);vec3 side=normalize(cross(vec3(0.,1.,0.),lkEye.xyz-p)+vec3(1e-5));p.y-=.5*v*t;p+=side*q.x*r+vec3(0.,1.,0.)*(q.y*r*(1.15+.55*v)+.45*r*v);vQ=vec4(q,b.z,0.);
  }else{
-  float age=(t-T)/${RING},r=(.007+.042*sqrt(age))*(.75+.5*b.z);p.y+=.006-b.x;p.xz+=q*r;vQ=vec4(q,age,1.);if(clock.y*away*4.>r)return;
+  float age=(t-T)/${RING},r=(.010+.050*sqrt(age))*(.75+.5*b.z);p.y+=.006-b.x;p.xz+=q*r;vQ=vec4(q,age,1.);if(clock.y*away*4.>r)return;
  }
  float sunny=lkSunOnGround(p,1.);vDay=lkSun.rgb*(.22+.66*sunny)+lkSky(vec3(0.,1.,0.))*.92;vAir=lkAirOf(p);gl_Position=viewProjection*vec4(p,1.);
 }`);
@@ -44,7 +44,7 @@ varying vec4 vQ;varying vec3 vDay;varying vec4 vAir;
 ${light}
 void main(){
  float a,white;
- if(vQ.w<.5){vec2 q=vec2(vQ.x*(1.+.55*max(0.,vQ.y)),vQ.y);float d=1.-length(q),e=max(fwidth(d),.05);a=smoothstep(0.,e*1.4,d)*.90;white=.35+.65*smoothstep(-.2,.35,-vQ.x*.6-vQ.y);}
+ if(vQ.w<.5){vec2 q=vec2(vQ.x*(1.+.55*max(0.,vQ.y)),vQ.y);float d=1.-length(q),e=max(fwidth(d),.05);a=smoothstep(0.,e*1.4,d)*.92;white=.12+.88*smoothstep(-.15,.40,-vQ.x*.7+vQ.y*.5);}
  else{float l=length(vQ.xy),e=fwidth(l)*1.2+.05;a=(1.-smoothstep(.05,.05+e,abs(l-.80)))*(1.-vQ.z)*.55;white=.85;}
  if(a<.01)discard;vec3 c=mix(vec3(.50,.66,.68),vec3(.95,.98,.98),white)*vDay;c=lkShow(mix(c,vAir.rgb,vAir.w));gl_FragColor=vec4(c*a,a);
 }`);
@@ -74,7 +74,7 @@ export function createDrops({scene,light,map}){
   const b=list[o]*16,x=list[o+1],y=list[o+2],z=list[o+3],X=x*m[b]+y*m[b+4]+z*m[b+8]+m[b+12],Y=x*m[b+1]+y*m[b+5]+z*m[b+9]+m[b+13],Z=x*m[b+2]+y*m[b+6]+z*m[b+10]+m[b+14];
   const px=X*w[0]+Y*w[4]+Z*w[8]+w[12]+(hash(number++)-.5)*.10,py=X*w[1]+Y*w[5]+Z*w[9]+w[13]-list[o+4],pz=X*w[2]+Y*w[6]+Z*w[10]+w[14]+(hash(number++)-.5)*.10;
   const land=max(map.terrain?.heightAt?.(px,pz)??f.y,f.level),fall=py-land;if(!(fall>.07&&fall<6))return false;
-  const k=next*4;next=(next+1)%DROPS;rows[k]=px;rows[k+1]=py;rows[k+2]=pz;rows[k+3]=clock;falls[k]=fall;falls[k+1]=.0030+.0024*hash(number++);falls[k+2]=hash(number++);last=clock+sqrt(2*fall/FALL)+RING;return true;
+  const k=next*4;next=(next+1)%DROPS;rows[k]=px;rows[k+1]=py;rows[k+2]=pz;rows[k+3]=clock;falls[k]=fall;falls[k+1]=.0050+.0034*hash(number++);falls[k+2]=hash(number++);last=clock+sqrt(2*fall/FALL)+RING;return true;
  }
  return {
   mesh,material,triangles:DROPS*4,get visible(){return mesh.isVisible;},ready:Promise.resolve(material.forceCompilationAsync?.(mesh)).catch(()=>{}),

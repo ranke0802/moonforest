@@ -5,14 +5,15 @@ const BASE={
  turf:[[94,119,90],[111,133,86],[129,146,89],[150,158,99],[181,174,120]],
  soil:[[141,119,86],[161,140,102],[173,154,113],[185,168,130]],
  stone:[[140,139,133],[162,155,141],[179,170,150]],
- leaf:[[112,97,75],[138,114,82],[165,126,82],[186,152,93],[166,168,98]],
+ // dead leaves are yellow-brown, never red-brown: the evening sun would make them red, and red on the ground belongs to the coming blow alone
+ leaf:[[110,102,85],[134,121,96],[158,140,103],[180,159,118],[166,167,112]],
  rock:[[142,138,127],[157,150,134],[150,152,128],[176,182,138]],
 };
 // What a season does to the row of grass and leaves: a colour to lean to and how far.
 const SEASON={
  spring:{turf:[[.96,1.05,.90],0]},
  summer:{turf:[[1,1,1],0]},
- autumn:{turf:[[1.13,.98,.80],.16],leaf:[[1.10,.98,.86],0]},
+ autumn:{turf:[[1.13,.98,.80],.16],leaf:[[1.05,1,.86],0]},
 };
 /** the 21 colours as vec4 (0..1) for the shader; the fourth number is free */
 export function groundRamp(season='summer',out=new Float32Array(RAMP_COUNT*4)){

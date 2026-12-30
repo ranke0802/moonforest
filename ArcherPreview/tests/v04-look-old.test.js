@@ -36,3 +36,15 @@ test('as before: with ?look=0, in the cave, in other editions, without the look,
  const plain=read('great-plains'),rows=[{asset:'grass-tuft'}];const same=w=>{assert.equal(landIsNew(w),false);assert.equal(lightManifest(w,plain),plain);assert.equal(stillPlaced(w,rows),rows);assert.equal(drawnByHand(w,rows),rows);};
  setupLook({store:store(),search:'?look=0'});same(world('great-plains'));setupLook({store:store(),search:''});same(world('witch-cave'));same(world('great-plains',{edition:'moonforest-0.3'}));same(world('great-plains',{look:null}));setLook(false);same(world('great-plains'));setLook(true);assert.ok(landIsNew(world('great-plains')));
 });
+
+test('the unseen old models are asked for once each, and after everything that is seen',async()=>{
+ const {NullEngine}=await import('@babylonjs/core/Engines/nullEngine.js'),{Scene}=await import('@babylonjs/core/scene.js'),{ArcRotateCamera}=await import('@babylonjs/core/Cameras/arcRotateCamera.js'),{Vector3}=await import('@babylonjs/core/Maths/math.vector.js'),{VillageDemandJob,villageDemand}=await import('../src/village-demand.js');
+ const engine=new NullEngine(),scene=new Scene(engine),camera=new ArcRotateCamera('c',-Math.PI/2,1.4,6,new Vector3(0,1.3,0),scene);scene.activeCamera=camera;
+ const world={camera,scene,mapId:'village'},row=(asset,z,radius,unseen)=>({placement:{asset},bounds:{center:new Vector3(0,1,z),radius},...(unseen?{unseen:true}:{})});
+ // two trees right before her, one far off, and a house forty metres away
+ const records=[row('tree-01-round-oak',3,3,true),row('tree-01-round-oak',9,3,true),row('house-01-cottage',40,5,false),row('tree-01-round-oak',46,3,true)];
+ for(const list of [villageDemand(world,records),(()=>{const job=new VillageDemandJob(world,records,null,null);while(!job.step());return job.result;})()]){
+  assert.deepEqual(list.filter(r=>r.id==='tree-01-round-oak').map(r=>r.level),[2],'one model for every distance');assert.equal(list[0].id,'house-01-cottage');assert.equal(list.at(-1).id,'tree-01-round-oak');}
+ // the same without the mark: as ever, what stands before her first and finer
+ const old=villageDemand(world,records.map(({unseen,...r})=>r));assert.equal(old[0].id,'tree-01-round-oak');assert.equal(old[0].level,0);scene.dispose();engine.dispose();
+});

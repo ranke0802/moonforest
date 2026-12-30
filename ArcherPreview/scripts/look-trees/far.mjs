@@ -1,11 +1,11 @@
 // far.mjs <folder with painted cells (.rgba)> <out folder> [trees.bin] : takes the eight pictures of every tree for the distance (src/v03/look/trees-far.js) with a small renderer of its own, no browser: the same bunches, limbs and cells
-// that the game draws near by. Writes far-shade, far-line, far-way (raw grey pages); far.py puts them into public/assets/look-r1/far.webp. Run after bake.mjs, whenever shapes or cells change.
+// that the game draws near by. Writes far-shade, far-line, far-way (raw grey pages); far.py puts them into src/v03/look/files/far.webp. Run after bake.mjs, whenever shapes or cells change.
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
 import {BARK_CELL,CARD,CELLS,PATCH,POINT,ACROSS,ALONG,fromOctahedron,octahedron} from '../../src/v03/look/trees-grow.js';
 import {fromHalf,readLibrary} from '../../src/v03/look/trees-library.js';
 // (FAR_LAYOUT: another copy of trees-far.js, while new sizes are tried)
 const {SIDES,UNDER,farLayout}=await import(process.env.FAR_LAYOUT??'../../src/v03/look/trees-far.js');
-const H=path.dirname(fileURLToPath(import.meta.url)),[cellsAt,out,trees=path.join(H,'../../public/assets/look-r1/trees.bin')]=process.argv.slice(2),library=await readLibrary(fs.readFileSync(trees)),layout=farLayout(library.shapes),t0=Date.now();
+const H=path.dirname(fileURLToPath(import.meta.url)),[cellsAt,out,trees=path.join(H,'../../src/v03/look/files/trees.bin')]=process.argv.slice(2),library=await readLibrary(fs.readFileSync(trees)),layout=farLayout(library.shapes),t0=Date.now();
 const SS=4,N=256,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 // every cell with its smaller copies
 const cells=CELLS.map(name=>{let m=new Uint8Array(fs.readFileSync(path.join(cellsAt,name+'.rgba'))),s=N;const list=[{d:m,s}];while(s>4){const h=s>>1,o=new Uint8Array(h*h*4);for(let y=0;y<h;y++)for(let x=0;x<h;x++)for(let c=0;c<4;c++)o[(y*h+x)*4+c]=(m[(2*y*s+2*x)*4+c]+m[(2*y*s+2*x+1)*4+c]+m[((2*y+1)*s+2*x)*4+c]+m[((2*y+1)*s+2*x+1)*4+c]+2)>>2;m=o;s=h;list.push({d:m,s});}return list;});

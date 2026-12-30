@@ -46,4 +46,4 @@ test('the rings wear the new material and get their own back; what the theme wri
  }
  light.dispose();scene.dispose();engine.dispose();disposeLook();
 });
-test('the picture of the painters air fits the shader',()=>{const b=readFileSync(new URL('../public/assets/look-r1/'+FAR_AIR.name,import.meta.url)),t=b.toString('latin1',12,16),size=t==='VP8X'?[1+b.readUIntLE(24,3),1+b.readUIntLE(27,3)]:t==='VP8L'?[(b.readUInt32LE(21)&0x3fff)+1,((b.readUInt32LE(21)>>14)&0x3fff)+1]:[b.readUInt16LE(26)&0x3fff,b.readUInt16LE(28)&0x3fff];assert.deepEqual(size,[FAR_AIR.width,FAR_AIR.height]);assert.ok(b.length<60000);});
+test('the picture of the painters air fits the shader',()=>{const b=readFileSync(new URL('../src/v03/look/files/'+FAR_AIR.name,import.meta.url)),t=b.toString('latin1',12,16),size=t==='VP8X'?[1+b.readUIntLE(24,3),1+b.readUIntLE(27,3)]:t==='VP8L'?[(b.readUInt32LE(21)&0x3fff)+1,((b.readUInt32LE(21)>>14)&0x3fff)+1]:[b.readUInt16LE(26)&0x3fff,b.readUInt16LE(28)&0x3fff];assert.deepEqual(size,[FAR_AIR.width,FAR_AIR.height]);assert.ok(b.length<60000);});

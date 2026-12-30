@@ -4,6 +4,7 @@
 // Somebody out of the picture costs nothing; when he comes into it again he is as wet as the time between has made him.
 // What is about him: rain and light from the look (index.js ctx), the water from water-wade.js, roofs and crowns from wet-shelter.js, fires from the same; the last three are asked twice a second.
 // Lifetime: `live` holds those drawn a moment ago and is emptied with the map; everything else hangs on the figure's own skeleton and joints.
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {dryOut,isWet,leap,openSky,settle,step,wetState} from './wet.js';
 
 const OWN=Symbol('who is wet'),joints=new WeakMap(),bodies=new WeakMap(),INK=/outline/i,TRIES=240;
@@ -24,16 +25,34 @@ function create(mesh){
  for(const bone of skeleton.bones){const node=bone.getTransformNode?.();if(!node)continue;joints.set(node,f);top??=node;}
  // up from the hips as far as what holds his own mesh as well, and no farther: above that is the world, which is everybody's
  if(top){const over=new Set();for(let n=mesh.parent;n;n=n.parent)over.add(n);for(let n=top.parent;n;n=n.parent){if(joints.has(n))break;joints.set(n,f);if(over.has(n))break;}}
+ // of several skins on these joints the longest is his body, whichever is drawn first
+ let long=0;for(const other of mesh.getScene().meshes){
+  const skin=other.skeleton,e=skin&&!INK.test(other.name)?other.geometry?.extend:null;if(!e||!(e.maximum.y-e.minimum.y>long))continue;
+  if(skin!==skeleton){const node=skin.bones[0]?.getTransformNode?.();if(!node||joints.get(node)!==f)continue;}
+  long=e.maximum.y-e.minimum.y;if(skin!==f.of.deref()){f.of=new WeakRef(skin);bodies.set(skin,f);}
+ }
  return f;
 }
 function find(mesh){
  const own=mesh.skeleton?bodies.get(mesh.skeleton):null;if(own)return own;
+ // a second skin on the same joints (the old hero's cape and cuirass) is the same person
+ if(mesh.skeleton)for(const bone of mesh.skeleton.bones){const node=bone.getTransformNode?.(),f=node&&joints.get(node);if(f&&f.of.deref()?.bones.some(b=>b.getTransformNode?.()===node)){bodies.set(mesh.skeleton,f);return f;}}
  for(let n=mesh.parent;n;n=n.parent){
   const f=joints.get(n);if(!f)continue;
   // cloth with bones of its own hangs on somebody's joints; a rider sits on them, and he has a head of his own
   return mesh.skeleton&&mesh.skeleton!==f.of.deref()&&somebody(mesh.skeleton)?create(mesh):f;
  }
- return mesh.skeleton?create(mesh):null;
+ return mesh.skeleton?create(mesh):loose(mesh);
+}
+// Its corners are written anew for every picture: cloth that is reckoned (a cape).
+const written=mesh=>mesh.getVertexBuffer?.('position')?.isUpdatable?.()===true,spot=new Vector3();
+// A cape whose corners stand in the world hangs on no joint. It says on whom it hangs (metadata.hangsOn: a joint of his, royal-cape-mesh.js), or it is his who stands in it.
+function loose(mesh){
+ for(let n=mesh.metadata?.hangsOn;n;n=n.parent){const f=joints.get(n);if(f)return f;}
+ if(!mesh.metadata?.characterStyleGroup||mesh.metadata.hangsOn||!written(mesh))return null;
+ const p=mesh.getVerticesData?.('position');if(!p)return null;Vector3.TransformCoordinatesFromFloatsToRef(p[0],p[1],p[2],mesh.worldMatrixFromCache,spot);let best=null,least=.64;
+ for(let i=0;i<count;i++){const m=live[i].mesh.worldMatrixFromCache.m,dx=m[12]-spot.x,dz=m[14]-spot.z,d=dx*dx+dz*dz;if(d<least&&Math.abs(m[13]-spot.y)<2.4){least=d;best=live[i];}}
+ return best;
 }
 const somebody=skeleton=>skeleton.bones.some(b=>/head$/i.test(b.name));
 /** Whose mesh this is; null: nobody's (a cart, a tree in the same paint). */
@@ -41,12 +60,13 @@ export function meet(mesh){
  let f=mesh[OWN];
  if(typeof f!=='object'){
   // a sword may be drawn before the one who holds it: asked again for a while, then it is a thing
-  const tries=f??0;if(tries>TRIES)return null;f=find(mesh);if(f===null){mesh[OWN]=tries+1;return null;}mesh[OWN]=f;
+  const tries=f??0;if(tries>TRIES)return null;f=find(mesh);if(f===null){if(world!==null)mesh[OWN]=tries+1;return null;}mesh[OWN]=f;
  }
  if(f.seen!==round)greet(f,mesh);return f;
 }
 function greet(f,mesh){
- const away=f.mesh===null;f.seen=round;if(!away)return;
+ // behind the picture of a journey nobody knows yet what weather it is: he stays as he looked
+ const away=f.mesh===null;f.seen=round;if(!away||world===null)return;
  // his own body stands for him, not what he carries
  if(mesh.skeleton!==f.of.deref()){f.seen=0;return;}
  f.mesh=mesh;live[count++]=f;measure(f,mesh);f.x=NaN;f.ask=0;about(f,0);
@@ -67,7 +87,18 @@ function measure(f,mesh){
  f.tall=f.high*f.unit;if(!f.fur&&f.tall>2.15)f.fur=1;   // the great bear goes upright on a person's bones
 }
 const shapes=new WeakMap(),carried=new Float32Array(4);
-// Cloth whose corners are worked out anew for every picture (the hero's cape, royal-cape-mesh.js) has no place in a pose it was built in: where on it something is, is said by its own picture's coordinates, across and down.
+const back=new Matrix(),way=new Matrix();
+function secondSkin(f,mesh){
+ const first=f.of.deref();if(!first)return null;
+ for(const bone of mesh.skeleton.bones){
+  const node=bone.getTransformNode?.(),same=node&&first.bones.find(b=>b.getTransformNode?.()===node);if(!same)continue;
+  // from this skin's numbers into the joint's own, and from there into the first skin's
+  same.getAbsoluteInverseBindMatrix().invertToRef(back);bone.getAbsoluteInverseBindMatrix().multiplyToRef(back,way);const m=way.m,k=Math.sqrt(m[4]*m[4]+m[5]*m[5]+m[6]*m[6]);if(!(k>0)||m[5]<.9*k)return null;
+  return new Float32Array([f.unit*k,(f.floor-m[13])/k,f.tall,f.fur]);
+ }
+ return null;
+}
+// Cloth whose corners are worked out anew for every picture (the hero's cape, royal-cape-mesh.js: a mesh without bones whose corners may be written) has no place in a pose it was built in: where on it something is, is said by its own picture's coordinates, across and down.
 function clothOf(mesh){
  const p=mesh.getVerticesData?.('position'),uv=mesh.getVerticesData?.('uv');if(!p||!uv||p.length<9)return null;
  // the two corners farthest apart across, and down, tell how many metres one of its coordinates is
@@ -79,10 +110,10 @@ function clothOf(mesh){
 export function shapeOf(f,mesh){
  if(mesh.skeleton&&mesh.skeleton===f.of.deref()){let s=shapes.get(f);if(!s)shapes.set(f,s=new Float32Array(4));s[0]=f.unit;s[1]=f.floor;s[2]=f.tall;s[3]=f.fur;return s;}
  if(mesh.skeleton){
-  // cloth with bones of its own (a cape): from the nape to the calves, by its own height
-  let s=shapes.get(mesh);if(!s){const e=mesh.geometry?.extend,span=e?Math.max(1e-4,e.maximum.y-e.minimum.y):1;shapes.set(mesh,s=new Float32Array([.68*f.tall/span,(e?.minimum.y??0)-.16*span/.68,f.tall,0]));}return s;
+  // a second skin on his joints: the same pose to be built in, perhaps in other units; cloth with bones of its own (a cape): from the nape to the calves, by its own height
+  let s=shapes.get(mesh);if(s===undefined){s=secondSkin(f,mesh);if(s)shapes.set(mesh,s);}if(!s){const e=mesh.geometry?.extend,span=e?Math.max(1e-4,e.maximum.y-e.minimum.y):1;shapes.set(mesh,s=new Float32Array([.68*f.tall/span,(e?.minimum.y??0)-.16*span/.68,f.tall,0]));}return s;
  }
- if(mesh.metadata?.royalCape===true){let s=shapes.get(mesh);if(s===undefined)shapes.set(mesh,s=clothOf(mesh));if(s)return s;}
+ let cloth=shapes.get(mesh);if(cloth===undefined)shapes.set(mesh,cloth=mesh.metadata?.royalCape===true||written(mesh)?clothOf(mesh):null);if(cloth!==null)return cloth;
  const w=mesh.worldMatrixFromCache.m;carried[0]=-Math.sqrt(w[0]*w[0]+w[1]*w[1]+w[2]*w[2]);carried[1]=0;carried[2]=f.tall;carried[3]=0;return carried;
 }
 // What is about him now, into the one `sky`.
@@ -111,8 +142,10 @@ export function update(dt){
 export const figures=()=>count,figureAt=i=>live[i];
 /** Everybody as he would be who has stood here all the time: a game is begun, loaded, or another chapter with another hero (boot.js enterPlay). Also those who are not in the picture now. */
 export function begin(){era++;for(let i=0;i<count;i++){const f=live[i];f.era=era;f.ask=0;about(f,0);settle(f.state,sky);show(f);}}
-/** The state of the figure a joint, a mesh or a skeleton belongs to, or null. */
-export function wetOf(thing){const f=thing?bodies.get(thing)??joints.get(thing)??(typeof thing[OWN]==='object'?thing[OWN]:null):null;return f?.state??null;}
+/** Whoever a joint, a mesh or a skeleton belongs to, for paint with a shader of its own (wet-cape.js): shown, as the paint reads it; y, his soles in the world; tall. null: nobody. */
+export function shownOf(thing){return thing?bodies.get(thing)??joints.get(thing)??(typeof thing[OWN]==='object'?thing[OWN]:null):null;}
+/** His state, or null. */
+export const wetOf=thing=>shownOf(thing)?.state??null;
 /** How much of its swing cloth and hair keep: 1 dry .. 2/3 soaked. For whoever moves capes, skirts and plaits. */
 export function swingOf(thing){const s=wetOf(thing);return s===null?1:1-s.weight*most/3;}
 /** For the tests and a page that is left. */

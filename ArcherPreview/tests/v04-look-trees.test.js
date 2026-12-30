@@ -7,10 +7,10 @@ import {CARD,CELLS,PATCH,PATCH_POINTS,POINT,fromOctahedron,grow} from '../src/v0
 import {faults,openEnds,sections} from '../scripts/look-trees/widths.mjs';
 import {STOCK,growStock} from '../src/v03/look/trees-stock.js';
 import {fromHalf,readLibrary,toHalf,unpackCells} from '../src/v03/look/trees-library.js';
-import {OLD,kindOf,makeRoom,plainsGap,plant,spotsOf,streamGap,undergrowth} from '../src/v03/look/trees-place.js';
+import {OLD,forestGap,kindOf,makeRoom,plainsGap,plant,spotsOf,streamGap,undergrowth} from '../src/v03/look/trees-place.js';
 import {FAR_PIXELS,sharesAt} from '../src/v03/look/trees-draw.js';
 import {PAGE,SIDES,TALL,farLayout,sideOf} from '../src/v03/look/trees-far.js';
-import {BARKS,LEAF_BLOCK,WOOD_BLOCK} from '../src/v03/look/trees-glsl.js';
+import {BARKS,LEAF_BLOCK,WOOD_BLOCK,leafVertex} from '../src/v03/look/trees-glsl.js';
 import {BARK_TONES,MORNING,dressForHour,unshow} from '../src/v03/look/trees-dress.js';
 import {PALETTE} from '../src/v03/look/trees-palette.js';
 import {createTreeView} from '../src/v03/look/trees-view.js';
@@ -23,7 +23,7 @@ import village from '../src/generated/village-placements.js';
 import {FOREST_PLACEMENTS,forestRoadDistance} from '../src/monster-forest-layout.js';
 import {monsterForestHeight} from '../src/monster-forest-terrain.js';
 
-const file=new URL('../public/assets/look-r1/trees.bin',import.meta.url),library=await readLibrary(fs.readFileSync(file));
+const file=new URL('../src/v03/look/files/trees.bin',import.meta.url),library=await readLibrary(fs.readFileSync(file));
 const maps=[['great-plains',plains,greatPlainsHeight],['village',village,()=>0],['monster-forest',FOREST_PLACEMENTS,monsterForestHeight]].map(([id,list,heightAt])=>{
  const map={mapId:id,terrain:{heightAt},placements:list,villageRenderRecords:list.map(placement=>({placement}))},places=list.filter(p=>OLD[p.asset]).map(p=>({...p,collider:p.colliderRadius,y:heightAt(p.x,p.z)}));
  if(id==='great-plains')for(const p of cherryPlaces(list))places.push({...p,asset:'cherry',collider:CHERRY.trunk*p.scale,y:heightAt(p.x,p.z)});const own=places.length;makeRoom(places,map.villageRenderRecords);places.push(...undergrowth(places,map,{x:.575,y:.811,z:-.107}));return {id,map,places,own,rows:plant(places,library,id)};});
@@ -59,6 +59,29 @@ test('a limb only ever gets thinner from where it leaves the stem to its tip, is
   // and it leaves the stem with a collar, never with a waist
   for(const c of limbs){const q=sections(g,c);assert.ok(q[0].width>=q[Math.min(q.length-1,4)].width*1.06,kind+' '+c.piece+': no collar');}}
 });
+// The author, 2026-12-30, 12:31: limbs grow out of the stem naturally and get thinner section by section, where they bend or fork.
+test('limbs are chains of shoots: uneven in length, as good as equally thick within, thinner behind every node, thin at their ends; no two leave the stem at one height or face each other',()=>{
+ for(const [kind,at] of [['cherry',0],['oak',3],['beech',1],['lime',1],['young',0],['sick',2]]){
+  const s=STOCK.filter(s=>s.kind===kind)[at],g=grow(s.kind,s.seed,s.change),name=s.kind+'-'+s.seed,long=[],steps=[];let lost=0,atNodes=0,all=0,near=0;
+  for(const c of g.chains){
+   if(!c.stub)assert.ok(c.R[c.R.length-1]*2<=.02,name+': a free end of '+(c.R[c.R.length-1]*200).toFixed(1)+' cm');
+   const nodes=c.knots.filter(k=>!k.soft);nodes.forEach((k,i)=>{if(c.at(k.s).r<Math.min(.02,g.trunk*.06)||!nodes[i+1])return;long.push(nodes[i+1].s-k.s);steps.push(k.step);});
+   // where a limb gets thinner: on the nodes and just behind them, hardly between them (from where it has left its carrier to where it is a twig)
+   for(let q=(c.level?c.free+.25:nodes[0]?.s??9);q<c.length-.3;q+=.02){const r=c.at(q).r;if(r<.012)break;const d=Math.max(0,r-c.at(q+.02).r)/r;lost+=d;all++;if(nodes.some(k=>q>k.s-.05&&q<k.s+r*1.4+.05)){near++;atNodes+=d;}}
+  }
+  assert.ok(atNodes/lost>.62&&atNodes/lost>1.35*near/all,name+': '+(atNodes/lost*100).toFixed(0)+' % of the thickness goes at the nodes, which are '+(near/all*100).toFixed(0)+' % of the length');
+  const mean=long.reduce((a,b)=>a+b,0)/long.length,spread=Math.sqrt(long.reduce((a,b)=>a+(b-mean)**2,0)/long.length)/mean;assert.ok(long.length>30&&spread>.2,name+': shoots all of a length: '+spread.toFixed(2));assert.ok(steps.every(v=>v>0)&&steps.reduce((a,b)=>a+b,0)/steps.length>.06,name+': no step at the nodes');
+  const first=g.bones[0].first;for(let i=1;i<first.length;i++){assert.ok(first[i].y-first[i-1].y>=.07,name+': two limbs at one height');const d=Math.abs(((first[i].turn-first[i-1].turn)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);assert.ok(d>.6,name+': two limbs one over the other');}
+  const gaps=first.slice(1).map((f,i)=>f.y-first[i].y);assert.ok(Math.max(...gaps)>Math.min(...gaps)*1.5,name+': limbs in even steps');
+ }
+});
+test('blossom and leaves sit on thin wood and leave the limbs to be seen; firs carry no needles without a bough, whatever their crown is raised by',()=>{
+ for(const [kind,at,open] of [['cherry',2,.5],['oak',1,.35]]){const s=STOCK.filter(s=>s.kind===kind)[at],g=grow(s.kind,s.seed,s.change),thick=[];for(const c of g.chains)for(let q=.8;q<c.length;q+=.1){const w=c.at(q);if(w.r>.036)thick.push(w);}
+  let on=0;for(let i=0;i<g.count;i++){const o=i*CARD,p=g.cards;for(const w of thick)if(Math.hypot(p[o]-w.p[0],p[o+1]-w.p[1],p[o+2]-w.p[2])<w.r+p[o+3]*.3){on++;break;}}
+  assert.ok(on<=(kind==='oak'?22:0),kind+': '+on+' bunches on thick limbs');assert.ok(g.seen>=open,kind+': of its limbs only '+g.seen?.toFixed(2)+' is to be seen');}
+ for(const s of STOCK.filter(s=>s.kind==='fir')){const g=grow(s.kind,s.seed,s.change);let low=9;for(let i=0;i<g.count;i++)low=Math.min(low,g.cards[i*CARD+1]);assert.ok(low>.9,'fir-'+s.seed+': needles at '+low.toFixed(2)+' m, below the knee of its stem');}
+ const text=leafVertex('');assert.ok(/p\.y\+=world1\.y;/.test(text)&&!/trLift\(a\.y/.test(text),'a bunch is raised by the whole of what its crown is raised by');
+});
 test('from one weight to the next nothing is ever half there',()=>{
  const out=[0,0,0,0];for(let l=0;l<=2.0001;l+=.01){sharesAt(Math.min(2,l),out);const [near,mid,leaves,card]=out;assert.ok(Math.max(near,mid,card)>=1-1e-9,'wood at '+l.toFixed(2));assert.ok(Math.max(leaves,card)>=1-1e-9,'leaves at '+l.toFixed(2));for(const v of out)assert.ok(v>=0&&v<=1);}
  assert.deepEqual([0,1,2].map(l=>[...sharesAt(l,[0,0,0,0])]),[[1,0,1,0],[0,1,1,0],[0,0,0,1]]);
@@ -67,7 +90,7 @@ test('the far pictures: eight sides of every tree, none over another, the file b
  const {list,width,height}=farLayout(library.shapes),taken=new Uint8Array(width*height/4);assert.equal(width,PAGE);
  library.shapes.forEach((s,i)=>{const L=list[i];if(!TALL[s.kind]){assert.equal(L,null);return;}assert.equal(L.at.length,SIDES);assert.ok(L.half>=s.reach&&L.half<s.reach*1.2,s.name);
   for(const [x,y] of L.at){assert.ok(x>=0&&y>=0&&x+L.wide<=width&&y+L.tall<=height&&x%2===0&&y%2===0);for(let j=y/2;j<(y+L.tall)/2;j++)for(let k=x/2;k<(x+L.wide)/2;k++){assert.equal(taken[j*width/2+k],0,s.name);taken[j*width/2+k]=1;}}});
- const b=fs.readFileSync(new URL('../public/assets/look-r1/far.webp',import.meta.url));assert.equal(b.toString('latin1',12,16),'VP8 ');assert.equal(b.readUInt16LE(26)&16383,width);assert.equal(b.readUInt16LE(28)&16383,height*2.5,'run far.mjs and far.py after bake.mjs');
+ const b=fs.readFileSync(new URL('../src/v03/look/files/far.webp',import.meta.url));assert.equal(b.toString('latin1',12,16),'VP8 ');assert.equal(b.readUInt16LE(26)&16383,width);assert.equal(b.readUInt16LE(28)&16383,height*2.5,'run far.mjs and far.py after bake.mjs');
  for(let k=0;k<SIDES;k++){const a=k/SIDES*2*Math.PI+.7;assert.ok(Math.abs(sideOf(Math.sin(a)*9,Math.cos(a)*9,.7)-k)<1e-6||k===0);}
 });
 for(const {id,places,own,rows} of maps){
@@ -99,6 +122,7 @@ for(const {id,places,own,rows} of maps){
 test('the quick answers about roads and stream are the map\'s own',async()=>{
  const {plainsRoadGap}=await import('../src/v03/cherry-layout.js'),{plainsStreamDistance}=await import('../src/great-plains-layout-base.js');
  for(let i=0;i<160;i++){const x=(i*37)%240-120,z=(i*53)%240-120;assert.ok(Math.abs(plainsGap(x,z)-plainsRoadGap(x,z))<1e-9);assert.ok(Math.abs(streamGap(x,z)-plainsStreamDistance(x,z))<1e-9);}
+ for(let i=0;i<600;i++){const x=(i*37%1600)/10-80,z=(i*91%1600)/10-80;assert.ok(Math.abs(forestGap(x,z)-forestRoadDistance(x,z))<1e-9);}
 });
 test('the tones of the hour: the palette in the morning, darker and cooler at night, blossom only in bloom',()=>{
  const tones=new Float32Array(12*5*3),barks=new Float32Array((BARKS+1)*BARK_TONES*3),colour=([r,g,b])=>({r,g,b});dressForHour(tones,barks,'summer',colour(MORNING.sun),colour(MORNING.sky));
@@ -113,6 +137,8 @@ test('a tree before her becomes a veil as a whole and comes back; the game\'s ow
  assert.ok(o.trees.every(t=>t.parts.length===0&&t.crown===null&&!t.near)&&o.treeBounds.every(v=>v===1e12),'what the old trees would do is not asked');
  const look=(eye,her,seconds=1)=>{for(let t=0;t<seconds;t+=.05){veil.update(.05,eye,her,1.65);view.update(.05);}return [row.veil,beside.veil];},v=(x,y,z)=>({x,y,z});
  assert.deepEqual(look(v(-9,4.6,0),v(6,0,0)),[.25,1],'the crown stands between the eye and her, the tree beside does not');assert.deepEqual(look(v(-9,2,7),v(6,0,7)),[1,1]);
+ // (in small steps: after a jump of the lens, a cut of a told scene, it is at once as it has to be: v04-look-veil.test.js)
+ for(let k=0;k<=12;k++)veil.update(1e-6,v(-9,2+2.6*k/12,7-7*k/12),v(6,0,7-7*k/12),1.65);
  const quick=look(v(-9,4.6,0),v(6,0,0),.2)[0];assert.ok(quick>.25&&quick<.6,'within a quarter of a second, not at once: '+quick);look(v(-9,2,7),v(6,0,7));
  // whoever asks by name
  assert.ok(view.fade('b',.1));view.update(.5);view.update(.5);assert.ok(Math.abs(beside.veil-.1)<1e-9);assert.equal(row.veil,1);view.fade('b',1);view.update(1);assert.equal(beside.veil,1);assert.equal(view.fade('nobody',.5),false);

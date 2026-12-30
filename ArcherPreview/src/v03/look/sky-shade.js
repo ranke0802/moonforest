@@ -1,6 +1,6 @@
 // "softshadow": the shade of everything that stands on a map, laid over the whole land ONCE (a 1024 px picture of the map seen from above), instead of being drawn into a shadow map again and again.
 // The key light never turns on a map, so this stays right all day; it reaches to the horizon, where the game's own shadow map ends 28 m round the player.
-//  r: the sun past trunks, rocks, walls, fences, houses. Eight rays into the sun's disc at every point: sharp at the foot, softer with the distance to what gives the shade.
+//  r: the sun past trunks, rocks, walls, fences, houses. Sixteen rays into the sun's disc at every point: sharp at the foot, softer with the distance to what gives the shade.
 //  g: the sun through the crowns: how much of it comes down there. The shader of the ground breaks that into flecks of light with the leaf pattern of the noise tile (sky-glsl.js lkSunOnGround), so that a coarse picture gives crisp dapple.
 // Near by the game's own map goes on giving the shadows of figures and of solid things (scene-lighting.js); crowns do not belong into it any more.
 // Everything is worked out from simple bodies (ellipsoids, posts, boxes) and the height of the land under every point: no model has to be there, and a tree that falls costs one new picture (about a millisecond on the graphics chip).
@@ -52,14 +52,17 @@ void main(){
  vec3 p=vec3(vAt.x,ground(vAt)+.03,vAt.y),o=p-vBody.xyz;
  if(crowns>.5){
   // through the crown: how much leaf the way to the sun has to pass. Its edge swells and sinks as clumps of leaves do.
-  float lump=texture2D(tile,(vAt+vBody.xz*.37)*.071).r-.5,small=texture2D(tile,vAt*.17).r-.5;vec3 r=vForm.xyz*(1.+lump*.62+small*.30),q=o/r,e=toward/r;float ee=dot(e,e),t=-dot(q,e)/ee,m=dot(q,q)-t*t*ee;
-  float chord=t>0.?2.*sqrt(max(0.,1.-m)/ee):0.;float open=exp(-chord*vForm.w*.34);gl_FragColor=vec4(1.,max(open,.10),1.,1.);return;
+  float lump=texture2D(tile,(vAt+vBody.xz*.37)*.071).r-.5,small=texture2D(tile,vAt*.17).r-.5;vec3 r=vForm.xyz*(1.06+lump*.62+small*.30),q=o/r,e=toward/r;float ee=dot(e,e),t=-dot(q,e)/ee,m=dot(q,q)-t*t*ee;
+  // (thinner towards the rim, as crowns are: a small tree's shade 25 m off looked like a hole in the road)
+  float chord=t>0.?2.*pow(max(0.,1.-m),.95)/sqrt(ee):0.;float open=exp(-chord*vForm.w*.34);gl_FragColor=vec4(1.,max(open,.10),1.,1.);return;
  }
  vec3 side=normalize(cross(toward,vec3(0.,1.,0.))),up=cross(side,toward);float shut=0.;
- for(int i=0;i<8;i++){float a=float(i)*.785398+.3,k=(mod(float(i),2.)<.5?.55:1.)*.021;shut+=ray(o,normalize(toward+side*cos(a)*k+up*sin(a)*k));}
- gl_FragColor=vec4(1.-shut/8.,1.,1.,1.);
+ // sixteen rays over a disc wider than the real sun: a house's shade is crisp at the wall and melts over a stride at its far end, as the shade of the trees does
+ for(int i=0;i<16;i++){float a=float(i)*2.39996,k=sqrt((float(i)+.5)/16.)*.042;shut+=ray(o,normalize(toward+side*cos(a)*k+up*sin(a)*k));}
+ gl_FragColor=vec4(1.-shut/16.,1.,1.,1.);
 }`);
 const SIZE=1024;
+const THIN=.15;   // a slim stem's shade is still seen: it ties the shade of the crown to its tree
 export function createShade({scene,engine,map,light}){
  if(!(engine.webGLVersion>=2)||!map?.terrain?.heightAt)return null;
  const terrain=map.terrain,span=terrain.size??288,half=span/2,crowns=[],solids=[],dir=light.sun.toward,laid=new Vector3();let own=null,stale=true,due=false,ready=false,disposed=false,wait=0,count=0,known=-1;
@@ -96,7 +99,7 @@ export function createShade({scene,engine,map,light}){
    if(!solid)continue;const [form,w,h,d]=solid,sx=p.length?p.length/w:s,sz=p.depth?p.depth/d:s,round=form==='r',house=form==='h',tall=house?h*.56:h;
    solids.push({type:round?1:house?3:2,x:p.x,y:round?y+h*s*.18:y+tall*s/2,z:p.z,rx:w*sx/2*(round?.94:1),ry:round?h*s*.80:tall*s/2,rz:d*sz/2*(round?.94:1),last:p.yaw??0,ground:y});
   }
-  if(own)for(let i=0;i<own.count;i++){const o=i*8,a=own.spots,kind=a[o+7]|0;crown(a[o],a[o+1],a[o+2],a[o+4],a[o+5],a[o+6],KINDS[kind]??1);if(a[o+3]>.05&&kind!==3)post(a[o],a[o+1],a[o+2],a[o+3],a[o+5]+1);}
+  if(own)for(let i=0;i<own.count;i++){const o=i*8,a=own.spots,kind=a[o+7]|0;crown(a[o],a[o+1],a[o+2],a[o+4],a[o+5],a[o+6],KINDS[kind]??1);if(a[o+3]>.05&&kind!==3)post(a[o],a[o+1],a[o+2],Math.max(THIN,a[o+3]),a[o+5]+1);}
   count=crowns.length+solids.length;known=map.placements?.length??0;lay(crownMesh,crowns);lay(solidMesh,solids);
  }
  const restored=engine.onContextRestoredObservable?.add(()=>{due=true;});

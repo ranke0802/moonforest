@@ -155,7 +155,9 @@ export class VillageToonShade extends MaterialPluginBase {
         if (lkOut.x > 0.0) {
           // Old wood out of doors is greyer than a new board, here more, there less.
           if (villageRockStyle.z > 0.2 && villageRockStyle.z < 0.5) {
-            float lkOld = 0.20 + 0.34 * texture2D(lkTile, vPositionW.xz * 0.21 + vPositionW.y * 0.33).r;
+            // (the fences were painted orange like toys: the louder the wood, the more the weather has taken of it)
+            float lkMost = max(rmAlbedo.r, max(rmAlbedo.g, rmAlbedo.b)), lkLeast = min(rmAlbedo.r, min(rmAlbedo.g, rmAlbedo.b));
+            float lkOld = 0.20 + 0.34 * texture2D(lkTile, vPositionW.xz * 0.21 + vPositionW.y * 0.33).r + 0.34 * smoothstep(0.74, 0.90, (lkMost - lkLeast) / max(lkMost, 0.02)) * step(rmAlbedo.b, rmAlbedo.g);
             rmAlbedo = mix(rmAlbedo, vec3(1.05, 1.0, 0.90) * dot(rmAlbedo, vec3(0.299, 0.587, 0.114)), lkOld) * (1.0 - 0.25 * lkOld);
           }
           // Down along the light to the land: the crowns that shade it there shade this point too.

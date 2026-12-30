@@ -2,6 +2,8 @@
 // The places to which the villagers flee from the rain (rain-shelter.js, measured there on the drawn models) are dry by this as well: tests/v04-look-wet.test.js asks all of them.
 // And where fires burn: whoever stands by one dries three times as fast.
 
+import {SMITHY,worksPoint} from '../village-works.js';
+
 // Wide and deep at scale 1, metres, as the models measure with their eaves (public/assets/village.json, village-works.json: bounds times height). What has no roof is not here.
 const ROOFS=Object.freeze({
  'house-01-cottage':[5.11,5.99],'house-02-tall-home':[5.61,4.40],'house-03-workshop':[5.87,4.36],'house-04-forest-hut':[4.30,4.08],chapel:[6.87,8.38],watchtower:[3.01,3.82],well:[3.35,2.63],'market-stall':[3.90,2.81],'covered-wagon':[2.69,3.7],
@@ -39,8 +41,8 @@ export function createShelter({map,trees=()=>null,eave=EAVE,rim=RIM}){
  return shelter;
 }
 
-// Fires that are always there where they stand: the smith's hearth (village-works.js SMITHY). Others come and go: torches of the night watch (party/watch-torches.js), read from their own drawing.
-export const HEARTHS=Object.freeze({village:Object.freeze([Object.freeze({x:14.3,z:6.4,r:2.9})])});
+// Fires that always burn where they stand: the smith's (where forge-smithy.js lets it glow: SMITHY_BENCH.fire). Others come and go: torches of the night watch (party/watch-torches.js), read from their own drawing.
+export const HEARTHS=Object.freeze({village:Object.freeze([Object.freeze({...worksPoint(SMITHY,1.62,-.55),r:2.9})])});
 /** (x,y,z) → 0..1. named(): further fires [{x,z,r?}] or null. */
 export function createFires({map,scene,named=()=>null}){
  const own=HEARTHS[map.mapId]??[];let flames=null,wait=0;

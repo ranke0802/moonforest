@@ -16,12 +16,12 @@ import {WATER_GROUND_MATRIX,WATER_GROUND_SAMPLERS,WATER_GROUND_VALUES} from './w
 /** The numbers of L1's own surfaces, written once a frame: which of the four switches are on, the glow-worms about the hero at night, the colours of the season. Light and air come from ctx.light.
  *  ramp: the 21 colours (season(name) turns them within two seconds and a half), turned: goes up whenever they have changed. */
 export function createGroundTone({scene,options,season,map}){
- const {amounts,INDEX}=options,tone={on:new Float32Array([1,1,1,1]),worm:new Float32Array(4),sun:new Float32Array([0,1,0,1]),ramp:groundRamp(season),turned:0,frame:0};let from=null,to=null,time=0;
+ const {amounts,INDEX}=options,tone={on:new Float32Array([1,1,1,1]),worm:new Float32Array(4),sun:new Float32Array([0,1,0,1]),ramp:groundRamp(season),glow:1,turned:0,frame:0};let from=null,to=null,time=0;
  tone.season=name=>{from=tone.ramp.slice();to=groundRamp(name);time=0;};
  tone.update=(dt=0)=>{
   tone.frame++;
   if(to){time=Math.min(1,time+dt/2.5);const k=time*time*(3-2*time);for(let i=0;i<to.length;i++)tone.ramp[i]=from[i]+(to[i]-from[i])*k;tone.turned++;if(time>=1)from=to=null;}
-  tone.on[0]=amounts[INDEX.noise];tone.on[1]=amounts[INDEX.normal];tone.on[2]=amounts[INDEX.rough];tone.on[3]=amounts[INDEX.ao];
+  tone.on[0]=amounts[INDEX.noise];tone.on[1]=amounts[INDEX.normal];tone.on[2]=amounts[INDEX.rough];tone.on[3]=amounts[INDEX.ao];tone.glow=amounts[INDEX.scatter];
   const worm=scene.metadata?.v03Remaster?.fireflyLight;if(worm)for(let i=0;i<4;i++)tone.worm[i]=worm[i];else tone.worm[3]=0;
   tone.sun[3]=map?.lighting?.shadowsActive===false?0:1;
  };
@@ -32,7 +32,7 @@ export function rampFor(material,tone){const list=Array.from(tone.ramp);let turn
 
 // one set of writers for every frame (the water says its numbers one by one)
 let into=null;const four=(name,x,y,z,w)=>{into.setFloat4(name,x,y,z,w);},picture=(name,texture)=>{into.setTexture(name,texture);},matrix=(name,m)=>{into.setMatrix(name,m);};
-const OWN=Object.freeze(['lgSite','lgLay','lgOn','lgSun','lgWorm','lgRamp']),put=(effect,name,a)=>effect.setFloat4(name,a[0],a[1],a[2],a[3]);
+const HOME=Object.freeze([0,0,0,0]),OWN=Object.freeze(['lgSite','lgFrom','lgLay','lgOn','lgSun','lgWorm','lgRamp']),put=(effect,name,a)=>effect.setFloat4(name,a[0],a[1],a[2],a[3]);
 class LookGroundPlugin extends MaterialPluginBase{
  // source: {art,site,tone,light,water}. Known before the manager asks for names and samplers, so the plugin puts itself into the list only then.
  constructor(material,source){super(material,'MoonforestLookGround',320,{MOONFOREST_LOOK_GROUND:true},false,false);this.doNotSerialize=true;this.registerForExtraEvents=true;   // without it hardBindForSubMesh is never called
@@ -46,7 +46,7 @@ class LookGroundPlugin extends MaterialPluginBase{
  getUniforms(){return {externalUniforms:[...this.source.light.names,...WATER_GROUND_VALUES,WATER_GROUND_MATRIX,...OWN]};}
  hardBindForSubMesh(ubo,scene,engine,subMesh){
   const effect=subMesh.effect;if(!effect)return;const {art,site,tone,light,water,lay}=this.source;light.bind(effect);into=effect;water.each(four,picture,matrix);into=null;
-  if(effect._lookGround!==tone.frame){effect._lookGround=tone.frame;effect.setFloat4('lgSite',site.half,.5/site.half,site.litter,0);put(effect,'lgLay',lay);put(effect,'lgOn',tone.on);put(effect,'lgSun',tone.sun);put(effect,'lgWorm',tone.worm);effect.setArray4('lgRamp',tone.ramp);}
+  if(effect._lookGround!==tone.frame){effect._lookGround=tone.frame;effect.setFloat4('lgSite',site.half,.5/site.half,site.litter,tone.glow);put(effect,'lgFrom',site.from??HOME);put(effect,'lgLay',lay);put(effect,'lgOn',tone.on);put(effect,'lgSun',tone.sun);put(effect,'lgWorm',tone.worm);effect.setArray4('lgRamp',tone.ramp);}
   effect.setTexture('lgLayers',art.layers);effect.setTexture('lgNoise',art.noise);effect.setTexture('lgWay',site.wayTexture);effect.setTexture('lgPlace',site.placeTexture);
  }
  getCustomCode(type){return type==='fragment'?{CUSTOM_FRAGMENT_DEFINITIONS:this.source.light.glsl+this.source.water.glsl+GROUND_DEFINITIONS.replace(/\/\/[^\n]*/g,''),CUSTOM_FRAGMENT_BEFORE_FOG:GROUND_BODY.replace(/\/\/[^\n]*/g,''),CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'color=vec4(lgShown,1.);'}:null;}
@@ -57,9 +57,9 @@ const plain=(data,n,scene,name)=>{const t=RawTexture.CreateRGBATexture(data,n,n,
 export function siteTextures(site,scene){
  const {hold}=site;site.wayTexture=plain(site.way,WAY_N,scene,'look-ground-way');site.litter??=site.id==='monster-forest'?1.05:.62;
  if(!site.place){site.placeTexture=plain(new Uint8Array([255,0,0,230]),1,scene,'look-ground-open');site.bytes=WAY_N*WAY_N*4+4;return site;}
- site.placeTexture=plain(site.place,PLACE_N,scene,'look-ground-place');
+ site.placeTexture=plain(site.place,site.fine??PLACE_N,scene,'look-ground-place');
  site.holdTexture=RawTexture.CreateRGBATexture(hold.data,hold.n,hold.n,scene,false,false,Texture.NEAREST_SAMPLINGMODE,Constants.TEXTURETYPE_FLOAT);site.holdTexture.name='look-ground-heights';site.holdTexture.wrapU=site.holdTexture.wrapV=Texture.CLAMP_ADDRESSMODE;
- site.holdAt=new Vector4(hold.size/2,(hold.n-1)/hold.size,hold.n-1,0);site.bytes=WAY_N*WAY_N*4+PLACE_N*PLACE_N*4+hold.data.byteLength;return site;
+ site.holdAt=new Vector4(hold.size/2,(hold.n-1)/hold.size,hold.n-1,0);site.bytes=WAY_N*WAY_N*4+site.place.byteLength+hold.data.byteLength;return site;
 }
 export function freeSite(site){for(const name of ['wayTexture','placeTexture','holdTexture']){site?.[name]?.dispose();if(site)site[name]=null;}}
 

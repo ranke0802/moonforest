@@ -60,22 +60,34 @@ export function leap(s,sky,seconds){const t=min(seconds,900);if(t>0)for(let i=0;
 export function settle(s,sky){dryOut(s);const falls=falling(sky);if(falls>.05){s.rain=clamp(falls*1.5);s.fresh=min(1,.35+.8*falls);}if(sky.deep>.012){s.line=sky.deep+WET.drawn;s.drawn=1;s.fresh=1;}s.weight=max(s.rain,.45*min(1,s.line/.4));return s;}
 
 // ---- where on him. The same numbers make the text of the shader (wet-shade.js), so that what is tested here is what is seen.
-// way: how far down a place is, 0 the crown of the head .. 1 the soles (arms that a model holds out count on beyond the shoulder: hanging, they are lower). up: how much it faces up in the
-// pose it was built in, -1..1. tongue, patch: two of the noises that stick to the body, 0..1. spot: single drops, 0..1.
+// It goes evenly (main, 2026-12-30, 12:53: the last dry places had stood out as white patches with hard edges): one wide soft front from the crown down, moved a little by slow broad waves that stick to the body, brings two
+// thirds of the darkness; the rest comes slowly all over. So nothing that is still dry is ever much brighter than what is beside it. Single drops are seen only in the first seconds.
+// way: how far down a place is, 0 the crown of the head .. 1 the soles (arms that a model holds out count on beyond the shoulder: hanging, they are lower). up: how much it faces up in the pose it was built in, -1..1.
+// low: the slow waves, -1..1. thin: how much sooner than the rest it dries (hem, sleeve ends, shoulders), less than 0: later (belt). fold: 0..1 the hollows of the painted folds. tongue, thread, spot: three of the noises
+// of the picture (wet-shade.js grain), 0..1; only the edge of the water and the first drops are made of them.
 export const WHERE=Object.freeze({
- // the rain is at a place when it has come so far (least: nowhere before it has begun)
- way:.80,start:.17,up:.15,tongue:.44,spot:.24,least:.085,soft:.075,full:1.27,
- // drying: from so far on, sooner above, later below and in the hair; at the end nothing is left
- first:.20,last:.62,hair:.46,face:.06,patch:.30,edge:.17,end:1.16,
+ // the front: when it is at a place, and over how much of the rain it passes there; how much of the darkness it brings; the rest, from and to
+ start:.115,way:.42,up:.07,low:.042,soft:.10,front:.66,rest:.10,late:.20,full:.80,
+ // single drops: how dark, and until when
+ spot:.50,spotUp:.045,spotFrom:.09,spotTo:.24,
+ // drying: from so far on, later below and in the hair and the folds; how wide; at the beginning nothing goes at once, at the end nothing is left
+ first:.30,below:.12,hair:.30,fold:.12,wave:.07,edge:.26,end:1.10,
  // the edge of the water, metres; from which part of its drying on it fades altogether
  rag:.052,thread:.016,line:.011,airy:.10,sink:.62,gone:.50,
 });
-const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
+const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);},{sin}=Math;
+/** Slow broad waves that never repeat on him, -1..1: across three hands wide, down much longer. x beside, h up, z ahead, metres. */
+export const lowWave=(x,h,z)=>.62*sin(11.3*x+1.9*h+6.1*z+1.2*sin(-5.1*x+2.2*h+8.3*z))+.38*sin(-7.9*x+3.1*h+10.3*z+2.1);
+/** What dries sooner (more than 0) and later: the end of a sleeve, the hem of a long skirt, what faces up; the belt. out: metres beside the body beyond the shoulder. */
+export const thinOf=(way,up,out)=>.10*max(0,up)+.10*smooth(.02,.08,out)*smooth(.44,.56,way)*(1-smooth(.62,.75,way))+.09*smooth(.66,.79,way)*(1-smooth(.81,.92,way))-.13*(1-smooth(0,.13,Math.abs(way-.405)));
 /** How wet a place is, 0..1; h: metres above the soles. */
-export function wetAt(s,{way,up=0,h=1,tongue=.5,patch=.5,thread=.5,spot=0,hair=0}){
- const w=WHERE,at=max(w.least,w.start+w.way*way-w.up*up+w.tongue*(tongue-.5)-w.spot*spot);
- let a=smooth(at-w.soft,at+w.soft,s.rain*w.full);
- if(s.dry>0){const from=min(w.end-w.edge,w.first+w.last*way+w.hair*hair-w.face*up+w.patch*(patch-.5));a*=1-smooth(from-w.edge,from+w.edge,s.dry*w.end);}
+export function wetAt(s,{way,up=0,h=1,low=0,thin=0,fold=0,tongue=.5,patch=.5,thread=.5,spot=0,hair=0}){
+ const w=WHERE,at=max(w.soft,w.start+w.way*way-w.up*up+w.low*low),r=s.rain;let a=0;
+ if(r>0){
+  a=smooth(at-w.soft,at+w.soft,r)*(w.front+(1-w.front)*smooth(w.rest+w.late*way,w.full+w.late*way,r));
+  a=max(a,w.spot*smooth(.45,.80,spot)*smooth(0,w.spotUp,r)*(1-smooth(w.spotFrom,w.spotTo,r)));
+  if(s.dry>0){const from=max(w.edge,min(w.end-w.edge,w.first+w.below*way+w.hair*hair+w.fold*fold-thin+w.wave*low));a*=1-smooth(from-w.edge,from+w.edge,s.dry*w.end);}
+ }
  if(!(s.line>0))return a;
  const line=s.line*(1-w.sink*s.airy)+w.rag*(tongue-.5)+w.thread*(thread-.5),soft=w.line+w.airy*s.airy;
  return max(a,(1-smooth(line-soft,line+soft,h))*(1-smooth(w.gone,w.gone+.25,s.airy*(.75+.5*patch))));

@@ -170,6 +170,7 @@ export function createClothSim({
  const env={windX:0.55,windZ:-0.84,windSpeed:1.85,gustiness:0.42,flutterBoost:1.05};
  let started=false;
  let clock=0;
+ let airy=1; // how much the air moves this cloth: 1 dry .. 2/3 soaked (wet cloth is heavier; look/wet-figures.js swingOf)
  let phase1=0;
  let phase2=0;
  let lastScale=1;
@@ -508,9 +509,9 @@ export function createClothSim({
 
   // 1. Semi-implicit Verlet integration with gravity, saturating surface-normal aerodynamics & downward silky S-waves
   const grav=cfg.gravity;
-  const dragN=cfg.dragNormal;
-  const dragT=cfg.dragTangent;
-  const flutterBase=cfg.flutterAmp*env.flutterBoost*(0.52+Math.min(1.8,relFlowSpeed*0.24));
+  const dragN=cfg.dragNormal*airy;
+  const dragT=cfg.dragTangent*airy;
+  const flutterBase=cfg.flutterAmp*airy*env.flutterBoost*(0.52+Math.min(1.8,relFlowSpeed*0.24));
   const liftK=cfg.liftBias*Math.min(1.2,relFlowSpeed*0.20);
   const shY=pin[midPinOff+1]; // center shoulder height for gentle anti-overhead-flip ceiling
   const halfCols=(cols-1)*0.5;
@@ -728,8 +729,9 @@ export function createClothSim({
   step(dt,{
    capsules=null,capsuleCount=0,floorY=null,bodyGuard=null,
    virtualVelX=0,virtualVelY=0,virtualVelZ=0,
-   backX=0,backY=0,backZ=-1,scale=1,
+   backX=0,backY=0,backZ=-1,scale=1,air=1,
   }={}){
+   airy=air;
    const s=scale>0.1?scale:1;
    lastScale=s;
    const midPinOff=(cols>>1)*3;

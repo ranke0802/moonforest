@@ -22,7 +22,9 @@ uniform highp vec4 trFell[16]; // the ones that were felled: how they lie (a tre
 vec2 trCs;
 vec3 trTurn(vec3 v){return vec3(v.x*trCs.x+v.z*trCs.y,v.y,-v.x*trCs.y+v.z*trCs.x);}
 // The stem is stretched below its first bough; all above it is raised as it is.
-float trLift(float y){return world1.y*clamp(y/1.4,0.,1.);}
+// A crown that hangs too low for the lens is raised, the stem below it drawn out: up to the knee (metres), which lies below the lowest limb. Leaves are always raised by the whole of it: until 2026-12-30, 13:20 those below the knee
+// stayed behind, black bars round the stems of the firs.
+float trLift(float y,float knee){return world1.y*clamp(y/knee,0.,1.);}
 uniform highp vec4 trWho;  // whom the camera follows: x, y, z, how wide
 // What is low bends away from whoever walks through it.
 vec2 trPush(vec3 w,float up){vec2 d=w.xz-trWho.xz;float l=length(d),k=(1.-smoothstep(trWho.w*.35,trWho.w,l))*smoothstep(.02,.5,up)*(1.-smoothstep(1.5,2.4,up))*step(abs(w.y-trWho.y-.6),2.4);return d/max(l,.05)*k*(trWho.w*.72);}
@@ -56,7 +58,7 @@ void main(void){
  vec3 eye=lkEye.xyz;
  float layer=floor(d.z),own=d.z-layer,turn=abs(c.w),high=d.w;bool kept=c.w<0.,hangs=c.w<-1.;if(hangs)turn-=1.;
  float worn=own<trSeason.z?trSeason.y:trSeason.x;if(layer>${CELL['bloom-a']-1}.5&&layer<${CELL['bloom-b']}.5)layer+=worn;bool rosy=world2.w>5.5&&world2.w<6.5&&worn>-.5;
- vec3 p=trTurn(vec3(a.x*world1.z,a.y,a.z*world1.z))*size;p.y+=trLift(a.y);
+ vec3 p=trTurn(vec3(a.x*world1.z,a.y,a.z*world1.z))*size;p.y+=world1.y;
  float t=lkWind.w,gust=.35+lkWind.z;
  p.xz+=trSway(p.y);
  // a bough moves slowly in itself, a leaf quickly
@@ -154,13 +156,14 @@ void main(void){
  float size=world0.w,girth=abs(world2.y);
  // how wide the crown is and how thick the stem are told apart: near the axis the stem's number counts
  float broad=mix(girth,world1.z,smoothstep(.55,2.2,length(a.xz)));
- vec3 p=trTurn(vec3(a.x*broad,a.y,a.z*broad))*size;p.y+=trLift(a.y);
+ float knee=(int(world2.w+.5)&15)==${CELL['bark-fir']-CELL['bark-oak']}?.9:1.4;vec3 p=trTurn(vec3(a.x*broad,a.y,a.z*broad))*size;p.y+=trLift(a.y,knee);
  p.xz+=trSway(max(p.y,0.));
- if(world2.y<0.)p.xz+=trPush(world0.xyz+p,p.y);
+ // (where she stands in it the leaves are pushed aside, and their dark heart ducks under them)
+ if(world2.y<0.){vec2 u=trPush(world0.xyz+p,p.y);p.xz+=u;if(a.w<0.)p.y*=1.-.80*smoothstep(.04,.45,length(u)/max(trWho.w,.1));}
  vec3 w=world0.xyz+p;
  vNormal=trTurn(trWay(b.xy));int fell=int(world3.w*.01);if(fell>0){int f=fell*4-4;mat4 m=mat4(trFell[f],trFell[f+1],trFell[f+2],trFell[f+3]);w=(m*vec4(w,1.)).xyz;vNormal=mat3(m)*vNormal;}vPlace=w;
  // bark keeps its measure in metres: a tree half as big shows half as much of it, a stem twice as thick has it round it once more
- float rise=trLift(a.y)*${(1/BARK_HIGH).toFixed(3)},round=max(1.,floor(size*girth+.5));
+ float rise=trLift(a.y,knee)*${(1/BARK_HIGH).toFixed(3)},round=max(1.,floor(size*girth+.5));
  vBark=b.z>50.?vec4(b.zw,b.zw):vec4(b.z*round,b.w*size+rise,c.x*round,c.y*size+rise);
  vAt=vec4(c.z,a.w,c.w*size*broad,p.y);
  vAir=lkAirOf(w);
@@ -187,7 +190,7 @@ void main(void){
  vec3 n=normalize(vNormal),c,eye=lkEye.xyz-vPlace;float away=length(eye),cover;
 ${own?` // A bunch of leaves is a flat picture: a limb that runs through it would be cut off by a straight line, like a sawn stump. So the wood in a crown lies up to a hand's breadth deeper than it is, in spots of the size and shape
  // of leaves: at the cut the leaves lie over it one by one. Above everyone's head only, and not at a joint.
- float back=.13*smoothstep(2.0,2.9,tall)*smoothstep(.90,1.,vAt.x)*smoothstep(.030,.060,vAt.z)*smoothstep(.42,.58,texture(trCells,vec3(vPlace.xy*1.3+vPlace.z*vec2(1.07,.53),${CELL.leaves}.)).r);
+ float back=mix(.13,.36,smoothstep(.05,.18,vAt.z))*smoothstep(2.0,2.9,tall)*smoothstep(.90,1.,vAt.x)*smoothstep(.030,.060,vAt.z)*smoothstep(.42,.58,texture(trCells,vec3(vPlace.xy*1.3+vPlace.z*vec2(1.07,.53),${CELL.leaves}.)).r);
  gl_FragDepth=back>.004?.5+.5*(vDeep.x+vDeep.y*gl_FragCoord.w/(1.+back*gl_FragCoord.w)):gl_FragCoord.z;`:''}
  if(vAt.y<0.){
   // the heart of a clump: leaves deep in the crown
@@ -200,7 +203,7 @@ ${own?` // A bunch of leaves is a flat picture: a limb that runs through it woul
   float own=clamp(vAt.x,0.,1.),layer=float(${CELL['bark-oak']}+vKind.z);bool cut=vBark.x>50.,aged=vKind.z==${CELL['bark-cherry']-CELL['bark-oak']}||vKind.z==${CELL['bark-birch']-CELL['bark-oak']};
   float open=mix(1.,vAt.y,trOn.z),more=step(1.5,trOn.w),grain=mod(trOn.w,2.),slim=smoothstep(.010,.045,vAt.z);
   vec3 px=dFdx(vPlace),py=dFdy(vPlace);vec4 ux=dFdx(vBark),uy=dFdy(vBark);
-  float cloud=texture2D(lkTile,vPlace.xz*.21+vPlace.y*vec2(.31,.23)).r,tuft=texture2D(lkTile,vPlace.xy*.83+vPlace.z*vec2(.61,.37)).r;
+  float cloud=texture2D(lkTile,vPlace.xz*.21+vPlace.y*vec2(.31,.23)).r,tuft=texture2D(lkTile,vPlace.xy*.83+vPlace.z*vec2(.61,.37)).r,wool=texture2D(lkTile,vPlace.xy*2.3+vPlace.z*vec2(1.7,1.1)).r;
   // R tone (above .75: what is of another colour), G height (0 the ground of a furrow), B A its slope across and along. The same bark from another place takes turns with it, so that nothing is seen twice within
   // reach of the eye, and one goes over into the other along the furrows; the feet of cherries and birches wear old, torn bark instead.
   vec4 q=texture(trCells,vec3(vBark.xy,cut?${CELL.rings}.:layer)),q2=texture(trCells,vec3(aged?vBark.xy:vBark.xy*vec2(-1.,1.)+vec2(.37,.61),aged?${CELL['bark-old']}.:layer)),q3=texture(trCells,vec3(vBark.zw,layer));
@@ -213,7 +216,11 @@ ${own?` // A bunch of leaves is a flat picture: a limb that runs through it woul
   vec3 nb=normalize(n-bump*1.7*more*slim);float ndl=dot(nb,lkToward.xyz),round_=dot(n,lkToward.xyz);
   // The shade of the crown comes down over a metre and a half, broken by leaves; no line runs across the stem.
   float leaf=texture2D(lkTile,vBark.xy*vec2(.22,.30)+lkWind.xy*sin(lkWind.w*.6)*.010).r,lit=smoothstep(.30,.86,open+(leaf-.5)*.42)*mix(1.,vTint.w,.8);
-  float t=clamp(.46+.40*ndl+.14*round_,0.,1.)+(min(q.r,.72)-.5)*.30+(q.g-.6)*.10;t=mix(min(t,.56),t,lit)*mix(.80,1.,open);
+  float t=clamp(.46+.40*ndl+.14*round_,0.,1.)+(min(q.r,.72)-.5)*.30+(q.g-.6)*.10;
+  // On smooth bark, where no ridge breaks it, the line between light and shade is broken as a brush would do it: level bands on a cherry and a birch, clouds on a beech.
+  bool smooth_=aged||vKind.z==${CELL['bark-beech']-CELL['bark-oak']};
+  if(smooth_)t+=(1.-other*float(aged))*more*slim*((texture2D(lkTile,aged?vBark.xy*vec2(.16,.95)+.31:vBark.xy*vec2(.55,.60)).r-.5)*.34+(tuft-.5)*.10+(wool-.5)*.10);
+  t=mix(min(t,.56),t,lit)*mix(.80,1.,open);
   float w=max(fwidth(t)*1.2,.06)+joint*.16;int k=vKind.z*5;
   vec3 s=mix(vec3(1.),clamp(lkSky(n)/max(lkSkyA.rgb,vec3(.02)),vec3(.70),vec3(1.3)),.22*lkEye.w),deep=trBarks[k]*s;
   // three planes of paint, cool in the shade and warm in the light; then what is of another colour, and the furrows as drawn lines
@@ -225,11 +232,14 @@ ${own?` // A bunch of leaves is a flat picture: a limb that runs through it woul
   int w0=vKind.x*${TONES};if(vKind.x!=6)c=mix(c,mix(trTones[w0],trTones[w0+1],.55)*s*vTint.xyz,smoothstep(.58,.36,vAt.y)*trOn.z*(vKind.x==5?.86:mix(vKind.x==2?.10:.20,vKind.x==2?.20:.46,smoothstep(6.,20.,away))));
   // Moss on the side away from the sun: olive, brown-green in the shade. It creeps up in the clefts, a yard high at the most, and closes over the ridges only near the foot; its edge is soft everywhere.
   // Over the last hand's breadths the foot takes the colour of the ground it stands in. (Both stand after the barks in trBarks.)
-  float side=smoothstep(.25,-.80,dot(normalize(n.xz+vec2(.0001)),normalize(lkToward.xz+vec2(.0001)))),wool=texture2D(lkTile,vPlace.xy*2.3+vPlace.z*vec2(1.7,1.1)).r;
+  float side=smoothstep(.25,-.80,dot(normalize(n.xz+vec2(.0001)),normalize(lkToward.xz+vec2(.0001))));
+  // (what lies level, a root or a fallen stem, wears it on top)
+  side=max(side,smoothstep(.30,.85,n.y)*(1.-smoothstep(.9,1.3,tall)));
   float moss=side*(1.-smoothstep(-.05,1.20,tall+(cloud-.5)*.35))*grain*slim,grown=moss*1.05+(.62-q.g)*.62*step(.02,moss)+(wool-.5)*.16;int m=${5*BARKS};
   c=mix(c,mix(mix(trBarks[m+1],trBarks[m+2],smoothstep(.35,.65,wool)),trBarks[m+3],smoothstep(.50,.72,t)*lit*.6)*mix(vec3(1.),s,.5)*mix(.72,1.,q.g),smoothstep(.34,.80,grown)*.80);
   c=mix(c,trBarks[m+4]*s*mix(.80,1.08,tuft),(1.-smoothstep(-.04,.22,tall+(tuft-.5)*.12))*.66);
-  c*=mix(.74,1.,smoothstep(0.,.60,open))*(1.-.24*lkOut.w);
+  // no two stems have quite the same tone
+  c*=mix(vec3(1.),vTint.xyz,.6)*mix(.74,1.,smoothstep(0.,.60,open))*(1.-.24*lkOut.w);
   // smooth or wet bark takes one soft light, drawn out along the grain: silk on a cherry, a breath of it on beech and birch
   float shine=trOn.y*vTint.w*smoothstep(.930-.05*lkOut.w,.990,dot(nb,normalize(eye/away+lkToward.xyz)))*open*lit*(1.-mark);
   c+=trBarks[k+3]*shine*(lkOut.w+(vKind.z==${CELL['bark-cherry']-CELL['bark-oak']}?.34*(1.-other):vKind.z==${CELL['bark-beech']-CELL['bark-oak']}||vKind.z==${CELL['bark-birch']-CELL['bark-oak']}?.14:.05));
@@ -250,7 +260,7 @@ void main(void){
  trCs=vec2(cos(world1.x),sin(world1.x));
  float size=world0.w,wide=fract(world1.z)*2.,girth=floor(world1.z)*.01,top=world2.y,h=mix(-trPage.w,top,position.y),code=floor(world2.w/4096.),y0=world2.w-code*4096.,tall=floor(code/256.);code-=tall*256.;tall*=8.;
  vec2 to=lkEye.xz-world0.xz;to/=max(length(to),.01);
- vec3 p=vec3(to.y,0.,-to.x)*(position.x*world2.x*wide*size);p.y=h*size+trLift(h);p.xz+=trSway(max(p.y,0.));
+ vec3 p=vec3(to.y,0.,-to.x)*(position.x*world2.x*wide*size);p.y=h*size+trLift(h,1.4);p.xz+=trSway(max(p.y,0.));
  vec3 w=world0.xyz+p;float px=tall/(top+trPage.w);
  // half a texel inside its own box: no neighbour bleeds in
  vUv=vec4(world2.z+(position.x*.5+.5)*(world2.x*2.*px-1.)+.5,y0+(1.-position.y)*(tall-1.)+.5,h/top,position.x);vUv.xy*=trPage.yz;
@@ -276,7 +286,7 @@ void main(void){
  vec3 n=trWay(texture2D(trFarWay,uv).rg*2.-1.);float cs=cos(vBox.w),sn=sin(vBox.w);n=vec3(n.x*cs+n.z*sn,n.y,-n.x*sn+n.z*cs);
  float ndl=dot(n,lkToward.xyz),sun=vTint.w;vec3 c,s=mix(vec3(1.),clamp(lkSky(n)/max(lkSkyA.rgb,vec3(.02)),vec3(.65),vec3(1.4)),.20*lkEye.w);
  if(q.r>.5){
-  int k=vKind.x*${TONES};bool rosy=vKind.x==6&&(trSeason.z>.5?trSeason.y:trSeason.x)>-.5;float own=mix(.70,(q.r-.5)*2.,mix(.45,1.,trOn.z)),high=clamp((vUv.z-.35)*1.6,0.,1.);
+  int k=vKind.x*${TONES};bool rosy=vKind.x==6&&(trSeason.z>.5?trSeason.y:trSeason.x)>-.5;float own=mix(.70,(q.r-.5)*2.,mix(.45,1.,trOn.z))*(vKind.x==5?.90:.955),high=clamp((vUv.z-.35)*1.6,0.,1.);   // (measured against the near trees)
   float t=clamp(.48+.52*ndl,0.,1.)*mix(.62,1.10,smoothstep(-.75,.75,ndl))*own*1.62*mix(.70,1.,sun)+(rosy?.05+.05*high:0.);if(rosy)s=mix(s,vec3(1.),.75);
   c=mix(trTones[k]*s,trTones[k+1]*s,smoothstep(.06,.26,t));c=mix(c,trTones[k+2]*mix(vec3(1.),s,.3),smoothstep(.34,.52,t));c=mix(c,trTones[k+3],smoothstep(.58,.76,t));
   float against=max(-dot(normalize(vRay),lkToward.xyz),0.);c=mix(c,trTones[k+4],clamp(trOn.x*sun*against*against*(.16+.42*own),0.,1.));

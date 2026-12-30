@@ -12,7 +12,8 @@
 //   rings  x, z, when (the water's clock), how strong 0..1.4        push  the way it went (m/s, x and z), height of the water there, kind
 //   legs   x, z, how thick, how much 0..1 where a leg meets the water now        wakes  x, z and velocity of whoever wades
 //   drag   how fast that leg goes through the water (m/s, x and z): the small wave before the shin
-//   hem    x, z, how far under water 0..1 of the eight strips of a long skirt, round her, where they meet the water
+//   hem    x, z, how far under water 0..1, how far from their middle: the eight strips of a long skirt, round her, where they meet the water
+//   waist  x, z of that middle, the farthest of the eight, and how much the cloth stirs the water: 1 while she goes, nearly nothing after two seconds of standing
 // Lifetime: with the water part of one visit of a map. Nothing is made in a frame but once for a skeleton that comes near for the first time.
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {SKIRT} from '../skirt-legs.js';
@@ -49,12 +50,12 @@ export function feetOf(skeleton,world){
  }
  return {at,feet,hips,palette,tall,four:feet.length>2,
   // state of each foot: x, z and height of its sole, the highest since it stood, when it last splashed, in the water (0/1), seen (0/1)
-  state:new Float64Array(feet.length*7),shin:new Float64Array(feet.length*5),body:new Float64Array(8),depth:0,level:-1e3,spray:0,leftAt:-Infinity,seen:0,mesh:null,hem,skirt:!!hem};
+  state:new Float64Array(feet.length*7),shin:new Float64Array(feet.length*5),body:new Float64Array(8),depth:0,level:-1e3,spray:0,leftAt:-Infinity,seen:0,mesh:null,hem,skirt:!!hem,stirs:0};
 }
 
 /** find(x,z): the water there {y, deep} or null (one object, used again), find.close(x,z): is there any within a few metres. now(): the water's clock in seconds. */
 export function createWading({scene=null,map,find,now,options}){
- const rings=new Float32Array(STEPS*4).fill(-1e3),push=new Float32Array(STEPS*4),legs=new Float32Array(LEGS*4),drag=new Float32Array(LEGS*4),wakes=new Float32Array(WAKES*4),hem=new Float32Array(HEM*4),stir=new Float32Array(4),bodies=new WeakMap(),near=[],listeners=new Set();
+ const rings=new Float32Array(STEPS*4).fill(-1e3),push=new Float32Array(STEPS*4),legs=new Float32Array(LEGS*4),drag=new Float32Array(LEGS*4),wakes=new Float32Array(WAKES*4),hem=new Float32Array(HEM*4),waist=new Float32Array(4),stir=new Float32Array(4),bodies=new WeakMap(),near=[],listeners=new Set();
  let ask=0,round=0,legCount=0,wakeCount=0,hemOn=0,newest=-1e3,age=0;const answer={deep:0,spray:0,left:Infinity,level:0};for(let i=0;i<STEPS;i++)rings[i*4+3]=0;
  const P=new Float64Array(3);
  // Where a joint is in the world: its place in the rest pose, bent by its matrix, carried by the mesh.
@@ -94,8 +95,8 @@ export function createWading({scene=null,map,find,now,options}){
     const share=.16+.84*smooth(0,.13,deep);
     if(isIn&&!was&&since>.10){s[o+4]=t;s[o+3]=0;if(vy<-3.4)b.spray=Math.max(b.spray,clamp((-vy-2.4)*.35)*share);splash(KIND.in,x,level,z,vx,vz,clamp(.10+.15*Math.max(0,-vy)+.075*along+.03*speed,.12,1.15)*share*weight,b);}
     else if(!isIn&&was&&(along>1.2||vy>.5)){const strong=clamp(.05*along+.10*Math.max(0,vy)+.05*speed,0,.9)*share*weight;if(strong>.12)splash(KIND.out,tx,level,tz,vx,vz,strong,b);}
-    // it stood, was lifted, and stands again, all of it under water
-    else if(isIn&&over<.05&&s[o+3]>.075){if(since>.20){s[o+4]=t;/* who runs knee-deep ploughs through it: that throws as much as stepping in */const fast=smooth(1.9,3.4,speed);splash(fast>.5?KIND.in:KIND.tread,x,level,z,body[3]+(vx-body[3])*.3,body[4]+(vz-body[4])*.3,clamp(.12+.09*speed+.04*along+.16*fast,.12,.95)*weight,b);}s[o+3]=over;}
+    // It was lifted and stands again, all of it under water. It stands when it no longer goes with the body: in the middle of its swing a foot also comes down close to the bed (Elena's run), but there it is faster than she is.
+    else if(isIn&&over<.05&&s[o+3]>.075&&along<speed*.6+.4){if(since>.18){s[o+4]=t;/* who runs knee-deep ploughs through it: that throws as much as stepping in */const fast=smooth(1.9,3.4,speed);splash(fast>.5?KIND.in:KIND.tread,x,level,z,body[3],body[4],clamp(.12+.11*speed+.26*fast,.12,1)*weight,b);}s[o+3]=over;}
    }
    if(!isIn)continue;wet++;deepest=Math.max(deepest,deep);top=level;
    // where the leg meets the water: on the line from the ankle to the knee, or from the knee to the hip
@@ -113,10 +114,11 @@ export function createWading({scene=null,map,find,now,options}){
    if(speed<.22&&t-body[6]>1.15&&legCount){body[6]=t;const l=(legCount-1-((round>>2)&1)*Math.min(1,wet-1))*4;splash(KIND.rest,legs[l],top,legs[l+1],0,0,.16*weight,b);}
   }else body[5]=0;
   // her skirt: where each strip of it goes into the water
-  if(wet&&b.hem&&!hemOn){let any=0;for(let i=0;i<HEM;i++){const j=b.hem.joints[i],o=b.palette[j]*16;joint(b,j,m,w);const ux=P[0],uy=P[1],uz=P[2];bend(b.hem.at,i,o,m,w);const under=top-P[1],a=clamp((top-P[1])/Math.max(.02,uy-P[1])),l=i*4;hem[l]=P[0]+(ux-P[0])*a;hem[l+1]=P[2]+(uz-P[2])*a;hem[l+2]=clamp(under/.025+.3);any=Math.max(any,hem[l+2]);}hemOn=any>.02?1:0;}
+  if(wet&&b.hem&&!hemOn){let any=0,cx=0,cz=0,far=0;const goes=smooth(.06,.70,speed);b.stirs+=(goes-b.stirs)*(1-Math.exp(-dt*(goes>b.stirs?9:1.6)));for(let i=0;i<HEM;i++){const j=b.hem.joints[i],o=b.palette[j]*16;joint(b,j,m,w);const ux=P[0],uy=P[1],uz=P[2];bend(b.hem.at,i,o,m,w);const under=top-P[1],a=clamp((top-P[1])/Math.max(.02,uy-P[1])),l=i*4;hem[l]=P[0]+(ux-P[0])*a;hem[l+1]=P[2]+(uz-P[2])*a;hem[l+2]=clamp(under/.025+.3);any=Math.max(any,hem[l+2]);cx+=hem[l]/HEM;cz+=hem[l+1]/HEM;}
+   for(let l=0;l<HEM*4;l+=4){const dx=hem[l]-cx,dz=hem[l+1]-cz;hem[l+3]=Math.max(.02,Math.sqrt(dx*dx+dz*dz));far=Math.max(far,hem[l+3]);}waist[0]=cx;waist[1]=cz;waist[2]=far;waist[3]=b.stirs;hemOn=any>.02?1:0;}
  }
  const part={
-  rings,push,legs,drag,wakes,hem,stir,near,get legCount(){return legCount;},get wakeCount(){return wakeCount;},get hemOn(){return hemOn;},
+  rings,push,legs,drag,wakes,hem,waist,stir,near,get legCount(){return legCount;},get wakeCount(){return wakeCount;},get hemOn(){return hemOn;},
   /** Whether any drop can still be in the air. */
   get flying(){return now()-newest<STEP_LIFE+.45;},
   /** fn(kind,x,y,z,strong,body) at every step in water; gives back what ends it. */

@@ -1,5 +1,5 @@
 // Trees, bushes and what grows by them, put on a running map and taken off again. The map's own old trees stay where they are (they are what stops a walker, what gives way to the eye and what the
-// game's lists count); they are only not drawn. Everything new is drawn in two calls (trees-draw.js).
+// game's lists count); they are only not drawn. Everything new is drawn in five calls at the most (trees-draw.js).
 // Lifetime: made for one visit of one map; dispose() gives the old trees back and frees everything but the stock, which waits for the next map (trees-keep.js).
 import {createPace} from './trees-library.js';
 import {TreeField} from './trees-draw.js';
@@ -10,9 +10,10 @@ import {createFalls} from './trees-fall.js';
 import {createMotes} from './trees-motes.js';
 import {cherryPlaces} from '../cherry-layout.js';
 import {VILLAGE_BLOSSOMS} from '../village-blossoms.js';
+import {landIsNew} from './sky-old.js';
 
 // The meshes of the present blossom road (cherry-trees.js), by the names it gives them.
-const CHERRY=/^(cherry-near|cherry-far|v04-cherry-)/;
+const CHERRY=/^(cherry-near|cherry-far|v04-cherry-)/,COVER='v03-ambush-bush-';
 export function createTrees(ctx){
  const {scene,light,map}=ctx,hidden=new Set(),veiled=new Map();let field=null,view=null,falls=null,felled=0,rows=[],places=[],known=-1,clock=0,disposed=false,library=null,cherries=null;
  const state={ready:false,trees:0};let worn=true,prepared=false;   // worn: the new trees are to be seen, not the old ones
@@ -20,23 +21,32 @@ export function createTrees(ctx){
  function survey(){
   const records=map?.villageRenderRecords??[],out=[],foot=(x,z,other=0)=>{const h=map.terrain?.heightAt?.(x,z);return Number.isFinite(h)?h:other;};
   for(const record of records){const p=record.placement;if(!p||!OLD[p.asset])continue;out.push({id:p.id,asset:p.asset,x:p.x,z:p.z,scale:p.scale??1,yaw:p.yaw??0,collider:p.colliderRadius,y:(p.elevation??foot(p.x,p.z,record.root?.position?.y))-.03,record});}
-  // what the author has placed by hand stands in a list of its own; the map's own thing of the same name is struck out there (trees-view.js leaves it away)
+  // the blossom road stands beside the map's lists (cherry-layout.js: they are what stops a walker), and in the village its first trees are seen beyond the north gate
+  if(map?.mapId==='great-plains')for(const p of cherryPlaces(map.placements??[]))out.push({id:p.id,asset:'cherry',x:p.x,z:p.z,scale:p.scale,yaw:p.yaw,y:foot(p.x,p.z)-.05});
+  if(map?.mapId==='village')for(const p of VILLAGE_BLOSSOMS)out.push({id:p.id,asset:'cherry',x:p.x,z:p.z,scale:p.scale,yaw:p.yaw,y:p.y-.05,beyond:true});
+  // What the author has placed by hand stands in a list of its own; the map's own thing of the same name is struck out there (trees-view.js leaves it away). It comes a moment after the map and stands last here:
+  // so nothing that is seen already gets another shape.
   for(const record of map?.authoredPlacementRecords??[]){
    const p=record.placement,asset=record.instance?.assetId,at=record.root?.position;if(!p||!at||!OLD[asset]||record.authoredSuppressed)continue;
    const [ax,ay,az]=record.instance.transform?.aspect??[1,1,1],q=record.root.rotationQuaternion,yaw=q?Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.x*q.x+q.y*q.y)):0;
    out.push({id:p.id,asset,x:at.x,z:at.z,scale:(p.scale??1)*ay,broad:(ax+az)*.5/ay,yaw,y:at.y-.03,record,byHand:true});}
-  // the blossom road stands beside the map's lists (cherry-layout.js: they are what stops a walker), and in the village its first trees are seen beyond the north gate
-  if(map?.mapId==='great-plains')for(const p of cherryPlaces(map.placements??[]))out.push({id:p.id,asset:'cherry',x:p.x,z:p.z,scale:p.scale,yaw:p.yaw,y:foot(p.x,p.z)-.05});
-  if(map?.mapId==='village')for(const p of VILLAGE_BLOSSOMS)out.push({id:p.id,asset:'cherry',x:p.x,z:p.z,scale:p.scale,yaw:p.yaw,y:p.y-.05,beyond:true});
+  // The wolf's cover by the wagon of the first road (story-wagon-cover.js): three copies of the map's bushes that stand in no list.
+  if(cover0()){
+   const like=records.find(r=>r.placement?.asset==='bush'&&r.root),unit=(like?.root.scaling.x||1)/(like?.placement.scale||1);
+   for(let i=0;i<9;i++){const root=scene.getTransformNodeByName(COVER+i);if(!root)break;const at=root.position;out.push({id:root.name,asset:'bush',x:at.x,z:at.z,scale:root.scaling.x/unit,yaw:root.rotation.y,y:at.y+.02,record:{root,meshes:root.getChildMeshes()}});}
+  }
   return out;
  }
+ // (looked for by its name twice a second for as long as there is none, on that one map only)
+ let coverRoot=null;const cover0=()=>{if(coverRoot?.isDisposed())coverRoot=null;if(!coverRoot&&map?.mapId==='great-plains')coverRoot=scene.getTransformNodeByName?.(COVER+0)??null;return coverRoot;};
  // Metres free around a trunk before the next house, wall or well: the crown does not grow into it (trees-place.js).
  const room=list=>makeRoom(list,map?.villageRenderRecords??[]);
  // Records whose model has not come yet: it is hidden in the very frame in which it does.
  let waiting=[];const cover=record=>{for(let i=0;i<record.meshes.length;i++){const mesh=record.meshes[i];if(mesh.isVisible){mesh.isVisible=false;hidden.add(mesh);}}};
  function watch(){let n=0;for(let i=0;i<waiting.length;i++){const record=waiting[i];if(record.meshes.length)cover(record);else waiting[n++]=record;}waiting.length=n;}
  function hide(){
-  waiting=[];for(const row of rows){const record=places[row.place].record;if(!record)continue;cover(record);if(!record.meshes.length)waiting.push(record);}
+  // (every place of ours, also one on which nothing new was planted)
+  waiting=[];for(const {record} of places){if(!record)continue;cover(record);if(!record.meshes.length)waiting.push(record);}
   // (its petals are the motes' matter: trees-motes.js)
   if(cherries)for(const mesh of cherries)if(!mesh.isDisposed()&&!veiled.has(mesh)&&!/^v04-cherry-(petals|fallen)/.test(mesh.name)){veiled.set(mesh,[mesh.layerMask,mesh.isVisible]);mesh.layerMask=0;if(mesh.name==='v04-cherry-shade')mesh.isVisible=false;}
  }
@@ -44,8 +54,10 @@ export function createTrees(ctx){
   for(const mesh of hidden)if(!mesh.isDisposed?.())mesh.isVisible=true;hidden.clear();
   for(const [mesh,[mask,seen]] of veiled)if(!mesh.isDisposed?.()){mesh.layerMask=mask;if(mesh.name==='v04-cherry-shade')mesh.isVisible=seen;}veiled.clear();
  }
- // The cherry road comes some seconds after the map (story.js), and goes with the chapter's cast.
+ // The old cherry road comes some seconds after the map (story.js), and goes with the chapter's cast. Where the new land is worn from the start there is none (sky-old.js).
+ const none=landIsNew(map);
  function look(){
+  if(none)return;
   const list=scene.meshes.filter(m=>CHERRY.test(m.name));cherries=list.length?list:null;
  }
  // Plants everything anew, a few milliseconds a frame; what stood stays until the new list is whole.
@@ -65,7 +77,7 @@ export function createTrees(ctx){
  // What is to stand: how many things the map has, and which trees the author has placed by hand (they come a moment after the map; what else changes in that list is no matter of the trees).
  let revision=NaN,byHand=0;const count=()=>{
   const now=map?.placementRevision??0;if(now!==revision){revision=now;byHand=0;for(const record of map?.authoredPlacementRecords??[]){const at=record.root?.position;if(at&&OLD[record.instance?.assetId]&&!record.authoredSuppressed)byHand+=1+at.x*.137+at.z*.0713+(record.placement?.scale??1)*.311;}}
-  return (map?.villageRenderRecords?.length??0)*2+byHand;};
+  const bush=cover0();return (map?.villageRenderRecords?.length??0)*2+byHand+(bush?.7+bush.position.x*.0137+bush.position.z*.00713:0);};
  // The cherries are in bloom in spring; that is also the season of the first chapter (story.js landSeason).
  const bloom=()=>ctx.season==='spring';
  const done=(async()=>{

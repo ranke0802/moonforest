@@ -74,7 +74,7 @@ export function createWater(ctx){
    e.setFloat4('clock',time,weather.rain,0,2*Math.tan(cam.fov/2)/Math.max(1,engine.getRenderHeight()));e.setFloat4('sunWay',way.x,way.y,way.z,(1-shut)*(night>.42?.45:.95));
    e.setFloat3('clearColor',paint.clear[0],paint.clear[1],paint.clear[2]);e.setFloat3('deepColor',paint.deep[0],paint.deep[1],paint.deep[2]);
    e.setFloat4('how',options.on('mirror')?1:.55,paint.thick,wet.mirrorOn*(options.on('mirror')?1:0),.03);e.setFloat4('scale',DEEPEST,NEAR,sight.at,0);e.setFloat4('lid',0,0,0,0);e.setFloat4('rain',weather.rain,0,0,0);
-   e.setArray4('rings',wading.rings);e.setArray4('legs',wading.legs);e.setArray4('drag',wading.drag);e.setArray4('wakes',wading.wakes);e.setArray4('hem',wading.hem);e.setFloat4('stir',wading.stir[0],wading.stir[1],wading.stir[2],wading.stir[3]);e.setFloat4('counts',wading.legCount,wading.wakeCount,wading.hemOn,0);
+   e.setArray4('rings',wading.rings);e.setArray4('legs',wading.legs);e.setArray4('drag',wading.drag);e.setArray4('wakes',wading.wakes);e.setArray4('hem',wading.hem);e.setFloat4('waist',wading.waist[0],wading.waist[1],wading.waist[2],wading.waist[3]);e.setFloat4('stir',wading.stir[0],wading.stir[1],wading.stir[2],wading.stir[3]);e.setFloat4('counts',wading.legCount,wading.wakeCount,wading.hemOn,0);
    e.setTexture('mirrorMap',wet.mirror);e.setMatrix('mirrorView',wet.mirrorView);sky.write(e);
   });own.push({dispose(){material.onBindObservable.remove(bound);}});
   // Asked when the camera of this frame stands (after the game has moved it), so that a cut to the water never shows a frame without it.

@@ -1,6 +1,6 @@
 """Packs the painted layers (paint_ground.py) for the game: one grey picture a layer, 1024x1024, its four quarters the four things a texel
 says (tone, kind / slope x, slope z). Grey, because WebP keeps only brightness at full size and sharp; the game puts them together again
-(src/v03/look/ground-art.js). Usage: pack_ground.py <folder of .npy> <public/assets/look-r1> [quality]"""
+(src/v03/look/ground-art.js). Usage: pack_ground.py <folder of .npy> <src/v03/look/files> [quality]"""
 import sys,io,numpy as np
 from PIL import Image
 src,out,q=sys.argv[1],sys.argv[2],int(sys.argv[3]) if len(sys.argv)>3 else 84

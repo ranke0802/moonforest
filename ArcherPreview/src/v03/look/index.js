@@ -4,6 +4,7 @@
 // drop: lets go what the part keeps from map to map (the stock of trees); asked for when a map comes that wears none of it, and when the look is taken off for good.
 // Lifetime: parts belong to one visit of one map: mapChanged() disposes all of them and makes those of the new map. ctx.sun, time and weather belong to this look and are written in place.
 import * as options from './options.js';
+import {LOOK_FILES} from './files.js';
 import {createSkyLight} from './sky-light.js';
 import {createFinal,finalPossible} from './sky-final.js';
 import {createShade} from './sky-shade.js';
@@ -17,8 +18,8 @@ import sky from './sky-index.js';
 import figures from './figures-index.js';
 
 export const PARTS=Object.freeze([...ground,...trees,...water,...sky,...figures]);
-// A file of the look (public/assets/look-r1/). The lab page has them in itself.
-export const lookAsset=name=>globalThis.__lookAsset?.(name)??new URL((import.meta.env?.BASE_URL??'./')+'assets/look-r1/'+name,globalThis.location?.href??'http://localhost/').href;
+// The address of a file of the look (files.js). The lab page has them in itself.
+export const lookAsset=name=>{const own=globalThis.__lookAsset?.(name)??LOOK_FILES[name];if(!own)throw new Error('no such file of the look: '+name);return own;};
 // Whether the canvas may be made without its own smoothing of edges: then the last pass has to be there, whatever is switched.
 export const wantsFinal=()=>options.lookOn();
 // focus: her feet, tall: her height, partner: the feet of whom she talks to (or null): asked every frame, for the trees that give way (sky-veil.js) and for what is laid about her.
@@ -55,6 +56,8 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
  // The story may turn the season while one stands on the map (chapter 2, E28): ctx.season is what holds now; a part that made something of it paints itself over in its season(name).
  let ask=0;function turn(){const name=season();if(name===ctx.season)return;ctx.season=name;light.season(name);for(const row of live)try{row.part.season?.(name);}catch(error){say(row.name,'season',error);}}
  // The whole look on or off builds or clears; a single switch is the part's own matter (options.js).
+ // The eye of light, air and blur is the one the picture is drawn with (see() in sky-light.js and sky-final.js).
+ const drawing=scene.onBeforeRenderObservable.add(()=>{camera.getViewMatrix();light.see();final?.see();});
  let was=options.lookOn();const stop=options.listen(()=>{const now=options.lookOn();if(now===was)return;was=now;if(live.length||!now)flip(now);else build();});
  return {
   ctx,get parts(){return live;},
@@ -68,6 +71,6 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
    for(let i=0;i<live.length;i++){const row=live[i];if(row.hidden)continue;try{row.part.update?.(dt);}catch(error){say(row.name,'update',error);live.splice(i--,1);try{row.part.dispose?.();}catch{/* gone */}}}
   },
   cost(){return [...live,...(final?[{name:'final',part:final}]:[])].map(row=>({name:row.name,...(row.part.cost?.()??{})}));},
-  dispose(){if(disposed)return;disposed=true;stop();clear();letGo(true);final?.dispose();governor.dispose();wear(false);far?.dispose();light.dispose();},
+  dispose(){if(disposed)return;disposed=true;stop();scene.onBeforeRenderObservable.remove(drawing);clear();letGo(true);final?.dispose();governor.dispose();wear(false);far?.dispose();light.dispose();},
  };
 }

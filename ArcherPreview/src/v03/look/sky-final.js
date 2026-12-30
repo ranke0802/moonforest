@@ -81,7 +81,7 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
  const remember=forgetSamples(engine,()=>first.inputTexture),takeBack=givePicture(engine,()=>disposed||engine._currentFramebuffer===undefined?null:first.inputTexture);
  const n=GRADE_SIZE,data=new Uint8Array(n*n*n*4),g={},want={};let slice=0,due=0,table=null,disposed=false;
  fillGrade(gradeFor({},g),data);table=new RawTexture3D(data,n,n,n,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Texture.BILINEAR_SAMPLINGMODE);table.name='look-grade';table.wrapU=table.wrapV=table.wrapR=Texture.CLAMP_ADDRESSMODE;
- const n0={share:[0,0,0,0],turn:[0,0,1,0],going:[0,0,0,1],hero:[.5,.5,8,3],sunAt:[0,0,0,1],rays:[1,.93,.78]},was={x:0,y:0,z:0,fx:0,fy:0,fz:1,seen:false},live={blur:0,rays:0,speed:0};
+ const n0={share:[0,0,0,0],turn:[0,0,1,0],going:[0,0,0,1],hero:[.5,.5,8,3],sunAt:[0,0,0,1],rays:[1,.93,.78]},was={x:0,y:0,z:0,fx:0,fy:0,fz:1,seen:false},live={blur:0,rays:0,speed:0,leap:true};let span=0,shown=true;
  first.onApply=effect=>{const s=n0.sunAt;effect.setFloat4('sunAt',s[0],s[1],s[2],s[3]);effect.setFloat('reads',14-4*options.pace('shafts'));};
  last.onApply=effect=>{const {share,turn,going,hero,rays}=n0,w=first.width||1,h=first.height||1;effect.setTextureFromPostProcess('scene',first);effect.setTexture('table',table);effect.setFloat4('share',share[0],share[1],share[2],share[3]);effect.setFloat4('pixel',1/w,1/h,Math.tan(camera.fov/2),w/h);
   effect.setFloat4('turn',turn[0],turn[1],turn[2],turn[3]);effect.setFloat4('going',going[0],going[1],going[2],going[3]);effect.setFloat4('hero',hero[0],hero[1],hero[2],hero[3]);effect.setFloat4('rays',rays[0],rays[1],rays[2],8-2*Math.min(2,options.pace('blur')));};
@@ -94,14 +94,18 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
   const eye=camera.globalPosition,at=camera.target,wm=camera.getWorldMatrix().m,fov=Math.tan(camera.fov/2),aspect=engine.getAspectRatio(camera);
   // right-handed scene: the camera looks along -z of its own matrix
   const sign=scene.useRightHandedSystem?-1:1;F.set(sign*wm[8],sign*wm[9],sign*wm[10]).normalize();R.set(wm[0],wm[1],wm[2]).normalize();U.set(wm[4],wm[5],wm[6]).normalize();
-  if(was.seen&&dt>0&&dt<.2){
-   D.set(eye.x-was.x,eye.y-was.y,eye.z-was.z);const v=D.length()/dt,cut=v>60;
+  let leap=!was.seen||!(dt>0&&dt<.2);
+  if(!leap){
+   D.set(eye.x-was.x,eye.y-was.y,eye.z-was.z);const far=D.length(),v=far/dt;
    // how far a thing far off has moved in the picture since the last frame
-   const px=was.fx*R.x+was.fy*R.y+was.fz*R.z,py=was.fx*U.x+was.fy*U.y+was.fz*U.z,pz=was.fx*F.x+was.fy*F.y+was.fz*F.z,rate=Math.acos(clamp(pz,-1,1))/dt,open=(1/64)/dt;   // the shutter stands open a 64th of a second
-   const need=options.on('blur')&&!cut&&rate<14?Math.max(smooth(5.0,7.6,v),.85*smooth(1.7,3.6,rate)):0;live.speed=v;live.blur+=(need-live.blur)*Math.min(1,dt*(need>live.blur?12:7));if(live.blur<.01&&need===0)live.blur=0;
+   const px=was.fx*R.x+was.fy*R.y+was.fz*R.z,py=was.fx*U.x+was.fy*U.y+was.fz*U.z,pz=was.fx*F.x+was.fy*F.y+was.fz*F.z,turned=Math.acos(clamp(pz,-1,1)),rate=turned/dt,open=(1/64)/dt;   // the shutter stands open a 64th of a second
+   // a cut of a told scene, a door, an arrival: nothing has moved there, the new picture stands clear at once
+   leap=v>60||far>2.5||rate>14||turned>.6;
+   const need=options.on('blur')?Math.max(smooth(5.0,7.6,v),.85*smooth(1.7,3.6,rate)):0;live.speed=v;live.blur+=(need-live.blur)*Math.min(1,dt*(need>live.blur?12:7));if(live.blur<.01&&need===0)live.blur=0;
    n0.turn[0]=pz>.2?-px/pz/(2*fov*aspect)*open:0;n0.turn[1]=pz>.2?-py/pz/(2*fov)*open:0;
    n0.going[0]=Vector3.Dot(D,R)*open;n0.going[1]=Vector3.Dot(D,U)*open;n0.going[2]=Vector3.Dot(D,F)*open;
   }
+  live.leap=leap;if(leap){live.blur=live.speed=0;n0.turn[0]=n0.turn[1]=n0.going[0]=n0.going[1]=n0.going[2]=0;}
   was.x=eye.x;was.y=eye.y;was.z=eye.z;was.fx=F.x;was.fy=F.y;was.fz=F.z;was.seen=true;
   n0.turn[2]=Math.max(.4,eye.y-(map.terrain?.heightAt?.(eye.x,eye.z)??0));n0.turn[3]=F.y;n0.going[3]=Math.sqrt(Math.max(0,1-F.y*F.y));
   const who=focus?.()??at,dx=who.x-eye.x,dy=who.y+.9-eye.y,dz=who.z-eye.z,ahead=Math.max(.3,dx*F.x+dy*F.y+dz*F.z);n0.hero[0]=.5+(dx*R.x+dy*R.y+dz*R.z)/ahead/(2*fov*aspect);n0.hero[1]=.5+(dx*U.x+dy*U.y+dz*U.z)/ahead/(2*fov);n0.hero[2]=2*fov*aspect*ahead/.62;n0.hero[3]=2*fov*ahead/1.12;
@@ -109,15 +113,21 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
  function sun(dt){
   const t=light.sun.toward,ahead=t.x*F.x+t.y*F.y+t.z*F.z,fov=Math.tan(camera.fov/2),aspect=engine.getAspectRatio(camera),w=light.weather;let s=0;
   if(options.on('shafts')&&map.mapId!=='witch-cave'&&ahead>.12){const x=(t.x*R.x+t.y*R.y+t.z*R.z)/ahead/(2*fov*aspect),y=(t.x*U.x+t.y*U.y+t.z*U.z)/ahead/(2*fov);n0.sunAt[0]=.5+x;n0.sunAt[1]=.5+y;s=smooth(.12,.55,ahead)*(.22+.78*light.sun.low)*(1-w.cloud)*(1-light.sun.night*.7);}
-  live.rays+=(s-live.rays)*Math.min(1,dt*4);n0.sunAt[2]=live.rays;n0.sunAt[3]=aspect;const c=light.sun.color,m=Math.max(c.r,c.g,c.b,.01);n0.rays[0]=.55+.45*c.r/m;n0.rays[1]=.50+.45*c.g/m;n0.rays[2]=.42+.45*c.b/m;
+  live.rays=live.leap?s:live.rays+(s-live.rays)*Math.min(1,dt*4);n0.sunAt[2]=live.rays;n0.sunAt[3]=aspect;const c=light.sun.color,m=Math.max(c.r,c.g,c.b,.01);n0.rays[0]=.55+.45*c.r/m;n0.rays[1]=.50+.45*c.g/m;n0.rays[2]=.42+.45*c.b/m;
+ }
+ // What hangs on the eye is worked out when the picture is drawn (index.js calls this then): the game moves its camera after it has told the look of the frame, and after a cut the first picture was smeared with the way from the
+ // old place to the new one (L1, 2026-12-30). A picture drawn without a frame told (a menu lies over the game, a blow stands still) has no motion in it.
+ function see(){
+  if(disposed)return;const dt=span;span=0;if(dt<=0){n0.share[2]*=.6;return;}
+  motion(dt);sun(dt);n0.share[1]=shown?.38*(live.rays>.004?1:0):0;if(!shown)n0.sunAt[2]=0;n0.share[2]=shown?live.blur:0;
  }
  return {
-  name:'final',rays:first,pass:last,table,numbers:n0,state:live,
+  name:'final',rays:first,pass:last,table,numbers:n0,state:live,see,
   mapChanged(next){if(next)map=next;due=0;was.seen=false;},
   set samples(v){const m=Math.min(v,engine.getCaps().maxMSAASamples||1);if(first.samples!==m)first.samples=m;},
-  update(dt,shown=true){
-   if(disposed)return;motion(dt);sun(dt);if(shown&&options.on('grade'))colour(dt);
-   n0.share[0]=shown&&options.on('grade')?1:0;n0.share[1]=shown?.38*(live.rays>.004?1:0):0;if(!shown)n0.sunAt[2]=0;n0.share[2]=shown?live.blur:0;
+  update(dt,on=true){
+   if(disposed)return;if(span>0)see();span=dt;shown=on;if(shown&&options.on('grade'))colour(dt);
+   n0.share[0]=shown&&options.on('grade')?1:0;
    // a phone's browser stretches the picture to its finer screen: a little crispness back
    n0.share[3]=touch&&(globalThis.devicePixelRatio||1)*engine.getHardwareScalingLevel()>1.2?.10:0;
   },
