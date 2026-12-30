@@ -67,6 +67,9 @@ export function createRide({scene,rig,root,poser:p,hull,riding,fingers=()=>null}
   // the picture, while everything that is told in the world, cape and sheath, stood on the horse)
   base.copyFrom(root.rotationQuaternion);from.copyFrom(root.position);lift.position.setAll(0);lift.rotation.setAll(0);
   transfer.apply(t,saddle,anchor.position,seated,down,0);
+  // What carried her there goes into her hips, and her root stays where she has been put: what goes over from one pose into the next (body.js) is told from there, and so is her place in the picture.
+  p.read();const h=p.hips;h.p.rotateByQuaternionToRef(root.rotationQuaternion,w);w.scaleInPlace(root.scaling.y).addInPlace(root.position);root.rotationQuaternion.multiplyToRef(h.q,turned);
+  root.position.copyFrom(from);root.rotationQuaternion.copyFrom(base);root.markAsDirty();Quaternion.InverseToRef(base,back);back.multiplyToRef(turned,spun);p.fresh(h);p.set(h,spun.normalize());inside(w,x);p.hipsTo(x.x,x.y,x.z);
   // An arm that lets go of the saddle does not fly to her side.
   const most=STEP*Math.min(2,dt*30);for(const o of arms){const q=o.node.rotationQuaternion;if(o.on){const c=Math.min(1,Math.abs(Quaternion.Dot(o.q,q))),turn=2*Math.acos(c);if(turn>most){Quaternion.SlerpToRef(o.q,q,most/turn,q);o.node.markAsDirty();}}o.q.copyFrom(q);o.on=dt>0;}
  }
