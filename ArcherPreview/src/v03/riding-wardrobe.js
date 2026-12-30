@@ -4,9 +4,11 @@ import {WAGON_HORSE} from './wagon-horse.js';
 import {createRidingSaddle,placeRidingSaddle} from './riding-saddle.js';
 
 const COLOR_KEY='v03:stable:coat';
-// The coat a called horse comes in until the player picks one (user 2026-12-23): white for Rika, a red chestnut for the
-// two of chapter 2. A picked one is kept, and each chapter keeps its own (save-slots.js).
-export const FIRST_COAT=Object.freeze({warrior:'#ffffff',party:'#db3e00'});
+// The coat a called horse comes in until the player picks one (user 2026-12-23): white for Rika, a red one for the two of
+// chapter 2. A picked one is kept, and each chapter keeps its own (save-slots.js). The red was #db3e00 until 2026-12-30, near to
+// orange in the new land; the author left the choice within the reds to us (the same red in the stable: character-mount-page.js).
+export const FIRST_COAT=Object.freeze({warrior:'#ffffff',party:'#a62e1a'});
+const OLD_RED='#db3e00';
 // 2026-11-27: the held run (×1.35 the riding pace) and the charge (attack input)
 // are separate; the charge is at least 1.45× the full run (riding-horse.js travelSpeed).
 export const RIDING_STATS=Object.freeze({speedMultiplier:1.5,runMultiplier:1.25,gallopSpeed:15,gallopOverRun:1.45,gallopSeconds:2.4});
@@ -16,7 +18,7 @@ export function createRidingWardrobe({world,storage,owned,fieldHorse,canBorrow=(
   const coat=()=>picked??(storage?.chapter>1?FIRST_COAT.party:FIRST_COAT.warrior);
   function reload(){
     closePreview();
-    try{picked=validHorseCoat(storage.getItem(COLOR_KEY));}catch{picked=null;}
+    try{picked=validHorseCoat(storage.getItem(COLOR_KEY));if(picked===OLD_RED)picked=FIRST_COAT.party;}catch{picked=null;}
   }
   function closePreview(only=session){
     if(!only||session!==only)return;
