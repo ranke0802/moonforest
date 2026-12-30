@@ -7,7 +7,7 @@ export const WEAR=Object.freeze({
  // an upper arm lifted so far from hanging (deg), a hand so far before the hips (m) opens its half; the left one rests on the hilt with the elbow out: that is still under the cape
  lift:[30,42],ahead:[.21,.30],hilt:[52,64],rest:[10,30],
  // how quickly it opens and comes again (1/s), and how long it stays open after the arm was up (s): in a row of cuts it must not go to and fro
- quick:17,slow:7.5,wait:.80,
+ quick:17,slow:5.5,wait:.80,
  // where the front edge stands when a hand rests on the hilt (deg from the front)
  rim:[9,66],
 });

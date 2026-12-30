@@ -6,6 +6,7 @@
 //  played.scene(fn): what a scene, the saddle or the menu asks for: fn(dt, state) is called before each picture; it may set state.plain, .adapt, .skirt, .holds, .look (body.js) or leave them be.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createNewRika} from './body.js';
+import {NO_TAP,swordAtRest,tellSword} from './sword-words.js';
 import {STANCE_TIMING} from '../scabbard-stance.js';
 import {WARRIOR_SCABBARD_POLICY} from '../warrior-scabbard.js';
 import {wornSeat} from '../party/party-sword.js';
@@ -19,7 +20,6 @@ export const STROLL=Object.freeze([1.75,2.05]);
 export const SEAT=Object.freeze({out:-.004,up:0,fwd:.04,swing:-.6,splay:.205});
 const GRIP_AT=.62;// along the sword, in its own measure
 // (before the four cuts from guard to guard, longsword-review/tap-cuts.js, a tap was a clip of the fighter's and the ring had nothing of it)
-const NO_TAP=Object.freeze({active:false});
 
 export async function playNewRika({world,scene=world.scene,actor,container,sword,shield=null,get,signal=null}){
  const scab=()=>get.scabbard?.()??null;await scab()?.ready;if(signal?.aborted||scene.isDisposed)return null;
@@ -27,7 +27,7 @@ export async function playNewRika({world,scene=world.scene,actor,container,sword
  const {puppet,release}=rika,body=rika.rika,saddle=puppet.body.saddle,hips=puppet.joint('mixamorig:Hips')??puppet.joint('Hips'),spine=puppet.joint('Spine'),seat=wornSeat(SEAT);let worn=null,asks=null,disposed=false;
  const own=new Set(OWNED),has=k=>own.has(k);
  // ---- what is told (one object of each, written anew every frame)
- const told={state:'idle',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},guard:null,wasGuard:null,guardT:9,strikeT:null,ring:false,tap:false,attackT:null,drawing:null,drawT:0,inSheath:true,hilt:null,mouth:null,holds:null,yaw:0,result:null,id:undefined,tapId:undefined};
+ const told={state:'idle',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},...swordAtRest(),attackT:null,drawing:null,drawT:0,inSheath:true,hilt:null,mouth:null,holds:null,yaw:0,result:null,id:undefined,tapId:undefined};
  const mouth={p:new Vector3(),d:new Vector3()},hilt={p:new Vector3(),t:new Vector3(),on:false},hold=[false,false],on=[false,false];
  const carry={mode:null,still:true,mouth,full:true,closes:.8,rise:0,pace:0,step:null,yaw:0,lean:0,aside:0,stretch:1,rest:1,sole:false,lunge:0,hilt:null,moved:o=>{saddle.position.copyFrom(o).scaleInPlace(rika.scale/puppet.body.actor.scaling.x);}};
  const foot={bears:0,own:false,terrain:null},state={plain:false,adapt:null,footing:foot,skirt:null,hands:true,grip:false,holds:hold,on,look:null,looks:false,ground:null,now:told,carry};
@@ -40,6 +40,8 @@ export async function playNewRika({world,scene=world.scene,actor,container,sword
   spine.position.rotateByQuaternionToRef(h0,a);a.addInPlace(p0);hips.position.subtractToRef(p0,b);a.addInPlace(b.scaleInPlace(rode)).subtractInPlace(hips.position);Quaternion.InverseToRef(hips.rotationQuaternion,h1);a.rotateByQuaternionToRef(h1,spine.position);
   h1.multiplyInPlace(h0).multiplyToRef(spine.rotationQuaternion,spine.rotationQuaternion);spine.rotationQuaternion.normalize();
  }
+ // Where the hilt is, seen from her. (Out of her stand into a plain cut the right hand alone has it, until the guard is up.)
+ const grip=from=>{if(!sword)return false;const M=sword.computeWorldMatrix(true);Vector3.TransformCoordinatesFromFloatsToRef(0,GRIP_AT,0,M,hilt.p);hilt.p.subtractInPlace(from).rotateByQuaternionToRef(turned,hilt.p);hilt.p.scaleInPlace(1/rika.scale);Vector3.TransformNormalToRef(Vector3.DownReadOnly,M,hilt.t);hilt.t.normalize().rotateByQuaternionToRef(turned,hilt.t);return true;};
  // The frame of the game that has just been worked out, for her body. dt: its seconds.
  function tell(dt){
   const result=get.result(),controller=get.controller(),ls=get.longsword?.()??null,s=scab(),N=told,T=ls?.tap?.state??NO_TAP,ring=!!(ls?.holds??ls?.active),back=!!result.backpedaling,attacking=ATTACKS.has(result.state)&&!result.staggered,air=!!(result.airborne||controller.airborne),moved=get.moved?.()??0,yaw=actor.rotation.y,v=dt>0?moved/dt:0,drawing=!!s?.transitioning,draws=s?.transitionKind==='draw',sheathed=!!s?.swordInScabbard;
@@ -60,14 +62,14 @@ export async function playNewRika({world,scene=world.scene,actor,container,sword
   const shielded=!!shield&&!shield.isDisposed?.()&&shield.isEnabled()&&/LeftHand|LeftForeArm|forearm/.test(shield.parent?.name??'');hold[0]=ring||shielded;hold[1]=drawing?(draws?drawn>=.15:drawn<=.80):!sheathed;Quaternion.RotationAxisToRef(Vector3.UpReadOnly,-yaw,turned);const from=saddle.getAbsolutePosition(),n=s?.scabbardAnchor;
   if(n){n.computeWorldMatrix(true).getTranslationToRef(mouth.p);mouth.p.subtractInPlace(from).rotateByQuaternionToRef(turned,mouth.p);mouth.p.scaleInPlace(1/rika.scale);Vector3.TransformNormalToRef(Vector3.UpReadOnly,n.getWorldMatrix(),mouth.d);mouth.d.normalize().rotateByQuaternionToRef(turned,mouth.d);}
   carry.full=sheathed&&!drawing;{const has=!ring&&(drawing||!sheathed);carry.hilt=has||carry.hilt&&(after+=dt)<.25?hilt:null;if(has)after=0;hilt.on=has&&(!drawing||draws||drawn<=.80);
-   if(carry.hilt&&sword){const M=sword.computeWorldMatrix(true);Vector3.TransformCoordinatesFromFloatsToRef(0,GRIP_AT,0,M,hilt.p);hilt.p.subtractInPlace(from).rotateByQuaternionToRef(turned,hilt.p);hilt.p.scaleInPlace(1/rika.scale);Vector3.TransformNormalToRef(Vector3.DownReadOnly,M,hilt.t);hilt.t.normalize().rotateByQuaternionToRef(turned,hilt.t);}}
+   if(carry.hilt)grip(from);}
   carry.closes=carry.mode==='ease'||carry.mode==='run'||carry.mode==='air'||carry.mode==='dodge'||carry.mode==='clip'?.8:.45;
   calm=carry.sole&&sheathed&&!drawing?calm+dt:0;// how long she has stood at ease
   // ---- the words
-  {const g=T.active?T.currentGuard:ring?ls.state?.currentGuard??null:null;N.tap=!!T.active;if(T.active&&T.strikeId!==N.tapId){N.tapId=T.strikeId;N.wasGuard=T.fromGuard;N.guard=g;N.guardT=0;}else if(g!==N.guard){N.wasGuard=N.guard;N.guard=g;N.guardT=0;}else N.guardT+=dt;const id=ls?.state?.strikeId;if(id!==N.id){if(N.id!==undefined&&g&&N.guardT>0)N.strikeT=0;N.id=id;}else if(N.strikeT!=null&&(N.strikeT+=dt)>1.2)N.strikeT=null;}
+  tellSword(N,dt,{tap:T,lever:ls?.state??null,ring,raised:ls?.raised??1,cuts:!!result.cut});
   N.landed=air?0:N.landed+dt;if(result.jump?.phase==='crouch')N.landed=9;N.state=result.state;N.moving=!!result.moving;N.sprinting=!!controller.sprinting;if(dt>0)N.speed=v;N.back=back;N.strolls=strolls;N.airborne=air;N.jump=controller.jump?.view??null;N.plunge=!!result.plunge;
   N.rollT=result.state==='dodge'?Math.min(1,(result.rollTo??0)/controller.durations.dodge):null;{const r=get.roll?.()??null,c=Math.cos(yaw),q=Math.sin(yaw);if(r){N.rollWay.x=r.x*c-r.z*q;N.rollWay.z=r.x*q+r.z*c;}}
-  N.ring=ring;N.attackT=attacking&&!result.cut?Math.min(1,result.actionTime??result.progress??0):null;N.drawing=drawing?s.transitionKind:null;N.drawT=drawn;N.inSheath=sheathed;N.hilt=hilt.on?hilt:null;N.mouth=mouth;N.holds=hold;N.yaw=yaw;N.result=result;
+  N.attackT=attacking&&!result.cut?Math.min(1,result.actionTime??result.progress??0):null;N.drawing=drawing?s.transitionKind:null;N.drawT=drawn;N.inSheath=sheathed;N.hilt=hilt.on||T.active&&N.raised<.98&&grip(from)?hilt:null;N.mouth=mouth;N.holds=hold;N.yaw=yaw;N.result=result;
   // Her own stand, walk, run, guard, leap and roll have their soles on the ground; where the pose is the old Rika's alone (blows given and taken) footing.js puts them there.
   {const down=!!result.knockedDown||!!controller.dead,borrowed=!air&&!ring&&result.state!=='dodge'&&(attacking||down||!!result.staggered||!!result.groggy||carry.mode===null&&result.state!=='run'&&!back);foot.bears=borrowed?1:0;foot.own=carry.mode==='clip'&&body.real>.999;foot.terrain=result.state==='dodge'?null:world.terrain??null;state.footing=air||result.captured?null:foot;}
   state.hands=!/^dodge/.test(result.state);state.grip=ring;on[0]=ring&&!result.captured;on[1]=ring||hilt.on;

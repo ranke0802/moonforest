@@ -3,7 +3,7 @@
 // No Babylon in here: the lab runs the same file. `joints`: the names of those that count; W: their places in the world, M: the way from the bind pose there, 12 numbers for each (x y z t rows).
 export function createBody({rods,skirt,hold,joints}){
  const n=rods.length,ja=new Uint8Array(n),jb=new Uint8Array(n),A=new Float64Array(n*3),B=new Float64Array(n*3),ra=new Float64Array(n),rb=new Float64Array(n),slip=new Float64Array(n),arm=new Uint8Array(n+4),D=new Float64Array(n*3),out=new Float64Array((n+4)*4),kind=[],tipRod=[],tipAt=[];
- rods.forEach((r,i)=>{kind.push(r[0]);ja[i]=r[1];A.set(r.slice(2,5),i*3);jb[i]=r[5];B.set(r.slice(6,9),i*3);ra[i]=r[9];rb[i]=r[10];slip[i]=r[11];arm[i]=r[12];if(r[14]){D.set(r[14],i*3);out[i*4+3]=/^(trap|cap)$/.test(r[0])?.75:.35;}for(const t of r[13]){tipRod.push(i);tipAt.push(t);}});
+ rods.forEach((r,i)=>{kind.push(r[0]);ja[i]=r[1];A.set(r.slice(2,5),i*3);jb[i]=r[5];B.set(r.slice(6,9),i*3);ra[i]=r[9];rb[i]=r[10];slip[i]=r[11];arm[i]=r[0]==='foot'?6:r[12];if(r[14]){D.set(r[14],i*3);out[i*4+3]=/^(trap|cap)$/.test(r[0])?.75:.35;}for(const t of r[13]){tipRod.push(i);tipAt.push(t);}});
  const m=hold.carry.length,from=new Uint16Array(m+1),jn=[],wt=[],P=new Float64Array(m*3);hold.carry.forEach(([p,j,w],i)=>{P.set(p,i*3);jn.push(...j);wt.push(...w);from[i+1]=jn.length;});const J=Uint8Array.from(jn),Wt=Float64Array.from(wt),bound=[...new Set(jn)];
  const S0=skirt?.strips.map(s=>({ja:s[0],a:s.slice(1,4),jb:s[4],b:s.slice(5,8),c:s.slice(8,11)}));
  const put=(W,j,x,y,z,O,o)=>{O[o]=x*W[j]+y*W[j+3]+z*W[j+6]+W[j+9];O[o+1]=x*W[j+1]+y*W[j+4]+z*W[j+7]+W[j+10];O[o+2]=x*W[j+2]+y*W[j+5]+z*W[j+8]+W[j+11];};
@@ -25,6 +25,8 @@ export function createBody({rods,skirt,hold,joints}){
    if(S0){for(let q=0;q<8;q++){const t=S0[q],o=q*9;put(W,t.ja*12,t.a[0],t.a[1],t.a[2],S,o);put(W,t.jb*12,t.b[0],t.b[1],t.b[2],S,o+3);put(W,t.jb*12,t.c[0],t.c[1],t.c[2],S,o+6);}
     const h=skirt.hips*12,c=skirt.middle,x=skirt.axes;put(W,h,c[0],c[1],c[2],S,72);for(let a=0;a<3;a++)for(let e=0;e<3;e++)S[75+a*3+e]=x[a][0]*W[h+e]+x[a][1]*W[h+3+e]+x[a][2]*W[h+6+e];}
    return n;},
+  // the middle of the neck line in THIS picture
+  neck(M,o){o[0]=o[1]=o[2]=0;for(let i=0;i<C;i++){one(i,M,v,0);for(let e=0;e<3;e++)o[e]+=v[e]/C;}return o;},
   // right, left: how far that arm is lifted out of the thrown-back cape (0 … 1): then the yoke lies on the ridge of the shoulder; aim: where the rows after it lie then; shut: the yoke as it lies closed
   pins(M,out,right,left,aim,shut=null){const w=C-2;for(let i=0;i<fixed;i++){one(i,M,out,i*3);if(i>=C&&i<C+w){if(shut){const o=i*3,q=o-C*3;shut[q]=out[o];shut[q+1]=out[o+1];shut[q+2]=out[o+2];}const g=i-C<w/2?right:left;if(g>.002){one(fixed+i-C,M,v,0);const o=i*3;out[o]+=(v[0]-out[o])*g;out[o+1]+=(v[1]-out[o+1])*g;out[o+2]+=(v[2]-out[o+2])*g;}}}
    for(let i=0;i<w;i++)if((i<w/2?right:left)>.002)for(let r=1;r<hold.ridge;r++)one(fixed+w*r+i,M,aim,(w*(r-1)+i)*3);return out;}};

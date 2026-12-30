@@ -116,7 +116,7 @@ function actor({id,record,scale,height,bust=null,puff=null,fit=null,limits=null}
  const follows=source=>{if(follow?.source!==source)follow={source,from:readRig(source)},follow.retarget=createRetarget(follow.from,rig,{fit:1,hinge:api.hinge??null,grip:api.grip});return follow;};
  let fitted=false;// time standing still (the check pictures, a pause): the skirt stays as it was laid
  const heart=bust?.breathes?rig.joint('Spine2').node:null,H0=new Quaternion();// (what her breath turns the chest by moves the shirt)
- const alive=(dt,still)=>{record.living?.set({look:false,breath:mode==='clip'?1:.5,still});if(heart)H0.copyFrom(heart.rotationQuaternion);record.living?.update(dt);const breath=heart?bust.breathes(H0,heart.rotationQuaternion):0;record.cloth?.update(dt);if(dt>0||!fitted){fit?.update(dt,scale);fitted=true;}puff?.update(dt);bust?.update(dt,breath);};
+ const alive=(dt,still)=>{record.living?.set({look:false,breath:mode==='clip'?1:.5,still});if(heart)H0.copyFrom(heart.rotationQuaternion);record.living?.update(dt);const breath=heart?bust.breathes(H0,heart.rotationQuaternion):0;record.cloth?.update(dt);if(dt>0||!fitted){fit?.update(dt,scale);fitted=true;}puff?.update(dt);const N=api.now;bust?.update(dt,breath,N?.rollT!=null?1:N?.attackT!=null||N?.strikeT!=null?.4:0);};
  const api={
   // How her fingers lie round a hilt: read once from the warrior's, who has one in her hand at the start.
   closeLike(source){follows(source);readPose(follow.from);follow.retarget.fit=scale;follow.retarget.apply(1,{hands:false,dt:0});fingers[1].grip=fingers[1].row.map(r=>r.node.rotationQuaternion.clone());},get grip2(){return fingers;},

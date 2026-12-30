@@ -126,7 +126,7 @@ export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
  const ns=skin.length,sp=new Float64Array(ns*3),from=new Uint16Array(ns+1),sj=[],sw=[];skin.forEach((o,i)=>{sp[i*3]=o.x;sp[i*3+1]=o.y;sp[i*3+2]=o.z;for(let j=0;j<NJ;j++)if(o.w[j]>.02){sj.push(j);sw.push(o.w[j]);}from[i+1]=sj.length;});const bj=Uint8Array.from(sj),bw=Float64Array.from(sw);
  const r0=Float64Array.from(strips,s=>s.r0),L1=Float64Array.from(strips,s=>s.L1),L2=Float64Array.from(strips,s=>s.L2),A1=Float64Array.from(strips,s=>s.A1),A2=Float64Array.from(strips,s=>s.A2),DX=Float64Array.from(strips,s=>s.dx),DZ=Float64Array.from(strips,s=>s.dz),give=new Float64Array(N).fill(1);
  // where each half is and goes; to: where it hangs; the way of each strip's waist in the world a picture ago, and what of a blow is still to come
- const a_=Float64Array.from(A1),b_=Float64Array.from(A2),va=new Float64Array(N),vb=new Float64Array(N),toA=new Float64Array(N),toB=new Float64Array(N),fa=new Float64Array(N),fb=new Float64Array(N),capA=new Float64Array(N),capB=new Float64Array(N),wp=new Float64Array(N*3),wv=new Float64Array(N*3),wj=new Float64Array(N*3),ea=new Float64Array(N),eb=new Float64Array(N);
+ const a_=Float64Array.from(A1),b_=Float64Array.from(A2),va=new Float64Array(N),vb=new Float64Array(N),toA=new Float64Array(N),toB=new Float64Array(N),fa=new Float64Array(N),fb=new Float64Array(N),capA=new Float64Array(N),capB=new Float64Array(N),limA=new Float64Array(N).fill(1.6),limB=new Float64Array(N).fill(1.6),wp=new Float64Array(N*3),wv=new Float64Array(N*3),wj=new Float64Array(N*3),ea=new Float64Array(N),eb=new Float64Array(N);
  // two straight links hung at the waist line: at which angle they lie in each distance from it, and how far their end is. chord: laid out for all strips at the angles they have now
  const TH=new Float64Array(N*RHO),end=new Float64Array(N),pa=new Float64Array(N),pb=new Float64Array(N);
  function chord(i,a,b){const l=L1[i],c=Math.cos(b-a),n=Math.sin(b-a),sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b),o=i*RHO,L=L2[i];end[i]=Math.sqrt(l*l+L*L+2*l*L*c);let last=a;for(let k=0;k<RHO;k++){const rho=k*RSTEP;if(rho>l){let t=-l*c+Math.sqrt(Math.max(0,rho*rho-l*l*n*n));if(t>L)t=L;last=Math.atan2(l*sa+t*sb,l*ca+t*cb);}TH[o+k]=last;}}
@@ -148,9 +148,9 @@ export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
    const hem=hemAt[c]+(hemAt[c1]-hemAt[c])*k+(end[i0]-cut0[i0])*(1-t)+(end[i1]-cut0[i1])*t,past=rho-hem;if(past>.034)continue;const be=Math.atan2(u,h);if(be<-.6||be>2.1)continue;const rr=rho<hem?rho:hem,n=Math.min(RHO-1.001,rr/RSTEP),n0=Math.floor(n),q=n-n0,d0=off[c*RHO+n0]+(off[c*RHO+n0+1]-off[c*RHO+n0])*q,d1=off[c1*RHO+n0]+(off[c1*RHO+n0+1]-off[c1*RHO+n0])*q,need=be+HANG.air/rho-d0-(d1-d0)*k;
    const T0=lie(i0,rr),T1=lie(i1,rr);if(need-T0-(T1-T0)*t<-.12)continue;
    qi[asks]=i0;qt[asks]=t;qr[asks]=rr;qn[asks]=need;qf[asks]=past>.012?1-(past-.012)/.022:1;asks++;}}
- function yieldTo(){let left=1,n=0;for(;n<HANG.passes&&left>.0010;n++){left=0;if(n)for(let i=0;i<N;i++)if(pa[i]||pb[i])chord(i,a_[i],b_[i]);pa.fill(0);pb.fill(0);
-   for(let j=0;j<asks;j++){const i0=qi[j],i1=(i0+1)&7,t=qt[j],rho=qr[j],g0=rho<=L1[i0]?pa[i0]:(L1[i0]*pa[i0]+(rho-L1[i0])*pb[i0])/rho,g1=rho<=L1[i1]?pa[i1]:(L1[i1]*pa[i1]+(rho-L1[i1])*pb[i1])/rho,T0=lie(i0,rho)+g0,T1=lie(i1,rho)+g1,lack=(qn[j]-T0-(T1-T0)*t)*qf[j];if(lack<=.0012)continue;if(lack*rho>left)left=lack*rho;
-    const u0=give[i0],u1=give[i1],m=(1-t)*(1-t)*u0+t*t*u1;for(let k=0;k<2;k++){const w=k?t:1-t;if(w<.08)continue;const i=k?i1:i0,d=lack*w*(k?u1:u0)/m,a0=a_[i],b0=b_[i];let a=a0,b=b0;
+ function yieldTo(){let left=1,n=0;for(;n<HANG.passes&&left>.00012;n++){left=0;if(n)for(let i=0;i<N;i++)if(pa[i]||pb[i])chord(i,a_[i],b_[i]);pa.fill(0);pb.fill(0);
+   for(let j=0;j<asks;j++){const i0=qi[j],i1=(i0+1)&7,t=qt[j],rho=qr[j],g0=rho<=L1[i0]?pa[i0]:(L1[i0]*pa[i0]+(rho-L1[i0])*pb[i0])/rho,g1=rho<=L1[i1]?pa[i1]:(L1[i1]*pa[i1]+(rho-L1[i1])*pb[i1])/rho,T0=lie(i0,rho)+g0,T1=lie(i1,rho)+g1,lack=(qn[j]-T0-(T1-T0)*t)*qf[j]-.0010;if(lack<=0)continue;if(lack*rho>left)left=lack*rho;
+    const u0=give[i0],u1=give[i1],m=(1-t)*(1-t)*u0+t*t*u1;for(let k=0;k<2;k++){const w0_=k?t:1-t;if(w0_<.04)continue;const w=w0_*smooth01((w0_-.04)/.08),i=k?i1:i0,d=lack*w*(k?u1:u0)/m,a0=a_[i],b0=b_[i];let a=a0,b=b0;
      if(rho<=L1[i]+.012){a+=d;b+=d*.9;}else{const below=rho-L1[i],room=Math.max(0,a+HANG.flare-b),x=d*rho/(below+.02);if(x<=room)b+=x;else{const rest=d-room*(below+.02)/rho;b+=room;if(rest>0){a+=rest;b+=rest*.9;}}}
      if(a>1.95)a=1.95;if(b>2.2)b=2.2;if(b<a-.75)b=a-.75;a_[i]=a;b_[i]=b;pa[i]+=a-a0;pb[i]+=b-b0;}}}
   worst=left;}
@@ -160,12 +160,13 @@ export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
   const ux=-S[1],uy=-S[4],uz=-S[7],un=1/Math.sqrt(ux*ux+uy*uy+uz*uz),dx=ux*un,dy=uy*un,dz=uz*un;
   if(came&&dt>0){let x=H.x-came.x,y=H.y-came.y,z=H.z-came.z;if(x*x+y*y+z*z>1){x=y=z=0;live=false;}const k=un/dt,e=1-Math.exp(-dt*7),hx=(x*S[0]+y*S[1]+z*S[2])*k,hz=(x*S[6]+y*S[7]+z*S[8])*k;sx+=(clamp(hx,-7,7)-sx)*e;sz+=(clamp(hz,-7,7)-sz)*e;fell+=(clamp(-y/dt,0,4.5)-fell)*(1-Math.exp(-dt*9));}(came??=new Vector3()).copyFrom(H);if(dt>.3)live=false;
   const hangs=clamp((-dy-.15)/.5,0,1),flat=Math.max(.25,-dy);
-  for(let i=0;i<N;i++){const tip=clamp(Math.atan2(dx*DX[i]+dz*DZ[i],flat),-.9,.9)*hangs,blow=clamp(-(sx*DX[i]+sz*DZ[i])*HANG.swing,-.02,HANG.most)+fell*HANG.fall;toA[i]=A1[i]+Math.max(-.02,HANG.plumb*Math.max(0,tip)+blow);toB[i]=A2[i]+Math.max(-.05,(HANG.plumb+.2)*tip+blow*1.4);if(toB[i]<toA[i]-.45)toB[i]=toA[i]-.45;capA[i]=capB[i]=9;}
+  for(let i=0;i<N;i++){const tip=clamp(Math.atan2(dx*DX[i]+dz*DZ[i],flat),-.9,.9)*hangs,blow=clamp(-(sx*DX[i]+sz*DZ[i])*HANG.swing,-.02,HANG.most)+fell*HANG.fall;toA[i]=A1[i]+Math.max(-.02,HANG.plumb*Math.max(0,tip)+blow);toB[i]=A2[i]+Math.max(-.05,(HANG.plumb+.2)*tip+blow*1.4);if(toB[i]<toA[i]-.45)toB[i]=toA[i]-.45;capA[i]=capB[i]=1.6;}
   // ---- the sheath beside her: cloth it lies against goes in before it
   anchor??=(nodes.body?.anchor??null);
   if(anchor&&anchor.isEnabled()){anchor.getAbsolutePosition().subtractToRef(H,P);P.rotateByQuaternionToRef(ih,place);place.scaleInPlace(1/size);place.x+=hips.restP.x*unit;place.y+=hips.restP.y*unit;place.z+=hips.restP.z*unit;Vector3.TransformNormalToRef(Vector3.DownReadOnly,anchor.getWorldMatrix(),P);P.normalize().rotateByQuaternionToRef(ih,swift);
-   for(let n=0;n<=16;n++){const d=n*.028-.02,X=place.x+swift.x*d-mx,Z=place.z+swift.z*d-mz,h=waist-place.y-swift.y*d,far=Math.sqrt(X*X+Z*Z);if(far<.03)continue;let f=Math.atan2(X,Z)/(2*Math.PI)*N;if(f<0)f+=N;const i0=Math.floor(f)%N,t=f-Math.floor(f),i1=(i0+1)&7,u=far-r0[i0]-(r0[i1]-r0[i0])*t,rho=Math.sqrt(u*u+h*h),be=Math.atan2(u,h);if(rho<.05||rho>.33||be<-.2)continue;const most=be-Math.asin(Math.min(.9,HANG.sheath/rho));
-    for(let k=0;k<2;k++){const i=k?i1:i0,w=k?t:1-t;if(w<.12)continue;const v=most+(1-w)*.12;if(rho<L1[i]+.02){if(v<capA[i])capA[i]=v;}else if(v<capB[i])capB[i]=v;}}}
+   for(let n=0;n<=16;n++){const d=n*.028-.02,X=place.x+swift.x*d-mx,Z=place.z+swift.z*d-mz,h=waist-place.y-swift.y*d,far=Math.sqrt(X*X+Z*Z);if(far<.03)continue;let f=Math.atan2(X,Z)/(2*Math.PI)*N;if(f<0)f+=N;const i0=Math.floor(f)%N,t=f-Math.floor(f),i1=(i0+1)&7,u=far-r0[i0]-(r0[i1]-r0[i0])*t,rho=Math.sqrt(u*u+h*h),be=Math.atan2(u,h);if(rho<.05||rho>.36||be<-.2)continue;// (it is looked at in places a thumb apart: each lets go gently, over 1.3 radians, where it leaves a half of a strip, a strip, or the hem, so that no strip is ever let loose or taken hold of all at once)
+    const most=be-Math.asin(Math.min(.9,HANG.sheath/rho))+1.3*smooth01((rho-.33)/.03);
+    for(let k=0;k<2;k++){const i=k?i1:i0,w=k?t:1-t;if(w<.02)continue;const v=most+(1-w)*.12+1.3*smooth01((.12-w)/.10),d=(rho-L1[i]-.02)/.04,a=v+1.3*smooth01(d),b=v+1.3*smooth01(-d);if(a<capA[i])capA[i]=a;if(b<capB[i])capB[i]=b;}}}
   // ---- each half on its spring
   const start=!live;live=true;for(let i=0;i<N;i++){
    const o=i*3,px=mx+DX[i]*r0[i],pz=mz+DZ[i]*r0[i],x=px*S[0]+waist*S[3]+pz*S[6]+S[9],y=px*S[1]+waist*S[4]+pz*S[7]+S[10],z=px*S[2]+waist*S[5]+pz*S[8]+S[11];let kick=0,rise=0;
@@ -173,10 +174,10 @@ export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
    else if(dt>0){const vx=(x-wp[o])/dt,vy=(y-wp[o+1])/dt,vz=(z-wp[o+2])/dt;wp[o]=x;wp[o+1]=y;wp[o+2]=z;if(fresh){wv[o]=vx;wv[o+1]=vy;wv[o+2]=vz;}let jx=wj[o]+vx-wv[o],jy=wj[o+1]+vy-wv[o+1],jz=wj[o+2]+vz-wv[o+2];wv[o]=vx;wv[o+1]=vy;wv[o+2]=vz;const l=Math.sqrt(jx*jx+jy*jy+jz*jz);if(l>HANG.hard){const k=HANG.hard/l;jx*=k;jy*=k;jz*=k;}const g=1-Math.exp(-dt/HANG.blow);wj[o]=jx*(1-g);wj[o+1]=jy*(1-g);wj[o+2]=jz*(1-g);jx*=g;jy*=g;jz*=g;
     // outwards, and up along the hips' own upright
     const ox=DX[i]*S[0]+DZ[i]*S[6],oy=DX[i]*S[1]+DZ[i]*S[7],oz=DX[i]*S[2]+DZ[i]*S[8];kick=-(jx*ox+jy*oy+jz*oz)*un;rise=(jx*S[3]+jy*S[4]+jz*S[5])*un;}
-   const A=Math.min(toA[i],Math.max(capA[i],A1[i]-.30)),B=Math.min(toB[i],Math.max(Math.min(capB[i],capA[i]+.25),A2[i]-.45)),lies=capA[i]<toA[i]+.02||capB[i]<toB[i]+.02,q=lies?2.4:1;
-   give[i]=DX[i]>.6&&DZ[i]<.3&&(capA[i]<a_[i]+.12||capB[i]<b_[i]+.12)?HANG.give:1;/* where the sheath lies the strip before it carries the thigh */
+   const soon=start?1:1-Math.exp(-dt*24);limA[i]+=(capA[i]-limA[i])*soon;limB[i]+=(capB[i]-limB[i])*soon;const A=Math.min(toA[i],Math.max(limA[i],A1[i]-.30)),B=Math.min(toB[i],Math.max(Math.min(limB[i],limA[i]+.25),A2[i]-.45)),lies=smooth01((.06-Math.min(limA[i]-toA[i],limB[i]-toB[i]))/.06),q=1+1.4*lies;
+   give[i]=DX[i]>.6&&DZ[i]<.3?1-(1-HANG.give)*smooth01((.16-Math.min(limA[i]-a_[i],limB[i]-b_[i]))/.08):1;/* where the sheath lies the strip before it carries the thigh */
    if(start){a_[i]=A;b_[i]=B;va[i]=vb[i]=0;}else if(dt>0){rise*=HANG.sinks;va[i]+=(kick*Math.cos(a_[i])-rise*Math.sin(a_[i]))*HANG.feel[0];vb[i]+=(kick*Math.cos(b_[i])-rise*Math.sin(b_[i]))*HANG.feel[1];
-    over(HANG.hertz[0]*q,HANG.damping[0]*(lies?1.7:1),dt);let y=a_[i]-A;a_[i]=A+wave[0]*y+wave[1]*va[i];va[i]=wave[2]*y+wave[3]*va[i];over(HANG.hertz[1]*q,HANG.damping[1]*(lies?1.9:1),dt);y=b_[i]-B;b_[i]=B+wave[0]*y+wave[1]*vb[i];vb[i]=wave[2]*y+wave[3]*vb[i];
+    over(HANG.hertz[0]*q,HANG.damping[0]*(1+.7*lies),dt);let y=a_[i]-A;a_[i]=A+wave[0]*y+wave[1]*va[i];va[i]=wave[2]*y+wave[3]*va[i];over(HANG.hertz[1]*q,HANG.damping[1]*(1+.9*lies),dt);y=b_[i]-B;b_[i]=B+wave[0]*y+wave[1]*vb[i];vb[i]=wave[2]*y+wave[3]*vb[i];
     // never far inside of how it was cut, nor folded back on itself
     if(a_[i]<A1[i]-.32){a_[i]=A1[i]-.32;if(va[i]<0)va[i]=0;}if(b_[i]<a_[i]-.55){b_[i]=a_[i]-.55;if(vb[i]<va[i])vb[i]=va[i];}if(b_[i]>a_[i]+.60){b_[i]=a_[i]+.60;if(vb[i]>va[i])vb[i]=va[i];}}
    fa[i]=a_[i];fb[i]=b_[i];}
@@ -185,9 +186,9 @@ export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
   near();yieldTo();
   // what a thigh lifts takes its neighbours along a little; the far side hangs
   for(let i=0;i<N;i++){ea[i]=Math.max(0,a_[i]-fa[i]);eb[i]=Math.max(0,b_[i]-fb[i]);}
-  for(let i=0;i<N;i++){if(give[i]<1)continue;let p=0,q=0;for(let g=0;g<2;g++)for(let k=-1;k<2;k+=2){const n=(i+k*(g+1)+N)&7,m=HANG.soft[g],w=HANG.spread[g],x=ea[n]*w,y=eb[n]*w;p=Math.max(p,x<m?x:m);q=Math.max(q,y<m?y:m);}a_[i]=Math.max(a_[i],fa[i]+p);b_[i]=Math.max(b_[i],fb[i]+q);}
-  // a thigh that carried it out may throw it a little farther, and leads it back
-  if(dt>0&&!start)for(let i=0;i<N;i++){const s=strips[i];if(a_[i]>fa[i]+1e-4)va[i]=clamp((a_[i]-s.a1)/dt,-2.5,HANG.push);if(b_[i]>fb[i]+1e-4)vb[i]=clamp((b_[i]-s.b1)/dt,-2.5,HANG.push*1.2);}
+  for(let i=0;i<N;i++){const own_=(give[i]-HANG.give)/(1-HANG.give);if(own_<=0)continue;let p=0,q=0;for(let g=0;g<2;g++)for(let k=-1;k<2;k+=2){const n=(i+k*(g+1)+N)&7,m=HANG.soft[g],w=HANG.spread[g],x=ea[n]*w,y=eb[n]*w;p=Math.max(p,x<m?x:m);q=Math.max(q,y<m?y:m);}a_[i]=Math.max(a_[i],fa[i]+p*own_);b_[i]=Math.max(b_[i],fb[i]+q*own_);}
+  // what the legs set right is a change of its speed too, as far as a thigh may throw it: no threshold in it, so nothing flickers however short a picture is
+  if(dt>0&&!start)for(let i=0;i<N;i++){va[i]+=Math.min(Math.max(0,a_[i]-fa[i])/dt,Math.max(0,HANG.push-va[i]));vb[i]+=Math.min(Math.max(0,b_[i]-fb[i])/dt,Math.max(0,HANG.push*1.2-vb[i]));}
   for(let i=0;i<N;i++){const s=strips[i];s.a1=s.fa=a_[i];s.b1=s.fb=b_[i];s.left_=worst;}laid=false;
   // ---- onto the joints
   for(const s of strips){Quaternion.RotationAxisToRef(s.axis,(s.a1-s.A1)*s.sg,lean);lean.multiplyToRef(s.qa,qA);back.multiplyToRef(qA,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();s.a.markAsDirty();Quaternion.RotationAxisToRef(s.axis,(s.b1-s.A2)*s.sg,lean);lean.multiplyToRef(s.bindB,qB);Quaternion.InverseToRef(qA,q);q.multiplyToRef(qB,s.b.rotationQuaternion);s.b.rotationQuaternion.normalize();s.b.markAsDirty();}

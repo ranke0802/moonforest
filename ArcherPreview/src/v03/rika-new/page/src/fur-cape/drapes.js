@@ -4,7 +4,9 @@
 // No Babylon in here.
 export const TOP=4;// the last row that is kept with the chest
 export function createDrapes({shapes,data},C,R){
- const N=C*R*3,raw=Int16Array.from(data),S={};shapes.forEach((n,i)=>{const a=S[n]=new Float64Array(N);for(let k=0;k<N;k++)a[k]=raw[i*N+k]/10000;});
+ const N=C*R*3,raw=Int16Array.from(data),S={};shapes.forEach((n,i)=>{const a=S[n]=new Float64Array(N);for(let k=0;k<N;k++)a[k]=raw[i*N+k]/10000;
+  // thrown back it hangs free: no column's hem stands farther than 4 degrees from under the place where it leaves her
+  if(n==='open'||n==='wide')for(let c=0;c<C;c++){const p=((TOP+1)*C+c)*3,h=((R-1)*C+c)*3,x=a[h]-a[p],z=a[h+2]-a[p+2],d=Math.sqrt(x*x+z*z),most=.070*Math.abs(a[h+1]-a[p+1]);if(d<=most)continue;const k=1-most/d;for(let r=TOP+2;r<R;r++){const o=(r*C+c)*3,t=(r-TOP-1)/(R-2-TOP);a[o]-=x*k*t;a[o+2]-=z*k*t;}}});
  // which half a column belongs to: 0 right … 1 left
  const half=Float64Array.from({length:C},(_,c)=>{const t=Math.max(0,Math.min(1,(c-16)/8));return t*t*(3-2*t);}),keys=[[0,null],[.40,S.half],[.72,S.wide],[1,S.open]],w=new Float64Array(5),names=[S.shut,S.hilt,S.half,S.wide,S.open],L=new Float64Array(5),Q=new Float64Array(5);
  const shares=(k,h,o)=>{o.fill(0);let i=0;while(i<2&&k>keys[i+1][0])i++;const t=Math.max(0,Math.min(1,(k-keys[i][0])/(keys[i+1][0]-keys[i][0])));if(i===0){o[0]=(1-t)*(1-h);o[1]=(1-t)*h;}else o[1+i]=1-t;o[2+i]+=t;};

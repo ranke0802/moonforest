@@ -1244,8 +1244,9 @@ function v03ResetStage(stage){
 const playerProfile=()=>versionRoute.edition?selectV03PlayerTextures(character,engine.getCaps(),undefined,{storage:v03RawStorage,legacyStorage:equipmentStorage,search:location.search})
   :selectPlayerTextureProfile(character,engine.getCaps(),undefined,{release:versionRoute.release,desktopPreference:playerTextureSettings.value,desktopCompressedSize:versionRoute.edition?4096:8192});
 const playerManifestUrl=profile=>new URL(`${import.meta.env.BASE_URL}assets/${profile.manifest}.json`, location.href);
-// ?rika=new: the pictures of the old skin, which nobody sees then, are not asked for (v03/rika-new/old-skin.js).
-const unseenAway=()=>isV2()&&versionRoute.edition&&wantsNewRika()?{player:own=>import('./v03/rika-new/old-skin.js').then(skin=>skin.spare(own),()=>own)}:null;
+// The new Rika: the pictures of the old skin, which nobody sees under her, are not asked for (v03/rika-new/old-skin.js). Whoever played chapter 2 last goes on as Elena: everything as ever then.
+const elenaNext=()=>{try{const at='moonforest-0.4:';return JSON.parse(v03RawStorage.getItem(at+'slots:v1'))?.[v03RawStorage.getItem(at+'last-slot:v1')]?.chapter===2;}catch{return false;}};
+const unseenAway=()=>isV2()&&versionRoute.edition&&wantsNewRika()&&!elenaNext()?{player:own=>import('./v03/rika-new/old-skin.js').then(skin=>skin.spare(own),()=>own)}:null;
 // What the placed props of the map are made of, for the first download.
 const placedFiles=async()=>versionRoute.edition==='moonforest-0.4'&&fastOn('overlap')?authoredMapResources(world,{storage:journeyStorage}):[];
 // 0.4: the first map is built while its files are still coming (?fast-overlap=0: first everything is fetched, then it is built).
@@ -1326,7 +1327,7 @@ async function loadCharacter() {
     playerTextureSelection={status:'selected',...selectedProfile};
     playerTextureSettings.sync(selectedProfile);
     const manifestUrl = playerManifestUrl(selectedProfile);
-    // ?rika=new: her own files are on their way from here on (v03/rika-new/).
+    // her own files are on their way from here on at the latest (v03/rika-new/)
     const oldSkin=wantsNewRika()&&unseenAway()&&!world.v03?.laterChapter?await import('./v03/rika-new/old-skin.js').catch(()=>null):null;let bare=null;if(oldSkin)void import('./v03/rika-new/files.js').then(files=>files.openRikaFiles()).catch(()=>{});
     cameraBefore?.();cameraBefore=null;placeFirstCamera(arrival);
     loadDiagnostics.phase('download');loadMark('load:download');
@@ -1336,10 +1337,10 @@ async function loadCharacter() {
     if(isVillage()&&!villageReviewEnabled){
       const fetchFirst=begun?begun.take:(url,...rest)=>prepareStartupResources(world,url,...rest),bytes=s=>{loadingView.download(s,loadingGeneration);loadDiagnostics.download(s);},stream=s=>loadingView.stream(s);
       if(overlapStart()){
-        let tell;const told=new Promise(resolve=>{tell=resolve;}),job=fetchFirst(manifestUrl,bytes,stream,{playerFiles,placedFiles,onModelPlan:plan=>{modelBytes=plan;},onPlan:plan=>tell(plan),...unseenAway()});
+        let tell;const told=new Promise(resolve=>{tell=resolve;}),job=fetchFirst(manifestUrl,bytes,stream,{playerFiles,placedFiles,onModelPlan:plan=>{modelBytes=plan;},onPlan:plan=>tell(plan),...oldSkin?unseenAway():null});
         const plan=await Promise.race([told,job.then(player=>({player}))]);config=plan.player;
         if(plan.ready){files=plan;whole=job.then(()=>{whole=null;noteFirstFiles();loadMark('load:files');loadDiagnostics.phase('model');loadingView.preparing(undefined,loadingGeneration);if(modelBytes)loadingView.modelBytes(modelBytes,loadingGeneration);cardStep?.();cardStep=null;});whole.catch(()=>{});}
-      }else config=await fetchFirst(manifestUrl,bytes,stream,versionRoute.edition?{onModelPlan:plan=>{modelBytes=plan;},...unseenAway()}:undefined);
+      }else config=await fetchFirst(manifestUrl,bytes,stream,versionRoute.edition?{onModelPlan:plan=>{modelBytes=plan;},...oldSkin?unseenAway():null}:undefined);
     }
     else {const response=await fetch(manifestUrl,{cache:'no-cache'});if(!response.ok)throw new Error('캐릭터 설정 파일을 불러오지 못했습니다.');config=await response.json();}
     if(!whole)noteFirstFiles();if(files?.later.length)laterFiles?.addAll(files.later);
@@ -2183,7 +2184,9 @@ try {
   loadMark('engine:created');
   // The lists the first load reads, and the resource worker, are asked for while the engine and the world are being made.
   if(versionRoute.edition==='moonforest-0.4'&&fastOn('start')&&isVillage()&&!villageReviewEnabled){void initializeResourceCache();const map=mapForCharacter(character);void warmStartupLists(playerManifestUrl(playerProfile()),{village:map,ground:groundManifestOf(map)});
-    if(overlapStart())playerFiles=beginPlayerFiles(playerManifestUrl(playerProfile()),{edition:versionRoute.edition,...unseenAway()});}
+    if(overlapStart())playerFiles=beginPlayerFiles(playerManifestUrl(playerProfile()),{edition:versionRoute.edition,...unseenAway()});
+    // her own files, while the title is still up
+    if(wantsNewRika()&&unseenAway())void import('./v03/rika-new/files.js').then(files=>files.openRikaFiles()).catch(()=>{});}
   const updateGraphicsDevice=()=>{
     if(versionRoute.edition){
       const smith=versionRoute.edition==='moonforest-0.4'?smithTextureTier(engine.getCaps()):{};

@@ -15,10 +15,11 @@ H=$(cd "$(dirname "$0")" && pwd); A=$(cd "$H/../../.." && pwd); MODEL=${MODEL:-/
 KEEP=${KEEP:-/home/claude/rika-game/face}; export PACK=${PACK:-/home/claude/work/tools} KTX_CACHE=${KTX_CACHE:-/home/claude/rika-game/ktx-cache}; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$H"; mkdir -p "$KEEP"
 gate(){ local need=$1; shift; if [ -n "$GATE" ]; then "$GATE" "$need" "$@"; else "$@"; fi; }
 of(){ cat "$@" 2>/dev/null | sha256sum | cut -c1-12; }
-HEAD=$KEEP/head-$(of "$MODEL" "$PAINT" finer.py look.py ras.c).glb; FACES=$KEEP/faces-$(of "$MODEL" "$PAINT" faces.py sheet.py face.py look.py ras.c ../head2/express.py ../castfaces/softmouth.py)
+# (kept by the head alone: a new body under the same head makes neither again)
+HK=$(python3 samehead.py key "$MODEL"); HEAD=$KEEP/head-$HK-$(of "$PAINT" finer.py look.py ras.c).glb; FACES=$KEEP/faces-$HK-$(of "$PAINT" faces.py sheet.py face.py look.py ras.c ../head2/express.py ../castfaces/softmouth.py)
 if [ ! -f "$HEAD" ]; then if [ -f "$PAINT" ]; then gate 520 python3 finer.py "$MODEL" "$PAINT" "$T/head.glb"; else cp "$MODEL" "$T/head.glb"; fi; rm -f "$KEEP"/head-*.glb; mv "$T/head.glb" "$HEAD"; fi
 if [ ! -f "$FACES/faces.json" ]; then MODEL="$MODEL" PAINT="$PAINT" gate 900 python3 sheet.py "$T/faces"; rm -rf "$KEEP"/faces-*; mv "$T/faces" "$FACES"; fi
-python3 light.py "$HEAD" "$T/light.glb"
+python3 samehead.py put "$MODEL" "$HEAD" "$T/whole.glb"; python3 light.py "$T/whole.glb" "$T/light.glb"
 if [ -n "$DRAFT" ]; then node pack.mjs "$T/light.glb" "$T/body.glb" '{"draft":true}'; else gate 600 node pack.mjs "$T/light.glb" "$T/body.glb" "${PACKING:-{\"quality\":2,\"rdo\":0.8\}}"; fi
 node -e 'const fs=require("fs"),[,from,to]=process.argv,d=JSON.parse(fs.readFileSync(from)),want=["ease","walk","run","back"],list=Array.isArray(d.clips)?d.clips:Object.entries(d.clips).map(([name,c])=>({name,...c}));d.clips=list.filter(c=>want.includes(c.name));if(d.clips.length!==want.length)throw new Error("clips: "+d.clips.map(c=>c.name));fs.writeFileSync(to,JSON.stringify(d,(k,v)=>typeof v==="number"?+v.toFixed(4):v));' "$MOVES" "$T/moves.json"
 ROWS=("rika.glb=$T/body.glb" "moves.json=$T/moves.json")

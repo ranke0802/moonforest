@@ -11,7 +11,7 @@ export function createShoulderSkin({rig,table=TABLE}){
  const inv=q=>Quaternion.Inverse(q),V=()=>new Vector3(),Q=()=>new Quaternion(),back=inv(chest.restQ),n=table.centres.length,H=table.helpers,C=Float64Array.from(table.centres.flat()),K=n+5,W=table.weights.map(r=>Float64Array.from(r)),two=2*table.sigma**2;
  const ref=new Vector3(...table.ref),from=(j,g)=>new Vector3((j.restP.x-chest.restP.x)*g,j.restP.y-chest.restP.y,j.restP.z-chest.restP.z);
  const sides=['Left','Right'].map((s,i)=>{const g=i?-1:1,a=J(s+'Arm'),e=J(s+'ForeArm').restP.subtract(a.restP).normalize(),first=Q();e.x*=g;Quaternion.FromUnitVectorsToRef(e,ref,first);
-  return {g,a,e,first,un:inv(a.restQ),S0:from(a,g),roll:0,late:0,seen:false,list:H.map((h,k)=>{const j=J(NAMES[h]+(i?'R':'L'));return j?{h,k:k*6,j,share:SHARE[h],about:h==='cap'||h==='sleeve',at:from(j,g),own:h==='cap',P:V(),R:Q()}:null;}).filter(Boolean)};});
+  return {g,a,e,first,un:inv(a.restQ),S0:from(a,g),roll:0,was:0,most:9,seen:false,list:H.map((h,k)=>{const j=J(NAMES[h]+(i?'R':'L'));return j?{h,k:k*6,j,share:SHARE[h],about:h==='cap'||h==='sleeve',at:from(j,g),own:h==='cap',P:V(),R:Q()}:null;}).filter(Boolean)};});
  const q=Q(),t=Q(),r=Q(),b=Q(),s=Q(),d=V(),v=V(),w=V(),F=new Float64Array(K),Y=new Float64Array(H.length*6),mirror=(x,g)=>{if(g<0){x.y=-x.y;x.z=-x.z;}return x;};
  // a share of the swing: smooth for every way of the arm, nothing in the bind pose
  function part(o,share,out){const k=Math.min(1,4*share*(1-share))*(1-(d.x*o.e.x+d.y*o.e.y+d.z*o.e.z))*.5;v.copyFromFloats(o.e.x*(1-share)+d.x*share+ref.x*k,o.e.y*(1-share)+d.y*share+ref.y*k,o.e.z*(1-share)+d.z*share+ref.z*k).normalize();Quaternion.FromUnitVectorsToRef(ref,v,t);t.multiplyToRef(o.first,out);}
@@ -29,9 +29,10 @@ export function createShoulderSkin({rig,table=TABLE}){
   // S: the arm's socket (scapula.js); collar: the collar bone's turn, the chest standing as bound; dt: how fast the roll may change its way of counting
   update(i,S,collar,dt){
    const o=sides[i];collar.multiplyToRef(o.a.node.rotationQuaternion,q);q.multiplyToRef(o.un,b);mirror(q.copyFrom(b),o.g).normalize();let a=read(o,q);
-   // half way round there are two ways to say the same roll: it stays with the one it had until the other is clearly nearer, and goes there quickly but not at once (dt null: the same picture again)
-   if(!o.seen){o.roll=a;o.late=0;o.seen=true;}
-   else{while(a-o.roll>PI)a-=2*PI;while(a-o.roll<-PI)a+=2*PI;if(a>3.9)a-=2*PI;else if(a<-3.9)a+=2*PI;if(dt==null)o.roll=a-o.late;else{const most=dt>0?22*dt:9,by=a-o.roll;o.roll+=by>most?most:by<-most?-most:by;o.late=a-o.roll;}}
+   // half way round there are two ways to say the same roll: it stays with the one it had until the other is clearly nearer, and goes there quickly but not at once. Always counted from where it was when the last
+   // picture was drawn: the hands on the hilt may turn the arm once more in the same picture (dt null), by however much
+   if(!o.seen){o.roll=o.was=a;o.seen=true;}
+   else{if(dt!=null){o.was=o.roll;o.most=dt>0?22*dt:9;}while(a-o.was>PI)a-=2*PI;while(a-o.was<-PI)a+=2*PI;if(a>3.9)a-=2*PI;else if(a<-3.9)a+=2*PI;const by=a-o.was,m=o.most;o.roll=o.was+(by>m?m:by<-m?-m:by);}
    lay(o,S,o.roll);
    for(const h of o.list){const {j}=h;// onto its node: under the chest, the cap under the collar bone
     mirror(b.copyFrom(h.R),o.g).multiplyToRef(j.restQ,r);v.copyFrom(h.P);v.x*=o.g;

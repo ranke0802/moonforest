@@ -4,7 +4,7 @@
 // the whole arm opens at the shoulder by the few degrees it takes: the elbow never swings out for it. Before girdle and arm limits; hand-clear.js only watches afterwards.
 import {createKit,Quaternion,Vector3,D,clamp} from './motions/kit.js';
 // degrees from the plumb line: out (away from the body), ahead; turn: inwards about the bone itself (she is bound with her palms ahead: so they come to the thighs, thumbs in front); share: how much of it is laid on; most: how far the arm may open for the skirt; air: metres between skin and leather
-export const HANG=Object.freeze({share:.94,upper:{out:8,ahead:-1.5,turn:12},fore:{out:10.5,ahead:9,turn:50},hand:{out:5,ahead:13,turn:82},open:[.85,1,.6],most:12,air:.003,in:5,out:9});
+export const HANG=Object.freeze({share:.94,upper:{out:10,ahead:-1.5,turn:12},fore:{out:10.5,ahead:9,turn:50},hand:{out:5,ahead:13,turn:82},open:[.85,1,.6],most:12,air:.003,in:5,out:9});
 export function createHang({rig,root,scale=()=>1,cloth,points,spec=HANG}){
  const kit=createKit(rig),J=kit.J,w=new Vector3(),q=new Quaternion(),turn=new Quaternion(),roll=new Quaternion(),f=new Vector3(),hips=J('Hips'),unrest=Quaternion.Inverse(hips.restQ),names=['upper','fore','hand'];
  const sides=['Left','Right'].map((s,i)=>({i,g:i?-1:1,w:0,open:0,want:0,bones:[[J(s+'Arm'),J(s+'ForeArm')],[J(s+'ForeArm'),J(s+'Hand')],[J(s+'Hand'),J(s+'HandMiddle1')]].map(([j,to],n)=>({o:spec[names[n]],k:spec.open[n],j,rest:to.restP.subtract(j.restP).normalize()}))}));

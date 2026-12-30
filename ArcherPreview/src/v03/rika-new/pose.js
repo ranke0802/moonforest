@@ -19,7 +19,7 @@ export const ANKLE=Object.freeze({down:40*D,up:25*D,out:30*D});
 export const FOLDS=Object.freeze([Object.freeze([.19,.16,.97]),Object.freeze([-.20,.16,.97])]);
 
 export function createPoser(rig){
- const J=name=>rig.joint(name),joints=rig.joints,plain=joints.filter(j=>!/Hand(Thumb|Index|Middle|Ring|Pinky)\d|cloth_|Face|Eye|Jaw|^(scapula|trap|half_|delt|sleeve|pit|axfront|axrear|bust_|fold_)/i.test(j.name)),kept=plain.map(()=>new Quaternion()),hips=J('Hips'),hipsAt=new Vector3();
+ const J=name=>rig.joint(name),joints=rig.joints,plain=joints.filter(j=>!/Hand(Thumb|Index|Middle|Ring|Pinky)\d|cloth_|Face|Eye|Jaw|^(scapula|trap|half_|delt|sleeve|pit|axfront|axrear|elbow|bust_|fold_)/i.test(j.name)),kept=plain.map(()=>new Quaternion()),hips=J('Hips'),hipsAt=new Vector3();
  const limb=(side,arm)=>{const o=arm?['Arm','ForeArm','Hand','HandMiddle1']:['UpLeg','Leg','Foot','ToeBase'],[A,B,C,T]=o.map(n=>J(side+n));if(!A||!B||!C)return null;
   const la=Vector3.Distance(A.restP,B.restP),lb=Vector3.Distance(B.restP,C.restP);return {A,B,C,T,arm,la,lb,left:side==='Left'};};
  const limbs={LeftArm:limb('Left',true),RightArm:limb('Right',true),LeftUpLeg:limb('Left',false),RightUpLeg:limb('Right',false)};

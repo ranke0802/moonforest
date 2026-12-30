@@ -24,12 +24,12 @@ const MOVES=[
 ];
 function play(st,players,each,moves=MOVES){for(const [name,seconds,begin,during] of moves){for(const p of players)begin?.(p);for(let i=0,n=Math.round(seconds*60);i<n;i++){for(const p of players)during?.(p,i/60);newRikaStep(st,players,1/60,()=>each?.(name,i));}}}
 
-test('she is shown only when somebody asks: the address, then the developer setting, else the old Rika',()=>{
- const kept=store();assert.equal(readRikaLook({search:'',storage:kept}),'old');assert.equal(readRikaLook({search:'?rika=new',storage:kept}),'new');
- chooseRikaLook('new',{storage:kept});assert.equal(kept.getItem(RIKA_LOOK_KEY),'new');assert.equal(readRikaLook({search:'',storage:kept}),'new');assert.equal(readRikaLook({search:'?rika=old',storage:kept}),'old','the address goes first');
- kept.setItem(RIKA_LOOK_KEY,'something else');assert.equal(readRikaLook({search:'',storage:kept}),'old');
- assert.equal(readRikaLook({search:'?rika=neu',storage:{getItem(){throw new Error('blocked');}}}),'old','a browser that keeps nothing');
- forgetRikaLook();assert.equal(wantsNewRika(),false);
+test('she is shown unless somebody asks for the old Rika: the address, then the row in the settings (the author, 2026-12-30)',()=>{
+ const kept=store();assert.equal(readRikaLook({search:'',storage:kept}),'new');assert.equal(readRikaLook({search:'?rika=old',storage:kept}),'old');
+ chooseRikaLook('old',{storage:kept});assert.equal(kept.getItem(RIKA_LOOK_KEY),'old');assert.equal(readRikaLook({search:'',storage:kept}),'old');assert.equal(readRikaLook({search:'?rika=new',storage:kept}),'new','the address goes first');
+ kept.setItem(RIKA_LOOK_KEY,'something else');assert.equal(readRikaLook({search:'',storage:kept}),'new');
+ assert.equal(readRikaLook({search:'?rika=alt',storage:{getItem(){throw new Error('blocked');}}}),'new','a browser that keeps nothing');
+ forgetRikaLook();assert.equal(wantsNewRika(),true);
 });
 
 test('while she is off nothing of hers is loaded: only the switch and its row are part of the game',()=>{
@@ -50,8 +50,8 @@ test('the developer row: both looks, the choice is kept and said to count from t
  const {parseHTML}=await import('linkedom'),{document}=parseHTML('<html><body><div id="frame-diagnostics-options"><label>…</label></div></body></html>'),host=document.getElementById('frame-diagnostics-options');
  const before=globalThis.window;globalThis.window={localStorage:store(),location:{search:''}};forgetRikaLook();
  try{
-  const row=mountRikaLookSetting({host,t:key=>key});assert.equal(row.select.value,'old');assert.equal(mountRikaLookSetting({host,t:key=>key}),null,'once');
-  Object.defineProperty(row.select,'value',{value:'new',configurable:true});row.select.dispatchEvent(new document.defaultView.Event('change'));assert.equal(globalThis.window.localStorage.getItem(RIKA_LOOK_KEY),'new');assert.equal(row.note.textContent,'settings.rikaLookNext');assert.equal(wantsNewRika(),false,'not in the middle of a game');row.dispose();assert.equal(host.children.length,1);
+  const row=mountRikaLookSetting({host,t:key=>key});assert.equal(row.select.value,'new');assert.equal(mountRikaLookSetting({host,t:key=>key}),null,'once');
+  Object.defineProperty(row.select,'value',{value:'old',configurable:true});row.select.dispatchEvent(new document.defaultView.Event('change'));assert.equal(globalThis.window.localStorage.getItem(RIKA_LOOK_KEY),'old');assert.equal(row.note.textContent,'settings.rikaLookNext');assert.equal(wantsNewRika(),true,'not in the middle of a game');row.dispose();assert.equal(host.children.length,1);
  }finally{globalThis.window=before;forgetRikaLook();}
  for(const lang of ['ko','en','ja','vi','zh']){const s=read('v03/locales/'+lang+'.js');for(const key of ['rikaLook','rikaLookOld','rikaLookNew','rikaLookNote','rikaLookNext'])assert.ok(s.includes("'settings."+key+"'")||s.includes('"settings.'+key+'"')||new RegExp('\\b'+key+'\\b').test(s),lang+' '+key);}
 });
@@ -78,7 +78,7 @@ test('the game does not notice whom it shows: travel, blows, the blade and every
 // 17 and 70 %, ankle 7 %, wrists up to 41 degrees over). What is left of the arms' twist is the sword's: a hand that has the hilt goes where the hilt is.
 const LIMIT={wristFlex:.005,wristSide:.005,twistAtElbow:.18,twistAtWrist:.18,foreTwist:.18,elbow:.01,elbowSide:.03,clavicle:.005,knee:.01,kneeSide:.07,ankle:.04,headPitch:.02,headYaw:.005};
 test('her own joints stay what a body can do, whatever the old one does',async t=>{
- const st=newRikaStage();t.after(()=>st.release());const p=await newRikaPlayer(st,{newRika:true}),{rig,rika}=p.played.rika,rows=rig.joints.filter(j=>j.restQ&&!/cloth|puff|half_|bust|fold|scapula|trap|delt|sleeve|^pit|axfront|axrear/i.test(j.name)),index=new Map(rows.map((j,i)=>[j,i]));
+ const st=newRikaStage();t.after(()=>st.release());const p=await newRikaPlayer(st,{newRika:true}),{rig,rika}=p.played.rika,rows=rig.joints.filter(j=>j.restQ&&!/cloth|puff|half_|bust|fold|scapula|trap|delt|sleeve|^pit|axfront|axrear|^elbow[LR]$/i.test(j.name)),index=new Map(rows.map((j,i)=>[j,i]));
  const nodes=rows.map(j=>{let up=j;do up=up.parent<0?null:rig.joints[up.parent];while(up&&!index.has(up));return {name:j.name,parent:up?index.get(up):-1,bind:[...Matrix.Compose(j.node.scaling,j.restQ,j.restP).m]};}),[l,r]=rika.hinge??[],meter=createMeter(nodes,l?{flexTo:{L:l,R:r}}:{});
  const bad={};let frames=0;
  play(st,[p],(name,i)=>{const a=meter.measure(k=>rows[k].node.getWorldMatrix().m);frames++;for(const key in a){if(typeof a[key]!=='number'||/armLift|finger/.test(key))continue;const o=over(key,a[key],a),row=bad[key]??={frames:0,most:0,at:''};if(o>0)row.frames++;if(o>row.most){row.most=o;row.at=name+' '+(i/60).toFixed(2)+' s: '+a[key].toFixed(0);}}});

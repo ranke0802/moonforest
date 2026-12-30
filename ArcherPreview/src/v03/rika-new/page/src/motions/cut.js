@@ -12,6 +12,7 @@ import {WAYS} from './cut-ways.js';
 const PI=Math.PI,wrap=a=>a-2*PI*Math.round(a/(2*PI)),dot=Vector3.Dot,sub=(a,b)=>a.subtract(b),cross=Vector3.Cross,inv=q=>Quaternion.Inverse(q);
 export const CUT=Object.freeze({
  till:.42,gone:.68,tapGone:.35,// a cut: seconds after which the arms go back to the borrowed places, and are there
+ tap:[.60,.82],// the same after a cut of the tap (four from guard to guard; tools/tap-bake.mjs lays their ways)
  thrust:[.60,.86],// the same after a thrust
  elbow:34,roll:40,// how fast an elbow and a hand on the hilt go to their places (1/s)
  twist:66*D,twistMost:120*D,wrist:27*D,// the forearm's turn (asked of forearm and wrist together) and the wrist's bend that cost nothing
@@ -74,8 +75,8 @@ export function create({kit,rig}){
   const up=chest.q.multiply(inv(chest.restQ)),Hq=head.q.multiply(inv(head.restQ)),T={back:inv(up)};Hd={at:vec(head.p.add(rot(new Vector3(...CUT.head.at),Hq))),back:row(inv(Hq))};Td={at:vec(chest.p),back:row(T.back)};
   const pose=arms.map(o=>({W:o.H.p.clone(),q:o.H.q.clone(),S:o.A.p.clone(),E:o.F.p.clone(),La:Vector3.Distance(o.A.p,o.F.p),Lf:Vector3.Distance(o.F.p,o.H.p)}));for(const [i,o] of arms.entries())pose[i].least=Math.sqrt(pose[i].La**2+pose[i].Lf**2+2*pose[i].La*pose[i].Lf*Math.cos(136*D)),pose[i].g=pose[i].W.add(palm(o,pose[i].q,pose[i].La));
   // the hilt: from the left hand's hollow to the right one's, or as it is told
-  let ax=null;if(s.ring){ax=sub(pose[1].g,pose[0].g);if(ax.length()<.03)ax=null;}else if(s.hilt?.t)ax=s.hilt.t.clone();if(ax)ax.normalize();
-  for(const [i,o] of arms.entries()){const P=pose[i],holds=ax&&(s.ring||i===1);
+  const both=s.ring&&!(s.tap&&s.raised<.97);/* (out of her stand the left hand is still on its way) */let ax=null;if(both){ax=sub(pose[1].g,pose[0].g);if(ax.length()<.03)ax=null;}else if(s.hilt?.t)ax=s.hilt.t.clone();if(ax)ax.normalize();
+  for(const [i,o] of arms.entries()){const P=pose[i],holds=ax&&(both||i===1);
    const d=unit(sub(P.W,P.S),Y),side=unit(across(sub(P.E,P.S),d),Z),axis=ax??rot(o.K.h,P.q);// (side: where the borrowed elbow is)
    if(!o.pole){o.pole=rot(side,T.back);o.d=rot(d,T.back);o.ax=rot(axis,T.back);o.hand=T.back.multiply(P.q);}
    // where elbow and hand were, carried along without a turn of their own: how far that is from the borrowed ones now
@@ -85,7 +86,7 @@ export function create({kit,rig}){
    if(globalThis.RIKA_BAKE)globalThis.RIKA_BAKE.push({i,o,P,S,axis,side,d,holds,back:T.back,Hd,Td});
    const step=(gl,at,want,K)=>{// the same speed as before, from here
     const x=at-want,m=(gl.v+K*x)*dt,Ex=Math.exp(-K*dt);gl.v=(gl.v-K*m)*Ex;return want+(x+m)*Ex;};
-   let e=0,rr=0,best=0,bE=0,bR=0;const known=holds&&s.ring?wayAt(way,i,time):null;
+   let e=0,rr=0,best=0,bE=0,bR=0;const known=holds&&s.ring?wayAt(way,i,time):null;if(s.tap&&s.ring&&!holds&&!i)o.onWay=false;
    if(known){// the way that is laid for this movement; what is left of the place she came from goes out
     bE=signed(side,unit(across(rot(known[0],up),d),side),d);const m=unit(across(rot(o.K.palm,P.q),axis),side);bR=signed(m,unit(across(rot(known[1],up),axis),m),axis);
     if(o.key!==way||!o.onWay){o.dE=wrap(nowE-bE);o.dR=wrap(nowR-bR);o.se.v=o.sr.v=0;}o.key=way;o.dE=step(o.se,o.dE,0,CUT.elbow*.7);o.dR=step(o.sr,o.dR,0,CUT.elbow*.7);e=wrap(bE+o.dE);rr=wrap(bR+o.dR);
@@ -129,9 +130,9 @@ if(Math.abs(e)>1e-4||Math.abs(rr)>1e-4){kit.reach(o.s+'Arm',W,{pole,keep:false})
  const hipYaw=()=>{const f=rot(rot(Z,inv(hips.restQ)),hips.q);return Math.atan2(f.x,f.z);};
  return {rest:forget,arms,legs,debug,look:{turned,judge,V,room(h,t){Hd=h;Td=t;}},
   update(dt,s){
-   const tap=s.attackT!=null,thrusts=s.ring&&s.strikeT!=null&&s.strikeT<=s.guardT&&s.strikeT<CUT.thrust[1],cut=s.ring&&(thrusts||s.guardT<CUT.gone);past=tap||cut?0:past+dt;
+   const tap=s.attackT!=null,thrusts=s.ring&&s.strikeT!=null&&s.strikeT<=s.guardT&&s.strikeT<CUT.thrust[1],cut=s.ring&&(thrusts||s.guardT<(s.tap?CUT.tap[1]:CUT.gone));past=tap||cut?0:past+dt;
    if(!(tap||cut)&&(past>CUT.tapGone||s.ring)){if(on)forget();return;}
-   const time=thrusts?s.strikeT:s.guardT,k=tap?1:thrusts?1-smooth(...CUT.thrust,time):s.ring?1-smooth(CUT.till,CUT.gone,time):1-smooth(0,CUT.tapGone*.9,past),way=!s.ring||s.tap?null:thrusts?'thrust '+s.guard:s.wasGuard?s.wasGuard+'>'+s.guard:null;debug.w=k;debug.way=way;
+   const time=thrusts?s.strikeT:s.guardT,k=tap?1:thrusts?1-smooth(...CUT.thrust,time):s.ring?s.tap?1-smooth(...CUT.tap,time):1-smooth(CUT.till,CUT.gone,time):1-smooth(0,CUT.tapGone*.9,past),way=!s.ring?null:s.tap?s.tapFrom?s.tapFrom+'>'+s.guard+' tap':null:thrusts?'thrust '+s.guard:s.wasGuard?s.wasGuard+'>'+s.guard:null;debug.w=k;debug.way=way;
    const z=/zwerch/;spin=s.ring&&z.test(s.guard??'')&&z.test(s.wasGuard??'')&&s.guard!==s.wasGuard&&s.guardT<.5?1:0;
    if(!on)turnWas=hipYaw();
    if(!s.airborne)doLegs(dt,s,k);kit.read();doArms(dt,s,k,way,time);doHead(dt,k,s.ring);on=true;}};

@@ -12,6 +12,7 @@ import {bareModel,clothe} from './old-skin.js';
 import {createNewRika} from './body.js';
 import {SEAT} from './frame.js';
 import {createScenes} from './scenes.js';
+import {NO_TAP,swordAtRest,tellSword} from './sword-words.js';
 
 // Along the sword, in its own measure: where her right hand has it (frame.js). Farther than this in one frame (metres) she has been put somewhere else.
 // From a guard into a roll, out of it, down to the ground and up again the old pose is another one from one frame to the next (steel and cape hid it): over so many seconds this body goes from the one into the other.
@@ -28,7 +29,7 @@ export async function createDouble({world,scene=world.scene,container,root,sword
   scenes=createScenes({rig,root:body.root,scene,game:name=>by.get(name)??null,meshes:body.meshes.filter(m=>m.skeleton&&m.metadata?.moonforestOutline!==true&&!m.metadata?.skirtLining&&!m.metadata?.foldShade),fit:()=>rika.fit,fingers:()=>rika.grip2,puppet:()=>puppet,record:body.rika.record});
  scabbard?.wear?.(wornSeat(SEAT));
  const BOTH=[true,true],RIGHT=[false,true],mouth={p:new Vector3(),d:new Vector3()},hilt={p:new Vector3(),t:new Vector3(),on:true},at=new Vector3(NaN,0,0),turned=new Quaternion();
- const told={state:'idle',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},guard:null,wasGuard:null,guardT:9,strikeT:null,ring:false,attackT:null,drawing:null,drawT:0,inSheath:false,hilt:null,mouth,holds:BOTH,yaw:0,result:null,id:undefined};
+ const told={state:'idle',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},...swordAtRest(),attackT:null,drawing:null,drawT:0,inSheath:false,hilt:null,mouth,holds:BOTH,yaw:0,result:null};
  const carry={mode:null,still:true,mouth,full:false,closes:.45,rise:0,pace:0,step:null,yaw:0,lean:0,aside:0,stretch:1,rest:1,sole:false,lunge:0,hilt:null,moved:o=>{saddle.position.copyFrom(o).scaleInPlace(rika.scale/root.scaling.x);}};
  const fallen={knockedDown:true,state:'knockdown',clipTime:0},foot={bears:0,lies:false,own:false,terrain:null},state={plain:false,adapt:null,footing:foot,skirt:null,hands:true,grip:true,holds:BOTH,on:BOTH,look:null,ground:0,now:told,carry};let disposed=false,ring=false,rolls=false,lies=false,mode=null,glide=0;
  // a place, or a way, of the world as she has it: from where she stands, turned as she is
@@ -52,10 +53,10 @@ export async function createDouble({world,scene=world.scene,container,root,sword
   body,root:body.root,meshes:body.meshes,get shown(){return body.shown;},
   draw(dt,{y,state:sword2=null,roll=null,down=false,clip='knockdown',time=0,moving=false,sheathed=false}){
    if(disposed)return;const N=told,p=root.position;if(Math.hypot(p.x-at.x,p.z-at.z)>AWAY||!(at.x===at.x)){body.leave();body.rest();scenes.rest();mode=null;glide=0;}at.copyFrom(p);
-   rolls=roll!==null;lies=down;ring=!!sword2?.active&&!rolls&&!down;const g=ring?sword2.currentGuard??null:null,id=sword2?.strikeId;
-   // (as frame.js has it: a blow that leaves the guard what it was is a thrust)
-   if(g!==N.guard){N.wasGuard=N.guard;N.guard=g;N.guardT=0;}else N.guardT+=dt;if(id!==N.id){if(N.id!==undefined&&g&&N.guardT>0)N.strikeT=0;N.id=id;}else if(N.strikeT!=null&&(N.strikeT+=dt)>1.2)N.strikeT=null;
-   N.inSheath=sheathed;N.state=rolls?'dodge':down?'knockdown':'idle';N.rollT=rolls?Math.max(0,Math.min(1,roll)):null;N.ring=ring;N.moving=moving;N.yaw=carry.yaw=root.rotation.y;carry.still=!moving;N.hilt=ring?null:hilt;carry.hilt=ring?null:hilt;N.holds=state.holds=state.on=ring?BOTH:RIGHT;
+   rolls=roll!==null;lies=down;ring=!!sword2?.active&&!rolls&&!down;
+   // (state is the lever's or, while a plain cut is on, the cuts' own: tap-cuts.js)
+   const cut=ring&&'tapShare' in sword2?sword2:NO_TAP;tellSword(N,dt,{tap:cut,lever:cut.active?null:sword2,ring,raised:sword2?.weight??1,cuts:cut.mode==='lever_enter'||cut.mode==='lever_move'});
+   N.inSheath=sheathed;N.state=rolls?'dodge':down?'knockdown':'idle';N.rollT=rolls?Math.max(0,Math.min(1,roll)):null;N.moving=moving;N.yaw=carry.yaw=root.rotation.y;carry.still=!moving;N.hilt=!ring||cut.active&&N.raised<.98?hilt:null;carry.hilt=ring?null:hilt;N.holds=state.holds=state.on=ring?BOTH:RIGHT;
    fallen.state=clip;fallen.clipTime=time;N.result=down?fallen:null;foot.bears=ring||rolls?0:1;foot.terrain=rolls?null:world.terrain??null;
    state.plain=false;state.adapt=state.skirt=null;state.hands=!rolls;state.grip=ring;state.ground=y;scenes.ask(dt,state);body.take(dt,state);
   },

@@ -39,7 +39,7 @@ export const CAPE=Object.freeze({
  share:.62,air:.0075,least:.0062,sink:.05,reach:.026,most:.045,shirted:5,beside:.045,stray:.022,thin:.0145,
 });
 // joints whose skin lies under the cape or beside it
-const UNDER=/^(Spine\d?|Neck|(Left|Right)(Shoulder|Arm|ForeArm)|half_arm[LR]|scapula[LR]|trap[LR]|delt[LR]|sleeve[LR]|pit[LR]|axfront[LR]|axrear[LR]|half_fore[LR]|cloth_puff[LR]\d?|cloth_bl\d|cloth_col[LR]|cloth_lace|bust_[LR]|fold_[LR]|Hips)$/;
+const UNDER=/^(Spine\d?|Neck|(Left|Right)(Shoulder|Arm|ForeArm)|half_arm[LR]|scapula[LR]|trap[LR]|delt[LR]|sleeve[LR]|pit[LR]|axfront[LR]|axrear[LR]|half_fore[LR]|cloth_puff[LR]\d?|cloth_bl\d|cloth_col[LR]|cloth_lace|cloth_side[LR]|bust_[LR]|fold_[LR]|Hips)$/;
 const short=n=>n.replace(/^.*mixamorig:/,'');
 const shade=(nx,ny,nz,k)=>(.81+.23*clamp((nx*-.45+ny*.56+nz*-.69)*.5+.5,0,1))*k;// royal-cape-mesh.js matteFoldShade
 // a smooth line through points [t, value]

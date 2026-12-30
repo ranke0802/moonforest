@@ -11,9 +11,9 @@ import {CAPE_WIND_PRESETS} from '../cape-cloth-sim.js';
 export const CLOAKS=Object.freeze(['none','purple','fur']),CLOAK_KEY='moonforest:rika-cloak:v1';
 const NONE=Object.freeze([]),everybody=new Set(),clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;let chosen=null;
 const store=()=>{try{return (globalThis.window??globalThis).localStorage??null;}catch{return null;}};
-/** The one that is chosen: ?cloak=none|purple|fur, else what was kept, else the purple one. */
+/** The one that is chosen: ?cloak=none|purple|fur, else what was kept, else the black one with fur. */
 export function cloakChoice(){
- if(chosen===null){let said=null;try{said=new URLSearchParams((globalThis.window??globalThis).location?.search??'').get('cloak');}catch{/* no address here */}if(!CLOAKS.includes(said))try{said=store()?.getItem(CLOAK_KEY)??null;}catch{/* no memory here */}chosen=CLOAKS.includes(said)?said:'purple';}
+ if(chosen===null){let said=null;try{said=new URLSearchParams((globalThis.window??globalThis).location?.search??'').get('cloak');}catch{/* no address here */}if(!CLOAKS.includes(said))try{said=store()?.getItem(CLOAK_KEY)??null;}catch{/* no memory here */}chosen=CLOAKS.includes(said)?said:'fur';}
  return chosen;
 }
 /** Everybody who is drawn changes at once. */
@@ -21,8 +21,6 @@ export function chooseCloak(id){if(!CLOAKS.includes(id))return false;chosen=id;t
 /** Tests only: read again. */
 export const forgetCloak=()=>{chosen=null;};
 
-// How strongly the wind of the land (look/sky-light.js: 0..1 a gust) goes into the black cape, metres a second: still air, a full gust; under a roof of rock.
-export const AIR=Object.freeze({calm:.24,gust:1.5,cave:.10});
 // The purple cloth has wind by the names of cape-cloth-sim.js. On the comparison page it hangs in the light air of the village, and that is how it hangs on every map: with the wind that the old cape has on the
 // plains it stood away from a woman who only stands there. Rain brings more, still no storm.
 const CALM=CAPE_WIND_PRESETS.village,WINDS=Object.freeze({cave:CAPE_WIND_PRESETS.cave,clear:CALM,rain:Object.freeze({...CALM,windSpeed:1.7,gustiness:.42,flutterBoost:1.0})});
@@ -36,16 +34,14 @@ export function airText(fragment){
 
 export function createCloak({scene,world=null,rika,shadows=null,sheath=()=>null,sword=()=>null,ground=()=>0,rain=null}){
  const made={purple:null,fur:null},asked=new Set();let now='none',shown=true,disposed=false;
- // ---- the wind: the purple cloth knows a few kinds of weather by name (cape-cloth-sim.js), the black one asks for metres a second
- const air={id:'',heavy:1},wind=o=>{
-  const w=world?.look?.look?.ctx?.sun?.wind,cave=world?.mapId==='witch-cave'||world?.cave===true,t=w?.w??0,gust=clamp(w?.z??.12),v=(cave?AIR.cave:AIR.calm+AIR.gust*gust)*(.72+.28*Math.sin(t*.9)*Math.sin(t*.31+1))*heavy(),x=w?.x??.82,z=w?.y??.57,l=Math.sqrt(x*x+z*z)||1;
-  o.wx=x/l*v;o.wy=.05*v;o.wz=z/l*v;};
+ // ---- the wind: the purple cloth knows a few kinds of weather by name (cape-cloth-sim.js); the black one moves by her own movements alone
+ const air={id:'',heavy:1};
  const heavy=()=>scene.metadata?.wetSwing?.(rika.record.encounter.asset.skeletons?.[0])??1;
  function weather(sim){
   const state=scene.metadata?.v03Remaster,map=world?.mapId??state?.mapId??'',id=map==='witch-cave'?'cave':state?.weatherMode==='rain'||(state?.rainIntensity??0)>.25?'rain':'clear',h=heavy();
   if(id===air.id&&Math.abs(h-air.heavy)<.03)return;air.id=id;air.heavy=h;const p=WINDS[id];sim.setEnvironment({...p,windSpeed:p.windSpeed*h,flutterBoost:p.flutterBoost*h});
   }
- // ---- hour, weather, mist and rain on the black cape's paint: numbers of its four materials, written in place
+ // ---- hour, weather, mist and rain on the black cape's paint: numbers of its materials, written in place
  const tones=new Map(),from=new Vector3(),lin=v=>Math.pow(Math.max(0,v),2.2),paint={
   text(name,vertex,fragment){const [v,f]=rain?.text(name,vertex,fragment)??[vertex,fragment];return [v,airText(f)];},
   uniforms:['characterAir','fogNow',...rain?.uniforms??[]],
@@ -57,7 +53,7 @@ export function createCloak({scene,world=null,rika,shadows=null,sheath=()=>null,
  };
  const MAKE={
   async purple(){const {createCape}=await import('./page/src/cape.js');return disposed?null:createCape({scene,rika,shadows,sheath});},
-  async fur(){const [{createFurCape},{capeCoreReady,openCape}]=await Promise.all([import('./page/src/fur-cape/index.js'),import('./page/src/fur-cape/core.js')]);await capeCoreReady;return disposed?null:createFurCape({scene,rika,shadows,sheath,sword,openCore:openCape,ground,wind,paint});},
+  async fur(){const {createFurCape}=await import('./page/src/fur-cape/index.js');return disposed?null:createFurCape({scene,rika,shadows,sheath,sword,ground,paint});},
  };
  function put(id,on){const c=made[id];if(!c||c.on===on)return;c.wear(on);
   // (it is shown when paint and program are there; she may have gone out of the picture meanwhile)

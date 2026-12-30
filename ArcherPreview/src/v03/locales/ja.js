@@ -193,7 +193,7 @@ export default {
   'talk.doppelganger.master':'マスター',
   'settings.swordsmanship':'長剣の構え',
   'settings.swordsmanshipNote':'初期設定はオン。盾を外して攻撃ボタンを押したままドラッグすると八方向に構えます。オフにするとボタンは振るだけになります。',
-  'settings.rikaLook':'リカの姿（開発用）','settings.rikaLookOld':'今の姿','settings.rikaLookNew':'新しい姿','settings.rikaLookNote':'新しい姿は調整中です。変更は次回の起動から反映されます。','settings.rikaLookNext':'変更は次回の起動から反映されます。',
+  'settings.rikaLook':'リカの姿（開発用）','settings.rikaLookOld':'以前の姿','settings.rikaLookNew':'新しい姿','settings.rikaLookNote':'新しい姿は調整中です。変更は次回の起動から反映されます。','settings.rikaLookNext':'変更は次回の起動から反映されます。',
   'char.cloak':'マント','char.cloak.none':'なし','char.cloak.purple':'今までのマント','char.cloak.fur':'新しいケープ',
   'settings.playerTexture':'キャラクターのテクスチャ','settings.playerTexture2k':'2K（標準）','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K（この端末は非対応）','settings.playerTextureNote':'4Kはより鮮明ですが、ダウンロード量が増えます。変更は次回の起動から反映されます。','settings.playerTextureNext':'変更は次回の起動から反映されます。','settings.playerTextureNote4kOff':'この端末では4Kテクスチャを使えないため、2Kを使います。',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K（標準）',

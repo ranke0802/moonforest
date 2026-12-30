@@ -200,7 +200,7 @@ export default {
   'talk.doppelganger.master':'마스터',
   'settings.swordsmanship':'장검 자세',
   'settings.swordsmanshipNote':'기본 켜짐. 방패를 들지 않았을 때 공격 버튼을 누른 채 끌면 여덟 방향으로 자세를 잡습니다. 끄면 버튼은 휘두르기만 합니다.',
-  'settings.rikaLook':'리카 모습 (개발용)','settings.rikaLookOld':'지금 모습','settings.rikaLookNew':'새 모습','settings.rikaLookNote':'새 모습은 다듬는 중입니다. 바꾸면 다음 접속 때 적용됩니다.','settings.rikaLookNext':'바꾼 값은 다음 접속 때 적용됩니다.',
+  'settings.rikaLook':'리카 모습 (개발용)','settings.rikaLookOld':'예전 모습','settings.rikaLookNew':'새 모습','settings.rikaLookNote':'새 모습은 다듬는 중입니다. 바꾸면 다음 접속 때 적용됩니다.','settings.rikaLookNext':'바꾼 값은 다음 접속 때 적용됩니다.',
   'char.cloak':'망토','char.cloak.none':'없음','char.cloak.purple':'기존 망토','char.cloak.fur':'새 케이프',
   'settings.playerTexture':'캐릭터 텍스처','settings.playerTexture2k':'2K (기본)','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K (이 기기 미지원)','settings.playerTextureNote':'4K는 더 선명하고 내려받는 양이 늘어납니다. 바꾸면 다음 접속 때 적용됩니다.','settings.playerTextureNext':'바꾼 값은 다음 접속 때 적용됩니다.','settings.playerTextureNote4kOff':'이 기기는 4K 텍스처를 쓸 수 없어 2K를 씁니다.',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K (기본)',

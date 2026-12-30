@@ -218,7 +218,7 @@ export default {
   'talk.doppelganger.master':'Bậc thầy',
   'settings.swordsmanship':'Thế trường kiếm',
   'settings.swordsmanshipNote':'Mặc định bật. Khi không đeo khiên, giữ nút tấn công và kéo để vào một trong tám thế. Tắt đi thì nút chỉ chém.',
-  'settings.rikaLook':'Ngoại hình Rika (đang phát triển)','settings.rikaLookOld':'Như hiện tại','settings.rikaLookNew':'Ngoại hình mới','settings.rikaLookNote':'Ngoại hình mới vẫn đang được chỉnh sửa. Thay đổi có hiệu lực từ lần vào sau.','settings.rikaLookNext':'Thay đổi có hiệu lực từ lần vào sau.',
+  'settings.rikaLook':'Ngoại hình Rika (đang phát triển)','settings.rikaLookOld':'Như trước đây','settings.rikaLookNew':'Ngoại hình mới','settings.rikaLookNote':'Ngoại hình mới vẫn đang được chỉnh sửa. Thay đổi có hiệu lực từ lần vào sau.','settings.rikaLookNext':'Thay đổi có hiệu lực từ lần vào sau.',
   'char.cloak':'Áo choàng','char.cloak.none':'Không','char.cloak.purple':'Áo choàng cũ','char.cloak.fur':'Áo choàng mới',
   'settings.playerTexture':'Kết cấu nhân vật','settings.playerTexture2k':'2K (mặc định)','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K (thiết bị không hỗ trợ)','settings.playerTextureNote':'4K sắc nét hơn nhưng phải tải nhiều hơn. Thay đổi có hiệu lực từ lần vào sau.','settings.playerTextureNext':'Thay đổi sẽ có hiệu lực từ lần vào sau.','settings.playerTextureNote4kOff':'Thiết bị này không dùng được kết cấu 4K nên dùng 2K.',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K (mặc định)',

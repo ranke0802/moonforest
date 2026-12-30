@@ -8,14 +8,19 @@ import {BLADE,createBlade} from './scapula.js';
 import {createShoulderSkin} from './shoulder-skin.js';
 const D=Math.PI/180,clamp=(v,a,b)=>v<a?a:v>b?b:v;
 export const GIRDLE=Object.freeze({...BLADE,round:22});const BENT=Math.cos(142*D);// (as far as an elbow bends)
+// The end of her loose sleeve (joints elbowL and elbowR in the model, elbow-joint.py): it hangs as it likes while the arm is stretched; bent from the first to the second angle it is drawn in to the arm, off the elbow's point, and
+// a little up the arm, where the cloth gathers; it follows a quick elbow a moment later (soon: seconds). thin: how thick it stays, inner, up: metres towards the inner side of the bend and up the arm, all where `most` of it hangs on that joint
+export const SLEEVE=Object.freeze({bend:[30*D,95*D],thin:.74,inner:.005,up:.008,most:.55,soon:.06});
 // How high an upper arm goes in each direction, seen from the chest (degrees; 0 to the side, 90 ahead, past it across, below 0 behind her): behind her it hardly passes the hip's height. An arm
 // held up with its elbow behind the ear looks out of joint, and is. The old Rika's guards ask for that under her steel. Then the elbow comes round, hand and shoulder staying: about the line between them.
 const REACH=[[-180,45],[-135,40],[-90,58],[-45,75],[-15,102],[10,140],[30,180],[105,180],[115,158],[125,140],[140,116],[160,80],[180,45]];
 export const mayRise=az=>{for(let i=1;i<REACH.length;i++)if(az<=REACH[i][0]){const [a,x]=REACH[i-1],[b,y]=REACH[i];return x+(y-x)*(az-a)/(b-a);}return 45;};
 export function createGirdle({rig,spec=GIRDLE}){
  const J=n=>rig.joint(n),chest=J('Spine2'),inv=q=>Quaternion.Inverse(q),V3=()=>new Vector3(),Q4=()=>new Quaternion(),unrest=inv(chest.restQ);
- const sides=['Left','Right'].map((s,i)=>{const c=J(s+'Shoulder'),a=J(s+'Arm'),f=J(s+'ForeArm'),h=J(s+'Hand'),out=i?-1:1,o={i,out,c,a,f,h,half:J('half_arm'+(i?'R':'L')),fold:J('half_fore'+(i?'R':'L')),relA:inv(c.restQ).multiply(a.restQ).normalize(),relF:inv(a.restQ).multiply(f.restQ).normalize(),
-   blade:createBlade({chest,collar:c,arm:a,blade:J('scapula'+(i?'R':'L')),trap:J('trap'+(i?'R':'L')),out,spec}),get up(){return o.blade.now.up;},get fwd(){return o.blade.now.fwd;},get turn(){return o.blade.now.turn;},sw:0,vs:0,S:V3(),E:V3(),W:V3(),N:V3(),qh:Q4(),qa:Q4(),qf:Q4()};return o;});
+ const sides=['Left','Right'].map((s,i)=>{const c=J(s+'Shoulder'),a=J(s+'Arm'),f=J(s+'ForeArm'),h=J(s+'Hand'),out=i?-1:1,o={i,out,c,a,f,h,half:J('half_arm'+(i?'R':'L')),fold:J('half_fore'+(i?'R':'L')),end:J('elbow'+(i?'R':'L')),relA:inv(c.restQ).multiply(a.restQ).normalize(),relF:inv(a.restQ).multiply(f.restQ).normalize(),
+   blade:createBlade({chest,collar:c,arm:a,blade:J('scapula'+(i?'R':'L')),trap:J('trap'+(i?'R':'L')),out,spec}),get up(){return o.blade.now.up;},get fwd(){return o.blade.now.fwd;},get turn(){return o.blade.now.turn;},sw:0,vs:0,draw:-1,drawn:-1,share:1,S:V3(),E:V3(),W:V3(),N:V3(),qh:Q4(),qa:Q4(),qf:Q4()};
+  // along the upper arm (as the upper arm sees it) and along the forearm (as the forearm does); where the sleeve's end goes to when the arm is bent
+  o.alongA=f.offset.clone().normalize();o.alongF=h.offset.clone().normalize();if(o.end)o.goes=new Vector3(-out*SLEEVE.up,.17*SLEEVE.inner,.98*SLEEVE.inner).scaleInPlace(1/SLEEVE.most).applyRotationQuaternion(inv(a.restQ).multiply(o.end.restQ));return o;});
  const a=V3(),b=V3(),c=V3(),d=V3(),e=V3(),g=V3(),q=Q4(),r=Q4(),t=Q4(),u=Q4(),un=Q4();
  const put=(j,up,world)=>{Quaternion.InverseToRef(up,q);q.multiplyToRef(world,j.node.rotationQuaternion);j.node.rotationQuaternion.normalize();j.node.markAsDirty();j.q.copyFrom(world);};
  const lead=(from,to,world)=>{Quaternion.FromUnitVectorsToRef(from,to,t);t.multiplyToRef(world,r);world.copyFrom(r).normalize();};
@@ -40,7 +45,7 @@ export function createGirdle({rig,spec=GIRDLE}){
   if(s.ring&&!last.none&&g<last.guardT-1e-6){blow.t=g;blow.thrust=false;}if(k<last.strikeT-1e-6){blow.t=k;blow.thrust=true;}if(a<last.attackT-1e-6){blow.t=0;blow.thrust=false;}
   last.guardT=g;last.strikeT=k;last.attackT=a;last.none=!s.ring;
  }
- return {sides,spec,own,skin,rest(){skin?.rest();blow.t=last.guardT=last.strikeT=last.attackT=9;last.none=true;for(const o of sides){o.blade.leave();o.blade.rest();o.sw=o.vs=0;}},leave(){sides[0].blade.leave();sides[1].blade.leave();},
+ return {sides,spec,own,skin,rest(){skin?.rest();blow.t=last.guardT=last.strikeT=last.attackT=9;last.none=true;for(const o of sides){o.blade.leave();o.blade.rest();o.sw=o.vs=0;o.draw=o.drawn=-1;}},leave(){sides[0].blade.leave();sides[1].blade.leave();},
   update(dt,s=null){
    clock(dt,s);readPose(rig);chest.q.multiplyToRef(unrest,u);Quaternion.InverseToRef(u,un);
    for(let i=0;i<2;i++){const o=sides[i];
@@ -64,6 +69,9 @@ export function createGirdle({rig,spec=GIRDLE}){
   helpers(dt=null){for(let i=0;i<2;i++){const o=sides[i];
    if(skin){chest.restQ.multiplyToRef(o.c.node.rotationQuaternion,G);skin.update(i,o.blade.S,G,dt);}
    else if(o.half){Quaternion.SlerpToRef(o.relA,o.a.node.rotationQuaternion,.5,q);o.half.node.rotationQuaternion.copyFrom(q);o.half.node.markAsDirty();}
-   if(o.fold){Quaternion.SlerpToRef(o.relF,o.f.node.rotationQuaternion,.5,q);o.fold.node.rotationQuaternion.copyFrom(q);o.fold.node.markAsDirty();}}},
+   if(o.fold){Quaternion.SlerpToRef(o.relF,o.f.node.rotationQuaternion,.5,q);o.fold.node.rotationQuaternion.copyFrom(q);o.fold.node.markAsDirty();}
+   if(o.end){o.alongF.rotateByQuaternionToRef(o.f.node.rotationQuaternion,a);const [from,to]=SLEEVE.bend,t=clamp((Math.acos(clamp(Vector3.Dot(a,o.alongA),-1,1))-from)/(to-from),0,1);
+    if(dt!=null){o.drawn=o.draw;o.share=dt>0?1-Math.exp(-dt/SLEEVE.soon):1;}const k=o.draw=o.drawn<0?t*t*(3-2*t):o.drawn+(t*t*(3-2*t)-o.drawn)*o.share,s=1-k*(1-SLEEVE.thin)/SLEEVE.most,n=o.end.node;
+    n.position.copyFrom(o.end.offset);a.copyFrom(o.goes).scaleInPlace(k);n.position.addInPlace(a);n.scaling.copyFromFloats(1,s,s);n.markAsDirty();}}},
  };
 }

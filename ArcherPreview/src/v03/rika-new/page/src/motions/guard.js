@@ -78,7 +78,7 @@ export function create({kit,rig}){
  return {rest(){w=loose=bent.left=0;for(const t of trunk)t.was=t.off=null;for(const o of arms){o.was=null;o.left=0;}held=false;went=place=null;for(const o of feet)o.at=o.raw=null;},get w(){return w;},get loose(){return loose;},
   update(dt,s){
    w+=((s.ring&&!s.airborne?1:0)-w)*(1-Math.exp(-dt*FOOT.back));if(w<.004)w=0;
-   const cut=s.ring&&(s.guardT<.68||s.strikeT!=null&&s.strikeT<.78),busy=s.airborne||s.state==='dodge'||s.attackT!=null;// (cuts and thrusts have their own way over the ground: cut.js)
+   const cut=s.ring&&(s.guardT<(s.tap?.82:.68)||s.strikeT!=null&&s.strikeT<.78),busy=s.airborne||s.state==='dodge'||s.attackT!=null;// (cuts and thrusts have their own way over the ground: cut.js)
    // (s.moving is false in a guard: the ring of guards walks her itself)
    const walks=!!place&&dt>0&&(pace=Math.hypot(top.position.x-place.x,top.position.z-place.z)/dt,most=Math.max(pace,most*(1-3*dt)),pace>Math.max(.2,most*.88));(place??=new Vector3()).copyFrom(top.position);
    if(!w&&!loose&&!s.ring){for(const o of feet)o.at=o.raw=null;held=false;went=null;for(const o of arms){o.was=null;o.left=0;}return;}

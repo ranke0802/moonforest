@@ -1061,7 +1061,7 @@ export function createVillageDoppelganger({
     rivalCape?.step(dt, rival.pos.y);
     if (rivalDouble) {
       const how = rivalDoubleFrame, alive = rival.rivalLife.state === 'alive';
-      how.y = rival.pos.y; how.state = alive ? rival.state : null; how.down = !alive; how.moving = rival.walkState.blend > 0.15;
+      how.y = rival.pos.y; how.state = !alive ? null : rivalTap.state.active && !rival.state?.active ? rivalTap.state : rival.state; how.down = !alive; how.moving = rival.walkState.blend > 0.15;
       rivalDouble.draw(dt, how);
     }
 

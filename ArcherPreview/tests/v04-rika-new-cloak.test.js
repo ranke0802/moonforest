@@ -11,25 +11,26 @@ const inWindow=(window,work)=>{const before=globalThis.window;globalThis.window=
 const pause=ms=>new Promise(done=>setTimeout(done,ms)),hung=async p=>{for(let i=0;i<200&&!p.played.rika.cloak.ready;i++)await pause(10);assert.ok(p.played.rika.cloak.ready,'the cape '+cloakChoice()+' is made');};
 const steps=(st,p,seconds)=>{for(let i=0;i<seconds*60;i++)newRikaStep(st,[p]);};
 
-test('the choice: the purple cape until somebody takes another, kept from game to game',()=>{
+test('the choice: the black cape with fur until somebody takes another, kept from game to game',()=>{
  const localStorage=store(),page=search=>({localStorage,location:{search}});
- inWindow(page(''),()=>{assert.equal(cloakChoice(),'purple');assert.equal(chooseCloak('no such cape'),false);assert.equal(chooseCloak('fur'),true);assert.equal(cloakChoice(),'fur');assert.equal(localStorage.getItem(CLOAK_KEY),'fur');});
- inWindow(page(''),()=>assert.equal(cloakChoice(),'fur','the next game'));inWindow(page('?cloak=none'),()=>assert.equal(cloakChoice(),'none','the address goes first'));
- localStorage.setItem(CLOAK_KEY,'something else');inWindow(page(''),()=>assert.equal(cloakChoice(),'purple'));
- inWindow({get localStorage(){throw new Error('blocked');},location:{search:''}},()=>{assert.equal(cloakChoice(),'purple');assert.equal(chooseCloak('none'),true);assert.equal(cloakChoice(),'none','for this game');});
+ inWindow(page(''),()=>{assert.equal(cloakChoice(),'fur');assert.equal(chooseCloak('no such cape'),false);assert.equal(chooseCloak('purple'),true);assert.equal(cloakChoice(),'purple');assert.equal(localStorage.getItem(CLOAK_KEY),'purple');});
+ inWindow(page(''),()=>assert.equal(cloakChoice(),'purple','the next game'));inWindow(page('?cloak=none'),()=>assert.equal(cloakChoice(),'none','the address goes first'));
+ localStorage.setItem(CLOAK_KEY,'something else');inWindow(page(''),()=>assert.equal(cloakChoice(),'fur'));
+ inWindow({get localStorage(){throw new Error('blocked');},location:{search:''}},()=>{assert.equal(cloakChoice(),'fur');assert.equal(chooseCloak('none'),true);assert.equal(cloakChoice(),'none','for this game');});
 });
 
 test('three buttons in her window, in five languages; what is taken is marked and the picture drawn again',async()=>{
  const {parseHTML}=await import('linkedom'),{document,window}=parseHTML('<html><body><section></section></body></html>'),{mountWardrobe}=await import('../src/v03/rika-new/wardrobe.js'),host=document.querySelector('section');
  await inWindow({localStorage:store(),location:{search:''}},async()=>{
   let drawn=0;const row=mountWardrobe({host,changed:()=>drawn++,hung:async()=>{}}),pressed=()=>row.buttons.filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.cloak);
-  assert.deepEqual(row.buttons.map(b=>b.dataset.cloak),[...CLOAKS]);assert.deepEqual(pressed(),['purple']);assert.equal(document.getElementById(row.element.getAttribute('aria-labelledby'))?.tagName,'SMALL');
-  row.buttons[2].dispatchEvent(new window.Event('click'));assert.deepEqual(pressed(),['fur']);assert.equal(cloakChoice(),'fur');await pause(1);assert.equal(drawn,2,'at once, and when it hangs');});
+  assert.deepEqual(row.buttons.map(b=>b.dataset.cloak),[...CLOAKS]);assert.deepEqual(pressed(),['fur']);assert.equal(document.getElementById(row.element.getAttribute('aria-labelledby'))?.tagName,'SMALL');
+  row.buttons[1].dispatchEvent(new window.Event('click'));assert.deepEqual(pressed(),['purple']);assert.equal(cloakChoice(),'purple');await pause(1);assert.equal(drawn,2,'at once, and when it hangs');});
  for(const lang of ['ko','en','ja','vi','zh']){const {default:{ui:words}}=await import(`../src/v03/locales/${lang}.js`);for(const key of ['char.cloak',...CLOAKS.map(id=>'char.cloak.'+id)])assert.ok(words[key]?.length>1||lang==='zh'&&words[key]?.length,lang+' '+key);assert.equal(new Set(CLOAKS.map(id=>words['char.cloak.'+id])).size,3,lang);}
 });
 
-test('hour, weather and mist go over all four paints of the black cape, once',()=>{
- const source=readFileSync(new URL('../src/v03/rika-new/page/src/fur-cape/index.js',import.meta.url),'utf8'),shaders=[...source.matchAll(/const (\w+_FS)=/g)].map(m=>m[1]);assert.deepEqual(shaders,['CLOTH_FS','FUR_FS','HARE_FS','CHAIN_FS']);
+test('hour, weather and mist go over all paints of the black cape and over their lines, once',()=>{
+ // (a new paint has to be handed over too: page/src/fur-cape/, `paint`)
+ for(const [file,want] of [['index',['CLOTH_FS','HARE_FS','CHAIN_FS']],['fur-paint',['FS']],['ink',['CLOTH_FS','EDGE_FS','ONE_FS']]]){const source=readFileSync(new URL('../src/v03/rika-new/page/src/fur-cape/'+file+'.js',import.meta.url),'utf8');assert.deepEqual([...source.matchAll(/const (\w*FS)=/g)].map(m=>m[1]),want,file);assert.equal(source.match(/new ShaderMaterial\(/g).length,1,file);assert.equal(source.match(/paint\?\.text\(/g).length,1,file);assert.equal(source.match(/paint\?\.bind\(/g).length,1,file);}
  for(const line of ['void main(){vec3 c=vec3(1.);gl_FragColor=vec4(c,1.);}','void main(){gl_FragColor=vec4(mix(c,LINE,step(.5,vL)),1.);}']){const out=airText(line);assert.equal(out.match(/gl_FragColor=/g).length,1);assert.match(out,/gl_FragColor=vec4\(airy\(.+\),1\.\);\}$/);assert.ok(out.indexOf('vec3 airy')<out.indexOf('void main'));}
  assert.throws(()=>airText('void main(){gl_FragColor=c;}'),/another shader/);
 });
@@ -44,6 +45,7 @@ test('either cape lies on her and hangs, is changed in the middle of a run, and 
    assert.ok(low>.02&&low<1,`${id}: its hem is ${low.toFixed(2)} m over the ground`);assert.ok(far<1.6,`${id}: a corner is ${far.toFixed(2)} m away from her`);
    assert.ok(rika.meshes.includes(sheet),'it is one of what is drawn of her');assert.equal(sheet.metadata.hangsOn,rika.joint('Spine2'),'and rain finds her by it');
    if(id==='fur')for(const m of cloak.meshes)assert.ok(/airy\(/.test(m.material.shaderPath?.fragmentSource??m.material._shaderPath?.fragmentSource),m.name+' has the light of the hour');
+   if(id==='fur')for(const [name,word] of [['rika-fur-cape','wetC'],['rika-cape-fur','vWet']])assert.ok(cloak.meshes.find(m=>m.name===name).material.shaderPath.fragmentSource.includes(word),name+' gets wet');
   }
   chooseCloak('none');steps(st,p,.1);assert.equal(p.played.rika.cloak.meshes.length,0);p.takeOff();const now=await count();if(first)assert.deepEqual(now,first,'round '+(round+1));first??=now;
  }
