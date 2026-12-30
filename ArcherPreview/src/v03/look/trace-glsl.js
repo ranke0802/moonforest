@@ -1,6 +1,7 @@
 // What a shader has to know to show footprints (0.4, 2026-12-30). Text for the ground's own shader and for the blades of the meadow, not a second ground: no draw, no sheet over the land.
 //   vec4 lkTraceOf(vec2 xz)      once a pixel. x: how deep pressed 0..1 (1: a boot's full weight), y: the edge thrown up round it 0..1, zw: how the ground leans there (add it to the x and z of the normal)
 //   vec3 lkTraceMore             left behind by it. x: how wet the sole was (dries in half a minute), y: how wet the ground was when it was trodden, z: how much turf is pressed there, a dent without an edge (gone when the blades stand again)
+//   float lkTraceBare(float here) here: metres of snow at that very place. 1: a step goes down to the ground, 0: it stays white (THROUGH)
 //   vec4 lkTraceDeep(...)        after lkTraceOf, where snow lies: a print is a hole one looks into at an angle. What comes back is the place one really sees in it
 //   vec3 lkTraceGrass(vec2 xz)   once a blade. xy: which way it was pressed over, z: how much 0..1; it gets up again within half a minute
 // Where nobody trod it is one look into a small texture. What a sole looks like is worked out here by formula: a boot with its heel, a soft shoe, a paw, a horse's shoe, a wheel. Nothing of it is a picture, so it is sharp however near one stands.
@@ -8,6 +9,17 @@
 import {createTraceMap,PER_METRE,ACROSS,REACH,SOLE} from './trace-map.js';
 
 export const GRASS_LIES=32,SOLE_DRIES=30;
+/** Metres of snow, right where the foot comes down: up to the first the step is down to the ground and shows it, from the second on it stays white and is a hole; between them both. */
+export const THROUGH=Object.freeze([.022,.058]);
+/** How dark a hole is s metres deep: what it takes of the sun and of the sky. A shallow one has a tone of its own as well (pressed snow is greyer, and it lies in its own shade): it must be told from the snow about it at every depth. */
+export const HOLE=Object.freeze({told:.006,sun:.36,first:.42,more:6.5,sky:.18,down:4.6,most:.66});
+/** How far a step stands out from the snow about it, as a share of its brightness on the screen, where `here` metres lie: the same sums as in lkTraceBare and lkTraceDeep. For the tests: there must be no depth at which it is neither a hole nor bare
+ *  ground (the author walked over a road worn thin and left nothing: 2026-12-30, 15:36). ground: how bright wet earth is beside snow (measured: .50 on a road, .55 bare earth, .42 meadow), deep: how hard the foot came down */
+export function standsOut(here,{ground=.55,deep=.62}={}){
+ const ease=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);},bare=1-ease(THROUGH[0],THROUGH[1],here),s=here*Math.min(.92,.62+.24*deep),told=ease(0,HOLE.told,s),dim=told*Math.min(1,HOLE.first+s*HOLE.more);
+ // in the open by day the sun gives about .62 of the light on level snow, the sky the rest; what is thinner than a centimetre does not close, so the ground about it is darker as well
+ const hole=(.62*(1-HOLE.sun*dim)+.38*(1-Math.min(HOLE.most,HOLE.sky*told+s*HOLE.down)))**(1/2.2),about=ground+(1-ground)*(.55+.45*ease(0,.010,here));return Math.abs(1-(bare*ground+(1-bare)*hole)/about);
+}
 const f1=n=>Number.isInteger(n)?n+'.':String(n);
 export const TRACE_UNIFORMS=Object.freeze(['lkTraceAt','lkTraceNow']),TRACE_SAMPLERS=Object.freeze(['lkTrace']);
 export const TRACE_GLSL=(`
@@ -28,7 +40,7 @@ vec3 trSole(int kind,vec2 q,float L,float run,out float part){
   // the toes lean a little to the other foot; broadest at the ball, narrower to the tip
   float t=q.y/L+.12;q.x-=.10*L*t*max(t,0.);float slim=1.+.55*max(q.y/L-.16,0.);
   vec3 ball=trEgg(vec2((q.x+.004*L)*slim,q.y-.180*L),vec2(.196,.320)*L),heel=trEgg(q-vec2(0.,-.345*L),vec2(.140,.155)*L);
-  if(kind==${SOLE.shoe}){part=1.-.34*exp(-(q.y+.13*L)*(q.y+.13*L)/(.012*L*L));return trJoin(trJoin(ball,trEgg(q-vec2(-.020*L,-.14*L),vec2(.112,.26)*L),.05*L),heel,.05*L);}
+  if(kind==${SOLE.shoe}){part=1.-.26*exp(-(q.y+.13*L)*(q.y+.13*L)/(.012*L*L));return trJoin(trJoin(ball,trEgg(q-vec2(-.016*L,-.14*L),vec2(.138,.27)*L),.07*L),heel,.07*L);}
   // a built heel: straight in front
   float front=q.y+.232*L;if(front>heel.x)heel=vec3(front,0.,1.);
   part=ball.x<heel.x?mix(.86,1.12+.5*max(q.y/L-.15,0.),run):mix(1.,.50,run);return trLess(ball,heel);
@@ -69,6 +81,7 @@ vec4 lkTraceOf(vec2 xz){
  }
  lkTraceMore=lkTraceMore*seen;return vec4(vec2(min(press,1.),min(edge,1.))*seen,lean*seen);
 }
+float lkTraceBare(float here){return 1.-smoothstep(${f1(THROUGH[0])},${f1(THROUGH[1])},here);}
 // how deep the hole of a step goes at q, 0..1, and straight away from its edge. w: how wide its wall stands open above the sole
 vec3 trPit(int kind,vec2 q,float L,float run,float w,float rough){
  if(kind==${SOLE.wheel}){float a=abs(q.x)-.034+rough;return vec3(1.-smoothstep(-.004,w,a),sign(q.x),0.);}   // a wheel goes on: no wall between one piece of its track and the next
@@ -77,7 +90,7 @@ vec3 trPit(int kind,vec2 q,float L,float run,float w,float rough){
 // xz: a place on the snow's surface, v: to the eye, D: metres of snow there. x: how deep under the surface what one sees lies (metres), y: the sun there 0..1, z: how much of the sky is open there 0..1, w: a little wall of snow thrown up beside it 0..1.
 // lean: which way it leans there (the x and z of the normal, y being 1)
 vec4 lkTraceDeep(vec2 xz,vec3 v,float D,out vec2 lean){
- lean=vec2(0.);vec4 r=vec4(0.,1.,1.,0.);if(trIds==0u||D<.012)return r;
+ lean=vec2(0.);vec4 r=vec4(0.,1.,1.,0.);if(trIds==0u||D<.004)return r;
  vec2 crumb=texture2D(lkTile,xz*1.3+.31).gb-.5,sunWay=lkToward.xz/max(lkToward.y,.22),in_=-v.xz/max(v.y,.16);float fade=lkTraceAt.z*(1.-smoothstep(${f1(REACH-3.5)},${f1(REACH-.2)},distance(xz,lkTraceAt.xy))),rough=(texture2D(lkTile,xz*.85+.17).r-.5)*.030+crumb.x*.004;
  for(int i=0;i<3;i++){
   highp int k=int((trIds>>uint(10*i))&1023u);if(k==0)break;highp ivec2 at=ivec2((k*2)&127,128+((k*2)>>7));highp uvec4 A=texelFetch(lkTrace,at,0),B=texelFetch(lkTrace,at+ivec2(1,0),0);
@@ -94,7 +107,7 @@ vec4 lkTraceDeep(vec2 xz,vec3 v,float D,out vec2 lean){
   float t=clamp((h0-s0)/max((h0-s0)-(h1-s1),1e-4),0.,1.),s=mix(s0,s1,t);vec2 a=q+go*s;p=trPit(kind,a,L,run,w,rough);s=min(s,H);
   // the sun over its edge, and how much of the sky one sees from down there
   float near=trPit(kind,a+to*s*.45,L,run,w,rough).x*H-s*.55,far=trPit(kind,a+to*s*.9,L,run,w,rough).x*H-s*.1,lit=smoothstep(-.012,.012,min(near,far)+.004),edge=clamp((1.-p.x)*2.,0.,1.);
-  float steep=clamp(H*6.*p.x*(1.-p.x)/w,0.,2.6);lean=-(side*p.y+ahead*p.z)*steep*fade;float deep=min(1.,s*11.);r=vec4(s,mix(1.,lit,min(1.,s*60.))*(1.-.34*deep*(1.-.45*edge)),1.-min(.66,s*6.4)*(1.-.35*edge),0.);return r;
+  float steep=clamp(H*6.*p.x*(1.-p.x)/w,0.,2.6);lean=-(side*p.y+ahead*p.z)*steep*fade;float told=smoothstep(0.,${f1(HOLE.told)},s),dim=told*min(1.,${f1(HOLE.first)}+s*${f1(HOLE.more)});r=vec4(s,mix(1.,lit,min(1.,s*60.))*(1.-${f1(HOLE.sun)}*dim*(1.-.45*edge)),1.-min(${f1(HOLE.most)},${f1(HOLE.sky)}*told+s*${f1(HOLE.down)})*(1.-.35*edge),0.);return r;
  }
  return r;
 }

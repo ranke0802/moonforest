@@ -11,7 +11,7 @@ import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
-import {Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
+import {Quaternion,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {hallShape,PILLARS,STAIRS,DECK,THRONE} from './act4b-hall-shape.js';
 import {KIND,kingShape} from './act4b-king-shape.js';
 import {kingBody} from './act4b-king-body.js';
@@ -38,6 +38,8 @@ const T=THRONE,SHOTS=Object.freeze({
  above:{eye:[[1.12,T.y+3.42,T.z+2.62],[1.05,T.y+3.35,T.z+2.40]],aim:[[-2.35,2.42,2.4],[-2.30,2.36,2.4]],seconds:12,fov:.54,behind:[0,T.y+60,T.z+160],size:.05},
  finger:{eye:[[-.55,T.y+1.02,T.z-3.75],[-.48,T.y+1.06,T.z-3.50]],aim:[[.40,T.y+2.02,T.z-.60],[.40,T.y+2.02,T.z-.60]],seconds:8,fov:.44,behind:[.62,T.y+2.02,T.z-.6],size:.178},
  roll:{first:Object.freeze({shot:'finger',until:.80}),eye:[[1.12,.36,-1.36],[1.34,.40,-.66]],aim:[[.20,1.55,7],[.16,.15,.72]],from:.9,seconds:3.6,behind:[0,T.y+2.6,T.z],size:.128},
+ // Nearer, and a little from below: she has raised it before her face and laughs in tears.
+ smile:{of:'e',eye:[[-.20,-.175,.86],[-.155,-.165,.76]],aim:[[.005,-.072,.04],[.005,-.062,.04]],seconds:9,fov:.46,behind:[0,T.y+3,T.z],size:.128},
  hands:{of:'e',eye:[[-.22,-.20,1.04],[-.18,-.18,.96]],aim:[[0,-.14,.08],[0,-.14,.08]],seconds:10,behind:[0,T.y+3,T.z],size:.128},
 });
 // His paint: he himself, horns, cloth, train, throne: all of it the dark before the moon, a little of each other's colour. The last number: how much of the moon's rim it takes.
@@ -51,9 +53,12 @@ function grainOf(scene){
  const texture=new RawTexture(data,n,n,Constants.TEXTUREFORMAT_R,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);texture.wrapU=texture.wrapV=Texture.WRAP_ADDRESSMODE;texture.anisotropicFilteringLevel=4;return texture;
 }
 
+// She laughs in tears (act 'smile'): seconds, and the mouth from then on. The smile comes, breaks, comes again. SOBS: when her shoulders shake, for how long.
+const LAUGH=Object.freeze([[0,'cry'],[.45,'E'],[1.55,'pain'],[1.80,'E'],[2.75,'cry'],[3.05,'E'],[5.3,'pain'],[5.55,'E'],[8.2,'cry'],[8.5,'E']]),SOBS=Object.freeze([[.40,1.0],[1.70,1.3],[2.95,1.6],[5.45,1.4],[8.4,1.3]]);
+
 export default function make(stage){
  const made=[],own=[],lamps=new Map(),moon=new Vector3(0,.3,.95),home=new Vector3(),eyeAt=new Vector3(0,1,-9),how=new Vector4(.125,0,1,0),warm=new Vector4(0,0,0,0),who=new Array(12).fill(0),base=new Vector3(),hold=new Vector3(),wrists={left:new Vector3(),right:new Vector3()};
- let scene=null,root=null,sky=null,stone=null,floor=null,grain=null,fx=null,time=0,holds=false,based=null,hung=null;
+ let scene=null,root=null,sky=null,stone=null,floor=null,grain=null,fx=null,time=0,holds=false,raised=0,laughs=-1,based=null,hung=null;
  const keep=thing=>{made.push(thing);return thing;};
  function paint(name,vertexSource,fragmentSource,more=[],{blend=null}={}){
   const material=keep(new ShaderMaterial('v04-hall-'+name,scene,{vertexSource,fragmentSource},{attributes:['position','normal','color'],uniforms:['world','viewProjection','eye','moon','how',...more],samplers:['grain'],needAlphaBlending:blend!==null}));
@@ -80,6 +85,17 @@ export default function make(stage){
   fx=createHallFx({mesh,paint,home,sound:(name,options)=>stage.sound?.(name,options)});
   await Promise.all(root.getChildMeshes(false).map(one=>one.material.forceCompilationAsync(one).catch(error=>console.warn('[MoonForest 0.4] the hall: '+one.name,error))));
  }
+ // Turned a little after the pose stands, and turned back before the next one: what laughing in tears does to her shoulders, her breast and her head.
+ const bent=[],before=[new Quaternion(),new Quaternion(),new Quaternion(),new Quaternion()],small=new Quaternion();let mouth=null;
+ function straight(){while(bent.length){const [node,q]=bent.pop();node.rotationQuaternion?.copyFrom(q);}}
+ function turn(one,name,x,z){const node=one.rig?.find?.('mixamorig:'+name);if(!node?.rotationQuaternion||bent.length>=before.length)return;const q=before[bent.length].copyFrom(node.rotationQuaternion);bent.push([node,q]);Quaternion.RotationYawPitchRollToRef(0,x,z,small);node.rotationQuaternion.multiplyInPlace(small);node.markAsDirty?.();}
+ function laugh(one){
+  const living=one?.body?.record?.living;if(laughs<0||!one){if(mouth!==null){mouth=null;living?.say?.(null);}return;}
+  let next='cry';for(const [from,shape] of LAUGH)if(laughs>=from)next=shape;if(next!==mouth){mouth=next;living?.say?.(next,{blend:.09});}
+  let k=0;for(const [from,long] of SOBS)k=Math.max(k,span(laughs,from,from+.18)*(1-span(laughs,from+long*.6,from+long)));const beat=Math.sin(laughs*27)*k,l=one.rig?.left??1;
+  living?.shut?.(.12+.5*span(laughs,1.55,1.7)*(1-span(laughs,1.95,2.15))+.5*span(laughs,5.3,5.45)*(1-span(laughs,5.7,5.9)));
+  turn(one,'Spine1',.012*beat,0);turn(one,'LeftShoulder',0,.030*beat*l);turn(one,'RightShoulder',0,-.030*beat*l);turn(one,'Head',-.016*beat,.05*span(laughs,.3,1.8));
+ }
  const put=(from,row,out)=>out.set(from.x+row[0],from.y+row[1],from.z+row[2]);
  // Behind what the moon hangs, seen from where the shot begins.
  function hang(s){const [x,y,z]=s.behind;moon.set(home.x+x,home.y+y,home.z+z).subtractInPlace(eyeAt).normalize();how.x=s.size;}
@@ -94,30 +110,32 @@ export default function make(stage){
  function dark(){for(const list of lamps.values())for(const m of list)if(m.metadata){delete m.metadata.forgeToon;delete m.metadata.forgeLightDir;delete m.metadata.forgeHearthGlow;}lamps.clear();}
  return {
   prepare,
-  open(){if(!root)return;const at=stage.spot([0,0,0]);home.set(at.x,at.y,at.z);root.position.copyFrom(home);root.setEnabled(true);root.computeWorldMatrix(true);how.w=home.y;stone.material.setFloat('mid',home.x-.4);floor.material.setVector3('home',home);},
+  open(){const at=stage.spot([0,0,0]);home.set(at.x,at.y,at.z);if(!root)return;root.position.copyFrom(home);root.setEnabled(true);root.computeWorldMatrix(true);how.w=home.y;stone.material.setFloat('mid',home.x-.4);floor.material.setVector3('home',home);},
   shot(){based=hung=null;},
   look(asked,age,eye,aim){
-   let name=asked,t=age,s=SHOTS[name];if(!s||!root)return false;if(s.first){if(age<s.first.until){name=s.first.shot;s=SHOTS[name];t=s.seconds;}else t=age-s.first.until;}const k=span(t,s.from??0,s.seconds);
+   let name=asked,t=age,s=SHOTS[name];if(!s)return false;if(s.first){if(age<s.first.until){name=s.first.shot;s=SHOTS[name];t=s.seconds;}else t=age-s.first.until;}const k=span(t,s.from??0,s.seconds);
    // of somebody: his head as it comes to rest in the first moments of the shot, then no longer
    if(s.of){const head=headOf(s.of);if(based!==name||t<.7){if(!head)return false;if(based!==name)base.copyFrom(head);else Vector3.LerpToRef(base,head,.5,base);based=name;}}else base.copyFrom(home);
    put(base,s.eye[0],eye);if(hung!==name){hung=name;eyeAt.copyFrom(eye);hang(s);}
    eye.x+=(s.eye[1][0]-s.eye[0][0])*k;eye.y+=(s.eye[1][1]-s.eye[0][1])*k;eye.z+=(s.eye[1][2]-s.eye[0][2])*k;put(base,s.aim[0],aim);aim.x+=(s.aim[1][0]-s.aim[0][0])*k;aim.y+=(s.aim[1][1]-s.aim[0][1])*k;aim.z+=(s.aim[1][2]-s.aim[0][2])*k;
    stage.lens?.(s.fov);eyeAt.copyFrom(eye);return true;
   },
-  act(name){fx?.act(name);if(name==='hold')holds=true;else if(name==='draw'||name==='shade'||name==='flick')holds=false;},
+  act(name){fx?.act(name);if(name==='hold'){holds=true;raised=0;laughs=-1;}else if(name==='draw'||name==='shade'||name==='flick'){holds=false;raised=0;laughs=-1;}else if(name==='smile'){holds=true;laughs=0;}},
   // Her hands round the ball, before her breast (a pose with `reach:'play'`): the wrists a little under it and to its sides.
   reach(one){
    const chest=one.rig?.find?.('mixamorig:Spine2');if(!chest||one.role!=='e')return null;chest.computeWorldMatrix(true);const c=chest.absolutePosition,s=Math.sin(one.yaw),q=Math.cos(one.yaw),l=one.rig.left??1;
-   const bowed=one.pose==='bowOrb',out=bowed?.255:.235,down=bowed?.13:-.015;hold.set(c.x+s*out,c.y-down,c.z+q*out);
+   const bowed=one.pose==='bowOrb',up=ease(raised),out=bowed?.255:.235+.012*up,down=bowed?.13:-.015-.052*up;hold.set(c.x+s*out,c.y-down,c.z+q*out);
    for(let i=0;i<2;i++){const k=i?-1:1;wrists[i?'right':'left'].set(hold.x+q*l*k*.054-s*.072,hold.y-.080,hold.z-s*l*k*.054-q*.072);}return wrists;
   },
-  update(dt){time+=dt;how.y=time;fx?.carry(holds?hold:null);fx?.update(dt);},
+  // She looks at what she holds, not down at her knees; as she laughs her face comes up.
+  sees(one,out){if(one.role!=='e')return false;const s=Math.sin(one.yaw),q=Math.cos(one.yaw);const up=span(laughs,.5,2.4);out.set(one.head.x+s*.42,one.head.y-.06-.10+.19*up,one.head.z+q*.42);return true;},
+  update(dt){straight();if(laughs>=0){laughs+=dt;raised=Math.min(1,laughs/1.5);}time+=dt;how.y=time;fx?.carry(holds?hold:null);fx?.update(dt);},
   draw(){
-   if(!root)return;light();const e=stage.people.get('e'),v=stage.people.get('v');
+   if(!root)return;light();const e=stage.people.get('e'),v=stage.people.get('v');laugh(e);
    who[0]=e?e.x-home.x:0;who[1]=e?e.z-home.z:0;who[2]=1.05;who[3]=e?.34:0;who[4]=v?v.x-home.x:0;who[5]=v?v.z-home.z:0;who[6]=.95;who[7]=v?.36:0;who[8]=0;who[9]=T.z;who[10]=T.y+2.5;who[11]=1.5;/* and he, in the mirror of the floor */
    fx?.bind(warm);floor.material.setArray4('who',who);floor.material.setVector4('warm',warm);stone.material.setVector4('warm',warm);for(let i=0;i<own.length;i++){const m=own[i];m.setVector3('eye',eyeAt);m.setVector3('moon',moon);m.setVector4('how',how);}
   },
-  close(){dark();for(let i=made.length-1;i>=0;i--)made[i].dispose();made.length=own.length=0;root=sky=stone=floor=grain=fx=null;},
+  close(){straight();if(mouth!==null){mouth=null;stage.people.get('e')?.body?.record?.living?.say?.(null);}dark();for(let i=made.length-1;i>=0;i--)made[i].dispose();made.length=own.length=0;root=sky=stone=floor=grain=fx=null;},
   inspect:()=>({hall:!!root,meshes:root?.getChildMeshes(false).filter(m=>m.isEnabled()).length??0,...fx?.inspect()}),
  };
 }

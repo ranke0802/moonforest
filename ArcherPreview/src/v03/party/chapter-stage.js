@@ -135,7 +135,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  function put(at){const actor=api.getPlayer?.();if(!actor)return;const free=openSpot(api,at);actor.position.x=free.x;actor.position.z=free.z;api.world?.terrain?.place?.(actor.position);if(at.yaw!==undefined){if(actor.rotation)actor.rotation.y=at.yaw+(api.forwardYaw?.()??0);const camera=api.world?.camera;if(camera)camera.alpha=Math.atan2(-Math.cos(at.yaw),-Math.sin(at.yaw));}}
  // The hour of a scene: the game's own day and weather (remaster-theme.js), held where the story wants them.
  // A row whose weather comes on by itself, seen from the play (gentle:{seconds,wait}: how long it takes, and how long the scene waits for it),
- // and a sky that gathers before it (a step's `sky`:{after: so many of its targets done, weather, cloud, seconds}).
+ // and a sky that gathers before it (a step's `sky`:{after: so many of its targets done, weather, cloud, seconds, chat: what is said to it}).
  let comes=false,soak=0,dim=false;
  const gathered=s=>!!s?.sky&&(story.log?.snapshot?.().done.length??0)>=s.sky.after;
  let cueHour=null,cueWeather=null;
@@ -321,16 +321,28 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   if(horse)mendHorse();else if(s.type==='tend'&&s.at&&!s.sick)closed(s.at);
   if(s.type==='swap'||s.type==='tend')void later(horse?HORSE.seconds*1000:s.type==='tend'?PEOPLE*1000:900).then(()=>done(s));
  }
+ // Their horse stands where the story has left it (content.TETHER {at:['quest/step'], map, x, z, yaw}) and waits: put there once for a record that is opened in the middle of it; in play the picture before
+ // leaves it standing there (stage.js tether).
+ let hitched=null;
+ function tether(q,s,state){
+  const T=content.TETHER,on=!!T&&!!q&&!!s&&T.map===state.mapId&&T.at.includes(q.id+'/'+s.id);if(!on){hitched=null;return;}
+  if(hitched===T||!state.ready||director?.active||director?.covered)return;hitched=T;const horse=api.world?.riding;if(horse?.keep&&horse.phase==='on-foot'&&!horse.waitingAt)horse.keep(T);
+ }
  const NEXT=3.2;let nextIn=0,off=0; // seconds on the way between the two talks of a step (chatNext)
  // What was said on the way belongs to its own step. Said on a walk, it is finished first (the next scene waits: busy);
  // called out in a run or a fight, it is over with it, and never comes up again over a later picture.
  const lingers=()=>!!said&&chat?.active===true&&(said!==step?chat.id===said.chat||chat.id===said.chatNext:step.type==='scene'&&chat.id===step.chat);
- function endChat(next){if(lingers()&&((said.chatWhen??'now')==='now'||next?.map!==said.map))chat.stop();}
+ // gust {id, said}: what is said to the sky that gathers (a step's sky.chat), as soon as they have finished what they were saying; the next step's first word cuts it short, it rains by then.
+ let gust=null;
+ function endChat(next){if(gust?.said&&chat?.active&&chat.id===gust.id)chat.stop();gust=null;if(lingers()&&((said.chatWhen??'now')==='now'||next?.map!==said.map))chat.stop();}
  // Whether Elena's ribbon is on Joachim's arm yet (content.RIBBON 'quest/step'); the line in which she ties it says so itself.
  const tied=log=>{if(!content.RIBBON)return true;const [quest,step]=content.RIBBON.split('/');return log.hasReached(quest,step);};
- // Lines over the play: when the step starts, while they ride, or once they are on their way.
+ // Lines over the play: when the step starts, while they ride, once they are on their way, or with the first step into the water (chatWhen 'water'; where nobody can tell how deep it is, the old land, at the place
+ // chatAt names).
+ const wades=at=>{const p=heroAt(),land=api.world?.wading;return !!p&&!api.world?.riding?.active&&(land?.at?(land.at(p.x,p.z)?.deep??0)>.06:within(at));};
  const goes=when=>!!api.world?.riding?.active||when!=='riding';
  function stepChat(dt,s,state){
+  if(gust&&!gust.said&&chat&&!chat.active&&!story.dialogueOpen&&!director?.active){const row=lines(gust.id);gust.said=true;if(row){chat.play(gust.id,row);return;}}
   // What is said in the saddle is over with it, once its own step is.
   if(said&&said!==s&&said.chatWhen==='riding'&&chat?.active&&chat.id===said.chat&&!api.world?.riding?.active&&state.ready){if((off+=dt)>.6)chat.stop();}else off=0;
   // While something is being shown them it is not talked over (party-lessons.js waits for the talk in the same way).
@@ -339,12 +351,12 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
   if(s?.chatNext&&said===s&&saidNext!==s&&chat&&!chat.active&&lines(s.chatNext)&&!story.dialogueOpen&&!director?.active&&(api.battle?.combatCount??0)===0){
    if(moving>1.2&&goes(s.nextWhen??s.chatWhen)&&(!s.nextOn||s.nextOn===state.mapId))nextIn+=dt;if(nextIn<NEXT)return;saidNext=s;nextIn=0;chat.play(s.chatNext,lines(s.chatNext));return;
   }
-  if(!s?.chat||s.type==='numb'||!chat||said===s||chat.active||!lines(s.chat))return;
+  if(!s?.chat||s.type==='numb'||!chat||said===s||chat.active||!lines(s.chat)||s.cuts&&within(s.at))return;
   // A scene that opens where she stands already says it itself.
   if(s.type==='scene'&&s.chatWhen==='now'&&s.at&&within(s.at)){said=s;return;}
   if(s.chatWhen==='before'){if(s.map===state.mapId||(api.battle?.combatCount??0)>0||(quietFor+=dt)<1.3||story.dialogueOpen||director?.active)return;said=s;chat.play(s.chat,lines(s.chat));return;}
   const when=s.chatWhen??'now',riding=!!api.world?.riding?.active;if(story.dialogueOpen||director?.active)return;
-  if(when==='riding'&&!riding)return;if((when==='moving'||when==='riding')&&moving<2.2)return;
+  if(when==='riding'&&!riding||when==='water'&&!wades(s.chatAt))return;if((when==='moving'||when==='riding')&&moving<2.2)return;
   said=s;chat.play(s.chat,lines(s.chat));
  }
  return {
@@ -375,7 +387,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    const hands=gather.begin(member?.visual?.position??npc,member?.visual);
    if(hands){api.input?.setSuspended?.(true);const whole=await hands;if(!disposed&&!story.dialogueOpen&&!director?.active)api.input?.setSuspended?.(leaving!==null);if(!whole)return false;}
    else{const time=party.perform('Pull_Radish',{seconds:2.1,rate:1.5});sound('herb',{});await later(Math.max(500,time*900));}
-   const now=step?.sky;if(now&&!dim&&story.log?.step?.()===step&&story.log.snapshot().done.length+1>=now.after){dim=true;paintSky(false);}}return true;},
+   const now=step?.sky;if(now&&!dim&&story.log?.step?.()===step&&story.log.snapshot().done.length+1>=now.after){dim=true;paintSky(false);gust=now.chat?{id:now.chat,said:false}:null;}}return true;},
   // map: where a trip is arriving, its cover still up. Who is wanted there is built with the rest.
   sync(map=null){
    // The trip to the title comes through here too: nobody is wanted there, and the record starts anew.
@@ -411,6 +423,9 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(q&&s&&content.HUSH)for(let i=0;i<content.HUSH.length;i++){const calm=content.HUSH[i];if(calm.map===state.mapId&&calm.at.includes(q.id+'/'+s.id))emptied(calm,!!raid);}
    if(!leaving&&s?.chatWhen==='before'&&s.carry&&sent!==s&&s.map!==state.mapId&&state.ready&&director?.open&&!parting(s,state.mapId)){sent=s;void setOut(s,true);}
    if(said===s&&s?.chatWhen==='before'&&s.map===state.mapId&&chat?.active&&chat.id===s.chat)chat.stop();
+   // They come to where the picture begins (cuts): nobody talks on over it.
+   if(s?.cuts&&s.map===state.mapId&&chat?.active&&within(s.at))chat.stop();
+   tether(q,s,state);
    if(swing)stepSwing(dt);if(leaving)stepTrip(dt,s,state);
    if(bed)bed.update();director?.update(dt);hush(director?.active===true);chat?.update(dt,story.dialogueOpen||!state.ready);
    if(s?.lead||guide.member)guide.update(dt,s,state.mapId,state.ready&&!story.dialogueOpen&&!story.sceneActive&&director?.active!==true);stepChat(dt,s,state);

@@ -175,7 +175,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{if(next===2)save.journey.setItem(elenaPhaseKey,'2');else save.journey.removeItem(elenaPhaseKey);}catch{/* kept in memory */}
  }
  // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
- const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood);gather?.line(index,said.who);if(index===1&&comer)withTalk();shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},running:()=>told?.stage?.showing!==false,onBefore:before=>{const stage=told?.stage;if(!stage?.active)return false;stage.line({cue:before});return true;},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
+ const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood,told?.stage?.idOf?.(said.cue?.by));gather?.line(index,said.who);if(index===1&&comer)withTalk();shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},running:()=>told?.stage?.showing!==false,onBefore:before=>{const stage=told?.stage;if(!stage?.active)return false;stage.line({cue:before});return true;},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
  // Warm the art cache through dialogue.warm() so decodedArts stays populated before the first line.
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
  // "Skip" on a wagon scene that was watched to its end before: the opening below, and told scenes whose step says so (QUESTS skip).
@@ -2207,9 +2207,9 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   const own=content.PARTY?null:api.world?.heroLife,on=!content.PARTY&&(!!inPicture()||own?.awake===true);if(on)void heroLids();lids.made?.update(dt,on,scene.active&&scene.sleeping&&scene.doze>.35,own?.awake?own.lids:0,own?.awake?own.living:null);
  }
  // Whoever says a line moves the mouth as long as it takes to say it (cast-life.js), or until the next line; whoever spoke before is silent. mood: the face for it (chapter1.js).
- function speaks(who,text,mood=null){
+ function speaks(who,text,mood=null,id=null){
   let one=null;const me=api.getPlayer?.()?.position;let least=Infinity;
-  for(const member of cast){if(member.npc.name!==who||!member.visual?.speak)continue;const at=member.visual.position??member,far=me?(at.x-me.x)**2+(at.z-me.z)**2:0;if(far<least){least=far;one=member;}}
+  for(const member of cast){if(member.npc.name!==who||id&&member.npc.id!==id||!member.visual?.speak)continue;const at=member.visual.position??member,far=me?(at.x-me.x)**2+(at.z-me.z)**2:0;if(far<least){least=far;one=member;}}
   for(const member of cast)if(member!==one)member.visual?.speak?.(0);
   const seconds=text?speakingMs(text)/1000:0;one?.visual.speak(seconds,mood,text);told?.party?.speak?.(who,seconds,text);
   // The saint of the cave has a face of her own in 0.4 (fallen-boss.js).
@@ -2607,6 +2607,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    replaying=replay;onChapterEnd=onComplete;recordKey=key??null;if(fresh)told?.fresh?.(recordKey);const settle=!replay&&api.settleQuest?settleQuest:null;
    log=createQuestLog({quests:content.QUESTS,storage:save.journey,key,settle});
    if(fresh||!log.load())log.reset();
+   // A step may have got a picture it begins with after this record was written (QUESTS opens: that scene's step): nothing of the step is done yet, and it has never been seen here, so it begins with it.
+   else{const now=log.step(),first=now?.opens?log.quest().steps.find(row=>row.id===now.opens):null;if(first&&sceneSkip.knows&&!sceneSkip.seen(first.scene)&&!log.snapshot().done.length)log.back(first.id);}
    // Errands and greetings follow the same record (a replay keeps its own under its key).
    errands=createErrandLog({errands:content.ERRANDS??[],storage:save.journey,key:key?key+':errands':undefined,settle});
    if(fresh||!errands.load())errands.reset();

@@ -280,6 +280,8 @@ function evalGuardPose(fromId, toId, trSpec, phase, mode, leverNx, leverNy, hold
     const from = departSample ? Math.max(departSample.sinks, departSample.leaves) : GUARDS[fromId]?.rest ? 1 : 0, bitten = tr.isStrike ? tr.activeWindow?.[1] ?? 0.74 : 0;
     if (from > 0) out.leaves = from * (1 - (tr.keys ? tapGone(p, 0.2) : smooth(!tr.isStrike && tr.arcStyle === 'direct' ? p : p / (tr.blowBack ? 0.09 : 0.20))));// (thrown back over the shoulder it is out of there at once)
     if (out.sinks) out.sinks = LATER.test(tr.arcStyle) ? 0 : smooth((p - bitten) / Math.max(0.1, 1 - bitten));
+    // (A blow into such a guard passes the belly a finger's breadth farther out: for the hand on the pommel.)
+    if (GUARDS[toId]?.rest && tr.isStrike) out.gFwd += 0.012 * Math.sin(Math.PI * clamp01((p - bitten + 0.08) / (1.08 - bitten))) ** 2;
   }
   turnBlade(fromId, toId, tr, p, held, departSample, out);
   if (tr.first && departSample && p < TAP_LATE && !held) tapOver(fromId, toId, tr, p, departSample, out);

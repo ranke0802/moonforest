@@ -122,7 +122,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   // A URL-only comparison: no horse load, listeners or reads/writes to the player's save.
   if(!enabled){
     const noop=()=>{};
-    return {owned:false,root:null,crew:null,offer:()=>false,grant:noop,withhold:noop,reload:noop,leave:noop,beginTravel:noop,finishTravel:noop,updateAvailability:noop,afterMove:noop,active:false,phase:'on-foot',
+    return {owned:false,root:null,crew:null,offer:()=>false,grant:noop,withhold:noop,keep:noop,reload:noop,leave:noop,beginTravel:noop,finishTravel:noop,updateAvailability:noop,afterMove:noop,active:false,phase:'on-foot',
       inspect:()=>({state:'disabled',mounts:0,gait:null}),dispose:noop};
   }
   const doc = root.ownerDocument;
@@ -165,7 +165,8 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   let crew=null;const focus=new Vector3();
   // Where it waits for them, or null: {actor, x, z, yaw, reins}. far: metres they may go before it leaves.
   // They are done and walk on, or stay about: it goes its own way (user 2026-12-29: "그렇게 내린 말은 안사라짐"; until then it stood within 13 m for as long as they liked).
-  let stays=null,stood=0;const WAIT_FAR=6.5,WAIT_LONG=14;
+  // kept: the story has it wait (keep): not so soon.
+  let stays=null,stood=0;const WAIT_FAR=6.5,WAIT_LONG=14,KEPT_FAR=55;
   let whistleRig=null, whistleTime=0, route=null, departRoute=null, savedPrograms=false, turning=null;
   const transferring=()=>phase==='mounting'||phase==='dismounting';
   const locksRider=()=>phase==='approaching'||transferring();
@@ -260,7 +261,22 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       for(const mesh of one.horse.root.getChildMeshes(false))mesh.metadata={...mesh.metadata,scenery:true};
       const seat=createRidingSaddle(one.horse.root);placeRidingSaddle(one.horse,seat,stillAt,stillInverse);
       const chest=one.horse.root.getChildTransformNodes(false,node=>node.name==='chest')[0];if(chest){chest.computeWorldMatrix(true);seat.computeWorldMatrix(true);seat.setParent(chest);}
+      one.at={x:at.x,z:at.z,yaw:at.yaw};one.seat=seat;one.horse.graze?.(at.drinks===true);if(one.kept)hitch(one);
     }).catch(error=>console.warn('[MoonForest 0.4] standing horse unavailable',error));
+  }
+  // The horse of a told picture does not go with it (chapter 2, by the stream: they wade over, it stands on the near bank with its nose in the water): from now on it waits for them as one does that they
+  // have got off (stays), however long, until they get on (board), go out of sight of it or somebody strikes at them. at: put one there (a record that is opened in the middle of it).
+  function keep(at=null){
+    if(at){if(phase!=='on-foot')return;stand(at);}
+    const one=still;if(!one)return;one.kept=true;if(one.seat)hitch(one);
+  }
+  function hitch(one){
+    const actor=player();if(still!==one)return;if(!actor||phase!=='on-foot'||travellingTo||!partner()){unstand();return;}
+    still=null;++generation;horse=one.horse;saddle=one.seat;saddle.setParent(horse.root);mountMap=world.mapId;clip='Horse_Idle';available=true;
+    updateReins=createRidingReins(horse.root,actor,saddle.material);trail=createRidingGallopTrail(horse.root);if(world.scene)chargeFx=makeChargeFx({scene:world.scene,camera:()=>world.camera??world.scene.activeCamera,root});
+    if(world.scene&&!poseObserver)poseObserver=world.scene.onBeforeRenderObservable.add(drawMountedPose);
+    departRoute=planHorseDeparture(world,one.at,one.at.yaw)??{stationary:true,start:{x:one.at.x,z:one.at.z},heading:one.at.yaw};
+    stays={actor,...one.at,reins:updateReins,kept:true};updateReins=null;stood=0;phase='waiting';display();
   }
   function reload() {
     leave();
@@ -317,14 +333,14 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
   function lands(on){const done=landed;landed=null;done?.(on);}
   // It has stood there long enough, or somebody strikes at them: it goes its way.
   function sendOff(){
-    if(phase!=='waiting')return;stays=null;phase='departing';travel=startHorseTravel(horse,departRoute,{departing:true,saddle});
+    if(phase!=='waiting')return;stays=null;horse.graze?.(false);phase='departing';travel=startHorseTravel(horse,departRoute,{departing:true,saddle});
     clip=departRoute.stationary?'Horse_Idle':'Horse_Gallop';display();
   }
   // Back on the horse that waits: they walk to it, nobody whistles.
   function board(){
     if(!ridingAllowed()||withheld)return;const actor=player(),one=stays;crew=partner()??null;
     if(!crew||actor!==one.actor||!crew.board(world,actor,actor.rotation.y-forwardYaw(),one,one.yaw)){crew=null;stays=null;leave();void mount(false);return;}
-    stays=null;++generation;world.firstPerson?.exit();rider=actor;
+    stays=null;horse.graze?.(false);++generation;world.firstPerson?.exit();rider=actor;
     if(!seat(actor)){leave();tell(ridingLabels(doc).poseError);return;}
     updateReins=one.reins;horse.root?.getChildMeshes?.(false,m=>m.name==='v03-riding-reins')[0]?.setEnabled(true);hideEquipment(actor);
     route={end:{x:one.x,z:one.z},points:[]};whistleTime=1;callSoundPlayed=true;preMountSheathing=false;standing=null;savedPrograms=false;
@@ -522,7 +538,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
       if(!opacity)leave();
       return;
     }
-    if(phase==='waiting'){const p=player()?.position;if(!p||(stood+=dt)>WAIT_LONG||Math.hypot(p.x-stays.x,p.z-stays.z)>WAIT_FAR)sendOff();return;}
+    if(phase==='waiting'){const p=player()?.position,far=p?Math.hypot(p.x-stays.x,p.z-stays.z):Infinity;if(stays.kept?far>KEPT_FAR:(stood+=dt)>WAIT_LONG||far>WAIT_FAR)sendOff();return;}
     if(phase==='departing'){
       if(travel.update(delta)){leave();return;}
       sounds?.run(travel.speed,1-travel.progress);return;
@@ -736,7 +752,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     // Where the horse stands and waits for them ({x, z, yaw}, no copy), or null: a body nobody walks through (story.js blockBodies).
     get waitingAt(){return phase==='waiting'?stays:null;},
     // The held run is on (chapter 2's lesson counts it).
-    get running(){return runHeld&&active&&!travellingTo;}, offer, grant, withhold, get withheld(){return withheld;}, reload, leave, stand, unstand, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},
+    get running(){return runHeld&&active&&!travellingTo;}, offer, grant, withhold, get withheld(){return withheld;}, reload, leave, stand, unstand, keep, dismount, playerDamaged, playerCaptured, beginTravel, finishTravel, updateAvailability, afterMove, startGallop, stopGallop, steerGallop, travelSpeed, setRunHeld, get active(){return active&&!travellingTo;},
     // The gallop charge is under way (story.js blockBodies: it rams monsters instead of stopping at them).
     get galloping(){return gallopRemaining>0;},get locksRider(){return locksRider()&&!travellingTo;},
     // While a crew gets on or off: its steps, the saddle, the whistle (0..1) and the reins between two hands (0.4, party/party.js).

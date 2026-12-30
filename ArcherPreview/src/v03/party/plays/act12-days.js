@@ -15,17 +15,22 @@ export const EVENING=19.2,DAYS=Object.freeze({first:2.0,turn:1.0,sweeps:Object.f
 // Where his hand has the rope: metres over the boards; and his wrist from it, toward him and to the outside: the rope goes through the hollow between thumb and fingers (his glove is one piece, it
 // does not close; measured on it: tests/v04-stage-act12.test.js).
 export const ROPE=Object.freeze({hand:1.42,before:.103,aside:.040});
+// The bandage. LAP: where the middle of its roll lies from the middle of her two wrists [up, ahead]: on her fingers, before her thumbs. DOWN: the rest of it from there [up, ahead]: it hangs before
+// her fingertips, lies on her skirt and falls over her knee (all of it measured on her as she sits: tests/v04-stage-act12.test.js).
+export const LAP=Object.freeze([.034,.092]),DOWN=Object.freeze([[-.003,.0262],[-.060,.0275],[-.120,.029],[-.180,.033],[-.215,.042],[-.234,.058],[-.246,.082],[-.256,.108],[-.260,.138],[-.271,.165],[-.297,.188],[-.342,.199],[-.400,.201],[-.470,.198]]);
+// Her work: the hands go down by turns, so many radians, so many times a second; when the bell sounds in the shot `door`, when she stops and looks up, until when.
+const WORK=Object.freeze({dip:.13,beat:.9,bell:.8,stop:1.15,until:4.6});
 const LAMP=Object.freeze([1,.70,.36]),WARM=Object.freeze([1,.58,.26]);
 export default function make(stage){
- const scene=stage.scene,hand={right:new Vector3()},axis=new Vector3(),at=new Vector3(),lap=new Vector3();
- let stool=null,linen=null,lamp=null,glow=null,node=null,toll=-1,struck=false,pulled=0,ran=-1,turned=false,wind=1,time=0,here=true;
+ const scene=stage.scene,hand={right:new Vector3()},axis=new Vector3(),at=new Vector3(),lap=new Vector3(),over=new Quaternion();
+ let stool=null,linen=null,lamp=null,glow=null,node=null,toll=-1,struck=false,pulled=0,ran=-1,turned=false,wind=1,wound=0,rung=false,time=0,here=true;
  const his=()=>stage.people.get('j')??null,her=()=>stage.people.get('e')??null;
  const things=()=>[stool,linen,lamp].filter(Boolean);
  function build(){
   stool=makeStool(scene,'v04-days-stool');lamp=clayLamp(scene,'v04-days-lamp');
-  // A bandage half rolled up: the roll across her hands, the rest of it down over her knees.
-  const l=solids(),C='#e9e1cf';l.rod([-.045,0,0],[.045,0,0],.026,.026,C,{sides:9});l.rod([-.0455,0,0],[.0455,0,0],.012,.012,'#cfc5af',{sides:7});
-  for(const [y0,z0,y1,z1,k] of [[-.022,.012,-.062,.030,1],[-.062,.030,-.085,.080,.97],[-.085,.080,-.105,.145,1],[-.105,.145,-.190,.175,.95]])l.quad([[-.040,y0,z0],[.040,y0,z0],[.040,y1,z1],[-.040,y1,z1]],C,k);
+  // A bandage half rolled up: the roll across her fingertips, the rest of it down before it, over her lap and her knees.
+  const l=solids(),C='#eddccd';l.rod([-.045,0,0],[.045,0,0],.026,.026,C,{sides:10});l.rod([-.0455,0,0],[.0455,0,0],.012,.012,'#cdbbaa',{sides:7});
+  for(let i=1;i<DOWN.length;i++){const [y0,z0]=DOWN[i-1],[y1,z1]=DOWN[i];l.quad([[-.040,y0,z0],[.040,y0,z0],[.040,y1,z1],[-.040,y1,z1]],C,i%3?.97:1);}
   linen=l.mesh(scene,'v04-days-linen',{outline:null,pixels:0});
   glow=softLights(scene,'v04-days-light',5);
  }
@@ -37,6 +42,11 @@ export default function make(stage){
   node.computeWorldMatrix(true);for(const mesh of node.getChildMeshes?.()??[])mesh.freezeWorldMatrix?.();
  }
  function ring(){toll=0;struck=false;}
+ // One of her hands a little down about its wrist: fresh each frame, over the pose of this frame.
+ function dip(hand,s,c,phase){
+  const by=WORK.dip*wind*(.5-.5*Math.cos(wound+phase)),up=hand.parent?.absoluteRotationQuaternion;if(!(by>.003)||!up||!hand.rotationQuaternion)return;
+  Quaternion.InverseToRef(up,over);axis.set(c,0,-s);axis.rotateByQuaternionToRef(over,axis);Quaternion.RotationAxisToRef(axis,by,over);over.multiplyToRef(hand.rotationQuaternion,hand.rotationQuaternion);
+ }
  // A day goes by: from one evening to the next, a few steps a second.
  function hours(t){
   let hour=EVENING;for(const [from,to] of DAYS.sweeps)if(t>=from&&t<to){const k=(t-from)/(to-from);hour=EVENING+24*(k+.06*Math.sin(k*Math.PI*2)*-1);break;}
@@ -52,14 +62,15 @@ export default function make(stage){
   },
   shot(name){
    time=0;pulled=0;ran=-1;turned=false;
-   if(name==='door'){wind=1;stage.sound('bellsoft');}else if(name==='empty'){wind=0;}
+   if(name==='door'){wind=1;wound=0;rung=false;}else if(name==='empty')wind=0;
   },
   update(dt){
    time+=dt;const cam=stage.cam,t=stage.age,she=her();
    if(cam==='tower'){if(!pulled&&t>=DAYS.first){pulled=1;ring();}}
    else if(cam==='tower2'){hours(t);if(!turned&&t>=DAYS.turn){turned=true;stage.season('green');}while(pulled<DAYS.pulls.length&&t>=DAYS.pulls[pulled]){pulled++;ring();}present(t);}
    if(toll>=0){toll+=dt;if(!struck&&toll>=PULL.strike){struck=true;stage.sound('bell');}if(toll>PULL.over)toll=-1;hang(swung(toll));}
-   if(she&&cam==='door'){const up=t>.45&&t<3.6;she.look=up?'out':'down';wind+=((up?0:1)-wind)*Math.min(1,dt*6);}
+   if(cam==='door'&&!rung&&t>=WORK.bell){rung=true;stage.sound('bellsoft');}
+   if(she&&cam==='door'){const up=t>WORK.stop&&t<WORK.until;she.look=up?'out':'down';wind+=((up?0:1)-wind)*Math.min(1,dt*6);wound+=dt*WORK.beat*Math.PI*2*(up?0:1);}
    // The other evenings she has looked up before the sound has died away.
    else if(she&&cam!=='tower')she.look='out';
   },
@@ -76,7 +87,7 @@ export default function make(stage){
    const she=her(),one=his();
    if(one?.body?.ready&&stage.cam==='tower2'&&!here)one.body.show(false);
    const L=she?.rig?.find('mixamorig:LeftHand'),R=she?.rig?.find('mixamorig:RightHand');
-   if(L&&R){lap.copyFrom(L.absolutePosition).addInPlace(R.absolutePosition).scaleInPlace(.5);const s=Math.sin(she.yaw),c=Math.cos(she.yaw);linen.mesh.position.set(lap.x+s*.075,lap.y-.012,lap.z+c*.075);linen.mesh.rotation.set(-time*2.4*wind*0,she.yaw,0);}
+   if(L&&R){lap.copyFrom(L.absolutePosition).addInPlace(R.absolutePosition).scaleInPlace(.5);const s=Math.sin(she.yaw),c=Math.cos(she.yaw);linen.mesh.position.set(lap.x+s*LAP[1],lap.y+LAP[0],lap.z+c*LAP[1]);linen.mesh.rotation.set(0,she.yaw,0);dip(L,s,c,0);dip(R,s,c,Math.PI);}
    const flick=1+.045*Math.sin(time*11)+.03*Math.sin(time*17.3+1),night=.75;
    glow.spot(0,at.x,at.y+.012,at.z,.016,.030,[1,.90,.62],1.0*flick);glow.spot(1,at.x,at.y+.02,at.z,.16,.16,LAMP,.42*flick);glow.spot(2,at.x,at.y+.05,at.z,.95,.80,WARM,.17*flick*night);glow.pool(3,at.x+.5,stage.height(at.x,at.z)+.06,at.z+.4,0,1.5,1.5,WARM,.16*flick*night);glow.sheet(4,at.x-1.28,at.y+.55,at.z,Math.PI/2,1.5,1.0,WARM,.15*flick*night);glow.send();
   },

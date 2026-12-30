@@ -1,0 +1,1 @@
+{"jobs":[{"name":"village-winter","step":"E22/meet","season":"winter","hour":10.5,"shots":[{"wait":2,"name":"gate"}],"size":[1280,576]},{"name":"village-spring","step":"E22/meet","hour":10.5,"shots":[{"wait":2,"name":"gate"}],"size":[1280,576]}]}

@@ -35,10 +35,10 @@ float lkClouds(vec2 xz){if(lkCloud.w<=0.)return 1.;vec2 p=xz*lkCloud.z+lkCloud.x
 // another, trembling a little with the wind. Far off, where one pixel holds many, only their share of light is left. In a vertex shader too.
 float lkThrough(vec3 p,float g){
  if(g>=.995)return 1.;
- // winter: under bare crowns (their share is above .5) lies the shade of twigs, one real net of them (sky-tile.js turnTile), soft by the time it comes down, and now and then a limb's; where several crowns meet it is darker, not denser (a closed net looked like cracked ice). Firs lay one mass: crisp flecks looked like floes on snow.
+ // winter: under bare crowns (their share is above .5) lies the shade of twigs, one real net of them (sky-tile.js turnTile), soft by the time it comes down, and now and then a limb's; where several crowns meet it is darker, not denser: no more than a quarter of the ground lies under lines (a closed net of broad ones looked like cracked ice). Firs lay one mass: crisp flecks looked like floes on snow.
  if(lkSnow.z>.5){
-  float e=length(p-lkEye.xyz),far=smoothstep(8.,38.,e),stir=sin(lkToward.w*.9+p.x*.21)*.005,x=min(.44,(1.-g)*1.35),soft_=mix(.13,.55,far);vec2 T=normalize(lkToward.xz+.0001);
-  float net=mix(.42,1.,smoothstep(x-soft_,x+soft_,texture2D(lkTile,p.xz*.235+vec2(stir,stir*.6)).g))*(1.-.42*smoothstep(.22,.62,1.-g)),limb=(1.-smoothstep(.006,.032,abs(texture2D(lkTile,vec2(dot(p.xz,T)*.016,dot(p.xz,vec2(-T.y,T.x))*.062)+stir*.3).r-.54)))*(1.-.6*far)*smoothstep(0.,.22,1.-g);
+  float e=length(p-lkEye.xyz),far=smoothstep(8.,38.,e),stir=sin(lkToward.w*.9+p.x*.21)*.005,x=min(.27,(1.-g)*.95),soft_=mix(.09,.55,far);vec2 T=normalize(lkToward.xz+.0001);
+  float net=mix(.42,1.,smoothstep(x-soft_,x+soft_,texture2D(lkTile,p.xz*.235+vec2(stir,stir*.6)).g))*(1.-.48*smoothstep(.16,.58,1.-g)),limb=(1.-smoothstep(.006,.032,abs(texture2D(lkTile,vec2(dot(p.xz,T)*.016,dot(p.xz,vec2(-T.y,T.x))*.062)+stir*.3).r-.54)))*(1.-.6*far)*smoothstep(0.,.22,1.-g);
   return mix(clamp(g+(texture2D(lkTile,p.xz*.26+.2).r-.54)*.9*smoothstep(.02,.4,g),0.,1.),mix(1.-(1.-g)*1.2,net*(1.-.45*limb),lkOut.z),smoothstep(.40,.60,g));
  }
  float d=length(p-lkEye.xyz),many=smoothstep(9.,34.,d),sway=sin(lkToward.w*.9+p.x*.21)*.03;

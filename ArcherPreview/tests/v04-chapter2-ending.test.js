@@ -56,11 +56,14 @@ test('to the title in the middle of the turn: no witch and no dark stay behind i
  g.title();await g.frames(20);assert.equal(g.party.veiled,false);assert.equal(g.stage.turn,null);assert.equal(g.director.covered,false);assert.deepEqual(g.battle.encounters.filter(foe=>foe.kind==='elena'),[]);
  g.resume();await g.frames(4);assert.ok(await g.until(()=>g.key()==='E33/witch',1500));
 });
-test('the painted effects: every one the lines ask for is there, and one picture’s effect does not run on into the next',()=>{
+// Since 2026-12-30 the game's own models tell what the paintings told: a line may ask for an effect over a painting, none has to.
+test('the painted effects: every one a line asks for is there, and one picture’s effect does not run on into the next',()=>{
  const rows=elenaJournal('ko').DIALOGUES,used=new Set(Object.values(rows).flat().map(line=>line.fx).filter(Boolean));
- assert.ok(used.size>=5);for(const id of used)assert.ok(Object.hasOwn(PAINTED_FX,id)||PAINTED_FX.includes?.(id),id);
- for(const [id,lines] of Object.entries(rows))for(const line of lines)if(line.crop)assert.ok(line.illustration,id+' looks closer at a picture');
- assert.equal(typeof createPaintedFx,'function');
+ for(const id of used)assert.ok(PAINTED_FX.includes(id),id);
+ for(const [id,lines] of Object.entries(rows))for(const line of lines)if(line.crop||line.fx)assert.ok(line.illustration,id+' looks closer at a picture');
+ const {document:page}=parseHTML('<html><head></head><body><div id="layer"></div></body></html>'),layer=page.getElementById('layer'),fx=createPaintedFx({doc:page,layer});
+ for(const id of PAINTED_FX){fx.show(id);assert.equal(fx.shown,id);const drawn=layer.querySelector('.v04-paint-fx');assert.ok(drawn.innerHTML.length>0,id);fx.show(null);assert.equal(fx.shown,null);assert.equal(drawn.innerHTML,'',id+' is gone with its line');}
+ assert.equal(layer.querySelectorAll('.v04-paint-fx').length,1);
 });
 test('the raid in the cave: beasts gone over to the dark come with the dead; where they cannot, one of the dead stands in',async t=>{
  for(const offline of [false,true]){

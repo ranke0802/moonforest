@@ -68,7 +68,7 @@ export class NpcToonBands extends MaterialPluginBase{
      float seen=clamp(dot(normalize(normalW),viewDirectionW),0.,1.);
      finalDiffuse=surfaceAlbedo*mix(vec3(.95,.84,1.42)*(-npcLightDir.w),vec3(.90,.88,1.04),.60*smoothstep(-.04,.09,facing)+.40*smoothstep(.30,.42,facing))*npcPaint.y;
      // and against it a thin pale edge (only for whoever looks toward the light)
-     finalDiffuse+=vec3(.62,.57,.82)*pow(1.-seen,2.2)*smoothstep(-.50,.12,facing)*smoothstep(-.1,.6,-dot(viewDirectionW,normalize(npcLightDir.xyz)));
+     finalDiffuse+=vec3(.50,.46,.66)*pow(1.-seen,4.2)*smoothstep(-.30,.12,facing)*smoothstep(-.1,.6,-dot(viewDirectionW,normalize(npcLightDir.xyz)));
     }
    }else if(npcPaint.x<.9){
     // A painted model carries its own light and shade: only the side turned well away is one step darker.

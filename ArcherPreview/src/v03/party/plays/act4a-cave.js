@@ -57,8 +57,8 @@ export default function make(stage,set=null){
    if(one.role!=='e')return null;
    if(one.pose==='onBeast'){const node=wolf?.nodes.get('head');if(!node)return null;node.computeWorldMatrix(true);const p=node.absolutePosition,s=Math.sin(one.yaw),c=Math.cos(one.yaw),l=one.rig.left;for(const [side,r] of [['left',.085],['right',-.085]])hand[side].set(p.x-s*set.beast.back+c*l*r,p.y+set.beast.up,p.z-c*set.beast.back-s*l*r);return hand;}
    const lies=one.pose==='onHair'?stage.people.get('j'):h,node=lies?.rig?.find('mixamorig:Head'),crown=lies?.rig?.find('mixamorig:HeadTop_End');if(!node||!crown)return null;
-   // The palm on the brow, from behind his head: over it, the wrist a hand's length back toward her.
-   node.computeWorldMatrix(true);crown.computeWorldMatrix(true);crown.absolutePosition.subtractToRef(node.absolutePosition,f);f.y=0;f.normalize();hand.right.copyFrom(node.absolutePosition);hand.right.x+=f.x*set.brow.back;hand.right.z+=f.z*set.brow.back;hand.right.y+=set.brow.up;return RIGHT(hand);
+   // The palm on the brow, from behind his head: the wrist over the crown and a little to her right, the fingers across to her left, clear of his eyes.
+   node.computeWorldMatrix(true);crown.computeWorldMatrix(true);crown.absolutePosition.subtractToRef(node.absolutePosition,f);f.y=0;f.normalize();const {back,up,side}=set.brow,rx=-Math.cos(one.yaw)*one.rig.left*side,rz=Math.sin(one.yaw)*one.rig.left*side;hand.right.copyFrom(node.absolutePosition);hand.right.x+=f.x*back+rx;hand.right.z+=f.z*back+rz;hand.right.y+=up;return RIGHT(hand);
   },
   // Whom she looks at (look:'play'): the wolf that gets up, the back of him who does not hear his name.
   sees(one,out){const body=ghoul?.actor.isEnabled()?ghoul:wolf,node=body?.nodes.get('Head')??body?.nodes.get('head');if(!node||one.role!=='e')return false;node.computeWorldMatrix(true);out.copyFrom(node.absolutePosition);return true;},

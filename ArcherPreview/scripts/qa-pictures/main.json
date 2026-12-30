@@ -1,0 +1,8 @@
+{"jobs":[
+ {"name":"prologue","start":"first","shots":[
+  {"js":"(async()=>{const t=performance.now();while(performance.now()-t<90000){const d=window.moonforestV03.director.inspect();if(d.active&&d.film?.walked>.6)break;await new Promise(r=>setTimeout(r,100));}return [window.moonforestQA.world.mapId,JSON.stringify(window.moonforestV03.director.inspect().film)];})()","wait":0.1,"name":"01-road"},
+  {"js":"(async()=>{const t=performance.now();while(performance.now()-t<60000){const d=window.moonforestV03.director.inspect();if(d.cam==='faces')break;await new Promise(r=>setTimeout(r,60));}await new Promise(r=>setTimeout(r,900));return JSON.stringify(window.moonforestV03.director.inspect().film);})()","wait":0.1,"name":"02-faces"},
+  {"js":"(async()=>{const t=performance.now();while(performance.now()-t<60000){const d=window.moonforestV03.director.inspect();if(d.cam==='hand')break;document.querySelector('.v03-dialogue-next')?.click();await new Promise(r=>setTimeout(r,400));}await new Promise(r=>setTimeout(r,900));return JSON.stringify(window.moonforestV03.director.inspect().film);})()","wait":0.1,"name":"03-hand"},
+  {"js":"(async()=>{const t=performance.now();while(performance.now()-t<60000){const d=window.moonforestV03.director.inspect();if(d.cam==='bloom')break;document.querySelector('.v03-dialogue-next')?.click();await new Promise(r=>setTimeout(r,400));}return JSON.stringify(window.moonforestV03.director.inspect().film);})()","wait":0.3,"name":"04-melt1"},
+  {"wait":1.2,"name":"05-melt2"},{"wait":2.5,"name":"06-bloom"},{"wait":4,"name":"07-title"}]}
+]}

@@ -32,7 +32,7 @@ test('they were moved, not dropped, and stand on level ground, apart from one an
 });
 test('no other tree of the plains stands in a road either',()=>{
  let seen=0;for(const p of PLACES){if(p.kind!=='tree'||p.decorative||!p.colliderRadius)continue;seen++;for(const route of PLAINS_ROUTES)assert.ok(edge(route,p.x,p.z)-p.colliderRadius>=TREE_ROAD_ROOM-.06,`${p.id} on ${route.id}: ${(edge(route,p.x,p.z)-p.colliderRadius).toFixed(2)}`);}
- assert.ok(seen>100);assert.equal(PLACES.filter(p=>p.kind==='tree').length,plainsPlacements().filter(p=>p.kind==='tree').length,'none is gone');
+ assert.ok(seen>100);assert.equal(PLACES.filter(p=>p.kind==='tree').length,plainsPlacements().filter(p=>p.kind==='tree').length+1,'none is gone; one has come: the oak by the stream (E25)');assert.equal(PLACES.filter(p=>p.id==='v04-stream-oak').length,1);
 });
 test('nobody of either chapter, no quest and no told scene has a cherry where it stands',()=>{
  const J=elenaJournal('ko'),spots=[...J.NPCS,...NPCS].filter(row=>row.map==='great-plains').concat([...J.PROPS,...PROPS].filter(row=>row.map==='great-plains').map(row=>({...row,room:4.2})));

@@ -78,7 +78,7 @@ export const ACT2=Object.freeze({
   ["요아힘",0,"제가 건너가서 캐 오겠습니다.","I’ll go across and dig it up for you.","俺が渡って採ってきます。","我过去挖回来。","Để tôi sang đào về cho."],
   {e:{look:"j"}},
   ["엘레나",1,"뿌리가 상하면 안 돼서 제가 캐야 해요. 같이 건너가요.","The roots mustn’t be hurt, so I have to do it. Let’s go across together.","根を傷めると駄目なので、私が採らないと。一緒に渡りましょう。","根不能伤到，得我来挖。一起过去吧。","Không được làm hỏng rễ, nên phải để tôi đào. Mình cùng sang đi."],
-  {cam:"j",j:{face:"worried"}},
+  {cam:"j",j:{face:"worried",look:"down"}},
   ["요아힘",0,"신발 다 젖을 텐데요.","Your shoes will be soaked.","靴、びしょびしょになりますよ。","鞋会湿透的。","Giày sẽ ướt hết đấy."],
   {cam:"e",e:{face:"bright"}},
   ["엘레나",1,"말리면 되죠. 물도 얕은걸요.","They’ll dry. And the water’s shallow.","乾かせばいいんです。水も浅いですし。","晾干就好了。水又不深。","Phơi là khô thôi mà. Nước cũng nông nữa."],
@@ -159,7 +159,7 @@ export const ACT2=Object.freeze({
  'c2-wake':[
   {set:"vigil",cam:"lamp",hour:21.4,hold:2.2,e:{face:"worried"}},
   ["",0,"약초를 달여 아이에게 먹이고, 누운 사람들 사이를 밤새 오갔다. 열은 새벽에 내렸다. 문밖에서 아이 이름을 부르는 소리가 들렸다.","We brewed the herb and gave it to the boy, and all night I went from bed to bed. The fever broke at dawn. Outside the door I heard someone calling the child’s name.","薬草を煎じて子どもに飲ませ、夜通し寝台のあいだを行き来した。熱は明け方に下がった。扉の外で、子どもの名を呼ぶ声がした。","熬了草药喂孩子喝下，整夜在病床之间来回照看。天快亮时烧退了。门外传来呼唤孩子名字的声音。","Chúng tôi sắc thuốc cho thằng bé uống, rồi cả đêm tôi đi lại giữa các giường bệnh. Rạng sáng thì cơn sốt lui. Ngoài cửa có tiếng gọi tên đứa trẻ."],
-  {cam:"woke",hour:6.15,i:{at:[-.34,1.24,176,.045],look:"e",face:"bright"},e:{at:[.20,-.42,14,.045],pose:"stand",face:"bright",look:"i"}},
+  {cam:"woke",fade:1,hour:6.15,i:{at:[-.34,1.24,176,.045],look:"e",face:"smile"},e:{at:[.20,-.42,14,.045],pose:"stand",face:"bright",look:"i"}},
   ["여관 주인",0,"눈을 떴어요, 성녀님! 물을 달래요!","He’s awake, Saint! He’s asking for water!","目を覚ましました、聖女様！お水が欲しいって！","他醒了，圣女大人！说要喝水！","Thằng bé tỉnh rồi, Thánh nữ ơi! Nó đòi uống nước!"],
   // Some while later: she asleep in the first sun, and only then the words.
   {before:{seconds:3.4,fade:1,cam:"chair",hour:6.35,i:{at:[-.34,1.24,176,-60]},e:{at:[1.10,.72,48,.045],pose:"dozeSit",face:"neutral",look:"down"}},e:{pose:"dozeWake",face:"surprised",look:"down"}},

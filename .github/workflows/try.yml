@@ -78,6 +78,36 @@ jobs:
         env:
           MOONFOREST_GLSL_VALIDATOR: glslangValidator
         run: node ArcherPreview/scripts/ci-test-manifest.mjs --tier=playable --expose-gc --concurrency=2 --shard=${{ matrix.shard }}
+  # Pictures of the built game (ArcherPreview/scripts/qa-pictures/*.json), six machines side by side; the pictures are kept for two days as artifacts of the run.
+  pictures:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    name: pictures ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-cloudflare
+          path: site
+      - name: Take the pictures
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && npm i --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright-core@1.56.1 >/dev/null
+          PW="$RUNNER_TEMP/pw/x.js" node ArcherPreview/scripts/qa-pictures.mjs "$GITHUB_WORKSPACE/site" ${{ matrix.part }} 6 pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.part }}
+          path: pictures
+          if-no-files-found: ignore
+          retention-days: 2
   # A push whose message says [tests only] is built and tested, and the address keeps what it shows.
   cloudflare:
     needs: [build, test]

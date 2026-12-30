@@ -3,7 +3,7 @@
 // behind the heading, -1 ahead of it), out (the way "out" looks), y (a floor above the ground), bell (a bell of scenery-items.js: what it hangs from
 // and how high over the floor her hands take its rope), wait (where the warrior's
 // actor stands meanwhile, when the floor is not hers to walk on), pose/look (what they start with), cams (shots of its own:
-// eye and aim as [right, ahead, up] in the set's frame), play (party/stage-plays.js: what else moves in it), horse (theirs stands there, saddled: right, ahead, turn), tether (and stays there, waiting for them, when the picture comes down), stay (who of the village is not sent out of the picture).
+// eye and aim as [right, ahead, up] in the set's frame), play (party/stage-plays.js: what else moves in it), horse (theirs stands there, saddled: right, ahead, turn), drinks (its nose is in the water), tether (it stays there, waiting for them, when the picture comes down), stay (who of the village is not sent out of the picture).
 import {APOTHECARY,restPlaces} from '../../village-works.js';
 import {ACT12_SETS} from './stage-act12.js';
 import {ACT3_SETS} from './stage-act3.js';
@@ -26,11 +26,13 @@ export const STAGE_SETS=Object.freeze({
  // Inside the gate, on the road, clear of its open leaves (the gatehouse of 2026-12-24 stands at z 55.2 and they swing in to 52: until then a
  // leaf stood between the two of them, and the next scene was filmed from inside it): the evening of the first fight. His hurt arm is the left, on the far side from the
  // camera: she kneels there (act1.js), and both faces are seen over it.
- gate:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(0),side:1,people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},cams:{ej:{eye:[.30,-.95,1.02],aim:[-.10,.52,.70],drift:.03},
+ /* out: where the sun of her first evening goes down */gate:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(0),out:deg(-121),side:1,people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},cams:{ej:{eye:[.30,-.95,1.02],aim:[-.10,.52,.70],drift:.03},
   // The ribbon on his left arm: over her shoulder with his face, then past the arm to hers.
   ribbon:{eye:[-.92,-.46,.74],aim:[.30,.40,.62],drift:.02},ribbon2:{eye:[-.72,-.80,.86],aim:[.30,.38,.66],drift:.02},
   // Her hands on the wound: past her, both of them whole. The common one stood behind his shoulder plate here.
-  hands:{eye:[-.62,-.86,1.12],aim:[.14,.30,.64],drift:.02}}}),
+  hands:{eye:[-.62,-.86,1.12],aim:[.14,.30,.64],drift:.02},
+  // Both of them against the low sun (c2-meet).
+  dusk:{eye:[3.72,1.44,1.02],aim:[-.2,.32,1.00],drift:.01}}}),
  gateHalian:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(180),side:1,people:{j:[1.2,.2,-70],e:[.1,.5,-60],h:[-1.3,-.2,75]},look:{e:'h',j:'h',h:'j'},cams:{boots:{eye:[-2.25,-1.15,.50],aim:[-.95,.05,.14],drift:.02}}}),
  // The palisade at night: before the gate, looking out.
  gateNight:Object.freeze({at:{x:-1.0,z:60.2},yaw:deg(0),out:deg(0),side:1,clear:16,people:{e:[.55,0,-70],j:[-.55,.1,70]},look:{e:'j',j:'e'}}),
@@ -65,9 +67,7 @@ export const STAGE_SETS=Object.freeze({
  backs:Object.freeze({at:{x:-.4,z:47.6},yaw:deg(0),out:deg(0),side:1,people:{j:[.35,.9,0],h:[-.75,-.6,15]},look:{j:'h',h:'out'}}),
  // The shaman's camp in the rain: Halian over the jars, the two of them behind him.
  camp:Object.freeze({at:{x:3.0,z:3.7},yaw:deg(35),out:deg(35),side:-1,people:{h:[.95,.85,-20],j:[-.62,-.35,12],e:[.15,-.62,10]},look:{e:'h',j:'h',h:'down'},reach:1.1}),
- // The last evening: outside the gate, the road down to the plains.
- road:Object.freeze({at:{x:-.3,z:61.2},clear:12,yaw:deg(0),out:deg(0),side:1,people:{e:[.36,0,0],j:[-.36,0,0]},look:{e:'out',j:'out'},cams:{e:{eye:[-.30,1.42,1.52],aim:[.34,0,1.40],drift:.02},j:{eye:[.34,1.46,1.62],aim:[-.34,0,1.56],drift:.02},palms:{eye:[.05,1.05,.96],aim:[.02,-1,.70],drift:.03}}}),
- dart:Object.freeze({at:{x:-.3,z:61},yaw:deg(0),out:deg(0),side:1,people:{j:[0,1.4,0],h:[.9,-3.6,-10]},look:{j:'h',h:'j'}}),
+ // The last evening (road), the dart, her run to him, the torches, farewell: stage-act3.js.
  // Where he fell. Nobody stands about and watches (clear: who of the village is sent out of the picture, in metres; 4.2 unless said).
  fallen:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,people:{j:[0,.5,90],e:[-.12,-.28,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},clear:40,cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[-.35,2.05,.92],aim:[-.06,.05,.46],drift:.03},high:{eye:[0,-.7,3.4],aim:[0,.2,.1],drift:.03}}}),
  // He lies where he fell (fallen), between the reader and the two of them.

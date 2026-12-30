@@ -21,15 +21,17 @@ export function createTraces(ctx){
  const {scene,map,options,camera,engine,weather}=ctx;if(map.cave||!map.terrain?.heightAt||!(engine.webGLVersion>=2))return null;
  const face=traceGround(ctx),{at,now}=face,store=face.map,height=(x,z)=>map.terrain.heightAt(x,z),known=options.LOOK_IDS?.includes('steps');let gone=false,shown=true,stamp=-1,much=1,sinking=false,puff=null;
  const listeners=new Set();
- // metres of snow at a place: none under a roof, none on the water
- const snowAt=(x,z)=>{const deep=ctx.snowDepth??0;if(!(deep>0))return 0;if(map.wading?.at?.(x,z)?.deep>.01)return 0;return deep*(1-smooth(.35,.8,ctx.shelter?.(x,z)??0));};
+ // metres of snow that have fallen on a place: none under a roof, none on the water. And what of it is left there: a way is worn thin by whoever goes on it (ctx.trodden, L1)
+ const fallenOn=(x,z)=>{const deep=ctx.snowDepth??0;if(!(deep>0))return 0;if(map.wading?.at?.(x,z)?.deep>.01)return 0;return deep*(1-smooth(.35,.8,ctx.shelter?.(x,z)??0));};
+ const snowAt=(x,z)=>{const deep=fallenOn(x,z);return deep>0?deep*(1-.6*clamp(ctx.trodden?.(x,z)??0)):0;};
  // How wet the soles are: out of the stream, out of a wet place; they dry while one walks.
  function shoe(b){const w=map.wading?.of?.(b.bones);let k=w?clamp(1-w.left/26):0;const land=landWet();if(!map.cave)k=Math.max(k,smooth(.35,.9,land.film)*.75);return k;}
  function tread(b,f){
   // under water the stream keeps nothing (its own rings: water-wade.js)
   if(map.wading?.at?.(f.x,f.z)?.deep>.03)return 0;const land=landWet(),run=smooth(2.1,4.8,f.speed),heavy=b.sole.kind===SOLE.hoof?1.25:b.four?.8:clamp(b.tall/1.75,.7,1.35),bank=map.wading?.at?.(f.x,f.z);
-  const soft=Math.max(smooth(.12,.8,land.film),bank?smooth(-.30,-.04,bank.deep):0),even=Math.sin(store.made*12.9898)*43758.5453,deep=clamp((.80+.22*run+.45*f.fall)*heavy*(.80+.36*(even-Math.floor(even))),0,1.6);   // no two steps come down alike
-  const slot=store.put(f.x,f.z,f.fx,f.fz,b.sole.kind,b.sole.long,f.inner,deep,run,soft,shoe(b),snowAt(f.x,f.z),now[0],now[1],now[2]);
+  const lies=fallenOn(f.x,f.z),soft=Math.max(smooth(.12,.8,land.film),bank?smooth(-.30,-.04,bank.deep):0,lies>0?.75:0),   // (what thaws under a sole is mud)
+   even=Math.sin(store.made*12.9898)*43758.5453,deep=clamp((.80+.22*run+.45*f.fall)*heavy*(.80+.36*(even-Math.floor(even))),0,1.6);   // no two steps come down alike
+  const slot=store.put(f.x,f.z,f.fx,f.fz,b.sole.kind,b.sole.long,f.inner,deep,run,soft,shoe(b),lies,now[0],now[1],now[2]);
   const deep_=snowAt(f.x,f.z);if(puff&&deep_>.008){const body=b.body,fall=.6*f.fall;puff.kick(f.x,height(f.x,f.z),f.z,body[3],body[4],Math.min(1.2,(.16+.74*run+fall)*smooth(.004,.06,deep_)*Math.min(1.15,b.sole.long*4)));}
   for(const fn of listeners)fn(f.x,height(f.x,f.z),f.z,b,f);return slot;
  }
@@ -42,7 +44,7 @@ export function createTraces(ctx){
   const at_=d=>{let i=1;while(i<run.length-1&&run[i]<d)i++;const t=clamp((d-run[i-1])/Math.max(1e-6,run[i]-run[i-1])),a=points[i-1],b=points[i];return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];},n=Math.floor(all/stride);
   for(let k=0;k<=n;k++){
    const d=clamp(all-(n-k)*stride+some(k)*.05,0,all),p=at_(d),q=at_(Math.min(all,d+.35)),o=at_(Math.max(0,d-.35)),l=Math.hypot(q[0]-o[0],q[1]-o[1])||1,fx=(q[0]-o[0])/l,fz=(q[1]-o[1])/l,side=k%2?1:-1,out=wide*side+some(k+90)*.024,turn=side*.085+some(k+40)*.10,c=Math.cos(turn),s=Math.sin(turn),x=p[0]+fz*out,z=p[1]-fx*out,ago=(all-d)/pace;
-   slots.push(store.put(x,z,fx*c+fz*s,fz*c-fx*s,SOLE[kind]??SOLE.shoe,long,-side,deep*(1+some(k+20)*.34),0,smooth(.12,.8,land.film),0,snowAt(x,z),now[0]-ago/lasts,now[1]-ago/LASTS.snow,now[2]-ago));
+   slots.push(store.put(x,z,fx*c+fz*s,fz*c-fx*s,SOLE[kind]??SOLE.shoe,long,-side,deep*(1+some(k+20)*.34),0,Math.max(smooth(.12,.8,land.film),fallenOn(x,z)>0?.75:0),0,fallenOn(x,z),now[0]-ago/lasts,now[1]-ago/LASTS.snow,now[2]-ago));
   }
   return {count:slots.length,clear(){if(!gone)for(const slot of slots.splice(0))store.drop(slot);}};
  }

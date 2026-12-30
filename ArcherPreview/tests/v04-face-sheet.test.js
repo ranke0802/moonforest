@@ -37,9 +37,12 @@ test('parts lie in the order they are drawn: eyes, tears and blush, lids, mouth;
 test('lowered eyes: an expression keeps its own lids, a blink goes over them, and the approved face is back when all is over',()=>{
  const b=body(),s=b.sheet;s.show(.3);assert.equal(s.stage,0);s.set('sad');for(let i=0;i<30;i++)s.step(.016);s.show(.3);assert.equal(s.stage,-1);s.show(1);assert.equal(s.stage,2);s.show(0);s.rest();assert.equal(s.mesh.isVisible,false);assert.equal(s.face,'neutral');b.engine.dispose();
 });
-test('chapter 2 asks only for faces that exist, and only of the two who have them',async()=>{
+// The people of the village have a sheet of four (cast-life.js CAST_FACES): smile, worried, angry, surprised.
+test('chapter 2 asks only for faces that exist: the two have them all, the villagers those of their own sheet',async()=>{
+ const {CAST_FACES}=await import('../src/v03/cast-life.js'),SHEET={h:'chief-son',c:'chief',n:'herbalist',v:'vivian',g:'trainee-boy',m:'trainee-boy',a:'guard',b:'guard',i:'innkeeper'},sheets={};
+ const drawn=async(role,face)=>{const m=sheets[role]??=await CAST_FACES[SHEET[role]]?.data(),cells=(m?.default??Object.values(m??{})[0])?.cells;return face==='neutral'||!!(cells?.eyes[face]&&cells.mouth[face]);};
  const acts=await Promise.all([1,2,3,4].map(n=>import(`../src/v03/data/chapter2/act${n}.js`)));let asked=0;
- for(const act of acts)for(const [id,rows] of Object.entries(Object.values(act)[0]))for(const cue of rows)if(!Array.isArray(cue))for(const [role,of] of Object.entries(cue))if(of?.face!==undefined){asked++;assert.ok(role==='e'||role==='j',id);assert.ok(FACES[of.face],id+' '+of.face);}
+ for(const act of acts)for(const [id,rows] of Object.entries(Object.values(act)[0]))for(const cue of rows)if(!Array.isArray(cue))for(const [role,of] of Object.entries(cue))if(of?.face!==undefined){asked++;assert.ok(FACES[of.face],id+' '+of.face);if(role!=='e'&&role!=='j')assert.ok(await drawn(role,of.face),`${id}: ${role} has no face for ${of.face}`);}
  assert.ok(asked>60);
 });
 // 2026-12-24: the last act had not one face in it (E30: "맡겼잖아!" was said with none).

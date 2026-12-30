@@ -1,0 +1,1 @@
+{"jobs":[{"name":"stream","step":"E25/stream","hour":13,"cues":[{"cue":{"set":"stream","cam":"along"},"at":[0.5,2,3.5,5],"name":"along"},{"cue":{"cam":"over"},"at":[1.5],"name":"over"}]}]}

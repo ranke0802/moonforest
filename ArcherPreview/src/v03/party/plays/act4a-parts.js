@@ -108,3 +108,26 @@ export function lyingHead(){
   undo(){for(const row of rows){if(row.node?.rotationQuaternion?.equals(row.wrote)){row.node.rotationQuaternion.copyFrom(row.had);row.node.markAsDirty();}row.node=null;}},
  };
 }
+
+// ---- hands ----
+// How a hand lies: its wrist (at), the way of its fingers, where its thumb is, and what its palm looks at. read(rig, 'Left' | 'Right') says whether there is one. Nothing is made per call.
+export function handOf(){
+ const out={at:null,fingers:new Vector3(),thumb:new Vector3(),palm:new Vector3(),read(rig,side){
+  const hand=rig?.find('mixamorig:'+side+'Hand'),finger=rig?.find('mixamorig:'+side+'HandMiddle1'),root=rig?.find('mixamorig:'+side+'HandThumb1');if(!hand||!finger)return false;
+  hand.computeWorldMatrix(true);finger.computeWorldMatrix(true);out.at=hand.absolutePosition;finger.absolutePosition.subtractToRef(out.at,out.fingers);out.fingers.normalize();
+  if(root){root.computeWorldMatrix(true);root.absolutePosition.subtractToRef(out.at,out.thumb);}else out.thumb.set(-out.fingers.z,0,out.fingers.x);
+  square(out.thumb,out.fingers);if(side==='Right')Vector3.CrossToRef(out.thumb,out.fingers,out.palm);else Vector3.CrossToRef(out.fingers,out.thumb,out.palm);return true;
+ }};return out;
+}
+// A hand turned at its wrist, after pose and reach, so that its fingers go that way and its thumb lies there (directions of the world). k: how much of it (0..1).
+export function handTurner(){
+ const hand=handOf(),f=new Vector3(),t=new Vector3(),n=new Vector3(),had=new Quaternion(),by=new Quaternion(),up=new Quaternion(),none=new Quaternion();
+ return (rig,side,fingers,thumb,k=1)=>{
+  const node=rig?.find('mixamorig:'+side+'Hand');if(!node?.rotationQuaternion||!node.parent||!hand.read(rig,side))return false;
+  Vector3.CrossToRef(hand.fingers,hand.thumb,n);Quaternion.RotationQuaternionFromAxisToRef(hand.fingers,hand.thumb,n,had);had.conjugateInPlace();
+  f.copyFrom(fingers);f.normalize();t.copyFrom(thumb);square(t,f);Vector3.CrossToRef(f,t,n);Quaternion.RotationQuaternionFromAxisToRef(f,t,n,by);by.multiplyToRef(had,by);if(k<1)Quaternion.SlerpToRef(none,by,k,by);
+  by.multiplyToRef(node.absoluteRotationQuaternion,by);node.parent.absoluteRotationQuaternion.conjugateToRef(up);up.multiplyToRef(by,node.rotationQuaternion);node.markAsDirty();node.computeWorldMatrix(true);return true;
+ };
+}
+// What of `v` is square to `by` (of length one), of length one.
+function square(v,by){const k=Vector3.Dot(v,by);v.x-=by.x*k;v.y-=by.y*k;v.z-=by.z*k;return v.normalize();}
