@@ -85,7 +85,7 @@ export const ACT2=Object.freeze({
   ["요아힘",0,"신발 다 젖을 텐데요.","Your shoes will be soaked.","靴、びしょびしょになりますよ。","鞋会湿透的。","Giày sẽ ướt hết đấy."],
   {cam:"e",e:{face:"bright"}},
   ["엘레나",1,"말리면 되죠. 물도 얕은걸요.","They’ll dry. And the water’s shallow.","乾かせばいいんです。水も浅いですし。","晾干就好了。水又不深。","Phơi là khô thôi mà. Nước cũng nông nữa."],
-  {cam:"go",j:{face:"smile",look:"out"},e:{look:"out"}},
+  {before:{seconds:2.2,cam:"go",j:{face:"smile",look:"out"},e:{look:"out"}},cam:"j",j:{look:"e"}},
   ["요아힘",0,"그럼 같이 건너죠. 바닥이 미끄러우니 천천히 가요.","Then let’s cross together. Go slowly, it’s slippery down there.","じゃあ、一緒に渡りましょう。底が滑るので、ゆっくり行きますよ。","那就一起过去。水底滑，慢慢走。","Vậy mình cùng sang. Dưới đáy trơn lắm, đi chậm thôi."],
  ],
  // In the water, over the play.
@@ -144,7 +144,7 @@ export const ACT2=Object.freeze({
   // The shower is over: it thins and stops under a grey sky, however long somebody reads; then the clouds open before their eyes, light runs over the wet meadow, and it is on them.
   {cam:"both",weather:"cloudy",slow:4,j:{face:"neutral",look:"sky"},e:{face:"surprised",look:"sky"}},
   ["엘레나",1,"어, 빗소리가 작아졌어요.","Oh, the rain is getting softer.","あ、雨の音が小さくなりました。","咦，雨声小了。","Ơ, tiếng mưa nhỏ dần rồi."],
-  {before:{seconds:6.4,cam:"light",weather:"clear",slow:4.2,e:{face:"bright",look:"sky"},j:{face:"warm",look:"sky"}}},
+  {before:{seconds:6.4,cam:"light",weather:"clear",slow:4.2,e:{face:"bright",look:"sky"},j:{face:"warm",look:"sky"}},cam:"both"},
   ["엘레나",1,"해가 나왔어요.","The sun’s come out.","お日さまが出てきました。","太阳出来了。","Nắng lên rồi."],
   {cam:"both",j:{face:"smile",look:"e"},e:{face:"warm",look:"out"}},
   ["엘레나",1,"조금만 더 와도 괜찮았는데.","It could have gone on a little longer.","もう少し降っててもよかったのに。","再多下一会儿也没关系呀。","Mưa thêm chút nữa cũng được mà."],

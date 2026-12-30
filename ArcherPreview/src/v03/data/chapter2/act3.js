@@ -180,7 +180,7 @@ export const ACT3=Object.freeze({
   ["엘레나",1,"이 정도는 가시예요. 제가 뽑을 수 있어요. 늘 뽑았잖아요.","This is only a splinter. I can take it out. I always do.","このくらい、とげです。私が抜けます。いつも抜いてたでしょう。","这点伤就是根刺。我能拔掉的。每次不都是我拔的吗。","Chỉ là cái dằm thôi. Em nhổ được mà. Lần nào em chẳng nhổ."],
   {cam:"needle",e:{pose:"drawsNeedle",at:[-.27,1.08,180],face:"worried",look:"play"},j:{pose:"lyingDrawn"}},
   ["",0,"그의 목덜미에 가시 같은 것이 박혀 있었다. 뽑아 보니 가시가 아니라 가느다란 침이었다.","Something like a splinter was stuck in the back of his neck. When I drew it out, it wasn’t a splinter but a fine needle.","彼の首の後ろに、とげのようなものが刺さっていた。抜いてみると、とげではなく、細い針だった。","他的后颈上扎着一根像刺一样的东西。拔出来一看，不是刺，而是一根细针。","Sau gáy anh có thứ gì như cái dằm găm vào. Rút ra mới thấy không phải dằm mà là một cây kim mảnh."],
-  {cam:"cheek",e:{pose:"holdsHim",at:[-.12,-.28,0],face:"cry",look:"j"},j:{pose:"lyingHeld",at:[0,.5,90]}},
+  {cam:"cheek",e:{pose:"holdsHim",at:[-.09,-.28,3],face:"cry",look:"j"},j:{pose:"lyingHeld",at:[0,.5,90]}},
   ["요아힘",0,"와 줬네요… 교대…","You came… Relief…","来て、くれた…交代…","你来了……换岗……","Em đến rồi… đổi ca…"],
   {cam:"lets",j:{pose:"lyingLets",at:[0,.5,90]}},
   ["",0,"그는 말을 끝맺지 못했다.","He did not finish what he was saying.","彼は、最後まで言い終えることができなかった。","他没能把话说完。","Anh không nói được hết câu."],

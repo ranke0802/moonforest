@@ -105,6 +105,6 @@ export const STAGE_SETS=Object.freeze({
   // Tried in the game on phone and PC (2026-12-25): Rika whole with her on the floor; her face and the hand; him on the stone.
   rikaLow:{eye:[-4.0,.2,1.3],aim:[.5,.5,.5],drift:.02},/* she who speaks down to her, seen from where Elena's head lies */rikaUp:{eye:[.35,1.85,1.26],aim:[1.03,-.35,1.31],fov:.52,drift:.02},pleaLow:{eye:[-.22,1.00,1.34],aim:[-.06,1.48,.15],fov:.62,drift:.02},stoneLow:{eye:[-2.4,1.8,2.9],aim:[.1,5.35,1.95],drift:.02}}}),
  // The stone bed in the inner room: she has climbed up beside him (the Fallen Saint's body, whose skirt is the wider one).
- room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.06,-.37,0]},breast:.20,rise:.14,pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
+ room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.06,-.37,0]},breast:.20,rise:.14,pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},/* her profile and his face (from behind her, until 2026-12-30, her back hid him) */over:{eye:[-1.70,-1.10,1.70],aim:[.05,.25,.35],drift:.02}}}),
  ...ACT12_SETS,...STREAM_SETS,...ACT3_SETS,...ACT4A_SETS,...ACT4B_SETS,
 });
