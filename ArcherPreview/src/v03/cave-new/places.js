@@ -42,7 +42,8 @@ export function obstacles(){
 // ----- the way in, the ways out
 export const ENTRY=F({x:37,z:45.6});
 export const PORTAL=F({x:40.6,z:49.6,radius:3});
-export const DAWN_EXIT=F({x:57,z:-26.4,radius:2.5});
+// (out: which way one walks through it, by the last piece of its way: map-route.js turns her by it, so that she stands in the wood with the cave behind her)
+export const DAWN_EXIT=F({x:57,z:-26.4,radius:2.5,out:(line=>Math.atan2(line.at(-1)[0]-line.at(-2)[0],line.at(-1)[1]-line.at(-2)[1]))(WAYS.find(w=>w.id==='dawn').line)});
 export const WAYPOINT=F({x:29,z:-17.4});
 export const TRAINING=F({x:35,z:43});
 // ----- the small map draws rooms as circles and ways as ribbons: [x, z, floor, half width]

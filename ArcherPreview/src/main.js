@@ -2640,12 +2640,12 @@ try {
       const deferNav=Boolean(world.gameplayV03);replaceWorldMap(world,destination,{deferNavigationWarm:deferNav});if(typeof programs==='object'){void programs?.settle();void programs?.begin('map:'+world.mapId);}const navWarm=deferNav?world.warmNavigation?.().catch(()=>null):null;if(world.cave)ensureCaveStoryInspection();if(adaptivePerformance.enter(world.mapId))applyRenderQuality();applyPlainsViewDistance(world,effectivePlainsView(plainsViewDistanceControl.value));applyAdaptiveRange(world,adaptivePerformance.settings.rangeScale,true);applyAdaptiveShadows();character=destination;history.replaceState(null,'',url);
       const handoff=context?.boundary?.to===destination?context.boundary:null;
       if(travelResume){travelResume=false;resumePose=readMapResume(journeyStorage,destination,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});}
-      const spawn=handoff?.position??waypoint?.position??mapSpawn();actor.position.set(spawn.x,0,spawn.z);world.terrain.place(actor.position);preCombatPose.valid=false;
+      const spawn=handoff?.position??waypoint?.position??mapSpawn(),left={x:actor.position.x,z:actor.position.z};actor.position.set(spawn.x,0,spawn.z);world.terrain.place(actor.position);preCombatPose.valid=false;
       syncCaveFog(true);
       world.v03?.prepareGreatAttack?.(controller.greatAttackLevel);world.v03?.prepareHitMarks?.();world.v03?.prepareChain?.();world.v03?.prepareSwordWave?.(controller.swordWaveLevel);
       if(handoff){actor.rotation.y=handoff.yaw;world.camera.alpha=handoff.alpha;if(handoff.pan&&input.panOffset)Object.assign(input.panOffset,handoff.pan);}
       if(context?.minimap)applyMinimapArrivalPose(actor,world.camera,input.panOffset,{destination,position:spawn,waypoint});
-      else carryPortalPose(actor,world.camera,input.panOffset,{from:handoff?.from??sourceCharacter,to:destination});
+      else carryPortalPose(actor,world.camera,input.panOffset,{from:handoff?.from??sourceCharacter,to:destination,place:left});
       controller.cancelAttack();controller.staggerRemaining=0;controller.hitPose=null;
       animator.transition('idle',{clipTime:0,loop:true,blendDuration:.001});animator.update(.2);
       cameraPitch.follow(cameraFollow.focus(actor,playerHead).add(new Vector3(input.panOffset.x,input.panOffset.y,input.panOffset.z)),0,{snap:true});

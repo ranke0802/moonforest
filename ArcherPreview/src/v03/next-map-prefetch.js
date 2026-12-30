@@ -40,6 +40,8 @@ import {sceneryManifestFor} from '../village-streamed-environment.js';
 import {landIsNew,stillPlaced} from './look/sky-old.js';
 import {mapScenePlacements} from '../world.js';
 import {mapTerrainFactory} from '../map-terrain-factory.js';
+import {prepareCaveCameraField} from '../witch-cave-camera.js';
+import {CAVE_NEW} from './cave-new/switch.js';
 import {warmMapTerrain,adoptMapTerrain,mapTerrainCached} from '../map-terrain-cache.js';
 import {createBossPreparation,coverPreparation} from '../boss-preparation.js';
 import {createHeldFrame,HELD_FRAME_FADE_MS} from './held-frame.js';
@@ -121,7 +123,9 @@ function terrainFromWorker(mapId,gameplayV03,{signal,createWorker,timeoutMs=TERR
 export async function warmNextMapTerrain(world,mapId,{signal,createWorker=terrainWorker,timeoutMs}={}){
   const scene=world.scene,engine=scene.getEngine(),gameplayV03=!!world.gameplayV03,factory=mapTerrainFactory(mapId,gameplayV03);
   if(mapTerrainCached(engine,factory))return true;
-  try{return adoptMapTerrain(engine,factory,await terrainFromWorker(mapId,gameplayV03,{signal,createWorker,timeoutMs}));}
+  // The new cave grows in a worker of its own, once for the page (cave-new/ready.js), and its ground is read off what has grown. The terrain worker does not know which cave the page has: it would answer with November's ground.
+  if(CAVE_NEW&&mapId==='witch-cave'){await prepareCaveCameraField();if(signal?.aborted)throw terrainStopped();}
+  else try{return adoptMapTerrain(engine,factory,await terrainFromWorker(mapId,gameplayV03,{signal,createWorker,timeoutMs}));}
   catch(error){if(signal?.aborted)throw error;}
   const job=createBossPreparation({label:'terrain-warm',scene,isCurrent:()=>!signal?.aborted&&!scene.isDisposed,timeoutMs:TERRAIN_WARM_TIMEOUT_MS});
   return warmMapTerrain(engine,factory,work=>job.run(work));

@@ -19,13 +19,15 @@ export const PLAINS_FOREST_PORTAL=Object.freeze({x:65,z:-72,radius:3,destination
 // The second way out of the new cave, by the altar: closed by a fall of rock until the suppressor is broken (v03/cave-new/doors.js), then the way home at dawn.
 export const CAVE_DAWN_PORTAL=CAVE_NEW?Object.freeze({...MAP_PORTALS['witch-cave'],...DAWN_EXIT}):null;
 export const mapPortals=id=>CAVE_DAWN_PORTAL&&id==='witch-cave'?[MAP_PORTALS[id],CAVE_DAWN_PORTAL]:id==='great-plains'?[MAP_PORTALS[id],PLAINS_FOREST_PORTAL]:id==='monster-forest'?[MAP_PORTALS[id],FOREST_CAVE_PORTAL]:MAP_PORTALS[id]?[MAP_PORTALS[id]]:[];
-export function portalHeadingTurn(from,to){
-  const departure=mapPortals(mapForCharacter(from)).find(portal=>portal.destination===to);
+// place: where she stood when she left. It is asked for only where two doors lead to the same land (the mouth and the dawn gap of the new cave).
+export function portalHeadingTurn(from,to,place=null){
+  const doors=mapPortals(mapForCharacter(from)).filter(portal=>portal.destination===to),far=door=>Math.hypot(door.x-place.x,door.z-place.z);
+  const departure=place&&doors.length>1?doors.reduce((a,b)=>far(b)<far(a)?b:a):doors[0];
   const returning=mapPortals(mapForCharacter(to)).find(portal=>portal.destination===from);
   if(!departure||!returning)return 0;
   // Align both road corridors, including the village's northbound exit and
   // the plains' west entrance. Do not impose a 180-degree turn on every road.
-  const outward=Math.atan2(departure.x-returning.arrival.x,departure.z-returning.arrival.z);
+  const outward=departure.out??Math.atan2(departure.x-returning.arrival.x,departure.z-returning.arrival.z);
   const inward=Math.atan2(departure.arrival.x-returning.x,departure.arrival.z-returning.z);
   return Math.atan2(Math.sin(inward-outward),Math.cos(inward-outward));
 }

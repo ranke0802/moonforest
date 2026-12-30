@@ -131,7 +131,7 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
 
  return {
   // key: the record's own key (story start); fresh: a new game.
-  bind(recordKey,fresh=false){key=recordKey?recordKey+':cave-gate':'v03-cave-gate-v1';if(fresh){opened=false;try{storage()?.removeItem(key);}catch{/* optional */}}else load();if(visit){visit.swing=isOpen()?1:0;visit.moving=false;visit.blockState=null;pose();}},
+  bind(recordKey,fresh=false){key=(recordKey?recordKey+':cave-gate':'v03-cave-gate-v1')+(CAVE_NEW?':new':'')/* the bars of the new cave hang elsewhere: whoever had opened the old ones has not turned this winch */;if(fresh){opened=false;try{storage()?.removeItem(key);}catch{/* optional */}}else load();if(visit){visit.swing=isOpen()?1:0;visit.moving=false;visit.blockState=null;pose();}},
   get near(){return near;},
   get prompt(){return prompt;},
   get open(){return isOpen();},
