@@ -22,7 +22,7 @@ export function attachScenes({world,actor,container,played}){
  const {grasp}=own;own.grasp=(...how)=>{grasp.apply(own,how);if(!(played.calm>1.5)||played.state.plain)known=false;else if(!known){known=true;stood();}if(world.firstPerson?.active)world.firstPerson.arms?.();};
  /** What is drawn of her: her own skins, the old one's sword and shield (not the old skin). */
  Object.defineProperty(played,'drawn',{get:()=>[...container.meshes.filter(mesh=>!mesh.skeleton),...rika.meshes]});
- // ---- the character window: on her feet, at ease; in the saddle she stands up for the picture, in her own standing clip, and sits as before when it is drawn.
+ // ---- the character window: on her feet, at ease, also when she sits on her horse; she is as before when it is drawn.
  const seat=createStill(rika.rig),at=new Vector3(),turned=new Quaternion(),root=rika.root;
  // No frame of the scene begins for this picture: every matrix and every joint of a skin is taken as it was last asked for (the sword was drawn where the game has it, a hand's breadth beside her hand and her sheath, 2026-12-30).
  const above=[],afresh=list=>{const bones=new Set();for(const m of list){if(!m.isEnabled?.())continue;above.length=0;for(let n=m;n;n=n.parent)above.push(n);while(above.length)above.pop().computeWorldMatrix(true);if(m.skeleton)bones.add(m.skeleton);}for(const b of bones)b.prepare(true);};
@@ -47,9 +47,9 @@ export function attachScenes({world,actor,container,played}){
  }
  played.figure=riding=>{
   if(!rika.shown)return null;const sheath=world.warriorScabbard?.scabbardAnchor?.getChildMeshes?.(false)??[],belt=world.warriorScabbard?.beltHarnessMesh;
-  // (sheath and straps are still in the saddle)
-  const seated=new Set([...sheath,...rika.sheath?.meshes??[],...rika.straps?.mesh?[rika.straps.mesh,...rika.straps.mesh.getChildMeshes(true)]:[]]),meshes=riding?rika.meshes.filter(m=>!seated.has(m)):[...new Set([...played.drawn,...sheath,...belt?[belt]:[]])];
-  return {height:rika.height,level:true,seen:()=>rika.cloak?.again(),meshes,stand:draw=>riding?upright(draw,meshes):atEase(draw,meshes)};
+  // In the saddle too she is seen as she last stood, sword and sheath on her. Who has not yet seen her stand (a game that begins on horseback) sees her without them: they are still in the saddle.
+  const sits=!!riding&&!kept,seated=new Set(sits?[...sheath,...rika.sheath?.meshes??[],...rika.straps?.mesh?[rika.straps.mesh,...rika.straps.mesh.getChildMeshes(true)]:[]]:[]),meshes=sits?rika.meshes.filter(m=>!seated.has(m)):[...new Set([...played.drawn,...sheath,...belt?[belt]:[]])];
+  return {height:rika.height,level:true,seen:()=>rika.cloak?.again(),meshes,stand:draw=>sits?upright(draw,meshes):atEase(draw,meshes)};
  };
  // While she is small in the picture fewer of her triangles are drawn (hero-net.js; off until it is chosen: ?heronet=1): the same corners under a shorter list, her face and her hands whole; whoever comes near sees all
  // of her. Her cape has nets of its own (page/src/fur-cape/fine.js), the sword stays whole (a blade that ends at the sheath's mouth needs its corners).
