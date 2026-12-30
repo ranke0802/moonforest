@@ -4,7 +4,7 @@
 //  attachScenes({world,actor,container,played}): once, after playNewRika(). Lifetime: that of `played`, which lets it go.
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createStill} from '../party/party-rig.js';
-import {HERO_NET,createHeroNet,heroNetWanted} from '../hero-net.js';
+import {HERO_NET,createHeroNet,heroNetOff} from '../hero-net.js';
 import {createScenes} from './scenes.js';
 import {FOLDS} from './pose.js';
 import {mountWardrobe} from './wardrobe.js';
@@ -16,8 +16,8 @@ export function attachScenes({world,actor,container,played}){
  const skins=rika.meshes.filter(mesh=>mesh.skeleton&&mesh.metadata?.moonforestOutline!==true&&!mesh.metadata?.skirtLining&&!mesh.metadata?.foldShade);for(const mesh of skins)mesh.metadata={...mesh.metadata,rikaNewBody:true,armFolds:FOLDS};
  const scenes=createScenes({rig:rika.rig,root:rika.root,scene:world.scene,game:name=>by.get(name)??null,meshes:skins,fit:()=>own.fit,fingers:()=>own.grip2,
   riding:()=>world.riding??null,pets:()=>world.chapterResidents?.pets??null,puppet:()=>rika.puppet,record:rika.record});
- const word=Object.freeze({told:scenes.told,stands:scenes.stands,pace:scenes.pace,touch:scenes.touch,face:FACE,height:rika.height,joint:rika.joint,meets:played.meets,skins,scenes});let moved=true;
- played.scene((dt,state)=>{moved=true;if(laid){laid='';rika.cloak?.rest();}scenes.ask(dt,state);});played.scenes=scenes;if(rika.cloak)rika.cloak.beside=scenes.ride.keep;actor.metadata={...actor.metadata,rikaNew:word};
+ const word=Object.freeze({told:scenes.told,stands:scenes.stands,pace:scenes.pace,touch:scenes.touch,face:FACE,height:rika.height,joint:rika.joint,meets:played.meets,skins,scenes});let moved=true,net=null;
+ played.scene((dt,state)=>{moved=true;if(net&&plays())net.plays(dt);if(laid){laid='';rika.cloak?.rest();}scenes.ask(dt,state);});played.scenes=scenes;if(rika.cloak)rika.cloak.beside=scenes.ride.keep;actor.metadata={...actor.metadata,rikaNew:word};
  // In first person her two arms are drawn once more before the lens, laid on the sword as she holds it: when both are where they stay (cast.js grasp is the last of a frame).
  const {grasp}=own;own.grasp=(...how)=>{grasp.apply(own,how);if(!(played.calm>1.5)||played.state.plain)known=false;else if(!known){known=true;stood();}if(world.firstPerson?.active)world.firstPerson.arms?.();};
  /** What is drawn of her: her own skins, the old one's sword and shield (not the old skin). */
@@ -51,15 +51,17 @@ export function attachScenes({world,actor,container,played}){
   const sits=!!riding&&!kept,seated=new Set(sits?[...sheath,...rika.sheath?.meshes??[],...rika.straps?.mesh?[rika.straps.mesh,...rika.straps.mesh.getChildMeshes(true)]:[]]:[]),meshes=sits?rika.meshes.filter(m=>!seated.has(m)):[...new Set([...played.drawn,...sheath,...belt?[belt]:[]])];
   return {height:rika.height,level:true,seen:()=>rika.cloak?.again(),meshes,stand:draw=>sits?upright(draw,meshes):atEase(draw,meshes)};
  };
- // While she is small in the picture fewer of her triangles are drawn (hero-net.js; off until it is chosen: ?heronet=1): the same corners under a shorter list, her face and her hands whole; whoever comes near sees all
+ // While she is small in the picture fewer of her triangles are drawn (hero-net.js; ?heronet=0: always all of them): the same corners under a shorter list, her face and her hands whole; whoever comes near sees all
  // of her. Her cape has nets of its own (page/src/fur-cape/fine.js), the sword stays whole (a blade that ends at the sheath's mouth needs its corners).
- function small(){
-  const body=rika.record.encounter.asset.meshes.filter(m=>m.skeleton&&m.getTotalVertices?.()>0&&m.metadata?.moonforestOutline!==true),bone=body[0]?.skeleton.bones.find(b=>/(^|[: .])Head$/.test(b.name)),eye=rika.record.living?.eyePoint;if(!bone)return null;
-  let low=Infinity,high=-Infinity;for(const m of body){const p=m.getVerticesData('position');for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
-  const metre=(high-low)/rika.height,at=eye?Vector3.TransformCoordinates(Vector3.FromArray(eye),Matrix.Invert(bone.getAbsoluteInverseBindMatrix())):new Vector3(0,low+(FACE-.17)*metre,.08*metre);/* (no sheet of her face: about where they are) */
-  return createHeroNet({scene:world.scene,root:rika.root,meshes:rika.record.encounter.asset.meshes,height:rika.height,key:'rika-new',closed:()=>world.heroNear?.()??false,eyes:[at.x/metre,(at.y-low)/metre,at.z/metre],care:HERO_NET.shell,steady:m=>!!m.skeleton/* (her head: page/src/battle-face.js moves her chin) */});
+ function small(after=0){
+  const body=rika.record.encounter.asset.meshes.filter(m=>m.skeleton&&m.getTotalVertices?.()>0&&m.metadata?.moonforestOutline!==true),bone=body[0]?.skeleton.bones.find(b=>/(^|[: .])Head$/.test(b.name));if(!bone)return null;
+  const eyes=()=>{let low=Infinity,high=-Infinity;for(const m of body){const p=m.getVerticesData('position');for(let i=1;i<p.length;i+=3){if(p[i]<low)low=p[i];if(p[i]>high)high=p[i];}}
+   const metre=(high-low)/rika.height,eye=rika.record.living?.eyePoint,at=eye?Vector3.TransformCoordinates(Vector3.FromArray(eye),Matrix.Invert(bone.getAbsoluteInverseBindMatrix())):new Vector3(0,low+(FACE-.17)*metre,.08*metre);/* (no sheet of her face: about where they are) */return [at.x/metre,(at.y-low)/metre,at.z/metre];};
+  return createHeroNet({scene:world.scene,root:rika.root,meshes:rika.record.encounter.asset.meshes,height:rika.height,key:'rika-new',closed:()=>world.heroNear?.()??false,eyes,care:HERO_NET.shell,steady:m=>!!m.skeleton/* (her head: page/src/battle-face.js moves her chin) */,after});
  }
- played.small=small;const net=heroNetWanted()?small():null;
+ // (seconds of play: no told scene, no talk, no window that stops the game)
+ const plays=()=>{const v=world.v03;return !!v?.playing&&!v.blocksGame&&!v.story?.sceneActive&&!v.story?.dialogueOpen;};
+ played.small=small;net=played.net=heroNetOff()?null:small(HERO_NET.after);
  // What she wears over her shoulders, in the character window: what was chosen can be seen when its cloth and paint are there.
  const hung=async()=>{for(let n=0;n<100&&rika.cloak&&!rika.cloak.ready&&rika.worn;n++)await new Promise(done=>setTimeout(done,50));};
  played.wardrobe=(host,changed)=>mountWardrobe({host,changed,hung});
