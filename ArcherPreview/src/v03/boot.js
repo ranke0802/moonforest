@@ -816,6 +816,9 @@ export function setupV03(api){
    const living=battle.encounters?.some?.(foe=>foe.kind==='elena'&&foe.active&&foe.phase===phase&&foe.brain?.hp>0);
    if(!living)await battle.activateResident(api.getPlayer(),{reset:true,phase}).catch(error=>console.warn('[MoonForest 0.4] elena resume',error));
   }
+  // A reload straight into a record made the cave ready before any story was known: whoever waits there for chapter 1 goes again when this chapter has no need of her
+  // (seen in play 2026-12-30: she woke in chapter 2's altar hall and killed the player before the last scene).
+  else if(!state.arriving&&gameState().mapId==='witch-cave'&&story.elenaResidentWanted?.()===false&&battle.encounters?.some?.(foe=>foe.kind==='elena'&&foe.active))battle.resetBattle?.();
   if(!state.bench&&new URLSearchParams(view?.location?.search??'').has('bench')){
    const mode=new URLSearchParams(view?.location?.search??'').get('bench')==='roundtrip'?'roundtrip':'orbit';
    void startBench(mode);
