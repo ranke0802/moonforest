@@ -49,8 +49,7 @@ export const STAGE_SETS=Object.freeze({
  // Late that afternoon at the apothecary's counter, the pot over its fire beside her: the water she cannot get right.
  kettle:Object.freeze({at:{x:-4.92,z:-2.36},yaw:APOTHECARY.yaw,side:1,people:{e:[-.52,0,46],n:[.50,.05,-66]},look:{e:'n',n:'e'},cams:{
   two:{eye:[-.02,2.60,1.62],aim:[.02,0,1.18],drift:.03},e:{eye:[.06,1.22,1.50],aim:[-.58,-.05,1.32],drift:.02},n:{eye:[-.46,1.30,1.56],aim:[.48,.02,1.34],drift:.02}}}),
- // The sickroom's front.
- ward:Object.freeze({at:{x:-3.4,z:-1.4},yaw:deg(180),side:1,people:{e:[0,0,160]},look:{e:'out'},out:deg(0),stay:['herbalist'],/* she and Jena at her stall behind her, the well out of the picture */cams:{wide:{eye:[.45,-3.00,1.68],aim:[.35,.20,1.10],drift:.03}}}),
+ // The sickroom's front, a few steps before it.
  ward2:Object.freeze({at:{x:-3.2,z:-1.2},yaw:deg(180),side:1,people:{e:[-.5,0,85],j:[.5,.05,-85]},look:{e:'j',j:'e'},cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03},palms:{eye:[.74,-.74,1.64],aim:[-.10,.03,1.28],drift:.03}}}),
  // The plains, a few steps from where the road from the village comes in: they stand beside it as he speaks of the horse (E23).
  roadside:Object.freeze({at:{x:-84.2,z:-31.6},yaw:deg(63),out:deg(63),side:-1,people:{e:[.52,0,-68],j:[-.52,.08,72]},look:{e:'j',j:'e'}}),
