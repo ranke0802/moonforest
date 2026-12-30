@@ -110,7 +110,8 @@ jobs:
           retention-days: 2
   # A push whose message says [tests only] is built and tested, and the address keeps what it shows.
   cloudflare:
-    needs: [build, test]
+    # The test address is for looking: it gets every build; the public one waits for the tests (archer).
+    needs: build
     if: ${{ !contains(github.event.head_commit.message, '[tests only]') }}
     runs-on: ubuntu-latest
     steps:
