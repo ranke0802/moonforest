@@ -334,7 +334,7 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
   empty();
  }
  if(on||!refused())prepare();
- const goOn=yes=>{if(yes===(walk!==null))return;if(yes){prepare();walk=createWalk({scene,engine,renderer});}else{walk.dispose();walk=null;}free();};if(walking)goOn(true);
+ const goOn=yes=>{if(yes===(walk!==null))return;if(yes){prepare();walk=createWalk({scene,engine,camera,renderer});}else{walk.dispose();walk=null;}free();};if(walking)goOn(true);
  const drawing=scene.onBeforeDrawPhaseObservable.add(draw),lost=engine.onContextLostObservable.add(()=>{free();asked=null;if(proof&&able!==false)able=null;});
  return {
   counts,

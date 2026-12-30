@@ -194,6 +194,8 @@ test('on the way (a trial, ?reuse=2): one strip is drawn anew in every picture, 
  // then the land with its own numbers where no mark is, then the others as ever
  const rest_=got.slice(3);same(rest_.map(free),all.map(free),'the rest');const open=rest_.filter(w=>/128/.test(of(w).stencil)),changed=rest_.filter(w=>!all.includes(w));assert.ok(open.length>=1);assert.deepEqual([...changed].sort(),[...open].sort());assert.equal(open.some(w=>/boneSampler|"uniform mBones/.test(w)),false);
  for(const w of laid.filter(isCarry))assert.equal(+of(w)['uniform landCount'],3,'three people are left out');
+ // houses mark their own dots (4), now only where nothing is known (128) either; nobody of the land draws over what is known, and people have their own rules
+ const rules=[...new Set(open.map(w=>of(w).stencil))];assert.ok(rules.length>=2,rules.join(' | '));assert.equal(rest_.filter(w=>!/boneSampler|mBones/.test(w)&&/scenery|villageShadow|treeCoverage/.test(w)&&of(w).stencil!=='off'&&!/128/.test(of(w).stencil)).length,0);
  // everybody is chosen again; a cut: one strip, and the rest as ever, in that very picture; a stand: kept again, without a whole one
  camera.target.x+=30;const m=since(COUNTS);const cut=into(usual(),main);assert.deepEqual([m().carried,m().strip],[1,1]);assert.equal(cut.filter(isCopy).length,1);assert.equal(cut.some(isCarry),false);
  camera.target.copyFrom(home);for(let i=0;i<30;i++){kept.update(1/60);draw();}assert.equal(kept.resting,true);const q=since(COUNTS);for(let i=0;i<9;i++){kept.update(1/60);draw();}assert.deepEqual([q().strip,q().carried,q().straight,q().plain],[9,0,0,0]);

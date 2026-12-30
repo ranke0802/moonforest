@@ -11,8 +11,8 @@ import {EffectWrapper} from '@babylonjs/core/Materials/effectRenderer.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 
-/** most: how many are left out with their shadows; mark: the bit of the stencil that says a dot is known; far: from this depth on it is sky; lost, old: a strip is of no use when things have gone farther than this share of the picture's width since it was drawn, or it is older than so many seconds; near: metres round somebody's feet that are drawn anew; tall: how high he reaches; keen: how much of what is lost by looking between the dots is given back (.5: a cubic through the dots; at .9 the picture is as crisp as the one it is taken from). */
-export const WALK=Object.freeze({most:8,mark:0x80,near:.75,tall:2.1,keen:.9,lost:.2,old:.12});
+/** most: how many are left out with their shadows; mark: the bit of the stencil that says a dot is known; far: from this depth on it is sky; lost, old: a strip is of no use when things have gone farther than this share of the picture's width since it was drawn, or it is older than so many seconds; near: metres round somebody's feet that are drawn anew; tall: how high he reaches; keen: how much of what is lost by looking between the dots is given back (.5: the usual cubic, 19 % less crisp than the true picture; .9: 8 %). */
+export const WALK=Object.freeze({most:8,mark:0x80,near:.75,tall:2.1,keen:1.15,lost:.2,old:.12});
 const VERTEX='precision highp float;attribute vec2 position;void main(){gl_Position=vec4(position,0.,1.);}';
 // landTile: where in the picture the strip begins, how wide it is, one through that. go(): where a place of the kept picture (points, depth 0..1) stands now. find(): from a guess to the place in the kept picture that stands at p now: how far the guess misses is how much farther to look; three times is enough for land.
 // Two guesses: what stands at p itself moved as p's own dot did; and as the nearest of four dots around did (a trunk that has moved before the meadow). The nearer of those that hold wins.
@@ -47,9 +47,9 @@ void main(){
 // The engine's own numbers for the stencil, both sides of a face, as they were: read(), then back().
 const NUMBERS=['Buffer','Mask','Function','BackFunction','FunctionReference','FunctionMask','OperationFail','BackOperationFail','OperationDepthFail','BackOperationDepthFail','OperationPass','BackOperationPass'],GET=NUMBERS.map(n=>'getStencil'+n),SET=NUMBERS.map(n=>'setStencil'+n);
 
-export function createWalk({scene,engine,renderer}){
+export function createWalk({scene,engine,camera,renderer}){
  const wrapper=new EffectWrapper({engine,name:'keptWalk',vertexShader:VERTEX,fragmentShader:CARRY,attributeNames:['position'],uniformNames:['landWay','landWorld','landSize','landTile','landRay','landWho','landCount','landReach'],samplerNames:['landColour','landDepth']});
- const back=new Matrix(),way=new Matrix(),who=new Float32Array(WALK.most*4),held=new Array(NUMBERS.length);let count=0;
+ const back=new Matrix(),way=new Matrix(),who=new Float32Array(WALK.most*4),held=new Array(NUMBERS.length),theirs={enabled:true};let count=0;
  const read=()=>{for(let i=0;i<GET.length;i++)held[i]=engine[GET[i]]();},give=()=>{for(let i=0;i<SET.length;i++)engine[SET[i]](held[i]);};
  const rule=(how,mark,write,pass)=>{const both=['setStencilFunction','setStencilBackFunction'];for(const name of both)engine[name](how);engine.setStencilFunctionReference(mark);engine.setStencilFunctionMask(WALK.mark);engine.setStencilMask(write);
   engine.setStencilOperationFail(Constants.KEEP);engine.setStencilBackOperationFail(Constants.KEEP);engine.setStencilOperationDepthFail(Constants.KEEP);engine.setStencilBackOperationDepthFail(Constants.KEEP);engine.setStencilOperationPass(pass);engine.setStencilBackOperationPass(pass);};
@@ -57,7 +57,14 @@ export function createWalk({scene,engine,renderer}){
   get ready(){return wrapper.effect.isReady();},who,get count(){return count;},
   /** Whom to leave out, told anew in every picture: clear(), then add() for each. x, y, z: his feet; r: how wide he is. Parts of one body count once. */
   clear(){count=0;},
-  add(x,y,z,r){for(let i=0;i<count;i++){const o=i*4,a=who[o]-x,b=who[o+2]-z;if(a*a+b*b<.09){if(r>who[o+3])who[o+3]=r;return;}}if(count<WALK.most){const o=count++*4;who[o]=x;who[o+1]=y;who[o+2]=z;who[o+3]=r;}},
+  add(x,y,z,r){
+   for(let i=0;i<count;i++){const o=i*4,a=who[o]-x,b=who[o+2]-z;if(a*a+b*b<.09){if(r>who[o+3])who[o+3]=r;return;}}
+   let at=count;if(count<WALK.most)count++;else{
+    // no room for all of them: the farthest from the lens has to go
+    const e=camera.globalPosition;let far=(x-e.x)*(x-e.x)+(z-e.z)*(z-e.z);at=-1;for(let i=0;i<count;i++){const a=who[i*4]-e.x,b=who[i*4+2]-e.z,d=a*a+b*b;if(d>far){far=d;at=i;}}if(at<0)return;
+   }
+   who[at*4]=x;who[at*4+1]=y;who[at*4+2]=z;who[at*4+3]=r;
+  },
   /** From here to close() the stencil is ours. mark(): what is drawn next says that its dots are known. */
   open(){read();},
   mark(){rule(Constants.ALWAYS,WALK.mark,WALK.mark,Constants.REPLACE);engine.setStencilBuffer(true);},
@@ -69,9 +76,18 @@ export function createWalk({scene,engine,renderer}){
    effect.setTexture('landColour',colour);effect.setTexture('landDepth',depth);renderer.draw();
    if(depthRule===null||depthRule===undefined)engine.setDepthFunctionToLessOrEqual();else engine.setDepthFunction(depthRule);scene.resetCachedMaterial();
   },
-  /** What is drawn next is drawn only where nothing is known. */
-  gaps(){rule(Constants.EQUAL,0,0,Constants.KEEP);engine.setStencilBuffer(true);},
-  close(){give();scene.resetCachedMaterial();},
+  /** What is drawn next is drawn only where nothing is known: also what has a rule of its own for the stencil. Houses, fences and carts mark their dots (village-toon.js), and their ink goes where none of the others is marked (village-outlines.js):
+   *  both are asked in our words while this lasts, else all of them would be painted twice. */
+  gaps(){
+   rule(Constants.EQUAL,0,0,Constants.KEEP);engine.setStencilBuffer(true);const composer=engine.stencilStateComposer,native=composer.apply;
+   composer.apply=function(gl){
+    const own=this.stencilMaterial;if(!own?.enabled||own.func!==Constants.ALWAYS&&own.func!==Constants.NOTEQUAL)return native.call(this,gl);
+    const ink=own.func===Constants.NOTEQUAL;theirs.func=theirs.backFunc=Constants.EQUAL;theirs.funcRef=ink?0:own.funcRef&~WALK.mark;theirs.funcMask=ink?own.funcMask|WALK.mark:WALK.mark;theirs.mask=own.mask;
+    theirs.opStencilFail=own.opStencilFail;theirs.opDepthFail=own.opDepthFail;theirs.opStencilDepthPass=own.opStencilDepthPass;theirs.backOpStencilFail=own.backOpStencilFail;theirs.backOpDepthFail=own.backOpDepthFail;theirs.backOpStencilDepthPass=own.backOpStencilDepthPass;
+    this.stencilMaterial=theirs;try{native.call(this,gl);}finally{this.stencilMaterial=own;}
+   };
+  },
+  close(){delete engine.stencilStateComposer.apply;give();scene.resetCachedMaterial();},
   dispose(){wrapper.dispose();},
  };
 }
