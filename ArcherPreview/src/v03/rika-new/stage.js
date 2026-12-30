@@ -28,9 +28,13 @@ export function attachScenes({world,actor,container,played}){
   try{return scenes.loose(()=>{for(let n=moved?14:1;n>0;n--)own.stand(1/60,p.x,p.y,p.z,actor.rotation.y);moved=false;return draw();});}
   finally{seat.set();root.position.copyFrom(at);root.rotationQuaternion.copyFrom(turned);root.computeWorldMatrix(true);}
  }
+ // (no frame of the scene begins for this picture: every matrix is taken as it was last asked for, and the sword was drawn where the game has it, a hand's breadth beside her hand and her sheath, 2026-12-30)
+ const above=[],afresh=list=>{for(const m of list){if(!m.isEnabled?.())continue;above.length=0;for(let n=m;n;n=n.parent)above.push(n);while(above.length)above.pop().computeWorldMatrix(true);}};
  played.figure=riding=>{
   if(!rika.shown)return null;const sheath=world.warriorScabbard?.scabbardAnchor?.getChildMeshes?.(false)??[],belt=world.warriorScabbard?.beltHarnessMesh;
-  return {height:rika.height,level:true,seen:()=>rika.cloak?.again(),meshes:riding?[...rika.meshes]:[...new Set([...played.drawn,...sheath,...belt?[belt]:[]])],stand:riding?upright:draw=>{rika.take(0);try{return draw();}finally{rika.leave();}}};
+  // (sheath and straps are still in the saddle)
+  const seated=new Set([...sheath,...rika.sheath?.meshes??[],...rika.straps?.mesh?[rika.straps.mesh,...rika.straps.mesh.getChildMeshes(true)]:[]]),meshes=riding?rika.meshes.filter(m=>!seated.has(m)):[...new Set([...played.drawn,...sheath,...belt?[belt]:[]])];
+  return {height:rika.height,level:true,seen:()=>rika.cloak?.again(),meshes,stand:riding?upright:draw=>{rika.take(0);afresh(meshes);try{return draw();}finally{rika.leave();}}};
  };
  // What she wears over her shoulders, in the character window: what was chosen can be seen when its cloth and paint are there.
  const hung=async()=>{for(let n=0;n<100&&rika.cloak&&!rika.cloak.ready&&rika.worn;n++)await new Promise(done=>setTimeout(done,50));};

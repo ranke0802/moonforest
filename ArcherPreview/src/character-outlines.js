@@ -124,19 +124,22 @@ function cloneOutlineMesh(source,name){
 
 /** How far behind (metres) a surface must lie before a painted model's hull inks the edge over it. */
 export const PAINTED_INK_GAP=.012;
-export function outlineMaterial(scene,exterior=false) {
+// more: something of a figure's own in the hull's vertex program, a variant of the same material: {key, attributes, uniforms, head, first (GLSL, on positionUpdated), main (GLSL, after all else), bind(effect,mesh,scene)}
+// (v03/rika-new/arm-over.js).
+// A source's metadata.inkMore gives it to its hull.
+export function outlineMaterial(scene,exterior=false,more=null) {
   let cache=materials.get(scene);if(!cache){cache=new Map();materials.set(scene,cache);}
-  if(cache.has(exterior))return cache.get(exterior);
+  const kind=more?exterior+'|'+more.key:exterior;if(cache.has(kind))return cache.get(kind);
   // 'hero', 'painted-hero' (applyNpcLook): the people around her, in her line. Blended, for that thinned ink.
   // 'pet-line': an animal's outer edge alone (its body's stencil keeps the hull out), in that same line.
   const pet=exterior==='pet-line',hero=exterior==='hero'||exterior==='painted-hero'||pet,painted=exterior==='painted'||exterior==='painted-hero';
   const suffix = exterior===true ? '-mourning-exterior' : exterior ? `-${exterior}-exterior` : '';
   const material = new ShaderMaterial('moonforest-character-outline'+suffix, scene,
-    { vertexSource, fragmentSource }, {
-      attributes: ['position', 'normal'],
+    { vertexSource: more?vertexSource.replace('void main(void) {',()=>more.head+'void main(void) {').replace('mat4 finalWorld = world;',()=>(more.first??'')+'mat4 finalWorld = world;').replace(/\}$/,()=>more.main+'}'):vertexSource, fragmentSource }, {
+      attributes: ['position', 'normal',...more?.attributes??[]],
       ...(hero?{needAlphaBlending:true}:{}),
       defines: ['#define NORMAL',...(exterior===true||painted?['#define MOURNING_HULL']:[]),...(hero?['#define HERO_LINE']:[])],
-      uniforms: ['world', 'viewProjection', 'outlineWidth', 'outlinePixels', 'outlineViewport', 'outlineColor', 'outlineOpacity', 'firstPersonNear', 'hitFlash', 'caveFogRect', 'caveFogActive','caveFogOrigin',...(hero?['heroLine','heroMost']:[]),...(exterior===true||painted?['mourningDepthBias']:[])],
+      uniforms: ['world', 'viewProjection', 'outlineWidth', 'outlinePixels', 'outlineViewport', 'outlineColor', 'outlineOpacity', 'firstPersonNear', 'hitFlash', 'caveFogRect', 'caveFogActive','caveFogOrigin',...(hero?['heroLine','heroMost']:[]),...(exterior===true||painted?['mourningDepthBias']:[]),...more?.uniforms??[]],
       samplers: ['caveFogMap'],
     });
   // Thinner ink (ink-tone.js) is laid over what is behind it; in full it is the opaque line it was.
@@ -162,7 +165,7 @@ export function outlineMaterial(scene,exterior=false) {
   material.onBindObservable.add(quietly(mesh => {
     const effect = readyShaderEffect(material._activeEffect??material.getEffect());
     if(!effect)return;
-    effect.setFloat('firstPersonNear',firstPersonCoverage(mesh));
+    effect.setFloat('firstPersonNear',firstPersonCoverage(mesh));more?.bind(effect,mesh,scene);
     bindCaveFogMaterial(scene,material,effect);
     // ShaderMaterial caches bone bindings with the shared material. Consecutive
     // silhouettes must bind their own rig even when the material/effect is unchanged.
@@ -208,7 +211,7 @@ export function outlineMaterial(scene,exterior=false) {
     if(painted){const projection=scene.getProjectionMatrix().m;effect.setFloat2('mourningDepthBias',projection[15]===0?mesh.metadata.inkGap??PAINTED_INK_GAP:0,-projection[14]);}
     effect?.setFloat('hitFlash', !caveWitch&&source&&(source.renderOverlay||source.metadata?.elenaInlineFlash) ? Math.max(0,source.overlayAlpha) : 0); // below zero: her veins (elena-style.js), not a flash
   }));
-  cache.set(exterior, material);
+  cache.set(kind, material);
   return material;
 }
 
@@ -270,7 +273,7 @@ export function attachCharacterOutlines(asset, kind, {skipBoneProof=false,deferC
     shell.metadata = { moonforestOutline: true, outlineWidth: widths[profile], ...(pixelProfiles.has(profile)?{outlinePixels:weaponOutline?0.04:.5}:{}),...(weaponOutline?{weaponOutline:true}:{}),...(saintOutline?{saintOutline:true}:{}),...(source.metadata?.characterStyleOverrideGroup?{characterStyleOverrideGroup:source.metadata.characterStyleOverrideGroup}:{}) };
     const exteriorOnly = source.metadata?.exteriorInkOnly === true;
     if(exteriorOnly)configureCharacterExteriorStencil(source.material,null,PET_STENCIL_BIT);
-    shell.material = outlineMaterial(source.getScene(),exteriorOnly?'pet':mourning||(source.metadata?.fullInk===true?'painted':false));
+    shell.material = outlineMaterial(source.getScene(),exteriorOnly?'pet':mourning||(source.metadata?.fullInk===true?'painted':false),source.metadata?.inkMore??null);
     shell.isPickable = false; shell.checkCollisions = false; shell.receiveShadows = false;
     shell.renderOutline = false; shell.renderOverlay = false;
     shell.alwaysSelectAsActiveMesh = source.alwaysSelectAsActiveMesh;
