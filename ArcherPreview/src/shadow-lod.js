@@ -37,6 +37,8 @@ export function selectShadowLod(mesh){
   const source=mesh.sourceMesh,chosen=selectShadowLodMesh(source);
   mesh._currentLOD=chosen;
   if(chosen!==source){
+    // Once a map for all its instances (_preActivate leaves the number of the picture as its mark).
+    if(chosen._internalMeshDataInfo?._preActivateId===source.getScene?.()?.getRenderId())return chosen;
     chosen._preActivate?.();
     chosen._updateSubMeshesBoundingInfo?.(source.worldMatrixFromCache);
   }

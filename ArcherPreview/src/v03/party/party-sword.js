@@ -47,6 +47,8 @@ export function createPartySword({scene,actor,scabbard,body,heroAsset,heroScale=
  const ground=new TransformNode('party-sword-laid',scene),along=new Vector3(),side=new Vector3();ground.rotationQuaternion=new Quaternion();const belt=worn.find(row=>row.node!==anchor)?.node??null;
  const rested=scabbard.sheathedPose,size=scabbard.combatSwordScale??1;let place=null,gone=false;
  blade.rotationQuaternion??=new Quaternion();
+ // How far the true edge (+x of the blade) lies from the knuckles in this seat, about the hilt; and turned from there where a recorded cut asks for it (party-strokes.js edge).
+ const homeEdge=(()=>{const b=new Vector3(0,-1,0).applyRotationQuaternion(home.rot).normalize(),e=new Vector3(1,0,0).applyRotationQuaternion(home.rot).normalize(),k=new Vector3(0,1,0);k.subtractInPlace(b.scale(Vector3.Dot(k,b)));return Math.atan2(Vector3.Dot(Vector3.Cross(k,e),b),Vector3.Dot(k,e));})();let turned=0;
  return {
   blade,anchor,geometry:source.geometry,get place(){return place;},
   lay(spot){
@@ -55,9 +57,14 @@ export function createPartySword({scene,actor,scabbard,body,heroAsset,heroScale=
    along.copyFromFloats(Math.sin(spot.yaw),0,Math.cos(spot.yaw));Vector3.CrossToRef(along,Vector3.UpReadOnly,side);Quaternion.RotationQuaternionFromAxisToRef(side,along,Vector3.UpReadOnly,ground.rotationQuaternion);ground.position.copyFromFloats(spot.x,spot.y,spot.z);
   },
   put(where){
-   if(gone||where===place)return;if(place==='laid'){anchor.parent=hip;belt?.setEnabled(true);hang(riding,away);}place=where;
+   if(gone||where===place)return;turned=0;if(place==='laid'){anchor.parent=hip;belt?.setEnabled(true);hang(riding,away);}place=where;
    if(where==='hand'||!anchor||!rested){blade.parent=hand;blade.position.copyFrom(home.pos);blade.rotationQuaternion.copyFrom(home.rot);blade.scaling.copyFrom(home.scale).scaleInPlace(size);}
    else{blade.parent=anchor;blade.position.copyFromFloats(...rested.position);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,rested.spin,blade.rotationQuaternion);blade.scaling.copyFromFloats(...rested.scaling);}
+  },
+  // The blade about its own line in the fist: angle from the knuckles (radians), or null as it always sits there; share 0..1: how far it has gone there.
+  edge(angle,share=1){
+   if(gone||place!=='hand')return;const by=angle===null?0:(angle-homeEdge-2*Math.PI*Math.round((angle-homeEdge)/(2*Math.PI)))*Math.max(0,Math.min(1,share));if(by===turned)return;turned=by;
+   Quaternion.RotationAxisToRef(Vector3.UpReadOnly,-by,half);home.rot.multiplyToRef(half,blade.rotationQuaternion);
   },
   // She rides behind him, or not; 0..1 while he gets on, and aside 0..1 while she does.
   saddle(on,aside=0){const k=Number(on);if(!gone&&(k!==riding||aside!==away)){riding=k;away=aside;if(place!=='laid')hang(k,aside);}},

@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import {ArcRotateCamera,DirectionalLight,MeshBuilder,NullEngine,Scene,ShadowGenerator,TransformNode,Vector3} from '@babylonjs/core';
 import {VillageVisibility} from '../src/village-visibility.js';
 import {prepareVillageInstancing} from '../src/village-instancing.js';
-import {shadowFadeAttribute} from '../src/village-shadow-fade.js';
+import {setShadowSteps,shadowFadeAttribute,shadowStep} from '../src/village-shadow-fade.js';
 import {caveFogRootEnabled} from '../src/cave-fog-of-war.js';
 
 // Current 5c65642 behavior, before retaining an unchanged caster submission.
 function previousUpdateShadows(dt){
  const active=this.shadowFade.update(dt),next=this.shadowScratch;next.clear();let major=0,fading=0;
  for(const r of this.castRecords)if(!active.has(r)){r.shadowCaster=false;r.root.setEnabled(caveFogRootEnabled(r));this.castRecords.delete(r);}
- for(const [r,fade]of active){
+ for(const [r,raw]of active){
+  const fade=shadowStep(raw);
   if(r.fogVisible===false)continue;
   if(!this.castRecords.has(r)){r.shadowCaster=true;r.root.setEnabled(caveFogRootEnabled(r));this.castRecords.add(r);}
   if(['building','tree','tower','landmark'].includes(r.placement.kind))major++;
@@ -39,7 +40,9 @@ function state(f){
  return {active:[...value.shadowFade.active].map(([r,fade])=>[r.placement.id,fade]),cast:[...value.cast].map(m=>m.name),castRecords:[...value.castRecords].map(r=>r.placement.id),renderList:value.world.shadows.getShadowMap().renderList.map(m=>m.name),records:f.records.map(r=>({id:r.placement.id,enabled:r.root.isEnabled(),shadowCaster:r.shadowCaster,meshes:r.meshes.map(mesh=>[mesh.name,mesh.instancedBuffers?.[shadowFadeAttribute]])})),stats:Object.fromEntries(['shadowCasters','majorShadowCasters','fadingShadows'].map(key=>[key,value.stats[key]]))};
 }
 
-test('settled native casters retain exact attributes and ordering without rebuilding their submission',t=>{
+// Strengths as they come, and by the sixteenths in which they are written down since 2026-12-30 (village-shadow-fade.js, shadowStep).
+for(const steps of [false,true])test('settled native casters retain exact attributes and ordering without rebuilding their submission'+(steps?', by sixteenths':''),t=>{
+ setShadowSteps(steps);t.after(()=>setShadowSteps(true));
  const before=fixture(t),after=fixture(t);
  for(const f of [before,after])f.visibility.shadowFade.select(f.records.slice(0,28));
  for(let frame=0;frame<360;frame++){
@@ -51,7 +54,8 @@ test('settled native casters retain exact attributes and ordering without rebuil
  assert.ok(after.visibility.stats.shadowUpdateSkips>150);assert.ok(after.writes()<before.writes()*.55);
 });
 
-test('late meshes, same-length edits, fog, external attribute changes and disposal invalidate retained casters',t=>{
+for(const steps of [false,true])test('late meshes, same-length edits, fog, external attribute changes and disposal invalidate retained casters'+(steps?', by sixteenths':''),t=>{
+ setShadowSteps(steps);t.after(()=>setShadowSteps(true));
  const before=fixture(t),after=fixture(t);
  for(const f of [before,after])f.visibility.shadowFade.select(f.records.slice(0,5));
  const verify=()=>{previousUpdateShadows.call(before.visibility,1/60);after.visibility.updateShadows(1/60);assert.deepEqual(state(after),state(before));};

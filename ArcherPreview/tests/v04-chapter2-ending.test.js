@@ -107,7 +107,8 @@ test('a great light is rolled through and flies on; small ones are turned aside 
  await rival.load();rival.place(0,7,Math.PI);rival.begin({skill:[1,1]});for(let i=0;i<70;i++)rival.update(1/60,true);
  threat={id:1,heavy:true,seconds:.3};let rolled=0;for(let i=0;i<40&&!rolled;i++){rival.update(1/60,true);if(rival.inspect().rolling)rolled=i+1;}assert.ok(rolled>=5,'not before she has seen it: '+rolled);
  assert.equal(rival.take({damage:100,heavy:true,z:1}),'evaded');assert.equal(rival.inspect().hp,rival.inspect().spec.hp);threat=null;for(let i=0;i<120;i++)rival.update(1/60,true);
- const p=rival.self,seen=[];for(let i=0;i<14;i++){const d=Math.hypot(p.x,p.z)||1;seen.push(rival.take({damage:30,x:p.x/d,z:p.z/d}));}assert.equal(seen[0],'blocked');assert.equal(seen.at(-1),'hit');rival.dispose();
+ const p=rival.self,seen=[];for(let i=0;i<14;i++){const d=Math.hypot(p.x,p.z)||1;seen.push(rival.take({damage:30,x:p.x/d,z:p.z/d}));}// (as many as it takes: since she fights with the four cuts, 2026-12-30, she stands there with less breath, and the last of the fourteen finds her down)
+ const met=seen.filter(how=>how!=='missed'),first=met.indexOf('hit');assert.equal(met[0],'blocked');assert.ok(first>1&&!met.slice(first).includes('blocked'),met.join(' '));assert.equal(met.at(-1),'hit');rival.dispose();
 });
 // Measured in play 2026-12-25: with no beast left in the cave the battle rests, the moment after a blow in which nothing hits never ended,
 // and for the rest of the bout Rika's blade went through her.

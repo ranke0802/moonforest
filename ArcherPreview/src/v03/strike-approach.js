@@ -4,7 +4,8 @@ import {constrainDodge} from '../dodge-collision.js';
 import {canStrike} from '../foe-seen.js';
 import {GREAT_ATTACK_BASE_RADIUS,GREAT_ATTACK_IMPACT,GREAT_ATTACK_POSE} from './great-attack.js';
 import {playerDimensions} from '../player-dimensions.js';
-import {PLAYER_STRIKE_AIM_YAW} from '../player-strikes.js';
+import {strikeAimYaw} from '../player-strikes.js';
+import {TAP_BEATS} from '../longsword-review/tap-cuts.js';
 
 export const STRIKE_LUNGE=Object.freeze({slash:{distance:.55,until:.35},attack:{distance:.7,until:.35},judgment:{distance:.9,until:.3,reach:3,stop:GREAT_ATTACK_BASE_RADIUS}});
 export const STARFALL_REACH_SCALE=1.5;
@@ -73,8 +74,10 @@ function greatAttackStep(cast,player,foe,manual,profile,ratio,clipTime,aimReach)
 // step against terrain, walls and every solid actor, including bystanders.
 export function strikeLungeStep(state,player,action,profile,foe,nearest,manual,ratio,duration,dt,fitted=true,aimReach=0){
   if(action.greatAttack)return greatAttackStep(action.greatAttack,player,foe,manual,profile,ratio,action.clipTime??0,aimReach);
+  // A cut of the longsword goes with a passing step: as far as ever, there as the blade arrives (tap-cuts.js `step`).
+  const beat=action.cut?TAP_BEATS[action.state]?.step:null;
   const end=duration*profile.until;
-  const phase=Math.min(1,(action.clipTime??0)/end);
+  const phase=beat?Math.min(1,Math.max(0,((action.clipTime??0)/duration-beat[0])/(beat[1]-beat[0]))):Math.min(1,(action.clipTime??0)/end);
   if(fitted&&state.id===action.actionId&&state.finished)return 0;
   const track=fitted?(manual?null:foe):foe??(profile.reach?nearest:null);
   const live=canStrike(track),p=player.position;
@@ -90,17 +93,18 @@ export function strikeLungeStep(state,player,action,profile,foe,nearest,manual,r
     state.span=state.foe?Math.max(0,gap-stop):(state.glide?state.glide.distance:profile.distance)*ratio;
   }
   if(state.foe&&state.foe===track&&live)state.span=Math.min(state.reach,Math.max(state.span,state.done+gap-stop));
-  const glide=state.glide?glideFraction(state.glide.segments,action.clipTime??0):-1;
-  const want=state.span*(glide>=0?glide:1-(1-phase)**2);
+  const glide=state.glide&&!beat?glideFraction(state.glide.segments,action.clipTime??0):-1;
+  const want=state.span*(beat?phase*phase*(3-2*phase):glide>=0?glide:1-(1-phase)**2);
   // A remote nearest foe can still be recorded in chainFoe. Only turn for a
   // reachable melee assist; otherwise forward travel and the next wave keep the facing.
   if(phase<1&&!manual&&foe&&goal&&(!fitted||rootGap<=strikeAimRange(foe,aimReach))){
-    const turn=Math.atan2(goal.x-p.x,goal.z-p.z)+(PLAYER_STRIKE_AIM_YAW[action.state]??0)-player.rotation.y;
+    const turn=Math.atan2(goal.x-p.x,goal.z-p.z)+strikeAimYaw(action.state,action.cut)-player.rotation.y;
     player.rotation.y+=Math.max(-4*dt,Math.min(4*dt,Math.atan2(Math.sin(turn),Math.cos(turn))));
   }
   const step=want-state.done;state.done=want;state.finished=glide>=0?glide>=1-1e-9:phase===1;
   if(fitted){
-    return Math.max(0,Math.min(step,gap-stop));
+    const go=Math.max(0,Math.min(step,gap-stop));state.left=Math.max(0,Math.min(state.span-want,gap-stop-go));
+    return go;
   }
   return nearest?.actor?Math.max(0,Math.min(step,Vector3.Distance(p,nearest.actor.position)-stop)):step;
 }

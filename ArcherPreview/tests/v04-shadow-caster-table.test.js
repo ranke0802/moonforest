@@ -8,6 +8,8 @@ import {setActiveMeshBoard} from '../src/active-mesh-board.js';
 import {installShadowCasterCulling} from '../src/scene-lighting.js';
 import {setCasterTable} from '../src/shadow-caster-table.js';
 import {markStaticShadowCaster} from '../src/static-shadow-cache.js';
+import {setShadowFade} from '../src/village-shadow-fade.js';
+import {MOVERS} from '../src/shadow-sight.js';
 
 const random=seed=>()=>(seed=(seed*16807)%2147483647)/2147483647;
 function place(){
@@ -20,19 +22,19 @@ function place(){
  // Marked as still, but no still thing of the map's list: it is asked on every frame.
  const shade=new Mesh('shade',scene);MeshBuilder.CreateBox('b',{size:1},scene).geometry.applyToMesh(shade);markStaticShadowCaster(shade);map.renderList.splice(7,0,shade);
  const lighting={scene,gameplayV03:true,key:{direction:new Vector3(.65,-1,-.45),shadowFrustumSize:56},focus:Vector3.Zero(),staticShadows:{active:true,levels:0,readyFor:mesh=>!unready.has(mesh)}};
- installShadowCasterCulling({getShadowMap:()=>map},lighting);
- return {engine,scene,camera,candidates,lighting,map,still,walkers,unready,rnd,stand,shade,frame(){scene._frameId++;scene._renderId++;engine.currentRenderPassId=camera.renderPassId;scene.updateTransformMatrix(true);scene._evaluateActiveMeshes();},dispose(){setActiveMeshBoard(true);setCasterTable(true);candidates.dispose();for(const man of walkers)man.skeleton=null;scene.dispose();engine.dispose();}};
+ const shadows={getShadowMap:()=>map};installShadowCasterCulling(shadows,lighting);
+ return {shadows,engine,scene,camera,candidates,lighting,map,still,walkers,unready,rnd,stand,shade,frame(){scene._frameId++;scene._renderId++;engine.currentRenderPassId=camera.renderPassId;scene.updateTransformMatrix(true);scene._evaluateActiveMeshes();},dispose(){setActiveMeshBoard(true);setCasterTable(true);candidates.dispose();for(const man of walkers)man.skeleton=null;scene.dispose();engine.dispose();}};
 }
 const names=list=>list.map(mesh=>mesh.name);
 test('the same casters in the same order as from the whole list, whatever happens to them',t=>{
- const stage=place();t.after(stage.dispose);const {lighting,map,still,walkers,unready,rnd,stand,shade}=stage;let frames=0,most=0,moved=0;
+ const stage=place();t.after(stage.dispose);const {lighting,map,still,walkers,unready,rnd,stand,shade,shadows}=stage;let frames=0,most=0,moved=0,resting=0;
  for(let i=0;i<1500;i++){
   for(const man of walkers){man.position.x+=(rnd()-.5)*.6;man.position.z+=(rnd()-.5)*.6;man.computeWorldMatrix(true);}
   const one=still[Math.floor(rnd()*still.length)],calm=i%3!==0;
   if(!calm)switch(i/3%12){
    case 0:one.setEnabled(!one.isEnabled(false));break;
    case 1:one.isVisible=!one.isVisible;break;
-   case 2:one.instancedBuffers.villageShadowFade=rnd()<.5?rnd():1;break;
+   case 2:setShadowFade(one,rnd()<.5?.001+rnd()*.999:1);break;
    case 3:unready.has(one)?unready.delete(one):null;break;
    case 4:{const more=stand('more'+i,(rnd()-.5)*80,(rnd()-.5)*80);unready.add(more);break;}
    case 5:unready.clear();break;
@@ -44,10 +46,18 @@ test('the same casters in the same order as from the whole list, whatever happen
    case 11:shade.setEnabled(!shade.isEnabled(false));break;
   }
   stage.frame();
-  setCasterTable(true);const got=lighting.shadowCasterLists(),a=[names(got.statics),names(got.dynamics)];setCasterTable(false);const full=lighting.shadowCasterLists();
+  setCasterTable(true);const got=lighting.shadowCasterLists();
+  // Who draws the map gets those that may move, before anybody asks whether they stand in the box of the light, and of those that rest the round space they fill.
+  const movers=shadows[MOVERS](),own=movers.list.filter((mesh,k)=>{const b=4*movers.at[k],r=movers.ball[b+3];if(r<0)return movers.asks(mesh);resting++;const ball=mesh.getBoundingInfo().boundingSphere,c=ball.centerWorld;assert.deepEqual([...movers.ball.slice(b,b+4)],[c.x,c.y,c.z,ball.radiusWorld]);return true;});
+  const a=[names(got.statics),names(got.dynamics)];assert.deepEqual(names(own),a[1],'handed over, frame '+i);setCasterTable(false);assert.equal(shadows[MOVERS](),null);const full=lighting.shadowCasterLists();
   assert.deepEqual(a,[names(full.statics),names(full.dynamics)],`frame ${i} step ${i/3%12}`);frames++;most=Math.max(most,full.statics.length);moved+=full.dynamics.length;
  }
- const {stats}=lighting.casterTable;assert.equal(stats.mismatches,0,'every change was heard');assert.ok(most>30&&moved>5000,`${most} ${moved}`);assert.ok(stats.redone<frames*.45,`${stats.redone} of ${frames} frames asked everybody`);
+ const {stats}=lighting.casterTable;assert.equal(stats.mismatches,0,'every change was heard');assert.ok(most>30&&moved>5000&&resting>2000,`${most} ${moved} ${resting}`);assert.ok(stats.redone<frames*.45,`${stats.redone} of ${frames} frames asked everybody`);
+});
+test('a shadow of no strength is in neither map, one that is coming is among those that move, a whole one stands still',t=>{
+ const stage=place();t.after(stage.dispose);const {lighting,still,shadows}=stage;setCasterTable(true);stage.frame();lighting.shadowCasterLists();const one=lighting.shadowCasterLists().statics[3];
+ const where=()=>{stage.frame();const {statics,dynamics}=lighting.shadowCasterLists();return [statics.includes(one),dynamics.includes(one),shadows[MOVERS]().list.includes(one)];};
+ assert.deepEqual(where(),[true,false,false]);setShadowFade(one,.5);assert.deepEqual(where(),[false,true,true]);setShadowFade(one,0);assert.deepEqual(where(),[false,false,false]);setShadowFade(one,.0625);assert.deepEqual(where(),[false,true,true]);setShadowFade(one,1);assert.deepEqual(where(),[true,false,false]);assert.ok(still.includes(one));
 });
 test('a quiet place asks only what moves, and a map that is left is let go of',t=>{
  const stage=place();t.after(stage.dispose);const {lighting,walkers}=stage;setCasterTable(true);

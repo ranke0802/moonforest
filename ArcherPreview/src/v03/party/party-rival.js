@@ -17,13 +17,14 @@ import {armoredDamage} from '../../equipment-stats.js';
 import {createDuelist} from './party-duelist.js';
 import {createFootRing} from './foot-ring.js';
 import {createPartyFencer} from './party-fencer.js';
-import {guardCutDamage} from '../strike-power.js';
+import {GUARD_CUT} from '../strike-power.js';
 import {dodgeDistanceAt} from '../../dodge.js';
 import {BREATH,CHAPTER_ONE,DRINK,ROLL,chapterOneSpec,skillOf} from './rival-skill.js';
 import {createMind,stateOf} from './rival-mind.js';
 
-// down, back: seconds she lies out of the world and until she is let at Elena again.
-export const RIVAL=Object.freeze({playerEnds:.24,longest:95,reach:22,radius:.36,down:1.15,back:.9,far:5.5,run:1.6});
+// down, back: seconds she lies out of the world and until she is let at Elena again. weight, tires: what a cut of the four from guard to guard takes, of Elena and of her own breath, beside one of
+// the ring's: they are fewer (author 2026-12-30) and seen coming sooner; what she does in a second of the two bouts of the story is the same (scripts/train-rival.mjs test).
+export const RIVAL=Object.freeze({playerEnds:.24,longest:95,reach:22,radius:.36,down:1.15,back:.9,far:5.5,run:1.6,weight:1.8,tires:1.45});
 // rises: how often she comes back before the story goes on. skill: 0 advanced, 1 master, [from, to] over her lives.
 // might, blow, steady: Elena as the witch: her light weighs more, a cut takes less of the great body and does not throw it back.
 // final: her last life of the bout is the one that wins it: Elena's light hardly marks her any more, and she does not breathe between her cuts.
@@ -48,7 +49,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
  if(doc.head&&!doc.getElementById(STYLE)){const style=doc.createElement('style');style.id=STYLE;style.textContent=CSS;doc.head.append(style);}
  const bar=doc.createElement('div'),title=doc.createElement('b'),track=doc.createElement('i'),tally=doc.createElement('span');bar.className='v04-rival';title.textContent=name;tally.setAttribute('aria-hidden','true');bar.append(title,track,tally);host?.append(bar);
  const self={x:0,z:0,yaw:0},before={x:0,z:0},pos=new Vector3(),spot=new Vector3(),aim=new Vector3(),struck={id:-1,set:new Set()},duelist=createDuelist({random});
- let fencer=null,job=null,disposed=false,active=false,clock=0,flinch=0,over=null,observer=null,drawDt=0,scene=null,cutId=-1;
+ let fencer=null,job=null,disposed=false,active=false,clock=0,flinch=0,over=null,observer=null,drawDt=0,scene=null,cutId=-1,heardId=-1;
  // This bout: its terms, how often she has got up, where she comes in, how long she has been down (null: she stands).
  let ring=null,terms=BOUT,rises=0,fallen=null,wait=0,onRise=null;const door={x:0,z:0,yaw:0};
  // What she can, how much breath she has, and the roll she is in.
@@ -101,7 +102,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
  // The eye of chapter 1's player, and what she has learned to do about it. She thinks a few times a second, and at once when a light she
  // has not seen yet comes into her eye. Her own blows and Elena's are what she goes on learning from while the bout lasts.
  // As the player of chapter 1 does: out of a cut that has gone through, or not begun to bite, into a roll, when a lance is on its way.
- function breaksOff(){const threat=incoming(foe);return !!threat?.heavy&&judged!==threat.id&&threat.seconds<.34&&!duelist.state.activeCut&&breath>=BREATH.roll;}
+ function breaksOff(){const threat=incoming(foe);return !!threat?.heavy&&judged!==threat.id&&threat.seconds<.34&&!duelist.biting&&breath>=BREATH.roll;}
  // What the rays of one gathered light (party-volley.js) have taken from her: together no more than one great light may.
  const poured={id:0,sum:0};let quiet=0;
  function think(dt,p,d){
@@ -121,7 +122,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
  function draw(){
   const dt=drawDt;drawDt=0;if(!fencer||disposed)return;const p=hero()?.position,y=at().y;if(active&&p)aim.set(p.x,y,p.z);else aim.set(self.x+Math.sin(self.yaw)*2,y,self.z+Math.cos(self.yaw)*2);
   if(roll.on&&fencer.roll){fencer.roll(dt,{x:self.x,y,z:self.z,yaw:self.yaw,t:roll.t});fencer.cloth(dt,y);return;}
-  fencer.pose(dt,{state:duelist.state,x:self.x,y,z:self.z,yaw:self.yaw,aim,walk:duelist.walk});fencer.trail(dt,duelist.state);fencer.cloth(dt,y);
+  fencer.pose(dt,{state:duelist.state,cut:duelist.blow,x:self.x,y,z:self.z,yaw:self.yaw,aim,walk:duelist.walk});fencer.trail(dt);fencer.cloth(dt,y);
  }
  return {
   foe,get active(){return active;},get ready(){return !!fencer;},get over(){return over;},self,
@@ -192,9 +193,10 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
     if(!duelist.cutting){if(!held&&!away&&(d>RIVAL.far||eager>0&&d>2)){step.dx*=RIVAL.run;step.dz*=RIVAL.run;}else if(held){step.dx*=.3;step.dz*=.3;if(d>1.9){step.dx+=Math.sin(self.yaw)*dt*1.5;step.dz+=Math.cos(self.yaw)*dt*1.5;}}else if(away&&d<5.2){step.dx-=Math.sin(self.yaw)*dt*1.9;step.dz-=Math.cos(self.yaw)*dt*1.9;}}before.x=self.x;before.z=self.z;
     const turn=wrap((step.yaw??self.yaw)-self.yaw);self.yaw+=Math.max(-dt*5.2,Math.min(dt*5.2,turn));self.x+=step.dx;self.z+=step.dz;
     api.world?.navigation?.constrain?.(self,before,RIVAL.radius);
-    const moving=duelist.cutting,now=duelist.state;if(moving&&now.strikeId!==cutId){cutId=now.strikeId;pay(BREATH.cut);const heavy=(now.transition?.powerTier??1)>=3;sound(heavy?'v04_sword_heavy':'v04_sword_swing',{volume:heavy?.42:.36,rate:1,position:at()});}
+    if(duelist.cutting&&duelist.stroke!==cutId){cutId=duelist.stroke;pay(BREATH.cut*(duelist.blow.on?RIVAL.tires:1));}
+    if(duelist.loud&&duelist.stroke!==heardId){heardId=duelist.stroke;const heavy=duelist.heavy;sound(heavy?'v04_sword_heavy':'v04_sword_swing',{volume:heavy?.42:.36,rate:1,position:at()});}
     duelist.blows([mark],self,struck,(_,{heavy})=>{
-     if(!combat||combat.invulnerable>0||!(combat.hp>0))return;const max=b.playerMaxHp??combat.maxHp??100,floor=Math.round(max*(terms.least>clock?ends():terms.ends-.06)),damage=armoredDamage((guardCutDamage(duelist.state.transition)+spec.attack)*(last?Math.max(1,terms.blow*1.8):terms.blow),combat.defense);
+     if(!combat||combat.invulnerable>0||!(combat.hp>0))return;const max=b.playerMaxHp??combat.maxHp??100,floor=Math.round(max*(terms.least>clock?ends():terms.ends-.06)),damage=armoredDamage(((heavy?GUARD_CUT.heavy:duelist.blow.on?GUARD_CUT.strong:GUARD_CUT.thrust)+spec.attack)*(duelist.blow.on?RIVAL.weight:1)*(last?Math.max(1,terms.blow*1.8):terms.blow),combat.defense);
      combat.hp=Math.min(combat.hp,Math.max(floor,combat.hp-damage));combat.invulnerable=Math.max(combat.invulnerable??0,.45);combat.onPlayerDamaged?.();b.playerHit?.(heavy?.42:.26);if(!terms.steady)b.playerReaction?.start?.(p.subtract(at()),{recoil:true,...(heavy?{distance:.7}:{})});
      b.onDamage?.(new Vector3(p.x,p.y+1.6,p.z),'−'+damage,false,'player',0,false);b.onChange?.(b);sound('player_hit',{volume:.6});
     });

@@ -24,13 +24,14 @@ export function runSwordStates(each,{every=1,pairs=true}={}){
 }
 // Every guard to every other from a guard that is really held (in the bout above each cut breaks off the way into its guard): four frames still, the cut in
 // 22, four frames still.
-export function runCleanCuts(each){
- let frame=0,seq=9000;const target=new Vector3(.2,1.2,2.4),walk={blend:0,phase:0,mode:'walk_fb',stride:.34,localFwd:1,localRight:0,useClipRun:false,sprintBlend:0};
- const at=(from,to,mode,phase,transition,label,deterministic)=>each(frame++,{leverState:{active:true,weight:1,mode,fromGuard:from,toGuard:to,currentGuard:to,phase,stepProgress:phase,holdClock:mode==='lever_hold'?.3:0,leverNx:0,leverNy:0,pivotSeq:seq,activeCut:!!transition&&phase>=transition.activeWindow[0]&&phase<=transition.activeWindow[1],transition},floorY:0,targetWorldPos:target,walk,bindPull:null,oneHanded:false,deterministic},label);
+// only: a guard; the ways into it and out of it alone. run: all of it on the run (the clip under it is the caller's).
+export function runCleanCuts(each,{only=null,run=false}={}){
+ let frame=0,seq=run?19000:9000;const target=new Vector3(.2,1.2,2.4),walk={blend:run?1:0,phase:0,mode:'walk_fb',stride:.34,localFwd:1,localRight:0,useClipRun:run,sprintBlend:run?1:0},on=run?'run ':'';
+ const at=(from,to,mode,phase,transition,label,deterministic)=>each(frame++,{leverState:{active:true,weight:1,mode,fromGuard:from,toGuard:to,currentGuard:to,phase,stepProgress:phase,holdClock:mode==='lever_hold'?.3:0,leverNx:0,leverNy:0,pivotSeq:seq,activeCut:!!transition&&phase>=transition.activeWindow[0]&&phase<=transition.activeWindow[1],transition},floorY:0,targetWorldPos:target,walk,bindPull:null,oneHanded:false,deterministic},on+label);
  for(const from of GUARD_IDS)for(const to of GUARD_IDS){
-  if(from===to)continue;const plain=classifyTransition(from,to);
+  if(from===to||only&&from!==only&&to!==only)continue;const plain=classifyTransition(from,to);
   // the cut itself; and where it is only a shift, the cut that answers a blow (v03/guard-answer.js)
-  for(const transition of [plain,!plain.isStrike&&to!=='vom_tag'&&LINES.some(line=>guardMeetsLine(to,line))?answerCut(from,to):null]){
+  for(const transition of [plain,!run&&!plain.isStrike&&to!=='vom_tag'&&LINES.some(line=>guardMeetsLine(to,line))?answerCut(from,to):null]){
    if(!transition)continue;const n=transition.answers?18:22;seq++;for(let i=0;i<4;i++)at(from,from,'lever_hold',1,null,'ready '+from,i===0);
    seq++;for(let i=1;i<=n;i++)at(from,to,'lever_move',i/n,transition,from+' > '+to+(transition.answers?' answer':''),false);for(let i=0;i<4;i++)at(to,to,'lever_hold',1,null,'ready '+to,false);
   }

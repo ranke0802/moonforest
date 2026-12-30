@@ -2,8 +2,20 @@ import {ShaderStore} from '@babylonjs/core';
 import {shadowMapVertexShader} from '@babylonjs/core/Shaders/shadowMap.vertex.js';
 import {shadowMapPixelShader} from '@babylonjs/core/Shaders/shadowMap.fragment.js';
 import {CAVE_LABORATORY_CLIP_GLSL,activeLaboratoryClip} from './cave-laboratory-geometry.js';
+import {fastSwitch} from './fast-switch.js';
+import {SHADE_STEP} from './shadow-sight.js';
 
 export const shadowFadeAttribute='villageShadowFade';
+// How much of a shadow is there is shown by a pattern of sixteen points (the program below): a point is left out if the strength is less than its number, and the numbers are
+// 1/32, 3/32 ... 31/32. All strengths between two of them give the same shadow to the last point. So a strength is written down as the sixteenth in the middle, and a
+// shadow that comes or goes is another one sixteen times and not in every picture: nothing is packed, sent or sorted anew in between. From 31/32 on it is
+// whole (and belongs to the still ones), below 1/32 there is none. 2026-12-30. Off: ?fast-fadesteps=0 (or ?fast=0).
+let steps=fastSwitch('fadesteps',value=>{steps=value;});
+export function setShadowSteps(value){steps=!!value;}
+export const shadowStep=value=>steps&&value<.999?value>0?Math.floor(value*16+.5)/16:0:value;
+// Goes up whenever a strength is written: who keeps lists by it (shadow-caster-table.js) looks at the strengths then.
+export const fadeWord={count:0};
+export function setShadowFade(mesh,value){const own=mesh.instancedBuffers;if(own&&own[shadowFadeAttribute]!==value){own[shadowFadeAttribute]=value;fadeWord.count++;}}
 export function prepareShadowFade(mesh){
   const source=mesh.sourceMesh??mesh;
   if(source.instancedBuffers?.[shadowFadeAttribute]!==undefined)return;
@@ -44,15 +56,21 @@ if (vVillageShadowFade < 0.999) {
 }`);
   shadows.customShaderOptions={shaderName:name,attributes:[shadowFadeAttribute],uniforms:['villageShadowUniform','villageLegacyLabClip','villageLaboratoryRect']};
   let mesh;
-  shadows.onBeforeShadowMapRenderMeshObservable.add(value=>{mesh=value;});
-  shadows.onBeforeShadowMapRenderObservable.add(effect=>{
+  const first=value=>{mesh=value;},then=effect=>{
     effect.setFloat('villageShadowUniform',mesh?.instancedBuffers?.[shadowFadeAttribute]??1);
     const laboratory=activeLaboratoryClip(mesh?.getScene(),mesh?.material),rect=laboratory?.bounds;
     effect.setFloat('villageLegacyLabClip',laboratory?1:0);effect.setFloat4('villageLaboratoryRect',rect?.minX??0,rect?.minZ??0,rect?.maxX??0,rect?.maxZ??0);
     // Read once per draw; a generator that draws rarely (the static cache)
     // must not keep the last mesh, and its map, alive until the next draw (0005).
     mesh=null;
-  });
+  };
+  // The same numbers (draw-lane.js has the program's values at hand): nearly always they are the ones it has.
+  first[SHADE_STEP]=true;then[SHADE_STEP]=(caster,effect,values)=>{
+    const own=caster.instancedBuffers,strength=own?own[shadowFadeAttribute]??1:1,rect=values.villageLaboratoryRect;
+    if(caster.getScene().metadata?.caveLaboratoryGeometry?.enabled||values.villageLegacyLabClip!==0||!rect||rect[0]!==0||rect[1]!==0||rect[2]!==0||rect[3]!==0){mesh=caster;then(effect);return;}
+    if(values.villageShadowUniform!==strength)effect.setFloat('villageShadowUniform',strength);
+  };
+  shadows.onBeforeShadowMapRenderMeshObservable.add(first);shadows.onBeforeShadowMapRenderObservable.add(then);
 }
 
 function advanceFade(value,r,active){

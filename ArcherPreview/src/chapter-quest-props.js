@@ -11,7 +11,7 @@ import {prepareChestOpening,createChestOpening,chestVanishCoverage} from './ches
 import {prepareTreeOcclusion} from './tree-occlusion.js';
 import {lootRarity} from './loot-rarity.js';
 import {normalizeChestItems} from './chest-reward-data.js';
-import {shadowFadeAttribute} from './village-shadow-fade.js';
+import {setShadowFade} from './village-shadow-fade.js';
 
 // An opaque 24-segment annulus replaces the separate 1,250-triangle torus.
 // The points share one 48-triangle geometry and use native instances.
@@ -61,7 +61,7 @@ export function createQuestProps(world,{baseUrl,readManifest=readMapManifest,loa
  }
  const fadeChestShadow=point=>{
   const meshes=chestShadows.get(point),coverage=point.chestOpening?.state.coverage;if(!meshes||coverage===undefined)return;
-  for(let i=0;i<meshes.length;i++)if(meshes[i].instancedBuffers)meshes[i].instancedBuffers[shadowFadeAttribute]=coverage;
+  for(let i=0;i<meshes.length;i++)setShadowFade(meshes[i],coverage);
  };
  const release=()=>{
   for(const mesh of shadowCasters)world.shadows?.removeShadowCaster?.(mesh,false);shadowCasters.length=0;chestShadows.clear();

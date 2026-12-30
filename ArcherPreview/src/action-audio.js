@@ -1,8 +1,11 @@
 import { BOSS_BY_NAME } from './boss-spec.js';
 import { CombatMusicGate } from './combat-music-gate.js';
+import { TAP_BEATS } from './longsword-review/tap-cuts.js';
 const attacks={slash:[[.30,'slash']],attack:[[.48,'slash'],[1.04,'slash']],judgment:[[.2,'jump'],[.86,'slash_heavy'],[1.42,'land']],shieldPush:[[0,'shield_up'],[1.0,'slash_heavy']],
   // 0.3 Chain of Light: the throw starts in the push clip at .55 and lets go at 1.05 (v03/data/light-chain.js).
   chainThrow:[[.55,'shield_up'],[1.05,'slash']]};
+// 0.4: a tap as a cut of the longsword (result.cut) is one passage of the blade, heard as it comes; in the clock of the old clips.
+const cuts=Object.freeze({slash:Object.freeze([Object.freeze([TAP_BEATS.slash.sound*1.5,'slash'])]),attack:Object.freeze([Object.freeze([TAP_BEATS.attack.sound*3,'slash'])])});
 // NO_ENCOUNTERS is only read (a frozen array would make the gate's for-of polymorphic).
 const NO_ENCOUNTERS=[],EQUIP_SOFT=Object.freeze({volume:.5}),LAND_SOFT=Object.freeze({volume:.4});
 // boss()'s tests as module functions (no closure per frame).
@@ -28,7 +31,7 @@ export class ActionAudio {
         else {
           if(changed&&result.state==='judgment'&&!this.charged)this.audio.play('charge_ready');
           const holdingShield=result.state==='shieldPush'&&(result.shieldPending||result.guarding);
-          for(const [at,name] of attacks[result.state]??[])if(!holdingShield||name==='shield_up')this.cue(previous,clipTime,position,at,name);
+          for(const [at,name] of (result.cut?cuts:attacks)[result.state]??[])if(!holdingShield||name==='shield_up')this.cue(previous,clipTime,position,at,name);
         }
         if(result.state==='dodge'){this.cue(previous,clipTime,position,0,'roll');this.cue(previous,clipTime,position,duration*.75,'land',LAND_SOFT);}
       }

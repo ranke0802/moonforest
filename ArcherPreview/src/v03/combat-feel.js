@@ -1,4 +1,5 @@
 import {reducedMotion,vibrate as buzz} from './accessibility.js';
+import {TAP_BEATS} from '../longsword-review/tap-cuts.js';
 
 // 0.3 hit feel and the early lessons it carries (1127-combat, 2026-11-27).
 // - hit stop: the whole world runs at FREEZE_SCALE for a few real milliseconds after a hit
@@ -65,6 +66,8 @@ export const PARRY_COUNTER=Object.freeze({seconds:2.2,hits:1,bonus:22});
 // Heavy (judgment) sword hits in 0.3: each of its three contacts deals this much more.
 export const HEAVY_BONUS=8;
 export const LIGHT_STREAK=6;
+// (in the clock of the old clip, whose length is 3 s: where the second hit of the longsword's second cut begins)
+const FINISH_CUT=TAP_BEATS.attack.strikes[1].from*3;
 export const FINISH_XP=.5,FINISH_SECONDS=6;
 const HIT_GRACE=.4,DODGE_GRACE=.12,TREMOR_HZ=7;
 const clamp=(n,lo,hi)=>n<lo?lo:n>hi?hi:n;
@@ -312,7 +315,7 @@ export function createCombatFeel({camera=()=>null,controller=()=>null,battle=()=
    // Heavy bursts and Starfall land several contacts in one action: stop once per action.
    const id=action?.id??null,first=id===null||id!==stopAction;stopAction=id;
    // Distinguish the 2nd combo's follow-cut finisher (clip time >= 1.05s) from lighter opener hits.
-   const lightFinish=!heavy&&!isShieldPush&&state==='attack'&&Number.isFinite(action?.time)&&action.time>=1.05;
+   const lightFinish=!heavy&&!isShieldPush&&state==='attack'&&Number.isFinite(action?.time)&&action.time>=(action.cut?FINISH_CUT:1.05);
    const mourningPoise=foe.kind==='elena'&&foe.phase===2&&foe.brain.chapterMagic&&!(foe.brain.stagger>0)&&(foe.brain.mode==='attack'||(foe.brain.repositioning&&foe.brain.moveKind==='charge'));
    startTremor(foe,(heavy||parryRiposte||killed||lightFinish)&&!mourningPoise,0,mourningPoise?.4:1);
    if(killed){

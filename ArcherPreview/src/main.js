@@ -107,7 +107,7 @@ import { VILLAGE_SPAWN } from './village-layout-base.js';
 import { GOBLIN_MOTIONS } from './goblin-spec.js';
 import { BOSS_ACTIVE_MOTIONS } from './boss-spec.js';
 import {createSceneryStrikes} from './scenery-strikes.js';
-import { PlayerStrikeSampler, PLAYER_STRIKE_AIM_YAW, PLAYER_STRIKES, setPlayerGuardLift } from './player-strikes.js';
+import { PlayerStrikeSampler, strikeAimYaw, PLAYER_STRIKES, setPlayerGuardLift } from './player-strikes.js';
 import {createJumpPose} from './v03/jump-pose.js';
 import {createPlayerGaze} from './v03/player-gaze.js';
 import {createWarriorScabbard} from './v03/warrior-scabbard.js';
@@ -1185,14 +1185,14 @@ function faceHeading(heading, dt, rate = 18) {
 
 let posedYaw=NaN,poseOffset=0;
 function faceStrike(bearing,state){
-  poseOffset=PLAYER_STRIKE_AIM_YAW[state]??0;
+  poseOffset=strikeAimYaw(state,combatResult?.cut);
   posedYaw=actor.rotation.y=bearing+poseOffset;
 }
 function waveFacing(){
   return actor.rotation.y-(config.forwardYaw||0)-(actor.rotation.y===posedYaw?poseOffset:0);
 }
 function strikeHeading(state){
-  return actor.rotation.y-(config.forwardYaw||0)-(PLAYER_STRIKE_AIM_YAW[state]??0);
+  return actor.rotation.y-(config.forwardYaw||0)-strikeAimYaw(state,combatResult?.cut);
 }
 
 function shootAtTarget() {
@@ -1827,6 +1827,8 @@ function render(dt) {
     const lsActive=world.v03Longsword?.stepBeforeAnim?.(dt,movement)===true;
     const playerControllerStart=frameDiagnostics.mark();
     const result = controller.update(dt, lsActive ? NO_MOVEMENT : movement);
+    // 0.4: the normal attack with the longsword is four cuts from guard to guard (longsword-review/tap-cuts.js): she stands under them, no clip of a swing plays.
+    const lsTap=world.v03Longsword?.tapBeforeAnim?.(dt,result,controller.durations)===true;
     if(world.v03&&shownGreatAttack&&result.greatAttack!==shownGreatAttack)clearGreatAttack();
     frameDiagnostics.measure('playerControllerMs',playerControllerStart);
     // 0.3: a chain flight's high fall lands in a roll in its travel direction (warrior-v2.js startBreakfall).
@@ -1876,6 +1878,8 @@ function render(dt) {
     if(lsActive){
       const lsSprintClip=world.v03Longsword.useLowerWalkClip;
       animator.transition(lsSprintClip?'run':'idle',{loop:true,timeScale:lsSprintClip?world.v03Longsword.lowerWalkTimeScale:0.7,blendDuration:0.12});
+    }else if(lsTap){
+      animator.transition('idle',{loop:true,timeScale:0.7,blendDuration:0.12});
     }else if(!jumpShown&&result.state==='chainThrow'&&result.moving){
       chainRunTransition.clipTime=result.runClipTime;animator.transition('run',chainRunTransition);
     }else animator.transition(jumpShown?jumpShown.state:result.state==='chainThrow'?'shieldPush':result.state, jumpShown??result);
@@ -1923,6 +1927,7 @@ function render(dt) {
     if(isV2()&&lunge&&attacking&&result.actionId!=null&&!result.hitStopped&&!result.airborne){
       const target=world.v03.chainFoe;
       const step=strikeLungeStep(lungeState,actor,result,lunge,target,null,strikeByInput,playerDimensions(actor).ratio,controller.durations?.[result.state]||1,dt,true,world.v03.aimReach);
+      if(result.cut)world.v03Longsword?.goesAhead?.(lungeState.left);
       if(step>1e-4){
         const yaw=strikeHeading(result.state);
         applyStrikeTravel(actor,result,yaw,step,world,boss.encounters,movementLimit(actor.position),playerDimensions(actor),world.mapId==='village'?clampVillageExit:null);
@@ -2366,7 +2371,7 @@ try {
     if(!simulateFrame)return;
     if(!ready||!isWarrior()||!combatResult){swordTrail?.clear();return;}
     const meleeAimStart=frameDiagnostics.mark();
-    const lsNowActive=!!world.v03Longsword?.active;
+    const lsNowActive=!!world.v03Longsword?.holds;
     // In the air or during 0.3 Swordsmanship stance, yield meleeAim & jumpPose cleanly.
     if(combatResult.airborne||lsNowActive)meleeAim?.restore();else meleeAim?.apply(combatResult,actor,meleeAimDt);
     if(!lsNowActive)jumpPose?.apply(combatResult);
@@ -2394,7 +2399,7 @@ try {
         sprinting:!!controller?.sprinting,
         inCombat,
         charging:(combatResult.chargeProgress??0)>0,
-        guarding:!!combatResult.guarding||lsNowActive,
+        guarding:!!combatResult.guarding,raised:lsNowActive?world.v03Longsword.raised:null,
         dialogueOpen:!!(world.v03?.story?.dialogueOpen||townServices?.isOpen?.()),
         ridingPhase:world.riding?.phase??'on-foot',
         sceneActive:!!world.v03?.story?.sceneActive,
@@ -3144,6 +3149,7 @@ try {
           isEligible:isSwordsmanshipEligible,getDoppelganger:()=>world.villageDoppelganger,
           getSprintHeld:()=>!!(input?.dodgeSprintGesture?.sprinting||controller?.sprintHeld),
           getThreat:()=>world.v03?.attackThreat??null,
+          getStrikeTarget:()=>{const near=actor?boss?.nearestTarget(actor.position)??null:null;return near&&world.v03?.aimTarget?world.v03.aimTarget(actor.position,near,false):near;},
           // Elena's light and shards come at head and chest (user 2026-12-28: "옥스로 막도록 해줘. 공격 자체도 상반신 공격이기도 하고").
           getRestGuard:()=>boss?.encounters?.some(foe=>foe.kind==='elena'&&foe.active&&foe.brain?.hp>0)?'ochs_left':null,getStyle:()=>world.v03?.party?.on||world.v03?.titleFight||townServices?.shieldSlotEmpty?'longsword':'shield',
           onTapAttack:()=>actions.attack(),onDodgeRoll:()=>actions.dodge(),

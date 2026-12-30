@@ -1,5 +1,5 @@
 import {classifyTransition} from '../longsword-review/meisterhau-data.js';
-import {FLOW,foeBody} from './party/party-duelist.js';
+import {foeBody} from './party/party-duelist.js';
 import {LINE_GUARD} from './attack-lines.js';
 // Title-screen autopilot. It drives the real player controller through the
 // same movement vector and action calls as the input device: no scripted
@@ -61,6 +61,18 @@ export function createAttractPilot({random=Math.random}={}){
 // Only which guard comes next is decided here. No allocation per frame.
 export const SWORD_PILOT=Object.freeze({stand:1.34,leap:3.9,far:7,chain:Object.freeze([2,4]),link:.10,rest:Object.freeze([.55,1.15]),meet:.40,roll:.24,late:.10,tap:.13});
 const WAITING=Object.freeze(['ochs_right','pflug_right','ochs_left','vom_tag','pflug_left']);
+// Where the blade may go from each guard: strikes that keep it moving. The first of a list is the favoured one.
+const FLOW=Object.freeze({
+ zwerch_hub:[],
+ vom_tag:['alber','pflug_left','pflug_right'],
+ alber:['vom_tag','ochs_right','ochs_left','zwerch_left'],
+ pflug_left:['ochs_right','pflug_right','zwerch_right','vom_tag'],
+ pflug_right:['thrust','ochs_left','pflug_left','zwerch_left'],
+ ochs_left:['pflug_right','alber','pflug_left','zwerch_right'],
+ ochs_right:['pflug_left','alber','pflug_right','zwerch_left'],
+ zwerch_left:['pflug_right','zwerch_right','ochs_right','alber'],
+ zwerch_right:['pflug_left','zwerch_left','ochs_left','vom_tag'],
+});
 export function createSwordPilot({random=Math.random}={}){
  const movement={x:0,y:0,run:false};
  let left=0,rest=0,link=0,side=1,sideFor=1,answered=-1,rolling=0,last=null,opened=false,moving=false,tap=0;

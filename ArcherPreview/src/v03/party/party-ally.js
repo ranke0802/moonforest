@@ -119,18 +119,20 @@ export function createAlly({style='blade',random=Math.random,duelist=null,close=
    }
    if(busy>0){out.target=target;return out;}
    if(resting>0&&recede(dt,leader,foes,navigation,limit)){out.target=null;return turned(9*dt);}
-   const rule=style==='light'&&close()?ALLY.beside:ALLY[style],foe=calm?(target=null):choose(foes,leader,rule.seek,alert);out.target=foe;if(!foe)duelist?.leave();
+   const rule=style==='light'&&close()?ALLY.beside:ALLY[style],foe=calm?(target=null):choose(foes,leader,rule.seek,alert);out.target=foe;
+   // The last of them has fallen, or the next is far off: the cut he is in goes through to its end first.
+   const cuts=!calm&&!!duelist?.cutting;if(!foe){if(cuts&&duelist.finish(dt)){out.gait='duel';return out;}duelist?.leave();}
    if(style==='light'&&!calm&&foes&&leader.hurt>=rule.heal&&healWait<=0&&gap<12){healWait=rule.healWait;wait=Math.max(wait,.8);out.act='heal';return out;}
    fought=foe&&alert?fought+dt:0;if(style==='light'&&!calm&&unblessed&&fought>rule.bless&&gap<12){fought=0;wait=Math.max(wait,.5);out.act='bless';return out;}
    if(foe){
     const p=foe.actor.position,d=flat(self,p),toward=Math.atan2(p.x-self.x,p.z-self.z),body=Math.max(.3,foe.bodyRadius??foe.radius??.45);out.face=toward;
     if(style==='blade'&&duelist){
      // Run in; from a few metres on the duelist has him.
-     if(d>(duelist.engaged?DUEL.leap[1]+1.1:DUEL.leap[1]-.35)){duelist.leave();out.speed=walk(p,d>6?ALLY.assist.run:F.runSpeed+.7,dt,navigation,limit);out.gait='run';}
+     if(duelist.engaged?d>DUEL.lost:!duelist.near(foe,d)){if(cuts&&duelist.finish(dt)){out.gait='duel';out.face=null;}else{duelist.leave();out.speed=walk(p,d>6?ALLY.assist.run:F.runSpeed+.7,dt,navigation,limit);out.gait='run';}}
      else{
-      let crowd=0,threat=null;for(const other of foes){if(!alive(other))continue;const q=other.actor.position,near=flat(self,q);if(near<DUEL.sweep+foeBody(other))crowd++;
+      let threat=null;for(const other of foes){if(!alive(other))continue;const q=other.actor.position,near=flat(self,q);
        if(!threat&&near<DUEL.void.reach&&other.brain.mode==='attack'&&Math.abs(wrap(Math.atan2(self.x-q.x,self.z-q.z)-(other.actor.rotation?.y??0)))<1)threat=other;}
-      const step=duelist.update(dt,{self,foe,d,crowd,threat});before.x=self.x;before.z=self.z;self.x+=step.dx;self.z+=step.dz;navigation?.constrain?.(self,before,ALLY.radius,limit?.(before));
+      const step=duelist.update(dt,{self,foe,d,foes,threat,pace:speed});before.x=self.x;before.z=self.z;self.x+=step.dx;self.z+=step.dz;navigation?.constrain?.(self,before,ALLY.radius,limit?.(before));
       out.gait='duel';out.face=step.yaw;stuck=0;path=null;speed=0;
      }
     }else if(style==='blade'){

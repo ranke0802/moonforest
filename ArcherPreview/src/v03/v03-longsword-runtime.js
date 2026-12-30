@@ -15,6 +15,7 @@ import { hitScale } from '../hit-scale.js';
 import { createLeverController, HEAVY_STRIKE, LEVER_CONFIG } from '../longsword-review/lever-controller.js';
 import { createLongswordBiomechanics } from '../longsword-review/longsword-biomechanics.js';
 import { GUARD_SECTORS, GUARDS, HUB_META } from '../longsword-review/meisterhau-data.js';
+import { createTapStance, nextTapCut, TAP_SHIFT } from '../longsword-review/tap-cuts.js';
 import { V2_STAMINA_COST } from '../warrior-v2.js';
 import { evaluateSwordParry, SWORD_PARRY_CONFIG } from './sword-parry.js';
 import { guardMeetsLine, LINE_GUARD } from './attack-lines.js';
@@ -25,10 +26,12 @@ import { BAND_HOLD, BANDS, layBand, RING_BOX, SPRITE_DISC } from './blade-band.j
 import { answerArrow, answerShift, keyedGuard } from './guard-answer.js';
 import { screenSide } from './threat-edge.js';
 import { canStrike } from '../foe-seen.js';
+import { isLowMeleeTarget } from '../player-melee-aim.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+const TAP_LOW_REACH = 3.6; // metres to something low that a tap can still reach with its step
 
 
 const STYLE_ID = 'v03-longsword-style';
@@ -120,6 +123,8 @@ export function createV03LongswordRuntime({
   // The guard the blade comes up in while no side is pointed at: before Elena the high one (user 2026-12-28: "옥스로 막도록 해줘").
   getRestGuard,
   getStyle,
+  // whom a blow that begins now goes at (main.js, as it turns her to him)
+  getStrikeTarget,
   onTapAttack,
   onDodgeRoll,
   constrainPlayer,
@@ -150,6 +155,29 @@ export function createV03LongswordRuntime({
       return answerShift(from, to, plain, threat, a && b ? Math.hypot(b.x - a.x, b.z - a.z) - (threat.foe.bodyRadius ?? threat.foe.radius ?? 0.45) : 0);
     },
   });
+  // The normal attack (tap-cuts.js): four cuts from guard to guard. Its rules are the hero's controller's as ever; here is which cut comes, and what it looks like.
+  const tap = createTapStance();
+  const tapNow = { id: null, cut: null, tap: 'slash', share: 0 }, tapBody = { x: 0, z: 0, yaw: 0, size: 1, ahead: 0, moves: false, ankles: out => (biomech ? biomech.anklesNow(out) : out.fill(0)) };
+  let tapOn = false, tapHolds = false, tapDt = 0;
+  // Asked by the controller as a tap begins (warrior-v2.js cutOf). A chain goes on with the next cut; a new one begins with the cut out of the guard she stands in, else with the first.
+  function cutOf(kind, action) {
+    if (disposed || action?.air || style === 'shield' || !isEligible()) return null;
+    const ctrl = getController?.(), ls = lever.state, up = ls.active && !ls.leverActive, last = !up && (ctrl?.attackIndex ?? 0) > 1 ? tap.cut?.index ?? -1 : -1;
+    // At a wolf or a goblin she goes down with it: the blade passes at the height of its back.
+    const foe = getStrikeTarget?.() ?? null, a = getPlayer?.()?.position, b = foe?.actor?.position, low = !!a && !!b && isLowMeleeTarget(foe) && Math.hypot(b.x - a.x, b.z - a.z) < TAP_LOW_REACH;
+    const cut = nextTapCut(last, up ? ls.currentGuard : tap.guard, low);
+    if (up) { tap.from(ls.currentGuard, ls.weight); lever.cancelForDodge(); }
+    return cut;
+  }
+  // The sword is up already when the ring takes it over from a tap: it goes on from there instead of coming up once more.
+  const lent = {}; let lentGuard = null, lentUp = 0;
+  function takenOver(ls) {
+    if (!lentGuard) return ls;
+    if (!ls.active || ls.mode !== 'lever_enter' && ls.weight >= lentUp - 1e-3) { lentGuard = null; return ls; }
+    Object.assign(lent, ls); lent.weight = Math.max(ls.weight, lentUp);
+    if (ls.mode === 'lever_enter' && ls.currentGuard !== lentGuard) { lent.mode = 'lever_move'; lent.fromGuard = lentGuard; lent.transition = TAP_SHIFT; lent.phase = lent.stepProgress = ls.weight; lent.activeCut = false; }
+    return lent;
+  }
   const walkState = { blend: 0, sprintBlend: 0, useClipRun: false, mode: 'walk_fb', stride: 0.34, clipTimeScale: 1.5, phase: 0, localFwd: 0, localRight: 0 };
 
   let boundActor = null;
@@ -1159,6 +1187,21 @@ export function createV03LongswordRuntime({
     return true;
   }
 
+  // main.js, after the controller's own step: whether a cut of the normal attack is on in this frame (her legs then stand under it, no clip of a swing plays).
+  function tapBeforeAnim(dt, result, durations) {
+    const ctrl = getController?.(), cut = result?.cut ?? null;
+    if (ctrl && ctrl.cutOf !== cutOf && 'cutOf' in ctrl) ctrl.cutOf = cutOf;
+    tapDt = dt; tapOn = false; tapHolds = false; tapBody.moves = !!result?.moving;
+    const down = !!(result?.knockedDown || result?.captured || result?.airborne || ctrl?.dead || result?.state === 'dodge' || result?.state === 'plunge' || result?.state === 'judgment' || result?.state === 'shieldPush' || result?.state === 'chainThrow');
+    if (lever.state.active) { if (tap.state.active) { lentGuard = tap.guard; lentUp = tap.weight; tap.drop(); } return false; }
+    if (down || style === 'shield' || disposed) { if (tap.state.active) tap.drop(); return false; }
+    if (cut && (result.actionId != null || result.staggered)) {
+      tapNow.id = result.actionId ?? result.cutId; tapNow.cut = cut; tapNow.tap = result.state; tapNow.share = clamp((result.clipTime ?? 0) / (durations?.[result.state] || (result.state === 'slash' ? 1.5 : 3)), 0, 1);
+      tapOn = true;
+    } else tapHolds = !result?.moving && result?.state === 'idle' && (ctrl?.comboRemaining ?? 0) > 0 && isEligible();
+    return tapOn;
+  }
+
   // Called in main.js right BEFORE animator.update() to restore bone overlays!
   function restore() {
     biomech?.restore();
@@ -1185,6 +1228,22 @@ export function createV03LongswordRuntime({
     return true;
   }
 
+  // The cut that is on, the guard held after it, or the way down from there.
+  function poseTap(bio, actor) {
+    if (!tapOn && !tap.state.active) return;
+    const p = actor.position, dop = getDoppelganger?.(), battle = getBattle?.();
+    tapBody.x = p.x; tapBody.z = p.z; tapBody.yaw = actor.rotation.y; tapBody.size = bio.bodyScale || 1;
+    walkState.blend = 0; walkState.sprintBlend = 0; walkState.useClipRun = false;
+    posing.leverState = tap.show(tapDt, tapOn ? tapNow : null, tapHolds, tapBody);
+    if (posing.leverState && (dop?.active || battle?.combatCount > 0)) posing.targetWorldPos = findCombatTargetWorld(actor);
+    tapBody.ahead = 0;
+  }
+  function trailTap(bio) {
+    const s = tap.state, m = bio.metrics; if (!tap.cutting || s.phase < 0.2 || s.phase > 0.84) return;
+    trailBlade[0][0] = m.guardWorld.x; trailBlade[0][1] = m.guardWorld.y; trailBlade[0][2] = m.guardWorld.z; trailBlade[1][0] = m.tipWorld.x; trailBlade[1][1] = m.tipWorld.y; trailBlade[1][2] = m.tipWorld.z;
+    trailPrev[0][0] = m.prevGuardWorld.x; trailPrev[0][1] = m.prevGuardWorld.y; trailPrev[0][2] = m.prevGuardWorld.z; trailPrev[1][0] = m.prevTipWorld.x; trailPrev[1][1] = m.prevTipWorld.y; trailPrev[1][2] = m.prevTipWorld.z;
+    trailSample.actionId = 940000 + s.strikeId; trailSample.elapsed = s.phase; trailSample.powerTier = s.tapCut?.tap === 'attack' ? 2 : 1; trailSample.activeCut = s.activeCut; trailSample.pierces = trailSample.finishes = false; trailValid = true;
+  }
   // What the pose is built from, rewritten each frame.
   const posing = { leverState: null, floorY: 0, targetWorldPos: null, walk: walkState, bindPull: null, oneHanded: false };
   // Called inside onAfterAnimationsObservable AFTER warriorScabbard.update()!
@@ -1199,15 +1258,17 @@ export function createV03LongswordRuntime({
       if (Math.abs(bio.swordScale - wantScale) > 1e-4) bio.setSwordScale(wantScale);
     }
     if (!ls.active || !isEligible()) {
-      trailValid = false;
+      trailValid = false; lentGuard = null;
       posing.leverState = posing.targetWorldPos = posing.bindPull = null; posing.oneHanded = false; posing.floorY = actor.position.y;
+      if (!ls.active) poseTap(bio, actor);
       bio.apply(posing);
+      if (posing.leverState) trailTap(bio);
       return null;
     }
     const dop = getDoppelganger?.();
     const battle = getBattle?.();
     const tgt = (dop?.active || (battle?.combatCount > 0)) ? findCombatTargetWorld(actor) : null;
-    posing.leverState = ls;
+    posing.leverState = takenOver(ls);
     posing.floorY = actor.position.y;
     posing.targetWorldPos = tgt;
     posing.bindPull = dop?.active ? dop.playerBindPull : null;
@@ -1353,6 +1414,7 @@ export function createV03LongswordRuntime({
     parryFlashRemain = 0;
     cancelPointer();
     lever.reset();
+    tap.drop(); lentGuard = null; tapOn = tapHolds = false;
     trailValid = false;
     biomech?.restore();
     walkState.blend = 0; walkState.sprintBlend = 0; walkState.useClipRun = false;
@@ -1365,6 +1427,8 @@ export function createV03LongswordRuntime({
     watcher?.disconnect();
     attackBtn?.classList.remove('has-blade-band', 'is-blade-open');
     cancelPointer();
+    const ctrl = getController?.(); if (ctrl?.cutOf === cutOf) ctrl.cutOf = null;
+    tap.drop();
     biomech?.dispose?.();
     biomech = null;
     padHost.remove();
@@ -1374,6 +1438,14 @@ export function createV03LongswordRuntime({
     invalidateAnchor,
     get active() { return Boolean(lever.state.active && isEligible()); },
     get eligible() { return Boolean(isEligible()); },
+    // both hands on the hilt and this file's pose on her body: a guard, a cut out of the ring, or the normal attack
+    get holds() { return Boolean(lever.state.active && isEligible() || tap.state.active || tapOn); },
+    // how far it is up in both hands, 0..1 (what she stands in under it: warrior-scabbard.js)
+    get raised() { return lever.state.active ? lever.state.weight : tap.weight; },
+    get tap() { return tap; },
+    tapBeforeAnim,
+    // how far her step at the foe still goes (main.js strikeLungeStep)
+    goesAhead(metres) { tapBody.ahead = metres > 0 ? metres : 0; },
     get sprintingInStance() { return Boolean(lever.state.active && walkState.useClipRun); },
     get useLowerWalkClip() { return Boolean(lever.state.active && walkState.useClipRun); },
     get lowerWalkTimeScale() { return walkState.clipTimeScale; },
@@ -1406,6 +1478,7 @@ export function createV03LongswordRuntime({
       // Preserve active mouse/touch hold if the player tapped Shift while holding left-click!
       if (leverPointerId === null) cancelPointer();
       lever.cancelForDodge();
+      tap.drop(); lentGuard = null;
     },
     stepBeforeAnim,
     restore,

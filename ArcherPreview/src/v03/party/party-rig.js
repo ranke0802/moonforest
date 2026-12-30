@@ -188,9 +188,11 @@ export function createRetarget(source,target,{fit:startFit=1,hinge=null,human=HU
   if(first){
   hand.p.subtractToRef(shoulder.p,reach);const far=reach.length()||1;reach.scaleInPlace(1/far);elbow.p.subtractToRef(shoulder.p,aimU);aimU.subtractInPlace(reach.scaleToRef(Vector3.Dot(aimU,reach),V));Vector3.CrossToRef(reach,aimU,aimL);
   if(ff<Math.cos(EASY)){
-   const lies=Vector3.Dot(upper,h.along),flat=Math.sqrt(Math.max(0,1-lies*lies));let least=1e9;
+   const lies=Vector3.Dot(upper,h.along),flat=Math.sqrt(Math.max(0,1-lies*lies));let least=1e9,at=0,was=0,before=0,next=NaN;
    for(let i=-10;i<=10;i++){const by=i*SWING,c=1-Math.cos(by),s=Math.sin(by);// (the forearm, its elbow swung by so much; a low elbow rather than a high one, and none before the throat)
-    lower.copyFromFloats(aimU.x*c-aimL.x*s,aimU.y*c-aimL.y*s,aimU.z*c-aimL.z*s);const drop=lower.y;hand.p.subtractToRef(elbow.p,V);V.addInPlace(lower).normalize();const on=Vector3.Dot(V,h.along),off=Math.acos(clampUnit(on*lies+Math.sqrt(Math.max(0,1-on*on))*flat)),over=Math.max(0,off-.35),cost=over*over*4+by*by*.8+(by-h.swung)*(by-h.swung)*STAY-drop*1.5+Math.max(0,.10-(elbow.p.x-lower.x-chest.p.x)*h.out)*8*Math.max(0,Math.min(1,(elbow.p.y-lower.y-chest.p.y)*10));if(cost<least){least=cost;best=by;}}
+    lower.copyFromFloats(aimU.x*c-aimL.x*s,aimU.y*c-aimL.y*s,aimU.z*c-aimL.z*s);const drop=lower.y;hand.p.subtractToRef(elbow.p,V);V.addInPlace(lower).normalize();const on=Vector3.Dot(V,h.along),off=Math.acos(clampUnit(on*lies+Math.sqrt(Math.max(0,1-on*on))*flat)),over=Math.max(0,off-.35),cost=over*over*4+by*by*.8+(by-h.swung)*(by-h.swung)*STAY-drop*1.5+Math.max(0,.10-(elbow.p.x-lower.x-chest.p.x)*h.out)*8*Math.max(0,Math.min(1,(elbow.p.y-lower.y-chest.p.y)*10));if(cost<least){least=cost;best=by;at=i;before=was;next=NaN;}else if(i===at+1)next=cost;was=cost;}
+   // (between the twelfths: the bottom of the bowl the three lowest make, or the elbow he holds still goes to and fro by a step as he breathes)
+   if(at>-10&&next===next){const bow=before+next-2*least;if(bow>1e-9)best+=SWING*Math.max(-.5,Math.min(.5,.5*(before-next)/bow));}
    // No more of it than the wrist is over: at the limit itself nothing sets in at once.
    const over=Math.min(1,(Math.acos(clampUnit(ff))-EASY)/(14*RAD));best*=over*over*(3-2*over);
   }
@@ -205,7 +207,7 @@ export function createRetarget(source,target,{fit:startFit=1,hinge=null,human=HU
   const aim=EASY+MORE*(1-Math.exp((EASY-bend)/MORE)),round=Vector3.Dot(upper,h.along);upper.subtractToRef(h.along.scaleToRef(round,V),lower);Vector3.CrossToRef(h.along,lower,n);
   const a=Vector3.Dot(h.now,lower),b=Vector3.Dot(h.now,n),r=Math.hypot(a,b);
   if(r>.25){const to=Math.atan2(b,a),c=(Math.cos(aim)-(ff-a))/r,short=c>=1?0:Math.acos(Math.max(-1,c)),step=(to>0?Math.max(0,to-short):Math.min(0,to+short))*Math.min(1,(r-.25)*3);Quaternion.RotationAxisToRef(h.along,step,delta);delta.multiplyToRef(q,Q);q.copyFrom(Q).normalize();}
-  h.f.rotateByQuaternionToRef(q,upper);ff=Math.acos(clampUnit(Vector3.Dot(upper,h.now)));if(ff>aim+.01){
+  h.f.rotateByQuaternionToRef(q,upper);ff=Math.acos(clampUnit(Vector3.Dot(upper,h.now)));if(ff>aim+1e-4){// (from nothing on: with a step of half a degree the hand trembled where he stood at that limit, in Alber)
    h.n.rotateByQuaternionToRef(q,n);h.now.subtractToRef(n.scaleToRef(Vector3.Dot(h.now,n),V),lower);if(lower.lengthSquared()>.04){lower.normalize();Vector3.CrossToRef(upper,lower,V);const off=Math.atan2(Vector3.Dot(V,n),Vector3.Dot(upper,lower)),most=Math.min(TILTED,(ff-aim)*1.2);
     Quaternion.RotationAxisToRef(n,Math.max(-most,Math.min(most,off)),delta);delta.multiplyToRef(q,Q);q.copyFrom(Q).normalize();}
   }

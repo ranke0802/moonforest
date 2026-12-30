@@ -27,7 +27,7 @@ export function createLedger(){
  const buffers=new WeakMap(),textures=new WeakMap(),programs=new WeakMap(),locations=new WeakMap();
  const buffer=b=>{let r=buffers.get(b);if(!r){r={data:null,hash:0,size:0,times:0};buffers.set(b,r);}return r;};
  const texture=t=>{let r=textures.get(t);if(!r){r={params:{},parts:{},times:0};textures.set(t,r);}return r;};
- const program=p=>{let r=programs.get(p);if(!r){r={values:new Map(),blocks:new Map(),samplers:null};programs.set(p,r);}return r;};
+ const program=p=>{let r=programs.get(p);if(!r){r={values:new Map(),blocks:new Map(),names:new Map(),samplers:null};programs.set(p,r);}return r;};
  const vertexArray=()=>({attributes:[],element:null}),plainArray=vertexArray(),arrays=new WeakMap();
  // What a new context starts with, and a restored one again.
  const fresh=()=>({on:new Set(),cullFace:G.BACK,frontFace:0x0901,depthFunc:0x0201,depthMask:true,depthRange:[0,1],colorMask:[true,true,true,true],blend:[1,0,1,0],equation:[0x8006,0x8006],blendColor:[0,0,0,0],
@@ -79,7 +79,7 @@ export function createLedger(){
  for(const name of ['texImage2D','texSubImage2D','texImage3D','texSubImage3D','compressedTexImage2D','compressedTexSubImage2D','compressedTexImage3D','compressedTexSubImage3D','texStorage2D','texStorage3D'])on[name]=upload;
  // Programs
  on.linkProgram=([p])=>{programs.delete(p);};
- on.uniformBlockBinding=([p,index,slot])=>{program(p).blocks.set(index,slot);};
+ on.uniformBlockBinding=([p,index,slot])=>{program(p).blocks.set(index,slot);};on.getUniformBlockIndex=([p,name],index)=>{program(p).names.set(index,name);};ledger.blockName=(p,index)=>program(p).names.get(index);
  on.getUniformLocation=([p,name],result)=>{if(result)locations.set(result,{p,name});};
  const uniform=(args)=>{const place=args[0]&&locations.get(args[0]);if(!place||!S.program)return;
   // The place of one program while another is in use: the graphics chip refuses the value (INVALID_OPERATION) and keeps the old one.
@@ -88,6 +88,7 @@ export function createLedger(){
  for(const n of [1,2,3,4])for(const kind of ['f','i','ui']){on['uniform'+n+kind]=uniform;on['uniform'+n+kind+'v']=([loc,value])=>uniform([loc,value]);}
  for(const n of ['2','3','4','2x3','3x2','2x4','4x2','3x4','4x3'])on['uniformMatrix'+n+'fv']=([loc,,value])=>uniform([loc,value]);
  ledger.samplersOf=()=>[];ledger.nameOf=id;// both set by whoever knows the program: [[name,texture target]…], and a name for its source
+ ledger.unreadOf=()=>null;// the bytes of its block of the scene that the program never reads: [[from,to]…]
 
  const face=f=>[S.stencilFunc[f].map(v=>v>>>0).join('/'),S.stencilOp[f].join('/'),S.stencilMask[f]>>>0].join(' ');
  function fixed(){
@@ -98,7 +99,7 @@ export function createLedger(){
   o.stencil=has(G.STENCIL_TEST)?face(G.FRONT)+' | '+face(G.BACK):'off';
   o.offset=has(G.POLYGON_OFFSET_FILL)?S.offset.join():'off';o.scissor=has(G.SCISSOR_TEST)?S.scissor.join():'off';return o;
  }
- const stored=(b,from=0,to=undefined)=>{if(!b)return 'none';const r=buffer(b);return (r.data?'#'+hashBytes(r.data,Math.min(from,r.data.length),Math.min(to??r.data.length,r.data.length)):id(b)+'#'+r.hash+'x'+r.times)+dead(b);};
+ const stored=(b,from=0,to=undefined,unread=null)=>{if(!b)return 'none';const r=buffer(b);let data=r.data;if(data&&unread?.length){data=data.slice();for(const [a,z] of unread)data.fill(0,from+a,from+z);}return (data?'#'+hashBytes(data,Math.min(from,data.length),Math.min(to??data.length,data.length)):id(b)+'#'+r.hash+'x'+r.times)+dead(b);};
  const size={0x1400:1,0x1401:1,0x1402:2,0x1403:2,0x1404:4,0x1405:4,0x1406:4,0x140B:2};
  function vertices(instances){
   const o={index:stored(S.array.element)};
@@ -112,7 +113,7 @@ export function createLedger(){
   const p=S.program,r=program(p),o={program:ledger.nameOf(p)+dead(p)},samplers=ledger.samplersOf(p),taken=new Set(samplers.map(([name])=>name));
   for(const [name,value]of r.values)if(!taken.has(name))o['uniform '+name]=value.join();
   for(const [name,target]of samplers){const unit=r.values.get(name)?.[0]??0,t=S.units[unit]?.[target];if(!t){o['texture '+name]='none';continue;}const x=texture(t);o['texture '+name]=id(t)+dead(t)+' '+Object.entries(x.params).sort().join(' ')+' '+Object.entries(x.parts).join(' ');}
-  for(const [index,slot]of r.blocks){const place=S.indexed[slot];o['block '+index]=place?stored(place.b,place.from,place.size?place.from+place.size:undefined):'none';}
+  for(const [index,slot]of r.blocks){const place=S.indexed[slot];o['block '+index]=place?stored(place.b,place.from,place.size?place.from+place.size:undefined,ledger.unreadOf(p,index)):'none';}
   return o;
  }
  ledger.contentOf=b=>buffer(b).data;ledger.blocksOf=p=>program(p).blocks;
@@ -134,6 +135,13 @@ export function compareFrames(a,b,most=12){
 }
 
 const SAMPLER={sampler2D:G.TEXTURE_2D,sampler2DShadow:G.TEXTURE_2D,highpSampler:G.TEXTURE_2D,samplerCube:G.TEXTURE_CUBE_MAP,sampler3D:G.TEXTURE_3D,sampler2DArray:G.TEXTURE_2D_ARRAY,sampler2DArrayShadow:G.TEXTURE_2D_ARRAY};
+// Where the members of the block of the scene lie (std140), and which of them stand nowhere else in the words of a program: it cannot read them.
+const MEMBER={float:[4,4],int:[4,4],vec2:[8,8],vec3:[12,16],vec4:[16,16],mat4:[64,16]};
+function unreadOfScene(text){
+ const block=text.match(/uniform\s+Scene\s*\{([^}]*)\}/);if(!block)return null;const rest=text.replace(/uniform\s+Scene\s*\{[^}]*\}\s*\w*\s*;?/g,''),out=[];let at=0;
+ for(const part of block[1].split(';')){const words=part.trim().match(/^(?:(?:lowp|mediump|highp)\s+)?(\w+)\s+(\w+)$/);if(!part.trim())continue;const kind=words&&MEMBER[words[1]];if(!kind)return null;at=Math.ceil(at/kind[1])*kind[1];if(!new RegExp('\\b'+words[2]+'\\b').test(rest))out.push([at,at+kind[0]]);at+=kind[0];}
+ return out;
+}
 // What a compiler would find in use: declared, and named once more. Blocks always count.
 function readSource(vertex,fragment){
  const strip=s=>s.replace(/\/\/.*$/gm,'').replace(/\/\*[\s\S]*?\*\//g,''),v=strip(vertex),f=strip(fragment),all=v+'\n'+f,used=(name,text)=>(text.match(new RegExp('\\b'+name+'\\b','g'))??[]).length>1;
@@ -142,7 +150,7 @@ function readSource(vertex,fragment){
  const loose=all.replace(/uniform\s+\w+\s*\{[^}]*\}\s*\w*\s*;/g,'');
  for(const m of loose.matchAll(/uniform\s+(?:(?:lowp|mediump|highp)\s+)?(\w+)\s+([^;]+);/g))for(const part of m[2].split(',')){const name=part.trim().replace(/\[.*$/,'').trim();if(name&&(used(name,v)||used(name,f)))uniforms.set(name,m[1]);}
  for(const m of v.matchAll(/^\s*(?:in|attribute)\s+(?:(?:lowp|mediump|highp)\s+)?\w+\s+(\w+)\s*;/gm))if(used(m[1],v)&&!attributes.includes(m[1]))attributes.push(m[1]);
- return {blocks,uniforms,attributes};
+ return {blocks,uniforms,attributes,unread:unreadOfScene(all)};
 }
 
 // Asked of the object to find out what it is; a context has none of them.
@@ -173,7 +181,7 @@ export function createStandIn(ledger,{width=780,height=360}={}){
   VERTEX_SHADER:0x8B31,FRAGMENT_SHADER:0x8B30,RENDERBUFFER:0x8D41,COLOR_ATTACHMENT0:0x8CE0,DEPTH_ATTACHMENT:0x8D00,STENCIL_ATTACHMENT:0x8D20,DEPTH_STENCIL_ATTACHMENT:0x821A,RGBA:0x1908,RGB:0x1907,RGBA8:0x8058,RGBA32F:0x8814,RGBA16F:0x881A,DEPTH_COMPONENT:0x1902,DEPTH_COMPONENT16:0x81A5,DEPTH_COMPONENT24:0x81A6,DEPTH_COMPONENT32F:0x8CAC,DEPTH24_STENCIL8:0x88F0,DEPTH_STENCIL:0x84F9,UNSIGNED_INT_24_8:0x84FA,
   NEAREST:0x2600,LINEAR:0x2601,LINEAR_MIPMAP_LINEAR:0x2703,LINEAR_MIPMAP_NEAREST:0x2701,NEAREST_MIPMAP_NEAREST:0x2700,NEAREST_MIPMAP_LINEAR:0x2702,TEXTURE_MAG_FILTER:0x2800,TEXTURE_MIN_FILTER:0x2801,TEXTURE_WRAP_S:0x2802,TEXTURE_WRAP_T:0x2803,TEXTURE_WRAP_R:0x8072,REPEAT:0x2901,CLAMP_TO_EDGE:0x812F,MIRRORED_REPEAT:0x8370,TEXTURE_COMPARE_FUNC:0x884D,TEXTURE_COMPARE_MODE:0x884C,COMPARE_REF_TO_TEXTURE:0x884E,NONE:0,
   UNPACK_ALIGNMENT:0x0CF5,UNPACK_FLIP_Y_WEBGL:0x9240,UNPACK_PREMULTIPLY_ALPHA_WEBGL:0x9241,UNPACK_COLORSPACE_CONVERSION_WEBGL:0x9243,COLOR_BUFFER_BIT:0x4000,DEPTH_BUFFER_BIT:0x100,STENCIL_BUFFER_BIT:0x400,COLOR:0x1800,
-  VERSION:0x1F02,VENDOR:0x1F00,RENDERER:0x1F01,MAX_TEXTURE_IMAGE_UNITS:0x8872,MAX_COMBINED_TEXTURE_IMAGE_UNITS:0x8B4D,MAX_VERTEX_TEXTURE_IMAGE_UNITS:0x8B4C,MAX_TEXTURE_SIZE:0x0D33,MAX_CUBE_MAP_TEXTURE_SIZE:0x851C,MAX_RENDERBUFFER_SIZE:0x84E8,MAX_VERTEX_ATTRIBS:0x8869,MAX_VARYING_VECTORS:0x8DFC,MAX_VERTEX_UNIFORM_VECTORS:0x8DFB,MAX_FRAGMENT_UNIFORM_VECTORS:0x8DFD,MAX_SAMPLES:0x8D57,HIGH_FLOAT:0x8DF2,MEDIUM_FLOAT:0x8DF1,ACTIVE_UNIFORMS:0x8B86};
+  VERSION:0x1F02,VENDOR:0x1F00,RENDERER:0x1F01,MAX_TEXTURE_IMAGE_UNITS:0x8872,MAX_COMBINED_TEXTURE_IMAGE_UNITS:0x8B4D,MAX_VERTEX_TEXTURE_IMAGE_UNITS:0x8B4C,MAX_TEXTURE_SIZE:0x0D33,MAX_CUBE_MAP_TEXTURE_SIZE:0x851C,MAX_RENDERBUFFER_SIZE:0x84E8,MAX_VERTEX_ATTRIBS:0x8869,MAX_VARYING_VECTORS:0x8DFC,MAX_ARRAY_TEXTURE_LAYERS:0x88FF,MAX_VERTEX_UNIFORM_VECTORS:0x8DFB,MAX_FRAGMENT_UNIFORM_VECTORS:0x8DFD,MAX_SAMPLES:0x8D57,HIGH_FLOAT:0x8DF2,MEDIUM_FLOAT:0x8DF1,ACTIVE_UNIFORMS:0x8B86};
  const gl=Object.assign(Object.create(null),constants,own),stand={};ledger.constants=constants;
  return new Proxy(gl,{get(target,name){
   if(typeof name!=='string')return undefined;
@@ -187,8 +195,8 @@ export function createStandIn(ledger,{width=780,height=360}={}){
 
 /** The ledger learns what a program looks for from its words. The same words give the same picture, whichever of two programs was built first. */
 export function readPrograms(ledger,wordsOf){
- const known=new WeakMap(),text=new TextEncoder(),of=p=>{let r=known.get(p);if(!r){const [v,f]=wordsOf(p);r={name:'#'+hashBytes(text.encode(v))+'/'+hashBytes(text.encode(f)),samplers:[...readSource(v,f).uniforms].filter(([,type])=>SAMPLER[type]).map(([name,type])=>[name,SAMPLER[type]])};known.set(p,r);}return r;};
- ledger.samplersOf=p=>of(p).samplers;ledger.nameOf=p=>of(p).name;
+ const known=new WeakMap(),text=new TextEncoder(),of=p=>{let r=known.get(p);if(!r){const [v,f]=wordsOf(p);r={name:'#'+hashBytes(text.encode(v))+'/'+hashBytes(text.encode(f)),unread:readSource(v,f).unread,samplers:[...readSource(v,f).uniforms].filter(([,type])=>SAMPLER[type]).map(([name,type])=>[name,SAMPLER[type]])};known.set(p,r);}return r;};
+ ledger.samplersOf=p=>of(p).samplers;ledger.nameOf=p=>of(p).name;ledger.unreadOf=(p,index)=>ledger.blockName(p,index)==='Scene'?of(p).unread:null;
 }
 
 /** The same books over a real context (put in before the game's own code makes one). Returns the way back. */
