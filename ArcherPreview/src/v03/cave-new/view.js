@@ -25,6 +25,7 @@ import {floorMesh} from './terrain.js';
 import {lights} from './light.js';
 import {BARS,OUTLETS} from './plan.js';
 import {stonesGeometry,barGeometry} from './gems.js';
+import {struckRock} from './struck.js';
 
 // ----- the pictures the stone is painted with. Who holds what, and for how long (tests/v04-cave-new-start.test.js goes through all of it with pictures that come early, late and never):
 //  - one texel each for the moment before a picture is there. They live as long as the scene and are NEVER disposed before it: the rock's material holds them from its first moment, and a material that holds a
@@ -209,7 +210,7 @@ function shutThings(scene,world,rockMaterial,gemsMaterial,made){
 // ----- one visit
 /** style: how loaded models join the cave's light (witch-cave-surfaces.js), water: its sheets; both as the old atmosphere has them. */
 export function installNewCave(world,{style,water,paint,glows=[],supports=null,facing=()=>{}}){
- const scene=world.scene;enterPictures(scene);const material=createRockMaterial(scene,world),gemsMaterial=createGemMaterial(scene,world);const open=outside(scene);let mesh=null,stones=null,things=null,gone=false,hidden=false;const doors=new Map();
+ const scene=world.scene;enterPictures(scene);world.caveRock=struckRock;const material=createRockMaterial(scene,world),gemsMaterial=createGemMaterial(scene,world);const open=outside(scene);let mesh=null,stones=null,things=null,gone=false,hidden=false;const doors=new Map();
  scene.clearColor=new Color4(.012,.020,.050,1);
  const meshes=()=>[mesh,stones,open.mesh].filter(m=>m&&!m.isDisposed()),still=()=>{for(const id of ['dawn',...BARS.map(b=>b.id)])for(const [m,seen] of things?.seen(id)??[])m.setEnabled(seen&&!hidden);};
  const dress=made=>{
@@ -227,6 +228,6 @@ export function installNewCave(world,{style,water,paint,glows=[],supports=null,f
   activateLaboratoryGeometry:()=>false,
   tick(time){if(hidden)return;clock=beat.t=time;gemsMaterial.setFloat('time',clock);open.material.setFloat('time',clock);water.tick(time);const m=world.camera.getWorldMatrix().m;right.set(m[0],m[1],m[2]);up.set(m[4],m[5],m[6]);facing(right,up);},
   inspect:()=>({...style.inspect(),paintedLight:paint.inspect(),newCave:inspectNewCave(),domainHidden:hidden}),
-  dispose(){if(gone)return;gone=true;mesh?.dispose();stones?.dispose();things?.dispose();open.mesh.dispose();open.material.dispose();material.dispose();gemsMaterial.dispose();for(const g of glows)g.dispose();supports?.dispose?.();style.dispose();water.dispose();paint.dispose();if(!lookOn())releaseGroundArt(scene);/* (with the look off nobody else would) */},
+  dispose(){if(gone)return;gone=true;if(world.caveRock===struckRock)world.caveRock=null;mesh?.dispose();stones?.dispose();things?.dispose();open.mesh.dispose();open.material.dispose();material.dispose();gemsMaterial.dispose();for(const g of glows)g.dispose();supports?.dispose?.();style.dispose();water.dispose();paint.dispose();if(!lookOn())releaseGroundArt(scene);/* (with the look off nobody else would) */},
  };
 }

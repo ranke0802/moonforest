@@ -21,8 +21,8 @@ export function drawnCell(col,row){
     place. shade: how open each point of a step is (dark where one stands on the next). */
 export function floorMesh(terrain){
  const n=terrain.subdivisions,w=n+1,map=new Int32Array(w*w).fill(-1),pos=[],nor=[],idx=[],H=terrain.heights,s=terrain.step;
- // (at the rim of the cliff the field falls to the bed of the lake: a corner there leans only as its neighbours on the floor say, or the moss ends in straight lines)
- const lies=(c,r)=>at(fields().floor,c*s-terrain.half,terrain.half-r*s)<.5,slope=(c,r)=>{const own=H[r*w+c],h=(i,j)=>i>=0&&j>=0&&i<=n&&j<=n&&lies(i,j)?H[j*w+i]:own;const nx=(h(c-1,r)-h(c+1,r))/(2*s),nz=(h(c,r-1)-h(c,r+1))/(2*s),k=1/Math.sqrt(nx*nx+1+nz*nz);return [nx*k,k,nz*k];};
+ // (at the rim of the cliff the field falls to the bed of the lake: a corner there leans only as its neighbours on the floor say, or the moss ends in straight lines) (rows run toward -z)
+ const lies=(c,r)=>at(fields().floor,c*s-terrain.half,terrain.half-r*s)<.5,slope=(c,r)=>{const own=H[r*w+c],h=(i,j)=>i>=0&&j>=0&&i<=n&&j<=n&&lies(i,j)?H[j*w+i]:own;const nx=(h(c-1,r)-h(c+1,r))/(2*s),nz=(h(c,r+1)-h(c,r-1))/(2*s),k=1/Math.sqrt(nx*nx+1+nz*nz);return [nx*k,k,nz*k];};
  const vertex=(c,r)=>{const k=r*w+c;if(map[k]<0){map[k]=pos.length/3;pos.push(c*s-terrain.half,H[k],terrain.half-r*s);const a=slope(c,r);nor.push(a[0],a[1],a[2]);}return map[k];};
  for(let r=0;r<n;r++)for(let c=0;c<n;c++){if(!drawnCell(c,r))continue;const a=vertex(c,r),b=vertex(c+1,r),d=vertex(c,r+1),e=vertex(c+1,r+1);idx.push(a,e,b,a,d,e);}
  const plain=pos.length/3,stair=stairMesh(terrain),shade=new Float32Array(plain+stair.shade.length).fill(1);for(const v of stair.positions)pos.push(v);for(const v of stair.normals)nor.push(v);for(const i of stair.indices)idx.push(i+plain);shade.set(stair.shade,plain);
