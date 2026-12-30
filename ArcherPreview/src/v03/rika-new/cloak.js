@@ -33,7 +33,7 @@ export function airText(fragment){
 }
 
 export function createCloak({scene,world=null,rika,shadows=null,sheath=()=>null,sword=()=>null,ground=()=>0,rain=null}){
- const made={purple:null,fur:null},asked=new Set();let now='none',shown=true,disposed=false;
+ const made={purple:null,fur:null},asked=new Set();let now='none',shown=true,disposed=false,beside=null;
  // ---- the wind: the purple cloth knows a few kinds of weather by name (cape-cloth-sim.js); the black one moves by her own movements alone
  const air={id:'',heavy:1};
  const heavy=()=>scene.metadata?.wetSwing?.(rika.record.encounter.asset.skeletons?.[0])??1;
@@ -59,6 +59,8 @@ export function createCloak({scene,world=null,rika,shadows=null,sheath=()=>null,
   // (it is shown when paint and program are there; she may have gone out of the picture meanwhile)
   if(on)void c.made?.whole?.then(()=>{if(!disposed)c.made?.node.setEnabled(c.on&&shown);});}
  const api={
+  // what stands beside her that the black one must not hang through: fn(places, from which, how many) moves them (ride.js keep), or null
+  set beside(fn){beside=fn;},
   get worn(){return now;},get ready(){return now==='none'||!!made[now]?.made?.ready;},get cape(){return made[now]??null;},get meshes(){return made[now]?.made?.meshes??NONE;},
   wear(id){
    if(disposed||id===now||!CLOAKS.includes(id))return;now=id;for(const k in made)put(k,k===id);if(id==='none'||made[id]||asked.has(id))return;
@@ -66,7 +68,7 @@ export function createCloak({scene,world=null,rika,shadows=null,sheath=()=>null,
   },
   // she is in the picture or not
   show(on){shown=on;const m=made[now]?.made;if(m)m.node.setEnabled(on&&m.ready);},
-  update(dt){const c=made[now];if(!c?.made?.ready)return;if(now==='purple'){weather(c.made.sim);c.update(dt);return;}c.update(dt);c.made.draw();},
+  update(dt){const c=made[now];if(!c?.made?.ready)return;if(now==='purple'){weather(c.made.sim);c.update(dt);return;}c.made.env.beside=beside;c.update(dt);c.made.draw();},
   again(){if(now==='fur'&&made.fur?.made?.ready)made.fur.made.draw();},
   // somewhere else at once: it hangs at rest there
   rest(){made[now]?.rest();},

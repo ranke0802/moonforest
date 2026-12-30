@@ -883,6 +883,8 @@ export function createVillageDoppelganger({
           playerKnockX = (px / pd) * spd;
           playerKnockZ = (pz / pd) * spd;
         }
+        // (the new Rika's face takes it: rika-new/frame.js meets)
+        if (ex.perfectParry || ex.clashed) player.metadata?.rikaNew?.meets('block');
         if (ex.perfectParry && ex.sparkPos) {
           emitSparks(ex.sparkPos, 15, 1.15, { parry: true, clash: ex.parryKind === 'clash' });
           flashPoint?.('parry', ex.sparkPos, 0.78);
@@ -918,6 +920,7 @@ export function createVillageDoppelganger({
           flashPoint?.('hurt', vHitPos, 0.60);
           showDamageNumber?.(vHitPos, dmg, dmg >= 25, 'player');
           playSound?.('player_hit', { position: vHitPos, volume: 0.65 });
+          player.metadata?.rikaNew?.meets('player');
         }
         if (rival.playerLife.state !== 'alive') {
           triggerPlayerDefeatKnockdown();
@@ -998,6 +1001,7 @@ export function createVillageDoppelganger({
               emitSparks(vHitPos, 12, 0.92, { gold: false });
               flashPoint?.('guard', vHitPos, 0.76);
               playSound?.('block', { position: vHitPos, volume: 0.75 });
+              player.metadata?.rikaNew?.meets('block');
               rival.stats.lastBanner = t('spar.shieldHeld');
               rival.stats.bannerTone = 'counter';
             } else {
@@ -1011,6 +1015,7 @@ export function createVillageDoppelganger({
               flashPoint?.('hurt', vHitPos, 0.60);
               showDamageNumber?.(vHitPos, dmg, false, 'player');
               playSound?.('player_hit', { position: vHitPos, volume: 0.7 });
+              player.metadata?.rikaNew?.meets('player');
               if (rival.playerHp <= 0) {
                 rival.playerLife.state = 'falling';
                 rival.playerLife.elapsed = 0;

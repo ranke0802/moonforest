@@ -28,7 +28,7 @@ export function createFine({sheet,hood}){
  for(let j=0;j<HR;j++)for(let c=0;c<HC;c++){const o=(n0+j*HC+c)*4,a=(j>>1)*hc,b=((j+1)>>1)*hc,x=c>>1,y=(c+1)>>1,D=hood.deep;marks[o]=1;marks[o+2]=(D[a+x]+D[a+y]+D[b+x]+D[b+y])/4;}
  const I=[],net=(rs,cs,at,flip)=>{for(let r=0;r<rs.length-1;r++)for(let c=0;c<cs.length-1;c++){const a=at(rs[r],cs[c]),b=at(rs[r],cs[c+1]),d=at(rs[r+1],cs[c]),e=at(rs[r+1],cs[c+1]);if(flip&&!((r+c)&1))I.push(a,e,d,a,b,e);else I.push(a,b,d,b,e,d);}},all=(m,by=1)=>Array.from({length:Math.ceil(m/by)},(_,i)=>i*by),S=(r,c)=>r*C2+c,H=(r,c)=>n0+r*HC+c;
  net(all(R),all(C2),S,true);net(all(HR),all(HC),H,false);const near=[0,I.length];net(rows.flatMap((v,j)=>v%1?[]:[j]),all(C2),S,true);net(all(HR,2),all(HC,2),H,false);const far=[near[1],I.length-near[1]];
- return {n,P,N,marks,I:Uint16Array.from(I),near,far,
+ return {n,rows,P,N,marks,I:Uint16Array.from(I),near,far,
   // what the ribbon along its edges is laid on (ink.js)
   sheet:{C2,R2:R,P,N,from:rows.indexOf(2)},
   fill(){const whole=this.fine!==false,by=whole?1:2,{deep,tall}=sheet;lay(sheet.P,P,whole);face(sheet.N,N,whole);pouch(hood.P,P,by);pouch(hood.N,N,by);

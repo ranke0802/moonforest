@@ -1516,7 +1516,7 @@ async function loadCharacter() {
     // rather than revealing the exported bind pose until a simulation tick.
     animator.update(0);
     // ?rika=new: another body over this one, which goes on doing all the work (v03/rika-new/). Not to be had, she is as she was. (Chapter 2 plays others.)
-    if(isV2()&&world.gameplayV03&&wantsNewRika()&&!world.v03?.laterChapter)try{const {playNewRika}=await import('./v03/rika-new/frame.js');world.newRika=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on}});if(world.newRika)(await import('./v03/rika-new/stage.js')).attachScenes({world,actor,container,played:world.newRika});}catch(error){console.warn('[new Rika]',error);}
+    if(isV2()&&world.gameplayV03&&wantsNewRika()&&!world.v03?.laterChapter)try{const {playNewRika}=await import('./v03/rika-new/frame.js');world.newRika=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on,fight:()=>boss?.combatCount>0||!!world.villageDoppelganger?.active,scene:()=>!!(world.v03?.story?.sceneActive||world.v03?.story?.dialogueOpen)}});if(world.newRika)(await import('./v03/rika-new/stage.js')).attachScenes({world,actor,container,played:world.newRika});}catch(error){console.warn('[new Rika]',error);}
     if(bare&&!world.newRika)void oldSkin.clothe({scene:world.scene,container,source:bare});
     $('#sword-select').disabled = !equipment; $('#shield-select').disabled = !equipment;
     $('#build-tag').textContent = isCave()?'CAVERN / 05':isPlains()?'PLAINS / 06':isForest()?'FOREST / 04':isVillage() ? 'VILLAGE / 03' : config.version || 'ARCHER / 01';
@@ -2352,7 +2352,7 @@ try {
     gameplayTrail()?.hit(world.mapId,kind,target,boss?.playerHp,frameDiagnostics.enabled&&kind==='enemy'?{damage,weapon:townServices?.weaponMark()??null}:null);
     if(frameDiagnostics.enabled&&kind==='enemy')meleeMissWatch.noteHit(combatResult?.actionId);
     if(kind==='block'&&source)world.firstPerson?.block(source.lastHit==='저스트 가드');
-    world?.v03?.combatEvent?.(kind,target,damage,heavy===true);
+    world?.v03?.combatEvent?.(kind,target,damage,heavy===true);if(kind==='player'||kind==='block')world.newRika?.meets(kind);
     if(!world.v03||(world.v03.playing&&!world.v03.story.sceneActive))damageNumbers.show(position,damage,heavy,kind,burstIndex,critical,owner,source);
     if(!isWarrior()&&kind==='enemy')audio.play('arrow_hit',{position});
     else actionAudio.damage(position,damage,heavy,kind,burstIndex,critical,owner,source);

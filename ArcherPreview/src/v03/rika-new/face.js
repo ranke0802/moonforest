@@ -2,12 +2,16 @@
 // Joachim and the villagers have (living-face.js): she blinks, breathes, looks at whom she talks with (the eyes first), lifts her brows with a word, and speaks with the mouth of the line itself.
 // At rest nothing of the film is drawn, not one point of her face is another's.
 //  - wearFace(): once for a body, behind the loading picture: its programs are built before it resolves. A picture that does not come leaves the face as painted, with breath and looks.
+//    living.battle: what a fight does to it (page/src/battle-face.js), where the film has those drawings: a frown while the guard is up, a shout in a cut, her teeth when she is hit; or null. along: what lies on
+//    her jaw and goes down with it as she shouts (its line).
 //  - heroFace(): the same face as hero-blink.js has it for the old Rika, for the places that drive her lids and her mouth (story.js, party/party-fencer.js).
 // Lifetime: with the living body: record.living.dispose() lets sheet, picture and material go.
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {REST_NEAR,createFaceSheet} from '../face-sheet.js';
 import {createLiving} from '../living-face.js';
 import {readEyes} from '../eye-line.js';
+import {createBattleFace} from './page/src/battle-face.js';
+import {unpackFace} from './page/src/rika-face.js';
 import {dataUrl,has,text} from './files.js';
 
 // Milliseconds nobody waits longer for the picture of a face (cast-life.js SHEET_WAIT).
@@ -33,15 +37,16 @@ export function eyesFirst({sheet,eyes,root,scene,near=REST_NEAR}){
  };
 }
 // record: of cast-direct.js (encounter.asset, living); root: the node she stands on. Gives the living body; it takes the place of the plain one the record had.
-export async function wearFace({scene,record,root,wait=FACE_WAIT}){
+export async function wearFace({scene,record,root,along=[],wait=FACE_WAIT}){
  const asset=record.encounter.asset,nodes=asset.transformNodes,skin=asset.meshes.find(mesh=>mesh.skeleton&&mesh.getTotalVertices?.()>0&&!ink(mesh)&&/-head\b/.test(mesh.material?.name??''));let sheet=null,data=null;
  if(skin&&has('faces.json')&&has('faces.ktx2'))try{
-  data=JSON.parse(text('faces.json'));sheet=createFaceSheet({scene,nodes,skin,id:ID,url:dataUrl('faces.ktx2'),data,cut:true});
+  data=unpackFace(JSON.parse(text('faces.json')));sheet=createFaceSheet({scene,nodes,skin,id:ID,url:dataUrl('faces.ktx2'),data,cut:true});
   if(sheet){let timer=0;await Promise.race([sheet.ready().catch(error=>console.warn('[MoonForest 0.4] new Rika’s face',error)),new Promise(done=>{timer=setTimeout(done,wait);})]);clearTimeout(timer);}
  }catch(error){console.warn('[MoonForest 0.4] new Rika’s face',error);sheet?.dispose();sheet=null;}
  if(scene.isDisposed||root.isDisposed()){sheet?.dispose();return null;}
  const plain=record.living,living=createLiving({scene,nodes,root,lids:sheet,id:ID,eyes:data?.eye?{eye:data.eye,ahead:data.ahead}:data?readEyes(data,skin):null});living.lead();plain?.dispose();record.living=living;
- const lead=eyesFirst({sheet,eyes:living.eyes,root,scene}),update=living.update;living.update=dt=>{lead(dt);update(dt);};return living;
+ const lead=eyesFirst({sheet,eyes:living.eyes,root,scene}),update=living.update;living.update=dt=>{lead(dt);update(dt);};
+ living.battle=sheet&&data?.cells?.eyes?.focus?createBattleFace({living,sheet,skin,data,along}):null;return living;
 }
 // living(): the face of the body that is worn now, or null.
 export function heroFace(living){

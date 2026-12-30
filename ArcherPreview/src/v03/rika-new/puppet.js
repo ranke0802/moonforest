@@ -32,7 +32,9 @@ export function createPuppet({scene,container,actor,carrier=null,grow=1}){
  const body={actor:root,saddle,sword:null,anchor:null,harness:null,skeleton:{bones},run:null,ground:0},asset={skeletons:[body.skeleton],transformNodes:[...line,...fixed,...pairs.map(p=>p.to)],meshes:[]};
  quickMatrices(asset.transformNodes);
  // ---- what she carries: the game's own nodes
- const things=[],sockets=[],NONE=[],thing=n=>({n,up:null,at:null,p:new Vector3(),q:new Quaternion(),e:new Vector3(),eq:new Quaternion(),euler:false,s:new Vector3(1,1,1),shown:null,world:new Matrix(),worn:false});
+ const things=[],sockets=[],NONE=[],thing=n=>({n,up:null,at:null,p:new Vector3(),q:new Quaternion(),e:new Vector3(),eq:new Quaternion(),euler:false,s:new Vector3(1,1,1),shown:null,world:new Matrix(),worn:false,inside:false,goes:null,lp:new Vector3(),lq:new Quaternion()});
+ // (a thing inside another one, for a picture drawn once more: at its place in it as it was drawn; give() puts it back like the others)
+ const lies=o=>{const {n}=o;if(n.position.equals(o.lp)&&n.rotationQuaternion.equals(o.lq))return;o.worn=o.inside=true;o.up=n.parent;o.euler=false;o.p.copyFrom(n.position);o.q.copyFrom(n.rotationQuaternion);o.s.copyFrom(n.scaling);n.position.copyFrom(o.lp);n.rotationQuaternion.copyFrom(o.lq);n.markAsDirty();};
  const up=new Matrix(),own=new Matrix();let held=0;const named=(k,n)=>{if((body[k]??null)===n)return;const i=things.findIndex(t=>t.k===k);if(i>=0)things.splice(i,1);body[k]=n;if(n)things.push(Object.assign(thing(n),{k}));};
  // Where a thing hangs, on the copy: a joint, or a socket on one (a shield on her back), which gets its copy when it is first used. null: it goes with something she carries (the blade in its sheath), or it is not on her.
  function hook(from){
@@ -59,16 +61,17 @@ export function createPuppet({scene,container,actor,carrier=null,grow=1}){
   settle(){root.markAsDirty();for(let i=0;i<line.length;i++)line[i].computeWorldMatrix(true);for(let i=0;i<fixed.length;i++)fixed[i].computeWorldMatrix(true);for(let i=0;i<limbs.length;i++)limbs[i].computeWorldMatrix(true);},
   // Sword, sheath and belt onto the copy. again: as they were shown last (a picture drawn once more while no time has gone by).
   wear(again=false){
-   for(const o of things){const {n}=o;if(o.worn||n.isDisposed?.()||!n.isEnabled(false))continue;const to=again?o.shown:hook(n.parent);if(again?!to||o.at!==n.parent:!to){if(!again)o.shown=null;continue;}/* (the blade in its sheath goes with the sheath) */
+   for(const o of things){const {n}=o;if(o.worn||n.isDisposed?.()||!n.isEnabled(false))continue;const to=again?o.shown:hook(n.parent);if(again?!to||o.at!==n.parent:!to){if(!again)o.shown=null;else if(o.goes===n.parent&&n.rotationQuaternion)lies(o);continue;}/* (the blade in its sheath goes with the sheath) */
     o.worn=true;o.up=o.at=n.parent;o.p.copyFrom(n.position);o.s.copyFrom(n.scaling);o.euler=!n.rotationQuaternion;if(o.euler){o.e.copyFrom(n.rotation);Quaternion.FromEulerAnglesToRef(o.e.x,o.e.y,o.e.z,o.eq);n.rotationQuaternion=o.eq;}else o.q.copyFrom(n.rotationQuaternion);
     n.parent=to;if(again){to.computeWorldMatrix(true).invertToRef(up);o.world.multiplyToRef(up,own);own.decompose(n.scaling,n.rotationQuaternion,n.position);}n.markAsDirty();}
   },
   // Where in the world they are shown right now, for a picture drawn once more; before anything of it is taken back: what they hang on goes back too (arms on their way out of a guard, hips led by her clip), and
   // a sword that only kept its place on that hand then stood 15 cm beside hers in every paused picture.
-  remember(){for(const o of things)if(o.worn){const {n}=o;o.shown=n.parent;o.world.copyFrom(n.computeWorldMatrix(true));}},
+  // (What goes with another thing, the blade in its sheath, is remembered by its place in that: her movements may have laid it otherwise than the game, a blade with two edges turned half about.)
+  remember(){for(const o of things){const {n}=o;if(o.worn&&!o.inside){o.shown=n.parent;o.world.copyFrom(n.computeWorldMatrix(true));}else if(!o.worn&&n.rotationQuaternion&&!n.isDisposed?.()){o.goes=n.parent;o.lp.copyFrom(n.position);o.lq.copyFrom(n.rotationQuaternion);}else if(!o.worn)o.goes=null;}},
   give(){
    for(let i=0;i<pairs.length;i++)pairs[i].from.computeWorldMatrix();// (as the drawn skin of the old body would have asked them: what the game reads between two frames is the same)
-   for(const o of things){if(!o.worn)continue;o.worn=false;const {n}=o;if(n.isDisposed?.())continue;n.parent=o.up;n.position.copyFrom(o.p);if(o.euler){n.rotationQuaternion=null;n.rotation.copyFrom(o.e);}else n.rotationQuaternion.copyFrom(o.q);n.scaling.copyFrom(o.s);n.markAsDirty();n.computeWorldMatrix();}
+   for(const o of things){if(!o.worn)continue;o.worn=o.inside=false;const {n}=o;if(n.isDisposed?.())continue;n.parent=o.up;n.position.copyFrom(o.p);if(o.euler){n.rotationQuaternion=null;n.rotation.copyFrom(o.e);}else n.rotationQuaternion.copyFrom(o.q);n.scaling.copyFrom(o.s);n.markAsDirty();n.computeWorldMatrix();}
   },
   get worn(){for(const o of things)if(o.worn)return true;return false;},
   // One moment of a clip of hers on the copy alone (how her hand lies round a hilt is read off her standing clip).

@@ -9,10 +9,11 @@ export function harderKtx2(data){
  const out=[Buffer.from(data.subarray(0,head))];let at=head;for(const r of [...rows].sort((a,b)=>a.at-b.at)){out[0].writeBigUInt64LE(BigInt(at),r.o);out[0].writeBigUInt64LE(BigInt(r.data.length),r.o+8);out.push(r.data);at+=r.data.length;}
  return Buffer.concat(out);
 }
-export function harderGlb(glb){
+// make: what is done to a picture (its bytes, which view), quiet.mjs has another
+export function harderGlb(glb,make=harderKtx2){
  const jl=glb.readUInt32LE(12),g=JSON.parse(glb.subarray(20,20+jl).toString()),bin=glb.subarray(28+jl,28+jl+glb.readUInt32LE(20+jl)),pictures=new Set((g.images??[]).map(i=>i.bufferView)),parts=[];let at=0;
  const put=b=>{const pad=(4-at%4)%4;if(pad){parts.push(Buffer.alloc(pad));at+=pad;}const o=at;parts.push(b);at+=b.length;return o;};
- g.bufferViews.forEach((view,i)=>{const e=view.extensions?.EXT_meshopt_compression,own=e??view;if((own.buffer??0)!==0)throw new Error('glb: more than one block');const b=bin.subarray(own.byteOffset??0,(own.byteOffset??0)+own.byteLength),n=pictures.has(i)?harderKtx2(b):b;own.byteOffset=put(n);own.byteLength=n.length;});
+ g.bufferViews.forEach((view,i)=>{const e=view.extensions?.EXT_meshopt_compression,own=e??view;if((own.buffer??0)!==0)throw new Error('glb: more than one block');const b=bin.subarray(own.byteOffset??0,(own.byteOffset??0)+own.byteLength),n=pictures.has(i)?make(b,i):b;own.byteOffset=put(n);own.byteLength=n.length;});
  g.buffers[0].byteLength=at;const pad=(4-at%4)%4;if(pad)parts.push(Buffer.alloc(pad));let text=Buffer.from(JSON.stringify(g));text=Buffer.concat([text,Buffer.alloc((4-text.length%4)%4,32)]);const body=Buffer.concat(parts),head=Buffer.alloc(20),mid=Buffer.alloc(8);
  head.writeUInt32LE(0x46546c67,0);head.writeUInt32LE(2,4);head.writeUInt32LE(28+text.length+body.length,8);head.writeUInt32LE(text.length,12);head.writeUInt32LE(0x4e4f534a,16);mid.writeUInt32LE(body.length,0);mid.writeUInt32LE(0x004e4942,4);return Buffer.concat([head,text,mid,body]);
 }

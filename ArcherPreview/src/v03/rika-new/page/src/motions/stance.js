@@ -30,19 +30,23 @@ export function create({kit,rig}){
   if(s.ring&&!was.ring&&was.on&&dt>0){was.t=0;was.off.copyFrom(was.hips).addInPlace(was.way).subtractInPlace(hips.p);legs.forEach((o,i)=>{const b=was.feet[i];b.off.copyFrom(b.p).addInPlace(b.v).subtractInPlace(o.f.p);b.from.copyFrom(b.side);b.q.multiplyToRef(inv(o.f.q),b.oq);b.t.multiplyToRef(inv(o.t.q),b.ot);for(const q of [b.oq,b.ot])if(q.w<0)q.scaleInPlace(-1);});}
   was.ring=!!s.ring;if(was.t>.5)return;was.t+=dt;const x=STANCE.in*was.t,k=(1+x)*Math.exp(-x);if(k<.004){was.t=9;return;}
   const now=legs.map((o,i)=>{const b=was.feet[i];return {p:o.f.p.add(b.off.scale(k)),q:Quaternion.Slerp(Quaternion.Identity(),b.oq,k).multiply(o.f.q).normalize(),t:Quaternion.Slerp(Quaternion.Identity(),b.ot,k).multiply(o.t.q).normalize(),side:Vector3.Lerp(kneeSide(o,new Vector3()),b.from,k)};});
-  kit.shift(was.off.scale(k));kit.read();legs.forEach((o,i)=>{const n=now[i];kit.reach(o.limb,n.p,{pole:n.side,keep:false});kit.set(o.f,n.q);kit.set(o.t,n.t);kit.read();});}
+  const over=was.off.scale(k);kit.shift(over);goes(over,s);kit.read();legs.forEach((o,i)=>{const n=now[i];kit.reach(o.limb,n.p,{pole:n.side,keep:false});kit.set(o.f,n.q);kit.set(o.t,n.t);kit.read();});}
+ // the sheath goes along with her hips there too, and with it the blade while it is still inside (s.tube, draw.js)
+ let blade=null;function goes(by,s){let r=hips.node;while(r.parent)r=r.parent;const d=by.scale(r.scaling.x).applyRotationQuaternionInPlace(r.rotationQuaternion);if(d.lengthSquared()<1e-9)return;const scene=hips.node.getScene();things??=[rig.body.anchor,rig.body.harness].filter(Boolean).map(n=>({n,p:new Vector3(),q:new Quaternion(),on:false}));blade??={n:rig.body.sword,p:new Vector3(),q:new Quaternion(),on:false};
+  const line=n=>{const l=[];for(let x=n;x;x=x.parent)l.unshift(x);for(const x of l){x.markAsDirty?.();x.computeWorldMatrix(true);}},all=[...things];if(s.tube&&blade.n?.parent&&blade.n.parent.name!=='v03-scabbard-sword-socket')all.push(blade);
+  for(const o of all){const n=o.n;if(!n.parent||!n.isEnabled())continue;line(n);n.rotationQuaternion??=Quaternion.FromEulerVector(n.rotation);if(!o.on){o.p.copyFrom(n.position);o.q.copyFrom(n.rotationQuaternion);o.up=n.parent;o.on=true;}n.position.copyFrom(Vector3.TransformCoordinates(n.getAbsolutePosition().add(d),Matrix.Invert(n.parent.getWorldMatrix())));n.markAsDirty();n.computeWorldMatrix(true);}}
  let w=0,things=null;const aim=glide(STANCE.k),info={};
  // the sheath hangs from the belt: round with the hips (one frame, leave() puts it back)
  function sheath(by,at){const scene=hips.node.getScene();things??=[rig.body.anchor,rig.body.harness].filter(Boolean).map(n=>({n,p:new Vector3(),q:new Quaternion(),on:false}));const turn=about(by);
   // (the straps may hang from the sheath: first where all of them are, then where they go)
   const line=n=>{const l=[];for(let x=n;x;x=x.parent)l.unshift(x);for(const x of l){x.markAsDirty?.();x.computeWorldMatrix(true);}},goes=[];
-  for(const o of things){const n=o.n;if(!n.parent||!n.isEnabled())continue;line(n);n.rotationQuaternion??=Quaternion.FromEulerVector(n.rotation);o.p.copyFrom(n.position);o.q.copyFrom(n.rotationQuaternion);o.up=n.parent;o.on=true;goes.push([n,n.getAbsolutePosition().subtract(at).applyRotationQuaternionInPlace(turn).addInPlace(at),turn.multiply(n.absoluteRotationQuaternion)]);}
+  for(const o of things){const n=o.n;if(!n.parent||!n.isEnabled())continue;line(n);n.rotationQuaternion??=Quaternion.FromEulerVector(n.rotation);if(!o.on){o.p.copyFrom(n.position);o.q.copyFrom(n.rotationQuaternion);}o.up=n.parent;o.on=true;goes.push([n,n.getAbsolutePosition().subtract(at).applyRotationQuaternionInPlace(turn).addInPlace(at),turn.multiply(n.absoluteRotationQuaternion)]);}
   for(const [n,p,q] of goes){line(n.parent);n.position.copyFrom(Vector3.TransformCoordinates(p,Matrix.Invert(n.parent.getWorldMatrix())));n.rotationQuaternion.copyFrom(inv(n.parent.absoluteRotationQuaternion).multiply(q).normalize());n.markAsDirty();n.computeWorldMatrix(true);}}
- function leave(){for(const o of things??[])if(o.on){o.on=false;if(o.n.parent!==o.up)continue;o.n.position.copyFrom(o.p);o.n.rotationQuaternion.copyFrom(o.q);o.n.markAsDirty();}}
+ function leave(){for(const o of [...things??[],...blade?[blade]:[]])if(o.on){o.on=false;if(o.n.parent!==o.up)continue;o.n.position.copyFrom(o.p);o.n.rotationQuaternion.copyFrom(o.q);o.n.markAsDirty();}}
  const api={info,leave,rest(){leave();w=0;for(const o of legs)o.turn.set(0);was.on=was.ring=false;was.t=9;},
   update(dt,s){kit.read();comeIn(dt,s);api.turn(dt,s);note(dt);},
   turn(dt,s){
-   const on=s.ring&&!s.airborne&&s.rollT==null&&s.attackT==null;w+=((on?1:0)-w)*(1-Math.exp(-dt*(on?STANCE.on:STANCE.off)));if(w<.004){w=0;for(const o of legs)o.turn.set(0);return;}
+   const on=s.ring&&!s.tube&&!s.airborne&&s.rollT==null&&s.attackT==null;/* (while the blade is still in the sheath her hips stay with it) */w+=((on?1:0)-w)*(1-Math.exp(-dt*(on?STANCE.on:STANCE.off)));if(w<.004){w=0;for(const o of legs)o.turn.set(0);return;}
    kit.read();// (all seen from the borrowed hips: in the whirl from side to side everything spins, and nothing of it is to be late)
    const S=STANCE,h=yaw(hips),c=wrap(yaw(chest)-h),f=legs.map(o=>wrap(yaw(o.f)-h)),want=clamp((f[0]+f[1])/2,c-S.back,c+S.back);if(!info.on)aim.set(0);info.on=true;
    const e=ease(w),turn=aim.to(want,dt)*e;info.turn=turn/D;info.chest=c/D;

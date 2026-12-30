@@ -3,14 +3,14 @@
 // sword in both hands (frame.js), and no others; her own standing, walking and running are not wanted here.
 //
 //  const double=await createDouble({world,scene,container,root,sword,scabbard,idle,cape});   root: the node the old model hangs from; idle: its standing clip; cape: false: none, whatever is chosen (cloak.js)
+//  double.meets('player'|'block'): a blow has just hit her, or she has caught one: her face takes it (frame.js)
 //  double.draw(dt,{y,state,roll,down,moving})   once a frame, when the pose of the old skeleton is complete, before the picture.   y: the ground; state: the longsword's (lever-controller.js) or null;
 //    roll: 0..1 of a roll, or null; down: she is thrown, lies there or gets up: clip 'knockdown' or 'getUp', time: how far it is
 // Sword and sheath are back on the old skeleton after each picture. Lifetime: whoever made it calls dispose(), before the old model goes. Nothing is made per frame.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {wornSeat} from '../party/party-sword.js';
 import {bareModel,clothe} from './old-skin.js';
 import {createNewRika} from './body.js';
-import {SEAT} from './frame.js';
+import {seatOf} from './frame.js';
 import {createScenes} from './scenes.js';
 import {NO_TAP,swordAtRest,tellSword} from './sword-words.js';
 
@@ -27,11 +27,11 @@ export async function createDouble({world,scene=world.scene,container,root,sword
  const body=await createNewRika({world,scene,container,actor:root,sword,scabbard:()=>scabbard,idle,cape});if(!body)return null;
  const {rika,puppet,rig}=body,{saddle}=puppet.body,by=new Map([...container.transformNodes,...container.meshes].filter(n=>/^mixamorig:/.test(n.name)).map(n=>[n.name.slice(10),n])),
   scenes=createScenes({rig,root:body.root,scene,game:name=>by.get(name)??null,meshes:body.meshes.filter(m=>m.skeleton&&m.metadata?.moonforestOutline!==true&&!m.metadata?.skirtLining&&!m.metadata?.foldShade),fit:()=>rika.fit,fingers:()=>rika.grip2,puppet:()=>puppet,record:body.rika.record});
- scabbard?.wear?.(wornSeat(SEAT));
+ scabbard?.wear?.(seatOf(body));
  const BOTH=[true,true],RIGHT=[false,true],mouth={p:new Vector3(),d:new Vector3()},hilt={p:new Vector3(),t:new Vector3(),on:true},at=new Vector3(NaN,0,0),turned=new Quaternion();
- const told={state:'idle',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},...swordAtRest(),attackT:null,drawing:null,drawT:0,inSheath:false,hilt:null,mouth,holds:BOTH,yaw:0,result:null};
+ const told={state:'idle',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},...swordAtRest(),attackT:null,drawing:null,drawT:0,inSheath:false,hilt:null,mouth,holds:BOTH,yaw:0,result:null,scene:false,fight:true,struck:null,caught:null};
  const carry={mode:null,still:true,mouth,full:false,closes:.45,rise:0,pace:0,step:null,yaw:0,lean:0,aside:0,stretch:1,rest:1,sole:false,lunge:0,hilt:null,moved:o=>{saddle.position.copyFrom(o).scaleInPlace(rika.scale/root.scaling.x);}};
- const fallen={knockedDown:true,state:'knockdown',clipTime:0},foot={bears:0,lies:false,own:false,terrain:null},state={plain:false,adapt:null,footing:foot,skirt:null,hands:true,grip:true,holds:BOTH,on:BOTH,look:null,ground:0,now:told,carry};let disposed=false,ring=false,rolls=false,lies=false,mode=null,glide=0;
+ const fallen={knockedDown:true,state:'knockdown',clipTime:0},foot={bears:0,lies:false,own:false,terrain:null},state={plain:false,adapt:null,footing:foot,skirt:null,hands:true,grip:true,holds:BOTH,on:BOTH,look:null,ground:0,now:told,carry};let disposed=false,ring=false,rolls=false,lies=false,mode=null,glide=0,met=null,fell=false;
  // a place, or a way, of the world as she has it: from where she stands, turned as she is
  const inside=v=>{v.subtractInPlace(saddle.getAbsolutePosition()).rotateByQuaternionToRef(turned,v);return v.scaleInPlace(1/rika.scale);};
  // ---- the edges between those ways: the copy of the old skeleton goes over, sword in hand, so that hand and hilt stay together
@@ -57,10 +57,10 @@ export async function createDouble({world,scene=world.scene,container,root,sword
    // (state is the lever's or, while a plain cut is on, the cuts' own: tap-cuts.js)
    const cut=ring&&'tapShare' in sword2?sword2:NO_TAP;tellSword(N,dt,{tap:cut,lever:cut.active?null:sword2,ring,raised:sword2?.weight??1,cuts:cut.mode==='lever_enter'||cut.mode==='lever_move'});
    N.inSheath=sheathed;N.state=rolls?'dodge':down?'knockdown':'idle';N.rollT=rolls?Math.max(0,Math.min(1,roll)):null;N.moving=moving;N.yaw=carry.yaw=root.rotation.y;carry.still=!moving;N.hilt=!ring||cut.active&&N.raised<.98?hilt:null;carry.hilt=ring?null:hilt;N.holds=state.holds=state.on=ring?BOTH:RIGHT;
-   fallen.state=clip;fallen.clipTime=time;N.result=down?fallen:null;foot.bears=ring||rolls?0:1;foot.terrain=rolls?null:world.terrain??null;
+   fallen.state=clip;fallen.clipTime=time;N.result=down?fallen:null;N.struck=met==='player'||down&&!fell||null;N.caught=met==='block'||null;met=null;fell=down;N.scene=scene.metadata?.toldScene===true;foot.bears=ring||rolls?0:1;foot.terrain=rolls?null:world.terrain??null;
    state.plain=false;state.adapt=state.skirt=null;state.hands=!rolls;state.grip=ring;state.ground=y;scenes.ask(dt,state);body.take(dt,state);
   },
-  rest(){at.x=NaN;},
+  rest(){at.x=NaN;},meets(kind){met=kind;},
   dispose(){if(disposed)return;disposed=true;scene.onAfterRenderObservable.remove(behind);scene.onBeforeRenderObservable.remove(first);scenes.dispose();body.dispose();},
  };
 }
