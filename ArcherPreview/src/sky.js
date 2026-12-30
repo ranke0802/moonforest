@@ -46,10 +46,21 @@ void main() {
   vec3 direction = normalize(skyDirection);
   // A flat cloud layer above the viewer; no longitude seam or polar pinching.
   vec2 uv = direction.xz / (max(direction.y, 0.0) + .35) * .28 + drift;
+  // The picture was painted to be laid side by side, and is. Turned over at its edges, as it was until 2026-12-31, it made gates and faces of its own clouds there. Its edges fit but for a hair: there, and only there, one looks past them as the
+  // fine noise goes, so that nothing straight is left of the joint.
+  vec2 cloudUV = uv;
+  float cloudFine = 0.0;
+  if (lookSky.x > 0.0) {
+    // The painted clouds are drawn 2 to 4 times larger than they were painted: their edges are broken up again by finer noise and kept crisp.
+    vec2 grain = vec2(texture2D(lookTile, uv * 5.3 + lookSky.y).r, texture2D(lookTile, uv * 13.7 - lookSky.y * 2.0).r), joint = abs(fract(uv + 0.5) - 0.5);
+    cloudFine = grain.x * 0.62 + grain.y * 0.38 - 0.5;
+    cloudUV += (1.0 - smoothstep(0.015, 0.07, min(joint.x, joint.y))) * 0.05 * (grain - 0.5);
+  }
   // Two differently scaled layers of the existing image drift at different
   // speeds. No extra texture, geometry, render target or animation loop.
-  vec3 layerA = texture2D(cloudMap, uv).rgb;
-  vec2 layerUV = (uv-drift)*1.47 + vec2(.31,.67) + drift*.43;
+  vec3 layerA = texture2D(cloudMap, cloudUV).rgb;
+  // (half of the drift: when it begins anew at 2, both layers and the noise stand where they stood)
+  vec2 layerUV = (uv-drift)*1.47 + vec2(.31,.67) + drift*.5;
   vec3 layerB = texture2D(cloudMap, layerUV).rgb;
   vec3 clouds = mix(layerA,layerB,.22);
   float gray=dot(clouds,vec3(.299,.587,.114));
@@ -61,10 +72,8 @@ void main() {
     float h = clamp(direction.y, 0.0, 1.0);
     // Red-minus-blue chroma separates clear blue sky (r-b ~ -0.45) from white/cream clouds (r-b ~ -0.15..+0.08).
     float cloudChroma = smoothstep(-0.34, -0.04, clouds.r - clouds.b);
-    float cloudFine = 0.0, crisp = 0.0;
+    float crisp = 0.0;
     if (lookSky.x > 0.0) {
-      // The painted clouds are drawn 2 to 4 times larger than they were painted: their edges are broken up again by finer noise and kept crisp.
-      cloudFine = texture2D(lookTile, uv * 5.3 + lookSky.y).r * 0.62 + texture2D(lookTile, uv * 13.7 - lookSky.y * 1.7).r * 0.38 - 0.5;
       // Under a shut sky they run into each other: no rims there.
       crisp = lookSky.x * (1.0 - 0.8 * smoothstep(0.35, 0.70, weatherCloud));
       cloudChroma = mix(cloudChroma, smoothstep(-0.250, -0.165, clouds.r - clouds.b + cloudFine * 0.26), crisp);
@@ -205,7 +214,7 @@ export class MovingSky {
         try{candidate=createTexture(scene,{onLoad:()=>queueMicrotask(()=>{try{check();finish();}catch(error){finish(error);}}),onError:(_,error)=>queueMicrotask(()=>finish(error??new Error('Sky texture unavailable')))});check();candidate.updateURL(new URL(manifest.texture,manifestUrl).href);check();}
         catch(error){finish(error);}
       }));check();
-      texture.wrapU = texture.wrapV = Texture.MIRROR_ADDRESSMODE;
+      texture.wrapU = texture.wrapV = Texture.WRAP_ADDRESSMODE;
       texture.anisotropicFilteringLevel = 1;
       this.material.setTexture('cloudMap', texture);
       const previous=this.texture;this.texture=texture;installed=true;releaseMapTexture(previous,scene);

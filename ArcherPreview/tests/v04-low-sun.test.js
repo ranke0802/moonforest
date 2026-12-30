@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {Color3,FreeCamera,NullEngine,Scene,Vector3} from '@babylonjs/core';
+import {Color3,FreeCamera,NullEngine,Scene,Texture,Vector3} from '@babylonjs/core';
 import {LOW_SUN_COLOURS,LOW_SUN_HOURS,lowSunAt,lowSunGlsl,lowSunHides,lowSunSky} from '../src/low-sun.js';
 import {MovingSky} from '../src/sky.js';
 import {createWaterSky,WATER_SKY_GLSL,WATER_SKY_UNIFORMS} from '../src/v03/look/water-sky.js';
@@ -36,7 +36,7 @@ test('an evening: gold toward the sun, lilac above, blue on the other side, quie
 test('at any other hour the sky’s program is the one of before to the last bit: what is new stands in one branch that is passed by then, and so in the water',t=>{
  const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>{scene.dispose();engine.dispose();});const sky=new MovingSky(scene),text=sky.material._shaderPath.fragmentSource;
  const block=lowSunGlsl({row:'lowSun',way:'direction',sun:'sunDirection',h:'h',edge:'horizon',sky:'skyGrad',warm:'warmTop',cool:'coolShade'}),before=text.replace('    '+block+'\n','').replace(/\/\/ Evening and morning \(low-sun\.js\)[^\n]*\nuniform vec4 lowSun\[8\];\n/,'').replace(/    \/\/ \(w: what of the lights[^\n]*\n    float lights = skyNight\.x \* \(1\.0 - skyNight\.w\);\n/,'').replaceAll('* lights','* skyNight.x');assert.equal(text.match(/\* lights/g)?.length,3,'the stars, the moon and her glow');
- assert.equal(createHash('sha256').update(before).digest('hex'),'3691f6d8a741cb90bee87db7c615f2434c4f2d460e6933ac7171a5209743fd32','without it, it is the program of commit 66ce86bb');
+ assert.equal(createHash('sha256').update(before).digest('hex'),'a634975ca4ba33573929376ff1b631f0ba81875ba57e45cba850bb9b635e6993','without it, it is the program of commit 66ce86bb, but for the clouds’ own lines of 2026-12-31 (below)');
  assert.match(block,/^if\(lowSun\[0\]\.w>0\.0\)\{[^{}]*\}$/,'one branch, and nothing of it outside');assert.deepEqual(Array.from(sky.material._vectors4Arrays.lowSun),Array(32).fill(0),'until somebody says an hour');
  const water=lowSunGlsl({row:'wsLow',way:'d',sun:'wsSun',h:'h',edge:'wsHorizon',sky:'c',warm:'warm',cool:'cool'});assert.equal(WATER_SKY_GLSL.split(water).length,2);assert.equal((WATER_SKY_GLSL.replace(water,'').match(/wsLow/g)??[]).length,1,'its declaration, nothing else');assert.ok(WATER_SKY_UNIFORMS.includes('wsLow'));
  // the water reads what the sky has
@@ -59,4 +59,18 @@ test('the gold never changes sides: from one picture to the next the sun of the 
   for(let h=from;h<=to;h+=.01){theme.setHour(h);if(look)light.update(1/60);const now=u.sunDirection.slice();seen+=u.lowSun[3]>0?1:0;if(last){turned=Math.max(turned,apart(side(now),side(last)));rose=Math.max(rose,Math.abs(Math.asin(now[1])-Math.asin(last[1]))*D);}if(look)assert.ok(apart(side(now),Math.atan2(.2,.98)*D)<.01,h.toFixed(2)+' h: where the light comes from');last=now;}
   assert.ok(seen>200,'an evening and a morning: '+seen);assert.ok(turned<1,`${from} to ${to} h${look?'':', without the look'}: it turns by ${turned.toFixed(1)} degrees in one picture`);assert.ok(rose<.25,'and rises or sinks by '+rose.toFixed(2));}
  theme.setHour(22);light.update(1/60);assert.equal(u.sunDirection[1],-1,'at night it is down');assert.equal(material._vectors4.skyNight.w,0,'and the moon is there');theme.setHour(18.8);light.update(1/60);assert.equal(material._vectors4.skyNight.w,1,'in the evening she is not');theme.setHour(12);light.update(1/60);assert.equal(material._vectors4.skyNight.w,0);
+});
+// Until 2026-12-31 the clouds' picture was turned over at its edges: on the side away from the sun a cloud stood mirrored in itself like a gate, all day long (the photographer). It was painted to be laid side by side: its left column and its right one are
+// 7 shades of 255 apart, where two neighbours are 3 and two strangers 34 (story/acts13/sky).
+test('the clouds make no gates: left and right of the line where their picture begins anew stand other columns of it, and at the line itself the two sides meet',async t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>{scene.dispose();engine.dispose();});const sky=new MovingSky(scene);
+ await sky.load('https://sky.test/sky.json',{fetcher:async()=>({ok:true,json:async()=>({texture:'clouds.webp'})}),createTexture:(scene,{onLoad})=>{const texture=new Texture(null,scene);texture.updateURL=()=>queueMicrotask(onLoad);return texture;}});
+ const column=v=>sky.texture.wrapU===Texture.WRAP_ADDRESSMODE?v-Math.floor(v):1-Math.abs((v%2+2)%2-1),apart=(a,b)=>{const d=Math.abs(column(a)-column(b));return Math.min(d,1-d);};assert.equal(sky.texture.wrapV,sky.texture.wrapU);
+ // twenty degrees beside the line, eleven degrees over the land: .17 of the picture
+ for(const line of [0,1,-1]){assert.ok(apart(line-1e-4,line+1e-4)<1e-3,'they meet');assert.ok(apart(line-.17,line+.17)>.3,'and are not the same');}
+ // where the edges do not quite fit, nothing straight is seen: the joint wanders with the noise that is read anyway, and nowhere else is a cloud touched
+ const text=sky.material._shaderPath.fragmentSource;assert.equal(text.match(/texture2D\(/g).length,4,'four looks, as before');assert.match(text,/cloudUV \+= \(1\.0 - smoothstep\(0\.015, 0\.07, min\(joint\.x, joint\.y\)\)\) \* 0\.05 \* \(grain - 0\.5\);/);assert.match(text,/layerA = texture2D\(cloudMap, cloudUV\)/);
+ // the drift begins anew at 2, the noise's at 1: nothing may jump then
+ for(const [name,by] of [['drift\\*',2],['lookSky\\.y \\* ',1]]){const k=Number(text.match(new RegExp(name+'([0-9.]+)'))[1]);assert.ok(Math.abs(k*by-Math.round(k*by))<1e-9,`${name}${k}`);}
+ assert.equal((WATER_SKY_GLSL.match(/texture2D\(wsCloudMap/g)??[]).length,1,'one look in the water');assert.match(WATER_SKY_GLSL,/joint=abs\(fract\(at\+\.5\)-\.5\)/);
 });

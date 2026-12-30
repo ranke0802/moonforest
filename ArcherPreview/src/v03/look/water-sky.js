@@ -20,7 +20,9 @@ vec2 wsSpin(vec2 v,vec2 cs){return vec2(cs.x*v.x-cs.y*v.y,cs.y*v.x+cs.x*v.y);}
 vec3 waterSky(vec3 d){
  d.xz=wsSpin(d.xz,wsTurn.xy);float h=clamp(d.y,0.,1.);
  vec3 mid=mix(vec3(.42,.68,.90),vec3(.44,.50,.58),wsCloud*.72),zenith=mix(vec3(.16,.40,.74),vec3(.22,.28,.40),wsCloud*.78),c=mix(wsHorizon,mid,smoothstep(0.,.24,h));c=mix(c,zenith,smoothstep(.20,.82,h));
- vec3 cl=texture2D(wsCloudMap,d.xz/(h+.35)*.28+wsDrift,1.).rgb;float gray=dot(cl,vec3(.299,.587,.114));cl=mix(cl,vec3(gray*.76),wsCloud);
+ // (laid side by side as in the sky; its joint wanders here by arithmetic, not by a look at the noise)
+ vec2 at=d.xz/(h+.35)*.28+wsDrift,joint=abs(fract(at+.5)-.5);at+=(1.-smoothstep(.015,.07,min(joint.x,joint.y)))*.01*sin(at.yx*vec2(113.,89.)+at*31.);
+ vec3 cl=texture2D(wsCloudMap,at,1.).rgb;float gray=dot(cl,vec3(.299,.587,.114));cl=mix(cl,vec3(gray*.76),wsCloud);
  float body=clamp(mix(smoothstep(-.34,-.04,cl.r-cl.b),.86,wsCloud*.45),0.,1.),lift=clamp(smoothstep(-.26,.04,cl.r-cl.b)*.85+h*.22,0.,1.);
  vec3 cool=mix(vec3(.66,.76,.90),vec3(.42,.47,.55),wsCloud*.75),warm=mix(vec3(1.,.98,.92),vec3(.76,.80,.85),wsCloud*.78);
  ${lowSunGlsl({row:'wsLow',way:'d',sun:'wsSun',h:'h',edge:'wsHorizon',sky:'c',warm:'warm',cool:'cool'})}
