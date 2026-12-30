@@ -227,6 +227,17 @@ async function fetchLater(path){
   await laterLine.prepare([path]);
 }
 function noteFirstFiles(){if(firstFilesIn)return;firstFilesIn=true;audio.holdEffects(false);delete document.documentElement.dataset.laterArt;}
+// What stands behind the lens at the title (first-picture.js; ?fast-behind=0): its files come as soon as nothing else on the line is waited for, it is built when the menu stands. Not for a visit that goes straight into play or shows a map for a look.
+const titleAhead=()=>{
+  if(versionRoute.edition!=='moonforest-0.4'||!fastOn('behind')||character!=='warrior-plains'||uiTestEnabled||cinematicAuthoringPreview||cavePreviewOpts.enabled)return false;
+  try{if(sessionStorage.getItem(versionRoute.edition+':intent:v1'))return false;}catch{/* no storage: the title */}
+  const q=new URLSearchParams(location.search);return !['mode','preview','bench','arrival','elenaReview','dev','villageOverview','villageHorizon'].some(name=>q.has(name));
+};
+let behindIn=null;
+function bringBehind(paths){behindIn=Promise.all(paths.map(path=>laterFiles?.add(path)));for(const path of paths)laterFiles?.hurry(path);}
+function buildBehind(){const stream=world?.villageStreaming;if(stream?.back)void Promise.resolve(behindIn).then(()=>stream.letGo());}
+// The way net round the placed props: nobody searches a way before the menu stands (authored-placement-navigation.js GridsToCome). A little of it in every picture from then on.
+async function restOfWays(){for(const ground=world?.ground;;){await new Promise(resolve=>setTimeout(resolve,16));if(!world?.ground||world.ground!==ground)return;if(!(world.destructionNavigation?.base(world.navigation)??world.navigation)?.grids?.some?.(2))return;}}
 audio.bindUnlock(document);
 const loading = $('#loading');
 const loadingView=createLoadingView();
@@ -1536,6 +1547,7 @@ async function loadCharacter() {
     if(isV2()&&world.gameplayV03&&wantsNewRika()&&!world.v03?.laterChapter)try{const {playNewRika}=await import('./v03/rika-new/frame.js');world.newRika=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on,fight:()=>boss?.combatCount>0||!!world.villageDoppelganger?.active,scene:()=>!!(world.v03?.story?.sceneActive||world.v03?.story?.dialogueOpen)}});if(world.newRika)(await import('./v03/rika-new/stage.js')).attachScenes({world,actor,container,played:world.newRika});}catch(error){console.warn('[new Rika]',error);}
     if(bare&&!world.newRika)void oldSkin.clothe({scene:world.scene,container,source:bare});
     if(bare&&!world.newRika?.rika?.sheath)void warriorScabbard?.paint?.();
+    if(files?.soon.length)bringBehind(files.soon);
     $('#sword-select').disabled = !equipment; $('#shield-select').disabled = !equipment;
     $('#build-tag').textContent = isCave()?'CAVERN / 05':isPlains()?'PLAINS / 06':isForest()?'FOREST / 04':isVillage() ? 'VILLAGE / 03' : config.version || 'ARCHER / 01';
     $('#character-select').value = releaseSelectionValue(releaseEnabled,character,uiTestEnabled,world?.release);
@@ -1606,7 +1618,7 @@ async function loadCharacter() {
     heroShade?.dispose();heroShade=null;heroNet?.dispose(true);heroNet=null;if (container) container.dispose(); container = null;
     bodyAhead?.then(late=>late?.dispose(),()=>{}); // read in for a load that has failed since
     updateButtons();
-  } finally { noteFirstFiles();releaseLoadCover?.();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
+  } finally { world.firstPicture=false;noteFirstFiles();releaseLoadCover?.();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
 }
 
 async function retryLoading(){
@@ -3109,7 +3121,7 @@ try {
     // Not for somebody on the road: where he comes out is known only when the load reads his travel.
     if(versionRoute.edition==='moonforest-0.4'&&fastOn('start')&&isVillage()&&!villageReviewEnabled&&!travelWaiting(travelStorage))try{
       resumePose=readMapResume(journeyStorage,character,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});
-      world.caveFog?.update(mapSpawn(),elapsed,{force:true});cameraBefore=holdCamera();placeFirstCamera();
+      world.firstPicture=titleAhead();world.caveFog?.update(mapSpawn(),elapsed,{force:true});cameraBefore=holdCamera();placeFirstCamera();
       earlyStart=beginStartupResources(world,playerManifestUrl(playerProfile()),{key:firstPlanKey,overlap:overlapStart(),playerFiles,placedFiles,...unseenAway(),onEnd:error=>loadMark('start:'+(error?'early-failed':'early-done'))});loadMark('start:early');
     }catch(error){earlyStart?.drop();earlyStart=null;console.warn('[early start]',error);}
     // 0.4: the land's own pictures and its dearest program beside the map's files, not after them (v03/look/index.js ahead(); ?fast-ahead=0: when the map stands, as before). Quality and shadows are set by here: they are in the program's text.
@@ -3287,7 +3299,7 @@ try {
         else{world.loadProbe?.stop();world.loadProbe=null;loadPhaseProbe?.stop('left');loadPhaseProbe=null;}
       },
       // The menu stands, or play has begun: what was needed until here is the list of the start, the rest is this map's.
-      startEnded:()=>{laterFiles?.open();if(programs?.stats.place?.startsWith('start'))programs.menu();if(!restAsked){restAsked=true;void askRestOfMap();}if(programs?.stats.place?.startsWith('start'))setTimeout(()=>{if(!programs.stats.place?.startsWith('start'))return;void programs.settle();void programs.begin('map:'+world.mapId);},3000);},
+      startEnded:()=>{laterFiles?.open();buildBehind();if(programs?.stats.place?.startsWith('start'))programs.menu();if(!restAsked){restAsked=true;void restOfWays();void askRestOfMap();}if(programs?.stats.place?.startsWith('start'))setTimeout(()=>{if(!programs.stats.place?.startsWith('start'))return;void programs.settle();void programs.begin('map:'+world.mapId);},3000);},
       loadTraceContext:()=>({...programReport(),titleProbe:world.loadProbe?.report()??null,loadProbe:loadPhaseProbe?.report()??null,scenery:sceneryLoadStats(),load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),ahead:{...aheadStats},manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
         webgl:engine?.webGLVersion??null,parallelShaderCompile:!!engine?.getCaps?.().parallelShaderCompile,antialias:engine?.getCreationOptions?.().antialias??null,
         playerTextures:playerTextureSelection,renderResolution:renderResolution(),longTasks:longTaskLog?.snapshot()??null,preparedShaders:engine?inspectPreparedEffects(engine):null,

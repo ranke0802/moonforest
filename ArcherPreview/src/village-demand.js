@@ -286,7 +286,7 @@ export class VillageDemandCache {
 export class VillageGeometryStreaming {
   constructor(world,records,load,has,stats,{recordsByAsset=null,assets=null,retryTimeouts=false,now=()=>performance.now()}={}){
     Object.assign(this,{world,records,load,has,stats});this.failed=new Set();this.active=false;this.pending=null;this.next=0;this.disposed=false;
-    this.retryAt=retryTimeouts?new Map():null;this.now=now;
+    this.retryAt=retryTimeouts?new Map():null;this.now=now;this.back=null;
     if(retryTimeouts)stats.geometryRetries={scheduled:0,recovered:0,exhausted:0};
     this.recordsByAsset=recordsByAsset;this.assets=assets;this.indexedRecords=records;this.indexedLength=records.length;this.settledAssets=new Map();this.settledHas=has;
     stats.geometryCompleteSkips=0;this.demandBudget={maxUnits:DEMAND_SLICE_UNITS,milliseconds:DEMAND_SLICE_MS,now:()=>performance.now()};
@@ -344,6 +344,9 @@ export class VillageGeometryStreaming {
     if(active.size)await Promise.allSettled([...active]);
     if(firstError)throw firstError;
   }
+  /** What the title's first picture does not show (first-picture.js): these assets are not asked for until letGo(). */
+  keepBack(ids){this.back=ids?.length?new Set(ids):null;}
+  letGo(){if(this.back){this.back=null;this.next=0;}}
   invalidateRecords(){
     if(this.recordsByAsset){const grouped=groupVillageRecords(this.records);this.recordsByAsset.clear();for(const [id,records]of grouped)this.recordsByAsset.set(id,records);}
     this.indexedRecords=this.records;this.indexedLength=this.records.length;this.settledAssets.clear();this.demand.invalidate();this.demand.index=null;this.demand.indexLength=-1;
@@ -398,15 +401,15 @@ export class VillageGeometryStreaming {
     const started=this.world.frameDiagnostics?.mark();let request;
     try{
       if(this.allGeometrySettled()){this.demand.job=null;this.stats.geometryCompleteSkips++;return;}
-      const plan=this.demand.get(covered?this.coveredBudget:this.demandBudget);
+      const plan=this.demand.get(covered?this.coveredBudget:this.demandBudget),back=this.back;
       if(this.retryAt?.size){
         request=plan?.find(r=>{
           const key=r.id+':'+r.level;
-          if(this.failed.has(key))return false;
+          if(this.failed.has(key)||back?.has(r.id))return false;
           const retryAt=this.retryAt.get(key);
           return retryAt===undefined?!this.has(r):now>=retryAt;
         });
-      }else request=plan?.find(r=>!this.has(r)&&!this.failed.has(r.id+':'+r.level));
+      }else request=plan?.find(r=>!this.has(r)&&!this.failed.has(r.id+':'+r.level)&&!back?.has(r.id));
     }finally{this.world.frameDiagnostics?.measure('sceneryDemandMs',started??null);}
     if(!request)return;
     const key=request.id+':'+request.level,retry=this.retryAt?.has(key)===true;

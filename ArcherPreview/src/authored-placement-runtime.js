@@ -47,11 +47,11 @@ export function placedSources(instances,{catalog,baseUrl,world,readManifest=read
  return reads;
 }
 export class AuthoredPlacementRuntime {
- constructor(world,{catalog,loadContainer=loadMapContainer,readManifest=readMapManifest,initialize=async()=>{await initializeVillageKtx2();await initializeVillageMeshopt();},onCommit=()=>{},limits={},baseUrl,publish=true}={}){
+ constructor(world,{catalog,loadContainer=loadMapContainer,readManifest=readMapManifest,initialize=async()=>{await initializeVillageKtx2();await initializeVillageMeshopt();},onCommit=()=>{},limits={},baseUrl,publish=true,baseManifest=null}={}){
   this.world=world;this.scene=world.scene;this.mapId=world.mapId;this.ground=world.ground;this.catalog=catalog;this.loadContainer=loadContainer;this.readManifest=readManifest;this.initialize=initialize;this.onCommit=onCommit;
   this.terrainBase=world.terrain?.heights?.slice?.()??null;this.terrainEdited=false;
   this.publish=publish;this.baseUrl=new URL(baseUrl??import.meta.env?.BASE_URL??'/',globalThis.location?.href??'http://localhost/');
-  this.baseManifest=createBasePlacementManifest(this.mapId,{catalog,placements:world.placements});this.document=createEmptyPlacementDocument(this.baseManifest);this.applied=false;
+  this.baseManifest=baseManifest??createBasePlacementManifest(this.mapId,{catalog,placements:world.placements});this.document=createEmptyPlacementDocument(this.baseManifest);this.applied=false;
   this.limits={instances:Math.min(128,limits.instances??128),assets:Math.min(8,limits.assets??8)};
   this.records=new Map();this.assets=new Map();this.renderRecords=[];this.openingChests=new Set();this.lootedChests=new Set();this.previewRecord=null;this.existingPreview=null;this.baseNavigation=world.destructionNavigation?.base(world.navigation)??world.navigation;this.navigation=null;this.suppressedBase=new Map();this.baseObstacleOwnership=new Map();
   this.controller=new AbortController();this.generation=0;this.request=0;this.previewRequest=0;this.disposed=false;this.lifetimes=new Set();this.pending=new Set();this.stats={commits:0,previews:0,sourceLoads:0,sourceReleases:0,instancesCreated:0,instancesDisposed:0,geometryPending:0};
@@ -441,7 +441,7 @@ export class AuthoredPlacementRuntime {
   if(this.world.gameplayV03&&!clearance&&!this.world.cave)try{signature=JSON.stringify([removedIds,obstacles]);}catch{signature=null;}
   if(signature!==null&&signature===this.navigationSignature&&this.navigation&&(this.world.destructionNavigation?.base(this.world.navigation)??this.world.navigation)===this.navigation){this.stats.navigationReused=(this.stats.navigationReused??0)+1;return replaced;}
   this.navigationSignature=signature;
-  this.navigation=createAuthoredPlacementNavigation(this.baseNavigation,obstacles,revision,{removedIds,force:!!clearance});
+  this.navigation=createAuthoredPlacementNavigation(this.baseNavigation,obstacles,revision,{removedIds,force:!!clearance,later:this.world.firstPicture===true});
   if(clearance)this.navigation.clearanceAt=clearance.clearanceAt;
   this.world.navigation=this.world.destructionNavigation?.publish(this.world,this.navigation)??this.navigation;
   if(this.world.cave)this._publishCaveCollision(clearance);

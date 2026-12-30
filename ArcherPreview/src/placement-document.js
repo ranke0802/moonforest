@@ -37,7 +37,15 @@ export function placementCatalogAsset(catalog,assetId,version){
 }
 function fingerprintNumber(value){const scaled=value*1e6,lower=Math.floor(scaled);return (Math.abs(scaled-lower-.5)<1e-5?lower+1:Math.round(scaled))/1e6;}
 function canonical(value,quantize=false){if(Array.isArray(value))return '['+value.map(item=>canonical(item,quantize)).join(',')+']';if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+canonical(value[key],quantize)).join(',')+'}';return JSON.stringify(quantize&&typeof value==='number'&&Number.isFinite(value)?fingerprintNumber(value):value);}
-function revision(value,quantize=false){let hash=0xcbf29ce484222325n;for(const char of canonical(value,quantize)){hash^=BigInt(char.codePointAt(0));hash=BigInt.asUintN(64,hash*0x100000001b3n);}return 'base-v1-'+hash.toString(16).padStart(16,'0');}
+// FNV-1a of 64 bits over the letters, in two halves of 32: until 2026-12-30 with BigInt, letter for letter the same number and some fifteen times as slow, on every start.
+function revision(value,quantize=false){
+ const text=canonical(value,quantize);let high=0xcbf29ce4,low=0x84222325;
+ for(let i=0;i<text.length;i++){
+  const code=text.codePointAt(i);if(code>0xffff)i++;low=(low^code)>>>0;
+  const product=low*0x1b3;high=(high*0x1b3+Math.floor(product/0x100000000)+((low<<8)>>>0))>>>0;low=product>>>0;   // times 2^40+0x1b3
+ }
+ return 'base-v1-'+high.toString(16).padStart(8,'0')+low.toString(16).padStart(8,'0');
+}
 // Audited 2026-11-05: the supplied work's 15 touched native sources match the
 // current layout exactly and all actual terrain supports validate. These two
 // old fingerprints are compatible ONLY with this exact canonical layout. A
