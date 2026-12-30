@@ -15,12 +15,13 @@ import {createWaterBank} from './water-bank.js';
 import {createWaterMirror,doublesOf,doubleSteps} from './water-mirror.js';
 import {createWading,STEPS} from './water-wade.js';
 import {createSplash} from './water-splash.js';
+import {pieceNow,turn} from './turns.js';
 
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,lin=c=>c.map(v=>Math.pow(v,2.2));
 // Clear and deep: the two paints of the water before the light of the hour. thick: how quickly it closes over the bed.
 const PAINT=Object.freeze({'great-plains':Object.freeze({clear:lin([.47,.58,.41]),deep:lin([.13,.33,.29]),thick:2.5})});
 /** Takes the steps of a function* in slices of a few milliseconds, so that nothing stands still while a map arrives. null: what it was for has gone meanwhile. */
-export async function slowly(steps,alive,slice=4){for(;;){const from=performance.now();let r;do{r=steps.next();if(r.done)return r.value;}while(performance.now()-from<slice);await new Promise(go=>setTimeout(go,0));if(!alive())return null;}}
+export async function slowly(steps,alive,slice=0){for(;;){const from=performance.now(),most=slice||pieceNow();let r;do{r=steps.next();if(r.done)return r.value;}while(performance.now()-from<most);await turn();if(!alive())return null;}}
 // Who wades here, and what flies: for the plains' stream and for the forest's thread.
 function waders(ctx,keep,find,now,box){
  const {scene,map,options}=ctx,wading=createWading({scene,map,find,now,options}),splash=createSplash({scene,light:ctx.light,wading,options,now,box}),ground=map.terrain,said=scene.metadata??={};

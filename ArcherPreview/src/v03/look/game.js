@@ -4,6 +4,11 @@ import {lookOn} from './options.js';
 import {createLook} from './index.js';
 import {finalPossible} from './sky-final.js';
 import {begin} from './wet-figures.js';
+import {askCover} from './turns.js';
+import {preparationCovered} from '../../boss-preparation.js';
+
+// Behind the picture of a start or an arrival the land is worked out in longer pieces (turns.js).
+askCover(preparationCovered);
 
 export function installLook({world,engine,touch=false,edition=world.edition,focus=()=>null,tall=()=>1.7}){
  if(edition!=='moonforest-0.4'||!lookOn()||!finalPossible(engine))return null;

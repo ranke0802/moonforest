@@ -5,6 +5,7 @@ import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {RawTexture2DArray} from '@babylonjs/core/Materials/Textures/rawTexture2DArray.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
+import {turn} from './turns.js';
 export const LAYERS=Object.freeze(['turf','earth','litter','gravel','rock']),LAYER_SIZE=512,NOISE_SIZE=256;
 // metres one tile of each layer covers (METRES in paint_ground.py)
 export const TILE=Object.freeze({turf:2.4,earth:2.4,litter:2.0,gravel:1.6,rock:3.0});
@@ -32,7 +33,7 @@ export function groundArt({scene,asset,doc=globalThis.document}){
  art.free=free;
  art.promise=(async()=>{
   const n=LAYER_SIZE,all=new Uint8Array(n*n*4*LAYERS.length);
-  for(let i=0;i<LAYERS.length;i++){gather(await sheetOf(asset(`ground-${LAYERS[i]}.webp`),n,doc),n,all,i*n*n*4);if(gone)return art;await new Promise(r=>setTimeout(r,0));}
+  for(let i=0;i<LAYERS.length;i++){gather(await sheetOf(asset(`ground-${LAYERS[i]}.webp`),n,doc),n,all,i*n*n*4);if(gone)return art;await turn();}
   const small=gather(await sheetOf(asset('ground-noise.webp'),NOISE_SIZE,doc),NOISE_SIZE,new Uint8Array(NOISE_SIZE*NOISE_SIZE*4));if(gone)return art;
   const layers=new RawTexture2DArray(all,n,n,LAYERS.length,Constants.TEXTUREFORMAT_RGBA,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);layers.name='look-ground-layers';layers.wrapU=layers.wrapV=Texture.WRAP_ADDRESSMODE;layers.anisotropicFilteringLevel=4;layers.gammaSpace=false;
   const noise=RawTexture.CreateRGBATexture(small,NOISE_SIZE,NOISE_SIZE,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);noise.name='look-ground-noise';noise.wrapU=noise.wrapV=Texture.WRAP_ADDRESSMODE;noise.gammaSpace=false;

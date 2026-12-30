@@ -15,6 +15,7 @@ import {waterGround} from './water-ground.js';
 import {standsOf} from './ground-places.js';
 import {VISTA,vistaField,vistaStands,vistaTerrain} from './ground-vista.js';
 import {vistaNetReady} from '../village-plains-vista.js';
+import {pieceNow,turn as nextTurn} from './turns.js';
 
 // What the new ground takes the place of: the old meadow (nature-meadow.js, which rests by itself while map.lookMeadow is set) and the single modelled tufts. Hidden, not removed: back() shows them again.
 function hideOld(scene,map){
@@ -42,9 +43,9 @@ export function createGround(ctx){
  let vista=null,ask=0,seen=-1,hushed=false;
  // Everything that has to be worked out once is worked out in pieces of a few milliseconds; until it is there the land stays as it was. Nothing of it is waited for by a frame.
  async function slowly(rows,mine){
-  for(;;){const from=performance.now();let row;do{row=rows.next();if(row.done){siteMs+=performance.now()-from;return left(mine)?null:row.value;}}while(performance.now()-from<4);siteMs+=performance.now()-from;await new Promise(r=>setTimeout(r,0));if(left(mine))return null;}
+  for(;;){const from=performance.now(),most=pieceNow();let row;do{row=rows.next();if(row.done){siteMs+=performance.now()-from;return left(mine)?null:row.value;}}while(performance.now()-from<most);siteMs+=performance.now()-from;await nextTurn();if(left(mine))return null;}
  }
- const left=mine=>gone||mine!==round,turn=async mine=>{await new Promise(r=>setTimeout(r,0));return left(mine);};
+ const left=mine=>gone||mine!==round,turn=async mine=>{await nextTurn();return left(mine);};
  async function openGate(){
   const meshes=vistaMeshes(scene),mine=round;if(vista||!meshes.length)return;const own=vista={site:null,cover:null,meadow:null,meshes},stale=()=>vista!==own||left(mine);
   const ground=await slowly(vistaTerrain(),mine);if(!ground||stale())return;const plan=await slowly(siteRows({id:'village-vista',terrain:ground,placements:vistaStands(standsOf(map)),field:vistaField()}),mine);if(!plan||stale())return;plan.from=[VISTA.x,VISTA.z,0,0];own.site=siteTextures(plan,scene);

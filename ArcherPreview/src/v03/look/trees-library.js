@@ -3,6 +3,7 @@
 //   look/files/leaves.webp  the painted cells: every cell twice side by side, first tone/leaf/thickness as red/green/blue, then the outline as grey
 // Pure arithmetic but for the picture (needs a canvas). Lifetime: readLibrary() gives plain arrays; trees-draw.js puts them on the graphics chip and lets go of them.
 import {CARD,PATCH,PATCH_POINTS} from './trees-grow.js';
+import {pieceNow,turn} from './turns.js';
 export const CELL_SIZE=256,CELLS_ACROSS=4,TEXTURE_WIDTH=1024,CARDS_A_ROW=256,PATCHES_A_ROW=17;
 const F32=new Float32Array(1),I32=new Int32Array(F32.buffer);
 export function toHalf(value){
@@ -25,8 +26,8 @@ export function packLibrary(shapes){
   const v=toHalf(Math.round(list[i]*steps[k])/steps[k]),d=(v-last)&0xffff;last=v;out[at++]=(d>>shift)&255;}}};
  lay(shapes.map(s=>s.cards),CARD,STEP_CARD);lay(shapes.map(s=>s.wood[0]),PATCH/PATCH_POINTS,STEP_WOOD);return out;
 }
-/** Work in slices: `await pace()` between two steps gives the frame back once four milliseconds are gone. Everything the trees prepare goes through one of these, so no frame waits for them. */
-export function createPace(most=4,now=()=>performance.now()){let from=now(),rests=0,worst=0,busy=0;const pace=async()=>{const spent=now()-from;if(spent<most)return;busy+=spent;worst=Math.max(worst,spent);rests++;await new Promise(yes=>setTimeout(yes,0));from=now();};
+/** Work in slices: `await pace()` between two steps gives the frame back once four milliseconds are gone (behind a loading picture more, turns.js). Everything the trees prepare goes through one of these, so no frame waits for them. */
+export function createPace(most=0,now=()=>performance.now()){let from=now(),rests=0,worst=0,busy=0;const pace=async()=>{const spent=now()-from;if(spent<(most||pieceNow()))return;busy+=spent;worst=Math.max(worst,spent);rests++;await turn();from=now();};
  // after a wait for something else (the net, a picture being unpacked elsewhere): that time was nobody's work
  pace.fresh=()=>{from=now();};pace.inspect=()=>({rests,worst:+worst.toFixed(1),busy:+busy.toFixed(1)});return pace;}
 const inflate=async bytes=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());

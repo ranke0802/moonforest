@@ -8,6 +8,8 @@ export const START_MODULES=[
  // the 0.4 part itself (main.js waits for these seven together)
  'src/v03/index.js','src/v03/destruction.js','src/v03/heavy-impact.js','src/v03/falling-scenery-hit.js','src/v03/town-services.js','src/v03/chapter-resident-visits.js','src/v03/riding-horse.js',
  'src/hud-raster-v1.js',
+ // the new look of the land, which main.js asks for beside the start (v03/look/canvas.js)
+ 'src/v03/look/game.js',
  // shaders the engine fetches when the first material of a kind is made
  ...['default.vertex','default.fragment','pbr.vertex','pbr.fragment','shadowMap.vertex','shadowMap.fragment','depthBoxBlur.fragment','postprocess.vertex','rgbdDecode.fragment','outline.vertex','outline.fragment','boundingBoxRenderer.vertex','boundingBoxRenderer.fragment'].map(name=>babylon('Shaders/'+name)),
  babylon('Shaders/ShadersInclude/shadowMapFragmentSoftTransparentShadow'),babylon('Animations/animationGroup.pure'),babylon('Materials/PBR/pbrMaterial.pure'),
