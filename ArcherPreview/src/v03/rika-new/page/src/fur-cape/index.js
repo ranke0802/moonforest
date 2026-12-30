@@ -34,7 +34,9 @@ const vec3 LIGHT=vec3(.169,.184,.227),MAIN=vec3(.110,.118,.149),SHADE=vec3(.063,
 void main(){vec3 n=normalize(vN),f=cross(dFdx(vP),dFdy(vP)),d=eyeAt-vP;if(dot(f,d)<0.)f=-f;bool outer=dot(f,n)>0.;if(!outer){n=-n;outer=vM.x>.9;}float k=dot(n,lamp),v=-dot(n,ahead);vec3 c;
  if(outer){float s=max(.03,fwidth(k)*.7);c=mix(SHADE,MAIN,smoothstep(.14-s,.14+s,k-vM.z*7.));c=mix(c,LIGHT,smoothstep(.66-s,.66+s,k-vM.z*4.));c=mix(c,RIM,smoothstep(.60,.70,k+.45*(1.-v)-.1)*smoothstep(.30,.18,v));
   float px=length(vec2(dFdx(vM.x),dFdy(vM.x))),w=max(.0011,px*.55),st=1.-smoothstep(w*.8,w*1.3+px*.5,abs(vM.x-.0125)),on=fract(vM.y/.0165),e=fwidth(vM.y/.0165);c=mix(c,STITCH,st*.85*(1.-smoothstep(1.8,3.2,vM.w))*(smoothstep(0.,e+.02,on)-smoothstep(.60-e,.60+e,on))*smoothstep(.0068,.0030,px));}
- else{c=mix(IN3,IN2,smoothstep(.07,.13,k+vM.z*5.));c=mix(c,IN1,smoothstep(.59,.65,k));c=mix(c,mix(SHADE,MAIN,smoothstep(.2,.4,k)),smoothstep(4.2,5.6,vM.w));}
+ else{c=mix(IN3,IN2,smoothstep(-.06,.22,k+vM.z*5.));c=mix(c,IN1,smoothstep(.50,.72,k));c=mix(c,mix(SHADE,MAIN,smoothstep(.2,.4,k)),smoothstep(4.2,5.6,vM.w));
+  // the outer cloth is turned over the lining all along the edge, a finger's breadth: so one sees that it is thick
+  float e=fwidth(vM.x),b=1.-smoothstep(.0165-e,.0165+e,vM.x);c=mix(c,mix(mix(SHADE,MAIN,smoothstep(.05,.25,k)),LIGHT,.55+.45*smoothstep(.45,.75,k)),b*.92);c=mix(c,IN3,.75*(1.-smoothstep(e,e*2.+.0016,abs(vM.x-.0175))));}
  c=mix(c,outer?RIM:IN3,.55*smoothstep(.0040,.0026,vM.x));gl_FragColor=vec4(c,1.);}`;
 const SILVER=`const vec3 HI=vec3(1.),LIGHT=vec3(.875,.894,.925),MAIN=vec3(.663,.694,.749),SHADE=vec3(.392,.424,.486),LINE=vec3(.137,.149,.180);`;
 const HARE_VS='precision highp float;attribute vec3 position;attribute vec3 normal;attribute float mark;'+PULL+'uniform mat4 seat;varying vec3 vN;varying float vL;void main(){vec4 w=world*(seat*vec4(position,1.));vN=(seat*vec4(normal,0.)).xyz;vL=mark;vec3 d=normalize(eyeAt-w.xyz);vec4 p=viewProjection*w,q=viewProjection*vec4(w.xyz+d*(pullBy(w.xyz)+.006),1.);p.z=q.z/q.w*p.w;gl_Position=p;}';

@@ -2,7 +2,7 @@
 // every island than any look reaches (REACH points of the size that is looked at; the graphics card reads eight at most beside a slanting one) becomes one and the same block of four by four points: it packs to nothing.
 // Blocks with paint in them and all within REACH stay bit for bit, in every size of the picture. After harder.mjs or before it (every size is packed anew, zstd's 22nd step). Node 22.15 or newer.
 import fs from 'node:fs';import {constants as Z,zstdCompressSync,zstdDecompressSync} from 'node:zlib';import {MeshoptDecoder} from 'meshoptimizer';import {readGlb} from '../hero-way.mjs';import {harderGlb} from './harder.mjs';
-export const REACH=24;
+export const REACH=10;/* (24 until her head was laid out anew with more ground between its islands) */
 // the points of a picture (wide x high) that lie under a triangle or one beside it
 function islands(uv,indices,w,h){const own=new Uint8Array(w*h),most=uv.some(v=>v>1.5)?65535:1;for(let t=0;t<indices.length;t+=3){const [a,b,c]=[0,1,2].map(k=>[uv[indices[t+k]*2]/most*w-.5,uv[indices[t+k]*2+1]/most*h-.5]),x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))-1),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0]))+1),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))-1),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1]))+1),area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),s=area<0?-1:1,edge=[[a,b],[b,c],[c,a]].map(([p,q])=>{const dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1;return [p[0],p[1],dx*s/l,dy*s/l];});
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){let inside=true;for(const [px,py,dx,dy] of edge)if(dx*(y-py)-dy*(x-px)<-1.2){inside=false;break;}if(inside)own[y*w+x]=1;}}return own;}

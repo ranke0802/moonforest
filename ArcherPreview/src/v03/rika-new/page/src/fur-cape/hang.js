@@ -25,7 +25,16 @@ export const HANG=Object.freeze({
  wide:[.245,.205],// where no arm is under it the cloth falls from her shoulder's end: how far out at her side, how far behind
  beyond:.045,// so much farther out than the arm itself does the edge hang (m), between these angles from her front (deg)
  edge:[60,92],behind:16,// (and so many degrees behind an elbow that hangs beside her)
- hem:.05,// what is gathered behind the arm hangs down to so much above the hem of her back (m; it is cut that long: before her it lies double)
+ // What is gathered behind an arm is heavy wool, not a board. From the edge to the long point behind (column 16) it is parted anew: the edge itself is rolled in, two or three soft rolls lie behind it, wider and deeper the lower they
+ // hang, and what is near the edge goes down in a slow bend. Right and left are not alike.
+ // turn, out: how far back (deg) and how far out (m) the edge goes, at five heights from the shoulder down to the hem (at the point nothing of it); deep: how much of the rolls stands there; roll: for each column its share of the way from
+ // the edge to the point at the hem, and how far out it lies (m)
+ fall:[
+  {turn:[0,3,1,2,12],out:[0,.012,.006,-.014,-.028],deep:[0,.50,1,.95,.90],roll:[[.22,-.032],[.075,-.018],[0,.010],[.055,.030],[.16,.029],[.255,.006],[.33,-.003],[.41,.016],[.50,.026],[.58,.012],[.635,-.001],[.69,.008],[.75,.013],[.81,.006],[.88,0],[.94,0]]},
+  {turn:[0,-3,-2,3,11],out:[0,.004,.016,.006,-.028],deep:[0,.35,.85,1,.95],roll:[[.18,-.026],[.035,-.010],[0,.021],[.105,.034],[.205,.017],[.28,-.004],[.36,.011],[.455,.024],[.535,.014],[.59,-.002],[.655,.007],[.72,.012],[.77,.004],[.82,0],[.88,.004],[.94,.002]]}],
+ tall:.47,// from the shoulder to the hem (m)
+ // its hem is one line with the hem of her back: from the long point behind round to a soft corner at the edge, each column so much above the point (m)
+ hem:[.205,.150,.112,.109,.105,.100,.094,.087,.078,.069,.062,.054,.045,.034,.023,.012,0],
  late:[.05,.8],stays:.4,// once out an arm stays so for that long at least (s)
  leap:1.35,// jumping and rolling too: so quickly does her neck rise or fall then (m/s)
  run:[2.0,2.8],// running both her arms work: the front halves lie back over her shoulders (m/s: off below the first, on above the second)
@@ -41,6 +50,10 @@ export function createHang(names,base,C,R,down,spec=HANG){
  let known=false,step=0,speed=0,runs=0,leaps=0,wasX=0,wasY=0,wasZ=0;const swing=new Float64Array(6),stays=new Float64Array(2),pace=new Float64Array(2),on=new Uint8Array(2),low=new Float64Array(6);
  const tie=new Float64Array(C*R),sideU=new Float64Array(C*R),sideF=new Float64Array(C*R),Q=new Float64Array(9),B0=base.map(b=>Float64Array.from(b.chest)),A0=base.map(b=>Float64Array.from(b.arms));// (the last fall: her left hand on the hilt)
  const Y=new Float64Array((K+2)*3),T=new Float64Array(K+2),way=new Float64Array(24*3),wl=new Float64Array(24),ring=new Float64Array(n1*3),ringA=new Float64Array(n1),near=new Float64Array(n1*3);let nw=0;const put=(x,y,z)=>{const i=nw*3;way[i]=x;way[i+1]=y;way[i+2]=z;wl[nw]=nw?wl[nw-1]+sq((x-way[i-3])**2+(y-way[i-2])**2+(z-way[i-1])**2):0;nw++;};
+ // the bends and rolls of what is gathered at every so many metres below the shoulder: for each side how deep, for each column how far back (deg) and out (m) by the bend; own: how far each place has its folds from here (cloth.js: the
+ // drawn sheet lays none of its own there)
+ const FJ=20,FG=spec.tall/16,deeps=new Float64Array(2*FJ),bend=new Float64Array(2*17*FJ*2),own=new Float64Array(C*R);tie.own=own;{const at=(L,t)=>{const x=clamp(t,0,1)*(L.length-1),i=Math.min(L.length-2,x|0),f=x-i,a=L[i],b=L[i+1],m0=i?(b-L[i-1])/2:0,m1=i<L.length-2?(L[i+2]-a)/2:(b-a)*.5,f2=f*f,f3=f2*f;return a*(2*f3-3*f2+1)+m0*(f3-2*f2+f)+b*(3*f2-2*f3)+m1*(f3-f2);};
+  for(let s=0;s<2;s++){const q=spec.fall[s];for(let j=0;j<FJ;j++){deeps[s*FJ+j]=at(q.deep,j/16);for(let d=0;d<16;d++){const o=((s*17+d)*FJ+j)*2;bend[o]=at(q.turn,j/16)*(1-smooth(2,11,d));bend[o+1]=at(q.out,j/16)*(1-smooth(4,13,d));}}}}
  // a place on the ring, j columns from the front; m: a share of the way out from her neck line to it
  const onRing=(j,m)=>{const i=j|0,f_=j-i,a=i*3,b=(i<h?i+1:i)*3,x=ring[a]+(ring[b]-ring[a])*f_,y=ring[a+1]+(ring[b+1]-ring[a+1])*f_,z=ring[a+2]+(ring[b+2]-ring[a+2])*f_;put(x*(.52+.48*m),y+(1-m)*.028*smooth(2,7,j),z*(.60+.40*m)+(1-m)*.004);};
  return {pose,tie,sideU,sideF,rest(){known=false;},
@@ -79,7 +92,7 @@ export function createHang(names,base,C,R,down,spec=HANG){
      // the fall as it is with her arm under it
      for(let k=0;k<K;k++){const o=k*3,o1=((o0+d)*K+k)*3,o2=((oB+d)*K+k)*3;let X=G[o1]+(G[o2]-G[o1])*hb,Y_=G[o1+1]+(G[o2+1]-G[o1+1])*hb,Z_=G[o1+2]+(G[o2+2]-G[o1+2])*hb;
       const cq=1-smooth(1,8,k);if(cq>0){const x_=X*sg,a=x_*Q[0]+Y_*Q[3]+Z_*Q[6],b_=x_*Q[1]+Y_*Q[4]+Z_*Q[7],c_=x_*Q[2]+Y_*Q[5]+Z_*Q[8],w=smooth(3,9,d)*(1-smooth(13,18,d));X+=(a*sg+mx*w-X)*cq;Y_+=(b_+my*w-Y_)*cq;Z_+=(c_+mz*w-Z_)*cq;}Y[o]=X;Y[o+1]=Y_;Y[o+2]=Z_;}
-     let free=.10,long=1;
+     let free=.10,long=1,mine=0;
      if(go>.001){// where this column hangs when the arm is out: as before, but not before the edge
       const th0=az[o0+d]+(az[oB+d]-az[o0+d])*hb,e1=edge+spec.fan*d,x=th0-e1,th=e1+(x+sq(x*x+36))*.5,w=smooth(0,12,th-th0-1.2),co=Math.cos(th*D),si=Math.sin(th*D),wide=1/sq((si/spec.wide[0])**2+(co/spec.wide[1])**2);
       // its shoulder's end is where it falls from: no arm is under it any more
@@ -89,15 +102,17 @@ export function createHang(names,base,C,R,down,spec=HANG){
        if(d<leave){onRing(d,d?m:1);for(let j=Math.ceil(d+.35);j<leave-.3;j++)onRing(j,m);onRing(leave,m);}else onRing(d,m);
        const a_=tx*(1-t),bx=ax+ux*a_,by=ay+uy*a_,bz=az_+uz*a_,inn=.030*t;let y1=Math.min(by+py*r0,ay+my*0+.075);put(bx+px*r0-inn,y1,bz+pz*r0);{const z=.7071*r0;put(bx+(px+nx)*z-inn*.6,Math.min(by+py*z,ay+.060),bz+(pz+nz)*z);}
        const fx=si*wide,fz=co*wide,y3=Math.min(by+py*r0*.12,ay+.02)-.015;put(mix(bx+nx*r0,fx,.55),y3,mix(bz+nz*r0,fz,.55));free=wl[nw-1];put(fx,y3-.075,fz);put(fx,y3-1.0,fz);
-       let i=1;for(let k=0;k<K;k++){const z=k*spec.grid;while(i<nw-1&&wl[i]<z)i++;const m=(z-wl[i-1])/(wl[i]-wl[i-1]+1e-9),a=(i-1)*3,o=k*3,X1=way[a]+(way[a+3]-way[a])*m,Y1=way[a+1]+(way[a+4]-way[a+1])*m,Z1=way[a+2]+(way[a+5]-way[a+2])*m,g_=w*go;
+       let i=1;for(let k=0;k<K;k++){const z=k*spec.grid;while(i<nw-1&&wl[i]<z)i++;const m=(z-wl[i-1])/(wl[i]-wl[i-1]+1e-9),a=(i-1)*3,o=k*3,Y1=way[a+1]+(way[a+4]-way[a+1])*m,X1=way[a]+(way[a+3]-way[a])*m,Z1=way[a+2]+(way[a+5]-way[a+2])*m,g_=w*go;
         // (round her, not through her)
         if(g_>=.999){Y[o]=X1;Y[o+1]=Y1;Y[o+2]=Z1;}else{const X0=Y[o],Z0=Y[o+2],r_0=sq(X0*X0+Z0*Z0),r_1=sq(X1*X1+Z1*Z1),w0=Math.atan2(X0,Z0),w1=Math.atan2(X1,Z1),a=w0+(w1-w0)*g_,r=r_0+(r_1-r_0)*g_;Y[o]=Math.sin(a)*r;Y[o+1]+=(Y1-Y[o+1])*g_;Y[o+2]=Math.cos(a)*r;}}
-       free=mix(.10,free,w*go);}}
+       mine=w*go;free=mix(.10,free,mine);}
+      // from the shoulder down: parted anew between the edge and the point behind, in its rolls and bends
+      if(d<16){const S=spec.fall[s].roll[d],at16=az[o0+16]+(az[oB+16]-az[o0+16])*hb,wide_=at16-edge,to=edge+wide_*S[0]-(th0+(th-th0)*w),deep_=clamp(45/wide_,.6,1.1)*S[1],y0=ay-.03,b0=(s*17+d)*FJ;for(let k=3;k<K;k++){const o=k*3,x=(y0-Y[o+1])/FG;if(x<=0)continue;const j=x<FJ-1.001?x|0:FJ-2,f_=x-j<1?x-j:1,e=(b0+j)*2,q=deeps[s*FJ+j]+(deeps[s*FJ+j+1]-deeps[s*FJ+j])*f_,da=(to*q+bend[e]+(bend[e+2]-bend[e])*f_)*D*go,dr=(deep_*q+bend[e+1]+(bend[e+3]-bend[e+1])*f_)*go,X0=Y[o],Z0=Y[o+2],r=sq(X0*X0+Z0*Z0)+1e-6,m=(r+dr)/r,ca=Math.cos(da)*m,sa=Math.sin(da)*m;Y[o]=X0*ca+Z0*sa;Y[o+2]=Z0*ca-X0*sa;}mine=Math.max(mine,go*(1-smooth(12,16,d)));}}
      // without corners, and as long as it is cut
      for(let pass=0,all=go>0?3:2;pass<all;pass++){let a=Y[0],b_=Y[1],c_=Y[2];for(let k=1;k<K-1;k++){const o=k*3,x=Y[o],y=Y[o+1],z=Y[o+2];Y[o]=x*.5+(a+Y[o+3])*.25;Y[o+1]=y*.5+(b_+Y[o+4])*.25;Y[o+2]=z*.5+(c_+Y[o+5])*.25;a=x;b_=y;c_=z;}}
-     if(go>.001&&d<17){const low_=hem[oB+h]+spec.hem*(1-smooth(6,14,d));let k=K-1;while(k>1&&Y[k*3+1]<low_)k--;let q=0;for(let j=1;j<=k;j++){const o=j*3;q+=sq((Y[o]-Y[o-3])**2+(Y[o+1]-Y[o-2])**2+(Y[o+2]-Y[o-1])**2);}q+=Math.max(0,Y[k*3+1]-low_);long=mix(1,Math.max(1,q/(dn*(R-1-F))),go*(1-smooth(12,16.5,d)));}
+     if(go>.001&&d<17){const low_=Math.min(hem[o0+16]+(hem[oB+16]-hem[o0+16])*hb,hem[oB+h]-.10)+spec.hem[d];let k=K-1;while(k>1&&Y[k*3+1]<low_)k--;let q=0;for(let j=1;j<=k;j++){const o=j*3;q+=sq((Y[o]-Y[o-3])**2+(Y[o+1]-Y[o-2])**2+(Y[o+2]-Y[o-1])**2);}q+=Math.max(0,Y[k*3+1]-low_);long=mix(1,Math.max(.9,q/(dn*(R-1-F))),go*(d<16?1:.5));}
      T[0]=0;for(let k=1;k<K;k++){const o=k*3;T[k]=T[k-1]+sq((Y[o]-Y[o-3])**2+(Y[o+1]-Y[o-2])**2+(Y[o+2]-Y[o-1])**2);}
      let i=1;for(let r=F;r<R;r++){const z=(r-F)*dn*long,e=r*C+c,j=e*3;while(i<K-1&&T[i]<z)i++;const m=(z-T[i-1])/(T[i]-T[i-1]+1e-9),a=(i-1)*3,x=(Y[a]+(Y[a+3]-Y[a])*m)*sg*scale,y=(Y[a+1]+(Y[a+4]-Y[a+1])*m)*scale,q_=(Y[a+2]+(Y[a+5]-Y[a+2])*m)*scale;
-      H[j]=o_[0]+l[0]*x+u[0]*y+f[0]*q_;H[j+1]=o_[1]+l[1]*x+u[1]*y+f[1]*q_;H[j+2]=o_[2]+l[2]*x+u[2]*y+f[2]*q_;tie[e]=1-smooth(free-.02,free+.08,z);}}}
+      H[j]=o_[0]+l[0]*x+u[0]*y+f[0]*q_;H[j+1]=o_[1]+l[1]*x+u[1]*y+f[1]*q_;H[j+2]=o_[2]+l[2]*x+u[2]*y+f[2]*q_;own[e]=mine*(1-(tie[e]=1-smooth(free-.02,free+.08,z)));}}}
    for(let q=0;q<held.length;q++){const o=held[q]*3,e=q*3;H[o]=pin[e];H[o+1]=pin[e+1];H[o+2]=pin[e+2];}return H;}};
 }

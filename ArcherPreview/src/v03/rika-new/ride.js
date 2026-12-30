@@ -11,6 +11,7 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createRiderTransferPose,SKIRTED} from '../riding-transfer-pose.js';
 import {setLeathers} from '../riding-saddle.js';
+import {createHorseBack} from './horse-back.js';
 
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,ease=v=>{v=clamp(v);return v*v*(3-2*v);},smooth=(a,b,v)=>ease((v-a)/(b-a));
 export const ASTRIDE=Object.freeze([{twist:'Hips',a:'RightUpLeg',b:'LeftUpLeg'},['Hips','Spine',[1,.03,0]],['Spine','Spine1',[1,.07,0]],['Spine1','Spine2',[1,.09,0]]]);
@@ -34,6 +35,8 @@ const STEP=.40;
 const WAY=Object.freeze({...SKIRTED,stand:[[.10,0,-.045,.0],[.19,-.02,-.075,.005]],off:[.13,.255]});
 // The horse round her and the saddle on it, in the saddle's metres (measured on the model): [from the tail to the head, half its breadth, half its height, how high its middle], and so much air to the cloth; her cape is let go on the way up between FREE.
 const TRUNK=Object.freeze([[-1.00,.20,.40,-.62],[-.80,.27,.45,-.48],[-.65,.37,.42,-.41],[-.40,.385,.35,-.28],[-.25,.365,.36,-.24],[0,.37,.39,-.23],[.17,.345,.385,-.23],[.35,.30,.42,-.20],[.60,.26,.50,-.15],[.80,.20,.50,-.10]]),OFF=.02,FREE=Object.freeze([.55,.80]);
+// How far from coat and leather the net of the cape lies on the horse's back (its cloth, and what lies between two of its places); the last row of it that goes with her chest (cloth.js from).
+const LAID=.016,LIES=4;
 // The whistle: two fingers of the right hand at her lips: upper arm, forearm.
 export const WHISTLE=Object.freeze([['RightArm','RightForeArm',[-.62,.62,-.34]],['RightForeArm','RightHand',[.865,-.11,.49]]]);
 
@@ -80,10 +83,30 @@ export function createRide({scene,rig,root,poser:p,hull,riding,fingers=()=>null}
  const arms=['Left','Right'].flatMap(s=>['Shoulder','Arm','ForeArm','Hand'].map(n=>J(s+n))).filter(Boolean).map(j=>({node:j.node,q:new Quaternion(),on:false}));
  // ---- her cape on the way: it hangs on her side of the horse. X: its places in the world, three numbers each, from place `first` on (cloak.js hands it to the cloth, page/src/fur-cape/cloth.js). Seen from the line between
  // her hips and her neck nothing of it lies behind the horse: what the way there goes through is brought out of it, to that side where she is, the farther in the more; when she comes to be over the saddle it is let
- // go again (then it lies on the horse's back).
- const H=new Vector3(),N=new Vector3(),beam=TRUNK.map(row=>row.slice());
+ // go again: then it lies on the horse's back (rest).
+ const H=new Vector3(),N=new Vector3(),beam=TRUNK.map(row=>row.slice()),back_=createHorseBack();
  function keep(X,first,count){
-  if(what!=='climb'||!saddle)return;const t=riding()?.climbing??1,w=1-smooth(...FREE,t);if(!(w>0))return;const m=saddle.getWorldMatrix().m,ll=1/(m[0]*m[0]+m[1]*m[1]+m[2]*m[2]);
+  if(what!=='climb'&&what!=='sit'||!saddle)return;const horse=riding(),t=what==='sit'?1:horse?.climbing??1,w=1-smooth(...FREE,t);if(w>0)bring(X,first,count,w);if(w<1&&back_.of(horse?.root??null,saddle)&&back_.read())rest(X,first,count,1-w);
+ }
+ // What comes down on the horse's back lies on it: from where it meets coat or saddle it goes on along them, away from her, as long as it is. first: so many places are in a row of the net (one row under the other, cloth.js);
+ // its first LIES rows go with her chest. Up and down it follows the back in the same picture; along it it slides softly (slid: how far each place lies from where it would hang, to her left and ahead), as wool does on a coat.
+ let slid=new Float64Array(0),asked=0,laidAt=-9,passed=0;const NEAR=.018,SOFT=.10;
+ function rest(X,first,count,w){
+  const m=saddle.getWorldMatrix().m,ll=1/(m[0]*m[0]+m[1]*m[1]+m[2]*m[2]),fresh=asked-laidAt>1||slid.length!==count*2,g=fresh?1:1-Math.exp(-passed/SOFT);if(slid.length!==count*2)slid=new Float64Array(count*2);laidAt=asked;
+  {const n=p.hips.node.getWorldMatrix().m,x=n[12]-m[12],y=n[13]-m[13],z=n[14]-m[14];H.copyFromFloats((x*m[0]+y*m[1]+z*m[2])*ll,0,(x*m[8]+y*m[9]+z*m[10])*ll);}
+  for(let c=0;c<first;c++){let lx=0,ly=0,lz=0,px=0,py=0,pz=0;for(let k=LIES*first+c,r=0;k<count;k+=first,r++){const i=k*3,o=k*2;
+   const x0=X[i]-m[12],y0=X[i+1]-m[13],z0=X[i+2]-m[14],x=(x0*m[0]+y0*m[1]+z0*m[2])*ll,y=(x0*m[4]+y0*m[5]+z0*m[6])*ll,z=(x0*m[8]+y0*m[9]+z0*m[10])*ll;if(!r){lx=px=x;ly=py=y;lz=pz=z;continue;}
+   const ex=x-lx,ey=y-ly,ez=z-lz;lx=x;ly=y;lz=z;let ax=px+ex,ay=py+ey,az=pz+ez;
+   // how far it would lie from there: as high as the back has it, and as much farther out as it is long
+   let tx=ax-x,tz=az-z;{let h=above(ay,back_.high(ax,az)+LAID);if(h>ay){const u=px-H.x,v=pz-H.z,f=.35+.65*smooth(-.12,.05,v)/* (behind her mostly straight back, beside her to the side) */,q=1/Math.sqrt(u*u*f*f+v*v+1e-6),dx=u*f*q,dz=v*q,a=Math.max(ex*dx+ez*dz,.02)/* (never quite plumb: what only just touches slides off softly) */;let far=0;
+    for(let n=0;n<3;n++){const dy=h-py,room=ey*ey-dy*dy,s=room>0?Math.sqrt(a*a+room)-a:0;far=n?(far+s)/2:s;h=above(ay,back_.high(ax+dx*far,az+dz*far)+LAID);}tx+=dx*far;tz+=dz*far;}}
+   slid[o]+=(tx-slid[o])*g;slid[o+1]+=(tz-slid[o+1])*g;ax=x+slid[o];az=z+slid[o+1];ay=above(ay,back_.high(ax,az)+LAID);
+   px=ax;py=ay;pz=az;const gx=(ax-x)*w,gy=(ay-y)*w,gz=(az-z)*w;if(gx*gx+gy*gy+gz*gz<1e-10)continue;X[i]+=gx*m[0]+gy*m[4]+gz*m[8];X[i+1]+=gx*m[1]+gy*m[5]+gz*m[9];X[i+2]+=gx*m[2]+gy*m[6]+gz*m[10];}}
+ }
+ // the higher of the two, going over softly within NEAR: what comes down does not knock
+ const above=(y,h)=>{const u=y-h;return u>=NEAR?y:u<=-NEAR?h:h+(u+NEAR)*(u+NEAR)/(4*NEAR);};
+ function bring(X,first,count,w){
+  const m=saddle.getWorldMatrix().m,ll=1/(m[0]*m[0]+m[1]*m[1]+m[2]*m[2]);
   const local=(node,out)=>{const n=node.getWorldMatrix().m,x=n[12]-m[12],y=n[13]-m[13],z=n[14]-m[14];return out.copyFromFloats((x*m[0]+y*m[1]+z*m[2])*ll,(x*m[4]+y*m[5]+z*m[6])*ll,(x*m[8]+y*m[9]+z*m[10])*ll);};
   local(p.hips.node,H);local(J('Neck').node,N);const ax=N.x-H.x,ay=N.y-H.y,az=N.z-H.z,aa=1/(ax*ax+ay*ay+az*az+1e-9);
   for(let i=first*3;i<count*3;i+=3){
@@ -99,12 +122,12 @@ export function createRide({scene,rig,root,poser:p,hull,riding,fingers=()=>null}
   ask(state){const horse=riding?.();what=null;if(!horse||horse.crew){climbing=false;return false;}const phase=horse.phase;
    if(phase==='mounted')what='sit';else if(phase==='mounting'||phase==='dismounting')what='climb';else if(horse.whistling>0)what='whistle';if(what!=='climb'){climbing=false;for(const o of arms)o.on=false;}if(!what)return false;
    saddle=horse.saddle;if(what!=='whistle'&&!saddle){what=null;return false;}const k=what==='sit'?1:what==='climb'?1:0;skirt.hold=skirt.lap=k;state.plain=what!=='whistle';return true;},
-  pose(dt){const horse=riding();if(what==='whistle'){p.read();p.keep();p.lay(whistle);p.mix(horse.whistling);return;}
+  pose(dt){asked++;passed=dt;const horse=riding();if(what==='whistle'){p.read();p.keep();p.lay(whistle);p.mix(horse.whistling);return;}
    fitSeat(saddle);setLeathers(saddle,SADDLE.irons.up,SADDLE.irons.out);if(what==='sit')sit();else climb(horse,dt);
    // the back of her skirt comes to lie on the leather as she sits down
    const k=what==='sit'?1:smooth(.86,1,horse.climbing);skirt.behind=k;skirt.floor=on(0,SADDLE.cloth,-.10,w).y;},
   // the reins to her hands, when they are where they stay
   after(){if(what!=='sit'&&what!=='climb')return;const horse=riding();if(!horse?.reins)return;if(what==='climb'&&horse.climbing<.18)return;for(const n of hands)n.computeWorldMatrix(true);horse.reins(hands[0],hands[1]);},
-  dispose(){anchor.dispose();saddle=null;},
+  dispose(){anchor.dispose();back_.forget();saddle=null;},
  };
 }
