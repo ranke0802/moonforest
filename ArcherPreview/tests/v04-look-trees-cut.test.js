@@ -27,8 +27,8 @@ test('what is reckoned for a corner is what the whole card has there, and betwee
   for(let x=-.95;x<1;x+=.1)for(let y=-.95;y<1;y+=.1){const a=over(W,light,[x,y]),b=over(P,at,[x,y]);if(a===null||b===null)continue;n++;assert.ok(Math.abs(a-b)<1e-6,`${name} at ${x.toFixed(2)} ${y.toFixed(2)}`);}}
  assert.ok(n>4000,String(n));
 });
-test('the mesh: the same bunches, no more corners and triangles than before; whole cards as ever with ?fast-cards=0',()=>{
- const cut=cardMesh(32,true),old=cardMesh(32,false);assert.ok(CARDS_CUT);assert.deepEqual(cut.i,old.i);assert.equal(cut.p.length,old.p.length);assert.deepEqual(old.p.slice(0,12),[-1,-1,0,1,-1,0,1,1,0,-1,1,0]);assert.deepEqual(old.i.slice(0,6),[0,1,2,0,2,3]);
+test('the mesh: the same bunches, no more corners and triangles than before; whole cards as ever unless ?fast-cards=1 (the S23 draws no leaf from a cut one, seen 2026-12-31)',()=>{
+ const cut=cardMesh(32,true),old=cardMesh(32,false);assert.equal(CARDS_CUT,false);assert.equal(cardMesh(32).p[0],-1);assert.equal(leafVertex(''),leafVertex('',false));assert.deepEqual(cut.i,old.i);assert.equal(cut.p.length,old.p.length);assert.deepEqual(old.p.slice(0,12),[-1,-1,0,1,-1,0,1,1,0,-1,1,0]);assert.deepEqual(old.i.slice(0,6),[0,1,2,0,2,3]);
  for(let k=0;k<32;k++)for(let c=0;c<4;c++)assert.deepEqual(cut.p.slice((k*4+c)*3,(k*4+c)*3+3),[c,0,k]);assert.deepEqual(WHOLE,wholeOf('oak-a').flat());
 });
 test('the program: a cut card asks the table by the cell it wears just now, a fan of a fir under snow stays whole; the whole card knows nothing of the table',()=>{
