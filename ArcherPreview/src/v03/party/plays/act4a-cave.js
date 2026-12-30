@@ -21,12 +21,23 @@ export default function make(stage,set=null){
  const head=()=>h?.rig?.find('mixamorig:Head')??null;
  // The book and the cup, where she can see them from below.
  function table(){
-  const s=solids(),[bx,ba]=set.things.book,[cx,ca]=set.things.cup,u=set.things.up,B='#4c3a63',P='#e6dcc2',M='#8d8a92';
+  const s=solids(),[bx,ba]=set.things.book,[cx,ca]=set.things.cup,u=set.things.up,B='#ded3bd',P='#c9bb97',G='#b88e41',M='#8d8a92';
   const bt=set.things.turn,o=(r,a,h2)=>{const c=Math.cos(bt),n=Math.sin(bt);return at(bx+r*c-a*n,ba+r*n+a*c,u+h2);},slab=(w,l,lo,hi,hex,kk)=>{const p=(r,a,y)=>o(r*w/2,a*l/2,y);s.quad([p(-1,-1,hi),p(1,-1,hi),p(1,1,hi),p(-1,1,hi)],hex,kk*1.05);for(const [a,b] of [[[-1,-1],[1,-1]],[[1,-1],[1,1]],[[1,1],[-1,1]],[[-1,1],[-1,-1]]])s.quad([p(...a,lo),p(...b,lo),p(...b,hi),p(...a,hi)],hex,kk*.8);};
-  slab(.150,.205,.0,.007,B,1);slab(.140,.194,.007,.036,P,1);slab(.150,.205,.036,.043,B,1);
-  // a small gold flower on its cover, the clasp
-  for(let i=0;i<4;i++){const a=i*Math.PI/2,c=Math.cos(a),n=Math.sin(a);s.quad([o(0,0,.0436),o(c*.018-n*.010,n*.018+c*.010,.0436),o(c*.034,n*.034,.0436),o(c*.018+n*.010,n*.018-c*.010,.0436)],'#c9a45c',.95);}
-  s.box(...o(.075,.0,.022),.006,.030,.026,'#b08d4c',{yaw:-bt});
+  // Her prayer book as it is found in chapter 1 (art/clue-prayer-book.webp): white, grown old, a gold cross on it, gold at its corners, a violet ribbon between its leaves. Its back is to the left of whoever reads the cross upright.
+  slab(.150,.205,.0,.006,B,.92);slab(.139,.193,.006,.037,P,1);slab(.150,.205,.037,.043,B,1);
+  const flat=(pts,h2,hex,kk=1)=>s.quad(pts.map(([r,a])=>o(r,a,h2)),hex,kk),bar=(r,a,w,l,h2,hex,kk)=>flat([[r-w/2,a-l/2],[r+w/2,a-l/2],[r+w/2,a+l/2],[r-w/2,a+l/2]],h2,hex,kk);
+  // (the leaves: lines along the two sides one sees; the round back)
+  for(const [h2,kk] of [[.012,.80],[.018,.88],[.024,.78],[.030,.86]]){s.quad([o(-.068,.0968,h2),o(.068,.0968,h2),o(.068,.0968,h2+.0012),o(-.068,.0968,h2+.0012)],P,kk);s.quad([o(.0698,-.095,h2),o(.0698,.095,h2),o(.0698,.095,h2+.0012),o(.0698,-.095,h2+.0012)],P,kk);}
+  for(let i=0;i<6;i++){const g=i/6*Math.PI,e=(i+1)/6*Math.PI,q=(v,a)=>o(-.074-.011*Math.sin(v),a,.0215-.0215*Math.cos(v));s.quad([q(g,-.1025),q(g,.1025),q(e,.1025),q(e,-.1025)],B,.72+.05*i);}
+  // spots of age, a line of gold round it, the corners
+  for(const [r,a,w,l,kk] of [[-.046,.070,.040,.034,.93],[.050,-.072,.034,.040,.94],[.044,.052,.030,.050,.96],[-.050,-.050,.028,.044,.95]])flat([[r-w/2,a-l/5],[r-w/5,a-l/2],[r+w/3,a-l/2.4],[r+w/2,a+l/6],[r+w/6,a+l/2],[r-w/3,a+l/2.6]],.0432,B,kk);
+  for(const v of [-1,1]){bar(v*.0645,0,.0016,.176,.0434,G,.9);bar(0,v*.0915,.1290,.0016,.0434,G,.9);for(const w of [-1,1]){flat([[v*.0752,w*.1027],[v*.0752,w*.0760],[v*.0640,w*.0860],[v*.0560,w*.0915],[v*.0490,w*.1027]],.0436,G,1);s.quad([o(v*.0753,w*.1028,.0362),o(v*.0753,w*.0770,.0362),o(v*.0753,w*.0770,.0436),o(v*.0753,w*.1028,.0436)],G,.8);s.quad([o(v*.0753,w*.1028,.0362),o(v*.0500,w*.1028,.0362),o(v*.0500,w*.1028,.0436),o(v*.0753,w*.1028,.0436)],G,.86);}}
+  // the cross: four arms that open toward their ends in three points, and a light where they meet
+  for(const [r,a,l] of [[0,-1,.040],[0,1,.066],[1,0,.034],[-1,0,.034]]){const q=(far,side)=>[r*far+a*side,-.016+a*far-r*side];flat([q(0,-.0042),q(l-.012,-.0036),q(l-.012,.0036),q(0,.0042)],.0438,G,1.04);flat([q(l-.014,-.0050),q(l-.007,-.0105),q(l-.006,-.0040),q(l,0),q(l-.006,.0040),q(l-.007,.0105),q(l-.014,.0050)],.0439,G,1.04);}
+  for(const v of [.785,2.356,3.927,5.498])flat([[0,-.016],[Math.cos(v-.22)*.007,-.016+Math.sin(v-.22)*.007],[Math.cos(v)*.0185,-.016+Math.sin(v)*.0185],[Math.cos(v+.22)*.007,-.016+Math.sin(v+.22)*.007]],.0438,G,1.12);
+  // the clasp, and the ribbon that marks the page
+  s.box(...o(.0755,.0,.0215),.0045,.034,.024,G,{yaw:-bt,k:.95});
+  {const way=[[.018,.092,.0235],[.021,.108,.0215],[.024,.121,.0100],[.027,.135,.0022],[.032,.158,.0018],[.039,.180,.0020]],w=.0065;for(let i=0;i+1<way.length;i++){const [r,a,h2]=way[i],[r2,a2,h3]=way[i+1];s.quad([o(r-w,a,h2),o(r+w,a,h2),o(r2+w,a2,h3),o(r2-w,a2,h3)],'#6d4a9c',.92+.09*(i%2));}for(let i=0;i<5;i++)s.quad([o(.0335+i*.0028,.180,.0021),o(.0352+i*.0028,.180,.0021),o(.0368+i*.0030,.1915+.002*(i%2),.0014),o(.0352+i*.0030,.1915+.002*(i%2),.0014)],G,.95);}
   const c=(h2)=>at(cx,ca,u+h2);s.rod(c(.0),c(.006),.030,.030,M,{sides:12});s.rod(c(.006),c(.018),.012,.012,M,{sides:9});s.rod(c(.018),c(.082),.026,.040,M,{sides:12});s.rod(c(.0825),c(.083),.034,.034,'#1b1722',{sides:12});
   return s.mesh(stage.scene,'v04-cave-things',{pixels:.35});
  }

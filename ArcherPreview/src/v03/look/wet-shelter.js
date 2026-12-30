@@ -15,6 +15,14 @@ const THICK=[.97,.95,.85,0,.12],BARE=[.15,.95,.15,0,.12];   // broad, fir, cherr
 const EAVE=.12,RIM=.20;            // metres past the measured edge, and over how much it fades
 const {max,min,abs,sqrt,cos,sin}=Math,smooth=(a,b,v)=>{let t=(v-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t);};
 
+/** The roofs that stand nearest to x,z (by their edge), eight numbers each into out: middle x,z, half the width, half the depth, cos and sin of the turn, 0, 0. What is left of out is roofs of no size. → how many stand within `far`. */
+export function roofsNear(placements,x,z,out,far=17.5){
+ const near=[],most=out.length>>3;
+ for(const p of placements??[]){const roof=p.hidden?null:ROOFS[p.asset];if(!roof)continue;const k=(p.scale??1)/2,edge=sqrt((p.x-x)**2+(p.z-z)**2)-sqrt(roof[0]**2+roof[1]**2)*k;if(edge<far)near.push({p,edge,w:roof[0]*k,d:roof[1]*k});}
+ near.sort((a,b)=>a.edge-b.edge);
+ for(let i=0;i<most;i++){const o=i*8,one=near[i],yaw=one?.p.yaw??0;out[o]=one?.p.x??0;out[o+1]=one?.p.z??0;out[o+2]=one?.w??-1e4;out[o+3]=one?.d??-1e4;out[o+4]=cos(yaw);out[o+5]=sin(yaw);out[o+6]=out[o+7]=0;}
+ return near.length;
+}
 /** map: {placements}. trees(): the planted trees, eight numbers each (trees-place.js spotsOf), or null. winter(): 0..1, how far the leaves are down. */
 export function createShelter({map,trees=()=>null,winter=()=>0,eave=EAVE,rim=RIM}){
  let roofs=new Float32Array(0),roofCount=0,old=new Float32Array(0),oldCount=0,known=-1;

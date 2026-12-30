@@ -436,7 +436,8 @@ export function elenaJournal(lang){
    {at:'E30/run',members:['elena'],ghost:'joachim',ghostAt:FALLEN_KNEEL,from:PLACES.inside,hour:21,weather:'cloudy',music:'none'},
    {at:'E30/close1',members:['elena'],ghost:'joachim',ghostAt:FALLEN_LIE,hour:21,weather:'cloudy',music:'none'},
    {at:'E31/door',members:['elena'],ghost:'joachim',hour:23.6,weather:'rain',music:'none'},
-   {at:'E31/woods',members:['elena'],ghost:'joachim',hour:.6,weather:'cloudy',music:'none'},
+   // Before dawn: her emblem broke after three (c2-door), and the hour of the bell is long past (until 2026-12-30 it was half past midnight here, before that).
+   {at:'E31/woods',members:['elena'],ghost:'joachim',hour:4.4,weather:'cloudy',music:'none'},
    {at:'E32/lab',members:['elena'],ghost:'joachim',ghostAt:ALTAR_LIE,dark:true,hour:1},
    {at:'E32/road',members:['elena'],ghost:'joachim',dark:true,from:{x:-88.6,z:-14.0,yaw:2.2},hour:9.5,weather:'clear',music:'none'},
    {at:'E33/rika',members:['elena'],ghost:'joachim',ghostAt:ALTAR_LIE,dark:true,hour:1},
