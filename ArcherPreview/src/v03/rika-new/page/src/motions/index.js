@@ -9,9 +9,10 @@ import * as run from './run.js';
 import * as roll from './roll.js';
 import * as jump from './jump.js';
 import * as draw from './draw.js';
+import * as lead from './lead.js';
 import * as guard from './guard.js';
 import * as cut from './cut.js';
 import * as stance from './stance.js';
-const ALL={run,roll,jump,draw,guard,cut,stance};
+const ALL={run,roll,jump,draw,lead,guard,cut,stance};
 export function createMotions({rig,...more}){const kit=createKit(rig),list=Object.entries(ALL).map(([name,m])=>({name,...m.create({kit,rig,...more})}));return {kit,list,update(dt,s){kit.read();for(const m of list)if(m.off!==true)m.update(dt,s);},// before the next frame's borrowed pose: what a movement only showed elsewhere goes back
  leave(){for(let i=list.length;i--;)list[i].leave?.();}/* the last one first: what one found moved by another goes back there, and the other puts it back from there */,rest(){for(const m of list)m.rest?.();}};}

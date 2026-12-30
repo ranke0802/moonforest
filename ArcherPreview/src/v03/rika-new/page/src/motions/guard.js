@@ -82,8 +82,8 @@ export function create({kit,rig}){
    // (s.moving is false in a guard: the ring of guards walks her itself)
    const walks=!!place&&dt>0&&(pace=Math.hypot(top.position.x-place.x,top.position.z-place.z)/dt,most=Math.max(pace,most*(1-3*dt)),pace>Math.max(.2,most*.88));(place??=new Vector3()).copyFrom(top.position);
    if(!w&&!loose&&!s.ring){for(const o of feet)o.at=o.raw=null;held=false;went=null;for(const o of arms){o.was=null;o.left=0;}return;}
-   if(w)for(const o of feet)ground(o,w);
-   if(cut||busy)loose=0;else if(s.ring?went!=null&&went!==walks||leaps(dt,walks):held)loose=STEP.s;
+   if(w&&!s.planted)for(const o of feet)ground(o,w);/* (s.planted: lead.js has put them on the meadow already) */
+   if(cut||busy||s.planted)loose=0;else if(s.ring?went!=null&&went!==walks||leaps(dt,walks):held)loose=STEP.s;
    if(cut||busy){bent.left=0;for(const t of trunk)t.was=t.off=null;}if(cut||busy)for(const o of arms){o.was=null;o.left=0;}else letGo(dt,s.ring||loose>0||bent.left>0,held&&!s.ring);
    held=!!s.ring;went=s.ring?walks:null;step(dt,s.ring?1:smooth(0,.25,loose));
   }};
