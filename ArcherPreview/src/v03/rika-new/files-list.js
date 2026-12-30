@@ -1,11 +1,11 @@
 // Made by scripts/cast-rig/rika-new/make.sh, not by hand: what lies in public/assets/rika-r1/ and what each file is called in the code (files.js).
 export default Object.freeze({
- "revision": "7317ad076188",
+ "revision": "3501162cc4e3",
  "folder": "assets/rika-r1/",
  "files": {
   "rika.glb": {
-   "file": "rika-180fa7f6.glb",
-   "bytes": 5107428
+   "file": "rika-2ccf7d45.glb",
+   "bytes": 5089996
   },
   "moves.json": {
    "file": "moves-998cf6eb.json",

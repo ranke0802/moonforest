@@ -13,6 +13,8 @@
 #   DRAFT   1: pictures stay png and webp: to look at her at once, while the encoder's memory (570 MB) is not to be had. Make it again without it before anything is given away: the tests ask for KTX2
 #   GATE    a command that is given the megabytes a step will need and then the step (a machine shared with others)
 # 1 finer.py (240 s, 300 MB) -> KEEP/head-….glb   2 bsheet.py (90 s, 1050 MB) -> KEEP/faces-…/   3 light.py (10 s), pack.mjs, picture.mjs (570 MB) -> public/assets/rika-r1/ and src/v03/rika-new/files-list.js
+# (30 Dec, evening: between light.py and pack.mjs her pictures are laid out anew, so that no skin lies within 56 points of dark hair of another island, or every seam of her face is a dark thread from 3 m on: uv/throat.py IN A;
+#  uv/relay.py A B 56 4 2560 0 1; uv/filled.py B C 1; uv/relay.py C OUT 48 4 2048 1 0. A minute and a half; the head's picture is 2048 x 2560 then. uv/bleed8.py FILE METRES says how far the seams are off.)
 set -e
 H=$(cd "$(dirname "$0")" && pwd); A=$(cd "$H/../../.." && pwd); MODEL=${MODEL:-/home/claude/rika-new/rika.glb}; S=$(dirname "$MODEL"); PAINT=${PAINT:-$S/head-4k-neck.png}; MOVES=${MOVES:-/home/claude/mv/rika-moves.json}; CAPE=${CAPE:-/home/claude/rikapage/assets/cape.webp}; FUR=${FUR:-/home/claude/page23/assets/fur-cape.bin} BARE=${BARE:-$MODEL} BAREPAINT=${BAREPAINT:-$PAINT} SHEATH=${SHEATH:-/home/claude/page23/assets/sheath.glb}
 KEEP=${KEEP:-/home/claude/rika-game/face}; export PACK=${PACK:-/home/claude/work/tools} KTX_CACHE=${KTX_CACHE:-/home/claude/rika-game/ktx-cache}; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$H"; mkdir -p "$KEEP"
