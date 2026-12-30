@@ -1,4 +1,5 @@
 // (copied from the comparison page by sync.sh: do not change here)
+import {writeVertices} from '../../../vertex-write.js';
 // The skirt while she rolls: laid on her thighs, corner by corner. Eight strips of cloth (skirt-fit.js) cannot go round two legs: in a roll their hem stood off, and from behind one looked into the skirt. Here the
 // skirt's own net (some 1900 corners) is taken out of her body's for as long as `hold` is over nought and laid along the tightest line round both thighs, a finger's breadth of air under it, drawn in a little
 // between them; the lid that closes the skirt from within goes along and lies in shadow. Between the swinging skirt and this one every corner glides. Joints are only read. One draw more, only then.
@@ -98,8 +99,8 @@ export function createSkirtWrap({src,lining,at,mx,mz,unit=1,spec=WRAP}){
    // the light on it: from the net as it lies now, the more the farther it is laid
    sum.fill(0);for(let t=0;t<faces.length;t+=3){const a=faces[t]*3,b=faces[t+1]*3,c=faces[t+2]*3,x1=pos[b]-pos[a],y1=pos[b+1]-pos[a+1],z1=pos[b+2]-pos[a+2],x2=pos[c]-pos[a],y2=pos[c+1]-pos[a+1],z2=pos[c+2]-pos[a+2],nx=y1*z2-z1*y2,ny=z1*x2-x1*z2,nz=x1*y2-y1*x2;for(let e=0;e<3;e++){const w=weld[faces[t+e]]*3;sum[w]+=nx;sum[w+1]+=ny;sum[w+2]+=nz;}}
    for(let v=0;v<N;v++){const g=how[v]*k;if(g<.01)continue;const w=weld[v]*3,l=Math.hypot(sum[w],sum[w+1],sum[w+2])*flip||1;let x=nor[v*3]+(sum[w]/l-nor[v*3])*g,y=nor[v*3+1]+(sum[w+1]/l-nor[v*3+1])*g,z=nor[v*3+2]+(sum[w+2]/l-nor[v*3+2])*g;const m=Math.hypot(x,y,z)||1;nor[v*3]=x/m;nor[v*3+1]=y/m;nor[v*3+2]=z/m;}
-   mesh.updateVerticesData('position',pos,false,false);mesh.updateVerticesData('normal',nor,false,false);
+   writeVertices(mesh,'position',pos);writeVertices(mesh,'normal',nor);
   },
-  lid(k,M,spots){for(let v=0;v<V;v++){const q=v*12;o[0]=o[1]=o[2]=0;for(let j=0;j<3;j++){const a=q+j*4,b=j*12,s=LQ[a+3];if(!s)continue;o[0]+=LQ[a]*M[b]+LQ[a+1]*M[b+3]+LQ[a+2]*M[b+6]+s*M[b+9];o[1]+=LQ[a]*M[b+1]+LQ[a+1]*M[b+4]+LQ[a+2]*M[b+7]+s*M[b+10];o[2]+=LQ[a]*M[b+2]+LQ[a+1]*M[b+5]+LQ[a+2]*M[b+8]+s*M[b+11];}for(let e=0;e<3;e++)spots[v*3+e]+=(o[e]-spots[v*3+e])*k;}panel.updateVerticesData('position',spots,false,false);},
+  lid(k,M,spots){for(let v=0;v<V;v++){const q=v*12;o[0]=o[1]=o[2]=0;for(let j=0;j<3;j++){const a=q+j*4,b=j*12,s=LQ[a+3];if(!s)continue;o[0]+=LQ[a]*M[b]+LQ[a+1]*M[b+3]+LQ[a+2]*M[b+6]+s*M[b+9];o[1]+=LQ[a]*M[b+1]+LQ[a+1]*M[b+4]+LQ[a+2]*M[b+7]+s*M[b+10];o[2]+=LQ[a]*M[b+2]+LQ[a+1]*M[b+5]+LQ[a+2]*M[b+8]+s*M[b+11];}for(let e=0;e<3;e++)spots[v*3+e]+=(o[e]-spots[v*3+e])*k;}writeVertices(panel,'position',spots);},
  };
 }

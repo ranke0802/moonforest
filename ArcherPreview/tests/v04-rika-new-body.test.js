@@ -120,6 +120,8 @@ test('taken off she leaves the scene as it was, and the old Rika is there again'
 test('nothing is made while she is drawn: no node, no mesh, no observer from one frame to the next',async t=>{
  const st=newRikaStage(),{scene}=st;t.after(()=>st.release());const p=await newRikaPlayer(st,{newRika:true});play(st,[p],null,MOVES.slice(0,3));const all=()=>[scene.meshes.length,scene.transformNodes.length,scene.geometries.length,scene.onBeforeRenderObservable.observers.length,scene.onAfterRenderObservable.observers.length,p.played.rika.root.getDescendants(false).length].join(),first=all();
  play(st,[p]);assert.equal(all(),first);
+ // what is written in every picture goes into the buffers that are there: a mesh that is told its buffers could have changed loses its vertex arrays (five were thrown away and made again in every picture)
+ const thrown=new Set();for(const g of scene.geometries)g.onGeometryUpdated=(g,kind)=>{if(kind!=='color')thrown.add(g.id+' '+kind);};play(st,[p],null,MOVES.slice(0,5));assert.deepEqual([...thrown],[],'made anew in a picture');for(const g of scene.geometries)g.onGeometryUpdated=null;
  // a picture drawn once more while no time goes by (the menu, a paused game) shows the very same pose
  // also while her arms are on their way out of a guard and her hips are led by her own clip: sword and sheath stay where they were drawn, in her hand and at her hip (a paused game, the portrait)
  const joints=p.played.rika.rig.joints,at=()=>joints.map(j=>j.node.getWorldMatrix().m.join()).join('|'),things=()=>[p.sword,p.scabbard.scabbardAnchor].map(n=>[...n.computeWorldMatrix(true).m]);

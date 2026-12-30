@@ -1,4 +1,5 @@
 // (copied from the comparison page by sync.sh: do not change here)
+import {writeVertices} from '../../../../vertex-write.js';
 // Her sheath hangs from the slanting belt by two flat straps of the belt's own leather: a short one to the loop at its throat, a longer one to the loop below. Each comes out from behind the belt, lies
 // over it, goes free to the sheath's upper edge, over it, slantwise through the loop and once round. Laid anew in every frame between two places that move by themselves: the belt goes with the skirt's
 // joints, the loops with the sheath. The strap's length stays: straight when the sheath swings away, sagging when it comes back. No simulation; only the sag follows a little late.
@@ -110,5 +111,5 @@ export function createSheathStraps({scene,rika,anchor,harness,cloth=()=>null,spe
    const a=A.getWorldMatrix().m;for(let i=0;i<3;i++){q[0]=a[i*4];q[1]=a[i*4+1];q[2]=a[i*4+2];turned(back,q,q);unit(q);m[i*4]=q[0];m[i*4+1]=q[1];m[i*4+2]=q[2];}q[0]=a[12];q[1]=a[13];q[2]=a[14];moved(back,q,q);m[12]=q[0];m[13]=q[1];m[14]=q[2];
    down[0]=0;down[1]=-1;down[2]=0;turned(back,down,down);unit(down);const g0=hand[0].getAbsolutePosition(),g1=hand[1].getAbsolutePosition();held[0]=g0.x*.4+g1.x*.6;held[1]=g0.y*.4+g1.y*.6;held[2]=g0.z*.4+g1.z*.6;moved(back,held,held);lies=cloth();const ask=lies?.outside?outside:null;
    for(let i=0;i<ties.length;i++){const t=ties[i],{p,n,l,b}=t;p[0]=p[1]=p[2]=n[0]=n[1]=n[2]=l[0]=l[1]=l[2]=0;for(const [j,w] of t.w){moved(j.M,b.p,q);p[0]+=q[0]*w;p[1]+=q[1]*w;p[2]+=q[2]*w;turned(j.M,b.n,q);n[0]+=q[0]*w;n[1]+=q[1]*w;n[2]+=q[2]*w;turned(j.M,b.l,q);l[0]+=q[0]*w;l[1]+=q[1]*w;l[2]+=q[2]*w;}unit(n);unit(l);shape.lay(i,t,m,down,dt,ask,held);}
-   if(!mesh.metadata.painted){mesh.metadata.painted=true;mesh.updateVerticesData('uv',shape.uvs);mesh.updateVerticesData('color',shape.colors);}mesh.updateVerticesData('position',shape.positions);mesh.updateVerticesData('normal',shape.normals);}};
+   if(!mesh.metadata.painted){mesh.metadata.painted=true;mesh.updateVerticesData('uv',shape.uvs);mesh.updateVerticesData('color',shape.colors);}writeVertices(mesh,'position',shape.positions);writeVertices(mesh,'normal',shape.normals);}};
 }
