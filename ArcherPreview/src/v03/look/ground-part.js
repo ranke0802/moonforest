@@ -1,7 +1,7 @@
 // L1's part of the new look: ground, road, grass, rocks (2026-12-30). One entry for all of them, because they share one site map, one set of painted grounds and one tone.
 import {siteMaps,siteRows,trodden} from './ground-site.js';
 import {groundArt,releaseGroundArt} from './ground-art.js';
-import {askGround,createGroundCover,createGroundTone,freeSite,siteTextures} from './ground-cover.js';
+import {KNOWS,askGround,createGroundCover,createGroundTone,freeSite,knowsFirst,printsBuilt,siteTextures} from './ground-cover.js';
 import {createMeadow,meadowTile,tileSteps} from './ground-grass.js';
 import {createStones} from './ground-stones.js';
 import {createBloom} from './ground-bloom.js';
@@ -35,11 +35,15 @@ function hideOld(scene,map){
 export function vistaMeshes(scene){const found=new Set();for(const mesh of scene.meshes){const from=mesh.sourceMesh??mesh;if(from.metadata?.villageOutskirtsGround===true&&from.getTotalVertices()>0)found.add(from);}return [...found];}
 /** While the map's own files are still on their way (index.js ahead(), the first load): the painted grounds and the great rocks are asked for, and the ground's program, the dearest of the game (ground-cover.js askGround).
  *  Nothing is put on. Water and tracks are the same ones the part takes when it comes (they are shared by map, and worked out once): free() lets go of them, after it had its turn. */
+// Whether snow lies, falls or is to come: then the ground's program has to know of it (ground-cover.js know()).
+const snowy=ctx=>{const s=ctx.light?.snow;return ctx.season==='winter'||!!s&&(s.lie>0||s.fall>0||s.asked>0||s.winter>0);};
 export function aheadGround(ctx){
  const {scene,map}=ctx;if(!siteMaps.includes(map.mapId)||!(scene.getEngine().webGLVersion>=2))return null;
  groundArt({scene,asset:ctx.asset});const tone=createGroundTone(ctx),water=waterGround(ctx),trace=traceGround(ctx);
- return {done:askGround({scene,map,tone,light:ctx.light,water,trace}),free(){tone.table?.dispose();water.release();trace.release();}};
+ return {done:askGround({scene,map,tone,light:ctx.light,water,trace,knows:knowsFirst(snowy(ctx))}),free(){tone.table?.dispose();water.release();trace.release();}};
 }
+/** seconds the land has been shown before the program with the prints is asked for: a phone builds one program after the other, and until then all others are waited for (first-load, 2026-12-30) */
+export const PRINTS_AFTER=5;
 export function createGround(ctx){
  const {scene,map,options}=ctx;if(!siteMaps.includes(map.mapId)||!(scene.getEngine().webGLVersion>=2))return null;
  let gone=false,round=0,laid=null,cover=null,site=null,meadow=null,rocks=null,bloom=null,away=null,siteMs=0;const art=groundArt({scene,asset:ctx.asset}),tone=createGroundTone(ctx),water=waterGround(ctx),trace=traceGround(ctx),clear=createClearings(ctx);
@@ -48,7 +52,7 @@ export function createGround(ctx){
  let whole=false,worn=true;
  function wear(on){worn=on;if(!whole||gone)return;cover.show(on);if(on)away??=hideOld(scene,map);else{away?.back();away=null;}rocks.show(on);meadow.show(on);bloom?.show(on);if(vista?.shown){vista.cover.show(on);vista.meadow?.show(on);}}
  // The piece of the plains comes with the village's models, some time after the map: looked for every few frames.
- let vista=null,ask=0,seen=-1,hushed=false;   // ask: seconds
+ let vista=null,ask=0,seen=-1,hushed=false,printsIn=PRINTS_AFTER;   // ask, printsIn: seconds
  // Everything that has to be worked out once is worked out in pieces of a few milliseconds; until it is there the land stays as it was. Nothing of it is waited for by a frame.
  async function slowly(rows,mine){
   for(;;){const from=performance.now(),most=pieceNow();let row;do{row=rows.next();if(row.done){siteMs+=performance.now()-from;return left(mine)?null:row.value;}}while(performance.now()-from<most);siteMs+=performance.now()-from;await nextTurn();if(left(mine))return null;}
@@ -59,7 +63,7 @@ export function createGround(ctx){
   const ground=await slowly(vistaTerrain(),mine);if(!ground||stale())return;const plan=await slowly(siteRows({id:'village-vista',terrain:ground,placements:vistaStands(standsOf(map)),field:vistaField()}),mine);if(!plan||stale())return;plan.from=[VISTA.x,VISTA.z,0,0];own.site=siteTextures(plan,scene);
   // the blades stand on the net that is drawn; without it (its file did not come) only the ground is painted
   const table=vistaNetReady()?await slowly(tileSteps(plan,ground),mine):null,tile=table&&await slowly(meadowTile(ctx.touch),mine);if(stale())return;
-  if(tile)own.meadow=createMeadow({...ctx,art,site:plan,tone,clear,trace,table,tile});own.cover=createGroundCover({scene,map,art,site:own.site,tone,light:ctx.light,water,trace,meshes,name:'look-ground-vista'});
+  if(tile)own.meadow=createMeadow({...ctx,art,site:plan,tone,clear,trace,table,tile});own.cover=createGroundCover({scene,map,art,site:own.site,tone,light:ctx.light,water,trace,meshes,name:'look-ground-vista',knows:knowsFirst(snowy(ctx))});
   await Promise.all([own.cover.ready,own.meadow?.waiting]);if(stale())return;await own.cover.build();if(!stale()){own.shown=true;own.cover.show(worn);if(!worn||hushed)own.meadow?.show(false);}
  }
  const shutGate=()=>{seen=-1;vista?.meadow?.dispose();vista?.cover?.dispose();freeSite(vista?.site);vista=null;};
@@ -77,7 +81,7 @@ export function createGround(ctx){
   const with_={...ctx,art,site:plan,tone,clear,trace};site=siteTextures(plan,scene);if(await turn(mine))return;
   meadow=createMeadow({...with_,table,tile});if(await turn(mine))return;bloom=createBloom({...with_,beds,hero:meadow.hero,law:meadow.law});if(await turn(mine))return;rocks=createStones({...with_,stones,table:forms});if(await turn(mine))return;
   // The ground's material last: the engine draws solid things in the order in which their materials were made. The ground is the dearest to paint, grass the cheapest: what blades and stones hide is never painted.
-  cover=createGroundCover({scene,map,art,site,tone,light:ctx.light,water,trace});
+  cover=createGroundCover({scene,map,art,site,tone,light:ctx.light,water,trace,knows:knowsFirst(snowy(ctx))});printsIn=printsBuilt(scene.getEngine())?0:PRINTS_AFTER;
   await Promise.all([cover.ready,meadow.waiting,bloom?.waiting,rocks.waiting]);if(left(mine))return;const painted=await cover.build();if(left(mine))return;if(!painted)throw new Error('its program could not be built');whole=true;wear(worn);
   ctx.trodden=(x,z)=>trodden(plan,x,z);   // whoever lets something fall asks where the ground is bare (wet dots of drops: figures-index.js)
  }
@@ -108,6 +112,8 @@ export function createGround(ctx){
    if(whole&&(map.placementOverlay??null)!==laid){strip();ready=start();}if(!whole)return;
    // Elena's domain puts the whole world away (elena-domain.js): grass and stones keep out of it, too.
    const domain=map.elenaDomainActive===true;if(domain!==hushed){hushed=domain;meadow.rest();bloom?.rest();rocks.rest();vista?.meadow?.rest();}if(domain)return;
+   // The prints of feet come with a program of their own, built unseen when the first pictures have run for a while; snow as soon as there is any.
+   printsIn-=dt;const knows=(snowy(ctx)?KNOWS.snow:0)|(printsIn<=0?KNOWS.prints:0);cover.know(knows,dt);if(vista?.shown)vista.cover.know(knows,dt);
    clear.update(dt,now);meadow.update(dt);if(vista?.shown)vista.meadow?.update(dt);bloom?.update(dt);rocks.update(dt);away?.look(dt);
    if(map.mapId==='village'&&(ask-=dt)<=0){ask=.17;if(vista?.meshes.some(mesh=>mesh.isDisposed()))shutGate();if(!vista&&scene.meshes.length!==seen){seen=scene.meshes.length;void beyond();}}
   },

@@ -11,6 +11,7 @@ import {createFoeLift} from './v03/camera-foe-lift.js';
 import {createLowerFraming} from './camera-framing.js';
 import './ready-check-skip.js'; // an unmarked material is not asked again before every draw (?readyskip=0)
 import './program-twins.js'; // two programs that differ by a word nobody reads are one (?fast-twins=0)
+import './plugin-names.js'; // a program's text does not depend on what was made first (?fast-names=0)
 import './draw-lane.js'; // a draw that is like the last one sends only what differs (?fast-lane=0)
 import {dialogOpen,setText} from './dom-write.js';import './still-pose-skip.js'; // a skeleton whose joints stand where they stood keeps its palette (?posekeep=0)
 import './same-shape.js'; // all meshes are laid out alike in the memory (?fast-shape=0)

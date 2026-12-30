@@ -33,6 +33,7 @@ import {groupVillageRecords} from './village-scenery-cache.js';
 import {installDetailLods,detailLodEnabled,detailTiersFor,DETAIL_LOD_KINDS} from './v04/detail-lod.js';
 import {filterDuelArenaPlacements} from './v03/duel-mode.js';
 import {landIsNew,lightManifest,stillPlaced} from './v03/look/sky-old.js';
+import {GATE_LEAF_ASSET,dressGateLeaf} from './v03/gate-leaf.js';
 
 const geometry=c=>c.meshes.filter(m=>m.getTotalVertices?.()>0);
 const tallProps=TALL_PROPS;
@@ -285,6 +286,7 @@ export function loadStreamedVillage(world,{
         since=performance.now();
         const meshes=geometry(container);
         applyVillagePlainsOutskirtsGround(world,container,{config:asset.config,net});
+        if(id===GATE_LEAF_ASSET)dressGateLeaf(meshes); // its narrow sides were black
         if(world.cave&&asset.config.category==='rock'){for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,caveRockTone:true,caveRockPaletteOnly:asset.config.surfaceStyle==='cave-palette',caveLegacyLaboratoryClip:laboratoryLegacySource(id)};}
         // What a thing is: its foot stands in shade and earth, old wood is weathered (village-toon.js). Until 2026-12-30 this never ran out of doors, its `else` hung on the loop's own `if`: older pages keep their look, the new land has it.
         else if(!world.cave&&landIsNew(world)){

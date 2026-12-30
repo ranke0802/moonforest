@@ -184,13 +184,14 @@ export class VillageOcclusion {
           renderer.renderOcclusionBoundingBox(g.proxy);
           if(!queryShaderReady(renderer,g.proxy,engine))continue;
         }
-        cold=false;g.query??=engine.createQuery();
+        g.query??=engine.createQuery();
         const algorithm=AbstractMesh.OCCLUSION_ALGORITHM_TYPE_CONSERVATIVE;
         if(!engine.beginOcclusionQuery(algorithm,g.query))continue;
+        cold=false;
         renderer.renderOcclusionBoundingBox(g.proxy);engine.endOcclusionQuery(algorithm);
         g.pending=true;g.epoch=this.epoch;g.lastQuery=now;submitted++;this.stats.occlusionQueries++;
       }
-      // When the next turn comes. An answer that is on its way, or a program not yet built, is looked for in every picture; a box beside the picture or too near the lens has no turn until the lens moves.
+      // When the next turn comes. An answer that is on its way, a program not yet built or a question that was refused is looked for in every picture; a box beside the picture or too near the lens has no turn until the lens moves.
       let next=Infinity;
       for(const g of this.groups){
         if(g.pending||cold){next=0;break;}

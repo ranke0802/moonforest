@@ -11,10 +11,10 @@ import {NullEngine} from '@babylonjs/core/Engines/nullEngine.js';
 import {Scene} from '@babylonjs/core/scene.js';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
 import {CreateGround} from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
-import {FULL,LEAN_BODY,LEAN_DEFINITIONS,LEAN_VERTEX,LEAN_VERTEX_DEFINITIONS,TABLE,tableNumbers} from '../src/v03/look/ground-cache-glsl.js';
+import {FULL,LEAN_BODY,LEAN_DEFINITIONS,LEAN_VERTEX,LEAN_VERTEX_DEFINITIONS,NO_PRINTS,TABLE,tableNumbers} from '../src/v03/look/ground-cache-glsl.js';
 import {createGroundTable,half,leanGround} from '../src/v03/look/ground-cache.js';
 import {groundRamp,ROWS} from '../src/v03/look/ground-colours.js';
-import {createGroundCover,createGroundTone} from '../src/v03/look/ground-cover.js';
+import {KNOWS,createGroundCover,createGroundTone,knowsFirst,printsBuilt} from '../src/v03/look/ground-cover.js';
 import {GONE,GROUND_BODY,GROUND_DEFINITIONS,MEADOW} from '../src/v03/look/ground-glsl.js';
 import {LOOK_LIGHT_GLSL} from '../src/v03/look/sky-glsl.js';
 import {TRACE_GLSL} from '../src/v03/look/trace-glsl.js';
@@ -44,7 +44,7 @@ test('half floats keep a colour to a two-thousandth part',()=>{
  for(let i=1;i<400;i++){const v=i*i/160000;if(v>1e-4)assert.ok(Math.abs(back(half(v))/v-1)<1/1000,String(v));}assert.equal(half(0),0);assert.equal(back(half(1)),1);
 });
 test('the address can switch it off',()=>{assert.equal(leanGround(''),true);assert.equal(leanGround('?a=1&ground-cache=0'),false);assert.equal(leanGround('?ground-cache=1'),true);});
-test('strict compiler: the full program, the lean one and its corner part',async()=>{
+test('strict compiler: the full program, the four lean ones and their corner part',async()=>{
  const dir=new URL('../node_modules/@babylonjs/core/assets/glslang/',import.meta.url),require=createRequire(new URL('x.js',dir)),wasm=fs.readFileSync(new URL('glslang.wasm',dir));
  const box={console,process,require,Buffer,WebAssembly,Uint8Array,Int8Array,Int16Array,Int32Array,Uint16Array,Uint32Array,Float32Array,Float64Array,TextDecoder,Promise,Error,Date,Math,__dirname:dir.pathname,__filename:dir.pathname+'glslang.js',setTimeout,clearTimeout,URL,performance,fetch:async()=>new Response(wasm,{headers:{'content-type':'application/wasm'}})};
  box.global=box.globalThis=box.self=box;vm.runInNewContext(fs.readFileSync(new URL('glslang.js',dir),'utf8'),box);const make=box.glslang??box.Module,g=await (typeof make==='function'?make(dir.pathname+'glslang.wasm'):make);
@@ -55,8 +55,8 @@ test('strict compiler: the full program, the lean one and its corner part',async
   text=text.replace(/(?<=^|[\n;}])\s*(in|out)\s+(?:highp\s+|mediump\s+)?(float|vec2|vec3|vec4)\s+(\w+)\s*;/g,(m,d,t,n)=>`\nlayout(location=${loc++}) ${d} ${t} ${n};`);
   return `#version 310 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;\nlayout(std140,set=0,binding=0) uniform All{${block}};\n${stage==='fragment'?'layout(location=0) out vec4 outColour;':''}\n${text}`;
  };
- const land=LOOK_LIGHT_GLSL+WATER_GROUND_DECLARE+WATER_GROUND_PICTURES+WATER_GROUND_GLSL+TRACE_GLSL+GROUND_DEFINITIONS,into='\nin vec3 vPositionW;in vec3 vNormalW;\n',main=body=>`\nvoid main(){vec3 normalW=normalize(vNormalW);float numLights=2.,aggShadow=1.;${body}\noutColour=vec4(lgShown,1.);}`;
- for(const [name,stage,text] of [['full','fragment',into+land+main(GROUND_BODY)],['lean','fragment',into+land+LEAN_DEFINITIONS+main(LEAN_BODY)],['corners','vertex','\nin vec3 position;in vec3 normal;\nuniform mat4 viewProjection;'+LOOK_LIGHT_GLSL+LEAN_VERTEX_DEFINITIONS+'\nout vec3 vNormalW;\nvoid main(){vec4 worldPos=vec4(position,1.);gl_Position=viewProjection*worldPos;vNormalW=normal;'+LEAN_VERTEX+'}']]){
+ const land=LOOK_LIGHT_GLSL+WATER_GROUND_DECLARE+WATER_GROUND_PICTURES+WATER_GROUND_GLSL+TRACE_GLSL+GROUND_DEFINITIONS,plainLand=land.replace(TRACE_GLSL,()=>NO_PRINTS),snow='#define MOONFOREST_LOOK_SNOW\n',into='\nin vec3 vPositionW;in vec3 vNormalW;\n',main=body=>`\nvoid main(){vec3 normalW=normalize(vNormalW);float numLights=2.,aggShadow=1.;${body}\noutColour=vec4(lgShown,1.);}`;
+ for(const [name,stage,text] of [['full','fragment',into+land+main(GROUND_BODY)],['lean','fragment',snow+into+land+LEAN_DEFINITIONS+main(LEAN_BODY)],['lean, prints without snow','fragment',into+land+LEAN_DEFINITIONS+main(LEAN_BODY)],['lean, snow without prints','fragment',snow+into+plainLand+LEAN_DEFINITIONS+main(LEAN_BODY)],['lean, neither','fragment',into+plainLand+LEAN_DEFINITIONS+main(LEAN_BODY)],['corners','vertex','\nin vec3 position;in vec3 normal;\nuniform mat4 viewProjection;'+LOOK_LIGHT_GLSL+LEAN_VERTEX_DEFINITIONS+'\nout vec3 vNormalW;\nvoid main(){vec4 worldPos=vec4(position,1.);gl_Position=viewProjection*worldPos;vNormalW=normal;'+LEAN_VERTEX+'}']]){
   let words=null,wrong='';try{words=g.compileGLSL(dress(text,stage),stage,false);}catch(error){wrong=String(error.message??error).slice(0,1200);}assert.ok(words?.length>400,`${name}: ${wrong}`);}
  assert.ok(LEAN_BODY.includes(`i<${GONE};i++`),'as many places for what gave way as in the full program');
 });
@@ -72,4 +72,25 @@ test('in the engine: the one is never taken for the other, a turned piece keeps 
   const end=tableNumbers(groundRamp('winter'))[4*20];assert.equal(seen.at(-1),half(end));let gone=0;const free=words.dispose.bind(words);words.dispose=()=>{gone++;free();};lean.tone.table.dispose();lean.tone.table.dispose();lean.tone.table.update(groundRamp('summer'));assert.equal(gone,1);
   const alone=createGroundTable(scene,groundRamp('spring'));assert.equal(alone.bytes,TABLE.wide*TABLE.high*8);alone.dispose();
  }finally{globalThis.location=was;scene.dispose();engine.dispose();}
+});
+test('the land begins without prints and snow; what is missing is built unseen, put on when it is finished, and never asked for twice',async()=>{
+ const engine=new NullEngine();engine._webGLVersion=2;const scene=new Scene(engine),there={isReady:()=>true},art={ready:true,layers:there,noise:there},site={half:112,litter:.62,wayTexture:there,placeTexture:there},light={glsl:LOOK_LIGHT_GLSL,names:[],samplers:[],bind(){},uniforms:{lkSnow:{x:0}}},water={glsl:'',each(){}},trace={glsl:TRACE_GLSL,uniforms:[],samplers:[],each(){}};
+ const build=StandardMaterial.prototype.forceCompilationAsync,asked=[],mesh=CreateGround('g',{width:4,height:4},scene);mesh.material=new StandardMaterial('old',scene);
+ try{
+  const ground=knows=>createGroundCover({scene,map:{ground:mesh},art,site,tone:createGroundTone({scene,options,season:'summer',map:{}}),light,water,trace,meshes:[mesh],knows,wait:()=>new Promise(r=>setTimeout(r,1))}),plugOf=cover=>cover.material.pluginManager.getPlugin('MoonforestLookGround');
+  const cover=ground(knowsFirst(false)),plugin=plugOf(cover);await cover.ready;cover.show(true);StandardMaterial.prototype.forceCompilationAsync=function(){const own=this.pluginManager.getPlugin('MoonforestLookGround');return new Promise((ok,no)=>asked.push({name:this.name,knows:own.knows,ok,no}));};
+  const words=()=>{const d={};plugin.prepareDefines(d);return [d.MOONFOREST_LOOK_SNOW,d.MOONFOREST_LOOK_PRINTS];},turns=async()=>{for(let i=0;i<4;i++)await new Promise(r=>setTimeout(r,3));},stock=scene.materials.length;
+  // both words cut the text: without them neither the loops over the prints nor the snow are in it
+  const code=plugin.getCustomCode('fragment');assert.ok(/#ifdef MOONFOREST_LOOK_PRINTS\n[^]*texelFetch[^]*#else\n[^]*vec4 lkTraceOf\(vec2 xz\)\{return vec4\(0\.\);\}[^]*#endif/.test(code.CUSTOM_FRAGMENT_DEFINITIONS));assert.equal(code.CUSTOM_FRAGMENT_BEFORE_FOG.match(/#ifdef MOONFOREST_LOOK_SNOW/g).length,2);assert.equal(code.CUSTOM_FRAGMENT_BEFORE_FOG.match(/#endif/g).length,2);
+  assert.deepEqual(words(),[false,false]);assert.equal(cover.know(0,.016),null);assert.equal(asked.length,0);
+  // the prints
+  const prints=cover.know(KNOWS.prints,.016);assert.equal(asked.length,1);assert.deepEqual([asked[0].name,asked[0].knows],['look-ground-ahead',KNOWS.prints]);assert.equal(scene.materials.length,stock,'nobody meets it');assert.equal(cover.know(KNOWS.prints,.016),null,'asked for once');assert.deepEqual(words(),[false,false],'until it is finished the land wears what it wore');
+  asked[0].ok();assert.equal(await prints,true);assert.deepEqual(words(),[false,true]);assert.equal(mesh.material,cover.material,'the same material goes on');assert.equal(printsBuilt(engine),true);assert.equal(plugin.fresh,0,'they come up, they do not leap up');for(let i=0;i<40;i++)cover.know(KNOWS.prints,.016);assert.ok(plugin.fresh>.4&&plugin.fresh<.7);cover.know(KNOWS.prints,2);assert.equal(plugin.fresh,1);
+  // a dusting begins: the prints stay, the snow waits for the program with both; as soon as one sees that it lies, the land is white first
+  const both=cover.know(KNOWS.snow,.016);await turns();assert.deepEqual(asked.map(a=>a.knows),[2,3]);light.uniforms.lkSnow.x=.2;await turns();assert.deepEqual(asked.map(a=>a.knows),[2,3,1]);assert.deepEqual(words(),[false,true]);asked[2].ok();await turns();assert.deepEqual(words(),[true,false]);assert.equal(cover.know(KNOWS.all,.016),null);asked[1].ok();assert.equal(await both,true);assert.deepEqual(words(),[true,true]);assert.equal(asked.length,3);
+  // one that cannot be built: the land stays as it is, and it is not asked for in every picture
+  const other=ground(0),dress=other.know(KNOWS.prints);asked.at(-1).no(new Error('no'));assert.equal(await dress,false);assert.equal(other.knows,0);assert.equal(other.know(KNOWS.prints),null);
+  // taken down meanwhile: nothing comes later
+  const late=ground(0),never=late.know(KNOWS.all),n=asked.length;late.dispose();asked.at(-1).ok();assert.equal(await never,false);assert.equal(late.know(KNOWS.all),null);assert.equal(asked.length,n);cover.dispose();other.dispose();
+ }finally{StandardMaterial.prototype.forceCompilationAsync=build;scene.dispose();engine.dispose();}
 });

@@ -10,12 +10,24 @@
 // neighbouring dots the full program has thin lines at the seams of its two copies (lgTap); this one has none, and there the two are up to 1.4 apart. ?ground-cache=0 has the full program.
 // Why no kept picture of the ground: the paint has 213 dots a metre, a dot of the phone at her feet covers three millimetres and thirty on a hill sixty metres off. A map round her that is sharp enough for that has 300 MB; one of 16 MB was built and measured:
 // good near by, but it blurred every hill (1.2 to 1.7 of 255 on the average, single dots 146). That is the reason, not its speed: how much its fewer reads would have saved on a chip was never timed.
+// There are four of it, by two words among its defines: MOONFOREST_LOOK_SNOW (what lies) and MOONFOREST_LOOK_PRINTS (what feet have pressed in). On Windows the browser's own compiler takes 7.7 s over the one with both, .67 over the one without prints, .52 without
+// either (the author's PC, 2026-12-30, 20:04). So the land begins with the smallest that shows what is there, and the next is built unseen beside it (ground-cover.js know()).
 // Whoever changes something in GROUND_BODY (ground-glsl.js) has to change it here as well, and then write down FULL anew (tests/v04-look-ground-lean.test.js says so and gives the new number).
 import {ROWS} from './ground-colours.js';
 import {GONE,MEADOW} from './ground-glsl.js';
 const f=n=>Number.isInteger(n)?n+'.':String(n);
 /** the number of the full program's text this one goes with (tests/v04-look-ground-lean.test.js) */
 export const FULL='3f9ed81831c3';
+/** What stands for the footprints (trace-glsl.js) in a program without them: nobody has trodden anywhere. */
+export const NO_PRINTS=`
+vec3 lkTraceMore=vec3(0.);
+const float lkTraceShade=0.;
+const float lkTraceGrain=0.;
+const highp uint trIds=0u;
+vec4 lkTraceOf(vec2 xz){return vec4(0.);}
+float lkTraceBare(float here){return 0.;}
+vec4 lkTraceDeep(vec2 xz,vec3 v,float D,out vec2 lean){lean=vec2(0.);return vec4(0.,1.,1.,0.);}
+`;
 /** the table: so many dots wide; its rows. LONG: metres across the way that the row of the wheel track covers */
 export const TABLE=Object.freeze({wide:128,high:8,turf:0,soil:1,stone:2,leaf:3,rock:4,wheel:5,LONG:2.6});
 const row=n=>f((n+.5)/TABLE.high),at=x=>`(${x})*${f((TABLE.wide-1)/TABLE.wide)}+${f(.5/TABLE.wide)}`;
@@ -84,6 +96,7 @@ vec3 lgShown;
  vec3 shade=vec3(1.);if(lkShadeAt.w>0.&&max(abs(vLgIn.z-.5),abs(vLgIn.w-.5))<.5)shade=texture2D(lkShade,vLgIn.zw).rgb;
  // --- snow: how high it lies over what it has fallen on (as in ground-glsl.js)
  float lay=-9.,deep=0.,hang=0.,sole=0.,tone=1.,few=1.;highp float here=0.;
+#ifdef MOONFOREST_LOOK_SNOW
  if(lkSnow.x>0.){
   deep=smoothstep(.12,.45,lkSnow.x);hang=lgStep3((steep-.10)*9.090909);float ledge=0.;
   if(hang>.0){vec2 k=lgN.xz*lgN.xz;ledge=(mix(textureGrad(lgNoise,lgP.xy*vec2(.034,.21),dFdx(lgP.xy)*vec2(.034,.21),dFdy(lgP.xy)*vec2(.034,.21)).x,textureGrad(lgNoise,lgP.zy*vec2(.034,.21)+.4,dFdx(lgP.zy)*vec2(.034,.21),dFdy(lgP.zy)*vec2(.034,.21)).x,k.x/(k.x+k.y+.0001))-.5)*.72*hang*strokes;}
@@ -96,6 +109,7 @@ vec3 lgShown;
    float was=max(lgW.y,lgW.z);lgW.y=max(lgW.y,.50*sole);tone=mix(1.,(.88-.30*few+.40*lkTraceGrain)*(1.-.44*was)/(1.-.44*max(lgW.y,lgW.z)),sole);
   }else few=1.-smoothstep(.003,.012,here);
  }
+#endif
  float shore=0.;if(lgW.x>-1.||damp>.58)shore=lgW.x>-1.?smoothstep(.62,.0,-lgW.x+(nB.y-.5)*.34):(damp-.62)*.9+(nB.y-.5)*.3;
  bool open_=lay<.46,pebbly=shore>.83&&steep<.13,buried=!open_&&deep>=1.&&lgD<30.;   // buried: nothing of the ground is seen here
  // --- the painted grounds, only those that show here: turf ends at .62 of bareness, earth begins at .05
@@ -158,6 +172,7 @@ vec3 lgShown;
   if(max(lgW.x,max(lgW.y,lgW.z))>.004&&grass<1.){highp vec3 a=c;waterLight(a,lgP,N,normalize(lkEye.xyz-lgP),lgW,sun_);c=mix(a,c,grass);}
  }
  // --- the snow over it (as in ground-glsl.js)
+#ifdef MOONFOREST_LOOK_SNOW
  if(lkSnow.x>0.){
   float on=lay+mix(-stroke*.62,(.54-height)*mix(.34,.60,cart)-.26*stone,w)*(mix(1.5,1.,deep)*(1.-.6*still)*(1.-.88*hang));
   if(on>-.32){
@@ -176,6 +191,7 @@ vec3 lgShown;
    }
   }
  }
+#endif
  if(lgWorm.w>.001)c+=lgWormLight(stuff,length(lgP-lgWorm.xyz),lgWorm.w);
  lgShown=lgShowOf(mix(c,vLgAir.rgb,vLgAir.w));
 }`;

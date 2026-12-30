@@ -222,7 +222,7 @@ export const ACT2=Object.freeze({
   ["요아힘",0,"할리안이 맡아 온 자리입니다.","That post is Halian’s.","ハリアンが務めてきた役目です。","那一直是哈利安的位子。","Đó là vị trí của Halian ạ."],
   ["촌장",0,"사람들은 벌써 자네를 보고 버티고 있어. 할리안에게는 내가 따로 말하겠네. 그때까지는 자네만 알고 있게.","People are already holding on because of you. I’ll speak to Halian myself. Until then, keep it to yourself.","皆はもう、お前を見て踏ん張っている。ハリアンには私から話す。それまでは、お前の胸にしまっておいてくれ。","大家早就是看着你才撑下来的。哈利安那边，我会亲自跟他说。在那之前，你先别声张。","Mọi người đã trông vào cháu mà trụ vững rồi. Với Halian, ta sẽ nói riêng. Cho đến lúc đó, chỉ mình cháu biết thôi."],
   {cam:"h",e:{face:"worried"}},
-  ["엘레나",1,"(박수를 치던 할리안이 손을 멈추고 이쪽을 보고 있었다. 거리가 있어서, 들리지는 않았을 거라고 생각했다.)","(Halian had stopped clapping and was looking our way. He was some distance off, so I thought he couldn’t have heard.)","（拍手をしていたハリアンが手を止めて、こちらを見ていた。離れていたから、聞こえてはいないだろうと思った。）","（正在鼓掌的哈利安停下手，看着我们这边。隔着一段距离，我想他应该没有听见。）","(Halian đang vỗ tay thì dừng lại, nhìn về phía chúng tôi. Cách một quãng nên tôi nghĩ anh ta không nghe thấy.)"],
+  ["엘레나",1,"(촌장님 말씀은 나한테까지 들렸다. 박수를 치던 할리안도 손을 멈추고 이쪽을 보고 있었다. 나보다 멀리 있어서, 그에게는 들리지 않았을 거라고 생각했다.)","(I could hear the chief from where I stood. Halian had stopped clapping and was looking our way, too. He was farther off than I was, so I thought he couldn’t have heard.)","（村長の声は、私のところまで聞こえた。拍手をしていたハリアンも手を止めて、こちらを見ていた。私より離れていたから、彼には聞こえていないだろうと思った。）","（村长的话，我站的地方也听得见。正在鼓掌的哈利安也停下手，看着我们这边。他比我站得远，我想他应该没有听见。）","(Từ chỗ tôi đứng vẫn nghe được lời trưởng làng. Halian đang vỗ tay cũng dừng lại, nhìn về phía chúng tôi. Anh ta đứng xa hơn tôi nên tôi nghĩ anh ta không nghe thấy.)"],
  ],
  'c2-your-back':[
   {set:"backs",cam:"wide"},

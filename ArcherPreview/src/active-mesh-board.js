@@ -24,6 +24,11 @@ import {BIN,ROW} from './same-shape.js';
 // How a row stays true: enabled or not by Node._syncParentEnabledState (every way ends there); the place of a still thing by _afterComputeWorldMatrix (every way
 // Babylon has to move something), a new box by setBoundingInfo/_updateBoundingInfo, a stand-in by addLODLevel/removeLODLevel; and one in SWEEP of all rows is
 // compared with its mesh on every frame. Off: ?fast-view=0 (or ?fast=0).
+//
+// Whether a still thing is in the picture is not asked of all of them any more. Whoever was asked says how far it is from the nearest edge of the picture that
+// could change the answer; the board adds up how far the edges can have come to anything on this map since then (their turn times the greatest distance, and their
+// way), and only whom that has reached is asked again. While the lens rests nobody, in a run the few that stand near an edge. It is a bound and no guess: the
+// answer is the same in every picture (tests/v04-edge-of-the-picture.test.js). Off: ?fast-edge=0.
 const SWEEP=64,NONE=0,STILL=1,PLAIN=2,USUAL=3;
 // What the engine's own loop gets when the board has done its work.
 export const NOTHING=Object.freeze({data:Object.freeze([]),length:0});
@@ -32,6 +37,7 @@ const nativeInFrustum=instances.isInFrustum,nativeReady=instances.isReady,native
 let on=fastSwitch('view',value=>{on=value;});
 export const boardOn=()=>on;
 export function setActiveMeshBoard(value){on=!!value;}
+let edges=0,edge=fastSwitch('edge',value=>{edge=!!value;edges++;});
 
 // ---- where a node stands ----
 // Node.isSynchronized with the parts of the node at hand. A part that is replaced marks the node, and a marked node that is worked out gets a new number
@@ -132,7 +138,9 @@ export class ActiveMeshBoard{
  constructor(scene,candidates){
   this.scene=scene;this.candidates=candidates;this.dirty=true;this.moved=[];this.count=0;this.at=0;this.inside=false;this.disposed=false;this.known=null;this.map=maps;
   this.rows=[];this.used=[];this.before=[];this.opened=0;this.extra=0;this.planes=new Float64Array(24);this.room(0);
-  this.stats={rows:0,seen:0,builds:0,read:0,reread:0,mismatches:0,frames:0};
+  // way: how far the edges can have come up to now; last: the planes of the last choice; reach: how far from the middle of the map the farthest still thing reaches.
+  this.way=0;this.last=new Float64Array(24);this.fresh=true;this.edges=edges;this.reach=0;
+  this.stats={rows:0,seen:0,builds:0,read:0,reread:0,mismatches:0,frames:0,edge:0};
   teach();
   const board=this,own=Object.hasOwn(scene,'_evaluateActiveMeshes')?scene._evaluateActiveMeshes:null,native=scene._evaluateActiveMeshes;
   this.evaluate=function(){if(!on||board.disposed)return native.call(this);board.inside=true;try{return native.call(this);}finally{board.inside=false;}};
@@ -140,11 +148,11 @@ export class ActiveMeshBoard{
   this.restore=()=>{if(scene._evaluateActiveMeshes===this.evaluate){if(own)scene._evaluateActiveMeshes=own;else delete scene._evaluateActiveMeshes;}};
  }
  // kind; bit 1 of plus: not mirrored, bit 2: the sphere alone decides; sphere: middle and radius; corners: the eight of the box; until: the frame its level of
- // detail is chosen again; vertices and layer as Babylon asks them.
+ // detail is chosen again; vertices and layer as Babylon asks them. state: 0 out of the picture, 1 only its ball is in it, 2 in it; due: the way at which that has to be asked again (-1: now).
  room(size){
-  const before=this.kind===undefined?null:[this.kind,this.plus,this.until,this.vertices,this.layer,this.sphere,this.corners];
-  this.kind=new Uint8Array(size);this.plus=new Uint8Array(size);this.until=new Int32Array(size);this.vertices=new Int32Array(size);this.layer=new Int32Array(size);this.sphere=new Float64Array(size*4);this.corners=new Float64Array(size*24);
-  if(before!==null&&size>0)[this.kind,this.plus,this.until,this.vertices,this.layer,this.sphere,this.corners].forEach((to,k)=>to.set(before[k]));
+  const before=this.kind===undefined?null:[this.kind,this.plus,this.until,this.vertices,this.layer,this.sphere,this.corners,this.state,this.due];
+  this.kind=new Uint8Array(size);this.plus=new Uint8Array(size);this.until=new Int32Array(size);this.vertices=new Int32Array(size);this.layer=new Int32Array(size);this.sphere=new Float64Array(size*4);this.corners=new Float64Array(size*24);this.state=new Uint8Array(size);this.due=new Float64Array(size);
+  if(before!==null&&size>0)[this.kind,this.plus,this.until,this.vertices,this.layer,this.sphere,this.corners,this.state,this.due].forEach((to,k)=>to.set(before[k]));
  }
  // Only in the choice itself, only for one camera with this map's own way to pick a level, and nothing frozen.
  get fits(){
@@ -156,7 +164,7 @@ export class ActiveMeshBoard{
  arrange(){
   const list=this.scene.meshes,n=list.length,rows=this.rows,old=this.count;let from=0,start=0,shift=0;
   this.dirty=false;if(this.kind.length<n)this.room(Math.ceil(n*1.25)+16);
-  const close=end=>{if(shift>0&&end>start)for(const [table,step] of [[this.kind,1],[this.plus,1],[this.until,1],[this.vertices,1],[this.layer,1],[this.sphere,4],[this.corners,24]])table.copyWithin((start-shift)*step,start*step,end*step);};
+  const close=end=>{if(shift>0&&end>start)for(const [table,step] of [[this.kind,1],[this.plus,1],[this.until,1],[this.vertices,1],[this.layer,1],[this.sphere,4],[this.corners,24],[this.state,1],[this.due,1]])table.copyWithin((start-shift)*step,start*step,end*step);};
   let to=0;
   for(;to<n&&from<old;to++){
    const mesh=list[to];
@@ -172,7 +180,7 @@ export class ActiveMeshBoard{
   rows.length=n;this.count=n;this.stats.rows=n;
  }
  build(){
-  const list=this.scene.meshes,n=list.length;this.dirty=false;
+  const list=this.scene.meshes,n=list.length;this.dirty=false;this.reach=0;
   for(let i=0;i<this.count;i++)forget(this.rows[i]);
   if(this.kind.length<n)this.room(Math.ceil(n*1.25)+16);
   for(let i=0;i<n;i++)this.enter(list[i],i);
@@ -199,11 +207,12 @@ export class ActiveMeshBoard{
  // One mesh, read into its row.
  read(row){
   const mesh=row.mesh,i=row.index,record=row.record=this.candidates.tracked.get(mesh),kind=this.kindOf(mesh,record);
-  row.bin=null;this.until[i]=-1;
+  row.bin=null;this.until[i]=-1;this.due[i]=-1;
   if(kind===STILL){
    const box=mesh.getBoundingInfo(),ball=box.boundingSphere,c=ball.centerWorld,o=i*4,S=this.sphere,C=this.corners,v=box.boundingBox.vectorsWorld;
    S[o]=c._x;S[o+1]=c._y;S[o+2]=c._z;S[o+3]=ball.radiusWorld;this.plus[i]=(mesh._getWorldMatrixDeterminant()>=0?1:0)|(mesh.cullingStrategy===1?2:0);this.layer[i]=mesh.layerMask;
-   for(let k=0,q=i*24;k<8;k++,q+=3){const p=v[k];C[q]=p._x;C[q+1]=p._y;C[q+2]=p._z;}
+   let far=c._x*c._x+c._y*c._y+c._z*c._z;for(let k=0,q=i*24;k<8;k++,q+=3){const p=v[k];C[q]=p._x;C[q+1]=p._y;C[q+2]=p._z;far=Math.max(far,p._x*p._x+p._y*p._y+p._z*p._z);}
+   far=Math.sqrt(far);if(!(far<=this.reach))this.reach=far;
   }else if(kind===USUAL){row.joint??=jointOf(mesh);row.levels=mesh._internalMeshDataInfo._LODLevels;row.instances=mesh.instances;row.sourced=true;this.vertices[i]=mesh.getTotalVertices();}
   // getBoundingInfo above may have brought the box up to date and so told of itself.
   row.stale=false;this.kind[i]=kind;
@@ -235,23 +244,25 @@ export class ActiveMeshBoard{
   const all=scene.meshes;if(this.map!==maps){this.map=maps;this.build();}
   if(this.dirty||all.length!==this.count||this.count!==0&&all[this.count-1]!==this.rows[this.count-1].mesh)this.arrange();
   if(this.moved.length!==0)this.reread();
-  if(this.known!==camera){this.known=camera;this.until.fill(-1);}
+  if(this.known!==camera){this.known=camera;this.until.fill(-1);this.fresh=true;}
   this.sweep();
   for(let p=0,o=0;p<6;p++,o+=4){const plane=planes[p],n=plane.normal;P[o]=n._x;P[o+1]=n._y;P[o+2]=n._z;P[o+3]=plane.d;}
   const a0=P[0],a1=P[1],a2=P[2],a3=P[3],b0=P[4],b1=P[5],b2=P[6],b3=P[7],c0=P[8],c1=P[9],c2=P[10],c3=P[11],d0=P[12],d1=P[13],d2=P[14],d3=P[15],e0=P[16],e1=P[17],e2=P[18],e3=P[19],f0=P[20],f1=P[21],f2=P[22],f3=P[23];
-  const kind=this.kind,S=this.sphere,plus=this.plus,until=this.until,rows=this.rows,n=this.count,pre=scene._preActiveMeshStage,active=scene._activeMeshes,actives=camera._activeMeshes;
+  if(edge)this.go(camera.globalPosition);
+  const near=edge,way=this.way,due=this.due,state=this.state,kind=this.kind,S=this.sphere,plus=this.plus,until=this.until,rows=this.rows,n=this.count,pre=scene._preActiveMeshStage,active=scene._activeMeshes,actives=camera._activeMeshes;
   const round=++rounds;this.opened=0;this.extra=0;let vertices=0,asked=0;
   for(let i=0;i<n;i++){
    const what=kind[i];if(what===NONE)continue;
    if(what===STILL){
-    const o=i*4,x=S[o],y=S[o+1],z=S[o+2],r=-S[o+3];
+    if(near){if(way>=due[i])this.ask(i);if(state[i]===0)continue;}
+    else{const o=i*4,x=S[o],y=S[o+1],z=S[o+2],r=-S[o+3];
     // BoundingSphere.isInFrustum
-    if(a0*x+a1*y+a2*z+a3<=r||b0*x+b1*y+b2*z+b3<=r||c0*x+c1*y+c2*z+c3<=r||d0*x+d1*y+d2*z+d3<=r||e0*x+e1*y+e2*z+e3<=r||f0*x+f1*y+f2*z+f3<=r)continue;
+    if(a0*x+a1*y+a2*z+a3<=r||b0*x+b1*y+b2*z+b3<=r||c0*x+c1*y+c2*z+c3<=r||d0*x+d1*y+d2*z+d3<=r||e0*x+e1*y+e2*z+e3<=r||f0*x+f1*y+f2*z+f3<=r)continue;}
     asked++;
     const row=rows[i];let bin=row.bin;
     if(bin===null||frame>=until[i]||bin.round!==round||!bin.good||(plus[i]&1)!==bin.sign){bin=this.choose(row,scene,camera,selector,frame,id,round,pass);if(bin===null)continue;}
     vertices+=this.vertices[i];
-    if((this.layer[i]&mask)===0||(plus[i]&2)===0&&!this.box(i))continue;
+    if((this.layer[i]&mask)===0||(near?state[i]===1:(plus[i]&2)===0&&!this.box(i)))continue;
     const mesh=row.mesh;active.push(mesh);actives.push(mesh);
     if(pre.length!==0)for(let k=0;k<pre.length;k++)pre[k].action(mesh);
     const list=bin.list,at=bin.count++;if(list[at]!==mesh){list[at]=mesh;bin.changed=true;}
@@ -327,6 +338,28 @@ export class ActiveMeshBoard{
   // A mirrored one is drawn by itself; a source without a store for each pass shares it with the shadows: Babylon's own way.
   if(bin.good||bin.engine){mesh._currentLOD=bin.mesh;this.engines(mesh,bin.mesh,scene,camera,id);}
   return null;
+ }
+ // How far the six planes can have come to any still thing since the last choice. eye: any place will do, the nearer to the lens the closer the bound: a plane that turns about the lens has no way there, and its turn counts with the
+ // distance from there. For a thing at c: |(n'-n)(c-eye) + (n' eye + d') - (n eye + d)|.
+ go(eye){
+  const P=this.planes,L=this.last,x=eye._x,y=eye._y,z=eye._z;
+  if(this.fresh||this.edges!==edges){this.fresh=false;this.edges=edges;this.way=0;this.due.fill(-1);L.set(P);return;}
+  const reach=this.reach+Math.sqrt(x*x+y*y+z*z);let most=0;
+  for(let o=0;o<24;o+=4){const a=P[o]-L[o],b=P[o+1]-L[o+1],c=P[o+2]-L[o+2],d=P[o+3]-L[o+3],far=Math.sqrt(a*a+b*b+c*c)*reach+Math.abs(a*x+b*y+c*z+d);if(far>most||far!==far)most=far;L[o]=P[o];L[o+1]=P[o+1];L[o+2]=P[o+2];L[o+3]=P[o+3];}
+  this.way+=most;if(!(this.way<1e6)){this.way=Infinity;this.fresh=true;}   // (a lens out of its senses, or after hours: everybody now, and from the beginning next time)
+ }
+ // One still thing: is it in the picture (as the round below asks it: its ball, then its box), and how far may the edges come before that can be otherwise.
+ ask(i){
+  const P=this.planes,S=this.sphere,o=i*4,x=S[o],y=S[o+1],z=S[o+2],r=-S[o+3];let inner=Infinity,outer=-1;this.stats.edge++;
+  for(let p=0;p<24;p+=4){const v=P[p]*x+P[p+1]*y+P[p+2]*z+P[p+3];if(v<=r){if(r-v>outer)outer=r-v;}else if(v-r<inner)inner=v-r;}
+  if(outer>=0){this.state[i]=0;this.due[i]=this.way+outer-1e-6;return;}
+  let on=2;
+  if((this.plus[i]&2)===0){
+   const C=this.corners,from=i*24,to=from+24;let out=-1,least=Infinity;
+   for(let p=0;p<24;p+=4){const a=P[p],b=P[p+1],c=P[p+2],d=P[p+3];let best=-Infinity;for(let q=from;q<to;q+=3){const v=a*C[q]+b*C[q+1]+c*C[q+2]+d;if(v>best)best=v;}if(best>=0){if(best<least)least=best;}else if(-best>out)out=-best;}
+   if(out>=0){on=1;inner=Math.min(inner,out);}else inner=Math.min(inner,least);
+  }
+  this.state[i]=on;this.due[i]=this.way+inner-1e-6;
  }
  // BoundingBox.IsInFrustum: one corner on the inner side of every plane.
  box(i){
