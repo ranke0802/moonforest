@@ -33,6 +33,7 @@ function brimColour(cloud,night,horizon,glow){
  const day=[.12,.11,.08],dark=[.05,.07,.12],tint=[.42,.50,.82];for(let i=0;i<3;i++){let c=horizon[i]+(mid[i]-horizon[i])*a+(day[i]+(dark[i]-day[i])*night)*mist+glow[i]*.8*band;B[i]=c+(c*tint[i]-c)*night*.76;}
  greyed(B,cloud);for(let i=0;i<3;i++)B[i]=lin(B[i]);return B;
 }
+const MOON=Object.freeze({'great-plains':.85,village:.40});
 export function createSkyLight({scene,camera,map}){
  const sun={
   direction:new Vector3(-.51,-.78,.35),   // the way the light goes, normalised
@@ -54,7 +55,8 @@ export function createSkyLight({scene,camera,map}){
  // The colours of hour and weather. lit: what a white surface facing the light gets now in the game (theme: sunTint), shade: what is left of it in the shade.
  function colours(st){
   const s=st?.sunTint??[1.06,1.03,.94],a=st?.shadowTint??[.62,.81,.92],g=st?.groundShadowTint??[.47,.62,.78],night=st?.skyNight??0,cloud=clamp((st?.cloudIntensity??0)/.74),fc=scene.fogColor,sky=options.on('skylight');
-  const lit=[lin(s[0])*1.06,lin(s[1])*1.04,lin(s[2])*1.04],up=[0,1,2].map(i=>lit[i]*Math.max((lin(a[i])*.55+lin(g[i])*.45)*(1+.35*cloud),.10+.16*night));
+  // Out of doors the road and its edge have to be read ten steps ahead at night (main, 2026-12-30; the forest's night was right as it is): land and wood get more of the moon there, the sky stays.
+  const moon=1+night*(MOON[map?.mapId]??0),lit=[lin(s[0])*1.06*moon,lin(s[1])*1.04*moon,lin(s[2])*1.04*moon],up=[0,1,2].map(i=>lit[i]*Math.max((lin(a[i])*.55+lin(g[i])*.45)*(1+.35*cloud),.10+.16*night));
   // under a shut sky the light comes from everywhere: the sun gives way, the sky gains
   const beam=1-.62*cloud;for(let i=0;i<3;i++)up[i]+=(lit[i]-up[i])*(1-beam)*.45;
   const light=[0,1,2].map(i=>Math.max(0,lit[i]-up[i])*beam);sun.color.copyFromFloats(light[0],light[1],light[2]);sun.sky.copyFromFloats(up[0],up[1],up[2]);
@@ -117,6 +119,8 @@ export function createSkyLight({scene,camera,map}){
  update(0);
  return {
   sun,time,weather,update,uniforms:u,tile,glsl:LOOK_LIGHT_GLSL,names:LOOK_UNIFORMS,samplers:LOOK_SAMPLERS,
+  // The eye at the moment of drawing (index.js): the game moves its camera after it has told the look of the frame, and after a cut one whole picture would stand in the air of the old place.
+  see(){const e=camera?.globalPosition;if(e){u.lkEye.x=e.x;u.lkEye.y=e.y;u.lkEye.z=e.z;}},
   // A ShaderMaterial made with uniforms:[…,...light.names], samplers:[…,...light.samplers] and light.glsl in its text gets all of it at every drawing.
   wear(material){if(worn.has(material))return material;const o=material.onBindObservable.add(()=>{const effect=material.getEffect();if(effect)bind(effect);});worn.set(material,o);material.onDisposeObservable?.addOnce(()=>worn.delete(material));return material;},
   bind,

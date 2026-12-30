@@ -3,7 +3,7 @@
 // Groups are of a kind (limes by the road, oaks in the meadow, beeches and birches towards the wood), and the shape next to one is never the same one.
 import {PLAINS_CLEARINGS,PLAINS_LOOKOUT,PLAINS_ROUTES,PLAINS_STREAM} from '../../great-plains-layout-base.js';
 import {villageRoadDistance} from '../../village-layout-base.js';
-import {forestRoadDistance} from '../../monster-forest-layout.js';
+import {FOREST_CLEARINGS,FOREST_ROUTES} from '../../monster-forest-layout.js';
 const hash=(x,z,k=0)=>{const v=Math.sin(x*127.1+z*311.7+k*74.7)*43758.5453;return v-Math.floor(v);},clamp=(v,a,b)=>v<a?a:v>b?b:v;
 // The present models: height in metres at scale 1 and their trunk's radius at a man's breast.
 export const OLD=Object.freeze({'tree-01-round-oak':{height:9,trunk:.60},'tree-02-slender-pine':{height:12,trunk:.36},'forest-01-sickly-oak':{height:6,trunk:.44},'forest-02-dead-tree':{height:6,trunk:.36},bush:{height:1.3,trunk:0},'forest-05-thorn-bramble':{height:1.3,trunk:0},'forest-03-fallen-log':{height:1.15,trunk:0},fern:{height:.62,trunk:0},sapling:{height:4.4,trunk:0},cherry:{height:7,trunk:.27}});
@@ -31,7 +31,14 @@ export function plainsGap(x,z){
 }
 export function streamGap(x,z){let best=1e9;for(let i=0;i<PLAINS_STREAM.length;i++){const p=PLAINS_STREAM[i],a=x-p[0],b=z-p[1],d=a*a+b*b;if(d<best)best=d;}return Math.sqrt(best);}
 /** Metres to the edge of the nearest road (or lane) of the map; far where the map has none that we know. */
-export function roadGap(map,x,z){return map==='great-plains'?plainsGap(x,z):map==='village'?villageRoadDistance(x,z)-1.4:map==='monster-forest'?forestRoadDistance(x,z):99;}
+// The same distance as monster-forest-layout.js forestRoadDistance() (compared in the tests); that one builds a pair of numbers for every point of every path at each question, and a forest asks two thousand times.
+let paths=null;
+export function forestGap(x,z){
+ if(!paths){const list=[];for(const route of FOREST_ROUTES)for(const [px,pz] of route.samples)list.push(px,pz,route.width*.5);for(const c of FOREST_CLEARINGS)list.push(c.x,c.z,c.r);paths=Float64Array.from(list);}
+ let best=1e9;for(let i=0;i<paths.length;i+=3){const dx=x-paths[i],dz=z-paths[i+1],r=best+paths[i+2],q=dx*dx+dz*dz;if(r>0&&q<r*r)best=Math.sqrt(q)-paths[i+2];}
+ return best;
+}
+export function roadGap(map,x,z){return map==='great-plains'?plainsGap(x,z):map==='village'?villageRoadDistance(x,z)-1.4:map==='monster-forest'?forestGap(x,z):99;}
 // The lens stands five to six metres behind her, 1.5 to 2.5 m high: leaves begin above it. A fir away from the roads may hang lower; a small tree is one the eye passes over, by a road it is pruned.
 export const CLEAR=Object.freeze({crown:3.2,cherry:3.35,fir:1.05,firByRoad:2.7,young:2.3,most:2.4});
 const TINT={r:.09,g:.05,b:.08,v:.10};
@@ -63,6 +70,8 @@ export function* planting(places,library,map){
    tint:[v*(1+(r(8)-.5)*2*TINT.r),v*(1+(r(8)-.5)*-TINT.g),v*(1+(r(9)-.5)*2*TINT.b)]};
   // ferns grow where a crown keeps the sun away: they never stand in full light
   if(kind==='fern'){row.tint[0]*=.56;row.tint[1]*=.68;row.tint[2]*=.62;}
+  // a fallen trunk is damp, brown wood
+  if(kind==='log'){row.tint[0]*=1.02;row.tint[1]*=.86;row.tint[2]*=.66;}
   out.push(row);const key=cell(p.x,p.z);if(!near.has(key))near.set(key,[]);near.get(key).push({x:p.x,z:p.z,shape,yaw});
  }
  return out;
@@ -75,14 +84,14 @@ export function* undergrowing(places,map,toward){
  const id=map?.mapId,out=[],trees=places.filter(p=>p.asset!=='bush'&&p.asset!=='cherry'),flat=(x,z)=>map.terrain?.heightAt?.(x,z)??0,away=Math.atan2(-toward.z,-toward.x);
  const near=new Map(),put=(x,z,r)=>{const k=Math.round(x/6)+':'+Math.round(z/6);if(!near.has(k))near.set(k,[]);near.get(k).push([x,z,r]);},free=(x,z,r)=>{for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const q of near.get(Math.round(x/6)+i+':'+(Math.round(z/6)+j))??[])if((q[0]-x)**2+(q[1]-z)**2<(q[2]+r)**2)return false;return true;};
  for(const r of map?.villageRenderRecords??[]){const p=r.placement;if(!p||p.kind==='ground-detail')continue;put(p.x,p.z,p.kind==='rock'?.7*(p.scale??1):p.kind==='tree'?.5*(p.scale??1):p.footprint?Math.hypot(...p.footprint)*.5+.4:.5);}
- const open=id==='great-plains'?(x,z)=>plainsGap(x,z)>.9&&streamGap(x,z)>3.6:id==='village'?(x,z)=>villageRoadDistance(x,z)>1.6&&Math.hypot(x,z)>16:id==='monster-forest'?(x,z)=>forestRoadDistance(x,z)>.7:()=>true;
+ const open=id==='great-plains'?(x,z)=>plainsGap(x,z)>.9&&streamGap(x,z)>3.6:id==='village'?(x,z)=>villageRoadDistance(x,z)>1.6&&Math.hypot(x,z)>16:id==='monster-forest'?(x,z)=>forestGap(x,z)>.7:()=>true;
  let step=0;for(const p of trees){if(++step%6===0)yield;
   const h=k=>hash(p.x,p.z,40+k),wood=id==='monster-forest'?.85:id==='village'?(Math.hypot(p.x,p.z)>44?.5:.12):clamp((p.x-6)/46,.10,.75);if(p.asset==='tree-02-slender-pine'?h(0)>wood*.7:h(0)>wood)continue;
   const n=1+Math.floor(h(1)*3.2),trunk=(OLD[p.asset]?.trunk??.4)*(p.scale??1);
   for(let i=0;i<n;i++){
-   const a=away+(h(3+i)-.5)*3.4,d=trunk+.42+h(9+i)**1.5*1.5,x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d,big=.75+h(15+i)*.65;if(!open(x,z)||!free(x,z,.26))continue;put(x,z,.30);out.push({id:p.id+'-fern-'+i,asset:'fern',x,z,y:flat(x,z)-.02,scale:big,soft:true});
+   const a=away+(h(3+i)-.5)*3.4,d=trunk+.42+h(9+i)**1.5*1.5,x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d,big=.75+h(15+i)*.65;if(!free(x,z,.26)||!open(x,z))continue;put(x,z,.30);out.push({id:p.id+'-fern-'+i,asset:'fern',x,z,y:flat(x,z)-.02,scale:big,soft:true});
   }
-  if(h(22)<.16*wood*1.6){const a=away+(h(23)-.5)*4.4,d=trunk+1.3+h(24)*2.4,x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;if(open(x,z)&&free(x,z,.5)){put(x,z,.5);out.push({id:p.id+'-sapling',asset:'sapling',x,z,y:flat(x,z)-.03,scale:.30+h(25)*.30,soft:true});}}
+  if(h(22)<.16*wood*1.6){const a=away+(h(23)-.5)*4.4,d=trunk+1.3+h(24)*2.4,x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;if(free(x,z,.5)&&open(x,z)){put(x,z,.5);out.push({id:p.id+'-sapling',asset:'sapling',x,z,y:flat(x,z)-.03,scale:.30+h(25)*.30,soft:true});}}
  }
  return out;
 }

@@ -5,7 +5,10 @@
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
+import {loadPicture} from './trees-library.js';
 export const SIDES=8,PAGE=2048,UNDER=.10;
+// Empty texels between two pictures: in the smaller copies of the page neighbours run into each other.
+const APART=2;
 // Texels from the foot to the top of its picture (steps of eight); kinds that are not here stay what they are at every distance.
 export const TALL=Object.freeze({oak:96,lime:96,birch:96,birches:96,beech:96,cherry:88,fir:112,sick:80,dead:72,young:64,bush:32});
 /** For every shape: {tall, half (m across from the stem, at size 1), wide (texels), at:[x,y]×8}, or null. And how high the page is. */
@@ -15,7 +18,7 @@ export function farLayout(shapes,page=PAGE){
  const order=shapes.map((s,i)=>i).filter(i=>TALL[shapes[i].kind]).sort((a,b)=>TALL[shapes[b].kind]-TALL[shapes[a].kind]||a-b);
  for(const i of order){
   const s=shapes[i],tall=TALL[s.kind],px=tall/(s.top+UNDER),wide=2*Math.ceil(s.reach*px+1.5),at=[];
-  for(let k=0;k<SIDES;k++){if(x+wide>page){x=0;y+=row;row=0;}at.push([x,y]);x+=wide;row=Math.max(row,tall);}
+  for(let k=0;k<SIDES;k++){if(x+wide>page){x=0;y+=row;row=0;}at.push([x,y]);x+=wide+APART;row=Math.max(row,tall+APART);}
   list[i]={tall,wide,half:wide*.5/px,at};
  }
  for(let i=0;i<shapes.length;i++)list[i]??=null;
@@ -23,10 +26,10 @@ export function farLayout(shapes,page=PAGE){
 }
 /** Which side of a tree turned by yaw one sees from (dx,dz) away from it: 0..8, not yet a whole number. */
 export const sideOf=(dx,dz,yaw)=>{const a=(Math.atan2(dx,dz)-yaw)/(2*Math.PI);return (a-Math.floor(a))*SIDES;};
-/** look-r1/far.webp: three grey pages one under the other: light and shade, outline, and (half as wide and high, side by side) the two numbers of the way each place looks. */
+/** look/files/far.webp: three grey pages one under the other: light and shade, outline, and (half as wide and high, side by side) the two numbers of the way each place looks. */
 export async function loadFar(ctx,layout,name='far.webp',pace=async()=>{}){
- const image=new Image();image.decoding='async';image.src=ctx.asset(name);await image.decode();pace.fresh?.();
- const W=layout.width,H=layout.height,strip=64;if(image.naturalWidth!==W||image.naturalHeight!==H*2.5)throw new Error('look: far.webp does not belong to these trees');
+ const image=await loadPicture(ctx,name);pace.fresh?.();
+ const W=layout.width,H=layout.height,strip=64;if((image.naturalWidth||image.width)!==W||(image.naturalHeight||image.height)!==H*2.5)throw new Error('look: far.webp does not belong to these trees');
  const shade=new Uint8Array(W*H*2),way=new Uint8Array(W*H/2),canvas=document.createElement('canvas');canvas.width=W;canvas.height=strip;const c=canvas.getContext('2d',{willReadFrequently:true});
  for(let y=0;y<H*2.5;y+=strip){
   const n=Math.min(strip,H*2.5-y);c.clearRect(0,0,W,strip);c.drawImage(image,0,-y);const px=c.getImageData(0,0,W,n).data;
@@ -35,7 +38,7 @@ export async function loadFar(ctx,layout,name='far.webp',pace=async()=>{}){
    else{let to=(r-H*2)*W;for(let i=0;i<W/2;i++,to+=2){way[to]=px[from+i*4];way[to+1]=px[from+(i+W/2)*4];}}}
   await pace();
  }
- canvas.width=canvas.height=0;return {shade,way,width:W,height:H};
+ canvas.width=canvas.height=0;image.close?.();return {shade,way,width:W,height:H};
 }
 export function farTextures(scene,far){
  const make=(data,w,h,name)=>{const t=new RawTexture(data,w,h,Constants.TEXTUREFORMAT_RG,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE,Constants.TEXTURETYPE_UNSIGNED_BYTE);t.name=name;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;return t;};

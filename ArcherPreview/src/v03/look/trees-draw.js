@@ -27,7 +27,7 @@ const NEAR_STEPS=64,STEP=64;
 export const TURN=2.5,CHANGE=.5;
 // Under so many pixels of height a tree is its far picture (for a picture of 104 texels; others in proportion). Metres from the lens to the stem within which its wood has every ring, and past which its thin twigs are gone
 // (they thin out over the six metres before). Past SLIM the wood has two sides where it had three, past LIMBS only the stem and the thick limbs are left. One goes back a little later than one came (BACK), so that nothing flickers at the border.
-export const FAR_PIXELS=160,NEAR_WOOD=12,TWIGS=26,SLIM=24,LIMBS=44,BACK=1.12;
+export const FAR_PIXELS=160,NEAR_WOOD=12,TWIGS=26,SLIM=24,LIMBS=36,BACK=1.12;
 // The group in which the veil is drawn: after everything else, over the same depth.
 const VEIL_GROUP=1;
 /** Shares of the four things a tree can be drawn with, at a level between 0 (near) and 2 (far): twigs and all, fewer twigs, bunches, picture. The one that comes is whole before the one that goes begins to go. */

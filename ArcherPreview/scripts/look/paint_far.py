@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """paint_far.py : how much air the painter has already laid over every place of the game's two painted distances (src/v03/art/horizon-mountains.webp, midground-forest-ring.webp).
-Out: public/assets/look-r1/far-air.webp, grey, 1024 x 640: above the mountains (384 rows), below the wood (256 rows). White: nothing between the eye and it (the row of trees in front), dark: far away (the last peaks).
+Out: src/v03/look/files/far-air.webp, grey, 1024 x 640: above the mountains (384 rows), below the wood (256 rows). White: nothing between the eye and it (the row of trees in front), dark: far away (the last peaks).
 How: a patch of clear nearby things always holds something dark; the lighter the darkest place of a patch is, the more air lies before it (He, Sun, Tang: dark channel). What comes out follows the painter's own rows of trees, hills
 and peaks. It is then drawn along the edges of the painting (guided filter), so that a fir before a hill keeps its outline. sky-far.js takes that air off, lights what is left by the hour and lays the air of the hour over it.
 Origin: worked out from the game's own pictures by this script; nothing else goes in."""
@@ -8,7 +8,7 @@ import sys,numpy as np
 from pathlib import Path
 from PIL import Image
 from scipy import ndimage as nd
-R=Path(__file__).resolve().parents[2];ART=R/'src/v03/art';OUT=R/'public/assets/look-r1/far-air.webp'
+R=Path(__file__).resolve().parents[2];ART=R/'src/v03/art';OUT=R/'src/v03/look/files/far-air.webp'
 W=1024;HILLS,WOOD=384,256
 def load(name,h):
     i=Image.open(ART/name).convert('RGBA').resize((W,h),Image.LANCZOS);a=np.asarray(i).astype(np.float32)/255;return a[...,:3],a[...,3]

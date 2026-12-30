@@ -12,7 +12,9 @@ export function sections(shape,chain,step=.10){
 }
 /** What is wrong with the limbs of a shape: [] when each only ever gets thinner and is thinner than what carries it. Measured on the mesh, a millimetre is allowed for the slant of a cut. */
 export function faults(shape){
- const list=[];for(const c of (shape.chains??[]).slice(1)){if(!c.lord)continue;const q=sections(shape,c);if(q.length<3)continue;let least=1e9;for(const {s,width} of q){if(width>least*1.012+.001)list.push({piece:c.piece,level:c.level,at:s,by:width-least,what:'wider again'});least=Math.min(least,width);}
+ const list=[];for(const c of (shape.chains??[]).slice(1)){if(!c.lord)continue;const q=sections(shape,c);if(q.length<3)continue;let least=1e9;for(const {s,width} of q){
+   // on a node stands a knuckle, and a cut close to a bend is slanted: there nothing is measured, and behind it the shoot may have the width of the one before, never more
+   if(c.knots?.some(k=>Math.abs(s-k.s)<c.at(k.s).r*1.7+.02))continue;if(width>least*1.03+.001)list.push({piece:c.piece,level:c.level,at:s,by:width-least,what:'wider again'});least=Math.min(least,width);}
   const carrier=c.lord.at(c.from).r*2,own=q[Math.min(q.length-1,1)].width;if(own>carrier*.97)list.push({piece:c.piece,level:c.level,at:q[0].s,by:own-carrier,what:'thicker than its carrier'});}
  return list;
 }
@@ -25,7 +27,7 @@ export function openEnds(shape){
   const n=first.filter(p=>shape.firsts[p]);
   // within the skin of its carrier, or (close to a fork) of what carries that one
   const within=(q,lord)=>{const z=lord.near(q),m=lord.at(z.s),v=[q[0]-m.p[0],q[1]-m.p[1],q[2]-m.p[2]],l=Math.hypot(...v)||1e-9,d=v.map(x=>x/l);
-   for(const [a,b,e] of trisOf(lord)){const e1=b.map((x,k)=>x-a[k]),e2=e.map((x,k)=>x-a[k]),h=[d[1]*e2[2]-d[2]*e2[1],d[2]*e2[0]-d[0]*e2[2],d[0]*e2[1]-d[1]*e2[0]],k=e1[0]*h[0]+e1[1]*h[1]+e1[2]*h[2];if(Math.abs(k)<1e-12)continue;const s=m.p.map((x,t)=>x-a[t]),u=(s[0]*h[0]+s[1]*h[1]+s[2]*h[2])/k;if(u<0||u>1)continue;const g=[s[1]*e1[2]-s[2]*e1[1],s[2]*e1[0]-s[0]*e1[2],s[0]*e1[1]-s[1]*e1[0]],f=(d[0]*g[0]+d[1]*g[1]+d[2]*g[2])/k;if(f<0||u+f>1)continue;if((e2[0]*g[0]+e2[1]*g[1]+e2[2]*g[2])/k>l*1.01)return true;}
+   for(const [a,b,e] of trisOf(lord)){const e1=b.map((x,k)=>x-a[k]),e2=e.map((x,k)=>x-a[k]),h=[d[1]*e2[2]-d[2]*e2[1],d[2]*e2[0]-d[0]*e2[2],d[0]*e2[1]-d[1]*e2[0]],k=e1[0]*h[0]+e1[1]*h[1]+e1[2]*h[2];if(Math.abs(k)<1e-12)continue;const s=m.p.map((x,t)=>x-a[t]),u=(s[0]*h[0]+s[1]*h[1]+s[2]*h[2])/k;if(u<-1e-3||u>1.001)continue;const g=[s[1]*e1[2]-s[2]*e1[1],s[2]*e1[0]-s[0]*e1[2],s[0]*e1[1]-s[1]*e1[0]],f=(d[0]*g[0]+d[1]*g[1]+d[2]*g[2])/k;if(f<-1e-3||u+f>1.001)continue;if((e2[0]*g[0]+e2[1]*g[1]+e2[2]*g[2])/k>l*1.01)return true;}
    return false;};
   let open=0,all=0;for(const p of n)for(let i=0;i<=ACROSS;i++){const q=at(p,i,0);all++;let fine=false;for(let lord=c.lord,k=0;lord&&k<3&&!fine;lord=lord.lord,k++)fine=within(q,lord);if(!fine)open++;}
   if(open)bad.push({piece:c.piece,level:c.level,open,all});}

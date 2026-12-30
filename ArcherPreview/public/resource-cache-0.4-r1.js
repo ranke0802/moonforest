@@ -10,7 +10,7 @@ const MODULE_CACHE_MAX=600;
 const moduleDirectory=new URL('./assets/',self.registration.scope);
 const editionDocument=new URL('./moonforest-0.4.html',self.registration.scope);
 const shellDocument=new URL('./moonforest-shell.html',self.registration.scope);
-const hashedModule=/^[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css|png|webp|woff2|mp3|wav|svg)$/;
+const hashedModule=/^[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css|png|webp|woff2|mp3|wav|svg|bin)$/;
 const transient=new Set([502,503,504]);
 // A client keeps the address it was opened at, and Cloudflare Pages opens these pages without ".html".
 const named=page=>page.pathname.replace(/\/(moonforest-(?:0\.4|shell))$/,'/$1.html');

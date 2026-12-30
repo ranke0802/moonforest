@@ -9,7 +9,8 @@ export const MEADOW=Object.freeze({tone:1.03,warm:.055,through:.52});
 /** what everybody needs: the site map, the noise, the rows of colours. `sampler` names stay those of the ground's own textures. */
 export const SITE_GLSL=`
 const vec4 LG_FLAT=vec4(.5);
-vec2 lgAt(vec2 xz){return (xz+lgSite.x)*lgSite.y;}
+// where a place lies in the map of roads and feet (lgFrom: the middle of that map, 0,0 but for the land beyond the village's gate)
+vec2 lgAt(vec2 xz){return (xz-lgFrom.xy+lgSite.x)*lgSite.y;}
 vec3 lgRow5(int o,float k){k=clamp(k,0.,1.)*4.;vec3 c=mix(lgRamp[o].rgb,lgRamp[o+1].rgb,min(k,1.));c=mix(c,lgRamp[o+2].rgb,clamp(k-1.,0.,1.));c=mix(c,lgRamp[o+3].rgb,clamp(k-2.,0.,1.));return mix(c,lgRamp[o+4].rgb,clamp(k-3.,0.,1.));}
 vec3 lgRow4(int o,float k){k=clamp(k,0.,1.)*3.;vec3 c=mix(lgRamp[o].rgb,lgRamp[o+1].rgb,min(k,1.));c=mix(c,lgRamp[o+2].rgb,clamp(k-1.,0.,1.));return mix(c,lgRamp[o+3].rgb,clamp(k-2.,0.,1.));}
 vec3 lgRow3(int o,float k){k=clamp(k,0.,1.)*2.;return mix(mix(lgRamp[o].rgb,lgRamp[o+1].rgb,min(k,1.)),lgRamp[o+2].rgb,clamp(k-1.,0.,1.));}
@@ -50,8 +51,8 @@ vec3 lgNight(vec3 stuff){float v=clamp((stuff.g-max(stuff.r,stuff.b))/max(stuff.
 // The meadow has one tone, whether one sees its blades or only the ground they stand on, at sixty metres and at six, by day, in the rain and against the sun: how light the visible part of a blade is on the whole (LG_TONE) and
 // how far up its row of colours (LG_WARM). Measured on the picture (look-lab/L1/soft, MEASURE), not guessed: change the light along a blade (lgBlade) and measure again.
 const float LG_TONE=${f(MEADOW.tone)},LG_WARM=${f(MEADOW.warm)};
-// wet by the rain (lkOut.w): grass goes darker and cooler, earth darker (turf: 1 grass .. 0 earth)
-vec3 lgRain(float turf){return mix(vec3(1.),mix(vec3(.74,.70,.67),vec3(.62,.66,.70),turf),lkOut.w*.8);}
+// wet by the rain (lkOut.w): grass goes a little darker and cooler (a wet leaf shines more than it darkens), bare earth by a third (turf: 1 grass .. 0 earth)
+vec3 lgRain(float turf){return mix(vec3(1.),mix(vec3(.70,.68,.655),vec3(.80,.825,.845),turf),lkOut.w);}
 // the sun behind a blade shines through it, more towards its tip (t 0..1). v: to the eye. lgSite.w: the switch 'scatter'
 vec3 lgThrough(vec3 v,float t){float b=max(0.,-dot(v,lkToward.xyz)*.72+.28);return vec3(1.10,1.20,.34)*(lgSite.w*b*b*b*t*1.1);}
 // how much of the sun a piece of relief takes, in bands: turned away, half, light (flat ground, at any hour), and what turns to the sun. 'lit' = how much more or less than the flat ground it faces it
@@ -62,14 +63,14 @@ float lgBands(float lit,float soft_){return .16+.36*smoothstep(.36-soft_,.36+sof
 export const STAND_GLSL=`
 // height of the ground and its slopes, on the very triangles of the ground mesh. lgHoldAt: half the map, corners a metre, corners-1
 vec4 lgStand(vec2 xz){
- vec2 g=clamp(vec2(xz.x+lgHoldAt.x,lgHoldAt.x-xz.y)*lgHoldAt.y,vec2(0.),vec2(lgHoldAt.z-.001)),c=floor(g),q=g-c;ivec2 i=ivec2(c);
+ xz-=lgFrom.xy;vec2 g=clamp(vec2(xz.x+lgHoldAt.x,lgHoldAt.x-xz.y)*lgHoldAt.y,vec2(0.),vec2(lgHoldAt.z-.001)),c=floor(g),q=g-c;ivec2 i=ivec2(c);
  vec4 a=texelFetch(lgHold,i,0),d=texelFetch(lgHold,i+ivec2(1,1),0),m=texelFetch(lgHold,q.x>=q.y?i+ivec2(1,0):i+ivec2(0,1),0);
  float hi=max(q.x,q.y),lo=min(q.x,q.y);return a*(1.-hi)+m*(hi-lo)+d*lo;
 }
 `;
 export const GROUND_DEFINITIONS=`
 precision highp sampler2DArray;
-uniform highp vec4 lgSite;uniform highp vec4 lgLay;uniform highp vec4 lgOn;uniform highp vec4 lgSun;uniform highp vec4 lgWorm;uniform highp vec4 lgRamp[${RAMP_COUNT}];
+uniform highp vec4 lgSite;uniform highp vec4 lgFrom;uniform highp vec4 lgLay;uniform highp vec4 lgOn;uniform highp vec4 lgSun;uniform highp vec4 lgWorm;uniform highp vec4 lgRamp[${RAMP_COUNT}];
 uniform highp sampler2DArray lgLayers;uniform sampler2D lgNoise;uniform sampler2D lgWay;uniform sampler2D lgPlace;
 ${SITE_GLSL}
 // a layer without a visible repeat: two copies pushed apart, chosen by slow noise; where they meet the higher one wins
@@ -148,8 +149,8 @@ vec3 lgShown;
  // --- light in bands that follow the relief: the sun past everything that stands there (live: the game's own shadow map near by), the sky from above
  float live=1.;if(lgSun.w>.5&&numLights>0.)live=clamp(1.-numLights*(1.-aggShadow),0.,1.);
  float sun_=lkSunOnGround(lgP,live);s=lgBack(s)*lgOn.y;vec3 N=normalize(vec3(lgN.x+s.x,lgN.y,lgN.z+s.y));float band=lgBands(dot(N,lkToward.xyz)-lkToward.y+.785,.030+lgD*.0014)*sun_;
- // --- shade where things meet the ground, under crowns, in the ruts
- float shut=lgOn.w*(1.-(1.-.62*exp(-foot*foot*34.))*(1.-.34*exp(-foot*2.1))*(1.-.16*crown)*(1.-.10*min(rut,1.)));
+ // --- shade where things meet the ground, under crowns, in the ruts: all of it together takes no more than half of the sky, and at a foot it fades out over half a metre (in the rain a bush stood in a black hole)
+ float shut=lgOn.w*(1.-max(.47,(1.-.42*(1.-smoothstep(.0,.48,foot)))*(1.-.20*exp(-foot*2.1))*(1.-.15*crown)*(1.-.10*min(rut,1.))));
  // --- wet: darker, fuller; the smooth and wet give one crisp glint
  float wet=max(lgW.y,smoothstep(.55,.95,damp+(nB.y-.5)*.3)*.35);float grass=1.-w;vec3 stuff=lkLinear(alb)*mix(1.,.86,smoothstep(.55,.95,damp)*(1.-lgW.y))*mix(1.,LG_TONE,grass)*lgRain(grass);waterAlbedo(stuff,lgP,lgW);stuff=lgNight(stuff);
  vec3 c=stuff*(lkSun.rgb*band*(1.-shut*.62)+lkSky(N)*(1.-shut));

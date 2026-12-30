@@ -1,6 +1,6 @@
 // The painted distance in the air of the hour (0.4, 2026-12-30; the author: "멀리 보이는 풍경이 원화라 안개처리가 적용이 안되는거 같음. 원경도 자연스럽게 처리 해줄 수 있을까?").
 // Mountains and far wood are two paintings on rings round the land (mountain-backdrop.js). Until now each got one tint and one haze for all of it: in rain the wood stood in warm sunlight behind rocks that the air had already taken.
-// Now every place of a painting knows how far away it is. scripts/look/paint_far.py has read that out of the paintings themselves (how much air the painter laid over it: look-r1/far-air.webp). Here
+// Now every place of a painting knows how far away it is. scripts/look/paint_far.py has read that out of the paintings themselves (how much air the painter laid over it: look/files/far-air.webp). Here
 //   1. the painter's air is taken off, 2. what is left is lit by the same sun and sky as ground and trees (sky-light.js): in rain without any sun, in the evening only the tops, at night blue,
 //   3. the air of this hour is laid over it for the way it really is: 84 to 142 m to the first trees, some kilometres to the peaks; more at the foot than at the top; mist on the ground and moving veils in rain.
 // So contrast and colour fall from near to far in every weather. At noon under a clear sky it looks as it was painted.

@@ -117,7 +117,7 @@ export async function prepareVillageStart(world,{signal,lifetime,timeoutMs,timer
     const {root,facing}=createVillageTransform(world,placement,asset.config),bounds=placementBounds(world,placement,asset.config);
     const essentialStructural=world.cave&&asset.config.essentialStructural===true;
     root.metadata={...root.metadata,...viewRole(world,placement.kind,asset.config.category,placement.asset,placement.id)};
-    return {root,facing,placement,bounds,min:bounds.min,max:bounds.max,meshes:[],blocksPlayerView:asset.cover,essentialStructural,structuralReady:!essentialStructural};
+    return {root,facing,placement,bounds,min:bounds.min,max:bounds.max,meshes:[],blocksPlayerView:asset.cover,essentialStructural,structuralReady:!essentialStructural,...(asset.config.landUnder?{unseen:true}:{})};
   });
   world.caveFog?.updateRecords(records);
   const plan=villageDemand(world,records);
@@ -285,8 +285,9 @@ export function loadStreamedVillage(world,{
         since=performance.now();
         const meshes=geometry(container);
         applyVillagePlainsOutskirtsGround(world,container,{config:asset.config,net});
-        if(world.cave&&asset.config.category==='rock')for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,caveRockTone:true,caveRockPaletteOnly:asset.config.surfaceStyle==='cave-palette',caveLegacyLaboratoryClip:laboratoryLegacySource(id)};
-        else if(!world.cave){
+        if(world.cave&&asset.config.category==='rock'){for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,caveRockTone:true,caveRockPaletteOnly:asset.config.surfaceStyle==='cave-palette',caveLegacyLaboratoryClip:laboratoryLegacySource(id)};}
+        // What a thing is: its foot stands in shade and earth, old wood is weathered (village-toon.js). Until 2026-12-30 this never ran out of doors, its `else` hung on the loop's own `if`: older pages keep their look, the new land has it.
+        else if(!world.cave&&landIsNew(world)){
           const cat=asset.config.category;
           const groundKind=cat==='rock'||cat==='tree'||cat==='plant'?cat:(['prop','building','fence','wall','tower','landmark'].includes(cat)?'prop':null);
           if(cat==='rock'||groundKind)for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,...(cat==='rock'?{outdoorRockTone:true}:{}),...(groundKind?{groundContactKind:groundKind}:{})};

@@ -1,6 +1,6 @@
 // What was grown beforehand (scripts/look-trees/bake.mjs) and painted (scripts/look-trees/paint.py), as the page reads it.
-//   look-r1/trees.bin    deflated: 'MFT3', a JSON text (which shape begins where), then half floats: all cards, all wood
-//   look-r1/leaves.webp  the painted cells: every cell twice side by side, first tone/leaf/thickness as red/green/blue, then the outline as grey
+//   look/files/trees.bin    deflated: 'MFT3', a JSON text (which shape begins where), then half floats: all cards, all wood
+//   look/files/leaves.webp  the painted cells: every cell twice side by side, first tone/leaf/thickness as red/green/blue, then the outline as grey
 // Pure arithmetic but for the picture (needs a canvas). Lifetime: readLibrary() gives plain arrays; trees-draw.js puts them on the graphics chip and lets go of them.
 import {CARD,PATCH,PATCH_POINTS} from './trees-grow.js';
 export const CELL_SIZE=256,CELLS_ACROSS=4,TEXTURE_WIDTH=1024,CARDS_A_ROW=256,PATCHES_A_ROW=17;
@@ -47,10 +47,15 @@ export async function loadBytes(ctx,name){
  const own=globalThis.__lookBytes?.(name);if(own)return own;
  const answer=await fetch(ctx.asset(name));if(!answer.ok)throw new Error('look: '+name+' '+answer.status);return new Uint8Array(await answer.arrayBuffer());
 }
+/** A picture, unpacked beside this thread (drawn from an image element, the browser unpacks it a second time, right here: a third of a second for each of the two, measured 2026-12-30). Where a page may not fetch, the element does it. */
+export async function loadPicture(ctx,name){
+ if(typeof createImageBitmap==='function')try{const own=globalThis.__lookBytes?.(name),blob=own?new Blob([own]):await (await fetch(ctx.asset(name))).blob();return await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'});}catch{/* forbidden here */}
+ const image=new Image();image.decoding='async';image.src=ctx.asset(name);await image.decode();return image;
+}
 export async function loadCells(ctx,name='leaves.webp',pace=async()=>{}){
- const image=new Image();image.decoding='async';image.src=ctx.asset(name);await image.decode();pace.fresh?.();
+ const image=await loadPicture(ctx,name);pace.fresh?.();
  // a row of cells at a time: the canvas is never larger than that
- const n=CELL_SIZE,width=image.naturalWidth,rows=image.naturalHeight/n,layers=rows*CELLS_ACROSS,data=new Uint8Array(layers*n*n*4),canvas=document.createElement('canvas');canvas.width=width;canvas.height=n;const c=canvas.getContext('2d',{willReadFrequently:true});
+ const n=CELL_SIZE,width=image.naturalWidth||image.width,rows=(image.naturalHeight||image.height)/n,layers=rows*CELLS_ACROSS,data=new Uint8Array(layers*n*n*4),canvas=document.createElement('canvas');canvas.width=width;canvas.height=n;const c=canvas.getContext('2d',{willReadFrequently:true});
  for(let r=0;r<rows;r++){c.drawImage(image,0,-r*n);const px=c.getImageData(0,0,width,n).data;await pace();for(let k=0;k<CELLS_ACROSS;k++){unpackCell(px,width,r*CELLS_ACROSS+k,data,r);await pace();}}
- canvas.width=canvas.height=0;return {data,layers};
+ canvas.width=canvas.height=0;image.close?.();return {data,layers};
 }

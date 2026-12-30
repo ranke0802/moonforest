@@ -40,7 +40,6 @@ export function feetOf(p,discs,boxes){
  if(p.kind==='fence'){const half=(p.length??3.78*k)*.47;for(const q of [-half,0,half])at(q,0,.09*(p.length?1:k));return;}
  if(p.kind==='tree'){const [ox,oz]=p.colliderOffset??[0,0],t=p.asset==='tree-01-round-oak'?.55:.8;at(ox*t*k,oz*t*k,(ROUND[p.asset]??.45)*k);return;}
  if(ROUND[p.asset]){at(0,0,ROUND[p.asset]*k);return;}
- if(p.asset==='rock-02-jagged-outcrop'&&k*4.75>9){boxes.push([p.x,p.z,2.15*k,1.45*k,c,s]);return;}   // a cliff at the rim (ground-stones-place.js CLIFF)
  const parts=own?own.map(([w,d,x=0,z=0])=>({x,z,footprint:[w,d]})):p.colliderParts??[{x:0,z:0,footprint:p.colliderFootprint??p.footprint??(p.length?[p.length,.55]:null)}],tight=own?.5:.485;
  for(const part of parts){if(!part.footprint)continue;const [w,d]=part.footprint,yaw=(p.yaw??0)+(part.yaw??0);boxes.push([p.x+(part.x*c+part.z*s)*k,p.z+(-part.x*s+part.z*c)*k,w*tight*k,d*tight*k,Math.cos(yaw),Math.sin(yaw)]);}
 }
@@ -51,7 +50,7 @@ function thin(samples){const out=[samples[0]];let last=samples[0];for(let i=1;i<
 /** Build it a piece at a time (every yield is a good place to let a frame through). Returns {id,half,way,place,hold,…}. */
 export function* siteRows({id,terrain,placements=[],field=FIELDS[id]?.(),only=''}){
  if(!field)throw new Error('ground: no field for map '+id);
- const {half}=field,n=WAY_N,m=PLACE_N,step=2*half/n,cell=2*half/m;
+ const {half}=field,n=WAY_N,m=field.fine??PLACE_N,step=2*half/n,cell=2*half/m;
  // --- roads
  const count=n*n,best=new Float32Array(count).fill(1e3),next=new Float32Array(count).fill(1e3),vx=new Float32Array(count),vz=new Float32Array(count),cart=new Float32Array(count),own=new Float32Array(count),ox=new Float32Array(count),oz=new Float32Array(count),stamp=new Int16Array(count);
  let turn=0;
@@ -118,7 +117,7 @@ export function* siteRows({id,terrain,placements=[],field=FIELDS[id]?.(),only=''
   place[k*4]=Math.round(Math.sqrt(foot[k]/FOOT_REACH)*255);place[k*4+1]=Math.round(crown[k]*255);
   place[k*4+2]=Math.round((damp[a]*w0+damp[a+1]*w1+damp[a+q]*w2+damp[a+q+1]*w3)*255);place[k*4+3]=Math.round((grow[a]*w0+grow[a+1]*w1+grow[a+q]*w2+grow[a+q+1]*w3)*255);
  }if(i%64===63)yield 'place';}
- return {id,half,way,place,hold,discs,boxes,field};
+ return {id,half,way,place,fine:m,hold,discs,boxes,field};
 }
 export function createSite(spec){const rows=siteRows(spec);let r;do r=rows.next();while(!r.done);return r.value;}
 // the lower of two distances with a rounded corner of width k
@@ -138,6 +137,6 @@ export function terrainHold(terrain){
 export function askSite(site,x,z,out={}){
  const {half,way,place}=site,pick=(data,n,ch)=>{const u=clamp((x+half)/(2*half)*n-.5,0,n-1.001),v=clamp((z+half)/(2*half)*n-.5,0,n-1.001),c=u|0,r=v|0,fu=u-c,fv=v-r,a=(r*n+c)*4+ch;return (data[a]*(1-fu)+data[a+4]*fu)*(1-fv)+(data[a+n*4]*(1-fu)+data[a+n*4+4]*fu)*fv;};
  out.acrossX=(pick(way,WAY_N,0)/255*2-1)*WAY_REACH;out.acrossZ=(pick(way,WAY_N,1)/255*2-1)*WAY_REACH;out.edge=pick(way,WAY_N,2)/255*(EDGE_IN+EDGE_OUT)-EDGE_IN;out.cart=pick(way,WAY_N,3)/255;
- const f=pick(place,PLACE_N,0)/255;out.foot=f*f*FOOT_REACH;out.crown=pick(place,PLACE_N,1)/255;out.damp=pick(place,PLACE_N,2)/255;out.grow=pick(place,PLACE_N,3)/255;
+ const m=site.fine??PLACE_N,f=pick(place,m,0)/255;out.foot=f*f*FOOT_REACH;out.crown=pick(place,m,1)/255;out.damp=pick(place,m,2)/255;out.grow=pick(place,m,3)/255;
  return out;
 }

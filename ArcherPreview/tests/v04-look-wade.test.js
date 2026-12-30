@@ -76,12 +76,25 @@ for(const [name,speed,lift] of [['walking',1.35,.11],['running',4.4,.42]])test(`
  for(const h of heard){const w=find(h.x,h.z);assert.ok(w,'a splash on land');assert.ok(h.strong>0&&h.strong<=1.4);}
  assert.ok(heard.length<=falls.length*2.2,`${heard.length} splashes for ${falls.length} steps`);
 });
+test('a foot that skims over the bed in the middle of its swing is no step: Elena\'s own run, foot by foot',()=>{
+ // where her feet are against her hips, and how high, through one round of her clip Running (0.63 s; read out of her model, 2026-12-30)
+ const L=[[.28,.06],[.33,.10],[.33,.11],[.31,.11],[.33,.11],[.27,.10],[.27,.08],[.30,.04],[.19,.02],[.09,.01],[-.03,.01],[-.19,.01],[-.36,.04],[-.52,.11],[-.63,.22],[-.57,.33],[-.56,.34],[-.53,.32],[-.59,.28],[-.51,.19],[-.39,.11],[-.20,.04],[.02,.01],[.21,.03]],
+  R=[[-.27,.03],[-.43,.07],[-.54,.15],[-.60,.25],[-.51,.29],[-.46,.26],[-.48,.19],[-.34,.09],[-.11,.01],[.23,.04],[.50,.17],[.52,.19],[.50,.18],[.48,.18],[.44,.17],[.40,.15],[.39,.13],[.42,.11],[.44,.10],[.39,.05],[.28,.03],[.17,.02],[.06,.02],[-.08,.01]];
+ const who=puppet(),m=run.rows.reduce((a,b)=>Math.abs(b.z-5.2)<Math.abs(a.z-5.2)?b:a);let time=0,x=m.x-1.4,y=0;const w=createWading({map:{shadows:{getShadowMap:()=>({renderList:[who.mesh]})}},find,now:()=>time}),hits=[];w.listen((kind,hx,hy,hz,strong)=>{if(kind!==KIND.rest)hits.push([hx-x,strong,time]);});
+ const at=(rows,share)=>{const q=(share%1)*24,i=Math.floor(q),t=q-i,a=rows[i],b=rows[(i+1)%24];return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];};
+ for(let i=0;i<120;i++){time+=1/60;x+=3.4/60;y=m.y-.37;who.put(x,y,m.z);const share=time/(.63*4.4/3.4);for(const [rows,foot,toe,knee] of [[L,3,4,2],[R,7,8,6]]){const [ahead,high]=at(rows,share);who.move(foot,ahead,high,0);who.move(toe,ahead,high,0);who.move(knee,ahead*.5,high*.5,0);}w.update(1/60);if(x>m.x+1.4)break;}
+ assert.ok(hits.length>=2,'steps: '+hits.length);for(const [ahead] of hits)assert.ok(ahead>.05&&ahead<.6,`a hit ${ahead.toFixed(2)} m ahead of her`);
+ const rounds=time/(.63*4.4/3.4);assert.ok(hits.length<=Math.ceil(rounds*2)+1,`${hits.length} hits in ${rounds.toFixed(1)} rounds of two steps`);assert.ok(hits.every(h=>h[1]>.6),'and each throws as a run does');
+});
 test('who runs splashes more than who walks; a fall more than both; standing only breathes',()=>{
  const most=o=>Math.max(...stroll(o).heard.filter(h=>h.kind===KIND.in).map(h=>h.strong)),walk=most({speed:1.35,lift:.34}),race=most({speed:4.4,lift:.42});assert.ok(race>walk*1.4,`${walk} walking, ${race} running`);
  // she rolls: the hips come down to the water
  const who=puppet(),m=run.rows.reduce((a,b)=>Math.abs(b.z-5.2)<Math.abs(a.z-5.2)?b:a);let time=0;const w=createWading({map:{shadows:{getShadowMap:()=>({renderList:[who.mesh]})}},find,now:()=>time}),heard=[];w.listen((kind,x,y,z,strong)=>heard.push([kind,strong]));
  for(let i=0;i<90;i++){time+=1/60;who.put(m.x-1.2+i*.026,ground(m.x,m.z),m.z);who.move(0,0,i>30&&i<60?-.62:0,0);w.update(1/60);}const burst=heard.filter(h=>h[0]===KIND.burst);assert.equal(burst.length,1,'one roll, one burst');assert.ok(w.of(who.skeleton).deep>.2&&w.of(who.skeleton).left===0,'and whoever paints her wet is told how deep she stands');assert.ok(burst[0][1]>race*.9);
- heard.length=0;for(let i=0;i<60*6;i++){time+=1/60;w.update(1/60);}assert.ok(heard.length>=3&&heard.length<=6,'breathing: '+heard.length);assert.ok(heard.every(h=>h[0]===KIND.rest&&h[1]<.2));assert.equal(w.legCount,2);assert.equal(w.hemOn,1);for(let i=0;i<8;i++){const r=Math.hypot(w.hem[i*4]-(m.x-1.2+89*.026),w.hem[i*4+1]-m.z);assert.ok(r>.15&&r<.32&&w.hem[i*4+2]>.2,'her hem goes into the water all round');}assert.ok(!w.flying,'and nothing flies');
+ heard.length=0;for(let i=0;i<60*6;i++){time+=1/60;w.update(1/60);}assert.ok(heard.length>=3&&heard.length<=6,'breathing: '+heard.length);assert.ok(heard.every(h=>h[0]===KIND.rest&&h[1]<.2));assert.equal(w.legCount,2);assert.equal(w.hemOn,1);for(let i=0;i<8;i++){const r=Math.hypot(w.hem[i*4]-(m.x-1.2+89*.026),w.hem[i*4+1]-m.z);assert.ok(r>.15&&r<.32&&w.hem[i*4+2]>.2,'her hem goes into the water all round');}
+ // the line round it is one closed curve through these eight: the shader needs their middle, and how far each is from it
+ let cx=0,cz=0,far=0;for(let i=0;i<8;i++){cx+=w.hem[i*4]/8;cz+=w.hem[i*4+1]/8;}assert.ok(Math.hypot(w.waist[0]-cx,w.waist[1]-cz)<1e-4);for(let i=0;i<8;i++){const r=Math.hypot(w.hem[i*4]-cx,w.hem[i*4+1]-cz);far=Math.max(far,r);assert.ok(Math.abs(r-w.hem[i*4+3])<1e-4);}assert.ok(Math.abs(far-w.waist[2])<1e-4);assert.ok(w.waist[3]<.05,'six seconds of standing: the cloth no longer stirs the water');
+ assert.ok(!w.flying,'and nothing flies');
 });
 test('with the shadows switched off everybody still splashes',()=>{
  const who=puppet(),m=run.rows.reduce((a,b)=>Math.abs(b.z-5.2)<Math.abs(a.z-5.2)?b:a);let time=0;for(const list of [[],[{skeleton:null}]]){const w=createWading({scene:{meshes:[{skeleton:null},who.mesh]},map:{shadows:{getShadowMap:()=>({renderList:list})}},find,now:()=>time});for(let i=0;i<20;i++){time+=1/60;who.put(m.x,ground(m.x,m.z),m.z);w.update(1/60);}assert.equal(w.near.length,1);assert.equal(w.legCount,2);w.dispose();}

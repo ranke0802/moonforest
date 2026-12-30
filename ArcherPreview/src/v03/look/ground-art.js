@@ -21,12 +21,14 @@ async function sheetOf(url,n,doc){
  const canvas=doc.createElement('canvas');canvas.width=canvas.height=2*n;const pen=canvas.getContext('2d',{willReadFrequently:true});pen.drawImage(image,0,0);
  const data=pen.getImageData(0,0,2*n,2*n).data;canvas.width=canvas.height=0;return data;
 }
+async function fileOf(url){try{const answer=await fetch(url);return answer.ok?await answer.arrayBuffer():null;}catch{return null;}}
 /** art.ready becomes true when both textures lie on the graphics card; art.promise tells when. One picture is taken apart in a task of its own. */
 export function groundArt({scene,asset,doc=globalThis.document}){
  const had=kept.get(scene);if(had)return had;
- const art={ready:false,failed:false,layers:null,noise:null,noiseData:null,promise:null,bytes:0};let gone=false;kept.set(scene,art);
+ // rocks: the forms of the great rocks as their file has them (ground-rocks.js), or null when it did not come: then the land goes without them. forms: the table of all forms of stone (ground-part.js), once it has been worked out
+ const art={ready:false,failed:false,layers:null,noise:null,noiseData:null,promise:null,bytes:0,rocks:fileOf(asset('ground-rocks.bin')),forms:null};let gone=false;kept.set(scene,art);
  const observer=scene.onDisposeObservable.addOnce(()=>free());
- function free(){if(gone)return;gone=true;kept.delete(scene);scene.onDisposeObservable.remove(observer);art.layers?.dispose();art.noise?.dispose();art.layers=art.noise=art.noiseData=null;art.ready=false;}
+ function free(){if(gone)return;gone=true;kept.delete(scene);scene.onDisposeObservable.remove(observer);art.layers?.dispose();art.noise?.dispose();art.layers=art.noise=art.noiseData=art.rocks=art.forms=null;art.ready=false;}
  art.free=free;
  art.promise=(async()=>{
   const n=LAYER_SIZE,all=new Uint8Array(n*n*4*LAYERS.length);

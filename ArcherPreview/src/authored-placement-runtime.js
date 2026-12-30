@@ -171,8 +171,9 @@ export class AuthoredPlacementRuntime {
     if(container.skeletons?.length||container.animationGroups?.length||container.morphTargetManagers?.length)throw new Error('Editable placement asset must be static');
     if(entry.catalog.assetId==='chest-common')prepareChestOpening(container);
     const meshes=geometry(container);if(!meshes.length)throw new Error('Editable placement asset has no geometry');
-    if(this.world.cave&&entry.config.category==='rock')for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,caveRockTone:true,caveRockPaletteOnly:entry.config.surfaceStyle==='cave-palette',caveLegacyLaboratoryClip:laboratoryLegacySource(entry.catalog.assetId)};
-    else if(!this.world.cave){
+    if(this.world.cave&&entry.config.category==='rock'){for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,caveRockTone:true,caveRockPaletteOnly:entry.config.surfaceStyle==='cave-palette',caveLegacyLaboratoryClip:laboratoryLegacySource(entry.catalog.assetId)};}
+    // (as in village-streamed-environment.js: until 2026-12-30 it never ran out of doors)
+    else if(!this.world.cave&&landIsNew(this.world)){
      const cat=entry.config.category;
      const groundKind=cat==='rock'||cat==='tree'||cat==='plant'?cat:(['prop','building','fence','wall','tower','landmark'].includes(cat)?'prop':null);
      if(cat==='rock'||groundKind)for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,...(cat==='rock'?{outdoorRockTone:true}:{}),...(groundKind?{groundContactKind:groundKind}:{})};

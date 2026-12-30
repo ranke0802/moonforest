@@ -87,17 +87,20 @@ function beds(r,q,far,low){
  solids.forEach(({p},i)=>cut(far?p:roughen(p,q,1,1,.020),far?0:.018,i,out));return out;
 }
 export const FORMS=Object.freeze([['old',0],['old',1],['old',2],['old',3],['crag',0],['crag',1],['boulder',29],['slab',17],['beds',3],['beds',21],['beds',38],['beds',77]]);
+/** from this form on: the great rocks, in the order of ground-rocks.js */
+export const GREAT_FORM=FORMS.length;
 export const OLD_BOULDERS=[0,1,2,3],OLD_CRAGS=[4,5],BOULDERS=[0,1,2,3,6],SLABS=[7],BEDS=[8,9,10,11];
 // How a level of detail is taken: 0 near (corners and edges broken off, chips at the foot), 1 the same rock with fewer pieces, 2 what is a few pixels high.
 const FIT={old:[.020,9,7,.030],crag:[.013,0,1,.034]};
 function* form([kind,seed],level){const r=random((seed+3)*7919);return kind==='old'?yield* fitted([FITTED_BOULDERS[seed][0]],r,level,...FIT.old):kind==='crag'?yield* fitted(FITTED_CRAGS[seed],r,level,...FIT.crag):kind==='boulder'?boulder(r,random(seed*31+7),level):beds(r,random(seed*31+7),level,kind==='slab');}
 /** All forms of all three levels, one behind the other, for one small picture the vertex shader reads: rgba floats, two texels a corner (position and edge, normal and piece). A generator: every yield is a
- *  good place to let a frame through. Returns {data,width,height,levels:[{first,corners}]}: form f of a level begins at corner first+f*corners. */
-export function* stoneTable(width=2048){
+ *  good place to let a frame through. Returns {data,width,height,levels:[{first,corners}]}: form f of a level begins at corner first+f*corners. great (ground-rocks.js readGreat): three more levels behind them. */
+export function* stoneTable(width=2048,great=null){
  const lists=[],levels=[];let total=0;
  for(let level=0;level<3;level++){const row=[];for(const f of FORMS){row.push(yield* form(f,level));yield level;}const corners=Math.max(...row.map(l=>l.length/8));levels.push({first:total,corners,triangles:row.map(l=>l.length/24)});lists.push(row);total+=corners*FORMS.length;}
- const height=Math.ceil(total*2/width),data=new Float32Array(width*height*4);
- lists.forEach((row,level)=>row.forEach((list,f)=>{const at=(levels[level].first+f*levels[level].corners)*8;for(let i=0;i<list.length;i+=8){const o=at+i;data[o]=list[i];data[o+1]=list[i+1];data[o+2]=list[i+2];data[o+3]=list[i+6];data[o+4]=list[i+3];data[o+5]=list[i+4];data[o+6]=list[i+5];data[o+7]=list[i+7];}}));
+ if(great)for(let level=0;level<great[0].length;level++){const row=great.map(f=>f[level]),corners=Math.max(...row.map(l=>l.length/8));levels.push({first:total,corners,triangles:row.map(l=>l.length/24)});lists.push(row);total+=corners*row.length;}
+ yield 'great';const height=Math.ceil(total*2/width),data=new Float32Array(width*height*4);
+ for(let level=0;level<lists.length;level++)for(let f=0;f<lists[level].length;f++){const list=lists[level][f],at=(levels[level].first+f*levels[level].corners)*8;for(let i=0;i<list.length;i+=8){const o=at+i;data[o]=list[i];data[o+1]=list[i+1];data[o+2]=list[i+2];data[o+3]=list[i+6];data[o+4]=list[i+3];data[o+5]=list[i+4];data[o+6]=list[i+5];data[o+7]=list[i+7];}yield 'forms';}
  return {data,width,height,levels};
 }
-export function growTable(){const steps=stoneTable();let r;do r=steps.next();while(!r.done);return r.value;}
+export function growTable(great=null){const steps=stoneTable(2048,great);let r;do r=steps.next();while(!r.done);return r.value;}
