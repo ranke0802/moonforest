@@ -35,23 +35,48 @@ function railing(P,N,T,V,tileOf){
   if((ah>.9)!==(bh>.9)){const px=x(.5)+.5,pz=z(.5)+.85,y=ground(px,pz);box(px,y-.03,pz,px+.62,ground(px+.62,pz+.3)-.03,pz+.3,.28,.15,seed+2);}
  }
 }
-// A slab as it broke: from A to B, `S` the way it is wide, w its width, t its thickness; every edge its own.
+// A block as it broke off: from A to B, `S` the way it is wide, w its width, t its thickness. Boxy, its edges bevelled and chipped, corners gone, every side worn uneven, the ends split off at a slant.
+// One skin round it with slants shared at the corners: the paint finds the edges by itself, and the beds it draws go round them (paint.js lays them on from three sides at one slope).
 function brokenSlab(P,N,T,V,tileOf,A,B,S,w,t,seed){
- const D=B.map((v,i)=>v-A[i]),l=Math.hypot(...D)||1,d=D.map(v=>v/l),k=S[0]*d[0]+S[1]*d[1]+S[2]*d[2];let u=S.map((v,i)=>v-d[i]*k);const ul=Math.hypot(...u)||1;u=u.map(v=>v/ul);const q=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]],r=(i,j)=>noise(seed*1.31+i*1.9,j*2.3+seed*.4,i*.8-j*1.1)-.5,rings=4,cut=[[-1,-.55],[-.72,-1],[.55,-1],[1,-.42],[1,.62],[.58,1],[-.62,1],[-1,.5]],key=tileOf((A[0]+B[0])/2,(A[2]+B[2])/2),idx=T.get(key)??T.set(key,[]).get(key),R=[];
- for(let i=0;i<=rings;i++){const s=i/rings,e=i===0||i===rings?.80:1;R.push(cut.map(([a,b],j)=>{const wa=a*w/2*e*(1+r(i,j)*.42),tb=b*t/2*e*(1+r(i+9,j)*.55),go=s*l+(i===0||i===rings?r(i+20,j)*w*.35:r(i+20,j)*l*.05);return [0,1,2].map(n=>A[n]+d[n]*go+u[n]*wa+q[n]*tb);}));}
- const mid=[0,1,2].map(n=>(A[n]+B[n])/2),face=p=>{const [a,b,e]=[p[0],p[1],p[p.length-1]],x=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],y=[e[0]-a[0],e[1]-a[1],e[2]-a[2]];let m=[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]];const ml=Math.hypot(...m)||1;m=m.map(v=>v/ml);const c=p.reduce((o,v)=>o.map((g,i)=>g+v[i]/p.length),[0,0,0]),out=(c[0]-mid[0])*m[0]+(c[1]-mid[1])*m[1]+(c[2]-mid[2])*m[2]>0;if(!out)m=m.map(v=>-v);const o=V+P.length/3;for(const v of p){const y=v.map((g,i)=>g-mid[i]),a=y[0]*d[0]+y[1]*d[1]+y[2]*d[2],z=y.map((g,i)=>g-d[i]*a),zl=Math.hypot(...z)||1,b=m.map((g,i)=>g*.72+z[i]/zl*.42),bl=Math.hypot(...b)||1;P.push(...v);N.push(...b.map(g=>g/bl));}for(let i=2;i<p.length;i++)out?idx.push(o,o+i,o+i-1):idx.push(o,o+i-1,o+i);};
- for(let i=0;i<rings;i++)for(let j=0;j<8;j++){const g=(j+1)%8;face([R[i][j],R[i][g],R[i+1][g],R[i+1][j]]);}face(R[0]);face(R[rings]);
+ const D=B.map((v,i)=>v-A[i]),l=Math.hypot(...D)||1,d=D.map(v=>v/l),k=S[0]*d[0]+S[1]*d[1]+S[2]*d[2];let u=S.map((v,i)=>v-d[i]*k);const ul=Math.hypot(...u)||1;u=u.map(v=>v/ul);const q=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]];
+ const inner=Math.max(5,Math.round(l/.55)),sides=18,key=tileOf((A[0]+B[0])/2,(A[2]+B[2])/2),idx=T.get(key)??T.set(key,[]).get(key),start=V+P.length/3,at=P.length,n=(x,y,z,f,o)=>noise(x*f+seed*1.7+o,y*f+o*2.3,z*f+seed*.9),box=v=>Math.sign(v)*Math.pow(Math.abs(v),.30);
+ // rings from end to end: share of the length, how far past it, how wide. The ends broke off in lumps too: two rings more, each narrower, no flat lid
+ const ring=[[0,-.20,.42],[0,-.09,.74]];for(let i=0;i<=inner;i++){const s=i/inner,end=Math.min(s,1-s)*l;ring.push([s,0,end<.34?.88+.12*Math.sqrt(end/.34):1]);}ring.push([1,.09,.74],[1,.20,.42]);const rings=ring.length-1;
+ for(let i=0;i<=rings;i++){
+  const [s,past,round]=ring[i],last=s===0||s===1;
+  for(let j=0;j<sides;j++){
+   const g=(j+.5)/sides*6.2832,X=box(Math.cos(g)),Y=box(Math.sin(g)),corner=Math.pow(Math.abs(X*Y),3),go=s*l+past*Math.min(w,t)+(last?(n(X*round,Y*round,s*3,.9,5)-.5)*w*.34+X*w*.10*Math.sin(seed*2.3+s*4)+(n(X*round,Y*round,s*5,2.3,8)-.5)*.16:0);
+   let x=X*w/2*round,y=Y*t/2*round;const px=A[0]+d[0]*go+u[0]*x+q[0]*y,py=A[1]+d[1]*go+u[1]*x+q[1]*y,pz=A[2]+d[2]*go+u[2]*x+q[2]*y;
+   // worn in lumps, chipped at the edges, here and there a corner gone
+   const worn=.30*n(px,py,pz,.55,1)+.16*n(px,py,pz,1.5,3),chip=corner*(.14+1.05*Math.max(0,n(px,py,pz,.85,7)-.52)+.34*n(px,py,pz,2.4,9)),cut=1-(worn+chip)*.62;x*=cut;y*=1-(worn*1.15+chip*1.35)*.62;
+   P.push(A[0]+d[0]*go+u[0]*x+q[0]*y,A[1]+d[1]*go+u[1]*x+q[1]*y,A[2]+d[2]*go+u[2]*x+q[2]*y);N.push(0,0,0);
+  }
+ }
+ for(const [e,o] of [[-1,0],[1,rings]]){const m=[0,0,0];for(let j=0;j<sides;j++)for(let a=0;a<3;a++)m[a]+=P[at+(o*sides+j)*3+a]/sides;P.push(...m.map((v,a)=>v+d[a]*e*t*.05*(.4+noise(seed,o,3))));N.push(0,0,0);}
+ // faces, turned outward (seen from the open the corners run clockwise), and the slant of every corner from the faces round it
+ const tri=(a,b,c)=>{const A3=at+a*3,B3=at+b*3,C3=at+c*3,U=[P[B3]-P[A3],P[B3+1]-P[A3+1],P[B3+2]-P[A3+2]],W=[P[C3]-P[A3],P[C3+1]-P[A3+1],P[C3+2]-P[A3+2]],m=[U[1]*W[2]-U[2]*W[1],U[2]*W[0]-U[0]*W[2],U[0]*W[1]-U[1]*W[0]];for(const p of [A3,B3,C3])for(let o=0;o<3;o++)N[p+o]-=m[o];idx.push(start+a,start+b,start+c);};
+ for(let i=0;i<rings;i++)for(let j=0;j<sides;j++){const h=(j+1)%sides,a=i*sides+j,b=i*sides+h,c=a+sides,e=b+sides;tri(a,b,c);tri(b,e,c);}
+ const m0=(rings+1)*sides,m1=m0+1;for(let j=0;j<sides;j++){const h=(j+1)%sides;tri(m0,h,j);tri(m1,rings*sides+j,rings*sides+h);}
+ // (which way round is outward depends on the frame: asked once, turned if need be)
+ const probe=at+Math.floor(rings/2)*sides*3,mid=[0,1,2].map(o=>(A[o]+B[o])/2),out=(P[probe]-mid[0])*N[probe]+(P[probe+1]-mid[1])*N[probe+1]+(P[probe+2]-mid[2])*N[probe+2]>0;
+ if(!out){const from=idx.length-(rings*sides*2+sides*2)*3;for(let i=from;i<idx.length;i+=3){const b=idx[i+1];idx[i+1]=idx[i+2];idx[i+2]=b;}for(let i=at;i<N.length;i++)N[i]=-N[i];}
+ for(let i=at;i<N.length;i+=3){const L=Math.hypot(N[i],N[i+1],N[i+2])||1;N[i]/=L;N[i+1]/=L;N[i+2]/=L;}
 }
-// The ways out to the open are clefts between slabs that fell against one another: one long one leans over the other, smaller ones lie on the sill.
+// The ways out to the open. Not built: one long slab has come down and leans against the other side, the stump of its neighbour still stands, the lintel that lay on both has fallen with one end and hangs between them;
+// a block has slid down the sill, and what broke off lies about.
 const free_={};
 function clefts(P,N,T,V,tileOf){
  for(const [n,o] of OUTLETS.entries()){
   const [ax,ay,az]=o.a,[bx,by,bz]=o.b,L=Math.hypot(bx-ax,bz-az),X=(bx-ax)/L,Z=(bz-az)/L,at=(s,h,v)=>[ax+Z*s+X*v,ay+h+(by-ay)*v/L,az-X*s+Z*v],w=o.wide,H=o.high,top=o.lean*w*.62,S=[X,.12,Z],push=(a,b,wide,thick)=>{// so far out that no lens ever stands behind it (walls.js lensBlocked keeps the wall): a slab before the lens hid half the first picture of the cave (2026-12-30)
    let far=0;for(;far<8;far+=.2){let free=false;for(let i=0;i<=6&&!free;i++)for(let j=-1;j<=1&&!free;j+=.5)for(const q of [-1,0,1]){const s=i/6,x=a[0]+(b[0]-a[0])*s+S[0]*j*wide*.56+X*(q*thick*.62+far),y=a[1]+(b[1]-a[1])*s+S[1]*j*wide*.56,z=a[2]+(b[2]-a[2])*s+S[2]*j*wide*.56+Z*(q*thick*.62+far);if(rockAt(columnAt(x,z,free_,true),y,true)>=.28){free=true;break;}}if(!free)break;}return far;},
    put=(a,b,wide,thick,seed)=>{const f=push(a,b,wide,thick),go=p=>[p[0]+X*f,p[1]+(by-ay)*f/L,p[2]+Z*f];brokenSlab(P,N,T,V,tileOf,go(a),go(b),S,wide,thick,seed+n*17);};
-  // the two that lean, the one across behind them, and one that slid down
-  const side=Math.sign(-o.lean||1);put(at(-w*1.62,-H*1.02,2.4),at(top-w*.34,H*1.02,2.9),3.6,2.5,3);put(at(w*1.58,-H*1.00,3.0),at(top+w*.44,H*.80,3.3),3.4,2.3,8);put(at(-w*.72,H*1.02,3.4),at(w*.95,H*1.30,3.9),3.8,1.9,12);put(at(w*.80*side,-H*.80,1.0),at(w*1.42*side,-H*.42,1.7),1.7,1.05,15);put(at(-w*1.05*side,-H*.84,.7),at(-w*1.62*side,-H*.58,1.0),1.3,.80,19);
-  for(let i=0;i<7;i++){const s=(noise(i*2.7,n*3+1,4)-.5)*w*1.9,v=1.2+2.6*noise(i*1.9,n+7,2),z=.28+.55*noise(i*3.3,n*2,6);put(at(s-z*.7,-H*.66+z*.12,v),at(s+z*.7,-H*.64+z*.2,v+z*.4),z*1.1,z*.62,30+i*4.1);}
+  const e=Math.sign(o.lean||1);// (which side the long one leans on)
+  put(at(e*w*1.44,-H*1.00,3.0),at(e*w*.52,H*1.24,3.5),3.2,2.5,3);           // the long one: it still stands, leaning in over the way
+  put(at(-e*w*1.20,-H*1.00,2.3),at(-e*w*1.06,H*.16,2.7),3.0,2.3,8);         // the stump of its neighbour
+  put(at(-e*w*1.46,H*.26,2.9),at(e*w*.74,H*1.04,3.8),2.6,1.7,12);           // the lintel: one end has come down on the stump
+  put(at(e*w*.40,-H*.70,1.5),at(e*w*1.00,-H*.52,2.6),1.7,1.05,15);          // a block that slid down the sill
+  put(at(-e*w*.86,-H*.70,.7),at(-e*w*1.26,-H*.56,1.2),1.2,.75,19);
+  for(let i=0;i<9;i++){const s=(noise(i*2.7,n*3+1,4)-.5)*w*1.9,v=1.2+2.6*noise(i*1.9,n+7,2),z=.28+.55*noise(i*3.3,n*2,6);put(at(s-z*.7,-H*.66+z*.12,v),at(s+z*.7,-H*.64+z*.2,v+z*.4),z*1.1,z*.62,30+i*4.1);}
  }
 }
 export function* addWood(skin){
@@ -81,10 +106,10 @@ export function* addWood(skin){
  const wood={from:V,to:V+P.length/3};yield 0;
  for(const [x,z,h,lean] of POSTS){columnAt(x,z,c);const y=c.height,key=tileOf(x,z),R=h>.9?[[-.25,.17],[.03,.17],[.10,.13],[.16,.085],[.34,.125],[.55,.075],[.78,.115],[.84,.15],[.93,.17],[1,.15],[1.001,.001]]:[[-.25,.17],[.03,.17],[.10,.13],[.16,.085],[.34,.125],[h-.02,.09],[h,.05],[h+.03,.001]];
   tube(R.map(([t,r])=>[x+lean*t,y+Math.max(-.25,t*(h>.9?h:1)),z+lean*.4*t,r]),8,key);}
- railing(P,N,T,V,tileOf);gateStones(P,N,T,V,tileOf);clefts(P,N,T,V,tileOf);
+ railing(P,N,T,V,tileOf);gateStones(P,N,T,V,tileOf);const blocks={from:V+P.length/3,to:0};clefts(P,N,T,V,tileOf);blocks.to=V+P.length/3;
  const more=P.length/3,pos=new Float32Array(skin.positions.length+P.length),nor=new Float32Array(pos.length);pos.set(skin.positions);pos.set(P,skin.positions.length);nor.set(skin.normals);nor.set(N,skin.normals.length);
  let extra=0;for(const l of T.values())extra+=l.length;const out=new Uint32Array(skin.indices.length+extra),tiles=[];let o=0;
  for(const t of skin.tiles){const start=o;out.set(skin.indices.subarray(t.start,t.start+t.count),o);o+=t.count;const own=T.get(t.key);if(own){out.set(own,o);o+=own.length;T.delete(t.key);}tiles.push({start,count:o-start,key:t.key});}
  for(const [key,own] of T){tiles.push({start:o,count:own.length,key});out.set(own,o);o+=own.length;}
- return {...skin,positions:pos,normals:nor,indices:out,tiles,wood,more};
+ return {...skin,positions:pos,normals:nor,indices:out,tiles,wood,blocks,more};
 }

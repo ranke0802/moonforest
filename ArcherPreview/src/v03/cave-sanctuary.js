@@ -689,7 +689,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       })),
       ...CAVE_CLUE_LANTERNS.map(p => ({
         x: p.x,
-        y: (world.terrain?.heightAt?.(p.x, p.z) ?? 0) + 0.86 * (p.scale ?? 1),
+        y: (world.terrain?.heightAt?.(p.x, p.z) ?? 0) + (p.lift ?? 0) + 0.86 * (p.scale ?? 1),
         z: p.z,
         scale: p.scale ?? 1,
         violet: p.violet === true,
