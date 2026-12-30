@@ -602,7 +602,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
    if(first)return;
    // Said in the dark, the picture gone; it stays dark until the next one is up.
    if(cue.black){const mine=turn();cover(true);night=true;void later(FADE_MS+20).then(()=>{if(mine===turnAt&&!disposed)end(true);});return;}
-   if(coming||cue.fade&&active||active&&cue.season!==undefined&&(LAND[cue.season]?cue.season:null)!==worn||cue.set&&(cue.set!==setId||!active)){
+   // (out of the dark too when the same picture has not gone yet: a quick reader took it down with the dark's own end, and the rest of the scene stayed black.)
+   if(coming||cue.set&&night||cue.fade&&active||active&&cue.season!==undefined&&(LAND[cue.season]?cue.season:null)!==worn||cue.set&&(cue.set!==setId||!active)){
     // The picture comes after its first line (its models were late): it still goes on to the shot the line is said in.
     void change(cue,sets[cue.set]?.film?FILM_MS:GATHER_LINE_MS).then(async up=>{if(!up||!cue.then)return;await later(Math.min(2.4,cue.hold??0)*1000);if(active&&setId===cue.set&&cam===cue.cam)cut(cue.then);});
    }

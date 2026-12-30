@@ -107,13 +107,13 @@ export const ACT2=Object.freeze({
  'c2-rain':[
   {set:"tree",cam:"wide",weather:"rain",e:{face:"worried",pose:"stand",look:"j"},j:{pose:"stand",look:"e"}},
   ["엘레나",1,"약초는 안 젖었어요. 가방에 넣어 뒀거든요.","The herbs are dry. They’re in my bag.","薬草は濡れてません。鞄に入れておいたので。","草药没淋湿，都放在包里了。","Thuốc không bị ướt đâu. Tôi cất trong túi rồi."],
-  ["요아힘",0,"이거 쓰세요. 저는 젖어도 됩니다.","Take this. I don’t mind the rain.","これを使ってください。俺は濡れても平気です。","您用这个。我淋湿没关系。","Cô dùng cái này đi. Tôi ướt cũng không sao."],
+  ["요아힘",0,"이거 쓰세요. 저는 젖어도 됩니다.","Take this. I don’t mind the rain.","これを使ってください。俺は濡れても平気です。","你用这个。我淋湿没关系。","Cô dùng cái này đi. Tôi ướt cũng không sao."],
   {e:{face:"smile"}},
   ["엘레나",1,"둘이 써요. 이리 와요. 감기 걸려요.","We’ll share. Come here. You’ll catch cold.","二人で使いましょう。こっちに来て。風邪ひきますよ。","一起用。过来，会着凉的。","Dùng chung đi. Lại đây. Anh cảm lạnh mất."],
   // before: a picture of its own, without a word, before the painting comes up softly (dialogue.js): the two and the horse in the rain.
   {before:{seconds:3.4,fade:1,cam:"rain",e:{face:"neutral",pose:"sitHeels",look:"out"},j:{face:"neutral",pose:"sitGroundB",look:"out"}}},
   ["","rain-tree","우리는 스카프 한 장을 머리 위로 들고 나란히 앉았다. 빗소리가 커서, 무슨 말을 해도 괜찮을 것 같았다.","We sat side by side, holding one scarf over our heads. The rain was so loud it felt as if we could say anything.","私たちは一枚のスカーフを頭の上に掲げて、並んで座った。雨音が大きくて、何を言っても大丈夫な気がした。","我们把一条围巾举在头顶，并肩坐着。雨声很大，好像说什么都没关系。","Chúng tôi ngồi cạnh nhau, giơ chung một chiếc khăn trên đầu. Tiếng mưa to đến mức tưởng như nói gì cũng được."],
-  ["요아힘","rain-tree","스승님이 제 얘기를 하셨죠.","My master told you about me, didn’t he.","師匠が俺の話をしたでしょう。","师父跟您说起过我吧。","Thầy đã kể về tôi rồi, phải không."],
+  ["요아힘","rain-tree","스승님이 제 얘기를 하셨죠.","My master told you about me, didn’t he.","師匠が俺の話をしたでしょう。","师父跟你说起过我吧。","Thầy đã kể về tôi rồi, phải không."],
   ["엘레나","rain-tree","누워서 안 잔다는 것만요.","Only that you never lie down to sleep.","横になって寝ないってことだけ。","只说了你从不躺着睡。","Chỉ kể là anh không bao giờ nằm xuống ngủ."],
   ["요아힘","rain-tree","제 고향은 밤에 탔습니다. 망루를 보던 사람이 잠들어서, 아무도 종을 못 쳤어요.","My home village burned in the night. The one on watch fell asleep, so no one rang the bell.","俺の故郷は、夜に焼けました。見張りが眠ってしまって、誰も鐘を鳴らせなかった。","我的家乡是在夜里烧掉的。守望的人睡着了，没有人敲钟。","Quê tôi cháy trong đêm. Người gác chòi ngủ quên, chẳng ai đánh chuông."],
   {crop:[63,48,2.1]},
@@ -165,7 +165,7 @@ export const ACT2=Object.freeze({
   {before:{seconds:3.4,fade:1,cam:"chair",hour:6.35,i:{at:[-.34,1.24,176,-60]},e:{at:[1.10,.72,48,.045],pose:"dozeSit",face:"neutral",look:"down"}},e:{pose:"dozeWake",face:"surprised",look:"down"}},
   ["",0,"의자에 앉은 채로 잠이 들었다. 눈을 떠 보니 어깨에 그의 초록색 스카프가 덮여 있었다.","I had fallen asleep in the chair. When I opened my eyes, his green scarf was over my shoulders.","椅子に座ったまま眠ってしまった。目を開けると、肩に彼の緑のスカーフが掛かっていた。","我坐在椅子上睡着了。睁开眼时，肩上盖着他那条绿色的围巾。","Tôi ngồi trên ghế rồi ngủ quên mất. Mở mắt ra thì thấy trên vai đắp chiếc khăn xanh của anh."],
   {cam:"wall",e:{face:"neutral",look:"j"}},
-  ["",0,"잠결에 종소리를 들은 기억이 났다. 그는 종을 치러 갔다가 다시 이곳으로 돌아온 모양이었다.","I remembered hearing the bell in my sleep. He must have gone out to ring it, and then come back here.","眠りの中で鐘の音を聞いた覚えがあった。彼は鐘を鳴らしに行って、またここへ戻ってきたらしい。","我记得迷迷糊糊中听见过钟声。看来他去敲了钟，又回到了这里。","Tôi nhớ trong lúc mơ màng có nghe tiếng chuông. Hẳn là anh đi đánh chuông rồi lại quay về đây."],
+  ["",0,"밤중에 종소리를 들은 기억이 났다. 그는 종을 치러 갔다가 다시 이곳으로 돌아온 모양이었다.","I remembered hearing the bell in the night. He must have gone out to ring it, and then come back here.","夜中に鐘の音を聞いた覚えがあった。彼は鐘を鳴らしに行って、またここへ戻ってきたらしい。","我记得半夜里听见过钟声。看来他去敲了钟，又回到了这里。","Tôi nhớ lúc nửa đêm có nghe tiếng chuông. Hẳn là anh đi đánh chuông rồi lại quay về đây."],
   {cam:"knees"},
   ["",0,"요아힘은 벽에 기대어 선 채로 졸고 있었다. 무릎에 힘이 풀리면 눈을 떴다가, 나를 보고는 다시 감았다.","Joachim was dozing on his feet against the wall. When his knees gave he would open his eyes, see me there, and close them again.","ヨアヒムは壁にもたれ、立ったままうとうとしていた。膝の力が抜けると目を開け、私を見て、また閉じた。","约阿希姆靠着墙，站着打盹。膝盖一软他就睁开眼，看见我在，又闭上了。","Joachim đứng tựa tường ngủ gật. Mỗi khi đầu gối khuỵu xuống anh lại mở mắt, thấy tôi vẫn ở đó, rồi nhắm lại."],
   {cam:"eface",e:{face:"warm",look:"j"}},
@@ -199,7 +199,7 @@ export const ACT2=Object.freeze({
  'c2-plan':[
   // Said here since 2026-12-26: the summer nights at the palisade (summer.js) lie before it.
   ["",0,"여름 내내 요아힘은 끈이 풀렸다며 나를 찾아왔다. 들판의 풀이 마르기 시작할 무렵, 촌장님이 우리를 불렀다.","All summer long Joachim came to find me, saying the ribbon had come loose. Around the time the grass in the fields began to dry, the chief sent for us.","夏のあいだずっと、ヨアヒムは紐がほどけたと言って私を訪ねてきた。野原の草が枯れはじめた頃、村長さんが私たちを呼んだ。","整个夏天，约阿希姆总说带子松了，跑来找我。原野上的草开始枯黄的时候，村长把我们叫了去。","Suốt mùa hè, Joachim cứ đến tìm tôi, bảo là dải lụa bị tuột. Đến khi cỏ ngoài đồng bắt đầu khô, trưởng làng cho gọi chúng tôi."],
-  ["촌장",0,"성녀님, 이번 무리는 지금까지와 다릅니다. 홉고블린이 이끈답니다. 부디 뒤로 물러나 계십시오.","Saint, this band is not like the others. They say a hobgoblin leads it. I beg you, stay well back.","聖女様、今度の群れはこれまでとは違います。ホブゴブリンが率いておるとか。どうか、お下がりください。","圣女大人，这次的兽群和以往不同，听说是大哥布林带头。请您务必退到后面去。","Thưa Thánh nữ, bầy lần này khác hẳn. Nghe nói có hobgoblin cầm đầu. Xin người lui về phía sau."],
+  ["촌장",0,"성녀님, 이번 무리는 지금까지와 다릅니다. 홉고블린이 이끈답니다. 부디 뒤로 물러나 계십시오.","Saint, this band is not like the others. They say a hobgoblin leads it. I beg you, stay well back.","聖女様、今度の群れはこれまでとは違います。ホブゴブリンが率いておるとか。どうか、お下がりください。","圣女大人，这次来的和以往不同，听说是大哥布林带头。请您务必退到后面去。","Thưa Thánh nữ, bầy lần này khác hẳn. Nghe nói có hobgoblin cầm đầu. Xin người lui về phía sau."],
   ["할리안",0,"목책 뒤에서 버티면 됩니다. 나가면 다칩니다.","We hold behind the palisade. Go out there and people get hurt.","柵の後ろで耐えればいい。出れば怪我をします。","守在木栅后面就行。出去会受伤的。","Cứ cố thủ sau hàng rào. Ra ngoài là bị thương."],
   ["요아힘",0,"그러면 목책이 먼저 무너집니다. 제가 앞에 서겠습니다.","Then the palisade falls first. I’ll stand in front.","それでは柵が先に崩れます。俺が前に立ちます。","那样木栅会先垮。我站在前面。","Vậy thì hàng rào sẽ đổ trước. Tôi sẽ đứng phía trước."],
   {e:{face:"smile"}},
@@ -214,7 +214,7 @@ export const ACT2=Object.freeze({
   ["촌장",0,"요아힘, 잠깐 이리 오게. …가을 보름날, 마을 사람들 앞에서 수비대장 자리를 자네에게 맡길 생각이네.","Joachim, over here a moment. …At the autumn full moon, before the whole village, I mean to make you captain of the guard.","ヨアヒム、ちょっとこっちへ。…秋の満月の日、村の皆の前で、守備隊長の役目をお前に任せるつもりだ。","约阿希姆，过来一下。……秋天月圆那天，我打算当着全村人的面，把守备队长的位子交给你。","Joachim, lại đây một chút. …Đến rằm mùa thu, trước mặt cả làng, ta định giao chức đội trưởng cho cháu."],
   {j:{face:"worried"}},
   ["요아힘",0,"할리안이 맡아 온 자리입니다.","That post is Halian’s.","ハリアンが務めてきた役目です。","那一直是哈利安的位子。","Đó là vị trí của Halian ạ."],
-  ["촌장",0,"사람들은 벌써 자네를 보고 버티고 있어. 할리안에게는 내가 따로 말하겠네. 그때까지는 자네만 알고 있게.","People are already holding on because of you. I’ll speak to Halian myself. Until then, keep it to yourself.","皆はもう、お前を見て踏ん張っている。ハリアンには私から話す。それまでは、お前の胸にしまっておいてくれ。","大家早就是看着你才撑下来的。哈利安那边，我会亲自跟他说。在那之前，你先别声张。","Mọi người đã trông vào cậu mà trụ vững rồi. Với Halian, ta sẽ nói riêng. Cho đến lúc đó, chỉ mình cậu biết thôi."],
+  ["촌장",0,"사람들은 벌써 자네를 보고 버티고 있어. 할리안에게는 내가 따로 말하겠네. 그때까지는 자네만 알고 있게.","People are already holding on because of you. I’ll speak to Halian myself. Until then, keep it to yourself.","皆はもう、お前を見て踏ん張っている。ハリアンには私から話す。それまでは、お前の胸にしまっておいてくれ。","大家早就是看着你才撑下来的。哈利安那边，我会亲自跟他说。在那之前，你先别声张。","Mọi người đã trông vào cháu mà trụ vững rồi. Với Halian, ta sẽ nói riêng. Cho đến lúc đó, chỉ mình cháu biết thôi."],
   {cam:"h",e:{face:"worried"}},
   ["엘레나",1,"(박수를 치던 할리안이 손을 멈추고 이쪽을 보고 있었다. 거리가 있어서, 들리지는 않았을 거라고 생각했다.)","(Halian had stopped clapping and was looking our way. He was some distance off, so I thought he couldn’t have heard.)","（拍手をしていたハリアンが手を止めて、こちらを見ていた。離れていたから、聞こえてはいないだろうと思った。）","（正在鼓掌的哈利安停下手，看着我们这边。隔着一段距离，我想他应该没有听见。）","(Halian đang vỗ tay thì dừng lại, nhìn về phía chúng tôi. Cách một quãng nên tôi nghĩ anh ta không nghe thấy.)"],
  ],

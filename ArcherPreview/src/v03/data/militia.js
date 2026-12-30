@@ -78,11 +78,11 @@ export const IDLE_LINES=Object.freeze({
 });
 // Called out in the fight; one voice at a time.
 export const SHOUTS=Object.freeze({
- bell:[['고블린이다!! 종을 울려라!!','Goblins!! Ring the bell!!','ゴブリンだ！！鐘を鳴らせ！！','哥布林来了！！敲钟！！','Goblin!! Đánh chuông mau!!'],['목책으로!! 다들 목책으로!!','To the palisade!! Everyone!!','柵へ！！みんな柵へ！！','去木栅！！都去木栅！！','Ra hàng rào!! Mọi người ra hàng rào!!']],
+ bell:[['고블린이다!! 종을 울려라!!','Goblins!! Ring the bell!!','ゴブリンだ！！鐘を鳴らせ！！','哥布林来了！！敲钟！！','Yêu tinh!! Đánh chuông mau!!'],['목책으로!! 다들 목책으로!!','To the palisade!! Everyone!!','柵へ！！みんな柵へ！！','去木栅！！都去木栅！！','Ra hàng rào!! Mọi người ra hàng rào!!']],
  chief:[['한 걸음도 물러서지 말게!!','Not one step back!!','一歩も下がるな！！','一步也别退！！','Không lùi một bước!!']],
  innkeeper:[['우리 집 문 앞까지는 못 와!!','You’re not getting to my door!!','うちの店先までは来させないよ！！','别想到我家门口！！','Đừng hòng tới cửa quán ta!!']],
  smith:[['이놈들, 달군 쇠 맛을 봐라!!','Have a taste of hot iron!!','鉄の味を教えてやる！！','尝尝铁的滋味！！','Nếm mùi sắt đi!!']],
- youth:[['저도 싸울 수 있어요!','I can fight, too!','俺だって戦えます！','我也能打！','Em cũng đánh được!']],
+ youth:[['저도 싸울 수 있어요!','I can fight, too!','ぼくだって戦えます！','我也能打！','Em cũng đánh được!']],
  halian:[['…뒤는 내가 본다.','…I’ll watch the rear.','…後ろは俺が見る。','……后面我来看。','…Phía sau để ta.']],
  'guard-1':[['옆을 비우지 마!!','Close the gap!!','脇を空けるな！！','别空出侧面！！','Đừng để hở sườn!!']],
  'guard-2':[['여기는 막았습니다!','This side holds!','こっちは抑えました！','这边守住了！','Bên này giữ được rồi!']],

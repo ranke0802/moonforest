@@ -134,7 +134,9 @@ export function talkRows(aspectName,{ways=8,far=1.8}={}){
 }
 
 // ---- told sets, played from the chapter's first line to its last ----
-const ROLE={엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r',약초사:'n',비비앙:'v','꼬마 훈련병':'g'},THINGS=new Set(['boots','palms','him','stoneLow','device','hands']),LOW=new Set(['lying','lyingWake','abed','abedWake']);
+const ROLE={엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r',약초사:'n',비비앙:'v','꼬마 훈련병':'g'},/* pray: her face from right above as she lies; a stand-in body has no lying head to look for (it was looked at in the picture) */THINGS=new Set(['boots','palms','him','stoneLow','device','hands','pray']),LOW=new Set(['lying','lyingWake','lyingPray','lyingHear','abed','abedWake']);
+// A figure of the village keeps no head of a pose here: how high it is as the picture has her (metres over her ground). voice: the one who is heard is not there yet, the picture is of her who hears it.
+const KNEELS={vassal:.80,vKnee:1.00},HEARS={voice:'e'};
 export async function toldRows(name,{from=null}={}){
  const aspect=ASPECTS[name];
  const warn=console.warn;console.warn=()=>{};const restore=useFrameClock(),rows=[],visual=new Map(TWO.NPCS.map(npc=>[npc.id,npc.visual]));let g=null;
@@ -145,12 +147,12 @@ export async function toldRows(name,{from=null}={}){
   g.world.terrain.heightAt=(x,z)=>groundOf(g.state.mapId)(x,z);
   const onLine=(line,index,id)=>{
    if(!line?.who||line.illustration||!g.director.active||g.director.covered)return;g.frame(1/30);const now=g.director.inspect(),role=ROLE[line.who];if(!role)return;
-   const shownNow=new Set(now.lens.faces.map(one=>one.role)),out=new Set(now.veiled??now.people.map(row=>row.role).filter(id=>{const one=g.director.person(id);return one.body&&!one.leave&&!LOW.has(one.pose)&&one.pose!=='collapse'&&!shownNow.has(id);})),all=now.people.map(row=>{const one=g.director.person(row.role),head={x:one.head.x,y:one.head.y,z:one.head.z};return {id:row.role,x:one.body?head.x:one.x,z:one.body?head.z:one.z,foot:one.y,crown:head.y+CLEAR.brow,head,lies:LOW.has(one.pose),veiled:out.has(row.role),look:one.look};}),lain=all.find(one=>one.id==='g');
+   const shownNow=new Set(now.lens.faces.map(one=>one.role)),out=new Set(now.veiled??now.people.map(row=>row.role).filter(id=>{const one=g.director.person(id);return one.body&&!one.leave&&!LOW.has(one.pose)&&one.pose!=='collapse'&&!shownNow.has(id);})),all=now.people.map(row=>{const one=g.director.person(row.role),head={x:one.head.x,y:!one.body&&KNEELS[one.pose]?one.y+KNEELS[one.pose]:one.head.y,z:one.head.z};return {id:row.role,x:one.body?head.x:one.x,z:one.body?head.z:one.z,foot:one.y,crown:head.y+CLEAR.brow,head,lies:LOW.has(one.pose),veiled:out.has(row.role),look:one.look};}),lain=all.find(one=>one.id==='g');
    // The boy on the cot has no body here: his face as his own shot has it.
    if(lain){const S=STAGE_SETS.cot,[r,f,u]=S.cams.boy.aim,s=Math.sin(S.yaw),c=Math.cos(S.yaw);lain.x=S.at.x+c*r+s*f;lain.z=S.at.z-s*r+c*f;lain.head={x:lain.x,y:groundOf('village')(S.at.x,S.at.z)+u,z:lain.z};lain.lies=true;}
    const speaker=all.find(one=>one.id===role);if(!speaker)return;
    // The face of the one who listens, a hand, a thing: then it is that one who must be seen.
-   const seen=SOLO[now.cam]&&SOLO[now.cam]!==role?SOLO[now.cam]:null,away=!!seen||THINGS.has(now.cam),who=seen?all.find(one=>one.id===seen)??speaker:speaker;for(const one of all)one.listens=one!==who&&(who.look===one.id||one.look===who.id);if(THINGS.has(now.cam)){rows.push({part:'무대',scene:id,key:g.key(),line:index,who:line.who,camera:now.set+'/'+now.cam,aspect:name,away,wrong:[]});return;}
+   const heard=HEARS[now.cam]??SOLO[now.cam],seen=heard&&heard!==role?heard:null,away=!!seen||THINGS.has(now.cam),who=seen?all.find(one=>one.id===seen)??speaker:speaker;for(const one of all)one.listens=one!==who&&(who.look===one.id||one.look===who.id);if(THINGS.has(now.cam)){rows.push({part:'무대',scene:id,key:g.key(),line:index,who:line.who,camera:now.set+'/'+now.cam,aspect:name,away,wrong:[]});return;}
    const nav=navOf(g.state.mapId),wall=now.set==='tower'?null:(a,b)=>nav?.segmentClear?.({x:a.x,y:0,z:a.z},{x:b.x,y:0,z:b.z},.02,true)!==false;
    rows.push({part:'무대',scene:id,key:g.key(),line:index,who:line.who,camera:now.set+'/'+now.cam,aspect:name,away,wrong:verdict({eye:now.lens.eye,aim:now.lens.aim,aspect,who,others:all,wall})});
   };
