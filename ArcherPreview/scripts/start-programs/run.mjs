@@ -14,20 +14,26 @@ import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gzipSync} from 'node:zlib';
 
-const here=import.meta.dirname,root=resolve(here,'../..'),HOME=resolve(root,'src/generated'),LIMIT=240000,TAIL=30;
+const here=import.meta.dirname,root=resolve(here,'../..'),HOME=resolve(root,'src/generated'),LIMIT=240000,TAIL=150;
 export const DEVICES=['touch','desktop'];
 // Asked for some seconds after the land is shown, and no start waits for it (look/ground-part.js PRINTS_AFTER): the ground with footprints, 7.7 s of building on the author's PC. On a phone it would stand before others.
 const LATER=/#define MOONFOREST_LOOK_PRINTS\b/;
 
-/** The game from its address to the menu, in the stand-in page. Tells what the queue was asked for, in order: rows [vertex text, fragment text, fingerprint, 0]. list: start with this list of programs, as a visitor of the finished game does. */
+/** The game from its address to the menu and TAIL pictures on, in the stand-in page. Tells what the queue was asked for before the menu stood, in order: rows [vertex text, fragment text, fingerprint, 0, later]. later: nobody has seen it, that is, nothing was
+ *  drawn with it from the moment the load was through, and whoever asked for it says that he can do without waiting (src/program-queue.js withoutWaiting). list: start with this list of programs, as a visitor of the finished game does. */
 async function start(list=null){
- const {programHash}=await import('../../src/program-lists.js'),rows=[],asked=new Set(),linked=[];let queue=null;
+ const {programHash}=await import('../../src/program-lists.js'),rows=[],every=new Set(),asked=new Set(),strict=new Set(),seen=new Set(),linked=[],told=name=>(globalThis.__moonforestLoadMarks??[]).some(mark=>mark[0]===name);let queue=null,through=false,menu=false;
  // From its first moment on every question to the queue is written down. (Until 2026-12-30, 20:30 the listener came some turns later and missed the first six, the ground's program among them.)
  globalThis.__onQueue=made=>{
-  queue=made;let own=null;const ask=(v,f)=>{const key=own?.(v,f)??programHash(v,f);if(!asked.has(key)){asked.add(key);rows.push([v,f,key,0]);}return key;};
+  queue=made;let own=null;const ask=(v,f)=>{const key=own?.(v,f)??programHash(v,f);every.add(key);if(menu)return key;if(!(made.free>0))strict.add(key);if(!asked.has(key)){asked.add(key);rows.push([v,f,key,0,0]);}return key;};
   Object.defineProperty(made,'onAsk',{configurable:true,enumerable:true,get:()=>ask,set:value=>{own=value;}});
+  // (as if there were a list already: who can do without waiting says so only then)
+  if(!list)Object.defineProperty(made,'light',{configurable:true,enumerable:true,get:()=>true,set(){}});
  };
- globalThis.__onGL=proto=>{const link=proto.linkProgram;proto.linkProgram=function(p){linked.push(programHash(...(p.shaders??[]).map(shader=>shader.source??'')));return link?.call(this,p);};};
+ globalThis.__onGL=proto=>{
+  const link=proto.linkProgram,use=proto.useProgram;let now=null;proto.linkProgram=function(p){p.own=programHash(...(p.shaders??[]).map(shader=>shader.source??''));linked.push(p.own);return link?.call(this,p);};proto.useProgram=function(p){now=p;return use?.call(this,p);};
+  for(const draw of ['drawElements','drawElementsInstanced','drawArrays','drawArraysInstanced']){const own=proto[draw];proto[draw]=function(...a){if(now&&!seen.has(now.own)&&(through||=told('load:complete')))seen.add(now.own);return own.apply(this,a);};}
+ };
  process.env.HREF??='http://127.0.0.1/moonforest-0.4.html?noshell';const {realNow}=await import('./page.mjs'),clock=globalThis.__clk;localStorage['moonforest:lang:v1']='ko';
  if(list)globalThis.__moonforestStartPrograms={name:list.name,list:Promise.resolve(list.data)};
  const wait=ms=>new Promise(done=>setTimeout(done,ms)),began=realNow(),marks=()=>globalThis.__moonforestLoadMarks??[];let failed=null;process.on('unhandledRejection',error=>{console.warn('[start programs]',String(error?.stack??error).slice(0,300));});
@@ -36,23 +42,24 @@ async function start(list=null){
  const {MeshoptDecoder}=await import('meshoptimizer');await MeshoptDecoder.ready;const {MeshoptCompression}=await import('@babylonjs/core/Meshes/Compression/meshoptCompression.js');
  const decode={decodeGltfBufferAsync:async(data,count,stride,mode,filter)=>{const out=new Uint8Array(count*stride);MeshoptDecoder.decodeGltfBuffer(out,count,stride,data,mode,filter);return out;},dispose(){}};for(const name of ['Default','_Default'])Object.defineProperty(MeshoptCompression,name,{get:()=>decode,set(){},configurable:true});
  import('../../src/main.js').catch(error=>{failed=error;});let left=Infinity;
- while(realNow()-began<LIMIT&&left>0){if(failed)throw failed;clock.pump();await wait(4);if(left<Infinity)left--;else if(marks().some(mark=>mark[0]==='menu:shown'))left=TAIL;}
+ while(realNow()-began<LIMIT&&left>0){if(failed)throw failed;clock.pump();await wait(4);if(left<Infinity)left--;else if(told('menu:shown')){menu=true;left=TAIL;}}
  if(left===Infinity)throw new Error('the menu did not come within '+LIMIT/1000+' s, last mark '+marks().at(-1)?.[0]);
- return {rows,linked,queue,marks:marks(),seconds:Math.round((realNow()-began)/1000)};
+ for(const row of rows)row[4]=seen.has(row[2])||strict.has(row[2])?0:1;
+ return {rows,past:[...new Set(linked)].filter(key=>!every.has(key)),queue,linked,marks:marks(),seconds:Math.round((realNow()-began)/1000)};
 }
 async function record(device,look,home=HOME){
- const {packPrograms}=await import('../../src/program-lists.js'),{rows:all,linked,marks,seconds}=await start(),rows=all.filter(([,f])=>!LATER.test(f)),asked=new Set(all.map(row=>row[2])),past=[...new Set(linked)].filter(key=>!asked.has(key));
+ const {packPrograms}=await import('../../src/program-lists.js'),{rows:all,past,marks,seconds}=await start(),kept=all.filter(([,f])=>!LATER.test(f)),rows=[...kept.filter(row=>!row[4]),...kept.filter(row=>row[4])];
  if(rows.length<40)throw new Error('only '+rows.length+' programs');
  const packing=packPrograms(rows);let step;do step=packing.next();while(!step.done);const bytes=gzipSync(JSON.stringify(step.value),{level:9}),folder=resolve(home,'programs');
  mkdirSync(folder,{recursive:true});writeFileSync(resolve(folder,`start-${device}.bin`),bytes);
- if(look){mkdirSync(look,{recursive:true});writeFileSync(resolve(look,`start-${device}.json`),JSON.stringify({device,marks:marks.map(mark=>mark.slice(0,2)),rows:rows.map(([v,f,key])=>[key,v.length,f.length]),past}));}
- console.log(`${device}: ${rows.length} programs, ${bytes.length} bytes, ${seconds} s${past.length?`; ${past.length} built past the queue`:''}`);
+ if(look){mkdirSync(look,{recursive:true});writeFileSync(resolve(look,`start-${device}.json`),JSON.stringify({device,marks:marks.map(mark=>mark.slice(0,2)),rows:rows.map(([v,f,key,,later])=>[key,v.length,f.length,later]),past}));}
+ console.log(`${device}: ${rows.length} programs, ${rows.filter(row=>row[4]).length} of them for later, ${bytes.length} bytes, ${seconds} s${past.length?`; ${past.length} built past the queue`:''}`);
 }
 /** A start with the list there: how many of the programs it asked for it was handed ready, and what was built for nothing. home: where the list and its shipped-programs.js are (START_PROGRAMS names the latter). */
 async function trial(device,home=HOME){
- const {gunzipSync}=await import('node:zlib'),name=`start-${device}.bin`,data=JSON.parse(gunzipSync(readFileSync(resolve(home,'programs',name)))),{rows,queue,linked,seconds}=await start({name,data}),{asked,ahead,hits,dropped,waitedFor}=queue.stats,known=new Set(data.keys);
+ const {gunzipSync}=await import('node:zlib'),name=`start-${device}.bin`,data=JSON.parse(gunzipSync(readFileSync(resolve(home,'programs',name)))),{rows,queue,linked,seconds}=await start({name,data}),{asked,ahead,hits,dropped,waitedFor,later,laterBuilt,atOnce}=queue.stats,known=new Set(data.keys);
  for(const [v,f,key] of rows)if(!known.has(key)&&!LATER.test(f))console.log('not on the list:',key,v.length,f.length,/#define SHADER_NAME fragment:(.*)/.exec(f)?.[1]??'');
- console.log('trial '+JSON.stringify({device,known:data.keys.length,asked,ahead,hits,dropped,waitedFor,links:linked.length,twice:linked.length-new Set(linked).size,seconds}));
+ console.log('trial '+JSON.stringify({device,known:data.keys.length,asked,beforeMenu:rows.length,ahead,hits,dropped,waitedFor,later,laterBuilt,atOnce,links:linked.length,twice:linked.length-new Set(linked).size,seconds}));
 }
 export const indexSource=places=>`// Written by scripts/start-programs/run.mjs before a build (or by scripts/ship-program-lists.mjs from a record): which shader programs a place needs, for a first visit (src/program-lists.js). place -> file. In the sources it is empty: then a first
 // visit builds its programs as they are asked for. An old list costs nothing but itself: texts that differ are not used.

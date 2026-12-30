@@ -91,6 +91,19 @@ test('after an update the list that came with the game goes before the older one
  const d=made(storage,{...game,release:'two',trusted:()=>false});assert.equal(await d.lists.begin('start'),0);assert.equal(d.lists.stats.from,'device');const e=made(storage,{...game,release:'two',shipped:async()=>null});assert.equal(await e.lists.begin('start'),0);assert.equal(e.lists.stats.from,'device');
 });
 
+test('what nobody sees before the menu is marked: not built ahead, told to the queue until the menu stands; what a device asks for after that is for later the next time',async()=>{
+ const rows=Array.from({length:10},(_,n)=>[...pair(n),programHash(...pair(n)),0,n>=6?1:0]),game={trusted:place=>place==='start',shipped:async()=>({list:pack(rows)}),release:'one'},key=n=>programHash(...pair(n)),storage=caches(),a=made(storage,game);let released=0;a.queue.release=()=>{released++;};
+ assert.equal(await a.lists.begin('start'),6);assert.deepEqual(a.queue.offered,Array.from({length:6},(_,n)=>pair(n)));assert.equal(a.queue.light,true);assert.equal(a.lists.stats.later,4);assert.deepEqual([5,6,9,30].map(n=>a.queue.isLater(key(n))),[false,true,true,false]);
+ for(let n=0;n<10;n++)a.queue.onAsk(...pair(n));a.queue.onAsk(...pair(20));assert.equal(a.lists.stats.stale,false);assert.equal(a.lists.stats.hits,10);a.lists.menu();assert.equal(released,1);a.queue.onAsk(...pair(21));assert.equal(await a.lists.settle(),12);
+ // The device's own list from then on: what was asked for before the menu is built ahead, the rest is told to be for later.
+ const b=made(storage,game);assert.equal(await b.lists.begin('start'),7);assert.equal(b.lists.stats.from,'device');assert.equal(b.queue.light,true);assert.deepEqual([5,6,9,20,21].map(n=>b.queue.isLater(key(n))),[false,true,true,false,true]);
+ // A place without a menu to come to: nothing is for later there. A list of another device says nothing about it either.
+ await b.lists.begin('map:x');assert.equal(b.queue.light,false);assert.equal(b.queue.isLater(key(7)),false);
+ const c=made(caches(),{...game,trusted:()=>false});void c.lists.begin('start');for(let n=0;n<400&&!c.lists.stats.from;n++)await new Promise(done=>setTimeout(done,2));c.queue.onAsk(...pair(0));for(let n=0;n<400&&c.queue.offered.length<9;n++)await new Promise(done=>setTimeout(done,2));assert.equal(c.queue.light,false);assert.equal(c.queue.offered.length,9);
+ // No mark, no word of it: lists of before are read as they are.
+ assert.equal('later' in pack(rows.map(row=>row.slice(0,3))),false);assert.equal(readPrograms(pack(rows)).later(7),true);assert.equal(readPrograms(pack(rows.map(row=>row.slice(0,3)))).later(7),false);
+});
+
 test('a list written by another release proves itself first: nothing is built before the game asks for one of it, and it goes as soon as most of it no longer fits',async()=>{
  const storage=caches(),beat=()=>new Promise(resolve=>setTimeout(resolve,5));
  const a=made(storage,{release:'moonforestV3-one.js'});await a.lists.begin('start');for(let n=0;n<14;n++)a.queue.onAsk(...pair(n));assert.equal(await a.lists.settle(),14);

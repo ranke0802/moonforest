@@ -254,6 +254,8 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/v04-program-queue.test.js',
   'ArcherPreview/tests/v04-program-lists.test.js',
   'ArcherPreview/tests/v04-start-programs.test.js',
+  'ArcherPreview/tests/v04-shadow-stand-in.test.js',
+  'ArcherPreview/tests/v04-logo-leaves.test.js',
   'ArcherPreview/tests/v04-nearest-sample.test.js',
   'ArcherPreview/tests/v04-plugin-names.test.js',
   'ArcherPreview/tests/v04-program-twins.test.js',

@@ -1,6 +1,7 @@
 import {Frustum} from '@babylonjs/core/Maths/math.frustum.js';
 import {overlaySubMeshReadiness} from './overlay-readiness.js';
 import {hardwareInstancesForSubMesh,readMaterialVariant,cameraRenderPass} from './render-variant-state.js';
+import {laterProgram,withoutWaiting} from './program-queue.js';
 
 const label=value=>String(value?.name??value?.id??'unknown').slice(0,72);
 const enabled=mesh=>{
@@ -11,6 +12,11 @@ const instances=(mesh,engine)=>!!(engine.getCaps?.().instancedArrays&&(mesh.isAn
 const hardwareFor=(mesh,source,engine,sub)=>!mesh._internalAbstractMeshDataInfo?._actAsRegularMesh&&(hardwareInstancesForSubMesh(source,sub)||instances(mesh,engine)||instances(source,engine));
 function failedEffect(effect){const error=effect?.getCompilationError?.();return error&&effect.allFallbacksProcessed?.()?String(error).slice(0,160):null;}
 
+/** (mesh) => is it in the picture of the camera as it stands now? */
+export function pictureTest(scene){
+  const camera=scene.activeCamera;if(!camera)return ()=>true;camera.getViewMatrix?.();camera.getProjectionMatrix?.();
+  const planes=Frustum.GetPlanes(camera.getTransformationMatrix?.()??scene.getTransformMatrix());return mesh=>!!(scene._skipFrustumClipping||mesh.alwaysSelectAsActiveMesh||mesh.isInFrustum(planes));
+}
 // Scene.isReady checks disabled retained bosses, archived LODs and every engine
 // program. Check the current camera and live shadow passes, including unready
 // visible objects absent from the previous active list. Never clear pending data.
@@ -29,7 +35,7 @@ export function currentFrameReadiness(scene){
     const material=override??subMesh.getMaterial?.()??mesh.material??scene.defaultMaterial;if(!material)return;
     if(!states.has(material)){states.set(material,material.allowShaderHotSwapping);material.allowShaderHotSwapping=false;}
     const {ready,effect}=readMaterialVariant(mesh,subMesh,{material,instances:useInstances,pass:engine.currentRenderPassId});
-    if(!ready)block(kind,mesh,material,'material',effect);
+    if(!ready&&!laterProgram(effect))block(kind,mesh,material,'material',effect);
   };
   const originalPass=engine.currentRenderPassId;engine.currentRenderPassId=cameraRenderPass(scene)??originalPass;
   try{
@@ -53,7 +59,7 @@ export function currentFrameReadiness(scene){
       for(const sub of mesh.subMeshes??[]){
         const material=sub.getMaterial?.();if(!material)continue;
         const result=overlaySubMeshReadiness(scene,sub);
-        if(!result.ready)block('player-flash',mesh,material,'overlay',result.effect);
+        if(!result.ready&&!laterProgram(result.effect))block('player-flash',mesh,material,'overlay',result.effect);
       }
       checked(blockers.length===blockedBefore);
     }
@@ -70,7 +76,7 @@ export function currentFrameReadiness(scene){
           if(!source.isReady(false)){block('shadow',mesh,null,'geometry');checked(false);continue;}
           for(const id of map.renderPassIds??[map.renderPassId??pass]){engine.currentRenderPassId=id;
             for(const sub of source.subMeshes??[]){const hardware=hardwareFor(mesh,source,engine,sub),material=sub.getMaterial?.()??source.material,transparent=material?.needAlphaBlendingForMesh(source)??false;
-              if(!generator.isReady(sub,hardware,transparent))block('shadow',mesh,material,'shadow',sub._getDrawWrapper?.()?.effect);
+              if(!generator.isReady(sub,hardware,transparent)&&!laterProgram(sub._getDrawWrapper?.()?.effect))block('shadow',mesh,material,'shadow',sub._getDrawWrapper?.()?.effect);
             }
           }
           checked(blockers.length===blockedBefore);
@@ -93,7 +99,8 @@ export async function waitForSceneReady(scene,{timeoutMs=45000,now=()=>performan
   for(;;){
     // Real Babylon scenes always have meshes; legacy small test doubles retain
     // their earlier readiness interface without changing the browser contract.
-    const state=Array.isArray(scene.meshes)?inspect(scene):{ready:scene.isReady(),blockers:[],errors:Object.values(scene.getEngine()._compiledEffects??{}).filter(failedEffect).map(effect=>({error:failedEffect(effect)}))};
+    // (what nobody sees before the menu is no reason to stay: program-queue.js)
+    const state=Array.isArray(scene.meshes)?withoutWaiting(scene.getEngine?.(),()=>inspect(scene)):{ready:scene.isReady(),blockers:[],errors:Object.values(scene.getEngine()._compiledEffects??{}).filter(failedEffect).map(effect=>({error:failedEffect(effect)}))};
     scene.metadata??={};scene.metadata.screenReady={meshes:state.meshes?.length??0,shadowMeshes:state.shadows?.length??0,blockers:state.blockers.slice(0,8),...(state.progress?{progress:{...state.progress}}:{})};
     if(state.progress)onProgress?.({...state.progress});
     if(state.ready)return;

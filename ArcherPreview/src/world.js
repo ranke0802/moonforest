@@ -44,6 +44,7 @@ import {createCaveGround} from './v03/cave-new/view.js';
 import {TRAINING} from './v03/cave-new/places.js';
 import {configureCaveAtmosphere} from './witch-cave-atmosphere.js';
 import {cachedMapTerrain} from './map-terrain-cache.js';
+import {standInForShadows} from './shadow-stand-in.js';
 import {warmMapNavigation,warmMapNavigationAsync} from './map-navigation-cache.js';
 import {mapTerrainFactory} from './map-terrain-factory.js';
 import {configureCaveFog} from './cave-fog-runtime.js';
@@ -152,6 +153,8 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   // 0.3: the per-caster readiness check is remembered between frames (shadow-ready-cache.js).
   if(gameplayV03&&shadowReadyCacheAllowed())installShadowReadyCache(shadows,{scene});
   const lighting=new SceneLighting(scene,{ambient,key,rim,shadows,touchDevice,lowShadow,village,gameplayV03});
+  // What is prepared while the files come is prepared with its shadows, though nobody casts one yet.
+  if(gameplayV03&&village)standInForShadows(shadows,scene);
   configureOutdoorVista({mountains,sky,lighting,camera},{village,plains,villageNotch:village&&!forest&&!cave&&!plains});
   mark('light');
 
@@ -231,7 +234,7 @@ export function replaceWorldMap(world,character,{deferNavigationWarm=false}={}){
   retainMapEffect(world.floorMaterial.getEffect());
   world.releaseGround?.();world.ground.dispose();world.floorMaterial.dispose(true,true);
   // The left map's scenery is already released (map transition `release`) and frames are paused.
-  world.lighting?.releaseRenderLists?.();
+  world.lighting?.releaseRenderLists?.();if(world.gameplayV03)standInForShadows(world.shadows??world.lighting?.shadows,world.scene);
   Object.assign(world.terrain,cachedMapTerrain(world.scene.getEngine(),mapTerrainFactory(plains?'great-plains':cave?'witch-cave':forest?'monster-forest':'village',world.gameplayV03)));
   const mapId=plains?'great-plains':cave?'witch-cave':forest?'monster-forest':'village';
   Object.assign(world,{forest,cave,plains,mapId,environmentManifest:mapId,groundManifest:groundManifestOf(mapId),placements:mapPlacements(mapId),trainingSpawn:plains?{x:-55,z:37}:cave?caveTrainingSpawn:null,environment:null});

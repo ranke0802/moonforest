@@ -56,7 +56,7 @@ import {setupPlayerTextureSettings} from './player-texture-settings.js';
 import {setupBuildingTextureSettings} from './building-texture-settings.js';
 import {setFrameWorkContext,frameWorkSnapshot} from './frame-work-coordinator.js';
 import {prepareModelShaders} from './boss-shader-warmup.js';
-import {createBossPreparation,coverPreparation,preparationCovered,onCover} from './boss-preparation.js';import {installProgramQueue,programQueueFor} from './program-queue.js';import {createProgramLists} from './program-lists.js';import {runningMainModule} from './v03/stale-build.js';import {SHIPPED_PROGRAMS} from './generated/shipped-programs.js';import {fastOn,setFast} from './fast-switch.js';import {groundManifestOf} from './ground-manifest.js';import {coveredMapPreparations} from './map-shader-cache.js';
+import {createBossPreparation,coverPreparation,preparationCovered,onCover} from './boss-preparation.js';import {installProgramQueue,laterProgram,programQueueFor,withoutWaiting} from './program-queue.js';import {createProgramLists} from './program-lists.js';import {runningMainModule} from './v03/stale-build.js';import {SHIPPED_PROGRAMS} from './generated/shipped-programs.js';import {fastOn,setFast} from './fast-switch.js';import {groundManifestOf} from './ground-manifest.js';import {coveredMapPreparations} from './map-shader-cache.js';
 import {inspectPreparedEffects} from './prepared-effect-lifetime.js';
 import {setupEffectReviewSettings} from './effect-review-settings.js';
 import './preparation-review-settings.css';
@@ -68,7 +68,7 @@ import {travelWaypoint} from './map-waypoints.js';
 import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs,createSpreadCalibration} from './display-refresh.js';import {installFramePace} from './frame-pace.js';import {createTouchLag} from './touch-lag.js';import {installQuietGL} from './quiet-gl.js';import {createCoveredWorld} from './covered-world.js';import {createDeviceCondition,calibrationDue} from './device-condition.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
 import {CaveCameraGuard,cavePlayerMarkerClear} from './witch-cave-camera.js';
 import {OutdoorCameraGuard} from './outdoor-camera-guard.js';
-import {waitForSceneReady} from './scene-ready.js';
+import {pictureTest,waitForSceneReady} from './scene-ready.js';
 import {MAP_PORTALS,worldSpawn,mapForCharacter,isWorldCharacter,travelUrl} from './map-route.js';
 import {createMapPortal,travelWaiting,consumeTravel,villageTravelLimit,clampVillageExit,safeRoadArrival,VILLAGE_EXIT_LIMIT} from './map-travel.js';
 import { createWorld,replaceWorldMap } from './world.js';
@@ -321,7 +321,7 @@ const villageReviewEnabled=import.meta.env.DEV&&isVillage()&&new URLSearchParams
 const villageForceMobile=villageReviewEnabled&&new URLSearchParams(location.search).get('villageMobile')==='1';
 let villageReview;
 const treeLens={};
-let programs=null,programsBegun=null,loadBegun=false; // what this place needs of shader programs (program-lists.js); whether the first load has its cover
+let programs=null,programsBegun=null,loadBegun=false,restAsked=false; // what this place needs of shader programs (program-lists.js); whether the first load has its cover
 const PRIME_WAIT_MS=120,PRIME_MS=900,PROGRAM_SLICE_MS=30; // (the texts of a start take the script that long at a time: nothing moves yet, and every pause waits behind the start's long tasks)
 let heroShade=null; // her lighter copy for the sun's map (v03/cast-lighter.js)
 let heroNet=null; // her shorter lists of triangles while she is small in the picture (v03/hero-net.js)
@@ -340,6 +340,19 @@ let strikeByInput=false,guardFaced=false;
 const PROGRAM_COVER_MS=9000;
 // How the shader programs came (program-queue.js: atOnce is what a seen frame had to wait for), for the records.
 const programReport=()=>programs?{programs:{queue:{...programQueueFor(engine)?.stats},list:{...programs.stats}},laterFiles:laterFiles?{...laterFiles.stats}:null}:{};
+// (Whoever carries a number for each of his copies is drawn the instanced way though he has none, like the ground: the engine is told, else it asks for a program here that nobody draws with. Seen on a cold graphics chip, 2026-12-30.)
+const drawable=mesh=>mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled(),drawnReady=mesh=>mesh.isReady(true,!!mesh._userInstancedBuffersStorage&&mesh._internalAbstractMeshDataInfo?._actAsRegularMesh!==true);
+// Not ready only because of programs nobody sees before the menu (program-queue.js), in whatever pass, the picture's or a shadow map's: no reason to stay.
+const onlyLater=mesh=>{let late=false;for(const sub of (mesh.sourceMesh??mesh).subMeshes??[])for(const wrapper of sub._drawWrappers??[]){const effect=wrapper?.effect;if(!effect||effect.isReady?.())continue;if(!laterProgram(effect))return false;late=true;}return late;};
+// What stands behind the title's camera. Until 2026-12-30 the first load asked for its programs one after the other and stayed for each, at the very end (12 of them, and none was drawn with before the menu). Now they are asked for when the menu
+// stands, one thing at a time, so that whoever turns round in play finds them built as before.
+async function askRestOfMap(){
+ const sc=world?.scene,map=world?.mapId,rest=ms=>new Promise(resolve=>setTimeout(resolve,ms));await rest(1200);
+ for(let i=0,from=performance.now();world?.scene===sc&&world?.mapId===map&&!sc.isDisposed&&i<sc.meshes.length;i++){
+  const mesh=sc.meshes[i];try{if(!mesh.isDisposed()&&drawable(mesh)&&!drawnReady(mesh)){await rest(50);from=performance.now();}}catch{/* it says so itself when it is drawn */}
+  if(performance.now()-from>3){await rest(16);from=performance.now();}
+ }
+}
 async function settleWorldBehindCover(maxMs=2500,travel=false){
  const sc=world?.scene;if(!sc||sc.isDisposed)return;const start=performance.now();let rendered=0,seen=0,clean=0;
  // 0.3 map travel: keep the arrival picture up (up to 3 s, opt-out via ?arrivaltextures=0)
@@ -358,8 +371,9 @@ async function settleWorldBehindCover(maxMs=2500,travel=false){
   // Something in the picture waits for a program: drawing it again and asking every mesh would tell the same, and takes the time the queue needs.
   const now=performance.now(),busy=building();if(busy)built+=now-at;at=now;if(busy){clean=0;seen=rendered;continue;}
   if(rendered===seen){try{sc.render();}catch{return;}}seen=rendered;
-  // (Whoever carries a number for each of his copies is drawn the instanced way though he has none, like the ground: the engine is told, else it asks for a program here that nobody draws with. Seen on a cold graphics chip, 2026-12-30.)
-  let pending=false;for(const mesh of sc.meshes){if(mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled()&&!mesh.isReady(true,!!mesh._userInstancedBuffersStorage&&mesh._internalAbstractMeshDataInfo?._actAsRegularMesh!==true)){pending=true;break;}}
+  // The first load stays for what is in the title's picture, a journey for all of the map: one may turn round at once.
+  const shown=travel||!world?.gameplayV03?null:pictureTest(sc);
+  let pending=false;for(const mesh of sc.meshes){if(!drawable(mesh)||shown&&!shown(mesh))continue;if(!withoutWaiting(engine,()=>drawnReady(mesh))&&!onlyLater(mesh)){pending=true;break;}}
   if(!pending&&waitTextures){
    const env=world?.environment;
    if((env?.highTexturePending??0)>0||env?.highTextureArrivalSettling===true)pending=true;
@@ -1565,7 +1579,10 @@ async function loadCharacter() {
     loadMark('load:player-shaders');loadingView.stage('effects',.8,1,loadingGeneration);
     // Keep the loading artwork through shader readiness and the first correctly
     // configured character/UI frame. Do not expose the legacy default scene.
-    assertFrameHealthy();applyAdaptiveShadows();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();const monstersPrep=preloadMapMonsters();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]);loadMark('load:effects-ready');await monstersPrep;loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
+    assertFrameHealthy();applyAdaptiveShadows();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();const monstersPrep=preloadMapMonsters();
+    // Coins, things that drop, the soft shadow under feet: nobody sees them before the menu, so nobody waits for them if the list of this start's programs says so (program-queue.js; without one as before).
+    const early=programQueueFor(engine)?.light===true,effects=withoutWaiting(engine,()=>Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]));
+    if(early)effects.catch(error=>console.warn('[start] effects',error));else await effects;loadMark('load:effects-ready');await monstersPrep;loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
     loadMark('load:scene-ready');
     assertFrameHealthy();applyRenderQuality();world.scene.render();ready=true;audio.setEnvironment(character);updateButtons();render(0);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -3270,7 +3287,7 @@ try {
         else{world.loadProbe?.stop();world.loadProbe=null;loadPhaseProbe?.stop('left');loadPhaseProbe=null;}
       },
       // The menu stands, or play has begun: what was needed until here is the list of the start, the rest is this map's.
-      startEnded:()=>{laterFiles?.open();if(programs?.stats.place?.startsWith('start'))setTimeout(()=>{if(!programs.stats.place?.startsWith('start'))return;void programs.settle();void programs.begin('map:'+world.mapId);},3000);},
+      startEnded:()=>{laterFiles?.open();if(programs?.stats.place?.startsWith('start'))programs.menu();if(!restAsked){restAsked=true;void askRestOfMap();}if(programs?.stats.place?.startsWith('start'))setTimeout(()=>{if(!programs.stats.place?.startsWith('start'))return;void programs.settle();void programs.begin('map:'+world.mapId);},3000);},
       loadTraceContext:()=>({...programReport(),titleProbe:world.loadProbe?.report()??null,loadProbe:loadPhaseProbe?.report()??null,scenery:sceneryLoadStats(),load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),ahead:{...aheadStats},manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
         webgl:engine?.webGLVersion??null,parallelShaderCompile:!!engine?.getCaps?.().parallelShaderCompile,antialias:engine?.getCreationOptions?.().antialias??null,
         playerTextures:playerTextureSelection,renderResolution:renderResolution(),longTasks:longTaskLog?.snapshot()??null,preparedShaders:engine?inspectPreparedEffects(engine):null,

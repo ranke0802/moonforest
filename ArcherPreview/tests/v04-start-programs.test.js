@@ -27,8 +27,11 @@ test('a start with its own list is handed nearly all of its programs ready, and 
  try{
   writeFileSync(join(home,'shipped-programs.js'),indexSource([['start@touch','start-touch.bin']]));const env={DEVICE:'touch',START_PROGRAMS:join(home,'shipped-programs.js')},first=await run(['--record','touch','--out',home],env);t.diagnostic(first.trim().split('\n').at(-1));
   const book=readPrograms(JSON.parse(gunzipSync(readFileSync(join(home,'programs/start-touch.bin'))))),pairs=Array.from({length:book.length},(_,i)=>book.pair(i)),is=word=>pairs.filter(([,f])=>f.includes('#define '+word));
-  assert.ok(book.length>=120,book.length+' programs');assert.equal(new Set(pairs.map(pair=>pair.join('\0'))).size,book.length);assert.equal(is('MOONFOREST_LOOK_GROUND').length,1,'the ground the start waits for');assert.equal(is('MOONFOREST_LOOK_PRINTS').length,0,'and not the one that nobody waits for');
-  const second=await run(['--trial','touch','--out',home],env);t.diagnostic(second.trim().split('\n').at(-1));const {asked,ahead,hits,dropped,twice}=JSON.parse(/^trial (.*)$/m.exec(second)[1]);
-  assert.equal(ahead,book.length,'all of it is handed over');assert.ok(hits>=.95*asked,`${hits} of ${asked}\n${second}`);assert.ok(dropped<=.05*ahead,dropped+' built for nothing');assert.equal(twice,0);
+  const later=pairs.filter((_,i)=>book.later(i)).length;assert.ok(book.length>=120,book.length+' programs');assert.equal(new Set(pairs.map(pair=>pair.join('\0'))).size,book.length);assert.equal(is('MOONFOREST_LOOK_GROUND').length,1,'the ground the start waits for');assert.equal(is('MOONFOREST_LOOK_PRINTS').length,0,'and not the one that nobody waits for');
+  // (on 2026-12-30 only 73 of 166 were ever drawn with before the menu)
+  assert.ok(later>=40&&later<book.length*.7,later+' of '+book.length+' for later');assert.ok(is('MOONFOREST_LOOK_GROUND').every(pair=>!book.later(pairs.indexOf(pair))),'the ground is seen');
+  const second=await run(['--trial','touch','--out',home],env);t.diagnostic(second.trim().split('\n').at(-1));const trial=JSON.parse(/^trial (.*)$/m.exec(second)[1]),wanted=trial.beforeMenu-trial.later;   // (what is asked for after the menu stands is nobody's list)
+  assert.equal(trial.ahead,book.length-later,'what is seen is handed over, all of it');assert.ok(trial.hits>=.93*wanted,`${trial.hits} of ${wanted}\n${second}`);assert.ok(trial.dropped<=.07*trial.ahead,trial.dropped+' built for nothing');assert.equal(trial.twice,0);
+  assert.ok(trial.later>=.8*later,trial.later+' asked for by who can do without waiting');assert.ok(trial.atOnce<=4,trial.atOnce+' that the menu needed all the same');
  }finally{rmSync(home,{recursive:true,force:true});}
 });
