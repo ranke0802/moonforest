@@ -11,8 +11,6 @@ import {caveSafeCameraRadius} from '../witch-cave-camera.js';
 import {ELENA_SIZE} from '../elena-spec.js';
 import {createElenaDomain,DOMAIN_CRACK_SECONDS} from './elena-domain.js';
 import {createCaveDungeon} from './cave-dungeon.js';
-import {createCaveGate} from './cave-gate.js';
-import {createCaveDoors} from './cave-new/doors.js';
 import {createCinemaFrame} from './elena-cinema.js';
 import {playElenaSfx} from './elena-sfx.js';
 import {reducedMotion} from './accessibility.js';
@@ -421,9 +419,11 @@ export function createCavePreviewController({doc,view,root,battle,combatFeel=nul
    dungeon=createCaveDungeon({api,hud:null,t,storage:()=>null,touch:!!api.world?.touchDevice,doc,onModalChange:open=>api.input?.setSuspended?.(open)});
    dungeon.bind(null,true);
    // The new cave's back stair is barred (cave-gate.js): in the game the story brings the iron, here nobody else would, and the frame stood empty (seen by the author's review page, 2026-12-30).
-   gate?.dispose?.();gate=CAVE_NEW?createCaveGate({api,hud:{},t,storage:()=>null,touch:!!api.world?.touchDevice}):null;gate?.bind(null,true);
+   // (Gate and doors come with the story's files: fetched here, never with the first load.)
+   const [iron,rows]=CAVE_NEW?await Promise.all([import('./cave-gate.js'),import('./cave-new/doors.js')]):[null,null];if(disposed)return false;if(serial!==runSerial)return true;
+   gate?.dispose?.();gate=iron?iron.createCaveGate({api,hud:{},t,storage:()=>null,touch:!!api.world?.touchDevice}):null;gate?.bind(null,true);
    // And its rows of crystals (doors.js): they stop her here as they do in the game. The fall of rock before the dawn gap is gone, so that one can walk out there.
-   doors?.dispose?.();doors=CAVE_NEW?createCaveDoors({api,hud:{},t,storage:()=>null}):null;doors?.bind(null,true);
+   doors?.dispose?.();doors=rows?rows.createCaveDoors({api,hud:{},t,storage:()=>null}):null;doors?.bind(null,true);
   }
   mountBanner();
   return true;
