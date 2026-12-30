@@ -239,7 +239,7 @@ export const ACT1=Object.freeze({
  // The first time they ride together (user 2026-12-28). Until then it was in E25, for the herbs.
  'c2-horse-call':[
   {set:"roadside",cam:"two"},
-  ["요아힘",0,"숲까지는 말을 타고 가시죠. 휘파람을 불면 옵니다.","Let’s ride to the forest. The horse comes when I whistle.","森までは馬で行きましょう。口笛を吹けば来ます。","去林子就骑马吧。一吹口哨它就来。","Ta cưỡi ngựa đến rừng nhé. Tôi huýt sáo là nó tới."],
+  ["요아힘",0,"숲까지는 말을 타고 가시죠. 발탄 스승님이 키우신 말인데, 휘파람을 불면 옵니다.","Let’s ride to the forest. My master Valtan raised the horse, and he comes when I whistle.","森までは馬で行きましょう。師匠のヴァルタンさんが育てた馬で、口笛を吹けば来ます。","去林子就骑马吧。是瓦尔坦师父养大的马，一吹口哨就来。","Ta cưỡi ngựa đến rừng nhé. Ngựa thầy Valtan nuôi lớn đấy, tôi huýt sáo là nó tới."],
   {e:{face:"surprised"}},
   ["엘레나",1,"…둘이서요?","…The two of us?","…二人で、ですか？","……两个人一起？","…Hai người ạ?"],
   {cam:"j",j:{face:"shy"}},
