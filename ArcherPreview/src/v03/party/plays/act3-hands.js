@@ -8,7 +8,7 @@ import {wristThere} from './wrist-there.js';
 // the two backs touch.
 export const WRIST=Object.freeze({e:Object.freeze([.262,.888,.012]),j:Object.freeze([0,.930,.020]),between:.1035});
 // Seconds of the picture: when his hand sets out, when it is there, how long it stays, how long it takes back; apart, back: metres between touching and where it begins and ends.
-export const TOUCH=Object.freeze({from:1.1,there:2.5,stays:1.9,gone:1.5,apart:.030,back:.009});
+export const TOUCH=Object.freeze({from:.8,there:1.9,stays:1.9,gone:1.5,apart:.030,back:.009});
 const PAIR=Object.freeze(['e','j']),HELD=Object.freeze({look:false,breath:.06}),ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v);
 /** Metres his hand is from hers, at `t` seconds. */
 export const apartAt=t=>{const {from,there,stays,gone,apart,back}=TOUCH,leave=there+stays;return t<leave?apart*(1-ease((t-from)/(there-from))):back*ease((t-leave)/gone);};

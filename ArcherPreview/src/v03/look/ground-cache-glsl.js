@@ -3,8 +3,11 @@
 //   - what changes slowly over metres is worked out at the corners of the net: the clouds' shadow, the air before the place, the light of the sky, how far off it is, the light through the blades, and where each picture is read
 //   - road, leaves, bank, rock, snow, rain, prints: each only where it lies; of two copies of a paint the second only where they meet (lgTwo); no turf or earth where pebbles cover it
 //   - colours are counted in half floats (mediump): twice as many of them in the time of one, on a phone
-// Measured on the real plains, both programs side by side: 1,380 -> 495 sums a dot on the road, 1,340 -> 345 in the meadow, 1,890 -> 800 in snow; reads of pictures 24 -> 19, 18 -> 14, at the stream 24 -> 16. The pictures are .1 to .6 of 255 apart on the
-// average, 99 dots of 100 less than 6. ?ground-cache=0 has the full program.
+// Counted on the real plains, both programs side by side: 1,380 -> 511 sums a dot on the road, 1,340 -> 360 in the meadow, 1,886 -> 812 in snow; in groups of 128 dots, as a chip works, 1,427 -> 610, 1,365 -> 396, 1,961 -> 972. Readings of pictures (in the
+// phone's 810 x 1463): 24 -> 19, 18 -> 14, at the stream 24 -> 16. COUNTED, not timed: no phone and no graphics chip had measured it when this was written (19:40); a graphics library on the processor, which goes through every branch always, takes as long for
+// the one as for the other.
+// The pictures: fourteen situations (road, feet, flat look, meadow, slope, stream, rain, snow, a dusting, evening, night, prints, a tree gone) are .1 to .5 of 255 apart on the average, 99 dots of 100 no more than 6. Where a chip takes the size of a reading from
+// neighbouring dots the full program has thin lines at the seams of its two copies (lgTap); this one has none, and there the two are up to 1.4 apart. ?ground-cache=0 has the full program.
 // Why no kept picture of the ground: the paint has 213 dots a metre, a dot of the phone at her feet covers three millimetres and thirty on a hill sixty metres off. A map round her that is sharp enough for that has 300 MB; one of 16 MB was built and measured:
 // good near by, but it blurred every hill, and the reads it saved were not what cost.
 // Whoever changes something in GROUND_BODY (ground-glsl.js) has to change it here as well, and then write down FULL anew (tests/v04-look-ground-lean.test.js says so and gives the new number).
@@ -33,10 +36,11 @@ mediump vec3 lgShowOf(mediump vec3 c){mediump float k=lkOut.y,e=lkOut.x;c=min(po
 mediump float lgPower(mediump float x){return pow(max(x,0.),2.2);}
 // Two copies of a layer pushed apart (lgTap), and both read only where they really meet: over a stride or two near by, from twelve metres on over less and less, past twenty-four over a hand's breadth (seam: 1 .. .1).
 // A cut between two pieces of the same paint is not seen there, and nearly every dot reads one instead of two.
+// The even copies are one reading, the odd ones the other: so each goes on to its next copy just where it does not count, and neighbouring dots never read far apart (some chips take the size of a reading from the neighbours: there would be a line).
 mediump vec4 lgTwo(highp float layer,highp vec2 uv,highp vec2 dx,highp vec2 dy,highp float slow,mediump float seam){
- highp float k=slow*9.,i=floor(k);mediump float q=k-i-.5;bool next=q>0.;q=abs(q);highp vec2 a=uv+vec2(.371,.713)*(next?i+1.:i);
- mediump vec4 A=textureGrad(lgLayers,vec3(a,layer),dx,dy);if(q>.31*seam)return A;
- mediump vec4 B=textureGrad(lgLayers,vec3(next?a-vec2(.371,.713):a+vec2(.371,.713),layer),dx,dy);return mix(A,B,lgStep3(((B.x-A.x)*.35-q/seam)*2.272727+.5));
+ highp float k=slow*9.,i=floor(k),two=floor(k*.5)*2.;mediump float q=k-i-.5;bool odd=i>two;highp vec2 a=uv+vec2(.371,.713)*(odd?two+2.:two),b=uv+vec2(.371,.713)*(two+1.);if(odd)q=-q;
+ mediump vec4 A=vec4(0.),B=vec4(0.);mediump float most=.31*seam;if(q<most)A=textureGrad(lgLayers,vec3(a,layer),dx,dy);if(q>-most)B=textureGrad(lgLayers,vec3(b,layer),dx,dy);
+ return q<=-most?A:q>=most?B:mix(A,B,lgStep3(((B.x-A.x)*.35+q/seam)*2.272727+.5));
 }
 `;
 export const LEAN_VERTEX_DEFINITIONS=`

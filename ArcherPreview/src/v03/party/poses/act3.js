@@ -22,6 +22,8 @@ export const ACT3_POSES=Object.freeze({
  // Side by side before the road (c2-promise): the arm between the two hangs at ease, its hand where the play has it (plays/act3-hands.js), fingers down, thumb ahead. The rest is their own standing.
  besideHim:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-1,-.02,-.17],[-1,.14,-.05])),reach:'play',points:both(null,[-1,.10,-.26]),thumbs:both(null,[0,1,0])}),
  besideHer:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[-1,-.03,.20],[-1,.15,.02])),reach:'play',points:both([-1,.12,.34],null),thumbs:both([0,1,0],null)}),
+ // The same without the sword at his hip: seen from close behind, its sheath lay slanting before the two hands (author's PC, 2026-12-30).
+ besideHerBare:Object.freeze({unarmed:true,clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[-1,-.03,.20],[-1,.15,.02])),reach:'play',points:both([-1,.12,.34],null),thumbs:both([0,1,0],null)}),
  // The inside of her left wrist held up before her: that is where she tries the water now (c2-water).
  wristUp:Object.freeze({clip:'Idle_Stand',rest:null,seconds:.7,chains:L(limb('Left','arm',[-.90,.44,.12],[.42,1,-.34])),hands:wrists([-58,-12,0],null)}),
  // Halian behind Joachim's back (c2-dart): the short pipe in his fist at his thigh; then the fist before his mouth, the forearm upright, the thumb's side to his face (plays/act3-dart.js); the arm's own lines are those it ends in there, so that nothing jumps when the hand is let go again.
