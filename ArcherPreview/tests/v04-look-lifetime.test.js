@@ -22,7 +22,8 @@ function world(){
  const placements=[];for(let i=0;i<60;i++)placements.push({id:'t'+i,asset:i%3?'tree-01-round-oak':'rock-01-mossy-boulder',x:(i%8)*9-32,z:Math.floor(i/8)*9-32,scale:1,yaw:i,kind:i%3?'tree':'rock'});
  const map={mapId:'great-plains',scene,camera,placements,terrain:{size:160,subdivisions:80,heightAt:(x,z)=>Math.sin(x*.1)*Math.cos(z*.1)},lighting:{key:{direction:new Vector3(.65,-1,-.45),shadowFrustumSize:56},focus:new Vector3()}};return {engine,scene,camera,map};
 }
-const count=s=>({meshes:s.meshes.length,materials:s.materials.length,textures:s.textures.length,passes:s.cameras[0]._postProcesses.filter(Boolean).length,nodes:s.transformNodes.length,gone:s.onDisposeObservable.observers.length,before:s.onBeforeRenderObservable.observers.length});
+const left=o=>o.observers.filter(x=>!x._willBeUnregistered).length;   // Babylon takes them out at the end of the turn
+const count=s=>({meshes:s.meshes.length,materials:s.materials.length,textures:s.textures.length,passes:s.cameras[0]._postProcesses.filter(Boolean).length,nodes:s.transformNodes.length,gone:left(s.onDisposeObservable),before:left(s.onBeforeRenderObservable)});
 const PARTS=[{name:'sky-beams',create:createBeams}];
 
 test('four times on and off, and through four maps: the scene is as it was',async()=>{
@@ -45,6 +46,18 @@ test('the season turns while one stands on the map: every part is told once and 
  const parts=[{name:'grass',create(ctx){made.push(ctx.season);return {season:name=>told.push(name),dispose(){}};}},{name:'stones',create:()=>({dispose(){}})}],look=createLook({scene,engine,camera,map,parts,season:()=>season});
  look.mapChanged();look.update(1.1);assert.deepEqual(told,[]);season='autumn';for(let i=0;i<4;i++)look.update(.6);assert.deepEqual(told,['autumn']);assert.equal(look.ctx.season,'autumn');assert.deepEqual(made,['summer']);look.dispose();disposeLook();engine.dispose();
 });
+test('light, air and blur have the eye the picture is drawn with: after a cut nothing is smeared and the air is that of the new place',()=>{
+ setupLook({store:store(),search:''});const {engine,scene,camera,map}=world(),look=createLook({scene,engine,camera,map,parts:[]}),draw=()=>scene.onBeforeRenderObservable.notifyObservers(scene),{numbers,state}=look.final,eye=look.ctx.light.uniforms.lkEye;look.mapChanged();
+ // running: 7 m a second and turning
+ for(let i=0;i<40;i++){look.update(1/60);camera.target.x+=7/60;camera.alpha+=.05;draw();}assert.ok(state.blur>.5,'blur '+state.blur);assert.ok(Math.abs(numbers.turn[0])>0);
+ // the frame is told, then the story cuts to another place
+ look.update(1/60);camera.target.set(60,1.3,-20);camera.alpha+=2;draw();assert.equal(state.blur,0);assert.deepEqual([...numbers.turn.slice(0,2),...numbers.going.slice(0,3),numbers.share[2]],[0,0,0,0,0,0]);
+ camera.getViewMatrix();assert.ok(Math.abs(eye.x-camera.globalPosition.x)<1e-6&&Math.abs(eye.z-camera.globalPosition.z)<1e-6&&eye.x>40,'the air of the new place');
+ // a small cut at ten pictures a second is a cut too
+ for(let i=0;i<8;i++){look.update(.1);camera.target.x+=.6;draw();}look.update(.1);camera.target.x+=3;draw();assert.equal(numbers.share[2],0);
+ // pictures without a told frame (a menu lies over the game): the blur goes, nothing breaks
+ for(let i=0;i<40;i++){look.update(1/60);camera.target.x+=9/60;draw();}assert.ok(numbers.share[2]>.3);for(let i=0;i<12;i++)draw();assert.ok(numbers.share[2]<.01);look.dispose();disposeLook();engine.dispose();
+});
 test('what is kept from map to map goes when a map comes that wears none of it, and with the look',()=>{
  setupLook({store:store(),search:''});const {engine,scene,camera,map}=world();let gone=0;
  const parts=[{name:'trees',maps:['great-plains','village'],create:()=>({show(){},dispose(){}}),drop:()=>gone++}],look=createLook({scene,engine,camera,map,parts});
@@ -66,7 +79,7 @@ test('the moon comes down in the cave where its three cones stood, and gives the
 });
 test('the light that turns with the picture quality lays the shade anew, and nothing else does',()=>{
  setupLook({store:store(),search:''});const {engine,scene,camera,map}=world(),look=createLook({scene,engine,camera,map,parts:[]});look.mapChanged();let laid=0;const spots=look.ctx.shade;look.update(.016);
- const mesh=scene.getMeshByName('look-shade-crowns'),put=mesh.thinInstanceSetBuffer;mesh.thinInstanceSetBuffer=function(kind,...rest){if(kind==='field')laid++;return put.call(this,kind,...rest);};
+ const mesh=scene.getMeshByName('look-shade-crowns'),put=mesh.thinInstanceSetBuffer;mesh.thinInstanceSetBuffer=function(kind,...rest){if(kind==='field')laid++;return put.call(this,kind,...rest);};const renew=mesh.thinInstanceBufferUpdated;mesh.thinInstanceBufferUpdated=function(kind){if(kind==='field')laid++;return renew.call(this,kind);};
  for(let i=0;i<20;i++)look.update(.016);assert.equal(laid,0);map.lighting.key.direction=new Vector3(.4,-1,.3);for(let i=0;i<5;i++)look.update(.016);assert.equal(laid,1);
  assert.ok(Math.abs(look.ctx.sun.toward.length()-1)<1e-6&&look.ctx.sun.toward.x<0);assert.ok(spots.count>0);look.dispose();disposeLook();engine.dispose();
 });

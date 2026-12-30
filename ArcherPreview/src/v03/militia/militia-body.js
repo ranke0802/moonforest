@@ -7,6 +7,7 @@
 //  - Ringing, reaching for the rack, reeling, down on a knee, and the hurt side held while a wound heals: limb directions
 //    (party-poses.js createActorPose).
 // One per villager and map visit; allocation only when it is made and when a pose is new.
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createPoseMemory,createRetarget,readPose,readRig} from '../party/party-rig.js';
 import {createActorPose} from '../party/party-poses.js';
@@ -114,8 +115,11 @@ export function createMilitiaBody({drill,root,asset,height=1.75,grip:own=null}){
  const grasp=['left','right'].flatMap(side=>Object.entries(own?.[side]?.fingers??{}).map(([name,q])=>[rig.joint((side==='left'?'Left':'Right')+'Hand'+name)?.node,Quaternion.FromArray(q)])).filter(row=>row[0]);
  if(lines[1]){Quaternion.FromUnitVectorsToRef(blade,lines[1].along,turn0);knuckles.applyRotationQuaternionInPlace(turn0);if(roll)knuckles.applyRotationQuaternionInPlace(Quaternion.RotationAxis(lines[1].along,-roll));}
  const hilt=lines[1]?.along??blade,hollow=lines[1]?.at??palm,rightTo=hand.carry&&lines[1]?{at:lines[1].at.scale(hipS/hipT).applyRotationQuaternionInPlace(hand.carry),along:lines[1].along.clone().applyRotationQuaternionInPlace(hand.carry)}:null,leftCarry=rig.joint('LeftHand')?.carry,through=lines[0]&&leftCarry?{at:lines[0].at.scale(hipS/hipT).applyRotationQuaternionInPlace(leftCarry),along:lines[0].along.clone().applyRotationQuaternionInPlace(leftCarry)}:null,held=new Vector3(),grip=new Vector3(),mark=new Vector3(),lies=new Vector3(),onto=new Quaternion(),mine=new Quaternion();
+ // What he holds turns about its own line in his fists where the cut says so (party-strokes.js edge: in Alber a sword stands on its true edge, not on its flat; 2026-12-30). A pole does not.
+ const fist=hand.node.getChildren(node=>node.name==='v04-fist')[0]??new TransformNode('v04-fist',hand.node.getScene());fist.parent=hand.node;fist.rotationQuaternion??=new Quaternion();let edge=0,edgeFrom=0;
+ function turnFist(to){if(to===edge)return;edge=to;Quaternion.RotationAxisToRef(hilt,to,fist.rotationQuaternion);hollow.rotateByQuaternionToRef(fist.rotationQuaternion,fist.position);hollow.subtractToRef(fist.position,fist.position);fist.position.scaleInPlace(unit(hand));fist.markAsDirty();}
  const seats={
-  hand:spec=>({node:hand.node,...seatOf(spec,hilt,knuckles,hollow,unit(hand))}),
+  hand:spec=>({node:fist,...seatOf(spec,hilt,knuckles,hollow,unit(hand))}),
   // At the left hip: along the blade, and its edge ahead and down. sway: how it swings on its loops (militia.js).
   hip:(spec,{grip,back:aback,out})=>{const a=aback*Math.PI/180,o=out*Math.PI/180,axis=new Vector3(left*Math.sin(o),-Math.cos(a)*Math.cos(o),-ahead*Math.sin(a)*Math.cos(o)),edge=new Vector3(0,-Math.sin(a),ahead*Math.cos(a));
    return {node:hips.node,...seatOf(spec,inside(hips,axis),inside(hips,edge),inside(hips,new Vector3(left*grip[2],grip[0],ahead*grip[1])),unit(hips))};},
@@ -136,8 +140,8 @@ export function createMilitiaBody({drill,root,asset,height=1.75,grip:own=null}){
   draw(what,dt){
    clock+=dt;const next=what.pose?what.pose:what.stroke||what.arms?'arms':'';
    // A cut begins and ends elsewhere than in the guard: its first and last frame turned an arm by up to 170 degrees at once (measured 2026-12-26).
-   const swung=next==='arms'?what.stroke??null:null;if(next===mode&&swung!==cut&&known){const was=from;from=last;last=was;fade=full=swung?SWUNG.into:SWUNG.back;}cut=swung;
-   if(next!==mode){if(known){const was=from;from=last;last=was;fade=full=FADE;}if(what.pose||poses[mode])actor.set(what.pose?poses[what.pose]:null);mode=next;}
+   const swung=next==='arms'?what.stroke??null:null;if(next===mode&&swung!==cut&&known){const was=from;from=last;last=was;fade=full=swung?SWUNG.into:SWUNG.back;edgeFrom=edge;}cut=swung;
+   if(next!==mode){if(known){const was=from;from=last;last=was;fade=full=FADE;edgeFrom=edge;}if(what.pose||poses[mode])actor.set(what.pose?poses[what.pose]:null);mode=next;}
    raise=0;
    if(what.pose)raise=actor.apply(dt,{facing:what.yaw,seconds:what.pose==='reel'?.12:.24,reach:what.reach??null});
    else if(next){
@@ -150,6 +154,7 @@ export function createMilitiaBody({drill,root,asset,height=1.75,grip:own=null}){
     else knees.apply(1,KNEES);
    }else moving=0;
    if(fade>0){fade=Math.max(0,fade-dt);from.blend(ease(fade/full));}
+   {const to=lead?0:swung?.edge?.(what.at)??0,by=edgeFrom-to;turnFist(fade>0?to+(by-2*Math.PI*Math.round(by/(2*Math.PI)))*ease(fade/full):to);}
    last.store();known=true;if(raise)root.position.y+=raise;
    return mode!=='';
   },

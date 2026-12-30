@@ -109,6 +109,8 @@ const WEATHER_TARGETS=Object.freeze({
   cloudy:Object.freeze({cloud:0.46,rain:0,fog:0}),
   fog:Object.freeze({cloud:0.55,rain:0,fog:1}),
   rain:Object.freeze({cloud:0.74,rain:1,fog:0}),
+  // Never rolled: it is what rain is in winter (world.winter, set by v03/look), and what the player may ask for. Drawn by v03/look/sky-snow.js.
+  snow:Object.freeze({cloud:0.56,rain:0,fog:0,snow:1}),
 });
 
 export function readRemasterPrefs(storage){
@@ -495,6 +497,7 @@ const CHIP_ICONS=Object.freeze({
   cloudy:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 12.2a3 3 0 0 1-.4-6 4 4 0 0 1 7.6.9 2.6 2.6 0 0 1-.2 5.1Z"/></svg>',
   fog:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 8.8a2.7 2.7 0 0 1-.4-5.4 3.6 3.6 0 0 1 6.9.8 2.3 2.3 0 0 1-.2 4.6Z"/><path d="M2.5 11.2h11M4 13.6h8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>',
   rain:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 9.3a3 3 0 0 1-.4-6 4 4 0 0 1 7.6.9 2.6 2.6 0 0 1-.2 5.1Z"/><path d="M5.1 11.3 4.2 14M8.2 11.3 7.3 14M11.2 11.3l-.9 2.7" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>',
+  snow:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 9.3a3 3 0 0 1-.4-6 4 4 0 0 1 7.6.9 2.6 2.6 0 0 1-.2 5.1Z"/><path d="M4.6 11.6v0M8 11.6v0M11.4 11.6v0M6.3 13.9v0M9.7 13.9v0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   cave:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5 3.6 6.2A4.6 4.6 0 0 1 8 2.8a4.6 4.6 0 0 1 4.4 3.4L14 13.5h-3.4l-.8-3.8a1.9 1.9 0 0 0-3.6 0l-.8 3.8Z"/></svg>',
 });
 
@@ -637,14 +640,14 @@ export function createV03Remaster({
     // How long a change of weather takes, and how dark it gets before rain (0: as that weather has it).
     blend:WEATHER_BLEND_SECONDS,cloudTo:0,
     // How wet everything still is from the last rain (1: it rains or has just stopped), and where the sun falls first ({x,z}, a told scene's) or null.
-    wet:0,sunAt:null,
+    wet:0,sunAt:null,snow:0,
   };
   const timeFixed=()=>prefs.time!=='auto'&&!clock.held;
   function loadClockFromStorage(){
     clock.hour=V03_START_HOUR;
     clock.autoWeather='clear';
     clock.weatherLeft=1.5+Math.max(0,Math.min(1,Number(random?.())||0))*1.0; // ~45..75s until first random weather shift
-    clock.cloud=0;clock.rain=0;clock.fog=0;
+    clock.cloud=0;clock.rain=0;clock.fog=0;clock.snow=0;
     clock.refreshTimer=0;
     clock.saveTimer=CLOCK_SAVE_SECONDS;
     try{
@@ -690,6 +693,8 @@ export function createV03Remaster({
     if(chip.parentNode!==host)host.append(chip);
   }
 
+  // The hour the light is taken from: in winter (world.winter) the sun comes half an hour later and goes half an hour sooner, the clock stays what it is.
+  function litHour(){const h=effectiveHour();return world?.winter===true?Math.max(0,Math.min(23.99,12+(h-12)*1.09)):h;}
   function effectiveHour(){
     if(!timeFixed())return clock.hour;
     if(prefs.time==='morning')return TIME_REMASTER_OVERRIDES.morning.hour;
@@ -701,13 +706,13 @@ export function createV03Remaster({
   function weatherSetting(){
     if(clock.told)return 'auto';
     const raw=getWeather?.();
-    if(raw==='auto'||V03_WEATHERS.includes(raw))return raw;
+    if(raw==='auto'||raw==='snow'||V03_WEATHERS.includes(raw))return raw;
     return 'auto';
   }
 
   function activeWeather(){
     const setting=weatherSetting();
-    return setting==='auto'?clock.autoWeather:setting;
+    return setting!=='auto'?setting:clock.autoWeather==='rain'&&world?.winter===true?'snow':clock.autoWeather;
   }
 
   function syncWeatherBlends(instant){
@@ -717,6 +722,7 @@ export function createV03Remaster({
       clock.cloud=Math.max(tgt.cloud,clock.cloudTo);
       clock.rain=tgt.rain;
       clock.fog=tgt.fog;
+      clock.snow=tgt.snow??0;
     }
     return tgt;
   }
@@ -818,7 +824,7 @@ export function createV03Remaster({
     const weather=activeWeather();
     if(instantWeather||setting!=='auto')syncWeatherBlends(true);
     const active=prefs.enabled===true;
-    const h=effectiveHour();
+    const h=litHour();
     const phase=timePhaseForHour(h);
     const preset=!timeFixed()
       ?sampleDayPalette(h,mapId,sampleBuf)
@@ -836,6 +842,7 @@ export function createV03Remaster({
     state.weatherSetting=setting;
     state.weatherMode=weather;
     state.rainIntensity=cave?0:clock.rain;
+    state.snowIntensity=cave?0:clock.snow;
     state.fogIntensity=cave?0:clock.fog;
     state.cloudIntensity=cave?0:clock.cloud;
     // The sun on what the rain has left behind, 0..1 (nature-weather.js): none while it falls or the sky is shut, and it dries.
@@ -1097,12 +1104,13 @@ export function createV03Remaster({
         clock.autoWeather=rolled.weather;
         clock.weatherLeft=rolled.hours;
       }
-      const tgt=WEATHER_TARGETS[clock.autoWeather]??WEATHER_TARGETS.clear;
+      const tgt=WEATHER_TARGETS[activeWeather()]??WEATHER_TARGETS.clear;
       const step=dt/clock.blend;
       const ease=(cur,dst)=>cur<dst?Math.min(dst,cur+step):Math.max(dst,cur-step);
       clock.cloud=ease(clock.cloud,Math.max(tgt.cloud,clock.cloudTo));
       clock.rain=ease(clock.rain,tgt.rain);
       clock.fog=ease(clock.fog,tgt.fog);
+      clock.snow=ease(clock.snow,tgt.snow??0);
     }
     clock.wet=clock.rain>.5?1:Math.max(0,clock.wet-dt/DRY_SECONDS);if(clock.wet<=0)clock.sunAt=null;
     clock.refreshTimer-=dt;
@@ -1220,7 +1228,7 @@ export function createV03Remaster({
     // seconds: how long it takes to come. cloud: how dark the sky gets meanwhile (0..1), where that weather alone is lighter.
     // sun: where the first sun falls as it clears ({x,z}).
     setAutoWeather(weather,hours=2.5,{instant=false,seconds=WEATHER_BLEND_SECONDS,cloud=0,sun=null}={}){
-      if(!V03_WEATHERS.includes(weather))return false;if(sun)clock.sunAt=sun;
+      if(weather!=='snow'&&!V03_WEATHERS.includes(weather))return false;if(sun)clock.sunAt=sun;
       clock.blend=Math.max(.5,seconds);clock.cloudTo=cloud;
       clock.autoWeather=weather;
       clock.weatherLeft=Math.max(0.2,Number(hours)||2.5);

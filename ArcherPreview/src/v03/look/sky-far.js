@@ -1,6 +1,6 @@
 // The painted distance in the air of the hour (0.4, 2026-12-30; the author: "멀리 보이는 풍경이 원화라 안개처리가 적용이 안되는거 같음. 원경도 자연스럽게 처리 해줄 수 있을까?").
 // Mountains and far wood are two paintings on rings round the land (mountain-backdrop.js). Until now each got one tint and one haze for all of it: in rain the wood stood in warm sunlight behind rocks that the air had already taken.
-// Now every place of a painting knows how far away it is. scripts/look/paint_far.py has read that out of the paintings themselves (how much air the painter laid over it: look-r1/far-air.webp). Here
+// Now every place of a painting knows how far away it is. scripts/look/paint_far.py has read that out of the paintings themselves (how much air the painter laid over it: look/files/far-air.webp). Here
 //   1. the painter's air is taken off, 2. what is left is lit by the same sun and sky as ground and trees (sky-light.js): in rain without any sun, in the evening only the tops, at night blue,
 //   3. the air of this hour is laid over it for the way it really is: 84 to 142 m to the first trees, some kilometres to the peaks; more at the foot than at the top; mist on the ground and moving veils in rain.
 // So contrast and colour fall from near to far in every weather. At noon under a clear sky it looks as it was painted.
@@ -25,9 +25,13 @@ vec3 lkPainted(vec3 srgb,float air,float v,float kind,vec3 r,float d,float n,vec
  if(kind>.5)J*=lkSkyZ.w>0.?mix(vec3(1.),vec3(1.26,.94,.62),lkSkyZ.w):mix(vec3(1.),vec3(.96,1.05,.90),-lkSkyZ.w);
  // which of it the painter saw in the sun; now as much of it as the sun of this hour reaches: low, it leaves the foot of the wood in the shade
  float l=dot(J,L),s0=mix(smoothstep(.12,.55,l)*.45,smoothstep(.05,.26,l),kind),s=s0*(1.-low*(1.-smoothstep(.30,.62,v)))*lkClouds(at);
+ // winter: the broad leaves are gone, grey-brown twigs stand there with the dark of the firs between them
+ if(kind>.5&&lkSnow.z>0.)J=mix(J,vec3(.255,.232,.222)*(.45+2.3*l),lkSnow.z*.74*smoothstep(.02,.10,l));
  vec3 sky=lkSkyA.rgb+lkSkyY.rgb*.45,c=J*(lkSun.rgb*s+sky)/(vec3(.870,.551,.256)*s0+vec3(.419,.545,.630));
  c=mix(c,dot(c,L)*vec3(.62,.95,1.75),.55*night)*(1.-.5*night);
  if(kind>.5)c=mix(c,vec3(.10,.165,.045)*(lkSun.rgb*.7+sky),smoothstep(.40,.24,v)*.55);
+ // snow lies on whatever looks up, that is where the painter had his lights, and on the fields at the foot of wood and mountains
+ if(lkSnow.x>0.){float top=kind>.5?max(smoothstep(.07,.26,l)*.78,smoothstep(.36,.22,v)*.94):smoothstep(.10,.36,l+(n-.5)*.10)*.93;c=mix(c,vec3(.80,.845,.90)*(lkSun.rgb*(.12+.88*s)+lkSky(vec3(0.,1.,0.)))*(1.-.35*night),smoothstep(0.,.40,lkSnow.x)*top);}
  // the way to it, and the air of this hour on that way beyond what noon has (that is in the painting)
  float D=mix(320.*exp(3.2*(1.-air)),d+160.*(1.-air),kind),k=D-lkAirAt.y,q=r.y*lkGlow.w*k,p=r.y*.034*k;
  float x=clamp(lkFar.w*k*(abs(q)<.002?1.:(1.-exp(-q))/q)-mix(.45,.35,kind)*.0019*k*(abs(p)<.002?1.:(1.-exp(-p))/p),-.4,1.5)+.5*night*kind;

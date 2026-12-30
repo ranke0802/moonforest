@@ -8,11 +8,13 @@ import '../../src/still-pose-skip.js';
 import {VillageGroundShade,applyVillageToon} from '../../src/village-toon.js';
 import {prepareVillageInstancing} from '../../src/village-instancing.js';
 import {prepareTreeOcclusion} from '../../src/tree-occlusion.js';
-import {installVillageShadowFade} from '../../src/village-shadow-fade.js';
+import {installVillageShadowFade,prepareShadowFade} from '../../src/village-shadow-fade.js';
+import {installShadowReadyCache} from '../../src/shadow-ready-cache.js';
+import {isolateCachedVertexArrays} from '../../src/static-shadow-cache.js';
 import {attachCharacterOutlines} from '../../src/character-outlines.js';
 import {applyNpcLook} from '../../src/npc-look.js';
 
-export async function createYard({scenery=9,people=4,each=5,frames=45,recoverContext=true,dress=null}={}){
+export async function createYard({scenery=9,people=4,each=5,frames=45,recoverContext=true,dress=null,gloom=false}={}){
  const ledger=createLedger(),gl=createStandIn(ledger);
  const heard={},canvas=gl.canvas={width:780,height:360,clientWidth:780,clientHeight:360,getContext:()=>gl,addEventListener(name,f){(heard[name]??=[]).push(f);},removeEventListener(){},getBoundingClientRect:()=>({left:0,top:0,width:780,height:360})};
  const engine=new Engine(canvas,true,{stencil:true,loseContextOnDispose:false}),scene=new Scene(engine);engine.getCaps().parallelShaderCompile=undefined;
@@ -58,6 +60,26 @@ export async function createYard({scenery=9,people=4,each=5,frames=45,recoverCon
   const asset={meshes:[...meshes]};attachCharacterOutlines(asset,'goblin',{skipBoneProof:true});applyNpcLook(asset,{toon:true,outline:true,outlinePixels:.6,interior:false,brightness:1.1},{root});
   crowd.push({root,skeleton,joints,meshes,asset});
  }
+ // Whatever else throws a shadow in the game: leaves cut out of a picture, seen from both sides, one by one and as instances; a row of thin instances; a thing turned
+ // inside out, one drawn out of shape; and the second map, that of the still things, drawn only now and then (static-shadow-cache.js).
+ const dim=gloom?{leaves:[],odd:[],still:null}:null;
+ if(gloom){
+  // The box of the light has a fixed width, as in the game.
+  key.shadowFrustumSize=40;
+  const leaf=new PBRMaterial('leaf-paint',scene);leaf.albedoTexture=tex(44);leaf.albedoTexture.hasAlpha=true;leaf.transparencyMode=1;leaf.alphaCutOff=.4;leaf.metallic=0;leaf.roughness=1;leaf.backFaceCulling=false;
+  const twig=MeshBuilder.CreatePlane('twig',{size:1},scene);twig.material=leaf;twig.position.set(2,2,2);applyVillageToon([twig],lighting);shadows.addShadowCaster(twig,false);dim.leaves.push(twig);
+  const bough=MeshBuilder.CreatePlane('bough',{size:1.4},scene);bough.material=leaf;bough.isVisible=false;prepareVillageInstancing([bough],{recoverContext});applyVillageToon([bough],lighting);sources.push(bough);
+  for(let k=0;k<5;k++){const one=bough.createInstance('bough-'+k);one.position.set(k*2-4,2.5,3);one.instancedBuffers.villageShadowFade=1;instances.push(one);shadows.addShadowCaster(one,false);dim.leaves.push(one);}
+  const plain=new PBRMaterial('odd-paint',scene);plain.metallic=0;plain.roughness=1;
+  const row=MeshBuilder.CreateBox('row',{size:.3},scene);row.material=plain;row.thinInstanceAdd([0,1,2].map(k=>Matrix.Translation(k-1,.2,-3)));const turned=MeshBuilder.CreateBox('turned',{size:.8},scene);turned.material=plain;turned.position.set(-3,.5,-3);turned.scaling.x=-1;
+  const drawn=MeshBuilder.CreateBox('drawn',{size:.6},scene);drawn.material=plain;drawn.position.set(3,.5,-3);drawn.scaling.set(1,2,.5);
+  // (a horse that fades has the value of its instances although it has none)
+  const horse=MeshBuilder.CreateBox('horse',{size:.9},scene);horse.material=plain;horse.position.set(0,.5,-4);prepareShadowFade(horse);
+  for(const m of [row,turned,drawn,horse]){shadows.addShadowCaster(m,false);dim.odd.push(m);}
+  installShadowReadyCache(shadows,{scene});
+  const key2={},second=new ShadowGenerator(512,key,undefined,key2);key._shadowGenerators?.delete(key2);second._camera=null;second.usePercentageCloserFiltering=true;installVillageShadowFade(second);isolateCachedVertexArrays(second);
+  const map=second.getShadowMap(),list=[...instances.filter((_,i)=>i%2===0),dim.leaves[0],drawn,horse];map.getCustomRenderList=()=>list;dim.still={generator:second,map,list,due:true};scene.onBeforeRenderTargetsRenderObservable.add(()=>{if(dim.still.due){dim.still.due=false;map.render(false);}});
+ }
  // Further parts for the paints (MaterialPluginBase), before the first program is made.
  if(dress)for(const paint of [...scene.materials])dress(paint,tex);
  const draw=()=>{engine.beginFrame();scene.render();engine.endFrame();};
@@ -65,7 +87,7 @@ export async function createYard({scenery=9,people=4,each=5,frames=45,recoverCon
  return {engine,scene,
   /** The graphics context is lost and comes back empty, as on a phone that was put away. */
   async lose(){ledger.lose();for(const f of heard.webglcontextlost)f({preventDefault(){}});draw();for(const f of heard.webglcontextrestored)f({});for(let i=0;i<30;i++){await new Promise(go=>setTimeout(go,4));draw();}},
-  camera,ledger,lighting,floor,veil,sources,instances,crowd,draw,tex,frame:()=>ledger.record(draw),
+  camera,ledger,lighting,floor,veil,gloom:dim,sources,instances,crowd,draw,tex,frame:()=>ledger.record(draw),
   // Babylon's own answer with nothing remembered: every cache emptied, so whatever is wrong in a cache cannot hide.
   truth(){const e=engine;e.wipeCaches(true);Effect.ResetCache();for(const k in e._compiledEffects){const p=e._compiledEffects[k]._pipelineContext;if(p){p._valueCache={};for(const n in p._uniforms)if(p._uniforms[n])p._uniforms[n]._currentState=undefined;}}
    for(const u of e._uniformBuffers){u._valueCache={};if(u._buffer&&u._bufferData&&!u._needSync)e.updateUniformBuffer(u._buffer,u._bufferData);}scene._viewUpdateFlag=scene._projectionUpdateFlag=-1;return ledger.record(draw);}};

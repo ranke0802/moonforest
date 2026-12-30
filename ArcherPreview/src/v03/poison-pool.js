@@ -116,12 +116,12 @@ function createSet(scene){
    for(const slot of slots){try{slot.vapour.isReady();}catch{/* compiled on first use */}}
   },
   dispose(){
-   sets.delete(scene);
+   sets.delete(scene);scene.onDisposeObservable?.remove(gone);
    for(const slot of slots){slot.vapour.dispose(false);slot.disc.dispose(false,false);slot.owner=null;}
    material.dispose(false,false);puff.dispose();pool.dispose();
   },
  };
- scene.onDisposeObservable?.addOnce(()=>{if(sets.get(scene)===set)set.dispose();});
+ const gone=scene.onDisposeObservable?.addOnce(()=>{if(sets.get(scene)===set)set.dispose();})??null;
  return set;
 }
 

@@ -10,11 +10,11 @@ function decode(text){
  const raw=atob(text),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
  return new Int16Array(bytes.buffer);
 }
-// data: {fps, joints:[name], still:{joint:[x,y,z,w]}, clips:{id:{frames, hit?, power?, loop?, q:base64, hips:[x,y,z per frame]}}}
+// data: {fps, joints:[name], still:{joint:[x,y,z,w]}, clips:{id:{frames, hit?, power?, loop?, q:base64, hips:[x,y,z per frame], edge?:[degrees a frame] (scripts/stroke-edges.mjs)}}}
 export function readStrokes(data){
  const n=data.joints.length,still=Object.entries(data.still??{}).map(([name,q])=>[name,new Quaternion(...q)]);
  function clip(id,row){
-  const q=decode(row.q),seconds=(row.frames-1)/data.fps,travel=row.hips??null;
+  const q=decode(row.q),seconds=(row.frames-1)/data.fps,travel=row.hips??null,turns=row.edge??null;
   // The joints of the body it is played on, for as long as that body is there (the strokes stay for the whole session).
   const bound=new WeakMap();
   function bind(rig){const row={nodes:data.joints.map(name=>rig.joint(name)?.node??null),hips:rig.joint('Hips')?.node??null,rest:still.map(([name])=>rig.joint(name)?.node??null)};bound.set(rig,row);return row;}
@@ -26,7 +26,9 @@ export function readStrokes(data){
    for(let k=0;k<rest.length;k++)rest[k]?.rotationQuaternion.copyFrom(still[k][1]);
    if(travel&&hips){const a=i*3,b=j*3;hips.position.copyFromFloats(travel[a]+(travel[b]-travel[a])*f,travel[a+1]+(travel[b+1]-travel[a+1])*f,travel[a+2]+(travel[b+2]-travel[a+2])*f);}
   }
-  return {id,seconds,hit:row.hit??seconds*.45,power:row.power??1,write};
+  // Where the blade's true edge looks, turned about the hilt from the knuckles of the right hand (radians): only cuts into and out of a guard that stands on it (Alber) say so; else it lies along the knuckles.
+  const edge=!turns?null:time=>{const at=Math.max(0,Math.min(time*data.fps,turns.length-1)),i=Math.min(turns.length-2,Math.floor(at));return (turns[i]+(turns[i+1]-turns[i])*(at-i))*Math.PI/180;};
+  return {id,seconds,hit:row.hit??seconds*.45,power:row.power??1,write,edge};
  }
  const clips=Object.fromEntries(Object.entries(data.clips).map(([id,row])=>[id,clip(id,row)]));
  return {cuts:Object.values(clips).filter(row=>row.id!=='guard'),guard:clips.guard.write,clips};

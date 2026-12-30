@@ -1,5 +1,6 @@
 import {registerGLTFExtension} from '@babylonjs/loaders/glTF/2.0/glTFLoaderExtensionRegistry.js';
 import {packAnimationGroup} from './animation-packing.js';
+import {mapLoadAbortError} from './map-load-lifetime.js';
 
 // glTF exports bake every bone channel once per frame, so about half of all
 // keys (scale, most translations) repeat one value. Such a channel is the same
@@ -59,11 +60,24 @@ export function compactAnimationGroup(group,file=null){
 
 export function setAnimationCompaction(enabled){animationCompaction.enabled=enabled===true;}
 
+// One clip, one task (2026-12-30). The loader begins all clips of a model in one go: for the saint of the cave that was one stop of 35 to 60 ms on a computer, just after the hero had come in, and
+// all clips whose numbers came with one message were packed in one go again. Now each waits until the one before it has begun, and the page can draw in between. They begin in their old order, so
+// the list of clips is the same. A message to oneself is a task of its own without the 4 ms that a browser puts between timers.
+const task=()=>typeof MessageChannel!=='function'?undefined:new Promise(resolve=>{const {port1,port2}=new MessageChannel();port1.onmessage=()=>{port1.close();resolve();};port2.postMessage(0);});
+let queue=Promise.resolve();const turn=()=>queue=queue.then(task);
+
 const name='MOONFOREST_compact_animation';
 export function compactionExtension(loader){
+  // The clip whose turn it is: the loader asks its extensions again for the stock load, and is told there is none. (It knows a nested call by itself only while the first one runs.)
+  let own=null;
+  const stock=(context,animation)=>{if(loader._disposed)throw mapLoadAbortError();own=animation;try{return loader.loadAnimationAsync(context,animation);}finally{own=null;}};
   return {name,enabled:animationCompaction.enabled,
-    // The loader skips this extension on the nested call, so this wraps the stock load.
-    loadAnimationAsync(context,animation){return loader.loadAnimationAsync(context,animation).then(group=>{compactAnimationGroup(group,typeof loader._fileName==='string'?loader._fileName.split('?')[0].slice(-64):null);packAnimationGroup(group);return group;});},
+    loadAnimationAsync(context,animation){
+      if(own===animation)return null;
+      return turn().then(()=>stock(context,animation)).then(async group=>{
+        await turn();compactAnimationGroup(group,typeof loader._fileName==='string'?loader._fileName.split('?')[0].slice(-64):null);packAnimationGroup(group);return group;
+      });
+    },
     dispose(){}};
 }
 registerGLTFExtension(name,false,compactionExtension);

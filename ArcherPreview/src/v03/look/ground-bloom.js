@@ -8,6 +8,7 @@ import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import {bare} from './sky-glsl.js';
 import {SITE_GLSL,STAND_GLSL} from './ground-glsl.js';
+import {SNOW_GLSL} from './ground-snow-glsl.js';
 import {TURN_GLSL} from './ground-grass-glsl.js';
 import {FLOWER_GLSL} from './ground-flower-glsl.js';
 import {CLEARINGS} from './ground-grass.js';
@@ -19,18 +20,18 @@ import {BED,NUMBERS,PATCH,SEASONS,growBed} from './ground-flowers.js';
 export const BLOOM=Object.freeze({touch:Object.freeze({from:Object.freeze([7,17]),end:62,room:Object.freeze([48,170,560])}),desk:Object.freeze({from:Object.freeze([9,22]),end:76,room:Object.freeze([100,330,900])})});
 const vertexSource=light=>`precision highp float;precision highp int;precision highp sampler2D;
 in vec4 aRoot;in vec4 aForm;in vec4 aPart;in vec4 aBed;
-uniform mat4 viewProjection;uniform vec4 lgSite;uniform vec4 lgOn;uniform vec4 lgHoldAt;uniform vec4 lgThin;uniform vec4 lgHero;uniform vec4 lgWind;uniform vec4 lgPatch;uniform vec4 lgSeason_;uniform float lgGlow;uniform float lgFar_;uniform int lgClearings;uniform vec4 lgClear[${CLEARINGS}];uniform vec4 lgRamp[${RAMP_COUNT}];
+uniform mat4 viewProjection;uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgOn;uniform vec4 lgHoldAt;uniform vec4 lgThin;uniform vec4 lgHero;uniform vec4 lgWind;uniform vec4 lgPatch;uniform vec4 lgSeason_;uniform float lgGlow;uniform float lgFar_;uniform int lgClearings;uniform vec4 lgClear[${CLEARINGS}];uniform vec4 lgRamp[${RAMP_COUNT}];
 uniform sampler2D lgNoise;uniform sampler2D lgWay;uniform sampler2D lgPlace;uniform sampler2D lgHold;
 out vec3 vCol;
-${light.glsl}${bare(SITE_GLSL)}${bare(STAND_GLSL)}${bare(TURN_GLSL)}${bare(FLOWER_GLSL).replace('lgSeason[int(sort+.5)]','dot(lgSeason_,vec4(step(sort,.5),step(.5,sort)*step(sort,1.5),step(1.5,sort)*step(sort,2.5),step(2.5,sort)))')}
+${light.glsl}${SNOW_GLSL}${bare(SITE_GLSL)}${bare(STAND_GLSL)}${bare(TURN_GLSL)}${bare(FLOWER_GLSL).replace('lgSeason[int(sort+.5)]','dot(lgSeason_,vec4(step(sort,.5),step(.5,sort)*step(sort,1.5),step(1.5,sort)*step(sort,2.5),step(2.5,sort)))')}
 void main(void){lgFlower(aRoot,aForm,aPart,aBed);}`;
 const fragmentSource='precision mediump float;in vec3 vCol;void main(void){gl_FragColor=vec4(vCol,1.);}';
 export function createBloom({scene,engine,camera,touch,light,sun,options,season,art,site,tone,clear,beds,hero,law}){
  const share=Float32Array.from(SEASONS[season]??SEASONS.summer);let to=null;if(!beds)return null;
  const {from,end,room}=touch?BLOOM.touch:BLOOM.desk,bed=growBed(),{wide,table}=beds;
- const material=new ShaderMaterial('look-flowers',scene,{vertexSource:vertexSource(light),fragmentSource},{attributes:['aRoot','aForm','aPart','aBed'],uniforms:['viewProjection','lgSite','lgOn','lgHoldAt','lgThin','lgHero','lgWind','lgPatch','lgSeason_','lgGlow','lgFar_','lgClearings','lgClear','lgRamp',...light.names],samplers:['lgNoise','lgWay','lgPlace','lgHold',...light.samplers]});
+ const material=new ShaderMaterial('look-flowers',scene,{vertexSource:vertexSource(light),fragmentSource},{attributes:['aRoot','aForm','aPart','aBed'],uniforms:['viewProjection','lgSite','lgFrom','lgOn','lgHoldAt','lgThin','lgHero','lgWind','lgPatch','lgSeason_','lgGlow','lgFar_','lgClearings','lgClear','lgRamp',...light.names],samplers:['lgNoise','lgWay','lgPlace','lgHold',...light.samplers]});
  material.backFaceCulling=false;light.wear(material);const thin=new Vector4(0,0,0,.002),on=new Vector4(1,1,1,1),bloom=new Vector4(...share);
- material.setVector4('lgSite',new Vector4(site.half,.5/site.half,0,0));material.setVector4('lgOn',on);material.setVector4('lgHoldAt',site.holdAt);material.setVector4('lgThin',thin);material.setVector4('lgHero',hero);material.setVector4('lgWind',sun.wind);material.setVector4('lgPatch',new Vector4(PATCH,0,0,0));material.setVector4('lgSeason_',bloom);
+ material.setVector4('lgSite',new Vector4(site.half,.5/site.half,0,0));material.setVector4('lgFrom',new Vector4(0,0,0,0));material.setVector4('lgOn',on);material.setVector4('lgHoldAt',site.holdAt);material.setVector4('lgThin',thin);material.setVector4('lgHero',hero);material.setVector4('lgWind',sun.wind);material.setVector4('lgPatch',new Vector4(PATCH,0,0,0));material.setVector4('lgSeason_',bloom);
  material.setFloat('lgGlow',1);material.setFloat('lgFar_',end);material.setInt('lgClearings',0);material.setArray4('lgClear',clear.numbers);const paint=rampFor(material,tone);
  material.setTexture('lgNoise',art.noise);material.setTexture('lgWay',site.wayTexture);material.setTexture('lgPlace',site.placeTexture);material.setTexture('lgHold',site.holdTexture);
  const buffer=new Buffer(engine,bed.data,false,NUMBERS),corners=bed.data.length/NUMBERS,parts=[bed.indices,bed.far,bed.dots].map((indices,i)=>{
@@ -61,7 +62,9 @@ export function createBloom({scene,engine,camera,touch,light,sun,options,season,
   waiting,parts,material,get ready(){return ready;},
   // the season turns: what fades goes on standing until it is gone
   season(name){to=SEASONS[name]??SEASONS.summer;},rest(){for(const p of parts)p.mesh.setEnabled(false);last[0]=NaN;},show(seen){if(!seen)this.rest();last[0]=NaN;},
-  update(dt=0){if(gone||!ready)return;if(to){let left=0;for(let i=0;i<4;i++){const d=to[i]-share[i],step=Math.min(Math.abs(d),dt*.5);share[i]+=Math.sign(d)*step;left+=Math.abs(d)-step;}bloom.copyFromFloats(share[0],share[1],share[2],share[3]);last[0]=NaN;if(left<1e-4)to=null;}paint();on.copyFromFloats(tone.on[0],tone.on[1],tone.on[2],tone.on[3]);material.setInt('lgClearings',clear.count);if(stamp!==options.stamp()){stamp=options.stamp();material.setFloat('lgGlow',options.amount('scatter'));}lay();},
+  update(dt=0){if(gone||!ready)return;if(to){let left=0;for(let i=0;i<4;i++){const d=to[i]-share[i],step=Math.min(Math.abs(d),dt*.5);share[i]+=Math.sign(d)*step;left+=Math.abs(d)-step;}bloom.copyFromFloats(share[0],share[1],share[2],share[3]);last[0]=NaN;if(left<1e-4)to=null;}paint();on.copyFromFloats(tone.on[0],tone.on[1],tone.on[2],tone.on[3]);material.setInt('lgClearings',clear.count);if(stamp!==options.stamp()){stamp=options.stamp();material.setFloat('lgGlow',options.amount('scatter'));}},
+  /** which beds are in the picture: asked when the frame is drawn (ground-part.js) */
+  lay(){if(!gone&&ready)lay();},
   cost(){let draws=0,triangles=0;for(const p of parts)if(p.laid){draws++;triangles+=p.laid*p.triangles;}return {draws,triangles,beds:parts.map(p=>p.laid)};},
   dispose(){if(gone)return;gone=true;ready=false;for(const p of parts)p.mesh.dispose();buffer.dispose();material.dispose(false,false);},
  };

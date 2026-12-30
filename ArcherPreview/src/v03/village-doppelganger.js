@@ -21,6 +21,7 @@ import { createWarriorScabbard, SWORD_COMBAT_LENGTH_SCALE } from './warrior-scab
 import { createSwordTrailV03 } from './sword-trail-v03.js';
 import { createLongswordBiomechanics } from '../longsword-review/longsword-biomechanics.js';
 import { createBladeBindPhysics } from '../longsword-review/blade-bind-physics.js';
+import { createTapStance } from '../longsword-review/tap-cuts.js';
 import { createDuelRival, guardName, rivalLevelName, rivalLevelNote, RIVAL_DIFFICULTIES, RIVAL_DIFFICULTY_ORDER } from '../longsword-review/duel-rival.js';
 import { loadTrackedContainer } from '../map-container.js';
 import { blockBodies } from './body-block.js';
@@ -176,6 +177,16 @@ export function createVillageDoppelganger({
   let rivalRoot = null;
   let rivalAnimator = null;
   let rivalBiomech = null;
+  // Its plain attack: the player's own four cuts from guard to guard (tap-cuts.js), both hands on the hilt.
+  const rivalTap = createTapStance(), rivalTapNow = { id: 0, cut: null, tap: 'slash', share: 0 }, standing = { blend: 0, phase: 0, mode: 'walk_fb', stride: 0.34, localFwd: 0, localRight: 0, useClipRun: false, sprintBlend: 0 };
+  const rivalTapBody = { x: 0, z: 0, yaw: 0, size: 1, ahead: 0, ankles: out => rivalBiomech.anklesNow(out) };
+  function rivalPose(dt, state) {
+    if (state?.active || rival.rivalLife.state !== 'alive') { rivalTap.drop(); return rival.rivalLife.state === 'alive' ? state : null; }
+    const on = !!(state?.tapAttack && state.tapCut); if (!on && !rivalTap.state.active) return state;
+    rivalTapNow.id = state.tapActionId; rivalTapNow.cut = state.tapCut; rivalTapNow.tap = state.tapState; rivalTapNow.share = state.tapShare;
+    rivalTapBody.x = rival.pos.x; rivalTapBody.z = rival.pos.z; rivalTapBody.yaw = rival.yaw; rivalTapBody.size = rivalBiomech.bodyScale || 1;
+    return rivalTap.show(dt, on ? rivalTapNow : null, !!state?.tapHolds && rival.walkState.blend < 0.15, rivalTapBody) ?? state;
+  }
   let rivalScabbard = null;
   let rivalCape = null;
   let rivalDouble = null;
@@ -292,6 +303,7 @@ export function createVillageDoppelganger({
     }
 
     rival.reset();
+    rivalTap.drop();
     lastRoundResetSeq = rival.roundResetSeq;
     const ctrl = getController?.();
     if (ctrl && Number.isFinite(ctrl.maxStamina)) ctrl.stamina = ctrl.maxStamina;
@@ -492,6 +504,7 @@ export function createVillageDoppelganger({
     rivalScabbard = null;
     try { rivalBiomech?.dispose?.(); } catch {}
     rivalBiomech = null;
+    rivalTap.drop();
     try { rivalRoot?.dispose?.(); } catch {}
     rivalRoot = null;
     try { rivalContainer?.dispose?.(); } catch {}
@@ -776,7 +789,7 @@ export function createVillageDoppelganger({
 
     if (rival.rivalLife.state !== 'alive') {
       sampleLifeClip(rivalAnimator, rivalReaction, rival.rivalLife, rival.pos.y);
-    } else if (rState?.tapAttack) {
+    } else if (rState?.tapAttack && !rState.tapCut) {
       rivalAnimator.transition(rState.tapState, {
         clipTime: Math.min(rivalAnimator.durations[rState.tapState] ?? 1, rState.tapClipTime),
         loop: false, blendDuration: 0.06,
@@ -797,7 +810,7 @@ export function createVillageDoppelganger({
         state: rState?.tapAttack ? rState.tapState : (rMoving ? 'run' : 'idle'),
         moving: rMoving,
         inCombat: rival.rivalLife.state === 'alive',
-        guarding: !!rState?.active,
+        guarding: !!rState?.active || rivalTap.state.active,
         dead: rival.rivalLife.state !== 'alive',
       });
     }
@@ -840,11 +853,12 @@ export function createVillageDoppelganger({
     }
     const hadBind = bothAlive && !playerInvuln && bindPhysics.state.active && !pBreaking && !rBreaking;
 
+    const rShown = rivalPose(dt, rState);
     rivalBiomech.apply({
-      leverState: rival.rivalLife.state !== 'alive' ? null : rState,
+      leverState: rShown,
       floorY: rival.pos.y,
       targetWorldPos: player.position,
-      walk: rival.walkState,
+      walk: rShown === rivalTap.state ? standing : rival.walkState,
       bindPull: hadBind ? rivalBindPull : null,
     });
 
@@ -928,13 +942,13 @@ export function createVillageDoppelganger({
           lsRT.biomech.restore();
           rivalBiomech.restore();
           lsRT.biomech.apply({
-            leverState: lsNow, floorY: player.position.y, targetWorldPos: rival.pos,
+            leverState: !lsNow.active && lsRT.tap?.state.active ? lsRT.tap.state : lsNow, floorY: player.position.y, targetWorldPos: rival.pos,
             walk: lsRT.walkState, bindPull: bindPhysics.state.active ? playerBindPull : null,
             deterministic: true, preservePrevBlade: true,
           });
           rivalBiomech.apply({
-            leverState: rNow, floorY: rival.pos.y, targetWorldPos: player.position,
-            walk: rival.walkState, bindPull: bindPhysics.state.active ? rivalBindPull : null,
+            leverState: !rNow.active && rivalTap.state.active ? rivalTap.state : rNow, floorY: rival.pos.y, targetWorldPos: player.position,
+            walk: !rNow.active && rivalTap.state.active ? standing : rival.walkState, bindPull: bindPhysics.state.active ? rivalBindPull : null,
             deterministic: true, preservePrevBlade: true,
           });
         }
@@ -1024,7 +1038,7 @@ export function createVillageDoppelganger({
     const rTr = rNowTrail?.transition;
     const rShowTrail = rival.rivalLife.state === 'alive' && (
       (rNowTrail?.mode === 'lever_move' && (rTr?.isStrike || rNowTrail?.activeCut) && rTr?.arcStyle !== 'wrestle_throw') ||
-      !!rNowTrail?.tapAttack
+      (!!rNowTrail?.tapAttack && (!rNowTrail.tapCut || rivalTap.cutting && rivalTap.state.phase >= 0.2 && rivalTap.state.phase <= 0.84))
     );
     rivalInkFrame.striking = rShowTrail;
     rivalInkFrame.vfx = getWorld?.()?.v03?.bossSkillVfx ?? null;

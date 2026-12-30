@@ -26,7 +26,7 @@ const bare=text=>text.replace(/\/\/[^\n]*/g,'');
 const fragment=light=>bare(`precision highp float;precision highp int;
 varying vec3 vP;varying vec2 vU;varying vec4 vM;
 uniform sampler2D shapeMap;uniform sampler2D skinMap;uniform sampler2D mirrorMap;
-uniform vec4 clock;uniform vec4 sunWay;uniform vec3 clearColor;uniform vec3 deepColor;uniform vec4 how;uniform vec4 scale;uniform vec4 lid;uniform vec4 rain;uniform vec4 rings[${STEPS}];uniform vec4 legs[${LEGS}];uniform vec4 drag[${LEGS}];uniform vec4 wakes[${WAKES}];uniform vec4 hem[${HEM}];uniform vec4 stir;uniform vec4 counts;
+uniform vec4 clock;uniform vec4 sunWay;uniform vec3 clearColor;uniform vec3 deepColor;uniform vec4 how;uniform vec4 scale;uniform vec4 lid;uniform vec4 rain;uniform vec4 rings[${STEPS}];uniform vec4 legs[${LEGS}];uniform vec4 drag[${LEGS}];uniform vec4 wakes[${WAKES}];uniform vec4 hem[${HEM}];uniform vec4 waist;uniform vec4 stir;uniform vec4 counts;
 ${light}
 ${LOOK_FAR_GLSL}
 ${WATER_SKY_GLSL}
@@ -46,6 +46,8 @@ void main(){
  float ruffled=smoothstep(.36,.68,patchy.b+.12*clock.y);
  // rain beats the small ripples flat: what is left are its own rings and long slow swells
  float beaten=clamp(clock.y,0.,1.);vec2 lean=(s.rg*2.-1.)*mix(.10,.27,ruffled)*(.12+.88*mid)*(1.-.62*beaten)+(patchy.rg*2.-1.)*.07*(1.-.3*beaten);
+ // winter (lkSnow.z): a rim of ice grows out from the bank and in a narrow collar round the stones, wide where the water stands, hardly any where it runs. It lies still: its forms stand on the land and not on the ripples
+ float ice=0.,past=9.,frozen=0.;if(lkSnow.z>.01&&meet<.77){vec4 a=texture2D(skinMap,vP.xz*.17+.31),b=texture2D(skinMap,vP.xz*.93+.12);frozen=b.b;past=meet-(.08+.46*smoothstep(.36,.68,a.b)*(1.-.75*smoothstep(.25,.8,length(flow))))*lkSnow.z-(b.b-.5)*.17-(texture2D(skinMap,vP.xz*3.1).b-.5)*.035;ice=1.-smoothstep(-.004,.004+px,past);lean*=1.-ice;}
  // rain: a drop here and there, each its own ring; steps: rings that somebody makes
  float drops=0.;
  if(rain.x>.02&&fine>.01){
@@ -55,7 +57,7 @@ void main(){
  vec4 small=texture2D(skinMap,vP.xz*1.7-flow*t*.09);float grain=small.b;
  // ---- whoever wades (water-wade.js): two or three rings run out from every step and go with the stream, a fine line and small standing rings round each leg, two arms of a wake behind the body.
  // Outside the circle round them this is one comparison.
- float crest=0.,touch=0.,close=1.,churn=0.,froth=0.;
+ float crest=0.,touch=0.,close=1.,churn=0.,froth=0.,film=1.;
  if(stir.w>0.){vec2 z=vP.xz-stir.xy;if(dot(z,z)<stir.z){
   for(int k=0;k<${STEPS};k++){
    vec4 r=rings[k];float age=t-r.z;if(r.w<=0.||age<0.||age>${STEP_LIFE.toFixed(2)})continue;vec2 d=vP.xz-r.xy;float l=length(d)+1e-4,q=(l-.045-age*(.34+.40*min(r.w,1.2)))/(.034+.022*r.w+.030*age);if(l>1.5)continue;
@@ -75,20 +77,21 @@ void main(){
    float wide=.13+max(a,0.)*.36,edge=abs(b)/wide;if(edge>1.45)continue;float on=(1.-smoothstep(.15,1.,a/reach))*smoothstep(-.30,.12,a)*min(1.,v*.45),rib=(abs(b)*.60-a*.80)*(40.-9.*min(v,3.))+(s.b-.5)*1.6,arms=smoothstep(.30,.92,edge)*(1.-smoothstep(1.02,1.42,edge))*on;
    lean+=(n*sign(b)*.60+u*.80)*sin(rib)*arms*.46*fine;crest=max(crest,smoothstep(.72,.98,cos(rib))*arms*smoothstep(.8,3.2,v)*(1.-a/reach)*.75);churn=max(churn,(1.-smoothstep(.40,.95,edge))*on);
   }
-  // the hem of a long skirt: a line all round where the cloth goes in
-  if(counts.z>.5)for(int k=0;k<${HEM};k++){
-   vec4 g=hem[k],h=hem[k==${HEM-1}?0:k+1];vec2 e=h.xy-g.xy,d=vP.xz-g.xy;float c=clamp(dot(d,e)/max(dot(e,e),1e-5),0.,1.),l=length(d-e*c),w=mix(g.z,h.z,c),x=l-.004-(s.b-.5)*.018-.006*sin(t*1.9+float(k));if(l>.35)continue;
-   touch=max(touch,(1.-smoothstep(.006,.013+px*.8,abs(x-.006)))*w);close=min(close,mix(1.,smoothstep(-.02,.13,x),.34*w));
-  }
+  // the hem of a long skirt, where the cloth lies on the water: one soft closed curve through its eight strips, foam only here and there along it, and small waves that go out from it; both all but gone when she stands still. Her frill lies a finger under water and not on the bed, so only a film of it is over the cloth
+  if(counts.z>.5){vec2 d=vP.xz-waist.xy;float l=length(d)+1e-4;if(l<waist.z+.45){
+   float R=0.,on=0.,sum=1e-5;for(int k=0;k<${HEM};k++){vec4 g=hem[k];float w=exp(9.*(dot(d,g.xy-waist.xy)/(l*g.w)-1.));R+=w*g.w;on+=w*g.z;sum+=w;}R/=sum;on/=sum;
+   float x=l-R+.008-(s.b-.5)*.030-.005*sin(t*1.9+(d.x+d.y*.7)*14.),wide=.0005+.0075*smoothstep(.46,.74,small.b);
+   touch=max(touch,(1.-smoothstep(wide,wide+.004+px*.8,abs(x-.004)))*on*smoothstep(.40,.58,small.b)*(.06+.44*waist.w));close=min(close,mix(1.,smoothstep(-.03,.12,x),.36*on));film=1.-.80*on*(1.-smoothstep(-.02,.045,x));lean+=d/l*sin(x*44.-t*5.2)*exp(-max(x,0.)*9.)*smoothstep(-.10,.0,x)*(.05+.10*waist.w)*on*fine;
+  }}
   lean+=(small.rg*2.-1.)*.55*churn*fine;
  }}
  // ---- the light here: the shade of crowns and clouds lies on the water too
  float sunny=lkSunOnGround(vP,1.);vec3 day=lkSun.rgb*(.22+.70*sunny)+lkSky(vec3(0.,1.,0.))*.86;
  // ---- the body: how far the light goes through it on its way from the bed to the eye
- float slope=clamp(way.y,.08,1.),full=1.-exp(-deep*(1.+.75*(1.-slope))*how.y);
+ float slope=clamp(way.y,.08,1.),full=(1.-exp(-deep*(1.+.75*(1.-slope))*how.y))*film;
  // painted: the tone goes over in soft steps, their edges moved by the ripples
  float tone=clamp(full+(s.b-.5)*.09*mid,0.,1.),band=smoothstep(.17,.24,tone)*.30+smoothstep(.42,.49,tone)*.34+smoothstep(.67,.74,tone)*.36;tone=mix(tone,band,.5);
- vec3 body=lkShow(mix(clearColor,deepColor,tone)*day);float veil=full*.95;
+ vec3 body=lkShow(mix(clearColor,deepColor,tone)*day*mix(vec3(1.),vec3(.50,.60,.68),lkSnow.z));float veil=full*.95;
  // ---- what it shows. Looked at along the water, a ripple hides the next: the picture grows calm with the distance.
  float calm=mix(.30,.75,smoothstep(.04,.50,way.y));vec3 nm=normalize(vec3(lean.x*calm,1.,lean.y*calm));float low=clamp(dot(nm,way),0.,1.),shows=clamp(how.w+.93*pow(1.-low,3.6),0.,1.)*how.x;
  vec3 r=reflect(-way,nm);r.y=abs(r.y)+.004;r=normalize(r);
@@ -105,11 +108,18 @@ void main(){
  float where=smoothstep(.50,.66,texture2D(skinMap,vP.xz*.21+.6).b*.8+grain*.25+go*.16*step(meet,.6)-.02);
  float wide=.004+.020*smoothstep(.45,.75,grain),blur=px*.7+.002,thread=1.-smoothstep(wide,wide+blur+.006,abs(meet-.045-.045*(s.b-.5)-lap*1.8)),second=1.-smoothstep(wide*.4,wide*.4+blur+.004,abs(meet-.135-.09*(s.b-.5)));
  float foam=(thread*smoothstep(.44,.56,grain)+second*.45*smoothstep(.56,.66,grain))*where*smoothstep(.0,.015,deep)*(1.-smoothstep(.05,.22,foot));
+ foam*=1.-ice;
  // the crest of a ring is a thin light line, broken where the ripples cross it; a leg has a whiter one
  float torn=smoothstep(.36,.54,grain+.10*(s.b-.5));foam=clamp(foam*.85+drops*.6*fine+max(max(crest*(.30+.70*torn)*.66,froth*.86),touch*(.45+.55*torn))*fine,0.,1.);
  // ---- together, with the bed behind it
  float cover=1.-(1.-veil)*(1.-shows);vec3 c=body*veil*(1.-shows)+far*shows;
- c*=close;c+=vec3(1.,.97,.88)*stroke*sunWay.w*(.25+.75*sunny)*smoothstep(.01,.05,deep);
+ c*=close*(1.-.30*(1.-ice)*smoothstep(.05,.0,past)*step(past,.9));c+=vec3(1.,.97,.88)*stroke*(1.-.85*ice)*sunWay.w*(.25+.75*sunny)*smoothstep(.01,.05,deep);
+ if(ice>.001){
+  // thin and grey-green at its border, where the dark water looks through, milky towards the bank; snow lies on it as on the land; its edge is a hand's breadth of light
+  float thick=smoothstep(.0,.34,-past),milk=mix(.34,.80,thick)+(frozen-.5)*.30,rimLight=smoothstep(.030+px,.0,-past),snowed=smoothstep(.22,.55,lkSnow.x)*smoothstep(.02,.16,-past+(frozen-.5)*.14);
+  vec3 pane=mix(vec3(.40,.52,.55),vec3(.66,.75,.79),milk),lit_=mix(lkShow(pane*day),above,.24*(1.-snowed)*how.x);lit_=mix(lit_,lkShow(vec3(.735,.745,.765)*day),snowed*.92);lit_+=lkShow(vec3(.80,.88,.92)*day)*rimLight*.22;
+  float firm=mix(mix(.52,.90,clamp(milk,0.,1.)),1.,max(snowed,rimLight*.8))*ice;c=mix(c,lit_,firm);cover=mix(cover,1.,firm);
+ }
  c=mix(c,lkShow(vec3(.70,.77,.74)*day),foam*.78);cover=mix(cover,1.,foam*.78);
  float skirt=smoothstep(0.,.028,deep);c*=skirt;cover*=skirt;
  vec4 air=lkAirOf(vP);c=mix(c,lkShow(air.rgb)*cover,air.w);
@@ -117,7 +127,7 @@ void main(){
 }`);
 export function createWaterSurface({scene,light,name='look-water',skin}){
  const material=new ShaderMaterial(name,scene,{vertexSource:VERTEX,fragmentSource:fragment(light.glsl)},{attributes:['position','uv'],
-  uniforms:['viewProjection','mirrorView','clock','sunWay','clearColor','deepColor','how','scale','lid','rain','rings','legs','drag','wakes','hem','stir','counts',...light.names,...WATER_SKY_UNIFORMS],
+  uniforms:['viewProjection','mirrorView','clock','sunWay','clearColor','deepColor','how','scale','lid','rain','rings','legs','drag','wakes','hem','waist','stir','counts',...light.names,...WATER_SKY_UNIFORMS],
   samplers:['shapeMap','skinMap','mirrorMap',...light.samplers,...WATER_SKY_SAMPLERS],needAlphaBlending:true,needAlphaTesting:false});
  material.backFaceCulling=false;material.alphaMode=Constants.ALPHA_PREMULTIPLIED;material.disableDepthWrite=true;material.transparencyMode=Material.MATERIAL_ALPHABLEND;
  material.setTexture('skinMap',skin);light.wear(material);

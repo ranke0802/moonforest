@@ -7,6 +7,7 @@ import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {BoundingInfo} from '@babylonjs/core/Culling/boundingInfo.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
+import {SNOW_GLSL} from './ground-snow-glsl.js';
 import {STRIDE} from './water-grow.js';
 
 const bare=text=>text.replace(/\/\/[^\n]*/g,'');
@@ -29,12 +30,15 @@ void main(){
  vec3 paint=color.rgb;
  if(bend>0.){float dry=fract(sin(dot(floor(root.xy*64.),vec2(12.9898,78.233)))*43758.5453);paint=mix(paint,vec3(.90,.79,.47)*(.18+1.05*dot(paint,vec3(.30,.50,.20))),1.-smoothstep(season.x-.03,season.x+.03,dry));}
  if(root.w>25.)paint=min(paint*season.yzw,vec3(1.));
+ // winter: straw, bleached and broken down by a quarter, on its upper side a little snow; the lilies have gone under; what stands in the mirror of the crowns is grey twigs
+ if(lkSnow.z>0.){float light_=dot(paint,vec3(.30,.50,.20));if(bend>0.){paint=mix(paint,mix(vec3(.44,.40,.29),vec3(.80,.74,.57),clamp(light_*1.5,0.,1.)),.90*lkSnow.z);p.y-=root.w*.24*lkSnow.z;}else if(bend>-.001)p.y-=.45*smoothstep(.15,.85,lkSnow.z);if(root.w>25.)paint=mix(paint,vec3(.47,.43,.41)*(.55+.7*light_),lkSnow.z);}
  vP=p;vN=normal.xyz;vC=vec4(paint,color.a);vH=vec2(root.w,bend);vAir=lkAirOf(p);gl_Position=viewProjection*vec4(p,1.);
 }`);
 const fragment=light=>bare(`precision highp float;
 varying vec3 vP;varying vec3 vN;varying vec4 vC;varying vec2 vH;varying vec4 vAir;
 uniform vec4 bank;uniform vec4 sunWay;
 ${light}
+${SNOW_GLSL}
 void main(){
  vec3 n=normalize(vN),paint=lkLinear(vC.rgb),to=normalize(lkEye.xyz-vP);
  float leaf=step(0.,vH.y);if(leaf>.5){if(dot(n,to)<0.)n=normalize(n+to*.6*-dot(n,to));}
@@ -52,6 +56,8 @@ void main(){
  float through=vC.a*bank.x*pow(clamp(dot(-to,lkToward.xyz)*.5+.5,0.,1.),2.)*sunny;c+=paint*vec3(1.15,1.2,.55)*lkSun.rgb*through*1.1;
  // one crisp glint on wet stone and waxen lily
  float h=dot(n,normalize(to+sunWay.xyz)),e=max(fwidth(h),.006);c+=vec3(.5,.49,.44)*sunWay.w*sunny*bank.z*max(max(wet,(1.-leaf)*bank.y),step(vH.y,.0001)*leaf*.35)*smoothstep(.965-e,.965+e,h);
+ // snow lies on the stones, not where the water licks them, and on the backs of the bent stalks
+ if(lkSnow.x>0.&&vH.x<25.){if(leaf<.5){vec2 snow=lkSnowOn(vP,n,1.,-.10)*smoothstep(.020,.065,vH.x);if(snow.x>.003)c=mix(c,lkSnowLit(vP,n,snow,sunny,1.),snow.x);}else c=mix(c,LK_SNOW*(lkSun.rgb*lkBand(face)*sunny+lkSky(vec3(0.,1.,0.))),smoothstep(.25,.95,vH.y)*smoothstep(.10,.6,lkSnow.x)*.34);}
  c=mix(c,vAir.rgb,vAir.w);gl_FragColor=vec4(lkShow(c),1.);
 }`);
 // A body of such corners as a mesh, one buffer for all of it.
@@ -62,7 +68,7 @@ function bodyOf(name,scene,grown,box){
  mesh.setIndices(grown.count>65535?grown.indices:Uint16Array.from(grown.indices),grown.count);
  mesh.setBoundingInfo(new BoundingInfo(new Vector3(box[0]-1,-1.2,box[2]-1),new Vector3(box[1]+1,box[4]??2.2,box[3]+1)));mesh.doNotSyncBoundingInfo=true;mesh.isPickable=false;mesh.receiveShadows=false;mesh.freezeWorldMatrix();mesh.metadata={lookWater:true};return mesh;
 }
-const SEASON=Object.freeze({spring:[.20,1.12,1.14,1.18],summer:[.09,1,1,1],autumn:[.62,1.55,.92,.88]});
+const SEASON=Object.freeze({spring:[.20,1.12,1.14,1.18],summer:[.09,1,1,1],autumn:[.62,1.55,.92,.88],winter:[1.05,1,1,1]});
 export function createWaterBank({scene,light,grown,doubles=null,runBox,focus,wet,options,season='summer'}){
  const mesh=bodyOf('look-water-bank',scene,grown,runBox);
  const material=new ShaderMaterial('look-water-bank',scene,{vertexSource:vertex(light.glsl),fragmentSource:fragment(light.glsl)},{attributes:['position','root','normal','color'],uniforms:['viewProjection','wind','walker','season','bank','sunWay',...light.names],samplers:[...light.samplers]});

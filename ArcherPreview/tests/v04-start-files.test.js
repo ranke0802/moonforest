@@ -32,4 +32,6 @@ test('every file of the list exists, and what the 0.4 part waits for in main.js 
  for(const file of START_MODULES)assert.ok(existsSync(new URL(file,project)),file);assert.equal(new Set(START_MODULES).size,START_MODULES.length);
  const main=readFileSync(new URL('src/main.js',project),'utf8'),block=main.slice(main.indexOf("import('./v03/index.js')"),main.indexOf('const {createDestruction}=destructionMod'));
  const waited=[...block.matchAll(/import\('\.\/(v03\/[^']+)'\)/g)].map(m=>'src/'+m[1]);assert.ok(waited.length>=7);for(const file of waited)assert.ok(START_MODULES.includes(file),file);
+ // … and the new look of the land, which every start asks for beside it
+ const beside=[...main.matchAll(/=newLook\?import\('\.\/(v03\/[^']+)'\)/g)].map(m=>'src/'+m[1]);assert.deepEqual(beside,['src/v03/look/game.js']);assert.ok(START_MODULES.includes(beside[0]));
 });

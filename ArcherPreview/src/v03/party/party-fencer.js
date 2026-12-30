@@ -2,6 +2,7 @@
 // more without paint or skin, stood where he stands and posed by the duel's own longsword biomechanics from his
 // controller's state (party-duelist.js); his body then takes that pose exactly as it takes hers when he is played
 // (party-body.js follow), and the blade in his hands is where the pose holds it. Nothing of this skeleton is drawn.
+// His ordinary attack is shown as hers is (longsword-review/tap-cuts.js): the cut's own way from guard to guard, each foot standing where it stands.
 //
 // Lifetime: with the party of one map visit. Runs only while he fights.
 import {LoadAssetContainerAsync} from '@babylonjs/core/Loading/sceneLoader.js';
@@ -10,6 +11,7 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {CharacterAnimator} from '../../animation.js';
 import {configurePlayerSize} from '../../player-dimensions.js';
 import {createLongswordBiomechanics} from '../../longsword-review/longsword-biomechanics.js';
+import {createTapStance} from '../../longsword-review/tap-cuts.js';
 import {applyCharacterSurfaceStyle} from '../../character-style.js';
 import {attachCharacterOutlines} from '../../character-outlines.js';
 import {createCapeTuner} from '../../motion-review/cape-tuner.js';
@@ -63,23 +65,34 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
  // She blinks where a told scene looks at her (stage-director.js marks it on the scene), not in the bout.
  const blink=visible?await createHeroBlink({scene,model:container}):null;if(scene.isDisposed||!isCurrent()){blink?.dispose();trail?.dispose?.();double?.dispose();drop();root.dispose();return null;}
  const blade=[[0,0,0],[0,0,0]],previous=[[0,0,0],[0,0,0]],sample={contacts:[{blade,previous}]},put=(row,p)=>{row[0]=p.x;row[1]=p.y;row[2]=p.z;};
- const asset={skeletons:container.skeletons,transformNodes:container.transformNodes,meshes:container.meshes};let clock=0,disposed=false,shown=false;
+ const asset={skeletons:container.skeletons,transformNodes:container.transformNodes,meshes:container.meshes};let clock=0,disposed=false,shown=false,seen=null;
+ // The cut of the ordinary attack that is on (cut: party-duelist.js `blow`), or a leap aside; and after it the guard he is in then, until the lever takes the sword on from there or his
+ // steps have taken over.
+ const stance=createTapStance(),under={x:0,z:0,floor:0,yaw:0,size:1,ahead:0,goX:0,goZ:0,hops:false,walks:false,moves:false,ankles:out=>bio.anklesNow(out)};let hopped=false;
+ function stands(dt,state,cut,walk,x,y,z,yaw){
+  if(!cut||!cut.on&&!cut.hops&&!stance.state.active)return state;
+  under.x=x;under.z=z;under.floor=y;under.yaw=yaw;under.size=bio.bodyScale||1;under.ahead=cut.on?cut.ahead:0;under.hops=cut.hops;under.goX=cut.goX;under.goZ=cut.goZ;under.walks=walk?.blend>.02;
+  if(cut.on){if(!stance.state.active&&cut.from)stance.from(cut.from);return stance.show(dt,cut,false,under);}
+  if(state.mode!=='lever_hold'||stance.state.active&&state.currentGuard!==stance.guard||!cut.hops&&walk?.blend>.97){stance.drop();return state;}
+  if(!stance.state.active||cut.hops&&!hopped&&under.walks)stance.stand(state.currentGuard);hopped=cut.hops;// (out of his steps: from where his feet are)
+  return stance.show(dt,null,true,under);
+ }
  return {
   asset,root,sword,metrics:bio.metrics,config,get disposed(){return disposed;},
-  // state: the controller's snapshot; at {x,y,z}; aim: the point he faces; walk: footwork.
-  pose(dt,{state,x,y,z,yaw,aim,walk}){
+  // state: the controller's snapshot; cut: the cut of the ordinary attack; at {x,y,z}; aim: the point he faces; walk: footwork.
+  pose(dt,{state,cut=null,x,y,z,yaw,aim,walk}){
    if(disposed)return;bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;
    animator.transition('idle',{loop:true,timeScale:.7,blendDuration:.12});animator.update(dt);root.computeWorldMatrix(true);
-   bio.apply({leverState:state,floorY:y,targetWorldPos:aim,walk,bindPull:null});shown=true;how.state=state;how.roll=null;how.moving=walk?.blend>.05;blink?.update(dt,scene.metadata?.toldScene===true);
+   seen=stands(dt,state,cut,walk,x,y,z,yaw);bio.apply({leverState:seen,floorY:y,targetWorldPos:aim,walk,bindPull:null,eases:dt});shown=true;how.state=seen;how.roll=null;how.moving=walk?.blend>.05;blink?.update(dt,scene.metadata?.toldScene===true);
   },
   // The warrior's own roll, t seconds into its clip: the clip has her whole body, the sword stays in the hand.
   roll(dt,{x,y,z,yaw,t}){
-   if(disposed||!names.dodge)return;bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;animator.transition('dodge',{clipTime:t,actionId:'roll',loop:false,blendDuration:.06});animator.update(dt);root.computeWorldMatrix(true);shown=true;how.state=null;how.roll=t/(animator.durations.dodge||1);trail?.update(null,'idle',clock+=dt);
+   if(disposed||!names.dodge)return;stance.drop();seen=null;bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;animator.transition('dodge',{clipTime:t,actionId:'roll',loop:false,blendDuration:.06});animator.update(dt);root.computeWorldMatrix(true);shown=true;how.state=null;how.roll=t/(animator.durations.dodge||1);trail?.update(null,'idle',clock+=dt);
   },
-  // The blade's path through the air, as in the duel; ember for the heavy ones.
-  trail(dt,state){
-   clock+=dt;if(!trail)return;const tr=state?.transition;
-   if(state?.mode==='lever_move'&&(tr?.isStrike||state.activeCut)){
+  // The blade's path through the air, as in the duel: of what pose() has shown.
+  trail(dt){
+   clock+=dt;if(!trail)return;const tr=seen?.transition;
+   if(seen?.mode==='lever_move'&&(tr?.isStrike||seen.activeCut)&&(!tr.tap||seen.phase>=.2&&seen.phase<=.84)){
     const m=bio.metrics;put(blade[0],m.guardWorld);put(blade[1],m.tipWorld);put(previous[0],m.prevGuardWorld);put(previous[1],m.prevTipWorld);
     trail.update(sample,'longsword',clock,'original',0,(tr.powerTier??1)>=3?'ember':'slash');
    }else trail.update(null,'idle',clock);
@@ -87,7 +100,7 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
   speak(seconds=0,text=null){blink?.speak(seconds,text);},
   // Out of the world and back (party-rival.js): her body with all it carries.
   show(on){if(!disposed){root.setEnabled(on!==false);anew=true;}},
-  rest(){if(!shown)return;shown=false;bio.restore();trail?.update(null,'idle',clock+=1);},
+  rest(){if(!shown)return;shown=false;stance.drop();seen=null;bio.restore();bio.apply({leverState:null});trail?.update(null,'idle',clock+=1);},
   // The cloth, once the pose is complete (visible only).
   // Set down somewhere else, it hangs anew: it had stayed behind, six metres from her, when she came in again (seen in play 2026-12-24).
   cloth(dt,y){

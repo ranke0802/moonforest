@@ -1,6 +1,7 @@
 import { EffectRenderer, EffectWrapper, ShadowGenerator, Vector3 } from '@babylonjs/core';
 import {selectShadowLodMesh} from './shadow-lod.js';
 import {installDepthOnly} from './shadow-depth-only.js';
+import {fastSwitch} from './fast-switch.js';
 
 // Static shadow cache (2026-11-18).
 // Trees, rocks and buildings were redrawn into the shadow map every frame and
@@ -94,6 +95,36 @@ export function releaseCachedRenderLists(target){
   for(const group of renderer._renderingManager?._renderingGroups??[])if(group)for(const key of RENDER_GROUP_LISTS)truncateList(group[key]);
 }
 
+// Who stands in the still map, and who of the still ones waits in the moving one (2026-12-30).
+//
+// A tree she walks up to has a shadow that grows; when it has come to its full strength the tree changes over from the moving map to the still one, and all still
+// shadows were drawn anew for that one: together with what the cherry trees asked for, in a third of all pictures while she runs. Now a newcomer stays where he
+// is, in the moving map, until the still one has to be drawn anyway (the light's box moves every three metres, somebody has gone), until there are more than
+// `most` of them, or until nothing more has come for `wait` pictures. The two maps lie one over the other and only the nearest depth counts: which of them
+// somebody is drawn into makes no difference to the picture. Off: ?fast-still=0 (or ?fast=0).
+let patient=fastSwitch('still',value=>{patient=value;});
+export const stillCastersWait=()=>patient;
+export function setStillCastersWait(value){patient=!!value;}
+export class StillCasters{
+ constructor({wait=40,most=12}={}){this.wait=wait;this.most=most;this.drawn=[];this.waiting=[];this.count=0;this.since=-1;}
+ /** wanted: the still casters of this picture in the order of the map's list; due: the map is to be drawn anew anyway. True: draw it now, with `drawn` in it. Together
+  *  `drawn` and `waiting` are always the wanted ones. */
+ sort(wanted,due,frame){
+  const {drawn,waiting}=this;let met=0,n=0;
+  for(let i=0;i<wanted.length;i++){const mesh=wanted[i];if(met<drawn.length&&drawn[met]===mesh)met++;else waiting[n++]=mesh;}
+  if(n!==this.count){this.count=n;this.since=frame;}
+  // Somebody of those drawn has gone (or stands at another place of the list): anew.
+  if(!due&&met===drawn.length&&(n===0||patient&&n<=this.most&&frame-this.since<this.wait)){waiting.length=n;return false;}
+  for(let i=0;i<wanted.length;i++)drawn[i]=wanted[i];drawn.length=wanted.length;waiting.length=0;this.count=0;this.since=frame;return true;
+ }
+ forget(){const had=this.drawn.length>0;this.drawn.length=this.waiting.length=this.count=0;return had;}
+}
+
+// The still map is laid under the moving one by two triangles over the whole of it. The helper of the engine looks every part of them up anew and turns their one place for vertex data on and
+// off again outside of any vertex array; here they have an array of their own, and the picture is bound when another one lies there. Off: ?fast-shadowcopy=0 (or ?fast=0).
+let shortCopy=fastSwitch('shadowcopy',value=>{shortCopy=value;});
+export function setShortShadowCopy(value){shortCopy=!!value;}
+
 export function installStaticShadowCache(lighting,{decorate}={}){
   const scene=lighting.scene,engine=scene.getEngine(),main=lighting.shadows,mainMap=main.getShadowMap();
   const nav=globalThis.navigator,ios=!!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));
@@ -112,7 +143,7 @@ export function installStaticShadowCache(lighting,{decorate}={}){
   map.createDepthStencilTexture(0,false,false,1,14,'MoonForestStaticShadowDepth');
   if(lighting.gameplayV03===true)installDepthOnly(cache);
   map.renderList=mainMap.renderList;
-  const state={active:true,dirty:true,renders:0,copies:0,statics:[],last:[],position:new Vector3(NaN,0,0),direction:new Vector3(NaN,0,0),missing:false,levels:0};
+  const casters=new StillCasters(),state={active:true,dirty:true,renders:0,copies:0,statics:casters.drawn,waiting:casters.waiting,position:new Vector3(NaN,0,0),direction:new Vector3(NaN,0,0),missing:false,levels:0};
   map.getCustomRenderList=()=>state.statics;
   const isReady=cache.isReady.bind(cache);
   cache.isReady=(...args)=>{const ready=isReady(...args);if(!ready)state.missing=true;return ready;};
@@ -141,39 +172,45 @@ export function installStaticShadowCache(lighting,{decorate}={}){
   const copy=new EffectWrapper({engine,name:'moonforest-static-shadow-copy',fragmentShader:COPY_DEPTH,samplerNames:['staticDepth'],uniformNames:[]});
   copy.onApplyObservable.add(()=>copy.effect.setDepthStencilTexture('staticDepth',map));
 
-  const forget=()=>{if(state.last.length){state.last=[];state.statics=state.last;state.dirty=true;}};
-  const sameList=(a,b)=>{if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;};
+  const forget=()=>{if(casters.forget())state.dirty=true;};
   const before=scene.onBeforeRenderTargetsRenderObservable.add(()=>{
     // Off (or no lists): drop the remembered casters too; they may belong to a
     // map that is gone. The next draw redoes the cache anyway.
     if(!state.active||!scene.shadowsEnabled||!lighting.shadowsActive||!light.isEnabled()){forget();return;}
     const lists=lighting.shadowCasterLists?.();if(!lists){forget();return;}
-    state.statics=lists.statics;
-    if(!sameList(state.statics,state.last)){state.dirty=true;state.last=state.statics.slice();}
     if(!light.position.equals(state.position)||!light.direction.equals(state.direction)){state.dirty=true;state.position.copyFrom(light.position);state.direction.copyFrom(light.direction);}
-    if(!state.dirty)return;
+    if(!casters.sort(lists.statics,state.dirty,scene.getFrameId()))return;
     state.missing=false;
     map.render(false);state.renders++;releaseCachedRenderLists(map);
     state.dirty=state.missing;
   });
   // The live map's own clear (depth = 1) runs first; then the cached depth
   // replaces it wholesale. Color writes are already off for PCF.
+  let triangles=null;
   const clear=mainMap.onClearObservable.add(()=>{
     if(!state.active||!copy.effect?.isReady()||!map.depthStencilTexture)return;
     const depth=engine.depthCullingState,depthFunction=depth.depthFunc,depthWrite=depth.depthMask;
+    if(shortCopy&&copy.effect===copy.drawWrapper.effect){
+      const {effect}=copy,stencil=engine.stencilState,tested=depth.depthTest,stencilled=stencil.stencilTest;
+      triangles??=engine.recordVertexArrayObject(renderer._vertexBuffers,renderer._indexBuffer,effect);
+      engine.setState(true);depth.depthTest=true;stencil.stencilTest=false;engine.enableEffect(copy.drawWrapper);engine.bindVertexArrayObject(triangles,renderer._indexBuffer);
+      effect.setFloat2('scale',1,1);effect.setDepthStencilTexture('staticDepth',map);depth.depthFunc=ALWAYS;depth.depthMask=true;engine.drawElementsType(0,0,6);
+      depth.depthFunc=depthFunction??515;depth.depthMask=depthWrite;depth.depthTest=tested;stencil.stencilTest=stencilled;state.copies++;return;
+    }
     renderer.saveStates();renderer.setViewport();renderer.applyEffectWrapper(copy,true);
     depth.depthFunc=ALWAYS;depth.depthMask=true;
     renderer.draw();
     depth.depthFunc=depthFunction??515;depth.depthMask=depthWrite;
     renderer.restoreStates();state.copies++;
   });
-  const restoreCache=engine.onContextRestoredObservable?.add(()=>{state.dirty=true;});
+  const restoreCache=engine.onContextRestoredObservable?.add(()=>{state.dirty=true;triangles=null;});
   state.invalidate=()=>{state.dirty=true;};
   // Map replaced (SceneLighting.releaseRenderLists): forget the last casters; the next draw redoes the cache.
   state.releaseLists=()=>{forget();releaseCachedRenderLists(map);};
   state.dispose=()=>{
     scene.onBeforeRenderTargetsRenderObservable.remove(before);mainMap.onClearObservable.remove(clear);
     if(restoreCache)engine.onContextRestoredObservable?.remove(restoreCache);
+    if(triangles){engine.releaseVertexArrayObject(triangles);triangles=null;}
     copy.dispose();renderer.dispose();cache.dispose();state.active=false;
   };
   scene.onDisposeObservable.addOnce(()=>state.dispose());

@@ -104,9 +104,9 @@ test('chapter 1: to the title in the middle of the ambush, or while the skip goe
 // ----- the wagon scenes of chapter 2 -----
 const RIDES=[['E21/wagon','c2-wagon'],['E32/road','c2-road']];
 const stage=g=>({key:g.key(),at:[g.hero.position.x,g.hero.position.z].map(v=>+v.toFixed(2)),map:g.state.mapId,hour:g.sky.hour,active:g.director.active,covered:g.director.covered,suspended:g.api.input.suspended,members:[...g.party.members],camera:{alpha:+g.world.camera.alpha.toFixed(3),beta:+g.world.camera.beta.toFixed(3),radius:g.world.camera.radius,upper:g.world.camera.upperRadiusLimit},talk:g.story.dialogueOpen,wagon:g.wagon?.on??false});
-test('chapter 2: the steps that may be skipped are its prologue, from the first time on, and the wagon’s two, in the data',()=>{
+test('chapter 2: the steps that may be skipped are its prologue, from the first time on, the wagon’s two and the way through the stream, in the data',()=>{
  const steps=elenaJournal('ko').QUESTS.flatMap(quest=>quest.steps.filter(step=>step.skip).map(step=>[quest.id+'/'+step.id,step.scene,step.first===true]));
- assert.deepEqual(steps,[['E21/prologue','c2-prologue',true],...RIDES.map(row=>[...row,false])]);
+ assert.deepEqual(steps,[['E21/prologue','c2-prologue',true],['E21/wagon','c2-wagon',false],['E25/stream','c2-stream',false],['E32/road','c2-road',false]]);   // (the stream: she walks into it, tests/v04-stream-quest)
 });
 for(const [at,line] of RIDES)test(`chapter 2 ${line}: skipped while it opens, at its first line or its fourth, the story stands where reading it leaves it`,async t=>{
  quiet(t);const restore=useFrameClock();t.after(restore);const local=memory(),button=g=>g.document.querySelector('.v04-scene-skip');

@@ -5,6 +5,7 @@ import {firstPersonArm} from './first-person-arms.js';
 import {CHAIN_RULES} from './data/light-chain.js';
 import {JUDGMENT_STRIKE} from '../player-strike-timings.js';
 import {minimumCameraRadius} from '../camera-zoom.js';
+import {TAP_BEATS} from '../longsword-review/tap-cuts.js';
 
 export const FIRST_PERSON=Object.freeze({radius:.06,lowerBeta:.55,upperBeta:2.45,eyeUp:.07,eyeForward:.09,smoothing:12});
 export const FIRST_PERSON_STORAGE_KEY='moonforest-first-person-v1';
@@ -22,6 +23,11 @@ function stroke(time,contact,wind,release){
  if(t<-.09)return -.32*Math.sin(Math.PI*.5*clamp((t+wind)/(wind-.09),0,1));
  if(t<=.08){const u=(t+.09)/.17;return -.32+1.32*u*u*(3-2*u);}
  const u=(t-.08)/(release-.08);return 1-u*u*(3-2*u);
+}
+// A tap as a cut of the longsword (tap-cuts.js): one stroke, from the right, then from the left, and so on; the second one longer in the clock of its old clip.
+function tapStroke(action,t){
+ const clip=action.state==='slash'?1.5:3,beat=TAP_BEATS[action.state],second=clip/beat.seconds;
+ return (action.cut.index&1?-1:1)*stroke(t/second,beat.land*beat.seconds,.2,.24);
 }
 function showEquipment(camera,meshes){
  let guard=0,recoil=0,grip=null;
@@ -65,8 +71,8 @@ function showEquipment(camera,meshes){
    const halfWidth=depth/Math.abs(projection[0]),halfHeight=depth/Math.abs(projection[5]);
    const size=Math.min(halfHeight,halfWidth*1.1),cos=Math.cos(camera.alpha),sin=Math.sin(camera.alpha);
    const state=action?.state,t=action?.clipTime??0;
-   const cut=state==='slash'?stroke(t,.6,.32,.39):state==='attack'?-stroke(t,1.56,.30,.36):0;
-   const thrust=state==='attack'?stroke(t,.9,.31,.38):0;
+   const cut=action?.cut?tapStroke(action,t):state==='slash'?stroke(t,.6,.32,.39):state==='attack'?-stroke(t,1.56,.30,.36):0;
+   const thrust=state==='attack'&&!action.cut?stroke(t,.9,.31,.38):0;
    const heavy=state==='judgment'?stroke(t,JUDGMENT_STRIKE.from,.50,.56):state==='plunge'&&(action.plunge==='land'||action?.jump?.plunge==='land')?1:0;
    const bash=state==='shieldPush'&&!action?.guarding?stroke(t,1.10,.28,.40):0;
    const cast=state==='chainThrow'?stroke(t,CHAIN_RULES.clip.release,.32,.42):0;

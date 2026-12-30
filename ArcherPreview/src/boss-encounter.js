@@ -178,9 +178,11 @@ export class BossEncounter {
         mesh.overlayColor=Color3.White();mesh.overlayAlpha=0;
       }
     });this.assetPreparationStep=1;}
-    if(this.assetPreparationStep<2){await preparation.step('paint-materials',()=>{
-      this.preparePaint();this.world.lighting?.registerMeshes(this.asset.meshes);
-    });this.assetPreparationStep=2;}
+    if(this.assetPreparationStep<2){
+      // The witch's elbows and knees (mourning-elbows.js) in a step of their own: preparePaint finds them done.
+      if(this.kind==='elena'&&this.phase===2)await preparation.step('paint-joints',()=>bendAtTheJoint(this.asset.meshes));
+      await preparation.step('paint-materials',()=>{this.preparePaint();this.world.lighting?.registerMeshes(this.asset.meshes);});this.assetPreparationStep=2;
+    }
     if(this.assetPreparationStep<3){
       const profile=this.outlineProfile??this.kind;
       if(preparation.incremental)await attachCharacterOutlinesAsync(this.asset,profile,preparation);

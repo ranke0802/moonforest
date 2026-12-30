@@ -1,5 +1,5 @@
 import { AbstractMesh, Mesh, TransformNode } from '@babylonjs/core';
-import {loadBossModelContainer,prepareBossCloneSource,cloneBossMorphManager} from './boss-gpu-preparation.js';
+import {boundNextSourceMesh,loadBossModelContainer,prepareBossCloneSource,cloneBossMorphManager,sourceWaitsForBounds} from './boss-gpu-preparation.js';
 import {readMapManifest} from './map-manifests.js';
 import {MapLoadLifetime,mapLoadAbortError} from './map-load-lifetime.js';
 import {recoverMeshoptWorkerPool} from './meshopt-worker-supervisor.js';
@@ -40,6 +40,7 @@ export function instantiateBossModel(container, timings) {
 const ANIM_CLONE_BATCH=2;
 export async function instantiateBossModelAsync(container, preparation, timings) {
   if (!preparation?.incremental) return instantiateBossModel(container, timings);
+  while(sourceWaitsForBounds(container))await preparation.step('clone-source-bounds',()=>boundNextSourceMesh(container));
   await preparation.step('clone-source-prep', () => prepareBossCloneSource(container));
   const containerMeshes=container.meshes??[],containerTransforms=container.transformNodes??[],sourceGroups=container.animationGroups??[];
   const managers=[...new Set(containerMeshes.map(mesh=>mesh.morphTargetManager).filter(Boolean))];
@@ -52,8 +53,10 @@ export async function instantiateBossModelAsync(container, preparation, timings)
   const hiddenRoots=[];
   const saveAndWrap=(obj,fn)=>{originals.set(obj,Object.getOwnPropertyDescriptor(obj,'clone'));obj.clone=fn;};
   const restoreWrapped=()=>{for(const [obj,descriptor]of originals){if(descriptor)Object.defineProperty(obj,'clone',descriptor);else delete obj.clone;}originals.clear();};
-  try{
-    await preparation.step('independent-actor-clone',()=>{
+  // The source is wrapped and given back within this one step. It used to be given back after the step had been waited for: two actors of one kind that were copied in the same frame
+  // took each other's wrapping, and the clips of the first moved nobody (2026-12-30, seen in Node; a browser runs one after the other).
+  await preparation.step('independent-actor-clone',()=>{
+    try{
       started=timings?performance.now():0;
       for(const mesh of containerMeshes){
         const usePosed=posedSources.has(mesh);
@@ -91,8 +94,8 @@ export async function instantiateBossModelAsync(container, preparation, timings)
       // Keep raw un-tooned lit-PBR clones disabled across frame yields before node collection
       // so the main render loop never draws them at (0,0,0) or triggers 60-188 ms throwaway PBR compiles.
       for(const root of instance.rootNodes)if(root.isEnabled(false)){root.setEnabled(false);hiddenRoots.push(root);}
-    });
-  }finally{restoreWrapped();}
+    }finally{restoreWrapped();}
+  });
   if(timings){timings.push({name:'model-clone',ms:Math.max(0,performance.now()-started)});}
   let asset;
   try{
@@ -160,7 +163,7 @@ export class BossModelLibrary {
         // A decoder latched failed by an earlier scenery timeout must not make
         // every later monster model fail; start this load on a clean worker.
         recoverMeshoptWorkerPool();
-        const container=await loadBossModelContainer(this.scene,own?.url??new URL(config.model,url),{lifetime});
+        const container=await loadBossModelContainer(this.scene,own?.url??new URL(config.model,url),{lifetime,source:true});
         try{check();for(const group of container.animationGroups)group.stop();check();}
         catch(error){container.dispose();throw error;}
         this.config=config;this.container=container;this.loads++;

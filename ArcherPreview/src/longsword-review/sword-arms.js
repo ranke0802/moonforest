@@ -11,6 +11,7 @@
 // move. So nothing turns over. Plain numbers, no objects made per frame; joint-settle.js then lays the bones.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {HOMES,ROUTES,ROUTE_PHASES} from './sword-arm-routes.js';
+import {tapGone} from './tap-cuts.js';
 const D=Math.PI/180,{abs,max,min,sqrt,sin,cos,atan2,asin,hypot}=Math;
 const clamp=(v,lo,hi)=>v<lo?lo:v>hi?hi:v;
 // [middle, easy, hard]: degrees from the middle. Wrist: back of the hand +, little finger's side +. Forearm: palm down +. Shoulder: turned out +.
@@ -25,9 +26,9 @@ export function createSwordArm({side,hand,grip,out=-3.5*D,rest=0}){
  {const k=dot(f,l);for(let i=0;i<3;i++)l[i]-=k*f[i];const r=hypot(...l);for(let i=0;i<3;i++)l[i]/=r;}
  const n=[side*(f[1]*l[2]-f[2]*l[1]),side*(f[2]*l[0]-f[0]*l[2]),side*(f[0]*l[1]-f[1]*l[0])],so=sin(out),co=cos(out),bind=rest*side/D,aslant=(side>0?62:50)*D,slide=side>0?0:.018;// the left one may cup the pommel
  let aim=0,weigh=false,lastRoad=NaN,fixed=null,g0=0,g1=0,g2=0,g3=0,have=false,moving=false,Px=0,Py=0,Pz=0,tx=0,ty=0,tz=0,size=1,Cx=0,Cy=0,Cz=0,rx=0,ry=0,rz=0,rl=1,Fx=0,Fy=0,Fz=0,Ux=0,Uy=0,Uz=0,Lx=0,Ly=0,Lz=0,L1=1,L2=1,most=2,body=null,other=null;
- let ex0=0,ey0=0,ez0=0,gx0=0,gy0=0,gz0=0,px0=0,py0=0,pz0=0;
+ let ex0=0,ey0=0,ez0=0,gx0=0,gy0=0,gz0=0,px0=0,py0=0,pz0=0,strict=false;
  const X=new Float64Array(5),last=new Float64Array(5),off=new Float64Array(5),from=new Float64Array(5),kept=new Float64Array(9);// kept: elbow's side, hand, hilt, in the chest's frame
- const s={side,f,l,n,get held(){return have;},cost:0,flex:0,aside:0,turn:0,wrung:0,shoulder:0,x:last,S:new Float64Array(3),E:new Float64Array(3),W:new Float64Array(3),hf:new Float64Array(3),hl:new Float64Array(3),set,solve,refine,forget(){have=false;},
+ const s={side,f,l,n,get held(){return have;},cost:0,flex:0,aside:0,turn:0,wrung:0,shoulder:0,hit:0,x:last,S:new Float64Array(3),E:new Float64Array(3),W:new Float64Array(3),hf:new Float64Array(3),hl:new Float64Array(3),tip:new Float64Array(3),set,solve,refine,forget(){have=false;},
   // how far the hand is bent from the forearm, whichever way (radians)
   bent(){const x=s.W[0]-s.E[0],y=s.W[1]-s.E[1],z=s.W[2]-s.E[2];return Math.acos(clamp((x*s.hf[0]+y*s.hf[1]+z*s.hf[2])/(hypot(x,y,z)||1),-1,1));},
   // the hand round the grip by so much from where goRound(null) was asked, all else as it was
@@ -35,7 +36,7 @@ export function createSwordArm({side,hand,grip,out=-3.5*D,rest=0}){
   // where the hilt's middle is in the hand (the sword may be made larger)
   seat(at){const g=[at.x,at.y,at.z];g0=dot(g,f);g1=dot(g,l);g2=dot(g,n);},
   // for the offline search (scripts, tests): whether solve() says what it costs; the cost of one stance, counted from hanging elbows; and where it is in the chest's frame
-  weighed(on){weigh=on;},probe(swing,round,slant,ahead,lift){weigh=true;moving=false;px0=Lx*side*.4-Ux;py0=Ly*side*.4-Uy;pz0=Lz*side*.4-Uz;square(Px-Cx,Py-Cy,Pz-Cz);X[0]=swing;X[1]=round;X[2]=slant;X[3]=ahead;X[4]=lift;return look(true);},kept};
+  strictly(on){strict=on;},weighed(on){weigh=on;},probe(swing,round,slant,ahead,lift){weigh=true;moving=false;px0=Lx*side*.4-Ux;py0=Ly*side*.4-Uy;pz0=Lz*side*.4-Uz;square(Px-Cx,Py-Cy,Pz-Cz);X[0]=swing;X[1]=round;X[2]=slant;X[3]=ahead;X[4]=lift;return look(true);},kept};
  function look(done){
   const swing=X[0],round=X[1],slant=X[2],cr=cos(round),sr=sin(round),ex=ex0*cr+gx0*sr,ey=ey0*cr+gy0*sr,ez=ez0*cr+gz0*sr,cs=cos(slant),ss=sin(slant);
   const gx=side*(ey*tz-ez*ty),gy=side*(ez*tx-ex*tz),gz=side*(ex*ty-ey*tx),ax=tx*co-gx*so,ay=ty*co-gy*so,az=tz*co-gz*so,nx=gx*co+tx*so,ny=gy*co+ty*so,nz=gz*co+tz*so;
@@ -70,6 +71,8 @@ export function createSwordArm({side,hand,grip,out=-3.5*D,rest=0}){
   // a low elbow; the collar bone up with a raised arm, else at ease
   const rise=ux*Ux+uy*Uy+uz*Uz,high=rise*L1-max(0,(Wx-sx)*Ux+(Wy-sy)*Uy+(Wz-sz)*Uz);if(high>-.04)c+=(high+.04)*(high+.04)*22;
   const up=clamp((rise+.5)*.2,0,.28),most4=rise<-.5?.05:.05+(rise+.5)*.34,over=max(0,abs(X[3])-.24)+max(0,X[4]-most4,-.06-X[4]);c+=(X[3]-.05)*(X[3]-.05)*14+(X[4]-up)*(X[4]-up)*40+over*over*900+over*4;
+  // (strict: how far the worst of them is beyond what a body bears without strain, on top of it: wrist 35 degrees, aside 20, forearm 80, elbow 145)
+  if(strict){const o=max(Math.acos(clamp(ff,-1,1))/D/35,abs(aside)/20,abs(turn)/80,Math.acos(cb)/D/145)-1.1;if(o>0)c+=o*o*150;}
   c+=(slant-.2)*(slant-.2)*2.6;if(slant<0)c+=slant*slant*160;else if(slant>aslant)c+=(slant-aslant)*(slant-aslant)*160;
   if(body){
    // Not through the chest and the head, and not before the eyes. In one piece and in plain numbers: this runs a hundred times a frame.
@@ -81,7 +84,7 @@ export function createSwordArm({side,hand,grip,out=-3.5*D,rest=0}){
      if(d<r*r){const h=1-sqrt(d)/r;if(i<14){if(h>hit)hit=h;}else if(h>veil)veil=h;}
     }
    }
-   if(hit)c+=hit*hit*900+hit*140;if(veil)c+=veil*veil*60+veil*10;
+   if(hit)c+=hit*hit*900+hit*140;if(veil)c+=veil*veil*60+veil*10;if(done)s.hit=hit;
    // nor through the other arm: its forearm, its upper arm
    if(other){
     const ax=(Wx-Ex)*.8,ay=(Wy-Ey)*.8,az=(Wz-Ez)*.8,a=ax*ax+ay*ay+az*az,apart=body[25];
@@ -109,7 +112,7 @@ export function createSwordArm({side,hand,grip,out=-3.5*D,rest=0}){
  // at: the hilt's middle in this hand; t: along it to the point; collar, way: the collar bone's joint and from it to the shoulder at ease; F, U, L: the
  // chest's ahead, up and left; l1, l2, far: the two bones and how long the arm may be; bodies: bodyOf()'s numbers; arm: the other one, its forearm's two ends and its upper arm's.
  function set(at,t,scale,collar,way,F,U,L,l1,l2,far,bodies,arm){
-  Px=at.x;Py=at.y;Pz=at.z;tx=t.x;ty=t.y;tz=t.z;size=scale;Cx=collar.x;Cy=collar.y;Cz=collar.z;rx=way.x;ry=way.y;rz=way.z;rl=sqrt(rx*rx+ry*ry+rz*rz);Fx=F.x;Fy=F.y;Fz=F.z;Ux=U.x;Uy=U.y;Uz=U.z;Lx=L.x;Ly=L.y;Lz=L.z;L1=l1;L2=l2;most=far;body=bodies;other=arm;
+  Px=at.x;Py=at.y;Pz=at.z;tx=s.tip[0]=t.x;ty=s.tip[1]=t.y;tz=s.tip[2]=t.z;size=scale;Cx=collar.x;Cy=collar.y;Cz=collar.z;rx=way.x;ry=way.y;rz=way.z;rl=sqrt(rx*rx+ry*ry+rz*rz);Fx=F.x;Fy=F.y;Fz=F.z;Ux=U.x;Uy=U.y;Uz=U.z;Lx=L.x;Ly=L.y;Lz=L.z;L1=l1;L2=l2;most=far;body=bodies;other=arm;
  }
  // What the arm did a frame ago, told from the way it is meant to go now (p0, e0): how far its elbow and its hand are round from there.
  function since(out){
@@ -165,28 +168,43 @@ function told(text){
  read.set(text,row);return row;
 }
 // Which way it goes: by name, looked up once.
-const named=new Map();
-function routeOf(from,to,transition){
- const arc=transition?.arcStyle??'',blow=arc==='wide_deflect'?transition.blowDown?1:transition.blowBack?transition.blowSide<0?2:3:transition.blowSide<0?4:5:arc==='thrust'?6:arc==='wrestle_throw'?7:arc==='execute_neck'?8:arc==='spin_cleave'?9:transition?.answers&&transition.kind?10:0;
+const named=new Map(),TAPS=['*tap','*tap low','*tap first','*tap first low'];// (tap-cuts.js)
+function routeOf(from,to,transition,run=false){
+ const arc=transition?.arcStyle??'',blow=arc==='wide_deflect'?transition.blowDown?1:transition.blowBack?transition.blowSide<0?2:3:transition.blowSide<0?4:5:arc==='thrust'?6:arc==='wrestle_throw'?7:arc==='execute_neck'?8:arc==='spin_cleave'?9:arc==='tap'?11+(transition.low?1:0)+(transition.first?2:0):transition?.answers&&transition.kind?10:0;
  let rows=named.get(from);if(!rows)named.set(from,rows=new Map());let ways=rows.get(to);if(!ways)rows.set(to,ways=[]);
- return ways[blow]??=ROUTES[blow===10&&ROUTES[from+'>'+to+'*answer']?from+'>'+to+'*answer':blow===9&&ROUTES[from+'>'+to+'*spin']?from+'>'+to+'*spin':blow===0||blow>=9?from+'>'+to:blow===6?from+'*thrust':blow===7?'*wrestle_throw':blow===8?'*execute_neck':from+'*wide_deflect '+['down','backleft','backright','left','right'][blow-1]]??'';
+ // (a run carries the hilt otherwise: where it has a way of its own, that)
+ if(run&&(blow===0||blow>=9)){const own=ways[20]??=ROUTES['run '+from+'>'+to]??'';if(own)return own;}
+ return ways[blow]??=ROUTES[blow>=11&&ROUTES[from+'>'+to+TAPS[blow-11]]?from+'>'+to+TAPS[blow-11]:blow>=11&&ROUTES[from+'>'+to+'*tap']?from+'>'+to+'*tap':blow===10&&ROUTES[from+'>'+to+'*answer']?from+'>'+to+'*answer':blow===9&&ROUTES[from+'>'+to+'*spin']?from+'>'+to+'*spin':blow===0||blow>=9?from+'>'+to:blow===6?from+'*thrust':blow===7?'*wrestle_throw':blow===8?'*execute_neck':from+'*wide_deflect '+['down','backleft','backright','left','right'][blow-1]]??'';
 }
 // How the chest goes with the arms in each guard: turned to the left, bent ahead, leaning to the right (degrees; found with the arms' ways).
 const CHEST={zwerch_hub:[-22,13,3],ochs_right:[-18,2,7],zwerch_right:[-21,19,-5],pflug_right:[-20,20,0],alber:[-22,21,-7],pflug_left:[21,19,1],zwerch_left:[20,5,16],ochs_left:[20,16,-17],vom_tag:[17,18,16]};
-export function chestHint(state,out){
- const to=CHEST[state.currentGuard]??CHEST.zwerch_hub,moving=state.mode==='lever_move'||state.mode==='lever_deflect',from=moving?CHEST[state.fromGuard]??to:to,p=clamp(state.phase,0,1),u=moving?p*p*(3-2*p):1;
- for(let i=0;i<3;i++)out[i]+=((from[i]+(to[i]-from[i])*u)*D-out[i])*.2;return out;
+// A guard that rests elsewhere than its cuts begin and end (Alber: meisterhau-data.js `rest`): its chest there (HOMES are its arms there), and its arms before it has sunk so far or where another
+// blade holds it back.
+const RESTS={alber:[2,22,6]};
+export const ABOVE=Object.freeze({alber:'0DP5ozrYqfqUBUKG3Wicoj'});
+// rest: 0..1, how much of the sword's place is that one.
+export function chestHint(state,out,rest=0){
+ const to=CHEST[state.currentGuard]??CHEST.zwerch_hub,moving=state.mode==='lever_move'||state.mode==='lever_deflect',from=moving?CHEST[state.fromGuard]??to:to,p=clamp(state.phase,0,1),u=moving?p*p*(3-2*p):1,at=!(rest>0)?null:RESTS[state.currentGuard]?state.currentGuard:RESTS[state.fromGuard]?state.fromGuard:null;
+ for(let i=0;i<3;i++){let v=from[i]+(to[i]-from[i])*u;if(at)v+=(RESTS[at][i]-CHEST[at][i])*rest;out[i]+=(v*D-out[i])*.2;}return out;
 }
+// A direction on its way from one to the other by the shortest turn (three numbers from i on).
+function between(a,b,i,s,out){
+ const x=a[i],y=a[i+1],z=a[i+2],u=b[i],v=b[i+1],w=b[i+2],turn=Math.acos(clamp((x*u+y*v+z*w)/((hypot(x,y,z)*hypot(u,v,w))||1),-1,1)),k=sin(turn),p=k>.02?sin((1-s)*turn)/k:1-s,q=k>.02?sin(s*turn)/k:s;out[i]=x*p+u*q;out[i+1]=y*p+v*q;out[i+2]=z*p+w*q;
+}
+const TAP_LATE=.32;// (longsword-biomechanics.js tapPath: until there the sword comes from where it was)
 const RUNS=Object.fromEntries(Object.keys(HOMES).map(id=>[id,HOMES['run '+id]??null]));
 // Another number for every other road: a hold after a move, a move broken off for another.
 export const swordRoad=state=>(state.pivotSeq??0)*2+(state.mode==='lever_move'||state.mode==='lever_deflect'?1:0);
-// run: the legs run under the guard and the chest leans with them.
-export function swordHint(state,out,run=false){
- const moving=state.mode==='lever_move'||state.mode==='lever_deflect',to=told((run?RUNS[state.currentGuard]:null)??HOMES[state.currentGuard]??HOMES.zwerch_hub);if(!moving){out.set(to);return out;}
- const p=clamp(state.phase,0,1),route=routeOf(state.fromGuard,state.toGuard,state.transition),last=ROUTE_PHASES.length-1;
+// run: the legs run under the guard and the chest leans with them. rest: as in chestHint.
+export function swordHint(state,out,run=false,rest=1){
+ const moving=state.mode==='lever_move'||state.mode==='lever_deflect',to=told((run?RUNS[state.currentGuard]:null)??HOMES[state.currentGuard]??HOMES.zwerch_hub);if(!moving){out.set(to);const above=rest<1?ABOVE[state.currentGuard]:null;if(above){const at=told(above);for(let i=0;i<18;i++)out[i]+=(at[i]-out[i])*(1-rest);}return out;}
+ const p=clamp(state.phase,0,1),home=state.transition?.home,own=home&&home!==state.fromGuard&&ROUTES[state.fromGuard+'>'+state.toGuard+TAPS[state.transition.low?3:2]],route=own||routeOf(home??state.fromGuard,state.toGuard,state.transition,run),last=ROUTE_PHASES.length-1;
  if(!route){const from=told(HOMES[state.fromGuard]??HOMES.zwerch_hub),u=p*p*(3-2*p);for(let i=0;i<18;i++)out[i]=from[i]+(to[i]-from[i])*u;return out;}
  const row=told(route);let k=0;while(k<last-1&&p>ROUTE_PHASES[k+1])k++;const u=clamp((p-ROUTE_PHASES[k])/(ROUTE_PHASES[k+1]-ROUTE_PHASES[k]),0,1);
- for(let i=0;i<18;i++)out[i]=row[k*18+i]+(row[k*18+18+i]-row[k*18+i])*u;return out;
+ for(let i=0;i<18;i++)out[i]=row[k*18+i]+(row[k*18+18+i]-row[k*18+i])*u;
+ // (a cut of the normal attack out of another guard than its own: from the arms of that one)
+ if(home&&home!==state.fromGuard&&!own&&p<TAP_LATE){const from=told(HOMES[state.fromGuard]??HOMES[home]),s=tapGone(p,TAP_LATE);for(let i=0;i<12;i+=3)between(from,out,i,s,out);for(let i=12;i<18;i++)out[i]=from[i]+(out[i]-from[i])*s;}
+ return out;
 }
 
 // A fist round the hilt (its half 11 mm, a gloved finger's 11 mm): how far each finger's three joints fold from the bind pose, index to little finger, then

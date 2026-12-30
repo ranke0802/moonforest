@@ -85,6 +85,8 @@ export function placementBounds(world,p,config){
   return {center,radius:Math.hypot(...axis)+1e-6,min,max};
 }
 
+// 0.4: the old trees and rocks under the new land (v03/look/sky-old.js) are asked for their surface only and never drawn: one model of each, after everything that is seen.
+const demandRank=(record,close,coverage,distance)=>(close?1000:0)+coverage*100-distance-(record.unseen?3000:0);
 // Demand is spatial, while downloads are deduplicated by asset/tier. A rotated
 // camera prefetches a generous rim; nearby 360-degree coverage protects turns.
 export function villageDemand(world,records,index=null,stats=null){
@@ -108,9 +110,10 @@ export function villageDemand(world,records,index=null,stats=null){
     if(distance>range+12||(!close&&!planes.every(p=>p.dotCoordinate(center)>=-radius-10)))continue;
     const coverage=projectedSceneryCoverage(projection,record.bounds,world),level=villageLodTier(coverage);
     const request=tier=>{
-      const key=record.placement.asset+':'+tier,priority=(close?1000:0)+coverage*100-distance;
+      const key=record.placement.asset+':'+tier,priority=demandRank(record,close,coverage,distance);
       if(!wanted.has(key)||wanted.get(key).priority<priority)wanted.set(key,{id:record.placement.asset,level:tier,priority});
     };
+    if(record.unseen){request(2);continue;}
     request(level);
     // Fetch the next finer level before crossing the existing LOD threshold.
     if(level===1&&coverage>VILLAGE_LOD_COVERAGE.mid*.72)request(0);
@@ -133,9 +136,10 @@ function villageDemandDirect(world,records){
     if(distance>range+12||(!close&&!planes.every(p=>p.dotCoordinate(center)>=-radius-10)))continue;
     const coverage=projectedSceneryCoverage(projection,record.bounds,world),level=villageLodTier(coverage);
     const request=tier=>{
-      const key=record.placement.asset+':'+tier,priority=(close?1000:0)+coverage*100-distance;
+      const key=record.placement.asset+':'+tier,priority=demandRank(record,close,coverage,distance);
       if(!wanted.has(key)||wanted.get(key).priority<priority)wanted.set(key,{id:record.placement.asset,level:tier,priority});
     };
+    if(record.unseen){request(2);continue;}
     request(level);
     if(level===1&&coverage>VILLAGE_LOD_COVERAGE.mid*.72)request(0);
     if(level===2&&coverage>VILLAGE_LOD_COVERAGE.far*.72)request(1);
@@ -174,7 +178,7 @@ export class VillageDemandJob {
   }
   visible(center,radius){const planes=this.planes;for(let k=0;k<planes.length;k++)if(!(planes[k].dotCoordinate(center)>=-radius-10))return false;return true;}
   request(record,tier,close,coverage,distance){
-    const wanted=this.wanted,key=record.placement.asset+':'+tier,priority=(close?1000:0)+coverage*100-distance;
+    const wanted=this.wanted,key=record.placement.asset+':'+tier,priority=demandRank(record,close,coverage,distance);
     if(!wanted.has(key)||wanted.get(key).priority<priority)wanted.set(key,{id:record.placement.asset,level:tier,priority});
   }
   // Returns true when the plan is complete. Always makes progress (>=1 unit).
@@ -205,6 +209,7 @@ export class VillageDemandJob {
         const close=Vector3.Distance(this.target,center)-radius<18;
         if(distance>range+12||(!close&&!this.visible(center,radius)))continue;
         const raw=sceneryCoverageAt(view,sphere.centerWorld??center,sphere.radiusWorld??radius),coverage=scale===1?raw:raw*scale*scale,level=villageLodTier(coverage);
+        if(record.unseen){this.request(record,2,close,coverage,distance);continue;}
         this.request(record,level,close,coverage,distance);
         if(level===1&&coverage>VILLAGE_LOD_COVERAGE.mid*.72)this.request(record,0,close,coverage,distance);
         if(level===2&&coverage>VILLAGE_LOD_COVERAGE.far*.72)this.request(record,1,close,coverage,distance);

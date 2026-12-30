@@ -3,7 +3,7 @@
 export const BED=2,STEMS=24,PETALS=10,NUMBERS=12;
 export const SORTS=Object.freeze(['daisy','buttercup','cranesbill','clover']);
 // How many of each stand in a season (0..1), and how large a share of the land its patches take.
-export const SEASONS=Object.freeze({spring:[.75,1,.55,.35],summer:[1,.55,.8,.9],autumn:[.16,0,.10,.28]});
+export const SEASONS=Object.freeze({spring:[.75,1,.55,.35],summer:[1,.55,.8,.9],autumn:[.16,0,.10,.28],winter:[0,0,0,0]});
 const random=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 /** STEMS plants on a bed of 2 x 2 m, in small families. aRoot: x,z,seed,rank · aForm: height 0..1, lean x, lean z, turn · aPart: what (0 stem,1 petal,2 middle), angle or side, how far out or up, petal number */
 export function growBed(seed=5150){

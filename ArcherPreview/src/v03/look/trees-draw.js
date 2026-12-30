@@ -17,7 +17,7 @@ import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {CARD,PATCH,PATCH_POINTS,ACROSS,ALONG} from './trees-grow.js';
 import {CELL_SIZE,TEXTURE_WIDTH,CARDS_A_ROW,PATCHES_A_ROW} from './trees-library.js';
 import {BARKS,DRESSES,FAR_STEPS,LEAF_BLOCK,TONES,WOOD_BLOCK,farFragment,farVertex,leafFragment,leafVertex,woodFragment,woodVertex} from './trees-glsl.js';
-import {SIDES,UNDER,farLayout,farTextures,sideOf} from './trees-far.js';
+import {SIDES,UNDER,farLayout,farTextures,farTurn,sideOf} from './trees-far.js';
 import {BARK_TONES,dressForHour} from './trees-dress.js';
 import * as options from './options.js';
 
@@ -27,13 +27,22 @@ const NEAR_STEPS=64,STEP=64;
 export const TURN=2.5,CHANGE=.5;
 // Under so many pixels of height a tree is its far picture (for a picture of 104 texels; others in proportion). Metres from the lens to the stem within which its wood has every ring, and past which its thin twigs are gone
 // (they thin out over the six metres before). Past SLIM the wood has two sides where it had three, past LIMBS only the stem and the thick limbs are left. One goes back a little later than one came (BACK), so that nothing flickers at the border.
-export const FAR_PIXELS=160,NEAR_WOOD=12,TWIGS=26,SLIM=24,LIMBS=44,BACK=1.12;
+export const FAR_PIXELS=160,NEAR_WOOD=12,TWIGS=26,SLIM=24,LIMBS=36,BACK=1.12;
+// The same for a tree that stands bare: there are no leaves before its thin wood, so it is drawn farther out, and the picture takes over sooner (a crown of twigs is a veil in it as well).
+export const BARE=Object.freeze({twigs:36,limbs:60,pixels:215});
+// Radius (m at size 1) at which the thick limbs end when the thinner ones are not drawn, and the thinner ones without the twigs; the four that occur (trees-grow.js timber: shape.limb, shape.bole). There the wood runs out into a point instead of a cut.
+export const ENDS=Object.freeze([.030,.046,.060,.085]);const BIG=new Set(['oak','lime','beech','sick']);
 // The group in which the veil is drawn: after everything else, over the same depth.
 const VEIL_GROUP=1;
 /** Shares of the four things a tree can be drawn with, at a level between 0 (near) and 2 (far): twigs and all, fewer twigs, bunches, picture. The one that comes is whole before the one that goes begins to go. */
 export function sharesAt(level,out){
  const l=level;out[0]=l<=.5?1:l<1?2-2*l:0;out[1]=l<=0||l>=2?0:l<.5?2*l:l<=1.5?1:4-2*l;out[2]=l<=1.5?1:l<2?4-2*l:0;out[3]=l<=1?0:l<1.5?2*(l-1):1;return out;
 }
+// How far the limbs run out into a point (0..1), and at which of the four radii, in one number for the shader.
+const ends=(much,at)=>{const m=Math.round(max(0,min(1,much))*15);return m?m+16*at:0;};
+// How bare the land stands (trees-glsl.js trBare): in autumn the cherries alone, in winter all that shed their leaves. The gate of the village in the third act of chapter 2 needs the first ("지금은 가지만 있지만요").
+export const howBare=season=>season==='winter'?2:season==='autumn'?1:0;
+const CHERRY=6,isBare=(s,t,how)=>s.wn>0&&(how===2||how===1&&t.dress===CHERRY);
 const mesh_=(name,scene,p,i)=>{const m=new Mesh(name,scene),d=new VertexData();d.positions=p;d.indices=i;d.applyToMesh(m);return m;};
 function leafMesh(name,scene){const p=[],i=[];for(let k=0;k<LEAF_BLOCK;k++){const o=k*4;p.push(-1,-1,k,1,-1,k,1,1,k,-1,1,k);i.push(o,o+1,o+2,o,o+2,o+3);}return mesh_(name,scene,p,i);}
 // every: 1 all rings of a patch, 2 every second one; slim: two strips across it instead of three
@@ -57,11 +66,17 @@ class Rows{
 }
 /** What all maps share: the shapes as numbers, the painted cells and the far pages, on the chip once. */
 export class TreeStock{
- constructor({scene,library,cells,far=null}){
+ // bare: how bare the trees stand in the far pictures it was given (howBare); ask: fetches the others (trees-keep.js)
+ constructor({scene,library,cells,far=null,bare=0,ask=null}){
   const cards=floats(scene,library.cards,CARDS_A_ROW,CARD),wood=floats(scene,library.wood,PATCHES_A_ROW,PATCH);cards.texture.name='look-trees-cards';wood.texture.name='look-trees-points';
   const paint=new RawTexture2DArray(cells.data,CELL_SIZE,CELL_SIZE,cells.layers,Constants.TEXTUREFORMAT_RGBA,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);paint.name='look-trees-cells';paint.wrapU=paint.wrapV=Texture.WRAP_ADDRESSMODE;paint.anisotropicFilteringLevel=2;
-  const page=far?farTextures(scene,far):null;Object.assign(this,{library:{shapes:library.shapes,cardCount:library.cardCount,patchCount:library.patchCount},cards:cards.texture,wood:wood.texture,paint,page,layout:far?farLayout(library.shapes):null,disposed:false});
+  const page=far?farTextures(scene,far):null;Object.assign(this,{library:{shapes:library.shapes,cardCount:library.cardCount,patchCount:library.patchCount},cards:cards.texture,wood:wood.texture,paint,page,layout:far?farLayout(library.shapes):null,bare,ask,asked:bare,disposed:false});
   this.textures=[cards.texture,wood.texture,paint,...(page?[page.shade,page.way]:[])];this.bytes=cards.bytes+wood.bytes+Math.round(cells.data.byteLength*4/3)+(page?.bytes??0);
+ }
+ /** The far pictures of the other half of the year are fetched when they are needed for the first time, and put where these are. */
+ turn(bare){
+  if(!this.page||!this.ask||this.asked===bare)return;this.asked=bare;
+  this.ask(bare).then(far=>{if(this.disposed||this.asked!==bare||!far)return;farTurn(this.page,far);this.bare=bare;}).catch(error=>{console.warn('[MoonForest look] trees: far pictures',error);});
  }
  dispose(){if(this.disposed)return;this.disposed=true;for(const t of this.textures)t.dispose();this.textures=[];}
 }
@@ -84,7 +99,7 @@ export class TreeField{
    if(way===1){m.disableColorWrite=true;m.forceDepthWrite=true;m.alphaMode=Constants.ALPHA_DISABLE;}
    if(way===2){m.disableDepthWrite=true;m.depthFunction=Constants.EQUAL;m.alphaMode=Constants.ALPHA_COMBINE;}
    m.setVector4('trOn',this.on);m.setVector4('trWho',this.who);m.setVector4('lkWind',light.sun.wind);m.setVector4('trSeason',this.seasonal);m.setArray3('trTones',this.tones);m.setArray3('trBarks',this.barks);m.setArray4('trFell',this.stood);
-   if(kind==='far'){m.setTexture('trFar',page.shade);m.setTexture('trFarWay',page.way);m.setVector4('trPage',new Vector4(0,1/this.layout.width,1/this.layout.height,UNDER));}
+   if(kind==='far'){m.setTexture('trFar',page.shade);m.setTexture('trFarWay',page.way);m.setVector4('trPage',this.pageAt=new Vector4(stock.bare,1/this.layout.width,1/this.layout.height,UNDER));}
    else{m.setTexture(kind==='leaf'?'trCards':'trWood',kind==='leaf'?cards:wood);m.setTexture('trCells',paint);}
    this.materials.push(m);return m;};
   const list=(name,kind,way,most,order=0,share=null)=>{
@@ -133,11 +148,11 @@ export class TreeField{
   // near ones first (in steps of three metres): what stands before hides what stands behind, and the chip leaves it out
   const slots=this.slots;slots.fill(0);for(let i=0;i<trees.length;i++)if(dist[i]<1e8)slots[min(NEAR_STEPS,(dist[i]/3|0)+1)]++;
   for(let i=1;i<=NEAR_STEPS;i++)slots[i]+=slots[i-1];for(let i=0;i<trees.length;i++)if(dist[i]<1e8)order[slots[min(NEAR_STEPS-1,dist[i]/3|0)]++]=i;
-  const {leaf,wood,slim,fine,card,veil,shares}=this;leaf.n=wood.n=slim.n=fine.n=veil[0].n=veil[1].n=0;if(card)card.n=0;let moving=false,veiled=0;
+  const {leaf,wood,slim,fine,card,veil,shares}=this,how=floor(this.seasonal.w/4);leaf.n=wood.n=slim.n=fine.n=veil[0].n=veil[1].n=0;if(card)card.n=0;let moving=false,veiled=0;
   for(let i=0;i<n;i++){
    const t=trees[order[i]],s=shapes[t.shape],d=dist[order[i]],L=card&&!t.cut?this.layout.list[t.shape]:null,dx=t.x-e.x,dz=t.z-e.z,from=s.wood[0][0],every=s.wood[0][1],limbs=s.wood[1][1],thick=s.wood[2][1];
    // which weight it should have, and how far it is on the way there
-   const high=s.top*t.size*px/d,least=L?this.pixels*L.tall/104:0,was=t.goal;let goal=1;if(high<least*(was===2?BACK:1))goal=2;else if(dx*dx+dz*dz<this.near*this.near*(was===0?BACK*BACK:1))goal=0;
+   const bare=isBare(s,t,how),high=s.top*t.size*px/d,least=L?this.pixels*(bare?BARE.pixels/FAR_PIXELS:1)*L.tall/104:0,was=t.goal;let goal=1;if(high<least*(was===2?BACK:1))goal=2;else if(dx*dx+dz*dz<this.near*this.near*(was===0?BACK*BACK:1))goal=0;
    if(jump||t.pass<this.pass-1)t.level=goal;t.pass=this.pass;t.goal=goal;if(t.level!==goal){const k=goal-t.level;t.level=abs(k)<=step?goal:t.level+(k>0?step:-step);if(t.level!==goal)moving=true;}
    if(t.veil<.996){veiled++;this.putLeaves(veil[0],t,s,t.veil);this.putWood(veil[1],t,from,every,t.veil);continue;}
    sharesAt(t.level,shares);
@@ -145,8 +160,8 @@ export class TreeField{
    const fade=t.last?min(1,(t.last-d)/6):1;
    if(shares[2]>0)this.putLeaves(leaf,t,s,shares[2]*fade);if(shares[0]>0)this.putWood(fine,t,from,every,shares[0]*fade);
    if(shares[1]>0){
-    const away=sqrt(dx*dx+dz*dz),rows=away<SLIM?wood:slim,all=shares[1]*fade,some=min(1,(LIMBS-away)/8)*all,thin=min(1,(TWIGS-away)/6)*all;
-    this.putWood(rows,t,from,thick,all);if(some>.02&&limbs>thick)this.putWood(rows,t,from+thick,limbs-thick,some);if(thin>.02&&every>limbs)this.putWood(rows,t,from+limbs,every-limbs,thin);}
+    const away=sqrt(dx*dx+dz*dz),rows=away<SLIM?wood:slim,all=shares[1]*fade,some=max(0,min(1,((bare?BARE.limbs:LIMBS)-away)/8))*all,thin=max(0,min(1,((bare?BARE.twigs:TWIGS)-away)/6))*all,big=BIG.has(s.kind)?1:0;
+    this.putWood(rows,t,from,thick,all,limbs>thick?ends(1-some/all,2+big):0);if(some>.02&&limbs>thick)this.putWood(rows,t,from+thick,limbs-thick,some,every>limbs?ends(1-thin/all,big):0);if(thin>.02&&every>limbs)this.putWood(rows,t,from+limbs,every-limbs,thin);}
    if(shares[3]>0){
     // the side one sees; a new one comes in over the old one
     const at=sideOf(e.x-t.x,e.z-t.z,t.yaw);let off=at-t.side;off-=SIDES*Math.round(off/SIDES);
@@ -161,14 +176,20 @@ export class TreeField{
   if(moving)this.dirty=true;
   const q=this.sent,leaves=leaf.n+2*veil[0].n,logs=wood.n+slim.n+fine.n+2*veil[1].n;q.trees=n;q.leaves=leaves;q.wood=logs;q.far=card?.n??0;q.veiled=veiled;q.triangles=leaves*LEAF_BLOCK*2+(wood.n+slim.n*2/3+2*(fine.n+2*veil[1].n))*WOOD_BLOCK*ACROSS*ALONG+q.far*FAR_STEPS*2;q.draws=(leaf.n?1:0)+(wood.n?1:0)+(slim.n?1:0)+(fine.n?1:0)+(q.far?1:0)+(veiled?4:0);
  }
+ // Its leaves, or in winter its bare twigs (a second list of the same kind); both while the season turns.
  putLeaves(rows,t,s,share){
-  if(!s.cn||t.cut>0)return;const A=rows.data;
-  for(let k=0,blocks=ceil(s.cn/LEAF_BLOCK);k<blocks&&rows.n<rows.most;k++){const o=rows.n++*16;A[o]=t.x;A[o+1]=t.y;A[o+2]=t.z;A[o+3]=t.size;A[o+4]=t.yaw;A[o+5]=t.lift;A[o+6]=t.wide;A[o+7]=s.c0+k*LEAF_BLOCK;A[o+8]=s.c0;A[o+9]=s.cn;A[o+10]=share;A[o+11]=t.dress;A[o+12]=t.tint[0];A[o+13]=t.tint[1];A[o+14]=t.tint[2];A[o+15]=t.phase;}
+  if(t.cut>0)return;const w=this.seasonal,now=isBare(s,t,floor(w.w/4)),was=isBare(s,t,w.w%4);
+  if(!s.wn){this.putList(rows,t,s.c0,s.cn,share,t.dress);return;}
+  if(!now||!was&&w.z<1)this.putList(rows,t,s.c0,s.cn,share,t.dress);if(now||was&&w.z<1)this.putList(rows,t,s.w0,s.wn,share,t.dress+16);
  }
- // from: number of the first patch, n: how many
- putWood(rows,t,from,n,share){
+ putList(rows,t,from,n,share,dress){
+  const A=rows.data;
+  for(let k=0;k<n&&rows.n<rows.most;k+=LEAF_BLOCK){const o=rows.n++*16;A[o]=t.x;A[o+1]=t.y;A[o+2]=t.z;A[o+3]=t.size;A[o+4]=t.yaw;A[o+5]=t.lift;A[o+6]=t.wide;A[o+7]=from+k;A[o+8]=n-k;A[o+9]=t.girth;A[o+10]=share;A[o+11]=dress;A[o+12]=t.tint[0];A[o+13]=t.tint[1];A[o+14]=t.tint[2];A[o+15]=t.phase;}
+ }
+ // from: number of the first patch, n: how many; tip: how its limbs end (ends())
+ putWood(rows,t,from,n,share,tip=0){
   const B=rows.data;
-  for(let k=0,blocks=ceil(n/WOOD_BLOCK);k<blocks&&rows.n<rows.most;k++){const o=rows.n++*16;B[o]=t.x;B[o+1]=t.y;B[o+2]=t.z;B[o+3]=t.size;B[o+4]=t.yaw;B[o+5]=t.lift;B[o+6]=t.wide;B[o+7]=from+k*WOOD_BLOCK;B[o+8]=t.cut;B[o+9]=t.bends?-t.girth:t.girth;B[o+10]=share;B[o+11]=t.bark+16*t.dress;B[o+12]=t.tint[0];B[o+13]=t.tint[1];B[o+14]=t.tint[2];B[o+15]=t.phase;}
+  for(let k=0,blocks=ceil(n/WOOD_BLOCK);k<blocks&&rows.n<rows.most;k++){const o=rows.n++*16;B[o]=t.x;B[o+1]=t.y;B[o+2]=t.z;B[o+3]=t.size;B[o+4]=t.yaw;B[o+5]=t.lift;B[o+6]=t.wide;B[o+7]=from+k*WOOD_BLOCK;B[o+8]=t.cut;B[o+9]=t.bends?-t.girth:t.girth;B[o+10]=share;B[o+11]=t.bark+16*t.dress+256*tip;B[o+12]=t.tint[0];B[o+13]=t.tint[1];B[o+14]=t.tint[2];B[o+15]=t.phase;}
  }
  // (a crown that comes down to the ground has no bare stem whose girth has to be kept apart from it)
  putCard(t,L,side,share){
@@ -181,11 +202,14 @@ export class TreeField{
   const sun=this.light.sun.color,sky=this.light.sun.sky,l=this.lit,season=this.season(),bloom=this.bloom(),look=bloom?season+'+':season,cells=this.seasonal;let paint=false;
   if(this.stamp!==options.stamp()){this.stamp=options.stamp();this.on.set(options.amount('scatter'),options.amount('rough'),options.amount('ao'),options.amount('noise')+2*options.amount('normal'));}
   if(look!==this.worn){
+   const bare=howBare(season),was=cells.z>.5?floor(cells.w/4):cells.w%4;
    if(this.worn){this.before.set(this.tones);cells.x=cells.z>.5?cells.y:cells.x;cells.z=0;this.turned=0;}else{cells.x=bloom?0:-2;cells.z=1;}
-   cells.y=bloom?0:-2;this.worn=look;l[0]=-1;
+   cells.y=bloom?0:-2;cells.w=(this.worn?was:bare)+4*bare;this.worn=look;l[0]=-1;this.dirty=true;
   }
   if(abs(sun.r-l[0])+abs(sun.g-l[1])+abs(sun.b-l[2])+abs(sky.r-l[3])+abs(sky.g-l[4])+abs(sky.b-l[5])>.002){l[0]=sun.r;l[1]=sun.g;l[2]=sun.b;l[3]=sky.r;l[4]=sky.g;l[5]=sky.b;dressForHour(this.aim,this.barks,season,sun,sky,bloom);paint=true;}
-  if(this.turned<1){this.turned=min(1,this.turned+dt/TURN);cells.z=this.turned;paint=true;}
+  // (what is far off changes at once, half way through)
+  if(this.turned>=.5){const bare=howBare(season),stock=this.stock;if(stock.asked!==bare)stock.turn(bare);if(this.pageAt)this.pageAt.x=stock.bare;}
+  if(this.turned<1){this.turned=min(1,this.turned+dt/TURN);cells.z=this.turned;paint=true;if(this.turned>=1)this.dirty=true;}
   if(paint){const k=this.turned,e=k*k*(3-2*k),a=this.before,b=this.aim,t=this.tones;if(k<1)for(let i=0;i<t.length;i++)t[i]=a[i]+(b[i]-a[i])*e;else t.set(b);}
  }
  dispose(){

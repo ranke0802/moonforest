@@ -4,6 +4,7 @@
 // drop: lets go what the part keeps from map to map (the stock of trees); asked for when a map comes that wears none of it, and when the look is taken off for good.
 // Lifetime: parts belong to one visit of one map: mapChanged() disposes all of them and makes those of the new map. ctx.sun, time and weather belong to this look and are written in place.
 import * as options from './options.js';
+import {LOOK_FILES} from './files.js';
 import {createSkyLight} from './sky-light.js';
 import {createFinal,finalPossible} from './sky-final.js';
 import {createShade} from './sky-shade.js';
@@ -17,15 +18,17 @@ import sky from './sky-index.js';
 import figures from './figures-index.js';
 
 export const PARTS=Object.freeze([...ground,...trees,...water,...sky,...figures]);
-// A file of the look (public/assets/look-r1/). The lab page has them in itself.
-export const lookAsset=name=>globalThis.__lookAsset?.(name)??new URL((import.meta.env?.BASE_URL??'./')+'assets/look-r1/'+name,globalThis.location?.href??'http://localhost/').href;
+// The address of a file of the look (files.js). The lab page has them in itself.
+export const lookAsset=name=>{const own=globalThis.__lookAsset?.(name)??LOOK_FILES[name];if(!own)throw new Error('no such file of the look: '+name);return own;};
 // Whether the canvas may be made without its own smoothing of edges: then the last pass has to be there, whatever is switched.
 export const wantsFinal=()=>options.lookOn();
-// focus: her feet, tall: her height, partner: the feet of whom she talks to (or null): asked every frame, for the trees that give way (sky-veil.js) and for what is laid about her.
-export function createLook({scene,engine,camera,map,touch=false,quality='high',parts=PARTS,season=()=>'summer',focus=null,tall=()=>1.7,partner=()=>null}){
+// focus: her feet, tall: her height, partner: the feet of whom she talks to (or null), foe: feet and height of whom she fights (trees-foe.js, or null): asked every frame, for the trees that give way (sky-veil.js) and for what is laid about her.
+export function createLook({scene,engine,camera,map,touch=false,quality='high',parts=PARTS,season=()=>'summer',focus=null,tall=()=>1.7,partner=()=>null,foe=()=>null}){
  const light=createSkyLight({scene,camera,map}),ctx={scene,engine,camera,map,touch,quality,options,light,sun:light.sun,time:light.time,weather:light.weather,season:season(),asset:lookAsset,
   // Whom the camera follows, or the camera's target.
-  focus:focus??(()=>camera.target)};
+  focus:focus??(()=>camera.target),tall,partner,foe,
+  // How deep snow lies, 0..1 (.15 a dusting, .5 six centimetres, 1 fourteen), and the same in metres; how thick it falls is weather.snow. 0 while the switch is off.
+  get snow(){return light.uniforms.lkSnow.x;},get snowDepth(){return light.uniforms.lkSnow.y;},get winter(){return light.uniforms.lkSnow.z;}};
  ctx.veil=createVeil();ctx.rockVeil=createVeil();   // trees and rocks before the eye, each with its own list
  // The last pass stays for as long as the look, also while the land is shown as it was: it holds the smoothing of edges.
  const final=finalPossible(engine)&&!engine.getCreationOptions?.().antialias?createFinal({...ctx,season,focus:ctx.focus}):null;
@@ -35,7 +38,7 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
  let live=[],disposed=false;
  const say=(name,what,error)=>console.warn('[MoonForest look]',name,what,error);
  // The game's own scenery shader (village-toon.js) and its sky (sky.js) take the light and the noise of the look while it is worn.
- const wear=on=>{if(map.lighting)map.lighting.look=on?light:disposed?null:light.resting;map.sky?.wear?.(on?light.tile:null);far?.wear(on);};
+ const wear=on=>{if(map.lighting)map.lighting.look=on?light:disposed?null:light.resting;map.sky?.wear?.(on?light.tile:null);far?.wear(on);light.low(on);};
  function clear(){for(let i=live.length-1;i>=0;i--)try{live[i].part.dispose?.();}catch(error){say(live[i].name,'dispose',error);}live=[];ctx.shade?.dispose();ctx.shade=null;ctx.veil.trees(null);ctx.rockVeil.trees(null);}
  const letGo=all=>{for(const maker of parts)if(maker.drop&&(all||!fits(maker)))try{maker.drop();}catch(error){say(maker.name,'drop',error);}};
  function build(){
@@ -53,8 +56,11 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
   for(const maker of parts){if(!fits(maker))continue;const row=kept.find(r=>r.name===maker.name);if(!row){make(maker);continue;}live.push(row);try{row.hidden=false;row.part.show(true);}catch(error){say(row.name,'show',error);}}
  }
  // The story may turn the season while one stands on the map (chapter 2, E28): ctx.season is what holds now; a part that made something of it paints itself over in its season(name).
- let ask=0;function turn(){const name=season();if(name===ctx.season)return;ctx.season=name;light.season(name);for(const row of live)try{row.part.season?.(name);}catch(error){say(row.name,'season',error);}}
+ // at: at once, while nobody sees it.
+ let ask=0;function turn(at=false){const name=season();if(name===ctx.season)return;ctx.season=name;light.season(name,at===true);for(const row of live)try{row.part.season?.(name);}catch(error){say(row.name,'season',error);}}
  // The whole look on or off builds or clears; a single switch is the part's own matter (options.js).
+ // The eye of light, air and blur is the one the picture is drawn with (see() in sky-light.js and sky-final.js).
+ const drawing=scene.onBeforeRenderObservable.add(()=>{camera.getViewMatrix();light.see();final?.see();});
  let was=options.lookOn();const stop=options.listen(()=>{const now=options.lookOn();if(now===was)return;was=now;if(live.length||!now)flip(now);else build();});
  return {
   ctx,get parts(){return live;},
@@ -64,10 +70,10 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
   // Told by whoever runs the frames: how long the last one took (sky-governor.js).
   governor,final,mapChanged(){final?.mapChanged(map);build();},
   update(dt){
-   if(disposed)return;if((ask-=dt)<=0){ask=1;turn();}light.update(dt);far?.update();ctx.shade?.update(dt);if(was){const at=ctx.focus(),high=tall(),who=partner();ctx.veil.update(dt,camera.globalPosition,at,high,who);ctx.rockVeil.update(dt,camera.globalPosition,at,high,who);}final?.update(dt,was);
+   if(disposed)return;if((ask-=dt)<=0){ask=1;turn();}light.update(dt);far?.update();ctx.shade?.update(dt);if(was){const at=ctx.focus(),high=tall(),who=partner(),fought=foe();ctx.veil.update(dt,camera.globalPosition,at,high,who,fought);ctx.rockVeil.update(dt,camera.globalPosition,at,high,who,fought);}final?.update(dt,was);
    for(let i=0;i<live.length;i++){const row=live[i];if(row.hidden)continue;try{row.part.update?.(dt);}catch(error){say(row.name,'update',error);live.splice(i--,1);try{row.part.dispose?.();}catch{/* gone */}}}
   },
   cost(){return [...live,...(final?[{name:'final',part:final}]:[])].map(row=>({name:row.name,...(row.part.cost?.()??{})}));},
-  dispose(){if(disposed)return;disposed=true;stop();clear();letGo(true);final?.dispose();governor.dispose();wear(false);far?.dispose();light.dispose();},
+  dispose(){if(disposed)return;disposed=true;stop();scene.onBeforeRenderObservable.remove(drawing);clear();letGo(true);final?.dispose();governor.dispose();wear(false);far?.dispose();light.dispose();},
  };
 }

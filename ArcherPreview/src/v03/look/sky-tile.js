@@ -2,6 +2,7 @@
 // r: clouds (soft, big), g: flecks of sun that fall through leaves (its values are spread evenly, so that "g > 1-x" lets through just the share x), b: grain, a: dither.
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
+import {twigShade} from './trees-shade-tile.js';
 export const TILE=256;
 export function tilePixels(n=TILE){
  const out=new Uint8Array(n*n*4),fade=t=>t*t*t*(t*(t*6-15)+10);let seed=20261230;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -26,4 +27,13 @@ export function tilePixels(n=TILE){
   out[i+3]=Math.floor(256*((52.9829189*((.06711056*x+.00583715*y)%1))%1));}
  return out;
 }
-export function createTile(scene){const t=RawTexture.CreateRGBATexture(tilePixels(),TILE,TILE,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);t.name='look-tile';t.wrapU=t.wrapV=Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=2;return t;}
+const KEPT=new WeakMap();
+export function createTile(scene){const px=tilePixels(),t=RawTexture.CreateRGBATexture(px,TILE,TILE,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);t.name='look-tile';t.wrapU=t.wrapV=Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=2;KEPT.set(t,{px,to:NaN,twigs:null});return t;}
+// Under bare trees the sun comes between twigs, not between leaves: channel g becomes the shade of twigs that falls towards `to` (trees-shade-tile.js), and leaves again when `to` is NaN. The picture stays the same one, so every program keeps it.
+// A tenth of a second, with the season or an arrival and never while one walks: on the way to the forest road the light turns a little in every frame, and twigs that lie twenty degrees off tell nobody. Returns whether something was to do.
+const NEAR=.35;
+export function turnTile(t,to){
+ const own=KEPT.get(t);if(!own||(Number.isNaN(to)?Number.isNaN(own.to):Math.abs(own.to-to)<NEAR))return false;
+ if(Number.isNaN(to)){own.to=NaN;t.update(own.px);return true;}
+ if(!own.twigs||Math.abs(own.made-to)>=NEAR){own.twigs=twigShade(TILE,to);own.made=to;}const out=own.px.slice();for(let i=0;i<own.twigs.length;i++)out[i*4+1]=own.twigs[i];own.to=to;t.update(out);return true;
+}

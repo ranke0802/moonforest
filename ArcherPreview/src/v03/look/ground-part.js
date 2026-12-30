@@ -1,5 +1,5 @@
 // L1's part of the new look: ground, road, grass, rocks (2026-12-30). One entry for all of them, because they share one site map, one set of painted grounds and one tone.
-import {siteMaps,siteRows} from './ground-site.js';
+import {siteMaps,siteRows,trodden} from './ground-site.js';
 import {groundArt,releaseGroundArt} from './ground-art.js';
 import {createGroundCover,createGroundTone,freeSite,siteTextures} from './ground-cover.js';
 import {createMeadow,meadowTile,tileSteps} from './ground-grass.js';
@@ -8,11 +8,15 @@ import {createBloom} from './ground-bloom.js';
 import {createClearings} from './ground-clear.js';
 import {bedSteps} from './ground-flowers.js';
 import {NOISE_SIZE} from './ground-art.js';
-import {stampSteps,stoneSteps} from './ground-stones-place.js';
+import {outlines,stampSteps,stoneSteps} from './ground-stones-place.js';
 import {stoneTable} from './ground-stones-grow.js';
+import {greatSteps,halfSteps} from './ground-rocks.js';
 import {waterGround} from './water-ground.js';
-import {VILLAGE_PLAINS_BOUNDARY as GATE} from '../../village-plains-boundary.js';
+import {traceGround} from './trace-glsl.js';
 import {standsOf} from './ground-places.js';
+import {VISTA,vistaField,vistaStands,vistaTerrain} from './ground-vista.js';
+import {vistaNetReady} from '../village-plains-vista.js';
+import {pieceNow,turn as nextTurn} from './turns.js';
 
 // What the new ground takes the place of: the old meadow (nature-meadow.js, which rests by itself while map.lookMeadow is set) and the single modelled tufts. Hidden, not removed: back() shows them again.
 function hideOld(scene,map){
@@ -26,51 +30,62 @@ function hideOld(scene,map){
  };
  look(1);return {look,back(){map.lookMeadow=false;for(const mesh of hidden)if(!mesh.isDisposed())mesh.isVisible=true;hidden.clear();}};
 }
-// From the village's gate one sees the plains: a piece of their ground, turned and shifted against the village (village-plains-boundary.js). It wears the same new ground, with the roads of the plains on it. In the
-// game that piece is an instance: what is dressed is the mesh it is taken from.
-export const gateLay=()=>{const c=Math.cos(GATE.yaw),s=Math.sin(GATE.yaw),{villagePortal:v,plainsPortal:p}=GATE;return [c,s,p.x-c*v.x-s*v.z,p.z+s*v.x-c*v.z];};
-export const vistaMeshes=scene=>[...new Set(scene.meshes.filter(mesh=>mesh.metadata?.villageOutskirtsGround===true&&mesh.getTotalVertices()>0).map(mesh=>mesh.sourceMesh??mesh))];
+// From the village's gate one sees the plains: a piece of their ground (village-plains-vista.js). It wears the same new ground and the same meadow, from a map of its own (ground-vista.js). In the game that piece is an
+// instance (static-map-instances.js): it bears no mark itself, and the mesh it is taken from, which bears it and is dressed, is not in the scene's list.
+export function vistaMeshes(scene){const found=new Set();for(const mesh of scene.meshes){const from=mesh.sourceMesh??mesh;if(from.metadata?.villageOutskirtsGround===true&&from.getTotalVertices()>0)found.add(from);}return [...found];}
 export function createGround(ctx){
  const {scene,map,options}=ctx;if(!siteMaps.includes(map.mapId)||!(scene.getEngine().webGLVersion>=2))return null;
- let gone=false,round=0,laid=null,cover=null,site=null,meadow=null,rocks=null,bloom=null,away=null,siteMs=0;const art=groundArt({scene,asset:ctx.asset}),tone=createGroundTone(ctx),water=waterGround(ctx),clear=createClearings(ctx);
+ let gone=false,round=0,laid=null,cover=null,site=null,meadow=null,rocks=null,bloom=null,away=null,siteMs=0;const art=groundArt({scene,asset:ctx.asset}),tone=createGroundTone(ctx),water=waterGround(ctx),trace=traceGround(ctx),clear=createClearings(ctx);
  ctx.groundWearsWater=true;   // L4's stand-in for today's ground stays away (water-ground.js)
  // Everything at once: the new ground, meadow, flowers and rocks for the old ones, or the other way round. No frame shows half of it.
  let whole=false,worn=true;
- function wear(on){worn=on;if(!whole||gone)return;cover.show(on);if(on)away??=hideOld(scene,map);else{away?.back();away=null;}rocks.show(on);meadow.show(on);bloom?.show(on);vista?.cover?.show(on);}
- // The piece of the plains comes with the village's models, some time after the map: looked for now and then.
- let vista=null,ask=0,hushed=false;
+ function wear(on){worn=on;if(!whole||gone)return;cover.show(on);if(on)away??=hideOld(scene,map);else{away?.back();away=null;}rocks.show(on);meadow.show(on);bloom?.show(on);if(vista?.shown){vista.cover.show(on);vista.meadow?.show(on);}}
+ // The piece of the plains comes with the village's models, some time after the map: looked for every few frames.
+ let vista=null,ask=0,seen=-1,hushed=false;
  // Everything that has to be worked out once is worked out in pieces of a few milliseconds; until it is there the land stays as it was. Nothing of it is waited for by a frame.
  async function slowly(rows,mine){
-  for(;;){const from=performance.now();let row;do{row=rows.next();if(row.done){siteMs+=performance.now()-from;return left(mine)?null:row.value;}}while(performance.now()-from<4);siteMs+=performance.now()-from;await new Promise(r=>setTimeout(r,0));if(left(mine))return null;}
+  for(;;){const from=performance.now(),most=pieceNow();let row;do{row=rows.next();if(row.done){siteMs+=performance.now()-from;return left(mine)?null:row.value;}}while(performance.now()-from<most);siteMs+=performance.now()-from;await nextTurn();if(left(mine))return null;}
  }
- const left=mine=>gone||mine!==round,turn=async mine=>{await new Promise(r=>setTimeout(r,0));return left(mine);};
+ const left=mine=>gone||mine!==round,turn=async mine=>{await nextTurn();return left(mine);};
  async function openGate(){
-  const meshes=vistaMeshes(scene),mine=round;if(!meshes.length)return;const own=vista={site:null,cover:null,meshes};
-  const plan=await slowly(siteRows({id:'great-plains',only:'way'}),mine);if(!plan||vista!==own)return;own.site=siteTextures(plan,scene);
-  own.cover=createGroundCover({scene,map,art,site:own.site,tone,light:ctx.light,water,meshes,lay:gateLay(),name:'look-ground-vista'});await own.cover.ready;if(vista===own&&!gone)own.cover.show(worn);
+  const meshes=vistaMeshes(scene),mine=round;if(vista||!meshes.length)return;const own=vista={site:null,cover:null,meadow:null,meshes},stale=()=>vista!==own||left(mine);
+  const ground=await slowly(vistaTerrain(),mine);if(!ground||stale())return;const plan=await slowly(siteRows({id:'village-vista',terrain:ground,placements:vistaStands(standsOf(map)),field:vistaField()}),mine);if(!plan||stale())return;plan.from=[VISTA.x,VISTA.z,0,0];own.site=siteTextures(plan,scene);
+  // the blades stand on the net that is drawn; without it (its file did not come) only the ground is painted
+  const table=vistaNetReady()?await slowly(tileSteps(plan,ground),mine):null,tile=table&&await slowly(meadowTile(ctx.touch),mine);if(stale())return;
+  if(tile)own.meadow=createMeadow({...ctx,art,site:plan,tone,clear,trace,table,tile});own.cover=createGroundCover({scene,map,art,site:own.site,tone,light:ctx.light,water,trace,meshes,name:'look-ground-vista'});
+  await Promise.all([own.cover.ready,own.meadow?.waiting]);if(!stale()){own.shown=true;own.cover.show(worn);if(!worn||hushed)own.meadow?.show(false);}
  }
- const shutGate=()=>{vista?.cover?.dispose();freeSite(vista?.site);vista=null;};
+ const shutGate=()=>{seen=-1;vista?.meadow?.dispose();vista?.cover?.dispose();freeSite(vista?.site);vista=null;};
  // Works out what stands where and makes the new land of it.
  async function make(mine){
   laid=map.placementOverlay??null;const placements=standsOf(map),plan=await slowly(siteRows({id:map.mapId,terrain:map.terrain,placements}),mine);if(!plan)return;
-  const stones=await slowly(stoneSteps({placements,terrain:map.terrain,site:plan,kin:map.mapId==='monster-forest'?.5:0}),mine);if(!stones)return;
-  const forms=await slowly(stoneTable(),mine);if(!forms)return;await slowly(stampSteps(plan,stones,forms),mine);if(left(mine))return;const table=await slowly(tileSteps(plan,map.terrain),mine);if(!table)return;const tile=await slowly(meadowTile(ctx.touch),mine);if(!tile)return;
+  const file=await art.rocks;if(left(mine))return;let great=null;try{great=file&&await slowly(greatSteps(file),mine);}catch(error){console.warn('[MoonForest look] the great rocks',error);}if(left(mine))return;
+  const stones=await slowly(stoneSteps({placements,terrain:map.terrain,site:plan,kin:map.mapId==='monster-forest'?.5:0,great:great?.length??0}),mine);if(!stones)return;
+  // the forms are the same on every map: worked out once, kept with the painted grounds
+  let forms=art.forms;if(!forms){forms=await slowly(stoneTable(2048,great),mine);if(!forms)return;forms.rims=outlines(forms);forms.half=await slowly(halfSteps(forms.data),mine);if(!forms.half)return;forms.data=null;art.forms=forms;}
+  await slowly(stampSteps(plan,stones,forms),mine);if(left(mine))return;const table=await slowly(tileSteps(plan,map.terrain),mine);if(!table)return;const tile=await slowly(meadowTile(ctx.touch),mine);if(!tile)return;
   await art.promise;if(left(mine))return;if(!art.ready)throw new Error('its painted grounds did not come');
   const beds=await slowly(bedSteps({noise:art.noiseData,n:NOISE_SIZE,site:plan}),mine);if(!beds)return;
   // One thing after the other on its way to the graphics card, a frame between them.
-  const with_={...ctx,art,site:plan,tone,clear};site=siteTextures(plan,scene);if(await turn(mine))return;
+  const with_={...ctx,art,site:plan,tone,clear,trace};site=siteTextures(plan,scene);if(await turn(mine))return;
   meadow=createMeadow({...with_,table,tile});if(await turn(mine))return;bloom=createBloom({...with_,beds,hero:meadow.hero,law:meadow.law});if(await turn(mine))return;rocks=createStones({...with_,stones,table:forms});if(await turn(mine))return;
   // The ground's material last: the engine draws solid things in the order in which their materials were made. The ground is the dearest to paint, grass the cheapest: what blades and stones hide is never painted.
-  cover=createGroundCover({scene,map,art,site,tone,light:ctx.light,water});
+  cover=createGroundCover({scene,map,art,site,tone,light:ctx.light,water,trace});
   const [painted]=await Promise.all([cover.ready,meadow.waiting,bloom?.waiting,rocks.waiting]);if(left(mine))return;if(!painted)throw new Error('its program could not be built');whole=true;wear(worn);
+  ctx.trodden=(x,z)=>trodden(plan,x,z);   // whoever lets something fall asks where the ground is bare (wet dots of drops: figures-index.js)
  }
  // Takes down what make() has made, and what it is making just now.
  function strip(){
-  round++;const on=worn;if(whole)wear(false);worn=on;whole=false;away?.back();away=null;shutGate();rocks?.dispose();bloom?.dispose();meadow?.dispose();cover?.dispose();freeSite(site);cover=site=meadow=bloom=rocks=null;
+  round++;ctx.trodden=null;const on=worn;if(whole)wear(false);worn=on;whole=false;away?.back();away=null;shutGate();rocks?.dispose();bloom?.dispose();meadow?.dispose();cover?.dispose();freeSite(site);cover=site=meadow=bloom=rocks=null;
  }
  // Fulfilled when the new ground can be drawn. Should it not come about (a file, a program), then when the old one stands there after all: the game no longer fetches that by itself (village-ground.js, nature-meadow.js).
- const start=()=>{const mine=++round;return make(mine).catch(async error=>{console.warn('[MoonForest look] ground',error);if(left(mine))return;strip();laid=map.placementOverlay??null;try{await map.oldGround?.();map.oldMeadow?.();}catch(again){console.warn('[MoonForest look] the old ground',again);}});};
+ // The land beyond the gate belongs to the arrival too, if it is there by then: one plain colour stands for it until its own ground can be drawn (village-plains-outskirts-ground.js).
+ const beyond=()=>openGate().catch(error=>console.warn('[MoonForest look] the plains before the gate',error));
+ const start=()=>{const mine=++round;return make(mine).then(()=>{if(map.mapId==='village'&&whole&&!left(mine))return beyond();}).catch(async error=>{console.warn('[MoonForest look] ground',error);if(left(mine))return;strip();laid=map.placementOverlay??null;try{await map.oldGround?.();map.oldMeadow?.();}catch(again){console.warn('[MoonForest look] the old ground',again);}});};
  let ready=start();
+ // What of it is in the picture is asked when the frame is drawn: the game tells the look the time before it moves the camera (main.js), and where a told scene cuts from one place to another the first picture of the new place would have
+ // the squares of the old one, that is a bare field.
+ const sight=scene.onBeforeRenderObservable.add(()=>{if(!whole||!worn||gone||hushed)return;meadow.lay();if(vista?.shown)vista.meadow?.lay();bloom?.lay();rocks.lay();});
  return {
   get ready(){return ready;},tone,art,get site(){return site;},get rocks(){return rocks;},get meadow(){return meadow;},get bloom(){return bloom;},get vista(){return vista?.cover??null;},clear,
   // the whole look off and on again while one stands there (index.js)
@@ -82,11 +97,11 @@ export function createGround(ctx){
    // The author has moved something in his editor (or his own places came after the map): the land is laid once more round it.
    if(whole&&(map.placementOverlay??null)!==laid){strip();ready=start();}if(!whole)return;
    // Elena's domain puts the whole world away (elena-domain.js): grass and stones keep out of it, too.
-   const domain=map.elenaDomainActive===true;if(domain!==hushed){hushed=domain;meadow.rest();bloom?.rest();rocks.rest();}if(domain)return;
-   clear.update(dt);meadow.update(dt);bloom?.update(dt);rocks.update(dt);away?.look(dt);
-   if(map.mapId==='village'&&(ask-=dt)<=0){ask=1;if(vista?.meshes.some(mesh=>mesh.isDisposed()))shutGate();if(!vista)openGate().catch(error=>console.warn('[MoonForest look] the plains before the gate',error));}
+   const domain=map.elenaDomainActive===true;if(domain!==hushed){hushed=domain;meadow.rest();bloom?.rest();rocks.rest();vista?.meadow?.rest();}if(domain)return;
+   clear.update(dt);meadow.update(dt);if(vista?.shown)vista.meadow?.update(dt);bloom?.update(dt);rocks.update(dt);away?.look(dt);
+   if(map.mapId==='village'&&--ask<=0){ask=12;if(vista?.meshes.some(mesh=>mesh.isDisposed()))shutGate();if(!vista&&scene.meshes.length!==seen){seen=scene.meshes.length;void beyond();}}
   },
-  cost(){const m=meadow?.cost(),r=rocks?.cost(),b=bloom?.cost();return {draws:(m?.draws??0)+(r?.draws??0)+(b?.draws??0),triangles:(m?.triangles??0)+(r?.triangles??0)+(b?.triangles??0),grass:m,rocks:r,flowers:b,textureMB:+(((art.bytes??0)+(site?.bytes??0)+(r?.bytes??0))/1048576).toFixed(1),siteMs:Math.round(siteMs),shown:!!cover?.shown};},
-  dispose(){if(gone)return;strip();gone=true;clear.dispose();water.release();if(!options.lookOn())releaseGroundArt(scene);},
+  cost(){const m=meadow?.cost(),r=rocks?.cost(),b=bloom?.cost(),v=vista?.meadow?.cost();return {draws:(m?.draws??0)+(r?.draws??0)+(b?.draws??0)+(v?.draws??0),triangles:(m?.triangles??0)+(r?.triangles??0)+(b?.triangles??0)+(v?.triangles??0),grass:m,beyond:v,rocks:r,flowers:b,textureMB:+(((art.bytes??0)+(site?.bytes??0)+(vista?.site?.bytes??0)+(r?.bytes??0))/1048576).toFixed(1),siteMs:Math.round(siteMs),shown:!!cover?.shown};},
+  dispose(){if(gone)return;strip();gone=true;scene.onBeforeRenderObservable.remove(sight);clear.dispose();water.release();trace.release();if(!options.lookOn())releaseGroundArt(scene);},
  };
 }

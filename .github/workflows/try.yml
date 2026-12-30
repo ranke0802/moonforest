@@ -78,8 +78,10 @@ jobs:
         env:
           MOONFOREST_GLSL_VALIDATOR: glslangValidator
         run: node ArcherPreview/scripts/ci-test-manifest.mjs --tier=playable --expose-gc --concurrency=2 --shard=${{ matrix.shard }}
+  # A push whose message says [tests only] is built and tested, and the address keeps what it shows.
   cloudflare:
     needs: [build, test]
+    if: ${{ !contains(github.event.head_commit.message, '[tests only]') }}
     runs-on: ubuntu-latest
     steps:
       - name: See whether the key is there

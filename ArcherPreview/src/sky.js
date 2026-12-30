@@ -84,6 +84,8 @@ void main() {
     painterly += mix(vec3(.12, .11, .08), vec3(.05, .07, .12), skyNight.x) * ridgeMist;
     // The new look: a shut sky is grey, not blue (v03/look/sky-light.js greyed() counts with the same numbers, so that the far land ends in it).
     if (lookSky.x > 0.0) painterly = mix(painterly, dot(painterly, vec3(.299, .587, .114)) * vec3(.985, 1.0, 1.02), 0.5 * smoothstep(0.30, 0.75, weatherCloud));
+    // z: winter, a paler sky, w: how thick snow falls, the sky comes down with it.
+    if (lookSky.z + lookSky.w > 0.0) painterly = mix(mix(painterly, vec3(0.835, 0.885, 0.930), 0.26 * lookSky.z * (1.0 - skyNight.x)), mix(vec3(0.775, 0.815, 0.855), vec3(0.105, 0.125, 0.180), skyNight.x), 0.42 * lookSky.w);
     color = mix(color, painterly, skyNight.z);
   }
   // Warm band at the horizon (dawn, sunset); 0.3 concentrates glow toward the sun/west azimuth.

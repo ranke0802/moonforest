@@ -1,23 +1,29 @@
 // The new look of the land in the running game (main.js): made with the world, put on behind the picture of an arrival, taken off before the next map replaces the ground, told every frame how the frames go.
 // Everything it needs of the game comes in here; the parts themselves know nothing of main.js.
-import {setupLook,lookOn} from './options.js';
+import {lookOn,landSeason,listen} from './options.js';
 import {createLook} from './index.js';
 import {finalPossible} from './sky-final.js';
-import {wearWet} from './wet-shade.js';
-import {begin} from './wet-figures.js';
+import {begin,readBeside} from './wet-figures.js';
+import {askCover} from './turns.js';
+import {preparationCovered} from '../../boss-preparation.js';
+import {createFoeSight} from './trees-foe.js';
 
-// Before the engine is made: reads the switches, and says whether the last pass will carry the smoothing of edges, so that the canvas is made without its own (one resolve a frame, as before).
-export function lookCanvas({edition,storage=null}={}){
- if(edition!=='moonforest-0.4')return false;setupLook({store:storage});const wanted=lookOn()&&typeof globalThis.WebGL2RenderingContext==='function';
- // before the first figure is loaded: his paint can get wet (wet-shade.js)
- wearWet(wanted);return wanted;
-}
-export function installLook({world,engine,touch=false,edition=world.edition,focus=()=>null,tall=()=>1.7}){
+// Behind the picture of a start or an arrival the land is worked out in longer pieces (turns.js).
+askCover(preparationCovered);
+// Where folds, hems and what lies under a cape are on a figure is read beside the game (wet-body-worker.js), for the wet cloth. (This file itself comes beside the start: canvas.js.)
+if(typeof Worker==='function')readBeside(()=>new Worker(new URL('./wet-body-worker.js',import.meta.url),{type:'module'}));
+
+export function installLook({world,engine,touch=false,edition=world.edition,focus=()=>null,tall=()=>1.7,foes=()=>null}){
  if(edition!=='moonforest-0.4'||!lookOn()||!finalPossible(engine))return null;
- const at={x:0,y:0,z:0},scene=world.scene,season=()=>world.v03?.story?.landSeason?.()??'spring';
+ let told=null,lay=0;   // what a told scene has said, and how deep snow lay before it
+ const at={x:0,y:0,z:0},scene=world.scene,season=()=>{if(told?.season)return told.season;const own=landSeason();return own!=='auto'?own:world.v03?.story?.landSeason?.()??'spring';};
  // Whom she talks to: the game tells its own rule for crowns (tree-occlusion.js setPartner), the new one listens to the same word.
  const other={x:0,z:0},partner=()=>{const o=world.treeOcclusion;if(!o?.partner)return null;other.x=o.partnerX;other.z=o.partnerZ;return other;};
- const look=createLook({scene,engine,camera:world.camera,map:world,touch,season,tall,partner,focus:()=>{const f=focus();if(f){at.x=f.x;at.y=f.y;at.z=f.z;}else{const t=world.camera.target;at.x=t.x;at.y=t.y-1.3;at.z=t.z;}return at;}});
+ // Whom she fights: no crown and no rock stands between him and the lens either.
+ const sight=createFoeSight(),foe=()=>sight(foes(),focus(),world.v03?.chainFoe??null);
+ const look=createLook({scene,engine,camera:world.camera,map:world,touch,season,tall,partner,foe,focus:()=>{const f=focus();if(f){at.x=f.x;at.y=f.y;at.z=f.z;}else{const t=world.camera.target;at.x=t.x;at.y=t.y-1.3;at.z=t.z;}return at;}});
+ // The player turns the season in the settings: at once, not with the next look at the story a second later.
+ const stop=listen(id=>{if(id==='season'&&here)look.turn();});
  let here=null,took=null;
  const api={
   look,get final(){return look.final;},
@@ -31,17 +37,28 @@ export function installLook({world,engine,touch=false,edition=world.edition,focu
    const waits=[];for(const row of look.parts)if(row.part.ready?.then)waits.push(row.part.ready);if(!waits.length)return Promise.resolve();
    return new Promise(done=>{const timer=setTimeout(done,most);void Promise.allSettled(waits).then(()=>{clearTimeout(timer);done();});});
   },
+  // A told scene lays another season over the land while the picture is dark (stage-director.js): {season, lie, fall}: how deep snow lies and how thick it falls, 0..1. null takes it back, with its snow. All of it turns at once
+  // (slow:true: in the open instead, days that pass: the crowns turn over in their own two and a half seconds, the snow comes and goes with them);
+  // the promise is kept when the far trees of that season are in as well (fetched the first time it is winter, 1.1 MB), after `most` milliseconds in any case. With another scene's words in between only the last ones hold.
+  async tell(words=null,most=6000){
+   if(!lookOn())return false;const snow=look.ctx.light.snow;if(!told)lay=snow.lie;const at=words?.slow!==true;told=words;look.turn(at);snow.falls(words?.fall??0,at);if(!words)snow.lay(lay,true);else if(words.lie!==undefined)snow.lay(words.lie,at);
+   // the crowns turn over in two and a half seconds of their own; here nobody sees it
+   if(at)for(let i=0;i<30;i++)look.update(.1);
+   const from=performance.now(),bare=look.ctx.season==='winter',far=()=>{for(const row of look.parts)if(row.name==='trees'){const stock=row.part.field?.stock;return !stock||stock.asked===undefined||stock.bare===bare;}return true;};
+   while(!far()&&told===words&&performance.now()-from<most)await new Promise(r=>setTimeout(r,40));
+   return far();
+  },
   // A game is begun, loaded, or another chapter with another hero: nobody is wet from before (wet-figures.js).
   begin,
   // Before the ground and the scenery of the map are taken away.
-  leave(){here=null;look.clear();},
+  leave(){here=null;told=null;look.clear();},
   update(dt){look.update(dt);},
   sample(gap,state){look.governor.sample(gap,state);},
   // quality: the player's picture quality ("battery" saves power). heat: 0 cool, 1 warm, 2 hot or held cool (thermal-guard.js).
   power(quality,heat=0){look.governor.floor=Math.max(quality==='battery'?6:0,heat>=2?6:heat===1?3:0);},
   set samples(v){if(look.final)look.final.samples=v;},
   inspect:()=>({parts:look.cost(),took,step:look.governor.step,season:look.ctx.season,shade:!!look.ctx.shade?.ready}),
-  dispose(){look.dispose();},
+  dispose(){stop();look.dispose();},
  };
  scene.onDisposeObservable.addOnce(()=>api.dispose());return api;
 }

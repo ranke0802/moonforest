@@ -119,7 +119,7 @@ export class CaveCameraGuard {
  follow(baseFocus,dt=0,{stable=false,exact=false,snap=false}={}){if(snap)this.effectiveRadius=Infinity;/* a cut to another shot: no easing out from the last one's distance */this.base.copyFrom(baseFocus);this.dt=Math.max(0,Math.min(.1,dt));this.stable=stable;this.exact=exact===true;this.ready=true;}
  beginFrame(){
   this.endFrame();const {world}=this,camera=world.camera;
-  if(this.disposed||!this.ready||!world.cave||world.elenaDomainActive||camera.metadata?.moonforestFirstPerson){this.effectiveRadius=Infinity;this.pitchCorrection=0;this.framing=null;this.lastKey.fill(NaN);return false;}
+  if(this.disposed||!this.ready||!world.cave||world.elenaDomainActive||world.v03?.cameraFocus?.free===true/* a told place far above the cave (stage-director.js `free`) */||camera.metadata?.moonforestFirstPerson){this.effectiveRadius=Infinity;this.pitchCorrection=0;this.framing=null;this.lastKey.fill(NaN);return false;}
   camera.update();this.savedRadius=camera.radius;this.savedBeta=camera.beta;this.savedTarget.copyFrom(camera.target);
   // Preserve follow smoothing in XZ; the raw vertical anchor keeps the eye at
   // the same safe height when the unrestricted pitch lifts the look target.

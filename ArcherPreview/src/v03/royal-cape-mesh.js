@@ -964,7 +964,7 @@ export function createRoyalCapeMesh({
  cloakMesh.checkCollisions=false;
  cloakMesh.receiveShadows=false;
  cloakMesh.alwaysSelectAsActiveMesh=true;
- cloakMesh.metadata={royalCape:true,characterStyleGroup:'player'};
+ cloakMesh.metadata={royalCape:true,characterStyleGroup:'player',hangsOn:spine2};   // its corners stand in the world: look/wet-figures.js asks whose it is
  {
   const vd=new VertexData();
   vd.positions=meshPos;vd.normals=meshNorm;vd.uvs=meshUv;vd.colors=meshCol;vd.indices=meshIdx;
@@ -1021,7 +1021,7 @@ export function createRoyalCapeMesh({
  // Extra slots: 2 head/bob-hair capsules + 3 hip-skirt/tasset capsules + scabbard + shield + horse-rump + spare
  const capsules=new Float32Array((bodyCaps.length+9)*CAPSULE_STRIDE);
  const bodyGuard=new Float32Array(GUARD_STRIDE);
- const stepOpts={capsules,capsuleCount:0,floorY:null,bodyGuard,virtualVelX:0,virtualVelY:0,virtualVelZ:0,backX:0,backY:0,backZ:-1,scale:1};
+ const stepOpts={capsules,capsuleCount:0,floorY:null,bodyGuard,virtualVelX:0,virtualVelY:0,virtualVelZ:0,backX:0,backY:0,backZ:-1,scale:1,air:1};
 
  let enabled=true;
  let royalVisible=true;
@@ -1308,6 +1308,7 @@ export function createRoyalCapeMesh({
   stepOpts.virtualVelZ=virtualVel?.z??0;
   stepOpts.backX=-fx;stepOpts.backY=0;stepOpts.backZ=-fz;
   stepOpts.scale=relScale;
+  stepOpts.air=scene.metadata?.wetSwing?.(spine2)??1; // wet it hangs heavier (look/wet-figures.js)
 
   if(dt>0)sim.step(dt,stepOpts);
   else if(!sim.started)sim.reset(-fx,0,-fz,relScale);

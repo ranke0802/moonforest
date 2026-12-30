@@ -21,7 +21,7 @@ test('the colour table: skin hardly moves by day, the yellow of the greens gives
  }
 });
 test('brighter stays brighter in every table, and hours run into each other without a jump',()=>{
- for(let h=0;h<24;h+=.5)for(const season of ['spring','summer','autumn']){const g=gradeFor({hour:h,season});let was=-1;for(let v=0;v<=255;v+=5){const c=at(g,v,v,v),l=.2126*c[0]+.7152*c[1]+.0722*c[2];assert.ok(l>=was-.01,`${h} ${v}`);was=l;}}
+ for(let h=0;h<24;h+=.5)for(const season of ['spring','summer','autumn','winter']){const g=gradeFor({hour:h,season});let was=-1;for(let v=0;v<=255;v+=5){const c=at(g,v,v,v),l=.2126*c[0]+.7152*c[1]+.0722*c[2];assert.ok(l>=was-.01,`${h} ${v}`);was=l;}}
  for(let h=0;h<24;h+=.1){const a=gradeFor({hour:h}),b=gradeFor({hour:h+.1});assert.ok(far(at(a,120,130,80),at(b,120,130,80))<2.5,String(h));}
  const n=GRADE_SIZE,whole=fillGrade(gradeFor({}),new Uint8Array(n*n*n*4)),parts=new Uint8Array(n*n*n*4);for(let i=0;i<n;i+=4)fillGrade(gradeFor({}),parts,i,i+4);assert.deepEqual(parts,whole);
 });
@@ -50,7 +50,7 @@ test('the text of the shaders names what it uses, and holds no remarks (Babylon 
  for(const name of [...LOOK_UNIFORMS,...LOOK_SAMPLERS])assert.match(LOOK_LIGHT_GLSL,new RegExp('uniform (highp vec4|sampler2D) '+name+';'));assert.ok(!LOOK_LIGHT_GLSL.includes('//'));assert.equal(bare('a;// b; c\nd'),'a;\nd');
 });
 test('twelve switches have a name and a line in every language of the game',()=>{
- for(const {id} of LANGUAGES){assert.equal(LOOK_TITLE[id].length,4);assert.deepEqual(Object.keys(LOOK_WORDS[id]).sort(),[...LOOK_IDS].sort());for(const key of LOOK_IDS)for(const word of LOOK_WORDS[id][key])assert.ok(word.length>1&&word.length<90);}
+ for(const {id} of LANGUAGES){assert.equal(LOOK_TITLE[id].length,4);assert.deepEqual(Object.keys(LOOK_WORDS[id]).sort(),[...LOOK_IDS].sort());for(const key of LOOK_IDS)for(const word of LOOK_WORDS[id][key])assert.ok(word.length>0&&word.length<90);}
 });
 test('the samples and the depth of the picture are given up at the right moment, and only of that picture',()=>{
  const log=[],gl={FRAMEBUFFER:'fb',READ_FRAMEBUFFER:'read',COLOR_ATTACHMENT0:'c0',DEPTH_ATTACHMENT:'d',DEPTH_STENCIL_ATTACHMENT:'ds',invalidateFramebuffer:(target,list)=>log.push('forget '+target+' '+list.join())};

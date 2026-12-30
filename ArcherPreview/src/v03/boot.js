@@ -84,6 +84,7 @@ import {createPartyChat} from './party/party-chat.js';
 import {createPartyRival} from './party/party-rival.js';
 import {createElenaTurnPlay} from './party/elena-turn-play.js';
 import {createStageDirector} from './party/stage-director.js';
+import {STAGE_SETS} from './data/chapter2/stage.js';
 import {createSpringFilm} from './party/spring-film.js';
 import {createSickbed} from './party/sickbed.js';
 import {createMilitia} from './militia/militia.js';
@@ -617,7 +618,9 @@ export function setupV03(api){
  const STAGE_SOUNDS={bell:['v03_watch_bell',{volume:1}],bellsoft:['v03_watch_bell',{volume:.45,rate:.97}],alarm:['v03_alarm_bell',{volume:.9}],dart:['v04_poison_dart'],heart:['v04_heartbeat'],shatter:['v04_emblem_shatter'],bargain:['v04_dark_bargain'],tear:['v04_turn_tear',{volume:.9,rate:.8}],orb:['v04_light_gather',{volume:.7,rate:1.25}],herb:['gold_pickup',{volume:.35,rate:1.35}],whinny:['v03_horse_whinny',{volume:.8}]};
  const stageSound=(cue,options)=>{if(cue==='suppressor'){story.suppressor?.burst?.({sound:part=>part==='gather'?api.playSound?.('v04_light_gather',{volume:.9,rate:.7}):api.playSound?.('v04_emblem_shatter',{volume:1,rate:.72})});return;}if(cue==='silence'){api.setQuiet?.(true,.8);return;}const row=STAGE_SOUNDS[cue];if(row)api.playSound?.(row[0],row[1]);else api.playSound?.(cue,options);};
  const sickbed=createSickbed({member:id=>story?.member?.(id)??null});
- const director=createStageDirector({doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>stage2?.cueSky(cue),cot:sickbed,hidden:()=>opening.covering===true,makeFilm:()=>createSpringFilm({api,hours:hour=>api.world?.v03Remaster?.setHour?.(hour)})});
+ // A page asked for with ?qa: its pictures of chapter 2 can be set up by hand (party/stage-lab.js: globalThis.moonforestStage).
+ const QA_STAGE=/[?&]qa\b/.test(globalThis.location?.search??'');if(QA_STAGE)void import('./party/stage-lab.js').then(lab=>{globalThis.moonforestStage=lab.createStageLab({story:()=>story,director:()=>director,world:()=>api.world});});
+ const director=createStageDirector({...(import.meta.env?.DEV||QA_STAGE?{sets:globalThis.moonforestStageSets??={...STAGE_SETS}}:{}),doc,api,party,member:id=>id==='rika'?stage2?.rival?.member??null:story.member(id),rehome:member=>story.rehome(member),others:()=>story.people,carriage:()=>story.carriage,sound:stageSound,sky:cue=>stage2?.cueSky(cue),cot:sickbed,hidden:()=>opening.covering===true,makeFilm:()=>createSpringFilm({api,doc,hidden:()=>opening.covering===true,hours:hour=>api.world?.v03Remaster?.setHour?.(hour)})});
  const partyChat=createPartyChat({doc,host:root,onSay:(who,text)=>story?.speaks?.(who,text)});
  stage2=createChapterStage({api,story,party,director,bed:sickbed,makeTorches:spots=>createWatchTorches({world:api.world,spots,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeHorde:()=>createHordeLights({scene:api.world.scene,ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0,sound:(cue,options)=>api.playSound?.(cue,options)}),chat:partyChat,content:sharedStory,sound:stageSound,makeTurn:()=>createElenaTurnPlay({api,doc,t,party,line:(id,i)=>sharedStory.DIALOGUES?.[id]?.[i]?.text??'',tell:(who,text)=>story.tellCut?.(who,text),ground:(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0}),makeRival:()=>createPartyRival({api,doc,host:root,incoming:foe=>party.incoming(foe),gathering:()=>!!party.gathering,name:speaker('리카'),sound:(cue,options)=>api.playSound?.(cue,options)})});
  // The village's own fighters (0.4, user 2026-12-24): both chapters. Wounds are kept per chapter, beside the chapter's record.
@@ -803,6 +806,8 @@ export function setupV03(api){
   try{
    if(party.on&&!state.arriving)await Promise.race([party.prepare(),wait(20000)]);
    if(place.length)await Promise.race([Promise.allSettled(place),wait(PLACE_WAIT)]);
+   // A chapter that begins with a picture of its own (chapter 2: spring-film.js): the loading picture goes when that stands, not before.
+   const first=state.arriving?null:stage2.prologue?.();if(first)await Promise.race([first,wait(20000)]);
   }finally{covered=false;release?.();}
   if(resume&&!state.arriving)await stageTutorialResume();
   // Resuming directly on the cave map: restore Elena at her persisted phase (1 or 2) behind the cover (2026-12-04).

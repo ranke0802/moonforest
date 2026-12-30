@@ -64,7 +64,7 @@ import {createMapTransition,carryPortalPose} from './map-transition.js';
 import {captureVillagePlainsHandoff} from './village-plains-handoff.js';
 import {updatePlainsBoundaryAtmosphere} from './plains-boundary-atmosphere.js';
 import {travelWaypoint} from './map-waypoints.js';
-import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs,createSpreadCalibration} from './display-refresh.js';import {installFramePace} from './frame-pace.js';import {installQuietGL} from './quiet-gl.js';import {createCoveredWorld} from './covered-world.js';import {createDeviceCondition,calibrationDue} from './device-condition.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
+import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs,createSpreadCalibration} from './display-refresh.js';import {installFramePace} from './frame-pace.js';import {createTouchLag} from './touch-lag.js';import {installQuietGL} from './quiet-gl.js';import {createCoveredWorld} from './covered-world.js';import {createDeviceCondition,calibrationDue} from './device-condition.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
 import {CaveCameraGuard,cavePlayerMarkerClear} from './witch-cave-camera.js';
 import {OutdoorCameraGuard} from './outdoor-camera-guard.js';
 import {waitForSceneReady} from './scene-ready.js';
@@ -107,7 +107,7 @@ import { VILLAGE_SPAWN } from './village-layout-base.js';
 import { GOBLIN_MOTIONS } from './goblin-spec.js';
 import { BOSS_ACTIVE_MOTIONS } from './boss-spec.js';
 import {createSceneryStrikes} from './scenery-strikes.js';
-import { PlayerStrikeSampler, PLAYER_STRIKE_AIM_YAW, PLAYER_STRIKES, setPlayerGuardLift } from './player-strikes.js';
+import { PlayerStrikeSampler, strikeAimYaw, PLAYER_STRIKES, setPlayerGuardLift } from './player-strikes.js';
 import {createJumpPose} from './v03/jump-pose.js';
 import {createPlayerGaze} from './v03/player-gaze.js';
 import {createWarriorScabbard} from './v03/warrior-scabbard.js';
@@ -129,7 +129,8 @@ import { setupSettingsPanel } from './settings-panel.js';
 import {setupMovementSpeedSettings} from './movement-speed-settings.js';
 import {setupWeatherSettings} from './weather-settings.js';
 import {createV03Remaster} from './v03/remaster-theme.js';
-import {installLook,lookCanvas} from './v03/look/game.js';
+import {lookCanvas} from './v03/look/canvas.js';
+import {lookOn} from './v03/look/options.js';
 import {createV03NatureMeadow} from './v03/nature-meadow.js';
 import {createV03NatureWeather} from './v03/nature-weather.js';
 import {createRainSound} from './v03/rain-sound.js';
@@ -517,7 +518,7 @@ setInkScreenFade(!!versionRoute.edition);
 const interiorInkSettings=setupInteriorInkSettings({...(versionRoute.edition?{key:'moonforest-interior-ink-v3'}:null),host:$('.settings-display-options'),storage:equipmentStorage,onToggle:setInteriorLinesEnabled,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
 const qualityRestore=setupQualityRestoreSettings({...qualityRestoreConfigFor({edition:versionRoute.edition,touchDevice}),host:$('.settings-display-options'),storage:equipmentStorage,onChange:value=>{setFarOutlinesEnabled(value.farOutlines);applyAdaptiveShadows();renderActivity.wake();frameLoop?.invalidate();}});setFarOutlinesEnabled(effectiveQualityRestore().farOutlines);
 if(import.meta.hot)import.meta.hot.dispose(()=>swordTrailSettings.dispose());
-const weatherSettings=setupWeatherSettings({host:$('.settings-display-options'),storage:equipmentStorage,getWorld:()=>world,allowRain:!!versionRoute.edition,onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
+const weatherSettings=setupWeatherSettings({host:$('.settings-display-options'),storage:equipmentStorage,getWorld:()=>world,allowRain:!!versionRoute.edition,allowSnow:versionRoute.edition==='moonforest-0.4'&&lookOn(),onChange:()=>{renderActivity.wake();frameLoop?.invalidate();}});
 const frameRateControl=setupFrameRateControl({select:$('#frame-rate-select'),storage:equipmentStorage,activity:renderActivity,onChange:fps=>{if(engine)engine.maxFPS=fps;}});
 if(import.meta.hot)import.meta.hot.dispose(()=>frameRateControl.dispose());
 const plainsViewDistanceControl=setupPlainsViewDistanceControl({select:$('#plains-view-distance-select'),storage:equipmentStorage,onChange:value=>{if(world)applyPlainsViewDistance(world,effectivePlainsView(value));renderActivity.wake();frameLoop?.invalidate();}});
@@ -672,7 +673,7 @@ const mapWorkDiagnostics=()=>({
   }:null,
 });
 // The screen's refreshes a second. The pacer (frame-pace.js, 0.4) knows them; without it a loop of its own counts them.
-let framePace=null;
+let framePace=null,touchLag=null;
 const PACED=versionRoute.edition==='moonforest-0.4'&&fastOn('pace');
 const refreshMeter=PACED?{get hz(){return framePace?.hz??null;}}:createRefreshMeter(window);
 // The rate the heat guard holds a hot phone at: 45, never less (thermal-guard.js), and under a finger too. Until 2026-12-30 every movement of a finger took
@@ -698,7 +699,9 @@ function recordingProbe(){
     // Engine-held textures (all maps, retained species included) and the frame guard's level, each second (2026-11-23).
     engineTextures:gpuTextures?.count??null,textureMB:gpuTextures?.megabytes??null,...(compactMeterEnabled?{texturePeakMiB:gpuTextures?.peakMiB??null}:{}),uncompressedTextureMB:gpuTextures?.uncompressedMegabytes??null,retainedTextureSourceMB:gpuTextures?.retainedSourceMegabytes??null,adaptiveLevel:adaptivePerformance.level,frozenActorMaterials:world?.actorMaterialFreeze?world.actorMaterialFreeze.frozenNow:null,materialThaws:world?.actorMaterialFreeze?world.actorMaterialFreeze.thaws:null,
     // Whether the loading picture still covers the stage at this second: frames behind it are counted too (2026-11-23).
-    covered:document.documentElement.dataset.loading!==undefined};
+    covered:document.documentElement.dataset.loading!==undefined,
+    // From the finger to the picture, the touches of this second (touch-lag.js).
+    ...(typeof touchLag==='object'&&touchLag?{touch:touchLag.take()}:{})};
 }
 const shaderBirths=createShaderBirthWatch(()=>engine,undefined,()=>world?.scene);
 const meleeMissWatch=new MeleeMissWatch();
@@ -1183,14 +1186,14 @@ function faceHeading(heading, dt, rate = 18) {
 
 let posedYaw=NaN,poseOffset=0;
 function faceStrike(bearing,state){
-  poseOffset=PLAYER_STRIKE_AIM_YAW[state]??0;
+  poseOffset=strikeAimYaw(state,combatResult?.cut);
   posedYaw=actor.rotation.y=bearing+poseOffset;
 }
 function waveFacing(){
   return actor.rotation.y-(config.forwardYaw||0)-(actor.rotation.y===posedYaw?poseOffset:0);
 }
 function strikeHeading(state){
-  return actor.rotation.y-(config.forwardYaw||0)-(PLAYER_STRIKE_AIM_YAW[state]??0);
+  return actor.rotation.y-(config.forwardYaw||0)-strikeAimYaw(state,combatResult?.cut);
 }
 
 function shootAtTarget() {
@@ -1833,6 +1836,8 @@ function render(dt) {
     const lsActive=world.v03Longsword?.stepBeforeAnim?.(dt,movement)===true;
     const playerControllerStart=frameDiagnostics.mark();
     const result = controller.update(dt, lsActive ? NO_MOVEMENT : movement);
+    // 0.4: the normal attack with the longsword is four cuts from guard to guard (longsword-review/tap-cuts.js): she stands under them, no clip of a swing plays.
+    const lsTap=world.v03Longsword?.tapBeforeAnim?.(dt,result,controller.durations)===true;
     if(world.v03&&shownGreatAttack&&result.greatAttack!==shownGreatAttack)clearGreatAttack();
     frameDiagnostics.measure('playerControllerMs',playerControllerStart);
     // 0.3: a chain flight's high fall lands in a roll in its travel direction (warrior-v2.js startBreakfall).
@@ -1882,6 +1887,8 @@ function render(dt) {
     if(lsActive){
       const lsSprintClip=world.v03Longsword.useLowerWalkClip;
       animator.transition(lsSprintClip?'run':'idle',{loop:true,timeScale:lsSprintClip?world.v03Longsword.lowerWalkTimeScale:0.7,blendDuration:0.12});
+    }else if(lsTap){
+      animator.transition('idle',{loop:true,timeScale:0.7,blendDuration:0.12});
     }else if(!jumpShown&&result.state==='chainThrow'&&result.moving){
       chainRunTransition.clipTime=result.runClipTime;animator.transition('run',chainRunTransition);
     }else animator.transition(jumpShown?jumpShown.state:result.state==='chainThrow'?'shieldPush':result.state, jumpShown??result);
@@ -1929,6 +1936,7 @@ function render(dt) {
     if(isV2()&&lunge&&attacking&&result.actionId!=null&&!result.hitStopped&&!result.airborne){
       const target=world.v03.chainFoe;
       const step=strikeLungeStep(lungeState,actor,result,lunge,target,null,strikeByInput,playerDimensions(actor).ratio,controller.durations?.[result.state]||1,dt,true,world.v03.aimReach);
+      if(result.cut)world.v03Longsword?.goesAhead?.(lungeState.left);
       if(step>1e-4){
         const yaw=strikeHeading(result.state);
         applyStrikeTravel(actor,result,yaw,step,world,boss.encounters,movementLimit(actor.position),playerDimensions(actor),world.mapId==='village'?clampVillageExit:null);
@@ -2148,8 +2156,12 @@ try {
   // 0.4: an opaque canvas. Every pixel of it is opaque anyway and the page behind it is black, so the picture is the same, and the browser may hand it to the
   // screen as it is instead of blending it over the page (?fast-opaque=0). ?desync=1, off by default, for a comparison on the phone: a canvas that does not
   // wait for the rest of the page (`desynchronized`), which may show a touch a few milliseconds sooner and may tear.
-  engine = new Engine(canvas, !lookCanvas({edition:versionRoute.edition,storage:equipmentStorage}), { alpha: !(versionRoute.edition==='moonforest-0.4'&&fastOn('opaque')), desynchronized: new URLSearchParams(location.search).get('desync')==='1', preserveDrawingBuffer: false, stencil: true, powerPreference: touchDevice ? 'default' : 'high-performance', loseContextOnDispose: true });
+  // The look itself (v03/look/game.js with all its parts) comes beside the start, not in it.
+  const newLook=lookCanvas({edition:versionRoute.edition,storage:equipmentStorage}),lookGame=newLook?import('./v03/look/game.js'):null;lookGame?.catch(()=>{});
+  engine = new Engine(canvas, !newLook, { alpha: !(versionRoute.edition==='moonforest-0.4'&&fastOn('opaque')), desynchronized: new URLSearchParams(location.search).get('desync')==='1', preserveDrawingBuffer: false, stencil: true, powerPreference: touchDevice ? 'default' : 'high-performance', loseContextOnDispose: true });
   if(PACED)framePace=installFramePace(engine);
+  // From the finger to the picture: written down in a performance record (touch-lag.js).
+  if(PACED)touchLag=createTouchLag({gl:()=>engine?._gl??null,pace:framePace});
   // 0.4: graphics calls that say what is so already are left out (quiet-gl.js, ?fast-calls=0).
   if(versionRoute.edition==='moonforest-0.4')installQuietGL(engine);
   trackRenderTargetHealth(engine);
@@ -2245,7 +2257,7 @@ try {
     world.cavePlatforms=cavePlatforms;
     remaster.attachNature({meadow:createV03NatureMeadow(world,{ios:iosDevice}),weather:createV03NatureWeather(world,{ios:iosDevice}),caveSanctuary,cavePlatforms});
     world.scene.onDisposeObservable.addOnce(()=>{remaster.dispose();world.caveSanctuary=null;world.cavePlatforms=null;});
-    try{world.look=installLook({world,engine,touch:touchDevice,tall:()=>playerDimensions(actor)?.height??1.6,focus:()=>{const told=world.v03?.cameraFocus;return told&&Number.isFinite(told.x)?told:actor?.position??null;}});}catch(error){console.warn('[MoonForest look] left out',error);world.look=null;}
+    try{world.look=(await lookGame)?.installLook({world,engine,touch:touchDevice,foes:()=>boss?.encounters??null,tall:()=>playerDimensions(actor)?.height??1.6,focus:()=>{const told=world.v03?.cameraFocus;return told&&Number.isFinite(told.x)?told:actor?.position??null;}})??null;}catch(error){console.warn('[MoonForest look] left out',error);world.look=null;}
   }
   world.frameDiagnostics=frameDiagnostics;
   // 0.3: freeze drawn character materials (v03/actor-material-freeze.js); on trial with ?matfreeze=1.
@@ -2368,7 +2380,7 @@ try {
     if(!simulateFrame)return;
     if(!ready||!isWarrior()||!combatResult){swordTrail?.clear();return;}
     const meleeAimStart=frameDiagnostics.mark();
-    const lsNowActive=!!world.v03Longsword?.active;
+    const lsNowActive=!!world.v03Longsword?.holds;
     // In the air or during 0.3 Swordsmanship stance, yield meleeAim & jumpPose cleanly.
     if(combatResult.airborne||lsNowActive)meleeAim?.restore();else meleeAim?.apply(combatResult,actor,meleeAimDt);
     if(!lsNowActive)jumpPose?.apply(combatResult);
@@ -2396,7 +2408,7 @@ try {
         sprinting:!!controller?.sprinting,
         inCombat,
         charging:(combatResult.chargeProgress??0)>0,
-        guarding:!!combatResult.guarding||lsNowActive,
+        guarding:!!combatResult.guarding,raised:lsNowActive?world.v03Longsword.raised:null,
         dialogueOpen:!!(world.v03?.story?.dialogueOpen||townServices?.isOpen?.()),
         ridingPhase:world.riding?.phase??'on-foot',
         sceneActive:!!world.v03?.story?.sceneActive,
@@ -2621,6 +2633,7 @@ try {
     if(characterMenuOpening||characterMenu?.open)return;
     const firstCollectedFrame=frameDiagnostics.beginFrame((ready||!!world.toolLease?.active)&&!loadingAsset&&frameLoop.running,engine.maxFPS);
     if(frameDiagnostics.collecting)shaderBirths.beginFrame(firstCollectedFrame);
+    if(typeof touchLag==='object'&&touchLag){touchLag.follow(frameDiagnostics.collecting);touchLag.begins();}
     const sampleSeen=ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!frameLoop.background&&(!windowBlurred||touchDevice)&&!world.v03?.covered,sampleActive=sampleSeen&&!world.v03?.staged;
     if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:sampleActive&&!world.elenaDomainActive,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.()),targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
     if(world.look){lookSample.target=1000/Math.min(engine.maxFPS||60,60);lookSample.spent=frameLoop.workMs??-1;lookSample.active=sampleActive;world.look.sample(frameLoop.intervalMs||dt*1000,lookSample);}
@@ -2652,6 +2665,7 @@ try {
         frameDiagnostics.set('shaderCompileAttempts',shaderBirths.frameAttempts);
         frameDiagnostics.set('shaderCompileAttemptsBetweenFrames',shaderBirths.betweenAttempts);
       }
+      if(typeof touchLag==='object')touchLag?.sent();
       frameDiagnostics.endFrame();
     }
   });
@@ -3144,6 +3158,7 @@ try {
           isEligible:isSwordsmanshipEligible,getDoppelganger:()=>world.villageDoppelganger,
           getSprintHeld:()=>!!(input?.dodgeSprintGesture?.sprinting||controller?.sprintHeld),
           getThreat:()=>world.v03?.attackThreat??null,
+          getStrikeTarget:()=>{const near=actor?boss?.nearestTarget(actor.position)??null:null;return near&&world.v03?.aimTarget?world.v03.aimTarget(actor.position,near,false):near;},
           // Elena's light and shards come at head and chest (user 2026-12-28: "옥스로 막도록 해줘. 공격 자체도 상반신 공격이기도 하고").
           getRestGuard:()=>boss?.encounters?.some(foe=>foe.kind==='elena'&&foe.active&&foe.brain?.hp>0)?'ochs_left':null,getStyle:()=>world.v03?.party?.on||world.v03?.titleFight||townServices?.shieldSlotEmpty?'longsword':'shield',
           onTapAttack:()=>actions.attack(),onDodgeRoll:()=>actions.dodge(),

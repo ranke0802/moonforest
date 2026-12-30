@@ -11,6 +11,7 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {writeVertices} from '../vertex-write.js';
+import {goesWithFigure} from './cast-lighter.js';
 
 // near..far: metres to the camera, beyond which the line is thinner than a pixel and goes. step: a change smaller than this is not written.
 export const FACE_LINE=Object.freeze({near:5,far:9,step:.015,fade:Object.freeze({from:12,full:35,hold:120,gone:150})});
@@ -32,7 +33,7 @@ const inverse=new Matrix(),seen=new Vector3(),linear=x=>Math.pow(x,2.2);
 export function createFaceLine({scene,head,spec,skin=null,id='face'}){
  if(!head||!spec?.rows?.length)return null;
  const {spans,...arrays}=lineArrays(spec.rows),data=Object.assign(new VertexData(),arrays),color=new Float32Array(arrays.colors),mesh=new Mesh(id+' / face line',scene),now=spans.map(()=>0);
- data.applyToMesh(mesh,true);mesh.parent=head;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.hasVertexAlpha=true;mesh.isVisible=false;mesh.receiveShadows=false;
+ data.applyToMesh(mesh,true);mesh.parent=head;mesh.isPickable=false;goesWithFigure(mesh);mesh.hasVertexAlpha=true;mesh.isVisible=false;mesh.receiveShadows=false;
  const paint=new PBRMaterial(id+' / face line-unlit',scene);paint.albedoColor.copyFromFloats(...spec.color.map(linear));paint.unlit=true;paint.disableLighting=true;paint.metallic=0;paint.roughness=1;
  paint.backFaceCulling=false;paint.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;paint.disableDepthWrite=true;paint.zOffset=-1;paint.zOffsetUnits=-1;
  if(skin?.material?.imageProcessingConfiguration)paint.imageProcessingConfiguration=skin.material.imageProcessingConfiguration;mesh.material=paint;

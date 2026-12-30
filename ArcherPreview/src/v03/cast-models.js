@@ -489,7 +489,7 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    // His jaw's line goes with his chin (face-care.js); the lighter copies are made of the net as it is then: made before her jaw was given to her head (cast-life.js
    // firmJaw), Jena's kept the weights that were thrown away with it, and beyond seven metres nothing of her was drawn (user 2026-12-26: "제나가 안보이다가 아주 가까이 가야 나타남").
    if(line?.mesh&&rec?.encounter?.asset)shapeFace(key,rec.encounter.asset.meshes.filter(mesh=>mesh.getTotalVertices?.()&&mesh.skeleton),[line.mesh]);
-   if(rec?.encounter?.asset)lighter=lightenCast(getWorld(),rec,spec.height??1.7,{key:assetId,cull:!!direct});
+   if(rec?.encounter?.asset)lighter=lightenCast(getWorld(),rec,spec.height??1.7,{key:assetId,cull:direct?true:'villager'});
    rec?.living?.lead?.();
   }).catch(swapToBlock).finally(()=>{pendingSpawn=null;});
   // Resolves once the model stands there (its textures uploaded) or the block took its place.
@@ -589,6 +589,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    },
    // Speaks: the mouth moves for so many seconds (living-face.js); 0: is silent. mood: the face for this line.
    speak(seconds,mood=null,text=null){npc?.get?.(instanceId)?.living?.speak?.(seconds,mood,text);},
+   // His expression (face-sheet.js FACES), kept until another is asked for: a told picture (party/stage-director.js).
+   face(mood='neutral'){npc?.get?.(instanceId)?.living?.face?.(mood);},
    // His eyes, kept so until told otherwise: 0 open, 1 shut (the boy with the fever, party/sickbed.js).
    lids(amount=0){npc?.get?.(instanceId)?.living?.shut?.(amount);},
    // Whom somebody held in a seat (hold()) looks at while he speaks and a moment after, a point in the world; null: the road before him.

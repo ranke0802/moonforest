@@ -4,6 +4,7 @@
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {DEFAULT_SCABBARD_CONFIG} from '../scabbard-stance.js';
+import {goesWithFigure} from '../cast-lighter.js';
 
 // hip: his hips are broader than hers and her two-handed grip would stand before his chest: metres outward (his left),
 // up and forward from her place; the sheath swung further back about its throat and its tip turned in behind the hand
@@ -36,7 +37,7 @@ export function createPartySword({scene,actor,scabbard,body,heroAsset,heroScale=
   const a=SWORD_SEAT,b=SWORD_SADDLE,out=mix(a.out,b.out,k),up=mix(a.up,b.up,k),fwd=mix(a.fwd,b.fwd,k),swing=mix(a.swing,b.swing,k),splay=mix(a.splay,b.splay,k);
   for(const {node,from,turn} of worn){turnTo(swing+(node===anchor?SWORD_ASIDE*aside:0),splay,swung);from.rotateByQuaternionToRef(swung,arm);node.position.copyFromFloats(throat.x+arm.x+fwd,throat.y+arm.y+up,throat.z+arm.z-out);swung.multiplyToRef(turn,node.rotationQuaternion);}
  };
- const show=node=>{for(const mesh of [node,...node.getDescendants(false)]){mesh.setEnabled?.(true);if(mesh.getTotalVertices){mesh.isVisible=true;mesh.isPickable=false;}}return node;};
+ const show=node=>{for(const mesh of [node,...node.getDescendants(false)]){mesh.setEnabled?.(true);if(mesh.getTotalVertices){mesh.isVisible=true;mesh.isPickable=false;goesWithFigure(mesh);}}return node;};
  const blade=show(source.clone('party-blade',hand)),anchorSource=scabbard.scabbardAnchor??find('v03-scabbard-anchor'),beltSource=scabbard.beltHarnessMesh??find('v03-scabbard-belt-harness');
  // The scabbard's own blade socket may hold the original sword right now: only the sheath itself is copied.
  let anchor=null;if(anchorSource){const inside=source.parent!==home.parent?source.parent:null;if(inside)source.parent=null;anchor=show(anchorSource.clone('party-scabbard',hip));if(inside)source.parent=inside;seat(anchor);}
@@ -46,6 +47,8 @@ export function createPartySword({scene,actor,scabbard,body,heroAsset,heroScale=
  const ground=new TransformNode('party-sword-laid',scene),along=new Vector3(),side=new Vector3();ground.rotationQuaternion=new Quaternion();const belt=worn.find(row=>row.node!==anchor)?.node??null;
  const rested=scabbard.sheathedPose,size=scabbard.combatSwordScale??1;let place=null,gone=false;
  blade.rotationQuaternion??=new Quaternion();
+ // How far the true edge (+x of the blade) lies from the knuckles in this seat, about the hilt; and turned from there where a recorded cut asks for it (party-strokes.js edge).
+ const homeEdge=(()=>{const b=new Vector3(0,-1,0).applyRotationQuaternion(home.rot).normalize(),e=new Vector3(1,0,0).applyRotationQuaternion(home.rot).normalize(),k=new Vector3(0,1,0);k.subtractInPlace(b.scale(Vector3.Dot(k,b)));return Math.atan2(Vector3.Dot(Vector3.Cross(k,e),b),Vector3.Dot(k,e));})();let turned=0;
  return {
   blade,anchor,geometry:source.geometry,get place(){return place;},
   lay(spot){
@@ -54,9 +57,14 @@ export function createPartySword({scene,actor,scabbard,body,heroAsset,heroScale=
    along.copyFromFloats(Math.sin(spot.yaw),0,Math.cos(spot.yaw));Vector3.CrossToRef(along,Vector3.UpReadOnly,side);Quaternion.RotationQuaternionFromAxisToRef(side,along,Vector3.UpReadOnly,ground.rotationQuaternion);ground.position.copyFromFloats(spot.x,spot.y,spot.z);
   },
   put(where){
-   if(gone||where===place)return;if(place==='laid'){anchor.parent=hip;belt?.setEnabled(true);hang(riding,away);}place=where;
+   if(gone||where===place)return;turned=0;if(place==='laid'){anchor.parent=hip;belt?.setEnabled(true);hang(riding,away);}place=where;
    if(where==='hand'||!anchor||!rested){blade.parent=hand;blade.position.copyFrom(home.pos);blade.rotationQuaternion.copyFrom(home.rot);blade.scaling.copyFrom(home.scale).scaleInPlace(size);}
    else{blade.parent=anchor;blade.position.copyFromFloats(...rested.position);Quaternion.RotationAxisToRef(Vector3.UpReadOnly,rested.spin,blade.rotationQuaternion);blade.scaling.copyFromFloats(...rested.scaling);}
+  },
+  // The blade about its own line in the fist: angle from the knuckles (radians), or null as it always sits there; share 0..1: how far it has gone there.
+  edge(angle,share=1){
+   if(gone||place!=='hand')return;const by=angle===null?0:(angle-homeEdge-2*Math.PI*Math.round((angle-homeEdge)/(2*Math.PI)))*Math.max(0,Math.min(1,share));if(by===turned)return;turned=by;
+   Quaternion.RotationAxisToRef(Vector3.UpReadOnly,-by,half);home.rot.multiplyToRef(half,blade.rotationQuaternion);
   },
   // She rides behind him, or not; 0..1 while he gets on, and aside 0..1 while she does.
   saddle(on,aside=0){const k=Number(on);if(!gone&&(k!==riding||aside!==away)){riding=k;away=aside;if(place!=='laid')hang(k,aside);}},

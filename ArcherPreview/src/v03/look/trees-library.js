@@ -1,8 +1,9 @@
 // What was grown beforehand (scripts/look-trees/bake.mjs) and painted (scripts/look-trees/paint.py), as the page reads it.
-//   look-r1/trees.bin    deflated: 'MFT3', a JSON text (which shape begins where), then half floats: all cards, all wood
-//   look-r1/leaves.webp  the painted cells: every cell twice side by side, first tone/leaf/thickness as red/green/blue, then the outline as grey
+//   look/files/trees.bin    deflated: 'MFT3', a JSON text (which shape begins where), then half floats: all cards, all wood
+//   look/files/leaves.webp  the painted cells: every cell twice side by side, first tone/leaf/thickness as red/green/blue, then the outline as grey
 // Pure arithmetic but for the picture (needs a canvas). Lifetime: readLibrary() gives plain arrays; trees-draw.js puts them on the graphics chip and lets go of them.
 import {CARD,PATCH,PATCH_POINTS} from './trees-grow.js';
+import {pieceNow,turn} from './turns.js';
 export const CELL_SIZE=256,CELLS_ACROSS=4,TEXTURE_WIDTH=1024,CARDS_A_ROW=256,PATCHES_A_ROW=17;
 const F32=new Float32Array(1),I32=new Int32Array(F32.buffer);
 export function toHalf(value){
@@ -17,16 +18,18 @@ const STEP_WOOD=[320,320,320,40,96,96,128,128,128,128,32,256],STEP_CARD=[128,128
  *  then the half floats of all cards and all wood, one number of every bunch or point after the other, each as its difference from the one before, low bytes first. */
 export function packLibrary(shapes){
  let c=0,w=0;const rows=[];
- for(const s of shapes){const {cards,wood,...rest}=s,from=wood.map(list=>[w/PATCH,list.length/PATCH]);w+=wood[0].length;rows.push({...rest,c0:c/CARD,cn:cards.length/CARD,wood:from});c+=cards.length;}
+ for(const s of shapes){const {cards,twigs,wood,...rest}=s,from=wood.map(list=>[w/PATCH,list.length/PATCH]);w+=wood[0].length;rows.push({...rest,c0:c/CARD,cn:cards.length/CARD,wood:from});c+=cards.length;}
+ // what they wear in winter stands behind all leaves (w0: number of its first bunch, wn: how many)
+ shapes.forEach((s,i)=>{const n=s.twigs?.length??0;if(n){rows[i].w0=c/CARD;rows[i].wn=n/CARD;c+=n;}});
  const text=new TextEncoder().encode(JSON.stringify({cards:c/CARD,patches:w/PATCH,shapes:rows})),out=new Uint8Array(8+text.length+(c+w)*2);
  out.set([77,70,84,51]);new DataView(out.buffer).setUint32(4,text.length,true);out.set(text,8);let at=8+text.length;
  const lay=(lists,each,steps)=>{for(let k=0;k<each;k++)for(const shift of [0,8]){let last=0;for(const list of lists)for(let i=k;i<list.length;i+=each){
   // the cell number and the bunch's own chance share one number: the cell must stay whole
   const v=toHalf(Math.round(list[i]*steps[k])/steps[k]),d=(v-last)&0xffff;last=v;out[at++]=(d>>shift)&255;}}};
- lay(shapes.map(s=>s.cards),CARD,STEP_CARD);lay(shapes.map(s=>s.wood[0]),PATCH/PATCH_POINTS,STEP_WOOD);return out;
+ lay([...shapes.map(s=>s.cards),...shapes.map(s=>s.twigs??[])],CARD,STEP_CARD);lay(shapes.map(s=>s.wood[0]),PATCH/PATCH_POINTS,STEP_WOOD);return out;
 }
-/** Work in slices: `await pace()` between two steps gives the frame back once four milliseconds are gone. Everything the trees prepare goes through one of these, so no frame waits for them. */
-export function createPace(most=4,now=()=>performance.now()){let from=now(),rests=0,worst=0,busy=0;const pace=async()=>{const spent=now()-from;if(spent<most)return;busy+=spent;worst=Math.max(worst,spent);rests++;await new Promise(yes=>setTimeout(yes,0));from=now();};
+/** Work in slices: `await pace()` between two steps gives the frame back once four milliseconds are gone (behind a loading picture more, turns.js). Everything the trees prepare goes through one of these, so no frame waits for them. */
+export function createPace(most=0,now=()=>performance.now()){let from=now(),rests=0,worst=0,busy=0;const pace=async()=>{const spent=now()-from;if(spent<(most||pieceNow()))return;busy+=spent;worst=Math.max(worst,spent);rests++;await turn();from=now();};
  // after a wait for something else (the net, a picture being unpacked elsewhere): that time was nobody's work
  pace.fresh=()=>{from=now();};pace.inspect=()=>({rests,worst:+worst.toFixed(1),busy:+busy.toFixed(1)});return pace;}
 const inflate=async bytes=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
@@ -47,10 +50,15 @@ export async function loadBytes(ctx,name){
  const own=globalThis.__lookBytes?.(name);if(own)return own;
  const answer=await fetch(ctx.asset(name));if(!answer.ok)throw new Error('look: '+name+' '+answer.status);return new Uint8Array(await answer.arrayBuffer());
 }
+/** A picture, unpacked beside this thread (drawn from an image element, the browser unpacks it a second time, right here: a third of a second for each of the two, measured 2026-12-30). Where a page may not fetch, the element does it. */
+export async function loadPicture(ctx,name){
+ if(typeof createImageBitmap==='function')try{const own=globalThis.__lookBytes?.(name),blob=own?new Blob([own]):await (await fetch(ctx.asset(name))).blob();return await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'});}catch{/* forbidden here */}
+ const image=new Image();image.decoding='async';image.src=ctx.asset(name);await image.decode();return image;
+}
 export async function loadCells(ctx,name='leaves.webp',pace=async()=>{}){
- const image=new Image();image.decoding='async';image.src=ctx.asset(name);await image.decode();pace.fresh?.();
+ const image=await loadPicture(ctx,name);pace.fresh?.();
  // a row of cells at a time: the canvas is never larger than that
- const n=CELL_SIZE,width=image.naturalWidth,rows=image.naturalHeight/n,layers=rows*CELLS_ACROSS,data=new Uint8Array(layers*n*n*4),canvas=document.createElement('canvas');canvas.width=width;canvas.height=n;const c=canvas.getContext('2d',{willReadFrequently:true});
+ const n=CELL_SIZE,width=image.naturalWidth||image.width,rows=(image.naturalHeight||image.height)/n,layers=rows*CELLS_ACROSS,data=new Uint8Array(layers*n*n*4),canvas=document.createElement('canvas');canvas.width=width;canvas.height=n;const c=canvas.getContext('2d',{willReadFrequently:true});
  for(let r=0;r<rows;r++){c.drawImage(image,0,-r*n);const px=c.getImageData(0,0,width,n).data;await pace();for(let k=0;k<CELLS_ACROSS;k++){unpackCell(px,width,r*CELLS_ACROSS+k,data,r);await pace();}}
- canvas.width=canvas.height=0;return {data,layers};
+ canvas.width=canvas.height=0;image.close?.();return {data,layers};
 }

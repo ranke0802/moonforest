@@ -11,6 +11,7 @@ import {CAVE_BREACH_PLACEMENT} from './data/destructibles.js';
 import {PLAINS_ROUTES} from '../great-plains-layout-base.js';
 import {VISTA_GROUND_ASSET,villagePlainsThings,vistaGroundConfig} from './village-plains-vista.js';
 import outskirtsManifest from '../../public/assets/village-plains-outskirts-r2.json' with {type:'json'};
+import {STREAM} from './data/chapter2/stream.js';
 
 // Seven cliff buttresses were planted at sea level. These four either pierce
 // the bear's fighting shelf or place an invisible solid underneath its path.
@@ -67,6 +68,10 @@ export const plainsFords = Object.freeze([
   {id:'v03-ford-cen-post-w',asset:'waypost',x:78.4,z:-2.6,yaw:-.26,scale:.78,kind:'prop',colliderRadius:.3},
   {id:'v03-ford-cen-post-e',asset:'waypost',x:86.9,z:.8,yaw:2.88,scale:.78,kind:'prop',colliderRadius:.3},
 ]);
+
+// 0.4 (the author, 2026-12-30: chapter 2's herbs are by the stream now): one big old oak on the near bank of the middle ford, where there was no tree at all. The two wait out the shower under it
+// (data/chapter2/stage-stream.js); in every other chapter it simply stands there.
+export const streamOak=Object.freeze({id:'v04-stream-oak',asset:'tree-01-round-oak',x:STREAM.oak.x,z:STREAM.oak.z,yaw:.7,scale:1.42,kind:'tree',colliderRadius:.95});
 
 // 0.3 Great Plains weathered stone watch-ruin landmark in the quiet SE pocket.
 export const plainsRuins = Object.freeze([
@@ -235,7 +240,7 @@ export function settlementPlacements(mapId,base) {
       // the road here since the 0.3 picture of the opening, in every chapter). Without the vista's ground (tests, tools) none of it.
       ...(base.some(p=>p.villagePlainsOutskirts)?villagePlainsThings:[])];
   }else{
-    placements=[...base.filter(p=>!summitRocks.has(p.id)).map(besideRoad),...farGate,...plainsFords,...plainsRuins];
+    placements=[...base.filter(p=>!summitRocks.has(p.id)).map(besideRoad),...farGate,...plainsFords,streamOak,...plainsRuins];
   }
   extensions.set(base,{mapId,placements});
   immutableBases.set(placements,base);

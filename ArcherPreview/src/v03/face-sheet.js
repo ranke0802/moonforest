@@ -18,13 +18,14 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {applyCharacterSurfaceStyle} from '../character-style.js';
 import {NpcToonBands} from '../npc-look.js';
 import {writeVertices} from '../vertex-write.js';
+import {goesWithFigure} from './cast-lighter.js';
 
 const same=name=>Object.freeze({eyes:name,mouth:name});
 // What each expression is made of. neutral: the painted face itself.
 export const FACES=Object.freeze({
  neutral:Object.freeze({}),smile:Object.freeze({eyes:'smile',mouth:'smile',cheek:'smile'}),warm:Object.freeze({eyes:'warm',mouth:'warm',cheek:'warm'}),bright:Object.freeze({eyes:'bright',mouth:'bright',cheek:'warm'}),sad:same('sad'),cry:Object.freeze({eyes:'cry',mouth:'cry',cheek:'cry'}),shy:Object.freeze({eyes:'shy',mouth:'shy',cheek:'shy'}),
  worried:same('worried'),angry:same('angry'),pain:same('pain'),surprised:same('surprised'),tired:Object.freeze({eyes:'tired'}),closed:Object.freeze({eyes:'closed'}),half:Object.freeze({eyes:'half'}),
- blush:Object.freeze({cheek:'shy'}),gentle:Object.freeze({eyes:'closed',mouth:'warm',cheek:'warm'}),
+ blush:Object.freeze({cheek:'shy'}),/* she laughs in tears (c2-table): the art's wide open mouth, its corners up */laughcry:Object.freeze({eyes:'cry',mouth:'E',cheek:'cry'}),gentle:Object.freeze({eyes:'closed',mouth:'warm',cheek:'warm'}),
 });
 // Metres from which on eyes that are drawn on the sheet even while open are left to the face's own paint: there an eye is five pixels wide.
 export const REST_NEAR=8;
@@ -95,7 +96,7 @@ export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'
  // first of all that is see-through: it is skin, and the ink of the hair in front (character-outlines.js: blended, set back in depth) goes over it
  mesh.alphaIndex=0;mesh.parent=head;
  if(flesh){mesh.parent=skin.parent;mesh.position.copyFrom(skin.position);mesh.rotationQuaternion=skin.rotationQuaternion?.clone()??null;mesh.rotation.copyFrom(skin.rotation);mesh.scaling.copyFrom(skin.scaling);mesh.skeleton=flesh;}
- mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.hasVertexAlpha=true;
+ mesh.isPickable=false;goesWithFigure(mesh);mesh.hasVertexAlpha=true;
  const paint=new PBRMaterial(id+' / face-painted-unlit',scene);
  // A picture that did not come (a phone on the move) is asked for again, each time after a longer while; without it nothing of the sheet is drawn.
  let tries=0,later=null;const again=()=>{if(tries>=SHEET_TRIES.length||scene.isDisposed)return;later=setTimeout(()=>{later=null;if(scene.isDisposed)return;texture._delayedOnError=again;texture.updateURL(url);},SHEET_TRIES[tries++]);};

@@ -25,9 +25,9 @@ export class BearCombatContact{
   for(const mesh of encounter.asset.meshes){
    if(!mesh.skeleton||mesh.metadata?.moonforestOutline)continue;
    const p=mesh.getVerticesData(VertexBuffer.PositionKind),w=mesh.getVerticesData(VertexBuffer.MatricesWeightsKind),j=mesh.getVerticesData(VertexBuffer.MatricesIndicesKind),extraW=mesh.getVerticesData(VertexBuffer.MatricesWeightsExtraKind),extraJ=mesh.getVerticesData(VertexBuffer.MatricesIndicesExtraKind);if(!p||!w||!j)continue;
-   const slots=mesh.numBoneInfluencers>4&&extraW&&extraJ?8:4;
+   const slots=mesh.numBoneInfluencers>4&&extraW&&extraJ?8:4,limbs=mesh.skeleton.bones.map(bone=>cluster(bone.name));   // which limb a joint is of: asked once a joint, not once a corner of the skin
    const buckets={rightHand:[],leftHand:[],rightFoot:[],leftFoot:[]};
-   for(let v=0;v<p.length/3;v++){let best=0,bone=-1;for(let k=0;k<slots;k++){const weight=(k<4?w:extraW)[v*4+k%4];if(weight>best){best=weight;bone=(k<4?j:extraJ)[v*4+k%4];}}const part=cluster(mesh.skeleton.bones[bone]?.name??'');if(part&&best>=.45)buckets[part].push(v);}
+   for(let v=0,o=0,count=p.length/3;v<count;v++,o+=4){let best=0,bone=-1;for(let k=0;k<4;k++)if(w[o+k]>best){best=w[o+k];bone=j[o+k];}if(slots===8)for(let k=0;k<4;k++)if(extraW[o+k]>best){best=extraW[o+k];bone=extraJ[o+k];}if(best<.45)continue;const part=limbs[bone];if(part)buckets[part].push(v);}
    for(const [part,vertices]of Object.entries(buckets)){
     const chosen=new Set();for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){let best=-Infinity,index;for(const v of vertices)if(p[v*3+axis]*sign>best){best=p[v*3+axis]*sign;index=v;}if(index!==undefined)chosen.add(index);}
     for(let k=0;k<42&&vertices.length;k++)chosen.add(vertices[Math.floor(k*vertices.length/42)]);

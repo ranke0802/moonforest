@@ -262,6 +262,7 @@ export function createWarriorScabbard({
     groggy = false,
     airborne = false,
     isTitleAttract = false,
+    raised = null,
     weaponProfile = '',
     weaponId = '',
   } = {}) {
@@ -328,10 +329,22 @@ export function createWarriorScabbard({
     // 4. Combat actions / combat states / airborne / knockdown:
     const combatAction = COMBAT_ACTIVE_STATES.has(state) || charging || guarding;
     const combatEngaged = !!inCombat || !!isTitleAttract;
-    if (combatAction || dead || captured || staggered || groggy || airborne) {
+    // The longsword is up in both hands (raised: how far, 0..1; null: it is not): under it she stands as she stood, less and less as it comes up, and more as it goes down again.
+    const under = raised !== null && raised < 0.999 && !moving && !(dead || captured || staggered || groggy || airborne || guarding);
+    if (under) {
       clearPreMount();
       cancelAttackDraw();
-      if (combatAction || combatEngaged) {
+      calmTimer = WARRIOR_SCABBARD_POLICY.postCombatSheatheDelay;
+      lastDesiredReason = 'combat-action';
+      if (stance.mode !== 'combat' || stance.transitioning || stance.swordInScabbard) {
+        stance.setMode('combat', { instant: true });
+      }
+      return stance.apply({ dt: step, enabled: true, state: 'idle', moving: false, sprinting, yields: raised });
+    }
+    if (combatAction || raised !== null || dead || captured || staggered || groggy || airborne) {
+      clearPreMount();
+      cancelAttackDraw();
+      if (combatAction || raised !== null || combatEngaged) {
         calmTimer = WARRIOR_SCABBARD_POLICY.postCombatSheatheDelay;
         lastDesiredReason = 'combat-action';
         if (stance.mode !== 'combat' || stance.transitioning || stance.swordInScabbard) {

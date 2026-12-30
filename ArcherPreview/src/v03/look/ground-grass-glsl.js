@@ -18,7 +18,8 @@ vec2 lgArch(float t,float l,float fold){
  float a=.32*l,b=1.15*l+.12,k=fold>0.?min(t,.44):t;vec2 p=vec2(cos(a)-cos(a+b*k),sin(a+b*k)-sin(a))/b;
  if(t>k){float c=a+b*k+fold;p+=vec2(sin(c),cos(c))*(t-k);}return p;
 }
-float lgFold(float seed,float kind){return step(.86,fract(seed*13.7))*step(kind,1.5)*1.25;}
+// (in winter every second one)
+float lgFold(float seed,float kind){return step(mix(.86,.52,lkSnow.z),fract(seed*13.7))*step(kind,1.5)*1.25;}
 // i: which blade of the square (lgTile, three rows), corner: 0,1 foot, 2,3 knee, 4,5 neck, 6 tip, tile: middle of the square and its turn
 void lgBlade(int i,int corner,vec3 tile){
  gl_Position=vec4(2.,2.,2.,1.);vCol=vec3(0.);
@@ -33,6 +34,8 @@ void lgBlade(int i,int corner,vec3 tile){
  vec4 br=lgBareness(way,plc.w,crown,damp,nA,nB,nC.y);float worn=br.y,lush=lgLush(nA.x,nB.y,nC.x);
  // the meadow is closed; it opens only under crowns and where the road begins, and there one tussock steps farther out over the earth than the other, a few stand alone a step before the hem, hardly one in the middle of the way. None out of a stone or a trunk
  float luck=fract(sin(dot(tile.xy+A.zw,vec2(12.99,78.23)))*437.58),step_=.56+.62*nC.z+(.55*smoothstep(.62,.74,luck)*smoothstep(-1.25,-.35,br.w)+.6*step(.985,luck)),grow=(1.-smoothstep(step_-.16,step_+.10,br.x))*smoothstep(.015,.06,foot)*mix(.74,1.,smoothstep(.28,.50,nC.x*.55+nB.x*.45))*(1.-.50*crown)*smoothstep(.12,.5,plc.w);
+ // in winter a good third of it has rotted away
+ float cold=lkSnow.z;grow*=1.-.36*cold;
  // clover keeps to the trodden border (what would be clover farther in is turf there), stalks with seed to where nobody walks
  float clover=kind>2.5?smoothstep(.20,.70,worn):0.;bool stalk=kind>1.5&&kind<2.5;if(stalk)grow*=(1.-smoothstep(.05,.5,worn))*smoothstep(.47,.62,nA.y);
  float place=rank/max(grow,.0001);if(place>=1.||place>=many)return;
@@ -48,16 +51,22 @@ void lgBlade(int i,int corner,vec3 tile){
  vec2 mass=lgMass(.47,nA.x,nB.x,nB.y,worn,crown,damp);
  float low=mix(1.,.66,worn*worn)*mix(1.,.72,smoothstep(.30,.80,br.x)),tall=h*mix(.82,1.24,lush)*(1.+.22*damp)*(1.-.20*crown)*(1.+.40*exp(-(foot-.16)*(foot-.16)*22.));
  tall*=kind>2.5?mix(2.3,1.,clover):low;float wide=mix(1.,sqrt(low),.7)*(stalk?1.:max(1.,min(d,lgThin.y)*.90/lgThin.x));
+ // --- winter: what is left is dry, bent and low, only the stalks still stand. The snow rises about it (the same drifts as on the ground: lgSnowHigh); what is under it is not drawn
+ tall*=1.-cold*(stalk?.10:.40);float white=0.,sink=0.;
+ if(lkSnow.x>0.){float lay=lgSnowHigh(lgDrift(nA,nB,nC),lkSnowSky(vec3(at.x,0.,at.y)),foot,0.);white=smoothstep(-.35,.15,lay);sink=lkSnow.y*clamp(lay*1.4+.42,0.,1.15);if(tall<=sink)return;}
  // the very last of them, a hundred metres off and a few pixels high, sink into the ground they have the colour of
  tall*=1.-smoothstep(lgThin.z*.62,lgThin.z,d);
- vec4 stand=lgStand(at);vec3 root=vec3(at.x,stand.x-.020,at.y);
+ vec4 stand=lgStand(at);vec3 root=vec3(at.x,stand.x-.020-sink,at.y);
  // --- which way it leans: out of its tuft, all a little down the wind, and with the slow waves of it
  vec2 way_=normalize(lgWind.xy+1e-4);float along=dot(at,way_),side_=dot(at,vec2(-way_.y,way_.x)),strong=length(lgWind.xy);
  float wave=sin(along*.42-lgWind.w*1.9+sin(side_*.21+lgWind.w*.23)*1.4),small=sin(along*2.1-lgWind.w*4.3+seed*6.28)*.5+sin(lgWind.w*6.1+seed*40.)*.22;
  // (the whole place lies the same way: what makes a meadow look combed, not strewn)
  vec2 lay=(nB.zw*2.-1.)*1.5,lean=lgTurn(bow,tile.z)*.62+clamp(lay,-.55,.55)+way_*(.10+strong*(.13*wave+.16*max(wave,0.)*lgWind.z+.045*small));
+ lean*=1.+.45*cold*(1.-.8*float(stalk));
  // --- who walks through it presses it aside
  vec2 off=at-lgHero.xz;float gap=length(off),press=(1.-smoothstep(.10,lgHero.w,gap))*step(abs(root.y-lgHero.y),1.2);lean+=off/max(gap,.05)*press*1.25;tall*=1.-.45*press;
+ // --- where somebody has trodden it lies, pushed on the way he went, and gets up again within half a minute (L4: trace-glsl.js)
+ vec3 trod=lkTraceGrass(at);lean=mix(lean,trod.xy/max(trod.z,.01)*1.55+lean*.25,trod.z);tall*=1.-.38*trod.z;
  // at the border it hangs over the road
  lean-=lgAcross(way.xy)/max(length(lgAcross(way.xy)),.1)*.62*smoothstep(.70,-.05,br.w)*(1.-smoothstep(-.3,-1.1,br.w));
  // nothing before the lens, and nothing high over what lies or is drawn on the ground (warnings, loot, traps: lgClear x, z, radius, how far)
@@ -80,8 +89,12 @@ void lgBlade(int i,int corner,vec3 tile){
  // the light along a blade: foot, knee, neck, tip. One that has become a straight triangle has the same on the whole
  float dark=mix(.66,.885,calm),light=mix(mix(1.30,1.10,lkSkyA.w),mix(1.135,1.05,lkSkyA.w),calm),knee=mix(1.02,mix(dark,light,${f(KNEE)})+.06,flat_),along_=corner<2?mix(dark-.06,dark+.06,flat_):corner<4?knee:corner<6?mix(light,mix(knee,light,.586),neck):light;
  float shade_=mix(1.05,along_,lgOn.w),two=1.+(.09*hand*sign(turn_+.001)*(1.-calm)+.07*turn_*(1.-.5*calm))*lgOn.y;
- vec3 stuff=mix(under,lkLinear(base)*shade_*two*mix(1.,.72,exp(-foot*3.)*(1.-t)*lgOn.w),seen);stuff=lgNight(stuff*lgRain(1.));
+ vec3 stuff=mix(under,lkLinear(base)*shade_*two*mix(1.,.72,exp(-foot*3.)*(1.-t)*lgOn.w),seen);stuff=lgNight(stuff*lgRain(1.)*(1.-.17*trod.z));
+ // a little snow lies on the back of every blade, more on the one than on the other
+ stuff=mix(stuff,LK_SNOW,white*smoothstep(.08,.75,t)*(.18+.56*fract(seed*7.13))*(stalk?.55:1.));
  float roof=1.-.16*crown*lgOn.w;vec3 c=stuff*(lkSun.rgb*band*sun_*mix(1.,roof,.62)+lkSky(vec3(n.x*.5,1.,n.z*.5))*roof);
+ // the white ground throws light up at it
+ c+=stuff*(white*.30*(1.-.6*t))*(lkSun.rgb*sun_*.7+lkSky(vec3(0.,1.,0.)));
  // --- the sun behind it shines through the upper half
  c+=stuff*lkSun.rgb*lgThrough(normalize(toEye),t)*sun_*seen;
  if(lgWorm.w>.001)c+=lgWormLight(stuff,length(p-lgWorm.xyz),lgWorm.w);

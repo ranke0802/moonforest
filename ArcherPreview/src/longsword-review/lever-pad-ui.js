@@ -635,7 +635,8 @@ export function createLeverPadUI({
 
     let nextBadge = '탭: 1·2타 · 꾹/드래그: 8방위 방어자세→검격';
     if (ls?.tapAttack) {
-      nextBadge = ls.tapState === 'slash' ? '일반 공격 1타 (한손 베기)' : '일반 공격 2타 (베고 찌르기)';
+      const cut = ls.tapCut;
+      nextBadge = cut ? `일반 공격 ${cut.index + 1}타 (${GUARDS[cut.from].short}→${GUARDS[cut.to].short})` : ls.tapState === 'slash' ? '일반 공격 1타 (한손 베기)' : '일반 공격 2타 (베고 찌르기)';
     } else if (active) {
       const toMeta = GUARDS[ls.currentGuard] ?? HUB_META;
       if (ls.mode === 'lever_move' && ls.transition?.isStrike) {

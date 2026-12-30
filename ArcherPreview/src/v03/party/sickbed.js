@@ -16,8 +16,9 @@ import {createBossPreparation} from '../../boss-preparation.js';
 import {createActorPose,layBody,POSES} from './party-poses.js';
 
 export const SICK_BOY='sick-boy';
-// up: the bedding over the ground (village-works.js restPlaces); fast, calm: breaths a second; deep: metres his breast goes up and down.
-export const BED=Object.freeze({up:.5,fast:.95,calm:.28,deep:Object.freeze([.011,.007]),eases:1.6,shiver:.004});
+// up: the bedding over the ground (village-works.js restPlaces); fast, calm: breaths a second; deep: metres his breast comes up, ill and well: his breast alone (party-poses.js chest), the rest of him
+// lies still; shiver: metres he trembles across the bed.
+export const BED=Object.freeze({up:.5,fast:.80,calm:.28,deep:Object.freeze([.0075,.0065]),eases:1.6,shiver:.0010});
 // The quilt over his legs. The bed's own blanket is part of the building and lies flat: his boots and a piece of his shins stood out of it (seen by main, 2026-12-28).
 // across, along: metres to his left and toward his feet from where he is set down; up: millimetres over the ground, at every crossing: over the bed, over his legs in both poses and at every breath
 // of his with three centimetres to spare, drawn smooth between them (measured on his body: tests/v04-first-patient.test.js).
@@ -93,9 +94,9 @@ export function createSickbed({member=()=>null}={}){
   const rate=BED.fast+(BED.calm-BED.fast)*well;one.beat=(one.beat??0)+dt*rate*Math.PI*2;
   one.x=root.position.x;one.z=root.position.z;one.y=root.position.y+BED.up;one.yaw=2*Math.atan2(root.rotationQuaternion?.y??0,root.rotationQuaternion?.w??1);one.height=visual?.height??1.2;
   quilt.lay(one.x,root.position.y,one.z,one.yaw);light.update(dt);
-  // The breath, and until she has been there he shivers.
-  one.raise=(BED.deep[0]+(BED.deep[1]-BED.deep[0])*well)*Math.sin(one.beat)+BED.shiver*(1-well)*Math.sin(time*13)*Math.max(0,Math.sin(time*.9));
-  layBody(one,root);rig.apply(dt,{facing:one.yaw});const node=rig.head;if(node){node.computeWorldMatrix(true);head.copyFrom(node.absolutePosition);}
+  // Until she has been there he shivers, now and then; and the breath, a little faster in than out.
+  const cold=BED.shiver*(1-well)*Math.sin(time*44)*Math.max(0,Math.sin(time*.9)-.35);one.raise=0;one.x+=Math.cos(one.yaw)*cold;one.z-=Math.sin(one.yaw)*cold;
+  layBody(one,root);rig.apply(dt,{facing:one.yaw});rig.chest((BED.deep[0]+(BED.deep[1]-BED.deep[0])*well)*(.5+.5*Math.sin(one.beat+.35*Math.sin(one.beat))));const node=rig.head;if(node){node.computeWorldMatrix(true);head.copyFrom(node.absolutePosition);}
   visual?.lids?.(to>.5?0:1);return true;
  };
  return {

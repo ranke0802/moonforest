@@ -13,7 +13,7 @@ void lgFlower(vec4 aRoot,vec4 aForm,vec4 aPart,vec4 aBed){
  // it stands or it does not, whatever the distance. A dot is never smaller than two pixels; as much as it is too large for that, its colour goes over into the meadow's
  float left=dense-aRoot.w;if(left<=0.)return;float grown=smoothstep(0.,.10,left),lost=smoothstep(lgFar_*.60,lgFar_,d);
  for(int i=0;i<lgClearings;i++){vec4 z=lgClear[i];grown*=1.-(1.-smoothstep(z.z,z.z+.4,distance(at,z.xy)))*z.w;}if(grown<.02)return;
- vec4 stand=lgStand(at);vec3 root=vec3(at.x,stand.x-.02,at.y);grown*=smoothstep(.45,1.1,distance(root+vec3(0.,.25,0.),lkEye.xyz));if(grown<.05)return;
+ vec4 stand=lgStand(at);vec3 root=vec3(at.x,stand.x-.02-lkSnow.y,at.y);grown*=smoothstep(.45,1.1,distance(root+vec3(0.,.25,0.),lkEye.xyz));if(grown<.05)return;
  float tall=(sort<.5?mix(.30,.46,aForm.x):sort<1.5?mix(.26,.40,aForm.x):sort<2.5?mix(.26,.42,aForm.x):mix(.13,.24,aForm.x))*mix(.95,1.45,lgLush(nA.x,nB.y,nC.x))*mix(1.,.55,br.y)*mix(.25,1.,grown);
  vec2 way_=normalize(lgWind.xy+1e-4);float along=dot(at,way_),strong=length(lgWind.xy);float wave=sin(along*.42-lgWind.w*1.9)*.6+sin(along*1.7-lgWind.w*3.1+seed*6.28)*.4;
  vec2 lean=lgTurn(aForm.yz,aBed.z)*.7+way_*(.08+strong*.13*wave);vec2 off=at-lgHero.xz;float gap=length(off),press=(1.-smoothstep(.10,lgHero.w,gap))*step(abs(root.y-lgHero.y),1.2);lean+=off/max(gap,.05)*press*1.2;tall*=1.-.5*press;

@@ -41,3 +41,10 @@ test('the warrior\'s own scabbard takes the same seat while he is played',()=>{
  made.saddle(false);near(made.anchor.position.z,REST.posZ-SWORD_SEAT.out);
  made.dispose();r.engine.dispose();
 });
+// 2026-12-30: in Alber a sword stands on its true edge. Where he cuts by the recorded strokes (no fencer under him yet) the blade turns about its own line in his fist, and nothing else of it moves.
+test('the blade turns about its own line in his fist where a recorded cut asks for an edge, and lies as before when it is over',()=>{
+ const r=rig(),home=Quaternion.RotationYawPitchRoll(.4,.3,1.1);r.scabbard.swordHomeInfo.rot=home;const made=createPartySword({scene:r.scene,actor:r.actor,scabbard:r.scabbard,body:r.body,heroAsset:null});made.put('hand');
+ const look=()=>{const q=made.blade.rotationQuaternion,b=new Vector3(0,-1,0).applyRotationQuaternion(q),e=new Vector3(1,0,0).applyRotationQuaternion(q),k=new Vector3(0,1,0);k.subtractInPlace(b.scale(Vector3.Dot(k,b)));return {b,turn:Math.atan2(Vector3.Dot(Vector3.Cross(k,e),b),Vector3.Dot(k,e)),at:made.blade.position.clone()};},before=look();
+ for(const a of [-1.5,.7,2.9]){made.edge(a);const now=look();near(Math.cos(now.turn-a),1,1e-4);near(Vector3.Dot(now.b,before.b),1);near(Vector3.Distance(now.at,before.at),0);}
+ made.edge(null);near(Math.cos(look().turn-before.turn),1);made.edge(1);made.put('hip');made.put('hand');near(Math.cos(look().turn-before.turn),1);made.dispose();r.engine.dispose();
+});

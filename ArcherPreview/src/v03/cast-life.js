@@ -5,11 +5,12 @@
 // Lifetime: with the body it was made for; dispose() before the body goes. Nothing is kept per scene.
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {createFaceSheet} from './face-sheet.js';
-import {PLAIN_HEADS,bareInk,firmUnder,refineHead,shapeFace} from './face-care.js';
+import {PLAIN_HEADS,bareInk,firmUnder,ownTask,refineHead,shapeFaceInTurn} from './face-care.js';
 import {createLiving} from './living-face.js';
 import {createFaceLine} from './face-line.js';
 import {readEyes} from './eye-line.js';
 import {isRuntimeOutline} from '../character-outlines.js';
+import {preparationCovered} from '../boss-preparation.js';
 import {evenLook} from '../npc-look.js';
 
 // own: the sheet of a new head (cast-direct.js newResidents), told by its material's name, …-head.
@@ -60,24 +61,31 @@ export function firmJaw(mesh,jaw){
 export const FIRM_FACES=new Set(['driver','chief-son','chief','sword-instructor','valtan','smith','guard','trainee-boy','trainee-girl']);
 // Milliseconds.
 export const SHEET_WAIT=2500;
-async function enliven({scene,key,asset,root,alive=()=>true,faces=CAST_FACES}){
+// pause: between two pieces of it, for he may come while one plays; until 2026-12-30 it was one stop of some 20 ms on a computer. Behind a loading picture nobody waits.
+const ownTime=()=>preparationCovered()?undefined:ownTask();
+async function enliven({scene,key,asset,root,alive=()=>true,faces=CAST_FACES,pause=ownTime}){
+ const gone=()=>!alive()||scene.isDisposed;
  let spec=faces[key],made=false;if(!spec||!asset||!root)return null;if(spec.own&&(asset.meshes??[]).some(mesh=>/-head\b/.test(mesh.material?.name??''))){spec=spec.own;made=true;}
  const nodes=asset.transformNodes??[];if(!nodes.some(node=>/(^|:)Head$/.test(node.name)))return null;
  const drawn=(asset.meshes??[]).filter(mesh=>mesh.getTotalVertices?.()&&!isRuntimeOutline(mesh)),skin=drawn.find(mesh=>/-(face|head)\b/.test(mesh.material?.name??''))??drawn[0];
  let data=null;try{data=(await spec.data()).default;}catch(error){console.warn('[MoonForest 0.4] cast face',key,error);}
- if(!alive()||scene.isDisposed)return null;
- if(skin)firmJaw(skin,data?.jaw);
+ if(gone())return null;
+ if(skin)firmJaw(skin,data?.jaw);await pause();if(gone())return null;
  let lids=null;if(data&&skin)try{const firm=FIRM_FACES.has(key)&&!!data.joints;if(firm)firmUnder(drawn,data.sheets);lids=createFaceSheet({scene,nodes,skin,id:key,url:spec.url,data,firm,cut:key!=='fallen-elena'});}catch(error){console.warn('[MoonForest 0.4] cast face',key,error);}
  if(lids&&data.cells.base&&lids.mesh.metadata?.npcLook)lids.mesh.metadata={...lids.mesh.metadata,npcLook:evenLook(lids.mesh.metadata.npcLook)};
  // A head as round as it is near, and the chin of a man, his sheet with it (face-care.js): before anything else is made of this net. A head made anew (own) is round and has its chin.
- try{if(!made&&!PLAIN_HEADS.has(key))await refineHead(drawn,[lids?.mesh]);if(!made&&alive()&&!scene.isDisposed)shapeFace(key,drawn,[lids?.mesh],{painted:!!spec.painted});if(spec.bare&&!scene.isDisposed)bareInk((asset.meshes??[]).filter(isRuntimeOutline),spec.bare);}catch(error){console.warn('[MoonForest 0.4] chin',key,error);}
+ try{
+  if(!made&&!PLAIN_HEADS.has(key)&&!gone())await refineHead(drawn,[lids?.mesh],pause);if(!made&&!gone())await shapeFaceInTurn(key,drawn,[lids?.mesh],{painted:!!spec.painted},pause);
+  if(spec.bare&&!gone()){await pause();if(!gone())bareInk((asset.meshes??[]).filter(isRuntimeOutline),spec.bare);}
+ }catch(error){console.warn('[MoonForest 0.4] chin',key,error);}
+ await pause();
  // Nobody waits longer for the picture of a face: on a phone it came long after its body, and the body stood there without a move until then (user 2026-12-26).
- if(lids)await Promise.race([lids.ready().catch(error=>console.warn('[MoonForest 0.4] cast face',key,error)),new Promise(resolve=>setTimeout(resolve,SHEET_WAIT))]);
- if(!alive()||scene.isDisposed){lids?.dispose();return null;}
+ if(lids&&!gone())await Promise.race([lids.ready().catch(error=>console.warn('[MoonForest 0.4] cast face',key,error)),new Promise(resolve=>setTimeout(resolve,SHEET_WAIT))]);
+ if(gone()){lids?.dispose();return null;}
  const living=createLiving({scene,nodes,root,lids,eyes:readEyes(data,skin),id:key,manner:MANNERS[key]??null});
  // The fine lines of his age (brow, corners of the eyes, cheeks): faint, seen near only; they lie on a face whose paint stays as it was made (face-line.js).
  if(spec.lines&&living)try{
-  const lines=createFaceLine({scene,head:nodes.find(node=>/(^|:)Head$/.test(node.name)),skin,id:key,spec:(m=>m.default??m)(await spec.lines())});await lines?.ready().catch(()=>{});
+  await pause();if(gone()){living.dispose();return null;}const lines=createFaceLine({scene,head:nodes.find(node=>/(^|:)Head$/.test(node.name)),skin,id:key,spec:(m=>m.default??m)(await spec.lines())});await lines?.ready().catch(()=>{});
   if(!alive()||scene.isDisposed){lines?.dispose();living.dispose();return null;}
   const end=living.dispose;if(lines)living.dispose=()=>{lines.dispose();end();};
  }catch(error){console.warn('[MoonForest 0.4] face lines',key,error);}
