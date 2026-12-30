@@ -132,13 +132,13 @@ html[data-v03-screen="opening"] #app>:not(#viewport):not(#loading):not(dialog){v
 .v03-panel-box.is-gallery{width:min(880px,100%);overscroll-behavior:contain;--px:clamp(18px,calc(3.4vmin / var(--v03-ui,1)),30px);padding:var(--px) var(--px) 0}
 /* The way back stays in reach however long the list is: a foot the pictures go under. */
 .v03-gallery-foot{position:sticky;bottom:0;margin:0 calc(-1 * var(--px));padding:16px var(--px) 14px;background:linear-gradient(0deg,#0d1510 78%,#0d151000)}
-.v03-gallery-entries.has-pictures{grid-template-columns:repeat(auto-fill,minmax(min(calc(50% - 5px),158px),1fr));gap:12px 10px;margin-top:6px}
+.v03-gallery-entries.has-pictures{grid-template-columns:repeat(auto-fill,minmax(min((100% - 10px) / 2,158px),1fr));gap:12px 10px;margin-top:6px}
 .v03-gallery-entries.has-pictures>li{display:grid;align-content:start}
 .v03-gallery-entries.has-pictures>li>span{display:grid;place-items:center;aspect-ratio:16/9;padding:6px;border-radius:3px;box-shadow:inset 0 0 0 1px #ae925942;text-align:center;opacity:.72}
 .v03-gallery-page{display:grid;align-content:start;gap:5px;text-align:start;line-height:1.35}
 .v03-gallery-page img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:3px;background:#0b0f0d;box-shadow:0 0 0 1px #ae925950;transition:box-shadow .15s ease,filter .15s ease}
 .v03-gallery-page:hover img,.v03-gallery-page:focus-visible img{box-shadow:0 0 0 1px var(--v03-gold);filter:brightness(1.12)}
-.v03-gallery-view{position:absolute;inset:0;z-index:3;display:grid;place-items:center;overflow:hidden;background:#050706;touch-action:pan-y pinch-zoom;--foot:clamp(96px,15vh,132px);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);animation:v03-gallery-come .18s ease-out}
+.v03-gallery-view{position:absolute;inset:0;z-index:3;display:grid;place-items:center;overflow:hidden;background:#050706;touch-action:pan-y pinch-zoom;--foot:clamp(96px,calc(15vh / var(--v03-ui,1)),132px);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);animation:v03-gallery-come .18s ease-out}
 @keyframes v03-gallery-come{from{opacity:0}}
 .v03-gallery-view figure{position:relative;display:grid;gap:14px;margin:0;width:min(100%,1280px,calc((100vh - 24px - var(--foot)) * 16 / 9));width:min(100%,1280px,calc((100dvh - 24px - var(--foot)) * 16 / 9))}
 .v03-gallery-frame{position:relative;aspect-ratio:16/9;overflow:hidden;background:#0b0f0d}
