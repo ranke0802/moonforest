@@ -1,15 +1,14 @@
 import {SKY_HORIZON} from './sky.js';
 import {VILLAGE_PLAINS_BOUNDARY} from './village-plains-boundary.js';
 import {FOREST_PLAINS_BOUNDARY} from './plains-forest-boundary.js';
-import {fastOn} from './fast-switch.js';
 
 export const PLAINS_FOREST_ATMOSPHERE=Object.freeze({innerRadius:18,outerRadius:60,fog:Object.freeze([.19,.23,.21])});
 const previous=new WeakMap();
-// 0.4 (2026-12-30): over these 42 m the lights turn by 100 degrees, and with every turn of the key light the still shadows round her (static-shadow-cache.js)
-// and the shade of the whole land (v03/look/sky-shade.js) are drawn anew. In every frame until now; in steps of half a degree it is 26 times a second when
-// she runs, 7 when she walks. No shadow lies more than a quarter of a degree off (3 cm at the tip of a house's, a dot of the shadow map or less). The sky turns smoothly as before.
-export const LIGHT_STEP=Math.PI/360;
-const stepped=fastOn('sunstep');
+// 0.4 (user 2026-12-30, a film of the run home from the monsters' forest: "하늘 이동속도가 너무 빠르고 원경이 깜빡거림. … 마물의 숲나와서 일정 거리동안"): not there any more. Between 60 and 18 m from the
+// forest road the light, and the sky with it, was turned by 100 degrees so that both maps agree at their border: at a run the clouds went by the hills in seven seconds. And the haze was written
+// twice, here (darker toward the forest) and four times a second by the hour (remaster-theme.js): the far land took now the one, now the other. The change of map has a cover over it: on the plains
+// the light, the sky and the haze are the same wherever she stands. The editions before keep it.
+const still=world=>world.edition==='moonforest-0.4';
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 export function plainsForestAtmosphereWeight(position){
  if(!Number.isFinite(position?.x)||!Number.isFinite(position?.z))return 0;
@@ -21,11 +20,11 @@ export function plainsForestAtmosphereWeight(position){
 // is rebuilt; the existing lights, sky transform and scene uniforms are used.
 export function updatePlainsBoundaryAtmosphere(world,position,force=false){
  if(world?.mapId!=='great-plains'||!world.scene||!world.lighting||!Number.isFinite(position?.x)||!Number.isFinite(position?.z))return false;
- const weight=plainsForestAtmosphereWeight(position),last=previous.get(world);
+ const weight=still(world)?0:plainsForestAtmosphereWeight(position),last=previous.get(world);
  if(!force&&last===weight)return false;
  previous.set(world,weight);
  const base=VILLAGE_PLAINS_BOUNDARY.yaw,target=FOREST_PLAINS_BOUNDARY.yaw,turn=Math.atan2(Math.sin(target-base),Math.cos(target-base))*weight,yaw=base+turn;
- world.lighting.setWorldYaw(stepped&&world.edition==='moonforest-0.4'&&weight>0&&weight<1?base+Math.round(turn/LIGHT_STEP)*LIGHT_STEP:yaw);
+ world.lighting.setWorldYaw(yaw);
  if(world.sky?.mesh)world.sky.mesh.rotation.y=yaw;
  const rm=world.scene.metadata?.v03Remaster;
  if(rm?.active){
