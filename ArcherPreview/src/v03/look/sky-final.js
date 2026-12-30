@@ -70,7 +70,7 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
  function passes(){
   ShaderStore.ShadersStore.lookRaysFragmentShader=RAYS;ShaderStore.ShadersStore.lookFinalFragmentShader=FINAL;
   const first=new PostProcess('look-rays','lookRays',['sunAt','reads','bright'],null,1,camera,Texture.BILINEAR_SAMPLINGMODE,engine,false,null,Constants.TEXTURETYPE_UNSIGNED_BYTE),last=new PostProcess('look-final','lookFinal',['share','pixel','turn','going','hero','rays'],['scene','table'],1/6,camera,Texture.BILINEAR_SAMPLINGMODE,engine,false,null,Constants.TEXTURETYPE_UNSIGNED_BYTE);
-  first.samples=Math.min(samples,engine.getCaps().maxMSAASamples||1);last.autoClear=false;
+  first.samples=Math.min(samples,engine.getCaps().maxMSAASamples||1);last.autoClear=false;last.coversCanvas=true;   // every dot of the canvas is its own: whoever wipes the canvas may do that right before it (late-clear.js)
   let gone=false;const remember=forgetSamples(engine,()=>first.inputTexture),takeBack=done?()=>{}:givePicture(engine,()=>gone||engine._currentFramebuffer===undefined?null:first.inputTexture);
   first.onApply=effect=>{const s=n0.sunAt;effect.setFloat4('sunAt',s[0],s[1],s[2],s[3]);effect.setFloat('reads',14-4*options.pace('shafts'));effect.setFloat2('bright',.62,.88);};
   last.onApply=effect=>{const {share,turn,going,hero,rays}=n0,w=first.width||1,h=first.height||1;effect.setTextureFromPostProcess('scene',first);effect.setTexture('table',table);effect.setFloat4('share',share[0],share[1],share[2],share[3]);effect.setFloat4('pixel',1/w,1/h,Math.tan(camera.fov/2),w/h);
