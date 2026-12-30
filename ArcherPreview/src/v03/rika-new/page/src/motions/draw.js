@@ -107,11 +107,13 @@ export function create({kit,rig}){
   }};
  function toWorld(f){const m=root.getWorldMatrix();f.w=Vector3.TransformCoordinates(f.at,m);f.wq=root.rotationQuaternion.multiply(f.q);}
  function work(dt,s,T,attacking){
-  const [L,R]=hands,p=t,G=place(T.sword.n),A=place(T.sheath.n),stand=!s.moving&&!s.airborne&&s.rollT==null,easeIn=(a,b)=>smooth(a,b,p);
+  const [L,R]=hands;if(kind!=='sheathe')R.lean=0;const p=t,G=place(T.sword.n),A=place(T.sheath.n),stand=!s.moving&&!s.airborne&&s.rollT==null,easeIn=(a,b)=>smooth(a,b,p);
   // each hand as the game has it, seen from the blade as the game has it
   const gq=inv(G.q),seen=hands.map(h=>({p:rot(h.c.p.subtract(G.p),gq),q:gq.multiply(h.c.q)}));
-  // the game puts the sword from the sheath into her hand, or back, from one picture to the next: what her trunk made of the hilt's place before (it leans after it) is led over
-  if(kind==='draw'&&was.inSheath&&!s.inSheath||kind==='sheathe'&&!was.inSheath&&s.inSheath)trigger(TRUNK,dt);
+  if(kind==='draw'&&was.inSheath&&!s.inSheath)trigger(TRUNK,dt);
+  // the game puts the sword from the sheath into her hand, or back, from one picture to the next, and the body under her stands otherwise with it than without (her trunk by 4 to 7 degrees): that is led over, before the lean
+  // after the hilt is laid on it
+  if(kind==='draw'&&was.inSheath&&!s.inSheath||kind==='sheathe'&&!was.inSheath&&s.inSheath){for(const r of TRUNK){r.o.x=log((lead>0?exp(r.o.x).multiply(r.inWas):r.inWas).multiply(inv(r.in)));r.o.v=V(0,0,0);r.on=true;}lead=.45;}
   // a hand that lets go is led over from where it was
   if(kind==='sheathe'&&p>=DRAW.open&&!R.let){R.let=true;R.from=R.last;R.lets=0;}if((kind==='draw'&&p>=.80||kind==='sheathe'&&p>=DRAW.leave)&&!L.let){L.let=true;trigger(LEFT,dt);}
   // ---- the body: what is left of a jump, hips, trunk, head
@@ -169,7 +171,9 @@ export function create({kit,rig}){
    if(!feet.some(f=>f.at))for(const f of feet){f.gone=0;f.landed=false;f.el=null;}}}
   readPose(rig);
   // ---- a hilt beyond her arm: she turns and leans after it from the waist
-    const reachTo=(h,to,k)=>{let left=(kind==='ring'?16:9)*D;for(let n=0;n<3;n++){const a=to.subtract(h.a.p),far=a.length(),miss=(far-(h.la+h.lb)*.965)*k;h.miss=miss;if(miss<.002||left<=0)break;a.scaleInPlace(1/far);const b=h.a.p.subtract(spine[0].p),c=Vector3.Cross(b,a),lever=c.length();if(lever<.05)break;c.scaleInPlace(1/lever);const by=Math.min(miss/lever,left);left-=by;h.leant=9*D-left;const share=[.3,.35,.35];spine.forEach((j,i)=>{kit.turn(j,c,by*share[i]);kit.read();});}};
+    const reachTo=(h,to,k)=>{const slow=kind==='sheathe',had=h.lean??0,pace=150*D*dt;let left=slow?Math.min(9*D,had+pace):(kind==='ring'?16:9)*D,all=0,round_=null;for(let n=0;n<3;n++){const a=to.subtract(h.a.p),far=a.length(),miss=(far-(h.la+h.lb)*.965)*k;h.miss=miss;if(miss<.002||left<=0)break;a.scaleInPlace(1/far);const b=h.a.p.subtract(spine[0].p),c=Vector3.Cross(b,a),lever=c.length();if(lever<.05)break;c.scaleInPlace(1/lever);const by=Math.min(miss/lever,left);left-=by;all+=by;round_=c;h.leant=all;const share=[.3,.35,.35];spine.forEach((j,i)=>{kit.turn(j,c,by*share[i]);kit.read();});}
+     // (when the hilt comes nearer from one picture to the next she comes up again no faster than that)
+     if(slow&&all<had-pace&&(round_??=h.about)){const by=had-pace-all;all+=by;spine.forEach((j,i)=>{kit.turn(j,round_,by*[.3,.35,.35][i]);kit.read();});}h.lean=all;h.about=round_??h.about;};
   // a hand on the hilt: as it lies there now, and from there to where the game has it, without a jump
   const keep=(h,to)=>{const q=inv(W.q);h.rel={p:rot(to.p.subtract(W.p),q),q:q.multiply(to.q)};},rides=h=>{const o=seen[h.i];if(!h.rel)h.rel={p:o.p.clone(),q:o.q.clone()};else{const k=1-Math.exp(-dt*mix(3,17,smooth(0,.10,blade.sinceFree)));h.rel.p=lerp(h.rel.p,o.p,k);h.rel.q=slerp(h.rel.q,o.q,k).normalize();}return {p:W.p.add(rot(h.rel.p,W.q)),q:W.q.multiply(h.rel.q).normalize(),pole:null};},rel=()=>{const o=seen[1];R.own1=0;if(!R.at)elbow.at=null;else elbow.at=R.at;if(Math.hypot(o.p.x,o.p.z)>.125||o.p.y<GUARD*G.s-.10||o.p.y>1.12*G.s+.10){R.own1=1;const g=grasp(R,grip,toGuard,side(R,grip,toGuard,V(-.85,-.35,.2),dt)),q=inv(W.q);o.p=rot(g.p.subtract(W.p),q);o.q=q.multiply(g.q);}return rides(R);};
   // ---- right hand
@@ -178,7 +182,7 @@ export function create({kit,rig}){
      if(k<1&&h.from){to=between(h.from,g,k);to.p.addInPlace(V(-.02,.03,.07).scale(Math.sin(Math.PI*k)));to.pole=lerp(h.from.pole??g.pole,g.pole,k);}else to=g;
      keep(h,to);if(blade.free&&!s.inSheath&&blade.sinceFree>0){to=rel();to.pole=eased(h,dt);}}
    else if(kind==='sheathe'&&p<DRAW.open){const u=smooth(.03,DRAW.point-.05,p),g0=round();reachTo(h,g0.p,u);sideNow=null;const g=round(),r=rel();to=u<1?between(r,g,u):g;to.pole=lerp(eased(h,dt),g.pole,u);if(u<1)keep(h,to);shut=1-smooth(DRAW.seat,DRAW.open,p);h.let=false;}
-   else if(kind==='sheathe'&&h.from){h.lets+=dt;const u=smooth(0,.21,h.lets);if(u<1){to=between(h.from,pose(h.c),u);to.p.addInPlace(V(-.03,.015,.06).scale(Math.sin(Math.PI*u)));to.pole=lerp(h.from.pole,across(h.b.p.subtract(h.a.p),h.c.p.subtract(h.a.p).normalize()),u);}}
+   else if(kind==='sheathe'&&h.from){reachTo(h,h.a.p,0);h.lets+=dt;const u=smooth(0,.21,h.lets);if(u<1){to=between(h.from,pose(h.c),u);to.p.addInPlace(V(-.03,.015,.06).scale(Math.sin(Math.PI*u)));to.pole=lerp(h.from.pole,across(h.b.p.subtract(h.a.p),h.c.p.subtract(h.a.p).normalize()),u);}}
    else if(!s.inSheath&&(lead>0||blade.sinceFree<.5)){to=rel();to.pole=eased(h,dt);}
    else if(!s.inSheath===false&&blade.x>.002&&s.rollT==null&&!s.airborne){to=round();shut=1;}
    if(s.rollT!=null){to=null;// rolled away while drawing: the hand stays on the hilt until the blade is out and her roll has her arms

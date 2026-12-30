@@ -108,7 +108,7 @@ export function create({kit,rig}){
   for(const [i,o] of T.entries()){const n=o.n;if(!n.parent)continue;const l=[];for(let x=n;x;x=x.parent)l.unshift(x);for(const x of l){x.markAsDirty?.();x.computeWorldMatrix(true);}n.rotationQuaternion??=Quaternion.FromEulerVector(n.rotation);o.p.copyFrom(n.position);o.q.copyFrom(n.rotationQuaternion);o.up=n.parent;o.on=true;
    const at=n.getAbsolutePosition().add(by),d=Vector3.TransformNormal(Y,n.getWorldMatrix()).normalize(),q=i?null:Quaternion.RotationAxis(d,belt.roll).multiply(n.absoluteRotationQuaternion);n.position.copyFrom(Vector3.TransformCoordinates(at,Matrix.Invert(n.parent.getWorldMatrix())));if(q)n.rotationQuaternion.copyFrom(inv(n.parent.absoluteRotationQuaternion).multiply(q).normalize());n.markAsDirty();n.computeWorldMatrix(true);}}
  function leaveSheath(){for(const o of belt.things??[])if(o.on){o.on=false;if(o.n.parent!==o.up)continue;o.n.position.copyFrom(o.p);o.n.rotationQuaternion.copyFrom(o.q);o.n.markAsDirty();}}
- function leaveBelt(){if(!swivel.on)return;swivel.on=false;const n=stage.saddle;n.rotationQuaternion=swivel.r;n.position.subtractInPlace(swivel.p);n.computeWorldMatrix(true);}let step=1/60,leave=1,gone=0,fromStand=false,offFeet=false,rolled=9,brake=0,stage=null,w=0,wf=0,moving=false,wasMoving=false,since=9,still=9,tilt=glide(16),bank=glide(12),rise=glide(64),drop=glide(24),gap=glide(26),k=RUN.follow,vis=null,vel=V(),acc=V(),kept=V(),added=V();
+ function leaveBelt(){if(!swivel.on)return;swivel.on=false;const n=stage.saddle;n.rotationQuaternion=swivel.r;n.position.subtractInPlace(swivel.p);n.computeWorldMatrix(true);}let step=1/60,leave=1,gone=0,fromStand=false,brake=0,stage=null,w=0,wf=0,moving=false,wasMoving=false,since=9,still=9,tilt=glide(16),bank=glide(12),rise=glide(64),drop=glide(24),gap=glide(26),k=RUN.follow,vis=null,vel=V(),acc=V(),kept=V(),added=V();
  // the game's own body under her: the carrier that takes sword and sheath along, and the old Rika's skeleton (found once)
  function find(){
   const scene=J('Hips').node.getScene(),saddle=rig.body.saddle,actor=rig.body.actor,root=chain(J('Hips').node);if(!saddle||!actor)return null;
@@ -144,12 +144,10 @@ export function create({kit,rig}){
   leave(){leaveSword();leaveSheath();leaveBelt();},
   rest(){this.leave();hold=armed=bare=belt.w=0;if(stage)stage.saddle.position.subtractInPlace(added);added.setAll(0);kept.setAll(0);w=wf=0;moving=wasMoving=false;since=still=9;vis=null;vel.setAll(0);acc.setAll(0);form=fast=0;for(const a of arms)a.r=0;tilt.set(0);bank.set(0);rise.set(0);drop.set(0);gap.set(0);for(const f of feet){f.held=false;f.step=null;f.off.setAll(0);f.up=0;f.on=0;f.p1=null;f.mem={};f.spun=0;f.down=0;f.dq=Quaternion.Identity();f.fresh=true;}for(const a of arms){a.mem=[{},{},{},{},{},{}];a.w=a.f=0;a.out.set(0);}},
   state:{feet,arms,RUN,FORM,w:()=>[form,hold,armed,...arms.map(a=>a.r??0),phase],phase:()=>phase,get vis(){return vis;}},
-  update(dt,s){
+  update(dt,s){s.belt=null;
    stage??=find()??false;if(!stage||!(dt>0))return;const {actor,saddle,root,from}=stage;step=dt;
    const plain=!s.airborne&&!s.ring&&s.rollT==null&&s.attackT==null&&(s.landed??9)>.25,going=plain&&(s.state==='run'||s.back&&s.moving),stands=plain&&!going&&s.state==='idle';
-   // (out of a roll she stands on both feet, though she is still being carried on: they stay where they stand and push off, as out of a stand. They went 25 to 37 cm over the ground with her)
-   rolled=s.rollT!=null?0:rolled+dt;
-   if(going!==moving){moving=going;if(going){since=0;fromStand=Math.hypot(vel.x,vel.z)<1;offFeet=fromStand||rolled<.05;}else{still=0;brake=Math.hypot(vel.x,vel.z)>2.2&&stands?clamp(Math.hypot(vel.x,vel.z)/5,0,1):0;}}else{since+=dt;still+=dt;}
+   if(going!==moving){moving=going;if(going){since=0;fromStand=Math.hypot(vel.x,vel.z)<1;}else{still=0;brake=Math.hypot(vel.x,vel.z)>2.2&&stands?clamp(Math.hypot(vel.x,vel.z)/5,0,1):0;}}else{since+=dt;still+=dt;}
    w+=((going?1:0)-w)*(1-Math.exp(-dt*(going?15:11)));if(w<1e-3&&!going)w=0;const settle=stands&&still<1.1,fresh=wf===0&&(going||settle);if(fresh){wf=1;for(const f of feet)f.dq=null;}if(going||settle){wf+=(1-wf)*(1-Math.exp(-dt*22));leave=wf;gone=0;}else if(wf>0){gone+=dt/(plain?.3:.13);wf=gone>=1?0:leave*(1-ease(gone));}
    // ---- the body after its place
    const A=actor.position;if(!vis||Math.hypot(A.x-vis.x,A.z-vis.z)>1.2){vis=A.clone();vel.setAll(0);kept.setAll(0);}
@@ -207,7 +205,7 @@ export function create({kit,rig}){
        const at=a=>Vector3.Distance(f.u.p,b.subtract(f.mid.applyRotationQuaternion(turnQ(turnQ(q,Y,f.pivot),side,a))));const hi0=clamp(Math.min(58*D-h.pitch,Math.PI/2+RUN.ankle-ankle(f,turnQ(q,Y,f.pivot),f.k.p.subtract(f.c.p).normalize())),0,1);const past=f.u.p.z>b.z+.03;f.front=!past;let a=0;if(past&&at(0)>G){let lo=0,hi=s.back?0:hi0;for(let n=0;n<7;n++){const m=(lo+hi)/2;if(at(m)>G)lo=m;else hi=m;}a=hi;}if(!s.back&&!s.strolls&&past)a=Math.max(a,Math.min(24*D,hi0)*smooth(.93*G/RUN.reach,G,at(0)));a=Math.max(a,f.fold??0);f.heel=(f.heel??0)+(a-(f.heel??0))*(1-Math.exp(-dt*(since<.3?60:40)));}else{f.fold=(f.fold??0)*Math.exp(-dt*16);f.heel=(f.heel??0)*Math.exp(-dt*16);}
       q=turnQ(q,Y,f.pivot);if(f.heel>1e-3){q=turnQ(q,across(f,q),f.heel);}q=soft(f,q,dt,R);f.now=q;f.ready=true;
       f.point=f.heel>4*D?1:R.which;const spotOf=n=>world((n?f.mid:f.back).applyRotationQuaternion(q).addInPlace(f.p0)),ref=spotOf(f.point),most=since<.32?RUN.push:RUN.off;
-      if(f.held){const o=spotOf(f.anchor),far=Math.hypot(f.spot.x-o.x,f.spot.z-o.z),turned=Math.abs(wrap(f.yaw-yaw));if(!(lowW<.022||since<.2&&f.first)||f.first&&offFeet&&!s.back&&!s.strolls&&f.i===0&&since>.04||far>most||turned>32*D||f.long>(f.heel>0||f.front?1.03:1.004)){if(f.first&&offFeet&&!s.back&&!s.strolls&&f.i===0&&since<.1){const a=own(f.at.clone());f.kick={t:0,x:a.x,z:a.z};}f.held=false;f.since=0;f.first=false;}else if(f.point!==f.anchor){f.spot.addInPlaceFromFloats(ref.x-o.x,0,ref.z-o.z);f.anchor=f.point;}}
+      if(f.held){const o=spotOf(f.anchor),far=Math.hypot(f.spot.x-o.x,f.spot.z-o.z),turned=Math.abs(wrap(f.yaw-yaw));if(!(lowW<.022||since<.2&&f.first)||f.first&&fromStand&&!s.back&&!s.strolls&&f.i===0&&since>.04||far>most||turned>32*D||f.long>(f.heel>0||f.front?1.03:1.004)){if(f.first&&fromStand&&!s.back&&!s.strolls&&f.i===0&&since<.1){const a=own(f.at.clone());f.kick={t:0,x:a.x,z:a.z};}f.held=false;f.since=0;f.first=false;}else if(f.point!==f.anchor){f.spot.addInPlaceFromFloats(ref.x-o.x,0,ref.z-o.z);f.anchor=f.point;}}
       else if(contact&&!f.kick&&f.since>.06&&(f.fresh!==true)){f.held=true;f.anchor=f.point;f.spot.copyFromFloats(ref.x+f.off.x,0,ref.z+f.off.z);f.yaw=yaw+(f.pivot??0);}
       if(f.held)f.off.copyFromFloats(f.spot.x-ref.x,0,f.spot.z-ref.z);else f.off.scaleInPlace(Math.exp(-dt*(s.back?9:13)));
       // the first step out of a stand: this knee is driven up and ahead while the other leg pushes
@@ -239,8 +237,8 @@ export function create({kit,rig}){
     kit.read();
    }else for(const f of feet){f.last=null;f.held=false;f.step=null;f.plan=null;f.pin=null;f.at=null;f.on=0;f.off.setAll(0);f.dq=Quaternion.Identity();}
    if(going)for(const f of feet)f.pin=null;
-   if(going&&since===0)for(const f of feet){f.first=f.held=offFeet;f.anchor=f.point;const r=(f.point?f.mid:f.back).applyRotationQuaternion(f.last??f.q).addInPlace(f.p0).addInPlace(own(world(V()).add(f.off)));f.spot.copyFrom(world(r));f.yaw=yaw;f.pivot=0;f.air=0;f.kick=null;f.heel=f.fold=0;}
+   if(going&&since===0)for(const f of feet){f.first=f.held=fromStand;f.anchor=f.point;const r=(f.point?f.mid:f.back).applyRotationQuaternion(f.last??f.q).addInPlace(f.p0).addInPlace(own(world(V()).add(f.off)));f.spot.copyFrom(world(r));f.yaw=yaw;f.pivot=0;f.air=0;f.kick=null;f.heel=f.fold=0;}
    wasMoving=going;
-   turnBelt();turnSheath();if(bare>0)showSword(arms[1],bare);
+   turnBelt();s.belt=swivel.on?swivel:null;/* (roll.js has to know) */turnSheath();if(bare>0)showSword(arms[1],bare);
   }};
 }
