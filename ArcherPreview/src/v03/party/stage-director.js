@@ -294,7 +294,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const act={
   // Whoever sits on the ground has taken the sword off: where it lies (the set's own place, else at the right hand).
   laid:id=>{const one=people.get('j');if(!set||one?.id!==id||!one.body||!POSES[one.pose]?.sits&&!POSES[one.pose]?.unarmed&&!(set.sword&&POSES[one.pose]?.lay)/* a set that says where his sword lies: at the hip of one who lies there it stood up before his face */)return null;
-   if(set.sword)return Object.assign(bed,spot(set.sword),{y:(set.y??0)+.03+(set.y===undefined?height(one.x,one.z):0)});
+   const own=set.swords?.[one.pose]??set.sword;if(own)return Object.assign(bed,spot(own),{y:(set.y??0)+.03+(set.y===undefined?height(one.x,one.z):0)});
    const s=Math.sin(one.yaw),c=Math.cos(one.yaw);bed.x=one.x+c*.44+s*.12;bed.z=one.z-s*.44+c*.12;bed.y=(set.y??height(bed.x,bed.z))+.03;bed.yaw=one.yaw;return bed;},
   holds:id=>{for(const one of people.values())if(one.id===id&&one.body)return true;return false;},
   // Whoever lies has no sword at the hip: it stood up out of him (E33/fall, 2026-12-30). A set that says where it lies (`sword`) shows it there.
