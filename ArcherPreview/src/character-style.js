@@ -80,8 +80,11 @@ function creaseFade(mesh,engine){
 export const NEAR_CUT='MOONFOREST_NEAR_CUT';
 const NEVER_CUT=new Set(['player','npc','drop']),spare=fastOn('nearcut');
 export const mayBeCut=group=>!spare||!NEVER_CUT.has(group);
+// The hero's sword and shield have their picture as light (black paint, a white glow with a texture): the hour, the weather and the shade are laid on the paint and never reached them, and the gold of the hilt shone like a lamp at ten at night (2026-12-30).
+export const PAINT_IS_LIGHT='MOONFOREST_PAINT_IS_LIGHT';
+const paintIsLight=m=>!!m.emissiveTexture&&!m.albedoTexture&&!!m.albedoColor&&m.albedoColor.r+m.albedoColor.g+m.albedoColor.b<.01&&!!m.emissiveColor&&m.emissiveColor.r>.9&&m.emissiveColor.g>.9&&m.emissiveColor.b>.9;
 export class CharacterSurfaceStyle extends MaterialPluginBase{
-  constructor(material,{cut=true}={}){super(material,'MoonforestCharacterStyle',335,{MOONFOREST_CHARACTER_STYLE:true,[NEAR_CUT]:cut},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
+  constructor(material,{cut=true}={}){super(material,'MoonforestCharacterStyle',335,{MOONFOREST_CHARACTER_STYLE:true,[NEAR_CUT]:cut,[PAINT_IS_LIGHT]:paintIsLight(material)},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestCharacterSurfaceStyle';}
   getUniforms(){return {ubo:[{name:'characterPaint',size:2,type:'vec2'},{name:'firstPersonNear',size:1,type:'float'},{name:'firstPersonFlash',size:1,type:'float'},{name:'characterAir',size:4,type:'vec4'},{name:'characterAura',size:2,type:'vec2'}],fragment:'uniform vec4 characterAir; uniform vec2 characterAura; uniform vec2 characterPaint; uniform float firstPersonNear; uniform float firstPersonFlash;'};}
   hardBindForSubMesh(buffer,scene,engine,subMesh){
@@ -108,6 +111,9 @@ export class CharacterSurfaceStyle extends MaterialPluginBase{
     finalDiffuse *= characterPaintFactor;
     finalEmissive *= characterPaintFactor;
     ${AIR_CODE}
+    #ifdef ${PAINT_IS_LIGHT}
+    ${AIR_CODE.replaceAll('finalDiffuse','finalEmissive')}
+    #endif
   `};}
 }
 

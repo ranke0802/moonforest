@@ -25,3 +25,11 @@ test('nothing is made for a mesh while the hour stands still',()=>{const s=scene
 test('both paints lay it on, and what glows is left alone',()=>{
  const style=readFileSync(new URL('../src/character-style.js',import.meta.url),'utf8'),npc=readFileSync(new URL('../src/npc-look.js',import.meta.url),'utf8');assert.ok(style.includes('${AIR_CODE}')&&npc.includes('${AIR_CODE}'));assert.ok(!/finalEmissive[^;]*characterAir/.test(style+npc));
 });
+test('the hero’s sword and shield, whose picture is light, take the hour as well; whoever only has eyes that glow does not',async t=>{
+ const {NullEngine}=await import('@babylonjs/core/Engines/nullEngine.js'),{Scene}=await import('@babylonjs/core/scene.js'),{PBRMaterial}=await import('@babylonjs/core/Materials/PBR/pbrMaterial.js'),{RawTexture}=await import('@babylonjs/core/Materials/Textures/rawTexture.js'),{Color3}=await import('@babylonjs/core/Maths/math.color.js');
+ const {CharacterSurfaceStyle,PAINT_IS_LIGHT}=await import('../src/character-style.js'),engine=new NullEngine(),scene=new Scene(engine);t.after(()=>{scene.dispose();engine.dispose();});
+ const picture=()=>RawTexture.CreateRGBATexture(new Uint8Array(4),1,1,scene),make=(name,albedo,glow,own)=>{const m=new PBRMaterial(name,scene);m.albedoColor=albedo;m.emissiveColor=glow;if(own)m.albedoTexture=picture();m.emissiveTexture=picture();return new CharacterSurfaceStyle(m);};
+ const sword=make('sword',Color3.Black(),Color3.White(),false),fox=make('fox',Color3.White(),Color3.White(),true),plain=new CharacterSurfaceStyle(new PBRMaterial('plain',scene));
+ assert.deepEqual([sword,fox,plain].map(s=>s._pluginDefineNames[PAINT_IS_LIGHT]),[true,false,false]);
+ const code=sword.getCustomCode('fragment').CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION,at=code.indexOf('#ifdef '+PAINT_IS_LIGHT),inside=code.slice(at,code.indexOf('#endif',at));assert.ok(at>0&&/finalEmissive = mix\(.*characterAir\.w\)\*characterAir\.rgb/.test(inside));
+});
