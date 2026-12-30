@@ -19,6 +19,7 @@ import {groundArt,gather,releaseGroundArt} from '../look/ground-art.js';
 import {lookOn} from '../look/options.js';
 import {LOOK_FILES} from '../look/files.js';
 import {STONE_PAINT_GLSL,TINT_SCALE,TONES} from './paint.js';
+import {GIVE_GLSL} from './give-way.js';
 import {newCave,prepareNewCave,inspectNewCave} from './ready.js';
 import {floorMesh} from './terrain.js';
 import {lights} from './light.js';
@@ -93,8 +94,11 @@ export function paintCaveFloor(world){
 // ----- the rock
 const ROCK_VERTEX=`precision highp float;
 attribute vec3 position;attribute vec3 normal;attribute vec4 caveLight;attribute vec4 caveKind;attribute vec4 caveTint;attribute vec4 caveWay;
-uniform mat4 world,viewProjection;varying vec3 vP;varying vec3 vN;varying vec4 vL;varying vec4 vK;varying vec4 vT;varying vec4 vW;
-void main(){vec4 at=world*vec4(position,1.);vP=at.xyz;vN=mat3(world)*normal;vL=caveLight;vK=caveKind;vT=vec4(caveTint.rgb*${(1/TINT_SCALE).toFixed(4)},caveTint.a);vW=vec4(caveWay.xyz*2.-1.,caveWay.w);gl_Position=viewProjection*at;}`;
+uniform mat4 world,viewProjection;uniform vec3 eye;uniform vec4 caveLamp;varying vec3 vP;varying vec3 vN;varying vec4 vL;varying vec4 vK;varying vec4 vT;varying vec4 vW;
+${GIVE_GLSL}
+// (vP stays where the point was: the paint does not swim over a stone that draws back)
+void main(){vec4 at=world*vec4(position,1.);vP=at.xyz;vN=mat3(world)*normal;vL=caveLight;vK=caveKind;vT=vec4(caveTint.rgb*${(1/TINT_SCALE).toFixed(4)},caveTint.a);vW=vec4(caveWay.xyz*2.-1.,caveWay.w);
+ float go=caveGive(at.xyz,caveKind.zw,caveWay.w,eye,caveLamp);at.y+=go;if(caveGives(caveWay.w))vK.zw=vec2(0.);gl_Position=viewProjection*at;}`;
 const ROCK_FRAGMENT=`precision highp float;precision highp sampler2DArray;
 varying vec3 vP;varying vec3 vN;varying vec4 vL;varying vec4 vK;varying vec4 vT;varying vec4 vW;
 uniform vec3 eye;uniform vec4 caveLamp;uniform float caveArt,caveTime;
@@ -115,21 +119,30 @@ function rockMesh(scene,world,rock,material){
 
 // ----- what one sees through the ways out: the wood at night before the mouth, the dawn beyond the gap. Painted by formula on one sheet each, a little behind the opening
 const OUT_VERTEX=`precision highp float;attribute vec3 position;attribute vec2 uv;attribute vec4 color;uniform mat4 viewProjection;varying vec2 vU;varying vec4 vC;varying vec3 vP;void main(){vU=uv;vC=color;vP=position;gl_Position=viewProjection*vec4(position,1.);}`;
+// how much further apart two places are across the sheet than up it, for the same number (outside() below makes the sheets)
+const SHEET=(()=>{const o=OUTLETS[0];return ((o.high*3.4+1.8)/1.05/((o.wide*1.9+1.4)*2/2.6)).toFixed(3);})();
+// where the moon stands on the sheet: the only stretch of sky that is seen whole, under the lintel, from every place one first stands at (measured from six of them, 30 Dec 2026: up to .54, from .02 to .24)
+const MOON=['.140','.496'];
 const OUT_FRAGMENT=`precision highp float;varying vec2 vU;varying vec4 vC;varying vec3 vP;uniform float time;uniform vec3 eye;
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
-// a row of trees: x along it, y up, how high, how thick, how dark
-float wood(vec2 p,float seed,float high,float wide){float top=high*(.72+.5*n(vec2(p.x*1.1/wide+seed,seed)))+.10*n(vec2(p.x*9./wide+seed*3.,p.y*7.)),fir=abs(fract(p.x/wide+n(vec2(floor(p.x/wide)+seed,3.))*.5)-.5);return smoothstep(.0,.035,top*(1.12-fir*1.5)-p.y+.05*(n(vec2(p.x*26./wide,p.y*22.+seed))-.5));}
+// a row of firs: x along it, y up from their foot, how high, how far apart. Each its own height, a bare foot, branches in storeys that hang down and thin out toward the tip. 1 inside
+// The wood stands lower round the place of the moon (${MOON[0]}): it is never on a tip. o: how far the row is moved
+float firs(vec2 q,vec2 o,float seed,float high,float wide){vec2 p=q-o;float on=0.;for(int k=-1;k<=1;k++){float i=floor(p.x/wide)+float(k),r=h(vec2(i,seed)),at=(i+.5+(r-.5)*.62)*wide,x=p.x-at,top=min(high*(.66+.50*h(vec2(i,seed+4.))),.345+.10*h(vec2(i,seed+7.))+1.05*max(0.,abs(at+o.x-${MOON[0]})-.13)-o.y),y=p.y/top;if(y>1.)continue;
+ float t=1.-y,out_=abs(x)/wide,s=fract(t*(15.+9.*r)-out_*1.5+n(vec2(i*5.+x/wide*3.,t*8.))*.6),wide_=wide*(.36+.16*r)*pow(t,.80)*(.60+.40*s)*(.74+.52*n(vec2(t*46.+i*7.,x>0.?3.:9.)));on=max(on,smoothstep(.0030,-.0030,abs(x)-max(wide_*smoothstep(.02,.10,y),wide*.026*(.3+t))));}return on;}
 // hills one behind the other, as the plains have them on their rim: how high the line of the land is here
 float ridge(float x,float seed,float high,float wide){return high*(.42+.58*(n(vec2(x/wide+seed,seed))*.62+n(vec2(x/wide*2.7+seed*3.,5.))*.27+n(vec2(x/wide*7.+seed,9.))*.11));}
 void main(){float dawn=vC.r;vec2 p=vec2((vU.x-.5)*2.6,vU.y*1.05-.06);vec3 c;
  if(dawn<.5){
   c=mix(vec3(.120,.195,.255),vec3(.060,.100,.185),smoothstep(.18,.50,p.y));c=mix(c,vec3(.022,.038,.090),smoothstep(.45,.95,p.y));
-  c+=vec3(.20,.25,.30)*exp(-length((p-vec2(.10,.56))*vec2(1.,1.2))*4.2)*1.25+vec3(.75,.80,.82)*smoothstep(.040,.034,length(p-vec2(.10,.56)));// the moon and its haze
+  // the moon and its haze (SHEET: a circle stays one)
+  vec2 q=(p-vec2(${MOON}))*vec2(1.,${SHEET});float disc=smoothstep(.052,.047,length(q));c+=vec3(.20,.25,.30)*exp(-length(q)*3.4)*1.15;c=mix(c,vec3(.93,.96,.95)*(.86+.14*smoothstep(.30,.62,n(q*34.+4.))),disc);
   c+=vec3(.55,.62,.75)*step(.9965,h(floor(p*vec2(70.,64.))))*smoothstep(.45,.7,p.y)*(.6+.4*sin(time*1.7+p.x*40.));
   float cloud=smoothstep(.46,.80,n(vec2(p.x*1.3+time*.004,p.y*6.))*.7+n(vec2(p.x*3.7,p.y*15.))*.3);c=mix(c,vec3(.085,.115,.150),cloud*.5);
-  c=mix(c,vec3(.046,.078,.105),wood(p+vec2(.3,-.17),2.,.24,.10)*.9);c=mix(c,vec3(.115,.165,.190),n(vec2(p.x*1.3-time*.012,p.y*3.+4.))*smoothstep(.50,.10,p.y)*.55);
-  c=mix(c,vec3(.018,.030,.042),wood(p+vec2(0.,-.10),7.,.20,.17)*.96);c=mix(c,vec3(.060,.090,.105),smoothstep(.16,.0,p.y)*.6);
+  // three rows of firs, each nearer and darker, the night's mist lying between them
+  c=mix(c,vec3(.066,.104,.140),firs(p,vec2(.3,.10),2.,.44,.070)*.85);c=mix(c,vec3(.110,.158,.186),smoothstep(.46,.14,p.y)*(.30+.50*n(vec2(p.x*1.5-time*.010,p.y*4.+4.))));
+  c=mix(c,vec3(.032,.054,.076),firs(p,vec2(-.1,.04),7.,.50,.128)*.95);c=mix(c,vec3(.098,.140,.162),smoothstep(.34,.08,p.y)*(.22+.48*n(vec2(p.x*1.9+time*.013,p.y*5.+9.))));
+  c=mix(c,vec3(.010,.018,.028),firs(p,vec2(.05,-.02),13.,.60,.230)*.98);c=mix(c,vec3(.050,.072,.084),smoothstep(.22,.02,p.y)*.70);
  }else{
   // the first light: gold under the rim of the land, rose over it, the night still blue above
   c=mix(vec3(1.0,.64,.34),vec3(.95,.50,.42),smoothstep(.26,.46,p.y));c=mix(c,vec3(.52,.38,.52),smoothstep(.42,.66,p.y));c=mix(c,vec3(.23,.25,.45),smoothstep(.62,.98,p.y));

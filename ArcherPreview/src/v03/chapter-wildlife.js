@@ -3,10 +3,11 @@ import {CAVE_NEW} from './cave-new/switch.js';
 import {CAMPS} from './cave-new/places.js';
 // Chapter-one camps use the existing forest paths and cave clearings.
 // Keep the arrival, the cave mouth and Elena's arena free for story staging.
-const inCave = (id, x, z, members) => CAVE_NEW ? camp(id, ...CAMPS[id], members) : camp(id, x, z, members);
-const camp = (id, x, z, members) => members.map(([kind, dx, dz], i) =>
-  Object.freeze({id:id+'-'+i,kind,x:x+dx,z:z+dz,yaw:Math.atan2(-dx,-dz),
-    home:Object.freeze({x,z,radius:13,combatRadius:7.2,wanderRadius:2.1,returnRadius:1,reengageRadius:10})}));
+const inCave = (id, x, z, members) => CAVE_NEW ? camp(id, CAMPS[id][0], CAMPS[id][1], members, CAMPS[id][2]) : camp(id, x, z, members);
+// yaw: which way it looks at home; sleeps: it lies there asleep and gets up when somebody comes near (monster-territory.js)
+const camp = (id, x, z, members, {yaw=null, stroll=2.1, sleeps=false, near=7.2, home=1}={}) => members.map(([kind, dx, dz], i) =>
+  Object.freeze({id:id+'-'+i,kind,x:x+dx,z:z+dz,yaw:yaw??Math.atan2(-dx,-dz),
+    home:Object.freeze({x,z,radius:13,combatRadius:near,wanderRadius:stroll,returnRadius:home,reengageRadius:10,...(sleeps?{sleeps:true}:{})})}));
 export const CHAPTER_CAMPS = Object.freeze({
   'monster-forest': Object.freeze([
     ...camp('trail-scouts',3,27,[['goblin-warrior',-1,0],['goblin-archer',1.7,1]]),

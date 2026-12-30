@@ -11,6 +11,7 @@ import {createFoeLift} from './v03/camera-foe-lift.js';
 import {createLowerFraming} from './camera-framing.js';
 import './ready-check-skip.js'; // an unmarked material is not asked again before every draw (?readyskip=0)
 import './program-twins.js'; // two programs that differ by a word nobody reads are one (?fast-twins=0)
+import './plugin-names.js'; // a program's text does not depend on what was made first (?fast-names=0)
 import './draw-lane.js'; // a draw that is like the last one sends only what differs (?fast-lane=0)
 import {dialogOpen,setText} from './dom-write.js';import './still-pose-skip.js'; // a skeleton whose joints stand where they stood keeps its palette (?posekeep=0)
 import './same-shape.js'; // all meshes are laid out alike in the memory (?fast-shape=0)
@@ -55,7 +56,7 @@ import {setupPlayerTextureSettings} from './player-texture-settings.js';
 import {setupBuildingTextureSettings} from './building-texture-settings.js';
 import {setFrameWorkContext,frameWorkSnapshot} from './frame-work-coordinator.js';
 import {prepareModelShaders} from './boss-shader-warmup.js';
-import {createBossPreparation,coverPreparation,preparationCovered,onCover} from './boss-preparation.js';import {installProgramQueue,programQueueFor} from './program-queue.js';import {createProgramLists} from './program-lists.js';import {runningMainModule} from './v03/stale-build.js';import {SHIPPED_PROGRAMS} from './generated/shipped-programs.js';import {fastOn,setFast} from './fast-switch.js';import {groundManifestOf} from './ground-manifest.js';import {coveredMapPreparations} from './map-shader-cache.js';
+import {createBossPreparation,coverPreparation,preparationCovered,onCover} from './boss-preparation.js';import {installProgramQueue,laterProgram,programQueueFor,withoutWaiting} from './program-queue.js';import {createProgramLists} from './program-lists.js';import {runningMainModule} from './v03/stale-build.js';import {SHIPPED_PROGRAMS} from './generated/shipped-programs.js';import {fastOn,setFast} from './fast-switch.js';import {groundManifestOf} from './ground-manifest.js';import {coveredMapPreparations} from './map-shader-cache.js';
 import {inspectPreparedEffects} from './prepared-effect-lifetime.js';
 import {setupEffectReviewSettings} from './effect-review-settings.js';
 import './preparation-review-settings.css';
@@ -67,13 +68,13 @@ import {travelWaypoint} from './map-waypoints.js';
 import {applyPlayerDetail} from './player-detail.js';import {mergePlayerMeshes} from './player-mesh-merge.js';import {createRefreshMeter,calibrationMs,createSpreadCalibration} from './display-refresh.js';import {installFramePace} from './frame-pace.js';import {createTouchLag} from './touch-lag.js';import {installQuietGL} from './quiet-gl.js';import {createCoveredWorld} from './covered-world.js';import {createDeviceCondition,calibrationDue} from './device-condition.js';import {simplifierReady,simplifyEnabled,simplifyOwnMesh} from './mesh-simplify.js';
 import {CaveCameraGuard,cavePlayerMarkerClear} from './witch-cave-camera.js';
 import {OutdoorCameraGuard} from './outdoor-camera-guard.js';
-import {waitForSceneReady} from './scene-ready.js';
+import {pictureTest,waitForSceneReady} from './scene-ready.js';
 import {MAP_PORTALS,worldSpawn,mapForCharacter,isWorldCharacter,travelUrl} from './map-route.js';
 import {createMapPortal,travelWaiting,consumeTravel,villageTravelLimit,clampVillageExit,safeRoadArrival,VILLAGE_EXIT_LIMIT} from './map-travel.js';
 import { createWorld,replaceWorldMap } from './world.js';
 import {prepareFixedLayouts,fixedLayoutsForCharacter,fixedLayoutStats} from './fixed-layouts.js';
 import {loadTrackedContainer} from './map-container.js';
-import {recentResourceDownloadStats,ResourceDownloads,seenFor} from './resource-downloads.js';import {aheadStats,endAhead} from './files-ahead.js';import {manifestReadStats,readMapManifest} from './map-manifests.js';import {createLaterFiles} from './later-files.js';
+import {recentResourceDownloadStats,ResourceDownloads,seenFor} from './resource-downloads.js';import {aheadStats,endAhead,keepStartPrograms,startPrograms} from './files-ahead.js';import {manifestReadStats,readMapManifest} from './map-manifests.js';import {createLaterFiles} from './later-files.js';
 import { PlaygroundInput } from './input.js';
 import { CharacterController, STATE_LABELS, normalizeAttackSpeed } from './controller.js';
 import { CharacterAnimator } from './animation.js';
@@ -226,6 +227,17 @@ async function fetchLater(path){
   await laterLine.prepare([path]);
 }
 function noteFirstFiles(){if(firstFilesIn)return;firstFilesIn=true;audio.holdEffects(false);delete document.documentElement.dataset.laterArt;}
+// What stands behind the lens at the title (first-picture.js; ?fast-behind=0): its files come as soon as nothing else on the line is waited for, it is built when the menu stands. Not for a visit that goes straight into play or shows a map for a look.
+const titleAhead=()=>{
+  if(versionRoute.edition!=='moonforest-0.4'||!fastOn('behind')||character!=='warrior-plains'||uiTestEnabled||cinematicAuthoringPreview||cavePreviewOpts.enabled)return false;
+  try{if(sessionStorage.getItem(versionRoute.edition+':intent:v1'))return false;}catch{/* no storage: the title */}
+  const q=new URLSearchParams(location.search);return !['mode','preview','bench','arrival','elenaReview','dev','villageOverview','villageHorizon'].some(name=>q.has(name));
+};
+let behindIn=null;
+function bringBehind(paths){behindIn=Promise.all(paths.map(path=>laterFiles?.add(path)));for(const path of paths)laterFiles?.hurry(path);}
+function buildBehind(){const stream=world?.villageStreaming;if(stream?.back)void Promise.resolve(behindIn).then(()=>stream.letGo());}
+// The way net round the placed props: nobody searches a way before the menu stands (authored-placement-navigation.js GridsToCome). A little of it in every picture from then on.
+async function restOfWays(){for(const ground=world?.ground;;){await new Promise(resolve=>setTimeout(resolve,16));if(!world?.ground||world.ground!==ground)return;if(!(world.destructionNavigation?.base(world.navigation)??world.navigation)?.grids?.some?.(2))return;}}
 audio.bindUnlock(document);
 const loading = $('#loading');
 const loadingView=createLoadingView();
@@ -320,8 +332,8 @@ const villageReviewEnabled=import.meta.env.DEV&&isVillage()&&new URLSearchParams
 const villageForceMobile=villageReviewEnabled&&new URLSearchParams(location.search).get('villageMobile')==='1';
 let villageReview;
 const treeLens={};
-let programs=null,programsBegun=null,loadBegun=false; // what this place needs of shader programs (program-lists.js); whether the first load has its cover
-const PRIME_WAIT_MS=120,PRIME_MS=900;
+let programs=null,programsBegun=null,loadBegun=false,restAsked=false; // what this place needs of shader programs (program-lists.js); whether the first load has its cover
+const PRIME_WAIT_MS=120,PRIME_MS=900,PROGRAM_SLICE_MS=30; // (the texts of a start take the script that long at a time: nothing moves yet, and every pause waits behind the start's long tasks)
 let heroShade=null; // her lighter copy for the sun's map (v03/cast-lighter.js)
 let heroNet=null; // her shorter lists of triangles while she is small in the picture (v03/hero-net.js)
 let playerFiles=null; // her own files, on the line before there is a world (startup-resources.js beginPlayerFiles)
@@ -339,6 +351,19 @@ let strikeByInput=false,guardFaced=false;
 const PROGRAM_COVER_MS=9000;
 // How the shader programs came (program-queue.js: atOnce is what a seen frame had to wait for), for the records.
 const programReport=()=>programs?{programs:{queue:{...programQueueFor(engine)?.stats},list:{...programs.stats}},laterFiles:laterFiles?{...laterFiles.stats}:null}:{};
+// (Whoever carries a number for each of his copies is drawn the instanced way though he has none, like the ground: the engine is told, else it asks for a program here that nobody draws with. Seen on a cold graphics chip, 2026-12-30.)
+const drawable=mesh=>mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled(),drawnReady=mesh=>mesh.isReady(true,!!mesh._userInstancedBuffersStorage&&mesh._internalAbstractMeshDataInfo?._actAsRegularMesh!==true);
+// Not ready only because of programs nobody sees before the menu (program-queue.js), in whatever pass, the picture's or a shadow map's: no reason to stay.
+const onlyLater=mesh=>{let late=false;for(const sub of (mesh.sourceMesh??mesh).subMeshes??[])for(const wrapper of sub._drawWrappers??[]){const effect=wrapper?.effect;if(!effect||effect.isReady?.())continue;if(!laterProgram(effect))return false;late=true;}return late;};
+// What stands behind the title's camera. Until 2026-12-30 the first load asked for its programs one after the other and stayed for each, at the very end (12 of them, and none was drawn with before the menu). Now they are asked for when the menu
+// stands, one thing at a time, so that whoever turns round in play finds them built as before.
+async function askRestOfMap(){
+ const sc=world?.scene,map=world?.mapId,rest=ms=>new Promise(resolve=>setTimeout(resolve,ms));await rest(1200);
+ for(let i=0,from=performance.now();world?.scene===sc&&world?.mapId===map&&!sc.isDisposed&&i<sc.meshes.length;i++){
+  const mesh=sc.meshes[i];try{if(!mesh.isDisposed()&&drawable(mesh)&&!drawnReady(mesh)){await rest(50);from=performance.now();}}catch{/* it says so itself when it is drawn */}
+  if(performance.now()-from>3){await rest(16);from=performance.now();}
+ }
+}
 async function settleWorldBehindCover(maxMs=2500,travel=false){
  const sc=world?.scene;if(!sc||sc.isDisposed)return;const start=performance.now();let rendered=0,seen=0,clean=0;
  // 0.3 map travel: keep the arrival picture up (up to 3 s, opt-out via ?arrivaltextures=0)
@@ -357,8 +382,9 @@ async function settleWorldBehindCover(maxMs=2500,travel=false){
   // Something in the picture waits for a program: drawing it again and asking every mesh would tell the same, and takes the time the queue needs.
   const now=performance.now(),busy=building();if(busy)built+=now-at;at=now;if(busy){clean=0;seen=rendered;continue;}
   if(rendered===seen){try{sc.render();}catch{return;}}seen=rendered;
-  // (Whoever carries a number for each of his copies is drawn the instanced way though he has none, like the ground: the engine is told, else it asks for a program here that nobody draws with. Seen on a cold graphics chip, 2026-12-30.)
-  let pending=false;for(const mesh of sc.meshes){if(mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled()&&!mesh.isReady(true,!!mesh._userInstancedBuffersStorage&&mesh._internalAbstractMeshDataInfo?._actAsRegularMesh!==true)){pending=true;break;}}
+  // The first load stays for what is in the title's picture, a journey for all of the map: one may turn round at once.
+  const shown=travel||!world?.gameplayV03?null:pictureTest(sc);
+  let pending=false;for(const mesh of sc.meshes){if(!drawable(mesh)||shown&&!shown(mesh))continue;if(!withoutWaiting(engine,()=>drawnReady(mesh))&&!onlyLater(mesh)){pending=true;break;}}
   if(!pending&&waitTextures){
    const env=world?.environment;
    if((env?.highTexturePending??0)>0||env?.highTextureArrivalSettling===true)pending=true;
@@ -1521,6 +1547,7 @@ async function loadCharacter() {
     if(isV2()&&world.gameplayV03&&wantsNewRika()&&!world.v03?.laterChapter)try{const {playNewRika}=await import('./v03/rika-new/frame.js');world.newRika=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on,fight:()=>boss?.combatCount>0||!!world.villageDoppelganger?.active,scene:()=>!!(world.v03?.story?.sceneActive||world.v03?.story?.dialogueOpen)}});if(world.newRika)(await import('./v03/rika-new/stage.js')).attachScenes({world,actor,container,played:world.newRika});}catch(error){console.warn('[new Rika]',error);}
     if(bare&&!world.newRika)void oldSkin.clothe({scene:world.scene,container,source:bare});
     if(bare&&!world.newRika?.rika?.sheath)void warriorScabbard?.paint?.();
+    if(files?.soon.length)bringBehind(files.soon);
     $('#sword-select').disabled = !equipment; $('#shield-select').disabled = !equipment;
     $('#build-tag').textContent = isCave()?'CAVERN / 05':isPlains()?'PLAINS / 06':isForest()?'FOREST / 04':isVillage() ? 'VILLAGE / 03' : config.version || 'ARCHER / 01';
     $('#character-select').value = releaseSelectionValue(releaseEnabled,character,uiTestEnabled,world?.release);
@@ -1564,7 +1591,10 @@ async function loadCharacter() {
     loadMark('load:player-shaders');loadingView.stage('effects',.8,1,loadingGeneration);
     // Keep the loading artwork through shader readiness and the first correctly
     // configured character/UI frame. Do not expose the legacy default scene.
-    assertFrameHealthy();applyAdaptiveShadows();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();const monstersPrep=preloadMapMonsters();await Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]);loadMark('load:effects-ready');await monstersPrep;loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
+    assertFrameHealthy();applyAdaptiveShadows();updatePlainsBoundaryAtmosphere(world,actor.position,true);syncCaveFog(true);world.scene.render();const monstersPrep=preloadMapMonsters();
+    // Coins, things that drop, the soft shadow under feet: nobody sees them before the menu, so nobody waits for them if the list of this start's programs says so (program-queue.js; without one as before).
+    const early=programQueueFor(engine)?.light===true,effects=withoutWaiting(engine,()=>Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]));
+    if(early)effects.catch(error=>console.warn('[start] effects',error));else await effects;loadMark('load:effects-ready');await monstersPrep;loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
     loadMark('load:scene-ready');
     assertFrameHealthy();applyRenderQuality();world.scene.render();ready=true;audio.setEnvironment(character);updateButtons();render(0);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -1588,7 +1618,7 @@ async function loadCharacter() {
     heroShade?.dispose();heroShade=null;heroNet?.dispose(true);heroNet=null;if (container) container.dispose(); container = null;
     bodyAhead?.then(late=>late?.dispose(),()=>{}); // read in for a load that has failed since
     updateButtons();
-  } finally { noteFirstFiles();releaseLoadCover?.();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
+  } finally { world.firstPicture=false;noteFirstFiles();releaseLoadCover?.();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
 }
 
 async function retryLoading(){
@@ -2188,10 +2218,12 @@ try {
   if(versionRoute.edition==='moonforest-0.4'){
     // Until the first load has its own cover the splash is in front of everything.
     const queue=installProgramQueue(engine,{covered:()=>!loadBegun||preparationCovered()||document.documentElement.dataset.loading!==undefined});
-    programs=createProgramLists({queue,shipped:async place=>SHIPPED_PROGRAMS[place]?fetch(SHIPPED_PROGRAMS[place],{priority:'low'}):null,carry:new URLSearchParams(location.search).get('programlist')==='1',release:runningMainModule(document)});
+    // The build has written a list for this kind of device (scripts/start-programs/run.mjs): the page holds it ready.
+    const ours=place=>SHIPPED_PROGRAMS[place+(touchDevice?'@touch':'@desktop')];
+    programs=createProgramLists({queue,trusted:place=>!!ours(place),shipped:async place=>{const file=ours(place)??SHIPPED_PROGRAMS[place];return file?startPrograms(file):null;},kept:place=>{if(ours(place))keepStartPrograms(ours(place));},carry:new URLSearchParams(location.search).get('programlist')==='1',release:runningMainModule(document)});
     // A page that goes straight into a record needs other things than the title: a list of its own.
     let straight=false;try{straight=!!sessionStorage.getItem(versionRoute.edition+':intent:v1');}catch{/* no storage: the title's list */}
-    onCover(()=>{queue.flush();if(!programs.stats.place?.startsWith('start'))void programs.settle();});programsBegun=programs.begin(straight?'start:'+character:'start').catch(()=>0);
+    onCover(()=>{queue.flush();if(!programs.stats.place?.startsWith('start'))void programs.settle();});programsBegun=programs.begin(straight?'start:'+character:'start',{slice:PROGRAM_SLICE_MS}).catch(()=>0);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)void programs.settle();});
   }
   // What had been built when a load mark was taken (load-trace.js SAMPLE_FIELDS). Marks only, never per frame.
@@ -2654,8 +2686,8 @@ try {
     if(frameDiagnostics.collecting)shaderBirths.beginFrame(firstCollectedFrame);
     if(typeof touchLag==='object'&&touchLag){touchLag.follow(frameDiagnostics.collecting);touchLag.begins();}
     const sampleSeen=ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!frameLoop.background&&(!windowBlurred||touchDevice)&&!world.v03?.covered,sampleActive=sampleSeen&&!world.v03?.staged;
-    if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:sampleActive&&!world.elenaDomainActive,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.()),targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
-    if(world.look){lookSample.target=1000/Math.min(engine.maxFPS||60,60);lookSample.spent=frameLoop.workMs??-1;lookSample.active=sampleActive;world.look.sample(frameLoop.intervalMs||dt*1000,lookSample);}
+    if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:sampleActive&&!world.elenaDomainActive,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.())||world.look?.resting===true,targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
+    if(world.look&&!world.look.resting){lookSample.target=1000/Math.min(engine.maxFPS||60,60);lookSample.spent=frameLoop.workMs??-1;lookSample.active=sampleActive;world.look.sample(frameLoop.intervalMs||dt*1000,lookSample);}
     if(thermalGuard){
       thermalSampleState.active=sampleActive;thermalSampleState.told=sampleSeen&&!sampleActive;
       thermalSampleState.workMs=frameLoop.workMs??undefined;
@@ -3089,7 +3121,7 @@ try {
     // Not for somebody on the road: where he comes out is known only when the load reads his travel.
     if(versionRoute.edition==='moonforest-0.4'&&fastOn('start')&&isVillage()&&!villageReviewEnabled&&!travelWaiting(travelStorage))try{
       resumePose=readMapResume(journeyStorage,character,world,{radius:WARRIOR_DIMENSIONS.moveRadius,portalArrival:false});
-      world.caveFog?.update(mapSpawn(),elapsed,{force:true});cameraBefore=holdCamera();placeFirstCamera();
+      world.firstPicture=titleAhead();world.caveFog?.update(mapSpawn(),elapsed,{force:true});cameraBefore=holdCamera();placeFirstCamera();
       earlyStart=beginStartupResources(world,playerManifestUrl(playerProfile()),{key:firstPlanKey,overlap:overlapStart(),playerFiles,placedFiles,...unseenAway(),onEnd:error=>loadMark('start:'+(error?'early-failed':'early-done'))});loadMark('start:early');
     }catch(error){earlyStart?.drop();earlyStart=null;console.warn('[early start]',error);}
     // 0.4: the land's own pictures and its dearest program beside the map's files, not after them (v03/look/index.js ahead(); ?fast-ahead=0: when the map stands, as before). Quality and shadows are set by here: they are in the program's text.
@@ -3267,7 +3299,7 @@ try {
         else{world.loadProbe?.stop();world.loadProbe=null;loadPhaseProbe?.stop('left');loadPhaseProbe=null;}
       },
       // The menu stands, or play has begun: what was needed until here is the list of the start, the rest is this map's.
-      startEnded:()=>{laterFiles?.open();if(programs?.stats.place?.startsWith('start'))setTimeout(()=>{if(!programs.stats.place?.startsWith('start'))return;void programs.settle();void programs.begin('map:'+world.mapId);},3000);},
+      startEnded:()=>{laterFiles?.open();buildBehind();if(programs?.stats.place?.startsWith('start'))programs.menu();if(!restAsked){restAsked=true;void restOfWays();void askRestOfMap();}if(programs?.stats.place?.startsWith('start'))setTimeout(()=>{if(!programs.stats.place?.startsWith('start'))return;void programs.settle();void programs.begin('map:'+world.mapId);},3000);},
       loadTraceContext:()=>({...programReport(),titleProbe:world.loadProbe?.report()??null,loadProbe:loadPhaseProbe?.report()??null,scenery:sceneryLoadStats(),load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),ahead:{...aheadStats},manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
         webgl:engine?.webGLVersion??null,parallelShaderCompile:!!engine?.getCaps?.().parallelShaderCompile,antialias:engine?.getCreationOptions?.().antialias??null,
         playerTextures:playerTextureSelection,renderResolution:renderResolution(),longTasks:longTaskLog?.snapshot()??null,preparedShaders:engine?inspectPreparedEffects(engine):null,
@@ -3432,7 +3464,7 @@ try {
     bossHealthBars.decorate=(element,foe)=>world.v03?.decorateFoeBar?.(element,foe);
     // Development-only handle for QA from the console; never present in a build.
     // The same handle on a build when the address carries ?qa (inspection only).
-    if(import.meta.env.DEV||new URLSearchParams(location.search).has('qa')){window.moonforestV03=world.v03;window.moonforestQA={fast:setFast,get dayCycle(){return world.dayCycle;},get meadow(){return world.meadow;},get world(){return world;},get engine(){return engine;},get battle(){return boss;},get player(){return actor;},get preparedShaders(){return inspectPreparedEffects(engine);}};}
+    if(import.meta.env.DEV||new URLSearchParams(location.search).has('qa')){window.moonforestV03=world.v03;window.moonforestQA={fast:setFast,get programs(){return programReport();},get dayCycle(){return world.dayCycle;},get meadow(){return world.meadow;},get world(){return world;},get engine(){return engine;},get battle(){return boss;},get player(){return actor;},get preparedShaders(){return inspectPreparedEffects(engine);}};}
     if(import.meta.hot)import.meta.hot.dispose(()=>world.v03?.dispose());
   }
   loadCharacter();

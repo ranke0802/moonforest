@@ -102,17 +102,35 @@ for(const {id} of LANGUAGES){
   });
 }
 
-test('first visit can start chapter one in empty slot three without creating a record in the boot slot',async context=>{
-  const local=memory(), h=await game(context,local);
+for(const {id} of LANGUAGES)test('a first visit is asked for a chapter, not for one of three empty places, and is told which comes first: '+id,async context=>{
+  await useLanguage(id);
+  const local=memory(), h=await game(context,local,id), boot=h.save.slot, words=chapterWords(id);
   await h.click('[data-action="new"]');
-  assert.ok(h.find('[data-slot="3"]'),'even an entirely empty device must show the slot picker first');
-  await h.click('[data-slot="3"]');
+  // Until 2026-12-30 an entirely empty device had to show the slot picker first. With one record it still does (below).
+  assert.equal(h.find('[data-slot]'),null,'nothing is saved: there is nothing to choose between');
+  assert.equal(h.find('.v03-panel-title').textContent,words.menu);
   assert.equal(h.find('[data-chapter="1"]').disabled,false);
   assert.equal(h.find('[data-chapter="2"]').disabled,false,'a new game may begin in either chapter (0.4)');
+  assert.equal(h.find('[data-chapter="1"] .v03-slot-detail').textContent,words.newSlot);
+  assert.equal(h.find('[data-chapter="2"] .v03-slot-detail').textContent,words.after[2],'but the first is told first');
   assert.ok(h.save.index().every(meta=>!meta.used),'previewing a chapter creates no save');
-  await h.click('[data-chapter="1"]');await h.playing();
+  await h.escape();
+  assert.equal(h.shell.screen,'title');assert.ok(h.save.index().every(meta=>!meta.used),'and backing out leaves nothing');
+  await h.click('[data-action="new"]');await h.click('[data-chapter="1"]');await h.playing();
+  assert.equal(h.save.slot,boot);
+  assert.deepEqual(h.save.index().map(meta=>meta.used),[1,2,3].map(slot=>slot===boot));
+  assert.equal(h.shell.story.log.quest().id,'M00');
+});
+
+test('with one record the places are shown as ever, and an empty one can be taken without touching it',async context=>{
+  const local=memory();saved(local,1,{quest:3});
+  const h=await game(context,local), neighbour=h.save.index()[0];
+  await h.click('[data-action="new"]');
+  assert.deepEqual([1,2,3].map(slot=>h.find('[data-slot="'+slot+'"]').disabled),[false,false,false]);
+  await h.click('[data-slot="3"]');await h.click('[data-chapter="1"]');await h.playing();
   assert.equal(h.save.slot,3);
-  assert.deepEqual(h.save.index().map(meta=>meta.used),[false,false,true]);
+  assert.deepEqual(h.save.index().map(meta=>meta.used),[true,false,true]);
+  assert.deepEqual(h.save.index()[0],neighbour);
   assert.equal(h.shell.story.log.quest().id,'M00');
 });
 

@@ -86,8 +86,8 @@ export class VillageOcclusion {
       try{this.afterRender();}finally{world.frameDiagnostics?.measure('sceneryOcclusionMs',start);}
     };
     // With the new look of the land the scene is drawn into the first input of its last pass (v03/look/sky-final.js). Its depth is
-    // there only until that pass begins, and on the canvas until the blur of a sprint is laid over it (sky-straight.js): ask then, not after the frame.
-    const inPicture=()=>world.scene.postProcessesEnabled&&(!!world.look?.final?.straight||world.camera._getFirstPostProcess?.()?.name==='look-rays');
+    // there only until that pass begins, and on the canvas until the blur of a sprint or the last pass is laid over it (sky-straight.js, sky-joined.js): ask then, not after the frame.
+    const inPicture=()=>world.scene.postProcessesEnabled&&(!!world.look?.final?.straight||world.look?.final?.joined===true||world.camera._getFirstPostProcess?.()?.name==='look-rays');
     this.after=world.scene.onAfterRenderObservable.add(()=>{if(!inPicture())ask();});
     this.afterDraw=world.scene.onAfterDrawPhaseObservable?.add(()=>{if(inPicture())ask();})??null;
   }
@@ -184,13 +184,14 @@ export class VillageOcclusion {
           renderer.renderOcclusionBoundingBox(g.proxy);
           if(!queryShaderReady(renderer,g.proxy,engine))continue;
         }
-        cold=false;g.query??=engine.createQuery();
+        g.query??=engine.createQuery();
         const algorithm=AbstractMesh.OCCLUSION_ALGORITHM_TYPE_CONSERVATIVE;
         if(!engine.beginOcclusionQuery(algorithm,g.query))continue;
+        cold=false;
         renderer.renderOcclusionBoundingBox(g.proxy);engine.endOcclusionQuery(algorithm);
         g.pending=true;g.epoch=this.epoch;g.lastQuery=now;submitted++;this.stats.occlusionQueries++;
       }
-      // When the next turn comes. An answer that is on its way, or a program not yet built, is looked for in every picture; a box beside the picture or too near the lens has no turn until the lens moves.
+      // When the next turn comes. An answer that is on its way, a program not yet built or a question that was refused is looked for in every picture; a box beside the picture or too near the lens has no turn until the lens moves.
       let next=Infinity;
       for(const g of this.groups){
         if(g.pending||cold){next=0;break;}

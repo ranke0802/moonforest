@@ -257,8 +257,7 @@ export function createRidingHorse({ world, root, storage, player, ridingAllowed,
     const one=still={horse:makeHorse({scene:world.scene,shadows:world.shadows,wagon:{x:at.x,z:at.z,yaw:at.yaw,exact:true},heightAt:(x,z)=>world.terrain.heightAt(x,z),mounted:true,initialOpacity:1})};
     void Promise.resolve(one.horse.ready).then(ready=>{
       if(!ready||still!==one)return;one.horse.setCoat?.(wetCoat(wardrobe.coat,world.scene.metadata?.v03Remaster?.rainIntensity??0));if(!one.horse.root)return;
-      // It has no face to be read by: all of the hour and the rain on its coat, or a red one glows under a dark sky (character-air.js).
-      for(const mesh of one.horse.root.getChildMeshes(false))mesh.metadata={...mesh.metadata,scenery:true};
+      // (Until 2026-12-30 it took all of the hour like a tree, because the orange coat of those days glowed under a dark sky: a white one was sky blue at night, and it changed its colour when they got on.)
       const seat=createRidingSaddle(one.horse.root);placeRidingSaddle(one.horse,seat,stillAt,stillInverse);
       const chest=one.horse.root.getChildTransformNodes(false,node=>node.name==='chest')[0];if(chest){chest.computeWorldMatrix(true);seat.computeWorldMatrix(true);seat.setParent(chest);}
       one.at={x:at.x,z:at.z,yaw:at.yaw};one.seat=seat;one.horse.graze?.(at.drinks===true);if(one.kept)hitch(one);

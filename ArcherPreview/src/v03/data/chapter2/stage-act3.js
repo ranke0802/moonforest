@@ -1,7 +1,13 @@
 // Where the told scenes of this act stand that used to be paintings (stage.js says what a set is).
-import {APOTHECARY} from '../../village-works.js';
+import {APOTHECARY,SMITHY} from '../../village-works.js';
 const deg=v=>v*Math.PI/180;
 export const ACT3_SETS=Object.freeze({
+ // The smithy on the day of the walk (E29, c2-day-smith: a talk that is told on the stage, story.js), in the smithy's own frame: [to its left as one looks out of it, out of its open front], metres. He stands before his anvil while he
+ // talks to them; then he has turned to it and works (plays/act3-forge.js), and what Joachim says is not for him. iron: where the glowing bar lies on the anvil and how high its face is. No foot near [-.5, 2.3]: a hammer leans there.
+ forge:Object.freeze({at:{x:SMITHY.x,z:SMITHY.z},yaw:SMITHY.yaw,out:SMITHY.yaw,side:-1,needs:'smithy',clear:9,play:'act3-forge',iron:Object.freeze([-.62,1.745,1.046,0]),people:{s:[-1.10,2.85,61],j:[1.10,3.95,-116],e:[2.33,4.16,-110]},look:{s:'j',j:'s',e:'s'},cams:{
+  wide:{eye:[.35,9.10,1.95],aim:[.50,3.00,1.08],fov:.60,drift:.03},s:{eye:[.42,4.35,1.50],aim:[-1.06,2.88,1.32],fov:.56,drift:.02},/* from over the anvil: the two of them as he sees them */us:{eye:[-.40,1.70,1.68],aim:[1.52,4.02,1.30],fov:.60,drift:.02},
+  work:{eye:[.95,3.36,1.60],aim:[-.88,2.20,1.20],fov:.80,drift:.02},e:{eye:[1.12,4.72,1.44],aim:[2.30,4.17,1.28],fov:.56,drift:.02},/* him, and behind his shoulder the one who is not to hear it */j:{eye:[2.46,4.24,1.64],aim:[1.02,3.94,1.46],fov:.56,drift:.02},
+  both:{eye:[2.10,7.00,1.58],aim:[1.35,3.90,1.16],fov:.64,drift:.03}}}),
  // The evening before the full moon (c2-water), where she could not get the water right half a year ago (stage.js kettle: the same place, the pot over its fire beside her). evening: from the yard, the lamp of the stall and
  // the sky over its roof. pair: the two of them near.
  potEve:Object.freeze({at:{x:-4.92,z:-2.36},yaw:APOTHECARY.yaw,side:1,play:'act3-eve',people:{e:[-.52,0,46],n:[.50,.05,-66]},look:{e:'n',n:'e'},cams:{

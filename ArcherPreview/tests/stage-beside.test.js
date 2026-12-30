@@ -30,6 +30,9 @@ test('the older site is laid beside the newer: lists united, other differences s
   const read=async path=>JSON.parse(await readFile(join(root,'new',assets+path),'utf8'));
   assert.equal(Object.keys((await read('resource-index.json')).files).length,5);assert.equal(Object.keys((await read('resource-sizes.json')).files).length,5);
   assert.equal(await readFile(join(root,'new',assets+'content/'+name('b')),'utf8'),name('b'));
+  // The notices of the newer one stand for both.
+  const notices=['NOTICE.txt','AUDIO_CREDITS.txt','audio-credits.html'];for(const file of notices){await put('old','ArcherPreviewSite/'+file,'0.3');await put('new','ArcherPreviewSite/'+file,'0.4');}
+  await placeBeside(join(root,'old'),join(root,'new'));for(const file of notices)assert.equal(await readFile(join(root,'new','ArcherPreviewSite',file),'utf8'),'0.4');
   await put('old',assets+'other.json',{a:1});await put('new',assets+'other.json',{a:2});
   await assert.rejects(placeBeside(join(root,'old'),join(root,'new')),/disagree on: .*other\.json/);
  }finally{await rm(root,{recursive:true,force:true});}

@@ -5,7 +5,7 @@
 // Cue (data/chapter2/act*.js): {act (of the set's play, stage-plays.js), set, cam, hour, weather, slow (seconds the weather takes, before the reader’s eyes), fade, sound, flash, silence, hold, then, halt, by (whose words they are, a role, where two have one name), e:{pose, look}, j:{…}, h:{…}, c:{…}}
 //   season: 'bloom' | 'green' | 'autumn' | 'winter' (snow: [how deep it lies, how thick it falls], 0..1), until another cue names one, null, or the stage comes down; white: this change goes through white, slowly, not through the dark.
 //   r:{blade}: how Rika has her sword (party-rival.js): 'stance', 'low', 'drawn', 'sheathed'; ['drawn','sheathed',1.2]: first so, 1.2 s later so.
-//   e Elena, j Joachim, h Halian, c the chief, r Rika, n the herbalist. look: 'e'|'j'|'h'|'c'|'n' that person's face, 'arm' the other's hands, 'hand' his own (the higher one), 'driver' the coachman beside her, 'down', 'out', 'sky'.
+//   e Elena, j Joachim, h Halian, c the chief, r Rika, n the herbalist, s the smith. look: 'e'|'j'|'h'|'c'|'n'|'s' that person's face, 'arm' the other's hands, 'hand' his own (the higher one), 'driver' the coachman beside her, 'down', 'out', 'sky'.
 //
 // The warrior's actor waits at the played one's place; the bodies are the party's (party.js hands them over while a stage
 // is up). Camera: story.js cameraFocus → main.js follows it exactly. Cuts, with a slow drift inside a shot.
@@ -60,9 +60,9 @@ html:is([data-v04-stage],[data-v03-talk]) #stream-loading{display:none!important
 html[data-v04-stage] .v04-chat{bottom:clamp(20px,calc(6vh / var(--v03-ui,1)),60px)}
 @media (prefers-reduced-motion:reduce){.v04-fade{transition:none}.v04-beat{animation:none}}
 `;
-const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist',v:'vivian',g:'sick-boy',a:'guard-1',b:'guard-2',i:'innkeeper',m:'trainee-boy',y:'youth'}); // g: he who lies in the ward (sickbed.js); a, b: the two guards; m: Baltan's pupil (for the miller's child, whose face nobody sees)
+const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist',v:'vivian',g:'sick-boy',a:'guard-1',b:'guard-2',i:'innkeeper',m:'trainee-boy',y:'youth',s:'smith'}); // g: he who lies in the ward (sickbed.js); a, b: the two guards; m: Baltan's pupil (for the miller's child, whose face nobody sees)
 // Who says a line, by the name it is written under.
-const ROLE_OF=Object.freeze({엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r',약초사:'n',비비앙:'v','꼬마 훈련병':'g','여관 주인':'i',보초병:'a'});
+const ROLE_OF=Object.freeze({엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r',약초사:'n',비비앙:'v','꼬마 훈련병':'g','여관 주인':'i',보초병:'a',대장장이:'s'});
 const lerp=(a,b,k)=>a+(b-a)*k;
 const RIDE_WAITS=125;
 const FADE_MS=280,SLOW='.9s',WHITE_MS=920; /* the light after a journey, and a change through white */
@@ -294,7 +294,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const act={
   // Whoever sits on the ground has taken the sword off: where it lies (the set's own place, else at the right hand).
   laid:id=>{const one=people.get('j');if(!set||one?.id!==id||!one.body||!POSES[one.pose]?.sits&&!POSES[one.pose]?.unarmed&&!(set.sword&&POSES[one.pose]?.lay)/* a set that says where his sword lies: at the hip of one who lies there it stood up before his face */)return null;
-   if(set.sword)return Object.assign(bed,spot(set.sword),{y:(set.y??0)+.03+(set.y===undefined?height(one.x,one.z):0)});
+   const own=set.swords?.[one.pose]??set.sword;if(own)return Object.assign(bed,spot(own),{y:(set.y??0)+.03+(set.y===undefined?height(one.x,one.z):0)});
    const s=Math.sin(one.yaw),c=Math.cos(one.yaw);bed.x=one.x+c*.44+s*.12;bed.z=one.z-s*.44+c*.12;bed.y=(set.y??height(bed.x,bed.z))+.03;bed.yaw=one.yaw;return bed;},
   holds:id=>{for(const one of people.values())if(one.id===id&&one.body)return true;return false;},
   // Whoever lies has no sword at the hip: it stood up out of him (E33/fall, 2026-12-30). A set that says where it lies (`sword`) shows it there.
@@ -603,7 +603,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  return {
   get active(){return active;},get covered(){return covered;},get cameraFocus(){return active?focus:null;},get set(){return setId;},get waiting(){return !!beat;},/* the season this picture is told in, null: the story's own */get season(){return worn;},/* whose words a line is where two have one name (cue `by`: 'b'): story.js opens his mouth, not the nearest one's */idOf:role=>ROLE[role]??null,
   // Before a told scene opens: its stage goes up behind a short fade. Resolves when the first line may be said.
-  async open(cue){
+  // within: how long, in milliseconds, it may be waited for what the set is still in want of (a talk of the village).
+  async open(cue,{within=GATHER_MS}={}){
    closing=null;
    // Told in the dark: whatever stood here is taken down behind it, and it stays dark until the next set is up.
    if(cue?.black){const mine=turn();cover(true);night=true;await later(FADE_MS+20);if(mine===turnAt&&!disposed)end(true);return false;}
@@ -618,7 +619,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
     const mine=turn();cover(true);night=true;const there=await Promise.race([film.prepare(),later(FILM_FIRST_MS)])===true;if(disposed||mine!==turnAt)return false;
     if(!there){end(true);missed=cue;return false;}
    }
-   night=false;missed=null;const up=await change(cue,GATHER_MS);if(up===false&&!disposed)missed=cue;if(up&&cue.hold&&!disposed){/* not while the loading picture is still over it */for(let waits=0;waits<200&&hidden()&&!disposed;waits++)await later(100);await later(cue.hold*1000);if(active&&setId===cue.set&&cue.then)cut(cue.then);}return up&&active;
+   night=false;missed=null;const up=await change(cue,within);if(up===false&&!disposed)missed=cue;if(up&&cue.hold&&!disposed){/* not while the loading picture is still over it */for(let waits=0;waits<200&&hidden()&&!disposed;waits++)await later(100);await later(cue.hold*1000);if(active&&setId===cue.set&&cue.then)cut(cue.then);}return up&&active;
   },
   // Each line as it is shown (dialogue.js onLine).
   line(line,first=false){

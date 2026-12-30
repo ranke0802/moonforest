@@ -2,9 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
-import {createOpening,FINAL_HOLD_MS,TYPE_PACE,TYPE_DELAY_MS,DREAM_BEATS} from '../src/v03/opening.js';
+import {captionPace,createOpening,FINAL_HOLD_MS,INTRO,TYPE_PACE,TYPE_DELAY_MS,DREAM_BEATS} from '../src/v03/opening.js';
 import {createTypewriter,typingMs} from '../src/v03/typewriter.js';
-import {t} from '../src/v03/i18n.js';
+import {setPack,t} from '../src/v03/i18n.js';
+import ko from '../src/v03/locales/ko.js';
+import en from '../src/v03/locales/en.js';
+import ja from '../src/v03/locales/ja.js';
+import zh from '../src/v03/locales/zh.js';
+import vi from '../src/v03/locales/vi.js';
 
 const tick=()=>new Promise(r=>setImmediate(r));
 function manualClock(){
@@ -58,4 +63,19 @@ test('a skip while the last words are already typing lets them finish and keeps 
  assert.equal(await played,'skipped');
  const held=s.waited.reduce((a,b)=>a+b,0);
  assert.ok(held>=FINAL_HOLD_MS-100&&held<=FINAL_HOLD_MS+100,'kept '+held+' ms');
+});
+
+test('the dream is written in about the same time in every language: a letter is less than a syllable',async()=>{
+ const packs={ko,en,ja,zh,vi},keys=[...INTRO.lines,...DREAM_BEATS].map(row=>row.key),took={};
+ try{
+  for(const [name,pack] of Object.entries(packs)){
+   setPack(name,pack);const {document}=parseHTML('<html><body></body></html>'),said=[];
+   const typewriter={typing:false,start:(node,text,{pace,delay})=>{if(text)said.push([text,(delay+typingMs(text,pace))/1000]);node.textContent=text;return Promise.resolve();},complete:()=>false,stop(){}};
+   assert.equal(await createOpening({doc:document,blip:null,typewriter,wait:async()=>{}}).play(),'done');
+   assert.deepEqual(said.map(([text])=>text),keys.map(key=>pack.ui[key]),name);
+   took[name]=said.reduce((sum,[,seconds])=>sum+seconds,0);
+  }
+ }finally{setPack('ko',ko);}
+ for(const [name,seconds] of Object.entries(took))assert.ok(Math.abs(seconds-took.ko)<4,name+' '+seconds.toFixed(1)+' s, Korean '+took.ko.toFixed(1)+' s');
+ assert.equal(captionPace('ko'),TYPE_PACE);assert.equal(captionPace('vi'),captionPace('en'));
 });

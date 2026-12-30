@@ -53,11 +53,12 @@ test('white and original coats use different uniform values on the same painted 
   coat.setCoat('#ffffff');coat.bindForSubMesh(buffer);assert.deepEqual(buffer.value,[1,1,1,1]);
   coat.setCoat('original');coat.bindForSubMesh(buffer);assert.equal(buffer.value[3],0);
 });
-test('a horse comes in white for Rika and in #DB3E00 for the two of chapter 2, until the player picks; each chapter keeps its own',t=>{
+test('a horse comes in white for Rika and in a deep red for the two of chapter 2, until the player picks; each chapter keeps its own',t=>{
   const raw=new Map(),local={getItem:k=>raw.get(k)??null,setItem:(k,v)=>raw.set(k,v),removeItem:k=>raw.delete(k),key:i=>[...raw.keys()][i],get length(){return raw.size;}};
   const slot=slotStorage(local,'moonforest-0.4',1),w=createRidingWardrobe({world:{},storage:slot,owned:()=>true,fieldHorse:()=>null});
   const chapter=id=>{slot.setItem('v03-chapters-v1',JSON.stringify({id,done:[1],places:{}}));w.reload();return w.coat;};
-  assert.equal(w.coat,'#ffffff');assert.equal(chapter(2),'#db3e00');assert.equal(chapter(1),'#ffffff');
-  assert.ok(w.setCoat('original'));assert.equal(chapter(2),'#db3e00','chapter 1’s pick is not theirs');
+  assert.equal(w.coat,'#ffffff');assert.equal(chapter(2),FIRST_COAT.party);assert.equal(chapter(1),'#ffffff');
+  assert.ok(w.setCoat('original'));assert.equal(chapter(2),FIRST_COAT.party,'chapter 1’s pick is not theirs');
   assert.ok(w.setCoat('#342e2c'));assert.equal(chapter(1),'original','the painted coat picked on purpose stays');assert.equal(chapter(2),'#342e2c');
+  assert.ok(w.setCoat('#db3e00'));assert.equal(chapter(1),'original');assert.equal(chapter(2),FIRST_COAT.party,'who had picked the red of before gets the red of now');
 });

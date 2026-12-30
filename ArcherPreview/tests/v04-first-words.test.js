@@ -9,7 +9,7 @@ const html=readFileSync(new URL('../moonforest-0.4.html',import.meta.url),'utf8'
 function visit(languages,{stored=null}={}){
  const {document,window}=parseHTML(html),store=new Map(stored?[['moonforest:lang:v1',stored]]:[]),watchers=[],heard=new Map(),storage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,String(value)),removeItem:key=>store.delete(key)};
  window.HTMLElement.prototype.focus=function(){};
- const view={document,navigator:{languages,language:languages[0]},localStorage:storage,sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},location:{search:'',href:'https://example.test/moonforest-0.4.html'},setTimeout:()=>0,clearTimeout(){},addEventListener:(key,fn)=>heard.set(key,fn),removeEventListener(){},URL,Date,Promise,
+ const view={document,navigator:{languages,language:languages[0]},localStorage:storage,sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},location:{search:'',href:'https://example.test/moonforest-0.4.html'},setTimeout:()=>0,clearTimeout(){},addEventListener:(key,fn)=>heard.set(key,fn),removeEventListener(){},URL,Date,Promise,performance,
   MutationObserver:class{constructor(fn){watchers.push(fn);}observe(){}}};view.window=view;
  runInNewContext(inline('moonforest-v03-splash'),view);runInNewContext(inline('moonforest-startup-guard'),view);
  return {document,view,store,heard,fail(){document.getElementById('loading').classList.add('error');for(const fn of watchers)fn();},active:()=>document.querySelector('.v03-lang-list .is-active')?.lang};

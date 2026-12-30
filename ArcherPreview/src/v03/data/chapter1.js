@@ -105,6 +105,7 @@ export const DIALOGUES=Object.freeze({
  ],
  'driver-idle':[
   {who:'마부',text:'길 조심하거라. 요즘 평원 짐승들이 예전 같지 않다.',mood:'worried'},
+  {who:'마부',text:'작년 봄에 성녀님을 모시고 올 때는 이 길도 조용했단다. 꽃을 보시고는 운이 좋다고 웃으셨지.'},
  ],
  'inn-arrive':[
   {who:'나',text:'아버지 기별 받고 왔어. 교회 편지도 같이. 엘레나 성녀님이 여섯 달째 소식이 없대.'},
@@ -237,7 +238,7 @@ export const DIALOGUES=Object.freeze({
   {who:'보초병',text:'성문은 저희가 봅니다. 낮에는요. …밤에도 보고요.'},
  ],
  'guard-idle-2':[
-  {who:'보초병',text:'종소리가 나면 창부터 잡으세요. 저희는 그렇게 배웠습니다.'},
+  {who:'보초병',text:'종이 계속 울리면 창부터 잡으세요. 밤에 한 번만 울리면 다들 무사하다는 뜻이었는데… 그걸 치던 사람이 이제 없습니다.'},
  ],
  'trainee-boy-idle':[
   {who:'꼬마 훈련병',text:'하나, 둘! 하나, 둘! …아, 팔 아파요.'},
@@ -315,7 +316,7 @@ export const DIALOGUES=Object.freeze({
  // (2–4 / 5–7 / 8–9 / 10), after a lost stage, a talk during one, the last report.
  'jeffrey-waves-offer':[
   {who:'제프리',text:'누나, 큰일이에요. 숲 쪽 마물들이 목책으로 몰려오고 있어요. 막을 때마다 다음엔 더 많이, 더 세게 와요.',mood:'surprised'},
-  {who:'제프리',text:'저 혼자선 못 버텨요. 목책을 같이 지켜 주세요. …저기, 벌써 오고 있어요!',mood:'worried',cue:{sound:'alarm'}},
+  {who:'제프리',text:'저희만으로는 못 버텨요. 목책을 같이 지켜 주세요. …저기, 벌써 오고 있어요!',mood:'worried',cue:{sound:'alarm'}},
   {who:'나',text:'알았어. 내 옆에 붙어 있어.'},
  ],
  'jeffrey-waves-early':[
@@ -425,7 +426,7 @@ export const DIALOGUES=Object.freeze({
  ],
  // 2026-11-27 homecoming line (1127-story): reunions, the new main steps, the forest clues, the driver's alpha errand.
  'village-return':[
-  {who:'나',text:'(오 년 만이네. 목책도, 여관 불빛도 그대로야.)',shot:'over',sees:{x:0,z:20}},
+  {who:'나',text:'(오 년 만이네. 목책도, 여관 간판도 그대로야.)',shot:'over',sees:{x:0,z:20}},
  ],
  'inn-greet':[
   {who:'여관 주인',text:'…왔구나. 제프리 녀석이 아침부터 문 앞을 들락거리더라.',mood:'smile'},
@@ -448,7 +449,7 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'성녀님 일도 여쭤보려고요. 아버지도 그분을 아셨어요?'},
   {who:'양아버지',text:'비 오는 날이면 묻지도 않고 와서 이 다리에 약을 갈아 주시던 분이다. …그분 얘기는 아직 쉽게 안 나오는구나.',mood:'worried'},
   {who:'양아버지',text:'그날 일은 나도 다 끝난 뒤에야 전해 들었다. 내 입으로 옮기느니, 그 자리에 있던 사람들한테 직접 듣는 게 나을 게다.',mood:'worried'},
-  {who:'양아버지',text:'그리고 네가 떠나던 해에 태어난 망아지 있지? 내가 여태 돌봤다. 이젠 제법 든든하게 컸다.',mood:'smile',shot:'hero'},
+  {who:'양아버지',text:'그리고 네가 떠나던 해에 태어난 망아지 있지? 제자 녀석이 타면서 길을 들였는데, 이젠 제법 든든하게 컸다.',mood:'smile',shot:'hero'},
   {who:'나',text:'그 망아지가요? 아직 데리고 계셨어요?'},
   {who:'양아버지',text:'이 다리로는 탈 일이 없으니 너 오기만 기다렸지. 오늘부터 네가 타거라. 길에서 부르면 온다.',mood:'smile'},
   {who:'양아버지',text:'촌장부터 찾아가라. 마을 일은 그 사람이 제일 잘 안다. 짐승 일로도 네 손이 필요할 게다.'},
@@ -456,7 +457,7 @@ export const DIALOGUES=Object.freeze({
  'instructor-joachim':[
   {who:'나',text:'촌장님이 뭔가 숨기시는 것 같아요. 요아힘은 어떤 사람이었어요?'},
   {who:'양아버지',text:'네가 떠난 뒤에 내가 받은 제자다. 검은 누구보다 빨리 늘었고, 성품은 나보다 나았다.',mood:'smile'},
-  {who:'양아버지',text:'마지막 해엔 대련에서 내가 지는 날이 더 많았다. 겁먹은 젊은이들한테 창 쥐는 법부터 가르쳤고, 홉고블린이 무리를 끌고 온 밤에도 한 사람도 잃지 않고 문을 지켜 낸 게 그 아이다.',mood:'smile',shot:'two'},
+  {who:'양아버지',text:'마지막 해엔 대련에서 내가 지는 날이 더 많았다. 겁먹은 젊은이들한테 창 쥐는 법부터 가르쳤고, 홉고블린이 무리를 끌고 온 날에도 한 사람도 잃지 않고 문을 지켜 낸 게 그 아이다.',mood:'smile',shot:'two'},
   {who:'양아버지',text:'그런 아이가 고블린 무리에 쓰러졌다니… 아직도 믿기지가 않는다.',mood:'worried',shot:'hero'},
   {who:'양아버지',text:'제프리를 찾아가 봐라. 요아힘, 성녀님과 가장 가까웠던 녀석이다. 지금은 마을 정찰을 맡고 있다.',shot:'them'},
  ],
@@ -735,6 +736,10 @@ export const QUESTS=Object.freeze([
 ]);
 // Their end is not announced (story.js emit, announceReward): no card and no reward text over what was just said. It is paid all the same.
 export const QUIET=Object.freeze(['M14','M09','M13']);
+// What the loading picture may say of the story (loading-lore.js): no more than Rika has heard. Joachim has a name for her once the chief has said it (chief-report), Jeffrey after her father has sent her to
+// him, the water from Jena; and once Elena has been found (M08), nobody is looking for her any more.
+export const LORE=log=>[...(log.isDone('M08')?[]:['elena']),'road','trust','ledger',...(log.hasReached('M03','report')&&!log.isDone('M08')?['remember']:[]),...(log.isDone('M03')?['joachim']:[]),
+ ...(log.hasReached('M04','ask')?['fence']:[]),...(log.hasReached('M04','report')?['eyes']:[]),...(log.hasReached('M11','chief')?['water']:[])];
 // Optional errands (선택 의뢰) between main quests, 2026-11-24. Each teaches one
 // village system and lets its giver tell what they themselves saw (errands.js).
 // after: main quest that must be done · offer/wait/done: the giver's dialogues.

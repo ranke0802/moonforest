@@ -11,7 +11,10 @@ export function lookCanvas({edition,storage=null}={}){
 }
 // Whether the canvas smooths its own edges. Without the new look always. With it: yes, when everything is drawn straight onto the canvas and every program finishes its own colour (sky-done.js, ?fast-last=1), because a phone's chip resolves
 // a canvas's samples inside its tiles; no for the last pass as it is, and no on the iPhone and the iPad, whose browsers keep those samples in memory: there the land has a picture of its own (sky-straight.js).
+// Yes as well for the last pass over a copy of the canvas (sky-joined.js, ?fast-samples=1), for the same reason, and with the same exception.
 export const isApplePhone=(nav=globalThis.navigator)=>!!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));
-export const canvasSmooths=(look,{nav=globalThis.navigator,straight=straightWanted()}={})=>!look||straight&&!isApplePhone(nav);
+// A trial until a phone has said that it is quicker. (Reads the address itself: the lab's page has no fast-switch.js. With ?fast-last=1 there is no last pass at all.)
+export const joinedWanted=(search=globalThis.location?.search??'')=>{try{const said=new URLSearchParams(search);return said.get('fast')!=='0'&&said.get('fast-samples')==='1'&&said.get('fast-last')!=='1';}catch{return false;}};
+export const canvasSmooths=(look,{nav=globalThis.navigator,straight=straightWanted(),joined=joinedWanted()}={})=>!look||(straight||joined)&&!isApplePhone(nav);
 // Right after the engine is made, before its first program: from then on every program carries the finishing.
 export const finishInPrograms=(engine,look,{straight=straightWanted()}={})=>look&&straight?installDone(engine):null;

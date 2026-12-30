@@ -19,3 +19,15 @@ export function fetchAhead(url,init){
 }
 /** The first load is through: nobody needs the page's list again, on this visit or the next. */
 export function endAhead(storage=globalThis.localStorage){const held=page();if(!held)return;aheadStats.left=held.files.size;aheadStats.unasked=[...held.files.keys()].slice(0,12).map(url=>url.split('/').at(-1).slice(0,16));held.files.clear();globalThis.__moonforestAhead=null;try{storage?.setItem(AHEAD_KEY,'1');}catch{/* no storage: asked for ahead the next time as well, and found in the browser's own store */}}
+/** Which list of start programs this device has been through with: the page does not fetch that one again. */
+export const PROGRAMS_KEY='moonforest:start-programs:v1';
+const nameOf=url=>String(url).split(/[?#]/)[0].split('/').at(-1);
+/** The list of the shader programs a start needs (program-lists.js). The page asks for it in its first lines and unpacks it while the game's script is still on its way (scripts/preload-start-chunks.mjs): {list}. Read here it would wait behind every long
+ *  task of the start, and most of the programs would have been asked for by then. Not asked for by the page, or not come: the file itself, a Response. */
+export async function startPrograms(url){
+ const early=globalThis.__moonforestStartPrograms;globalThis.__moonforestStartPrograms=null;
+ if(early?.name===nameOf(url))try{return {list:await early.list};}catch{/* asked for once more */}
+ return fetch(url,{priority:'high'});
+}
+/** The device has a list of its own from this start: the page need not fetch this one until another build brings another. */
+export function keepStartPrograms(url,storage=globalThis.localStorage){try{storage?.setItem(PROGRAMS_KEY,nameOf(url));}catch{/* no storage: fetched again the next time, from the browser's own store */}}

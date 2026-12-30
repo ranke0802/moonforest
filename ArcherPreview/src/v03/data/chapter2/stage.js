@@ -3,7 +3,7 @@
 // behind the heading, -1 ahead of it), out (the way "out" looks), y (a floor above the ground), bell (a bell of scenery-items.js: what it hangs from
 // and how high over the floor her hands take its rope), wait (where the warrior's
 // actor stands meanwhile, when the floor is not hers to walk on), pose/look (what they start with), cams (shots of its own:
-// eye and aim as [right, ahead, up] in the set's frame), play (party/stage-plays.js: what else moves in it), horse (theirs stands there, saddled: right, ahead, turn), drinks (its nose is in the water), tether (it stays there, waiting for them, when the picture comes down), stay (who of the village is not sent out of the picture).
+// eye and aim as [right, ahead, up] in the set's frame), play (party/stage-plays.js: what else moves in it), horse (theirs stands there, saddled: right, ahead, turn), drinks (its nose is in the water), tether (it stays there, waiting for them, when the picture comes down), stay (who of the village is not sent out of the picture), sword (where his lies when he has taken it off to sit, else at his left; swords: by his pose).
 import {APOTHECARY,restPlaces} from '../../village-works.js';
 import {ACT12_SETS} from './stage-act12.js';
 import {ACT3_SETS} from './stage-act3.js';
@@ -26,7 +26,7 @@ export const STAGE_SETS=Object.freeze({
  // Inside the gate, on the road, clear of its open leaves (the gatehouse of 2026-12-24 stands at z 55.2 and they swing in to 52: until then a
  // leaf stood between the two of them, and the next scene was filmed from inside it): the evening of the first fight. His hurt arm is the left, on the far side from the
  // camera: she kneels there (act1.js), and both faces are seen over it.
- /* out: where the sun of her first evening goes down (hung there for `dusk`: plays/sky-hung.js) */gate:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(0),out:deg(-121),side:1,play:'sky-only',people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},cams:{/* past him to her, nothing of him before her (until 2026-12-30 his shoulder lay over a third of her breast) */ej:{eye:[-.62,-1.50,1.25],aim:[.10,.45,.80],drift:.03},
+ /* out: where the sun of her first evening goes down (hung there for `dusk`: plays/sky-hung.js) */gate:Object.freeze({at:{x:-1.5,z:45.8},yaw:deg(0),out:deg(-121),side:1,play:'sky-only',people:{e:[-.42,-.1,90],j:[.42,0,-90]},pose:{e:'stand',j:'lean'},look:{e:'j',j:'e'},/* his sword, off as he sits: on the side of his free hand. Beside his hurt arm, where it is laid by itself, it lay under her knees, and past his leg only the grip and the pommel were seen: a rod with a round head (main, 2026-12-30) */sword:[.42,-.62,-90],cams:{/* past him to her, nothing of him before her (until 2026-12-30 his shoulder lay over a third of her breast) */ej:{eye:[-.62,-1.50,1.25],aim:[.10,.45,.80],drift:.03},
   // The ribbon on his left arm: over her shoulder with his face, then past the arm to hers.
   ribbon:{eye:[-.92,-.46,.74],aim:[.30,.40,.62],drift:.02},ribbon2:{eye:[-.72,-.80,.86],aim:[.30,.38,.66],drift:.02},
   // Her hands on the wound: past her, both of them whole. The common one stood behind his shoulder plate here.
@@ -49,14 +49,13 @@ export const STAGE_SETS=Object.freeze({
  // Late that afternoon at the apothecary's counter, the pot over its fire beside her: the water she cannot get right.
  kettle:Object.freeze({at:{x:-4.92,z:-2.36},yaw:APOTHECARY.yaw,side:1,people:{e:[-.52,0,46],n:[.50,.05,-66]},look:{e:'n',n:'e'},cams:{
   two:{eye:[-.02,2.60,1.62],aim:[.02,0,1.18],drift:.03},e:{eye:[.06,1.22,1.50],aim:[-.58,-.05,1.32],drift:.02},n:{eye:[-.46,1.30,1.56],aim:[.48,.02,1.34],drift:.02}}}),
- // The sickroom's front.
- ward:Object.freeze({at:{x:-3.4,z:-1.4},yaw:deg(180),side:1,people:{e:[0,0,160]},look:{e:'out'},out:deg(0),stay:['herbalist'],/* she and Jena at her stall behind her, the well out of the picture */cams:{wide:{eye:[.45,-3.00,1.68],aim:[.35,.20,1.10],drift:.03}}}),
+ // The sickroom's front, a few steps before it.
  ward2:Object.freeze({at:{x:-3.2,z:-1.2},yaw:deg(180),side:1,people:{e:[-.5,0,85],j:[.5,.05,-85]},look:{e:'j',j:'e'},cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03},palms:{eye:[.74,-.74,1.64],aim:[-.10,.03,1.28],drift:.03}}}),
  // The plains, a few steps from where the road from the village comes in: they stand beside it as he speaks of the horse (E23).
  roadside:Object.freeze({at:{x:-84.2,z:-31.6},yaw:deg(63),out:deg(63),side:-1,people:{e:[.52,0,-68],j:[-.52,.08,72]},look:{e:'j',j:'e'}}),
  // Up in the bell tower: its boards are 5.82 m up, a rail on every side.
  // hide: the rope that is let down to the ground for the guards (militia-arms.js) went right through the picture, between the two (seen 2026-12-25).
- tower:Object.freeze({at:TOWER,y:5.84,hide:Object.freeze(['v04-bell-rope']),/* hangs the moon */play:'act12-moon',/* the soup, before the two as they sit */bowls:Object.freeze([Object.freeze([.07,.62,25]),Object.freeze([.24,.74,-50])]),bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.04],/* its rope ends at 1.11 */hands:[1.27,1.15]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
+ tower:Object.freeze({at:TOWER,y:5.84,hide:Object.freeze(['v04-bell-rope']),/* hangs the moon */play:'act12-moon',/* the soup, before the two as they sit */bowls:Object.freeze([Object.freeze([.07,.62,25]),Object.freeze([.24,.74,-50])]),bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.04],/* its rope ends at 1.11 */hands:[1.27,1.15]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],/* asleep at the wall (c2-ring) his boots were on it */swords:Object.freeze({sleepWall:Object.freeze([-.88,.44,5])}),people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
   // From outside, over the points of the palisade, the moon beside the roof (cams {moon}: plays/act12-moon.js hangs it there).
   // Every other picture up here is taken from inside or over the rails: none of them may cut the two in half.
   cams:{moonwide:{eye:[-3.55,6.1,-1.35],aim:[1.05,1.12,1.95],drift:.01,moon:Object.freeze([113,30])},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},/* over the rail, which is under the picture */two:{eye:[.10,2.30,2.20],aim:[0,0,.84],fov:.55,drift:.02},/* from his side: she who ties it, her face, his */hands:{eye:[-.55,2.25,2.15],aim:[-.04,.08,.84],fov:.55,drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},

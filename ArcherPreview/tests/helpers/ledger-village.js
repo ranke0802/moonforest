@@ -14,8 +14,9 @@ import {isolateCachedVertexArrays} from '../../src/static-shadow-cache.js';
 import {attachCharacterOutlines} from '../../src/character-outlines.js';
 import {applyNpcLook} from '../../src/npc-look.js';
 
-export async function createYard({scenery=9,people=4,each=5,frames=45,recoverContext=true,dress=null,gloom=false}={}){
- const ledger=createLedger(),gl=createStandIn(ledger);
+export async function createYard({scenery=9,people=4,each=5,frames=45,recoverContext=true,dress=null,gloom=false,listen=null}={}){
+ // listen: whoever keeps books of his own over the same calls (tile-chip.js) has to be there before the engine is made
+ const ledger=createLedger();listen?.(ledger);const gl=createStandIn(ledger);
  const heard={},canvas=gl.canvas={width:780,height:360,clientWidth:780,clientHeight:360,getContext:()=>gl,addEventListener(name,f){(heard[name]??=[]).push(f);},removeEventListener(){},getBoundingClientRect:()=>({left:0,top:0,width:780,height:360})};
  const engine=new Engine(canvas,true,{stencil:true,loseContextOnDispose:false}),scene=new Scene(engine);engine.getCaps().parallelShaderCompile=undefined;
  const camera=new ArcRotateCamera('eye',-1.2,1.15,16,new Vector3(0,1,0),scene);camera.minZ=.1;camera.maxZ=160;

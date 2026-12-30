@@ -33,6 +33,8 @@ import {groupVillageRecords} from './village-scenery-cache.js';
 import {installDetailLods,detailLodEnabled,detailTiersFor,DETAIL_LOD_KINDS} from './v04/detail-lod.js';
 import {filterDuelArenaPlacements} from './v03/duel-mode.js';
 import {landIsNew,lightManifest,stillPlaced} from './v03/look/sky-old.js';
+import {splitFirstPlan,viewFromAbove} from './first-picture.js';
+import {GATE_LEAF_ASSET,dressGateLeaf} from './v03/gate-leaf.js';
 
 const geometry=c=>c.meshes.filter(m=>m.getTotalVertices?.()>0);
 const tallProps=TALL_PROPS;
@@ -128,8 +130,11 @@ export async function prepareVillageStart(world,{signal,lifetime,timeoutMs,timer
     const previous=plan.findIndex(r=>r.id===id&&r.level===2);if(previous>=0)plan.splice(previous,1);
     plan.unshift({id,level:2,priority:Infinity});
   }
-  const resources=[...new Set(plan.flatMap(r=>assets.get(r.id).levels.find(l=>l.level===r.level).resources))];
-  return world.villagePrepared={url,manifest,assets,records,recordsByAsset:groupVillageRecords(records),plan,resources};
+  const recordsByAsset=groupVillageRecords(records),files=rows=>[...new Set(rows.flatMap(r=>assets.get(r.id).levels.find(l=>l.level===r.level).resources))];
+  // The first plan of a visit that comes to the title (main.js sets world.firstPicture for it): what that picture does not show comes after the menu (first-picture.js). A phone may be turned until then: as wide as it can become.
+  let now=plan,later=[];if(world.firstPicture===true){const camera=world.camera,aspect=world.scene.getEngine().getAspectRatio(camera);({now,later}=splitFirstPlan(plan,{records:id=>recordsByAsset.get(id)??[],config:id=>assets.get(id).config,view:viewFromAbove(camera.globalPosition,camera.target,camera.fov,Math.max(aspect,1/aspect))}));}
+  const resources=files(now);
+  return world.villagePrepared={url,manifest,assets,records,recordsByAsset,plan:now,resources,later,laterResources:files(later).filter(path=>!resources.includes(path))};
   }finally{snapshot.scene.onDisposeObservable.remove(observer);if(ownLifetime)lifetime.close();}
 }
 
@@ -285,6 +290,7 @@ export function loadStreamedVillage(world,{
         since=performance.now();
         const meshes=geometry(container);
         applyVillagePlainsOutskirtsGround(world,container,{config:asset.config,net});
+        if(id===GATE_LEAF_ASSET)dressGateLeaf(meshes); // its free edge was black
         if(world.cave&&asset.config.category==='rock'){for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,caveRockTone:true,caveRockPaletteOnly:asset.config.surfaceStyle==='cave-palette',caveLegacyLaboratoryClip:laboratoryLegacySource(id)};}
         // What a thing is: its foot stands in shade and earth, old wood is weathered (village-toon.js). Until 2026-12-30 this never ran out of doors, its `else` hung on the loop's own `if`: older pages keep their look, the new land has it.
         else if(!world.cave&&landIsNew(world)){
@@ -369,6 +375,7 @@ export function loadStreamedVillage(world,{
       }finally{pendingLoads.delete(operation);lifetime.close();}
     };
     const streaming=new VillageGeometryStreaming(world,records,load,has,stats,{recordsByAsset,assets,retryTimeouts,now:runtimeTimers(modelTimers).now});world.villageStreaming=streaming;
+    streaming.keepBack(prepared.later?.map(row=>row.id));
     let cleaned=false;
     const stop=()=>{if(disposed)return;disposed=true;controller.abort(mapLoadAbortError());streaming.dispose();textures?.dispose();};
     const cleanup=()=>{

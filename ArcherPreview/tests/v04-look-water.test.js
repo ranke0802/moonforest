@@ -21,6 +21,7 @@ import {growBank,Heap,planBank,planThread,STEP,stone,STRIDE} from '../src/v03/lo
 import {doublesOf,growDoubles} from '../src/v03/look/water-mirror.js';
 import {landWet,rainOn,RILL,rillTable,STREAM_LEVEL,streamTable} from '../src/v03/look/water-ground.js';
 import waterParts from '../src/v03/look/water-index.js';
+import {RING_POSTS,ringLine,WATER_SKY_GLSL} from '../src/v03/look/water-sky.js';
 import {createSkyLight} from '../src/v03/look/sky-light.js';
 import * as options from '../src/v03/look/options.js';
 import {configurePlainsDecor} from '../src/great-plains-decor.js';
@@ -128,4 +129,16 @@ test('and in the cave: none of its old water is made; Elena\'s domain still take
  kept.on=false;frame();assert.equal(part.mesh.isEnabled(false),false,'the domain hides it');kept.on=true;frame();assert.equal(part.mesh.isEnabled(false),true);
  part.show(false);assert.equal(old().length,3);assert.ok(old().every(m=>m.isVisible));assert.equal(part.mesh.isEnabled(false),false);part.show(true);frame();assert.ok(old().every(m=>!m.isVisible));part.dispose();light.dispose();options.disposeLook();scene.dispose();s.engine.dispose();
  const source=readFileSync(new URL('../src/witch-cave-atmosphere.js',import.meta.url),'utf8');assert.ok(source.includes("world.edition==='moonforest-0.4'&&world.look&&lookOn()?caveWaterLater(world):caveWater(world)"));
+});
+test('the painted wood runs on in the water without steps: no direction is a post away from the ring itself (2026-12-30: blocks of one column each, 1.4 degrees wide)',()=>{
+ // a ring as the game makes it: 65 posts, the painting five times round, nearer and farther, higher and lower
+ const n=65,TURNS=5,at=i=>{const a=i/(n-1)*Math.PI*2,r=142+9*Math.sin(a*3);return {a,r,top:20+4*Math.cos(a*5),u:i/(n-1)*TURNS};},position=[],uv=[],uv2=[];
+ for(let i=0;i<n;i++){const p=at(i);for(const y of [-2,p.top]){position.push(Math.cos(p.a)*p.r,y,Math.sin(p.a)*p.r);uv.push(p.u,y>0?1:0);uv2.push(1,0);}}
+ const line=ringLine({getVerticesData:kind=>({position,uv,uv2})[kind]}),texel=(i,c)=>line.data[((i%RING_POSTS+RING_POSTS)%RING_POSTS)*4+c],fract=v=>v-Math.floor(v),apart=(a,b)=>{const d=fract(a-b+.5)-.5;return Math.abs(d);};
+ // as wsPost() in the shader does it, and as it was read before
+ const post=(a,smooth=true)=>{const x=(a/(Math.PI*2)+.5)*RING_POSTS-.5,i=Math.floor(x),f=x-i;if(!smooth)return [0,1,2].map(c=>texel(Math.round(x),c));const A=[0,1,2].map(c=>texel(i,c)),B=[0,1,2].map(c=>texel(i+1,c));B[2]+=Math.floor(A[2]-B[2]+.5);return A.map((v,c)=>v+(B[c]-v)*f);};
+ const true_=a=>{const f=((a<0?a+Math.PI*2:a)/(Math.PI*2))*(n-1),i=Math.min(n-2,Math.floor(f)),t=f-i,A=at(i),B=at(i+1);return [A.r+(B.r-A.r)*t,A.top+(B.top-A.top)*t,A.u+(B.u-A.u)*t];};
+ let worst=0,before=0,far=0,jump=0,last=null;for(let k=0;k<20000;k++){const a=(k+.5)/20000*Math.PI*2-Math.PI,want=true_(a),got=post(a),old=post(a,false);worst=Math.max(worst,apart(got[2],want[2]));before=Math.max(before,apart(old[2],want[2]));far=Math.max(far,Math.abs(got[0]-want[0]),Math.abs(got[1]-want[1]));if(last!==null)jump=Math.max(jump,apart(got[2],last));last=got[2];}
+ assert.ok(worst<.0015,'place in the painting '+worst);assert.ok(before>.008,'the old way had the fault '+before);assert.ok(far<.12,'distance and height '+far);assert.ok(jump<.0006,'one step '+jump);
+ assert.equal(WATER_SKY_GLSL.match(/texture2D\(wsRingMap/g).length,2,'the line is read nowhere else');assert.equal(WATER_SKY_GLSL.match(/=wsPost\(at\)/g).length,2);assert.match(WATER_SKY_GLSL,/b\.z\+=floor\(a\.z-b\.z\+\.5\)/);assert.ok(WATER_SKY_GLSL.includes('*'+RING_POSTS+'.-.5'));
 });

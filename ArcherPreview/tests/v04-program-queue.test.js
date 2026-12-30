@@ -9,7 +9,7 @@ const {Engine}=await import('@babylonjs/core/Engines/engine.js');
 const {Logger}=await import('@babylonjs/core/Misc/logger.js');
 const {Observable}=await import('@babylonjs/core/Misc/observable.js');
 Logger.LogLevels=Logger.NoneLogLevel;
-const {installProgramQueue,programQueueFor,programText,BATCH}=await import('../src/program-queue.js');
+const {installProgramQueue,laterProgram,programQueueFor,programText,withoutWaiting,BATCH,LATER_PAUSE}=await import('../src/program-queue.js');
 
 const BUILD=45,engines=[];
 // An effect that never gets ready asks for two minutes: with the engine gone it stops.
@@ -44,7 +44,7 @@ function phone({queue=true,extension=false,covered=()=>false,refuse=()=>false}={
  const made=installProgramQueue(engine,{on:queue,covered,timer:(f,ms)=>timers.push({f,at:clock.at+ms}),now:()=>clock.at});
  // Time goes on; what is due runs. Effects ask by themselves every 16 ms, here by hand.
  const run=(ms,watch=[])=>{const end=clock.at+ms;while(clock.at<end){timers.sort((a,b)=>a.at-b.at);const next=timers[0];if(next&&next.at<=clock.at){timers.shift();next.f();}else clock.at=Math.min(end,Math.max(clock.at+1,Math.min(next?.at??end,end)));for(const e of watch)e.isReady();}};
- return {engine,queue:made,clock,log,ledger,run,lose:()=>{lost=true;},gl};
+ return {engine,queue:made,clock,log,ledger,run,lose:()=>{lost=true;},gl,over};
 }
 const V=n=>`precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 world;varying vec2 v;void main(){v=uv*${n}.;gl_Position=world*vec4(position,1.);}`;
 const F=n=>`precision highp float;varying vec2 v;uniform vec4 tint;uniform sampler2D paint;void main(){gl_FragColor=texture2D(paint,v)*tint*${n}.;}`;
@@ -184,6 +184,42 @@ test('with the extension what is known beforehand is built side by side, and non
  let hidden=true;const r=phone({extension:true,covered:()=>hidden});r.queue.offer(texts.slice(0,BATCH.side+2));r.run(2);hidden=false;const links=r.log.links,late=effect(r,BATCH.side+2);r.run(6);assert.equal(r.log.links,links+1);assert.equal(late.isReady(),false);
 });
 
+test('with the extension: a driver that takes every program in at once does not hold up the script; what is left follows, in order, and what somebody waits for first',()=>{
+ const p=phone({extension:true,covered:()=>true}),texts=[];p.queue.onAsk=(v,f)=>texts.push([v,f]);for(let i=1;i<=60;i++)effect(p,i);
+ const q=phone({extension:true,covered:()=>true}),link=q.gl.linkProgram;q.over.linkProgram=program=>{q.clock.at+=3;link(program);};q.queue.offer(texts);const from=q.clock.at;assert.ok(q.queue.prime(900)>=10);assert.ok(q.clock.at-from<=BATCH.handMs+3,`${q.clock.at-from} ms at a time`);const first=q.log.links;assert.ok(first<20);
+ const late=effect(q,60);q.run(4,[late]);assert.ok(q.log.links>first&&q.log.links<60);for(let i=0;i<400&&q.log.links<60;i++)q.run(5);assert.equal(q.log.links,60,'all of them, none twice');q.run(60*(BUILD+3),[late]);assert.ok(late.isReady());assert.equal(q.queue.stats.hits,1);
+});
+
+test('a start that knows what it needs keeps the graphics process at work, also when the script comes by seldom',()=>{
+ const p=phone({covered:()=>true}),texts=[];p.queue.onAsk=(v,f)=>texts.push([v,f]);for(let i=1;i<=60;i++)effect(p,i);
+ // The script has long pieces of work: it looks after the queue every 700 ms only.
+ const idle=light=>{const q=phone({covered:()=>true});q.queue.light=light;q.queue.offer(texts);q.queue.prime(900);for(let i=0;i<200&&q.queue.stats.built<60;i++){q.clock.at+=700;q.run(12);}assert.equal(q.queue.stats.built,60);return q.clock.at-60*BUILD;};
+ const before=idle(false),now=idle(true);assert.ok(now<before*.5,`idle for ${now} ms, was ${before}`);
+ // and no batch is longer than about a second
+ const r=phone({covered:()=>true});r.queue.light=true;r.queue.offer(texts);let last=0,most=0;for(let i=0;i<4000&&r.queue.stats.built<60;i++){r.run(1);most=Math.max(most,r.log.links-last);last=r.log.links;}assert.ok(most<=BATCH.startMost&&most*BUILD<=1000,most+' in one');
+});
+
+test('what nobody sees before the menu: built last, by itself, not waited for; when the menu stands with a pause after each, and all of it under the next cover',()=>{
+ let hidden=true;const p=phone({covered:()=>hidden}),names=new Map();p.queue.onAsk=(v,f)=>{const n=/tint\)?\*(\d+)\./.exec(f)?.[1]??/KIND (\d+)/.exec(f)[1];names.set(n,1);return n;};p.queue.isLater=name=>+name>=20;p.queue.light=true;
+ // Who can do without waiting says so; who does not is served like everybody.
+ const later=withoutWaiting(p.engine,()=>[20,21,22].map(n=>effect(p,n))),strict=effect(p,30),seen=withoutWaiting(p.engine,()=>[1,2,3].map(n=>effect(p,n)));
+ assert.deepEqual(later.map(laterProgram),[true,true,true]);assert.equal(laterProgram(strict),false,'he waits for it');assert.ok(!seen.some(laterProgram));assert.equal(p.queue.wanted,4);assert.equal(p.queue.stats.later,3);
+ for(let i=0;i<400&&![strict,...seen].every(e=>e.isReady());i++)p.run(2,[strict,...seen]);assert.ok(p.clock.at<4*BUILD+60);assert.ok(later.every(e=>!e.isReady()),'the others first');assert.equal(p.queue.wanted,0,'no cover stays for them');
+ // Nothing else to do: one after the other. Somebody comes who waits: he is next.
+ p.run(BUILD+8,later);assert.equal(later.filter(e=>e.isReady()).length,1);const late=effect(p,4);p.run(2*BUILD+12,[late,...later]);assert.ok(late.isReady());
+ // The menu stands: nobody is told any more that he need not wait. The rest comes with pauses, and at once when a cover is there.
+ const q=phone({covered:()=>hidden});q.queue.onAsk=p.queue.onAsk;q.queue.isLater=p.queue.isLater;q.queue.light=true;const rest=withoutWaiting(q.engine,()=>[20,21,22,23,24].map(n=>effect(q,n)));hidden=false;q.queue.release();
+ assert.equal(rest.some(laterProgram),false);assert.equal(q.queue.light,false);const done=()=>rest.filter(e=>e.isReady()).length,until=(n,ms)=>{const from=q.clock.at;while(done()<n&&q.clock.at-from<ms)q.run(1,rest);assert.equal(done(),n);};
+ until(1,BUILD+20);assert.equal(q.log.links,1);q.run(LATER_PAUSE.least,rest);assert.equal(q.log.links,1,'a pause');until(2,LATER_PAUSE.most+BUILD+20);assert.equal(q.log.links,2);
+ // in a pause somebody asks for something he waits for: at once
+ const now=effect(q,5);q.run(5,[now]);assert.equal(q.log.links,3);q.run(BUILD+10,[now]);assert.ok(now.isReady());
+ hidden=true;q.queue.flush();q.run(3*BUILD+40,rest);assert.ok(rest.every(e=>e.isReady()));assert.equal(q.clock.stood,0);
+ // A picture that needs one gets it on the spot.
+ hidden=false;const r=phone({covered:()=>hidden});r.queue.onAsk=p.queue.onAsk;r.queue.isLater=p.queue.isLater;r.queue.light=true;const scene=place();r.queue.watch(scene);const [blow]=withoutWaiting(r.engine,()=>[effect(r,20)]);scene.onBeforeDrawPhaseObservable.notifyObservers(scene);assert.ok(blow.isReady());assert.equal(r.queue.stats.atOnce,1);
+ // no list, no difference
+ const s=phone();s.queue.isLater=()=>true;assert.equal(laterProgram(withoutWaiting(s.engine,()=>effect(s,20))),false);assert.equal(s.queue.wanted,1);
+});
+
 test('switched off, nothing on the engine is touched',()=>{
  const p=phone({queue:false});assert.equal(p.queue.stats.mode,'off');assert.equal(programQueueFor(p.engine),null);assert.equal(Object.hasOwn(p.engine,'createShaderProgram'),false);
 });
@@ -240,12 +276,12 @@ test('the scene is gone: nothing keeps watching it',()=>{
 });
 
 test('main.js: the cover stays while something in the picture waits for a program, draws nothing in vain meanwhile, and does not stay for ever',async()=>{
- const {readFileSync}=await import('node:fs'),text=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),body=/async function settleWorldBehindCover\([\s\S]*?\n\}/.exec(text)[0],most=Number(/const PROGRAM_COVER_MS=(\d+);/.exec(text)[1]);
- async function cover({wanted,travel=false,ready=()=>true}){
-  const clock={at:0},seen={renders:0,asked:0,rests:0},after=[],scene={isDisposed:false,meshes:[{isVisible:true,getTotalVertices:()=>3,isEnabled:()=>true,isReady:()=>{seen.asked++;return ready(clock.at);}}],render(){seen.renders++;for(const f of after)f();},onAfterRenderObservable:{add:f=>{after.push(f);return f;},remove(f){after.splice(after.indexOf(f),1);}}};
+ const {readFileSync}=await import('node:fs'),text=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),body=/async function settleWorldBehindCover\([\s\S]*?\n\}/.exec(text)[0],helpers=/\nconst drawable=[\s\S]*?\n(?=\/\/ What stands behind the title's camera)/.exec(text)[0],most=Number(/const PROGRAM_COVER_MS=(\d+);/.exec(text)[1]);
+ async function cover({wanted,travel=false,ready=()=>true,more=[],late=()=>false}){
+  const clock={at:0},seen={renders:0,asked:0,rests:0},after=[],scene={isDisposed:false,meshes:[{isVisible:true,getTotalVertices:()=>3,isEnabled:()=>true,isReady:()=>{seen.asked++;return ready(clock.at);}},...more],render(){seen.renders++;for(const f of after)f();},onAfterRenderObservable:{add:f=>{after.push(f);return f;},remove(f){after.splice(after.indexOf(f),1);}}};
   const queue={get wanted(){return wanted(clock.at,seen.renders);},rest:async()=>{seen.rests++;}};
-  const run=new Function('world','engine','programQueueFor','PROGRAM_COVER_MS','performance','requestAnimationFrame','setTimeout','clearTimeout','location','warmAdaptiveShadowsBehindCover','return '+body)(
-   {scene,gameplayV03:true},{},()=>queue,most,{now:()=>clock.at},f=>{queueMicrotask(()=>{clock.at+=16;f();});},()=>0,()=>{},{search:''},async()=>{});
+  const run=new Function('world','engine','programQueueFor','PROGRAM_COVER_MS','performance','requestAnimationFrame','setTimeout','clearTimeout','location','warmAdaptiveShadowsBehindCover','pictureTest','withoutWaiting','laterProgram',helpers+'return '+body)(
+   {scene,gameplayV03:true},{},()=>queue,most,{now:()=>clock.at},f=>{queueMicrotask(()=>{clock.at+=16;f();});},()=>0,()=>{},{search:''},async()=>{},()=>mesh=>mesh.behind!==true,(engine,ask)=>ask(),late);
   await run(2500,travel);assert.equal(after.length,0);return {...seen,at:clock.at};
  }
  const quiet=await cover({wanted:()=>0});assert.ok(quiet.at<100);assert.equal(quiet.rests,1);
@@ -256,4 +292,8 @@ test('main.js: the cover stays while something in the picture waits for a progra
  const never=await cover({wanted:()=>1});assert.ok(never.at>=most&&never.at<most+3000,String(never.at));
  // Without programs the wait is the one it always was.
  const slow=await cover({wanted:()=>0,ready:()=>false});assert.ok(slow.at>=2500&&slow.at<2540,String(slow.at));
+ // The first load stays only for what is in the title's picture, and not for what is held up by programs nobody sees before the menu, whichever pass they are for. A journey stays for all of the map.
+ const thing=(extra,...effects)=>({isVisible:true,getTotalVertices:()=>3,isEnabled:()=>true,isReady:()=>false,subMeshes:[{_drawWrappers:[null,...effects.map(effect=>({effect}))]}],...extra}),there={isReady:()=>true},hit={isReady:()=>false},body2={isReady:()=>false},late=effect=>effect===hit;
+ assert.ok((await cover({wanted:()=>0,more:[thing({behind:true},body2)]})).at<100,'behind the camera');assert.ok((await cover({wanted:()=>0,travel:true,more:[thing({behind:true},body2)]})).at>1000,'after a journey one may turn round at once');
+ assert.ok((await cover({wanted:()=>0,late,more:[thing({},there,hit)]})).at<100,'only for later');assert.ok((await cover({wanted:()=>0,late,more:[thing({},body2,hit)]})).at>=2500,'and something that is seen');assert.ok((await cover({wanted:()=>0,late,more:[thing({},there)]})).at>=2500,'a picture or a shape is missing');
 });

@@ -18,7 +18,7 @@ export const ACT3=Object.freeze({
  'c2-lead-ride':[["제프리",0,"전 지름길로 먼저 가 있을게요!","I’ll take the short cut and wait for you there!","ぼく、近道で先に行ってますね！","我抄近路先过去等你们！","Em đi đường tắt tới trước đợi nhé!"]],
  'c2-lead-beast':[["제프리",0,"쉿… 앞에 뭐가 있어요.","Shh… something’s up ahead.","しっ…前に何かいます。","嘘……前面有东西。","Suỵt… phía trước có gì đó."]],
  'c2-autumn':[
-  ["요아힘",0,"제프리, 너무 앞서가지 마라. 뒤는 할리안이 봐 주기로 했으니까.","Jeffrey, don’t get too far ahead. Halian has agreed to watch our backs.","ジェフリー、あまり先に行くな。後ろはハリアンが見てくれることになってる。","杰弗里，别走得太靠前。后面有哈利安替我们看着。","Jeffrey, đừng đi xa quá. Phía sau đã có Halian trông giúp rồi."],
+  ["요아힘",0,"제프리, 너무 앞서가지 마라. 뒤는 할리안이 봐 주기로 했다.","Jeffrey, don’t get too far ahead. Halian has agreed to watch our backs.","ジェフリー、あまり先に行くな。後ろはハリアンが見てくれることになってる。","杰弗里，别走得太靠前。后面有哈利安替我们看着。","Jeffrey, đừng đi xa quá. Phía sau đã có Halian trông giúp rồi."],
   ["요아힘",0,"…벌써 잎이 떨어지네요.","…The leaves are falling already.","…もう葉が落ちてますね。","……叶子已经开始落了。","…Lá đã rụng rồi này."],
   ["엘레나",1,"겨울만 지나면 금방 봄이에요.","Once winter’s over, it’ll be spring in no time.","冬が過ぎれば、すぐ春ですよ。","过了冬天，很快就是春天了。","Hết đông là xuân đến ngay thôi."],
   ["요아힘",0,"…네. 이번 봄은 기다려지네요.","…Yes. I’m looking forward to this one.","…はい。今度の春は、待ち遠しいです。","……嗯。这个春天，我有点盼着。","…Vâng. Mùa xuân này, tôi thấy mong."],
@@ -36,15 +36,18 @@ export const ACT3=Object.freeze({
   ["할리안",0,"(버리면 된다. 지금이라도 버리면, 아무 일도 없었던 게 된다.)","(I can throw it away. If I throw it away now, it never happened.)","（捨てればいい。今捨てれば、何もなかったことになる。）","（扔掉就行。现在扔掉，就什么事都没有。）","(Vứt đi là được. Vứt ngay bây giờ thì coi như chẳng có gì.)"],
  ],
  'c2-day-smith':[
+  // The smith talks to them, then turns to his anvil and works: what Joachim says next is not for him (2026-12-30: until then he stood a step beside them and listened). The play is act3-forge.js, `work` begins his blows.
+  {set:"forge",cam:"wide",hold:1.1,then:"s",s:{look:"j"},j:{look:"s",face:"neutral"},e:{look:"s",face:"neutral"}},
   ["대장장이",0,"날을 세워 달라니 세워는 준다만. 어디에 쓸 거냐.","You want an edge on it, you’ll get an edge. What’s it for?","刃を立てろってんなら立ててやるが。何に使うんだ。","要开刃我就给你开。你打算用在哪儿？","Muốn mài thì tao mài cho. Nhưng định dùng làm gì?"],
-  {j:{face:"shy"}},
+  {cam:"us",j:{face:"shy",look:"s"}},
   ["요아힘",0,"그냥, 쓸 데가 있습니다.","Just… something I need it for.","ちょっと、使うところがあって。","就是……有个用处。","Chỉ là… có việc cần dùng ạ."],
+  {cam:"s",s:{look:"e"}},
   ["대장장이",0,"싱거운 녀석. …성녀님, 뜨거우니 거기 서 계십시오. 쇳물이 튑니다.","Not much of a talker, are you. …Saint, please stay over there. The metal spits.","つれない奴だ。…聖女様、熱いんでそこにいてください。鉄がはねます。","没意思的小子。……圣女大人，这边烫，您站那儿就好。铁水会溅。","Thằng này nhạt thế. …Thánh nữ đứng đằng kia giúp, nóng lắm. Sắt nung bắn đấy ạ."],
-  {e:{face:"surprised"}},
+  {before:{seconds:3.2,cam:"work",act:"work",s:{at:[-1.224,2.548,150],look:"down"},j:{at:[1.10,3.95,80],look:"s"},e:{at:[2.33,4.16,-100],look:"j"}},cam:"e",act:"work",e:{face:"surprised",look:"j"},j:{look:"e"}},
   ["엘레나",1,"…저한테도 비밀이에요?","…Is it a secret from me, too?","…私にも内緒ですか？","……连我也要瞒着吗？","…Với em cũng phải giấu sao?"],
-  {j:{face:"neutral"}},
+  {cam:"j",j:{face:"neutral"}},
   ["요아힘",0,"…걱정할까 봐 말을 못 했습니다. 가릭 씨한테도 그냥 쓸 데가 있다고만 했고요. 홉고블린 굴을 찾았습니다. 겨울이 오기 전에 끝내려고요. 그러면 봄에는…","…I didn’t want to worry you. Even to Garrik I only said I had a use for it. I’ve found the hobgoblins’ den. I mean to finish it before winter. Then, in spring…","…心配させたくなくて。ガリックさんにも、ちょっと使い道があるとしか言っていません。ホブゴブリンの巣を見つけたんです。冬が来る前に片をつけます。そうすれば春には…","……怕你担心，没敢说。对加里克也只说了有用处。我找到大哥布林的巢穴了。想在入冬前了结。那样的话，到了春天……","…Tôi sợ Elena lo nên chưa nói. Với bác Garrik tôi cũng chỉ bảo là có việc cần dùng. Tôi tìm ra hang của hobgoblin rồi. Tôi muốn dứt điểm trước mùa đông. Rồi đến xuân…"],
-  {j:{face:"shy"}},
+  {cam:"both",j:{face:"shy"},e:{face:"neutral"}},
   ["요아힘",0,"아닙니다. 촌장님께 먼저 여쭤보고요.","No, never mind. I have to ask the chief first.","いえ。先に村長に訊いてからにします。","不，没什么。我先去问过村长。","À không. Để tôi hỏi trưởng làng trước đã."],
  ],
  'c2-day-elder':[

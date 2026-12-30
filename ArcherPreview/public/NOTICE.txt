@@ -1,15 +1,29 @@
 MoonForest 0.4
+As of 30 December 2026.
 
 AI tools used to make this game
 One developer chose, directed and reviewed the results.
-- Meshy (https://www.meshy.ai): 3D models made from pictures, including village buildings and props, and rigs and motion of some characters.
-- Tripo (https://www.tripo3d.ai): 3D models of characters, monsters and villagers, and new heads for some of them.
-- ElevenLabs (https://elevenlabs.io): music, part of the sound effects, and the prologue narration.
 - ChatGPT (OpenAI) and Gemini (Google): 2D art, concept art and story pictures.
+- Meshy (https://www.meshy.ai): 3D models made from pictures, above all village buildings and props, and the skeletons and basic motions of some characters.
+- Tripo (https://www.tripo3d.ai): 3D models of characters, monsters and villagers, among them the head and the body of Rika, the hero, and new heads for some of the villagers.
+- ElevenLabs (https://elevenlabs.io): the eight music tracks, 25 of the sound effects, and the Japanese narration of the prologue.
 - Claude (Anthropic) and Codex (OpenAI): program code and model-processing scripts. Codex also made two dialogue portraits.
+- The land of this version (ground, grass, rocks, flowers, trees, water, snow and light) is made by that code, written with Claude: its shapes and its pictures are computed, and nothing in it was taken from elsewhere.
+- Gemini (Google): part of the program code, December 2026.
 Generated models and pictures were edited, reduced, re-rigged or repainted for the game.
-Recorded and licensed sounds are credited in AUDIO_CREDITS.txt.
 Product names belong to their owners. None of them endorses this game.
+
+Sound
+- Music: only the eight tracks named above.
+- Twelve sound effects (level-up, the forge, the start and the blow of the horse's charge) were computed by the project's own script, written with Claude (Anthropic). No recording and no sound service was used for them.
+- The watchtower bell of chapter 2 was computed from sine tones by the project's own script.
+- The other sounds are recordings. They are credited in AUDIO_CREDITS.txt and, for the horse, in v03/horse-audio-r1/AUDIO_CREDITS.txt.
+- The orchestral music by Scott Buckley (CC BY 4.0) credited in AUDIO_CREDITS.txt is that of earlier versions. Of it, only short excerpts of "The Summoning" are left in this one, in four cues.
+
+The hero and her equipment
+- Rika: made from a drawing the developer chose. Head and body were generated with Tripo; skeleton, movements, hands, face, cloth and fur cape were made for this project.
+- Her earlier look, in armour and a purple cape, is still among the game's files: the Violet Vanguard warrior, made with Meshy by the developer, with texture revisions, a Rigify rig, motions and a cape animation made for this project.
+- Golden Oathblade sword and Bunnyguard Shield: made with Meshy by the developer.
 
 Motion sources
 - CMU Graphics Lab Motion Capture Database: subject 16, trial 36.
@@ -22,5 +36,8 @@ Motion sources
 Software
 - Babylon.js 9.31.0: Apache-2.0. https://github.com/BabylonJS/Babylon.js
 - Vite 8.3.4: MIT. https://github.com/vitejs/vite
-Violet Vanguard warrior, Golden Oathblade sword, and Bunnyguard Shield: user-provided Meshy assets and user-approved texture revisions. Native Rigify rig, rigid original armor surface articulation, authored motions, and baked cape animation produced for this project. The runtime GLB retains source UV/albedo with a web mesh LOD. No additional distribution license is granted by this preview.
+- Meshes and textures are compressed with meshoptimizer and KTX2 / Basis Universal: see meshoptimizer-NOTICE.txt and KTX2_NOTICES.txt.
+- Fonts, all SIL Open Font License 1.1: Galmuri by Lee Minseo; DM Sans and Noto Sans KR, loaded from Google Fonts.
+- The licenses of the bundled software in full: THIRD_PARTY_LICENSES.txt.
 
+No additional distribution license is granted by this game.

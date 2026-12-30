@@ -47,7 +47,7 @@ export function createCloak({scene,world=null,rika,shadows=null,sheath=()=>null,
   uniforms:['characterAir','fogNow',...rain?.uniforms??[]],
   bind(material,joint){
    rain?.bind(material,joint);let t=tones.get(material);if(!t){t={air:new Vector4(1,1,1,1),fog:new Vector4(0,0,0,0)};tones.set(material,t);material.setVector4('characterAir',t.air);material.setVector4('fogNow',t.fog);}
-   const a=characterAir(scene,null);t.air.copyFromFloats(a[0],a[1],a[2],a[3]);
+   const a=characterAir(scene,joint);t.air.copyFromFloats(a[0],a[1],a[2],a[3]);
    const eye=scene.activeCamera?.globalPosition;if(scene.fogEnabled&&scene.fogMode===3&&eye){rika.root.position.subtractToRef(eye,from);const c=scene.fogColor;t.fog.copyFromFloats(lin(c.r),lin(c.g),lin(c.b),clamp((from.length()-scene.fogStart)/Math.max(.01,scene.fogEnd-scene.fogStart)));}else t.fog.w=0;
   },
  };

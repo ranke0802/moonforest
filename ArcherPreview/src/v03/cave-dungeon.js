@@ -35,7 +35,7 @@ export const CAVE_DUNGEON_SEALS = Object.freeze([]);
 export const CAVE_DUNGEON_SEAL_IDS = Object.freeze([]);
 
 // In the new cave each stands where its story is: the chalice by the spring, the journal in the laboratory, the prayer book in her room.
-const inThisCave = clue => CAVE_NEW ? Object.freeze({ ...clue, x: CLUES[clue.id].x, z: CLUES[clue.id].z, yaw: CLUES[clue.id].yaw, lanternOffset: CLUES[clue.id].lantern, whereKey: clue.whereKey + 'New' }) : clue;
+const inThisCave = clue => CAVE_NEW ? Object.freeze({ ...clue, x: CLUES[clue.id].x, z: CLUES[clue.id].z, yaw: CLUES[clue.id].yaw, lanternOffset: CLUES[clue.id].lantern, lift: CLUES[clue.id].lift ?? 0, lanternScale: CLUES[clue.id].small, whereKey: clue.whereKey + 'New' }) : clue;
 export const CAVE_DUNGEON_CLUES = Object.freeze([
   Object.freeze({
     id: 'prayer-book',
@@ -97,7 +97,8 @@ export const CAVE_CLUE_LANTERNS = Object.freeze(
     x: c.x + c.lanternOffset[0],
     z: c.z + c.lanternOffset[1],
     yaw: c.yaw,
-    scale: 0.90,
+    scale: c.lanternScale ?? 0.90,
+    lift: c.lift ?? 0,
     violet: c.violet,
   })),
 );
@@ -261,7 +262,7 @@ export function createCaveDungeon({
       clues.push({ spec, altarY });
 
       // Grounded ancient carved stone slab (cave-14-hidden-pressure-stone)
-      items.push({
+      if (!CAVE_NEW) items.push({ // (in the new cave one of the three lies on a table, two on broken plates of its own stone: cave-new/places.js CLUES, litter.js plates)
         key: `v03-clue-slab-${spec.id}`,
         asset: 'cave-14-hidden-pressure-stone',
         x: spec.x,
@@ -279,10 +280,10 @@ export function createCaveDungeon({
         key: `v03-clue-lantern-${spec.id}`,
         asset: 'cave-13-votive-lantern',
         x: lx,
-        y: ly - 0.03,
+        y: ly - 0.03 + (spec.lift ?? 0),
         z: lz,
         yaw: spec.yaw,
-        scale: 0.90,
+        scale: spec.lanternScale ?? 0.90,
       });
     }
 

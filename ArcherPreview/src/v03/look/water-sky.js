@@ -28,13 +28,16 @@ vec3 waterSky(vec3 d){
  float m=dot(d,wsMoon);c+=(vec3(.98,.95,.84)*smoothstep(.9966,.9984,m)*(1.-wsCloud*.8)+vec3(.15,.18,.26)*smoothstep(.93,1.,m))*wsNight.x;
  return wsPicture(c,wsImage);
 }
+// The ring of the wood in one direction. The line has 256 posts and cannot be read smoothly by the chip (whole floats), so it is done here, between the two nearest: read post by post every 1.4 degrees of the wood showed one and the same column of
+// the painting, a mosaic of blocks as wide as a horse's head in still water (seen on the author's PC, 2026-12-30, 21:25). Where the painting begins anew its place jumps by whole pictures: that is no way to go.
+vec4 wsPost(vec2 at){float x=(atan(at.y,at.x)*.15915494+.5)*256.-.5,i=floor(x);vec4 a=texture2D(wsRingMap,vec2((i+.5)/256.,.5)),b=texture2D(wsRingMap,vec2((i+1.5)/256.,.5));b.z+=floor(a.z-b.z+.5);return mix(a,b,x-i);}
 // The painted rings, where the way of the light runs low. p: the place on the water, d: the way it goes on, soft: how much the water blurs what it shows (1 a mirror, 8 beaten by rain: then no leaf of the painting is left to break into dots).
 vec3 waterFar(vec3 p,vec3 d,vec3 sky,float soft){
  if(wsHave<.5||d.y>.22)return sky;
  vec2 w=normalize(d.xz+1e-5);float up=d.y/max(1e-4,length(d.xz));
  // the wood stands on the land: its ring has a place and a height for every direction (wsRingMap: distance, top, how far along the picture, how solid)
- float b=dot(p.xz,w),q=dot(p.xz,p.xz),r=wsRing.y,far=-b+sqrt(max(0.,b*b-q+r*r));vec2 at=p.xz+w*far;vec4 ring=texture2D(wsRingMap,vec2(atan(at.y,at.x)*.15915494+.5,.5));
- r=ring.x;far=-b+sqrt(max(0.,b*b-q+r*r));at=p.xz+w*far;ring=texture2D(wsRingMap,vec2(atan(at.y,at.x)*.15915494+.5,.5));
+ float b=dot(p.xz,w),q=dot(p.xz,p.xz),r=wsRing.y,far=-b+sqrt(max(0.,b*b-q+r*r));vec2 at=p.xz+w*far;vec4 ring=wsPost(at);
+ r=ring.x;far=-b+sqrt(max(0.,b*b-q+r*r));at=p.xz+w*far;ring=wsPost(at);
  float v=(p.y+up*far-wsRing.z)/max(1.,ring.y-wsRing.z),solid=0.;vec3 wood=vec3(0.);
  if(v<1.&&v>0.){
   vec2 uv=vec2(ring.z,v);vec4 tree=textureGrad(wsWoodMap,uv,vec2(.0012*soft,0.),vec2(0.,.0030*soft));solid=smoothstep(.03,.10,tree.a)*ring.w;
@@ -58,8 +61,9 @@ vec3 waterFar(vec3 p,vec3 d,vec3 sky,float soft){
 }
 `;
 // The wood's ring as a line of numbers, one for each direction seen from the middle of the map.
-function ringLine(mesh){
- const p=mesh.getVerticesData('position'),uv=mesh.getVerticesData('uv'),uv2=mesh.getVerticesData('uv2'),n=65,size=256,out=new Float32Array(size*4),post=[];
+export const RING_POSTS=256;
+export function ringLine(mesh){
+ const p=mesh.getVerticesData('position'),uv=mesh.getVerticesData('uv'),uv2=mesh.getVerticesData('uv2'),n=65,size=RING_POSTS,out=new Float32Array(size*4),post=[];
  for(let i=0;i<n;i++){const o=i*6;post.push({a:Math.atan2(p[o+2],p[o]),r:Math.hypot(p[o],p[o+2]),bottom:p[o+1],top:p[o+4],u:uv[i*4],fade:uv2?uv2[i*4]:1});}
  for(let k=0;k<size;k++){
   const a=((k+.5)/size-.5)*Math.PI*2,f=((a<0?a+Math.PI*2:a)/(Math.PI*2))*(n-1),i=Math.min(n-2,Math.floor(f)),t=f-i,A=post[i],B=post[i+1],m=(u,v)=>u+(v-u)*t;

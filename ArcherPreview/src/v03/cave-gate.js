@@ -73,7 +73,7 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
   });
   const winch=new TransformNode('v03-cave-gate-winch',scene);winch.parent=root;
   winch.position.set(G.winch.x,heightAt(G.winch.x,G.winch.z)-.025,G.winch.z);winch.rotation.y=G.winch.yaw;
-  const winchDress=dressNode(winch,G.winch.asset,'cave-winch',G.winch.scale,'v03-cave-gate-winch-model');
+  const winchDress=G.winch.grown?{node:winch,model:true}:dressNode(winch,G.winch.asset,'cave-winch',G.winch.scale,'v03-cave-gate-winch-model');
   return {ground:world().ground,root,leaves,winch,winchDress,swing:isOpen()?1:0,moving:false};
  }
  // A leaf that was a stand-in becomes the model once the map has loaded it.

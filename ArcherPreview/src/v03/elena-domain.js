@@ -26,6 +26,7 @@ import {
 import { CAVE_BOSS } from '../cave-layout.js';
 import { createBossPreparation } from '../boss-preparation.js';
 import { prepareModelShaders } from '../boss-shader-warmup.js';
+import { reducedMotion } from './accessibility.js';
 import {
   FXLAB_NOISE_GLSL,
   FXLAB_SKY_GLSL,
@@ -673,7 +674,7 @@ export function createElenaDomain(world, { ios = false, touch = false, doc = glo
   }
 
   function flashShatterDom() {
-    if (!doc?.createElement || !doc.body) return;
+    if (!doc?.createElement || !doc.body || reducedMotion()) return; // less movement asked for: the cave simply stands again, without a flash over the whole picture
     if (!shatterDom) {
       shatterDom = doc.createElement('div');
       shatterDom.setAttribute('aria-hidden', 'true');

@@ -90,7 +90,7 @@ export const ACT1=Object.freeze({
   {cam:"e"},
   ["엘레나",1,"응, 춥지. 조금만 참아. 금방 따뜻해질 거야.","I know, you’re cold. Just a little longer. You’ll be warm soon.","うん、寒いよね。もう少しだけ我慢してね。すぐあったかくなるから。","嗯，很冷吧。再忍一下下，马上就暖和了。","Ừ, lạnh lắm phải không. Ráng một chút thôi. Sẽ ấm ngay mà."],
   {cam:"hands",e:{look:"arm"}},
-  ["엘레나",1,"(옷깃 아래 상처가 벌겋게 부어 있었다. 손을 대기도 전에 열이 느껴졌다.)","(Under his collar the wound was red and swollen. I could feel the heat of it before I touched him.)","（襟の下の傷は赤く腫れていた。触れる前から、熱が伝わってきた。）","（衣领下的伤口又红又肿。手还没碰到，就感觉到了热度。）","(Vết thương dưới cổ áo sưng đỏ. Tay tôi chưa chạm vào đã thấy nóng.)"],
+  ["엘레나",1,"(옷깃 아래 상처가 벌겋게 부어 있었다. 옷 위로도 열이 느껴졌다.)","(Under his collar the wound was red and swollen. I could feel the heat of it through his clothes.)","（襟の下の傷は赤く腫れていた。服の上からでも、熱が伝わってきた。）","（衣领下的伤口又红又肿。隔着衣服也能感觉到热度。）","(Vết thương dưới cổ áo sưng đỏ. Qua lớp áo vẫn thấy nóng.)"],
  ],
  'c2-eased':[
   {set:"cot",cam:"boy",g:{pose:"abedWake",look:"e"},e:{pose:"besideBed",look:"g"}},
@@ -176,7 +176,7 @@ export const ACT1=Object.freeze({
   {set:"firstBell",cam:"wide",sound:"bell"},
   ["",0,"그날 밤, 목책 쪽에서 종소리가 한 번 들려왔다.","That night, from the direction of the palisade, I heard a bell ring once.","その夜、柵のほうから鐘の音が一度聞こえてきた。","那天夜里，木栅那边传来了一声钟响。","Đêm ấy, từ phía hàng rào vọng lại một tiếng chuông."],
   {cam:"up",e:{pose:"stand",at:[1.52,.60,100],face:"worried",look:"out"}},
-  ["엘레나",1,"또 왔어요? 다친 사람은—","They’re back? Is anyone hurt—","また来たんですか？怪我人は—","又来了？有人受伤—","Chúng lại đến ạ? Có ai bị thương—"],
+  ["엘레나",1,"또 왔어요? 다친 사람은요?","They’re back? Is anyone hurt?","また来たんですか？怪我人は？","又来了？有人受伤吗？","Chúng lại đến ạ? Có ai bị thương không?"],
   {cam:"n",e:{look:"n"}},
   ["약초사",0,"앉으세요, 성녀님. 한 번은 괜찮은 거예요. 경보는 계속 치거든요.","Sit, Saint. Once means all is well. For an alarm, it doesn’t stop.","座ってください、聖女様。一度だけなら大丈夫なんです。警報は鳴りやみませんから。","您坐，圣女大人。响一声是平安的意思。警报会一直敲的。","Ngồi xuống đi ạ, thưa Thánh nữ. Một tiếng là bình yên. Báo động thì sẽ đánh liên hồi."],
   {cam:"wide",e:{pose:"windLinen",at:[1.18,.62,90],face:"neutral",look:"n"}},
@@ -225,7 +225,7 @@ export const ACT1=Object.freeze({
   ["대장장이",0,"성녀님, 숯이 떨어졌는데 숲 어귀에 고블린이 눌러앉아서 나무를 못 해 옵니다.","Saint, we’re out of charcoal, and goblins have settled at the edge of the forest. Nobody can go for wood.","聖女様、炭が切れたんですが、森の入り口にゴブリンが居座ってて、木を取りに行けません。","圣女大人，木炭用完了，可林子口被哥布林占着，没法去砍柴。","Thưa Thánh nữ, hết than rồi mà yêu tinh lại chiếm mất bìa rừng, không ai đi lấy củi được."],
   ["요아힘",0,"몇이나 됩니까?","How many of them?","何匹ですか？","有几个？","Có mấy con ạ?"],
   ["대장장이",0,"제프리가 넷을 봤다더라.","Jeffrey says he saw four.","ジェフリーが四匹見たそうだ。","杰弗里说看见了四个。","Jeffrey bảo nó thấy bốn con."],
-  ["요아힘",0,"해가 떠 있을 때는 목책이 조용합니다. 지금 다녀오겠습니다.","The palisade is quiet while the sun is up. I’ll go now.","日が出ているうちは、柵は静かです。今から行ってきます。","太阳还在的时候，木栅很安静。我现在就去。","Lúc còn mặt trời thì hàng rào yên ắng. Tôi đi ngay đây."],
+  ["요아힘",0,"낮에는 목책이 조용합니다. 지금 다녀오겠습니다.","The palisade is quiet by day. I’ll go now.","昼間は、柵は静かです。今から行ってきます。","白天木栅那边很安静。我现在就去。","Ban ngày thì hàng rào yên ắng. Tôi đi ngay đây."],
   {e:{face:"worried"}},
   ["엘레나",1,"저도 갈게요. 다치면 바로 봐 드릴 수 있잖아요.","I’m coming, too. If you get hurt, I can see to it right away.","私も行きます。怪我をしても、すぐに診られるでしょう。","我也去。您要是受伤，我马上就能看。","Tôi cũng đi. Nếu anh bị thương thì tôi xem được ngay mà."],
   ["요아힘",0,"…그럼 제 뒤에 계십시오.","…Then stay behind me.","…では、俺の後ろにいてください。","……那请您待在我身后。","…Vậy thì người đứng sau tôi nhé."],
@@ -239,7 +239,7 @@ export const ACT1=Object.freeze({
  // The first time they ride together (user 2026-12-28). Until then it was in E25, for the herbs.
  'c2-horse-call':[
   {set:"roadside",cam:"two"},
-  ["요아힘",0,"숲까지는 말을 타고 가시죠. 휘파람을 불면 옵니다.","Let’s ride to the forest. The horse comes when I whistle.","森までは馬で行きましょう。口笛を吹けば来ます。","去林子就骑马吧。一吹口哨它就来。","Ta cưỡi ngựa đến rừng nhé. Tôi huýt sáo là nó tới."],
+  ["요아힘",0,"숲까지는 말을 타고 가시죠. 발탄 스승님이 키우신 말인데, 휘파람을 불면 옵니다.","Let’s ride to the forest. My master Valtan raised the horse, and he comes when I whistle.","森までは馬で行きましょう。師匠のヴァルタンさんが育てた馬で、口笛を吹けば来ます。","去林子就骑马吧。是瓦尔坦师父养大的马，一吹口哨就来。","Ta cưỡi ngựa đến rừng nhé. Ngựa thầy Valtan nuôi lớn đấy, tôi huýt sáo là nó tới."],
   {e:{face:"surprised"}},
   ["엘레나",1,"…둘이서요?","…The two of us?","…二人で、ですか？","……两个人一起？","…Hai người ạ?"],
   {cam:"j",j:{face:"shy"}},

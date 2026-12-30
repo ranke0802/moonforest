@@ -44,6 +44,7 @@ import {createCaveGround} from './v03/cave-new/view.js';
 import {TRAINING} from './v03/cave-new/places.js';
 import {configureCaveAtmosphere} from './witch-cave-atmosphere.js';
 import {cachedMapTerrain} from './map-terrain-cache.js';
+import {standInForShadows} from './shadow-stand-in.js';
 import {warmMapNavigation,warmMapNavigationAsync} from './map-navigation-cache.js';
 import {mapTerrainFactory} from './map-terrain-factory.js';
 import {configureCaveFog} from './cave-fog-runtime.js';
@@ -98,6 +99,9 @@ export function mapNavigation({cave,forest,plains,village,placements,gameplayV03
   return navigation;
 }
 
+// The making of the world is one piece of the start: 0.2 s on the author's PC when he has just been here, 1.7 to 2.1 s on an address nobody had opened (2026-12-30), and nothing in the script explains the difference. These marks tell which of its
+// parts it is (load trace, src/v03/load-trace.js).
+const mark=name=>globalThis.__moonforestLoadMark?.('world:'+name);
 export function createWorld(engine, {village=false,forest=false,cave=false,plains=false,gameplayV03=false,warrior=village||forest||cave||plains,touchDevice=matchMedia('(pointer:coarse)').matches,lowShadow=false,deferNavigationWarm=false}={}) {
   installEffectSourceRelease();
   village=village||forest||cave||plains;
@@ -130,6 +134,7 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   const sky = new MovingSky(scene);
   // 0.3 edition: the broken, natural ridgeline (0.1/0.2 keep the original).
   const mountains = createMountainBackdrop(scene,{natural:!!globalThis.document?.documentElement?.dataset?.edition,touchDevice,cave});
+  mark('sky');
   const ambient = new HemisphericLight('moon-sky', new Vector3(0, 1, .3), scene);
   ambient.intensity = 1.05;
   ambient.diffuse = new Color3(.85, .89, 1);
@@ -148,9 +153,13 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   // 0.3: the per-caster readiness check is remembered between frames (shadow-ready-cache.js).
   if(gameplayV03&&shadowReadyCacheAllowed())installShadowReadyCache(shadows,{scene});
   const lighting=new SceneLighting(scene,{ambient,key,rim,shadows,touchDevice,lowShadow,village,gameplayV03});
+  // What is prepared while the files come is prepared with its shadows, though nobody casts one yet.
+  if(gameplayV03&&village)standInForShadows(shadows,scene);
   configureOutdoorVista({mountains,sky,lighting,camera},{village,plains,villageNotch:village&&!forest&&!cave&&!plains});
+  mark('light');
 
   const terrain=village?cachedMapTerrain(engine,plains?(gameplayV03?createGreatPlainsV03Terrain:createGreatPlainsTerrain):cave?createWitchCaveTerrain:forest?createMonsterForestTerrain:createVillageTerrain):new TerrainHeightField();
+  mark('heights');
   // Casters whose shadow cannot come into the picture are left out of the moving map (shadow-sight.js). The cave lies in storeys: there everybody is drawn.
   if(gameplayV03&&village&&!cave)watchShadows(shadows,lowestGround(lighting,(x,z)=>terrain.heightAt(x,z)));
   const ground = cave&&CAVE_NEW?createCaveGround(scene,terrain):createTerrainGround(scene,terrain,{borderExtension:plains?PLAINS_GROUND_BORDER:SCENERY_VIEW_DISTANCE,borderHeight:village&&!plains&&!forest&&!cave?(gameplayV03?villageVistaSkirtHeight:villageOutskirtsSkirtHeight):null});
@@ -173,6 +182,7 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   ground.material = material; ground.receiveShadows = true;
   ground.isPickable=false;ground.freezeWorldMatrix();
   lighting.registerMeshes([ground]);
+  mark('ground');
 
   const ringMaterial = new StandardMaterial('stage-ring-material', scene);
   ringMaterial.diffuseColor = new Color3(.25, .28, .38);
@@ -204,7 +214,9 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   world.gameplayV03=gameplayV03;
   scene.metadata={...scene.metadata,gameplayV03:!!gameplayV03};
   installSettlementLayout(world);
+  mark('props');
   world.navigation=mapNavigation(world);
+  mark('ways');
   const characterName=plains?'warrior-plains':cave?'warrior-v5':forest?'warrior-v4':village?'warrior-v3':'archer';
   const navWarmOptions={radii:mapId==='great-plains'?[.34,.7,1.7]:[.34,.7],limits:enemyWarmLimits(),character:characterName,villageExitCorridor:mapId==='village'&&enemyWarmLimits().length>0};
   world.warmNavigation=(signal)=>warmMapNavigationAsync(engine,world.navigation,mapId,ENEMY_ARENA_RADIUS,{...navWarmOptions,signal});
@@ -222,7 +234,7 @@ export function replaceWorldMap(world,character,{deferNavigationWarm=false}={}){
   retainMapEffect(world.floorMaterial.getEffect());
   world.releaseGround?.();world.ground.dispose();world.floorMaterial.dispose(true,true);
   // The left map's scenery is already released (map transition `release`) and frames are paused.
-  world.lighting?.releaseRenderLists?.();
+  world.lighting?.releaseRenderLists?.();if(world.gameplayV03)standInForShadows(world.shadows??world.lighting?.shadows,world.scene);
   Object.assign(world.terrain,cachedMapTerrain(world.scene.getEngine(),mapTerrainFactory(plains?'great-plains':cave?'witch-cave':forest?'monster-forest':'village',world.gameplayV03)));
   const mapId=plains?'great-plains':cave?'witch-cave':forest?'monster-forest':'village';
   Object.assign(world,{forest,cave,plains,mapId,environmentManifest:mapId,groundManifest:groundManifestOf(mapId),placements:mapPlacements(mapId),trainingSpawn:plains?{x:-55,z:37}:cave?caveTrainingSpawn:null,environment:null});

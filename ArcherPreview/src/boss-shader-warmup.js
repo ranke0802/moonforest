@@ -2,14 +2,16 @@ import {createBossPreparation,preparationCovered} from './boss-preparation.js';
 import {canInlineHitFlash} from './hit-feedback.js';
 import {overlaySubMeshReadiness} from './overlay-readiness.js';
 import {cameraRenderPass,withRenderPass,shaderInstanceModes,subMeshMaterial,readMaterialVariant,shaderVariantError} from './render-variant-state.js';
-import {createPreparedEffectLease} from './prepared-effect-lifetime.js';
+import {createPreparedEffectLease,keepPreparedEffect} from './prepared-effect-lifetime.js';
+import {laterProgram,withoutWaiting} from './program-queue.js';
 
 // Common actor contract, independent of species or diagnostics. Keep the old
 // export as an alias for callers while player/NPC/cutscenes use the same path.
 // keepPrograms: the programs stay after this asset is disposed, for the next one like it (prepared-effect-lifetime.js).
 export async function prepareModelShaders(asset,{preparation,frame,now,shadows,timeoutMs=45000,includeInstanceVariants=true,keepPrograms=true,instanceProgramOwner=null,onProgress=null,ahead=preparationCovered()}={}){
- const scene=asset.meshes[0]?.getScene?.(),job=preparation??createBossPreparation({label:'shaders',frame,now,timeoutMs,scene,isCurrent:()=>!scene?.isDisposed&&!asset.meshes.some(mesh=>mesh.isDisposed?.())}),visibilityStates=new Map(),lease=createPreparedEffectLease();let committed=false;
- const waitReady=async(mesh,read)=>{for(;;){job.check();const result=read();job.checkpoint?.('shader:'+(mesh.name??''));if(result.ready){lease.retain(mesh,result.effect);return result.effect;}if(shaderVariantError(result.effect))throw new Error('화면 셰이더를 준비하지 못했습니다. 새로고침해 주세요.');await job.sleep(16);}};
+ const scene=asset.meshes[0]?.getScene?.(),engine=scene?.getEngine?.(),job=preparation??createBossPreparation({label:'shaders',frame,now,timeoutMs,scene,isCurrent:()=>!scene?.isDisposed&&!asset.meshes.some(mesh=>mesh.isDisposed?.())}),visibilityStates=new Map(),lease=createPreparedEffectLease();let committed=false;
+ // What nobody sees before the menu is asked for here like everything else, and not waited for (program-queue.js: a list of the game says which that is; without one everything is waited for).
+ const waitReady=async(mesh,read)=>{for(;;){job.check();const result=withoutWaiting(engine,read);job.checkpoint?.('shader:'+(mesh.name??''));if(result.ready){lease.retain(mesh,result.effect);return result.effect;}if(laterProgram(result.effect)){keepPreparedEffect(result.effect);return result.effect;}if(shaderVariantError(result.effect))throw new Error('화면 셰이더를 준비하지 못했습니다. 새로고침해 주세요.');await job.sleep(16);}};
  // ahead (behind a loading cover, boss-preparation.js coverPreparation): every variant is asked for once
  // before any of them is waited for, so the programs compile side by side (the driver compiles in
  // parallel; one at a time, 20 player programs took 41.9 s on a first visit with integrated graphics,
@@ -29,13 +31,13 @@ export async function prepareModelShaders(asset,{preparation,frame,now,shadows,t
      for(const instances of modes){
       total++;if(!ahead)continue;
       await job.pause();
-      withVisibility(mesh,value,()=>{
+      withoutWaiting(engine,()=>withVisibility(mesh,value,()=>{
        readMaterialVariant(mesh,sub,{instances,pass});
        const overlay=(mesh.metadata?.moonforestEnemyFade&&!mesh.metadata?.moonforestOutline&&!canInlineHitFlash(mesh)||mesh.metadata?.moonforestPlayerFlash)&&scene?.getOutlineRenderer;
        if(overlay&&sub)overlaySubMeshReadiness(scene,sub,{instances});
        const map=shadows?.getShadowMap?.();
        if(!mesh.metadata?.moonforestOutline&&map&&scene){const passes=map.renderPassIds?.length?map.renderPassIds:[map.renderPassId??pass];for(const shadowPass of passes)withRenderPass(scene,shadowPass,()=>shadowRead(mesh,sub,instances));}
-      });
+      }));
       job.checkpoint?.('shader-ahead:'+(mesh.name??''));
      }
     }

@@ -8,7 +8,7 @@ import {fields,at} from './fields.js';
 import {wallGrowths} from './gems.js';
 const C=Object.freeze({moon:[.72,.82,1],night:[.46,.56,.84],air:[.50,.58,.78],mana:[.16,.76,.84],violet:[.60,.28,.95],flame:[1,.58,.24],dawn:[1,.62,.44]});
 const light=(id,kind,x,y,z,color,power,reach,more={})=>Object.freeze({id,kind,x,y,z,color,power,reach,...more});
-export const LANTERNS=Object.freeze([[33.2,33.6],[11.6,25.6],[-10.4,28.2],[-38.6,-2.6],[-18.4,-25],[2.2,-15.2],[21.4,-2.9],[36.6,-2.9],[44.6,15.8],[-3.6,-27.4,.55],[-11.2,-34.2,.42],[-24.4,29.6]].map(Object.freeze));
+export const LANTERNS=Object.freeze([[33.2,33.6],[11.6,25.6],[-10.4,28.2],[-38.6,-2.6],[-18.4,-25],[2.2,-15.2],[21.4,-2.9],[36.6,-2.9],[44.6,15.8],[-3.6,-27.4,.55],[-11.2,-34.2,.42],[-24.4,29.6],[41.6,16.7,1.5]].map(Object.freeze));
 // Mana stones: x, z, yaw, size, radius of the body, violet.
 export {STONES};
 let list=null;
@@ -21,14 +21,21 @@ export function lights(){
   ...HOLES.slice(2).map(o=>light(o.id,'shaft',o.to.x+(o.x-o.to.x)*.16,o.to.y+2.6,o.to.z+(o.z-o.to.z)*.16,C.moon,4.6,13,{from:[o.x,30,o.z],to:[o.to.x,o.to.y,o.to.z],r:o.r,bright:1.5})),
   light('hall-air','glow',29,15,-28,C.air,6.2,31),
   light('lake-air','glow',24,14,4,C.air,4.6,33),
-  light('mouth','door',40.6,17.5,49.6,C.night,17,18),
-  light('dawn','door',57,13,-25.4,C.dawn,20,19),
+  light('mouth','door',41.0,18.4,50.4,C.night,15.5,18),
+  light('dawn','door',57.3,14.7,-24.0,C.dawn,15.5,19),
+  // the open sky itself, out in the two passages: it falls on the inner sides of the slabs (near by only: nothing is asked for what stands between)
+  light('mouth-sky','door',44.2,18.0,56.2,C.night,15,9.5,{near:true}),light('dawn-sky','door',59.9,14.9,-17.0,C.dawn,14,9.5,{near:true}),
+  // and what the lit ground of the passages throws back on the undersides and flanks of the blocks
+  light('mouth-sill','glow',42.4,15.0,53.4,[.40,.50,.62],3.4,6.5,{near:true}),light('dawn-sill','glow',58.7,11.9,-21.0,[1,.60,.42],2.6,6.5,{near:true}),
+  light('mouth-floor','glow',39.2,14.8,47.4,[.36,.48,.50],1.6,6,{near:true}),light('dawn-floor','glow',56.2,10.9,-28.6,[1,.64,.44],1.7,6,{near:true}),
+  // behind the gate: one wants to go through
+  light('gate-air','glow',43.8,12.4,18.2,[1,.60,.30],15,14),light('gate-foot','lantern',41.3,12.9,19.6,[1,.60,.30],5.0,6.5),light('gate-deep','glow',47.6,11.6,14.4,[1,.56,.26],17,12),light('gate-spill','lantern',37.2,13.6,20.1,[1,.62,.32],4.2,7.5),
   ...STONES.map(([x,z,,s,,violet],i)=>light('stone-'+i,'stone',x,h(x,z)+s*1.15,z,violet?C.violet:C.mana,violet?9:4.2*s*s+5.0,violet?13:9+s*5)),
   // the small growths on the walls light the stone they sit in
   ...wallGrowths().filter(w=>w.size>.38).map((w,i)=>light('growth-'+i,'stone',w.x+w.up[0]*.5*w.size,w.y+w.up[1]*.5*w.size,w.z+w.up[2]*.5*w.size,C.mana,1.5+2.4*w.size,2.6+2.2*w.size)),
-  light('mana-air','glow',-33,12.5,18,[.30,.62,.66],4.2,22),
+  light('mana-air','glow',-33,12.5,18,[.30,.62,.66],4.2,22),light('spring-air','glow',-34.6,11.2,26.6,[.26,.60,.66],6.0,11),
   light('lab-air','glow',-35,7.4,-18,C.violet,4.2,16),
-  light('cell','candle',-6.2,4.0,-34.9,C.flame,3.0,9),
+  light('cell','candle',-6.1,3.75,-34.8,C.flame,1.9,8),
   ...LANTERNS.map(([x,z,soft=1],i)=>light('lantern-'+i,'lantern',x,h(x,z)+1.05,z,C.flame,5.6*soft,10.5)),
  ]);
 }
@@ -51,7 +58,7 @@ export function lightAt(x,y,z,nx,ny,nz,out,soft=.34){
   const l=all[i],dx=l.x-x,dy=l.y-y,dz=l.z-z,q=dx*dx+dy*dy+dz*dz;if(q>l.reach*l.reach)continue;
   const d=Math.sqrt(q)||1e-3,face=Math.max(0,(dx*nx+dy*ny+dz*nz)/d*(1-soft)+soft);if(face<=0)continue;
   const end=1-d/l.reach,v=l.power*end*end/(3.2+q*.42)*face;if(v<.004)continue;
-  const open=sees(x+nx*.7,y+ny*.7,z+nz*.7,l.x,l.y,l.z);if(open<=0)continue;
+  const open=l.near?1:sees(x+nx*.7,y+ny*.7,z+nz*.7,l.x,l.y,l.z);if(open<=0)continue;
   out[0]+=l.color[0]*v*open;out[1]+=l.color[1]*v*open;out[2]+=l.color[2]*v*open;const k=v*open*Math.max(l.color[0],l.color[1],l.color[2]),glow=l.kind==='glow'?.35:1;wx+=dx/d*k*glow;wy+=dy/d*k*glow;wz+=dz/d*k*glow;sum+=k;
  }
  // straight in the beam of the moon

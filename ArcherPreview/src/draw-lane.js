@@ -18,6 +18,7 @@ import '@babylonjs/core/Engines/Extensions/engine.renderTargetTexture.js';
 import {fastSwitch} from './fast-switch.js';
 import {QUIET} from './quiet.js';
 import {MOVERS,SHADE_STEP,SIGHT,shadowSightOn} from './shadow-sight.js';
+import {RUNS} from './ground-squares.js';
 import {later} from './same-shape.js';
 
 // A short way for a draw that is like the last one.
@@ -261,7 +262,7 @@ class Lane{
   this.epoch=0;this.kind=0;this.renderPass=-1;this.view=0;this.used=0;this.key=0;this.instanced=false;this.thin=false;this.bones=false;this.boneTexture=false;this.morphs=false;
   this.part=null;this.mesh=null;this.info=null;this.data=null;this.node=null;this.store=null;
   this.material=null;this.paint=null;this.wrapper=null;this.effect=null;this.pipe=null;this.program=null;this.defines=null;this.block=null;this.slot=undefined;
-  this.world=null;this.visibility=null;this.array=null;this.index=null;this.units=NONE;this.uniforms=NONE;this.which=NONE;this.names=NONE;
+  this.world=null;this.visibility=null;this.array=null;this.index=null;this.runs=null;this.units=NONE;this.uniforms=NONE;this.which=NONE;this.names=NONE;
   this.soft=NONE;this.extra=NONE;this.asks=NONE;this.skeleton=null;this.boneUnit=-1;this.bonePlace=null;this.most=0;this.lights=0;
   this.own=true;this.deep=false;this.skin=0;this.influencers=0;this.colour=false;this.tint=false;this.fog=false;this.tested=false;this.sizes=0;this.inkWorld=false;this.inkWorldView=false;this.inkWhole=false;this.inkEye=false;
  }
@@ -393,7 +394,7 @@ function holds(lane,part){
   const defines=lane.defines,owner=defines[OWNER];if(wrapper.defines!==defines||defines._isDirty||(lane.deep?owner===undefined||owner.part!==part||!alike(wrapper.effect,effect):owner!==lane||wrapper.effect!==effect)||!wrapper._wasPreviouslyReady||wrapper._wasPreviouslyUsingInstances!==lane.instanced)return false;
   lane.lights=material._disableLighting?0:lightsOf(mesh,lane.most);
  }
- if(!lane.instanced||lane.thin){const array=geometry._vertexArrayObjects?.[effect.key];if(array===undefined)return false;lane.array=array;lane.index=geometry._indexBuffer;}
+ if(!lane.instanced||lane.thin){const array=geometry._vertexArrayObjects?.[effect.key];if(array===undefined)return false;lane.array=array;lane.index=geometry._indexBuffer;lane.runs=mesh[RUNS]??null;}
  lane.epoch=epoch;return true;
 }
 
@@ -447,18 +448,20 @@ function noteInstances(note,storage,mesh,list,self,effect,renderPass){
 // Instead of Mesh._renderWithInstances, in every pass (main drawing, shadow map, ink over a few of them). Passes that share their buffers find each
 // other's instances in the note and pack anew, as Babylon always does.
 function renderWithInstances(subMesh,fillMode,batch,effect,engine){
- const storage=batch.parent,holder=this._instanceDataStorage,scene=this._scene,list=batch.visibleInstances[subMesh._id];
- if(!on||!list||!effect||fillMode!==0||engine.isWebGPU||!(engine.webGLVersion>1)||holder.isFrozen||holder.manualUpdate||holder.forceMatrixUpdates||Mesh.INSTANCEDMESH_SORT_TRANSPARENT||this.billboardMode!==0||this.morphTargetManager||scene.needsPreviousWorldMatrices||scene.floatingOriginMode||this._draw!==nativeDraw||this._bindDirect!==nativeBindDirect||this._unIndexed){
+ // (list: undefined where a mesh with values for instances is drawn by itself: the ground, a house that stands once)
+ const storage=batch.parent,holder=this._instanceDataStorage,scene=this._scene,list=batch.visibleInstances[subMesh._id],self=!!batch.renderSelf[subMesh._id];
+ if(!on||!list&&!self||!effect||fillMode!==0||engine.isWebGPU||!(engine.webGLVersion>1)||holder.isFrozen||holder.manualUpdate||holder.forceMatrixUpdates||Mesh.INSTANCEDMESH_SORT_TRANSPARENT||this.billboardMode!==0||this.morphTargetManager||scene.needsPreviousWorldMatrices||scene.floatingOriginMode||this._draw!==nativeDraw&&this[RUNS]===undefined||this._bindDirect!==nativeBindDirect||this._unIndexed){
   const note=storage[SENT];if(note!==undefined)note.valid=false;return nativeInstances.call(this,subMesh,fillMode,batch,effect,engine);
  }
  let note=storage[SENT];if(note===undefined)note=storage[SENT]=new Sent();
- const self=!!batch.renderSelf[subMesh._id],renderPass=engine.currentRenderPassId;
+ const renderPass=engine.currentRenderPassId;
  if(!sameInstances(note,storage,this,list,self,effect,renderPass)){note.valid=false;nativeInstances.call(this,subMesh,fillMode,batch,effect,engine);noteInstances(note,storage,this,list,self,effect,renderPass);laneCounts.packed++;return this;}
  const count=note.count+(self?1:0),info=this._internalMeshDataInfo,made=this._userInstancedBuffersStorage.vertexArrayObjects,array=made?made[effect._key]:undefined;laneCounts.kept++;
- scene._activeIndices.addCount(subMesh.indexCount*count,false);
+ // (the ground, in a map of the outdoors drawn as one instance of itself: only what the lens sees of it, ground-squares.js)
+ const runs=count===1?this[RUNS]:undefined;if(runs===undefined)scene._activeIndices.addCount(subMesh.indexCount*count,false);
  if(array!==undefined)engine.bindVertexArrayObject(array,this._geometry._indexBuffer);else this._bind(subMesh,effect,0);
  if(heardBy(info._onBeforeDrawObservable))tell(info._onBeforeDrawObservable,this);
- engine.drawElementsType(0,subMesh.indexStart,subMesh.indexCount,count);engine.unbindInstanceAttributes();return this;
+ if(runs===undefined)engine.drawElementsType(0,subMesh.indexStart,subMesh.indexCount,count);else scene._activeIndices.addCount(runs.draw(subMesh,1),false);engine.unbindInstanceAttributes();return this;
 }
 
 // ---- One draw ---------------------------------------------------------------------------------------------------------------------------
@@ -601,7 +604,7 @@ function drawBy(lane,part,alpha,told){
  if(!lane.instanced||lane.thin){
   engine.bindVertexArrayObject(lane.array,lane.index);if(listened&&(alone||lane.thin))tell(data._onBeforeDrawObservable,mesh);
   if(lane.thin){scene._activeIndices.addCount(part.indexCount*(mesh._thinInstanceDataStorage?.instancesCount??0),false);engine.drawElementsType(0,part.indexStart,part.indexCount,pieces);}
-  else if(alone){engine.drawElementsType(0,part.indexStart,part.indexCount,0);scene._activeIndices.addCount(part.indexCount,false);}
+  else if(alone){if(lane.runs===null){engine.drawElementsType(0,part.indexStart,part.indexCount,0);scene._activeIndices.addCount(part.indexCount,false);}else scene._activeIndices.addCount(lane.runs.draw(part,0),false);}
   else mesh._processRendering(mesh,part,effect,0,batch,false,mesh._onBeforeDraw,material);
  }else mesh._renderWithInstances(part,0,batch,effect,engine);
  if(!sent)material.unbind();

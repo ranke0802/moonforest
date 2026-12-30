@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
-import {ACROSS,PER_METRE,REACH,SLOTS,SOLE,createTraceMap} from '../src/v03/look/trace-map.js';
+import {ACROSS,PER_METRE,REACH,ROOM,SLOTS,SOLE,STAY,WANE,createTraceMap} from '../src/v03/look/trace-map.js';
 import {createWalkers,soleOf} from '../src/v03/look/trace-steps.js';
 import {TRACE_GLSL,TRACE_SAMPLERS,TRACE_UNIFORMS} from '../src/v03/look/trace-glsl.js';
 
@@ -23,7 +23,17 @@ test('the map goes round with the hero: 32 metres on the same cells are used aga
  let seen=0;for(let cz=0;cz<ACROSS;cz++)for(let cx=0;cx<ACROSS;cx++)for(const id of map.at((cx+.5)/PER_METRE,(cz+.5)/PER_METRE)){const [px,pz]=map.where(id),dx=((px*PER_METRE-cx-.5)%ACROSS+ACROSS*1.5)%ACROSS-ACROSS/2,dz=((pz*PER_METRE-cz-.5)%ACROSS+ACROSS*1.5)%ACROSS-ACROSS/2;seen++;assert.ok(Math.hypot(dx,dz)/PER_METRE<.36,`step ${id} in a cell ${(Math.hypot(dx,dz)/PER_METRE).toFixed(2)} m away`);}
  assert.ok(seen>3000,'cells in use '+seen);
 });
-test('where many have trodden the newest three count',()=>{const map=createTraceMap(),ids=[];for(let i=0;i<7;i++)ids.push(lay(map,2,2));assert.deepEqual(map.at(2,2),ids.slice(-3).reverse());map.move(ids[6],2.04,2,0,1);assert.deepEqual(map.at(2.04,2)[0],ids[6]);});
+test('where many have trodden the newest count, and a step goes as a whole, never by cells (photo, 2026-12-30, 21:15: prints cut off along straight lines)',()=>{
+ const map=createTraceMap(),ids=[];for(let i=0;i<9;i++)ids.push(lay(map,2,2));assert.equal(ROOM,6);assert.deepEqual(map.at(2,2),ids.slice(-ROOM).reverse());map.move(ids[8],2.04,2,0,1);assert.deepEqual(map.at(2.04,2)[0],ids[8]);
+ // whoever has four others over him fades within WANE seconds, all of him, and is gone; the four stay
+ const many=createTraceMap(),steps=[];for(let i=0;i<5;i++)steps.push(lay(many,2+i*.02,2+i*.03));assert.equal(many.going,1,'the first has four over it');const words=many.words,floats=new Float32Array(words.buffer),late=()=>-floats[128*128*4+steps[0]*8+4];let was=late();for(let t=0;t<WANE*.9;t+=1/60){many.tidy(0,0,0,true,32,8,1/60);const now=late();assert.ok(now>was&&now-was<.02,'it fades, it does not leap');was=now;}
+ const places=[];for(let x=1.6;x<2.5;x+=.02)for(let z=1.6;z<2.6;z+=.02)places.push([x,z]);assert.ok(places.some(([x,z])=>many.at(x,z).includes(steps[0])),'to the end it lies in all its cells');for(let t=0;t<WANE;t+=1/60)many.tidy(0,0,0,true,32,8,1/60);assert.equal(many.going,0);assert.ok(places.every(([x,z])=>!many.at(x,z).includes(steps[0])),'and then in none');for(const id of steps.slice(1))assert.ok(places.some(([x,z])=>many.at(x,z).includes(id)));
+ // a place where people come and go for minutes: no step that still counts is missing from a cell its sole touches
+ const gate=createTraceMap(),all=new Float32Array(gate.words.buffer);let seed=5;const some=()=>{seed=Math.imul(seed^seed>>>15,2246822519)+0x6d2b79f5|0;return ((seed^seed>>>13)>>>0)/4294967296;},laid=[];let torn=0,looked=0;
+ for(let k=0;k<600;k++){const now=k*.45,t=some()*6.28,x=(some()-.5)*1.6,z=(some()-.5)*1.6,id=gate.put(x,z,Math.sin(t),Math.cos(t),k%2,.26,k%2?1:-1,.9,0,0,0,.06,now/78,now/1500,now);laid.push([id,x,z,t]);for(let i=0;i<27;i++)gate.tidy(now/78,now/1500,now+i/60,true,32,8,1/60);
+  if(k%20===19)for(const [step,X,Z,T] of laid.slice(-60)){if(!gate.bounds[step*6+4])continue;const old=now/1500-all[128*128*4+step*8+5];if(old>.5)continue;for(const v of [-.1,-.05,0,.05,.1]){looked++;if(!gate.at(X+Math.sin(T)*v,Z+Math.cos(T)*v).includes(step))torn++;}}}
+ assert.ok(looked>1000,'asked '+looked);assert.ok(torn/looked<.002,`${torn} of ${looked} places of steps that still count have forgotten them`);
+});
 
 // ---- somebody of wood: joints whose places are set by hand
 function puppet({four=false,name='rika-body'}={}){

@@ -12,7 +12,7 @@ import {POSES} from '../src/v03/party/party-poses.js';
 import {OBJECTIVES,TIP_TEXT,TITLES,WORDS} from '../src/v03/data/chapter2/text.js';
 
 // Every step with its place in the story: who is in the party, who lives in the streets just then, the cues of its scene.
-const ROLES={e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist',g:'sick-boy',v:'vivian',a:'guard-1',b:'guard-2',i:'innkeeper',m:'trainee-boy',y:'youth'};
+const ROLES={e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist',g:'sick-boy',v:'vivian',a:'guard-1',b:'guard-2',i:'innkeeper',m:'trainee-boy',y:'youth',s:'smith'};
 function* steps(){
  const story=elenaJournal('ko');for(const quest of story.QUESTS)for(const step of quest.steps){
   const key=quest.id+'/'+step.id,row=rowAt(story.PARTY,story.QUESTS,quest,step),here=story.NPCS.filter(npc=>npc.map===step.map&&(!npc.during||npc.during.includes(key))&&!npc.absent?.includes(key));

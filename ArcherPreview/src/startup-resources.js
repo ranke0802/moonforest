@@ -134,7 +134,9 @@ export async function prepareStartupResources(world,playerUrl,onProgress,onStrea
     const placed=await placedOf(placing,sizes,context);
     const groups={decoders,ground:ground.resources,sky:skies,guests,player:player.resources},art=loadingArtPath(world.mapId),later=art?loadingArtResources.filter(path=>path!==art):[];
     resources=[...decoders,...ground.resources,...skies,...(art?[art]:loadingArtResources),...village.resources,...placed,...guests,...(hers?[]:player.resources)];
-    context.onFiles=(ready,fileSizes)=>{bar(fileSizes);options.onPlan({player,later,ready:wanted=>hers&&wanted==='player'?hers.job:ready(typeof wanted==='string'?groups[wanted]:wanted)});};
+    // soon: what the title does not show of this map (first-picture.js), wanted as soon as nobody waits for the line.
+    const soon=(village.laterResources??[]).filter(path=>!resources.includes(path));
+    context.onFiles=(ready,fileSizes)=>{bar(fileSizes);options.onPlan({player,later,soon,ready:wanted=>hers&&wanted==='player'?hers.job:ready(typeof wanted==='string'?groups[wanted]:wanted)});};
   }
   const told=hers?joinProgress(hers,onProgress):onProgress,job=prepareDownloads(world,base,sizes,resources,village.plan,told,onStream,context);
   let fileSizes;if(hers){job.catch(()=>{});try{[fileSizes]=await lifetime.run(()=>Promise.all([job,hers.job]));}finally{hers.onProgress=null;}

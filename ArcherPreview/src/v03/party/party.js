@@ -155,7 +155,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  }
  // His sword's programs, whoever is played and whatever the shadows do later (sword-programs.js). A failure leaves them to the first drawing.
  async function warmSword(current){
-  const worn=world()?.warriorScabbard;await worn?.ready;if(!current())return;const roots=[hero()?.getDescendants?.(false).find(node=>node.name==='Golden_Oathblade'),worn?.scabbardAnchor,worn?.beltHarnessMesh].filter(Boolean);
+  const worn=world()?.warriorScabbard;await worn?.ready;if(!current())return;await ownSheath();if(!current())return;const roots=[hero()?.getDescendants?.(false).find(node=>node.name==='Golden_Oathblade'),worn?.scabbardAnchor,worn?.beltHarnessMesh].filter(Boolean);
   try{await makePrograms(new Set(roots.flatMap(node=>[node,...node.getDescendants(false)])),{current});}catch(error){if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] sword programs',error);}
  }
  // Both bodies stand ready (models, programs, light); joined by the arrival cover.
@@ -198,8 +198,11 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  // ---- the sword of the one who is not played: in his hand in a fight, else at his hip ----
  // Told scenes show the copy whoever is played: the original waits with the warrior out of the picture.
  function copied(){return posing||allyId==='joachim'||!!stageAct?.holds?.('joachim')||climbing()&&mount.front.id==='joachim';}
+ // The page is opened before the chapter is known (main.js, the first figure): then the new Rika waits under this chapter, her slim sheath and her straps on the very nodes his are copied from, and the game's
+ // own sheath came without its picture (warrior-scabbard.js bare). He carries the game's own: hers are taken off, and the picture is asked for, once.
+ function ownSheath(){const rika=world()?.newRika?.rika;rika?.sheath?.letGo?.();rika?.straps?.dispose?.();return world()?.warriorScabbard?.paint?.();}
  function attachSword(){
-  wear();
+  void ownSheath();wear();
   const body=bodies.get('joachim'),show=copied();if(!body?.ready){return;}
   if(!show){sword?.show(false);return;}
   const actor=hero(),source=world().warriorScabbard;

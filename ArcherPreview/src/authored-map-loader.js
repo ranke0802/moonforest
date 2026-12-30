@@ -102,10 +102,12 @@ export async function loadAuthoredMap(world,{storage,registry=index,onCommit=()=
  }
  if(world.mapId!==mapId||world.toolGeneration!==generation)throw Object.assign(new Error('배치 로딩 중 지역이 변경되었습니다.'),{name:'AbortError'});
  if(reference.kind==='project-file'&&(document.revision!==reference.revision||document.baseRevision!==reference.baseRevision))throw new Error('배치 파일 revision/baseRevision이 레지스트리와 다릅니다.');
- document=validatePlacementDocument(document,{catalog:ASSET_CATALOG,baseManifest:createBasePlacementManifest(mapId,{catalog:ASSET_CATALOG,placements:world.placements})});
+ // (one list of the base for the check and for the runtime: until 2026-12-30 each worked it out for itself)
+ const baseManifest=createBasePlacementManifest(mapId,{catalog:ASSET_CATALOG,placements:world.placements});
+ document=validatePlacementDocument(document,{catalog:ASSET_CATALOG,baseManifest});
  document=await placedOnly(world,document);
  if(world.mapId!==mapId||world.toolGeneration!==generation)throw Object.assign(new Error('배치 로딩 중 지역이 변경되었습니다.'),{name:'AbortError'});
  const existing=world.authoredPlacements,reuse=existing&&!existing.disposed&&existing.mapId===mapId;
- const runtime=reuse?existing:new AuthoredPlacementRuntime(world,{...runtimeOptions,catalog:ASSET_CATALOG,onCommit});
+ const runtime=reuse?existing:new AuthoredPlacementRuntime(world,{...runtimeOptions,catalog:ASSET_CATALOG,onCommit,baseManifest});
  try{await runtime.apply(document);world.authoredPlacements=runtime;return runtime;}catch(error){if(!reuse)runtime.dispose();throw error;}
 }

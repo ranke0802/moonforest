@@ -1,10 +1,10 @@
 // Where everything of the game stands in the new cave: what witch-cave-layout.js, map-route.js, the chests, camps, relics, bars, stepping rocks, the awake cave and the told scenes ask for.
 // The three questions the author has not answered (30 Dec 2026) are one word each: CHOICES.
-import {PILLARS,STEPS,ROOMS,WAYS,DOORS,FRAMES,HOLES,LAKE,BROOK,SPRING,FIXED} from './plan.js';
+import {BOULDERS,BROKEN,before,PILLARS,STEPS,ROOMS,WAYS,DOORS,FRAMES,HOLES,LAKE,BROOK,SPRING,FIXED} from './plan.js';
 import {LANTERNS,STONES} from './light.js';
 import {groundAt} from './rock.js';
 import {placeAt} from './fields.js';
-import {VESSELS,CAGE,STOOL} from './things.js';
+import {VESSELS,CAGE,STOOL,TABLE,WINCH} from './things.js';
 export const CHOICES=Object.freeze({
  endsAtDawn:true,        // chapter 1 leaves the cave by the dawn gap beside the altar; false: back through the mouth
  roomsLock:'first',      // the hall of the mana stones and the laboratory let one on when they are quiet: 'first' only until M08 is done, 'always', or 'never'
@@ -15,7 +15,6 @@ const F=Object.freeze,around=(x,z)=>groundAt(x,z,placeAt(x,z).height);
 const A={crates:'crate-barrel-cluster',wood:'firewood',cart:'handcart',brace:'cave-08-timber-brace',gate:'cave-09-iron-gate-leaf',sluice:'cave-11-sluice-shutter',lantern:'cave-13-votive-lantern',slab:'cave-14-hidden-pressure-stone',altar:'cave-15-resurrection-altar',arm:'cave-16-soul-collector-arm',emblem:'cave-17-faded-sacred-emblem',bench:'cave-18-alchemy-workbench',shelf:'cave-19-apothecary-shelf',cot:'cave-20-modest-cot',boulder:'rock-01-mossy-boulder',crag:'rock-02-jagged-outcrop',mites:'cave-05-stalagmites'};
 const H=Math.PI/2,T=[
  ['mouth-crates','crates',31.4,48.6,.3,.8,.7],['mouth-wood','wood',32.6,51,1.1,.7,.5],['mouth-cart','cart',33.4,42.6,2.3,.8,.9],
- ['hall-boulder-1','boulder',-30.6,9.9,.7,1.3,1.1],['hall-boulder-2','crag',-29.8,30.4,2.1,.7,1.2],
  ['brace-1','brace',-39.4,5.6,.35,1.5,0,{posts:true}],['brace-2','brace',-39.6,-1.6,-.4,1.5,0,{posts:true}],
  ['lab-bench','bench',-43.2,-17,H,.95,1.1,{storyZone:'laboratory'}],['lab-shelf','shelf',-42.4,-22.6,H,.92,1.1,{storyZone:'laboratory'}],['lab-bench-2','bench',-28.6,-11.6,.7,.7,.9,{storyZone:'laboratory'}],
  ['cage-1','gate',-26.6,-14.6,1.4,.9,.5],['cage-2','gate',-26,-18,1.5,.9,.5],['lab-crates','crates',-42,-12.6,.2,.8,.6],['lab-cart','cart',-33.4,-26.6,1.3,.85,.8],
@@ -34,7 +33,9 @@ export function obstacles(){
  for(const p of PILLARS)list.push({id:'cavern-new-'+p.id,x:p.x,z:p.z,radius:p.r+.2/* a hand of room: the lens needs it when she leans on one */,height:18});
  // the stone beside a door's mouth stands on the floor too
  for(const f of FRAMES)for(const side of [-1,1]){const o=side*(f.half+1.35);list.push({id:'cavern-new-frame-'+f.id+(side>0?'-r':'-l'),shape:'box',x:f.x+Math.cos(f.yaw)*o,z:f.z-Math.sin(f.yaw)*o,yaw:f.yaw,halfWidth:1.3,halfDepth:f.deep+.45,radius:Math.hypot(1.3,f.deep+.45),height:f.top+2});}
- VESSELS.forEach(([x,z,r,h],i)=>list.push({id:'cavern-new-vessel-'+(i+1),x,z,radius:r*1.22+.02,height:h+.4}));list.push({id:'cavern-new-stool',x:STOOL.x,z:STOOL.z,radius:STOOL.r+.03,height:STOOL.h});list.push({id:'cavern-new-cage',shape:'box',x:CAGE.x,z:CAGE.z,yaw:CAGE.yaw,halfWidth:CAGE.w/2+.05,halfDepth:CAGE.d/2+.05,radius:Math.hypot(CAGE.w,CAGE.d)/2+.08,height:CAGE.h});
+ VESSELS.forEach(([x,z,r,h],i)=>list.push({id:'cavern-new-vessel-'+(i+1),x,z,radius:r*1.22+.02,height:h+.4}));list.push({id:'cavern-new-table',shape:'box',x:TABLE.x,z:TABLE.z,yaw:TABLE.yaw,halfWidth:TABLE.w/2,halfDepth:TABLE.d/2,radius:Math.hypot(TABLE.w,TABLE.d)/2,height:TABLE.h});BOULDERS.forEach((b,i)=>list.push({id:'cavern-new-boulder-'+(i+1),shape:'box',x:b.x,z:b.z,yaw:b.yaw,halfWidth:b.wide*.92,halfDepth:b.deep*(b.seat?.83:.90)/* (a front that leans back is less deep at the height of a body) */,radius:Math.hypot(b.wide,b.deep)*.92,height:b.high}));
+ for(const id in BROKEN){const d=BROKEN[id].drum;if(d)list.push({id:'cavern-new-drum-'+id,shape:'box',x:d[0],z:d[1],yaw:d[2],halfWidth:d[3]+.10,halfDepth:d[4]+.04,radius:Math.hypot(d[3]+.10,d[4]+.04),height:d[4]*1.7});}
+ list.push({id:'cavern-new-stool',x:STOOL.x,z:STOOL.z,radius:STOOL.r+.03,height:STOOL.h});list.push({id:'cavern-new-cage',shape:'box',x:CAGE.x,z:CAGE.z,yaw:CAGE.yaw,halfWidth:CAGE.w/2+.05,halfDepth:CAGE.d/2+.05,radius:Math.hypot(CAGE.w,CAGE.d)/2+.08,height:CAGE.h});
  STONES.forEach(([x,z,,s,r],i)=>list.push({id:'cavern-new-stone-'+(i+1),x,z,radius:r,height:2*s}));
  return list;
 }
@@ -57,11 +58,13 @@ export const FALLS=F([
 ]);
 // ----- story and play
 // (yaw: its outer side looks to the cliff)
-export const GATE=F({x:37.6,z:20,yaw:1.715-Math.PI,halfWidth:2.8,winch:F({x:42.6,z:-2.9,yaw:0})});
+export const GATE=F({x:37.6,z:20,yaw:1.715-Math.PI,halfWidth:2.8,winch:F({...WINCH,/* it stands in the cave's own skin (things.js) */grown:true})});
 export const BREACH=F({x:-3.6,z:26.5,yaw:0,width:5.6,depth:1.5,scale:.74});
-export const CLUES=F({'prayer-book':F({x:-6.6,z:-33.7,yaw:.1,lantern:F([.95,-.75])}),chalice:F({x:-39.4,z:24.6,yaw:1.1,lantern:F([-1.1,-.4])}),'alchemy-journal':F({x:-34.2,z:-17.2,yaw:1.4,lantern:F([.45,-1.15])})});
+export const CLUES=F({/* it lies on the table by her bed (things.js TABLE), the lantern beside it: no stone slab here */'prayer-book':F({x:TABLE.x,z:TABLE.z,yaw:TABLE.yaw,lantern:F([.40,-.05]),lift:TABLE.h,small:.40}),chalice:F({x:-39.4,z:24.6,yaw:1.1,lantern:F([-1.1,-.4])}),'alchemy-journal':F({x:-34.2,z:-17.2,yaw:1.4,lantern:F([.45,-1.15])})});
 export const CHESTS=F([['entry-cache',30.8,43.4,1,1.9],['guard-stores',-6.6,37,2,2.8],['water-cache',-4.4,21.6,2,2.2],['laboratory-cache',-36.4,-25,3,.2618],['lower-stores',5.4,-3.4,3,.5],['sanctum-cache',46.3,-33,4,-1.8326],['reliquary',8.8,-38.4,5,1.35]].map(F));
-export const CAMPS=F({'drowned-road':F([-4.6,33.6]),'black-bear':F([-36.6,17.6]),'ghoul-patrol':F([-34.6,-20]),'bridge-sentry':F([14.4,-.6]),'black-wolf':F([-27,22.4])});
+// (x, z and how each is at home: chapter-wildlife.js camp). The bear sleeps sitting against the great block by the wall of the hall, his face to the crystal. He is three metres tall in this game (bear-size.js): his back lies on the block (two centimetres, measured on his own points at seven moments of his breath), and the ring he needs around him to be let in at all (.896 m) is free.
+const DEN=before(BOULDERS[1],.725);
+export const CAMPS=F({'drowned-road':F([-4.6,33.6]),/* aside: whoever comes in sees the hall first, not them */'black-bear':F([+DEN[0].toFixed(3),+DEN[1].toFixed(3),F({yaw:BOULDERS[1].yaw,sleeps:true,near:6,home:.35})]),'ghoul-patrol':F([-34.6,-20]),'bridge-sentry':F([14.4,-.6]),'black-wolf':F([-30.4,13.2,F({stroll:3.6})])});
 export const SMALL_SUPPRESSOR=F({x:43,z:42.6,yaw:-1.05});
 export const DEPTHS=F({cliff:F({x:24.4,z:20.6,near:7}),refuge:F({x:-4,z:33,near:6.5}),lab:F({x:-35,z:-18,near:8.5}),hall:F({x:-32,z:19.8,near:8.5}),plaza:F({x:27,z:-.4,near:8}),altar:F({x:29,z:-28,near:11})});
 export const DEPTH_WAYS=F([['refuge','hall','lab','altar'],['cliff','plaza','altar'],['refuge','hall','plaza','altar'],['refuge','hall','lab','plaza','altar']].map(F));

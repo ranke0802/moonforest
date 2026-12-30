@@ -10,7 +10,8 @@ import {BONES_OF,GEAR_FILES,UNSEEN_FILES} from '../src/v03/rika-new/old-skin.js'
 const root=resolve(import.meta.dirname,'..'),OUT=resolve(root,'src/generated/start-content.json'),index=JSON.parse(readFileSync(resolve(root,'public/assets/resource-index.json'),'utf8'));
 const nobody=new Set([...UNSEEN_FILES,...BONES_OF,...Object.values(GEAR_FILES).flat()]),known=[...index.bundles.map(pack=>pack.url),...Object.keys(index.files).filter(name=>!nobody.has(name)).map(name=>'content/'+name)];
 export function listOf(diary){
- const end=diary.marks.find(mark=>mark[0]==='load:complete')?.[1]??Infinity,out=[];
+ // (from load:files on the line brings what comes after the menu: src/first-picture.js)
+ const end=(diary.marks.find(mark=>mark[0]==='load:files')??diary.marks.find(mark=>mark[0]==='load:complete'))?.[1]??Infinity,out=[];
  for(const row of diary.files){
   // (kind: who asked. In a browser without the game's worker the models are read past the store once more, by XMLHttpRequest: only what the downloads asked for counts)
   const [url,at,kind]=Array.isArray(row)?[row[0],row[1],row.length>3?row.at(-1):row[2]]:[row.url,row.at];if(at>end||kind&&!/^(?:fetch|img)$/.test(kind))continue;const name=String(url).split('?')[0].split('/').at(-1);if(name.length<40)continue;
