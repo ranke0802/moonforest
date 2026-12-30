@@ -6,7 +6,7 @@ import {PostProcess,Constants,Matrix,MeshBuilder,StandardMaterial} from '@babylo
 import {createYard} from './helpers/ledger-village.js';
 // The short way of drawing (draw-lane.js), as the game has it (main.js).
 import {laneCounts,setDrawLane} from '../src/draw-lane.js';
-import {createKept,KEPT,proven} from '../src/v03/look/kept-land.js';
+import {createKept,KEPT,keptWay,proven} from '../src/v03/look/kept-land.js';
 
 const DRAWS=/^draw/,words=d=>{const o={...d};delete o.target;return JSON.stringify(o);};
 // The draws into one target (the shadow maps have others), as lines that can be compared; the order is that of the picture.
@@ -19,6 +19,10 @@ let wall=0,wind=0;const kept=createKept({scene,engine,camera,on:false,ground:()=
 const since=(names=NAMES)=>{const was={...counts};return ()=>Object.fromEntries(names.map(k=>[k,counts[k]-was[k]]));};
 // The lens rests, and everything that stands is known (a piece that was first drawn later joins later).
 const rest=()=>{let quiet=0;for(let i=0;i<120&&quiet<KEPT.still;i++){const was=counts.piece;draw();quiet=kept.resting&&counts.piece===was?quiet+1:0;}assert.equal(kept.resting,true,'the lens rests');};
+
+test('ordinary everywhere: by turns on a computer, in strips on a phone; the address has the last word',()=>{
+ assert.deepEqual([keptWay(false,''),keptWay(true,''),keptWay(false,'3'),keptWay(true,'1'),keptWay(false,'0'),keptWay(true,'0')],[1,3,3,1,0,0]);
+});
 
 test('off, it changes nothing: the same calls in the same order',()=>{
  const a=usual(),b=usual();assert.deepEqual(b.map(e=>e.kind).join(),a.map(e=>e.kind).join());assert.equal(b.some(e=>isCopy(words(e))),false);
@@ -142,6 +146,40 @@ test('the chip is asked first, nobody waits for its answer, and one that does no
  }finally{console.warn=warn;done=true;}
  // after the trial everything is drawn with the same numbers as before
  draw();const x=usual(),main=mainOf(x);same(into(usual(),main),into(x,main),'after the trial');
+});
+
+test('in strips every picture draws one third of the land in a target of its own, side by side and without a gap, with the numbers of the usual one; what has nothing in it is left out; everybody is chosen again afterwards',()=>{
+ kept.on=false;kept.strips=3;const COUNTS=[...NAMES,'strip','straight'],plain=usual(),main=mainOf(plain),all=into(plain,main);kept.on=true;const n0=since(COUNTS);for(let i=0;i<KEPT.calm+4;i++)draw();
+ // coming to rest: three pictures, each with one strip more, and what is not there yet drawn straight: none of them is dearer than the usual one by more than the corners
+ assert.deepEqual([n0().strip,n0().straight],[3,2]);rest();
+ const free=w=>w.replace(/"(scissor|viewport)":"[^"]*",?/g,''),usualOnes=new Set(all.map(free)),drawnIn=[],places=[],n=since(COUNTS);
+ for(let i=0;i<9;i++){
+  kept.update(1/60);const events=usual(),over=events.filter(e=>e.kind==='blitFramebuffer'),own=events.filter(e=>DRAWS.test(e.kind)&&e.target!==main&&!plain.some(q=>q.target===e.target)),back=into(events,main),copies=back.filter(isCopy);assert.equal(over.length,1);
+  const wide=+JSON.stringify(over[0]).match(/"0,0,(\d+),/)[1];places.push([Math.abs(own[0].viewport.split(',')[0]),wide]);for(const e of own){assert.equal(e.viewport,own[0].viewport);assert.match(e.viewport,/^-?\d+,0,780,360$/,'as large as the whole picture');assert.ok(usualOnes.has(free(words(e))),'a draw of the usual picture');}
+  assert.equal(copies.length,3);assert.deepEqual(copies.map(c=>JSON.parse(c).viewport),['0,0,260,360','260,0,260,360','520,0,260,360'],'three put down, side by side');assert.ok(back.slice(0,3).every(isCopy));for(const w of back.slice(3))assert.ok(all.includes(w),'who moves: as ever');
+  (drawnIn[i%3]??=new Set());for(const e of own)drawnIn[i%3].add(free(words(e)));
+ }
+ assert.deepEqual(n(),{plain:0,drawn:0,kept:0,lens:0,piece:0,time:0,strip:9,straight:0});assert.deepEqual(places.slice(0,3).sort((x,y)=>x[0]-y[0]),[[0,260],[260,260],[520,260]]);assert.deepEqual(places.slice(3,6),places.slice(0,3));
+ // together they are all of it, and none of them is
+ const land=new Set(drawnIn.flatMap(q=>[...q]));assert.equal(land.size,counts.parts);assert.ok(drawnIn.some(q=>q.size<land.size),'somewhere something is left out: '+drawnIn.map(q=>q.size)+' of '+land.size);
+ // no time told: nothing is drawn anew
+ let k=since(COUNTS);for(let i=0;i<6;i++)draw();assert.deepEqual([k().kept,k().strip,k().drawn],[6,0,0]);
+ // something gone: right in the same picture: one strip by its own picture, the two others straight
+ k=since(COUNTS);const one=yard.instances[2];one.setEnabled(false);kept.update(1/60);const events=usual();assert.deepEqual([k().strip,k().straight,k().piece],[1,1,1]);kept.on=false;const gone=into(usual(),main);kept.on=true;
+ const got=new Set(events.filter(e=>DRAWS.test(e.kind)&&!isCopy(words(e))).map(e=>free(words(e))));for(const w of gone)assert.ok(got.has(free(w)),'every draw of the usual picture is there');assert.equal(into(events,main).filter(isCopy).length,1,'only the new strip is put down');
+ one.setEnabled(true);for(let i=0;i<KEPT.calm+6;i++)draw();rest();for(let i=0;i<5;i++){kept.update(1/60);draw();}kept.on=false;same(into(usual(),main),all,'the next usual picture');
+});
+
+test('halves in a storm, with a lens that drifts and on a slow phone; a faster drift ends it, and no strip lies more than half a point beside its place',()=>{
+ kept.on=true;rest();const go=(count,dt=1/60,each=()=>{})=>{const n=since([...NAMES,'strip']);for(let i=0;i<count;i++){each(i);kept.update(dt);draw();}return n();};
+ let r=go(12);assert.equal(kept.parts,3);assert.equal(r.strip,12);wind=.8;r=go(12);assert.equal(kept.parts,2);assert.deepEqual([r.strip,r.kept,r.plain],[12,0,0]);wind=0;go(12);assert.equal(kept.parts,3);
+ r=go(24,1/30);assert.equal(kept.parts,2,'at thirty pictures a second');assert.ok(r.strip>=23,JSON.stringify(r));go(40);assert.equal(kept.parts,3);
+ // at a hundred and twenty a second: one strip in every second picture
+ r=go(24,1/120);assert.deepEqual([r.strip,r.kept],[12,12]);go(6);
+ // the lens of a talk: some hundredths of a point in a picture (the nearest things nearly twice that); then a quarter; then much more: as ever
+ const slow=q=>()=>{camera.target.x+=q*2*Math.tan(camera.fov/2)*3/360;},home=camera.target.clone();
+ r=go(20,1/60,slow(.05));assert.equal(r.plain,0);assert.equal(kept.parts,3);r=go(40,1/60,slow(.25));assert.equal(r.plain,0,JSON.stringify(r));assert.equal(kept.parts,2);assert.ok(r.strip===40&&r.drawn===0,JSON.stringify(r));
+ r=go(20,1/60,slow(1.4));assert.ok(r.plain>=15,JSON.stringify(r));camera.target.copyFrom(home);draw();kept.strips=1;rest();assert.equal(kept.parts,1);
 });
 
 test('it works in the picture of a last pass as well, without a target of its own',()=>{
