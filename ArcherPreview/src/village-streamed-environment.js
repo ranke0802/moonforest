@@ -35,6 +35,7 @@ import {filterDuelArenaPlacements} from './v03/duel-mode.js';
 import {landIsNew,lightManifest,stillPlaced} from './v03/look/sky-old.js';
 import {splitFirstPlan,viewFromAbove} from './first-picture.js';
 import {GATE_LEAF_ASSET,dressGateLeaf} from './v03/gate-leaf.js';
+import {cutIntoPieces,sunDrawing} from './mesh-pieces.js';
 
 const geometry=c=>c.meshes.filter(m=>m.getTotalVertices?.()>0);
 const tallProps=TALL_PROPS;
@@ -298,6 +299,8 @@ export function loadStreamedVillage(world,{
           const groundKind=cat==='rock'||cat==='tree'||cat==='plant'?cat:(['prop','building','fence','wall','tower','landmark','defense'].includes(cat)?'prop':null);
           if(cat==='rock'||groundKind)for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,...(cat==='rock'?{outdoorRockTone:true}:{}),...(groundKind?{groundContactKind:groundKind}:{})};
         }
+        // (one net as large as a village, its outer works seen from the plains, is sent piece by piece: mesh-pieces.js)
+        if(world.gameplayV03&&!world.cave)for(const mesh of meshes)cutIntoPieces(mesh,{sun:()=>sunDrawing(mesh.getEngine())});
         prepareVillageInstancing(meshes,{recoverContext:world.gameplayV03});if(!outskirtsGround){applyVillageToon(meshes,world.lighting);if(asset.cover)prepareTreeOcclusion(meshes,{stub:asset.stub=keepsStub(world,asset.config.category,id)});}
         for(const mesh of meshes){world.caveAtmosphere?.attachMaterial(mesh.material);world.caveFog?.attach(mesh.material);}
         for(const mesh of meshes){mesh.isPickable=false;mesh.metadata={...mesh.metadata,villageLodLevel:level};configureVillageSurfaceCulling(mesh,{cave:world.cave,assetId:id,category:asset.config.category,level,r2Geometry:asset.config.r2Geometry,approvedVillageExterior:asset.config.approvedVillageExterior});}

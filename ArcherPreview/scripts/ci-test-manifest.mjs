@@ -259,6 +259,7 @@ export const CI_TEST_TIERS = Object.freeze({
   'ArcherPreview/tests/v04-ground-squares.test.js',
   'ArcherPreview/tests/v04-look-tree-blocks.test.js',
   'ArcherPreview/tests/v04-look-tufts.test.js',
+  'ArcherPreview/tests/v04-mesh-pieces.test.js',
   'ArcherPreview/tests/v04-look-tree-order.test.js',
   'ArcherPreview/tests/v04-look-tree-wood.test.js',
   'ArcherPreview/tests/v04-look-trees-cut.test.js',
