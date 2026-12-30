@@ -18,6 +18,7 @@ import {CARD,PATCH,PATCH_POINTS,ACROSS,ALONG} from './trees-grow.js';
 import {CELL_SIZE,TEXTURE_WIDTH,CARDS_A_ROW,PATCHES_A_ROW} from './trees-library.js';
 import {BARKS,DRESSES,FAR_STEPS,LEAF_BLOCK,TONES,WOOD_BLOCK,farFragment,farVertex,leafFragment,leafVertex,woodFragment,woodVertex} from './trees-glsl.js';
 import {SIDES,UNDER,farLayout,farTextures,farTurn,sideOf} from './trees-far.js';
+import {cardMesh} from './trees-cut.js';
 import {BARK_TONES,dressForHour} from './trees-dress.js';
 import * as options from './options.js';
 import {RUNS} from '../../ground-squares.js';
@@ -47,7 +48,7 @@ export const howBare=season=>season==='winter'?2:season==='autumn'?1:0;
 const CHERRY=6,isBare=(s,t,how)=>s.wn>0&&(how===2||how===1&&t.dress===CHERRY);
 const WORLD=['world0','world1','world2','world3'];
 const mesh_=(name,scene,p,i)=>{const m=new Mesh(name,scene),d=new VertexData();d.positions=p;d.indices=i;d.applyToMesh(m);return m;};
-function leafMesh(name,scene){const p=[],i=[];for(let k=0;k<LEAF_BLOCK;k++){const o=k*4;p.push(-1,-1,k,1,-1,k,1,1,k,-1,1,k);i.push(o,o+1,o+2,o,o+2,o+3);}return mesh_(name,scene,p,i);}
+function leafMesh(name,scene){const {p,i}=cardMesh(LEAF_BLOCK);return mesh_(name,scene,p,i);}
 // every: 1 all rings of a patch, 2 every second one; slim: two strips across it instead of three
 function woodMesh(name,scene,every=1,slim=false){
  const across=slim?[0,1,3]:[0,1,2,3];
