@@ -130,7 +130,7 @@ export const ACT1=Object.freeze({
  'c2-wound':[
   {set:"gate",cam:"two",j:{pose:"lean"},e:{face:"worried",look:"j"}},
   ["요아힘",0,"방금 그 빛… 성녀님이셨습니까. 덕분에 살았습니다.","That light just now… was that you, Saint? You saved me.","今の光は…聖女様でしたか。おかげで助かりました。","刚才那道光……是圣女大人吗？多亏您，我才没事。","Ánh sáng vừa rồi… là Thánh nữ sao? Nhờ người mà tôi còn sống."],
-  ["엘레나",1,"아직 견습이에요. …팔에서 피가 나는데요.","Only an apprentice. …Your arm is bleeding.","まだ見習いです。…腕から血が出てますよ。","我还是见习。……您胳膊在流血。","Tôi mới tập sự thôi. …Tay anh đang chảy máu kìa."],
+  ["엘레나",1,"아직 견습이에요. …팔을 다치셨네요.","Only an apprentice. …You’ve hurt your arm.","まだ見習いです。…腕を怪我してますね。","我还是见习。……您的胳膊受伤了。","Tôi mới tập sự thôi. …Tay anh bị thương rồi."],
   ["요아힘",0,"별거 아닙니다. 좀 긁혔습니다.","It’s nothing. Just a scratch.","大したことありません。少し擦っただけです。","没什么。擦破点皮。","Không sao đâu. Xước chút thôi."],
   // She says it on her feet: he sits down, and she kneels by him, in the picture after it (the key of E22/tend).
   {cam:"e",e:{look:"arm"}},
@@ -200,7 +200,7 @@ export const ACT1=Object.freeze({
   {cam:"ab",by:"a",a:{face:"neutral",look:"b"}},
   ["보초병",0,"저는 하품 한 번 했다가 쫓겨났습니다.","I yawned once, and he sent me packing.","俺なんか、あくびを一回しただけで追い返されました。","我呢，打了个哈欠就被撵回来了。","Tôi mới ngáp có một cái mà đã bị đuổi về."],
   {cam:"e",e:{face:"sad",look:"out",at:[1.56,-.38,-68]}},
-  ["엘레나",1,"…그럼 어젯밤 종도, 혼자 서 있다가 친 거네요.","…So last night, too, he was standing there alone when he rang the bell.","…じゃあ、ゆうべの鐘も、ひとりで立っていて鳴らしたんですね。","……那昨晚的钟，也是他一个人守在那儿敲的吧。","…Vậy là đêm qua anh ấy cũng đứng gác một mình rồi đánh chuông."],
+  ["엘레나",1,"…그럼 어젯밤에도 혼자 서 있다가 종을 친 거네요.","…So last night, too, he was standing there alone when he rang the bell.","…じゃあ、ゆうべの鐘も、ひとりで立っていて鳴らしたんですね。","……那昨晚的钟，也是他一个人守在那儿敲的吧。","…Vậy là đêm qua anh ấy cũng đứng gác một mình rồi đánh chuông."],
   {cam:"n",n:{face:"smile",look:"e"},e:{look:"n"}},
   ["약초사",0,"제프리한테 들었어요. 요아힘 씨 팔에 끈 묶어 주셨다면서요? 풀리면 다시 오라고요.","Jeffrey told me. You tied a ribbon round Joachim’s arm, didn’t you? And told him to come back if it comes loose.","ジェフリーから聞きました。ヨアヒムさんの腕に紐を結んであげたんですって？ほどけたらまた来てって。","我听杰弗里说了，您给约阿希姆先生胳膊上系了带子？还叫他松了就再来。","Tôi nghe Jeffrey kể rồi. Thánh nữ buộc dải lụa vào tay anh Joachim phải không ạ? Còn dặn tuột thì lại đến."],
   {cam:"e2",e:{face:"shy",look:"down"}},

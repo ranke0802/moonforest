@@ -43,7 +43,7 @@ export const ACT3=Object.freeze({
   {e:{face:"surprised"}},
   ["엘레나",1,"…저한테도 비밀이에요?","…Is it a secret from me, too?","…私にも内緒ですか？","……连我也要瞒着吗？","…Với em cũng phải giấu sao?"],
   {j:{face:"neutral"}},
-  ["요아힘",0,"…걱정할까 봐 말을 못 했습니다. 홉고블린 굴을 찾았습니다. 겨울이 오기 전에 끝내려고요. 그러면 봄에는…","…I didn’t want to worry you. I’ve found the hobgoblins’ den. I mean to finish it before winter. Then, in spring…","…心配させたくなくて。ホブゴブリンの巣を見つけたんです。冬が来る前に片をつけます。そうすれば春には…","……怕你担心，没敢说。我找到大哥布林的巢穴了。想在入冬前了结。那样的话，到了春天……","…Tôi sợ Elena lo nên chưa nói. Tôi tìm ra hang của hobgoblin rồi. Tôi muốn dứt điểm trước mùa đông. Rồi đến xuân…"],
+  ["요아힘",0,"…걱정할까 봐 말을 못 했습니다. 가릭 씨한테도 그냥 쓸 데가 있다고만 했고요. 홉고블린 굴을 찾았습니다. 겨울이 오기 전에 끝내려고요. 그러면 봄에는…","…I didn’t want to worry you. Even to Garrik I only said I had a use for it. I’ve found the hobgoblins’ den. I mean to finish it before winter. Then, in spring…","…心配させたくなくて。ガリックさんにも、ちょっと使い道があるとしか言っていません。ホブゴブリンの巣を見つけたんです。冬が来る前に片をつけます。そうすれば春には…","……怕你担心，没敢说。对加里克也只说了有用处。我找到大哥布林的巢穴了。想在入冬前了结。那样的话，到了春天……","…Tôi sợ Elena lo nên chưa nói. Với bác Garrik tôi cũng chỉ bảo là có việc cần dùng. Tôi tìm ra hang của hobgoblin rồi. Tôi muốn dứt điểm trước mùa đông. Rồi đến xuân…"],
   {j:{face:"shy"}},
   ["요아힘",0,"아닙니다. 촌장님께 먼저 여쭤보고요.","No, never mind. I have to ask the chief first.","いえ。先に村長に訊いてからにします。","不，没什么。我先去问过村长。","À không. Để tôi hỏi trưởng làng trước đã."],
  ],
@@ -148,8 +148,8 @@ export const ACT3=Object.freeze({
  'c2-numb':[
   ["요아힘",0,"손에… 힘이 안 들어간다.","My hands… there’s no strength in them.","手に…力が、入らない。","手上……使不出力气。","Tay… không còn chút sức nào."],
   ["요아힘",0,"뒤에는 마을이 있다. 한 걸음도 안 된다.","The village is behind me. Not one step back.","後ろには村がある。一歩も、下がれない。","身后就是村子。一步也不能退。","Phía sau là làng. Không được lùi một bước."],
-  ["요아힘",0,"…엘레나.","…Elena.","…エレナ。","……艾莲娜。","…Elena."],
-  ["요아힘",0,"교…대…","Re…lief…","交…代…","换……岗……","Đổi… ca…"],
+  ["요아힘",0,"아직은… 버틸 수 있다.","I can still… hold out.","まだ…持ちこたえられる。","还……撑得住。","Vẫn còn… trụ được."],
+  ["요아힘",0,"…엘레나. 교…대…","…Elena. Re…lief…","…エレナ。交…代…","……艾莲娜。换……岗……","…Elena. Đổi… ca…"],
  ],
  'c2-run':[
   ["엘레나",1,"지금, 나를 불렀어.","He called me. Just now.","今、私を呼んだ。","刚才，他在喊我。","Vừa rồi, anh ấy gọi mình."],
@@ -192,7 +192,7 @@ export const ACT3=Object.freeze({
  ],
  'c2-rage':[
   {set:"rage",cam:"e",e:{face:"cry",look:"h"}},
-  ["엘레나",1,"…할리안.","…Halian.","…ハリアン。","……哈利安。","…Halian."],
+  ["엘레나",1,"…할리안. 당신이 그랬어?","…Halian. Was it you?","…ハリアン。あなたがやったの？","……哈利安。是你干的吗？","…Halian. Là anh làm phải không?"],
   {cam:"h"},
   ["할리안",0,"고블린 짓이야. 다들 봤잖아.","It was the goblins. Everyone saw.","ゴブリンの仕業だ。みんな見ただろ。","是哥布林干的。大家都看见了。","Là lũ yêu tinh. Ai cũng thấy mà."],
   {cam:"e",e:{look:"h"}},
