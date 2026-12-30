@@ -672,6 +672,9 @@ html[data-edition="moonforest-0.4"] #app #cave-inspect{max-width:min(264px,62vw)
 html[data-edition="moonforest-0.4"] #app>#boss-hud.boss-hud[data-hud="fixed"],
 html[data-edition="moonforest-0.4"] #app[data-raster-hud] #player-hud[data-hud=fixed][data-hud]{font-size:calc(13px * var(--hud-text,1))}
 html[data-edition="moonforest-0.4"] #death-hint{font-size:clamp(13px,1.2vw,14px)}
+/* said for the hand that does it (until 2026-12-31 a computer read "touch the screen") */
+#death-hint .for-mouse{display:none}
+@media not (pointer:coarse){#death-hint .for-touch{display:none}#death-hint .for-mouse{display:inline}}
 html[data-edition="moonforest-0.4"] .boss-acquisition-item{font-size:max(13px,.75em);max-width:120px}
 /* The region dialog's own text and the HUD editor. */
 @media(orientation:landscape) and (max-height:540px){html[data-edition="moonforest-0.4"] #minimap-travel-dialog{font-size:13px}}

@@ -341,8 +341,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   // On a touch screen the card sits at the top, where the level-up banner plays: a card
   // steps back while it does (yieldTip) and comes back whole after (U13, 2026-11-29).
   if(tips.yieldFor>0){tips.yieldFor-=dt;if(!tips.showing)return;}
-  // On a phone the card and the name of a place one has come to stand on each other: first the name, then the card (2026-12-24).
-  const named=touch&&hud.placeUp===true&&tips.named<PLACE_FIRST;tips.named=hud.placeUp===true?tips.named+dt:0;
+  // The card and the name of a place one has come to stand on each other, on a phone (2026-12-24) and on a computer's window of 1280 x 720 (2026-12-31): first the name, then the card.
+  const named=hud.placeUp===true&&tips.named<PLACE_FIRST;tips.named=hud.placeUp===true?tips.named+dt:0;
   tips.questDoneWait=queuedQuestDone()?tips.questDoneWait+(named&&!tips.engaged?0:dt):0;
   const engaged=tips.engaged===true,boss=engaged&&(tips.showing!==null||tips.queue.length>0)&&hud.bossBarUp?.()===true;
   if(tips.showing){
