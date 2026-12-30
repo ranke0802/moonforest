@@ -51,7 +51,7 @@ async function tower(t){
 }
 const root=body=>body.record.encounter.actor,joint=(one,name)=>{const node=one.rig.find('mixamorig:'+name);node.computeWorldMatrix(true);return node.absolutePosition;};
 test('in the tower his head sinks and comes down on her shoulder: slowly, never through her, his feet where they were; the moon hangs where each picture looks, and nothing is left of it',async t=>{
- const said=quiet(t),s=await tower(t),{director:d,bodies}=s,E=bodies.get('elena'),J=bodies.get('joachim'),watching=()=>s.scene.onBeforeRenderObservable.observers.length,before=watching();
+ const said=quiet(t),s=await tower(t),{director:d,bodies}=s,E=bodies.get('elena'),J=bodies.get('joachim');
  await s.open({set:'moonlit',cam:'lean',e:{face:'neutral'}});for(let i=0;i<12;i++)s.frame(1/30);
  const one=d.person('j'),head=()=>joint(one,'Head').clone(),feet=()=>['LeftFoot','RightFoot'].map(name=>joint(one,name).clone()),from=head(),stood=feet();assert.equal(one.pose,'nodSit');
  // frames of 60 and 144 a second and a few that took long, as they come on a phone
@@ -66,5 +66,5 @@ test('in the tower his head sinks and comes down on her shoulder: slowly, never 
  // The moon of the last picture, over the roofs of the gate: as the set has it, sinking a little.
  d.line({cue:{cam:'moon'}});for(let i=0;i<30;i++)s.frame(1/30);
  const row=STAGE_SETS.moonlit.cams.moon.moon,[x,y,z]=s.sky.vectors.moonDirection,yaw=Math.atan2(x,z)*180/Math.PI,high=Math.asin(y)*180/Math.PI;assert.ok(Math.abs(yaw-row[0])<.01,'yaw '+yaw);assert.ok(high<row[1]&&high>row[1]-row[3],'high '+high);
- assert.equal(watching(),before+1);d.end();assert.equal(watching(),before,'nobody hangs it when the picture is down');assert.deepEqual(said,[]);
+ d.end();s.sky.vectors={};for(let i=0;i<3;i++)s.frame(1/30);assert.deepEqual(s.sky.vectors,{},'nobody hangs it when the picture is down');assert.deepEqual(said,[]);
 });

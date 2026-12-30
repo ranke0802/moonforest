@@ -46,7 +46,7 @@ export function verdict({eye,aim,fov=LENS_FOV,aspect,who,others,wall=null,boxes=
  const to=who.head??who;if(wall&&!wall(eye,to))out.push(['wall','']);for(const box of boxes)if(through(box,eye,to))out.push(['horse','']);
  return out;
 }
-function eyeOf(camera,f){const o=camera.radius*Math.sin(camera.beta);return {x:f.x+Math.cos(camera.alpha)*o,y:f.y+camera.radius*Math.cos(camera.beta),z:f.z+Math.sin(camera.alpha)*o};}
+export function eyeOf(camera,f){const o=camera.radius*Math.sin(camera.beta);return {x:f.x+Math.cos(camera.alpha)*o,y:f.y+camera.radius*Math.cos(camera.beta),z:f.z+Math.sin(camera.alpha)*o};}
 
 // ---- who stands where ----
 const keyOf=(quest,step)=>quest.id+'/'+step.id;
@@ -54,7 +54,7 @@ function present(content,key,map){const seen=new Set();return content.NPCS.filte
 export const stepsOf=content=>content.QUESTS.flatMap(quest=>quest.steps.map(step=>({quest,step,key:keyOf(quest,step)})));
 function companyAt(content,key){let row=null;const keys=stepsOf(content).map(one=>one.key),until=keys.indexOf(key);for(const one of content.PARTY??[]){const i=keys.indexOf(one.at);if(i>=0&&i<=until)row=one;}return row;}
 
-function stageOf({content,key,map,at,aspect,yaw=0,alpha=null}){
+export function stageOf({content,key,map,at,aspect,yaw=0,alpha=null}){
  setWorldCharacter(CHARACTER[map]);const nav=navOf(map),ground=groundOf(map),limit=limitOn(map),row=content.PARTY?companyAt(content,key):null,members=row?.members??['rika'],active=row?.active??members[0],mateId=members.find(id=>id!==active)??null;
  const tall=id=>id==='elena'?ELENA:id==='joachim'?JOACHIM:RIKA,player={position:{x:at.x,y:ground(at.x,at.z),z:at.z},rotation:{y:yaw}};
  const camera={alpha:alpha??Math.atan2(-Math.cos(yaw),-Math.sin(yaw)),beta:1.1,radius:9,lowerRadiusLimit:4,upperRadiusLimit:18,upperBetaLimit:1.5,minZ:.2,fov:LENS_FOV,getEngine:()=>({getRenderWidth:()=>1000*aspect,getRenderHeight:()=>1000})};
@@ -77,14 +77,14 @@ function lookAt(s,focus,name,aspect,seen=null,to=null,partner=to){
  const eye=eyeOf(s.camera,focus),all=s.bodies();if(!all.some(one=>one.name===name))return null;const who=all.find(one=>seen?one.id===seen:one.name===name&&(one.id==='hero'||one.id===partner))??all.find(one=>one.name===name);
  for(const one of all)one.listens=who.id==='hero'||who.id===s.mate?.id?one.id===to:one.id==='hero';return verdict({eye,aim:focus,aspect,who,others:all,wall:s.wall,boxes:s.horses});
 }
-const around=(p,radius,n=8,from=0)=>Array.from({length:n},(_,i)=>{const a=from+i/n*Math.PI*2;return {x:p.x+Math.sin(a)*radius,z:p.z+Math.cos(a)*radius};});
+export const around=(p,radius,n=8,from=0)=>Array.from({length:n},(_,i)=>{const a=from+i/n*Math.PI*2;return {x:p.x+Math.sin(a)*radius,z:p.z+Math.cos(a)*radius};});
 const PLAY={x:0,y:0,z:0};
 // The play's own camera behind the one who is played.
 function ownView(s){const p=s.player.position;PLAY.x=p.x;PLAY.y=p.y+1.35;PLAY.z=p.z;return PLAY;}
 
 // ---- gathered scenes ----
 const WARD={x:-4.6,z:-1.2};
-const STANDS={'E22/arrive':around({x:.4,z:46.8},2.6),'E22/alarm':around(WARD,1.4),'E25/cart':[...around({x:.2,z:65},2.5,6),{x:.2,z:65}],'E25/salt':[...around({x:.2,z:65},2.5,6),{x:.2,z:65}],'E30/bell':[{x:-3.7,z:-1.2},...around({x:-3.2,z:-1.2},1.2,6)],'E21/thanks':[...around({x:-81.8,z:-31.4},2.4,10)],'M14/home':[[.3,59.5],[.3,61.6],[-1.8,60.4],[2.4,58.6],[1.6,61.8],[-.6,57.6]].map(([x,z])=>({x,z}))};
+export const STANDS={'E22/arrive':around({x:.4,z:46.8},2.6),'E22/alarm':around(WARD,1.4),'E25/cart':[...around({x:.2,z:65},2.5,6),{x:.2,z:65}],'E25/salt':[...around({x:.2,z:65},2.5,6),{x:.2,z:65}],'E30/bell':[{x:-3.7,z:-1.2},...around({x:-3.2,z:-1.2},1.2,6)],'E21/thanks':[...around({x:-81.8,z:-31.4},2.4,10)],'M14/home':[[.3,59.5],[.3,61.6],[-1.8,60.4],[2.4,58.6],[1.6,61.8],[-.6,57.6]].map(([x,z])=>({x,z}))};
 export function gatheredRows(aspectName){
  const aspect=ASPECTS[aspectName],rows=[];
  for(const content of [ONE,TWO])for(const {step,key} of stepsOf(content)){

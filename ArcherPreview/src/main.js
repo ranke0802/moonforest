@@ -207,6 +207,9 @@ setupSummonPanel({openButton:!devControlsHidden()});
 const elements=new Map();
 const $ = selector => {if(!elements.has(selector))elements.set(selector,document.querySelector(selector));return elements.get(selector);};
 const text=(selector,value)=>{const node=$(selector);setText(node,tr(value));};
+// How long the picture of a start or an arrival waits for the new land (v03/look) at most, in milliseconds. It was 8000: on a first visit, with everything still to be fetched, the title came up with bare trunks on a bare green
+// ground (seen by the author, 2026-12-30).
+const LAND_WAIT=45000;
 const canvas = $('#viewport');
 const audio=new GameAudio(),actionAudio=new ActionAudio(audio);
 // 0.4: what the menu does not need stays off the line until the first map's files are here (?fast-later=0: everything at once, as before).
@@ -1560,7 +1563,7 @@ async function loadCharacter() {
     assertFrameHealthy();
     loadDiagnostics.finish();loadMark('load:first-frames');
     mapResourceInspector.captureReady();
-    if(world.villageStreaming)world.villageStreaming.active=true;await Promise.all([settleWorldBehindCover(),world.look?.settled(8000)]);assertFrameHealthy();
+    if(world.villageStreaming)world.villageStreaming.active=true;await Promise.all([settleWorldBehindCover(),world.look?.settled(LAND_WAIT)]);assertFrameHealthy();
     loadMark('load:complete');
     loadingView.reveal(loadingGeneration);showMinimap();
     if (!motionSpeedControls.isOpen()) canvas.focus({ preventScroll: true });
@@ -2615,7 +2618,7 @@ try {
       // 0.3: the arrival picture still covers the screen here, so the place's people, pets and camps are prepared on the
       // covered rule (8 ms slices, no frame waits). Until 2026-12-05 the cover was released when the map's own load
       // ended, and this stretch ran on the in-play rule (1.5 ms a frame): what did not fit in its 4 s was made in play.
-      {const releaseArrivalCover=world.v03?coverPreparation():null;try{await Promise.all([world.v03?.arrival?.(),world.look?.settled(8000)]);await settleWorldBehindCover(2500,true);}finally{releaseArrivalCover?.();}}
+      {const releaseArrivalCover=world.v03?coverPreparation():null;try{await Promise.all([world.v03?.arrival?.(),world.look?.settled(LAND_WAIT)]);await settleWorldBehindCover(2500,true);}finally{releaseArrivalCover?.();}}
       assertFrameHealthy();
       if(await world.riding?.finishTravel(position=>{
         const safe=safeRoadArrival(world,position,Math.max(.64,playerDimensions(actor).moveRadius),movementLimit);

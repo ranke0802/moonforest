@@ -46,6 +46,7 @@ import {ridingLabels} from './riding-locale.js';
 import {BASICS} from './chapter-progress.js';
 import {createTalkRoom} from './talk-room.js';
 import {createTalkShots} from './talk-shots.js';
+import {thingsOf} from './lens-things.js';
 import {speakingMs} from './typewriter.js';
 import {createHeroBlink} from './hero-blink.js';
 import {createSeasonTint} from './season-tint.js';
@@ -263,7 +264,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false,sparringTold=false,life=0; // life: one per start(), so a scene left at the title does not come back into the next
  const gather=createGather({api,cast,log:{step:()=>log.step()},stroll:member=>{if(api.world)stroll(member.npc,member.visual,api.world);},
   // The two of chapter 2, the horse and the wagon, as the camera of a talk has them (below).
-  mate:()=>withHer(),stand:spot=>told?.party?.beside?.(spot)??false,played:()=>told?.party?.active??null,solid:()=>solids(),heroHeight:()=>told?.party?.body?.(told.party.active)?.height??1.7});
+  mate:()=>withHer(),stand:spot=>told?.party?.beside?.(spot)??false,played:()=>told?.party?.active??null,solid:()=>solids(),things:(x,z)=>thingsOf(api.world,x,z),heroHeight:()=>told?.party?.body?.(told.party.active)?.height??1.7});
  // They get out of the rain (rain-shelter.js), as long as nobody else has them and no scene is told.
  const shelter=createRainShelter({api,cast,home:npc=>findFreeSpot(api.world?.navigation,npc),stroll:member=>{if(api.world)stroll(member.npc,member.visual,api.world);},others:(member,list,n,room)=>othersOf(member,list,n,room),asked:id=>log.isTarget(id)||errandMarks.has(id),
   taken:member=>{
@@ -277,7 +278,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // What stands there and is no part of the map's paths: the horse, and the wagon behind it. Two boxes, written again each time.
  const upright={x:0,z:0,yaw:0,wide:.95,back:2.1,ahead:2.1},solidRows=[],solids=()=>{const horse=horseThere();solidRows.length=0;if(!horse)return null;const yaw=horse.yaw;upright.x=horse.x-Math.sin(yaw)*3.55;upright.z=horse.z-Math.cos(yaw)*3.55;upright.yaw=yaw;solidRows.push(horse,upright);return solidRows;};
  const withHer=()=>{const id=told?.party?.companion?told.party.ally?.id:null;return id?{id,name:PLAYED[id],height:told.party.body?.(id)?.height??1.7}:null;};
- const shots=createTalkShots({api,people:bystanders,solid:solids,heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??api.getPlayer?.()?.metadata?.rikaNew?.face??RIKA_FACE,heroTop:()=>told?.party?.body?.(told.party.active)?.height??1.7,
+ const shots=createTalkShots({api,people:bystanders,solid:solids,things:(x,z)=>thingsOf(api.world,x,z),heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??api.getPlayer?.()?.metadata?.rikaNew?.face??RIKA_FACE,heroTop:()=>told?.party?.body?.(told.party.active)?.height??1.7,
   third:withHer,veil:(one,on)=>one.member?.visual.veil?.(on),stand:spot=>told?.party?.beside?.(spot)??false});
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
  const leaves=createSeasonTint();
