@@ -4,10 +4,11 @@ import {NullEngine,Scene,TransformNode,MeshBuilder} from '@babylonjs/core';
 import {mapNavigation,mapScenePlacements} from '../src/world.js';
 import {createAuthoredPlacementNavigation} from '../src/authored-placement-runtime.js';
 import {CaveFogOfWar,caveFogRootEnabled} from '../src/cave-fog-of-war.js';
-import {witchCaveHeight} from '../src/witch-cave-terrain.js';
+import {witchCaveHeight} from '../src/cave-terrain.js';
 import {caveCameraBlocked} from '../src/witch-cave-camera.js';
 import {setWorldCharacter} from '../src/world-limits.js';
 import {linksOf} from '../src/navigation.js';
+import {CAVE_NEW} from '../src/v03/cave-new/switch.js';
 import {applyDestroyed} from '../src/v03/destruction-world.js';
 import {DESTRUCTIBLES,CAVE_BREACH,createCaveBreachOccluder,getDestructible} from '../src/v03/data/destructibles.js';
 
@@ -65,8 +66,9 @@ test('both sides of the cave crosscut are walkable, the closed face detours, and
  for(const radius of [.34,.7]){
   assert.ok(world.navigation.free(a,radius));assert.ok(world.navigation.free(b,radius));
   assert.equal(world.navigation.segmentClear(a,b,radius),false);
-  const route=world.navigation.path(a,b,radius,55);
-  assert.ok(route.length>1,'closed face has a walking detour');
+  // November's wall shut a short cut: one can walk round it. In the new cave a ledge over the lake lies behind it, and nothing else leads there.
+  const route=world.navigation.path(a,b,radius,CAVE_NEW?74:55);
+  assert.equal(route.length>1,!CAVE_NEW,'closed face: a walking detour in the old cave, none in the new');
   assert.ok(Math.hypot(world.navigation.move(a,b,radius).x-b.x,world.navigation.move(a,b,radius).z-b.z)>1);
  }
  const samples=fog.stats.opaqueSamples;
@@ -131,7 +133,7 @@ test('two successive breaks, a save with only the second break, and a fresh visi
 });
 
 
-test('cave wall hits chip the contact point while preserving the original camera, sight and walking surfaces, including old saves',async t=>{
+test('cave wall hits chip the contact point while preserving the original camera, sight and walking surfaces, including old saves',{skip:CAVE_NEW&&'the new cave has no placed walls: its one rock is struck in tests/v04-cave-new.test.js'},async t=>{
  const world=visit('witch-cave'),base=world.navigation,flashes=[];
  const {createDestruction}=await import('../src/v03/destruction.js');
  const {caveRockFace}=await import('../src/v03/placed-destruction.js');

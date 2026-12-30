@@ -12,8 +12,10 @@ import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import '../src/babylon-side-effects.js';
 import {createGreatPlainsV03Terrain} from '../src/great-plains-terrain.js';
 import {createMonsterForestTerrain} from '../src/monster-forest-terrain.js';
-import {createWitchCaveTerrain} from '../src/witch-cave-terrain.js';
-import {CAVE_POOLS,CAVE_WATERFALLS,caveFlowRows} from '../src/witch-cave-layout.js';
+import {createWitchCaveTerrain} from '../src/cave-terrain.js';
+import {CAVE_POOLS,CAVE_WATERFALLS,caveFlowRows,caveSurface} from '../src/cave-layout.js';
+import {CAVE_NEW} from '../src/v03/cave-new/switch.js';
+import {lakeSheet,overLake} from '../src/v03/cave-new/lake.js';
 import {PLAINS_RIVER_FORDS,PLAINS_STREAM,plainsRoadDistance,plainsStreamDistance} from '../src/great-plains-layout-base.js';
 import PLAINS from '../src/generated/great-plains-placements.js';
 import {calm,DEEPEST,NEAR,paintRibbon,poolSheet,ribbonMesh,skinTile,streamFinder,streamLine,wetRuns} from '../src/v03/look/water-shape.js';
@@ -57,7 +59,15 @@ test('whoever steps in finds the water, and only there',()=>{
  const find=streamFinder([run],ground);assert.ok(find(80,10).deep>.3);assert.equal(find(60,10),null);assert.equal(find(0,0),null);const f=PLAINS_RIVER_FORDS[0];assert.ok(find(f.x,f.z).deep>.2);
 });
 test('pools end in the rock, falls end in their pool',()=>{
- const T=createWitchCaveTerrain(),h=(x,z)=>T.heightAt(x,z),sheet=poolSheet(CAVE_POOLS,h,{});let k=0,open=0;
+ const T=createWitchCaveTerrain(),h=(x,z)=>T.heightAt(x,z);
+ if(CAVE_NEW){// one lake there, of ellipses that run into one another, and one sheet over all of it: its rim (whatever edge belongs to one triangle only) must be hidden in the shore or in the rock, never hang in the open
+  const sheet=lakeSheet({}),P=sheet.positions,rim=new Map(),level=CAVE_POOLS[0].height;for(let t=0;t<sheet.indices.length;t+=3)for(let e=0;e<3;e++){const a=sheet.indices[t+e],b=sheet.indices[t+(e+1)%3],key=Math.min(a,b)+':'+Math.max(a,b);rim.set(key,(rim.get(key)??0)+1);}
+  let edges=0;for(const [key,times] of rim){if(times!==1)continue;edges++;for(const v of key.split(':').map(Number)){const x=P[v*3],z=P[v*3+2];assert.equal(P[v*3+1],level);assert.ok(h(x,z)>level-.01||caveSurface(x,z).distance>0,`the lake hangs in the open at ${x.toFixed(1)},${z.toFixed(1)}: ${(level-h(x,z)).toFixed(2)} m`);}}
+  assert.ok(edges>40);assert.ok(sheet.width<=512&&sheet.height<=512);assert.ok(sheet.uvs.every(v=>v>=0&&v<=1.02));assert.ok(sheet.points.some(p=>h(p.x,p.z)<p.y-.3));
+  for(const f of CAVE_WATERFALLS){const e=caveFlowRows(f).at(-1);assert.ok(overLake(e[0],e[2])||h(e[0],e[2])<=f.bottom+.02,f.id+' ends in its pool');}
+  return;
+ }
+ const sheet=poolSheet(CAVE_POOLS,h,{});let k=0,open=0;
  for(const p of CAVE_POOLS){k++;for(let i=0;i<=56;i++,k++){assert.equal(sheet.positions[k*3+1],p.height);if(h(sheet.positions[k*3],sheet.positions[k*3+2])<p.height-.01){open++;assert.ok(CAVE_WATERFALLS.some(f=>{const e=caveFlowRows(f).at(-1);return Math.hypot(e[0]-sheet.positions[k*3],e[2]-sheet.positions[k*3+2])<9;}),'an open rim away from any fall');}}}
  assert.ok(open<=3,'open rims: '+open);assert.ok(sheet.width<=512&&sheet.height<=512);assert.ok(sheet.uvs.every(v=>v>=0&&v<=1));assert.ok(sheet.points.every(p=>h(p.x,p.z)<p.y));
 });
@@ -97,7 +107,8 @@ for(const [mapId,terrain,placements] of [['great-plains',()=>plains,PLAINS],['vi
   const worn=count(scene);part.show(false);scene.render();part.update(1/60);assert.deepEqual(count(scene),worn);if(mapId==='great-plains'){assert.equal(s.river.isEnabled(false),true);assert.equal(part.mesh.isVisible,false);assert.equal(part.wet.mirrorOn,0);}if(mapId==='witch-cave')assert.ok(s.old.every(m=>m.isVisible));part.show(true);part.season?.('autumn');for(let k=0;k<4;k++){part.update(1/60);scene.render();}assert.deepEqual(count(scene),worn);
   assert.ok(part.cost().draws<=2);part.dispose();await new Promise(r=>setTimeout(r,5));scene.render();
   // the cave's own painted light is made once for the scene by whoever asks for it first (cave-painted-light-runtime.js); from the second visit on nothing may be added
-  if(i===0&&mapId==='witch-cave'){assert.equal(count(scene).textures,bare.textures+1);bare=count(scene);}
+  // (the new cave's rock brings its light with it, view.js: the water makes none)
+  if(i===0&&mapId==='witch-cave'){assert.equal(count(scene).textures,bare.textures+(CAVE_NEW?0:1));bare=count(scene);}
   assert.deepEqual(count(scene),bare,`visit ${i+1}`);assert.equal(s.river.isEnabled(false),true);assert.ok(s.old.every(m=>m.isVisible));
  }
  light.dispose();options.disposeLook();scene.dispose();s.engine.dispose();

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NullEngine,Scene,FreeCamera,Vector3} from '@babylonjs/core';
 import {CaveFogRuntime} from '../src/cave-fog-runtime.js';
-import {CAVE_ENTRY} from '../src/witch-cave-layout.js';
+import {CAVE_ENTRY} from '../src/cave-layout.js';
 import {createGuideWisp} from '../src/v03/guide-wisp.js';
 
 test('guide core follows its dust through cave visibility checks, including a return visit',t=>{

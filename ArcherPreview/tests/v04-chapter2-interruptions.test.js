@@ -8,6 +8,7 @@ import {STREAM} from '../src/v03/data/chapter2/stream.js';
 import {createChapter2,play,useFrameClock} from './helpers/chapter2-fixture.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
 import {ArenaNavigation} from '../src/navigation.js';
+import {MAP_PORTALS} from '../src/map-route.js';
 
 const quiet=t=>{const real=console.warn;console.warn=(...a)=>{if(!/unavailable|skipped/.test(String(a[0])))real(...a);};t.after(()=>{console.warn=real;});};
 const STEPS=elenaJournal('ko').QUESTS.flatMap(quest=>quest.steps.map(step=>({key:quest.id+'/'+step.id,step}))),MAPS=['village','great-plains','monster-forest','witch-cave'];
@@ -116,7 +117,7 @@ test('the wagon that has driven on leaves no unseen wall on the road',async t=>{
 test('Rika’s bout: out of the cave in the middle and back at its mouth, it begins again only at the altar',async t=>{
  const g=begin(t,{at:'E33/duel'}),bout=()=>g.stage.rival?.inspect().active===true;stand(g,29,-27);assert.ok(await g.until(bout,200));
  g.trip('monster-forest');await g.frames(20);assert.equal(g.stage.rival,null);
- g.trip('witch-cave');stand(g,-46,47);await g.frames(120);assert.equal(bout(),false);assert.equal(g.key(),'E33/duel');assert.equal(g.story.inspect().guide,'spot:duel');
+ const mouth=MAP_PORTALS['witch-cave'];g.trip('witch-cave');stand(g,mouth.x,mouth.z);await g.frames(120);assert.equal(bout(),false);assert.equal(g.key(),'E33/duel');assert.equal(g.story.inspect().guide,'spot:duel');
  assert.ok(await play(g));
 });
 test('the trip into the forest that could not begin is asked for again',async t=>{

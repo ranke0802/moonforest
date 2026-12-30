@@ -15,7 +15,7 @@ import {levelExperience} from '../src/v03/character-progression.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
 import {STAGE_SETS} from '../src/v03/data/chapter2/stage.js';
 import {caveCameraCeilingHeight,caveSafeCameraRadius,prepareCaveCameraField} from '../src/witch-cave-camera.js';
-import {createWitchCaveTerrain} from '../src/witch-cave-terrain.js';
+import {createWitchCaveTerrain} from '../src/cave-terrain.js';
 
 const quiet=t=>{const real=console.warn;console.warn=()=>{};t.after(()=>{console.warn=real;});};
 // The boss of chapter 1 as far as the played turn asks for it: a saint who rises, a fight whose cut lasts `cut` seconds.

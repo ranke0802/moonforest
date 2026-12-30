@@ -1,4 +1,4 @@
-// The witch's cave this page has, for everybody who asks where something is in it: the one of November (witch-cave-layout.js), or with ?cave=new the new one (v03/cave-new/places.js).
+// The witch's cave this page has, for everybody who asks where something is in it: the new one (v03/cave-new/places.js), or with ?cave=old the one of November (witch-cave-layout.js).
 // witch-cave-layout.js itself stays as it is, letter for letter: what was baked from it (collision, sight, camera, the witch's room) is checked against its very text.
 import * as november from './witch-cave-layout.js';
 import {laboratoryLegacySource as novemberLegacy} from './cave-laboratory-geometry.js';

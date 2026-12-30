@@ -1,5 +1,6 @@
 // The rock about a barred way stays (user 2026-12-28: "동굴 잠겨있는 길인데 가까이 다가가면 돌이 사라져서 갈 수 있을것처럼 보임"). The arch
 // the west gate hangs in was hidden whole as soon as the warrior stood in its box, which is mostly the way through it.
+import './helpers/november-cave.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

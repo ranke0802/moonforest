@@ -13,6 +13,8 @@ import {acquireFoeWeapon,mountEnemyWeapon} from '../src/v03/foe-weapons.js';
 import {CHAPTER_MONSTER_MODELS} from '../src/v03/chapter-monster-models.js';
 import {createChapterEnemyFactory} from '../src/v03/chapter-enemy-encounter.js';
 import {CHAPTER_CAMPS} from '../src/v03/chapter-wildlife.js';
+import {CAVE_NEW} from '../src/v03/cave-new/switch.js';
+import {CAVE_SPAWN} from '../src/map-route.js';
 
 async function readRig(scene,url){
   const raw=await fs.readFile(url), jsonLength=raw.readUInt32LE(12), doc=JSON.parse(raw.subarray(20,20+jsonLength));
@@ -79,8 +81,8 @@ test('a camp visit warms every camp kind, cave beasts included, nearest first, b
   const wildlife=createChapterWildlife({world,battle:{},getPlayer:()=>player,makeEnemies:warmer('foe'),makeBeasts:warmer('beast')});
   assert.deepEqual(await wildlife.prepare(),listed,'without a player: camp order');
   assert.deepEqual(calls,listed.map(kind=>[kind.startsWith('corrupted-')?'beast':'foe',kind]));
-  // The cave arrival of the 2026-11-30 record (-42,43): wolf 28.2 m, zombie 28.5 m, bear 61 m, ghoul 80 m.
-  calls.length=0;player={position:{x:-42,z:43}};
-  assert.deepEqual(await wildlife.prepare(),['corrupted-wolf','zombie','corrupted-bear','ghoul-warrior']);
+  // The cave arrival of the 2026-11-30 record (-42,43): wolf 28.2 m, zombie 28.5 m, bear 61 m, ghoul 80 m. In the new cave (37,45.6): zombie 43 m, bear 69 m, wolf 75 m, ghoul 97 m.
+  calls.length=0;player={position:{...CAVE_SPAWN}};assert.deepEqual(player.position,CAVE_NEW?{x:37,z:45.6}:{x:-42,z:43});
+  assert.deepEqual(await wildlife.prepare(),CAVE_NEW?['zombie','corrupted-bear','corrupted-wolf','ghoul-warrior']:['corrupted-wolf','zombie','corrupted-bear','ghoul-warrior']);
   world.mapId='village';assert.deepEqual(await wildlife.prepare(),[],'a stale visit does nothing');
 });
