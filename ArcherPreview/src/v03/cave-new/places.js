@@ -62,8 +62,8 @@ export const GATE=F({x:37.6,z:20,yaw:1.715-Math.PI,halfWidth:2.8,winch:F({...WIN
 export const BREACH=F({x:-3.6,z:26.5,yaw:0,width:5.6,depth:1.5,scale:.74});
 export const CLUES=F({/* it lies on the table by her bed (things.js TABLE), the lantern beside it: no stone slab here */'prayer-book':F({x:TABLE.x,z:TABLE.z,yaw:TABLE.yaw,lantern:F([.40,-.05]),lift:TABLE.h,small:.40}),chalice:F({x:-39.4,z:24.6,yaw:1.1,lantern:F([-1.1,-.4])}),'alchemy-journal':F({x:-34.2,z:-17.2,yaw:1.4,lantern:F([.45,-1.15])})});
 export const CHESTS=F([['entry-cache',30.8,43.4,1,1.9],['guard-stores',-6.6,37,2,2.8],['water-cache',-4.4,21.6,2,2.2],['laboratory-cache',-36.4,-25,3,.2618],['lower-stores',5.4,-3.4,3,.5],['sanctum-cache',46.3,-33,4,-1.8326],['reliquary',8.8,-38.4,5,1.35]].map(F));
-// (x, z and how each is at home: chapter-wildlife.js camp). The bear sleeps sitting against the great block by the wall of the hall, his face to the crystal: his back, .60 m behind him at the floor, touches it (measured on his own points at seven moments of his breath).
-const DEN=before(BOULDERS[1],.545);
+// (x, z and how each is at home: chapter-wildlife.js camp). The bear sleeps sitting against the great block by the wall of the hall, his face to the crystal. He is three metres tall in this game (bear-size.js): his back lies on the block (two centimetres, measured on his own points at seven moments of his breath), and the ring he needs around him to be let in at all (.896 m) is free.
+const DEN=before(BOULDERS[1],.725);
 export const CAMPS=F({'drowned-road':F([-4.6,33.6]),/* aside: whoever comes in sees the hall first, not them */'black-bear':F([+DEN[0].toFixed(3),+DEN[1].toFixed(3),F({yaw:BOULDERS[1].yaw,sleeps:true,near:6,home:.35})]),'ghoul-patrol':F([-34.6,-20]),'bridge-sentry':F([14.4,-.6]),'black-wolf':F([-30.4,13.2,F({stroll:3.6})])});
 export const SMALL_SUPPRESSOR=F({x:43,z:42.6,yaw:-1.05});
 export const DEPTHS=F({cliff:F({x:24.4,z:20.6,near:7}),refuge:F({x:-4,z:33,near:6.5}),lab:F({x:-35,z:-18,near:8.5}),hall:F({x:-32,z:19.8,near:8.5}),plaza:F({x:27,z:-.4,near:8}),altar:F({x:29,z:-28,near:11})});
