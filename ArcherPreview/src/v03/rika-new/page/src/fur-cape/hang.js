@@ -26,7 +26,8 @@ export const HANG=Object.freeze({
  beyond:.045,// so much farther out than the arm itself does the edge hang (m), between these angles from her front (deg)
  edge:[60,92],behind:16,// (and so many degrees behind an elbow that hangs beside her)
  hem:.05,// what is gathered behind the arm hangs down to so much above the hem of her back (m; it is cut that long: before her it lies double)
- stays:.4,// once out an arm stays so for that long at least (s)
+ late:[.05,.8],stays:.4,// once out an arm stays so for that long at least (s)
+ leap:1.35,// jumping and rolling too: so quickly does her neck rise or fall then (m/s)
  run:[2.0,2.8],// running both her arms work: the front halves lie back over her shoulders (m/s: off below the first, on above the second)
 });
 export function createHang(names,base,C,R,down,spec=HANG){
@@ -37,7 +38,7 @@ export function createHang(names,base,C,R,down,spec=HANG){
   const o=(((v*2+s)*n1+d)*K+7)*3;az[(v*2+s)*n1+d]=Math.atan2(G[o],G[o+2])/D;}
  for(let i=0;i<az.length;i++)if(i%n1){if(az[i]<az[i-1]+.5)az[i]=az[i-1]+.5;}
  const u=new Float64Array(3),l=new Float64Array(3),f=new Float64Array(3),o_=new Float64Array(3),pose={up:u,left:l,front:f,at:o_,upright:1,share:[null,null],high:new Float64Array(2),out:new Float64Array(2),/* where along each arm (0 shoulder, 1 elbow, 2 wrist, 3 knuckles) it comes out of the cape: 4 not at all */cut:new Float64Array([4,4]),follow:new Float64Array([1,1]),/* does this arm press against the cloth from within? */press:new Float64Array([1,1]),limb:new Float64Array(12),wrist:new Float64Array(6),arm:new Float64Array(24),chest:new Float64Array(9),shut:1,sheath:true,hilt:0};
- let known=false,step=0,speed=0,wasX=0,wasZ=0;const stays=new Float64Array(2),pace=new Float64Array(2),on=new Uint8Array(2),low=new Float64Array(6);
+ let known=false,step=0,speed=0,runs=0,leaps=0,wasX=0,wasY=0,wasZ=0;const swing=new Float64Array(6),stays=new Float64Array(2),pace=new Float64Array(2),on=new Uint8Array(2),low=new Float64Array(6);
  const tie=new Float64Array(C*R),sideU=new Float64Array(C*R),sideF=new Float64Array(C*R),Q=new Float64Array(9),B0=base.map(b=>Float64Array.from(b.chest)),A0=base.map(b=>Float64Array.from(b.arms));// (the last fall: her left hand on the hilt)
  const Y=new Float64Array((K+2)*3),T=new Float64Array(K+2),way=new Float64Array(24*3),wl=new Float64Array(24),ring=new Float64Array(n1*3),ringA=new Float64Array(n1),near=new Float64Array(n1*3);let nw=0;const put=(x,y,z)=>{const i=nw*3;way[i]=x;way[i+1]=y;way[i+2]=z;wl[nw]=nw?wl[nw-1]+sq((x-way[i-3])**2+(y-way[i-2])**2+(z-way[i-1])**2):0;nw++;};
  // a place on the ring, j columns from the front; m: a share of the way out from her neck line to it
@@ -45,13 +46,15 @@ export function createHang(names,base,C,R,down,spec=HANG){
  return {pose,tie,sideU,sideF,rest(){known=false;},
   // W: joints in the world (12 numbers each), M: bind -> world, neck: middle of the neck line; sheath: is one at her side? armed: has she the sword in her right hand?
   read(dt,W,M,neck,sheath=true,scale=1,armed=false){pose.upright=axesOf(M,chest,l,u,f);o_[0]=neck[0];o_[1]=neck[1];o_[2]=neck[2];armsOf(W,arms,M,chest,pose,scale);pose.sheath=sheath;const first=!known||!(dt>0),A=pose.arm;step=first?0:dt;
-   {const v=first?0:sq((neck[0]-wasX)**2+(neck[2]-wasZ)**2)/dt;speed=first?0:speed+(Math.min(v,9)-speed)*(1-Math.exp(-dt/.12));wasX=neck[0];wasZ=neck[2];}const apart=sq((A[6]-A[18])**2+(A[7]-A[19])**2+(A[8]-A[20])**2),{out}=pose;
+   {const v=first?0:sq((neck[0]-wasX)**2+(neck[2]-wasZ)**2)/dt;speed=first?0:speed+(Math.min(v,9)-speed)*(1-Math.exp(-dt/.12));const up=first?0:Math.abs(neck[1]-wasY)/dt;leaps=first?0:leaps+(Math.min(up,6)-leaps)*(1-Math.exp(-dt/.04));wasX=neck[0];wasY=neck[1];wasZ=neck[2];}const apart=sq((A[6]-A[18])**2+(A[7]-A[19])**2+(A[8]-A[20])**2),{out}=pose;runs=smooth(spec.run[0],spec.run[1],speed)*smooth(spec.grip[0],spec.grip[1],apart);/* (a step into a cut is quick too: running, her hands are apart) */
    for(let s=0;s<2;s++){const a=arms[s],g=s*12,q=s*3;for(let e=0;e<3;e++){pose.limb[s*6+e]=W[a[0]+e];pose.limb[s*6+3+e]=W[a[1]+e];pose.wrist[q+e]=W[a[2]+e];
       // (a hand that only swings by is not out: where it has been, taken together over a sixth of a second)
       const v=A[g+6+e];low[q+e]=first?v:low[q+e]+(v-low[q+e])*(1-Math.exp(-dt/.16));}
-    const y=low[q+1],z=low[q+2],x=A[g+6]*(s?1:-1);if(armed&&!s||x<spec.over[s*2]||armed&&apart<spec.grip[0]&&z>.085/* (not the hand that holds the sheath while the sword goes in) */||y>spec.raised[1]||z>spec.ahead[1]||speed>spec.run[1]){on[s]=1;stays[s]=first?0:spec.stays;}else if(first||(stays[s]-=dt)<=0&&x>spec.over[s*2+1]&&apart>spec.grip[1]&&y<spec.raised[0]&&z<spec.ahead[0]&&speed<spec.run[0])on[s]=0;
+    const y=low[q+1],z=low[q+2],x=A[g+6]*(s?1:-1);if(armed&&!s||x<spec.over[s*2]||armed&&apart<spec.grip[0]&&z>.085/* (not the hand that holds the sheath while the sword goes in) */||y>spec.raised[1]||z>spec.ahead[1]||speed>spec.run[1]||leaps>spec.leap||pose.upright<.6){on[s]=1;stays[s]=first?0:spec.stays;}else if(first||(stays[s]-=dt)<=0&&x>spec.over[s*2+1]&&apart>spec.grip[1]&&y<spec.raised[0]&&z<spec.ahead[0]&&speed<spec.run[0])on[s]=0;
     // there without a corner in its way, at any rate of pictures (a spring that does not swing over)
     if(first){out[s]=on[s];pace[s]=0;}else{const w=spec.pace,x=out[s]-on[s],e=Math.exp(-w*dt),b=pace[s]+w*x;out[s]=clamp(on[s]+(x+b*dt)*e,0,1);pace[s]=(pace[s]-w*b*dt)*e;}
+    // the upper arm as the cape's edge knows it: a moment late, and running not at all with every step
+    {const k=first?1:1-Math.exp(-dt/(spec.late[0]+(spec.late[1]-spec.late[0])*runs));for(let e=0;e<3;e++)swing[q+e]+=((A[g+3+e]-A[g+e])*(e||s?1:-1)-swing[q+e])*k;}
     pose.high[s]=0;}
    pose.hilt=sheath?1:0;known=true;pose.shut=1-smooth(.05,.45,Math.max(out[0],out[1]));return pose;},
   // H: where every place of the net is at home now (world); pin: where the held places are
@@ -59,16 +62,16 @@ export function createHang(names,base,C,R,down,spec=HANG){
    for(let s=0;s<2;s++){const sg=s?1:-1,g=s*12,v0=s&&p.sheath?1:0,vB=2,go=p.out[s],hb=s?p.hilt*(1-go):1/* (her right half: the fall over a hanging arm; the left one as it lies over the sheath) */,o0=(v0*2+s)*n1,oB=(vB*2+s)*n1;
     // her chest, from how it stood there to how it stands now
     const b=B0[hb>.5?vB:v0],a0=A0[hb>.5?vB:v0];for(let i=0;i<3;i++)for(let j=0;j<3;j++)Q[i*3+j]=b[i]*Zc[j]+b[3+i]*Zc[3+j]+b[6+i]*Zc[6+j];
-    const ax=A[g]*sg,ay=A[g+1],az_=A[g+2],ex=A[g+3]*sg-ax,ey=A[g+4]-ay,ez=A[g+5]-az_,len=sq(ex*ex+ey*ey+ez*ez)+1e-9;
+    const ax=A[g]*sg,ay=A[g+1],az_=A[g+2],ex=swing[s*3],ey=swing[s*3+1],ez=swing[s*3+2],len=sq(ex*ex+ey*ey+ez*ez)+1e-9;
     // how far the shoulder has come from where it was then: the yoke goes with it, but not far
     let mx,my,mz;{const x=a0[g],y=a0[g+1],z=a0[g+2];mx=ax-(x*Q[0]+y*Q[3]+z*Q[6])*sg;my=ay-(x*Q[1]+y*Q[4]+z*Q[7]);mz=az_-(x*Q[2]+y*Q[5]+z*Q[8]);const m=sq(mx*mx+my*my+mz*mz)+1e-9,k=m/(1+m/spec.rise)/m;mx*=k;my*=k;mz*=k;}
     // the upper arm as the cloth meets it: never inwards, never backwards; one that hangs leans outwards a little
-    let ux=ex/len,uy=ey/len,uz=ez/len;const elev=Math.asin(clamp(uy,-1,1))/D,sag=uy<0?-uy:0;{const w=.05,m=.30*sag*sag,x=ux-m;ux=m+(x+sq(x*x+w*w))*.5;uz=(uz+sq(uz*uz+w*w))*.5;const q=1/sq(ux*ux+uy*uy+uz*uz);ux*=q;uy*=q;uz*=q;}
+    let ux=ex/len,uy=ey/len,uz=ez/len;const elev=Math.asin(clamp(uy,-1,1))/D,rawUp=(A[g+4]-ay)/len,sag=uy<0?-uy:0;{const w=.05,m=.30*sag*sag,x=ux-m;ux=m+(x+sq(x*x+w*w))*.5;uz=(uz+sq(uz*uz+w*w))*.5;const q=1/sq(ux*ux+uy*uy+uz*uz);ux*=q;uy*=q;uz*=q;}
     const up_=smooth(-45,0,elev),tx=mix(spec.cross[0],spec.cross[1],up_),hl=1/sq(ux*ux+uz*uz+1e-6),nx=uz*hl,nz=-ux*hl;let px=-ux*uy,py=1-uy*uy,pz=-uz*uy;{const q=1/sq(px*px+py*py+pz*pz+1e-6);px*=q;py*=q;pz*=q;}
     const r0=spec.round,cx=ax+ux*tx,cy=ay+uy*tx,cz=az_+uz*tx;let edge=clamp(Math.atan2(cx+nx*(r0+spec.beyond),cz+nz*(r0+spec.beyond))/D,spec.edge[0],spec.edge[1]);
     // an arm that hangs low beside her: the edge falls behind its elbow
-    {const X=ax+ex,Z=az_+ez,a=Math.min(spec.edge[1]+14,Math.atan2(X,Z)/D+spec.behind),w=(1-smooth(-52,-30,elev))*smooth(.15,.21,sq(X*X+Z*Z));if(a>edge)edge+=(a-edge)*clamp(w,0,1);}
-    {const level=1-smooth(-28,-4,elev),back=smooth(100,118,Math.atan2(A[g+3]*sg,A[g+5])/D)*level;p.press[s]=Math.max((1-go)*level,back);/* (what of it presses from within has the cloth over it: it comes out on the forearm) */p.cut[s]=mix(4,mix(Math.max(.02,tx/len-.02),1.3,back),go);}/* (an arm held level or higher is above what hangs) */
+    {const k=runs,rx=(A[g+3]*sg-ax)*(1-k)+ex*k,ry=(A[g+4]-ay)*(1-k)+ey*k,rz=(A[g+5]-az_)*(1-k)+ez*k;for(let q=0;q<2;q++){const vx=q?rx:ex,vy=q?ry:ey,vz=q?rz:ez,X=ax+vx,Z=az_+vz,a=Math.min(spec.edge[1]+14,Math.atan2(X,Z)/D+spec.behind),w=(1-smooth(-.80,-.42,vy/len))*smooth(.15,.21,sq(X*X+Z*Z));if(a>edge)edge+=(a-edge)*w;}}
+    {const level=1-smooth(-.47,-.07,rawUp),back=smooth(100,118,Math.atan2(A[g+3]*sg,A[g+5])/D)*level;p.press[s]=Math.max((1-go)*level,back);/* (what of it presses from within has the cloth over it: it comes out on the forearm) */p.cut[s]=mix(4,mix(Math.max(.02,tx/len-.02),1.3,back),go);}/* (an arm held level or higher is above what hangs) */
     // the ring on which the yoke's lower edge lies (row `first` of the fall), and the one nearer to her neck
     for(let d=0;d<=h;d++){const o=((o0+d)*K)*3,oq=((oB+d)*K)*3,q=d*3,x=(G[o]+(G[oq]-G[o])*hb)*sg,y=G[o+1]+(G[oq+1]-G[o+1])*hb,z=G[o+2]+(G[oq+2]-G[o+2])*hb,w=smooth(3,9,d)*(1-smooth(13,18,d));ring[q]=(x*Q[0]+y*Q[3]+z*Q[6])*sg+mx*w;ring[q+1]=x*Q[1]+y*Q[4]+z*Q[7]+my*w;ring[q+2]=x*Q[2]+y*Q[5]+z*Q[8]+mz*w;ringA[d]=Math.atan2(ring[q],ring[q+2])/D;}
     const c1x=cx+px*r0,c1y=cy+py*r0,c1z=cz+pz*r0;let leave=3;{const a=Math.atan2(c1x,c1z)/D;while(leave<10&&ringA[leave+1]<a)leave++;leave=leave>=10?10:leave+clamp((a-ringA[leave])/(ringA[leave+1]-ringA[leave]+1e-6),0,1);}
