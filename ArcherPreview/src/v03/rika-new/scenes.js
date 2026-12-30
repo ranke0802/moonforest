@@ -33,7 +33,7 @@ export const KNEEL=Object.freeze([HIPS,['Hips','Spine',[1,.42,0],[1,1.10,0]],['S
  ...legs([-1,1.12,-.05],[0,-1,.02],[-1,1.12,.05],[0,-1,-.02]).map((r,i)=>i%2?r:[...r,[-1,1.26,i?.05:-.05]]),['LeftFoot','LeftToeBase',[-.10,-1,-.05]],['RightFoot','RightToeBase',[-.10,-1,.05]],
  ['LeftArm','LeftForeArm',[-1,.42,.20]],['RightArm','RightForeArm',[-1,.52,-.10]]]);
 // back: how far behind their place her hips go (over her, held down); hand: the left one's place on its thigh (SEAT); floor: where the right one stands on the ground [left, front of her knees], how high its wrist.
-export const FLOOR=Object.freeze({back:[0,.10],hand:[.56,.112,.014],fingers:[-.06,1,-.14],elbow:[[-.4,-.6,.8],[-.6,-.5,-.6]],prop:[-.17,.10,.100],over:[-.42,1,.20],flat:[.06,1,.22],reach:[.02,-.17,.14],behind:[.35,.75]});
+export const FLOOR=Object.freeze({back:[0,.10],hand:[.56,.112,.014],fingers:[-.06,1,-.14],elbow:[[-.4,-.6,.8],[-.6,-.5,-.6]],prop:[-.17,.10,.100],over:[-.42,1,.20],flat:[.06,1,.22],reach:[.02,-.17,.14],behind:[.35,.75],/* how far her right hand bends from its forearm: over her, on the ground */bend:[30,60]});
 
 // ---- both hands against the wagon, a foot before the other. Second: the hands over her shoulders.
 export const PUSH=Object.freeze([HIPS,['Hips','Spine',[1,.34,0],[1,.22,0]],['Spine','Spine1',[1,.38,0],[1,.22,0]],['Spine1','Spine2',[1,.42,0],[1,.24,0]],['Spine2','Neck',[1,.44,0],[1,.26,0]],CHEST,['Neck','Head',[1,.22,0],[1,.02,0]],['Head','HeadTop_End',[1,.02,0],[1,-.16,0]]]);
@@ -87,7 +87,7 @@ export function createScenes({rig,root,scene=root.getScene(),game,meshes=[],fit=
    for(let n=0;n<2;n++){p.read();for(let i=0;i<2;i++){const L=p.limbs[i?'RightUpLeg':'LeftUpLeg'],knee=hull.low(i?'RightKnee':'LeftKnee'),boot=hull.low(i?'RightBoot':'LeftBoot'),far=Math.abs(L.C.p.z-L.B.p.z)+.08;Quaternion.RotationAxisToRef(ACROSS,clamp((boot-knee)/far,-.4,.4)*-1,back);back.multiplyToRef(L.B.q,turned);p.set(L.B,turned.normalize());}}
    p.read();const low=Math.min(hull.low('LeftKnee'),hull.low('RightKnee'),hull.low('LeftBoot'),hull.low('RightBoot'));p.hipsTo(p.hips.p.x,p.hips.p.y+ground-low,p.hips.p.z);p.fresh(J('RightLeg'));
    const knee=J('RightLeg').p,F=FLOOR.prop,F0=FLOOR.reach;w.copyFromFloats(hx+F[0],ground+F[2]/size,knee.z+F[1]);spot.x+=F0[0];spot.y+=F0[1];spot.z+=F0[2];Vector3.LerpToRef(spot,w,pressed,spot);p.reach('RightArm',spot,dir(FLOOR.elbow[1],y));
-   for(let k=0;k<3;k++)way[k]=mix(FLOOR.over[k],FLOOR.flat[k],pressed);p.hand(1,dir(way,v),w.copyFromFloats(.5*(1-pressed),-1,.1*(1-pressed)));onThigh(0,FLOOR.hand,FLOOR.fingers,FLOOR.elbow[0]);
+   for(let k=0;k<3;k++)way[k]=mix(FLOOR.over[k],FLOOR.flat[k],pressed);p.elbow(1);p.hand(1,dir(way,v),w.copyFromFloats(.5*(1-pressed),-1,.1*(1-pressed)),1,mix(FLOOR.bend[0],FLOOR.bend[1],pressed));onThigh(0,FLOOR.hand,FLOOR.fingers,FLOOR.elbow[0]);
    skirt.hold=skirt.lap=ease(down*1.6);lapOf(LAP.kneel);floor.on=true;floor.y=ground;floor.behind=mix(FLOOR.behind[0],FLOOR.behind[1],pressed);},
   push(o){const size=root.scaling.y,ground=(o.a-root.position.y)/size,W=wagonAt(o.b),high=clamp((W[1]-1)/.9);p.lay(push,high);p.fresh(p.hips);const S=STANCE;p.hipsTo(0,ground+S.hips[0],S.hips[1]);walk(ground,size);
    const ahead=Math.min(S.far,(o.c-W[2])/size-S.palm-S.low*clamp((1.25-W[1])/.23));for(let i=0;i<2;i++){const m=i?-1:1;p.reach(i?'RightArm':'LeftArm',w.copyFromFloats(m*S.apart,ground+W[1]/size,ahead),dir(S.elbow[i],y));p.hand(i,v.copyFromFloats(m*.04,1,.30),x.copyFromFloats(0,-.12,1));}},

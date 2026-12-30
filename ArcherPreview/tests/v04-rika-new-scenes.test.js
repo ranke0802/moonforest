@@ -62,9 +62,10 @@ test('scenes: she sits, pushes, kneels, falls and is held in her own way',async 
   for(const side of ['Left','Right']){const arm=firstPersonArm(drawn,p.sword,display,side);assert.ok(faces(arm.parts.map(o=>o.mesh))>200,side+' forearm');arm.sync();for(const {mesh} of arm.parts)mesh.dispose();}
   const arms=createForgeArms(st.scene,drawn,{parent:display,reach:.48});assert.ok(arms&&faces(arms.meshes)>800);arms.hold('Right',.014);arms.hold('Left',.03,{open:true});
   for(const [side,x] of [['Right',-1],['Left',1]])arms.pose(side,new Vector3(x*.20,1.32,0),new Vector3(x*.10,1.02,.34),new Vector3(0,0,1),new Vector3(x,-.5,0));arms.skeleton.prepare(true);
-  // laid out corner by corner: an arm from the shoulder to the handle, nothing torn off
-  const M=arms.skeleton.getTransformMatrices(arms.meshes[0]);for(const mesh of arms.meshes){const P=mesh.getVerticesData('position'),I=mesh.getVerticesData('matricesIndices'),W=mesh.getVerticesData('matricesWeights');for(let i=0;i<P.length/3;i+=7){const at=[0,0,0];for(let k=0;k<4;k++){const w=W[i*4+k],o=I[i*4+k]*16;for(let c=0;c<3;c++)at[c]+=w*(P[i*3]*M[o+c]+P[i*3+1]*M[o+4+c]+P[i*3+2]*M[o+8+c]+M[o+12+c]);}
-    assert.ok(at.every(Number.isFinite)&&Math.abs(at[0])<.42&&at[1]>.80&&at[1]<1.55&&at[2]>-.25&&at[2]<.62,'a corner at '+at.map(v=>v.toFixed(2)));}}
+  // laid out corner by corner: every one lies round the arm's own line, shoulder, elbow, wrist, fingers (sleeve and thumb are 9 cm from it at most), nothing torn off
+  const M=arms.skeleton.getTransformMatrices(arms.meshes[0]),names=arms.skeleton.bones.map(bone=>bone.name),beside=(q,a,b)=>{const d=b.subtract(a),k=Math.max(0,Math.min(1,Vector3.Dot(q.subtract(a),d)/d.lengthSquared()));return Vector3.Distance(q,a.add(d.scale(k)));};
+  for(const mesh of arms.meshes){const P=mesh.getVerticesData('position'),I=mesh.getVerticesData('matricesIndices'),W=mesh.getVerticesData('matricesWeights');for(let i=0;i<P.length/3;i+=7){const at=[0,0,0];let most=0;for(let k=0;k<4;k++){const w=W[i*4+k],o=I[i*4+k]*16;if(w>W[i*4+most])most=k;for(let c=0;c<3;c++)at[c]+=w*(P[i*3]*M[o+c]+P[i*3+1]*M[o+4+c]+P[i*3+2]*M[o+8+c]+M[o+12+c]);}
+    const name=names[I[i*4+most]],arm=arms.parts[name.startsWith('Left')?'Left':'Right'],q=new Vector3(...at),far=Math.min(beside(q,arm.S,arm.E),beside(q,arm.E,arm.W),beside(q,arm.W,arm.W.add(arm.P.scale(.13*arm.scale))))/arm.scale;assert.ok(far<.10,name+': a corner '+far.toFixed(3)+' m off the arm, at '+at.map(v=>v.toFixed(2)));}}
   arms.dispose?.();display.dispose();
  });
  await t.test('she takes everything with her when she goes',()=>{p.played.dispose();assert.equal(p.actor.metadata.rikaNew,undefined);assert.ok(p.actor.metadata.saddleOffset,'and nothing else');});
