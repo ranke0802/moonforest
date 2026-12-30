@@ -77,3 +77,5 @@ export const OUTLETS=Object.freeze([
  Object.freeze({id:'mouth',a:Object.freeze([39.4,15.7,48.2]),b:Object.freeze([46.2,17.2,59.6]),wide:3.7,high:3.5,lean:.42,sky:'night'}),
  Object.freeze({id:'gap',a:Object.freeze([56.8,12.2,-27.6]),b:Object.freeze([61.4,14.6,-12.4]),wide:3.6,high:3.8,lean:-.50,sky:'dawn'}),
 ]);
+// The great crystals (light.js lights them, gems.js grows them, paint.js mirrors them): x, z, turn, size, radius on the ground, violet.
+export const STONES=Object.freeze([[-43.4,14.6,.3,3.2,2.3],[-45.2,24.2,.9,1.3,.8],[-20.6,21.4,2,1.1,.7],[-24.2,9.9,2.7,1.2,.7],[-18.4,17.6,.4,1,.6],[-36.4,8.6,1.2,.9,.6],[17.8,3.5,.6,.8,.5],[45.8,4.6,2,.8,.5],[-38,-25.6,1,.9,.6,true],[-26.4,-21.4,2,.7,.5,true]].map(Object.freeze));

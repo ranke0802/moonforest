@@ -67,7 +67,7 @@ export function create({kit,rig}){
    const inside=p=>Math.max(0,1-Math.hypot(p.x/.17,(p.z-.03)/.145))*(p.y<.12?1:0);let dev=Math.abs(a-was);if(dev>Math.PI)dev=2*Math.PI-dev;const cost=(Math.max(0,Math.abs(turn)-50)/22)**2+(Math.max(0,bend-14)/16)**2*.5+(1-Math.cos(a))*1.1+dev*dev*.35+(inside(c)+inside(m))*14+Math.max(0,c.y-.06)*14;if(cost<least){least=cost;best=a;}}
   let go=best-was;while(go>Math.PI)go-=2*Math.PI;while(go<-Math.PI)go+=2*Math.PI;const a=elbow.at?was+clamp(go*(1-Math.exp(-dt*26)),-16*D,16*D):best;elbow.at=pr.scale(Math.cos(a)).add(n.scale(Math.sin(a)));elbow.cost=least;h.at=elbow.at;return elbow.at;}
  // the left hand round the sheath's throat: palm to her side, thumb along it to the mouth
- function throat(h,m){const d=m.d,c=across(V(-1,0,0),d),F=Vector3.Cross(d,c).normalize(),q=basis(F,d).multiply(h.back).normalize();return {p:m.p.add(d.scale(-.080)).subtract(F.scale(h.size*.80)).subtract(c.scale(h.size*.35)),q,pole:V(.6,-.25,-1).normalize()};}
+ function throat(h,m){const d=m.d,c=across(m.z,d),F=Vector3.Cross(d,c).normalize(),q=basis(F,d).multiply(h.back).normalize();return {p:m.p.add(d.scale(-.080)).subtract(F.scale(h.size*.80)).subtract(c.scale(h.size*.35)),q,pole:V(.6,-.25,-1).normalize()};}
  // the arm to the hand's place; the upper arm turned so that the elbow folds as an elbow does, also when the arm is all but straight
  const known=createArmLimits({bones:rig.joints}).arms;for(const h of hands){const k=known.find(o=>o.i===h.i);h.k=k;h.own=inv(basis(k.u,across(k.to,k.u)));}
  function lay(h,to){kit.reach(h.s+'Arm',to.p,{pole:to.pole??null,keep:true});const S=h.a.p,E=h.b.p,W=h.c.p,u=E.subtract(S).normalize(),f=W.subtract(E).normalize(),bent=Math.acos(clamp(Vector3.Dot(u,f),-1,1));let fold=across(f,u);if(to.pole){const by=across(to.pole.scale(-1),W.subtract(S).normalize()),k=smooth(6*D,22*D,bent);fold=across(lerp(across(by,u),fold,k),u);}
@@ -131,7 +131,7 @@ export function create({kit,rig}){
   if(swivel.x>1e-3){B.q.copyFrom(Quaternion.RotationAxis(Y,-DRAW.swing*swivel.x).multiply(B.q).normalize());B.p.addInPlace(V(-.012,.008,.03).scale(swivel.x));}
   const swung=clearOf(B,dt,false)/* sheath-rest.js keeps it clear of thigh and skirt */;
   if(swung||swivel.x>1e-3||aside.x>1e-5||back.x>1e-5||Math.abs(sink.x)+Math.abs(sway.x)>1e-5){const how=B.q.multiply(inv(A.q));show(T.sheath,B.p,B.q);if(T.harness){const h=place(T.harness.n);show(T.harness,B.p.add(rot(h.p.subtract(A.p),how)),how.multiply(h.q).normalize());}}
-  const mouth={p:B.p,d:rot(Y,B.q).normalize()};
+  const mouth={p:B.p,d:rot(Y,B.q).normalize(),z:rot(V(0,0,1),B.q).normalize()};// (z: through the sheath, to her)
   // ---- the blade: in the sheath, `x` out of it; or free
   const seatS=G.s*(T.sword.seat??=1),len=(GUARD-TIP),scaleSeat=s.inSheath?1:Math.min(1,(blade.seat??G.s)/G.s);if(s.inSheath&&!(s.drawing==='draw'&&p>.6))blade.seat=G.s;void seatS;
   const full=len*(blade.seat??G.s)+DRAW.past,tube=x=>({p:mouth.p.add(mouth.d.scale(x-GUARD*(blade.seat??G.s))),q:B.q.clone()});let W=null,sz=null;
@@ -185,9 +185,9 @@ export function create({kit,rig}){
    if(to)lay(h,to);void shut;}
   // ---- left hand
   {const h=L;let to=null,shut=0;const th=throat(h,mouth);
-   if(kind==='draw'){const k=easeIn(0,DRAW.left);if(p<.80){to=k<1&&h.from?between(h.from,th,k):th;shut=smooth(.04,.16,p);h.let=false;}}
-   else if(kind==='ring'){const k=smooth(0,.045,t);to=k<1&&h.from?between(h.from,th,k):th;shut=k;if(t>DRAW.ring.out+.05){const r={p:W.p.add(rot(seen[0].p,W.q)),q:W.q.multiply(seen[0].q).normalize(),pole:eased(h,dt)},u=smooth(DRAW.ring.out+.05,DRAW.ring.out+DRAW.ring.fly,t);to=between(th,r,u);to.pole=lerp(th.pole,r.pole,u);shut=1-u;}}
-   else if(kind==='sheathe'){if(p<DRAW.leave){const k=easeIn(0,.16);to=k<1&&h.from?between(h.from,th,k):th;shut=smooth(.03,.2,p);h.let=false;}}
+   if(kind==='draw'){const k=easeIn(0,DRAW.left);if(p<.80){to=k<1&&h.from?between(h.from,th,k):th;shut=smooth(.04,.16,p);h.let=false;s.palm=k;}}
+   else if(kind==='ring'){const k=smooth(0,.045,t);to=k<1&&h.from?between(h.from,th,k):th;shut=s.palm=k;if(t>DRAW.ring.out+.05){const r={p:W.p.add(rot(seen[0].p,W.q)),q:W.q.multiply(seen[0].q).normalize(),pole:eased(h,dt)},u=smooth(DRAW.ring.out+.05,DRAW.ring.out+DRAW.ring.fly,t);to=between(th,r,u);to.pole=lerp(th.pole,r.pole,u);shut=s.palm=1-u;}}
+   else if(kind==='sheathe'){if(p<DRAW.leave){const k=easeIn(0,.16);to=k<1&&h.from?between(h.from,th,k):th;shut=smooth(.03,.2,p);h.let=false;s.palm=k;}}
    else if(s.ring&&!s.inSheath&&blade.sinceFree<.5)to={p:W.p.add(rot(seen[0].p,W.q)),q:W.q.multiply(seen[0].q).normalize(),pole:eased(h,dt)};
    if(to)lay(h,to);wrap(h,shut);}
  }

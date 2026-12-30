@@ -1,9 +1,8 @@
 // The mana stones as crystals that have grown: every one six-sided with sides of its own width, drawn out from one root, its end cut by six slanting faces that meet beside the middle; the great
-// ones stand, the small ones lean away from them and crowd round the foot. The same everywhere: STONES (light.js) says where the great ones are, BARS (plan.js) where they shut a way, and
+// ones stand, the small ones lean away from them and crowd round the foot. The same everywhere: STONES (plan.js) says where the great ones are, BARS (plan.js) where they shut a way, and
 // growth on the walls of their hall is found here from the rock itself. No engine here: sums only.
 // What a point carries: gem rgb = its colour (linear), a = how far from root to point (0..1); edge = how near the ridges of its own face (x,y,z: 1 at a corner, for thin bright lines), w = seed
-import {STONES} from './light.js';
-import {BARS,ROOMS} from './plan.js';
+import {BARS,ROOMS,STONES} from './plan.js';
 import {fields,at} from './fields.js';
 import {columnAt,rockAt,noise} from './rock.js';
 import {VESSELS} from './things.js';

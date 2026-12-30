@@ -6,12 +6,30 @@
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {D,X,Y,Z,Vector3,Quaternion,clamp,glide} from './kit.js';
 export const STANCE=Object.freeze({
- back:48*D,              // chest against pelvis, about the upright
+ back:34*D,              // chest against pelvis, about the upright
  out:[-5*D,40*D],        // a knee against the pelvis: inwards, outwards
  foot:36*D,              // the most a foot is turned on its ball for it
  k:13,on:8,off:12,
  share:[.64,.30],
  in:15});                // when the ring of guards takes her out of a run or a draw the borrowed legs are somewhere else in one frame (18 cm): they go there from where they were, this fast (1/s)      // how much of the pelvis' turn is still in the low and the middle back
+// How she turns to the hilt (author, 12-30, a guard seen from above: "사람 어깨가 이렇게 될 순 없지 않나?"). The borrowed trunk looked ahead and let the arms do the reaching: in the left Ochs her right upper arm lay 61 degrees
+// across her chest, before her chin. A body turns its CHEST to the side the hilt is on: the shoulder that has the longer way comes ahead with the ribs, the collar bone goes only a little. Here, in each guard, how far more
+// the chest turns about the spine's own line (degrees, to her left +), how far its shoulders are set level again (a share of their slant), and how far beside the game's place the hilt is shown (metres: to her left, up, ahead).
+// The back shares the turn, the pelvis goes along as soon as the chest would be farther round than `back`, head and eyes stay where they were, the hands stay on the hilt and the sword where it is in the world.
+export const TURN=Object.freeze({
+ vom_tag:{chest:-18,hilt:[0,-.15,.02],left:[-.2,-1,.6],right:[-.6,-1,-.1]},
+ ochs_left:{chest:30,hilt:[.02,-.03,.02],left:[.75,-.57,-.33],right:[.39,-.92,.04]},
+ ochs_right:{chest:-3,hilt:[-.01,-.04,.03],left:[-.3,-.9,.3],right:[-.75,-.57,-.33]},
+ pflug_left:{chest:2,hilt:[-.01,.018,.004],left:[.12,-.25,-.95],right:[-.7,-.69,.2]},
+ pflug_right:{chest:8,level:.3,hilt:[.01,.005,.015],left:[.69,-.72,-.05],right:[-.8,-.5,-.35]},
+ zwerch_left:{chest:13,level:.4,hilt:[.018,.02,.08],left:[.24,-.95,-.21],right:[.58,-.34,-.74]},
+ zwerch_right:{chest:-2,level:.45,hilt:[-.02,.045,.01],left:[.21,-.55,.81],right:[.73,-.58,.35]},
+ zwerch_hub:{chest:44,hilt:[-.01,.03,.14],left:[1,-.3,.2],right:[-.9,-.5,0]},
+ // in a thrust, until `till` (s), she stands as the borrowed movement has her: the elbows' laid ways (grasp-table.js) were made for that chest, and with the right shoulder brought ahead the left elbow went 7 cm into her side
+ thrust:{k:22,till:.34},
+ vomTag:1,               // ONE NUMBER: 1 = vom Tag with the hilt at her right shoulder (30 Dec, shoulder), 0 = as it was before, the hilt up beside her head (the author has not chosen yet; rig.vomTag asks for it while the page runs)
+ k:12,                   // how fast she goes from one guard's turn to the next (1/s; no corner)
+ share:[.30,.36,.34]});  // of the turn: low back, middle back, under the ribs
 export function create({kit,rig}){
  const J=kit.J,inv=q=>Quaternion.Inverse(q),about=a=>Quaternion.RotationAxis(Y,a),hips=J('Hips'),low=J('Spine'),mid=J('Spine1'),chest=J('Spine2'),ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
  const yaw=(j,axis=Z)=>{const v=axis.clone().applyRotationQuaternionInPlace(inv(j.restQ)).applyRotationQuaternionInPlace(j.q);return Math.atan2(v.x,v.z);},wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -43,13 +61,33 @@ export function create({kit,rig}){
   for(const o of things){const n=o.n;if(!n.parent||!n.isEnabled())continue;line(n);n.rotationQuaternion??=Quaternion.FromEulerVector(n.rotation);if(!o.on){o.p.copyFrom(n.position);o.q.copyFrom(n.rotationQuaternion);}o.up=n.parent;o.on=true;goes.push([n,n.getAbsolutePosition().subtract(at).applyRotationQuaternionInPlace(turn).addInPlace(at),turn.multiply(n.absoluteRotationQuaternion)]);}
   for(const [n,p,q] of goes){line(n.parent);n.position.copyFrom(Vector3.TransformCoordinates(p,Matrix.Invert(n.parent.getWorldMatrix())));n.rotationQuaternion.copyFrom(inv(n.parent.absoluteRotationQuaternion).multiply(q).normalize());n.markAsDirty();n.computeWorldMatrix(true);}}
  function leave(){for(const o of [...things??[],...blade?[blade]:[]])if(o.on){o.on=false;if(o.n.parent!==o.up)continue;o.n.position.copyFrom(o.p);o.n.rotationQuaternion.copyFrom(o.q);o.n.markAsDirty();}}
- const api={info,leave,rest(){leave();w=0;for(const o of legs)o.turn.set(0);was.on=was.ring=false;was.t=9;},
+ // ---- the chest to the side of the hilt. What of it others must know (sword-hold.js: the sword stays where it is in the world): L: the chest as it was = the chest as it is * L; d: where its joint was, seen from it; by: the hilt beside the game's place, seen from the old chest
+ const neck=J('Neck'),head=J('Head'),arms=['Left','Right'].map(s=>({s,S:J(s+'Arm'),E:J(s+'ForeArm'),W:J(s+'Hand')})),back3=[low,mid,chest],sum=[TURN.share[0],TURN.share[0]+TURN.share[1],1],ways=[...Array(15)].map(()=>({x:0,v:0,set(n){this.x=n;this.v=0;},to(want,dt,k){const d=this.x-want,m=(this.v+k*d)*dt,E=Math.exp(-k*dt);this.v=(this.v-k*m)*E;return this.x=want+(d+m)*E;}})),still=Object.freeze({}),still3=Object.freeze([0,0,0]),told=rig.trunk={on:false,L:new Quaternion(),d:new Vector3(),by:new Vector3()};
+ function toHilt(dt,s,e){
+  const thrusts=s.strikeT!=null&&s.strikeT<=(s.guardT??9)&&s.strikeT<TURN.thrust.till,T=thrusts?TURN.thrust:s.guard==='vom_tag'&&!(rig.vomTag??TURN.vomTag)?still:TURN[s.guard]??still,k=T.k??TURN.k,h=T.hilt??still3,now=T.range?yaw(chest)/D:0,to=(g,v)=>g.to(v,dt,k),
+   [a,lv,x,y,z]=[(T.range?clamp(now,...T.range)-now:T.chest??0)*D,T.level??0,...h].map((v,i)=>to(ways[i],v)*e),
+   // (where an elbow is to stand: a way from the line shoulder-hand, model space; it keeps the last one while it lets go of it)
+   elbows=['left','right'].map((n,i)=>{const t=T[n],g=n=>ways[5+i*4+n],w=to(g(0),t?1:0)*e;if(t&&g(0).x<.02&&!(dt>0&&g(0).x>0))for(let n=0;n<3;n++)g(n+1).set(t[n]);return {w,v:new Vector3(...[1,2,3].map(n=>t?to(g(n),t[n-1]):g(n).x))};});
+  const rolls=[0,1].map(i=>to(ways[13+i],T.roll?.[i]??0)*e*D),hilt=s.hilt?.t;
+  told.on=Math.abs(a)>1e-4||lv>1e-3||Math.abs(x)+Math.abs(y)+Math.abs(z)>1e-5||elbows.some(o=>o.w>1e-3);info.turned=a/D;if(!told.on)return;
+  const C=chest.p.clone(),q0=chest.q.clone(),eyes=head.q.clone(),n0=neck.q.clone(),axis=neck.p.subtract(low.p).normalize(),had=back3.map(j=>j.q.clone()),hands=arms.map(o=>({W:o.W.p.clone(),q:o.W.q.clone(),side:o.E.p.subtract(o.S.p)})),by=new Vector3(x,y,z);
+  // about the line from the low back to the neck; then the shoulders nearer to level
+  const turn=Quaternion.RotationAxis(axis,a).multiply(q0),left=X.clone().applyRotationQuaternionInPlace(inv(chest.restQ)).applyRotationQuaternionInPlace(turn),ahead=Vector3.Cross(left,Y).normalize(),slant=Math.asin(clamp(left.y,-1,1))*lv;
+  back3.forEach((j,i)=>kit.set(j,Quaternion.RotationAxis(ahead,-slant*sum[i]).multiply(Quaternion.RotationAxis(axis,a*sum[i])).multiply(had[i]).normalize()));
+  // her eyes stay on what is ahead, the neck takes half
+  const all=chest.q.multiply(inv(q0)).normalize();kit.set(neck,Quaternion.Slerp(n0,all.multiply(n0),.5).normalize());kit.set(head,eyes);kit.read();
+  // the hands stay on the hilt, the elbows go along with the chest
+  arms.forEach((o,i)=>{const n=hands[i],W=n.W.add(by),d=W.subtract(o.S.p).normalize(),{w,v}=elbows[i];let pole=across0(n.side.applyRotationQuaternionInPlace(all),d);if(w>1e-3)pole=Vector3.Lerp(pole,across0(v,d),w);kit.reach(o.s+'Arm',W,{pole,keep:false});kit.set(o.W,hilt&&Math.abs(rolls[i])>1e-3?Quaternion.RotationAxis(hilt,rolls[i]).multiply(n.q).normalize():n.q);kit.read();});
+  const un=inv(chest.q);un.multiplyToRef(q0,told.L);C.subtractToRef(chest.p,told.d);told.d.applyRotationQuaternionInPlace(un);told.by.copyFrom(by).applyRotationQuaternionInPlace(chest.restQ.multiply(inv(q0)));
+ }
+ const api={info,leave,rest(){leave();w=0;told.on=false;for(const g of ways)g.set(0);for(const o of legs)o.turn.set(0);was.on=was.ring=false;was.t=9;},
   update(dt,s){kit.read();comeIn(dt,s);api.turn(dt,s);note(dt);},
   turn(dt,s){
-   const on=s.ring&&!s.tube&&!s.airborne&&s.rollT==null&&s.attackT==null;/* (while the blade is still in the sheath her hips stay with it) */w+=((on?1:0)-w)*(1-Math.exp(-dt*(on?STANCE.on:STANCE.off)));if(w<.004){w=0;for(const o of legs)o.turn.set(0);return;}
+   const on=s.ring&&!s.tube&&!s.airborne&&s.rollT==null&&s.attackT==null;/* (while the blade is still in the sheath her hips stay with it) */w+=((on?1:0)-w)*(1-Math.exp(-dt*(on?STANCE.on:STANCE.off)));if(w<.004){w=0;told.on=false;for(const g of ways)g.set(0);for(const o of legs)o.turn.set(0);return;}
    kit.read();// (all seen from the borrowed hips: in the whirl from side to side everything spins, and nothing of it is to be late)
+   toHilt(dt,s,ease(w));
    const S=STANCE,h=yaw(hips),c=wrap(yaw(chest)-h),f=legs.map(o=>wrap(yaw(o.f)-h)),want=clamp((f[0]+f[1])/2,c-S.back,c+S.back);if(!info.on)aim.set(0);info.on=true;
-   const e=ease(w),turn=aim.to(want,dt)*e;info.turn=turn/D;info.chest=c/D;
+   const e=ease(w),turn=clamp(aim.to(want,dt),c-S.back-D,c+S.back+D)*e;info.turn=turn/D;info.chest=c/D;
    const feet=legs.map((o,i)=>{const out=wrap(f[i]-turn)*o.out,by=o.turn.to(clamp(out>S.out[1]?S.out[1]-out:out<S.out[0]?S.out[0]-out:0,-S.foot,S.foot)*o.out,dt)*e,q=about(by),b=o.t.p.clone();info[o.s]=[out/D,by/D];
     return {p:o.f.p.subtract(b).applyRotationQuaternionInPlace(q).addInPlace(b),q:q.multiply(o.f.q).normalize(),t:q.multiply(o.t.q).normalize(),yaw:h+f[i]+by,knee:o.k.p.subtract(o.u.p.add(o.f.p).scaleInPlace(.5))};});
    const at=hips.p.clone(),C=chest.p.clone(),qc=chest.q.clone(),q0=low.q.clone(),q1=mid.q.clone();

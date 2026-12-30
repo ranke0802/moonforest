@@ -3,14 +3,14 @@
 // on the same places: LIGHTS.
 //  kind   shaft: a beam from `from` to `to`; stone: a glowing mana stone; candle, lantern: a flame; door: the sky at a way out; glow: the air of a room
 //  color  linear 0..1        power  how strong at one metre       reach  metres after which it is gone
-import {FIXED,HOLES} from './plan.js';
+import {FIXED,HOLES,STONES} from './plan.js';
 import {fields,at} from './fields.js';
 import {wallGrowths} from './gems.js';
 const C=Object.freeze({moon:[.72,.82,1],night:[.46,.56,.84],air:[.50,.58,.78],mana:[.16,.76,.84],violet:[.60,.28,.95],flame:[1,.58,.24],dawn:[1,.62,.44]});
 const light=(id,kind,x,y,z,color,power,reach,more={})=>Object.freeze({id,kind,x,y,z,color,power,reach,...more});
 export const LANTERNS=Object.freeze([[33.2,33.6],[11.6,25.6],[-10.4,28.2],[-38.6,-2.6],[-18.4,-25],[2.2,-15.2],[21.4,-2.9],[36.6,-2.9],[44.6,15.8],[-3.6,-27.4,.55],[-11.2,-34.2,.42],[-24.4,29.6]].map(Object.freeze));
 // Mana stones: x, z, yaw, size, radius of the body, violet.
-export const STONES=Object.freeze([[-43.4,14.6,.3,3.2,2.3],[-45.2,24.2,.9,1.3,.8],[-20.6,21.4,2,1.1,.7],[-24.2,9.9,2.7,1.2,.7],[-18.4,17.6,.4,1,.6],[-36.4,8.6,1.2,.9,.6],[17.8,3.5,.6,.8,.5],[45.8,4.6,2,.8,.5],[-38,-25.6,1,.9,.6,true],[-26.4,-21.4,2,.7,.5,true]].map(Object.freeze));
+export {STONES};
 let list=null;
 export function lights(){
  if(list)return list;const g=fields(),h=(x,z)=>at(g.height,x,z),moon=HOLES[0],faint=HOLES[1];
