@@ -19,6 +19,8 @@ import {villageTravelLimit} from '../../src/map-travel.js';
 import {SOLO} from '../../src/v03/party/stage-lens.js';
 import {STAGE_SETS} from '../../src/v03/data/chapter2/stage.js';
 import {CHARACTER,createChapter2,play,useFrameClock} from './chapter2-fixture.js';
+import {sceneryOf} from './lens-scenery.js';
+import {mapScenePlacements} from './lens-places.js';
 
 export const TWO=elenaJournal('ko'),LENS_FOV=.65;
 // Held upright the phone shows the card that asks to turn it (orientation-gate.js): there is no such picture.
@@ -135,12 +137,22 @@ export function talkRows(aspectName,{ways=8,far=1.8}={}){
 }
 
 // ---- told sets, played from the chapter's first line to its last ----
+// Under the roofs of the clinic and the ward the walking map above is no judge: it is the village without them (village-works.js), with the oak that stood there until they were built, and with none of their walls. There
+// what is asked is what the lens meets: the way from it to the face against the real shapes of the place (lens-scenery.js), all but what the set puts away for its scene (`hide`).
+const ROOMS=new Set(['clinic','ward']),built=new Map();
+/** (eye, face) → true: nothing solid between them. null: this set stands under no roof of the two. */
+export async function roomView(name){
+ const set=STAGE_SETS[name];if(!ROOMS.has(set?.needs))return null;
+ if(!built.has(set.needs))built.set(set.needs,(async()=>sceneryOf('village',await mapScenePlacements('village'),[{x:set.at.x,z:set.at.z}],{reach:16}))());
+ const things=(await built.get(set.needs)).list.filter(one=>!set.hide?.includes(one.id));return (a,b)=>!things.some(one=>one.meets(a.x,a.y,a.z,b.x,b.y,b.z));
+}
 const ROLE={엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r',약초사:'n',비비앙:'v','꼬마 훈련병':'g'},/* pray: her face from right above as she lies; a stand-in body has no lying head to look for (it was looked at in the picture) */THINGS=new Set(['boots','palms','him','stoneLow','device','hands','pray']),LOW=new Set(['lying','lyingWake','lyingPray','lyingHear','abed','abedWake']);
 // A figure of the village keeps no head of a pose here: how high it is as the picture has her (metres over her ground). voice: the one who is heard is not there yet, the picture is of her who hears it.
 const KNEELS={vassal:.80,vKnee:1.00},HEARS={voice:'e'};
 // every: also the lines nobody says; then it is of whoever of the set is nearest to the lens (rows {told:true}; lens-told.js).
 export async function toldRows(name,{from=null,every=false}={}){
  const aspect=ASPECTS[name];
+ const views=new Map();for(const id of Object.keys(STAGE_SETS))views.set(id,await roomView(id));
  const warn=console.warn;console.warn=()=>{};const restore=useFrameClock(),rows=[],visual=new Map(TWO.NPCS.map(npc=>[npc.id,npc.visual]));let g=null;
  try{
   g=createChapter2({at:from,member:id=>({height:ACTOR_VISUALS[visual.get(id)]?.height??1.7})});
@@ -157,7 +169,7 @@ export async function toldRows(name,{from=null,every=false}={}){
    if(!speaker){if(!every)return;const {eye,aim}=now.lens,deep=one=>(one.head.x-eye.x)*(aim.x-eye.x)+(one.head.y-eye.y)*(aim.y-eye.y)+(one.head.z-eye.z)*(aim.z-eye.z),who=all.filter(one=>!one.veiled&&deep(one)>0).sort((a,b)=>deep(a)-deep(b))[0];if(who)rows.push({part:'무대',told:true,scene:id,key:g.key(),line:index,who:line.who||'-',camera:now.set+'/'+now.cam,aspect:name,away:true,pic:pictureOf(now,who,all),wrong:[]});return;}
    // The face of the one who listens, a hand, a thing: then it is that one who must be seen.
    const heard=HEARS[now.cam]??SOLO[now.cam],seen=heard&&heard!==role?heard:null,away=!!seen||THINGS.has(now.cam),who=seen?all.find(one=>one.id===seen)??speaker:speaker;for(const one of all)one.listens=one!==who&&(who.look===one.id||one.look===who.id);if(THINGS.has(now.cam)){rows.push({part:'무대',scene:id,key:g.key(),line:index,who:line.who,camera:now.set+'/'+now.cam,aspect:name,away,wrong:[]});return;}
-   const nav=navOf(g.state.mapId),wall=now.set==='tower'?null:(a,b)=>nav?.segmentClear?.({x:a.x,y:0,z:a.z},{x:b.x,y:0,z:b.z},.02,true)!==false;
+   const nav=navOf(g.state.mapId),wall=now.set==='tower'?null:views.get(now.set)??((a,b)=>nav?.segmentClear?.({x:a.x,y:0,z:a.z},{x:b.x,y:0,z:b.z},.02,true)!==false);
    rows.push({part:'무대',scene:id,key:g.key(),line:index,who:line.who,camera:now.set+'/'+now.cam,aspect:name,away,/* the picture itself, for lens-told.js */pic:pictureOf(now,who,all),wrong:verdict({eye:now.lens.eye,aim:now.lens.aim,aspect,who,others:all,wall})});
   };
   for(let i=0;i<200&&g.key()!=='#end';i++)if(!await play(g,g.step,{onLine}))throw new Error('stuck at '+g.key());
