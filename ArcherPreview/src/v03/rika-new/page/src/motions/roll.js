@@ -19,6 +19,9 @@ export const ROLL=Object.freeze({
  stance:[[-.012,-.034],[-.182,-.174]],toes:[2*D,-8*D],// where her feet stand when she is at ease again: to her left, ahead
  // the arms as they come round the knees (upper arm, forearm, hand, each in its parent's space): they go there from the ground by the shortest way, whatever the knees do meanwhile
  tuck:[[[-.0148,.349,-.5709,.7431],[.0579,.0318,-.3671,.9278],[0,0,0,1]],[[-.224,-.4672,-.1866,.8347],[.2404,.4769,-.282,.797],[.009,.5774,-.0053,.8164]]].map(a=>a.map(q=>new Quaternion(...q).normalize())),
+ knees:[.385,.48,.066,.062],// from here to there her thighs come together: a knee no farther out than this from her middle (the clip has them a hand and a half apart while her back is down)
+ rise:-.04,// getting up she keeps her knees together: so far outwards (of one) they point, with her feet a hand and a half apart
+ apart:12*D,// on her back her left thigh is drawn up by so much more than the middle of both, her right one by so much less: one knee before the other, two legs from every side
  hands:[[.30,.40],[-.16,.40]],// where the palms go down, seen from her at u .425
 });
 export function create({kit,rig,skirt=()=>null}){
@@ -44,7 +47,7 @@ export function create({kit,rig,skirt=()=>null}){
  const away=(l,to)=>{const A=l.a.p,m2=l.la*l.la+l.lb*l.lb+2*l.la*l.lb*Math.cos(106*D),h=to.y-A.y,r=Math.hypot(to.x-A.x,to.z-A.z),want=Math.sqrt(Math.max(0,m2-h*h));if(r>=want)return to;const x=(to.x-A.x)+l.sg*.05,z=to.z-A.z+.03,n=Math.hypot(x,z)||1;to.x=A.x+x/n*want;to.z=A.z+z/n*want;return to;};
  const flat=(l,yaw)=>about(Y,yaw).multiply(l.c.restQ);
  const low=l=>Math.min(...l.pts.map(p=>turned(p,l.c.q).y+l.c.p.y));
- const heading=l=>{const f=turned(l.pts[1].subtract(l.pts[0]),l.c.q);return Math.atan2(f.x,f.z);};
+ const heading=l=>{const f=turned(l.pts[1].subtract(l.pts[0]),l.c.q);return Math.atan2(f.x,f.z);},lies=l=>{const f=turned(l.pts[1].subtract(l.pts[0]),l.c.q);return smooth(.25,.6,Math.hypot(f.x,f.z)/(f.length()||1));};/* (a foot that points straight down has no heading) */
  // ---- where she stands in the world
  let root=null,saddle=null,anchor=null,belt=null,sword=null,rel=null,keptS=null,grown=1;const find=()=>{if(root)return;let n=J('Hips').node;while(n.parent)n=n.parent;root=n;const sc=root.getScene();saddle=rig.body.saddle;anchor=rig.body.anchor;belt=rig.body.harness;sword=rig.body.sword;};
  const world=p=>turned(p.scale(root.scaling.x),root.rotationQuaternion).add(root.position),model=p=>turned(p.subtract(root.position),inv(root.rotationQuaternion)).scale(1/root.scaling.x);
@@ -73,19 +76,25 @@ export function create({kit,rig,skirt=()=>null}){
   // ---- feet
   if(on&&!feet&&t>=.57){const e=ROLL.left(t),way=V(Math.sin(s.yaw)*s.rollWay.z+Math.cos(s.yaw)*s.rollWay.x,0,Math.cos(s.yaw)*s.rollWay.z-Math.sin(s.yaw)*s.rollWay.x),q=about(Y,s.yaw),end=V(root.position.x,0,root.position.z).add(way.scale(e));
    feetYaw=s.yaw;feet=ROLL.stance.map(([x,z])=>end.add(turned(V(x,0,z).scale(scale),q)));}
+  // while she is over her hands and on her back her thighs lie side by side (the skirt lies close on them, skirt-wrap.js)
+  {const k=on?smooth(ROLL.knees[0],ROLL.knees[1],t)*(1-smooth(.66,.72,t)):0;if(k>0){kit.read();const h=J('Hips'),R0=turned(X,h.q.multiply(inv(h.restQ))),m=legs[0].a.p.add(legs[1].a.p).scale(.5);for(const l of legs){const d=l.b.p.subtract(l.a.p).normalize(),x=Vector3.Dot(d,R0),want=clamp((l.sg*ROLL.knees[2]-Vector3.Dot(l.a.p.subtract(m),R0))/l.la,-.5,.5);if((x-want)*l.sg<=0)continue;const to=x+(want-x)*k,p=square(d,R0).normalize().scale(Math.sqrt(1-to*to)).add(R0.scale(to)),ax=Vector3.Cross(d,p),n=ax.length();if(n>1e-5)kit.turn(l.a,ax.scale(1/n),Math.asin(Math.min(1,n)));}kit.read();
+   // and her boots beside each other, not in each other: the thigh turned about its own length by as much as the ankle lacks
+   for(const l of legs){const u=l.b.p.subtract(l.a.p).normalize(),r=square(l.c.p.subtract(l.b.p),u),x=Vector3.Dot(l.c.p.subtract(m),R0)*l.sg,g=Vector3.Dot(Vector3.Cross(u,r),R0)*l.sg;if(x>=ROLL.knees[3]||Math.abs(g)<.08)continue;kit.turn(l.a,u,clamp((ROLL.knees[3]-x)/g*k,-.7,.7));}
+   // one knee ahead of the other, as she comes over her hands: two knees side by side would be one round shape from behind
+   {const a=ROLL.apart*smooth(.455,.53,t)*(1-smooth(.66,.72,t));if(a>0)for(const l of legs)kit.turn(l.a,R0,l.sg*-a);}kit.read();}}
   for(const l of legs){
    const o=l.i;kit.read();const c=l.c.p.clone(),q=l.c.q.clone(),clip=low(l)-floor;
    if(on&&t<.58){// running into it: the foot that is down stays down
     if(!l.lock&&t>.06&&t<.36&&clip<.012)l.lock=world(c);if(l.lock&&(clip>.045||t>.385))l.lock=null;
     if(l.lock){l.off=model(l.lock).subtract(c);l.off.y=0;const m=l.off.length();if(m>.10){l.off.scaleInPlace(.10/m);l.lock=world(c.add(l.off));}}else l.off.scaleInPlace(Math.exp(-dt*16));
-    const bell=(a,b)=>t>a&&t<b?Math.sin(Math.PI*(t-a)/(b-a))**2:0,swing=o?.05*bell(.235,.335):.06*bell(.155,.255),under=Math.max(0,-clip),level=l.lock?1:0;l.w+=(level-l.w)*(1-Math.exp(-dt*22));if(swing>0||under>0||l.off.length()>.002||l.w>.01){const to=c.add(l.off);to.y+=under+swing;const pole=l.b.p.subtract(l.a.p.add(c).scale(.5));solve(l,to,pole.length()>.02?pole:Z,1,Quaternion.Slerp(q,flat(l,heading(l)),l.w*.8));}
+    const bell=(a,b)=>t>a&&t<b?Math.sin(Math.PI*(t-a)/(b-a))**2:0,swing=o?.05*bell(.235,.335):.06*bell(.155,.255),under=Math.max(0,-clip),level=l.lock?1:0;l.w+=(level-l.w)*(1-Math.exp(-dt*22));if(swing>0||under>0||l.off.length()>.002||l.w>.01){const to=c.add(l.off);to.y+=under+swing;const pole=l.b.p.subtract(l.a.p.add(c).scale(.5));solve(l,to,pole.length()>.02?pole:Z,1,Quaternion.Slerp(q,flat(l,heading(l)),l.w*.8*lies(l)));}
    }else if(feet){// knees and ankles close, drawn up and to her right, until the feet come down
-    const kt=on?smooth(.585,.645,t):0;if(o===0){close.k=kt;if(kt>0){const h=J('Hips'),hq=h.q.multiply(inv(h.restQ)),R0=turned(X,hq),up0=turned(Y,hq),r=about(up0,-22*D*kt),m=legs[0].a.p.add(legs[1].a.p).scale(.5);close.at=[0,1].map(n=>turned(legs[0].c.p.add(legs[1].c.p).scale(.5).subtract(m),r).add(m).add(turned(R0.scale(n?-.052:.052),r)));
-      const kn=legs[0].b.p.add(legs[1].b.p).scale(.5).subtract(m.add(close.at[0].add(close.at[1]).scale(.5)).scale(.5));close.pole=turned(kn.length()>.03?kn.normalize():turned(Z,hq),r);}}
-    if(kt>0&&smooth(.63,.715,t)<1){solve(l,close.at[o],close.pole,kt,null);c.copyFrom(l.c.p);q.copyFrom(l.c.q);}
+    const kt=on?smooth(.585,.645,t):0;if(o===0){close.k=kt;if(kt>0){const h=J('Hips'),hq=h.q.multiply(inv(h.restQ)),R0=turned(X,hq),up0=turned(Y,hq),r=about(up0,-22*D*kt),m=legs[0].a.p.add(legs[1].a.p).scale(.5);const mid=legs[0].c.p.add(legs[1].c.p).scale(.5).subtract(m),one=[0,1].map(n=>r.multiply(about(R0,(n?1:-1)*ROLL.apart)));close.at=one.map((q,n)=>turned(mid,q).add(m).add(turned(R0.scale(n?-.052:.052),r)));
+      const kn=legs[0].b.p.add(legs[1].b.p).scale(.5).subtract(m.add(turned(mid,r).add(m)).scale(.5)),pole=kn.length()>.03?kn.normalize():turned(Z,hq);close.pole=one.map(q=>turned(pole,q));}}
+    if(kt>0&&smooth(.63,.715,t)<1){solve(l,close.at[o],close.pole[o],kt,null);c.copyFrom(l.c.p);q.copyFrom(l.c.q);}
     // coming out: both down where she will stand
     const k=on?smooth(.63,.715,t):gone*(s.moving?1-smooth(0,.10,out):1);if(k>.001){const to=model(feet[o]);to.y=floor;const yw=ROLL.toes[o]+wrap(feetYaw-s.yaw),rise=.07*Math.sin(Math.PI*smooth(.63,.735,t));to.y+=on?rise:0;
-     const lean=(o?44:40)*D*smooth(.63,.72,t)*(1-smooth(.82,.93,t))*(on?1:0),pole=V(l.sg*.10*(1-lean)-Math.sin(lean)*.99,.75*Math.cos(lean),.65*Math.cos(lean));const e=about(Z,lean*.3).multiply(flat(l,yw-lean*.5-v));to.y-=Math.min(...l.pts.map(p=>turned(p,e).y));solve(l,to,pole,k,e);}
+     const lean=(o?44:40)*D*smooth(.63,.72,t)*(1-smooth(.82,.93,t))*(on?1:0),pole=V(l.sg*mix(.10,ROLL.rise,smooth(.70,.80,t))*(1-lean)-Math.sin(lean)*.99,.75*Math.cos(lean),.65*Math.cos(lean));const e=about(Z,lean*.3).multiply(flat(l,yw-lean*.5-v));to.y-=Math.min(...l.pts.map(p=>turned(p,e).y));solve(l,to,pole,k,e);}
     else{const c2=low(l)-floor;if(c2<0){const to=l.c.p.clone();to.y-=c2;solve(l,to,V(0,.3,1),1,l.c.q.clone());}}
    }
   }
@@ -129,7 +138,7 @@ export function create({kit,rig,skirt=()=>null}){
   if(!on&&last?.fists||fists){fists=last?.fists??fists;const k=smooth(.16,.44,out);if(on||k>=1)fists=null;else arms.forEach((l,i)=>{if(!s.holds[i]&&!s.ring&&!s.drawing)l.fingers.forEach((f,n)=>{f.node.rotationQuaternion.copyFrom(Quaternion.Slerp(fists[i][n],f.node.rotationQuaternion,k));f.node.markAsDirty();});});}
   if(on&&entry&&t<.13){const k=smooth(0,.13,t);arms.forEach((l,i)=>{if(!(i&&s.holds[1]))put(l,between(entry[i],own(l),k));});kit.read();}
   // ---- the skirt
-  const f=skirt();if(f){f.hold=closed.to(on&&t>.13&&t<.90?1:0,dt);f.lap=on?smooth(.58,.67,t)*(1-smooth(.85,.95,t)):0;}
+  const f=skirt();if(f){f.hold=closed.to(on&&t>.04&&t<.90?1:0,dt);/* (it lies on her legs before the left thigh comes up, at u .18) */f.lap=on?smooth(.58,.67,t)*(1-smooth(.85,.95,t)):0;}
   // ---- the sheath: its tip on the ground, not in it (it turns about its throat, belt and sword with it)
   if(anchor){if(hung){if(same(anchor.rotationQuaternion,hung.now))anchor.rotationQuaternion.copyFrom(hung.base);if(belt){belt.position.copyFrom(hung.p);belt.rotationQuaternion.copyFrom(hung.q);}hung=null;}
    if(on&&t>.5&&t<.85){for(let n=anchor,c=[];;n=n.parent){if(!n){for(const x of c)x.computeWorldMatrix(true);break;}c.unshift(n);}

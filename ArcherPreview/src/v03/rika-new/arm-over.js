@@ -79,6 +79,8 @@ export function createArmOver(){
     mesh.setVerticesBuffer(new VertexBuffer(mesh.getEngine(),places,'armAt',false,false,1));mesh.metadata={...mesh.metadata,armOver:hers,inkMore:ARM_INK};if(painted(mesh)&&!plugins.has(mesh.material))plugins.set(mesh.material,new ArmOver(mesh.material,hers,false));
    }
   },
+  // what else wears her paint and is no arm (the skirt's lining, its lid, the skirt laid on her thighs in a roll): said so, for a program that asks each corner. Without it they counted as a shoulder.
+  none(meshes){for(const mesh of meshes)if(mesh&&!mesh.isVerticesDataPresent('armAt'))mesh.setVerticesBuffer(new VertexBuffer(mesh.getEngine(),new Float32Array(mesh.getTotalVertices()).fill(-1),'armAt',false,false,1));},
   // her lines are made after that (character-outlines.js), as that variant: they have to know whose they are
   lines(meshes){for(const mesh of meshes)if(isRuntimeOutline(mesh)&&mesh.parent?.metadata?.armOver===hers)mesh.metadata.armOver=hers;},
   hold(mesh){

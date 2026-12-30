@@ -110,7 +110,8 @@ export function create({kit,rig}){
   const [L,R]=hands,p=t,G=place(T.sword.n),A=place(T.sheath.n),stand=!s.moving&&!s.airborne&&s.rollT==null,easeIn=(a,b)=>smooth(a,b,p);
   // each hand as the game has it, seen from the blade as the game has it
   const gq=inv(G.q),seen=hands.map(h=>({p:rot(h.c.p.subtract(G.p),gq),q:gq.multiply(h.c.q)}));
-  if(kind==='draw'&&was.inSheath&&!s.inSheath)trigger(TRUNK,dt);
+  // the game puts the sword from the sheath into her hand, or back, from one picture to the next: what her trunk made of the hilt's place before (it leans after it) is led over
+  if(kind==='draw'&&was.inSheath&&!s.inSheath||kind==='sheathe'&&!was.inSheath&&s.inSheath)trigger(TRUNK,dt);
   // a hand that lets go is led over from where it was
   if(kind==='sheathe'&&p>=DRAW.open&&!R.let){R.let=true;R.from=R.last;R.lets=0;}if((kind==='draw'&&p>=.80||kind==='sheathe'&&p>=DRAW.leave)&&!L.let){L.let=true;trigger(LEFT,dt);}
   // ---- the body: what is left of a jump, hips, trunk, head

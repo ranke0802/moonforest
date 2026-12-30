@@ -5,6 +5,7 @@ import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {createJointLine} from '../../../pose-matrices.js';
+import {createSkirtWrap} from './skirt-wrap.js';
 
 export const FIT=Object.freeze({air:.012,share:.10,most:1.7,back:10,top:.045});
 const N=8,clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -31,8 +32,9 @@ export function createLining({nodes,unit=1,spec=LINING}){
  // the panel: built here, laid every frame by lay()
  const R=24,rings=1+spec.rings.length,V=R*rings+1,spots=new Float32Array(V*3),faces=[];for(let r=0;r<rings;r++)for(let i=0;i<R;i++){const a=r*R+i,b=r*R+(i+1)%R,c=r+1<rings?a+R:V-1,d=r+1<rings?b+R:V-1;faces.push(a,b,c,a,c,b);if(c!==d)faces.push(b,d,c,b,c,d);}
  const panel=new Mesh('rika-skirt-panel',scene),pd=new VertexData();pd.positions=spots;pd.normals=new Float32Array(V*3).map((_,i)=>i%3===1?-1:0);pd.uvs=new Float32Array(V*2).map((_,i)=>brown[i%2]);pd.colors=new Float32Array(V*4).map((_,i)=>i%4===3?1:spec.shade);pd.indices=faces;pd.applyToMesh(panel,true);dress(panel,false);
- const watch=scene.onBeforeRenderObservable.add(()=>{mesh.isVisible=src.isVisible;panel.isVisible=src.isVisible&&src.isEnabled();});
- return {dispose(){scene.onBeforeRenderObservable.remove(watch);mesh.dispose(true,false);panel.dispose(true,false);},mesh,panel,spots,R,rings,V,src};
+ // covered: the skirt lies on her legs (skirt-wrap.js) and the lid closes it: nothing of the lining can be seen, and it is not drawn, so that no corner of it comes through the cloth
+ const made={mesh,panel,spots,R,rings,V,src,covered:false};const watch=scene.onBeforeRenderObservable.add(()=>{mesh.isVisible=src.isVisible&&!made.covered;panel.isVisible=src.isVisible&&src.isEnabled();});made.dispose=()=>{scene.onBeforeRenderObservable.remove(watch);mesh.dispose(true,false);panel.dispose(true,false);};
+ return made;
 }
 // rows: every corner of the bound skin {x,y,z (metres), leg: 'Left'|'Right'|null, t} that a leg holds; measured: cast.js measureSkirt(); bones: bonesOf(); unit: metres of the bind pose's unit
 export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
@@ -194,11 +196,17 @@ export function createSkirtFit({nodes,bones,measured,legs,unit=1,spec=FIT}){
   // ---- onto the joints
   for(const s of strips){Quaternion.RotationAxisToRef(s.axis,(s.a1-s.A1)*s.sg,lean);lean.multiplyToRef(s.qa,qA);back.multiplyToRef(qA,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();s.a.markAsDirty();Quaternion.RotationAxisToRef(s.axis,(s.b1-s.A2)*s.sg,lean);lean.multiplyToRef(s.bindB,qB);Quaternion.InverseToRef(qA,q);q.multiplyToRef(qB,s.b.rotationQuaternion);s.b.rotationQuaternion.normalize();s.b.markAsDirty();}
  }
- return {lining,strips,sides,need,cols,skin,HANG,outside,caps:{capA,capB,limA,limB,a:a_,b:b_,toA,toB,A1,A2,give,fa,fb},get asked(){return asks;},get worst(){return worst;},theta,get hold(){return hold;},set hold(v){hold=clamp(v,0,1);},get lap(){return lap;},set lap(v){v=clamp(v,0,1);if(v!==lap){lap=v;cut();}},HOLD,cut,update(seconds,size){if(held){held=false;for(const s of strips){s.b.position.copyFrom(s.keep);s.b.scaling.setAll(1);}}
+ const wrap=lining?createSkirtWrap({src:lining.src,lining,at,mx,mz,unit}):null;// held: laid on the legs corner by corner (skirt-wrap.js)
+ let wraps=true,way=null;return {lining,wrap,set wraps(v){wraps=v;},M:M_,strips,sides,need,cols,skin,HANG,outside,caps:{capA,capB,limA,limB,a:a_,b:b_,toA,toB,A1,A2,give,fa,fb},get asked(){return asks;},get worst(){return worst;},theta,get hold(){return hold;},set hold(v){hold=clamp(v,0,1);},get lap(){return lap;},set lap(v){v=clamp(v,0,1);if(v!==lap){lap=v;cut();}},HOLD,cut,update(seconds,size){if(held){held=false;for(const s of strips){s.b.position.copyFrom(s.keep);s.b.scaling.setAll(1);}}
   carried.freshen();
   // the body's own frame as it is bound, carried by the hips
   hips.node.absoluteRotationQuaternion.multiplyToRef(back,qh);Quaternion.InverseToRef(qh,ih);H.copyFrom(hips.node.getAbsolutePosition());
   if(lining){see(size);hang(seconds,size);}
-  if(hold>.001){held=true;lay(hold,size);}if(lining)close(size,hold>.001);
- },rest(){hold=0;if(lap){lap=0;cut();}came=null;sx=sz=fell=0;live=false;fresh=true;va.fill(0);vb.fill(0);}};
+  if(!(hold>.001))way=null;else way??=!!wrap&&wraps&&wrap.ready();if(way&&wraps){close(size,false);
+   // her own joints of the cloth go back to how it is cut: belt and straps lie quiet on her hips, and from there the net goes over to her legs. (The swinging itself, a_ and b_, goes on: as it lets go she has it back,
+   // and has it wholly when half of the way is left: the skirt as it is cut knows nothing of a thigh that is up)
+   const quiet=smooth01((hold-.5)/.45);for(const s of strips){back.multiplyToRef(s.qa,q);Quaternion.SlerpToRef(s.a.rotationQuaternion,q,quiet,s.a.rotationQuaternion);Quaternion.SlerpToRef(s.b.rotationQuaternion,s.rel,quiet,s.b.rotationQuaternion);s.a.markAsDirty();s.b.markAsDirty();}
+   wrap.lay(hold,M_,seconds);wrap.lid(hold,M_,lining.spots);}
+  else{wrap?.off();if(hold>.001){held=true;lay(hold,size);}if(lining)close(size,hold>.001);}
+ },rest(){hold=0;wrap?.off();if(lap){lap=0;cut();}came=null;sx=sz=fell=0;live=false;fresh=true;va.fill(0);vb.fill(0);}};
 }
