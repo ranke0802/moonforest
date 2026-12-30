@@ -243,7 +243,9 @@ test('a bear that sleeps at home sits in the first moments of his own clip, brea
  f.player.position.set(0,0,9);run(4,()=>{assert.equal(e.territoryState.phase,'watch');assert.equal(e.territoryState.asleep(),true);assert.ok(e.brain.time<=.52);});const front=()=>{e.alignPose();return e.nodes.headfront.getAbsolutePosition().subtract(e.nodes['mixamorig:Head'].getAbsolutePosition()).normalize();},before=front();f.player.position.set(7,0,5);e.update(0,f.player);assert.ok(Vector3.Dot(before,front())>.999,'his head turned in his sleep');
  // near by: he gets up with the rest of the same motion, and then he fights as ever
  f.player.position.set(0,0,4.5);run(1.2);assert.equal(e.territoryState.engaged,true);assert.equal(adapter.snapshot().territory.rising,true);let t0=e.brain.time,frames=0;while(adapter.snapshot().territory.rising&&frames++<400){e.update(1/60,f.player);assert.ok(e.brain.time>=t0-1e-9||!adapter.snapshot().territory.rising,'he gets up without going back');t0=e.brain.time;}
- assert.ok(frames>90&&frames<200,'on his feet after '+(frames/60).toFixed(1)+' s');assert.equal(e.brain.state,'Block6','his guard is for the fight');assert.ok(hip()>1);
+ assert.ok(frames>90&&frames<200,'on his feet after '+(frames/60).toFixed(1)+' s');assert.ok(hip()>1);
+ // (she stands behind him: he turns to her with his first steps, v04-bear-wakes.test.js; then it is a fight like any other)
+ assert.equal(e.brain.state,'Walking');assert.equal(adapter.snapshot().territory.turning,'her');frames=0;while(adapter.snapshot().territory.turning&&frames++<240)e.update(1/60,f.player);assert.ok(frames>20&&frames<150,'turned after '+(frames/60).toFixed(1)+' s');assert.equal(e.brain.state,'Block6','his guard is for the fight');assert.ok(hip()>1);
  // she is gone: home, down, his back to the stone again
  f.player.position.set(0,0,60);run(14);assert.equal(e.territoryState.phase,'ambient');run(8);assert.equal(e.territoryState.asleep(),true);assert.equal(e.brain.state,'Stand_Up3');assert.ok(e.brain.time<=.52);assert.ok(off()<.02,'he sits turned by '+off());assert.ok(hip()<.75);
  // struck in his sleep: he is awake at once, and does not sit down before he is home again

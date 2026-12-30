@@ -2,6 +2,7 @@ import {Vector3} from '@babylonjs/core';
 import {PLAINS_ROUTES} from './great-plains-layout-base.js';
 import {MonsterWatchLook} from './monster-watch-look.js';
 import {monsterSceneryRadius,monsterScenerySpace,monsterSceneryWaypoint} from './monster-scenery-space.js';
+import {BEAR_SOURCE_GAIT_SPEED} from './bear-locomotion.js';
 
 const reactions=new Set(['down','recover','hit','dead']);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -15,8 +16,10 @@ export function setMonsterCombatLeashScale(scale){combatLeashScale=Number.isFini
 
 // A bear that sleeps at home (territory.sleeps; the witch's new cave, 2026-12-30). All his clips stand upright; but the one he gets up with begins with him sitting on the ground, leaning back, his paws on his belly.
 // So he sleeps in its first half second, to and fro as he breathes, gets up with the rest of it when it is time to fight, and stands with hanging arms in its quiet end instead of in a boxer's guard.
-const SLEEP=Object.freeze({clip:'Stand_Up3',breath:[.02,.50],breathSeconds:4.6,up:117/30,rate:1.5,still:[117/30,5.9],stillSeconds:5,turn:1.6});
+// He gets up the way he sat, and only then turns, walking: to her in a bend with his first steps (turn radians and walk metres a second; on the spot when she is nearer than `near`), at home on the spot until his back is to his stone.
+const SLEEP=Object.freeze({clip:'Stand_Up3',breath:[.02,.50],breathSeconds:4.6,up:117/30,rate:1.5,still:[117/30,5.9],stillSeconds:5,turn:1.9,walk:1.35,near:2.4,first:.4/* metres straight on, out of the ring of his stone */,close:.09,longest:4,corner:4.5});
 const sway=(from,to,seconds,t)=>from+(to-from)*(.5-.5*Math.cos(t/seconds*Math.PI*2));
+const past=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
 // Opt-in awareness uses the ordinary encounter clock, walking, navigation and
 // incoming hit/death paths. State, targets and movement results stay actor-owned.
@@ -33,6 +36,16 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
   const originalUpdate=encounter.update,originalMotion=encounter.movementPlan,originalContacts=encounter.poseAndContacts,originalReceive=encounter.receiveBossHit,originalAlign=encounter.alignPose;
   let watchLook;
   let sleeper=false,combatState,breath=0;
+  // Of a sleeper on his feet: what he is turning to ('her', 'way': the way home, 'seat': as he sat; or null), how long and how far already.
+  let turning=null,turnTime=0,turnWay=0,homeward=false;const ahead=new Vector3(),aheadMotion={target:ahead,stopDistance:0,direct:true},turnResult={events:[],speed:0};
+  const turnOff=()=>{const a=encounter.actor,p=turning==='way'?home:lastPlayer?.position;return turning==='seat'?homeYaw===null?0:past(homeYaw-a.rotation.y):p?past(Math.atan2(p.x-a.position.x,p.z-a.position.z)-a.rotation.y):0;};
+  const nearHer=()=>!lastPlayer?.position||distance(lastPlayer.position,encounter.actor.position)<SLEEP.near;
+  const turned=()=>turnTime>SLEEP.longest||Math.abs(turnOff())<SLEEP.close&&(turning!=='her'||nearHer()||turnWay>=SLEEP.first);
+  function startTurn(to){
+    if(!sleeper||!encounter.actor)return false;
+    turning=to;turnTime=turnWay=0;if(turned()){turning=null;return false;}
+    encounter.brain.start(walkState,'move');encounter.brain.behavior=behavior();return true;
+  }
   const restsAtHome=()=>sleeper||encounter.kind==='wolf'&&!encounter.regularWolfId;
   const riseEnd=b=>sleeper?SLEEP.up:b.durations[riseState];
   state.asleep=()=>sleeper&&!stood&&!rising&&!settling&&state.phase!=='combat';// (monster-watch-look.js)
@@ -42,7 +55,7 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
   encounter.ambientUpdatePeriod=player=>{
     const b=encounter.brain,p=player?.position,a=encounter.actor?.position;
     if(!state.enabled||!ready||state.phase!=='ambient'||!p||!a||!b||protectedReaction(b)||
-       rising||settling||encounter.grab?.active||encounter.knockTurn||encounter.knockVelocity?.lengthSquared()>1e-6||
+       rising||settling||turning||encounter.grab?.active||encounter.knockTurn||encounter.knockVelocity?.lengthSquared()>1e-6||
        (b.mode!=='idle'&&b.mode!=='move'))return 0;
     if((a.x-p.x)**2+(a.z-p.z)**2<144||(p.x-center.x)**2+(p.z-center.z)**2<=(radius+1)**2||
        (a.x-center.x)**2+(a.z-center.z)**2>radius*radius)return 0;
@@ -79,8 +92,9 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
     if(!rising&&!stood&&riseState&&lying(b)){const at=sleeper?Math.min(b.time||0,SLEEP.breath[1]):0;rising=true;b.start(riseState,'rise');b.time=at;b.behavior=behavior();return true;}
     return rising;
   }
+  function lieDown(b){settling=true;b.start(riseState,'settle');b.time=riseEnd(b);b.behavior='rest';encounter.lastRoot=null;encounter.lastSerial=null;}
   function noncombatPose(){
-    const b=encounter.brain;if(!b||protectedReaction(b)||rising||settling)return;
+    const b=encounter.brain;if(!b||protectedReaction(b)||rising||settling||turning)return;
     const moving=travelWait<=0&&!encounter.combat?.grabOwner&&((state.phase==='return'&&!arrived)||(state.phase==='ambient'&&ambientMoving));
     if(moving&&startRise())return;
     const clip=moving?walkState:['watch','disengage'].includes(state.phase)?watchState:stood?idleState:restState;
@@ -89,6 +103,7 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
   }
   function changePhase(next){
     if(state.phase===next)return;
+    turning=null;homeward=false;
     // Watch may finish lying down. A committed fight or homeward walk instead
     // reverses smoothly from the current source pose into the same rise clip.
     if(settling&&(next==='combat'||next==='return')){settling=false;if(!protectedReaction(encounter.brain)){rising=true;encounter.brain.mode='rise';}}
@@ -125,7 +140,7 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
     if(!ready||!state.enabled||!b||b.hp<=0||!player?.position||distance(player.position,center)>limit||distance(encounter.actor.position,center)>limit)return false;
     if(state.phase==='combat')return true;
     changePhase('combat');reason=null;ambientMoving=false;fought=true;
-    if(!protectedReaction(b)&&!startRise())nativeCombat();
+    if(!protectedReaction(b)&&!startRise()&&!startTurn('her'))nativeCombat();
     return true;
   }
   function disengage(why){
@@ -203,7 +218,7 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
     get returning(){return state.enabled&&state.phase==='return';},
     configure(value){
       encounter._ambientSleeping=false;encounter._ambientPending=0;
-      state.enabled=state.engaged=ready=arrived=fought=false;state.phase='ambient';reason=null;innerTime=disengageRemaining=travelWait=0;ambientMoving=rising=settling=stood=false;lastPlayer=null;sleeper=value?.sleeps===true;breath=0;if(!value)return;
+      state.enabled=state.engaged=ready=arrived=fought=false;state.phase='ambient';reason=null;innerTime=disengageRemaining=travelWait=0;ambientMoving=rising=settling=stood=false;turning=null;lastPlayer=null;sleeper=value?.sleeps===true;breath=0;if(!value)return;
       const {x,z}=value;radius=value.radius;combatRadius=value.combatRadius??radius*.55;wanderRadius=value.wanderRadius??Math.min(2,radius*.2);
       if(![x,z,radius,combatRadius,wanderRadius].every(Number.isFinite)||radius<=0||combatRadius<=0||combatRadius>radius||wanderRadius<0||wanderRadius>radius)throw new Error('Invalid monster territory');
       returnRadius=value.returnRadius??Math.min(2,radius*.25);reengageRadius=value.reengageRadius??Math.max(0,radius-1.5);
@@ -213,7 +228,7 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
     reset(position){
       if(!state.enabled)return;
       if(!position||![position.x,position.z].every(Number.isFinite)||distance(position,center)>radius+1e-6)throw new Error('Monster home must be inside its territory');
-      home.copyFrom(position);target.copyFrom(position);sceneryRoute.point=sceneryRoute.space=null;sceneryRoute.wait=0;ready=true;arrived=fought=false;reason=null;innerTime=disengageRemaining=travelWait=0;ambientTime=3+random()*2;ambientMoving=rising=settling=false;
+      home.copyFrom(position);target.copyFrom(position);sceneryRoute.point=sceneryRoute.space=null;sceneryRoute.wait=0;ready=true;arrived=fought=false;reason=null;innerTime=disengageRemaining=travelWait=0;ambientTime=3+random()*2;ambientMoving=rising=settling=false;turning=null;
       stood=!restsAtHome()&&!lying(encounter.brain);watchState=stood?idleState:alertState;state.phase='ambient';state.engaged=false;if(encounter.brain)encounter.brain.territoryEngaged=false;noncombatPose();
     },
     bindBrain(brain){
@@ -233,14 +248,21 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
         dt=Number.isFinite(dt)?Math.max(0,dt):0;
         travelWait=Math.max(0,travelWait-dt);
         if(protectedReaction(this)){
-          rising=settling=false;const result=update.call(this,dt,range,true);
+          rising=settling=false;turning=null;const result=update.call(this,dt,range,true);
           if(state.phase!=='combat'){result.events.length=0;result.speed=0;noncombatPose();}
           return result;
         }
         if(rising){
           this.time=Math.min(riseEnd(this),this.time+dt*(sleeper?SLEEP.rate:1));this.flash=Math.max(0,(this.flash??0)-dt);
-          if(this.time>=riseEnd(this)){rising=false;stood=true;breath=0;watchState=idleState;if(state.phase==='combat')nativeCombat();else noncombatPose();}
+          if(this.time>=riseEnd(this)){rising=false;stood=true;breath=0;watchState=idleState;if(state.phase!=='combat')noncombatPose();else if(!startTurn('her'))nativeCombat();}
           return stopResult;
+        }
+        if(turning){
+          turnTime+=dt;
+          if(!turned()){this.flash=Math.max(0,(this.flash??0)-dt);this.time=(this.time+dt)%Math.max(.001,this.durations[this.state]??1);turnResult.speed=turning!=='her'||nearHer()?0:SLEEP.walk;return turnResult;}
+          const seat=turning==='seat';turning=null;
+          if(state.phase==='combat'){nativeCombat();return stopResult;}
+          if(seat&&state.phase==='ambient'){lieDown(this);return stopResult;}
         }
         if(settling){
           this.time=Math.max(0,this.time-dt);this.flash=Math.max(0,(this.flash??0)-dt);
@@ -249,12 +271,14 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
         }
         if(state.phase==='combat'){this.territoryEngaged=true;if(sleeper&&this.state!==SLEEP.clip)stood=true;/* (struck in his sleep: he is on his feet since) */return update.call(this,dt,range,alive);}
         this.territoryEngaged=false;
+        if(sleeper&&state.phase==='return'&&!homeward&&!arrived){homeward=true;if(startTurn('way'))return stopResult;}
         if(state.phase==='ambient'){
           ambientTime-=dt;
           // The alpha rests between encounters. A completed homeward walk
           // settles along the existing rise keys, never a new rig/pose layer.
           if(restsAtHome()&&!ambientMoving&&stood&&riseState){
-            settling=true;this.start(riseState,'settle');this.time=riseEnd(this);this.behavior='rest';encounter.lastRoot=null;encounter.lastSerial=null;
+            if(startTurn('seat'))return stopResult;
+            lieDown(this);
           }
           if(ambientMoving&&(distance(encounter.actor.position,target)<=.25+1e-6||ambientTime<=0)){
             ambientMoving=false;ambientTime=3+random()*3;
@@ -279,22 +303,36 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
         return moving?walkResult:stopResult;
       };
     },
-    inspect:()=>({enabled:state.enabled,sleeper,phase:state.phase,engaged:state.engaged,returning:controller.returning,arrived,reason,innerTime,disengageRemaining,travelWait,ambientMoving,rising,settling,home:{x:home.x,y:home.y,z:home.z},target:{x:target.x,y:target.y,z:target.z},x:center.x,z:center.z,radius,combatRadius,wanderRadius,returnRadius,reengageRadius}),
+    inspect:()=>({enabled:state.enabled,sleeper,phase:state.phase,engaged:state.engaged,returning:controller.returning,arrived,reason,innerTime,disengageRemaining,travelWait,ambientMoving,rising,settling,turning,home:{x:home.x,y:home.y,z:home.z},target:{x:target.x,y:target.y,z:target.z},x:center.x,z:center.z,radius,combatRadius,wanderRadius,returnRadius,reengageRadius}),
   };
   encounter.update=function(dt,player){
     watchLook?.restore();
     const step=Number.isFinite(dt)?Math.max(0,dt):0,beforeYaw=this.actor?.rotation.y,beforeX=this.actor?.position.x,beforeZ=this.actor?.position.z,beforeTime=this.brain?.time,beforeState=this.brain?.state,beforeSerial=this.brain?.serial,beforeMode=this.brain?.mode;check(player,step);
     const result=originalUpdate.call(this,dt,player);check(player);
+    if(sleeper&&ready&&(rising||turning)&&Number.isFinite(beforeYaw)&&!protectedReaction(this.brain)){
+      this.actor.rotation.y=beforeYaw;
+      if(turning){
+        const off=turnOff(),way=Math.hypot(this.actor.position.x-beforeX,this.actor.position.z-beforeZ),most=SLEEP.turn*step*Math.min(1,.3+turnTime*3)*Math.min(1,.25+Math.abs(off)*2),by=Math.max(-most,Math.min(most,off)),gait=this.bearLocomotion;
+        this.actor.rotation.y+=by;turnWay+=way;
+        // (his feet step as he turns, not only as he goes: a stride a second)
+        if(gait&&gait.gaitSerial===this.brain.serial)gait.gaitTime+=Math.max(0,Math.abs(by)/SLEEP.turn-way/(BEAR_SOURCE_GAIT_SPEED.Walking*this.config.scale));
+      }
+      this.actor.computeWorldMatrix(true);
+    }else if(sleeper&&ready&&state.phase==='return'&&this.brain.mode==='move'&&Number.isFinite(beforeYaw)){
+      // (a heavy body: no corner of his way home turns him in one picture)
+      const most=SLEEP.corner*step;this.actor.rotation.y=beforeYaw+Math.max(-most,Math.min(most,past(this.actor.rotation.y-beforeYaw)));this.actor.computeWorldMatrix(true);
+    }
     if(state.enabled&&ready&&state.phase!=='combat'){
       silence();
       const clearance=sceneryRadius();
       if(clearance&&!protectedReaction(this.brain)&&(this.actor.position.x!==beforeX||this.actor.position.z!==beforeZ)&&!monsterScenerySpace(this.world).travelClear({x:beforeX,z:beforeZ},this.actor.position,clearance)){
         this.actor.position.x=beforeX;this.actor.position.z=beforeZ;this.world.terrain?.place(this.actor.position);
       }
-      if(step>0&&!protectedReaction(this.brain)&&this.brain.mode==='move'){
+      if(step>0&&!turning&&!protectedReaction(this.brain)&&this.brain.mode==='move'){
         const moved=Math.hypot(this.actor.position.x-beforeX,this.actor.position.z-beforeZ),b=this.brain;
         if(moved<1e-5&&beforeMode==='move'&&beforeState===walkState){
           if(state.phase==='ambient'){ambientMoving=false;ambientTime=2+random()*2;}else travelWait=.5;
+          if(sleeper&&state.phase==='return')returnRadius=Math.max(returnRadius,Math.min(.6,returnRadius+.1));// (he wants his very seat; if he cannot get there, he is content near by)
           noncombatPose();if(!this._ambientLogicalOnly){this.playPose(b.state,{clipTime:b.time,actionId:b.serial,blendDuration:.12},0);}
         }else if(moved>=1e-5&&this.kind==='wolf'){
           // The imported walk is in-place. Its source phase follows accepted
@@ -347,6 +385,7 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
     watchLook?.apply();return result;
   };
   encounter.movementPlan=function(player,result,range){
+    if(turning){const {x,y,z}=this.actor.position,yaw=this.actor.rotation.y;ahead.set(x+Math.sin(yaw)*3,y,z+Math.cos(yaw)*3);return aheadMotion;}
     if(!state.enabled||state.phase==='combat')return originalMotion.call(this,player,result,range);
     const clearance=sceneryRadius();if(!clearance||result.speed<=0)return motion;
     const waypoint=monsterSceneryWaypoint(this.world,this.actor.position,target,clearance,sceneryRoute,this.dt??0);
