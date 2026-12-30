@@ -143,9 +143,9 @@ export const ACT4=Object.freeze({
   ["엘레나",0,"…오지 마.","…Stay away.","…来ないで。","……别过来。","…Đừng đến."],
   {cam:"near"},
   ["",0,"저 사람도 마을에 가면 요아힘처럼 될 것 같았다. 겁을 주면 돌아갈 줄 알았다.","I was afraid that if she went to that village, she would end up like Joachim. I thought if I frightened her, she would turn back.","あの人も村に行けば、ヨアヒムのようになってしまう気がした。怖がらせれば、引き返すと思っていた。","我怕那个人到了村子，也会变得和约阿希姆一样。我以为吓一吓她，她就会回去。","Tôi sợ người ấy vào làng rồi cũng sẽ như Joachim. Tôi tưởng dọa một chút thì cô ấy sẽ quay về."],
-  // They run past her to the wagon; it stops, the horse goes up; then her face (party/plays/act4b-wolves.js).
+  // One wolf, as chapter 1 has it: he runs past her to the wagon and springs; it stops, the horse goes up; then her face (party/plays/act4b-wolves.js).
   {act:"wolves",sound:"whinny",e:{pose:"calls",face:"sad"}},
-  ["",0,"그런데 늑대들은 내 말을 듣지 않고 마차로 달려들었다.","But the wolves did not listen to me. They went straight for the wagon.","けれど狼たちは私の言うことを聞かず、馬車に飛びかかっていった。","可是狼群没有听我的话，径直朝马车扑了过去。","Nhưng lũ sói không nghe lời tôi mà lao thẳng vào cỗ xe."],
+  ["",0,"그런데 늑대는 내 말을 듣지 않고 마차로 달려들었다.","But the wolf did not listen to me. It went straight for the wagon.","けれど狼は私の言うことを聞かず、馬車に飛びかかっていった。","可是那头狼没有听我的话，径直朝马车扑了过去。","Nhưng con sói không nghe lời tôi mà lao thẳng vào cỗ xe."],
  ],
  // Her side of chapter 1's 'elena-start', word for word where the two of them speak.
  'c2-rika':[
@@ -192,7 +192,7 @@ export const ACT4=Object.freeze({
   ["비비앙",0,"그래. 혼자 두지 않을게.","Yes. I won’t leave him alone.","ええ。ひとりにはしないわ。","好。我不会让他孤零零的。","Được. Ta sẽ không để anh ta một mình."],
   // As chapter 1 has it (elena-fight.js): Vivian brings him first and breaks the suppressor after that. In the picture before he still lies on the stone; out of the dark he is there, beside her (stage-act4b.js laidBeside).
   {before:{seconds:3.4,fade:1,set:"laidBeside",cam:"brought",e:{face:"sad"}},set:"laidBeside",cam:"held"},
-  ["",0,"비비앙이 어둠을 열고 요아힘을 데려와 내 곁에 눕혀 주었다. 나는 그의 손을 잡았다.","Vivian opened the darkness, brought Joachim through, and laid him down beside me. I took his hand.","ヴィヴィアンが闇を開き、ヨアヒムを連れてきて、私のそばに寝かせてくれた。私は彼の手を握った。","薇薇安打开黑暗，把约阿希姆带了过来，让他躺在我身边。我握住了他的手。","Vivian mở bóng tối ra, đưa Joachim đến và đặt anh nằm cạnh tôi. Tôi nắm lấy tay anh."],
+  ["",0,"비비앙이 어둠을 열고, 천에 싼 요아힘을 데려와 내 곁에 눕혀 주었다. 나는 천 밖으로 나온 그의 손을 잡았다.","Vivian opened the darkness, brought Joachim through in his shroud, and laid him down beside me. His hand lay outside the cloth, and I took it.","ヴィヴィアンが闇を開き、布に包んだヨアヒムを連れてきて、私のそばに寝かせてくれた。私は、布の外に出ていた彼の手を握った。","薇薇安打开黑暗，把裹着布的约阿希姆带了过来，让他躺在我身边。我握住了他露在布外的手。","Vivian mở bóng tối ra, đưa Joachim quấn trong vải đến và đặt anh nằm cạnh tôi. Tay anh lộ ra ngoài lớp vải, tôi nắm lấy."],
   {cam:"device",sound:"suppressor",v:{at:[-4.43,1.88,-58],look:null,clip:"Hand_on_Hip_Gesture"}},
   ["",0,"비비앙이 억제기를 향해 주먹을 쥐었다. 손대지 말라고 했던 기둥이 안쪽부터 부서져 내렸다.","Vivian closed her fist toward the suppressor. The pillar she had told me not to touch crumbled from the inside.","ヴィヴィアンが抑制器に向けて拳を握った。触るなと言っていた柱が、内側から崩れ落ちた。","薇薇安朝着抑制器握紧了拳头。那根她叫我不要碰的柱子，从里面开始碎裂崩塌。","Vivian siết nắm tay về phía bộ ức chế. Cây cột mà cô ta dặn tôi đừng chạm vào vỡ vụn từ bên trong."],
   {cam:"vface",sound:"bargain",v:{at:[-4.43,1.88,78],look:"r"},r:{at:[1.42,-.62,-39],look:"v"}},
