@@ -40,8 +40,8 @@ function world(slow){
  const picture=()=>{const before=drawn;scene.render();return drawn>before;};
  return {engine,scene,camera,map,mesh,floor,lighting,built,picture,end(){releaseGroundArt(scene);disposeLook();scene.dispose();engine.dispose();}};
 }
-// Pictures until `done`, one every four milliseconds: how many of them had no ground after the first that had one.
-async function watch(w,look,done,most=20000){let holes=0,seen=0,worn=0;const from=performance.now();while(!done()&&performance.now()-from<most){look.update(.016);if(w.picture()){seen++;if(w.mesh.material.name==='look-ground')worn++;}else if(seen)holes++;await rest(4);}assert.ok(done(),'it never came');return {holes,worn};}
+// Pictures until `done`, one every four milliseconds (there has been a ground before the first of them): how many had none, and how many had the new one.
+async function watch(w,look,done,most=20000){let holes=0,worn=0;const from=performance.now();while(!done()&&performance.now()-from<most){look.update(.016);if(!w.picture())holes++;else if(w.mesh.material.name==='look-ground')worn++;await rest(4);}assert.ok(done(),'it never came');return {holes,worn};}
 
 test('a graphics chip that has never seen the land: there is a ground in every picture, and only the program it is drawn with is built',async()=>{
  late=()=>0;setupLook({store:store(),search:''});const w=world(text=>text.includes('MOONFOREST_LOOK_GROUND')?700:30);while(!w.picture())await rest(5);

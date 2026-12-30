@@ -276,7 +276,8 @@ export class SceneLighting {
         if(!defines?.markAsLightDirty)continue;
         // The SDK uses the light-disposal flag to reject the previous shader
         // while the replacement compiles. It can no longer sample shadows.
-        defines.markAsLightDirty(!enabled&&defines.SHADOWS===true);
+        // (The new ground can: v03/look/ground-cover.js. Rejected, it left the sky in its place until its program was built.)
+        defines.markAsLightDirty(!enabled&&defines.SHADOWS===true&&mesh.material?.keepsShadowProgram!==true);
         defines._renderId=-1;
         draw._wasPreviouslyReady=false;
       }
