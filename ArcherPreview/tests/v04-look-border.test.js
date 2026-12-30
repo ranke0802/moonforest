@@ -31,14 +31,15 @@ const there=createSite({id:'great-plains',terrain:land,placements:standsOf({mapI
 test('the road goes on over the border: the same edge, ruts, growth and height as on the plains, at forty points and across them',()=>{
  let onRoad=0;for(let i=0;i<40;i++){const z=61+i*1.6;for(const off of [-6,-3,-1.2,0,1.2,3,6]){
   const x=.35+off,p=villageToPlains({x,z}),b={...askSite(there,p.x,p.z)},a={...(z<80?askSite(here,x,z):askSite(beyond,x-VISTA.x,z-VISTA.z))},h=z<80?home.heightAt(x,z):net.heightAt(x-VISTA.x,z-VISTA.z);
-  assert.ok(Math.abs(h-land.heightAt(p.x,p.z))<.06,`height at ${x.toFixed(1)}, ${z.toFixed(1)}`);
-  if(z>81&&b.edge<3.5){assert.ok(Math.abs(a.edge-b.edge)<.22,`edge of the road at ${x.toFixed(1)}, ${z.toFixed(1)}: ${a.edge.toFixed(2)} and ${b.edge.toFixed(2)}`);assert.ok(Math.abs(a.grow-b.grow)<.12,`what grows at ${x.toFixed(1)}, ${z.toFixed(1)}: ${a.grow.toFixed(2)} and ${b.grow.toFixed(2)}`);}
+  // (far out the drawn net is coarser than the plains' own: on the flank of the hill the two part by what it falls in half a cell)
+  assert.ok(Math.abs(h-land.heightAt(p.x,p.z))<(z<101?.06:.3),`height at ${x.toFixed(1)}, ${z.toFixed(1)}: ${h.toFixed(2)} and ${land.heightAt(p.x,p.z).toFixed(2)}`);
+  if(z>81&&b.edge<3.5){assert.ok(Math.abs(a.edge-b.edge)<.22,`edge of the road at ${x.toFixed(1)}, ${z.toFixed(1)}: ${a.edge.toFixed(2)} and ${b.edge.toFixed(2)}`);assert.ok(Math.abs(a.grow-b.grow)<(z<101?.12:.3),`what grows at ${x.toFixed(1)}, ${z.toFixed(1)}: ${a.grow.toFixed(2)} and ${b.grow.toFixed(2)}`);}
   if(z>81&&b.edge<-.4){onRoad++;assert.ok(Math.abs(a.cart-b.cart)<.3,`ruts at ${x.toFixed(1)}, ${z.toFixed(1)}: ${a.cart.toFixed(2)} and ${b.cart.toFixed(2)}`);}
  }}assert.ok(onRoad>50,'most of these points lie on the road: '+onRoad);
 });
 
-test('two grounds that share one program each read their own map of roads: where a site lies is written again when the other one was drawn in between',()=>{
- const engine=new NullEngine(),scene=new Scene(engine);try{
+test('two grounds that share one program each read their own map of roads: where a site lies is written again when the other one was drawn in between',t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);t.mock.method(StandardMaterial.prototype,'forceCompilationAsync',async()=>{});try{
   const picture=()=>RawTexture.CreateRGBATexture(new Uint8Array(16),2,2,scene),art={ready:true,layers:picture(),noise:picture()},tone={on:[1,1,1,1],worm:[0,0,0,0],sun:[0,1,0,1],ramp:new Float32Array(84),glow:1,turned:0,frame:7},light={glsl:'',names:[],samplers:[],bind(){}},water={glsl:'',each(){}},trace={glsl:'',uniforms:[],samplers:[],each(){}};
   const make=(half,from,name)=>{const mesh=MeshBuilder.CreateGround(name,{width:2,height:2},scene);mesh.material=new StandardMaterial(name+'-old',scene);return createGroundCover({scene,map:{ground:mesh},art,site:{half,litter:.6,from,wayTexture:picture(),placeTexture:picture()},tone,light,water,trace,name}).material.pluginManager.getPlugin('MoonforestLookGround');};
   const one=make(80,undefined,'its own'),two=make(VISTA.half,[VISTA.x,VISTA.z,0,0],'beyond'),now={},writes=[],effect={setFloat4:(name,...v)=>{now[name]=v;writes.push(name);},setTexture(){},setArray4(){},setMatrix(){}},draw=plugin=>plugin.hardBindForSubMesh(null,scene,engine,{effect});

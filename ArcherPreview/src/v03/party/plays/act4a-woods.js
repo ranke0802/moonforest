@@ -25,10 +25,13 @@ export default function make(stage,set){
  // How far her hand has come, and how far the two are closed: in the shot in which it is taken; in every later one they hold each other.
  const come=()=>name==='hands'?ease(stage.age/TAKES.comes):1,closed=()=>name==='hands'?ease((stage.age-TAKES.comes)/TAKES.closes):1;
  const comes=out=>{const k=1-come();if(k>0){hers.fingers.scaleAndAddToRef(TAKES.from[0]*k,out);hers.palm.scaleAndAddToRef(TAKES.from[1]*k,out);}};
+ const laid=rig=>{comes(hand.left);hold.spans(rig,hand.left);wristThere(rig,'Left',hand.left,.3);hold.lies(hers,null,f,t);turnHand(rig,'Left',f,t);};
  // Vivian is posed last of all (stage-villager.js): only then is it known where her hand is in this frame, and hers is laid into it.
  function clasp(){
-  const e=stage.people.get('e'),v=stage.people.get('v'),held=!!e?.rig&&CLASPED.has(e.pose)&&!stage.veiled?.('v');hold.close(v?.rig,held?closed():0,held&&name==='hands');if(!held||!lent(hand.left))return;
-  comes(hand.left);wristThere(e.rig,'Left',hand.left,.3);hold.lies(hers,null,f,t);turnHand(e.rig,'Left',f,t);hold.curl(e.rig,closed());
+  const e=stage.people.get('e'),v=stage.people.get('v'),held=!!e?.rig&&CLASPED.has(e.pose)&&!stage.veiled?.('v');if(!held||!lent(hand.left)){hold.close(v?.rig,0);return;}
+  // Vivian's palm turns to her as far as her wrist asks for it.
+  laid(e.rig);const by=hold.eases(e.rig,hers);if(by){hold.turn(v.rig,hers,by);lent(hand.left);laid(e.rig);}lent(hand.left);laid(e.rig);
+  hold.close(v.rig,closed(),name==='hands');hold.curl(e.rig,closed());
  }
  return {
   async prepare(){

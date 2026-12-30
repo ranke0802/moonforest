@@ -1,6 +1,5 @@
 import {L,arms,back,feet,foot,legs,limb,m} from '../pose-parts.js';
 import {wrists} from '../../joint-settle.js';
-import {ACT3_POSES} from './act3.js';
 const both=v=>Object.freeze({left:Object.freeze(v),right:Object.freeze([v[0],v[1],-v[2]])});
 // On both knees on bare stone, the skirt over them.
 const KNEES=()=>[...legs([-.62,1,.14],[-.11,-1,-.02]),...feet([-.3,-1,0])];
@@ -10,8 +9,6 @@ const ROUND_IT={reach:'play',points:both([.62,.78,-.34]),thumbs:both([.72,-.50,.
 const VOW=[limb('Left','arm',[-.86,.60,.12],[-.62,.92,-.14]),limb('Right','arm',[-1,.12,-.30],[.02,.62,.98])];
 // On their backs on the floor of the cave, side by side (party-poses.js lying, lyingReach), the arm between the two as said here.
 const spine=(low,mid,neck,head)=>[[m('Spine'),m('Spine1'),low],[m('Spine1'),m('Spine2'),mid],[m('Spine2'),m('Neck'),neck],[m('Neck'),m('Head'),head]],LAID=Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:'all',asleep:true});
-// As he was held at the gate (act3.js lyingHeld), his eyes shut.
-const {eyes:_,...ASLEEP}=ACT3_POSES.lyingHeld;
 export const ACT4B_POSES=Object.freeze({
  // ---- the floor by the altar (c2-fall, party/plays/act4b-held.js) ----
  // His left hand open beside him, the back of it on the stone; and hers laid into it, her face to him, her eyes hardly open.
@@ -20,7 +17,9 @@ export const ACT4B_POSES=Object.freeze({
  takesHis:Object.freeze({...LAID,eyes:.40,chains:L(spine([1,.02,-.04],[1,.03,-.06],[1,.05,-.08],[1,.08,-.3]),limb('Left','arm',[-.8,-.15,.75],[-.3,.4,-.4]),limb('Right','arm',[.10,-.12,-.94],[-.90,.06,-.40]),limb('Left','leg',[-1,.24,.2],[-1,-.26,.02]),limb('Right','leg',[-1,-.02,-.2],[-1,-.04,-.05]),[foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])]),
   reach:'play',points:Object.freeze({right:Object.freeze([-.15,.56,-.81])}),thumbs:Object.freeze({right:Object.freeze([0,.82,.57])}),grip:Object.freeze({right:Object.freeze([.20,.35,.25])})}),
  // ---- the bed in the castle (c2-hand, party/plays/act4b-hand.js) ----
- heldAsleep:Object.freeze({...ASLEEP}),
+ // As at the gate (act3.js lyingHeld, holdsHim), his eyes shut: the elbow on the stone, the forearm up, his hand between hers; and his eyes do not open.
+ heldAsleep:Object.freeze({...LAID,chains:L(spine([1,.02,.02],[1,.03,.03],[1,.10,.08],[1,.26,.40]),limb('Left','arm',[-.92,-.18,.20],[.30,.90,.16]),limb('Right','arm',[-.86,-.05,-.55],[-.35,.62,.85]),limb('Left','leg',[-1,-.03,.24],[-1,-.05,.05]),limb('Right','leg',[-1,.2,-.2],[-1,-.22,.02]),[foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])]),hands:wrists([34,-14,0],[62,4,0])}),
+ holdsHand:Object.freeze({clip:'Idle_Stand',rest:'all',chains:L(back([1,.96,0],[1,1.34,0],[1,1.50,0],[1,.70,0]),legs([-.5,1,.14],[-.12,-1,-.02]),feet([-.32,-1,0]),arms([-.86,.42,.26],[-.30,1,-.36])),reach:'play',points:Object.freeze({left:Object.freeze([-.66,1,-.14]),right:Object.freeze([-.46,.80,.60])}),thumbs:Object.freeze({left:Object.freeze([1,.62,-.16]),right:Object.freeze([1,.40,.16])})}),
  // ---- by the stone at night (c2-sleepless, party/plays/act4b-vigil.js) ----
  // On her heels as before (act4a.js atHead), her two hands open before her, and nothing in them.
  emptyHands:Object.freeze({clip:'Idle_Stand',rest:'all',seconds:1.2,chains:L(back([1,.16,0],[1,.24,0],[1,.28,0],[1,.30,0]),legs([-.56,1,.12],[-.11,-1,-.02]),feet([-.3,-1,0]),RAISED()),...ROUND_IT}),

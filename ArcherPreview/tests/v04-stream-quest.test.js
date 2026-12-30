@@ -82,7 +82,7 @@ async function playTo(g,last='E25/wake',{who=null}={}){
   }else if(key==='E25/rain'){
    seen.back=await g.walk(STREAM.seat,{stop:()=>g.director.active||g.story.dialogueOpen,near:.5});tell('back',seen.back);assert.ok(seen.back.there);assert.ok(await g.wait(()=>g.story.dialogueOpen,16),'the picture under the oak');seen.said[key]=await g.read();await g.wait(()=>g.key()!==key&&!g.director.active,16);await g.frames(20);seen.oak={x:p.x,z:p.z,horse:g.ride.phase,free:!g.api.input.suspended};tell(seen.oak);
   }else if(key==='E25/back'){
-   assert.ok(await g.mount(),'up again');seen.home=await g.walk({x:-60,z:-20},{near:3});tell('home',seen.home);assert.ok(seen.home.there);assert.equal(g.ride.phase,'mounted');g.trip('village');
+   /* a record that is opened far from it: another one is called */const made=g.horses.length,near=flat(p,STREAM.horse)<30;assert.ok(await g.mount(),'up again');if(near)assert.equal(g.horses.length,made,'on the one that has waited, no other is called');seen.home=await g.walk({x:-60,z:-20},{near:3});tell('home',seen.home);assert.ok(seen.home.there);assert.equal(g.ride.phase,'mounted');g.trip('village');
   }else assert.fail('what to do at '+key);
   assert.ok(await g.wait(()=>g.key()!==key||key==='E25/herbs',12),key+' has no way forward');
  }

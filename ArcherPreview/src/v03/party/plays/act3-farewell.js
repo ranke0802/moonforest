@@ -20,13 +20,13 @@ export const BREAKS=2.7;
 // skin: where it is stuck, from the joint of his neck; out: the way out of it. in, long: metres of it in him, and all of it; hold: how far from its end her fingers are. draws, lifts: when, seconds; eyes: where she holds it then,
 // from her own head [to her left, up, ahead]; lies: which way it points there, the same. head: her left hand on his temple, from the joint of his head; knee: where it is as she looks at the needle, from her own place.
 // lens: in the set's frame, at his neck, then before her face as the needle comes up.
-export const NEEDLE=Object.freeze({skin:[.045,.060,.070],out:[-.04,.62,.78],in:.024,long:.068,hold:.009,draws:Object.freeze({from:.95,over:1.15}),lifts:Object.freeze({from:2.15,over:1.45}),eyes:[-.125,-.120,.235],lies:[-.96,.10,.22],head:[.105,.105,.235],knee:[.13,.300,.20],
- lens:Object.freeze({from:[-.98,.78,.36],to:[-.56,.10,.74],aim:[-.24,.62,.19],fov:[.38,.46]})});
+export const NEEDLE=Object.freeze({skin:[.080,.058,.062],out:[-.04,.62,.78],in:.024,long:.068,hold:.009,draws:Object.freeze({from:.95,over:1.15}),lifts:Object.freeze({from:2.15,over:1.45}),eyes:[-.075,-.075,.250],lies:[.14,-.97,-.10],head:[.105,.105,.235],knee:[.13,.310,.21],
+ lens:Object.freeze({from:[-.54,.08,.92],to:[-.56,.02,.76],aim:[-.26,.49,.18],fov:[.50,.46]})});
 // How far his head is turned to her as he lies (radians, about its own length); in the needle's picture her hand has turned it.
 export const TURNED=Object.freeze({his:.42,eface:.42,needle:.80,cheek:.50,lets:.55});
-// His left hand between both of hers, from the middle of it in her own frame [to that hand's side, up, ahead] (right: the side of her right one); was: that middle from the joint of his chest while they hold it [toward his feet, up, to his left], kept when it is
+// His left hand between both of hers, from the middle of it in her own frame [to that hand's side, up, ahead] (right: her right one, whose fingers lie across his palm); was: that middle from the joint of his chest while they hold it [toward his feet, up, to his left], kept when it is
 // theirs no more. covers: when one of hers goes down to the ribbon on his arm, seconds; over: from there to her wrist; lap: where the other one goes, from her own place.
-export const HELD=Object.freeze({hers:[.056,.040,-.070],right:.078,was:[.15,.31,.26],covers:Object.freeze({from:1.35,over:1.5}),over:[.000,.085,-.070],lap:[-.12,.300,.20]});
+export const HELD=Object.freeze({hers:[.056,.040,-.070],right:[.080,.036,-.004],was:[.15,.31,.26],covers:Object.freeze({from:1.35,over:1.5}),over:[.000,.085,-.070],lap:[-.12,.300,.20]});
 // The lens of two of the pictures, in the set's frame: his face and the hands, near by. Nobody's face but his is in them.
 export const SEEN=Object.freeze({cheek:Object.freeze({eye:[.42,.32,.95],aim:[-.13,.31,.24],fov:.50}),lets:Object.freeze({eye:[1.34,-.08,.58],aim:[.14,.17,.13],fov:.46})});
 // Her light: up, held, and out in three breaths. on: over his chest; wide: metres; ground: how bright the grass is round them.
@@ -96,7 +96,7 @@ export default function farewell(stage){
     // Where his hand is; and where it was when it is theirs no more.
     if(name!=='lets'){if(joint(j,'LeftHand',P)&&joint(j,'LeftHandMiddle1',Q)){Vector3.LerpToRef(P,Q,.62,middle);held=true;}}else if(!held){held=onHim('Spine2',[-HELD.was[0],HELD.was[1],-HELD.was[2]],middle);}
     if(!held)return null;const [side,high,ahead]=HELD.hers,l=one.rig.left,k=ease((time-HELD.covers.from)/HELD.covers.over)*(name==='lets'?1:0);
-    left.set(middle.x+c*l*side+s*ahead,middle.y+high,middle.z-s*l*side+c*ahead);right.set(middle.x-c*l*HELD.right+s*ahead,middle.y+high,middle.z+s*l*HELD.right+c*ahead);
+    left.set(middle.x+c*l*side+s*ahead,middle.y+high,middle.z-s*l*side+c*ahead);{const [side,high,ahead]=HELD.right;right.set(middle.x-c*l*side+s*ahead,middle.y+high,middle.z+s*l*side+c*ahead);}
     if(k>0&&ribbon(j,P)){const [a,b,d]=HELD.over;P.x+=c*l*a+s*d;P.y+=b;P.z+=-s*l*a+c*d;Vector3.LerpToRef(left,P,k,left);own(HELD.lap,Q);Vector3.LerpToRef(right,Q,k,right);}
     to.left=left;to.right=right;return to;
    }

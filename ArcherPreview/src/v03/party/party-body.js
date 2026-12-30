@@ -10,6 +10,7 @@ import {createSkirtDrop,legRods} from './skirt-drop.js';
 import {createBareArm} from './bare-arm.js';
 import {HINGES} from '../joint-settle.js';
 import {along,createTurning,elenaMotionOn} from '../elena-motion.js';
+import {createElenaRoll} from './elena-roll.js';
 import {createPoseMemory,createRetarget,createStill,readPose,readRig} from './party-rig.js';
 
 // His fingers have no bones that move them (the glove is one piece on the hand): the hollow between thumb and fingers is there.
@@ -35,6 +36,8 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
  // Elena: how her skirt lies on the horse (ride-cloth.js).
  let ride=null,drop=null,perched=false;
  const astride=(seat,weight)=>{ride?.set(seat,weight);lighter?.entire?.((ride?.weight??0)>0||perched);record.cloth?.skirt?.astride?.(ride?.weight??0);};
+ // Her roll (elena-roll.js); loose: seconds left in which the skirt it was laid round her legs with lets go again.
+ let roll=null,loose=0;
  const place={x:0,y:0,z:0},one=[{clipId:'',time:0,weight:1}],mixed=[{clipId:'',time:0,weight:0},{clipId:'',time:0,weight:1}];
  const root=()=>record?.encounter.actor??null;
  let upright=null,kept=null;
@@ -58,7 +61,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
    return job??=direct.add('party-'+id,{position:[0,-60,0]}).then(made=>{
     if(disposed){direct.remove();return null;}
     const lighten=bare=>{lighter=lightenCast(world,made,height,{key:bare?id+'-bare':id});};lighten(false);
-    record=made;made.living?.lead?.();made.cloth?.lead?.();rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);root().setEnabled(false);
+    record=made;made.living?.lead?.();made.cloth?.lead?.();rig=readRig(made.encounter.asset);memory=createPoseMemory(rig);roll=id==='apprentice-elena'?createElenaRoll(rig):null;root().setEnabled(false);
     for(const mesh of made.encounter.asset.meshes??[])mesh.metadata={...mesh.metadata,aura};
     if(id==='joachim'){arm=createBareArm(made.encounter.asset,{before(){lighter?.dispose();lighter=null;},after:lighten});arm.set(!tied);}
     void sheet?.then(data=>{if(data&&!disposed)for(const mesh of made.encounter.asset.meshes??[])if(mesh.metadata?.moonforestOutline!==true&&(ride??=createRideCloth(mesh,data,legRods(mesh)))){drop=createSkirtDrop(mesh,ride,rig);if(perched)ride.bare?.(true);break;}});
@@ -95,6 +98,8 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   // the game stopped as he came to rest behind her).
   stroke(write,{restart=false}={}){if(mode==='stroke'&&clip===write&&!restart)return;fadeFrom();mode='stroke';clip=write;clipTime=0;clipRate=1;},
   get strokeTime(){return mode==='stroke'?clipTime:0;},
+  // Her own roll at so many seconds of the controller's clip (the controller goes on moving her); false: this body has none.
+  tumble(seconds){if(!roll)return false;if(mode!=='roll'||seconds<clipTime-.1){fadeFrom();mode='roll';clip=null;}clipTime=seconds;return true;},
   // Once per rendered frame, after the warrior's own pose is complete.
   // carrier: the node the warrior's model hangs from (jump height, saddle), read when the body follows her.
   // mounted 0..1: how far they are in that saddle (a skirt lies on the horse: ride-cloth.js), while they get on or off.
@@ -103,7 +108,7 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
   // saddle: {behind, raise, open} sits this body where her own hips are in the saddle (metres back and up from there for a
   // second rider), whatever its proportions, its hands and feet where hers are from there (irons), its thighs turned out by `open`, its feet hanging by `limp`; lean: the upper body bent forward by this angle; hold: where both hands go instead (party-rig.js apply).
   pose(dt,{carrier=null,forwardYaw=0,hands=true,saddle=null,hold=null,lean=0,shared=false,mounted=1,falls=null}={}){
-   if(!record||!shown)return;record.cloth?.hold?.(shared);{const at=saddle?saddle.behind>0?'behind':'saddle':null;if(!drop?.ask(at,falls,record.cloth))astride(at,mounted);else lighter?.entire?.(true);}
+   if(!record||!shown)return;const over=mode==='roll';record.cloth?.hold?.(shared||over);{const at=saddle?saddle.behind>0?'behind':'saddle':null;if(!drop?.ask(at,falls,record.cloth))astride(at,mounted);else lighter?.entire?.(true);}
    // Under the warrior's own pose it looks where she looks; on its own feet it may look about. A scene that wants more says so after this.
    // It stands and waits (idle-gestures.js) in its own standing clip, and not while there is a fight; in a conversation each thing once, and seldom.
    const living=record.living;if(living){living.set({look:mode==='clip'&&clipLoop,breath:mode==='clip'?1:.5,still:mode==='clip'&&clipLoop&&clip===real('Idle_Stand')&&!world?.v03?.combatLocksTravel,talk:world?.v03?.staged===true,blend:fade>0});living.shut(0);living.watch?.(null);}
@@ -131,7 +136,10 @@ export function createPartyBody({world,id,height,makeWorld=createDirectCastWorld
      if(clipShare<1){const [still,step]=mixed;still.clipId=real('Idle_Stand');still.weight=1-clipShare;step.clipId=clip;step.time=clipTime;step.weight=clipShare;record.sampler.sample(mixed,0,false);}
      else{one[0].clipId=clip;one[0].time=shownAs?along(shownAs,clipTime):clipTime;record.sampler.sample(one,0,false);}
     }else if(mode==='stroke'){clipTime+=dt*clipRate;clip(rig,clipTime);}
+    else if(over)roll.write(clipTime);
    }
+   // Broken off in the middle of it (a blow): the cloth lets go of her as the pose changes, not at once.
+   if(roll){if(over)loose=FADE;else if(loose>0){loose-=dt;roll.ease(loose/FADE);}record.cloth?.skirt?.wrap?.(roll.wrap,roll.laid);}
    if(fade>0){const k=fade/span;memory.blend(span>FADE?k*k*(3-2*k):k);if(rising)land(node,1-k);fade=Math.max(0,fade-dt);}
    node.computeWorldMatrix(true);
   },

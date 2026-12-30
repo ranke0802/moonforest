@@ -643,11 +643,12 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
     const step=stepsOf(active);
     const borrowed=BORROWED.test(state)||c?.airborne||c?.captured||c?.dead||c?.staggerRemaining>0||c?.groggy||riding;
     // Down on the ground or out of a blow's way she has motions of her own (elena-motion.js): as long and as far as the warrior's.
-    const down=state==='knockdown'||state==='getUp',own=(down||state==='dodge')&&active==='elena'&&elenaMotionOn()&&!c?.airborne&&!c?.captured&&!riding&&!!body.length?.(HER_FALL.clip);body.stoop?.(own&&!down?HER_FALL.dart:0);
+    const down=state==='knockdown'||state==='getUp',own=(down||state==='dodge')&&active==='elena'&&elenaMotionOn()&&!c?.airborne&&!c?.captured&&!riding&&!!body.length?.(HER_FALL.clip),rolls=own&&!down&&!!body.tumble?.(c?.action?.time??0);body.stoop?.(own&&!down&&!rolls?HER_FALL.dart:0);
     if(borrowed&&!own)body.follow(api.playerModel());
     else{
      here.x=actor.position.x;here.y=actor.position.y;here.z=actor.position.z;body.at(here.x,here.y,here.z,heading());
-     if(own){if(state==='getUp'&&(c?.action?.time??0)>=HER_FALL.rise)body.play('Idle_Stand',{rise:HER_FALL.rising});else if(down)body.play(HER_FALL.clip,{loop:false,time:c?.action?.time??0,at:HER_FALL[state]});else body.play('Running',{rate:Math.max(.9,Math.min(1.5,pace/ELENA_PACE.run))});}
+     if(rolls){/* her own roll (elena-roll.js) is as far as the controller is */}
+     else if(own){if(state==='getUp'&&(c?.action?.time??0)>=HER_FALL.rise)body.play('Idle_Stand',{rise:HER_FALL.rising});else if(down)body.play(HER_FALL.clip,{loop:false,time:c?.action?.time??0,at:HER_FALL[state]});else body.play('Running',{rate:Math.max(.9,Math.min(1.5,pace/ELENA_PACE.run))});}
      else if(acting&&active==='elena'&&acting.at>=0)body.play('Idle_Stand');
      else if(performing?.id===active){/* its own clip runs */}
      else if(casting||gather){/* the cast's clip runs */if(body.mode!=='clip'){const spec=casting?.spec??CAST.charge,show=casting?casting.shown:shown;body.play(show?.clip??spec.clip,{rate:casting||show?spec.rate:0,loop:false,time:casting?.t??spec.hold,at:show?.at??null});}}

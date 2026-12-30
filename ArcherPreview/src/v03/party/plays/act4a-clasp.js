@@ -14,7 +14,7 @@ import {handOf} from './act4a-parts.js';
 export const CLASP=Object.freeze({at:Object.freeze([.1371,-.035,.0471]),cross:1.2566,dip:.28,roll:.2549,hers:Object.freeze([.05,.60,.60]),open:Object.freeze([-.08,-.06,0]),his:Object.freeze([.757,1.20,.959,.765]),wide:Object.freeze([1.25,.15])});
 // Where Vivian's hand bends, in the same measures; soft: metres over which it does.
 const BENDS=Object.freeze({mid:Object.freeze([.160,0,.001]),last:Object.freeze([.188,0,.006]),thumb:Object.freeze([.066,.036,.006]),along:Object.freeze([.10,.055,-.004]),soft:.008});
-const REST=Object.freeze([0,0]),m=name=>'mixamorig:'+name,smooth=v=>v<=0?0:v>=1?1:v*v*(3-2*v),I=VertexBuffer.MatricesIndicesKind,W=VertexBuffer.MatricesWeightsKind;
+const EASY=.47,REST=Object.freeze([0,0]),m=name=>'mixamorig:'+name,smooth=v=>v<=0?0:v>=1?1:v*v*(3-2*v),I=VertexBuffer.MatricesIndicesKind,W=VertexBuffer.MatricesWeightsKind;
 /** How much of a corner of that hand goes with the middle joint, the last one, and the thumb: [mid, last, thumb], by its place on the hand (metres). */
 export function shares(x,y,out=[0,0,0]){
  out[0]=out[1]=out[2]=0;if(x<.045)return out;const s=BENDS.soft,thumb=y>.047||y>.036&&x>.052&&x<.108;
@@ -68,6 +68,18 @@ export function createClasp(){
    if(fingers){fingers.setAll(0);v.fingers.scaleAndAddToRef(-c*e,fingers);v.thumb.scaleAndAddToRef(s*e,fingers);v.palm.scaleAndAddToRef(-d,fingers);}
    if(thumb){thumb.setAll(0);v.fingers.scaleAndAddToRef(-s*u-c*d*r,thumb);v.thumb.scaleAndAddToRef(-c*u+s*d*r,thumb);v.palm.scaleAndAddToRef(e*r,thumb);}
   },
+  /** How far her left wrist would bend for it beyond what is easy (EASY), as the turn of Vivian's hand about its own fingers that takes this away: radians. v: as above; at the end of her pose. */
+  eases(rig,v){
+   const elbow=rig?.find(m('LeftForeArm'));if(!elbow||!hers.read(rig,'Left'))return 0;elbow.computeWorldMatrix(true);hers.at.subtractToRef(elbow.absolutePosition,a);a.normalize();
+   const bent=Math.asin(Math.max(-1,Math.min(1,-Vector3.Dot(a,hers.palm)))),more=bent>EASY?bent-EASY:bent<-EASY?bent+EASY:0;if(!more)return 0;Vector3.CrossToRef(v.fingers,v.palm,b);return -more*Math.sign(Vector3.Dot(a,b)||1);
+  },
+  /** Her left elbow opened or closed by the last degrees, so that her wrist is as far from the shoulder as its place (wrist-there.js then turns the arm to it). */
+  spans(rig,to){
+   const arm=rig?.find(m('LeftArm')),fore=rig?.find(m('LeftForeArm')),wrist=rig?.find(m('LeftHand'));if(!arm||!fore||!wrist)return;for(const one of [arm,fore,wrist])one.computeWorldMatrix(true);const E=fore.absolutePosition;
+   arm.absolutePosition.subtractToRef(E,a);wrist.absolutePosition.subtractToRef(E,b);const u=a.length(),v=b.length(),d=Math.min(Vector3.Distance(to,arm.absolutePosition),(u+v)*.998);if(!(u>1e-3&&v>1e-3))return;
+   const now=Math.acos(Math.max(-1,Math.min(1,Vector3.Dot(a,b)/u/v))),then=Math.acos(Math.max(-1,Math.min(1,(u*u+v*v-d*d)/(2*u*v))));Vector3.CrossToRef(a,b,o);if(o.lengthSquared()<1e-10)return;o.normalize();spin(fore,o,Math.max(-.35,Math.min(.35,then-now)));
+  },
+  turn(rig,v,by){if(by)spin(rig.find(m('RightHand')),v.fingers,by);},
   /** Her left hand's fingers, on top of what her pose has them do. */
   curl(rig,k){if(!hers.read(rig,'Left'))return;f.copyFrom(hers.fingers);t.copyFrom(hers.thumb);p.copyFrom(hers.palm);const g=i=>CLASP.open[i]+(CLASP.hers[i]-CLASP.open[i])*k;a.copyFrom(t).scaleInPlace(-1);b.copyFrom(f);p.scaleAndAddToRef(-.4,b);b.normalize();spin(rig.find('hand_f1L'),a,g(0));spin(rig.find('hand_f2L'),a,g(1));spin(rig.find('hand_thL'),b,g(2));},
   dispose:letGo,

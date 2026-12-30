@@ -22,6 +22,10 @@ import {createRidingHorse} from '../src/v03/riding-horse.js';
 import makeAlong from '../src/v03/party/plays/stream-along.js';
 import {createChapter2,memory,play,useFrameClock} from './helpers/chapter2-fixture.js';
 import {SEEN_KEY} from '../src/v03/scene-skip.js';
+import {setWorldCharacter} from '../src/world-limits.js';
+
+// How far one can go on this map: the horse asks for it (riding-horse-path.js free).
+setWorldCharacter('warrior-plains');
 
 const T=createGreatPlainsV03Terrain(),ground=(x,z)=>T.heightAt(x,z),PLACES=settlementPlacements('great-plains',plainsPlacements()),RIM=106,BODY=.34,HORSE=.6;
 const run=calm(wetRuns(streamLine(PLAINS_STREAM,{step:.5,level:STREAM_LEVEL}),ground).reduce((a,b)=>b.rows.length>a.rows.length?b:a)),find=streamFinder([run],ground);

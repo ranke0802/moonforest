@@ -10,10 +10,11 @@
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {m} from '../pose-parts.js';
-import {HELD} from './act3-farewell.js';
 import {clayLamp} from './act12-things.js';
 import {ease,softLights} from './act4a-parts.js';
 
+// Her two wrists from the middle of his hand, in her own frame [to that wrist's side, up, ahead] (as at the gate, act3-farewell.js HELD; its own here).
+export const HOLDS=Object.freeze({left:Object.freeze([.056,.040,-.070]),right:Object.freeze([.080,.036,-.004]),middle:.62});
 const LAMP=Object.freeze([1,.70,.36]),WARM=Object.freeze([1,.56,.25]),GOLD=Object.freeze([1,.82,.52]);
 const span=(t,a,b)=>ease((t-a)/(b-a)),mix=(a,b,k)=>a+(b-a)*k;
 // Seconds of the picture `fingers`: when they bend, how long it takes, how far (radians at the first joint; the second goes half as far); the other finger comes a little later and less.
@@ -27,7 +28,7 @@ export function stirring(t,late=0){let v=0;for(const s of STIRS){const u=t-s.at-
 export function firstBreath(t){const b=WAKES.breath;return b.rise*span(t,b.at,b.at+b.up)*(1-span(t,b.at+b.up+.35,b.at+b.up+.35+b.down));}
 
 export default function make(stage,set){
- const at=role=>stage.people.get(role),to={left:null,right:null},left=new Vector3(),right=new Vector3(),P=new Vector3(),turn=new Quaternion(),flame=new Vector3();
+ const at=role=>stage.people.get(role),to={left:new Vector3(),right:new Vector3()},P=new Vector3(),turn=new Quaternion(),flame=new Vector3();
  let lamp=null,glow=null,time=0,skin=null,shape=null,bent=false,tried=false;
  // From the joint of his chest, in the way he lies (act3-farewell.js onHim).
  const onHim=([head,up,own],out)=>{const j=at('j'),n=j?.rig?.find(m('Spine2'));if(!n)return false;n.computeWorldMatrix(true);out.copyFrom(n.absolutePosition);const s=Math.sin(j.yaw),c=Math.cos(j.yaw);out.x+=-s*head-c*own;out.y+=up;out.z+=-c*head+s*own;return true;};
@@ -80,9 +81,8 @@ export default function make(stage,set){
    const put=(a,b,out)=>{const q=stage.spot([mix(a[0],b[0],k),mix(a[1],b[1],k),0,0]);out.set(q.x,q.y+mix(a[2],b[2],k),q.z);};put(s.eye[0],s.eye[1],eye);put(s.aim[0],s.aim[1],aim);stage.lens?.(s.fov);return true;
   },
   reach(one){
-   const e=at('e');if(!e)return null;to.left=to.right=null;const {at:held,wrist,hers:[side,high,ahead]}=HELD,s=Math.sin(e.yaw),c=Math.cos(e.yaw);
-   if(one.role==='j'){if(!onHim([-held[0]-wrist[0],held[1]+wrist[1],-held[2]-wrist[2]],left))return null;to.left=left;return to;}
-   if(one.role!=='e'||!onHim([-held[0],held[1],-held[2]],P))return null;const l=one.rig.left;left.set(P.x+c*l*side+s*ahead,P.y+high,P.z-s*l*side+c*ahead);right.set(P.x-c*l*side+s*ahead,P.y+high,P.z+s*l*side+c*ahead);to.left=left;to.right=right;return to;
+   const j=at('j'),a=j?.rig?.find(m('LeftHand')),b=j?.rig?.find(m('LeftHandMiddle1'));if(one.role!=='e'||!a||!b)return null;a.computeWorldMatrix(true);b.computeWorldMatrix(true);Vector3.LerpToRef(a.absolutePosition,b.absolutePosition,HOLDS.middle,P);
+   const s=Math.sin(one.yaw),c=Math.cos(one.yaw),l=one.rig.left;for(const side of SIDES){const [aside,up,ahead]=HOLDS[side],k=side==='left'?l:-l;to[side].set(P.x+c*k*aside+s*ahead,P.y+up,P.z-s*k*aside+c*ahead);}return to;
   },
   draw(){
    const j=at('j');
@@ -102,5 +102,6 @@ export default function make(stage,set){
   inspect:()=>({fingers:skin?.length??0,bent,lamp:!!lamp}),
  };
 }
+const SIDES=Object.freeze(['left','right']);
 // The finger bones bend about their own x.
 const CURL=new Vector3(1,0,0);

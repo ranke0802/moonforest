@@ -7,9 +7,9 @@ const onKnees=()=>[...legs([-1,.20,.14],[-.10,-1,-.02]),...feet([-.22,-1,0])];
 // Both knees down beside someone who lies there, bowed over him: party-poses.js kneelLow, less deep.
 const beside=(low,mid,high,neck)=>[...back([1,low,0],[1,mid,0],[1,high,0],[1,neck,0]),...legs([-.5,1,.14],[-.12,-1,-.02]),...feet([-.32,-1,0])];
 // The needle between thumb and forefinger of her right hand, the fingers down to his neck.
-const NEEDLE=grasp({left:[-.55,1,-.2],right:[-.72,.70,.02]},{left:[.3,0,-1],right:[.16,.20,.96]});
+const NEEDLE=grasp({left:[-.55,1,-.2],right:[-.74,.64,.16]},{left:[.3,0,-1],right:[.20,-.02,.96]});
 // The same before her eyes: the hand up, its back away from her.
-const HELD_UP=grasp({left:[-.55,1,-.2],right:[.62,.72,.24]},{left:[.3,0,-1],right:[.34,.02,.94]});
+const HELD_UP=grasp({left:[-.55,1,-.2],right:[.92,.38,.10]},{left:[.3,0,-1],right:[.10,.02,.99]});
 export const NEEDLE_TIE=NEEDLE.tie,HELD_UP_TIE=HELD_UP.tie;
 // He lies as he fell (party-poses.js lying), but for what is said here: his head turned to her, who kneels at his left.
 const laid=(neck,head,left)=>[[m('Spine'),m('Spine1'),[1,.02,.02]],[m('Spine1'),m('Spine2'),[1,.03,.03]],[m('Spine2'),m('Neck'),neck],[m('Neck'),m('Head'),head],
@@ -21,6 +21,8 @@ export const ACT3_POSES=Object.freeze({
  // Side by side before the road (c2-promise): the arm between the two hangs at ease, its hand where the play has it (plays/act3-hands.js), fingers down, thumb ahead. The rest is their own standing.
  besideHim:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-1,-.02,-.17],[-1,.14,-.05])),reach:'play',points:both(null,[-1,.10,-.26]),thumbs:both(null,[0,1,0])}),
  besideHer:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Left','arm',[-1,-.03,.20],[-1,.15,.02])),reach:'play',points:both([-1,.12,.34],null),thumbs:both([0,1,0],null)}),
+ // The inside of her left wrist held up before her: that is where she tries the water now (c2-water).
+ wristUp:Object.freeze({clip:'Idle_Stand',rest:null,seconds:.7,chains:L(limb('Left','arm',[-.90,.44,.12],[.42,1,-.34])),hands:wrists([-58,-12,0],null)}),
  // Halian behind Joachim's back (c2-dart): the short pipe in his fist at his thigh; then the fist before his mouth, the forearm upright, the thumb's side to his face (plays/act3-dart.js).
  pipeLow:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(limb('Right','arm',[-1,.04,-.20],[-1,.22,-.02])),seconds:.8}),
  pipeUp:Object.freeze({clip:'Idle_Stand',rest:null,seconds:1.5,chains:L(limb('Right','arm',[-.80,.62,-.30],[.80,.34,.52])),reach:'play',points:both(null,[.86,.16,.48]),thumbs:both(null,[.10,-1,.12]),grip:Object.freeze({right:Object.freeze([1.05,1.25,.7])})}),
@@ -43,9 +45,9 @@ export const ACT3_POSES=Object.freeze({
  // Over him, not so low: her face is to be seen from where he lies; her hands on his breast.
  leansOver:Object.freeze({low:true,clip:'Idle_Stand',rest:'all',chains:L(beside(.66,.92,1.02,.55),arms([-.82,.62,.12],[-.5,1,-.22])),reach:'chest',points:both([-.55,1,-.35],[-.55,1,.35]),thumbs:both([.35,0,-1],[.35,0,1])}),
  // At his other side: her left hand on his temple, in her right what was stuck in his neck, between thumb and finger. Then she sits up and holds it before her eyes, the left hand on her own knee.
- drawsNeedle:Object.freeze({low:true,clip:'Idle_Stand',rest:'all',chains:L(beside(1.45,2.0,2.2,.75),arms([-.86,.50,.30],[-.62,1,-.10])),reach:'play',points:both([-.62,.78,-.10],NEEDLE.points.right),thumbs:both([.10,-.10,-1],NEEDLE.thumbs.right),grip:Object.freeze({right:GRASP})}),
+ drawsNeedle:Object.freeze({low:true,clip:'Idle_Stand',rest:'all',chains:L(beside(1.45,2.0,2.2,.75),arms([-.86,.50,.30],[-.62,1,-.10])),reach:'play',points:both([-1.0,.72,-.10],NEEDLE.points.right),thumbs:both([.10,-.10,-1],NEEDLE.thumbs.right),grip:Object.freeze({right:GRASP})}),
  seesNeedle:Object.freeze({low:true,keeps:true,clip:'Idle_Stand',rest:'all',seconds:1.45,chains:L(beside(.16,.24,.28,.42),limb('Left','arm',[-.94,.30,.14],[-.42,1,-.30]),limb('Right','arm',[-.84,.50,-.22],[.66,.70,.34])),reach:'play',points:both([-1.4,1,-.20],HELD_UP.points.right),thumbs:both([.20,0,-1],HELD_UP.thumbs.right),grip:Object.freeze({right:GRASP})}),
  // His left hand between both of hers. coversHand: it lies on the earth; hers stay as they were for a moment, then one goes down to it.
- holdsHim:Object.freeze({low:true,clip:'Idle_Stand',rest:'all',chains:L(beside(.96,1.34,1.50,.70),arms([-.86,.42,.26],[-.30,1,-.36])),reach:'play',points:both([-.66,1,-.14],[-1.1,1,.14]),thumbs:both([1,.62,-.16],[1,.62,.16])}),
- coversHand:Object.freeze({low:true,keeps:true,clip:'Idle_Stand',rest:'all',seconds:1.5,chains:L(beside(1.25,1.75,1.95,.70),limb('Left','arm',[-.80,.60,.30],[-.56,1,.12]),limb('Right','arm',[-.92,.34,-.16],[-.46,1,.34])),reach:'play',points:both([-1.2,1,-.10],[-1.4,1,.20]),thumbs:both([.24,.10,-1],[.20,0,1])}),
+ holdsHim:Object.freeze({low:true,clip:'Idle_Stand',rest:'all',chains:L(beside(.96,1.34,1.50,.70),arms([-.86,.42,.26],[-.30,1,-.36])),reach:'play',points:both([-.66,1,-.14],[-.46,.80,.60]),thumbs:both([1,.62,-.16],[1,.40,.16])}),
+ coversHand:Object.freeze({low:true,keeps:true,clip:'Idle_Stand',rest:'all',seconds:1.5,chains:L(beside(1.7,2.5,2.7,.72),limb('Left','arm',[-.80,.60,.30],[-.56,1,.12]),limb('Right','arm',[-.92,.34,-.16],[-.46,1,.34])),reach:'play',points:both([-1.2,1,-.10],[-.25,1,.15]),thumbs:both([.24,.10,-1],[.20,0,1])}),
 });

@@ -44,7 +44,7 @@ export const ACT4=Object.freeze({
   ["비비앙",0,"장담은 못 해. 길은 알아. 대신 네게 남은 걸 받을게. 잠, 그리고 웃는 얼굴부터.","I promise nothing. But I know a way. In return I’ll take what you have left. Your sleep and your smile, to begin with.","約束はできない。道は知ってる。代わりに、あなたに残ったものをもらうわ。眠りと、笑った顔から。","我不敢保证，但我知道一条路。作为交换，我要你剩下的东西。先是睡眠，然后是笑容。","Ta không hứa chắc. Nhưng ta biết đường. Đổi lại, ta lấy những gì ngươi còn. Trước hết là giấc ngủ, và nụ cười."],
   {cam:"eface",e:{face:"sad"}},
   ["엘레나",1,"…가져가.","…Take them.","…持っていって。","……拿去吧。","…Lấy đi."],
-  {cam:"hands",sound:"bargain",act:"take",e:{at:[-.03,.12,-57],pose:"takeHand"},v:{at:[-.87,.625,123]}},
+  {cam:"hands",sound:"bargain",act:"take",e:{at:[-.02,.113,-57],pose:"takeHand"},v:{at:[-.87,.625,123]}},
   ["",0,"나는 비비앙이 내민 손을 잡고 겨우 일어섰다.","I took the hand Vivian held out, and managed to get to my feet.","私はヴィヴィアンが差し出した手を取って、やっと立ち上がった。","我握住薇薇安伸来的手，好不容易才站了起来。","Tôi nắm lấy bàn tay Vivian chìa ra, khó nhọc lắm mới đứng lên được."],
  ],
  // Vivian goes before her to the cave (party/party-guide.js).
@@ -142,7 +142,7 @@ export const ACT4=Object.freeze({
   {cam:"near"},
   ["",0,"저 사람도 마을에 가면 요아힘처럼 될 것 같았다. 겁을 주면 돌아갈 줄 알았다.","I was afraid that if she went to that village, she would end up like Joachim. I thought if I frightened her, she would turn back.","あの人も村に行けば、ヨアヒムのようになってしまう気がした。怖がらせれば、引き返すと思っていた。","我怕那个人到了村子，也会变得和约阿希姆一样。我以为吓一吓她，她就会回去。","Tôi sợ người ấy vào làng rồi cũng sẽ như Joachim. Tôi tưởng dọa một chút thì cô ấy sẽ quay về."],
   // They run past her to the wagon; it stops, the horse goes up; then her face (party/plays/act4b-wolves.js).
-  {cam:"near",act:"wolves",sound:"whinny",e:{pose:"calls",face:"sad"}},
+  {act:"wolves",sound:"whinny",e:{pose:"calls",face:"sad"}},
   ["",0,"그런데 늑대들은 내 말을 듣지 않고 마차로 달려들었다.","But the wolves did not listen to me. They went straight for the wagon.","けれど狼たちは私の言うことを聞かず、馬車に飛びかかっていった。","可是狼群没有听我的话，径直朝马车扑了过去。","Nhưng lũ sói không nghe lời tôi mà lao thẳng vào cỗ xe."],
  ],
  // Her side of chapter 1's 'elena-start', word for word where the two of them speak.

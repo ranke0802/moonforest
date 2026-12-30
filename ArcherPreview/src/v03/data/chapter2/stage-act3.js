@@ -1,6 +1,11 @@
 // Where the told scenes of this act stand that used to be paintings (stage.js says what a set is).
+import {APOTHECARY} from '../../village-works.js';
 const deg=v=>v*Math.PI/180;
 export const ACT3_SETS=Object.freeze({
+ // The evening before the full moon (c2-water), where she could not get the water right half a year ago (stage.js kettle: the same place, the pot over its fire beside her). evening: from the yard, the lamp of the stall and
+ // the sky over its roof. pair: the two of them near.
+ potEve:Object.freeze({at:{x:-4.92,z:-2.36},yaw:APOTHECARY.yaw,side:1,people:{e:[-.52,0,46],n:[.50,.05,-66]},look:{e:'n',n:'e'},cams:{
+  evening:{eye:[-.75,4.7,1.12],aim:[-.02,0,1.62],drift:.03},pair:{eye:[-.02,2.60,1.62],aim:[.02,0,1.18],drift:.03}}}),
  // The last evening (c2-promise): outside the gate, the road down to the plains, the cherries beside it bare. gateway: from inside the gatehouse, its timber dark on both sides, the two of them small before
  // the road. boughs: with a long lens, over their shoulders into the bare trees. hands: from behind, at the height of the two hands between them (plays/act3-hands.js).
  road:Object.freeze({at:{x:-.3,z:61.2},clear:12,yaw:deg(0),out:deg(0),side:1,play:'act3-hands',people:{e:[.33,0,0],j:[-.33,0,0]},pose:{e:'besideHim',j:'besideHer'},look:{e:'out',j:'out'},cams:{
