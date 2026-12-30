@@ -6,6 +6,8 @@ import {WolfV02ShieldSweep} from './wolf-v02-shield.js';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const angles=[-.26,-.13,0,.13,.26,.39,.52,.65,.78,.91,1.04,1.17];
+// Whoever lies on the ground (wolf-lie.js) has his back a third of a metre over it: for him, and only for him, the arm may go down two steps further.
+const lyingAngles=[...angles,1.30,1.43];
 const aimYaws=[-1.04,-.78,-.52,-.26,0,.26,.52,.78,1.04];
 const swordLocal=[[-.002,.405,0],[-.002,-.951,0]],shieldLocal=[[-.66,0,.192],[.66,0,.192]];
 const body=/^(haunch|flank|ribcage|belly|mane|skull|muzzle|jaw|body|torso|pelvis|spine|chest|neck|head)/;
@@ -107,6 +109,7 @@ export class PlayerMeleeAim{
   }
   if(!this.bodyCapsules.length)return;
   this.fitClock+=Math.max(0,dt);
+  const pitches=target.animator?.lieShare?.()>.5?lyingAngles:angles;
   const local=side==='Left'?shieldLocal:swordLocal;
   weapon.computeWorldMatrix(true);const matrix=weapon.getWorldMatrix();
   for(let i=0;i<2;i++){Vector3.TransformCoordinatesFromFloatsToRef(...local[i],matrix,this.point);this.point.toArray(this.endpoints[i]);}
@@ -139,9 +142,9 @@ export class PlayerMeleeAim{
   const capsuleReachSq=this._capsuleReachSq??(this._capsuleReachSq=new Float64Array(32));
   const capCount=this.bodyCapsules.length;
   for(let part=0;part<capCount;part++){const r=this.bodyCapsules[part].radius+margin;capsuleReach[part]=r;capsuleReachSq[part]=r*r;}
-  const search=(pitches,yaws,elbows)=>{
-   const pLen=pitches.length;
-   for(let pi=0;pi<pLen;pi++){pitchCos[pi]=Math.cos(pitches[pi]);pitchSin[pi]=Math.sin(pitches[pi]);}
+  const search=(turns,yaws,elbows)=>{
+   const pLen=turns.length;
+   for(let pi=0;pi<pLen;pi++){pitchCos[pi]=Math.cos(turns[pi]);pitchSin[pi]=Math.sin(turns[pi]);}
    for(const extension of elbows){
     const extC=extension?Math.cos(extension):1,extS=extension?Math.sin(extension):0;
     for(let row=0;row<lines.length;row++)for(let end=0;end<2;end++){
@@ -154,7 +157,7 @@ export class PlayerMeleeAim{
      for(let row=0;row<lines.length;row++)for(let end=0;end<2;end++)rotateCS(this.fitExtended[row][end],this.pivot,this.up,yawC,yawS,this.fitYawed[row][end]);
      const yawExtSq=yaw*yaw+extSq;
      for(let pi=0;pi<pLen;pi++){
-      const angle=pitches[pi],pC=pitchCos[pi],pS=pitchSin[pi];
+      const angle=turns[pi],pC=pitchCos[pi],pS=pitchSin[pi];
       let error=Infinity,neckError=Infinity;
       for(let row=0;row<lines.length;row++){
        const span=this.fitYawed[row];rotateCS(span[0],this.pivot,this.axis,pC,pS,this.rotated[0]);rotateCS(span[1],this.pivot,this.axis,pC,pS,this.rotated[1]);
@@ -177,13 +180,13 @@ export class PlayerMeleeAim{
   if(this.fitReady){
    // Follow the prior fit with at most 3x3x3 nearby candidates. The complete
    // bounded grid is a warm-up/recovery operation, not per-frame work.
-   search(neighbors(this.fitPitch,.13,-.26,1.17),neighbors(this.fitYaw,.26,-1.04,1.04),extensionLimit>.01?neighbors(this.fitExtension,.26,0,extensionLimit):[0]);this.localFitCount++;
+   search(neighbors(this.fitPitch,.13,-.26,pitches.at(-1)),neighbors(this.fitYaw,.26,-1.04,1.04),extensionLimit>.01?neighbors(this.fitExtension,.26,0,extensionLimit):[0]);this.localFitCount++;
   }
   const contactLead=time>=strikes[0].from-.28&&time<=end;
   // The wide grid is 324 poses (85 ms on a phone, recording 2026-11-20). When it could not
   // reach the target it will not reach it 0.15 s later either: wait longer before the next one.
   if(!this.fitReady||((bestError>.005||bestNeckError>.04)&&contactLead&&this.fitClock-this.lastWideTime>=(this.wideMissed?.6:.15))){
-   search(angles,aimYaws,extensions);this.fitReady=true;this.lastWideTime=this.fitClock;this.fullFitCount++;
+   search(pitches,aimYaws,extensions);this.fitReady=true;this.lastWideTime=this.fitClock;this.fullFitCount++;
    this.wideMissed=bestError>.005||bestNeckError>.04;
   }
   this.fitPitch=best;this.fitYaw=bestYaw;this.fitExtension=bestExtension;
