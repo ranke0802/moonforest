@@ -3,7 +3,8 @@
 // along an edge between two triangles twice, so more corners take back what they save (counted: of a hundred dots 79 are left in spring's leaves; with six corners, half as many again to be sent, 73; of winter's twigs all hundred).
 // The picture stays what it is, dot by dot. Nothing of an outline lies outside. The light of a bunch is reckoned at the corners of the whole card and laid over its two triangles, with a fold along the diagonal; so two of the four corners stay
 // on that diagonal, and what is reckoned for a corner is what the whole card has at that place (trees-glsl.js leafVertex). A corner may stand outside the card where the picture, which begins anew there, is empty.
-// Made by scripts/look-trees/cut.py out of files/leaves.webp; whoever paints the cells anew runs it again (tests/v04-look-trees-cut.test.js knows the picture by PAINTED). ?fast-cards=0: whole cards.
+// Made by scripts/look-trees/cut.py out of files/leaves.webp; whoever paints the cells anew runs it again (tests/v04-look-trees-cut.test.js knows the picture by PAINTED). ?fast-cards=1 (and only that) turns it on.
+// OFF since 2026-12-31: on the author's Galaxy S23 (Adreno 740) no leaf and no winter's spray is drawn with this program, every tree near by stands bare, and the wood and the land behind them cost 2 ms more; on his iPhone 14 Pro it saves nothing.
 import {fastOn} from '../../fast-switch.js';
 import {CELLS} from './trees-grow.js';
 export const PAINTED='5b634a09a511',CARDS_CUT=fastOn('cards');
