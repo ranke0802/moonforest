@@ -2,7 +2,7 @@
 // the floor's material, so that shadows fall on it). Both call caveStonePaint with the same numbers, so there is no line where one ends and the other begins.
 // Drawn light, no PBR: the light worked out with the skin (skin.js) falls in a few soft washes, clefts are dark as if inked, moss lies on what looks up, wet stone is darker and has a glint. The
 // picture of the stone is the land's own (look/ground-art.js, layer "rock"), laid on from three sides, so nothing is fetched for it.
-// For whoever paints the look next: WHERE is in caveLight and caveKind (skin.js) and in the tint of the zone; TONES holds every colour; the function below is all there is.
+// For whoever paints the look next: WHERE is in caveLight and caveKind (skin.js) and in caveTint (the zones' colours, blended); TONES holds every colour; the function below is all there is.
 //  light  rgb: root of the linear light, a: how open (dark in clefts)   kind  x wet, y green, z floor   tint  the zone's stone   shade  1 lit .. 0 in somebody's shadow
 export const TONES=Object.freeze({
  // one line a zone, in the order of ZONES (skin.js): mouth, roots, mana, mine and laboratory, her room, lake, sanctuary, dawn, wood of the roots
@@ -10,7 +10,8 @@ export const TONES=Object.freeze({
  air:Object.freeze([.0042,.0085,.024]),moss:Object.freeze([.040,.066,.032]),lamp:Object.freeze([.135,.10,.062]),
 });
 const v3=c=>`vec3(${c.map(v=>v.toFixed(4)).join(',')})`;
-export const ZONE_TINT_GLSL=`vec3 caveZoneTint(float z){return ${TONES.stone.map((c,i)=>i<TONES.stone.length-1?`z<${i}.5?${v3(c)}:`:v3(c)).join('')};}`;
+/** The colour of the stone lies in the skin (skin.js tint), blended from TONES.stone, this many times as bright. */
+export const TINT_SCALE=4;
 export const STONE_PAINT_GLSL=`
 vec4 caveLay(vec2 uv){return caveArt>.5?texture(caveStoneArt,vec3(uv,4.)):vec4(.55,0.,.5,.5);}
 float caveHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}

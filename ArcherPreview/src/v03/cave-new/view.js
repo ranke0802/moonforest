@@ -15,7 +15,7 @@ import {SubMesh} from '@babylonjs/core/Meshes/subMesh.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {groundArt} from '../look/ground-art.js';
 import {LOOK_FILES} from '../look/files.js';
-import {STONE_PAINT_GLSL,ZONE_TINT_GLSL,TONES} from './paint.js';
+import {STONE_PAINT_GLSL,TINT_SCALE,TONES} from './paint.js';
 import {newCave,prepareNewCave,inspectNewCave} from './ready.js';
 import {floorMesh} from './terrain.js';
 import {lights} from './light.js';
@@ -34,16 +34,16 @@ export function createCaveGround(scene,terrain){
  data.positions=g.positions;data.normals=g.normals;data.indices=g.indices;const uv=new Float32Array(g.positions.length/3*2);for(let i=0;i<uv.length/2;i++){uv[i*2]=(g.positions[i*3]+terrain.half)/terrain.size;uv[i*2+1]=(g.positions[i*3+2]+terrain.half)/terrain.size;}data.uvs=uv;data.applyToMesh(mesh,false);
  mesh.metadata={caveNewGround:true};return mesh;
 }
-const wear=(mesh,coat)=>{const engine=mesh.getEngine();for(const [name,data] of [['caveLight',coat.light],['caveKind',coat.kind]])mesh.setVerticesBuffer(new VertexBuffer(engine,data,name,{updatable:false,size:4,type:VertexBuffer.UNSIGNED_BYTE,normalized:true}));};
+const wear=(mesh,coat)=>{const engine=mesh.getEngine();for(const [name,data] of [['caveLight',coat.light],['caveKind',coat.kind],['caveTint',coat.tint]])mesh.setVerticesBuffer(new VertexBuffer(engine,data,name,{updatable:false,size:4,type:VertexBuffer.UNSIGNED_BYTE,normalized:true}));};
 class CaveFloorPaint extends MaterialPluginBase{
  constructor(material,world){super(material,'CaveNewFloor',330,{MOONFOREST_CAVE_NEW:true},true,true);this.doNotSerialize=true;this.world=world;this.lamp=[0,0,0,0];this.active=true;}
  getClassName(){return 'MoonforestCaveFloorPaint';}
- getAttributes(attributes){attributes.push('caveLight','caveKind');}
+ getAttributes(attributes){attributes.push('caveLight','caveKind','caveTint');}
  getSamplers(samplers){samplers.push('caveStoneArt');}
  getUniforms(){return {ubo:[{name:'caveLamp',size:4,type:'vec4'},{name:'caveArt',size:1,type:'float'}],fragment:'uniform vec4 caveLamp;uniform float caveArt;'};}
  bindForSubMesh(buffer){const scene=this._material.getScene(),art=artOf(scene),l=lampOf(this.world,this.lamp);buffer.updateFloat4('caveLamp',l[0],l[1],l[2],l[3]);buffer.updateFloat('caveArt',art.ready?1:0);buffer.setTexture('caveStoneArt',art.ready?art.layers:plainArt(scene));}
  getCustomCode(type){
-  if(type==='vertex')return {CUSTOM_VERTEX_DEFINITIONS:'attribute vec4 caveLight;attribute vec4 caveKind;varying vec4 vCaveLight;varying vec3 vCaveKind;varying vec3 vCaveTint;'+ZONE_TINT_GLSL,CUSTOM_VERTEX_MAIN_END:'vCaveLight=caveLight;vCaveKind=caveKind.xyz;vCaveTint=caveZoneTint(caveKind.w*255.);'};
+  if(type==='vertex')return {CUSTOM_VERTEX_DEFINITIONS:'attribute vec4 caveLight;attribute vec4 caveKind;attribute vec4 caveTint;varying vec4 vCaveLight;varying vec3 vCaveKind;varying vec3 vCaveTint;',CUSTOM_VERTEX_MAIN_END:`vCaveLight=caveLight;vCaveKind=caveKind.xyz;vCaveTint=caveTint.rgb*${(1/TINT_SCALE).toFixed(4)};`};
   return {CUSTOM_FRAGMENT_DEFINITIONS:'precision highp sampler2DArray;uniform highp sampler2DArray caveStoneArt;varying vec4 vCaveLight;varying vec3 vCaveKind;varying vec3 vCaveTint;'+STONE_PAINT_GLSL,
    CUSTOM_FRAGMENT_BEFORE_FOG:`float caveShade=1.;if(numLights>0.)caveShade=clamp(1.-numLights*(1.-aggShadow),0.,1.);
 #ifdef NORMAL
@@ -61,17 +61,16 @@ export function paintCaveFloor(world){
 
 // ----- the rock
 const ROCK_VERTEX=`precision highp float;
-attribute vec3 position;attribute vec3 normal;attribute vec4 caveLight;attribute vec4 caveKind;
+attribute vec3 position;attribute vec3 normal;attribute vec4 caveLight;attribute vec4 caveKind;attribute vec4 caveTint;
 uniform mat4 world,viewProjection;varying vec3 vP;varying vec3 vN;varying vec4 vL;varying vec3 vK;varying vec3 vT;
-${ZONE_TINT_GLSL}
-void main(){vec4 at=world*vec4(position,1.);vP=at.xyz;vN=mat3(world)*normal;vL=caveLight;vK=caveKind.xyz;vT=caveZoneTint(caveKind.w*255.);gl_Position=viewProjection*at;}`;
+void main(){vec4 at=world*vec4(position,1.);vP=at.xyz;vN=mat3(world)*normal;vL=caveLight;vK=caveKind.xyz;vT=caveTint.rgb*${(1/TINT_SCALE).toFixed(4)};gl_Position=viewProjection*at;}`;
 const ROCK_FRAGMENT=`precision highp float;precision highp sampler2DArray;
 varying vec3 vP;varying vec3 vN;varying vec4 vL;varying vec3 vK;varying vec3 vT;
 uniform vec3 eye;uniform vec4 caveLamp;uniform float caveArt;uniform highp sampler2DArray caveStoneArt;
 ${STONE_PAINT_GLSL}
 void main(){gl_FragColor=vec4(caveStonePaint(vP,vN,vL,vK,vT,eye,caveLamp,1.),1.);}`;
 export function createRockMaterial(scene,world){
- const material=new ShaderMaterial('cave-new-rock',scene,{vertexSource:ROCK_VERTEX,fragmentSource:ROCK_FRAGMENT},{attributes:['position','normal','caveLight','caveKind'],uniforms:['world','viewProjection','eye','caveLamp','caveArt'],samplers:['caveStoneArt']}),lamp=[0,0,0,0];
+ const material=new ShaderMaterial('cave-new-rock',scene,{vertexSource:ROCK_VERTEX,fragmentSource:ROCK_FRAGMENT},{attributes:['position','normal','caveLight','caveKind','caveTint'],uniforms:['world','viewProjection','eye','caveLamp','caveArt'],samplers:['caveStoneArt']}),lamp=[0,0,0,0];
  const plain=plainArt(scene);if(plain)material.setTexture('caveStoneArt',plain);material.setFloat('caveArt',0);
  material.onBindObservable.add(()=>{const e=material.getEffect();if(!e)return;const art=artOf(scene),l=lampOf(world,lamp),c=(world.camera??scene.activeCamera).globalPosition;e.setVector3('eye',c);e.setFloat4('caveLamp',l[0],l[1],l[2],l[3]);e.setFloat('caveArt',art.ready?1:0);e.setTexture('caveStoneArt',art.ready?art.layers:plainArt(scene));});
  return material;
@@ -100,7 +99,7 @@ void main(){vec3 to=eye-vP;float far=length(to);to/=far;vec3 n=normalize(vN);flo
  c=mix(c,vG.rgb*.55+vec3(.42,.62,.68)*(.35+.65*up),ridge*.55);
  c*=mix(.30,1.,smoothstep(-.02,.30,up));
  float haze=1.-exp(-max(0.,far-6.)*.0085);c=mix(c,vec3(${TONES.air.join(',')})*3.+vG.rgb*.10,haze*.72);gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(.4545)),1.);}`;
-function gemMaterial(scene,world){
+export function createGemMaterial(scene,world){
  const material=new ShaderMaterial('cave-new-stones',scene,{vertexSource:GEM_VERTEX,fragmentSource:GEM_FRAGMENT},{attributes:['position','normal','gem','edge'],uniforms:['world','viewProjection','eye','time']});material.setFloat('time',0);
  material.onBindObservable.add(()=>material.getEffect()?.setVector3('eye',(world.camera??scene.activeCamera).globalPosition));return material;
 }
@@ -131,7 +130,7 @@ function shutThings(scene,world,rockMaterial,gemsMaterial,made){
 // ----- one visit
 /** style: how loaded models join the cave's light (witch-cave-surfaces.js), water: its sheets; both as the old atmosphere has them. */
 export function installNewCave(world,{style,water,paint,glows=[],supports=null,facing=()=>{}}){
- const scene=world.scene,material=createRockMaterial(scene,world),gemsMaterial=gemMaterial(scene,world);let mesh=null,stones=null,things=null,gone=false,hidden=false;const doors=new Map();
+ const scene=world.scene,material=createRockMaterial(scene,world),gemsMaterial=createGemMaterial(scene,world);let mesh=null,stones=null,things=null,gone=false,hidden=false;const doors=new Map();
  scene.clearColor=new Color4(.012,.020,.050,1);
  const meshes=()=>[mesh,stones].filter(m=>m&&!m.isDisposed()),still=()=>{for(const id of ['dawn',...BARS.map(b=>b.id)])for(const [m,seen] of things?.seen(id)??[])m.setEnabled(seen&&!hidden);};
  const dress=made=>{
