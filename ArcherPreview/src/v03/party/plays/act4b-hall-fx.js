@@ -17,7 +17,7 @@ const his=([x,y,z])=>[-x*S,THRONE.y+y*S,THRONE.z-z*S];
 const ELBOW=Object.freeze(his([JOINTS.elbow[0],JOINTS.elbow[1]+.012,JOINTS.elbow[2]])),ASIDE=Math.atan2(JOINTS.elbow[0]-JOINTS.wrist[0],FORE);export const EYES=Object.freeze([his([.0534+.031,1.2155,.092]),his([.0534-.031,1.2155,.092])].map(Object.freeze));
 // The tear: from its upper end to its lower one; where what comes out of it gathers. r: the ball. FALL: seconds it is on the stairs; REST: where it stops, before her knees.
 export const RENT=Object.freeze({top:Object.freeze([ELBOW[0]+.25,ELBOW[1]+1.02,ELBOW[2]-.44]),low:Object.freeze([ELBOW[0]+.22,ELBOW[1]-.06,ELBOW[2]-.96]),to:Object.freeze([ELBOW[0]+.20,ELBOW[1]+.46,ELBOW[2]-1.04])});
-export const ORB=Object.freeze({r:.044,fall:3.5,rest:Object.freeze([.05,.044,.52])});
+export const ORB=Object.freeze({r:.034,fall:3.5,rest:Object.freeze([.24,.034,.78])});
 const SPHERE=(()=>{const P=[],I=[],n=16,m=22;for(let i=0;i<=n;i++)for(let k=0;k<=m;k++){const a=i/n*Math.PI,b=k/m*Math.PI*2;P.push(Math.sin(a)*Math.cos(b),Math.cos(a),Math.sin(a)*Math.sin(b));}for(let i=0;i<n;i++)for(let k=0;k<m;k++){const q=i*(m+1)+k;I.push(q,q+m+1,q+1,q+1,q+m+1,q+m+2);}return {P,I};})();
 // The ball's way down: which moment it is where (metres ahead, above the floor). It leaves his finger, comes down on the edge of the deck and jumps from step to step, every second one at first, then each.
 const WAY=(()=>{const rows=[[0,RENT.to[2],RENT.to[1]]],hits=[];let i=STEPS.length-1;hits.push(i);let hop=3;while(i>0){i=Math.max(0,i-hop);hits.push(i);hop=i>20?3:i>8?2:1;}
@@ -92,8 +92,8 @@ export function createHallFx({mesh,paint,home,sound=()=>{}}){
    const gold=name==='shade'?.10+.30*span(t,2.4,3.6):rolling>=0?.55+.45*span(rolling,0,ORB.fall+1.2):.4,size=name==='shade'?lerp(2.1,1.35,born):lerp(1.35,1,ease(rolling/1.2));
    state.set(born,gold,Math.max(0,stain),rolling>=0&&rolling<ORB.fall?rolling*7:0);ball.position.copyFrom(go).subtractInPlace(home);ball.scaling.setAll(ORB.r*size*(held?.98:1));
    // the lights
-   const blink=.86+.14*Math.sin(clock*.9),s=gaze*blink;for(let i=0;i<2;i++)light(i,home.x+EYES[i][0],home.y+EYES[i][1],home.z+EYES[i][2]-.02,.075,1,.86,.62,s);
-   const v=Math.max(0,stain),b=born*(rolling>=0||name==='shade'?1:0);light(2,go.x,go.y,go.z,ORB.r*size*(held?4.6:6.2),lerp(1,.42,v),lerp(.72,.20,v),lerp(.32,.62,v),b*gold*(held?.40:.62)*(.92+.08*Math.sin(clock*2.1)));light(3,go.x,go.y,go.z,ORB.r*size*15,lerp(1,.34,v),lerp(.62,.16,v),lerp(.24,.52,v),b*gold*(held?.15:.10));
+   const blink=.86+.14*Math.sin(clock*.9),s=gaze*blink;for(let i=0;i<2;i++)light(i,home.x+EYES[i][0],home.y+EYES[i][1],home.z+EYES[i][2]-.02,.055,1,.86,.62,s*.85);
+   const v=Math.max(0,stain),b=born*(rolling>=0||name==='shade'?1:0);light(2,go.x,go.y,go.z,ORB.r*size*(held?4.6:6.2),lerp(1,.42,v),lerp(.72,.20,v),lerp(.32,.62,v),b*gold*(held?.24:.62)*(.92+.08*Math.sin(clock*2.1)));light(3,go.x,go.y,go.z,ORB.r*size*15,lerp(1,.34,v),lerp(.62,.16,v),lerp(.24,.52,v),b*gold*(held?.11:.10));
   },
   // The materials' own numbers, once a frame.
   bind(warm){

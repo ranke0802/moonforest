@@ -8,9 +8,10 @@ export const ACT12_SETS=Object.freeze({
  // Her first morning in the ward (E22/thanks): the two guards on the feet of their cots (data/militia.js restPlaces), she before the nearer one, Jena come over from the other side.
  // Everybody sits or stands toward the open front, and the lens is out there with the daylight; the clinic's wall stands close by on Jena's side, so the near pictures of her side are taken past it.
  cots:Object.freeze({at:{x:-6.96,z:-10.1},yaw:deg(0),out:deg(8),side:-1,needs:'ward',clear:7,play:'act12-cots',people:{a:[.64,-.84,0],b:[-.64,-.84,0],e:[1.56,-.38,-68],n:[-1.70,-.46,68]},pose:{a:'cotSit',b:'cotSit'},look:{a:'e',b:'e',e:'a',n:'e'},cams:{
-  wide:{eye:[-.06,3.30,1.40],aim:[-.04,-.70,.90],drift:.02},
-  a:{eye:[.18,1.75,1.26],aim:[.62,-.84,1.10],drift:.02},ea:{eye:[.90,1.95,1.34],aim:[1.06,-.60,1.12],drift:.02},b:{eye:[-.18,1.45,1.16],aim:[-.62,-.80,.96],drift:.02},ab:{eye:[-.02,2.10,1.18],aim:[0,-.84,1.02],drift:.02},
-  e:{eye:[1.16,1.38,1.46],aim:[1.56,-.38,1.34],drift:.02},e2:{eye:[.42,.86,1.42],aim:[1.54,-.38,1.32],drift:.02},n:{eye:[-.72,1.06,1.50],aim:[-1.68,-.46,1.42],drift:.02}}}),
+  // Whoever is in a picture is whole in it, or out of it (main, 2026-12-30).
+  wide:{eye:[.06,3.30,1.40],aim:[.10,-.70,.92],drift:.02},
+  a:{eye:[.16,2.00,1.28],aim:[.50,-.84,1.12],drift:.02},ea:{eye:[1.02,2.30,1.36],aim:[1.36,-.60,1.16],drift:.02,fov:.52},b:{eye:[-.42,1.62,1.20],aim:[-.05,-.84,1.10],drift:.02,fov:.54},ab:{eye:[0,1.18,1.16],aim:[0,-.84,1.13],drift:.02,fov:.54},
+  e:{eye:[1.16,1.38,1.46],aim:[1.56,-.38,1.34],drift:.02},e2:{eye:[.42,.86,1.42],aim:[1.54,-.38,1.32],drift:.02},n:{eye:[-.11,1.16,1.46],aim:[-1.19,-.55,1.26],drift:.02}}}),
  // The days after (E23/excuse): he up in the tower at the bell's rope, his face to the village, behind him the road of blossoms far off (act1.js c2-coal-home: "목책에서도 보입니다. 저 멀리가 분홍색이라");
  // she on a stool in the clinic with her bandages, its open front the door she looks at. play: the bell, the hours that run, the trees that turn. stool, lamp: what the play puts there; rope: where it
  // hangs in the tower.
@@ -24,5 +25,5 @@ export const ACT12_SETS=Object.freeze({
   stool:Object.freeze([1.13,.62,20]),lamp:Object.freeze([-.42,-.62,35,.80]),/* the quilts: over the child, and over somebody in the other bed who has drawn his up over his head */quilts:Object.freeze([Object.freeze([-.42,.33,90,.66]),Object.freeze([-1.12,-1.25,90,.66])]),/* where he sleeps on his feet */sleeps:Object.freeze([1.40,2.51,184,.045]),cams:{
   lamp:{eye:[-2.10,-.44,1.26],aim:[1.97,.02,1.14],drift:0},
   woke:{eye:[2.05,.46,1.50],aim:[-.2,.42,1.36],drift:.02},chair:{eye:[2.34,1.42,1.06],aim:[1.03,.67,1.00],drift:.02},eface:{eye:[1.66,2.02,1.20],aim:[1.10,.74,1.14],drift:.02},
-  wall:{eye:[1.62,-1.35,1.40],aim:[1.64,2.3,1.10],drift:.015},knees:{eye:[1.78,.30,1.24],aim:[1.50,2.40,1.02],drift:.02}}}),
+  wall:{eye:[1.62,-1.35,1.40],aim:[1.64,2.3,1.10],drift:.015},knees:{eye:[1.80,.05,1.26],aim:[1.52,2.40,1.13],drift:.02}}}),
 });

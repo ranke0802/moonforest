@@ -17,13 +17,13 @@ export async function bench({canvas,map='witch-cave',fallen=true,height=()=>0}){
  const camera=new ArcRotateCamera('c',-Math.PI/2,1.3,8,new Vector3(0,1,0),scene);camera.fov=.65;camera.minZ=.05;camera.maxZ=220;scene.activeCamera=camera;const light=new HemisphericLight('l',new Vector3(0,1,0),scene);light.intensity=1;light.groundColor=new Color3(.6,.6,.6);
  const world={scene,camera,mapId:map,cave:map==='witch-cave',terrain:{heightAt:height},shadows:null,lighting:null},bodies=new Map();let act=null;
  for(const [name,id,tall] of [['elena',fallen?'fallen-elena':'apprentice-elena',1.6],['joachim','joachim',1.8]]){const body=createPartyBody({world,id,height:tall});await body.load();bodies.set(name,body);}
- const make=createCastVisuals({getWorld:()=>world}),others=new Map(),KEY={halian:'chief-son',vivian:'vivian',chief:'chief',herbalist:'herbalist'};
+ const make=createCastVisuals({getWorld:()=>world}),others=new Map(),KEY={halian:'chief-son',vivian:'vivian',chief:'chief',herbalist:'herbalist','guard-1':'guard','guard-2':'guard',innkeeper:'innkeeper','trainee-boy':'trainee-boy',smith:'smith',elder:'elder'};
  const member=id=>{if(!KEY[id])return null;if(!others.has(id)){const visual=make(scene,KEY[id],{id});visual.place(60,0,60,0);others.set(id,{npc:{id},visual});}return others.get(id);};
  const sounds=[],api={world,input:{setSuspended(){}},getPlayer:()=>({position:new Vector3(),rotation:{y:0}}),forwardYaw:()=>0};
  const director=createStageDirector({doc:document,member,api,sound:name=>sounds.push(name),party:{on:true,active:'elena',body:name=>bodies.get(name)??null,stage:value=>{act=value;}}});
- const frame=(dt=1/30,draw=false)=>{director.update(dt);const f=director.cameraFocus;if(f){camera.target.set(f.x,f.y,f.z);camera.getViewMatrix(true);}act?.draw(dt,bodies);for(const body of bodies.values())body.live(dt);for(const one of others.values())one.visual.update?.(dt);if(draw)scene.render();};
+ const frame=(dt=1/30,draw=false)=>{director.update(dt);const f=director.cameraFocus;if(f){camera.target.set(f.x,f.y,f.z);camera.getViewMatrix(true);}act?.draw(dt,bodies);for(const body of bodies.values())body.live(dt);for(const one of others.values())one.visual.update?.(dt);if(draw)scene.render();else scene.onBeforeRenderObservable.notifyObservers(scene);/* villagers take their pose there: the lens of a near face and a hand in theirs are laid by it */};
  const rest=ms=>new Promise(done=>setTimeout(done,ms));
- return {director,scene,camera,engine,bodies,others,sounds,frame,
+ return {director,scene,camera,engine,bodies,others,sounds,frame,member,
   // The set goes up as the story puts it up.
   async open(cue){let up=null;void director.open(cue).then(value=>{up=value;});for(let i=0;i<3000&&up===null;i++){frame(1/30,i%6===0);await rest(12);}for(const one of others.values())await one.visual.settled;for(let i=0;i<12;i++)frame();return up;},
   line(cue){director.line({cue});},

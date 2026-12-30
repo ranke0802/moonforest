@@ -5,11 +5,10 @@
 // Everything stands in the set's own frame (data/chapter2/stage-act4a.js door): right and left as one looks at the house, metres from the wall, metres over the ground. The room is where it is,
 // over the door (settlement-scenery.js: house-02-tall-home); the boards, the table and what lies on them are made here and go with the picture.
 import {Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {loadOwnedModel} from '../../owned-model.js';
 import {loadPropModel} from '../../prop-models.js';
 import {PINCH} from '../pose-parts.js';
-import {ease,frameOf,shapedLight,softLights,solids} from './act4a-parts.js';
+import {crack,ease,frameOf,halve,shapedLight,softLights,solids} from './act4a-parts.js';
 
 // The panes of her window, in the set's frame: [left, right, low, high]; the glass lies `glass` metres behind the wall's face.
 const PANES=Object.freeze([[-.19,.045,3.79,4.17],[.135,.43,3.79,4.17],[-.19,.045,4.23,4.56],[.135,.43,4.23,4.56]].map(Object.freeze)),GLASS=-.098;
@@ -18,23 +17,7 @@ const LAMP=Object.freeze([1,.66,.30]),PALE=Object.freeze([1,.84,.58]),MOON=Objec
 export const ROOM=Object.freeze({floor:3.06,table:.76,lamp:Object.freeze({out:2.6,dies:.75})});
 // Where the two halves lie on the boards, and the sheet on the table: right, from the wall, turned by.
 const HALVES=Object.freeze([[.02,-1.36,.35],[.155,-1.275,-.22]].map(Object.freeze)),SHEET=Object.freeze({at:Object.freeze([.02,-1.91]),turn:.10,wide:.21,long:.29,/* the end of the line, on the sheet */ends:Object.freeze([-.058,.074])});
-// The crack: across the disc (its middle .0645 over its lowest point), in metres of the model.
-const crack=(x,y)=>{const u=x*.94+(y-.0645)*.34,v=(y-.0645)*.94-x*.34;return u-.004+.0052*(Math.abs(((v*62+.3)%2+2)%2-1)*2-1)+.0022*Math.sin(v*210);};
-// One mesh as two, cut where `side` changes its sign; each half its own geometry, the paint the same.
-function halve(asset,side){
- for(const mesh of asset.meshes.slice()){
-  const P=mesh.getVerticesData?.('position'),I=mesh.getIndices?.();if(!P||!I)continue;const N=mesh.getVerticesData('normal'),T=mesh.getVerticesData('uv'),halves=[0,1].map(()=>({positions:[],normals:[],uvs:[],indices:[]}));
-  const at=i=>({p:[P[i*3],P[i*3+1],P[i*3+2]],n:N?[N[i*3],N[i*3+1],N[i*3+2]]:[0,0,1],t:T?[T[i*2],T[i*2+1]]:[0,0],s:side(P[i*3],P[i*3+1])}),mid=(a,b)=>{const k=a.s/(a.s-b.s),l=(u,v)=>u.map((x,i)=>x+(v[i]-x)*k);return {p:l(a.p,b.p),n:l(a.n,b.n),t:l(a.t,b.t),s:0};};
-  const put=(h,ring)=>{const o=h.positions.length/3;for(const v of ring){h.positions.push(...v.p);h.normals.push(...v.n);h.uvs.push(...v.t);}for(let i=1;i+1<ring.length;i++)h.indices.push(o,o+i,o+i+1);};
-  for(let i=0;i<I.length;i+=3){const tri=[at(I[i]),at(I[i+1]),at(I[i+2])];for(let h=0;h<2;h++){const inside=v=>h?v.s>=0:v.s<0,ring=[];for(let k=0;k<3;k++){const a=tri[k],b=tri[(k+1)%3];if(inside(a))ring.push(a);if(inside(a)!==inside(b)&&a.s!==b.s)ring.push(mid(a,b));}if(ring.length>2)put(halves[h],ring);}}
-  const other=mesh.clone(mesh.name+'-half',mesh.parent);other.makeGeometryUnique();mesh.makeGeometryUnique?.();
-  for(const [one,h] of [[mesh,halves[0]],[other,halves[1]]]){const data=new VertexData();Object.assign(data,h);data.applyToMesh(one);}
-  asset.meshes.push(other);if(!other.parent&&asset.rootNodes.includes(mesh))asset.rootNodes.push(other);
- }
- return asset;
-}
-
-export default function make(stage,set=globalThis.moonforestStageSets?.door){
+export default function make(stage,set){
  const scene=stage.scene,controller=new AbortController(),own=[],groups={front:[],floor:[],page:[]},herbs=[];let emblem=null,moonwort=null,lamp=null,glow=null,moon=null,day=null,time=0,out=NaN,shown='front',pen=null,closed=false;
  const at=frameOf(set,stage.height),yaw=set.yaw,keep=(one,...into)=>{own.push(one);for(const name of into)groups[name].push(one);return one;};
  const hand={right:new Vector3()},f=new Vector3(),t=new Vector3(),p=new Vector3(),tip=new Vector3(),top=new Vector3();

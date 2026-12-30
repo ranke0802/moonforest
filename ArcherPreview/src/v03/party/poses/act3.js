@@ -23,10 +23,10 @@ export const ACT3_POSES=Object.freeze({
  lastStand:Object.freeze({clip:'Idle_Stand',rest:'all',eyes:.6,bowed:.30,chains:L(back([1,.10,0],[1,.17,.02],[1,.22,.03],[1,.34,.04]),onKnees(),limb('Left','arm',[-1,.10,.24],[-1,.34,-.06]),limb('Right','arm',[-1,.06,-.26],[-1,.26,.06]))}),
  // He has turned to her and holds his left hand out (c2-reach): it sinks by itself.
  reachesBack:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',eyes:.25,chains:L(back([1,.16,.02],[1,.24,.05],[1,.28,.08],[1,.12,0]),onKnees(),limb('Left','arm',[-.22,.80,.62],[.04,.86,.50]),limb('Right','arm',[-1,.10,-.30],[-1,.34,.10])),reach:'play',points:both([.06,.86,.50],null),thumbs:both([.62,.36,-.70],null)}),
- // All strength gone: down over his own knees, the hand on the earth toward her.
- givesWay:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',seconds:.95,eyes:1,chains:L(back([.42,1,.06],[.10,1,.10],[-.16,1,.10],[-.42,1,.04]),legs([-.44,1,.22],[-.12,-1,-.02]),feet([-.22,-1,0]),limb('Left','arm',[-.80,1,.20],[-.62,1,-.04]),limb('Right','arm',[-.82,.50,-.42],[-.30,1,.40]))}),
- // She runs to him, one arm out (c2-reach); how near she comes and how fast is the play's (plays/act3-reach.js).
- runsReaching:Object.freeze({clip:'Running',rest:null,chains:L(limb('Left','arm',[-.10,1,.10],[.10,1,.02])),hands:wrists([0,0,0])}),
+ // All strength gone: down over his own knees; from there he sinks onto his left side (plays/act3-reach.js turns the whole of him over), the hand on the earth toward her.
+ givesWay:Object.freeze({sits:true,clip:'Idle_Stand',rest:'all',seconds:.85,eyes:1,chains:L(back([.62,1,.10],[.34,1,.14],[.10,1,.16],[.05,1,.34]),limb('Left','leg',[-.62,1,.16],[-.10,-1,-.06]),limb('Right','leg',[-.62,1,-.10],[-.10,-1,.02]),feet([-.22,-1,0]),limb('Left','arm',[-.10,1,.10],[.02,1,.02]),limb('Right','arm',[-.40,.80,.10],[-.10,.75,.80]))}),
+ // She runs to him, one arm held out to him, the hand open (c2-reach); how near she comes and how fast is the play's (plays/act3-reach.js), and where the hand is.
+ runsReaching:Object.freeze({clip:'Running',rest:null,chains:L(limb('Left','arm',[-.02,.84,.62],[.22,.90,.46])),reach:'play',points:both([.62,.74,.34],null),thumbs:both([.50,.10,-1],null)}),
  // Two steps short of him her legs give way: a hand's breadth between her fingers and his.
  fallsShort:Object.freeze({back:.42,clip:'Idle_Stand',rest:'all',seconds:.5,chains:L(back([1,.62,0],[1,.92,0],[1,1.05,0],[1,.30,0]),legs([-.62,.78,.12],[-.10,-1,-.02]),feet([-.3,-1,0]),limb('Right','arm',[-1,.30,-.16],[-1,.16,-.02]),limb('Left','arm',[-.86,1,.06],[-.66,1,-.04]))}),
  // He lies and looks at her; his left hand is hers to hold, and then is not held any more.

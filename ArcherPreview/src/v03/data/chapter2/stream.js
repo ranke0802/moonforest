@@ -9,6 +9,6 @@ export const STREAM=Object.freeze({
  herbs:Object.freeze([place(81.4,16.9),place(84.6,13),place(84.9,9.9)]),
  // The oak on the near bank (settlement-scenery.js streamOak), and where the two sit under it, the trunk behind them, the water before them.
  oak:place(67.2,17.6),seat:place(68.95,17.25,{yaw:1.76}),
- // Their horse, its nose over the water, for as long as they are here (riding-horse.js keep).
- horse:place(72.7,12.6,{yaw:1.72}),
+ // Their horse on the near bank, its nose over the water, for as long as they are here (riding-horse.js keep). It stands between the ford and the oak, out of the way from the one to the other.
+ horse:place(71.75,18.3,{yaw:1.62}),
 });

@@ -16,6 +16,7 @@ export const STAGE_PLAYS=(import.meta.env?.DEV||/[?&]qa\b/.test(globalThis.locat
  'act4a-woods':()=>import('./plays/act4a-woods.js'),
  'act4a-door':()=>import('./plays/act4a-door.js'),
  'act12-cots':()=>import('./plays/act12-cots.js'),
+ 'stream-along':()=>import('./plays/stream-along.js'),
  'act12-days':()=>import('./plays/act12-days.js'),
  'act12-vigil':()=>import('./plays/act12-vigil.js'),
  'act3-hands':()=>import('./plays/act3-hands.js'),

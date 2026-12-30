@@ -37,7 +37,7 @@ const T=THRONE,SHOTS=Object.freeze({
  // Over his shoulder, down to where she is.
  above:{eye:[[1.12,T.y+3.42,T.z+2.62],[1.05,T.y+3.35,T.z+2.40]],aim:[[-2.35,2.42,2.4],[-2.30,2.36,2.4]],seconds:12,fov:.54,behind:[0,T.y+60,T.z+160],size:.05},
  finger:{eye:[[-.55,T.y+1.02,T.z-3.75],[-.48,T.y+1.06,T.z-3.50]],aim:[[.40,T.y+2.02,T.z-.60],[.40,T.y+2.02,T.z-.60]],seconds:8,fov:.44,behind:[.62,T.y+2.02,T.z-.6],size:.178},
- roll:{first:Object.freeze({shot:'finger',until:.80}),eye:[[1.12,.36,-1.36],[1.06,.34,-1.22]],aim:[[.20,1.55,7],[.10,.16,.62]],from:.9,seconds:3.5,behind:[0,T.y+2.6,T.z],size:.128},
+ roll:{first:Object.freeze({shot:'finger',until:.80}),eye:[[1.12,.36,-1.36],[1.34,.40,-.66]],aim:[[.20,1.55,7],[.16,.15,.72]],from:.9,seconds:3.6,behind:[0,T.y+2.6,T.z],size:.128},
  hands:{of:'e',eye:[[-.22,-.20,1.04],[-.18,-.18,.96]],aim:[[0,-.14,.08],[0,-.14,.08]],seconds:10,behind:[0,T.y+3,T.z],size:.128},
 });
 // His paint: he himself, horns, cloth, train, throne: all of it the dark before the moon, a little of each other's colour. The last number: how much of the moon's rim it takes.
@@ -109,7 +109,7 @@ export default function make(stage){
   reach(one){
    const chest=one.rig?.find?.('mixamorig:Spine2');if(!chest||one.role!=='e')return null;chest.computeWorldMatrix(true);const c=chest.absolutePosition,s=Math.sin(one.yaw),q=Math.cos(one.yaw),l=one.rig.left??1;
    const bowed=one.pose==='bowOrb',out=bowed?.255:.235,down=bowed?.13:-.015;hold.set(c.x+s*out,c.y-down,c.z+q*out);
-   for(let i=0;i<2;i++){const k=i?-1:1;wrists[i?'right':'left'].set(hold.x+q*l*k*.054-s*.072,hold.y-.094,hold.z-s*l*k*.054-q*.072);}return wrists;
+   for(let i=0;i<2;i++){const k=i?-1:1;wrists[i?'right':'left'].set(hold.x+q*l*k*.054-s*.072,hold.y-.080,hold.z-s*l*k*.054-q*.072);}return wrists;
   },
   update(dt){time+=dt;how.y=time;fx?.carry(holds?hold:null);fx?.update(dt);},
   draw(){

@@ -80,7 +80,11 @@ void main(){
  back=mix(back,vec3(.020,.014,.028),shut*.95);
  float fres=.16+.84*pow(1.-clamp(V.y,0.,1.),3.4);
  vec3 col=vec3(.026,.023,.040)*(.62+.45*tone+.35*wear);
- col=mix(col,back*(.86+.28*(tone-.5)),fres*(.80+.30*(wear-.5)));col=mix(col,vec3(.010,.009,.017),joint*.75);col*=1.-.55*dark;
+ col=mix(col,back*(.86+.28*(tone-.5)),fres*(.80+.30*(wear-.5)));
+ // the moon's own light on it, for whoever looks from its side: a pale field about those who kneel, and their long shadows
+ float from=smoothstep(-.2,.7,dot(V,moon));if(from>.01){float thrown=0.;for(int i=0;i<2;i++){vec4 q=who[i];if(q.w<=0.)continue;float away=q.y-p.y,k=clamp(away/(q.z*2.6),0.,1.);thrown=max(thrown,step(-.15,away)*(1.-smoothstep(.55,1.,away/(q.z*2.6)))*(1.-smoothstep(q.w*mix(.9,.45,k)-.05-.10*k,q.w*mix(.9,.45,k)+.05+.10*k,abs(p.x-q.x-away*.05))));}
+  vec2 o=p-vec2(-.4,-.3);col+=vec3(.155,.140,.215)*(exp(-dot(o,o)*.045)+.16)*(.78+.30*tone+.20*(wear-.5))*(1.-.78*thrown)*from;}
+ col=mix(col,vec3(.010,.009,.017),joint*.75);col*=1.-.55*dark;
  if(warm.w>0.){float o=length(vP-warm.xyz);col+=vec3(1.,.66,.26)*warm.w*.050/(.05+o*o*3.);}
  gl_FragColor=vec4(air(col,vP,.85),1.);
 }`;
@@ -89,9 +93,9 @@ export const FIGURE_FS=HEAD+AIR+`varying vec3 vP;varying vec3 vN;varying vec4 vC
 void main(){
  vec3 V=normalize(eye-vP),N=normalize(vN);if(dot(N,V)<0.)N=-N;
  // cloth (little rim): creased
- if(vC.a<.3)N=normalize(N+vec3(g1(vP.xz*.55+vP.y*.3)-.5,(g1(vP.zx*.8)-.5)*.6,g1(vP.zx*.55+vP.y*.4+.3)-.5)*1.5);
+ if(vC.a<.3)N=normalize(N+vec3(g1(vP.xz*.55+vP.y*.3)-.5,(g1(vP.zx*.8)-.5)*.6,g1(vP.zx*.55+vP.y*.4+.3)-.5)*.75);
  float nv=clamp(dot(N,V),0.,1.),L=dot(N,normalize(mix(vec3(.05,.36,.93),moon,.5))),fine=g1(vP.xy*2.3+vP.z*1.7);
- float lit=smoothstep(-.03,.10,L)*.55+smoothstep(.28,.40,L)*.45;
+ float lit=vC.a<.3?.04+.24*smoothstep(-.05,.10,L)+.30*smoothstep(.26,.42,L)+.38*smoothstep(.58,.74,L):smoothstep(-.03,.10,L)*.55+smoothstep(.28,.40,L)*.45;/* cloth by degrees, all else in two tones */
  vec3 col=vC.rgb*mix(vec3(.105,.092,.160),vec3(.86,.84,1.0),lit);
  // the rim is there for whoever looks toward the moon; from its own side everything is only what it is painted
  float against=smoothstep(-.35,.45,-dot(V,moon));
@@ -124,11 +128,11 @@ void main(){
 // The ball: clear as glass, a rim that catches the moon, a warm heart; orb.x how much of it is there (dark before it is clear), y the gold in it, z how far the black violet has come in from the rim, w how it turns.
 export const ORB_FS=HEAD+`varying vec3 vP;varying vec3 vN;varying vec4 vC;uniform vec4 orb;
 void main(){
- vec3 V=normalize(eye-vP),N=normalize(vN);float nv=clamp(dot(N,V),0.,1.),r=sqrt(max(0.,1.-nv*nv)),clear=smoothstep(.35,1.,orb.x);
+ vec3 V=normalize(eye-vP),N=normalize(vN);if(dot(N,V)<0.)discard;float nv=clamp(dot(N,V),0.,1.),r=sqrt(max(0.,1.-nv*nv)),clear=smoothstep(.35,1.,orb.x);
  vec3 H=normalize(V+normalize(vec3(.05,.55,.80)));float spark=pow(max(0.,dot(N,H)),60.),low_=pow(max(0.,dot(N,normalize(V+vec3(-.3,-.8,-.2)))),12.);
  float swirl=g1(N.xy*.34+N.z*.21+vec2(orb.w*.05,how.y*.018));
  vec3 heart=mix(vec3(1.0,.93,.70),vec3(1.0,.66,.20),smoothstep(.0,.62,r+.18*(swirl-.5)));float glow=(1.-smoothstep(.10,.92,r))*orb.y;
- vec3 c=heart*glow*1.05+vec3(.52,.55,.78)*pow(r,3.4)*.55+vec3(1.,.97,.92)*spark*.95+vec3(.9,.7,.4)*low_*.22*orb.y;float a=clamp(.16+glow*.92+pow(r,3.)*.42+spark,0.,1.);
+ vec3 c=heart*glow*.86+vec3(.52,.55,.78)*pow(r,3.4)*.55+vec3(1.,.97,.92)*spark*.95+vec3(.9,.7,.4)*low_*.22*orb.y;float a=clamp(.16+glow*.92+pow(r,3.)*.42+spark,0.,1.);
  // from the rim inward
  float line=1.12-orb.z*1.02+.20*(swirl-.5),v=smoothstep(line-.16,line+.10,r)*step(.001,orb.z);vec3 dark=mix(vec3(.120,.030,.205),vec3(.030,.008,.060),smoothstep(line,1.05,r));c=mix(c,dark+vec3(.42,.20,.70)*exp(-pow((r-line)*9.,2.))*.7+vec3(.8,.75,1.)*spark*.6,v);a=mix(a,.96,v);
  c=mix(vec3(.022,.010,.045)+vec3(.30,.18,.55)*pow(r,3.)*.6,c,clear);a=mix(.93*smoothstep(0.,.25,orb.x),a,clear);

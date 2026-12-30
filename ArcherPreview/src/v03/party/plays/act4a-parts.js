@@ -49,6 +49,23 @@ export function solids(){
  };return out;
 }
 
+// ---- her emblem, broken ----
+// The crack: across the disc (its middle .0645 over its lowest point), in metres of the model.
+export const crack=(x,y)=>{const u=x*.94+(y-.0645)*.34,v=(y-.0645)*.94-x*.34;return u-.004+.0052*(Math.abs(((v*62+.3)%2+2)%2-1)*2-1)+.0022*Math.sin(v*210);};
+// One mesh as two, cut where `side` changes its sign; each half its own geometry, the paint the same.
+export function halve(asset,side){
+ for(const mesh of asset.meshes.slice()){
+  const P=mesh.getVerticesData?.('position'),I=mesh.getIndices?.();if(!P||!I)continue;const N=mesh.getVerticesData('normal'),T=mesh.getVerticesData('uv'),halves=[0,1].map(()=>({positions:[],normals:[],uvs:[],indices:[]}));
+  const at=i=>({p:[P[i*3],P[i*3+1],P[i*3+2]],n:N?[N[i*3],N[i*3+1],N[i*3+2]]:[0,0,1],t:T?[T[i*2],T[i*2+1]]:[0,0],s:side(P[i*3],P[i*3+1])}),mid=(a,b)=>{const k=a.s/(a.s-b.s),l=(u,v)=>u.map((x,i)=>x+(v[i]-x)*k);return {p:l(a.p,b.p),n:l(a.n,b.n),t:l(a.t,b.t),s:0};};
+  const put=(h,ring)=>{const o=h.positions.length/3;for(const v of ring){h.positions.push(...v.p);h.normals.push(...v.n);h.uvs.push(...v.t);}for(let i=1;i+1<ring.length;i++)h.indices.push(o,o+i,o+i+1);};
+  for(let i=0;i<I.length;i+=3){const tri=[at(I[i]),at(I[i+1]),at(I[i+2])];for(let h=0;h<2;h++){const inside=v=>h?v.s>=0:v.s<0,ring=[];for(let k=0;k<3;k++){const a=tri[k],b=tri[(k+1)%3];if(inside(a))ring.push(a);if(inside(a)!==inside(b)&&a.s!==b.s)ring.push(mid(a,b));}if(ring.length>2)put(halves[h],ring);}}
+  const other=mesh.clone(mesh.name+'-half',mesh.parent);other.makeGeometryUnique();mesh.makeGeometryUnique?.();
+  for(const [one,h] of [[mesh,halves[0]],[other,halves[1]]]){const data=new VertexData();Object.assign(data,h);data.applyToMesh(one);}
+  asset.meshes.push(other);if(!other.parent&&asset.rootNodes.includes(mesh))asset.rootNodes.push(other);
+ }
+ return asset;
+}
+
 // ---- light ----
 const additive=(scene,name)=>{const paint=new StandardMaterial(name,scene);paint.disableLighting=true;paint.emissiveColor=Color3.White();paint.specularColor=Color3.Black();paint.alpha=.999;paint.alphaMode=Constants.ALPHA_ADD;paint.disableDepthWrite=true;paint.backFaceCulling=false;paint.fogEnabled=false;return paint;};
 // Loose soft squares, all in one draw: a lamp behind a pane, a flame over a hand, the light a hand gives. Written anew each frame (send()), never made anew.

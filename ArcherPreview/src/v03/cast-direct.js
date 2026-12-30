@@ -29,6 +29,7 @@ import {FALLEN_ELENA,newFallen} from './fallen-elena.js';
 import {careForClipsInTurn,noteCared} from './joint-care.js';
 import {noteStood,standWellInTurn} from './posture.js';
 import {closeStanceInTurn,noteClosed} from './elena-stance.js';
+import {careForStrideInTurn} from './stride-care.js';
 import {clipKey,keptClips,layClips,noteClips,writeClips} from './kept-clips.js';
 
 // The residents' painted look (cast-catalog.js, blacksmith npc.look).
@@ -159,6 +160,8 @@ export function createDirectCastWorld(world,spec,{load=loadOwnedModel,initialize
    // Elena casts with her feet under her (elena-stance.js).
    if(!kept&&/elena/.test(spec.id)){await closeStanceInTurn(model,()=>job.pause());job.check();}
    if(before)await job.step('write-clips',()=>{const buffer=writeClips(model,before);before=null;if(buffer)void store.write(key,buffer);});
+   // How her feet stand in walk and run (stride-care.js), after what is written down: a few milliseconds, each time.
+   await careForStrideInTurn(model,{id:spec.id,root},()=>job.pause());job.check();
    const encounter={actor:root,asset:model,config:{animations:{idle:IDLE},...(hold?.npcMotionAnchor?{npc:{rootMotion:'in-place'}}:{})},...hold},sampler=createCinematicPoseSampler(encounter);
    const first=clipDurations[clipId]?clipId:clipDurations[IDLE]?IDLE:null;
    if(first)sampler.sample([{clipId:first,time:0,weight:1}],0);

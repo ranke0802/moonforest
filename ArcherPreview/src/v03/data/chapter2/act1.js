@@ -200,9 +200,9 @@ export const ACT1=Object.freeze({
  ],
  // The days in between: the bell every night, the road of blossoms as he sees it from up there, she at the clinic. The trees turn while one looks (cue season; the play's stage.season()).
  'c2-excuse':[
-  {set:"days",cam:"tower",season:"bloom",hour:19.2,sound:"bell",hold:4.4,then:"door",e:{face:"neutral"}},
+  {set:"days",cam:"tower",season:"bloom",hour:19.2,hold:4.3,then:"door",e:{face:"neutral"}},
   ["",0,"그 뒤로도 종은 밤마다 한 번씩 울렸다. 그때마다 나는 일손을 멈추고 문 쪽을 보았다.","After that, too, the bell rang once every night. Each time I stopped what I was doing and looked toward the door.","それからも、鐘は毎晩一度ずつ鳴った。そのたびに私は手を止めて、戸口のほうを見た。","那以后，钟每晚都响一声。每一次，我都会停下手里的活，朝门口望去。","Từ đó về sau, đêm nào chuông cũng vang lên một tiếng. Mỗi lần như thế, tôi lại dừng tay và nhìn ra cửa."],
-  {before:{seconds:7.6,cam:"tower2"},cam:"empty",e:{face:"sad"}},
+  {before:{seconds:7.2,cam:"tower2",e:{face:"sad"}},cam:"empty",e:{face:"sad"}},
   ["",0,"며칠이 지나 길가의 꽃이 다 지도록, 그는 한 번도 오지 않았다.","Days went by, and by the time the blossoms along the road had all fallen, he had not come once.","数日が過ぎて、道沿いの花がみんな散ってしまっても、彼は一度も来なかった。","几天过去，路边的花都谢光了，他一次也没有来。","Mấy ngày trôi qua, hoa dọc đường rụng hết mà anh vẫn chưa đến lần nào."],
   // The blossoms are gone by then: he has never seen them from near by (data/chapter2.js season), and from here the two ride by that road.
   {set:"ward2",cam:"two",season:null,hour:10.5,j:{pose:"show",look:"e"},e:{look:"arm"}},

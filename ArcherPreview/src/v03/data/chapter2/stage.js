@@ -3,12 +3,13 @@
 // behind the heading, -1 ahead of it), out (the way "out" looks), y (a floor above the ground), bell (a bell of scenery-items.js: what it hangs from
 // and how high over the floor her hands take its rope), wait (where the warrior's
 // actor stands meanwhile, when the floor is not hers to walk on), pose/look (what they start with), cams (shots of its own:
-// eye and aim as [right, ahead, up] in the set's frame), play (party/stage-plays.js: what else moves in it), horse (theirs stands there, saddled: right, ahead, turn), stay (who of the village is not sent out of the picture).
+// eye and aim as [right, ahead, up] in the set's frame), play (party/stage-plays.js: what else moves in it), horse (theirs stands there, saddled: right, ahead, turn), tether (and stays there, waiting for them, when the picture comes down), stay (who of the village is not sent out of the picture).
 import {APOTHECARY,restPlaces} from '../../village-works.js';
 import {ACT12_SETS} from './stage-act12.js';
 import {ACT3_SETS} from './stage-act3.js';
 import {ACT4A_SETS} from './stage-act4a.js';
 import {ACT4B_SETS} from './stage-act4b.js';
+import {STREAM_SETS} from './stage-stream.js';
 const deg=v=>v*Math.PI/180;
 const COT=restPlaces[2];
 const TOWER=Object.freeze({x:8.6,z:50.1});   // village-works.js BELL_TOWER
@@ -46,10 +47,6 @@ export const STAGE_SETS=Object.freeze({
  // The sickroom's front.
  ward:Object.freeze({at:{x:-3.4,z:-1.4},yaw:deg(180),side:1,people:{e:[0,0,160]},look:{e:'out'},out:deg(0),stay:['herbalist']}),
  ward2:Object.freeze({at:{x:-3.2,z:-1.2},yaw:deg(180),side:1,people:{e:[-.5,0,85],j:[.5,.05,-85]},look:{e:'j',j:'e'},cams:{hands:{eye:[-.86,-.24,1.48],aim:[.34,.40,1.32],drift:.03},palms:{eye:[.74,-.74,1.64],aim:[-.10,.03,1.28],drift:.03}}}),
- // Under the old oak on the lookout hill, its trunk at their backs, the plains and the village road below.
- tree:Object.freeze({at:{x:-33.35,z:-21.25},yaw:deg(-38),out:deg(-38),side:-1,people:{e:[.36,0,-28],j:[-.36,0,24]},look:{e:'j',j:'e'},horse:[3.3,-4.9,-60],cams:{e:{eye:[-.02,1.10,1.02],aim:[.35,.02,.76],drift:.03},j:{eye:[.06,1.12,1.08],aim:[-.33,.02,.80],drift:.03},rain:{eye:[-1.2,5.6,1.7],aim:[1.0,.2,.85],drift:.03},
-  // Both faces, from before them; and from beside the trunk, over their shoulders, the meadow as the sun comes out.
-  both:{eye:[.16,2.05,1.05],aim:[0,0,.74],drift:.03},light:{eye:[1.5,-1.0,1.26],aim:[-.05,2.4,1.12],drift:.02}}}),
  // The plains, a few steps from where the road from the village comes in: they stand beside it as he speaks of the horse (E23).
  roadside:Object.freeze({at:{x:-84.2,z:-31.6},yaw:deg(63),out:deg(63),side:-1,people:{e:[.52,0,-68],j:[-.52,.08,72]},look:{e:'j',j:'e'}}),
  // Up in the bell tower: its boards are 5.82 m up, a rail on every side.
@@ -93,5 +90,5 @@ export const STAGE_SETS=Object.freeze({
   rikaLow:{eye:[-4.0,.2,1.3],aim:[.5,.5,.5],drift:.02},pleaLow:{eye:[-1.55,1.25,.62],aim:[-.75,1.575,.39],drift:.02},stoneLow:{eye:[-2.4,1.8,2.9],aim:[.1,5.35,1.95],drift:.02}}}),
  // The stone bed in the inner room: she has climbed up beside him (the Fallen Saint's body, whose skirt is the wider one).
  room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.06,-.37,0]},breast:.20,rise:.14,pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
- ...ACT12_SETS,...ACT3_SETS,...ACT4A_SETS,...ACT4B_SETS,
+ ...ACT12_SETS,...STREAM_SETS,...ACT3_SETS,...ACT4A_SETS,...ACT4B_SETS,
 });

@@ -9,10 +9,12 @@ import {clayLamp,stool as makeStool} from './act12-things.js';
 const BELL='v03-scenery-watch-bell';
 // Of a pull: seconds until the hand is down, until it strikes, until it hangs still; radians; how it swings out (stage-director.js TOLL).
 const PULL=Object.freeze({down:.50,strike:.66,over:5.2,far:.125,beat:1.55,die:.95,drop:.15});
-// The evenings: hour, and the seconds of the shot in which he begins to pull. sweeps: [from, to] seconds in which a whole day goes by.
-export const EVENING=19.2,DAYS=Object.freeze({first:1.5,again:.15,turn:1.1,sweeps:Object.freeze([Object.freeze([1.25,3.35]),Object.freeze([4.95,6.35])]),pulls:Object.freeze([.15,3.55,6.45]),step:.10});
-// Where his hand has the rope, metres over the boards.
-export const ROPE=Object.freeze({hand:1.42});
+// The evenings. first: seconds of the first picture in which he begins to pull; then in the second one: pulls, sweeps ([from, to]: a whole day goes by), turn: the trees begin to, away: from here on
+// she is seen, still without a word (the last stroke is in the air), as in the shot `empty` that follows.
+export const EVENING=19.2,DAYS=Object.freeze({first:2.0,turn:1.0,sweeps:Object.freeze([Object.freeze([1.15,3.05])]),pulls:Object.freeze([.10,3.35]),away:4.75,step:.10});
+// Where his hand has the rope: metres over the boards; and his wrist from it, toward him and to the outside: the rope goes through the hollow between thumb and fingers (his glove is one piece, it
+// does not close; measured on it: tests/v04-stage-act12.test.js).
+export const ROPE=Object.freeze({hand:1.42,before:.103,aside:.040});
 const LAMP=Object.freeze([1,.70,.36]),WARM=Object.freeze([1,.58,.26]);
 export default function make(stage){
  const scene=stage.scene,hand={right:new Vector3()},axis=new Vector3(),at=new Vector3(),lap=new Vector3();
@@ -53,17 +55,22 @@ export default function make(stage){
    if(name==='door'){wind=1;stage.sound('bellsoft');}else if(name==='empty'){wind=0;}
   },
   update(dt){
-   time+=dt;const cam=stage.cam,t=stage.age,one=his(),she=her();
+   time+=dt;const cam=stage.cam,t=stage.age,she=her();
    if(cam==='tower'){if(!pulled&&t>=DAYS.first){pulled=1;ring();}}
    else if(cam==='tower2'){hours(t);if(!turned&&t>=DAYS.turn){turned=true;stage.season('green');}while(pulled<DAYS.pulls.length&&t>=DAYS.pulls[pulled]){pulled++;ring();}present(t);}
    if(toll>=0){toll+=dt;if(!struck&&toll>=PULL.strike){struck=true;stage.sound('bell');}if(toll>PULL.over)toll=-1;hang(swung(toll));}
    if(she&&cam==='door'){const up=t>.45&&t<3.6;she.look=up?'out':'down';wind+=((up?0:1)-wind)*Math.min(1,dt*6);}
-   void one;
+   // The other evenings she has looked up before the sound has died away.
+   else if(she&&cam!=='tower')she.look='out';
+  },
+  // The second picture ends on her: the lens of the shot that comes with the words.
+  look(name,age,eye,aim){
+   if(name!=='tower2'||age<DAYS.away)return false;const c=stage.set.cams.empty,p=stage.spot([c.eye[0],c.eye[1],0,c.eye[2]]);eye.set(p.x,p.y,p.z);const q=stage.spot([c.aim[0],c.aim[1],0,c.aim[2]]);aim.set(q.x,q.y,q.z);return true;
   },
   // Where his hand has the rope: it goes down with the pull, and lets go of it when the bell has struck.
   reach(one){
    if(one.role!=='j')return null;const p=stage.spot(stage.set.rope),down=toll<0?0:PULL.drop*(toll<PULL.down?ease(toll/PULL.down):1-ease((toll-PULL.down)/.7)),s=Math.sin(one.yaw),c=Math.cos(one.yaw),l=one.rig.left;
-   hand.right.set(p.x-s*.045-c*l*.03,one.y+ROPE.hand-down,p.z-c*.045+s*l*.03);return hand;
+   hand.right.set(p.x-s*ROPE.before-c*l*ROPE.aside,one.y+ROPE.hand-down,p.z-c*ROPE.before+s*l*ROPE.aside);return hand;
   },
   draw(){
    const she=her(),one=his();
