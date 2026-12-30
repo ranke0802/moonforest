@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PostProcess,Constants,Matrix,MeshBuilder,StandardMaterial} from '@babylonjs/core';
 import {createYard} from './helpers/ledger-village.js';
+import {attachTiles} from './helpers/tile-chip.js';
 // The short way of drawing (draw-lane.js), as the game has it (main.js).
 import {laneCounts,setDrawLane} from '../src/draw-lane.js';
 import {createKept,KEPT,keptWay,proven} from '../src/v03/look/kept-land.js';
@@ -13,7 +14,7 @@ const DRAWS=/^draw/,words=d=>{const o={...d};delete o.target;return JSON.stringi
 const into=(events,target)=>events.filter(e=>DRAWS.test(e.kind)&&e.target===target).map(words);
 const isCopy=line=>/landColour/.test(line),sorted=list=>[...list].sort();
 function same(a,b,what){assert.equal(a.length,b.length,what+': as many draws');const x=sorted(a),y=sorted(b);let n=0;for(let i=0;i<x.length;i++)if(x[i]!==y[i])n++;assert.equal(n,0,what+': '+n+' of '+x.length+' draws read other numbers');}
-const yard=await createYard({scenery:7,people:3,frames:50}),{scene,engine,camera,ledger,draw}=yard;
+let tiles=null;const yard=await createYard({scenery:7,people:3,frames:50,listen:ledger=>{tiles=attachTiles(null,{ledger,canvas:{width:780,height:360,samples:1}});}}),{scene,engine,camera,ledger,draw}=yard;
 const usual=()=>ledger.record(draw),mainOf=events=>events.filter(e=>DRAWS.test(e.kind)).at(-1).target;
 let wall=0,wind=0;const kept=createKept({scene,engine,camera,on:false,ground:()=>0,now:()=>wall,gust:()=>wind,proof:false}),{counts}=kept,NAMES=['plain','drawn','kept','lens','piece','time'],MORE=[...NAMES,'stride','wall'];
 const since=(names=NAMES)=>{const was={...counts};return ()=>Object.fromEntries(names.map(k=>[k,counts[k]-was[k]]));};
@@ -186,7 +187,13 @@ test('it works in the picture of a last pass as well, without a target of its ow
  kept.on=false;const pass=new PostProcess('last','pass',null,null,1,camera,Constants.TEXTURE_BILINEAR_SAMPLINGMODE,engine,false,null,Constants.TEXTURETYPE_UNSIGNED_BYTE);pass.samples=4;for(let i=0;i<4;i++)draw();
  const plain=usual(),main=plain.filter(e=>DRAWS.test(e.kind)).at(-2).target;kept.on=true;rest();kept.update(KEPT.every);const events=usual(),draws=events.filter(e=>DRAWS.test(e.kind)&&e.target===main).map(words);
  assert.equal(draws.filter(isCopy).length,1);same(draws.filter(w=>!isCopy(w)),into(plain,main),'into the same picture');const at=draws.findIndex(isCopy);assert.ok(at>=6,'the land first ('+at+'), then the copy, then the rest');
- assert.equal(kept.pictures.colour.getInternalTexture().width,engine.getRenderWidth());kept.on=false;camera.detachPostProcess(pass);pass.dispose(camera);draw();
+ assert.equal(kept.pictures.colour.getInternalTexture().width,engine.getRenderWidth());
+ // What a chip that draws in small tiles puts into memory and fetches out of it (tile-chip.js), bytes a dot of the picture, without the shadow maps: the land drawn as a whole costs 72 more, a strip a third of that, and the picture itself, wiped before the
+ // strip is drawn, is not put away for it.
+ const bytes=()=>tiles.picture(draw).filter(v=>v.width!==512).reduce((n,v)=>n+v.fetched+v.stored,0)/(780*360);
+ kept.on=false;draw();const usually=bytes();kept.on=true;rest();kept.update(KEPT.every);const fresh=bytes(),putDown=bytes();assert.equal(Math.round(fresh-usually),72);assert.equal(Math.round(putDown-usually),0);
+ kept.strips=3;for(let i=0;i<KEPT.calm+6;i++){kept.update(1/60);draw();}kept.update(1/60);assert.equal(Math.round(bytes()-usually),24);kept.strips=1;rest();
+ kept.on=false;camera.detachPostProcess(pass);pass.dispose(camera);draw();
 });
 
 test('a lost picture, another size, another map: made anew; thrown away, nothing is left behind',async()=>{
