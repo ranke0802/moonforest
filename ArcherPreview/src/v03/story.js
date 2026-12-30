@@ -2223,7 +2223,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  // sleeps in the wagon. In chapter 2 she is not the one played.
  const lids={of:null,made:null};
  function heroLids(){
-  const model=content.PARTY?null:api.playerModel?.()??null;if((lids.of?.deref()??null)===model)return null;
+  const model=content.PARTY||api.world?.dressHero?null:api.playerModel?.()??null;/* (not dressed yet, rika-new/later.js: the lids are her new body's) */if((lids.of?.deref()??null)===model)return null;
   lids.made?.dispose();lids.made=null;lids.of=model?new WeakRef(model):null;if(!model?.meshes||!api.world?.scene)return null;
   return createHeroBlink({scene:api.world.scene,model}).then(made=>{if(disposed||lids.of?.deref()!==model)made?.dispose();else{lids.made=made;/* rika-new/face.js */made?.moods?.(content.DIALOGUES);}});
  }

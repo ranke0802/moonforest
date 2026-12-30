@@ -57,6 +57,14 @@ test('chapter 1 told: nobody stands there until both have come, then the wolf (a
  f.attract.driveAttract(1/60);assert.ok(f.calls.includes('party'));f.attract.stopAttract();assert.equal(f.actor.enabled,true);
  const none=title({told:true,comes:false});await none.attract.startAttract();assert.ok(none.calls.includes('gone')&&none.calls.includes('wolves 1'),'their models did not come: Rika');assert.equal(none.actor.enabled,true);
 });
+test('she who is not dressed while the two stand there (main.js dressHero) is dressed before she takes their place, and only then',async()=>{
+ const f=title({told:true});f.api.dressHero=async()=>{f.calls.push('dress');};await f.attract.startAttract();assert.ok(!f.calls.includes('dress'),'they have come: nobody sees her');
+ const none=title({told:true,comes:false}),seen=[];none.api.dressHero=async()=>{none.calls.push('dress');await null;await null;seen.push(none.actor.enabled);};await none.attract.startAttract();assert.deepEqual(none.calls.slice(-3),['gone','dress','wolves 1']);assert.deepEqual(seen,[false],'she is shown when it is done');assert.equal(none.actor.enabled,true);
+ const left=title({told:true,comes:false});left.api.dressHero=async()=>{left.state.screen='opening';left.attract.stopAttract();};await left.attract.startAttract();assert.ok(!left.calls.some(call=>call.startsWith('wolves')),'left meanwhile: no fight behind the next screen');
+});
+test('a title that is hers though she is not dressed yet (the record that had told chapter 1 is gone): nobody is on the road until she is',async()=>{
+ const f=title(),seen=[];let done=false;f.api.dressHero=()=>done?undefined:(async()=>{f.calls.push('dress');await null;await null;seen.push(f.actor.enabled);done=true;})();await f.attract.startAttract();assert.deepEqual(f.calls,['longsword','dress','wolves 1']);assert.deepEqual(seen,[false]);assert.equal(f.actor.enabled,true);
+});
 test('the world is behind a curtain until the two stand on the road, and the camera has found them by then',async()=>{
  const seen=[],waits=[],wait=ms=>new Promise(go=>waits.push({ms,go})),flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
  const f=title({told:true,curtain:on=>seen.push(on),wait});let come;f.party.prepare=function(){return new Promise(go=>{come=()=>{this.ready=true;go(true);};});};
