@@ -30,16 +30,18 @@ export function crystal(h,root,way,length,radius,colour,rnd){
 /** A growth: one or a few great ones, a ring that leans away, a crowd at the foot. up: which way it grows out of the stone. */
 export function growth(h,x,y,z,size,seed,colour,{up=[0,1,0],great=size>2?5:3,ring=size>2?13:7,crowd=size>2?34:15,wide=.36,seat=null}={}){
  const rnd=chance(seed),U=unit(up),A=unit(cross(U,Math.abs(U[1])>.9?[1,0,0]:[0,1,0])),B=cross(U,A);
- const put=(a,r,lean,length,radius)=>{const c=Math.cos(a),s=Math.sin(a),o=[A[0]*c+B[0]*s,A[1]*c+B[1]*s,A[2]*c+B[2]*s],way=[U[0]+o[0]*lean,U[1]+o[1]*lean,U[2]+o[2]*lean],s2=seat?seat(x+o[0]*r,y+o[1]*r,z+o[2]*r,U):0;if(s2===null)return;// no stone behind it: none grows there
+ const put=(a,r,lean,length,radius)=>{const c=Math.cos(a),s=Math.sin(a),o=[A[0]*c+B[0]*s,A[1]*c+B[1]*s,A[2]*c+B[2]*s],way=[U[0]+o[0]*lean,U[1]+o[1]*lean,U[2]+o[2]*lean],s2=seat?seat(x+o[0]*r,y+o[1]*r,z+o[2]*r,U,radius):0;if(s2===null)return;// no stone behind it: none grows there
   const deep=length*.10-s2;crystal(h,[x+o[0]*r-U[0]*deep,y+o[1]*r-U[1]*deep,z+o[2]*r-U[2]*deep],way,length*1.10,radius,colour,rnd);};
  put(rnd()*6.28,0,.05+.06*rnd(),2.02*size,.245*size);
  for(let i=1;i<great;i++)put(i*2.4+rnd()*.8,(.20+.12*rnd())*size,.14+.20*rnd(),(1.15+.55*rnd())*size,(.13+.07*rnd())*size);
  for(let i=0;i<ring;i++)put(i*2.399+rnd()*.6,wide*(.55+.55*rnd())*size,.45+.65*rnd(),(.42+.58*rnd())*size,(.055+.055*rnd())*size);
  for(let i=0;i<crowd;i++)put(rnd()*6.283,wide*(.7+.95*Math.sqrt(rnd()))*size,.25+1.1*rnd(),(.10+.24*rnd()*rnd()+.05)*size,(.022+.03*rnd())*size);
 }
+// Who stands on the ground stands on it with each of its crystals, on a slope as well: metres from where one would root to the ground there, less what the slope lays bare under its lower rim.
+const standing=ground=>(x,y,z,U,radius)=>{const e=.15,steep=Math.hypot(ground(x+e,z)-ground(x-e,z),ground(x,z+e)-ground(x,z-e))/(2*e);return (ground(x,z)-y)/Math.max(.5,U[1])-radius*Math.min(1.2,steep);};
 /** The great stones that stand in the rooms. */
 export function stonesGeometry(){
- const h=heap(),g=fields();STONES.forEach(([x,z,,s,,violet],k)=>growth(h,x,at(g.height,x,z)-.05,z,s,4711+k*97,violet?GEM_COLOURS.violet:GEM_COLOURS.mana));
+ const h=heap(),g=fields(),foot=(x,z)=>at(g.height,x,z)-.05;STONES.forEach(([x,z,,s,,violet],k)=>growth(h,x,foot(x,z),z,s,4711+k*97,violet?GEM_COLOURS.violet:GEM_COLOURS.mana,{seat:standing(foot)}));
  const c={},field=(x,y,z)=>{columnAt(x,z,c);return rockAt(c,y);},seat=(x,y,z,U)=>{// metres from here to the stone, along the way it grows
   let far=.6;if(field(x+U[0]*far,y+U[1]*far,z+U[2]*far)<=0)return null;while(far>-.7&&field(x+U[0]*far,y+U[1]*far,z+U[2]*far)>0)far-=.1;return far<=-.7?null:far+.03;};
  for(const w of wallGrowths())growth(h,w.x,w.y,w.z,w.size,w.seed,GEM_COLOURS.mana,{up:w.up,great:2,ring:5,crowd:12,wide:.34,seat});
@@ -68,9 +70,9 @@ const CLUSTERS=[[-.80,.12,1,.30,.14],[.66,-.14,.80,-.26,.24],[-.10,.16,.60,.12,.
 /** A row across a way (doors.js): grown out of the foot of both walls, one great cluster, one of its size and a half, small ones between them, every one leaning its own way; dense enough that nobody would try.
     Its own place is its middle on the floor. */
 export function barGeometry(bar){
- const h=heap(),g=fields(),rnd=chance(1300+Math.round(bar.x*7)),C=Math.cos(bar.yaw),S=Math.sin(bar.yaw),y0=at(g.height,bar.x,bar.z),colour=bar.violet?GEM_COLOURS.violet:GEM_COLOURS.mana,turn=rnd()>.5?1:-1,ground=(x,z)=>at(g.height,bar.x+x,bar.z+z)-y0;
+ const h=heap(),g=fields(),rnd=chance(1300+Math.round(bar.x*7)),C=Math.cos(bar.yaw),S=Math.sin(bar.yaw),y0=at(g.height,bar.x,bar.z),colour=bar.violet?GEM_COLOURS.violet:GEM_COLOURS.mana,turn=rnd()>.5?1:-1,ground=(x,z)=>at(g.height,bar.x+x,bar.z+z)-y0,seat=standing((x,z)=>ground(x,z)-.06);
  for(const [k,[along,off,share,lean,over]] of CLUSTERS.entries()){const u=turn*along*bar.half,v=off,x=C*u+S*v,z=-S*u+C*v,size=bar.high*share/2.24*(.94+.12*rnd()),a=turn*lean,up=[C*a+S*over,1,-S*a+C*over];
-  growth(h,x,ground(x,z)-.06,z,size,8800+k*61+Math.round(Math.abs(bar.x)*13),colour,{up,great:share>.7?5:4,ring:share>.7?12:9,crowd:share>.7?26:16,wide:share>.7?.46:.52});}
+  growth(h,x,ground(x,z)-.06,z,size,8800+k*61+Math.round(Math.abs(bar.x)*13),colour,{up,great:share>.7?5:4,ring:share>.7?12:9,crowd:share>.7?26:16,wide:share>.7?.46:.52,seat});}
  // at their feet, all along: what has only just begun to grow
  for(let i=0;i<46;i++){const u=(i/45*2-1)*bar.half+(rnd()-.5)*.3,v=(rnd()-.5)*.9,x=C*u+S*v,z=-S*u+C*v,e=rnd(),l=.16+.62*e*e;crystal(h,[x,ground(x,z)-.08,z],[(rnd()-.5)*1.3,1,(rnd()-.5)*1.3],l,.030+.050*rnd()+l*.05,colour,rnd);}
  return {x:bar.x,y:y0,z:bar.z,...done(h)};

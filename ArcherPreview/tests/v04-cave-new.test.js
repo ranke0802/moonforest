@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 globalThis.MOONFOREST_CAVE='new';
 const {NullEngine,Scene,ArcRotateCamera,Vector3}=await import('@babylonjs/core');
 const {CAVE_NEW}=await import('../src/v03/cave-new/switch.js');
-const {WAYS,ROOMS,BARS,FIXED}=await import('../src/v03/cave-new/plan.js');
+const {WAYS,ROOMS,BARS,STONES,FIXED}=await import('../src/v03/cave-new/plan.js');
+const {stonesGeometry,barGeometry}=await import('../src/v03/cave-new/gems.js');
 const {fields,at}=await import('../src/v03/cave-new/fields.js');
 const {columnAt,rockAt}=await import('../src/v03/cave-new/rock.js');
 const {prepareNewCave,newCave}=await import('../src/v03/cave-new/ready.js');
@@ -152,6 +153,26 @@ test('the way is as long as planned, the back stair and the dawn gap shorten it,
  assert.equal(reaches(shut,{x:29,z:-25.5},places.DAWN_EXIT,2.6),null,'the gap is shut before');
  // Every fall comes down to its pool: without that row the painted water (look/water-cave.js) could not be made, and the whole lake was missing (seen on the author's PC, 30 Dec 2026).
  for(const f of CAVE_WATERFALLS){const rows=caveFlowRows(f);assert.ok(rows.every(row=>row.every(Number.isFinite)));assert.ok(rows.findIndex(row=>row[1]<=f.bottom+.02)>1,f.id+' never lands');}
+});
+
+// (30 Dec 2026: between the row on the cliff and the wall there were .58 m, and she is .576 wide. A finely meshed flood from one side of each door, no farther than 9 m from it, must not come out on the other.)
+test('what is shut is shut: no gap beside the bars, the cracked wall, the fall of rock or a row of stones, not even for a body slimmer than hers',()=>{
+ const doors=[gateBox(),wallBox(),...Object.values(SHUT_BODIES)],shut=new CaveNavigation([...caveObstacles(),...doors]),G=.08,R=9,N=Math.round(2*R/G);assert.equal(doors.length,6);
+ for(const d of doors){const out=[Math.sin(d.yaw),Math.cos(d.yaw)],across=[Math.cos(d.yaw),-Math.sin(d.yaw)],fits=new Int8Array(N*N).fill(-1),x=k=>(Math.floor(k/N)+.5)*G-R,z=k=>(k%N+.5)*G-R;
+  const free=k=>{if(fits[k]<0)fits[k]=Math.hypot(x(k),z(k))<R-G&&shut.free({x:d.x+x(k),z:d.z+z(k)},.24,CAVE_RADIUS)?1:0;return fits[k]===1;},cell=(u,v)=>Math.floor((across[0]*u+out[0]*v+R)/G)*N+Math.floor((across[1]*u+out[1]*v+R)/G);
+  let start=-1;for(let k=0;k<40&&start<0;k++)for(const u of [0,1,-1,2,-2])if(start<0&&free(cell(u,d.halfDepth+.6+k*.1)))start=cell(u,d.halfDepth+.6+k*.1);assert.ok(start>=0,'floor before '+d.id);
+  const seen=new Uint8Array(N*N),line=[start];seen[start]=1;for(let n=0;n<line.length;n++){const k=line[n],v=x(k)*out[0]+z(k)*out[1],u=x(k)*across[0]+z(k)*across[1];
+   assert.ok(v>-(d.halfDepth+.5)||Math.abs(u)>d.halfWidth+1,`a way past ${d.id} at ${(d.x+x(k)).toFixed(2)},${(d.z+z(k)).toFixed(2)}`);
+   for(const q of [k+N,k-N,k+1,k-1])if(!seen[q]&&free(q)){seen[q]=1;line.push(q);}}
+  assert.ok(line.length>200,d.id+': the flood ran '+line.length);}
+});
+
+// (30 Dec 2026: on the slope of the cliff the small ones round a great one hung a third of a metre in the air.)
+test('no crystal hangs in the air: each one of the standing stones and of the rows is rooted in the ground, on a slope too',()=>{
+ const ground=fields().height,bare=(geo,ox=0,oy=0,oz=0)=>{const P=geo.positions,U=geo.gem,out=[];for(let v=0;v+42<=P.length/3;v+=42){let x=0,z=0,most=-9;// one crystal: six sides of four points, six cut faces of three
+  for(let i=v;i<v+42;i++)if(U[i*4+3]===0){x+=(P[i*3]+ox)/12;z+=(P[i*3+2]+oz)/12;most=Math.max(most,P[i*3+1]+oy-at(ground,P[i*3]+ox,P[i*3+2]+oz));}out.push({x,z,most});}return out;};
+ const all=bare(stonesGeometry());for(const [x,z,,size] of STONES){const own=all.filter(c=>Math.hypot(c.x-x,c.z-z)<size*1.5);assert.ok(own.length>=25,'crystals at '+x+','+z+': '+own.length);for(const c of own)assert.ok(c.most<.02,`${(c.most*100).toFixed(0)} cm over the ground at ${c.x.toFixed(2)},${c.z.toFixed(2)}`);}
+ for(const bar of BARS){const row=barGeometry(bar),own=bare(row,row.x,row.y,row.z);assert.ok(own.length>200);for(const c of own)assert.ok(c.most<.02,`row ${bar.id}: ${(c.most*100).toFixed(0)} cm over the ground at ${c.x.toFixed(2)},${c.z.toFixed(2)}`);}
 });
 
 function visit(t){

@@ -5,7 +5,7 @@ import {portalHeadingTurn} from './map-route.js';
 export function carryPortalPose(actor,camera,pan,route){
   // Preserve the three-argument API used by older review/transition callers.
   if(!route){actor.rotation.y+=Math.PI;camera.alpha+=Math.PI;if(pan){pan.x=-pan.x;pan.z=-pan.z;}return;}
-  const turn=portalHeadingTurn(route.from,route.to);
+  const turn=portalHeadingTurn(route.from,route.to,route.place);
   actor.rotation.y+=turn;camera.alpha-=turn;
   if(pan&&turn){
     const {x,z}=pan;
