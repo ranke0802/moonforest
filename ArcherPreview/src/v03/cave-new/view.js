@@ -35,7 +35,7 @@ function rockArt(scene){
  const doc=globalThis.document;if(!scene.getEngine()._gl||!doc?.createElement)return t;
  (async()=>{const image=new (doc.defaultView??globalThis).Image();image.decoding='async';image.src=globalThis.__lookBytes?.('cave-rock.webp')?URL.createObjectURL(new Blob([globalThis.__lookBytes('cave-rock.webp')])):ROCK;await image.decode();
   const canvas=doc.createElement('canvas');canvas.width=canvas.height=2*n;const pen=canvas.getContext('2d',{willReadFrequently:true});pen.drawImage(image,0,0);const all=gather(pen.getImageData(0,0,2*n,2*n).data,n,new Uint8Array(n*n*4));canvas.width=canvas.height=0;
-  if(scene.isDisposed||stones.get(scene)!==t)return;const own=RawTexture.CreateRGBATexture(all,n,n,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);own.name='cave-rock';own.wrapU=own.wrapV=Texture.WRAP_ADDRESSMODE;own.anisotropicFilteringLevel=4;own.gammaSpace=false;stones.set(scene,own);t.dispose();
+  if(scene.isDisposed||stones.get(scene)!==t)return;const own=RawTexture.CreateRGBATexture(all,n,n,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);own.name='cave-rock';own.wrapU=own.wrapV=Texture.WRAP_ADDRESSMODE;own.anisotropicFilteringLevel=4;own.gammaSpace=false;stones.set(scene,own); // (the grey texel stays: the rock's material holds it, and with a texture that is gone it would never be ready: the cave stood at 116 of 117 on the author's PC, 2026-12-30)
  })().catch(error=>console.warn('[MoonForest 0.4] the stone of the cave did not come',error));
  return t;
 }
