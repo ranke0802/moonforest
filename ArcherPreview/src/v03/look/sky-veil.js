@@ -10,6 +10,8 @@ export const VEIL=Object.freeze({
  away:.25,back:.40,  // seconds for it
  enter:.25,leave:.11,// share of her that is covered: it goes from the first on, comes back at the second (her boots alone may be hidden)
  hold:.15,           // and stays gone so long after that, so that nothing flickers at the border
+ fight:1.8,            // the same for a foe she fights: he runs to and fro at the rim of a crown
+ far:9,              // metres from her within which a foe is asked about (trees-foe.js)
 });
 const {sqrt,min,max,abs}=Math;
 // Six points of a body: metres to the side, share of the height, how much each counts. Head and chest count most: a stem before her skirt hides nothing one looks at.
@@ -59,19 +61,20 @@ export function createVeil({least=VEIL.least}={}){
    trees=c>0?spots:null;count=trees?c:0;if(share.length<count){share=new Float32Array(count);want=new Uint8Array(count);rest=new Float32Array(count);list=new Int16Array(count);about=new Int16Array(count);}pickX=lastX=NaN;close=0;
    share.fill(1);want.fill(0);rest.fill(0);n=0;changed++;
   },
-  /** eye: the lens; at: her feet {x,y,z}; tall: her height; other: the feet of whom she talks to, or null. */
-  update(dt,eye,at,tall=1.7,other=null){
+  /** eye: the lens; at: her feet {x,y,z}; tall: her height; other: the feet of whom she talks to, or null; foe: feet and height of whom she fights ({x,y,z,tall}), or null. */
+  update(dt,eye,at,tall=1.7,other=null,foe=null){
    if(!trees||!eye||!at)return;const ex=eye.x,ey=eye.y,ez=eye.z;let m=0,moved=false;
    // after a cut of a told scene or an arrival nobody has seen the tree whole: it is as it has to be at once
    const leap=!(abs(ex-lastX)+abs(ey-lastY)+abs(ez-lastZ)<LEAP);lastX=ex;lastY=ey;lastZ=ez;
    // how far from her anything can stand that is asked about: the lens, or whom she talks to
-   let far=(ex-at.x)*(ex-at.x)+(ez-at.z)*(ez-at.z);if(other)far=max(far,(other.x-at.x)*(other.x-at.x)+(other.z-at.z)*(other.z-at.z));far=sqrt(far);
+   let far=(ex-at.x)*(ex-at.x)+(ez-at.z)*(ez-at.z);if(other)far=max(far,(other.x-at.x)*(other.x-at.x)+(other.z-at.z)*(other.z-at.z));far=sqrt(far);if(foe)far=max(far,VEIL.far);
    if(!(abs(at.x-pickX)+abs(at.z-pickZ)<STEP)||far>pickFar)pick(at.x,at.z,far+2);
    for(let q=0;q<close;q++){const i=about[q];
     const o=i*8,reach=max(trees[o+4],trees[o+3])+.7;let covered=0;inside=false;if(leap)rest[i]=0;
     if(near(o,ex,ez,at.x,at.z,reach))covered=covers(o,ex,ey,ez,at.x,at.y,at.z,tall);
     if(other&&covered<VEIL.enter&&near(o,ex,ez,other.x,other.z,reach))covered=max(covered,covers(o,ex,ey,ez,other.x,other.y??at.y,other.z,tall));
-    if(inside){want[i]=2;rest[i]=VEIL.hold;}else if(covered>=VEIL.enter){if(want[i]!==2||(rest[i]-=dt)<=0){want[i]=1;rest[i]=VEIL.hold;}}else if(want[i]&&covered<=VEIL.leave&&(rest[i]-=dt)<=0)want[i]=0;
+    let stay=VEIL.hold;if(foe&&!inside&&covered<VEIL.enter&&near(o,ex,ez,foe.x,foe.z,reach)){const c=covers(o,ex,ey,ez,foe.x,foe.y,foe.z,foe.tall);if(c>covered){covered=c;stay=VEIL.fight;}}
+    if(inside){want[i]=2;rest[i]=VEIL.hold;}else if(covered>=VEIL.enter){if(want[i]!==2||(rest[i]-=dt)<=0){want[i]=1;rest[i]=max(stay,min(rest[i],VEIL.fight));}}else if(want[i]&&covered<=VEIL.leave&&(rest[i]-=dt)<=0)want[i]=0;
     const to=want[i]===2?min(least,VEIL.inside):want[i]?least:1,was=share[i];
     if(was!==to){const step=leap?1:(1-least)*dt/(to<was?VEIL.away:VEIL.back);share[i]=abs(to-was)<=step?to:was+(to<was?-step:step);moved=true;}
     if(share[i]<1)list[m++]=i;

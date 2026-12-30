@@ -2,19 +2,21 @@
 // grass bends down where a blow is told, and the shaders' words hang together. Arithmetic only; how it looks is judged in the lab page and on the processor (look-lab/L1/soft).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {EDGE_IN,EDGE_OUT,FOOT_REACH,PLACE_N,WAY_N,askSite,createSite,siteMaps} from '../src/v03/look/ground-site.js';
+import {EDGE_IN,EDGE_OUT,FOOT_REACH,PLACE_N,WAY_N,askSite,createSite,siteMaps,trodden} from '../src/v03/look/ground-site.js';
 import {CLOVER,CORNERS,PART,ROWS_OF,SEED,TILE_SIZE,TUFT,TURF,farBlades,growTile,manyAt,nearBlades} from '../src/v03/look/ground-blades.js';
 import {BED,NUMBERS as FLOWER_NUMBERS,PATCH,SEASONS,STEMS,bedSteps,growBed} from '../src/v03/look/ground-flowers.js';
 import {FORMS,OLD_BOULDERS,OLD_CRAGS,growTable} from '../src/v03/look/ground-stones-grow.js';
 import {OLD_ROCKS,STONE_NUMBERS,layStones,pickStones,rockFoot,stampStones,stoneLists} from '../src/v03/look/ground-stones-place.js';
 import {RAMP_COUNT,ROWS,groundRamp} from '../src/v03/look/ground-colours.js';
-import {BUNCH,CLEARINGS,RICH,blocksAround,pickMeadow,tileTable,turnOf} from '../src/v03/look/ground-grass.js';
+import {BUNCH,CLEARINGS,RICH,ROTTEN,blocksAround,pickMeadow,tileTable,turnOf} from '../src/v03/look/ground-grass.js';
 import {LOW_FOR,createClearings} from '../src/v03/look/ground-clear.js';
 import {GROUND_BODY,GROUND_DEFINITIONS,SITE_GLSL,STAND_GLSL} from '../src/v03/look/ground-glsl.js';
 import {BLADE_GLSL} from '../src/v03/look/ground-grass-glsl.js';
 import {FLOWER_GLSL} from '../src/v03/look/ground-flower-glsl.js';
 import {STONE_FRAGMENT_GLSL,STONE_VERTEX_GLSL} from '../src/v03/look/ground-stones-glsl.js';
 import {LOOK_LIGHT_GLSL} from '../src/v03/look/sky-glsl.js';
+import {SNOW_GLSL} from '../src/v03/look/ground-snow-glsl.js';
+import {TRACE_GLSL} from '../src/v03/look/trace-glsl.js';
 import {WATER_GROUND_DECLARE,WATER_GROUND_GLSL,WATER_GROUND_PICTURES} from '../src/v03/look/water-ground.js';
 import {mapTerrainFactory} from '../src/map-terrain-factory.js';
 import {PLAINS_ROUTES,PLAINS_STREAM} from '../src/great-plains-layout-base.js';
@@ -136,14 +138,32 @@ test('grass bends down where a blow is told and where loot lies, and gets up aga
  assert.ok(LOW_FOR.test('item-drop-shadow-3')&&LOW_FOR.test('v03-poison-pool-1'));assert.ok(!LOW_FOR.test('gold-coin-template')&&!LOW_FOR.test('v03-drop-card-source-x')&&!LOW_FOR.test('look-meadow-0'));clear.dispose();assert.equal(map.lookClear,undefined);assert.equal(scene.metadata.lookClear,undefined);
 });
 test('colours: every season has its whole row, autumn is drier than summer',()=>{
- for(const s of ['spring','summer','autumn']){const r=groundRamp(s);assert.equal(r.length,RAMP_COUNT*4);for(const v of r)assert.ok(v>0&&v<=1);for(const [from,count] of Object.values(ROWS))assert.ok(from+count<=RAMP_COUNT);}
+ for(const s of ['spring','summer','autumn','winter']){const r=groundRamp(s);assert.equal(r.length,RAMP_COUNT*4);for(const v of r)assert.ok(v>0&&v<=1);for(const [from,count] of Object.values(ROWS))assert.ok(from+count<=RAMP_COUNT);}
  const a=groundRamp('autumn'),b=groundRamp('summer');assert.ok(a[4]/a[5]>b[4]/b[5]);
+});
+test('what is trodden: bare on the way, grass beside it, soft between, and nothing beyond the map',()=>{
+ const terrain=mapTerrainFactory('great-plains',true)(),site=createSite({id:'great-plains',terrain,placements:plains}),q={};let on=0,off=0,between=0,road=0,lawn=0;
+ for(let x=-100;x<100;x+=3.1)for(let z=-100;z<100;z+=3.7){askSite(site,x,z,q);const t=trodden(site,x,z);assert.ok(t>=0&&t<=1);if(q.edge<-.3){road++;if(t>.99)on++;}else if(q.edge>.3&&q.grow>.4){lawn++;if(t<.01)off++;}else if(t>.02&&t<.98)between++;}
+ assert.ok(road>60&&on===road,'every way is bare');assert.ok(lawn>800&&off===lawn,'grass is grass');assert.ok(between>5);assert.equal(trodden(site,500,0),0);
+});
+// ---- winter
+test('snow: a dusting, a cover, deep snow, and nothing at all of it while none lies',()=>{
+ // the two words everybody else builds on (roofs, limbs, hats) keep their form
+ assert.ok(SNOW_GLSL.includes('vec2 lkSnowOn(vec3 p,vec3 n,float open,float fray)')&&SNOW_GLSL.includes('vec3 lkSnowLit(vec3 p,vec3 n,vec2 snow,float sun,float open)')&&!SNOW_GLSL.includes('//'),'the shared words');
+ const [,k,low,power]=SNOW_GLSL.match(/return ([\d.]+)\*pow\(max\(lkSnow\.x,([\d.]+)\),([\d.]+)\)/),much=x=>+k*Math.max(x,+low)**+power;
+ assert.ok(Math.abs(much(.15)-.5)<.03,'a dusting: half of what is level');assert.ok(much(.5)>1&&much(.5)<1.12,'six centimetres: only what stands out looks out');assert.ok(much(1)>1.55);
+ // without snow the ground asks one comparison and paints as before
+ assert.match(GROUND_BODY,/float lay=-9\.,[^;]*;\s*if\(lkSnow\.x>0\.\)\{/);assert.match(GROUND_BODY,/if\(on>-\.32\)\{/);assert.match(BLADE_GLSL,/if\(lkSnow\.x>0\.\)\{float lay=/);assert.match(STONE_FRAGMENT_GLSL,/if\(lkSnow\.x>0\.&&up>\.30\)\{vec2 snow=/);
+ // what lies deep under it is not painted, so that a white land costs no more than a green one
+ assert.equal((GROUND_BODY.match(/if\(open_&&/g)??[]).length,4);
+ assert.ok(BLADE_GLSL.includes(`grow*=1.-${String(ROTTEN).replace('0.','.')}*cold`),'what the shader leaves out in winter is not sent either');
+ assert.deepEqual([...SEASONS.winter],[0,0,0,0]);const w=groundRamp('winter'),s=groundRamp('summer');for(let i=0;i<4;i++)assert.ok(w[i*4]/w[i*4+1]>s[i*4]/s[i*4+1]+.05,'winter grass is straw, not green');
 });
 // ---- the words of the shaders
 test('the shaders know every word they use',()=>{
- const bare=t=>t.replace(/\/\/[^\n]*/g,''),base=LOOK_LIGHT_GLSL,texts={
-  ground:base+WATER_GROUND_DECLARE+WATER_GROUND_PICTURES+WATER_GROUND_GLSL+GROUND_DEFINITIONS+GROUND_BODY,
-  meadow:'uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgOn;uniform vec4 lgHoldAt;uniform vec4 lgThin;uniform vec4 lgKnees;uniform vec4 lgHero;uniform vec4 lgWind;uniform vec4 lgWorm;uniform int lgCount;uniform int lgClearings;uniform vec4 lgClear[8];uniform vec4 lgRamp[1];uniform sampler2D lgNoise;uniform sampler2D lgWay;uniform sampler2D lgPlace;uniform sampler2D lgHold;uniform sampler2D lgTile;'+base+SITE_GLSL+BLADE_GLSL,
+ const bare=t=>t.replace(/\/\/[^\n]*/g,''),base=LOOK_LIGHT_GLSL+SNOW_GLSL,texts={
+  ground:LOOK_LIGHT_GLSL+TRACE_GLSL+WATER_GROUND_DECLARE+WATER_GROUND_PICTURES+WATER_GROUND_GLSL+GROUND_DEFINITIONS+GROUND_BODY,
+  meadow:'uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgOn;uniform vec4 lgHoldAt;uniform vec4 lgThin;uniform vec4 lgKnees;uniform vec4 lgHero;uniform vec4 lgWind;uniform vec4 lgWorm;uniform int lgCount;uniform int lgClearings;uniform vec4 lgClear[8];uniform vec4 lgRamp[1];uniform sampler2D lgNoise;uniform sampler2D lgWay;uniform sampler2D lgPlace;uniform sampler2D lgHold;uniform sampler2D lgTile;'+base+TRACE_GLSL+SITE_GLSL+BLADE_GLSL,
   flowers:'uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgHoldAt;uniform vec4 lgThin;uniform vec4 lgHero;uniform vec4 lgWind;uniform vec4 lgPatch;uniform float lgSeason[4];uniform float lgGlow;uniform float lgFar_;uniform int lgClearings;uniform vec4 lgClear[8];uniform vec4 lgRamp[1];uniform sampler2D lgNoise;uniform sampler2D lgWay;uniform sampler2D lgPlace;uniform sampler2D lgHold;'+base+SITE_GLSL+BLADE_GLSL.slice(0,BLADE_GLSL.indexOf('float lgMany'))+FLOWER_GLSL,
   stones:'uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgOn;uniform vec4 lgHoldAt;uniform vec4 lgWorm;uniform vec4 lgRamp[1];uniform sampler2D lgLayers;uniform sampler2D lgNoise;uniform sampler2D lgHold;uniform sampler2D lgForms;'+base+SITE_GLSL+STAND_GLSL+STONE_VERTEX_GLSL+STONE_FRAGMENT_GLSL};
  for(const [name,raw] of Object.entries(texts)){

@@ -175,7 +175,7 @@ export class AuthoredPlacementRuntime {
     // (as in village-streamed-environment.js: until 2026-12-30 it never ran out of doors)
     else if(!this.world.cave&&landIsNew(this.world)){
      const cat=entry.config.category;
-     const groundKind=cat==='rock'||cat==='tree'||cat==='plant'?cat:(['prop','building','fence','wall','tower','landmark'].includes(cat)?'prop':null);
+     const groundKind=cat==='rock'||cat==='tree'||cat==='plant'?cat:(['prop','building','fence','wall','tower','landmark','defense'].includes(cat)?'prop':null);
      if(cat==='rock'||groundKind)for(const mesh of meshes)if(mesh.material)mesh.material.metadata={...mesh.material.metadata,...(cat==='rock'?{outdoorRockTone:true}:{}),...(groundKind?{groundContactKind:groundKind}:{})};
     }
     prepareVillageInstancing(meshes);applyVillageToon(meshes,this.world.lighting);prepareTreeOcclusion(meshes,{stub:keepsStub(this.world,entry.config.category,entry.catalog.assetId)});

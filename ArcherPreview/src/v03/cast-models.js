@@ -589,6 +589,8 @@ export function createCastVisuals({getWorld,fallback=createActorVisual,loadRunti
    },
    // Speaks: the mouth moves for so many seconds (living-face.js); 0: is silent. mood: the face for this line.
    speak(seconds,mood=null,text=null){npc?.get?.(instanceId)?.living?.speak?.(seconds,mood,text);},
+   // His expression (face-sheet.js FACES), kept until another is asked for: a told picture (party/stage-director.js).
+   face(mood='neutral'){npc?.get?.(instanceId)?.living?.face?.(mood);},
    // His eyes, kept so until told otherwise: 0 open, 1 shut (the boy with the fever, party/sickbed.js).
    lids(amount=0){npc?.get?.(instanceId)?.living?.shut?.(amount);},
    // Whom somebody held in a seat (hold()) looks at while he speaks and a moment after, a point in the world; null: the road before him.

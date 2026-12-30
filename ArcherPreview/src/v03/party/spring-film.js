@@ -1,54 +1,49 @@
-// How chapter 2 begins (user 2026-12-28: "아무런 프롤로그나 전조 없이 2장으로 들어가는데 매우 어색함. 1장과 같은 구도로 시작하는거 파기하고"). From where chapter 1 left her, in
-// somebody's arms with a dry flower in her hand, to the morning a year before when the same road was in bloom: the flower gets its colour back, the night runs
-// backwards round it, and up the road comes the wagon she sits in. No painting: the game's own models, the game's own road.
+// How chapter 2 begins. The author, 2026-12-30, about the version before this one (a hand with a dry flower, in the dark, then a flower whose night ran backwards to morning): "2장 시작할 때 완전 시꺼멈.
+// 멈춘거같이. 그리고 너무 어색하게 비비앙 팔에 꽃이 걸려있고, 꽃에서 시작한 뒤 밝은 화면 나왔다가 갑자기 밤이 됐다가 다시 낮이됨."
+// So: no black, and one change of light. By moonlight, up a road between cherry trees, Vivian comes toward us with Elena in her arms, as she carried her off at the end of chapter 1. Their faces. Her hand
+// on her breast, and under it the dry flower. The picture stands still and melts into the same flower a year before, alive, on a morning by the same road; the lens leaves it, and up the road comes the wagon she
+// sits in. No painting: the game's own models, the game's own road.
 //
-// Its shots are three of the wagon's set (stage-director.js, data/chapter2/stage.js ride): 'hand', 'bloom' (one take, from the flower to the road) and 'title'.
-// What they stand in until the light comes is a black shell round the lens: nothing of the map is seen through it, and nothing of the map is touched.
-// Lifetime: made as the prologue's step is near (prepare), all of it gone with close(): her second body, the flowers, the shell. Map-scoped.
-import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
-import {CreateSphere} from '@babylonjs/core/Meshes/Builders/sphereBuilder.js';
-import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
-import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
-import {Color3} from '@babylonjs/core/Maths/math.color.js';
+// Its shots are five of the wagon's set (stage-director.js, data/chapter2/stage.js ride): 'road', 'faces', 'hand' (night), 'bloom' (one take, from the flower to the road) and 'title'.
+// Lifetime: made as the prologue's step is near (prepare: behind the loading picture, boot.js), all of it gone with close(): the two, the flowers, the still. Map-scoped.
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import '@babylonjs/core/Meshes/instancedMesh.js';
 import {createPartyBody} from './party-body.js';
-import {createActorPose,grasp} from './party-poses.js';
 import {createBonePose} from '../bone-pose.js';
+import {createHoodFall,createSaintFallPose,createSaintGown} from '../elena-fall-pose.js';
+import {FAREWELL,createVivianHold} from '../elena-farewell.js';
 import {loadPropModel} from '../prop-models.js';
-import {HINGES} from '../joint-settle.js';
 import {writeVertices} from '../../vertex-write.js';
 import {createBossPreparation} from '../../boss-preparation.js';
 import {prepareModelShaders} from '../../boss-shader-warmup.js';
 
-export const FILM_SHOTS=Object.freeze(['hand','bloom','title']);
-// spot: the flower, metres still to go on the wagon's road and to its right. bloom: seconds of the one take: [the colour comes, it is there], [the dark goes, it is gone], [the night runs back],
-// [the lens leaves the flower, it is on the road]. night, morning: hours of the day. field: flowers round it, metres.
+export const FILM_SHOTS=Object.freeze(['road','faces','hand','bloom','title']),NIGHT_SHOTS=Object.freeze(['road','faces','hand']);
+const V=(...rows)=>Object.freeze(rows.map(Object.freeze));
+// spot: the flower of the morning, metres still to go on the wagon's road and to its right. field: flowers round it, metres. night, morning: hours of the day.
+// walk: from where on the road the two come (metres to go), how fast (metres a second; rate: of her walking clip, so that no sole slides), and how high Elena lies in the arms (elena-farewell.js).
+// view: the lens of the three shots of the night, in Vivian's own frame [to her left, up, ahead of her], first and last, over so many seconds; road: the ground it stands on is the road's, and it gives way more slowly than they come.
 export const FILM=Object.freeze({
- spot:Object.freeze({along:9.5,right:2.35}),carried:Object.freeze({along:9.5,right:0,high:1.10,wrist:Object.freeze([-.15,.765,-.49]),bearer:Object.freeze([.36,-.12]),step:.36}),shell:1.45,
- // Where the lens and what it looks at are as she is carried: [across the road, over the ground, along it: her head is at -.6], as the shot begins and where it ends.
- view:Object.freeze({eye:Object.freeze([[-.72,.76,-.58],[-.56,.63,-.39]]),aim:Object.freeze([[-.14,.65,-.50],[-.14,.60,-.39]])}),held:.50,
- bloom:Object.freeze({colour:[1.6,5.2],dark:[3.4,6.6],hours:[3.6,8.4],leave:[7.2,14.5]}),night:23.2,morning:9.5,one:0,light:Object.freeze({body:.82,bearer:.12,sprig:1.25,near:.95,field:1.02}),
- // The moon on her sleeve, her hand and what it holds, and on nothing else (main, 2026-12-28: too dark to be seen on a phone): [right across the road, up, toward her feet]. brush: metres round the lens
- // from which the meadow leans away, room: how near its way no clump of the field stands.
- moon:Object.freeze([.42,.86,-.30]),pale:Object.freeze([.78,.90,1.14]),brush:2.1,room:.66,
+ spot:Object.freeze({along:9.5,right:2.35}),night:23.2,morning:9.5,
+ walk:Object.freeze({from:27,speed:.80,rate:.80}),tall:1.65,
+ view:Object.freeze({
+  road:Object.freeze({eye:V([.95,1.12,5.60],[.55,1.26,3.15]),aim:V([.10,1.22,0],[-.04,1.30,.10]),seconds:9}),
+  faces:Object.freeze({eye:V([.42,1.34,1.62],[.30,1.36,1.38]),aim:V([-.12,1.50,.16],[-.14,1.51,.18]),seconds:8}),
+  hand:Object.freeze({eye:V([-.40,1.84,.96],[-.31,1.68,.76]),aim:V([-.225,1.425,.47],[-.262,1.44,.485]),seconds:6}),
+ }),
+ // The still melts (seconds: how long it stands while the morning is made behind it, how long it takes); the lens leaves the flower, and is on the road.
+ melt:Object.freeze([.35,1.9]),leave:Object.freeze([2.6,9.4]),near:.92,brush:2.1,room:.66,
+ // Where the moon stands for the two [right across the road, up, toward the lens], how bright they are in it.
+ moon:Object.freeze([.46,.80,.40]),light:Object.freeze({body:.96,bearer:.80,sprig:1.15,near:.98,field:1.02}),
  field:Object.freeze({count:46,near:1.7,far:8}),
 });
 const ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v),span=(t,[from,to])=>ease((t-from)/(to-from)),lerp=(a,b,k)=>a+(b-a)*k;
 const m=name=>'mixamorig:'+name;
-// In somebody's arms, asleep: on her back, one arm let down over the edge, the head back over an elbow. [up toward the head, out of the breast, to her left]. The hand that hangs holds
-// the stem between thumb and fingers (party-poses.js GRASP, measured on her hands).
-const HELD=grasp({left:[-1,.16,.10],right:[-1,.16,.10]},{left:[.1,1,-.10],right:[.1,1,-.10]});
-export const CARRIED=Object.freeze({clip:'Idle_Stand',at:.2,lay:true,rest:null,asleep:true,points:Object.freeze({right:HELD.points.right}),thumbs:Object.freeze({right:HELD.thumbs.right}),grip:HELD.grip,chains:Object.freeze([
- [m('Spine'),m('Spine1'),[1,.16,0]],[m('Spine1'),m('Spine2'),[1,.10,0]],[m('Spine2'),m('Neck'),[1,-.02,0]],[m('Neck'),m('Head'),[1,-.42,0]],
- [m('LeftArm'),m('LeftForeArm'),[-.7,.42,.12]],[m('LeftForeArm'),m('LeftHand'),[-.35,.45,-.80]],
- [m('RightArm'),m('RightForeArm'),[-.16,-1,-.10]],[m('RightForeArm'),m('RightHand'),[.05,-1,-.02]],
- [m('LeftUpLeg'),m('LeftLeg'),[-1,.46,.05]],[m('LeftLeg'),m('LeftFoot'),[-.62,-.85,0]],[m('RightUpLeg'),m('RightLeg'),[-1,.46,-.05]],[m('RightLeg'),m('RightFoot'),[-.62,-.85,0]],
-])});
-// Her plait falls over the edge beside that arm; the cloth of a standing body knows nothing of lying (cloth-trail.js), so it is laid after it.
-const PLAIT=[['cloth_br0','cloth_br1',[-.10,-.70,-.75]],['cloth_br1','cloth_br2',[-.05,-1,-.16]],['cloth_br2','cloth_br3',[-.02,-1,-.03]]];
-// Whoever carries her: only a dark coat and the arms under her are seen. [up, front, left]
-const CARRIER=Object.freeze({clip:'Walking',rest:null,chains:Object.freeze([[m('LeftArm'),m('LeftForeArm'),[-.86,.50,.10]],[m('LeftForeArm'),m('LeftHand'),[.06,1,-.10]],[m('RightArm'),m('RightForeArm'),[-.86,.50,-.10]],[m('RightForeArm'),m('RightHand'),[.06,1,.10]]])});
+// Her left hand on her breast, the stem under its palm, over the hold of chapter 1: directions [up, front, left] of her upright root, found on her skin (story/main/hold.mjs: hand 1 cm over the gown, wrist 32
+// degrees, nothing in anything). thumb: which way its thumb looks [toward her head, up, her left]. Her fingers have no skin of their own on their bones: the hand lies on the stem, it does not close.
+export const FLOWER_ARM=Object.freeze([[m('LeftArm'),m('LeftForeArm'),[.168,.869,.465]],[m('LeftForeArm'),m('LeftHand'),[.472,-.491,-.732]],[m('LeftHand'),m('LeftHandMiddle1'),[-.03,-.36,-.93]]].map(Object.freeze));
+const THUMB=Object.freeze([1,.12,0]);
+// The stem in that hand: how large the flower is, how much of it is below the hand, how far under the palm, how it leans, how far it hangs over.
+const HELD=Object.freeze({size:.52,below:.42,under:.02,lean:-.10,bend:.5});
 
 // ----- the flower -----
 // The clump of the model (scripts drew it: six of them, one after the other): corners of its stem, blossom, stamens and leaf.
@@ -114,40 +109,36 @@ export function wither({positions:rest,soft},out,dry,high,bend=DRY.bend){
  return out;
 }
 
-export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPropModel,hours=null}){
+export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPropModel,hours=null,doc=globalThis.document,hidden=()=>false}){
  const world=()=>api.world,height=(x,z)=>world()?.terrain?.heightAt?.(x,z)??0;
- let scene=null,job=null,disposed=false,body=null,bearer=null,arms=null,plait=null,rig=null,shell=null,paint=null,flowers=[],single=null,rest=null,bent=null,sprig=null,clump=[],line=null,time=0,shot=null,dryness=-1,hour=null,wait=0,tall=.47,holder=null;
- const at=new Vector3(),moon=new Vector3(0,1,0),brush={x:0,y:0,z:0,r:0},one={x:0,y:0,z:0,yaw:0,height:1.6,raise:0};
+ let scene=null,job=null,disposed=false,body=null,bearer=null,lies=null,holds=null,arm=null,hood=null,flowers=[],single=null,rest=null,bent=null,sprig=null,clump=[],line=null,time=0,shot=null,tall=.47,still=null,melting=-1,walked=0,lids=0;
+ const at=new Vector3(),moon=new Vector3(0,1,0),brush={x:0,y:0,z:0,r:0},her={x:0,y:0,z:0,yaw:0};
  const point=(along,right,out)=>{out.x=line.x-line.fx*along+line.fz*right;out.z=line.z-line.fz*along-line.fx*right;out.y=height(out.x,out.z);return out;};
- // The dark round the lens.
- function makeShell(){
-  shell=CreateSphere('v04-film-dark',{diameter:2,segments:12,sideOrientation:Mesh.BACKSIDE},scene);paint=new StandardMaterial('v04-film-dark',scene);paint.disableLighting=true;paint.emissiveColor=new Color3(.012,.010,.018);paint.diffuseColor=Color3.Black();paint.specularColor=Color3.Black();paint.backFaceCulling=false;paint.fogEnabled=false;
-  shell.material=paint;shell.isPickable=false;shell.receiveShadows=false;shell.alwaysSelectAsActiveMesh=true;shell.metadata={scenery:true};shell.setEnabled(false);
- }
- // Three of the file: the field shares one, the two that wither have corners and paint of their own.
+ // A place in Vivian's own frame [to her left, up, ahead] in the world; she walks along the road.
+ const put=(from,to,k,out)=>{const l=lerp(from[0],to[0],k),u=lerp(from[1],to[1],k),f=lerp(from[2],to[2],k);return out.set(her.x+line.fz*l+line.fx*f,her.y+u,her.z-line.fx*l+line.fz*f);};
+ // Three of the file: the field shares one, the living one and the dry one have corners and paint of their own.
  function build(rows){
   flowers=rows;const [mesh,near,held]=rows.map(asset=>asset.meshes.find(row=>row.getTotalVertices?.()>0));
   const file={positions:near.getVerticesData('position'),normals:near.getVerticesData('normal'),uvs:near.getVerticesData('uv'),indices:near.getIndices()};
   rest=bendable(file);tall=0;for(let i=1;i<rest.positions.length;i+=3)tall=Math.max(tall,rest.positions[i]);bent=new Float32Array(rest.positions.length);single=near;sprig=held;
-  const own=bendable(file,FILM.one),brown=own.colors;
+  const own=bendable(file,0),brown=own.colors;
   for(const [one,shape] of [[single,rest],[sprig,own]]){one.parent=null;one.rotationQuaternion=null;one.rotation.setAll(0);one.scaling.setAll(1);one.setVerticesData('position',shape.positions,true);one.setVerticesData('normal',shape.normals);one.setVerticesData('uv',shape.uvs);one.setVerticesData('color',shape.colors);one.setIndices(shape.indices);one.alwaysSelectAsActiveMesh=true;}mesh.parent=null;
-  // The one in her hand is dry, once and for all.
-  writeVertices(sprig,'position',wither(own,new Float32Array(own.positions.length),1,tall,1.5));tint(sprig,1);
+  // The one in her hand is dry, once and for all; the one of the morning is not.
+  writeVertices(sprig,'position',wither(own,new Float32Array(own.positions.length),1,tall,HELD.bend));tint(sprig,1);writeVertices(single,'position',wither(rest,bent,0,tall));tint(single,0);
   // Nor is its stem green any more: the paint alone would leave it so (every corner but the blossom's).
-  const [f]=own.soft;for(let i=0;i<brown.length/4;i++)if(i<f.from||i>=f.to){brown[i*4+1]*=.62;brown[i*4+2]*=.74;}sprig.setVerticesData('color',brown);
+  const [f]=own.soft;for(let i=0;i<brown.length/4;i++)if(i<f.from||i>=f.to){brown[i*4+1]*=.62;brown[i*4+2]*=.74;}sprig.setVerticesData('color',brown);sprig.rotationQuaternion=new Quaternion();sprig.scaling.setAll(HELD.size);
   for(let i=0;i<FILM.field.count;i++){const other=mesh.createInstance('v04-film-field-'+i);other.isPickable=false;other.setEnabled(false);clump.push(other);}
   mesh.setEnabled(false);for(const row of [single,sprig])row.setEnabled(false);
   lit(mesh,FILM.light.field);lit(single,FILM.light.near);lit(sprig,FILM.light.sprig,true);
  }
- // By a light of its own (npc-look.js forgeToon: its bands from one direction, not the dark of the hour), or only so bright.
+ // By a light of its own (npc-look.js forgeToon: its bands from one direction, the moon), or only so bright.
  const lit=(mesh,brightness,own)=>{if(mesh?.metadata?.npcLook)mesh.metadata={...mesh.metadata,npcLook:{...mesh.metadata.npcLook,brightness},...(own?{forgeToon:true,forgeLightDir:moon,forgeHearthGlow:0}:{})};};
  const paintOf=mesh=>mesh?.material?.albedoColor??mesh?.material?.diffuseColor??null;
  function tint(mesh,dry){const c=paintOf(mesh);if(!c)return;c.set(lerp(1,DRY.tint[0],dry),lerp(1,DRY.tint[1],dry),lerp(1,DRY.tint[2],dry));}
- function dried(dry){if(!single||Math.abs(dry-dryness)<.004)return;dryness=dry;writeVertices(single,'position',wither(rest,bent,dry,tall));tint(single,dry);}
- // Somebody of the shot (which: the name it is kept under); seen in little light: he who carries her least of all.
- async function her(id,high,which){
-  const next=makeBody({world:world(),id,height:high});if(which==='body')body=next;else bearer=next;
-  try{await next.load();const dim=FILM.light[which];for(const mesh of next.record?.encounter.asset.meshes??[])if(mesh.metadata?.npcLook)lit(mesh,which==='body'?dim:mesh.metadata.npcLook.brightness*dim,which==='body');if(which==='body')for(const mesh of next.record?.encounter.asset.meshes??[])paintOf(mesh)?.set(...FILM.pale);return next;}
+ // One of the two (which: the name it is kept under).
+ async function someone(id,which){
+  const next=makeBody({world:world(),id,height:FILM.tall});if(which==='body')body=next;else bearer=next;
+  try{await next.load();for(const mesh of next.record?.encounter.asset.meshes??[])if(mesh.metadata?.npcLook)lit(mesh,mesh.metadata.npcLook.brightness*FILM.light[which],true);return next;}
   catch(error){if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] '+id+' in the prologue',error);next.dispose();if(which==='body'){if(body===next)body=null;}else if(bearer===next)bearer=null;return null;}
  }
  function prepare(){
@@ -158,20 +149,24 @@ export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPr
  }
  // Whatever fails in it, the prologue is told without that picture (stage-director.js look).
  async function make(){
-   makeShell();const mine=scene,current=()=>!disposed&&scene===mine&&!mine.isDisposed;
-   const [asset,made,holds]=await Promise.all([Promise.all([0,1,2].map(()=>loadFlower(scene,'moonwort',{prepare:false}))).catch(()=>null),her('fallen-elena',1.6,'body'),her('vivian',1.65,'bearer')]);
-   if(!current()){for(const row of asset??[])row.dispose();made?.dispose();holds?.dispose();return false;}
+   const mine=scene,current=()=>!disposed&&scene===mine&&!mine.isDisposed;
+   const [asset,made,carrier]=await Promise.all([Promise.all([0,1,2].map(()=>loadFlower(scene,'moonwort',{prepare:false}))).catch(()=>null),someone('fallen-elena','body'),someone('vivian','bearer')]);
+   if(!current()){for(const row of asset??[])row.dispose();made?.dispose();carrier?.dispose();return false;}
    if(asset)build(asset);
-   if(made){rig=createActorPose(made.root,{nodes:made.rig.joints.map(joint=>joint.node),height:made.height,bones:made.rig.joints,hinge:HINGES[made.spec.id]});rig.set(CARRIED,{cut:true});plait=createBonePose(made.root,PLAIT,{left:rig.left});}
-   if(holds)arms=createBonePose(holds.root,CARRIER.chains);
-   try{await prepareModelShaders({meshes:[shell,single,sprig,clump[0]].filter(Boolean)},{preparation:createBossPreparation({label:'spring-film',scene,isCurrent:current})});}catch(error){if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] prologue programs',error);}
+   if(made){
+    // As chapter 1 lays her into those arms (elena-fight.js 'vanish'): body, robe, hood; and the hand with the flower.
+    const nodes=made.root.getDescendants(false),cloth=made.record.cloth,hips=nodes.find(node=>/Hips$/.test(node.name)),gown=createSaintGown(made.root,cloth?.skirt,hips);
+    lies=createSaintFallPose(made.root,{nodes});arm=createBonePose(made.root,FLOWER_ARM,{nodes});hand.of(nodes);if(gown)cloth?.laid?.(()=>gown.lay(1));hood=createHoodFall(made.record.encounter.asset,made.root);
+   }
+   if(carrier)holds=createVivianHold(carrier.root);
+   try{await prepareModelShaders({meshes:[single,sprig,clump[0]].filter(Boolean)},{preparation:createBossPreparation({label:'spring-film',scene,isCurrent:current})});}catch(error){if(error?.name!=='AbortError')console.warn('[MoonForest 0.4] prologue programs',error);}
    return current();
  }
  // Where the lens is at the flower, and where it comes to rest: over the road itself, not its edge, where a blade of the map's own stood across the wagon.
- const starts=out=>{out.x=at.x+line.fx*.50-line.fz*.08;out.z=at.z+line.fz*.50+line.fx*.08;},ends=out=>{const a=FILM.spot.along-3.2;out.x=line.x-line.fx*a+line.fz*.55;out.z=line.z-line.fz*a-line.fx*.55;},way0={x:0,z:0},way1={x:0,z:0};
+ const starts=out=>{out.x=at.x+line.fx*FILM.near-line.fz*.10;out.z=at.z+line.fz*FILM.near+line.fx*.10;},ends=out=>{const a=FILM.spot.along-3.2;out.x=line.x-line.fx*a+line.fz*.55;out.z=line.z-line.fz*a-line.fx*.55;},way0={x:0,z:0},way1={x:0,z:0};
  // The road's own line: {x,z} where the wagon stops, {fx,fz} the way it goes.
  function open(road){
-  line={...road};const s=FILM.spot,f=FILM.field,[mr,mu,mf]=FILM.moon;point(s.along,s.right,at);moon.set(line.fz*mr+line.fx*mf,mu,-line.fx*mr+line.fz*mf).normalize();
+  line={...road};walked=0;const s=FILM.spot,f=FILM.field,[mr,mu,mf]=FILM.moon;point(s.along,s.right,at);moon.set(line.fz*mr+line.fx*mf,mu,-line.fx*mr+line.fz*mf).normalize();
   // Its way: from the flower out to the road.
   starts(way0);ends(way1);const wx=way1.x-way0.x,wz=way1.z-way0.z,long=wx*wx+wz*wz||1;
   if(single){single.position.copyFrom(at);single.position.y-=.01;single.rotationQuaternion=null;single.rotation.y=Math.atan2(line.fz,-line.fx)+.5;}
@@ -179,64 +174,90 @@ export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPr
   for(let i=0;i<clump.length;i++){
    const a=Math.sin(i*12.9898+4.1)*43758.5453,b=Math.sin(i*78.233+1.7)*12543.123,r=a-Math.floor(a),q=b-Math.floor(b),turn=q*Math.PI*2,far=f.near+(f.far-f.near)*Math.sqrt(r),mesh=clump[i],x=at.x+Math.cos(turn)*far,z=at.z+Math.sin(turn)*far;
    const right=(x-line.x)*line.fz-(z-line.z)*line.fx,along=-((x-line.x)*line.fx+(z-line.z)*line.fz),k=Math.max(0,Math.min(1,((x-way0.x)*wx+(z-way0.z)*wz)/long)),off=right<1.55||Math.abs(right-s.right)<.42&&along<s.along+.35&&along>s.along-1.2||Math.hypot(x-way0.x-wx*k,z-way0.z-wz*k)<FILM.room;
-   mesh.setEnabled(!off);if(off)continue;const size=.62+.46*q;mesh.position.set(x,height(x,z)-.01,z);mesh.rotationQuaternion=null;mesh.rotation.y=turn*3;mesh.scaling.setAll(size);
+   mesh.metadata={...mesh.metadata,filmOff:off};if(off)continue;const size=.62+.46*q;mesh.position.set(x,height(x,z)-.01,z);mesh.rotationQuaternion=null;mesh.rotation.y=turn*3;mesh.scaling.setAll(size);
   }
  }
- function enter(name){shot=name;time=0;dryness=-1;const hand=name==='hand';shell?.setEnabled(name!=='title');if(paint)paint.alpha=1;single?.setEnabled(!hand);for(const mesh of clump)mesh.visibility=1;if(name==='bloom'){dried(1);hour=FILM.night;}
-  body?.show?.(hand);bearer?.show?.(hand);sprig?.setEnabled(hand&&!!body?.ready);}
+ const dark=name=>NIGHT_SHOTS.includes(name);
+ // The picture as it stands, laid over the page: the morning is made behind it and it melts. Taken as the frame ends, before the browser has shown it: later the canvas is empty.
+ function hold(){
+  const engine=scene?.getEngine?.(),canvas=engine?.getRenderingCanvas?.();if(!doc?.createElement||!canvas?.width||!engine.onEndFrameObservable){turned=true;return;}
+  still?.remove();const mine=still=doc.createElement('canvas');mine.className='v04-film-still';mine.width=canvas.width;mine.height=canvas.height;const box=canvas.getBoundingClientRect?.()??{left:0,top:0,width:0,height:0};
+  mine.style.cssText=`position:fixed;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;z-index:22;pointer-events:none;opacity:1;transition:opacity ${FILM.melt[1]}s ease-in-out`;
+  engine.onEndFrameObservable.addOnce(()=>{if(still!==mine)return;try{mine.getContext('2d').drawImage(canvas,0,0);}catch{/* no still: the morning comes at once */}(doc.getElementById?.('app')??doc.body).append(mine);turned=true;});
+ }
+ let turned=false;
+ function morning(){hours?.(FILM.morning);for(const row of [body,bearer])row?.show?.(false);sprig?.setEnabled(false);single?.setEnabled(true);for(const mesh of clump)mesh.setEnabled(!mesh.metadata?.filmOff);}
+ function enter(name){
+  const was=shot;shot=name;time=0;const night=dark(name);
+  if(night){single?.setEnabled(false);for(const mesh of clump)mesh.setEnabled(false);body?.show?.(true);bearer?.show?.(true);sprig?.setEnabled(!!body?.ready);turned=false;melting=-1;return;}
+  // From the night: the last picture of it is held first. Straight here (a skip, a record): it is morning at once.
+  if(dark(was)&&!hidden()){melting=0;hold();}else if(melting<0){morning();melting=9;}
+ }
  // The lens. Returns whether the shot has a picture of its own.
  function look(name,t,eye,aim){
   if(!line)return false;
-  if(name==='hand'){
-   // The arm that hangs, the ends of her white plait beside it, and what the hand holds; whole she would hang in the air (main, 2026-12-28). Steady: she sways in it, the lens does not (no place of hers is asked for).
-   const h=point(FILM.carried.along,FILM.carried.right,eye),k=ease((t-1.2)/11),V=FILM.view,put=(a,b,to)=>{const r=lerp(a[0],b[0],k),u=lerp(a[1],b[1],k),f=lerp(a[2],b[2],k);to.set(h.x+line.fz*r+line.fx*f,h.y+u,h.z-line.fx*r+line.fz*f);};
-   put(V.aim[0],V.aim[1],aim);put(V.eye[0],V.eye[1],palm);eye.copyFrom(palm);shell?.position.copyFrom(eye);shell?.scaling.setAll(FILM.shell);return true;
+  if(dark(name)||melting>=0&&!turned&&melting<.5){
+   const row=FILM.view[dark(name)?name:'hand'],k=dark(name)?ease(t/row.seconds):1;put(row.eye[0],row.eye[1],k,eye);put(row.aim[0],row.aim[1],k,aim);
+   // Out on the road the lens keeps over its ground.
+   if(name==='road')eye.y=height(eye.x,eye.z)+lerp(row.eye[0][1],row.eye[1][1],k);
+   if(world())world().meadowBrush=brush;brush.x=eye.x;brush.z=eye.z;brush.y=her.y;brush.r=FILM.brush;return true;
   }
-  const B=FILM.bloom,late=name==='title'?1:0,go=late||span(t,B.leave),base=at.y;
+  const late=name==='title'?1:0,go=late||span(t,FILM.leave),base=at.y;
   // Close to it, from down the road, so that the road lies behind it; then past it and on to the road.
-  const push=.09*ease(t/6);eye.set(lerp(way0.x-line.fx*push,way1.x,go),0,lerp(way0.z-line.fz*push,way1.z,go));
+  const push=.07*ease(t/4);eye.set(lerp(way0.x-line.fx*push,way1.x,go),0,lerp(way0.z-line.fz*push,way1.z,go));
   // What grows on its way leans aside (nature-meadow.js): a stem right before the lens lay across the whole picture.
   if(world())world().meadowBrush=brush;brush.x=eye.x;brush.z=eye.z;brush.y=base;brush.r=FILM.brush;
   const W=line.wagon,tx=W?W.x+line.fx*1.5:at.x-line.fx*14,tz=W?W.z+line.fz*1.5:at.z-line.fz*14,ty=(W?.y??base)+1.35;
-  // While it is dry its heads hang low; the lens comes up with them.
-  const up=late||span(t,B.colour),low=tall*lerp(.50,.62,up),see=tall*lerp(.54,.88,up),turn=late||span(t,[B.leave[0]-.6,B.leave[1]-1.2]);aim.set(lerp(at.x,tx,turn),lerp(base+see,ty,turn),lerp(at.z,tz,turn));eye.y=lerp(base+low,height(eye.x,eye.z)+.86,go);
-  shell?.position.copyFrom(eye);shell?.scaling.setAll(FILM.shell);return true;
+  const low=tall*.74,see=tall*.86,turn=late||span(t,[FILM.leave[0]-.6,FILM.leave[1]-1.2]);aim.set(lerp(at.x+line.fz*.12,tx,turn),lerp(base+see,ty,turn),lerp(at.z-line.fx*.12,tz,turn));eye.y=lerp(base+low,height(eye.x,eye.z)+.86,go);return true;
  }
- const palm=new Vector3(),reach={left:null,right:new Vector3()};
  function update(dt,name){
-  if(name!==shot)enter(name);time+=dt;
-  if(name!=='bloom')return;const B=FILM.bloom,dark=1-span(time,B.dark);dried(1-span(time,B.colour));
-  if(paint){paint.alpha=dark;if(dark<=.002&&shell.isEnabled())shell.setEnabled(false);}
-  // The night runs back round it. A few times a second: each is a sky, a sun and its shadows.
-  const to=lerp(FILM.night,FILM.morning,span(time,B.hours));if((wait-=dt)<=0&&hours&&Math.abs(to-hour)>.02){wait=.07;hour=to;hours(to);}
+  if(name!==shot)enter(name);
+  // Nobody walks while the loading picture is still over the page.
+  if(dark(name)&&hidden())dt=0;
+  time+=dt;
+  if(dark(name)||melting>=0&&!turned){walked+=dt*FILM.walk.speed;const p=point(FILM.walk.from-walked,0,spot);her.x=p.x;her.y=p.y;her.z=p.z;her.yaw=Math.atan2(line.fx,line.fz);}
+  if(melting>=0&&melting<9){
+   melting+=dt;if(turned&&melting<8){if(!morning.done){morning.done=true;morning();time=0;melting=0;}if(melting>FILM.melt[0]&&still&&still.style.opacity!=='0')still.style.opacity='0';if(melting>FILM.melt[0]+FILM.melt[1]+.2){still?.remove();still=null;melting=9;morning.done=false;}}
+   else if(!turned&&melting>1.2){turned=true;}
+  }
+  // Her eyes: half open while she asks, they close as she is told to.
+  const shut=name==='road'?.45:1;lids+=(shut-lids)*Math.min(1,dt*(name==='faces'?.8:3));
  }
- // Her, after every other layer of the frame: carried at a walk.
+ const spot=new Vector3(),hand={wrist:null,mid:null,thumb:null,of(nodes){const find=name=>nodes.find(node=>node.name.endsWith(m(name)))??null;this.wrist=find('LeftHand');this.mid=find('LeftHandMiddle1');this.thumb=find('LeftHandThumb1');}};
+ // The two, after every other layer of the frame: she walks, and who lies in her arms goes up and down with them.
  function draw(dt){
-  if(shot!=='hand'||!body?.ready||!rig||!line)return;const step=time*Math.PI*2*FILM.carried.step,C=FILM.carried;
-  // A slow walk: down and up with each step, a little from side to side.
-  const lift=.012*Math.cos(step*2),aside=.012*Math.sin(step);
-  point(C.along,C.right,one);one.yaw=Math.atan2(line.fx,line.fz);const ground=one.y;one.y+=C.high+lift;one.x+=line.fz*aside;one.z-=line.fx*aside;const cx=one.x,cz=one.z;
-  if(bearer?.ready){const [r,f]=C.bearer;bearer.play('Casual_Walk',{rate:C.step*1.05});bearer.at(cx+line.fz*r+line.fx*f,ground+lift*.5,cz-line.fx*r+line.fz*f,Math.atan2(-line.fz,line.fx));bearer.pose(dt);arms?.apply(1);bearer.live(dt);}
-  body.play('Idle_Stand',{rate:0,time:.2,loop:true});body.at(one.x,one.y,one.z,one.yaw);body.pose(dt);body.record?.living?.shut?.(1);
-  // Laid across whoever carries her.
-  const node=body.root;Quaternion.RotationAxisToRef(SIDE,-Math.PI/2+.012*Math.sin(step+.5),flat);node.rotationQuaternion.multiplyToRef(flat,node.rotationQuaternion);node.position.x+=line.fx*.75;node.position.z+=line.fz*.75;node.computeWorldMatrix(true);
-  // The arm swings after the step, a little late.
-  const [r,u,f]=C.wrist,late=.016*Math.sin(step-.9),W=reach.right;W.set(cx+line.fz*(r+late*.6)+line.fx*(f+late),ground+u+lift*.8,cz-line.fx*(r+late*.6)+line.fz*(f+late));
-  rig.apply(dt,{facing:one.yaw,reach,cut:time<.05});body.live(dt);plait?.apply(1);
-  const wrist=sprig?rig.find(m('RightHand')):null;if(!wrist)return;
-  // The stem goes from between thumb and fingers out toward her feet; its head hangs.
-  if(!holder){holder=new TransformNode('v04-film-grip',scene);holder.rotationQuaternion=new Quaternion();sprig.parent=holder;Y.set(line.fx*.92-line.fz*.16,-.36,line.fz*.92+line.fx*.16).normalize();X.set(0,-1,0);Vector3.CrossToRef(X,Y,Z).normalize();Vector3.CrossToRef(Y,Z,X);Matrix.FromXYZAxesToRef(X,Y,Z,axes);Quaternion.FromRotationMatrixToRef(axes,holder.rotationQuaternion);holder.scaling.setAll(FILM.held);}
-  wrist.computeWorldMatrix(true);const p=wrist.absolutePosition,t=HELD.tie.right,sx=Math.sin(one.yaw),c=Math.cos(one.yaw),l=rig.left;
-  holder.position.set(p.x+sx*t[1]+c*l*t[2]-Y.x*.035,p.y+t[0]-Y.y*.035,p.z+c*t[1]-sx*l*t[2]-Y.z*.035);
+  if(!line||!(dark(shot)||melting>=0&&!turned))return;if(hidden())dt=0;
+  const s=Math.sin(her.yaw),c=Math.cos(her.yaw),A=FAREWELL.arms;
+  if(bearer?.ready){bearer.play('Casual_Walk',{rate:FILM.walk.rate});bearer.at(her.x,her.y,her.z,her.yaw);bearer.pose(dt);holds?.apply(1);bearer.live(dt);}
+  if(!body?.ready||!lies)return;
+  const x=her.x+A[0]*c+A[2]*s,z=her.z-A[0]*s+A[2]*c;body.play('Idle_Stand',{rate:0,time:.2,loop:true});body.at(x,her.y,z,her.yaw+Math.PI/2);body.pose(dt);
+  lies.apply(0,0,time,x,her.y,z,1,A[1]-.10+(holds?.sway??0));arm?.apply(1);turnHand();body.record?.living?.shut?.(lids);body.live(dt);hood?.lay(1);hang();
+ }
+ // The hand about its own fingers until its thumb looks to her chin.
+ function turnHand(){
+  const {wrist,mid,thumb}=hand;if(!wrist||!mid||!thumb)return;wrist.computeWorldMatrix(true);mid.computeWorldMatrix(true);thumb.computeWorldMatrix(true);
+  mid.absolutePosition.subtractToRef(wrist.absolutePosition,F).normalize();square(thumb.absolutePosition.subtractToRef(wrist.absolutePosition,T));
+  // [toward her head, up, her left] of one who lies: her head is at her root's back.
+  const yaw=her.yaw+Math.PI/2,s=Math.sin(yaw),c=Math.cos(yaw);square(W.set(-s*THUMB[0]+c*THUMB[2],THUMB[1],-c*THUMB[0]-s*THUMB[2]));Vector3.CrossToRef(T,W,X);
+  Quaternion.RotationAxisToRef(F,Math.atan2(Vector3.Dot(X,F),Vector3.Dot(T,W)),turn);turn.multiplyToRef(wrist.absoluteRotationQuaternion,own);above.copyFrom(wrist.parent.absoluteRotationQuaternion).conjugateInPlace();above.multiplyToRef(own,wrist.rotationQuaternion);wrist.computeWorldMatrix(true);
+ }
+ const square=v=>{const d=Vector3.Dot(v,F);v.x-=F.x*d;v.y-=F.y*d;v.z-=F.z*d;return v.normalize();};
+ // The stem lies under her palm, its head at her chin.
+ function hang(){
+  const {wrist,mid,thumb}=hand;if(!sprig?.isEnabled()||!wrist)return;wrist.computeWorldMatrix(true);mid.computeWorldMatrix(true);thumb.computeWorldMatrix(true);mid.absolutePosition.subtractToRef(wrist.absolutePosition,F).normalize();square(thumb.absolutePosition.subtractToRef(wrist.absolutePosition,T));
+  Vector3.CrossToRef(F,T,P).normalize();if(P.y>0)P.scaleInPlace(-1);
+  Y.copyFrom(T);Y.x+=P.x*HELD.lean;Y.y+=P.y*HELD.lean;Y.z+=P.z*HELD.lean;Y.normalize();X.set(-P.x,-P.y,-P.z);const d=Vector3.Dot(X,Y);X.x-=Y.x*d;X.y-=Y.y*d;X.z-=Y.z*d;X.normalize();Vector3.CrossToRef(X,Y,Z);Matrix.FromXYZAxesToRef(X,Y,Z,axes);Quaternion.FromRotationMatrixToRef(axes,sprig.rotationQuaternion);
+  const o=mid.absolutePosition,k=tall*HELD.size*HELD.below;sprig.position.set(o.x+P.x*HELD.under-Y.x*k,o.y+P.y*HELD.under-Y.y*k,o.z+P.z*HELD.under-Y.z*k);
  }
  function close(){
-  if(world()?.meadowBrush===brush)world().meadowBrush=null;
-  scene=null;job=null;shot=null;line=null;hour=null;for(const mesh of clump)mesh.dispose();clump=[];
-  single=sprig=null;for(const asset of flowers)asset.dispose();flowers=[];holder?.dispose();holder=null;rest=bent=null;
-  body?.dispose();bearer?.dispose();body=bearer=null;rig=arms=plait=null;shell?.dispose();shell=null;paint?.dispose();paint=null;
+  if(world()?.meadowBrush===brush)world().meadowBrush=null;still?.remove();still=null;melting=-1;turned=false;morning.done=false;
+  scene=null;job=null;shot=null;line=null;for(const mesh of clump)mesh.dispose();clump=[];
+  single=sprig=null;for(const asset of flowers)asset.dispose();flowers=[];rest=bent=null;hood?.clear?.();hood=null;body?.record?.cloth?.laid?.(null);
+  body?.dispose();bearer?.dispose();body=bearer=null;lies=holds=arm=null;
  }
- return {prepare,open,update,look,draw,close,has:name=>FILM_SHOTS.includes(name),
-  /** Its people and things of this map stand ready. */get ready(){return !!single;},get active(){return !!line;},set wagon(value){if(line)line.wagon=value;},
-  inspect:()=>({shot,time,hour,dry:dryness,dark:paint?.alpha??0,body:!!body?.ready,bearer:!!bearer?.ready,flowers:clump.length}),dispose(){if(disposed)return;close();disposed=true;}};
+ return {prepare,open,update,look,draw,close,has:name=>FILM_SHOTS.includes(name),dark,
+  /** Whose words are on the screen: that mouth moves. */said(who,text,seconds=2.4){if(/^\s*[(（]/.test(text??''))return;const one=who==='엘레나'?body:who==='비비앙'?bearer:null;one?.record?.living?.speak?.(seconds,null,text);},
+  /** Its people and things of this map stand ready. */get ready(){return !!single;},get active(){return !!line;},/** The two are alone on that road: its night, and until the morning is made. */get alone(){return dark(shot)||melting>=0&&melting<9&&!turned;},set wagon(value){if(line)line.wagon=value;},
+  inspect:()=>({shot,time,dark:dark(shot),body:!!body?.ready,bearer:!!bearer?.ready,flowers:clump.length,melting,still:!!still,walked}),dispose(){if(disposed)return;close();disposed=true;}};
 }
-const SIDE=new Vector3(1,0,0),flat=new Quaternion(),X=new Vector3(),Y=new Vector3(),Z=new Vector3(),axes=new Matrix();
+const F=new Vector3(),T=new Vector3(),W=new Vector3(),P=new Vector3(),X=new Vector3(),Y=new Vector3(),Z=new Vector3(),axes=new Matrix(),turn=new Quaternion(),own=new Quaternion(),above=new Quaternion();

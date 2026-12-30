@@ -108,13 +108,14 @@ export function skinLimb(shape,chain,chains,{bodies,shadeAt,sides=3,order=1}){
  const E=chain.at(s0),q=parent.near(E.p),Q=parent.at(q.s),out=(()=>{const v=add(E.p,Q.p,-1);return unit(add(v,Q.t,-dot(v,Q.t)));})(),r=E.r,round=TAU*r/BARK_WIDE*.5,rise=1/max(.60,dot(E.t,out)),v0=parent.start+q.s*(parent.fine??1);chain.fine=barkOf(r);chain.start=v0-s0*chain.fine;chain.round=max(.25,round*chain.fine);chain.sunk=sides>2?.92:.85;
  const bark=a=>mirrored(a/TAU)*chain.round,angleOn=(p,z)=>{const v=add(p,z.p,-1);return atan2(dot(v,z.b),dot(v,z.n));},uOf=a=>parent.around?((a/TAU+2)%1)*parent.around:mirrored(a/TAU)*(parent.round??.5);
  const uE=uOf(angleOn(E.p,Q)),onParent=p=>{const z=parent.near(p),c=parent.at(z.s);let u=uOf(angleOn(p,c));if(parent.around){const w=parent.around;u-=Math.round((u-uE)/w)*w;}return {u,v:(parent.start+z.s*(parent.fine??1))/BARK_HIGH,c,r:z.r};};
- const room=chain.knots?clamp(((chain.knots[0]?.s??L)-s0-.01)/(r*3.4),.42,1):min(1,(L-s0)/(r*7)),plan=[[0,1.75,0,0],[.08,1.50,.05,0],[.80,1.16,.55,.30],[1.8,1.03,.88,.80],[3.4,1,1,1]].map(([l,f,m,w])=>({s:s0+l*r*room,f,m,w})),n=sides*3;
+ const room=chain.knots?clamp(((chain.knots[0]?.s??L)-s0-.006)/(r*3.4),chain.stub?.06:.42,1):min(1,(L-s0)/(r*7)),plan=[[0,1.75,0,0],[.08,1.50,.05,0],[.80,1.16,.55,.30],[1.8,1.03,.88,.80],[3.4,1,1,1]].map(([l,f,m,w])=>({s:s0+l*r*room,f,m,w})),n=sides*3;
  const ring=({s,f,m,w},j)=>Array.from({length:n+1},(_,i)=>{
   const a=i/n*TAU,c=chain.at(s),d=[0,1,2].map(k=>c.n[k]*cos(a)+c.b[k]*sin(a)),tube=add(c.p,d,c.r*f);let p=tube,normal;
   if(m<1){const e=[0,1,2].map(k=>E.n[k]*cos(a)+E.b[k]*sin(a)),t=unit(add(e,out,-dot(e,out))),along=dot(t,Q.t);p=between(add(E.p,t,r*f*mix(1,rise,along*along)),tube,m);}
-  if(j<2){const z=onParent(p),v=unit(add(add(p,z.c.p,-1),z.c.t,-dot(add(p,z.c.p,-1),z.c.t))),deep=j?.997:min(parent.level?.60:.74,mix(.34,.80,smooth(.03,.16,z.r)));p=parent.body?between(z.c.p,parent.body(angleOn(p,z.c),parent.near(p).s),deep):add(z.c.p,v,z.r*deep);normal=v;}
+  if(j<2){const z=onParent(p),v=unit(add(add(p,z.c.p,-1),z.c.t,-dot(add(p,z.c.p,-1),z.c.t))),deep=j?.997:min(parent.level?.60:.74,mix(.34,.80,smooth(.03,.16,z.r)))*(chain.knots?.76:1);p=parent.body?between(z.c.p,parent.body(angleOn(p,z.c),parent.near(p).s),deep):add(z.c.p,v,z.r*deep);normal=v;}
   else if(j<5){for(let k=0;k<7;k++){const g=slope(bodies,p),h=field(bodies,p);if(abs(h)<.0006)break;p=add(p,g,-h*.92);}normal=slope(bodies,p);}
-  else normal=d;
+  // (where it gets thinner it looks a little forward: so a step and the round end of a stump are seen)
+  else{const k=chain.knots?clamp((chain.at(s-.012).r-chain.at(s+.012).r)/.024*.8,0,3):0;normal=k?unit(add(d,c.t,k)):d;}
   const A=w<1?onParent(p):null;return {p,n:normal,u:bark(a),v:(chain.start+s*chain.fine)/BARK_HIGH,uA:A?A.u:undefined,vA:A?A.v:undefined,w,r:c.r,shade:shadeAt(p,normal)};});
  // from there to its tip: a ring for every fourteen degrees it bends, and one at least every two feet
  const rest=[],from=plan[4].s,sum=[0],N=60,thin=r<.05,far=thin?1.0:.62,sharp=thin?.42:.25;for(let k=1;k<=N;k++){const a=chain.at(mix(from,L,(k-1)/N)).t,b=chain.at(mix(from,L,k/N)).t,turn=Math.acos(clamp(dot(a,b),-1,1));sum.push(sum[k-1]+(L-from)/N/far+turn/sharp);}

@@ -13,6 +13,7 @@ import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import {bare} from './sky-glsl.js';
 import {SITE_GLSL,STAND_GLSL} from './ground-glsl.js';
+import {SNOW_GLSL} from './ground-snow-glsl.js';
 import {RAMP_COUNT} from './ground-colours.js';
 import {rampFor} from './ground-cover.js';
 import {STONE_FRAGMENT_GLSL,STONE_VERTEX_GLSL} from './ground-stones-glsl.js';
@@ -30,7 +31,7 @@ void main(void){lgStone(aId,aStone,aSize,aKind);}`;
 const fragmentSource=light=>`precision highp float;precision highp sampler2DArray;
 in vec3 vStoneP;in vec3 vStoneN;in vec4 vStoneK;in vec4 vStoneL;in vec2 vStoneM;
 uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgOn;uniform vec4 lgWorm;uniform float lgVeil;uniform vec4 lgRamp[${RAMP_COUNT}];uniform sampler2DArray lgLayers;uniform sampler2D lgNoise;
-${light.glsl}${bare(SITE_GLSL)}${bare(STONE_FRAGMENT_GLSL)}
+${light.glsl}${SNOW_GLSL}${bare(SITE_GLSL)}${bare(STONE_FRAGMENT_GLSL)}
 void main(void){
  // from one level of detail to the next, and small ones at the end of their reach: each pixel to one of them, never both. What gives way to the eye is a glaze (lgVeil 1)
  float z=vStoneK.z;if(lgVeil<.5&&z<.996){vec2 q=mod(floor(gl_FragCoord.xy),4.);float d=(mod(q.x*2.+q.y*5.+floor(q.x*.5)*3.+floor(q.y*.5)*7.,16.)+.5)/16.;if(z>=0.?z<d:d<-z)discard;}

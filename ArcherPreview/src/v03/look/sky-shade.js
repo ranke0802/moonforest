@@ -1,10 +1,11 @@
 // "softshadow": the shade of everything that stands on a map, laid over the whole land ONCE (a 1024 px picture of the map seen from above), instead of being drawn into a shadow map again and again.
 // The key light never turns on a map, so this stays right all day; it reaches to the horizon, where the game's own shadow map ends 28 m round the player.
 //  r: the sun past trunks, rocks, walls, fences, houses. Sixteen rays into the sun's disc at every point: sharp at the foot, softer with the distance to what gives the shade.
+//  b: the open sky straight above: 0 under a roof and its eaves, what a crown lets through, 1 in the open (for snow, look/ground-snow-glsl.js).
 //  g: the sun through the crowns: how much of it comes down there. The shader of the ground breaks that into flecks of light with the leaf pattern of the noise tile (sky-glsl.js lkSunOnGround), so that a coarse picture gives crisp dapple.
 // Near by the game's own map goes on giving the shadows of figures and of solid things (scene-lighting.js); crowns do not belong into it any more.
 // Everything is worked out from simple bodies (ellipsoids, posts, boxes) and the height of the land under every point: no model has to be there, and a tree that falls costs one new picture (about a millisecond on the graphics chip).
-// Lifetime: one visit of one map (index.js): dispose() frees the picture (2.7 MB), the height picture (0.2 MB) and one mesh of a few hundred squares.
+// Lifetime: one visit of one map (index.js): dispose() frees the picture (5.3 MB), the height picture (0.2 MB) and one mesh of a few hundred squares.
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
@@ -27,7 +28,7 @@ const SOLID=Object.freeze({
 });
 // Trees of the present game, for as long as nobody has given better ones: crown radius, foot and top of the crown, trunk; how thick the crown is.
 const TREES=Object.freeze({'tree-01-round-oak':[4.1,3.2,8.8,.6,1],'tree-02-slender-pine':[2.5,1.6,11.6,.34,1.05],'forest-01-sickly-oak':[2.5,2.4,5.8,.42,.5],'forest-02-dead-tree':[1.9,2.2,5.6,.32,.16],bush:[.95,.05,1.25,0,1.1],'forest-05-thorn-bramble':[1.1,0,1.2,0,.7]});
-const KINDS=[1,1.05,.92,1.1,.16];   // spots[7]: broad, fir, cherry, bush, dead
+const KINDS=[1,1.05,.92,1.1,.16],BARE=[.15,1.05,.15,.22,.16];   // spots[7]: broad, fir, cherry, bush, dead. BARE: the same without leaves: in winter all but the firs, in autumn the cherries
 const VERTEX=bare(`precision highp float;
 attribute vec3 position;attribute vec4 body;attribute vec4 form;attribute vec4 field;
 uniform vec4 land;varying vec4 vBody;varying vec4 vForm;varying float vKind;varying vec2 vAt;
@@ -54,12 +55,16 @@ void main(){
   // through the crown: how much leaf the way to the sun has to pass. Its edge swells and sinks as clumps of leaves do.
   float lump=texture2D(tile,(vAt+vBody.xz*.37)*.071).r-.5,small=texture2D(tile,vAt*.17).r-.5;vec3 r=vForm.xyz*(1.06+lump*.62+small*.30),q=o/r,e=toward/r;float ee=dot(e,e),t=-dot(q,e)/ee,m=dot(q,q)-t*t*ee;
   // (thinner towards the rim, as crowns are: a small tree's shade 25 m off looked like a hole in the road)
-  float chord=t>0.?2.*pow(max(0.,1.-m),.95)/sqrt(ee):0.;float open=exp(-chord*vForm.w*.34);gl_FragColor=vec4(1.,max(open,.10),1.,1.);return;
+  float chord=t>0.?2.*pow(max(0.,1.-m),.95)/sqrt(ee):0.;float open=exp(-chord*vForm.w*.34);
+  // and from straight above: what of the sky comes through
+  float over=dot(o.xz/(r.xz*1.12),o.xz/(r.xz*1.12)),shed=exp(-2.*r.y*sqrt(max(0.,1.-over))*vForm.w*.16);gl_FragColor=vec4(1.,max(open,.10),max(shed,.14),1.);return;
  }
  vec3 side=normalize(cross(toward,vec3(0.,1.,0.))),up=cross(side,toward);float shut=0.;
  // sixteen rays over a disc wider than the real sun: a house's shade is crisp at the wall and melts over a stride at its far end, as the shade of the trees does
  for(int i=0;i<16;i++){float a=float(i)*2.39996,k=sqrt((float(i)+.5)/16.)*.042;shut+=ray(o,normalize(toward+side*cos(a)*k+up*sin(a)*k));}
- gl_FragColor=vec4(1.-shut/16.,1.,1.,1.);
+ // under a house's roof, half a metre beyond its walls, nothing falls
+ float roof=1.;if(vBody.w>2.5){float c=cos(vForm.w),s=sin(vForm.w);vec2 e=max(abs(vec2(c*o.x-s*o.z,s*o.x+c*o.z))-vForm.xz*1.10,0.);roof=smoothstep(.05,.60,length(e));}
+ gl_FragColor=vec4(1.-shut/16.,1.,roof,1.);
 }`);
 const SIZE=1024;
 const THIN=.15;   // a slim stem's shade is still seen: it ties the shade of the crown to its tree
@@ -68,13 +73,13 @@ const THIN=.15;   // a slim stem's shade is still seen: it ties the shade of the
 const DEGREE=Math.cos(Math.PI/200),REST=.25;   // a little below one, so that two steps of half a degree are enough
 export function createShade({scene,engine,map,light}){
  if(!(engine.webGLVersion>=2)||!map?.terrain?.heightAt)return null;
- const terrain=map.terrain,span=terrain.size??288,half=span/2,crowns=[],solids=[],dir=light.sun.toward,laid=new Vector3(),seen=new Vector3();let own=null,still=0,stale=true,due=false,ready=false,disposed=false,wait=0,count=0,known=-1;
+ const terrain=map.terrain,span=terrain.size??288,half=span/2,crowns=[],solids=[],dir=light.sun.toward,laid=new Vector3(),seen=new Vector3();let own=null,still=0,stale=true,due=false,ready=false,disposed=false,wait=0,count=0,known=-1,bareNow=0;
  // the height of the land, 16 bits in two bytes
  const G=Math.min(256,(terrain.subdivisions??160)+1),step=span/(G-1),px=new Uint8Array(G*G*4);let lo=Infinity,hi=-Infinity;const H=new Float32Array(G*G);
  for(let j=0;j<G;j++)for(let i=0;i<G;i++){const h=terrain.heightAt(-half+i*step,half-j*step);H[j*G+i]=h;if(h<lo)lo=h;if(h>hi)hi=h;}const range=Math.max(.01,hi-lo);
  for(let i=0;i<H.length;i++){const v=Math.round((H[i]-lo)/range*65535);px[i*4]=v>>8;px[i*4+1]=v&255;px[i*4+3]=255;}
  const heights=RawTexture.CreateRGBATexture(px,G,G,scene,false,false,Texture.NEAREST_SAMPLINGMODE);heights.name='look-heights';heights.wrapU=heights.wrapV=Texture.CLAMP_ADDRESSMODE;
- const target=new RenderTargetTexture('look-shade',SIZE,scene,{generateMipMaps:true,type:Constants.TEXTURETYPE_UNSIGNED_BYTE,format:Constants.TEXTUREFORMAT_RG,samplingMode:Texture.TRILINEAR_SAMPLINGMODE,generateDepthBuffer:false,generateStencilBuffer:false});
+ const target=new RenderTargetTexture('look-shade',SIZE,scene,{generateMipMaps:true,type:Constants.TEXTURETYPE_UNSIGNED_BYTE,format:Constants.TEXTUREFORMAT_RGBA,samplingMode:Texture.TRILINEAR_SAMPLINGMODE,generateDepthBuffer:false,generateStencilBuffer:false});
  target.renderList=[];target.clearColor=new Color4(1,1,1,1);target.wrapU=target.wrapV=Texture.CLAMP_ADDRESSMODE;target.anisotropicFilteringLevel=4;target.renderParticles=target.renderSprites=false;target.ignoreCameraViewport=true;
  const make=name=>{
   const mesh=new Mesh(name,scene),d=new VertexData();d.positions=[0,0,0,1,0,0,1,0,1,0,0,1];d.indices=[0,1,2,0,2,3];d.applyToMesh(mesh);mesh.isPickable=false;mesh.layerMask=0;mesh.alwaysSelectAsActiveMesh=true;mesh.doNotSyncBoundingInfo=true;mesh.thinInstanceSetBuffer('matrix',null,16);
@@ -96,7 +101,7 @@ export function createShade({scene,engine,map,light}){
   const ax=-dir.x/Math.max(.2,dir.y),az=-dir.z/Math.max(.2,dir.y);
   for(let i=0;i<list.length;i++){
    const b=list[i];
-   const g=b.ground,wide=Math.hypot(b.rx,b.rz)*(b.type===0?1.5:1)+.6,low=Math.max(0,b.y-b.ry-g),high=b.y+b.ry*(b.type===3?2:1)*(b.type===0?1.35:1)-g+2.2,x0=Math.min(b.x+ax*low,b.x+ax*high)-wide,x1=Math.max(b.x+ax*low,b.x+ax*high)+wide,z0=Math.min(b.z+az*low,b.z+az*high)-wide,z1=Math.max(b.z+az*low,b.z+az*high)+wide;
+   const g=b.ground,wide=Math.hypot(b.rx,b.rz)*(b.type===0?1.5:1)+.6,low=Math.max(0,b.y-b.ry-g),high=b.y+b.ry*(b.type===3?2:1)*(b.type===0?1.35:1)-g+2.2,x0=Math.min(b.x,b.x+ax*low,b.x+ax*high)-wide,x1=Math.max(b.x,b.x+ax*low,b.x+ax*high)+wide,z0=Math.min(b.z,b.z+az*low,b.z+az*high)-wide,z1=Math.max(b.z,b.z+az*low,b.z+az*high)+wide;
    field[i*4]=x0;field[i*4+1]=z0;field[i*4+2]=x1-x0;field[i*4+3]=z1-z0;
   }
  }
@@ -112,7 +117,7 @@ export function createShade({scene,engine,map,light}){
    if(!solid)continue;const [form,w,h,d]=solid,sx=p.length?p.length/w:s,sz=p.depth?p.depth/d:s,round=form==='r',house=form==='h',tall=house?h*.56:h;
    solids.push({type:round?1:house?3:2,x:p.x,y:round?y+h*s*.18:y+tall*s/2,z:p.z,rx:w*sx/2*(round?.94:1),ry:round?h*s*.80:tall*s/2,rz:d*sz/2*(round?.94:1),last:p.yaw??0,ground:y});
   }
-  if(own)for(let i=0;i<own.count;i++){const o=i*8,a=own.spots,kind=a[o+7]|0;crown(a[o],a[o+1],a[o+2],a[o+4],a[o+5],a[o+6],KINDS[kind]??1);if(a[o+3]>.05&&kind!==3)post(a[o],a[o+1],a[o+2],Math.max(THIN,a[o+3]),a[o+5]+1);}
+  if(own)for(let i=0;i<own.count;i++){const o=i*8,a=own.spots,kind=a[o+7]|0;crown(a[o],a[o+1],a[o+2],a[o+4],a[o+5],a[o+6],(bareNow===2||bareNow===1&&kind===2?BARE:KINDS)[kind]??1);if(a[o+3]>.05&&kind!==3)post(a[o],a[o+1],a[o+2],Math.max(THIN,a[o+3]),a[o+5]+1);}
   count=crowns.length+solids.length;known=map.placements?.length??0;lay(crownMesh,crowns);lay(solidMesh,solids);
  }
  const restored=engine.onContextRestoredObservable?.add(()=>{due=true;});
@@ -125,6 +130,7 @@ export function createShade({scene,engine,map,light}){
   dirty(){stale=true;},
   update(dt){
    if(disposed)return;if((wait-=dt)<0){wait=1;if((map.placements?.length??0)!==known)stale=true;}
+   const bare=light.snow?.bare??0;if(bare!==bareNow){bareNow=bare;stale=true;}
    if(stale){stale=false;due=true;laid.copyFrom(dir);still=0;gather();}
    // the picture quality turns the light (scene-lighting.js), and the way to the forest road does
    else if(laid.x!==dir.x||laid.y!==dir.y||laid.z!==dir.z){still=seen.x===dir.x&&seen.y===dir.y&&seen.z===dir.z?still+dt:0;if(still>=REST||Math.abs(laid.y-dir.y)>.005||laid.x*dir.x+laid.z*dir.z<DEGREE*Math.hypot(laid.x,laid.z)*Math.hypot(dir.x,dir.z))turn();}

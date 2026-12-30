@@ -2,6 +2,7 @@ import {Color3,Constants,MaterialPluginBase} from '@babylonjs/core';
 import {fastOn,fastSwitch} from './fast-switch.js';
 import {SOLID_SWITCH,farClipStart} from './solid-scenery.js';
 import {LOOK_LIGHT_GLSL,LOOK_SAMPLERS,LOOK_UNIFORMS} from './v03/look/sky-glsl.js';
+import {SNOW_GLSL} from './v03/look/ground-snow-glsl.js';
 import {lookPossible} from './v03/look/options.js';
 
 export const VILLAGE_DISTANCE_TONE=Object.freeze({startRatio:.45,endRatio:.80,minimumStart:18,farFactor:.62});
@@ -104,7 +105,7 @@ export class VillageToonShade extends MaterialPluginBase {
     }
     if(type!=='fragment')return null;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS:`${this._look?LOOK_LIGHT_GLSL:''}
+      CUSTOM_FRAGMENT_DEFINITIONS:`${this._look?LOOK_LIGHT_GLSL+SNOW_GLSL:''}
         varying float vVillageBaseH;
         float villageDistanceBayer2(vec2 p){return 2.0*mod(p.x+p.y,2.0)+mod(p.y,2.0);}`,
       CUSTOM_FRAGMENT_MAIN_BEGIN:`
@@ -181,6 +182,15 @@ export class VillageToonShade extends MaterialPluginBase {
           vec3 lkFoot = vPositionW - lkToward.xyz * (vVillageBaseH / max(lkToward.y, 0.2));
           float lkSeen = min(villageShadow, lkCrowns(lkFoot)) * lkClouds(lkFoot.xz);
           finalDiffuse = rmAlbedo * (lkSun.rgb * lkBand(villageFacing) * lkSeen + lkSky(normalize(normalW)) * (1.0 + rmUp * 2.0)) * baseAo;
+          if (lkSnow.x > 0.0) {
+            // The same snow as on the ground lies on roofs, rails and carts. What is higher than a man lies open itself; below that the baked sky knows what stands under a roof.
+            vec3 lkN = normalize(normalW);
+            // (how deep a post stands in it cannot be told from here: a model of several parts has its own zero in each of them)
+            float lkHigh = smoothstep(1.7, 2.6, vVillageBaseH), lkOpen = mix(lkSnowSky(vPositionW), 1.0, lkHigh);
+            // Shingles hold it on slopes from which it would slide elsewhere: a steep roof is white too, only the edges of its boards show.
+            vec2 lkLies = lkSnowOn(vPositionW, normalize(lkN + vec3(0.0, 0.95 * lkHigh * smoothstep(0.20, 0.42, lkN.y), 0.0)), lkOpen, 0.10);
+            if (lkLies.x > 0.0) finalDiffuse = mix(finalDiffuse, lkSnowLit(vPositionW, lkN, lkLies, lkSeen, lkOpen), lkLies.x);
+          }
         }`:''}
         if (villageGroundContact.w > 0.001) {
           // Gentle cool moonlight top-contour lift at night for silhouette readability without floating the base

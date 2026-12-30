@@ -25,7 +25,7 @@ const same=name=>Object.freeze({eyes:name,mouth:name});
 export const FACES=Object.freeze({
  neutral:Object.freeze({}),smile:Object.freeze({eyes:'smile',mouth:'smile',cheek:'smile'}),warm:Object.freeze({eyes:'warm',mouth:'warm',cheek:'warm'}),bright:Object.freeze({eyes:'bright',mouth:'bright',cheek:'warm'}),sad:same('sad'),cry:Object.freeze({eyes:'cry',mouth:'cry',cheek:'cry'}),shy:Object.freeze({eyes:'shy',mouth:'shy',cheek:'shy'}),
  worried:same('worried'),angry:same('angry'),pain:same('pain'),surprised:same('surprised'),tired:Object.freeze({eyes:'tired'}),closed:Object.freeze({eyes:'closed'}),half:Object.freeze({eyes:'half'}),
- blush:Object.freeze({cheek:'shy'}),gentle:Object.freeze({eyes:'closed',mouth:'warm',cheek:'warm'}),
+ blush:Object.freeze({cheek:'shy'}),/* she laughs in tears (c2-table): the art's wide open mouth, its corners up */laughcry:Object.freeze({eyes:'cry',mouth:'E',cheek:'cry'}),gentle:Object.freeze({eyes:'closed',mouth:'warm',cheek:'warm'}),
 });
 // Metres from which on eyes that are drawn on the sheet even while open are left to the face's own paint: there an eye is five pixels wide.
 export const REST_NEAR=8;

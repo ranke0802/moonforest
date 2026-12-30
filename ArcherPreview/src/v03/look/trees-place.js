@@ -10,7 +10,7 @@ export const OLD=Object.freeze({'tree-01-round-oak':{height:9,trunk:.60},'tree-0
 export function kindOf(place,map){
  const {asset,x,z,id=''}=place,h=(OLD[asset]?.height??0)*(place.scale??1),r=hash(Math.round(x/17),Math.round(z/17),1),own=hash(x,z,2);
  if(asset==='tree-01-round-oak'){
-  if(id==='lookout-oak')return 'oak';if(h<5.2)return own<.55?'young':'lime';
+  if(id==='lookout-oak'||id==='v04-stream-oak')return 'oak';if(h<5.2)return own<.55?'young':'lime';
   const wood=map==='great-plains'?clamp((x-20)/60,0,1):0;
   if(r<.42-.2*wood)return own<.82?'oak':'lime';if(r<.66-.1*wood)return own<.8?'lime':'birches';if(r<.88)return own<.78?'beech':'oak';return own<.75?'birches':'beech';
  }
@@ -66,7 +66,7 @@ export function* planting(places,library,map){
   let twin=null,gap=14;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const q of near.get(Math.round(p.x/14)+i+':'+(Math.round(p.z/14)+j))??[])if(q.shape===shape){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<gap){gap=d;twin=q;}}
   const yaw=kind==='log'?p.yaw:twin?twin.yaw+Math.PI*(.55+.9*r(6)):r(6)*Math.PI*2;
   const s=library.shapes[shape],h=old.height*(p.scale??1),size=h/s.height*(.93+.16*r(3)),want=Math.min(old.trunk*(p.scale??1),p.collider>.1?p.collider:1e9);   // (never thicker than what stops a walker)
-  const broad=p.broad??1,wide=clamp((p.room??1e9)/(s.reach*size),.40,.94+.12*r(4))*(broad===1?1:clamp(broad,.6,1.5)),by=roadGap(map,p.x,p.z)<5,foot=!s.cn||p.soft||kind==='bush'||kind==='log'||kind==='fern'?0:kind==='fir'?(by?CLEAR.firByRoad:CLEAR.fir):h<5.4?(by?CLEAR.young:0):kind==='cherry'?CLEAR.cherry:CLEAR.crown,lift=clamp(foot-s.low*size,0,CLEAR.most),v=1+(r(5)-.5)*2*TINT.v,row={place:index,shape,kind,x:p.x,y:p.y,z:p.z,yaw,size:kind==='log'?p.scale??1:size,wide:kind==='log'?1:wide,lift,girth:want>0?clamp(want*broad/(s.trunk*size),.7,2):1,phase:r(7)*6.283,dress:s.dress,bark:s.bark,veil:1,cut:0,bends:kind==='bush'||kind==='fern'||!!p.soft,last:kind==='fern'?47:p.soft?70:0,
+  const broad=p.broad??1,wide=clamp((p.room??1e9)/(s.reach*size),.40,.94+.12*r(4))*(broad===1?1:clamp(broad,.6,1.5)),by=roadGap(map,p.x,p.z)<5,foot=!s.cn||p.soft||kind==='bush'||kind==='log'||kind==='fern'?0:kind==='fir'?(by?CLEAR.firByRoad:CLEAR.fir):h<5.4?(by?CLEAR.young:0):kind==='cherry'?CLEAR.cherry:CLEAR.crown,lift=clamp(foot-s.low*size,0,CLEAR.most),v=1+(r(5)-.5)*2*TINT.v,row={place:index,shape,kind,x:p.x,y:p.y,z:p.z,yaw,size:kind==='log'?p.scale??1:size,wide:kind==='log'?1:wide,lift,girth:want>0?clamp(want*broad/(s.trunk*size),.7,2):kind==='log'?1:wide,phase:r(7)*6.283,dress:s.dress,bark:s.bark,veil:1,cut:0,bends:kind==='bush'||kind==='fern'||!!p.soft,last:kind==='fern'?47:p.soft?70:0,
    tint:[v*(1+(r(8)-.5)*2*TINT.r),v*(1+(r(8)-.5)*-TINT.g),v*(1+(r(9)-.5)*2*TINT.b)]};
   // ferns grow where a crown keeps the sun away: they never stand in full light
   if(kind==='fern'){row.tint[0]*=.56;row.tint[1]*=.68;row.tint[2]*=.62;}

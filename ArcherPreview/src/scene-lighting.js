@@ -198,8 +198,16 @@ export class SceneLighting {
     const c=Math.cos(yaw),s=Math.sin(yaw),rotate=(source,target)=>target.set(c*source.x+s*source.z,source.y,-s*source.x+c*source.z);
     rotate(this.canonicalDirections.base,this.baseDirection);rotate(this.canonicalDirections.high,this.highDirection);
     rotate(this.canonicalDirections.ambient,this.ambient.direction);rotate(this.canonicalDirections.rim,this.rim.direction);
+    if(this.sunHeight){this.baseDirection.y*=this.sunHeight;this.highDirection.y*=this.sunHeight;}
     this.key.direction.copyFrom(this.quality==='high'?this.highDirection:this.baseDirection);
     this.direction.copyFrom(this.key.direction).negateInPlace().normalize();this.follow(this.requestedFocus,true);
+  }
+  // How high the key light stands: 1 as the maps were made for, less in winter, when the sun is low and the shades are long (v03/look/sky-light.js).
+  setSunHeight(k=1){
+    if((this.sunHeight??1)===k)return;this.sunHeight=k;
+    this.baseDirection.y=this.canonicalDirections.base.y*k;this.highDirection.y=this.canonicalDirections.high.y*k;
+    this.key.direction.copyFrom(this.quality==='high'?this.highDirection:this.baseDirection);
+    this.direction.copyFrom(this.key.direction).negateInPlace().normalize();this.follow(this.requestedFocus,true);this.invalidateStaticShadows();
   }
   registerMeshes(meshes) {
     const dirty=new Set();

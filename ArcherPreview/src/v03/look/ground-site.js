@@ -140,3 +140,9 @@ export function askSite(site,x,z,out={}){
  const m=site.fine??PLACE_N,f=pick(place,m,0)/255;out.foot=f*f*FOOT_REACH;out.crown=pick(place,m,1)/255;out.damp=pick(place,m,2)/255;out.grow=pick(place,m,3)/255;
  return out;
 }
+const at=(data,n,ch,u,v)=>{const c=u|0,r=v|0,a=(r*n+c)*4+ch,f=u-c,g=v-r;return ((data[a]*(1-f)+data[a+4]*f)*(1-g)+(data[a+n*4]*(1-f)+data[a+n*4+4]*f)*g)/255;};
+/** 1 where one walks or where nothing grows (a way, a bare floor, stone), 0 in the grass, soft over half a metre. Asked for every drop that falls (ctx.trodden): nothing new is made for it */
+export function trodden({half,way,place,fine},x,z){
+ if(Math.abs(x)>=half||Math.abs(z)>=half)return 0;const m=fine??PLACE_N,u=(x+half)/(2*half),v=(z+half)/(2*half),edge=at(way,WAY_N,2,clamp(u*WAY_N-.5,0,WAY_N-1.001),clamp(v*WAY_N-.5,0,WAY_N-1.001))*(EDGE_IN+EDGE_OUT)-EDGE_IN;
+ return Math.max(1-ease(-.25,.25,edge),place?1-ease(.12,.36,at(place,m,3,clamp(u*m-.5,0,m-1.001),clamp(v*m-.5,0,m-1.001))):0);
+}

@@ -2,25 +2,19 @@
 // A row: [speaker, picture, ko, en, ja, zh, vi]. picture: a painting's name, 1 = her portrait before the fall, 0 = the
 // speaker's own. An object between rows is a cue for the stage of the line after it (party/stage-director.js).
 export const ACT1=Object.freeze({
- // How the chapter begins (user 2026-12-28): from where chapter 1 left her to the same road a year before (party/spring-film.js). What flower it is nobody says: the player digs
- // it up himself on the hill (E25). It goes on by itself (auto: seconds after a line stands there, dialogue.js), a press is quicker.
+ // How the chapter begins (party/spring-film.js; the author 2026-12-30): by moonlight Vivian carries her up a road, as at the end of chapter 1; the dry flower under her hand melts into the same one a year
+ // before, on the morning she came. Not a word before the picture stands, no black, one change of light. What flower it is nobody says: the player digs it up himself at the stream (E25). It goes on by itself
+ // (auto: seconds after a line stands there, dialogue.js), a press is quicker.
  'c2-prologue':[
-  {set:"ride",cam:"hand",hour:23.2,sound:"heart",auto:2},
+  {set:"ride",cam:"road",hour:23.2,hold:2.2,sound:"heart",auto:2.4},
   ["엘레나",1,"…요아힘도 같이 가는 거지?","…Joachim is coming too, isn’t he?","…ヨアヒムも、一緒なんでしょう？","……约阿希姆也一起走，对吧？","…Joachim cũng đi cùng, phải không?"],
-  {auto:2.2},
+  {cam:"faces",auto:2.6},
   ["비비앙",0,"그래. 도착하면 깨워 줄 테니까 눈 감고 있어.","Yes. I’ll wake you when we’re there. Keep your eyes closed.","ええ。着いたら起こしてあげるから、目を閉じていなさい。","嗯。到了我会叫醒你，闭上眼睛吧。","Ừ. Đến nơi ta sẽ gọi dậy. Cứ nhắm mắt đi."],
-  {auto:4.6},
+  {cam:"hand",auto:4.2},
   ["엘레나",1,"(말라 버린 꽃 한 송이를 꼭 쥐고 있었다.)","(I was holding tight to a single dried flower.)","（枯れてしまった花を一輪、ぎゅっと握っていた。）","（我紧紧握着一朵干枯的花。）","(Tôi nắm chặt một bông hoa đã khô.)"],
-  {cam:"bloom",auto:3.4},
+  {before:{seconds:3.2,cam:"bloom"},auto:3},
   ["엘레나",1,"(그해 봄에는 이 길이 온통 꽃이었다.)","(That spring, this whole road was in flower.)","（あの年の春、この道は花でいっぱいだった。）","（那年春天，这条路上开满了花。）","(Mùa xuân năm ấy, cả con đường này nở đầy hoa.)"],
-  {before:{seconds:9.4,sound:"whinny"},title:1,auto:3.6},
-  ["",0,"2장 · 엘레나의 봄","Chapter 2 · Elena’s Spring","2章 · エレナの春","第2章 · 艾莲娜的春天","Chương 2 · Mùa xuân của Elena"],
- ],
- // Seen to its end before: the flower, the road, the name of the chapter.
- 'c2-prologue-again':[
-  {set:"ride",cam:"bloom",hour:23.2,auto:2.4},
-  ["엘레나",1,"(그해 봄에는 이 길이 온통 꽃이었다.)","(That spring, this whole road was in flower.)","（あの年の春、この道は花でいっぱいだった。）","（那年春天，这条路上开满了花。）","(Mùa xuân năm ấy, cả con đường này nở đầy hoa.)"],
-  {before:{seconds:9,sound:"whinny"},title:1,auto:3},
+  {before:{seconds:5.2,sound:"whinny"},title:1,auto:3.6},
   ["",0,"2장 · 엘레나의 봄","Chapter 2 · Elena’s Spring","2章 · エレナの春","第2章 · 艾莲娜的春天","Chương 2 · Mùa xuân của Elena"],
  ],
  'c2-wagon':[
@@ -182,10 +176,36 @@ export const ACT1=Object.freeze({
   ["엘레나",1,"매일 밤이요? 그럼 그 사람은 언제 자요?","Every night? Then when does he sleep?","毎晩？じゃあ、あの人はいつ寝るんですか？","每晚？那他什么时候睡觉？","Đêm nào cũng vậy? Thế anh ấy ngủ lúc nào?"],
   ["약초사",0,"…그러고 보니, 자는 걸 본 적이 없네요.","…Now that you ask, I’ve never seen him asleep.","…そういえば、寝ているところを見たことがありません。","……这么一说，我还从没见他睡过。","…Nghĩ lại thì tôi chưa từng thấy anh ấy ngủ."],
  ],
+ // The morning after (user 2026-12-30: "보초병 치료한 후 아무런 반응이나 이야기 전개 없이 바로 며칠이 지났다로 넘어가는게 매우 어색함"). The two were hurt at the west fence last evening, while he held the gate
+ // alone; what they know of him is what she asked last night (c2-bell-first): when he sleeps. From here on she looks up whenever the bell rings.
+ 'c2-rounds-done':[
+  {set:"cots",cam:"wide",hold:1.1,then:"a",a:{face:"surprised"},e:{face:"smile",look:"a"}},
+  ["보초병",0,"어, 팔이 올라갑니다! 어젯밤에는 숟가락도 못 들었는데요.","Oh, my arm goes up! Last night I couldn’t even lift a spoon.","あ、腕が上がります！ゆうべは匙も持てなかったのに。","咦，胳膊抬得起来了！昨晚我连勺子都拿不动呢。","Ơ, tay tôi giơ lên được rồi! Tối qua đến cái thìa còn không cầm nổi."],
+  {cam:"ea",e:{face:"worried",pose:"hold",look:"a"}},
+  ["엘레나",1,"돌리지는 마세요. 오늘은 푹 쉬셔야 해요.","Don’t swing it round yet. You need to rest today.","まだ回しちゃだめですよ。今日はゆっくり休んでください。","先别转胳膊。今天得好好歇着。","Khoan vung tay đã ạ. Hôm nay anh phải nghỉ cho khỏe."],
+  {cam:"b",by:"b",b:{face:"worried",pose:"cotLean",look:"out"},e:{face:"neutral",pose:"stand",look:"b"},n:{look:"b"}},
+  ["보초병",0,"저희가 쉬면 오늘 밤도 요아힘 혼자입니다.","If we rest, Joachim stands alone again tonight.","俺たちが休んだら、今夜もヨアヒムひとりです。","我们要是歇着，今晚又只剩约阿希姆一个人了。","Chúng tôi mà nghỉ thì đêm nay Joachim lại đứng một mình."],
+  {by:"b",b:{look:"e"}},
+  ["보초병",0,"교대하러 가도 돌려보내요. 들어가서 자라고요. 종도 꼭 자기가 치고요.","Go to relieve him and he sends you back. Tells you to get some sleep. And he always rings the bell himself.","交代しに行っても、帰されるんです。中で寝ろって。鐘も必ず自分で鳴らすし。","去换岗也会被他赶回来，叫我们进屋睡觉。钟也非得自己敲。","Có ra đổi ca thì cậu ấy cũng đuổi về, bảo vào ngủ đi. Chuông cũng cứ phải tự tay đánh."],
+  {cam:"ab",by:"a",a:{face:"neutral",look:"b"}},
+  ["보초병",0,"저는 하품 한 번 했다가 쫓겨났습니다.","I yawned once and got sent off.","俺なんか、あくびを一回しただけで追い返されました。","我呢，打了个哈欠就被撵回来了。","Tôi mới ngáp có một cái mà đã bị đuổi về."],
+  {cam:"e",e:{face:"sad",look:"out"}},
+  ["엘레나",1,"…그럼 어젯밤 종도, 혼자 서 있다가 친 거네요.","…Then last night’s bell, too. He was standing there alone when he rang it.","…じゃあ、ゆうべの鐘も、ひとりで立っていて鳴らしたんですね。","……那昨晚的钟，也是他一个人站着敲的吧。","…Vậy tiếng chuông đêm qua cũng là lúc anh ấy đang đứng một mình mà đánh."],
+  {cam:"n",n:{face:"smile",look:"e"},e:{look:"n"}},
+  ["약초사",0,"제프리한테 들었어요. 요아힘 씨 팔에 끈 묶어 주셨다면서요? 풀리면 다시 오라고요.","Jeffrey told me. You tied a ribbon round Joachim’s arm, didn’t you? And he’s to come back when it comes loose.","ジェフリーから聞きました。ヨアヒムさんの腕に紐を結んであげたんですって？ほどけたらまた来てって。","我听杰弗里说了，您给约阿希姆先生胳膊上系了带子？还叫他松了就再来。","Tôi nghe Jeffrey kể rồi. Thánh nữ buộc dải lụa vào tay anh Joachim phải không ạ? Còn dặn tuột thì lại đến."],
+  {cam:"e2",e:{face:"shy",look:"down"}},
+  ["엘레나",1,"…네. 붕대가 모자라서요.","…Yes. We were short of bandages.","…はい。包帯が足りなくて。","……嗯。绷带不够用了。","…Vâng. Tại thiếu băng ạ."],
+  {cam:"wide",n:{look:"e"},e:{face:"warm",look:"n"},a:{look:"n"},b:{pose:"cotSit",face:"smile",look:"e"}},
+  ["약초사",0,"그럼 오면 꼭 앉혀 놓으세요. 세워 두면 또 금방 가 버려요.","Then make him sit down when he comes. Leave him standing and he’ll be gone again.","じゃあ、来たら絶対に座らせてくださいね。立たせておくと、またすぐ行っちゃいますから。","那他来了，您一定要让他坐下。让他站着，一会儿人就又没影了。","Vậy anh ấy đến thì nhất định phải bắt ngồi xuống nhé. Cứ để đứng là lại đi mất ngay."],
+ ],
+ // The days in between: the bell every night, the road of blossoms as he sees it from up there, she at the clinic. The trees turn while one looks (cue season; the play's stage.season()).
  'c2-excuse':[
-  {set:"ward2",cam:"two",hour:10.5,caption:1,j:{pose:"show",look:"e"},e:{look:"arm"}},
- // The blossoms are gone by then: he has never seen them (data/chapter2.js season), and from here the two ride by that road.
-  ["",0,"며칠이 지났다. 길가의 꽃은 모두 졌다.","A few days went by. The blossoms along the road had all fallen.","数日が過ぎた。道沿いの花は、もうみんな散っていた。","过了几天。路边的花已经全谢了。","Mấy ngày trôi qua. Hoa dọc đường đã rụng hết."],
+  {set:"days",cam:"tower",season:"bloom",hour:19.2,sound:"bell",hold:4.4,then:"door",e:{face:"neutral"}},
+  ["",0,"그 뒤로도 종은 밤마다 한 번씩 울렸다. 그때마다 나는 일손을 멈추고 문 쪽을 보았다.","After that, too, the bell rang once every night. Each time I stopped what I was doing and looked toward the door.","それからも、鐘は毎晩一度ずつ鳴った。そのたびに私は手を止めて、戸口のほうを見た。","那以后，钟每晚都响一声。每一次，我都会停下手里的活，朝门口望去。","Từ đó về sau, đêm nào chuông cũng vang lên một tiếng. Mỗi lần như thế, tôi lại dừng tay và nhìn ra cửa."],
+  {before:{seconds:7.6,cam:"tower2"},cam:"empty",e:{face:"sad"}},
+  ["",0,"며칠이 지나 길가의 꽃이 다 지도록, 그는 한 번도 오지 않았다.","Days went by, and by the time the blossoms along the road had all fallen, he had not come once.","数日が過ぎて、道沿いの花がみんな散ってしまっても、彼は一度も来なかった。","几天过去，路边的花都谢光了，他一次也没有来。","Mấy ngày trôi qua, hoa dọc đường rụng hết mà anh vẫn chưa đến lần nào."],
+  // The blossoms are gone by then: he has never seen them from near by (data/chapter2.js season), and from here the two ride by that road.
+  {set:"ward2",cam:"two",season:null,hour:10.5,j:{pose:"show",look:"e"},e:{look:"arm"}},
   ["요아힘","excuse","끈이 풀렸습니다. 그리고 가시가 박혔습니다.","The ribbon came loose. Also, I have a splinter.","紐がほどけました。それと、とげが刺さりました。","带子松了。还有，扎了根刺。","Dải lụa tuột rồi. Với lại tôi bị dằm đâm."],
   ["엘레나","excuse","어디요. …이거요? 안 보이는데요.","Where? …This? I can’t see it.","どこですか。…これ？見えないんですけど。","哪儿？……这个？看不见呀。","Đâu nào. …Cái này á? Tôi có thấy gì đâu."],
   ["요아힘","excuse","아픕니다. 꽤.","It hurts. Quite a bit.","痛いです。けっこう。","很疼。挺疼的。","Đau lắm. Khá đau đấy."],

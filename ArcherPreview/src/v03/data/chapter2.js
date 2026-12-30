@@ -9,6 +9,7 @@ import {ACT3} from './chapter2/act3.js';
 import {ACT4} from './chapter2/act4.js';
 import {SUMMER,SUMMER_LINES,SUMMER_WORDS,TYING,countLines,summerCount} from './chapter2/summer.js';
 import {IDLE,OBJECTIVES,TIP_TEXT,LESSON_TEXT,TITLES,WORDS} from './chapter2/text.js';
+import {STREAM} from './chapter2/stream.js';
 
 // Chapter 2 (0.4, new synopsis 2026-12-22): Elena's spring in Mondheim. "The one who rang the bell once every night, and
 // the one who could only sleep once she had heard it." What binds it: "Relief" (교대, the Tab key), one stroke of the
@@ -64,10 +65,8 @@ export const PLACES=Object.freeze({
 
  // At the mouth of the forest; the grass beside the road of the plains; where three of its roads meet; Jeffrey before the gate (user 2026-12-26: they go out and help).
  edge:Object.freeze({x:3.6,z:33,radius:9}),field:Object.freeze({x:-50,z:-36,radius:44}),road:Object.freeze({x:-60,z:-20,radius:38}),met:Object.freeze({x:.2,z:65,radius:6}),
- hill:Object.freeze({x:-33.3,z:-21.3}),rival:Object.freeze({x:29,z:-21,yaw:Math.PI}),
+ stream:STREAM.bank,oak:STREAM.seat,rival:Object.freeze({x:29,z:-21,yaw:Math.PI}),
 });
-// On the lookout hill of the plains (great-plains-layout-base.js PLAINS_LOOKOUT), under and past its old oak.
-const HERBS=Object.freeze([{x:-29.2,z:-15.4},{x:-22.6,z:-18.2},{x:-25.4,z:-23.6}]);
 const SPRING_SUMMER_ONLY=['E30/bell','E30/stand','E30/dart','E30/numb','E30/run','E30/reach','E30/close1','E30/close2','E30/close3','E30/farewell','E30/silence','E30/rage'];
 const DARK=['E31/door','E31/woods','E31/cave','E32/lab','E32/dark','E32/halian','E32/sleepless','E32/road','E33/rika','E33/duel','E33/fear','E33/turn','E33/witch','E33/fall','E34/table','E34/room','E34/relief','E34/vain','E34/again','E34/hand'];
 const HALIAN_AWAY=['E22/alarm','E22/gate','E22/wound','E22/tend','E22/meet','E22/cover','E28/forest','E28/camp','E28/vial',...SPRING_SUMMER_ONLY,...DARK];
@@ -81,6 +80,8 @@ const JOACHIM_AT_POST=['E22/bell','E23/valtan','E27/soup'],POST=Object.freeze({m
 // Where he fell, as the stage has him (data/chapter2/stage.js fallen).
 const STAY=['E22/gate','E22/wound','E22/tend','E22/meet','E22/cover'];
 const FALLEN_LIE=Object.freeze({map:'village',x:.6,z:59.7,yaw:Math.PI/2});
+// While she runs to him he is still on his knees there, facing the road, his back to her (poses/act3.js lastStand; c2-reach begins with it).
+const FALLEN_KNEEL=Object.freeze({map:'village',x:.6,z:59.7,yaw:0,pose:'lastStand'});
 // And where he lies in the cave, from the day he was brought there: on the slab of the altar she guards (stage.js altar, altarFall; up: metres over the floor).
 const ALTAR_LIE=Object.freeze({map:'witch-cave',x:29,z:-39.55,up:2.12,yaw:Math.PI*1.5});
 // Jeffrey leads to the smoke he saw (party/party-guide.js, user 2026-12-23): out of the gate, along the road of the plains, to the
@@ -94,12 +95,13 @@ const LEAD=Object.freeze({id:'youth',calls:['c2-lead-call-1','c2-lead-call-2','c
  'great-plains':Object.freeze({to:[[-77.8,-29.4],[-69.8,-25.1],[-61.7,-20.4],[-53.7,-15.8],[-45.6,-11],[-37.8,-5.8],[-30.3,-.2],[-23,6],[-16.3,12.7],[-10.2,19.3],[-3.8,24],[3.6,18.3],[10.9,12.2],[17.8,6],[24.5,-.4],[31.1,-7.3],[37.3,-14.6],[43,-22],[48.2,-29.6],[53.1,-37.6],[56.2,-45.9],[63.7,-50.5],[62.4,-59.7],[60.4,-66.6]].map(([x,z])=>Object.freeze({x,z}))}),
  'monster-forest':Object.freeze({start:'c2-lead-forest',handover:'c2-lead-camp',home:Object.freeze({x:0,z:56.2}),to:[{x:3.5,z:36.9},{x:5.1,z:30.8},{x:4.4,z:24.7},{x:3.4,z:19.6}]}),
 })});
-// The witch goes before her, down to the cave (E31; seen 2026-12-24: "follow Vivian", and nobody was there).
+// The witch goes before her, down to the cave (E31; seen 2026-12-24: "follow Vivian", and nobody was there), from where she helped her up (data/chapter2/stage-act4a.js bargain; until
+// 2026-12-30 that was in the middle of the goblins' camp, between their carts).
 const LEAD_VIVIAN=Object.freeze({id:'vivian',calls:['c2-vivian-call-1','c2-vivian-call-2'],ways:Object.freeze({
- 'monster-forest':Object.freeze({start:'c2-vivian-go',arrive:'c2-vivian-here',to:[[-1,-2.4],[-3.8,-7.3],[-7.2,-11.9],[-11.2,-16.4],[-15.6,-20.5],[-19.4,-24.9],[-17.9,-30.7],[-13.2,-33.9],[-7.6,-35.9],[-1.6,-35.6],[3.7,-34],[9.6,-32.3],[15.6,-31.9],[21.3,-32.3],[25.4,-35.2]].map(([x,z])=>Object.freeze({x,z}))}),
+ 'monster-forest':Object.freeze({start:'c2-vivian-go',arrive:'c2-vivian-here',to:[[3.7,-34],[9.6,-32.3],[15.6,-31.9],[21.3,-32.3],[25.4,-35.2]].map(([x,z])=>Object.freeze({x,z}))}),
 })});
 const LEADING=['E28/forest','E28/camp'];
-const COT=restPlaces[2],SICK=['E22/herbalist','E22/ward','E22/mend','E22/eased'],ILL=['E22/arrive',...SICK,'E22/alarm','E22/gate','E22/wound','E22/tend','E22/meet','E22/cover','E22/rounds'];
+const COT=restPlaces[2],SICK=['E22/herbalist','E22/ward','E22/mend','E22/eased'],ILL=['E22/arrive',...SICK,'E22/alarm','E22/gate','E22/wound','E22/tend','E22/meet','E22/cover','E22/rounds','E22/thanks'];
 const TENDER='v03_elena_saint';
 const NPCS=Object.freeze([
  {id:'youth',name:'제프리',visual:'youth',map:'village',x:-2.4,z:51.5,yaw:.5,roam:false,idle:'c2-idle-youth',idleAt:Object.fromEntries(LEADING.map(key=>[key,'c2-idle-youth-lead'])),absent:[...ABED,...STAY]},
@@ -126,13 +128,17 @@ const NPCS=Object.freeze([
  {id:'joachim',name:'요아힘',visual:'joachim',...POST,roam:false,idle:'c2-idle-joachim',during:JOACHIM_AT_POST},
  // She who breaks the suppressor (c2-fall comes with her mark in the picture of the device). Until then she waits out of sight in the
  // laboratory, so that her model has come long before she is seen (it was a plain block for a moment, 2026-12-24).
- {id:'vivian',name:'비비앙',visual:'vivian',map:'witch-cave',x:-35,z:-20,yaw:2.2,roam:false,during:['E33/turn','E33/witch','E33/fall']},
- {id:'vivian',name:'비비앙',visual:'vivian',map:'monster-forest',x:.6,z:3.4,yaw:.6,roam:false,during:['E31/cave']},
+ {id:'vivian',name:'비비앙',visual:'vivian',map:'witch-cave',x:-35,z:-20,yaw:2.2,roam:false,during:['E33/turn','E33/witch','E33/fall','E34/table']},
+ {id:'vivian',name:'비비앙',visual:'vivian',map:'monster-forest',x:-1.07,z:-36.5,yaw:-.58,roam:false,during:['E31/woods','E31/cave']},
+ // In the heart of the cave that winter: she by the stone, and Halian, whom she has laid on it (c2-lab, c2-halian). E31/cave: they are made behind the picture of the way down. Between the two
+ // scenes nobody of the living stands about there: he is away while she is at the ones who got up (E32/dark).
+ {id:'vivian',name:'비비앙',visual:'vivian',map:'witch-cave',x:32.6,z:-35.4,yaw:-2.5,roam:false,during:['E31/cave','E32/lab','E32/dark','E32/halian','E32/sleepless']},
+ {id:'halian',name:'할리안',visual:'chief-son',map:'witch-cave',x:29,z:-39.4,yaw:0,roam:false,during:['E31/cave','E32/lab','E32/halian']},
  {id:'halian',name:'할리안',visual:'chief-son',map:'monster-forest',x:3.4,z:4.6,yaw:-2.4,roam:false,walkIn:true,idle:'c2-idle-halian',during:['E28/vial']},
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian',during:['E22/cover','E30/silence','E30/rage']},
  // The back Joachim gave him to watch: he is there from the last fight's beginning until the dart.
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian-watch',during:['E30/stand','E30/dart']},
- ...HERBS.map((spot,i)=>({id:'herb-'+(i+1),name:'달맞이풀',visual:'clue-herb',map:'great-plains',...spot,yaw:i,roam:false,clue:true,word:'herb',act:'dig'})),
+ ...STREAM.herbs.map((spot,i)=>({id:'herb-'+(i+1),name:'달맞이풀',visual:'clue-herb',map:'great-plains',...spot,yaw:i,roam:false,clue:true,word:'herb',act:'dig'})),
 ]);
 export function elenaJournal(lang){
  const i=LANG[lang]??1,word=key=>WORDS[key][i];
@@ -167,8 +173,8 @@ export function elenaJournal(lang){
  const WILD={wild:true,front:-Infinity},MET={id:'youth',x:-.6,z:60.4,near:1.6,pace:3.4,yaw:0};
  const QUESTS=[
   quest('E21',40,[
-   // From where chapter 1 left her to the same road a year before; it can be passed over the first time already, and is told shorter once it was seen (story.js again).
-   ['prologue',scene('great-plains','c2-prologue',{wait:0,skip:true,first:true,again:'c2-prologue-again'})],
+   // From where chapter 1 left her to the same road a year before; it can be passed over the first time already.
+   ['prologue',scene('great-plains','c2-prologue',{wait:0,skip:true,first:true})],
    ['wagon',scene('great-plains','c2-wagon',{wait:0,skip:true,lame:true})],
    // lame: the wagon's horse holds up his near foreleg (wagon-horse.js). The driver speaks as soon as he stands on it again.
    ['horse',{type:'tend',map:'great-plains',at:PLACES.horse,lame:true}],
@@ -198,6 +204,8 @@ export function elenaJournal(lang){
    // The next morning, in play: what she came for, before three days of splinters are told (red team 2026-12-24: from the end of the
    // first fight on nothing was played for four minutes). sick: whom she finds on the cots (militia.js).
    ['rounds',{type:'tend',map:'village',at:PLACES.beds,sick:['guard-1','guard-2']}],
+   // Until 2026-12-30 nobody said a word, and the next line was that days had gone by.
+   ['thanks',scene('village','c2-rounds-done',{wait:.5})],
   ]),
   quest('E23',60,[
    ['excuse',scene('village','c2-excuse',{at:near(PLACES.ward,10),wait:.8})],
@@ -223,11 +231,15 @@ export function elenaJournal(lang){
   quest('E25',160,[
    ['fever',talk('innkeeper','c2-fever')],
    ['ride',{type:'reach',map:'great-plains',chat:'c2-ride-again',chatWhen:'riding'}],
-   ['herbs',{type:'talk',map:'great-plains',targets:['herb-1','herb-2','herb-3'],dialogues:{},chat:'c2-herb-look',chatWhen:'moving',
-    // With the second herb the wind gets up and the sky goes dark; with the last it begins to rain, and they go to the tree through it (user 2026-12-26).
-    sky:{after:2,weather:'cloudy',cloud:.9,seconds:6}}],
+   // At the stream a picture begins by itself: the lens goes along the water to the far bank, where the plant is in flower (the author 2026-12-30: "컷씬에서 냇가가 자연스럽게 냇가쪽으로 유인하고 냇가를
+   // 첨벙첨벙 건너서"). cuts: what they were saying on the way is broken off by it.
+   ['stream',scene('great-plains','c2-stream',{at:near(PLACES.stream,11),wait:0,skip:true,chat:'c2-herb-look',chatWhen:'moving',cuts:true})],
+   // They wade over; what is said in the water is said there (chatAt), whichever way one comes. opens: a record from before there was the picture begins with it, if nothing is dug yet.
+   ['herbs',{type:'talk',map:'great-plains',targets:['herb-1','herb-2','herb-3'],dialogues:{},opens:'stream',chat:'c2-wade',chatWhen:'there',chatAt:STREAM.ford,
+    // With the second herb the wind gets up and the sky goes dark; with the last it begins to rain, and they run back through the water to the tree (user 2026-12-26).
+    sky:{after:2,weather:'cloudy',cloud:.9,seconds:6,chat:'c2-wind'}}],
    // Somebody says that it is a shower as it begins; under the tree it is told to its end, the clouds open, and they go home in the sun (user 2026-12-28).
-   ['rain',scene('great-plains','c2-rain',{at:near(PLACES.hill,4.2),wait:.4,chat:'c2-shower',chatWhen:'now'})],
+   ['rain',scene('great-plains','c2-rain',{at:near(PLACES.oak,4.2),wait:.4,chat:'c2-shower',chatWhen:'now'})],
    ['back',{type:'reach',map:'village',chat:'c2-after-rain',chatWhen:'moving'}],
    ['wake',scene('village','c2-wake',{at:{x:-3.4,z:10.6,radius:7},wait:.4})],
    ['boar',talk('elder','c2-boar')],
@@ -334,7 +346,7 @@ export function elenaJournal(lang){
    Object.freeze({at:Object.freeze(['E25/field','E25/cart','E25/road','E25/salt']),map:'great-plains',x:-60,z:-26,radius:60}),
    Object.freeze({at:Object.freeze(['E28/camp','E28/vial','E28/home']),map:'monster-forest',x:0,z:1,radius:24}),
    // What they say to each other on the horse is not said while a wolf bites (red team, 2026-12-24).
-   Object.freeze({at:Object.freeze(['E25/ride','E25/herbs','E25/rain','E25/back']),map:'great-plains',x:0,z:0,radius:400}),
+   Object.freeze({at:Object.freeze(['E25/ride','E25/stream','E25/herbs','E25/rain','E25/back']),map:'great-plains',x:0,z:0,radius:400}),
    // That night she gets up at the witch's hand and goes down with her: nothing of the wood comes near the witch.
    Object.freeze({at:Object.freeze(['E31/woods','E31/cave']),map:'monster-forest',x:0,z:0,radius:400})]),
   RIVAL_AT:PLACES.rival,
@@ -370,14 +382,16 @@ export function elenaJournal(lang){
    lesson('his-guard',HIS,{until:'guard',who:'joachim',fight:true,close:6,target:'#attack-button'}),
    lesson('his-dodge',HIS,{until:'dodge',who:'joachim',fight:true,close:4.5,target:'#dodge-button'}),
    // The horse is theirs from here on, and its button stands there for the first time: called, ridden, made to run, and left where the wood begins.
-   lesson('ride',['E23/ride','E25/ride'],{until:'ride',seconds:75,target:'.v03-ride-toggle'}),
-   lesson('run',['E23/ride','E25/ride','E25/herbs'],{until:'run',mounted:true,target:'#dodge-button'}),
+   lesson('ride',['E23/ride','E25/ride','E25/stream'],{until:'ride',seconds:75,target:'.v03-ride-toggle'}),
+   lesson('run',['E23/ride','E25/ride','E25/stream'],{until:'run',mounted:true,target:'#dodge-button'}),
    lesson('alight',['E23/edge'],{until:'foot',mounted:true,holds:true,target:'.v03-ride-toggle'}),
   ],
   // She comes on a hired wagon and has no horse; Joachim calls one for the two of them ("한 필뿐이라서요", c2-horse-call).
   HORSE:'E23/ride',
-  // Where the sun falls first as a scene lets the rain stop (nature-weather.js): out on the meadow before the two under the oak.
-  SUNBREAK:Object.freeze({'E25/rain':Object.freeze({x:-42.6,z:-9.6})}),
+  // Where the sun falls first as a scene lets the clouds open (nature-weather.js): on the plants of the far bank as they come to the stream; after the rain on the water before the two under the oak.
+  SUNBREAK:Object.freeze({'E25/stream':STREAM.herbs[0],'E25/rain':STREAM.ford}),
+  // Their horse stands by the water while they are on the other side, also for a record that is opened there (chapter-stage.js, riding-horse.js keep).
+  TETHER:Object.freeze({at:Object.freeze(['E25/herbs','E25/rain','E25/back']),map:'great-plains',...STREAM.horse}),
   // And that night she goes on foot: the horse does not come at her whistle.
   ON_FOOT:Object.freeze(['E30/run','E31/cave']),
   PARTY:[
@@ -398,8 +412,10 @@ export function elenaJournal(lang){
    {at:'E24/night',members:both,swap:false,hour:21.6,place:POST,from:{x:.4,z:31,yaw:0}},
    {at:'E24/swap',members:both,hour:21.8},
    // Another morning: she is up and about by the inn, not where last night's watch ended, fifty metres outside.
-   // A grey sky: it will rain (c2-fever says so). Past noon: the hill is near ("타고 가면 금방"), and they are home in the evening.
+   // A grey sky: it will rain (c2-fever says so). Past noon: on the horse the stream is near ("타고 가면 금방"), and they are home in the evening.
    {at:'E25/fever',members:both,hour:13,weather:'cloudy',from:{x:.4,z:20.5,yaw:Math.PI}},
+   // As they come to the stream the clouds have opened for a while (c2-stream: weather): they wade over in the sun.
+   {at:'E25/herbs',members:both,hour:13.2,weather:'clear',eased:true},
    // No dark between: the first drops, then rain, while they still walk (chapter-stage.js gentle). It stops in the scene itself (E25/back).
    {at:'E25/rain',members:both,hour:13.3,weather:'rain',gentle:{seconds:4,wait:5.5},music:TENDER},
    // The scene under the tree has brought the sun out itself (c2-rain: hour, weather), so nothing goes dark here; and it stays dry on the way home.
@@ -422,7 +438,8 @@ export function elenaJournal(lang){
    {at:'E30/stand',members:['joachim'],hour:20.8,weather:'cloudy'},
    {at:'E30/dart',members:['joachim'],hour:20.9,weather:'cloudy',music:'none'},
    {at:'E30/numb',members:['joachim'],call:'elena',hour:20.9,weather:'cloudy',music:'none'},
-   {at:'E30/run',members:['elena'],ghost:'joachim',ghostAt:FALLEN_LIE,from:PLACES.inside,hour:21,weather:'cloudy',music:'none'},
+   {at:'E30/run',members:['elena'],ghost:'joachim',ghostAt:FALLEN_KNEEL,from:PLACES.inside,hour:21,weather:'cloudy',music:'none'},
+   {at:'E30/close1',members:['elena'],ghost:'joachim',ghostAt:FALLEN_LIE,hour:21,weather:'cloudy',music:'none'},
    {at:'E31/door',members:['elena'],ghost:'joachim',hour:23.6,weather:'rain',music:'none'},
    {at:'E31/woods',members:['elena'],ghost:'joachim',hour:.6,weather:'cloudy',music:'none'},
    {at:'E32/lab',members:['elena'],ghost:'joachim',ghostAt:ALTAR_LIE,dark:true,hour:1},

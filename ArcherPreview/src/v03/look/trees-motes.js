@@ -1,7 +1,8 @@
 // What is in the air ("motes"): pollen in the light, petals and leaves that fall and lie under their own tree, dust where a foot strikes dry earth, rain, snow, fireflies, embers.
 // ONE draw for all of it. Every mote is sixteen numbers written once; where it is now is worked out in the vertex shader from the clock, the wind and the tree it belongs to. Few, and each
 // with a reason: petals only under cherries in bloom, leaves under broad-leaved trees in autumn, pollen bright only where the sun comes down and seen against it, dust only on dry bare
-// ground and only from a running foot or a hoof, fireflies low over the grass at night. While the switch is on, the game's own drifting lights, rain and petals are not drawn.
+// ground and only from a running foot or a hoof, fireflies low over the grass at night. The game's own drifting lights and petals are not drawn while the new look is worn, whether this is on or off
+// (user 2026-12-30: "끄면 꽃잎이 날아다니고 켜면 꽃잎이 안날아다님"): off means nothing in the air. Its rain is weather, not decoration: with the switch off the game's own rain falls.
 // Lifetime: with the part (trees-part.js or index.js): dispose() frees one mesh and one material and gives the old ones back.
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
@@ -13,10 +14,10 @@ import * as options from './options.js';
 import {roadGap} from './trees-place.js';
 
 const {min,max,sqrt,sin,cos,floor,abs}=Math,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
-export const KIND=Object.freeze({pollen:0,firefly:1,fall:2,lie:3,dust:4,ember:5,rain:6,snow:7,splash:8});
+export const KIND=Object.freeze({pollen:0,firefly:1,fall:2,lie:3,dust:4,ember:5,rain:6,snow:7,splash:8,drift:9});
 export const SLOTS=12;
 // How many of each at the most: on a phone, on a computer.
-export const MOST=Object.freeze({pollen:[56,84],firefly:[40,56],fall:[72,110],lie:[15,20],dust:[30,40],ember:[20,28],rain:[430,640],snow:[340,520],splash:[34,46]});
+export const MOST=Object.freeze({pollen:[56,84],firefly:[40,56],fall:[70,110],drift:[300,420],lie:[15,20],dust:[30,40],ember:[20,28],rain:[430,640],snow:[340,520],splash:[34,46]});
 const hash=n=>{const v=sin(n*127.1+11.7)*43758.5453;return v-floor(v);};
 
 const VERTEX=light=>`
@@ -30,7 +31,8 @@ uniform highp mat4 viewProjection;uniform highp mat4 view;
 uniform highp vec4 lkWind;
 uniform highp vec4 moAt;     // whom the camera follows: x, y, z; how much it rains or snows
 uniform highp vec4 moSlots[${SLOTS*3}]; // a tree that sheds: x,y,z,reach | foot and top of its crown, how much, how solid its colour | slope of the ground x,z, colour number, begun at
-uniform highp vec4 moTone[4];
+uniform highp vec4 moTone[4]; // the first one's fourth number: how much of what falls is in the air round her
+uniform highp vec4 moPath;    // how far the wind has gone since the beginning, metres (x, z)
 `+light+`
 varying highp vec2 vUv;
 varying mediump vec4 vColour;
@@ -43,7 +45,7 @@ void main(void){
  vUv=q;vColour=vec4(0.);vHow=vec4(world1.x,0.,own,0.);
  if(kind==${KIND.pollen}||kind==${KIND.firefly}){
   bool fly=kind==${KIND.firefly};vec3 box=fly?vec3(24.,2.3,24.):vec3(20.,5.2,20.),raw=world0.xyz*box;
-  raw.xz+=lkWind.xy*t*(fly?.03:.16);raw+=vec3(sin(t*.42+own*6.28)+.5*sin(t*1.1+own*17.),.32*sin(t*.63+own*11.3),cos(t*.36+own*9.2)+.5*cos(t*.9+own*23.))*(fly?.85:.42);
+  raw.xz+=moPath.xy*(fly?.03:.16);raw+=vec3(sin(t*.42+own*6.28)+.5*sin(t*1.1+own*17.),.32*sin(t*.63+own*11.3),cos(t*.36+own*9.2)+.5*cos(t*.9+own*23.))*(fly?.85:.42);
   vec3 mid=moAt.xyz+vec3(0.,fly?1.2:2.2,0.),rel=mod(raw-mid,box)-box*.5;p=mid+rel;
   vec3 e=1.-abs(rel)/(box*.5);fade=smoothstep(0.,.25,min(e.x,min(e.y,e.z)));vec3 v=p-lkEye.xyz;float d=length(v);fade*=smoothstep(.7,2.4,d);
   if(fly){
@@ -65,7 +67,7 @@ void main(void){
    float a=r1*6.283,w=sqrt(.12+.88*r2)*A.w,high=mix(B.x,mix(B.x,B.y,.55),h1(own*71.+turn));vec2 at=vec2(cos(a),sin(a))*w,wind=lkWind.xy*(.55+.7*lkWind.z);
    float drop=high/(1.0*(.52+.30*world0.y)),live=min(T*.86,drop),g=min(age*T,live);
    vec2 swing=vec2(sin(g*(1.7+world0.z)+own*20.),cos(g*(1.3+world0.y)+own*13.))*.26;
-   at+=wind*g*.62+swing*smoothstep(0.,1.,g)*(1.-.6*step(live,age*T));
+   at+=wind*g*(.80+.55*lkWind.z)+swing*smoothstep(0.,1.,g)*(1.-.6*step(live,age*T));
    p=vec3(A.x+at.x,0.,A.z+at.y);float land=A.y+C.x*at.x+C.y*at.y+.02,y=A.y+high*(1.-g/live);p.y=max(land,y);
    bool down=age*T>=live;fade=smoothstep(0.,.05,age)*smoothstep(1.,.90,age);
    float spin=g*(2.6+2.*world0.x)+own*40.,tip=down?.12:1.1*sin(g*2.1+own*9.);
@@ -79,10 +81,19 @@ void main(void){
    float sun=lkSunOnGround(p,-1.);vColour=vec4(tone*(lkSun.rgb*.86*sun+lkSkyA.rgb),1.);vHow.y=B.w;vHow.w=B.z*(1.-.55*world0.y);
    fade=smoothstep(26.,19.,distance(p.xz,lkEye.xz));vHow.w*=fade;
   }
+ }else if(kind==${KIND.drift}){
+  // What the wind has taken along from the trees near by: petals in spring, leaves in autumn, through the air before the lens. (Under each tree alone they were in the picture by chance: of 204 some ten, far off, and nobody saw one.)
+  if(own>moTone[0].w){gl_Position=vec4(2.,2.,2.,1.);return;}
+  vec3 box=vec3(10.5,5.4,10.5),raw=world0.xyz*box,fwd=-vec3(view[0][2],0.,view[2][2]);raw.y-=t*(.42+.30*world3.x);raw.xz+=moPath.xy*(.70+.45*own)+vec2(sin(t*(.9+own)+own*20.),cos(t*(.7+own)+own*31.))*.42;
+  vec3 mid=lkEye.xyz+normalize(fwd+vec3(.0001,0.,0.))*5.7;mid.y=moAt.y+2.4;vec3 rel=mod(raw-mid,box)-box*.5;p=mid+rel;vec3 e=1.-abs(rel)/(box*.5);
+  fade=smoothstep(0.,.16,min(e.x,min(e.y,e.z)))*smoothstep(1.4,3.2,distance(p,lkEye.xyz));float spin=t*(2.2+2.*world3.x)+own*40.,tip=1.1*sin(t*1.9+own*9.);
+  vec3 e1=normalize(vec3(cos(spin),.45*sin(spin*.7),sin(spin))),e2=normalize(cross(e1,normalize(vec3(.3*sin(tip),1.,cos(tip)*.8))));p+=(e1*q.x+e2*q.y)*size;
+  vec3 nn=normalize(cross(e1,e2));float l=abs(dot(nn,lkToward.xyz)),through=max(dot(normalize(p-lkEye.xyz),lkToward.xyz),0.);
+  vColour=vec4(moTone[int(world1.w+.5)].rgb*(.86+.28*world3.x)*(lkSun.rgb*(.30+.62*l+.5*through)*lkClouds(p.xz)+lkSkyA.rgb),1.)*fade;vHow.x=${KIND.fall}.;vHow.y=world2.w;
  }else if(kind==${KIND.dust}||kind==${KIND.ember}){
   float age=(t-world1.y)/world1.w;if(age<0.||age>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
   if(kind==${KIND.dust}){
-   float g=age*world1.w,slow=(1.-exp(-g*3.2))/3.2;p=world0.xyz+world2.xyz*slow+vec3(lkWind.x*.25*g,.10*g,lkWind.y*.25*g);size*=.45+1.35*sqrt(age);
+   float g=age*world1.w,slow=(1.-exp(-g*3.2))/3.2;p=world0.xyz+world2.xyz*slow+vec3(lkWind.x*.25*g,.10*g,lkWind.y*.25*g)+vec3(lkWind.x*.35,-1.,lkWind.y*.35)*(world2.w*(g-(1.-exp(-2.2*g))/2.2));   // (world2.w: what comes down, m/s: snow from a bough)size*=.45+1.35*sqrt(age);
    float a=age*7.+own*6.28;q=vec2(q.x*cos(a*.12)-q.y*sin(a*.12),q.x*sin(a*.12)+q.y*cos(a*.12));p+=(right*q.x+up*q.y*.72)*size;p.y+=size*.42;
    fade=smoothstep(0.,.10,age)*(1.-age)*(1.-age)*world3.w;float sun=lkSunOnGround(p,-1.);vColour=vec4(c*(lkSun.rgb*.85*sun+lkSkyA.rgb),1.)*fade;
   }else{
@@ -93,7 +104,7 @@ void main(void){
   p=world0.xyz;size*=.5+age;p+=right*q.x*size+vec3(0.,1.,0.)*(q.y*.5+.5)*size*.9;fade=(1.-age);vColour=vec4(lkSkyA.rgb*1.5+lkSun.rgb*.2,1.)*fade*.34;vHow.y=age;
  }else{
   bool rain=kind==${KIND.rain};float deep=step(.62,own);vec3 box=rain?mix(vec3(9.,6.,9.),vec3(26.,11.,26.),deep):vec3(18.,8.,18.),raw=world0.xyz*box,v=rain?vec3(lkWind.x*1.9,-13.5-4.*own,lkWind.y*1.9):vec3(lkWind.x*.7,-.85-.5*own,lkWind.y*.7);
-  raw+=v*t;if(!rain)raw.xz+=vec2(sin(t*.9+own*20.),cos(t*.7+own*31.))*.35;
+  raw.y+=v.y*t;raw.xz+=moPath.xy*(rain?1.9:.7);if(!rain)raw.xz+=vec2(sin(t*.9+own*20.),cos(t*.7+own*31.))*.35;
   vec3 fwd=-vec3(view[0][2],view[1][2],view[2][2]),mid=lkEye.xyz+fwd*vec3(1.,0.,1.)*(rain?mix(4.,11.,deep):7.);mid.y=max(moAt.y+box.y*.42,mid.y-1.);vec3 rel=mod(raw-mid,box)-box*.5;p=mid+rel;vec3 e=1.-abs(rel)/(box*.5);
   fade=smoothstep(0.,.2,min(e.x,min(e.y,e.z)))*smoothstep(.6,2.,distance(p,lkEye.xyz));if(world1.y>moAt.w)fade=0.;
   if(rain){vec3 d=normalize(v),s=normalize(cross(d,p-lkEye.xyz));p+=s*q.x*size*(1.+deep*.9)+d*q.y*mix(.26,.62,deep);vColour=vec4(lkSkyA.rgb*1.25+lkSun.rgb*.25,1.)*fade*mix(.34,.20,deep);}
@@ -132,17 +143,17 @@ void main(void){
  else gl_FragColor=vec4(pow(max(c.rgb,vec3(0.))*lkOut.x*(1.-vAir.w),vec3(1./2.2))*min(1.,dot(c.rgb,vec3(4.))),0.);
 }
 `;
-const OLD=/^(v03-weather-(glow|rain|ripples)|v04-cherry-(petals|fallen)|plains-drifting-leaves)$/;
+const OLD_AIR=/^(v03-weather-glow|v04-cherry-(petals|fallen)|plains-drifting-leaves)$/,OLD_RAIN=/^v03-weather-(rain|ripples)$/;
 export function createMotes(ctx,{trees=()=>null}={}){
  const {scene,light,map,touch}=ctx,most=k=>MOST[k][touch?0:1],veiled=new Map(),mesh=new Mesh('look-motes',scene),data=new VertexData();
  data.positions=[-1,-1,0,1,-1,0,1,1,0,-1,1,0];data.indices=[0,1,2,0,2,3];data.applyToMesh(mesh);
- const bare=text=>text.replace(/\/\/[^\n]*/g,''),material=new ShaderMaterial('look-motes',scene,{vertexSource:bare(VERTEX(light.glsl)),fragmentSource:bare(FRAGMENT(light.glsl))},{attributes:['position'],uniforms:['viewProjection','view','lkWind','moAt','moSlots','moTone',...light.names],samplers:[...light.samplers],needAlphaBlending:true});
+ const bare=text=>text.replace(/\/\/[^\n]*/g,''),material=new ShaderMaterial('look-motes',scene,{vertexSource:bare(VERTEX(light.glsl)),fragmentSource:bare(FRAGMENT(light.glsl))},{attributes:['position'],uniforms:['viewProjection','view','lkWind','moAt','moSlots','moTone','moPath',...light.names],samplers:[...light.samplers],needAlphaBlending:true});
  material.backFaceCulling=false;material.disableDepthWrite=true;material.alphaMode=Constants.ALPHA_PREMULTIPLIED;light.wear(material);
- const at=new Vector4(0,0,0,0),slots=new Float32Array(SLOTS*12),tones=new Float32Array(16);material.setVector4('moAt',at);material.setVector4('lkWind',light.sun.wind);material.setArray4('moSlots',slots);material.setArray4('moTone',tones);
- const lie=most('lie'),total=most('pollen')+most('firefly')+most('fall')+lie*SLOTS+most('dust')+most('ember')+max(most('rain')+most('splash'),most('snow')),rows=new Float32Array(total*16);
+ const at=new Vector4(0,0,0,0),path=new Vector4(0,0,0,0),slots=new Float32Array(SLOTS*12),tones=new Float32Array(16);material.setVector4('moAt',at);material.setVector4('moPath',path);material.setVector4('lkWind',light.sun.wind);material.setArray4('moSlots',slots);material.setArray4('moTone',tones);
+ const lie=most('lie'),total=most('pollen')+most('firefly')+most('fall')+most('drift')+lie*SLOTS+most('dust')+most('ember')+max(most('rain')+most('splash'),most('snow')),rows=new Float32Array(total*16);
  mesh.material=material;mesh.isPickable=false;mesh.doNotSyncBoundingInfo=true;mesh.alwaysSelectAsActiveMesh=true;mesh.alphaIndex=40;mesh.metadata={lookPart:'motes'};mesh.thinInstanceSetBuffer('matrix',rows,16,false);mesh.thinInstanceCount=0;mesh.setEnabled(false);
  let wanted=true,count=0,mode='',dustAt=0,dustFrom=0,emberFrom=0,emberAt=0,splashFrom=0,clock=0,stride=0,side=1,lastX=NaN,lastZ=NaN,speed=0,disposed=false,dirty=false,shown=false,wait=0,number=0,fires=[],emberDue=0,splashDue=0;
- const place=[],aim=new Float32Array(SLOTS);   // the tree each slot belongs to, how much it is to shed
+ let airy=0;const place=[],aim=new Float32Array(SLOTS);   // the tree each slot belongs to, how much it is to shed
  const put=(o,a)=>{rows.set(a,o*16);};
  // The list of what there is to draw now: written when night falls, rain begins, the season turns.
  function gather(want){
@@ -153,6 +164,8 @@ export function createMotes(ctx,{trees=()=>null}={}){
    const per=most('fall');add('fall',per,i=>[r(),r(),r(),r(),KIND.fall,0,.024+.012*r(),i%SLOTS,0,0,0,0,r(),0,0,1]);
    for(let s=0;s<SLOTS;s++)add('lie',lie,()=>[r(),r(),0,r(),KIND.lie,0,.34+.24*r(),s,0,.004*r(),0,r()*6.283,r(),0,0,1]);
   }
+  // (petals in spring, leaves in autumn: shedding() says how many of them are to be seen here)
+  if(want.includes('b')||want.includes('a')){const leaf=want.includes('a');add('drift',most('drift'),i=>[r(),r(),r(),(i+.5)/most('drift'),KIND.drift,0,(leaf?.034:.030)+.018*r(),leaf?1+i%2:0,0,0,0,leaf?1:0,r(),0,0,1]);}
   dustFrom=n;add('dust',most('dust'),()=>[0,-99,0,0,KIND.dust,-99,.1,1,0,0,0,0,0,0,0,0]);
   emberFrom=n;if(fires.length)add('ember',most('ember'),()=>[0,-99,0,0,KIND.ember,-99,.02,1,0,0,0,0,0,0,0,0]);
   splashFrom=n;if(want.includes('r')){add('splash',most('splash'),()=>[0,-99,0,0,KIND.splash,-99,.05,1,0,0,0,0,0,0,0,0]);const m=most('rain');add('rain',m,i=>[r(),r(),r(),r(),KIND.rain,i/m,.0042+.002*r(),0,0,0,0,0,1,1,1,1]);}
@@ -163,8 +176,9 @@ export function createMotes(ctx,{trees=()=>null}={}){
  function shedding(){
   const field=trees(),list=field?.rows??[],shapes=field?.field?.library?.shapes,season=ctx.season,bloom=field?.bloom?.()??false,near=[];
   if(shapes)for(const t of list){const cherry=t.kind==='cherry',broad=!cherry&&t.kind!=='fir'&&t.kind!=='bush'&&t.kind!=='dead'&&t.kind!=='fern';let much=0,tone=0;
-   if(cherry&&bloom){much=1;tone=0;}else if((broad||cherry)&&season==='autumn'){much=.85;tone=hash(t.x*3.1+t.z)<.5?1:2;}else if(broad&&t.kind!=='young'&&hash(t.x+t.z*1.7)<.4){much=.10;tone=3;}
+   if(cherry&&bloom){much=1;tone=0;}else if((broad||cherry)&&season==='autumn'){much=cherry?.10:.85;tone=hash(t.x*3.1+t.z)<.5?1:2;}else if(season==='winter'){if(t.kind==='oak'||t.kind==='beech'){much=.035;tone=2;}}else if(broad&&t.kind!=='young'&&hash(t.x+t.z*1.7)<.4){much=.10;tone=3;}
    if(!much||t.none||t.cut)continue;const d=(t.x-at.x)**2+(t.z-at.z)**2;if(d<26*26)near.push({t,much,tone,d});}
+  airy=0;for(const n of near)if(n.much>.5)airy+=Math.max(0,1-sqrt(n.d)/24);airy=min(1,airy*.55);
   near.sort((a,b)=>a.d-b.d);near.length=min(near.length,SLOTS);aim.fill(0);
   for(const n of near){
    let s=place.indexOf(n.t);if(s<0){s=0;while(s<SLOTS&&(place[s]||slots[s*12+6]>0))s++;if(s>=SLOTS)continue;place[s]=n.t;}
@@ -173,20 +187,32 @@ export function createMotes(ctx,{trees=()=>null}={}){
    slots[o]=t.x;slots[o+1]=h(t.x,t.z);slots[o+2]=t.z;slots[o+3]=R;slots[o+4]=max(1,shape.low*t.size+t.lift);slots[o+5]=shape.top*t.size+t.lift;slots[o+7]=n.tone===0?0:1;slots[o+8]=(h(t.x+R,t.z)-h(t.x-R,t.z))/(2*R);slots[o+9]=(h(t.x,t.z+R)-h(t.x,t.z-R))/(2*R);slots[o+10]=n.tone;}
  }
  // What falls begins and ends one by one, never all at once.
- function ripen(dt){for(let s=0;s<SLOTS;s++){const o=s*12+6,v=slots[o],a=aim[s];if(v<a)slots[o]=min(a,v+dt*.6);else if(v>a)slots[o]=max(a,v-dt*.4);else if(!a)place[s]=null;}}
+ function ripen(dt){tones[3]+=max(-dt*.4,min(dt*.4,airy-tones[3]));for(let s=0;s<SLOTS;s++){const o=s*12+6,v=slots[o],a=aim[s];if(v<a)slots[o]=min(a,v+dt*.6);else if(v>a)slots[o]=max(a,v-dt*.4);else if(!a)place[s]=null;}}
  const linear=hex=>[1,3,5].map(i=>((parseInt(hex.slice(i,i+2),16)/255)**2.2)*.86);
- function colours(){const row=['#f3bfca','#d99a3e','#b9652e','#a7b45a'];for(let i=0;i<4;i++)tones.set([...linear(row[i]),1],i*4);}
+ function colours(){const row=['#f3bfca','#d99a3e','#b9652e','#a7b45a'];for(let i=0;i<4;i++)tones.set([...linear(row[i]),i?1:0],i*4);}
  colours();
- function veil(on){
-  if(on){for(const m of scene.meshes)if(OLD.test(m.name)&&!veiled.has(m)){veiled.set(m,m.layerMask);m.layerMask=0;}}
-  else{for(const [m,mask] of veiled)if(!m.isDisposed?.())m.layerMask=mask;veiled.clear();}
+ // air: the old drifting things are put away; rain: the old rain too.
+ function veil(air,rain=air){
+  for(const [m,mask] of veiled)if(m.isDisposed?.())veiled.delete(m);else if(!(OLD_RAIN.test(m.name)?rain:air)){m.layerMask=mask;veiled.delete(m);}
+  if(air||rain)for(const m of scene.meshes)if((air&&OLD_AIR.test(m.name)||rain&&OLD_RAIN.test(m.name))&&!veiled.has(m)){veiled.set(m,m.layerMask);m.layerMask=0;}
  }
  // One puff. earth: colour of the ground there, linear.
- function puff(x,y,z,vx,vy,vz,size,life,solid,earth=[.36,.27,.16]){
-  const i=dustFrom+dustAt;dustAt=(dustAt+1)%most('dust');put(i,[x,y,z,hash(clock+i),KIND.dust,light.sun.wind.w,size,life,vx,vy,vz,0,earth[0],earth[1],earth[2],solid]);dirty=true;
+ function puff(x,y,z,vx,vy,vz,size,life,solid,earth=[.36,.27,.16],falls=0){
+  const i=dustFrom+dustAt;dustAt=(dustAt+1)%most('dust');put(i,[x,y,z,hash(clock+i),KIND.dust,light.sun.wind.w,size,life,vx,vy,vz,falls,earth[0],earth[1],earth[2],solid]);dirty=true;
  }
  // Bare dry earth under a foot: on a road or a trodden place, running out within half a metre of its edge.
  const dry=(x,z)=>clamp(.75-roadGap(map?.mapId,x,z)*1.5);
+ // Snow that has become too heavy for its bough: now and then, near by and before the lens, one tier of a fir (more seldom a limb of another tree) lets some of it go; it comes down as a thin veil that the wind takes along. In a gust, more often.
+ const WHITE=[.80,.84,.90];let sifting=3;
+ function sift(dt){
+  const lies=ctx.snow??0;if(lies<.35||(sifting-=dt*(.5+2*light.sun.wind.z))>0)return;sifting=2.6+5*hash(clock*1.7);
+  const field=trees(),shapes=field?.field?.library?.shapes,cam=scene.activeCamera,m=cam?.getViewMatrix?.().m,e=cam?.globalPosition;if(!shapes||!m)return;let best=null,most_=0;
+  for(const t of field.rows){const fir=t.kind==='fir';if(t.none||t.cut||!fir&&t.kind!=='oak'&&t.kind!=='beech'&&t.kind!=='lime')continue;const x=t.x-e.x,z=t.z-e.z,d=sqrt(x*x+z*z);if(d<5||d>26)continue;
+   // (how far before the lens: the third row of the view)
+   const ahead=abs(x*m[2]+z*m[10])/d;if((x*m[2]+z*m[10])*(scene.useRightHandedSystem?-1:1)<0||ahead<.80)continue;const v=(fir?1:.35)*(.4+hash(clock+t.x*.37+t.z*.71));if(v>most_){most_=v;best=t;}}
+  if(!best)return;const t=best,s=shapes[t.shape],fir=t.kind==='fir',a=Math.atan2(e.z-t.z,e.x-t.x)+(hash(clock*2.3)-.5)*2.2,h=fir?.28+.34*hash(clock*3.1):.62+.2*hash(clock*3.1),reach=s.reach*t.size*t.wide*(fir?.86*(1-h):.55),y=t.y+t.lift+s.top*t.size*h;
+  for(let i=0;i<8;i++){const b=a+(hash(clock*5+i)-.5)*.55,r=reach*(.62+.38*hash(clock*7+i));puff(t.x+cos(b)*r,y-.05*i*hash(clock+i),t.z+sin(b)*r,cos(b)*.5,.1,sin(b)*.5,.20+.18*hash(clock*11+i),1.9+1.3*hash(clock*13+i),.30+.16*hash(clock*17+i),WHITE,.75+.8*hash(clock*19+i));}
+ }
  // The fires that burn now: the torches of the night watch (party/watch-torches.js) when they are lit; a caller may name others with setFires().
  let named=null,fireWait=0;
  function burning(dt){
@@ -204,17 +230,19 @@ export function createMotes(ctx,{trees=()=>null}={}){
  }
  return {
   mesh,get count(){return count;},puff,
-  show(on){wanted=on;if(!on&&shown){shown=false;veil(false);mesh.setEnabled(false);}},season(){wait=0;},
+  show(on){wanted=on;if(!on){shown=false;veil(false);mesh.setEnabled(false);wait=0;}},season(){wait=0;},
   setFires(list){named=list??null;fireWait=0;},
   update(dt){
    if(disposed)return;clock+=dt;const on=wanted&&options.on('motes'),w=ctx.weather,p=ctx.focus?.()??scene.activeCamera?.target;
-   if(!on||!p||map?.cave){if(shown){shown=false;veil(false);mesh.setEnabled(false);}return;}
+   if(!on||!p||map?.cave){
+    if(shown){shown=false;mesh.setEnabled(false);wait=0;}if((wait-=dt)<=0){wait=.4;veil(wanted&&!map?.cave,false);}return;
+   }
    if(!shown){shown=true;mode='';wait=0;mesh.setEnabled(true);}
    at.x=p.x;at.y=map.terrain?.heightAt?.(p.x,p.z)??p.y;at.z=p.z;at.w=max(w.rain,w.snow);
-   burning(dt);const night=light.sun.night>.5,want=(night?'f':w.rain<.3?'p':'')+'l'+(w.rain>.02?'r':'')+(w.snow>.02?'s':'')+(fires.length?'e'+fires.length:'');
+   {const v=light.sun.wind;path.x+=v.x*dt;path.y+=v.y*dt;}burning(dt);const night=light.sun.night>.5,want=(night?(ctx.winter>.5?'':'f'):w.rain<.3&&!(ctx.winter>.5)&&!(w.snow>.02)?'p':'')+'l'+(ctx.season==='autumn'?'a':trees()?.bloom?.()?'b':'')+(w.rain>.02?'r':'')+(w.snow>.02&&!ctx.flakes?'s':'')+(fires.length?'e'+fires.length:'');
    if(want!==mode){mode=want;gather(want);}
    if((wait-=dt)<=0){wait=.4;shedding();veil(true);}ripen(dt);
-   steps(dt,p);
+   steps(dt,p);sift(dt);
    if(fires.length&&(emberDue-=dt)<=0){emberDue=.16;const f=fires[floor(hash(clock)*fires.length)];if((f.x-p.x)**2+(f.z-p.z)**2<400){const i=emberFrom+emberAt;emberAt=(emberAt+1)%most('ember');put(i,[f.x+(hash(clock+1)-.5)*.3,f.y+.1,f.z+(hash(clock+2)-.5)*.3,hash(clock+3),KIND.ember,light.sun.wind.w,.012+.012*hash(clock+4),1.1+1.3*hash(clock+5),0,0,0,0,1,.36,.07,1]);dirty=true;}}
    if(w.rain>.15&&(splashDue-=dt)<=0){splashDue=.055/max(.3,w.rain);const k=floor(clock*18)%most('splash'),a=hash(clock*1.3)*6.283,d=.8+sqrt(hash(clock*2.1))*7.5,x=p.x+cos(a)*d,z=p.z+sin(a)*d;put(splashFrom+k,[x,(map.terrain?.heightAt?.(x,z)??at.y)+.01,z,hash(clock),KIND.splash,light.sun.wind.w,.035+.035*hash(clock+7),.26+.10*hash(clock+8),0,0,0,0,1,1,1,1]);dirty=true;}
    if(dirty){dirty=false;mesh.thinInstanceBufferUpdated('matrix');}

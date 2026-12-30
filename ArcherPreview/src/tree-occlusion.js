@@ -43,9 +43,9 @@ export function blocksView(camera, target, min, max, padding = .18) {
 // over half a phone's screen, and over her, was no better than the roof. The low rim says where the wall still is.
 export const STUB_HEIGHT=.7;
 const STUB_KINDS=new Set(['tree','building','tower','landmark','wall']);
-// The one old oak they sit under (E25): three metres of roots with nothing over them were a brown lump beside the two (2026-12-29). Where only its leaves go
+// The old oaks people sit under (that of the lookout hill, and since 2026-12-30 the one by the stream, E25): three metres of roots with nothing over them were a brown lump beside the two (2026-12-29). Where only its leaves go
 // because they fill the picture, its trunk stays whole up to where the leaves begin: no dots on it. Standing between the eye and her it goes like every other tree.
-const TRUNK_KEPT=new Set(['lookout-oak']),TRUNK=Object.freeze({from:4.3,to:4.8,steps:64,reach:3.4});
+const TRUNK_KEPT=new Set(['lookout-oak','v04-stream-oak']),TRUNK=Object.freeze({from:4.3,to:4.8,steps:64,reach:3.4});
 // Its foot is wide: when the way from the lens to her passes this near its middle, it lies over the foreground.
 function trunkInWay(tree,camera,player){
   const cx=(tree.minX+tree.maxX)/2-camera.x,cz=(tree.minZ+tree.maxZ)/2-camera.z,dx=player.x-camera.x,dz=player.z-camera.z,long=dx*dx+dz*dz;

@@ -45,7 +45,7 @@ export function raidPlan(step,done){
 }
 
 export function createChapterStage({api,story,party,content,director=null,chat=null,sound=()=>{},bed=null,makeRival=null,makeTurn=null,makeHorde=null,makeTorches=null}){
- let quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,absent=0,carried=null,beating=null,said=null,saidNext=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,taught=0,quietFor=0,sent=null,treated=null,swing=null,leaving=null,disposed=false;
+ let opens=null,quest=null,step=null,row=null,raid=null,down=false,mapId=null,rest=0,held=0,lost=0,absent=0,carried=null,beating=null,said=null,saidNext=null,numb=null,moving=0,lastX=0,lastZ=0,answered=0,left=0,taught=0,quietFor=0,sent=null,treated=null,swing=null,leaving=null,disposed=false;
  const guide=createPartyGuide({api,story,chat,lines:id=>content.DIALOGUES[id]??null,other:()=>party.ally??null});
  const gather=createPartyGather({api,party,sound});
  const place={quest:null,step:null},later=ms=>new Promise(resolve=>setTimeout(resolve,ms)),lines=id=>content.DIALOGUES[id]??null;
@@ -349,6 +349,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
  }
  return {
   heard,cueSky,part,tended,
+  /** What the first picture of the chapter waits for, or null: it does not begin with one here. */prologue:()=>opens,
   /** They talk over the play, or are about to: what a step begins with. */get speaking(){if(!chat)return false;if(chat.active)return true;const s=story.log?.step?.();return !!s?.chat&&s.type!=='numb'&&(s.chatWhen??'now')==='now'&&said!==s&&!!lines(s.chat);},
   /** On the way to another map by the story: dark, and nothing of the play on the screen. */get leaving(){return !!leaving||summer.turning;},
   // The summer nights at the palisade; what a scene says with a number in it (content.COUNTED), or null: its lines as they are.
@@ -381,7 +382,7 @@ export function createChapterStage({api,story,party,content,director=null,chat=n
    if(!story.started){row=null;leaving=null;return;}
    const log=story.log;quest=log?.quest?.()??null;step=log?.step?.()??null;syncRow();if(map)land(map);
    // The prologue is told in the dark first: what its pictures are made of is asked for as that begins.
-   if(step?.first&&(map??api.world?.mapId)===step.map)void director?.prepareFilm?.();
+   opens=step?.first&&(map??api.world?.mapId)===step.map?director?.prepareFilm?.()??null:null;
    // A record opened at a step that carries her off: dark behind the loading picture already.
    if(!leaving&&step?.carry&&content.PARTY&&director?.open&&(map??api.world?.mapId)!==step.map&&!parting(step,map??api.world?.mapId)){sent=step;void setOut(step,true);}
    const next=map&&content.PARTY?rowOnArrival(content.PARTY,content.QUESTS,quest,step,map):null;

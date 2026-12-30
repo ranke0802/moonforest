@@ -25,7 +25,7 @@ function rule(id,step,count){
 }
 // Chapter 2: steps put in between the ones a record already knew (2026-12-26). A record written since then names its step (quests.js `at`);
 // an older one has only the number, which is read in the order of that time. Steps added at a quest's end need nothing here.
-export const LEGACY_STEPS=Object.freeze({E21:Object.freeze(['wagon','horse','thanks','village']),E22:Object.freeze(['arrive','herbalist','alarm','gate','wound','tend','meet','cover','bell','rounds']),E23:Object.freeze(['excuse','valtan'])});
+export const LEGACY_STEPS=Object.freeze({E21:Object.freeze(['wagon','horse','thanks','village']),E22:Object.freeze(['arrive','herbalist','alarm','gate','wound','tend','meet','cover','bell','rounds']),E23:Object.freeze(['excuse','valtan']),E25:Object.freeze(['fever','ride','herbs','rain','back','wake','boar','field','cart','road','salt'])});
 // The index of the step a record stands at. steps: the quest's as they are now, or undefined (bare ids).
 export function stepIndex(value,steps){
  const name=typeof value.at==='string'?value.at:LEGACY_STEPS[value.id]?.[value.step];if(!name||!steps)return value.step;

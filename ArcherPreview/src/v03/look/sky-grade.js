@@ -14,11 +14,14 @@ export const GRADES=Object.freeze({
 });
 const HOURS=[[0,'night'],[4.6,'night'],[6.3,'dawn'],[8.6,'day'],[15.6,'day'],[17.8,'evening'],[19.4,'dusk'],[20.8,'night'],[24,'night']];
 const PLACES=Object.freeze({'monster-forest':{lift:.004,darkA:-.004,darkB:-.004,chroma:-.05,green:-.04},'witch-cave':{contrast:.02,darkA:.004,darkB:-.010,lightA:.006,lightB:.010},village:{lightB:.003}});
-const SEASONS=Object.freeze({spring:{chroma:.02,green:.04,turn:2},autumn:{chroma:.02,green:.03,turn:-9,lightA:.004,lightB:.006}});
-export function gradeFor({hour=10,mapId='great-plains',season='summer',cloud=0,rain=0,fog=0}={},out={}){
+const SEASONS=Object.freeze({spring:{chroma:.02,green:.04,turn:2},autumn:{chroma:.02,green:.03,turn:-9,lightA:.004,lightB:.006},
+ // winter: the shade blue, the light warm on white, never grey
+ winter:{chroma:.03,contrast:-.03,darkA:-.003,darkB:-.012,lightA:-.004}});
+export function gradeFor({hour=10,mapId='great-plains',season='summer',cloud=0,rain=0,fog=0,snow=0}={},out={}){
  const cave=mapId==='witch-cave';let i=0;while(i<HOURS.length-2&&hour>=HOURS[i+1][0])i++;const a=GRADES[cave?'night':HOURS[i][1]],b=GRADES[cave?'night':HOURS[i+1][1]],t=clamp((hour-HOURS[i][0])/(HOURS[i+1][0]-HOURS[i][0])),k=t*t*(3-2*t),p=PLACES[mapId],s=cave?null:SEASONS[season];
  for(const name in a)out[name]=a[name]+(b[name]-a[name])*k+(p?.[name]??0)+(s?.[name]??0);
- if(!cave){out.chroma*=1-.12*rain-.10*fog-.05*cloud;out.contrast-=.03*rain+.05*fog;out.lightB-=.008*rain+.006*fog;out.lift+=.006*rain+.012*fog;}
+ if(s===SEASONS.winter)out.lightB*=.5;
+ if(!cave){out.chroma*=1-.12*rain-.10*fog-.05*cloud;out.contrast-=.03*rain+.05*fog;out.lightB-=.008*rain+.006*fog;out.lift+=.006*rain+.012*fog;out.lightA-=.003*snow;out.lightB-=.007*snow;}
  return out;
 }
 // One colour, sRGB 0..1 in and out (the page's checks and the tests ask this too).

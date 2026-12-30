@@ -8,6 +8,7 @@ import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import {bare} from './sky-glsl.js';
 import {SITE_GLSL,STAND_GLSL} from './ground-glsl.js';
+import {SNOW_GLSL} from './ground-snow-glsl.js';
 import {TURN_GLSL} from './ground-grass-glsl.js';
 import {FLOWER_GLSL} from './ground-flower-glsl.js';
 import {CLEARINGS} from './ground-grass.js';
@@ -22,7 +23,7 @@ in vec4 aRoot;in vec4 aForm;in vec4 aPart;in vec4 aBed;
 uniform mat4 viewProjection;uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgOn;uniform vec4 lgHoldAt;uniform vec4 lgThin;uniform vec4 lgHero;uniform vec4 lgWind;uniform vec4 lgPatch;uniform vec4 lgSeason_;uniform float lgGlow;uniform float lgFar_;uniform int lgClearings;uniform vec4 lgClear[${CLEARINGS}];uniform vec4 lgRamp[${RAMP_COUNT}];
 uniform sampler2D lgNoise;uniform sampler2D lgWay;uniform sampler2D lgPlace;uniform sampler2D lgHold;
 out vec3 vCol;
-${light.glsl}${bare(SITE_GLSL)}${bare(STAND_GLSL)}${bare(TURN_GLSL)}${bare(FLOWER_GLSL).replace('lgSeason[int(sort+.5)]','dot(lgSeason_,vec4(step(sort,.5),step(.5,sort)*step(sort,1.5),step(1.5,sort)*step(sort,2.5),step(2.5,sort)))')}
+${light.glsl}${SNOW_GLSL}${bare(SITE_GLSL)}${bare(STAND_GLSL)}${bare(TURN_GLSL)}${bare(FLOWER_GLSL).replace('lgSeason[int(sort+.5)]','dot(lgSeason_,vec4(step(sort,.5),step(.5,sort)*step(sort,1.5),step(1.5,sort)*step(sort,2.5),step(2.5,sort)))')}
 void main(void){lgFlower(aRoot,aForm,aPart,aBed);}`;
 const fragmentSource='precision mediump float;in vec3 vCol;void main(void){gl_FragColor=vec4(vCol,1.);}';
 export function createBloom({scene,engine,camera,touch,light,sun,options,season,art,site,tone,clear,beds,hero,law}){

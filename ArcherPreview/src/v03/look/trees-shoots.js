@@ -26,8 +26,9 @@ export function firstOf(shape,{n,from,gap,off,lords=2,small=.45,round=137,spread
 
 /** The skeleton. line: the foot of the stem as it leans; envelope: the room of the crown (trees-bones.js); first: its first limbs (firstOf).
  *  shoot: length of a shoot, metres; side, turn, elbow: degrees at which a branch leaves, the leader turns away from it, and the way breaks off sideways; bent, even, free: how often an elbow comes, how often two equal ones part, how often a node has a branch where there is room;
- *  keep, pull: how much an end goes on as it went, and towards the free places; rise, sag: up again far out, down before; right: how much the stem seeks the plumb line. */
-export function growShoots(shape,{line,envelope:E,first,sink=.40,shoot=[.3,.8],side=[36,60],turn=[10,32],elbow=[34,56],bent=.16,even=.14,free=.86,keep=1.0,pull=.75,rise=.16,sag=.10,right=.16,most=46,density=9,kill=[.62,.42],sight=2.2,least=2,small=[4,9],orders=5,bow=0,hang=.42,twigs=145,buds=9,stem:thick=.2,nodes=760}){
+ *  keep, pull: how much an end goes on as it went, and towards the free places; rise, sag: up again far out, down before; right: how much the stem seeks the plumb line;
+ *  roof: so many metres under the top of the crown a long limb ends where it would have to run on level: bare in winter it would stand there as an arch; weep: how much the ends hang, as those of a birch do. */
+export function growShoots(shape,{line,envelope:E,first,sink=.40,shoot=[.3,.8],side=[36,60],turn=[10,32],elbow=[34,56],bent=.16,even=.14,free=.86,keep=1.0,pull=.75,rise=.16,sag=.10,right=.16,most=46,density=9,kill=[.62,.42],sight=2.2,least=2,small=[4,9],orders=5,bow=0,hang=.42,twigs=145,buds=9,stem:thick=.2,nodes=760,roof=0,weep=0}){
  const R=shape.r,P=[],up=[],way=[],order=[],kids=[],bare=[],put=(p,from,w,o)=>{P.push(p);up.push(from);way.push(w);order.push(o);kids.push(0);bare.push(false);if(from>=0)kids[from]++;return P.length-1;};
  // the foot of the stem, up to its first limb
  const h=first[0].y,n0=max(3,Math.ceil((h+sink)/.22));let i=-1;for(let k=0;k<=n0;k++){const y=mix(-sink,h,k/n0);i=put(line(y),i,unit(add(line(y+.05),line(y-.05),-1)),0);}
@@ -43,18 +44,19 @@ export function growShoots(shape,{line,envelope:E,first,sink=.40,shoot=[.3,.8],s
  for(let tries=0;places.length<want&&tries<want*14;tries++){const a=R()*TAU,y=mix(E.low,E.top,R()),q=pow(R(),.42)*1.12,r=q*E.rim(y,a),p=[E.mid[0]+cos(a)*r,y,E.mid[1]+sin(a)*r],t=E.depth(p);if(t>1.03||t<.16&&y<E.wide)continue;places.push({p,d:t});}
  const take=(a,b)=>{const v=add(b,a,-1),l=dot(v,v)||1e-9;for(let j=places.length-1;j>=0;j--){const q=places[j],f=clamp(dot(add(q.p,a,-1),v)/l),x=add(a,v,f),k=mix(kill[0],kill[1],smooth(.45,1,q.d));if((q.p[0]-x[0])**2+(q.p[1]-x[1])**2+(q.p[2]-x[2])**2<k*k){places[j]=places[places.length-1];places.pop();}}};
  // one shoot: from node i on, in the direction w; nothing where the crown is at its end
- const grow=(i,w,L,o)=>{for(const k of [1,.72,.5]){const p=add(P[i],w,L*k);if(E.depth(p)<1.04||p[1]<E.low+.35){const j=put(p,i,w,o);take(P[i],p);return j;}}return -1;};
+ const grow=(i,w,L,o)=>{for(const k of [1,.72,.5]){const p=add(P[i],w,L*k);if(E.depth(p)<1.04||p[1]<E.low+.35&&(o<2||w[1]>.18)){const j=put(p,i,w,o);take(P[i],p);return j;}}return -1;};
  // No limb turns back over its own foot, none hangs like a rope.
  const out=(i,w,o,home)=>{
   // (nor does it go round the stem: it keeps to its side of the tree)
   if(home&&o>0){const h=sqrt(w[0]*w[0]+w[2]*w[2]),c=(w[0]*home[0]+w[2]*home[1])/(h||1),least=o<2?.30:o<3?.12:-.10;if(h>.05&&c<least){const s=[w[0]/h-home[0]*c,w[2]/h-home[1]*c],m=sqrt(s[0]*s[0]+s[1]*s[1])||1e-6,k=sqrt(1-least*least)/m;w=[(home[0]*least+s[0]*k)*h,w[1],(home[1]*least+s[1]*k)*h];}}
   if(o===0&&w[1]<.34){const f=sqrt((1-.34*.34)/max(1e-6,1-w[1]*w[1]));w=[w[0]*f,.34,w[2]*f];}
-  const x=P[i][0]-P[base][0],z=P[i][2]-P[base][2],l=sqrt(x*x+z*z);if(l>E.rx*.08&&o>0){const u=[x/l,0,z/l],h=sqrt(w[0]*w[0]+w[2]*w[2]),c=dot(w,u),least=h*(o<2?.55:o<3?.28:-.08);if(c<least){const s=[w[0]-u[0]*c,0,w[2]-u[2]*c],m=sqrt(s[0]*s[0]+s[2]*s[2])||1e-6,k=sqrt(max(0,h*h-least*least))/m;w=[u[0]*least+s[0]*k,w[1],u[2]*least+s[2]*k];}}const low=-hang;if(w[1]<low){const f=sqrt((1-low*low)/max(1e-6,1-w[1]*w[1]));w=[w[0]*f,low,w[2]*f];}return w;};
+  const x=P[i][0]-P[base][0],z=P[i][2]-P[base][2],l=sqrt(x*x+z*z);if(l>E.rx*.08&&o>0){const u=[x/l,0,z/l],h=sqrt(w[0]*w[0]+w[2]*w[2]),c=dot(w,u),least=h*(o<2?.55:o<3?.28:-.08);if(c<least){const s=[w[0]-u[0]*c,0,w[2]-u[2]*c],m=sqrt(s[0]*s[0]+s[2]*s[2])||1e-6,k=sqrt(max(0,h*h-least*least))/m;w=[u[0]*least+s[0]*k,w[1],u[2]*least+s[2]*k];}}// (below the crown a limb goes up into it: nothing hangs into the way)
+  const low=P[i][1]<E.low+.25?.20:P[i][1]<E.low+.8?-.05:weep&&o<2?-.10:-hang;if(o>0&&w[1]<low){const f=sqrt((1-low*low)/max(1e-6,1-w[1]*w[1]));w=[w[0]*f,low,w[2]*f];}return w;};
  let woken=0;const wake=round=>{
   if(woken>=buds||places.length<5)return false;let best=null,m=0;for(const q of places){let n=0;for(const o of places)if((q.p[0]-o.p[0])**2+(q.p[1]-o.p[1])**2+(q.p[2]-o.p[2])**2<1.4*sight*sight*.25)n++;if(n>m){m=n;best=q;}}if(m<5){return false;}
   let from=-1,cost=1e9;for(let k=base;k<P.length;k++){if(!kids[k]&&k>base)continue;if(kids[k]>2)continue;const v=add(best.p,P[k],-1),l=len(...v),u=v.map(x=>x/l),c=dot(u,way[k]);if(l<shoot[0]||c<.1||u[1]<-.35)continue;const w=l*(1.7-c)*(order[k]<1?.85:1);if(w<cost){cost=w;from=k;}}
   woken++;if(from<0){for(let j=places.length-1;j>=0;j--)if(places[j]===best)places.splice(j,1);return true;}
-  const v=unit(add(best.p,P[from],-1));const w=held(v,way[from],62*RAD),hh=sqrt(w[0]*w[0]+w[2]*w[2])||1;live.push({i:from,way:w,home:[w[0]/hh,w[2]/hh],order:min(orders,order[from]+1),fresh:true,start:round,quota:{n:1e9},lift:rise,drop:0,long:shape.between(...shoot),born:0,last:null});return true;};
+  const v=unit(add(best.p,P[from],-1));const w=held(v,way[from],62*RAD),hh=sqrt(w[0]*w[0]+w[2]*w[2])||1;live.push({i:from,way:w,home:[w[0]/hh,w[2]/hh],order:min(orders,order[from]+1),fresh:true,start:round,quota:{n:1e9},lift:rise,drop:0,long:shape.between(...shoot),born:0,last:null,woken:true});return true;};
  for(let round=0;round<90&&P.length<nodes;round++){if(!live.length){let any=false;for(let k=0;k<4&&!any;k++){any=wake(round)&&live.length>0;if(!any&&woken>=buds)break;}if(!live.length)break;}
   // every place belongs to the end that has it nearest and most before it
   for(const a of live)a.own=[];
@@ -70,7 +72,7 @@ export function growShoots(shape,{line,envelope:E,first,sink=.40,shoot=[.3,.8],s
    const angle=shape.between(...side)*RAD;let S=null,best=0;if(a.order<orders&&R()<free)for(let k=0,at=R()*TAU;k<12;k++){const w=turned(D,angle,at+k/12*TAU);let s=score(w);if(a.last&&dot(unit(add(w,D,-dot(w,D))),a.last)>.35)s*=.35;if(w[1]<-.30)s*=.3;s*=.85+.3*R();if(s>best){best=s;S=w;}}
    if(best<.75)S=null;
    const G=mean(S),ahead=score(G,.6),t=1-exp_(a.born/5),lift=a.lift*mix(-a.drop/max(.01,a.lift)*(1-rim),1,smooth(.25,.8,t))*(1-.55*rim);
-   let L=held(unit(add(add(D.map(v=>v*keep),G,pull),[0,1,0],a.stem?a.lift:lift)),D,24*RAD),W=null;
+   let L=held(unit(add(add(D.map(v=>v*keep),G,pull),[0,1,0],a.stem?a.lift:weep&&a.order>1&&!a.woken?lift-weep*smooth(.42,.95,rim):lift)),D,24*RAD),W=null;
    if(S){const q=best/(best+ahead+1e-6),fork=R()<even||q>.62;
     if(fork){W=shape.between(18,32)*RAD;const b=shape.between(20,36)*RAD;S=unit(add(D.map(v=>v*cos(b)),unit(add(S,D,-dot(S,D))),sin(b)));}
     else W=mix(turn[0],turn[1],clamp(q*1.5+(R()-.5)*.5))*RAD;
@@ -78,6 +80,7 @@ export function growShoots(shape,{line,envelope:E,first,sink=.40,shoot=[.3,.8],s
    else if(R()<bent){const b=shape.between(...elbow)*RAD,to=dot(G,D)<.96?unit(add(G,D,-dot(G,D))):unit(add(turned(D,PI/2,R()*TAU),[0,1,0],.4));L=unit(add(D.map(v=>v*cos(b)),to,sin(b)));}
    else L=away(L,turned(D,PI/2,R()*TAU),shape.between(4,13)*RAD);
    {const w=(S?most:max(most,elbow[1]))*RAD;L=held(out(a.i,held(L,D,w),a.order,a.home),D,max(w,62*RAD));}if(S)S=held(out(a.i,S,a.order+1,a.home),D,78*RAD);const side_=S?a.home??(h=>[S[0]/h,S[2]/h])(sqrt(S[0]*S[0]+S[2]*S[2])||1):null;
+   if(roof&&a.born>3&&L[1]<.40&&P[a.i][1]>E.top-roof)continue;
    const o=a.order,k=mix(1,.74,rim),j=grow(a.i,L,long(k),o),at=a.i;
    if(S&&P.length<nodes){const q={i:at,way:S,home:side_,order:o+1,fresh:true,start:round+1,quota:a.quota,lift:a.lift*shape.between(.7,1.3),drop:a.drop,long:long(k*.92),clear:thick*(o<1?.55:o<2?.22:.05),born:0,last:null};next.push(q);a.last=unit(add(S,D,-dot(S,D)));}
    if(j<0)continue;a.i=j;a.way=L;next.push(a);
@@ -139,11 +142,13 @@ export function limbsOf(bones,{r,taper=.80,foot=1.06,knuckle=.05,tip=.0052,stubs
   if(stem){c.base=sink;c.fork=fork+sink;}
  }
  // What every old tree has: a limb that broke off long ago (a short thick stump, its end closed), and a dead twig or two under the leaves, bare and forked.
- const from=(host,s,angle,turn,L,r,marks,o)=>{const q=host.at(s),w=turned(q.t,angle*RAD,turn),P2=[q.p],T2=[r],knots=[];let p=q.p,d=w;L.forEach((l,i)=>{const e=i===L.length-1;if(o.stub){P2.push(add(p,d,l-.026));T2.push(r*.90);knots.push({at:P2.length-1,after:P2.length});P2.push(add(p,d,l-.006));T2.push(r*.66);P2.push(add(p,d,l));T2.push(r*.10);return;}
+ const from=(host,s,angle,turn,L,r,marks,o)=>{const q=host.at(s),w=turned(q.t,angle*RAD,turn),P2=[q.p],T2=[r],knots=[];let p=q.p,d=w;L.forEach((l,i)=>{const e=i===L.length-1;if(o.stub){const over=l-q.r,T3=o.healed?[1,.93,.62,.12]:[.97,.90,.78,.12];[.10,.52,.84,1].forEach((f,j)=>{P2.push(add(p,d,q.r+over*f));T2.push(r*T3[j]);});knots.push({at:2,after:3});return;}
    const b=add(p,d,l),k=r*pow(.62,i+1);P2.push(b);T2.push(e?.003:k);if(!e){const n=unit(add(turned(d,shape.between(20,48)*RAD,shape.r()*TAU),[0,-1,0],.12));knots.push({at:P2.length-1,after:P2.length});P2.push(add(b,n,.05));T2.push(k*.97);d=n;}p=b;});
   const c=new Chain(P2,T2,{level:host.level+1,parent:out.indexOf(host),from:s});c.blend=max(.02,r*1.5);c.nodeAt=new Map();c.flow=o.flow;c.nodes=[];c.knots=knots.map(k=>({s:c.S[k.at],after:c.S[k.after],step:.3,turn:.5}));c.bare=true;c.stub=o.stub===true;out.push(c);return c;};
  const thick=out.filter(c=>!c.stub&&c.R[0]>r*.20),spot=(c,lo,hi)=>{for(let k=0;k<12;k++){const s=shape.between(lo,hi);if(c.knots.every(q=>abs(q.s-s)>.16)&&out.every(q=>q.parent!==out.indexOf(c)||abs(q.from-s)>.24))return s;}return -1;};
- for(let k=0;k<stubs;k++){const c=k&&shape.r()<.6?thick[1+Math.floor(shape.r()*(thick.length-1))]??out[0]:out[0],s=c===out[0]?spot(c,sink+fork*.62,sink+fork+.9):spot(c,.7,min(2.2,c.length*.5));if(s<0)continue;const q=c.at(s),r2=clamp(q.r*shape.between(.26,.44),.018,.085);from(c,s,shape.between(52,80),shape.r()*TAU,[q.r/.86+r2*shape.between(1.3,2.4)],r2,0,{stub:true,flow:9});}
+ for(let k=0;k<stubs;k++){const c=k&&shape.r()<.6?thick[1+Math.floor(shape.r()*(thick.length-1))]??out[0]:out[0],s=c===out[0]?spot(c,sink+fork*.62,sink+fork+.9):spot(c,.7,min(2.2,c.length*.5));if(s<0)continue;const q=c.at(s),healed=shape.r()<.7,r2=clamp(q.r*(healed?shape.between(.22,.36):shape.between(.13,.22)),.014,healed?.080:.045);
+  // most have long healed over to a round knot; some still stand off, thinner, their end broken
+  from(c,s,healed?shape.between(66,88):shape.between(48,72),shape.r()*TAU,[q.r+(healed?r2*shape.between(.55,1.0):r2*shape.between(2.4,5))],r2,0,{stub:true,healed,flow:9});}
  for(let k=0;k<dead;k++){const c=thick[Math.min(thick.length-1,1+Math.floor(shape.r()*(thick.length-1)))]??out[0],s=spot(c,c===out[0]?sink+fork:.6,min(c===out[0]?sink+fork+1:2.6,c.length*.6));if(s<0)continue;const q=c.at(s),b=from(c,s,shape.between(48,72),shape.r()*TAU,[q.r+shape.between(.18,.32),shape.between(.16,.34),shape.between(.14,.30)],shape.between(.009,.013),0,{flow:5}),t=b.knots[0];if(t)from(b,t.s,shape.between(38,60),shape.r()*TAU,[shape.between(.14,.26),shape.between(.10,.2)],.006,0,{flow:4});}
  return out;
 }

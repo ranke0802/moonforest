@@ -3,7 +3,7 @@
 // Hour and weather come in as the share of that morning's light there is now (sky-light.js), so night, evening and rain are right by themselves.
 import {DRESSES,TONES,BARKS} from './trees-glsl.js';
 import {PALETTE as T} from './trees-palette.js';
-export const DRESS=Object.freeze(['oak','lime','birch','beech','young','fir','cherry','bush','fern','sick','litter','spare']);
+export const DRESS=Object.freeze(['oak','lime','birch','beech','young','fir','cherry','bush','fern','sick','litter','cherrytwig']);
 export const DRESS_AT=Object.freeze(Object.fromEntries(DRESS.map((n,i)=>[n,i])));
 // Bark, five tones each, laid out after photographs of stems (Wikimedia Commons, looked at only): the ground of a furrow · turned away from the sun (cool) · the bark itself · where the sun lies on it (warm) ·
 // what is of another colour in it: the ochre lenses of a cherry, the red-brown under a spruce's shingles, the lichen of a beech. The same order as BARK_NAMES (trees-grow.js).
@@ -16,14 +16,16 @@ export function unshow(d){let g=d;for(let i=0;i<6;i++)g-=(g*.92+g*g*(3-2*g)*.08-
 const linear=hex=>[1,3,5].map(i=>unshow(parseInt(hex.slice(i,i+2),16)/255));
 // The light of that morning (sky-light.js colours() at ten o'clock, clear).
 export const MORNING=Object.freeze({sun:Object.freeze([.870,.551,.256]),sky:Object.freeze([.335,.559,.652])});
-const SEASONS=['spring','summer','autumn'],PAINT={},WOOD=B.map(row=>row.map(linear));
+const SEASONS=['spring','summer','autumn','winter'],PAINT={},WOOD=B.map(row=>row.map(linear));
 for(const season of SEASONS){const all=PAINT[season]=new Float32Array(DRESSES*TONES*3);DRESS.forEach((name,d)=>T[name][season].forEach((hex,t)=>all.set(linear(hex),(d*TONES+t)*3)));}
-const share=new Float32Array(9);
+const hour=new Float32Array(9),petals=new Float32Array(9);
 /** Writes the tones of the hour. sun, sky: Color3 of now (linear). bloom: the cherries stand in blossom, whatever the season of the rest. */
 export function dressForHour(tones,barks,season,sun,sky,bloom=false){
  const a=PAINT[season]??PAINT.summer,cherry=DRESS_AT.cherry,s=[sun.r,sun.g,sun.b],k=[sky.r,sky.g,sky.b];
- for(let i=0;i<3;i++){const day=MORNING.sun[i]+MORNING.sky[i];share[i]=k[i]/MORNING.sky[i];share[3+i]=(s[i]*.62+k[i])/(MORNING.sun[i]*.62+MORNING.sky[i]);share[6+i]=(s[i]+k[i])/day;}
- for(let d=0;d<DRESSES;d++)for(let t=0;t<TONES;t++)for(let i=0;i<3;i++){const o=(d*TONES+t)*3+i,p=d===cherry&&bloom?PAINT.spring[o]:d===cherry&&season==='spring'?PAINT.summer[o]:a[o];tones[o]=p*(t<2?share[i]:t===2?share[3+i]:t===3?share[6+i]:.25*share[6+i]+.75*Math.min(1.35,s[i]/MORNING.sun[i]));}
+ const share=hour;for(let i=0;i<3;i++){const day=MORNING.sun[i]+MORNING.sky[i];share[i]=k[i]/MORNING.sky[i];share[3+i]=(s[i]*.62+k[i])/(MORNING.sun[i]*.62+MORNING.sky[i]);share[6+i]=(s[i]+k[i])/day;}
+ // Blossom is all but white: it would take the whole red of an evening and turn to coral. A third of the hour's colour is taken back, none of its brightness.
+ for(let o=0;o<9;o+=3){const m=.30*hour[o]+.55*hour[o+1]+.15*hour[o+2];for(let i=0;i<3;i++)petals[o+i]=m+(hour[o+i]-m)*.66;}
+ for(let d=0;d<DRESSES;d++)for(let t=0;t<TONES;t++)for(let i=0;i<3;i++){const o=(d*TONES+t)*3+i,share=d===cherry&&(bloom||season==='spring')?petals:hour,p=d===cherry&&bloom?PAINT.spring[o]:d===cherry&&season==='spring'?PAINT.summer[o]:a[o];tones[o]=p*(t<2?share[i]:t===2?share[3+i]:t===3?share[6+i]:.25*share[6+i]+.75*Math.min(1.35,s[i]/MORNING.sun[i]));}
  // Wood stays wood under a red or a blue sky: more than half of the hour's colour is taken back from it, none of its brightness (violet stems beyond the village gate at half past five and in the shade of the forest, seen 2026-12-30).
  for(let o=0;o<9;o+=3){const m=.30*share[o]+.55*share[o+1]+.15*share[o+2];for(let i=0;i<3;i++)share[o+i]=m+(share[o+i]-m)*.42;}
  for(let w=0;w<=BARKS;w++)for(let t=0;t<BARK_TONES;t++)for(let i=0;i<3;i++)barks[(w*BARK_TONES+t)*3+i]=WOOD[w][t][i]*(t<2?share[i]:t===3?share[6+i]:(share[i]+share[3+i])*.5);

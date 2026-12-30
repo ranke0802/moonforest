@@ -1,0 +1,19 @@
+// Where the told scenes of this act stand that used to be paintings (stage.js says what a set is).
+const deg=v=>v*Math.PI/180;
+export const ACT3_SETS=Object.freeze({
+ // The last evening (c2-promise): outside the gate, the road down to the plains, the cherries beside it bare. gateway: from inside the gatehouse, its timber dark on both sides, the two of them small before
+ // the road. boughs: with a long lens, over their shoulders into the bare trees. hands: from behind, at the height of the two hands between them (plays/act3-hands.js).
+ road:Object.freeze({at:{x:-.3,z:61.2},clear:12,yaw:deg(0),out:deg(0),side:1,play:'act3-hands',people:{e:[.33,0,0],j:[-.33,0,0]},pose:{e:'besideHim',j:'besideHer'},look:{e:'out',j:'out'},cams:{
+  gateway:{eye:[.25,-9.1,1.55],aim:[.0,2,1.35],drift:.02},boughs:{eye:[-.15,-6.6,.95],aim:[.05,12,3.55],fov:.36,drift:.01},hands:{eye:[.02,-.92,.86],aim:[.02,.10,.80],drift:.02},
+  e:{eye:[-.30,1.42,1.52],aim:[.29,0,1.40],drift:.02},j:{eye:[.34,1.46,1.62],aim:[-.29,0,1.56],drift:.02},palms:{eye:[.05,1.05,.96],aim:[.02,-1,.70],drift:.03}}}),
+ // He asks, and looks out at the road again; two steps behind him, at his right shoulder, Halian (c2-dart, plays/act3-dart.js). behind: from before Joachim, past his face at the edge to the one he trusts his back
+ // to. neck: from there, as it strikes.
+ dart:Object.freeze({at:{x:-.3,z:61},yaw:deg(0),out:deg(-14),side:1,play:'act3-dart',people:{j:[0,1.4,0],h:[-.45,-.45,14]},pose:{h:'pipeLow'},look:{j:'out',h:'j'},cams:{
+  behind:{eye:[-.81,2.93,1.53],aim:[-.03,.03,1.47],fov:.42,drift:.01},jback:{eye:[.42,-.22,1.66],aim:[-.02,1.42,1.50],drift:.03}}}),
+ // She runs to him (c2-reach, plays/act3-reach.js): he on his knees where he fell (fallen), turned to the village; hand: close behind his hand; apart: from the side, both of them and what lies between.
+ reach:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),out:deg(0),side:1,clear:40,play:'act3-reach',sword:[.62,.95,-64],people:{j:[0,.5,180],e:[-.26,-9,0]},pose:{j:'reachesBack',e:'runsReaching'},look:{j:'e',e:'j'},cams:{
+  hand:{eye:[-.80,3.0,.50],aim:[-.02,-1.94,1.11],fov:.32,drift:0},apart:{eye:[-5.6,-.9,.92],aim:[0,-1.05,.70],drift:.02}}}),
+ // The same place a while later, as `fallen` has them: she over him, seen from the road, the open gate behind her (c2-reach, plays/act3-torches.js).
+ torches:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,clear:40,play:'act3-torches',people:{j:[0,.5,90],e:[-.12,-.28,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{
+  coming:{eye:[-1.15,5.0,.62],aim:[-.62,-1.2,1.02],fov:.50,drift:.02}}}),
+});

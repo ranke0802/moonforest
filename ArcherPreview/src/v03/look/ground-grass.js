@@ -13,6 +13,7 @@ import {Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import {BLADE_GLSL,TURN_OF_GLSL} from './ground-grass-glsl.js';
 import {SITE_GLSL} from './ground-glsl.js';
+import {SNOW_GLSL} from './ground-snow-glsl.js';
 import {RAMP_COUNT} from './ground-colours.js';
 import {rampFor} from './ground-cover.js';
 import {ROWS_OF,TILE_SIZE,farBlades,manyAt,nearBlades,tileOfBlades} from './ground-blades.js';
@@ -26,15 +27,19 @@ export const RICH=Object.freeze({
 });
 /** blades of a bunch, the piece in which the far ones are sent */
 export const BUNCH=64;
+/** the share of the blades that has rotted away by winter (the same number stands in lgBlade): they are the last of the list, so they are not even sent */
+export const ROTTEN=.36;
 /** places where nothing may stand high: warnings on the ground, loot, traps, whoever speaks. x, z, radius of up to eight of them, nearest first (map.lookClear, see ground-clear.js) */
 export const CLEARINGS=8;
 
-const vertexSource=light=>`precision highp float;precision highp int;precision highp sampler2D;
+const vertexSource=(light,trace)=>`precision highp float;precision highp int;precision highp sampler2D;
 in vec2 aId;in vec4 aTile;
 uniform mat4 viewProjection;uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgOn;uniform vec4 lgHoldAt;uniform vec4 lgThin;uniform vec4 lgKnees;uniform vec4 lgHero;uniform vec4 lgWind;uniform vec4 lgWorm;uniform int lgCount;uniform int lgClearings;uniform vec4 lgClear[${CLEARINGS}];uniform vec4 lgRamp[${RAMP_COUNT}];
 uniform sampler2D lgNoise;uniform sampler2D lgWay;uniform sampler2D lgPlace;uniform sampler2D lgHold;uniform sampler2D lgTile;
 out vec3 vCol;
 ${light.glsl}
+${trace.glsl}
+${SNOW_GLSL}
 ${SITE_GLSL.replace(/\/\/[^\n]*/g,'')}
 ${BLADE_GLSL.replace(/\/\/[^\n]*/g,'')}
 ${TURN_OF_GLSL}
@@ -106,10 +111,10 @@ let kept=null;
 export function* meadowTile(touch){const {count}=touch?RICH.touch:RICH.desk;return kept?.count===count?kept:kept=yield* tileOfBlades(count);}
 
 /** site: the map of roads and feet it stands on; a second meadow may stand on a second one (ground-vista.js), then its middle is site.from */
-export function createMeadow({scene,engine,camera,map,touch,options,light,sun,art,site,tone,focus,clear,table,tile}){
+export function createMeadow({scene,engine,camera,map,touch,options,light,sun,art,site,tone,focus,clear,trace,table,tile}){
  const from=site.from??[0,0],rich=touch?RICH.touch:RICH.desk,{count}=rich;
- const material=new ShaderMaterial('look-meadow',scene,{vertexSource:vertexSource(light),fragmentSource},{attributes:['aId','aTile'],uniforms:['viewProjection','lgSite','lgFrom','lgOn','lgHoldAt','lgThin','lgKnees','lgHero','lgWind','lgWorm','lgCount','lgRamp','lgClearings','lgClear',...light.names],samplers:['lgNoise','lgWay','lgPlace','lgHold','lgTile',...light.samplers]});
- material.backFaceCulling=false;light.wear(material);
+ const material=new ShaderMaterial('look-meadow',scene,{vertexSource:vertexSource(light,trace),fragmentSource},{attributes:['aId','aTile'],uniforms:['viewProjection','lgSite','lgFrom','lgOn','lgHoldAt','lgThin','lgKnees','lgHero','lgWind','lgWorm','lgCount','lgRamp','lgClearings','lgClear',...light.names,...trace.uniforms],samplers:['lgNoise','lgWay','lgPlace','lgHold','lgTile',...light.samplers,...trace.samplers]});
+ material.backFaceCulling=false;light.wear(material);material.onBindObservable.add(()=>trace.bind(material.getEffect()));
  const numbers=RawTexture.CreateRGBATexture(tile.data,count,ROWS_OF,scene,false,false,Texture.NEAREST_SAMPLINGMODE,Constants.TEXTURETYPE_FLOAT);numbers.name='look-ground-blades';numbers.wrapU=numbers.wrapV=Texture.CLAMP_ADDRESSMODE;
  const at={site:new Vector4(site.half,.5/site.half,0,1),on:new Vector4(1,1,1,1),hold:site.holdAt,thin:new Vector4(rich.full,rich.even,rich.end,.002),knees:new Vector4(rich.knees[0],rich.knees[1],0,0),hero:new Vector4(0,-99,0,.55),worm:new Vector4(0,0,0,0)};
  material.setVector4('lgSite',at.site);material.setVector4('lgFrom',new Vector4(from[0],from[1],0,0));material.setVector4('lgOn',at.on);material.setVector4('lgHoldAt',at.hold);material.setVector4('lgThin',at.thin);material.setVector4('lgKnees',at.knees);material.setVector4('lgHero',at.hero);material.setVector4('lgWind',sun.wind);material.setVector4('lgWorm',at.worm);material.setInt('lgCount',count);material.setInt('lgClearings',0);material.setArray4('lgClear',clear.numbers);const paint=rampFor(material,tone);
@@ -144,6 +149,7 @@ export function createMeadow({scene,engine,camera,map,touch,options,light,sun,ar
    if(gone||!ready)return;const f=map.meadowBrush??focus?.();if(f){at.hero.x=f.x;at.hero.y=f.y;at.hero.z=f.z;at.hero.w=f===map.meadowBrush?f.r:.55;}   // who walks through it presses it aside; in the prologue of chapter 2 it is the lens
    at.on.set(tone.on[0],tone.on[1],tone.on[2],tone.on[3]);at.worm.set(tone.worm[0],tone.worm[1],tone.worm[2],tone.worm[3]);
    material.setInt('lgClearings',clear.count);measure();
+   const stands=Math.ceil(count*(1-ROTTEN*(light.uniforms?.lkSnow?.z??0)));if(stands!==law.count){law.count=stands;material.setInt('lgCount',stands);last[0]=NaN;}
    if(stamp!==options.stamp()){stamp=options.stamp();at.site.w=options.amount('scatter');wanted=REACH[options.pace?.('ao')??0];}if(reach!==wanted)draw(dt);
    paint();
   },

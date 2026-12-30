@@ -26,10 +26,10 @@ export function farLayout(shapes,page=PAGE){
 }
 /** Which side of a tree turned by yaw one sees from (dx,dz) away from it: 0..8, not yet a whole number. */
 export const sideOf=(dx,dz,yaw)=>{const a=(Math.atan2(dx,dz)-yaw)/(2*Math.PI);return (a-Math.floor(a))*SIDES;};
-/** look/files/far.webp: three grey pages one under the other: light and shade, outline, and (half as wide and high, side by side) the two numbers of the way each place looks. */
+/** look/files/far.webp (and far-winter.webp, laid out alike: what stands bare in winter is taken with its twigs, and its second number is how much of a place is covered): three grey pages one under the other: light and shade, outline, and (half as wide and high, side by side) the two numbers of the way each place looks. */
 export async function loadFar(ctx,layout,name='far.webp',pace=async()=>{}){
  const image=await loadPicture(ctx,name);pace.fresh?.();
- const W=layout.width,H=layout.height,strip=64;if((image.naturalWidth||image.width)!==W||(image.naturalHeight||image.height)!==H*2.5)throw new Error('look: far.webp does not belong to these trees');
+ const W=layout.width,H=layout.height,strip=64;if((image.naturalWidth||image.width)!==W||(image.naturalHeight||image.height)!==H*2.5)throw new Error('look: '+name+' does not belong to these trees');
  const shade=new Uint8Array(W*H*2),way=new Uint8Array(W*H/2),canvas=document.createElement('canvas');canvas.width=W;canvas.height=strip;const c=canvas.getContext('2d',{willReadFrequently:true});
  for(let y=0;y<H*2.5;y+=strip){
   const n=Math.min(strip,H*2.5-y);c.clearRect(0,0,W,strip);c.drawImage(image,0,-y);const px=c.getImageData(0,0,W,n).data;
@@ -44,3 +44,11 @@ export function farTextures(scene,far){
  const make=(data,w,h,name)=>{const t=new RawTexture(data,w,h,Constants.TEXTUREFORMAT_RG,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE,Constants.TEXTURETYPE_UNSIGNED_BYTE);t.name=name;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;return t;};
  return {shade:make(far.shade,far.width,far.height,'look-trees-far'),way:make(far.way,far.width/2,far.height/2,'look-trees-far-way'),bytes:Math.round((far.shade.byteLength+far.way.byteLength)*4/3)};
 }
+/** One tree's eight pictures from one page into another (both of the same layout). */
+export function farCopy(layout,i,from,to){
+ const L=layout.list[i],W=layout.width;if(!L)return;
+ for(const [x,y] of L.at){for(let j=0;j<L.tall;j++){const o=((y+j)*W+x)*2;to.shade.set(from.shade.subarray(o,o+L.wide*2),o);}
+  for(let j=0;j<L.tall/2;j++){const o=((y/2+j)*(W/2)+x/2)*2;to.way.set(from.way.subarray(o,o+L.wide),o);}}
+}
+/** The other page into the same textures: nothing more is needed on the chip for winter. */
+export function farTurn(page,far){page.shade.update(far.shade);page.way.update(far.way);}

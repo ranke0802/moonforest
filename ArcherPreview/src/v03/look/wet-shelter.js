@@ -10,20 +10,20 @@ const ROOFS=Object.freeze({
  gatehouse:[11.0,3.85],clinic:[7.40,7.45],ward:[6.62,3.60],apothecary:[3.09,1.53],smithy:[7.40,6.39],training:[7.60,5.20],'bell-tower':[3.55,4.30],'forest-06-witch-cave-mouth':[4.4,4.6],
 });
 // Crowns at scale 1: how far they reach, and how much rain they hold. Used until the new trees are planted (their own sizes come from trees-place.js spots).
-const CROWNS=Object.freeze({'tree-01-round-oak':[4.1,.97],'tree-02-slender-pine':[2.5,.95],'forest-01-sickly-oak':[2.5,.6],'v04-cherry':[2.9,.85]});
-const THICK=[.97,.95,.85,0,.12];   // broad, fir, cherry, bush, dead (trees-place.js spots[7])
+const CROWNS=Object.freeze({'tree-01-round-oak':[4.1,.97],'tree-02-slender-pine':[2.5,.95],'forest-01-sickly-oak':[2.5,.6],'v04-cherry':[2.9,.85]}),NEEDLES=/pine|fir/;
+const THICK=[.97,.95,.85,0,.12],BARE=[.15,.95,.15,0,.12];   // broad, fir, cherry, bush, dead (trees-place.js spots[7]); the same in winter, when the broad ones have no leaves
 const EAVE=.12,RIM=.20;            // metres past the measured edge, and over how much it fades
 const {max,min,abs,sqrt,cos,sin}=Math,smooth=(a,b,v)=>{let t=(v-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t);};
 
-/** map: {placements}. trees(): the planted trees, eight numbers each (trees-place.js spotsOf), or null. */
-export function createShelter({map,trees=()=>null,eave=EAVE,rim=RIM}){
+/** map: {placements}. trees(): the planted trees, eight numbers each (trees-place.js spotsOf), or null. winter(): 0..1, how far the leaves are down. */
+export function createShelter({map,trees=()=>null,winter=()=>0,eave=EAVE,rim=RIM}){
  let roofs=new Float32Array(0),roofCount=0,old=new Float32Array(0),oldCount=0,known=-1;
  function read(){
-  const list=map.placements??[];known=list.length;roofCount=oldCount=0;roofs=new Float32Array(list.length*6);old=new Float32Array(list.length*4);
+  const list=map.placements??[];known=list.length;roofCount=oldCount=0;roofs=new Float32Array(list.length*6);old=new Float32Array(list.length*5);
   for(const p of list){
    if(p.hidden)continue;const k=p.scale??1,roof=ROOFS[p.asset],crown=CROWNS[p.asset];
    if(roof){const o=roofCount++*6,yaw=p.yaw??0;roofs[o]=p.x;roofs[o+1]=p.z;roofs[o+2]=roof[0]*k/2;roofs[o+3]=roof[1]*k/2;roofs[o+4]=cos(yaw);roofs[o+5]=sin(yaw);}
-   else if(crown){const o=oldCount++*4;old[o]=p.x;old[o+1]=p.z;old[o+2]=crown[0]*k;old[o+3]=crown[1];}
+   else if(crown){const o=oldCount++*5;old[o]=p.x;old[o+1]=p.z;old[o+2]=crown[0]*k;old[o+3]=crown[1];old[o+4]=NEEDLES.test(p.asset)?crown[1]:.15;}
   }
  }
  const under=(dx,dz,r,thick)=>{const d=dx*dx+dz*dz;return d>=r*r?0:thick*(1-smooth(.72,1,sqrt(d)/r));};
@@ -33,9 +33,9 @@ export function createShelter({map,trees=()=>null,eave=EAVE,rim=RIM}){
    const o=i*6,dx=x-roofs[o],dz=z-roofs[o+1],far=roofs[o+2]+roofs[o+3];if(abs(dx)>far+1||abs(dz)>far+1)continue;
    const c=roofs[o+4],s=roofs[o+5],a=abs(dx*c-dz*s)-roofs[o+2],b=abs(dx*s+dz*c)-roofs[o+3],out=max(a,b);best=max(best,1-smooth(eave-rim,eave,out));if(best>=1)return 1;
   }
-  const t=trees();
-  if(t&&t.length>=8){for(let o=0;o+8<=t.length;o+=8){const r=t[o+4];if(!(r>0))continue;const dx=x-t[o],dz=z-t[o+2];if(abs(dx)<r&&abs(dz)<r)best=max(best,under(dx,dz,r,THICK[t[o+7]|0]??.9));}}
-  else for(let i=0;i<oldCount;i++){const o=i*4,r=old[o+2],dx=x-old[o],dz=z-old[o+1];if(abs(dx)<r&&abs(dz)<r)best=max(best,under(dx,dz,r,old[o+3]));}
+  const t=trees(),w=winter(),cold=w>0?w<1?w:1:0;
+  if(t&&t.length>=8){for(let o=0;o+8<=t.length;o+=8){const r=t[o+4];if(!(r>0))continue;const dx=x-t[o],dz=z-t[o+2];if(abs(dx)<r&&abs(dz)<r){const kind=t[o+7]|0,thick=THICK[kind]??.9;best=max(best,under(dx,dz,r,thick+((BARE[kind]??.9)-thick)*cold));}}}
+  else for(let i=0;i<oldCount;i++){const o=i*5,r=old[o+2],dx=x-old[o],dz=z-old[o+1];if(abs(dx)<r&&abs(dz)<r)best=max(best,under(dx,dz,r,old[o+3]+(old[o+4]-old[o+3])*cold));}
   return best;
  }
  return shelter;

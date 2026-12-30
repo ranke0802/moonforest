@@ -88,7 +88,7 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
  // The table follows hour and weather: a new one is worked out four slices a frame and then sent as a whole.
  function colour(dt){
   if(slice>0){fillGrade(want,data,slice-1,Math.min(n,slice+3));slice+=4;if(slice>n){slice=0;table.update(data);}return;}
-  if((due-=dt)>0)return;due=1.5;const w=light.weather;gradeFor({hour:light.time.hour,mapId:map.mapId,season:season(),cloud:w.cloud,rain:w.rain,fog:w.fog},want);let moved=0;for(const k in want)moved=Math.max(moved,Math.abs(want[k]-(g[k]??0))/(k==='turn'?40:1));if(moved>.0012){Object.assign(g,want);slice=1;}
+  if((due-=dt)>0)return;due=1.5;const w=light.weather;gradeFor({hour:light.time.hour,mapId:map.mapId,season:season(),cloud:w.cloud,rain:w.rain,fog:w.fog,snow:w.snow},want);let moved=0;for(const k in want)moved=Math.max(moved,Math.abs(want[k]-(g[k]??0))/(k==='turn'?40:1));if(moved>.0012){Object.assign(g,want);slice=1;}
  }
  function motion(dt){
   const eye=camera.globalPosition,at=camera.target,wm=camera.getWorldMatrix().m,fov=Math.tan(camera.fov/2),aspect=engine.getAspectRatio(camera);

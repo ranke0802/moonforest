@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {CARD,CELLS,PATCH,PATCH_POINTS,POINT,fromOctahedron,grow} from '../src/v03/look/trees-grow.js';
+import {CARD,CELLS,PATCH,PATCH_POINTS,POINT,adrift,fromOctahedron,grow,woodPoints} from '../src/v03/look/trees-grow.js';
 import {faults,openEnds,sections} from '../scripts/look-trees/widths.mjs';
 import {STOCK,growStock} from '../src/v03/look/trees-stock.js';
 import {fromHalf,readLibrary,toHalf,unpackCells} from '../src/v03/look/trees-library.js';
@@ -57,7 +57,8 @@ test('a limb only ever gets thinner from where it leaves the stem to its tip, is
  for(const [kind,at] of [['cherry',1],['oak',0],['beech',2],['lime',2],['sick',1],['dead',0]]){const s=STOCK.filter(s=>s.kind===kind)[at],g=grow(s.kind,s.seed,s.change),wrong=faults(g);assert.deepEqual(wrong.map(f=>f.piece+' at '+f.at.toFixed(2)+' m: '+f.what),[],s.kind+'-'+s.seed);assert.deepEqual(openEnds(g),[],s.kind+'-'+s.seed+': a limb whose open end would be seen at its carrier');
   const limbs=g.chains.filter(c=>c.level===1&&c.length>1.5&&sections(g,c).length>3);assert.ok(limbs.length>=(kind==='beech'?2:3),kind);
   // and it leaves the stem with a collar, never with a waist
-  for(const c of limbs){const q=sections(g,c);assert.ok(q[0].width>=q[Math.min(q.length-1,4)].width*1.06,kind+' '+c.piece+': no collar');}}
+  for(const c of limbs){const q=sections(g,c),u=c.at(c.free).t,v=c.lord.at(c.from).t;if(u[0]*v[0]+u[1]*v[1]+u[2]*v[2]>.80)continue;   // (a steep one has its collar in the crotch, where it is not yet free)
+   assert.ok(q[0].width>=q[Math.min(q.length-1,4)].width*1.06,kind+' '+c.piece+': no collar');}}
 });
 // The author, 2026-12-30, 12:31: limbs grow out of the stem naturally and get thinner section by section, where they bend or fork.
 test('limbs are chains of shoots: uneven in length, as good as equally thick within, thinner behind every node, thin at their ends; no two leave the stem at one height or face each other',()=>{
@@ -75,12 +76,47 @@ test('limbs are chains of shoots: uneven in length, as good as equally thick wit
   const gaps=first.slice(1).map((f,i)=>f.y-first[i].y);assert.ok(Math.max(...gaps)>Math.min(...gaps)*1.5,name+': limbs in even steps');
  }
 });
+test('a bush beside a house draws in as a whole, its dark heart too',()=>{
+ let close=0;for(const {id,rows} of maps)for(const r of rows)if(r.kind==='bush'||r.kind==='fern'){assert.equal(r.girth,r.wide,id);if(r.wide<.6)close++;}assert.ok(close>0,'none stands beside a house: nothing was tested');
+});
 test('blossom and leaves sit on thin wood and leave the limbs to be seen; firs carry no needles without a bough, whatever their crown is raised by',()=>{
  for(const [kind,at,open] of [['cherry',2,.5],['oak',1,.35]]){const s=STOCK.filter(s=>s.kind===kind)[at],g=grow(s.kind,s.seed,s.change),thick=[];for(const c of g.chains)for(let q=.8;q<c.length;q+=.1){const w=c.at(q);if(w.r>.036)thick.push(w);}
   let on=0;for(let i=0;i<g.count;i++){const o=i*CARD,p=g.cards;for(const w of thick)if(Math.hypot(p[o]-w.p[0],p[o+1]-w.p[1],p[o+2]-w.p[2])<w.r+p[o+3]*.3){on++;break;}}
   assert.ok(on<=(kind==='oak'?22:0),kind+': '+on+' bunches on thick limbs');assert.ok(g.seen>=open,kind+': of its limbs only '+g.seen?.toFixed(2)+' is to be seen');}
  for(const s of STOCK.filter(s=>s.kind==='fir')){const g=grow(s.kind,s.seed,s.change);let low=9;for(let i=0;i<g.count;i++)low=Math.min(low,g.cards[i*CARD+1]);assert.ok(low>.9,'fir-'+s.seed+': needles at '+low.toFixed(2)+' m, below the knee of its stem');}
- const text=leafVertex('');assert.ok(/p\.y\+=world1\.y;/.test(text)&&!/trLift\(a\.y/.test(text),'a bunch is raised by the whole of what its crown is raised by');
+ const text=leafVertex('');assert.ok(text.includes('p.y+=wintry?trLift(a.y,1.4):world1.y;'),'a bunch is raised by the whole of what its crown is raised by; a spray of twigs goes with the wood it stands on');
+});
+test('no bunch of leaves hangs in the air: each holds on to wood that is drawn, or to a bunch that does',()=>{
+ for(const s of library.shapes){
+  if(['fir','bush','fern'].includes(s.kind)||!s.cn)continue;const patches=[],[w0,n]=s.wood[0];for(let q=w0;q<w0+n;q++)patches.push(Array.from(library.wood.subarray(q*PATCH,(q+1)*PATCH),fromHalf));
+  const bunches=[];for(let k=s.c0;k<s.c0+s.cn;k++){const at=i=>fromHalf(library.cards[k*CARD+i]);bunches.push({p:[at(0),at(1),at(2)],half:at(3),grow:fromOctahedron(at(4),at(5)),spray:Math.abs(at(11))<.3});}
+  const gone=adrift(bunches,woodPoints(patches),.03).filter(v=>v).length;assert.equal(gone,0,s.name+': '+gone+' of '+s.cn+' hang on nothing');}
+ // (and the question itself is not blind)
+ const wood=[[0,0,0]],one={half:.4,grow:[0,1,0],spray:false};assert.deepEqual(adrift([{...one,p:[.3,0,0]},{...one,p:[.7,0,0]},{...one,p:[2,0,0]},{...one,p:[.3,.5,0],spray:true},{...one,p:[.3,1.4,0],spray:true}],wood),[false,false,true,false,true]);
+});
+test('winter: broad-leaved trees and bushes have a list of bare twigs that is no heavier than their leaves, every one of them grows out of wood that is drawn; firs keep their needles',()=>{
+ const bare=new Set(['oak','lime','birch','birches','beech','young','cherry','sick','bush']),twigs=CELLS.indexOf('twigs');assert.ok(twigs>=0);
+ for(const s of library.shapes){
+  assert.equal(s.wn>0,bare.has(s.kind),s.name);if(!s.wn)continue;if(s.kind!=='bush')assert.ok(s.wn<=s.cn,s.name+': '+s.wn+' sprays, '+s.cn+' bunches of leaves');
+  const wood=[],[w0,n]=s.wood[0];for(let i=w0*PATCH;i<(w0+n)*PATCH;i+=POINT)wood.push([fromHalf(library.wood[i]),fromHalf(library.wood[i+1]),fromHalf(library.wood[i+2]),fromHalf(library.wood[i+11])]);
+  let dry=0;for(let k=s.w0;k<s.w0+s.wn;k++){const o=k*CARD,at=i=>fromHalf(library.cards[o+i]),p=[at(0),at(1),at(2)],h=at(3),up=fromOctahedron(at(4),at(5)),tip=p.map((v,i)=>v+up[i]*h*2),cell=Math.floor(at(14));
+   if(cell!==twigs){dry++;assert.ok(s.kind==='oak'||s.kind==='beech'||s.kind==='cherry',s.name+': dry leaves');continue;}
+   assert.ok(tip[1]<=s.top+.03&&Math.hypot(tip[0],tip[2])<=s.reach+.05,s.name+': a spray reaches out of its picture');assert.ok(at(11)>.2&&at(11)<=1.2,'how broad it is');
+   if(s.kind==='bush'){assert.ok(p[1]<.05&&Math.hypot(p[0],p[2])<.6);continue;}
+   // (points of the skin stand up to half a metre apart along a straight shoot)
+   let d=1e9;for(const w of wood)d=Math.min(d,(w[0]-p[0])**2+(w[1]-p[1])**2+(w[2]-p[2])**2);assert.ok(Math.sqrt(d)<.62,s.name+': a spray begins '+Math.sqrt(d).toFixed(2)+' m from the nearest wood');}
+  if(s.kind==='oak'||s.kind==='beech'||s.kind==='cherry')assert.ok(dry>10&&dry<70,s.name+': '+dry+' sprays of dry leaves');}
+});
+test('winter: the far pictures have a page of their own in the same layout, and it is fetched only when the season asks for it',async()=>{
+ const {width,height}=farLayout(library.shapes),b=fs.readFileSync(new URL('../src/v03/look/files/far-winter.webp',import.meta.url));assert.equal(b.toString('latin1',12,16),'VP8 ');assert.equal(b.readUInt16LE(26)&16383,width);assert.equal(b.readUInt16LE(28)&16383,height*2.5,'run far.mjs with WINTER=1');
+ const {TreeStock}=await import('../src/v03/look/trees-draw.js'),asked=[],turned=[],page={shade:{update:v=>turned.push(v)},way:{update:v=>turned.push(v)}},stock=Object.assign(Object.create(TreeStock.prototype),{page,bare:0,asked:0,disposed:false,ask:async bare=>{asked.push(bare);return {shade:'s'+bare,way:'w'+bare};}});
+ stock.turn(0);assert.deepEqual(asked,[]);stock.turn(2);stock.turn(2);await 0;await 0;await 0;assert.deepEqual(asked,[2]);assert.deepEqual(turned,['s2','w2']);assert.equal(stock.bare,2);
+ // turned back before the pages came: the late one is not put on
+ stock.turn(0);stock.turn(2);for(let i=0;i<6;i++)await 0;assert.equal(stock.bare,2);
+ // autumn: the cherries' pictures are laid into the page with leaves, and nobody else's
+ const {farCopy}=await import('../src/v03/look/trees-far.js'),layout=farLayout(library.shapes),make=v=>({shade:new Uint8Array(layout.width*layout.height*2).fill(v),way:new Uint8Array(layout.width*layout.height/2).fill(v)}),leaf=make(1),bare=make(2);
+ library.shapes.forEach((s,i)=>{if(s.kind==='cherry')farCopy(layout,i,bare,leaf);});let mine=0;library.shapes.forEach((s,i)=>{const L=layout.list[i];if(!L)return;for(const [x,y] of L.at){const want=s.kind==='cherry'?2:1;for(const [a,b] of [[0,0],[L.wide-1,0],[0,L.tall-1],[L.wide-1,L.tall-1],[L.wide>>1,L.tall>>1]]){assert.equal(leaf.shade[((y+b)*layout.width+x+a)*2+1],want,s.name);assert.equal(leaf.way[(((y+b)>>1)*(layout.width/2)+((x+a)>>1))*2],want,s.name);}if(want===2)mine+=L.wide*L.tall*2;}});
+ assert.equal(leaf.shade.reduce((n,v)=>n+(v===2?1:0),0),mine,'not a texel more');
 });
 test('from one weight to the next nothing is ever half there',()=>{
  const out=[0,0,0,0];for(let l=0;l<=2.0001;l+=.01){sharesAt(Math.min(2,l),out);const [near,mid,leaves,card]=out;assert.ok(Math.max(near,mid,card)>=1-1e-9,'wood at '+l.toFixed(2));assert.ok(Math.max(leaves,card)>=1-1e-9,'leaves at '+l.toFixed(2));for(const v of out)assert.ok(v>=0&&v<=1);}
@@ -161,7 +197,7 @@ test('a felled tree follows the game\'s own hinge, leaves a stump, and stands ag
 });
 
 test('the field in an engine: felled trees by plain numbers, the season turns bunch by bunch, everything is given back',async()=>{
- const {NullEngine}=await import('@babylonjs/core/Engines/nullEngine.js'),{Scene}=await import('@babylonjs/core/scene.js'),{FreeCamera}=await import('@babylonjs/core/Cameras/freeCamera.js'),{Vector3,Vector4}=await import('@babylonjs/core/Maths/math.vector.js'),{Color3}=await import('@babylonjs/core/Maths/math.color.js'),{TreeField,TURN}=await import('../src/v03/look/trees-draw.js');
+ const {NullEngine}=await import('@babylonjs/core/Engines/nullEngine.js'),{Scene}=await import('@babylonjs/core/scene.js'),{FreeCamera}=await import('@babylonjs/core/Cameras/freeCamera.js'),{Vector3,Vector4}=await import('@babylonjs/core/Maths/math.vector.js'),{Color3}=await import('@babylonjs/core/Maths/math.color.js'),{ENDS,LIMBS,TWIGS,TreeField,TURN}=await import('../src/v03/look/trees-draw.js');
  const engine=new NullEngine();engine.createRawTexture2DArray=()=>engine.createRawTexture(null,1,1,5,false,false,1);engine.updateTextureData=()=>{};const scene=new Scene(engine);scene.useRightHandedSystem=true;const camera=new FreeCamera('c',new Vector3(0,2,8),scene);camera.setTarget(new Vector3(0,2,0));
  const now=()=>[scene.meshes.length,scene.materials.length,scene.textures.length,scene.onBeforeCameraRenderObservable.observers.length],before=now(),light={sun:{color:new Color3(...MORNING.sun),sky:new Color3(...MORNING.sky),wind:new Vector4(1,0,.3,0)},glsl:'',names:[],samplers:[],wear:m=>m};
  for(let round=0;round<3;round++){
@@ -175,8 +211,24 @@ test('the field in an engine: felled trees by plain numbers, the season turns bu
   {const oak=maps[0].rows.find(r=>r.kind==='oak'),s=library.shapes[oak.shape],blocks=Math.ceil(s.cn/LEAF_BLOCK);let cards=0,whole=0;field.setTrees([{...oak,x:0,y:0,z:0,lift:0}]);
    for(let d=6;d<150;d+=.2){camera.position.set(0,2,d);seen();field.update(null,.05);field.dirty=true;field.choose(camera);const {leaf,card}=field,share=leaf.n?leaf.data[10]:0,far=card?.n?card.data[7]:0;assert.ok(leaf.n===0||leaf.n===blocks);assert.ok(Math.max(share,far)>.999,'at '+d.toFixed(1)+' m: '+share+' and '+far);if(share===1&&!far)whole++;if(far===1&&!share)cards++;if(leaf.n)assert.equal(leaf.data[3],Math.fround(oak.size));}
    assert.ok(whole>20,String(whole));assert.equal(cards>100,round!==2);
+   // where thinner wood is left out, what is left runs out into a point at the radius at which it ends; the rest of the number is bark and dress as before
+   {const code=rows=>{const out=[];for(let i=0;i<rows.n;i++)out.push(rows.data[i*16+11]);return out;},plain=oak.bark+16*oak.dress,at=d=>{camera.position.set(0,2,d);seen();field.update(null,1);field.dirty=true;field.choose(camera);field.update(null,1);field.dirty=true;field.choose(camera);};
+    at(8);assert.ok(field.fine.n>0&&code(field.fine).every(v=>v===plain));at(16);assert.ok(field.wood.n>0&&code(field.wood).every(v=>v===plain),'all of it is there');
+    // (with far pictures this small engine shows the picture there already)
+    if(round===2){at(TWIGS+1);assert.deepEqual([...new Set(code(field.slim))].sort((a,b)=>a-b),[plain,plain+256*(15+16)],'the limbs without their twigs end at '+ENDS[1]);
+     at(LIMBS+4);assert.deepEqual([...new Set(code(field.slim))],[plain+256*(15+16*3)],'the thick ones alone, at '+ENDS[3]);}}
    // a veil: out of the common lists, four draws of its own, the same rows for depth and colour
-   camera.position.set(0,2,8);seen();const t=field.trees[0];t.veil=.25;field.touch();field.choose(camera);assert.equal(field.leaf.n,0);assert.equal(field.wood.n+field.fine.n,0);assert.deepEqual(field.veil.map(r=>r.n>0),[true,true,true,true]);assert.equal(field.veil[2].data[10],.25);assert.equal(field.sent.veiled,1);t.veil=1;field.touch();field.choose(camera);assert.equal(field.leaf.n,blocks);assert.equal(field.veil[0].n,0);}
+   camera.position.set(0,2,8);seen();const t=field.trees[0];t.veil=.25;field.touch();field.choose(camera);assert.equal(field.leaf.n,0);assert.equal(field.wood.n+field.fine.n,0);assert.deepEqual(field.veil.map(r=>r.n>0),[true,true,true,true]);assert.equal(field.veil[2].data[10],.25);assert.equal(field.sent.veiled,1);t.veil=1;field.touch();field.choose(camera);assert.equal(field.leaf.n,blocks);assert.equal(field.veil[0].n,0);
+   // winter comes: both lists while it turns, then the bare twigs alone, no more triangles than with leaves; and back
+   const list=()=>{field.dirty=true;field.choose(camera);const {data,n}=field.leaf,first=new Set();for(let i=0;i<n;i++)first.add(data[i*16+11]);return [...first].sort((a,b)=>a-b);},summer=(list(),field.sent.triangles);season='winter';field.update(null,.016);
+   assert.deepEqual(list(),[t.dress,t.dress+16],'while the season turns both are drawn');assert.equal(Math.floor(field.seasonal.w/4),2);assert.equal(field.seasonal.w%4,1,'it was autumn before');for(let q=0;q<TURN+.1;q+=.05)field.update(null,.05);
+   assert.deepEqual(list(),[t.dress+16]);assert.ok(field.sent.triangles<=summer+LEAF_BLOCK*2,'bare '+field.sent.triangles+', with leaves '+summer);assert.equal(field.leaf.data[8]+field.leaf.data[(field.leaf.n-1)*16+8]>0,true);
+   let there=0;for(let i=0;i<field.leaf.n;i++)there+=Math.min(LEAF_BLOCK,field.leaf.data[i*16+8]);assert.equal(there,s.wn,'every spray once');
+   season='spring';field.update(null,.016);assert.deepEqual(list(),[t.dress,t.dress+16]);for(let q=0;q<TURN+.1;q+=.05)field.update(null,.05);assert.deepEqual(list(),[t.dress]);
+   // autumn: the cherries alone stand bare, the oak beside them keeps its leaves (chapter 2, act 3)
+   const cherry=maps[0].rows.find(r=>r.kind==='cherry');field.setTrees([{...oak,x:3,y:0,z:0,lift:0},{...cherry,x:-3,y:0,z:0,lift:0}]);assert.deepEqual(list(),[oak.dress,cherry.dress].sort((a,b)=>a-b));
+   season='autumn';for(let q=0;q<TURN+.1;q+=.05)field.update(null,.05);assert.deepEqual(list(),[oak.dress,cherry.dress+16].sort((a,b)=>a-b));season='winter';for(let q=0;q<TURN+.1;q+=.05)field.update(null,.05);assert.deepEqual(list(),[oak.dress+16,cherry.dress+16].sort((a,b)=>a-b));
+   season='spring';for(let q=0;q<TURN+.1;q+=.05)field.update(null,.05);field.setTrees([t]);}
   field.dispose();field.dispose();await new Promise(done=>setTimeout(done,5));assert.deepEqual(now(),before,'round '+round);
  }
  scene.dispose();engine.dispose();

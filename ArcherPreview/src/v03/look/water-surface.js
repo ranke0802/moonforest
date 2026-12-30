@@ -46,6 +46,8 @@ void main(){
  float ruffled=smoothstep(.36,.68,patchy.b+.12*clock.y);
  // rain beats the small ripples flat: what is left are its own rings and long slow swells
  float beaten=clamp(clock.y,0.,1.);vec2 lean=(s.rg*2.-1.)*mix(.10,.27,ruffled)*(.12+.88*mid)*(1.-.62*beaten)+(patchy.rg*2.-1.)*.07*(1.-.3*beaten);
+ // winter (lkSnow.z): a rim of ice grows out from the bank and in a narrow collar round the stones, wide where the water stands, hardly any where it runs. It lies still: its forms stand on the land and not on the ripples
+ float ice=0.,past=9.,frozen=0.;if(lkSnow.z>.01&&meet<.77){vec4 a=texture2D(skinMap,vP.xz*.17+.31),b=texture2D(skinMap,vP.xz*.93+.12);frozen=b.b;past=meet-(.08+.46*smoothstep(.36,.68,a.b)*(1.-.75*smoothstep(.25,.8,length(flow))))*lkSnow.z-(b.b-.5)*.17-(texture2D(skinMap,vP.xz*3.1).b-.5)*.035;ice=1.-smoothstep(-.004,.004+px,past);lean*=1.-ice;}
  // rain: a drop here and there, each its own ring; steps: rings that somebody makes
  float drops=0.;
  if(rain.x>.02&&fine>.01){
@@ -89,7 +91,7 @@ void main(){
  float slope=clamp(way.y,.08,1.),full=(1.-exp(-deep*(1.+.75*(1.-slope))*how.y))*film;
  // painted: the tone goes over in soft steps, their edges moved by the ripples
  float tone=clamp(full+(s.b-.5)*.09*mid,0.,1.),band=smoothstep(.17,.24,tone)*.30+smoothstep(.42,.49,tone)*.34+smoothstep(.67,.74,tone)*.36;tone=mix(tone,band,.5);
- vec3 body=lkShow(mix(clearColor,deepColor,tone)*day);float veil=full*.95;
+ vec3 body=lkShow(mix(clearColor,deepColor,tone)*day*mix(vec3(1.),vec3(.50,.60,.68),lkSnow.z));float veil=full*.95;
  // ---- what it shows. Looked at along the water, a ripple hides the next: the picture grows calm with the distance.
  float calm=mix(.30,.75,smoothstep(.04,.50,way.y));vec3 nm=normalize(vec3(lean.x*calm,1.,lean.y*calm));float low=clamp(dot(nm,way),0.,1.),shows=clamp(how.w+.93*pow(1.-low,3.6),0.,1.)*how.x;
  vec3 r=reflect(-way,nm);r.y=abs(r.y)+.004;r=normalize(r);
@@ -106,11 +108,18 @@ void main(){
  float where=smoothstep(.50,.66,texture2D(skinMap,vP.xz*.21+.6).b*.8+grain*.25+go*.16*step(meet,.6)-.02);
  float wide=.004+.020*smoothstep(.45,.75,grain),blur=px*.7+.002,thread=1.-smoothstep(wide,wide+blur+.006,abs(meet-.045-.045*(s.b-.5)-lap*1.8)),second=1.-smoothstep(wide*.4,wide*.4+blur+.004,abs(meet-.135-.09*(s.b-.5)));
  float foam=(thread*smoothstep(.44,.56,grain)+second*.45*smoothstep(.56,.66,grain))*where*smoothstep(.0,.015,deep)*(1.-smoothstep(.05,.22,foot));
+ foam*=1.-ice;
  // the crest of a ring is a thin light line, broken where the ripples cross it; a leg has a whiter one
  float torn=smoothstep(.36,.54,grain+.10*(s.b-.5));foam=clamp(foam*.85+drops*.6*fine+max(max(crest*(.30+.70*torn)*.66,froth*.86),touch*(.45+.55*torn))*fine,0.,1.);
  // ---- together, with the bed behind it
  float cover=1.-(1.-veil)*(1.-shows);vec3 c=body*veil*(1.-shows)+far*shows;
- c*=close;c+=vec3(1.,.97,.88)*stroke*sunWay.w*(.25+.75*sunny)*smoothstep(.01,.05,deep);
+ c*=close*(1.-.30*(1.-ice)*smoothstep(.05,.0,past)*step(past,.9));c+=vec3(1.,.97,.88)*stroke*(1.-.85*ice)*sunWay.w*(.25+.75*sunny)*smoothstep(.01,.05,deep);
+ if(ice>.001){
+  // thin and grey-green at its border, where the dark water looks through, milky towards the bank; snow lies on it as on the land; its edge is a hand's breadth of light
+  float thick=smoothstep(.0,.34,-past),milk=mix(.34,.80,thick)+(frozen-.5)*.30,rimLight=smoothstep(.030+px,.0,-past),snowed=smoothstep(.22,.55,lkSnow.x)*smoothstep(.02,.16,-past+(frozen-.5)*.14);
+  vec3 pane=mix(vec3(.40,.52,.55),vec3(.66,.75,.79),milk),lit_=mix(lkShow(pane*day),above,.24*(1.-snowed)*how.x);lit_=mix(lit_,lkShow(vec3(.735,.745,.765)*day),snowed*.92);lit_+=lkShow(vec3(.80,.88,.92)*day)*rimLight*.22;
+  float firm=mix(mix(.52,.90,clamp(milk,0.,1.)),1.,max(snowed,rimLight*.8))*ice;c=mix(c,lit_,firm);cover=mix(cover,1.,firm);
+ }
  c=mix(c,lkShow(vec3(.70,.77,.74)*day),foam*.78);cover=mix(cover,1.,foam*.78);
  float skirt=smoothstep(0.,.028,deep);c*=skirt;cover*=skirt;
  vec4 air=lkAirOf(vP);c=mix(c,lkShow(air.rgb)*cover,air.w);

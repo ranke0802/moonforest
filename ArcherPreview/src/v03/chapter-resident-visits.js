@@ -77,7 +77,7 @@ export function createChapterResidentVisits({world,battle,getPlayer,onDefeat,pla
   }
   // Diagnostics for the frame recording (main.js probe): what this visit's residents are doing.
   function inspect(){return map?{map,loading,ready:!!actors,failures,lastError,...(actors?.inspect?.()??{})}:null;}
-  return {enter,leave,inspect,get pets(){return meeting;},raid:raidFor,get gate(){return gate;},rest:on=>actors?.rest?.(on),summonWitchDead:(...args)=>actors?.summonWitchDead?.(...args),update(dt,playing,paused=false,told=false){
+  return {enter,leave,inspect,get pets(){return meeting;},raid:raidFor,get gate(){return gate;},rest:on=>actors?.rest?.(on),/* a body for a told picture (chapter-wildlife.js figure); null where nobody of the kind lives */figure:async(kind,how)=>{if(preparing)await preparing;return actors?.figure?.(kind,how)??null;},summonWitchDead:(...args)=>actors?.summonWitchDead?.(...args),update(dt,playing,paused=false,told=false){
     if(!playing){if(map)leave();return;}
     // A told picture: what lives here is not begun anew and nobody comes, but the animals of the village are not to stand like stuffed ones.
     if(paused){

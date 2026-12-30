@@ -5,6 +5,7 @@ export const LOOK_FILES=Object.freeze({
  'trees.bin':new URL('./files/trees.bin',import.meta.url).href,
  'leaves.webp':new URL('./files/leaves.webp',import.meta.url).href,
  'far.webp':new URL('./files/far.webp',import.meta.url).href,
+ 'far-winter.webp':new URL('./files/far-winter.webp',import.meta.url).href,   // fetched only when it is winter
  'far-air.webp':new URL('./files/far-air.webp',import.meta.url).href,
  'ground-earth.webp':new URL('./files/ground-earth.webp',import.meta.url).href,
  'ground-gravel.webp':new URL('./files/ground-gravel.webp',import.meta.url).href,

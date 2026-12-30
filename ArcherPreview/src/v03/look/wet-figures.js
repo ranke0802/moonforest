@@ -5,20 +5,24 @@
 // What is about him: rain and light from the look (index.js ctx), the water from water-wade.js, roofs and crowns from wet-shelter.js, fires from the same; the last three are asked twice a second.
 // Lifetime: `live` holds those drawn a moment ago and is emptied with the map; everything else hangs on the figure's own skeleton and joints.
 import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {dryOut,isWet,leap,openSky,settle,step,wetState} from './wet.js';
+import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
+import {WET,dryOut,isWet,leap,openSky,settle,step,wetState} from './wet.js';
+import {readBody} from './wet-body.js';
 
 const OWN=Symbol('who is wet'),joints=new WeakMap(),bodies=new WeakMap(),INK=/outline/i,TRIES=240;
-const live=[],sky=openSky();let count=0,round=1,now=0,world=null,most=1,era=1;   // era: a new one with every game that is begun or loaded
+const live=[],sky=openSky();let count=0,round=1,now=0,world=null,most=1,white=1,era=1;   // era: a new one with every game that is begun or loaded
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 
+let made=0;
 class Figure{
  constructor(skeleton){
   this.state=wetState();this.shown=new Float32Array(6);   // rain, dry, line, fresh | airy, clock: what the paint reads
   this.of=new WeakRef(skeleton);this.mesh=null;this.seen=0;this.left=-1;this.x=NaN;this.z=NaN;this.y=0;this.speed=0;this.ask=0;this.cover=0;this.fire=0;this.level=-1e3;
   this.unit=1;this.floor=0;this.tall=1.7;this.fur=0;this.measured=false;this.era=0;this.seed=0;this.high=1.7;this.drip=null;this.dripping=0;   // drip: the places he drips from (wet-drops.js)
+  this.vx=this.vz=0;this.ax=NaN;this.az=0;this.jolt=0;this.shaken=0;this.stride=0;this.foot=1;this.effort=0;this.breath=(made*.37)%1;this.lay=0;   // his pace; which way he looks; how hard he has just turned or stopped (wet-drops.js takes it back); how much he has run; how far his breath is; how much snow lay on him before this step
+  this.body=undefined;this.heads=new Float32Array(16).fill(-1);this.waits=null;   // what was read off his net (wet-body.js), null: nothing to read; how far each run of water is on its way, less than 0: none
  }
 }
-let made=0;
 // A new figure: his joints and what holds them are his, so that what hangs on them (a sword in the hand, a cape on the back) finds him.
 function create(mesh){
  const skeleton=mesh.skeleton,f=new Figure(skeleton);f.seed=(made++*.618)%1;bodies.set(skeleton,f);let top=null;
@@ -69,7 +73,7 @@ function greet(f,mesh){
  const away=f.mesh===null;f.seen=round;if(!away||world===null)return;
  // his own body stands for him, not what he carries
  if(mesh.skeleton!==f.of.deref()){f.seen=0;return;}
- f.mesh=mesh;live[count++]=f;measure(f,mesh);f.x=NaN;f.ask=0;about(f,0);
+ f.mesh=mesh;live[count++]=f;measure(f,mesh);if(f.body===undefined)ask(f,mesh);f.x=NaN;f.ask=0;about(f,0);
  if(f.era!==era){f.era=era;settle(f.state,sky);}else if(now>f.left)leap(f.state,sky,now-f.left);
  show(f);
 }
@@ -85,6 +89,55 @@ function measure(f,mesh){
  let a=1,b=0,c=0;if(m&&m.length>=16){a=m[0];b=m[1];c=m[2];}
  const X=a*w[0]+b*w[4]+c*w[8],Y=a*w[1]+b*w[5]+c*w[9],Z=a*w[2]+b*w[6]+c*w[10],unit=Math.sqrt(X*X+Y*Y+Z*Z);if(unit>1e-6)f.unit=unit;
  f.tall=f.high*f.unit;if(!f.fur&&f.tall>2.15)f.fur=1;   // the great bear goes upright on a person's bones
+}
+// ---- his net, read once for all who share it: how much rain reaches each corner, folds, hems, what is tucked away, runs and ends of water (wet-body.js). Beginning when he is first seen, wet or not; beside the picture in a
+// worker where there is one (readBeside), else in small pieces between the pictures. Until it is read he gets wet by facing alone. Whoever waits behind a curtain may have it at once (readAll).
+const nets=new WeakMap(),SHEET=/ \/ (face|lids)|^(V6[_-]Face|Face[_-]Skin)/,ARM=/(Left|Right)[_ ]?(Arm|ForeArm|Hand)|(upper|fore)_?arm|^(l|r)_?hand/i,queue=[];let reading=null,makeHelper=null,helper=null,order=0,answer=null;
+/** make(): a worker that runs wet-body-worker.js. null: none. */
+export function readBeside(make){makeHelper=make;}
+function letHelperGo(){helper?.terminate?.();helper=null;answer=null;}
+function* beside(work){
+ if(helper===null){helper=makeHelper();helper.onmessage=({data})=>{answer=data;};helper.onerror=()=>{answer={id:order,error:'the worker could not start'};};}
+ const id=++order,copies=work.parts.map(q=>({p:Float32Array.from(q.p),n:Float32Array.from(q.n),i:Uint32Array.from(q.i),arm:q.arm,head:q.head}));answer=null;helper.postMessage({id,order:{...work,parts:copies}},copies.flatMap(q=>[q.p.buffer,q.n.buffer,q.i.buffer]));
+ for(;;){if(answer!==null&&answer.id===id){const a=answer;answer=null;if(a.error){console.warn('wet:',a.error);letHelperGo();makeHelper=null;return null;}return a.read;}yield 'wait';}
+}
+function ask(f,mesh){const known=nets.get(mesh.geometry);if(known!==undefined){f.body=known;return;}f.body=null;if(typeof mesh.getVerticesData==='function'&&!queue.includes(f))queue.push(f);}
+function* readNet(f){
+ const skeleton=f.of.deref(),first=f.mesh;if(!skeleton||!first||first.isDisposed())return;const parts=[],had=new Set(),arms=skeleton.bones.map(b=>ARM.test(b.name)),top=skeleton.bones.findIndex(b=>/head$/i.test(b.name)),scene=first.getScene();
+ for(const m of scene.meshes){
+  const g=m.geometry;if(m.skeleton!==skeleton||!g||had.has(g)||INK.test(m.name)||/silhouette/i.test(m.name)||m.metadata?.moonforestOutline||SHEET.test(m.material?.name??''))continue;const p=m.getVerticesData('position'),n=m.getVerticesData('normal'),i=m.getIndices(),j=m.getVerticesData('matricesIndices'),w=m.getVerticesData('matricesWeights');
+  if(!p||!n||!j||!w||!i||i.length<300)continue;had.add(g);const arm=new Uint8Array(p.length/3),head=new Uint8Array(p.length/3);for(let v=0;v<arm.length;v++){let s=0,h=0;for(let k=0;k<4;k++){const b=j[v*4+k],a=w[v*4+k];if(arms[b])s+=a;else if(b===top)h+=a;}arm[v]=s>.5?1:0;head[v]=h>.6?1:0;}parts.push({p,n,i,arm,head,j,w,g});yield;
+ }
+ if(!parts.length){nets.set(first.geometry,null);return;}
+ const work={parts,unit:f.unit,floor:f.floor,tall:f.tall,fur:f.fur===1},read=(makeHelper!==null&&!hurry?yield* beside(work):null)??(yield* readBody({...work,parts:parts.map(({p,n,i,arm,head})=>({p,n,i,arm,head}))})),engine=scene.getEngine(),bytes=data=>({size:4,stride:4,type:VertexBuffer.UNSIGNED_BYTE,normalized:true,useBytes:true,updatable:false,data});
+ // an end is sixteen numbers: its place in the pose he was built in and how high that is, the four joints that carry it and their shares; then what a drop needs (wet-drops.js). The mouth is twelve of the same.
+ const hung=(e,q,v=e.corner)=>[q.p[v*3],q.p[v*3+1],q.p[v*3+2],e.height??0,q.j[v*4],q.j[v*4+1],q.j[v*4+2],q.j[v*4+3],q.w[v*4],q.w[v*4+1],q.w[v*4+2],q.w[v*4+3]];
+ const ends=new Float32Array(read.ends.length*16);read.ends.forEach((e,k)=>ends.set([...hung(e,parts[e.part]),e.land,e.water,e.zone+e.push,e.run],k*16));
+ const body={ends,runs:read.runs,mouth:read.mouth?Float32Array.from(hung(read.mouth,parts[read.mouth.part])):null};
+ parts.forEach((q,k)=>{for(const [kind,data] of [['wetMask',read.mask[k]],['wetRun',read.run[k]]]){const o=bytes(data);q.g.setVerticesBuffer(new VertexBuffer(engine,data,kind,o));}nets.set(q.g,body);});
+ for(let i=0;i<count;i++){const other=live[i];if(other.mesh.geometry===first.geometry||nets.get(other.mesh.geometry)===body)other.body=body;}f.body=body;
+}
+let hurry=false;
+function readOn(most){const end=performance.now()+most;for(;;){if(reading===null){const f=queue.shift();if(!f){if(helper!==null)letHelperGo();return;}if(f.body||f.mesh===null){f.body??=undefined;continue;}reading=readNet(f);}let r;try{r=reading.next();}catch(e){console.warn('wet: a net could not be read',e);r={done:true};}if(r.done)reading=null;else if(r.value==='wait'&&!hurry)return;if(performance.now()>end)return;}}
+/** Every net that is asked for, now: behind a curtain, or for a picture. */
+export function readAll(){hurry=true;if(helper!==null){letHelperGo();if(reading!==null){reading=null;}for(const f of asked())if(!queue.includes(f))queue.push(f);}try{readOn(1e6);}finally{hurry=false;}}
+function asked(){const list=[];for(let i=0;i<count;i++)if(live[i].body===null&&typeof live[i].mesh.getVerticesData==='function'&&nets.get(live[i].mesh.geometry)===undefined)list.push(live[i]);return list;}
+/** Is there a net still to be read? */
+export const readingOn=()=>reading!==null||queue.length>0;
+// ---- runs: only a few at a time, each at its own pace; none on what is dry
+let turn=0,ended=null;const lot=n=>{const v=Math.sin(n*127.1+11.7)*43758.5453;return v-Math.floor(v);};
+/** fn(figure, end): a run of water has come to the end of cloth or hair (wet-drops.js lets a drop go). null: nobody listens. */
+export function whenRunEnds(fn){ended=fn;}
+function flow(f,dt,falls){
+ const b=f.body,s=f.state,h=f.heads;if(!b||!b.runs.length)return;const n=Math.min(13,b.runs.length);f.waits??=Float32Array.from({length:13},(_,i)=>.4+lot(f.seed*91+i)*5);
+ const wet=Math.max(Math.min(1,s.rain)*Math.max(0,1-s.dry),s.line>.05?1-s.airy:0),want=s.fresh*(falls>.05?3.5+3*falls:4)*clamp((wet-.18)/.3);let on=0;for(let i=0;i<n;i++)if(h[i]>=0)on++;
+ for(let i=0;i<n;i++){
+  const r=b.runs[i];
+  if(h[i]>=0){const was=h[i];h[i]+=dt*(r.zone===0?.115:.085)*(.75+.7*lot(i*7+f.seed*31));if(was<r.length&&h[i]>=r.length)ended?.(f,r.end);if(h[i]>r.length+.30){h[i]=-1;f.waits[i]=1.2+6*lot(++turn);}continue;}
+  f.waits[i]-=dt;if(f.waits[i]>0||on+1>want||s.fresh<.03)continue;
+  // who has waded has water only below its line: it begins there
+  const high=s.rain*(1-Math.min(1,s.dry))>.3?0:Math.max(0,1-(s.line-r.low)/Math.max(.05,r.high-r.low));if(high>=.8){f.waits[i]=1;continue;}h[i]=high*r.length;on++;
+ }
 }
 const shapes=new WeakMap(),carried=new Float32Array(4);
 const back=new Matrix(),way=new Matrix();
@@ -118,25 +171,33 @@ export function shapeOf(f,mesh){
 }
 // What is about him now, into the one `sky`.
 function about(f,dt){
+ sky.shake=0;
  const m=f.mesh.worldMatrixFromCache.m,x=m[12],y=m[13],z=m[14],c=world;
- if(dt>0&&f.x===f.x){const dx=x-f.x,dz=z-f.z,v=Math.sqrt(dx*dx+dz*dz)/dt;f.speed+=(Math.min(v,14)-f.speed)*Math.min(1,dt*6);}else f.speed=0;
+ if(dt>0&&f.x===f.x){const dx=x-f.x,dz=z-f.z,v=Math.sqrt(dx*dx+dz*dz)/dt,k=Math.min(1,dt*9);f.speed+=(Math.min(v,14)-f.speed)*Math.min(1,dt*6);
+  if(v<14){const vx=dx/dt,vz=dz/dt,change=Math.sqrt((vx-f.vx)**2+(vz-f.vz)**2);f.vx+=(vx-f.vx)*k;f.vz+=(vz-f.vz)*k;
+   // a figure is turned by its root or by its hips: the hips' matrix knows both
+   const p=f.of.deref()?._transformMatrices;let a=m[8],b=m[10];if(p&&p.length>=16){a=p[8]*m[0]+p[9]*m[4]+p[10]*m[8];b=p[8]*m[2]+p[9]*m[6]+p[10]*m[10];}const l=Math.sqrt(a*a+b*b)||1;a/=l;b/=l;const turn=f.ax===f.ax?Math.abs(a*f.az-b*f.ax)/dt:0;f.ax=a;f.az=b;
+   f.shaken=Math.max(0,f.shaken-dt);const hard=Math.max((turn-3.2)/6,(change-2.2)/3);if(hard>0&&f.shaken===0){f.jolt=sky.shake=Math.min(1.5,.4+hard);f.shaken=.7;}}else f.vx=f.vz=0;
+ }else{f.speed=0;f.vx=f.vz=0;f.ax=NaN;}
  f.x=x;f.y=y;f.z=z;
  if((f.ask-=dt)<=0){f.ask=.4+.2*f.seed;f.cover=c?.shelter?clamp(c.shelter(x,z)):0;f.fire=c?.fire?clamp(c.fire(x,y,z)):0;if(dt>0)measure(f,f.mesh);}
  const water=c?.map?.wading?.of(f.of.deref())??null;sky.deep=water?Math.max(0,water.deep):0;sky.spray=water?water.spray:0;f.level=sky.deep>0?water.level:-1e3;
- sky.rain=c?c.rain():0;sky.sun=c?c.sun()*(1-.7*f.cover):0;sky.night=c?c.night():0;sky.cover=f.cover;sky.fire=f.fire;sky.speed=f.speed;
+ sky.rain=c?c.rain():0;sky.snow=c?.snow?c.snow():0;sky.sun=c?c.sun()*(1-.7*f.cover):0;sky.night=c?c.night():0;sky.cover=f.cover;sky.fire=f.fire;sky.speed=f.speed;
 }
-function show(f){const s=f.state,o=f.shown,k=most;if(k<=0||!isWet(s)){o[0]=o[1]=o[2]=o[3]=0;return;}o[0]=s.rain*k;o[1]=s.dry;o[2]=s.line*k;o[3]=s.fresh*k;o[4]=s.airy;o[5]=now%512;}
+function show(f){const s=f.state,o=f.shown,k=most;const snow=s.snow>0&&white>0?4*Math.round(250*s.snow*white):0;if(!(k>0&&isWet(s))&&snow===0){o[0]=o[1]=o[2]=o[3]=0;return;}o[0]=s.rain*k;o[1]=s.dry+snow;   // (one number for both: he may be damp under his snow)
+ o[2]=s.line*k;o[3]=s.fresh*k;o[4]=s.airy;o[5]=now%512;}
 
-/** The map one is on. here: {map, rain(), sun(), night() 0..1, shelter(x,z)?, fire(x,y,z)? 0..1, share() 0..1 how much of it is to be seen}. null: none. */
+/** The map one is on. here: {map, rain(), sun(), night() 0..1, shelter(x,z)?, fire(x,y,z)? 0..1, share() 0..1 how much of it is to be seen; snow()? 0..1 how thick it snows, white()? 0..1 the same as share for the snow on him}. null: none. */
 export function enter(here){world=here;leaveAll();}
 function leaveAll(){for(let i=0;i<count;i++){const f=live[i];f.left=now;f.mesh=null;live[i]=undefined;}count=0;}
 export function update(dt){
- if(!(dt>0))return;now+=dt;round++;most=world?.share?world.share():1;
+ if(!(dt>0))return;now+=dt;round++;most=world?.share?world.share():1;white=world?.white?world.white():1;
  for(let i=0;i<count;i++){
   const f=live[i];
   if(round-f.seen>6||f.mesh.isDisposed()){f.left=now;f.mesh=null;live[i]=live[--count];live[count]=undefined;i--;continue;}
-  about(f,dt);step(f.state,sky,dt);show(f);
+  about(f,dt);f.lay=f.state.snow;step(f.state,sky,dt);show(f);if(f.shown[0]+f.shown[2]>0)flow(f,dt,sky.rain*(1-sky.cover));
  }
+ if(reading!==null||queue.length||helper!==null)readOn(.7);
 }
 /** Those drawn a moment ago: figureAt(0) .. figureAt(figures()-1). */
 export const figures=()=>count,figureAt=i=>live[i];
@@ -146,8 +207,8 @@ export function begin(){era++;for(let i=0;i<count;i++){const f=live[i];f.era=era
 export function shownOf(thing){return thing?bodies.get(thing)??joints.get(thing)??(typeof thing[OWN]==='object'?thing[OWN]:null):null;}
 /** His state, or null. */
 export const wetOf=thing=>shownOf(thing)?.state??null;
-/** How much of its swing cloth and hair keep: 1 dry .. 2/3 soaked. For whoever moves capes, skirts and plaits. */
-export function swingOf(thing){const s=wetOf(thing);return s===null?1:1-s.weight*most/3;}
+/** How much of its swing cloth and hair keep: 1 dry .. .6 soaked. For whoever moves capes, skirts and plaits. */
+export function swingOf(thing){const s=wetOf(thing);return s===null?1:1-s.weight*most*WET.heavy;}
 /** For the tests and a page that is left. */
-export function forgetAll(){leaveAll();world=null;most=1;now=0;round=1;era++;}
+export function forgetAll(){leaveAll();queue.length=0;reading=null;letHelperGo();world=null;most=1;now=0;round=1;era++;}
 export function dry(thing){const f=bodies.get(thing);if(f){dryOut(f.state);show(f);}}

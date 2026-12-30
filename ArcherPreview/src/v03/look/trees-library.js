@@ -3,6 +3,7 @@
 //   look/files/leaves.webp  the painted cells: every cell twice side by side, first tone/leaf/thickness as red/green/blue, then the outline as grey
 // Pure arithmetic but for the picture (needs a canvas). Lifetime: readLibrary() gives plain arrays; trees-draw.js puts them on the graphics chip and lets go of them.
 import {CARD,PATCH,PATCH_POINTS} from './trees-grow.js';
+import {pieceNow,turn} from './turns.js';
 export const CELL_SIZE=256,CELLS_ACROSS=4,TEXTURE_WIDTH=1024,CARDS_A_ROW=256,PATCHES_A_ROW=17;
 const F32=new Float32Array(1),I32=new Int32Array(F32.buffer);
 export function toHalf(value){
@@ -17,16 +18,18 @@ const STEP_WOOD=[320,320,320,40,96,96,128,128,128,128,32,256],STEP_CARD=[128,128
  *  then the half floats of all cards and all wood, one number of every bunch or point after the other, each as its difference from the one before, low bytes first. */
 export function packLibrary(shapes){
  let c=0,w=0;const rows=[];
- for(const s of shapes){const {cards,wood,...rest}=s,from=wood.map(list=>[w/PATCH,list.length/PATCH]);w+=wood[0].length;rows.push({...rest,c0:c/CARD,cn:cards.length/CARD,wood:from});c+=cards.length;}
+ for(const s of shapes){const {cards,twigs,wood,...rest}=s,from=wood.map(list=>[w/PATCH,list.length/PATCH]);w+=wood[0].length;rows.push({...rest,c0:c/CARD,cn:cards.length/CARD,wood:from});c+=cards.length;}
+ // what they wear in winter stands behind all leaves (w0: number of its first bunch, wn: how many)
+ shapes.forEach((s,i)=>{const n=s.twigs?.length??0;if(n){rows[i].w0=c/CARD;rows[i].wn=n/CARD;c+=n;}});
  const text=new TextEncoder().encode(JSON.stringify({cards:c/CARD,patches:w/PATCH,shapes:rows})),out=new Uint8Array(8+text.length+(c+w)*2);
  out.set([77,70,84,51]);new DataView(out.buffer).setUint32(4,text.length,true);out.set(text,8);let at=8+text.length;
  const lay=(lists,each,steps)=>{for(let k=0;k<each;k++)for(const shift of [0,8]){let last=0;for(const list of lists)for(let i=k;i<list.length;i+=each){
   // the cell number and the bunch's own chance share one number: the cell must stay whole
   const v=toHalf(Math.round(list[i]*steps[k])/steps[k]),d=(v-last)&0xffff;last=v;out[at++]=(d>>shift)&255;}}};
- lay(shapes.map(s=>s.cards),CARD,STEP_CARD);lay(shapes.map(s=>s.wood[0]),PATCH/PATCH_POINTS,STEP_WOOD);return out;
+ lay([...shapes.map(s=>s.cards),...shapes.map(s=>s.twigs??[])],CARD,STEP_CARD);lay(shapes.map(s=>s.wood[0]),PATCH/PATCH_POINTS,STEP_WOOD);return out;
 }
-/** Work in slices: `await pace()` between two steps gives the frame back once four milliseconds are gone. Everything the trees prepare goes through one of these, so no frame waits for them. */
-export function createPace(most=4,now=()=>performance.now()){let from=now(),rests=0,worst=0,busy=0;const pace=async()=>{const spent=now()-from;if(spent<most)return;busy+=spent;worst=Math.max(worst,spent);rests++;await new Promise(yes=>setTimeout(yes,0));from=now();};
+/** Work in slices: `await pace()` between two steps gives the frame back once four milliseconds are gone (behind a loading picture more, turns.js). Everything the trees prepare goes through one of these, so no frame waits for them. */
+export function createPace(most=0,now=()=>performance.now()){let from=now(),rests=0,worst=0,busy=0;const pace=async()=>{const spent=now()-from;if(spent<(most||pieceNow()))return;busy+=spent;worst=Math.max(worst,spent);rests++;await turn();from=now();};
  // after a wait for something else (the net, a picture being unpacked elsewhere): that time was nobody's work
  pace.fresh=()=>{from=now();};pace.inspect=()=>({rests,worst:+worst.toFixed(1),busy:+busy.toFixed(1)});return pace;}
 const inflate=async bytes=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());

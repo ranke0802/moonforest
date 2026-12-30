@@ -11,18 +11,10 @@ import {createJointLine} from '../../pose-matrices.js';
 import {createJointSettle,wrists} from '../joint-settle.js';
 import {aimFace,createEyes} from '../eye-line.js';
 
-const m=name=>'mixamorig:'+name;
-const limb=(side,kind,first,second)=>kind==='arm'?[[m(side+'Arm'),m(side+'ForeArm'),first],[m(side+'ForeArm'),m(side+'Hand'),second]]:[[m(side+'UpLeg'),m(side+'Leg'),first],[m(side+'Leg'),m(side+'Foot'),second]];
-const mirror=v=>[v[0],v[1],-v[2]];
-const arms=(upper,lower)=>[...limb('Left','arm',upper,lower),...limb('Right','arm',mirror(upper),mirror(lower))];
-const legs=(thigh,shin)=>[...limb('Left','leg',thigh,shin),...limb('Right','leg',mirror(thigh),mirror(shin))];
-// Sitting on the ground: the thighs rise by `up` for every metre ahead, the shins go down again to where the heels touch
-// (thigh and shin are as long as each other, .42 m on a body of 1.7; the hips' joint is .1 above the ground, the ankle .085).
-export function sitLegs(up,out){const l=Math.hypot(up,1),knee=.105+.42*up/l,down=Math.max(-.2,Math.min(.98,(knee-.085)/.42)),ahead=Math.sqrt(1-down*down);return [[up,1,out],[-down,ahead,out*.1]];}
-const seated=(up,out)=>{const [thigh,shin]=sitLegs(up,out);return legs(thigh,shin);};
-const foot=(side,v)=>[m(side+'Foot'),m(side+'ToeBase'),v];
-const feet=v=>[foot('Left',v),foot('Right',mirror(v))];
-const back=(low,mid,high,neck)=>[[m('Spine'),m('Spine1'),low],[m('Spine1'),m('Spine2'),mid],[m('Spine2'),m('Neck'),high],[m('Neck'),m('Head'),neck]];
+import {GRASP,L,PINCH,arms,back,feet,foot,grasp,legs,limb,m,mirror,seated,sitLegs} from './pose-parts.js';
+import {SCENE_POSES} from './poses/index.js';
+export {GRASP,PINCH,grasp,sitLegs};
+
 // On her heels: the legs Elena sits with in her long skirt. With her knees drawn up they came through it (its cloth hangs from the waist and
 // goes no higher than level, skirt-legs.js); so it lies round her and covers them, as when she kneels.
 const onHeels=()=>[...legs([-.46,1,.1],[-.11,-1,-.02]),...feet([-.3,-1,0])];
@@ -33,24 +25,14 @@ const lap=()=>onLap([[-.93,.24,.16],[-.32,1,-.80]],[[-.94,.12,-.16],[-.72,1,.54]
 // His hands on his own knees, palms down, the fingers over them (each forearm measured on him: the hand lies on the leather and goes no deeper than 6 mm).
 const KNEES=wrists([62,20,0]);
 const both=v=>Object.freeze({left:Object.freeze(v),right:Object.freeze(mirror(v))});
-const L=(...rows)=>Object.freeze(rows.flat());
-// Something small between thumb and forefinger, the other fingers lightly closed (user 2026-12-26: "천 묶을때 손가락 관통함"): GRASP closes them until the two tips are 3 mm apart, measured on
-// her hands, and nothing of the hand is in the hand. PINCH: where that is from the wrist, metres along the fingers, to the thumb's side and out of the palm. grasp(points, thumbs): a pose's
-// points, thumbs, grip and tie ([up, front, left] from wrist to pinch in the body's frame: stage-director.js ribbonOf).
-export const GRASP=Object.freeze([.9,.6,.5]),PINCH=Object.freeze([.0772,.0135,.0237]);
-export function grasp(points,thumbs){
- const unit=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l);},tie={};
- for(const [side,sign] of [['left',1],['right',-1]]){const f=unit(points[side]),d=f[0]*thumbs[side][0]+f[1]*thumbs[side][1]+f[2]*thumbs[side][2],t=unit(thumbs[side].map((x,k)=>x-f[k]*d)),p=[f[1]*t[2]-f[2]*t[1],f[2]*t[0]-f[0]*t[2],f[0]*t[1]-f[1]*t[0]];tie[side]=Object.freeze([0,1,2].map(k=>f[k]*PINCH[0]+t[k]*PINCH[1]+p[k]*PINCH[2]*sign));}
- return {points:Object.freeze({left:Object.freeze(points.left),right:Object.freeze(points.right)}),thumbs:Object.freeze({left:Object.freeze(thumbs.left),right:Object.freeze(thumbs.right)}),grip:GRASP,tie:Object.freeze(tie)};
-}
-
 // Both hands at the ribbon: fingers ahead and a little inward, thumbs up.
 // TIES_UP: at the height of her own shoulder, as they both stand.
 const TIES_UP=grasp({left:[.75,1,-.35],right:[.75,1,.35]},{left:[1,-.45,-.1],right:[1,-.45,.1]}),TIES=grasp({left:[.25,1,-.35],right:[.25,1,.35]},{left:[1,0,-.1],right:[1,0,.1]});
 
 // rest: what carries the weight ('all': the lowest joint; 'seat': the hips; null: the clip's own feet). clip: what plays
 // under it. given: an arm of his, or both hands, is what the other one's hands are at. still: no breathing sway of the clip's arms matters (the chains hold them).
-export const POSES=Object.freeze({
+const kept_=import.meta.env?.DEV||/[?&]qa\b/.test(globalThis.location?.search??'')?x=>x:Object.freeze;   // (the stage studio lays new poses in while the game runs: party/stage-studio.js)
+export const POSES=kept_({
  stand:Object.freeze({clip:'Idle_Stand',chains:null,rest:null}),
  // Holding a hurt arm.
  lean:Object.freeze({clip:'Idle_Stand',rest:null,chains:L(back([1,.05,0],[1,.09,.02],[1,.1,.04],[1,.2,.03]),limb('Left','arm',[-1,.18,.2],[-.12,.95,-.5]),limb('Right','arm',[-.9,.42,-.12],[-.1,.7,.85]))}),
@@ -129,6 +111,7 @@ export const POSES=Object.freeze({
  collapse:Object.freeze({/* bent so far forward that her head goes back no farther */back:.42,clip:'Idle_Stand',rest:'all',chains:L(back([1,.55,0],[1,.75,0],[1,.85,0],[1,.30,0]),legs([-.62,.78,.12],[-.10,-1,-.02]),feet([-.3,-1,0]),limb('Left','arm',[-1,.22,.16],[-1,.12,.02]),limb('Right','arm',[-.42,1,-.16],[-.05,1,.04]))}),
  fall:Object.freeze({clip:'falling_down',once:true,rest:null,chains:null}),
  walk:Object.freeze({clip:'Casual_Walk',rest:null,chains:null}),
+ ...SCENE_POSES,
 });
 // The joints the poses name, once each.
 const CHAIN_JOINTS=[...new Set(Object.values(POSES).flatMap(pose=>(pose.chains??[]).flatMap(row=>[row[0],row[1]])))];
@@ -213,7 +196,23 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
   return ahead.lengthSquared()>1e-12?-Math.asin(clamp(ahead.normalize().y,-1,1)):null;
  }
  let held=0;const how={legs:false,hands:null,from:null,blend:1};
+ // The breath of somebody who lies: the chest comes up, and hips, shoulders, arms and head stay where they are (user 2026-12-30: "물침대인것처럼 누워있는 훈련병이 자꾸 위아래로 둥둥":
+ // until then the whole of him went up and down). The spine bends at its two upper joints, up and back again; what hangs on it is turned back. Undone before the next pose is laid on.
+ const chest={up:0,nodes:[waist[0],waist[1],neck,find(m('LeftShoulder')),find(m('RightShoulder'))],had:[0,1,2,3,4].map(()=>new Quaternion()),wrote:[0,1,2,3,4].map(()=>new Quaternion())};
+ function exhale(){if(!chest.up)return;chest.up=0;chest.nodes.forEach((node,i)=>{if(node?.rotationQuaternion?.equals(chest.wrote[i])){node.rotationQuaternion.copyFrom(chest.had[i]);node.markAsDirty();}});}
+ function inhale(rise){
+  exhale();const [low,high,top]=chest.nodes;if(!(rise>1e-5)||!low?.rotationQuaternion||!high?.rotationQuaternion||!top)return;
+  for(const node of chest.nodes)node?.computeWorldMatrix(true);const A=low.absolutePosition,B=high.absolutePosition,C=top.absolutePosition,a=Math.hypot(B.x-A.x,B.z-A.z),c=Math.hypot(C.x-B.x,C.z-B.z);if(a<.02||c<.02)return;
+  chest.up=rise;chest.nodes.forEach((node,i)=>{if(node?.rotationQuaternion)chest.had[i].copyFrom(node.rotationQuaternion);});
+  // About the line across him, the way that lifts what lies toward the head.
+  side.set((B.z-A.z)/a,0,-(B.x-A.x)/a);side.scaleInPlace(-1);const first=Math.asin(Math.min(.3,rise/a)),back=Math.asin(Math.min(.3,rise/c));
+  Quaternion.RotationAxisToRef(side,first,turn);rotate(low,turn);high.markAsDirty();Quaternion.RotationAxisToRef(side,-first-back,turn);rotate(high,turn);
+  Quaternion.RotationAxisToRef(side,back,turn);for(let i=2;i<5;i++){const node=chest.nodes[i];if(!node?.rotationQuaternion)continue;node.markAsDirty();rotate(node,turn);}
+  chest.nodes.forEach((node,i)=>{if(node?.rotationQuaternion)chest.wrote[i].copyFrom(node.rotationQuaternion);});
+ }
  return {
+  /** How far his chest is up with his breath, in metres: after apply(), as he lies there. */
+  chest:inhale,
   bowed,settle,eyes:sees,
   get head(){return head;},get neck(){return neck;},find,
   get pose(){return now;},get left(){return left;},
@@ -223,7 +222,7 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
   // look: a point in the world, or null (ahead). facing: the body's yaw. Returns how far the root must be raised above the
   // ground for the pose to rest on it (0 for a standing clip).
   apply(dt,{look=null,toward=null,down=0,facing=0,seconds=.45,reach=null,bow=null,cut=false,firm=false}={}){
-   const busy=!!(now?.reach||now?.given);blend=Math.min(1,blend+dt/Math.max(.01,now?.seconds??seconds));const k=blend*blend*(3-2*blend),grasps=firm===false?k:+firm;facingNow=facing;line?.freshen();
+   const busy=!!(now?.reach||now?.given);blend=Math.min(1,blend+dt/Math.max(.01,now?.seconds??seconds));const k=blend*blend*(3-2*blend),grasps=firm===false?k:+firm;facingNow=facing;exhale();line?.freshen();
    // The chest goes part of the way with the look; the chains then lay the spine's bones on their lines without undoing that.
    if(!now?.asleep&&Math.abs(trunk)>.002)for(let i=0;i<2;i++){Quaternion.RotationAxisToRef(axis,chestOf(trunk,busy)*.5,turn);rotate(waist[i],turn);}
    if(was&&blend<1)chainsOf(was)?.apply(now?.chains?1:1-k);else was=null;
@@ -246,7 +245,7 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
    if(reach){if(reach.left)bend(arms[0],reach.left,grasps);if(reach.right)bend(arms[1],reach.right,grasps);}
    settle?.collars(posed);
    if(reach&&settle){if(reach.left)bend(arms[0],reach.left,grasps);if(reach.right)bend(arms[1],reach.right,grasps);}
-   if(now?.points&&reach){if(now.points.left)point(0,now.points.left,grasps,now.thumbs?.left);if(now.points.right)point(1,now.points.right,grasps,now.thumbs?.right);if(now.grip){if(reach.left)close(0,now.grip,grasps);if(reach.right)close(1,now.grip,grasps);}}
+   if(now?.points&&reach){if(now.points.left)point(0,now.points.left,grasps,now.thumbs?.left);if(now.points.right)point(1,now.points.right,grasps,now.thumbs?.right);if(now.grip){const g=now.grip,each=Array.isArray(g);if(reach.left&&(each||g.left))close(0,each?g:g.left,grasps);if(reach.right&&(each||g.right))close(1,each?g:g.right,grasps);}}
    if(settle){how.legs=!!(now?.rest||was?.rest);how.hands=now?.hands??null;how.from=was?.hands??null;how.blend=was?k:1;settle.apply(posed,how);}
    const need=now?.rest?contact.lift(sole*height/1.7):0;
    if(!Number.isFinite(lift))lift=need;else lift+=(need-lift)*(was||blend<1?1-Math.exp(-dt*9):1);

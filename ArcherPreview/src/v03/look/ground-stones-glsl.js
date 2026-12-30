@@ -3,8 +3,11 @@
 export const STONE_VERTEX_GLSL=`
 void lgStone(float id,vec4 aStone,vec4 aSize,vec4 aKind){
  int k=(int(aSize.w+.5)+int(id+.5))*2;ivec2 at=ivec2(k%2048,k/2048);vec4 a=texelFetch(lgForms,at,0),b=texelFetch(lgForms,at+ivec2(1,0),0);
- float c=cos(aStone.w),s=sin(aStone.w);vec3 p=a.xyz*aSize.xyz;if(a.w>2.)p+=vec3(.030,0.,.018)*((a.w-2.)*sin(lkToward.w*1.7+dot(p,vec3(1.3,0.,.9))));vec3 n=normalize(b.xyz/aSize.xyz+vec3(0.,1e-5,0.));p=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);n=vec3(c*n.x+s*n.z,n.y,c*n.z-s*n.x);
- vStoneP=p+aStone.xyz;vStoneN=n;bool great=aKind.x>9.;float side=great?floor(b.w*.5):0.,own=b.w-2.*side;vec2 h=vec2(cos(side*.19635),sin(side*.19635));vStoneM=vec2(own,dot(vec2(c*h.x+s*h.y,c*h.y-s*h.x),normalize(lkToward.xz+1e-5)));
+ float c=cos(aStone.w),s=sin(aStone.w);vec3 p=a.xyz*aSize.xyz;
+ // in the snow a stone sinks in at its foot and has as much on its head
+ if(aKind.x<9.)p.y-=lkSnow.y*.9*(1.-smoothstep(.30,.80,a.y));
+ if(a.w>2.)p+=vec3(.030,0.,.018)*((a.w-2.)*sin(lkToward.w*1.7+dot(p,vec3(1.3,0.,.9))));vec3 n=normalize(b.xyz/aSize.xyz+vec3(0.,1e-5,0.));p=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);n=vec3(c*n.x+s*n.z,n.y,c*n.z-s*n.x);
+ vStoneP=p+aStone.xyz;vStoneN=n;bool great=aKind.x>9.;float side=great?floor(b.w*.5):0.,own=b.w-2.*side;vec2 h=vec2(cos(side*.19635),sin(side*.19635));vStoneM=vec2(great?own:normalize(p-vec3(0.,.12*aSize.y,0.)+1e-4).y,dot(vec2(c*h.x+s*h.y,c*h.y-s*h.x),normalize(lkToward.xz+1e-5)));
  vStoneK=vec4(great?(a.w>1.5?20.+own:aKind.x):aKind.x+b.w*.37,aKind.y,aKind.z>=0.?aKind.z*(1.-smoothstep(aKind.w*.86,aKind.w,distance(aStone.xyz,lkEye.xyz))):aKind.z,a.w);
  // how high over the ground, how high on the rock, and over which spot of the ground the same ray of the sun passes: there the shade of the crowns is known
  float up=vStoneP.y-lgStand(vStoneP.xz).x;vStoneL=vec4(up,a.y,vStoneP.xz-lkToward.xz/max(lkToward.y,.25)*max(up,0.));
@@ -22,6 +25,16 @@ vec3 lgStoneLight(vec3 alb,float moss,vec3 N,vec3 n,float open,float sun_,vec3 v
  // wet stone: one crisp glint
  vec3 H=normalize(v/d+lkToward.xyz);float shine=lkOut.w*lgOn.z*(1.-moss);c+=lkSun.rgb*.40*shine*sun_*smoothstep(.0,.012,dot(N,H)-.955);
  if(lgWorm.w>.001)c+=lgWormLight(stuff,length(p-lgWorm.xyz),lgWorm.w);
+ return c;
+}
+// Snow on a rock does not end where a face ends: it bulges over the edge (up: how far the rock as a whole, not this one face of it, looks up there) and lies round, and against the foot the wind has laid a drift (foot: metres over the
+// ground, heap: how high it can lie). lgStoneUp: how level the snow finds the place; lgStoneUnder: whether nothing of the stone is to be seen, whatever its grain - then nothing of it is painted; lgStoneEnd: the snow on it, the air, the
+// screen. sky: how open the place is above, fray: where the stone is hollow
+float lgStoneUp(vec3 p,float up,float foot,float heap){return lkSnow.x>0.&&foot<heap*1.65?mix(up,1.,(1.-smoothstep(.0,heap*(.35+1.3*texture2D(lkTile,p.xz*.29+.71).r),foot))*min(1.,lkSnow.x*2.2)):up;}
+bool lgStoneUnder(vec3 p,float up,float sky,out vec2 snow){snow=vec2(0.);if(lkSnow.x<.3||up<.62)return false;snow=lkSnowOn(p,vec3(0.,up,0.),sky,-.25);snow.y=min(1.,snow.y+.55);return snow.x>.995;}
+vec3 lgStoneWhite(vec3 p,vec3 n,vec2 snow,float sun_,float sky){return lkSnowLit(p,normalize(n+vec3(0.,.9,0.)),snow,sun_,sky);}
+vec3 lgStoneEnd(vec3 c,vec3 p,vec3 n,float up,float sky,float fray,float sun_){
+ if(lkSnow.x>0.&&up>.30){vec2 snow=lkSnowOn(p,vec3(0.,up,0.),sky,fray);if(snow.x>.004)c=mix(c*(1.-.26*(1.-snow.y)),lgStoneWhite(p,n,snow,sun_,sky),snow.x);}
  return lkShow(lkAir(c,p));
 }
 // A great rock: one mass, painted in large strokes for whoever looks from the meadow and in small ones for whoever stands before it. No line along an edge and none from side to side: what divides it is its own clefts (kin.w: how open a
@@ -31,7 +44,9 @@ vec3 lgGreatShade(vec3 p,vec3 n,vec4 kin,vec4 low,vec2 own){
  float leaf_=lkShadeOn(vec3(low.z,p.y,low.w)).g,sun_=mix(lkThrough(vec3(low.z,p.y,low.w),leaf_),leaf_,.5)*lkClouds(low.zw)*max(smoothstep(-.62,-.44,own.y),open<1.5?smoothstep(.90,.97,open):0.);   // on the side away from the sun the ledges lie in the shade of their wall
  // --- a blade of a tuft: the meadow's own colours and light; a fern (tone from .75 on) deeper and cooler
  if(open>1.5){float t=open-2.,tone=kin.x-20.,leaf=step(.74,tone);vec3 up=normalize(vec3(n.x*.5,1.,n.z*.5)),stuff=lgNight(lkLinear(lgRow5(0,mix(.34+.24*tone,.05+.10*tone+.10*t,leaf)))*mix(vec3(1.),vec3(.84,1.,.86),leaf)*LG_TONE*mix(.66,1.14,t)*lgRain(1.));
+  if(lkSnow.x>0.)stuff=mix(stuff,LK_SNOW,smoothstep(.0,.5,lkSnow.x)*(.25+.55*t));
   return lkShow(lkAir(stuff*(lkSun.rgb*lkBand(dot(up,lkToward.xyz)+.06)*sun_+lkSky(up)+lkSun.rgb*lgThrough(v/d,t)*sun_),p));}
+ float sky=smoothstep(.10,.62,open),up=lgStoneUp(p,mix(n.y,max(n.y,own.x),.6)*1.06+.03,low.x,.42);vec2 white;if(lgStoneUnder(p,up,sky,white))return lkShow(lkAir(lgStoneWhite(p,n,white,sun_,sky),p));
  // --- the painted stone from three sides, in pieces as large as a man; near by once more, small, on the side one looks at
  vec3 w=n*n;w*=w;w/=w.x+w.y+w.z;vec2 off=vec2(seed*7.3,fract(seed*13.7)*5.1);vec4 big=vec4(0.);vec3 rs=vec3(0.);float all=0.;
  if(w.x>.05){vec4 t=texture(lgLayers,vec3((p.zy+off)*vec2(.150,.118),4.));vec2 q=t.zw*2.-1.;big+=t*w.x;rs+=vec3(0.,q.y,q.x)*w.x;all+=w.x;}
@@ -49,14 +64,17 @@ vec3 lgGreatShade(vec3 p,vec3 n,vec4 kin,vec4 low,vec2 own){
  vec4 mo=mix(vec4(.47,.42,.5,.5),texture(lgLayers,vec3(p.xz*.92+vec2(p.y*.61,-p.y*.47),0.)),lgOn.x);
  float shady=.5-.5*dot(normalize(n.xz+1e-4),normalize(lkToward.xz)),foot=1.-smoothstep(.0,1.3,low.x),level=own.x*1.22+foot*.10+(nC.x-.5)*.80+(nB.y-.5)*.55+(mo.x-.47)*mix(.55,1.25,near),turf=smoothstep(.50,.57,level)*lgOn.x;
  float cover=n.y*.46+shady*.24+(nC.x-.5)*.55+(nB.x-.5)*.95+(.55-open)*.20+foot*.36+(kin.y-.4)*.12+(mo.x-.47)*mix(.45,1.1,near),moss=smoothstep(.44,.58,cover)*(1.-turf)*.90*lgOn.x;
- vec3 green=mix(vec3(.330,.372,.222),vec3(.520,.548,.325),clamp((mo.x-.47)*1.9+.42+n.y*.12+(nB.x-.5)*.6,0.,1.)),grass=mix(mix(lgRow5(0,.06)*vec3(.80,.84,.76),lgRow5(0,.24+(nB.x-.5)*.3)*.97,smoothstep(.60,.66,level)),lgRow5(0,.42+(nB.x-.5)*.3)*1.04,smoothstep(.84,.92,level+(mo.x-.47)*.6));
+ vec3 green=mix(vec3(.330,.372,.222),vec3(.520,.548,.325),clamp((mo.x-.47)*1.9+.42+n.y*.12+(nB.x-.5)*.6,0.,1.))*mix(vec3(1.),vec3(.86,.80,.88),lkSnow.z),grass=mix(mix(lgRow5(0,.06)*vec3(.80,.84,.76),lgRow5(0,.24+(nB.x-.5)*.3)*.97,smoothstep(.60,.66,level)),lgRow5(0,.42+(nB.x-.5)*.3)*1.04,smoothstep(.84,.92,level+(mo.x-.47)*.6));
  alb=mix(alb*(1.-.16*smoothstep(.40,.52,cover)*(1.-moss)),green,moss);alb=mix(alb,grass,turf);rs=mix(rs,vec3(mo.z*2.-1.,0.,mo.w*2.-1.)*.8,max(moss,turf)*lgOn.x);
  vec3 N=normalize(mix(n,vec3(n.x*.4,1.,n.z*.4),turf*.35)+rs*lgOn.y*mix(.40,.90,near)*(1.-.5*max(moss,turf)));
- return lgStoneLight(alb,max(moss,turf),N,n,mix(1.,(.24+.76*smoothstep(.0,.80,open))*mix(.62,1.,smoothstep(-.02,.8,low.x)),lgOn.w),sun_,v,d,p);
+ return lgStoneEnd(lgStoneLight(alb,max(moss,turf),N,n,mix(1.,(.24+.76*smoothstep(.0,.80,open))*mix(.62,1.,smoothstep(-.02,.8,low.x)),lgOn.w),sun_,v,d,p),p,n,up,sky,(.57-grain)*1.1,sun_);
 }
 vec3 lgStoneShade(vec3 p,vec3 n,vec4 kin,vec4 low,vec2 own){
  if(kin.x>9.)return lgGreatShade(p,n,kin,low,own);
  float seed=fract(kin.x*.731),edge=kin.w;vec3 v=lkEye.xyz-p;float d=length(v),near=1.-smoothstep(16.,44.,d);
+ // light and shade of the leaves lie softer on it than on the ground: half of it is only how much sun comes through
+ float leaf_=lkShadeOn(vec3(low.z,p.y,low.w)).g,sun_=mix(lkThrough(vec3(low.z,p.y,low.w),leaf_),leaf_,.5)*lkClouds(low.zw);
+ float sky=lkSnowSky(p),up=lgStoneUp(p,mix(n.y,own.x,.62*smoothstep(.16,.46,n.y)),low.x,.13);vec2 white;if(lgStoneUnder(p,up,sky,white))return lkShow(lkAir(lgStoneWhite(p,n,white,sun_,sky),p));
  // --- the painted stone from three sides; every rock looks at another part of it
  vec3 w=n*n;w*=w;w/=w.x+w.y+w.z;vec2 off=vec2(seed*7.3,fract(seed*13.7)*5.1);vec4 rk=vec4(0.);vec3 rs=vec3(0.);
  if(w.x>.04){vec2 u=(p.zy+off)*.40;vec4 t=texture(lgLayers,vec3(u,4.));rk+=t*w.x;vec2 q=t.zw*2.-1.;rs+=vec3(0.,q.y,q.x)*w.x;}
@@ -71,19 +89,17 @@ vec3 lgStoneShade(vec3 p,vec3 n,vec4 kin,vec4 low,vec2 own){
  vec3 alb=lgRow4(17,rk.y+(seed-.5)*.34)*mix(vec3(1.03,1.,.95),vec3(.86,.93,.98),kin.y)*(.46+.88*mix(.57,rk.x,.45+.55*near))*(.955+.09*fract(kin.x*3.17));
  // the beds it was laid down in: thin seams that run through the whole rock at one slant, now open, now shut
  float seam=p.y*2.3+dot(p.xz,vec2(cos(seed*40.),sin(seed*40.)))*.42+(nB.x-.5)*.9+(nC.x-.5)*.35+seed*9.,s1=abs(fract(seam)-.5),s2=abs(fract(seam*2.71+.3)-.5);
- float crack=(1.-smoothstep(.012,.045,s1))*smoothstep(.38,.60,nC.y)+(1.-smoothstep(.02,.08,s2))*.45*smoothstep(.50,.66,nB.y);alb*=(1.-.34*crack*near*(1.-w.y))*(.97+.07*step(.5,fract(floor(seam+.5)*.618)));
+ float crack=(1.-smoothstep(.012,.045,s1))*smoothstep(.38,.60,nC.y)+(1.-smoothstep(.02,.08,s2))*.45*smoothstep(.50,.66,nB.y);alb*=(1.-.20*crack*near*(1.-w.y))*(.985+.035*step(.5,fract(floor(seam+.5)*.618)));
  alb*=1.+.17*edge*smoothstep(.42,.70,nC.y*.62+rk.x*.38+n.y*.10);
  // --- moss on what looks up and on the side the sun does not reach, thicker down where it is damp: cushions that begin in the seams, frayed by their own strokes, a dark rim where they lie on the stone. Olive, whatever the season
- // light and shade of the leaves lie softer on it than on the ground: half of it is only how much sun comes through
- float leaf_=lkShadeOn(vec3(low.z,p.y,low.w)).g,sun_=mix(lkThrough(vec3(low.z,p.y,low.w),leaf_),leaf_,.5)*lkClouds(low.zw);
  vec4 mo=mix(vec4(.47,.42,.5,.5),texture(lgLayers,vec3(p.xz*.92+vec2(p.y*.61,-p.y*.47),0.)),lgOn.x);
  float shady=.5-.5*dot(normalize(n.xz+1e-4),normalize(lkToward.xz)),foot=1.-smoothstep(.0,.55,low.x),cover=n.y*.60+(nC.x-.5)*.50+(nB.y-.5)*.36+(.62-rk.x)*.34+crack*.10+shady*.20*(1.-low.y)+foot*.30+kin.y*.10-edge*.08+(mo.x-.47)*mix(.45,1.15,near),moss=smoothstep(.60,.80,cover),rim=smoothstep(.42,.62,cover)*(1.-moss);
- vec3 green=mix(vec3(.330,.372,.222),vec3(.520,.548,.325),clamp((mo.x-.47)*1.9+.46+n.y*.12+(nB.x-.5)*.5,0.,1.))*mix(vec3(1.03,1.,.94),vec3(.90,.98,.94),kin.y);alb=mix(alb*(1.-.20*rim*lgOn.x),green,moss*.93*lgOn.x);rs=mix(rs,vec3(mo.z*2.-1.,0.,mo.w*2.-1.)*.9,moss*lgOn.x);
+ vec3 green=mix(vec3(.330,.372,.222),vec3(.520,.548,.325),clamp((mo.x-.47)*1.9+.46+n.y*.12+(nB.x-.5)*.5,0.,1.))*mix(vec3(1.03,1.,.94),vec3(.90,.98,.94),kin.y)*mix(vec3(1.),vec3(.86,.80,.88),lkSnow.z);alb=mix(alb*(1.-.20*rim*lgOn.x),green,moss*.93*lgOn.x);rs=mix(rs,vec3(mo.z*2.-1.,0.,mo.w*2.-1.)*.9,moss*lgOn.x);
  // the earth it stands in has splashed up on it
  alb=mix(alb,lgRow4(5,.15)*.82,(1.-smoothstep(.02,.26,low.x+(nC.x-.5)*.18))*.62*(1.-moss*.6));
  // where two faces meet a fine dark line, as if drawn; the air takes it away with the rest
- alb*=1.-.30*(1.-smoothstep(.0,1.3,abs(edge-.42)/max(fwidth(edge),.004)))*step(.02,edge)*(1.-moss)*(1.-lkAirOf(p).w)*lgOn.x;
+ alb*=1.-.12*(1.-smoothstep(.0,1.3,abs(edge-.42)/max(fwidth(edge),.004)))*step(.02,edge)*(1.-moss)*(1.-lkAirOf(p).w)*lgOn.x;
  float open=mix(1.,mix(.44,1.,smoothstep(-.02,.62,low.x))*(.86+.14*rk.x*1.6),lgOn.w);
- return lgStoneLight(alb,moss,normalize(n+rs*lgOn.y*near*mix(.95,.40,moss)),n,open,sun_,v,d,p);
+ return lgStoneEnd(lgStoneLight(alb,moss,normalize(n+rs*lgOn.y*near*mix(.95,.40,moss)),n,open,sun_,v,d,p),p,n,up,sky,(.58-rk.x)*.8*near,sun_);
 }
 `;

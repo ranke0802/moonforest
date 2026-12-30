@@ -38,18 +38,18 @@ class LookGroundPlugin extends MaterialPluginBase{
  constructor(material,source){super(material,'MoonforestLookGround',320,{MOONFOREST_LOOK_GROUND:true},false,false);this.doNotSerialize=true;this.registerForExtraEvents=true;   // without it hardBindForSubMesh is never called
   this.source=source;this._pluginManager._addPlugin(this);this._enable(true);}
  getClassName(){return 'MoonforestLookGround';}
- getSamplers(samplers){samplers.push('lgLayers','lgNoise','lgWay','lgPlace',...this.source.light.samplers,...WATER_GROUND_SAMPLERS);}
+ getSamplers(samplers){samplers.push('lgLayers','lgNoise','lgWay','lgPlace',...this.source.light.samplers,...WATER_GROUND_SAMPLERS,...this.source.trace.samplers);}
  getActiveTextures(list){const {art,site}=this.source;list.push(art.layers,art.noise,site.wayTexture,site.placeTexture);}
  hasTexture(texture){const {art,site}=this.source;return texture===art.layers||texture===art.noise||texture===site.wayTexture||texture===site.placeTexture;}
  isReadyForSubMesh(){const {art,site}=this.source;return !!art.ready&&art.layers.isReady()&&art.noise.isReady()&&!!site.wayTexture;}
  // Plain uniforms, not in the material's block: they stay in the program from one drawing to the next and are written once a frame.
- getUniforms(){return {externalUniforms:[...this.source.light.names,...WATER_GROUND_VALUES,WATER_GROUND_MATRIX,...OWN]};}
+ getUniforms(){return {externalUniforms:[...this.source.light.names,...WATER_GROUND_VALUES,WATER_GROUND_MATRIX,...this.source.trace.uniforms,...OWN]};}
  hardBindForSubMesh(ubo,scene,engine,subMesh){
-  const effect=subMesh.effect;if(!effect)return;const {art,site,tone,light,water,lay}=this.source;light.bind(effect);into=effect;water.each(four,picture,matrix);into=null;
+  const effect=subMesh.effect;if(!effect)return;const {art,site,tone,light,water,trace,lay}=this.source;light.bind(effect);into=effect;water.each(four,picture,matrix);trace.each(four,picture);into=null;
   if(effect._lookGround!==tone.frame){effect._lookGround=tone.frame;effect.setFloat4('lgSite',site.half,.5/site.half,site.litter,tone.glow);put(effect,'lgFrom',site.from??HOME);put(effect,'lgLay',lay);put(effect,'lgOn',tone.on);put(effect,'lgSun',tone.sun);put(effect,'lgWorm',tone.worm);effect.setArray4('lgRamp',tone.ramp);}
   effect.setTexture('lgLayers',art.layers);effect.setTexture('lgNoise',art.noise);effect.setTexture('lgWay',site.wayTexture);effect.setTexture('lgPlace',site.placeTexture);
  }
- getCustomCode(type){return type==='fragment'?{CUSTOM_FRAGMENT_DEFINITIONS:this.source.light.glsl+this.source.water.glsl+GROUND_DEFINITIONS.replace(/\/\/[^\n]*/g,''),CUSTOM_FRAGMENT_BEFORE_FOG:GROUND_BODY.replace(/\/\/[^\n]*/g,''),CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'color=vec4(lgShown,1.);'}:null;}
+ getCustomCode(type){return type==='fragment'?{CUSTOM_FRAGMENT_DEFINITIONS:this.source.light.glsl+this.source.water.glsl+this.source.trace.glsl+GROUND_DEFINITIONS.replace(/\/\/[^\n]*/g,''),CUSTOM_FRAGMENT_BEFORE_FOG:GROUND_BODY.replace(/\/\/[^\n]*/g,''),CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'color=vec4(lgShown,1.);'}:null;}
 }
 
 const plain=(data,n,scene,name)=>{const t=RawTexture.CreateRGBATexture(data,n,n,scene,false,false,Texture.BILINEAR_SAMPLINGMODE);t.name=name;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;t.gammaSpace=false;return t;};
@@ -64,10 +64,10 @@ export function siteTextures(site,scene){
 export function freeSite(site){for(const name of ['wayTexture','placeTexture','holdTexture']){site?.[name]?.dispose();if(site)site[name]=null;}}
 
 /** meshes: whose ground it is (the map's own if nothing is said) · lay: cos, sin, shift of the site's metres against the map's (a piece of another map) */
-export function createGroundCover({scene,map,art,site,tone,light,water,meshes=[map.ground],lay=[1,0,0,0],name='look-ground'}){
+export function createGroundCover({scene,map,art,site,tone,light,water,trace,meshes=[map.ground],lay=[1,0,0,0],name='look-ground'}){
  const olds=meshes.map(mesh=>mesh.material),old=olds[0],material=new StandardMaterial(name,scene);
  material.specularColor=Color3.Black();material.diffuseColor=Color3.White();material.ambientColor=old.ambientColor?.clone?.()??Color3.Black();material.backFaceCulling=old.backFaceCulling;material.fogEnabled=false;material.maxSimultaneousLights=old.maxSimultaneousLights;
- new LookGroundPlugin(material,{art,site,tone,light,water,lay});
+ new LookGroundPlugin(material,{art,site,tone,light,water,trace,lay});
  let built=false,gone=false;
  // Put on only when it can be drawn at once: until then the old ground stays.
  const ready=material.forceCompilationAsync(meshes[0],{useInstances:meshes[0].instances?.length>0}).then(()=>{built=!gone;return built;},error=>{console.warn('[MoonForest look] ground: its program could not be built',error);return false;});

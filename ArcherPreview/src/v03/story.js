@@ -1704,7 +1704,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  // The opening's own wagon, horse and driver: how far it still has to go before its place is all the scene has to say.
  const FIRST_ROAD=Object.freeze({x:-71.49,z:-25.83,yaw:-2.078});
  const carriage=(()=>{
-  const at={x:0,y:0,z:0,yaw:0,along:0};let on=false,total=0,beat=0,aside=0;
+  const at={x:0,y:0,z:0,yaw:0,along:0};let on=false,total=0,beat=0,aside=0,gone=false;
   // point: his leg; middle: under his body; mend(): the light is there.
   const patient={at:{x:0,y:0,z:0},point:out=>wagonHorse?.wound?.(out)===true,middle(out){const root=wagonHorse?.root;if(!root)return false;out.x=root.position.x;out.y=root.position.y;out.z=root.position.z;return true;},mend(){wagonHorse?.mend?.();}};
   const driver=()=>cast.find(member=>member.npc.id==='driver')??null;
@@ -1716,6 +1716,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // Whether it can still come: a map with the wagon in its story, on an engine that loads models.
    get comes(){return !!openingWagon()&&typeof api.world?.scene?.addPendingData==='function';},
    settled:()=>Promise.all([wagonModel?.ready,wagonHorse?.ready,driver()?.visual?.settled]),
+   // Out of a picture of that road in which it has no part (party/spring-film.js), until it is over.
+   veil(away){if(away===gone)return;gone=away;for(const one of [wagonModel?.root,wagonHorse?.root])if(one&&!one.isDisposed?.())one.setEnabled(!away);driver()?.visual?.veil?.(away);},
    // aside: metres the driver makes room on his bench, to his left (somebody sits beside him).
    begin(from,room=0){if(!this.ready)return false;on=true;total=from;beat=0;aside=room;this.roll(from,0,0);return true;},
    // along: metres still to go; speed: metres a second; clip: the horse's own when it does not walk.
@@ -1730,7 +1732,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // The edge of the trees where the driver of the warrior's wagon will see the Witch of Grief (omenSpot above).
    edge(){const yaw=FIRST_ROAD.yaw;return omenSpot(FIRST_ROAD,{x:Math.sin(yaw),z:Math.cos(yaw)},{x:Math.cos(yaw),z:-Math.sin(yaw)});},
    end(){
-    if(!on)return;on=false;const prop=openingWagon(),member=driver();
+    this.veil(false);if(!on)return;on=false;const prop=openingWagon(),member=driver();
     if(prop&&wagonModel?.root&&!wagonModel.root.isDisposed?.()){const yaw=prop.yaw??0;rigPose.along=0;rigPose.tip=0;rigPose.side=WAGON_FALL;rigRest.rest=true;wagonRig.pose(rigPose,rigRest);wagonHorse?.place(prop.x+Math.sin(yaw)*3.55,prop.z+Math.cos(yaw)*3.55,yaw);}
     reinsman.leave();if(member){member.visual.hold?.(null);rehome(member);}
    },
@@ -2525,8 +2527,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   ambushGuardPose,
   beginAmbushScene,
   get sceneActive(){return scene.active;},speaks,
-  // The season the land wears now (v03/look): spring blossom, the green of summer, autumn.
-  landSeason(){return content.leaves?.(log)==='autumn'?'autumn':content.season?.(log)==='green'?'summer':'spring';},
+  // The season the land wears now (v03/look): spring blossom, the green of summer, autumn. A told picture may have one of its own, winter too (party/stage-director.js cue `season`).
+  landSeason(){const own=told?.stage?.season;if(own)return own==='bloom'?'spring':own==='green'?'summer':own;return content.leaves?.(log)==='autumn'?'autumn':content.season?.(log)==='green'?'summer':'spring';},
   // The camera stands before somebody: a talk's shot, people gathered for one, a told picture.
   get nearPicture(){return gather.shotUp||shots.active||told?.stage?.active===true;},
   // True while a new game's opening scene has not been able to start yet.
