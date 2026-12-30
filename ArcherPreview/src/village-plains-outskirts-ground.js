@@ -2,6 +2,7 @@ import {AbstractMesh,AssetContainer,Color3,Material,MaterialPluginBase,Mesh,Stan
 import {PLAIN_GROUND,VillageGroundDetail} from './village-ground.js';
 import {VillageGroundShade} from './village-toon.js';
 import {landIsNew} from './v03/look/sky-old.js';
+import {RUNS} from './ground-squares.js';
 
 // StandardMaterial's floor lighting operates on gamma-encoded diffuse samples.
 // A glTF albedo may already use hardware sRGB decoding. Undo only that input
@@ -88,6 +89,7 @@ export function applyVillagePlainsOutskirtsGround(world,container,{config,net=nu
   const rimExcluded=world.lighting?.rim?.excludedMeshes;
   if(Array.isArray(rimExcluded)&&!rimExcluded.includes(mesh))rimExcluded.push(mesh);
  }
- if(net&&config.vistaGround)stripFloor(world.ground);
+ // (cut into squares it is drawn only where the lens looks: ground-squares.js)
+ if(net&&config.vistaGround&&!world.ground?.[RUNS])stripFloor(world.ground);
  return true;
 }

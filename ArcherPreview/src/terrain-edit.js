@@ -1,4 +1,5 @@
 import {VertexBuffer,VertexData} from '@babylonjs/core';
+import {RUNS} from './ground-squares.js';
 
 // Each rectangle is stored in map coordinates; blending keeps its rim continuous.
 export function buildEditedTerrain(terrain,baseHeights,patches=[]){
@@ -23,6 +24,6 @@ export function publishEditedTerrain(world,terrain){
  if(!positions||positions.length<terrain.heights.length*3||!indices)throw Error('지형 메시를 편집할 수 없습니다.');
  for(let i=0;i<terrain.heights.length;i++)positions[i*3+1]=terrain.heights[i];
  const normals=new Float32Array(positions.length);VertexData.ComputeNormals(positions,indices,normals);
- mesh.setVerticesData(VertexBuffer.PositionKind,positions,false);mesh.setVerticesData(VertexBuffer.NormalKind,normals,false);mesh.refreshBoundingInfo();
+ mesh.setVerticesData(VertexBuffer.PositionKind,positions,false);mesh.setVerticesData(VertexBuffer.NormalKind,normals,false);mesh.refreshBoundingInfo();mesh[RUNS]?.measure();
  world.terrain.heights.set(terrain.heights);
 }
