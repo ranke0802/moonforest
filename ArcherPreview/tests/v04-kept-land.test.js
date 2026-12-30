@@ -2,7 +2,7 @@
 // kept only who moves and what is clear is drawn, each with the very numbers of the usual picture; the land itself is drawn anew, with the same numbers, as soon as anything of it or the lens has changed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PostProcess,Constants,Matrix,MeshBuilder,StandardMaterial} from '@babylonjs/core';
+import {PostProcess,Constants,Matrix,MeshBuilder,ShaderMaterial,StandardMaterial} from '@babylonjs/core';
 import {createYard} from './helpers/ledger-village.js';
 import {attachTiles} from './helpers/tile-chip.js';
 // The short way of drawing (draw-lane.js), as the game has it (main.js).
@@ -204,6 +204,65 @@ test('on the way (a trial, ?reuse=2): one strip is drawn anew in every picture, 
  camera.target.x+=30;const m=since(COUNTS);const cut=into(usual(),main);assert.deepEqual([m().carried,m().strip],[1,1]);assert.equal(cut.filter(isCopy).length,1);assert.equal(cut.some(isCarry),false);
  camera.target.copyFrom(home);for(let i=0;i<30;i++){kept.update(1/60);draw();}assert.equal(kept.resting,true);const q=since(COUNTS);for(let i=0;i<9;i++){kept.update(1/60);draw();}assert.deepEqual([q().strip,q().carried,q().straight,q().plain],[9,0,0,0]);
  kept.walking=false;kept.strips=1;draw();rest();
+});
+
+// A thing painted by a shader of its own: `at` puts it somewhere else than its matrix says.
+const painted=(name,paint=name,metadata=null)=>{
+ const mesh=MeshBuilder.CreateBox(name,{size:.3},scene),m=new ShaderMaterial(paint,scene,{vertexSource:'precision highp float;attribute vec3 position;uniform mat4 world;uniform mat4 viewProjection;uniform vec3 at;void main(){gl_Position=viewProjection*(world*vec4(position+at,1.));}',fragmentSource:'precision highp float;void main(){gl_FragColor=vec4(1.);}'},{attributes:['position'],uniforms:['world','viewProjection','at']});
+ mesh.material=m;mesh.metadata=metadata;mesh.alwaysSelectAsActiveMesh=true;m.setVector3('at',{x:0,y:1,z:0,asArray:()=>[0,1,0]});return mesh;
+};
+
+test('what is moved by the numbers of its own shader is never land, although its matrix stands still (the fur and the brooch of her cape); the grass and the hull of a thing that is nobody\'s are',()=>{
+ kept.on=true;kept.strips=1;rest();const before=counts.parts,fur=painted('fur','fur',{characterStyleGroup:'player'}),card=painted('card'),grass=painted('look-meadow-9','look-meadow'),hull=painted('hull','ink',{moonforestOutline:true});draw();rest();
+ assert.equal(counts.parts,before+2,'grass and hull');
+ // the picture in which the land is not drawn at all: who is drawn anew, and with which numbers
+ const at=of=>{let n=0;const add=mesh=>{const o=mesh.onBeforeDrawObservable.add(()=>n++);return ()=>{mesh.onBeforeDrawObservable.remove(o);return n;};};return add(of);};
+ kept.update(KEPT.every);draw();const heard=[fur,card,grass,hull].map(at),n=since();draw();assert.deepEqual([n().kept,n().drawn],[1,0]);assert.deepEqual(heard.map(f=>f()),[1,1,0,0]);
+ for(const mesh of [fur,card,grass,hull]){mesh.material.dispose();mesh.dispose();}draw();rest();
+});
+
+// (kept-whose.js; the real things of real people: v04-kept-worn.test.js)
+test('whatever is somebody\'s is never land, however still it stands: by his mark, his bones, a joint above it, or on the node that carries him; what is nobody\'s is, also when it is painted as people are (the inn\'s sign)',()=>{
+ kept.on=true;kept.strips=1;rest();const before=counts.parts,{root,joints}=yard.crowd[0],paint=new StandardMaterial('worn paint',scene),made=[],thing=(name,parent=null,metadata=null)=>{const m=MeshBuilder.CreateBox(name,{size:.2},scene);m.material=paint;m.parent=parent;m.metadata=metadata;m.alwaysSelectAsActiveMesh=true;if(!parent)m.position.set(0,1,0);made.push(m);return m;};
+ const sword=thing('sword',joints[7]),saddle=thing('saddle',root),cape=thing('cape',null,{characterStyleGroup:'player'}),buckle=thing('buckle',cape),stone=thing('stone',null,{characterStyleGroup:'npc'}),moss=thing('moss',stone);
+ const calls=made.map(()=>0);made.forEach((m,i)=>m.onBeforeDrawObservable.add(()=>calls[i]++));const drawn=()=>{calls.fill(0);const n=since();draw();return [n().kept,n().drawn,...calls];};
+ draw();rest();assert.equal(counts.parts,before+2,'stone and moss');kept.update(KEPT.every);draw();assert.deepEqual(drawn(),[1,0,1,1,1,1,0,0],'the land is not drawn, and all that is his is');
+ // taken up: his in that very picture, and he may stand as still as he likes; put down again: land after a while, not before
+ stone.parent=joints[9];assert.deepEqual(drawn().slice(1),[1,1,1,1,1,1,1],'the land without it');rest();kept.update(KEPT.every);draw();assert.deepEqual(drawn(),[1,0,1,1,1,1,1,1]);
+ stone.parent=null;stone.position.set(1,1,0);for(let i=0;i<4;i++)draw();assert.deepEqual(drawn(),[1,0,1,1,1,1,1,1]);for(let i=0;i<KEPT.still+2;i++)draw();rest();kept.update(KEPT.every);draw();assert.deepEqual(drawn(),[1,0,1,1,1,1,0,0]);
+ // marked after it was seen: from then on
+ stone.metadata={characterStyleGroup:'boss'};draw();rest();kept.update(KEPT.every);draw();assert.deepEqual(drawn(),[1,0,1,1,1,1,1,1]);
+ for(const m of made.reverse())m.dispose();paint.dispose();draw();rest();
+});
+
+test('her collar lies where she is: she shifts while the lens rests, and every picture has it once, with the numbers of that very picture and in no strip',()=>{
+ kept.on=true;kept.strips=3;for(let i=0;i<KEPT.calm+6;i++){kept.update(1/60);draw();}const fur=painted('collar','collar',{characterStyleGroup:'player'}),brooch=painted('brooch');draw();rest();let x=0;const main=mainOf(usual());
+ for(let i=0;i<12;i++){
+  x+=.01;for(const m of [fur,brooch])m.material.setVector3('at',{x,y:1,z:0,asArray:()=>[x,1,0]});kept.update(1/60);const n=since([...NAMES,'strip']),events=usual().filter(e=>DRAWS.test(e.kind)&&/uniform at"/.test(words(e)));
+  assert.deepEqual([n().strip,n().plain],[1,0],'the lens rests');assert.equal(events.length,2);for(const e of events){assert.equal(e.target,main,'in the picture itself');assert.ok(Math.abs(parseFloat(String(JSON.parse(words(e))['uniform at']).split(',')[0].replace(/[^-\d.e]/g,''))-x)<1e-5,'where she is now: '+JSON.parse(words(e))['uniform at']+' for '+x);}
+ }
+ for(const m of [fur,brooch]){m.material.dispose();m.dispose();}draw();kept.strips=1;draw();rest();
+});
+
+test('on the way: what becomes land is drawn over it as ever until every strip has it; a list of the land may be sent anew in every picture, a flock may not',()=>{
+ kept.on=true;kept.strips=3;kept.walking=true;const home=camera.target.clone(),step=(before=null)=>{before?.();camera.target.x+=.05;kept.update(1/60);};
+ const cart=MeshBuilder.CreateBox('late',{size:.5},scene);cart.material=new StandardMaterial('late paint',scene);cart.alwaysSelectAsActiveMesh=true;cart.position.set(0,1,0);let calls=0;const heard=cart.onBeforeDrawObservable.add(()=>calls++);
+ for(let i=0;i<8;i++){step(()=>{cart.position.y+=.01;});draw();}
+ // it moves: nobody keeps it, it is drawn once a picture
+ calls=0;step(()=>{cart.position.y+=.01;});draw();assert.equal(calls,1);
+ // it stands: still people until it has stood for a while; then it is land. In the first pictures it is in the strip that is drawn now, in the gaps of the others, and once more as ever; as soon as all three have it only the strip and the gaps
+ const seen_=[];for(let i=0;i<KEPT.still+6;i++){calls=0;step();draw();seen_.push(calls);}
+ const first=seen_.findIndex(n=>n>1);assert.ok(first>=KEPT.still-2,'land after '+first+' pictures: '+seen_.join());const most=Math.max(...seen_);
+ assert.equal(seen_[first],most);assert.equal(seen_[first+1],most,'the second strip does not have it yet');assert.ok(seen_.slice(first+2).every(n=>n<most),seen_.join());
+ cart.onBeforeDrawObservable.remove(heard);cart.material.dispose();cart.dispose();
+ // sent in every picture: grass stays land, a flock is none from the first stroke on
+ const rows=()=>{const r=new Float32Array(32);for(let k=0;k<2;k++)Matrix.Translation(k,2,0).copyToArray(r,k*16);return r;},list=(name,r=rows())=>{const m=MeshBuilder.CreateBox(name,{size:.2},scene);m.material=yard.floor.material;m.thinInstanceSetBuffer('matrix',r,16,false);return m;},leaves=list('look-trees-leaves'),flock=list('flock');
+ // (land is drawn into the strip and once more where the others are open; who flies once)
+ const told=new Map([[leaves,0],[flock,0]]);for(const m of told.keys()){m.alwaysSelectAsActiveMesh=true;m.onBeforeDrawObservable.add(()=>told.set(m,told.get(m)+1));}
+ const drawn=before=>{for(const m of told.keys())told.set(m,0);step(before);draw();return [told.get(leaves),told.get(flock)];};for(let i=0;i<4;i++)drawn();assert.deepEqual(drawn(),[2,2]);
+ for(let i=0;i<KEPT.stir*2;i++)assert.equal(drawn(()=>leaves.thinInstanceBufferUpdated('matrix'))[0],2,'grass is land however often it is chosen anew: '+i);
+ assert.deepEqual(drawn(()=>flock.thinInstanceBufferUpdated('matrix')),[2,1],'the flock flies: from the first stroke on');leaves.dispose();flock.dispose();
+ camera.target.copyFrom(home);kept.walking=false;kept.strips=1;draw();rest();
 });
 
 test('it works in the picture of a last pass as well, without a target of its own',()=>{
