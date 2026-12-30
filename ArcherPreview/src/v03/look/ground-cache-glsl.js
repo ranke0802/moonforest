@@ -4,12 +4,12 @@
 //   - road, leaves, bank, rock, snow, rain, prints: each only where it lies; of two copies of a paint the second only where they meet (lgTwo); no turf or earth where pebbles cover it
 //   - colours are counted in half floats (mediump): twice as many of them in the time of one, on a phone
 // Counted on the real plains, both programs side by side: 1,380 -> 511 sums a dot on the road, 1,340 -> 360 in the meadow, 1,886 -> 812 in snow; in groups of 128 dots, as a chip works, 1,427 -> 610, 1,365 -> 396, 1,961 -> 972. Readings of pictures (in the
-// phone's 810 x 1463): 24 -> 19, 18 -> 14, at the stream 24 -> 16. COUNTED, not timed: no phone and no graphics chip had measured it when this was written (19:40); a graphics library on the processor, which goes through every branch always, takes as long for
-// the one as for the other.
+// phone's 810 x 1463): 24 -> 19, 18 -> 14, at the stream 24 -> 16. COUNTED. What it is worth on a chip is much less: the author's RTX 4060
+// (19:42, the ground alone, 3200 x 1800) takes 2.08 ms for 2.48 on the road, 2.01 for 2.16 straight down, 1.66 for 2.06 far off, a fifth to a fourteenth less. So the sums were not what cost there; what does is not known yet. No phone has measured it.
 // The pictures: fourteen situations (road, feet, flat look, meadow, slope, stream, rain, snow, a dusting, evening, night, prints, a tree gone) are .1 to .5 of 255 apart on the average, 99 dots of 100 no more than 6. Where a chip takes the size of a reading from
 // neighbouring dots the full program has thin lines at the seams of its two copies (lgTap); this one has none, and there the two are up to 1.4 apart. ?ground-cache=0 has the full program.
 // Why no kept picture of the ground: the paint has 213 dots a metre, a dot of the phone at her feet covers three millimetres and thirty on a hill sixty metres off. A map round her that is sharp enough for that has 300 MB; one of 16 MB was built and measured:
-// good near by, but it blurred every hill, and the reads it saved were not what cost.
+// good near by, but it blurred every hill (1.2 to 1.7 of 255 on the average, single dots 146). That is the reason, not its speed: how much its fewer reads would have saved on a chip was never timed.
 // Whoever changes something in GROUND_BODY (ground-glsl.js) has to change it here as well, and then write down FULL anew (tests/v04-look-ground-lean.test.js says so and gives the new number).
 import {ROWS} from './ground-colours.js';
 import {GONE,MEADOW} from './ground-glsl.js';

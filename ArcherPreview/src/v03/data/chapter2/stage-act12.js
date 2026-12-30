@@ -9,7 +9,7 @@ export const ACT12_SETS=Object.freeze({
  // Everybody sits or stands toward the open front, and the lens is out there with the daylight; the clinic's wall stands close by on Jena's side, so the near pictures of her side are taken past it.
  cots:Object.freeze({at:{x:-6.96,z:-10.1},yaw:deg(0),out:deg(8),side:-1,needs:'ward',clear:7,play:'act12-cots',people:{a:[.64,-.84,0],b:[-.64,-.84,0],e:[1.56,-.38,-68],n:[-1.70,-.46,68]},pose:{a:'cotSit',b:'cotSit'},look:{a:'e',b:'e',e:'a',n:'e'},cams:{
   // Whoever is in a picture is whole in it, or out of it (main, 2026-12-30).
-  /* past the clinic's corner post, all four of them free */wide:{eye:[1.45,2.10,1.42],aim:[.10,-.50,1.00],fov:.68,drift:.02},
+  /* past the clinic's corner post, all four of them free */wide:{eye:[1.45,2.10,1.42],aim:[.21,-.56,.94],fov:.68,drift:.02},
   a:{eye:[.16,2.00,1.28],aim:[.50,-.84,1.12],drift:.02},ea:{eye:[-.20,1.70,1.36],aim:[1.10,-.60,1.16],drift:.02,fov:.56},b:{eye:[-.42,1.62,1.24],aim:[-.05,-.84,1.17],drift:.02,fov:.56},ab:{eye:[0,1.18,1.20],aim:[0,-.84,1.20],drift:.02,fov:.56},
   e:{eye:[1.16,1.38,1.46],aim:[1.56,-.38,1.34],drift:.02},e2:{eye:[.42,.86,1.42],aim:[1.54,-.38,1.32],drift:.02},n:{eye:[-.11,1.16,1.46],aim:[-1.19,-.55,1.26],drift:.02}}}),
  // The afternoon of her first day there (E22/eased): the boy sleeps in his bed (as in stage.js cot), three more in theirs, under their quilts. row: all of it from outside, she at the foot of the second bed; sun: from the back of the
@@ -24,6 +24,11 @@ export const ACT12_SETS=Object.freeze({
   stool:Object.freeze([1.13,.62,20]),lamp:Object.freeze([-.40,-.62,35,.80]),rope:up(0,-.59),cams:{
   tower:{eye:over(.86,-3.70,2.06),aim:over(-.20,.30,1.30),drift:.01},tower2:{eye:over(.86,-3.70,2.06),aim:over(-.20,.30,1.30),drift:.01},
   door:{eye:[3.05,.10,1.22],aim:[1.02,.52,.98],drift:.02},/* she and the open front, and through it, at the far end of the village, the tower and the gate with the trees behind it */empty:{eye:[1.35,-2.15,1.24],aim:[1.87,.80,1.06],drift:.012}}}),
+ // Her first night there (E22/bell): on that stool with her linen as the bell sounds once for the first time; she is on her feet at once, and Jena, come in at the open front, has her sit down again.
+ // Until 2026-12-30 she stood before the house through all of it, and was told to sit.
+ firstBell:Object.freeze({at:{x:CLINIC.x,z:CLINIC.z},yaw:deg(0),out:deg(97),side:1,needs:'clinic',clear:7,play:'act12-days',first:true,people:{e:[1.18,.62,90],n:[2.05,-.62,-37]},pose:{e:'windLinen'},look:{e:'down',n:'e'},
+  stool:Object.freeze([1.13,.62,20]),lamp:Object.freeze([-.40,-.62,35,.80]),cams:{
+  wide:{eye:[3.70,1.60,1.42],aim:[1.54,0,.86],fov:.84,drift:.03},up:{eye:[2.92,.70,1.50],aim:[1.52,.60,1.42],drift:.02},n:{eye:[.95,.35,1.46],aim:[1.98,-.58,1.36],drift:.02},e:{eye:[2.42,.14,1.16],aim:[1.22,.60,1.08],drift:.02}}}),
  // The night over the miller's child (E25/wake) and the morning after it, in the clinic, whose open front looks east: the child in the bed by the free wall, she between the two beds, a lamp on
  // the table between them; later she on the stool, and he at the wall by the opening. m: one of Baltan's pupils lies there for the miller's youngest, whom nobody has seen: his hair and the quilt.
  fever:Object.freeze({at:{x:CLINIC.x,z:CLINIC.z},yaw:deg(0),out:deg(97),side:1,needs:'clinic',clear:7,play:'act12-vigil',people:{e:[.22,-.42,-62,.045],j:[1.98,1.02,-126,.045],m:[-.42,.33,90,.66],/* whose child he is to look after; in the night's picture she is beside it */i:[-1.55,1.95,150,.045]},pose:{e:'nightBend',j:'stand',m:'abed'},look:{e:'down',j:'e',m:'down'},

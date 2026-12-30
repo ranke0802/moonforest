@@ -1,6 +1,8 @@
 // The days between the ward and his splinter (stage-act12.js `days`): evening after evening he rings the bell once, the road of blossoms behind him; down in the clinic she stops what she is doing
 // and looks at the open front, and nobody stands there. The hours run between two evenings and the trees turn from bloom to green while one looks (stage.season(): v03/look trees-draw.js).
 //
+// The set `firstBell` is the evening before all of these, in the same place: the first time she hears it.
+//
 // Made here: her stool, the linen in her hands, the lamp on the little table with its light. Four draws, gone with the picture.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {ease,softLights,solids} from './act4a-parts.js';
@@ -19,7 +21,7 @@ export const ROPE=Object.freeze({hand:1.42,before:.103,aside:.040});
 // her fingertips, lies on her skirt and falls over her knee (all of it measured on her as she sits: tests/v04-stage-act12.test.js).
 export const LAP=Object.freeze([.034,.092]),DOWN=Object.freeze([[-.003,.0262],[-.060,.0275],[-.120,.029],[-.180,.033],[-.215,.042],[-.234,.058],[-.246,.082],[-.256,.108],[-.260,.138],[-.271,.165],[-.297,.188],[-.342,.199],[-.400,.201],[-.470,.198]]);
 // Her work: the hands go down by turns, so many radians, so many times a second; when the bell sounds in the shot `door`, when she stops and looks up, until when.
-const WORK=Object.freeze({dip:.13,beat:.9,bell:.8,stop:1.15,until:4.6});
+const WORK=Object.freeze({dip:.13,beat:.9,bell:.8,stop:1.15,until:4.6}),FIRST=.55;
 const LAMP=Object.freeze([1,.70,.36]),WARM=Object.freeze([1,.58,.26]);
 export default function make(stage){
  const scene=stage.scene,hand={right:new Vector3()},axis=new Vector3(),at=new Vector3(),lap=new Vector3(),over=new Quaternion();
@@ -66,6 +68,8 @@ export default function make(stage){
   },
   update(dt){
    time+=dt;const cam=stage.cam,t=stage.age,she=her();
+   // The first of all these evenings (`firstBell`, act1.js c2-bell-first): she looks up from her linen as it sounds. Whatever else she does there her cues say.
+   if(stage.set.first){if(she&&cam==='wide'&&!rung&&t>=FIRST){rung=true;she.look='out';}wind+=((she?.look==='down'?1:0)-wind)*Math.min(1,dt*6);wound+=dt*WORK.beat*Math.PI*2*wind;return;}
    if(cam==='tower'){if(!pulled&&t>=DAYS.first){pulled=1;ring();}}
    else if(cam==='tower2'){hours(t);if(!turned&&t>=DAYS.turn){turned=true;stage.season('green');}while(pulled<DAYS.pulls.length&&t>=DAYS.pulls[pulled]){pulled++;ring();}present(t);}
    if(toll>=0){toll+=dt;if(!struck&&toll>=PULL.strike){struck=true;stage.sound('bell');}if(toll>PULL.over)toll=-1;hang(swung(toll));}
@@ -87,7 +91,8 @@ export default function make(stage){
    const she=her(),one=his();
    if(one?.body?.ready&&stage.cam==='tower2'&&!here)one.body.show(false);
    const L=she?.rig?.find('mixamorig:LeftHand'),R=she?.rig?.find('mixamorig:RightHand');
-   if(L&&R){lap.copyFrom(L.absolutePosition).addInPlace(R.absolutePosition).scaleInPlace(.5);const s=Math.sin(she.yaw),c=Math.cos(she.yaw);linen.mesh.position.set(lap.x+s*LAP[1],lap.y+LAP[0],lap.z+c*LAP[1]);linen.mesh.rotation.set(0,she.yaw,0);dip(L,s,c,0);dip(R,s,c,Math.PI);}
+   /* on her feet she has laid it aside */if(linen.mesh.isEnabled(false)!==(she?.pose==='windLinen'))linen.mesh.setEnabled(she?.pose==='windLinen');
+   if(L&&R&&she.pose==='windLinen'){lap.copyFrom(L.absolutePosition).addInPlace(R.absolutePosition).scaleInPlace(.5);const s=Math.sin(she.yaw),c=Math.cos(she.yaw);linen.mesh.position.set(lap.x+s*LAP[1],lap.y+LAP[0],lap.z+c*LAP[1]);linen.mesh.rotation.set(0,she.yaw,0);dip(L,s,c,0);dip(R,s,c,Math.PI);}
    const flick=1+.045*Math.sin(time*11)+.03*Math.sin(time*17.3+1),night=.75;
    glow.spot(0,at.x,at.y+.012,at.z,.016,.030,[1,.90,.62],1.0*flick);glow.spot(1,at.x,at.y+.02,at.z,.16,.16,LAMP,.42*flick);glow.spot(2,at.x,at.y+.05,at.z,.95,.80,WARM,.17*flick*night);glow.pool(3,at.x+.5,stage.height(at.x,at.z)+.06,at.z+.4,0,1.5,1.5,WARM,.16*flick*night);glow.sheet(4,at.x-1.28,at.y+.55,at.z,Math.PI/2,1.5,1.0,WARM,.15*flick*night);glow.send();
   },
