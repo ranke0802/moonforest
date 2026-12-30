@@ -23,6 +23,9 @@ export const forgetCloak=()=>{chosen=null;};
 
 // How strongly the wind of the land (look/sky-light.js: 0..1 a gust) goes into the black cape, metres a second: still air, a full gust; under a roof of rock.
 export const AIR=Object.freeze({calm:.24,gust:1.5,cave:.10});
+// The purple cloth has wind by the names of cape-cloth-sim.js. On the comparison page it hangs in the light air of the village, and that is how it hangs on every map: with the wind that the old cape has on the
+// plains it stood away from a woman who only stands there. Rain brings more, still no storm.
+const CALM=CAPE_WIND_PRESETS.village,WINDS=Object.freeze({cave:CAPE_WIND_PRESETS.cave,clear:CALM,rain:Object.freeze({...CALM,windSpeed:1.7,gustiness:.42,flutterBoost:1.0})});
 // The black cape has shaders of its own, whose colours are meant as they are seen. The light of the hour (character-air.js) and the mist of the map are laid on them as on everybody's paint.
 const AIRY=`uniform vec4 characterAir;uniform vec4 fogNow;vec3 airy(vec3 c){vec3 l=pow(max(c,vec3(0.)),vec3(2.2));l=mix(vec3(dot(l,vec3(.2126,.7152,.0722))),l,characterAir.w)*characterAir.rgb;return pow(mix(l,fogNow.rgb,fogNow.a),vec3(1./2.2));}
 `;
@@ -39,9 +42,9 @@ export function createCloak({scene,world=null,rika,shadows=null,sheath=()=>null,
   o.wx=x/l*v;o.wy=.05*v;o.wz=z/l*v;};
  const heavy=()=>scene.metadata?.wetSwing?.(rika.record.encounter.asset.skeletons?.[0])??1;
  function weather(sim){
-  const state=scene.metadata?.v03Remaster,map=world?.mapId??state?.mapId??'',id=map==='witch-cave'?'cave':(state?.weatherMode==='rain'||(state?.rainIntensity??0)>.25)?'plains-rain':map==='village'?'village':'plains-clear',h=heavy();
-  if(id===air.id&&Math.abs(h-air.heavy)<.03)return;air.id=id;air.heavy=h;const p=CAPE_WIND_PRESETS[id];sim.setEnvironment({...p,windSpeed:p.windSpeed*h,flutterBoost:p.flutterBoost*h});
- }
+  const state=scene.metadata?.v03Remaster,map=world?.mapId??state?.mapId??'',id=map==='witch-cave'?'cave':state?.weatherMode==='rain'||(state?.rainIntensity??0)>.25?'rain':'clear',h=heavy();
+  if(id===air.id&&Math.abs(h-air.heavy)<.03)return;air.id=id;air.heavy=h;const p=WINDS[id];sim.setEnvironment({...p,windSpeed:p.windSpeed*h,flutterBoost:p.flutterBoost*h});
+  }
  // ---- hour, weather, mist and rain on the black cape's paint: numbers of its four materials, written in place
  const tones=new Map(),from=new Vector3(),lin=v=>Math.pow(Math.max(0,v),2.2),paint={
   text(name,vertex,fragment){const [v,f]=rain?.text(name,vertex,fragment)??[vertex,fragment];return [v,airText(f)];},

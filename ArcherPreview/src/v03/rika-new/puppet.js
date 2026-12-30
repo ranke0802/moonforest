@@ -5,7 +5,7 @@
 //  body: what her movements ask for (sync.mjs puts these in place of lookups by name): {actor, saddle, sword, anchor, harness, skeleton, run, ground, shield0…}
 // Lifetime: the new body's. No observers, no drawing; its nodes are not in the scene's lists.
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
-import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {HILTS} from '../../longsword-review/sword-arms.js';
 import {quickMatrices} from './quick.js';
 
@@ -32,8 +32,8 @@ export function createPuppet({scene,container,actor,carrier=null,grow=1}){
  const body={actor:root,saddle,sword:null,anchor:null,harness:null,skeleton:{bones},run:null,ground:0},asset={skeletons:[body.skeleton],transformNodes:[...line,...fixed,...pairs.map(p=>p.to)],meshes:[]};
  quickMatrices(asset.transformNodes);
  // ---- what she carries: the game's own nodes
- const things=[],sockets=[],NONE=[],thing=n=>({n,up:null,at:null,p:new Vector3(),q:new Quaternion(),e:new Vector3(),eq:new Quaternion(),euler:false,s:new Vector3(1,1,1),shown:null,sp:new Vector3(),sq:new Quaternion(),ss:new Vector3(1,1,1),worn:false});
- let held=0;const named=(k,n)=>{if((body[k]??null)===n)return;const i=things.findIndex(t=>t.k===k);if(i>=0)things.splice(i,1);body[k]=n;if(n)things.push(Object.assign(thing(n),{k}));};
+ const things=[],sockets=[],NONE=[],thing=n=>({n,up:null,at:null,p:new Vector3(),q:new Quaternion(),e:new Vector3(),eq:new Quaternion(),euler:false,s:new Vector3(1,1,1),shown:null,world:new Matrix(),worn:false});
+ const up=new Matrix(),own=new Matrix();let held=0;const named=(k,n)=>{if((body[k]??null)===n)return;const i=things.findIndex(t=>t.k===k);if(i>=0)things.splice(i,1);body[k]=n;if(n)things.push(Object.assign(thing(n),{k}));};
  // Where a thing hangs, on the copy: a joint, or a socket on one (a shield on her back), which gets its copy when it is first used. null: it goes with something she carries (the blade in its sheath), or it is not on her.
  function hook(from){
   if(!from)return null;const had=twins.get(from);if(had)return had;for(let n=from;n&&n!==hang;n=n.parent)if(things.some(t=>t.n===n))return null;
@@ -61,10 +61,11 @@ export function createPuppet({scene,container,actor,carrier=null,grow=1}){
   wear(again=false){
    for(const o of things){const {n}=o;if(o.worn||n.isDisposed?.()||!n.isEnabled(false))continue;const to=again?o.shown:hook(n.parent);if(again?!to||o.at!==n.parent:!to){if(!again)o.shown=null;continue;}/* (the blade in its sheath goes with the sheath) */
     o.worn=true;o.up=o.at=n.parent;o.p.copyFrom(n.position);o.s.copyFrom(n.scaling);o.euler=!n.rotationQuaternion;if(o.euler){o.e.copyFrom(n.rotation);Quaternion.FromEulerAnglesToRef(o.e.x,o.e.y,o.e.z,o.eq);n.rotationQuaternion=o.eq;}else o.q.copyFrom(n.rotationQuaternion);
-    n.parent=to;if(again){n.position.copyFrom(o.sp);n.rotationQuaternion.copyFrom(o.sq);n.scaling.copyFrom(o.ss);}n.markAsDirty();}
+    n.parent=to;if(again){to.computeWorldMatrix(true).invertToRef(up);o.world.multiplyToRef(up,own);own.decompose(n.scaling,n.rotationQuaternion,n.position);}n.markAsDirty();}
   },
-  // How they are shown right now, for a picture drawn once more; before anything of it is taken back.
-  remember(){for(const o of things)if(o.worn){const {n}=o;o.shown=n.parent;o.sp.copyFrom(n.position);o.sq.copyFrom(n.rotationQuaternion);o.ss.copyFrom(n.scaling);}},
+  // Where in the world they are shown right now, for a picture drawn once more; before anything of it is taken back: what they hang on goes back too (arms on their way out of a guard, hips led by her clip), and
+  // a sword that only kept its place on that hand then stood 15 cm beside hers in every paused picture.
+  remember(){for(const o of things)if(o.worn){const {n}=o;o.shown=n.parent;o.world.copyFrom(n.computeWorldMatrix(true));}},
   give(){
    for(let i=0;i<pairs.length;i++)pairs[i].from.computeWorldMatrix();// (as the drawn skin of the old body would have asked them: what the game reads between two frames is the same)
    for(const o of things){if(!o.worn)continue;o.worn=false;const {n}=o;if(n.isDisposed?.())continue;n.parent=o.up;n.position.copyFrom(o.p);if(o.euler){n.rotationQuaternion=null;n.rotation.copyFrom(o.e);}else n.rotationQuaternion.copyFrom(o.q);n.scaling.copyFrom(o.s);n.markAsDirty();n.computeWorldMatrix();}

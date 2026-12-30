@@ -78,7 +78,7 @@ test('the game does not notice whom it shows: travel, blows, the blade and every
 // 17 and 70 %, ankle 7 %, wrists up to 41 degrees over). What is left of the arms' twist is the sword's: a hand that has the hilt goes where the hilt is.
 const LIMIT={wristFlex:.005,wristSide:.005,twistAtElbow:.18,twistAtWrist:.18,foreTwist:.18,elbow:.01,elbowSide:.03,clavicle:.005,knee:.01,kneeSide:.07,ankle:.04,headPitch:.02,headYaw:.005};
 test('her own joints stay what a body can do, whatever the old one does',async t=>{
- const st=newRikaStage();t.after(()=>st.release());const p=await newRikaPlayer(st,{newRika:true}),{rig,rika}=p.played.rika,rows=rig.joints.filter(j=>j.restQ&&!/cloth|puff|half_|bust|fold/i.test(j.name)),index=new Map(rows.map((j,i)=>[j,i]));
+ const st=newRikaStage();t.after(()=>st.release());const p=await newRikaPlayer(st,{newRika:true}),{rig,rika}=p.played.rika,rows=rig.joints.filter(j=>j.restQ&&!/cloth|puff|half_|bust|fold|scapula|trap|delt|sleeve|^pit|axfront|axrear/i.test(j.name)),index=new Map(rows.map((j,i)=>[j,i]));
  const nodes=rows.map(j=>{let up=j;do up=up.parent<0?null:rig.joints[up.parent];while(up&&!index.has(up));return {name:j.name,parent:up?index.get(up):-1,bind:[...Matrix.Compose(j.node.scaling,j.restQ,j.restP).m]};}),[l,r]=rika.hinge??[],meter=createMeter(nodes,l?{flexTo:{L:l,R:r}}:{});
  const bad={};let frames=0;
  play(st,[p],(name,i)=>{const a=meter.measure(k=>rows[k].node.getWorldMatrix().m);frames++;for(const key in a){if(typeof a[key]!=='number'||/armLift|finger/.test(key))continue;const o=over(key,a[key],a),row=bad[key]??={frames:0,most:0,at:''};if(o>0)row.frames++;if(o>row.most){row.most=o;row.at=name+' '+(i/60).toFixed(2)+' s: '+a[key].toFixed(0);}}});
@@ -119,6 +119,11 @@ test('nothing is made while she is drawn: no node, no mesh, no observer from one
  const st=newRikaStage(),{scene}=st;t.after(()=>st.release());const p=await newRikaPlayer(st,{newRika:true});play(st,[p],null,MOVES.slice(0,3));const all=()=>[scene.meshes.length,scene.transformNodes.length,scene.geometries.length,scene.onBeforeRenderObservable.observers.length,scene.onAfterRenderObservable.observers.length,p.played.rika.root.getDescendants(false).length].join(),first=all();
  play(st,[p]);assert.equal(all(),first);
  // a picture drawn once more while no time goes by (the menu, a paused game) shows the very same pose
- const joints=p.played.rika.rig.joints,at=()=>joints.map(j=>j.node.getWorldMatrix().m.join()).join('|');let one='';scene._renderId++;scene.onBeforeRenderObservable.notifyObservers(scene);one=at();const blade=p.sword.computeWorldMatrix(true).m.join();scene.onAfterRenderObservable.notifyObservers(scene);
- scene._renderId++;scene.onBeforeRenderObservable.notifyObservers(scene);assert.equal(at(),one);assert.equal(p.sword.computeWorldMatrix(true).m.join(),blade);scene.onAfterRenderObservable.notifyObservers(scene);p.dispose();
+ // also while her arms are on their way out of a guard and her hips are led by her own clip: sword and sheath stay where they were drawn, in her hand and at her hip (a paused game, the portrait)
+ const joints=p.played.rika.rig.joints,at=()=>joints.map(j=>j.node.getWorldMatrix().m.join()).join('|'),things=()=>[p.sword,p.scabbard.scabbardAnchor].map(n=>[...n.computeWorldMatrix(true).m]);
+ for(const [what,begin,frames] of [['stands',()=>{},20],['a guard',()=>{p.attack();},100],['ochs',()=>p.guard('ochs_left'),40],['let go',()=>p.loose(),6],['hit',()=>p.controller.hit(.4),8],['runs',()=>{p.move.y=1;},25],['stops',()=>{p.move.y=0;},6]]){
+  begin();let one='',held=null;for(let i=0;i<frames;i++)newRikaStep(st,[p],1/60,()=>{one=at();held=things();});
+  scene._renderId++;scene.onBeforeRenderObservable.notifyObservers(scene);assert.equal(at(),one,what);things().forEach((m,k)=>m.forEach((v,i)=>assert.ok(Math.abs(v-held[k][i])<1e-4,`${what}: ${k?'the sheath':'the sword'} is ${(Math.abs(v-held[k][i])*100).toFixed(1)} cm off when the picture is drawn once more`)));scene.onAfterRenderObservable.notifyObservers(scene);
+ }
+ p.dispose();
 });

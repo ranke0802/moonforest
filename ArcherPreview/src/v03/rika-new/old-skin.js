@@ -12,7 +12,7 @@ export const UNSEEN_FILES=new Set([
  '58a5814d3bd08cf33bb8c9888449066b174e51a7b65d21ee1bbad584804e6e78.ktx2','e259e424d8ae852ea8ba5675814d527cdb0e3cd4dc8cf1e3239190c6fe1f7a7a.ktx2','b7d6956a679db16074dbbcc312b727c05d1fe1e75c3a41bcb8c9a35ea1614056.ktx2',
  '54a7c6d7143231e912d9869585b95944ea3552a8afbb99165117c03ae0ae870b.png','1d06085b255756b8bb19849c5b7146018531d9f8a9227bf95013f597b14aa8b1.png','81f6d4ac82baabd85c9ac4d537005ed4329bdbc910d864ca24b188df11963e6b.webp','6a7657a560d9b6eca305027374695367341e32e78d358ef6e99b1718c0d9e1b9.png',
 ]);
-const POINT='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mOor6//DwAFfgKAUyWnUQAAAABJRU5ErkJggg==',file=path=>String(path).split('/').at(-1);
+const POINT='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNoaGj4DwAFhAKAU5N0NgAAAABJRU5ErkJggg==',file=path=>String(path).split('/').at(-1);
 export const spare=config=>config?.resources?{...config,resources:config.resources.filter(path=>!UNSEEN_FILES.has(file(path)))}:config;
 // gltf: read already. -> how many pictures were taken out; nothing else in it is touched.
 export function bareGltf(gltf){

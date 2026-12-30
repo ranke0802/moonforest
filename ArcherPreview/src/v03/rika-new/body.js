@@ -71,8 +71,11 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
  own.push({name:'adapt',update(dt){state?.adapt?.(rig,dt,api);if(fade>0){const k=fade/FADE;memory.blend(k*k*(3-2*k));fade=Math.max(0,fade-dt);}}});
  // her soles where nothing of her own looks after them: once her collar bones lie as her arms want them, before elbows and wrists have their last word
  {const {girdle}=rika,lies=girdle?.update;if(lies)girdle.update=(dt,now)=>{lies.call(girdle,dt,now);const f=!plain&&state?.footing;if(!f)return;steps.ground=puppet.body.ground;steps.bears=f.bears;steps.holds=state.on??null;steps.own=!!f.own;steps.terrain=f.terrain??null;footing.update(dt,steps);};}
- // At ease her arms hang by themselves (page/src/hang.js) only where she stands of her own: a scene, the saddle, a seat put them where they belong.
- {const {hang}=rika,lies=hang?.update;if(lies)hang.update=(dt,on)=>lies.call(hang,dt,plain?NOBODY:on);}
+ // At ease her arms hang by themselves (page/src/hang.js) only where she stands of her own and does nothing: a scene, the saddle, a seat put them where they belong, and a cut that is still a clip of the fighter's
+ // (the page has only cuts from guard to guard) swings the free one.
+ {const {hang}=rika,lies=hang?.update;if(lies)hang.update=(dt,on)=>{const N=rika.now;lies.call(hang,dt,plain||!N||N.state!=='idle'||N.attackT!=null?NOBODY:on);};}
+ // A hand that passes through her skirt is led round it (page/src/hand-clear.js), after the arm limits. Where a scene has laid her hands they lie on the cloth because they are meant to: led off it the elbow bent sideways.
+ {const {clear}=rika,keeps=clear?.update;if(keeps)clear.update=(dt,free,still)=>keeps.call(clear,dt,plain?NOBODY:free,still);}
  const living=record.living,watch=living?.watch,set=living?.set;if(watch)living.watch=(at,...more)=>watch.call(living,look??at,...more);
  // at ease she looks about, eyes first, as the old one does (hero-life.js); while somebody talks with her she looks at him
  let looks=false;if(set)living.set=how=>{if(how&&looks)how.look=true;set.call(living,how);};

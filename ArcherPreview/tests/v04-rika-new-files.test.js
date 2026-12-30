@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {existsSync,readFileSync,readdirSync} from 'node:fs';
+import {crc32,inflateSync} from 'node:zlib';
 import {MeshoptDecoder} from 'meshoptimizer';
 import {ArcRotateCamera,NullEngine,Scene,Vector3} from '@babylonjs/core';
 import {readGlb} from '../scripts/cast-rig/hero-way.mjs';
@@ -27,7 +28,7 @@ test('every file is there under a name that carries its contents, and nothing el
  for(const [name,file] of Object.entries(LIST.files)){const data=readFileSync(at(name)),hash=createHash('sha256').update(data).digest('hex');assert.equal(data.length,file.bytes,name);assert.ok(file.file.includes('-'+hash.slice(0,8)+'.'),name+' is not what its name says');}
  assert.deepEqual(readdirSync(folder).sort(),Object.values(LIST.files).map(file=>file.file).sort());
  // Elena alone is 7.8 MB and her faces 1.7; the old Rika's own files 24.6 MB.
- assert.ok(files.weight()<6.4e6,'together '+files.weight());for(const need of ['rika.glb','moves.json','face-line.json','faces.ktx2','faces.json'])assert.ok(LIST.files[need],need);
+ assert.ok(files.weight()<6.4e6,'together '+files.weight());for(const need of ['rika.glb','moves.json','face-line.json','faces.ktx2','faces.json','cape.webp','fur-cape.json'])assert.ok(LIST.files[need],need);
 });
 
 test('the build puts every file of hers on the site, under the address her code asks for',()=>{
@@ -44,8 +45,8 @@ test('the model: meshopt and KTX2 as the others have them, two draws, weights th
   let light=0;for(let i=0;i<n;i++){const w=[0,1,2,3].map(k=>W[i*4+k]);const sum=w.reduce((a,b)=>a+b);if(Math.abs(sum-(sum>2?255:1))>1e-3)light++;for(let k=0;k<4;k++)assert.ok(J[i*4+k]<g.skins[0].joints.length);}
   assert.equal(light,0,'corners whose weights do not add up');for(let i=1;i<P.length;i+=3){hi=Math.max(hi,P[i]);lo=Math.min(lo,P[i]);}for(const i of I)assert.ok(i<n);assert.equal(N.length>=n*3&&U.length===n*2,true);
  }
- assert.ok(Math.abs(hi-1.6285)<.002&&Math.abs(lo)<.002,'from '+lo+' to '+hi);assert.ok(triangles>55e3&&triangles<58e3,'triangles '+triangles);
- const names=new Set(g.skins[0].joints.map(i=>g.nodes[i].name.replace('mixamorig:','')));for(const need of ['Hips','Spine2','Neck','Head','LeftHandThumb3','RightHandPinky3','cloth_sk0A','cloth_sk7B','bust_L','bust_R','cloth_puffL','half_foreR'])assert.ok(names.has(need),need);
+ assert.ok(Math.abs(hi-1.6285)<.002&&Math.abs(lo)<.002,'from '+lo+' to '+hi);/* page v18: head 29,989, body with shirt cloth and hands of eight rings 34,393 (before, one stiff piece: 56.8 thousand together); the old Rika's body and hair are 58 thousand */assert.ok(triangles>63e3&&triangles<66e3,'triangles '+triangles);
+ const names=new Set(g.skins[0].joints.map(i=>g.nodes[i].name.replace('mixamorig:','')));for(const need of ['Hips','Spine2','Neck','Head','LeftHandThumb3','RightHandPinky3','cloth_sk0A','cloth_sk7B','bust_L','bust_R','cloth_puffL','half_foreR','fold_L','scapulaL','trapR','deltL','sleeveR','pitL','axfrontR','axrearL','cloth_bl0','cloth_bl7','cloth_puffR7','cloth_colL','cloth_lace'])assert.ok(names.has(need),need);
  assert.deepEqual(g.animations.map(a=>a.name),['Idle_Stand']);
 });
 
@@ -122,6 +123,8 @@ test('when her head is turned her eyes go ahead of it, once, and never in a blow
  const slow=run(1.6,1.2);assert.ok(slow>.12&&slow<=EYES_FIRST.hold+.06,'eyes ahead for '+slow);assert.equal(run(9,.3),0,'a blow');assert.equal(run(.1,1),0,'hardly a turn');
 });
 
+// One png as a browser reads it: every piece with the sum it was written with, or it shows nothing (the grey point had a wrong one until 12-30 13:55: four errors in the console, four textures without a picture).
+function png(uri){const b=Buffer.from(uri.slice(uri.indexOf(',')+1),'base64'),parts={};for(let i=8;i<b.length;){const n=b.readUInt32BE(i),name=b.toString('latin1',i+4,i+8);assert.equal(crc32(b.subarray(i+4,i+8+n)),b.readUInt32BE(i+8+n),name+': its sum is wrong');parts[name]=b.subarray(i+8,i+8+n);i+=12+n;}return {wide:parts.IHDR.readUInt32BE(0),high:parts.IHDR.readUInt32BE(4),rows:[...inflateSync(parts.IDAT)]};}
 test('the old skin’s four pictures stay away while nobody sees it; meshes, bones, clips and every name are what they were',{skip:!existsSync(new URL('../public/assets/warrior-v3-mobile2k.json',import.meta.url))&&!process.env.OLD_ASSETS?'public/assets is not in this checkout (OLD_ASSETS=…/public/assets/)':false},async()=>{
  const assets=process.env.OLD_ASSETS?new URL('file://'+process.env.OLD_ASSETS):new URL('../public/assets/',import.meta.url),{UNSEEN,UNSEEN_FILES,bareGltf,bareModel,spare}=await import('../src/v03/rika-new/old-skin.js');
  for(const [name,least] of [['warrior-v3-mobile2k',7.8e6],['warrior-v3-mobile4k',19e6],['warrior-v3-mobile2k-rgba',9e6]]){
@@ -130,7 +133,7 @@ test('the old skin’s four pictures stay away while nobody sees it; meshes, bon
   // exactly the pictures that are taken out of the model are those that are not fetched
   const files=new Set(was.images.filter(image=>UNSEEN.test(image.name)).map(image=>image.uri.split('/').at(-1)));assert.deepEqual([...files].sort(),gone.map(path=>path.split('/').at(-1)).sort());for(const file of files)assert.ok(UNSEEN_FILES.has(file));
   assert.equal(bareGltf(now),4);for(const key of ['nodes','meshes','skins','animations','materials','accessors','bufferViews','buffers','samplers','scenes'])assert.deepEqual(now[key],was[key],key);assert.deepEqual(now.images.map(i=>i.name),was.images.map(i=>i.name));
-  now.images.forEach((image,i)=>{if(!UNSEEN.test(image.name))assert.deepEqual(image,was.images[i]);else assert.ok(image.uri.length<200);});assert.equal(now.textures.length,was.textures.length);for(const t of now.textures)assert.ok(t.source!==undefined||t.extensions);
+  now.images.forEach((image,i)=>{if(!UNSEEN.test(image.name))assert.deepEqual(image,was.images[i]);else{assert.ok(image.uri.length<200);assert.deepEqual(png(image.uri),{wide:1,high:1,rows:[0,128,128,128,255]},'one grey point that can be read');}});assert.equal(now.textures.length,was.textures.length);for(const t of now.textures)assert.ok(t.source!==undefined||t.extensions);
   const source=await bareModel(url,{fetch:async u=>({ok:true,text:async()=>readFileSync(u,'utf8')})});assert.match(source.text,/^data:\{/);
  }
  // another model than was thought is loaded as ever

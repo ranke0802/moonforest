@@ -25,7 +25,7 @@ test('three buttons in her window, in five languages; what is taken is marked an
   let drawn=0;const row=mountWardrobe({host,changed:()=>drawn++,hung:async()=>{}}),pressed=()=>row.buttons.filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.cloak);
   assert.deepEqual(row.buttons.map(b=>b.dataset.cloak),[...CLOAKS]);assert.deepEqual(pressed(),['purple']);assert.equal(document.getElementById(row.element.getAttribute('aria-labelledby'))?.tagName,'SMALL');
   row.buttons[2].dispatchEvent(new window.Event('click'));assert.deepEqual(pressed(),['fur']);assert.equal(cloakChoice(),'fur');await pause(1);assert.equal(drawn,2,'at once, and when it hangs');});
- for(const lang of ['ko','en','ja','vi','zh']){const {default:words}=await import(`../src/v03/locales/${lang}.js`);for(const key of ['char.cloak',...CLOAKS.map(id=>'char.cloak.'+id)])assert.ok(words[key]?.length>1||lang==='zh'&&words[key]?.length,lang+' '+key);assert.equal(new Set(CLOAKS.map(id=>words['char.cloak.'+id])).size,3,lang);}
+ for(const lang of ['ko','en','ja','vi','zh']){const {default:{ui:words}}=await import(`../src/v03/locales/${lang}.js`);for(const key of ['char.cloak',...CLOAKS.map(id=>'char.cloak.'+id)])assert.ok(words[key]?.length>1||lang==='zh'&&words[key]?.length,lang+' '+key);assert.equal(new Set(CLOAKS.map(id=>words['char.cloak.'+id])).size,3,lang);}
 });
 
 test('hour, weather and mist go over all four paints of the black cape, once',()=>{
@@ -35,7 +35,7 @@ test('hour, weather and mist go over all four paints of the black cape, once',()
 });
 
 test('either cape lies on her and hangs, is changed in the middle of a run, and goes without a trace',async t=>{
- globalThis.window??={};forgetCloak();const st=newRikaStage(),{scene}=st;t.after(()=>{forgetCloak();st.release();});const p=await newRikaPlayer(st),kinds=['meshes','transformNodes','materials','textures','geometries'],watched=['onBeforeRenderObservable','onAfterRenderObservable','onDisposeObservable'];
+ forgetCloak();const st=newRikaStage(),{scene}=st;t.after(()=>{forgetCloak();st.release();});const p=await newRikaPlayer(st),kinds=['meshes','transformNodes','materials','textures','geometries'],watched=['onBeforeRenderObservable','onAfterRenderObservable','onDisposeObservable'];
  const count=async()=>{await pause(20);newRikaStep(st,[p]);await pause(20);return Object.fromEntries([...kinds.map(k=>[k,scene[k].length]),...watched.map(k=>[k,scene[k].observers.length])]);};let first=null;
  for(let round=0;round<4;round++){
   for(const id of ['purple','fur']){

@@ -1324,7 +1324,7 @@ async function loadCharacter() {
     playerTextureSettings.sync(selectedProfile);
     const manifestUrl = playerManifestUrl(selectedProfile);
     // ?rika=new: her own files are on their way from here on (v03/rika-new/).
-    const oldSkin=unseenAway()&&!world.v03?.laterChapter?await import('./v03/rika-new/old-skin.js').catch(()=>null):null;let bare=null;if(oldSkin)void import('./v03/rika-new/files.js').then(files=>files.openRikaFiles()).catch(()=>{});
+    const oldSkin=wantsNewRika()&&unseenAway()&&!world.v03?.laterChapter?await import('./v03/rika-new/old-skin.js').catch(()=>null):null;let bare=null;if(oldSkin)void import('./v03/rika-new/files.js').then(files=>files.openRikaFiles()).catch(()=>{});
     cameraBefore?.();cameraBefore=null;placeFirstCamera(arrival);
     loadDiagnostics.phase('download');loadMark('load:download');
     const begun=earlyStart;earlyStart=null;
@@ -1543,7 +1543,7 @@ async function loadCharacter() {
     await prepareElenaReview();world.authoredPlacements?.update(0,actor);
     loadDiagnostics.phase('screen');loadMark('load:screen');loadingView.stage('shaders',.45,.8,loadingGeneration);
     const preparedPlayer=container,preparedGeneration=world.toolGeneration;
-    await prepareModelShaders(preparedPlayer,{onProgress:(done,total)=>loadingView.stageProgress(done/total,loadingGeneration),preparation:createBossPreparation({label:'player',scene:world.scene,isCurrent:()=>container===preparedPlayer&&world.toolGeneration===preparedGeneration&&!world.scene.isDisposed}),shadows:world.shadows});
+    await prepareModelShaders(world.newRika?{meshes:world.newRika.drawn}:preparedPlayer,{onProgress:(done,total)=>loadingView.stageProgress(done/total,loadingGeneration),preparation:createBossPreparation({label:'player',scene:world.scene,isCurrent:()=>container===preparedPlayer&&world.toolGeneration===preparedGeneration&&!world.scene.isDisposed}),shadows:world.shadows});
     loadMark('load:player-shaders');loadingView.stage('effects',.8,1,loadingGeneration);
     // Keep the loading artwork through shader readiness and the first correctly
     // configured character/UI frame. Do not expose the legacy default scene.
