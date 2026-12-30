@@ -92,7 +92,7 @@ export function create({kit,rig}){
   for(const a of arms){const e=ease(a.r??0);if(e<.002)continue;const x=wave(phase-FORM.lag+(a.i?0:.5)),w=swingOf(a,x,1-x*x);let q=turnsOf(a,...[w.u,w.w,w.h,w.t].map(v=>v.applyRotationQuaternion(ry).normalize()));const other=a.i?armed:hold;
    if(other>0){const o=a.i?bladeOf(a,x):holdOf(a,s),g=turnsOf(a,o.u,o.w,o.h,o.t),k=ease(other);q=q.map((v,n)=>slerp(v,g[n],k));}
    a.row.forEach((j,n)=>kit.set(j,slerp(j.q,q[n],e)));kit.read();
-   if(!a.i&&hold>0){const k=ease(hold)*e;for(const f of fingers){const l=f.j.node.rotationQuaternion;Quaternion.SlerpToRef(l,slerp(f.rest,l,FORM.hold.curl[f.k]),k,l);f.j.node.markAsDirty();}}
+   if(!a.i&&hold>0){const k=ease(hold)*e;s.palm=Math.max(s.palm??0,k);for(const f of fingers){const l=f.j.node.rotationQuaternion;Quaternion.SlerpToRef(l,slerp(f.rest,l,FORM.hold.curl[f.k]),k,l);f.j.node.markAsDirty();}}
   }bare=held?ease(armed)*ease(arms[1].r??0):0;}
  // the blade goes with the hand (shown for one frame, leave() puts it back; sword-hold.js sees to its place in the palm)
  function showSword(a,k){const B=FORM.blade,n=sword.n??=rig.body.sword;if(!n?.parent||k<.002)return;const H=a.row[2],q=H.q.multiply(Quaternion.FromArray(B.grip)).normalize(),p=H.p.add(V(...B.off).applyRotationQuaternion(H.q)).subtract(Y.applyRotationQuaternion(q).scale(B.along)),r=stage.root,l=[];for(let x=n.parent;x;x=x.parent)l.unshift(x);for(const x of l)x.computeWorldMatrix(true);

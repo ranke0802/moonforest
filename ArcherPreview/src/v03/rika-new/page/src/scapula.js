@@ -15,17 +15,20 @@ export const BLADE=Object.freeze({
  low:1*D,hangs:[40*D,64*D],from:36*D,rise:.19,riseMost:27*D,
  lies:.40,              // how much less it rises while an arm goes out with its hand down
  after:[.985,16*D],     // a hand farther away than this share of the arm: the shoulder goes after it, so far at most
- ahead:18*D,side:-6*D,across:18*D,behind:22*D,most:30*D,least:-22*D,end:38*D,// ahead and back: for an arm that points ahead, to the side, over to the other side, behind her
+ ahead:18*D,side:-6*D,across:18*D,behind:22*D,most:24*D,least:-17*D,end:25*D,back:-19*D,// ahead and back: for an arm that points ahead, to the side, over to the other side, behind her
  rests:[8*D,9*D],ease:[10*D,0],// a low arm: where the shoulder rests, and how far it goes along with the arm's swing; at ease: ahead, up (she stands with a hand at the hip: not drawn back by it)
  stretch:9*D,           // more for a hand as far away as the arm is long
  roll:.55,              // the collar bone turns back about itself, by a share of the blade's turn
  tilt:-.12,             // the blade's lower end comes out a little under the cloth as it turns upwards
+ tops:[-8*D,35*D],         // the collar bone goes no farther down and up than this, softly before it (an arm that would need more is short: she turns her chest, stance.js)
  inward:.022,           // the whole shoulder comes nearer to the neck, arm up (m)
  stand:.006,out:.009,   // drawn back it stands off the ribs a little: the hollow between the two; turned upwards it fills the cloth over it (m)
  swell:.010,            // the upper trapezius between neck and shoulder: how much it swells as the blade turns (m)
  lead:.060,soon:.030,spring:24,ask:[7*D,4*D,5*D],// told so much ahead of the arm (s), its speed evened over (s), how fast it follows (1/s), the most it is told ahead (blade, collar bone up, ahead)
  // a cut, a thrust: the blade sets out before the arm, back and down (s, and how much: turn, up, ahead), goes ahead through the blow and settles after it
  wind:[.115,[-3*D,-2.5*D,-8*D]],drive:[.075,.34,[2*D,0,6*D]],push:[.060,.40,[2*D,0,12*D]]});
+// a value that never passes its ends: straight to seven tenths of the way, then softly
+const ends=(v,lo,hi)=>{const m=v>0?hi:-lo,s=v>0?1:-1,a=Math.abs(v),k=.7*m;return a<=k?v:s*(k+(m-k)*(1-Math.exp(-(a-k)/(m-k))));};
 const bump=x=>x<=0||x>=1?0:Math.sin(Math.PI*x)**2;
 const mirror=(q,g)=>{if(g<0){q.y=-q.y;q.z=-q.z;}return q;};
 export function createBlade({chest,collar,arm,blade,trap=null,out,spec=BLADE}){
@@ -60,7 +63,7 @@ export function createBlade({chest,collar,arm,blade,trap=null,out,spec=BLADE}){
   for(let i=0;i<3;i++){const k=keys[i],v=(want[k]-was[k])/dt;was[k]=want[k];rate[k]+=(v-rate[k])*e;const most=spec.ask[i],to=want[k]+most*Math.tanh(rate[k]*spec.lead/most),x=st[k]-to,m=(vel[k]+w*x)*dt;vel[k]=(vel[k]-w*m)*E;st[k]=to+(x+m)*E;}
  }
  function lay(){
-  const turn=Math.max(0,st.turn+add[0]);const f=st.fwd+add[2];now.turn=turn;now.up=st.up+add[1];now.fwd=f>0?spec.end*Math.tanh(f/spec.end):f;reach(now.up,now.fwd,turn);
+  const turn=Math.max(0,st.turn+add[0]);const f=st.fwd+add[2];now.turn=turn;now.up=ends(st.up+add[1],...spec.tops);now.fwd=ends(f,spec.back,spec.end);reach(now.up,now.fwd,turn);
   // the blade: turned about the way out of the ribs, where it lies on them, so that it holds the socket
   Quaternion.RotationAxisToRef(X,-turn*spec.tilt,t);
   for(let i=0;i<4;i++){
