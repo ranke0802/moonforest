@@ -14,6 +14,7 @@ import {CAVE_PAINT_LIGHT_GLSL,CAVE_PAINT_SAMPLERS,CAVE_PAINT_UNIFORMS} from '../
 import {WATER_SKY_GLSL,WATER_SKY_SAMPLERS,WATER_SKY_UNIFORMS} from './water-sky.js';
 import {LOOK_FAR_GLSL} from './sky-far.js';
 import {HEM,LEGS,STEPS,STEP_LIFE,WAKES} from './water-wade.js';
+import {fastOn} from '../../fast-switch.js';
 
 export const RINGS=6;
 const VERTEX=`precision highp float;
@@ -23,7 +24,9 @@ varying vec3 vP;varying vec2 vU;varying vec4 vM;
 void main(){vP=position;vU=uv;vM=mirrorView*vec4(position,1.);gl_Position=viewProjection*vec4(position,1.);}`;
 // (The engine's reader of shaders cuts lines at every semicolon, also in a remark behind the code: so the remarks go.)
 const bare=text=>text.replace(/\/\/[^\n]*/g,'');
-const fragment=light=>bare(`precision highp float;precision highp int;
+// lean (?fast-water=0: not): the same picture, but no read and no sky that counts for nothing: the sky of the rain only in rain, foam only at a bank, the sun's strokes only under a sun.
+export const WATER_LEAN=fastOn('water');
+export const waterFragment=(light,lean=WATER_LEAN)=>bare(`precision highp float;precision highp int;
 varying vec3 vP;varying vec2 vU;varying vec4 vM;
 uniform sampler2D shapeMap;uniform sampler2D skinMap;uniform sampler2D mirrorMap;
 uniform vec4 clock;uniform vec4 sunWay;uniform vec3 clearColor;uniform vec3 deepColor;uniform vec4 how;uniform vec4 scale;uniform vec4 lid;uniform vec4 rain;uniform vec4 rings[${STEPS}];uniform vec4 legs[${LEGS}];uniform vec4 drag[${LEGS}];uniform vec4 wakes[${WAKES}];uniform vec4 hem[${HEM}];uniform vec4 waist;uniform vec4 stir;uniform vec4 counts;
@@ -96,19 +99,29 @@ void main(){
  float calm=mix(.30,.75,smoothstep(.04,.50,way.y));vec3 nm=normalize(vec3(lean.x*calm,1.,lean.y*calm));float low=clamp(dot(nm,way),0.,1.),shows=clamp(how.w+.93*pow(1.-low,3.6),0.,1.)*how.x;
  vec3 r=reflect(-way,nm);r.y=abs(r.y)+.004;r=normalize(r);
  // no water shows a picture as sharp as it is: moved water a softer one, beaten water hardly more than its bands of light and dark, and those half as strong
- float soft=mix(1.6+1.8*ruffled,9.,beaten)+dist*.05;vec3 above=waterSky(r),far=waterFar(vP,r,above,soft);far=mix(far,mix(far,mix(above,waterSky(normalize(vec3(r.x,max(r.y,.30),r.z))),.5),.5)*.92,beaten);
- if(how.z>.001){vec2 m=vM.xy/vM.w*.5+.5;m+=nm.xz*vec2(.34,.55)/(1.+dist*.06);vec4 near=texture2D(mirrorMap,m);vec2 rim=smoothstep(vec2(0.),vec2(.04),m)*smoothstep(vec2(0.),vec2(.04),1.-m);far=mix(far,near.rgb/max(near.a,.01),near.a*rim.x*rim.y*how.z*(1.-smoothstep(.10,.30,abs(vP.y-scale.z))));}
+ float soft=mix(1.6+1.8*ruffled,9.,beaten)+dist*.05;vec3 above=waterSky(r),far=waterFar(vP,r,above,soft);${lean?`
+ if(beaten>0.){   // (rain: the sky a little higher up counts as well; where the look goes that high by itself it is the same)
+  vec3 raised=normalize(vec3(r.x,max(r.y,.30),r.z)),sky2=above;vec2 cAt=wsCloudAt(raised),cX=dFdx(cAt)*2.,cY=dFdy(cAt)*2.;if(r.y<.30)sky2=wsSkyOf(raised,textureGrad(wsCloudMap,cAt,cX,cY).rgb);
+  far=mix(far,mix(far,mix(above,sky2,.5),.5)*.92,beaten);
+ }
+`:`far=mix(far,mix(far,mix(above,waterSky(normalize(vec3(r.x,max(r.y,.30),r.z))),.5),.5)*.92,beaten);
+`} if(how.z>.001){vec2 m=vM.xy/vM.w*.5+.5;m+=nm.xz*vec2(.34,.55)/(1.+dist*.06);vec4 near=texture2D(mirrorMap,m);vec2 rim=smoothstep(vec2(0.),vec2(.04),m)*smoothstep(vec2(0.),vec2(.04),1.-m);far=mix(far,near.rgb/max(near.a,.01),near.a*rim.x*rim.y*how.z*(1.-smoothstep(.10,.30,abs(vP.y-scale.z))));}
  // the roof over a well stands in its water (it is known: a board over the middle of the map)
  if(lid.w>0.){vec2 q=abs(vP.xz+r.xz*((lid.y-vP.y)/max(.05,r.y)));far=mix(far,lkShow(vec3(.050,.036,.024)*day),(1.-smoothstep(lid.x*.94,lid.x,q.x))*(1.-smoothstep(lid.z*.92,lid.z,q.y)));}
  far*=.94;
  // the sun: short strokes with an edge on the crests, and far off their mean
- float go=length(flow);vec2 glance=lean*.80+(small.rg*2.-1.)*.20*fine;
+${lean?` float go=length(flow),stroke=0.;if(sunWay.w>0.){vec2 glance=lean*.80+(small.rg*2.-1.)*.20*fine;
+ float hit=dot(normalize(reflect(-way,normalize(vec3(glance.x,1.,glance.y)))),sunWay.xyz),edge=max(fwidth(hit)*.8,.0005)+(1.-mid)*.03;stroke=smoothstep(.9982-edge,.9982+edge,hit)*mix(.10,.80,mid*fine);}
+`:` float go=length(flow);vec2 glance=lean*.80+(small.rg*2.-1.)*.20*fine;
  float hit=dot(normalize(reflect(-way,normalize(vec3(glance.x,1.,glance.y)))),sunWay.xyz),edge=max(fwidth(hit)*.8,.0005)+(1.-mid)*.03,stroke=smoothstep(.9982-edge,.9982+edge,hit)*mix(.10,.80,mid*fine);
- // ---- foam: threads where it meets something; most of the bank has none
- float where=smoothstep(.50,.66,texture2D(skinMap,vP.xz*.21+.6).b*.8+grain*.25+go*.16*step(meet,.6)-.02);
- float wide=.004+.020*smoothstep(.45,.75,grain),blur=px*.7+.002,thread=1.-smoothstep(wide,wide+blur+.006,abs(meet-.045-.045*(s.b-.5)-lap*1.8)),second=1.-smoothstep(wide*.4,wide*.4+blur+.004,abs(meet-.135-.09*(s.b-.5)));
- float foam=(thread*smoothstep(.44,.56,grain)+second*.45*smoothstep(.56,.66,grain))*where*smoothstep(.0,.015,deep)*(1.-smoothstep(.05,.22,foot));
- foam*=1.-ice;
+`} // ---- foam: threads where it meets something; most of the bank has none
+${lean?``:` float where=smoothstep(.50,.66,texture2D(skinMap,vP.xz*.21+.6).b*.8+grain*.25+go*.16*step(meet,.6)-.02);
+`} float wide=.004+.020*smoothstep(.45,.75,grain),blur=px*.7+.002,thread=1.-smoothstep(wide,wide+blur+.006,abs(meet-.045-.045*(s.b-.5)-lap*1.8)),second=1.-smoothstep(wide*.4,wide*.4+blur+.004,abs(meet-.135-.09*(s.b-.5)));
+ float foam=(thread*smoothstep(.44,.56,grain)+second*.45${lean?`*smoothstep(.56,.66,grain))*smoothstep(.0,.015,deep)*(1.-smoothstep(.05,.22,foot));
+ // (a read inside a question brings its own slopes, or the chip would guess them from dots that did not ask)
+ vec2 overX=dFdx(vP.xz),overY=dFdy(vP.xz);if(foam>0.)foam*=smoothstep(.50,.66,textureGrad(skinMap,vP.xz*.21+.6,overX*.21,overY*.21).b*.8+grain*.25+go*.16*step(meet,.6)-.02);
+`:`*smoothstep(.56,.66,grain))*where*smoothstep(.0,.015,deep)*(1.-smoothstep(.05,.22,foot));
+`} foam*=1.-ice;
  // the crest of a ring is a thin light line, broken where the ripples cross it; a leg has a whiter one
  float torn=smoothstep(.36,.54,grain+.10*(s.b-.5));foam=clamp(foam*.85+drops*.6*fine+max(max(crest*(.30+.70*torn)*.66,froth*.86),touch*(.45+.55*torn))*fine,0.,1.);
  // ---- together, with the bed behind it
@@ -126,7 +139,7 @@ void main(){
  gl_FragColor=vec4(c,cover);
 }`);
 export function createWaterSurface({scene,light,name='look-water',skin}){
- const material=new ShaderMaterial(name,scene,{vertexSource:VERTEX,fragmentSource:fragment(light.glsl)},{attributes:['position','uv'],
+ const material=new ShaderMaterial(name,scene,{vertexSource:VERTEX,fragmentSource:waterFragment(light.glsl)},{attributes:['position','uv'],
   uniforms:['viewProjection','mirrorView','clock','sunWay','clearColor','deepColor','how','scale','lid','rain','rings','legs','drag','wakes','hem','waist','stir','counts',...light.names,...WATER_SKY_UNIFORMS],
   samplers:['shapeMap','skinMap','mirrorMap',...light.samplers,...WATER_SKY_SAMPLERS],needAlphaBlending:true,needAlphaTesting:false});
  material.backFaceCulling=false;material.alphaMode=Constants.ALPHA_PREMULTIPLIED;material.disableDepthWrite=true;material.transparencyMode=Material.MATERIAL_ALPHABLEND;

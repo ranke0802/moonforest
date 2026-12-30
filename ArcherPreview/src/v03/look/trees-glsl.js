@@ -295,11 +295,13 @@ ${lean?` float back=mix(.13,.36,smoothstep(.05,.18,vAt.z))*smoothstep(2.0,2.9,ta
   float open=mix(1.,vAt.y,trOn.z),more=step(1.5,trOn.w),grain=mod(trOn.w,2.),slim=smoothstep(.010,.045,vAt.z);
   vec3 px=dFdx(vPlace),py=dFdy(vPlace);vec4 ux=dFdx(vBark),uy=dFdy(vBark);
 ${lean?`  // Every read only where it counts for something: a height at which no moss grows and no foot is stained needs no brush for them, bark that is not smooth none for its level bands.
-  // (A read inside a question says itself how its place runs over the picture, or the chip would guess it from dots that did not ask.)
+  // (A read inside a question says itself how its place runs over the picture, or the chip would guess it from dots that did not ask; that may cost it more than an ordinary read. So only where the height decides: what kind of bark it is
+  // is the same for all neighbours of a dot.)
   float cloud=.5,tuft=.5,wool=.5;bool smooth_=aged||vKind.z==${CELL['bark-beech']-CELL['bark-oak']},white_=lkSnow.x>0.;
-  if(!aged||tall<(white_?3.1:1.56))cloud=textureGrad(lkTile,vPlace.xz*.21+vPlace.y*vec2(.31,.23),px.xz*.21+px.y*vec2(.31,.23),py.xz*.21+py.y*vec2(.31,.23)).r;
-  if(smooth_||white_||tall<.29)tuft=textureGrad(lkTile,vPlace.xy*.83+vPlace.z*vec2(.61,.37),px.xy*.83+px.z*vec2(.61,.37),py.xy*.83+py.z*vec2(.61,.37)).r;
-  if(smooth_||tall<1.4)wool=textureGrad(lkTile,vPlace.xy*2.3+vPlace.z*vec2(1.7,1.1),px.xy*2.3+px.z*vec2(1.7,1.1),py.xy*2.3+py.z*vec2(1.7,1.1)).r;
+  vec2 cloudAt=vPlace.xz*.21+vPlace.y*vec2(.31,.23),tuftAt=vPlace.xy*.83+vPlace.z*vec2(.61,.37),woolAt=vPlace.xy*2.3+vPlace.z*vec2(1.7,1.1);
+  if(!aged)cloud=texture2D(lkTile,cloudAt).r;else if(tall<(white_?3.1:1.56))cloud=textureGrad(lkTile,cloudAt,px.xz*.21+px.y*vec2(.31,.23),py.xz*.21+py.y*vec2(.31,.23)).r;
+  if(smooth_||white_)tuft=texture2D(lkTile,tuftAt).r;else if(tall<.29)tuft=textureGrad(lkTile,tuftAt,px.xy*.83+px.z*vec2(.61,.37),py.xy*.83+py.z*vec2(.61,.37)).r;
+  if(smooth_)wool=texture2D(lkTile,woolAt).r;else if(tall<1.4)wool=textureGrad(lkTile,woolAt,px.xy*2.3+px.z*vec2(1.7,1.1),py.xy*2.3+py.z*vec2(1.7,1.1)).r;
 `:`  float cloud=texture2D(lkTile,vPlace.xz*.21+vPlace.y*vec2(.31,.23)).r,tuft=texture2D(lkTile,vPlace.xy*.83+vPlace.z*vec2(.61,.37)).r,wool=texture2D(lkTile,vPlace.xy*2.3+vPlace.z*vec2(1.7,1.1)).r;
 `}  // R tone (above .75: what is of another colour), G height (0 the ground of a furrow), B A its slope across and along. The same bark from another place takes turns with it, so that nothing is seen twice within
   // reach of the eye, and one goes over into the other along the furrows; the feet of cherries and birches wear old, torn bark instead.

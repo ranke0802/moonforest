@@ -200,7 +200,7 @@ export function createParty({api,doc,root,game=()=>null,combat={},sound=()=>{},b
  function copied(){return posing||allyId==='joachim'||!!stageAct?.holds?.('joachim')||climbing()&&mount.front.id==='joachim';}
  // The page is opened before the chapter is known (main.js, the first figure): then the new Rika waits under this chapter, her slim sheath and her straps on the very nodes his are copied from, and the game's
  // own sheath came without its picture (warrior-scabbard.js bare). He carries the game's own: hers are taken off, and the picture is asked for, once.
- function ownSheath(){const rika=world()?.newRika?.rika;rika?.sheath?.letGo?.();rika?.straps?.dispose?.();return world()?.warriorScabbard?.paint?.();}
+ function ownSheath(){const rika=world()?.newRika?.rika;rika?.sheath?.letGo?.();rika?.straps?.dispose?.();/* and her sword's place nearer to the eye than it is (arm-over.js): his blade lay over the leather it is in */rika?.over?.letGo?.();return world()?.warriorScabbard?.paint?.();}
  function attachSword(){
   void ownSheath();wear();
   const body=bodies.get('joachim'),show=copied();if(!body?.ready){return;}
