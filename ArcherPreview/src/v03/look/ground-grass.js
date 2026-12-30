@@ -20,10 +20,10 @@ import {ROWS_OF,TILE_SIZE,farBlades,manyAt,nearBlades,tileOfBlades} from './grou
 
 // How rich: blades on a square (4 m2). full: metres to which all of them stand, beyond that they grow fewer and broader; even: from there on they keep their breadth and only grow fewer; end: the last ones (they sink away over
 // the last third of the way). knees: where a short blade has become one triangle and a long one lost its neck, and where a long one has become one triangle (the shader straightens it before, so that nobody sees the change);
-// from the second on the far ones begin. blocks: from where on four, then sixteen squares go in one. room: squares near by, bunches far off.
+// from the second on the far ones begin. blocks: from where on four, then sixteen squares go in one. room: squares near by (a lens right above her has 37 of them in the picture, in play at most 31), bunches far off.
 export const RICH=Object.freeze({
- touch:Object.freeze({count:1050,full:7.5,even:28,end:112,knees:Object.freeze([3.4,8]),blocks:Object.freeze([20,42]),room:Object.freeze([20,64,1400])}),
- desk:Object.freeze({count:1400,full:9.5,even:34,end:124,knees:Object.freeze([5.5,12]),blocks:Object.freeze([26,52]),room:Object.freeze([34,130,3200])}),
+ touch:Object.freeze({count:1050,full:7.5,even:28,end:112,knees:Object.freeze([3.4,8]),blocks:Object.freeze([20,42]),room:Object.freeze([28,64,1400])}),
+ desk:Object.freeze({count:1400,full:9.5,even:34,end:124,knees:Object.freeze([5.5,12]),blocks:Object.freeze([26,52]),room:Object.freeze([44,130,3200])}),
 });
 /** blades of a bunch, the piece in which the far ones are sent */
 export const BUNCH=64;
