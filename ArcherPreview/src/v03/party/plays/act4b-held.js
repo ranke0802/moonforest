@@ -24,7 +24,7 @@ export const NEARS=Object.freeze({from:.5,over:6,eye:[[.42,-.42,1.36],[.43,.16,.
 export const HEADS=Object.freeze({hers:.50,his:.16});
 const mix=(a,b,k)=>a+(b-a)*k;
 // The sheet over him: linen, her violet ribbon across; painted as every thing of the story is. {mesh, settled, dispose()}
-const LINEN=Object.freeze([.505,.46,.405]),RIBBON=Object.freeze([.170,.070,.235]);
+const LINEN=Object.freeze([.495,.45,.396]),RIBBON=Object.freeze([.170,.070,.235]);
 function sheet(scene){
  const {positions,normals,marks,indices}=laidShape(),mesh=new Mesh('v04-told-shroud',scene),data=new VertexData(),paint=new PBRMaterial('v04-told-shroud-paint',scene),colors=[];for(let i=0;i<marks.length;i+=2){const light=.24+.76*marks[i+1]**2;colors.push(...(marks[i]?RIBBON:LINEN).map(c=>c*light),1);}
  Object.assign(data,{positions,normals,colors,indices,uvs:new Array(marks.length).fill(0)});data.applyToMesh(mesh);paint.albedoColor=Color3.White();paint.metallic=0;paint.roughness=1;paint.backFaceCulling=false;mesh.material=paint;mesh.hasVertexAlpha=false;mesh.isPickable=false;mesh.setEnabled(false);

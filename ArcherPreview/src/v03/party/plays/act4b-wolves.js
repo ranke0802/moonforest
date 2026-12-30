@@ -3,9 +3,10 @@
 // The beast is the plains' own (authored-monster-runtime.js guest), made as those are, never in the fight, given back with the picture.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
-// Metres in her own frame, on the way from her to the horse: [ahead, aside] where he comes from; how far before the horse he lands, and on which side of it.
-// (wide enough of her: the lens is over her shoulder, and he does not fill a fifth of the picture as he comes past it)
-export const WOLF=Object.freeze({kind:'gray-wolf.r1',from:Object.freeze([-3.4,2.15]),lands:Object.freeze([2.35,1.3])});
+// Metres in her own frame, on the way from her to the horse: [ahead, to her left] where he comes from; how far before the horse he lands, and on which side of it.
+// From her right: the lens is over her right shoulder and has the open meadow there, so he is seen from half a second on, all the way. (From her left he was hidden by her hood for two of his three seconds, and there stands the hand cart: he ran
+// through it; the photographer, 2026-12-30.) Outside of the trunk she stands at, a metre and more from it; as he comes past the lens he fills a twentieth of the picture.
+export const WOLF=Object.freeze({kind:'gray-wolf.r1',from:Object.freeze([-2,-3.4]),lands:Object.freeze([2.35,1.3])});
 // speed: metres a second, his far run in the fields (regular-wolf-spec.js); his legs go with it. Seconds: when the horse goes up, how long that takes, when the lens is on her face.
 export const RUSH=Object.freeze({clip:'Wolf_Run_R5',loop:Object.freeze([1/30,17/30]),speed:6,rears:1.5,rearing:2.1,face:3.9});
 // He springs with the last part of a clip of his: from which second of it to which, how fast, and how far on he is in it (in the measure of the model, every tenth of a second).
