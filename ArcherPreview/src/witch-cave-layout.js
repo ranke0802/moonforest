@@ -1,24 +1,28 @@
 import {CAVE_LABORATORY_GEOMETRY,laboratoryEnabled} from './cave-laboratory-geometry.js';
 import {CAVE_LANTERN_MOUNTS} from './cave-lantern-mounts.js';
 import {CAVE_NATURAL_DRESSING} from './cave-natural-dressing-data.js';
+// The new cave (?cave=new) has places of its own under the same names: whoever reads them here gets the cave this page has.
+import {CAVE_NEW,newer} from './v03/cave-new/switch.js';
+import * as ANEW from './v03/cave-new/places.js';
+import {placeAt} from './v03/cave-new/fields.js';
 // Metres. Branches follow eroded ledges around a flooded central cavern;
 // they are deliberately not a rectangular dungeon grid.
-export const CAVE_ENTRY={x:-42,z:43};
-export const CAVE_BOSS={x:29,z:-30,r:14,height:6};
+export const CAVE_ENTRY=newer({x:-42,z:43},ANEW.ENTRY);
+export const CAVE_BOSS=newer({x:29,z:-30,r:14,height:6},ANEW.BOSS);
 // Story dressing follows the existing playable shelves; the large arena and
 // the connected water/route footprint are retained for the encounter.
-export const CAVE_STORY_ZONES=Object.freeze({
+export const CAVE_STORY_ZONES=CAVE_NEW?ANEW.ZONES:Object.freeze({
   refuge:Object.freeze({x:-30,z:19,r:7,height:1}),
   laboratory:Object.freeze({x:-35,z:-18,r:9,height:3}),
   resurrection:Object.freeze({x:29,z:-39.5,height:6,altarScale:1.25}),
 });
-export const CAVE_ROOMS=[
+export const CAVE_ROOMS=CAVE_NEW?[...ANEW.MAP_ROOMS]:[
   {x:-42,z:43,r:8,height:0},{x:-30,z:19,r:7,height:1},
   {x:-35,z:-18,r:9,height:3},{x:7,z:27,r:8,height:1.4},
   {x:35,z:9,r:9,height:3.2},CAVE_BOSS,
 ];
 // x, z, elevation, half-width. Every crossing shares the same elevation.
-export const CAVE_ROUTES=[
+export const CAVE_ROUTES=CAVE_NEW?ANEW.MAP_WAYS:[
   [[-42,43,0,5],[-35,32,.4,3.4],[-30,19,1,4.7],[-35,3,1.8,2.8],[-35,-18,3,5],[-19,-26,4,3.1],[-4,-27,4.8,2.9],[12,-28,5.5,3.5],[29,-23,6,6]],
   [[-42,43,0,5],[-27,38,.5,2.8],[-11,32,1,3],[7,27,1.4,5],[24,23,2.2,3.3],[35,9,3.2,5.5],[42,-6,4.2,2.8],[39,-19,5.2,3.2],[29,-23,6,6]],
   [[-30,19,1,4.7],[-18,22,1.2,2.5],[-5,25,1.4,2.6],[7,27,1.4,5]],
@@ -26,9 +30,9 @@ export const CAVE_ROUTES=[
 ];
 // Reuse existing lanterns at route edges. Append their placements so stable
 // resource/collision IDs of all existing scenery remain unchanged.
-export const CAVE_WAYFINDING_LANTERNS=Object.freeze([[-32.8,6],[-37,-4],[-18,-23.8],[12,-25.5],[-25,36],[-7,29.5],[24,20.7],[40.8,-18],[-11,-8.8],[7,-4.6]]);
+export const CAVE_WAYFINDING_LANTERNS=CAVE_NEW?Object.freeze([]):Object.freeze([[-32.8,6],[-37,-4],[-18,-23.8],[12,-25.5],[-25,36],[-7,29.5],[24,20.7],[40.8,-18],[-11,-8.8],[7,-4.6]]);
 export const CAVE_SEGMENTS=CAVE_ROUTES.flatMap(points=>points.slice(1).map((b,i)=>({a:points[i],b})));
-export const CAVE_STATIONS=[[-35,10,.2],[-25,-24,1.3]].map(([x,z,yaw])=>{
+export const CAVE_STATIONS=(CAVE_NEW?[]:[[-35,10,.2],[-25,-24,1.3]]).map(([x,z,yaw])=>{
   let frame;
   for(const {a,b}of CAVE_SEGMENTS){
     const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/length**2)),px=a[0]+dx*t,pz=a[1]+dz*t,d=Math.hypot(x-px,z-pz);
@@ -54,6 +58,7 @@ export const CAVE_LOW_VAULTS=Object.freeze([
 ].map(Object.freeze));
 const outerVault=(x,z)=>7+.4*Math.sqrt(Math.max(0,67*67-x*x-z*z));
 export function caveRoofHeight(x,z){
+  if(CAVE_NEW)return placeAt(x,z).roof;
   const outer=outerVault(x,z);let height=outer;
   for(const vault of CAVE_LOW_VAULTS){
     const d=((x-vault.x)/vault.rx)**2+((z-vault.z)/vault.rz)**2;
@@ -62,7 +67,7 @@ export function caveRoofHeight(x,z){
   }
   return height;
 }
-export const CAVE_POOLS=[
+export const CAVE_POOLS=CAVE_NEW?[...ANEW.POOLS]:[
   {x:-10,z:7,rx:22,rz:17,height:-2.8},
   {x:1,z:-17,rx:29,rz:9,height:-.8},
   {x:41,z:28,rx:17,rz:10,height:-4.1},
@@ -76,6 +81,7 @@ export function caveWaterWeight(x,z){
   }return water;
 }
 export function caveSurface(x,z){
+  if(CAVE_NEW){const p=placeAt(x,z);return {distance:p.floor,height:p.height};}
   let distance=Infinity,height=0,weight=0;
   const candidates=[];
   for(const {a,b} of CAVE_SEGMENTS){
@@ -96,7 +102,7 @@ export const CAVE_SUPPLEMENT_IDS=['cave-s01-solid-cliff-base','cave-s03-dry-spil
 export const CAVE_ASSET_IDS=[...ids.map((id,i)=>`cave-${String(i+1).padStart(2,'0')}-${id}`),...CAVE_SUPPLEMENT_IDS];
 // The irregular scanned ramps form the rocky shoulders. The continuous terrain
 // beside them is the walking surface, so jagged scan samples never move feet.
-export const CAVE_RAMPS=[{x:-41,z:28,scale:1.05,yaw:.35,elevation:-.3},{x:47,z:-13,scale:1.1,yaw:-.2,elevation:4.05}];
+export const CAVE_RAMPS=CAVE_NEW?[]:[{x:-41,z:28,scale:1.05,yaw:.35,elevation:-.3},{x:47,z:-13,scale:1.1,yaw:-.2,elevation:4.05}];
 // A narrow channel follows the supplied rock's actual +X-offset groove, from
 // local -Z to +Z. One continuous strip joins each upstream/downstream pool.
 export const CAVE_SPILLWAY_PROFILE=[
@@ -105,7 +111,7 @@ export const CAVE_SPILLWAY_PROFILE=[
   [.55,1.78,.58,.9],[.65,1.78,.94,.7],
   [.65,.36,1.02,.7],[.65,.36,1.4,.7],[.65,.36,2.5,.7],
 ];
-export const CAVE_WATERFALLS=[
+export const CAVE_WATERFALLS=CAVE_NEW?[...ANEW.FALLS]:[
   {x:-21.91,z:-1.316,scale:1.4,elevation:-3.267,yaw:0,top:-.8,bottom:-2.8,sourcePool:1,targetPool:0,start:[-16,-.812,-15,1.4],end:[-21,-2.812,4,1.5]},
   {x:24.9829171431,z:40.2702005035,scale:1.2,elevation:-4.911,yaw:2.15,top:-2.8,bottom:-4.1,sourcePool:3,targetPool:2,start:[18,-2.812,44,1.1],end:[32,-4.112,33,1.5]},
 ];
@@ -113,7 +119,7 @@ export function caveSpillwayPoint(p,[x,y,z,width]){
   const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
   return [p.x+(c*x+s*z)*p.scale,p.elevation-.025+y*p.scale,p.z+(-s*x+c*z)*p.scale,width*p.scale];
 }
-export const caveFlowRows=p=>[p.start,...CAVE_SPILLWAY_PROFILE.map((row,i)=>{
+export const caveFlowRows=p=>p.rows?p.rows.map(row=>[...row]):[p.start,...CAVE_SPILLWAY_PROFILE.map((row,i)=>{
   const point=caveSpillwayPoint(p,row);
   if(i>=7)point[1]=p.bottom+.012; // share the receiving pool's level at any scale
   if(i===9&&(p.bottom-p.elevation+.025)/p.scale>.5)point[3]=2.6*p.scale;
@@ -249,8 +255,9 @@ function makePlacements(){
   // ground obstacles; actual rock still owns the wall collision and visibility.
   return out.map(p=>{const mount=CAVE_LANTERN_MOUNTS[p.id];if(!mount)return p;const {colliderRadius,...rest}=p;return {...rest,...mount};});
 }
-export const CAVE_PLACEMENTS=makePlacements();
+export const CAVE_PLACEMENTS=CAVE_NEW?[...ANEW.PLACEMENTS]:makePlacements();
 export function caveObstacles(){
+  if(CAVE_NEW)return ANEW.obstacles();
   const obstacles=CAVE_PLACEMENTS.filter(p=>p.colliderRadius).map(p=>({id:p.id,x:p.x+Math.cos(p.yaw)*(p.colliderOffsetX??0)*p.scale,z:p.z-Math.sin(p.yaw)*(p.colliderOffsetX??0)*p.scale,radius:p.colliderRadius,height:p.asset.includes('column')?18:2}));
   for(const p of CAVE_PLACEMENTS){
     if(p.asset===CAVE_ASSET_IDS[3])for(const side of [-1,1]){

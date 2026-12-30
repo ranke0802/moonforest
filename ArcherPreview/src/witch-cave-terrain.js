@@ -1,8 +1,11 @@
 import {TerrainHeightField} from './terrain.js';
 import {applyLaboratoryTerrain} from './cave-laboratory-terrain.js';
 import {caveSurface,caveWaterWeight,CAVE_WATERFALLS,caveFlowRows} from './witch-cave-layout.js';
+import {CAVE_NEW} from './v03/cave-new/switch.js';
+import {createNewCaveTerrain} from './v03/cave-new/terrain.js';
+import {floorClearance} from './v03/cave-new/walls.js';
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
-const channels=CAVE_WATERFALLS.flatMap(p=>{const rows=caveFlowRows(p);return rows.slice(1).map((b,i)=>({a:rows[i],b}));});
+const channels=CAVE_NEW?[]:CAVE_WATERFALLS.flatMap(p=>{const rows=caveFlowRows(p);return rows.slice(1).map((b,i)=>({a:rows[i],b}));});
 function channelBed(x,z,ground,distance){
   // Keep every walkable grid cell and its surrounding margin unchanged. The
   // upper feeder can pass beneath the raised route before emerging at the lip.
@@ -37,9 +40,9 @@ export function witchCaveHeight(x,z){
   return channelBed(x,z,ground+ridge,distance);
 }
 const CAVE_FIELD=Object.freeze({size:160,subdivisions:192,height:witchCaveHeight});
-export const createWitchCaveTerrain=()=>applyLaboratoryTerrain(new TerrainHeightField(CAVE_FIELD));
+export const createWitchCaveTerrain=CAVE_NEW?createNewCaveTerrain:()=>applyLaboratoryTerrain(new TerrainHeightField(CAVE_FIELD));
 // The same terrain a row at a time (map-terrain-cache.js warmMapTerrain).
-createWitchCaveTerrain.sliced=function*(){return applyLaboratoryTerrain(yield* TerrainHeightField.rows(CAVE_FIELD));};
+if(!CAVE_NEW)createWitchCaveTerrain.sliced=function*(){return applyLaboratoryTerrain(yield* TerrainHeightField.rows(CAVE_FIELD));};
 // A cached conservative distance field keeps collision work independent of
 // the number of repeated rock meshes and of camera rotation.
 let field;
@@ -70,6 +73,7 @@ function clearanceField(){
   return field;
 }
 export function caveClearance(x,z){
+  if(CAVE_NEW)return floorClearance(x,z);
   const n=321,step=.5,half=80;
   const data=clearanceField();
   const u=(x+half)/step,v=(z+half)/step;if(u<0||v<0||u>=n-1||v>=n-1)return -100;

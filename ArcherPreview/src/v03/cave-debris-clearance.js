@@ -1,7 +1,9 @@
 import {caveClearance} from '../witch-cave-terrain.js';
+import {CAVE_NEW} from './cave-new/switch.js';
 import {caveLaboratoryClearance} from '../cave-laboratory-collision.js';
 import {EDITOR_CAVE_GRID as grid,sampleCaveDistance,caveSightBlocked,caveCameraCellsBlocked} from '../editor-cave-grid.js';
 export async function prepareCaveDebrisField(runtime,ids,setWorker){
+ if(CAVE_NEW)return null;// what breaks in the new cave are obstacles of their own, never part of its rock
  const doc=runtime?.document??{instances:[]},removed=new Set([...(doc.removedBaseIds??[]),...ids]),masks=[],keep=[];
  for(const row of doc.instances){
   if(row.sourceInstanceId)removed.add(row.sourceInstanceId);

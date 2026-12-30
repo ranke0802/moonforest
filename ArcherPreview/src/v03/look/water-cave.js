@@ -14,6 +14,8 @@ import {createCaveSurface,RINGS} from './water-surface.js';
 import {createWaterMirror} from './water-mirror.js';
 import {waterGround} from './water-ground.js';
 import {compiled} from './water-part.js';
+import {CAVE_NEW} from '../cave-new/switch.js';
+import {lakeSheet} from '../cave-new/lake.js';
 
 const lin=c=>c.map(v=>Math.pow(v,2.2)),OLD=/^cave-(still-water|water-pool-\d|waterfall-\d)$/,NOT=/mist|godray|fog|outline|_Outline|look-water|prompt|marker|shadow|v03-weather/i;
 const CLEAR=lin([.34,.56,.53]),DEEP=lin([.085,.225,.275]);
@@ -23,7 +25,7 @@ export function createCaveWater(ctx){
  const later=map.caveAtmosphere?.water?.back?map.caveAtmosphere.water:null;let old=scene.meshes.filter(m=>OLD.test(m.name));const oldWater=seen=>{if(seen&&later){later.back();old=scene.meshes.filter(m=>OLD.test(m.name));}for(const m of old)if(!m.isDisposed())m.isVisible=seen;};
  const falls=CAVE_WATERFALLS.map(f=>{const rows=caveFlowRows(f),land=rows.findIndex(r=>r[1]<=f.bottom+.02);return {f,rows:rows.slice(0,land+1)};}),feet=falls.map(({f,rows})=>{const a=rows.at(-2),p=rows.at(-1),l=Math.hypot(p[0]-a[0],p[2]-a[2])||1;return {x:p[0]+(p[0]-a[0])/l*.22,y:f.bottom,z:p[2]+(p[2]-a[2])/l*.22};});
  const rocks=(map.placements??[]).filter(p=>p.kind==='rock'&&(p.colliderRadius||p.foundation)).map(p=>({x:p.x,z:p.z,r:p.colliderRadius??1.6*(p.scale??1)}));
- const sheet=poolSheet(CAVE_POOLS,heightAt,{rocks,feet});for(const {f,rows} of falls)fallBand(rows,f.yaw,sheet);
+ const sheet=CAVE_NEW?lakeSheet({feet}):poolSheet(CAVE_POOLS,heightAt,{rocks,feet});for(const {f,rows} of falls)fallBand(rows,f.yaw,sheet);
  const {material}=keep(createCaveSurface({scene,skin:wet.skin})),shapeMap=keep(new RawTexture(sheet.data,sheet.width,sheet.height,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Texture.BILINEAR_SAMPLINGMODE));shapeMap.name='look-water-pools';shapeMap.wrapU=shapeMap.wrapV=Texture.CLAMP_ADDRESSMODE;material.setTexture('shapeMap',shapeMap);
  const mesh=keep(new Mesh('look-water-cave',scene)),data=new VertexData();data.positions=sheet.positions;data.uvs=sheet.uvs;data.indices=sheet.indices;data.applyToMesh(mesh,false);mesh.material=material;mesh.isPickable=false;mesh.receiveShadows=false;mesh.freezeWorldMatrix();mesh.alphaIndex=-400;mesh.metadata={lookWater:true};
  oldWater(false);own.push({dispose(){for(const m of old)if(!m.isDisposed())m.isVisible=true;}});

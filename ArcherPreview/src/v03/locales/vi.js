@@ -90,6 +90,7 @@ export default {
   'caveDungeon.seal1Locked':'Kết giới Ánh trăng thứ nhất: hãy hạ hết ma vật dọc Hành lang Hành hương.',
   'caveDungeon.seal2Locked':'Kết giới Ánh trăng thứ hai: hãy hạ hết ma vật ở Quảng trường Ngập nước và Cầu Trung tâm.',
   'caveDungeon.seal3Locked':'Kết giới Thánh điện: hãy tìm cuốn nhật ký cuối cùng của Thánh nữ trong Xưởng Giả kim.',
+  'caveDungeon.clue1WhereNew':'Phòng của Elena · Cạnh giường','caveDungeon.clue2WhereNew':'Sảnh ma thạch · Tảng đá bên suối','caveDungeon.clue3WhereNew':'Phòng thí nghiệm của Halian · Trước bàn làm việc','caveNew.barred':'Ma thạch chắn lối. Hạ hết quái vật ở đây thì có lẽ chúng sẽ vỡ tan.','caveNew.opened':'Ma thạch vỡ tan, lối đi đã mở.',
   'caveDungeon.clue1Title':'Sách Cầu Nguyện Bạc Màu','caveDungeon.clue1Where':'Khu 1 · Bệ đá Hành lang Hành hương',
   'caveDungeon.clue1Desc':'Cuốn sách cầu nguyện ố vàng vì hơi ẩm, ghi kín tên dân làng Mondheim cùng lời cầu chữa lành. Giữa trang cuối ép một bông hoa màu xanh lam.',
   'caveDungeon.clue1Thought':'(Tên mọi người trong làng đều được ghi ở đây. Là của Thánh nữ. Vậy là người đã ở đây.)',

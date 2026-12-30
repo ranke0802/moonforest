@@ -90,6 +90,7 @@ export default {
   'caveDungeon.seal1Locked':'第一の月光結界だ。巡礼の回廊の魔物を全て倒す必要がある。',
   'caveDungeon.seal2Locked':'第二の月光結界だ。水没広場と中央の橋の魔物を全て倒す必要がある。',
   'caveDungeon.seal3Locked':'最深部の聖所結界だ。錬金工房に残された聖女最後の日誌を調べねば開かない。',
+  'caveDungeon.clue1WhereNew':'エレナの部屋・寝台のそば','caveDungeon.clue2WhereNew':'魔石の広間・泉のほとりの岩','caveDungeon.clue3WhereNew':'ハリアンの実験室・作業台の前','caveNew.barred':'魔石が道をふさいでいる。ここの魔物を倒せば崩れそうだ。','caveNew.opened':'魔石が崩れ、道が開いた。',
   'caveDungeon.clue1Title':'色褪せた聖女の祈祷書','caveDungeon.clue1Where':'第1区画・巡礼の回廊の石壇',
   'caveDungeon.clue1Desc':'湿気で黄ばんだ祈祷書。頁ごとにモントハイムの住民の名と癒やしの祈りがびっしりと記され、最後の頁に青い花が一輪挟まれている。',
   'caveDungeon.clue1Thought':'（村のみんなの名前が書いてある。聖女様のだ。ここにいたんだ。）',

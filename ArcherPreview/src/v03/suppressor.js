@@ -11,6 +11,8 @@ import {loadPropModel} from './prop-models.js';
 import {createRift} from './elena-cinema.js';
 import {syncCaveNavLayer,releaseCaveNavLayer} from './cave-nav-layers.js';
 import {prepareModelShaders} from '../boss-shader-warmup.js';
+import {newer} from './cave-new/switch.js';
+import {SMALL_SUPPRESSOR} from './cave-new/places.js';
 
 // great: right of the altar, inside the ring of columns. small: at the mouth of the cave, off the way in and clear of the way out
 // (within 3 m of -46/47 a step takes you to the forest: it stood there for an evening, seen in play 2026-12-24); its front to
@@ -18,7 +20,7 @@ import {prepareModelShaders} from '../boss-shader-warmup.js';
 export const SUPPRESSORS=Object.freeze({
  map:'witch-cave',
  great:Object.freeze({x:37.7,z:-38.6,yaw:-.69,scale:1,radius:1.45}),
- small:Object.freeze({x:-46.4,z:40.2,yaw:2.6,scale:.42,radius:.68}),
+ small:Object.freeze({...newer({x:-46.4,z:40.2,yaw:2.6},SMALL_SUPPRESSOR),scale:.42,radius:.68}),
 });
 const LAYER='v04-suppressor';
 // What the way finder is told, once for all: nothing of it is made anew in a frame.

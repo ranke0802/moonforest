@@ -9,6 +9,8 @@
 // ride before it runs over ground between 0.64 and 0.21 m.
 import {GUARDS_1} from './militia.js';
 import {TRAINEES_1} from './trainees.js';
+import {CAVE_NEW} from '../cave-new/switch.js';
+import {CAMPS,PORTAL} from '../cave-new/places.js';
 export const OPENING_STAGE=Object.freeze({map:'great-plains',x:-69.6,z:-21,yaw:-2.078});
 // Scenery the story adds to a map (real assets, placed through the map's own
 // placement runtime so streaming, collision and outlines work as usual).
@@ -24,7 +26,7 @@ export const ROUTES=Object.freeze({
  'great-plains':{village:{x:-108.6,z:-39.0},'monster-forest':{x:73.3,z:-84.5},'witch-cave':{x:73.3,z:-84.5}},
  village:{'great-plains':{x:1.0,z:86},'monster-forest':{x:1.0,z:86},'witch-cave':{x:1.0,z:86}},
  'monster-forest':{'great-plains':{x:0,z:61},village:{x:0,z:61},'witch-cave':{x:28,z:-41}},
- 'witch-cave':{'monster-forest':{x:-46,z:47},'great-plains':{x:-46,z:47},village:{x:-46,z:47}},
+ 'witch-cave':CAVE_NEW?{'monster-forest':{x:PORTAL.x,z:PORTAL.z},'great-plains':{x:PORTAL.x,z:PORTAL.z},village:{x:PORTAL.x,z:PORTAL.z}}:{'monster-forest':{x:-46,z:47},'great-plains':{x:-46,z:47},village:{x:-46,z:47}},
 });
 // Villagers greet the warrior once per save as after three years away (NPCS greet). Chapter 2
 // retraces the journal and sets this false.
@@ -763,7 +765,7 @@ export const ERRANDS=Object.freeze([
   {id:'report',text:'촌장에게 보고',type:'talk',targets:['chief'],turnIn:true},
  ]},
  {id:'S06',giver:'smith',after:'M07',reward:{gold:50},title:'구울의 사슬',offer:'smith-chain',wait:'smith-chain-wait',done:'smith-chain-done',steps:[
-  {id:'link',text:'대장장이께 구울 사슬 전달',type:'deliver',item:'ghoul-mail',count:1,targets:['smith'],source:{id:'S06-ghoul',map:'witch-cave',kind:'ghoul-warrior',at:{x:31,z:10,radius:8}}},
+  {id:'link',text:'대장장이께 구울 사슬 전달',type:'deliver',item:'ghoul-mail',count:1,targets:['smith'],source:{id:'S06-ghoul',map:'witch-cave',kind:'ghoul-warrior',at:CAVE_NEW?{x:CAMPS['ghoul-patrol'][0],z:CAMPS['ghoul-patrol'][1],radius:8}:{x:31,z:10,radius:8}}},
  ]},
  // The alpha wolf: main quest M06 until 2026-11-27, now the driver's special boss errand unlocked
  // as soon as Jeffrey sends the player out to hunt the bear (M04/bear). Same id and gold ledger

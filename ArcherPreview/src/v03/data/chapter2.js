@@ -10,6 +10,8 @@ import {ACT4} from './chapter2/act4.js';
 import {SUMMER,SUMMER_LINES,SUMMER_WORDS,TYING,countLines,summerCount} from './chapter2/summer.js';
 import {IDLE,OBJECTIVES,TIP_TEXT,LESSON_TEXT,TITLES,WORDS} from './chapter2/text.js';
 import {STREAM} from './chapter2/stream.js';
+import {newer} from '../cave-new/switch.js';
+import {HIDDEN_VIVIAN} from '../cave-new/places.js';
 
 // Chapter 2 (0.4, new synopsis 2026-12-22): Elena's spring in Mondheim. "The one who rang the bell once every night, and
 // the one who could only sleep once she had heard it." What binds it: "Relief" (교대, the Tab key), one stroke of the
@@ -128,7 +130,7 @@ const NPCS=Object.freeze([
  {id:'joachim',name:'요아힘',visual:'joachim',...POST,roam:false,idle:'c2-idle-joachim',during:JOACHIM_AT_POST},
  // She who breaks the suppressor (c2-fall comes with her mark in the picture of the device). Until then she waits out of sight in the
  // laboratory, so that her model has come long before she is seen (it was a plain block for a moment, 2026-12-24).
- {id:'vivian',name:'비비앙',visual:'vivian',map:'witch-cave',x:-35,z:-20,yaw:2.2,roam:false,during:['E33/turn','E33/witch','E33/fall','E34/table']},
+ {id:'vivian',name:'비비앙',visual:'vivian',map:'witch-cave',...newer({x:-35,z:-20},HIDDEN_VIVIAN),yaw:2.2,roam:false,during:['E33/turn','E33/witch','E33/fall','E34/table']},
  {id:'vivian',name:'비비앙',visual:'vivian',map:'monster-forest',x:-1.07,z:-36.5,yaw:-.58,roam:false,during:['E31/woods','E31/cave']},
  // In the heart of the cave that winter: she by the stone, and Halian, whom she has laid on it (c2-lab, c2-halian). E31/cave: they are made behind the picture of the way down. Between the two
  // scenes nobody of the living stands about there: he is away while she is at the ones who got up (E32/dark).

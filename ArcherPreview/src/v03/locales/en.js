@@ -90,6 +90,7 @@ export default {
   'caveDungeon.seal1Locked':'First Lunar Seal: defeat the corrupted guardians along the Pilgrim Corridor first.',
   'caveDungeon.seal2Locked':'Second Lunar Seal: defeat the guardians of the Flooded Plaza and Central Bridge.',
   'caveDungeon.seal3Locked':'Sanctuary Barrier: find the Saint’s last record in the Alchemy Workshop.',
+  'caveDungeon.clue1WhereNew':'Elena’s Room · Beside the Cot','caveDungeon.clue2WhereNew':'Mana Stone Hall · Rock by the Spring','caveDungeon.clue3WhereNew':'Halian’s Laboratory · Before the Workbench','caveNew.barred':'Mana stones bar the way. They may crumble once the creatures in here have fallen.','caveNew.opened':'The mana stones crumble. The way is open.',
   'caveDungeon.clue1Title':'The Saint’s Faded Prayer Book','caveDungeon.clue1Where':'Chamber 1 · Pilgrim Corridor Altar',
   'caveDungeon.clue1Desc':'A damp, yellowed prayer book, filled with the names of Mondheim’s people and prayers for them. A single blue flower is pressed in the last page.',
   'caveDungeon.clue1Thought':'(Everyone in the village is written down here. It’s the Saint’s. So she was here.)',

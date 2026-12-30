@@ -35,6 +35,8 @@ import { prepareModelShaders } from '../boss-shader-warmup.js';
 import { CAVE_PILOT_LANTERNS, CAVE_PLATFORM_SPECS } from './cave-platforms.js';
 import { CAVE_CLUE_LANTERNS } from './cave-dungeon.js';
 import { TreeViewSurface } from '../tree-view-surface.js';
+import { CAVE_NEW } from './cave-new/switch.js';
+import { MIST, FUNGI, SHAFT_CONES } from './cave-new/places.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -402,7 +404,8 @@ void main(){
 // ---------------------------------------------------------------------------
 
 // Monumental stone cathedral arches (cave-04-natural-arch, 9m wide x 4.6m tall)
-const ARCH_PLACEMENTS = Object.freeze([
+// (The new cave needs none of what is set up here: its pillars, arches and roof are one rock, cave-new/rock.js.)
+const ARCH_PLACEMENTS = CAVE_NEW ? Object.freeze([]) : Object.freeze([
   // 1) Half-submerged cathedral arch spanning directly over the Mirror Lake jump lane
   //    between Oculus Sanctuary Isle (-22.5, 10.1) and Arch Ledge (-20.0, 5.1) — apex y=+6.54m!
   Object.freeze({ x: -20.8, y: -2.2, z: 6.8, rotY: -0.58, rotX: 0.02, rotZ: -0.02, scale: 1.90 }),
@@ -425,8 +428,8 @@ const ARCH_PLACEMENTS = Object.freeze([
 
 // 8 towering Cathedral Great Columns ringing the Boss Sanctuary perimeter (r=15.8 > CAVE_BOSS.r=14)
 // avoiding west/east approach roads, plus 2 background sunken lake spires and entrance/boss flanking columns.
-const BOSS_COLUMN_ANGLES = Object.freeze([-2.62, -2.10, -1.04, -0.52, 0.16, 1.28, 1.88, 2.46]);
-const LAKE_SPIRE_PLACEMENTS = Object.freeze([
+const BOSS_COLUMN_ANGLES = CAVE_NEW ? Object.freeze([]) : Object.freeze([-2.62, -2.10, -1.04, -0.52, 0.16, 1.28, 1.88, 2.46]);
+const LAKE_SPIRE_PLACEMENTS = CAVE_NEW ? Object.freeze([]) : Object.freeze([
   Object.freeze({ x: -4.5, y: -4.2, z: 13.8, rotY: 1.1, scale: 1.05 }),
   Object.freeze({ x: -4.5, y: -4.0, z: -1.8, rotY: 2.6, scale: 0.95 }),
   // Flanking cathedral ruins at cave entrance shoulders (clear of CAVE_ENTRY r=8 clearing & walkways)
@@ -441,7 +444,7 @@ const LAKE_SPIRE_PLACEMENTS = Object.freeze([
 // the open cathedral skylight without ceiling contact); grounded arches & columns frame the vista cleanly.
 
 // 4 ancient petrified dead trees gripping high rock shoulders around the moonlit oculus rim
-const DEAD_TREE_PLACEMENTS = Object.freeze([
+const DEAD_TREE_PLACEMENTS = CAVE_NEW ? Object.freeze([]) : Object.freeze([
   Object.freeze({ x: -23.0, z: 27.5, rotY: 0.85, rotX: 0.06, rotZ: -0.10, scale: 1.28 }),
   Object.freeze({ x: 17.5, z: 16.5, rotY: -1.35, rotX: 0.05, rotZ: 0.08, scale: 1.32 }),
   Object.freeze({ x: -38.0, z: 29.0, rotY: 2.25, rotX: -0.05, rotZ: 0.09, scale: 1.18 }),
@@ -449,7 +452,7 @@ const DEAD_TREE_PLACEMENTS = Object.freeze([
 ]);
 
 // Slope-verified flat-edge bioluminescent mushroom clusters (strictly clear of cutscenes & walkways)
-const FUNGI_SPOTS = Object.freeze([
+const FUNGI_SPOTS = CAVE_NEW ? FUNGI : Object.freeze([
   // Moonlit turquoise clusters along entry, refuge & lake banks
   [-48.7, 38.2, 1.7, false], [-35.0, 24.0, 1.75, false], [-24.0, 17.0, 2.05, false],
   [-18.0, 19.0, 1.95, false], [-6.0, 22.0, 1.90, false], [4.0, 22.0, 1.85, false],
@@ -656,11 +659,11 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     godRayMat.backFaceCulling = false;
     godRayMat.setColor3('uColor', new Color3(0.56, 0.86, 1.0));
 
-    [[-15, 9.5, 8.5, 4.0, 10.0, 26], [-38, 10.5, 39, 2.4, 5.8, 24], [7, 10.5, 25, 2.5, 6.0, 24]].forEach(([x, y, z, dt, db, h], i) => {
+    (CAVE_NEW ? SHAFT_CONES : [[-15, 9.5, 8.5, 4.0, 10.0, 26], [-38, 10.5, 39, 2.4, 5.8, 24], [7, 10.5, 25, 2.5, 6.0, 24]]).forEach(([x, y, z, dt, db, h, leanX = 0, leanZ = -0.14], i) => {
       const cone = MeshBuilder.CreateCylinder(`v03-cave-ray-${i}`, { height: h, diameterTop: dt, diameterBottom: db, tessellation: 18, cap: Mesh.NO_CAP }, scene);
       cone.parent = root;
       cone.position.set(x, y, z);
-      cone.rotation.z = -0.14;
+      cone.rotation.set(leanX, 0, leanZ);
       cone.material = godRayMat;
       cone.isPickable = false;
       cone.metadata = { caveNoShadow: true };
@@ -748,7 +751,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
     mistMesh.isPickable = false;
     mistMesh.alwaysSelectAsActiveMesh = true;
     mistMesh.metadata = { caveNoShadow: true };
-    const mistSpots = [
+    const mistSpots = CAVE_NEW ? MIST : [
       [-10, -2.55, 7, 13.5, 0.85], [-18, -2.48, 3, 10.0, 0.78], [-3, -2.50, 12, 11.0, 0.80],
       [-14, -2.42, 14, 9.5, 0.72], [-4, -2.45, -1, 10.5, 0.75], [-21, -2.35, -1, 8.5, 0.92],
       [2, -0.55, -16, 11.5, 0.70], [12, -0.55, -18, 9.5, 0.65], [-10, -2.50, 44, 11.0, 0.68],
@@ -800,9 +803,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) return;
 
       const allResources = [
-        ...(archInfo?.resources ?? []),
-        ...(colInfo?.resources ?? []),
-        ...(treeInfo?.resources ?? []),
+        ...(CAVE_NEW ? [] : [...(archInfo?.resources ?? []), ...(colInfo?.resources ?? []), ...(treeInfo?.resources ?? [])]),
         ...(fungiInfo?.resources ?? []),
       ];
       if (allResources.length && typeof world.prefetchResources === 'function') {
@@ -845,7 +846,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       };
 
       // 1) Monumental Stone Cathedral Arches (Apse, Twin Wings, Cliff Overlook, Submerged Lake Arch)
-      if (archInfo?.url) {
+      if (archInfo?.url && ARCH_PLACEMENTS.length) {
         const archAsset = await loadOwnedModel(scene, archInfo.url);
         if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { archAsset.dispose(); return; }
         ownedAssets.push(archAsset);
@@ -859,7 +860,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       }
 
       // 2) 8 Towering Boss Cathedral Great Columns + 2 Sunken Mirror Lake Spires
-      if (colInfo?.url) {
+      if (colInfo?.url && BOSS_COLUMN_ANGLES.length) {
         const colAsset = await loadOwnedModel(scene, colInfo.url);
         if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { colAsset.dispose(); return; }
         ownedAssets.push(colAsset);
@@ -880,7 +881,7 @@ export function createV03CaveSanctuary(world, { ios = false, assetsBaseUrl = nul
       }
 
       // 3) 4 Ancient Petrified Dead Trees gripping the high rock shoulders around the oculus rim
-      if (treeInfo?.url) {
+      if (treeInfo?.url && DEAD_TREE_PLACEMENTS.length) {
         const treeAsset = await loadOwnedModel(scene, treeInfo.url);
         if (disposed || scene.isDisposed || visitSerial !== myVisit || !root) { treeAsset.dispose(); return; }
         ownedAssets.push(treeAsset);

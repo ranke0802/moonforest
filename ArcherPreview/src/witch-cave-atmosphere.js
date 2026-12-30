@@ -11,6 +11,8 @@ import {CavePaintLightRuntime,bindCavePaintLight,CAVE_PAINT_LIGHT_GLSL,CAVE_PAIN
 import {CAVE_LABORATORY_GEOMETRY,laboratoryEnabled,clipLaboratoryCeiling} from './cave-laboratory-geometry.js';
 import {createCaveLanternSupports} from './cave-lantern-supports.js';
 import {appendLaboratoryVault} from './cave-laboratory-vault.js';
+import {CAVE_NEW} from './v03/cave-new/switch.js';
+import {installNewCave} from './v03/cave-new/view.js';
 const vertexSource=`precision highp float;
 attribute vec3 position;uniform mat4 world;uniform mat4 worldViewProjection;varying vec3 p;
 void main(){p=(world*vec4(position,1.)).xyz;gl_Position=worldViewProjection*vec4(position,1.);}`;
@@ -223,7 +225,9 @@ export function configureCaveAtmosphere(world){
   world.scene.fogColor=v03?new Color3(.032,.056,.145):new Color3(.024,.028,.038);
   world.scene.fogStart=v03?34:CAVE_FOG_START;world.scene.fogEnd=v03?126:CAVE_FOG_END;
   const paint=new CavePaintLightRuntime(world),water=world.edition==='moonforest-0.4'&&world.look&&lookOn()?caveWaterLater(world):caveWater(world),style=caveSurfaceStyle(world),lanternSupports=createCaveLanternSupports(world,style);
-  const glows=[caveGlow(world,'votive-lantern','#e6b46b',.8),caveGlow(world,'soul-collector-arm','#ad8dd3',2.784,.774)],ceiling=caveCeiling(world);
+  const glows=[caveGlow(world,'votive-lantern','#e6b46b',.8),caveGlow(world,'soul-collector-arm','#ad8dd3',2.784,.774)];
+  if(CAVE_NEW){world.caveAtmosphere=installNewCave(world,{style,water,paint,glows,supports:lanternSupports,facing:(right,up)=>{for(const glow of glows){glow.material.setVector3('right',right);glow.material.setVector3('up',up);}}});world.caveAtmosphere.tick(0);return;}
+  const ceiling=caveCeiling(world);
   const right=Vector3.Right(),up=Vector3.Up();
   let laboratoryRevision=null,domainHidden=false;
   world.caveAtmosphere={water,attachMaterial:material=>style.attach(material),setDomainHidden(hidden){
