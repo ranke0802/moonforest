@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createGroundTone} from '../src/v03/look/ground-cover.js';
 import {GONE,GROUND_BODY,GROUND_DEFINITIONS} from '../src/v03/look/ground-glsl.js';
+import {allBack,goesAway} from '../src/v03/look/away.js';
 
 const options={amounts:new Float32Array(16).fill(1),INDEX:{noise:0,normal:1,rough:2,ao:3,scatter:4}},scene={metadata:null};
 // what sky-veil.js gives: eight numbers a tree (x,y,z, stem, crown, foot, top, kind), which of them have given way, and how much of each is left
@@ -28,4 +29,11 @@ test('a map without such a list, as in a lab: nothing is gone. And the ground as
 test('a wagon of the story leaves no dark board in the grass where it has stood; the wagons that belong to a place do',async()=>{
  const {feetOf}=await import('../src/v03/look/ground-site.js'),names=readFileSync(new URL('../src/v03/wagon-model.js',import.meta.url),'utf8').match(/STORY_WAGONS=Object\.freeze\(\[([^\]]+)\]/)[1].match(/'([^']+)'/g).map(s=>s.slice(1,-1)),of=id=>{const discs=[],boxes=[];feetOf({id,asset:'covered-wagon',kind:'prop',x:0,z:0,yaw:0,scale:1},discs,boxes);return discs.length+boxes.length;};
  assert.ok(names.length>=3);assert.deepEqual(names.map(of),names.map(()=>0));assert.equal(of('caravan'),2);
+});
+// The stack of wood by the road is put away while the Witch of Grief stands there and the wolf runs (c2-road): its dark foot stayed, a hole in the bright meadow in the middle of the picture (main and the photographer, 2026-12-31).
+test('what a told picture puts away takes its foot along, beside the trees that give way; with the picture it is back',t=>{
+ t.after(allBack);const trees=veil([tree(1,2)]),tone=createGroundTone({scene,options,season:'spring',map:null,veil:trees,focus:()=>({x:0,y:0,z:0})});trees.set(0,.5);goesAway(-77,-20,1.05);tone.update(.016);
+ assert.deepEqual(read(tone),[[1,2,2.8,.5],[-77,-20,3.45,1]]);const turned=tone.goneTurned;tone.update(.016);assert.equal(tone.goneTurned,turned,'said once');allBack();tone.update(.016);assert.deepEqual(read(tone),[[1,2,2.8,.5]]);
+ // more than it has room for: the first of them, and no fault
+ for(let i=0;i<9;i++)goesAway(i,0,1);tone.update(.016);assert.equal(read(tone).length,7);
 });

@@ -18,6 +18,7 @@ import {WATER_GROUND_MATRIX,WATER_GROUND_SAMPLERS,WATER_GROUND_VALUES} from './w
 import {hardwareInstancesForSubMesh} from '../../render-variant-state.js';
 import {createTrodden,netOf} from './ground-trodden.js';
 import {fastOn} from '../../fast-switch.js';
+import {AWAY} from './away.js';
 
 /** What the lean program of a ground knows of, as bits: snow that lies, prints of feet. */
 export const KNOWS=Object.freeze({snow:1,prints:2,all:3});
@@ -32,7 +33,7 @@ export const printsBuilt=engine=>printed.has(engine);
 export function createGroundTone({scene,options,season,map,veil=null,rockVeil=null,focus=null}){
  const {amounts,INDEX}=options,tone={on:new Float32Array([1,1,1,1]),worm:new Float32Array(4),sun:new Float32Array([0,1,0,1]),gone:new Float32Array(GONE*4),goneTurned:0,quiet:false,ramp:groundRamp(season),glow:1,turned:0,frame:0};let from=null,to=null,time=0;
  // The dark earth at a foot reaches about a metre beyond the stem or the rock; from half as far again on nothing of it is changed. Should more of them be away at once than there is room for, then those nearest to her count.
- const veils=[veil,rockVeil].filter(Boolean),far=new Float32Array(GONE);let word=-1;
+ const veils=[veil,rockVeil,AWAY].filter(Boolean),far=new Float32Array(GONE);let word=-1;
  function given(){
   let now=0;for(let v=0;v<veils.length;v++)now+=veils[v].changed;if(now===word)return;word=now;const at=focus?.(),gone=tone.gone;let n=0;
   for(let v=0;v<veils.length;v++){const {list,count,share,spots}=veils[v];if(!spots)continue;
