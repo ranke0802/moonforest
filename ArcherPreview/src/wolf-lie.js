@@ -132,11 +132,13 @@ export function* layingWolfDown(asset,config){
 
 // ----- the ground under one that lies
 const lean=new Quaternion(),STEEPEST=.45;
+/** Where it is as its pose is laid or put off (wolf-v02-encounter.js): the slope is that place's. A pose that was put off (calm-foes.js) is asked for later, when somebody may have pushed the body aside, and must come out as if it had been laid at once. */
+export function noteLyingPlace(encounter){const a=encounter.actor;if(!a)return;const at=encounter.lieAt??={x:0,z:0,yaw:0};at.x=a.position.x;at.z=a.position.z;at.yaw=a.rotation.y;}
 /** Turns the carrier as the ground slopes, by the share of lying in the picture, and says how much higher it is to stand where the ground is hollow. The slope is asked once for a place (whoever lies does not move). */
 export function leanWithGround(encounter){
  const share=encounter.animator.lieShare?.()??0,ground=share>0?encounter.world?.terrain:null;if(!ground?.heightAt)return 0;
- const {x,z}=encounter.actor.position,yaw=encounter.actor.rotation.y,map=encounter.world.mapId??null,has=encounter.lieGround??={x:NaN,z:NaN,yaw:NaN,map:null,ahead:0,side:0,dip:0};// (no hold on the map's ground: a wolf may outlive it)
- if(has.map!==map||Math.abs(has.x-x)>.01||Math.abs(has.z-z)>.01||Math.abs(has.yaw-yaw)>.01){
+ const at=encounter.lieAt,x=at?at.x:encounter.actor.position.x,z=at?at.z:encounter.actor.position.z,yaw=at?at.yaw:encounter.actor.rotation.y,map=encounter.world.mapId??null,has=encounter.lieGround??={x:NaN,z:NaN,yaw:NaN,map:null,ahead:0,side:0,dip:0};// (no hold on the map's ground: a wolf may outlive it)
+ if(has.map!==map||has.x!==x||has.z!==z||has.yaw!==yaw){
   const r=.5*(encounter.config?.height??1.5),s=Math.sin(yaw)*r,c=Math.cos(yaw)*r,a=ground.heightAt(x+s,z+c),b=ground.heightAt(x-s,z-c),l=ground.heightAt(x+c,z-s),m=ground.heightAt(x-c,z+s);
   has.map=map;has.x=x;has.z=z;has.yaw=yaw;has.ahead=(a-b)/(2*r);has.side=(l-m)/(2*r);has.dip=Math.max(0,Math.min(.12,(a+b+l+m)/4-ground.heightAt(x,z)));
   if(!Number.isFinite(has.ahead+has.side+has.dip))has.ahead=has.side=has.dip=0;

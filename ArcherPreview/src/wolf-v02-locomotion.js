@@ -36,7 +36,10 @@ export class WolfV02LocomotionPose{
   this.watchHeadBase=Quaternion.Identity();this.watchNeckBase=Quaternion.Identity();this.watchChest=new Vector3();this.watchMuzzle=new Vector3();this.watchMuzzleOffset=encounter.contactShape?.('jaw','maul')?.offset??new Vector3(0,.11,.01);
   this.watchYaw=this.watchPitch=0;this.watchSample=-1;this.watchActive=false;
   this.motionProfile={alertDropRatio:.065,diagonalYaw:.09,diagonalRoll:.045,...encounter.config.motionProfile};
-  this.alertDrop=Math.min(.04,Vector3.Distance(this.legs[0].upper.getAbsolutePosition(),this.legs[0].lower.getAbsolutePosition())/encounter.config.scale*this.motionProfile.alertDropRatio);
+  // How deep it crouches: by the length of its upper arm as the skeleton has it. (Measured between the joints of the first picture it came out
+  // otherwise in the last figures from one place, and one moment, to the next: a picture's matrices round, tests/v04-calm-foes.test.js.)
+  const {upper,lower}=this.legs[0],bone=lower.parent===upper?lower.position.length():Vector3.Distance(upper.getAbsolutePosition(),lower.getAbsolutePosition())/encounter.config.scale;
+  this.alertDrop=Math.min(.04,bone*this.motionProfile.alertDropRatio);
  }
  restore(){
   if(this.edited&&this.sample===this.e.animator.samples)for(const slot of this.slots.values()){if(slot.changed)slot.node.rotationQuaternion.copyFrom(slot.original);if(slot.positionChanged)slot.node.position.copyFrom(this.alertPosition);}

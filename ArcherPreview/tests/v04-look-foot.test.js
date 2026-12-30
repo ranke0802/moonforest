@@ -2,6 +2,7 @@
 // Which ones they are is told to the ground as four numbers each: where, how far, how much of it is gone (look/ground-cover.js createGroundTone, lgGone in ground-glsl.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createGroundTone} from '../src/v03/look/ground-cover.js';
 import {GONE,GROUND_BODY,GROUND_DEFINITIONS} from '../src/v03/look/ground-glsl.js';
 
@@ -23,4 +24,8 @@ test('more of them than there is room for: the nearest count',()=>{
 test('a map without such a list, as in a lab: nothing is gone. And the ground asks for the list only where there is something in it',()=>{
  const tone=createGroundTone({scene,options,season:'autumn',map:null});tone.update(.016);assert.deepEqual(read(tone),[]);
  assert.ok(GROUND_DEFINITIONS.includes(`uniform highp vec4 lgGone[${GONE}]`));assert.match(GROUND_BODY,/if\(lgGone\[0\]\.w>0\.\)for\(/);
+});
+test('a wagon of the story leaves no dark board in the grass where it has stood; the wagons that belong to a place do',async()=>{
+ const {feetOf}=await import('../src/v03/look/ground-site.js'),names=readFileSync(new URL('../src/v03/wagon-model.js',import.meta.url),'utf8').match(/STORY_WAGONS=Object\.freeze\(\[([^\]]+)\]/)[1].match(/'([^']+)'/g).map(s=>s.slice(1,-1)),of=id=>{const discs=[],boxes=[];feetOf({id,asset:'covered-wagon',kind:'prop',x:0,z:0,yaw:0,scale:1},discs,boxes);return discs.length+boxes.length;};
+ assert.ok(names.length>=3);assert.deepEqual(names.map(of),names.map(()=>0));assert.equal(of('caravan'),2);
 });

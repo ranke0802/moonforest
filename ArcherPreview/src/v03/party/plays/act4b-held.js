@@ -24,7 +24,7 @@ export const NEARS=Object.freeze({from:.5,over:6,eye:[[.42,-.42,1.36],[.43,.16,.
 export const HEADS=Object.freeze({hers:.50,his:.16});
 const mix=(a,b,k)=>a+(b-a)*k;
 // The sheet over him: linen, her violet ribbon across; painted as every thing of the story is. {mesh, settled, dispose()}
-const LINEN=Object.freeze([.55,.50,.44]),RIBBON=Object.freeze([.170,.070,.235]);
+const LINEN=Object.freeze([.505,.46,.405]),RIBBON=Object.freeze([.170,.070,.235]);
 function sheet(scene){
  const {positions,normals,marks,indices}=laidShape(),mesh=new Mesh('v04-told-shroud',scene),data=new VertexData(),paint=new PBRMaterial('v04-told-shroud-paint',scene),colors=[];for(let i=0;i<marks.length;i+=2){const light=.24+.76*marks[i+1]**2;colors.push(...(marks[i]?RIBBON:LINEN).map(c=>c*light),1);}
  Object.assign(data,{positions,normals,colors,indices,uvs:new Array(marks.length).fill(0)});data.applyToMesh(mesh);paint.albedoColor=Color3.White();paint.metallic=0;paint.roughness=1;paint.backFaceCulling=false;mesh.material=paint;mesh.hasVertexAlpha=false;mesh.isPickable=false;mesh.setEnabled(false);
@@ -34,8 +34,8 @@ function sheet(scene){
 export default function make(stage){
  const at=role=>stage.people.get(role),to={left:null,right:null},his=new Vector3(),hers=new Vector3(),P=new Vector3(),her=lyingHead(),him=lyingHead();
  let rift=null,cloth=null,time=0,held=false;
- // Over him where he lies, once for the whole scene.
- const cover=()=>{const j=at('j');if(!cloth||!j||cloth.mesh.isEnabled(false))return;cloth.mesh.position.set(j.x,j.y,j.z);cloth.mesh.rotation.y=j.yaw;cloth.mesh.setEnabled(true);};
+ // Over him where he lies in this very frame. As the set goes up (open) he still has his mark of the picture before, on the stone of `altarFall`: laid then and once for all, the sheet hung four metres off over nobody (photo, 2026-12-30, 23:27).
+ const cover=()=>{const j=at('j'),mesh=cloth?.mesh;if(!mesh||!j)return;if(mesh.position.x!==j.x||mesh.position.y!==j.y||mesh.position.z!==j.z)mesh.position.set(j.x,j.y,j.z);if(mesh.rotation.y!==j.yaw)mesh.rotation.y=j.yaw;if(!mesh.isEnabled(false))mesh.setEnabled(true);};
  // From somebody's mark, in the way he lies: to his left, up, toward his feet.
  const from=(one,[l,u,f],base,out)=>{const s=Math.sin(one.yaw),c=Math.cos(one.yaw),q=one.rig?.left??1;return out.set(base.x+c*q*l+s*f,base.y+u,base.z-s*q*l+c*f);};
  const way=()=>held?1:ease((time-TAKES.sets)/(TAKES.there-TAKES.sets));
@@ -43,7 +43,7 @@ export default function make(stage){
   async prepare(){
    const scene=stage.scene;if(!scene?.getEngine)return;cloth=sheet(scene);await cloth.settled;try{const {createRift}=await import('../../elena-cinema.js');rift=createRift(scene);await rift.prepare?.();}catch(error){console.warn('[MoonForest 0.4] the dark behind her',error);rift?.dispose?.();rift=null;}
   },
-  open(){time=0;held=false;cover();},
+  open(){time=0;held=false;},
   shot(name){if(name==='brought'){time=0;held=false;}else held=true;if(name!=='brought')rift?.hide?.();},
   update(dt){
    her.undo();him.undo();time+=dt;if(stage.cam!=='brought'||!rift)return;

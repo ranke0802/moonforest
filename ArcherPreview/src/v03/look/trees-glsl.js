@@ -78,8 +78,8 @@ void main(void){
   // (what a cherry has kept in autumn is gone in winter)
   if(wintry&&!twig&&dress>5.5&&dress<6.5&&how>1.5)on=0.;}
  float worn=own<trSeason.z?trSeason.y:trSeason.x;if(layer>${CELL['bloom-a']-1}.5&&layer<${CELL['bloom-b']}.5)layer+=worn;${cut?`int nth=int(position.x+.5);
- // (snow lies above the outline of a fan: its card stays whole)
- vec2 me=fir&&lkSnow.x>0.?vec2(nth==1||nth==2?1.:-1.,nth>1?1.:-1.):trCorner(int(layer+.5),nth);`:'vec2 me=position.xy;'}bool rosy=!wintry&&dress>5.5&&dress<6.5&&worn>-.5;
+ // (a card that stays whole: a spray is narrow at its root already, and snow lies above the outline of a fan)
+ bool one=twig||fir&&lkSnow.x>0.;vec2 me=one&&!twig?vec2(nth==1||nth==2?1.:-1.,nth>1?1.:-1.):trCorner(int(layer+.5),nth);`:'vec2 me=position.xy;'}bool rosy=!wintry&&dress>5.5&&dress<6.5&&worn>-.5;
  // (a spray of twigs has its place at its root, and its root on a limb: it goes where the wood goes, woodVertex)
  float broad=wintry?mix(world2.y,world1.z,smoothstep(.55,2.2,length(a.xz))):world1.z;
  vec3 p=trTurn(vec3(a.x*broad,a.y,a.z*broad))*size;p.y+=wintry?trLift(a.y,1.4):world1.y;if(fir)p.y-=trSink(a.xz)*size;
@@ -109,11 +109,13 @@ void main(void){
 ${cut?` vec2 q=twig?vec2(side*me.x+(me.y*.5+.5)*shiver,me.y+1.):vec2(me.x+me.y*flutter,me.y-me.x*flutter)*wide;
  // The light is reckoned where the whole card has its corners and laid between them as the chip lays it over its two triangles: a card that is cut is as light and as dark as a whole one, dot by dot.
  // share: how much of the first of them (left, below), of the third (right, above) and of the one on this side of the diagonal counts here.
- float rise=me.y*.5+.5;bool low=nth<2;vec3 share=low?vec3(0.,rise,.5*(1.-rise+(me.x-rise)/slim)):vec3(1.-rise,.5*(rise+me.x+slim*(1.-rise)),0.);if(low)share.x=1.-share.y-share.z;else share.z=rise-share.y;
- vec2 beside=low?vec2(1.,-1.):vec2(-1.,1.);
- vec2 q0=twig?vec2(-side*slim,0.):vec2(-1.-flutter,-1.+flutter)*wide,q1=twig?vec2(side+shiver,2.):vec2(1.+flutter,1.-flutter)*wide,q2=twig?vec2(side*beside.x*(low?slim:1.)+(low?0.:shiver),beside.y+1.):vec2(beside.x+beside.y*flutter,beside.y-beside.x*flutter)*wide;
- float much=kept?.34:.62;vec3 n0=normalize(sky+(right*q0.x+up*q0.y)*much),n1=normalize(sky+(right*q1.x+up*q1.y)*much),n2=normalize(sky+(right*q2.x+up*q2.y)*much);
- mat3 nn=mat3(n0,n1,n2);`:` if(twig)me.x*=mix(slim,1.,me.y*.5+.5);
+ float much=kept?.34:.62;vec3 share=vec3(1.,0.,0.);mat3 nn;
+ if(one){nn[0]=normalize(sky+(right*q.x+up*q.y)*much);nn[1]=nn[2]=nn[0];}
+ else{
+  float rise=me.y*.5+.5;bool low=nth<2;if(low){share.y=rise;share.z=.5*(1.+me.x)-rise;share.x=1.-share.y-share.z;}else{share.x=1.-rise;share.y=.5*(1.+me.x);share.z=rise-share.y;}
+  vec2 beside=low?vec2(1.,-1.):vec2(-1.,1.),q0=vec2(-1.-flutter,-1.+flutter)*wide,q2=vec2(beside.x+beside.y*flutter,beside.y-beside.x*flutter)*wide;
+  nn[0]=normalize(sky+(right*q0.x+up*q0.y)*much);nn[1]=normalize(sky-(right*q0.x+up*q0.y)*much);nn[2]=normalize(sky+(right*q2.x+up*q2.y)*much);
+ }`:` if(twig)me.x*=mix(slim,1.,me.y*.5+.5);
  vec2 q=twig?vec2(side*me.x+(me.y*.5+.5)*shiver,me.y+1.):vec2(me.x+me.y*flutter,me.y-me.x*flutter)*wide;
  vec3 nn=normalize(sky+(right*q.x+up*q.y)*(kept?.34:.62));`}
  w+=(right*q.x+up*q.y)*(a.w*size*on*seen);
@@ -129,13 +131,13 @@ ${cut?` vec2 q=twig?vec2(side*me.x+(me.y*.5+.5)*shiver,me.y+1.):vec2(me.x+me.y*f
  vLight.w=trOn.y*sun*${cut?'dot(share,':'('}smoothstep(.86-.10*lkOut.w,.99,h)*smoothstep(.0,.35,l))*(rosy?0.:kept?.35:.75+.5*lkOut.w);
  vCell=vec3(me*.5+.5,layer+own*.4);
  vAir=lkAirOf(w);
- vSky=mix(vec3(1.),${cut?'trSky(nn[0])*share.x+trSky(nn[1])*share.y+trSky(nn[2])*share.z':'trSky(nn)'},.20*lkEye.w);
+ vSky=mix(vec3(1.),${cut?'one?trSky(nn[0]):trSky(nn[0])*share.x+trSky(nn[1])*share.y+trSky(nn[2])*share.z':'trSky(nn)'},.20*lkEye.w);
  if(rosy){vLight.x+=.05+.05*high;vSky=mix(vSky,vec3(1.),.75);}
  vWhite=vec3(0.);
  if(twig)vLight=vec4(${cut?'dot(share,':'('}clamp(.50+.40*l,0.,1.))*mix(.66,1.,open)*mix(.72,1.,sun)+(own-.5)*.16,0.,0.,0.);
  if(lkSnow.x>0.&&(twig||fir)){
   vLight.yz=lies;
-  trLit=vec2(sun*mix(.55,1.,open),mix(.6,1.,open));vWhite=${cut?'trSnowy(nn[0])*share.x+trSnowy(nn[1])*share.y+trSnowy(nn[2])*share.z':'trSnowy(nn)'};
+  trLit=vec2(sun*mix(.55,1.,open),mix(.6,1.,open));vWhite=trSnowy(${cut?'nn[0]':'nn'});
   // twigs: what one sees of it from above; boughs: how much there is on this one
   vLight.w=twig?smoothstep(.15,.75,v.y)*abs(face.y)*.7:hangs?-.80-(c.z<.2?9.:0.):-.10+.26*smoothstep(-.1,.7,look.y)+.45*(c.z-.75)+(own-.5)*.20;
  }

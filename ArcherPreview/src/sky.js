@@ -2,6 +2,7 @@ import { Color3, Mesh, MeshBuilder, RawTexture, ShaderMaterial, Texture, Vector2
 import {MapLoadLifetime,mapLoadAbortError} from './map-load-lifetime.js';
 import {releaseMapTexture} from './map-texture-lifetime.js';
 import {readMapManifest} from './map-manifests.js';
+import {LOW_SUN_COLOURS,lowSunGlsl} from './low-sun.js';
 
 export const SKY_HORIZON = new Color3(.61, .71, .77);
 export const SKY_LOAD_TIMEOUT_MS=8000;
@@ -39,6 +40,8 @@ uniform vec3 sunDirection;
 // The new look of the land (v03/look): x 1 while it is worn, y how far the clouds' own drift has come.
 uniform vec4 lookSky;
 uniform sampler2D lookTile;
+// Evening and morning (low-sun.js): the sky's colours with the sun low; all zero at any other hour.
+uniform vec4 lowSun[8];
 void main() {
   vec3 direction = normalize(skyDirection);
   // A flat cloud layer above the viewer; no longitude seam or polar pinching.
@@ -74,6 +77,7 @@ void main() {
     skyGrad = mix(skyGrad, zenithDay, smoothstep(.20, .82, h));
     vec3 warmTop = mix(vec3(1.0, .98, .92), vec3(.76, .80, .85), weatherCloud * .78);
     vec3 coolShade = mix(vec3(.66, .76, .90), vec3(.42, .47, .55), weatherCloud * .75);
+    ${lowSunGlsl({row:'lowSun',way:'direction.xz',sun:'sunDirection',h:'h',edge:'horizon',sky:'skyGrad',warm:'warmTop',cool:'coolShade'})}
     if (lookSky.x > 0.0) cloudLift = mix(cloudLift, 0.42 * smoothstep(0.26, 0.40, cloudLift + cloudFine * 0.55) + 0.58 * smoothstep(0.52, 0.72, cloudLift + cloudFine * 0.45), 0.72 * crisp);
     vec3 paintedCloud = mix(coolShade, warmTop, cloudLift);
     float bankMask = smoothstep(.04, .24, h) * smoothstep(.98, .32, h) * cloudDensity;
@@ -148,7 +152,7 @@ export class MovingSky {
     // corpses/effects. Alpha is always 1; the sky never overwrites scene depth.
     this.mesh.alphaIndex = -1000000;
     this.material = new ShaderMaterial('painted-sky-material', scene, { vertexSource, fragmentSource }, {
-      attributes: ['position'], uniforms: ['worldViewProjection', 'uYawOffset', 'drift', 'horizon', 'imageProcessing', 'weatherCloud', 'skyNight', 'skyGlow', 'moonDirection', 'sunDirection', 'lookSky'],
+      attributes: ['position'], uniforms: ['worldViewProjection', 'uYawOffset', 'drift', 'horizon', 'imageProcessing', 'weatherCloud', 'skyNight', 'skyGlow', 'moonDirection', 'sunDirection', 'lookSky', 'lowSun'],
       samplers: ['cloudMap', 'lookTile'], needAlphaBlending: true,
     });
     this.material.disableDepthWrite = true;
@@ -156,7 +160,7 @@ export class MovingSky {
     this.material.setFloat('uYawOffset', 0);
     this.material.setColor3('horizon', SKY_HORIZON);
     this.material.setFloat('weatherCloud',0);
-    this.material.setVector4('skyNight',new Vector4(0,0,0,0));this.material.setVector3('skyGlow',Vector3.Zero());this.material.setVector3('moonDirection',new Vector3(0,-1,0));this.material.setVector3('sunDirection',new Vector3(0,-1,0));
+    this.material.setVector4('skyNight',new Vector4(0,0,0,0));this.material.setVector3('skyGlow',Vector3.Zero());this.material.setVector3('moonDirection',new Vector3(0,-1,0));this.material.setVector3('sunDirection',new Vector3(0,-1,0));this.material.setArray4('lowSun',new Float32Array(LOW_SUN_COLOURS*4));
     this.drift = new Vector2();
     this.imageProcessing = new Vector2();
     this.mesh.material = this.material;

@@ -63,8 +63,10 @@ test('c2-fall: he is laid beside her out of the dark, her hand goes into his and
  const low=Math.min(...hand(j.body,'Left').pts.map(p=>p[1]));assert.ok(low>-.004&&low<.012,'the back of his hand on the stone: '+low);
 });
 test('c2-fall: he lies under his sheet with her ribbon across: nothing of him comes through it, his left hand is out of it, it lies on nothing of hers; it goes with the scene',async t=>{
- const s=await put(t),{before:{seconds,fade,...cue}}=cues('c2-fall').find(one=>one.before?.set==='laidBeside');await s.open(cue);await s.frames(6);
- const e=s.director.person('e'),j=s.director.person('j'),cloth=()=>s.scene.getMeshByName('v04-told-shroud'),mesh=cloth();assert.ok(mesh?.isEnabled(),'he is under it when the picture opens');
+ const s=await put(t),{before:{seconds,fade,...cue}}=cues('c2-fall').find(one=>one.before?.set==='laidBeside');
+ // as it is told: he lies on the stone, and out of the dark he lies beside her (opened by itself, this set has nobody's old mark: the sheet stayed on the stone, and only the running game showed it)
+ await s.open({set:'altarFall',cam:'low',e:{pose:'fallenReach'}});await s.frames(10);const stone={...s.director.person('j')};s.director.line({cue});for(let i=0;i<900&&s.director.inspect().set!=='laidBeside';i++)await s.frame();assert.equal(s.director.inspect().set,'laidBeside');await s.frames(6);
+ const e=s.director.person('e'),j=s.director.person('j'),cloth=()=>s.scene.getMeshByName('v04-told-shroud'),mesh=cloth();assert.ok(mesh?.isEnabled(),'he is under it when the picture opens');assert.ok(Math.hypot(stone.x-j.x,stone.z-j.z)>1,'he lay somewhere else before');assert.deepEqual([mesh.position.x,mesh.position.y,mesh.position.z,mesh.rotation.y].map(v=>+v.toFixed(4)),[j.x,j.y,j.z,j.yaw].map(v=>+v.toFixed(4)),'where he lies now');
  const shape=laidShape(),over=sheetOver(shape),m=mesh.computeWorldMatrix(true).clone().invert().m,his=p=>[p[0]*m[0]+p[1]*m[4]+p[2]*m[8]+m[12],p[0]*m[1]+p[1]*m[5]+p[2]*m[9]+m[13],p[0]*m[2]+p[1]*m[6]+p[2]*m[10]+m[14]];
  assert.deepEqual(Array.from(mesh.getVerticesData('position')).slice(0,60).map(v=>+v.toFixed(5)),shape.positions.slice(0,60).map(v=>+v.toFixed(5)));
  // every corner of him and the middle of every face: under it, or beyond its hem
