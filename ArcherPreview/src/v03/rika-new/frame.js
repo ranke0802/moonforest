@@ -84,10 +84,14 @@ export async function playNewRika({world,scene=world.scene,actor,container,sword
  function draw(){
   if(disposed)return;const result=get.result?.();if(!result||get.other?.()||!actor.isEnabled()){rika.leave();rika.show(false);fresh=true;if(get.other?.())worn=null;return;}
   const s=scab();if(s&&worn!==s){worn=s;s.wear(seat);}
-  const dt=result===last?0:Math.max(0,Math.min(.1,get.dt?.()??0));if(result===last&&!fresh){rika.take(0);return;}last=result;
+  const again=result===last,dt=again?0:Math.max(0,Math.min(.1,get.dt?.()??0));
+  // (the same picture once more; but whoever has been put somewhere else between two frames of the game is seen there: her body stands in the world, not on the fighter)
+  if(again&&!fresh&&Math.abs(actor.position.x-at.x)+Math.abs(actor.position.y-at.y)+Math.abs(actor.position.z-at.z)<.05){rika.take(0);return;}last=result;
   // somewhere else at once (a trip, a scene, a new game): everything begins at rest there
   if(fresh||Math.hypot(actor.position.x-at.x,actor.position.z-at.z)>1.6||!(at.x===at.x)){rika.rest();speedNow=speedWas=0;yawWas=actor.rotation.y;fresh=false;}at.copyFrom(actor.position);
   rika.show(true);if(puppet.worn)rika.leave();state.plain=false;state.adapt=state.skirt=null;state.look=get.gaze?.()?.target??null;state.looks=calm>1.2&&!state.look;rika.begin(actor.position.y,false);tell(dt);asks?.(dt,state);rika.finish(dt,state);
+  // (without time her cape does not come along by itself)
+  if(again){rika.cloak?.rest();rika.cloak?.again();}
  }
  // The last of the frame's layers: whoever poses the old skeleton later (the saddle, a scene) stands before it (as party/party.js watch()).
  const before=scene.onBeforeRenderObservable,behind=scene.onAfterRenderObservable;let drawer=null;const leaver=behind.add(()=>rika.leave());
@@ -95,7 +99,7 @@ export async function playNewRika({world,scene=world.scene,actor,container,sword
  // (an observer that is added while the others are being called is called next time only: the place is looked after when the picture is done)
  const step=()=>draw(),keeper=behind.add(watch);watch();
  const played={
-  rika,told,state,get asks(){return asks;},scene(fn){asks=fn??null;},
+  rika,told,state,get asks(){return asks;},get calm(){return calm;},scene(fn){asks=fn??null;},
   get meshes(){return rika.meshes;},show:on=>rika.show(on),meets(kind){met=kind;},
   dispose(){if(disposed)return;disposed=true;if(drawer)before.remove(drawer);behind.remove(leaver);behind.remove(keeper);if(worn){try{worn.wear(null);}catch{/* it has gone already */}}rika.dispose();asks=null;last=null;},
  };

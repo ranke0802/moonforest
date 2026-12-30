@@ -8,7 +8,7 @@
 //  4. fingers and thumb from the table; each bone then gives or closes by what the true outline differs there from the round grip of the table.
 // Runs last, when hand and sword are where they will be drawn. A left hand that rests on the hilt in its sheath is noticed by itself (thumb to the pommel then).
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {LAID,TABLE} from './grasp-table.js';
+import {HELD,LAID,TABLE} from './grasp-table.js';
 const D=Math.PI/180,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 // lengths in millimetres on her, angles in degrees
 export const GRASP=Object.freeze({
@@ -38,12 +38,12 @@ export const GRASP=Object.freeze({
  elbow:[52,680,13500],// where the elbow should be: so fast (1/s), never faster than the second (degrees a second), up to speed no faster than the third (degrees a second, a second)
  quiet:[16,130,900],   // in a guard held for longer than a second nothing makes it hurry
  fore:[52,680,13500], // the same for the forearm's own turn
- laid:[.013,.17,.03],  // a way laid beforehand is asked so many seconds ahead (an elbow comes that much later), and let go of between these times before its end
+ laid:[.013],         // a way laid beforehand is asked so many seconds ahead (an elbow comes that much later)
  slack:[7,24,.14],    // an arm that is bent by less than the first (degrees) hardly says to which side it folds: the elbow goes there as slowly as the third says (a share); from the second on as fast as it can
- bends:[35,20],       // no wrist bends farther than the first, nor sideways farther than the second (degrees), whatever the hilt does: for a picture or two the hilt then lies aslant in the fist, its place in the palm stays
+ bends:[35,20,86],    // (the third: how far a forearm turns at all) no wrist bends farther than the first, nor sideways farther than the second (degrees), whatever the hilt does: for a picture or two the hilt then lies aslant in the fist, its place in the palm stays
  leap:[8,1900,30],    // a hand on nothing goes no faster than so many metres and turns no faster than so many degrees a second against her chest: what the pose before leaps beyond that is left behind and made good at the third (1/s)
  trip:[.11,2.4,.15,.28,.05,1500],// a hand that takes the hilt from farther off than the first (m), or lets go of it, goes round her in an arc: so many metres a second in the mean, between so many seconds and so many; what speed it had dies away in the fifth (s); its elbow goes with it, no faster than the last (degrees a second)
- enter:[.30,.62,.80], // a guard called with the sword in its sheath: the right arm goes over to how it will be in so many seconds, and both are let go of between these times
+ enter:.09,           // a guard called with the sword in its sheath: as soon as the blade is out the right arm goes over to how it will be held, in so many seconds
  free:[88,1500],      // and it is turned about its forearm no farther than the first (degrees), no faster than the second (degrees a second)
  on:[34,8,2,46,22, 38,0,0,50,24, 40,2,-2,52,25, 38,6,-8,50,25, 12,-22,8,10,14]});// an open hand on its way to a grip
 // hands that hold nothing, by the same 25 angles: hanging at rest (curled more towards the little finger, thumb beside the index finger), and a loose fist
@@ -157,12 +157,12 @@ export function handTurns(rig,side,angles){const rows=bonesOfHand(rig,side);if(!
 // the most by which two lies of a grip in a hand differ (degrees and millimetres; the second is a turn)
 const apart=(p,a,b,c,d,e,f)=>{let t=b-p[1];if(t>180)t-=360;else if(t<-180)t+=360;return Math.max(Math.abs(a-p[0]),Math.abs(t),Math.abs(c-p[2]),Math.abs(d-p[3]),Math.abs(e-p[4]),Math.abs(f-p[5]));};
 // what is on, told as motions/cut.js tells its ways apart (N: what the page says of her now): for update()'s last word
-export function onWay(N,o={}){const thrust=N?.ring&&N.strikeT!=null&&N.strikeT<=N.guardT&&N.strikeT<.86;o.key=!N?.ring||!N.guard?null:N.tap?N.tapFrom?N.tapFrom+'>'+N.guard+' tap':null:thrust?'thrust '+N.guard:N.wasGuard?N.wasGuard+'>'+N.guard:null;o.time=thrust?N.strikeT:N.guardT??9;o.raised=N?.ring?N.raised??1:0;o.bare=!!N&&!N.inSheath&&!N.drawing;o.guard=N?.ring&&!N.tap&&!o.key?N.guard:null;return o;}
+export function onWay(N,o={}){const thrust=N?.ring&&N.strikeT!=null&&N.strikeT<=N.guardT&&N.strikeT<.86;o.key=!N?.ring||!N.guard?null:N.tap?N.tapFrom?N.tapFrom+'>'+N.guard+' tap':null:thrust?'thrust '+N.guard:N.wasGuard?N.wasGuard+'>'+N.guard:null;o.time=thrust?N.strikeT:N.guardT??9;o.raised=N?.ring?N.raised??1:0;o.bare=!!N&&!N.inSheath&&!N.drawing;o.tube=!!N?.tube||!!N?.inSheath;o.guard=N?.ring?N.guard:null;o.N=N;return o;}
 // ---- her trunk with blouse, breasts, corset and skirt: a ring every 3 cm from 13 above the chest joint down to 41 under it (bind pose, mm): half width, its middle ahead of the joint, half depth, how square
 const RINGS=[[100,4,72,2],[115,18,92,2.5],[118,30,105,3.5],[118,37,111,4],[120,41,111,4],[117,41,111,4],[106,43,104,3.5],[102,37,88,2.2],[106,37,88,2.2],[119,29,93,2.2],[130,17,106,2.2],[134,14,110,2.3],[152,11,113,2.3],[159,9,118,2.3],[164,9,122,2.3],[167,9,125,2.3],[174,9,129,2.3],[177,9,130,2.3],[171,8,131,2.3]];
 // see(): where it is now; at(point, thickness): how deep a round thing of that radius is in it (metres), out: the way out. Down to the breasts it goes with the chest, corset and skirt with the hips
 export function createTrunk({rig}){const C=rig.joint('Spine2'),H=rig.joint('Hips');if(!C?.restQ||!H?.restQ)return null;const low=H.restP.y-C.restP.y,V=()=>new Vector3(),v=V(),parts=[C,H].map(j=>({n:j.node,un:Quaternion.Inverse(j.restQ),q:new Quaternion(),i:new Quaternion(),o:V()})),out=V();let k=1;
- return {out,see(scale=1){k=scale;for(const p of parts){p.n.absoluteRotationQuaternion.multiplyToRef(p.un,p.q);Quaternion.InverseToRef(p.q,p.i);p.o.copyFrom(p.n.getAbsolutePosition());}},
+ return {out,put(C1,P1,C2,P2,scale){k=scale;[[C1,P1],[C2,P2]].forEach(([q,o],i)=>{const p=parts[i];p.q.copyFrom(q);Quaternion.InverseToRef(p.q,p.i);p.o.copyFrom(o);});},see(scale=1){k=scale;for(const p of parts){p.n.absoluteRotationQuaternion.multiplyToRef(p.un,p.q);Quaternion.InverseToRef(p.q,p.i);p.o.copyFrom(p.n.getAbsolutePosition());}},
   at(x,w){let most=0;for(let i=0;i<2;i++){const p=parts[i];x.subtractToRef(p.o,v);v.rotateByQuaternionToRef(p.i,v);v.scaleInPlace(1/k);const y=v.y+(i?low:0);if(y>.145||y<-.42||(i?y>-.055:y<-.13))continue;const f=clamp((.13-y)/.03,0,17.999),j=f|0,u=f-j,A=RINGS[j],B=RINGS[j+1],a=(A[0]+(B[0]-A[0])*u)/1000+w,m=(A[1]+(B[1]-A[1])*u)/1000,b=(A[2]+(B[2]-A[2])*u)/1000+w,e=A[3]+(B[3]-A[3])*u,z=v.z-m,X=Math.abs(v.x)/a,Z=Math.abs(z)/b;if(X>=1||Z>=1)continue;const n=Math.pow(Math.pow(X,e)+Math.pow(Z,e),1/e);if(n>=1)continue;
     const d=n>.05?(1/n-1)*Math.hypot(v.x,z):Math.min(a,b);if(d*k<=most)continue;most=d*k;const gx=Math.sign(v.x)*Math.pow(X,e-1)/a,gz=Math.sign(z||1)*Math.pow(Math.max(Z,1e-6),e-1)/b,l=Math.hypot(gx,gz)||1;out.copyFromFloats(gx/l,0,gz/l).rotateByQuaternionToRef(p.q,out);}return most;}};}
 // which way a forearm folds in the bind pose, left and right (arm-limits.js has the same)
@@ -179,7 +179,7 @@ export function createGrasp({rig,spec=GRASP,hinge=null}){
   return {i,g,s,A,F,H,rows,line:line(A.node.parent),unrest:inv(H.restQ),
    w:0,u:0,t:0,way:1,lean:spec.lean,roll:0,bend:0,at:0,down:36,y:0,mm:1,ca:1,c2:0,s2:0,short:0,info:{},S:V(),E:V(),W:V(),q0:Q(),qa:Q(),qf:Q(),qh:Q(),D0:Q(),D1:Q(),P:V(),W1:V(),E1:V(),m:V(),X:F64(N),Y:F64(25),held:false,fr:frame(),Z0:F64(25),Z1:F64(25),Z2:F64(25),key:F64(6),now:F64(6),psi:0,rush:0,lies:false,steady:false,lag:false,was:false,ul:Q(),ml:V(),al:V(),mr:V(),m1:V(),dt:0,ll:0,tau:0,way0:null,
    fold:inv(own).multiply(A.restQ).normalize(),fold2:inv(own2).multiply(F.restQ).normalize(),rest0,carry:Vector3.Dot(fo0,bar0),fo0,thumb0,ha0,ht0,hp0,to:to0.applyRotationQuaternion(inv(A.restQ)),up:up0.applyRotationQuaternion(inv(A.restQ)),used:0,want:0,asked:0,al2:V(),th2:V(),
-   seen:false,pole:V(),along:V(),ps:V(),as:V(),step:0,vs:{v:0},vt:{v:0},room:0,told0:false,trip:{on:false,t:0,T:.2,W:V(),v:V(),R:Q(),R1:Q(),f:0,o:0,k:0,home:false},home:{on:!i,t:0,W:new Vector3(.248,-.288,.037),R:new Quaternion(-.2835,-.0747,-.0692,.9536).normalize(),f:-5},lr:Q(),loose:false,lw:V(),lv:V(),lf:0,gw:0,gs:0,ge:0,gp:0,gt:0,fast:0,wi:V(),di:Q(),wo:V(),wv:V(),ro:V(),rv:V(),left:false};});
+   seen:false,pole:V(),along:V(),ps:V(),as:V(),step:0,vs:{v:0},vt:{v:0},room:0,told0:false,trip:{on:false,t:0,T:.2,W:V(),v:V(),R:Q(),R1:Q(),f:0,o:0,k:0,home:false},home:{on:!i,t:0,W:new Vector3(.248,-.288,.037),R:new Quaternion(-.2835,-.0747,-.0692,.9536).normalize(),f:-5},lr:Q(),loose:false,wrung:false,turned:0,lw:V(),lv:V(),lf:0,gw:0,gs:0,gd:0,ge:0,gp:0,gt:0,fast:0,wi:V(),di:Q(),wo:V(),wv:V(),ro:V(),rv:V(),left:false};});
  // the two arms hang from the same back: its joints once
  const back=(()=>{const [l,r]=sides;if(!l||!r)return [];let n=0;while(n<l.line.length&&l.line[n]===r.line[n])n++;const c=l.line.slice(0,n);l.line=l.line.slice(n);r.line=r.line.slice(n);return c;})();
  const chest=J('Spine2'),unchest=chest?.restQ?inv(chest.restQ):new Quaternion(),turnC=new Quaternion(),OUT=[Math.sin(35*D),-Math.cos(35*D)];
@@ -191,7 +191,7 @@ export function createGrasp({rig,spec=GRASP,hinge=null}){
  const put=(j,up,world)=>{Quaternion.InverseToRef(up,q);q.multiplyToRef(world,j.node.rotationQuaternion);j.node.rotationQuaternion.normalize();j.node.markAsDirty();};
  const lead=(from,to,world)=>{Quaternion.FromUnitVectorsToRef(from,to,t);t.multiplyToRef(world,r);world.copyFrom(r).normalize();};
  // ---- where the elbow stands on its circle round the line from shoulder to wrist (`to`, a unit vector)
- const line1=V(),unit=v=>{const l=v.length();if(l>1e-9)v.scaleInPlace(1/l);return l;},
+ const wrap=v=>v-360*Math.round(v/360),line1=V(),unit=v=>{const l=v.length();if(l>1e-9)v.scaleInPlace(1/l);return l;},
   // a side of the line `from`, taken along to the line `to` by the least turn between the two
   over=(v,from,to,out)=>{const n=dot(v,to)/Math.max(.02,1+dot(from,to));out.copyFromFloats(v.x-(from.x+to.x)*n,v.y-(from.y+to.y)*n,v.z-(from.z+to.z)*n);const m=dot(out,to);out.x-=to.x*m;out.y-=to.y*m;out.z-=to.z*m;return unit(out);},
   round=(v,to,deg)=>{const r=deg*D,cs=Math.cos(r),sn=Math.sin(r);v.copyFromFloats(v.x*cs+(to.y*v.z-to.z*v.y)*sn,v.y*cs+(to.z*v.x-to.x*v.z)*sn,v.z*cs+(to.x*v.y-to.y*v.x)*sn);},
@@ -214,14 +214,15 @@ export function createGrasp({rig,spec=GRASP,hinge=null}){
  // forearm set out before it. For each arm, thirty times a second, a byte each: how far the elbow swings until the next (quarters of a degree), where it stands (from the middle of where one can stand), how the
  // palm lies round the hilt (from the blade's flat side) and how far the forearm is turned
  const ways=new Map(),wayOf=key=>{let w=ways.get(key);if(w===undefined){const text=LAID?.[key];w=null;if(text){const b=atob(text);w=new Float32Array(b.length);for(let n=0;n<b.length;n++){const v=(b.charCodeAt(n)<<24)>>24,k=n&3,was=n<8?0:w[n-8];w[n]=!k?was+v/4:n<8||k===3?v*180/128:was+((v*180/128-was+900)%360)-180;}}ways.set(key,w);}return w;};
- // how both arms are in a held guard: as every way to it ends. A guard called with the sword in its sheath has no way of its own: the arms go to that
- const ends0=new Map(),endOf=g=>{let e=ends0.get(g);if(e===undefined){const k=Object.keys(LAID??{}).find(k=>k.endsWith('>'+g)),w=k?wayOf(k):null;e=w?w.slice(w.length-8):null;ends0.set(g,e);}return e;};
- // what: {key,time} of the movement that is on
- function guided(what,dt){for(const s of sides)if(s)s.gw=0;const w=what?.key?wayOf(what.key):null;
-  if(!w){const e=what?.guard&&what.time<spec.enter[2]?endOf(what.guard):null,G=spec.enter;if(e)sides.forEach((s,i)=>{if(s){const j=i*4;s.gw=(1-smooth(G[1],G[2],what.time))*(i?smooth(0,G[0],what.time):1);s.gs=0;s.ge=e[j+1];s.gp=e[j+2];s.gt=e[j+3];}});return;}
-  const n=w.length/8,end=(n-1)/30,k=1-smooth(end-spec.laid[1],end-spec.laid[2],what.time);if(!(k>0))return;
-  const line=(t,j)=>{const f=clamp(t*30,0,n-1.0001),i=f|0,u=f-i,at=r=>w[clamp(r,0,n-1)*8+j],p=at(i-1),q=at(i),r=at(i+1),v=at(i+2);return q+.5*((r-p)*u+(2*p-5*q+4*r-v)*u*u+(3*q-p-3*r+v)*u*u*u);},t=what.time+spec.laid[0];
-  sides.forEach((s,i)=>{if(s){i*=4;s.gw=k;s.gs=line(t,i)-line(t-dt,i);s.ge=line(what.time,i+1);s.gp=line(what.time,i+2);s.gt=line(t,i+3);}});}
+ // HELD: the best both arms can do in each held guard (elbow, palm, forearm; left, right). It holds once the way to it is over, and at once where a guard is called with the sword in its sheath.
+ // A palm is told from the blade's flat side, and a blade with two edges may be held half turned: which of the two is seen when a way begins, by how both hands lie then
+ let source=null,flip=0,drawn=9;const palmNow=s=>{if(s.steady&&s.w>.5)return s.psi/D;ys.scaleToRef(-1,ax);palmOut(s);const m=s.m;return Math.atan2((xs.x*(ax.y*m.z-ax.z*m.y)+xs.y*(ax.z*m.x-ax.x*m.z)+xs.z*(ax.x*m.y-ax.y*m.x))*s.g,xs.x*m.x+xs.y*m.y+xs.z*m.z)/D;},
+  turnsTo=(id,l,r)=>{if(source===id)return;source=id;let same=0,half=0;sides.forEach((s,i)=>{if(!s)return;const p=i?r:l,n=palmNow(s),w=s.steady&&s.w>.5?1:.4;same+=w*Math.abs(wrap(p-n));half+=w*Math.abs(wrap(p+180-n));});flip=half<same?180:0;},turnsAs=(what,id,l,r)=>{if(what.half==null)turnsTo(id,l,r);else{source=id;flip=what.half;}};/* (sword-hold.js knows; without it the hands decide) */
+ // what: {key,time,guard} of the movement that is on
+ function guided(what,dt){for(const s of sides)if(s){s.gw=0;s.gd=0;}drawn=what?.tube?0:drawn+dt;const w=what?.key?wayOf(what.key):null,n=w?w.length/8:0,end=(n-1)/30;
+  if(!w||!(what.time<end)){const h=what?.guard&&(w||!what.key||what.time>.72)?HELD?.[what.guard]:null;/* (a way that is not laid: as the pose before has it, until it is over) */if(!h){source=null;return;}turnsAs(what,'held '+what.guard,h[1],h[4]);sides.forEach((s,i)=>{if(s){i*=3;s.gw=i&&!what.key?smooth(0,spec.enter,drawn):1;s.gs=0;s.ge=h[i];s.gp=h[i+1]+flip;s.gt=h[i+2];}});return;}
+  const line=(t,j)=>{const f=clamp(t*30,0,n-1.0001),i=f|0,u=f-i,at=r=>w[clamp(r,0,n-1)*8+j],p=at(i-1),q=at(i),r=at(i+1),v=at(i+2);return q+.5*((r-p)*u+(2*p-5*q+4*r-v)*u*u+(3*q-p-3*r+v)*u*u*u);},t=what.time+spec.laid[0];turnsAs(what,what.key,line(what.time,2),line(what.time,6));
+  sides.forEach((s,i)=>{if(s){i*=4;s.gw=1;s.gs=line(t,i)-line(t-dt,i);s.ge=line(what.time,i+1);s.gp=line(what.time,i+2);s.gd=Math.abs(s.gp-line(what.time-dt,i+2));s.gp+=flip;s.gt=line(t,i+3);}});}
  // how far it is from where it is drawn to where it should be: the short way, but never over the top on the inside
  function elbowTo(s,to,want){side(s,to);if(want)round(b,to,want);m0.copyFrom(b);s.step=0;stands(s,to);let by=beside(b,m0,to);if(by>95||by<-95){mid(s,to);const p=beside(c,b,to),t=beside(c,m0,to);if(Math.abs(t-p)>180&&Math.abs(t-p)<265)by=t-p;}return by;}
  // ---- the arm as a chain with a hinge: for a wrist at W1 and the elbow swung by so much, how far the forearm is twisted between the way it folds and the hand (degrees, palm down +): along a and beside it (b)
@@ -265,7 +266,7 @@ export function createGrasp({rig,spec=GRASP,hinge=null}){
   if(s.gw>0){const v=-s.g*s.gp*D,cv=Math.cos(v),sv=Math.sin(v),x=xs.x*cv+(ax.y*xs.z-ax.z*xs.y)*sv,y=xs.y*cv+(ax.z*xs.x-ax.x*xs.z)*sv,z=xs.z*cv+(ax.x*xs.y-ax.y*xs.x)*sv;let by=Math.atan2(x*d.x+y*d.y+z*d.z,x*nx.x+y*nx.y+z*nx.z)-roll;by-=2*Math.PI*Math.round(by/(2*Math.PI));roll+=by*s.gw;}
   let cr=Math.cos(roll);const sr=Math.sin(roll);let mx=nx.x*cr+d.x*sr,my=nx.y*cr+d.y*sr,mz=nx.z*cr+d.z*sr;
   // from where it was last time (taken along by her back and the sword) only so far round the hilt
-  if(s.steady){const r=s.mr,c=mx*r.x+my*r.y+mz*r.z,q=ax.x*(r.y*mz-r.z*my)+ax.y*(r.z*mx-r.x*mz)+ax.z*(r.x*my-r.y*mx),v=Math.atan2(q,c),was=r.x*nx.x+r.y*nx.y+r.z*nx.z,bent=Math.acos(clamp(cos*Math.sin(s.ll*D)+sin*Math.cos(s.ll*D)*was,-1,1))/D,most=clamp(G.round[0]+(bent-G.round[2])*G.round[3],G.round[0],G.round[1])*s.dt*D+Math.PI*s.gw;/* (as it is laid it lies still round the hilt, however fast the hilt turns) */if(v>most||v<-most){const w=v>0?most:-most,cw=Math.cos(w),sw=Math.sin(w),x=ax.y*r.z-ax.z*r.y,y=ax.z*r.x-ax.x*r.z,z=ax.x*r.y-ax.y*r.x;mx=r.x*cw+x*sw;my=r.y*cw+y*sw;mz=r.z*cw+z*sw;cr=mx*nx.x+my*nx.y+mz*nx.z;roll=Math.atan2(mx*d.x+my*d.y+mz*d.z,cr);}}
+  if(s.steady){const r=s.mr,c=mx*r.x+my*r.y+mz*r.z,q=ax.x*(r.y*mz-r.z*my)+ax.y*(r.z*mx-r.x*mz)+ax.z*(r.x*my-r.y*mx),v=Math.atan2(q,c),was=r.x*nx.x+r.y*nx.y+r.z*nx.z,bent=Math.acos(clamp(cos*Math.sin(s.ll*D)+sin*Math.cos(s.ll*D)*was,-1,1))/D,most=clamp(G.round[0]+(bent-G.round[2])*G.round[3],G.round[0],G.round[1])*s.dt*D+s.gd*1.2*s.gw*D;/* (and as fast as the way goes that is laid for it) */if(v>most||v<-most){const w=v>0?most:-most,cw=Math.cos(w),sw=Math.sin(w),x=ax.y*r.z-ax.z*r.y,y=ax.z*r.x-ax.x*r.z,z=ax.x*r.y-ax.y*r.x;mx=r.x*cw+x*sw;my=r.y*cw+y*sw;mz=r.z*cw+z*sw;cr=mx*nx.x+my*nx.y+mz*nx.z;roll=Math.atan2(mx*d.x+my*d.y+mz*d.z,cr);}}
   // seen in the palm: how far the forearm comes from the thumb's side of square to the grip; wrist and slant share it
   const mu=Math.atan2(cos,sin*cr)/D,x=mu-G.lean-G.side[1],L=x>0?G.side[2]-G.side[1]:G.side[1]-G.side[0];let lean=clamp(mu-G.side[1]-L*Math.tanh(G.share*x/L),A0,A1);if(s.steady){const most=G.tilt*s.dt;lean=clamp(lean,s.ll-most-90*s.gw,s.ll+most+90*s.gw);}s.lean=lean;s.roll=roll/D;s.bend=mu-lean;const ca=Math.cos(lean*D),sa=Math.sin(lean*D);if(last)s.m1.copyFromFloats(mx,my,mz);
   // where on the grip: under the guard; before the pommel, and never one hand in the other; a resting hand where it lies
@@ -310,15 +311,17 @@ export function createGrasp({rig,spec=GRASP,hinge=null}){
   // (how fast the arm's line itself goes, and went just now: where it leaps, the middle it is told from leaps too, and only the swing laid for it counts)
   s.fast=Math.max(Math.acos(clamp(dot(s.as,to),-1,1))/D/(dt*60||1),s.fast*Math.exp(-dt*22));
   if(!(s.gw>0&&dt>0))return goes(s.vs,by,dt,quiet&&s.w>.98?spec.quiet:spec.elbow,hold);
-  const [w,top]=spec.elbow,k=1-Math.exp(-dt*w);mid(s,to);let off=s.ge-beside(c,b,to)-s.gs;off-=360*Math.round(off/360);const v=clamp((s.gs*s.gw+(by*hold*(1-s.gw)+off*(1-smooth(5,14,s.fast))*s.gw)*k)/dt,-top,top);s.vs.v=v;return v*dt;};
+  const [w,top]=spec.elbow,k=1-Math.exp(-dt*w);mid(s,to);let off=s.ge-beside(c,b,to)-s.gs;off-=360*Math.round(off/360);const most=Math.max(quiet?spec.quiet[1]:top,Math.abs(s.gs)/dt*1.1+200),v=clamp((s.gs*s.gw+(by*hold*(1-s.gw)+off*(1-smooth(5,14,s.fast))*s.gw)*k)/dt,-most,most);s.vs.v=v;return v*dt;};
  // A wrist past its limit is brought back to it: the hand turned the least that does it, round its palm if that lies on the hilt (then the wrist goes a little, and is asked again)
  const bendsBack=(s,La,Lf,held)=>{const G=spec.bends,sa=Math.sin(G[0]*D),ca=Math.cos(G[0]*D);
-  for(let n=0;n<(held?3:1);n++){open(s,s.W1,La,Lf,true);plane(0);Quaternion.InverseToRef(s.D1,q);fw.rotateByQuaternionToRef(q,d);const x=dot(d,s.ha0),y=dot(d,s.ht0),z=dot(d,s.hp0),m=Math.sin(G[1]*D);if(x>=ca-1e-4&&y<=m+1e-3&&y>=-m-1e-3)return;
+  for(let n=0;n<(held?5:1);n++){open(s,s.W1,La,Lf,true);plane(0);Quaternion.InverseToRef(s.D1,q);fw.rotateByQuaternionToRef(q,d);const x=dot(d,s.ha0),y=dot(d,s.ht0),z=dot(d,s.hp0),m=Math.sin(G[1]*D);if(x>=ca-1e-4&&y<=m+1e-3&&y>=-m-1e-3){
+    // (and no forearm on the hilt is wrung farther than it goes: for a picture or two the hilt then lies aslant in the fist, as above)
+    if(!held)return;const T=twisted(s,0),L=G[2];let to=T>150||T<-150?(s.asked<0?-L:L):clamp(T,-L,L);/* (and from the one end of its turn to the other it goes back through the middle, as fast as a hand) */if(s.seen&&s.dt>0&&s.was){const m=spec.turns*1.2*s.dt;to=clamp(to,s.asked-m,s.asked+m);}const by=wrap(to-T);if(by<.1&&by>-.1)return;s.P.subtractToRef(s.W1,c);about(fw,by*s.g,t);t.multiplyToRef(s.D1,r);s.D1.copyFrom(r).normalize();u.copyFrom(s.D1);c.rotateByQuaternionToRef(t,c);s.P.subtractToRef(c,s.W1);continue;}
    const ty=clamp(y,-m,m),room=Math.sqrt(Math.max(0,sa*sa-ty*ty)),tz=x<=0?Math.sign(z||1)*room:clamp(z,-room,room),tx=Math.sqrt(Math.max(0,1-ty*ty-tz*tz));e1.copyFromFloats(s.ha0.x*tx+s.ht0.x*ty+s.hp0.x*tz,s.ha0.y*tx+s.ht0.y*ty+s.hp0.y*tz,s.ha0.z*tx+s.ht0.z*ty+s.hp0.z*tz).rotateByQuaternionToRef(s.D1,e1);
    if(held){s.P.subtractToRef(s.W1,c);c.rotateByQuaternionToRef(q,c);}Quaternion.FromUnitVectorsToRef(e1,fw,t);t.multiplyToRef(s.D1,r);s.D1.copyFrom(r).normalize();u.copyFrom(s.D1);if(held){c.rotateByQuaternionToRef(s.D1,c);s.P.subtractToRef(c,s.W1);}}};
  // ---- on its way: from where hand and elbow were drawn last (seen from her chest: trip.W, D, f; f: the elbow's place from the middle of where one can stand) to where they should be NOW, in an arc round her trunk
  const AX=.03,ring=(v,o)=>{o.copyFromFloats(Math.atan2(v.x,v.z-AX),v.y,Math.hypot(v.x,v.z-AX));return o;},t1=V(),t2=V(),t3=V(),qa1=Q(),chestAt=V();
- const seenFrom=(x,out)=>{x.subtractToRef(chestAt,out);Quaternion.InverseToRef(turnC,qa1);return out.rotateByQuaternionToRef(qa1,out);},wrap=v=>v-360*Math.round(v/360);
+ const seenFrom=(x,out)=>{x.subtractToRef(chestAt,out);Quaternion.InverseToRef(turnC,qa1);return out.rotateByQuaternionToRef(qa1,out);};
  function sets(s,to,free=0){const T=s.trip,[far,mean,lo,hi]=spec.trip;seenFrom(to,t1);ring(t1,t2);ring(s.lw,t3);const l=Math.hypot((t2.x-t3.x)*(t2.z+t3.z)/2,t2.y-t3.y,t2.z-t3.z)/s.k;T.home=false;if(l<far&&free<2)return false;T.on=true;T.t=0;T.k=0;T.T=free?clamp(l/mean*1.4,free>1?.22:.28,.36):clamp(l/mean,lo,hi);/* (home it has time) */T.W.copyFrom(s.lw);T.v.copyFrom(s.lv);T.R.copyFrom(s.lr);T.f=s.lf;T.o=0;return true;}
  // W1 and u are where the hand should be; they become where it is now
  function trips(s,dt){const T=s.trip;T.t+=dt;const x=clamp(T.t/T.T,0,1),k=T.k=x*x*x*(10-15*x+6*x*x),tau=spec.trip[4],m=tau*(1-Math.exp(-T.t/tau));t3.copyFromFloats(T.W.x+T.v.x*m,T.W.y+T.v.y*m,T.W.z+T.v.z*m);ring(t3,t1);seenFrom(s.W1,t3);ring(t3,t2);
@@ -345,9 +348,16 @@ export function createGrasp({rig,spec=GRASP,hinge=null}){
   seenFrom(s.W1,t1);if(was&&go){t1.subtractToRef(s.lw,s.lv);s.lv.scaleInPlace(1/dt);const l=s.lv.length();if(l>1.5)s.lv.scaleInPlace(1.5/l);}else s.lv.setAll(0);s.lw.copyFrom(t1);foreFrame(q);Quaternion.InverseToRef(q,q);q.multiplyToRef(u,s.lr);s.lr.normalize();s.W1.subtractToRef(s.S,a);unit(a);stands(s,a);b1.copyFrom(b);mid(s,a);s.lf=beside(c,b1,a);if(go&&!(w>0)&&!s.trip.on&&bare&&s.lv.lengthSquared()<.02){if((s.home.t+=dt)>.25){s.home.on=true;s.home.W.copyFrom(s.lw);s.home.R.copyFrom(s.lr);s.home.f=s.lf;}}else s.home.t=0;
   u.multiplyToRef(s.H.restQ,s.qh);put(s.A,s.q0,s.qa);put(s.F,s.qa,s.qf);put(s.H,s.qf,s.qh);s.seen=true;}
  let raised=1,lets=false,bare=false,quiet=false;
- const api={sides,spec,touch:true,rest(){raised=1;lets=false;for(const s of sides)if(s){s.w=s.u=s.t=s.at=s.rests=s.used=s.want=s.room=s.step=s.tau=0;s.left=false;s.told0=s.trip.on=s.trip.home=false;s.trip.k=0;s.vs.v=s.vt.v=0;s.way=1;s.held=s.steady=s.lag=s.was=s.lies=s.seen=false;}},get calm(){return Math.sqrt(CALM);},set calm(v){CALM=v*v;},
+ const api={sides,spec,touch:true,rest(){raised=1;lets=false;for(const s of sides)if(s){s.w=s.u=s.t=s.at=s.rests=s.used=s.want=s.room=s.step=s.tau=0;s.left=false;s.told0=s.trip.on=s.trip.home=s.wrung=false;s.trip.k=0;s.vs.v=s.vt.v=0;s.way=1;s.held=s.steady=s.lag=s.was=s.lies=s.seen=false;}},get calm(){return Math.sqrt(CALM);},set calm(v){CALM=v*v;},
   // where the sword would have to be moved for the grip to lie in hand i as that hand is now: for a sword that follows the hand (sword-hold.js). Nothing is turned or written.
   offer(i,sword,scale,out){const s=sides[i],h=s&&sword&&readHilt(sword);if(!h)return null;const ks=lay2(sword),k=scale;for(const x of back)x.computeWorldMatrix(true);read(s);ys.scaleToRef(-1,ax);const way=s.way,rests=s.rests,steady=s.steady;s.way=1;s.rests=0;s.steady=false;palmOut(s);s.W.subtractToRef(s.E,fo);fo.normalize();choose(s,h,ks,k,null,true,0);s.way=way;s.rests=rests;s.steady=steady;return s.W.subtractToRef(s.W1,out);},
+  // The very last word, after whatever laid a hand elsewhere since update() (her palm on the scabbard: sheath-rest.js): no wrist bends farther and no forearm is turned farther than they go. Only the hand is turned
+  last(scale=1,dt=0){for(const s of sides){if(!s||!s.seen)continue;read(s);s.k=scale;const La=s.La,Lf=s.Lf,G=spec.bends;s.D1.copyFrom(s.D0);let moved=false;for(let n=0;n<2;n++){s.W.subtractToRef(s.E,fw);fw.scaleInPlace(1/(fw.length()||1));Quaternion.InverseToRef(s.D1,q);fw.rotateByQuaternionToRef(q,d);const x=dot(d,s.ha0),y=dot(d,s.ht0),z=dot(d,s.hp0),m=Math.sin(G[1]*D),ca=Math.cos(G[0]*D),sa=Math.sin(G[0]*D);
+     if(!(x>=ca-2e-3&&y<=m+4e-3&&y>=-m-4e-3)){const ty=clamp(y,-m,m),room=Math.sqrt(Math.max(0,sa*sa-ty*ty)),tz=x<=0?Math.sign(z||1)*room:clamp(z,-room,room),tx=Math.sqrt(Math.max(0,1-ty*ty-tz*tz));e1.copyFromFloats(s.ha0.x*tx+s.ht0.x*ty+s.hp0.x*tz,s.ha0.y*tx+s.ht0.y*ty+s.hp0.y*tz,s.ha0.z*tx+s.ht0.z*ty+s.hp0.z*tz).rotateByQuaternionToRef(s.D1,e1);Quaternion.FromUnitVectorsToRef(e1,fw,t);t.multiplyToRef(s.D1,r);s.D1.copyFrom(r).normalize();moved=true;}
+     const keep=V().copyFrom(fw);open(s,s.W,La,Lf,false);const T=twisted(s,0),L=G[2]+3,mt=spec.turns*1.2*dt;let to=T>150||T<-150?(s.turned<0?-L:L):clamp(T,-L,L);if(n===0&&dt>0&&(s.wrung||to!==T))to=clamp(to,s.turned-mt,s.turned+mt);const by=wrap(to-T);if(n===0){s.wrung=by>1||by<-1;s.turned=to;}if(by<-.5||by>.5){about(keep,by*s.g,t);t.multiplyToRef(s.D1,r);s.D1.copyFrom(r).normalize();moved=true;}else break;}
+    if(moved){s.D1.multiplyToRef(s.H.restQ,s.qh);put(s.H,s.qf,s.qh);}
+    // where somebody else has laid it: from there it goes on
+    seenFrom(s.W,t1);if(Vector3.DistanceSquared(t1,s.lw)>4e-6*scale*scale){s.lw.copyFrom(t1);open(s,s.W,La,Lf,false);b1.copyFrom(b0);foreFrame(q);Quaternion.InverseToRef(q,q);q.multiplyToRef(s.D1,s.lr);s.lr.normalize();s.asked=twisted(s,0);Quaternion.InverseToRef(turnC,q);a.rotateByQuaternionToRef(q,s.along);b1.rotateByQuaternionToRef(q,s.pole);mid(s,a);s.lf=beside(c,b1,a);}}},
   // holds: how far each hand is meant to be on the hilt, 0..1. Every arm goes through here, also one whose hand holds nothing. what: {key,time}, the cut, thrust or change of guard that is on
   update(dt,sword,holds,scale=1,what=null){
    // (a guard is let go of: the game still leads both hands down with the sword, through her; her left hand goes home then, the right one takes the sword down)
@@ -355,11 +365,12 @@ export function createGrasp({rig,spec=GRASP,hinge=null}){
    const h=sword&&readHilt(sword),go=dt>0,k=scale,ks=h?lay2(sword):1;let first=null;for(const x of back)x.computeWorldMatrix(true);
    if(chest){chest.node.absoluteRotationQuaternion.multiplyToRef(unchest,turnC);chestAt.copyFrom(chest.node.getAbsolutePosition());trunk?.see(k);}guided(h?what:null,dt);
    // the right hand first: the left one finds what is left of the grip
-   for(let n=1;n>=0;n--){const s=sides[n];if(!s)continue;let hold=h&&(n||!lets)?clamp(+holds[n]||0,0,1):0,told=hold>.5;read(s);s.k=k;leaps(s,dt);
+   for(let n=1;n>=0;n--){const s=sides[n];if(!s)continue;let hold=h&&(n||!lets&&!(what?.tube&&what.guard))?clamp(+holds[n]||0,0,1):0,told=hold>.5;read(s);s.k=k;leaps(s,dt);
     // where the elbow and the line of this arm were drawn last, taken along by her chest
     if(s.seen){s.pole.rotateByQuaternionToRef(turnC,s.ps);s.along.rotateByQuaternionToRef(turnC,s.as);}
     const nothing=()=>{s.gw=0;s.w=s.u=s.t=0;s.rests=0;s.was=s.lag=s.held=s.lies=false;s.W1.copyFrom(s.W);u.copyFrom(s.D0);settle(s,dt,0);};
     if(!h||!told&&n&&!(s.u>0)&&!(s.w>.002)&&!s.trip.on){nothing();s.told0=told;s.trip.on=false;continue;}
+    if(told&&!n&&what?.N)what.N.palm=0;/* (it lets go of the scabbard) */
     if(told){s.rests=0;s.way=1;}else if(!n&&!lets&&!s.trip.home){const was=s.rests;s.rests=0;const l=resting(s,h,ks,k);if(l>0){hold=l;if(!was||s.w<.05){c.copyFromFloats(0,1,0).rotateByQuaternionToRef(s.D0,c);s.way=dot(c,ys)>0?-1:1;}}else s.rests=was;}
     if(go&&s.seen&&!n&&!told&&s.told0&&!(hold>0)&&(s.w>.5||s.trip.on)){const h=!n&&lets&&s.home.on;if(h){s.home.W.rotateByQuaternionToRef(turnC,c);c.addInPlace(chestAt);}if(!sets(s,h?c:s.W,1))s.trip.on=false;else s.trip.home=h;}
     s.loose=!told&&!(hold>0);
@@ -368,12 +379,12 @@ export function createGrasp({rig,spec=GRASP,hinge=null}){
     s.dt=go?dt:0;s.gw*=told?(s.trip.on?1:s.w):0;if(s.steady){s.al.rotateByQuaternionToRef(s.q0,a);s.ml.rotateByQuaternionToRef(s.q0,b);const n=dot(a,ax);if(n<-.94||s.way!==s.way0||!(s.w>.5))s.steady=false;else{Quaternion.FromUnitVectorsToRef(a,ax,t);b.rotateByQuaternionToRef(t,s.mr);const v=dot(s.mr,ax);s.mr.x-=ax.x*v;s.mr.y-=ax.y*v;s.mr.z-=ax.z*v;s.mr.normalize();}}
     // first forearm and hand as one bone to the palm's place on the grip; then hand and forearm ask each other, half way each time, or they chase one another
     const La=s.La,Lf=s.Lf,y=(h.from+(s.at||(n?48:140))*k/1000/ks)*ks,fresh=!s.seen||!go;e.copyFromFloats(o.x+ys.x*y,o.y+ys.y*y,o.z+ys.z*y);if(!s.steady&&s.w<.05)s.want=0;
-    e.subtractToRef(s.S,a);unit(a);if(fresh){side(s,a);if(s.want)round(b,a,s.want);s.as.copyFrom(a);s.ps.copyFrom(b);}s.step=0;
+    e.subtractToRef(s.S,a);unit(a);if(fresh){if(s.gw>.5){mid(s,a);round(c,a,s.ge);b.copyFrom(c);}else{side(s,a);if(s.want)round(b,a,s.want);}s.as.copyFrom(a);s.ps.copyFrom(b);}s.step=0;
     for(let turns=fresh?2:1;turns>0;turns--){reach(s,e,La,Lf+.078*k);e.subtractToRef(s.E1,fo);fo.normalize();
      // (the elbow's step belongs to the line to the wrist: as soon as that is known)
      for(let p=0;p<4;p++){choose(s,h,ks,k,first,p===3,La+Lf);if(p===1&&!fresh){s.W1.subtractToRef(s.S,a);unit(a);s.step=steps(s,a,s.want*s.w+s.room,dt);}reach(s,s.W1,La,Lf);if(p<3){s.W1.subtractToRef(s.E1,e1);e1.normalize();const v=p?.6:.75;fo.scaleInPlace(1-v);fo.x+=e1.x*v;fo.y+=e1.y*v;fo.z+=e1.z*v;fo.normalize();}}
      // how far the elbow should be from where the pose before has it, for this hand (it goes there from the next picture on; at once where nothing was before)
-     open(s,s.W1,La,Lf,true);m0.copyFrom(b0);open(s,s.W1,La,Lf,false);s.used=beside(b0,m0,a);s.want=wanted(s);s.room=clear(s);if(turns>1){s.as.copyFrom(a);s.ps.copyFrom(b0);round(s.ps,a,s.want+s.room);}}
+     open(s,s.W1,La,Lf,true);m0.copyFrom(b0);open(s,s.W1,La,Lf,false);s.used=beside(b0,m0,a);s.want=wanted(s);s.room=clear(s);if(turns>1&&!(s.gw>.5)){s.as.copyFrom(a);s.ps.copyFrom(b0);round(s.ps,a,s.want+s.room);}}
     Quaternion.InverseToRef(s.q0,q);ax.rotateByQuaternionToRef(q,s.al);s.m1.rotateByQuaternionToRef(q,s.ml);s.ll=s.lean;s.way0=s.way;s.steady=true;s.info.swing=s.used;s.info.want=s.want;
     // is the hand there yet?
     Quaternion.InverseToRef(s.D0,q);s.D1.multiplyToRef(q,t);const turn=2*Math.acos(Math.min(1,Math.abs(t.w)))/D,away=Vector3.Distance(s.W,s.W1)/k*1000,there=told?Math.max((1-smooth(spec.near[0],spec.near[1],away))*(1-smooth(spec.turn[0],spec.turn[1],turn)),smooth(spec.late[0],spec.late[1],s.t)):hold;

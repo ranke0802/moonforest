@@ -29,6 +29,7 @@ import {WET_CAPE} from '../look/wet-cape.js';
 import {createSheathStraps} from './page/src/sheath-straps.js';
 import {createSlimSheath} from './sheath.js';
 import {createArmOver} from './arm-over.js';
+import {createCollars} from './collars.js';
 
 export const RIKA_HEIGHT=HEIGHT.rika;
 // seconds in which a pose of her own goes over into one that a scene gives, and back
@@ -44,7 +45,7 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
  const over=createArmOver(),dress=meshes=>{const skins=meshes.filter(m=>m.skeleton&&!isInk(m)&&m.getTotalVertices?.()>0);for(const m of skins)m.metadata={...m.metadata,moonforestPlayerFlash:true};if(camera)applyPlayerDetail({meshes:skins},camera,{v03Sharpen:true});over.wear(skins);};
  const place={scene,shadows:world.shadows,lighting:{registerMeshes(meshes){world.lighting?.registerMeshes?.(meshes);dress(meshes);}}};
  const rika=await alone(async()=>{try{return gone()?null:await addRika(place);}finally{OWN.skirt=OWN.noRoom=null;}});if(!rika)return null;
- const {record,root,rig}=rika,asset=record.encounter.asset,grow=RIKA_HEIGHT/WARRIOR_HEIGHT;let puppet,sheath=null;
+ rika.collars=createCollars(rika.rig);const {record,root,rig}=rika,asset=record.encounter.asset,grow=RIKA_HEIGHT/WARRIOR_HEIGHT;let puppet,sheath=null;
  try{const [living]=await Promise.all([wearFace({scene,record,root,along:[rika.line?.mesh]}),createSlimSheath({scene,lighting:world.lighting,shadows:world.shadows,camera,signal}).then(made=>{sheath=made;},error=>console.warn('[new Rika] her sheath',error))]);over.lines(asset.meshes);over.hold(sword);await over.ready();rika.battle=living?.battle??null;/* what a fight does to her face: page/src/cast.js alive() */
   if(gone())throw new Error('new Rika: the map has gone');puppet=createPuppet({scene,container,actor,carrier,grow});}catch(error){throwAway();if(gone())return null;throw error;}
  quickMatrices([root,...asset.rootNodes??[],...asset.transformNodes]);rig.body=asset.transformNodes.body=puppet.body;const release=createRelease({nodes:puppet.nodes,sword:sword??{rotationQuaternion:new Quaternion(),position:new Vector3(),markAsDirty(){},computeWorldMatrix(){}}});

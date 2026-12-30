@@ -46,7 +46,7 @@ export async function wearFace({scene,record,root,along=[],wait=FACE_WAIT}){
  if(scene.isDisposed||root.isDisposed()){sheet?.dispose();return null;}
  const plain=record.living,living=createLiving({scene,nodes,root,lids:sheet,id:ID,eyes:data?.eye?{eye:data.eye,ahead:data.ahead}:data?readEyes(data,skin):null});living.lead();plain?.dispose();record.living=living;
  const lead=eyesFirst({sheet,eyes:living.eyes,root,scene}),update=living.update;living.update=dt=>{lead(dt);update(dt);};
- living.battle=sheet&&data?.cells?.eyes?.focus?createBattleFace({living,sheet,skin,data,along}):null;return living;
+ living.battle=sheet&&data?.cells?.eyes?.focus?createBattleFace({living,sheet,skin,data,along}):null;living.eyePoint=data?.eye??null;/* between her eyes, as her head's joint has it (stage.js small()) */return living;
 }
 // living(): the face of the body that is worn now, or null.
 export function heroFace(living){
