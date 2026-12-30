@@ -9,7 +9,8 @@ import {createSkyLight} from './sky-light.js';
 import {createFinal,finalPossible} from './sky-final.js';
 import {createShade} from './sky-shade.js';
 import {createGovernor} from './sky-governor.js';
-import {createVeil} from './sky-veil.js';
+import {LEAP,createVeil} from './sky-veil.js';
+import {readLens} from '../../crown-share.js';
 import {createFar} from './sky-far.js';
 import ground from './ground-index.js';
 import trees from './trees-index.js';
@@ -30,6 +31,12 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
   // How deep snow lies, 0..1 (.15 a dusting, .5 six centimetres, 1 fourteen), and the same in metres; how thick it falls is weather.snow. 0 while the switch is off.
   get snow(){return light.uniforms.lkSnow.x;},get snowDepth(){return light.uniforms.lkSnow.y;},get winter(){return light.uniforms.lkSnow.z;}};
  ctx.veil=createVeil();ctx.rockVeil=createVeil();   // trees and rocks before the eye, each with its own list
+ // What the picture shows, for the same two: whatever takes much of it before her gives way too. deep: how far before the lens that is which it looks at (in play she herself). It is the lens of the picture drawn last: the game tells the
+ // look the time before it moves its camera, and holds that one off a hillside only while it draws (outdoor-camera-guard.js).
+ const eye={x:NaN,y:0,z:0},now={},lens={m:new Float32Array(16),tan:0,aspect:1,side:1,deep:0};
+ function keep(){const own=readLens(camera,engine.getAspectRatio?.(camera)??1,now),e=camera.globalPosition;if(!own||!e){eye.x=NaN;return false;}const cut=!(Math.abs(e.x-eye.x)+Math.abs(e.y-eye.y)+Math.abs(e.z-eye.z)<LEAP);
+  lens.m.set(own.m);lens.tan=own.tan;lens.aspect=own.aspect;lens.side=own.side;lens.deep=camera.radius>0?camera.radius:0;eye.x=e.x;eye.y=e.y;eye.z=e.z;return cut;}
+ function giveWay(dt){const at=ctx.focus(),high=tall(),who=partner(),fought=foe(),known=eye.x===eye.x,from=known?eye:camera.globalPosition,view=known?lens:null;ctx.veil.update(dt,from,at,high,who,fought,view);ctx.rockVeil.update(dt,from,at,high,who,fought,view);}
  // The last pass stays for as long as the look, also while the land is shown as it was: it holds the smoothing of edges.
  const final=finalPossible(engine)&&!engine.getCreationOptions?.().antialias?createFinal({...ctx,season,focus:ctx.focus}):null;
  // The two painted rings of the distance (sky-far.js): the same for every map, so they stay with the look.
@@ -60,7 +67,10 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
  let ask=0;function turn(at=false){const name=season();if(name===ctx.season)return;ctx.season=name;light.season(name,at===true);for(const row of live)try{row.part.season?.(name);}catch(error){say(row.name,'season',error);}}
  // The whole look on or off builds or clears; a single switch is the part's own matter (options.js).
  // The eye of light, air and blur is the one the picture is drawn with (see() in sky-light.js and sky-final.js).
- const drawing=scene.onBeforeRenderObservable.add(()=>{camera.getViewMatrix();light.see();final?.see();});
+ const drawing=scene.onBeforeRenderObservable.add(()=>{camera.getViewMatrix();light.see();final?.see();
+  // Where a told scene cuts, trees and rocks are asked again before this very picture: else one of them would stand before the glass in it and go with the next.
+  if(keep()&&was&&live.length){giveWay(0);for(const row of live)if(!row.hidden&&/^(trees|ground)$/.test(row.name))try{row.part.update?.(0);}catch(error){say(row.name,'at a cut',error);}}
+ });
  let was=options.lookOn();const stop=options.listen(()=>{const now=options.lookOn();if(now===was)return;was=now;if(live.length||!now)flip(now);else build();});
  return {
   ctx,get parts(){return live;},
@@ -70,7 +80,7 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
   // Told by whoever runs the frames: how long the last one took (sky-governor.js).
   governor,final,mapChanged(){final?.mapChanged(map);build();},
   update(dt){
-   if(disposed)return;if((ask-=dt)<=0){ask=1;turn();}light.update(dt);far?.update();ctx.shade?.update(dt);if(was){const at=ctx.focus(),high=tall(),who=partner(),fought=foe();ctx.veil.update(dt,camera.globalPosition,at,high,who,fought);ctx.rockVeil.update(dt,camera.globalPosition,at,high,who,fought);}final?.update(dt,was);
+   if(disposed)return;if((ask-=dt)<=0){ask=1;turn();}light.update(dt);far?.update();ctx.shade?.update(dt);if(was)giveWay(dt);final?.update(dt,was);
    for(let i=0;i<live.length;i++){const row=live[i];if(row.hidden)continue;try{row.part.update?.(dt);}catch(error){say(row.name,'update',error);live.splice(i--,1);try{row.part.dispose?.();}catch{/* gone */}}}
   },
   cost(){return [...live,...(final?[{name:'final',part:final}]:[])].map(row=>({name:row.name,...(row.part.cost?.()??{})}));},
