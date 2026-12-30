@@ -47,7 +47,7 @@ const DIR=Array.from({length:N},(_,i)=>{const f=i*2*Math.PI/N;return [Math.sin(f
 const NEXT=.50;
 // bead: where it is (x, y, z), how thick, how far out (x and z), and here what came of it. Numbers are left in lists and not handed over, which would make an
 // object of each: this is asked 400 times a frame. KNEES[0]: how far the knees are apart, 0..1.
-const KNEES=new Float64Array(1);
+const KNEES=new Float64Array(1),LEAN=new Float64Array(1);
 function reach(bead,strip){
  const far=bead[4];if(far<1e-5){bead[5]=bead[3];return;}const dx=DIR[strip][0],dz=DIR[strip][1],apart=KNEES[0];
  const round=Math.acos(clamp((bead[0]*dx+bead[2]*dz)/far,-1,1)),past=Math.max(0,round-NEXT+.16*apart);bead[5]=far*Math.cos(Math.min(Math.PI,past*(1+.7*apart)))+bead[3];
@@ -78,7 +78,18 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  // How far the horse's croup stands over where it does at rest (metres; skirt-drop.js).
  function heave(up=0){croup=clamp((up-STIR.croupFrom)*STIR.croup,0,STIR.croupMost);}
  function astride(weight=0,still=false){ridden=spec.stiff?0:clamp(weight,0,1);quiet=still;if(!ridden)stir.fill(0);}
- const over=(a,s,i,dz,top)=>{reach(s,i);return giveWay(a,s[5]-s[3]-spec.at[i],top-s[1],s[3]*(.80+(dz>0?.20:-.14)*dz*dz),L1[i]+L2[i]);};
+ // Stiff strips: where strip i comes to lie with the beads from..to in its way, one after the other, twice over. It is giveWay(), written out and left in LEAN[0]: handed from call to call,
+ // each answer would be a number on the heap (8 KB a frame in Chrome's present engine, once update() had grown by what a skirt does in water).
+ function lay(i,dz,top,from,to){
+  const long=L1[i]+L2[i],thick=.80+(dz>0?.20:-.14)*dz*dz,off=spec.at[i];let a=A1[i];
+  for(let turn=0;turn<2;turn++)for(let j=from;j<to;j++){
+   const s=S[j];reach(s,i);const out=s[5]-s[3]-off,down=top-s[1],r=s[3]*thick,p=Math.abs(out),q=Math.abs(down),most=p>q?p:q,x=p/most,y=q/most,far=most>0&&most<Infinity?Math.sqrt(x*x+y*y)*most:Math.hypot(p,q);
+   if(far<=r){a=Math.max(a,Math.PI/2);continue;}if(far>=long+r)continue;
+   const way=Math.atan2(out,down),touch=Math.sqrt(far*far-r*r),c=(long*long+far*far-r*r)/(2*long*far),half=touch<=long?Math.asin(r/far):Math.acos(c<-1?-1:c>1?1:c);
+   if(a>way-half&&a<way+half)a=way+half;
+  }
+  LEAN[0]=a;
+ }
  function rest(){for(const s of strips){s.a.rotationQuaternion.copyFrom(s.restA);s.b.rotationQuaternion.copyFrom(s.restB);s.a.scaling.setAll(1);s.x=s.y=0;}drawnUp=false;stir.fill(0);live=false;vx=vy=vz=0;afloat=0;}
  function update(seconds){
   if(!(seconds>0))return;
@@ -108,8 +119,8 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
   for(let i=0;i<N;i++){
    const dx=DIR[i][0],dz=DIR[i][1];let a=-1;if(spec.stiff){a=A1[i];
     // A thigh raised before somebody who sits lifts what lies on it; what hangs beside and behind him goes on hanging, or nearly.
-    if(sat[0]||sat[1]){for(let leg=0;leg<2;leg++){let own=A1[i];for(let turn=0;turn<2;turn++)for(let j=leg*(n1+n2);j<(leg+1)*(n1+n2);j++)own=over(own,S[j],i,dz,top);a=Math.max(a,A1[i]+(own-A1[i])*(1-sat[leg]*(1-smooth(-.1,.85,dx*aim[leg][0]+dz*aim[leg][1]))));}}
-    else for(let turn=0;turn<2;turn++)for(let j=0;j<S.length;j++)a=over(a,S[j],i,dz,top);
+    if(sat[0]||sat[1]){for(let leg=0;leg<2;leg++){lay(i,dz,top,leg*(n1+n2),(leg+1)*(n1+n2));const own=LEAN[0];a=Math.max(a,A1[i]+(own-A1[i])*(1-sat[leg]*(1-smooth(-.1,.85,dx*aim[leg][0]+dz*aim[leg][1]))));}}
+    else{lay(i,dz,top,0,S.length);a=LEAN[0];}
     if(a<=A1[i])a=-1;}else
    for(let j=0;j<S.length;j++){const s=S[j],depth=top-s[1];if(depth<-.12)continue;reach(s,i);const out=s[5]-s[3]-spec.at[i],down=Math.max(depth,.01);if(out<=-s[3])continue;
     const wide=Math.abs(out),most=wide>down?wide:down,u=wide/most,v=down/most,far=most<Infinity?Math.sqrt(u*u+v*v)*most:Math.hypot(out,down);
