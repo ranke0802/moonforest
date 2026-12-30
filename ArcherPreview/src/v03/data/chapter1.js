@@ -735,6 +735,10 @@ export const QUESTS=Object.freeze([
 ]);
 // Their end is not announced (story.js emit, announceReward): no card and no reward text over what was just said. It is paid all the same.
 export const QUIET=Object.freeze(['M14','M09','M13']);
+// What the loading picture may say of the story (loading-lore.js): no more than Rika has heard. Joachim has a name for her once the chief has said it (chief-report), Jeffrey after her father has sent her to
+// him, the water from Jena; and once Elena has been found (M08), nobody is looking for her any more.
+export const LORE=log=>[...(log.isDone('M08')?[]:['elena']),'road','trust','ledger',...(log.hasReached('M03','report')&&!log.isDone('M08')?['remember']:[]),...(log.isDone('M03')?['joachim']:[]),
+ ...(log.hasReached('M04','ask')?['fence']:[]),...(log.hasReached('M04','report')?['eyes']:[]),...(log.hasReached('M11','chief')?['water']:[])];
 // Optional errands (선택 의뢰) between main quests, 2026-11-24. Each teaches one
 // village system and lets its giver tell what they themselves saw (errands.js).
 // after: main quest that must be done · offer/wait/done: the giver's dialogues.

@@ -352,8 +352,9 @@ export function elenaJournal(lang){
   QUIET:Object.freeze(['E25','E27','E29','E30','E31','E32','E33','E34']),
   // Steps over which nothing of the game is written: no loot, no "out of breath". Before they have spoken she is not asked to dress him either.
   STILL:Object.freeze(['E22/gate','E22/wound','E22/tend','E22/meet','E30/stand','E30/dart','E30/numb','E30/run','E30/reach','E30/close1','E30/close2','E30/close3','E30/farewell','E30/silence','E30/rage','E33/turn','E33/witch','E33/fall']),
-  // What the loading picture says in this chapter (loading-lore.js); from E30 on, nothing.
-  LORE:log=>log&&!log.finished&&log.hasReached('E30')?[]:['relief','bell','road'],
+  // What the loading picture says in this chapter (loading-lore.js): no more than somebody has told her by then: the one stroke of the bell after Jena has explained it (c2-bell-first), "교대" after the two
+  // of them have said it (c2-relief). From E30 on, nothing.
+  LORE:log=>log&&!log.finished&&log.hasReached('E30')?[]:['road',...(!log||log.finished||log.hasReached('E22','rounds')?['bell']:[]),...(!log||log.finished||log.hasReached('E24','swap')?['relief']:[])],
   // From here on the ribbon is on Joachim's arm; she ties it in the scene before (act1.js c2-meet, cue ribbon).
   RIBBON:'E22/cover',
   // The summer nights at the palisade, and what is said with a number in it (data/chapter2/summer.js).

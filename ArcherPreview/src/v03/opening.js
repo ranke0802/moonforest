@@ -6,7 +6,7 @@
 // at the fork, whites out, and the warrior wakes: the black lids open on the
 // live scene (about 36 seconds, skippable).
 // The interface (play → Promise, release, cover, cancel) is unchanged.
-import {t} from './i18n.js';
+import {language,t} from './i18n.js';
 import {createTypewriter,typingMs,typewriterEnabled} from './typewriter.js';
 import {createTextBlip} from './text-blip.js';
 import {holding,trustedInput} from './dialogue-hold.js';
@@ -26,8 +26,10 @@ export const DREAM_BEATS=Object.freeze([
 // Real running time: opening pause + every caption's hold and fade-out.
 export const dreamSeconds=()=>.5+INTRO.seconds+FADE_SECONDS+DREAM_BEATS.reduce((sum,beat)=>sum+beat.seconds+FADE_SECONDS,0)+WAKE_SECONDS;
 const MOTES=14;
-// Captions: 60 ms a character (talk is 25), starting once the line is up.
-export const TYPE_PACE=2.4,TYPE_DELAY_MS=450;
+// Captions: 60 ms a character (talk is 25), starting once the line is up. A letter is less than a syllable: at 60 ms each the dream took 63 s in English
+// and 62 in Vietnamese, ten more than in Korean, and its narration had long ended while the line was still being written. At this pace it is 54 in both.
+export const TYPE_PACE=2.4,TYPE_PACE_LETTERS=1.5,TYPE_DELAY_MS=450;
+export const captionPace=(lang=language())=>lang==='en'||lang==='vi'?TYPE_PACE_LETTERS:TYPE_PACE;
 // 2026-11-28 user: a skip still shows the dream's last words ("그 아이를 찾아라", the last beat),
 // typed at the caption pace and kept 2 s once whole; taps cannot hurry or cut it.
 export const FINAL_HOLD_MS=2000;
@@ -95,7 +97,7 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
  // The caption's line fades in first (v03.css, 0.5 s), then types at a
  // reading pace (2026-11-20, user: the first row was already there when the
  // line became visible and the second rattled out).
- const typeMs=key=>key&&typing()?TYPE_DELAY_MS+typingMs(t(key),TYPE_PACE):0;
+ const typeMs=key=>key&&typing()?TYPE_DELAY_MS+typingMs(t(key),captionPace()):0;
  // A tap (or Enter/Space) while a caption types shows all of it; the next one
  // moves on to the next caption without waiting out its hold (user, 2026-11-21).
  let advance=false,shownAt=-Infinity;
@@ -183,7 +185,7 @@ export function createOpening({doc,mount=doc.body,flat=false,onCut=()=>{},wait=m
    // (or a skip) ends the line being read; keep: the last words are not cut.
    const read=async(ms,keep=false)=>{await hold(Math.max(ms,spoken()));if(!keep&&(advance||skipped))voice?.stop?.();};
    const voiced=key=>{const seconds=voice?.seconds?.(key)||0;return seconds?VOICE_DELAY_S+seconds+VOICE_TAIL_MS/1000:0;};
-   const caption=key=>{advance=false;shownAt=now();speak(key);const text=key?t(key):'';said.textContent=text;const typed=typewriter.start(line,text,{who:null,pace:TYPE_PACE,delay:key?TYPE_DELAY_MS:0});line.classList.remove('is-in');if(key){void line.offsetWidth;line.classList.add('is-in');}return typed;};
+   const caption=key=>{advance=false;shownAt=now();speak(key);const text=key?t(key):'';said.textContent=text;const typed=typewriter.start(line,text,{who:null,pace:captionPace(),delay:key?TYPE_DELAY_MS:0});line.classList.remove('is-in');if(key){void line.offsetWidth;line.classList.add('is-in');}return typed;};
    try{
     setPicture(planes[1-front],introImage);
     await wait(500);
