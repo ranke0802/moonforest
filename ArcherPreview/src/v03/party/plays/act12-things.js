@@ -16,6 +16,12 @@ export function stool(scene,name){
 export function clayLamp(scene,name){
  const c=solids(),clay='#7a5a42';c.rod([0,0,0],[0,.030,0],.050,.058,clay,{sides:10});c.rod([0,.030,0],[0,.052,0],.058,.030,'#86654b',{sides:10});c.rod([.045,.030,0],[.095,.046,0],.017,.012,clay,{sides:7});return c.mesh(scene,name,{pixels:.35});
 }
+// A wooden bowl of the old woman's soup, full to a finger under its rim, a spoon in it.
+export function bowl(scene,name){
+ const s=solids(),wood='#7d5c3c';s.rod([0,0,0],[0,.013,0],.035,.038,wood,{sides:12,k:.84});s.rod([0,.013,0],[0,.060,0],.044,.074,wood,{sides:14,cap:false});s.rod([0,.060,0],[0,.0604,0],.074,.069,'#94714c',{sides:14,cap:false});
+ s.rod([0,.060,0],[0,.040,0],.069,.058,'#8a6845',{sides:14,cap:false});s.rod([0,.0440,0],[0,.0445,0],.0615,.0615,'#c99c58',{sides:14});for(const [x,z,hex] of [[.024,-.012,'#c8703a'],[-.018,.026,'#8b9a55'],[-.030,-.016,'#c8703a'],[.006,.036,'#e0cfa0']])s.box(x,.0455,z,.013,.006,.011,hex,{yaw:x*60});
+ s.rod([.004,.046,.010],[.090,.092,.026],.0046,.0056,'#64472d',{sides:6});return s.mesh(scene,name,{pixels:.35});
+}
 // A quilt drawn up to the chin of the child in the clinic's bed (stage-act12.js fever). Measured on him in Node, asleep and awake: the highest of him at every crossing, two or three centimetres over
 // it, drawn smooth, its edges down over the sides of the bed. across, along: metres to his left and toward his feet from where he is laid down; up: millimetres over the bedding.
 export const COVER=Object.freeze({

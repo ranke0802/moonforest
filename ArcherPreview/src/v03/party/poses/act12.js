@@ -3,7 +3,10 @@ import {L,arms,back,feet,foot,legs,limb,m,mirror,seated} from '../pose-parts.js'
 import {wrists} from '../../joint-settle.js';
 // On the foot of a cot, both feet on the boards: the legs the wounded sit with there (militia/militia-body.js hurtSit), whose seat was measured on the bedding.
 const onCot=()=>[...limb('Left','leg',[-.12,1,.16],[-1,.08,.02]),...limb('Right','leg',[-.12,1,-.16],[-1,.02,-.02])];
+const pair=(left,right)=>Object.freeze({left:Object.freeze(left),right:Object.freeze(right)});
 export const ACT12_POSES=Object.freeze({
+ // Up in the tower with the bowl of soup she did not spill on the ladder (plays/act12-moon.js): in both hands before her, the elbows at her sides.
+ carriesBowl:Object.freeze({clip:'Idle_Stand',rest:null,seconds:.6,chains:L(limb('Left','arm',[-.96,.26,-.08],[.04,1,-.16]),limb('Right','arm',[-.96,.26,.08],[.04,1,.16])),reach:'play',points:pair([.05,1,.06],[.05,1,-.06]),thumbs:pair([1,0,-.50],[1,0,.50]),grip:Object.freeze([.22,.28,.05])}),
  // A guard at ease there, his hands on his thighs.
  cotSit:Object.freeze({clip:'Idle_Stand',rest:'all',seconds:.8,chains:L(back([1,.03,0],[1,.09,0],[1,.13,0],[1,.12,0]),onCot(),arms([-.96,.20,.24],[-.50,1,-.12])),hands:wrists([40,14,0])}),
  // The arm that hung is up before his eyes, and he looks at his own hand.

@@ -23,8 +23,9 @@ function road(t,options={}){
 }
 const start=(t,options,models)=>{quiet(t);boxModels(t,models);const restore=useFrameClock(),g=road(t,options);t.after(()=>{g.dispose();restore();});return g;};
 const flat=v=>({x:v.x,z:v.z}),gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-// c2-road begins on the hill road without a wagon (a winter and the spring that comes of it, party/plays/act4b-road.js); it comes with the driver's words, in the set `watch`.
-const WATCH=g=>g.content.DIALOGUES[g.step.scene].findIndex(line=>line.cue?.set==='watch');
+// c2-road begins on the hill road without a wagon (a winter and the spring that comes of it, party/plays/act4b-road.js); it comes in the set `watch`, and the driver's words after it: since 2026-12-30 the picture stands before the
+// line (its cue `before`, dialogue.js), for on a slow machine he had said them into the dark.
+const WATCH=g=>g.content.DIALOGUES[g.step.scene].findIndex(line=>line.cue?.before?.set==='watch');
 const toWagon=async g=>{assert.ok(await g.until(()=>g.story.dialogueOpen));const from=g.key()==='E32/road'?WATCH(g):0;for(let i=0;i<from;i++){g.click('.v03-dialogue-next');await g.frames(12);}return from;};
 const PROPS=new Map(elenaJournal('ko').PROPS.map(prop=>[prop.id,prop]));
 
@@ -86,7 +87,7 @@ for(const model of ['wagon','horse'])for(const at of ['E21/wagon'])test(`${at}: 
 // The road through the winter needs no wagon: it is told in its pictures, and only the words of the driver come in the plain window, in the light.
 for(const model of ['wagon','horse'])test(`E32/road: the ${model} never loads: the winter and the spring are seen, the driver’s words come in the plain window after a while, and the story goes on in the light`,async t=>{
  const g=start(t,{at:'E32/road'},{fail:kind=>kind===model}),lines=g.content.DIALOGUES[g.step.scene],text=()=>g.document.querySelector('.v03-dialogue-text').textContent;
- const from=await toWagon(g);assert.ok(from>=3);assert.equal(text(),lines[from].text);let waited=0;while((g.director.active||g.director.covered)&&waited<30*20){await g.frames(1);waited++;}
+ const from=await toWagon(g);assert.ok(from>=3);let waited=0;while((g.director.active||g.director.covered||text()!==lines[from].text)&&waited<30*20){if(text()===lines[from].text)assert.equal(g.director.covered,false,'he does not speak in the dark');await g.frames(1);waited++;}
  assert.ok(waited<=30*12,`in the light after ${waited/30} s`);assert.equal(g.story.dialogueOpen,true);assert.equal(text(),lines[from].text,'the words wait for whoever reads them');
  assert.ok(await play(g),'and it can be finished');assert.equal(g.wagon.on,false);assert.deepEqual(g.errors,[]);assert.ok(await play(g),'so can the next step');
 });

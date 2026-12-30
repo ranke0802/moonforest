@@ -250,7 +250,7 @@ export const ACT2=Object.freeze({
   ["엘레나",1,"(할머니가 나를 이름으로 불러 주셨다. 대답을 하려는데 목이 메어서, 고개만 끄덕였다.)","(She had called me by my name. I tried to answer, but my throat closed up, and I only nodded.)","（おばあさんが、私を名前で呼んでくれた。返事をしようとしたのに声が詰まって、ただうなずいた。）","（奶奶叫了我的名字。我想答应一声，喉咙却哽住了，只点了点头。）","(Bà đã gọi tôi bằng tên. Tôi định thưa mà cổ họng nghẹn lại, nên chỉ gật đầu.)"],
  ],
  'c2-moon':[
-  {set:"tower",cam:"moonwide",hold:2.6,then:"stand",e:{face:"smile",pose:"stand",look:"j"},j:{face:"worried",pose:"stand",look:"e",at:[-.42,.06,60]}},
+  {set:"tower",cam:"moonwide",hold:2.6,then:"stand",e:{face:"smile",pose:"carriesBowl",look:"j"},j:{face:"worried",pose:"stand",look:"e",at:[-.42,.06,60]}},
   ["요아힘",0,"어떻게 올라왔습니까. 사다리가 높은데.","How did you get up here? It’s a tall ladder.","どうやって上がってきたんですか。梯子、高いのに。","你怎么上来的？梯子很高的。","Em lên đây bằng cách nào? Thang cao lắm mà."],
   ["엘레나",1,"국을 안 쏟으려고 했더니 무서운 줄도 몰랐어요. 이리 와서 앉아요.","I was so busy not spilling the soup that I forgot to be scared. Come and sit.","スープをこぼさないようにしてたら、怖いのも忘れてました。こっちに来て座って。","光顾着别把汤洒了，都忘了害怕。过来坐。","Mải giữ cho canh khỏi đổ, em quên cả sợ. Lại đây ngồi đi."],
   ["요아힘",0,"서서 먹겠습니다.","I’ll eat standing.","立ったままいただきます。","我站着吃就好。","Tôi đứng ăn cũng được."],

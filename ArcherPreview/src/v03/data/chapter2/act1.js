@@ -113,7 +113,7 @@ export const ACT1=Object.freeze({
   ["엘레나",1,"물은 자신 있어요. …앗, 뜨거.","Water I can manage. …Ow, hot.","お湯なら任せてください。…あつっ。","水我还是有把握的。……啊，好烫。","Nước thì tôi làm được. …Á, nóng."],
   {cam:"two",e:{face:"surprised",look:"n"}},
   ["약초사",0,"손목 안쪽을 먼저 대 보세요. 거기가 괜찮으면 상처에도 괜찮아요.","Try the inside of your wrist first. If it’s fine there, it’s fine for a wound.","先に手首の内側を当ててみてください。そこが平気なら、傷にも大丈夫です。","先用手腕内侧试试。那里受得了，伤口也就受得了。","Thử bằng mặt trong cổ tay trước ạ. Chỗ đó chịu được thì vết thương cũng chịu được."],
-  {e:{face:"sad"}},
+  {cam:"e",e:{face:"sad"}},
   ["엘레나",1,"…이번엔 너무 식었어요. 기도는 한 번에 되는데, 물은 왜 안 될까요.","…Now it’s gone too cold. My prayers work the first time. Why won’t water?","…今度はぬるくなりました。お祈りは一回で届くのに、お湯はどうして駄目なんでしょう。","……这回又太凉了。祷告一次就灵，水怎么就不行呢。","…Lần này lại nguội quá. Cầu nguyện thì một lần là được, sao nước lại không nhỉ."],
   {cam:"n",e:{face:"smile"}},
   ["약초사",0,"성녀님도 못 하시는 게 있구나. …아, 죄송해요. 그게 왠지 안심이 돼서요.","So there are things a Saint can’t do. …Oh, I’m sorry. It’s just a relief, somehow.","聖女様にも、できないことがあるんだ。…あ、すみません。なんだか、ほっとして。","原来圣女大人也有做不来的事呀。……啊，对不起。不知怎么，反倒松了口气。","Hóa ra Thánh nữ cũng có việc không làm được. …A, xin lỗi ạ. Tự nhiên tôi thấy nhẹ cả người."],
@@ -131,7 +131,8 @@ export const ACT1=Object.freeze({
   ["요아힘",0,"방금 그 빛… 성녀님이셨습니까. 덕분에 살았습니다.","That light just now… was that you, Saint? You saved me.","今の光は…聖女様でしたか。おかげで助かりました。","刚才那道光……是圣女大人吗？多亏您，我才没事。","Ánh sáng vừa rồi… là Thánh nữ sao? Nhờ người mà tôi còn sống."],
   ["엘레나",1,"아직 견습이에요. …팔에서 피가 나는데요.","Only an apprentice. …Your arm is bleeding.","まだ見習いです。…腕から血が出てますよ。","我还是见习。……你胳膊在流血。","Tôi mới tập sự thôi. …Tay anh đang chảy máu kìa."],
   ["요아힘",0,"별거 아닙니다. 좀 긁혔습니다.","It’s nothing. Just a scratch.","大したことありません。少し擦っただけです。","没什么。擦破点皮。","Không sao đâu. Xước chút thôi."],
-  {cam:"e",j:{pose:"sitOffer",look:"e"},e:{pose:"kneel",look:"arm",at:[-.02,.72,170]}},
+  // She says it on her feet: he sits down, and she kneels by him, in the picture after it (the key of E22/tend).
+  {cam:"e",e:{look:"arm"}},
   ["엘레나",1,"…저, 앉아 보세요. 제가 봐 드릴게요.","…Um, please sit down. Let me take a look at it.","…あの、座ってもらえますか。私が診ますから。","……那个，请坐下。让我看看伤口。","…Anh ngồi xuống đi ạ. Để tôi xem cho."],
  ],
  'c2-meet':[
@@ -159,8 +160,9 @@ export const ACT1=Object.freeze({
  'c2-cover':[
   {set:"gateHalian",cam:"wide"},
   ["할리안",0,"벌써… 끝났어?","Is it… over already?","もう…終わったのか？","已经……结束了？","Xong… rồi à?"],
-  {e:{face:"worried"}},
+  {cam:"e",e:{face:"worried"}},
   ["엘레나",1,"할리안 씨, 사람을 모으러 가셨다고…","Halian, they said you’d gone to fetch people…","ハリアンさん、人を集めに行ったって…","哈利安先生，听说您去叫人了……","Anh Halian, nghe nói anh đi gọi người…"],
+  {cam:"wide"},
   ["",0,"할리안은 혼자였다. 모아 온다던 사람들은 보이지 않았다.","Halian was alone. There was no sign of the people he had gone to gather.","ハリアンはひとりだった。集めてくると言っていた人たちの姿は、見えなかった。","哈利安是一个人来的。他说要去召集的人，一个也没看见。","Halian chỉ có một mình. Không thấy những người mà anh ta bảo sẽ gọi đến."],
   {cam:"j",j:{face:"smile",look:"h"}},
   ["요아힘",0,"제가 보냈습니다. 서쪽 울타리도 봐야 해서요. 수고했다, 할리안.","I sent him. Someone had to check the west fence. Good work, Halian.","俺が行かせました。西の柵も見ないといけなくて。ご苦労だったな、ハリアン。","是我让他去的。西边的围栏也得看。辛苦了，哈利安。","Tôi bảo cậu ấy đi. Hàng rào phía tây cũng cần người xem. Vất vả rồi, Halian."],

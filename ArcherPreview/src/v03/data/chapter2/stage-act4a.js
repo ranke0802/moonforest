@@ -5,7 +5,7 @@
 const STONE=Object.freeze({at:{x:29,z:-39.5},y:6,floor:true,yaw:0,out:0,side:-1,needs:'cave-15-resurrection-altar',clear:30,play:'act4a-cave'}),BESIDE=Object.freeze({j:[0,-.42,270,2.12],h:[0,.42,270,2.12],v:[-1.76,-.02,90,2.12]});
 const CAVE_CAMS=Object.freeze({
  // From the way in: the stone and who lies on it, she before it, small. Nearer: the four of them.
- far:{eye:[1.55,8.9,3.45],aim:[.10,.6,1.18],drift:.03},/* from over the two, so that the one behind is seen as well (2026-12-30) */over:{eye:[.10,3.90,3.80],aim:[-.06,-.12,2.50],drift:.02},
+ far:{eye:[1.55,8.9,3.45],aim:[.10,.6,1.18],drift:.03},/* from over the two, so that the one behind is seen as well (2026-12-30) */over:{eye:[.10,3.95,3.80],aim:[-.36,-.12,2.56],drift:.02},
  // The black pillar right of the stone (suppressor.js), Vivian before it.
  pillar:{eye:[2.9,6.3,1.62],aim:[8.1,1.3,1.42],drift:.02},
  vface:{eye:[7.0,4.35,1.45],aim:[6.75,2.75,1.35],drift:.02},

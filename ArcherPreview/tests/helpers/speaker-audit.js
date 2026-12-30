@@ -154,7 +154,7 @@ export async function toldRows(name,{from=null}={}){
    // The face of the one who listens, a hand, a thing: then it is that one who must be seen.
    const heard=HEARS[now.cam]??SOLO[now.cam],seen=heard&&heard!==role?heard:null,away=!!seen||THINGS.has(now.cam),who=seen?all.find(one=>one.id===seen)??speaker:speaker;for(const one of all)one.listens=one!==who&&(who.look===one.id||one.look===who.id);if(THINGS.has(now.cam)){rows.push({part:'무대',scene:id,key:g.key(),line:index,who:line.who,camera:now.set+'/'+now.cam,aspect:name,away,wrong:[]});return;}
    const nav=navOf(g.state.mapId),wall=now.set==='tower'?null:(a,b)=>nav?.segmentClear?.({x:a.x,y:0,z:a.z},{x:b.x,y:0,z:b.z},.02,true)!==false;
-   rows.push({part:'무대',scene:id,key:g.key(),line:index,who:line.who,camera:now.set+'/'+now.cam,aspect:name,away,wrong:verdict({eye:now.lens.eye,aim:now.lens.aim,aspect,who,others:all,wall})});
+   rows.push({part:'무대',scene:id,key:g.key(),line:index,who:line.who,camera:now.set+'/'+now.cam,aspect:name,away,/* the picture itself, for lens-told.js */pic:{eye:{...now.lens.eye},aim:{...now.lens.aim},fov:g.world.camera.fov,map:g.state.mapId,set:now.set,who:{x:who.x,z:who.z,foot:who.foot,crown:who.crown,head:{...who.head},lies:who.lies}},wrong:verdict({eye:now.lens.eye,aim:now.lens.aim,aspect,who,others:all,wall})});
   };
   for(let i=0;i<200&&g.key()!=='#end';i++)if(!await play(g,g.step,{onLine}))throw new Error('stuck at '+g.key());
  }finally{g?.dispose();restore();console.warn=warn;}

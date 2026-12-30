@@ -133,8 +133,8 @@ export const ACT4=Object.freeze({
   ["",0,"봄이 되자 언덕길에 꽃이 피었다. 마부가 일 년에 열흘뿐이라고 했던 그 꽃이었다.","In spring the hill road came into bloom. These were the blossoms the driver had said lasted only ten days a year.","春になって、丘の道に花が咲いた。一年に十日だけだと御者が言っていた、あの花だった。","到了春天，山坡的路上开满了花。就是车夫说过的，一年只开十天的那种花。","Sang xuân, hoa nở dọc con đường trên đồi. Đó là thứ hoa mà bác đánh xe từng bảo mỗi năm chỉ nở mười ngày."],
   {cam:"front"},
   ["",0,"요아힘과 하루만 같이 걷기로 했던 길을, 나는 혼자 걸어 보았다.","I walked it by myself, the road Joachim and I were going to walk together for one day.","ヨアヒムと一日だけ一緒に歩くはずだった道を、私はひとりで歩いてみた。","这条路，我和约阿希姆说好要一起走上一天的。我一个人走了走。","Con đường mà tôi và Joachim đã hẹn cùng đi một ngày, tôi đi một mình."],
-  // (before: the wagon is seen first, then he speaks; his words had been said into the dark)
-  {before:{seconds:2.2,fade:1,set:"watch",cam:"far",e:{face:"neutral"}},set:"watch",cam:"far"},
+  // (before: the wagon is seen first, then he speaks; his words had been said into the dark. The line has no cam of its own: with one more cut to the same picture the wagon would start from its place once more)
+  {before:{seconds:2.2,fade:1,set:"watch",cam:"far",e:{face:"neutral"}}},
   ["마부",0,"리카야, 다 왔다. 저 언덕만 넘으면 몬트하임이다.","Nearly there, Rika. Mondheim is just over that hill.","リカ、もうすぐだぞ。あの丘を越えりゃモントハイムだ。","莉卡，快到了。翻过那座山坡就是蒙特海姆。","Rika à, sắp đến rồi. Qua ngọn đồi kia là Mondheim."],
   {cam:"over2"},
   ["",0,"마차 한 대가 다가왔다. 나를 마을까지 태워 주었던 그 마부가, 그때와 똑같은 말을 하고 있었다.","A wagon came along the road. It was the driver who had brought me to the village, saying the very same thing he had said to me.","馬車が一台、近づいてきた。私を村まで乗せてくれたあの御者が、あの時と同じことを言っていた。","一辆马车驶了过来。是当初送我进村的那个车夫，说着和那时一模一样的话。","Một cỗ xe đi tới. Vẫn là bác đánh xe từng chở tôi về làng, vẫn nói đúng câu đã nói với tôi hôm ấy."],

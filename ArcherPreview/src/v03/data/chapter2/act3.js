@@ -90,7 +90,7 @@ export const ACT3=Object.freeze({
  'c2-promise':[
   {set:"road",cam:"gateway",hold:2.2,then:"both",hour:18.6,e:{face:"smile",look:"out"},j:{face:"smile",look:"out"}},
   ["요아힘",0,"저 길 끝이 꽃길이라고 했죠.","You said the blossoms are at the end of that road.","あの道の先が、花の道だと言いましたね。","你说过，那条路的尽头开满了花。","Em nói cuối con đường kia là đường hoa, phải không."],
-  {before:{seconds:2.4,cam:"boughs"},cam:"e"},
+  {before:{seconds:2.4,cam:"boughs"},cam:"her"},
   ["엘레나",1,"네. 지금은 가지만 있지만요.","Yes. It’s only branches now.","はい。今は枝だけですけど。","嗯。不过现在只剩枝子了。","Vâng. Nhưng giờ chỉ còn cành thôi."],
   {cam:"j",j:{face:"shy",look:"e"},e:{face:"neutral"}},
   ["요아힘",0,"봄에 같이 걸어 주겠습니까. 하루만.","Will you walk it with me in spring? Just for one day.","春に、一緒に歩いてくれませんか。一日だけ。","春天，你愿意陪我走一走吗？就一天。","Mùa xuân, em đi cùng tôi nhé? Chỉ một ngày thôi."],
