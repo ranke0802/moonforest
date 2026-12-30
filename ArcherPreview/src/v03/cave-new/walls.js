@@ -18,8 +18,11 @@ export function witchClearance(x,z){
 // ----- the lens. The last column asked is kept: a ray goes through each of them more than once.
 const memo=new Map(),KEEP=4096;
 function column(x,z){const key=Math.round(x*5)*8192+Math.round(z*5);let c=memo.get(key);if(!c){if(memo.size>KEEP)memo.clear();c=columnAt(Math.round(x*5)/5,Math.round(z*5)/5,{},true);memo.set(key,c);}return c;}
+// What is shut just now (doors.js: the fall of rock before the dawn gap, mana stones across a way) stops the lens too: id -> (x,y,z,padding) => true inside it.
+const shut=new Map();
+export function setShut(id,test){if(test)shut.set(id,test);else shut.delete(id);}
 /** Is a lens at this place in stone (or nearer to it than `padding`)? The relief only ever makes more room, so the line of the plan is asked. */
-export function lensBlocked(x,y,z,padding=.3){return Math.hypot(x,z)>70.5||rockAt(column(x,z),y,true)<padding;}
+export function lensBlocked(x,y,z,padding=.3){if(shut.size)for(const test of shut.values())if(test(x,y,z,padding))return true;return Math.hypot(x,z)>70.5||rockAt(column(x,z),y,true)<padding;}
 export const roofOver=(x,z)=>{const g=fields();return at(g.roof,x,z);};
 /** Does stone stand between two places at the height of eyes? For what only knows the ground plan (the old fog, the painted light). */
 export function standsSolid(x,z,halfExtent=0){const g=fields();if(at(g.air,x,z)>.9-halfExtent)return true;return PILLARS.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+halfExtent);}

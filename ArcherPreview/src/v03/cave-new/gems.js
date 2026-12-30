@@ -1,0 +1,67 @@
+// The mana stones as crystals that have grown: every one six-sided with sides of its own width, drawn out from one root, its end cut by six slanting faces that meet beside the middle; the great
+// ones stand, the small ones lean away from them and crowd round the foot. The same everywhere: STONES (light.js) says where the great ones are, BARS (plan.js) where they shut a way, and
+// growth on the walls of their hall is found here from the rock itself. No engine here: sums only.
+// What a point carries: gem rgb = its colour (linear), a = how far from root to point (0..1); edge = how near the ridges of its own face (x,y,z: 1 at a corner, for thin bright lines), w = seed
+import {STONES} from './light.js';
+import {BARS,ROOMS} from './plan.js';
+import {fields,at} from './fields.js';
+import {columnAt,rockAt,noise} from './rock.js';
+export const GEM_COLOURS=Object.freeze({mana:Object.freeze([.025,.40,.60]),violet:Object.freeze([.30,.09,.72])});
+const chance=seed=>{let s=seed>>>0||1;return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;let t=s^(s>>>15);t=Math.imul(t,0x2c1b3c6d);t^=t>>>12;return (t>>>0)/4294967296;};};
+const unit=v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l];},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const heap=()=>({P:[],N:[],G:[],E:[],I:[]});
+export const done=h=>({positions:Float32Array.from(h.P),normals:Float32Array.from(h.N),gem:Float32Array.from(h.G),edge:Float32Array.from(h.E),indices:Uint32Array.from(h.I)});
+/** One crystal: from its root (inside the stone) along `way`. */
+export function crystal(h,root,way,length,radius,colour,rnd){
+ const d=unit(way),s=unit(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),q=cross(d,s),seed=rnd(),turn=rnd()*6.283,low=[],high=[],n=6;
+ for(let i=0;i<n;i++){
+  const a=turn+(i+(rnd()-.5)*.46)/n*6.2832,r=radius*(.84+.26*rnd()),c=Math.cos(a),e=Math.sin(a),t=length*(.70+.17*rnd()),k=.90+.06*rnd();
+  low.push([root[0]+(s[0]*c+q[0]*e)*r,root[1]+(s[1]*c+q[1]*e)*r,root[2]+(s[2]*c+q[2]*e)*r]);high.push([root[0]+d[0]*t+(s[0]*c+q[0]*e)*r*k,root[1]+d[1]*t+(s[1]*c+q[1]*e)*r*k,root[2]+d[2]*t+(s[2]*c+q[2]*e)*r*k,t/length]);
+ }
+ const ox=(rnd()-.5)*radius*.7,oy=(rnd()-.5)*radius*.7,tip=[root[0]+d[0]*length+s[0]*ox+q[0]*oy,root[1]+d[1]*length+s[1]*ox+q[1]*oy,root[2]+d[2]*length+s[2]*ox+q[2]*oy];
+ const face=(points,ups,marks)=>{
+  const [a,b,c]=points,m=unit(cross([c[0]-a[0],c[1]-a[1],c[2]-a[2]],[b[0]-a[0],b[1]-a[1],b[2]-a[2]])),o=h.P.length/3;
+  for(let i=0;i<points.length;i++){h.P.push(points[i][0],points[i][1],points[i][2]);h.N.push(m[0],m[1],m[2]);h.G.push(colour[0],colour[1],colour[2],ups[i]);h.E.push(marks[i][0],marks[i][1],marks[i][2],seed);}
+  h.I.push(o,o+1,o+2);if(points.length>3)h.I.push(o,o+2,o+3);
+ };
+ // (marks: along a side face the ridges are its left and right rim; on a cut end all three rims)
+ for(let i=0;i<n;i++){const j=(i+1)%n;face([low[i],low[j],high[j],high[i]],[0,0,high[j][3],high[i][3]],[[0,1,1],[1,0,1],[1,0,1],[0,1,1]]);face([high[i],high[j],tip],[high[i][3],high[j][3],1],[[1,0,0],[0,1,0],[0,0,1]]);}
+}
+/** A growth: one or a few great ones, a ring that leans away, a crowd at the foot. up: which way it grows out of the stone. */
+export function growth(h,x,y,z,size,seed,colour,{up=[0,1,0],great=size>2?5:3,ring=size>2?13:7,crowd=size>2?34:15,wide=.36}={}){
+ const rnd=chance(seed),U=unit(up),A=unit(cross(U,Math.abs(U[1])>.9?[1,0,0]:[0,1,0])),B=cross(U,A);
+ const put=(a,r,lean,length,radius)=>{const c=Math.cos(a),s=Math.sin(a),o=[A[0]*c+B[0]*s,A[1]*c+B[1]*s,A[2]*c+B[2]*s],way=[U[0]+o[0]*lean,U[1]+o[1]*lean,U[2]+o[2]*lean];crystal(h,[x+o[0]*r-U[0]*length*.10,y+o[1]*r-U[1]*length*.10,z+o[2]*r-U[2]*length*.10],way,length*1.10,radius,colour,rnd);};
+ put(rnd()*6.28,0,.05+.06*rnd(),2.02*size,.245*size);
+ for(let i=1;i<great;i++)put(i*2.4+rnd()*.8,(.20+.12*rnd())*size,.14+.20*rnd(),(1.15+.55*rnd())*size,(.13+.07*rnd())*size);
+ for(let i=0;i<ring;i++)put(i*2.399+rnd()*.6,wide*(.55+.55*rnd())*size,.45+.65*rnd(),(.42+.58*rnd())*size,(.055+.055*rnd())*size);
+ for(let i=0;i<crowd;i++)put(rnd()*6.283,wide*(.7+.95*Math.sqrt(rnd()))*size,.25+1.1*rnd(),(.10+.24*rnd()*rnd()+.05)*size,(.022+.03*rnd())*size);
+}
+/** The great stones that stand in the rooms. */
+export function stonesGeometry(){
+ const h=heap(),g=fields();STONES.forEach(([x,z,,s,,violet],k)=>growth(h,x,at(g.height,x,z)-.05,z,s,4711+k*97,violet?GEM_COLOURS.violet:GEM_COLOURS.mana));
+ for(const w of wallGrowths())growth(h,w.x,w.y,w.z,w.size,w.seed,GEM_COLOURS.mana,{up:w.up,great:2,ring:5,crowd:9,wide:.42});
+ return done(h);
+}
+let grown=null;
+/** Small growths out of the walls of the hall of the mana stones: where the rock stands steep, above a head's height, away from the ways. */
+export function wallGrowths(){
+ if(grown)return grown;const rnd=chance(90210),list=[],c={},hall=ROOMS.filter(r=>/^mana/.test(r.id)),field=(x,y,z)=>{columnAt(x,z,c);return rockAt(c,y);};
+ for(let n=0;n<420&&list.length<46;n++){
+  const r=hall[n%7<4?0:n%7<6?1:2],a=rnd()*6.283,y=r.h+1.2+rnd()*rnd()*9;let t=0,x=r.x,z=r.z;const dx=Math.cos(a),dz=Math.sin(a);
+  while(t<20&&field(x+dx*.35,y,z+dz*.35)>.05){t+=.35;x+=dx*.35;z+=dz*.35;}if(t<4||t>=20)continue;const f=at(fields().floor,x,z);if(f<.4||at(fields().air,x,z)<-.6)continue;
+  const e=.35,g=[field(x+e,y,z)-field(x-e,y,z),field(x,y+e,z)-field(x,y-e,z),field(x,y,z+e)-field(x,y,z-e)],up=unit(g);if(!Number.isFinite(up[0])||up[1]<-.55)continue;
+  const size=.30+.75*rnd()*rnd()+(noise(x*.2,y*.2,z*.2)>.55?.25:0);if(list.some(o=>Math.hypot(o.x-x,o.y-y,o.z-z)<(o.size+size)*.9))continue;
+  list.push({x,y,z,size,up:[up[0],up[1]+.25,up[2]],seed:7000+n*31});
+ }
+ return grown=list;
+}
+/** A row across a way (doors.js): thick at the walls, dense enough that nobody would try. Its own place is its middle on the floor. */
+export function barGeometry(bar){
+ const h=heap(),g=fields(),rnd=chance(1300+Math.round(bar.x*7)),C=Math.cos(bar.yaw),S=Math.sin(bar.yaw),y0=at(g.height,bar.x,bar.z),colour=bar.violet?GEM_COLOURS.violet:GEM_COLOURS.mana,n=Math.round(bar.half*2/.62);
+ for(let i=0;i<=n;i++){
+  const u=(i/n*2-1)*bar.half+(rnd()-.5)*.3,v=(rnd()-.5)*.55,x=bar.x+C*u+S*v,z=bar.z-S*u+C*v,y=at(g.height,x,z)-y0,edge=Math.abs(u)/bar.half,tall=bar.high*(.62+.38*rnd())*(.80+.25*edge*edge);
+  const lean=(rnd()-.5)*.5-(u/bar.half)*.10,over=(rnd()-.5)*.34;crystal(h,[C*u+S*v,y-.35,-S*u+C*v],[C*lean+S*over,1,-S*lean+C*over],tall+.35,.13+.13*rnd(),colour,rnd);
+  for(let k=0;k<4;k++){const a=rnd()*6.283,r=.18+.42*rnd(),e=rnd(),px=C*u+S*v+Math.cos(a)*r,pz=-S*u+C*v+Math.sin(a)*r;crystal(h,[px,at(g.height,bar.x+px,bar.z+pz)-y0-.12,pz],[Math.cos(a)*(.3+.9*rnd()),1,Math.sin(a)*(.3+.9*rnd())],.28+1.0*e*e,.04+.07*rnd(),colour,rnd);}
+ }
+ return {x:bar.x,y:y0,z:bar.z,...done(h)};
+}

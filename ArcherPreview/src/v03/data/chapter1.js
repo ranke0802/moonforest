@@ -10,7 +10,8 @@
 import {GUARDS_1} from './militia.js';
 import {TRAINEES_1} from './trainees.js';
 import {CAVE_NEW} from '../cave-new/switch.js';
-import {CAMPS,PORTAL} from '../cave-new/places.js';
+import {CAMPS} from '../cave-new/places.js';
+import {WAY_OUT} from '../cave-new/way-out.js';
 export const OPENING_STAGE=Object.freeze({map:'great-plains',x:-69.6,z:-21,yaw:-2.078});
 // Scenery the story adds to a map (real assets, placed through the map's own
 // placement runtime so streaming, collision and outlines work as usual).
@@ -26,7 +27,7 @@ export const ROUTES=Object.freeze({
  'great-plains':{village:{x:-108.6,z:-39.0},'monster-forest':{x:73.3,z:-84.5},'witch-cave':{x:73.3,z:-84.5}},
  village:{'great-plains':{x:1.0,z:86},'monster-forest':{x:1.0,z:86},'witch-cave':{x:1.0,z:86}},
  'monster-forest':{'great-plains':{x:0,z:61},village:{x:0,z:61},'witch-cave':{x:28,z:-41}},
- 'witch-cave':CAVE_NEW?{'monster-forest':{x:PORTAL.x,z:PORTAL.z},'great-plains':{x:PORTAL.x,z:PORTAL.z},village:{x:PORTAL.x,z:PORTAL.z}}:{'monster-forest':{x:-46,z:47},'great-plains':{x:-46,z:47},village:{x:-46,z:47}},
+ 'witch-cave':CAVE_NEW?{'monster-forest':WAY_OUT,'great-plains':WAY_OUT,village:WAY_OUT}:{'monster-forest':{x:-46,z:47},'great-plains':{x:-46,z:47},village:{x:-46,z:47}},
 });
 // Villagers greet the warrior once per save as after three years away (NPCS greet). Chapter 2
 // retraces the journal and sets this false.

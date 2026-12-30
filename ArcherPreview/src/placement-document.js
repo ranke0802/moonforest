@@ -5,7 +5,7 @@ import plainsLayout from './generated/great-plains-placements.js';
 import {installFixedLayout} from './fixed-layouts.js';
 import {VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS} from './village-plains-outskirts.js';
 import {FOREST_PLACEMENTS} from './monster-forest-layout.js';
-import {CAVE_PLACEMENTS} from './witch-cave-layout.js';
+import {CAVE_PLACEMENTS} from './cave-layout.js';
 import {CHAPTER_POINTS} from './chapter-quest-points.js';
 import {editableBasePlacement} from './editable-asset-index.js';
 import {normalizeInteraction} from './interaction-data.js';

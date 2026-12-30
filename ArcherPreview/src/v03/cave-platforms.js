@@ -13,8 +13,8 @@
 //   -> Oculus Sanctuary Isle (-22.5, 10.1) -> leap directly UNDER the half-submerged Cathedral Arch
 //   -> Waterfall Vista Ledge -> Central Bridge Bank (-12.6, -10.5).
 import { TransformNode } from '@babylonjs/core';
-import { CAVE_POOLS } from '../witch-cave-layout.js';
-import { caveClearance } from '../witch-cave-terrain.js';
+import { CAVE_POOLS } from '../cave-layout.js';
+import { caveClearance } from '../cave-terrain.js';
 import { instantiateStaticMap } from '../static-map-instances.js';
 import { initializeVillageMeshopt } from '../village-meshopt.js';
 import { initializeVillageKtx2 } from '../village-ktx2.js';

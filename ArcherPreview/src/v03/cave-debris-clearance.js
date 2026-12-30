@@ -1,4 +1,4 @@
-import {caveClearance} from '../witch-cave-terrain.js';
+import {caveClearance} from '../cave-terrain.js';
 import {CAVE_NEW} from './cave-new/switch.js';
 import {caveLaboratoryClearance} from '../cave-laboratory-collision.js';
 import {EDITOR_CAVE_GRID as grid,sampleCaveDistance,caveSightBlocked,caveCameraCellsBlocked} from '../editor-cave-grid.js';

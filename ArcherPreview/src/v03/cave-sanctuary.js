@@ -25,7 +25,7 @@ import {
 } from '@babylonjs/core';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration.js';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex.js';
-import { CAVE_BOSS, CAVE_PLACEMENTS } from '../witch-cave-layout.js';
+import { CAVE_BOSS, CAVE_PLACEMENTS } from '../cave-layout.js';
 import { initializeVillageMeshopt } from '../village-meshopt.js';
 import { initializeVillageKtx2 } from '../village-ktx2.js';
 import { applyVillageToon } from '../village-toon.js';

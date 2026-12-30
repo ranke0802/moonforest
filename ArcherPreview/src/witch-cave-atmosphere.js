@@ -1,5 +1,5 @@
 import {Color3,Color4,Mesh,MeshBuilder,ShaderMaterial,Vector3,VertexData,Constants} from '@babylonjs/core';
-import {CAVE_PLACEMENTS,CAVE_POOLS,CAVE_WATERFALLS,caveRoofHeight} from './witch-cave-layout.js';
+import {CAVE_PLACEMENTS,CAVE_POOLS,CAVE_WATERFALLS,caveRoofHeight} from './cave-layout.js';
 import {caveSurfaceStyle} from './witch-cave-surfaces.js';
 import {caveFlowGeometry} from './witch-cave-water.js';
 import {lookOn} from './v03/look/options.js';

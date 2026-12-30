@@ -7,7 +7,7 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {Constants} from '@babylonjs/core/Engines/constants.js';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
-import {CAVE_POOLS,CAVE_WATERFALLS,caveFlowRows} from '../../witch-cave-layout.js';
+import {CAVE_POOLS,CAVE_WATERFALLS,caveFlowRows} from '../../cave-layout.js';
 import {bindCavePaintLight} from '../../cave-painted-light-runtime.js';
 import {fallBand,poolSheet} from './water-shape.js';
 import {createCaveSurface,RINGS} from './water-surface.js';

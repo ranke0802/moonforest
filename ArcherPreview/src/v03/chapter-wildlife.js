@@ -35,7 +35,7 @@ export function chapterQuestFamily(kind){return goblins.has(kind)?'goblin':kind;
 // movement, animation and hits are handled once by the normal battle update.
 export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBeasts,onDefeat,onError=console.warn}) {
   let resting=false, disposed=false, pending=null, age=0, next=0, lastError=null, failures=0, told=0;
-  const map=world.mapId, rows=CHAPTER_CAMPS[map]??[], live=new Map(), defeated=new Set(), retry=new Map();
+  const map=world.mapId, rows=CHAPTER_CAMPS[map]??[], live=new Map(), defeated=new Set(), retry=new Map(), missed=new Map();
   const current=()=>!disposed && world.mapId===map && !world.scene.isDisposed;
   function defeatedAt(event){
     if(!current()||defeated.has(event.id))return;
@@ -114,7 +114,7 @@ export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBe
       // (2026-11-27 forest report: no foes for 95 s). Past the preparation timeout it is dropped.
       if(pending&&age-pending.startedAt>STUCK_SECONDS){
         const id=pending.id;
-        pending.cancelled=true;pending=null;lastError='stuck '+id;failures++;
+        pending.cancelled=true;pending=null;lastError='stuck '+id;failures++;missed.set(id,(missed.get(id)??0)+1);
         retry.set(id,age+15);onError('[MoonForest] '+id,new Error('chapter foe creation did not settle'));
       }
       if(resting||pending||live.size>=6)return;
@@ -132,9 +132,11 @@ export function createChapterWildlife({world,battle,getPlayer,makeEnemies,makeBe
       const ours=()=>current()&&!request.cancelled&&!resting;
       return Promise.resolve().then(()=>ours()?factory.create({...chosen,player,isCurrent:ours}):null)
         .then(handle=>{if(!handle)return;if(!ours()||live.has(chosen.id)){handle.dispose();return;}live.set(chosen.id,handle);soften(handle.encounter,chosen.kind);handle.encounter.questFamily=chapterQuestFamily(chosen.kind);})
-        .catch(error=>{if(ours()){failures++;lastError=chosen.id+': '+String(error?.message??error).slice(0,120);retry.set(chosen.id,age+15);onError('[MoonForest] '+chosen.id,error);}})
+        .catch(error=>{if(ours()){failures++;missed.set(chosen.id,(missed.get(chosen.id)??0)+1);lastError=chosen.id+': '+String(error?.message??error).slice(0,120);retry.set(chosen.id,age+15);onError('[MoonForest] '+chosen.id,error);}})
         .finally(()=>{if(pending===request)pending=null;});
     },
+    // Has everybody of these camps fallen in this visit? (cave-new/doors.js: what bars the way on.) A foe that could not be made three times is not waited for.
+    quiet(ids){return rows.length>0&&rows.every(row=>!ids.some(id=>row.id.startsWith(id+'-'))||defeated.has(row.id)||(missed.get(row.id)??0)>=3);},
     // Diagnostics (frame recording, 0.3): small and read once a second.
     inspect(){return {live:live.size,pending:!!pending,pendingSeconds:pending?Math.round(age-pending.startedAt):0,defeated:defeated.size,failures,lastError};},
     dispose(){if(disposed)return;disposed=true;for(const handle of live.values())handle.dispose();live.clear();enemies?.dispose();beasts?.dispose();}

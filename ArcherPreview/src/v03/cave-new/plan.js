@@ -63,3 +63,9 @@ export const DOORS=Object.freeze([
  Object.freeze({id:'dawn',a:Object.freeze([46.4,-47]),b:Object.freeze([46.4,-38.4]),r:.8}),    // the rock before the dawn gap: once Vivian has broken the suppressor
  Object.freeze({id:'breach',a:Object.freeze([-7.4,26.4]),b:Object.freeze([.4,26.4]),r:.7}),    // the cracked wall: whoever breaks it
 ]);
+// Mana stones that have grown across the way on: middle, which way the row runs (0: along x), half width, how high; out: the direction one goes on in; camps: whose fall makes them crumble (places.js CAMPS).
+export const BARS=Object.freeze([
+ Object.freeze({id:'mine',room:'mana',x:-40.3,z:2.9,yaw:.12,half:4.4,high:3.1,out:Object.freeze([-.12,-.99]),camps:Object.freeze(['black-bear','black-wolf'])}),
+ Object.freeze({id:'lip',room:'mana',x:-21.4,z:15.9,yaw:-1.265,half:4.1,high:2.6,out:Object.freeze([.954,-.301]),camps:Object.freeze(['black-bear','black-wolf'])}),
+ Object.freeze({id:'drain',room:'lab',x:-22.8,z:-26.8,yaw:-1.069,half:4.5,high:2.8,violet:true,out:Object.freeze([.877,-.481]),camps:Object.freeze(['ghoul-patrol'])}),
+]);

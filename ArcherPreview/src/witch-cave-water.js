@@ -1,4 +1,4 @@
-import {caveFlowRows} from './witch-cave-layout.js';
+import {caveFlowRows} from './cave-layout.js';
 
 // All sections share their edge vertices, including the lip and falling face.
 // Opaque painted water: no particles, refraction, extra textures or sort pass.

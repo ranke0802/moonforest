@@ -24,7 +24,7 @@ import {prepareVillageInstancing} from './village-instancing.js';
 import {VillageActiveCandidates,candidateGuardFromLocation} from './village-active-candidates.js';
 import {VillageWorkBudget} from './village-work-budget.js';
 import {createMapMaterialPreparation,prepareMapMaterials,primeMapMaterials,retainMapEffect,INITIAL_PREPARATION_MS,INITIAL_PREPARATION_TIMEOUT_MS} from './map-shader-cache.js';
-import {laboratoryLegacySource} from './cave-laboratory-geometry.js';
+import {laboratoryLegacySource} from './cave-layout.js';
 import {MapLoadLifetime,mapLoadAbortError,MAP_MODEL_TIMEOUT_MS,mapLoadSnapshot,checkMapLoadSnapshot,stacklessError} from './map-load-lifetime.js';
 import {runtimeTimers} from './runtime-timers.js';
 import {InstancedMesh,Mesh,SubMesh} from '@babylonjs/core';

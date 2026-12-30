@@ -29,9 +29,9 @@ export const PLACEMENTS=F(T.map(([id,asset,x,z,yaw,scale,r,more={}])=>{const {po
 export function obstacles(){
  const list=PLACEMENTS.filter(p=>p.colliderRadius).map(p=>({id:p.id,x:p.x+Math.cos(p.yaw)*(p.colliderOffsetX??0)*p.scale,z:p.z-Math.sin(p.yaw)*(p.colliderOffsetX??0)*p.scale,radius:p.colliderRadius,height:2}));
  for(const p of PLACEMENTS)if(p.posts)for(const side of [-1,1]){const o=side*1.22*p.scale;list.push({id:p.id+'-brace'+side,x:p.x+Math.cos(p.yaw)*o,z:p.z-Math.sin(p.yaw)*o,radius:.18*p.scale,height:2.46*p.scale});}
- for(const p of PILLARS)list.push({id:'cavern-new-'+p.id,x:p.x,z:p.z,radius:p.r,height:18});
+ for(const p of PILLARS)list.push({id:'cavern-new-'+p.id,x:p.x,z:p.z,radius:p.r+.2/* a hand of room: the lens needs it when she leans on one */,height:18});
  // the stone beside a door's mouth stands on the floor too
- for(const f of FRAMES)for(const side of [-1,1]){const o=side*(f.half+2.1);list.push({id:'cavern-new-frame-'+f.id+(side>0?'-r':'-l'),shape:'box',x:f.x+Math.cos(f.yaw)*o,z:f.z-Math.sin(f.yaw)*o,yaw:f.yaw,halfWidth:2.0,halfDepth:f.deep+.12,radius:Math.hypot(2,f.deep+.12),height:f.top+2});}
+ for(const f of FRAMES)for(const side of [-1,1]){const o=side*(f.half+1.35);list.push({id:'cavern-new-frame-'+f.id+(side>0?'-r':'-l'),shape:'box',x:f.x+Math.cos(f.yaw)*o,z:f.z-Math.sin(f.yaw)*o,yaw:f.yaw,halfWidth:1.3,halfDepth:f.deep+.45,radius:Math.hypot(1.3,f.deep+.45),height:f.top+2});}
  STONES.forEach(([x,z,,s,r],i)=>list.push({id:'cavern-new-stone-'+(i+1),x,z,radius:r,height:2*s}));
  return list;
 }

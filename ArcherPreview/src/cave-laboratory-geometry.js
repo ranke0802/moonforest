@@ -1,5 +1,3 @@
-// (The new cave has no such rock: its laboratory is part of the one skin. v03/cave-new)
-import {CAVE_NEW} from './v03/cave-new/switch.js';
 // Approved derived source. Keep geometry, all LODs, terrain and replacement
 // boundaries on this one revision; model/bake QA remains a deployment gate.
 export const CAVE_LABORATORY_GEOMETRY=Object.freeze({
@@ -20,12 +18,12 @@ bool caveLaboratoryClip(vec3 p,float clipEnabled,vec4 rect){
 }
 #endif
 `;
-export function laboratoryLegacySource(id,contract=CAVE_LABORATORY_GEOMETRY){return !CAVE_NEW&&(contract?.legacyAssets?.includes(id)??false);}
+export function laboratoryLegacySource(id,contract=CAVE_LABORATORY_GEOMETRY){return contract?.legacyAssets?.includes(id)??false;}
 export function activeLaboratoryClip(scene,material){const contract=scene?.metadata?.caveLaboratoryGeometry;return contract?.enabled&&material?.metadata?.caveLegacyLaboratoryClip?contract:null;}
-export function laboratoryHidesLegacy(point,contract=CAVE_LABORATORY_GEOMETRY){const b=contract?.bounds;return !CAVE_NEW&&contract?.enabled===true&&!!b&&point.x>=b.minX&&point.z>=b.minZ&&point.x<=b.maxX&&point.z<=b.maxZ;}
+export function laboratoryHidesLegacy(point,contract=CAVE_LABORATORY_GEOMETRY){const b=contract?.bounds;return contract?.enabled===true&&!!b&&point.x>=b.minX&&point.z>=b.minZ&&point.x<=b.maxX&&point.z<=b.maxZ;}
 
 export function laboratoryEnabled(contract=CAVE_LABORATORY_GEOMETRY){
- if(CAVE_NEW||!contract?.enabled)return false;
+ if(!contract?.enabled)return false;
  if(!Number.isSafeInteger(contract.version)||contract.version<1||!contract.revision||!/^[a-f0-9]{64}$/.test(contract.sourceSha256??''))throw Error('Laboratory geometry has no approved revision');
  if(!/^[a-f0-9]{64}$/.test(contract.terrainSha256??''))throw Error('Laboratory geometry has no matching terrain source');
  const b=contract.bounds;

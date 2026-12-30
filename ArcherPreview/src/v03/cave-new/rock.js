@@ -40,13 +40,14 @@ export function groundAt(x,z,height=at(fields().height,x,z)){
 }
 export const brookLevel=(x,z,height)=>{const b=brookAt(x,z);return b?Math.min(b.level,height-.07):null;};
 // ----- one upright line of the field, and a point of it
+const FRAME_WIDE=2.6;// how far the stone beside a door reaches
 /** plain: only what a lens or a body asks for (rockAt with plain), without the relief's own numbers. */
 export function columnAt(x,z,c={},plain=false){
  const g=fields();c.x=x;c.z=z;c.air=at(g.air,x,z);c.floor=at(g.floor,x,z);c.height=at(g.height,x,z);c.roof=at(g.roof,x,z);c.low=at(g.low,x,z);c.lake=at(g.lake,x,z);c.back=plain?0:at(depths().back,x,z);
  c.ground=c.floor<1.5?groundAt(x,z,c.height):c.height;c.foot=c.height+(Math.max(c.low,0)-c.height)*smooth(.6,2.4,c.floor);
  c.sag=c.rise=0;
  // the roof sags in broad bosses where nobody walks under it, or where it is very high
- if(!plain){const high=clamp((c.roof-c.foot-10)/12,0,1);c.sag=high*2.6*smooth(.48,.86,noise(x*.17,7.3,z*.17));c.rise=1.7*noise(x*.23+9,2.2,z*.23)+.5*noise(x*.7,4.1,z*.7);}
+ {const high=clamp((c.roof-c.foot-10)/12,0,1);if(high>0)c.sag=high*2.6*smooth(.48,.86,noise(x*.17,7.3,z*.17));if(!plain)c.rise=1.7*noise(x*.23+9,2.2,z*.23)+.5*noise(x*.7,4.1,z*.7);}
  c.pillars=0;for(const p of PILLARS){const d=(x-p.x)**2+(z-p.z)**2;if(d<49)(c.near??=[])[c.pillars++]={p,d:Math.sqrt(d)};}
  c.step=null;for(const s of STEPS){const dx=Math.abs(x-s[0])/s[2],dz=Math.abs(z-s[1])/s[3];if(dx<2.4&&dz<2.4){const k=Math.sqrt(Math.sqrt(dx**4+dz**4));if(!c.step||k<c.step.k)c.step={s,k};}}
  c.frame=null;for(const f of FRAMES){const dx=x-f.x,dz=z-f.z,C=Math.cos(f.yaw),S=Math.sin(f.yaw),u=dx*C-dz*S,v=dx*S+dz*C;if(Math.abs(v)<4.5&&Math.abs(u)<9)c.frame={f,u,v};}
@@ -57,19 +58,19 @@ export function columnAt(x,z,c={},plain=false){
 export function rockAt(c,y,plain=false){
  const {x,z}=c;let wall=-c.air+clamp((y-c.foot-1.5)*.3,0,1.1);
  if(!plain&&wall<1.2&&wall>-c.back-1.2)wall+=c.back*relief(x,y,z);
- let up=c.roof-y-(plain?0:c.sag)+(plain?0:c.rise);
+ let up=c.roof-y-c.sag+c.rise;
  if(c.hole<3){const n=plain?0:(noise(x*.5,y*.4,z*.5)-.5)*1.5;up=most(up,-c.hole+n,1.2);}
  let d=least(wall,up,3.4);
  // the floor and what it falls off to: a cliff leans out toward its foot, into the lake or the scree
  let floor=y-c.ground+(plain?0:.05-.13*smooth(-.95,-.3,c.floor));// the rim of the floor is stone, a hand above what one walks on: it hides where the ground mesh ends
  if(c.floor>-1.2){
   const drop=c.height-c.low;
-  if(drop>.05){const deep=Math.max(0,c.height-y),side=c.floor-.75-Math.min(1.5,deep*.16)-(plain?0:Math.min(1,deep*.7)*.95*relief(x+31,y*1.2,z+17));floor=least(y-c.low-(plain?0:.35*noise(x*.6,3,z*.6)),most(floor,side,.45),1.1);}
+  if(drop>.05){const deep=Math.max(0,c.height-y),side=c.floor-.75-Math.min(1.5,deep*.16)-(plain?0:Math.min(1,deep*.7)*.95*relief(x+31,y*1.2,z+17));floor=least(y-c.low-(plain?.35:.35*noise(x*.6,3,z*.6))+1.6*smooth(.2,-.7,c.floor)/* the scree beside a way does not lie on it */,most(floor,side,.45),1.1);}
   else if(!plain)floor-=smooth(-.3,1,c.floor)*.30*noise(x*.9,5,z*.9);
  }
  d=least(d,floor,1.5);
- // a door's mouth: stone all round it, as thick as the door needs
- if(c.frame){const {f,u,v}=c.frame,n=plain?0:relief(x*1.3+3,y*1.1,z*1.3),side=Math.abs(u)-f.half-.12*n,over=y-c.height-f.top-.10*n,wall=most(-side,-over,.9),slab=Math.abs(v)-f.deep-(plain?.1:.55*(1-n));d=least(d,most(wall,slab,.6),.7);}
+ // a door's mouth: stone at both its sides and over it, as thick as the door needs, no further than the way is wide
+ if(c.frame){const {f,u,v}=c.frame,n=plain?0:relief(x*1.3+3,y*1.1,z*1.3),side=Math.abs(u)-f.half-.12*n,over=y-c.height-f.top-.10*n,mouth=least(-side,-over,.9),slab=Math.abs(v)-f.deep-(plain?.55:.55*(1-n)),end=Math.abs(u)-f.half-FRAME_WIDE+(plain?0:.5*n);d=least(d,most(most(mouth,slab,.6),end,.8),.7);}
  for(let i=0;i<c.pillars;i++){const {p,d:away}=c.near[i],up=Math.max(0,y-c.height),down=Math.max(0,c.roof-y),r=p.r*(.70+.34*Math.exp(-up*.75)+1.15*Math.exp(-down*.26))+(plain?.08:0),turn=Math.atan2(z-p.z,x-p.x),e=away-r+(plain?0:.30*fold(turn*1.27+p.x,y*.07,p.z)+.34*relief(x*1.5+p.x,y*.9,z*1.5));d=least(d,e,1.1);}
  if(c.step){const {s,k}=c.step,m=Math.min(s[2],s[3]),deep=Math.max(0,s[4]-y),e=(k-1)*m-Math.min(1.1,deep*.2)+(plain?0:.38*smooth(.1,.9,deep)*relief(x*1.4,y*1.3,z*1.4+9));d=least(d,most(e,y-s[4],.12),.5);}
  return d;
@@ -121,9 +122,17 @@ export function* growRock({cell=ROCK.cell}={}){
  const c={},g=fields();depths();
  return yield* layNets(ROCK,cell,(x,z,out,ny,y0,step)=>{if(at(g.air,x,z)>ROCK.most+1.6){out.fill(-1);return;}columnAt(x,z,c);for(let j=0;j<ny;j++)out[j]=rockAt(c,y0+j*step);});
 }
-/** The stones that close the dawn gap, as a skin of their own: it goes when they fall. */
+/** The stones that close the dawn gap: each a skin of its own, so that each can fall. {x,y,z: its middle, b: half its height, foot: the floor under it, ...skin} */
 export function* growPlug(){
- const g=fields(),box={x0:43.6,x1:50.8,z0:-48.4,z1:-37.2,y0:4.4,y1:16.4},stones=PLUG.map(([x,z,up,a,b,c])=>({x,y:at(g.height,x,z)+up,z,a,b,c}));
- return yield* layNets(box,.45,(x,z,out,ny,y0,step)=>{for(let j=0;j<ny;j++){const y=y0+j*step;let d=9;for(let i=0;i<stones.length;i++){const s=stones[i],dx=(x-s.x)/s.a,dy=(y-s.y)/s.b,dz=(z-s.z)/s.c,k=Math.sqrt(dx*dx+dy*dy+dz*dz),e=(k-1)*Math.min(s.a,s.b,s.c)+.55*relief(x*1.7+i*3.1,y*1.7,z*1.7)-.12;d=least(d,e,.28);}out[j]=d;}},20);
+ const g=fields(),out=[];
+ for(let i=0;i<PLUG.length;i++){
+  const [x,z,up,a,b,c]=PLUG[i],foot=at(g.height,x,z),y=foot+up,m=Math.min(a,b,c),r=.5,box={x0:x-a-r,x1:x+a+r,y0:y-b-r,y1:y+b+r,z0:z-c-r,z1:z+c+r};
+  const skin=yield* layNets(box,.42,(X,Z,line,ny,y0,step)=>{for(let j=0;j<ny;j++){const Y=y0+j*step,dx=(X-x)/a,dy=(Y-y)/b,dz=(Z-z)/c,k=Math.sqrt(dx*dx+dy*dy+dz*dz);
+   // flat sides: a stone that broke off, not a ball
+   let flat=0;for(let n=0;n<5;n++){const q=n*2.399+i*1.7,e=(n-2)*.42,h=Math.sqrt(1-e*e);flat=Math.max(flat,(dx*Math.cos(q)*h+dy*e+dz*Math.sin(q)*h)/(.80+.07*((n*3+i)%4)));}
+   line[j]=Math.min(.45,(Math.max(k,flat)-1)*m+.42*relief(X*1.7+i*3.1,Y*1.7,Z*1.7)-.10);}},20);
+  out.push({x,y,z,b,foot,...skin});
+ }
+ return out;
 }
 export function growRockNow(options){const run=growRock(options);let r=run.next();while(!r.done)r=run.next();return r.value;}

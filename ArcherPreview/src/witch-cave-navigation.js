@@ -1,5 +1,5 @@
 import {VillageNavigation} from './village-navigation.js';
-import {caveClearance} from './witch-cave-terrain.js';
+import {caveClearance} from './cave-terrain.js';
 import {caveMeshClearance} from './witch-cave-collision.js';
 import {ARENA_RADIUS} from './world-limits.js';
 import {caveLaboratoryClearance} from './cave-laboratory-collision.js';
