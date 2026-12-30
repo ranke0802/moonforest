@@ -4,6 +4,7 @@ import {PILLARS,STEPS,ROOMS,WAYS,DOORS,FRAMES,HOLES,LAKE,BROOK,SPRING,FIXED} fro
 import {LANTERNS,STONES} from './light.js';
 import {groundAt} from './rock.js';
 import {placeAt} from './fields.js';
+import {VESSELS,CAGE,STOOL} from './things.js';
 export const CHOICES=Object.freeze({
  endsAtDawn:true,        // chapter 1 leaves the cave by the dawn gap beside the altar; false: back through the mouth
  roomsLock:'first',      // the hall of the mana stones and the laboratory let one on when they are quiet: 'first' only until M08 is done, 'always', or 'never'
@@ -33,6 +34,7 @@ export function obstacles(){
  for(const p of PILLARS)list.push({id:'cavern-new-'+p.id,x:p.x,z:p.z,radius:p.r+.2/* a hand of room: the lens needs it when she leans on one */,height:18});
  // the stone beside a door's mouth stands on the floor too
  for(const f of FRAMES)for(const side of [-1,1]){const o=side*(f.half+1.35);list.push({id:'cavern-new-frame-'+f.id+(side>0?'-r':'-l'),shape:'box',x:f.x+Math.cos(f.yaw)*o,z:f.z-Math.sin(f.yaw)*o,yaw:f.yaw,halfWidth:1.3,halfDepth:f.deep+.45,radius:Math.hypot(1.3,f.deep+.45),height:f.top+2});}
+ VESSELS.forEach(([x,z,r,h],i)=>list.push({id:'cavern-new-vessel-'+(i+1),x,z,radius:r*1.22+.02,height:h+.4}));list.push({id:'cavern-new-stool',x:STOOL.x,z:STOOL.z,radius:STOOL.r+.03,height:STOOL.h});list.push({id:'cavern-new-cage',shape:'box',x:CAGE.x,z:CAGE.z,yaw:CAGE.yaw,halfWidth:CAGE.w/2+.05,halfDepth:CAGE.d/2+.05,radius:Math.hypot(CAGE.w,CAGE.d)/2+.08,height:CAGE.h});
  STONES.forEach(([x,z,,s,r],i)=>list.push({id:'cavern-new-stone-'+(i+1),x,z,radius:r,height:2*s}));
  return list;
 }

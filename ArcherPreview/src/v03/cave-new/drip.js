@@ -51,14 +51,14 @@ export function* addColumns(skin){
  for(const [n,p] of PILLARS.entries()){
   columnAt(p.x,p.z,c);const foot=c.height;let y=foot+5;while(y<ROCK.y1-.6&&rockAt(c,y)>0)y+=.2;const roof=y,H=roof-foot,seed=n*7.31+3,own=[],idx=T.get(Math.floor((p.z-ROCK.z0)/t)*tx+Math.floor((p.x-ROCK.x0)/t))??T.set(Math.floor((p.z-ROCK.z0)/t)*tx+Math.floor((p.x-ROCK.x0)/t),[]).get(Math.floor((p.z-ROCK.z0)/t)*tx+Math.floor((p.x-ROCK.x0)/t)),fall=BROKEN.get(p.id);
   // lobes: where each begins, from below
-  const lips=[0],deep=[];while(lips.at(-1)<H+2){const q=noise(seed*1.3,lips.length*1.71,2);deep.push({k:Math.max(0,noise(seed,lips.length*2.3,9)*1.7-.45),a:noise(seed*.7,lips.length*1.1,4)*12.6,all:noise(seed,lips.length*3.1,6)>.60});lips.push(lips.at(-1)+.24+2.5*q*q*q*1.6+.35*q);}deep.push({k:0,a:0,all:true});
+  const lips=[0],deep=[];while(lips.at(-1)<H+2){const q=noise(seed*1.3,lips.length*1.71,2);deep.push({k:Math.max(.08,noise(seed,lips.length*2.3,9)*1.9-.40),a:noise(seed*.7,lips.length*1.1,4)*12.6,all:noise(seed,lips.length*3.1,6)>.60});lips.push(lips.at(-1)+.22+2.1*q*q*q+.40*q);}deep.push({k:0,a:0,all:true});
   // it stands aslant, as the drops fell: from a man's height on it wanders, up to more than a metre under the roof
   const la=noise(seed,1.5,8)*12.6,far=.35+1.05*noise(seed,4.4,8),shift=h=>far*smooth(1.8,H*.75,h)*(h/H);
   const radius=(h,a)=>{
    const A=Math.cos(a),B=Math.sin(a),ragged=h+.55*(noise(A*1.6+seed,h*.35,B*1.6)-.5)+.22*(noise(A*4+seed,h*.9,B*4)-.5);let i=0;while(i<lips.length-2&&lips[i+1]<ragged)i++;const s=(ragged-lips[i])/(lips[i+1]-lips[i]);// 0 at the lower lip of a lobe, 1 where the next hangs over it
    const base=.62+.60*Math.exp(-h*.62)+.12*Math.exp(-h*2.6)+1.75*Math.exp(-(H-h)*.40)+.26*(noise(seed,h*.16,5)-.5);
    const lobe=deep[i],side=lobe.all?1:Math.max(0,Math.cos(a-lobe.a)*.75+.25);
-   return p.r/1.4*(base+(.30*(1-s)*(1-s)+.07*(1-s))*lobe.k*side*(h<.4?h/.4:1))*(1+.10*(noise(A*2.3+seed,h*.13,B*2.3)-.5)*2+.055*(noise(A*6.5,h*.10+seed,B*6.5)-.5)*2);};
+   return p.r/1.4*(base+(.30*(1-s)*(1-s)+.07*(1-s))*lobe.k*side*(h<.4?h/.4:1))*(1+.15*(noise(A*2.3+seed,h*.13,B*2.3)-.5)*2+.085*(noise(A*6.5,h*.10+seed,B*6.5)-.5)*2);};
   const pipe=(from,to,ends)=>{
    const rings=Math.max(4,Math.round((to-from)/.33)),start=V+P.length/3;
    for(let r=0;r<=rings;r++){const h=from+(to-from)*r/rings;for(let i=0;i<AROUND;i++){const a=i/AROUND*Math.PI*2+h*.05,jag=ends&&((ends>0&&r===rings)||(ends<0&&r===0))?(noise(Math.cos(a)*2+seed,3,Math.sin(a)*2)-.5)*1.1*ends:0,H1=h+jag,R=radius(H1,a),e=.12,da=.18,dr=(radius(H1+e,a)-radius(H1-e,a))/(2*e),ds=(radius(H1,a+da)-radius(H1,a-da))/(2*da*Math.max(.2,R)),ca=Math.cos(a),sa=Math.sin(a);let nx=ca+sa*ds,ny=-dr,nz=sa-ca*ds;const l=Math.hypot(nx,ny,nz);{const o=shift(H1);P.push(p.x+Math.cos(la)*o+ca*R,foot+H1,p.z+Math.sin(la)*o+sa*R);}N.push(nx/l,ny/l,nz/l);}

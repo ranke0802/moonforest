@@ -106,11 +106,11 @@ float ridge(float x,float seed,float high,float wide){return high*(.42+.58*(n(ve
 void main(){float dawn=vC.r;vec2 p=vec2((vU.x-.5)*2.6,vU.y*1.05-.06);vec3 c;
  if(dawn<.5){
   c=mix(vec3(.120,.195,.255),vec3(.060,.100,.185),smoothstep(.18,.50,p.y));c=mix(c,vec3(.022,.038,.090),smoothstep(.45,.95,p.y));
-  c+=vec3(.20,.25,.30)*exp(-length((p-vec2(.22,.62))*vec2(1.,1.2))*4.2)+vec3(.75,.80,.82)*smoothstep(.052,.044,length(p-vec2(.22,.62)));// the moon and its haze
+  c+=vec3(.20,.25,.30)*exp(-length((p-vec2(.10,.56))*vec2(1.,1.2))*4.2)*1.25+vec3(.75,.80,.82)*smoothstep(.040,.034,length(p-vec2(.10,.56)));// the moon and its haze
   c+=vec3(.55,.62,.75)*step(.9965,h(floor(p*vec2(70.,64.))))*smoothstep(.45,.7,p.y)*(.6+.4*sin(time*1.7+p.x*40.));
   float cloud=smoothstep(.46,.80,n(vec2(p.x*1.3+time*.004,p.y*6.))*.7+n(vec2(p.x*3.7,p.y*15.))*.3);c=mix(c,vec3(.085,.115,.150),cloud*.5);
-  c=mix(c,vec3(.046,.078,.105),wood(p+vec2(.3,-.16),2.,.30,.13)*.9);c=mix(c,vec3(.115,.165,.190),n(vec2(p.x*1.3-time*.012,p.y*3.+4.))*smoothstep(.50,.10,p.y)*.55);
-  c=mix(c,vec3(.018,.030,.042),wood(p,7.,.42,.24)*.96);c=mix(c,vec3(.060,.090,.105),smoothstep(.16,.0,p.y)*.6);
+  c=mix(c,vec3(.046,.078,.105),wood(p+vec2(.3,-.17),2.,.24,.10)*.9);c=mix(c,vec3(.115,.165,.190),n(vec2(p.x*1.3-time*.012,p.y*3.+4.))*smoothstep(.50,.10,p.y)*.55);
+  c=mix(c,vec3(.018,.030,.042),wood(p+vec2(0.,-.10),7.,.20,.17)*.96);c=mix(c,vec3(.060,.090,.105),smoothstep(.16,.0,p.y)*.6);
  }else{
   // the first light: gold under the rim of the land, rose over it, the night still blue above
   c=mix(vec3(1.0,.64,.34),vec3(.95,.50,.42),smoothstep(.26,.46,p.y));c=mix(c,vec3(.52,.38,.52),smoothstep(.42,.66,p.y));c=mix(c,vec3(.23,.25,.45),smoothstep(.62,.98,p.y));

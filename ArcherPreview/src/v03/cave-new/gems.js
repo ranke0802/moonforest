@@ -6,6 +6,7 @@ import {STONES} from './light.js';
 import {BARS,ROOMS} from './plan.js';
 import {fields,at} from './fields.js';
 import {columnAt,rockAt,noise} from './rock.js';
+import {VESSELS} from './things.js';
 export const GEM_COLOURS=Object.freeze({mana:Object.freeze([.025,.40,.60]),violet:Object.freeze([.30,.09,.72])});
 const chance=seed=>{let s=seed>>>0||1;return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;let t=s^(s>>>15);t=Math.imul(t,0x2c1b3c6d);t^=t>>>12;return (t>>>0)/4294967296;};};
 const unit=v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l];},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -43,6 +44,8 @@ export function stonesGeometry(){
  const c={},field=(x,y,z)=>{columnAt(x,z,c);return rockAt(c,y);},seat=(x,y,z,U)=>{// metres from here to the stone, along the way it grows
   let far=.6;if(field(x+U[0]*far,y+U[1]*far,z+U[2]*far)<=0)return null;while(far>-.7&&field(x+U[0]*far,y+U[1]*far,z+U[2]*far)>0)far-=.1;return far<=-.7?null:far+.03;};
  for(const w of wallGrowths())growth(h,w.x,w.y,w.z,w.size,w.seed,GEM_COLOURS.mana,{up:w.up,great:2,ring:5,crowd:12,wide:.34,seat});
+ // the vessels of the laboratory: round glass with something violet in it
+ for(const [x,z,r,high] of VESSELS){const y=at(g.height,x,z)+.24,n=14;for(let i=0;i<n;i++){const a=i/n*6.2832,b=(i+1)/n*6.2832,q=[[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r],[x+Math.cos(b)*r,y+high,z+Math.sin(b)*r],[x+Math.cos(a)*r,y+high,z+Math.sin(a)*r]],o=h.P.length/3;q.forEach((p,k)=>{const c=k===1||k===2?b:a;h.P.push(...p);h.N.push(Math.cos(c),0,Math.sin(c));h.G.push(...GEM_COLOURS.violet,k<2?.22:.86);h.E.push(1,1,1,x*.13%1);});h.I.push(o,o+1,o+2,o,o+2,o+3);}}
  return done(h);
 }
 let grown=null;

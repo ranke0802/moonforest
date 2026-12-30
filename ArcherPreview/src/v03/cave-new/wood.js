@@ -47,7 +47,7 @@ function clefts(P,N,T,V,tileOf){
  for(const [n,o] of OUTLETS.entries()){
   const [ax,ay,az]=o.a,[bx,by,bz]=o.b,L=Math.hypot(bx-ax,bz-az),X=(bx-ax)/L,Z=(bz-az)/L,at=(s,h,v)=>[ax+Z*s+X*v,ay+h+(by-ay)*v/L,az-X*s+Z*v],w=o.wide,H=o.high,top=o.lean*w*.62,S=[X,.12,Z],put=(a,b,wide,thick,seed)=>brokenSlab(P,N,T,V,tileOf,a,b,S,wide,thick,seed+n*17);
   // the two that lean, the one across behind them, and one that slid down
-  put(at(-w*1.28,-H*.92,1.6),at(top+w*.30,H*1.18,2.1),2.5,1.05,3);put(at(w*1.22,-H*.90,2.3),at(top-w*.10,H*1.05,2.6),2.1,.90,8);put(at(-w*.95,H*.62,4.2),at(w*1.0,H*1.02,4.6),1.9,.85,12);put(at(w*.78*Math.sign(-o.lean||1),-H*.74,.9),at(w*1.45*Math.sign(-o.lean||1),-H*.10,1.5),1.5,.60,15);
+  const side=Math.sign(-o.lean||1);put(at(-w*1.62,-H*1.02,2.4),at(top-w*.34,H*1.02,2.9),3.6,2.5,3);put(at(w*1.58,-H*1.00,3.0),at(top+w*.44,H*.80,3.3),3.4,2.3,8);put(at(-w*.72,H*1.02,3.4),at(w*.95,H*1.30,3.9),3.8,1.9,12);put(at(w*.80*side,-H*.80,1.0),at(w*1.42*side,-H*.42,1.7),1.7,1.05,15);put(at(-w*1.05*side,-H*.84,.7),at(-w*1.62*side,-H*.58,1.0),1.3,.80,19);
   for(let i=0;i<7;i++){const s=(noise(i*2.7,n*3+1,4)-.5)*w*1.9,v=1.2+2.6*noise(i*1.9,n+7,2),z=.28+.55*noise(i*3.3,n*2,6);put(at(s-z*.7,-H*.66+z*.12,v),at(s+z*.7,-H*.64+z*.2,v+z*.4),z*1.1,z*.62,30+i*4.1);}
  }
 }

@@ -4,13 +4,13 @@
 // in two sizes, so there are blocks of metres, of a hand and cracks of a finger. It is dark; light is only where a source throws it (light.js, worked out for every point with the way it comes from: a face
 // that looks at a crystal is lit, its neighbour is not). Where water ran down it is darker and glints. Moss sits in the cracks and thins out. On the floor lie gravel, old leaves by the mouth, puddles.
 //  light  rgb: root of the linear light, a: how open (dark in clefts)      kind  x wet, y green, z floor, w gravel      tint  rgb the zone's stone, a: old leaves
-//  lay    xyz where the light comes from, as long as it is one-sided (0: from everywhere), w stone that ran: no joints        shade 1 lit .. 0 in somebody's shadow
+//  lay    xyz where the light comes from, as long as it is one-sided (0: from everywhere), w 1 stone that ran: no joints, .5 made by people        shade 1 lit .. 0 in somebody's shadow
 import {STONES} from './light.js';
 import {placeAt} from './fields.js';
 export const TONES=Object.freeze({
  // one line a zone, in the order of ZONES (skin.js): mouth, roots, mana, mine and laboratory, her room, lake, sanctuary, dawn, wood of the roots
  stone:Object.freeze([[.056,.050,.041],[.054,.046,.035],[.042,.046,.047],[.049,.043,.045],[.062,.049,.036],[.043,.046,.049],[.051,.051,.057],[.064,.053,.045],[.040,.028,.018]]),
- air:Object.freeze([.0030,.0046,.0092]),moss:Object.freeze([.0080,.0125,.0060]),mossTip:Object.freeze([.0215,.0300,.0120]),mossDry:Object.freeze([.0330,.0320,.0110]),ochre:Object.freeze([.0560,.0340,.0100]),lamp:Object.freeze([.185,.140,.092]),leaf:Object.freeze([.068,.040,.019]),
+ air:Object.freeze([.0030,.0046,.0092]),moss:Object.freeze([.0080,.0125,.0060]),mossTip:Object.freeze([.0215,.0300,.0120]),mossDry:Object.freeze([.0330,.0320,.0110]),ochre:Object.freeze([.0370,.0262,.0105]),lamp:Object.freeze([.185,.140,.092]),leaf:Object.freeze([.068,.040,.019]),
 });
 /** The colour of the stone lies in the skin (skin.js tint), blended from TONES.stone, this many times as bright. */
 export const TINT_SCALE=8;
@@ -28,7 +28,7 @@ vec4 caveTile(vec2 uv){return caveArt>.5?texture(caveRockArt,uv):vec4(.56,1.,.5,
 float caveHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float caveSoft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(caveHash(i),caveHash(i+vec2(1.,0.)),f.x),mix(caveHash(i+vec2(0.,1.)),caveHash(i+vec2(1.,1.)),f.x),f.y);}
 vec3 caveStonePaint(vec3 p,vec3 normal,vec4 light,vec4 kind,vec4 tint,vec4 lay,vec3 eye,vec4 lamp,float shade){
- vec3 way=lay.xyz;float flow=lay.w;vec3 n=normalize(normal),to=eye-p;float far=length(to);to/=far;
+ vec3 way=lay.xyz;float made=step(.3,lay.w)*step(lay.w,.7),flow=step(.7,lay.w);vec3 n=normalize(normal),to=eye-p;float far=length(to);to/=far;
  // an edge of the rock is an edge: where the face itself and the smoothed slant part, the face is right
  vec3 g=cross(dFdx(p),dFdy(p));g*=dot(g,n)<0.?-1.:1.;g/=max(length(g),1e-9);n=normalize(mix(n,g,smoothstep(.012,.09,1.-dot(g,n))*.82*(1.-kind.z)));
  vec3 w=pow(abs(n),vec3(6.));w/=w.x+w.y+w.z;
@@ -44,15 +44,16 @@ float tone=near.r*.52+great.r*.48,strong=mix(1.25,.46,kind.z);
  float broken=smoothstep(.50,.66,caveSoft(p.xz*.115+p.y*.10+9.)*.70+patchy*.30),fine_=mix(.94,.34,broken),open=mix(1.,smoothstep(.06,.62,near.g),1.-fine_)*mix(1.,smoothstep(.06,.55,great.g),mix(.26,.92,broken));
  open=mix(open,mix(1.,smoothstep(.10,.60,great.g),.55),kind.z);strong*=mix(.72,1.,max(broken,kind.z));
  // the beds themselves: seams that run through the whole hall at one slope, some a hair, some a hand; the lip under each is paler
- float level=dip*.54+caveSoft(vec2(dip*.37,3.7))*1.7,k0=floor(level),f0=fract(level),heavy=caveHash(vec2(k0,5.)),ragged=(caveSoft(vec2(p.x+p.z,p.x-p.z)*1.7+k0*3.)-.5)*.055+(near.r-.5)*.05,off=f0-.5+ragged,seam=(1.-smoothstep(.006+.030*heavy*heavy,.020+.075*heavy*heavy,abs(off)))*(.35+.65*heavy)*(1.-smoothstep(.45,.85,abs(n.y)))*(1.-kind.z);
+ float level=dip*.54+caveSoft(vec2(dip*.37,3.7))*1.7,k0=floor(level),f0=fract(level),heavy=caveHash(vec2(k0,5.)),ragged=(caveSoft(vec2(p.x+p.z,p.x-p.z)*1.7+k0*3.)-.5)*.055+(near.r-.5)*.05,off=f0-.5+ragged,seam=(1.-smoothstep(.004+.020*heavy*heavy,.014+.050*heavy*heavy,abs(off)))*(.35+.65*heavy)*smoothstep(.26,.56,caveSoft(vec2((p.x+p.z)*.23+k0*7.1,(p.x-p.z)*.23)))*(1.-smoothstep(.45,.85,abs(n.y)))*(1.-kind.z);
  open*=1.-.86*seam;tone+=(smoothstep(.02,.05,-off)-smoothstep(.05,.20,-off))*.10*heavy*(1.-smoothstep(.45,.85,abs(n.y)))*(1.-kind.z);tilt.y+=(smoothstep(-.10,-.01,off)-smoothstep(.01,.10,off))*.55*heavy*(1.-abs(n.y))*(1.-kind.z);
  // stone that ran down: no beds, no joints; thin flutes from above to below, a ring where each coat ended
  if(flow>.01){float a=(p.x+p.z)*3.4,b=(p.x-p.z)*3.4,r=caveSoft(vec2(a,p.y*.42))+caveSoft(vec2(b+7.,p.y*.35)),r2=caveSoft(vec2(a+.35,p.y*.42))+caveSoft(vec2(b+7.35,p.y*.35)),coat=caveSoft(vec2(p.y*2.6+caveSoft(p.xz*2.)*1.4,3.));vec3 side=normalize(vec3(n.z,0.,-n.x)+1e-4);seam*=1.-flow;tilt=mix(tilt,side*(r2-r)*1.1+vec3(0.,(coat-.5)*.42,0.),flow*.86);open=mix(open,.80+.20*smoothstep(.55,1.15,r),flow*.94);tone=mix(tone,.50+.13*r*.5+.12*(coat-.5),flow*.85);}
+ if(made>.5){tilt=vec3(0.);open=1.;tone=.565+(caveSoft(p.xz*23.+p.y*31.)-.5)*.10;}
  vec3 m=normalize(n-tilt*strong);
  // --- its colour: paler beds of limestone, darker of slate; here warmer, there colder; stains that ran down
  float bed=caveSoft(vec2(dip*.52,p.x*.02+7.)),slate=smoothstep(.42,.58,bed);
  float run=caveSoft(vec2((p.x+p.z)*.85+caveSoft(vec2(p.y*.6,p.x+p.z))*.35,p.y*.075+(p.x-p.z)*.05)),streak=smoothstep(.56,.70,run)*(1.-smoothstep(.35,.75,abs(n.y)))*(1.+.4*flow);
- vec3 stone=tint.rgb*mix(vec3(1.20,1.14,1.02),vec3(.70,.75,.82),slate*(1.-.5*kind.z)*(1.-flow))*mix(vec3(1.07,1.,.92),vec3(.92,1.,1.09),patchy)*(.20+1.42*tone);
+ vec3 stone=made>.5?tint.rgb*2.*(.20+1.42*tone):tint.rgb*mix(vec3(1.20,1.14,1.02),vec3(.70,.75,.82),slate*(1.-.5*kind.z)*(1.-flow))*mix(vec3(1.07,1.,.92),vec3(.92,1.,1.09),patchy)*(.20+1.42*tone);
  // --- the floor: gravel along the walls and in hollows, old leaves the wind has carried in at the mouth
  float loose=0.;
  if(w.y>.4&&(kind.w>.02||kind.z>.5)){vec4 r=caveLay(p.xz*.62,3.),r2=caveLay(p.zx*.21+.3,3.);float on=smoothstep(.0,.10,max(kind.w*1.25-.62+(patchy-.5)*.7,(1.-smoothstep(.12,.74,great.g))*1.15*kind.z-.62)+(r.r-.5)*.55);loose=on;stone=mix(stone,tint.rgb*vec3(1.10,1.04,.94)*(.16+1.55*mix(r.r,r2.r,.35)),on);m=normalize(mix(m,n-vec3(r.b-.5,0.,r.a-.5)*1.5,on));open=mix(open,.45+.75*r.r,on*.8);}
@@ -63,7 +64,7 @@ float tone=near.r*.52+great.r*.48,strong=mix(1.25,.46,kind.z);
  stone*=1.-.50*damp;
  // --- moss: in the cracks and on what lies level, thinner and thinner outward, in tufts of a finger
  if(kind.y>.02){float tuft=caveLay(p.xz*.95+p.y*.31,0.).r,seat=smoothstep(.25,.80,n.y),joint=1.-near.g*mix(1.,great.g,.7),grow=kind.y*(.34*seat+.46*smoothstep(.50,.80,patchy)*seat+.80*joint*(.35+.65*seat))-(.52+(tuft-.5)*1.05+(caveSoft(p.xz*2.1+p.y)-.5)*.46)-pool*.7-loose*.10;
-  float on=smoothstep(.0,.20,grow);float sort=caveSoft(p.xz*.62+31.),dry=smoothstep(.52,.70,sort);vec3 green=mix(${v3(TONES.moss)},mix(${v3(TONES.mossTip)},${v3(TONES.mossDry)},dry),clamp(tuft*1.4-.30+grow*.5,0.,1.));stone=mix(stone,mix(green,${v3(TONES.ochre)}*(.5+tuft),smoothstep(.60,.72,caveSoft(p.xz*1.7+5.)*.6+sort*.4)*.8),on*(.45+.50*smoothstep(.04,.34,grow)));m=normalize(mix(m,n+vec3(tuft-.5,.2,.5-tuft)*.5,on*.6));damp*=1.-.6*on;}
+  float on=smoothstep(.0,.20,grow);float sort=caveSoft(p.xz*.62+31.),dry=smoothstep(.52,.70,sort);vec3 green=mix(${v3(TONES.moss)},mix(${v3(TONES.mossTip)},${v3(TONES.mossDry)},dry),clamp(tuft*1.4-.30+grow*.5,0.,1.));stone=mix(stone,mix(green,${v3(TONES.ochre)}*(.5+tuft),smoothstep(.64,.76,caveSoft(p.xz*1.7+5.)*.6+sort*.4)*.65),on*(.45+.50*smoothstep(.04,.34,grow)));m=normalize(mix(m,n+vec3(tuft-.5,.2,.5-tuft)*.5,on*.6));damp*=1.-.6*on;}
  // --- the light: as strong as it was worked out for the plain face, more or less as this face turns to where it comes from; in washes, as all in the land is drawn
  vec3 L=light.rgb*light.rgb*mix(.42,1.,shade);float one=length(way),flat_=max(0.,dot(n,way)),bent=max(0.,dot(m,way));L*=clamp((.26*(1.-.55*one)+bent)/(.26*(1.-.55*one)+flat_),.22,2.1);
  vec3 hers=lamp.xyz-p;float close=length(hers);hers/=max(close,.01);float fill=lamp.w*(1.-smoothstep(.6,7.5,close))*(.22+.78*max(0.,dot(m,hers)));L+=${v3(TONES.lamp)}*fill*mix(.6,1.,shade);

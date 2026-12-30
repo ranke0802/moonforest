@@ -2,7 +2,7 @@
 //  light  4 bytes: the light that falls there (its root, red green blue) and how open the place is (dark in the clefts)
 //  kind   4 bytes: wet, green (moss and roots), floor (0 wall .. 1 lies flat beside the ground one walks on), gravel (along the walls, by the water)
 //  tint   4 bytes: the stone's own colour, linear, times TINT_SCALE: the zones' colours (paint.js TONES) run into one another over some metres, so no line is seen where one ends; old leaves (by the mouth)
-//  way    4 bytes: where most of the light comes from (0..255 for -1..1, the shorter the more it comes from everywhere); flow: stone that ran and has no joints (dripstone, columns)
+//  way    4 bytes: where most of the light comes from (0..255 for -1..1, the shorter the more it comes from everywhere); flow: 255 stone that ran and has no joints (dripstone, columns), 128 made by people (its tint is half as bright as it should be)
 // No engine here: worked out in the worker or in slices, right after rock.js.
 import {columnAt,rockAt} from './rock.js';
 import {lightAt} from './light.js';
@@ -23,7 +23,7 @@ export function zonesAt(x,z,out={}){
 }
 export const zoneAt=(x,z)=>zonesAt(x,z).zone;
 /** floor: this is the ground one walks on. wood: {from, to}: the vertices that are roots. */
-export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,columns=null},{floor=false}={}){
+export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,columns=null,things=null},{floor=false}={}){
  const n=positions.length/3,light=new Uint8Array(n*4),kind=new Uint8Array(n*4),tint=new Uint8Array(n*4),way=new Uint8Array(n*4),Z={},mid=new Float32Array(n*3),count=new Uint16Array(n),c={},rgb=[0,0,0,0,0,0],g=fields();
  for(let i=0;i<indices.length;i+=3)for(let k=0;k<3;k++){const a=indices[i+k]*3,b=indices[i+(k+1)%3];mid[b*3]+=positions[a];mid[b*3+1]+=positions[a+1];mid[b*3+2]+=positions[a+2];count[b]++;}
  yield 0;
@@ -42,6 +42,8 @@ export function* growSkin({positions,normals,indices,wood=null,shade=null,own=0,
   kind[q]=byte(Math.max(low,brook,Z.wet,down));kind[q+1]=byte(smooth(.15,.75,ny)*Z.moss);kind[q+2]=byte(lies);kind[q+3]=byte(down?0:gravel);
   tint[q]=byte(Z.r*TINT_SCALE);tint[q+1]=byte(Z.g*TINT_SCALE);tint[q+2]=byte(Z.b*TINT_SCALE);tint[q+3]=byte(down?0:leaves);
   if(wood&&i>=wood.from&&i<wood.to){kind[q]=70;kind[q+1]=ny>.4?90:0;kind[q+2]=0;kind[q+3]=0;tint[q+3]=0;way[q+3]=0;for(let k=0;k<3;k++)tint[q+k]=byte(TONES.stone[8][k]*TINT_SCALE);}
+  // what people made has its own colour and no beds in it
+  if(things&&i>=things.from){const o3=(i-things.from)*3;for(let k=0;k<3;k++)tint[q+k]=byte(things.tint[o3+k]*TINT_SCALE*.5);tint[q+3]=0;kind[q]=kind[q+1]=kind[q+2]=kind[q+3]=0;way[q+3]=128;}
   if(i%700===699)yield i/n;
  }
  return {light,kind,tint,way};
