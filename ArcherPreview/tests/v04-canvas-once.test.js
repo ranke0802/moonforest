@@ -52,7 +52,7 @@ test('what every visit of a picture costs: nothing is fetched that was put away 
  assert.deepEqual(names,['shadow map','the picture','the picture -> the picture without samples','rays','canvas'],'\n'+lines(v).join('\n'));const [shadow,picture,resolve,rays,canvas]=v;
  assert.deepEqual(shadow.parts.map(p=>p.part),['depth'],'no coloured picture (shadow-depth-only.js)');assert.equal(shadow.fetched,0);assert.equal(shadow.stored,4*MAP*MAP);
  assert.equal(picture.samples,4);assert.equal(picture.fetched,0);assert.equal(on(picture,'depth').stored,0,'let go before it leaves the tiles (sky-final.js forgetSamples)');assert.equal(picture.stored,16*DOTS,'the four samples of the colour');
- assert.equal(resolve.fetched,16*DOTS);assert.equal(resolve.stored,4*DOTS);assert.ok(rays.fetched+rays.stored<.3*DOTS,'the small picture');assert.equal(canvas.fetched+canvas.stored,4*DOTS);
+ assert.equal(resolve.fetched,16*DOTS);assert.equal(resolve.stored,4*DOTS);assert.equal(rays.fetched,0);assert.ok(rays.stored<.12*DOTS,'the small picture');assert.equal(canvas.fetched+canvas.stored,4*DOTS);
  // The largest pictures together, a dot: 16 put away, 16 fetched, 4 put away, and 4 on the canvas. Whoever adds a visit, a depth or a second wipe has to change this number.
  assert.equal(traffic(v,{width:W,height:H}).whole,40*DOTS);
 });

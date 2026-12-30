@@ -10,6 +10,7 @@
 //   - a part that is wiped as a whole before the first draw is not fetched; neither is one that holds nothing (new, or let go with invalidateFramebuffer)
 //   - at the end every part is put away, unless it was let go while the visit was open
 //   - the canvas begins every picture wiped: the browser does that itself when it has shown the last one (preserveDrawingBuffer: false)
+//   - a canvas with samples that says {joined: true} has them joined inside the tiles (Chrome on Android): one dot leaves them, not four
 const C={FRAMEBUFFER:0x8D40,READ:0x8CA8,DRAW:0x8CA9,RENDERBUFFER:0x8D41,TEXTURE_2D:0x0DE1,COLOR0:0x8CE0,DEPTH:0x8D00,STENCIL:0x8D20,DEPTH_STENCIL:0x821A,COLOR_BIT:0x4000,DEPTH_BIT:0x100,STENCIL_BIT:0x400,SCISSOR:0x0C11,NONE:0,CANVAS_COLOR:0x1800,CANVAS_DEPTH:0x1801,CANVAS_STENCIL:0x1802,TEXTURE0:0x84C0};
 // bytes a dot (and a sample)
 const BYTES={0x8058:4,0x8C43:4,0x8051:4,0x8D62:2,0x8229:1,0x822B:2,0x881A:8,0x881B:8,0x8814:16,0x822D:2,0x822F:4,0x822E:4,0x8230:8,0x8C3A:4,0x8059:4,0x81A5:2,0x81A6:4,0x8CAC:4,0x88F0:4,0x8CAD:8,0x8D48:1};
@@ -21,7 +22,7 @@ export function attachTiles(gl,{canvas={},ledger=null}={}){
  const store=thing=>{let s=stores.get(thing);if(!s)stores.set(thing,s={width:0,height:0,bytes:4,samples:1,holds:false,deep:false,both:false});return s;};
  const frame=f=>{if(f===null)return stage;let r=frames.get(f);if(!r)frames.set(f,r={id:++count,parts:new Map(),off:false});return r;};
  const stage={id:0,parts:new Map(),off:false};
- const lay=()=>{const {width=0,height=0,samples=1}=typeof canvas==='function'?canvas():canvas,sheet=(bytes,deep)=>({width,height,bytes,samples,holds:false,deep,both:deep});stage.parts=new Map([['colour',sheet(4,false)],['depth',sheet(4,true)]]);};lay();
+ const lay=()=>{const {width=0,height=0,samples:asked=1,joined=false}=typeof canvas==='function'?canvas():canvas,samples=joined?1:asked,sheet=(bytes,deep)=>({width,height,bytes,samples,holds:false,deep,both:deep});stage.parts=new Map([['colour',sheet(4,false)],['depth',sheet(4,true)]]);};lay();
  let draw=null,read=null,texture=[],unit=0,buffer=null,scissor=false,colour=true,deep=true,visit=null,visits=null;
  const title=f=>f===null?'canvas':names.get(f)??'picture '+frame(f).id,sized=f=>{for(const s of frame(f).parts.values())return s;return {width:0,height:0,samples:1};};
  const bytes=s=>s.width*s.height*s.bytes*s.samples;
@@ -67,12 +68,14 @@ export function attachTiles(gl,{canvas={},ledger=null}={}){
   readPixels(){end();},copyTexSubImage2D(target,level,x,y,X,Y,width,height){end();const s=frame(read).parts.get('colour'),t=texture[unit];if(s){const n=width*height*4;visits?.push({name:title(read)+' -> a copy',copy:true,width,height,samples:1,draws:0,fetched:bytes(s),stored:n,parts:[]});if(t)store(t).holds=true;}},
  };
  if(ledger)for(const name in on){const was=ledger.on[name];ledger.on[name]=(args,result)=>{was?.(args,result);on[name](...args);};}
- else for(const name in on){own[name]=Object.getOwnPropertyDescriptor(gl,name);const was=gl[name];gl[name]=function(...a){const r=was?.apply(this,a);on[name](...a);return r;};}
+ const wrap=gl=>{for(const name in on){own[name]=Object.getOwnPropertyDescriptor(gl,name);const was=gl[name];gl[name]=function(...a){const r=was?.apply(this,a);on[name](...a);return r;};}};if(gl)wrap(gl);
  return {
+  /** The same books for another context, or for one whose functions have been put there anew. */
+  wrap,
   name(f,text){if(f)names.set(f,text);},
   /** The visits of one picture. The canvas begins it as the browser hands it over: wiped. */
   picture(work){end();lay();visits=[];try{work();end();return visits;}finally{visits=null;visit=null;}},
-  detach(){for(const name in own){if(own[name])Object.defineProperty(gl,name,own[name]);else delete gl[name];}},
+  detach(){if(gl)for(const name in own){if(own[name])Object.defineProperty(gl,name,own[name]);else delete gl[name];}},
  };
 }
 /** What a list of visits comes to: bytes fetched and stored, together and for the visits as large as the canvas alone. */

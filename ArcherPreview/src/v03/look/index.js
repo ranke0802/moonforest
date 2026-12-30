@@ -8,6 +8,7 @@ import {LOOK_FILES} from './files.js';
 import {createSkyLight} from './sky-light.js';
 import {createFinal,finalPossible} from './sky-final.js';
 import {doneFor} from './sky-done.js';
+import {joinedWanted} from './canvas.js';
 import {createKept} from './kept-land.js';
 import {createShade} from './sky-shade.js';
 import {createGovernor} from './sky-governor.js';
@@ -57,7 +58,7 @@ export function createLook({scene,engine,camera,map,touch=false,quality='high',p
  function lensRests(){if(rest<=SETTLED)return false;const m=camera.getViewMatrix().m,e=camera.globalPosition;if(!(Math.abs(e.x-there[0])<=.01&&Math.abs(e.y-there[1])<=.01&&Math.abs(e.z-there[2])<=.01))return false;for(let i=0;i<9;i++)if(!(Math.abs(m[TURN[i]]-there[i+3])<=.0005))return false;return true;}
  function giveWay(dt,at=ctx.focus(),high=tall(),who=partner(),fought=foe()){const known=eye.x===eye.x,from=known?eye:camera.globalPosition,view=known?lens:null;ctx.veil.update(dt,from,at,high,who,fought,view);ctx.rockVeil.update(dt,from,at,high,who,fought,view);}
  // The last pass stays for as long as the look, also while the land is shown as it was: it holds the smoothing of edges.
- const final=finalPossible(engine)&&(!engine.getCreationOptions?.().antialias||doneFor(engine))?createFinal({...ctx,season,focus:ctx.focus}):null;
+ const final=finalPossible(engine)&&(!engine.getCreationOptions?.().antialias||doneFor(engine)||joinedWanted())?createFinal({...ctx,season,focus:ctx.focus}):null;
  // The land kept while the lens rests (kept-land.js).
  const kept=createKept({scene,engine,camera,touch,stamp:options.stamp,opened:()=>doneFor(engine)?.open(),ground:(x,z)=>map.terrain?.heightAt?.(x,z),gust:()=>light.sun.wind.z});
  // The two painted rings of the distance (sky-far.js): the same for every map, so they stay with the look.

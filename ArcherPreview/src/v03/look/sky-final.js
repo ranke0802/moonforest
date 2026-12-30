@@ -6,6 +6,7 @@
 // The one pass at the end in one shader, in place of the game's old sharpening pass ("phone-sharpen", main.js). It carries the smoothing of edges (MSAA),
 // so the canvas itself is made without it (look/index.js wantsFinal()): the picture is resolved once, as before. Before it runs a very small one (1/36 of the pixels) that draws the sun's rays out of the bright sky.
 // With all three switches off it only hands the picture on.
+// A trial (?fast-samples=1, sky-joined.js): the same last pass, but the land is drawn on the canvas's own samples and copied from there, because a browser can have those joined inside the chip's tiles and ours not.
 //  blur   without a depth picture: turning moves everything alike; going moves the ground by its distance (a plane under the camera) and what stands above it as if it were 20 m off. The edges first; whom the
 //         camera follows is left out and never bleeds into her surroundings. Only at speed: a sprint, a gallop, a dodge, a quick turn. Not at all with "움직임 줄이기" (options.js).
 //  grade  one read from the table of sky-grade.js, and half a step of noise against bands in the sky.
@@ -22,6 +23,8 @@ import {FINAL,RAYS} from './sky-last-glsl.js';
 import {givePicture} from './sky-canvas.js';
 import {doneFor} from './sky-done.js';
 import {createStraight} from './sky-straight.js';
+import {canvasHasSamples,createJoined} from './sky-joined.js';
+import {joinedWanted} from './canvas.js';
 
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 // Crispness inside a program sees one neighbour an axis where the pass saw two: as much more of it.
@@ -70,14 +73,15 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
  function passes(){
   ShaderStore.ShadersStore.lookRaysFragmentShader=RAYS;ShaderStore.ShadersStore.lookFinalFragmentShader=FINAL;
   const first=new PostProcess('look-rays','lookRays',['sunAt','reads','bright'],null,1,camera,Texture.BILINEAR_SAMPLINGMODE,engine,false,null,Constants.TEXTURETYPE_UNSIGNED_BYTE),last=new PostProcess('look-final','lookFinal',['share','pixel','turn','going','hero','rays'],['scene','table'],1/6,camera,Texture.BILINEAR_SAMPLINGMODE,engine,false,null,Constants.TEXTURETYPE_UNSIGNED_BYTE);
-  first.samples=Math.min(samples,engine.getCaps().maxMSAASamples||1);last.autoClear=false;last.coversCanvas=true;   // every dot of the canvas is its own: whoever wipes the canvas may do that right before it (late-clear.js)
-  let gone=false;const remember=forgetSamples(engine,()=>first.inputTexture),takeBack=done?()=>{}:givePicture(engine,()=>gone||engine._currentFramebuffer===undefined?null:first.inputTexture);
+  first.samples=Math.min(samples,engine.getCaps().maxMSAASamples||1);last.coversCanvas=true;   // every dot of the canvas is its own: whoever wipes the canvas may do that right before it (late-clear.js)
+  let gone=false;const remember=forgetSamples(engine,()=>first.inputTexture),takeBack=done?()=>{}:givePicture(engine,()=>gone||joined?.on||engine._currentFramebuffer===undefined?null:first.inputTexture);
   first.onApply=effect=>{const s=n0.sunAt;effect.setFloat4('sunAt',s[0],s[1],s[2],s[3]);effect.setFloat('reads',14-4*options.pace('shafts'));effect.setFloat2('bright',.62,.88);};
-  last.onApply=effect=>{const {share,turn,going,hero,rays}=n0,w=first.width||1,h=first.height||1;effect.setTextureFromPostProcess('scene',first);effect.setTexture('table',table);effect.setFloat4('share',share[0],share[1],share[2],share[3]);effect.setFloat4('pixel',1/w,1/h,Math.tan(camera.fov/2),w/h);
+  last.onApply=effect=>{const {share,turn,going,hero,rays}=n0,from=joined?.copy??first,w=from.width||1,h=from.height||1;effect.setTextureFromPostProcess('scene',first);effect.setTexture('table',table);effect.setFloat4('share',share[0],share[1],share[2],share[3]);effect.setFloat4('pixel',1/w,1/h,Math.tan(camera.fov/2),w/h);
    effect.setFloat4('turn',turn[0],turn[1],turn[2],turn[3]);effect.setFloat4('going',going[0],going[1],going[2],going[3]);effect.setFloat4('hero',hero[0],hero[1],hero[2],hero[3]);effect.setFloat4('rays',rays[0],rays[1],rays[2],8-2*Math.min(2,options.pace('blur')));};
   return {first,last,wear(on){for(const p of [first,last])if(on)camera.attachPostProcess(p);else camera.detachPostProcess(p);},dispose(){gone=true;remember();takeBack();for(const p of [first,last]){camera.detachPostProcess(p);p.dispose(camera);}}};
  }
- let old=done?null:passes();const straight=done?createStraight({scene,engine,camera,options,done,n0,samples,own:!engine.getCreationOptions?.().antialias,curve}):null;if(done)done.table=table;let bent=0,tune=null,worn=!!old,flat=null,finish=null,held=false;
+ let joined=null,old=done?null:passes();const straight=done?createStraight({scene,engine,camera,options,done,n0,samples,own:!engine.getCreationOptions?.().antialias,curve}):null;if(done)done.table=table;let bent=0,tune=null,worn=!!old,flat=null,finish=null,held=false;
+ if(old&&joinedWanted()&&canvasHasSamples(engine)){joined=createJoined({scene,engine,camera,first:old.first,last:old.last,shines:()=>n0.share[1]>0});old.wear(false);worn=false;joined.on=true;}
  function aside(on){
   const manager=scene.postProcessManager;if(!on){if(finish){if(held)manager._finalizeFrame=finish;else delete manager._finalizeFrame;finish=null;}return;}if(finish)return;const w=engine.getRenderWidth(),h=engine.getRenderHeight();if(!flat||flat.width!==w||flat.height!==h){flat?.dispose();flat=engine.createRenderTargetTexture({width:w,height:h},{generateDepthBuffer:false,generateStencilBuffer:false,generateMipMaps:false,samplingMode:Texture.BILINEAR_SAMPLINGMODE,type:Constants.TEXTURETYPE_UNSIGNED_BYTE,label:'look-before'});}
   held=Object.hasOwn(manager,'_finalizeFrame');finish=manager._finalizeFrame;manager._finalizeFrame=function(late,_target,...more){return finish.call(this,late,flat,...more);};
@@ -123,7 +127,9 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
  return {
   name:'final',get rays(){return worn?old.first:null;},get pass(){return worn?old.last:null;},straight,get programs(){return done?.inspect()??null;},table,numbers:n0,state:live,curve,grounds,see,
   mapChanged(next){if(next)map=next;due=0;was.seen=false;},
-  get samples(){return worn?old.first.samples:straight?.samples??1;},
+  get samples(){return worn?old.first.samples:joined?4:straight?.samples??1;},
+  // The trial of sky-joined.js, where the canvas has samples: on and off at once, to look at one and the same instant.
+  get joined(){return joined?.on===true;},set joined(v){if(!joined||!!v===joined.on)return;joined.on=!!v;old.wear(!v);worn=!v;},get joining(){return joined;},
   set samples(v){if(straight&&!worn){straight.samples=v;return;}const m=Math.min(v,engine.getCaps().maxMSAASamples||1);if(old&&old.first.samples!==m)old.first.samples=m;},
   // Only for measuring (look-lab/src/measure.js): the same picture in another way. 'single' one sample a pixel, 'bare' without any finishing, 'before' the last pass as it was; null: as it is. The old passes are made once and then only
   // taken off the camera and put on it again. beside: the old way ends in a picture without samples of the canvas's size instead of the canvas, which was without samples then and has them now: so it pays what it paid.
@@ -143,9 +149,10 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
    if(done){if((bent-=dt)<=0){bent=.5;bend();}tell.grounds=grounds;tell.grade=n0.share[0];tell.crisp=n0.share[3]*(tune??CRISP);done.set(tell);}
   },
   cost(){
+   if(joined?.on){const {copy}=joined;return {draws:1+(n0.share[1]>0?1:0),triangles:2,textureMB:+(((copy?copy.width*copy.height*4*(1+1/36):0)+data.length)/1048576).toFixed(2)};}
    if(!worn){let mb=data.length/1048576;for(const t of straight.textures)mb+=t.width*t.height*4*(t===straight.textures.at(-1)&&straight.own?1+2*straight.samples:1)/1048576;const on=n0.share[1]>0?1:0;return {draws:on,triangles:on*2,textureMB:+mb.toFixed(2)};}
    const {first}=old;return {draws:2,triangles:4,textureMB:+((first.width*first.height*4+(first.width/6)*(first.height/6)*4+data.length)/1048576).toFixed(2)};
   },
-  dispose(){if(disposed)return;disposed=true;aside(false);flat?.dispose();flat=null;straight?.dispose();old?.dispose();old=null;worn=false;if(done){done.table=null;done.set({});}table.dispose();},
+  dispose(){if(disposed)return;disposed=true;aside(false);flat?.dispose();flat=null;straight?.dispose();joined?.dispose();joined=null;old?.dispose();old=null;worn=false;if(done){done.table=null;done.set({});}table.dispose();},
  };
 }
