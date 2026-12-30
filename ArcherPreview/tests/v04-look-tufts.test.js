@@ -18,6 +18,7 @@ import {createBloom} from '../src/v03/look/ground-bloom.js';
 import {BLADE_GLSL} from '../src/v03/look/ground-grass-glsl.js';
 import {FLOWER_GLSL} from '../src/v03/look/ground-flower-glsl.js';
 import {SITE_GLSL} from '../src/v03/look/ground-glsl.js';
+import {setFast} from '../src/fast-switch.js';
 import {mapTerrainFactory} from '../src/map-terrain-factory.js';
 import plains from '../src/generated/great-plains-placements.js';
 import village from '../src/generated/village-placements.js';
@@ -106,6 +107,8 @@ test('flowers: every stem that stands by the shader\'s rule in a bed that is in 
    for(const w of near){const c=w&255,r=w>>>8&255,sort=w>>>16&3,code=(c*7+r*13+sort*3)&7;stems+=STEMS;for(let s=0;s<STEMS;s++){const [px,pz,,rank]=at(s),[ax,az]=turned(px,pz,code);if(map.rule.dense((c+.5)*BED-half+ax,(r+.5)*BED-half+az,sort,season)>rank){plants++;assert.ok(sent.has(w|s<<18),'a flower stands and is not sent');}}}
    assert.ok(sent.size<near.size*STEMS*.75,`${sent.size} of ${near.size*STEMS}`);
   }
+  // the switch works while the page runs, too (ground-grass.js has it, the flowers follow)
+  const sent=()=>bloom.parts.reduce((s,p)=>s+p.list.n,0),few=sent();setFast('tufts',false);bloom.lay();const all=sent();setFast('tufts',true);for(let k=0;k<200;k++)bloom.lay();assert.ok(few>0&&all>few,`${few} of ${all}`);assert.equal(sent(),few);
   assert.ok(plants>200&&plants<stems,`${plants} of ${stems}`);bloom.dispose();assert.equal(scene.meshes.length,0);assert.equal(scene.materials.length,0);
  }finally{Material.prototype.forceCompilationAsync=force;scene.dispose();engine.dispose();}
 });

@@ -7,7 +7,7 @@ import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {Matrix,Vector4} from '@babylonjs/core/Maths/math.vector.js';
-import {fastSwitch} from '../../fast-switch.js';
+import {followFast} from '../../fast-switch.js';
 import {bare} from './sky-glsl.js';
 import {SITE_GLSL,STAND_GLSL} from './ground-glsl.js';
 import {SNOW_GLSL} from './ground-snow-glsl.js';
@@ -22,7 +22,7 @@ import {NOTHING,ROW,listMesh,listPicture,makeLists,stripCount} from './ground-li
 import {box,inStrips,seen,sides} from './ground-pick.js';
 
 // from: where the six corners and where the dots begin; end: the last dots (they have faded into the meadow before). Drawn in with the grass when the phone lies (ground-grass.js: law). room: rows of the list for each
-let tufts=fastSwitch('tufts',value=>{tufts=value;});
+let tufts=true;followFast('tufts',value=>{tufts=value;});   // (the switch itself: ground-grass.js)
 export const BLOOM=Object.freeze({touch:Object.freeze({from:Object.freeze([7,17]),end:62,room:Object.freeze([2,4,14])}),desk:Object.freeze({from:Object.freeze([9,22]),end:76,room:Object.freeze([3,8,22])})});
 // stems in a piece of each of the three; beds asked in one picture; every stem of a bed
 const PIECES=[8,16,64],AT_ONCE=10,ALL=2**STEMS-1,ALL_STRIPS=7,clip=new Matrix();
