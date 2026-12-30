@@ -27,12 +27,13 @@ import {stonesGeometry,barGeometry} from './gems.js';
 const none=new WeakMap();
 // One grey texel for the moment before the land's pictures are there: a sampler of this kind must never be empty. (Tests run on an engine that paints nothing: none there.)
 function plainArt(scene){let t=none.get(scene);if(!t){if(!scene.getEngine()._gl)return null;t=new RawTexture2DArray(new Uint8Array([140,0,128,128]),1,1,1,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Constants.TEXTURE_NEAREST_SAMPLINGMODE);t.name='cave-new-plain';none.set(scene,t);scene.onDisposeObservable.addOnce(()=>none.delete(scene));}return t;}
-// The cave's own stone (look/files/cave-rock.webp): four grey quarters put together to one picture of tone, openness and slope, as ground-art.js does it for the grounds. One a scene; plain grey until it has come.
+const ROCK=new URL('./files/cave-rock.webp',import.meta.url).href; // (beside the cave's own code: nobody fetches it who does not enter)
+// The cave's own stone (files/cave-rock.webp): four grey quarters put together to one picture of tone, openness and slope, as ground-art.js does it for the grounds. One a scene; plain grey until it has come.
 const stones=new WeakMap();
 function rockArt(scene){
  let t=stones.get(scene);if(t)return t;const n=512,grey=new Uint8Array([143,255,128,128]);t=RawTexture.CreateRGBATexture(grey,1,1,scene,false,false,Texture.NEAREST_SAMPLINGMODE);t.name='cave-rock-plain';stones.set(scene,t);scene.onDisposeObservable.addOnce(()=>stones.delete(scene));
  const doc=globalThis.document;if(!scene.getEngine()._gl||!doc?.createElement)return t;
- (async()=>{const image=new (doc.defaultView??globalThis).Image();image.decoding='async';image.src=globalThis.__lookBytes?.('cave-rock.webp')?URL.createObjectURL(new Blob([globalThis.__lookBytes('cave-rock.webp')])):LOOK_FILES['cave-rock.webp'];await image.decode();
+ (async()=>{const image=new (doc.defaultView??globalThis).Image();image.decoding='async';image.src=globalThis.__lookBytes?.('cave-rock.webp')?URL.createObjectURL(new Blob([globalThis.__lookBytes('cave-rock.webp')])):ROCK;await image.decode();
   const canvas=doc.createElement('canvas');canvas.width=canvas.height=2*n;const pen=canvas.getContext('2d',{willReadFrequently:true});pen.drawImage(image,0,0);const all=gather(pen.getImageData(0,0,2*n,2*n).data,n,new Uint8Array(n*n*4));canvas.width=canvas.height=0;
   if(scene.isDisposed||stones.get(scene)!==t)return;const own=RawTexture.CreateRGBATexture(all,n,n,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);own.name='cave-rock';own.wrapU=own.wrapV=Texture.WRAP_ADDRESSMODE;own.anisotropicFilteringLevel=4;own.gammaSpace=false;stones.set(scene,own);t.dispose();
  })().catch(error=>console.warn('[MoonForest 0.4] the stone of the cave did not come',error));

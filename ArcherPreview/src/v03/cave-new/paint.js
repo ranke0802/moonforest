@@ -1,6 +1,6 @@
 // The paint of the cave's stone, as one piece of shader for whatever is made of it: the rock (walls, roof, cliffs: view.js, a program of its own) and the floor one walks on (view.js, inside the floor's
 // material, so that shadows fall on it). Both call caveStonePaint with the same numbers, so there is no line where one ends and the other begins.
-// Wet limestone and slate in beds that run through the whole cave: the beds, joints and chips are one painted picture (look/files/cave-rock.webp, scripts/look/paint_cave_rock.py) laid on from three sides
+// Wet limestone and slate in beds that run through the whole cave: the beds, joints and chips are one painted picture (files/cave-rock.webp, scripts/look/paint_cave_rock.py) laid on from three sides
 // in two sizes, so there are blocks of metres, of a hand and cracks of a finger. It is dark; light is only where a source throws it (light.js, worked out for every point with the way it comes from: a face
 // that looks at a crystal is lit, its neighbour is not). Where water ran down it is darker and glints. Moss sits in the cracks and thins out. On the floor lie gravel, old leaves by the mouth, puddles.
 //  light  rgb: root of the linear light, a: how open (dark in clefts)      kind  x wet, y green, z floor, w gravel      tint  rgb the zone's stone, a: old leaves

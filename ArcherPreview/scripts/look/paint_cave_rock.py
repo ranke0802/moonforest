@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Paints the stone of the witch's cave by formula (30 Dec 2026): wet limestone and slate in beds, broken along joints, each block a flat face of its own slant, its edges chipped, hair cracks in it.
 One picture that repeats, laid on twice (3.3 m and 12 m a tile, v03/cave-new/paint.js), so its blocks are a hand, half a metre and three metres large on the wall.
-Out: src/v03/look/files/cave-rock.webp, four grey quarters like the grounds (scripts/look/pack_ground.py): tone, openness (dark in a crack), slope along u, slope along v. Nothing taken from anybody.
+Out: src/v03/cave-new/files/cave-rock.webp, four grey quarters like the grounds (scripts/look/pack_ground.py): tone, openness (dark in a crack), slope along u, slope along v. Nothing taken from anybody.
 """
 import sys,os
 import numpy as np
@@ -48,7 +48,7 @@ open_=1-np.clip(seam*.92+hair*.55+small*.38+slate*.16+np.clip(hollow,0,1)*.34,0,
 run=noise(3,1.25,51,(1.0,.10))                                       # stains that ran down
 tone=.56+tone+soft*.022+run*.040+fine*.012+grain*.006-np.clip(gv,-1,1)*.055-hollow*.045   # a lip that looks up is paler
 half=lambda a:a.reshape(OUT,2,OUT,2).mean((1,3));enc=lambda a:(np.clip(half(a),0,1)*255+.5).astype(np.uint8)
-t,o,a,b=enc(tone),enc(open_),enc(gu*.5+.5),enc(gv*.5+.5);sheet=np.block([[t,o],[a,b]]);out=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(__file__),'../../src/v03/look/files/cave-rock.webp')
+t,o,a,b=enc(tone),enc(open_),enc(gu*.5+.5),enc(gv*.5+.5);sheet=np.block([[t,o],[a,b]]);out=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(__file__),'../../src/v03/cave-new/files/cave-rock.webp')
 Image.fromarray(sheet).save(out,quality=78,method=6);print(out,os.path.getsize(out),'bytes; tone',t.mean().round(1),t.std().round(1),'open',o.mean().round(1),'slope',np.abs(gu).mean().round(3),np.abs(gv).mean().round(3))
 if len(sys.argv)>2:
     n0=np.stack([-gu*1.2,-gv*1.2,np.ones_like(gu)],-1);n0/=np.linalg.norm(n0,axis=-1,keepdims=True);l=np.array([-.45,.62,.64]);l/=np.linalg.norm(l);s=np.clip((n0@l),0,1);im=np.clip(tone*1.2*(.18+.95*s)*(.35+.65*open_),0,1)[::-1];im=np.stack([im*1.0,im*.94,im*.86],-1);Image.fromarray((im*255).astype(np.uint8)).save(sys.argv[2],quality=90)

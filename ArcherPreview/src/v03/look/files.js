@@ -12,7 +12,6 @@ export const LOOK_FILES=Object.freeze({
  'ground-litter.webp':new URL('./files/ground-litter.webp',import.meta.url).href,
  'ground-noise.webp':new URL('./files/ground-noise.webp',import.meta.url).href,
  'ground-rock.webp':new URL('./files/ground-rock.webp',import.meta.url).href,
- 'cave-rock.webp':new URL('./files/cave-rock.webp',import.meta.url).href,
  'ground-turf.webp':new URL('./files/ground-turf.webp',import.meta.url).href,
  'ground-rocks.bin':new URL('./files/ground-rocks.bin',import.meta.url).href,
 });
