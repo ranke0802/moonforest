@@ -58,11 +58,13 @@ void main() {
     float h = clamp(direction.y, 0.0, 1.0);
     // Red-minus-blue chroma separates clear blue sky (r-b ~ -0.45) from white/cream clouds (r-b ~ -0.15..+0.08).
     float cloudChroma = smoothstep(-0.34, -0.04, clouds.r - clouds.b);
-    float cloudFine = 0.0;
+    float cloudFine = 0.0, crisp = 0.0;
     if (lookSky.x > 0.0) {
       // The painted clouds are drawn 2 to 4 times larger than they were painted: their edges are broken up again by finer noise and kept crisp.
       cloudFine = texture2D(lookTile, uv * 5.3 + lookSky.y).r * 0.62 + texture2D(lookTile, uv * 13.7 - lookSky.y * 1.7).r * 0.38 - 0.5;
-      cloudChroma = mix(cloudChroma, smoothstep(-0.250, -0.165, clouds.r - clouds.b + cloudFine * 0.26), lookSky.x);
+      // Under a shut sky they run into each other: no rims there.
+      crisp = lookSky.x * (1.0 - 0.8 * smoothstep(0.35, 0.70, weatherCloud));
+      cloudChroma = mix(cloudChroma, smoothstep(-0.250, -0.165, clouds.r - clouds.b + cloudFine * 0.26), crisp);
     }
     float cloudDensity = clamp(mix(cloudChroma, 0.86, weatherCloud * 0.45), 0.0, 1.0);
     float cloudLift = clamp(smoothstep(-0.26, 0.04, layerA.r - layerA.b) * 0.85 + h * 0.22, 0.0, 1.0);
@@ -72,7 +74,7 @@ void main() {
     skyGrad = mix(skyGrad, zenithDay, smoothstep(.20, .82, h));
     vec3 warmTop = mix(vec3(1.0, .98, .92), vec3(.76, .80, .85), weatherCloud * .78);
     vec3 coolShade = mix(vec3(.66, .76, .90), vec3(.42, .47, .55), weatherCloud * .75);
-    if (lookSky.x > 0.0) cloudLift = mix(cloudLift, 0.42 * smoothstep(0.26, 0.40, cloudLift + cloudFine * 0.55) + 0.58 * smoothstep(0.52, 0.72, cloudLift + cloudFine * 0.45), 0.72 * lookSky.x);
+    if (lookSky.x > 0.0) cloudLift = mix(cloudLift, 0.42 * smoothstep(0.26, 0.40, cloudLift + cloudFine * 0.55) + 0.58 * smoothstep(0.52, 0.72, cloudLift + cloudFine * 0.45), 0.72 * crisp);
     vec3 paintedCloud = mix(coolShade, warmTop, cloudLift);
     float bankMask = smoothstep(.04, .24, h) * smoothstep(.98, .32, h) * cloudDensity;
     vec3 painterly = mix(skyGrad, paintedCloud, bankMask * mix(.82, .92, weatherCloud));
@@ -80,6 +82,8 @@ void main() {
     float mistD = max(0.0, 1.0 - abs(h - .04) * 9.0);
     float ridgeMist = mistD * mistD * mistD * (1.0 - weatherCloud * .45);
     painterly += mix(vec3(.12, .11, .08), vec3(.05, .07, .12), skyNight.x) * ridgeMist;
+    // The new look: a shut sky is grey, not blue (v03/look/sky-light.js greyed() counts with the same numbers, so that the far land ends in it).
+    if (lookSky.x > 0.0) painterly = mix(painterly, dot(painterly, vec3(.299, .587, .114)) * vec3(.985, 1.0, 1.02), 0.5 * smoothstep(0.30, 0.75, weatherCloud));
     color = mix(color, painterly, skyNight.z);
   }
   // Warm band at the horizon (dawn, sunset); 0.3 concentrates glow toward the sun/west azimuth.

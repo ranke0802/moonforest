@@ -7,12 +7,12 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
 import {Vector2,Vector3,Vector4} from '@babylonjs/core/Maths/math.vector.js';
 import {Color3} from '@babylonjs/core/Maths/math.color.js';
 
-export const WATER_SKY_UNIFORMS=Object.freeze(['wsHorizon','wsNight','wsGlow','wsMoon','wsSun','wsDrift','wsImage','wsTurn','wsCloud','wsHillTint','wsHillHaze','wsHillGlow','wsHillImage','wsWoodTint','wsWoodHaze','wsWoodGlow','wsWoodGround','wsWoodImage','wsRing','wsHave']);
-export const WATER_SKY_SAMPLERS=Object.freeze(['wsCloudMap','wsHillMap','wsWoodMap','wsRingMap']);
+export const WATER_SKY_UNIFORMS=Object.freeze(['wsHorizon','wsNight','wsGlow','wsMoon','wsSun','wsDrift','wsImage','wsTurn','wsCloud','wsHillTint','wsHillHaze','wsHillGlow','wsHillImage','wsWoodTint','wsWoodHaze','wsWoodGlow','wsWoodGround','wsWoodImage','wsRing','wsHave','wsAir']);
+export const WATER_SKY_SAMPLERS=Object.freeze(['wsCloudMap','wsHillMap','wsWoodMap','wsRingMap','wsAirMap']);
 export const WATER_SKY_GLSL=`
 uniform vec3 wsHorizon;uniform vec4 wsNight;uniform vec3 wsGlow;uniform vec3 wsMoon;uniform vec3 wsSun;uniform vec2 wsDrift;uniform vec2 wsImage;uniform vec4 wsTurn;uniform float wsCloud;
 uniform vec3 wsHillTint;uniform vec4 wsHillHaze;uniform vec3 wsHillGlow;uniform vec2 wsHillImage;uniform vec3 wsWoodTint;uniform vec4 wsWoodHaze;uniform vec3 wsWoodGlow;uniform vec3 wsWoodGround;uniform vec2 wsWoodImage;uniform vec4 wsRing;uniform float wsHave;
-uniform sampler2D wsCloudMap;uniform sampler2D wsHillMap;uniform sampler2D wsWoodMap;uniform sampler2D wsRingMap;
+uniform sampler2D wsCloudMap;uniform sampler2D wsHillMap;uniform sampler2D wsWoodMap;uniform sampler2D wsRingMap;uniform sampler2D wsAirMap;uniform float wsAir;
 vec3 wsPicture(vec3 c,vec2 how){c=clamp(c*how.x,0.,1.);return mix(c,c*c*(3.-2.*c),how.y);}
 vec2 wsSpin(vec2 v,vec2 cs){return vec2(cs.x*v.x-cs.y*v.y,cs.y*v.x+cs.x*v.y);}
 // sky.js in fewer words: one layer of cloud, no stars.
@@ -32,17 +32,29 @@ vec3 waterSky(vec3 d){
 vec3 waterFar(vec3 p,vec3 d,vec3 sky,float soft){
  if(wsHave<.5||d.y>.22)return sky;
  vec2 w=normalize(d.xz+1e-5);float up=d.y/max(1e-4,length(d.xz));
- // the mountains stand as far off as the sky
- vec2 t=wsSpin(w,wsTurn.zw);float a=atan(t.y,t.x)*.15915494;vec2 hv=vec2(a*6.,(up*140./wsRing.x+10.)/31.);
- vec4 hill=textureGrad(wsHillMap,hv,vec2(.0016*soft,0.),vec2(0.,.0024*soft));float on=smoothstep(.015,.06,hill.a)*step(hv.y,1.);
- vec3 c=hill.rgb*wsHillTint+wsHillGlow*smoothstep(.32,.94,hv.y)*.36;c=mix(c,wsHillHaze.rgb,clamp(wsHillHaze.a+smoothstep(.42,.04,hv.y)*.30,0.,.9));sky=mix(sky,wsPicture(c,wsHillImage),on);
  // the wood stands on the land: its ring has a place and a height for every direction (wsRingMap: distance, top, how far along the picture, how solid)
  float b=dot(p.xz,w),q=dot(p.xz,p.xz),r=wsRing.y,far=-b+sqrt(max(0.,b*b-q+r*r));vec2 at=p.xz+w*far;vec4 ring=texture2D(wsRingMap,vec2(atan(at.y,at.x)*.15915494+.5,.5));
  r=ring.x;far=-b+sqrt(max(0.,b*b-q+r*r));at=p.xz+w*far;ring=texture2D(wsRingMap,vec2(atan(at.y,at.x)*.15915494+.5,.5));
- float v=(p.y+up*far-wsRing.z)/max(1.,ring.y-wsRing.z);
- if(v<1.&&v>0.){vec4 tree=textureGrad(wsWoodMap,vec2(ring.z,v),vec2(.0012*soft,0.),vec2(0.,.0030*soft));float solid=smoothstep(.03,.10,tree.a)*ring.w;
-  c=mix(tree.rgb,max(tree.rgb,vec3(.12,.16,.10)),.22)*wsWoodTint+wsWoodGlow*smoothstep(.45,.95,v)*.24;c=mix(c,wsWoodGround,smoothstep(.18,0.,v)*.62);c=mix(c,wsWoodHaze.rgb,clamp(wsWoodHaze.a,0.,.82));sky=mix(sky,wsPicture(c,wsWoodImage),solid);}
- return sky;
+ float v=(p.y+up*far-wsRing.z)/max(1.,ring.y-wsRing.z),solid=0.;vec3 wood=vec3(0.);
+ if(v<1.&&v>0.){
+  vec2 uv=vec2(ring.z,v);vec4 tree=textureGrad(wsWoodMap,uv,vec2(.0012*soft,0.),vec2(0.,.0030*soft));solid=smoothstep(.03,.10,tree.a)*ring.w;
+  if(solid>.01){
+   // lit and veiled as the ring itself is (sky-far.js); until its mask has come, as the game had it
+   if(wsAir>.5)wood=lkShow(lkPainted(tree.rgb,texture2D(wsAirMap,lkAirIn(uv,1.)).r,v,1.,d,wsRing.y,texture2D(lkTile,vec2(uv.x*.31,uv.y*.22)).r,at));
+   else{vec3 c=mix(tree.rgb,max(tree.rgb,vec3(.12,.16,.10)),.22)*wsWoodTint+wsWoodGlow*smoothstep(.45,.95,v)*.24;c=mix(c,wsWoodGround,smoothstep(.18,0.,v)*.62);wood=wsPicture(mix(c,wsWoodHaze.rgb,clamp(wsWoodHaze.a,0.,.82)),wsWoodImage);}
+  }
+ }
+ // the mountains stand as far off as the sky; behind the wood nobody asks for them
+ if(solid<.98){
+  vec2 t=wsSpin(w,wsTurn.zw);float a=atan(t.y,t.x)*.15915494;vec2 hv=vec2(a*6.,(up*140./wsRing.x+10.)/31.);
+  vec4 hill=textureGrad(wsHillMap,hv,vec2(.0016*soft,0.),vec2(0.,.0024*soft));float on=smoothstep(.015,.06,hill.a)*step(hv.y,1.);
+  if(on>.01){
+   vec3 c;if(wsAir>.5)c=lkShow(lkPainted(hill.rgb,texture2D(wsAirMap,lkAirIn(hv,0.)).r,clamp(hv.y,0.,1.),0.,d,1.,texture2D(lkTile,vec2(hv.x*.31,hv.y*.22)).r,d.xz*500.));
+   else{c=hill.rgb*wsHillTint+wsHillGlow*smoothstep(.32,.94,hv.y)*.36;c=wsPicture(mix(c,wsHillHaze.rgb,clamp(wsHillHaze.a+smoothstep(.42,.04,hv.y)*.30,0.,.9)),wsHillImage);}
+   sky=mix(sky,c,on);
+  }
+ }
+ return mix(sky,wood,solid);
 }
 `;
 // The wood's ring as a line of numbers, one for each direction seen from the middle of the map.
@@ -56,7 +68,8 @@ function ringLine(mesh){
  return {data:out,size,bottom:post[0].bottom,base:Math.min(...post.map(q=>q.r))};
 }
 // One reader for all water shaders of a map. write(effect) puts everything into a shader that is bound.
-export function createWaterSky({scene,map}){
+// far(): the painted distance in the air of the hour (ctx.far, sky-far.js), or null.
+export function createWaterSky({scene,map,far:distance=()=>null}){
  const none=RawTexture.CreateRGBATexture(new Uint8Array([140,179,207,0]),1,1,scene,false,false,Texture.NEAREST_SAMPLINGMODE);none.name='look-water-none';
  const zero=new Color3(0,0,0),one=new Vector2(1,0),down=new Vector3(0,-1,0),night=new Vector4(0,0,0,0),white=new Color3(1,1,1);
  let ring=null,ringOf=null,ringMode=null,far=null;
@@ -77,7 +90,7 @@ export function createWaterSky({scene,map}){
    const a=map.sky?.mesh?.rotation?.y??0,b=far?.rotation?.y??0;
    // From the world into the picture: turned back by what the dome and the mountains are turned.
    e.setFloat4('wsTurn',Math.cos(a),Math.sin(a),Math.cos(b),Math.sin(b));
-   e.setTexture('wsCloudMap',open?tex(s,'cloudMap'):none);
+   e.setTexture('wsCloudMap',open?tex(s,'cloudMap'):none);const veil=open?distance()?.air:null,has=!!veil?.isReady?.();e.setFloat('wsAir',has?1:0);e.setTexture('wsAirMap',has?veil:none);
    const h=open&&far&&far.isEnabled()?far.material:null,w=h?far.metadata.midgroundMaterial:null;e.setFloat('wsHave',h&&w&&ring?1:0);
    if(h&&w&&ring){
     const hc=h._colors3,wc=w._colors3;e.setColor3('wsHillTint',hc.uTint);e.setFloat4('wsHillHaze',hc.uHaze.r,hc.uHaze.g,hc.uHaze.b,h._floats.uHazeStrength);e.setColor3('wsHillGlow',hc.uSunGlow);e.setVector2('wsHillImage',h._vectors2.uImageProc);

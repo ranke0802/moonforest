@@ -12,6 +12,7 @@ import {Material} from '@babylonjs/core/Materials/material.js';
 import {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial.js';
 import {CAVE_PAINT_LIGHT_GLSL,CAVE_PAINT_SAMPLERS,CAVE_PAINT_UNIFORMS} from '../../cave-painted-light-runtime.js';
 import {WATER_SKY_GLSL,WATER_SKY_SAMPLERS,WATER_SKY_UNIFORMS} from './water-sky.js';
+import {LOOK_FAR_GLSL} from './sky-far.js';
 import {HEM,LEGS,STEPS,STEP_LIFE,WAKES} from './water-wade.js';
 
 export const RINGS=6;
@@ -25,8 +26,9 @@ const bare=text=>text.replace(/\/\/[^\n]*/g,'');
 const fragment=light=>bare(`precision highp float;precision highp int;
 varying vec3 vP;varying vec2 vU;varying vec4 vM;
 uniform sampler2D shapeMap;uniform sampler2D skinMap;uniform sampler2D mirrorMap;
-uniform vec4 clock;uniform vec4 sunWay;uniform vec3 clearColor;uniform vec3 deepColor;uniform vec4 how;uniform vec4 scale;uniform vec4 lid;uniform vec4 rain;uniform vec4 rings[${STEPS}];uniform vec4 legs[${LEGS}];uniform vec4 wakes[${WAKES}];uniform vec4 hem[${HEM}];uniform vec4 stir;uniform vec4 counts;
+uniform vec4 clock;uniform vec4 sunWay;uniform vec3 clearColor;uniform vec3 deepColor;uniform vec4 how;uniform vec4 scale;uniform vec4 lid;uniform vec4 rain;uniform vec4 rings[${STEPS}];uniform vec4 legs[${LEGS}];uniform vec4 drag[${LEGS}];uniform vec4 wakes[${WAKES}];uniform vec4 hem[${HEM}];uniform vec4 stir;uniform vec4 counts;
 ${light}
+${LOOK_FAR_GLSL}
 ${WATER_SKY_GLSL}
 float hash1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 // One ring that opens and fades: how the skin leans there. d: from its middle, age 0..1.
@@ -58,12 +60,14 @@ void main(){
   for(int k=0;k<${STEPS};k++){
    vec4 r=rings[k];float age=t-r.z;if(r.w<=0.||age<0.||age>${STEP_LIFE.toFixed(2)})continue;vec2 d=vP.xz-r.xy;float l=length(d)+1e-4,q=(l-.045-age*(.34+.40*min(r.w,1.2)))/(.034+.022*r.w+.030*age);if(l>1.5)continue;
    float fade=1.-age/${STEP_LIFE.toFixed(2)},env=smoothstep(-5.,-1.2,q)*(1.-smoothstep(.25,1.,q))*fade*sqrt(fade)*min(1.,.22+r.w);lean+=d/l*sin(3.1416*q)*env*.44*fine;crest=max(crest,smoothstep(.62,.96,cos(3.1416*q))*env*1.15);
-   // where the foot went in, the water is white for a moment, breaks into rags and is gone
-   float R=.07+.15*r.w+age*(.20+.22*r.w);froth=max(froth,smoothstep(.20,.50,r.w)*(1.-smoothstep(R*.45,R,l+(s.b-.5)*.12))*smoothstep(.34+.52*age,.44+.56*age,small.b*.62+s.b*.38+.10*(1.-l/R)));
+   // where the foot went in, white flecks are left; they drift with the ring, part and dissolve
+   float R=.06+.12*r.w+age*(.24+.30*r.w),e=l/R;if(e<1.4){vec2 at=d*4.4+vec2(float(k)*.37,r.z*.71);float f=texture2D(skinMap,at).b*.6+texture2D(skinMap,at*2.1+.4).b*.4,gone=1.-age/1.05;if(gone>0.)froth=max(froth,smoothstep(.18,.55,r.w)*(1.-smoothstep(.35,1.35,e+(s.b-.5)*.9))*smoothstep(.55+.20*age,.62+.20*age,f+.09*(1.-e))*gone*sqrt(gone));}
   }
   for(int k=0;k<${LEGS};k++){
    if(float(k)>=counts.x)break;vec4 g=legs[k];vec2 d=vP.xz-g.xy;float l=length(d)+1e-4;if(l>.62)continue;float x=l-g.z*(1.+.09*sin(t*2.1+float(k)*1.7))-(s.b-.5)*.016;
    touch=max(touch,(1.-smoothstep(.005,.011+px*.8,abs(x-.007)))*g.w);close=min(close,mix(1.,smoothstep(-.03,.15,x),.40*g.w));lean+=d/l*sin(x*62.-t*6.2)*exp(-max(x,0.)*7.5)*.16*g.w*fine;
+   // a shin that pushes through has a small wave before it, white on its crest
+   vec2 u=drag[k].xy;float go=length(u);if(go>.35){float c=dot(d/l,u/go),bow=(1.-smoothstep(.012,.024+px*.8,abs(x-.022-.05*(1.-c)-(s.b-.5)*.02)))*smoothstep(.10,.70,c)*smoothstep(.35,1.7,go);touch=max(touch,bow*g.w*smoothstep(.30,.48,small.b));lean+=u/go*smoothstep(0.,.8,c)*exp(-max(x,0.)*16.)*min(go,2.5)*.16*g.w*fine;}
   }
   for(int k=0;k<${WAKES};k++){
    if(float(k)>=counts.y)break;vec4 g=wakes[k];float v=length(g.zw);vec2 u=g.zw/max(v,.01),n=vec2(-u.y,u.x),d=vP.xz-g.xy;float a=-dot(d,u),b=dot(d,n),reach=.40+v*.46;if(a<-.30||a>reach)continue;
@@ -113,7 +117,7 @@ void main(){
 }`);
 export function createWaterSurface({scene,light,name='look-water',skin}){
  const material=new ShaderMaterial(name,scene,{vertexSource:VERTEX,fragmentSource:fragment(light.glsl)},{attributes:['position','uv'],
-  uniforms:['viewProjection','mirrorView','clock','sunWay','clearColor','deepColor','how','scale','lid','rain','rings','legs','wakes','hem','stir','counts',...light.names,...WATER_SKY_UNIFORMS],
+  uniforms:['viewProjection','mirrorView','clock','sunWay','clearColor','deepColor','how','scale','lid','rain','rings','legs','drag','wakes','hem','stir','counts',...light.names,...WATER_SKY_UNIFORMS],
   samplers:['shapeMap','skinMap','mirrorMap',...light.samplers,...WATER_SKY_SAMPLERS],needAlphaBlending:true,needAlphaTesting:false});
  material.backFaceCulling=false;material.alphaMode=Constants.ALPHA_PREMULTIPLIED;material.disableDepthWrite=true;material.transparencyMode=Material.MATERIAL_ALPHABLEND;
  material.setTexture('skinMap',skin);light.wear(material);

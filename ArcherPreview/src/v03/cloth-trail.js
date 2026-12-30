@@ -8,8 +8,8 @@
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createCapeArms} from './cape-arms.js';
 import {createCapeDrape} from './cape-drape.js';
-import {createSkirtLegs} from './skirt-legs.js';
-import {createBraid} from './braid.js';
+import {createSkirtLegs,SKIRT,TASSET} from './skirt-legs.js';
+import {BRAID,createBraid} from './braid.js';
 import {createArmAnatomy,createGownFall,createLeash,createPlaitSeat} from './arm-anatomy.js';
 import {createSleeves} from './sleeves.js';
 import {createPlates} from './plates.js';
@@ -49,7 +49,7 @@ const turn=new Quaternion(),parentTurn=new Quaternion(),inverse=new Quaternion()
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.random}={}){
- const joints=[],drape=createCapeDrape(nodes),arms=drape?null:createCapeArms(nodes),skirt=createSkirtLegs(nodes,root),braid=createBraid(nodes,root,{random}),sleeves=createSleeves(nodes,root,{skirt}),plates=createPlates(nodes),room=createArmRoom(nodes,root,skirt),anatomy=createArmAnatomy(nodes,root),gown=createGownFall(nodes,skirt),leash=createLeash(nodes,root),seat=createPlaitSeat(nodes,root);
+ const joints=[],drape=createCapeDrape(nodes),arms=drape?null:createCapeArms(nodes),strips=/(^|:)cloth_(sk|ts)0A$/,kind=nodes.find(node=>strips.test(node.name))?.name,fall=kind?{...(/ts0A$/.test(kind)?TASSET:SKIRT)}:null,plait={...BRAID,air:[...BRAID.air]},skirt=createSkirtLegs(nodes,root,{spec:fall}),braid=createBraid(nodes,root,{random,spec:plait}),sleeves=createSleeves(nodes,root,{skirt}),plates=createPlates(nodes),room=createArmRoom(nodes,root,skirt),anatomy=createArmAnatomy(nodes,root),gown=createGownFall(nodes,skirt),leash=createLeash(nodes,root),seat=createPlaitSeat(nodes,root);
  for(const node of nodes){const spec=specs[node.name];if(!spec||!node.parent||skirt&&/^cloth_skirt/.test(node.name)||braid&&node.name==='cloth_braid')continue;
   node.rotationQuaternion=node.rotationQuaternion??node.rotation.toQuaternion();
   joints.push({node,spec,late:/^cloth_(sk|ts)/.test(node.parent.name),rest:node.rotationQuaternion.clone(),end:new Vector3(),speed:new Vector3(),last:new Vector3(),live:false,phase:random()*6.28});}
@@ -57,10 +57,16 @@ export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.rando
  // a chain is worked from the body outward
  const depth=n=>{let d=0;for(let p=n.parent;p;p=p.parent)d++;return d;};joints.sort((a,b)=>depth(a.node)-depth(b.node));
  let clock=0,idle=true,held=0,wanted=0;
+ // Wet cloth and hair are heavy (0.4, 2026-12-30; look/wet-figures.js swingOf, by way of scene.metadata.wetSwing): what wind and pace take along is up to a third less. Dry, or without it, every number is as above.
+ const own=nodes.find(node=>/(^|:)Hips$/.test(node.name))??nodes[0],dry=skirt&&fall?(/ts$/.test(fall.name)?TASSET:SKIRT):null,straight=new Quaternion();let heavy=1;
+ function weigh(){
+  const h=scene.metadata?.wetSwing?.(own)??1;if(h===heavy)return;heavy=h;
+  plait.sway=BRAID.sway*h;for(let i=0;i<plait.air.length;i++)plait.air[i]=BRAID.air[i]*h;if(dry){fall.blow=dry.blow*h;fall.blowMost=dry.blowMost*h;}
+ }
  function rest(){anatomy?.rest();leash?.rest();for(const j of joints){j.node.rotationQuaternion.copyFrom(j.rest);j.live=false;}drape?.rest();arms?.rest();skirt?.rest();braid?.rest();sleeves?.rest();plates?.rest();room?.rest();idle=true;}
  function update(seconds){
   if(!(seconds>0)||!root.isEnabled())return;
-  const eye=scene.activeCamera?.globalPosition;
+  weigh();const eye=scene.activeCamera?.globalPosition;
   if(eye&&Vector3.DistanceSquared(eye,root.getAbsolutePosition())>FAR*FAR){if(!idle)rest();return;}
   idle=false;clock+=seconds;held+=(wanted-held)*(1-Math.exp(-seconds*6));const steps=clamp(Math.round(seconds/STEP),1,MAX_STEPS),dt=Math.min(seconds,STEP*MAX_STEPS)/steps;
   root.computeWorldMatrix(true);root.getDirectionToRef(AHEAD,forward);forward.normalize();Vector3.CrossToRef(Vector3.UpReadOnly,forward,right);right.normalize();
@@ -87,6 +93,7 @@ export function createClothTrail(scene,nodes,root,{specs=CLOTH,random=Math.rando
    off.set(forward.x*f+right.x*r,u,forward.z*f+right.z*r);j.end.copyFrom(home).addInPlace(off);
    from.copyFrom(down).normalize();to.copyFrom(j.end).subtractInPlace(pivot).normalize();
    Quaternion.FromUnitVectorsToRef(from,to,turn);
+   if(heavy!==1)Quaternion.SlerpToRef(straight,turn,heavy,turn);   // wet: it swings less far
    parentTurn.copyFrom(node.parent.absoluteRotationQuaternion);Quaternion.InverseToRef(parentTurn,inverse);
    inverse.multiplyToRef(turn,mix);mix.multiplyToRef(parentTurn,mix);mix.multiplyToRef(j.rest,node.rotationQuaternion);node.rotationQuaternion.normalize();
    node.markAsDirty();node.computeWorldMatrix();

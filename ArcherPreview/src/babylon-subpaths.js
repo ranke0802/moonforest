@@ -15,6 +15,7 @@ export const BABYLON_SUBPATH_MAP=Object.freeze({
   Node:'node.js',
   TransformNode:'Meshes/transformNode.js',
   AbstractMesh:'Meshes/abstractMesh.js',
+  AssetContainer:'assetContainer.js',
   Mesh:'Meshes/mesh.js',
   InstancedMesh:'Meshes/instancedMesh.js',
   SubMesh:'Meshes/subMesh.js',

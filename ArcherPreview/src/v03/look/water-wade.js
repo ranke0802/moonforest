@@ -11,14 +11,15 @@
 // What comes of it are rows of numbers, the same for the water's own shader (rings, wake, the line round the legs) and for the drops (water-splash.js):
 //   rings  x, z, when (the water's clock), how strong 0..1.4        push  the way it went (m/s, x and z), height of the water there, kind
 //   legs   x, z, how thick, how much 0..1 where a leg meets the water now        wakes  x, z and velocity of whoever wades
+//   drag   how fast that leg goes through the water (m/s, x and z): the small wave before the shin
 //   hem    x, z, how far under water 0..1 of the eight strips of a long skirt, round her, where they meet the water
 // Lifetime: with the water part of one visit of a map. Nothing is made in a frame but once for a skeleton that comes near for the first time.
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 import {SKIRT} from '../skirt-legs.js';
 
-export const STEPS=16,LEGS=12,WAKES=4,HEM=8,STEP_LIFE=1.35;
+export const STEPS=16,LEGS=12,WAKES=4,HEM=8,STEP_LIFE=1.5;
 export const KIND=Object.freeze({in:0,out:1,burst:2,tread:3,rest:4});
-const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
+const NOBODY=Object.freeze([]),clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 // What hangs or is carried is never a foot.
 const NOT=/cloth|cape|skirt|tasset|weapon|sword|shield|blade|tail|hair|braid|rein|hand|finger|thumb|index|middle|ring|pinky|end$/i,FOOT=/foot|paw|hoof|ankle/i;
 
@@ -48,12 +49,12 @@ export function feetOf(skeleton,world){
  }
  return {at,feet,hips,palette,tall,four:feet.length>2,
   // state of each foot: x, z and height of its sole, the highest since it stood, when it last splashed, in the water (0/1), seen (0/1)
-  state:new Float64Array(feet.length*7),body:new Float64Array(8),depth:0,level:-1e3,spray:0,leftAt:-Infinity,seen:0,mesh:null,hem,skirt:!!hem};
+  state:new Float64Array(feet.length*7),shin:new Float64Array(feet.length*5),body:new Float64Array(8),depth:0,level:-1e3,spray:0,leftAt:-Infinity,seen:0,mesh:null,hem,skirt:!!hem};
 }
 
 /** find(x,z): the water there {y, deep} or null (one object, used again), find.close(x,z): is there any within a few metres. now(): the water's clock in seconds. */
-export function createWading({map,find,now,options}){
- const rings=new Float32Array(STEPS*4).fill(-1e3),push=new Float32Array(STEPS*4),legs=new Float32Array(LEGS*4),wakes=new Float32Array(WAKES*4),hem=new Float32Array(HEM*4),stir=new Float32Array(4),bodies=new WeakMap(),near=[],listeners=new Set();
+export function createWading({scene=null,map,find,now,options}){
+ const rings=new Float32Array(STEPS*4).fill(-1e3),push=new Float32Array(STEPS*4),legs=new Float32Array(LEGS*4),drag=new Float32Array(LEGS*4),wakes=new Float32Array(WAKES*4),hem=new Float32Array(HEM*4),stir=new Float32Array(4),bodies=new WeakMap(),near=[],listeners=new Set();
  let ask=0,round=0,legCount=0,wakeCount=0,hemOn=0,newest=-1e3,age=0;const answer={deep:0,spray:0,left:Infinity,level:0};for(let i=0;i<STEPS;i++)rings[i*4+3]=0;
  const P=new Float64Array(3);
  // Where a joint is in the world: its place in the rest pose, bent by its matrix, carried by the mesh.
@@ -66,9 +67,11 @@ export function createWading({map,find,now,options}){
  }
  // Who is near the water: asked four times a second. A shadow is cast by the figure's own skinned meshes (or a lighter one on the same skeleton).
  function look(){
-  round++;near.length=0;const cast=map.shadows?.getShadowMap?.()?.renderList;if(!cast)return;
+  round++;near.length=0;let cast=map.shadows?.getShadowMap?.()?.renderList??NOBODY,any=false;for(let i=0;i<cast.length&&!any;i++)any=!!cast[i]?.skeleton;
+  // A phone that saves its shadows has nobody in that list: then everybody in the scene is asked.
+  if(!any&&scene)cast=scene.meshes;
   for(let i=0;i<cast.length;i++){
-   const m=cast[i],s=m?.skeleton;if(!s||m.isDisposed()||!m.isEnabled())continue;const w=m.worldMatrixFromCache.m;if(!find.close(w[12],w[14]))continue;
+   const m=cast[i],s=m?.skeleton;if(!s||m.isDisposed()||!m.isEnabled()||m.metadata?.moonforestOutline)continue;const w=m.worldMatrixFromCache.m;if(!find.close(w[12],w[14]))continue;
    let b=bodies.get(s);if(b===undefined){b=s._transformMatrices?feetOf(s,m.worldMatrixFromCache):undefined;if(b===undefined)continue;bodies.set(s,b);}
    if(!b||b.seen===round)continue;b.seen=round;b.mesh=m;b.bones=s;near.push(b);
   }
@@ -97,7 +100,9 @@ export function createWading({map,find,now,options}){
    if(!isIn)continue;wet++;deepest=Math.max(deepest,deep);top=level;
    // where the leg meets the water: on the line from the ankle to the knee, or from the knee to the hip
    joint(b,f.knee,m,w);let ux=P[0],uy=P[1],uz=P[2],lx=ax,ly=ay,lz=az;if(uy<level){lx=ux;ly=uy;lz=uz;joint(b,f.hip,m,w);ux=P[0];uy=P[1];uz=P[2];}
-   if(legCount<LEGS&&deep>.03){const a=clamp((level-ly)/Math.max(.02,uy-ly)),l=legCount++*4;legs[l]=ay>level?tx*.6+ax*.4:lx+(ux-lx)*a;legs[l+1]=ay>level?tz*.6+az*.4:lz+(uz-lz)*a;legs[l+2]=b.four?.030*Math.max(.8,b.tall):.036*b.tall;legs[l+3]=clamp(deep/.10);}
+   if(legCount<LEGS&&deep>.03){const a=clamp((level-ly)/Math.max(.02,uy-ly)),l=legCount++*4;legs[l]=ay>level?tx*.6+ax*.4:lx+(ux-lx)*a;legs[l+1]=ay>level?tz*.6+az*.4:lz+(uz-lz)*a;legs[l+2]=b.four?.030*Math.max(.8,b.tall):.036*b.tall;legs[l+3]=clamp(deep/.10);
+    // its speed there, a little smoothed; new to it: none
+    const g=i*5,z=b.shin,fresh=t-z[g+4]>.2||t<z[g+4],soft=1-Math.exp(-dt*22);if(fresh){z[g+2]=z[g+3]=0;}else{z[g+2]+=((legs[l]-z[g])/dt-z[g+2])*soft;z[g+3]+=((legs[l+1]-z[g+1])/dt-z[g+3])*soft;}z[g]=legs[l];z[g+1]=legs[l+1];z[g+4]=t;drag[l]=z[g+2];drag[l+1]=z[g+3];}
   }
   b.depth=wet?deepest:0;b.level=wet?top:-1e3;b.spray=Math.max(0,b.spray-dt*2);if(wet)b.leftAt=age;
   if(wet){
@@ -111,7 +116,7 @@ export function createWading({map,find,now,options}){
   if(wet&&b.hem&&!hemOn){let any=0;for(let i=0;i<HEM;i++){const j=b.hem.joints[i],o=b.palette[j]*16;joint(b,j,m,w);const ux=P[0],uy=P[1],uz=P[2];bend(b.hem.at,i,o,m,w);const under=top-P[1],a=clamp((top-P[1])/Math.max(.02,uy-P[1])),l=i*4;hem[l]=P[0]+(ux-P[0])*a;hem[l+1]=P[2]+(uz-P[2])*a;hem[l+2]=clamp(under/.025+.3);any=Math.max(any,hem[l+2]);}hemOn=any>.02?1:0;}
  }
  const part={
-  rings,push,legs,wakes,hem,stir,near,get legCount(){return legCount;},get wakeCount(){return wakeCount;},get hemOn(){return hemOn;},
+  rings,push,legs,drag,wakes,hem,stir,near,get legCount(){return legCount;},get wakeCount(){return wakeCount;},get hemOn(){return hemOn;},
   /** Whether any drop can still be in the air. */
   get flying(){return now()-newest<STEP_LIFE+.45;},
   /** fn(kind,x,y,z,strong,body) at every step in water; gives back what ends it. */
@@ -121,10 +126,10 @@ export function createWading({map,find,now,options}){
   of(skeleton){const b=bodies.get(skeleton);if(!b)return null;const here=b.seen===round;answer.deep=here?b.depth:0;answer.level=here?b.level:-1e3;answer.spray=here?b.spray:0;answer.left=here&&b.depth>0?0:age-b.leftAt;return answer;},
   /** The water at a place: {y, deep} or null. The object is used again at the next question. */
   at:(x,z)=>find.close(x,z)?find(x,z):null,
-  /** How much of one's pace is left there: 1 on land, .85 walking and .75 running knee-deep. */
-  pace(x,z,speed){const q=part.at(x,z);if(!q)return 1;return 1-smooth(.03,.28,q.deep)*(.15+.10*smooth(1.8,3.4,speed));},
+  /** How much of one's pace is left there: 1 on land, .85 walking and .75 running knee-deep. speed: metres a second; left out, that of whoever is seen to go there. */
+  pace(x,z,speed=-1){const q=part.at(x,z);if(!q)return 1;if(speed<0){speed=0;let far=.8;for(let i=0;i<near.length;i++){const b=near[i].body,d=Math.abs(b[0]-x)+Math.abs(b[2]-z);if(d<far){far=d;speed=Math.sqrt(b[3]*b[3]+b[4]*b[4]);}}}return 1-smooth(.03,.28,q.deep)*(.15+.10*smooth(1.8,3.4,speed));},
   /** After the clock was set back by so many seconds. */
-  back(seconds){for(let i=0;i<STEPS;i++)rings[i*4+2]-=seconds;newest-=seconds;for(const b of near){b.body[6]-=seconds;for(let i=4;i<b.state.length;i+=7)b.state[i]-=seconds;}},
+  back(seconds){for(let i=0;i<STEPS;i++)rings[i*4+2]-=seconds;newest-=seconds;for(const b of near){b.body[6]-=seconds;for(let i=4;i<b.state.length;i+=7)b.state[i]-=seconds;for(let i=4;i<b.shin.length;i+=5)b.shin[i]-=seconds;}},
   /** drift: how fast the stream runs (m/s): the rings go with it. */
   update(dt,drift=null){
    if(!(dt>0))return;age+=dt;if((ask-=dt)<=0){ask=.25;look();}

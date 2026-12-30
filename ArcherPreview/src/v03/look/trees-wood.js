@@ -42,7 +42,7 @@ const mirrored=x=>{const f=x-floor(x);return f<.5?f*2:2-f*2;};
 export function lay(shape,rings,{tag}){
  const {ACROSS,ALONG,PATCH,POINT,octahedron}=shape.form,rows=(rings.length-1)/ALONG,cols=(rings[0].length-1)/ACROSS;
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const out=new Float32Array(PATCH);let o=0;for(let y=0;y<=ALONG;y++)for(let x=0;x<=ACROSS;x++,o+=POINT){const q=rings[j*ALONG+y][i*ACROSS+x],h=octahedron(q.n);out[o]=q.p[0];out[o+1]=q.p[1];out[o+2]=q.p[2];out[o+3]=max(.004,q.shade??1);out[o+4]=h[0];out[o+5]=h[1];out[o+6]=q.u;out[o+7]=q.v;out[o+8]=q.uA??q.u;out[o+9]=q.vA??q.v;out[o+10]=q.w??1;out[o+11]=q.r;}
-  out.tag=tag;shape.wood[0].push(out);}
+  out.tag=j?tag:{...tag,first:true};shape.wood[0].push(out);}
 }
 /** The stem from under the ground to its top, the foot swelling out into its roots. Two strips of patches for every root as far as the first limbs, one above: there every second point lies on the line between its neighbours, so that both parts close. */
 export function skinStem(shape,trunk,{r,roots,foot=.36,flare=.20,ridge=.04,burl=0,sink=.40,shadeAt,rank=0}){
@@ -50,7 +50,7 @@ export function skinStem(shape,trunk,{r,roots,foot=.36,flare=.20,ridge=.04,burl=
  trunk.around=max(1,Math.round(TAU*r/BARK_WIDE));
  // the angles of a ring, the same all the way up
  const sorted=[...roots].sort((a,b)=>((a.a%TAU+TAU)%TAU)-((b.a%TAU+TAU)%TAU)).map(q=>({...q,a:(q.a%TAU+TAU)%TAU})),ways=[];
- sorted.forEach((q,i)=>{const before=sorted[(i+n-1)%n].a-(i?0:TAU),after=sorted[(i+1)%n].a+(i===n-1?TAU:0),d=min(.21,min(q.a-before,after-q.a)*.24),l=(before+q.a)/2,h=(q.a+after)/2;if(!i)ways.push(l);ways.push((l+q.a-d)/2,q.a-d,q.a,q.a+d,(h+q.a+d)/2,h);});
+ sorted.forEach((q,i)=>{const before=sorted[(i+n-1)%n].a-(i?0:TAU),after=sorted[(i+1)%n].a+(i===n-1?TAU:0),l=(before+q.a)/2,h=(q.a+after)/2;if(!i)ways.push(l);ways.push(mix(l,q.a,1/3),mix(l,q.a,2/3),q.a,mix(q.a,h,1/3),mix(q.a,h,2/3),h);});
  const body=(a,s)=>{const c=trunk.at(s),y=c.p[1],d=[0,1,2].map(q=>c.n[q]*cos(a)+c.b[q]*sin(a)),w=atan2(d[2],d[0]),low=max(0,y);let out=flare*exp(-low/foot);
   if(y<.9)for(const q of sorted){const e=turn(w,q.a),k=exp(-(e*e)/(q.wide*q.wide*(1+low*5)));out+=q.far*k*exp(-pow(low/q.high,.72));}
   if(y<0)out*=1+min(.10,-y)*1.4;
@@ -91,14 +91,14 @@ export function skinLimb(shape,chain,chains,{bodies,shadeAt,sides=3,order=1}){
  const ring=({s,f,m,w},j)=>Array.from({length:n+1},(_,i)=>{
   const a=i/n*TAU,c=chain.at(s),d=[0,1,2].map(k=>c.n[k]*cos(a)+c.b[k]*sin(a)),tube=add(c.p,d,c.r*f);let p=tube,normal;
   if(m<1){const e=[0,1,2].map(k=>E.n[k]*cos(a)+E.b[k]*sin(a)),t=unit(add(e,out,-dot(e,out))),along=dot(t,Q.t);p=between(add(E.p,t,r*f*mix(1,rise,along*along)),tube,m);}
-  if(j<2){const z=onParent(p),v=unit(add(add(p,z.c.p,-1),z.c.t,-dot(add(p,z.c.p,-1),z.c.t))),deep=j?.997:(parent.sunk??.93)*.90;p=parent.body?between(z.c.p,parent.body(angleOn(p,z.c),parent.near(p).s),deep):add(z.c.p,v,z.r*deep);normal=v;}
+  if(j<2){const z=onParent(p),v=unit(add(add(p,z.c.p,-1),z.c.t,-dot(add(p,z.c.p,-1),z.c.t))),deep=j?.997:min(parent.level?.60:.74,mix(.34,.80,smooth(.03,.16,z.r)));p=parent.body?between(z.c.p,parent.body(angleOn(p,z.c),parent.near(p).s),deep):add(z.c.p,v,z.r*deep);normal=v;}
   else if(j<5){for(let k=0;k<7;k++){const g=slope(bodies,p),h=field(bodies,p);if(abs(h)<.0006)break;p=add(p,g,-h*.92);}normal=slope(bodies,p);}
   else normal=d;
   const A=w<1?onParent(p):null;return {p,n:normal,u:bark(a),v:(chain.start+s*chain.fine)/BARK_HIGH,uA:A?A.u:undefined,vA:A?A.v:undefined,w,r:c.r,shade:shadeAt(p,normal)};});
  // from there to its tip: a ring for every fourteen degrees it bends, and one at least every two feet
  const rest=[],from=plan[4].s,sum=[0],N=60,thin=r<.05,far=thin?1.0:.62,sharp=thin?.42:.25;for(let k=1;k<=N;k++){const a=chain.at(mix(from,L,(k-1)/N)).t,b=chain.at(mix(from,L,k/N)).t,turn=Math.acos(clamp(dot(a,b),-1,1));sum.push(sum[k-1]+(L-from)/N/far+turn/sharp);}
  const pieces=clamp(Math.ceil(sum[N]/4-.30),1,7);let at=0;for(let k=1;k<=pieces*4;k++){const want=sum[N]*k/(pieces*4);while(at<N-1&&sum[at+1]<want)at++;const f=clamp((want-sum[at])/((sum[at+1]-sum[at])||1));rest.push({s:k===pieces*4?L:mix(from,L,(at+f)/N),f:1,m:1,w:1});}
- const tag={order,limb:true,main:chain.R[0]>=(shape.limb??.030),piece:chain.piece},rings=[...plan,...rest].map(ring);
+ const tag={order,limb:true,rank:chain.R[0]>=(shape.bole??.060)?0:chain.R[0]>=(shape.limb??.030)?1:2,piece:chain.piece},rings=[...plan,...rest].map(ring);
  // where stem and limb run close together their common skin bulges: no ring may be wider than the one before it
  {let last=1e9;[...plan,...rest].forEach((q,j)=>{if(j<2)return;const c=chain.at(q.s);let m=0;for(let i=0;i<n;i++){const v=add(rings[j][i].p,c.p,-1),t=dot(v,c.t);m+=len(...add(v,c.t,-t));}m/=n;if(m>last){const k=last/m;for(const e of rings[j]){const v=add(e.p,c.p,-1),t=dot(v,c.t),out=add(v,c.t,-t);e.p=add(add(c.p,c.t,t),out,k);}m=last;}last=m*.998;});}
  chain.free=max(chain.free??0,plan[2].s+.03);lay(shape,rings,{tag});

@@ -3,6 +3,13 @@ import {plainsPlacements} from './fixed-layouts.js';
 import {createPlainsRiver} from './plains-river.js';
 import {createPlainsLeafDrift} from './plains-leaf-drift.js';
 import {sceneryFeatureEnabled} from './v03/scenery-diagnostics.js';
+import {landIsNew} from './v03/look/sky-old.js';
+
+// The new land has a stream of its own (0.4, 2026-12-30, look/water-part.js): of the old one nothing is made. back() makes it after all, when a device cannot build the new one or the player wants the land as it was.
+function riverLater(world){
+ let made=null,gone=false;
+ return {get mesh(){return made?.mesh??null;},back(){if(!made&&!gone)made=createPlainsRiver(world);return made;},setPlayer(...at){made?.setPlayer(...at);},tick(seconds){made?.tick(seconds);},dispose(){gone=true;made?.dispose();}};
+}
 
 // Authored route signage and a single-pass flowing river. This owns every
 // resource it creates and is disposed before a new map is made visible.
@@ -10,7 +17,7 @@ export function configurePlainsDecor(world){
  world.plainsDecor?.dispose();world.plainsDecor=null;
  if(!world.plains)return;
  const meshes=[],materials=[],textures=[],scene=world.scene;
- const river=createPlainsRiver(world);meshes.push(river.mesh);
+ const river=landIsNew(world)?riverLater(world):createPlainsRiver(world);if(river.mesh)meshes.push(river.mesh);
  const label=(name,lines,x,z,y,width,height)=>{
   const texture=new DynamicTexture(name,{width:512,height:256},scene,false);textures.push(texture);
   const ctx=texture.getContext();ctx.fillStyle='#4b3c27';ctx.fillRect(0,0,512,256);ctx.strokeStyle='#bba87b';ctx.lineWidth=9;ctx.strokeRect(10,10,492,236);

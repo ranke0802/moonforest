@@ -2,7 +2,9 @@
 // that the game draws near by. Writes far-shade, far-line, far-way (raw grey pages); far.py puts them into public/assets/look-r1/far.webp. Run after bake.mjs, whenever shapes or cells change.
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
 import {BARK_CELL,CARD,CELLS,PATCH,POINT,ACROSS,ALONG,fromOctahedron,octahedron} from '../../src/v03/look/trees-grow.js';
-import {fromHalf,readLibrary} from '../../src/v03/look/trees-library.js';import {SIDES,UNDER,farLayout} from '../../src/v03/look/trees-far.js';
+import {fromHalf,readLibrary} from '../../src/v03/look/trees-library.js';
+// (FAR_LAYOUT: another copy of trees-far.js, while new sizes are tried)
+const {SIDES,UNDER,farLayout}=await import(process.env.FAR_LAYOUT??'../../src/v03/look/trees-far.js');
 const H=path.dirname(fileURLToPath(import.meta.url)),[cellsAt,out,trees=path.join(H,'../../public/assets/look-r1/trees.bin')]=process.argv.slice(2),library=await readLibrary(fs.readFileSync(trees)),layout=farLayout(library.shapes),t0=Date.now();
 const SS=4,N=256,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 // every cell with its smaller copies
@@ -20,7 +22,7 @@ library.shapes.forEach((s,number)=>{const L=layout.list[number];if(!L)return;
    const facing=look[0]*v[0]+look[2]*v[2],back=turn>.5&&!kept?smooth(-.58,-.22,facing):1;if(back<.02)continue;const f=facing<0&&!hangs?(turn>.5&&!kept?0:-1):1;let n=[0,1,2].map(q=>mix(look[q]*f,v[q],turn));const nl=Math.hypot(...n)||1;n=n.map(q=>q/nl);
    let R=[g[1]*n[2]-g[2]*n[1],g[2]*n[0]-g[0]*n[2],g[0]*n[1]-g[1]*n[0]];const rl=Math.hypot(...R)||1;R=R.map(q=>q/rl);const u=turn<.3||kept?g:[n[1]*R[2]-n[2]*R[1],n[2]*R[0]-n[0]*R[2],n[0]*R[1]-n[1]*R[0]],e=cards[o+3]*back,ax=hangs?.86:kept?1:.84+.34*(num*7.3%1),bx=kept?1:1.12-.28*(num*13.7%1),list=cells[layer],lod=Math.log2(Math.max(1,N/(2*e*k))),curve=kept?.34:.62;
    const P=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>{const off=[0,1,2].map(q=>R[q]*x*ax+u[q]*y*bx);return [put([0,1,2].map(q=>p[q]+off[q]*e)),[(x+1)/2,(y+1)/2,...[0,1,2].map(q=>sky[q]+off[q]*curve+big[q]*.35)]];});
-   const paint=i=>{read(list,V[0],V[1],lod);if(Q[3]<.5)return false;kind[i]=1;own[i]=(mix(.46,1,vis)+((Q[0]-.54)*.42+(Q[1]-.5)*.20+(num-.5)*.05)/.75)/1.62;nx[i]=V[2];ny[i]=V[3];nz[i]=V[4];return true;};
+   const paint=i=>{read(list,V[0],V[1],lod);if(Q[3]<.5)return false;kind[i]=1;own[i]=(mix(.46,1,vis)+((Q[0]-.54)*.42+(Q[1]-.5)*.20+(num-.5)*.05+(s.kind==='fir'&&kept&&!hangs?(V[1]*2-1)*.46-.20:0))/.75)/1.62;nx[i]=V[2];ny[i]=V[3];nz[i]=V[4];return true;};
    tri(P[0][0],P[1][0],P[2][0],P[0][1],P[1][1],P[2][1],paint);tri(P[0][0],P[2][0],P[3][0],P[0][1],P[2][1],P[3][1],paint);}
   const bark=cells[BARK_CELL[s.bark]],leaves=cells[CELLS.indexOf('leaves')];
   for(let q=0;q<wood.length;q+=PATCH){const at=(i,j)=>{const o=q+(j*(ACROSS+1)+i)*POINT,n=fromOctahedron(wood[o+4],wood[o+5]);return [put([wood[o],wood[o+1],wood[o+2]]),[wood[o+6],wood[o+7],n[0],n[1],n[2],wood[o+3]]];};
@@ -30,6 +32,8 @@ library.shapes.forEach((s,number)=>{const L=layout.list[number];if(!L)return;
   const far=5*SS,inside=distance(kind,w,h,true,far),outside=distance(kind,w,h,false,far),[X,Y]=L.at[side],n=new Float32Array(L.wide*L.tall*3),full=new Uint8Array(L.wide*L.tall),tone=new Float32Array(L.wide*L.tall);
   for(let y=0;y<L.tall;y++)for(let x=0;x<L.wide;x++){let d=0,leaf=0,stem=0,sl=0,sw=0,a0=0,b0=0,c0=0;for(let j=0;j<SS;j++)for(let i=0;i<SS;i++){const e=(y*SS+j)*w+x*SS+i;d+=inside[e]-outside[e];if(kind[e]===1){leaf++;sl+=own[e];}else if(kind[e]===2){stem++;sw+=own[e];}if(kind[e]){a0+=nx[e];b0+=ny[e];c0+=nz[e];}}
    const o=y*L.wide+x;line[(Y+y)*W+X+x]=Math.round(clamp(.5+d/(SS*SS)/SS/5)*255);if(leaf+stem){full[o]=1;tone[o]=leaf>=stem?.5+.5*clamp(sl/leaf,.02,1):.5*(1-clamp(sw/stem,.02,1));const l=Math.hypot(a0,b0,c0)||1;n[o*3]=a0/l;n[o*3+1]=b0/l;n[o*3+2]=c0/l;}}
+  // a texel of wood all alone among leaves is a dark speck, no limb: it takes the tone of the leaves round it
+  {const was=tone.slice();for(let y=1;y<L.tall-1;y++)for(let x=1;x<L.wide-1;x++){const o=y*L.wide+x;if(!full[o]||was[o]>=.5)continue;let wood=0,leaves=0,t=0;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){if(!i&&!j)continue;const e=o+j*L.wide+i;if(!full[e])continue;if(was[e]<.5)wood++;else{leaves++;t+=was[e];}}if(wood<=2&&leaves>=4)tone[o]=Math.max(.5,t/leaves*.94);}}
   // what is empty takes the nearest colour, so that nothing dark or foreign comes in at the edge
   for(let round=0;round<6;round++){const was=full.slice();for(let y=0;y<L.tall;y++)for(let x=0;x<L.wide;x++){const o=y*L.wide+x;if(was[o])continue;let c=0,t=0,p=0,q=0,z=0;for(const [i,j] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[-1,1],[1,-1]]){const xx=x+i,yy=y+j;if(xx<0||yy<0||xx>=L.wide||yy>=L.tall)continue;const e=yy*L.wide+xx;if(!was[e])continue;c++;t+=tone[e];p+=n[e*3];q+=n[e*3+1];z+=n[e*3+2];}if(c){full[o]=1;tone[o]=t/c;n[o*3]=p/c;n[o*3+1]=q/c;n[o*3+2]=z/c;}}}
   for(let y=0;y<L.tall;y++)for(let x=0;x<L.wide;x++)shade[(Y+y)*W+X+x]=Math.round((full[y*L.wide+x]?tone[y*L.wide+x]:.75)*255);

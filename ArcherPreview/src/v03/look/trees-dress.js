@@ -5,8 +5,12 @@ import {DRESSES,TONES,BARKS} from './trees-glsl.js';
 import {PALETTE as T} from './trees-palette.js';
 export const DRESS=Object.freeze(['oak','lime','birch','beech','young','fir','cherry','bush','fern','sick','litter','spare']);
 export const DRESS_AT=Object.freeze(Object.fromEntries(DRESS.map((n,i)=>[n,i])));
-// Trunks: grooves and shade, the bark itself, where the sun lies on it. The same order as the bark cells (trees-grow.js CELLS).
-const B=[['#40342a','#6f5a42','#a48a63'],['#443d34','#78694f','#a99775'],['#5d5b55','#b3aea0','#ece6d8'],['#3b2d24','#6b4d35','#9c7650'],['#45382f','#6b574a','#9a8675'],['#413b34','#756a5a','#a89c86'],['#4d4c45','#86847a','#bdb9aa']];
+// Bark, five tones each, laid out after photographs of stems (Wikimedia Commons, looked at only): the ground of a furrow · turned away from the sun (cool) · the bark itself · where the sun lies on it (warm) ·
+// what is of another colour in it: the ochre lenses of a cherry, the red-brown under a spruce's shingles, the lichen of a beech. The same order as BARK_NAMES (trees-grow.js).
+export const BARK_TONES=5;
+const B=[['#2b241d','#574c40','#7f6f58','#b3a07c','#8d8a6c'],['#39322a','#5e564a','#83745e','#b3a07f','#8c8a70'],['#34322f','#9a9b99','#cfccc0','#f3efe2','#3a3733'],['#30241f','#574c48','#80716a','#aa9a8c','#9a5638'],['#2b2422','#565250','#7f776f','#b0a698','#a5744c'],['#322d28','#66605a','#8b8172','#bcb09a','#8c8a74'],['#4b4b45','#6f7069','#96948a','#c4c0b0','#c9c9b6'],
+ // what grows on every bark, whatever its kind: moss in four tones, and the earth at its foot
+ ['#2c2d17','#474923','#666633','#8a8547','#5d4c39']];
 // From the screen back to linear light, undoing lkShow() at the morning's exposure 1.17 and contrast 1.08.
 export function unshow(d){let g=d;for(let i=0;i<6;i++)g-=(g*.92+g*g*(3-2*g)*.08-d)/(.92+.48*g*(1-g));return Math.pow(Math.max(0,g),2.2)/1.17;}
 const linear=hex=>[1,3,5].map(i=>unshow(parseInt(hex.slice(i,i+2),16)/255));
@@ -20,5 +24,5 @@ export function dressForHour(tones,barks,season,sun,sky,bloom=false){
  const a=PAINT[season]??PAINT.summer,cherry=DRESS_AT.cherry,s=[sun.r,sun.g,sun.b],k=[sky.r,sky.g,sky.b];
  for(let i=0;i<3;i++){const day=MORNING.sun[i]+MORNING.sky[i];share[i]=k[i]/MORNING.sky[i];share[3+i]=(s[i]*.62+k[i])/(MORNING.sun[i]*.62+MORNING.sky[i]);share[6+i]=(s[i]+k[i])/day;}
  for(let d=0;d<DRESSES;d++)for(let t=0;t<TONES;t++)for(let i=0;i<3;i++){const o=(d*TONES+t)*3+i,p=d===cherry&&bloom?PAINT.spring[o]:d===cherry&&season==='spring'?PAINT.summer[o]:a[o];tones[o]=p*(t<2?share[i]:t===2?share[3+i]:t===3?share[6+i]:.25*share[6+i]+.75*Math.min(1.35,s[i]/MORNING.sun[i]));}
- for(let w=0;w<BARKS;w++)for(let t=0;t<3;t++)for(let i=0;i<3;i++)barks[(w*3+t)*3+i]=WOOD[w][t][i]*(t===0?share[i]:t===1?(share[i]+share[3+i])*.5:share[6+i]);
+ for(let w=0;w<=BARKS;w++)for(let t=0;t<BARK_TONES;t++)for(let i=0;i<3;i++)barks[(w*BARK_TONES+t)*3+i]=WOOD[w][t][i]*(t<2?share[i]:t===3?share[6+i]:(share[i]+share[3+i])*.5);
 }

@@ -47,7 +47,7 @@ void lgBlade(int i,int corner,vec3 tile){
  // --- how tall: lush in the hollows, low on the crests, trodden down at the road, high round posts and stones where no foot comes
  vec2 mass=lgMass(.47,nA.x,nB.x,nB.y,worn,crown,damp);
  float low=mix(1.,.66,worn*worn)*mix(1.,.72,smoothstep(.30,.80,br.x)),tall=h*mix(.82,1.24,lush)*(1.+.22*damp)*(1.-.20*crown)*(1.+.40*exp(-(foot-.16)*(foot-.16)*22.));
- tall*=kind>2.5?mix(2.3,1.,clover):low;float wide=mix(1.,sqrt(low),.7)*(stalk?1.:max(1.,min(d,lgThin.y)/lgThin.x));
+ tall*=kind>2.5?mix(2.3,1.,clover):low;float wide=mix(1.,sqrt(low),.7)*(stalk?1.:max(1.,min(d,lgThin.y)*.90/lgThin.x));
  // the very last of them, a hundred metres off and a few pixels high, sink into the ground they have the colour of
  tall*=1.-smoothstep(lgThin.z*.62,lgThin.z,d);
  vec4 stand=lgStand(at);vec3 root=vec3(at.x,stand.x-.020,at.y);
@@ -74,12 +74,12 @@ void lgBlade(int i,int corner,vec3 tile){
  // --- colour: broad planes. All blades of a place have the ground's own colour; dark at the foot, light at the tip, one side of a blade in a half-shade. What it stands in - sun, shade of a crown - is its foot's. Farther off light
  // and dark come nearer to each other, but they close about the same middle: a piece of meadow has one tone at sixty metres and at six (LG_TONE, LG_WARM: what the ground there is painted with).
  float calm=smoothstep(4.,46.,d),sun_=lkSunOnGround(root+vec3(0.,.03,0.),-1.);
- vec3 n=normalize(vec3(stand.y+lean.x*.30,1.,stand.z+lean.y*.30));float band=mix(lgBands(dot(normalize(vec3(stand.y,1.,stand.z)),lkToward.xyz)-lkToward.y+.785,.05),lgBands(dot(n,lkToward.xyz)-lkToward.y+.785,.05),.70-.52*calm),turn_=dot(normalize(lean+1e-4),normalize(lkToward.xz));
+ vec3 n=normalize(vec3(stand.y+lean.x*.30,1.,stand.z+lean.y*.30));float band=mix(lgBands(dot(normalize(vec3(stand.y,1.,stand.z)),lkToward.xyz)-lkToward.y+.785,.05),lgBands(dot(n,lkToward.xyz)-lkToward.y+.785,.05),.70-.28*calm),turn_=dot(normalize(lean+1e-4),normalize(lkToward.xz));
  float row=mass.x+tint+(stalk?.10:kind>.5?-.12*clover:.03);vec3 base=lgRow5(0,row+mix(.10*t,LG_WARM,calm*.8))*mass.y;if(stalk&&corner>3)base=mix(base,vec3(.70,.61,.38),.62*own);
  vec3 turf=lkLinear(lgRow5(0,mass.x+LG_WARM)*mass.y)*LG_TONE*mix(1.,lgUnder(d,br.x,lush),lgOn.w),earth=lkLinear(lgRow4(5,.42)*.92),under=mix(turf,earth,lgEarth(br.x,0.));
  // the light along a blade: foot, knee, neck, tip. One that has become a straight triangle has the same on the whole
- float dark=mix(.66,.94,calm),light=mix(mix(1.30,1.10,lkSkyA.w),mix(1.20,1.10,lkSkyA.w),calm),knee=mix(1.02,mix(dark,light,${f(KNEE)})+.06,flat_),along_=corner<2?mix(dark-.06,dark+.06,flat_):corner<4?knee:corner<6?mix(light,mix(knee,light,.586),neck):light;
- float shade_=mix(1.05,along_,lgOn.w),two=1.+(.09*hand*sign(turn_+.001)+.07*turn_)*(1.-calm)*lgOn.y;
+ float dark=mix(.66,.885,calm),light=mix(mix(1.30,1.10,lkSkyA.w),mix(1.135,1.05,lkSkyA.w),calm),knee=mix(1.02,mix(dark,light,${f(KNEE)})+.06,flat_),along_=corner<2?mix(dark-.06,dark+.06,flat_):corner<4?knee:corner<6?mix(light,mix(knee,light,.586),neck):light;
+ float shade_=mix(1.05,along_,lgOn.w),two=1.+(.09*hand*sign(turn_+.001)*(1.-calm)+.07*turn_*(1.-.5*calm))*lgOn.y;
  vec3 stuff=mix(under,lkLinear(base)*shade_*two*mix(1.,.72,exp(-foot*3.)*(1.-t)*lgOn.w),seen);stuff=lgNight(stuff*lgRain(1.));
  float roof=1.-.16*crown*lgOn.w;vec3 c=stuff*(lkSun.rgb*band*sun_*mix(1.,roof,.62)+lkSky(vec3(n.x*.5,1.,n.z*.5))*roof);
  // --- the sun behind it shines through the upper half

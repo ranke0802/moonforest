@@ -788,6 +788,8 @@ export function setupV03(api){
   setStoryChapter(chapter.id);
   // Each chapter's people grow by their own story: only its quests count, on its own ledger (save-slots.js).
   api.beginChapter?.(chapter.id);
+  // nobody is wet from another game, nor from another chapter's rain (look/wet-figures.js)
+  api.world?.look?.begin?.();
   if(!chapter.replay)api.creditQuestExperience?.(recordedQuestIds(save.journey,{[chapter.id]:questSets[chapter.id]}),true,chapter.id===1?source:chapterContent.get(chapter.id));
   screen('play');input.setSuspended(false);api.wake?.();party.anew();story.start({fresh:!resume,key:questKey(chapter.id,chapter.replay),replay:chapter.replay,onComplete:()=>{chapter.markComplete();chapterOver(chapter.id,true);}});
   // A record whose chapter is already told to its end: the way on is offered again.
@@ -1523,7 +1525,8 @@ export function setupV03(api){
   aimTarget(position,nearest,starts=true,reachScale=1){return state.screen==='play'?combatTarget.aim(position,nearest,starts,reachScale):nearest;},
   get aimReach(){return state.screen==='play'?combatTarget.reach:0;},
   // main.js: how much of the player's pace on foot is theirs who walk now (party.js).
-  get footPace(){return state.screen==='play'&&!state.disposed?party.footPace:1;},
+  // And in water it is slower: .85 walking, .75 running knee-deep (look/water-wade.js).
+  get footPace(){if(state.screen!=='play'||state.disposed)return 1;const at=api.getPlayer?.()?.position;return party.footPace*(at?api.world?.wading?.pace(at.x,at.z)??1:1);},
   get chainFoe(){return state.screen==='play'?combatTarget.chainFoe:null;},
   story,
   get pilotMovement(){return state.attract?(api.world?.v03Longsword?swordPilot:pilot).movement:null;},

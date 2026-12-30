@@ -16,6 +16,21 @@ export function faults(shape){
   const carrier=c.lord.at(c.from).r*2,own=q[Math.min(q.length-1,1)].width;if(own>carrier*.97)list.push({piece:c.piece,level:c.level,at:q[0].s,by:own-carrier,what:'thicker than its carrier'});}
  return list;
 }
+/** Where a limb begins outside the skin of what carries it, so that its open end would be seen: [] when every corner of its first ring lies well inside. Measured against the triangles of the carrier, from the axis outwards. */
+export function openEnds(shape){
+ const w=shape.wood[0],own=new Map(),bad=[],at=(p,i,j)=>{const o=p*PATCH+(j*(ACROSS+1)+i)*POINT;return [w[o],w[o+1],w[o+2]];};
+ shape.pieces.forEach((p,i)=>{if(!own.has(p))own.set(p,[]);own.get(p).push(i);});
+ const skin=new Map(),trisOf=chain=>{const key=chain.level===0?-1:chain.piece;if(skin.has(key))return skin.get(key);const t=[];for(const p of own.get(key)??[])for(let j=0;j<ALONG;j++)for(let i=0;i<ACROSS;i++){const a=at(p,i,j),b=at(p,i+1,j),c=at(p,i+1,j+1),d=at(p,i,j+1);if(Math.max(a[1],c[1])<-.9)continue;t.push([a,b,c],[a,c,d]);}skin.set(key,t);return t;};
+ for(const c of (shape.chains??[])){if(!c.lord||c.leaves===undefined||!own.has(c.piece))continue;const tris=trisOf(c.lord),first=own.get(c.piece).slice(0,own.get(c.piece).length);if(!tris.length)continue;
+  const n=first.filter(p=>shape.firsts[p]);
+  // within the skin of its carrier, or (close to a fork) of what carries that one
+  const within=(q,lord)=>{const z=lord.near(q),m=lord.at(z.s),v=[q[0]-m.p[0],q[1]-m.p[1],q[2]-m.p[2]],l=Math.hypot(...v)||1e-9,d=v.map(x=>x/l);
+   for(const [a,b,e] of trisOf(lord)){const e1=b.map((x,k)=>x-a[k]),e2=e.map((x,k)=>x-a[k]),h=[d[1]*e2[2]-d[2]*e2[1],d[2]*e2[0]-d[0]*e2[2],d[0]*e2[1]-d[1]*e2[0]],k=e1[0]*h[0]+e1[1]*h[1]+e1[2]*h[2];if(Math.abs(k)<1e-12)continue;const s=m.p.map((x,t)=>x-a[t]),u=(s[0]*h[0]+s[1]*h[1]+s[2]*h[2])/k;if(u<0||u>1)continue;const g=[s[1]*e1[2]-s[2]*e1[1],s[2]*e1[0]-s[0]*e1[2],s[0]*e1[1]-s[1]*e1[0]],f=(d[0]*g[0]+d[1]*g[1]+d[2]*g[2])/k;if(f<0||u+f>1)continue;if((e2[0]*g[0]+e2[1]*g[1]+e2[2]*g[2])/k>l*1.01)return true;}
+   return false;};
+  let open=0,all=0;for(const p of n)for(let i=0;i<=ACROSS;i++){const q=at(p,i,0);all++;let fine=false;for(let lord=c.lord,k=0;lord&&k<3&&!fine;lord=lord.lord,k++)fine=within(q,lord);if(!fine)open++;}
+  if(open)bad.push({piece:c.piece,level:c.level,open,all});}
+ return bad;
+}
 if(process.argv[1]?.endsWith('widths.mjs')){
  const {STOCK}=await import('../../src/v03/look/trees-stock.js'),{grow}=await import('../../src/v03/look/trees-grow.js'),[,,kind,seed]=process.argv;let worst=0;const c1=v=>v.toFixed(2);
  for(const s of STOCK){if(kind&&s.kind!==kind||seed&&s.seed!==+seed)continue;const g=grow(s.kind,s.seed,s.change);if(!g.chains)continue;let grown=0,limbs=0,most=0;

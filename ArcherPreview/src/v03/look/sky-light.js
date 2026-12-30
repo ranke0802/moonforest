@@ -45,7 +45,7 @@ export function createSkyLight({scene,camera,map}){
   night:0,
  },time={hour:10},weather={kind:'clear',cloud:0,rain:0,fog:0,wet:0,snow:0};
  const u=Object.fromEntries(LOOK_UNIFORMS.map(name=>[name,new Vector4()])),tile=createTile(scene),white=RawTexture.CreateRGBATexture(new Uint8Array([255,255,255,0]),1,1,scene,false,false),worn=new Map(),state={glow:[0,0,0]},E=new Float32Array(12),horizon=[.6,.75,.85],seen=new Int32Array(8),sunPlace=new Vector3(),moonPlace=new Vector3(),given=new Vector3();
- let clock=0,gust=0,drift=0,shade=white,fresh=true,disposed=false,stamp=-1;
+ let clock=0,gust=0,drift=0,shade=white,fresh=true,disposed=false,stamp=-1,year=0,toYear=0;
  // Whether a number has moved by a step since the colours were last worked out. No text is put together for it: this is asked every frame.
  const moved=(i,v)=>{v|=0;if(seen[i]===v)return false;seen[i]=v;return true;};
  // A painted light of the sky on the side the real one comes from, as high as the hour has it.
@@ -78,7 +78,7 @@ export function createSkyLight({scene,camera,map}){
   {const own=map?.sky?.material,hz=own?._colors3?.horizon,gl=own?._vectors3?.skyGlow;edge[0]=hz?.r??fc?.r??.56;edge[1]=hz?.g??fc?.g??.72;edge[2]=hz?.b??fc?.b??.84;edgeGlow[0]=gl?.x??.13;edgeGlow[1]=gl?.y??.085;edgeGlow[2]=gl?.z??.035;
    const brim=brimColour(st?.cloudIntensity??0,night,edge,edgeGlow);for(let i=0;i<3;i++)far[i]+=(brim[i]-far[i])*.6*cloud;const m=.2126*far[0]+.7152*far[1]+.0722*far[2],k=.45*cloud*(1-night*.6);for(let i=0;i<3;i++)far[i]+=(m-far[i])*k;
    u.lkBrim.set(brim[0],brim[1],brim[2],.34*rain+.8*fog+.38*dawn*(1-rain));}
-  u.lkFar.set(far[0]*(1-.10*warm),far[1]*(1-.04*warm),far[2]*(1+.05*warm),.0019+.0019*dawn+.0085*fog+.0027*rain+.0006*cloud);
+  u.lkFar.set(far[0]*(1-.10*warm),far[1]*(1-.04*warm),far[2]*(1+.05*warm),.0019+.0019*dawn+.0085*fog+.0036*rain+.0006*cloud);
   u.lkGlow.set(far[0]+(light[0]*.95-far[0])*.42*(1-cloud)*(1-night),far[1]+(light[1]*1.12-far[1])*.32*(1-cloud)*(1-night),far[2]+(light[2]*1.1-far[2])*.22*(1-cloud)*(1-night),.034-.014*fog-.008*rain);
   u.lkSkyX.w=rain;u.lkSkyY.w=fog;
   u.lkAirAt.z=.90+.07*fog;u.lkAirAt.y=6;u.lkAirAt.w=sun.low;
@@ -103,6 +103,8 @@ export function createSkyLight({scene,camera,map}){
   const t=st?.sunTint;let turned=fresh||stamp!==options.stamp();if(t){if(moved(0,t[0]*400))turned=true;if(moved(1,t[1]*400))turned=true;if(moved(2,t[2]*400))turned=true;}
   if(moved(3,weather.cloud*50))turned=true;if(moved(4,weather.rain*50))turned=true;if(moved(5,weather.fog*50))turned=true;if(moved(6,weather.wet*20))turned=true;if(moved(7,time.hour*20))turned=true;
   if(turned){fresh=false;stamp=options.stamp();colours(st);}
+  // the painted wood turns with the year (sky-far.js), as slowly as the trees near by do
+  if(year!==toYear){const step=dt*.8;year=Math.abs(toYear-year)<=step?toYear:year+(toYear<year?-step:step);}u.lkSkyZ.w=year;
   // The painted sun and moon (sky.js) stand on the side the light and the shadows come from, as high as the hour has them: until now they were on the other side of the sky than their shadows (seen 2026-12-30).
   const sky=map?.sky?.material;if(sky&&st?.active&&map.mapId!=='witch-cave'&&options.lookOn()){hang(sky,'sunDirection',st.sunDir,sunPlace);hang(sky,'moonDirection',st.moonDir,moonPlace);}
   // one wind
@@ -118,6 +120,8 @@ export function createSkyLight({scene,camera,map}){
   // A ShaderMaterial made with uniforms:[…,...light.names], samplers:[…,...light.samplers] and light.glsl in its text gets all of it at every drawing.
   wear(material){if(worn.has(material))return material;const o=material.onBindObservable.add(()=>{const effect=material.getEffect();if(effect)bind(effect);});worn.set(material,o);material.onDisposeObservable?.addOnce(()=>worn.delete(material));return material;},
   bind,
+  // spring -1, summer 0, autumn 1. at once: a new map, nobody saw it before.
+  season(name,at=false){toYear=name==='spring'?-1:name==='autumn'?1:0;if(at)year=toYear;},
   // While the look is taken off, its programs are still those of the scenery: exposure 0 leaves their new light out, and both pictures stay named. A sampler without its own picture reads whatever lies in its place,
   // and where that is a shadow map the graphics chip refuses the whole drawing (fences and carts were gone in "지금 게임", 2026-12-30).
   resting:{bind(effect){if(effect._lookFrame!==-1){effect._lookFrame=-1;effect.setFloat4('lkOut',0,0,0,0);}effect.setTexture('lkTile',tile);effect.setTexture('lkShade',white);}},

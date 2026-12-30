@@ -45,6 +45,13 @@ test('the season turns while one stands on the map: every part is told once and 
  const parts=[{name:'grass',create(ctx){made.push(ctx.season);return {season:name=>told.push(name),dispose(){}};}},{name:'stones',create:()=>({dispose(){}})}],look=createLook({scene,engine,camera,map,parts,season:()=>season});
  look.mapChanged();look.update(1.1);assert.deepEqual(told,[]);season='autumn';for(let i=0;i<4;i++)look.update(.6);assert.deepEqual(told,['autumn']);assert.equal(look.ctx.season,'autumn');assert.deepEqual(made,['summer']);look.dispose();disposeLook();engine.dispose();
 });
+test('what is kept from map to map goes when a map comes that wears none of it, and with the look',()=>{
+ setupLook({store:store(),search:''});const {engine,scene,camera,map}=world();let gone=0;
+ const parts=[{name:'trees',maps:['great-plains','village'],create:()=>({show(){},dispose(){}}),drop:()=>gone++}],look=createLook({scene,engine,camera,map,parts});
+ look.mapChanged();map.mapId='village';look.mapChanged();setLook(false);setLook(true);assert.equal(gone,0,'still worn');
+ map.mapId='witch-cave';look.mapChanged();assert.equal(gone,1);map.mapId='village';look.mapChanged();assert.equal(gone,1);
+ setLook(false);map.mapId='great-plains';look.mapChanged();assert.equal(gone,2,'the look is off and a new map stands: nobody wears it');look.dispose();assert.equal(gone,3);disposeLook();engine.dispose();
+});
 test('the moon comes down in the cave where its three cones stood, and gives them back',()=>{
  for(const [k,shaft] of SHAFTS.entries()){const [,,,above,below]=shaft,rows=sheetsOf(shaft,k),[lx,,lz,lw]=rows[0],[hx,,hz,hw]=rows[0].slice(4);assert.equal(rows.length,5);assert.ok(Math.abs(lw-below/2)<1e-9&&Math.abs(hw-above/2)<1e-9);
   for(const r of rows.slice(1)){assert.ok(Math.hypot(r[0]-lx,r[2]-lz)+r[3]<=below/2*1.15,'a sheet stands outside its shaft below');assert.ok(Math.hypot(r[4]-hx,r[6]-hz)+r[7]<=above/2*1.15,'and above');}}
