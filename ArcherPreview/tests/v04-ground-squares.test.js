@@ -14,6 +14,7 @@ import {laneCounts,setDrawLane} from '../src/draw-lane.js';
 import {compareFrames} from './helpers/gl-ledger.js';
 import {createYard} from './helpers/ledger-village.js';
 import {prepareShadowFade} from '../src/village-shadow-fade.js';
+import {strip} from '../src/v03/look/kept-strip.js';
 
 const MAPS=[['plains',createGreatPlainsV03Terrain(),310],['village',createVillageTerrain(),105],['forest',createMonsterForestTerrain(),105]];
 let seed=11;const some=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
@@ -23,10 +24,11 @@ function lens(terrain,i){
  return [new Vector3(x+Math.cos(a)*Math.sin(beta)*far,h+Math.cos(beta)*far,z+Math.sin(a)*Math.sin(beta)*far),new Vector3(x,h,z),i%2?810/1463:1755/810];
 }
 const seenWith=([eye,target,aspect])=>Matrix.LookAtRH(eye,target,Vector3.Up()).multiply(Matrix.PerspectiveFovRH(.8,aspect,.1,900,false)).m;
-/** For every triangle: do all three corners lie beyond one and the same side of what is seen? */
-function beyond(list,points,m){
+/** For every triangle: do all three corners lie beyond one and the same side of what is seen? left, right: of the picture's width only this share. */
+function beyond(list,points,m,left=0,right=1){
+ const wide=[2*left-1,1-2*right];
  const n=points.length/3,code=new Uint8Array(n);
- for(let i=0,p=0;i<n;i++,p+=3){const x=points[p],y=points[p+1],z=points[p+2],w=x*m[3]+y*m[7]+z*m[11]+m[15];let c=0;for(let k=0;k<3;k++){const v=x*m[k]+y*m[4+k]+z*m[8+k]+m[12+k];if(v<-w)c|=1<<k*2;if(v>w)c|=2<<k*2;}code[i]=c;}
+ for(let i=0,p=0;i<n;i++,p+=3){const x=points[p],y=points[p+1],z=points[p+2],w=x*m[3]+y*m[7]+z*m[11]+m[15];let c=0;for(let k=0;k<3;k++){const v=x*m[k]+y*m[4+k]+z*m[8+k]+m[12+k];if(v<(k?-w:wide[0]*w))c|=1<<k*2;if(v>(k?w:-wide[1]*w))c|=2<<k*2;}code[i]=c;}
  const out=new Uint8Array(list.length/3);for(let t=0;t<out.length;t++)out[t]=(code[list[t*3]]&code[list[t*3+1]]&code[list[t*3+2]])?1:0;return out;
 }
 
@@ -52,12 +54,29 @@ test('on three maps, with lenses of every kind: what is left out nobody can see,
  }finally{scene.dispose();engine.dispose();}
 });
 
+test('one strip of the kept land: of the ground only what lies in it, and nothing of that is left out',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ try{
+  const [,terrain,border]=MAPS[0],mesh=createTerrainGround(scene,terrain,{borderExtension:border}),{squares}=mesh[RUNS],points=mesh.getVerticesData('position'),list=squares.list();let whole=0,parts=0;
+  for(let i=0;i<24;i++){
+   const m=seenWith(lens(terrain,i));squares.look(m);const all=squares.drawn;whole+=all;const n=i%3?3:2,cuts=Array.from({length:n+1},(_,k)=>k/n);
+   for(let k=0;k<n;k++){
+    assert.equal(squares.look(m,cuts[k],cuts[k+1]),true,'another strip is another choice');assert.equal(squares.look(m,cuts[k],cuts[k+1]),false);parts+=squares.drawn;assert.ok(squares.drawn<=all+1600);const out=beyond(list,points,m,cuts[k],cuts[k+1]),{runs,from,to}=squares,drawn=new Uint8Array(out.length);
+    for(let r=0;r<runs;r++)drawn.fill(1,from[r]/3,to[r]/3);for(let t=0;t<out.length;t++)if(!out[t]&&!drawn[t])assert.fail(`lens ${i}, strip ${k} of ${n}: triangle ${t} may be seen and is not drawn`);
+   }
+  }
+  assert.ok(parts<whole*1.9,`all strips together ${Math.round(parts/24)}, the whole ${Math.round(whole/24)}`);mesh.dispose();
+ }finally{scene.dispose();engine.dispose();}
+});
+
 test('in the picture: only the runs, in one draw where the browser knows how; whole when switched off or when the list on the chip is not ours',async()=>{
  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;setDrawLane(false);
  try{
   const camera=new ArcRotateCamera('c',1,1.4,6,new Vector3(0,3,0),scene);camera.fov=.8;const mesh=createTerrainGround(scene,MAPS[1][1],{borderExtension:105}),{squares}=mesh[RUNS],total=mesh.getTotalIndices();mesh.material=new StandardMaterial('g',scene);mesh.freezeWorldMatrix();await mesh.material.forceCompilationAsync(mesh);
   const seen=[],rows=Array.from(mesh.getIndices().slice(0,12));engine.drawElementsType=(mode,from,count)=>seen.push([from,count]);const picture=()=>{seen.length=0;scene.render();return seen.reduce((n,s)=>n+s[1],0);};
   scene.render();assert.equal(picture(),squares.drawn*3);assert.equal(seen.length,squares.runs);assert.ok(squares.drawn>1000&&squares.drawn*3<total/3,'drawn '+squares.drawn);const first=squares.drawn;camera.alpha+=2;picture();assert.notEqual(squares.drawn,first,'the lens has turned');
+  // while a strip is drawn only what lies in it; afterwards all of it again
+  const wide=picture();strip.from=.7;strip.to=1;try{assert.ok(picture()<wide*.8);}finally{strip.from=0;strip.to=1;}assert.equal(picture(),wide);
   // looking up at the sky from above everything: nothing of it, and no draw at all
   camera.setPosition(new Vector3(0,60,0));camera.setTarget(new Vector3(0,90,1));assert.equal(picture(),0);assert.equal(seen.length,0);camera.setTarget(new Vector3(0,3,0));camera.setPosition(new Vector3(5,5,2));
   setFast('squares',false);assert.equal(picture(),total);assert.equal(seen.length,1);setFast('squares',true);assert.ok(picture()<total/3);

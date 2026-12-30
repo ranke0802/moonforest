@@ -2,6 +2,7 @@
 // tinted by trees-place.js, so that no two alike stand side by side.
 import {BARK_NAMES,grow} from './trees-grow.js';
 import {DRESS_AT} from './trees-dress.js';
+import {inBlocks} from './trees-blocks.js';
 const rows=(kind,...list)=>list.map(([seed,change])=>Object.freeze({kind,seed,change}));
 export const STOCK=Object.freeze([
  // the dome · low and very wide · taller · leaning
@@ -21,5 +22,5 @@ export const STOCK=Object.freeze([
 ]);
 export function growStock({kind,seed,change}){
  const s=grow(kind,seed,change);return {kind,name:kind+'-'+seed,dress:DRESS_AT[s.dress],bark:BARK_NAMES.indexOf(s.bark),height:+s.height.toFixed(3),trunk:+s.trunk.toFixed(3),top:+s.top.toFixed(3),reach:+s.reach.toFixed(3),low:+s.low.toFixed(3),
-  clumps:s.clumps.map(c=>c.map(v=>+v.toFixed(2))),cards:s.cards,twigs:s.twigs,wood:s.wood,grown:s};
+  clumps:s.clumps.map(c=>c.map(v=>+v.toFixed(2))),...inBlocks(s),grown:s};
 }

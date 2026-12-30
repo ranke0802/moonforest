@@ -30,6 +30,7 @@ import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import {WALK,createWalk} from './kept-walk.js';
 import {strip} from './kept-strip.js';
+import {marked,somebodys} from './kept-whose.js';
 
 export const KEPT=Object.freeze({every:.042,most:1/2,calm:6,still:30,samples:4,
  // a storm bends the grass before the lens by some points in a picture: then the land is drawn for every second one. (gust: sky-light.js, 0..1)
@@ -73,7 +74,13 @@ const drawnBy=part=>part._renderingMesh??part._mesh;
 export function proven(bytes,n=16){for(let i=0;i<n*n;i++){const left=i%n<n/2,g=bytes[i*4+1],b=bytes[i*4+2];if(bytes[i*4]>8||(left?g<247||b>8:b<247||g>8))return false;}return true;}
 // Houses, fences and carts mark their points (village-toon.js, bit 4), and the ink of each goes only where none of the others is marked. The marks are not handed over with colour and depth. So all of them are land,
 // also one that has only just come to a stand; while one moves (a cart that rolls), everything is drawn as ever.
+// A shader of its own can put a thing somewhere else than its matrix says: the fur and the brooch of her cape lie in the middle of the map and are carried to her by numbers, a drop turns on its spot. Nothing of the mesh tells of it, so whatever paints itself
+// is drawn in every picture, but for the land's own (grass, trees, stones, the bank; the rock of the cave, the hall) and a hull, which goes with its matrix.
+const LAND_PAINTS=/^(look|cave-new|v04-hall)-/,byNumbers=mesh=>{const m=mesh.material;return m?.getClassName?.()==='ShaderMaterial'&&!LAND_PAINTS.test(m.name)&&mesh.metadata?.moonforestOutline!==true&&!inked(m)&&!behind(mesh);};
+const behind=mesh=>mesh.alphaIndex<=KEPT.behind&&mesh.material?.disableDepthWrite===true;
 const INKED=4,inked=material=>{const s=material?.stencil;return !!s&&s.enabled===true&&(s.funcRef&INKED)!==0;};
+/** What is never land, however still it stands: whoever has bones or another shape in every picture, turns to the lens, is moved by the numbers of its own paint, or is somebody's (kept-whose.js; not what has the houses' ink: a cart, which is land with them until it rolls). */
+export const neverLand=mesh=>!!(mesh.skeleton||mesh.morphTargetManager||mesh.billboardMode||mesh.metadata?.moonforestEffect||mesh.getVertexBuffer?.(VertexBuffer.PositionKind)?.isUpdatable?.()||byNumbers(mesh)||!inked(mesh.material)&&somebodys(mesh));
 // Does this picture have its samples, depth and stencil in the form that can be handed over (sky-final.js: the picture before the last pass)?
 const lends=target=>!!target&&target._generateDepthBuffer===true&&target._generateStencilBuffer===true&&!target._depthStencilTexture&&!!target._framebuffer&&!target.isMulti&&!target.isCube&&target.texture?.type===Constants.TEXTURETYPE_UNSIGNED_BYTE&&target.texture.format===Constants.TEXTUREFORMAT_RGBA;
 
@@ -119,8 +126,10 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
 
  // ---- what belongs to the land
  // Whatever has no bones and no shape that is written anew, as long as it stays where it was first seen; once it has moved, only when it has stood for STILL pictures. Everything else is drawn in every picture.
- // stir: in how many pictures more its instances have moved or were sent anew than not. x, y, z: where somebody with bones stood when the land was drawn last, px.. in the last picture.
- function noteOf(mesh){let n=notes.get(mesh);if(n===undefined)notes.set(mesh,n={id:++number,seen:-1,still:S.still,moved:false,m:new Float32Array(16),many:-2,sent:0,stir:0,laid:-1,x:0,y:0,z:0,px:0,py:0,pz:0,ring:undefined,never:!!(mesh.skeleton||mesh.morphTargetManager||mesh.billboardMode||mesh.metadata?.moonforestEffect||mesh.getVertexBuffer?.(VertexBuffer.PositionKind)?.isUpdatable?.())});return n;}
+ // stir: in how many pictures more its instances have moved or were sent anew than not. listed: grass, trees, stones: what is sent there is another choice of what stands, nothing that moves. since: the picture in which it became land. x, y, z: where somebody with bones stood when the land was drawn last, px.. in the last picture.
+ function noteOf(mesh){let n=notes.get(mesh);if(n===undefined)notes.set(mesh,n={id:++number,seen:-1,still:S.still,moved:false,m:new Float32Array(16),many:-2,sent:0,stir:0,laid:-1,x:0,y:0,z:0,px:0,py:0,pz:0,ring:undefined,since:0,last:-9,listed:mesh.name.startsWith('look-'),never:false,up:-2,paint:-2,mark:false});return n;}
+ // Is it never land? Asked when it is first seen, and again when it hangs on something else (also farther up), is painted anew or marked as a figure's.
+ function ask(mesh,n){let up=0;for(let p=mesh.parent;p;p=p.parent)up=(up*31+p.uniqueId*2+(marked(p)?1:0))%1e9;const paint=mesh.material?.uniqueId??-1,mark=marked(mesh);if(n.up!==up||n.paint!==paint||n.mark!==mark){n.up=up;n.paint=paint;n.mark=mark;n.never=neverLand(mesh);}}
  // The instances of a mesh in this picture: the count of their changes where the map's board keeps it (active-mesh-board.js); of all others how many there are and when each was moved last (a number that only goes up).
  function crowd(mesh){
   const some=mesh._getInstanceDataStorage?.().visibleInstances;if(!some)return -1;if(some.version!==undefined)return some.version;
@@ -128,10 +137,11 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  }
  // Looked at once a picture, whatever its number of parts.
  function visit(mesh,n){
-  if(n.seen===told)return;const known=n.seen>=0,m=mesh.getWorldMatrix().m;n.seen=told;if(mesh.skeleton)return goes(mesh,n,m,known);if(n.never)return;
+  if(n.seen===told)return;const known=n.seen>=0,m=mesh.getWorldMatrix().m;n.seen=told;ask(mesh,n);if(mesh.skeleton)return goes(mesh,n,m,known);if(n.never)return;
   const o=n.m;let same=true;for(let i=0;i<16;i++)if(o[i]!==m[i]){same=false;o[i]=m[i];}
-  const many=crowd(mesh),sent=mesh._landSent|0;if(n.many!==many||n.sent!==sent){n.many=many;n.sent=sent;if(known&&n.stir<S.stir*1.5)n.stir++;}else if(n.stir>0)n.stir--;
-  if(n.stir>=S.stir)same=false;n.moved=known&&!same;if(known)n.still=same?n.still+1:0;
+  const many=crowd(mesh),sent=mesh._landSent|0,flies=n.sent!==sent&&walk!==null;if(n.many!==many||n.sent!==sent){n.many=many;n.sent=sent;if(known&&n.stir<S.stir*1.5)n.stir++;}else if(n.stir>0)n.stir--;
+  // (on the way a kept strip is not thrown away for it: there it is no land from the first time on)
+  if(!n.listed&&(n.stir>=S.stir||flies))same=false;n.moved=known&&!same;if(known)n.still=same?n.still+1:0;
  }
  // Somebody with bones: how far has he gone since the land was drawn, in metres and in points?
  function goes(mesh,n,m,known){
@@ -140,14 +150,14 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
   const a=x-n.x,b=y-n.y,c=z-n.z,lag=tiles.length>2?2:1,d=(a*a+b*b+c*c)*lag*lag;if(!(d>S.stride*S.stride))return;const e=camera.globalPosition,p=x-e.x,q=y-e.y,r=z-e.z;if(d*scale*scale>S.steps*S.steps*(p*p+q*q+r*r))seen.strode=true;
  }
  const stands=(mesh,n)=>!n.never&&!mesh.skeleton&&n.still>=S.still;
- const behind=mesh=>mesh.alphaIndex<=S.behind&&mesh.material?.disableDepthWrite===true;
  // How far from the map's middle nobody can be behind it: its nearest side (before the village's gate a piece of it stands farther out).
  const ringOf=mesh=>{const {minimumWorld:a,maximumWorld:b}=mesh.getBoundingInfo().boundingBox;return S.wood*Math.min(Math.abs(a.x),Math.abs(b.x),Math.abs(a.z),Math.abs(b.z));};
  // Looks through the lists of this picture and marks what is land. changed: it is not the same land as the last time. bar: this picture cannot be put together (somebody may stand behind the painted wood, a cart rolls).
  // strode: somebody has gone on so far that his shadow on the land would be seen lying behind him.
- const seen={changed:false,bar:false,strode:false};
+ // joined: the last picture in which something became land.
+ const seen={changed:false,bar:false,strode:false,joined:0};
  function look(group){
-  let n=0,out=0,ring=0;seen.changed=seen.bar=seen.strode=false;walk?.clear();
+  let n=0,out=0,ring=0;seen.changed=seen.bar=seen.strode=false;seen.joined=0;walk?.clear();
   for(let k=0;k<LISTS.length;k++){
    const list=group[LISTS[k]],data=list.data;let mark=marks[k];if(mark.length<list.length)mark=marks[k]=new Uint8Array(list.length*2);
    for(let i=0;i<list.length;i++){
@@ -157,6 +167,7 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
      // (cloth that is worked out anew says that it lies in the middle of the map; who wears it is asked as well)
      const c=mesh.getBoundingInfo().boundingSphere.centerWorld,far=c.x*c.x+c.z*c.z;if(far>out)out=far;if(inked(paint))seen.bar=true;continue;
     }
+    if(own.last<told-1)own.since=told;own.last=told;if(own.since>seen.joined)seen.joined=own.since;
     if(k===CLEAR&&mesh.alphaIndex===S.behind&&!mesh.infiniteDistance)ring=own.ring??=ringOf(mesh);
     const o=WORDS*n++;if(o+WORDS>rows.length){const more=new Float64Array(rows.length*2);more.set(rows);rows=more;}
     word(o,own.id+(part._id??0)*1e-3);word(o+1,paint?.uniqueId??-1);word(o+2,mesh.visibility);word(o+3,own.many);word(o+4,mesh.thinInstanceCount??0);word(o+5,own.sent);
@@ -165,9 +176,11 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
   if(ring>0&&out>ring*ring)seen.bar=true;if(n!==pieces){pieces=n;seen.changed=true;}counts.parts=n;
  }
  function word(o,v){if(rows[o]!==v){rows[o]=v;seen.changed=true;}}
- // Takes what is marked out of the lists (behindToo: what stands behind everything is noted, but stays).
- function take(group,behindToo=false){
-  for(let k=0;k<LISTS.length;k++){const list=group[LISTS[k]],data=list.data,mine=land[k],mark=marks[k],stays=behindToo&&k===CLEAR;let stay=0;for(let i=0;i<list.length;i++){if(mark[i]===1)mine.push(data[i]);if(mark[i]!==1||stays)data[stay++]=data[i];}list.length=stay;}
+ // Takes what is marked out of the lists (behindToo: what stands behind everything is noted, but stays). oldest: the picture in which the oldest strip was drawn that will be carried: what has become land since then is not in it, so it stays in the lists,
+ // too, and is drawn over all of it as ever until every strip has it (a cart that has come to a stand has its ink's own rules and is left out).
+ function take(group,behindToo=false,oldest=Infinity){
+  const late=seen.joined>oldest;
+  for(let k=0;k<LISTS.length;k++){const list=group[LISTS[k]],data=list.data,mine=land[k],mark=marks[k],stays=behindToo&&k===CLEAR;let stay=0;for(let i=0;i<list.length;i++){const part=data[i];if(mark[i]===1)mine.push(part);if(mark[i]!==1||stays||late&&noteOf(drawnBy(part)).since>oldest&&!inked(part.getMaterial()))data[stay++]=part;}list.length=stay;}
  }
  function empty(){for(const mine of land){for(let i=0;i<mine.length;i++)mine.data[i]=null;mine.length=0;}}
 
@@ -223,7 +236,7 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  // n strips of a picture w by h. (Their borders at every fourth point: what is thinned out in a pattern of four by four, leaves and stones, keeps it.)
  function cutInto(n,w,h,samples){
   if(tiles.length===n&&width===w&&height===h&&piece.samples===samples)return;uncut();width=w;height=h;let from=0,most=0;
-  for(let i=0;i<n;i++){const to=i===n-1?w:Math.round(w*(i+1)/n/4)*4,wide=to-from;const t={x:from,w:wide,age:0,good:false,then:new Matrix(),...noteless(),...pair(wide,h,'land')};tiles.push(t);
+  for(let i=0;i<n;i++){const to=i===n-1?w:Math.round(w*(i+1)/n/4)*4,wide=to-from;const t={x:from,w:wide,age:0,told:0,good:false,then:new Matrix(),...noteless(),...pair(wide,h,'land')};tiles.push(t);
    // Carried, a dot lies between those of the kept picture. (Put down as it is, it is fetched dot by dot, whatever stands here.)
    if(walk)engine.updateTextureSamplingMode(Constants.TEXTURE_BILINEAR_SAMPLINGMODE,t.colour.getInternalTexture());if(wide>most)most=wide;from=to;}
   piece=sampledPiece(most,h,samples);
@@ -244,11 +257,11 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  function drawTile(group,t){
   // (the picture has been wiped and nothing else: said to be worthless, else a chip that draws in tiles puts all of that away and fetches it again)
   gl.invalidateFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer?letGo:letGoCanvas);gl.bindFramebuffer(gl.FRAMEBUFFER,piece.many);engine._viewport(-t.x,0,width,height);wipe();pick(t.x,t.x+t.w);strip.from=t.x/width;strip.to=(t.x+t.w)/width;try{render(group,chosen);}finally{strip.from=0;strip.to=1;}handOver(piece.many,t.box,t.w,height);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer);engine.setViewport(camera.viewport);wipe();note(t);t.then.copyFrom(scene.getTransformMatrix());t.age=0;t.good=true;counts.strip++;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer);engine.setViewport(camera.viewport);wipe();note(t);t.then.copyFrom(scene.getTransformMatrix());t.age=0;t.told=told;t.good=true;counts.strip++;
  }
  function drawStrips(group,target,anew){
   cutInto(cut(),engine.getRenderWidth(),engine.getRenderHeight(),target?target.samples??1:Math.min(S.samples,engine.getCaps().maxMSAASamples||1));
-  const most=finest();let next=null,old=tiles[0];for(const t of tiles){if(anew||t.good&&strayed(t)>most)t.good=false;if(!t.good)next??=t;if(t.age>old.age)old=t;}
+  const most=finest();let next=null,old=tiles[0];for(const t of tiles){if(anew||t.good&&(strayed(t)>most||t.told<seen.joined))t.good=false;if(!t.good)next??=t;if(t.age>old.age)old=t;}
   if(!next&&gap>=S.turn)next=old;if(next){drawTile(group,next);gap=0;at=now();laid++;}
   // what is still not right, from a to b, is drawn straight into the picture
   let a=width,b=0;for(const t of tiles)if(!t.good){if(t.x<a)a=t.x;if(t.x+t.w>b)b=t.x+t.w;}
@@ -304,9 +317,10 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  // What stands behind everything (sky, hills, wood) goes into the strip's picture, for the edges before it, and is drawn as ever over all that is open.
  const nothing=new SmartArray(1);
  function onTheWay(group){
-  const target=engine._currentRenderTarget??null;take(group,true);cutInto(cut(),engine.getRenderWidth(),engine.getRenderHeight(),target?target.samples??1:Math.min(S.samples,engine.getCaps().maxMSAASamples||1));
-  let next=null,old=tiles[0];for(const t of tiles){if(t.good&&(t.age>WALK.old||strayed(t)>width*WALK.lost))t.good=false;if(!t.good)next??=t;if(t.age>old.age)old=t;}next??=old;drawTile(group,next);
-  walk.open();for(const t of tiles)if(t.good){const reach=t===next?0:strayed(t);if(reach<=S.most*.5){walk.mark();putDown(t.colour,t.depth,Constants.ALWAYS,t,true);}else walk.carry(t,{width,height,toward:toward(),reach});}
+  const target=engine._currentRenderTarget??null;cutInto(cut(),engine.getRenderWidth(),engine.getRenderHeight(),target?target.samples??1:Math.min(S.samples,engine.getCaps().maxMSAASamples||1));
+  let next=null,old=tiles[0];for(const t of tiles){if(t.good&&(t.age>WALK.old||strayed(t)>width*WALK.lost))t.good=false;if(!t.good)next??=t;if(t.age>old.age)old=t;}next??=old;
+  let oldest=Infinity;for(const t of tiles)if(t.good&&t!==next&&t.told<oldest)oldest=t.told;take(group,true,oldest);drawTile(group,next);
+  walk.open();for(const t of tiles)if(t.good){const reach=t===next?0:strayed(t);if(reach<=S.most*.5){walk.mark();putDown(t.colour,t.depth,Constants.ALWAYS,t,true);}else walk.carry(t,{width,height,toward:toward(),near:near()});}
   engine.setViewport(camera.viewport);walk.gaps();try{render(group,[land[0],land[1],nothing,land[3]]);}finally{walk.close();}
   settle();gap=0;at=now();laid++;counts.carried++;
  }

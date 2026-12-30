@@ -603,7 +603,7 @@ function drawBy(lane,part,alpha,told){
  // The draw itself.
  if(!lane.instanced||lane.thin){
   engine.bindVertexArrayObject(lane.array,lane.index);if(listened&&(alone||lane.thin))tell(data._onBeforeDrawObservable,mesh);
-  if(lane.thin){scene._activeIndices.addCount(part.indexCount*(mesh._thinInstanceDataStorage?.instancesCount??0),false);engine.drawElementsType(0,part.indexStart,part.indexCount,pieces);}
+  if(lane.thin){if(lane.runs===null){scene._activeIndices.addCount(part.indexCount*(mesh._thinInstanceDataStorage?.instancesCount??0),false);engine.drawElementsType(0,part.indexStart,part.indexCount,pieces);}else scene._activeIndices.addCount(lane.runs.draw(part,pieces),false);}
   else if(alone){if(lane.runs===null){engine.drawElementsType(0,part.indexStart,part.indexCount,0);scene._activeIndices.addCount(part.indexCount,false);}else scene._activeIndices.addCount(lane.runs.draw(part,0),false);}
   else mesh._processRendering(mesh,part,effect,0,batch,false,mesh._onBeforeDraw,material);
  }else mesh._renderWithInstances(part,0,batch,effect,engine);
