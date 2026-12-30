@@ -33,6 +33,8 @@ export const CLOTH=Object.freeze({
  inward:.22,
  // the tent over what lifts it: how steeply it falls off across, down, up (m per m); how quickly the cloth is lifted, how slowly it sinks again standing and running (s: running it stays out over the steps, it does not flap with them)
  tent:[1.40,.12,1.10],rise:[.030,.060,.30],sweep:15,sink:[.17,1.40],air:[.0045,.0070],thin:.040,
+ // how far the drawn cloth stays off her arms (m)
+ limb:.010,
 });
 // angle (deg from the front, + by her left) and length of each column; tip: 1 where the hem has a corner that hangs down
 export function cutOf(spec=CLOTH){const h=spec.half,C=2*h+1,ang=new Float64Array(C),len=new Float64Array(C),tip=new Uint8Array(C),T=spec.cut,o=spec.round;for(let k=0;k<=h;k++){let i=0;while(i<T.length-2&&k>=T[i+1][0])i++;const [k0,a0,l0]=T[i],[k1,a1,l1]=T[i+1],a=mix(a0,a1,(k-k0)/(k1-k0)),A=(a-a0)*D,B=(a1-a)*D,r0=l0+o,r1=l1+o,l=r0*r1*Math.sin(A+B)/(r1*Math.sin(B)+r0*Math.sin(A)+(A+B<1e-6?1:0))-o;// the straight line between two corners, seen from the neck
@@ -53,7 +55,7 @@ export function createCloth({ring,held,spec=CLOTH}){
  // Where each place is against its home. Round her (rad), farther out and higher (m): what an arm has left in the air comes home round her body, never through it; to her left and ahead (m): what stays behind her own starts and
  // stops. lag: how much, rate: how quickly that changes; ring_: where its home was in the picture before (which way from the middle of her: left, ahead; how far; how high). What lifts it: her body, the sheath, an arm
  const S=new Float64Array(N),S5=new Float64Array(N),SA_=new Float64Array(N),D5=new Float64Array(N),raw=new Float64Array(N),raw5=new Float64Array(N),rawA=new Float64Array(N),outA=new Float64Array(N*3),soft=new Float64Array(N),out=new Float64Array(N*3),out5=new Float64Array(N*3),next=new Int16Array(N),next2=new Int16Array(N),next3=new Int16Array(N);
- const apart=new Float64Array(N),at0=new Float64Array(3),v0=new Float64Array(3),vs=new Float64Array(3),air=new Float64Array(3),f0=new Float64Array(3);let spin0=0,known=0,fast=0,K=null,arms=null,started=false,count=0;
+ const apart=new Float64Array(N),at0=new Float64Array(3),v0=new Float64Array(3),vs=new Float64Array(3),air=new Float64Array(3),f0=new Float64Array(3);let limb=null,sideU=null,sideF=null;let spin0=0,known=0,fast=0,K=null,arms=null,started=false,count=0;
  // ---- the skirt: seen from the middle of her hips the cloth is always farther out than the leather, at every height and all round
  const SR=new Float64Array(24),SY=new Float64Array(24),SA=new Float64Array(24),SF=new Float64Array(12),TR=new Float64Array(96),TY=new Float64Array(96),TS=new Float64Array(96);let hasSkirt=false,topY=0,lowY=0,wideR=0;
  const angle=(y,x)=>{const a=Math.abs(x),b=Math.abs(y),m=a>b?a:b,n=a>b?b:a,q=n/(m+1e-12),s=q*q;let r=((-.0464964749*s+.15931422)*s-.327622764)*s*q+q;if(b>a)r=1.5707963268-r;if(x<0)r=3.1415926536-r;return y<0?-r:r;};
@@ -108,7 +110,7 @@ export function createCloth({ring,held,spec=CLOTH}){
    const side=ar[k],c=i%C,cl=side>6?under[side-7][c]:side===1?1-half[c]:side===2?half[c]:1,u0=side===5?.05:side===4?.12:side===6?0:f===2?.02+.14*cl:.05,u1=side===5?.12:side===4?.22:side===6?.06:f===2?.08+.20*cl:.12;let v=far*smooth(0,.3,1-sq(h2>0?h2:0)/rad);if(f===2)v*=cl;/* an arm lifts its own half */else if(side===5)v*=1-smooth(0,.022,sn);/* what lies on the sheath and has sunk into it, not what hangs beside or below it */if(sn>u0)v*=1-smooth(u0,u1,sn-exit(ax,ay,az,-wx,-wy,-wz,k,gap,thin));if(v>O[i])O[i]=v;}}
  // ---- one picture. H: where everything is at home now (drapes.js), rods: 9 numbers each (two ends, two thicknesses, slip); env: {home, pose (wear.js), shut, skirt, arm, floor}
  function step(dt,rods,n,env){
-  if(!started||!(dt>0))return;const H=env.home,p=env.pose,l=p.left,u=p.up,f=p.front,a=p.at;if(count!==n||K!==rods){K=rods;count=n;if(!mids||mids.length<n*3){mids=new Float64Array(n*3);bodies=new Float64Array(n*BT);kind=new Uint8Array(n);}}arms=env.arm;hasSkirt=!!env.skirt;if(hasSkirt)skirtAt(env.skirt);
+  if(!started||!(dt>0))return;limb=env.limb??null;sideU=env.sideU??null;sideF=env.sideF??null;const H=env.home,p=env.pose,l=p.left,u=p.up,f=p.front,a=p.at;if(count!==n||K!==rods){K=rods;count=n;if(!mids||mids.length<n*3){mids=new Float64Array(n*3);bodies=new Float64Array(n*BT);kind=new Uint8Array(n);}}arms=env.arm;hasSkirt=!!env.skirt;if(hasSkirt)skirtAt(env.skirt);
   // ---- her own way: how fast, how quickly she turns (+ to her left), and what of both is new since the last picture
   const vx=(a[0]-at0[0])/dt,vy=(a[1]-at0[1])/dt,vz=(a[2]-at0[2])/dt,spin=clamp(((f[0]-f0[0])*l[0]+(f[1]-f0[1])*l[1]+(f[2]-f0[2])*l[2])/dt,-14,14),go=known>1?1:0,A=spec.left[0]*go,B=spec.left[1]*go,dx=(vx-v0[0])*A,dy=(vy-v0[1])*A,dz=(vz-v0[2])*A,sl=dx*l[0]+dy*l[1]+dz*l[2],sf=dx*f[0]+dy*f[1]+dz*f[2],ds=(spin-spin0)*B;
   if(!known){v0.fill(0);vs.fill(0);}else{v0[0]=vx;v0[1]=vy;v0[2]=vz;spin0=spin;const k=1-Math.exp(-dt/.12);vs[0]+=(vx-vs[0])*k;vs[1]+=(vy-vs[1])*k;vs[2]+=(vz-vs[2])*k;}
@@ -167,7 +169,7 @@ export function createCloth({ring,held,spec=CLOTH}){
   const k=1-Math.exp(-dt/(spec.sink[0]+(spec.sink[1]-spec.sink[0])*fast)),k0=known?1-Math.exp(-dt/(spec.rise[0]+(spec.rise[1]-spec.rise[0])*fast+spec.rise[2]*(1-stir))):1;for(let r=1;r<R;r++)for(let c=0;c<C;c++){const i=r*C+c,a=c?i-1:i,b=c<C-1?i+1:i,u=r>1?i-C:i,d=r<R-1?i+C:i,m=(soft[i]*4+soft[a]+soft[b]+soft[u]+soft[d])/8,w=m>W[i]?m:W[i];if(speed){if(!known){O[i]=w;speed[i]=0;continue;}const d=O[i]-w,q=(speed[i]+spec.sweep*d)*dt,e=Math.exp(-spec.sweep*dt);speed[i]=(speed[i]-spec.sweep*q)*e;O[i]=w+(d+q)*e;continue;}O[i]+=(w-O[i])*(w>=O[i]?k0:k);}}
  // hung on her as she stands now
  function set(at){X.set(at);lag.fill(0);rate.fill(0);S.fill(0);S5.fill(0);SA_.fill(0);D5.fill(0);air.fill(0);known=0;started=true;}
- return {lag,rate,air,C,R,N,X,V,pin,held,ang,len,tip,down,wide,flat,step,set,spec,free,next,next2,next3,out,inSkirt,leather,lift:S,lift5:S5,liftA:SA_,get skirted(){return hasSkirt;},get rods(){return K;},get bodies(){return bodies;},way,get started(){return started;},calm(){}};
+ return {lag,rate,air,C,R,N,X,V,pin,held,ang,len,tip,down,wide,flat,step,set,spec,free,next,next2,next3,out,inSkirt,leather,lift:S,lift5:S5,liftA:SA_,get skirted(){return hasSkirt;},get limb(){return limb;},get sideU(){return sideU;},get sideF(){return sideF;},get rods(){return K;},get bodies(){return bodies;},way,get started(){return started;},calm(){}};
 }
 // ---- what is drawn: between the reckoned places a soft curve through four, held off her once more, and the folds on it
 export const FOLDS=Object.freeze({
@@ -205,6 +207,18 @@ export function createSheet(cloth,folds=FOLDS,give=null){// give(n): [places, wa
  // Asked at the places of the net; a drawn place lies on one of them or halfway between two or four.
  const stand=new Float64Array(C*R*5),line=new Float64Array(C*5+5);function fold(dt){const now=dt>0?1-Math.exp(-dt*folds.swing):1,{out}=cloth,Z=stand,T=line,sx=F*3,sy=C2*F*3;for(let r=1;r<R;r++)for(let c=0;c<C;c++){const i=r*C+c,h=high[i],z=i*5;Z[z+3]=h;Z[z+4]=tight[i];if(h<1e-4){Z[z]=Z[z+1]=Z[z+2]=0;continue;}const o=(r*F*C2+c*F)*3,a=c?o-sx:o,b=c<C-1?o+sx:o,u=o-sy,d=r<R-1?o+sy:o,ax=P[b]-P[a],ay=P[b+1]-P[a+1],az=P[b+2]-P[a+2],bx=P[d]-P[u],by=P[d+1]-P[u+1],bz=P[d+2]-P[u+2],nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx,j=i*3,ox=out[j],oy=out[j+1],oz=out[j+2],m2=sq(nx*nx+ny*ny+nz*nz),g=(nx*ox+ny*oy+nz*oz)/((m2+1e-9)*(m2+.004)),dx=ox*.35+nx*g,dy=oy*.35+ny*g,dz=oz*.35+nz*g,q=h/(sq(dx*dx+dy*dy+dz*dz)+1e-6);/* (it turns over softly: a fold does not leap from one side to the other) */Z[z]+=(dx*q-Z[z])*now;Z[z+1]+=(dy*q-Z[z+1])*now;Z[z+2]+=(dz*q-Z[z+2])*now;}
   for(let r=0;r<R2;r++){const a=(r>>1)*C*5,b=r&1?a+C*5:a;for(let q=0;q<C*5;q++)T[q]=(Z[a+q]+Z[b+q])*.5;for(let c=0;c<C2;c++){const i=r*C2+c,b=back[i],q=(c>>1)*5,e=c&1?q+5:q;tall[i]=(T[q+4]+T[e+4])*.5;deep[i]=(T[q+3]+T[e+3])*.5*(1-b);if(b<=0)continue;const o=i*3,z=b*.5;P[o]+=(T[q]+T[e])*z;P[o+1]+=(T[q+1]+T[e+1])*z;P[o+2]+=(T[q+2]+T[e+2])*z;}}}
- return {C2,R2,n,P,N,I:Uint16Array.from(I),...edgeOf(cloth,C2,R2),high,deep,tall,back,lay,edges,ways,clear,skirt,gather,fold,
-  draw(dt,air=.004){lay();edges();clear(air);skirt(air);gather(dt);fold(dt);ways();}};
+ // The last word on arms and cloth: no place of the cloth within a finger's breadth of an arm, whatever has moved it there, and always on the side it lies on in the drapes (sideU, sideF: over the arm; before her shoulder
+ // and under a forearm that is out). What has got to the other side of the arm's middle goes back over it, by the same way for all places round it: it cannot be torn over the arm. Two rounds, for elbow and wrist.
+ const LB=new Float64Array(12),lists=[[],[]];let listed=null;
+ function limbs(gap){const L=cloth.limb,K=cloth.rods;if(!L||!K)return;if(listed!==L){listed=L;lists[0]=[];lists[1]=[];for(let k=0;k<L.length;k++)if(L[k])lists[(L[k]-1)&1].push(k);}
+  for(let s=0;s<2;s++){const b=s*6;LB[b]=LB[b+1]=LB[b+2]=1e9;LB[b+3]=LB[b+4]=LB[b+5]=-1e9;for(const k of lists[s]){const o=k*9,q=(K[o+6]>K[o+7]?K[o+6]:K[o+7])+gap;for(let e=0;e<3;e++){const u=K[o+e],v=K[o+3+e],lo=(u<v?u:v)-q,hi=(u>v?u:v)+q;if(lo<LB[b+e])LB[b+e]=lo;if(hi>LB[b+3+e])LB[b+3+e]=hi;}}}
+  const U=cloth.sideU,F2=cloth.sideF,S3=C2*3;for(let r=2;r<R2;r++)for(let c=0;c<C2;c++){const j=(r*C2+c)*3;for(let s=0;s<2;s++){const b=s*6;let x=P[j],y=P[j+1],z=P[j+2];if(x<LB[b]||y<LB[b+1]||z<LB[b+2]||x>LB[b+3]||y>LB[b+4]||z>LB[b+5])continue;
+    let nx=0,ny=0,nz=0,asked=false,moved=false;const own=s?c>=half*F-2:c<=half*F+2,list=lists[s];for(let turn=0;turn<2;turn++){let hit=false;for(let q=0;q<list.length;q++){const k=list[q],o=k*9,ax=K[o],ay=K[o+1],az=K[o+2],dx=K[o+3]-ax,dy=K[o+4]-ay,dz=K[o+5]-az,px=x-ax,py=y-ay,pz=z-az,dd=dx*dx+dy*dy+dz*dz+1e-12;let t=(px*dx+py*dy+pz*dz)/dd;t=t<0?0:t>1?1:t;let ex=px-dx*t,ey=py-dy*t,ez=pz-dz*t;const rad=K[o+6]+(K[o+7]-K[o+6])*t+gap,e2=ex*ex+ey*ey+ez*ez;if(e2>=rad*rad)continue;hit=moved=true;
+      if(own&&U){if(!asked){asked=true;const a=c?j-3:j,b_=c<C2-1?j+3:j,u=j-S3,d=r<R2-1?j+S3:j,ux=P[b_]-P[a],uy=P[b_+1]-P[a+1],uz=P[b_+2]-P[a+2],vx=P[d]-P[u],vy=P[d+1]-P[u+1],vz=P[d+2]-P[u+2];nx=uy*vz-uz*vy;ny=uz*vx-ux*vz;nz=ux*vy-uy*vx;}
+       // the cloth's own upright, square to the arm
+       const g=(nx*dx+ny*dy+nz*dz)/dd,gx=nx-dx*g,gy=ny-dy*g,gz=nz-dz*g,gg=gx*gx+gy*gy+gz*gz;if(gg>1e-14){const r0=r>>1,c0=c>>1,i=r0*C+c0,Z=L[k]>2?F2:U,w=Z[i]+Z[i+(c&1)]+(r&1?Z[i+C]+Z[i+C+(c&1)]:0),h=ex*gx+ey*gy+ez*gz;if(w>.02&&h<0||w<-.02&&h>0){const m=2*h/gg;ex-=gx*m;ey-=gy*m;ez-=gz*m;}}}
+      const l=rad/(sq(ex*ex+ey*ey+ez*ez)+1e-9);x=ax+dx*t+ex*l;y=ay+dy*t+ey*l;z=az+dz*t+ez*l;}if(!hit)break;}
+    if(moved){P[j]=x;P[j+1]=y;P[j+2]=z;}}}}
+ return {C2,R2,n,P,N,I:Uint16Array.from(I),...edgeOf(cloth,C2,R2),high,deep,tall,back,lay,edges,ways,clear,skirt,gather,fold,limbs,
+  draw(dt,air=.004){lay();edges();clear(air);skirt(air);gather(dt);fold(dt);limbs(cloth.spec.limb);ways();}};
 }
