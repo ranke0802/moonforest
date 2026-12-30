@@ -131,6 +131,8 @@ void main(void){
 `;
 
 const PIXEL=`
+// How a pale round stem stands in the light, whatever the hour: darker away from the side it comes from (sun or shut sky), one soft step broken by the brush
+float trRound(vec3 n,float brush){return mix(.60,1.08,smoothstep(-.34,.60,dot(n,normalize(vec3(lkToward.x,.30,lkToward.z)))+brush));}
 // x: 0 as it stands, 1 only its depth, 2 the colour of the veil. y: 1 when the picture has several samples a pixel.
 uniform highp vec2 trVeil;
 // Shares of a tree (the change from one weight of its wood to the next, from the tree to its far picture) are taken by whole pixels, or finer, by samples of a pixel with a little of the eye's own grain.
@@ -292,6 +294,21 @@ ${own?` // A bunch of leaves is a flat picture: a limb that runs through it woul
   c=mix(trBarks[k+1]*s,trBarks[k+2]*mix(vec3(1.),s,.4),trEdge(.38,t,w));c=mix(c,trBarks[k+3],trEdge(.71,t,w)*.85*lit);
   c*=1.+(min(q.r,.72)-.5)*.30;
   float mark=smoothstep(.73,.79,q.r)*slim;c=mix(c,trBarks[k+4]*(.62+.55*clamp(t,0.,1.)),mark*.85);
+  // A birch keeps its marks at every distance. In the bark's picture, made small, none of them are left, and thirty metres off three stems of one foot were a flat pale board (author's picture, 2026-12-30). From eight metres on
+  // they are drawn by rule instead: a hand high, drawn out round the stem, every stem its own; and the stem is turned as something round, lighter to the side the light comes from, under a shut sky too.
+  if(vKind.z==${CELL['bark-birch']-CELL['bark-oak']}&&!cut){
+   float yon=smoothstep(8.,18.,away)*smoothstep(.015,.05,vAt.z)*grain;
+   if(yon>0.){
+    float fat=max(length(px),length(py)),m=0.;
+    for(int i=0;i<2;i++){
+     float far_=float(i),every=i==0?.56:.90;vec2 g=vec2(vBark.x+far_*.41,vBark.y*${BARK_HIGH}/every+far_*.63),id=floor(g),r=fract(g)-.5;
+     float a=fract(sin(dot(id,vec2(12.9898,78.233))+far_)*43758.5453),b=fract(a*57.31),x=(r.x-(a-.5)*.34)/mix(.17,.48,b),f=fract(a*91.7),high=mix(.016,.076,f*f)/every,e=max(fat/every*.75,.004);
+     if(a<.86&&abs(x)<1.)m=max(m,smoothstep(e,-e,abs(r.y-(b-.5)*.44)-high*(1.-x*x))*min(1.,high*2.8/e));
+    }
+    c=mix(c,trBarks[k+4]*(.85+.5*clamp(t,0.,1.)),m*.80*yon);
+    c*=mix(1.,trRound(n,(wool-.5)*.22)*mix(.74,1.,smoothstep(.05,.55,abs(dot(n,eye/away)))),yon);
+   }
+  }
   // (once a cleft is thinner than a pixel its line would fall into dots, and the stem look spotted: from there on only its share of shade is left)
   float fine=smoothstep(.020,.006,max(length(px),length(py))),line=1.-trEdge(.26,q.g,max(fwidth(q.g)*1.2,.10));c=mix(c,deep,slim*mix((1.-q.g)*.34,line*.80,fine));if(cut)c*=vec3(1.22,1.02,.80);
   // deep in the crown the wood stands in the light its leaves let through: it takes something of their shade (not under blossom: that would make it violet; within a fir it is all but lost in the dark)
@@ -377,6 +394,11 @@ void main(void){
  }else{
   int k=vKind.y*5;float own=mix(.80,1.-q.r*2.,mix(.4,1.,trOn.z)),t=clamp(.46+.54*ndl,0.,1.)*(.30+.72*own);
   c=mix(trBarks[k+1]*s,trBarks[k+2]*mix(vec3(1.),s,.4),trEdge(.38,t,.12));c=mix(c,trBarks[k+3],trEdge(.71,t,.12)*.80)*mix(.72,1.,own)*(1.-.24*lkOut.w);
+  // (a birch's marks and its round, as on the tree itself: woodFragment. Ten metres: as high as a birch is)
+  if(vKind.y==${CELL['bark-birch']-CELL['bark-oak']}){
+   float y=vUv.z*10./.56,row=floor(y),lane=floor((uv.x-vBox.y)/vBox.z*9.),a=fract(sin(dot(vec2(lane,row),vec2(12.9898,78.233)))*43758.5453),e=max(fwidth(y)*.75,.01),high=mix(.06,.14,fract(a*91.7));
+   c=mix(c,trBarks[k+4]*(.85+.5*t),step(a,.72)*smoothstep(e,-e,abs(fract(y)-.5-(fract(a*57.31)-.5)*.44)-high)*min(1.,high*2.6/e)*.70)*trRound(n,0.);
+  }
  }
  // snow: on a fir it lies where a bough comes out into the light, tier upon tier
  if(much>0.){

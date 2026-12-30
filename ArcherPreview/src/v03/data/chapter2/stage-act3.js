@@ -21,11 +21,11 @@ export const ACT3_SETS=Object.freeze({
  reach:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),out:deg(0),side:1,clear:40,play:'act3-reach',sword:[.62,.95,-64],people:{j:[0,.5,180],e:[-.26,-9,0]},pose:{j:'reachesBack',e:'runsReaching'},look:{j:'e',e:'j'},cams:{
   hand:{eye:[-.80,3.0,.50],aim:[-.02,-1.94,1.11],drift:0},apart:{eye:[-5.6,-.9,.92],aim:[0,-1.05,.70],drift:.02}}}),
  // The same place a while later, as `fallen` has them: she over him, seen from the road, the open gate behind her (c2-reach, plays/act3-torches.js).
- torches:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,clear:40,play:'act3-torches',people:{j:[0,.5,90],e:[-.12,-.28,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{
-  coming:{eye:[-1.15,5.0,.62],aim:[-.62,-1.2,1.02],fov:.50,drift:.02}}}),
+ torches:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,clear:40,play:'act3-torches',sword:[.62,.95,-64],people:{j:[0,.5,90],e:[-.12,-.28,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{
+  coming:{eye:[-1.15,5.0,.62],aim:[-.62,-1.2,.76],fov:.50,drift:.02}}}),
  // Farewell, where he fell (c2-farewell, plays/act3-farewell.js), line by line another place, none of them that of the beats before and after it (fallen: near, over). his: his face, from over his own breast. eface: her
  // face, over him, from the front and a little under her eyes (stage-lens.js: the rule for a face that is near). needle: his neck, and up to her eyes with what she has drawn from it. cheek: his face from her side, her hand on it. lets: his hand, and hers. above: the two of them in her light.
- farewell:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,clear:40,play:'act3-farewell',people:{j:[0,.5,90],e:[-.12,-.28,0]},pose:{e:'kneelLow',j:'lyingSees'},look:{e:'j'},cams:{
+ farewell:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,clear:40,play:'act3-farewell',sword:[.62,.95,-64],people:{j:[0,.5,90],e:[-.12,-.28,0]},pose:{e:'kneelLow',j:'lyingSees'},look:{e:'j'},cams:{
   his:{eye:[.16,.52,1.15],aim:[-.40,.48,.18],fov:.46,drift:.02},eface:{eye:[-.44,1.14,.52],aim:[-.13,.06,.66],fov:.52,drift:.02},needle:{eye:[-.98,.78,.36],aim:[-.24,.62,.19],drift:0},
   cheek:{eye:[.02,.86,.74],aim:[-.36,.45,.19],fov:.44,drift:.02},lets:{eye:[1.16,.16,.36],aim:[.10,.20,.17],fov:.44,drift:.01},above:{eye:[-.02,-.62,2.55],aim:[-.02,.26,.1],fov:.60,drift:.02}}}),
 });

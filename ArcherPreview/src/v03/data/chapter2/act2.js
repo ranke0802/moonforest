@@ -13,7 +13,7 @@ export const ACT2=Object.freeze({
   {e:{face:"sad"}},
   ["엘레나",1,"한 번도 없었군요.","Not once, then.","一度もないんですね。","一次都没有吧。","Chưa lần nào, đúng không."],
   {j:{face:"neutral",look:"e"}},
-  ["요아힘",0,"할 사람이 없었습니다.","There was no one to say it to.","言う相手がいませんでした。","没有人可以说。","Chẳng có ai để nói cả."],
+  ["요아힘",0,"누구 하나 다치게 하고 싶지 않았습니다.","I didn’t want a single one of them to get hurt.","誰ひとり、傷つけたくなかったんです。","我不想让任何一个人受伤。","Tôi không muốn bất cứ ai phải bị thương."],
   {cam:"ej",e:{face:"bright",look:"j"},j:{face:"smile"}},
   ["엘레나",1,"그럼 연습해요. 자, 교대!","Then let’s practise. Ready? Relief!","じゃあ練習しましょう。はい、交代！","那就练习一下。来，换岗！","Vậy ta tập đi. Nào, đổi ca!"],
  ],

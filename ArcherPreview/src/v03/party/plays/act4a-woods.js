@@ -11,10 +11,10 @@ import {createClasp} from './act4a-clasp.js';
 
 const VIOLET=Object.freeze([.40,.24,.84]),PALE=Object.freeze([.74,.58,1]);
 // The turn of her head to the voice, in radians, and how long she takes for it; where the light lies: right, ahead (data/chapter2/stage-act4a.js bargain).
-const HEARS=Object.freeze({turn:.82,wait:.9,takes:1.5}),LIGHT=Object.freeze({at:Object.freeze([-.62,.62]),comes:2.6});
+const HEARS=Object.freeze({turn:.82,wait:.45,takes:1.3}),LIGHT=Object.freeze({at:Object.freeze([-.62,.62]),comes:2.6});
 // Her hand in Vivian's (act4a-clasp.js), in seconds: it comes over the finger tips (from: metres back along them, and over them) and is there after `comes`, then both of them close; so long after
 // the shot began she is half up, and then she stands.
-const TAKES=Object.freeze({from:Object.freeze([.060,.045]),comes:1.1,closes:.5,drawn:2.6,stands:1.5}),CLASPED=new Set(['takeHand','drawn','raised']);
+const TAKES=Object.freeze({from:Object.freeze([.060,.045]),comes:1,closes:.45,drawn:2.1,stands:1.3}),CLASPED=new Set(['takeHand','drawn','raised']);
 // Her left hand on the half of the emblem under her chin: the wrist from the root of the neck, metres toward the head, out of the breast, to her left; the lowest point of the half likewise, and its turn.
 const FOLDED=Object.freeze([-.188,.172,.128]),HELD=Object.freeze({at:Object.freeze([-.190,.139,-.014]),turn:.16});
 const UP=Object.freeze(new Vector3(0,1,0));

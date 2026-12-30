@@ -47,6 +47,24 @@ async function tower(t){
  const director=createStageDirector({doc:document,api:{world,input:{setSuspended(){}},getPlayer:()=>({position:new Vector3(),rotation:{y:0}}),forwardYaw:()=>0},party:{on:true,active:'elena',body:name=>bodies.get(name)??null,stage:value=>{act=value;}}});
  t.after(()=>{director.dispose();for(const body of bodies.values())body.dispose();});
  const frame=dt=>{director.update(dt);act?.draw(dt,bodies);for(const body of bodies.values()){body.record.living?.update(dt);body.record.cloth?.update(dt);}scene.onBeforeRenderObservable.notifyObservers(scene);};
- return {scene,director,bodies,sky,frame,async open(cue){let up=false;void director.open(cue).then(()=>{up=true;});for(let i=0;i<600&&!up;i++){frame(1/30);await new Promise(done=>setTimeout(done,2));}assert.ok(director.active);}};
+ return {scene,director,bodies,sky,frame,async open(cue){let up=false;void director.open(cue).then(()=>{up=true;});/* the picture goes up in its own (real) time: hardly any of the story's goes by in it, however fast the machine is */for(let i=0;i<600&&!up;i++){frame(1/1000);await new Promise(done=>setTimeout(done,2));}assert.ok(director.active);}};
 }
 const root=body=>body.record.encounter.actor,joint=(one,name)=>{const node=one.rig.find('mixamorig:'+name);node.computeWorldMatrix(true);return node.absolutePosition;};
+test('in the tower his head sinks and comes down on her shoulder: slowly, never through her, his feet where they were; the moon hangs where each picture looks, and nothing is left of it',async t=>{
+ const said=quiet(t),s=await tower(t),{director:d,bodies}=s,E=bodies.get('elena'),J=bodies.get('joachim'),watching=()=>s.scene.onBeforeRenderObservable.observers.length,before=watching();
+ await s.open({set:'moonlit',cam:'lean',e:{face:'neutral'}});for(let i=0;i<12;i++)s.frame(1/30);
+ const one=d.person('j'),head=()=>joint(one,'Head').clone(),feet=()=>['LeftFoot','RightFoot'].map(name=>joint(one,name).clone()),from=head(),stood=feet();assert.equal(one.pose,'nodSit');
+ // frames of 60 and 144 a second and a few that took long, as they come on a phone
+ const steps=[1/60,1/60,1/144,1/144,1/60,1/30,1/60,1/144,1/22,1/60];let last=from,fast=0,back=0,deep=0,slid=0,time=0;
+ for(let i=0;time<4;i++){
+  const dt=steps[i%steps.length];s.frame(dt);time+=dt;const now=head(),way=now.subtract(last).length()/dt,near=now.x-last.x;fast=Math.max(fast,way);if(time>.6&&time<2.6)back=Math.max(back,-near);last=now;
+  feet().forEach((foot,k)=>{slid=Math.max(slid,Math.hypot(foot.x-stood[k].x,foot.z-stood[k].z));});
+  if(i%16===0)for(const [a,b] of [[E,J],[J,E]])for(const row of checkPenetration(root(a),root(b)).parts)if(/^(head|body|hand|arm)/.test(row.part))deep=Math.max(deep,row.depth);
+ }
+ t.diagnostic(`his head ${(last.x-from.x).toFixed(3)} m nearer and ${(from.y-last.y).toFixed(3)} lower, ${fast.toFixed(2)} m/s at most, back by ${(back*1000).toFixed(1)} mm, feet ${(slid*1000).toFixed(1)} mm, ${(deep*1000).toFixed(0)} mm in one another`);
+ assert.equal(one.pose,'sleepLean');assert.ok(last.x-from.x>.15);assert.ok(fast<.6,'no jerk: '+fast);assert.ok(back<.002,'no trembling: '+back);assert.ok(slid<.006,'his feet: '+slid);assert.ok(deep<=.012,'in one another: '+deep);
+ // The moon of the last picture, over the roofs of the gate: as the set has it, sinking a little.
+ d.line({cue:{cam:'moon'}});for(let i=0;i<30;i++)s.frame(1/30);
+ const row=STAGE_SETS.moonlit.cams.moon.moon,[x,y,z]=s.sky.vectors.moonDirection,yaw=Math.atan2(x,z)*180/Math.PI,high=Math.asin(y)*180/Math.PI;assert.ok(Math.abs(yaw-row[0])<.01,'yaw '+yaw);assert.ok(high<row[1]&&high>row[1]-row[3],'high '+high);
+ assert.equal(watching(),before+1);d.end();assert.equal(watching(),before,'nobody hangs it when the picture is down');assert.deepEqual(said,[]);
+});

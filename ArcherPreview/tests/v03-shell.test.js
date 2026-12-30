@@ -274,7 +274,9 @@ test('chapters: a returning warrior finishes the original slot, is shown the way
   // The rest is told elsewhere (v04-chapter2.test.js); this record is taken to the last step.
   await back();h.save.journey.setItem(questKey(2),JSON.stringify({v:2,id:'E34',quest:13,step:5,count:0,done:[]}));
   await loadGame(h,1,2);await settle(40);await h.api.travel('warrior-v5');tick();
-  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();await finishDialogue();
+  // The last scene is played by the models since 2026-12-30: its play is fetched first, in real time, then the words open.
+  for(let i=0;i<400&&!h.shell.story.dialogueOpen;i++)tick();for(let i=0;i<100&&!h.shell.story.dialogueOpen;i++){await new Promise(resolve=>setTimeout(resolve,20));tick();}
+  assert.equal(h.shell.story.dialogueOpen,true);await finishDialogue();
   // Her last picture goes dark before the chapter is over (party/chapter-stage.js part).
   for(let i=0;i<60&&!h.shell.story.log.finished;i++){await new Promise(resolve=>setTimeout(resolve,20));tick();}
   assert.equal(h.shell.story.log.finished,true);

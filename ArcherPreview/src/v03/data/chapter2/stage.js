@@ -60,7 +60,7 @@ export const STAGE_SETS=Object.freeze({
    // As they talk on their feet: from the air before the tower, over the rail, the village behind them; nothing stands before either (the author 2026-12-30: "컷씬 중에 물체에 가리는건 최대한 지양해줘"). moonwide is for a moment without words.
    stand:{eye:[-.05,2.9,1.75],aim:[-.05,0,1.40],fov:.5,drift:.02},
    // Seated, both faces near, neither looking at the other (c2-moon "평생이면요?").
-   both:{eye:[-.05,1.14,1.02],aim:[-.05,0,.83],drift:.02},
+   both:{eye:[-.06,1.16,.87],aim:[-.06,.03,.76],drift:.02},
    // Seated: past her to him, his face, hers.
    eside:{eye:[1.05,.62,.98],aim:[-.02,-.02,.70],drift:.02},jsit:{eye:[.10,1.0,.98],aim:[-.42,.04,.76],drift:.02},esit:{eye:[.02,.98,.94],aim:[.32,-.06,.70],drift:.02},
    // She rings; he sleeps on.
@@ -73,9 +73,10 @@ export const STAGE_SETS=Object.freeze({
  camp:Object.freeze({at:{x:3.0,z:3.7},yaw:deg(35),out:deg(35),side:-1,people:{h:[.95,.85,-20],j:[-.62,-.35,12],e:[.15,-.62,10]},look:{e:'h',j:'h',h:'down'},reach:1.1}),
  // The last evening (road), the dart, her run to him, the torches, farewell: stage-act3.js.
  // Where he fell. Nobody stands about and watches (clear: who of the village is sent out of the picture, in metres; 4.2 unless said).
- fallen:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,people:{j:[0,.5,90],e:[-.12,-.28,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},clear:40,cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[-.35,2.05,.92],aim:[-.06,.05,.46],drift:.03},high:{eye:[0,-.7,3.4],aim:[0,.2,.1],drift:.03}}}),
+ fallen:Object.freeze({at:{x:.6,z:59.2},yaw:deg(0),side:1,sword:[.62,.95,-64],people:{j:[0,.5,90],e:[-.12,-.28,0]},pose:{e:'kneelLow',j:'lying'},look:{e:'j'},clear:40,cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[-.35,2.05,.92],aim:[-.06,.05,.46],drift:.03},high:{eye:[0,-.7,3.4],aim:[0,.2,.1],drift:.03}}}),
  // He lies where he fell (fallen), between the reader and the two of them.
- rage:Object.freeze({at:{x:-.1,z:57},yaw:deg(180),side:1,people:{e:[-1.0,-.4,70],h:[1.0,.2,-80],j:[-.7,-2.7,-90]},pose:{j:'lying'},look:{e:'h',h:'e'},clear:40,cams:{e:{eye:[.26,-.80,1.47],aim:[-1.0,-.4,1.30]},wide:{eye:[-1.1,-6.0,1.35],aim:[.05,-.6,.14],drift:.02}}}),
+ // The people with the torches have come up to the gate (plays/act3-torches.js, arrived); beyond them, apart, Jeffrey (y).
+ rage:Object.freeze({at:{x:-.1,z:57},yaw:deg(180),side:1,sword:[-1.32,-3.15,116],play:'act3-torches',arrived:true,people:{e:[-1.0,-.4,70],h:[1.0,.2,-80],j:[-.7,-2.7,-90],y:[-2.35,10.6,180]},pose:{j:'lying'},look:{e:'h',h:'e',y:'j'},clear:40,cams:{beyond:{eye:[.85,-2.2,1.55],aim:[-2.1,10.6,.98],fov:.30,drift:.02},e:{eye:[.26,-.80,1.47],aim:[-1.0,-.4,1.30]},wide:{eye:[-1.1,-6.0,1.35],aim:[.05,-.6,.14],drift:.02}}}),
  // Seen from right above, her face the right way up and over the words, her length away into the leaves.
  woods:Object.freeze({at:{x:2.2,z:5.4},yaw:deg(30),side:1,people:{e:[0,0,152]},pose:{e:'lyingWake'},cams:{high:{eye:[.10,-1.05,4.3],aim:[.10,-.42,0],drift:.02},high2:{eye:[-.10,-.32,1.95],aim:[-.10,.06,.1],drift:.02}}}),
  // The heart of the cave: the way in is ahead, the stone bed behind her, and he on it: it is him she stands before.

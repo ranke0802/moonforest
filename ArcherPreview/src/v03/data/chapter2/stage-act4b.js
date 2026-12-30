@@ -12,14 +12,14 @@ export const ACT4B_SETS=Object.freeze({
  vigil:Object.freeze({at:{x:29,z:-39.5},y:6,yaw:0,out:0,side:-1,needs:'cave-15-resurrection-altar',clear:30,play:'act4b-vigil',lamp:Object.freeze([.70,.36,30,2.125]),people:{j:[0,-.42,270,2.12],e:[1,-.36,270,2.12],v:[-1.76,-.02,90,2.12]},pose:{j:'lying',e:'atHead'},look:{e:'j',v:'e'},cam:'all',cams:{
   all:{eye:[.62,3.95,3.22],aim:[-.12,-.14,2.62],fov:.58,drift:.02},eface:{eye:[-.30,.66,2.96],aim:[.90,-.32,2.90],fov:.46,drift:.02},vface:{eye:[-.42,1.12,3.46],aim:[-1.74,-.02,3.46],fov:.50,drift:.02},
   // Past his face to hers; her hands and her face, from over his breast.
-  sleeps:{eye:[-.86,-1.32,2.60],aim:[.62,-.38,2.62],fov:.5,drift:.02},empty:{eye:[-.30,.34,3.12],aim:[.80,-.35,2.84],fov:.46,drift:.02}}}),
+  sleeps:{eye:[-.86,-1.32,2.60],aim:[.62,-.38,2.62],fov:.5,drift:.02},empty:{eye:[-.24,.16,3.20],aim:[.84,-.34,2.79],fov:.54,drift:.02}}}),
  // Out of the dark Vivian has laid him beside her (c2-fall, party/plays/act4b-held.js); the rest of the scene goes on here. The place and the frame of `altarFall` (stage.js). Rika is not in the first two pictures.
  laidBeside:Object.freeze({at:{x:29,z:-34.2},needs:'cave-15-resurrection-altar',floor:true,yaw:Math.PI,side:-1,play:'act4b-held',people:{e:[0,1.02,180],j:[.92,1.22,180,0],v:[2.02,.98,-92],r:[0,-30,0]},pose:{e:'takesHis',j:'handOpen'},look:{e:'j',v:'e'},cam:'brought',cams:{
   brought:{eye:[-2.45,-1.20,1.42],aim:[.86,.98,.58],fov:.50,drift:.02},held:{eye:[.40,-.42,1.36],aim:[.46,1.12,.08],fov:.50,drift:0},
   device:{eye:[-2.6,-.9,1.7],aim:[-8.7,4.4,1.55],drift:.03},rikaLow:{eye:[-4.0,.2,1.3],aim:[.5,.5,.5],drift:.02}}}),
- // The bed in the inner room, for the last time (c2-hand, party/plays/act4b-hand.js): they are to each other as they were at the gate (stage-act3.js farewell), his left hand between both of hers. lamp: at his head.
+ // The bed in the inner room, for the last time (c2-hand, party/plays/act4b-hand.js): she on her knees at his left, his left hand between both of hers, as at the gate (stage-act3.js farewell). lamp: at his head.
  // shots: [right, ahead, up], from and to: both; his hand in hers; over (her face above him); his.
- bedside:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:Math.PI,side:1,play:'act4b-hand',lamp:Object.freeze([-.78,.62,200,.005]),people:{j:[0,.45,90],e:[-.12,-.33,0]},pose:{e:'holdsHand',j:'heldAsleep'},look:{e:'j'},cam:'both',shots:Object.freeze({
+ bedside:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:Math.PI,side:1,play:'act4b-hand',lamp:Object.freeze([-.78,.62,200,.005]),people:{j:[0,.45,90],e:[0,-.33,0]},pose:{e:'holdsHand',j:'heldAsleep'},look:{e:'j'},cam:'both',shots:Object.freeze({
   both:{eye:[[-1.02,1.86,.98],[-.92,1.70,.92]],aim:[[-.06,.06,.40],[-.06,.06,.40]],fov:.54,seconds:8},fingers:{eye:[[.58,.72,.66],[.50,.64,.60]],aim:[[.04,.17,.34],[.04,.17,.34]],fov:.34,seconds:6},
-  over:{eye:[[-.40,.58,.40],[-.38,.54,.42]],aim:[[-.12,-.02,.66],[-.14,.02,.64]],fov:.50,seconds:4},his:{eye:[[.10,.56,1.00],[.02,.54,.86]],aim:[[-.38,.44,.18],[-.38,.44,.18]],fov:.42,seconds:7}})}),
+  over:{eye:[[-.74,.50,.80],[-.66,.44,.76]],aim:[[-.04,-.02,.62],[-.05,.00,.60]],fov:.48,seconds:4},his:{eye:[[.10,.56,1.00],[.02,.54,.86]],aim:[[-.38,.44,.18],[-.38,.44,.18]],fov:.42,seconds:7}})}),
 });

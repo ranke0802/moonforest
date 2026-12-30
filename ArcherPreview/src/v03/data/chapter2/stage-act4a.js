@@ -1,7 +1,8 @@
 // Where the told scenes of this act stand that used to be paintings (stage.js says what a set is).
 // The heart of the cave, from its floor (y 6): right and ahead are the world's x and z from the middle of the stone, so `ahead` is toward the way in. The stone: 4 m by 1.6, its top 2.12 up;
 // two rings of steps round it. Both lie with their heads to the right as one comes in, Joachim behind, Halian before him. Vivian stands at their feet, on the stone; she kneels at their heads.
-const STONE=Object.freeze({at:{x:29,z:-39.5},y:6,yaw:0,out:0,side:-1,needs:'cave-15-resurrection-altar',clear:30,play:'act4a-cave'}),BESIDE=Object.freeze({j:[0,-.42,270,2.12],h:[0,.42,270,2.12],v:[-1.76,-.02,90,2.12]});
+// floor: the lens looks where it is told to, also below a standing man's chin (witch-cave-camera.js lowSubject; without it every low aim was lifted by half a metre and what lies there stood behind the words).
+const STONE=Object.freeze({at:{x:29,z:-39.5},y:6,floor:true,yaw:0,out:0,side:-1,needs:'cave-15-resurrection-altar',clear:30,play:'act4a-cave'}),BESIDE=Object.freeze({j:[0,-.42,270,2.12],h:[0,.42,270,2.12],v:[-1.76,-.02,90,2.12]});
 const CAVE_CAMS=Object.freeze({
  // From the way in: the stone and who lies on it, she before it, small. Nearer: the four of them.
  far:{eye:[1.55,8.9,3.45],aim:[.10,.6,1.18],drift:.03},over:{eye:[.35,4.15,3.05],aim:[-.06,-.05,2.60],drift:.02},
@@ -25,7 +26,7 @@ export const ACT4A_SETS=Object.freeze({
  // c2-door (party/plays/act4a-door.js): the inn's guest wing, its door shut, her room over it. The frame: right and left as one looks at the house, metres from its wall, metres over the ground.
  // Nobody is in any of these pictures but, at the end, a hand of hers. needs: the house itself is there before the picture is; wait: whoever is played stands across the lane.
  door:Object.freeze({at:{x:-6.85,z:11.45},y:.12,yaw:Math.PI/2,side:-1,needs:'house-02-tall-home',wait:[3.4,9.5,180],people:{},clear:40,play:'act4a-door',cams:{
-  front:{eye:[2.9,8.6,1.62],aim:[.35,0,2.62],drift:.02},place:{eye:[2.35,3.10,1.42],aim:[.42,.06,1.18],drift:.03},
+  front:{eye:[2.9,8.6,1.62],aim:[.35,0,2.62],drift:.02},place:{eye:[2.45,3.20,1.28],aim:[.62,.10,.70],drift:.03},
   floor:{eye:[.50,-2.00,3.74],aim:[-.01,-1.335,3.05],fov:.56,drift:.04},page:{eye:[-.36,-1.56,4.02],aim:[-.045,-1.875,3.845],fov:.34,drift:.03}}}),
  // c2-woods (party/plays/act4a-woods.js). She lies where she was left; Vivian comes from her left: first a voice and a light over the leaves, then the hem of a coat and a hand, and she goes down
  // on one knee. high, high2: seen from right above, her face the right way up and over the words, her length away into the leaves. stands: where the two are once she is on her feet.
@@ -33,8 +34,9 @@ export const ACT4A_SETS=Object.freeze({
   high:{eye:[.10,-1.05,4.3],aim:[.10,-.42,0],drift:.02},high2:{eye:[-.10,-.32,1.95],aim:[-.10,.06,.1],drift:.02},
   // Her face and her folded hands, from right above.
   pray:{eye:[-.09,.04,1.50],aim:[-.10,.17,.15],fov:.5,drift:.02},
-  // Her face on the leaves, turned to the voice; then the same from farther off, past the coat and the hanging hand of somebody who has come.
-  voice:{eye:[-1.20,.35,.60],aim:[-.23,.48,.15],fov:.38,drift:.02},hem:{eye:[-2.04,-.50,.62],aim:[-.48,.0,.42],drift:.02},
+  // Her face on the leaves, which turns into the lens as she hears the voice (from where it comes; the head turns about its own length, to her left and up); then the same from farther off, past the
+  // coat and the hanging hand of somebody who has come.
+  voice:{eye:[-.84,-.30,.80],aim:[-.21,.245,.10],fov:.38,drift:.02},hem:{eye:[-2.04,-.50,.62],aim:[-.48,.0,.42],drift:.02},
   // Vivian, as Elena sees her; and Elena, as she sees her.
   vface:{eye:[.28,-.22,.84],aim:[-.92,.66,1.00],drift:.02},eface:{eye:[-.96,.74,.88],aim:[-.02,.08,.62],drift:.02},
   // Over her shoulder to the one who asks; and the two of them from the side, small under the trees.

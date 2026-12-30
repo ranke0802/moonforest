@@ -23,13 +23,14 @@ function crowd(scene,n){
  paint.disableLighting=true;paint.emissiveColor=Color3.White();paint.diffuseColor=Color3.Black();paint.specularColor=Color3.Black();paint.backFaceCulling=false;paint.fogEnabled=false;mesh.material=paint;mesh.hasVertexAlpha=false;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.metadata={scenery:true};
  return {mesh,each,positions,colors,send(){mesh.updateVerticesData(VertexBuffer.PositionKind,positions,false,false);mesh.updateVerticesData(VertexBuffer.ColorKind,colors,false,false);},dispose(){mesh.dispose();paint.dispose();}};
 }
+// (arrived, of a set: they stand there already, as it goes up: c2-rage)
 export default function torches(stage){
  let lights=null,people=null,time=0;const N=PEOPLE.length;
  // How far the first one has come, in metres of the road.
  const firstAt=t=>{const all=COME.to-COME.from,go=COME.pace*t,left=all-go;return left>COME.ends?COME.from+go:COME.to-COME.ends*Math.exp(-(COME.pace*(t-(all-COME.ends)/COME.pace))/COME.ends);};
  return {
-  prepare(){lights=createGlowCards(stage.scene,N*3+2,{name:'v04-told-torches'});people=crowd(stage.scene,N);return lights.ready;},
-  open(){time=0;},close(){lights?.dispose();people?.dispose();lights=people=null;},
+  prepare(){lights=createGlowCards(stage.scene,N*3+3,{name:'v04-told-torches'});people=crowd(stage.scene,N);return lights.ready;},
+  open(){time=stage.set?.arrived?40:0;},close(){lights?.dispose();people?.dispose();lights=people=null;},
   shot(name){if(name==='coming')time=0;},
   update(dt){time+=dt;},
   sees(one,out){if(one.role!=='e')return false;const k=ease((time-4.2)/1.4),s=Math.sin(one.yaw),c=Math.cos(one.yaw),j=stage.people.get('j');if(!j)return false;
@@ -52,6 +53,8 @@ export default function torches(stage){
    // What of all of them together lies on the ground before them, out of the gate and up to the two of them; and what is on her.
    const reach=ease((first-41)/9),flick=1+.05*Math.sin(time*8.3)+.04*Math.sin(time*19);lights.flat(q++,-.25,stage.height(-.25,first+4)+.06,first+3.6,3.1+1.1*reach,5.2+1.6*reach,0,EARTH,.30*reach*flick);
    const e=stage.people.get('e');if(e)lights.face(q++,e.head.x,e.head.y-.12,e.head.z-.25,.62,.62,WARM,.20*ease((first-46.5)/4)*flick);else lights.none(q++);
+   // The boy who stands beyond them has a breath of it on him (c2-rage).
+   const y=stage.people.get('y');if(y)lights.face(q++,y.x-.18,y.y+1.15,y.z+.45,.80,1.05,WARM,.13*flick);else lights.none(q++);
    lights.send();people.send();
   },
  };

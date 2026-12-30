@@ -6,7 +6,7 @@ import {skyHung} from './sky-hung.js';
 
 const D=Math.PI/180;
 // Where she looks (degrees from the set's heading, and up): at first at his hair, then at the moon. It stands farther round than that; her neck goes no further, and near by her face is to be seen from before it (stage-lens.js).
-export const GAZE=Object.freeze({his:Object.freeze([-46,-22]),up:Object.freeze([-42,10]),moon:Object.freeze([-48,13])});
+export const GAZE=Object.freeze({his:Object.freeze([-44,-8]),up:Object.freeze([-42,10]),moon:Object.freeze([-48,13])});
 // Seconds of the near picture: his head goes, she feels it, she looks up.
 export const LEAN=Object.freeze({from:1.2,felt:2.7,up:5.0});
 export default function make(stage){

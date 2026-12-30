@@ -191,8 +191,9 @@ export const ACT3=Object.freeze({
   ["",0,"요아힘은 대답하지 않았다.","Joachim did not answer.","ヨアヒムは、答えなかった。","约阿希姆没有回答。","Joachim không trả lời."],
  ],
  'c2-rage':[
-  {set:"rage",cam:"h",e:{face:"cry"}},
+  {set:"rage",cam:"e",e:{face:"cry",look:"h"}},
   ["엘레나",1,"…할리안.","…Halian.","…ハリアン。","……哈利安。","…Halian."],
+  {cam:"h"},
   ["할리안",0,"고블린 짓이야. 다들 봤잖아.","It was the goblins. Everyone saw.","ゴブリンの仕業だ。みんな見ただろ。","是哥布林干的。大家都看见了。","Là lũ yêu tinh. Ai cũng thấy mà."],
   {cam:"e",e:{look:"h"}},
   ["엘레나",1,"목에 침이 박혀 있었어. …숲에서 소매에 넣은 그 병이지.","There was a needle in his neck. …That bottle. The one you slipped into your sleeve in the forest.","首に、針が刺さってた。…森で袖に入れた、あの瓶でしょう。","他脖子上有根针。……是你在林子里塞进袖子的那个瓶子吧。","Có mũi kim cắm trên cổ anh ấy. …Là cái lọ anh giấu vào tay áo hồi ở trong rừng, phải không."],
@@ -200,6 +201,7 @@ export const ACT3=Object.freeze({
   ["엘레나",1,"당신한테 맡겼잖아. 등을, 당신한테 맡겼잖아!","He trusted you with it. He trusted you with his back!","あなたに任せたのに。背中を、あなたに任せたのに！","他托付给你了。他把背后，托付给你了！","Anh ấy đã giao cho anh. Đã giao tấm lưng cho anh mà!"],
   {cam:"h",h:{look:"down"}},
   ["할리안",0,"…아무도 네 말은 안 믿어.","…No one will believe you.","…誰も、お前の話なんか信じない。","……没人会信你的话。","…Chẳng ai tin cô đâu."],
+  {cam:"beyond",e:{look:"y"},h:{look:"y"}},
   ["",0,"횃불 너머에 제프리가 서 있었다. 거리가 멀어서 우리가 하는 말은 듣지 못한 것 같았다.","Jeffrey stood beyond the torches. He was too far off, and didn’t seem to have heard us.","松明の向こうにジェフリーが立っていた。離れていたので、私たちの話は聞こえていないようだった。","杰弗里站在火把的另一边。隔得太远，他好像没有听见我们说的话。","Jeffrey đứng phía sau những ngọn đuốc. Cách xa quá nên có vẻ cậu bé không nghe được chúng tôi nói gì."],
   {cam:"wide",e:{face:"cry",pose:"collapse"},h:{look:"e"}},
   ["",0,"나는 그에게 달려들려고 했지만, 다리에 힘이 풀려 그 자리에 주저앉고 말았다.","I tried to throw myself at him, but the strength went out of my legs and I sank down where I stood.","私は彼に飛びかかろうとしたが、足の力が抜けて、その場に座り込んでしまった。","我想朝他扑过去，腿却使不上力，就那样瘫坐在了地上。","Tôi định lao vào anh ta, nhưng chân không còn chút sức nào, tôi khuỵu xuống ngay tại chỗ."],

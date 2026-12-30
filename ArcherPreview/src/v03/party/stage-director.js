@@ -59,7 +59,7 @@ html:is([data-v04-stage],[data-v03-talk]) #stream-loading{display:none!important
 html[data-v04-stage] .v04-chat{bottom:clamp(20px,calc(6vh / var(--v03-ui,1)),60px)}
 @media (prefers-reduced-motion:reduce){.v04-fade{transition:none}.v04-beat{animation:none}}
 `;
-const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist',v:'vivian',g:'sick-boy',a:'guard-1',b:'guard-2',i:'innkeeper',m:'trainee-boy'}); // g: he who lies in the ward (sickbed.js); a, b: the two guards; m: Baltan's pupil (for the miller's child, whose face nobody sees)
+const ROLE=Object.freeze({e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist',v:'vivian',g:'sick-boy',a:'guard-1',b:'guard-2',i:'innkeeper',m:'trainee-boy',y:'youth'}); // g: he who lies in the ward (sickbed.js); a, b: the two guards; m: Baltan's pupil (for the miller's child, whose face nobody sees)
 // Who says a line, by the name it is written under.
 const ROLE_OF=Object.freeze({엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r',약초사:'n',비비앙:'v','꼬마 훈련병':'g','여관 주인':'i',보초병:'a'});
 const lerp=(a,b,k)=>a+(b-a)*k;
@@ -281,7 +281,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  // ---- party.js hands its bodies over ----
  const act={
   // Whoever sits on the ground has taken the sword off: where it lies (the set's own place, else at the right hand).
-  laid:id=>{const one=people.get('j');if(!set||one?.id!==id||!one.body||!POSES[one.pose]?.sits&&!POSES[one.pose]?.unarmed)return null;
+  laid:id=>{const one=people.get('j');if(!set||one?.id!==id||!one.body||!POSES[one.pose]?.sits&&!POSES[one.pose]?.unarmed&&!(set.sword&&POSES[one.pose]?.lay)/* a set that says where his sword lies: at the hip of one who lies there it stood up before his face */)return null;
    if(set.sword)return Object.assign(bed,spot(set.sword),{y:(set.y??0)+.03+(set.y===undefined?height(one.x,one.z):0)});
    const s=Math.sin(one.yaw),c=Math.cos(one.yaw);bed.x=one.x+c*.44+s*.12;bed.z=one.z-s*.44+c*.12;bed.y=(set.y??height(bed.x,bed.z))+.03;bed.yaw=one.yaw;return bed;},
   holds:id=>{for(const one of people.values())if(one.id===id&&one.body)return true;return false;},
@@ -308,7 +308,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
     const look=one.leave?null:lookAt(one);
     const ask={look,toward:look&&people.get(one.look)?.head||null,down:one.look==='down'?.42:0,facing,reach:pose.reach?reachOf(one,pose.reach):null,bow:near&&!pose.lay&&!pose.asleep?ROLE[one.look]||one.look==='driver'?LENS.meet:LENS.bow:null,cut:shotAge<.05},height0=one.raise;one.raise=one.rig.apply(dt,ask);
     // Down in this very frame (a cut): the hands had reached from the height before and were 40 cm off. Once more from where she kneels.
-    if(ask.reach&&Math.abs(one.raise-height0)>.02){body.at(one.x,one.y+one.raise,one.z,facing);body.pose(0);one.raise=one.rig.apply(0,ask);}
+    if(ask.reach&&Math.abs(one.raise-height0)>.02){body.at(one.x,one.y+one.raise,one.z,facing);body.pose(0);/* who lies there lies there the second time too: he stood upright with his hand held out (c2-fall, 2026-12-30) */if(pose.lay)layBody(one,body.root);one.raise=one.rig.apply(0,ask);}
     if(!pose.lay&&Math.abs(body.root.position.y-(one.y+one.raise))>1e-4){body.root.position.y=one.y+one.raise;body.root.computeWorldMatrix(true);}
     const head=one.rig.head;if(head){head.computeWorldMatrix(true);one.head.copyFrom(head.absolutePosition);one.head.y+=.06;if(one.rig.eyes){one.rig.eyes.at(one.eyes);one.eyes.x-=one.x;one.eyes.y-=one.y;one.eyes.z-=one.z;}if(way)aboard(one);}
     if(veiled.has(one.role)||film?.active&&film.alone)body.show(false);

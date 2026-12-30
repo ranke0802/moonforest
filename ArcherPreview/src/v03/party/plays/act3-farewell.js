@@ -21,7 +21,7 @@ export const BREAKS=2.7;
 // from her own head [to her left, up, ahead]; lies: which way it points there, the same. head: her left hand on his temple, from the joint of his head; knee: where it is as she looks at the needle, from her own place.
 // lens: in the set's frame, at his neck, then before her face as the needle comes up.
 export const NEEDLE=Object.freeze({skin:[.080,.058,.062],out:[-.04,.62,.78],in:.024,long:.068,hold:.009,draws:Object.freeze({from:.95,over:1.15}),lifts:Object.freeze({from:2.15,over:1.45}),eyes:[-.075,-.075,.250],lies:[.14,-.97,-.10],head:[.105,.105,.235],knee:[.13,.310,.21],
- lens:Object.freeze({from:[-.54,.08,.92],to:[-.56,.02,.76],aim:[-.26,.49,.18],fov:[.50,.46]})});
+ lens:Object.freeze({from:[.24,-.04,.66],to:[-.56,.02,.76],aim:[-.25,.50,.19],fov:[.36,.44]})});
 // How far his head is turned to her as he lies (radians, about its own length); in the needle's picture her hand has turned it.
 export const TURNED=Object.freeze({his:.42,eface:.42,needle:.80,cheek:.50,lets:.55});
 // His left hand between both of hers, from the middle of it in her own frame [to that hand's side, up, ahead] (right: her right one, whose fingers lie across his palm); was: that middle from the joint of his chest while they hold it [toward his feet, up, to his left], kept when it is
@@ -67,8 +67,8 @@ export default function farewell(stage){
  return {
   async prepare(){
    const scene=stage.scene;if(!scene)return;
-   needle=dressThing(scene,'v04-needle',[[0,.00012,'#e6ebf6'],[.010,.00062,'#cfd6e6'],[.044,.00098,'#9aa2b8'],[.0445,.0019,'#3b2d33'],[.058,.0021,'#4a3840'],[.0585,.0011,'#2c2228'],[NEEDLE.long,.0009,'#2c2228']],{sides:6,brightness:1.35});
-   light=createGlowCards(scene,5+POURS.motes,{name:'v04-last-light',through:true});light.show(false);await Promise.all([needle.ready,light.ready]);
+   needle=dressThing(scene,'v04-needle',[[0,.0002,'#f2f5ff'],[.010,.0010,'#e4eaf8'],[.044,.0015,'#c3cbe0'],[.0445,.0030,'#3a2a44'],[.058,.0036,'#4b3658'],[.0585,.0019,'#241a2a'],[NEEDLE.long,.0015,'#241a2a']],{sides:6,brightness:1.7});
+   light=createGlowCards(scene,5+POURS.motes,{name:'v04-last-light'});light.show(false);await Promise.all([needle.ready,light.ready]);
   },
   open(){},close(){straight();needle?.dispose();light?.dispose();needle=light=null;},
   // The needle's picture: at his neck, then before her face, the needle between.
@@ -114,9 +114,9 @@ export default function farewell(stage){
    if(name==='needle'&&needle&&hold()){Q.copyFrom(way).scaleInPlace(-(NEEDLE.long-NEEDLE.hold)).addInPlace(P);needle.lay(Q.x,Q.y,Q.z,way);}
    if(name==='above'&&light&&j&&onHim('Spine2',[0,POURS.on,-.05],P)){
     const k=pouring(time),{gold,pale}=TENDING,g=stage.height(P.x,P.z);light.show(k>.003);if(k<=.003)return;light.look();
-    const near=mix(.12,POURS.wide[0],k),wide=mix(.4,POURS.wide[1],k);light.face(0,P.x,P.y,P.z,near,near,pale,.85*k);light.face(1,P.x,P.y,P.z,wide,wide,gold,.42*k);
+    const near=mix(.12,POURS.wide[0],k),wide=mix(.4,POURS.wide[1],k);light.face(0,P.x,P.y,P.z,near,near,pale,.46*k);light.face(1,P.x,P.y,P.z,wide,wide,gold,.27*k);
       // Along him, as far as it gets, and in the grass round both of them.
-    light.flat(2,P.x,P.y+.02,P.z,.22,.62*k+.12,j.yaw,gold,.46*k);light.flat(3,P.x,g+.03,P.z-.15,POURS.ground,POURS.ground,0,gold,.30*k);light.flat(4,P.x,g+.04,P.z-.1,POURS.ground*.52,POURS.ground*.52,0,pale,.20*k);
+    light.flat(2,P.x,P.y+.02,P.z,.22,.62*k+.12,j.yaw,gold,.34*k);light.flat(3,P.x,g+.03,P.z-.15,POURS.ground,POURS.ground,0,gold,.22*k);light.flat(4,P.x,g+.04,P.z-.1,POURS.ground*.52,POURS.ground*.52,0,pale,.13*k);
     for(let i=0;i<POURS.motes;i++){const life=1.9,t=((time*.75+i*.137*life)%life)/life,a=i*2.39996,r=.08+.075*(i%4)+.10*t,b=k*Math.sin(t*Math.PI)*.9,size=.006+.003*(i%3);light.face(5+i,P.x+Math.cos(a+t*1.1)*r,P.y-.03+t*(.24+.05*(i%4)),P.z+Math.sin(a+t*1.1)*r,size,size,pale,b);}
     light.send();
    }

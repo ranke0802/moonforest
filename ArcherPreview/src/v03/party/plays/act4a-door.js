@@ -10,8 +10,8 @@ import {loadPropModel} from '../../prop-models.js';
 import {PINCH} from '../pose-parts.js';
 import {crack,ease,frameOf,halve,handOf,shapedLight,softLights,solids} from './act4a-parts.js';
 
-// The panes of her window, in the set's frame: [left, right, low, high]; the glass lies `glass` metres behind the wall's face.
-const PANES=Object.freeze([[-.19,.045,3.79,4.17],[.135,.43,3.79,4.17],[-.19,.045,4.23,4.56],[.135,.43,4.23,4.56]].map(Object.freeze)),GLASS=-.098;
+// The panes of her window, in the set's frame: [left, right, low, high]; how far behind the wall's face the light lies: before the glass, whose lower corner bulges through it.
+const PANES=Object.freeze([[-.19,.045,3.79,4.17],[.135,.43,3.79,4.17],[-.19,.045,4.23,4.56],[.135,.43,4.23,4.56]].map(Object.freeze)),GLASS=-.05;
 const LAMP=Object.freeze([1,.66,.30]),PALE=Object.freeze([1,.84,.58]),MOON=Object.freeze([.30,.47,.80]),DAY=Object.freeze([1,.88,.66]);
 // The boards of the room, over the ground; the table's top over them.
 export const ROOM=Object.freeze({floor:3.06,table:.76,lamp:Object.freeze({out:2.6,dies:.75})});
@@ -24,7 +24,7 @@ export default function make(stage,set){
  function build(){
   // ---- before the door ----
   // His stool, and on it the lantern he walked her home with: it does not burn.
-  const S=[.98,.30],W='#6b5138',I='#4a4c55',seat=.44,s=solids(),leg=(a)=>s.rod(at(S[0]+Math.cos(a)*.145,S[1]+Math.sin(a)*.145,.0),at(S[0]+Math.cos(a)*.085,S[1]+Math.sin(a)*.085,seat-.03),.019,.022,W,{sides:6,k:.9});
+  const S=[.98,.30],W='#8f7350',I='#747a88',seat=.44,s=solids(),leg=(a)=>s.rod(at(S[0]+Math.cos(a)*.145,S[1]+Math.sin(a)*.145,.0),at(S[0]+Math.cos(a)*.085,S[1]+Math.sin(a)*.085,seat-.03),.019,.022,W,{sides:6,k:.9});
   s.rod(at(...S,seat-.045),at(...S,seat),.168,.172,W,{sides:11});for(const a of [.5,2.6,4.7])leg(a);
   const L=[S[0]-.01,S[1]+.01];s.rod(at(...L,seat),at(...L,seat+.022),.066,.066,I,{sides:6});s.rod(at(...L,seat+.225),at(...L,seat+.285),.076,.018,I,{sides:6});for(let k=0;k<6;k++){const a=k/6*Math.PI*2;s.rod(at(L[0]+Math.cos(a)*.058,L[1]+Math.sin(a)*.058,seat+.02),at(L[0]+Math.cos(a)*.058,L[1]+Math.sin(a)*.058,seat+.228),.0055,.0055,I,{sides:4});}
   s.rod(at(...L,seat+.02),at(...L,seat+.09),.021,.019,'#cfc6ae',{sides:7});s.rod(at(...L,seat+.09),at(...L,seat+.108),.0022,.0016,'#1d1a18',{sides:4});for(let k=0;k<9;k++){const u=k/9*Math.PI,v=(k+1)/9*Math.PI;s.rod(at(L[0]+Math.cos(u)*.05,L[1],seat+.27+Math.sin(u)*.075),at(L[0]+Math.cos(v)*.05,L[1],seat+.27+Math.sin(v)*.075),.0032,.0032,I,{sides:4,cap:false});}
@@ -34,7 +34,8 @@ export default function make(stage,set){
   glow=keep(softLights(scene,'v04-door-lamp',5),'front');
   // ---- the boards by the window ----
   const b=solids(),F=ROOM.floor,wood=['#5d4a3a','#665140','#54432f','#5f4b38','#6a5443','#574637'];
-  b.quad([at(-2.2,.0,F-.03),at(2.2,.0,F-.03),at(2.2,-3.4,F-.03),at(-2.2,-3.4,F-.03)],'#120d0a');
+  // (close under them: the house has a pale ceiling of its own a hand's breadth lower, which shone through every joint)
+  b.quad([at(-2.2,.0,F-.004),at(2.2,.0,F-.004),at(2.2,-3.4,F-.004),at(-2.2,-3.4,F-.004)],'#120d0a');
   for(let i=0;i<20;i++){const l=-2.2+i*.22,r=l+.213,joint=-.1-((i*.83)%1)*2.1-.55;for(const [n,m] of [[0,joint],[joint-.006,-3.4]]){const k=.86+.24*((i*7+(n?3:0))%5)/5;b.quad([at(l,n,F),at(r,n,F),at(r,m,F),at(l,m,F)],wood[(i*5+(n?2:0))%6],k);
     // the grain, and the heads of the nails
     for(let g=0;g<3;g++){const x=l+.04+g*.065+((i+g)%3)*.008;b.quad([at(x,n-.02,F+.0008),at(x+.0035,n-.02,F+.0008),at(x+.009,m+.02,F+.0008),at(x+.0055,m+.02,F+.0008)],wood[(i*5)%6],k*.66);}
