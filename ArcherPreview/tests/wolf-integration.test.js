@@ -68,7 +68,7 @@ test('actual R8 1/5/10/20 manual summons on all four maps have independent poses
 test('runtime sampler matches native R8 channels at identical authored times and planar extraction cannot erase body jump',async t=>{
  const f=await fixture(t),first=await f.models.instantiate(),second=await f.models.instantiate();const {WolfAnimator}=await import('../src/wolf-animation.js');const animator=new WolfAnimator(first.asset,f.config);
  const native=second.asset.animationGroups,byName=new Map(second.asset.transformNodes.map(n=>[n.name,n]));let checked=0;
- for(const clip of f.config.catalog){const group=native.find(g=>g.name===clip.name);group.start(false);group.pause();for(const time of [0,clip.duration*.37,clip.duration*.73,clip.duration]){
+ for(const clip of f.config.catalog){if(/_Lie_R5$/.test(clip.name))continue;/* (lying has a pose of its own: wolf-lie.js, v04-wolf-lie.test.js) */const group=native.find(g=>g.name===clip.name);group.start(false);group.pause();for(const time of [0,clip.duration*.37,clip.duration*.73,clip.duration]){
   animator.transition(clip.name,{clipTime:time,blendDuration:0,actionId:++checked});animator.update(1);group.goToFrame(group.from+time*60);
   for(const row of first.asset.animationGroups.find(g=>g.name===clip.name).targetedAnimations){const target=byName.get(row.target.name);if(!target)continue;const p=row.animation.targetProperty,a=row.target[p],b=target[p];if(a?.asArray){const av=a.asArray(),bv=b.asArray(),sign=p==='rotationQuaternion'&&av.reduce((s,v,i)=>s+v*bv[i],0)<0?-1:1;for(let i=0;i<av.length;i++)assert.ok(Math.abs(av[i]-bv[i]*sign)<1e-4,JSON.stringify({clip:clip.name,time,node:row.target.name,p,a:av,b:bv,from:group.from,to:group.to,fps:group.targetedAnimations[0].animation.framePerSecond}));}}
  }group.stop();}

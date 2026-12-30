@@ -3,6 +3,7 @@ import {orderPoseNodes,refreshPoseMatrices} from './pose-matrices.js';
 import {WOLF_CLIPS} from './wolf-spec.js';
 import {lie} from './clip-rows.js';
 import {foesOn,markPose} from './calm-foes.js';
+import {layWolfDown,risen} from './wolf-lie.js';
 // All R8 exported channels are LINEAR TRS or scalar Breath weights. Keep one
 // bounded sampler table for the actor life; no native bindings on transitions.
 // constant: every key holds the first key's value (two thirds of a wolf clip's channels: bone
@@ -91,8 +92,10 @@ function lay(flat,mix){
  }
 }
 export class WolfAnimator{
- constructor(asset,config){this.asset=asset;this.clips=new Map();this.durations={};this.nodes=orderPoseNodes([...asset.transformNodes,...asset.meshes.filter(mesh=>mesh.getTotalVertices()===0)]);this.current=null;this.actionId=null;this.blend=1;this.samples=0;this.channels=0;
-  for(const group of asset.animationGroups){group.stop();const fps=group.targetedAnimations[0]?.animation.framePerSecond??60;this.durations[group.name]=(group.to-group.from)/fps;const rows=group.targetedAnimations.map(({target,animation})=>{const property=animation.targetProperty,value=target[property];this.channels++;return {target,property,animation,track:track(animation),from:typeof value==='number'?value:value.clone()};});this.clips.set(group.name,rows);}
+ constructor(asset,config){this.asset=asset;this.clips=new Map();this.durations={};this.nodes=orderPoseNodes([...asset.transformNodes,...asset.meshes.filter(mesh=>mesh.getTotalVertices()===0)]);this.current=null;this.actionId=null;this.blend=1;this.samples=0;this.channels=0;this.lieFrom=0;
+  // The three lying clips of a known kind have a pose of their own (wolf-lie.js); everything else plays as it is in the file.
+  const laid=layWolfDown(asset,config);
+  for(const group of asset.animationGroups){group.stop();const fps=group.targetedAnimations[0]?.animation.framePerSecond??60;this.durations[group.name]=(group.to-group.from)/fps;const rows=group.targetedAnimations.map(({target,animation:own})=>{const animation=laid?.get(own)??own,property=animation.targetProperty,value=target[property];this.channels++;return {target,property,animation,track:track(animation),from:typeof value==='number'?value:value.clone()};});this.clips.set(group.name,rows);}
   // flats: the clips that have been played, as rows. later: the pose may wait until alignPose() or somebody asks (calm-foes.js); late: it is waiting.
   // whole: every joint a clip moves is the root or hangs from it, so whoever asks one of them comes by the root.
   this.flats=new Map();this.later=this.late=false;this.whole=false;
@@ -100,7 +103,7 @@ export class WolfAnimator{
   this.root=asset.transformNodes.find(n=>n.name==='root');if(!this.root)throw Error('늑대 루트 누락');
   {const below=new Set([this.root]);for(const node of this.nodes)if(below.has(node.parent))below.add(node);this.whole=[...this.clips.values()].every(rows=>rows.every(c=>typeof c.target.computeWorldMatrix!=='function'||below.has(c.target)));}this.rootPosition=new Vector3();this.rootRotation=Quaternion.Identity();this.transition(WOLF_CLIPS.rest,{clipTime:0,blendDuration:0});this.update(0);
  }
- transition(state,{clipTime=0,actionId=null,blendDuration=.16}={}){if(!this.clips.has(state))throw Error('늑대 동작 누락: '+state);if(state!==this.current||actionId!==this.actionId){if(this.late)this.write();this.current=state;this.actionId=actionId;this.blend=0;this.blendDuration=blendDuration;for(const c of this.clips.get(state)){const v=c.target[c.property];if(typeof v==='number')c.from=v;else c.from.copyFrom(v);}}this.time=clipTime;}
+ transition(state,{clipTime=0,actionId=null,blendDuration=.16}={}){if(!this.clips.has(state))throw Error('늑대 동작 누락: '+state);if(state!==this.current||actionId!==this.actionId){if(this.late)this.write();this.lieFrom=this.lieShare();this.current=state;this.actionId=actionId;this.blend=0;this.blendDuration=blendDuration;for(const c of this.clips.get(state)){const v=c.target[c.property];if(typeof v==='number')c.from=v;else c.from.copyFrom(v);}}this.time=clipTime;}
  update(dt){this.blend=this.blendDuration>0?Math.min(1,this.blend+Math.max(0,dt)/this.blendDuration):1;this.samples++;
   if(this.later&&this.whole&&foesOn()){this.late=true;const flat=this.flat();for(let i=0;i<flat.times.length;i++)flat.times[i].seek(this.time);for(let i=0;i<flat.others.length;i++)flat.others[i].track.sample(this.time);return;}
   this.write();
@@ -126,6 +129,11 @@ export class WolfAnimator{
  layOthers(rows,mix){
   if(mix>=1)for(let i=0;i<rows.length;i++){const c=rows[i],track=c.track,v=track.constant?track.value:track.sample(this.time);if(typeof v==='number')c.target[c.property]=v;else c.target[c.property].copyFrom(v);}
   else for(let i=0;i<rows.length;i++){const c=rows[i],track=c.track,v=track.constant?track.value:track.sample(this.time);if(typeof v==='number')c.target[c.property]=c.from+(v-c.from)*mix;else if(c.property==='rotationQuaternion')Quaternion.SlerpToRef(c.from,v,mix,c.target[c.property]);else Vector3.LerpToRef(c.from,v,mix,c.target[c.property]);}
+ }
+ // How much of the lying is in the picture: 1 for one that rests, less while it gets up, mixed as the pose is when one clip gives way to another (wolf-lie.js leanWithGround).
+ lieShare(){
+  const clip=this.current,own=clip===WOLF_CLIPS.rest||clip===WOLF_CLIPS.alert?1:clip===WOLF_CLIPS.rise?1-risen(this.time/this.durations[clip]):0;
+  if(this.blend>=1)return own;const mix=this.blend*this.blend*(3-2*this.blend);return this.lieFrom+(own-this.lieFrom)*mix;
  }
  ensurePoseCurrent(){if(foesOn())markPose(this.nodes);else refreshPoseMatrices(this.nodes);}
  resetForReuse(){this.late=this.later=false;this.current=null;this.actionId=null;this.transition(WOLF_CLIPS.rest,{clipTime:0,blendDuration:0});this.update(0);return this;}
