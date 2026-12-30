@@ -7,13 +7,15 @@ import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 const D=Math.PI/180,LEAST=5.6,FROM=82,TO=91,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 export function createCollars(rig){
  const J=n=>rig.joint(n),chest=J('Spine2')??J('Spine1');if(!chest)return ()=>0;
- const own=(j,v)=>v.rotateByQuaternionToRef(Quaternion.Inverse(j.restQ),new Vector3()).normalize(),neck=J('Neck')??J('Head'),line0=neck.restP.subtract(J('Hips').restP).normalize(),up0=own(chest,line0.clone());
- const sides=['Left','Right'].map(s=>{const [S,A,F,H]=['Shoulder','Arm','ForeArm','Hand'].map(n=>J(s+n));if(!S||!A||!F||!H)return null;const bone=A.restP.subtract(S.restP);return {S:S.node,A:A.node,F:F.node,H:H.node,bone:own(S,bone),arm:own(A,F.restP.subtract(A.restP)),rest:Math.asin(clamp(Vector3.Dot(bone.normalize(),line0),-1,1))/D};}).filter(Boolean);
+ const own=(j,v)=>v.rotateByQuaternionToRef(Quaternion.Inverse(j.restQ),new Vector3()).normalize(),neck=J('Neck')??J('Head'),hips=J('Hips'),line0=new Vector3(),up0=new Vector3(),stood=new Vector3(NaN,0,0);
+ const sides=['Left','Right'].map(s=>{const [S,A,F,H]=['Shoulder','Arm','ForeArm','Hand'].map(n=>J(s+n));if(!S||!A||!F||!H)return null;const bone=A.restP.subtract(S.restP);return {S:S.node,A:A.node,F:F.node,H:H.node,lies:bone.normalizeToNew(),bone:own(S,bone),arm:own(A,F.restP.subtract(A.restP)),rest:0};}).filter(Boolean);
+ // (where her hips are at rest is only settled when she first follows the fighter, cast.js: the line from hips to neck is taken when it is asked for, and again when they have moved)
+ const lines=()=>{stood.copyFrom(hips.restP);neck.restP.subtractToRef(stood,line0);line0.normalize();up0.copyFrom(own(chest,line0.clone()));for(const o of sides)o.rest=Math.asin(clamp(Vector3.Dot(o.lies,line0),-1,1))/D;};
  const up=new Vector3(),b=new Vector3(),a=new Vector3(),t=new Vector3(),axis=new Vector3(),e1=new Vector3(),e2=new Vector3(),e3=new Vector3(),q=new Quaternion(),r=new Quaternion(),qa=new Quaternion(),qh=new Quaternion();
  const line=n=>{const up=[];for(let k=n;k?.computeWorldMatrix;k=k.parent)up.push(k);while(up.length)up.pop().computeWorldMatrix(true);};
  const turnTo=(n,w)=>{n.parent.computeWorldMatrix(true);Quaternion.InverseToRef(n.parent.absoluteRotationQuaternion,r);r.multiplyToRef(w,n.rotationQuaternion);n.rotationQuaternion.normalize();n.markAsDirty();n.computeWorldMatrix(true);};
  return ()=>{
-  let most=0;for(const o of sides){
+  if(!stood.equals(hips.restP))lines();let most=0;for(const o of sides){
    line(o.H);up0.rotateByQuaternionToRef(chest.node.absoluteRotationQuaternion,up);o.arm.rotateByQuaternionToRef(o.A.absoluteRotationQuaternion,a);const lift=Math.acos(clamp(-Vector3.Dot(a,up),-1,1))/D;if(lift<=FROM)continue;
    o.bone.rotateByQuaternionToRef(o.S.absoluteRotationQuaternion,b);const is=Math.asin(clamp(Vector3.Dot(b,up),-1,1))/D-o.rest,by=(LEAST-is)*smooth(FROM,TO,lift);if(!(LEAST>is)||by<.05)continue;most=Math.max(most,by);
    // the bone up; the arm keeps its turn, and is laid to where the hand was (its elbow in the plane it is in)
