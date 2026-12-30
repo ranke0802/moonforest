@@ -5,7 +5,9 @@ export const ACT3_SETS=Object.freeze({
  // the road. boughs: with a long lens, over their shoulders into the bare trees. hands: from behind, at the height of the two hands between them (plays/act3-hands.js).
  road:Object.freeze({at:{x:-.3,z:61.2},clear:12,yaw:deg(0),out:deg(0),side:1,play:'act3-hands',people:{e:[.33,0,0],j:[-.33,0,0]},pose:{e:'besideHim',j:'besideHer'},look:{e:'out',j:'out'},cams:{
   gateway:{eye:[.25,-9.1,1.55],aim:[.0,2,1.35],drift:.02},boughs:{eye:[-.15,-6.6,.95],aim:[.05,12,3.55],fov:.36,drift:.01},hands:{eye:[.02,-.92,.86],aim:[.02,.10,.80],drift:.02},
-  e:{eye:[-.30,1.42,1.52],aim:[.29,0,1.40],drift:.02},j:{eye:[.34,1.46,1.62],aim:[-.29,0,1.56],drift:.02},palms:{eye:[.05,1.05,.96],aim:[.02,-1,.70],drift:.03}}}),
+  e:{eye:[-.30,1.42,1.52],aim:[.29,0,1.40],drift:.02},j:{eye:[.34,1.46,1.62],aim:[-.29,0,1.56],drift:.02},palms:{eye:[.05,1.05,.96],aim:[.02,-1,.70],drift:.03},
+  // Both faces, from the road.
+  both:{eye:[.16,2.20,1.52],aim:[.02,0,1.40],drift:.02}}}),
  // He asks, and looks out at the road again; two steps behind him, at his right shoulder, Halian (c2-dart, plays/act3-dart.js). behind: from before Joachim, past his face at the edge to the one he trusts his back
  // to. neck: from there, as it strikes.
  dart:Object.freeze({at:{x:-.3,z:61},yaw:deg(0),out:deg(-14),side:1,play:'act3-dart',people:{j:[0,1.4,0],h:[-.45,-.45,14]},pose:{h:'pipeLow'},look:{j:'out',h:'j'},cams:{

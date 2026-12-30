@@ -154,7 +154,9 @@ export function elenaJournal(lang){
  };
  const DIALOGUES=Object.fromEntries(Object.entries(LINES).map(([id,rows])=>[id,told(rows)]));
  // Their wagon under the blossoms cut into the ride (user 2026-12-26: "갑자기 원화 나오는게 좀 위화감드네"): the scene stays in the world, the painting in the gallery.
- const PAINTED={'c2-wagon':PAINTINGS['spring-wagon']};
+ // The same for every scene that is told by the models since 2026-12-30: the page it had, so that nobody loses one he has found.
+ const PAINTED=Object.fromEntries(Object.entries({'c2-wagon':'spring-wagon','c2-meet':'first-aid','c2-wake':'treatment-night','c2-moon':'moon-talk','c2-promise':'one-day','c2-dart':'dart','c2-reach':'unreached',
+  'c2-farewell':'farewell','c2-door':'empty-door','c2-woods':'bargain','c2-lab':'laboratory','c2-halian':'laboratory','c2-fear':'laboratory','c2-table':'demon-throne','c2-hand':'hand'}).map(([id,name])=>[id,PAINTINGS[name]]));
  const step=(quest,id,row)=>({id,text:OBJECTIVES[quest+'/'+id][i],...row});
  const quest=(id,gold,rows)=>({id,title:TITLES[id][i],reward:{gold},steps:rows.map(([name,row])=>step(id,name,row))});
  const talk=(npc,line,more)=>({type:'talk',targets:[npc],dialogues:{[npc]:line},...more});
@@ -241,7 +243,7 @@ export function elenaJournal(lang){
    // Somebody says that it is a shower as it begins; under the tree it is told to its end, the clouds open, and they go home in the sun (user 2026-12-28).
    ['rain',scene('great-plains','c2-rain',{at:near(PLACES.oak,4.2),wait:.4,chat:'c2-shower',chatWhen:'now'})],
    ['back',{type:'reach',map:'village',chat:'c2-after-rain',chatWhen:'moving'}],
-   ['wake',scene('village','c2-wake',{at:{x:-3.4,z:10.6,radius:7},wait:.4})],
+   ['wake',scene('village','c2-wake',{at:near(PLACES.ward,7),wait:.4})],
    ['boar',talk('elder','c2-boar')],
    ['field',{type:'defeat',map:'great-plains',count:2,at:PLACES.field,raid:raid([WILD_BOAR,WILD_BOAR],{...WILD,from:{x:-41,z:-38.5},maxAlive:2,hp:1.1,damage:.9})}],
    // He runs up to them as they come home; from the second line on the camera is that of a talk (story.js talkWith).

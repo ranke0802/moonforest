@@ -13,14 +13,14 @@ const quiet=t=>{const real=console.warn;console.warn=(...a)=>{if(!/unavailable|s
 const ROLE={e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika'};
 // The picture behind a line: the set its scene has asked for so far, everybody of that set on stage, in the right body.
 function pictures(g){
- let id=null,want=null;
+ let id=null,want=null;const came=new Set();
  return (line,index,name)=>{
   if(!line){id=name;want=g.step.beat.cue?.set??want;}
-  else{const lines=g.content.DIALOGUES[name];if(name!==id){id=name;want=null;}for(let i=0;i<=index;i++)want=lines[i].cue?.set??(lines[i].cue?.black?null:want);}
+  else{const lines=g.content.DIALOGUES[name];if(name!==id){id=name;want=null;}came.clear();for(let i=0;i<=index;i++){const cue=lines[i].cue;if(cue?.set&&cue.set!==want)came.clear();want=cue?.set??(cue?.black?null:want);/* whom a line sets down there (her hand at the table, c2-door) */for(const role of Object.keys(ROLE))if(cue?.[role]?.at)came.add(role);}}
   const at=g.key()+' '+(line?.text??name),now=g.director.inspect();
   if(!want){assert.ok(!line?.cue?.black||g.director.night,at+' is told in the dark');return;}
   assert.equal(now.active,true,at+': the picture is up');assert.equal(now.set,want,at);assert.deepEqual(now.late,[],at);
-  assert.deepEqual(now.people.map(one=>one.role).filter(role=>role!=='n'&&role!=='v').sort(),Object.keys(STAGE_SETS[want].people).filter(role=>role!=='n').sort(),at+': everybody the set names, nobody else');
+  assert.deepEqual(now.people.map(one=>one.role).filter(role=>role!=='n'&&role!=='v').sort(),[...new Set([...Object.keys(STAGE_SETS[want].people),...came])].filter(role=>role!=='n'&&role!=='v').sort(),at+': everybody the set names or a line sets down, nobody else');
   if(STAGE_SETS[want].people.n)assert.ok(now.people.some(one=>one.role==='n'),at+': Jena too');
   const row=rowAt(g.content.PARTY,g.quests,g.quest,g.step);
   for(const role of Object.keys(STAGE_SETS[want].people)){
