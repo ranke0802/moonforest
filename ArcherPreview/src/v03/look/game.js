@@ -1,17 +1,10 @@
 // The new look of the land in the running game (main.js): made with the world, put on behind the picture of an arrival, taken off before the next map replaces the ground, told every frame how the frames go.
 // Everything it needs of the game comes in here; the parts themselves know nothing of main.js.
-import {setupLook,lookOn} from './options.js';
+import {lookOn} from './options.js';
 import {createLook} from './index.js';
 import {finalPossible} from './sky-final.js';
-import {wearWet} from './wet-shade.js';
 import {begin} from './wet-figures.js';
 
-// Before the engine is made: reads the switches, and says whether the last pass will carry the smoothing of edges, so that the canvas is made without its own (one resolve a frame, as before).
-export function lookCanvas({edition,storage=null}={}){
- if(edition!=='moonforest-0.4')return false;setupLook({store:storage});const wanted=lookOn()&&typeof globalThis.WebGL2RenderingContext==='function';
- // before the first figure is loaded: his paint can get wet (wet-shade.js)
- wearWet(wanted);return wanted;
-}
 export function installLook({world,engine,touch=false,edition=world.edition,focus=()=>null,tall=()=>1.7}){
  if(edition!=='moonforest-0.4'||!lookOn()||!finalPossible(engine))return null;
  const at={x:0,y:0,z:0},scene=world.scene,season=()=>world.v03?.story?.landSeason?.()??'spring';

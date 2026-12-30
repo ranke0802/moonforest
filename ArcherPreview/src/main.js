@@ -128,7 +128,7 @@ import { setupSettingsPanel } from './settings-panel.js';
 import {setupMovementSpeedSettings} from './movement-speed-settings.js';
 import {setupWeatherSettings} from './weather-settings.js';
 import {createV03Remaster} from './v03/remaster-theme.js';
-import {installLook,lookCanvas} from './v03/look/game.js';
+import {lookCanvas} from './v03/look/canvas.js';
 import {createV03NatureMeadow} from './v03/nature-meadow.js';
 import {createV03NatureWeather} from './v03/nature-weather.js';
 import {createRainSound} from './v03/rain-sound.js';
@@ -2141,7 +2141,9 @@ try {
   // 0.4: an opaque canvas. Every pixel of it is opaque anyway and the page behind it is black, so the picture is the same, and the browser may hand it to the
   // screen as it is instead of blending it over the page (?fast-opaque=0). ?desync=1, off by default, for a comparison on the phone: a canvas that does not
   // wait for the rest of the page (`desynchronized`), which may show a touch a few milliseconds sooner and may tear.
-  engine = new Engine(canvas, !lookCanvas({edition:versionRoute.edition,storage:equipmentStorage}), { alpha: !(versionRoute.edition==='moonforest-0.4'&&fastOn('opaque')), desynchronized: new URLSearchParams(location.search).get('desync')==='1', preserveDrawingBuffer: false, stencil: true, powerPreference: touchDevice ? 'default' : 'high-performance', loseContextOnDispose: true });
+  // The look itself (v03/look/game.js with all its parts) comes beside the start, not in it.
+  const newLook=lookCanvas({edition:versionRoute.edition,storage:equipmentStorage}),lookGame=newLook?import('./v03/look/game.js'):null;lookGame?.catch(()=>{});
+  engine = new Engine(canvas, !newLook, { alpha: !(versionRoute.edition==='moonforest-0.4'&&fastOn('opaque')), desynchronized: new URLSearchParams(location.search).get('desync')==='1', preserveDrawingBuffer: false, stencil: true, powerPreference: touchDevice ? 'default' : 'high-performance', loseContextOnDispose: true });
   if(PACED)framePace=installFramePace(engine);
   // From the finger to the picture: written down in a performance record (touch-lag.js).
   if(PACED)touchLag=createTouchLag({gl:()=>engine?._gl??null,pace:framePace});
@@ -2240,7 +2242,7 @@ try {
     world.cavePlatforms=cavePlatforms;
     remaster.attachNature({meadow:createV03NatureMeadow(world,{ios:iosDevice}),weather:createV03NatureWeather(world,{ios:iosDevice}),caveSanctuary,cavePlatforms});
     world.scene.onDisposeObservable.addOnce(()=>{remaster.dispose();world.caveSanctuary=null;world.cavePlatforms=null;});
-    try{world.look=installLook({world,engine,touch:touchDevice,tall:()=>playerDimensions(actor)?.height??1.6,focus:()=>{const told=world.v03?.cameraFocus;return told&&Number.isFinite(told.x)?told:actor?.position??null;}});}catch(error){console.warn('[MoonForest look] left out',error);world.look=null;}
+    try{world.look=(await lookGame)?.installLook({world,engine,touch:touchDevice,tall:()=>playerDimensions(actor)?.height??1.6,focus:()=>{const told=world.v03?.cameraFocus;return told&&Number.isFinite(told.x)?told:actor?.position??null;}})??null;}catch(error){console.warn('[MoonForest look] left out',error);world.look=null;}
   }
   world.frameDiagnostics=frameDiagnostics;
   // 0.3: freeze drawn character materials (v03/actor-material-freeze.js); on trial with ?matfreeze=1.
