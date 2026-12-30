@@ -8,6 +8,7 @@ import {attachTiles} from './helpers/tile-chip.js';
 // The short way of drawing (draw-lane.js), as the game has it (main.js).
 import {laneCounts,setDrawLane} from '../src/draw-lane.js';
 import {createKept,KEPT,keptWay,proven} from '../src/v03/look/kept-land.js';
+import {strip} from '../src/v03/look/kept-strip.js';
 
 const DRAWS=/^draw/,words=d=>{const o={...d};delete o.target;return JSON.stringify(o);};
 // The draws into one target (the shadow maps have others), as lines that can be compared; the order is that of the picture.
@@ -163,6 +164,9 @@ test('in strips every picture draws one third of the land in a target of its own
  assert.deepEqual(n(),{plain:0,drawn:0,kept:0,lens:0,piece:0,time:0,strip:9,straight:0});assert.deepEqual(places.slice(0,3).sort((x,y)=>x[0]-y[0]),[[0,260],[260,260],[520,260]]);assert.deepEqual(places.slice(3,6),places.slice(0,3));
  // together they are all of it, and none of them is
  const land=new Set(drawnIn.flatMap(q=>[...q]));assert.equal(land.size,counts.parts);assert.ok(drawnIn.some(q=>q.size<land.size),'somewhere something is left out: '+drawnIn.map(q=>q.size)+' of '+land.size);
+ // whoever sends his own list of shapes is told which part of the picture's width is being drawn: the strip while it goes into its picture, else all of it
+ const told=[],hear=yard.floor.onBeforeBindObservable.add(()=>{told.push([strip.from,strip.to]);});for(let i=0;i<3;i++){kept.update(1/60);draw();}yard.floor.onBeforeBindObservable.remove(hear);
+ assert.deepEqual(told.map(q=>q.map(v=>Math.round(v*780))).sort((x,y)=>x[0]-y[0]),[[0,260],[260,520],[520,780]]);assert.deepEqual([strip.from,strip.to],[0,1]);
  // no time told: nothing is drawn anew
  let k=since(COUNTS);for(let i=0;i<6;i++)draw();assert.deepEqual([k().kept,k().strip,k().drawn],[6,0,0]);
  // something gone: right in the same picture: one strip by its own picture, the two others straight
@@ -213,6 +217,18 @@ test('it works in the picture of a last pass as well, without a target of its ow
  kept.on=false;draw();const usually=bytes();kept.on=true;rest();kept.update(KEPT.every);const fresh=bytes(),putDown=bytes();assert.equal(Math.round(fresh-usually),72);assert.equal(Math.round(putDown-usually),0);
  kept.strips=3;for(let i=0;i<KEPT.calm+6;i++){kept.update(1/60);draw();}kept.update(1/60);assert.equal(Math.round(bytes()-usually),24);kept.strips=1;rest();
  kept.on=false;camera.detachPostProcess(pass);pass.dispose(camera);draw();
+});
+
+test('strips: another map, another size, another number of samples, a lost picture: cut anew, and as much is let go as was made',async()=>{
+ const calls=yard.ledger.calls,made=kind=>(calls['create'+kind]??0)-(calls['delete'+kind]??0),all=()=>['Texture','Framebuffer','Renderbuffer','Buffer'].map(made),run=(n=14)=>{for(let i=0;i<n;i++){kept.update(1/60);draw();}};
+ kept.on=true;kept.strips=3;run();assert.equal(kept.parts,3);const first=kept.pictures.tiles[0].colour,held=all();
+ for(let i=0;i<4;i++){kept.mapChanged();assert.equal(kept.pictures.tiles.length,0);run();}assert.notEqual(kept.pictures.tiles[0].colour,first);assert.deepEqual(all(),held,'four maps later as much as before');
+ // a storm cuts it in halves, and it is cut in thirds again
+ wind=.8;run();assert.equal(kept.parts,2);wind=0;run();assert.equal(kept.parts,3);assert.deepEqual(all(),held);
+ // (the stand-in's canvas has one size only; the engine is told another)
+ engine._framebufferDimensionsObject={framebufferWidth:390,framebufferHeight:180};run();assert.deepEqual(kept.pictures.tiles.map(t=>[t.x,t.w]),[[0,132],[132,128],[260,130]]);engine._framebufferDimensionsObject=null;run();assert.deepEqual(kept.pictures.tiles.map(t=>[t.x,t.w]),[[0,260],[260,260],[520,260]]);assert.deepEqual(all(),held,'another size and back');
+ await yard.lose();run();assert.equal(kept.resting,true);assert.equal(usual().some(e=>/DEAD/.test(JSON.stringify(e))),false,'nothing of before the loss is used');
+ kept.strips=1;draw();rest();
 });
 
 test('a lost picture, another size, another map: made anew; thrown away, nothing is left behind',async()=>{

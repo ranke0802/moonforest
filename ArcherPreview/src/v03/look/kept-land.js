@@ -29,6 +29,7 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import {WALK,createWalk} from './kept-walk.js';
+import {strip} from './kept-strip.js';
 
 export const KEPT=Object.freeze({every:.042,most:1/2,calm:6,still:30,samples:4,
  // a storm bends the grass before the lens by some points in a picture: then the land is drawn for every second one. (gust: sky-light.js, 0..1)
@@ -242,7 +243,7 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  // One strip into its own picture. The whole picture's viewport is moved so that this strip of it comes to lie in the target.
  function drawTile(group,t){
   // (the picture has been wiped and nothing else: said to be worthless, else a chip that draws in tiles puts all of that away and fetches it again)
-  gl.invalidateFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer?letGo:letGoCanvas);gl.bindFramebuffer(gl.FRAMEBUFFER,piece.many);engine._viewport(-t.x,0,width,height);wipe();pick(t.x,t.x+t.w);render(group,chosen);handOver(piece.many,t.box,t.w,height);
+  gl.invalidateFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer?letGo:letGoCanvas);gl.bindFramebuffer(gl.FRAMEBUFFER,piece.many);engine._viewport(-t.x,0,width,height);wipe();pick(t.x,t.x+t.w);strip.from=t.x/width;strip.to=(t.x+t.w)/width;try{render(group,chosen);}finally{strip.from=0;strip.to=1;}handOver(piece.many,t.box,t.w,height);
   gl.bindFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer);engine.setViewport(camera.viewport);wipe();note(t);t.then.copyFrom(scene.getTransformMatrix());t.age=0;t.good=true;counts.strip++;
  }
  function drawStrips(group,target,anew){
