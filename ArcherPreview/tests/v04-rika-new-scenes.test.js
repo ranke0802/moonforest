@@ -56,6 +56,16 @@ test('scenes: she sits, pushes, kneels, falls and is held in her own way',async 
   play(1,()=>{readPose(rig);J('RightFoot').scaleToRef(root.scaling.y,mine);mine.rotateByQuaternionToRef(root.rotationQuaternion,mine);mine.addInPlace(root.position);far=Vector3.Distance(mine,old.getAbsolutePosition());apart=knees();});
   assert.ok(far<.025,'ankle '+far.toFixed(3)+' m beside the palm');assert.ok(apart<.20,'knees '+apart.toFixed(2));p.actor.rotationQuaternion=null;p.actor.position.y=0;p.controller.releaseCapture();play(20);
  });
+ await t.test('up on her horse and down again, far from the middle of the map: she stands where she is drawn all the way, and her cape does not tear away',()=>{
+  // (until 2026-12-30 what was left of one picture was added to the next: her root went seventy metres off in the real game, and head and body, whose place in the picture is asked of it, were not drawn)
+  const saddle=new TransformNode('saddle',st.scene),way=new Vector3(),most={},film=(x,z,yaw)=>{
+   p.actor.position.copyFromFloats(x,0,z);p.actor.rotation.y=yaw;saddle.position.copyFromFloats(x-.43*Math.cos(yaw)+.84*Math.sin(yaw),1.48,z+.43*Math.sin(yaw)+.84*Math.cos(yaw));saddle.rotation.y=yaw;const horse=world.riding={phase:'on-foot',climbing:0,standing:new Vector3(x,0,z),whistling:0,saddle,reins(){}};play(30);const rows=[];let last=null;
+   for(const [phase,from,to] of [['mounting',0,1],['mounted',1,1],['dismounting',1,0]]){horse.phase=phase;for(let i=0;i<=50;i++){horse.climbing=from+(to-from)*i/50;play(1,()=>{readPose(rig);J('Hips').scaleToRef(root.scaling.y,way);way.rotateByQuaternionToRef(root.rotationQuaternion,way);way.addInPlace(root.position);most.away=Math.max(most.away??0,Math.hypot(root.position.x-x,root.position.y,root.position.z-z));
+      if(last)most.step=Math.max(most.step??0,Vector3.Distance(last,way));last=way.clone();rows.push(way.x-x,way.y,way.z-z);});}}
+   horse.phase='on-foot';world.riding=null;play(30);return rows;};
+  film(0,0,0);const far=film(-87,-32,1.1);for(let i=1;i<far.length;i+=3)assert.ok(far[i]>.55&&far[i]<2.4&&Math.hypot(far[i-1],far[i+1])<1.4,'her hips at '+far.slice(i-1,i+2).map(v=>v.toFixed(2)));
+  assert.ok(most.away<.05,'her root is '+most.away.toFixed(2)+' m from where she has been put');assert.ok(most.step<.22,'she jumps '+most.step.toFixed(2)+' m from one picture to the next');saddle.dispose();p.actor.position.setAll(0);p.actor.rotation.y=0;play(20);
+ });
  await t.test('in first person and at the bench of the smith they are her own two arms',async()=>{
   const {firstPersonArm,isWarriorBody}=await import('../src/v03/first-person-arms.js'),{createForgeArms}=await import('../src/v03/forge-arm.js'),drawn=p.played.drawn,bodies=drawn.filter(isWarriorBody);
   assert.ok(bodies.length&&bodies.every(mesh=>mesh.metadata.rikaNewBody),'none of the old plate');const display=new TransformNode('display',st.scene),faces=list=>list.reduce((n,mesh)=>n+mesh.getTotalIndices()/3,0);

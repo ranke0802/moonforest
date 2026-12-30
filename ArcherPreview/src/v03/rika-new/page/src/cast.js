@@ -155,7 +155,7 @@ function actor({id,record,scale,height,bust=null,puff=null,fit=null,limits=null}
   // Put somewhere else: cloth, breath and chest begin at rest.
   get sheathTurn(){return (sheath?.turn??0)*57.3;},
   // after take(): the fingers on the hilt; on: [left, right]
-  grasp(dt,sword,on){const N=api.now,led=!!motions?.list.find(m=>m.name==='draw')?.leads?.();if(api.bladeOn!==false&&N)blade?.update(dt,sword,on[1]&&!on[0]&&!N.inSheath&&!N.drawing&&!led&&N.rollT==null,on[1]&&!on[0]&&!N.inSheath);if(api.graspOn!==false)grasp?.update(dt,sword,on,scale);if(api.sheathOn!==false&&api.now)sheath?.update(dt,N,led);if(on[0]||on[1]||N?.inSheath)girdle?.helpers();api.straps?.update(dt);api.cape?.update(dt);},
+  grasp(dt,sword,on){const N=api.now,led=!!motions?.list.find(m=>m.name==='draw')?.leads?.();if(api.bladeOn!==false&&N)blade?.update(dt,sword,on[1]&&!on[0]&&!N.inSheath&&!N.drawing&&!led&&N.rollT==null,on[1]&&!on[0]&&!N.inSheath,!!on[0]);if(api.graspOn!==false)grasp?.update(dt,sword,on,scale);if(api.sheathOn!==false&&api.now)sheath?.update(dt,N,led);girdle?.helpers();api.straps?.update(dt);api.cape?.update(dt);},
   rest(){api.straps?.rest();clear?.rest();hang?.rest();limits?.rest?.();girdle?.rest();motions?.rest();grasp?.rest();sheath?.rest();blade?.rest();follow?.carriage?.rest();record.cloth?.rest();record.living?.rest();bust?.reset();puff?.reset();fit?.rest();api.cape?.rest();},
  };
  return api;
