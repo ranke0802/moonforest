@@ -1,7 +1,7 @@
 // The switches in the five languages of the game: [name, what it does]. Kept beside the switches, like riding-locale.js beside the horse.
 export const LOOK_TITLE=Object.freeze({
  ko:['화면 효과','모두 켜기','모두 끄기','끄면 그 효과만 사라집니다. 화면이 느려지면 게임이 먼저 스스로 가볍게 조절합니다.'],
- en:['Visual effects','All on','All off','A switch takes away that effect alone. If the picture slows down, the game first makes the effects lighter by itself.'],
+ en:['Visual effects','All on','All off','Turning one off removes only that effect. If the picture slows down, the game lightens the effects by itself first.'],
  ja:['画面効果','すべてオン','すべてオフ','オフにするとその効果だけが消えます。画面が重くなったときは、まずゲームが自動で軽くします。'],
  vi:['Hiệu ứng hình ảnh','Bật tất cả','Tắt tất cả','Tắt công tắc nào thì chỉ hiệu ứng đó biến mất. Khi hình bị chậm, trò chơi sẽ tự giảm nhẹ hiệu ứng trước.'],
  zh:['画面效果','全部开启','全部关闭','关闭后只会去掉该效果。画面变慢时，游戏会先自动降低这些效果的负担。'],
@@ -9,18 +9,18 @@ export const LOOK_TITLE=Object.freeze({
 // The season the land wears: [name, [as the story, spring, summer, autumn, winter], what winter does].
 export const LOOK_SEASON=Object.freeze({
  ko:['계절',['이야기대로','봄','여름','가을','겨울'],'겨울에는 비 대신 눈이 내리고 쌓입니다. 다른 계절에도 날씨에서 눈을 고를 수 있습니다.'],
- en:['Season',['As the story tells','Spring','Summer','Autumn','Winter'],'In winter snow falls instead of rain, and stays. In other seasons choose snow under Weather.'],
+ en:['Season',['As in the story','Spring','Summer','Autumn','Winter'],'In winter, snow falls instead of rain and settles. In other seasons you can choose snow under Weather.'],
  ja:['季節',['物語どおり','春','夏','秋','冬'],'冬は雨の代わりに雪が降り、積もります。ほかの季節でも天気で雪を選べます。'],
- vi:['Mùa',['Theo câu chuyện','Mùa xuân','Mùa hè','Mùa thu','Mùa đông'],'Mùa đông tuyết rơi thay mưa và đọng lại. Ở mùa khác có thể chọn tuyết trong mục Thời tiết.'],
- zh:['季节',['按故事','春','夏','秋','冬'],'冬天不下雨而下雪，雪会积起来。其他季节可在天气中选择下雪。'],
+ vi:['Mùa',['Theo cốt truyện','Mùa xuân','Mùa hè','Mùa thu','Mùa đông'],'Vào mùa đông, tuyết rơi thay mưa và đọng lại. Ở mùa khác, có thể chọn tuyết trong mục Thời tiết.'],
+ zh:['季节',['跟随剧情','春','夏','秋','冬'],'冬天不下雨，改为下雪，雪会积起来。其他季节也可以在“天气”中选择下雪。'],
 });
 // The line round the figures (ink-tone.js): [name, what it does].
 export const LOOK_INK=Object.freeze({
  ko:['외곽선 진하기','인물과 동물을 두르는 선의 진하기. 0%는 선 없음'],
- en:['Outline strength','How dark the line round people and animals is. 0% is no line'],
+ en:['Outline strength','How dark the line around people and animals is. 0% means no line'],
  ja:['輪郭線の濃さ','人物と動物を囲む線の濃さ。0%で線なし'],
  vi:['Độ đậm đường viền','Độ đậm của nét viền quanh người và thú. 0% là không có nét'],
- zh:['轮廓线浓度','人物和动物轮廓线的深浅。0%为无线条'],
+ zh:['描边强度','人物和动物描边的深浅。0%为无描边'],
 });
 export const LOOK_WORDS=Object.freeze({
  ko:{
@@ -31,7 +31,7 @@ export const LOOK_WORDS=Object.freeze({
  en:{
   noise:['Surface grain','Earth, moss, bark and rock with a grain of their own'],normal:['Relief','Wheel ruts and footprints, stones and bark that stand out'],rough:['Gloss','Wet stone and metal glint, earth stays dull'],ao:['Contact shade','Darker where trees and rocks meet the ground'],
   skylight:['Sky light','The light of the sky at that hour and its bounce from the ground'],softshadow:['Soft shadows','Sharp at the foot, softer with distance'],mirror:['Water reflections','The land mirrored in river and pool'],scatter:['Light through leaves','Leaves, petals and grass glow against the sun'],
-  motes:['Particles','Petals and pollen in the air, dust under the feet, fireflies'],shafts:['Light shafts','Sunbeams coming down between the trees'],blur:['Motion blur','The edges of the picture smear at speed'],grade:['Colour grading','One mood of colour for every place and hour'],splash:['Water splashes','Water thrown up by the feet and rings that spread when you wade'],wet:['Getting wet','Clothes and hair that darken in rain and water and dry again after a while'],snow:['Snow','Falling snow and snow that settles on ground, roofs, rocks and branches'],steps:['Footprints','Footprints that stay in snow and wet earth'],
+  motes:['Particles','Petals and pollen in the air, dust under the feet, fireflies'],shafts:['Light shafts','Sunbeams coming down between the trees'],blur:['Motion blur','The edges of the picture blur at speed'],grade:['Colour grading','Overall colour matched to the place and the hour'],splash:['Water splashes','Water thrown up by the feet and rings that spread when you wade'],wet:['Getting wet','Clothes and hair that darken in rain and water and dry again after a while'],snow:['Snow','Falling snow and snow that settles on ground, roofs, rocks and branches'],steps:['Footprints','Footprints that stay in snow and wet earth'],
  },
  ja:{
   noise:['表面の質感','土、苔、樹皮、岩の細かな模様'],normal:['凹凸','道のわだちや足跡、石や樹皮の起伏'],rough:['つやの違い','濡れた石や金属は光り、土はつやなし'],ao:['接地の陰','木や岩が地面に触れる場所の暗がり'],

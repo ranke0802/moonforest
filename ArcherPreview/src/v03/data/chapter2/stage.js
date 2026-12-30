@@ -45,7 +45,7 @@ export const STAGE_SETS=Object.freeze({
  cot:Object.freeze({at:{x:COT.x,z:COT.z},yaw:COT.yaw,side:-1,needs:'ward',people:{g:[-.09,-.36,0],e:[-.75,-.32,90],n:[.66,1.15,202]},pose:{e:'tendBed',g:'abed'},look:{e:'g',n:'g'},breast:.03,rise:.064,clear:7,cams:{
   // Until 2026-12-28 Jena stood between the lens and the two of them. Now she is at the foot of it, to their side: past her the bed and who kneels there.
   // (2026-12-30: from the other side of the bed: she who speaks here showed her back, a third of the picture high.)
-  wide:{eye:[1.80,-.35,1.55],aim:[.08,.35,1.04],fov:.80,drift:.02},boy:{eye:[.50,.14,1.04],aim:[-.14,-.44,.66],drift:.03},e:{eye:[.66,-.13,1.14],aim:[-.42,-.46,.75],drift:.02},hands:{eye:[.74,-.22,1.20],aim:[-.18,-.40,.68],drift:.02},/* She has turned from the bed, not to be seen crying: a little above her eyes, the two of them behind her. From below with her head bowed to the bed her chin lay on the collar and she had no neck (user 2026-12-29, twice) */n:{eye:[.23,2.80,1.47],aim:[.66,1.10,1.29],drift:.02}}}),
+  wide:{eye:[1.80,-.35,1.55],aim:[.08,.35,1.04],fov:.80,drift:.02},boy:{eye:[.50,.14,1.04],aim:[-.14,-.44,.66],drift:.03},/* as high as the rule for near faces lets it stand: over him who lies before her */e:{eye:[.72,-.23,1.01],aim:[-.42,-.40,.76],drift:.02},hands:{eye:[.74,-.22,1.20],aim:[-.18,-.40,.68],drift:.02},/* She has turned from the bed, not to be seen crying: a little above her eyes, the two of them behind her. From below with her head bowed to the bed her chin lay on the collar and she had no neck (user 2026-12-29, twice) */n:{eye:[.23,2.80,1.47],aim:[.66,1.10,1.29],drift:.02}}}),
  // Late that afternoon at the apothecary's counter, the pot over its fire beside her: the water she cannot get right.
  kettle:Object.freeze({at:{x:-4.92,z:-2.36},yaw:APOTHECARY.yaw,side:1,people:{e:[-.52,0,46],n:[.50,.05,-66]},look:{e:'n',n:'e'},cams:{
   two:{eye:[-.02,2.60,1.62],aim:[.02,0,1.18],drift:.03},e:{eye:[.06,1.22,1.50],aim:[-.58,-.05,1.32],drift:.02},n:{eye:[-.46,1.30,1.56],aim:[.48,.02,1.34],drift:.02}}}),
@@ -61,13 +61,14 @@ export const STAGE_SETS=Object.freeze({
   // Every other picture up here is taken from inside or over the rails: none of them may cut the two in half.
   cams:{moonwide:{eye:[-3.55,6.1,-1.35],aim:[1.05,1.12,1.95],drift:.01,moon:Object.freeze([113,30])},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},/* over the rail, which is under the picture */two:{eye:[.10,2.30,2.20],aim:[0,0,.84],fov:.55,drift:.02},/* from his side: she who ties it, her face, his */hands:{eye:[-.55,2.25,2.15],aim:[-.04,.08,.84],fov:.55,drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},
    // As they talk on their feet: from the air before the tower, over the rail, the village behind them; nothing stands before either (the author 2026-12-30: "컷씬 중에 물체에 가리는건 최대한 지양해줘"). moonwide is for a moment without words.
-   stand:{eye:[-.05,2.9,1.75],aim:[-.05,0,1.40],fov:.5,drift:.02},
+   stand:{eye:[.45,2.85,1.75],aim:[-.03,0,1.40],fov:.5,drift:.02},
    // Seated, both faces near, neither looking at the other (c2-moon "평생이면요?").
    both:{eye:[-.06,1.16,.87],aim:[-.06,.03,.76],drift:.02},
    // Seated: past her to him, his face, hers.
    eside:{eye:[1.05,.62,.98],aim:[-.02,-.02,.70],drift:.02},jsit:{eye:[.10,1.0,.98],aim:[-.42,.04,.76],drift:.02},esit:{eye:[.02,.98,.94],aim:[.32,-.06,.70],drift:.02},
-   // She rings and looks down at him, who sleeps on: from where he sits, up to her face. (Until 18:52 on 2026-12-30 from beside her, the rope at the height of her eyes: her own sleeve lay before her face.)
-   bell:{eye:[-.75,.17,.99],aim:[.09,-.38,1.33],fov:.70,drift:.02}}}),
+   // She rings and looks down at him, who sleeps on: from over him, inside the rail: the bell, the rope, both her hands, her face, his head, the village below (tried on the author's PC by the photographer, 19:14 on 2026-12-30).
+   // From where he sits, low, a beam and a post of the tower stood before the lens; from beside her, her own sleeve before her face.
+   bell:{eye:[-.30,1.35,1.20],aim:[-.06,-.20,1.15],fov:.90,drift:.01}}}),
  council:Object.freeze({at:{x:.4,z:45.0},yaw:deg(180),side:1,people:{j:[.85,-.55,-14],e:[-.85,-.10,24],c:[.1,1.25,180],h:[2.45,.35,-118]},look:{e:'c',j:'c',c:'j',h:'j'},cams:{j:{eye:[.60,.80,1.62],aim:[.88,-.55,1.50]},wide:{eye:[-1.1,-4.3,2.35],aim:[.35,.2,.95],drift:.02},
   // The chief and Joachim apart from the rest, and Halian behind them, nearer than they think.
   aside:{eye:[-.55,-1.55,1.62],aim:[1.0,.55,1.36],drift:.02}}}),

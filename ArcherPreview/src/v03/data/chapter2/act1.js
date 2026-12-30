@@ -107,13 +107,14 @@ export const ACT1=Object.freeze({
   {before:{seconds:4.4,fade:1,set:"evening",cam:"row",hour:12.2,e:{face:"neutral"}},set:"evening",cam:"sun",e:{at:[.40,1.24,52,.05],pose:"stand",look:"out",face:"neutral"}},
   ["",0,"남은 사람들까지 모두 돌보고 나니 어느새 해가 기울어 있었다.","By the time everyone else had been seen to, the sun was already low.","残りの人たちもみんな診終えた頃には、もう日が傾いていた。","等其他人也都照料完，太阳已经偏西了。","Chăm sóc xong cả những người còn lại thì mặt trời đã xế."],
   // And only then the kettle.
-  {set:"kettle",cam:"two",hour:16.4,e:{face:"neutral"}},
+  {set:"kettle",cam:"two",hour:17.1,e:{face:"neutral"}},
   ["약초사",0,"이제 붕대만 갈면 끝이에요. 붕대는 제가 빨 테니까, 성녀님은 물 좀 데워 주실래요?","Only the bandages left. I’ll wash them, so could you warm some water, Saint?","あとは包帯を替えるだけです。包帯は私が洗いますから、聖女様はお湯を沸かしてもらえますか？","只剩换绷带了。绷带我来洗，圣女大人能帮忙烧点水吗？","Chỉ còn thay băng nữa là xong. Băng để tôi giặt, Thánh nữ đun giúp nồi nước được không ạ?"],
   {cam:"e",e:{face:"smile",look:"down"}},
   ["엘레나",1,"물은 자신 있어요. …앗, 뜨거.","Water I can manage. …Ow, hot.","お湯なら任せてください。…あつっ。","水我还是有把握的。……啊，好烫。","Nước thì tôi làm được. …Á, nóng."],
   {cam:"two",e:{face:"surprised",look:"n"}},
   ["약초사",0,"손목 안쪽을 먼저 대 보세요. 거기가 괜찮으면 상처에도 괜찮아요.","Try the inside of your wrist first. If it’s fine there, it’s fine for a wound.","先に手首の内側を当ててみてください。そこが平気なら、傷にも大丈夫です。","先用手腕内侧试试。那里受得了，伤口也就受得了。","Thử bằng mặt trong cổ tay trước ạ. Chỗ đó chịu được thì vết thương cũng chịu được."],
-  {cam:"e",e:{face:"sad"}},
+  // As she looks at the pot, not at Jena: else the lens has to go so far round for her face that Jena stands large before it.
+  {cam:"e",e:{face:"sad",look:"down"}},
   ["엘레나",1,"…이번엔 너무 식었어요. 기도는 한 번에 되는데, 물은 왜 안 될까요.","…Now it’s gone too cold. My prayers work the first time. Why won’t water?","…今度はぬるくなりました。お祈りは一回で届くのに、お湯はどうして駄目なんでしょう。","……这回又太凉了。祷告一次就灵，水怎么就不行呢。","…Lần này lại nguội quá. Cầu nguyện thì một lần là được, sao nước lại không nhỉ."],
   {cam:"n",e:{face:"smile"}},
   ["약초사",0,"성녀님도 못 하시는 게 있구나. …아, 죄송해요. 그게 왠지 안심이 돼서요.","So there are things a Saint can’t do. …Oh, I’m sorry. It’s just a relief, somehow.","聖女様にも、できないことがあるんだ。…あ、すみません。なんだか、ほっとして。","原来圣女大人也有做不来的事呀。……啊，对不起。不知怎么，反倒松了口气。","Hóa ra Thánh nữ cũng có việc không làm được. …A, xin lỗi ạ. Tự nhiên tôi thấy nhẹ cả người."],
@@ -129,7 +130,7 @@ export const ACT1=Object.freeze({
  'c2-wound':[
   {set:"gate",cam:"two",j:{pose:"lean"},e:{face:"worried",look:"j"}},
   ["요아힘",0,"방금 그 빛… 성녀님이셨습니까. 덕분에 살았습니다.","That light just now… was that you, Saint? You saved me.","今の光は…聖女様でしたか。おかげで助かりました。","刚才那道光……是圣女大人吗？多亏您，我才没事。","Ánh sáng vừa rồi… là Thánh nữ sao? Nhờ người mà tôi còn sống."],
-  ["엘레나",1,"아직 견습이에요. …팔에서 피가 나는데요.","Only an apprentice. …Your arm is bleeding.","まだ見習いです。…腕から血が出てますよ。","我还是见习。……你胳膊在流血。","Tôi mới tập sự thôi. …Tay anh đang chảy máu kìa."],
+  ["엘레나",1,"아직 견습이에요. …팔에서 피가 나는데요.","Only an apprentice. …Your arm is bleeding.","まだ見習いです。…腕から血が出てますよ。","我还是见习。……您胳膊在流血。","Tôi mới tập sự thôi. …Tay anh đang chảy máu kìa."],
   ["요아힘",0,"별거 아닙니다. 좀 긁혔습니다.","It’s nothing. Just a scratch.","大したことありません。少し擦っただけです。","没什么。擦破点皮。","Không sao đâu. Xước chút thôi."],
   // She says it on her feet: he sits down, and she kneels by him, in the picture after it (the key of E22/tend).
   {cam:"e",e:{look:"arm"}},
@@ -154,7 +155,7 @@ export const ACT1=Object.freeze({
   ["",0,"붕대가 모자라서, 가방에 매어 두었던 보랏빛 끈을 풀어 그의 팔에 묶어 주었다.","There weren’t enough bandages, so I untied the violet ribbon from my bag and fastened it round his arm.","包帯が足りなかったので、鞄に結んでいた紫の紐をほどいて、彼の腕に結んだ。","绷带不够用了，我便解下系在包上的紫色带子，绑在他的手臂上。","Băng không đủ, nên tôi tháo dải lụa tím buộc trên túi ra, buộc vào cánh tay anh."],
   {cam:"ribbon2",e:{face:"smile",look:"j"}},
   ["엘레나",1,"풀리면 다시 오세요. 제가 묶어 드릴게요.","If it comes loose, come back. I’ll tie it for you.","ほどけたら、また来てください。結び直しますから。","松了就再来找我，我给您系上。","Nếu tuột thì anh quay lại nhé. Tôi buộc lại cho."],
-  {j:{face:"shy"}},
+  {cam:"j",j:{face:"shy"}},
   ["요아힘",0,"…네. 풀리면 오겠습니다.","…I will. If it comes loose.","…はい。ほどけたら、来ます。","……好。松了我就来。","…Vâng. Nếu tuột thì tôi đến."],
  ],
  'c2-cover':[
@@ -188,30 +189,30 @@ export const ACT1=Object.freeze({
  // alone; what they know of him is what she asked last night (c2-bell-first): when he sleeps. From here on she looks up whenever the bell rings.
  'c2-rounds-done':[
   {set:"cots",cam:"wide",hold:1.1,then:"a",a:{face:"surprised"},e:{face:"smile",look:"a"}},
-  ["보초병",0,"어, 팔이 올라갑니다! 어젯밤에는 숟가락도 못 들었는데요.","Oh, my arm goes up! Last night I couldn’t even lift a spoon.","あ、腕が上がります！ゆうべは匙も持てなかったのに。","咦，胳膊抬得起来了！昨晚我连勺子都拿不动呢。","Ơ, tay tôi giơ lên được rồi! Tối qua đến cái thìa còn không cầm nổi."],
+  ["보초병",0,"어, 팔이 올라갑니다! 어젯밤에는 숟가락도 못 들었는데요.","Oh, I can raise my arm! Last night I couldn’t even lift a spoon.","あ、腕が上がります！ゆうべは匙も持てなかったのに。","咦，胳膊能抬起来了！昨晚我连勺子都拿不动呢。","Ơ, tay tôi giơ lên được rồi! Tối qua đến cái thìa còn không cầm nổi."],
   {cam:"ea",e:{face:"worried",pose:"hold",look:"a"}},
-  ["엘레나",1,"돌리지는 마세요. 오늘은 푹 쉬셔야 해요.","Don’t swing it round yet. You need to rest today.","まだ回しちゃだめですよ。今日はゆっくり休んでください。","先别转胳膊。今天得好好歇着。","Khoan vung tay đã ạ. Hôm nay anh phải nghỉ cho khỏe."],
+  ["엘레나",1,"돌리지는 마세요. 오늘은 푹 쉬셔야 해요.","Don’t swing it round yet. You need to rest today.","まだ回しちゃだめですよ。今日はゆっくり休んでください。","先别转胳膊。今天得好好歇着。","Khoan vung tay đã nhé. Hôm nay anh phải nghỉ cho khỏe."],
   {cam:"b",by:"b",b:{face:"worried",pose:"cotLean",look:"out"},e:{face:"neutral",pose:"stand",look:"b",at:[2.02,-.30,-70]},n:{look:"b"}},
   ["보초병",0,"저희가 쉬면 오늘 밤도 요아힘 혼자입니다.","If we rest, Joachim stands alone again tonight.","俺たちが休んだら、今夜もヨアヒムひとりです。","我们要是歇着，今晚又只剩约阿希姆一个人了。","Chúng tôi mà nghỉ thì đêm nay Joachim lại đứng một mình."],
   {by:"b",b:{look:"e"}},
   ["보초병",0,"교대하러 가도 돌려보내요. 들어가서 자라고요. 종도 꼭 자기가 치고요.","Go to relieve him and he sends you back. Tells you to get some sleep. And he always rings the bell himself.","交代しに行っても、帰されるんです。中で寝ろって。鐘も必ず自分で鳴らすし。","去换岗也会被他赶回来，叫我们进屋睡觉。钟也非得自己敲。","Có ra đổi ca thì cậu ấy cũng đuổi về, bảo vào ngủ đi. Chuông cũng cứ phải tự tay đánh."],
   {cam:"ab",by:"a",a:{face:"neutral",look:"b"}},
-  ["보초병",0,"저는 하품 한 번 했다가 쫓겨났습니다.","I yawned once and got sent off.","俺なんか、あくびを一回しただけで追い返されました。","我呢，打了个哈欠就被撵回来了。","Tôi mới ngáp có một cái mà đã bị đuổi về."],
+  ["보초병",0,"저는 하품 한 번 했다가 쫓겨났습니다.","I yawned once, and he sent me packing.","俺なんか、あくびを一回しただけで追い返されました。","我呢，打了个哈欠就被撵回来了。","Tôi mới ngáp có một cái mà đã bị đuổi về."],
   {cam:"e",e:{face:"sad",look:"out",at:[1.56,-.38,-68]}},
-  ["엘레나",1,"…그럼 어젯밤 종도, 혼자 서 있다가 친 거네요.","…Then last night’s bell, too. He was standing there alone when he rang it.","…じゃあ、ゆうべの鐘も、ひとりで立っていて鳴らしたんですね。","……那昨晚的钟，也是他一个人站着敲的吧。","…Vậy tiếng chuông đêm qua cũng là lúc anh ấy đang đứng một mình mà đánh."],
+  ["엘레나",1,"…그럼 어젯밤 종도, 혼자 서 있다가 친 거네요.","…So last night, too, he was standing there alone when he rang the bell.","…じゃあ、ゆうべの鐘も、ひとりで立っていて鳴らしたんですね。","……那昨晚的钟，也是他一个人守在那儿敲的吧。","…Vậy là đêm qua anh ấy cũng đứng gác một mình rồi đánh chuông."],
   {cam:"n",n:{face:"smile",look:"e"},e:{look:"n"}},
-  ["약초사",0,"제프리한테 들었어요. 요아힘 씨 팔에 끈 묶어 주셨다면서요? 풀리면 다시 오라고요.","Jeffrey told me. You tied a ribbon round Joachim’s arm, didn’t you? And he’s to come back when it comes loose.","ジェフリーから聞きました。ヨアヒムさんの腕に紐を結んであげたんですって？ほどけたらまた来てって。","我听杰弗里说了，您给约阿希姆先生胳膊上系了带子？还叫他松了就再来。","Tôi nghe Jeffrey kể rồi. Thánh nữ buộc dải lụa vào tay anh Joachim phải không ạ? Còn dặn tuột thì lại đến."],
+  ["약초사",0,"제프리한테 들었어요. 요아힘 씨 팔에 끈 묶어 주셨다면서요? 풀리면 다시 오라고요.","Jeffrey told me. You tied a ribbon round Joachim’s arm, didn’t you? And told him to come back if it comes loose.","ジェフリーから聞きました。ヨアヒムさんの腕に紐を結んであげたんですって？ほどけたらまた来てって。","我听杰弗里说了，您给约阿希姆先生胳膊上系了带子？还叫他松了就再来。","Tôi nghe Jeffrey kể rồi. Thánh nữ buộc dải lụa vào tay anh Joachim phải không ạ? Còn dặn tuột thì lại đến."],
   {cam:"e2",e:{face:"shy",look:"down"}},
   ["엘레나",1,"…네. 붕대가 모자라서요.","…Yes. We were short of bandages.","…はい。包帯が足りなくて。","……嗯。绷带不够用了。","…Vâng. Tại thiếu băng ạ."],
   {cam:"wide",n:{look:"e"},e:{face:"warm",look:"n"},a:{look:"n"},b:{pose:"cotSit",face:"smile",look:"e"}},
-  ["약초사",0,"그럼 오면 꼭 앉혀 놓으세요. 세워 두면 또 금방 가 버려요.","Then make him sit down when he comes. Leave him standing and he’ll be gone again.","じゃあ、来たら絶対に座らせてくださいね。立たせておくと、またすぐ行っちゃいますから。","那他来了，您一定要让他坐下。让他站着，一会儿人就又没影了。","Vậy anh ấy đến thì nhất định phải bắt ngồi xuống nhé. Cứ để đứng là lại đi mất ngay."],
+  ["약초사",0,"그럼 오면 꼭 앉혀 놓으세요. 세워 두면 또 금방 가 버려요.","Then make him sit down when he comes. Leave him standing and he’ll be gone again.","じゃあ、来たら絶対に座らせてくださいね。立たせておくと、またすぐ行っちゃいますから。","那他来了，您一定要让他坐下。让他站着，一会儿人就又没影了。","Vậy anh ấy đến thì Thánh nữ nhớ bắt ngồi xuống nhé. Cứ để đứng là lại đi mất ngay."],
  ],
  // The days in between: the bell every night, the road of blossoms as he sees it from up there, she at the clinic. The trees turn while one looks (cue season; the play's stage.season()).
  'c2-excuse':[
   {set:"days",cam:"tower",season:"bloom",hour:19.2,hold:4.3,then:"door",e:{face:"neutral"}},
-  ["",0,"그 뒤로도 종은 밤마다 한 번씩 울렸다. 그때마다 나는 일손을 멈추고 밖을 내다보았다.","After that, too, the bell rang once every night. Each time I stopped what I was doing and looked outside.","それからも、鐘は毎晩一度ずつ鳴った。そのたびに私は手を止めて、外に目をやった。","那以后，钟每晚都响一声。每一次，我都会停下手里的活，朝外面望去。","Từ đó về sau, đêm nào chuông cũng vang lên một tiếng. Mỗi lần như thế, tôi lại dừng tay và nhìn ra ngoài."],
+  ["",0,"그 뒤로도 종은 밤마다 한 번씩 울렸다. 그때마다 나는 일손을 멈추고 밖을 내다보았다.","The bell went on ringing, once every night. Each time, I stopped what I was doing and looked outside.","それからも、鐘は毎晩一度ずつ鳴った。そのたびに私は手を止めて、外に目をやった。","那以后，钟还是每晚响一声。每次听到，我都会停下手里的活，朝外面望去。","Từ đó về sau, đêm nào chuông cũng vang lên một tiếng. Mỗi lần như thế, tôi lại dừng tay và nhìn ra ngoài."],
   {before:{seconds:7.2,cam:"tower2",e:{face:"sad"}},cam:"empty",e:{face:"sad"}},
-  ["",0,"며칠이 지나 길가의 꽃이 다 지도록, 그는 한 번도 오지 않았다.","Days went by, and by the time the blossoms along the road had all fallen, he had not come once.","数日が過ぎて、道沿いの花がみんな散ってしまっても、彼は一度も来なかった。","几天过去，路边的花都谢光了，他一次也没有来。","Mấy ngày trôi qua, hoa dọc đường rụng hết mà anh vẫn chưa đến lần nào."],
+  ["",0,"며칠이 지나 길가의 꽃이 다 지도록, 그는 한 번도 오지 않았다.","Days went by. The blossoms along the road had all fallen, and he still hadn’t come once.","数日が過ぎて、道沿いの花がみんな散ってしまっても、彼は一度も来なかった。","几天过去，路边的花都谢光了，他一次也没有来。","Mấy ngày trôi qua, hoa dọc đường rụng hết mà anh vẫn chưa đến lần nào."],
   // The blossoms are gone by then: he has never seen them from near by (data/chapter2.js season), and from here the two ride by that road.
   {set:"ward2",cam:"two",season:null,hour:10.5,j:{pose:"show",look:"e"},e:{look:"arm"}},
   ["요아힘","excuse","끈이 풀렸습니다. 그리고 가시가 박혔습니다.","The ribbon came loose. Also, I have a splinter.","紐がほどけました。それと、とげが刺さりました。","带子松了。还有，扎了根刺。","Dải lụa tuột rồi. Với lại tôi bị dằm đâm."],

@@ -100,7 +100,7 @@ export const ACT3=Object.freeze({
   ["요아힘",0,"열흘을 다 달라고 하면 여신님이 화내실 것 같아서.","If I asked for all ten, I think the goddess would be angry.","十日ぜんぶくれと言ったら、女神様に怒られそうなので。","要是十天都想要，我怕女神会生气。","Nếu xin cả mười ngày, tôi sợ nữ thần giận."],
   {cam:"both",e:{face:"shy",look:"down"},j:{face:"warm",look:"e"}},
   ["엘레나",1,"…하루는 제가 말해 볼게요. 여신님께.","…I’ll ask her for the one day.","…一日分は、私が女神様に話してみます。","……那一天，我去跟女神说说看。","…Một ngày ấy, để em thưa với nữ thần."],
-  {cam:"hands",e:{face:"warm",look:"out"},j:{look:"out"}},
+  {cam:"hands",e:{face:"warm",look:"out"},j:{look:"out",pose:"besideHerBare"}},
   ["",0,"나란히 서 있는 동안 손등이 살짝 스쳤다. 그도 나도 모르는 척 길만 바라보았다.","As we stood side by side, the backs of our hands brushed. We both pretended not to notice, and went on looking at the road.","並んで立っているあいだに、手の甲がかすかに触れた。彼も私も気づかないふりをして、道ばかり見ていた。","并肩站着的时候，手背轻轻碰到了一起。他和我都装作没有察觉，只看着那条路。","Lúc đứng cạnh nhau, mu bàn tay chúng tôi khẽ chạm vào nhau. Cả anh và tôi đều vờ như không biết, chỉ nhìn con đường."],
  ],
  'c2-water':[
@@ -109,7 +109,7 @@ export const ACT3=Object.freeze({
   ["",0,"이틀이 지났다. 보름을 하루 앞둔 저녁이었다.","Two days went by. It was the evening before the full moon.","二日が過ぎた。満月の前の晩だった。","过了两天。是满月前一天的傍晚。","Hai ngày trôi qua. Đó là buổi tối trước đêm rằm."],
   {cam:"pair",e:{face:"smile",look:"n"}},
   ["약초사",0,"이제 물 온도를 한 번에 맞추시네요, 성녀님.","You get the water right the first time now, Saint.","もうお湯加減、一度で合わせられますね、聖女様。","圣女大人，您现在一次就能调好水温了。","Giờ Thánh nữ canh nước một lần là vừa rồi đấy ạ."],
-  {e:{pose:"wristUp",look:"n",face:"shy"}},
+  {cam:"e",e:{pose:"wristUp",look:"down",face:"shy"}},
   ["엘레나",1,"손목 안쪽으로요. 저, 오늘은 좀 늦을 거예요. 기다릴 사람이 있어서요.","The inside of the wrist. Um, I’ll be late tonight. There’s someone I’m waiting for.","手首の内側で。あの、今日は少し遅くなります。待つ人がいるので。","用手腕内侧试的。那个，今天我会晚一点。有个人要等。","Bằng mặt trong cổ tay ạ. À, hôm nay tôi về muộn nhé. Tôi phải đợi một người."],
   {set:"ward2",cam:"two",j:{face:"smile",look:"e"},e:{at:[-.5,0,85],face:"smile",look:"j"}},
   ["요아힘",0,"그럼 목책에 다녀오겠습니다.","I’m off to the palisade, then.","じゃあ、柵に行ってきます。","那我去木栅了。","Vậy tôi ra hàng rào đây."],
