@@ -11,11 +11,12 @@ import {readGlb} from '../scripts/cast-rig/hero-way.mjs';
 import LIST from '../src/v03/rika-new/files-list.js';
 import * as files from '../src/v03/rika-new/files.js';
 import {EYES_FIRST,heroFace,wearFace} from '../src/v03/rika-new/face.js';
+import {unpackFace} from '../src/v03/rika-new/page/src/rika-face.js';
 import {createHeroBlink} from '../src/v03/hero-blink.js';
 import {HERO_MOODS,giveMoods} from '../src/v03/rika-new/moods.js';
 import {DIALOGUES} from '../src/v03/data/chapter1.js';
 import {createLiving} from '../src/v03/living-face.js';
-import {FACES,LAYERS} from '../src/v03/face-sheet.js';
+import {FACES,faceData} from '../src/v03/face-sheet.js';
 import {createDirectCastWorld,PAINTED_LOOK} from '../src/v03/cast-direct.js';
 import {bareCast,decoders} from './helpers/cast-rig.js';
 import {EDITION_RIKA_FILES} from '../scripts/edition-deployment.mjs';
@@ -27,8 +28,9 @@ const json=name=>JSON.parse(readFileSync(at(name),'utf8'));
 test('every file is there under a name that carries its contents, and nothing else is',only,()=>{
  for(const [name,file] of Object.entries(LIST.files)){const data=readFileSync(at(name)),hash=createHash('sha256').update(data).digest('hex');assert.equal(data.length,file.bytes,name);assert.ok(file.file.includes('-'+hash.slice(0,8)+'.'),name+' is not what its name says');}
  assert.deepEqual(readdirSync(folder).sort(),Object.values(LIST.files).map(file=>file.file).sort());
- // Elena alone is 7.8 MB and her faces 1.7; the old Rika's own files 24.6 MB.
- assert.ok(files.weight()<6.4e6,'together '+files.weight());for(const need of ['rika.glb','moves.json','face-line.json','faces.ktx2','faces.json','cape.webp','fur-cape.bin'])assert.ok(LIST.files[need],need);
+ // Elena alone is 7.8 MB and her faces 1.7; the old Rika's own files 24.6 MB. (6.4 until 2026-12-30 afternoon, for 6.10; then the author wanted corset, slim scabbard and a face that fights, 0.94 MB together: 6.7 for 6.66.
+ // What could be saved without a point that is ever drawn is saved: scripts/cast-rig/rika-new/harder.mjs, quiet.mjs, moves.mjs, facepack.py.)
+ assert.ok(files.weight()<6.7e6,'together '+files.weight());for(const need of ['rika.glb','moves.json','face-line.json','faces.ktx2','faces.json','cape.webp','fur-cape.bin','sheath.glb'])assert.ok(LIST.files[need],need);
 });
 
 test('the build puts every file of hers on the site, under the address her code asks for',()=>{
@@ -36,22 +38,28 @@ test('the build puts every file of hers on the site, under the address her code 
  for(const name of Object.keys(LIST.files))assert.ok(files.url(name).pathname.endsWith('/'+LIST.folder+LIST.files[name].file),name);
 });
 
-test('the model: meshopt and KTX2 as the others have them, two draws, weights that add up, the joints and the clip her code asks for',only,async()=>{
- await MeshoptDecoder.ready;const D=readGlb(readFileSync(at('rika.glb'))),g=D.gltf,parts=g.meshes.flatMap(mesh=>mesh.primitives);assert.equal(parts.length,2);
- assert.deepEqual(g.materials.map(m=>m.name),['rika-head','rika-body']);assert.ok(g.extensionsRequired.includes('EXT_meshopt_compression')&&g.extensionsRequired.includes('KHR_texture_basisu'));
- for(const t of g.textures){const image=g.images[t.extensions.KHR_texture_basisu.source],k=D.packed(image.bufferView).data,view=new DataView(k.buffer,k.byteOffset,k.byteLength);assert.equal(image.mimeType,'image/ktx2');assert.equal(view.getUint32(20,true),2048);assert.equal(view.getUint32(24,true),2048);assert.equal(view.getUint32(40,true),12,'all smaller pictures');assert.equal(view.getUint32(44,true),2,'zstd');assert.equal(k[view.getUint32(48,true)+12],166,'UASTC');}
+test('the model: meshopt and KTX2 as the others have them, three draws, weights that add up, the joints and the clip her code asks for',only,async()=>{
+ await MeshoptDecoder.ready;const D=readGlb(readFileSync(at('rika.glb'))),g=D.gltf,parts=g.meshes.flatMap(mesh=>mesh.primitives);assert.equal(parts.length,3);
+ // (page v23: the corset is a shell of its own over the shirt, with a long low picture)
+ assert.deepEqual(g.materials.map(m=>m.name),['rika-head','rika-body','rika-corset']);assert.ok(g.extensionsRequired.includes('EXT_meshopt_compression')&&g.extensionsRequired.includes('KHR_texture_basisu'));
+ for(const t of g.textures){const image=g.images[t.extensions.KHR_texture_basisu.source],k=D.packed(image.bufferView).data,view=new DataView(k.buffer,k.byteOffset,k.byteLength),[wide,high,sizes]=image.name==='rika-corset'?[1536,384,11]:[2048,2048,12];assert.equal(image.mimeType,'image/ktx2');assert.equal(view.getUint32(20,true),wide);assert.equal(view.getUint32(24,true),high);assert.equal(view.getUint32(40,true),sizes,'all smaller pictures');assert.equal(view.getUint32(44,true),2,'zstd');assert.equal(k[view.getUint32(48,true)+12],166,'UASTC');}
  let triangles=0,hi=0,lo=9;for(const p of parts){
   const P=D.accessor(p.attributes.POSITION),W=D.accessor(p.attributes.WEIGHTS_0),N=D.accessor(p.attributes.NORMAL),U=D.accessor(p.attributes.TEXCOORD_0),J=D.accessor(p.attributes.JOINTS_0),I=D.accessor(p.indices),n=P.length/3;triangles+=I.length/3;assert.ok(n<65536);
   let light=0;for(let i=0;i<n;i++){const w=[0,1,2,3].map(k=>W[i*4+k]);const sum=w.reduce((a,b)=>a+b);if(Math.abs(sum-(sum>2?255:1))>1e-3)light++;for(let k=0;k<4;k++)assert.ok(J[i*4+k]<g.skins[0].joints.length);}
   assert.equal(light,0,'corners whose weights do not add up');for(let i=1;i<P.length;i+=3){hi=Math.max(hi,P[i]);lo=Math.min(lo,P[i]);}for(const i of I)assert.ok(i<n);assert.equal(N.length>=n*3&&U.length===n*2,true);
  }
- assert.ok(Math.abs(hi-1.6285)<.002&&Math.abs(lo)<.002,'from '+lo+' to '+hi);/* page v21: head 29,989, body with elbows, finer shirt cloth and hands of eight rings 39,623 (v18: 34,393); the old Rika's body and hair are 58 thousand */assert.ok(triangles>68e3&&triangles<71e3,'triangles '+triangles);
+ assert.ok(Math.abs(hi-1.6285)<.002&&Math.abs(lo)<.002,'from '+lo+' to '+hi);/* page v23: head 29,989, body with the looser shirt and hands of eight rings 41,836 (v21: 39,623), the corset 8,376; the old Rika's body and hair are 58 thousand */assert.ok(triangles>79e3&&triangles<81e3,'triangles '+triangles);
  const names=new Set(g.skins[0].joints.map(i=>g.nodes[i].name.replace('mixamorig:','')));for(const need of ['Hips','Spine2','Neck','Head','LeftHandThumb3','RightHandPinky3','cloth_sk0A','cloth_sk7B','bust_L','bust_R','cloth_puffL','half_foreR','fold_L','scapulaL','trapR','deltL','sleeveR','pitL','axfrontR','axrearL','cloth_bl0','cloth_bl7','cloth_puffR7','cloth_colL','cloth_lace'])assert.ok(names.has(need),need);
  assert.deepEqual(g.animations.map(a=>a.name),['Idle_Stand']);
 });
 
+test('her sheath: one mesh in metres, its mouth at nothing and its point 73.8 cm down, a picture of its own',only,async()=>{
+ await MeshoptDecoder.ready;const D=readGlb(readFileSync(at('sheath.glb'))),g=D.gltf,parts=g.meshes.flatMap(mesh=>mesh.primitives);assert.equal(parts.length,1);assert.equal(g.materials[0].name,'rika-scabbard');const P=D.accessor(parts[0].attributes.POSITION);let hi=-9,lo=9,wide=0;for(let i=0;i<P.length;i+=3){hi=Math.max(hi,P[i+1]);lo=Math.min(lo,P[i+1]);wide=Math.max(wide,Math.abs(P[i]));}
+ assert.ok(Math.abs(hi)<.002&&Math.abs(lo+.738)<.002&&wide<.04,[hi,lo,wide].join());assert.ok(!g.skins?.length);assert.equal(g.images[g.textures[0].extensions.KHR_texture_basisu.source].mimeType,'image/ktx2');
+});
+
 test('the film over her face has every expression, look, lid and mouth the code asks for',only,()=>{
- const data=json('faces.json'),{eyes,mouth}=data.cells;
+ const data=unpackFace(json('faces.json')),{eyes,mouth}=data.cells;
  for(const name of ['smile','warm','sad','worried','angry','pain','surprised']){assert.ok(eyes[FACES[name].eyes],name);assert.ok(mouth[FACES[name].mouth],name+' mouth');}
  for(const name of ['tired','closed','half','raise','left','right','lid-low','lid-half','lid-closed'])assert.ok(eyes[name],name);for(const name of ['A','E','O','e','o','S','s'])assert.ok(mouth[name],name);
  // no two drawings share a point of the picture (the half shut eyes are one drawing under two names)
@@ -59,7 +67,7 @@ test('the film over her face has every expression, look, lid and mouth the code 
   assert.ok(x>=0&&y>=0&&x+w<=1&&y+h<=1,name);const key=[x,y].join();if(seen.has(key))continue;
   for(const [other,[X,Y,W,H]] of seen.values())assert.ok(x>=X+W||x+w<=X||y>=Y+H||y+h<=Y,part+' '+name+' lies on '+other);seen.set(key,[part+' '+name,[x,y,w,h]]);
  }
- assert.ok(!data.joints,'it hangs from her head alone');let triangles=0;for(const [part] of LAYERS){const s=data.sheets[part==='lid'?'eyes':part];if(s)triangles+=s.i.length/3;}assert.ok(triangles<9000,'triangles '+triangles);
+ /* what createFaceSheet makes of it (her mouth changes at once: one layer; her lids have a net of their own) */assert.ok(!data.joints,'it hangs from her head alone');const triangles=faceData(data,null,true).data.indices.length/3;assert.ok(triangles>4000&&triangles<9000,'triangles '+triangles);
 });
 
 async function room(t){
@@ -70,7 +78,7 @@ async function room(t){
 async function body(scene){
  const model=await bareCast.load(scene,at('rika.glb'));let hi=0;for(const m of model.meshes)if(m.getTotalVertices()){const p=m.getVerticesData('position');for(let i=1;i<p.length;i+=3)hi=Math.max(hi,p[i]);}
  // (without paint the materials are not there: the head is told by its material's name, so give it one)
- const {PBRMaterial}=await import('@babylonjs/core/Materials/PBR/pbrMaterial.js');model.meshes.filter(m=>m.getTotalVertices()).forEach((m,i)=>{m.material=new PBRMaterial(['rika-head','rika-body'][i],scene);});
+ const {PBRMaterial}=await import('@babylonjs/core/Materials/PBR/pbrMaterial.js');model.meshes.filter(m=>m.getTotalVertices()).forEach((m,i)=>{m.material=new PBRMaterial(['rika-head','rika-body','rika-corset'][i],scene);});
  const world=createDirectCastWorld({scene,lighting:null,shadows:null},{id:'moonforest-rika-new',url:'x',height:hi,size:1.64/hi,look:PAINTED_LOOK},{load:async()=>model,initializeDecoders:decoders}),record=await world.add('rika'),root=record.encounter.actor;
  record.living??=createLiving({scene,nodes:record.encounter.asset.transformNodes,root,lids:null});record.living.lead();return {world,record,root};
 }

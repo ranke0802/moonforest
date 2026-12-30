@@ -183,7 +183,7 @@ export function create({kit,rig}){
     else{const c=l.sg*side*-.5+.5,p=mix(now[15],now[12],c)*D,wide=l.i?0:1,o=(mix(now[16],now[13],c)+14*wide)*D,e=Math.min(96,mix(now[17],now[14],c)+6*wide)*D,f=p+e,yaw=about(Y,side*turn*.5);U=at(new Vector3(l.sg*Math.sin(o),-Math.cos(o)*Math.cos(p),Math.cos(o)*Math.sin(p)),yaw).normalize();Fo=at(new Vector3(l.sg*Math.sin(o)*(l.i?.45:.8),-Math.cos(f),Math.sin(f)),yaw).normalize();
      HQ=frame(Fo,new Vector3(-l.sg*.35,Math.sin(f),Math.cos(f))).multiply(l.back);
      if(l.i===0&&s.mouth&&rest1>.001)blend(()=>{// on the hilt in its sheath, or on the empty sheath's mouth: thumb along it, palm to her side (as carriage.js lays it)
-      const dir=at(s.mouth.d,turned),m=along(s.mouth.p),n=across(at(new Vector3(-1,0,0),turned),dir),F=Vector3.Cross(dir,n).normalize(),h=-22*D,g=m.add(dir.scale(-.075+.155*held)).subtractInPlace(F.scale(l.size*.85)).subtractInPlace(n.scale(l.size*(.42+.20*(1-held))));
+      const dir=at(s.mouth.d,turned),m=along(s.mouth.p),n=across(at(new Vector3(-1,0,0),turned),dir),F=Vector3.Cross(dir,n).normalize(),h=-22*D,g=m.add(dir.scale(-.075+.155*held)).subtractInPlace(F.scale(l.size*.85)).subtractInPlace(n.scale(l.size*.42));
       reachTo(g,new Vector3(.55,-.25,-1));HQ=frame(F.scale(Math.cos(h)).add(dir.scale(Math.sin(h))),dir.scale(Math.cos(h)).subtract(F.scale(Math.sin(h)))).multiply(l.back);},rest1,.06);
      if(l.i===0&&both>.001&&pair.on){// from the drawn sword, or to it
       if(k<1){const a=Quaternion.Slerp(l.collar.q.multiply(src.get(l.a).l),qaOf(l,U,lie),k),b=Quaternion.Slerp(a.multiply(src.get(l.b).l),qbOf(l,Fo,lie),k);U=at(at(l.ua,inv(l.a.restQ)),a).normalize();Fo=at(at(l.ub,inv(l.b.restQ)),b).normalize();HQ=Quaternion.Slerp(b.multiply(src.get(l.c).l),HQ,k).normalize();}

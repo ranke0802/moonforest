@@ -12,7 +12,7 @@ import {readPose} from '../../../../../v03/party/party-rig.js';
 import {createArmLimits} from '../../arm-limits.js';
 import {Matrix} from '@babylonjs/core/Maths/math.vector.js';
 const ATTACKS=new Set(['attack','slash','judgment']),GUARD=.5,GRIP=.62,TIP=-.95;// along the blade, in its own measure
-export const DRAW=Object.freeze({hand:.21,pull:.245,out:.625,back:.055,past:.012,left:.14,step:[.02,.205],lift:.06,sink:.062,wide:[.045,.05],point:.375,seat:.745,open:.79,leave:.90,lead:24,swing:26*D,fingers:[.34,.62],ring:{hand:.055,pull:.06,out:.15,fly:.235,turn:38*D}});
+export const DRAW=Object.freeze({hand:.21,pull:.245,out:.625,back:.055,past:.012,left:.14,step:[.02,.205],lift:.06,sink:.062,wide:[.045,.05],point:.375,seat:.745,open:.79,leave:.90,lead:24,swing:26*D,fingers:[.56,.70],ring:{hand:.055,pull:.06,out:.15,fly:.235,turn:38*D}});
 // how the fingers of her right hand lie round a hilt (the warrior's, as cast.js closeLike() reads them)
 const FIST={Index1:[.336,-.93,-.132,.068],Index2:[-.411,-.12,-.363,.828],Index3:[-.365,.131,-.098,.917],Index4:[.182,.029,-.015,.983],Middle1:[-.281,.734,.393,.477],Middle2:[-.341,-.609,.357,.621],Middle3:[.029,-.005,.523,.852],Middle4:[.005,.03,-.075,.997],Ring1:[.519,-.735,.042,.435],Ring2:[.205,-.079,-.295,.93],Ring3:[.446,-.196,-.495,.719],Ring4:[-.098,.031,.02,.995],Pinky1:[.581,-.705,.1,.394],Pinky2:[.369,.039,-.196,.908],Pinky3:[.481,-.281,-.031,.83],Pinky4:[-.24,.032,-.032,.97],Thumb1:[-.356,.818,.316,.324],Thumb2:[-.238,-.194,.231,.923],Thumb3:[.189,.523,-.324,.765],Thumb4:[.202,.013,.199,.959]};
 const inv=q=>Quaternion.Inverse(q),rot=(v,q)=>v.applyRotationQuaternion(q),lerp=(a,b,k)=>Vector3.Lerp(a,b,k),slerp=(a,b,k)=>Quaternion.Slerp(a,b,k),V=(x,y,z)=>new Vector3(x,y,z);
@@ -67,7 +67,7 @@ export function create({kit,rig}){
    const inside=p=>Math.max(0,1-Math.hypot(p.x/.17,(p.z-.03)/.145))*(p.y<.12?1:0);let dev=Math.abs(a-was);if(dev>Math.PI)dev=2*Math.PI-dev;const cost=(Math.max(0,Math.abs(turn)-50)/22)**2+(Math.max(0,bend-14)/16)**2*.5+(1-Math.cos(a))*1.1+dev*dev*.35+(inside(c)+inside(m))*14+Math.max(0,c.y-.06)*14;if(cost<least){least=cost;best=a;}}
   let go=best-was;while(go>Math.PI)go-=2*Math.PI;while(go<-Math.PI)go+=2*Math.PI;const a=elbow.at?was+clamp(go*(1-Math.exp(-dt*26)),-16*D,16*D):best;elbow.at=pr.scale(Math.cos(a)).add(n.scale(Math.sin(a)));elbow.cost=least;h.at=elbow.at;return elbow.at;}
  // the left hand round the sheath's throat: palm to her side, thumb along it to the mouth
- function throat(h,m){const d=m.d,c=across(V(-1,0,0),d),F=Vector3.Cross(d,c).normalize(),q=basis(F,d).multiply(h.back).normalize();return {p:m.p.add(d.scale(-.080)).subtract(F.scale(h.size*.80)).subtract(c.scale(h.size*.92)),q,pole:V(.6,-.25,-1).normalize()};}
+ function throat(h,m){const d=m.d,c=across(V(-1,0,0),d),F=Vector3.Cross(d,c).normalize(),q=basis(F,d).multiply(h.back).normalize();return {p:m.p.add(d.scale(-.080)).subtract(F.scale(h.size*.80)).subtract(c.scale(h.size*.35)),q,pole:V(.6,-.25,-1).normalize()};}
  // the arm to the hand's place; the upper arm turned so that the elbow folds as an elbow does, also when the arm is all but straight
  const known=createArmLimits({bones:rig.joints}).arms;for(const h of hands){const k=known.find(o=>o.i===h.i);h.k=k;h.own=inv(basis(k.u,across(k.to,k.u)));}
  function lay(h,to){kit.reach(h.s+'Arm',to.p,{pole:to.pole??null,keep:true});const S=h.a.p,E=h.b.p,W=h.c.p,u=E.subtract(S).normalize(),f=W.subtract(E).normalize(),bent=Math.acos(clamp(Vector3.Dot(u,f),-1,1));let fold=across(f,u);if(to.pole){const by=across(to.pole.scale(-1),W.subtract(S).normalize()),k=smooth(6*D,22*D,bent);fold=across(lerp(across(by,u),fold,k),u);}
@@ -99,7 +99,8 @@ export function create({kit,rig}){
    if(kind==='draw'){if(s.airborne)resume=Math.max(DRAW.pull,own);else own+=Math.max(0,s.drawT-(begins?0:was.drawT));t=own;}else if(kind==='sheathe')t=s.drawT;else if(kind==='ring'){t+=dt;if(!s.ring||t>.55){if(t<=.4)trigger(rows.filter(r=>r.j!==hips&&!(/Leg|Foot|Toe/.test(r.j.name))),dt);kind=null;blade.fly=null;}}
    if(lead>0){lead-=dt;for(const r of rows){fade(r.o,DRAW.lead,dt);}if(lead<=0)drop(rows);}
    const busy=busyNow=busyWas=!!(kind||swivel.x>.002||aside.x>.0005||lead>0||blade.sinceFree<.5||blade.x>.0005&&!blade.free||back.x>.0005||Math.abs(leg.out.x)>1e-3||Math.abs(sink.x)>.0005||look.x>.004||down.x>.004||feet.some(f=>f.at));
-   if(busy)work(dt,s,T,attacking);else{blade.free=!s.inSheath;blade.x=0;if(s.inSheath)blade.lp=blade.bp=null;else{const g=place(T.sword.n);blade.bp=blade.lp;blade.bq=blade.lq;blade.bs=blade.ls;blade.lp=g.p;blade.lq=g.q;blade.ls=g.s;}}
+   if(busy)work(dt,s,T,attacking);else{blade.free=!s.inSheath;blade.x=0;if(s.inSheath&&blade.seat==null)blade.seat=place(T.sword.n).s;/* how large it is in its sheath: known before the first draw */if(s.inSheath)blade.lp=blade.bp=null;else{const g=place(T.sword.n);blade.bp=blade.lp;blade.bq=blade.lq;blade.bs=blade.ls;blade.lp=g.p;blade.lq=g.q;blade.ls=g.s;}}
+   s.tube=busy&&!blade.free;// (stance.js: the blade is still inside)
    // ---- kept for the next frame
    readPose(rig);for(const h of hands)h.last={...pose(h.c),pole:across(h.b.p.subtract(h.a.p),h.c.p.subtract(h.a.p).normalize())};for(const f of feet){f.lastP=f.c.p.clone();f.lastQ=f.c.q.clone();}
    for(const r of rows){r.inWas.copyFrom(r.in);r.before.copyFrom(r.was);r.was.copyFrom(r.j.node.rotationQuaternion);}was.drawing=s.drawing;was.drawT=s.drawT;was.ring=s.ring;was.inSheath=s.inSheath;was.state=s.state;was.attacking=attacking;
@@ -126,9 +127,9 @@ export function create({kit,rig}){
   {const want=kind==='draw'?DRAW.back*easeIn(.18,.60)*(1-easeIn(.70,1)):kind==='ring'?.05*smooth(.04,.14,t)*(1-smooth(.2,.36,t)):0;back.to(want,dt);}
   const turn=hips.q.multiply(inv(H0.q)),moved=q=>({p:hips.p.add(rot(q.p.subtract(H0.p),turn)),q:turn.multiply(q.q).normalize()}),B=moved(A),d=rot(Y,B.q).normalize();
   if(back.x>1e-5||Math.abs(sink.x)+Math.abs(sway.x)>1e-5){B.p.subtractInPlace(d.scale(back.x));}
-  aside.to(kind==='draw'?.052*easeIn(.05,.3)*(1-easeIn(.9,1)*.3):kind==='sheathe'?.022*easeIn(.02,.2)*(1-easeIn(.86,1)):kind==='ring'?.056*smooth(.02,.09,t)*(1-.6*smooth(.3,.5,t)):lead>0&&!s.inSheath&&!s.ring?.012:0,dt);B.p.addInPlace(rot(V(aside.x,0,0),turnOf(hips)));
+  aside.to(kind==='draw'?.016*easeIn(.05,.3)*(1-easeIn(.9,1)*.3):kind==='sheathe'?.008*easeIn(.02,.2)*(1-easeIn(.86,1)):kind==='ring'?.016*smooth(.02,.09,t)*(1-.6*smooth(.3,.5,t)):0,dt);B.p.addInPlace(rot(V(aside.x,0,0),turnOf(hips)));
   if(swivel.x>1e-3){B.q.copyFrom(Quaternion.RotationAxis(Y,-DRAW.swing*swivel.x).multiply(B.q).normalize());B.p.addInPlace(V(-.012,.008,.03).scale(swivel.x));}
-  const swung=clearOf(B,dt,!!kind||lead>0||blade.sinceFree<.5);
+  const swung=clearOf(B,dt,false)/* sheath-rest.js keeps it clear of thigh and skirt */;
   if(swung||swivel.x>1e-3||aside.x>1e-5||back.x>1e-5||Math.abs(sink.x)+Math.abs(sway.x)>1e-5){const how=B.q.multiply(inv(A.q));show(T.sheath,B.p,B.q);if(T.harness){const h=place(T.harness.n);show(T.harness,B.p.add(rot(h.p.subtract(A.p),how)),how.multiply(h.q).normalize());}}
   const mouth={p:B.p,d:rot(Y,B.q).normalize()};
   // ---- the blade: in the sheath, `x` out of it; or free

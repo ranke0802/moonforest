@@ -38,9 +38,11 @@ export async function buildPlayer(st,{load,config,sheath=null,newRika=false,heig
   before(dt){
    clock.t+=dt;dtNow=dt;const camera=scene.activeCamera,a=camera.alpha,m={x:move.x,y:move.y,run:move.run,alive:p.alive!==false,backpedal:false,backpedalPeaceful:true};m.backpedal=!!p.backs&&!controller.sprintHeld&&m.y<-.25&&-m.y>=Math.abs(m.x)*.55;m.worldX=-Math.cos(a)*m.y+Math.sin(a)*m.x;m.worldZ=-Math.sin(a)*m.y-Math.cos(a)*m.x;
    const ring=longsword.stepBeforeAnim(dt,m)===true;result=controller.update(dt,ring?{x:0,y:0,run:false}:m);
+   // (p.taps: the ordinary attack is one of the four cuts from guard to guard, as in the game; without it the fighter's own clip of a swing)
+   const taps=p.taps===true&&longsword.tapBeforeAnim(dt,result,controller.durations)===true;
    if(result.rollFrom!=null){const d=(dodgeDistanceAt(result.rollTo,config.dodge)-dodgeDistanceAt(result.rollFrom,config.dodge))*dims.ratio;actor.position.x+=roll.x*d;actor.position.z+=roll.z*d;}
    longsword.restore();jumpPose.restore();meleeAim.restore();backpedal.restore();scabbard.restore();gaze.restore();
-   const shown=jumpPose.animation(result)??null;if(ring){const run=longsword.useLowerWalkClip;animator.transition(run?'run':'idle',{loop:true,timeScale:run?longsword.lowerWalkTimeScale:.7,blendDuration:.12});}else animator.transition(shown?shown.state:result.state,shown??result);
+   const shown=jumpPose.animation(result)??null;if(ring){const run=longsword.useLowerWalkClip;animator.transition(run?'run':'idle',{loop:true,timeScale:run?longsword.lowerWalkTimeScale:.7,blendDuration:.12});}else if(taps)animator.transition('idle',{loop:true,timeScale:.7,blendDuration:.1});else animator.transition(shown?shown.state:result.state,shown??result);
    animator.update(result.captured||result.staggered||result.hitStopped?0:dt);const attacking=!result.captured&&attackingNow();
    if(attacking&&result.actionId!==p.shot){p.shot=result.actionId;meleeAim.begin(result,actor,null,true);}
    let went=0;if(result.airborne&&result.jump&&(result.jump.dx||result.jump.dz)){const d=Math.hypot(result.jump.dx,result.jump.dz);actor.position.x+=result.jump.dx;actor.position.z+=result.jump.dz;controller.jump.commitTravel(d,d);}
@@ -49,9 +51,9 @@ export async function buildPlayer(st,{load,config,sheath=null,newRika=false,heig
   },
   // main.js onAfterAnimationsObservable: the layers of the pose, then the blade is read
   after(dt){
-   const now=longsword.active;if(result.airborne||now)meleeAim.restore();else meleeAim.apply(result,actor,dt);if(!now)jumpPose.apply(result);if(!now)whip.apply(result,actor,animator,true,dt);
+   const now=p.taps===true?!!longsword.holds:longsword.active;if(result.airborne||now)meleeAim.restore();else meleeAim.apply(result,actor,dt);if(!now)jumpPose.apply(result);if(!now)whip.apply(result,actor,animator,true,dt);
    const feet=!now&&!result.airborne&&!result.captured&&!result.staggered;backpedal.apply({dt,active:!!(result.backpedaling&&result.moving&&feet),movedDist:moved,floorY:actor.position.y,bodyScale:dims.ratio,mode:'backpedal',localFwd:0,localRight:0});
-   scabbard.update({dt,state:result.state,moving:!!result.moving,sprinting:!!controller.sprinting,inCombat:combat,charging:(result.chargeProgress??0)>0,guarding:!!result.guarding||now,captured:!!result.captured,staggered:!!result.staggered,groggy:!!result.groggy,dead:!!controller.dead,airborne:!!result.airborne,weaponProfile:'moon-longsword',weaponId:'moon-longsword'});
+   scabbard.update({dt,state:result.state,moving:!!result.moving,sprinting:!!controller.sprinting,inCombat:combat,charging:(result.chargeProgress??0)>0,guarding:!!result.guarding||now,captured:!!result.captured,staggered:!!result.staggered,groggy:!!result.groggy,dead:!!controller.dead,airborne:!!result.airborne,...(p.taps===true?{raised:now?longsword.raised:null}:{}),weaponProfile:'moon-longsword',weaponId:'moon-longsword'});
    const ready=scabbard.consumeReadyAttackDraw();if(ready&&!longsword.consumeAttackDraw(ready)){if(ready==='hold'&&p.holding)controller.setAttackHeld(true);else controller.attack();}
    gaze.apply(dt,!now&&!result.airborne&&!attackingNow());const lifted=jumpPose.strikeLift(),cut=longsword.applyAfterAnim(0,playerDimensions(actor));p.sample=cut??sampler.sample(result,sword,null,true,actor.rotation.y,0,playerDimensions(actor),lifted);
   },

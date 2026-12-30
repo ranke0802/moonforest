@@ -18,14 +18,14 @@ export const SHIRT=Object.freeze({
  // the chest: a weight a side in the teardrop's low, full part. upright: hertz up and down (below its place, above it: drawn taut it is stiffer than slack); across, front: hertz; damping: up and down (sinking,
  // rising: it comes up slower than it falls); each, later, own: her left, her right, never quite together (how much it feels, how much later, its own rhythm); gain: how much of the chest's own way it feels (across, up, ahead); sag: metres it goes with its weight when she
  // leans over; up, down, side, fore: how far at most, neared softly; at: where the weight is; turn, reach: how much of it is a turn about where it is held; long: how much longer it gets as it sinks
- chest:Object.freeze({upright:[2.75,2.35],across:2.15,front:3.1,damping:[.26,.36],aside:.28,ahead:.36,each:[1,1.12],later:[1,1.9],own:[1,1.04],gain:[.175,.320,.12],pace:[.73,2.4,4.2],sag:[.010,.009,.006],up:.0185,down:.0225,side:.0165,fore:.0085,at:[.0575,1.200,.140],turn:.56,reach:.080,long:.055,cross:.10}),
+ chest:Object.freeze({upright:[3.05,2.70],across:2.55,front:3.3,damping:[.34,.44],aside:.40,ahead:.42,each:[1,1.10],later:[1,1.6],own:[1,1.03],gain:[.075,.140,.06],pace:[.80,2.4,4.2],sag:[.0045,.0042,.0030],up:.0078,down:.0092,side:.0060,fore:.0040,at:[.0600,1.188,.128],turn:.50,reach:.074,long:.035,cross:.07}),
  // an arm that lies against it presses it aside: thickness of upper arm and forearm with their cloth, of the full part; how far it gives at most; behind: so far behind its middle it is held by the ribs, and from
  // there the way is seen in which it gives; hertz: how fast it gives and comes back; holds: how much of its own swing an arm that lies on it takes;
  // hilt: the pommel's, when both hands are on it (nearer to each other than `both`), so far beyond the rear hand
- press:Object.freeze({arm:.046,fore:.043,round:.052,most:.017,behind:.045,hertz:5,holds:.45,hilt:.020,both:.25,beyond:.38}),
+ press:Object.freeze({arm:.046,fore:.043,round:.044,most:.017,behind:.045,hertz:5,holds:.45,hilt:.020,both:.25,beyond:.38}),
  // the fold: metres it is drawn outwards and up where it lies flat; from which angle of the upper arm (0 hanging) to which; how fast; what the chest's own way does to it
  fold:Object.freeze({out:.0112,up:.0025,from:58*D,to:128*D,soon:11,rise:.30,sink:.16,least:-.0035,goes:.74,sinks:.60}),
- blouse:Object.freeze({hertz:[2.6,2.55,3.0],damping:.32,gain:.25,weight:.33,drag:.055,near:.20,up:.0140,down:.0090,out:.0130,into:.0055,round:.0110,lift:.0075,taut:.0045}),
+ blouse:Object.freeze({hertz:[2.6,2.55,3.0],damping:.36,gain:.18,weight:.26,drag:.045,near:.20,up:.0085,down:.0042,out:.0085,into:.0028,round:.0070,lift:.0045,taut:.0010}),
  // each pair: at the puff, in the middle of the upper arm. weight: how far its own weight draws it (of g); gain: how much of the arm's way it feels; arm: how thick the arm in it is; out: the farthest it hangs
  sleeve:Object.freeze({hertz:[2.6,2.9],along:[4.3,5.2],damping:[.32,.36],gain:[.34,.27],weight:[.86,.84],drag:.075,arm:[.0360,.0368],out:[.0265,.0215],even:[.10,.52],free:.0205,most:.0262,down:[.0070,.0030],back:[.0140,.0100],girth:.42}),
  // where a hanging sleeve lies on her flank: how far the sleeve reaches there from its bone; shares: how much of what is too much the soft flank gives, how much the sleeve's cloth (towards the arm); at most; seconds
@@ -77,7 +77,7 @@ export function createShirt({nodes,root,bones,meshes=null,draw=null,spec=SHIRT,l
   for(const o of sleeve){const r=held.get(o)?.sort((a,b)=>a-b);o.room=Math.max(.0015,(r?.length>8?r[Math.floor(r.length*.1)]:from(o,...o.at))-spec.sleeve.arm[o.mid]);}}
  const ring=Float64Array.from([...Array(8)].flatMap((_,i)=>{const f=i*Math.PI/4;return [Math.sin(f),Math.cos(f)];}));
  // what of the bones carries the blouse where it lies: near the belt more of the hips
- const MIX=[.10,.32,.58];
+ const MIX=blouse[0]&&blouse[0].at[1]>1.135?[0,.26,.64,.10]:[.10,.32,.58,0];
  // how dark each side's fold is now: 1 closed and pressed, 0 drawn flat
  const dark=new Float64Array([SHADE.rest,SHADE.rest]),pieces=meshes&&has.fold?shadePieces(meshes,fold.map(o=>({x:o.at[0],y:o.at[1],z:o.at[2]}))):null,veil=pieces&&draw?draw(pieces,SHADE):null;
  let live=false,fresh=true,strength=level,phase=0;let carried=0;const open=new Float64Array(2),raise=new Float64Array(2),down=new Float64Array(3),q=new Quaternion(),r=new Quaternion(),X=new Vector3(1,0,0),U=new Vector3(0,1,0),Z=new Vector3(0,0,1);
@@ -111,7 +111,7 @@ export function createShirt({nodes,root,bones,meshes=null,draw=null,spec=SHIRT,l
   if(has.bust)for(let k=0;k<2;k++){const o=bust[k],i=o.i*3;place(o,AT[i],AT[i+1],AT[i+2]);}
   if(has.sleeve)for(let k=0;k<16;k++){const o=sleeve[k],i=o.i*3;place(o,AT[i],AT[i+1],AT[i+2]);}
   if(has.collar)for(let k=0;k<2;k++){const o=collar[k],i=o.i*3;place(o,AT[i],AT[i+1]+.03,AT[i+2]);}if(has.lace){const o=lace[0],i=o.i*3;place(o,AT[i],AT[i+1],AT[i+2]);}
-  if(has.blouse)for(let u=0;u<8;u++){const o=blouse[u],i=o.i*3,x=AT[i],y=AT[i+1],z=AT[i+2];let a=0,b=0,c=0;for(let k=0;k<3;k++){const s=k*12,w=MIX[k];a+=w*(x*S[s]+y*S[s+3]+z*S[s+6]+S[s+9]);b+=w*(x*S[s+1]+y*S[s+4]+z*S[s+7]+S[s+10]);c+=w*(x*S[s+2]+y*S[s+5]+z*S[s+8]+S[s+11]);}P[i]=a;P[i+1]=b;P[i+2]=c;}
+  if(has.blouse)for(let u=0;u<8;u++){const o=blouse[u],i=o.i*3,x=AT[i],y=AT[i+1],z=AT[i+2];let a=0,b=0,c=0;for(let k=0;k<4;k++){const s=k*12,w=MIX[k];a+=w*(x*S[s]+y*S[s+3]+z*S[s+6]+S[s+9]);b+=w*(x*S[s+1]+y*S[s+4]+z*S[s+7]+S[s+10]);c+=w*(x*S[s+2]+y*S[s+5]+z*S[s+8]+S[s+11]);}P[i]=a;P[i+1]=b;P[i+2]=c;}
  }
  // one inner step, with the bones where they are in S
  function tick(){Y0.set(Y);places();if(has.bust){swing();presses();}if(has.sleeve)sleeves();if(has.blouse)hem();if(has.collar)tremble(collar,COLLAR,spec.collar);if(has.lace)tremble(lace,LACE,spec.lace);fresh=false;}

@@ -27,6 +27,9 @@ export const FACES=Object.freeze({
  worried:same('worried'),angry:same('angry'),pain:same('pain'),surprised:same('surprised'),tired:Object.freeze({eyes:'tired'}),closed:Object.freeze({eyes:'closed'}),half:Object.freeze({eyes:'half'}),
  blush:Object.freeze({cheek:'shy'}),/* she laughs in tears (c2-table): the art's wide open mouth, its corners up */laughcry:Object.freeze({eyes:'cry',mouth:'E',cheek:'cry'}),gentle:Object.freeze({eyes:'closed',mouth:'warm',cheek:'warm'}),
 });
+// What a fight does to a face that has it drawn (the new Rika's, rika-new/page/src/battle-face.js): her eyes, and her lips pressed; a mouth that shouts is drawn by itself.
+export const FIGHT_FACES=Object.freeze({focus:same('focus'),ease:same('ease'),...Object.fromEntries(['shout','roar','teeth','effort'].map(eyes=>[eyes,Object.freeze({eyes,mouth:'focus'})]))});
+const faceOf=name=>FACES[name]??FIGHT_FACES[name];
 // Metres from which on eyes that are drawn on the sheet even while open are left to the face's own paint: there an eye is five pixels wide.
 export const REST_NEAR=8;
 // Milliseconds before a picture that did not come is asked for again.
@@ -66,8 +69,9 @@ const place=(part,of)=>part==='lid'&&!of.lid?'eyes':part;
 export const lidCell=shut=>shut<.18?null:shut<.45?'lid-low':shut<.75?'lid-half':'lid-closed';
 
 // joints: the names a skinned sheet is held by (its corners then stand as the skin's do, bound); bone(name): that joint's number in the body's skeleton.
-export function faceData({sheets,joints=null},bone=null){
- const layers=LAYERS.filter(([part])=>sheets[place(part,sheets)]);
+// cut: a sheet whose mouth changes at once (createFaceSheet): there is never an old mouth under the new one, so it has no net either.
+export function faceData({sheets,joints=null},bone=null,cut=false){
+ const layers=LAYERS.filter(([part,over])=>sheets[place(part,sheets)]&&!(cut&&part==='mouth'&&!over));
  const data=new VertexData(),positions=[],normals=[],uvs=[],indices=[],colors=[],spans=[],holds=[],weights=[];
  for(const [part] of layers){
   const sheet=sheets[place(part,sheets)],first=positions.length/3,count=sheet.p.length/3;positions.push(...sheet.p);normals.push(...sheet.n);uvs.push(...sheet.u);
@@ -92,7 +96,7 @@ export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'
  let flesh=source.joints?skin?.skeleton:null;if(source.joints&&!flesh)return null;
  const own=firm&&flesh?flesh.bones.find(one=>/(^|:)Head$/.test(one.name)):null;if(own)flesh=null;
  const bones=flesh&&new Map(flesh.bones.map(one=>[one.name.replace(/^.*mixamorig:/,''),one.getIndex()])),bone=flesh&&(name=>bones.get(name.replace('mixamorig:',''))??0);
- const {data,spans,layers}=faceData(source,bone),rest=source.rest??null,ground=source.cells.base?'rest':null,vowels=['A','E','O','I','U'].filter(v=>source.cells.mouth?.[v]),mesh=new Mesh(id+' / face',scene),uv=new Float32Array(data.uvs),color=new Float32Array(data.colors);if(own)intoHead(data,own.getAbsoluteInverseBindMatrix());data.applyToMesh(mesh,true);
+ const {data,spans,layers}=faceData(source,bone,cut),rest=source.rest??null,ground=source.cells.base?'rest':null,vowels=['A','E','O','I','U'].filter(v=>source.cells.mouth?.[v]),mesh=new Mesh(id+' / face',scene),uv=new Float32Array(data.uvs),color=new Float32Array(data.colors);if(own)intoHead(data,own.getAbsoluteInverseBindMatrix());data.applyToMesh(mesh,true);
  // first of all that is see-through: it is skin, and the ink of the hair in front (character-outlines.js: blended, set back in depth) goes over it
  mesh.alphaIndex=0;mesh.parent=head;
  if(flesh){mesh.parent=skin.parent;mesh.position.copyFrom(skin.position);mesh.rotationQuaternion=skin.rotationQuaternion?.clone()??null;mesh.rotation.copyFrom(skin.rotation);mesh.scaling.copyFrom(skin.scaling);mesh.skeleton=flesh;}
@@ -141,27 +145,27 @@ export function createFaceSheet({scene,nodes,skin,id,url,data:source,group='npc'
   if(dirtyUv)writeVertices(mesh,VertexBuffer.UVKind,uv);if(dirtyColor)writeVertices(mesh,VertexBuffer.ColorKind,color);dirtyUv=dirtyColor=false;mesh.isVisible=any&&(close||!rest);
  }
  const at=()=>aside??rest;   // the open eyes of a face at rest: straight ahead, to a side, or under raised brows
- const known=name=>FACES[name]?name:'neutral',has=(part,name)=>source.cells[part]?.[name]?name:null;   // a face that has no drawing for a part (his smile has no blush) leaves it as painted
+ const known=name=>faceOf(name)?name:'neutral',has=(part,name)=>source.cells[part]?.[name]?name:null;   // a face that has no drawing for a part (his smile has no blush) leaves it as painted
  if(rest){parts.eyes.over=rest;stepPart(parts.eyes,0);}
  return {id,mesh,paint,get vowels(){return mouthsOf(vowels,face,id);},
   // Whether the camera is near enough for eyes that lie on the sheet while they are open.
   near(on){if(!rest&&!ground||on===close)return;close=on;write();},
   get stage(){return lid==='lid-closed'?2:lid==='lid-half'?1:lid?0:-1;},get face(){return face;},
   set(name='neutral',{blend=FACE_BLEND.face}={}){
-   name=known(name);if(name===face)return;face=name;const f=FACES[name];turnPart(parts.eyes,has('eyes',f.eyes)??at(),blend);turnPart(parts.cheek,has('cheek',f.cheek),blend*1.4);if(!word)turnPart(parts.mouth,has('mouth',f.mouth),cut?0:blend);moving=true;
+   name=known(name);if(name===face)return;face=name;const f=faceOf(name);turnPart(parts.eyes,has('eyes',f.eyes)??at(),blend);turnPart(parts.cheek,has('cheek',f.cheek),blend*1.4);if(!word)turnPart(parts.mouth,has('mouth',f.mouth),cut?0:blend);moving=true;
   },
   // A mouth of phrasePlan ('A','E','O' wide, 'e','o' half open) as this sheet has it and as the face goes; a sheet without half open ones shows its whole ones.
   phrased:!ELENA.has(id)&&vowels.length>0,
   shape(mouth){if(!mouth)return null;if(id==='joachim')return (HEAVY.has(face)?JOACHIM_HEAVY:JOACHIM)[mouth];const glad=SMILING.has(face)?SMILES[mouth]:null;return glad&&source.cells.mouth?.[glad]?glad:source.cells.mouth?.[mouth]?mouth:mouth.toUpperCase();},
   say(vowel=null,{blend=FACE_BLEND.mouth}={}){
-   vowel=source.cells.mouth?.[vowel]?vowel:null;if(vowel===word)return;word=vowel;turnPart(parts.mouth,word??has('mouth',FACES[face].mouth),cut?0:blend);moving=true;
+   vowel=source.cells.mouth?.[vowel]?vowel:null;if(vowel===word)return;word=vowel;turnPart(parts.mouth,word??has('mouth',faceOf(face).mouth),cut?0:blend);moving=true;
   },
   // Other open eyes than the straight ones, on a sheet that has them drawn (the coachman's): 'left', 'right' (the face's own), 'raise' (the brows go up with a word); null: straight.
   // Only while the face has no expression of its own.
   get looks(){return source.cells.eyes?.left?source.cells.eyes:null;},
-  glance(name=null,{blend=.07}={}){name=source.cells.eyes?.[name]?name:null;if(name===aside)return;if(cut&&(name??aside)!=='raise')blend=0;aside=name;if(FACES[face].eyes&&source.cells.eyes[FACES[face].eyes])return;turnPart(parts.eyes,at(),blend);moving=true;},
+  glance(name=null,{blend=.07}={}){name=source.cells.eyes?.[name]?name:null;if(name===aside)return;if(cut&&(name??aside)!=='raise')blend=0;aside=name;if(faceOf(face).eyes&&source.cells.eyes[faceOf(face).eyes])return;turnPart(parts.eyes,at(),blend);moving=true;},
   // eyes lowered over what the hands do (shut < .45): an expression has its own lids for that; a blink goes over all of them.
-  show(shut){const next=SHUT.has(FACES[face].eyes)&&parts.eyes.t>=1||shut<.45&&parts.eyes.over&&parts.eyes.over!==at()?null:lidCell(shut);if(next===lid)return;lid=next;write();},
+  show(shut){const next=SHUT.has(faceOf(face).eyes)&&parts.eyes.t>=1||shut<.45&&parts.eyes.over&&parts.eyes.over!==at()?null:lidCell(shut);if(next===lid)return;lid=next;write();},
   step(seconds){
    if(!moving)return;moving=false;for(const key in parts){stepPart(parts[key],seconds);moving||=parts[key].t<1;}write();
   },

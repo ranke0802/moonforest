@@ -11,12 +11,11 @@ import {createJointLine} from '../../../../../pose-matrices.js';
 import {bytes} from '../../../files.js';
 import {createBody} from './body.js';
 import {createCloth,createSheet} from './cloth.js';
-import {createDrapes} from './drapes.js';
 import {createFine} from './fine.js';
 import {createFurMesh} from './fur-paint.js';
 import {createInk} from './ink.js';
 import {createTrim} from './trim.js';
-import {createWear} from './wear.js';
+import {createHang} from './hang.js';
 import {unpack} from './pack.js';
 
 const short=n=>n.replace(/^.*mixamorig:/,'');
@@ -30,7 +29,7 @@ const PULL='uniform mat4 world;uniform mat4 viewProjection;uniform vec3 eyeAt;un
 const CLOTH_VS='precision highp float;attribute vec3 position;attribute vec3 normal;attribute vec4 mark;'+PULL+'varying vec3 vN;varying vec3 vP;varying vec4 vM;void main(){vec4 w=world*vec4(position,1.);vN=normal;vP=w.xyz;vM=mark;gl_Position=before(w,normal,pullBy(w.xyz));}';
 // mark: how far from the cloth's edge, how far along it (m), how deep in a hollow between two folds, how many times narrower than it was cut (where it is gathered close the lining is in the dark)
 const CLOTH_FS='#extension GL_OES_standard_derivatives : enable\n'+COMMON+`uniform vec3 eyeAt;varying vec3 vN;varying vec3 vP;varying vec4 vM;
-const vec3 LIGHT=vec3(.169,.184,.227),MAIN=vec3(.110,.118,.149),SHADE=vec3(.063,.071,.090),RIM=vec3(.290,.318,.384),STITCH=vec3(.561,.584,.651),IN1=vec3(.416,.290,.333),IN2=vec3(.306,.204,.243),IN3=vec3(.200,.133,.165);
+const vec3 LIGHT=vec3(.169,.184,.227),MAIN=vec3(.110,.118,.149),SHADE=vec3(.063,.071,.090),RIM=vec3(.290,.318,.384),STITCH=vec3(.561,.584,.651),IN1=vec3(.255,.196,.262),IN2=vec3(.184,.140,.192),IN3=vec3(.118,.090,.127);
 void main(){vec3 n=normalize(vN),f=cross(dFdx(vP),dFdy(vP)),d=eyeAt-vP;if(dot(f,d)<0.)f=-f;bool outer=dot(f,n)>0.;if(!outer){n=-n;outer=vM.x>.9;}float k=dot(n,lamp),v=-dot(n,ahead);vec3 c;
  if(outer){float s=max(.03,fwidth(k)*.7);c=mix(SHADE,MAIN,smoothstep(.14-s,.14+s,k-vM.z*7.));c=mix(c,LIGHT,smoothstep(.66-s,.66+s,k-vM.z*4.));c=mix(c,RIM,smoothstep(.60,.70,k+.45*(1.-v)-.1)*smoothstep(.30,.18,v));
   float px=length(vec2(dFdx(vM.x),dFdy(vM.x))),w=max(.0011,px*.55),st=1.-smoothstep(w*.8,w*1.3+px*.5,abs(vM.x-.0125)),on=fract(vM.y/.0165),e=fwidth(vM.y/.0165);c=mix(c,STITCH,st*.85*(smoothstep(0.,e+.02,on)-smoothstep(.60-e,.60+e,on))*smoothstep(.0068,.0030,px));}
@@ -48,7 +47,7 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
  let on=false,made=null;const root=rika.root,now={ms:0,frames:0,most:0};
  function build(){
   const data=unpack(bytes('fur-cape.bin')),B=createBody(data);
-  const cloth=createCloth({ring:B.ring,held:B.held}),sheet=createSheet(cloth),{C,R}=cloth,drapes=createDrapes(data.drapes,C,R),trim=createTrim({sheet,C,shut:B.rest}),wear=createWear(data.joints,data.drapes.keys);
+  const cloth=createCloth({ring:B.ring,held:B.held}),sheet=createSheet(cloth),{C,R}=cloth,falls=data.drapes,each=C*(R-2)*3,hang=createHang(data.joints,falls.shapes.map(i=>({shape:falls.data.subarray(i*each,i*each+each),arms:falls.arms.slice(i*24,i*24+24),chest:falls.chest.slice(i*9,i*9+9)})),C,R,cloth.down),drapes=hang,wear=hang,trim=createTrim({sheet,C,shut:B.rest});
   // her joints, by name; the way each has from where it was bound
   const skin=rika.record.encounter.asset.meshes.find(m=>m.skeleton&&m.getTotalVertices()&&!m.metadata?.moonforestOutline),bones=skin.skeleton.bones,own=data.joints.map(n=>{const b=bones.find(x=>short(x.name)===n);if(!b)throw new Error('fur-cape.json is of another model: '+n);return b;}),nodes=own.map(b=>b.getTransformNode?.()??b._linkedTransformNode),nj=nodes.length,chest=data.joints.indexOf('Spine2');
   const bound=[...new Set([...B.bound,chest])],back=bound.map(i=>own[i].getAbsoluteInverseBindMatrix().clone()),W=new Float64Array(nj*12),M=new Float64Array(nj*12),mat=new Matrix(),line=createJointLine(root,nodes);
@@ -66,7 +65,7 @@ export function createFurCape({scene,rika,shadows=null,sheath=()=>null,sword=()=
    B.neck(M,neck);
    const p=env.pose=wear.read(dt,W,M,neck,!!s,rika.scale);env.shut=p.shut;B.pins(M,cloth.pin,0,0,aim,yoke);drapes.mix(p.share,p,rika.scale,B.held,cloth.pin,H);
    const low=ground?ground(home.x,home.z):0;env.floor=home.y-low>.2?null:low+.012;}
-  function shown(dt){sheet.draw(dt);trim.update(dt,cloth.pin,yoke,closure,M,chest*12,env);fine.fill();fresh=true;}
+  function shown(dt){sheet.draw(dt);trim.update(dt,cloth.pin,yoke,closure,M,chest*12,env);fine.fill();sheet.limbs(cloth.spec.limb,fine.P,fine.N,fine.rows);fresh=true;}
   // ---- what is drawn
   const node=new TransformNode('rika fur cape',scene),make=(name,vs,fs,attributes,uniforms)=>{const [V,F]=paint?.text(name,vs,fs)??[vs,fs],m=new ShaderMaterial(name,scene,{vertexSource:V,fragmentSource:F},{attributes,uniforms:['world','viewProjection','lamp','ahead','eyeAt','nape','pullMost',...uniforms,...paint?.uniforms??[]]});m.backFaceCulling=false;return m;},mesh=(name,m,P,N,I,moving)=>{const q=new Mesh(name,scene),v=new VertexData();v.positions=P;v.normals=N;v.indices=I;v.applyToMesh(q,moving);q.parent=node;q.material=m;q.isPickable=false;q.alwaysSelectAsActiveMesh=true;q.receiveShadows=false;q.metadata={characterStyleGroup:'player'};return q;},mark=(q,L,size)=>q.setVerticesBuffer(new VertexBuffer(scene.getEngine(),L,'mark',false,false,size));
   const fine=createFine({sheet,hood:trim.hood}),marks=fine.marks;

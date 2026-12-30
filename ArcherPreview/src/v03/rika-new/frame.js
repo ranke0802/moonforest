@@ -2,7 +2,9 @@
 // (page/src/motions/index.js), in the order of the comparison page (its src/play.js, side by side with main.js). Nothing here writes anything that the game reads.
 //
 //  const played=await playNewRika({world,actor,container,sword,shield,get});   get: what main.js has right now, each asked when it is needed:
-//   {result(), controller(), scabbard(), longsword(), moved() (metres on foot in this frame), roll() ({x,z}, world), dt(), gaze(), animator(), other() (somebody else is played: she is not there)}
+//   {result(), controller(), scabbard(), longsword(), moved() (metres on foot in this frame), roll() ({x,z}, world), dt(), gaze(), animator(), other() (somebody else is played: she is not there),
+//    fight() (a foe is near and awake), scene() (the story has her face: a told scene, a talk)}, the last two may be left out
+//  played.meets('player'|'block'): a blow has just hit her, or she has just caught one (main.js damageFeedback): her face takes it in the next picture (page/src/battle-face.js).
 //  played.scene(fn): what a scene, the saddle or the menu asks for: fn(dt, state) is called before each picture; it may set state.plain, .adapt, .skirt, .holds, .look (body.js) or leave them be.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {createNewRika} from './body.js';
@@ -10,24 +12,27 @@ import {NO_TAP,swordAtRest,tellSword} from './sword-words.js';
 import {STANCE_TIMING} from '../scabbard-stance.js';
 import {WARRIOR_SCABBARD_POLICY} from '../warrior-scabbard.js';
 import {wornSeat} from '../party/party-sword.js';
+import {SLIM_SEAT} from './sheath.js';
 
 const ATTACKS=new Set(['attack','slash','judgment']),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // What of her own takes the place of the old Rika's pose (the page's RIKA_OWN): standing at ease and a slow walk. Running, leaping, rolling and all sword work are the old one's, mended.
 export const OWNED=Object.freeze(['ease','walk']);
 // Metres a second under which her slow walk is shown: begins, ends.
 export const STROLL=Object.freeze([1.75,2.05]);
-// The sheath on her own hip: its throat on the slanting belt, the hilt before her so that a swinging left arm goes past it.
+// The sheath on her own hip: the slim one's place is its own (sheath.js SLIM_SEAT). This one is for the game's thick one, where the slim one did not come: its throat on the slanting belt, the hilt before her so that
+// a swinging left arm goes past it.
 export const SEAT=Object.freeze({out:-.004,up:0,fwd:.04,swing:-.6,splay:.205});
+export const seatOf=body=>body.sheath?SLIM_SEAT:wornSeat(SEAT);
 const GRIP_AT=.62;// along the sword, in its own measure
 // (before the four cuts from guard to guard, longsword-review/tap-cuts.js, a tap was a clip of the fighter's and the ring had nothing of it)
 
 export async function playNewRika({world,scene=world.scene,actor,container,sword,shield=null,get,signal=null}){
  const scab=()=>get.scabbard?.()??null;await scab()?.ready;if(signal?.aborted||scene.isDisposed)return null;
  const animator=get.animator?.()??null,rika=await createNewRika({world,scene,container,actor,carrier:actor.metadata?.saddleOffset??null,sword,shield,scabbard:scab,run:()=>get.animator?.()?.clips?.run??null,idle:animator?.clips?.idle??null,camera:world.camera??null,signal});if(!rika)return null;
- const {puppet,release}=rika,body=rika.rika,saddle=puppet.body.saddle,hips=puppet.joint('mixamorig:Hips')??puppet.joint('Hips'),spine=puppet.joint('Spine'),seat=wornSeat(SEAT);let worn=null,asks=null,disposed=false;
+ const {puppet,release}=rika,body=rika.rika,saddle=puppet.body.saddle,hips=puppet.joint('mixamorig:Hips')??puppet.joint('Hips'),spine=puppet.joint('Spine'),seat=seatOf(rika);let worn=null,asks=null,disposed=false,met=null,fell=false;
  const own=new Set(OWNED),has=k=>own.has(k);
  // ---- what is told (one object of each, written anew every frame)
- const told={state:'idle',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},...swordAtRest(),attackT:null,drawing:null,drawT:0,inSheath:true,hilt:null,mouth:null,holds:null,yaw:0,result:null,id:undefined,tapId:undefined};
+ const told={state:'idle',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},...swordAtRest(),attackT:null,drawing:null,drawT:0,inSheath:true,hilt:null,mouth:null,holds:null,yaw:0,result:null,id:undefined,tapId:undefined,scene:false,fight:false,struck:null,caught:null};
  const mouth={p:new Vector3(),d:new Vector3()},hilt={p:new Vector3(),t:new Vector3(),on:false},hold=[false,false],on=[false,false];
  const carry={mode:null,still:true,mouth,full:true,closes:.8,rise:0,pace:0,step:null,yaw:0,lean:0,aside:0,stretch:1,rest:1,sole:false,lunge:0,hilt:null,moved:o=>{saddle.position.copyFrom(o).scaleInPlace(rika.scale/puppet.body.actor.scaling.x);}};
  const foot={bears:0,own:false,terrain:null},state={plain:false,adapt:null,footing:foot,skirt:null,hands:true,grip:false,holds:hold,on,look:null,looks:false,ground:null,now:told,carry};
@@ -70,6 +75,8 @@ export async function playNewRika({world,scene=world.scene,actor,container,sword
   N.landed=air?0:N.landed+dt;if(result.jump?.phase==='crouch')N.landed=9;N.state=result.state;N.moving=!!result.moving;N.sprinting=!!controller.sprinting;if(dt>0)N.speed=v;N.back=back;N.strolls=strolls;N.airborne=air;N.jump=controller.jump?.view??null;N.plunge=!!result.plunge;
   N.rollT=result.state==='dodge'?Math.min(1,(result.rollTo??0)/controller.durations.dodge):null;{const r=get.roll?.()??null,c=Math.cos(yaw),q=Math.sin(yaw);if(r){N.rollWay.x=r.x*c-r.z*q;N.rollWay.z=r.x*q+r.z*c;}}
   N.attackT=attacking&&!result.cut?Math.min(1,result.actionTime??result.progress??0):null;N.drawing=drawing?s.transitionKind:null;N.drawT=drawn;N.inSheath=sheathed;N.hilt=hilt.on||T.active&&N.raised<.98&&grip(from)?hilt:null;N.mouth=mouth;N.holds=hold;N.yaw=yaw;N.result=result;
+  // her face: a blow that has just hit her (told by the game, or she staggers or falls from one frame to the next), one she has just caught, a foe who is awake; none of it where the story has her face
+  {const down=!!(result.staggered||result.knockedDown||result.captured);N.struck=met==='player'||down&&!fell||null;N.caught=met==='block'||null;fell=down;met=null;N.fight=!!get.fight?.();N.scene=!!get.scene?.();}
   // Her own stand, walk, run, guard, leap and roll have their soles on the ground; where the pose is the old Rika's alone (blows given and taken) footing.js puts them there.
   {const down=!!result.knockedDown||!!controller.dead,borrowed=!air&&!ring&&result.state!=='dodge'&&(attacking||down||!!result.staggered||!!result.groggy||carry.mode===null&&result.state!=='run'&&!back);foot.bears=borrowed?1:0;foot.own=carry.mode==='clip'&&body.real>.999;foot.terrain=result.state==='dodge'?null:world.terrain??null;state.footing=air||result.captured?null:foot;}
   state.hands=!/^dodge/.test(result.state);state.grip=ring;on[0]=ring&&!result.captured;on[1]=ring||hilt.on;
@@ -89,7 +96,7 @@ export async function playNewRika({world,scene=world.scene,actor,container,sword
  const step=()=>draw(),keeper=behind.add(watch);watch();
  const played={
   rika,told,state,get asks(){return asks;},scene(fn){asks=fn??null;},
-  get meshes(){return rika.meshes;},show:on=>rika.show(on),
+  get meshes(){return rika.meshes;},show:on=>rika.show(on),meets(kind){met=kind;},
   dispose(){if(disposed)return;disposed=true;if(drawer)before.remove(drawer);behind.remove(leaver);behind.remove(keeper);if(worn){try{worn.wear(null);}catch{/* it has gone already */}}rika.dispose();asks=null;last=null;},
  };
  return played;
