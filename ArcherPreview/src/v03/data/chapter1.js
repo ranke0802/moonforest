@@ -315,7 +315,7 @@ export const DIALOGUES=Object.freeze({
  // (2–4 / 5–7 / 8–9 / 10), after a lost stage, a talk during one, the last report.
  'jeffrey-waves-offer':[
   {who:'제프리',text:'누나, 큰일이에요. 숲 쪽 마물들이 목책으로 몰려오고 있어요. 막을 때마다 다음엔 더 많이, 더 세게 와요.',mood:'surprised'},
-  {who:'제프리',text:'저 혼자선 못 버텨요. 목책을 같이 지켜 주세요. …저기, 벌써 오고 있어요!',mood:'worried',cue:{sound:'alarm'}},
+  {who:'제프리',text:'저희만으로는 못 버텨요. 목책을 같이 지켜 주세요. …저기, 벌써 오고 있어요!',mood:'worried',cue:{sound:'alarm'}},
   {who:'나',text:'알았어. 내 옆에 붙어 있어.'},
  ],
  'jeffrey-waves-early':[
@@ -425,7 +425,7 @@ export const DIALOGUES=Object.freeze({
  ],
  // 2026-11-27 homecoming line (1127-story): reunions, the new main steps, the forest clues, the driver's alpha errand.
  'village-return':[
-  {who:'나',text:'(오 년 만이네. 목책도, 여관 불빛도 그대로야.)',shot:'over',sees:{x:0,z:20}},
+  {who:'나',text:'(오 년 만이네. 목책도, 여관 간판도 그대로야.)',shot:'over',sees:{x:0,z:20}},
  ],
  'inn-greet':[
   {who:'여관 주인',text:'…왔구나. 제프리 녀석이 아침부터 문 앞을 들락거리더라.',mood:'smile'},
@@ -456,7 +456,7 @@ export const DIALOGUES=Object.freeze({
  'instructor-joachim':[
   {who:'나',text:'촌장님이 뭔가 숨기시는 것 같아요. 요아힘은 어떤 사람이었어요?'},
   {who:'양아버지',text:'네가 떠난 뒤에 내가 받은 제자다. 검은 누구보다 빨리 늘었고, 성품은 나보다 나았다.',mood:'smile'},
-  {who:'양아버지',text:'마지막 해엔 대련에서 내가 지는 날이 더 많았다. 겁먹은 젊은이들한테 창 쥐는 법부터 가르쳤고, 홉고블린이 무리를 끌고 온 밤에도 한 사람도 잃지 않고 문을 지켜 낸 게 그 아이다.',mood:'smile',shot:'two'},
+  {who:'양아버지',text:'마지막 해엔 대련에서 내가 지는 날이 더 많았다. 겁먹은 젊은이들한테 창 쥐는 법부터 가르쳤고, 홉고블린이 무리를 끌고 온 날에도 한 사람도 잃지 않고 문을 지켜 낸 게 그 아이다.',mood:'smile',shot:'two'},
   {who:'양아버지',text:'그런 아이가 고블린 무리에 쓰러졌다니… 아직도 믿기지가 않는다.',mood:'worried',shot:'hero'},
   {who:'양아버지',text:'제프리를 찾아가 봐라. 요아힘, 성녀님과 가장 가까웠던 녀석이다. 지금은 마을 정찰을 맡고 있다.',shot:'them'},
  ],

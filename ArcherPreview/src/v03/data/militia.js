@@ -83,7 +83,7 @@ export const SHOUTS=Object.freeze({
  innkeeper:[['우리 집 문 앞까지는 못 와!!','You’re not getting to my door!!','うちの店先までは来させないよ！！','别想到我家门口！！','Đừng hòng tới cửa quán ta!!']],
  smith:[['이놈들, 달군 쇠 맛을 봐라!!','Have a taste of hot iron!!','鉄の味を教えてやる！！','尝尝铁的滋味！！','Nếm mùi sắt đi!!']],
  youth:[['저도 싸울 수 있어요!','I can fight, too!','ぼくだって戦えます！','我也能打！','Em cũng đánh được!']],
- halian:[['…뒤는 내가 본다.','…I’ll watch the rear.','…後ろは俺が見る。','……后面我来看。','…Phía sau để ta.']],
+ halian:[['…안쪽은 내가 지킨다.','…I’ll hold the inside.','…内側は俺が守る。','……里面我来守。','…Bên trong để ta giữ.']],
  'guard-1':[['옆을 비우지 마!!','Close the gap!!','脇を空けるな！！','别空出侧面！！','Đừng để hở sườn!!']],
  'guard-2':[['여기는 막았습니다!','This side holds!','こっちは抑えました！','这边守住了！','Bên này giữ được rồi!']],
  // Said by whoever owes her, instead of his own first word.

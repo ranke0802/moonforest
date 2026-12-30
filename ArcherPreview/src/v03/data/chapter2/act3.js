@@ -18,7 +18,7 @@ export const ACT3=Object.freeze({
  'c2-lead-ride':[["제프리",0,"전 지름길로 먼저 가 있을게요!","I’ll take the short cut and wait for you there!","ぼく、近道で先に行ってますね！","我抄近路先过去等你们！","Em đi đường tắt tới trước đợi nhé!"]],
  'c2-lead-beast':[["제프리",0,"쉿… 앞에 뭐가 있어요.","Shh… something’s up ahead.","しっ…前に何かいます。","嘘……前面有东西。","Suỵt… phía trước có gì đó."]],
  'c2-autumn':[
-  ["요아힘",0,"제프리, 너무 앞서가지 마라. 뒤는 할리안이 봐 주기로 했으니까.","Jeffrey, don’t get too far ahead. Halian has agreed to watch our backs.","ジェフリー、あまり先に行くな。後ろはハリアンが見てくれることになってる。","杰弗里，别走得太靠前。后面有哈利安替我们看着。","Jeffrey, đừng đi xa quá. Phía sau đã có Halian trông giúp rồi."],
+  ["요아힘",0,"제프리, 너무 앞서가지 마라. 뒤는 할리안이 봐 주기로 했다.","Jeffrey, don’t get too far ahead. Halian has agreed to watch our backs.","ジェフリー、あまり先に行くな。後ろはハリアンが見てくれることになってる。","杰弗里，别走得太靠前。后面有哈利安替我们看着。","Jeffrey, đừng đi xa quá. Phía sau đã có Halian trông giúp rồi."],
   ["요아힘",0,"…벌써 잎이 떨어지네요.","…The leaves are falling already.","…もう葉が落ちてますね。","……叶子已经开始落了。","…Lá đã rụng rồi này."],
   ["엘레나",1,"겨울만 지나면 금방 봄이에요.","Once winter’s over, it’ll be spring in no time.","冬が過ぎれば、すぐ春ですよ。","过了冬天，很快就是春天了。","Hết đông là xuân đến ngay thôi."],
   ["요아힘",0,"…네. 이번 봄은 기다려지네요.","…Yes. I’m looking forward to this one.","…はい。今度の春は、待ち遠しいです。","……嗯。这个春天，我有点盼着。","…Vâng. Mùa xuân này, tôi thấy mong."],
