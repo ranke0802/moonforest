@@ -50,10 +50,21 @@ test('both can be turned while the page runs: all in one list again, the other t
   field.dispose();assert.deepEqual(Y.now(),Y.before);
  }finally{setFast('wood',true);setFast('wooddepth',true);Y.scene.dispose();Y.engine.dispose();}
 });
+test('a driver that does not take the lean text gets the full one, and the wood is there',async()=>{
+ const Y=yard(),{field}=Y,had=field.fine.mesh.material,said=[],warn=console.warn;console.warn=(...a)=>said.push(a.join(' '));
+ try{
+  for(const m of field.materials)m.forceCompilationAsync=async()=>{};for(const m of [had,field.wood.mesh.material])m.forceCompilationAsync=async()=>{throw new Error("'depth_greater' : not supported");};const build=field.turnWood;field.turnWood=()=>{build();for(const r of [field.fine,field.wood])r.mesh.material.forceCompilationAsync=async()=>{};};
+  await field.prepare();assert.notEqual(field.fine.mesh.material,had);assert.equal(field.close.mesh.material,field.wood.mesh.material);assert.equal(said.length,1);assert.match(said[0],/full program/);
+  // another fault is told on, as ever
+  field.leaf.mesh.material.forceCompilationAsync=async()=>{throw new Error('leaves');};await assert.rejects(field.prepare(),/leaves/);
+ }finally{console.warn=warn;setFast('wood',true);field.dispose();Y.scene.dispose();Y.engine.dispose();}
+});
 test('the text: one for every device; the word about the depth stands first and is left to the driver; a read inside a question brings its own slopes',()=>{
  const near=woodFragment('',true),far=woodFragment('');assert.ok(near.startsWith('#extension GL_EXT_conservative_depth : enable\n'));assert.match(near,/\n# ifdef GL_EXT_conservative_depth\nlayout\(depth_greater\) out highp float gl_FragDepth;\n# endif\n/);assert.ok(!/conservative|FragDepth/.test(far));
  // only ever deeper: what it writes is its own place or one that is farther off
  assert.match(near,/gl_FragDepth=back>\.004\?\.5\+\.5\*\(vDeep\.x\+vDeep\.y\*gl_FragCoord\.w\/\(1\.\+back\*gl_FragCoord\.w\)\):gl_FragCoord\.z;/);assert.ok(DEEP.high<=2&&DEEP.high>1.99&&DEEP.thick<=.030&&DEEP.thick>.0297);assert.match(near,/smoothstep\(2\.0,2\.9,tall\)/);assert.match(near,/smoothstep\(\.030,\.060,vAt\.z\)/);
- for(const text of [near,far])for(const line of text.replace(/\/\/[^\n]*/g,'').split('\n'))if(/^\s*(if\(|vec2 way)/.test(line)&&/texture/.test(line)&&/cloud=|tuft=|wool=|q2=|q3=|back\*=/.test(line))assert.ok(!/texture(2D)?\(/.test(line),line);
+ for(const text of [near,far])for(const line of text.replace(/\/\/[^\n]*/g,'').split('\n'))if(/^\s*(if\(|vec2 way)/.test(line)&&/texture/.test(line)&&/cloud=|tuft=|wool=|q2=|q3=|back\*=/.test(line))
+  // (an ordinary read only where the question is what kind of bark it is, or whether snow lies: the same for all neighbours of a dot)
+  for(const part of line.split(/(?=else if\()|;/))if(/texture(2D)?\(/.test(part))assert.match(part,/^\s*if\((!aged|smooth_\|\|white_|smooth_)\)\w+=texture2D\(/,line);
  assert.ok(!woodFragment('',true,false).includes('textureGrad')&&!woodFragment('',true,false).includes('#extension'));
 });

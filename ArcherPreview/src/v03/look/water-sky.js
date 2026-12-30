@@ -16,13 +16,13 @@ uniform vec3 wsHillTint;uniform vec4 wsHillHaze;uniform vec3 wsHillGlow;uniform 
 uniform sampler2D wsCloudMap;uniform sampler2D wsHillMap;uniform sampler2D wsWoodMap;uniform sampler2D wsRingMap;uniform sampler2D wsAirMap;uniform float wsAir;uniform vec4 wsLow[${LOW_SUN_COLOURS}];
 vec3 wsPicture(vec3 c,vec2 how){c=clamp(c*how.x,0.,1.);return mix(c,c*c*(3.-2.*c),how.y);}
 vec2 wsSpin(vec2 v,vec2 cs){return vec2(cs.x*v.x-cs.y*v.y,cs.y*v.x+cs.x*v.y);}
-// sky.js in fewer words: one layer of cloud, no stars.
-vec3 waterSky(vec3 d){
+// sky.js in fewer words: one layer of cloud, no stars. In two steps, so that whoever asks for it only here and there can say himself how the place in the clouds' picture runs: where it is, and what is seen there with this cloud.
+// (laid side by side as in the sky; its joint wanders here by arithmetic, not by a look at the noise)
+vec2 wsCloudAt(vec3 d){d.xz=wsSpin(d.xz,wsTurn.xy);vec2 at=d.xz/(clamp(d.y,0.,1.)+.35)*.28+wsDrift,joint=abs(fract(at+.5)-.5);return at+(1.-smoothstep(.015,.07,min(joint.x,joint.y)))*.01*sin(at.yx*vec2(113.,89.)+at*31.);}
+vec3 wsSkyOf(vec3 d,vec3 cl){
  d.xz=wsSpin(d.xz,wsTurn.xy);float h=clamp(d.y,0.,1.);
  vec3 mid=mix(vec3(.42,.68,.90),vec3(.44,.50,.58),wsCloud*.72),zenith=mix(vec3(.16,.40,.74),vec3(.22,.28,.40),wsCloud*.78),c=mix(wsHorizon,mid,smoothstep(0.,.24,h));c=mix(c,zenith,smoothstep(.20,.82,h));
- // (laid side by side as in the sky; its joint wanders here by arithmetic, not by a look at the noise)
- vec2 at=d.xz/(h+.35)*.28+wsDrift,joint=abs(fract(at+.5)-.5);at+=(1.-smoothstep(.015,.07,min(joint.x,joint.y)))*.01*sin(at.yx*vec2(113.,89.)+at*31.);
- vec3 cl=texture2D(wsCloudMap,at,1.).rgb;float gray=dot(cl,vec3(.299,.587,.114));cl=mix(cl,vec3(gray*.76),wsCloud);
+ float gray=dot(cl,vec3(.299,.587,.114));cl=mix(cl,vec3(gray*.76),wsCloud);
  float body=clamp(mix(smoothstep(-.34,-.04,cl.r-cl.b),.86,wsCloud*.45),0.,1.),lift=clamp(smoothstep(-.26,.04,cl.r-cl.b)*.85+h*.22,0.,1.);
  vec3 cool=mix(vec3(.66,.76,.90),vec3(.42,.47,.55),wsCloud*.75),warm=mix(vec3(1.,.98,.92),vec3(.76,.80,.85),wsCloud*.78);
  ${lowSunGlsl({row:'wsLow',way:'d',sun:'wsSun',h:'h',edge:'wsHorizon',sky:'c',warm:'warm',cool:'cool'})}
@@ -33,6 +33,7 @@ vec3 waterSky(vec3 d){
  float m=dot(d,wsMoon);c+=(vec3(.98,.95,.84)*smoothstep(.9966,.9984,m)*(1.-wsCloud*.8)+vec3(.15,.18,.26)*smoothstep(.93,1.,m))*(wsNight.x*(1.-wsNight.w));
  return wsPicture(c,wsImage);
 }
+vec3 waterSky(vec3 d){return wsSkyOf(d,texture2D(wsCloudMap,wsCloudAt(d),1.).rgb);}
 // The ring of the wood in one direction. The line has 256 posts and cannot be read smoothly by the chip (whole floats), so it is done here, between the two nearest: read post by post every 1.4 degrees of the wood showed one and the same column of
 // the painting, a mosaic of blocks as wide as a horse's head in still water (seen on the author's PC, 2026-12-30, 21:25). Where the painting begins anew its place jumps by whole pictures: that is no way to go.
 vec4 wsPost(vec2 at){float x=(atan(at.y,at.x)*.15915494+.5)*256.-.5,i=floor(x);vec4 a=texture2D(wsRingMap,vec2((i+.5)/256.,.5)),b=texture2D(wsRingMap,vec2((i+1.5)/256.,.5));b.z+=floor(a.z-b.z+.5);return mix(a,b,x-i);}
