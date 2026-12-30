@@ -108,8 +108,18 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  const cover=(on,slow=false,white=false)=>{if(on&&!covered)veil.classList.toggle('is-white',white);covered=on;veil.style.transitionDuration=slow?SLOW:'';veil.classList.toggle('is-on',on);};
  const mark=on=>{const data=doc.documentElement?.dataset;if(!data)return;if(on)data.v04Stage='';else delete data.v04Stage;const now=api.world?.scene?.metadata;if(now)now.toldScene=on;api.world?.authoredPlacements?.hideChests?.(on);}; // faces keep more of their light in a told scene (character-air.js), and no treasure stands in it (town-treasure.js)
 
- // What of the village hangs into this set's pictures (hide: names of nodes) is put away while it is up.
- const put=[];const putAway=names=>{for(const node of put)if(!node.isDisposed())node.setEnabled(true);put.length=0;for(const name of names??[]){const node=api.world?.scene?.getTransformNodeByName?.(name);if(node?.isEnabled(false)){node.setEnabled(false);put.push(node);}}};
+ // What hangs into this set's pictures (hide: names of nodes, or of things the map itself has placed) is put away while it is up, and so is what comes or is shown again meanwhile: the wagon's models were still on
+ // their way as the winter road began, and one stood there without horse or driver, before the line that tells of it (2026-12-30). By name it is looked for only when the scene has got other nodes than at the last look.
+ const put=new Map(),known=new Map();let nodes=-1;
+ const putAway=names=>{for(const [one,mask] of put)if(!one.isDisposed?.()){if(mask===null)one.setEnabled(true);else one.layerMask=mask;}put.clear();known.clear();nodes=-1;putMore(names);};
+ function putMore(names){
+  if(!names)return;const now=api.world?.scene,n=now?.transformNodes?.length??0,anew=n!==nodes,placed=api.world?.authoredPlacements?.records;nodes=n;
+  for(const name of names){
+   let node=known.get(name);if(anew&&(!node||node.isDisposed())){node=now?.getTransformNodeByName?.(name)??null;if(node)known.set(name,node);}
+   if(node&&!node.isDisposed()&&node.isEnabled(false)){node.setEnabled(false);put.set(node,null);}
+   const own=placed?.get?.(name)?.meshes;if(own)for(let i=0;i<own.length;i++)if(own[i].layerMask){put.set(own[i],own[i].layerMask);own[i].layerMask=0;}
+  }
+ }
 
  // ---- people ----
  // A place in the set's own frame: metres to its right and ahead, a turn from its heading, and metres up from its floor.
@@ -381,6 +391,7 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
  }
  function frame(dt){
   const camera=api.world?.camera;if(!camera||!set)return;shotAge+=dt;
+  if(set.hide)putMore(set.hide);
   if(way&&people.has('e'))heed();
   // The bodies settle into their pose in the first moments of a shot: it follows them until then.
   if(shotAge<.35||way||play?.look)shoot(cam);

@@ -2,6 +2,7 @@ import {canvasPicture} from './look/sky-canvas.js';
 import {hardwareInstancesForSubMesh,subMeshMaterial} from '../render-variant-state.js';
 import {Color4} from '@babylonjs/core/Maths/math.color.js';
 import {ObjectRenderer} from '@babylonjs/core/Rendering/objectRenderer.js';
+import {wholeHero} from './hero-net.js';
 
 export const PORTRAIT_BACKDROP=new Color4(.095,.135,.128,1);
 export const PORTRAIT_PITCH=Math.PI*.475;
@@ -112,7 +113,7 @@ export function createCharacterPortrait(scene){
       if(!ready)return false;
       engine.clear(PORTRAIT_BACKDROP,true,true,true);
       engine.enableScissor(scissorX,scissorY,Math.ceil(frameRect.width*width/canvasRect.width),Math.ceil(frameRect.height*pixelHeight/canvasRect.height));scissor=true;
-      renderer.render();
+      wholeHero(scene,()=>renderer.render());
       drawn=true;return true;
     }finally{
       if(scissor)engine.disableScissor();

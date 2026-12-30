@@ -81,6 +81,8 @@ export const STAGE_SETS=Object.freeze({
  woods:Object.freeze({at:{x:2.2,z:5.4},yaw:deg(30),side:1,people:{e:[0,0,152]},pose:{e:'lyingWake'},cams:{high:{eye:[.10,-1.05,4.3],aim:[.10,-.42,0],drift:.02},high2:{eye:[-.10,-.32,1.95],aim:[-.10,.06,.1],drift:.02}}}),
  // The heart of the cave: the way in is ahead, the stone bed behind her, and he on it: it is him she stands before.
  altar:Object.freeze({at:{x:29,z:-26},needs:'cave-15-resurrection-altar',yaw:deg(0),side:-1,people:{e:[0,-1.4,0],r:[0,2.6,180],j:[0,-13.55,270,2.12]},pose:{j:'lying'},look:{e:'r'},cams:{wide:{eye:[1.3,7.1,1.92],aim:[0,.6,.92],drift:.03},him:{eye:[1.0,.75,1.58],aim:[.42,-6,1.5],drift:.03},e:{eye:[.75,-.31,1.50],aim:[0,-1.4,1.30],drift:.03},r:{eye:[-.62,1.12,1.50],aim:[.02,2.6,1.40],drift:.03},stance:{eye:[-1.15,-.75,.62],aim:[.12,2.5,.92],drift:.03,hem:1.02},
+  // Her face as she looks at him on the stone, before anybody has come (the first two lines of c2-rika were said to her back).
+  eface:{eye:[.42,-2.80,1.46],aim:[0,-1.4,1.36],fov:.56,drift:.03},
   // His hand on the stone (act4.js c2-fear): no change of set in the middle of the fight.
   still:{eye:[.26,-12.10,2.64],aim:[-.30,-13.16,2.19],fov:.36,drift:.02}}}),
  // The same stone in the winter before anyone comes: she and he.
@@ -88,11 +90,13 @@ export const STAGE_SETS=Object.freeze({
  // Both of them in one picture: her on the floor, him on the slab (until 2026-12-24 the cave's camera guard had lifted the lens and she lay under
  // the caption). floor: the lens may look below a standing man's chin (witch-cave-camera.js lowSubject).
  // She falls reaching for the altar, where he lies (the slab of cave-15-resurrection-altar is 2.12 m above the floor).
- altarFall:Object.freeze({at:{x:29,z:-34.2},needs:'cave-15-resurrection-altar',floor:true,yaw:deg(180),side:-1,people:{e:[0,1.02,180],r:[1.1,-.35,-39],j:[0,5.35,90,2.12]},pose:{j:'lying'},cams:{low:{eye:[-4.05,-2.0,.92],aim:[-.02,2.70,.56],drift:.03},
+ altarFall:Object.freeze({at:{x:29,z:-34.2},needs:'cave-15-resurrection-altar',floor:true,yaw:deg(180),side:-1,people:{e:[0,1.02,180],r:[1.1,-.35,-39],j:[0,5.35,90,2.12]},pose:{j:'lying'},cams:{low:{eye:[-3.3,-.75,.80],aim:[-.05,2.05,.74],fov:.74,drift:.02},
+  // Her face and the hand that does not reach the step, from right above; the same nearer, as she calls (until 2026-12-30 from beside her, where the hood hid her face).
+  high:{eye:[-.10,.84,1.62],aim:[.02,1.42,.15],fov:.62,drift:.02},
   // Vivian's suppressor to the right of the altar (suppressor.js).
   device:{eye:[-2.6,-.9,1.7],aim:[-8.7,4.4,1.55],drift:.03},
   // Tried in the game on phone and PC (2026-12-25): Rika whole with her on the floor; her face and the hand; him on the stone.
-  rikaLow:{eye:[-4.0,.2,1.3],aim:[.5,.5,.5],drift:.02},pleaLow:{eye:[-1.55,1.25,.62],aim:[-.75,1.575,.39],drift:.02},stoneLow:{eye:[-2.4,1.8,2.9],aim:[.1,5.35,1.95],drift:.02}}}),
+  rikaLow:{eye:[-4.0,.2,1.3],aim:[.5,.5,.5],drift:.02},pleaLow:{eye:[-.22,1.00,1.34],aim:[-.06,1.48,.15],fov:.62,drift:.02},stoneLow:{eye:[-2.4,1.8,2.9],aim:[.1,5.35,1.95],drift:.02}}}),
  // The stone bed in the inner room: she has climbed up beside him (the Fallen Saint's body, whose skirt is the wider one).
  room:Object.freeze({at:{x:29,z:-39.52},y:8.12,needs:'cave-15-resurrection-altar',yaw:deg(180),side:1,people:{j:[0,.45,90],e:[-.06,-.37,0]},breast:.20,rise:.14,pose:{e:'kneelLow',j:'lying'},look:{e:'j'},cams:{near:{eye:[-1.75,1.9,1.05],aim:[.12,.12,.22],drift:.03},over:{eye:[1.0,-1.75,1.85],aim:[.05,.35,.15],drift:.02}}}),
  ...ACT12_SETS,...STREAM_SETS,...ACT3_SETS,...ACT4A_SETS,...ACT4B_SETS,

@@ -195,6 +195,7 @@ import {trackRenderTargetHealth,inspectSceneRenderTarget,inspectVillageInk,conte
 import {createAudioLiveness} from './audio-liveness.js';
 import {suspendTextBlip,lendSoundContext,settleTextBlip} from './v03/text-blip.js';
 import {figureHeight,lightenCast} from './v03/cast-lighter.js';
+import {createHeroNet,heroNetWanted} from './v03/hero-net.js';
 import hudLandscapeV03 from './v03/data/hud-landscape.json' with {type:'json'};
 // 0.3 only (its splash defines __moonforestSplash): load the language before the loading card.
 if(globalThis.__moonforestSplash)void startLanguage();
@@ -322,6 +323,7 @@ const treeLens={};
 let programs=null,programsBegun=null,loadBegun=false; // what this place needs of shader programs (program-lists.js); whether the first load has its cover
 const PRIME_WAIT_MS=120,PRIME_MS=900;
 let heroShade=null; // her lighter copy for the sun's map (v03/cast-lighter.js)
+let heroNet=null; // her shorter lists of triangles while she is small in the picture (v03/hero-net.js)
 let playerFiles=null; // her own files, on the line before there is a world (startup-resources.js beginPlayerFiles)
 let earlyStart=null,cameraBefore=null; // the first load's plan and download, begun before it (startup-resources.js), and the way back to where the camera stood then
 let engine, world, actor, controller, animator, container, config, input, reviewFocus, cameraZoom, cameraPitch, cameraPitchControls, cameraFollow;
@@ -1385,7 +1387,7 @@ async function loadCharacter() {
     const heroClips=isV2()&&versionRoute.edition==='moonforest-0.4'?keptClips().read(clipKey('warrior-v3',config.model)):null;
     world.newRika?.dispose();world.newRika=null;judgedShield=null;meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;heroLife?.dispose();heroLife=world.heroLife=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
-    heroShade?.dispose();heroShade=null;
+    heroShade?.dispose();heroShade=null;heroNet?.dispose(true);heroNet=null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
     boss?.combat?.v02Impact?.reset();
     if (actor) actor.dispose();
@@ -1455,6 +1457,9 @@ async function loadCharacter() {
     if(versionRoute.edition==='moonforest-0.4'&&fastOn('heroshade')&&!oldSkin){const cast=container.meshes.filter(castsPlayerShadow);heroShade=lightenCast(world,{encounter:{asset:{meshes:cast},actor}},figureHeight(actor,cast),{key:'hero-'+config.model,cull:false,drawn:false});}
     applyCharacterSurfaceStyle(container,'player');
     if (isWarrior()) attachCharacterOutlines(container, 'warrior');
+    // 0.4, a trial (?heronet=1): fewer of her triangles while she is small in the picture. Nothing waits for it. She is whole wherever the game or a told scene brings the camera to her.
+    world.heroNear=()=>!lowerFramingOptions.active||!!world?.v03?.story?.dialogueOpen;
+    if(versionRoute.edition==='moonforest-0.4'&&heroNetWanted()&&!oldSkin)heroNet=createHeroNet({scene:world.scene,root:actor,meshes:container.meshes,height:dimensions.height,key:'hero-'+config.model,closed:world.heroNear});
     if (config.expectedMaxBoneInfluences && maxInfluences < config.expectedMaxBoneInfluences) throw new Error('모델의 스키닝 가중치가 설정과 일치하지 않습니다. 내보낸 파일을 확인해야 합니다.');
     // 0.3: every player clip keeps its bindings, created during loading, so a clip change never allocates (S23: 14 ms spikes).
     // 0.4: elbows, wrists and shoulders of her clips, once, before anything is bound to their keys (v03/joint-care.js).
@@ -1577,7 +1582,7 @@ async function loadCharacter() {
     world.cancelResourceDownloads?.();
     loadingView.fail(frameFailure?'게임 실행이 중단되었습니다':timedOut?'불러오기 시간이 초과되었습니다':'캐릭터를 불러오지 못했습니다',frameFailure?'다시 불러오기를 눌러 주세요. '+frameFailure.message:timedOut?'준비 작업의 응답이 없어 중단했습니다. 아래 버튼으로 다시 시도해 주세요.':'아래 오류 내용과 진단 복사 버튼으로 기록을 전달할 수 있습니다.',{error:frameFailure??error,phase:loadDiagnostics.snapshot()?.failedPhase??'startup'});
     equipment?.dispose(); equipment = null;
-    heroShade?.dispose();heroShade=null;if (container) container.dispose(); container = null;
+    heroShade?.dispose();heroShade=null;heroNet?.dispose(true);heroNet=null;if (container) container.dispose(); container = null;
     bodyAhead?.then(late=>late?.dispose(),()=>{}); // read in for a load that has failed since
     updateButtons();
   } finally { noteFirstFiles();releaseLoadCover?.();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }

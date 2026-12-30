@@ -147,15 +147,16 @@ export const ACT4=Object.freeze({
  ],
  // Her side of chapter 1's 'elena-start', word for word where the two of them speak.
  'c2-rika':[
-  {set:"altar",cam:"him",hold:2.4,e:{at:[0,-1.4,180],look:"j"}},
+  {set:"altar",cam:"him",hold:2.4,then:"eface",e:{at:[0,-1.4,180],look:"j",face:"sad"}},
   ["엘레나",0,"아니야… 이것도 아니야. 아무리 실험해도 방법이 보이지 않아.","No… not this either. However many experiments I run, I can’t see the way.","違う…これも違う。いくら実験しても方法が見えない。","不对……这个也不对。无论做多少次实验，都找不到办法。","Không… cái này cũng không được. Thí nghiệm bao nhiêu lần cũng không thấy cách nào."],
   ["엘레나",0,"난 요아힘을 좀비나 구울처럼 일으켜 세우고 싶은 게 아니야. 정말로 그를 되돌리고 싶은 거야.","I don’t want to raise Joachim like some zombie or ghoul. I want him truly back.","ヨアヒムをゾンビやグールみたいに起き上がらせたいんじゃない。本当に彼を取り戻したいの。","我不是想让约阿希姆像僵尸或食尸鬼那样爬起来。我是真的想让他回来。","Ta không muốn dựng Joachim dậy như thây ma hay ghoul. Ta muốn thật sự đưa anh ấy trở lại."],
   {cam:"wide",e:{at:[0,-1.4,0],look:"r"}},
   ["",0,"어느 날, 검을 든 사람이 성소까지 들어왔다.","One day, someone with a sword came all the way into the sanctuary.","ある日、剣を持った人が聖所まで入ってきた。","有一天，一个带剑的人走进了圣所。","Một ngày nọ, có người cầm kiếm vào đến tận thánh sở."],
+  {cam:"r"},
   ["리카",0,"엘레나 성녀님? 교회에서 성녀님을 찾고 있어요. 저와 함께 마을로 돌아가요.","Saint Elena? The Church is looking for you. Come back to the village with me.","聖女エレナ様？教会があなたを探しています。私と一緒に村へ帰りましょう。","圣女艾莲娜大人？教会在找您。跟我一起回村子吧。","Thánh nữ Elena? Giáo hội đang tìm người. Hãy cùng tôi về làng."],
   {cam:"e",e:{look:"r"}},
   ["엘레나",0,"내게서 그 사람을 빼앗아 간 찌꺼기 같은 할리안처럼… 구울 전사 따위로 만들고 싶은 게 아니라고!","Not like Halian, that filth who took him from me… I won’t make him some ghoul warrior!","私からあの人を奪ったクズのハリアンみたいに…グール戦士なんかにしたいんじゃないの！","就像从我身边夺走他的那个人渣哈利安一样……我才不要把他变成什么食尸鬼战士！","Như cái thứ rác rưởi Halian đã cướp anh ấy khỏi tay ta… ta không muốn biến anh ấy thành chiến binh ghoul!"],
-  {cam:"wide"},
+  {cam:"r"},
   ["리카",0,"할리안이… 구울이 됐다고요? 무슨 말이에요?","Halian… became a ghoul? What do you mean?","ハリアンが…グールに？ どういうことですか？","哈利安……变成了食尸鬼？这是什么意思？","Halian… đã thành ghoul sao? Cô nói vậy là sao?"],
   {cam:"e"},
   ["엘레나",0,"…너. 길에서 그렇게 겁을 줬는데, 여기까지 왔어? 그 사람 곁에는 아무도 못 가.","…You. I frightened you off on the road, and still you came this far? No one goes near him.","…あなた。道であれほど脅かしたのに、ここまで来たの？あの人のそばには、誰も行かせない。","……是你。在路上那样吓你，你还是来了？谁也别想靠近他。","…Là cô. Trên đường tôi đã dọa đến thế mà cô vẫn tới tận đây? Không ai được đến bên anh ấy."],
@@ -169,10 +170,12 @@ export const ACT4=Object.freeze({
   ["엘레나",0,"아무도 못 가. 그 사람 곁에는.","No one goes near him.","誰も行かせない。あの人のそばには。","谁也别想靠近他。","Không ai được đến bên anh ấy."],
  ],
  'c2-fall':[
-  {set:"altarFall",cam:"low",e:{pose:"lyingReach"}},
+  // (Rika comes into the picture as she speaks: of her there was only a leg and a sword at its edge)
+  {set:"altarFall",cam:"low",e:{pose:"fallenReach"},r:{at:[0,-30,0]}},
   ["",0,"내가 무엇을 하고 있었는지 잘 기억나지 않는다. 그가 누워 있는 쪽만 보고 있었다.","I can’t clearly remember what I was doing. I was only looking toward where he lay.","自分が何をしていたのか、よく覚えていない。彼が眠っているほうばかりを見ていた。","我记不清自己当时做了什么，只是一直望着他躺着的地方。","Tôi không nhớ rõ mình đã làm gì. Tôi chỉ nhìn về phía anh đang nằm."],
+  {cam:"high"},
   ["",0,"쓰러지면서 그에게 손을 뻗었지만, 이번에도 닿지 않았다.","As I fell I reached out to him, but this time, too, my hand didn’t reach him.","倒れながら彼に手を伸ばしたけれど、今度も届かなかった。","倒下的时候，我朝他伸出了手，可这一次还是没能碰到他。","Khi ngã xuống, tôi vươn tay về phía anh, nhưng lần này cũng không chạm tới."],
-  {cam:"rikaLow"},
+  {cam:"rikaLow",r:{at:[1.1,-.35,-39]}},
   ["리카",0,"성녀님, 이제 그만해요. 검은 거둘게요. 해치러 온 게 아니에요.","Saint Elena, stop. I’ll sheathe my sword. I didn’t come to hurt you.","聖女様、もうやめてください。剣は収めます。あなたを傷つけに来たわけじゃありません。","圣女大人，住手吧。我把剑收起来。我不是来伤害您的。","Thánh nữ, dừng lại đi. Tôi sẽ tra kiếm vào vỏ. Tôi không đến để làm hại người."],
   {cam:"pleaLow"},
   ["엘레나",0,"보고 있지? 다 알아… 도와줘, 비비앙. 아직 끝낼 수 없어!","You’re watching, aren’t you? I know you are… Help me, Vivian. It can’t end yet!","見ているんでしょう？ 分かってる…助けて、ヴィヴィアン。まだ終われない！","你在看着吧？我都知道……帮帮我，薇薇安。我还不能结束！","Cô đang nhìn, phải không? Ta biết mà… Giúp ta với, Vivian. Ta chưa thể kết thúc!"],
@@ -185,7 +188,7 @@ export const ACT4=Object.freeze({
   ["",0,"비비앙이 어둠을 열고 요아힘을 데려와 내 곁에 눕혀 주었다. 나는 그의 손을 잡았다.","Vivian opened the darkness, brought Joachim through, and laid him down beside me. I took his hand.","ヴィヴィアンが闇を開き、ヨアヒムを連れてきて、私のそばに寝かせてくれた。私は彼の手を握った。","薇薇安打开黑暗，把约阿希姆带了过来，让他躺在我身边。我握住了他的手。","Vivian mở bóng tối ra, đưa Joachim đến và đặt anh nằm cạnh tôi. Tôi nắm lấy tay anh."],
   {cam:"device",sound:"suppressor",v:{at:[-4.43,1.88,-58],look:null,clip:"Hand_on_Hip_Gesture"}},
   ["",0,"비비앙이 억제기를 향해 주먹을 쥐었다. 손대지 말라고 했던 기둥이 안쪽부터 부서져 내렸다.","Vivian closed her fist toward the suppressor. The pillar she had told me not to touch crumbled from the inside.","ヴィヴィアンが抑制器に向けて拳を握った。触るなと言っていた柱が、内側から崩れ落ちた。","薇薇安朝着抑制器握紧了拳头。那根她叫我不要碰的柱子，从里面开始碎裂崩塌。","Vivian siết nắm tay về phía bộ ức chế. Cây cột mà cô ta dặn tôi đừng chạm vào vỡ vụn từ bên trong."],
-  {cam:"rikaLow",sound:"bargain",r:{at:[1.42,-.62,-39],look:"v"}},
+  {cam:"vface",sound:"bargain",v:{at:[-4.43,1.88,78],look:"r"},r:{at:[1.42,-.62,-39],look:"v"}},
   ["",0,"비비앙은 다시 일어선 검사를 흘끗 보았다. 이상하게도 놀란 얼굴이 아니었다.","Vivian glanced at the swordswoman, who had got to her feet again. Strangely, she didn’t look surprised.","ヴィヴィアンは、また立ち上がった剣士をちらりと見た。不思議なことに、驚いた顔ではなかった。","薇薇安瞥了一眼又站起来的剑士。奇怪的是，她脸上并没有惊讶。","Vivian liếc nhìn người kiếm sĩ vừa đứng dậy lần nữa. Lạ thay, gương mặt cô ta không hề ngạc nhiên."],
  ],
  // The hall of the one on the throne. There is no model of him: he is a dark shape before the moon. Its lens and all that moves in it (act) are the play's: party/plays/act4b-hall.js.

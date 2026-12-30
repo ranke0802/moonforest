@@ -12,6 +12,7 @@ import {GROUND_BODY,GROUND_DEFINITIONS} from './ground-glsl.js';
 import {RAMP_COUNT,groundRamp} from './ground-colours.js';
 import {PLACE_N,WAY_N} from './ground-site.js';
 import {WATER_GROUND_MATRIX,WATER_GROUND_SAMPLERS,WATER_GROUND_VALUES} from './water-ground.js';
+import {hardwareInstancesForSubMesh} from '../../render-variant-state.js';
 
 /** The numbers of L1's own surfaces, written once a frame: which of the four switches are on, the glow-worms about the hero at night, the colours of the season. Light and air come from ctx.light.
  *  ramp: the 21 colours (season(name) turns them within two seconds and a half), turned: goes up whenever they have changed. */
@@ -71,9 +72,17 @@ export function createGroundCover({scene,map,art,site,tone,light,water,trace,mes
  new LookGroundPlugin(material,{art,site,tone,light,water,trace,lay});
  let built=false,gone=false;
  // Put on only when it can be drawn at once: until then the old ground stays.
- const ready=material.forceCompilationAsync(meshes[0],{useInstances:meshes[0].instances?.length>0}).then(()=>{built=!gone;return built;},error=>{console.warn('[MoonForest look] ground: its program could not be built',error);return false;});
+ // The engine has two programs for one material, one for a mesh by itself and one for a mesh that is drawn together with its copies, and leaves out what its program is not there for. Every ground of the game is drawn the second way, though
+ // it has no copies: the fading of shadows hangs a number on it (village-shadow-fade.js prepareShadowFade). Until 2026-12-30, 18:20 the first one was built here and waited for, nine seconds on the author's PC, and the second begun in the
+ // first picture with the new ground: on a graphics chip that had never seen it there was no ground at all for ten seconds and more, only the sky below the horizon (his picture: a pale blue land under right grass).
+ // So the engine's own rule is asked (hardwareInstancesForSubMesh), for every mesh that wears it. build(): again, right before it is put on: picture quality and shadows may have changed what the program has to know.
+ const build=async()=>{
+  try{await Promise.all(meshes.filter(mesh=>!mesh.isDisposed()).map(mesh=>material.forceCompilationAsync(mesh,{useInstances:hardwareInstancesForSubMesh(mesh,mesh.subMeshes?.[0])})));built=!gone;return built;}
+  catch(error){console.warn('[MoonForest look] ground: its program could not be built',error);return false;}
+  finally{material.allowShaderHotSwapping=true;}   // (two of these at a time each put back what they found, and the second finds what the first has set)
+ },ready=build();
  const cover={
-  material,ready,meshes,get shown(){return !gone&&meshes[0].material===material;},
+  material,ready,build,meshes,get shown(){return !gone&&meshes[0].material===material;},
   show(on){if(gone)return;meshes.forEach((mesh,i)=>{if(mesh.isDisposed())return;if(on){if(built&&mesh.material!==material)mesh.material=material;return;}const back=mesh===map.ground?map.floorMaterial??olds[i]:olds[i];if(mesh.material===material)mesh.material=back;});},
   dispose(){if(gone)return;cover.show(false);gone=true;material.dispose(false,false);},
  };

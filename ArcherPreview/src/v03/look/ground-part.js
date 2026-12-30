@@ -53,7 +53,7 @@ export function createGround(ctx){
   // the blades stand on the net that is drawn; without it (its file did not come) only the ground is painted
   const table=vistaNetReady()?await slowly(tileSteps(plan,ground),mine):null,tile=table&&await slowly(meadowTile(ctx.touch),mine);if(stale())return;
   if(tile)own.meadow=createMeadow({...ctx,art,site:plan,tone,clear,trace,table,tile});own.cover=createGroundCover({scene,map,art,site:own.site,tone,light:ctx.light,water,trace,meshes,name:'look-ground-vista'});
-  await Promise.all([own.cover.ready,own.meadow?.waiting]);if(!stale()){own.shown=true;own.cover.show(worn);if(!worn||hushed)own.meadow?.show(false);}
+  await Promise.all([own.cover.ready,own.meadow?.waiting]);if(stale())return;await own.cover.build();if(!stale()){own.shown=true;own.cover.show(worn);if(!worn||hushed)own.meadow?.show(false);}
  }
  const shutGate=()=>{seen=-1;vista?.meadow?.dispose();vista?.cover?.dispose();freeSite(vista?.site);vista=null;};
  // Works out what stands where and makes the new land of it.
@@ -71,7 +71,7 @@ export function createGround(ctx){
   meadow=createMeadow({...with_,table,tile});if(await turn(mine))return;bloom=createBloom({...with_,beds,hero:meadow.hero,law:meadow.law});if(await turn(mine))return;rocks=createStones({...with_,stones,table:forms});if(await turn(mine))return;
   // The ground's material last: the engine draws solid things in the order in which their materials were made. The ground is the dearest to paint, grass the cheapest: what blades and stones hide is never painted.
   cover=createGroundCover({scene,map,art,site,tone,light:ctx.light,water,trace});
-  const [painted]=await Promise.all([cover.ready,meadow.waiting,bloom?.waiting,rocks.waiting]);if(left(mine))return;if(!painted)throw new Error('its program could not be built');whole=true;wear(worn);
+  await Promise.all([cover.ready,meadow.waiting,bloom?.waiting,rocks.waiting]);if(left(mine))return;const painted=await cover.build();if(left(mine))return;if(!painted)throw new Error('its program could not be built');whole=true;wear(worn);
   ctx.trodden=(x,z)=>trodden(plan,x,z);   // whoever lets something fall asks where the ground is bare (wet dots of drops: figures-index.js)
  }
  // Takes down what make() has made, and what it is making just now.

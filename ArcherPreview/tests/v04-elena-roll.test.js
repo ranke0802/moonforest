@@ -35,10 +35,10 @@ function meterOf(body){
  return {measure:()=>meter.measure(look()),turns:()=>meter.turns(look())};
 }
 // The skin as it lies: the lowest of what hangs on bones of these names. strap: the fallen Elena's bag hangs on a strap over her cape; behind the small of her back both stand off it by a hand and hang on the
-// bone of her chest as her back does: she lies on them.
+// bone of her chest (the cape's sides on her arms): she lies on them.
 function skinOf(body){
  const fallen=body.id==='fallen-elena';
- const parts=body.record.encounter.asset.meshes.filter(m=>m.getTotalVertices?.()&&m.skeleton&&!/outline|silhouette/i.test(m.name)&&!m.metadata?.moonforestOutline).map(m=>{const J=m.getVerticesData('matricesIndices'),W=m.getVerticesData('matricesWeights'),P=m.getVerticesData('position'),B=m.skeleton.bones,lead=[];for(let i=0;i<J.length/4;i++){let k=0;for(let q=1;q<4;q++)if(W[i*4+q]>W[i*4+k])k=q;const own=B[J[i*4+k]].name.replace(/^.*mixamorig:/,''),y=P[i*3+1],z=P[i*3+2];lead.push(own==='Spine2'&&y<1.16&&z<(fallen?.02:-.118)?'strap':own);}return {m,lead};});
+ const parts=body.record.encounter.asset.meshes.filter(m=>m.getTotalVertices?.()&&m.skeleton&&!/outline|silhouette/i.test(m.name)&&!m.metadata?.moonforestOutline).map(m=>{const J=m.getVerticesData('matricesIndices'),W=m.getVerticesData('matricesWeights'),P=m.getVerticesData('position'),B=m.skeleton.bones,lead=[];for(let i=0;i<J.length/4;i++){let k=0;for(let q=1;q<4;q++)if(W[i*4+q]>W[i*4+k])k=q;const own=B[J[i*4+k]].name.replace(/^.*mixamorig:/,''),y=P[i*3+1],z=P[i*3+2];lead.push((own==='Spine2'||fallen&&own==='Spine1')&&y<1.16&&z<(fallen?.02:-.118)||fallen&&/^(arm_|cloth_cape)/.test(own)&&y<1.2&&z<-.085?'strap':own);}return {m,lead};});
  return re=>{let low=9,who='';for(const {m,lead} of parts){m.skeleton.prepare(true);const p=m.getPositionData(true,true),w=m.computeWorldMatrix(true).m;for(let i=0;i<lead.length;i++)if(re.test(lead[i])){const y=p[i*3]*w[1]+p[i*3+1]*w[5]+p[i*3+2]*w[9]+w[13];if(y<low){low=y;who=lead[i];}}}return [low,who];};
 }
 // Seconds of the clip in which a foot stands (its ball stays where it is).

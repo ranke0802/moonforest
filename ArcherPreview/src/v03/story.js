@@ -64,10 +64,13 @@ import {createOmen} from './omen.js';
 import {createSceneSkip} from './scene-skip.js';
 import {createSceneryItems} from './scenery-items.js';
 import {createRainShelter} from './rain-shelter.js';
+import {fastSwitch} from '../fast-switch.js';
 
 // Whoever is seen in a talk has his eyes 15 to 22 cm under the top the camera reckons with (talk-shots.js TALK.drop, eye), which puts them 68 to 73 % up the picture. Rika's
 // are at 1.38 m, under a great deal of hair: reckoned as somebody of 1.70 hers were at 60 % in every picture of her (user 2026-12-28: "다른 캐릭터들에 비해 너무 아래를 잡는거 같음").
 const RIKA_FACE=1.54;
+// Ten times a second instead of every picture: what only asks (ASKS, below).
+const askings={every:0,rest:0};let asks=fastSwitch('asks',value=>{asks=value;},askings);
 const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
 // Village north gate (village-works.js VILLAGE_GATE; Jeffrey inside it at x=-2.4, z=51.5):
 // when M01/jeffrey is active, walking past Jeffrey through the gate triggers his greeting automatically.
@@ -438,7 +441,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // An objective names its key, "(F)": on a touch screen the button that does the same (content.WORDS touchF, touchTab).
  const byTouch=text=>touch&&content.WORDS?text.replace(/([(（])(F|Tab)([)）])/,(all,open,key,close)=>content.WORDS['touch'+key]?open+content.WORDS['touch'+key].replaceAll(' ','\u00a0')+close:all):text;
  function refresh(){
-  const quest=log.quest();
+  stirred();const quest=log.quest();
   hud.setAside(told?.summer?.offer()??null);
   if(quest)hud.setQuest(quest.title,told?.summer?.objective()??byTouch(log.objective(elenaFight.stepText(log.step()))));else hud.setQuest(t('hud.chapterNext'),content.CHAPTER_END_NOTE);
   syncOpenKinds();refreshErrands();syncClues();
@@ -461,6 +464,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(title)hud.guide(t('guide.tracking',{title}),{seconds:2.6});
  }
  function refreshErrands(){
+  stirred();
   if(questPage&&!errands.isActive(questPage)){questPage=null;storePage();}
   const pages=errands.accepted().map(errand=>{const step=errands.step(errand.id);return {id:errand.id,title:errand.title,step:waves.objective(errand.id)??depths.objective(errand.id)??errands.objective(errand.id,step?.type==='deliver'?api.itemCount?.(step.item)??0:null),special:!!errand.special};});
   hud.setQuestPages(pages,questPage);firstErrand=pages[0]?.id??null;
@@ -1067,7 +1071,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    const glyph=dialogue.open||told?.stage?.active===true||bubble.member===member?null:markFor(member.npc.id,member.npc);
    if(glyph){
     markers?.set(member.npc.id,glyph,member.x,(api.world.terrain?.heightAt?.(member.x,member.z)??0)+2.55,member.z);
-    member.showingQuestMark=true;addMapMark(member.x,member.z,glyph);
+    member.showingQuestMark=true;member.questGlyph=glyph;addMapMark(member.x,member.z,glyph);
    }else if(member.showingQuestMark){
     markers?.set(member.npc.id,null);member.showingQuestMark=false;
    }
@@ -1264,6 +1268,33 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  // A scene has the camera (the opening, a gathering's shot, a told picture of chapter 2): the blossom trees just stand there.
  const inPicture=()=>scene.active?(scene.time>=SCENE.settle?'leaving':true):gather.shotUp||shots.active||told?.stage?.active===true;
+ // ----- calm play (2026-12-30): most of update() only asks. Who is near, which mark, which tip, is there a fight at this spot, what does the step wait on: the answers change when she
+ // has gone some way or something has happened. So they are asked ten times a second or after half a metre, and in the very next picture when the quest, an errand, the map, a talk, a foe
+ // or a cut has begun or ended. What moves in the picture (her eyes, the guide light, a mark over somebody who walks, petals, a bubble, the lens) goes on in every picture.
+ // Not in the first fight, not in the cave, not while anything is told, lifted, driven or fought: then every picture asks as before. A trial, off until a whole game has been played with it: ?fast-asks=1.
+ const ASKS=Object.freeze({every:.1,stride:.5}),asked={x:0,z:0,step:null,lang:null};let owed=0,stir=true,leafSeason=null,lastState=null,self=null;
+ function stirred(){stir=true;}
+ function askedAt(){const p=api.getPlayer?.()?.position;asked.x=p?.x??NaN;asked.z=p?.z??NaN;asked.step=log.step();asked.lang=language();}
+ const calmPlay=()=>!(scene.pending||scene.active||talking||dialogue.open||lift.active||carriage.on||gettingDown||lent||still||heldPlace!==null||gather.active||gather.shotUp||shots.active||combatCue||raidWarning||staged.busy||
+  slow.left>0||zoom.base!==null||tips.engaged||rewardNotices.length>0||horseState.down||horseState.rising>0||depths.running||waves.phase!==null||
+  api.battle.combatCount>0||api.world?.villageDoppelganger?.active)&&!turning()&&!(told&&(told.stage?.active===true||told.leaving===true||told.leading===true||told.summer?.on));
+ function rests(dt,s){
+  if(!asks||stir||owed+dt>=ASKS.every||s.mapId!==mapId||mapId==='witch-cave')return false;const step=log.step();
+  if(step!==asked.step||language()!==asked.lang||step?.type==='scene'||log.quest()?.id==='M00'||!calmPlay())return false;
+  const p=api.getPlayer?.()?.position;if(!p||!((p.x-asked.x)**2+(p.z-asked.z)**2<=ASKS.stride*ASKS.stride))return false;
+  owed+=dt;askings.rest++;return true;
+ }
+ // What is seen to move, between two askings.
+ function between(dt){
+  const player=api.getPlayer?.()?.position??null;blinkHero(dt);leaves.update(dt,api.world?.scene,leafSeason);gather.update(dt);updateCover(dt);
+  for(let i=0;i<cast.length;i++){
+   const member=cast[i],at=member.visual.position;if(!at||at.x===member.x&&at.z===member.z)continue;member.x=at.x;member.z=at.z;
+   if(member.showingQuestMark)markers?.set(member.npc.id,member.questGlyph,member.x,(api.world.terrain?.heightAt?.(member.x,member.z)??0)+2.55,member.z);
+  }
+  blossoms?.update(dt,player?.z??0);hidePlacedWagon();updateBubble(dt);updateSlowZoom();updateGuide(dt,player);
+ }
+ // A key or the button: who is near is asked anew first, as the last picture would have done it.
+ function lookNow(event=null){if(!(owed>0)||!started||disposed||!lastState?.ready||event&&event.code!=='KeyE'&&event.code!=='KeyF')return;stir=true;self.update(0,lastState);}
  function buildCast(id,openingSignal){
   // The prologue may have imported both GLBs already, or still be importing
   // them on a skip. Transfer ownership for this map visit in either case.
@@ -1471,6 +1502,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  // The smith, the herbalist and the innkeeper ask what the visit is for (service-menu.js).
  async function interact(){
+  lookNow();
   // In the fight with her, the button is a word to her (elena-plea.js).
   if(started&&!talking&&!dialogue.open&&elenaFight.pleaPrompt)return elenaFight.plead();
   if(!started||talking||dialogue.open||api.battle.combatCount>0||api.world?.villageDoppelganger?.active)return false;
@@ -2413,6 +2445,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   if(low)trigger('low-stamina');
  }
  const onKey=event=>{
+  lookNow(event);
   // F is the guard: it is a word to her only while the button for it is up. E stays the potion.
   if(event.code==='KeyF'&&!event.repeat&&!event.defaultPrevented&&started&&!talking&&!dialogue.open&&elenaFight.pleaPrompt&&!doc.querySelector('dialog[open]')){event.preventDefault();event.stopPropagation();void interact();return;}
   if(event.code!=='KeyE'||event.repeat||event.defaultPrevented||!started||dialogue.open)return;
@@ -2568,7 +2601,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(openingCast){
     if(fresh){unbindOpening(openingCast);openingCast=null;}else cancelOpeningCast();
    }
-   replaying=replay;onChapterEnd=onComplete;recordKey=key??null;if(fresh)told?.fresh?.(recordKey);const settle=!replay&&api.settleQuest?settleQuest:null;
+   stirred();replaying=replay;onChapterEnd=onComplete;recordKey=key??null;if(fresh)told?.fresh?.(recordKey);const settle=!replay&&api.settleQuest?settleQuest:null;
    log=createQuestLog({quests:content.QUESTS,storage:save.journey,key,settle});
    if(fresh||!log.load())log.reset();
    // A step may have got a picture it begins with after this record was written (QUESTS opens: that scene's step): nothing of the step is done yet, and it has never been seen here, so it begins with it.
@@ -2656,6 +2689,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   prepareOpeningCast,cancelOpeningCast,
   update(dt,s){
    if(!started||disposed||!s.ready)return;
+   if(rests(dt,s)){between(dt);return;}
+   askings.every++;const all=dt+owed;owed=0;stir=false;self=this;lastState=s;askedAt();
    if(lent)giveBack();
    hud.watchCover?.();flushRewardNotices(dt);
    let pendingPlaceName=null;
@@ -2685,7 +2720,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // told.behind: whoever this step begins with has not been put in their place yet. Joachim falls where Elena is to run to, and she had
    // arrived before she set out: the run through the village was skipped (E30, seen 2026-12-24).
    if(reading?.type==='reach'&&reading.at&&!reading.reading&&reading.map===mapId&&onSpot&&told?.behind!==true&&!talking&&!dialogue.open)emit({type:'reach',map:mapId,at:reading.id});
-   if(tips.engaged){afterFight.left=AFTER_FIGHT;afterFight.map=mapId;}else if(afterFight.left>0)afterFight.left=afterFight.map===mapId?afterFight.left-dt:0;
+   if(tips.engaged){afterFight.left=AFTER_FIGHT;afterFight.map=mapId;}else if(afterFight.left>0)afterFight.left=afterFight.map===mapId?afterFight.left-all:0;
    if(reading?.type!=='scene'||reading!==sceneWait.step){sceneWait.step=reading?.type==='scene'?reading:null;sceneWait.left=reading?.wait??.6;sceneWait.there=reading?.type==='scene'&&reading.linger>0&&onSpot;if(sceneWait.there)sceneWait.left=reading.linger;warmFor(sceneWait.step);}
    // linger (QUESTS): she stood there as the step began, and has gone now: from here on it begins as she comes.
    else if(sceneWait.there&&!onSpot){sceneWait.there=false;sceneWait.left=reading.wait??.6;}
@@ -2709,8 +2744,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     const event=isTold?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined},over=()=>{if(started&&!disposed&&mine===life&&log.step()===reading)emit(event);};
     void playing.then(async played=>{if(!played||!started||mine!==life||log.step()!==reading)return;if(leave)sceneSkip.close(!passed);const light=await (told?.part?.(event,{passed})??null);over();light?.();}).finally(()=>{if(mine!==life)return;if(leave)sceneSkip.close();endSceneTalk();gather.end();stage?.close(passed?0:undefined);talking=false;giveBack();if(started&&!disposed){api.input.setSuspended(told?.leaving===true);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
    }else if(pendingPlaceName){hud.showPlace(pendingPlaceName);}
-   blinkHero(dt);leaves.update(dt,api.world?.scene,content.leaves?.(log)??null);clueItems(dt);gather.update(dt);if(!talking)told?.party?.mood?.(null);if(shots.active){if(talking)shots.update(dt);else shots.end();}
-   keepRoom();waves.update(dt,mapId,talking||dialogue.open);
+   blinkHero(dt);leaves.update(dt,api.world?.scene,leafSeason=content.leaves?.(log)??null);clueItems(all);gather.update(dt);if(!talking)told?.party?.mood?.(null);if(shots.active){if(talking)shots.update(dt);else shots.end();}
+   keepRoom();waves.update(all,mapId,talking||dialogue.open);
    // Before anything that ends this frame early: it breaks in the middle of a cut.
    stoneInput.mapId=mapId;stoneInput.soon=mapId===ELENA_FIGHT.map&&breaksSoon();stoneInput.broken=content.SUPPRESSOR?.broken?.(log)??log.isDone(ELENA_FIGHT.quest);stoneInput.hidden=content.SUPPRESSOR?.hidden?.(log)===true;suppressor.update(dt,stoneInput);
    // Nothing of the game is written over these steps (content.STILL; v03.css [data-v04-still]).
@@ -2724,8 +2759,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(heldPlace&&!told?.leaving){if(!talking&&!dialogue.open)hud.showPlace(heldPlace);heldPlace=null;}
    if(turning()){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
-   for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);/* The meadow bends down round a plant they are to find. */if(plucked(member.npc))api.world?.lookClear?.(member.x,member.z,.5,.6);}
-   shelter.update(dt);syncNear(dt);blossoms?.update(dt,api.getPlayer?.()?.position?.z??0);
+   for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,all);/* The meadow bends down round a plant they are to find. */if(plucked(member.npc))api.world?.lookClear?.(member.x,member.z,.5,.6);}
+   shelter.update(all);syncNear(all);blossoms?.update(dt,api.getPlayer?.()?.position?.z??0);
    const playerActor=api.getPlayer?.()??null,player=playerActor?.position;
    if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active||carriage.on?null:wagonDown()||lift.active?'down':'up');
    driverMotion();
@@ -2781,8 +2816,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     }else if(gettingDown)setPrompt(null);
     else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?afoot(caveGate.prompt):depths.near?depths.prompt:told?.summer?.prompt??api.world?.treasureInteract?.prompt??mountPrompt()??api.world?.chapterResidents?.pets?.prompt??null;setPrompt(alt&&api.battle.combatCount===0?alt:null);}
    }
-   if((errandPoll-=dt)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
-   updateBubble(dt);shieldTalk();teach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,told?.stage?.active===true?null:player);updateMarkers(player);
+   if((errandPoll-=all)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
+   updateBubble(dt);shieldTalk();teach(all);updateSlow(all);configureCombat();contextTips();runTips(all);stageFight(player);updateGuide(dt,told?.stage?.active===true?null:player);updateMarkers(player);
   },
   // main.js, after the warrior's own step and before the map's solids: people and living monsters are
   // bodies (body-block.js). Not in a scene that places him itself, at the wagon lift, or under a gallop
