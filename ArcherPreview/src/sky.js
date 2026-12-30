@@ -36,6 +36,9 @@ uniform vec4 skyNight;
 uniform vec3 skyGlow;
 uniform vec3 moonDirection;
 uniform vec3 sunDirection;
+// The new look of the land (v03/look): x 1 while it is worn, y how far the clouds' own drift has come.
+uniform vec4 lookSky;
+uniform sampler2D lookTile;
 void main() {
   vec3 direction = normalize(skyDirection);
   // A flat cloud layer above the viewer; no longitude seam or polar pinching.
@@ -55,6 +58,12 @@ void main() {
     float h = clamp(direction.y, 0.0, 1.0);
     // Red-minus-blue chroma separates clear blue sky (r-b ~ -0.45) from white/cream clouds (r-b ~ -0.15..+0.08).
     float cloudChroma = smoothstep(-0.34, -0.04, clouds.r - clouds.b);
+    float cloudFine = 0.0;
+    if (lookSky.x > 0.0) {
+      // The painted clouds are drawn 2 to 4 times larger than they were painted: their edges are broken up again by finer noise and kept crisp.
+      cloudFine = texture2D(lookTile, uv * 5.3 + lookSky.y).r * 0.62 + texture2D(lookTile, uv * 13.7 - lookSky.y * 1.7).r * 0.38 - 0.5;
+      cloudChroma = mix(cloudChroma, smoothstep(-0.250, -0.165, clouds.r - clouds.b + cloudFine * 0.26), lookSky.x);
+    }
     float cloudDensity = clamp(mix(cloudChroma, 0.86, weatherCloud * 0.45), 0.0, 1.0);
     float cloudLift = clamp(smoothstep(-0.26, 0.04, layerA.r - layerA.b) * 0.85 + h * 0.22, 0.0, 1.0);
     vec3 zenithDay = mix(vec3(.16, .40, .74), vec3(.22, .28, .40), weatherCloud * .78);
@@ -63,6 +72,7 @@ void main() {
     skyGrad = mix(skyGrad, zenithDay, smoothstep(.20, .82, h));
     vec3 warmTop = mix(vec3(1.0, .98, .92), vec3(.76, .80, .85), weatherCloud * .78);
     vec3 coolShade = mix(vec3(.66, .76, .90), vec3(.42, .47, .55), weatherCloud * .75);
+    if (lookSky.x > 0.0) cloudLift = mix(cloudLift, 0.42 * smoothstep(0.26, 0.40, cloudLift + cloudFine * 0.55) + 0.58 * smoothstep(0.52, 0.72, cloudLift + cloudFine * 0.45), 0.72 * lookSky.x);
     vec3 paintedCloud = mix(coolShade, warmTop, cloudLift);
     float bankMask = smoothstep(.04, .24, h) * smoothstep(.98, .32, h) * cloudDensity;
     vec3 painterly = mix(skyGrad, paintedCloud, bankMask * mix(.82, .92, weatherCloud));
@@ -132,8 +142,8 @@ export class MovingSky {
     // corpses/effects. Alpha is always 1; the sky never overwrites scene depth.
     this.mesh.alphaIndex = -1000000;
     this.material = new ShaderMaterial('painted-sky-material', scene, { vertexSource, fragmentSource }, {
-      attributes: ['position'], uniforms: ['worldViewProjection', 'uYawOffset', 'drift', 'horizon', 'imageProcessing', 'weatherCloud', 'skyNight', 'skyGlow', 'moonDirection', 'sunDirection'],
-      samplers: ['cloudMap'], needAlphaBlending: true,
+      attributes: ['position'], uniforms: ['worldViewProjection', 'uYawOffset', 'drift', 'horizon', 'imageProcessing', 'weatherCloud', 'skyNight', 'skyGlow', 'moonDirection', 'sunDirection', 'lookSky'],
+      samplers: ['cloudMap', 'lookTile'], needAlphaBlending: true,
     });
     this.material.disableDepthWrite = true;
     this.material.backFaceCulling = true;
@@ -147,7 +157,16 @@ export class MovingSky {
     // Pleasant fallback while the cached image loads, or if the request fails.
     this.texture = RawTexture.CreateRGBTexture(new Uint8Array([140, 179, 207]), 1, 1, scene, false, false);
     this.material.setTexture('cloudMap', this.texture);
+    this.lookSky = new Vector4(0, 0, 0, 0);
+    this.lookNone = RawTexture.CreateRGBTexture(new Uint8Array([128, 128, 128]), 1, 1, scene, false, false);
+    this.wear(null);
     this.tick(0);
+  }
+  // The noise of the new look (v03/look/sky-light.js), or null when it is taken off.
+  wear(tile) {
+    this.lookSky.x = tile ? 1 : 0;
+    this.material.setTexture('lookTile', tile ?? this.lookNone);
+    this.material.setVector4('lookSky', this.lookSky);
   }
 
   load(manifestUrl,{signal,timeoutMs=SKY_LOAD_TIMEOUT_MS,timers,fetcher=null,createTexture=(scene,callbacks)=>new Texture(null,scene,{noMipmap:false,invertY:false,samplingMode:Texture.TRILINEAR_SAMPLINGMODE,...callbacks})}={}) {
@@ -195,6 +214,7 @@ export class MovingSky {
     // Existing game clock only: no second animation loop, texture uploads, or RT.
     this.drift.set((time * .0012) % 2, (time * .0004) % 2);
     this.material.setVector2('drift', this.drift);
+    if (this.lookSky.x > 0) { this.lookSky.y = (time * .0009) % 1; this.material.setVector4('lookSky', this.lookSky); }
     this.material.setFloat('uYawOffset', (Number.isFinite(yawOffset) ? yawOffset : 0) || 0);
     const config = this.scene.imageProcessingConfiguration;
     this.imageProcessing.set(config.exposure ** (1 / 2.2), config.contrast - 1);

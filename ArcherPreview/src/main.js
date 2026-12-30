@@ -122,6 +122,7 @@ import { setupSettingsPanel } from './settings-panel.js';
 import {setupMovementSpeedSettings} from './movement-speed-settings.js';
 import {setupWeatherSettings} from './weather-settings.js';
 import {createV03Remaster} from './v03/remaster-theme.js';
+import {installLook,lookCanvas} from './v03/look/game.js';
 import {createV03NatureMeadow} from './v03/nature-meadow.js';
 import {createV03NatureWeather} from './v03/nature-weather.js';
 import {createRainSound} from './v03/rain-sound.js';
@@ -711,8 +712,11 @@ function updateStaminaNotice(){staminaNoticeAnchor.update(screenProjection,actor
 // keeps outlines and edges crisp. It carries the MSAA when it is the first
 // pass, so antialiasing is unchanged. Desktops at native density skip it.
 let phoneSharpen=null,phoneSharpenCamera=null,coveredFrames=0,unseenDt=0;
+const lookSample={target:1000/60,spent:-1,active:false};
 function syncPhoneSharpen(){
   const camera=world?.camera;if(!engine||!camera||camera.isDisposed?.())return;
+  // The last pass of the new look sharpens and smooths in one (v03/look/sky-final.js).
+  if(world.look?.final){const nav=globalThis.navigator,ios=!!nav&&(/iPad|iPhone|iPod/.test(nav.userAgent??'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1));world.look.samples=Math.min(ios?2:4,adaptivePerformance.settings.msaaSamples??4);return;}
   // 0.3 mobile skips the offscreen MSAA sharpen post-process by default (?sharpen=1 opts in):
   // avoiding the extra 2x/4x MSAA FBO resolve saves mobile tile-GPU bandwidth & VRAM and
   // re-enables hardware VillageOcclusion queries behind village buildings and walls.
@@ -756,7 +760,7 @@ function applyRenderQuality() {
   resizeScreenProjection();
   renderActivity.wake();
   engine.maxFPS=renderActivity.limit({quality:qualityMode,thermalRest:!!thermal?.idleRest,restFps:thermal?.idleFpsCap??30,activeCap:thermal?.activeFpsCap??null});
-  world?.lighting.setQuality(qualityMode);applyAdaptiveShadows();syncPhoneSharpen();
+  world?.lighting.setQuality(qualityMode);applyAdaptiveShadows();syncPhoneSharpen();world?.look?.power(qualityMode,thermal?.stage??0);
   $('#quality-select').value = qualityMode;
   if(!document.hidden)frameLoop?.invalidate();
 }
@@ -1265,6 +1269,8 @@ async function loadCharacter() {
       world.preloadAuthoredMap?.();
       await loadVillage(world,modelBytes?{onInitialModelReady:modelReady}:undefined);loadMark('load:map-ready');loadingView.stage('world',.2,.4,loadingGeneration);
       await world.loadAuthoredMap?.();loadMark('load:authored-map');
+      // 0.4: the new land is made from here on, while the figure is still loading; the first picture waits for it below (v03/look).
+      world.look?.arrive();
       await world.pendingNavigationWarm;world.pendingNavigationWarm=null;
       world.destruction?.enter();loadMark('load:world-entered');
       // 0.3 has no practice scarecrow (user, 2026-11-29): its model is not loaded either.
@@ -1445,7 +1451,7 @@ async function loadCharacter() {
     assertFrameHealthy();
     loadDiagnostics.finish();loadMark('load:first-frames');
     mapResourceInspector.captureReady();
-    if(world.villageStreaming)world.villageStreaming.active=true;await settleWorldBehindCover();assertFrameHealthy();
+    if(world.villageStreaming)world.villageStreaming.active=true;await Promise.all([settleWorldBehindCover(),world.look?.settled(8000)]);assertFrameHealthy();
     loadMark('load:complete');
     loadingView.reveal(loadingGeneration);showMinimap();
     if (!motionSpeedControls.isOpen()) canvas.focus({ preventScroll: true });
@@ -1668,6 +1674,7 @@ function render(dt) {
   remasterTickOpts.realDt=realDt;
   remasterTickOpts.weatherPos=remasterWeatherPos;
   world.v03Remaster?.tick(elapsed,dt,remasterMeadowPos,remasterTickOpts);
+  world.look?.update(dt);
   if(world.dayCycle&&world.v03?.playing!==false)world.dayCycle.update(dt);
   world.effectWorld?.update(dt);
   if(world.sceneryStrikes){
@@ -2031,7 +2038,8 @@ function travelFromMinimap(href){
 
 try {
   if (!Engine.isSupported()) throw new Error('이 브라우저에서 WebGL을 사용할 수 없습니다.');
-  engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, powerPreference: touchDevice ? 'default' : 'high-performance', loseContextOnDispose: true });
+  // With the new look of the land its last pass smooths the edges (v03/look/sky-final.js); a canvas that does so as well would do it twice.
+  engine = new Engine(canvas, !lookCanvas({edition:versionRoute.edition,storage:equipmentStorage}), { preserveDrawingBuffer: false, stencil: true, powerPreference: touchDevice ? 'default' : 'high-performance', loseContextOnDispose: true });
   trackRenderTargetHealth(engine);
   // What had been built when a load mark was taken (load-trace.js SAMPLE_FIELDS). Marks only, never per frame.
   if(globalThis.__moonforestLoadMark)globalThis.__moonforestLoadSample=()=>[Object.keys(engine?._compiledEffects??{}).length,inspectKtxWorkerPool()?.counts?.completed??0,inspectMeshoptWorkerPool()?.counts?.completed??0,world?.scene?.meshes?.length??0,world?.scene?.textures?.length??0];
@@ -2100,6 +2108,7 @@ try {
     world.cavePlatforms=cavePlatforms;
     remaster.attachNature({meadow:createV03NatureMeadow(world,{ios:iosDevice}),weather:createV03NatureWeather(world,{ios:iosDevice}),caveSanctuary,cavePlatforms});
     world.scene.onDisposeObservable.addOnce(()=>{remaster.dispose();world.caveSanctuary=null;world.cavePlatforms=null;});
+    try{world.look=installLook({world,engine,touch:touchDevice,tall:()=>playerDimensions(actor)?.height??1.6,focus:()=>{const told=world.v03?.cameraFocus;return told&&Number.isFinite(told.x)?told:actor?.position??null;}});}catch(error){console.warn('[MoonForest look] left out',error);world.look=null;}
   }
   world.frameDiagnostics=frameDiagnostics;
   // 0.3: freeze drawn character materials (v03/actor-material-freeze.js); on trial with ?matfreeze=1.
@@ -2391,7 +2400,7 @@ try {
       world.nextMapPrefetch?.travel(new URL(href,location.href).searchParams.get('character'));world.cancelResourceDownloads?.();
       prepareFixedLayouts(fixedLayoutsForCharacter(new URL(href,location.href).searchParams.get('character'))).catch(()=>{});
     },
-    release:async()=>{await boss.trimDormantModels();await world.releaseEnvironment?.();world.releaseResourceDownloads?.();},
+    release:async()=>{world.look?.leave();await boss.trimDormantModels();await world.releaseEnvironment?.();world.releaseResourceDownloads?.();},
     load:async (href,context)=>{
       const releaseTravelCover=typeof loadFast!=='undefined'&&loadFast&&typeof coverPreparation==='function'?coverPreparation():null;
       try{
@@ -2420,7 +2429,7 @@ try {
       const caveElenaPhase=caveElenaWanted?(world.v03?.elenaRetryPhase?.()??1):1;
       if(caveElenaWanted)void (caveElenaPhase===2?boss?.mourningModels:boss?.elenaModels)?.load?.()?.catch?.(()=>{});
       world.preloadAuthoredMap?.();await loadVillage(world);applyAdaptiveShadows();
-      await world.loadAuthoredMap?.();
+      await world.loadAuthoredMap?.();world.look?.arrive();
       world.destruction?.enter();
       if(handoff){const safe=safeRoadArrival(world,actor.position,playerDimensions(actor).moveRadius,movementLimit);actor.position.x=safe.x;actor.position.z=safe.z;world.terrain.place(actor.position);syncCameraFocus(0,{snap:true});}
       world.environment.legacyTrainingModel='scarecrow';updatePlainsBoundaryAtmosphere(world,actor.position,true);world.lighting.follow(actor.position,true);
@@ -2449,7 +2458,7 @@ try {
       // 0.3: the arrival picture still covers the screen here, so the place's people, pets and camps are prepared on the
       // covered rule (8 ms slices, no frame waits). Until 2026-12-05 the cover was released when the map's own load
       // ended, and this stretch ran on the in-play rule (1.5 ms a frame): what did not fit in its 4 s was made in play.
-      {const releaseArrivalCover=world.v03?coverPreparation():null;try{await world.v03?.arrival?.();await settleWorldBehindCover(2500,true);}finally{releaseArrivalCover?.();}}
+      {const releaseArrivalCover=world.v03?coverPreparation():null;try{await Promise.all([world.v03?.arrival?.(),world.look?.settled(8000)]);await settleWorldBehindCover(2500,true);}finally{releaseArrivalCover?.();}}
       assertFrameHealthy();
       if(await world.riding?.finishTravel(position=>{
         const safe=safeRoadArrival(world,position,Math.max(.64,playerDimensions(actor).moveRadius),movementLimit);
@@ -2474,6 +2483,7 @@ try {
     if(frameDiagnostics.collecting)shaderBirths.beginFrame(firstCollectedFrame);
     const sampleSeen=ready&&!loadingAsset&&!mapTransition?.busy&&frameLoop.running&&!document.hidden&&!frameLoop.background&&(!windowBlurred||touchDevice)&&!world.v03?.covered,sampleActive=sampleSeen&&!world.v03?.staged;
     if(adaptivePerformance.sample(frameLoop.intervalMs||dt*1000,{active:sampleActive&&!world.elenaDomainActive,skipSample:sceneDiagnostics.wasDrawCpuSampled(world.scene?.getFrameId?.()),targetMs:1000/Math.min(engine.maxFPS||60,60),workMs:frameLoop.workMs??undefined}))applyAdaptivePerformance();
+    if(world.look){lookSample.target=1000/Math.min(engine.maxFPS||60,60);lookSample.spent=frameLoop.workMs??-1;lookSample.active=sampleActive;world.look.sample(frameLoop.intervalMs||dt*1000,lookSample);}
     if(thermalGuard){
       thermalSampleState.active=sampleActive;thermalSampleState.told=sampleSeen&&!sampleActive;
       thermalSampleState.workMs=frameLoop.workMs??undefined;

@@ -5,7 +5,7 @@ import {villagePlacements} from './fixed-layouts.js';
 import {plainsGateAssets,forestCampAssets,villageWorksAssets} from './v03/settlement-scenery.js';
 import {vistaRenderPlacements} from './v03/scenery-diagnostics.js';
 import outskirtsManifest from '../public/assets/village-plains-outskirts-r2.json' with {type:'json'};
-import {applyVillagePlainsOutskirtsGround,isVillagePlainsOutskirtsGround} from './village-plains-outskirts-ground.js';
+import {applyVillagePlainsOutskirtsGround,bareVista,isVillagePlainsOutskirtsGround} from './village-plains-outskirts-ground.js';
 import {vistaGroundData} from './v03/village-plains-vista.js';
 import {createVillageTransform} from './village-transform.js';
 import {placementBounds,villageDemand,VillageGeometryStreaming} from './village-demand.js';
@@ -31,6 +31,7 @@ import {registerSceneryDistanceSource as registerCinematicSceneryLod} from './sc
 import {groupVillageRecords} from './village-scenery-cache.js';
 import {installDetailLods,detailLodEnabled,detailTiersFor,DETAIL_LOD_KINDS} from './v04/detail-lod.js';
 import {filterDuelArenaPlacements} from './v03/duel-mode.js';
+import {landIsNew,lightManifest,stillPlaced} from './v03/look/sky-old.js';
 
 const geometry=c=>c.meshes.filter(m=>m.getTotalVertices?.()>0);
 const tallProps=TALL_PROPS;
@@ -87,10 +88,11 @@ export function caveStructuralRecord(record,asset){return record.placement.kind=
 // document adds to it. Shared with the next-map prefetch (0.3), which must
 // name the same files before that map exists.
 export function sceneryManifestFor(world,original){
-  if(world.duelArena)return original;
-  return world.mapId==='village'?{...original,assets:{...original.assets,...outskirtsManifest.assets,...(world.gameplayV03?villageWorksAssets:null)}}:
+  // 0.4: what the new land stands for comes as one light model (v03/look/sky-old.js).
+  if(world.duelArena)return lightManifest(world,original);
+  return lightManifest(world,world.mapId==='village'?{...original,assets:{...original.assets,...outskirtsManifest.assets,...(world.gameplayV03?villageWorksAssets:null)}}:
     world.gameplayV03&&world.plains?{...original,assets:{...original.assets,...plainsGateAssets}}:
-    world.gameplayV03&&world.forest?{...original,assets:{...original.assets,...forestCampAssets}}:original;
+    world.gameplayV03&&world.forest?{...original,assets:{...original.assets,...forestCampAssets}}:original);
 }
 
 export {INITIAL_PREPARATION_MS,INITIAL_PREPARATION_TIMEOUT_MS};
@@ -109,7 +111,7 @@ export async function prepareVillageStart(world,{signal,lifetime,timeoutMs,timer
   if(!manifest.complete||manifest.developmentFixture)throw new Error('완성된 마을 에셋이 필요합니다.');
   const assets=new Map(Object.entries(manifest.assets).map(([id,config])=>[id,{config,levels:villageLodSources(config,world.touchDevice,world.gameplayV03),tiers:new Map(),baseLevel:Infinity,cover:['building','tree','rock'].includes(config.category)||tallProps.has(id)||world.gameplayV03===true&&LOW_COVER_PROPS.has(id)||world.gameplayV03===true&&!world.cave&&NEAR_LENS_ASSETS.has(id)}]));
   const sourcePlacements=world.duelArena?filterDuelArenaPlacements(world.placements??villagePlacements(),world.duelArena):(world.placements??villagePlacements());
-  const records=vistaRenderPlacements(world,sourcePlacements).map(placement=>{
+  const records=stillPlaced(world,vistaRenderPlacements(world,sourcePlacements)).map(placement=>{
     const asset=assets.get(placement.asset);if(!asset)throw new Error('Missing village asset '+placement.asset);
     const {root,facing}=createVillageTransform(world,placement,asset.config),bounds=placementBounds(world,placement,asset.config);
     const essentialStructural=world.cave&&asset.config.essentialStructural===true;
@@ -268,10 +270,11 @@ export function loadStreamedVillage(world,{
         const model=new URL(config.model,url),staged=world.nextMapPrefetch?.take?.(model,world.mapId)??null;
         if(!staged){await lifetime.run(()=>world.prefetchResources?.(config.resources,{initial:initializing}));lifetime.check();}
         step('container');
-        const container=staged??await lifetime.run(()=>loadContainer(model,world.scene,{signal:lifetime.signal,lifetime,wait}),{onLate:container=>container?.dispose()});
+        // The ground beyond the village gate comes with its patch (0.4); with the new land that is all of it, there is no file to wait for.
+        const net=asset.config.vistaGround?await lifetime.run(()=>vistaGroundData()):null,bare=net&&!staged&&landIsNew(world);
+        const container=staged??(bare?bareVista(world.scene):await lifetime.run(()=>loadContainer(model,world.scene,{signal:lifetime.signal,lifetime,wait}),{onLate:container=>container?.dispose()}));
         if(staged)stats.stagedModels=(stats.stagedModels??0)+1;
-        // The ground beyond the village gate comes with its patch (0.4).
-        beforeInstall=container;const net=asset.config.vistaGround?await lifetime.run(()=>vistaGroundData()):null;
+        beforeInstall=container;
         step('setup');
         lifetime.check();containers.push(container);
         since=performance.now();
@@ -298,7 +301,7 @@ export function loadStreamedVillage(world,{
       const instances=recordsByAsset.get(id)??[];
       // 0.3/0.4: derived far-distance levels for outdoor trees/shrubs/rocks/props (see v04/detail-lod.js).
       // Cave interiors keep their full structural rock & sanctuary geometry untouched.
-      if(detailLodEnabled()&&!world.cave&&!asset.detailLods){
+      if(detailLodEnabled()&&!world.cave&&!asset.detailLods&&!asset.config.landUnder){
         const tiers=instances.length&&!outskirtsGround&&instances.every(record=>DETAIL_LOD_KINDS.has(record.placement.kind))?detailTiersFor(instances.map(record=>record.placement.kind)):null;
         asset.detailLods=tiers?asset.baseMeshes.flatMap(base=>installDetailLods(base,{tiers,prepare:mesh=>{prepareVillageInstancing([mesh],{recoverContext:world.gameplayV03});if(asset.cover)prepareTreeOcclusion([mesh],{stub:asset.stub});}})):[];
         // Scattered vegetation over the open map, drawn from the same models (v04/meadow.js).

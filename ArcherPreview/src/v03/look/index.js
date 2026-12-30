@@ -1,0 +1,67 @@
+// Puts the new look of the land on a running map and takes it off again (0.4, 2026-12-30). The game (v03/index.js) and the lab page use the same few lines:
+//   const look=createLook({scene,engine,camera,map:world,touch,quality});   look.mapChanged();   look.update(dt);   look.dispose();
+// A part is {name, maps?, create(ctx)}; what create gives back is {update(dt), dispose(), cost()} and, if it can, ready (a promise), season(name), show(on). A part that fails is left out with a word in the console; the game goes on without it.
+// Lifetime: parts belong to one visit of one map: mapChanged() disposes all of them and makes those of the new map. ctx.sun, time and weather belong to this look and are written in place.
+import * as options from './options.js';
+import {createSkyLight} from './sky-light.js';
+import {createFinal,finalPossible} from './sky-final.js';
+import {createShade} from './sky-shade.js';
+import {createGovernor} from './sky-governor.js';
+import {createVeil} from './sky-veil.js';
+import ground from './ground-index.js';
+import trees from './trees-index.js';
+import water from './water-index.js';
+import sky from './sky-index.js';
+
+export const PARTS=Object.freeze([...ground,...trees,...water,...sky]);
+// A file of the look (public/assets/look-r1/). The lab page has them in itself.
+export const lookAsset=name=>globalThis.__lookAsset?.(name)??new URL((import.meta.env?.BASE_URL??'./')+'assets/look-r1/'+name,globalThis.location?.href??'http://localhost/').href;
+// Whether the canvas may be made without its own smoothing of edges: then the last pass has to be there, whatever is switched.
+export const wantsFinal=()=>options.lookOn();
+// focus: her feet, tall: her height, partner: the feet of whom she talks to (or null): asked every frame, for the trees that give way (sky-veil.js) and for what is laid about her.
+export function createLook({scene,engine,camera,map,touch=false,quality='high',parts=PARTS,season=()=>'summer',focus=null,tall=()=>1.7,partner=()=>null}){
+ const light=createSkyLight({scene,camera,map}),ctx={scene,engine,camera,map,touch,quality,options,light,sun:light.sun,time:light.time,weather:light.weather,season:season(),asset:lookAsset,
+  // Whom the camera follows, or the camera's target.
+  focus:focus??(()=>camera.target)};
+ ctx.veil=createVeil();ctx.rockVeil=createVeil();   // trees and rocks before the eye, each with its own list
+ // The last pass stays for as long as the look, also while the land is shown as it was: it holds the smoothing of edges.
+ const final=finalPossible(engine)&&!engine.getCreationOptions?.().antialias?createFinal({...ctx,season,focus:ctx.focus}):null;
+ const governor=createGovernor({options});
+ let live=[],disposed=false;
+ const say=(name,what,error)=>console.warn('[MoonForest look]',name,what,error);
+ // The game's own scenery shader (village-toon.js) and its sky (sky.js) take the light and the noise of the look while it is worn.
+ const wear=on=>{if(map.lighting)map.lighting.look=on?light:disposed?null:light.resting;map.sky?.wear?.(on?light.tile:null);};
+ function clear(){for(let i=live.length-1;i>=0;i--)try{live[i].part.dispose?.();}catch(error){say(live[i].name,'dispose',error);}live=[];ctx.shade?.dispose();ctx.shade=null;ctx.veil.trees(null);ctx.rockVeil.trees(null);}
+ function build(){
+  clear();ctx.season=season();light.update(0);wear(options.lookOn());if(!options.lookOn())return;
+  try{ctx.shade=createShade({scene,engine,map,light});}catch(error){say('shade','left out',error);}
+  for(const maker of parts)if(fits(maker))make(maker);
+ }
+ const fits=maker=>!maker.maps||maker.maps.includes(map.mapId);
+ function make(maker){try{const part=maker.create(ctx);if(part)live.push({name:maker.name,part,hidden:false});}catch(error){say(maker.name,'left out',error);}}
+ // The whole look taken off and put on again while one stands there ("지금 게임 / 새 풍경"): a part that can hide itself (show(on)) stays as it is, so that this takes no longer than a frame; the others go and are made anew.
+ function flip(on){
+  wear(on);
+  if(!on){for(let i=live.length-1;i>=0;i--){const row=live[i];try{if(row.part.show){row.part.show(false);row.hidden=true;}else{live.splice(i,1);row.part.dispose?.();}}catch(error){say(row.name,'hide',error);}}return;}
+  turn();light.update(0);const kept=live;live=[];
+  for(const maker of parts){if(!fits(maker))continue;const row=kept.find(r=>r.name===maker.name);if(!row){make(maker);continue;}live.push(row);try{row.hidden=false;row.part.show(true);}catch(error){say(row.name,'show',error);}}
+ }
+ // The story may turn the season while one stands on the map (chapter 2, E28): ctx.season is what holds now; a part that made something of it paints itself over in its season(name).
+ let ask=0;function turn(){const name=season();if(name===ctx.season)return;ctx.season=name;for(const row of live)try{row.part.season?.(name);}catch(error){say(row.name,'season',error);}}
+ // The whole look on or off builds or clears; a single switch is the part's own matter (options.js).
+ let was=options.lookOn();const stop=options.listen(()=>{const now=options.lookOn();if(now===was)return;was=now;if(live.length||!now)flip(now);else build();});
+ return {
+  ctx,get parts(){return live;},
+  clear(){clear();wear(false);},
+  // Looks at once whether the story has turned the season (otherwise once a second).
+  turn,
+  // Told by whoever runs the frames: how long the last one took (sky-governor.js).
+  governor,final,mapChanged(){final?.mapChanged(map);build();},
+  update(dt){
+   if(disposed)return;if((ask-=dt)<=0){ask=1;turn();}light.update(dt);ctx.shade?.update(dt);if(was){const at=ctx.focus(),high=tall(),who=partner();ctx.veil.update(dt,camera.globalPosition,at,high,who);ctx.rockVeil.update(dt,camera.globalPosition,at,high,who);}final?.update(dt,was);
+   for(let i=0;i<live.length;i++){const row=live[i];if(row.hidden)continue;try{row.part.update?.(dt);}catch(error){say(row.name,'update',error);live.splice(i--,1);try{row.part.dispose?.();}catch{/* gone */}}}
+  },
+  cost(){return [...live,...(final?[{name:'final',part:final}]:[])].map(row=>({name:row.name,...(row.part.cost?.()??{})}));},
+  dispose(){if(disposed)return;disposed=true;stop();clear();final?.dispose();governor.dispose();wear(false);light.dispose();},
+ };
+}

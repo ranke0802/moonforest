@@ -252,6 +252,8 @@ export function createStageDirector({doc,api,party,member=()=>null,rehome=()=>{}
   // Once a frame, after every other layer. bodies: Map id → body.
   draw(dt,bodies){
    for(const one of people.values())if(one.body)embody(one);
+   // Who lies, sits or kneels in the new meadow (look/ground-clear.js) is not grown through: the blades there stay low for as long as the scene stands.
+   {const low=api.world?.lookClear;if(low&&set&&set.y===undefined)for(const one of people.values()){const p=POSES[one.pose];if(p?.lay)low(one.x,one.z,1.6,.5);else if(p?.sits||/^(kneel|sit|tie$|tend|beside)/.test(one.pose))low(one.x,one.z,.85,.5);}}
    for(const body of bodies.values()){let held=false;for(const one of people.values())if(one.body===body)held=true;if(!held)body.show(false);}
    // He first: her hands go to where his arm is in this very frame.
    for(const role of FIRST){const one=people.get(role);

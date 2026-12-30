@@ -16,6 +16,7 @@ import {PLAINS_CLEARINGS,PLAINS_ROUTES,PLAINS_STREAM} from '../great-plains-layo
 import {FOREST_CLEARINGS,FOREST_ROUTES} from '../monster-forest-layout.js';
 import {VILLAGE_GROUND_ROUTES,sampleGroundCurve} from '../village-ground-layout.js';
 import {onVillageFloor} from './village-works.js';
+import {lookOn,lookPossible} from './look/options.js';
 import {villageToPlains} from '../village-plains-boundary.js';
 import {VISTA_GROUND,vistaNetHeight,vistaNetReady} from './village-plains-vista.js';
 import {createBossPreparation} from '../boss-preparation.js';
@@ -457,7 +458,25 @@ function writeMatrix(buf,offset,x,y,z,rotY,sx,sy,sz){
   buf[offset+12]=x;    buf[offset+13]=y; buf[offset+14]=z;    buf[offset+15]=1;
 }
 
-export function createV03NatureMeadow(world,{ios=false}={}){
+// 0.4 with the new look of the land (v03/look): its own meadow stands there (look/ground-grass.js), so this one is not made at all: no meshes, no programs, no chunks. It comes only when that look could not be
+// put on (world.look is null), or when its ground did not come about (look/ground-part.js calls world.oldMeadow()).
+export function createV03NatureMeadow(world,options={}){return world.edition==='moonforest-0.4'&&lookOn()&&lookPossible(world.scene.getEngine())?sleepingMeadow(world,options):makeMeadow(world,options);}
+function sleepingMeadow(world,options){
+  let real=null,state=null,scale=1,gone=false;
+  const wake=()=>{if(real||gone)return;real=makeMeadow(world,options);real.setDensityScale(scale);if(state)real.syncState(state);};
+  world.oldMeadow=wake;
+  return {
+    get grassMesh(){return real?.grassMesh??null;},get flowerMesh(){return real?.flowerMesh??null;},
+    bindGroundTexture(){real?.bindGroundTexture();},
+    syncState(next){state=next;real?.syncState(next);},
+    setDensityScale(next){scale=next;real?.setDensityScale(next);},
+    onMapChanged(){real?.onMapChanged();},
+    update(seconds,dt,playerPos,next){if(!real&&world.look===null)wake();real?.update(seconds,dt,playerPos,next);},
+    inspect:()=>real?.inspect()??{disposed:gone,enabled:false,asleep:true,grassCount:0,flowerCount:0,cachedChunks:0,draws:0,extraTextureBytes:0},
+    dispose(){if(gone)return;gone=true;if(world.oldMeadow===wake)world.oldMeadow=null;real?.dispose();real=state=null;},
+  };
+}
+function makeMeadow(world,{ios=false}={}){
   const scene=world.scene;
   const touch=!!world.touchDevice;
   // 12-tri 4-blade tufts keep the exact mobile triangle budget (21.6k iOS / 28.8k touch)
@@ -523,7 +542,7 @@ export function createV03NatureMeadow(world,{ios=false}={}){
   const fallbackFogColor=Color3.Black();
   const spotScratch={x:0,z:0};
 
-  let enabled=false,disposed=false,mapId=world.mapId??'village';
+  let enabled=false,disposed=false,resting=false,mapId=world.mapId??'village';
   let lastChunkX=1e9,lastChunkZ=1e9,lastFwdX=0,lastFwdZ=1,hasGroundTexture=false,pendingChunks=false;
   let rawGrassCount=0,rawFlowerCount=0,densityScale=1;
   let trailX=0,trailZ=0,trailInit=false,trailStrength=0;
@@ -552,7 +571,8 @@ export function createV03NatureMeadow(world,{ios=false}={}){
 
   function setVisible(on){
     if(disposed)return;
-    const show=!!on&&!world.cave;
+    // The new look of the land has a meadow of its own (look/ground-grass.js): this one stays out of the picture for as long as it is worn.
+    const show=!!on&&!world.cave&&!world.lookMeadow;
     if(grassMesh.isEnabled()!==show)grassMesh.setEnabled(show);
     if(flowerMesh.isEnabled()!==show)flowerMesh.setEnabled(show);
   }
@@ -830,6 +850,8 @@ export function createV03NatureMeadow(world,{ios=false}={}){
 
   function update(seconds,dt,playerPos,state){
     if(disposed||!enabled||world.cave)return;
+    if(resting!==!!world.lookMeadow){resting=!!world.lookMeadow;setVisible(true);lastChunkX=1e9;}
+    if(resting)return;
     if(!hasGroundTexture&&world.floorMaterial?.diffuseTexture)bindGroundTexture();
     const px=Number.isFinite(playerPos?.x)?playerPos.x:0;
     const py=Number.isFinite(playerPos?.y)?playerPos.y:0;

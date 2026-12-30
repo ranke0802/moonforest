@@ -37,6 +37,7 @@ import {villageLodSources} from '../village-lod.js';
 import {plainsRenderRange} from '../plains-view-distance.js';
 import {sceneryDistanceScale} from '../scenery-distance-state.js';
 import {sceneryManifestFor} from '../village-streamed-environment.js';
+import {landIsNew,stillPlaced} from './look/sky-old.js';
 import {mapScenePlacements} from '../world.js';
 import {mapTerrainFactory} from '../map-terrain-factory.js';
 import {warmMapTerrain,adoptMapTerrain,mapTerrainCached} from '../map-terrain-cache.js';
@@ -142,7 +143,8 @@ export async function nextMapResources(world,portal,base,{signal,pause=nextTask}
   // In 0.4 the resident of the cave is the saint in her robe, with files of her own (fallen-elena.js).
   const read=name=>readMapManifest(new URL(name+'.json',base),{signal}),robed=world.edition==='moonforest-0.4'&&newFallen();
   await prepareFixedLayouts(fixedLayoutsForCharacter(destination));check();
-  const [original,index,ground,resident]=await Promise.all([read(mapId),read('resource-index'),read(groundManifestOf(mapId)),mapId==='witch-cave'&&!robed?read('elena'):null]);check();if(robed&&mapId==='witch-cave')fetchFallen();
+  // 0.4: the new look of the land paints the ground there itself (village-ground.js): its old picture is not fetched.
+  const [original,index,ground,resident]=await Promise.all([read(mapId),read('resource-index'),landIsNew(Object.create(world,{mapId:{value:mapId}}))?null:read(groundManifestOf(mapId)),mapId==='witch-cave'&&!robed?read('elena'):null]);check();if(robed&&mapId==='witch-cave')fetchFallen();
   // The destination as the range and vista rules see it. Every other field
   // (view distance, feature switches, device) is this world's.
   const there=Object.create(world,{mapId:{value:mapId},plains:{value:mapId==='great-plains'},cave:{value:mapId==='witch-cave'},forest:{value:mapId==='monster-forest'}});
@@ -151,7 +153,7 @@ export async function nextMapResources(world,portal,base,{signal,pause=nextTask}
   if(manifest.complete&&!manifest.developmentFixture){
     const assets=new Map();
     for(const id in manifest.assets){const config=manifest.assets[id];assets.set(id,{config,levels:villageLodSources(config,touch,edition)});}
-    const camera=world.camera,placements=vistaRenderPlacements(there,mapScenePlacements(mapId,edition));
+    const camera=world.camera,placements=stillPlaced(there,vistaRenderPlacements(there,mapScenePlacements(mapId,edition)));
     // The way in: from the destination's road back to here towards the arrival point.
     const back=mapPortals(mapId).find(candidate=>mapForCharacter(candidate.destination)===world.mapId);let heading=null;
     if(back){const dx=portal.arrival.x-back.x,dz=portal.arrival.z-back.z,length=Math.hypot(dx,dz);if(length>.5)heading={x:dx/length,z:dz/length};}
@@ -162,9 +164,9 @@ export async function nextMapResources(world,portal,base,{signal,pause=nextTask}
     for(const path of planResources(step.value))paths.add(path);
     // Staging order: what the arrival view shows first, then the rest of the plan.
     const seen=new Set();
-    for(const front of [true,false])for(const entry of step.value){if(!entry.model||!!entry.ahead!==front)continue;const key=new URL(entry.model,manifestUrl).href;if(!seen.has(key)){seen.add(key);models.push(key);}}
+    for(const front of [true,false])for(const entry of step.value){if(!entry.model||!entry.resources?.length||!!entry.ahead!==front)continue;const key=new URL(entry.model,manifestUrl).href;if(!seen.has(key)){seen.add(key);models.push(key);}}
   }
-  for(const path of ground.resources??[])paths.add(path);
+  for(const path of ground?.resources??[])paths.add(path);
   for(const path of resident?.resources??[])paths.add(path);
   const list=[...paths];
   return {paths:edition?sceneryPrefetchPaths(list):list,sizes:startupFileSizes(index.files,{edition,mobile:touch,usesPlayer2k:false}),index,models};

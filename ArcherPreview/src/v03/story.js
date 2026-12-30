@@ -5,6 +5,7 @@ import {createGather} from './story-gather.js';
 import {cherryPlaces} from './cherry-layout.js';
 import {createCherryRoad} from './cherry-trees.js';
 import {createVillageBlossoms} from './village-blossoms.js';
+import {landIsNew} from './look/sky-old.js';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {STRIKE_LUNGE} from './strike-approach.js';
 import {WOLF_V02_BRACE,WOLF_V02_SNAP} from '../wolf-v02-spec.js';
@@ -1278,9 +1279,9 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    }catch(error){console.warn('[MoonForest 0.4] cast member unavailable',npc.id,error);}
   }
   // Decoration only: a failure (or a stand-in scene) never stops the cast.
-  // The blossom road of the plains (cherry-trees.js), in the season the chapter is told in.
-  cherries?.dispose();cherries=null;if(id==='great-plains'&&typeof scene?.getUniqueId==='function')try{cherries=createCherryRoad({world,scene,places:cherryPlaces(world.placements??[]),season:content.season?.(log)??'bloom',day:()=>daylight(world),told:inPicture});}catch(error){console.warn('[MoonForest 0.4] cherry trees skipped',error);}
-  blossoms?.dispose();blossoms=id==='village'&&typeof scene?.getUniqueId==='function'?createVillageBlossoms({world,scene,season:content.season?.(log)??'bloom',day:()=>daylight(world),told:inPicture}):null;
+  // The blossom road of the plains (cherry-trees.js), in the season the chapter is told in. Where the new land is worn its own trees stand on the same places (look/trees-part.js): nothing of the old road is fetched.
+  cherries?.dispose();cherries=null;if(id==='great-plains'&&!landIsNew(world)&&typeof scene?.getUniqueId==='function')try{cherries=createCherryRoad({world,scene,places:cherryPlaces(world.placements??[]),season:content.season?.(log)??'bloom',day:()=>daylight(world),told:inPicture});}catch(error){console.warn('[MoonForest 0.4] cherry trees skipped',error);}
+  blossoms?.dispose();blossoms=id==='village'&&!landIsNew(world)&&typeof scene?.getUniqueId==='function'?createVillageBlossoms({world,scene,season:content.season?.(log)??'bloom',day:()=>daylight(world),told:inPicture}):null;
   scenery?.dispose();scenery=null;try{scenery=createSceneryItems(scene,id,{heightAt:(x,z)=>world.terrain?.heightAt?.(x,z)??0});}catch(error){if(typeof scene?.getUniqueId==='function')console.warn('[MoonForest 0.4] map scenery skipped',error);}
   castMap=id;castSettled=settleCast();
  }
@@ -2524,6 +2525,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   ambushGuardPose,
   beginAmbushScene,
   get sceneActive(){return scene.active;},speaks,
+  // The season the land wears now (v03/look): spring blossom, the green of summer, autumn.
+  landSeason(){return content.leaves?.(log)==='autumn'?'autumn':content.season?.(log)==='green'?'summer':'spring';},
   // The camera stands before somebody: a talk's shot, people gathered for one, a told picture.
   get nearPicture(){return gather.shotUp||shots.active||told?.stage?.active===true;},
   // True while a new game's opening scene has not been able to start yet.

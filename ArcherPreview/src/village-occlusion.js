@@ -75,10 +75,15 @@ export class VillageOcclusion {
       });
       this.restoredObserver=this.engine.onContextRestoredObservable.add(()=>{this.contextLost=false;});
     }
-    this.after=world.scene.onAfterRenderObservable.add(()=>{
+    const ask=()=>{
       const start=world.frameDiagnostics?.mark()??null;
       try{this.afterRender();}finally{world.frameDiagnostics?.measure('sceneryOcclusionMs',start);}
-    });
+    };
+    // With the new look of the land the scene is drawn into the first input of its last pass (v03/look/sky-final.js). Its depth is
+    // there only until that pass begins: ask then, not after the frame.
+    const inPicture=()=>world.scene.postProcessesEnabled&&world.camera._getFirstPostProcess?.()?.name==='look-rays';
+    this.after=world.scene.onAfterRenderObservable.add(()=>{if(!inPicture())ask();});
+    this.afterDraw=world.scene.onAfterDrawPhaseObservable?.add(()=>{if(inPicture())ask();})??null;
   }
   reveal(group,force=false){
     group.hiddenSamples=0;
@@ -182,6 +187,7 @@ export class VillageOcclusion {
   }
   dispose(){
     if(this.after)this.world.scene.onAfterRenderObservable.remove(this.after);
+    if(this.afterDraw)this.world.scene.onAfterDrawPhaseObservable.remove(this.afterDraw);
     if(this.lostObserver)this.engine.onContextLostObservable.remove(this.lostObserver);
     if(this.restoredObserver)this.engine.onContextRestoredObservable.remove(this.restoredObserver);
     const canDelete=!(this.world.gameplayV03&&this.engine._contextWasLost);

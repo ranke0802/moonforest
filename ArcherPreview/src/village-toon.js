@@ -1,4 +1,6 @@
 import {Color3,Constants,MaterialPluginBase} from '@babylonjs/core';
+import {LOOK_LIGHT_GLSL,LOOK_SAMPLERS,LOOK_UNIFORMS} from './v03/look/sky-glsl.js';
+import {lookPossible} from './v03/look/options.js';
 
 export const VILLAGE_DISTANCE_TONE=Object.freeze({startRatio:.45,endRatio:.80,minimumStart:18,farFactor:.62});
 export function villageDistanceFactor(distance,fogStart=65,fogEnd=80,enabled=true){
@@ -15,11 +17,15 @@ export function villageDistanceCoverage(distance,fogStart=65,fogEnd=80,enabled=t
 // Keep glTF's correct sRGB decoding and Babylon's shadow/instance support.
 // Replace the lighting result with painted color and three bright diffuse bands.
 export class VillageToonShade extends MaterialPluginBase {
-  constructor(material,lighting,{ground=false}={}){super(material,'MoonforestVillageToon',310,{MOONFOREST_VILLAGE_TOON:true,MOONFOREST_VILLAGE_GROUND_SHADE:ground},true,false);this.doNotSerialize=true;this.lighting=lighting;this._ground=ground;this.registerForExtraEvents=true;this._enable(true);}
+  constructor(material,lighting,{ground=false}={}){super(material,'MoonforestVillageToon',310,{MOONFOREST_VILLAGE_TOON:true,MOONFOREST_VILLAGE_GROUND_SHADE:ground,MOONFOREST_LOOK_LIGHT:!ground&&lookPossible(material.getScene().getEngine())},true,false);
+    // The new look of the land (v03/look, 0.4): houses, fences and tools stand in the same light, shade and air as ground and trees. Part of the program from the start, so that a switch never builds one.
+    this._look=!ground&&lookPossible(material.getScene().getEngine());this.doNotSerialize=true;this.lighting=lighting;this._ground=ground;this.registerForExtraEvents=true;this._enable(true);}
   getClassName(){return 'MoonforestVillageToonShade';}
-  getUniforms(){return {ubo:[{name:'villageSun',size:4,type:'vec4'},{name:'villageFarTone',size:4,type:'vec4'},{name:'villageFarClip',size:2,type:'vec2'},{name:'villageRemasterSun',size:4,type:'vec4'},{name:'villageRemasterShadow',size:4,type:'vec4'},{name:'villageRemasterFog',size:4,type:'vec4'},{name:'villageRockStyle',size:4,type:'vec4'},{name:'villageGroundContact',size:4,type:'vec4'},{name:'villageFireflyLight',size:4,type:'vec4'}],fragment:'uniform vec4 villageSun;uniform vec4 villageFarTone;uniform vec2 villageFarClip;uniform vec4 villageRemasterSun;uniform vec4 villageRemasterShadow;uniform vec4 villageRemasterFog;uniform vec4 villageRockStyle;uniform vec4 villageGroundContact;uniform vec4 villageFireflyLight;'};}
+  getSamplers(samplers){if(this._look)samplers.push(...LOOK_SAMPLERS);}
+  getUniforms(){return {...(this._look?{externalUniforms:[...LOOK_UNIFORMS]}:{}),ubo:[{name:'villageSun',size:4,type:'vec4'},{name:'villageFarTone',size:4,type:'vec4'},{name:'villageFarClip',size:2,type:'vec2'},{name:'villageRemasterSun',size:4,type:'vec4'},{name:'villageRemasterShadow',size:4,type:'vec4'},{name:'villageRemasterFog',size:4,type:'vec4'},{name:'villageRockStyle',size:4,type:'vec4'},{name:'villageGroundContact',size:4,type:'vec4'},{name:'villageFireflyLight',size:4,type:'vec4'}],fragment:'uniform vec4 villageSun;uniform vec4 villageFarTone;uniform vec2 villageFarClip;uniform vec4 villageRemasterSun;uniform vec4 villageRemasterShadow;uniform vec4 villageRemasterFog;uniform vec4 villageRockStyle;uniform vec4 villageGroundContact;uniform vec4 villageFireflyLight;'};}
   bindForSubMesh(buffer){const {direction,shadowsActive}=this.lighting;buffer.updateFloat4('villageSun',direction.x,direction.y,direction.z,shadowsActive?1:0);}
-  hardBindForSubMesh(buffer){
+  hardBindForSubMesh(buffer,_scene,_engine,subMesh){
+    if(this._look&&subMesh?.effect){const look=this.lighting.look;if(look)look.bind(subMesh.effect);else subMesh.effect.setFloat4('lkOut',0,0,0,0);}
     const scene=this._material.getScene(),p=VILLAGE_DISTANCE_TONE,paint=scene.metadata?.cavePaintLighting,rm=scene.metadata?.v03Remaster;
     const isCave=rm?.mapId==='witch-cave'||(paint&&!paint.disposed);
     const startRatio=rm?.active&&!isCave?0.35:p.startRatio;
@@ -46,7 +52,8 @@ export class VillageToonShade extends MaterialPluginBase {
       const isForest=rm.mapId==='monster-forest';
       const rockCool=isForest?Math.min(1,0.72+(rm.caveApproach??0)*0.28):0;
       const isOutdoorRock=!this._ground&&!isCave&&this._material.metadata?.outdoorRockTone===true?1:0;
-      buffer.updateFloat4('villageRockStyle',isOutdoorRock,rockCool,this._ground?1:0,rm.rainIntensity??0);
+      const wood=this._look&&!isCave&&this._material.metadata?.groundContactKind==='prop';   // fences, carts, casks, signposts: they have stood out in the weather
+      buffer.updateFloat4('villageRockStyle',isOutdoorRock,rockCool,this._ground?1:wood?.4:0,rm.rainIntensity??0);
       if(toLinear){
         const kind=this._material.metadata?.groundContactKind??(isOutdoorRock?'rock':null);
         const nightLift=Math.max(0,Math.min(1,rm.skyNight??0))*0.92;
@@ -82,7 +89,7 @@ export class VillageToonShade extends MaterialPluginBase {
     }
     if(type!=='fragment')return null;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS:`
+      CUSTOM_FRAGMENT_DEFINITIONS:`${this._look?LOOK_LIGHT_GLSL:''}
         varying float vVillageBaseH;
         float villageDistanceBayer2(vec2 p){return 2.0*mod(p.x+p.y,2.0)+mod(p.y,2.0);}`,
       CUSTOM_FRAGMENT_MAIN_BEGIN:`
@@ -144,7 +151,18 @@ export class VillageToonShade extends MaterialPluginBase {
         float formShade = smoothstep(-0.22, 0.35, villageFacing);
         float coolMix = min(villageShadow, mix(0.48, 1.0, formShade));
         vec3 rmShadowCol = mix(villageRemasterShadow.rgb, vec3(1.0), coolMix);
-        finalDiffuse = rmAlbedo * (rmBand + rmUp) * villageRemasterSun.rgb * rmShadowCol * baseAo;
+        finalDiffuse = rmAlbedo * (rmBand + rmUp) * villageRemasterSun.rgb * rmShadowCol * baseAo;${this._look?`
+        if (lkOut.x > 0.0) {
+          // Old wood out of doors is greyer than a new board, here more, there less.
+          if (villageRockStyle.z > 0.2 && villageRockStyle.z < 0.5) {
+            float lkOld = 0.20 + 0.34 * texture2D(lkTile, vPositionW.xz * 0.21 + vPositionW.y * 0.33).r;
+            rmAlbedo = mix(rmAlbedo, vec3(1.05, 1.0, 0.90) * dot(rmAlbedo, vec3(0.299, 0.587, 0.114)), lkOld) * (1.0 - 0.25 * lkOld);
+          }
+          // Down along the light to the land: the crowns that shade it there shade this point too.
+          vec3 lkFoot = vPositionW - lkToward.xyz * (vVillageBaseH / max(lkToward.y, 0.2));
+          float lkSeen = min(villageShadow, lkCrowns(lkFoot)) * lkClouds(lkFoot.xz);
+          finalDiffuse = rmAlbedo * (lkSun.rgb * lkBand(villageFacing) * lkSeen + lkSky(normalize(normalW)) * (1.0 + rmUp * 2.0)) * baseAo;
+        }`:''}
         if (villageGroundContact.w > 0.001) {
           // Gentle cool moonlight top-contour lift at night for silhouette readability without floating the base
           float nightRim = smoothstep(0.18, 0.88, normalW.y) * villageGroundContact.w * (1.0 - baseGrad);
@@ -154,14 +172,14 @@ export class VillageToonShade extends MaterialPluginBase {
           // 0-draw, 0-PointLight soft warm yellow-green firefly radiance (7.5m around player)
           float ffDist = length(vPositionW - villageFireflyLight.xyz);
           float ff = 1.0 - smoothstep(0.5, 7.5, ffDist);
-          finalDiffuse += rmAlbedo * vec3(0.29, 0.42, 0.17) * (ff * ff * villageFireflyLight.w);
+          finalDiffuse += rmAlbedo * ${this._look?'(lkOut.x > 0.0 ? vec3(0.060, 0.050, 0.088) : vec3(0.29, 0.42, 0.17))':'vec3(0.29, 0.42, 0.17)'} * (ff * ff * villageFireflyLight.w);
         }
       } else {
         finalDiffuse = surfaceAlbedo * villageBand * mix(0.76, 1.0, villageShadow);
       }
       if (villageFarTone.w > 0.5) {
         float villageFarBlend = smoothstep(villageFarTone.x, villageFarTone.y, villageCamDist);
-        if (villageRemasterSun.w > 0.01) {
+        ${this._look?'if (lkOut.x > 0.0) finalDiffuse = lkAir(finalDiffuse, vPositionW); else ':''}if (villageRemasterSun.w > 0.01) {
           finalDiffuse = mix(finalDiffuse, villageRemasterFog.rgb, villageFarBlend * villageRemasterFog.w);
         } else {
           finalDiffuse *= mix(1.0, villageFarTone.z, villageFarBlend);

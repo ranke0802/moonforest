@@ -1,6 +1,7 @@
-import {AbstractMesh,Color3,Material,MaterialPluginBase,StandardMaterial,SubMesh,VertexData} from '@babylonjs/core';
-import {VillageGroundDetail} from './village-ground.js';
+import {AbstractMesh,AssetContainer,Color3,Material,MaterialPluginBase,Mesh,StandardMaterial,SubMesh,VertexData} from '@babylonjs/core';
+import {PLAIN_GROUND,VillageGroundDetail} from './village-ground.js';
 import {VillageGroundShade} from './village-toon.js';
+import {landIsNew} from './v03/look/sky-old.js';
 
 // StandardMaterial's floor lighting operates on gamma-encoded diffuse samples.
 // A glTF albedo may already use hardware sRGB decoding. Undo only that input
@@ -19,6 +20,13 @@ class OutskirtsGroundColorInput extends MaterialPluginBase {
 }
 
 export function isVillagePlainsOutskirtsGround(config){return config?.surfaceStyle==='outskirts-ground';}
+
+// 0.4, where the new look of the land is worn (v03/look): this piece comes without its file (1.3 MB, 5.9 MB on the graphics chip). Its net is that of v03/village-plains-vista.js anyhow, and the new ground
+// paints it together with the village's. Given back: a container as the loader makes one, with one empty triangle in it that weaveGround() fills.
+export function bareVista(scene){
+ const container=new AssetContainer(scene),mesh=new Mesh('village-plains-outskirts-ground',scene),data=new VertexData();data.positions=[0,0,0,0,0,0,0,0,0];data.normals=[0,1,0,0,1,0,0,1,0];data.uvs=[0,0,0,0,0,0];data.indices=[0,1,2];data.applyToMesh(mesh);
+ mesh.material=new StandardMaterial('village-plains-outskirts-ground',scene);container.meshes.push(mesh);container.materials.push(mesh.material);container.removeAllFromScene();return container;
+}
 
 // Call after applyVillageGround succeeds and immediately after the container
 // loads, before toon/lighting/shader preparation. No fetch, observer or texture
@@ -45,10 +53,11 @@ export function stripFloor(ground,cuts=FLOOR_CUTS){
 }
 export function applyVillagePlainsOutskirtsGround(world,container,{config,net=null}={}){
  if(!isVillagePlainsOutskirtsGround(config))return false;
- const detail=world.floorMaterial?.pluginManager?.getPlugin('MoonforestGroundDetail')?.texture;
- if(!detail||!world.lighting)throw new Error('대평원 외경 지면보다 마을 바닥 재질을 먼저 준비해야 합니다.');
+ // The new ground stands for it (look/ground-part.js): until then one plain colour, no picture and no detail.
+ const bare=landIsNew(world)&&world.groundProfile?.colorSize===0,detail=bare?null:world.floorMaterial?.pluginManager?.getPlugin('MoonforestGroundDetail')?.texture;
+ if(!bare&&!detail||!world.lighting)throw new Error('대평원 외경 지면보다 마을 바닥 재질을 먼저 준비해야 합니다.');
  const meshes=container.meshes.filter(mesh=>mesh.getTotalVertices?.()>0),colors=new Map();
- for(const mesh of meshes){const original=mesh.material,color=original?.albedoTexture??original?.diffuseTexture;if(!color)throw new Error('대평원 외경 지면의 원본 색 텍스처가 없습니다.');colors.set(original,color);}
+ for(const mesh of meshes){const original=mesh.material,color=original?.albedoTexture??original?.diffuseTexture;if(!color&&!bare)throw new Error('대평원 외경 지면의 원본 색 텍스처가 없습니다.');colors.set(original,color);}
  const replacements=new Map();
  for(const mesh of meshes){
   const original=mesh.material,color=colors.get(original);let material=replacements.get(original);
@@ -56,15 +65,14 @@ export function applyVillagePlainsOutskirtsGround(world,container,{config,net=nu
    if(original.metadata?.villageOutskirtsGround&&original.getClassName()==='StandardMaterial')material=original;
    else{
     material=new StandardMaterial(`${original.name}-outskirts-floor`,world.scene);container.materials.push(material);
-    material.diffuseTexture=color;material.diffuseColor=new Color3(.89,.90,.86);material.specularColor=Color3.Black();
+    if(bare)material.diffuseColor=new Color3(...PLAIN_GROUND);else{material.diffuseTexture=color;material.diffuseColor=new Color3(.89,.90,.86);}material.specularColor=Color3.Black();
     material.ambientColor=world.floorMaterial.ambientColor?.clone()??Color3.Black();material.emissiveColor=Color3.Black();
     material.alpha=1;material.transparencyMode=Material.MATERIAL_OPAQUE;material.useAlphaFromDiffuseTexture=false;
     material.backFaceCulling=world.floorMaterial.backFaceCulling;material.fogEnabled=world.floorMaterial.fogEnabled;
     material.metadata={...original.metadata,villageOutskirtsGround:true,villageNoOutline:true,villageNoShadowCaster:true};
-    new OutskirtsGroundColorInput(material,color);new VillageGroundDetail(material,detail);new VillageGroundShade(material,world.lighting);
+    if(!bare){new OutskirtsGroundColorInput(material,color);new VillageGroundDetail(material,detail);new VillageGroundShade(material,world.lighting);}
    }
-   material.pluginManager.getPlugin('MoonforestGroundDetail').texture=detail;
-   material.pluginManager.getPlugin('MoonforestVillageToon').lighting=world.lighting;
+   if(!bare){material.pluginManager.getPlugin('MoonforestGroundDetail').texture=detail;material.pluginManager.getPlugin('MoonforestVillageToon').lighting=world.lighting;}
    replacements.set(original,material);
   }
   mesh.material=material;mesh.metadata={...mesh.metadata,villageOutskirtsGround:true,villageNoOutline:true,villageNoShadowCaster:true};

@@ -10,6 +10,10 @@ import {sceneryPrefetchPaths} from './texture-replacements.js';
 import {startupFileSizes} from './startup-file-sizes.js';
 import {modelByteProgress} from './v03/model-byte-progress.js';
 import {PLAYER_2K_KTX2} from './player-texture-profile.js';
+import {landIsNew} from './v03/look/sky-old.js';
+
+// The picture of the old ground: not asked for where the new look of the land paints it (0.4, village-ground.js).
+const NO_GROUND=Object.freeze({resources:Object.freeze([])}),oldGround=(world,read)=>landIsNew(world)?NO_GROUND:read(world.groundManifest??'village-ground');
 
 async function prepareDownloads(world,base,sizes,resources,plan,onProgress,onStream,context){
   const {lifetime,check}=context;check();const scene=world.scene;
@@ -80,7 +84,7 @@ export async function prepareMapResources(world,base,onProgress,onStream,options
   return resourceSetup(world,async context=>{
   const {lifetime,check,timeoutMs,timers}=context;
   const read=name=>readMapManifest(new URL(name+'.json',base),{timeoutMs,timers,signal:lifetime.signal});
-  const [village,sizes,ground,resident]=await lifetime.run(()=>Promise.all([prepareVillageStart(world,{lifetime,timeoutMs,timers}).then(value=>{context.prepared=value;return value;}),read('resource-index').then(value=>{if(value?.revision)setManifestCacheRevision(value.revision);return value;}),read(world.groundManifest),world.cave?read('elena'):null,world.cave?prepareCaveCameraField():null]));check();
+  const [village,sizes,ground,resident]=await lifetime.run(()=>Promise.all([prepareVillageStart(world,{lifetime,timeoutMs,timers}).then(value=>{context.prepared=value;return value;}),read('resource-index').then(value=>{if(value?.revision)setManifestCacheRevision(value.revision);return value;}),oldGround(world,read),world.cave?read('elena'):null,world.cave?prepareCaveCameraField():null]));check();
   // The manifest/setup wait is bounded. Do not impose a total 45s ceiling on
   // a healthy large 8K download that continues making byte progress.
   lifetime.finishDeadline();
@@ -100,7 +104,7 @@ export async function prepareStartupResources(world,playerUrl,onProgress,onStrea
   const sizes=await lifetime.run(()=>read('resource-index'));check();
   if(sizes?.revision)setManifestCacheRevision(sizes.revision);
   const [player,village,ground,sky,environment,ktx,meshopt,resident]=await lifetime.run(()=>Promise.all([
-    read(playerName),prepareVillageStart(world,{lifetime,timeoutMs,timers}).then(value=>{context.prepared=value;return value;}),read(world.groundManifest??'village-ground'),read('sky'),read('environment'),read('ktx2-decoder'),read('meshopt-decoder'),world.cave?read('elena'):null,world.cave?prepareCaveCameraField():null]));check();lifetime.finishDeadline();
+    read(playerName),prepareVillageStart(world,{lifetime,timeoutMs,timers}).then(value=>{context.prepared=value;return value;}),oldGround(world,read),read('sky'),read('environment'),read('ktx2-decoder'),read('meshopt-decoder'),world.cave?read('elena'):null,world.cave?prepareCaveCameraField():null]));check();lifetime.finishDeadline();
   // Configure the same decoder the GLTF loader uses before choosing which colour to
   // cache. The manifest is already in this document's cache. Workers are still lazy.
   if(world.gameplayV03){
