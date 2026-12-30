@@ -54,7 +54,7 @@ export default function make(stage,set){
    time+=dt;const e=her(),name=stage.cam;if(!e)return;if(winter&&!trail&&traces===null)lay();
    if(spring>=0){
     // a dozen times a second: the shadows cost
-    const was=spring;spring+=dt;const n=Math.floor(Math.min(THAW.lasts,spring)*12);if(n!==shown){shown=n;const k=ease(Math.min(1,spring/THAW.lasts));stage.api.world?.v03Remaster?.setHour?.(lerp(THAW.hours[0],THAW.hours[1],k));}
+    const was=spring;spring+=dt;const n=spring>=THAW.lasts?THAW.lasts*12+1:Math.floor(spring*12);/* once more at the end: it comes to rest at the hour it was given */if(n!==shown){shown=n;const k=ease(Math.min(1,spring/THAW.lasts));stage.api.world?.v03Remaster?.setHour?.(lerp(THAW.hours[0],THAW.hours[1],k));}
     if(was<THAW.steps&&spring>=THAW.steps){trail?.clear();trail=null;winter=false;}
     if(was<THAW.walks&&spring>=THAW.walks&&name==='say'){gone=0;extra=GAIT.most*2;wants=GAIT.pace*.92;}
    }

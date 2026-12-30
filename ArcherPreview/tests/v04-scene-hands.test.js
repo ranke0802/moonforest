@@ -70,7 +70,8 @@ for(const [name,cue] of [
 // the other hand, her elbows are bent and her arms low, and he leaves her an arm at rest. From the first frame of the shot (filmed 2026-12-23: her hands came up through his forearm then).
 const told=(id,text)=>{const lines=elenaJournal('ko').DIALOGUES[id],at=lines.findIndex(line=>line.text?.includes(text));assert.ok(at>0,id+' '+text);return {cues:lines.slice(0,at+1).map(line=>line.cue)};};
 for(const [name,{cues},wide] of [['kneeling at his side (E22)',told('c2-meet','보랏빛 끈')],['on the tower (E27)',told('c2-moon','저번에도'),true],['on their feet (E30)',told('c2-water','한 번 더 돌려')]])test('she ties the ribbon, '+name+': the ends in her fingers, her fingers in nothing',async t=>{
- const s=await scene(t),e=s.bodies.get('elena'),j=s.bodies.get('joachim'),first=cues.findIndex(cue=>cue?.set);await Promise.all([s.director.open(cues[first]),wait(0)]);assert.ok(s.director.active);s.frames(20);
+ // The picture she ties it in: the last one the scene goes over to before it (c2-water begins at the apothecary's pot since 2026-12-30).
+ const s=await scene(t),e=s.bodies.get('elena'),j=s.bodies.get('joachim');let first=-1,set=null;for(const [i,cue] of cues.entries())if(cue?.set&&cue.set!==set){set=cue.set;first=i;}await Promise.all([s.director.open(cues[first]),wait(0)]);assert.ok(s.director.active);s.frames(20);
  for(const cue of cues.slice(first+1,-1))if(cue&&!cue.fade){s.director.line({cue});s.frames(16);}else if(cue){s.director.cue(cue,true);s.frames(16);}
  const meter=meterOf(e.record.encounter.asset,HINGES[e.spec.id]);s.director.line({cue:cues.at(-1)});const his=j.rig.joint('LeftForeArm').node;let seen=0,low=180,high=0,deep=0;
  for(let time=0;time<5.6;){

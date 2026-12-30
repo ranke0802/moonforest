@@ -1,15 +1,15 @@
 // Made by scripts/cast-rig/rika-new/make.sh, not by hand: what lies in public/assets/rika-r1/ and what each file is called in the code (files.js).
 export default Object.freeze({
- "revision": "388d490e7d70",
+ "revision": "f9dd63f016ff",
  "folder": "assets/rika-r1/",
  "files": {
   "rika.glb": {
-   "file": "rika-82ebbbe2.glb",
-   "bytes": 4911008
+   "file": "rika-180fa7f6.glb",
+   "bytes": 5107428
   },
   "moves.json": {
-   "file": "moves-a519b60a.json",
-   "bytes": 164382,
+   "file": "moves-998cf6eb.json",
+   "bytes": 58786,
    "text": true
   },
   "face-line.json": {
@@ -18,12 +18,12 @@ export default Object.freeze({
    "text": true
   },
   "faces.ktx2": {
-   "file": "faces-ef6ca53a.ktx2",
-   "bytes": 791408
+   "file": "faces-9965ac40.ktx2",
+   "bytes": 1184010
   },
   "faces.json": {
-   "file": "faces-22962f7e.json",
-   "bytes": 122846,
+   "file": "faces-7e3c11e9.json",
+   "bytes": 122027,
    "text": true
   },
   "cape.webp": {
@@ -31,9 +31,13 @@ export default Object.freeze({
    "bytes": 26506
   },
   "fur-cape.bin": {
-   "file": "fur-cape-541310e0.bin",
-   "bytes": 63792,
+   "file": "fur-cape-73e46bbf.bin",
+   "bytes": 28369,
    "raw": true
+  },
+  "sheath.glb": {
+   "file": "sheath-fe99aa51.glb",
+   "bytes": 148592
   }
  },
  "meta": {

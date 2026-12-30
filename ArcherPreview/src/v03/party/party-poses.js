@@ -238,7 +238,7 @@ export function createActorPose(root,{nodes=null,height=1.7,sole=.095,kept=true,
    let wantTrunk=null,hasYaw=chestOf(trunk,busy),hasNod=0;const seeing=!!(look&&head&&neck&&sees&&!now?.asleep);
    if(head&&neck&&sees&&(seeing||met>0)){
     head.computeWorldMatrix(!kept);sees.at(seat);sees.way(nowWay);hasYaw=wrap(Math.atan2(nowWay.x,nowWay.z)-facing);hasNod=-Math.asin(clamp(nowWay.y,-1,1));
-    if(seeing){aims.head=head.absolutePosition;aims.neck=neck.absolutePosition;aims.to=look;aimFace(aimed,aims);const most=busy?HEAD.busy:HEAD.yaw;wantYaw=clamp(wrap(aimed.yaw-facing),-most,most);wantPitch=clamp(aimed.nod,-HEAD.up,HEAD.down);if(busy){const p=head.absolutePosition;const to=toward??look;wantTrunk=clamp(wrap(Math.atan2(to.x-p.x,to.z-p.z)-facing),-most,most);}}
+    if(seeing){aims.head=head.absolutePosition;aims.neck=neck.absolutePosition;aims.to=look;aimFace(aimed,aims);const most=busy?HEAD.busy:HEAD.yaw;wantYaw=clamp(wrap(aimed.yaw-facing),-most,most);wantPitch=clamp(aimed.nod,-HEAD.up,HEAD.down);if(busy){const p=head.absolutePosition;const to=toward??look;wantTrunk=now.trunk===false/* only neck and head: the hands were fitted from the shoulders as they are (act4b.js holdsHand) */?0:clamp(wrap(Math.atan2(to.x-p.x,to.z-p.z)-facing),-most,most);}}
    }
    if(now?.asleep){wantYaw=0;wantPitch=0;}
    const rate=1-Math.exp(-dt*5.2);yaw+=(wantYaw-yaw)*rate;pitch+=(wantPitch-pitch)*rate;trunk+=((wantTrunk??wantYaw)-trunk)*rate;met+=((seeing?1:0)-met)*rate;if(!seeing&&met<.004)met=0;

@@ -27,6 +27,7 @@ import {createFooting} from './footing.js';
 import {createCloak} from './cloak.js';
 import {WET_CAPE} from '../look/wet-cape.js';
 import {createSheathStraps} from './page/src/sheath-straps.js';
+import {createSlimSheath} from './sheath.js';
 
 export const RIKA_HEIGHT=HEIGHT.rika;
 // seconds in which a pose of her own goes over into one that a scene gives, and back
@@ -42,8 +43,9 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
  const dress=meshes=>{const skins=meshes.filter(m=>m.skeleton&&!isInk(m)&&m.getTotalVertices?.()>0);for(const m of skins)m.metadata={...m.metadata,moonforestPlayerFlash:true};if(camera)applyPlayerDetail({meshes:skins},camera,{v03Sharpen:true});};
  const place={scene,shadows:world.shadows,lighting:{registerMeshes(meshes){world.lighting?.registerMeshes?.(meshes);dress(meshes);}}};
  const rika=await alone(async()=>{try{return gone()?null:await addRika(place);}finally{OWN.skirt=OWN.noRoom=null;}});if(!rika)return null;
- const {record,root,rig}=rika,asset=record.encounter.asset,grow=RIKA_HEIGHT/WARRIOR_HEIGHT;let puppet;
- try{await wearFace({scene,record,root});if(gone())throw new Error('new Rika: the map has gone');puppet=createPuppet({scene,container,actor,carrier,grow});}catch(error){throwAway();if(gone())return null;throw error;}
+ const {record,root,rig}=rika,asset=record.encounter.asset,grow=RIKA_HEIGHT/WARRIOR_HEIGHT;let puppet,sheath=null;
+ try{const [living]=await Promise.all([wearFace({scene,record,root,along:[rika.line?.mesh]}),createSlimSheath({scene,lighting:world.lighting,shadows:world.shadows,camera,signal}).then(made=>{sheath=made;},error=>console.warn('[new Rika] her sheath',error))]);rika.battle=living?.battle??null;/* what a fight does to her face: page/src/cast.js alive() */
+  if(gone())throw new Error('new Rika: the map has gone');puppet=createPuppet({scene,container,actor,carrier,grow});}catch(error){throwAway();if(gone())return null;throw error;}
  quickMatrices([root,...asset.rootNodes??[],...asset.transformNodes]);rig.body=asset.transformNodes.body=puppet.body;const release=createRelease({nodes:puppet.nodes,sword:sword??{rotationQuaternion:new Quaternion(),position:new Vector3(),markAsDirty(){},computeWorldMatrix(){}}});
  const lining=rika.fit?.lining??null,veil=rika.bust?.veil??null,lighter=lightenCast(world,record,RIKA_HEIGHT,{key:'rika-new'}),extra=[lining?.mesh,lining?.panel,rika.line?.mesh,record.living?.lids?.mesh,...veil?.meshes??[]].filter(Boolean),meshes=[...asset.meshes.filter(m=>m.getTotalVertices?.()>0),...extra.filter(m=>!asset.meshes.includes(m))],skins=asset.meshes.filter(m=>m.skeleton&&!isInk(m)&&m.getTotalVertices?.()>0);
  // ---- the old skin is not drawn, the old skeleton is not brought to the graphics card for it
@@ -63,7 +65,7 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
  function marks(){const {sword:a,anchor:b,harness:c}=puppet.body;if(a===carried[0]&&b===carried[1]&&c===carried[2])return;carried[0]=a;carried[1]=b;carried[2]=c;mark(a);mark(b);mark(c);for(const s of shields)mark(s);}
  function unmark(){for(const [mesh,was] of marked)if(!mesh.isDisposed()&&mesh.metadata?.hangsOn===hers){const {hangsOn,...rest}=mesh.metadata;void hangsOn;mesh.metadata=was?{...rest,hangsOn:was}:rest;}marked.clear();}
  // everything that is drawn of her; made anew only when something of it is put on or taken off
- let drawn=meshes,had=0;function all(){const list=cloak?.meshes??NONE,belt=straps?.mesh??null,mark0=list.length*4+(belt?2:0)+(list[0]?.uniqueId??0)*64;if(mark0!==had){had=mark0;drawn=[...meshes,...list,...belt?[belt,...belt.getChildMeshes(true)]:NONE];for(const m of list)mark(m);mark(belt);}return drawn;}
+ let drawn=meshes,had=0;function all(){const list=cloak?.meshes??NONE,belt=straps?.mesh??null,slim=sheath?.meshes??NONE,mark0=list.length*4+(belt?2:0)+((list[0]?.uniqueId??0)+(slim[0]?.uniqueId??0)*4096)*64;if(mark0!==had){had=mark0;drawn=[...meshes,...list,...belt?[belt,...belt.getChildMeshes(true)]:NONE,...slim];for(const m of list)mark(m);mark(belt);for(const m of slim)mark(m);}return drawn;}
  // ---- a pose that comes from somebody else grows out of the last one (seen: she was in the picture before this one; posed: her joints have a pose, hidden or not)
  const memory=createPoseMemory(rig),lap={hold:0,lap:0};let plain=null,fade=0,seen=false,posed=false,look=null,first=true,disposed=false,state=null;
  const own=rika.motions.list;
@@ -87,26 +89,26 @@ export async function createNewRika({world,scene=world.scene,container,actor,car
  function change(){for(let i=0,o=0;i<bones.length;i++,o+=10){const n=bones[i],{position:p,rotationQuaternion:q,scaling:s}=n,x=p.x,y=p.y,z=p.z,a=q.x,b=q.y,c=q.z,d=q.w,e=s.x,f=s.y,g=s.z,D=drawnAs;
   if(x===D[o]&&y===D[o+1]&&z===D[o+2]&&a===D[o+3]&&b===D[o+4]&&c===D[o+5]&&d===D[o+6]&&e===D[o+7]&&f===D[o+8]&&g===D[o+9])continue;
   p.copyFromFloats(D[o],D[o+1],D[o+2]);q.copyFromFloats(D[o+3],D[o+4],D[o+5],D[o+6]);s.copyFromFloats(D[o+7],D[o+8],D[o+9]);n.markAsDirty();D[o]=x;D[o+1]=y;D[o+2]=z;D[o+3]=a;D[o+4]=b;D[o+5]=c;D[o+6]=d;D[o+7]=e;D[o+8]=f;D[o+9]=g;}}
- const PLAIN=Object.freeze({plain:true}),nothing={state:'',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},guard:null,wasGuard:null,guardT:9,strikeT:null,ring:false,tap:false,attackT:null,drawing:null,drawT:0,inSheath:true,hilt:null,mouth:null,holds:[false,false],yaw:0,result:null,scene:true},NOBODY=[false,false];
- function throwAway(){for(const m of asset.meshes)try{world.shadows?.removeShadowCaster?.(m,false);}catch{/* it was none */}rika.cape?.dispose?.();rika.straps?.dispose();rika.bust?.veil?.dispose();rika.line?.dispose();record.living?.dispose();record.cloth?.dispose();rika.fit?.lining?.dispose?.();asset.dispose();root.dispose();}
- const bare=n=>{const s=scabbard?.()??null;puppet.carry({sword,anchor:s?.scabbardAnchor??null,harness:s?.beltHarnessMesh??null,shields});marks();return n;};
+ const PLAIN=Object.freeze({plain:true}),nothing={state:'',moving:false,sprinting:false,speed:0,back:false,strolls:false,airborne:false,jump:null,plunge:false,landed:9,rollT:null,rollWay:{x:0,z:1},guard:null,wasGuard:null,guardT:9,strikeT:null,ring:false,tap:false,attackT:null,drawing:null,drawT:0,inSheath:true,hilt:null,mouth:null,holds:[false,false],yaw:0,result:null,plain:true,scene:true,struck:null,caught:null,fight:false},NOBODY=[false,false];
+ function throwAway(){for(const m of asset.meshes)try{world.shadows?.removeShadowCaster?.(m,false);}catch{/* it was none */}rika.cape?.dispose?.();rika.straps?.dispose();sheath?.dispose();rika.bust?.veil?.dispose();rika.line?.dispose();record.living?.dispose();record.cloth?.dispose();rika.fit?.lining?.dispose?.();asset.dispose();root.dispose();}
+ const bare=n=>{const s=scabbard?.()??null;puppet.carry({sword,anchor:s?.scabbardAnchor??null,harness:s?.beltHarnessMesh??null,shields});sheath?.hang(puppet.body.anchor);marks();return n;};
  const api={
-  rika,record,root,rig,puppet,get meshes(){return all();},release,footing,cloak,straps,height:RIKA_HEIGHT,scale:rika.scale,ready:Promise.resolve(true),old,
+  rika,record,root,rig,puppet,get meshes(){return all();},release,footing,cloak,straps,sheath,height:RIKA_HEIGHT,scale:rika.scale,ready:Promise.resolve(true),old,
   joint:name=>rika.joint(name),get worn(){return worn;},get shown(){return root.isEnabled();},get plain(){return !!plain;},
   // in the picture or not (she is hidden, somebody else is played); the old skin stays hidden as long as this body is worn
   show(on){if(on===shown)return;shown=on;root.setEnabled(on);cloak?.show(on);if(!on)seen=false;},
   // this body, or the old one again
-  wear(on){if(on===worn)return;if(!on)api.leave();worn=on;if(on){hideOld();container.rikaNew=api;}else{unmark();carried.fill(null);if(container.rikaNew===api)delete container.rikaNew;showOld();api.show(false);}},
+  wear(on){if(on===worn)return;if(!on)api.leave();worn=on;if(on){hideOld();container.rikaNew=api;}else{sheath?.letGo();unmark();carried.fill(null);if(container.rikaNew===api)delete container.rikaNew;showOld();api.show(false);}},
   hideOld,
   /** Her lids and her mouth, as hero-blink.js has them for the old one. */
   face:()=>heroFace(()=>worn&&!disposed?record.living:null),
   // The pose of the old skeleton onto the copy, and what she carries with it. frame.js does its part between begin() and finish().
-  begin(ground=null,settle=true){hideOld();flash();bare();puppet.body.run=run?.()??null;puppet.copy(ground);puppet.wear();if(settle)puppet.settle();},
+  begin(ground=null,settle=true){hideOld();flash();bare();puppet.body.run=run?.()??null;puppet.copy(ground);puppet.wear();sheath?.size();rika.hangSheath();/* where it lay on her in the picture before, for all that asks for it from here on */if(settle)puppet.settle();},
   finish(dt,next=PLAIN){
    state=next;const quiet=!!next.plain;if(plain!==null&&quiet!==plain&&seen){memory.store();fade=FADE;if(quiet){for(const m of own)if(m.name!=='adapt')m.rest?.();}}
    plain=quiet;for(const m of own)if(m.name!=='adapt')m.off=quiet;look=next.look??null;looks=!quiet&&next.looks===true;const holds=next.holds??NOBODY;
    if(rika.fit){const s=quiet?next.skirt:null,k=dt>0?1-Math.exp(-dt*12):s?1:0;if(quiet||lap.hold>0||lap.lap>0){for(const n of ['hold','lap']){lap[n]+=((s?.[n]??0)-lap[n])*k;if(lap[n]<.002)lap[n]=0;}rika.fit.hold=lap.hold;rika.fit.lap=lap.lap;}}
-   if(quiet){nothing.holds=holds;nothing.yaw=next.now?.yaw??0;nothing.inSheath=next.now?.inSheath??true;nothing.hilt=next.now?.hilt??null;nothing.mouth=next.now?.mouth??null;}rika.now=quiet?nothing:next.now;
+   if(quiet){nothing.holds=holds;nothing.yaw=next.now?.yaw??0;nothing.inSheath=next.now?.inSheath??true;nothing.hilt=next.now?.hilt??null;nothing.mouth=next.now?.mouth??null;nothing.scene=next.now?.scene??true;nothing.struck=next.now?.struck??null;nothing.caught=next.now?.caught??null;nothing.fight=next.now?.fight??false;}rika.now=quiet?nothing:next.now;
    rika.take(dt,puppet.asset,puppet.body.saddle,{hands:next.hands??true,grip:!!next.grip,holds,carry:quiet?null:next.carry??null});
    if(sword)rika.grasp(dt,sword,next.on??holds);else{straps?.update(dt);cloak?.update(dt);}seen=posed=true;state=null;
   },

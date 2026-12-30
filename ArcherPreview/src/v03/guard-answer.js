@@ -49,5 +49,12 @@ export function keyedGuard(x,y,line){
  return Math.abs(x)>=k&&x*v[0]>0&&(Math.abs(y)<k||y*v[1]>0)?LINE_GUARD[line]:'';
 }
 
+// J held: which of the eight guards on the ring the movement keys point at, one key straight, two keys the slant between them. '' for none.
+const KEY_RING=Object.freeze(['vom_tag','ochs_right','zwerch_right','pflug_right','alber','pflug_left','zwerch_left','ochs_left']);
+export function keyRingGuard(x,y){if(Math.abs(x)<.3&&Math.abs(y)<.3)return '';return KEY_RING[(Math.round(Math.atan2(x,y)/(Math.PI/4))+8)%8];}
+// One of two keys has been let go: `held` is a slant and what is asked for now lies right beside it, or nothing is asked for any more.
+export const KEY_SLACK_MS=70;
+export function slantLetGo(held,x,y){const at=KEY_RING.indexOf(held);if(at<0||at%2===0)return false;const now=KEY_RING.indexOf(keyRingGuard(x,y));return now<0||now%2===0&&((now-at+8)%8===1||(at-now+8)%8===1);}
+
 // The arrow head on the button (blade-band.js): from the guard held now to the lit one. '' when there is nowhere to go.
 export const answerArrow=(from,to,kind)=>bandHead(GUARDS[from],GUARDS[to],kind);

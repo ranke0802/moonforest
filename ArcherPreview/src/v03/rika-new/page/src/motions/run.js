@@ -46,9 +46,9 @@ export const FORM={
  // sword in the right hand: arm low beside her and hardly swinging, the hand tipped so that the point goes ahead and a little down
  blade:{swing:-28*D,by:8*D,fold:52*D,out:34*D,inward:-12*D,tip:19*D,yaw:-5*D,grip:[-.373,-.362,.570,.636],off:[-.019,.067,.013],along:.356},
  // the sheath in a run: rolled about itself (the guard's lower end stands off the skirt), and pushed out by the left thigh when it comes up
- sheath:{roll:14*D,out:[.008,.040],at:.0,half:.25},
+ sheath:{roll:0,out:[0,0],at:.0,half:.25},// (sheath-rest.js sees to both now)
  // 'hold': the left hand from outside round the sheath behind its mouth, thumb to the guard, elbow back
- hold:{back:.072,over:.80,off:.80,pole:[.36,-.05,-1],curl:[.36,.62,.15]}};
+ hold:{back:.072,over:.80,off:.35,pole:[.36,-.05,-1],curl:[.56,.70,.15]}};
 const wrap01=x=>x-Math.round(x),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),V=(x=0,y=0,z=0)=>new Vector3(x,y,z),inv=q=>Quaternion.Inverse(q),ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 
 export function create({kit,rig}){

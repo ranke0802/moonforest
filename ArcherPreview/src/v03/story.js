@@ -47,6 +47,8 @@ import {ridingLabels} from './riding-locale.js';
 import {BASICS} from './chapter-progress.js';
 import {createTalkRoom} from './talk-room.js';
 import {createTalkShots} from './talk-shots.js';
+import {thingsOf} from './lens-things.js';
+import {SCENE,omenPlace,openingLens} from './opening-lens.js';
 import {speakingMs} from './typewriter.js';
 import {createHeroBlink} from './hero-blink.js';
 import {createSeasonTint} from './season-tint.js';
@@ -63,10 +65,13 @@ import {createOmen} from './omen.js';
 import {createSceneSkip} from './scene-skip.js';
 import {createSceneryItems} from './scenery-items.js';
 import {createRainShelter} from './rain-shelter.js';
+import {fastSwitch} from '../fast-switch.js';
 
 // Whoever is seen in a talk has his eyes 15 to 22 cm under the top the camera reckons with (talk-shots.js TALK.drop, eye), which puts them 68 to 73 % up the picture. Rika's
 // are at 1.38 m, under a great deal of hair: reckoned as somebody of 1.70 hers were at 60 % in every picture of her (user 2026-12-28: "다른 캐릭터들에 비해 너무 아래를 잡는거 같음").
 const RIKA_FACE=1.54;
+// Ten times a second instead of every picture: what only asks (ASKS, below).
+const askings={every:0,rest:0};let asks=fastSwitch('asks',value=>{asks=value;},askings);
 const TALK_RANGE=2.7,TALK_RANGE_SQ=TALK_RANGE*TALK_RANGE;
 // Village north gate (village-works.js VILLAGE_GATE; Jeffrey inside it at x=-2.4, z=51.5):
 // when M01/jeffrey is active, walking past Jeffrey through the gate triggers his greeting automatically.
@@ -176,7 +181,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   try{if(next===2)save.journey.setItem(elenaPhaseKey,'2');else save.journey.removeItem(elenaPhaseKey);}catch{/* kept in memory */}
  }
  // onLine: the entrance cut of Elena's fight takes a shot per line (elena-fight.js line).
- const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood,told?.stage?.idOf?.(said.cue?.by));gather?.line(index,said.who);if(index===1&&comer)withTalk();shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},running:()=>told?.stage?.showing!==false,onBefore:before=>{const stage=told?.stage;if(!stage?.active)return false;stage.line({cue:before});return true;},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
+ const dialogue=createDialogue({doc,portraitFor,faceFor:key=>PORTRAITS[key]??null,faces:false,onLine:(index,said,total)=>{speaks(said.who,said.text,said.mood,told?.stage?.idOf?.(said.cue?.by));gather?.line(index,said.who);if(index===1&&comer)withTalk();shots?.line(said.who,index,total,said.shot??null);elenaFight?.line(index,said);told?.stage?.line(said,index===0&&told.opened);if(said?.cue)told?.party?.mood?.(said.cue);},running:()=>told?.stage?.showing!==false,onBefore:before=>{const stage=told?.stage;if(!stage?.active)return false;stage.line({cue:before});return ()=>!stage.covered;},onOpenMeasure:ms=>api.world?.frameDiagnostics?.set?.('dialogueOpenMs',ms)});
  // Warm the art cache through dialogue.warm() so decodedArts stays populated before the first line.
  const hud=createPlayHud({doc,onInteract:()=>interact(),onQuestPage:id=>selectPage(id)});
  // "Skip" on a wagon scene that was watched to its end before: the opening below, and told scenes whose step says so (QUESTS skip).
@@ -266,7 +271,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  const cast=[];let mapId=null,near=null,started=false,talking=false,disposed=false,sparringTold=false,life=0; // life: one per start(), so a scene left at the title does not come back into the next
  const gather=createGather({api,cast,log:{step:()=>log.step()},stroll:member=>{if(api.world)stroll(member.npc,member.visual,api.world);},
   // The two of chapter 2, the horse and the wagon, as the camera of a talk has them (below).
-  mate:()=>withHer(),stand:spot=>told?.party?.beside?.(spot)??false,played:()=>told?.party?.active??null,solid:()=>solids(),heroHeight:()=>told?.party?.body?.(told.party.active)?.height??1.7});
+  mate:()=>withHer(),stand:spot=>told?.party?.beside?.(spot)??false,played:()=>told?.party?.active??null,solid:()=>solids(),things:(x,z)=>thingsOf(api.world,x,z),heroHeight:()=>told?.party?.body?.(told.party.active)?.height??1.7});
  // They get out of the rain (rain-shelter.js), as long as nobody else has them and no scene is told.
  const shelter=createRainShelter({api,cast,home:npc=>findFreeSpot(api.world?.navigation,npc),stroll:member=>{if(api.world)stroll(member.npc,member.visual,api.world);},others:(member,list,n,room)=>othersOf(member,list,n,room),asked:id=>log.isTarget(id)||errandMarks.has(id),
   taken:member=>{
@@ -280,7 +285,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // What stands there and is no part of the map's paths: the horse, and the wagon behind it. Two boxes, written again each time.
  const upright={x:0,z:0,yaw:0,wide:.95,back:2.1,ahead:2.1},solidRows=[],solids=()=>{const horse=horseThere();solidRows.length=0;if(!horse)return null;const yaw=horse.yaw;upright.x=horse.x-Math.sin(yaw)*3.55;upright.z=horse.z-Math.cos(yaw)*3.55;upright.yaw=yaw;solidRows.push(horse,upright);return solidRows;};
  const withHer=()=>{const id=told?.party?.companion?told.party.ally?.id:null;return id?{id,name:PLAYED[id],height:told.party.body?.(id)?.height??1.7}:null;};
- const shots=createTalkShots({api,people:bystanders,solid:solids,heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??api.getPlayer?.()?.metadata?.rikaNew?.face??RIKA_FACE,heroTop:()=>told?.party?.body?.(told.party.active)?.height??1.7,
+ const shots=createTalkShots({api,people:bystanders,solid:solids,things:(x,z)=>thingsOf(api.world,x,z),heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??api.getPlayer?.()?.metadata?.rikaNew?.face??RIKA_FACE,heroTop:()=>told?.party?.body?.(told.party.active)?.height??1.7,
   third:withHer,veil:(one,on)=>one.member?.visual.veil?.(on),stand:spot=>told?.party?.beside?.(spot)??false});
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
  const leaves=createSeasonTint();
@@ -439,7 +444,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // An objective names its key, "(F)": on a touch screen the button that does the same (content.WORDS touchF, touchTab).
  const byTouch=text=>touch&&content.WORDS?text.replace(/([(（])(F|Tab)([)）])/,(all,open,key,close)=>content.WORDS['touch'+key]?open+content.WORDS['touch'+key].replaceAll(' ','\u00a0')+close:all):text;
  function refresh(){
-  const quest=log.quest();
+  stirred();const quest=log.quest();
   hud.setAside(told?.summer?.offer()??null);
   if(quest)hud.setQuest(quest.title,told?.summer?.objective()??byTouch(log.objective(elenaFight.stepText(log.step()))));else hud.setQuest(t('hud.chapterNext'),content.CHAPTER_END_NOTE);
   syncOpenKinds();refreshErrands();syncClues();
@@ -462,6 +467,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   if(title)hud.guide(t('guide.tracking',{title}),{seconds:2.6});
  }
  function refreshErrands(){
+  stirred();
   if(questPage&&!errands.isActive(questPage)){questPage=null;storePage();}
   const pages=errands.accepted().map(errand=>{const step=errands.step(errand.id);return {id:errand.id,title:errand.title,step:waves.objective(errand.id)??depths.objective(errand.id)??errands.objective(errand.id,step?.type==='deliver'?api.itemCount?.(step.item)??0:null),special:!!errand.special};});
   hud.setQuestPages(pages,questPage);firstErrand=pages[0]?.id??null;
@@ -1068,7 +1074,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
    const glyph=dialogue.open||told?.stage?.active===true||bubble.member===member?null:markFor(member.npc.id,member.npc);
    if(glyph){
     markers?.set(member.npc.id,glyph,member.x,(api.world.terrain?.heightAt?.(member.x,member.z)??0)+2.55,member.z);
-    member.showingQuestMark=true;addMapMark(member.x,member.z,glyph);
+    member.showingQuestMark=true;member.questGlyph=glyph;addMapMark(member.x,member.z,glyph);
    }else if(member.showingQuestMark){
     markers?.set(member.npc.id,null);member.showingQuestMark=false;
    }
@@ -1153,15 +1159,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  function dropOmen(){omen?.dispose();omen=null;omenScene=null;}
  // Where she stands on the first road: beside a trunk at the edge of the trees, on the side the wolf comes from.
  function omenSpot(S,f,r){
-  let best=null,score=Infinity;
-  for(const row of api.world?.villageRenderRecords??NO_ROWS){
-   if(!/^tree-/.test(row.placement?.asset??'')||!row.root||row.root.isDisposed?.())continue;
-   const p=row.root.getAbsolutePosition?.()??row.root.position,dx=p.x-S.x,dz=p.z-S.z,d=Math.hypot(dx,dz);if(d<11||d>30)continue;
-   const side=(dx*r.x+dz*r.z)*WOLF_SIDE/d,ahead=(dx*f.x+dz*f.z)/d;if(side<.25)continue;
-   const value=Math.abs(d-17)+(1-side)*6+Math.abs(ahead-.25)*5;if(value<score){score=value;best={x:p.x,z:p.z,ux:dx/d,uz:dz/d};}
-  }
-  if(!best)return {x:S.x+(r.x*WOLF_SIDE*.92+f.x*.38)*18,z:S.z+(r.z*WOLF_SIDE*.92+f.z*.38)*18};
-  return {x:best.x-best.uz*1.7-best.ux*.5,z:best.z+best.ux*1.7-best.uz*.5};
+  const trees=[];for(const row of api.world?.villageRenderRecords??NO_ROWS)if(/^tree-/.test(row.placement?.asset??'')&&row.root&&!row.root.isDisposed?.())trees.push(row.root.getAbsolutePosition?.()??row.root.position);
+  return omenPlace(trees,S,f,r,WOLF_SIDE);
  }
  // The eyes shut and open once: what stood there does not stand there any more.
  function blink(){
@@ -1272,6 +1271,33 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  // A scene has the camera (the opening, a gathering's shot, a told picture of chapter 2): the blossom trees just stand there.
  const inPicture=()=>scene.active?(scene.time>=SCENE.settle?'leaving':true):gather.shotUp||shots.active||told?.stage?.active===true;
+ // ----- calm play (2026-12-30): most of update() only asks. Who is near, which mark, which tip, is there a fight at this spot, what does the step wait on: the answers change when she
+ // has gone some way or something has happened. So they are asked ten times a second or after half a metre, and in the very next picture when the quest, an errand, the map, a talk, a foe
+ // or a cut has begun or ended. What moves in the picture (her eyes, the guide light, a mark over somebody who walks, petals, a bubble, the lens) goes on in every picture.
+ // Not in the first fight, not in the cave, not while anything is told, lifted, driven or fought: then every picture asks as before. A trial, off until a whole game has been played with it: ?fast-asks=1.
+ const ASKS=Object.freeze({every:.1,stride:.5}),asked={x:0,z:0,step:null,lang:null};let owed=0,stir=true,leafSeason=null,lastState=null,self=null;
+ function stirred(){stir=true;}
+ function askedAt(){const p=api.getPlayer?.()?.position;asked.x=p?.x??NaN;asked.z=p?.z??NaN;asked.step=log.step();asked.lang=language();}
+ const calmPlay=()=>!(scene.pending||scene.active||talking||dialogue.open||lift.active||carriage.on||gettingDown||lent||still||heldPlace!==null||gather.active||gather.shotUp||shots.active||combatCue||raidWarning||staged.busy||
+  slow.left>0||zoom.base!==null||tips.engaged||rewardNotices.length>0||horseState.down||horseState.rising>0||depths.running||waves.phase!==null||
+  api.battle.combatCount>0||api.world?.villageDoppelganger?.active)&&!turning()&&!(told&&(told.stage?.active===true||told.leaving===true||told.leading===true||told.summer?.on));
+ function rests(dt,s){
+  if(!asks||stir||owed+dt>=ASKS.every||s.mapId!==mapId||mapId==='witch-cave')return false;const step=log.step();
+  if(step!==asked.step||language()!==asked.lang||step?.type==='scene'||log.quest()?.id==='M00'||!calmPlay())return false;
+  const p=api.getPlayer?.()?.position;if(!p||!((p.x-asked.x)**2+(p.z-asked.z)**2<=ASKS.stride*ASKS.stride))return false;
+  owed+=dt;askings.rest++;return true;
+ }
+ // What is seen to move, between two askings.
+ function between(dt){
+  const player=api.getPlayer?.()?.position??null;blinkHero(dt);leaves.update(dt,api.world?.scene,leafSeason);gather.update(dt);updateCover(dt);
+  for(let i=0;i<cast.length;i++){
+   const member=cast[i],at=member.visual.position;if(!at||at.x===member.x&&at.z===member.z)continue;member.x=at.x;member.z=at.z;
+   if(member.showingQuestMark)markers?.set(member.npc.id,member.questGlyph,member.x,(api.world.terrain?.heightAt?.(member.x,member.z)??0)+2.55,member.z);
+  }
+  blossoms?.update(dt,player?.z??0);hidePlacedWagon();updateBubble(dt);updateSlowZoom();updateGuide(dt,player);
+ }
+ // A key or the button: who is near is asked anew first, as the last picture would have done it.
+ function lookNow(event=null){if(!(owed>0)||!started||disposed||!lastState?.ready||event&&event.code!=='KeyE'&&event.code!=='KeyF')return;stir=true;self.update(0,lastState);}
  function buildCast(id,openingSignal){
   // The prologue may have imported both GLBs already, or still be importing
   // them on a skip. Transfer ownership for this map visit in either case.
@@ -1479,6 +1505,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  }
  // The smith, the herbalist and the innkeeper ask what the visit is for (service-menu.js).
  async function interact(){
+  lookNow();
   // In the fight with her, the button is a word to her (elena-plea.js).
   if(started&&!talking&&!dialogue.open&&elenaFight.pleaPrompt)return elenaFight.plead();
   if(!started||talking||dialogue.open||api.battle.combatCount>0||api.world?.villageDoppelganger?.active)return false;
@@ -1611,7 +1638,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // ----- opening scene (2026-11-19 second rework, user storyboard; shots again 2026-12-03, user) -----
  // Played once as the prologue fades out, as shots on the live scene (no
  // extra loop; input suspended, the wolf held by the tutorial):
- //  0. high over the Great Plains, coming down on the wagon and holding half way
+ //  0. the wagon on its way down the road of blossoms, from behind; the lens comes up beside it (2026-12-30, user)
  //  1. through the wagon's back: the warrior nodding off in the bed ("z z Z")
  //  2. the driver from the front, reins in hand; he stiffens ("…응?")
  //  3. what the driver sees at the edge of the trees: the Witch of Grief, for a second (omen.js; until
@@ -1625,7 +1652,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
  // 2026-12-03 (user): the wolf sprang 2 m short of the horse and the horse reared on its own; the driver
  // crossed the falling canopy. The spring now lands on the horse when it rears (bite), and the driver
  // leaves the bench (throw) before the wagon tips (tipStart), forward first.
- const SCENE=Object.freeze({plainsDown:2.6,sleepShot:5.6,driverShot:8.8,tense:10.1,wolfShot:11.2,attack:13.0,pounce:14.2,bite:14.75,joltShot:15.6,crash:16.4,throw:16.45,tipStart:16.8,tipSeconds:.65,heroShot:18.2,rollAt:18.3,settle:20.0,end:21.6});
+ // SCENE, the times of all this, and where the lens stands in each shot: opening-lens.js.
  const SHOT_STARTS=Object.freeze([SCENE.sleepShot,SCENE.driverShot,SCENE.wolfShot,SCENE.attack,SCENE.joltShot,SCENE.crash,SCENE.heroShot,SCENE.settle]);
  const RIDE=(()=>{const speed=.85,ease=2.2,stop=SCENE.attack;return Object.freeze({speed,ease,stop,length:speed*(stop-ease/2)});})();
  // In time order. line: index into DIALOGUES['ambush-scene'].
@@ -1922,6 +1949,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  // One reused point: called several times a frame during the scene.
  const seatSpot={x:0,z:0};
  // The rolling wagon's spot and the wagon rig's input during the scene (read during the call only).
+ // What openingLens is asked with and what it answers: read during the call only.
+ const lensIn={now:0,W:null,ground:0,f:null,r:null,jolt:0,O:null,wolf:null,feed:null,S:null,H:null,emerge:null,guard:null,heightAt:(x,z)=>heightAt(x,z),side:WOLF_SIDE,feet:WAGON_SEAT.feet,bed:BED,back:SEAT_BACK},lensOut={ex:0,ey:0,ez:0,tx:0,ty:0,tz:0};
  const sceneWagon={x:0,z:0},rigPose={along:0,tip:0,side:1},rigRest={rest:false};
  function seatAt(W0){const P=scene.points;seatSpot.x=W0.x-P.f.x*SEAT_BACK;seatSpot.z=W0.z-P.f.z*SEAT_BACK;return seatSpot;}
  function poseSleeper(player,W0,ground){
@@ -2033,7 +2062,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     let turn=want-from;turn=Math.atan2(Math.sin(turn),Math.cos(turn));
     scene.wolfYaw=from+Math.max(-7*dt,Math.min(7*dt,turn));wolf.actor.rotation.y=scene.wolfYaw;
    }}
-  const Wf=scene.wolfAt,rx=P.r.x,rz=P.r.z,O=scene.omenAt;
+  const Wf=scene.wolfAt,O=scene.omenAt;
   if(scene.omen&&O){
    const sign=scene.omen;
    if(!scene.crowed&&now>=SCENE.tense-.5){scene.crowed=true;sign.crows({x:O.x,z:O.z,height:4.4,spread:6.5,toward:W0,quiet:SCENE.attack-now-.1});}
@@ -2044,54 +2073,19 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    sign.update(dt);
   }
   scene.shake=Math.max(0,scene.shake-dt);const jolt=scene.shake>0&&!reducedMotion()?Math.sin(now*61)*.05*scene.shake/.45:0;
-  if(shot===0){
-   // High over the plains, coming down on the wagon and holding half way (2026-12-03, user: wider, not all
-   // the way down, three seconds there before the cut).
-   const k=ease(now/SCENE.plainsDown),hold=Math.max(0,now-SCENE.plainsDown)/(SCENE.sleepShot-SCENE.plainsDown);
-   const back=48-26*k-1.6*hold,side=24-13*k-.8*hold,up=42-29*k-.8*hold,ahead=14-8*k;
-   frameEye(W0.x-fx*back+rx*side,ground+up,W0.z-fz*back+rz*side,W0.x+fx*ahead,ground+1,W0.z+fz*ahead);
-  }else if(shot===1){
-   // Inside the canopy from the bench end: the warrior dozing against the tailgate.
-   const k=ease((now-SCENE.sleepShot)/(SCENE.driverShot-SCENE.sleepShot)),seat=seatAt(W0),B=ground+BED,near=1.5-.35*k;
-   frameEye(seat.x+fx*near+rx*.3,B+1.02,seat.z+fz*near+rz*.3,seat.x,B+.62,seat.z);
-  }else if(shot===2){
-   // The driver from the front quarter, chest up, the reins in his lap; he stiffens (tense) and the
-   // camera closes on him.
-   const F=WAGON_SEAT.feet,dx0=W0.x+fx*F[2],dz0=W0.z+fz*F[2],k=ease((now-SCENE.tense)/.22),near=1.55-.5*k;
-   frameEye(dx0+fx*near*.68+rx*WOLF_SIDE*near*.74,ground+F[1]+1.02+jolt,dz0+fz*near*.68+rz*WOLF_SIDE*near*.74,dx0,ground+F[1]+.92+.06*k,dz0);
-  }else if(shot===3){
-   // Past the driver's shoulder to the edge of the trees. The camera hardly moves: the world stands still with him.
-   const F=WAGON_SEAT.feet,sx=W0.x+fx*F[2],sz=W0.z+fz*F[2],dx=O.x-sx,dz=O.z-sz,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d,k=ease((now-SCENE.wolfShot)/(SCENE.attack-SCENE.wolfShot)),back=1.75-.35*k;
-   frameEye(sx-ux*back-uz*.62,ground+F[1]+1.16,sz-uz*back+ux*.62,O.x,heightAt(O.x,O.z)+2.35,O.z);
-  }else if(shot===4){
-   // The run and the spring, side on to the line from the wolf to the horse, on the side ahead of the
-   // wagon (it never stands between): closer as the wolf closes in.
-   const hx=W0.x+fx*3.55,hz=W0.z+fz*3.55,mx=(hx+Wf.x)/2,mz=(hz+Wf.z)/2,lx=hx-Wf.x,lz=hz-Wf.z,length=Math.hypot(lx,lz)||1;
-   let px=-lz/length,pz=lx/length;if(px*fx+pz*fz<0){px=-px;pz=-pz;}
-   const out=Math.max(4.6,length*.85+2.2),g=heightAt(mx,mz);
-   frameEye(mx+px*out,g+2.1+jolt,mz+pz*out,mx,g+.95+jolt,mz);
-  }else if(shot===5){
-   // The warrior jerks awake in the bed (the horse's scream).
-   const seat=seatAt(W0),B=ground+BED;
-   // Down to her lap, her head in the upper third (user 2026-12-29: her face stood in the very middle, cut at the shoulders).
-   frameEye(seat.x+fx*1.3+rx*.46,B+.98+jolt,seat.z+fz*1.3+rz*.46,seat.x,B+.58+jolt*.5,seat.z);
-  }else if(shot===6){
-   // From the front quarter: the horse goes down, the driver is thrown clear ahead and the wagon goes over.
-   // 2026-12-23: it was seen from 13 m off and 6 m up by a camera that stood still, the wagon a fifth of the picture high,
-   // the one moment the scene is about. Now low, near enough to loom, and closing in as it falls.
-   const mx=(P.S.x+P.H.x)/2,mz=(P.S.z+P.H.z)/2,g=heightAt(mx,mz),k=ease((now-SCENE.crash)/(SCENE.heroShot-SCENE.crash)),near=1-.15*k;
-   frameEye(mx+(fx*8.2+rx*WOLF_SIDE*5.9)*near,g+2.7-.3*k+jolt,mz+(fz*8.2+rz*WOLF_SIDE*5.9)*near,mx-fx*.2,g+1.15+jolt,mz-fz*.2);
-  }else if(shot===7){
+  if(shot<8){
+   const L=lensIn;L.now=now;L.W=W0;L.ground=ground;L.f=P.f;L.r=P.r;L.jolt=jolt;L.O=O;L.wolf=Wf;L.feed=P.feed;L.S=P.S;L.H=P.H;L.emerge=P.emerge;L.guard=P.guard;const at=openingLens(shot,L,lensOut);
    // The warrior rolls directly out from behind the fallen wagon's open tail without exposing an upright idle pose inside the wreck.
-   if(player&&!scene.placed){scene.placed=true;const p=player.position;p.x=P.emerge.x;p.z=P.emerge.z;p.y=heightAt(p.x,p.z);if(player.rotation)player.rotation.y=Math.atan2(P.guard.x-p.x,P.guard.z-p.z);}
-   // Two thirds of the old distance, at the height of her shoulders, a little closer as she comes up.
-   {const mx=(P.emerge.x+P.guard.x)/2,mz=(P.emerge.z+P.guard.z)/2,g=heightAt(mx,mz),near=.72-.08*ease((now-SCENE.heroShot)/(SCENE.settle-SCENE.heroShot));frameEye(mx+(P.S.x-fx*8+rx*WOLF_SIDE*6.2-mx)*near,g+1.55+jolt,mz+(P.S.z-fz*8+rz*WOLF_SIDE*6.2-mz)*near,mx,g+.9,mz);}
-   if(!scene.rolled&&now>=SCENE.rollAt&&player){
-    scene.rolled=true;const p=player.position;p.x=P.emerge.x;p.z=P.emerge.z;p.y=heightAt(p.x,p.z);
-    if(player.rotation)player.rotation.y=Math.atan2(P.guard.x-p.x,P.guard.z-p.z);
-    scene.rollWindow=true;try{api.actions?.dodge?.();}finally{scene.rollWindow=false;}
+   if(shot===7&&player&&!scene.placed){scene.placed=true;const p=player.position;p.x=P.emerge.x;p.z=P.emerge.z;p.y=heightAt(p.x,p.z);if(player.rotation)player.rotation.y=Math.atan2(P.guard.x-p.x,P.guard.z-p.z);}
+   frameEye(at.ex,at.ey,at.ez,at.tx,at.ty,at.tz);
+   if(shot===7){
+    if(!scene.rolled&&now>=SCENE.rollAt&&player){
+     scene.rolled=true;const p=player.position;p.x=P.emerge.x;p.z=P.emerge.z;p.y=heightAt(p.x,p.z);
+     if(player.rotation)player.rotation.y=Math.atan2(P.guard.x-p.x,P.guard.z-p.z);
+     scene.rollWindow=true;try{api.actions?.dodge?.();}finally{scene.rollWindow=false;}
+    }
+    showPlayer(scene.rolled&&now>=SCENE.rollAt+.05);
    }
-   showPlayer(scene.rolled&&now>=SCENE.rollAt+.05);
   }else{
    // Settle on the guard spot facing the wolf, then swing behind.
    showPlayer(true);
@@ -2454,6 +2448,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   if(low)trigger('low-stamina');
  }
  const onKey=event=>{
+  lookNow(event);
   // F is the guard: it is a word to her only while the button for it is up. E stays the potion.
   if(event.code==='KeyF'&&!event.repeat&&!event.defaultPrevented&&started&&!talking&&!dialogue.open&&elenaFight.pleaPrompt&&!doc.querySelector('dialog[open]')){event.preventDefault();event.stopPropagation();void interact();return;}
   if(event.code!=='KeyE'||event.repeat||event.defaultPrevented||!started||dialogue.open)return;
@@ -2609,7 +2604,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(openingCast){
     if(fresh){unbindOpening(openingCast);openingCast=null;}else cancelOpeningCast();
    }
-   replaying=replay;onChapterEnd=onComplete;recordKey=key??null;if(fresh)told?.fresh?.(recordKey);const settle=!replay&&api.settleQuest?settleQuest:null;
+   stirred();replaying=replay;onChapterEnd=onComplete;recordKey=key??null;if(fresh)told?.fresh?.(recordKey);const settle=!replay&&api.settleQuest?settleQuest:null;
    log=createQuestLog({quests:content.QUESTS,storage:save.journey,key,settle});
    if(fresh||!log.load())log.reset();
    // A step may have got a picture it begins with after this record was written (QUESTS opens: that scene's step): nothing of the step is done yet, and it has never been seen here, so it begins with it.
@@ -2697,6 +2692,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   prepareOpeningCast,cancelOpeningCast,
   update(dt,s){
    if(!started||disposed||!s.ready)return;
+   if(rests(dt,s)){between(dt);return;}
+   askings.every++;const all=dt+owed;owed=0;stir=false;self=this;lastState=s;askedAt();
    if(lent)giveBack();
    hud.watchCover?.();flushRewardNotices(dt);
    let pendingPlaceName=null;
@@ -2726,7 +2723,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    // told.behind: whoever this step begins with has not been put in their place yet. Joachim falls where Elena is to run to, and she had
    // arrived before she set out: the run through the village was skipped (E30, seen 2026-12-24).
    if(reading?.type==='reach'&&reading.at&&!reading.reading&&reading.map===mapId&&onSpot&&told?.behind!==true&&!talking&&!dialogue.open)emit({type:'reach',map:mapId,at:reading.id});
-   if(tips.engaged){afterFight.left=AFTER_FIGHT;afterFight.map=mapId;}else if(afterFight.left>0)afterFight.left=afterFight.map===mapId?afterFight.left-dt:0;
+   if(tips.engaged){afterFight.left=AFTER_FIGHT;afterFight.map=mapId;}else if(afterFight.left>0)afterFight.left=afterFight.map===mapId?afterFight.left-all:0;
    if(reading?.type!=='scene'||reading!==sceneWait.step){sceneWait.step=reading?.type==='scene'?reading:null;sceneWait.left=reading?.wait??.6;sceneWait.there=reading?.type==='scene'&&reading.linger>0&&onSpot;if(sceneWait.there)sceneWait.left=reading.linger;warmFor(sceneWait.step);}
    // linger (QUESTS): she stood there as the step began, and has gone now: from here on it begins as she comes.
    else if(sceneWait.there&&!onSpot){sceneWait.there=false;sceneWait.left=reading.wait??.6;}
@@ -2750,8 +2747,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     const event=isTold?{type:'scene',id:reading.id}:{type:'reach',map:mapId,at:reading.at?reading.id:undefined},over=()=>{if(started&&!disposed&&mine===life&&log.step()===reading)emit(event);};
     void playing.then(async played=>{if(!played||!started||mine!==life||log.step()!==reading)return;if(leave)sceneSkip.close(!passed);const light=await (told?.part?.(event,{passed})??null);over();light?.();}).finally(()=>{if(mine!==life)return;if(leave)sceneSkip.close();endSceneTalk();gather.end();stage?.close(passed?0:undefined);talking=false;giveBack();if(started&&!disposed){api.input.setSuspended(told?.leaving===true);if(placeAfter&&mapId===s.mapId)hud.showPlace(placeAfter);}});
    }else if(pendingPlaceName){hud.showPlace(pendingPlaceName);}
-   blinkHero(dt);leaves.update(dt,api.world?.scene,content.leaves?.(log)??null);clueItems(dt);gather.update(dt);if(!talking)told?.party?.mood?.(null);if(shots.active){if(talking)shots.update(dt);else shots.end();}
-   keepRoom();waves.update(dt,mapId,talking||dialogue.open);
+   blinkHero(dt);leaves.update(dt,api.world?.scene,leafSeason=content.leaves?.(log)??null);clueItems(all);gather.update(dt);if(!talking)told?.party?.mood?.(null);if(shots.active){if(talking)shots.update(dt);else shots.end();}
+   keepRoom();waves.update(all,mapId,talking||dialogue.open);
    // Before anything that ends this frame early: it breaks in the middle of a cut.
    stoneInput.mapId=mapId;stoneInput.soon=mapId===ELENA_FIGHT.map&&breaksSoon();stoneInput.broken=content.SUPPRESSOR?.broken?.(log)??log.isDone(ELENA_FIGHT.quest);stoneInput.hidden=content.SUPPRESSOR?.hidden?.(log)===true;suppressor.update(dt,stoneInput);
    doorInput.mapId=mapId;doorInput.player=api.getPlayer?.()?.position??null;doorInput.cleared=!content.QUESTS.some(quest=>quest.id===ELENA_FIGHT.quest)||log.isDone(ELENA_FIGHT.quest);doorInput.broken=stoneInput.broken||suppressor.state==='broken';doorInput.free=!talking&&!dialogue.open;caveDoors.update(dt,doorInput);doorInput.player=null;
@@ -2766,8 +2763,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(heldPlace&&!told?.leaving){if(!talking&&!dialogue.open)hud.showPlace(heldPlace);heldPlace=null;}
    if(turning()){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
-   for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);/* The meadow bends down round a plant they are to find. */if(plucked(member.npc))api.world?.lookClear?.(member.x,member.z,.5,.6);}
-   shelter.update(dt);syncNear(dt);blossoms?.update(dt,api.getPlayer?.()?.position?.z??0);
+   for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,all);/* The meadow bends down round a plant they are to find. */if(plucked(member.npc))api.world?.lookClear?.(member.x,member.z,.5,.6);}
+   shelter.update(all);syncNear(all);blossoms?.update(dt,api.getPlayer?.()?.position?.z??0);
    const playerActor=api.getPlayer?.()??null,player=playerActor?.position;
    if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active||carriage.on?null:wagonDown()||lift.active?'down':'up');
    driverMotion();
@@ -2823,8 +2820,8 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
     }else if(gettingDown)setPrompt(null);
     else{const alt=caveDungeon.near?caveDungeon.prompt:caveGate.near?afoot(caveGate.prompt):depths.near?depths.prompt:told?.summer?.prompt??api.world?.treasureInteract?.prompt??mountPrompt()??api.world?.chapterResidents?.pets?.prompt??null;setPrompt(alt&&api.battle.combatCount===0?alt:null);}
    }
-   if((errandPoll-=dt)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
-   updateBubble(dt);shieldTalk();teach(dt);updateSlow(dt);configureCombat();contextTips();runTips(dt);stageFight(player);updateGuide(dt,told?.stage?.active===true?null:player);updateMarkers(player);
+   if((errandPoll-=all)<=0){errandPoll=1;if(deliveryOpen())refreshErrands();}
+   updateBubble(dt);shieldTalk();teach(all);updateSlow(all);configureCombat();contextTips();runTips(all);stageFight(player);updateGuide(dt,told?.stage?.active===true?null:player);updateMarkers(player);
   },
   // main.js, after the warrior's own step and before the map's solids: people and living monsters are
   // bodies (body-block.js). Not in a scene that places him itself, at the wagon lift, or under a gallop

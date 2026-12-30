@@ -8,22 +8,32 @@ import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase.j
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial.js';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture.js';
-import {GROUND_BODY,GROUND_DEFINITIONS} from './ground-glsl.js';
+import {GONE,GROUND_BODY,GROUND_DEFINITIONS} from './ground-glsl.js';
 import {RAMP_COUNT,groundRamp} from './ground-colours.js';
 import {PLACE_N,WAY_N} from './ground-site.js';
 import {WATER_GROUND_MATRIX,WATER_GROUND_SAMPLERS,WATER_GROUND_VALUES} from './water-ground.js';
+import {hardwareInstancesForSubMesh} from '../../render-variant-state.js';
 
 /** The numbers of L1's own surfaces, written once a frame: which of the four switches are on, the glow-worms about the hero at night, the colours of the season. Light and air come from ctx.light.
- *  ramp: the 21 colours (season(name) turns them within two seconds and a half), turned: goes up whenever they have changed. */
-export function createGroundTone({scene,options,season,map}){
- const {amounts,INDEX}=options,tone={on:new Float32Array([1,1,1,1]),worm:new Float32Array(4),sun:new Float32Array([0,1,0,1]),ramp:groundRamp(season),glow:1,turned:0,frame:0};let from=null,to=null,time=0;
+ *  ramp: the 21 colours (season(name) turns them within two seconds and a half), turned: goes up whenever they have changed. gone: trees and rocks that give way to the eye just now, four numbers each (lgGone in ground-glsl.js), goneTurned: goes up whenever they have changed. */
+export function createGroundTone({scene,options,season,map,veil=null,rockVeil=null,focus=null}){
+ const {amounts,INDEX}=options,tone={on:new Float32Array([1,1,1,1]),worm:new Float32Array(4),sun:new Float32Array([0,1,0,1]),gone:new Float32Array(GONE*4),goneTurned:0,ramp:groundRamp(season),glow:1,turned:0,frame:0};let from=null,to=null,time=0;
+ // The dark earth at a foot reaches about a metre beyond the stem or the rock; from half as far again on nothing of it is changed. Should more of them be away at once than there is room for, then those nearest to her count.
+ const veils=[veil,rockVeil].filter(Boolean),far=new Float32Array(GONE);let word=-1;
+ function given(){
+  let now=0;for(let v=0;v<veils.length;v++)now+=veils[v].changed;if(now===word)return;word=now;const at=focus?.(),gone=tone.gone;let n=0;
+  for(let v=0;v<veils.length;v++){const {list,count,share,spots}=veils[v];if(!spots)continue;
+   for(let q=0;q<count;q++){const i=list[q],o=i*8,x=spots[o],z=spots[o+2],d=at?(x-at.x)*(x-at.x)+(z-at.z)*(z-at.z):0;if(!(share[i]<1))continue;let k=n;if(n===GONE){if(d>=far[GONE-1])continue;k=GONE-1;}else n++;
+    while(k>0&&far[k-1]>d){far[k]=far[k-1];gone.copyWithin(k*4,(k-1)*4,k*4);k--;}far[k]=d;gone[k*4]=x;gone[k*4+1]=z;gone[k*4+2]=(spots[o+7]===5?spots[o+4]:spots[o+3])+2.4;gone[k*4+3]=1-share[i];}}
+  if(n<GONE)gone[n*4+3]=0;tone.goneTurned++;
+ }
  tone.season=name=>{from=tone.ramp.slice();to=groundRamp(name);time=0;};
  tone.update=(dt=0)=>{
   tone.frame++;
   if(to){time=Math.min(1,time+dt/2.5);const k=time*time*(3-2*time);for(let i=0;i<to.length;i++)tone.ramp[i]=from[i]+(to[i]-from[i])*k;tone.turned++;if(time>=1)from=to=null;}
   tone.on[0]=amounts[INDEX.noise];tone.on[1]=amounts[INDEX.normal];tone.on[2]=amounts[INDEX.rough];tone.on[3]=amounts[INDEX.ao];tone.glow=amounts[INDEX.scatter];
   const worm=scene.metadata?.v03Remaster?.fireflyLight;if(worm)for(let i=0;i<4;i++)tone.worm[i]=worm[i];else tone.worm[3]=0;
-  tone.sun[3]=map?.lighting?.shadowsActive===false?0:1;
+  tone.sun[3]=map?.lighting?.shadowsActive===false||scene.shadowsEnabled===false?0:1;given();
  };
  tone.update();return tone;
 }
@@ -32,7 +42,7 @@ export function rampFor(material,tone){const list=Array.from(tone.ramp);let turn
 
 // one set of writers for every frame (the water says its numbers one by one)
 let into=null;const four=(name,x,y,z,w)=>{into.setFloat4(name,x,y,z,w);},picture=(name,texture)=>{into.setTexture(name,texture);},matrix=(name,m)=>{into.setMatrix(name,m);};
-const HOME=Object.freeze([0,0,0,0]),OWN=Object.freeze(['lgSite','lgFrom','lgLay','lgOn','lgSun','lgWorm','lgRamp']),put=(effect,name,a)=>effect.setFloat4(name,a[0],a[1],a[2],a[3]);
+const HOME=Object.freeze([0,0,0,0]),OWN=Object.freeze(['lgSite','lgFrom','lgLay','lgOn','lgSun','lgWorm','lgGone','lgRamp']),put=(effect,name,a)=>effect.setFloat4(name,a[0],a[1],a[2],a[3]);
 class LookGroundPlugin extends MaterialPluginBase{
  // source: {art,site,tone,light,water}. Known before the manager asks for names and samplers, so the plugin puts itself into the list only then.
  constructor(material,source){super(material,'MoonforestLookGround',320,{MOONFOREST_LOOK_GROUND:true},false,false);this.doNotSerialize=true;this.registerForExtraEvents=true;   // without it hardBindForSubMesh is never called
@@ -47,8 +57,11 @@ class LookGroundPlugin extends MaterialPluginBase{
  hardBindForSubMesh(ubo,scene,engine,subMesh){
   const effect=subMesh.effect;if(!effect)return;const {art,site,tone,light,water,trace,lay}=this.source;light.bind(effect);into=effect;water.each(four,picture,matrix);trace.each(four,picture);into=null;
   // (two grounds may share one program: the village's own and the plains before its gate. What belongs to a site is written again whenever the other one was drawn in between, else the second reads its road where the first one lies)
-  if(effect._lookGround!==tone.frame||effect._lookSite!==site){effect._lookGround=tone.frame;effect._lookSite=site;effect.setFloat4('lgSite',site.half,.5/site.half,site.litter,tone.glow);put(effect,'lgFrom',site.from??HOME);put(effect,'lgLay',lay);put(effect,'lgOn',tone.on);put(effect,'lgSun',tone.sun);put(effect,'lgWorm',tone.worm);effect.setArray4('lgRamp',tone.ramp);}
+  if(effect._lookGround!==tone.frame||effect._lookSite!==site){effect._lookGround=tone.frame;effect._lookSite=site;effect.setFloat4('lgSite',site.half,.5/site.half,site.litter,tone.glow);put(effect,'lgFrom',site.from??HOME);put(effect,'lgLay',lay);put(effect,'lgOn',tone.on);put(effect,'lgSun',tone.sun);put(effect,'lgWorm',tone.worm);effect.setArray4('lgGone',tone.gone);effect.setArray4('lgRamp',tone.ramp);}
   effect.setTexture('lgLayers',art.layers);effect.setTexture('lgNoise',art.noise);effect.setTexture('lgWay',site.wayTexture);effect.setTexture('lgPlace',site.placeTexture);
+  // Shadows have been switched off (picture quality, a hot phone): until the program without them is built, seconds on a chip that has never had it, this one goes on (scene-lighting.js setSceneShadows; lgSun.w says that nothing it reads there
+  // counts any more). It must still find a picture of shadows in its place: a sampler that has none reads whatever lies there, and then the chip refuses the whole drawing.
+  if(!scene.shadowsEnabled){const at=effect._lookShade??=/#define SHADOW(\d)\n/.exec(effect.defines)?.[1]??'',shadows=at&&this.source.shadows?.();if(shadows)effect.setDepthStencilTexture('shadowTexture'+at,shadows.getShadowMapForRendering());}
  }
  getCustomCode(type){return type==='fragment'?{CUSTOM_FRAGMENT_DEFINITIONS:this.source.light.glsl+this.source.water.glsl+this.source.trace.glsl+GROUND_DEFINITIONS.replace(/\/\/[^\n]*/g,''),CUSTOM_FRAGMENT_BEFORE_FOG:GROUND_BODY.replace(/\/\/[^\n]*/g,''),CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'color=vec4(lgShown,1.);'}:null;}
 }
@@ -68,12 +81,20 @@ export function freeSite(site){for(const name of ['wayTexture','placeTexture','h
 export function createGroundCover({scene,map,art,site,tone,light,water,trace,meshes=[map.ground],lay=[1,0,0,0],name='look-ground'}){
  const olds=meshes.map(mesh=>mesh.material),old=olds[0],material=new StandardMaterial(name,scene);
  material.specularColor=Color3.Black();material.diffuseColor=Color3.White();material.ambientColor=old.ambientColor?.clone?.()??Color3.Black();material.backFaceCulling=old.backFaceCulling;material.fogEnabled=false;material.maxSimultaneousLights=old.maxSimultaneousLights;
- new LookGroundPlugin(material,{art,site,tone,light,water,trace,lay});
+ new LookGroundPlugin(material,{art,site,tone,light,water,trace,lay,shadows:()=>map.lighting?.shadows??null});material.keepsShadowProgram=true;
  let built=false,gone=false;
  // Put on only when it can be drawn at once: until then the old ground stays.
- const ready=material.forceCompilationAsync(meshes[0],{useInstances:meshes[0].instances?.length>0}).then(()=>{built=!gone;return built;},error=>{console.warn('[MoonForest look] ground: its program could not be built',error);return false;});
+ // The engine has two programs for one material, one for a mesh by itself and one for a mesh that is drawn together with its copies, and leaves out what its program is not there for. Every ground of the game is drawn the second way, though
+ // it has no copies: the fading of shadows hangs a number on it (village-shadow-fade.js prepareShadowFade). Until 2026-12-30, 18:20 the first one was built here and waited for, nine seconds on the author's PC, and the second begun in the
+ // first picture with the new ground: on a graphics chip that had never seen it there was no ground at all for ten seconds and more, only the sky below the horizon (his picture: a pale blue land under right grass).
+ // So the engine's own rule is asked (hardwareInstancesForSubMesh), for every mesh that wears it. build(): again, right before it is put on: picture quality and shadows may have changed what the program has to know.
+ const build=async()=>{
+  try{await Promise.all(meshes.filter(mesh=>!mesh.isDisposed()).map(mesh=>material.forceCompilationAsync(mesh,{useInstances:hardwareInstancesForSubMesh(mesh,mesh.subMeshes?.[0])})));built=!gone;return built;}
+  catch(error){console.warn('[MoonForest look] ground: its program could not be built',error);return false;}
+  finally{material.allowShaderHotSwapping=true;}   // (two of these at a time each put back what they found, and the second finds what the first has set)
+ },ready=build();
  const cover={
-  material,ready,meshes,get shown(){return !gone&&meshes[0].material===material;},
+  material,ready,build,meshes,get shown(){return !gone&&meshes[0].material===material;},
   show(on){if(gone)return;meshes.forEach((mesh,i)=>{if(mesh.isDisposed())return;if(on){if(built&&mesh.material!==material)mesh.material=material;return;}const back=mesh===map.ground?map.floorMaterial??olds[i]:olds[i];if(mesh.material===material)mesh.material=back;});},
   dispose(){if(gone)return;cover.show(false);gone=true;material.dispose(false,false);},
  };

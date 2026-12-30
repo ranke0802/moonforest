@@ -17,18 +17,19 @@ import {dressThing} from './small-things.js';
 export const EYES=Object.freeze({from:.45,over:1.9,open:.40,blink:3.6,fall:[2.9,2.1]});
 // She smiles until then (seconds of her picture).
 export const BREAKS=2.7;
-// skin: where it is stuck, from the joint of his neck; out: the way out of it. in, long: metres of it in him, and all of it; hold: how far from its end her fingers are. draws, lifts: when, seconds; eyes: where she holds it then,
+// skin: where it is stuck, from the joint of his neck; out: the way out of it. in, long: metres of it in him, and all of it; free: how far its point is then out of him, clear of his scarf; hold: how far from its end her fingers are. draws, lifts: when, seconds; eyes: where she holds it then,
 // from her own head [to her left, up, ahead]; lies: which way it points there, the same. head: her left hand on his temple, from the joint of his head; knee: where it is as she looks at the needle, from her own place.
 // lens: in the set's frame, at his neck, then before her face as the needle comes up.
-export const NEEDLE=Object.freeze({skin:[.080,.058,.062],out:[-.04,.62,.78],in:.024,long:.068,hold:.009,draws:Object.freeze({from:.95,over:1.15}),lifts:Object.freeze({from:2.15,over:1.45}),eyes:[-.075,-.075,.250],lies:[.14,-.97,-.10],head:[.105,.105,.235],knee:[.13,.310,.21],
- lens:Object.freeze({from:[-.54,.08,.92],to:[-.56,.02,.76],aim:[-.26,.49,.18],fov:[.50,.46]})});
+export const NEEDLE=Object.freeze({skin:[.080,.058,.062],out:[-.04,.62,.78],in:.024,free:.052,long:.068,hold:.009,draws:Object.freeze({from:.95,over:1.45}),lifts:Object.freeze({from:2.75,over:1.45}),eyes:[-.075,-.075,.250],lies:[.14,-.97,-.10],head:[.105,.105,.235],knee:[.13,.310,.21],
+ lens:Object.freeze({from:[.24,-.04,.66],to:[-.56,.02,.76],aim:[-.225,.515,.200],fov:[.30,.44]})});
 // How far his head is turned to her as he lies (radians, about its own length); in the needle's picture her hand has turned it.
-export const TURNED=Object.freeze({his:.42,eface:.42,needle:.80,cheek:.50,lets:.55});
+export const TURNED=Object.freeze({his:.42,eface:.42,needle:.80,cheek:.50,lets:.40});
 // His left hand between both of hers, from the middle of it in her own frame [to that hand's side, up, ahead] (right: her right one, whose fingers lie across his palm); was: that middle from the joint of his chest while they hold it [toward his feet, up, to his left], kept when it is
-// theirs no more. covers: when one of hers goes down to the ribbon on his arm, seconds; over: from there to her wrist; lap: where the other one goes, from her own place.
-export const HELD=Object.freeze({hers:[.056,.040,-.070],right:[.080,.036,-.004],was:[.15,.31,.26],covers:Object.freeze({from:1.35,over:1.5}),over:[.000,.085,-.070],lap:[-.12,.300,.20]});
-// The lens of two of the pictures, in the set's frame: his face and the hands, near by. Nobody's face but his is in them.
-export const SEEN=Object.freeze({cheek:Object.freeze({eye:[.42,.32,.95],aim:[-.13,.31,.24],fov:.50}),lets:Object.freeze({eye:[1.34,-.08,.58],aim:[.14,.17,.13],fov:.46})});
+// theirs no more. covers: when one of hers goes down to the ribbon on his arm, seconds; over: from there to her wrist; breast: where the other one goes then, from the joint of his chest.
+export const HELD=Object.freeze({hers:[.056,.040,-.070],right:[.080,.036,-.004],was:[.15,.31,.26],covers:Object.freeze({from:1.35,over:1.5}),over:[.000,.085,-.070],breast:[-.02,.135,-.11]});
+// The lens of two of the pictures, in the set's frame: his face and the hands. Nobody's face but his is in them. lets: from over his right hip: his face, her two hands that still hold what is no longer in them, and his own,
+// open on the earth. (Until 18:36 on 2026-12-30 from below at his left: her arm lay before his face as it went down to the ribbon.)
+export const SEEN=Object.freeze({cheek:Object.freeze({eye:[.42,.32,.95],aim:[-.13,.31,.24],fov:.50}),lets:Object.freeze({eye:[.60,.70,1.30],aim:[.05,.23,.04],fov:.57})});
 // Her light: up, held, and out in three breaths. on: over his chest; wide: metres; ground: how bright the grass is round them.
 export const POURS=Object.freeze({up:1.3,holds:2.5,dies:2.6,on:.16,wide:[.30,.80],ground:1.55,motes:14});
 const ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v),mix=(a,b,k)=>a+(b-a)*k;
@@ -37,7 +38,7 @@ export function pouring(t){const {up,holds,dies}=POURS;if(t<=0)return 0;if(t<up)
 const SHARES=Object.freeze([[0,'Neck',.45],[1,'Head',.55]]);
 export default function farewell(stage){
  const at=role=>stage.people.get(role),to={left:null,right:null},left=new Vector3(),right=new Vector3(),wrist=new Vector3(),P=new Vector3(),Q=new Vector3(),way=new Vector3(),lies=new Vector3(),tilt=new Quaternion();
- let needle=null,light=null,name=null,time=0,broke=false,turned=false,risen=0,went=false,held=false;const middle=new Vector3();
+ let needle=null,light=null,name=null,time=0,seen=0,broke=false,turned=false,risen=0,went=false,held=false;const middle=new Vector3();
  // What is turned after the pose stands, and turned back before the next one.
  const bent=[],before=[new Quaternion(),new Quaternion()],axis=new Vector3(),world=new Quaternion(),up=new Quaternion();
  const straight=()=>{while(bent.length){const [node,q]=bent.pop();node.rotationQuaternion?.copyFrom(q);node.markAsDirty?.();}};
@@ -60,15 +61,15 @@ export default function farewell(stage){
  // Where the needle is: its point in him, then out of him, then before her eyes. P: where her fingers hold it; way: from its point to its end.
  function hold(){
   const j=at('j'),e=at('e');if(!j||!e||!onHim('Neck',NEEDLE.skin,P))return false;const s=Math.sin(j.yaw),c=Math.cos(j.yaw),[h,u,o]=NEEDLE.out;way.set(-s*h-c*o,u,-c*h+s*o).normalize();
-  const {draws,lifts,long,hold:end}=NEEDLE,out=ease((time-draws.from)/draws.over),k=ease((time-lifts.from)/lifts.over);P.addInPlace(Q.copyFrom(way).scaleInPlace(long-NEEDLE.in-end+out*(NEEDLE.in+.018)));
+  const {draws,lifts,long,hold:end}=NEEDLE,out=ease((time-draws.from)/draws.over),k=ease((time-lifts.from)/lifts.over);P.addInPlace(Q.copyFrom(way).scaleInPlace(long-NEEDLE.in-end+out*(NEEDLE.in+NEEDLE.free)));
   risen=k;if(k>0){byHer(NEEDLE.eyes,Q).addInPlace(e.head);Vector3.LerpToRef(P,Q,k,P);P.y+=.030*Math.sin(k*Math.PI);byHer(NEEDLE.lies,lies).normalize();Vector3.LerpToRef(way,lies,k,way);way.normalize();}
   return true;
  }
  return {
   async prepare(){
    const scene=stage.scene;if(!scene)return;
-   needle=dressThing(scene,'v04-needle',[[0,.00012,'#e6ebf6'],[.010,.00062,'#cfd6e6'],[.044,.00098,'#9aa2b8'],[.0445,.0019,'#3b2d33'],[.058,.0021,'#4a3840'],[.0585,.0011,'#2c2228'],[NEEDLE.long,.0009,'#2c2228']],{sides:6,brightness:1.35});
-   light=createGlowCards(scene,5+POURS.motes,{name:'v04-last-light',through:true});light.show(false);await Promise.all([needle.ready,light.ready]);
+   needle=dressThing(scene,'v04-needle',[[0,.0002,'#f2f5ff'],[.010,.0010,'#e4eaf8'],[.044,.0015,'#c3cbe0'],[.0445,.0030,'#3a2a44'],[.058,.0036,'#4b3658'],[.0585,.0019,'#241a2a'],[NEEDLE.long,.0015,'#241a2a']],{sides:6,brightness:1.7});
+   light=createGlowCards(scene,5+POURS.motes,{name:'v04-last-light'});light.show(false);await Promise.all([needle.ready,light.ready]);
   },
   open(){},close(){straight();needle?.dispose();light?.dispose();needle=light=null;},
   // The needle's picture: at his neck, then before her face, the needle between.
@@ -78,9 +79,9 @@ export default function farewell(stage){
    if(shot!=='needle')return false;const {from,to:there,aim:first,fov}=NEEDLE.lens,k=ease((time-NEEDLE.lifts.from)/NEEDLE.lifts.over);stage.lens(mix(fov[0],fov[1],k));put(from,eye);put(first,aim);if(k<=0)return true;
    put(there,Q);Vector3.LerpToRef(eye,Q,k,eye);const e=at('e');if(e&&hold()){Vector3.LerpToRef(e.head,P,.42,Q);Q.y-=.045;Vector3.LerpToRef(aim,Q,k,aim);}return true;
   },
-  shot(next){name=next;time=0;broke=went=false;risen=0;turned=false;if(next!=='cheek'&&next!=='lets')held=false;needle?.show(false);light?.show(false);},
+  shot(next){name=next;time=0;seen=0;broke=went=false;risen=0;turned=false;if(next!=='cheek'&&next!=='lets')held=false;needle?.show(false);light?.show(false);},
   update(dt){
-   straight();turned=false;time+=dt;if(name==='eface'&&!broke&&time>=BREAKS){broke=true;stage.cue({e:{face:'cry'}});}
+   straight();turned=false;time+=dt;seen++;if(name==='eface'&&!broke&&time>=BREAKS){broke=true;stage.cue({e:{face:'cry'}});}
    if(!went&&(name==='needle'&&time>=NEEDLE.lifts.from||name==='lets'&&time>=HELD.covers.from)){went=true;stage.cue({e:{pose:name==='needle'?'seesNeedle':'coversHand'}});}
   },
   // She looks at what she holds. (His head is turned before she is posed.)
@@ -94,10 +95,10 @@ export default function farewell(stage){
    }
    if(one.pose==='holdsHim'||one.pose==='coversHand'){
     // Where his hand is; and where it was when it is theirs no more.
-    if(name!=='lets'){if(joint(j,'LeftHand',P)&&joint(j,'LeftHandMiddle1',Q)){Vector3.LerpToRef(P,Q,.62,middle);held=true;}}else if(!held){held=onHim('Spine2',[-HELD.was[0],HELD.was[1],-HELD.was[2]],middle);}
+    if(name!=='lets'&&seen>2/* she is posed before him: in a new picture his hand is still where it was in the last one */){if(joint(j,'LeftHand',P)&&joint(j,'LeftHandMiddle1',Q)){Vector3.LerpToRef(P,Q,.62,middle);held=true;}}else if(!held){held=onHim('Spine2',[-HELD.was[0],HELD.was[1],-HELD.was[2]],middle);}
     if(!held)return null;const [side,high,ahead]=HELD.hers,l=one.rig.left,k=ease((time-HELD.covers.from)/HELD.covers.over)*(name==='lets'?1:0);
     left.set(middle.x+c*l*side+s*ahead,middle.y+high,middle.z-s*l*side+c*ahead);{const [side,high,ahead]=HELD.right;right.set(middle.x-c*l*side+s*ahead,middle.y+high,middle.z+s*l*side+c*ahead);}
-    if(k>0&&ribbon(j,P)){const [a,b,d]=HELD.over;P.x+=c*l*a+s*d;P.y+=b;P.z+=-s*l*a+c*d;Vector3.LerpToRef(left,P,k,left);own(HELD.lap,Q);Vector3.LerpToRef(right,Q,k,right);}
+    if(k>0&&ribbon(j,P)){const [a,b,d]=HELD.over;P.x+=c*l*a+s*d;P.y+=b;P.z+=-s*l*a+c*d;Vector3.LerpToRef(left,P,k,left);if(onHim('Spine2',HELD.breast,Q))Vector3.LerpToRef(right,Q,k,right);}
     to.left=left;to.right=right;return to;
    }
    return null;
@@ -114,9 +115,9 @@ export default function farewell(stage){
    if(name==='needle'&&needle&&hold()){Q.copyFrom(way).scaleInPlace(-(NEEDLE.long-NEEDLE.hold)).addInPlace(P);needle.lay(Q.x,Q.y,Q.z,way);}
    if(name==='above'&&light&&j&&onHim('Spine2',[0,POURS.on,-.05],P)){
     const k=pouring(time),{gold,pale}=TENDING,g=stage.height(P.x,P.z);light.show(k>.003);if(k<=.003)return;light.look();
-    const near=mix(.12,POURS.wide[0],k),wide=mix(.4,POURS.wide[1],k);light.face(0,P.x,P.y,P.z,near,near,pale,.85*k);light.face(1,P.x,P.y,P.z,wide,wide,gold,.42*k);
+    const near=mix(.12,POURS.wide[0],k),wide=mix(.4,POURS.wide[1],k);light.face(0,P.x,P.y,P.z,near,near,pale,.46*k);light.face(1,P.x,P.y,P.z,wide,wide,gold,.27*k);
       // Along him, as far as it gets, and in the grass round both of them.
-    light.flat(2,P.x,P.y+.02,P.z,.22,.62*k+.12,j.yaw,gold,.46*k);light.flat(3,P.x,g+.03,P.z-.15,POURS.ground,POURS.ground,0,gold,.30*k);light.flat(4,P.x,g+.04,P.z-.1,POURS.ground*.52,POURS.ground*.52,0,pale,.20*k);
+    light.flat(2,P.x,P.y+.02,P.z,.22,.62*k+.12,j.yaw,gold,.34*k);light.flat(3,P.x,g+.03,P.z-.15,POURS.ground,POURS.ground,0,gold,.22*k);light.flat(4,P.x,g+.04,P.z-.1,POURS.ground*.52,POURS.ground*.52,0,pale,.13*k);
     for(let i=0;i<POURS.motes;i++){const life=1.9,t=((time*.75+i*.137*life)%life)/life,a=i*2.39996,r=.08+.075*(i%4)+.10*t,b=k*Math.sin(t*Math.PI)*.9,size=.006+.003*(i%3);light.face(5+i,P.x+Math.cos(a+t*1.1)*r,P.y-.03+t*(.24+.05*(i%4)),P.z+Math.sin(a+t*1.1)*r,size,size,pale,b);}
     light.send();
    }

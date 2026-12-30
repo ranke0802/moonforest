@@ -12,6 +12,10 @@
 // are a caption all the same. Where only people are in the way, they are left out of the picture until the talk is over (`veil`, clear-view.js;
 // user 2026-12-29: whoever speaks is seen, and nobody stands before him). Whatever ends the talk, end() gives the camera back as it was, number for number.
 //
+// The same for what stands there (`things`, lens-things.js; user 2026-12-30: the open leaf of the village gate over half of the picture and over her arm: "이런식으로 컷씬 중에 물체에 가리는건 최대한
+// 지양해줘"): no leaf, post, wall, trunk, cart or roof before the one who speaks, none right at the lens, none over more than a tenth of the picture. Where all the usual places are taken, the eye
+// goes nearer, past the listener, or farther round (TALK.tight); where not even that is free, the thing itself is not in this picture and is back at the next cut.
+//
 // What she says to herself (user 2026-12-25, chapter 1 told as chapter 2 is) has two shots, asked for by its lines (shot:'over', shot:'hero'):
 // over her shoulder at what she has before her, and her own face from the front. alone() begins it; it ends as a talk does.
 //
@@ -19,6 +23,7 @@
 import {reducedMotion} from './accessibility.js';
 import {askew} from './party/stage-lens.js';
 import {aspectOf,bodyOf,judge} from './clear-view.js';
+import {look as through,stands} from './lens-things.js';
 
 // gap: how far apart the two stand, metres. single/two: the eye behind the listener (back) or off the middle (off), beside the
 // line (side), each in the order they are tried. drop: the point looked at, below the top of the head. eye: the eye's own height
@@ -28,6 +33,9 @@ export const TALK=Object.freeze({
  // The last ones are from between the two, past the listener.
  single:Object.freeze([[.34,.52],[.55,.56],[.18,.50],[.85,.62],[.34,.38],[1.05,.46],[-.24,.36],[-.34,.28],[-.12,.42]].map(row=>Object.freeze(row))),
  two:Object.freeze([2.75,3.1,2.45]),
+ // Where a thing takes the usual places: from between the two, past the listener; then farther off and round, where a face is small enough to be seen from the side; [back, off, up].
+ tight:Object.freeze([[-.42,.28],[-.42,.14],[-.55,.20],[-.30,.05],[-.55,.02],[.75,1.05],[1.05,1.25],[.60,1.55],[1.35,.75],[1.35,.45,.30],[1.60,.70,.42]].map(row=>Object.freeze(row))),
+ twoTight:Object.freeze([2.2,3.4,2.0,3.7]),
  // turn: radians off his own front from which somebody who sits is still talked to. fov: the play's lens (world.js).
  turn:.5,fov:.65,
  // Who is with them and speaks too: [along the line, across it on the far side] from the hero; and how near his face is seen, from between the two.
@@ -44,6 +52,7 @@ export const TALK=Object.freeze({
  // sides, open: looks beside the middle of the picture, radians, and how far a wall must be from the lens there, metres.
  sides:Object.freeze([-.52,-.28,.28,.52]),open:1.7,
  beside:6, // metres: farther off he is a voice
+ nearest:1.12, // metres: no closer to a face than this (stage-lens.js)
  drop:.46,eye:.10,twoDrop:.52,twoEye:.16,near:.42,clear:.34,shoulder:.20,aside:.16,push:.05,seconds:8,room:.10,opening:4,
 });
 // A near face is seen from before it, by the one rule of chapter 2's scenes (party/stage-lens.js). They face each other.
@@ -71,20 +80,20 @@ export function walls(eye,who,clear){
 // Where the eye may be for `who` heard by `other`, on side s of the line hero → partner. others: [{x,z}] who else is about.
 // Returns the clean place {x,z} with the fewest walls beside the view, the first of them, or null.
 // picture(eye): what is wrong with it (clear-view.js judge), 0 for nothing.
-export function singleEye(who,other,sign,{clear,others=[],picture=null}){
+export function singleEye(who,other,sign,{clear,others=[],picture=null,places=TALK.single}){
  const d=Math.hypot(who.x-other.x,who.z-other.z)||1,ux=(who.x-other.x)/d,uz=(who.z-other.z)/d;let best=null,least=Infinity;
- for(const [back,side] of TALK.single){
+ for(const [back,side,up=0] of places){
   // The same half of the ground for both: the way across is that of the line hero → partner, whoever is seen.
   const x=other.x-ux*back+sign.x*side,z=other.z-uz*back+sign.z*side;if(slanted(who,other,x,z)||!clear(who,{x,z}))continue;
-  if(beside(other.x,other.z,x,z,who.x,who.z)<TALK.shoulder)continue;
+  if(beside(other.x,other.z,x,z,who.x,who.z)<TALK.shoulder||places===TALK.tight&&Math.hypot(x-who.x,z-who.z)<TALK.nearest)continue;
   let free=true;for(const one of others)if(Math.hypot(one.x-x,one.z-z)<TALK.near||beside(one.x,one.z,x,z,who.x,who.z)<TALK.clear){free=false;break;}
-  if(!free||picture&&picture({x,z},who)>0)continue;const near=walls({x,z},who,clear);if(near<least){least=near;best={x,z};if(!near)break;}
+  if(!free||picture&&picture({x,z,up},who)>0)continue;const near=walls({x,z},who,clear);if(near<least){least=near;best=up?{x,z,up}:{x,z};if(!near)break;}
  }
  return best;
 }
-export function twoEye(a,b,sign,{clear,others=[],picture=null}){
+export function twoEye(a,b,sign,{clear,others=[],picture=null,places=TALK.single}){
  const mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
- for(const off of TALK.two){
+ for(const off of places===TALK.tight?TALK.twoTight:TALK.two){
   const x=mx+sign.x*off,z=mz+sign.z*off;if(slanted(a,b,x,z)||slanted(b,a,x,z)||!clear(a,{x,z})||!clear(b,{x,z}))continue;
   let free=true;for(const one of others)if(Math.hypot(one.x-x,one.z-z)<TALK.near||beside(one.x,one.z,x,z,mx,mz)<TALK.clear+.25){free=false;break;}
   if(free&&!(picture&&picture({x,z},a,b)>0))return {x,z};
@@ -101,34 +110,35 @@ export function crowd(eye,who,others){
 
 // Alone: where the eye may be behind `me` looking along (ux,uz), on the side `sign`; {x,z} or null. rise(eye): whether the ground lets it see.
 // clear(a,b): a way she could walk; clear(a,b,'view'): what is before the lens, as wide as leaves hang.
-export function overEye(me,ux,uz,sign,{clear,others=[],rise=()=>true}){
+export function overEye(me,ux,uz,sign,{clear,others=[],rise=()=>true,free:open=()=>true}){
  for(const [back,side] of TALK.over){
   const eye={x:me.x-ux*back+sign.x*side,z:me.z-uz*back+sign.z*side},far={x:eye.x+ux*TALK.ahead,z:eye.z+uz*TALK.ahead};
   if(!clear(me,eye)||!clear(eye,far,'view')||!rise(eye))continue;let free=true;
   for(const one of others)if(Math.hypot(one.x-eye.x,one.z-eye.z)<TALK.near+.2||beside(one.x,one.z,eye.x,eye.z,far.x,far.z)<TALK.clear){free=false;break;}
-  if(free)return eye;
+  if(free&&open(eye,'over'))return eye;
  }
  return null;
 }
-export function faceEye(me,ux,uz,sign,{clear,others=[]}){
+export function faceEye(me,ux,uz,sign,{clear,others=[],free:open=()=>true}){
  const yaw=Math.atan2(ux,uz),side=Math.sign(sign.x*uz-sign.z*ux)||1;
  for(const [far,turn] of TALK.face){
   const to=yaw+turn*side,eye={x:me.x+Math.sin(to)*far,z:me.z+Math.cos(to)*far};if(!clear(me,eye))continue;let free=true;
   for(const one of others)if(Math.hypot(one.x-eye.x,one.z-eye.z)<TALK.near+.2||beside(one.x,one.z,eye.x,eye.z,me.x,me.z)<TALK.clear){free=false;break;}
-  if(free)return eye;
+  if(free&&open(eye,'face'))return eye;
  }
  return null;
 }
 
 // solid(): what stands there and is no part of the map's paths, the horse in the shafts and its wagon ([{x,z,yaw,wide,back,ahead}]), or null: its head hid the driver's face
 // (user 2026-12-29). veil(one, on): one of people() is left out of the picture.
+// things(x,z): what stands round there, by its own triangles (lens-things.js), or null; hide(on) of one: it is out of the picture.
 // people(): who else stands about, [{x,z,height,member}] (the story's cast, the one beside the hero: no member); heroName(): what the played one is
 // called in the lines ('나', '엘레나', '요아힘').
 // third(): who is with the hero and may speak in the talk, {id,name,height} or null; stand(spot): he goes there ({x,z,yaw,at: whom he
 // looks at}), null: he is free again. Until 2026-12-24 his words were heard over the innkeeper's face ("…둘이 타도 됩니다").
-export function createTalkShots({api,people=()=>[],solid=()=>null,heroName=()=>'나',heroHeight=()=>1.7,heroTop=heroHeight,third=()=>null,stand=()=>false,veil=()=>{},reduced=reducedMotion}){
+export function createTalkShots({api,people=()=>[],solid=()=>null,things=()=>null,heroName=()=>'나',heroHeight=()=>1.7,heroTop=heroHeight,third=()=>null,stand=()=>false,veil=()=>{},reduced=reducedMotion}){
  const focus={x:0,y:0,z:0,snap:true};
- let talk=null,saved=null,shot='',time=0,alpha=0,beta=0,radius=0;const veiled=[];
+ let talk=null,saved=null,shot='',time=0,alpha=0,beta=0,radius=0;const veiled=[],gone=new Set();
  const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  function clear(from,to,room=TALK.room){
   const nav=api.world?.navigation;try{if(nav?.segmentClear?.({x:from.x,y:0,z:from.z},{x:to.x,y:0,z:to.z},room,true)===false)return false;}catch{/* open ground */}
@@ -140,11 +150,16 @@ export function createTalkShots({api,people=()=>[],solid=()=>null,heroName=()=>'
   const all=rows.map(one=>Object.assign(bodyOf(one,one.height??1.7,ground(one.x,one.z)),{one}));
   judge(bodyOf(who,height,ground(who.x,who.z)),all,eye,focus,{fov:camera?.fov??TALK.fov,aspect:aspectOf(camera),bad:body=>{veiled.push(body.one);veil(body.one,true);}});
  }
- const clean=(who,height,at,ey)=>leaveOut(who,height,{x:at.x,y:ey,z:at.z});
- function letBack(){for(const one of veiled)veil(one,false);veiled.length=0;}
+ const clean=(who,height,at,ey)=>{const eye={x:at.x,y:ey,z:at.z};leaveOut(who,height,eye);takeAway(bodyOf(who,height,ground(who.x,who.z)),eye);};
+ function letBack(){for(const one of veiled)veil(one,false);veiled.length=0;putBack();}
+ // A thing that still spoils the picture is not in it: from this cut to the next one.
+ const lensOf=camera=>({fov:camera?.fov??TALK.fov,aspect:aspectOf(camera)});
+ function putBack(){for(const thing of gone)thing.hide(false);gone.clear();}
+ function takeAway(who,eye){if(!talk?.things?.length)return;for(const thing of through(talk.things,eye,focus,who,lensOf(api.world?.camera)).bad)if(thing.hide&&!gone.has(thing)){gone.add(thing);thing.hide(true);}}
  // Ground to stand on. Before the village gate the road goes on past the circle of the map (movementLimit): there nobody had a place beside her,
  // and what Joachim said was heard over Jeffrey's face (2026-12-26).
  function standable(p,room){const nav=api.world?.navigation;if(!nav?.free)return true;const limit=api.movementLimit?.(p);return (limit===undefined?nav.free(p,room):nav.free(p,room,limit))!==false;}
+ const upright=(p,list)=>!list?.length||stands(list,p.x,ground(p.x,p.z),p.z);
  // Whether she could have walked there, round a bush at most.
  function reach(a,b){
   if(clear(a,b,.4))return true;if(!clear(b,b,.4))return false;let way=null,at=a,long=0;try{way=api.world?.navigation?.path?.(a,b,.34)??null;}catch{/* no way */}
@@ -156,21 +171,22 @@ export function createTalkShots({api,people=()=>[],solid=()=>null,heroName=()=>'
  }
  // From an eye {x,z} at height ey to the point looked at.
  function look(name,eye,ey,tx,ty,tz){
-  const camera=api.world?.camera;if(!camera)return;
+  const camera=api.world?.camera;if(!camera)return;putBack();
   const dx=eye.x-tx,dy=ey-ty,dz=eye.z-tz,r=Math.hypot(dx,dy,dz)||1;focus.x=tx;focus.y=ty;focus.z=tz;
   alpha=Math.atan2(dz,dx);beta=Math.acos(Math.max(-1,Math.min(1,dy/r)));radius=r;time=0;shot=name;
   camera.lowerRadiusLimit=Math.min(saved.lower??.3,.3);camera.upperRadiusLimit=Math.max(saved.upper??0,8);camera.upperBetaLimit=Math.max(saved.betaUpper??0,1.7);camera.minZ=Math.min(saved.minZ??.1,.1);write(camera);
  }
  // Where he who is with them stands, and from where his face is seen, or null.
  // keep: the ways the lens looks in this talk ([eye, whom]); mirrored: he may stand on that side of the two.
- function besides(me,partner,sign,others,keep=null){
+ function besides(me,partner,sign,others,keep=null,list=null,tall=1.8){
   if(keep)sign={x:-sign.x,z:-sign.z};
   const d=Math.hypot(partner.x-me.x,partner.z-me.z)||1,ux=(partner.x-me.x)/d,uz=(partner.z-me.z)/d,at={x:(me.x+partner.x)/2,z:(me.z+partner.z)/2},all=[me,partner,...others];
   for(const [along,across] of TALK.third){
-   const x=me.x+ux*along-sign.x*across,z=me.z+uz*along-sign.z*across;if(!standable({x,z},.32)||!clear(me,{x,z})||all.some(one=>Math.hypot(one.x-x,one.z-z)<.7)||keep?.some(([eye,who])=>eye&&(beside(x,z,eye.x,eye.z,who.x,who.z)<.62||Math.hypot(eye.x-x,eye.z-z)<.6)))continue;
+   const x=me.x+ux*along-sign.x*across,z=me.z+uz*along-sign.z*across;if(!standable({x,z},.32)||!upright({x,z},list)||!clear(me,{x,z})||all.some(one=>Math.hypot(one.x-x,one.z-z)<.7)||keep?.some(([eye,who])=>eye&&(beside(x,z,eye.x,eye.z,who.x,who.z)<.62||Math.hypot(eye.x-x,eye.z-z)<.6)))continue;
    const yaw=Math.atan2(at.x-x,at.z-z);
    for(const [far,turn] of TALK.thirdEye){
     const eye={x:x+Math.sin(yaw+turn)*far,z:z+Math.cos(yaw+turn)*far};if(!clear({x,z},eye)||all.some(one=>Math.hypot(one.x-eye.x,one.z-eye.z)<TALK.near||beside(one.x,one.z,eye.x,eye.z,x,z)<TALK.clear))continue;
+    if(list?.length){const y=ground(x,z)+tall;if(through(list,{x:eye.x,y:y-TALK.eye,z:eye.z},{x,y:y-TALK.drop,z},bodyOf({x,z},tall,y-tall),lensOf(api.world?.camera)).cost>0)continue;}
     return {x,z,yaw,at,eye};
    }
   }
@@ -178,9 +194,9 @@ export function createTalkShots({api,people=()=>[],solid=()=>null,heroName=()=>'
  }
  // He who is with them and says nothing stood wherever his walk had left him, often right behind the one who spoke (seen 2026-12-25): during the
  // talk he is at her other shoulder, half a step back. Or null: no room there.
- function shoulder({me,ux,uz,sign,others},partner){
+ function shoulder({me,ux,uz,sign,others,things:list},partner){
   for(const [back,side] of TALK.shoulderOf){
-   const x=me.x-ux*back-sign.x*side,z=me.z-uz*back-sign.z*side;if(!standable({x,z},.32)||!clear(me,{x,z})||others.some(one=>Math.hypot(one.x-x,one.z-z)<.7))continue;
+   const x=me.x-ux*back-sign.x*side,z=me.z-uz*back-sign.z*side;if(!standable({x,z},.32)||!upright({x,z},list)||!clear(me,{x,z})||others.some(one=>Math.hypot(one.x-x,one.z-z)<.7))continue;
    return {x,z,yaw:Math.atan2(partner.x-x,partner.z-z),at:partner};
   }
   return null;
@@ -194,24 +210,32 @@ export function createTalkShots({api,people=()=>[],solid=()=>null,heroName=()=>'
   let round=false;if(facing!==null){const off=Math.atan2(-dx,-dz)-facing,by=Math.atan2(Math.sin(off),Math.cos(off));if(Math.abs(by)>TALK.turn){const to=facing+Math.sign(by)*TALK.turn;dx=-Math.sin(to)*d;dz=-Math.cos(to)*d;round=true;}}
   const ux=dx/d,uz=dz/d,gap=Math.max(TALK.gap[0],Math.min(TALK.gap[1],d)),others=people().filter(one=>one&&(guest===null||one.id!==guest)&&(aside===null||one.id!==aside)&&Math.hypot(one.x-partner.x,one.z-partner.z)>.3&&Math.hypot(one.x-hero.x,one.z-hero.z)>.3);
   // Nearer or a step back, if there is ground for it and nobody on it.
-  let me={x:hero.x,z:hero.z};if(round||Math.abs(gap-d)>.04){const to={x:partner.x-ux*gap,z:partner.z-uz*gap};if(clear(hero,to)&&standable(to,.35)&&!others.some(one=>Math.hypot(one.x-to.x,one.z-to.z)<.6))me=to;else if(round||d<1||d>2.8)return null;}
+  const list=things((hero.x+partner.x)/2,(hero.z+partner.z)/2)??[];
+  let me={x:hero.x,z:hero.z};if(round||Math.abs(gap-d)>.04){const to={x:partner.x-ux*gap,z:partner.z-uz*gap};if(clear(hero,to)&&standable(to,.35)&&upright(to,list)&&!others.some(one=>Math.hypot(one.x-to.x,one.z-to.z)<.6))me=to;else if(round||d<1||d>2.8)return null;}
   const base=api.world?.camera,side=base?Math.sign(Math.sin(base.alpha)*ux-Math.cos(base.alpha)*uz)||1:1,lens={fov:base?.fov??TALK.fov,aspect:aspectOf(base)};let best=null;
   const tallHer=heroHeight()??1.7,tallHim=partner.height??1.7,hers={...bodyOf(me,heroTop()??1.7,ground(me.x,me.z)),listens:true},his={...bodyOf(partner,tallHim,ground(partner.x,partner.z)),listens:true};
   // The side the player already looks from, unless the other one has more room. First with everybody where he stands; where that shows only one of the
   // two, with those who can be left out of the picture not counted (leaveOut).
-  for(const about of others.some(one=>one.member)?[others,others.filter(one=>!one.member)]:[others]){
+  // Then, where a leaf, a wall, a trunk or a cart takes the usual places, from the closer and the farther ones; at last with those things not in the picture (takeAway).
+  const crowds=others.some(one=>one.member)?[others,others.filter(one=>!one.member)]:[others];
+  for(const [places,barred] of list.length?[[TALK.single,list],[TALK.tight,list],[TALK.single,null]]:[[TALK.single,null]]){
+  const rank=best?best.score:-1;
+  for(const about of crowds){
    const bodies=about.map(one=>bodyOf(one,one.height??1.7,ground(one.x,one.z)));
    for(const s of [side,-side]){
     const sign={x:-uz*s,z:ux*s},picture=(eye,who,with_=null)=>{
-     const him=who===partner,y=ground(who.x,who.z)+(him?tallHim:tallHer),at={x:eye.x,y:y-TALK.eye,z:eye.z};
-     if(with_){const top=(his.foot+hers.foot)/2+Math.max(tallHer,tallHim),aim={x:(me.x+partner.x)/2,y:top-TALK.twoDrop,z:(me.z+partner.z)/2};at.y=top-TALK.twoEye;return judge(his,bodies,at,aim,lens)+judge(hers,bodies,at,aim,lens);}
-     return judge(him?his:hers,[...bodies,him?hers:his],at,{x:who.x+sign.x*TALK.aside,y:y-TALK.drop,z:who.z+sign.z*TALK.aside},lens);};
-    const opts={clear,others:about,picture},them=singleEye(partner,me,sign,opts),her=singleEye(me,partner,sign,opts),both=twoEye(me,partner,sign,opts),score=(them?4:0)+(her?2:0)+(both?1:0)-(them?Math.min(.9,.3*crowd(them,partner,about)+.12*walls(them,partner,clear)):0)-(her?.05*walls(her,me,clear):0);
-    if(them&&(!best||score>best.score))best={score,them,her,both,sign};if(score===7)break;
+     const him=who===partner,y=ground(who.x,who.z)+(him?tallHim:tallHer),at={x:eye.x,y:y-TALK.eye+(eye.up??0),z:eye.z};
+     if(with_){const top=(his.foot+hers.foot)/2+Math.max(tallHer,tallHim),aim={x:(me.x+partner.x)/2,y:top-TALK.twoDrop,z:(me.z+partner.z)/2};at.y=top-TALK.twoEye;return judge(his,bodies,at,aim,lens)+judge(hers,bodies,at,aim,lens)||(barred?through(barred,at,aim,his,lens).cost+through(barred,at,aim,hers,lens).cost:0);}
+     const aim={x:who.x+sign.x*TALK.aside,y:y-TALK.drop,z:who.z+sign.z*TALK.aside};return judge(him?his:hers,[...bodies,him?hers:his],at,aim,lens)||(barred?through(barred,at,aim,him?his:hers,lens).cost:0);};
+    const opts={clear,others:about,picture,places},them=singleEye(partner,me,sign,opts),her=singleEye(me,partner,sign,opts),both=twoEye(me,partner,sign,opts),score=(them?4:0)+(her?2:0)+(both?1:0)-(them?Math.min(.9,.3*crowd(them,partner,about)+.12*walls(them,partner,clear)):0)-(her?.05*walls(her,me,clear):0);
+    if(them&&(!best||score>best.score+(rank>=0?1:0)))best={score,them,her,both,sign};if(score===7)break;
    }
    if(best?.her)break;
   }
-  return best&&{...best,me,others,ux,uz,yaw:Math.atan2(ux,uz),guest:guest!==null?besides(me,partner,best.sign,others)??besides(me,partner,best.sign,others.filter(one=>!one.member))??besides(me,partner,best.sign,others,[[best.them,partner],[best.her,me],[best.both,me],[best.both,partner]]):null};
+  if(best?.her)break;
+  }
+  const near=list.length?list:null,mateTall=third()?.height??1.8;
+  return best&&{...best,me,others,ux,uz,things:near,yaw:Math.atan2(ux,uz),guest:guest!==null?besides(me,partner,best.sign,others,null,near,mateTall)??besides(me,partner,best.sign,others.filter(one=>!one.member),null,near,mateTall)??besides(me,partner,best.sign,others,[[best.them,partner],[best.her,me],[best.both,me],[best.both,partner]],near,mateTall)??(near?besides(me,partner,best.sign,others,null,null)??besides(me,partner,best.sign,others.filter(one=>!one.member)):null):null};
  }
  // A third one of the village who says something while he stands by them: from before his face, on the side of the two.
  function besideThem(name){
@@ -223,7 +247,7 @@ export function createTalkShots({api,people=()=>[],solid=()=>null,heroName=()=>'
   for(const s of [1,-1]){
    const sign={x:-uz*s,z:ux*s};
    for(const [back,side] of TALK.single){
-    const x=other.x-ux*back+sign.x*side,z=other.z-uz*back+sign.z*side;if(slanted(who,other,x,z)||!clear(who,{x,z}))continue;const y=body.crown,cost=judge(body,rest,{x,y:y-TALK.eye,z},{x:who.x,y:y-TALK.drop,z:who.z},lens)+.2*walls({x,z},who,clear);if(cost<least){least=cost;best={x,z};}
+    const x=other.x-ux*back+sign.x*side,z=other.z-uz*back+sign.z*side;if(slanted(who,other,x,z)||!clear(who,{x,z}))continue;const y=body.crown,at={x,y:y-TALK.eye,z},aim={x:who.x,y:y-TALK.drop,z:who.z},cost=judge(body,rest,at,aim,lens)+.2*walls({x,z},who,clear)+Math.min(.7,through(talk.things,at,aim,body,lens).cost*.3);if(cost<least){least=cost;best={x,z};}
    }
   }
   if(!best||least>=1)return false;talk.aside={name,x:one.x,z:one.z,height,eye:best};return true;
@@ -255,27 +279,33 @@ export function createTalkShots({api,people=()=>[],solid=()=>null,heroName=()=>'
     const far=Math.hypot(seen.x-eye.x,seen.z-eye.z)||1;if(foe){const k=Math.max(0,1-1/far);if(!clear(eye,{x:eye.x+(seen.x-eye.x)*k,z:eye.z+(seen.z-eye.z)*k},TALK.body))return false;}
     const ey=Math.max(base+tall+TALK.rise,ground(eye.x,eye.z)+.7),ty=ground(seen.x,seen.z)+TALK.mark;if(ey>base+tall+.6)return false;
     for(let k=.1;k<.95;k+=.1)if(ground(eye.x+(seen.x-eye.x)*k,eye.z+(seen.z-eye.z)*k)>ey+(ty-ey)*k-(far*k<4?.4:.05))return false;return true;}};
+   const list=things(from.x,from.z)??[],lens=lensOf(camera),hers=at=>bodyOf(at,tall,ground(at.x,at.z));let barred=list;
    let best=null,ux=0,uz=1;const full=4+(want('over')?1:0)+(want('hero')?1:0);
    // The roomiest place first (leaves hang wider than a trunk's collider). For somebody she looks at she may go a few steps nearer; a place
    // is looked at from where she is, and rather from a narrow stand than not at all.
+   for(const now of list.length?[list,null]:[null]){barred=now;
    for(const room of foe?TALK.leaves.slice(0,3):TALK.leaves){
     for(const step of foe?TALK.steps:[0]){
      const d=Math.hypot(seen.x-from.x,seen.z-from.z);ux=(seen.x-from.x)/d;uz=(seen.z-from.z)/d;if(step&&d-step<TALK.stay)break;
-     me=step?{x:from.x+ux*step,z:from.z+uz*step}:from;if(step&&!reach(from,me))continue;base=ground(me.x,me.z);open=room;
+     me=step?{x:from.x+ux*step,z:from.z+uz*step}:from;if(step&&(!reach(from,me)||!upright(me,list)))continue;base=ground(me.x,me.z);open=room;
      const side=Math.sign(Math.sin(camera.alpha)*ux-Math.cos(camera.alpha)*uz)||1;
      for(const s of [side,-side]){
-      const sign={x:-uz*s,z:ux*s},over=want('over')?overEye(me,ux,uz,sign,opts):null,her=want('hero')?faceEye(me,ux,uz,sign,opts):null,score=((first==='over'?over:her)?4:0)+(over?1:0)+(her?1:0);
+      const sign={x:-uz*s,z:ux*s};opts.free=(eye,kind)=>{if(!barred)return true;const body=hers(me);if(kind==='face')return through(barred,{x:eye.x,y:base+seenTall-TALK.level,z:eye.z},{x:me.x,y:base+seenTall-TALK.middle,z:me.z},body,lens).cost<=0;
+        const y=Math.max(base+tall+TALK.rise,ground(eye.x,eye.z)+.7);return through(barred,{x:eye.x,y,z:eye.z},{x:eye.x+ux*4,y:y-.12,z:eye.z+uz*4},body,lens).cost<=0;};
+      const over=want('over')?overEye(me,ux,uz,sign,opts):null,her=want('hero')?faceEye(me,ux,uz,sign,opts):null,score=((first==='over'?over:her)?4:0)+(over?1:0)+(her?1:0);
       if(score>=4&&(!best||score>best.score))best={score,sign,over,her,me,ux,uz,base};
      }
      if(best?.score===full)break;
     }
     if(best?.score===full)break;
    }
+   if(best)break;
+   }
    // Only somebody of the village is in the way: without him.
    if(!best&&all.some(one=>one.member)&&!bare)return this.alone(at,lines,others,true);
    if(!best)return false;({me,ux,uz,base}=best);
    if(me!==from){actor.position.x=me.x;actor.position.z=me.z;api.world?.terrain?.place?.(actor.position);}
-   talk={alone:true,member:{npc:{name:null}},guest:null,me,at:seen,sign:best.sign,over:best.over,her:best.her,tall,seenTall,ey:best.over?Math.max(base+tall+TALK.rise,ground(best.over.x,best.over.z)+.7):0,dx:0,dy:0,dz:0};
+   talk={alone:true,things:list.length?list:null,member:{npc:{name:null}},guest:null,me,at:seen,sign:best.sign,over:best.over,her:best.her,tall,seenTall,ey:best.over?Math.max(base+tall+TALK.rise,ground(best.over.x,best.over.z)+.7):0,dx:0,dy:0,dz:0};
    saved={camera,radius:camera.radius,beta:camera.beta,alpha:camera.alpha,upper:camera.upperRadiusLimit,lower:camera.lowerRadiusLimit,betaUpper:camera.upperBetaLimit,minZ:camera.minZ};
    if(actor.rotation)actor.rotation.y=Math.atan2(ux,uz)+turn;
    shot='';lone(first);return true;
@@ -305,7 +335,7 @@ export function createTalkShots({api,people=()=>[],solid=()=>null,heroName=()=>'
    const hero=name==='hero'&&!!talk.her,who=hero?me:partner,eye=hero?talk.her:talk.them,y=ground(who.x,who.z)+(hero?talk.tall:talk.height);
    if(hero===(shot==='hero')&&shot&&shot!=='two'&&shot!=='guest'&&shot!=='aside')return;
    // A little off the middle, to the side the speaker looks from: the room is before the face.
-   look(hero?'hero':'them',eye,y-TALK.eye,who.x+sign.x*TALK.aside,y-TALK.drop,who.z+sign.z*TALK.aside);clean(who,hero?talk.tall:talk.height,eye,y-TALK.eye);
+   look(hero?'hero':'them',eye,y-TALK.eye+(eye.up??0),who.x+sign.x*TALK.aside,y-TALK.drop,who.z+sign.z*TALK.aside);clean(who,hero?talk.tall:talk.height,eye,y-TALK.eye+(eye.up??0));
   },
   // A line stands there: who says it, its number and how many there are. want: the shot the line itself asks for (data `shot`: 'hero',
   // 'them', 'two'), whoever speaks: while the chief tells what he hid, she is seen hearing it. No room for it: the one talked to.

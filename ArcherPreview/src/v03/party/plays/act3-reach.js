@@ -19,7 +19,7 @@ export const SHORT=Object.freeze({from:4.7,pace:2.65,rate:.78,straight:.955,ends
 // And how he goes from his knees onto his left side: when, in how many seconds, how far (radians); lies: metres the joints of that side are over the ground when it lies there.
 export const OVER=Object.freeze({from:.42,over:.62,far:1.32,lies:Object.freeze([['LeftArm',.115],['Head',.125],['LeftUpLeg',.13],['LeftLeg',.088],['LeftHand',.035],['LeftForeArm',.05]])});
 // The lens of it, in the set's frame at his place [aside, along the road, up]: both of them, wide enough for the picture's shape (room: metres that have to be in it); then the hands.
-export const LENS2=Object.freeze({room:4.05,both:Object.freeze({z:-1.72,eye:.86,aim:.80}),down:Object.freeze({z:-1.16,eye:.62,aim:.47,from:.35,over:1.15,near:.80}),hands:Object.freeze({from:1.7,over:2.6,away:1.18,eye:.34,aim:.13}),tan:.337});
+export const LENS2=Object.freeze({room:4.35,both:Object.freeze({z:-1.95,eye:.92,aim:.90}),down:Object.freeze({z:-1.30,eye:.70,aim:.58,from:.55,over:1.35,near:.86}),hands:Object.freeze({from:2.3,over:2.6,away:1.18,eye:.34,aim:.13}),tan:.337});
 // While time stands still the lens comes in (it stays where it is and grows longer): her face, and the two hands. aim: from her face toward her hand, metres it looks under them.
 export const NEARER=Object.freeze({from:1.7,over:3.4,fov:[.32,.150],aim:.46,under:.045});
 const ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v),mix=(a,b,k)=>a+(b-a)*k;

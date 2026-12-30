@@ -154,7 +154,7 @@ export function createCarriage({rig,source=null,seed=Math.random}){
     const easy=w.ease*l.free,runs=w.run*l.free,goes=w.clip*l.free*rest,flies=w.air*l.free,quick=w.dodge*l.free;let on=0;
     if(i===0&&mouth&&easy+runs+flies+quick+goes>.001){// her left hand on the hilt, or on the empty sheath's mouth: thumb along it, palm to her side
      on=Math.min(1,easy+runs+flies+quick+goes);const dir=mouth.d;c.copyFromFloats(-1,0,0);c.subtractInPlace(e.copyFrom(dir).scaleInPlace(Vector3.Dot(c,dir))).normalize();Vector3.CrossToRef(dir,c,a);a.normalize();const F=a.clone(),N=c.clone();
-     g.copyFrom(dir).scaleInPlace(-.075+.155*w.held).addInPlace(mouth.p);g.subtractInPlace(e.copyFrom(F).scaleInPlace(l.size*.85)).subtractInPlace(e.copyFrom(N).scaleInPlace(l.size*(.42+.20*(1-w.held))));
+     g.copyFrom(dir).scaleInPlace(-.075+.155*w.held).addInPlace(mouth.p);g.subtractInPlace(e.copyFrom(F).scaleInPlace(l.size*.85)).subtractInPlace(e.copyFrom(N).scaleInPlace(l.size*.42));
      Vector3.LerpToRef(l.want,g,on,l.want);basis(F.clone().scaleInPlace(Math.cos(HILT)).addInPlace(e.copyFrom(dir).scaleInPlace(Math.sin(HILT))),dir.clone().scaleInPlace(Math.cos(HILT)).subtractInPlace(e.copyFrom(F).scaleInPlace(Math.sin(HILT))),u);u.multiplyToRef(l.back,r);Quaternion.SlerpToRef(l.wantQ,r,on,l.wantQ);l.pole.scaleInPlace(1-on).addInPlace(e.copyFromFloats(.55,-.25,-1).normalize().scaleInPlace(on));
     }else{
      if(easy>.001){// beside her: a little out, a little bent, palm to the thigh, thumb ahead

@@ -13,12 +13,15 @@
 // nobody stands in the way and no wall lies between (posts of the gate, the palisade), nor the horse in its shafts (`solid`).
 // Whoever is in the way from every one of them is left out of the picture from that cut on (clear-view.js, user 2026-12-29: Jena's head
 // hid Jeffrey as he called out the goblins): one of the village until the scene is over, one of the scene for that shot.
+// What stands there is no better before a face than somebody is (`things`, lens-things.js; user 2026-12-30, the open leaf of the gate over half of a picture): the place with the least of it is taken,
+// and a thing that is still in the way is not in that one picture.
 // {on:'elena'}, {on:'joachim'}: the two of chapter 2, whoever of them is played; the other one stands beside the played one (`mate`).
 import {reducedMotion} from './accessibility.js';
 import {inSight,roadWay} from './party/party-ground.js';
 import {guideRoadWeight} from './guide-roads.js';
 import {aspectOf,bodyOf,inFrame,judge} from './clear-view.js';
 import {crosses,walls} from './talk-shots.js';
+import {between,look as through} from './lens-things.js';
 import {askew} from './party/stage-lens.js';
 // room: the width a walker keeps from walls (the guide light's own, so its grid is there already). seen: metres within which a
 // resident is not simply set down at his post. brisk: his pace on the way there. close: nobody begins to speak from farther off.
@@ -41,7 +44,7 @@ const AGAIN=7.5;   // seconds; shorter than any clip that is asked for
 const NEARER=[1,.8,1.25,.64,.5],CLEAR=.55,PASS=.40,ASIDE=.6,PUSH=.055,PUSH_SECONDS=7,FOV=.65;
 const ROUND=[.5,.85,1.2,1.6,2,2.5,3];
 // What a spoilt picture weighs against the order of the places (a step in it is .05 or .12).
-const COST=Object.freeze({hidden:1.6,frame:4,wall:3,solid:4,post:.15,askew:.5});
+const COST=Object.freeze({hidden:1.6,frame:4,wall:3,solid:4,post:.15,askew:.5,thing:1.4});
 // He who is beside the played one: across and back from her, metres.
 const MATE=Object.freeze([[.95,.1],[-.95,.1],[.8,.45],[-.8,.45],[1.2,-.1],[-1.2,-.1]].map(Object.freeze));
 // Somebody of the village behind her, who is not of the scene (filmed 2026-12-26: the herbalist's head and shoulders on Elena's outline). half: metres from the middle of a body to its side;
@@ -52,13 +55,14 @@ const apart=(ex,ez,tx,tz,x,z)=>{const ax=tx-ex,az=tz-ez,bx=x-ex,bz=z-ez,a=Math.h
 const beside=(x,z,ax,az,bx,bz)=>{const vx=bx-ax,vz=bz-az,k=Math.max(0,Math.min(1,((x-ax)*vx+(z-az)*vz)/(vx*vx+vz*vz||1)));return Math.hypot(ax+vx*k-x,az+vz*k-z);};
 // stroll(member): he goes about his place again.
 // mate(): who is with her, {id,x,z,height}, or null; stand({x,z,yaw,at}): he goes there, null: he is free again. played(): 'elena', 'joachim'.
-// solid(): what else stands there ([{x,z,yaw,wide,back,ahead}]) or null. veil(member, on): left out of the picture. heroHeight(): of the one who is played.
-export function createGather({api,cast,log,stroll=null,mate=()=>null,stand=()=>false,played=()=>null,solid=()=>null,veil=(member,on)=>member.visual?.veil?.(on),heroHeight=()=>1.7}){
+// solid(): what else stands there ([{x,z,yaw,wide,back,ahead}]) or null. things(x,z): what stands round there by its own triangles (lens-things.js), or null. veil(member, on): left out of the picture. heroHeight(): of the one who is played.
+export function createGather({api,cast,log,stroll=null,mate=()=>null,stand=()=>false,played=()=>null,solid=()=>null,things=()=>null,veil=(member,on)=>member.visual?.veil?.(on),heroHeight=()=>1.7}){
  const view={on:false,shots:null,line:-1,time:0,acts:0,alpha:0,beta:0,radius:0,turn:null,saved:null},focus={x:0,y:0,z:0,snap:false},spots=[],others=[],asided=[];
- const veiled=new Set(),film={them:{x:0,z:0},partner:{x:0,z:0}};let fellow=null;
+ const veiled=new Set(),gone=new Set(),film={them:{x:0,z:0},partner:{x:0,z:0}};let fellow=null;
  const lean={on:false,radius:null,beta:null,left:0};let rows=null,step=null,waiting=null,pair=null;
  // A clear way between two who talk, wide enough for a body beside a wall, the horse and the wagon.
- const open=(a,b)=>{const boxes=solid();if(boxes)for(const box of boxes)if(crosses(box,a,b,WAY.room))return false;return api.world?.navigation?.segmentClear?.({x:a.x,z:a.z},{x:b.x,z:b.z},.2)!==false;};
+ let about=null;/* the things round her, from the moment a scene opens */
+ const open=(a,b)=>{const boxes=solid();if(boxes)for(const box of boxes)if(crosses(box,a,b,WAY.room))return false;if(about&&between(about,a,b,ground(a.x,a.z)+1.3))return false;return api.world?.navigation?.segmentClear?.({x:a.x,z:a.z},{x:b.x,z:b.z},.2)!==false;};
  const post=(npc,now=log.step())=>now?.gather?.find(row=>row.id===npc.id)??null;
  const ground=(x,z)=>api.world?.terrain?.heightAt?.(x,z)??0;
  function send(member,x,z,{yaw,speed,via=null}){
@@ -111,7 +115,8 @@ export function createGather({api,cast,log,stroll=null,mate=()=>null,stand=()=>f
  }
  // Out of the picture and in it again, both only at a cut. kept: it stays so until the scene is over.
  function show(member){if(veiled.delete(member))veil(member,false);}
- const showAll=()=>{for(const member of [...veiled])show(member);};
+ const showAll=()=>{for(const member of [...veiled])show(member);putBack();};
+ const putBack=()=>{for(const thing of gone)thing.hide(false);gone.clear();};
  // He who is with her stands beside her, off the line to those who come, while the scene has its shots.
  function besideHer(hero){
   fellow=null;const one=mate();if(!one||!view.shots?.some(shot=>shot.on===one.id||shot.two===one.id))return;let mx=0,mz=0;for(const spot of spots){mx+=spot.x/spots.length;mz+=spot.z/spots.length;}
@@ -148,7 +153,7 @@ export function createGather({api,cast,log,stroll=null,mate=()=>null,stand=()=>f
   place(npc){const row=post(npc);return row?{...npc,x:row.x,z:row.z,yaw:row.yaw??0,roam:false}:npc;},
   // said: who has the first word.
   begin(now,said=null){
-   if(!now?.gather)return;const hero=api.getPlayer?.()?.position;if(!hero)return;step=now;rows=[];spots.length=0;others.length=0;pair=null;const lines=new Map();
+   if(!now?.gather)return;const hero=api.getPlayer?.()?.position;if(!hero)return;step=now;rows=[];spots.length=0;others.length=0;pair=null;about=now.shots?things(hero.x,hero.z):null;if(!about?.length)about=null;const lines=new Map();
    for(const row of now.gather){
     const member=cast.find(one=>one.npc.id===row.id);if(!member)continue;
     member.visual.roam?.(null);
@@ -226,6 +231,8 @@ export function createGather({api,cast,log,stroll=null,mate=()=>null,stand=()=>f
      if(boxes)for(const box of boxes)if(crosses(box,subject,eye,.12))score-=COST.solid;
      if(nav?.segmentClear&&!wide)score-=COST.post*walls(eye,subject,(a,b,room)=>nav.segmentClear({x:a.x,y:0,z:a.z},{x:b.x,y:0,z:b.z},room,true)!==false);
      if(!wide&&!two){const to=face?who:hero;if(askew({role:null,head:{x:subject.x,y:eye.y,z:subject.z},face:Math.atan2(to.x-subject.x,to.z-subject.z)},eye,fov))score-=COST.askew;}
+     // Asked last, of a place that is better than those before it: what stands between it and them.
+     if(about&&score>least)score-=(through(about,eye,aim,subject,seen).cost+(second?through(about,eye,aim,second,seen).cost:0))*COST.thing;
      if(score>least){least=score;best=alpha;radius=wanted*NEARER[j];}
     }
    }
@@ -236,6 +243,7 @@ export function createGather({api,cast,log,stroll=null,mate=()=>null,stand=()=>f
    for(const spot of spots){const member=cast.find(one=>one.npc.id===spot.id);if(!member)continue;if(spoils.has(row.get(spot))&&spot!==who&&spot!==talks){if(!veiled.has(member)){veiled.add(member);veil(member,true);}}else show(member);}
    for(const one of others){if(!one.member||veiled.has(one.member))continue;const at=one.member.visual.position,now=at&&Math.hypot(at.x-one.x,at.z-one.z)>.1?bodyOf(at,one.member.visual.height??1.7,ground(at.x,at.z)):null;
     if(now){all.length=0;all.push(now);wrong();}if(spoils.has(row.get(one))||now&&spoils.has(now)){veiled.add(one.member);veil(one.member,true);}}
+   putBack();if(about)for(const one of [subject,second])if(one)for(const thing of through(about,eye,aim,one,seen).bad)if(thing.hide&&!gone.has(thing)){gone.add(thing);thing.hide(true);}
    view.line=index;view.time=view.acts=0;view.on=true;view.alpha=best;view.beta=S.beta;view.radius=radius;
    camera.lowerRadiusLimit=Math.min(view.saved.lower??.3,.3);camera.upperBetaLimit=Math.max(camera.upperBetaLimit??0,1.6);camera.minZ=Math.min(camera.minZ??.1,.1);
    api.viewPartner?.(face?null:{x:who.x,y:ground(who.x,who.z),z:who.z},who.height,face?null:cast.find(one=>one.npc.id===who.id)?.visual.eyes??null);frame(camera);
@@ -264,7 +272,7 @@ export function createGather({api,cast,log,stroll=null,mate=()=>null,stand=()=>f
     if(far<.4)continue;lines.set(npc.id,{member,speed,line:[{x:from.x,z:from.z},...via,home]});
     send(member,home.x,home.z,{yaw:npc.yaw??0,speed,via});member.walkingIn={spot:home,left:distance/speed+8,ready:true,home:true};
    }
-   rows=null;step=null;if(lean.on){lean.on=false;lean.left=1.2;}
+   rows=null;step=null;about=null;if(lean.on){lean.on=false;lean.left=1.2;}
   },
   update(dt){
    if(!rows)for(let i=asided.length;i--;){const member=asided[i],here=cast.includes(member);if(here&&(member.walkingIn||member.visual.walking))continue;asided.splice(i,1);if(here)stroll?.(member);}
@@ -279,7 +287,7 @@ export function createGather({api,cast,log,stroll=null,mate=()=>null,stand=()=>f
    if(lean.on){const k=1-Math.exp(-LEAN.rate*dt);camera.radius+=(Math.min(lean.radius,LEAN.radius)-camera.radius)*k;camera.beta+=(Math.max(lean.beta,LEAN.beta)-camera.beta)*k;}
    else if(lean.left>0){lean.left-=dt;const k=1-Math.exp(-LEAN.back*dt);camera.radius+=(lean.radius-camera.radius)*k;camera.beta+=(lean.beta-camera.beta)*k;if(lean.left<=0){lean.radius=lean.beta=null;}}
   },
-  clear(){endView();fellow=null;spots.length=0;others.length=0;asided.length=0;const camera=api.world?.camera;if(camera&&lean.radius!==null){camera.radius=lean.radius;camera.beta=lean.beta;}lean.on=false;lean.radius=lean.beta=null;lean.left=0;rows=null;step=null;waiting=null;pair=null;},
+  clear(){endView();about=null;fellow=null;spots.length=0;others.length=0;asided.length=0;const camera=api.world?.camera;if(camera&&lean.radius!==null){camera.radius=lean.radius;camera.beta=lean.beta;}lean.on=false;lean.radius=lean.beta=null;lean.left=0;rows=null;step=null;waiting=null;pair=null;},
   get active(){return !!rows;},
   // The way from the lens to whoever is seen: whoever walks about keeps out of it (talk-room.js). null: no shot.
   get film(){return view.on?film:null;},

@@ -3,6 +3,8 @@
 import {EDGE_IN,EDGE_OUT,FOOT_REACH,WAY_REACH} from './ground-site.js';
 import {RAMP_COUNT,ROWS} from './ground-colours.js';
 import {SNOW_GLSL} from './ground-snow-glsl.js';
+/** So many trees and rocks can have given way to the eye at a time (tone.gone in ground-cover.js). */
+export const GONE=12;
 const f=n=>Number.isInteger(n)?n+'.':String(n);
 /** the tone of the meadow taken all together, see LG_TONE below */
 export const MEADOW=Object.freeze({tone:1.03,warm:.055,through:.52});
@@ -75,7 +77,7 @@ vec4 lgStand(vec2 xz){
 `;
 export const GROUND_DEFINITIONS=`
 precision highp sampler2DArray;
-uniform highp vec4 lgSite;uniform highp vec4 lgFrom;uniform highp vec4 lgLay;uniform highp vec4 lgOn;uniform highp vec4 lgSun;uniform highp vec4 lgWorm;uniform highp vec4 lgRamp[${RAMP_COUNT}];
+uniform highp vec4 lgSite;uniform highp vec4 lgFrom;uniform highp vec4 lgLay;uniform highp vec4 lgOn;uniform highp vec4 lgSun;uniform highp vec4 lgWorm;uniform highp vec4 lgGone[${GONE}];uniform highp vec4 lgRamp[${RAMP_COUNT}];
 uniform highp sampler2DArray lgLayers;uniform sampler2D lgNoise;uniform sampler2D lgWay;uniform sampler2D lgPlace;
 ${SNOW_GLSL}
 ${SITE_GLSL}
@@ -107,6 +109,8 @@ vec3 lgShown;
  vec4 way=texture(lgWay,at),plc=texture(lgPlace,at);
  float inside=step(max(abs(at.x-.5),abs(at.y-.5)),.5);way=mix(vec4(1.,.5,1.,0.),way,inside);plc=mix(vec4(1.,0.,0.,.9),plc,inside);
  vec2 across=lgAcross(way.xy);float edge=lgEdge(way.z),cart=way.w,foot=lgFoot(plc.x),crown=plc.y,damp=plc.z;
+ // A tree or a rock that gives way to the eye (sky-veil.js) takes the dark earth at its foot along: alone in the grass it looked like the place of a fire (seen from above on the cherry road, 2026-12-30). lgGone: x, z, how far it reaches, how much of it is gone
+ if(lgGone[0].w>0.)for(int i=0;i<${GONE};i++){vec4 t=lgGone[i];if(t.w<=0.)break;float k=t.w*(1.-smoothstep(t.z*.6,t.z,distance(lgP.xz,t.xy)));foot=mix(foot,max(foot,1.6),k);crown*=1.-.75*k;}
  float near=1.-smoothstep(14.,40.,lgD),close=1.-smoothstep(7.,17.,lgD);
  // --- three sizes of noise: fields, patches, hands
  vec4 nA=mix(LG_FLAT,texture(lgNoise,lgFar(xz)),lgOn.x),nB=mix(LG_FLAT,texture(lgNoise,lgMid(xz)),lgOn.x),nC=mix(LG_FLAT,texture(lgNoise,lgFine(xz)),lgOn.x*near);

@@ -455,13 +455,13 @@ export function createV03NatureWeather(world,{ios=false}={}){
     rainMat.setVector3('uEyePos',rainEye);
   };
   rainAt(0,0,0);
-  let glowStyleDirty=true,lastGlowIntensity=-1;
+  let glowStyleDirty=true,lastGlowIntensity=-1,told=false;
 
   function applyVisibility(){
     if(disposed)return;
     const outdoor=enabled&&!world.cave;
     const raining=outdoor&&(mode==='rain'||rainAmount>0.02);
-    const showGlow=outdoor&&((mode==='firefly')||(!skipPollen&&mode==='pollen'&&rainAmount<0.95));
+    const showGlow=outdoor&&((mode==='firefly'&&!(told&&rainAmount>.3))||(!skipPollen&&mode==='pollen'&&rainAmount<0.95));
     const showCaveVeil=outdoor&&world.mapId==='monster-forest';
     const showGodrays=outdoor&&!skipPollen&&rainAmount<0.85;
     if(glowMesh.isEnabled()!==showGlow)glowMesh.setEnabled(showGlow);
@@ -530,6 +530,9 @@ export function createV03NatureWeather(world,{ios=false}={}){
     const px=Number.isFinite(playerPos?.x)?playerPos.x:0;
     const py=Number.isFinite(playerPos?.y)?playerPos.y:0;
     const pz=Number.isFinite(playerPos?.z)?playerPos.z:0;
+    // A told picture (party/stage-director.js) is taken from near by: a glow-worm between lens and people was as large as a head (2026-12-30). None within it, from the lens to what it looks at and
+    // some metres round it; in the rain none at all.
+    {const now=scene.metadata?.toldScene===true;if(now!==told){told=now;glowStyleDirty=true;applyVisibility();}}
     if(glowMesh.isEnabled()){
       const isFirefly=mode==='firefly';
       const eye=world.camera?.globalPosition??world.camera?.position??center;
@@ -539,6 +542,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
       glowMat.setFloat('uTime',seconds);
       glowMat.setVector3('uCenter',center);
       glowMat.setVector3('uEyePos',eye);
+      if(told&&isFirefly){const at=world.camera?.target??center;excludeZone.set((eye.x+at.x)/2,0,(eye.z+at.z)/2,Math.sqrt((eye.x-at.x)**2+(eye.z-at.z)**2)/2+3.5);glowMat.setVector4('uExclude',excludeZone);}
       const glowIntensity=glint>0?GLINT.light*Math.min(1,glint*1.6)*(state?.skipPollen===true?opened:1):(isFirefly?1.55:0.56)*fade;
       if(glowStyleDirty){
         glowStyleDirty=false;
@@ -546,7 +550,7 @@ export function createV03NatureWeather(world,{ios=false}={}){
         glowMat.setVector3('uBoxSize',isFirefly?fireflyBox:glint>0?GLINT.box:pollenBox);
         // Allow gentle sparse night fireflies across Montheim Village too.
         excludeZone.set(0,0,0,0.0);
-        glowMat.setVector4('uExclude',excludeZone);
+        if(!told||!isFirefly)glowMat.setVector4('uExclude',excludeZone);
         glowMat.setFloat('uScale',isFirefly?0.135:glint>0?GLINT.size:0.058);
         glowMat.setFloat('uSpeed',isFirefly?0.72:glint>0?GLINT.drift:0.55);
         glowMat.setColor3('uColorA',glint>0?GLINT.a:colorA);

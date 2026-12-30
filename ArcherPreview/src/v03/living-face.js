@@ -111,10 +111,11 @@ export function createLiving({scene,nodes,root,eyes:place=null,lids=null,id=lids
  const sees=createEyes(nodes,id,place),seat=new Vector3(),aimed={yaw:0,nod:0},aims={eye:seat,way:null,head:null,neck:null,to:null,yawShare:WATCH.neck,nodShare:WATCH.nod};
  const front=named.get('headfront')??null,chest=joint('Spine2'),neck=joint('Neck'),head=joint('Head'),left=joint('LeftShoulder'),right=joint('RightShoulder'),worn=[chest,left,right,neck,head].filter(Boolean);
  for(let node=head?.node;node?.computeWorldMatrix;node=node.parent)line.unshift(node);
+ const beyond=[]; // what the gestures' own walk leaves out (idle-gestures.js trunk): the head
  let clock=random()*6.28,wind=0,blinkAt=1+random()*3,blinking=-1,more=0,held=0,wanted=0,glance=null,rest=2+random()*GLANCE.wait,yaw=0,pitch=0,free=true,still=false,talks=false,alone=99,was=null,seated=false,tilted=0,carried=false,breathing=1,seen=false;const last=new Vector3(),gestures=createGestures({nodes,root,id,random});
  // mark: where somebody is; follow 0..1: how much of the face is theirs; faceYaw, facePitch: where it looks now, from the way the body faces (pitch: down).
  const mark=new Vector3(),faced=new Vector3();const speech=createSpeech(random);let asked=null,way=manner,hold=MANNER_HOLD,after=0,marked=false,follow=0,faceYaw=0,facePitch=0,share=WATCH.neck,reach=WATCH.yaw,swing=0,swung=0;
- const shown=new Set();
+ const shown=new Set();if(gestures)for(const node of line)if(!gestures.trunk.includes(node))beyond.push(node);
  // Whoever has somebody to look at does not look at the gloves.
  if(gestures)gestures.barred=name=>talks&&(speech.on||alone<TALK_GAP||shown.has(name))||marked&&(GESTURES[id]?.[name]?.head[1]??0)>.12;
  // Where the face looks as the pose has it: as it is known of this head (eye-line.js), the rig's own marker in front of the face, else straight out of the head.
@@ -175,7 +176,7 @@ export function createLiving({scene,nodes,root,eyes:place=null,lids=null,id=lids
   const own=1-follow,aside=yaw+(gestures?.yaw??0)*own,nod=pitch+(gestures?.pitch??0)*own+deepest*nodding(tilted),tilt=gestures?.tilt??0;
   if(!b&&!aside&&!nod&&!tilt&&!follow)return;
   // the pose is newer than what the last frame left there
-  line[0].computeWorldMatrix(true);for(let i=1;i<line.length;i++){line[i].markAsDirty();line[i].computeWorldMatrix();}
+  const walked=gestures?.built===true;if(!walked)line[0].computeWorldMatrix(true);for(let i=walked?0:1,way=walked?beyond:line;i<way.length;i++){way[i].markAsDirty();way[i].computeWorldMatrix();}
   root.getDirectionToRef(FORWARD,ahead);ahead.normalize();Vector3.CrossToRef(Vector3.UpReadOnly,ahead,side);side.normalize();up.copyFrom(Vector3.UpReadOnly);
   lean(chest,side,-deep);neck&&lean(neck,side,deep*.8);
   if(lift){left?.node.markAsDirty();right?.node.markAsDirty();lean(left,ahead,lift);lean(right,ahead,-lift);}

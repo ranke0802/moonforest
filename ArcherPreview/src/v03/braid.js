@@ -7,11 +7,13 @@ import {length2,length3} from './plain-length.js';
 
 // Metres on a body 1.65 high. room: how far a link's end may leave its place; home: how strongly it is called back (1/s²).
 export const BRAID=Object.freeze({
- room:Object.freeze([.022,.050,.082,.115]),home:Object.freeze([230,120,74,52]),damp:4.2,air:Object.freeze([1.0,1.7,2.3,2.8]),weight:7.5,
+ // Heavy hair (user 2026-12-30: "땋은 머리가 너무 심하게 딸랑거리는데 자연스럽게 바꿔줘"). Before: room up to 115 mm and a damping of 4.2: in a run the end went 21 cm from side to side, turned round five times
+ // a second and still swung three seconds after she had stopped. Now 7 cm, three times, and it is home in half a second without going out again.
+ room:Object.freeze([.010,.022,.036,.048]),home:Object.freeze([260,152,100,76]),damp:14,air:Object.freeze([.5,.8,1.05,1.25]),weight:4.6,
  // the breast and what she wears over it, seen from above, in the frame of Spine2; into: what share of its depth a link may sink
  breast:Object.freeze([.155,.125,-.010]),into:.985,out:Object.freeze([.10,.20,.32,.46]),
  bend:Object.freeze([.38,.34,.32,.30]), // how far a link may turn against the one before it: thick hair does not fold
- upper:.085,fore:.078,held:.12,sway:.0045,
+ upper:.085,fore:.078,held:.12,sway:.0035,
 });
 const STEP=1/90,MAX_STEPS=6,JUMP=1.2;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};

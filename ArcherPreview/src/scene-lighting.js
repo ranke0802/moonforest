@@ -4,6 +4,7 @@ import {installStaticShadowCache,releaseCachedRenderLists,staticShadowCasters} f
 import {SHADOW_LOD_CAMERA,selectShadowLod} from './shadow-lod.js';
 import {CasterTable,casterTableOn,MOVES,NOWHERE,STANDS,STANDS_HIDDEN} from './shadow-caster-table.js';
 import {MOVERS} from './shadow-sight.js';
+import {joinCarried} from './v03/one-shade.js';
 
 // Painted character maps are emissive to retain their authored colors. Reuse the
 // existing PBR normals and shadow result instead of adding another render pass.
@@ -191,6 +192,9 @@ export class SceneLighting {
       scene.customLODSelector=fallback;
       scene.onDisposeObservable.addOnce(()=>{if(scene.customLODSelector===fallback)scene.customLODSelector=prevSelector;});
       if(touchDevice||lowShadow)this.setShadowLodEnabled(true);
+      // What a figure carries (sword, sheath, shield) is one body in the shadow map: looked through now and then, before the picture (v03/one-shade.js).
+      const nobody=[],table=this.casterTable;this.carried=joinCarried(shadows,scene,()=>casterTableOn()?table.movers.list:nobody);
+      scene.onBeforeRenderObservable.add(()=>{if(this.shadowLodEnabled&&scene.shadowsEnabled&&this.staticShadows?.active)this.carried.look();});
     }
   }
   setShadowLodEnabled(enabled){
@@ -259,7 +263,7 @@ export class SceneLighting {
   // Called once when a map is replaced (world.js replaceWorldMap), never per frame.
   // Babylon resets render-list lengths but keeps the arrays, so the live shadow
   // pass kept the casters of the left map's busiest frame in the unused tail (0007).
-  releaseRenderLists(){if(this.movingCasters)this.movingCasters.length=0;releaseCachedRenderLists(this.shadows?.getShadowMap?.());this.staticShadows?.releaseLists?.();this.casterTable?.release();}
+  releaseRenderLists(){if(this.movingCasters)this.movingCasters.length=0;releaseCachedRenderLists(this.shadows?.getShadowMap?.());this.staticShadows?.releaseLists?.();this.casterTable?.release();this.carried?.release();}
   setSceneShadows(enabled){
     if(this.scene.shadowsEnabled===enabled)return;
     this.scene.shadowsEnabled=enabled;
@@ -272,7 +276,8 @@ export class SceneLighting {
         if(!defines?.markAsLightDirty)continue;
         // The SDK uses the light-disposal flag to reject the previous shader
         // while the replacement compiles. It can no longer sample shadows.
-        defines.markAsLightDirty(!enabled&&defines.SHADOWS===true);
+        // (The new ground can: v03/look/ground-cover.js. Rejected, it left the sky in its place until its program was built.)
+        defines.markAsLightDirty(!enabled&&defines.SHADOWS===true&&mesh.material?.keepsShadowProgram!==true);
         defines._renderId=-1;
         draw._wasPreviouslyReady=false;
       }

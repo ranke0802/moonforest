@@ -12,8 +12,11 @@ export const HANDS=Object.freeze({his:Object.freeze([.413,.0493,.240]),hers:Obje
 // Seconds of the first picture: her hand sets out, and is there. rift: how long the dark behind Vivian stays open, how long it takes to close; heads: how far each is turned to the other (radians).
 export const TAKES=Object.freeze({sets:1.05,there:2.35});
 export const DARKNESS=Object.freeze({place:Object.freeze([2.25,1.15]),height:2.55,stays:1.5,shuts:1.9});
+// The lens of the second picture: first both faces and the hands between them, then the hands.
+export const NEARS=Object.freeze({from:.5,over:6,eye:[[.42,-.42,1.36],[.43,.16,.80]],aim:[[.46,1.10,.08],[.49,.93,.06]],fov:[.50,.44]});
 export const HEADS=Object.freeze({hers:.50,his:.16});
-export default function make(stage,set){
+const mix=(a,b,k)=>a+(b-a)*k;
+export default function make(stage){
  const at=role=>stage.people.get(role),to={left:null,right:null},his=new Vector3(),hers=new Vector3(),P=new Vector3(),her=lyingHead(),him=lyingHead();
  let rift=null,time=0,held=false;
  // From somebody's mark, in the way he lies: to his left, up, toward his feet.
@@ -29,6 +32,11 @@ export default function make(stage,set){
    her.undo();him.undo();time+=dt;if(stage.cam!=='brought'||!rift)return;
    const p=stage.spot(DARKNESS.place),k=1-ease((time-DARKNESS.stays)/DARKNESS.shuts);rift.set(p.x,p.y,p.z,k,{height:DARKNESS.height,glow:1.05,time:time+3});
   },
+  // `held`: from over the two of them, slowly down to the hands. In the set's frame [right, ahead, up].
+  look(name,age,eye,aim){
+   if(name!=='held')return false;const k=ease((age-NEARS.from)/NEARS.over);for(const [out,row] of [[eye,NEARS.eye],[aim,NEARS.aim]]){const p=stage.spot([mix(row[0][0],row[1][0],k),mix(row[0][1],row[1][1],k)]);out.set(p.x,p.y+mix(row[0][2],row[1][2],k),p.z);}
+   stage.lens?.(mix(NEARS.fov[0],NEARS.fov[1],k));return true;
+  },
   reach(one){
    const j=at('j');if(!j)return null;to.left=to.right=null;if(one.role==='j'){to.left=from(j,HANDS.his,j,his);return to;}
    if(one.role!=='e')return null;const joint=j.rig?.find(m('LeftHand'));if(joint){joint.computeWorldMatrix(true);P.copyFrom(joint.absolutePosition);}else from(j,HANDS.his,j,P);
@@ -36,7 +44,7 @@ export default function make(stage,set){
   },
   draw(){
    const e=at('e'),j=at('j'),k=held?1:ease((time-.5)/1.4);
-   if(e?.rig)her.turn(e.rig.find(m('Neck')),e.rig.find(m('Head')),HEADS.hers*(.35+.65*k)*(e.rig.left??1));if(j?.rig)him.turn(j.rig.find(m('Neck')),j.rig.find(m('Head')),-HEADS.his*(j.rig.left??1));
+   if(e?.rig)her.turn(e.rig.find(m('Neck')),e.rig.find(m('Head')),-HEADS.hers*(.35+.65*k)*(e.rig.left??1));if(j?.rig)him.turn(j.rig.find(m('Neck')),j.rig.find(m('Head')),-HEADS.his*(j.rig.left??1));
    if(e?.rig&&way()>=1&&to)wristThere(e.rig,'Right',hers,.08);
   },
   close(){her.undo();him.undo();rift?.hide?.();rift?.dispose?.();rift=null;},

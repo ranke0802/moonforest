@@ -9,6 +9,7 @@
 //
 // Lifetime: prepare(map) behind the arrival cover, leave() with the map; nothing of a map is kept past it. No allocation per frame
 // once everybody stands in the line.
+import {followFast} from '../../fast-switch.js';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {BELL,CALLS,FIGHTERS,GATE,HEALING,OWING,RACK,SHOUTS,WOUNDED,restPlaces,wordsOf} from '../data/militia.js';
 import {MILITIA_GRIPS} from '../data/militia-grips.js';
@@ -34,6 +35,7 @@ const LINEN=Object.freeze([['Head',.2,[.15,.2]],['LeftForeArm',.1,[.09,.165],[.1
 const OWED_FROM=.6;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
+let byTurns=false;followFast('asks',value=>{byTurns=value;});
 export function createMilitia({api,story,content=null,language=()=>'ko',sound=()=>{},storage=()=>null,chapterKey=()=>null,ally=()=>null,onKill=()=>{},random=Math.random,makeArms=createArms,drill:getDrill=loadDrill,makeBody=createMilitiaBody,dress=dressProp,fighters=FIGHTERS,calls=CALLS}={}){
  let rallyAt=0;const wounds=createWounds({storage}),rows=new Map(),line=[],preys=[],bars=[],friends=[],bodies=[],spot={x:0,z:0},before={x:0,z:0};
  let arms=null,armsMap=null,drill=null,drillJob=null,call=null,key=null,mapId=null,bound=null,clock=0,dealAt=0,dayAt=0,sayAt=0,yours=0,ours=0,phase='',restLeft=0,down=false,disposed=false,searched=false,ringing=null,thanked=0,rallied=true;
@@ -337,6 +339,7 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
  function tally(){
   const list=foes();for(let i=0;i<list.length;i++){const foe=list[i];if(!foe.raider||!foe.brain)continue;const hp=Math.max(0,foe.brain.hp);if(foe.militiaHp===undefined)foe.militiaHp=foe.brain.maxHp??hp;if(foe.militiaHp>hp)yours+=foe.militiaHp-hp;foe.militiaHp=hp;}
  }
+ let watched=0,whose=0;
  const none=Object.freeze([]);
  const self={
   wounds,restPlaces,get calling(){return key;},get line(){return line;},get arms(){return arms;},
@@ -359,7 +362,12 @@ export function createMilitia({api,story,content=null,language=()=>'ko',sound=()
    if(armsMap!==mapId)void self.prepare(mapId);
    if((dayAt-=dt)<=0){dayAt=.5;wounds.pass(api.world?.v03Remaster?.hour,days());admit();attend();}
    toll(dt);
-   if(arms?.weapons.size)for(const weapon of arms.weapons.values())weapon.gone?.();
+   // Only a told picture and the camera of a talk put somebody out of sight: then all are asked in every picture, and for a moment after. Else one a picture, by turns: each question
+   // builds a joint and all above it anew (64 us of a village's 12,000, 2026-12-30). Only with the story's own trial (?fast-asks=1).
+   if(arms?.weapons.size){
+    if(!byTurns||story.dialogueOpen||story.cutActive||story.sceneActive)watched=.6;else watched-=dt;let i=0;whose=(whose+1)%arms.weapons.size;
+    for(const weapon of arms.weapons.values())if(watched>0||i++===whose)weapon.gone?.();
+   }
    if(!arms?.weapons.size||!drill)return;
    const told=story.dialogueOpen||story.cutActive||story.sceneActive,name=raidOn();
    if(name&&!told){if(name!==key){if(call&&phase==='rest'&&calls[name]===call){phase='fight';}else end(false);if(!call)begin(name);else enlist();}else if((clock%1)<dt)enlist();}

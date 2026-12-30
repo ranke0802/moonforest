@@ -62,10 +62,10 @@ function told(){
   if(step.beat?.cue)out.push({at:quest.id,id:step.id,cues:[step.beat.cue]});
   if(step.away)out.push({at:quest.id,id:'away',cues:[{set:step.away.set,cam:step.away.cam}]});
  }
- return out;
+ /* SCENE=c2-reach,c2-rage: those alone, while one works on them */const only=process.env.SCENE?.split(',');return only?out.filter(one=>only.includes(one.id)):out;
 }
 for(const fallen of [false,true])test('no joint beyond what a body can do, in every line of every told picture'+(fallen?' (the Fallen Saint)':''),async t=>{
- quiet(t);const s=await put(t,{fallen}),meters=new Map([...s.bodies].map(([name,body])=>[name,meterOf(body.record.encounter.asset,HINGES[body.spec.id])])),pictures=told().filter(one=>/^E3[234]/.test(one.at)===fallen),bad=new Map();let looked=0,turned=0;
+ quiet(t);const s=await put(t,{fallen}),meters=new Map([...s.bodies].map(([name,body])=>[name,meterOf(body.record.encounter.asset,HINGES[body.spec.id])])),pictures=told().filter(one=>/^E3[234]/.test(one.at)===fallen),bad=new Map();let looked=0,turned=0,where='';
  for(const {id,cues} of pictures){
   await s.open(cues[0]);
   for(const [line,cue] of cues.entries()){
@@ -73,7 +73,7 @@ for(const fallen of [false,true])test('no joint beyond what a body can do, in ev
    for(let f=0;f<48;f++){
     await s.frame();if(!s.director.active)break;if(f>32&&f%5)continue;const now={};
     for(const one of s.director.inspect().people){
-     const name=one.role==='e'?'elena':one.role==='j'?'joachim':null;if(!name||!s.bodies.get(name).shown)continue;const angles=meters.get(name).measure();looked++;if(!s.director.covered)turned=Math.max(turned,Math.abs(angles.headYaw));
+     const name=one.role==='e'?'elena':one.role==='j'?'joachim':null;if(!name||!s.bodies.get(name).shown)continue;const angles=meters.get(name).measure();looked++;if(!s.director.covered&&Math.abs(angles.headYaw)>turned){turned=Math.abs(angles.headYaw);where=`${id}/${line} ${name} ${one.pose} (${s.director.set} ${s.director.inspect().cam}), frame ${f}`;}
      for(const [key,value,much] of wrong(angles)){if(KNOWN.some(row=>row[0]===name&&row[1]===one.pose&&key.endsWith(row[2])&&much<=row[3]))continue;const what=`${id}/${line} ${name} ${one.pose} ${key}`;if(!(Math.abs(bad.get(what)??0)>Math.abs(value)))bad.set(what,Math.round(value));}
      const turns=meters.get(name).turns();now[name]=turns;if(before?.[name]&&f>1&&f<33&&!s.director.covered){const by=flips(before[name],turns);for(const key in by)if(by[key]>FLIP)bad.set(`${id}/${line} ${name} ${one.pose} ${key} turns over`,Math.round(by[key]));}
     }before=now;
@@ -81,8 +81,8 @@ for(const fallen of [false,true])test('no joint beyond what a body can do, in ev
   }
   s.director.end();await s.frames(3);
  }
- t.diagnostic(`${pictures.length} pictures, ${looked} poses looked at, ${bad.size} beyond the limits, the head turned by ${turned.toFixed(0)} at most`);
- assert.ok(pictures.length>(fallen?8:20));assert.deepEqual(Object.fromEntries(bad),{});assert.ok(turned<50,'neck and head together: '+turned);
+ t.diagnostic(`${pictures.length} pictures, ${looked} poses looked at, ${bad.size} beyond the limits, the head turned by ${turned.toFixed(0)} at most: ${where}`);
+ if(!process.env.SCENE)assert.ok(pictures.length>(fallen?8:20));assert.deepEqual(Object.fromEntries(bad),{});assert.ok(turned<50,`neck and head together: ${turned.toFixed(1)} in ${where}`);
 });
 test('the dart: his palm lies on the side of his neck, a finger’s breadth from where it went in',async t=>{
  quiet(t);const s=await put(t),{cues}=told().find(one=>one.id==='c2-dart'),body=s.bodies.get('joachim');await s.open(cues[0]);for(const cue of cues.slice(1)){if(cue)s.director.line({cue});await s.frames(40);}

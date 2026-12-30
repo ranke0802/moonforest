@@ -40,6 +40,12 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
        (a.x-center.x)**2+(a.z-center.z)**2>radius*radius)return 0;
     return ambientMoving ? .5 : 1;
   };
+  // Nothing but resting, getting up, lying down or strolling: the neck follows nobody, no step is planted, nobody strikes or is struck (calm-foes.js).
+  encounter.atPeace=()=>{
+    const b=encounter.brain;
+    return state.enabled&&ready&&state.phase==='ambient'&&!!b&&b.behavior==='rest'&&(b.mode==='idle'||b.mode==='move'||b.mode==='rise'||b.mode==='settle')&&!protectedReaction(b)&&
+      !encounter.grab?.active&&!encounter.knockTurn&&!encounter.impactFlight&&!(encounter.externalHold>0)&&!encounter.storyHold&&!encounter.prey&&!(encounter.knockVelocity?.lengthSquared()>1e-6);
+  };
   const lying=b=>b.state===restState||b.state===alertState;
   const sceneryRadius=()=>monsterSceneryRadius(encounter.regularWolfId??(encounter.kind==='wolf'?'alpha-wolf':null));
   const random=()=>{const value=Number(encounter.brain?.random?.()??Math.random());return Number.isFinite(value)?Math.max(0,Math.min(1,value)):.5;};
@@ -278,12 +284,12 @@ export function installMonsterTerritory(encounter,territory,{walkSpeed=1,getPlay
         const moved=Math.hypot(this.actor.position.x-beforeX,this.actor.position.z-beforeZ),b=this.brain;
         if(moved<1e-5&&beforeMode==='move'&&beforeState===walkState){
           if(state.phase==='ambient'){ambientMoving=false;ambientTime=2+random()*2;}else travelWait=.5;
-          noncombatPose();if(!this._ambientLogicalOnly){this.animator.transition(b.state,{clipTime:b.time,actionId:b.serial,blendDuration:.12});this.animator.update(0);}
+          noncombatPose();if(!this._ambientLogicalOnly){this.playPose(b.state,{clipTime:b.time,actionId:b.serial,blendDuration:.12},0);}
         }else if(moved>=1e-5&&this.kind==='wolf'){
           // The imported walk is in-place. Its source phase follows accepted
           // world travel, so obstruction cannot keep advancing the feet.
           const source=beforeState===b.state&&beforeSerial===b.serial?beforeTime:0,duration=b.durations[b.state],rate=this.balance?.locomotionPlaybackRate??1,time=(source+moved/walkSpeed*rate)%Math.max(.001,duration??1);
-          if(Math.abs(time-b.time)>1e-6){b.time=time;if(!this._ambientLogicalOnly){this.animator.transition(b.state,{clipTime:time,actionId:b.serial});this.animator.update(0);}}
+          if(Math.abs(time-b.time)>1e-6){b.time=time;if(!this._ambientLogicalOnly){this.playPose(b.state,{clipTime:time,actionId:b.serial},0);}}
         }
       }
       // The native encounter faces an idle actor toward the player. Restore

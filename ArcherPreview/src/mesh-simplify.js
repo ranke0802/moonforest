@@ -1,6 +1,6 @@
 import {Geometry,Mesh,SubMesh,VertexBuffer} from '@babylonjs/core';
 import {MeshoptSimplifier} from 'meshoptimizer/simplifier';
-import {simplifierCoreReady,simplifyShape} from './mesh-simplify-core.js';
+import {simplifierCoreReady,simplifyAsked} from './mesh-simplify-core.js';
 
 // Index-only simplification (meshoptimizer). Vertices, skin weights, UVs and
 // normals stay exactly as authored; only fewer triangles reference them, so
@@ -35,13 +35,15 @@ export function simplifyOwnMesh(mesh,options){
 // Without workers (tests) it is worked out here. The worker lives as long as something is asked of it.
 let worker=null,asked=0;const waiting=new Map();
 function endWorker(error){const rest=[...waiting.values()];waiting.clear();worker?.terminate();worker=null;for(const one of rest)one.reject(error);}
-export async function fewerTriangles(positions,normals,uvs,indices,wants){
- const shape={positions:Float32Array.from(positions),normals:normals?Float32Array.from(normals):null,uvs:uvs?Float32Array.from(uvs):null,indices:Uint32Array.from(indices)};
- if(typeof Worker!=='function'){await simplifierCoreReady();return wants.map(want=>simplifyShape(shape,want));}
+export const fewerTriangles=(positions,normals,uvs,indices,wants)=>askSimplifier({positions:Float32Array.from(positions),normals:normals?Float32Array.from(normals):null,uvs:uvs?Float32Array.from(uvs):null,indices:Uint32Array.from(indices)},wants);
+// The nets of the heroine (v03/hero-net.js): shape also with joints, weights and keep; wants: [{error, ink}]. Its arrays are given away.
+export const lighterNets=(shape,wants)=>askSimplifier(shape,wants.map(want=>({...want,net:true})));
+async function askSimplifier(shape,wants){
+ if(typeof Worker!=='function'){await simplifierCoreReady();return wants.map(want=>simplifyAsked(shape,want));}
  if(!worker){worker=new Worker(new URL('./mesh-simplify-worker.js',import.meta.url),{type:'module'});
   worker.onmessage=({data})=>{const one=waiting.get(data.id);waiting.delete(data.id);if(!waiting.size){worker?.terminate();worker=null;}if(data.error)one?.reject(new Error(data.error));else one?.resolve(data.lists);};
   worker.onerror=event=>{event.preventDefault?.();endWorker(new Error(event.message||'mesh simplify worker'));};}
- const id=++asked;return new Promise((resolve,reject)=>{waiting.set(id,{resolve,reject});worker.postMessage({id,shape,wants},[shape.positions.buffer,shape.indices.buffer,...(shape.normals?[shape.normals.buffer]:[]),...(shape.uvs?[shape.uvs.buffer]:[])]);});
+ const id=++asked;return new Promise((resolve,reject)=>{waiting.set(id,{resolve,reject});worker.postMessage({id,shape,wants},[...new Set(Object.values(shape).filter(Boolean).map(part=>part.buffer))]);});
 }
 // The same (non-owned) vertex buffers under another index list: no vertex data is copied.
 function indexGeometry(name,geometry,indices){

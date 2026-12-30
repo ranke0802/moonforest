@@ -1,3 +1,4 @@
+// (also for her sheath: one mesh without a skeleton)
 // pack.mjs RIKA.glb OUT.glb ['{"quality":2,"rdo":1,"head":2048,"body":2048}'] : the new Rika as the game has its people (0.4: apprentice-elena-sleeves.glb): meshopt, KTX2 (UASTC, all smaller pictures, zstd).
 // Every corner stays where it is, to the last bit; no triangle goes, nothing is painted. What changes is how it is written down: corners in the order a graphics card likes, directions and picture
 // places in whole numbers (a twentieth of a degree, a thirtieth of a point), weights in 255 parts that add up, and round the islands of a picture the paint goes on until it meets the next island's
@@ -9,7 +10,7 @@ const [,,from,to,raw='{}']=process.argv,o={quality:2,rdo:1,head:2048,body:2048,.
 const KIND={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array},WIDE={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
 function read(i){const a=g.accessors[i],v=g.bufferViews[a.bufferView],T=KIND[a.componentType],n=WIDE[a.type]*a.count,at=(v.byteOffset??0)+(a.byteOffset??0);if(v.byteStride&&v.byteStride!==WIDE[a.type]*T.BYTES_PER_ELEMENT)throw new Error('interleaved');return new T(bin.buffer.slice(bin.byteOffset+at,bin.byteOffset+at+n*T.BYTES_PER_ELEMENT));}
 // ----- the new file, put together by hand: two buffers, the packed one and the length of the unpacked one (EXT_meshopt_compression)
-const out={asset:{version:'2.0',generator:'moonforest rika-new/pack.mjs'},extensionsUsed:['EXT_meshopt_compression',...o.draft?[]:['KHR_texture_basisu']],extensionsRequired:['EXT_meshopt_compression',...o.draft?[]:['KHR_texture_basisu']],scene:0,scenes:g.scenes,nodes:g.nodes,skins:g.skins.map(s=>({...s})),meshes:[],materials:[],textures:[],images:[],samplers:g.samplers,accessors:[],bufferViews:[],animations:[]},parts=[];let at=0,plain=0;
+const out={asset:{version:'2.0',generator:'moonforest rika-new/pack.mjs'},extensionsUsed:['EXT_meshopt_compression',...o.draft?[]:['KHR_texture_basisu']],extensionsRequired:['EXT_meshopt_compression',...o.draft?[]:['KHR_texture_basisu']],scene:0,scenes:g.scenes,nodes:g.nodes,skins:(g.skins??[]).map(s=>({...s})),meshes:[],materials:[],textures:[],images:[],samplers:g.samplers,accessors:[],bufferViews:[],animations:[]},parts=[];let at=0,plain=0;
 const put=bytes=>{const b=Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength),start=at;parts.push(b);at+=b.length;const rest=(4-at%4)%4;if(rest){parts.push(Buffer.alloc(rest));at+=rest;}return [start,b.length];};
 const asBytes=a=>new Uint8Array(a.buffer,a.byteOffset,a.byteLength);
 function packed(bytes,count,stride,mode,filter=null,target){const code=E.encodeGltfBuffer(bytes,count,stride,mode,0),[byteOffset,byteLength]=put(code);out.bufferViews.push({buffer:1,byteOffset:plain,byteLength:count*stride,...(mode==='ATTRIBUTES'?{byteStride:stride}:{}),...(target?{target}:{}),extensions:{EXT_meshopt_compression:{buffer:0,byteOffset,byteLength,byteStride:stride,count,mode,...(filter?{filter}:{})}}});plain+=count*stride;plain+=(4-plain%4)%4;return out.bufferViews.length-1;}
@@ -17,16 +18,16 @@ const accessor=(bufferView,componentType,type,count,more={})=>{out.accessors.pus
 const bounds=(a,k)=>{const min=Array(k).fill(Infinity),max=Array(k).fill(-Infinity);for(let i=0;i<a.length;i++){const c=i%k;if(a[i]<min[c])min[c]=a[i];if(a[i]>max[c])max[c]=a[i];}return {min,max};};
 const table=[];
 function part(p){
- const name=g.materials[p.material].name.replace(/_/g,'-'),P=read(p.attributes.POSITION),N=read(p.attributes.NORMAL),U=read(p.attributes.TEXCOORD_0),J=read(p.attributes.JOINTS_0),W=read(p.attributes.WEIGHTS_0),I=Uint32Array.from(read(p.indices)),n=P.length/3;
+ const name=g.materials[p.material].name.replace(/_/g,'-'),P=read(p.attributes.POSITION),N=read(p.attributes.NORMAL),U=read(p.attributes.TEXCOORD_0),held=p.attributes.JOINTS_0!==undefined,J=held?read(p.attributes.JOINTS_0):null,W=held?read(p.attributes.WEIGHTS_0):null,I=Uint32Array.from(read(p.indices)),n=P.length/3;
  // the same triangles in another order (map: old corner -> new)
  const [map,count]=E.reorderMesh(I,true,true);if(count!==n)console.log(name,'corners nobody uses:',n-count);if(count>=65536)throw new Error('too many corners for 16 bits');
  const move=(a,k,T,put_)=>{const q=new T(count*k);for(let i=0;i<n;i++){const to=map[i];if(to===0xffffffff)continue;for(let c=0;c<k;c++)q[to*k+c]=put_?put_(a[i*k+c],i,c):a[i*k+c];}return q;};
  const pos=move(P,3,Float32Array),uv=move(U,2,Uint16Array,v=>{if(v<-1e-6||v>1+1e-6)throw new Error('a picture place outside: '+v);return Math.round(Math.min(1,Math.max(0,v))*65535);}),j8=new Uint8Array(count*4),w8=new Uint8Array(count*4),dir=new Float32Array(count*4);
- for(let i=0;i<n;i++){const t=map[i]*4;if(map[i]===0xffffffff)continue;let sum=0,most=0,all=0;for(let k=0;k<4;k++)all+=W[i*4+k];
-  for(let k=0;k<4;k++){const w=Math.round(W[i*4+k]/all*255);w8[t+k]=w;j8[t+k]=w?J[i*4+k]:0;sum+=w;if(w>w8[t+most])most=k;}w8[t+most]+=255-sum;
+ for(let i=0;i<n;i++){const t=map[i]*4;if(map[i]===0xffffffff)continue;let sum=0,most=0,all=0;if(held)for(let k=0;k<4;k++)all+=W[i*4+k];
+  if(held)for(let k=0;k<4;k++){const w=Math.round(W[i*4+k]/all*255);w8[t+k]=w;j8[t+k]=w?J[i*4+k]:0;sum+=w;if(w>w8[t+most])most=k;}if(held)w8[t+most]+=255-sum;
   const x=N[i*3],y=N[i*3+1],z=N[i*3+2],l=Math.hypot(x,y,z)||1;dir[t]=x/l;dir[t+1]=y/l;dir[t+2]=z/l;dir[t+3]=0;}
  const oct=E.encodeFilterOct(dir,count,8,12),index=Uint16Array.from(I),V=34962;
- const attributes={POSITION:accessor(packed(asBytes(pos),count,12,'ATTRIBUTES',null,V),5126,'VEC3',count,bounds(pos,3)),NORMAL:accessor(packed(oct,count,8,'ATTRIBUTES','OCTAHEDRAL',V),5122,'VEC3',count,{normalized:true}),TEXCOORD_0:accessor(packed(asBytes(uv),count,4,'ATTRIBUTES',null,V),5123,'VEC2',count,{normalized:true}),JOINTS_0:accessor(packed(j8,count,4,'ATTRIBUTES',null,V),5121,'VEC4',count),WEIGHTS_0:accessor(packed(w8,count,4,'ATTRIBUTES',null,V),5121,'VEC4',count,{normalized:true})};
+ const attributes={POSITION:accessor(packed(asBytes(pos),count,12,'ATTRIBUTES',null,V),5126,'VEC3',count,bounds(pos,3)),NORMAL:accessor(packed(oct,count,8,'ATTRIBUTES','OCTAHEDRAL',V),5122,'VEC3',count,{normalized:true}),TEXCOORD_0:accessor(packed(asBytes(uv),count,4,'ATTRIBUTES',null,V),5123,'VEC2',count,{normalized:true}),...(held?{JOINTS_0:accessor(packed(j8,count,4,'ATTRIBUTES',null,V),5121,'VEC4',count),WEIGHTS_0:accessor(packed(w8,count,4,'ATTRIBUTES',null,V),5121,'VEC4',count,{normalized:true})}:{})};
  const indices=accessor(packed(asBytes(index),index.length,2,'TRIANGLES',null,34963),5123,'SCALAR',index.length);
  table.push([name,'triangles',I.length/3,'corners',count,Object.fromEntries(Object.entries({...attributes,indices}).map(([k,a])=>[k,out.bufferViews[out.accessors[a].bufferView].extensions.EXT_meshopt_compression.byteLength]))]);
  return {name,primitive:{attributes,indices,material:p.material,mode:4},uv:move(U,2,Float32Array),I}; // (I speaks of the corners in their new order)
@@ -48,7 +49,7 @@ export function fill(picture,uv,indices){
 const made=g.meshes[0].primitives.map(part);if(g.meshes.length!==1)throw new Error('more than one mesh');out.meshes=[{name:g.meshes[0].name,primitives:made.map(m=>m.primitive)}];
 const pictures=[];
 for(const [k,m] of g.materials.entries()){
- const own=made.find(q=>q.primitive.material===k),img=g.images[g.textures[m.pbrMetallicRoughness.baseColorTexture.index].source],v=g.bufferViews[img.bufferView],edge=/head/.test(m.name)?o.head:o.body,p=await pixels(bin.subarray(v.byteOffset??0,(v.byteOffset??0)+v.byteLength),{size:null});
+ const own=made.find(q=>q.primitive.material===k),tex=g.textures[m.pbrMetallicRoughness.baseColorTexture.index],img=g.images[tex.source??tex.extensions?.EXT_texture_webp?.source],v=g.bufferViews[img.bufferView],own2=/head|body/.test(m.name),p=await pixels(bin.subarray(v.byteOffset??0,(v.byteOffset??0)+v.byteLength),{size:null}),edge=!own2?p.width:/head/.test(m.name)?o.head:o.body;/* (corset and sheath: a picture of their own, long and low, as large as it is) */
  const covered=fill(p,own.uv,own.I);let q=p;if(edge!==p.width){const {sharp}=await import('./packs.mjs'),r=await sharp(Buffer.from(p.data),{raw:{width:p.width,height:p.height,channels:4}}).resize(edge,edge,{fit:'fill',kernel:'lanczos3'}).raw().toBuffer({resolveWithObject:true});q={data:new Uint8Array(r.data),width:edge,height:edge};}
  if(o.draft){const {sharp}=await import('./packs.mjs'),png=await sharp(Buffer.from(q.data),{raw:{width:q.width,height:q.height,channels:4}}).removeAlpha().png({compressionLevel:4}).toBuffer();out.images.push({mimeType:'image/png',name:own.name,at:new Uint8Array(png)});out.textures.push({sampler:0,source:out.images.length-1});out.materials.push({name:own.name,doubleSided:!!m.doubleSided,pbrMetallicRoughness:{metallicFactor:0,baseColorTexture:{index:out.textures.length-1}}});pictures.push([own.name,q.width+'x'+q.height,'png',png.length,'of it painted',+covered.toFixed(3)]);continue;}
  const code=await ktx2(q.data,q.width,q.height,o),u=await unpack(code);let s=0,most=0;for(let i=0;i<q.data.length;i++){if(i%4===3)continue;const d=Math.abs(q.data[i]-u.data[i]);s+=d*d;if(d>most)most=d;}
@@ -57,7 +58,7 @@ for(const [k,m] of g.materials.entries()){
 }
 // ----- bones and clip as they are
 const free=(a,type)=>{const [byteOffset,byteLength]=put(asBytes(a));out.bufferViews.push({buffer:0,byteOffset,byteLength});return out.bufferViews.length-1;};
-{const s=out.skins[0],m=read(s.inverseBindMatrices);s.inverseBindMatrices=accessor(free(m),5126,'MAT4',m.length/16);}
+if(out.skins.length){const s=out.skins[0],m=read(s.inverseBindMatrices);s.inverseBindMatrices=accessor(free(m),5126,'MAT4',m.length/16);}
 const seen=new Map(),same=i=>{if(!seen.has(i)){const a=g.accessors[i],d=read(i);seen.set(i,accessor(free(d),a.componentType,a.type,a.count,a.min?{min:a.min,max:a.max}:{}));}return seen.get(i);};
 for(const a of g.animations??[])out.animations.push({name:a.name,channels:a.channels,samplers:a.samplers.map(s=>({...s,input:same(s.input),output:same(s.output)}))});
 for(const im of out.images){const [byteOffset,byteLength]=put(im.at);delete im.at;out.bufferViews.push({buffer:0,byteOffset,byteLength});im.bufferView=out.bufferViews.length-1;}

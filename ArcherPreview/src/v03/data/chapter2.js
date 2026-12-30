@@ -138,6 +138,8 @@ const NPCS=Object.freeze([
  {id:'halian',name:'할리안',visual:'chief-son',map:'witch-cave',x:29,z:-39.4,yaw:0,roam:false,during:['E31/cave','E32/lab','E32/halian']},
  {id:'halian',name:'할리안',visual:'chief-son',map:'monster-forest',x:3.4,z:4.6,yaw:-2.4,roam:false,walkIn:true,idle:'c2-idle-halian',during:['E28/vial']},
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian',during:['E22/cover','E30/silence','E30/rage']},
+ // Beyond the torches, too far off to hear them (c2-rage; stage.js rage, y): in the picture only, there is no word with him that evening.
+ {id:'youth',name:'제프리',visual:'youth',map:'village',x:2.25,z:46.4,yaw:0,roam:false,during:['E30/silence','E30/rage']},
  // The back Joachim gave him to watch: he is there from the last fight's beginning until the dart.
  {id:'halian',name:'할리안',visual:'chief-son',map:'village',x:4.6,z:50.6,yaw:-.4,roam:false,idle:'c2-idle-halian-watch',during:['E30/stand','E30/dart']},
  ...STREAM.herbs.map((spot,i)=>({id:'herb-'+(i+1),name:'달맞이풀',visual:'clue-herb',map:'great-plains',...spot,yaw:i,roam:false,clue:true,seen:['E25/stream'],word:'herb',act:'dig'})),

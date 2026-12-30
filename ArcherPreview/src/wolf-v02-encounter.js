@@ -19,6 +19,7 @@ import {WolfV02AirReaction} from './wolf-v02-air-reaction.js';
 import {WolfV02RunRamLayer,WolfV02ForepawBrace,WOLF_V02_RUN_RAM_OVERLAY} from './wolf-v02-run-ram.js';
 import {isV03} from './v03/edition.js';
 import {angleDelta,hasLineOfSight} from './combat-runtime-core.js';
+import {calmFoes,foesOn,guardRoot,markPose} from './calm-foes.js';
 
 // These are the physical part envelopes; player capsule radius is added once.
 // Their centres always come from the post-navigation, authored skeletal pose.
@@ -99,6 +100,8 @@ export class WolfV02Encounter extends WolfEncounter{
       if(!this.playerAlive)this.grab.reset();
     };
     this.v02Ram=new WolfRamSequence(this);this.v02RamPhase=null;
+    // What a calm wolf puts off (calm-foes.js): the places of its feet in the last picture, the last look for the player, its pose.
+    this.calm=false;this.poseOwed=this.rootOwed=false;this.feetOwed={on:false,time:0,blend:1,x:0,y:0,z:0,yaw:0,at:[]};this.sightOwed={on:false,brain:null,from:{x:0,y:0,z:0},to:{x:0,y:0,z:0}};
     this.v02RamReaction=(duration,options)=>{
       const accepted=this.v02RamOriginalReaction(duration,options);
       if(options?.knockdown&&this.v02Ram.matches())this.v02RamAcceptedKnockdown=accepted===true;
@@ -111,8 +114,8 @@ export class WolfV02Encounter extends WolfEncounter{
     if(this.world.edition==='moonforest-0.4')addChargeWindup(brain);
     return brain;}
   createAnimator(){
-    const animator=super.createAnimator(),transition=animator.transition.bind(animator);
-    animator.transition=(state,options={})=>{const b=this.brain;if(b?.action?.momentumRam&&state===WOLF_CLIPS.run&&animator.current===WOLF_CLIPS.run)return transition(state,{...options,blendDuration:0});if(b?.action?.momentumRam&&b.ramStage==='settle')return transition(state,{...options,blendDuration:.20});if(b?.ramMaulHold&&b.ramLoopPoseKey)return transition(state,{...options,actionId:b.ramLoopPoseKey,blendDuration:.10});return transition(state,options);};return animator;
+    const animator=super.createAnimator(),transition=animator.transition.bind(animator);guardRoot(animator.root,this);
+    animator.transition=(state,options={})=>{const b=this.brain;if(this.feetOwed.on&&animator.current!==null&&(state!==animator.current||(options.actionId??null)!==animator.actionId))this.payFeet();if(b?.action?.momentumRam&&state===WOLF_CLIPS.run&&animator.current===WOLF_CLIPS.run)return transition(state,{...options,blendDuration:0});if(b?.action?.momentumRam&&b.ramStage==='settle')return transition(state,{...options,blendDuration:.20});if(b?.ramMaulHold&&b.ramLoopPoseKey)return transition(state,{...options,actionId:b.ramLoopPoseKey,blendDuration:.10});return transition(state,options);};return animator;
   }
   async prepareAssetAsync(){
     this._wolfAttackClips??=await import('./wolf-v02-authored-clips.js');
@@ -133,7 +136,9 @@ export class WolfV02Encounter extends WolfEncounter{
   }
 
   update(dt,player){
-    if(!this._ambientLogicalOnly)this.v02Pose?.capturePreviousFeet();
+    // At peace, and has stood once with all its layers: what only a fight asks for can wait.
+    const calm=this.calm=foesOn()&&!!this.v14PawBrace&&this.atPeace?.()===true;
+    if(!this._ambientLogicalOnly){if(calm)this.oweFeet();else{this.feetOwed.on=false;this.v02Pose?.capturePreviousFeet();}}
     this.v02Pose?.restore();
     this.v02HeldYaw=this.actor?.rotation.y;
     // A stationary watch keeps its support feet fixed. During the freely
@@ -144,8 +149,10 @@ export class WolfV02Encounter extends WolfEncounter{
     this.v02SightRemaining=Math.max(0,(this.v02SightRemaining??0)-Math.max(0,dt));
     if(b&&p&&player&&(navigation!==this.v02SightNavigation||!this.v02SightRemaining)){
       this.v02SightNavigation=navigation;this.v02SightRemaining=.15;
-      b.sightBlocked=!hasLineOfSight(this.world,p,player.position);
-    }
+      const late=this.sightOwed;late.on=calm;
+      if(calm){late.brain=b;late.from.x=p.x;late.from.y=p.y;late.from.z=p.z;late.to.x=player.position.x;late.to.y=player.position.y;late.to.z=player.position.z;}
+      else b.sightBlocked=!hasLineOfSight(this.world,p,player.position);
+    }else if(!calm&&this.sightOwed.on){const late=this.sightOwed;late.on=false;if(late.brain===b&&b)b.sightBlocked=!hasLineOfSight(this.world,late.from,late.to);} // the look of that moment, now that it is asked for
     if(b?.behavior==='observe'&&b.state===WOLF_CLIPS.watch&&p&&player){
       const target=Math.atan2(player.position.x-p.x,player.position.z-p.z);
       if(Math.abs(angleDelta(target,this.v02HeldYaw))>.24)b.observation=0;
@@ -162,7 +169,37 @@ export class WolfV02Encounter extends WolfEncounter{
     this.v14Air.afterMotion();
   }
 
+  // The pose waits (WolfAnimator.later): from here on the first who asks pays, for the body's place at the carrier, for the joints at the root.
+  owePose(){if(!this.poseOwed)calmFoes.owed++;this.poseOwed=this.rootOwed=true;this.carrier.markAsDirty();}
+  // At peace the layers above the clip do nothing; the clip and the root's own way out of it are the whole pose.
+  payRoot(){this.rootOwed=false;if(this.animator.late){calmFoes.roots++;this.animator.writeRoot();}super.alignPose();}
+  payPose(){
+    this.poseOwed=false;if(this.animator.late){calmFoes.written++;this.animator.write();}
+    if(this.rootOwed){this.rootOwed=false;super.alignPose();}else markPose(this.animator.nodes);
+  }
+  // The last picture: the clip at that moment, the body at that place. at: where each row of times stood (WolfAnimator.flat).
+  oweFeet(){
+    const o=this.feetOwed,a=this.animator,p=this.actor.position,times=a.flat().times;
+    o.on=true;o.time=a.time;o.blend=a.blend;o.x=p.x;o.y=p.y;o.z=p.z;o.yaw=this.actor.rotation.y;for(let i=0;i<times.length;i++)o.at[i]=times[i].index;
+  }
+  payFeet(){
+    const o=this.feetOwed,a=this.animator,actor=this.actor,p=actor.position;o.on=false;calmFoes.feet++;
+    const time=a.time,blend=a.blend,moved=time!==o.time||blend!==o.blend,times=a.flat().times,x=p.x,y=p.y,z=p.z,yaw=actor.rotation.y;
+    if(moved){a.time=o.time;a.blend=o.blend;for(let i=0;i<times.length;i++)times[i].index=o.at[i];a.write();}
+    this.payPose();
+    p.set(o.x,o.y,o.z);actor.rotation.y=o.yaw;actor.markAsDirty();this.v02Pose.capturePreviousFeet();
+    p.set(x,y,z);actor.rotation.y=yaw;actor.markAsDirty();
+    if(moved){a.time=time;a.blend=blend;a.late=true;this.owePose();}
+  }
+  // Does the pose to come plant a foot, and so ask where it stood?
+  stepsComing(){
+    const b=this.brain,clip=b.state;
+    return (b.behavior==='flank'||b.mode==='ramEvade')&&ORBIT_CLIPS.has(clip)||clip===WOLF_V02_BRACE||(b.mode==='move'||!!b.action?.momentumRam)&&clip===WOLF_CLIPS.run||this.v02Support?.schedules.has(clip)===true;
+  }
+
   alignPose(){
+    if(this.feetOwed.on&&this.stepsComing())this.payFeet();
+    this.poseOwed=this.rootOwed=false;if(this.animator.late){calmFoes.written++;this.animator.write();}
     this.v02Pose??=new WolfV02LocomotionPose(this);
     this.v02Pose.restore();
     if(!this.v14Air.alignWithHeight())super.alignPose();
@@ -487,7 +524,7 @@ export class WolfV02Encounter extends WolfEncounter{
     this.v14Air?.reset();
     if(this.combat.v02Impact?.owner===this)this.combat.v02Impact.reset();
     this.v02RamAcceptedKnockdown=false;this.v02RamOriginalReaction=null;
-    super.hide();
+    super.hide();this.calm=this.feetOwed.on=this.sightOwed.on=false;
     this.v02ImpactOutcome=null;
     this.v02LastContact=null;
     this.v02LastOutcome=null;

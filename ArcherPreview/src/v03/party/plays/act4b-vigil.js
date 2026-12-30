@@ -10,6 +10,8 @@ import {createBreath} from './breath-mist.js';
 const LAMP=Object.freeze([1,.70,.36]),WARM=Object.freeze([1,.56,.25]),GOLD=Object.freeze([1,.82,.52]);
 // Seconds between two of her breaths; how much is left of the lamp late in the night.
 export const NIGHT=Object.freeze({breath:3.4,first:.9,late:.52});
+// Half of what lies between her two wrists, metres: nothing is held in them, and they do not touch.
+const APART=.078;
 const LATE=new Set(['sleeps','empty']);
 export default function make(stage,set){
  const wrists={left:new Vector3(),right:new Vector3()},hold=new Vector3(),flame=new Vector3();let lamp=null,glow=null,breath=null,time=0,next=NIGHT.first,left=1;
@@ -22,7 +24,12 @@ export default function make(stage,set){
   shot(name){next=time+NIGHT.first;left=LATE.has(name)?NIGHT.late:1;},
   update(dt){time+=dt;const e=her();if(e&&breath&&time>=next){next=time+NIGHT.breath*(1+.10*Math.sin(time*3.7));breath.puff(e.head,e.yaw,time);}breath?.update(time);},
   reach(one){
-   if(one.role!=='e'||!cup(one))return null;const s=Math.sin(one.yaw),q=Math.cos(one.yaw),l=one.rig.left??1;for(let i=0;i<2;i++){const k=i?-1:1;wrists[i?'right':'left'].set(hold.x+q*l*k*.054-s*.072,hold.y-.080,hold.z-s*l*k*.054-q*.072);}return wrists;
+   if(one.role!=='e'||!cup(one))return null;const s=Math.sin(one.yaw),q=Math.cos(one.yaw),l=one.rig.left??1;for(let i=0;i<2;i++){const k=i?-1:1;wrists[i?'right':'left'].set(hold.x+q*l*k*APART-s*.072,hold.y-.080,hold.z-s*l*k*APART-q*.072);}return wrists;
+  },
+  // Her hands before her face: nearer than the director lets a lens come to somebody by itself.
+  look(name,age,eye,aim){
+   const own=name==='empty'?set.cams.empty:null;if(!own)return false;const k=.06*ease(age/8);for(const [out,row] of [[eye,own.eye],[aim,own.aim]]){const p=stage.spot([row[0],row[1],0,row[2]]);out.set(p.x,p.y,p.z);}
+   eye.x+=(aim.x-eye.x)*k;eye.y+=(aim.y-eye.y)*k;eye.z+=(aim.z-eye.z)*k;stage.lens?.(own.fov);return true;
   },
   sees(one,out){if(one.role!=='e'||!cup(one))return false;out.copyFrom(hold);out.y-=.03;return true;},
   draw(){

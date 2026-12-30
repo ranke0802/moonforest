@@ -1,5 +1,6 @@
 import {AmbientView} from './ambient-view.js';
 import {withinRenderRange} from './world-limits.js';
+import {foesOn} from './calm-foes.js';
 
 export class AmbientMonsterUpdates {
   view = new AmbientView();
@@ -15,8 +16,9 @@ export class AmbientMonsterUpdates {
 
   step(boss, player, dt, slot) {
     const period=boss.active&&!boss.storyHold?boss.ambientUpdatePeriod(player):0;
-    const pending=boss._ambientPending??0;
-    if(!period||!this.hidden(boss)){
+    const pending=boss._ambientPending??0,hidden=(period||foesOn())&&this.hidden(boss);
+    boss._unseen=hidden&&foesOn(); // its pose may wait (calm-foes.js)
+    if(!period||!hidden){
       boss._ambientWake=!!boss._ambientSleeping;
       boss._ambientSleeping=false;boss._ambientPending=0;
       // An alert or attack starts now. Never feed peaceful time to a combat timer.
@@ -36,12 +38,14 @@ export class AmbientMonsterUpdates {
 
   // Orbit input and camera follow can change the view after the gameplay tick.
   beforeDraw(battle) {
-    if(!this.hasSleepers||!battle.active||!battle.currentPlayer)return;
+    if(!this.hasSleepers&&!foesOn()||!battle.active||!battle.currentPlayer)return;
     this.view.prepare(this.world);
     for(const boss of battle.encounters){
+      // An owed pose is laid now if this picture or a shadow in it could show the body after all.
+      if(boss.poseOwed===true&&boss.active&&!boss._ambientSleeping){if(!this.hidden(boss))boss.payPose();continue;}
       if(!boss._ambientSleeping||!boss.active||boss.storyHold||this.hidden(boss))continue;
       const dt=boss.ambientUpdatePeriod(battle.currentPlayer)?boss._ambientPending:0;
-      boss._ambientPending=0;boss._ambientSleeping=false;boss._ambientWake=true;
+      boss._ambientPending=0;boss._ambientSleeping=false;boss._ambientWake=true;boss._unseen=false;
       try{
         boss.update(dt,battle.currentPlayer);
         if(this.view.valid)boss.updateRenderRange(this.view.camera.globalPosition);

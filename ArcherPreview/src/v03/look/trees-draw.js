@@ -123,8 +123,10 @@ export class TreeField{
  touch(){this.dirty=true;}
  /** On or off as a whole; what is built stays. */
  set visible(on){this.shown=on;this.dirty=true;if(!on)for(const m of this.meshes)m.setEnabled(false);}
- /** Builds the programs without holding a frame up; nothing of the field is drawn before show is set. */
- prepare(){return Promise.all(this.meshes.map(mesh=>mesh.material.forceCompilationAsync(mesh,{useInstances:true})));}
+ /** Builds the programs without holding a frame up; nothing of the field is drawn before show is set.
+  *  (A list without a single row counts as one without rows, and that is another program than the one it is drawn with: each has one row while its program is asked for. Until 2026-12-30 every program of the trees was built twice, the
+  *  second time in the first picture. The ground had the same fault, and there one saw it: ground-cover.js.) */
+ prepare(){return Promise.all(this.meshes.map(async mesh=>{const had=mesh.thinInstanceCount;if(!had)mesh.thinInstanceCount=1;try{await mesh.material.forceCompilationAsync(mesh,{useInstances:true});}finally{if(!had&&!mesh.isDisposed()&&!mesh.isEnabled(false))mesh.thinInstanceCount=0;}}));}
  /** How the felled ones lie (trees-fall.js): four times four rows of a matrix, as plain numbers. */
  fell(numbers){for(const m of this.materials)m.setArray4('trFell',numbers);}
  choose(camera){

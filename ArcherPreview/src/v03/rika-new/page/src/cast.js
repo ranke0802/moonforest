@@ -14,15 +14,16 @@ import {createArmLimits} from '../arm-limits.js';
 import {createSkirtFit} from '../skirt-fit.js';
 import {createCarriage} from './carriage.js';
 import {createGirdle} from './girdle.js';
-import {HAND,createGrasp,handTurns} from './grasp.js';
+import {HAND,createGrasp,handTurns,onWay} from './grasp.js';
 import {createHandClear} from './hand-clear.js';
 import {createHang} from './hang.js';
 import {createSwordHold} from './sword-hold.js';
-import {createSheathClear} from './sheath-clear.js';
+import {createSheathRest} from './sheath-rest.js';
 import {createMotions} from './motions/index.js';
 import {createMoves,readMoves} from './moves.js';
 import {loadModel} from '../../files.js';
 import {dataUrl,has,text} from '../../files.js';
+import {fightOf,wearFace} from './rika-face.js';
 
 export const HEIGHT=Object.freeze({elena:1.60,rika:1.64});
 const isInk=m=>m.metadata?.moonforestOutline===true||/outline|silhouette/i.test(m.name);
@@ -70,14 +71,15 @@ export async function addElena(world){
 export async function addRika(world){
  const meta=JSON.parse(text('rika.json')),model=await loadModel(world.scene,'rika.glb'),size=bound(model),native=size.hi-Math.min(0,size.lo);
  const skirt=measureSkirt(model);if(skirt)OWN.noRoom=nodes=>nodes.some(n=>model.transformNodes.includes(n));OWN.skirt=nodes=>model.transformNodes.includes(nodes.find(n=>n.name==='cloth_sk0A'))?skirt:null;
- const faces=has('rika-faces.webp')&&has('rika-faces.json')?{id:'rika',url:dataUrl('rika-faces.webp'),data:async()=>JSON.parse(text('rika-faces.json'))}:null,lids=!faces&&has('lids.webp')&&globalThis.RIKA_LIDS?{id:'rika',url:dataUrl('lids.webp')}:null;
- const spec={id:meta.id??'moonforest-rika-new',url:'rika.glb',height:native,size:HEIGHT.rika/native,look:meta.standin?DIRECT_CAST.joachim.look:PAINTED_LOOK,...(meta.clips?{clips:meta.clips}:{}),...(lids?{lids}:{}),...(faces?{faces}:{})};
+ const faces=has('rika-faces.webp')&&has('rika-faces.json')?true:null,lids=!faces&&has('lids.webp')&&globalThis.RIKA_LIDS?{id:'rika',url:dataUrl('lids.webp')}:null;
+ const spec={id:meta.id??'moonforest-rika-new',url:'rika.glb',height:native,size:HEIGHT.rika/native,look:meta.standin?DIRECT_CAST.joachim.look:PAINTED_LOOK,...(meta.clips?{clips:meta.clips}:{}),...(lids?{lids}:{})};
  const direct=createDirectCastWorld(world,spec,{load:async()=>model,initializeDecoders:async()=>{}}),record=await direct.add('rika');
  const asset=record.encounter.asset,nodes=asset.transformNodes,root=record.encounter.actor;
  // Without a sheet for her lids she does not blink, but she breathes.
  record.living??=createLiving({scene:world.scene,nodes,root,lids:null});record.living.lead();record.cloth?.lead();
  const bones=bonesOf(asset),bust=createShirt({nodes,root,bones,meshes:asset.meshes,draw:shadeSkin(world.scene)}),puff=null,/* the shirt as cloth, and the chest under it (shirt.js) */hold=legCorners(model),fit=skirt?createSkirtFit({nodes,bones,measured:skirt,legs:hold.corners,unit:hold.unit}):null,limits=createArmLimits({bones,hinge:meta.hinge??HINGES[spec.id]??null}),made=actor({id:'rika',record,scale:HEIGHT.rika/native,height:HEIGHT.rika,bust,puff,fit,limits});
  const line=has('face-line.json')?await jawLine(world.scene,JSON.parse(text('face-line.json')),bones,skinned(record.encounter.asset)[0]):null;
+ if(faces)made.battle=await wearFace({scene:world.scene,record,root,along:[line?.mesh]});
  return Object.assign(made,{line,meta,native,floor:size.lo,skirt,hinge:meta.hinge??HINGES[spec.id]??null,grip:meta.grip??undefined,blinks:!!(lids||faces)});
 }
 
@@ -112,17 +114,17 @@ function actor({id,record,scale,height,bust=null,puff=null,fit=null,limits=null}
  const EASY=.08;// how far a hand at rest is closed
  const F0=new Quaternion(),loosen=(dt,holds,on=null)=>{for(let i=0;i<2;i++){const f=fingers[i],k=1-Math.exp(-dt*14);f.held+=((+holds[i]||0)-f.held)*k;f.on+=((on&&f.free?+!!on[i]:1)-f.on)*k;if(f.held>.995&&f.on>.995&&!f.fist)continue;f.row.forEach((r,n)=>{F0.copyFrom(f.fist?.[n]??r.node.rotationQuaternion);if(f.on<.995)Quaternion.SlerpToRef(f.free[n],F0,f.on,F0);Quaternion.SlerpToRef(r.open,F0,f.held<.005?0:f.held,r.node.rotationQuaternion);r.node.markAsDirty();});}};let time=0,fade=0,span=.16,follow=null,mode='clip';
  const base={moves:id==='rika'&&has('moves.json')?createMoves({rig,clips:readMoves(JSON.parse(text('moves.json')),rig)}):null,w:0,kept:null},grips=[0,1].map(()=>({p:new Vector3(),q:new Quaternion()}));let posed=null;
- root.rotationQuaternion??=new Quaternion();const girdle=id==='rika'&&!globalThis.RIKA_NOGIRDLE?createGirdle({rig}):null,motions=id==='rika'?createMotions({rig,skirt:()=>api.fit}):null,grasp=id==='rika'?createGrasp({rig}):null,sheath=id==='rika'?createSheathClear({rig,scale:()=>scale,cloth:()=>api.fit}):null,blade=id==='rika'?createSwordHold({rig,scale:()=>scale}):null,clear=id==='rika'?createHandClear({rig,root,scale:()=>scale,cloth:()=>api.fit}):null,hang=id==='rika'?createHang({rig,root,scale:()=>scale,cloth:()=>api.fit,points:()=>clear.sides}):null;
+ root.rotationQuaternion??=new Quaternion();const girdle=id==='rika'&&!globalThis.RIKA_NOGIRDLE?createGirdle({rig}):null,motions=id==='rika'?createMotions({rig,skirt:()=>api.fit}):null,grasp=id==='rika'?createGrasp({rig}):null,sheath=id==='rika'?createSheathRest({rig,meshes:asset.meshes,scale:()=>scale}):null,blade=id==='rika'?createSwordHold({rig,scale:()=>scale}):null,clear=id==='rika'?createHandClear({rig,root,scale:()=>scale,cloth:()=>api.fit}):null,hang=id==='rika'?createHang({rig,root,scale:()=>scale,cloth:()=>api.fit,points:()=>clear.sides}):null;
  const follows=source=>{if(follow?.source!==source)follow={source,from:readRig(source)},follow.retarget=createRetarget(follow.from,rig,{fit:1,hinge:api.hinge??null,grip:api.grip});return follow;};
  let fitted=false;// time standing still (the check pictures, a pause): the skirt stays as it was laid
  const heart=bust?.breathes?rig.joint('Spine2').node:null,H0=new Quaternion();// (what her breath turns the chest by moves the shirt)
- const alive=(dt,still)=>{record.living?.set({look:false,breath:mode==='clip'?1:.5,still});if(heart)H0.copyFrom(heart.rotationQuaternion);record.living?.update(dt);const breath=heart?bust.breathes(H0,heart.rotationQuaternion):0;record.cloth?.update(dt);if(dt>0||!fitted){fit?.update(dt,scale);fitted=true;}puff?.update(dt);const N=api.now;bust?.update(dt,breath,N?.rollT!=null?1:N?.attackT!=null||N?.strikeT!=null?.4:0);};
+ const alive=(dt,still)=>{record.living?.set({look:false,breath:mode==='clip'?1:.5,still});if(heart)H0.copyFrom(heart.rotationQuaternion);api.battle?.update(dt,mode==='take'?fightOf(api.now):fightOf(null));record.living?.update(dt);const breath=heart?bust.breathes(H0,heart.rotationQuaternion):0;record.cloth?.update(dt);if(dt>0||!fitted){fit?.update(dt,scale);fitted=true;}puff?.update(dt);const N=api.now;bust?.update(dt,breath,N?.rollT!=null?1:N?.attackT!=null||N?.strikeT!=null?.4:0);};
  const api={
   // How her fingers lie round a hilt: read once from the warrior's, who has one in her hand at the start.
   closeLike(source){follows(source);readPose(follow.from);follow.retarget.fit=scale;follow.retarget.apply(1,{hands:false,dt:0});fingers[1].grip=fingers[1].row.map(r=>r.node.rotationQuaternion.clone());},get grip2(){return fingers;},
   // Recorded motion under everything: the warrior's hips are led to where hers are in the clip, before belt, sheath and sword are laid on them. `clip`: its name, or null.
   get moves(){return base.moves;},get real(){return base.w;},
-  leave(){blade?.leave();sheath?.leave();girdle?.leave?.();motions?.leave();const k=base.kept;if(!k)return;k.node.rotationQuaternion.copyFrom(k.q);k.node.position.copyFrom(k.p);base.kept=null;},
+  leave(){blade?.leave();girdle?.leave?.();motions?.leave();sheath?.leave();const k=base.kept;if(!k)return;k.node.rotationQuaternion.copyFrom(k.q);k.node.position.copyFrom(k.p);base.kept=null;},
   lead(dt,source,clip,speed=0){
    const m=base.moves;if(!m||!follow?.over)return;base.w=Math.max(0,Math.min(1,base.w+(clip?dt/.2:-dt/.28)));if(!(base.w>0)){m.reset();return;}m.update(dt,clip,speed);const k=base.w*base.w*(3-2*base.w),from=follows(source).from,his=from.joint('Hips'),mine=rig.joint('Hips'),up=from.joints[his.parent],grow=his.restP.y?mine.restP.y/his.restP.y:1;
    readPose(from);const want=m.acc.get(mine).multiply(Quaternion.Inverse(mine.carry)),q=Quaternion.Slerp(his.q,want,k).normalize(),p=Vector3.Lerp(his.p,his.restP.add(m.hips.subtract(mine.restP).scale(1/grow)),k),back=Quaternion.Inverse(up.q);
@@ -153,10 +155,12 @@ function actor({id,record,scale,height,bust=null,puff=null,fit=null,limits=null}
    if(motions&&api.now&&api.motionsOn!==false)motions.update(dt,api.now);const N1=api.now,free=[0,1].map(i=>!(holds[i]||api.hands?.[i])),still=!!N1&&!N1.moving&&!N1.guard&&N1.strikeT==null&&N1.rollT==null&&!N1.airborne&&!N1.drawing,hung=!!hang&&api.hangOn!==false;api.sees={holds:[...holds],hands:api.hands,hilt:!!carry?.hilt,on:!!carry?.hilt?.on,still,base:base.w};if(hung)hang.update(dt,free.map((v,i)=>v&&still&&!(i===0&&N1.inSheath)));if(api.girdleOn!==false)girdle?.update(dt,api.now);limits?.update({dt,grip:hands&&!!grip?true:[false,!!carry?.hilt?.on]});girdle?.helpers(dt);root.computeWorldMatrix(true);record.living?.watch?.(null);alive(dt,false);if(api.clearOn!==false&&clear?.update(dt,[0,1].map(i=>!(holds[i]||api.hands?.[i])),!(hang&&api.hangOn!==false)&&!!api.now&&!api.now.moving&&!api.now.guard&&api.now.strikeT==null&&api.now.rollT==null&&!api.now.airborne&&!api.now.drawing))girdle?.helpers();
   },
   // Put somewhere else: cloth, breath and chest begin at rest.
-  get sheathTurn(){return (sheath?.turn??0)*57.3;},
+  get sheathTurn(){return (sheath?.turn??0)*57.3;},get lies(){return sheath;},
+  // as soon as the game has hung the sheath: where it lay on her in the picture before, for all that asks for it from there on
+  hangSheath(){if(api.sheathOn!==false)sheath?.before();},
   // after take(): the fingers on the hilt; on: [left, right]
-  grasp(dt,sword,on){const N=api.now,led=!!motions?.list.find(m=>m.name==='draw')?.leads?.();if(api.bladeOn!==false&&N)blade?.update(dt,sword,on[1]&&!on[0]&&!N.inSheath&&!N.drawing&&!led&&N.rollT==null,on[1]&&!on[0]&&!N.inSheath);if(api.graspOn!==false)grasp?.update(dt,sword,on,scale);if(api.sheathOn!==false&&api.now)sheath?.update(dt,N,led);if(on[0]||on[1]||N?.inSheath)girdle?.helpers();api.straps?.update(dt);api.cape?.update(dt);},
-  rest(){api.straps?.rest();clear?.rest();hang?.rest();limits?.rest?.();girdle?.rest();motions?.rest();grasp?.rest();sheath?.rest();blade?.rest();follow?.carriage?.rest();record.cloth?.rest();record.living?.rest();bust?.reset();puff?.reset();fit?.rest();api.cape?.rest();},
+  grasp(dt,sword,on){const N=api.now,what=N?onWay(N):null,led=!!motions?.list.find(m=>m.name==='draw')?.leads?.();if(api.bladeOn!==false&&N)blade?.update(dt,sword,on[1]&&!on[0]&&!N.inSheath&&!N.drawing&&!led&&N.rollT==null,on[1]&&!on[0]&&!N.inSheath,!!on[0],what);if(api.graspOn!==false)grasp?.update(dt,sword,on,scale,what);if(api.sheathOn!==false&&api.now)sheath?.update(dt,N,led);girdle?.helpers();api.straps?.update(dt);api.cape?.update(dt);},
+  rest(){api.straps?.rest();clear?.rest();hang?.rest();limits?.rest?.();girdle?.rest();motions?.rest();grasp?.rest();sheath?.rest();blade?.rest();follow?.carriage?.rest();record.cloth?.rest();record.living?.rest();api.battle?.rest();bust?.reset();puff?.reset();fit?.rest();api.cape?.rest();},
  };
  return api;
 }

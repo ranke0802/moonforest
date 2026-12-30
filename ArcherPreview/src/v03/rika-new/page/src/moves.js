@@ -2,7 +2,7 @@
 // Recorded motion as the base of Rika's pose at ease, walking, running, stopping and turning (rika-moves.json, clips already on her own skeleton).
 // {fps, clips:[{name, seconds, fps, loop, speed, joints:{'mixamorig:Hips':[[x,y,z,w],...]}, hips:[[x,y,z],...]}]}; also taken: clips as an object by name, flat arrays of numbers.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-const short=n=>n.replace(/^.*mixamorig:?/,''),flat=a=>Float32Array.from(Array.isArray(a?.[0])?a.flat():a??[]);
+const short=n=>n.replace(/^.*mixamorig:?/,''),flat=a=>typeof a==='string'?Float32Array.from(new Int16Array(Uint8Array.from(atob(a),c=>c.charCodeAt(0)).buffer),v=>v/1e4):Float32Array.from(Array.isArray(a?.[0])?a.flat():a??[]);
 export function readMoves(data,rig){
  const list=Array.isArray(data)?data:Array.isArray(data.clips)?data.clips:Object.entries(data.clips??data).filter(([,c])=>c&&typeof c==='object').map(([name,c])=>({name,...c})),out={};
  for(const c of list){const tracks=c.joints??c.q??c.rotations??c.tracks,hips=flat(c.hips??c.hipsPosition??c.position),fps=c.fps??data.fps??30,rows=[];let n=hips.length/3;

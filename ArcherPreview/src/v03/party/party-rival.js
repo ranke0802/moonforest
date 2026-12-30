@@ -83,8 +83,14 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
  }
  // Outside of a bout nothing steps her blade on: it is brought all the way to where it is to be. (It had stood still in the middle of a cut
  // while she said that she would put it away, 2026-12-24.)
- let lowered=false;
- function stand(){duelist.reset();duelist.ctrl.triggerGuard?.(lowered?'alber':'vom_tag',{keepHolding:true});for(let i=0;i<90;i++)duelist.ctrl.step?.(1/60,{});}
+ // bears: how a told scene has her (cue r:{blade}, stage-director.js): 'stance' (raised in both hands), 'low' (its point to the floor), 'drawn' (in her right hand, she only stands there), 'sheathed'; null: as the step has it.
+ let lowered=false,bears=null,sight=null;const RESTS=Object.freeze({drawn:'drawn',sheathed:'sheathed'});
+ function stand(){duelist.reset();duelist.ctrl.triggerGuard?.((bears?bears==='low':lowered)?'alber':'vom_tag',{keepHolding:true});for(let i=0;i<90;i++)duelist.ctrl.step?.(1/60,{});}
+ // cut: with a new picture; else she does it before one's eyes (from 'drawn' to 'sheathed' and back). A row: how she has it now, and how `after` seconds later.
+ let then=null,after=0;
+ function holds(next,cut=false){
+  then=null;if(Array.isArray(next)){[next,then=null,after=1.1]=next;}next=next??null;if(active||next===bears&&!cut)return;const same=next===bears;bears=next;if(!same&&!RESTS[bears])stand();if(cut)fencer?.cut?.();
+ }
  // What the light flies at (party-magic.js), and what her blade is meant for.
  const foe={active:false,kind:'rika',actor:{position:pos},brain,radius:RIVAL.radius,bodyRadius:RIVAL.radius,attackBodyHeight:1.68,renderVisible:true,rival:true,risesAgain:true,
   // Where the numbers over her stay (damage-numbers.js follows whoever was hit): without it the first hit stopped the game (2026-12-24).
@@ -121,8 +127,9 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
  const at=()=>{pos.set(self.x,ground(self.x,self.z),self.z);return pos;};
  function draw(){
   const dt=drawDt;drawDt=0;if(!fencer||disposed)return;const p=hero()?.position,y=at().y;if(active&&p)aim.set(p.x,y,p.z);else aim.set(self.x+Math.sin(self.yaw)*2,y,self.z+Math.cos(self.yaw)*2);
+  if(then&&(after-=dt)<=0)holds(then);
   if(roll.on&&fencer.roll){fencer.roll(dt,{x:self.x,y,z:self.z,yaw:self.yaw,t:roll.t});fencer.cloth(dt,y);return;}
-  fencer.pose(dt,{state:duelist.state,cut:duelist.blow,x:self.x,y,z:self.z,yaw:self.yaw,aim,walk:duelist.walk});fencer.trail(dt);fencer.cloth(dt,y);
+  fencer.pose(dt,{state:duelist.state,cut:duelist.blow,x:self.x,y,z:self.z,yaw:self.yaw,aim,walk:duelist.walk,rest:active?null:RESTS[bears]??null,look:active?null:sight?.()??null});fencer.trail(dt);fencer.cloth(dt,y);
  }
  return {
   foe,get active(){return active;},get ready(){return !!fencer;},get over(){return over;},self,
@@ -139,7 +146,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
   get rises(){return rises;},get down(){return fallen!==null;},
   // terms: see BOUT, and reach (how wide Elena is to her blade); rise(n): she has got up for the nth time.
   begin(bout=null,{rise:heard=null}={}){
-   terms={...BOUT,...bout};onRise=heard;rises=0;fallen=null;wait=0;door.x=self.x;door.z=self.z;door.yaw=self.yaw;mark.bodyRadius=terms.reach??.34;
+   bears=then=sight=null;terms={...BOUT,...bout};onRise=heard;rises=0;fallen=null;wait=0;door.x=self.x;door.z=self.z;door.yaw=self.yaw;mark.bodyRadius=terms.reach??.34;
    spec=known??chapterOneSpec(api.save);active=foe.active=true;over=null;clock=0;lastHer=lastHis=null;mind.begin();brain.hp=brain.maxHp=spec.hp;
    const b=battle(),combat=b?.combat;if(combat&&terms.whole)combat.hp=b.playerMaxHp??combat.maxHp??combat.hp;
    tally.textContent='';bar.classList.remove('is-risen');bar.style.setProperty('--hp','1');bar.classList.add('is-in');fencer?.show?.(true);duelist.reset();ready();
@@ -206,7 +213,7 @@ export function createPartyRival({api,doc,host,name='리카',sound=()=>{},incomi
    return over;
   },
   // For the told scenes (stage-director.js): somebody with a place and a face.
-  member:{npc:{id:'rika'},visual:{height:1.7,get settled(){return job;},roam(){},talk(){},get position(){return self;},place(x,y,z,yaw){self.x=x;self.z=z;self.yaw=yaw;at();}}},
+  member:{npc:{id:'rika'},visual:{height:1.7,get settled(){return job;},roam(){},talk(on,at){sight=on?at??null:null;},blade:holds,get position(){return self;},place(x,y,z,yaw){self.x=x;self.z=z;self.yaw=yaw;at();}}},
   get mind(){return mind;},
   inspect:()=>({plan,breath:Math.round(breath),spent,rolling:roll.on,drinking:drink>0,bottles,spec,skill,active,ready:!!fencer,over,hp:brain.hp,rises,down:fallen!==null,clock,x:self.x,z:self.z}),
   dispose(){if(disposed)return;disposed=true;ring?.dispose();ring=null;active=foe.active=false;if(observer)scene?.onBeforeRenderObservable?.remove(observer);observer=null;fencer?.dispose();fencer=null;bar.remove();},

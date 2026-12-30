@@ -12,7 +12,7 @@ import {POSES} from '../src/v03/party/party-poses.js';
 import {OBJECTIVES,TIP_TEXT,TITLES,WORDS} from '../src/v03/data/chapter2/text.js';
 
 // Every step with its place in the story: who is in the party, who lives in the streets just then, the cues of its scene.
-const ROLES={e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist',g:'sick-boy',v:'vivian',a:'guard-1',b:'guard-2',i:'innkeeper',m:'trainee-boy'};
+const ROLES={e:'elena',j:'joachim',h:'halian',c:'chief',r:'rika',n:'herbalist',g:'sick-boy',v:'vivian',a:'guard-1',b:'guard-2',i:'innkeeper',m:'trainee-boy',y:'youth'};
 function* steps(){
  const story=elenaJournal('ko');for(const quest of story.QUESTS)for(const step of quest.steps){
   const key=quest.id+'/'+step.id,row=rowAt(story.PARTY,story.QUESTS,quest,step),here=story.NPCS.filter(npc=>npc.map===step.map&&(!npc.during||npc.during.includes(key))&&!npc.absent?.includes(key));
@@ -130,7 +130,9 @@ test('nobody stands in the street with a summer day’s talk while he lies at th
  const story=elenaJournal('ko'),after=placeIndex(story.QUESTS,'E30/stand');
  for(const {key} of steps())if(placeIndex(story.QUESTS,key)>=after){
   const street=story.NPCS.filter(npc=>npc.map==='village'&&(!npc.during||npc.during.includes(key))&&!npc.absent?.includes(key));
-  assert.deepEqual(street.filter(npc=>npc.id!=='halian').map(npc=>npc.id),[],key);assert.ok(street.length<=1,key);
+  // Halian, and in the last picture of that evening Jeffrey, far beyond the torches: he is only seen, nobody can speak to him.
+  const seen=street.filter(npc=>npc.id==='youth'&&['E30/silence','E30/rage'].includes(key)&&!npc.idle);
+  assert.deepEqual(street.filter(npc=>npc.id!=='halian'&&!seen.includes(npc)).map(npc=>npc.id),[],key);assert.ok(street.length-seen.length<=1,key);
  }
  // Whoever a talk step names is there to be spoken to.
  for(const {step,key} of steps())if(step.type==='talk')for(const target of step.targets){const npc=story.NPCS.find(row=>row.id===target&&(!row.during||row.during.includes(key))&&!row.absent?.includes(key));assert.ok(npc,`${key}: ${target}`);if(step.map)assert.equal(npc.map,step.map,key);}

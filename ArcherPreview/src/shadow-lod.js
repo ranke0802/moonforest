@@ -32,7 +32,9 @@ export function selectShadowLodMesh(source){
 export function selectShadowLod(mesh){
   if(!mesh?.isAnInstance||!mesh.sourceMesh){
     // A story body with a lighter copy of itself for this pass (v03/cast-lighter.js).
-    const standIn=mesh?.metadata?.shadowStandIn;return standIn&&!standIn.isDisposed()?standIn:mesh;
+    // Several parts of a figure on the same bones may be one body here (v03/one-shade.js): one of them brings it, the others are not drawn (null).
+    const worn=mesh?.metadata,one=worn?.oneShade;if(one!==undefined){const body=one.standFor(mesh);if(body!==undefined)return body;}
+    const standIn=worn?.shadowStandIn;return standIn&&!standIn.isDisposed()?standIn:mesh;
   }
   const source=mesh.sourceMesh,chosen=selectShadowLodMesh(source);
   mesh._currentLOD=chosen;

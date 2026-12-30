@@ -8,6 +8,10 @@
 // quiet: they stand and nothing is asked of them. As soon as that ends it all melts away (MELT). Nothing is allocated per frame.
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {HINGES,bonesOf,createJointSettle} from './joint-settle.js';
+import {fastSwitch} from '../fast-switch.js';
+
+// Only the joints that are read are built (2026-12-30): below, trunk; living-face.js, beyond. The numbers are the same to the last bit (tests/v04-living-joints.test.js). Off: ?fast-joints=0.
+let spare=fastSwitch('joints',value=>{spare=value;});
 
 // Seconds, metres on the model's own size, radians.
 export const MELT=.18;
@@ -59,6 +63,8 @@ export function createGestures({nodes,root,id,random=Math.random}){
  if(!hips||!spine||!spine1||!neck||legs.some(l=>!l.hip||!l.knee||!l.foot))return null;
  const line=[];const add=node=>{const up=[];for(let n=node;n?.computeWorldMatrix;n=n.parent)up.unshift(n);for(const n of up)if(!line.includes(n))line.push(n);};
  add(hips.node);for(const l of legs)add(l.foot.node);add(neck.node);
+ // What a change of weight reads and turns. The arms and fingers are read only while something is done with them (half of all joints: 40 of 60); else they keep their mark and whoever asks builds them.
+ const trunk=line.slice();
  // the body's own frame, carried by a joint: what turns that joint's rest onto the way they face
  root.computeWorldMatrix(true);const stand=node=>{node.computeWorldMatrix(true);return Quaternion.Inverse(Quaternion.Inverse(root.absoluteRotationQuaternion).multiply(node.absoluteRotationQuaternion));};
  // A hand: which way its fingers, its thumb side and its palm lie in its own frame, and what closes.
@@ -80,7 +86,7 @@ export function createGestures({nodes,root,id,random=Math.random}){
  for(const [name,g] of Object.entries(own)){if(g.hand){const on=joint(g.hand.on);if(!on||!sides[g.hand.side])continue;if(!carried.has(on))carried.set(on,stand(on.node));}if(g.roll&&(!shoulders[g.roll.side]||!sides[g.roll.side]))continue;acts.push({name,g,on:g.hand?joint(g.hand.on):null});}
  for(const node of line)node.computeWorldMatrix(true);
  // everything the spine carries: brought up to date after it has turned
- const upper=line.filter(node=>node!==spine1.node&&node.isDescendantOf(spine1.node));
+ const upper=line.filter(node=>node!==spine1.node&&node.isDescendantOf(spine1.node)),chestUp=upper.filter(node=>trunk.includes(node));
  const place=new Vector3(),placed=new Vector3();let moved=false;
 
  // ---- the joints ----
@@ -102,7 +108,7 @@ export function createGestures({nodes,root,id,random=Math.random}){
  }
 
  // ---- the weight ----
- function shift(amount,dip,size){
+ function shift(amount,dip,size,whole){
   const w=WEIGHT,m=Math.min(1,Math.abs(amount)*3);
   for(const l of legs){
    const H=l.hip.node.getAbsolutePosition(),K=l.knee.node.getAbsolutePosition(),A=l.foot.node.getAbsolutePosition();l.at.copyFrom(A);l.turn.copyFrom(l.foot.node.absoluteRotationQuaternion);l.a=Vector3.Distance(H,K);l.b=Vector3.Distance(K,A);
@@ -120,7 +126,7 @@ export function createGestures({nodes,root,id,random=Math.random}){
   for(const l of legs){fresh(l.hip.node);fresh(l.knee.node);fresh(l.foot.node);pole.copyFrom(l.bent);between(l.hip,l.at,l.a,l.b);wrist.copyFrom(bend);point(l.hip,l.knee,wrist);fresh(l.foot.node);point(l.knee,l.foot,l.at);face(l.foot,l.turn);}
   // the spine takes it back, a little more than all of it, and the head is level again
   fresh(spine.node);about(spine,ahead,-amount*w.tip*w.back*.55);about(spine,UP,-amount*w.turn*.45);fresh(spine1.node);about(spine1,ahead,-amount*w.tip*w.back*.45);about(spine1,UP,-amount*w.turn*.4);
-  for(let i=0;i<upper.length;i++)fresh(upper[i]);
+  const above=whole?upper:chestUp;for(let i=0;i<above.length;i++)fresh(above[i]);
   about(neck,ahead,amount*w.tip*w.neck);
  }
 
@@ -173,11 +179,14 @@ export function createGestures({nodes,root,id,random=Math.random}){
   // The pose has been written anew with all of it in it: nothing to take back.
   forget(){for(const o of joints)o.set=false;moved=false;},
   yaw:0,pitch:0,tilt:0,lids:0,busy:false,
+  // built: this update has brought these joints (from the world down to the neck) up to date, in the turns they have now.
+  trunk,built:false,
   // Which of them cannot be done now: name => true.
   set barred(ask){barred=ask;},
   get state(){return {sway,act:act?.name??null,time,next,melting,left,last};},
   // quiet: they may; cut: the pose under this is a blend that has it all in it already.
   update(seconds,quiet,cut=false){
+   out.built=false;
    if(cut){if(sway||act||melting||swayTime<WEIGHT.seconds)reset();next=Math.max(next,WAIT.first);return;}
    const live=sway!==0||act!==null||swayTime<WEIGHT.seconds;
    if(!quiet)melting=live;
@@ -189,16 +198,16 @@ export function createGestures({nodes,root,id,random=Math.random}){
    out.busy=act!==null;if(!act){out.yaw=out.pitch=out.tilt=out.lids=0;}
    if(!act&&!sway&&u>=1)return;
    const f=melting?ease(left):1,size=Math.abs(root.absoluteScaling.y)||1;
-   line[0].computeWorldMatrix(true);for(let i=1;i<line.length;i++)fresh(line[i]);
+   const whole=!spare||act!==null,ask=whole?line:trunk;ask[0].computeWorldMatrix(true);for(let i=1;i<ask.length;i++)fresh(ask[i]);
    root.getDirectionToRef(FORWARD,ahead);ahead.y=0;ahead.normalize();Vector3.CrossToRef(UP,ahead,side);
-   if(sway||u<1)shift(sway*f,WEIGHT.dip*Math.sin(Math.PI*u)*f,size);
+   if(sway||u<1)shift(sway*f,WEIGHT.dip*Math.sin(Math.PI*u)*f,size,whole);
    if(act){
     const {g}=act;
     if(g.hand)lay(act,time,f,size);if(g.roll)roll(g,time,f);
     // the eyes go first
     const look=envelope(Math.min(time+.18,g.in+g.hold+g.out),g)*f;out.yaw=g.head[0]*look;out.pitch=g.head[1]*look;out.tilt=g.head[2]*look;out.lids=g.lids*look;
    }
-   keep();
+   keep();out.built=spare;
   },
  };
  return out;

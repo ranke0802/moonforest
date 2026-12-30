@@ -210,7 +210,7 @@ export class TreeOcclusion {
       // Trees only: the crown part of the box (above the trunk, corners cut).
       const crown=root.metadata?.viewCrown===true?{minX:minX+(maxX-minX)*CROWN_INSET,maxX:maxX-(maxX-minX)*CROWN_INSET,minY:minY+(maxY-minY)*CROWN_TRUNK,maxY,minZ:minZ+(maxZ-minZ)*CROWN_INSET,maxZ:maxZ-(maxZ-minZ)*CROWN_INSET}:null;
       const old=this.byRoot.get(root),index=old?.index??this.trees.length;
-      const tree={meshes,parts,min,max,minX,minY,minZ,maxX,maxY,maxZ,crown,near:root.metadata?.viewNear!==undefined,nearOnly:root.metadata?.viewNear==='only',trunk:root.metadata?.viewTrunk===true,atLens:old?.atLens??false,whole:old?.whole??false,stands:old?.stands??1,linger:old?.linger??0,index,coverage:old?.coverage??1,target:old?.target??1};
+      const tree={meshes,parts,min,max,minX,minY,minZ,maxX,maxY,maxZ,crown,near:root.metadata?.viewNear!==undefined,nearOnly:root.metadata?.viewNear==='only',trunk:root.metadata?.viewTrunk===true,atLens:old?.atLens??false,whole:old?.whole??false,stands:old?.stands??1,linger:old?.linger??0,out:old?.out??false,index,coverage:old?.coverage??1,target:old?.target??1};
       const need=(index+1)*4;
       if(need>this.treeBounds.length){
         let cap=Math.max(64,this.treeBounds.length);
@@ -299,6 +299,8 @@ export class TreeOcclusion {
     for (let t=0,b=0,len=trees.length;t<len;t++,b+=4) {
       const tree=trees[t],held=tree.target===0;
       tree.atLens=false;tree.whole=false;
+      // Not in this one picture of a talk or a told scene (v03/lens-things.js): it is back at the next cut.
+      if(tree.out){tree.target=0;continue;}
       // 0.4: a crown that fills a corner of the picture, though nobody stands behind it (crown-share.js).
       // Once gone it is held until its middle is as far off as she is: at that border it came and went with every step.
       const over=tree.crown;
@@ -323,7 +325,7 @@ export class TreeOcclusion {
   }
   // whole: a staged scene places its own eye (0.4, stage-director.js); nothing is thinned out for the player's sake.
   update(camera, player, dt,dimensions=LEGACY_PLAYER_DIMENSIONS,whole=false,lens=null) {
-    if(whole){for(const tree of this.trees){tree.target=1;tree.atLens=false;tree.linger=0;}this.checkIn=0;stepCoverage(this.trees,1);return;}
+    if(whole){for(const tree of this.trees){tree.target=tree.out?0:1;tree.whole=tree.atLens=false;tree.linger=0;}this.checkIn=0;stepCoverage(this.trees,1);return;}
     this.checkIn -= dt;
     if (this.checkIn <= 0) {
       this.checkIn = .1;

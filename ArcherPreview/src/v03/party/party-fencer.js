@@ -29,7 +29,7 @@ const short=name=>String(name??'').replace(/^.* /,'');
 export async function createPartyFencer({scene,world=null,visible=false,home=null,base,isCurrent=()=>true,trails=()=>true,load=LoadAssetContainerAsync,fetchJson=url=>fetch(url).then(response=>{if(!response.ok)throw new Error('fencer '+response.status);return response.json();})}){
  const config=await fetchJson(new URL('warrior-v3-mobile2k.json',base));
  // The new Rika over this one (rika-new/double.js): her old skin is not drawn, nor are its pictures fetched; no cape, no old lids.
- const file=new URL(config.model,base),other=visible&&world&&wantsNewRika()?await import('../rika-new/double.js').catch(()=>null):null,bare=other?await other.bare(file):null;let double=null;const how={y:0,state:null,roll:null,moving:false};
+ const file=new URL(config.model,base),other=visible&&world&&wantsNewRika()?await import('../rika-new/double.js').catch(()=>null):null,bare=other?await other.bare(file):null;let double=null;const how={y:0,state:null,roll:null,moving:false,stands:null,look:null};
  const laid=visible?keptClips().read(clipKey('warrior-v3',config.model)):null;
  const container=await load(bare?.text??file.href,scene,bare?{rootUrl:new URL('.',file).href,pluginExtension:'.gltf'}:visible?{}:{pluginOptions:{gltf:{skipMaterials:true}}});
  const drop=()=>{try{container.dispose();}catch{/* gone with the scene */}};
@@ -77,17 +77,26 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
   if(!stance.state.active||cut.hops&&!hopped&&under.walks)stance.stand(state.currentGuard);hopped=cut.hops;// (out of his steps: from where his feet are)
   return stance.show(dt,null,true,under);
  }
+ // Nothing goes on (a told scene): she stands by her own clip, the sword in her right hand or in its sheath, and puts it away or draws it as she who is played does (main.js: the same layers in the same order).
+ let eased=null;
+ function rests(dt,kind,x,y,z,yaw){
+  bio.restore();scabbard.restore();root.position.set(x,y,z);root.rotation.y=yaw;animator.transition('idle',{loop:true,timeScale:.7,blendDuration:.12});animator.update(dt);root.computeWorldMatrix(true);
+  if(!eased){stance.drop();seen=null;trail?.update(null,'idle',clock+=1);}bio.apply({leverState:null,floorY:y});if(!eased)scabbard.resetPeaceful({combat:kind!=='sheathed'});eased=kind;
+  scabbard.update({dt,state:'idle',inCombat:kind!=='sheathed',dialogueOpen:kind==='sheathed'});shown=true;how.state=null;how.roll=null;how.moving=false;how.stands=scabbard;blink?.update(dt,scene.metadata?.toldScene===true);
+ }
+ function rises(){if(!eased)return;eased=null;how.stands=null;scabbard.restore();scabbard.resetPeaceful({combat:true});}
  return {
   asset,root,sword,metrics:bio.metrics,config,get disposed(){return disposed;},
-  // state: the controller's snapshot; cut: the cut of the ordinary attack; at {x,y,z}; aim: the point he faces; walk: footwork.
-  pose(dt,{state,cut=null,x,y,z,yaw,aim,walk}){
-   if(disposed)return;bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;
+  // state: the controller's snapshot; cut: the cut of the ordinary attack; at {x,y,z}; aim: the point he faces; walk: footwork. rest: 'drawn' | 'sheathed': none of it, she only stands there (visible only). look: a point in the world
+  // for her eyes, or null.
+  pose(dt,{state,cut=null,x,y,z,yaw,aim,walk,rest=null,look=null}){
+   if(disposed)return;how.look=look;if(rest&&scabbard){rests(dt,rest,x,y,z,yaw);return;}rises();bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;
    animator.transition('idle',{loop:true,timeScale:.7,blendDuration:.12});animator.update(dt);root.computeWorldMatrix(true);
    seen=stands(dt,state,cut,walk,x,y,z,yaw);bio.apply({leverState:seen,floorY:y,targetWorldPos:aim,walk,bindPull:null,eases:dt});shown=true;how.state=seen;how.roll=null;how.moving=walk?.blend>.05;blink?.update(dt,scene.metadata?.toldScene===true);
   },
   // The warrior's own roll, t seconds into its clip: the clip has her whole body, the sword stays in the hand.
   roll(dt,{x,y,z,yaw,t}){
-   if(disposed||!names.dodge)return;stance.drop();seen=null;bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;animator.transition('dodge',{clipTime:t,actionId:'roll',loop:false,blendDuration:.06});animator.update(dt);root.computeWorldMatrix(true);shown=true;how.state=null;how.roll=t/(animator.durations.dodge||1);trail?.update(null,'idle',clock+=dt);
+   if(disposed||!names.dodge)return;rises();stance.drop();seen=null;bio.restore();root.position.set(x,y,z);root.rotation.y=yaw;animator.transition('dodge',{clipTime:t,actionId:'roll',loop:false,blendDuration:.06});animator.update(dt);root.computeWorldMatrix(true);shown=true;how.state=null;how.roll=t/(animator.durations.dodge||1);trail?.update(null,'idle',clock+=dt);
   },
   // The blade's path through the air, as in the duel: of what pose() has shown.
   trail(dt){
@@ -100,7 +109,9 @@ export async function createPartyFencer({scene,world=null,visible=false,home=nul
   speak(seconds=0,text=null){blink?.speak(seconds,text);},
   // Out of the world and back (party-rival.js): her body with all it carries.
   show(on){if(!disposed){root.setEnabled(on!==false);anew=true;}},
-  rest(){if(!shown)return;shown=false;stance.drop();seen=null;bio.restore();bio.apply({leverState:null});trail?.update(null,'idle',clock+=1);},
+  // The next pose is another one at once (a new picture): nothing glides, the cloth hangs anew.
+  cut(){anew=true;double?.rest();},
+  rest(){if(!shown)return;shown=false;rises();stance.drop();seen=null;bio.restore();bio.apply({leverState:null});trail?.update(null,'idle',clock+=1);},
   // The cloth, once the pose is complete (visible only).
   // Set down somewhere else, it hangs anew: it had stayed behind, six metres from her, when she came in again (seen in play 2026-12-24).
   cloth(dt,y){

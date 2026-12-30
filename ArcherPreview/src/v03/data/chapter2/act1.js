@@ -131,7 +131,7 @@ export const ACT1=Object.freeze({
   ["요아힘",0,"방금 그 빛… 성녀님이셨습니까. 덕분에 살았습니다.","That light just now… was that you, Saint? You saved me.","今の光は…聖女様でしたか。おかげで助かりました。","刚才那道光……是圣女大人吗？多亏您，我才没事。","Ánh sáng vừa rồi… là Thánh nữ sao? Nhờ người mà tôi còn sống."],
   ["엘레나",1,"아직 견습이에요. …팔에서 피가 나는데요.","Only an apprentice. …Your arm is bleeding.","まだ見習いです。…腕から血が出てますよ。","我还是见习。……你胳膊在流血。","Tôi mới tập sự thôi. …Tay anh đang chảy máu kìa."],
   ["요아힘",0,"별거 아닙니다. 좀 긁혔습니다.","It’s nothing. Just a scratch.","大したことありません。少し擦っただけです。","没什么。擦破点皮。","Không sao đâu. Xước chút thôi."],
-  {cam:"j",j:{pose:"sitOffer",look:"e"},e:{pose:"kneel",look:"arm",at:[-.02,.72,170]}},
+  {cam:"e",j:{pose:"sitOffer",look:"e"},e:{pose:"kneel",look:"arm",at:[-.02,.72,170]}},
   ["엘레나",1,"…저, 앉아 보세요. 제가 봐 드릴게요.","…Um, please sit down. Let me take a look at it.","…あの、座ってもらえますか。私が診ますから。","……那个，请坐下。让我看看伤口。","…Anh ngồi xuống đi ạ. Để tôi xem cho."],
  ],
  'c2-meet':[
@@ -179,6 +179,7 @@ export const ACT1=Object.freeze({
   ["약초사",0,"요아힘 씨가 매일 밤 쳐요. 오늘도 다들 무사하다고.","Joachim rings it every night. To say that everyone is safe.","ヨアヒムさんが毎晩鳴らすんです。今日もみんな無事だって。","约阿希姆先生每晚都敲。意思是今天大家也都平安。","Đêm nào anh Joachim cũng đánh. Báo rằng hôm nay mọi người vẫn bình an."],
   {cam:"e",e:{face:"worried"}},
   ["엘레나",1,"매일 밤이요? 그럼 그 사람은 언제 자요?","Every night? Then when does he sleep?","毎晩？じゃあ、あの人はいつ寝るんですか？","每晚？那他什么时候睡觉？","Đêm nào cũng vậy? Thế anh ấy ngủ lúc nào?"],
+  {cam:"wide"},
   ["약초사",0,"…그러고 보니, 자는 걸 본 적이 없네요.","…Now that you ask, I’ve never seen him asleep.","…そういえば、寝ているところを見たことがありません。","……这么一说，我还从没见他睡过。","…Nghĩ lại thì tôi chưa từng thấy anh ấy ngủ."],
  ],
  // The morning after (user 2026-12-30: "보초병 치료한 후 아무런 반응이나 이야기 전개 없이 바로 며칠이 지났다로 넘어가는게 매우 어색함"). The two were hurt at the west fence last evening, while he held the gate
@@ -294,7 +295,7 @@ export const ACT1=Object.freeze({
   ["",0,"손을 내민 그의 얼굴이 너무 진지해서, 나는 웃음을 참으며 손가락을 하나씩 살펴보았다.","He held out his hands with such a serious face that I had to keep from laughing as I looked over his fingers, one by one.","手を差し出した彼の顔があまりに真剣で、私は笑いをこらえながら、指を一本ずつ見ていった。","他伸出手的样子太认真了，我忍着笑，把他的手指一根一根看了过去。","Anh chìa tay ra với vẻ mặt nghiêm túc quá, tôi phải nhịn cười mà xem từng ngón tay một."],
   {cam:"e",j:{pose:"stand"},e:{face:"warm",pose:"stand",look:"j",at:[-.44,0,85]}},
   ["엘레나",1,"정말이네요. 합격이에요.","So you are. You pass.","本当ですね。合格です。","真的呢。合格。","Đúng thật. Anh đạt rồi."],
-  {j:{face:"smile"}},
+  {cam:"j",j:{face:"smile"}},
   ["요아힘",0,"그럼 내일 또 검사받으러 오겠습니다.","Then I’ll come for another inspection tomorrow.","では、明日も検査を受けに来ます。","那我明天再来接受检查。","Vậy mai tôi lại đến kiểm tra tiếp."],
  ],
  'c2-valtan':[

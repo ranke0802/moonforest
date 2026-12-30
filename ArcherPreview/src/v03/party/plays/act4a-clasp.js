@@ -11,7 +11,7 @@ import {handOf} from './act4a-parts.js';
 // Metres and radians. at: her wrist in Vivian's hand, along the fingers, to the thumb, out of the palm; cross: how far her fingers are turned from pointing at Vivian's wrist, to the thumb's
 // side; dip: down into the palm; roll: the side of her little finger down. hers: her first joint, second, thumb (open: before they close). his: middle joint, last joint, the thumb up out of the
 // palm, and across it; wide: the thumb out of the way while hers comes.
-export const CLASP=Object.freeze({at:Object.freeze([.1371,-.035,.0471]),cross:1.2566,dip:.28,roll:.2549,hers:Object.freeze([.05,.60,.60]),open:Object.freeze([-.08,-.06,0]),his:Object.freeze([.757,1.20,.959,.765]),wide:Object.freeze([1.25,.15])});
+export const CLASP=Object.freeze({at:Object.freeze([.1371,-.035,.0471]),cross:1.2566,dip:.28,roll:.2549,hers:Object.freeze([.05,.60,.60]),open:Object.freeze([.05,.35,.30]),his:Object.freeze([.757,1.20,.959,.765]),wide:Object.freeze([1.25,.40])});
 // Where Vivian's hand bends, in the same measures; soft: metres over which it does.
 const BENDS=Object.freeze({mid:Object.freeze([.160,0,.001]),last:Object.freeze([.188,0,.006]),thumb:Object.freeze([.066,.036,.006]),along:Object.freeze([.10,.055,-.004]),soft:.008});
 const EASY=.47,REST=Object.freeze([0,0]),m=name=>'mixamorig:'+name,smooth=v=>v<=0?0:v>=1?1:v*v*(3-2*v),I=VertexBuffer.MatricesIndicesKind,W=VertexBuffer.MatricesWeightsKind;

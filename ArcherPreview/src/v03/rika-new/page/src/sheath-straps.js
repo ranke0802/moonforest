@@ -2,8 +2,7 @@
 // Her sheath hangs from the slanting belt by two flat straps of the belt's own leather: a short one to the loop at its throat, a longer one to the loop below. Each comes out from behind the belt, lies
 // over it, goes free to the sheath's upper edge, over it, slantwise through the loop and once round. Laid anew in every frame between two places that move by themselves: the belt goes with the skirt's
 // joints, the loops with the sheath. The strap's length stays: straight when the sheath swings away, sagging when it comes back. No simulation; only the sag follows a little late.
-import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
-import {buildScabbardBeltHarnessData} from '../../../../v03/scabbard-stance.js';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
@@ -12,15 +11,16 @@ const F64=n=>new Float64Array(n);
 // strapbelt.py). over: 1 leaves the belt over its upper edge, -1 below its lower one. round: the way on the sheath in its anchor's own axes (across: - is its upper edge; along: - is to the point; out: - is
 // away from her) until it ends behind; clasp: on which of those pieces the buckle sits.
 export const STRAPS=Object.freeze({
- half:.0110,thick:.0013,edge:.0034,belt:.0152,up:.0031,
+ half:.0105,thick:.0009,edge:.0032,belt:.0152,up:.0031,
+ flat:[0.0360,0.0095],              // half the sheath's width and depth where they go round it, strap and all
  list:Object.freeze([
-  {name:'throat',belt:{p:[0.1432,0.952,0.0521],n:[0.913,0.189,0.362],l:[0.356,-.095,-.93],w:{cloth_sk2A:0.753,cloth_sk1A:0.181,cloth_sk2B:0.066}},over:1,long:.056,clasp:2,round:[[-.05,-.026,.012],[-.0458,-.0297,-.0105],[-.0363,-.0386,-.0224],[-.023,-.0557,-.0229],[-.006,-.082,-.0282],[.0099,-.1079,-.0302],[.0286,-.1343,-.0248],[.0441,-.1497,-.0257],[.0499,-.156,-.004],[.0434,-.1600,.0150]]},
-  {name:'below',belt:{p:[0.1253,0.9524,-.0405],n:[0.73,0.155,-.665],l:[-.668,0.114,-.735],w:{cloth_sk3A:0.55,cloth_sk2A:0.385,cloth_sk3B:0.065}},over:-1,long:.114,clasp:2,round:[[-.0527,-.186,.0119],[-.0421,-.1893,-.0091],[-.0381,-.1971,-.0234],[-.0236,-.213,-.0274],[-.006,-.238,-.034],[.0102,-.2622,-.0355],[.0296,-.2861,-.0281],[.0492,-.3,-.0275],[.0486,-.305,-.0041],[.0421,-.3090,.0150]]}]),
- free:5,late:11,air:.0030,most:.045,
+  {name:'throat',belt:{p:[0.1387,0.9532,0.0617],n:[0.885,0.155,0.44],l:[0.438,-0.107,-0.892],w:{cloth_sk2A:0.667,cloth_sk1A:0.3,cloth_sk2B:0.033}},over:-1,comes:[-.9,.25,.35],long:.0275,clasp:3,round:[[-.036,-.0571,0],[-.0347,-.0571,-.0037],[-.0295,-.0571,-.0067],[-.0162,-.0571,-.009],[0,-.0571,-.0095],[.0162,-.0571,-.009],[.0295,-.0571,-.0067],[.0347,-.0571,-.0037],[.036,-.0571,0],[.0347,-.0571,.0037],[.0295,-.0571,.0067],[.0144,-.0571,.0092],[-.0036,-.0571,.0095],[-.0216,-.0571,.0085],[-.0317,-.0571,.0059]]},
+  {name:'below',belt:{p:[0.1254,0.9524,-.0407],n:[0.725,0.168,-.668],l:[-.681,0.119,-.723],w:{cloth_sk3A:0.558,cloth_sk2A:0.377,cloth_sk3B:0.065}},over:-1,comes:[-.8,.45,.35],long:.1182,clasp:3,round:[[-.0353,-.1688,0],[-.034,-.1688,-.0034],[-.0289,-.1688,-.0062],[-.0159,-.1688,-.0083],[0,-.1688,-.0088],[.0159,-.1688,-.0083],[.0289,-.1688,-.0062],[.034,-.1688,-.0034],[.0353,-.1688,0],[.034,-.1688,.0034],[.0289,-.1688,.0062],[.0141,-.1688,.0084],[-.0035,-.1688,.0088],[-.0212,-.1688,.0078],[-.031,-.1688,.0054]]}]),
+ free:5,late:11,air:.0030,most:.012,
  turns:1.15,                   // how far it turns on the belt towards the sheath
  hand:.036,                    // round her left hand on the sheath's mouth a strap keeps this far off
  // the buckle: half its length and width, half the bar's thickness
- buckle:[.0088,.0152,.0021],
+ buckle:[.0080,.0138,.0016],
  // paint, points of a picture 2048 wide: a run of the belt; a run of the skirt's dashed seam (it bends a little); a spot of the big buckle's brass
  leather:[[1225,664],[1212,790]],width:14.5,seam:[[841,1652],[1034,1655]],bow:-6.5,stitch:4.6,turn:14.1,fine:2700,brass:[1562,1418]});
 const RINGS=(s,o)=>4+s.free+o.round.length,WIDE=12;
@@ -61,7 +61,7 @@ export function createStrapShape(spec=STRAPS){
    // as long as it was cut: what is too much of it hangs
    const want=Math.min(spec.most,Math.sqrt(.375*far*Math.max(0,o.long-far)));st.sag=st.sag===null||!(dt>0)?want:st.sag+(want-st.sag)*(1-Math.exp(-dt*spec.late));const sag=Math.min(st.sag,want*1.6+.002),h=far*.33;
    // leaving the belt it still follows its face; at the sheath it comes over the edge from her side
-   const ax=(ux*g*.55+ox*.85)*h,ay=(uy*g*.55+oy*.85)*h,az=(uz*g*.55+oz*.85)*h,ex=(m[8]*.92+m[0]*.18)*h,ey=(m[9]*.92+m[1]*.18)*h,ez=(m[10]*.92+m[2]*.18)*h;
+   const ax=(ux*g*.55+ox*.85)*h,ay=(uy*g*.55+oy*.85)*h,az=(uz*g*.55+oz*.85)*h,K=o.comes,ex=(m[0]*K[0]+m[4]*K[1]+m[8]*K[2])*h,ey=(m[1]*K[0]+m[5]*K[1]+m[9]*K[2])*h,ez=(m[2]*K[0]+m[6]*K[1]+m[10]*K[2])*h;
    for(let j=1;j<=f;j++){const v=j/(f+1),a=1-v,b0=a*a*a,b1=3*a*a*v,b2=3*a*v*v,b3=v*v*v,d=4*v*a*sag;let x=(b0+b1)*x0+b1*ax+b2*ex+(b2+b3)*x1+down[0]*d,y=(b0+b1)*y0+b1*ay+b2*ey+(b2+b3)*y1+down[1]*d,z=(b0+b1)*z0+b1*az+b2*ez+(b2+b3)*z1+down[2]*d;
     if(hand){// her hand there: along the sheath away from it
      const u=x-hand[0],q=y-hand[1],r=z-hand[2],l=Math.sqrt(u*u+q*q+r*r);if(l<spec.hand){const e=(spec.hand-l)*4*v*a;x-=m[4]*e;y-=m[5]*e;z-=m[6]*e;}}
@@ -70,9 +70,9 @@ export function createStrapShape(spec=STRAPS){
    // along it, and which side is outside: from the belt's way out over up to the sheath's own
    const H=spec.half,T=spec.thick,Ew=H-spec.edge,X0=m[0],X1=m[1],X2=m[2],Z0=m[8],Z1=m[9],Z2=m[10];
    for(let r=0,z=0,i0=first[k]*3;r<R;r++,z+=3,i0+=WIDE*3){const p=r?z-3:0,e=r<R-1?z+3:z;let x=c[e]-c[p],y=c[e+1]-c[p+1],t=c[e+2]-c[p+2],l=1/(Math.sqrt(x*x+y*y+t*t)||1),nx,ny,nz;x*=l;y*=l;t*=l;
-    if(r<3){nx=ox;ny=oy;nz=oz;}else if(r===3){nx=ox-X0*.35;ny=oy-X1*.35;nz=oz-X2*.35;}
-    else if(r<4+f){const v=(r-3)/(f+1),a=1-v;nx=-X0*v+(ox*.35-down[0]*.65)*a;ny=-X1*v+(oy*.35-down[1]*.65)*a;nz=-X2*v+(oz*.35-down[2]*.65)*a;}
-    else{const u=o.round[r-4-f],a=u[0]/.0515,b1=u[2]/.031,a3=a*a*a,b3=b1*b1*b1;nx=X0*a3+Z0*b3;ny=X1*a3+Z1*b3;nz=X2*a3+Z2*b3;}
+    if(r<3){nx=ox;ny=oy;nz=oz;}else if(r===3){nx=ox;ny=oy;nz=oz;}
+    else if(r<4+f){const v=(r-3)/(f+1),a=1-v;nx=-(X0*.45+Z0*.9)*v+ox*a;ny=-(X1*.45+Z1*.9)*v+oy*a;nz=-(X2*.45+Z2*.9)*v+oz*a;}
+    else{const u=o.round[r-4-f],a=u[0]/spec.flat[0],b1=u[2]/spec.flat[1],a3=a*a*a,b3=b1*b1*b1;nx=X0*a3+Z0*b3;ny=X1*a3+Z1*b3;nz=X2*a3+Z2*b3;}
     // square to the way, then the width across both
     const d=nx*x+ny*y+nz*t;nx-=x*d;ny-=y*d;nz-=t*d;l=1/(Math.sqrt(nx*nx+ny*ny+nz*nz)||1);nx*=l;ny*=l;nz*=l;const sx=y*nz-t*ny,sy=t*nx-x*nz,sz=x*ny-y*nx,X=c[z],Y=c[z+1],Z=c[z+2];
     for(let j=0;j<WIDE;j++){const q=ROUND[j],a=q<0?-1:1,s=q===1||q===-1?H:Ew,kind=KIND[j],h1=kind===0?T*.55:kind===1?T:-T,na=a*(kind===1?.0995:.622),nb=kind===0?.783:kind===1?.995:-.783,i=i0+j*3;
@@ -86,13 +86,13 @@ export function createStrapShape(spec=STRAPS){
   rest(){for(const st of state)st.sag=null;}};
 }
 // ---- in the scene: one mesh with its line of ink, her body's own paint and picture. It hangs under the old harness (shown and hidden with it), of which nothing else is drawn.
-const LINER=324,OWN={pos:new Vector3(0,0,0),turn:Quaternion.Identity()},short=n=>n.replace(/^.*mixamorig:/,''),turned=(M,v,o)=>{const m=M.m,x=v[0],y=v[1],z=v[2];o[0]=m[0]*x+m[4]*y+m[8]*z;o[1]=m[1]*x+m[5]*y+m[9]*z;o[2]=m[2]*x+m[6]*y+m[10]*z;},moved=(M,v,o)=>{turned(M,v,o);const m=M.m;o[0]+=m[12];o[1]+=m[13];o[2]+=m[14];},unit=v=>{const l=1/(Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2])||1);v[0]*=l;v[1]*=l;v[2]*=l;};
-export function createSheathStraps({scene,rika,anchor,harness,fit=()=>null,cloth=()=>null,spec=STRAPS}){
+const short=n=>n.replace(/^.*mixamorig:/,''),turned=(M,v,o)=>{const m=M.m,x=v[0],y=v[1],z=v[2];o[0]=m[0]*x+m[4]*y+m[8]*z;o[1]=m[1]*x+m[5]*y+m[9]*z;o[2]=m[2]*x+m[6]*y+m[10]*z;},moved=(M,v,o)=>{turned(M,v,o);const m=M.m;o[0]+=m[12];o[1]+=m[13];o[2]+=m[14];},unit=v=>{const l=1/(Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2])||1);v[0]*=l;v[1]*=l;v[2]*=l;};
+export function createSheathStraps({scene,rika,anchor,harness,cloth=()=>null,spec=STRAPS}){
  const meshes=rika.record.encounter.asset.meshes,body=meshes.find(m=>m.skeleton&&m.getTotalVertices()&&m.metadata?.moonforestOutline!==true&&/body/i.test(m.material?.name??'')),own=meshes.find(m=>m.metadata?.moonforestOutline===true&&m.material);if(!body)return null;
  const bones=body.skeleton.bones,root=rika.root,shape=createStrapShape(spec),names=[...new Set(spec.list.flatMap(o=>Object.keys(o.belt.w)))],J=names.map(n=>{const b=bones.find(x=>short(x.name)===n);return b?{node:b.getTransformNode()??rika.joint(n),inv:b.getAbsoluteInverseBindMatrix().clone(),M:new Matrix()}:null;});if(J.some(x=>!x))return null;
- const ties=spec.list.map(o=>({b:o.belt,w:Object.entries(o.belt.w).map(([n,w])=>[J[names.indexOf(n)],w]),p:F64(3),n:F64(3),l:F64(3)})),hand=[rika.joint('LeftHand'),rika.joint('LeftHandMiddle1')],back=new Matrix(),there=new Matrix(),m=F64(16),q=F64(3),down=F64(3),held=F64(3),at=new Vector3();let taken=null,mesh=null,ink=null,lining=null,scale=1,lies=null;
- // What closes the sheath's slit hangs on the SHEATH. In the game it is a part of the harness, which stays at the hip while the sheath swings: it then stood beside the sheath as a second stick.
- function hangLining(A,H){lining?.dispose();const d=buildScabbardBeltHarnessData({anchorPos:OWN.pos,anchorQuat:OWN.turn,fit:fit()}),v=new VertexData();v.positions=d.positions;v.normals=d.normals;v.uvs=d.uvs;v.indices=d.indices.slice(0,LINER);lining=new Mesh('rika-sheath-lining',scene);v.applyToMesh(lining,false);lining.parent=A;lining.material=H.material;lining.isPickable=false;lining.receiveShadows=H.receiveShadows;lining.renderingGroupId=H.renderingGroupId;lining.layerMask=H.layerMask;lining.metadata={...H.metadata};const had=H.getIndices(),seen=new Set(taken?.seen??[]);for(const c of [H,...H.getChildMeshes(true)])if(c!==mesh&&c.isVisible)seen.add(c);H.setIndices([]);for(const c of seen)c.isVisible=false;taken=()=>{taken=null;if(H.isDisposed())return;H.setIndices(had);for(const c of seen)if(!c.isDisposed())c.isVisible=true;};taken.seen=seen;}
+ const ties=spec.list.map(o=>({b:o.belt,w:Object.entries(o.belt.w).map(([n,w])=>[J[names.indexOf(n)],w]),p:F64(3),n:F64(3),l:F64(3)})),hand=[rika.joint('LeftHand'),rika.joint('LeftHandMiddle1')],back=new Matrix(),there=new Matrix(),m=F64(16),q=F64(3),down=F64(3),held=F64(3),at=new Vector3();let taken=null,mesh=null,ink=null,scale=1,lies=null;
+ // Of the game's harness nothing is drawn: it only carries the straps. (Its tongue closed the slit of the old sheath; this one is shut.)
+ function empty(H){const had=H.getIndices(),seen=new Set(taken?.seen??[]);for(const c of [H,...H.getChildMeshes(true)])if(c!==mesh&&c.isVisible)seen.add(c);H.setIndices([]);for(const c of seen)c.isVisible=false;taken=()=>{taken=null;if(H.isDisposed())return;H.setIndices(had);for(const c of seen)if(!c.isDisposed())c.isVisible=true;};taken.seen=seen;}
  function build(under){
   mesh=new Mesh('rika-sheath-straps',scene);const d=new VertexData();Object.assign(d,{positions:shape.positions,normals:shape.normals,uvs:shape.uvs,colors:shape.colors,indices:shape.indices});d.applyToMesh(mesh,true);mesh.parent=under;mesh.material=body.material;mesh.useVertexColors=true;mesh.hasVertexAlpha=false;mesh.isPickable=false;mesh.receiveShadows=false;mesh.alwaysSelectAsActiveMesh=true;mesh.renderingGroupId=body.renderingGroupId;mesh.layerMask=body.layerMask;
   mesh.metadata={characterStyleGroup:body.metadata?.characterStyleGroup??'npc',npcLook:body.metadata?.npcLook,npcCharacterStyle:body.metadata?.npcCharacterStyle};
@@ -100,10 +100,10 @@ export function createSheathStraps({scene,rika,anchor,harness,fit=()=>null,cloth
  // the skirt's outside, asked in the straps' own space
  const outside=(x,y,z)=>{q[0]=x;q[1]=y;q[2]=z;moved(there,q,q);at.copyFromFloats(q[0],q[1],q[2]);return lies.outside(at,scale);};
  const line=n=>{if(n.parent)line(n.parent);n.computeWorldMatrix(true);};
- return {get mesh(){return mesh;},shape,spec,rest(){shape.rest();},dispose(){ink?.dispose(true,false);mesh?.dispose(true,false);lining?.dispose(true,false);mesh=ink=lining=null;taken?.();},
+ return {get mesh(){return mesh;},shape,spec,rest(){shape.rest();},show(on){if(mesh)mesh.setEnabled(on);},dispose(){ink?.dispose(true,false);mesh?.dispose(true,false);mesh=ink=null;taken?.();},
   // last of all that moves her: skirt, sheath and hand stand where they will be drawn
   update(dt){
-   const A=anchor(),H=harness();if(!A||!H)return;if(!mesh||mesh.isDisposed()||mesh.parent!==H){mesh?.dispose();build(H);}if(H.getTotalIndices()>0&&fit())hangLining(A,H);if(!H.isEnabled())return;
+   const A=anchor(),H=harness();if(!A||!H)return;if(!mesh||mesh.isDisposed()||mesh.parent!==H){mesh?.dispose();build(H);}if(H.getTotalIndices()>0)empty(H);if(!H.isEnabled())return;
    // everything in the harness's own space, but in metres of the model
    root.computeWorldMatrix(true);line(A);line(H);const h=H.getWorldMatrix(),k=scale=rika.scale??1,s=k/Math.hypot(h.m[0],h.m[1],h.m[2]);mesh.scaling.setAll(s);Matrix.ScalingToRef(s,s,s,there);there.multiplyToRef(h,there);there.invertToRef(back);
    for(const j of J){line(j.node);j.inv.multiplyToRef(j.node.getWorldMatrix(),j.M);j.M.multiplyToRef(back,j.M);}

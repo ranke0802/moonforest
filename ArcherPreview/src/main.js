@@ -195,6 +195,7 @@ import {trackRenderTargetHealth,inspectSceneRenderTarget,inspectVillageInk,conte
 import {createAudioLiveness} from './audio-liveness.js';
 import {suspendTextBlip,lendSoundContext,settleTextBlip} from './v03/text-blip.js';
 import {figureHeight,lightenCast} from './v03/cast-lighter.js';
+import {createHeroNet,heroNetWanted} from './v03/hero-net.js';
 import hudLandscapeV03 from './v03/data/hud-landscape.json' with {type:'json'};
 // 0.3 only (its splash defines __moonforestSplash): load the language before the loading card.
 if(globalThis.__moonforestSplash)void startLanguage();
@@ -207,6 +208,9 @@ setupSummonPanel({openButton:!devControlsHidden()});
 const elements=new Map();
 const $ = selector => {if(!elements.has(selector))elements.set(selector,document.querySelector(selector));return elements.get(selector);};
 const text=(selector,value)=>{const node=$(selector);setText(node,tr(value));};
+// How long the picture of a start or an arrival waits for the new land (v03/look) at most, in milliseconds. It was 8000: on a first visit, with everything still to be fetched, the title came up with bare trunks on a bare green
+// ground (seen by the author, 2026-12-30).
+const LAND_WAIT=45000;
 const canvas = $('#viewport');
 const audio=new GameAudio(),actionAudio=new ActionAudio(audio);
 // 0.4: what the menu does not need stays off the line until the first map's files are here (?fast-later=0: everything at once, as before).
@@ -319,6 +323,7 @@ const treeLens={};
 let programs=null,programsBegun=null,loadBegun=false; // what this place needs of shader programs (program-lists.js); whether the first load has its cover
 const PRIME_WAIT_MS=120,PRIME_MS=900;
 let heroShade=null; // her lighter copy for the sun's map (v03/cast-lighter.js)
+let heroNet=null; // her shorter lists of triangles while she is small in the picture (v03/hero-net.js)
 let playerFiles=null; // her own files, on the line before there is a world (startup-resources.js beginPlayerFiles)
 let earlyStart=null,cameraBefore=null; // the first load's plan and download, begun before it (startup-resources.js), and the way back to where the camera stood then
 let engine, world, actor, controller, animator, container, config, input, reviewFocus, cameraZoom, cameraPitch, cameraPitchControls, cameraFollow;
@@ -352,7 +357,8 @@ async function settleWorldBehindCover(maxMs=2500,travel=false){
   // Something in the picture waits for a program: drawing it again and asking every mesh would tell the same, and takes the time the queue needs.
   const now=performance.now(),busy=building();if(busy)built+=now-at;at=now;if(busy){clean=0;seen=rendered;continue;}
   if(rendered===seen){try{sc.render();}catch{return;}}seen=rendered;
-  let pending=false;for(const mesh of sc.meshes){if(mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled()&&!mesh.isReady(true)){pending=true;break;}}
+  // (Whoever carries a number for each of his copies is drawn the instanced way though he has none, like the ground: the engine is told, else it asks for a program here that nobody draws with. Seen on a cold graphics chip, 2026-12-30.)
+  let pending=false;for(const mesh of sc.meshes){if(mesh.isVisible&&mesh.getTotalVertices()>0&&mesh.isEnabled()&&!mesh.isReady(true,!!mesh._userInstancedBuffersStorage&&mesh._internalAbstractMeshDataInfo?._actAsRegularMesh!==true)){pending=true;break;}}
   if(!pending&&waitTextures){
    const env=world?.environment;
    if((env?.highTexturePending??0)>0||env?.highTextureArrivalSettling===true)pending=true;
@@ -1382,7 +1388,7 @@ async function loadCharacter() {
     const heroClips=isV2()&&versionRoute.edition==='moonforest-0.4'?keptClips().read(clipKey('warrior-v3',config.model)):null;
     world.newRika?.dispose();world.newRika=null;judgedShield=null;meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;heroLife?.dispose();heroLife=world.heroLife=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
-    heroShade?.dispose();heroShade=null;
+    heroShade?.dispose();heroShade=null;heroNet?.dispose(true);heroNet=null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
     boss?.combat?.v02Impact?.reset();
     if (actor) actor.dispose();
@@ -1452,6 +1458,9 @@ async function loadCharacter() {
     if(versionRoute.edition==='moonforest-0.4'&&fastOn('heroshade')&&!oldSkin){const cast=container.meshes.filter(castsPlayerShadow);heroShade=lightenCast(world,{encounter:{asset:{meshes:cast},actor}},figureHeight(actor,cast),{key:'hero-'+config.model,cull:false,drawn:false});}
     applyCharacterSurfaceStyle(container,'player');
     if (isWarrior()) attachCharacterOutlines(container, 'warrior');
+    // 0.4, a trial (?heronet=1): fewer of her triangles while she is small in the picture. Nothing waits for it. She is whole wherever the game or a told scene brings the camera to her.
+    world.heroNear=()=>!lowerFramingOptions.active||!!world?.v03?.story?.dialogueOpen;
+    if(versionRoute.edition==='moonforest-0.4'&&heroNetWanted()&&!oldSkin)heroNet=createHeroNet({scene:world.scene,root:actor,meshes:container.meshes,height:dimensions.height,key:'hero-'+config.model,closed:world.heroNear});
     if (config.expectedMaxBoneInfluences && maxInfluences < config.expectedMaxBoneInfluences) throw new Error('모델의 스키닝 가중치가 설정과 일치하지 않습니다. 내보낸 파일을 확인해야 합니다.');
     // 0.3: every player clip keeps its bindings, created during loading, so a clip change never allocates (S23: 14 ms spikes).
     // 0.4: elbows, wrists and shoulders of her clips, once, before anything is bound to their keys (v03/joint-care.js).
@@ -1508,7 +1517,7 @@ async function loadCharacter() {
     // rather than revealing the exported bind pose until a simulation tick.
     animator.update(0);
     // ?rika=new: another body over this one, which goes on doing all the work (v03/rika-new/). Not to be had, she is as she was. (Chapter 2 plays others.)
-    if(isV2()&&world.gameplayV03&&wantsNewRika()&&!world.v03?.laterChapter)try{const {playNewRika}=await import('./v03/rika-new/frame.js');world.newRika=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on}});if(world.newRika)(await import('./v03/rika-new/stage.js')).attachScenes({world,actor,container,played:world.newRika});}catch(error){console.warn('[new Rika]',error);}
+    if(isV2()&&world.gameplayV03&&wantsNewRika()&&!world.v03?.laterChapter)try{const {playNewRika}=await import('./v03/rika-new/frame.js');world.newRika=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on,fight:()=>boss?.combatCount>0||!!world.villageDoppelganger?.active,scene:()=>!!(world.v03?.story?.sceneActive||world.v03?.story?.dialogueOpen)}});if(world.newRika)(await import('./v03/rika-new/stage.js')).attachScenes({world,actor,container,played:world.newRika});}catch(error){console.warn('[new Rika]',error);}
     if(bare&&!world.newRika)void oldSkin.clothe({scene:world.scene,container,source:bare});
     $('#sword-select').disabled = !equipment; $('#shield-select').disabled = !equipment;
     $('#build-tag').textContent = isCave()?'CAVERN / 05':isPlains()?'PLAINS / 06':isForest()?'FOREST / 04':isVillage() ? 'VILLAGE / 03' : config.version || 'ARCHER / 01';
@@ -1560,7 +1569,7 @@ async function loadCharacter() {
     assertFrameHealthy();
     loadDiagnostics.finish();loadMark('load:first-frames');
     mapResourceInspector.captureReady();
-    if(world.villageStreaming)world.villageStreaming.active=true;await Promise.all([settleWorldBehindCover(),world.look?.settled(8000)]);assertFrameHealthy();
+    if(world.villageStreaming)world.villageStreaming.active=true;await Promise.all([settleWorldBehindCover(),world.look?.settled(LAND_WAIT)]);assertFrameHealthy();
     loadMark('load:complete');
     loadingView.reveal(loadingGeneration);showMinimap();
     if (!motionSpeedControls.isOpen()) canvas.focus({ preventScroll: true });
@@ -1574,7 +1583,7 @@ async function loadCharacter() {
     world.cancelResourceDownloads?.();
     loadingView.fail(frameFailure?'게임 실행이 중단되었습니다':timedOut?'불러오기 시간이 초과되었습니다':'캐릭터를 불러오지 못했습니다',frameFailure?'다시 불러오기를 눌러 주세요. '+frameFailure.message:timedOut?'준비 작업의 응답이 없어 중단했습니다. 아래 버튼으로 다시 시도해 주세요.':'아래 오류 내용과 진단 복사 버튼으로 기록을 전달할 수 있습니다.',{error:frameFailure??error,phase:loadDiagnostics.snapshot()?.failedPhase??'startup'});
     equipment?.dispose(); equipment = null;
-    heroShade?.dispose();heroShade=null;if (container) container.dispose(); container = null;
+    heroShade?.dispose();heroShade=null;heroNet?.dispose(true);heroNet=null;if (container) container.dispose(); container = null;
     bodyAhead?.then(late=>late?.dispose(),()=>{}); // read in for a load that has failed since
     updateButtons();
   } finally { noteFirstFiles();releaseLoadCover?.();loadingAsset = false; $('#character-select').disabled = false;if(ready){world.storyboardEvents?.emit('map-enter',{mapId:world.mapId});if(!world.storyboardOpening&&!world.storyboardGameStarted){world.storyboardGameStarted=true;world.storyboardEvents?.emit('game-start',{mapId:world.mapId});}mapTransition?.recover();reconcilePlayback();world.developmentCinema?.notifyReady();world.developmentEditor?.notifyReady?.();world.authoringNavigation?.notifyReady();} }
@@ -2344,7 +2353,7 @@ try {
     gameplayTrail()?.hit(world.mapId,kind,target,boss?.playerHp,frameDiagnostics.enabled&&kind==='enemy'?{damage,weapon:townServices?.weaponMark()??null}:null);
     if(frameDiagnostics.enabled&&kind==='enemy')meleeMissWatch.noteHit(combatResult?.actionId);
     if(kind==='block'&&source)world.firstPerson?.block(source.lastHit==='저스트 가드');
-    world?.v03?.combatEvent?.(kind,target,damage,heavy===true);
+    world?.v03?.combatEvent?.(kind,target,damage,heavy===true);if(kind==='player'||kind==='block')world.newRika?.meets(kind);
     if(!world.v03||(world.v03.playing&&!world.v03.story.sceneActive))damageNumbers.show(position,damage,heavy,kind,burstIndex,critical,owner,source);
     if(!isWarrior()&&kind==='enemy')audio.play('arrow_hit',{position});
     else actionAudio.damage(position,damage,heavy,kind,burstIndex,critical,owner,source);
@@ -2615,7 +2624,7 @@ try {
       // 0.3: the arrival picture still covers the screen here, so the place's people, pets and camps are prepared on the
       // covered rule (8 ms slices, no frame waits). Until 2026-12-05 the cover was released when the map's own load
       // ended, and this stretch ran on the in-play rule (1.5 ms a frame): what did not fit in its 4 s was made in play.
-      {const releaseArrivalCover=world.v03?coverPreparation():null;try{await Promise.all([world.v03?.arrival?.(),world.look?.settled(8000)]);await settleWorldBehindCover(2500,true);}finally{releaseArrivalCover?.();}}
+      {const releaseArrivalCover=world.v03?coverPreparation():null;try{await Promise.all([world.v03?.arrival?.(),world.look?.settled(LAND_WAIT)]);await settleWorldBehindCover(2500,true);}finally{releaseArrivalCover?.();}}
       assertFrameHealthy();
       if(await world.riding?.finishTravel(position=>{
         const safe=safeRoadArrival(world,position,Math.max(.64,playerDimensions(actor).moveRadius),movementLimit);
