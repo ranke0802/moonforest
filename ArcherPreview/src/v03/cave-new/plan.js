@@ -14,7 +14,7 @@ export const ROOMS=Object.freeze([
  E('mana-spring',-40.6,26.6,7,5.6,7.9,18),
  E('ledge',-3.6,21.8,4,2.7,10.2,26),
  E('lab',-35,-18,10.4,9.8,3,12.4),
- E('cell',-7,-32,7.6,6.4,2.5,9.2),
+ E('cell',-7.6,-32.6,5.4,4.5,2.5,8.0),
  E('hall',29,-30,19.6,19.4,6,26,{cut:-12.6}),
  E('hall-west',11.6,-37.5,5.4,5.2,6,19),
  E('hall-east',41.2,-41.4,5.2,5,6,17),
@@ -25,8 +25,8 @@ export const WAYS=Object.freeze([
  {id:'roots',line:[[17,22.5,12.5,4.6,24],[8,28.6,11.7,3.4,19],[-4,33,10.6,4,18.6],[-13.5,30.6,9.3,3.4,17],[-22,25,7.9,4.4,20]]},
  {id:'lip',line:[[-25,17,7.4,3,21],[-17.4,14.6,5.3,3.5,22]]},
  {id:'mine',line:[[-36,11,7.4,4.8,18],[-40.5,2.5,5.7,3.4,13.4],[-37.8,-6,3.8,3.5,11.4],[-35,-14,3,5,12]]},
- {id:'drain',line:[[-30,-22,3,5,11.6],[-21.5,-27.6,2.8,3.4,10.4],[-13,-31.4,2.5,3.8,9.6]]},
- {id:'slit',line:[[-4,-28.6,2.5,4,9.4],[-1.6,-19.5,2.1,3.4,10],[2.4,-9.5,1.6,3.6,15],[9.5,-1,1.2,4.4,27]]},
+ {id:'drain',line:[[-30,-22,3,5,11.6],[-21.5,-27.6,2.8,3.4,10.4],[-12.4,-31.0,2.5,2.7,8.2]]},
+ {id:'slit',line:[[-5.2,-30.2,2.5,2.8,8.0],[-3.2,-26.4,2.4,2.8,8.8],[-1.6,-19.5,2.1,3.4,10],[2.4,-9.5,1.6,3.6,15],[9.5,-1,1.2,4.4,27]]},
  {id:'shore',line:[[8.5,-.8,1.2,3.9,28],[20,-.4,1.2,4.2,30],[29,-.2,1.2,4.8,30],[40,-.2,1.2,4.2,30],[46.4,.4,1.4,3.5,28]]},
  {id:'stair',line:[[29,-1.6,1.2,7,30],[29,-12.4,6,6,28],[29,-17,6,8,26]]},
  {id:'back',line:[[33.4,20.8,12.5,3.8,29],[43.2,19,9.7,3.4,27],[50.2,11.6,6.4,3.3,25],[49.2,3.4,3.3,3.4,26],[43.4,-.2,1.2,3.8,28]]},
@@ -52,7 +52,7 @@ export const PILLARS=Object.freeze([
 ].map(Object.freeze));
 // Where a door hangs the rock leaves a mouth just wide and high enough for it: middle, which way it looks (0: one walks through along z), half width, height, half depth.
 export const FRAMES=Object.freeze([
- Object.freeze({id:'gate',x:37.6,z:20,yaw:1.715,half:2.75,top:4.25,deep:.85}),
+ Object.freeze({id:'gate',x:37.6,z:20,yaw:1.715,half:3.2,top:4.28,deep:.85,hewn:Object.freeze({half:2.76,top:3.80,wide:.62,deep:.46})}),// hewn: the stones the iron is set in (wood.js)
  Object.freeze({id:'breach',x:-3.6,z:26.5,yaw:0,half:2.55,top:3.45,deep:.9}),
 ]);
 // The fall of rock that closes the dawn gap until the suppressor breaks: stones [x, z, height of the middle over the floor, half width, half height, half depth].
@@ -68,4 +68,10 @@ export const BARS=Object.freeze([
  Object.freeze({id:'mine',room:'mana',x:-40.3,z:2.9,yaw:.12,half:4.4,high:3.1,out:Object.freeze([-.12,-.99]),camps:Object.freeze(['black-bear','black-wolf'])}),
  Object.freeze({id:'lip',room:'mana',x:-21.4,z:15.9,yaw:-1.265,half:4.1,high:2.6,out:Object.freeze([.954,-.301]),camps:Object.freeze(['black-bear','black-wolf'])}),
  Object.freeze({id:'drain',room:'lab',x:-22.8,z:-26.8,yaw:-1.069,half:4.5,high:2.8,violet:true,out:Object.freeze([.877,-.481]),camps:Object.freeze(['ghoul-patrol'])}),
+]);
+// Where one sees out: a passage through the rock from inside to the open [x,y,z] to [x,y,z], half its width, half its height, and what lies before it. Nobody walks there (the portals stand before them), and the lens
+// keeps the wall. out: which way the picture outside looks; sky: 'night' over the wood before the mouth, 'dawn' beyond the gap.
+export const OUTLETS=Object.freeze([
+ Object.freeze({id:'mouth',a:Object.freeze([39.4,15.7,48.2]),b:Object.freeze([46.2,17.2,59.6]),wide:3.7,high:3.5,lean:.42,sky:'night'}),
+ Object.freeze({id:'gap',a:Object.freeze([56.8,12.2,-27.6]),b:Object.freeze([61.4,14.6,-12.4]),wide:3.6,high:3.8,lean:-.50,sky:'dawn'}),
 ]);

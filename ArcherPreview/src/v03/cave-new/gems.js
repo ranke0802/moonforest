@@ -6,6 +6,7 @@ import {STONES} from './light.js';
 import {BARS,ROOMS} from './plan.js';
 import {fields,at} from './fields.js';
 import {columnAt,rockAt,noise} from './rock.js';
+import {VESSELS} from './things.js';
 export const GEM_COLOURS=Object.freeze({mana:Object.freeze([.025,.40,.60]),violet:Object.freeze([.30,.09,.72])});
 const chance=seed=>{let s=seed>>>0||1;return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;let t=s^(s>>>15);t=Math.imul(t,0x2c1b3c6d);t^=t>>>12;return (t>>>0)/4294967296;};};
 const unit=v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l];},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -28,9 +29,10 @@ export function crystal(h,root,way,length,radius,colour,rnd){
  for(let i=0;i<n;i++){const j=(i+1)%n;face([low[i],low[j],high[j],high[i]],[0,0,high[j][3],high[i][3]],[[0,1,1],[1,0,1],[1,0,1],[0,1,1]]);face([high[i],high[j],tip],[high[i][3],high[j][3],1],[[1,0,0],[0,1,0],[0,0,1]]);}
 }
 /** A growth: one or a few great ones, a ring that leans away, a crowd at the foot. up: which way it grows out of the stone. */
-export function growth(h,x,y,z,size,seed,colour,{up=[0,1,0],great=size>2?5:3,ring=size>2?13:7,crowd=size>2?34:15,wide=.36}={}){
+export function growth(h,x,y,z,size,seed,colour,{up=[0,1,0],great=size>2?5:3,ring=size>2?13:7,crowd=size>2?34:15,wide=.36,seat=null}={}){
  const rnd=chance(seed),U=unit(up),A=unit(cross(U,Math.abs(U[1])>.9?[1,0,0]:[0,1,0])),B=cross(U,A);
- const put=(a,r,lean,length,radius)=>{const c=Math.cos(a),s=Math.sin(a),o=[A[0]*c+B[0]*s,A[1]*c+B[1]*s,A[2]*c+B[2]*s],way=[U[0]+o[0]*lean,U[1]+o[1]*lean,U[2]+o[2]*lean];crystal(h,[x+o[0]*r-U[0]*length*.10,y+o[1]*r-U[1]*length*.10,z+o[2]*r-U[2]*length*.10],way,length*1.10,radius,colour,rnd);};
+ const put=(a,r,lean,length,radius)=>{const c=Math.cos(a),s=Math.sin(a),o=[A[0]*c+B[0]*s,A[1]*c+B[1]*s,A[2]*c+B[2]*s],way=[U[0]+o[0]*lean,U[1]+o[1]*lean,U[2]+o[2]*lean],s2=seat?seat(x+o[0]*r,y+o[1]*r,z+o[2]*r,U):0;if(s2===null)return;// no stone behind it: none grows there
+  const deep=length*.10-s2;crystal(h,[x+o[0]*r-U[0]*deep,y+o[1]*r-U[1]*deep,z+o[2]*r-U[2]*deep],way,length*1.10,radius,colour,rnd);};
  put(rnd()*6.28,0,.05+.06*rnd(),2.02*size,.245*size);
  for(let i=1;i<great;i++)put(i*2.4+rnd()*.8,(.20+.12*rnd())*size,.14+.20*rnd(),(1.15+.55*rnd())*size,(.13+.07*rnd())*size);
  for(let i=0;i<ring;i++)put(i*2.399+rnd()*.6,wide*(.55+.55*rnd())*size,.45+.65*rnd(),(.42+.58*rnd())*size,(.055+.055*rnd())*size);
@@ -39,7 +41,11 @@ export function growth(h,x,y,z,size,seed,colour,{up=[0,1,0],great=size>2?5:3,rin
 /** The great stones that stand in the rooms. */
 export function stonesGeometry(){
  const h=heap(),g=fields();STONES.forEach(([x,z,,s,,violet],k)=>growth(h,x,at(g.height,x,z)-.05,z,s,4711+k*97,violet?GEM_COLOURS.violet:GEM_COLOURS.mana));
- for(const w of wallGrowths())growth(h,w.x,w.y,w.z,w.size,w.seed,GEM_COLOURS.mana,{up:w.up,great:2,ring:5,crowd:9,wide:.42});
+ const c={},field=(x,y,z)=>{columnAt(x,z,c);return rockAt(c,y);},seat=(x,y,z,U)=>{// metres from here to the stone, along the way it grows
+  let far=.6;if(field(x+U[0]*far,y+U[1]*far,z+U[2]*far)<=0)return null;while(far>-.7&&field(x+U[0]*far,y+U[1]*far,z+U[2]*far)>0)far-=.1;return far<=-.7?null:far+.03;};
+ for(const w of wallGrowths())growth(h,w.x,w.y,w.z,w.size,w.seed,GEM_COLOURS.mana,{up:w.up,great:2,ring:5,crowd:12,wide:.34,seat});
+ // the vessels of the laboratory: round glass with something violet in it
+ for(const [x,z,r,high] of VESSELS){const y=at(g.height,x,z)+.24,n=14;for(let i=0;i<n;i++){const a=i/n*6.2832,b=(i+1)/n*6.2832,q=[[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r],[x+Math.cos(b)*r,y+high,z+Math.sin(b)*r],[x+Math.cos(a)*r,y+high,z+Math.sin(a)*r]],o=h.P.length/3;q.forEach((p,k)=>{const c=k===1||k===2?b:a;h.P.push(...p);h.N.push(Math.cos(c),0,Math.sin(c));h.G.push(...GEM_COLOURS.violet,k<2?.22:.86);h.E.push(1,1,1,x*.13%1);});h.I.push(o,o+1,o+2,o,o+2,o+3);}}
  return done(h);
 }
 let grown=null;
@@ -49,6 +55,7 @@ export function wallGrowths(){
  for(let n=0;n<420&&list.length<46;n++){
   const r=hall[n%7<4?0:n%7<6?1:2],a=rnd()*6.283,y=r.h+1.2+rnd()*rnd()*9;let t=0,x=r.x,z=r.z;const dx=Math.cos(a),dz=Math.sin(a);
   while(t<20&&field(x+dx*.35,y,z+dz*.35)>.05){t+=.35;x+=dx*.35;z+=dz*.35;}if(t<4||t>=20)continue;const f=at(fields().floor,x,z);if(f<.4||at(fields().air,x,z)<-.6)continue;
+  {let a=0,b=.35;for(let i=0;i<6;i++){const m=(a+b)/2;field(x+dx*m,y,z+dz*m)>0?a=m:b=m;}x+=dx*a;z+=dz*a;}
   const e=.35,g=[field(x+e,y,z)-field(x-e,y,z),field(x,y+e,z)-field(x,y-e,z),field(x,y,z+e)-field(x,y,z-e)],up=unit(g);if(!Number.isFinite(up[0])||up[1]<-.55)continue;
   const size=.30+.75*rnd()*rnd()+(noise(x*.2,y*.2,z*.2)>.55?.25:0);if(list.some(o=>Math.hypot(o.x-x,o.y-y,o.z-z)<(o.size+size)*.9))continue;
   list.push({x,y,z,size,up:[up[0],up[1]+.25,up[2]],seed:7000+n*31});

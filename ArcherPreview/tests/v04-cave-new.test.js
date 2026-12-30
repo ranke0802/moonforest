@@ -97,7 +97,8 @@ test('the way is as long as planned, the back stair and the dawn gap shorten it,
  const shut=new CaveNavigation([...caveObstacles(),gateBox(),wallBox(),...Object.values(SHUT_BODIES).filter(b=>/dawn/.test(b.id))]),first=reaches(shut,CAVE_ENTRY,ELENA_SANCTUARY_WAYPOINT.position),short=reaches(open,CAVE_ENTRY,ELENA_SANCTUARY_WAYPOINT.position),out=reaches(open,{x:29,z:-25.5},places.DAWN_EXIT,2.6),back=reaches(open,{x:29,z:-25.5},MAP_PORTALS['witch-cave'],3);
  assert.ok(first>205&&first<255,'the first way '+first);assert.ok(short<100,'by the back stair '+short);assert.ok(out<50&&out<back*.6,'out by the dawn gap '+out+', by the mouth '+back);
  assert.equal(reaches(shut,{x:29,z:-25.5},places.DAWN_EXIT,2.6),null,'the gap is shut before');
- for(const f of CAVE_WATERFALLS)for(const [x,y,z] of caveFlowRows(f))assert.ok(Number.isFinite(x+y+z));
+ // Every fall comes down to its pool: without that row the painted water (look/water-cave.js) could not be made, and the whole lake was missing (seen on the author's PC, 30 Dec 2026).
+ for(const f of CAVE_WATERFALLS){const rows=caveFlowRows(f);assert.ok(rows.every(row=>row.every(Number.isFinite)));assert.ok(rows.findIndex(row=>row[1]<=f.bottom+.02)>1,f.id+' never lands');}
 });
 
 function visit(t){

@@ -4,6 +4,7 @@ import {PILLARS,STEPS,ROOMS,WAYS,DOORS,FRAMES,HOLES,LAKE,BROOK,SPRING,FIXED} fro
 import {LANTERNS,STONES} from './light.js';
 import {groundAt} from './rock.js';
 import {placeAt} from './fields.js';
+import {VESSELS,CAGE,STOOL} from './things.js';
 export const CHOICES=Object.freeze({
  endsAtDawn:true,        // chapter 1 leaves the cave by the dawn gap beside the altar; false: back through the mouth
  roomsLock:'first',      // the hall of the mana stones and the laboratory let one on when they are quiet: 'first' only until M08 is done, 'always', or 'never'
@@ -19,7 +20,8 @@ const H=Math.PI/2,T=[
  ['lab-bench','bench',-43.2,-17,H,.95,1.1,{storyZone:'laboratory'}],['lab-shelf','shelf',-42.4,-22.6,H,.92,1.1,{storyZone:'laboratory'}],['lab-bench-2','bench',-28.6,-11.6,.7,.7,.9,{storyZone:'laboratory'}],
  ['cage-1','gate',-26.6,-14.6,1.4,.9,.5],['cage-2','gate',-26,-18,1.5,.9,.5],['lab-crates','crates',-42,-12.6,.2,.8,.6],['lab-cart','cart',-33.4,-26.6,1.3,.85,.8],
  ['sluice','sluice',-20.4,-30.6,.45,1.2,0],
- ['cot','cot',-11.6,-33.6,-.25,.62,.95,{storyZone:'refuge'}],['cell-emblem','emblem',-12.6,-30,1.6,.36,0,{storyZone:'refuge'}],['cell-table','bench',-4.6,-37,0,.55,.7,{storyZone:'refuge'}],['cell-crates','crates',-1.2,-35.4,.5,.55,.45,{storyZone:'refuge'}],
+ // her room: the bed along the wall, the shelf at its foot, a table by the door, everything within three steps
+ ['cot','cot',-8.6,-35.5,H,.60,.95,{storyZone:'refuge'}],['cell-shelf','shelf',-5.0,-35.3,-.42,.55,.55,{storyZone:'refuge'}],['cell-emblem','emblem',-11.9,-33.2,1.25,.34,0,{storyZone:'refuge'}],['cell-table','bench',-10.6,-29.3,-.25+Math.PI,.50,.72,{storyZone:'refuge'}],['cell-crates','crates',-3.4,-33.6,.9,.62,.5,{storyZone:'refuge'}],
  // the sanctuary, as it stands today: told pictures are composed there
  ['altar','altar',29,-39.5,0,1.25,3.2,{elevation:6,storyZone:'resurrection'}],['arm-1','arm',24.7,-39.3,0,1,.55,{elevation:6,colliderOffsetX:-.74,storyZone:'resurrection'}],['arm-2','arm',33.3,-39.3,Math.PI,1,.55,{elevation:6,colliderOffsetX:-.74,storyZone:'resurrection'}],['altar-emblem','emblem',29,-43.1,0,1,0,{topElevation:11.5}],
  ...LANTERNS.map(([x,z],i)=>['lantern-'+(i+1),'lantern',x,z,(i*1.3)%6.28,.9,.36,{wayfinding:true}]),
@@ -32,6 +34,7 @@ export function obstacles(){
  for(const p of PILLARS)list.push({id:'cavern-new-'+p.id,x:p.x,z:p.z,radius:p.r+.2/* a hand of room: the lens needs it when she leans on one */,height:18});
  // the stone beside a door's mouth stands on the floor too
  for(const f of FRAMES)for(const side of [-1,1]){const o=side*(f.half+1.35);list.push({id:'cavern-new-frame-'+f.id+(side>0?'-r':'-l'),shape:'box',x:f.x+Math.cos(f.yaw)*o,z:f.z-Math.sin(f.yaw)*o,yaw:f.yaw,halfWidth:1.3,halfDepth:f.deep+.45,radius:Math.hypot(1.3,f.deep+.45),height:f.top+2});}
+ VESSELS.forEach(([x,z,r,h],i)=>list.push({id:'cavern-new-vessel-'+(i+1),x,z,radius:r*1.22+.02,height:h+.4}));list.push({id:'cavern-new-stool',x:STOOL.x,z:STOOL.z,radius:STOOL.r+.03,height:STOOL.h});list.push({id:'cavern-new-cage',shape:'box',x:CAGE.x,z:CAGE.z,yaw:CAGE.yaw,halfWidth:CAGE.w/2+.05,halfDepth:CAGE.d/2+.05,radius:Math.hypot(CAGE.w,CAGE.d)/2+.08,height:CAGE.h});
  STONES.forEach(([x,z,,s,r],i)=>list.push({id:'cavern-new-stone-'+(i+1),x,z,radius:r,height:2*s}));
  return list;
 }
@@ -45,23 +48,23 @@ export const TRAINING=F({x:35,z:43});
 export const MAP_ROOMS=F(ROOMS.flatMap(r=>{const s=Math.min(r.rx,r.rz),n=Math.max(1,Math.round((Math.max(r.rx,r.rz)-s)/2)+1),out=[];for(let i=0;i<n;i++){const t=n>1?i/(n-1)*2-1:0,d=(Math.max(r.rx,r.rz)-s)*t;out.push(F({x:r.x+(r.rx>r.rz?d:0),z:r.z+(r.rz>r.rx?d:0),r:s,height:r.h}));}return out;}));
 export const MAP_WAYS=F(WAYS.map(w=>F(w.line.map(([x,z,h,r])=>F([x,z,h,r])))));
 export const BOSS=F({x:FIXED.arena.x,z:FIXED.arena.z,r:FIXED.arena.r,height:FIXED.arena.y});
-export const ZONES=F({refuge:F({x:-7,z:-32,r:7,height:2.5}),laboratory:F({x:-35,z:-18,r:9,height:3}),resurrection:F({x:29,z:-39.5,height:6,altarScale:1.25})});
+export const ZONES=F({refuge:F({x:-7.6,z:-32.6,r:5,height:2.5}),laboratory:F({x:-35,z:-18,r:9,height:3}),resurrection:F({x:29,z:-39.5,height:6,altarScale:1.25})});
 // The lake as pools (ellipses) for the painted water, and the falls: rows of [x, y, z, width] down a face.
 export const POOLS=F(LAKE.shapes.map(([x,z,rx,rz])=>F({x,z,rx,rz,height:LAKE.level})));
 export const FALLS=F([
  F({id:'brook',x:BROOK.fall.x,z:BROOK.fall.z,yaw:Math.atan2(-(-1),2.2),top:BROOK.fall.top,bottom:LAKE.level,rows:F([[-46.2,8.02,30.35,1.7],[-43.4,7.8,29,2.0],[-40.5,7.6,27.5,2.2],[-37.2,7.42,24,2.3],[-34,7.25,20.5,2.4],[-30.2,7.2,17.3,2.4],[-26.5,7.2,14.2,2.3],[-23.2,7.19,12.3,2.2],[-20.9,7.16,10.9,2.2],[-19.6,6.7,10.2,2.2],[-18.9,5.2,9.85,2.3],[-18.5,2.6,9.65,2.5],[-18.3,.02,9.5,2.7]].map(F))}),
- F({id:'spring',x:SPRING.x,z:SPRING.z,yaw:.9,top:SPRING.top,bottom:8,rows:F([[-48.2,16.6,31.6,.9],[-47.7,15.6,31.3,1.1],[-47.3,12,31.05,1.2],[-46.9,8.05,30.8,1.4]].map(F))}),
+ F({id:'spring',x:SPRING.x,z:SPRING.z,yaw:.9,top:SPRING.top,bottom:8,rows:F([[-48.2,16.6,31.6,.9],[-47.7,15.6,31.3,1.1],[-47.3,12,31.05,1.2],[-46.9,8.01,30.8,1.4]].map(F))}),
 ]);
 // ----- story and play
 // (yaw: its outer side looks to the cliff)
 export const GATE=F({x:37.6,z:20,yaw:1.715-Math.PI,halfWidth:2.8,winch:F({x:42.6,z:-2.9,yaw:0})});
 export const BREACH=F({x:-3.6,z:26.5,yaw:0,width:5.6,depth:1.5,scale:.74});
-export const CLUES=F({'prayer-book':F({x:-7.4,z:-35.4,yaw:.1,lantern:F([1.05,.45])}),chalice:F({x:-39.4,z:24.6,yaw:1.1,lantern:F([-1.1,-.4])}),'alchemy-journal':F({x:-34.2,z:-17.2,yaw:1.4,lantern:F([.45,-1.15])})});
+export const CLUES=F({'prayer-book':F({x:-6.6,z:-33.7,yaw:.1,lantern:F([.95,-.75])}),chalice:F({x:-39.4,z:24.6,yaw:1.1,lantern:F([-1.1,-.4])}),'alchemy-journal':F({x:-34.2,z:-17.2,yaw:1.4,lantern:F([.45,-1.15])})});
 export const CHESTS=F([['entry-cache',30.8,43.4,1,1.9],['guard-stores',-6.6,37,2,2.8],['water-cache',-4.4,21.6,2,2.2],['laboratory-cache',-36.4,-25,3,.2618],['lower-stores',5.4,-3.4,3,.5],['sanctum-cache',46.3,-33,4,-1.8326],['reliquary',8.8,-38.4,5,1.35]].map(F));
 export const CAMPS=F({'drowned-road':F([-4.6,33.6]),'black-bear':F([-36.6,17.6]),'ghoul-patrol':F([-34.6,-20]),'bridge-sentry':F([14.4,-.6]),'black-wolf':F([-27,22.4])});
 export const SMALL_SUPPRESSOR=F({x:43,z:42.6,yaw:-1.05});
-export const DEPTHS=F({refuge:F({x:-4,z:33,near:6.5}),lab:F({x:-35,z:-18,near:8.5}),hall:F({x:-32,z:19.8,near:8.5}),plaza:F({x:27,z:-.4,near:8}),altar:F({x:29,z:-28,near:11})});
-export const DEPTH_WAYS=F([['refuge','hall','lab','altar'],['plaza','altar'],['refuge','hall','plaza','altar'],['refuge','hall','lab','plaza','altar']].map(F));
+export const DEPTHS=F({cliff:F({x:24.4,z:20.6,near:7}),refuge:F({x:-4,z:33,near:6.5}),lab:F({x:-35,z:-18,near:8.5}),hall:F({x:-32,z:19.8,near:8.5}),plaza:F({x:27,z:-.4,near:8}),altar:F({x:29,z:-28,near:11})});
+export const DEPTH_WAYS=F([['refuge','hall','lab','altar'],['cliff','plaza','altar'],['refuge','hall','plaza','altar'],['refuge','hall','lab','plaza','altar']].map(F));
 export const HIDDEN_VIVIAN=F({x:-35.4,z:-22.4});
 // The stepping rocks: what one stands on is a box inside the rock (rock.js STEPS), and the lane one may jump along.
 export const PLATFORMS=F(STEPS.map((s,i)=>F({x:s[0],z:s[1],width:+(s[2]*1.68).toFixed(2),depth:+(s[3]*1.68).toFixed(2),yaw:0,topY:s[4]})));
