@@ -42,7 +42,8 @@ test('every cue stands: its set, its people, its poses, its camera',()=>{
  const sets=new Set(Object.keys(STAGE_SETS)),cams=new Set(['two','wide','e','j','h','r','ej','hands','jback','back','back2','moonwide','high','high2','n']),looks=new Set([...Object.keys(ROLES),'arm','hand','out','down','driver','sky',/* where the play says */'play']);
  // The wagon's own shots (stage-director.js rideShot).
  const ride=new Set(['plains','lap','within','bed','bed2','bed3','driver','driver2','trees','pass','limp','stop','over','over2','eface','far','near']);
- const story=elenaJournal('ko'),cues=[];for(const [id,lines] of Object.entries(story.DIALOGUES)){let set=null;for(const line of lines)if(line.cue){set=line.cue.set??set;cues.push([id,line.cue,set]);}}
+ // (before: the picture that stands before a line without a word, dialogue.js; what it puts up is still there as the line is said)
+ const story=elenaJournal('ko'),cues=[];for(const [id,lines] of Object.entries(story.DIALOGUES)){let set=null;for(const line of lines)for(const cue of [line.cue?.before,line.cue])if(cue){set=cue.set??set;cues.push([id,cue,set]);}}
  for(const quest of story.QUESTS)for(const step of quest.steps)if(step.beat)cues.push([step.id,step.beat.cue,step.beat.cue.set]);
  assert.ok(cues.length>60);
  for(const [id,cue,set] of cues){
@@ -113,7 +114,7 @@ test('who speaks: in the picture or a voice from beside it, never the one who ha
  const AWAY=new Set(['제프리','약초사','비비앙','드라카리']),STAGED={엘레나:'e',요아힘:'j',할리안:'h',촌장:'c',리카:'r','꼬마 훈련병':'g','여관 주인':'i',보초병:'a'};let fallen=false;
  for(const {key,step,row,lines,story} of steps()){
   let set=null;for(const line of story.DIALOGUES[step.scene]??[]){
-   if(line.cue?.black)set=null;set=line.cue?.set??set;if(!line.who||!set||line.illustration)continue;
+   if(line.cue?.black)set=null;set=line.cue?.set??line.cue?.before?.set??set;if(!line.who||!set||line.illustration)continue;
    /* by: which of the two guards */const role=line.who==='리카'&&set==='altarFall'?null:line.cue?.by??STAGED[line.who];assert.ok(role?STAGE_SETS[set].people[role]:AWAY.has(line.who)||line.who==='리카'||line.who==='마부'&&STAGE_SETS[set].ride,`${key}: ${line.who} speaks in ${set}`);
   }
   for(const line of lines){

@@ -16,7 +16,7 @@ function pictures(g){
  let id=null,want=null;const came=new Set();
  return (line,index,name)=>{
   if(!line){id=name;want=g.step.beat.cue?.set??want;}
-  else{const lines=g.content.DIALOGUES[name];if(name!==id){id=name;want=null;}came.clear();for(let i=0;i<=index;i++){const cue=lines[i].cue;if(cue?.set&&cue.set!==want)came.clear();want=cue?.set??(cue?.black?null:want);/* whom a line sets down there (her hand at the table, c2-door) */for(const role of Object.keys(ROLE))if(cue?.[role]?.at)came.add(role);}}
+  else{const lines=g.content.DIALOGUES[name];if(name!==id){id=name;want=null;}came.clear();for(let i=0;i<=index;i++)for(const cue of [lines[i].cue?.before,lines[i].cue]){/* (before: the picture that stands before the line without a word; it is still there as the line is said) */if(cue?.set&&cue.set!==want)came.clear();want=cue?.set??(cue?.black?null:want);/* whom a line sets down there (her hand at the table, c2-door) */for(const role of Object.keys(ROLE))if(cue?.[role]?.at)came.add(role);}}
   const at=g.key()+' '+(line?.text??name),now=g.director.inspect();
   if(!want){assert.ok(!line?.cue?.black||g.director.night,at+' is told in the dark');return;}
   assert.equal(now.active,true,at+': the picture is up');assert.equal(now.set,want,at);assert.deepEqual(now.late,[],at);
