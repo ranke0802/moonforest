@@ -174,6 +174,16 @@ test('with the extension the engine keeps its own way, and still takes what was 
  const q=phone({extension:true,covered:()=>true});q.queue.offer(texts);q.run(200);const c=effect(q,1),d=effect(q,3);assert.ok(c.isReady());q.run(200,[d]);assert.ok(d.isReady());assert.equal(q.queue.stats.hits,1);assert.equal(q.log.links,3);
 });
 
+test('with the extension what is known beforehand is built side by side, and none waits for a long one before it',()=>{
+ const p=phone({extension:true,covered:()=>true}),texts=[],n=BATCH.side+10;p.queue.onAsk=(v,f)=>texts.push([v,f]);for(let i=1;i<=n;i++)effect(p,i);
+ const q=phone({extension:true,covered:()=>true});q.queue.offer(texts);q.run(2);assert.equal(q.log.links,BATCH.side,'as many as may be under way are handed over at once');
+ // (the chip of this test builds one after the other: the first is there while all the others are not)
+ q.run(BUILD+6);const first=effect(q,1),last=effect(q,n);assert.ok(first.isReady());assert.equal(last.isReady(),false);assert.ok(q.log.links>BATCH.side,'the next begins when one is through');
+ q.run(n*BUILD+50,[last]);assert.ok(last.isReady());assert.equal(q.log.links,n);assert.equal(q.queue.stats.hits,2);assert.equal(q.queue.idle,true);
+ // where the player looks nothing is built ahead, and what the engine asks for of it begins at once, whatever else is under way
+ let hidden=true;const r=phone({extension:true,covered:()=>hidden});r.queue.offer(texts.slice(0,BATCH.side+2));r.run(2);hidden=false;const links=r.log.links,late=effect(r,BATCH.side+2);r.run(6);assert.equal(r.log.links,links+1);assert.equal(late.isReady(),false);
+});
+
 test('switched off, nothing on the engine is touched',()=>{
  const p=phone({queue:false});assert.equal(p.queue.stats.mode,'off');assert.equal(programQueueFor(p.engine),null);assert.equal(Object.hasOwn(p.engine,'createShaderProgram'),false);
 });

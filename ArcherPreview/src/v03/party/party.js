@@ -616,6 +616,8 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   return {meshes,height:body.height,stand:riding?render=>{const at=actor.position;return body.stood(at.x,at.y,at.z,heading(),render);}:null};
  }
 
+ // Does Elena take her pose from the warrior's model in this picture? In the air, down, held, hurt or on a horse she does; standing, walking and casting she has motions of her own.
+ const borrows=(state,c,riding)=>BORROWED.test(state)||!!(c?.airborne||c?.captured||c?.dead||c?.staggerRemaining>0||c?.groggy)||riding;
  // Right before the frame is drawn, after every layer of the warrior's own pose.
  function pose(dt){
    if(posing){posing=false;attachSword();}
@@ -641,7 +643,7 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
    if(PARTY[active].style==='blade')body.follow(api.playerModel());
    else{
     const step=stepsOf(active);
-    const borrowed=BORROWED.test(state)||c?.airborne||c?.captured||c?.dead||c?.staggerRemaining>0||c?.groggy||riding;
+    const borrowed=borrows(state,c,riding);
     // Down on the ground or out of a blow's way she has motions of her own (elena-motion.js): as long and as far as the warrior's.
     const down=state==='knockdown'||state==='getUp',own=(down||state==='dodge')&&active==='elena'&&elenaMotionOn()&&!c?.airborne&&!c?.captured&&!riding&&!!body.length?.(HER_FALL.clip),rolls=own&&!down&&!!body.tumble?.(c?.action?.time??0);body.stoop?.(own&&!down&&!rolls?HER_FALL.dart:0);
     if(borrowed&&!own)body.follow(api.playerModel());
@@ -791,6 +793,8 @@ const shade=(id,fn)=>{const body=bodies.get(id),at=hero()?.position;if(body?.sho
   },
   get active(){return on()?active:null;},/** Of the player's pace on foot. */get footPace(){return on()&&active==='elena'?SKIRT_PACE:1;},get members(){return members;},get on(){return on();},get ready(){return ready();},/** Their bodies are still on the way (not: given up twice). */get coming(){return on()&&!ready()&&fails<2;},get casting(){return casterNow();},get striking(){return striking;},/** The ray of a volley that is landing now ({last}), or null. */get raining(){return raining;},get dark(){return dark;},
   get style(){return on()?(casterNow()?'light':'longsword'):null;},
+  /** The warrior's model is out of the picture and nobody takes a pose from it: Elena is played, on her feet, in motions of her own (warrior-scabbard.js: then nobody works out how the hidden arms hang). */
+  get unseen(){if(!casterNow()||shownHero||posing||pillion||mount.on)return false;const c=controller();return !borrows(c?.state??'idle',c,!!world()?.riding?.active);},
   // The companion's own place on the ground (no copy), while he walks on his own feet; null in a told picture and on a horse.
   // Where the companion stands in play, for those who walk round them. (Until 2026-12-26 it bore the name of beside(spot) below, which hid it.)
   get besideAt(){return ally&&allyId&&!stageAct&&!mount.on&&bodies.get(allyId)?.shown?ally.self:null;},
