@@ -1625,7 +1625,7 @@ async function loadCharacter() {
     assertFrameHealthy();
     loadDiagnostics.finish();loadMark('load:first-frames');
     mapResourceInspector.captureReady();
-    if(world.villageStreaming)world.villageStreaming.active=true;await land;await settleWorldBehindCover();assertFrameHealthy();
+    if(world.villageStreaming)world.villageStreaming.active=true;await land;loadMark('load:land');await settleWorldBehindCover();assertFrameHealthy();
     loadMark('load:complete');endAhead();
     loadingView.reveal(loadingGeneration);showMinimap();
     if (!motionSpeedControls.isOpen()) canvas.focus({ preventScroll: true });
@@ -3279,7 +3279,7 @@ try {
       world.v03Longsword?.dispose?.();world.v03Longsword=null;
     });
     // getState() refills one object (boot.js reads each call at once; its frame state is its own copy).
-    const v03State={ready:false,failed:false,character:'',mapId:null,pending:0};
+    const v03State={ready:false,failed:false,character:'',mapId:null,pending:0,missing:0};
     const v03HealPoint=new Vector3();
     world.v03=setupV03({root:$('#app'),save:v03Save,trialChapter:v03Trial?.chapter??null,world,input,actions,battle:boss,toast,thermalGuard,
       // How the warrior fights now: the longsword's guards, sword and shield, or plain swings (guards turned off).
@@ -3316,7 +3316,7 @@ try {
         // Only block the title reveal veil on pending geometry; progressive high-res texture
         // upgrades stream seamlessly after the base textures are already crisp on screen.
         // The title opens when nothing is still coming: neither models nor (0.4) programs that something in the picture waits for.
-        s.pending=(world.environment?.geometryPending??0)+(programQueueFor(engine)?.wanted??0);return s;},
+        s.missing=programQueueFor(engine)?.wanted??0;s.pending=(world.environment?.geometryPending??0)+s.missing;return s;},
       // Load trace (v03/load-trace.js): what the first load used, read when the menu appears or the file is asked for.
       // The black title's own measurements (v03/title-probe.js): first title of a page only, while the load trace still runs.
       titleProbe:(action,reason)=>{

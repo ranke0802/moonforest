@@ -685,15 +685,15 @@ export function setupV03(api){
  // by allowed() during rewards.update): it copies the fields here at the frame's start, so a later
  // gameState() in the same frame (metaPatch, enterPlay) cannot change what this frame reads. Every field
  // main.js getState() returns is copied (add new ones here too).
- const frameState={ready:false,failed:false,character:undefined,mapId:undefined,pending:undefined};
- function copyFrameState(from){const s=frameState;s.ready=from.ready;s.failed=from.failed;s.character=from.character;s.mapId=from.mapId;s.pending=from.pending;return s;}
+ const frameState={ready:false,failed:false,character:undefined,mapId:undefined,pending:undefined,missing:undefined};
+ function copyFrameState(from){const s=frameState;s.ready=from.ready;s.failed=from.failed;s.character=from.character;s.mapId=from.mapId;s.pending=from.pending;s.missing=from.missing;return s;}
 
  // ----- attract battle (title background, boot-attract.js, R5) -----
  const {ensureSavedCamera,orbitTitleCamera,stopAttract,startAttract,driveAttract,focus:titleFocus}=createTitleAttractController({
   api,battle,input,actions,pilot,pilotInput,state,
   titleFoe:TITLE_FOE,titleFoeFadeSeconds:TITLE_FOE_FADE_SECONDS,
   titleCamera:TITLE_CAMERA,titleLookAhead:TITLE_LOOK_AHEAD,
-  swordPilot,lines:attackLines,party,wait,pair:()=>chapterOneTold(),curtain:on=>{state.curtained=on;title.setCurtain(on);if(!on){uncoverTitle();twoStand();}},
+  swordPilot,lines:attackLines,party,wait,missing:()=>api.getState?.()?.missing??0,pair:()=>chapterOneTold(),curtain:on=>{state.curtained=on;title.setCurtain(on);if(!on){uncoverTitle();twoStand();}},
  });
  // Where the two stand on the title they are its picture: the start is over when they are there, not when the menu stands over the black (main.js startEnded: the rest of the map, what stands behind the lens and the next screens' files come then). Until
  // 2026-12-30 all of that was asked for in the moment in which the two were.
@@ -1650,6 +1650,8 @@ export function setupV03(api){
    chainHud.update(!!lightChain?.equipped,lightChain?.cooldownRatio??0,dt,!!lightChain?.aiming&&chainCan(),lightChain?.aimHook??'miss',lightChain?.aimScreenY);
    // 0.3's own effects (level-up, forge, horse) are fetched once the loading cover clears (after title reveal, or immediately in opening/resume/play).
    if(!state.soundsAdded&&s.ready&&!html.dataset.loading&&!(state.screen==='title'&&!state.revealed)){state.soundsAdded=true;try{api.addSounds?.(V03_SOUNDS);}catch(error){console.warn('[MoonForest 0.4] sounds unavailable',error);}}
+   // The world stands and the logo is still going: whether it is quiet is seen from here on, and the menu follows the logo at once. (Until 2026-12-30 that was counted only when the logo had gone.)
+   if(state.screen==='boot'&&s.ready)state.quietTime=!(s.pending>0)?state.quietTime+dt:0;
    if(state.screen==='title'){
     if(s.ready&&!state.sceneShown){state.sceneShown=true;api.dressAgain?.();state.worldReadyAt=performance.now();input.setSuspended(true);loadTrace.mark('title:world-ready');api.titleProbe?.('start');state.pairTitle=chapterOneTold();fetchPair();funnel.mark('map_ready');}
     if(state.sceneShown&&!state.revealed){

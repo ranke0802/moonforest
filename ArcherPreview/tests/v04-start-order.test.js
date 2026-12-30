@@ -22,7 +22,7 @@ test('what stands whole is made ready to fall only when it is told to, what lies
 });
 test('the first load draws nothing while it waits for the land, and asks for the cuts, the rest of the map and what stands behind the lens when the start is over',()=>{
  const main=read('src/main.js'),boot=read('src/v03/boot.js');
- assert.match(main,/render\(0\);const land=withoutPictures\(world\.look\?\.settled\(LAND_WAIT\)\);/);assert.match(main,/await land;await settleWorldBehindCover\(\);/);assert.match(main,/loadingAsset&&\(!ready\|\|world\.coveredDraw\.waits>0\)/);
+ assert.match(main,/render\(0\);const land=withoutPictures\(world\.look\?\.settled\(LAND_WAIT\)\);/);assert.match(main,/await land;loadMark\('load:land'\);await settleWorldBehindCover\(\);/,'the logo begins to go then (v04-logo-leaves)');assert.match(main,/loadingAsset&&\(!ready\|\|world\.coveredDraw\.waits>0\)/);
  const wait=main.slice(main.indexOf('async function withoutPictures('),main.indexOf('async function settleWorldBehindCover('));assert.match(wait,/finally\{draw\.waits--;\}/);
  assert.match(main,/destruction\?\.enter\(\{after:world\.firstPicture\?menuStands\(\):null\}\)/);assert.match(main,/startEnded:\(\)=>\{tellMenu\?\.\(\);laterFiles\?\.open\(\);buildBehind\(\);/);
  assert.match(boot,/if\(state\.pairTitle\)state\.startDue=true;else api\.startEnded\?\.\(\);/);assert.match(boot,/if\(!on\)\{uncoverTitle\(\);twoStand\(\);\}/);

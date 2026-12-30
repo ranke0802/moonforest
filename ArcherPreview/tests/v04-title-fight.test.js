@@ -35,12 +35,12 @@ test('a bite is met on the side it comes from, or rolled away from; a charge is 
  assert.ok(met>=15,'met '+met);assert.ok(rolled>=1,'rolled '+rolled);
  const f=field(3);for(let i=0;i<60*5;i++)f.step();const before=f.did.dodge;f.step(1/60,{targetRam:true});for(let i=0;i<20;i++)f.step(1/60,{targetRam:true});assert.equal(f.did.dodge,before+1,'once per charge');
 });
-function title({told=false,comes=true,curtain=()=>{},wait=async()=>{}}={}){
+function title({told=false,comes=true,curtain=()=>{},wait=async()=>{},missing=()=>0}={}){
  const calls=[],actor={position:{x:0,y:0,z:0},enabled:true,setEnabled(on){this.enabled=on;}},state={screen:'title',attract:false,attractFade:1,summoning:false};
  const party={ready:false,ally:null,members:[],set(row){this.members=row?.members??[];this.row=row;calls.push(row?'set':'gone');if(!row)this.ready=false;},async prepare(){calls.push('prepare '+actor.enabled);this.ready=comes;},update(){calls.push('party');}};
  const camera={alpha:0,beta:1,radius:10},lever=createLeverController({}),battle={encounters:[],combat:{hp:3,maxHp:9},resetBattle(){},async summon(_p,count){calls.push('wolves '+count);this.encounters=Array.from({length:count},(_,i)=>({active:true,radius:.5,actor:{position:{x:0,y:0,z:3+i}},brain:{hp:1,maxHp:10,mode:'stand'}}));return true;}};
  const controller={maxStamina:100,stamina:4},api={world:{camera,v03Longsword:{lever,reset(){calls.push('lowered');}},villageRenderRecords:[]},getPlayer:()=>actor,getController:()=>controller,longsword:async()=>calls.push('longsword'),dressAgain:()=>{state.dressed=true;}},plain={update(){calls.push('shield pilot');},reset(){}};
- const attract=createTitleAttractController({api,battle,input:{setSuspended(){}},actions:{move(){},dodge(){},attack(){}},pilot:plain,pilotInput:{},state,titleFoe:{kind:'wolf',count:1,hpFloor:.4},titleFoeFadeSeconds:1,titleCamera:{radius:10,beta:1.2,orbit:.1},titleLookAhead:[0],swordPilot:createSwordPilot({random:seeded(5)}),lines:{update:()=>null,reset(){}},party,pair:()=>told,curtain,wait});
+ const attract=createTitleAttractController({api,battle,input:{setSuspended(){}},actions:{move(){},dodge(){},attack(){}},pilot:plain,pilotInput:{},state,titleFoe:{kind:'wolf',count:1,hpFloor:.4},titleFoeFadeSeconds:1,titleCamera:{radius:10,beta:1.2,orbit:.1},titleLookAhead:[0],swordPilot:createSwordPilot({random:seeded(5)}),lines:{update:()=>null,reset(){}},party,pair:()=>told,curtain,wait,missing});
  return {attract,calls,actor,state,party,battle,controller,camera,api};
 }
 test('without chapter 1 told: Rika, one wolf, the longsword, nothing of the pair is asked for',async()=>{
@@ -83,6 +83,13 @@ test('the world is behind a curtain until the two stand on the road, and the cam
  const none=[],g=title({told:true,comes:false,curtain:on=>none.push(on)});await g.attract.startAttract();assert.equal(none.at(-1),false,'their models did not come: it opens on Rika');
  const without=[];await title({curtain:on=>without.push(on)}).attract.startAttract();assert.deepEqual(without,[]);
  const left=[],h=title({told:true,curtain:on=>left.push(on),wait});h.party.prepare=()=>new Promise(()=>{});void h.attract.startAttract();h.attract.stopAttract();assert.deepEqual(left,[true,false],'left before they came');
+});
+test('the curtain opens on the two whole: drawn behind it once, and nothing of them waits for a program; nobody is kept before the black for long',async()=>{
+ const stage=async missing=>{const seen=[],waits=[],flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();},f=title({told:true,curtain:on=>seen.push(on),wait:ms=>new Promise(go=>waits.push({ms,go})),missing});f.state.revealed=true;await f.attract.startAttract();
+  return {f,seen,async turn(){for(const w of waits.splice(0).filter(w=>w.ms<1000||void waits.push(w)))w.go();await flush();}};};
+ let lacks=0;const h=await stage(()=>lacks);for(let i=0;i<4;i++)await h.turn();assert.deepEqual(h.seen,[true],'no picture of them yet');
+ h.f.attract.driveAttract(1/60);lacks=3;h.f.attract.driveAttract(1/60);for(let i=0;i<4;i++)await h.turn();assert.deepEqual(h.seen,[true],'three programs to come');lacks=0;await h.turn();assert.deepEqual(h.seen,[true,false]);
+ const never=await stage(()=>1);let polls=0;for(;never.seen.length<2&&polls<200;polls++){never.f.attract.driveAttract(1/60);await never.turn();}assert.ok(polls>=30&&polls<80,polls+' times 40 ms');
 });
 test('left while the two are still on their way: no fight begins behind the next screen, and she is there',async()=>{
  const f=title({told:true});const load=f.party.prepare;f.party.prepare=async function(){await load.call(this);f.state.screen='resume';f.attract.stopAttract();};await f.attract.startAttract();

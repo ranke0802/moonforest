@@ -1241,3 +1241,7 @@ test('the heroine is dressed behind the dream, the picture of a record or the wa
  const straight=(chapter,mode)=>{const {local,session}=chapter===2?records():{local:memory(),session:memory()},s=createSaveSession({local,session,edition:E});if(chapter===1)s.commit({chapter:1,character:'warrior-plains',title:'x'});s.request(1,mode);return harness({local,session}).shell.heroAway;};
  assert.equal(straight(2,'load'),true);assert.equal(straight(1,'load'),false);assert.equal(straight(2,'new'),false);
 });
+test('the menu follows the logo at once where the world has stood quiet behind it; what is still coming when the logo goes is waited for (2026-12-30)',async()=>{
+ const pictures=async pending=>{const h=harness(),stands=()=>h.document.querySelector('.v03-title').classList.contains('scene-ready');h.state.pending=pending;for(let i=0;i<20;i++)h.shell.update(.016);h.finishSplash();await settle();h.state.pending=0;assert.equal(stands(),false);let n=0;while(!stands()&&n<60){h.shell.update(.016);n++;}h.shell.dispose();return n;};
+ assert.ok(await pictures(0)<=2);const n=await pictures(1);assert.ok(n>=9&&n<=13,n+' pictures of a sixtieth');
+});

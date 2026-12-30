@@ -11,21 +11,27 @@ const FREED = Object.freeze({shove: 4.6, longest: 5});
 const VIEW = Object.freeze({turn: TITLE_TURN, sway: .16, pace: .22, rate: .7, most: .5, left: -.30, right: .95, body: .55, beast: 3.9, near: 6.5, back: 13, up: 1.05});
 
 // The two are the picture of this title: until they stand on the road it stays behind a black curtain and the menu is there alone (user 2026-12-26:
-// the road was seen first, and they stood on it long after). settle: ms behind it for the camera to find them; longest: ms it is ever drawn.
-const CURTAIN = Object.freeze({settle: 260, longest: 60000});
+// the road was seen first, and they stood on it long after). settle: ms behind it for the camera to find them; whole: ms at most until their first pictures
+// have all they are drawn with; longest: ms it is ever drawn.
+const CURTAIN = Object.freeze({settle: 260, whole: 2500, longest: 60000});
 
 export function createTitleAttractController({
  api, battle, input, actions, pilot, pilotInput, state,
  titleFoe, titleFoeFadeSeconds, titleCamera, titleLookAhead,
- swordPilot = null, lines = null, party = null, pair = () => false, curtain = () => {}, wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
+ swordPilot = null, lines = null, party = null, missing = () => 0, pair = () => false, curtain = () => {}, wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
 }) {
  // Where the beast will come: the picture is composed for it before it is there.
  const place = {x: 0, y: 0, z: 0}, coming = {actor: {position: place}, radius: 1.1};
  const partyFrame = {playing: true, blocked: false, ready: true, talking: false};
  const lever = () => api.world?.v03Longsword?.lever ?? null;
- let drawn = 0, drawings = 0;
+ let drawn = 0, drawings = 0, pictures = 0;
  function drawCurtain() { const mine = drawn = ++drawings; curtain(true); void wait(CURTAIN.longest).then(() => openCurtain(mine)); }
  function openCurtain(which = drawn) { if (!drawn || which !== drawn) return; drawn = 0; curtain(false); }
+ // Drawn once behind the curtain, and whatever of them waited for a program (missing: how many a picture still waits for) is there: they are seen whole. (Until 2026-12-30 it opened after `settle` whatever stood there.)
+ async function openWhole(which) {
+  for (let left = CURTAIN.whole; drawn === which && left > 0 && (pictures < 2 || missing() > 0); left -= 40) await wait(40);
+  openCurtain(which);
+ }
  function setFoeVisibility(foe, alpha) {
   const value = alpha >= .999 ? 1 : Math.max(0, Math.min(1, alpha));
   const meshes = foe?.actor?.getChildMeshes?.(false) ?? [];
@@ -143,8 +149,8 @@ export function createTitleAttractController({
    // seconds more).
    if (two && state.screen === 'title') {
     ensureSavedCamera(); const at = api.getPlayer(), yaw = at.rotation?.y ?? 0; place.x = at.position.x + Math.sin(yaw) * 5; place.y = at.position.y; place.z = at.position.z + Math.cos(yaw) * 5;
-    state.attractFade = 1; state.pair = true; showHero(true); state.attract = true;
-    const mine = drawn; void wait(CURTAIN.settle).then(() => openCurtain(mine));
+    state.attractFade = 1; state.pair = true; showHero(true); state.attract = true; pictures = 0;
+    const mine = drawn; void wait(CURTAIN.settle).then(() => openWhole(mine));
    } else openCurtain();
    const ok = state.screen === 'title' && await battle.summon(api.getPlayer(), titleFoe.count, titleFoe.kind);
    if (state.screen !== 'title' || state.disposed) {
@@ -170,6 +176,7 @@ export function createTitleAttractController({
  }
 
  function driveAttract(dt) {
+  pictures++;
   const player = api.getPlayer(), controller = api.getController();
   if (!player || !controller) return;
   battle.combat.hp = battle.combat.maxHp;
