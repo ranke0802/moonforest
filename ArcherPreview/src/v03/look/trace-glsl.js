@@ -6,7 +6,7 @@
 //   vec3 lkTraceGrass(vec2 xz)   once a blade. xy: which way it was pressed over, z: how much 0..1; it gets up again within half a minute
 // Where nobody trod it is one look into a small texture. What a sole looks like is worked out here by formula: a boot with its heel, a soft shoe, a paw, a horse's shoe, a wheel. Nothing of it is a picture, so it is sharp however near one stands.
 // Lifetime: shared by everybody who asks for the same visit of a map (traceGround); the last release() disposes it.
-import {createTraceMap,PER_METRE,ACROSS,REACH,SOLE} from './trace-map.js';
+import {createTraceMap,PER_METRE,ACROSS,MORE,REACH,ROOM,SOLE} from './trace-map.js';
 import {SOLES,createSoles,soleSteps} from './trace-soles.js';
 import {pieceNow,turn} from './turns.js';
 import {fastOn} from '../../fast-switch.js';
@@ -126,7 +126,7 @@ vec3 lkTraceGrass(vec2 xz){
 }
 `).replace(/\/\/[^\n]*/g,'');
 
-// The same for the ground's lean program (ground-cache-glsl.js): the sole is looked up in a small picture of all soles (trace-soles.js) instead of being worked out, and of the three newest prints of a place only that one is painted which counts there: the newest whose
+// The same for the ground's lean program (ground-cache-glsl.js): the sole is looked up in a small picture of all soles (trace-soles.js) instead of being worked out, and of the prints of a place only that one is painted which counts there: the newest whose
 // edge lies here or beyond it, otherwise the nearest. So nothing of it stands in the program more than once: lkTraceOf finds the print and leaves it to lkTraceDeep. Same picture where one print lies (all but its last bits); where two overlap the
 // upper one covers what lies under it with its rim, as it does in earth. ?fast-soles=0: the formulas above.
 const across=f1(+(.5/SOLES.ACROSS).toFixed(5)),along=f1(+(.5/SOLES.ALONG).toFixed(5)),EX=f1(+(SOLES.ACROSS*(1-1/SOLES.wide)).toFixed(5)),EY=f1(+(SOLES.ALONG*(1-1/SOLES.high)).toFixed(5));
@@ -142,7 +142,8 @@ highp vec4 trQ;     // the print that counts here. xy: the place in its own dire
 highp vec4 trWay;   // xy: its side, zw: ahead
 highp vec4 trHow;   // x: how old 0..1, y: metres of snow it was trodden in, z: how hard, w: run 0..1
 highp vec4 trStep;  // how far the place moves from one dot of the picture to the next
-highp uint trAt(highp vec2 xz){highp ivec2 c=ivec2(floor(xz*${f1(PER_METRE)}))&${ACROSS-1};highp uvec4 t=texelFetch(lkTrace,c>>1,0);return (c.y&1)==0?((c.x&1)==0?t.x:t.y):((c.x&1)==0?t.z:t.w);}
+// which steps lie in the cell of a place, three at a time: down 0 the newest, ${MORE} those before them
+highp uint trAt(highp vec2 xz,int down){highp ivec2 c=ivec2(floor(xz*${f1(PER_METRE)}))&${ACROSS-1};highp uvec4 t=texelFetch(lkTrace,(c>>1)+ivec2(0,down),0);return (c.y&1)==0?((c.x&1)==0?t.x:t.y):((c.x&1)==0?t.z:t.w);}
 // the edge of a sole L long at q: x: metres to it (inside less than 0), yz: straight away from it, w: how much of the weight stands there at a walk. Beyond the picture: as far again as it is to its border
 highp vec4 trSoleAt(highp vec2 q,highp float L,highp float kind){
  highp vec2 u=q/L,c=clamp(u,vec2(-${EX},-${EY}),vec2(${EX},${EY})),o=u-c;highp vec4 s=textureLod(lkSoles,vec2((c.x*${across}+.5+kind)*${f1(1/SOLES.KINDS)},c.y*${along}+.5),0.);highp float l=dot(o,o);
@@ -152,10 +153,10 @@ highp vec4 trSoleAt(highp vec2 q,highp float L,highp float kind){
 float trPart(float part,highp float y){return trQ.w<.5?mix(part,part>.93?.50:1.12+.5*max(y/trQ.z-.15,0.),trHow.w):part;}
 vec4 lkTraceOf(highp vec2 xz){
  trStep=vec4(dFdx(xz),dFdy(xz));highp vec2 off=xz-lkTraceAt.xy;highp float far=dot(off,off);lkTraceMore=vec3(0.);lkTraceShade=lkTraceGrain=0.;trIds=0u;trQ=trWay=trHow=vec4(0.);if(lkTraceAt.z<=0.||far>${f1(REACH*REACH)})return vec4(0.);
- highp uint ids=trAt(xz);if(ids==0u)return vec4(0.);
+ highp uint ids=trAt(xz,0);if(ids==0u)return vec4(0.);
  highp uvec2 more=uvec2(0u);highp vec4 S=vec4(9.,0.,0.,0.);highp float since=0.;
- for(int i=0;i<3;i++){
-  highp int k=int(ids&1023u);ids=ids>>10u;if(k==0)break;highp ivec2 at=ivec2((k*2)&127,128+((k*2)>>7));highp uvec4 A=texelFetch(lkTrace,at,0),B=texelFetch(lkTrace,at+ivec2(1,0),0);
+ for(int i=0;i<${ROOM};i++){
+  if(i==3)ids=trAt(xz,${MORE});highp int k=int(ids&1023u);ids=ids>>10u;if(k==0)break;highp ivec2 at=ivec2((k*2)&127,128+((k*2)>>7));highp uvec4 A=texelFetch(lkTrace,at,0),B=texelFetch(lkTrace,at+ivec2(1,0),0);
   highp vec2 o=xz-uintBitsToFloat(A.xy);if(dot(o,o)>.16)continue;
   // how old: snow keeps its own time
   highp float lay=float((A.w>>16)&255u)*${f1(.20/255)},age=lay>.004?(lkSnow.x<.02?1.:lkTraceNow.y-uintBitsToFloat(B.y)):lkTraceNow.x-uintBitsToFloat(B.x),t=lkTraceNow.z-uintBitsToFloat(B.z);

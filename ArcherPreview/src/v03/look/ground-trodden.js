@@ -39,7 +39,7 @@ export function createTrodden({scene,ground,net,trace,material}){
   mesh,get count(){return count/3;},
   /** Asked when the picture is drawn. shown: whether the program is there and prints are to be seen. */
   lay(shown){
-   if(gone)return;const at=trace.at;if(!shown||!(at[2]>0)||!ground.isEnabled()||!ground.isVisible){if(on){on=false;mesh.setEnabled(false);}return;}
+   if(gone)return;const at=trace.at;if(!shown||!(at[2]>0)||ground.isDisposed()||!ground.isEnabled()||!ground.isVisible){if(on){on=false;mesh.setEnabled(false);}return;}
    if(ground.getVertexBuffer(VertexBuffer.PositionKind)!==corners)share();if(mesh.receiveShadows!==ground.receiveShadows)mesh.receiveShadows=ground.receiveShadows;if(mesh.layerMask!==ground.layerMask)mesh.layerMask=ground.layerMask;
    // (a foot that still settles moves its print by a centimetre in every picture, under the sole where nobody sees it: every third picture will do)
    if(rest>0)rest--;if(!(Math.abs(at[0]-X)+Math.abs(at[1]-Z)<=.25)||store.word!==word&&rest===0){

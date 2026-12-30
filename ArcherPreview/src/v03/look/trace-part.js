@@ -6,7 +6,7 @@
 //   stone       only what a wet sole leaves; it dries in half a minute
 // The clocks run faster or slower with the weather; a step keeps what each of them said when it was made, so nothing has to be gone through again.
 // Lifetime: one visit of one map; dispose() frees the texture. How wet somebody's soles are goes with the figure (wading.of).
-import {traceGround} from './trace-glsl.js';
+import {GRASS_LIES,traceGround} from './trace-glsl.js';
 import {createPuff} from './trace-puff.js';
 import {createSink} from './trace-sink.js';
 import {createWalkers} from './trace-steps.js';
@@ -62,7 +62,7 @@ export function createTraces(ctx){
    const f=ctx.focus(),land=landWet(),rain=weather.rain??0,lasts=rain>.25?LASTS.rain:LASTS.dry+(LASTS.wet-LASTS.dry)*smooth(.3,.9,land.film);
    at[0]=middle?.x??f.x;at[1]=middle?.z??f.z;at[2]=shown?much:0;at[3]=2*Math.tan(camera.fov/2)/Math.max(1,engine.getRenderHeight());
    now[0]+=dt/lasts;now[1]+=dt/(LASTS.snow+(LASTS.filled-LASTS.snow)*smooth(.02,.5,weather.snow??0));now[2]+=dt;
-   store.tidy(now[0],now[1],now[2],ctx.snow>=.02);
+   store.tidy(now[0],now[1],now[2],ctx.snow>=.02,GRASS_LIES,8,dt);
    // (who stands in the snow is a matter of the snow, not of the prints)
    if(at[2]>0||ctx.snowDepth>0||sinking){walkers.update(dt);sink.update(dt,shown?walkers.near:NONE);sinking=ctx.snowDepth>0||walkers.near.some(b=>b.sink>0);}
    // what flies up is made when the first snow lies, and lives in the seconds of the clock above

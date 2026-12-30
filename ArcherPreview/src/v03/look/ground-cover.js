@@ -61,6 +61,9 @@ export function rampFor(material,tone){const list=Array.from(tone.ramp);let turn
 let into=null;const four=(name,x,y,z,w)=>{into.setFloat4(name,x,y,z,w);},picture=(name,texture)=>{into.setTexture(name,texture);},matrix=(name,m)=>{into.setMatrix(name,m);};
 const HOME=Object.freeze([0,0,0,0]),HOME_LAY=Object.freeze([1,0,0,0]),OWN=Object.freeze(['lgSite','lgFrom','lgLay','lgOn','lgSun','lgWorm','lgGone','lgRamp']),put=(effect,name,a)=>effect.setFloat4(name,a[0],a[1],a[2],a[3]);
 const bare=text=>text.replace(/\/\/[^\n]*/g,'');
+// The painted grounds hold eight bits a number: the lean program asks for them in half precision. A phone's chip has twice the room for such numbers (S23: everything in full precision takes 1.0 ms more on a road, state 2026-12-30); a computer makes no difference.
+// Same picture: half a float keeps 11 bits. ?fast-halfpaint=0: in full precision as before.
+const HALF_PAINT=fastOn('halfpaint'),leanWords=text=>HALF_PAINT?text.replace('uniform highp sampler2DArray lgLayers;','uniform mediump sampler2DArray lgLayers;'):text;
 class LookGroundPlugin extends MaterialPluginBase{
  // source: {art,site,tone,light,water}. Known before the manager asks for names and samplers, so the plugin puts itself into the list only then.
  constructor(material,source){
@@ -91,7 +94,7 @@ class LookGroundPlugin extends MaterialPluginBase{
  getCustomCode(type){
   const {light,water,trace}=this.source;
   if(type==='vertex')return this.lean?{CUSTOM_VERTEX_DEFINITIONS:light.glsl+bare(LEAN_VERTEX_DEFINITIONS),CUSTOM_VERTEX_MAIN_END:bare(LEAN_VERTEX)}:null;
-  return type==='fragment'?{CUSTOM_FRAGMENT_DEFINITIONS:light.glsl+water.glsl+(this.lean?`\n#ifdef MOONFOREST_LOOK_PRINTS\n${(this.print??trace).glsl}\n#else\n${NO_PRINTS}\n#endif\n`:trace.glsl)+bare(GROUND_DEFINITIONS)+(this.lean?bare(LEAN_DEFINITIONS):''),CUSTOM_FRAGMENT_BEFORE_FOG:bare(this.lean?LEAN_BODY:GROUND_BODY),CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'color=vec4(lgShown,1.);'}:null;
+  return type==='fragment'?{CUSTOM_FRAGMENT_DEFINITIONS:light.glsl+water.glsl+(this.lean?`\n#ifdef MOONFOREST_LOOK_PRINTS\n${(this.print??trace).glsl}\n#else\n${NO_PRINTS}\n#endif\n`:trace.glsl)+(this.lean?leanWords(bare(GROUND_DEFINITIONS))+bare(LEAN_DEFINITIONS):bare(GROUND_DEFINITIONS)),CUSTOM_FRAGMENT_BEFORE_FOG:bare(this.lean?LEAN_BODY:GROUND_BODY),CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:'color=vec4(lgShown,1.);'}:null;
  }
 }
 
