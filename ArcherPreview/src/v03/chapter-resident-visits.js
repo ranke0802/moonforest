@@ -84,6 +84,8 @@ export function createChapterResidentVisits({world,battle,getPlayer,onDefeat,pla
       const player=getPlayer(),host=map==='village'?actors:abroad;
       if(player&&host&&world.mapId===map&&bonds){const seen=told&&world.v03?.story?.pictured!==true;if(told)host.update(dt,player.position,seen?SEEN:PICTURE);else host.hideFollowers?.();meeting?.update(dt,PAUSED);}
       else if(told&&map==='village'&&world.mapId===map&&actors&&player)actors.update(dt,player.position,TOLD);
+      // The gate stands whole in a told picture, open or shut: what a fight before it had thinned out for the player's eye stayed gone (user 2026-12-30: "컷씬에서 마을 목책 성문이 안보임").
+      if(told&&world.mapId===map)gate?.update(dt);
       return;
     }
     clock+=dt;

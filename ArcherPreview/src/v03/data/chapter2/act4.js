@@ -44,7 +44,7 @@ export const ACT4=Object.freeze({
   ["비비앙",0,"장담은 못 해. 길은 알아. 대신 네게 남은 걸 받을게. 잠, 그리고 웃는 얼굴부터.","I promise nothing. But I know a way. In return I’ll take what you have left. Your sleep and your smile, to begin with.","約束はできない。道は知ってる。代わりに、あなたに残ったものをもらうわ。眠りと、笑った顔から。","我不敢保证，但我知道一条路。作为交换，我要你剩下的东西。先是睡眠，然后是笑容。","Ta không hứa chắc. Nhưng ta biết đường. Đổi lại, ta lấy những gì ngươi còn. Trước hết là giấc ngủ, và nụ cười."],
   {cam:"eface",e:{face:"sad"}},
   ["엘레나",1,"…가져가.","…Take them.","…持っていって。","……拿去吧。","…Lấy đi."],
-  {cam:"hands",sound:"bargain",act:"take",e:{pose:"takeHand"}},
+  {cam:"hands",sound:"bargain",act:"take",e:{at:[-.03,.12,-57],pose:"takeHand"},v:{at:[-.87,.625,123]}},
   ["",0,"나는 비비앙이 내민 손을 잡고 겨우 일어섰다.","I took the hand Vivian held out, and managed to get to my feet.","私はヴィヴィアンが差し出した手を取って、やっと立ち上がった。","我握住薇薇安伸来的手，好不容易才站了起来。","Tôi nắm lấy bàn tay Vivian chìa ra, khó nhọc lắm mới đứng lên được."],
  ],
  // Vivian goes before her to the cave (party/party-guide.js).
@@ -103,27 +103,36 @@ export const ACT4=Object.freeze({
   ["엘레나",0,"이게 아니야. 이런 걸로 그 사람을 깨우면 안 돼. 다시. 처음부터.","This isn’t it. I can’t wake him with something like this. Again. From the beginning.","これじゃない。こんなもので、あの人を起こしちゃいけない。もう一度。最初から。","不是这样。不能用这种东西唤醒他。再来。从头开始。","Không phải thế này. Không thể dùng thứ này mà đánh thức anh ấy. Làm lại. Từ đầu."],
  ],
  'c2-sleepless':[
-  {set:"altarAlone",cam:"him",silence:1,e:{at:[0,-1.4,180],look:"j"}},
+  // She on her heels at his head, on the stone (stage-act4b.js vigil); until 2026-12-30 the second half was said over a painting.
+  {set:"vigil",cam:"all",silence:1,hold:1.4},
   ["비비앙",0,"왜 잠을 안 자? 잠은 아직 안 가져갔는데.","Why aren’t you sleeping? I haven’t taken that yet.","どうして眠らないの？眠りはまだもらってないわよ。","你怎么不睡？睡眠我还没拿走呢。","Sao không ngủ? Giấc ngủ ta đã lấy đâu."],
+  {cam:"eface",e:{face:"sad"}},
   ["엘레나",0,"종이 안 울려서.","Because the bell hasn’t rung.","鐘が、鳴らないから。","因为钟没有响。","Vì chuông không vang."],
+  {cam:"vface"},
   ["비비앙",0,"여긴 종이 없어.","There’s no bell here.","ここに鐘はないわ。","这里没有钟。","Ở đây làm gì có chuông."],
+  {cam:"eface",e:{look:"down"}},
   ["엘레나",0,"…알아.","…I know.","…知ってる。","……我知道。","…Tôi biết."],
-  {black:1},
   // What she lays at her own door, and only what she believes: the bottle she had not asked about (act3.js c2-vial), and what she had wanted
   // for herself (act2.js c2-rain, act3.js c2-water). Of Joachim alone; it stands well away from E31/door (user 2026-12-26).
-  ["","winter-vigil","숲에서 병이 부딪치는 소리를 들었을 때 물어봤어야 했다. 그랬다면 그는 아직 살아 있을지도 모른다.","I should have asked when I heard the bottles clink in the forest. If I had, he might still be alive.","森で瓶の触れ合う音を聞いたとき、尋ねるべきだった。そうしていれば、彼はまだ生きていたかもしれない。","在林子里听见瓶子相碰的声音时，我就该问一句。那样的话，他也许现在还活着。","Lúc nghe tiếng lọ va nhau trong rừng, lẽ ra tôi phải hỏi. Nếu hỏi thì có lẽ giờ này anh vẫn còn sống."],
-  ["","winter-vigil","그날 나는 제나에게 기다릴 사람이 있다고 말했다. 나를 위해 그를 바랐기 때문에, 여신님이 빛을 거두신 것만 같았다.","That day I had told Jena there was someone I would be waiting for. I couldn’t help thinking the goddess had taken back the light because I had wanted him for myself.","あの日、私はジェナに、待つ人がいると話した。自分のために彼を望んだから、女神様が光を取り上げてしまわれたのだと思えてならなかった。","那天我告诉婕娜，我有要等的人。我总觉得，是因为我为了自己而想要他，女神才收回了光。","Hôm ấy tôi đã nói với Jena rằng mình có người để đợi. Tôi cứ nghĩ, vì tôi mong có anh cho riêng mình nên nữ thần mới lấy lại ánh sáng."],
-  ["","winter-mouth","겨울이 지나는 동안, 그의 목소리가 잘 떠오르지 않는 날이 생겼다.","As the winter went by, there were days when I could hardly call his voice to mind.","冬が過ぎていくうちに、彼の声をうまく思い出せない日が出てきた。","冬天一天天过去，有些日子，我已经想不太起他的声音了。","Mùa đông trôi dần, đã có những ngày tôi không còn nhớ rõ giọng anh."],
-  ["","winter-mouth","그가 하던 것처럼 “교대” 하고 소리 내어 말해 보았다. 몇 번을 해 보아도 그의 말투와는 달랐다.","I tried saying “Relief” out loud, the way he used to. However many times I tried, it never sounded like him.","彼がしていたように、「交代」と声に出して言ってみた。何度やってみても、彼の言い方とは違っていた。","我学着他的样子，出声说了句“换岗”。试了好多遍，还是跟他说的不一样。","Tôi thử nói thành tiếng “Đổi ca” giống như anh vẫn nói. Thử bao nhiêu lần cũng không giống giọng anh."],
+  {cam:"sleeps",fade:1,v:{at:[0,-30,0]},e:{look:"j"}},
+  ["",0,"숲에서 병이 부딪치는 소리를 들었을 때 물어봤어야 했다. 그랬다면 그는 아직 살아 있을지도 모른다.","I should have asked when I heard the bottles clink in the forest. If I had, he might still be alive.","森で瓶の触れ合う音を聞いたとき、尋ねるべきだった。そうしていれば、彼はまだ生きていたかもしれない。","在林子里听见瓶子相碰的声音时，我就该问一句。那样的话，他也许现在还活着。","Lúc nghe tiếng lọ va nhau trong rừng, lẽ ra tôi phải hỏi. Nếu hỏi thì có lẽ giờ này anh vẫn còn sống."],
+  // Her two hands, and no light in them.
+  {cam:"empty",e:{pose:"emptyHands",look:"play",face:"cry"}},
+  ["",0,"그날 나는 제나에게 기다릴 사람이 있다고 말했다. 나를 위해 그를 바랐기 때문에, 여신님이 빛을 거두신 것만 같았다.","That day I had told Jena there was someone I would be waiting for. I couldn’t help thinking the goddess had taken back the light because I had wanted him for myself.","あの日、私はジェナに、待つ人がいると話した。自分のために彼を望んだから、女神様が光を取り上げてしまわれたのだと思えてならなかった。","那天我告诉婕娜，我有要等的人。我总觉得，是因为我为了自己而想要他，女神才收回了光。","Hôm ấy tôi đã nói với Jena rằng mình có người để đợi. Tôi cứ nghĩ, vì tôi mong có anh cho riêng mình nên nữ thần mới lấy lại ánh sáng."],
  ],
  // The spring they had meant to walk in together. The driver says what he said to her (act1.js c2-wagon), and what she
  // answered him then comes back to her.
  'c2-road':[
-  {set:"watch",cam:"plains",hold:3.4,then:"over"},
+  // The winter first (until 2026-12-30 it was two paintings at the mouth of the cave): she walks up this road in the snow, stops, says his word. It thaws before the reader's eyes, and the road is in bloom.
+  {set:"hillRoad",cam:"walk",season:"winter",snow:[.95,.25],hour:8.7,weather:"clear",e:{face:"sad"},hold:3.6,then:"beside"},
+  ["",0,"겨울이 지나는 동안, 그의 목소리가 잘 떠오르지 않는 날이 생겼다.","As the winter went by, there were days when I could hardly call his voice to mind.","冬が過ぎていくうちに、彼の声をうまく思い出せない日が出てきた。","冬天一天天过去，有些日子，我已经想不太起他的声音了。","Mùa đông trôi dần, đã có những ngày tôi không còn nhớ rõ giọng anh."],
+  {cam:"say",silence:1},
+  ["",0,"그가 하던 것처럼 “교대” 하고 소리 내어 말해 보았다. 몇 번을 해 보아도 그의 말투와는 달랐다.","I tried saying “Relief” out loud, the way he used to. However many times I tried, it never sounded like him.","彼がしていたように、「交代」と声に出して言ってみた。何度やってみても、彼の言い方とは違っていた。","我学着他的样子，出声说了句“换岗”。试了好多遍，还是跟他说的不一样。","Tôi thử nói thành tiếng “Đổi ca” giống như anh vẫn nói. Thử bao nhiêu lần cũng không giống giọng anh."],
+  {act:"spring"},
   ["",0,"봄이 되자 언덕길에 꽃이 피었다. 마부가 일 년에 열흘뿐이라고 했던 그 꽃이었다.","In spring the hill road came into bloom. These were the blossoms the driver had said lasted only ten days a year.","春になって、丘の道に花が咲いた。一年に十日だけだと御者が言っていた、あの花だった。","到了春天，山坡的路上开满了花。就是车夫说过的，一年只开十天的那种花。","Sang xuân, hoa nở dọc con đường trên đồi. Đó là thứ hoa mà bác đánh xe từng bảo mỗi năm chỉ nở mười ngày."],
-  {cam:"eface"},
+  {cam:"front"},
   ["",0,"요아힘과 하루만 같이 걷기로 했던 길을, 나는 혼자 걸어 보았다.","I walked it by myself, the road Joachim and I were going to walk together for one day.","ヨアヒムと一日だけ一緒に歩くはずだった道を、私はひとりで歩いてみた。","这条路，我和约阿希姆说好要一起走上一天的。我一个人走了走。","Con đường mà tôi và Joachim đã hẹn cùng đi một ngày, tôi đi một mình."],
-  {cam:"far"},
+  {set:"watch",cam:"far",e:{face:"neutral"}},
   ["마부",0,"리카야, 다 왔다. 저 언덕만 넘으면 몬트하임이다.","Nearly there, Rika. Mondheim is just over that hill.","リカ、もうすぐだぞ。あの丘を越えりゃモントハイムだ。","莉卡，快到了。翻过那座山坡就是蒙特海姆。","Rika à, sắp đến rồi. Qua ngọn đồi kia là Mondheim."],
   {cam:"over2"},
   ["",0,"마차 한 대가 다가왔다. 나를 마을까지 태워 주었던 그 마부가, 그때와 똑같은 말을 하고 있었다.","A wagon came along the road. It was the driver who had brought me to the village, saying the very same thing he had said to me.","馬車が一台、近づいてきた。私を村まで乗せてくれたあの御者が、あの時と同じことを言っていた。","一辆马车驶了过来。是当初送我进村的那个车夫，说着和那时一模一样的话。","Một cỗ xe đi tới. Vẫn là bác đánh xe từng chở tôi về làng, vẫn nói đúng câu đã nói với tôi hôm ấy."],
@@ -132,8 +141,9 @@ export const ACT4=Object.freeze({
   ["엘레나",0,"…오지 마.","…Stay away.","…来ないで。","……别过来。","…Đừng đến."],
   {cam:"near"},
   ["",0,"저 사람도 마을에 가면 요아힘처럼 될 것 같았다. 겁을 주면 돌아갈 줄 알았다.","I was afraid that if she went to that village, she would end up like Joachim. I thought if I frightened her, she would turn back.","あの人も村に行けば、ヨアヒムのようになってしまう気がした。怖がらせれば、引き返すと思っていた。","我怕那个人到了村子，也会变得和约阿希姆一样。我以为吓一吓她，她就会回去。","Tôi sợ người ấy vào làng rồi cũng sẽ như Joachim. Tôi tưởng dọa một chút thì cô ấy sẽ quay về."],
-  {black:1,sound:"whinny"},
-  ["","wolves-road","그런데 늑대들은 내 말을 듣지 않고 마차로 달려들었다.","But the wolves did not listen to me. They went straight for the wagon.","けれど狼たちは私の言うことを聞かず、馬車に飛びかかっていった。","可是狼群没有听我的话，径直朝马车扑了过去。","Nhưng lũ sói không nghe lời tôi mà lao thẳng vào cỗ xe."],
+  // They run past her to the wagon; it stops, the horse goes up; then her face (party/plays/act4b-wolves.js).
+  {cam:"near",act:"wolves",sound:"whinny",e:{pose:"calls",face:"sad"}},
+  ["",0,"그런데 늑대들은 내 말을 듣지 않고 마차로 달려들었다.","But the wolves did not listen to me. They went straight for the wagon.","けれど狼たちは私の言うことを聞かず、馬車に飛びかかっていった。","可是狼群没有听我的话，径直朝马车扑了过去。","Nhưng lũ sói không nghe lời tôi mà lao thẳng vào cỗ xe."],
  ],
  // Her side of chapter 1's 'elena-start', word for word where the two of them speak.
  'c2-rika':[
@@ -170,12 +180,12 @@ export const ACT4=Object.freeze({
   {cam:"stoneLow"},
   ["엘레나",0,"그 사람도… 요아힘도…… 함께……","Him too… Joachim too…… with me……","あの人も…ヨアヒムも……一緒に……","他也……约阿希姆也……一起……","Cả anh ấy… cả Joachim…… cùng nhau……"],
   ["비비앙",0,"그래. 혼자 두지 않을게.","Yes. I won’t leave him alone.","ええ。ひとりにはしないわ。","好。我不会让他孤零零的。","Được. Ta sẽ không để anh ta một mình."],
-  // As chapter 1 has it (elena-fight.js): Vivian brings him first and breaks the suppressor after that. Told in the dark: in the picture before he still lies on the stone; from here on beside her.
-  {black:1},
-  ["","held-hand","비비앙이 어둠을 열고 요아힘을 데려와 내 곁에 눕혀 주었다. 나는 그의 손을 잡았다.","Vivian opened the darkness, brought Joachim through, and laid him down beside me. I took his hand.","ヴィヴィアンが闇を開き、ヨアヒムを連れてきて、私のそばに寝かせてくれた。私は彼の手を握った。","薇薇安打开黑暗，把约阿希姆带了过来，让他躺在我身边。我握住了他的手。","Vivian mở bóng tối ra, đưa Joachim đến và đặt anh nằm cạnh tôi. Tôi nắm lấy tay anh."],
-  {set:"altarFall",cam:"device",sound:"suppressor",e:{pose:"lyingReach"},j:{at:[.78,1.0,180,0],pose:"lying"},v:{at:[-4.43,1.88,-58],look:null,clip:"Hand_on_Hip_Gesture"}},
+  // As chapter 1 has it (elena-fight.js): Vivian brings him first and breaks the suppressor after that. In the picture before he still lies on the stone; out of the dark he is there, beside her (stage-act4b.js laidBeside).
+  {set:"laidBeside",cam:"brought",fade:1,hold:2.4,then:"held",e:{face:"sad"}},
+  ["",0,"비비앙이 어둠을 열고 요아힘을 데려와 내 곁에 눕혀 주었다. 나는 그의 손을 잡았다.","Vivian opened the darkness, brought Joachim through, and laid him down beside me. I took his hand.","ヴィヴィアンが闇を開き、ヨアヒムを連れてきて、私のそばに寝かせてくれた。私は彼の手を握った。","薇薇安打开黑暗，把约阿希姆带了过来，让他躺在我身边。我握住了他的手。","Vivian mở bóng tối ra, đưa Joachim đến và đặt anh nằm cạnh tôi. Tôi nắm lấy tay anh."],
+  {cam:"device",sound:"suppressor",v:{at:[-4.43,1.88,-58],look:null,clip:"Hand_on_Hip_Gesture"}},
   ["",0,"비비앙이 억제기를 향해 주먹을 쥐었다. 손대지 말라고 했던 기둥이 안쪽부터 부서져 내렸다.","Vivian closed her fist toward the suppressor. The pillar she had told me not to touch crumbled from the inside.","ヴィヴィアンが抑制器に向けて拳を握った。触るなと言っていた柱が、内側から崩れ落ちた。","薇薇安朝着抑制器握紧了拳头。那根她叫我不要碰的柱子，从里面开始碎裂崩塌。","Vivian siết nắm tay về phía bộ ức chế. Cây cột mà cô ta dặn tôi đừng chạm vào vỡ vụn từ bên trong."],
-  {cam:"rikaLow",sound:"bargain"},
+  {cam:"rikaLow",sound:"bargain",r:{at:[1.42,-.62,-39],look:"v"}},
   ["",0,"비비앙은 다시 일어선 검사를 흘끗 보았다. 이상하게도 놀란 얼굴이 아니었다.","Vivian glanced at the swordswoman, who had got to her feet again. Strangely, she didn’t look surprised.","ヴィヴィアンは、また立ち上がった剣士をちらりと見た。不思議なことに、驚いた顔ではなかった。","薇薇安瞥了一眼又站起来的剑士。奇怪的是，她脸上并没有惊讶。","Vivian liếc nhìn người kiếm sĩ vừa đứng dậy lần nữa. Lạ thay, gương mặt cô ta không hề ngạc nhiên."],
  ],
  // The hall of the one on the throne. There is no model of him: he is a dark shape before the moon. Its lens and all that moves in it (act) are the play's: party/plays/act4b-hall.js.
@@ -245,13 +255,15 @@ export const ACT4=Object.freeze({
   ["",0,"며칠이 지났는지는 세다가 그만두었다.","I stopped counting how many days it had been.","何日目なのか、途中で数えるのをやめた。","过了多少天，我数着数着就不再数了。","Đã bao nhiêu ngày, tôi thôi không đếm nữa."],
  ],
  'c2-hand':[
-  {crop:[50,40,1.15]},
-  ["엘레나","hand","교대하러 왔어요, 요아힘.","I came to relieve you, Joachim.","交代しに来ました、ヨアヒム。","我来换你的岗了，约阿希姆。","Em đến đổi ca cho anh đây, Joachim."],
-  {crop:[72,56,1.8],sound:"bellsoft",fx:"pulse"},
-  ["","hand","그날, 그의 손가락이 조금 움직였다.","That day, his finger moved, just a little.","その日、彼の指がかすかに動いた。","那一天，他的手指微微动了一下。","Hôm ấy, ngón tay anh khẽ động đậy."],
-  {crop:[70,46,2.5],sound:"heart",fx:"black"},
-  ["","hand","나는 숨도 제대로 쉬지 못하고 그의 얼굴을 들여다보았다. 입술이 천천히 움직였다.","Hardly breathing, I bent close to look at his face. His lips were slowly moving.","私は息をするのも忘れて、彼の顔をのぞき込んだ。唇が、ゆっくりと動いた。","我屏着呼吸，凑近看他的脸。他的嘴唇慢慢地动了。","Tôi nín thở cúi nhìn gương mặt anh. Đôi môi anh chậm rãi mấp máy."],
-  ["","hand","…엘..레나","…El…ena","…エレ‥ナ","……艾莲..娜","…E..lena"],
+  // By the models since 2026-12-30 (stage-act4b.js bedside, party/plays/act4b-hand.js). The very last word is his, in the dark.
+  {set:"bedside",cam:"both",e:{face:"sad"}},
+  ["엘레나",0,"교대하러 왔어요, 요아힘.","I came to relieve you, Joachim.","交代しに来ました、ヨアヒム。","我来换你的岗了，约阿希姆。","Em đến đổi ca cho anh đây, Joachim."],
+  {cam:"fingers",sound:"bellsoft"},
+  ["",0,"그날, 그의 손가락이 조금 움직였다.","That day, his finger moved, just a little.","その日、彼の指がかすかに動いた。","那一天，他的手指微微动了一下。","Hôm ấy, ngón tay anh khẽ động đậy."],
+  {cam:"lips",sound:"heart",e:{face:"worried"}},
+  ["",0,"나는 숨도 제대로 쉬지 못하고 그의 얼굴을 들여다보았다. 입술이 천천히 움직였다.","Hardly breathing, I bent close to look at his face. His lips were slowly moving.","私は息をするのも忘れて、彼の顔をのぞき込んだ。唇が、ゆっくりと動いた。","我屏着呼吸，凑近看他的脸。他的嘴唇慢慢地动了。","Tôi nín thở cúi nhìn gương mặt anh. Đôi môi anh chậm rãi mấp máy."],
+  {black:1},
+  ["",0,"…엘..레나","…El…ena","…エレ‥ナ","……艾莲..娜","…E..lena"],
  ],
  'c2-rise-1':[
   ["엘레나",0,"…일어났어? 분명히 쓰러졌는데.","…She got up? She fell. I saw her fall.","…起き上がった？確かに、倒れたのに。","……她站起来了？明明倒下了。","…Đứng dậy rồi sao? Rõ ràng đã ngã xuống."],

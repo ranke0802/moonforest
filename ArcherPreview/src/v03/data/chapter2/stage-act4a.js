@@ -29,7 +29,7 @@ export const ACT4A_SETS=Object.freeze({
   floor:{eye:[.50,-2.00,3.74],aim:[-.01,-1.335,3.05],fov:.56,drift:.04},page:{eye:[-.36,-1.56,4.02],aim:[-.045,-1.875,3.845],fov:.34,drift:.03}}}),
  // c2-woods (party/plays/act4a-woods.js). She lies where she was left; Vivian comes from her left: first a voice and a light over the leaves, then the hem of a coat and a hand, and she goes down
  // on one knee. high, high2: seen from right above, her face the right way up and over the words, her length away into the leaves. stands: where the two are once she is on her feet.
- bargain:Object.freeze({at:{x:-1.6,z:-35.6},yaw:204*Math.PI/180,side:1,people:{e:[0,0,152],/* she is there from the first line on, behind the lens: her model is waited for */v:[-3.4,-13,20]},pose:{e:'lyingWake'},look:{e:'v',v:'e'},clear:30,play:'act4a-woods',stands:Object.freeze({e:[-.12,.13,-57],v:[-.98,.70,123]}),cams:{
+ bargain:Object.freeze({at:{x:-1.6,z:-35.6},yaw:204*Math.PI/180,side:1,people:{e:[0,0,152],/* she is there from the first line on, behind the lens: her model is waited for */v:[-3.4,-13,20]},pose:{e:'lyingWake'},look:{e:'v',v:'e'},clear:30,play:'act4a-woods',stands:Object.freeze({e:[-.17,.17,-57],v:[-.94,.67,123]}),cams:{
   high:{eye:[.10,-1.05,4.3],aim:[.10,-.42,0],drift:.02},high2:{eye:[-.10,-.32,1.95],aim:[-.10,.06,.1],drift:.02},
   // Her face and her folded hands, from right above.
   pray:{eye:[-.09,.04,1.50],aim:[-.10,.17,.15],fov:.5,drift:.02},

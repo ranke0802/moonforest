@@ -1205,6 +1205,8 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const quest=log.quest(),step=log.step(),key=quest&&step?stepKey(quest,step):'';
   return (!npc.during||npc.during.includes(key))&&!npc.absent?.includes(key);
  }
+ // A thing on the ground (NPCS clue) is there while the step waits for it. seen: steps before that in which it stands there already and is only looked at (the plants on the far bank, as they come to the stream: E25).
+ const clueHere=npc=>{if(log.isTarget(npc.id))return true;const quest=log.quest(),step=log.step();return !!npc.seen&&npc.seen.includes(quest&&step?stepKey(quest,step):'');};
  // Where a person is now (the entry for this step), for the way out to another map.
  function npcHome(id){
   const list=content.NPCS;if(!list)return undefined;
@@ -1273,7 +1275,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   clearCast(wagonMap===id&&wagonScene===api.world?.scene);placeProps(id,openingSignal);
   const world=api.world,scene=world.scene;if(!scene||scene.isDisposed)return;
   for(const npc of content.NPCS){
-   if(npc.map!==id||npc.near||npc.clue&&!log.isTarget(npc.id)||!npcHere(npc))continue;
+   if(npc.map!==id||npc.near||npc.clue&&!clueHere(npc)||!npcHere(npc))continue;
    try{
     const member=addMember(npc,world,scene,openingSignal);if(npc.id==='driver')driverMember=member;
    }catch(error){console.warn('[MoonForest 0.4] cast member unavailable',npc.id,error);}
@@ -1295,7 +1297,7 @@ const GUIDE_DRIFT=Object.freeze({moving:.14,waiting:.24,bob:.12,orbit:.95,orbitR
   const world=api.world,scene=world?.scene;if(!castMap||castMap!==mapId||!scene||scene.isDisposed)return;
   for(const npc of content.NPCS){
    if(!npc.clue&&!npc.during&&!npc.absent||npc.near||npc.map!==castMap)continue;
-   const index=cast.findIndex(member=>member.npc===npc),want=npc.clue?log.isTarget(npc.id):npcHere(npc);
+   const index=cast.findIndex(member=>member.npc===npc),want=npc.clue?clueHere(npc):npcHere(npc);
    if(want&&index<0){
     try{const member=addMember(npc,world,scene);if(npc.walkIn)walkIn(member,world);}
     catch(error){console.warn('[MoonForest 0.4] clue unavailable',npc.id,error);}
@@ -2760,7 +2762,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if(heldPlace&&!told?.leaving){if(!talking&&!dialogue.open)hud.showPlace(heldPlace);heldPlace=null;}
    if(turning()){if(zoom.base!==null)restoreSlowZoom();updateBubble(dt);updateGuide(dt,null);return;}
    // Strolling actors: talk range and markers follow where they stand now.
-   for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);}
+   for(const member of cast){const at=member.visual.position;if(at){member.x=at.x;member.z=at.z;}if(member.walkingIn)walkingIn(member,dt);/* The meadow bends down round a plant they are to find. */if(plucked(member.npc))api.world?.lookClear?.(member.x,member.z,.5,.6);}
    shelter.update(dt);syncNear(dt);blossoms?.update(dt,api.getPlayer?.()?.position?.z??0);
    const playerActor=api.getPlayer?.()??null,player=playerActor?.position;
    if(wagonDown())poseWagonForStory();horseMotion(dt);wagonCollision(scene.active||carriage.on?null:wagonDown()||lift.active?'down':'up');
@@ -2774,7 +2776,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
    if((told?.stage?.active||told?.leaving)&&near){near=null;setPrompt(null);}
    if(player&&!talking&&!dialogue.open&&!lift.active&&told?.stage?.active!==true&&told?.leaving!==true){
     let best=null,bestSq=TALK_RANGE_SQ,inRange=0;
-    for(const member of cast){if(member===fallen.member||told?.fighting?.(member))continue;const dx=member.x-player.x,dz=member.z-player.z,sq=dx*dx+dz*dz;if(sq<TALK_RANGE_SQ){inRange++;if(sq<bestSq){best=member;bestSq=sq;}}}
+    for(const member of cast){if(member===fallen.member||told?.fighting?.(member)||member.npc.seen&&!log.isTarget(member.npc.id))continue;const dx=member.x-player.x,dz=member.z-player.z,sq=dx*dx+dz*dz;if(sq<TALK_RANGE_SQ){inRange++;if(sq<bestSq){best=member;bestSq=sq;}}}
     // When two NPCs stand inside TALK_RANGE (e.g. Halifa and Valtan, 2.5 m apart), prefer the one
     // the player/camera is actually facing so standing in front of one never talks to the one behind.
     if(inRange>1){
@@ -2787,7 +2789,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
       const asked=log.step()?.type==='talk'?log.step().targets:null,spoken=asked?log.snapshot().done:null;
       let bestScore=Infinity;
       for(const member of cast){
-       if(member===fallen.member||told?.fighting?.(member))continue;
+       if(member===fallen.member||told?.fighting?.(member)||member.npc.seen&&!log.isTarget(member.npc.id))continue;
        const dx=member.x-player.x,dz=member.z-player.z,sq=dx*dx+dz*dz;
        if(sq>=TALK_RANGE_SQ)continue;
        const dist=Math.sqrt(sq),dot=dist>1e-4?(dx*fx+dz*fz)/dist:1;

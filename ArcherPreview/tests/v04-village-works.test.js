@@ -94,7 +94,9 @@ test('the gate of a visit turns its own two leaves, moves its body in the map, i
  // A told picture: open at once and without a sound.
  heard.length=0;told=true;raid=null;for(let i=0;i<20;i++)g.update(.1);assert.equal(g.amount,1);assert.deepEqual(heard,[]);told=false;
  raid={running:true,left:3};for(let i=0;i<60;i++)g.update(.1);g.dispose();assert.equal(door(n).passable,true);assert.equal(made,gone);
- const visits=createChapterResidentVisits({world:{...world,scene:{isDisposed:false}},battle:{encounters:[]},getPlayer:()=>null,petsEnabled:false});visits.enter('village');assert.ok(visits.gate);visits.leave();assert.equal(visits.gate,null);
+ const visits=createChapterResidentVisits({world:{...world,scene:{isDisposed:false}},battle:{encounters:[]},getPlayer:()=>null,petsEnabled:false});visits.enter('village');assert.ok(visits.gate);
+ {/* a told picture goes on with the gate (it is made whole again there), a pause does not */let went=0;const own=visits.gate.update;visits.gate.update=()=>{went++;};visits.update(.1,true,true,true);assert.equal(went,1);visits.update(.1,true,true,false);assert.equal(went,1);visits.gate.update=own;}
+ visits.leave();assert.equal(visits.gate,null);
 });
 
 test('everybody of the village stands free, at his own place, and can be reached from the well',()=>{

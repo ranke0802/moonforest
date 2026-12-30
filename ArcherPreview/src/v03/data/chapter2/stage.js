@@ -22,7 +22,7 @@ export const STAGE_SETS=Object.freeze({
  // it gets, metres a second, and how quickly.
  leave:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[-.345,1.27,0,.955]},pose:{e:'bench'},look:{e:'out'},cam:'away',ride:Object.freeze({from:0,again:0,aside:.33,off:Object.freeze({speed:1.15,rate:.75})})}),
  // A year later at the edge of the trees by the same road: she stands where the warrior's driver sees her (story.js omenSpot).
- watch:Object.freeze({at:{x:0,z:0},yaw:0,people:{e:[0,0,0]},look:{e:'out'},ride:Object.freeze({from:17.9,again:12,edge:true,at:Object.freeze({over:15.5,far:10.5,near:8.3})})}),
+ watch:Object.freeze({at:{x:0,z:0},yaw:0,play:'act4b-wolves',people:{e:[0,0,0]},look:{e:'out'},ride:Object.freeze({from:17.9,again:12,edge:true,at:Object.freeze({over:15.5,far:10.5,near:8.3})})}),
  // Inside the gate, on the road, clear of its open leaves (the gatehouse of 2026-12-24 stands at z 55.2 and they swing in to 52: until then a
  // leaf stood between the two of them, and the next scene was filmed from inside it): the evening of the first fight. His hurt arm is the left, on the far side from the
  // camera: she kneels there (act1.js), and both faces are seen over it.
@@ -53,10 +53,12 @@ export const STAGE_SETS=Object.freeze({
  roadside:Object.freeze({at:{x:-84.2,z:-31.6},yaw:deg(63),out:deg(63),side:-1,people:{e:[.52,0,-68],j:[-.52,.08,72]},look:{e:'j',j:'e'}}),
  // Up in the bell tower: its boards are 5.82 m up, a rail on every side.
  // hide: the rope that is let down to the ground for the guards (militia-arms.js) went right through the picture, between the two (seen 2026-12-25).
- tower:Object.freeze({at:TOWER,y:5.84,hide:Object.freeze(['v04-bell-rope']),bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.04],hands:[1.40,1.26]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
-  // From outside, over the points of the palisade, the moon of that hour behind them (remaster-theme.js moonDirectionForHour 21.2).
+ tower:Object.freeze({at:TOWER,y:5.84,hide:Object.freeze(['v04-bell-rope']),/* hangs the moon */play:'act12-moon',bell:Object.freeze({node:'v03-scenery-watch-bell',at:[0,-.59,2.04],hands:[1.40,1.26]}),yaw:deg(0),out:deg(0),side:-1,wait:[-2.2,-2.2,0],sword:[-.12,-.62,96],people:{e:[.32,-.08,-35],j:[-.42,.06,10]},look:{e:'j',j:'out'},
+  // From outside, over the points of the palisade, the moon beside the roof (cams {moon}: plays/act12-moon.js hangs it there).
   // Every other picture up here is taken from inside or over the rails: none of them may cut the two in half.
-  cams:{moonwide:{eye:[-3.55,6.1,-1.35],aim:[1.05,1.12,1.95],drift:.01},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},two:{eye:[.12,1.95,1.62],aim:[0,0,.72],drift:.02},hands:{eye:[.10,.98,1.12],aim:[-.02,.08,.62],drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},
+  cams:{moonwide:{eye:[-3.55,6.1,-1.35],aim:[1.05,1.12,1.95],drift:.01,moon:Object.freeze([113,30])},jface:{eye:[-.02,.92,1.60],aim:[-.32,.04,1.54],drift:.02},two:{eye:[.12,1.95,1.62],aim:[0,0,.72],drift:.02},hands:{eye:[.10,.98,1.12],aim:[-.02,.08,.62],drift:.02},back:{eye:[.40,-1.55,1.30],aim:[-.02,1.0,.52],drift:.02},back2:{eye:[-.35,-1.55,1.28],aim:[.05,.9,.50],drift:.02},
+   // Seated, both faces near, neither looking at the other (c2-moon "평생이면요?").
+   both:{eye:[-.05,1.14,1.02],aim:[-.05,0,.83],drift:.02},
    // Seated: past her to him, his face, hers.
    eside:{eye:[1.05,.62,.98],aim:[-.02,-.02,.70],drift:.02},jsit:{eye:[.10,1.0,.98],aim:[-.42,.04,.76],drift:.02},esit:{eye:[.02,.98,.94],aim:[.32,-.06,.70],drift:.02},
    // She rings; he sleeps on.

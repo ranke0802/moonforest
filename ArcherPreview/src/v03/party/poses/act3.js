@@ -7,8 +7,10 @@ const onKnees=()=>[...legs([-1,.20,.14],[-.10,-1,-.02]),...feet([-.22,-1,0])];
 // Both knees down beside someone who lies there, bowed over him: party-poses.js kneelLow, less deep.
 const beside=(low,mid,high,neck)=>[...back([1,low,0],[1,mid,0],[1,high,0],[1,neck,0]),...legs([-.5,1,.14],[-.12,-1,-.02]),...feet([-.32,-1,0])];
 // The needle between thumb and forefinger of her right hand, the fingers down to his neck.
-const NEEDLE=grasp({left:[-.55,1,-.2],right:[-.62,.72,-.34]},{left:[.3,0,-1],right:[.30,.62,.72]});
-export const NEEDLE_TIE=NEEDLE.tie;
+const NEEDLE=grasp({left:[-.55,1,-.2],right:[-.72,.70,.02]},{left:[.3,0,-1],right:[.16,.20,.96]});
+// The same before her eyes: the hand up, its back away from her.
+const HELD_UP=grasp({left:[-.55,1,-.2],right:[.62,.72,.24]},{left:[.3,0,-1],right:[.34,.02,.94]});
+export const NEEDLE_TIE=NEEDLE.tie,HELD_UP_TIE=HELD_UP.tie;
 // He lies as he fell (party-poses.js lying), but for what is said here: his head turned to her, who kneels at his left.
 const laid=(neck,head,left)=>[[m('Spine'),m('Spine1'),[1,.02,.02]],[m('Spine1'),m('Spine2'),[1,.03,.03]],[m('Spine2'),m('Neck'),neck],[m('Neck'),m('Head'),head],
  ...left,...limb('Right','arm',[-.86,-.05,-.55],[-.35,.62,.85]),...limb('Left','leg',[-1,-.03,.24],[-1,-.05,.05]),...limb('Right','leg',[-1,.2,-.2],[-1,-.22,.02]),foot('Left',[-.5,.9,.4]),foot('Right',[-.5,.9,-.4])];
@@ -27,18 +29,23 @@ export const ACT3_POSES=Object.freeze({
  // He has turned to her and holds his left hand out (c2-reach): it sinks by itself.
  reachesBack:Object.freeze({unarmed:true,low:true,clip:'Idle_Stand',rest:'all',eyes:.25,chains:L(back([1,.16,.02],[1,.24,.05],[1,.28,.08],[1,.12,0]),onKnees(),limb('Left','arm',[-.22,.80,.62],[.04,.86,.50]),limb('Right','arm',[-1,.10,-.30],[-1,.34,.10])),reach:'play',points:both([.06,.86,.50],null),thumbs:both([.62,.36,-.70],null)}),
  // All strength gone: down over his own knees; from there he sinks onto his left side (plays/act3-reach.js turns the whole of him over), the hand on the earth toward her.
- givesWay:Object.freeze({unarmed:true,low:true,clip:'Idle_Stand',rest:'all',seconds:.60,eyes:1,chains:L(back([.62,1,.10],[.34,1,.14],[.10,1,.16],[.05,1,.34]),limb('Left','leg',[-.62,1,.16],[-.10,-1,-.06]),limb('Right','leg',[-.62,1,-.10],[-.10,-1,.02]),feet([-.22,-1,0]),limb('Left','arm',[-.10,1,.10],[.02,1,.02]),limb('Right','arm',[-.80,.62,.26],[-.12,.42,1]))}),
+ givesWay:Object.freeze({unarmed:true,low:true,sinks:true,clip:'Idle_Stand',rest:'all',seconds:.60,eyes:1,chains:L(back([.62,1,.10],[.34,1,.14],[.10,1,.16],[.05,1,.34]),limb('Left','leg',[-.62,1,.16],[-.10,-1,-.06]),limb('Right','leg',[-.62,1,-.10],[-.10,-1,.02]),feet([-.22,-1,0]),limb('Left','arm',[-.10,1,.10],[.02,1,.02]),limb('Right','arm',[-.80,.62,.26],[-.12,.42,1]))}),
  // She runs to him, one arm held out to him, the hand open (c2-reach); how near she comes and how fast is the play's (plays/act3-reach.js), and where the hand is.
- runsReaching:Object.freeze({clip:'Running',rest:null,chains:L(limb('Left','arm',[-.02,.84,.62],[.22,.90,.46])),reach:'play',points:both([.62,.74,.34],null),thumbs:both([.50,.10,-1],null),grip:OPEN}),
+ runsReaching:Object.freeze({clip:'Running',rest:null,chains:L(limb('Left','arm',[-.22,.86,.52],[.32,.90,.30])),reach:'play',points:both([.62,.74,.34],null),thumbs:both([.50,.10,-1],null),grip:OPEN}),
+ // Her legs give way under her: the knees go forward and down, the toes stay behind (then fallsShort).
+ legsGo:Object.freeze({low:true,sinks:true,back:.60,clip:'Idle_Stand',rest:'all',seconds:.34,chains:L(back([1,.62,0],[1,.84,0],[1,.92,0],[1,.10,0]),legs([-1,.42,.10],[-.62,-1,-.01]),feet([-1,-.35,0]),limb('Left','arm',[-.34,.92,.34],[.20,.96,.16]),limb('Right','arm',[-1,.20,-.44],[-1,.52,-.16]))}),
  // Two steps short of him her legs give way: on her knees, bowed far forward, one hand on the earth, the other as far toward his as it goes (plays/act3-reach.js): a hand's breadth stays between them.
- fallsShort:Object.freeze({low:true,back:.60,clip:'Idle_Stand',rest:'all',seconds:.55,chains:L(back([1,1.6,0],[1,2.6,0],[1,2.8,0],[1,.10,0]),legs([-.56,1,.14],[-.12,-1,-.02]),feet([-.32,-1,0]),limb('Left','arm',[-.62,1,-.02],[-.42,1,-.04]),limb('Right','arm',[-1,-.06,-.50],[-1,.02,-.10])),reach:'play',points:both([-.16,1,-.04],null),thumbs:both([.40,0,-1],null),grip:OPEN}),
- // He lies and looks at her; his left hand is hers to hold, and then is not held any more.
- lyingSees:Object.freeze({...LIES,eyes:.42,chains:L(laid([1,.10,.08],[1,.26,.40],limb('Left','arm',[-1,-.13,.04],[-.99,.05,.03])))}),
-lyingHeld:Object.freeze({...LIES,eyes:.42,chains:L(laid([1,.10,.08],[1,.26,.40],limb('Left','arm',[-.92,.02,.30],[.25,.86,.44]))),reach:'play',points:both([.34,-.05,1],null),thumbs:both([1,0,-.30],null)}),
+ fallsShort:Object.freeze({low:true,sinks:true,back:.60,clip:'Idle_Stand',rest:'all',seconds:.46,chains:L(back([1,1.6,0],[1,2.6,0],[1,2.8,0],[1,.10,0]),legs([-.56,1,.14],[-.12,-1,-.02]),feet([-.32,-1,0]),limb('Left','arm',[-1.7,1,.14],[-.42,1,-.06]),limb('Right','arm',[-1,-.06,-.50],[-1,.02,-.10])),reach:'play',points:both([-.34,1,-.04],null),thumbs:both([.34,.10,-1],null),grip:OPEN}),
+// He lies and looks at her (c2-farewell). lyingHeld: the elbow on the ground, the forearm up, his hand between hers. lyingLets: the arm on the earth beside him, the hand open.
+ lyingSees:Object.freeze({...LIES,eyes:.42,chains:L(laid([1,.10,.08],[1,.26,.40],limb('Left','arm',[-1,-.13,.04],[-.99,.05,.03]))),hands:wrists([10,4,0],[62,4,0])}),
+ lyingHeld:Object.freeze({...LIES,eyes:.42,chains:L(laid([1,.10,.08],[1,.26,.40],limb('Left','arm',[-.92,-.18,.20],[.30,.90,.16]))),hands:wrists([34,-14,0],[62,4,0])}),
+ lyingLets:Object.freeze({...LIES,eyes:1,chains:L(laid([1,.10,.08],[1,.26,.40],limb('Left','arm',[-.92,-.18,.30],[-.93,-.03,.36]))),hands:wrists([-34,-12,0],[62,4,0])}),
  // Over him, not so low: her face is to be seen from where he lies; her hands on his breast.
  leansOver:Object.freeze({low:true,clip:'Idle_Stand',rest:'all',chains:L(beside(.66,.92,1.02,.55),arms([-.82,.62,.12],[-.5,1,-.22])),reach:'chest',points:both([-.55,1,-.35],[-.55,1,.35]),thumbs:both([.35,0,-1],[.35,0,1])}),
- // At his other side: her left hand on his temple, in her right what was stuck in his neck, between thumb and finger.
-drawsNeedle:Object.freeze({low:true,clip:'Idle_Stand',rest:'all',chains:L(beside(1.45,2.0,2.2,.75),arms([-.82,.62,.12],[-.5,1,-.22])),reach:'play',points:both([-.62,.78,-.10],NEEDLE.points.right),thumbs:both([.10,-.10,-1],NEEDLE.thumbs.right),grip:Object.freeze({right:GRASP})}),
- // His left hand between both of hers, before her breast.
- holdsHim:Object.freeze({low:true,clip:'Idle_Stand',rest:'all',chains:L(beside(1.15,1.6,1.8,.75),arms([-.86,.50,.22],[-.10,1,-.42])),reach:'play',points:both([.30,1,-.10],[.30,1,.10]),thumbs:both([1,-.30,-.10],[1,-.30,.10])}),
+ // At his other side: her left hand on his temple, in her right what was stuck in his neck, between thumb and finger. Then she sits up and holds it before her eyes, the left hand on her own knee.
+ drawsNeedle:Object.freeze({low:true,clip:'Idle_Stand',rest:'all',chains:L(beside(1.45,2.0,2.2,.75),arms([-.86,.50,.30],[-.62,1,-.10])),reach:'play',points:both([-.62,.78,-.10],NEEDLE.points.right),thumbs:both([.10,-.10,-1],NEEDLE.thumbs.right),grip:Object.freeze({right:GRASP})}),
+ seesNeedle:Object.freeze({low:true,keeps:true,clip:'Idle_Stand',rest:'all',seconds:1.45,chains:L(beside(.16,.24,.28,.42),limb('Left','arm',[-.94,.30,.14],[-.42,1,-.30]),limb('Right','arm',[-.84,.50,-.22],[.66,.70,.34])),reach:'play',points:both([-1.4,1,-.20],HELD_UP.points.right),thumbs:both([.20,0,-1],HELD_UP.thumbs.right),grip:Object.freeze({right:GRASP})}),
+ // His left hand between both of hers. coversHand: it lies on the earth; hers stay as they were for a moment, then one goes down to it.
+ holdsHim:Object.freeze({low:true,clip:'Idle_Stand',rest:'all',chains:L(beside(.96,1.34,1.50,.70),arms([-.86,.42,.26],[-.30,1,-.36])),reach:'play',points:both([-.66,1,-.14],[-1.1,1,.14]),thumbs:both([1,.62,-.16],[1,.62,.16])}),
+ coversHand:Object.freeze({low:true,keeps:true,clip:'Idle_Stand',rest:'all',seconds:1.5,chains:L(beside(1.25,1.75,1.95,.70),limb('Left','arm',[-.80,.60,.30],[-.56,1,.12]),limb('Right','arm',[-.92,.34,-.16],[-.46,1,.34])),reach:'play',points:both([-1.2,1,-.10],[-1.4,1,.20]),thumbs:both([.24,.10,-1],[.20,0,1])}),
 });

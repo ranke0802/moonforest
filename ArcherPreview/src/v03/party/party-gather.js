@@ -59,6 +59,8 @@ export function createPartyGather({api,party,sound=()=>{}}){
   update(dt){
    const one=now;if(!one)return;if(api.getPlayer?.()!==one.actor||!one.body.ready||party.active!=='elena'){over(false);return;}
    const p=one.actor.position,off=api.forwardYaw?.()??0;
+   // Nothing of the meadow stands through her lap and her hands.
+   api.world?.lookClear?.((one.spot.x+one.x)/2,(one.spot.z+one.z)/2,.75,.5);
    if(one.t<0){
     one.waited+=dt;const dx=one.spot.x-p.x,dz=one.spot.z-p.z,d=Math.hypot(dx,dz),far=d>GATHER.near&&one.waited<GATHER.patience,to=far&&d>.25?Math.atan2(dx,dz):Math.atan2(one.x-p.x,one.z-p.z)+GATHER.aside;
     if(far){const step=Math.min(d,GATHER.walk*dt);p.x+=dx/d*step;p.z+=dz/d*step;api.world?.terrain?.place?.(p);}

@@ -155,10 +155,13 @@ export const ACT2=Object.freeze({
   ["엘레나",1,"…불, 바라도 되는 거였죠?","…A fire. I was allowed to want that, wasn’t I?","…火は、望んでもいいんでしたよね。","……火，是可以想要的，对吧？","…Lửa thì tôi được phép mong, đúng không?"],
   ["요아힘",0,"네. 봐 드린다고 했습니다.","Yes. I said I’d let it pass.","はい。見逃すと言いました。","对。我说过当没看见。","Vâng. Tôi nói sẽ bỏ qua rồi mà."],
  ],
- // The night over the miller's child, and the morning after it, all of it in the clinic (stage-act12.js vigil): until 2026-12-30 three paintings, with the dark between them.
+ // The night over the miller's child, and the morning after it, all of it in the clinic (stage-act12.js fever): until 2026-12-30 three paintings, with the dark between them.
  'c2-wake':[
-  {set:"vigil",cam:"lamp",hour:21.4,hold:2.2,e:{face:"worried"}},
-  ["",0,"약초를 달여 아이에게 먹이고, 누운 사람들 사이를 밤새 오갔다. 열은 새벽에 내렸다. 문밖에서 아이 이름을 부르는 소리가 들렸다.","We brewed the herb and gave it to the boy, and all night I went from bed to bed. The fever broke at dawn. Outside the door I heard someone calling the child’s name.","薬草を煎じて子どもに飲ませ、夜通し寝台のあいだを行き来した。熱は明け方に下がった。扉の外で、子どもの名を呼ぶ声がした。","熬了草药喂孩子喝下，整夜在病床之间来回照看。天快亮时烧退了。门外传来呼唤孩子名字的声音。","Chúng tôi sắc thuốc cho thằng bé uống, rồi cả đêm tôi đi lại giữa các giường bệnh. Rạng sáng thì cơn sốt lui. Ngoài cửa có tiếng gọi tên đứa trẻ."],
+  {set:"fever",cam:"lamp",hour:21.4,hold:2.2,e:{face:"worried"}},
+  ["",0,"약초를 달여 아이에게 먹이고, 누운 사람들 사이를 밤새 오갔다.","We brewed the herb and gave it to the boy, and all night I went from bed to bed.","薬草を煎じて子どもに飲ませ、夜通し寝台のあいだを行き来した。","熬了草药喂孩子喝下，整夜在病床之间来回照看。","Chúng tôi sắc thuốc cho thằng bé uống, rồi cả đêm tôi đi lại giữa các giường bệnh."],
+  // Her face over him, the lamp on it, the first grey behind her; it eases as she feels it (plays/act12-vigil.js). Nobody calls from outside any more: the house stands open, and who comes is the innkeeper.
+  {cam:"e",fade:1,hour:4.9,e:{at:[.22,-.42,-58,.045],pose:"nightBend",face:"worried",look:"m"}},
+  ["",0,"새벽이 되어서야 열이 내렸다.","Not until dawn did the fever break.","明け方になって、ようやく熱が下がった。","到了天快亮的时候，烧才退下来。","Đến tận rạng sáng, cơn sốt mới lui."],
   {cam:"woke",fade:1,hour:6.15,i:{at:[-.34,1.24,176,.045],look:"e",face:"smile"},e:{at:[.20,-.42,14,.045],pose:"stand",face:"bright",look:"i"}},
   ["여관 주인",0,"눈을 떴어요, 성녀님! 물을 달래요!","He’s awake, Saint! He’s asking for water!","目を覚ましました、聖女様！お水が欲しいって！","他醒了，圣女大人！说要喝水！","Thằng bé tỉnh rồi, Thánh nữ ơi! Nó đòi uống nước!"],
   // Some while later: she asleep in the first sun, and only then the words.
@@ -266,9 +269,11 @@ export const ACT2=Object.freeze({
   // Out of the day behind them: the chief's "한 사람도 잃지 않았네" (c2-captain) and his own "나는 앞만 봐서" (c2-your-back).
   ["요아힘",0,"압니다. 오늘 한 사람도 안 잃었습니다. 엘레나가 지킨 약속 덕분입니다.","I know. We didn’t lose anyone today. That’s because of the promise you kept.","分かってます。今日は一人も失わなかった。エレナが守ってきた約束のおかげです。","我知道。今天一个人都没少。是托了你守住的那个约定的福。","Tôi biết. Hôm nay không mất một ai. Đó là nhờ lời hứa mà Elena đã giữ."],
   ["요아힘",0,"그러니까 밤에는 방문 앞까지만 바래다 드리겠습니다. 그걸로 됩니다.","So at night I’ll see you as far as your door. That’s enough for me.","だから夜は、部屋の前まで送ります。それで十分です。","所以晚上，我就送你到房门口。这样就够了。","Nên buổi tối, tôi sẽ đưa Elena về tới trước cửa phòng thôi. Thế là đủ rồi."],
-  {cam:"two"},
-  ["엘레나","moon-talk","평생이면요?","And if it’s for the rest of your life?","一生でも、ですか？","要是一辈子都这样呢？","Nếu cả đời đều vậy thì sao?"],
-  ["요아힘","moon-talk","저는 괜찮습니다.","I don’t mind.","俺は大丈夫です。","我没关系。","Tôi không sao cả."],
+  // Until 2026-12-30 a painting. Neither looks at the other as she asks it; he does as he answers.
+  {cam:"both",e:{face:"sad",look:"out"},j:{face:"neutral",look:"out"}},
+  ["엘레나",1,"평생이면요?","And if it’s for the rest of your life?","一生でも、ですか？","要是一辈子都这样呢？","Nếu cả đời đều vậy thì sao?"],
+  {cam:"jsit",j:{face:"warm",look:"e"}},
+  ["요아힘",0,"저는 괜찮습니다.","I don’t mind.","俺は大丈夫です。","我没关系。","Tôi không sao cả."],
   {cam:"esit",e:{face:"warm",look:"j"}},
   ["엘레나",1,"…교대해요.","…Relief.","…交代です。","……换岗。","…Đổi ca."],
   ["요아힘",0,"네?","Pardon?","はい？","嗯？","Dạ?"],
@@ -276,9 +281,11 @@ export const ACT2=Object.freeze({
   {cam:"jsit",j:{face:"tired",look:"down"}},
   ["요아힘",0,"종은… 제가 쳐야…","But the bell… I have to…","鐘は…俺が鳴らさないと…","可是钟……得我来敲……","Còn chuông… tôi phải…"],
   ["엘레나",1,"교대.","Relief.","交代。","换岗。","Đổi ca."],
-  {fade:1,cam:"back2",e:{face:"warm",pose:"sitLean",look:"out",at:[.27,.12,-6]},j:{face:"neutral",pose:"sleep",at:[-.34,-.11,0]}},
+  // He holds out a moment longer, upright, and then his head comes down on her shoulder; past the two of them the moon over the gate (stage-act12.js moonlit, plays/act12-moon.js; the last line is the author's, 2026-12-30).
+  {fade:1,set:"moonlit",cam:"lean",e:{face:"neutral"}},
   ["",0,"그는 한참을 버티다가 결국 내 어깨에 머리를 기댔다. 얼마 지나지 않아 고른 숨소리가 들렸다.","He held out for a long while, but in the end he leaned his head on my shoulder. Before long I could hear his breathing, slow and even.","彼はしばらくこらえていたが、とうとう私の肩に頭を預けた。まもなく、穏やかな寝息が聞こえてきた。","他撑了好一会儿，最后还是把头靠在了我的肩上。没过多久，就传来了均匀的呼吸声。","Anh gắng gượng hồi lâu, rồi cuối cùng cũng tựa đầu lên vai tôi. Chẳng mấy chốc tôi đã nghe tiếng thở đều đều."],
-  ["","palisade-moon","그가 깰까 봐 나는 몸을 움직이지 못했다. 달이 목책 너머로 기울 때까지 그대로 앉아 있었다.","I didn’t dare move, for fear of waking him. I sat just as I was until the moon sank behind the palisade.","彼が起きてしまいそうで、私は身動きができなかった。月が柵の向こうに傾くまで、そのまま座っていた。","怕把他吵醒，我一动也不敢动，就那样坐着，直到月亮斜到木栅的另一边。","Sợ làm anh thức giấc, tôi không dám cử động. Tôi cứ ngồi yên như thế cho đến khi trăng khuất sau hàng rào."],
+  {cam:"moon"},
+  ["",0,"그가 깰까 봐 나는 몸을 움직이지 못하고, 목책 위의 달만 바라보았다.","Afraid of waking him, I kept perfectly still, and only watched the moon above the palisade.","彼が起きてしまいそうで、私は身動きもできず、柵の上の月だけを見つめていた。","怕把他吵醒，我一动也不敢动，只是望着木栅上方的月亮。","Sợ làm anh thức giấc, tôi không dám cử động, chỉ lặng ngắm vầng trăng trên hàng rào."],
  ],
  'c2-ring':[
   {set:"tower",cam:"bell",e:{face:"warm",pose:"ring",look:"j",at:[.215,-.275,215]},j:{pose:"sleepWall",at:[-.46,.42,175]}},

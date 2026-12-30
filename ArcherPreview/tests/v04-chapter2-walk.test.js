@@ -65,7 +65,7 @@ test('the light of the day does not jump before the player’s eyes',async t=>{
 // saw the new map only after that and put the picture away: the first line was read in the dark, the road from above never came.
 test('a scene that opens in the first frame on its map shows its picture first, for as long as it is held',async t=>{
  quiet(t);const restore=useFrameClock();t.after(restore);
- for(const [from,key,set] of [[null,'E21/wagon','ride'],['E32/road','E32/road','watch'],['E32/sleepless','E32/road','watch']]){
+ for(const [from,key,set] of [[null,'E21/wagon','ride'],['E32/road','E32/road','hillRoad'],['E32/sleepless','E32/road','hillRoad']]){
   const g=createChapter2({at:from});if(g.key()!==key)assert.ok(await play(g));assert.equal(g.key(),key);
   const hold=g.content.DIALOGUES[g.step.scene][0].cue.hold;assert.ok(hold>3);let seen=0;
   assert.ok(await g.until(()=>{if(g.director.active&&!g.director.covered)seen++;return g.story.dialogueOpen;}),key);

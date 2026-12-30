@@ -168,7 +168,7 @@ export function createSkyLight({scene,camera,map}){
   // and where that is a shadow map the graphics chip refuses the whole drawing (fences and carts were gone in "지금 게임", 2026-12-30).
   resting:{bind(effect){if(effect._lookFrame!==-1){effect._lookFrame=-1;effect.setFloat4('lkOut',0,0,0,0);}effect.setTexture('lkTile',tile);effect.setTexture('lkShade',white);}},
   // The baked shade of the ground (sky-shade.js): {texture,x,z,size} or null.
-  setShade(map2){shade=map2?.texture??white;u.lkShadeAt.set(map2?.x??0,map2?.z??0,1/(map2?.size??1),map2?1:0);},
+  setShade(map2){shade=map2?.texture??white;u.lkShadeAt.set(map2?.x??0,map2?.z??0,1/(map2?.size??1),map2?map2.alone||1:0);},
   dispose(){if(disposed)return;disposed=true;clearTimeout(turning);low(false);for(const [material,o] of worn)material.onBindObservable.remove(o);worn.clear();tile.dispose();white.dispose();},
  };
 }

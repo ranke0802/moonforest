@@ -6,6 +6,7 @@ import {AIR_CODE,characterAir} from './character-air.js';
 import {AURA_CODE,auraPhase,auraStrength} from './character-aura.js';
 import {INK_FADE,inkScreenFade,inkScreenFadeEnabled} from './character-ink-shaders.js';
 import {fastOn} from './fast-switch.js';
+import {inkStrength} from './ink-tone.js';
 
 const scenes=new WeakMap(),surfacePlugins=new WeakMap(),inkPlugins=new WeakMap();
 // Master switch for every drawn interior line (material ink on the hero,
@@ -129,7 +130,7 @@ export class AuthoredCharacterInk extends MaterialPluginBase{
     buffer.updateFloat('firstPersonNear',firstPersonCoverage(mesh));
     // x: baked thickness in metres, y: least width in CSS px (0: opaque, its own width), z: which way the normals point.
     buffer.updateFloat4('inkHull',INK_FADE.hullMetres,this.fades?INK_FADE.hullFloor*(engine.getHardwareScalingLevel?.()||1):0,mesh.metadata.characterInkNormalSign??-1,0);
-    buffer.updateFloat4('characterInk',style.outlineWidth*(mesh.metadata.characterInkNormalSign??-1),style.outline?1:0,css.width,css.height);
+    buffer.updateFloat4('characterInk',style.outlineWidth*(mesh.metadata.characterInkNormalSign??-1),style.outline?inkStrength():0,css.width,css.height);
   }
   // Blended, but it still writes depth like the opaque hull it replaces, so nothing behind it is drawn over the line.
   fade(){this.fades=true;const m=this._material;m.transparencyMode=Material.MATERIAL_ALPHABLEND;m.forceDepthWrite=true;}
@@ -151,7 +152,7 @@ export class AuthoredCharacterInk extends MaterialPluginBase{
       if (dot(inkDelta,inkDelta) > .000001) gl_Position.xy += normalize(inkDelta)*inkPush*2.0/characterInk.zw*gl_Position.w;
     }
     #endif
-  `};if(type==='fragment')return {CUSTOM_FRAGMENT_DEFINITIONS:'varying float vInkThin;',CUSTOM_FRAGMENT_MAIN_BEGIN:firstPersonCut+'\nif (characterInk.y < .5) discard;',CUSTOM_FRAGMENT_UPDATE_ALPHA:'alpha *= vInkThin;'};return null;}
+  `};if(type==='fragment')return {CUSTOM_FRAGMENT_DEFINITIONS:'varying float vInkThin;',CUSTOM_FRAGMENT_MAIN_BEGIN:firstPersonCut+'\nif (characterInk.y < .004) discard;',CUSTOM_FRAGMENT_UPDATE_ALPHA:'alpha *= vInkThin*characterInk.y;'};return null;}
 }
 export function applyCharacterSurfaceStyle(asset,group){
   for(const mesh of asset.meshes){

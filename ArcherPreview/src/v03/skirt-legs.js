@@ -39,6 +39,8 @@ export const AFLOAT=Object.freeze({sink:.012,most:1.22,trail:.055,trailMost:.24,
 export const PERCH=Object.freeze([null,null,[.42,.85,1.42],[.22,.12,.12],[.20,.04,.04],[.22,.12,.12],[.40,.82,1.36],null]);
 // A body with a skirt measured on itself (the new Rika, rika-new/body.js) says so while it is made: skirt(nodes) => its measures or null; noRoom(nodes): its arms keep clear by themselves (arm-room.js).
 export const OWN={skirt:null,noRoom:null};
+// How many numbers wrap() is told for each strip.
+export const LAID=11;
 const N=8,clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 const hipsTurn=new Quaternion(),frame=new Quaternion(),inverse=new Quaternion(),parent=new Quaternion(),lean=new Quaternion(),mix=new Quaternion();
 const up=new Vector3(),want=new Vector3(),axis=new Vector3(),centre=new Vector3(),point=new Vector3(),before=new Vector3(),along=new Vector3(),under=new Vector3();
@@ -78,7 +80,7 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
  // still: nothing stirs (she is getting on or off, and the cloth is worked out by itself: skirt-fall.js).
  function perch(weight=0){perched=spec.stiff?0:clamp(weight,0,1);}
  // Laid round her legs by somebody who knows better (party/elena-roll.js: she goes head over heels, and no cloth hangs as it hangs on whoever stands). weight 0..1; rows: for each strip the turn of its upper
- // joint on the hips and of the lower one on that (x, y, z, w), and how long each is drawn. Nothing is kept of it but this frame's; the strips go on being worked out under it, and it hands them back.
+ // joint on the hips and of the lower one on that (x, y, z, w), how long each is drawn, and how thick its lower pleats are (drawn long, they would else grow inward as much). Nothing is kept of it but this frame's; the strips go on being worked out under it, and it hands them back.
  function wrap(weight=0,rows=null){wrapped=spec.stiff||!rows?0:clamp(weight,0,1);laid=wrapped?rows:null;}
  // How far the horse's croup stands over where it does at rest (metres; skirt-drop.js).
  function heave(up=0){croup=clamp((up-STIR.croupFrom)*STIR.croup,0,STIR.croupMost);}
@@ -160,8 +162,8 @@ export function createSkirtLegs(nodes,root,{spec=null}={}){
    Quaternion.InverseToRef(hips.absoluteRotationQuaternion,parent);Quaternion.RotationAxisToRef(axis,x,lean);parent.multiplyToRef(frame,mix);mix.multiplyToRef(lean,s.a.rotationQuaternion);s.a.rotationQuaternion.normalize();
    // the second joint against the first, both about the same line
    Quaternion.RotationAxisToRef(axis,y-x,s.b.rotationQuaternion);
-   if(wrapped){const k=i*10;mix.copyFromFloats(laid[k],laid[k+1],laid[k+2],laid[k+3]);Quaternion.SlerpToRef(s.a.rotationQuaternion,mix,wrapped,s.a.rotationQuaternion);mix.copyFromFloats(laid[k+4],laid[k+5],laid[k+6],laid[k+7]);Quaternion.SlerpToRef(s.b.rotationQuaternion,mix,wrapped,s.b.rotationQuaternion);
-    s.a.scaling.setAll(1+(laid[k+8]-1)*wrapped);s.b.scaling.setAll(1+(laid[k+9]-1)*wrapped);round=true;}
+   if(wrapped){const k=i*LAID;mix.copyFromFloats(laid[k],laid[k+1],laid[k+2],laid[k+3]);Quaternion.SlerpToRef(s.a.rotationQuaternion,mix,wrapped,s.a.rotationQuaternion);mix.copyFromFloats(laid[k+4],laid[k+5],laid[k+6],laid[k+7]);Quaternion.SlerpToRef(s.b.rotationQuaternion,mix,wrapped,s.b.rotationQuaternion);
+    s.a.scaling.setAll(1+(laid[k+8]-1)*wrapped);const long=1+(laid[k+9]-1)*wrapped,thick=1+(laid[k+10]-1)*wrapped;s.b.scaling.copyFromFloats(thick,long,thick);round=true;}
    else if(round){s.a.scaling.setAll(1);s.b.scaling.setAll(1);}
    s.a.markAsDirty();s.b.markAsDirty();
   }

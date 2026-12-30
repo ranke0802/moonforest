@@ -119,15 +119,15 @@ vec3 lgShown;
  // --- what feet have pressed in (L4: trace-glsl.js). Turf keeps no print, its blades lie down there (lgBlade)
  vec4 trod=lkTraceOf(lgP.xz);vec3 trodHow=lkTraceMore;float gives=smoothstep(.12,.55,bare);
  // --- the stream, its bank and the puddles of the last rain: they stand in the ruts first, then in deep prints; a wet sole leaves its own mark
- vec4 lgW=waterSite(lgP,clamp(rut*.85+hoof.z*.3+trod.x*gives*(.25+.75*trodHow.y),0.,1.));lgW.y=max(lgW.y,trodHow.x*.85*gives*step(lgW.x,0.));
+ vec4 lgW=waterSite(lgP,clamp(rut*.85+hoof.z*.3+trod.x*gives*(.25+.75*trodHow.y)*(1.-min(1.,lkSnow.x*12.)),0.,1.));lgW.y=max(lgW.y,trodHow.x*.85*gives*step(lgW.x,0.));
  // --- snow: how high it lies over what it has fallen on. It fills the hollows first; later wheels and feet have worn it thin; none lies on water. Where it lies thick nothing below it is painted at all
- float lay=-9.,deep=smoothstep(.12,.45,lkSnow.x),roof=1.,hang=0.,here=0.;
+ float lay=-9.,deep=smoothstep(.12,.45,lkSnow.x),roof=1.,hang=0.,here=0.,sole=0.,tone=1.,few=1.;
  if(lkSnow.x>0.){roof=lkSnowSky(lgP);hang=smoothstep(.10,.21,steep);float ledge=.5;
   // on a steep side it lies in long slanting tongues and on ledges, and the bare rock comes out in few wide pieces along the layers: one slow noise drawn out sideways, seen from the two upright sides of the world
   if(hang>.0){vec2 k=lgN.xz*lgN.xz;ledge=mix(textureGrad(lgNoise,lgP.xy*vec2(.034,.21),dFdx(lgP.xy)*vec2(.034,.21),dFdy(lgP.xy)*vec2(.034,.21)).x,textureGrad(lgNoise,lgP.zy*vec2(.034,.21)+.4,dFdx(lgP.zy)*vec2(.034,.21),dFdy(lgP.zy)*vec2(.034,.21)).x,k.x/(k.x+k.y+.00001));}
   lay=lgSnowHigh(lgDrift(nA,nB,nC)*(1.-.6*hang),roof,foot,steep+((nC.x-.5)*.22+(nB.y-.5)*.16)*(1.-hang)+(ledge-.5)*.72*hang*lgOn.x)-min(rut,1.)*mix(-.22,.70,deep)-deep*bare*(1.-cart)*(.08+.62*smoothstep(1.15,.20,l+(nB.x-.5)*1.3+(nC.x-.5)*.35))-1.5*lgW.z*smoothstep(.25,.70,bare)*(1.-.5*lkSnow.z)-3.*smoothstep(-.07,.0,lgW.x);lgW.y=max(lgW.y,.42*deep*bare*smoothstep(1.3,.9,lkSnow.x));
   // (L4) for a step counts what lies HERE, not how much has fallen: in a dusting, or on a road worn thin in the deepest winter, a sole goes down to the ground, which shows dark and wet, and what lay there stands round it as a rim; where feet have worn the way bare, the shoe leaves the snow it carries at the edge of the print
-  here=lkSnow.y*clamp(lay*1.4+.42,0.,1.15);float sole=lkTraceBare(here)*smoothstep(.07,.26,trod.x);lay=mix(max(lay+trod.y*.30,min(.16,trod.y*2.6*gives-.80)-.62*smoothstep(.58,.42,nC.y*.6+nC.x*.4)-2.*max(0.,.6-deep)),min(lay,-.34),sole);lgW.y=max(lgW.y,(.66+.24*deep*bare)*sole);}
+  here=lkSnow.y*clamp(lay*1.4+.42,0.,1.15);sole=lkTraceBare(here)*smoothstep(.05,.40,trod.x);few=1.-smoothstep(.003,.012,here);lay=mix(max(lay+trod.y*.30,min(.16,trod.y*2.6*gives-.80)-.62*smoothstep(.58,.42,nC.y*.6+nC.x*.4)-2.*max(0.,.6-deep)),min(lay,-.075-.33*few+.30*(.62-trod.x)-.24*(nC.w-.5)+(.74-.34*few)*lkTraceGrain),sole);float k0=max(lgW.y,lgW.z);lgW.y=max(lgW.y,.50*sole);tone=mix(1.,(.88-.30*few+.40*lkTraceGrain)*(1.-.44*k0)/(1.-.44*max(lgW.y,lgW.z)),sole);}
  bool open_=lay<.46;
  // --- the painted grounds, only those that lie here
  vec2 dx=dFdx(xz)*.82,dy=dFdy(xz)*.82;vec4 tf=vec4(.47,.42,.5,.5),er=vec4(.54,.25,.5,.5);float detail=1.-smoothstep(46.,80.,lgD);
@@ -140,7 +140,7 @@ vec3 lgShown;
  float lush=lgLush(nA.x,nB.y,nC.x),w=lgEarth(bare,(er.x-.54)*.30-(tf.x-.47)*.50);
  vec2 mass=lgMass(tf.x,nA.x,nB.x,nB.y,worn,crown,damp);
  vec3 turf=lgRow5(${ROWS.turf[0]},mass.x+LG_WARM)*mass.y,soil=mix(lgRow4(${ROWS.soil[0]},er.y*2.05+(nA.y-.5)*.55+(nB.x-.5)*.35-rut*.40-hoof.z*.18),lgRow3(${ROWS.stone[0]},fract(rank*37.)),stone)*mix(.76+.46*er.x,.62+.62*er.x,stone);
- soil*=1.-.11*min(rut,1.)*(1.-stone)-.10*hoof.z+.05*berm-trod.x*mix(.15,.32,trodHow.y)*(1.-stone*.8)+trod.y*mix(.26,.10,trodHow.y)*(1.-stone);turf*=mix(1.,lgUnder(lgD,bare,lush),lgOn.w)*(1.-.22*trodHow.z*(1.-gives));
+ soil*=1.-.11*min(rut,1.)*(1.-stone)-.10*hoof.z+.05*berm-trod.x*(1.-sole)*mix(.15,.32,trodHow.y)*(1.-stone*.8)+trod.y*mix(.26,.10,trodHow.y)*(1.-stone);turf*=mix(1.,lgUnder(lgD,bare,lush),lgOn.w*(1.-sole*(1.-few)))*(1.-.22*trodHow.z*(1.-gives)*(1.-sole));
  vec3 alb=mix(turf,soil,w);vec2 s=(mix(tf.zw,er.zw,w)*2.-1.)*mix(.35,1.,near)*mix(1.,mix(.62,1.25,stone),w);
  s+=(nB.zw*2.-1.)*mix(.15*(1.-.8*still),.10,w)+(nC.zw*2.-1.)*.13*near*w;s+=(lean+hoof.xy)*(1.-stone*.6)*mix(.35,1.,w)+trod.zw*mix(1.40,1.55,trodHow.y)*(1.-stone*.75)*gives;
  float smoothness=.10*stone;
@@ -165,11 +165,11 @@ vec3 lgShown;
  }
  // --- light in bands that follow the relief: the sun past everything that stands there (live: the game's own shadow map near by), the sky from above
  float live=1.;if(lgSun.w>.5&&numLights>0.)live=clamp(1.-numLights*(1.-aggShadow),0.,1.);
- float sun_=lkSunOnGround(lgP,live);s=lgBack(s)*lgOn.y;vec3 N=normalize(vec3(lgN.x+s.x,lgN.y,lgN.z+s.y));float band=lgBands(dot(N,lkToward.xyz)-lkToward.y+.785,.030+lgD*.0014)*sun_;
+ float sun_=lkSunOnGround(lgP,live);s=lgBack(s)*lgOn.y;vec3 N=normalize(vec3(lgN.x+s.x,lgN.y,lgN.z+s.y));float band=lgBands(dot(N,lkToward.xyz)-lkToward.y+.785,.030+lgD*.0014)*sun_*(1.-.52*lkTraceShade*sole);
  // --- shade where things meet the ground, under crowns, in the ruts: all of it together takes no more than half of the sky, and at a foot it fades out over half a metre (in the rain a bush stood in a black hole)
- float shut=lgOn.w*(1.-max(.47,(1.-.42*(1.-smoothstep(.0,.48,foot)))*(1.-.20*exp(-foot*2.1))*(1.-.15*crown)*(1.-.10*min(rut,1.))));
+ float shut=lgOn.w*(1.-max(.47,(1.-.42*(1.-smoothstep(.0,.48,foot)))*(1.-.20*exp(-foot*2.1))*(1.-.15*crown)*(1.-.10*min(rut,1.))));shut+=(1.-shut)*.16*lkTraceShade*sole;
  // --- wet: darker, fuller; the smooth and wet give one crisp glint
- float wet=max(lgW.y,smoothstep(.55,.95,damp+(nB.y-.5)*.3)*.35);float grass=1.-w;vec3 stuff=lkLinear(alb)*mix(1.,.86,smoothstep(.55,.95,damp)*(1.-lgW.y))*mix(1.,LG_TONE,grass)*lgRain(grass);waterAlbedo(stuff,lgP,lgW);stuff=lgNight(stuff);
+ float wet=max(lgW.y,smoothstep(.55,.95,damp+(nB.y-.5)*.3)*.35);float grass=1.-w;vec3 stuff=lkLinear(alb)*tone*mix(1.,.86,smoothstep(.55,.95,damp)*(1.-lgW.y))*mix(1.,LG_TONE,grass)*lgRain(grass);waterAlbedo(stuff,lgP,lgW);stuff=lgNight(stuff);
  vec3 c=stuff*(lkSun.rgb*band*(1.-shut*.62)+lkSky(N)*(1.-shut));
  vec3 H=normalize(lgV+lkToward.xyz);float shine=(smoothness+wet*w*.8)*lgOn.z,spec=smoothstep(.0,.012,dot(N,H)-mix(1.02,.958,min(shine,1.)))*sun_;
  c+=lkSun.rgb*.42*spec*min(1.,shine*1.6);if(grass>.01)c+=stuff*lkSun.rgb*lgThrough(lgV,${f(MEADOW.through)})*(sun_*grass);
@@ -187,7 +187,7 @@ vec3 lgShown;
    // a step is a hole one looks into (L4): how deep the place one really sees lies, whether the sun gets down there, how much of the sky; a little wall thrown up beside it
    vec2 down;vec4 pit=lkTraceDeep(lgP.xz,lgV,here,down);float in_=step(.0005,pit.x);vec3 n_=normalize(vec3(lgN.x+down.x*lgOn.y,lgN.y,lgN.z+down.y*lgOn.y));
    float dirt=max(cart,bare*.8)*smoothstep(.42,-.05,on)*smoothstep(.35,.62,er.x*.5+nC.y*.5)*deep,lit=dot(n_,lkToward.xyz)-lkToward.y+(rise*(1.5+4.*rim)*(1.-in_)+dot(lgBack(lean*.55+hoof.xy*.30),T))*lgOn.y*length(lkToward.xz)+.10*pit.w;
-   vec3 white=lkSnowLight(n_,lit,rim*(1.-in_),sun_*pit.y,mix(.62,1.,roof)*(1.-shut*.40)*pit.z)*mix(vec3(1.),vec3(.70,.86,1.),min(1.,pit.x*7.)*(1.-.80*pit.y))*mix(vec3(1.),vec3(.70,.60,.50),dirt*.75);
+   vec3 white=lkSnowLight(n_,lit,rim*(1.-in_),sun_*pit.y,mix(.62,1.,roof)*(1.-shut*.40)*pit.z)*mix(vec3(1.),vec3(.64,.82,1.),min(1.,pit.x*14.)*(1.-.40*pit.y))*mix(vec3(1.),vec3(.70,.60,.50),dirt*.75)*mix(vec3(1.),vec3(.70,.69,.67)*(1.-.30*lkTraceShade),min(1.,sole*2.5));
    // light goes into it and comes out again: its thin border glows against the sun. And within three steps of the eye single flakes flash, others with every step
    float back=max(0.,-dot(lgV,lkToward.xyz));white+=LK_SNOW*lkSun.rgb*(rim*back*back*.40*sun_*lgSite.w);
    if(lgD<3.8&&lgOn.z>0.){vec2 g=xz*180.,id=floor(g),h=lgHash(id),r=fract(g)-.5;float flash=fract(h.x*17.3+dot(lgV.xz,vec2(h.y*31.,h.x*27.)));white+=lkSun.rgb*(1.5*sun_*lgOn.z*step(.93,h.y)*smoothstep(.90,.98,flash)*(1.-smoothstep(.12,.46,length(r)))*(1.-smoothstep(2.4,3.8,lgD)));}
