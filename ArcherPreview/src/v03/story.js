@@ -277,7 +277,7 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
  // What stands there and is no part of the map's paths: the horse, and the wagon behind it. Two boxes, written again each time.
  const upright={x:0,z:0,yaw:0,wide:.95,back:2.1,ahead:2.1},solidRows=[],solids=()=>{const horse=horseThere();solidRows.length=0;if(!horse)return null;const yaw=horse.yaw;upright.x=horse.x-Math.sin(yaw)*3.55;upright.z=horse.z-Math.cos(yaw)*3.55;upright.yaw=yaw;solidRows.push(horse,upright);return solidRows;};
  const withHer=()=>{const id=told?.party?.companion?told.party.ally?.id:null;return id?{id,name:PLAYED[id],height:told.party.body?.(id)?.height??1.7}:null;};
- const shots=createTalkShots({api,people:bystanders,solid:solids,heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??RIKA_FACE,heroTop:()=>told?.party?.body?.(told.party.active)?.height??1.7,
+ const shots=createTalkShots({api,people:bystanders,solid:solids,heroName:()=>PLAYED[told?.party?.active]??'나',heroHeight:()=>told?.party?.body?.(told.party.active)?.height??api.getPlayer?.()?.metadata?.rikaNew?.face??RIKA_FACE,heroTop:()=>told?.party?.body?.(told.party.active)?.height??1.7,
   third:withHer,veil:(one,on)=>one.member?.visual.veil?.(on),stand:spot=>told?.party?.beside?.(spot)??false});
  // The cast of castMap, settled when every member's model is on stage (cast-models.js).
  const leaves=createSeasonTint();
@@ -1635,11 +1635,11 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   let face=faces.get(root);
   if(face===undefined){
    const nodes=root.getDescendants?.(false)??[];
-   face=nodes.find(node=>node.name==='headfront')??nodes.find(node=>node.name==='mixamorig:Head'||node.name.endsWith(':Head'))??null;faces.set(root,face);
+   face=root.metadata?.rikaNew?.joint('Head')??nodes.find(node=>node.name==='headfront')??nodes.find(node=>node.name==='mixamorig:Head'||node.name.endsWith(':Head'))??null;faces.set(root,face);
   }
   if(face&&!face.isDisposed?.()){face.computeWorldMatrix(true);facePoint.copyFrom(face.getAbsolutePosition());}
   else{const at=root.position;facePoint.set(at.x,heightAt(at.x,at.z)+1.05,at.z);}
-  facePoint.y+=lift;
+  facePoint.y+=root.metadata?.rikaNew?lift+.07:lift;
   const eye=camera.globalPosition,look=camera.target;
   if((facePoint.x-eye.x)*(look.x-eye.x)+(facePoint.y-eye.y)*(look.y-eye.y)+(facePoint.z-eye.z)*(look.z-eye.z)<=0)return;
   Vector3.TransformCoordinatesToRef(facePoint,bscene.getTransformMatrix(),faceScreen);
@@ -1910,7 +1910,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   const root=api.getPlayer?.(),bscene=api.world?.scene;if(!root||!bscene)return;
   let pose=sitPoses.get(root);if(!pose){try{pose=createSitPose(root);}catch(error){console.warn('[MoonForest 0.4] sit pose skipped',error);return;}sitPoses.set(root,pose);}
   hideArms(root,true);
-  scene.sleepWeight=1;scene.doze=1;scene.hipsAbove=0;scene.sleepObserver=bscene.onBeforeRenderObservable.add(()=>{if(scene.active&&scene.sleeping){pose.apply(scene.sleepWeight,scene.doze);scene.hipsAbove=pose.hipsAbove();}});scene.sleepScene=bscene;scene.sleepRoot=root;
+  scene.sleepWeight=1;scene.doze=1;scene.hipsAbove=0;scene.sleepObserver=bscene.onBeforeRenderObservable.add(()=>{if(scene.active&&scene.sleeping){pose.apply(scene.sleepWeight,scene.doze);scene.hipsAbove=pose.hipsAbove();root.metadata?.rikaNew?.told('sit',scene.sleepWeight,scene.doze);}});scene.sleepScene=bscene;scene.sleepRoot=root;
  }
  function stopSleepPose(){if(scene.sleepObserver){scene.sleepScene?.onBeforeRenderObservable.remove(scene.sleepObserver);}scene.sleepObserver=null;scene.sleepScene=null;if(scene.sleepRoot){hideArms(scene.sleepRoot,false);scene.sleepRoot=null;}}
  // Where he sits: near the back of the bed, facing the bench (the wagon's front).
@@ -2199,7 +2199,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  function heroLids(){
   const model=content.PARTY?null:api.playerModel?.()??null;if((lids.of?.deref()??null)===model)return null;
   lids.made?.dispose();lids.made=null;lids.of=model?new WeakRef(model):null;if(!model?.meshes||!api.world?.scene)return null;
-  return createHeroBlink({scene:api.world.scene,model}).then(made=>{if(disposed||lids.of?.deref()!==model)made?.dispose();else lids.made=made;});
+  return createHeroBlink({scene:api.world.scene,model}).then(made=>{if(disposed||lids.of?.deref()!==model)made?.dispose();else{lids.made=made;/* rika-new/face.js */made?.moods?.(content.DIALOGUES);}});
  }
  function dropLids(){lids.made?.dispose();lids.made=null;lids.of=null;}
  function blinkHero(dt){
@@ -2214,7 +2214,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   const seconds=text?speakingMs(text)/1000:0;one?.visual.speak(seconds,mood,text);told?.party?.speak?.(who,seconds,text);
   // The saint of the cave has a face of her own in 0.4 (fallen-boss.js).
   const foes=api.battle?.encounters;if(foes)for(let i=0;i<foes.length;i++)foes[i].life?.speak(who==='엘레나'&&!one?seconds:0);
-  lids.made?.speak(who==='나'?seconds:0,text);
+  lids.made?.speak(who==='나'?seconds:0,text,who==='나'?mood:null);
  }
  function sayOver(member,text,seconds=2.4,float=false,mood=null){if(!float)member.visual?.speak?.(Math.min(seconds,speakingMs(text)/1000),mood,text);bubble.member=member;bubble.left=seconds;bubble.placed=false;hud.setBubble(text,{float,who:nameOver(member)});}
  // A line of a cut that goes on by itself, under its picture (elena-fight.js). null: it is over.

@@ -2,12 +2,13 @@
 // a swinging hand went through both. Where hand or forearm would stand in the skirt (skirt-legs.js inside), the whole arm is turned out at the shoulder by
 // just so much, and comes back softly. A pose that stays (a clip held still) is not turned twice: the arm is put back before it is looked at again.
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector.js';
+import {OWN} from './skirt-legs.js';
 
 // Metres on a body 1.65 high: air between hand and cloth, and round the forearm in its sleeve. sleeve: how much sooner it meets a bag. most: radians; ease: 1/s, how softly it comes back.
 export const ROOM=Object.freeze({hand:.046,wrist:.050,fore:.066,sleeve:.056,most:.62,ease:9,turns:3});
 const shoulder=new Vector3(),away=new Vector3(),out=new Vector3(),arm=new Vector3(),axis=new Vector3(),spot=new Vector3(),turn=new Quaternion(),whole=new Quaternion(),inverse=new Quaternion(),mix=new Quaternion();
 export function createArmRoom(nodes,root,skirt,{spec=ROOM}={}){
- if(!skirt?.inside)return null;const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node])),sides=[];
+ if(!skirt?.inside||OWN.noRoom?.(nodes))return null;const named=new Map(nodes.map(node=>[node.name.replace('mixamorig:',''),node])),sides=[];
  for(const [s,l] of [['Left','L'],['Right','R']]){const up=named.get(s+'Arm'),fore=named.get(s+'ForeArm'),hand=named.get(s+'Hand');if(!up||!fore||!hand)continue;
   up.rotationQuaternion??=up.rotation.toQuaternion();const line=[];for(let k=hand;k?.computeWorldMatrix;k=k.parent)line.unshift(k);
   sides.push({up,fore,hand,tip:named.get('hand_f2'+l)??null,line,base:new Quaternion(),wrote:new Quaternion(),set:false,angle:0,axis:new Vector3(0,0,1),points:Array.from({length:5},()=>new Vector3())});}

@@ -116,7 +116,7 @@ export async function prepareStartupResources(world,playerUrl,onProgress,onStrea
   // Her own files may be on the line already (beginPlayerFiles): then this download is the map's alone, and both are its end.
   const placing=options?.onPlan&&options.placedFiles?options.placedFiles().catch(()=>[]):null;
   const [player,village,ground,sky,environment,ktx,meshopt,resident]=await lifetime.run(()=>Promise.all([
-    read(playerName),prepareVillageStart(world,{lifetime,timeoutMs,timers}).then(value=>{context.prepared=value;return value;}),oldGround(world,read),read('sky'),read('environment'),read('ktx2-decoder'),read('meshopt-decoder'),world.cave?read('elena'):null,world.cave?prepareCaveCameraField():null]));check();lifetime.finishDeadline();
+    read(playerName).then(own=>options?.player?.(own)??own),prepareVillageStart(world,{lifetime,timeoutMs,timers}).then(value=>{context.prepared=value;return value;}),oldGround(world,read),read('sky'),read('environment'),read('ktx2-decoder'),read('meshopt-decoder'),world.cave?read('elena'):null,world.cave?prepareCaveCameraField():null]));check();lifetime.finishDeadline();
   // Configure the same decoder the GLTF loader uses before choosing which colour to
   // cache. The manifest is already in this document's cache. Workers are still lazy.
   if(world.gameplayV03){
@@ -162,12 +162,12 @@ async function placedOf(placing,sizes,{lifetime,check,timers}){
  * nothing was fetched. More than half of all bytes of a first visit are hers. url: her list. The first plan leaves them out and waits for them
  * here; it takes them back when this has failed. → {url, known (which files), job (all in the store), last (bytes), failed, cancel()}
  */
-export function beginPlayerFiles(url,{edition='moonforest-0.4',read=name=>readMapManifest(new URL(name+'.json',new URL('./',url))),create=(sizes,base,options)=>new ResourceDownloads(sizes,base,options)}={}){
+export function beginPlayerFiles(url,{edition='moonforest-0.4',player:only=null,read=name=>readMapManifest(new URL(name+'.json',new URL('./',url))),create=(sizes,base,options)=>new ResourceDownloads(sizes,base,options)}={}){
   const name=url.pathname.split('/').at(-1).replace('.json',''),hers={url,files:0,last:null,onProgress:null,failed:false,settled:false};let downloads=null,stopped=false,know;
   hers.known=new Promise(resolve=>{know=resolve;});
   hers.job=(async()=>{
     const index=await read('resource-index');if(index?.revision)setManifestCacheRevision(index.revision);
-    const player=await read(name);if(stopped)throw mapLoadAbortError();
+    const player=await read(name).then(own=>only?.(own)??own);if(stopped)throw mapLoadAbortError();
     const sizes=startupFileSizes(index.files,{edition:true,mobile:true,usesPlayer2k:name===PLAYER_2K_KTX2});
     downloads=create(sizes,new URL('./',url),{index,adaptiveCacheKeys:true,probeConcurrency:8,verifiedTtlMs:seenFor({gameplayV03:true,edition}),concurrency:2,packConcurrency:1});
     hers.files=new Set(player.resources).size;know();

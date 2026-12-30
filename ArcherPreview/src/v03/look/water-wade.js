@@ -72,7 +72,7 @@ export function createWading({scene=null,map,find,now,options}){
   // A phone that saves its shadows has nobody in that list: then everybody in the scene is asked.
   if(!any&&scene)cast=scene.meshes;
   for(let i=0;i<cast.length;i++){
-   const m=cast[i],s=m?.skeleton;if(!s||m.isDisposed()||!m.isEnabled()||m.metadata?.moonforestOutline)continue;const w=m.worldMatrixFromCache.m;if(!find.close(w[12],w[14]))continue;
+   const m=cast[i],s=m?.skeleton;if(!s||m.isDisposed()||!m.isEnabled()||m.metadata?.moonforestOutline||m.metadata?.wornUnder)continue;const w=m.worldMatrixFromCache.m;if(!find.close(w[12],w[14]))continue;
    let b=bodies.get(s);if(b===undefined){b=s._transformMatrices?feetOf(s,m.worldMatrixFromCache):undefined;if(b===undefined)continue;bodies.set(s,b);}
    if(!b||b.seen===round)continue;b.seen=round;b.mesh=m;b.bones=s;near.push(b);
   }

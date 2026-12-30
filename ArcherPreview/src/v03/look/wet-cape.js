@@ -27,10 +27,10 @@ const ahead=(text,what)=>{const i=text.indexOf('void main()');if(i<0)throw new E
 const KINDS={
  // black cloth and its lining. vP: the place in the world; vM: metres from the cloth's edge, metres along it
  'rika-fur-cape':(vs,fs)=>[vs,put(ahead(fs,HERE),'gl_FragColor=',`{float wetC=wetHere(vP.y,-.20*(1.-smoothstep(.006,.05,vM.x)),.016*sin(vM.y*29.)+.010*sin(vM.y*71.+2.));c=mix(vec3(dot(c,vec3(.30,.59,.11))),c,1.+.10*wetC)*(1.-.30*wetC);}`)],
- // light fur. mark: place along the edge, how far out (0 root .. 1 tip), 0 the rim of a tuft .. 1 its ridge, a lot of its own
+ // light fur. mark: place along the ring, how far out (0 root .. 1 tip), across the lock (-1 .. 1), a lot of its own. Its place is reckoned before the matrix: there the tips sink
  'rika-cape-fur':(vs,fs)=>[
-  put(ahead(vs.replace('varying vec3 vA;','varying vec3 vA;varying float vWet;'),HERE),'gl_Position=','vWet=wetHere((world*vec4(p,1.)).y,0.,0.);p.y-=.011*vWet*mark.y*mark.y;'),
-  put(fs.replace('varying vec3 vA;','varying vec3 vA;varying float vWet;'),'gl_FragColor=','c=mix(c,LINE,.42*vWet*(1.-smoothstep(.10,.42,vA.y))*smoothstep(.12,.45,t));c*=1.-vWet*(.17+.15*vA.z);')],
+  put(ahead(vs.replace('varying vec3 vA;','varying vec3 vA;varying float vWet;'),HERE),'vec4 w=world*vec4(p,1.);','vWet=wetHere((world*vec4(p,1.)).y,0.,0.);p.y-=.011*vWet*mark.y*mark.y;'),
+  put(fs.replace('varying vec3 vA;','varying vec3 vA;varying float vWet;'),'gl_FragColor=','col=mix(col,LINE,.42*vWet*(1.-smoothstep(.10,.42,1.-abs(q)))*smoothstep(.12,.45,t));col*=1.-vWet*(.17+.15*fract(lot*5.3));')],
 };
 export const WET_CAPE=Object.freeze({
  uniforms:Object.freeze(['wet','wetOn']),

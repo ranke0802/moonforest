@@ -223,6 +223,8 @@ export default {
   'talk.doppelganger.master':'Master',
   'settings.swordsmanship':'Longsword guards',
   'settings.swordsmanshipNote':'On by default. With no shield worn, hold the attack button and drag to take one of eight guards. Turned off, the button only swings.',
+  'settings.rikaLook':"Rika's look (development)",'settings.rikaLookOld':'Former look','settings.rikaLookNew':'New look','settings.rikaLookNote':'The new look is still being worked on. A change applies the next time you open the game.','settings.rikaLookNext':'Your change applies the next time you open the game.',
+  'char.cloak':'Cape','char.cloak.none':'None','char.cloak.purple':'Old cape','char.cloak.fur':'New cape',
   'settings.playerTexture':'Character textures','settings.playerTexture2k':'2K (default)','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K (not supported here)','settings.playerTextureNote':'4K is sharper but a bigger download. A change applies the next time you open the game.','settings.playerTextureNext':'Your change applies the next time you open the game.','settings.playerTextureNote4kOff':'This device can’t use 4K textures, so 2K is used.',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K (default)',
   'settings.timeOfDay':'Time of day','settings.timeAuto':'Auto (day-night cycle)','settings.timeMorning':'Clear morning','settings.timeSunset':'Golden sunset','settings.timeMoonlit':'Blue moonlight',

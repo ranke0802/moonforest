@@ -151,7 +151,9 @@ export const auraFill=strength=>Math.min(.45,.28*strength);
 export function auraSourceMeshes(root){
   const list=[];
   if(!root||root.isDisposed?.())return list;
-  for(const mesh of root.getChildMeshes(false)){
+  // (the new Rika over her: her own skins, and of the old one what is no skin: rika-new/stage.js)
+  const worn=root.metadata?.rikaNew?.skins;
+  for(const mesh of worn?[...root.getChildMeshes(false).filter(mesh=>!mesh.skeleton),...worn]:root.getChildMeshes(false)){
     if(mesh.name.startsWith(AURA_NAME_PREFIX)||mesh.metadata?.moonforestOutline||mesh.metadata?.moonforestStarfallAura)continue;
     if(!mesh.material||SKIPPED.test(mesh.name)||SKIPPED.test(mesh.material.name??''))continue;
     if((mesh.getTotalVertices?.()??0)<MIN_VERTICES||!mesh.isVerticesDataPresent(VertexBuffer.NormalKind))continue;

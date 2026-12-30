@@ -195,6 +195,8 @@ export function createPlayerGaze({actor,nodes=null,forwardYaw=()=>0,freshOnce=FR
  return {
   get ready(){return joints.length>0;},
   get active(){return applied;},
+  // Where she looks (the eyes of whom she talks with, a point of the world); null: at nobody.
+  get target(){return hasTarget&&weight>0?targetPoint:null;},
   setTarget,
   restore,
   apply,

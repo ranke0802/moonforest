@@ -657,7 +657,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   const from=fall.shot===name?fall.shotAt:(fall.shotAt=fall.clock),changed=fall.shot!==name,gentle=fall.end.gentle;fall.shot=name;
   // The picture of her face is hers alone: whoever kneels behind her would be a pair of legs in it.
   if(changed&&fall.downTo>0&&(phase==='elena-fall'||phase==='elena-vivian'))stand(name==='FACE'?FAREWELL.rika.first:FAREWELL.rika.knee,at.x-.52,at.z);
-  const v=farewellView(fall.view,name,fall.clock-from,floor,gentle),f=cut.focus;f.x=v.x;f.y=v.y;f.z=v.z;if(changed)f.snap=true;
+  const v=farewellView(fall.view,name,fall.clock-from,floor,gentle,!!player?.metadata?.rikaNew),f=cut.focus;f.x=v.x;f.y=v.y;f.z=v.z;if(changed)f.snap=true;
   camera.alpha=v.alpha;camera.beta=v.beta;camera.radius=Math.min(v.radius,room(f,v.alpha,v.beta,v.radius,LENS));camera.inertialAlphaOffset=camera.inertialBetaOffset=camera.inertialRadiusOffset=0;if(cut.fov!==null)camera.fov=v.fov;
  }
  function prepareVivian(made){
@@ -686,7 +686,7 @@ export function createElenaFight({api,doc=globalThis.document,line,say,t=key=>ke
   // Vivian's arms first: who lies in them goes up and down with them.
   if(fall.hold>0)fall.arms?.apply(fall.hold);
   if(fall.pose&&cut.held?.storyHold)fall.pose.apply(fall.reach,fall.plea,cut.time,fall.lieX,fall.floor,fall.lieZ,fall.hang,fall.lift+(fall.into>0&&fall.arms?fall.into*fall.arms.sway:0));
-  const hero=player?.position;if(fall.rika&&hero)fall.rika.apply(ease(fall.down),ease(fall.press),fall.bar,hero.y);
+  const hero=player?.position;if(fall.rika&&hero){fall.rika.apply(ease(fall.down),ease(fall.press),fall.bar,hero.y);player.metadata?.rikaNew?.told('fall',ease(fall.down),ease(fall.press),fall.bar,hero.y);}
  };
  const layGown=()=>fall.gown?.lay(fall.hang),layHood=()=>{if(cut.held?.storyHold)fall.hood?.lay(fall.hang);};
  function unpose(){

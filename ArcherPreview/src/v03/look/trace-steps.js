@@ -27,7 +27,7 @@ export function createWalkers({scene=null,map,height,focus,reach=27,tread,settle
  function look(){
   round++;near.length=0;const at=focus();if(!at)return;let cast=map.shadows?.getShadowMap?.()?.renderList??NOBODY,any=false;for(let i=0;i<cast.length&&!any;i++)any=!!cast[i]?.skeleton;if(!any&&scene)cast=scene.meshes;
   for(let i=0;i<cast.length;i++){
-   const m=cast[i],s=m?.skeleton;if(!s||m.isDisposed()||!m.isEnabled()||m.metadata?.moonforestOutline)continue;const w=m.worldMatrixFromCache.m,dx=w[12]-at.x,dz=w[14]-at.z;if(dx*dx+dz*dz>reach*reach)continue;
+   const m=cast[i],s=m?.skeleton;if(!s||m.isDisposed()||!m.isEnabled()||m.metadata?.moonforestOutline||m.metadata?.wornUnder)continue;const w=m.worldMatrixFromCache.m,dx=w[12]-at.x,dz=w[14]-at.z;if(dx*dx+dz*dz>reach*reach)continue;
    let b=bodies.get(s);if(b===undefined){b=s._transformMatrices?feetOf(s,m.worldMatrixFromCache):undefined;if(b===undefined)continue;if(b){b.own=new Float64Array(b.feet.length*OF);b.sole=soleOf(nameOf(m),b.tall,b.four);b.fx=0;b.fz=1;b.high=0;b.drawn=0;b.sink=0;b.harnessed=/wagon/i.test(nameOf(m));b.ground=false;b.mount=null;b.upright=1;b.hx=b.hz=0;const w=m.worldMatrixFromCache.m,a=b.at,h=b.hips*3;b.hipRest=Math.max(.05,a[h]*w[1]+a[h+1]*w[5]+a[h+2]*w[9]);inward(b);}bodies.set(s,b);}
    if(!b||b.seen===round)continue;b.seen=round;b.mesh=m;b.bones=s;near.push(b);
   }

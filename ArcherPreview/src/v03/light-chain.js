@@ -319,6 +319,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
  const pull={active:false,line:-1,time:0,seconds:0,progress:0,grounded:false,foeDelta:new Vector3(),playerDelta:new Vector3()};
  const rings={foe:null,phase:'off',t:0,turn:0};
  const shield=[],hidden=[];let shieldHand=null;
+ const worn={at:null,scene:null,way:new Vector3()};
  const hand=new Vector3(),drawHand=new Vector3(),before=new Vector3(),rayO=new Vector3(),rayD=new Vector3();
  const hit={kind:'miss',foe:null,material:null,t:0,x:0,y:0,z:0};
  function world(){return getWorld?.()??null;}
@@ -343,7 +344,7 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
  function bindHand(){
   const node=getHand?.()??null;
   if(node!==shieldHand){restoreShield();scanShield(node);}
-  keepShieldHidden();visual?.bindHand(world()?.firstPerson?.hand??node);
+  keepShieldHidden();visual?.bindHand(world()?.firstPerson?.hand??getPlayer?.()?.metadata?.rikaNew?.joint('LeftHand')??node);
  }
  function ensureVisual(){
   if(!visual&&scene&&!scene.isDisposed){
@@ -663,11 +664,13 @@ export function createLightChain({scene,cave=false,battle=null,getWorld=()=>null
  // ----- drawing (before render: after the animation and the pose layers) -----
  function draw(){
   if(!visual||disposed)return;
+  // the new Rika is posed after this: her hand is that of the picture before, and she has come so far since
+  const at=getPlayer?.()?.position,came=worn.at&&at&&worn.scene===scene?worn.way.set(at.x-worn.at.x,at.y-worn.at.y,at.z-worn.at.z):null;if(at&&getPlayer().metadata?.rikaNew){(worn.at??=new Vector3()).copyFrom(at);worn.scene=scene;}else worn.at=null;
   let any=rings.phase!=='off';
   for(let i=0;i<lines.length&&!any;i++)if(lines[i].phase!=='idle'&&lines[i].phase!=='throw')any=true;
   if(!any){visual.hide();return;}
-  const grip=world()?.firstPerson?.hand;
-  if(grip){grip.computeWorldMatrix(true);drawHand.copyFrom(grip.absolutePosition);}else handPosition(drawHand);
+  const grip=world()?.firstPerson?.hand,her=grip?null:getPlayer?.()?.metadata?.rikaNew?.joint('LeftHand');
+  if(grip??her){(grip??her).computeWorldMatrix(true);drawHand.copyFrom((grip??her).absolutePosition);if(her&&came)drawHand.addInPlace(came);}else handPosition(drawHand);
   visual.begin();let glow=.35;lastLength=0;
   for(let i=0;i<lines.length;i++){
    const line=lines[i],phase=line.phase;if(phase==='idle'||phase==='throw')continue;

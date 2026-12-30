@@ -186,6 +186,8 @@ export default {
   'talk.doppelganger.master':'大师',
   'settings.swordsmanship':'长剑架势',
   'settings.swordsmanshipNote':'默认开启。不装备盾牌时，按住攻击键拖动可摆出八个方向的架势。关闭后按键只会挥砍。',
+  'settings.rikaLook':'莉卡的外观（开发用）','settings.rikaLookOld':'以前的样子','settings.rikaLookNew':'新的样子','settings.rikaLookNote':'新的样子仍在完善中。更改将在下次进入时生效。','settings.rikaLookNext':'更改将在下次进入时生效。',
+  'char.cloak':'披风','char.cloak.none':'无','char.cloak.purple':'原来的披风','char.cloak.fur':'新披肩',
   'settings.playerTexture':'角色贴图','settings.playerTexture2k':'2K（默认）','settings.playerTexture4k':'4K','settings.playerTexture4kOff':'4K（此设备不支持）','settings.playerTextureNote':'4K 更清晰，但下载量更大。更改将在下次进入时生效。','settings.playerTextureNext':'更改将在下次进入时生效。','settings.playerTextureNote4kOff':'此设备无法使用 4K 贴图，因此使用 2K。',
   'settings.playerTexture2kPlain':'2K','settings.playerTexture4kDefault':'4K（默认）',
   'settings.timeOfDay':'时段','settings.timeAuto':'自动（昼夜交替）','settings.timeMorning':'晴朗清晨','settings.timeSunset':'金色黄昏','settings.timeMoonlit':'蓝色月夜',

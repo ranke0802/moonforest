@@ -10,7 +10,7 @@ import {verifyRuntimeModuleGraph} from './runtime-module-graph.mjs';
 import {assertFixedLayoutsCurrent} from './build-fixed-layouts.mjs';
 import {captureSourceProvenance,verifySourceProvenance,sourceCommitInfo} from './source-provenance.mjs';
 import {RELEASE_EDITION,RELEASE_EDITION_MANIFEST,sha256,publishedBytes,deploymentPath,releaseCacheGraph} from './release-deployment.mjs';
-import {collectEditionFiles,buildEditionGraph,EDITION_PAGE_FILES} from './edition-deployment.mjs';
+import {collectEditionFiles,buildEditionGraph,EDITION_PAGE_FILES,EDITION_RIKA_FILES} from './edition-deployment.mjs';
 import {SMITH_COLOR_KTX2} from '../src/v03/smith-texture.js';
 import {BABYLON_CODE_SPLITTING_GROUPS} from '../vite.config.js';
 import {preloadStartChunks} from './preload-start-chunks.mjs';
@@ -46,7 +46,7 @@ export async function buildMoonforestEdition(){
  }catch(error){if(error.code!=='ENOENT')throw error;}
  const {files,manifestCount,left}=await collectEditionFiles(publicRoot);
  const {index:resourceIndex,audit:bundleAudit}=await buildEditionGraph(publicRoot,files);
- for(const path of ['assets/content/'+SMITH_COLOR_KTX2,...EDITION_PAGE_FILES]){
+ for(const path of ['assets/content/'+SMITH_COLOR_KTX2,...EDITION_PAGE_FILES,...EDITION_RIKA_FILES]){
   const absolute=deploymentPath(publicRoot,path);files.set(path,{absolute,bytes:(await readFile(absolute)).length});
  }
  let runtimeGraph;

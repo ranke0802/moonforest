@@ -25,7 +25,9 @@ function carry(q,scale,from,to,out){
 // The turn that takes the pair a (and b as near as may be) onto A (and B): both pairs are unit and square to each other.
 function basis(a,b,A,B,out){Quaternion.FromUnitVectorsToRef(a,A,out);b.rotateByQuaternionToRef(out,v3);const k=Math.atan2(Vector3.Dot(Vector3.CrossToRef(v3,B,v1),A),Vector3.Dot(v3,B));Quaternion.RotationAxisToRef(A,k,q3);q3.multiplyToRef(out,out);return out.normalize();}
 
-function readSide(rig,side){
+// Small joints in a sleeve and at an elbow (the new Rika's body has them): they go with the arm they lie on. What lies in the armpit stays with the shoulder.
+const HELPERS=/^(?:half_|delt|sleeve|elbow[LR]$|cloth_puff)/;
+function readSide(rig,side,fold=null){
  const at=suffix=>{const bone=rig.bones.find(b=>plain(b.name)===side+suffix);return bone?bone.getAbsoluteInverseBindMatrix().clone().invert().getTranslation():null;};
  const o={side,sign:side==='Left'?1:-1,shoulder:at('Shoulder'),arm:at('Arm'),fore:at('ForeArm'),hand:at('Hand'),middle:at('HandMiddle1'),index:at('HandIndex1'),pinky:at('HandPinky1'),fingers:[],thumb:null};
  if(!o.arm||!o.fore||!o.hand||!o.middle||!o.index||!o.pinky)return null;
@@ -37,7 +39,7 @@ function readSide(rig,side){
  o.n=o.sign>0?Vector3.Cross(o.p,o.l):Vector3.Cross(o.l,o.p);
  o.u=o.fore.subtract(o.arm);o.upper=o.u.length();o.u.normalize();o.f=o.hand.subtract(o.fore);o.lower=o.f.length();o.f.normalize();
  // Where the elbow folds to in the bind pose (joint-settle.js HINGES.warrior).
- o.fold=new Vector3(-.004*o.sign,.12,.993).normalize();
+ o.fold=(fold?new Vector3(...fold):new Vector3(-.004*o.sign,.12,.993)).normalize();
  return o;
 }
 // The hand closed on a handle of this radius (bind units), or laid flat (radius 0): the place of the handle's middle in the bind hand,
@@ -79,7 +81,8 @@ export function closeHand(o,radius,flesh,{open=false}={}){
 // sources: the warrior's drawn meshes. scale: metres a bind unit. Returns null when there is no body to cut.
 export function createForgeArms(scene,sources,{parent,reach}){
  const bodies=sources.filter(isWarriorBody);if(!bodies.length)return null;
- const rig=bodies[0].skeleton,sides={Left:readSide(rig,'Left'),Right:readSide(rig,'Right')};if(!sides.Left||!sides.Right)return null;
+ // (Another body than the warrior's says so itself, rika-new/stage.js.)
+ const rig=bodies[0].skeleton,folds=bodies[0].metadata?.armFolds,sides={Left:readSide(rig,'Left',folds?.[0]),Right:readSide(rig,'Right',folds?.[1])};if(!sides.Left||!sides.Right)return null;
  const names=[];for(const b of rig.bones){const n=plain(b.name);if(/^(Left|Right)(Shoulder|Arm|ForeArm|Hand.*)$/.test(n))names.push(n);}
  const skeleton=new Skeleton('v03-forge-arms','v03-forge-arms',scene);skeleton.useTextureToStoreBoneMatrices=rig.useTextureToStoreBoneMatrices;skeleton.doNotSerialize=true;
  const slot=new Map(names.map((name,i)=>[name,i])),bones=names.map(name=>new Bone(name,skeleton,null,Matrix.Identity(),Matrix.Identity(),Matrix.Identity())),meshes=[],flesh={Left:[],Right:[]};
@@ -89,7 +92,7 @@ export function createForgeArms(scene,sources,{parent,reach}){
   if(!cuts.length||cuts.reduce((n,[,data])=>n+data.indices.length/3,0)<200)continue;
   for(const [side,data] of cuts){
    // Bones that are not the arm's (the chest at the shoulder's edge) go with the shoulder.
-   const home=slot.get(side+'Shoulder')??slot.get(side+'Arm'),own=index=>{const name=plain(source.skeleton.bones[index]?.name??'');return name.startsWith(side)?slot.get(name)??home:home;};
+   const home=slot.get(side+'Shoulder')??slot.get(side+'Arm'),own=index=>{let name=plain(source.skeleton.bones[index]?.name??'');if(HELPERS.test(name))name=side+(name.startsWith('half_fore')?'ForeArm':'Arm');return name.startsWith(side)?slot.get(name)??home:home;};
    for(const kind of ['matricesIndices','matricesIndicesExtra'])if(data[kind]){const list=new Float32Array(data[kind].length);for(let i=0;i<list.length;i++)list[i]=own(data[kind][i]);data[kind]=list;}
    const o=sides[side],P=data.positions,I=data.matricesIndices,W=data.matricesWeights,hand=slot.get(side+'Hand');
    for(let i=0;i<P.length/3;i++){let k=0;for(let j=1;j<4;j++)if(W[i*4+j]>W[i*4+k])k=j;if(I[i*4+k]!==hand)continue;v1.fromArray(P,i*3).subtractInPlace(o.middle);const along=Vector3.Dot(v1,o.p);if(along>-.022&&along<.004)flesh[side].push(Vector3.Dot(v1,o.n));}
