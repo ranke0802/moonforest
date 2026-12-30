@@ -20,7 +20,12 @@ vec2 lgArch(float t,float l,float fold){
 }
 // (in winter every second one)
 float lgFold(float seed,float kind){return step(mix(.86,.52,lkSnow.z),fract(seed*13.7))*step(kind,1.5)*1.25;}
-// i: which blade of the square (lgTile, three rows), corner: 0,1 foot, 2,3 knee, 4,5 neck, 6 tip, tile: middle of the square and its turn
+// Which tussock steps farther out over the earth than the others: from whole numbers, so that every chip and the processor (ground-grow.js luckOf) have the same one. (Until 2026-12-30 it was the fraction of a large sine: that is another number on every chip.)
+float lgLuck(vec2 mid,vec2 own){
+ uvec2 a=uvec2(ivec2(floor(mid))+4096),b=uvec2(ivec2(floor(own*512.))+1024);uint h=(a.x*374761393u)^(a.y*668265263u)^(b.x*1103515245u)^(b.y*2654435761u);
+ h=(h^(h>>13))*1274126177u;h^=h>>16;return float(h&65535u)/65536.;
+}
+// i: which blade of the square (lgTile: three rows, and a fourth that ground-pick.js reads), corner: 0,1 foot, 2,3 knee, 4,5 neck, 6 tip, tile: middle of the square and its turn
 void lgBlade(int i,int corner,vec3 tile){
  gl_Position=vec4(2.,2.,2.,1.);vCol=vec3(0.);
  vec4 A=texelFetch(lgTile,ivec2(i,0),0),B=texelFetch(lgTile,ivec2(i,1),0),C=texelFetch(lgTile,ivec2(i,2),0);
@@ -33,7 +38,7 @@ void lgBlade(int i,int corner,vec3 tile){
  vec4 nA=mix(LG_FLAT,texture(lgNoise,lgFar(tuft)),lgOn.x),nB=mix(LG_FLAT,texture(lgNoise,lgMid(tuft)),lgOn.x),nC=mix(LG_FLAT,texture(lgNoise,lgFine(tuft)),lgOn.x);
  vec4 br=lgBareness(way,plc.w,crown,damp,nA,nB,nC.y);float worn=br.y,lush=lgLush(nA.x,nB.y,nC.x);
  // the meadow is closed; it opens only under crowns and where the road begins, and there one tussock steps farther out over the earth than the other, a few stand alone a step before the hem, hardly one in the middle of the way. None out of a stone or a trunk
- float luck=fract(sin(dot(tile.xy+A.zw,vec2(12.99,78.23)))*437.58),step_=.56+.62*nC.z+(.55*smoothstep(.62,.74,luck)*smoothstep(-1.25,-.35,br.w)+.6*step(.985,luck)),grow=(1.-smoothstep(step_-.16,step_+.10,br.x))*smoothstep(.015,.06,foot)*mix(.74,1.,smoothstep(.28,.50,nC.x*.55+nB.x*.45))*(1.-.50*crown)*smoothstep(.12,.5,plc.w);
+ float luck=lgLuck(tile.xy,A.zw),step_=.56+.62*nC.z+(.55*smoothstep(.62,.74,luck)*smoothstep(-1.25,-.35,br.w)+.6*step(.985,luck)),grow=(1.-smoothstep(step_-.16,step_+.10,br.x))*smoothstep(.015,.06,foot)*mix(.74,1.,smoothstep(.28,.50,nC.x*.55+nB.x*.45))*(1.-.50*crown)*smoothstep(.12,.5,plc.w);
  // in winter a good third of it has rotted away
  float cold=lkSnow.z;grow*=1.-.36*cold;
  // clover keeps to the trodden border (what would be clover farther in is turf there), stalks with seed to where nobody walks
