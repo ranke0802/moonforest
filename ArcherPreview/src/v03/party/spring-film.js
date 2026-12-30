@@ -32,6 +32,9 @@ export const FILM=Object.freeze({
  }),
  // The still melts (seconds: how long it stands while the morning is made behind it, how long it takes); the lens leaves the flower, and is on the road.
  melt:Object.freeze([.35,1.9]),leave:Object.freeze([2.6,9.4]),near:.92,brush:2.1,room:.66,
+ // Beside the flower the wagon stands free from the first picture on, small on its road at the left, and as the lens leaves, the flower goes out at the right: aside, metres the lens stands to the left of it, look, how far to the right of it it looks. (At .10 and .12
+ // the six heads, each a hand wide, stood right before the wagon and its driver for a second and a half: main and the filmer, 2026-12-31.)
+ aside:.40,look:-.10,
  // Where the moon stands for the two [right across the road, up, toward the lens], how bright they are in it.
  moon:Object.freeze([.46,.80,.40]),light:Object.freeze({body:.96,bearer:.80,sprig:1.15,near:.98,field:1.02}),
  field:Object.freeze({count:46,near:1.7,far:8}),
@@ -163,7 +166,7 @@ export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPr
    return current();
  }
  // Where the lens is at the flower, and where it comes to rest: over the road itself, not its edge, where a blade of the map's own stood across the wagon.
- const starts=out=>{out.x=at.x+line.fx*FILM.near-line.fz*.10;out.z=at.z+line.fz*FILM.near+line.fx*.10;},ends=out=>{const a=FILM.spot.along-3.2;out.x=line.x-line.fx*a+line.fz*.55;out.z=line.z-line.fz*a-line.fx*.55;},way0={x:0,z:0},way1={x:0,z:0};
+ const starts=out=>{out.x=at.x+line.fx*FILM.near-line.fz*FILM.aside;out.z=at.z+line.fz*FILM.near+line.fx*FILM.aside;},ends=out=>{const a=FILM.spot.along-3.2;out.x=line.x-line.fx*a+line.fz*.55;out.z=line.z-line.fz*a-line.fx*.55;},way0={x:0,z:0},way1={x:0,z:0};
  // The road's own line: {x,z} where the wagon stops, {fx,fz} the way it goes.
  function open(road){
   line={...road};walked=0;const s=FILM.spot,f=FILM.field,[mr,mu,mf]=FILM.moon;point(s.along,s.right,at);moon.set(line.fz*mr+line.fx*mf,mu,-line.fx*mr+line.fz*mf).normalize();
@@ -208,7 +211,7 @@ export function createSpringFilm({api,makeBody=createPartyBody,loadFlower=loadPr
   // What grows on its way leans aside (nature-meadow.js): a stem right before the lens lay across the whole picture.
   if(world())world().meadowBrush=brush;brush.x=eye.x;brush.z=eye.z;brush.y=base;brush.r=FILM.brush;
   const W=line.wagon,tx=W?W.x+line.fx*1.5:at.x-line.fx*14,tz=W?W.z+line.fz*1.5:at.z-line.fz*14,ty=(W?.y??base)+1.35;
-  const low=tall*.74,see=tall*.86,turn=late||span(t,[FILM.leave[0]-.6,FILM.leave[1]-1.2]);aim.set(lerp(at.x+line.fz*.12,tx,turn),lerp(base+see,ty,turn),lerp(at.z-line.fx*.12,tz,turn));eye.y=lerp(base+low,height(eye.x,eye.z)+.86,go);return true;
+  const low=tall*.74,see=tall*.86,turn=late||span(t,[FILM.leave[0]-.6,FILM.leave[1]-1.2]);aim.set(lerp(at.x+line.fz*FILM.look,tx,turn),lerp(base+see,ty,turn),lerp(at.z-line.fx*FILM.look,tz,turn));eye.y=lerp(base+low,height(eye.x,eye.z)+.86,go);return true;
  }
  function update(dt,name){
   if(name!==shot)enter(name);

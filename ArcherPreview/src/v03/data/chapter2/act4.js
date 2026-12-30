@@ -28,7 +28,7 @@ export const ACT4=Object.freeze({
   // A voice and a light over the leaves; the hem of a coat; her face only as she says who she is.
   {cam:"voice",e:{pose:"lyingHear"}},
   ["비비앙",0,"그 목소리, 여신보다 내게 먼저 닿았네.","That voice reached me before it reached your goddess.","その声、女神より先に私に届いたわ。","你的声音，比起女神，先传到了我这里。","Giọng nói đó đến tai ta trước cả nữ thần."],
-  {cam:"hem",e:{face:"sad"},v:{at:[-1.22,.50,62]}},
+  /* (a shoe, the hem, a hand at the edge of the picture: half a metre nearer her coat filled a quarter of it; main, 2026-12-31) */{cam:"hem",e:{face:"sad"},v:{at:[-1.02,1.00,62]}},
   ["엘레나",1,"…누구…","…Who…","…誰…","……谁……","…Ai…"],
   {cam:"vface",e:{at:[0,.1,-57],pose:"halfUp",look:"v"},v:{at:[-.92,.66,123],pose:"vKnee",look:"e"}},
   ["비비앙",0,"비비앙. 이 숲 아래 마석을 돌보고 있지. 위로는 못 해. 거래는 해.","Vivian. I tend the mana stones under this forest. I don’t comfort. I bargain.","ヴィヴィアン。この森の下の魔石を見ているの。慰めはできない。取引ならするわ。","薇薇安。我照看这片森林底下的魔石。我不会安慰人，只做交易。","Vivian. Ta trông coi ma thạch dưới khu rừng này. An ủi thì không. Giao dịch thì có."],
