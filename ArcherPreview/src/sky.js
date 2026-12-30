@@ -2,6 +2,7 @@ import { Color3, Mesh, MeshBuilder, RawTexture, ShaderMaterial, Texture, Vector2
 import {MapLoadLifetime,mapLoadAbortError} from './map-load-lifetime.js';
 import {releaseMapTexture} from './map-texture-lifetime.js';
 import {readMapManifest} from './map-manifests.js';
+import {LOW_SUN_COLOURS,lowSunGlsl} from './low-sun.js';
 
 export const SKY_HORIZON = new Color3(.61, .71, .77);
 export const SKY_LOAD_TIMEOUT_MS=8000;
@@ -39,14 +40,27 @@ uniform vec3 sunDirection;
 // The new look of the land (v03/look): x 1 while it is worn, y how far the clouds' own drift has come.
 uniform vec4 lookSky;
 uniform sampler2D lookTile;
+// Evening and morning (low-sun.js): the sky's colours with the sun low; all zero at any other hour.
+uniform vec4 lowSun[8];
 void main() {
   vec3 direction = normalize(skyDirection);
   // A flat cloud layer above the viewer; no longitude seam or polar pinching.
   vec2 uv = direction.xz / (max(direction.y, 0.0) + .35) * .28 + drift;
+  // The picture was painted to be laid side by side, and is. Turned over at its edges, as it was until 2026-12-31, it made gates and faces of its own clouds there. Its edges fit but for a hair: there, and only there, one looks past them as the
+  // fine noise goes, so that nothing straight is left of the joint.
+  vec2 cloudUV = uv;
+  float cloudFine = 0.0;
+  if (lookSky.x > 0.0) {
+    // The painted clouds are drawn 2 to 4 times larger than they were painted: their edges are broken up again by finer noise and kept crisp.
+    vec2 grain = vec2(texture2D(lookTile, uv * 5.3 + lookSky.y).r, texture2D(lookTile, uv * 13.7 - lookSky.y * 2.0).r), joint = abs(fract(uv + 0.5) - 0.5);
+    cloudFine = grain.x * 0.62 + grain.y * 0.38 - 0.5;
+    cloudUV += (1.0 - smoothstep(0.015, 0.07, min(joint.x, joint.y))) * 0.05 * (grain - 0.5);
+  }
   // Two differently scaled layers of the existing image drift at different
   // speeds. No extra texture, geometry, render target or animation loop.
-  vec3 layerA = texture2D(cloudMap, uv).rgb;
-  vec2 layerUV = (uv-drift)*1.47 + vec2(.31,.67) + drift*.43;
+  vec3 layerA = texture2D(cloudMap, cloudUV).rgb;
+  // (half of the drift: when it begins anew at 2, both layers and the noise stand where they stood)
+  vec2 layerUV = (uv-drift)*1.47 + vec2(.31,.67) + drift*.5;
   vec3 layerB = texture2D(cloudMap, layerUV).rgb;
   vec3 clouds = mix(layerA,layerB,.22);
   float gray=dot(clouds,vec3(.299,.587,.114));
@@ -58,10 +72,8 @@ void main() {
     float h = clamp(direction.y, 0.0, 1.0);
     // Red-minus-blue chroma separates clear blue sky (r-b ~ -0.45) from white/cream clouds (r-b ~ -0.15..+0.08).
     float cloudChroma = smoothstep(-0.34, -0.04, clouds.r - clouds.b);
-    float cloudFine = 0.0, crisp = 0.0;
+    float crisp = 0.0;
     if (lookSky.x > 0.0) {
-      // The painted clouds are drawn 2 to 4 times larger than they were painted: their edges are broken up again by finer noise and kept crisp.
-      cloudFine = texture2D(lookTile, uv * 5.3 + lookSky.y).r * 0.62 + texture2D(lookTile, uv * 13.7 - lookSky.y * 1.7).r * 0.38 - 0.5;
       // Under a shut sky they run into each other: no rims there.
       crisp = lookSky.x * (1.0 - 0.8 * smoothstep(0.35, 0.70, weatherCloud));
       cloudChroma = mix(cloudChroma, smoothstep(-0.250, -0.165, clouds.r - clouds.b + cloudFine * 0.26), crisp);
@@ -74,6 +86,7 @@ void main() {
     skyGrad = mix(skyGrad, zenithDay, smoothstep(.20, .82, h));
     vec3 warmTop = mix(vec3(1.0, .98, .92), vec3(.76, .80, .85), weatherCloud * .78);
     vec3 coolShade = mix(vec3(.66, .76, .90), vec3(.42, .47, .55), weatherCloud * .75);
+    ${lowSunGlsl({row:'lowSun',way:'direction',sun:'sunDirection',h:'h',edge:'horizon',sky:'skyGrad',warm:'warmTop',cool:'coolShade'})}
     if (lookSky.x > 0.0) cloudLift = mix(cloudLift, 0.42 * smoothstep(0.26, 0.40, cloudLift + cloudFine * 0.55) + 0.58 * smoothstep(0.52, 0.72, cloudLift + cloudFine * 0.45), 0.72 * crisp);
     vec3 paintedCloud = mix(coolShade, warmTop, cloudLift);
     float bankMask = smoothstep(.04, .24, h) * smoothstep(.98, .32, h) * cloudDensity;
@@ -112,12 +125,14 @@ void main() {
     float seed = fract(sin(dot(cell, vec2(1.29898, 7.8233))) * 437.585);
     vec2 starOff = (vec2(fract(seed * 17.3), fract(seed * 37.9)) - 0.5) * 0.52;
 #endif
+    // (w: what of the lights of the night waits until the evening is gone; low-sun.js)
+    float lights = skyNight.x * (1.0 - skyNight.w);
     float starDot = 1.0 - smoothstep(0.02, 0.14, length(starF - starOff));
     float star = step(.982, seed) * starDot * smoothstep(.06, .32, direction.y) * (1.0 - weatherCloud);
-    color += vec3(0.96, 0.98, 1.0) * star * skyNight.x * (.65 + .35 * sin(skyNight.y + seed * 40.0));
+    color += vec3(0.96, 0.98, 1.0) * star * lights * (.65 + .35 * sin(skyNight.y + seed * 40.0));
     float moon = dot(direction, moonDirection);
-    color += vec3(.98, .95, .84) * smoothstep(.9982, .9990, moon) * skyNight.x * (1.0 - weatherCloud * .8);
-    color += vec3(.30, .36, .52) * smoothstep(.93, 1.0, moon) * skyNight.x * .5;
+    color += vec3(.98, .95, .84) * smoothstep(.9982, .9990, moon) * lights * (1.0 - weatherCloud * .8);
+    color += vec3(.30, .36, .52) * smoothstep(.93, 1.0, moon) * lights * .5;
   }
   // 0.3 subtle warm atmospheric halo around daytime sun only (moon stays serene with its
   // soft lunar halo above; descending ground shafts live in 3D world space in nature-weather.js).
@@ -148,7 +163,7 @@ export class MovingSky {
     // corpses/effects. Alpha is always 1; the sky never overwrites scene depth.
     this.mesh.alphaIndex = -1000000;
     this.material = new ShaderMaterial('painted-sky-material', scene, { vertexSource, fragmentSource }, {
-      attributes: ['position'], uniforms: ['worldViewProjection', 'uYawOffset', 'drift', 'horizon', 'imageProcessing', 'weatherCloud', 'skyNight', 'skyGlow', 'moonDirection', 'sunDirection', 'lookSky'],
+      attributes: ['position'], uniforms: ['worldViewProjection', 'uYawOffset', 'drift', 'horizon', 'imageProcessing', 'weatherCloud', 'skyNight', 'skyGlow', 'moonDirection', 'sunDirection', 'lookSky', 'lowSun'],
       samplers: ['cloudMap', 'lookTile'], needAlphaBlending: true,
     });
     this.material.disableDepthWrite = true;
@@ -156,7 +171,7 @@ export class MovingSky {
     this.material.setFloat('uYawOffset', 0);
     this.material.setColor3('horizon', SKY_HORIZON);
     this.material.setFloat('weatherCloud',0);
-    this.material.setVector4('skyNight',new Vector4(0,0,0,0));this.material.setVector3('skyGlow',Vector3.Zero());this.material.setVector3('moonDirection',new Vector3(0,-1,0));this.material.setVector3('sunDirection',new Vector3(0,-1,0));
+    this.material.setVector4('skyNight',new Vector4(0,0,0,0));this.material.setVector3('skyGlow',Vector3.Zero());this.material.setVector3('moonDirection',new Vector3(0,-1,0));this.material.setVector3('sunDirection',new Vector3(0,-1,0));this.material.setArray4('lowSun',new Float32Array(LOW_SUN_COLOURS*4));
     this.drift = new Vector2();
     this.imageProcessing = new Vector2();
     this.mesh.material = this.material;
@@ -199,7 +214,7 @@ export class MovingSky {
         try{candidate=createTexture(scene,{onLoad:()=>queueMicrotask(()=>{try{check();finish();}catch(error){finish(error);}}),onError:(_,error)=>queueMicrotask(()=>finish(error??new Error('Sky texture unavailable')))});check();candidate.updateURL(new URL(manifest.texture,manifestUrl).href);check();}
         catch(error){finish(error);}
       }));check();
-      texture.wrapU = texture.wrapV = Texture.MIRROR_ADDRESSMODE;
+      texture.wrapU = texture.wrapV = Texture.WRAP_ADDRESSMODE;
       texture.anisotropicFilteringLevel = 1;
       this.material.setTexture('cloudMap', texture);
       const previous=this.texture;this.texture=texture;installed=true;releaseMapTexture(previous,scene);

@@ -151,7 +151,8 @@ test('the chip is asked first, nobody waits for its answer, and one that does no
 });
 
 test('in strips every picture draws one third of the land in a target of its own, side by side and without a gap, with the numbers of the usual one; what has nothing in it is left out; everybody is chosen again afterwards',()=>{
- kept.on=false;kept.strips=3;const COUNTS=[...NAMES,'strip','straight'],plain=usual(),main=mainOf(plain),all=into(plain,main);kept.on=true;const n0=since(COUNTS);for(let i=0;i<KEPT.calm+4;i++)draw();
+ // (here every kind is sent whole, so that draws can be compared; that a strip gets only whoever reaches into it: v04-kept-crop.test.js)
+ kept.crop=false;kept.on=false;kept.strips=3;const COUNTS=[...NAMES,'strip','straight'],plain=usual(),main=mainOf(plain),all=into(plain,main);kept.on=true;const n0=since(COUNTS);for(let i=0;i<KEPT.calm+4;i++)draw();
  // coming to rest: three pictures, each with one strip more, and what is not there yet drawn straight: none of them is dearer than the usual one by more than the corners
  assert.deepEqual([n0().strip,n0().straight],[3,2]);rest();
  const free=w=>w.replace(/"(scissor|viewport)":"[^"]*",?/g,''),usualOnes=new Set(all.map(free)),drawnIn=[],places=[],n=since(COUNTS);
@@ -172,7 +173,7 @@ test('in strips every picture draws one third of the land in a target of its own
  // something gone: right in the same picture: one strip by its own picture, the two others straight
  k=since(COUNTS);const one=yard.instances[2];one.setEnabled(false);kept.update(1/60);const events=usual();assert.deepEqual([k().strip,k().straight,k().piece],[1,1,1]);kept.on=false;const gone=into(usual(),main);kept.on=true;
  const got=new Set(events.filter(e=>DRAWS.test(e.kind)&&!isCopy(words(e))).map(e=>free(words(e))));for(const w of gone)assert.ok(got.has(free(w)),'every draw of the usual picture is there');assert.equal(into(events,main).filter(isCopy).length,1,'only the new strip is put down');
- one.setEnabled(true);for(let i=0;i<KEPT.calm+6;i++)draw();rest();for(let i=0;i<5;i++){kept.update(1/60);draw();}kept.on=false;same(into(usual(),main),all,'the next usual picture');
+ one.setEnabled(true);for(let i=0;i<KEPT.calm+6;i++)draw();rest();for(let i=0;i<5;i++){kept.update(1/60);draw();}kept.on=false;same(into(usual(),main),all,'the next usual picture');kept.crop=true;
 });
 
 test('halves in a storm, with a lens that drifts and on a slow phone; a faster drift ends it, and no strip lies more than half a point beside its place',()=>{

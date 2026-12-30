@@ -107,6 +107,8 @@ export function createLedger(){
    // Instances: only those that are drawn. One picture may leave another's numbers behind them.
    let content;if(a.divisor>0){let h=2166136261;const r=a.b&&buffer(a.b);if(r?.data)for(let k=0;k<Math.ceil(instances/a.divisor);k++)h=mix(h,hashBytes(r.data,a.offset+k*stride,a.offset+k*stride+width));content='#'+h+dead(a.b);}else content=stored(a.b);
    o['attribute'+i]=[content,a.size,a.type,a.normalized,stride,a.divisor>0?0:a.offset,a.divisor,a.whole].join(' ');});
+  // (ledger.apart: besides, what every single instance reads, as numbers: for whoever compares lists of another length)
+  if(ledger.apart){const rows=[];S.array.attributes.forEach((a,i)=>{if(!a?.on||!(a.divisor>0))return;const r=a.b&&buffer(a.b),stride=a.stride||a.size*4;for(let k=0;k<Math.ceil(instances/a.divisor);k++)(rows[k]??={})[i]=r?.data?Array.from({length:a.size},(_,j)=>new DataView(r.data.buffer,r.data.byteOffset).getFloat32(a.offset+k*stride+j*4,true)).join():'none';});if(rows.length)o.rows=rows;}
   return o;
  }
  function programState(){

@@ -27,6 +27,8 @@ const SOLID=Object.freeze({
  'house-01-cottage':['h',5.11,6,5.99],'house-02-tall-home':['h',5.61,8,4.4],'house-03-workshop':['h',5.87,5,4.36],'house-04-forest-hut':['h',4.3,5,4.08],chapel:['h',6.87,10,8.38],watchtower:['b',2.6,8,3.2],well:['h',3,3.6,2.4],'market-stall':['h',3.7,3.2,2.6],
  'wall-01-straight':['b',5.24,1.8,.8],'wall-02-corner':['b',4.46,1.6,4.05],'wall-03-breached':['b',3.32,1.3,.7],'wood-01-palisade':['b',2.9,2.6,.45],'wood-02-cross-barricade':['b',2.47,1.1,.28],'wood-03-plank-gate':['b',4.29,3.4,.5],
 });
+// A roof on posts: whoever stands beside it stands in the sun, though within the box it is reckoned with (figure-shade.js). 1: only its roof gives shade. 2: none worth a whole figure's: the well's little roof (she turned dark on bright sand beside it).
+const AIRY=Object.freeze({'market-stall':1,well:2});
 // Trees of the present game, for as long as nobody has given better ones: crown radius, foot and top of the crown, trunk; how thick the crown is.
 const TREES=Object.freeze({'tree-01-round-oak':[4.1,3.2,8.8,.6,1],'tree-02-slender-pine':[2.5,1.6,11.6,.34,1.05],'forest-01-sickly-oak':[2.5,2.4,5.8,.42,.5],'forest-02-dead-tree':[1.9,2.2,5.6,.32,.16],bush:[.95,.05,1.25,0,1.1],'forest-05-thorn-bramble':[1.1,0,1.2,0,.7]});
 const KINDS=[1,1.05,.92,1.1,.16],BARE=[.15,1.05,.15,.22,.16];   // spots[7]: broad, fir, cherry, bush, dead. BARE: the same without leaves: in winter all but the firs, in autumn the cherries
@@ -124,7 +126,7 @@ export function createShade({scene,engine,map,light}){
    const s=p.scale??1,tree=TREES[p.asset],solid=SOLID[p.asset];if(p.hidden||Math.abs(p.x)>half+12||p.z<south-12||p.z>north+12)continue;const y=p.elevation??heightAt(p.x,p.z);
    if(tree){if(!own){crown(p.x,y,p.z,tree[0]*s,tree[1]*s,tree[2]*s,tree[4]);if(tree[3])post(p.x,y,p.z,tree[3]*s,tree[1]*s+1);}continue;}
    if(!solid)continue;const [form,w,h,d]=solid,sx=p.length?p.length/w:s,sz=p.depth?p.depth/d:s,round=form==='r',house=form==='h',tall=house?h*.56:h;
-   solids.push({type:round?1:house?3:2,x:p.x,y:round?y+h*s*.18:y+tall*s/2,z:p.z,rx:w*sx/2*(round?.94:1),ry:round?h*s*.80:tall*s/2,rz:d*sz/2*(round?.94:1),last:p.yaw??0,ground:y});
+   solids.push({type:round?1:house?3:2,x:p.x,y:round?y+h*s*.18:y+tall*s/2,z:p.z,rx:w*sx/2*(round?.94:1),ry:round?h*s*.80:tall*s/2,rz:d*sz/2*(round?.94:1),last:p.yaw??0,ground:y,airy:AIRY[p.asset]??0});
   }
   if(own)for(let i=0;i<own.count;i++){const o=i*8,a=own.spots,kind=a[o+7]|0;if(Math.abs(a[o])>half+14||a[o+2]<south-14||a[o+2]>north+14)continue;crown(a[o],a[o+1],a[o+2],a[o+4],a[o+5],a[o+6],(bareNow===2||bareNow===1&&kind===2?BARE:KINDS)[kind]??1);if(a[o+3]>.05&&kind!==3)post(a[o],a[o+1],a[o+2],Math.max(THIN,a[o+3]),a[o+5]+1);}
   count=crowns.length+solids.length;known=map.placements?.length??0;lay(crownMesh,crowns);lay(solidMesh,solids);

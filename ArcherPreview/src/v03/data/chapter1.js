@@ -77,7 +77,7 @@ export const DIALOGUES=Object.freeze({
   {who:'나',text:'그럼요. 아저씨가 자리 잡으시면 같이 밀어요.',effects:['right-wagon']},
  ],
  'driver-thanks':[
-  {who:'마부',text:'어이쿠, 섰다 섰어! …아이고, 바퀴가 아주 박살이 났구나.',mood:'surprised'},
+  {who:'마부',text:'어이쿠, 섰다 섰어! …아이고, 바퀴 굴대가 뚝 부러졌구나.',mood:'surprised'},
   {who:'마부',text:'그래도 다행이다. 몬트하임이 바로 저기니 여기서부턴 조금만 걸으면 된다.',mood:'smile'},
   {who:'마부',text:'목숨을 구해 줬으니 뭐라도 줘야 할 판이구나. 하나밖에 없는 딸을 아비 없는 자식 만들 뻔했다… 정말 고맙다.',mood:'smile',shot:'two'},
   {who:'마부',text:'오 년 만의 고향이라 했지? 달빛 여관부터 들르게. 밀로나가 자네를 만나면 좋아하겠구만.',mood:'smile',shot:'hero'},

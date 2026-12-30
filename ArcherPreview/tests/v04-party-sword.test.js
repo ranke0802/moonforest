@@ -15,6 +15,7 @@ import {parseHTML} from 'linkedom';
 import {createParty} from '../src/v03/party/party.js';
 import {createWarriorScabbard} from '../src/v03/warrior-scabbard.js';
 import {createSlimSheath} from '../src/v03/rika-new/sheath.js';
+import {createArmOver} from '../src/v03/rika-new/arm-over.js';
 import {setModelLoader} from '../src/v03/rika-new/files.js';
 import {createWarriorRig} from './helpers/warrior-rig.js';
 
@@ -63,14 +64,14 @@ test('whatever hangs there when the chapter begins, he carries the game\'s own s
  const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>{setModelLoader(null);scene.dispose();engine.dispose();});scene.useRightHandedSystem=true;const rig=await createWarriorRig(scene,'warrior'),asked=[];
  const piece=(name,picture)=>{const c=new AssetContainer(scene),mesh=CreateBox(name,{size:.1},scene),m=new StandardMaterial(name,scene);scene.removeMesh(mesh);m.albedoTexture=RawTexture.CreateRGBATexture(new Uint8Array(4),1,1,scene);m.albedoTexture.name=picture;mesh.material=m;c.meshes.push(mesh);c.rootNodes.push(mesh);c.materials.push(m);c.textures.push(m.albedoTexture);return c;};
  const scabbard=createWarriorScabbard({scene,actor:rig.root,nodes:rig.nodes,sword:rig.nodes.find(n=>n.name==='Golden_Oathblade'),initialMode:'noncombat',bare:true,loadModel:async url=>{const bare=/-bare\.glb$/.test(url.pathname);asked.push(bare?'bare':'painted');return piece('thick',bare?'grey':'leather');}});assert.equal(await scabbard.ready,true);
- setModelLoader(async()=>{const c=piece('slim','hers');c.own=()=>{};return c;});const slim=await createSlimSheath({scene});assert.ok(slim,'her sheath is one of her files');slim.hang(scabbard.scabbardAnchor);let straps=1;
+ setModelLoader(async()=>{const c=piece('slim','hers');c.own=()=>{};return c;});const slim=await createSlimSheath({scene});assert.ok(slim,'her sheath is one of her files');slim.hang(scabbard.scabbardAnchor);let straps=1;const over=createArmOver();over.from({over:Float32Array.of(.09,.2,.3,.09,.2,.3,.09,0),nape:[0,1.4,0]});assert.ok(over.hers.over[6]>0,'and the sword is drawn nearer than it is');
  const {document:doc}=parseHTML('<html><head></head><body><div id="app"></div></body></html>'),own=new Map(),actor=rig.root,seat=name=>{if(!own.has(name))own.set(name,new TransformNode('his-'+name,scene));return {node:own.get(name),turn:Quaternion.Identity(),size:1};};
- const party=createParty({api:{world:{scene,terrain:{heightAt:()=>0},warriorScabbard:scabbard,newRika:{rika:{sheath:slim,straps:{dispose(){straps=0;}}}}},battle:{encounters:[],combat:{hp:5},playerHp:5,playerMaxHp:5},getPlayer:()=>actor,getController:()=>({state:'idle'}),playerModel:()=>rig.container},doc,root:doc.getElementById('app'),
+ const party=createParty({api:{world:{scene,terrain:{heightAt:()=>0},warriorScabbard:scabbard,newRika:{rika:{sheath:slim,straps:{dispose(){straps=0;}},over}}},battle:{encounters:[],combat:{hp:5},playerHp:5,playerMaxHp:5},getPlayer:()=>actor,getController:()=>({state:'idle'}),playerModel:()=>rig.container},doc,root:doc.getElementById('app'),
   strokes:async()=>null,fencer:async()=>null,programs:async()=>{},magic:()=>({update(){},ring(){},pass(){},reset(){},dispose(){},inspect:()=>null}),
   bodies:({id})=>{const body={id,ready:false,shown:false,load:async()=>{body.ready=true;},seat,show(on){body.shown=on;},play(){},at(){},follow(){},pose(){},dispose(){body.ready=false;}};return body;}});t.after(()=>party.dispose());
  const seen=node=>node.getDescendants(false).filter(m=>m.getTotalVertices?.()&&m.isVisible&&m.isEnabled()&&m.metadata?.moonforestOutline!==true&&!/blade/i.test(m.name)).map(m=>m.material?.albedoTexture?.name);
  assert.ok(seen(scabbard.scabbardAnchor).includes('hers')&&!seen(scabbard.scabbardAnchor).includes('grey'),'so it hangs under her');
- party.set({members:['elena','joachim']});await party.prepare();const his=own.get('Hips');assert.ok(his,'he has a sword of his own');assert.deepEqual(asked,['bare','painted'],'its picture is asked for, once, before the cover goes up');assert.equal(straps,0);
+ party.set({members:['elena','joachim']});await party.prepare();const his=own.get('Hips');assert.ok(his,'he has a sword of his own');assert.deepEqual(asked,['bare','painted'],'its picture is asked for, once, before the cover goes up');assert.equal(straps,0);assert.ok(over.hers.over.every(v=>v===0),'his blade is where it is, in the leather and not over it');
  const there=seen(his);assert.ok(there.length>=2,'sheath and belt: '+there);assert.deepEqual([...new Set(there)],['leather']);
  // played, he wears the original
  assert.deepEqual([...new Set(seen(scabbard.scabbardAnchor))],['leather']);

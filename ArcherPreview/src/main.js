@@ -10,6 +10,7 @@ import {strikeLungeStep,applyStrikeTravel,strikeAimRange,STARFALL_REACH_SCALE} f
 import {createFoeLift} from './v03/camera-foe-lift.js';
 import {createLowerFraming} from './camera-framing.js';
 import './ready-check-skip.js'; // an unmarked material is not asked again before every draw (?readyskip=0)
+import {installIncludesOnce} from './shader-includes.js';
 import './program-twins.js'; // two programs that differ by a word nobody reads are one (?fast-twins=0)
 import './plugin-names.js'; // a program's text does not depend on what was made first (?fast-names=0)
 import './draw-lane.js'; // a draw that is like the last one sends only what differs (?fast-lane=0)
@@ -116,6 +117,8 @@ import {createWarriorScabbard} from './v03/warrior-scabbard.js';
 import {createBackpedalPose,isBackpedalInput} from './v03/backpedal-pose.js';
 import {swordsmanshipMode,onSwordsmanshipModeChange} from './v03/swordsmanship-mode.js';
 import {wantsNewRika} from './v03/rika-new/flag.js';
+import {dressLater,othersFirst} from './v03/rika-new/later.js';
+import {besideFight} from './v03/title-camera.js';
 import {blowsOf} from './v03/strike-power.js';
 import {personState} from './v03/party-gear.js';
 import {createFootDust} from './v03/foot-dust.js';
@@ -230,11 +233,14 @@ function noteFirstFiles(){if(firstFilesIn)return;firstFilesIn=true;audio.holdEff
 // What stands behind the lens at the title (first-picture.js; ?fast-behind=0): its files come as soon as nothing else on the line is waited for, it is built when the menu stands. Not for a visit that goes straight into play or shows a map for a look.
 const titleAhead=()=>{
   if(versionRoute.edition!=='moonforest-0.4'||!fastOn('behind')||character!=='warrior-plains'||uiTestEnabled||cinematicAuthoringPreview||cavePreviewOpts.enabled)return false;
-  try{if(sessionStorage.getItem(versionRoute.edition+':intent:v1'))return false;}catch{/* no storage: the title */}
+  if(v03Save?.intent)return false; // straight into a record (the word in sessionStorage is gone by now: save-slots.js createSaveSession takes it)
   const q=new URLSearchParams(location.search);return !['mode','preview','bench','arrival','elenaReview','dev','villageOverview','villageHorizon'].some(name=>q.has(name));
 };
 let behindIn=null;
 function bringBehind(paths){behindIn=Promise.all(paths.map(path=>laterFiles?.add(path)));for(const path of paths)laterFiles?.hurry(path);}
+// What else can wait for the menu asks for this.
+let tellMenu=null,menuJob=null;
+const menuStands=()=>menuJob??=new Promise(resolve=>{tellMenu=resolve;});
 function buildBehind(){const stream=world?.villageStreaming;if(stream?.back)void Promise.resolve(behindIn).then(()=>stream.letGo());}
 // The way net round the placed props: nobody searches a way before the menu stands (authored-placement-navigation.js GridsToCome). A little of it in every picture from then on.
 async function restOfWays(){for(const ground=world?.ground;;){await new Promise(resolve=>setTimeout(resolve,16));if(!world?.ground||world.ground!==ground)return;if(!(world.destructionNavigation?.base(world.navigation)??world.navigation)?.grids?.some?.(2))return;}}
@@ -364,6 +370,9 @@ async function askRestOfMap(){
   if(performance.now()-from>3){await rest(16);from=performance.now();}
  }
 }
+// Behind the cover of the first load: until `job` is through nobody sees a picture, so none is drawn (?loadfast=0: as ever). The start waits for the land with a world that is ready and was drawn all the while, 30 to 60 times a second: in Node, as a phone
+// has it, that took 2.8 s of the 3.6 s the script worked there, and the land, which is made by the same thread, came that much later (2026-12-30).
+async function withoutPictures(job){const draw=world?.coveredDraw;if(!draw||!job)return job;draw.waits=(draw.waits|0)+1;try{return await job;}finally{draw.waits--;}}
 async function settleWorldBehindCover(maxMs=2500,travel=false){
  const sc=world?.scene;if(!sc||sc.isDisposed)return;const start=performance.now();let rendered=0,seen=0,clean=0;
  // 0.3 map travel: keep the arrival picture up (up to 3 s, opt-out via ?arrivaltextures=0)
@@ -1278,9 +1287,10 @@ function v03ResetStage(stage){
 const playerProfile=()=>versionRoute.edition?selectV03PlayerTextures(character,engine.getCaps(),undefined,{storage:v03RawStorage,legacyStorage:equipmentStorage,search:location.search})
   :selectPlayerTextureProfile(character,engine.getCaps(),undefined,{release:versionRoute.release,desktopPreference:playerTextureSettings.value,desktopCompressedSize:versionRoute.edition?4096:8192});
 const playerManifestUrl=profile=>new URL(`${import.meta.env.BASE_URL}assets/${profile.manifest}.json`, location.href);
-// The new Rika: the pictures of the old skin, which nobody sees under her, are not asked for (v03/rika-new/old-skin.js). Whoever played chapter 2 last goes on as Elena: everything as ever then.
-const elenaNext=()=>{try{const at='moonforest-0.4:';return JSON.parse(v03RawStorage.getItem(at+'slots:v1'))?.[v03RawStorage.getItem(at+'last-slot:v1')]?.chapter===2;}catch{return false;}};
-const unseenAway=()=>isV2()&&versionRoute.edition&&wantsNewRika()&&!elenaNext()?{player:own=>import('./v03/rika-new/old-skin.js').then(skin=>{void skin.bonesAhead();return skin.spare(own);},()=>own)}:null;
+// The new Rika: the pictures of the old skin, which nobody sees under her, are not asked for (v03/rika-new/old-skin.js), nor is it seen where Elena and Joachim are played.
+const unseenAway=()=>isV2()&&versionRoute.edition&&wantsNewRika()?{player:own=>import('./v03/rika-new/old-skin.js').then(skin=>{void skin.bonesAhead();return skin.spare(own);},()=>own)}:null;
+// Her own files on the line before anybody asks for her (v03/rika-new/files.js).
+const openHerFiles=()=>import('./v03/rika-new/files.js').then(files=>files.openRikaFiles()).catch(()=>{});
 // What the placed props of the map are made of, for the first download.
 const placedFiles=async()=>versionRoute.edition==='moonforest-0.4'&&fastOn('overlap')?authoredMapResources(world,{storage:journeyStorage}):[];
 // 0.4: the first map is built while its files are still coming (?fast-overlap=0: first everything is fetched, then it is built).
@@ -1291,14 +1301,20 @@ function holdCamera(){const c=world.camera,angles=[c.alpha,c.beta,c.radius],targ
 // 0.4: the plan is made for the view the load ends with (?fast-firstview=0: as before). Until 2026-12-30 it looked from 13 m beside her past the road,
 // because setTarget turned the camera, and what really stands before her came one model after the other behind the title's curtain (1.1 s).
 const FIRST_VIEW=versionRoute.edition==='moonforest-0.4'&&fastOn('firstview');
+// Joachim and Elena stand on the title of whoever has told chapter 1. Their picture is not taken from behind the hero, as the first one of Rika's title is: while the curtain is still closed the lens goes to where the fight is seen from the side
+// (boot-attract.js compose), 120 degrees further round. It stands there from the first plan on, so that what is fetched, built and waited for is what that picture shows, and only what lies behind it comes later (first-picture.js). Until 2026-12-30 the
+// plan was made for the other view, and things came into the picture after the curtain had opened.
+let twoOnTitle=false;
+const turnToTwo=(camera,yaw)=>{if(twoOnTitle&&world.firstPicture&&Number.isFinite(yaw))camera.alpha=besideFight(yaw);};
 function placeFirstCamera(arrival=null){
   resetCamera();
   if(!isVillage()||villageOverview)return;
   const at=mapSpawn(),c=world.camera;c.setTarget(new Vector3(at.x,world.terrain.heightAt(at.x,at.z)+WARRIOR_DIMENSIONS.stableFocusHeight,at.z),false,FIRST_VIEW,FIRST_VIEW);
   if(FIRST_VIEW){
-    const kept=resumePose?.camera;
+    const kept=resumePose?.camera;let yaw=resumePose?.yaw;
     if(kept){c.alpha=kept.alpha;c.beta=Math.max(c.lowerBetaLimit??.01,Math.min(c.upperBetaLimit??3.13,kept.beta));c.radius=kept.radius;cameraZoom?.apply();}
-    else if(isV2()&&!arrival&&!resumePose&&!villageHorizon){c.beta=1.25;applyMinimapArrivalPose({rotation:{y:0}},c,null,{destination:character,position:at});}
+    else if(isV2()&&!arrival&&!resumePose&&!villageHorizon){c.beta=1.25;yaw=applyMinimapArrivalPose({rotation:{y:0}},c,null,{destination:character,position:at});}
+    turnToTwo(c,yaw);
   }
   c.getViewMatrix();c.getProjectionMatrix();
 }
@@ -1362,7 +1378,7 @@ async function loadCharacter() {
     playerTextureSettings.sync(selectedProfile);
     const manifestUrl = playerManifestUrl(selectedProfile);
     // her own files are on their way from here on at the latest (v03/rika-new/)
-    const oldSkin=wantsNewRika()&&unseenAway()&&!world.v03?.laterChapter?await import('./v03/rika-new/old-skin.js').catch(()=>null):null;let bare=null;if(oldSkin)void import('./v03/rika-new/files.js').then(files=>files.openRikaFiles()).catch(()=>{});
+    const oldSkin=unseenAway()?await import('./v03/rika-new/old-skin.js').catch(()=>null):null;let bare=null;if(oldSkin&&!world.v03?.heroAway)void openHerFiles();
     cameraBefore?.();cameraBefore=null;placeFirstCamera(arrival);
     loadDiagnostics.phase('download');loadMark('load:download');
     const begun=earlyStart;earlyStart=null;
@@ -1404,7 +1420,7 @@ async function loadCharacter() {
       // 0.4: the new land is made from here on, while the figure is still loading; the first picture waits for it below (v03/look).
       world.look?.arrive();
       await world.pendingNavigationWarm;world.pendingNavigationWarm=null;
-      world.destruction?.enter();loadMark('load:world-entered');
+      world.destruction?.enter({after:world.firstPicture?menuStands():null});loadMark('load:world-entered');
       // 0.3 has no practice scarecrow (user, 2026-11-29): its model is not loaded either.
       if(!world.gameplayV03){const {loadVillageTrainingTarget}=await import('./village-training.js');await loadVillageTrainingTarget(world,training);}
     }
@@ -1412,7 +1428,7 @@ async function loadCharacter() {
     await migrateCachedGlb(config, manifestUrl);loadMark('load:cache-migrated');
     // Her clips with the joints put right, as they were written down the last time (v03/kept-clips.js).
     const heroClips=isV2()&&versionRoute.edition==='moonforest-0.4'?keptClips().read(clipKey('warrior-v3',config.model)):null;
-    world.newRika?.dispose();world.newRika=null;judgedShield=null;meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;heroLife?.dispose();heroLife=world.heroLife=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
+    world.dressHero=null;world.newRika?.dispose();world.newRika=null;judgedShield=null;meleeAim?.reset();meleeAim=null;jumpPose?.dispose();jumpPose=null;playerGaze?.reset();playerGaze=null;heroLife?.dispose();heroLife=world.heroLife=null;warriorScabbard?.dispose();warriorScabbard=world.warriorScabbard=null;backpedalPose?.dispose();backpedalPose=null;jumpSurfaces?.reset();jumpSurfaces=world.playerJumpSurfaces=null;footDust?.dispose();footDust=null;setPlayerGuardLift(0);swordTrail?.clear();if (animator) animator.dispose();
     equipment?.dispose(); equipment = null;
     heroShade?.dispose();heroShade=null;heroNet?.dispose(true);heroNet=null;
     if (container) { for (const mesh of container.meshes) world.shadows.removeShadowCaster(mesh, false); container.dispose(); }
@@ -1544,9 +1560,18 @@ async function loadCharacter() {
     // rather than revealing the exported bind pose until a simulation tick.
     animator.update(0);
     // ?rika=new: another body over this one, which goes on doing all the work (v03/rika-new/). Not to be had, she is as she was. (Chapter 2 plays others.)
-    if(isV2()&&world.gameplayV03&&wantsNewRika()&&!world.v03?.laterChapter)try{const {playNewRika}=await import('./v03/rika-new/frame.js');world.newRika=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on,fight:()=>boss?.combatCount>0||!!world.villageDoppelganger?.active,scene:()=>!!(world.v03?.story?.sceneActive||world.v03?.story?.dialogueOpen)}});if(world.newRika)(await import('./v03/rika-new/stage.js')).attachScenes({world,actor,container,played:world.newRika});}catch(error){console.warn('[new Rika]',error);}
-    if(bare&&!world.newRika)void oldSkin.clothe({scene:world.scene,container,source:bare});
-    if(bare&&!world.newRika?.rika?.sheath)void warriorScabbard?.paint?.();
+    const body=container,wears=isV2()&&world.gameplayV03&&wantsNewRika(),wear=async()=>{let made=null;try{
+      const {playNewRika}=await import('./v03/rika-new/frame.js');made=await playNewRika({world,actor,container,sword:swordNode,shield:shieldNode,get:{result:()=>combatResult,controller:()=>controller,scabbard:()=>warriorScabbard,longsword:()=>world.v03Longsword,moved:()=>lastMoveDistance,roll:()=>rollDirection,dt:()=>meleeAimDt,gaze:()=>playerGaze,animator:()=>animator,other:()=>!!world.v03?.party?.on,fight:()=>boss?.combatCount>0||!!world.villageDoppelganger?.active,scene:()=>!!(world.v03?.story?.sceneActive||world.v03?.story?.dialogueOpen)}});
+      // (with her scenes, or not at all: half of her would stop the load)
+      if(made){const {attachScenes}=await import('./v03/rika-new/stage.js');if(container===body){attachScenes({world,actor,container,played:made});world.newRika=made;return;}}
+      made?.dispose();
+    }catch(error){made?.dispose();console.warn('[new Rika]',error);}};
+    // without a new body her old skin's pictures, without a sheath of hers the paint of the game's own
+    const finish=()=>Promise.all([bare&&!world.newRika?oldSkin.clothe({scene:world.scene,container:body,source:bare}):null,bare&&!world.newRika?.rika?.sheath?warriorScabbard?.paint?.():null]);
+    const paintHer=own=>{const generation=world.toolGeneration;return prepareModelShaders(world.newRika?{meshes:world.newRika.drawn}:body,{...own,preparation:createBossPreparation({label:'player',scene:world.scene,isCurrent:()=>container===body&&world.toolGeneration===generation&&!world.scene.isDisposed}),shadows:world.shadows});};
+    // Others are seen first (boot.js heroAway): she is put on when somebody needs her (v03/rika-new/later.js; boot.js needHero, boot-attract.js). A trip to another map keeps her as she is: only the land changes.
+    if(wears&&world.v03?.heroAway===true)world.dressHero=dressLater({world,body,isCurrent:()=>container===body&&!world.scene.isDisposed,wear,finish,paint:()=>paintHer()});
+    else{if(wears)await wear();await Promise.race([finish(),new Promise(resolve=>setTimeout(resolve,8000))]);}
     if(files?.soon.length)bringBehind(files.soon);
     $('#sword-select').disabled = !equipment; $('#shield-select').disabled = !equipment;
     $('#build-tag').textContent = isCave()?'CAVERN / 05':isPlains()?'PLAINS / 06':isForest()?'FOREST / 04':isVillage() ? 'VILLAGE / 03' : config.version || 'ARCHER / 01';
@@ -1580,14 +1605,13 @@ async function loadCharacter() {
     // First entry faces the warrior; an explicit portal arrival or saved
     // camera keeps its own orientation, preserving map continuity/resume.
     if(isV2()&&!arrival&&!resumePose&&!villageOverview&&!villageHorizon&&!elenaReviewMode){world.camera.alpha=Math.PI/2+actor.rotation.y-(config.forwardYaw||0);world.camera.beta=1.25;if(isVillage()&&world.gameplayV03)applyMinimapArrivalPose(actor,world.camera,input.panOffset,{destination:character,position:mapSpawn()});syncCameraFocus(0,{snap:true});}
-    restoreMapCamera(); updateButtons();
+    restoreMapCamera();turnToTwo(world.camera,actor.rotation.y); updateButtons();
     await skyReady;loadMark('load:player-set-up');
     // 0.3: after M08 Vivian has taken Elena; she no longer waits in the cave (elena-fight.js).
     if(isCave()&&world.v03?.elenaResidentWanted?.()!==false){const phase=world.v03?.elenaRetryPhase?.()??1;await boss.activateResident(actor,{reset:true,phase});}
     await prepareElenaReview();world.authoredPlacements?.update(0,actor);
     loadDiagnostics.phase('screen');loadMark('load:screen');loadingView.stage('shaders',.45,.8,loadingGeneration);
-    const preparedPlayer=container,preparedGeneration=world.toolGeneration;
-    await prepareModelShaders(world.newRika?{meshes:world.newRika.drawn}:preparedPlayer,{onProgress:(done,total)=>loadingView.stageProgress(done/total,loadingGeneration),preparation:createBossPreparation({label:'player',scene:world.scene,isCurrent:()=>container===preparedPlayer&&world.toolGeneration===preparedGeneration&&!world.scene.isDisposed}),shadows:world.shadows});
+    if(!world.dressHero)await paintHer({onProgress:(done,total)=>loadingView.stageProgress(done/total,loadingGeneration)});
     loadMark('load:player-shaders');loadingView.stage('effects',.8,1,loadingGeneration);
     // Keep the loading artwork through shader readiness and the first correctly
     // configured character/UI frame. Do not expose the legacy default scene.
@@ -1596,12 +1620,12 @@ async function loadCharacter() {
     const early=programQueueFor(engine)?.light===true,effects=withoutWaiting(engine,()=>Promise.all([chapterQuests?.prepareEffects?.(),world.goldLootView?.prepare?.(),world.actorContactShadows?.prepare?.(),townServices?.prepareDrops?.()]));
     if(early)effects.catch(error=>console.warn('[start] effects',error));else await effects;loadMark('load:effects-ready');await monstersPrep;loadMark('load:monsters-ready');await waitForSceneReady(world.scene,{onProgress:progress=>{assertFrameHealthy();loadingView.preparing(progress,loadingGeneration);}});
     loadMark('load:scene-ready');
-    assertFrameHealthy();applyRenderQuality();world.scene.render();ready=true;audio.setEnvironment(character);updateButtons();render(0);
+    assertFrameHealthy();applyRenderQuality();world.scene.render();ready=true;audio.setEnvironment(character);updateButtons();render(0);const land=withoutPictures(world.look?.settled(LAND_WAIT));
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     assertFrameHealthy();
     loadDiagnostics.finish();loadMark('load:first-frames');
     mapResourceInspector.captureReady();
-    if(world.villageStreaming)world.villageStreaming.active=true;await Promise.all([settleWorldBehindCover(),world.look?.settled(LAND_WAIT)]);assertFrameHealthy();
+    if(world.villageStreaming)world.villageStreaming.active=true;await land;loadMark('load:land');await settleWorldBehindCover();assertFrameHealthy();
     loadMark('load:complete');endAhead();
     loadingView.reveal(loadingGeneration);showMinimap();
     if (!motionSpeedControls.isOpen()) canvas.focus({ preventScroll: true });
@@ -1803,7 +1827,7 @@ function render(dt) {
   if(!simulateFrame&&world.v03?.stageHidden&&(coveredFrames=(coveredFrames+1)%12)!==0)return;
   // Behind the title's curtain: one frame of four, with the time of the others.
   if(world.v03?.worldUnseen){unseenDt+=dt;if((coveredFrames=(coveredFrames+1)%4)!==0)return;dt=Math.min(.1,unseenDt);unseenDt=0;}else unseenDt=0;
-  if(world.coveredDraw&&loadingAsset&&!ready){world.coveredDraw.held=(world.coveredDraw.held|0)+1;return;}
+  if(world.coveredDraw&&loadingAsset&&(!ready||world.coveredDraw.waits>0)){world.coveredDraw.held=(world.coveredDraw.held|0)+1;return;}
   if(!simulateFrame){syncCameraFocus(0);world.caveCamera?.beginFrame();world.outdoorCamera?.beginFrame();if(typeof syncLowerFraming==='function')syncLowerFraming(0,true);syncCaveFog();world.scene.render(!(world.caveCamera?.applied||world.outdoorCamera?.applied));screenProjection.beginFrame();updateStaminaNotice();updateHealthBars();goldLootView.project(screenProjection);world.outdoorCamera?.endFrame();world.caveCamera?.endFrame();return;}
   const framePreludeStart=frameDiagnostics.mark();
   elapsed += dt;
@@ -2210,20 +2234,22 @@ try {
   if(PACED)touchLag=createTouchLag({gl:()=>engine?._gl??null,pace:framePace});
   // 0.4: graphics calls that say what is so already are left out (quiet-gl.js, ?fast-calls=0).
   if(versionRoute.edition==='moonforest-0.4')installQuietGL(engine);
+  // 0.4: the includes of a shader are unfolded once, not for every program (shader-includes.js, ?fast-includes=0).
+  if(versionRoute.edition==='moonforest-0.4')installIncludesOnce(engine);
   trackRenderTargetHealth(engine);
   // 0.4: nothing that is read ahead can fetch a decoder from another house: whoever is too early waits until ours are named.
   if(versionRoute.edition==='moonforest-0.4'){requireOwnMeshopt();requireOwnKtx2();}
+  // Who is seen first: the page goes straight into a record, or Joachim and Elena stand on the title (v03/rika-new/later.js). Either needs other programs than the title of a newcomer, and so a list of its own (scripts/start-programs/run.mjs TWO).
+  const straight=!!v03Save?.intent,two=twoOnTitle=!straight&&othersFirst(v03Save)&&!cavePreviewOpts.enabled&&!new URLSearchParams(location.search).has('mode');
   // 0.4: shader programs are built without the script standing still, and those this device needed here the last time are built ahead,
   // behind the covers (program-queue.js, program-lists.js; ?fast-programs=0 is the engine's own way).
   if(versionRoute.edition==='moonforest-0.4'){
     // Until the first load has its own cover the splash is in front of everything.
     const queue=installProgramQueue(engine,{covered:()=>!loadBegun||preparationCovered()||document.documentElement.dataset.loading!==undefined});
     // The build has written a list for this kind of device (scripts/start-programs/run.mjs): the page holds it ready.
-    const ours=place=>SHIPPED_PROGRAMS[place+(touchDevice?'@touch':'@desktop')];
+    const ours=place=>SHIPPED_PROGRAMS[place+(touchDevice?'@touch':'@desktop')]??(place==='start:two'?ours('start'):undefined);
     programs=createProgramLists({queue,trusted:place=>!!ours(place),shipped:async place=>{const file=ours(place)??SHIPPED_PROGRAMS[place];return file?startPrograms(file):null;},kept:place=>{if(ours(place))keepStartPrograms(ours(place));},carry:new URLSearchParams(location.search).get('programlist')==='1',release:runningMainModule(document)});
-    // A page that goes straight into a record needs other things than the title: a list of its own.
-    let straight=false;try{straight=!!sessionStorage.getItem(versionRoute.edition+':intent:v1');}catch{/* no storage: the title's list */}
-    onCover(()=>{queue.flush();if(!programs.stats.place?.startsWith('start'))void programs.settle();});programsBegun=programs.begin(straight?'start:'+character:'start',{slice:PROGRAM_SLICE_MS}).catch(()=>0);
+    onCover(()=>{queue.flush();if(!programs.stats.place?.startsWith('start'))void programs.settle();});programsBegun=programs.begin(straight?'start:'+character:two?'start:two':'start',{slice:PROGRAM_SLICE_MS}).catch(()=>0);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)void programs.settle();});
   }
   // What had been built when a load mark was taken (load-trace.js SAMPLE_FIELDS). Marks only, never per frame.
@@ -2232,8 +2258,8 @@ try {
   // The lists the first load reads, and the resource worker, are asked for while the engine and the world are being made.
   if(versionRoute.edition==='moonforest-0.4'&&fastOn('start')&&isVillage()&&!villageReviewEnabled){void initializeResourceCache();const map=mapForCharacter(character);void warmStartupLists(playerManifestUrl(playerProfile()),{village:map,ground:groundManifestOf(map)});
     if(overlapStart())playerFiles=beginPlayerFiles(playerManifestUrl(playerProfile()),{edition:versionRoute.edition,...unseenAway()});
-    // her own files, while the title is still up
-    if(wantsNewRika()&&unseenAway())void import('./v03/rika-new/files.js').then(files=>files.openRikaFiles()).catch(()=>{});}
+    // her own files, while the title is still up; when others stand on it, behind the menu (heroAhead)
+    if(unseenAway()&&!two)void openHerFiles();}
   const updateGraphicsDevice=()=>{
     if(versionRoute.edition){
       const smith=versionRoute.edition==='moonforest-0.4'?smithTextureTier(engine.getCaps()):{};
@@ -3253,12 +3279,12 @@ try {
       world.v03Longsword?.dispose?.();world.v03Longsword=null;
     });
     // getState() refills one object (boot.js reads each call at once; its frame state is its own copy).
-    const v03State={ready:false,failed:false,character:'',mapId:null,pending:0};
+    const v03State={ready:false,failed:false,character:'',mapId:null,pending:0,missing:0};
     const v03HealPoint=new Vector3();
     world.v03=setupV03({root:$('#app'),save:v03Save,trialChapter:v03Trial?.chapter??null,world,input,actions,battle:boss,toast,thermalGuard,
       // How the warrior fights now: the longsword's guards, sword and shield, or plain swings (guards turned off).
       // The title's fight: the longsword is there and in her hands (no shield), or the record's own things again.
-      longsword:()=>ensureV03Longsword(),dressAgain:()=>townServices?.apply?.(),
+      longsword:()=>ensureV03Longsword(),dressAgain:()=>townServices?.apply?.(),dressHero:()=>world.dressHero?.(),heroAhead:()=>{if(world.dressHero)void openHerFiles();},
       combatStyle:()=>world.v03?.party?.style??(townServices?.shieldSlotEmpty?(swordsmanshipMode()?'longsword':'plain'):'shield'),
       shieldWorn:()=>!world.v03?.party?.on&&!!townServices?.shieldWorn,
       // Chapter 2 (v03/party): the player's model to hide and to copy, what a blow is worth, how far one may go.
@@ -3290,7 +3316,7 @@ try {
         // Only block the title reveal veil on pending geometry; progressive high-res texture
         // upgrades stream seamlessly after the base textures are already crisp on screen.
         // The title opens when nothing is still coming: neither models nor (0.4) programs that something in the picture waits for.
-        s.pending=(world.environment?.geometryPending??0)+(programQueueFor(engine)?.wanted??0);return s;},
+        s.missing=programQueueFor(engine)?.wanted??0;s.pending=(world.environment?.geometryPending??0)+s.missing;return s;},
       // Load trace (v03/load-trace.js): what the first load used, read when the menu appears or the file is asked for.
       // The black title's own measurements (v03/title-probe.js): first title of a page only, while the load trace still runs.
       titleProbe:(action,reason)=>{
@@ -3299,7 +3325,7 @@ try {
         else{world.loadProbe?.stop();world.loadProbe=null;loadPhaseProbe?.stop('left');loadPhaseProbe=null;}
       },
       // The menu stands, or play has begun: what was needed until here is the list of the start, the rest is this map's.
-      startEnded:()=>{laterFiles?.open();buildBehind();if(programs?.stats.place?.startsWith('start'))programs.menu();if(!restAsked){restAsked=true;void restOfWays();void askRestOfMap();}if(programs?.stats.place?.startsWith('start'))setTimeout(()=>{if(!programs.stats.place?.startsWith('start'))return;void programs.settle();void programs.begin('map:'+world.mapId);},3000);},
+      startEnded:()=>{tellMenu?.();laterFiles?.open();buildBehind();if(programs?.stats.place?.startsWith('start'))programs.menu();if(!restAsked){restAsked=true;void restOfWays();void askRestOfMap();}if(programs?.stats.place?.startsWith('start'))setTimeout(()=>{if(!programs.stats.place?.startsWith('start'))return;void programs.settle();void programs.begin('map:'+world.mapId);},3000);},
       loadTraceContext:()=>({...programReport(),titleProbe:world.loadProbe?.report()??null,loadProbe:loadPhaseProbe?.report()??null,scenery:sceneryLoadStats(),load:loadDiagnostics.snapshot(),downloads:recentResourceDownloadStats(),ahead:{...aheadStats},manifestReads:{...manifestReadStats},graphics:engine?readRendererInfo(engine):null,gpuTier,
         webgl:engine?.webGLVersion??null,parallelShaderCompile:!!engine?.getCaps?.().parallelShaderCompile,antialias:engine?.getCreationOptions?.().antialias??null,
         playerTextures:playerTextureSelection,renderResolution:renderResolution(),longTasks:longTaskLog?.snapshot()??null,preparedShaders:engine?inspectPreparedEffects(engine):null,

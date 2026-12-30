@@ -36,7 +36,7 @@ test('P1: the end of a heavy quest is paid and not announced',async()=>{
  for(const [cursor,id,who,gold,quiet] of [[at('M09',1),'M09','innkeeper',100,true],[at('M10',0),'M10','foster-father',QUESTS[index('M10')].reward.gold??0,false]]){
   const g=await open(cursor),purse=g.h.wallet.balance;
   try{
-   await press(g,who);await g.p.finish();g.p.frames(200);
+   await press(g,who);await g.p.finish();/* the card comes when the name of the village has gone (4.3 s at most, 2026-12-31) */g.p.frames(300);
    assert.ok(g.h.economy.hasSettledQuest(id),id+' is settled');assert.equal(g.h.wallet.balance-purse,gold,id+' is paid');
    assert.equal(g.h.seen.has(t('hud.questDone')),!quiet,id+': the card');
    if(quiet)assert.equal([...g.h.seen.keys()].some(text=>text.includes(t('reward.gold',{n:gold}))),false,id+': no reward over it');

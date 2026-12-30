@@ -19,6 +19,7 @@ import {fastSwitch} from './fast-switch.js';
 import {QUIET} from './quiet.js';
 import {MOVERS,SHADE_STEP,SIGHT,shadowSightOn} from './shadow-sight.js';
 import {RUNS} from './ground-squares.js';
+import {strip} from './v03/look/kept-strip.js';
 import {later} from './same-shape.js';
 
 // A short way for a draw that is like the last one.
@@ -259,7 +260,7 @@ function paintOf(kind,material){
 class Lane{
  constructor(){
   // Every field in the same order for every kind: one shape, so V8 reads all of them the same quick way.
-  this.epoch=0;this.kind=0;this.renderPass=-1;this.view=0;this.used=0;this.key=0;this.instanced=false;this.thin=false;this.bones=false;this.boneTexture=false;this.morphs=false;
+  this.epoch=0;this.kind=0;this.renderPass=-1;this.view=0;this.used=0;this.last=0;this.instanced=false;this.thin=false;this.bones=false;this.boneTexture=false;this.morphs=false;
   this.part=null;this.mesh=null;this.info=null;this.data=null;this.node=null;this.store=null;
   this.material=null;this.paint=null;this.wrapper=null;this.effect=null;this.pipe=null;this.program=null;this.defines=null;this.block=null;this.slot=undefined;
   this.world=null;this.visibility=null;this.array=null;this.index=null;this.runs=null;this.units=NONE;this.uniforms=NONE;this.which=NONE;this.names=NONE;
@@ -288,7 +289,7 @@ function makeLane(mesh,part,wrapper,material,read){
  const lane=new Lane(),pipe=effect._pipelineContext;
  lane.kind=kind;lane.renderPass=pass.renderPass;lane.view=pass.view;lane.part=part;lane.mesh=mesh;lane.info=mesh._internalAbstractMeshDataInfo;lane.data=mesh._internalMeshDataInfo;lane.node=mesh._nodeDataStorage;lane.store=mesh._instanceDataStorage;
  lane.material=material;lane.wrapper=wrapper;lane.effect=effect;lane.pipe=pipe;lane.defines=defines;lane.instanced=wrapper._wasPreviouslyUsingInstances===true;lane.thin=mesh.hasThinInstances;lane.deep=!pass.engine._colorWrite;lane.own=material._storeEffectOnSubMeshes;
- lane.key=material.uniqueId+(mesh.metadata?.moonforestOutline===true?INK_LAST:0);
+ lane.last=mesh.metadata?.moonforestOutline===true?INK_LAST:0;
  let notes=pipe[PROGRAM];if(notes===undefined||notes.program!==pipe.program)notes=pipe[PROGRAM]=new ProgramNotes(effect,pipe);lane.program=notes;
  if(!(ink?inkLane:paintLane)(lane,mesh,part,wrapper,material,effect,defines,read))return null;
  laneCounts.made++;return lane;
@@ -452,6 +453,14 @@ function renderWithInstances(subMesh,fillMode,batch,effect,engine){
  const storage=batch.parent,holder=this._instanceDataStorage,scene=this._scene,list=batch.visibleInstances[subMesh._id],self=!!batch.renderSelf[subMesh._id];
  if(!on||!list&&!self||!effect||fillMode!==0||engine.isWebGPU||!(engine.webGLVersion>1)||holder.isFrozen||holder.manualUpdate||holder.forceMatrixUpdates||Mesh.INSTANCEDMESH_SORT_TRANSPARENT||this.billboardMode!==0||this.morphTargetManager||scene.needsPreviousWorldMatrices||scene.floatingOriginMode||this._draw!==nativeDraw&&this[RUNS]===undefined||this._bindDirect!==nativeBindDirect||this._unIndexed){
   const note=storage[SENT];if(note!==undefined)note.valid=false;return nativeInstances.call(this,subMesh,fillMode,batch,effect,engine);
+ }
+ // (one strip of the land that is kept while the lens rests: only those that reach into it, from its own buffers; what is drawn over a list, the ink of a few of them, has a list of its own)
+ if(strip.crops!==null&&this[RUNS]===undefined){
+  const shown=storage.visibleInstances,whole=shown?shown[scene.getRenderId()]??shown[shown.defaultRenderId]:null,ink=!!list&&list!==whole,n=strip.crops.bind(this,list??null,ink?undefined:shown?.version,self,effect,ink);
+  if(n>=0){
+   scene._activeIndices.addCount(subMesh.indexCount*n,false);laneCounts.kept++;
+   if(n>0){const {_onBeforeDrawObservable:heard}=this._internalMeshDataInfo;if(heardBy(heard))tell(heard,this);engine.drawElementsType(0,subMesh.indexStart,subMesh.indexCount,n);engine.unbindInstanceAttributes();}return this;
+  }
  }
  let note=storage[SENT];if(note===undefined)note=storage[SENT]=new Sent();
  const renderPass=engine.currentRenderPassId;
@@ -686,7 +695,8 @@ function renderSorted(list,compare,camera,transparent,noDepthPass){
  const n=list.length,data=list.data,row=rowOf(list,n),{keys,order}=row;let same=row.n===n&&row.rule===rule;row.n=-1;
  for(let i=0;i<n;i++){
   const part=data[i],lane=part[LANE];let key;
-  if(lane!==undefined&&lane.info._material===lane.material)key=rule===1?lane.key:lane.key%INK_LAST;
+  // (a paint's number is asked every time: the trees hand theirs round with the season, trees-draw.js arrange())
+  if(lane!==undefined&&lane.info._material===lane.material)key=lane.material.uniqueId+(rule===1?lane.last:0);
   else{const mesh=part._mesh,material=mesh.material;if(!material)return nativeSorted.call(RenderingGroup,list,compare,camera,transparent,noDepthPass);key=material.uniqueId+(rule===1&&mesh.metadata?.moonforestOutline===true?INK_LAST:0);}
   if(keys[i]!==key){keys[i]=key;same=false;}
  }

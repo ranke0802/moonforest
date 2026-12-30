@@ -395,10 +395,13 @@ export function elenaJournal(lang){
    // She is where the story is: set down before the gate, at the gate when the goblins come, at the clinic that night. Five times
    // fifty-five metres to and fro across the village with nothing on the way were most of this act (red team 2026-12-24).
    {at:'E22/arrive',members:['elena'],hour:11,from:{x:.2,z:58.6,yaw:Math.PI}},
-   {at:'E22/alarm',members:['elena'],hour:17.2},
+   // The first evening: they come while the sun is still up (c2-coal says so), and it goes down over the talk of the two at the gate, from the first word after the fight to Halian's boots in one light: "지금 저녁이에요". Until 2026-12-30 her
+   // light had healed him an hour before he said that it did not hurt, with the dark between, and the sky was that of an afternoon.
+   {at:'E22/alarm',members:['elena'],hour:18.2},
    // She runs there herself (until 2026-12-28 the last word had set her down at the gate): the goblins wait until she is near (raid.near).
-   {at:'E22/gate',members:both,swap:false,hour:17.2,eased:true,place:{map:'village',x:.6,z:58.5}},
-   {at:'E22/meet',members:both,swap:false,hour:18.2},
+   {at:'E22/gate',members:both,swap:false,hour:18.2,eased:true,place:{map:'village',x:.6,z:58.5}},
+   {at:'E22/wound',members:both,swap:false,hour:18.8,place:{map:'village',x:.6,z:58.5}},
+   {at:'E22/meet',members:both,swap:false,hour:18.8},
    {at:'E22/bell',members:['elena'],hour:22.2,from:{x:-3.2,z:-.9,yaw:Math.PI}},
    {at:'E22/rounds',members:['elena'],hour:8.6,from:{x:-3.4,z:-4.2,yaw:Math.PI+.35}},
    {at:'E23/excuse',members:both,swap:false,hour:10.5,place:{map:'village',x:-2.4,z:-.4,yaw:-2.4,once:true}},
@@ -428,7 +431,7 @@ export function elenaJournal(lang){
    // It begins as the last of them falls (four hours had gone by in that second until 2026-12-26).
    {at:'E28/vial',members:both,hour:11.3,weather:'rain',gentle:{seconds:3.5,wait:3.5}},
    {at:'E29/walk',members:both,hour:13,weather:'clear'},
-   {at:'E29/promise',members:both,hour:18.5,music:TENDER},
+   {at:'E29/promise',members:both,hour:18.8,music:TENDER},
    {at:'E30/water',members:both,hour:19.6,weather:'cloudy'},
    {at:'E30/stand',members:['joachim'],hour:20.8,weather:'cloudy'},
    {at:'E30/dart',members:['joachim'],hour:20.9,weather:'cloudy',music:'none'},
@@ -436,7 +439,8 @@ export function elenaJournal(lang){
    {at:'E30/run',members:['elena'],ghost:'joachim',ghostAt:FALLEN_KNEEL,from:PLACES.inside,hour:21,weather:'cloudy',music:'none'},
    {at:'E30/close1',members:['elena'],ghost:'joachim',ghostAt:FALLEN_LIE,hour:21,weather:'cloudy',music:'none'},
    {at:'E31/door',members:['elena'],ghost:'joachim',hour:23.6,weather:'rain',music:'none'},
-   {at:'E31/woods',members:['elena'],ghost:'joachim',hour:.6,weather:'cloudy',music:'none'},
+   // Before dawn: her emblem broke after three (c2-door), and the hour of the bell is long past (until 2026-12-30 it was half past midnight here, before that).
+   {at:'E31/woods',members:['elena'],ghost:'joachim',hour:4.4,weather:'cloudy',music:'none'},
    {at:'E32/lab',members:['elena'],ghost:'joachim',ghostAt:ALTAR_LIE,dark:true,hour:1},
    {at:'E32/road',members:['elena'],ghost:'joachim',dark:true,from:{x:-88.6,z:-14.0,yaw:2.2},hour:9.5,weather:'clear',music:'none'},
    {at:'E33/rika',members:['elena'],ghost:'joachim',ghostAt:ALTAR_LIE,dark:true,hour:1},

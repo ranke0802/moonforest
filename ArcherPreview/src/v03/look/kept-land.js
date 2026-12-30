@@ -30,6 +30,7 @@ import {Mesh} from '@babylonjs/core/Meshes/mesh.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh.js';
 import {WALK,createWalk} from './kept-walk.js';
 import {strip} from './kept-strip.js';
+import {Crops,Wedge,boxOf,cropOn} from './kept-crop.js';
 import {marked,somebodys} from './kept-whose.js';
 
 export const KEPT=Object.freeze({every:.042,most:1/2,calm:6,still:30,samples:4,
@@ -86,7 +87,7 @@ const lends=target=>!!target&&target._generateDepthBuffer===true&&target._genera
 
 /** stamp(): a number that changes with every switch of the look. ground(x,z): the height of the land there. opened(): told after another picture has been bound (sky-done.js keeps a note of it). gust(): how hard the wind blows, 0..1.
  *  now(): seconds on the wall. proof: false: the chip is not asked first whether it can (a stand-in that draws nothing). update(dt): the told time, before the picture. */
-export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=()=>{},gust=()=>0,now=()=>performance.now()/1000,proof=true,touch=false,on=keptWay()>0,strips=keptWay()||3,walking=walkWanted(),toward=()=>UP,settings=KEPT}){
+export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=()=>{},gust=()=>0,now=()=>performance.now()/1000,proof=true,touch=false,on=keptWay()>0,strips=keptWay()||3,walking=walkWanted(),toward=()=>UP,settings=KEPT,crop=cropOn()}){
  if(!keptPossible(engine))return null;teach();
  const S=settings,gl=engine._gl,notes=new WeakMap(),land=LISTS.map(()=>new SmartArray(64)),marks=LISTS.map(()=>new Uint8Array(256)),none=new SmartArray(1),raw=t=>t.getInternalTexture()._hardwareTexture.underlyingResource;
  const counts={plain:0,drawn:0,strip:0,straight:0,carried:0,kept:0,lens:0,piece:0,time:0,stride:0,wall:0,parts:0};
@@ -188,7 +189,7 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  function free(){
   colour?.dispose();depth?.dispose();if(box)gl.deleteFramebuffer(box);own?.dispose();colour=depth=box=own=null;width=height=0;uncut();end();
  }
- function uncut(){for(const t of tiles){t.colour.dispose();t.depth.dispose();gl.deleteFramebuffer(t.box);}tiles=[];if(piece){gl.deleteFramebuffer(piece.many);gl.deleteRenderbuffer(piece.colour);gl.deleteRenderbuffer(piece.depth);piece=null;}}
+ function uncut(){for(const t of tiles){t.colour.dispose();t.depth.dispose();gl.deleteFramebuffer(t.box);t.crops?.dispose();}tiles=[];if(piece){gl.deleteFramebuffer(piece.many);gl.deleteRenderbuffer(piece.colour);gl.deleteRenderbuffer(piece.depth);piece=null;}}
  function picture(internal,name,w,h){
   const made=engine.wrapWebGLTexture(gl.createTexture(),false,Constants.TEXTURE_NEAREST_SAMPLINGMODE,w,h);engine._bindTextureDirectly(gl.TEXTURE_2D,made,true);gl.texStorage2D(gl.TEXTURE_2D,1,internal,w,h);engine._bindTextureDirectly(gl.TEXTURE_2D,null);
   const t=new ThinTexture(made);t.name=name;t.wrapU=t.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;return t;
@@ -236,27 +237,30 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
  // n strips of a picture w by h. (Their borders at every fourth point: what is thinned out in a pattern of four by four, leaves and stones, keeps it.)
  function cutInto(n,w,h,samples){
   if(tiles.length===n&&width===w&&height===h&&piece.samples===samples)return;uncut();width=w;height=h;let from=0,most=0;
-  for(let i=0;i<n;i++){const to=i===n-1?w:Math.round(w*(i+1)/n/4)*4,wide=to-from;const t={x:from,w:wide,age:0,told:0,good:false,then:new Matrix(),...noteless(),...pair(wide,h,'land')};tiles.push(t);
+  for(let i=0;i<n;i++){const to=i===n-1?w:Math.round(w*(i+1)/n/4)*4,wide=to-from;const t={x:from,w:wide,age:0,told:0,good:false,then:new Matrix(),lists:LISTS.map(()=>new SmartArray(64)),crops:crop?new Crops(engine):null,...noteless(),...pair(wide,h,'land')};tiles.push(t);
    // Carried, a dot lies between those of the kept picture. (Put down as it is, it is fetched dot by dot, whatever stands here.)
    if(walk)engine.updateTextureSamplingMode(Constants.TEXTURE_BILINEAR_SAMPLINGMODE,t.colour.getInternalTexture());if(wide>most)most=wide;from=to;}
   piece=sampledPiece(most,h,samples);
  }
  // Thirds, or halves when a third would grow too old for what moves (and thirds again only when that is well over: another cut makes other pictures).
  const finest=()=>touch&&strips>1?S.finer:S.most,cut=()=>{const two=tiles.length===2;return gust()>S.gust*(two?.78:1)||beat>S.slow*(two?.88:1)||drift*2>finest()*(two?.7:.9)?2:3;};
- // What of the land has something between x0 and x1, into chosen. Only what says where it is can be left out.
- const edge=new Float64Array(8);
- function edges(x0,x1){const m=scene.getTransformMatrix().m;for(let s=0;s<2;s++){const k=(s?x1:x0)/width*2-1,g=s?-1:1,o=s*4,x=g*(m[0]-k*m[3]),y=g*(m[4]-k*m[7]),z=g*(m[8]-k*m[11]),l=1/(Math.sqrt(x*x+y*y+z*z)||1);edge[o]=x*l;edge[o+1]=y*l;edge[o+2]=z*l;edge[o+3]=g*(m[12]-k*m[15])*l;}}
- function beside(mesh){const {centerWorld:c,radiusWorld:r}=mesh.getBoundingInfo().boundingSphere;return edge[0]*c.x+edge[1]*c.y+edge[2]*c.z+edge[3]<-r-.05||edge[4]*c.x+edge[5]*c.y+edge[6]*c.z+edge[7]<-r-.05;}
- function outside(mesh){
-  if(mesh.alwaysSelectAsActiveMesh||mesh.infiniteDistance||mesh.hasThinInstances)return false;
-  const some=mesh._getInstanceDataStorage?.().visibleInstances,list=some?some[scene.getRenderId()]??some[some.defaultRenderId]:null;if(!list||!list.length)return beside(mesh);
-  for(let i=0;i<list.length;i++)if(!beside(list[i]))return false;return !mesh.isVisible||beside(mesh);
+ // What of the land has something between x0 and x1, into lists. Only what says where it is can be left out: by its box, where it stands (kept-crop.js). crops: the strip's own, then of whatever stands several times only those are sent that reach into it.
+ const wedge=new Wedge();
+ function reaches(mesh,crops){
+  if(mesh.alwaysSelectAsActiveMesh||mesh.infiniteDistance||mesh.hasThinInstances)return true;
+  const some=mesh._getInstanceDataStorage?.().visibleInstances,list=some?some[scene.getRenderId()]??some[some.defaultRenderId]:null,box=boxOf(mesh);if(box===null)return true;
+  if(!list||!list.length)return !wedge.beside(box,mesh.getWorldMatrix().m);const self=mesh.isVisible&&!mesh._internalAbstractMeshDataInfo._onlyForInstances;
+  if(crops!==null)return crops.has(mesh,list,some.version,self);
+  for(let i=0;i<list.length;i++)if(!wedge.beside(box,list[i].getWorldMatrix().m))return true;return self&&!wedge.beside(box,mesh.getWorldMatrix().m);
  }
- function pick(x0,x1){edges(x0,x1);for(let k=0;k<land.length;k++){const {data,length}=land[k],to=chosen[k];for(let i=0;i<to.length;i++)to.data[i]=null;to.length=0;for(let i=0;i<length;i++)if(!outside(drawnBy(data[i])))to.push(data[i]);}}
+ function pick(x0,x1,lists=chosen,crops=null){
+  const {m}=scene.getTransformMatrix();wedge.aim(m,width,x0,x1);crops?.aim(m,width,x0,x1);
+  for(let k=0;k<land.length;k++){const {data,length}=land[k],to=lists[k];to.length=0;for(let i=0;i<length;i++)if(reaches(drawnBy(data[i]),crops))to.push(data[i]);}
+ }
  // One strip into its own picture. The whole picture's viewport is moved so that this strip of it comes to lie in the target.
  function drawTile(group,t){
   // (the picture has been wiped and nothing else: said to be worthless, else a chip that draws in tiles puts all of that away and fetches it again)
-  gl.invalidateFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer?letGo:letGoCanvas);gl.bindFramebuffer(gl.FRAMEBUFFER,piece.many);engine._viewport(-t.x,0,width,height);wipe();pick(t.x,t.x+t.w);strip.from=t.x/width;strip.to=(t.x+t.w)/width;try{render(group,chosen);}finally{strip.from=0;strip.to=1;}handOver(piece.many,t.box,t.w,height);
+  gl.invalidateFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer?letGo:letGoCanvas);gl.bindFramebuffer(gl.FRAMEBUFFER,piece.many);engine._viewport(-t.x,0,width,height);wipe();pick(t.x,t.x+t.w,t.lists,t.crops);strip.from=t.x/width;strip.to=(t.x+t.w)/width;strip.crops=t.crops;try{render(group,t.lists);}finally{strip.from=0;strip.to=1;strip.crops=null;for(const list of t.lists)letGoOf(list);}handOver(piece.many,t.box,t.w,height);
   gl.bindFramebuffer(gl.FRAMEBUFFER,engine._currentFramebuffer);engine.setViewport(camera.viewport);wipe();note(t);t.then.copyFrom(scene.getTransformMatrix());t.age=0;t.told=told;t.good=true;counts.strip++;
  }
  function drawStrips(group,target,anew){
@@ -270,7 +274,8 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
   settle();if(!next)counts.kept++;
  }
  // Whatever was not drawn counts as drawn; nothing is held on to.
- function settle(){for(const mine of land)for(let i=0;i<mine.length;i++)passed(mine.data[i]);for(const mine of chosen){for(let i=0;i<mine.length;i++)mine.data[i]=null;mine.length=0;}}
+ const letGoOf=list=>{for(let i=0;i<list.length;i++)list.data[i]=null;list.length=0;};
+ function settle(){for(const mine of land)for(let i=0;i<mine.length;i++)passed(mine.data[i]);chosen.forEach(letGoOf);}
  // tile: where in the picture it lies, else it is as large as the picture. marked: the stencil is set already (kept-walk.js).
  function putDown(colour,depth,how=Constants.ALWAYS,tile=null,marked=false){
   const {effect}=wrapper,stencil=engine.getStencilBuffer(),rule=engine.getDepthFunction();
@@ -357,6 +362,8 @@ export function createKept({scene,engine,camera,stamp=()=>0,ground=null,opened=(
   get strips(){return strips;},set strips(n){n=n>1?3:1;if(n===strips)return;strips=n;free();},
   /** Whether the land is carried on while the lens moves (a trial). */
   get walking(){return walk!==null;},set walking(v){goOn(!!v);},
+  /** Whether every strip has lists of its own, with only those in them that reach into it (kept-crop.js). */
+  get crop(){return crop;},set crop(v){v=!!v;if(v===crop)return;crop=v;free();},
   /** Into how many strips it is cut just now. */
   get parts(){return tiles.length||1;},
   get on(){return on;},set on(v){v=!!v;if(v===on)return;on=v;if(on)prepare();else free();},

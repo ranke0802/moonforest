@@ -1211,3 +1211,37 @@ test('village palisade gate: trying to walk past Jeffrey during M01/jeffrey auto
  h.shell.update(.016);await settle(2);
  assert.equal(h.document.querySelector('.v03-dialogue').hidden,true);
 });
+
+// Whoever has told chapter 1 finds Joachim and Elena on the title: the heroine is not dressed for it (rika-new/later.js, 2026-12-30), but always before a game in which she is seen, and behind something that covers her.
+test('the heroine is dressed behind the dream, the picture of a record or the way back to the title, and the title of the two says that she is not needed',async()=>{
+ const {tellEarlierChapters}=await import('../src/v03/chapter-trial.js'),{openNewGame}=await import('../src/v03/chapter-progress.js'),slowly=ms=>ms>=60000?new Promise(()=>{}):Promise.resolve(); // (needHero waits a minute at most)
+ const records=(told=true)=>{const local=memory(),session=memory(),seed=createSaveSession({local,session,edition:E,now:()=>50});seed.commit({chapter:2,character:'warrior-plains',title:'x'});if(told)tellEarlierChapters(seed.journey,2);else openNewGame(seed.journey,2);return {local,session,seed};};
+ const nobody=harness();assert.equal(nobody.shell.heroAway,false,'a first visit shows her');
+ // The start is over (main.js startEnded: the rest of the map and the next screens' files come then) when the menu stands, and with the two when they do: until then the picture is black behind it.
+ const over=h=>{const at=[];h.api.startEnded=()=>at.push([h.shell.screen,h.shell.worldUnseen]);return at;},first=over(nobody);nobody.finishSplash();await nobody.reveal();assert.deepEqual(first,[['title',false]]);
+ {const {local,session}=records(),h=harness({local,session,wait:ms=>ms>=20000?new Promise(()=>{}):Promise.resolve()}),at=over(h);let come;h.shell.party.prepare=()=>new Promise(go=>{come=go;});h.finishSplash();await h.reveal();assert.equal(h.shell.worldUnseen,true,'the menu before the curtain');assert.deepEqual(at,[]);for(let i=0;i<4;i++){come?.();await settle(6);}assert.deepEqual(at[0],['title',false]);}
+ // dressHero as main.js has it: there until she is dressed, the same for all who ask. seen: whether anything covered the picture when she was ready.
+ const undressed=h=>{const at={asked:[],covered:[],trips:0};let job=null,done=true;at.again=()=>{at.asked.length=at.covered.length=0;job=null;done=false;at.trips=h.log.filter(l=>l.startsWith('travel:')).length;};at.again();
+  h.api.dressHero=()=>{if(done)return undefined;at.asked.push(h.shell.screen);return job??=(async()=>{await settle(3);const layer=h.document.querySelector('.v03-opening');at.covered.push(!layer.hidden&&!layer.classList.contains('is-releasing'));at.travelled=h.log.filter(l=>l.startsWith('travel:')).length-at.trips;done=true;})();};return at;};
+ const title=async({told=true,second=null}={})=>{const {local,session,seed}=records(told);if(second){seed.bindTo(1);seed.restartIn(2);seed.commit({chapter:1,title:'x',...second});seed.bindTo(1);}
+  const h=harness({local,session,wait:slowly,inPlace:true,stopWorld:true,reloadProgress:true}),at=undressed(h);assert.equal(h.shell.heroAway,told,'behind the logo');h.finishSplash();await h.reveal();await settle(40);return {h,at};};
+ // (no models here: the two cannot come, and the title falls back on her)
+ const a=await title();assert.equal(a.at.asked[0],'title');a.at.again();
+ await newGame(a.h,3);await settle(80);assert.equal(a.h.shell.screen,'play');assert.equal(a.at.asked[0],'opening','while the dream is told');assert.deepEqual(a.at.covered,[true]);assert.equal(a.h.shell.heroAway,false,'who plays is seen');
+ // Back to the title and on with the record of chapter 1: play waits for her under its picture.
+ assert.equal(await a.h.shell.returnToTitle(),true);await settle(20);a.at.again();await loadGame(a.h,3);await settle(60);assert.equal(a.h.shell.screen,'play');assert.equal(a.at.asked[0],'play');assert.deepEqual(a.at.covered,[true]);
+ // A record of chapter 1 on another map: a trip keeps her as she is, so she is dressed before it.
+ const b=await title({second:{character:'warrior-v3',place:'숲의 경계 마을',placeKey:'warrior-v3'}});b.at.again();await loadGame(b.h,2);await settle(60);
+ assert.equal(b.h.state.character,'warrior-v3');assert.deepEqual(b.at.covered,[true]);assert.equal(b.at.travelled,0,'dressed before the trip');
+ // A game begun in chapter 2 has told nothing: the title it comes back to is hers. The page had gone straight into the record, where nobody saw her.
+ const {local,session,seed}=records(false);seed.request(1,'load');const c=harness({local,session,wait:slowly,inPlace:true,stopWorld:true,reloadProgress:true}),at=undressed(c);assert.equal(c.shell.heroAway,true,'straight into chapter 2');
+ c.finishSplash();for(let i=0;i<6;i++){await settle(20);c.shell.update(.016);}assert.equal(c.shell.screen,'play');assert.equal(c.shell.heroAway,true,'the two are played');assert.deepEqual(at.asked,[],'nobody asked for her');
+ assert.equal(await c.shell.returnToTitle(),true);assert.deepEqual(at.covered,[true]);assert.equal(c.shell.screen,'title');assert.equal(c.shell.heroAway,false);
+ // Of chapter 1 a page that goes straight into the record shows her, and so does one that begins anew.
+ const straight=(chapter,mode)=>{const {local,session}=chapter===2?records():{local:memory(),session:memory()},s=createSaveSession({local,session,edition:E});if(chapter===1)s.commit({chapter:1,character:'warrior-plains',title:'x'});s.request(1,mode);return harness({local,session}).shell.heroAway;};
+ assert.equal(straight(2,'load'),true);assert.equal(straight(1,'load'),false);assert.equal(straight(2,'new'),false);
+});
+test('the menu follows the logo at once where the world has stood quiet behind it; what is still coming when the logo goes is waited for (2026-12-30)',async()=>{
+ const pictures=async pending=>{const h=harness(),stands=()=>h.document.querySelector('.v03-title').classList.contains('scene-ready');h.state.pending=pending;for(let i=0;i<20;i++)h.shell.update(.016);h.finishSplash();await settle();h.state.pending=0;assert.equal(stands(),false);let n=0;while(!stands()&&n<60){h.shell.update(.016);n++;}h.shell.dispose();return n;};
+ assert.ok(await pictures(0)<=2);const n=await pictures(1);assert.ok(n>=9&&n<=13,n+' pictures of a sixtieth');
+});

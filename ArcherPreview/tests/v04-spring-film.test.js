@@ -81,6 +81,22 @@ test('the petals before the lens: a smooth sheet through the corners of the file
  film.update(.1,'bloom');for(let i=0;i<=150;i++){film.update(.1,'bloom');film.look('bloom',i*.1,eye,aim);assert.equal(world.meadowBrush.x,eye.x);for(const mesh of field)assert.ok(Math.hypot(mesh.position.x-eye.x,mesh.position.z-eye.z)>.6,mesh.name+' in its way');}
  film.close();assert.equal(world.meadowBrush,null);film.dispose();
 });
+// 2026-12-31 (main and the filmer; the author's rule of the day before: nothing between the lens and what is told): for a second and a half the flower's own heads stood before the wagon and its driver.
+test('from the flower to the road nothing that grows stands before the wagon, its horse or its driver: neither the flower the lens begins at nor the ones round it, on the road as the game has it',async t=>{
+ quiet(t);const {scene}=bareStage(t),world={scene,mapId:'great-plains',terrain:{heightAt:()=>0},shadows:null,lighting:null},film=createSpringFilm({api:{world},hours(){},loadFlower:moonwort,makeBody:more=>createPartyBody({...more,makeWorld:(w,s)=>createDirectCastWorld(w,s,bareCast)})});t.after(()=>film.dispose());await film.prepare();
+ // story.js FIRST_ROAD; the wagon is 33 m from its place as the shot begins and rolls at .85 m a second
+ const yaw=-2.078,fx=Math.sin(yaw),fz=Math.cos(yaw),S={x:-71.49,z:-25.83},wagon={x:0,y:0,z:0},at=t=>{const a=33-.85*t;wagon.x=S.x-fx*a;wagon.z=S.z-fz*a;};at(0);film.open({...S,fx,fz});film.wagon=wagon;film.update(0,'bloom');film.update(.1,'bloom');
+ const grown=scene.meshes.filter(mesh=>mesh.isEnabled()&&(/v04-film-field-/.test(mesh.name)||!mesh.skeleton&&mesh.getTotalVertices()>3000)).map(mesh=>{const P=(mesh.sourceMesh??mesh).getVerticesData('position'),w=mesh.computeWorldMatrix(true),rows=[];for(let i=0;i<P.length;i+=6){const p=Vector3.TransformCoordinates(new Vector3(P[i],P[i+1],P[i+2]),w);if(p.y>.06)rows.push(p);}return rows;});assert.ok(grown.length>12&&grown.some(rows=>rows.length>1000),'the flower and the ones round it: '+grown.length);
+ const eye=new Vector3(),aim=new Vector3(),forward=new Vector3(),right=new Vector3(),up=new Vector3(),d=new Vector3(),wide=Math.tan(.4)*16/9,high=Math.tan(.4),see=(x,y,z)=>{d.set(x-eye.x,y-eye.y,z-eye.z);const far=Vector3.Dot(d,forward);return [Vector3.Dot(d,right)/far/wide,Vector3.Dot(d,up)/far/high,far];};let least=9;
+ for(let s=0;s<=12;s+=.1){
+  at(s);film.look('bloom',s,eye,aim);aim.subtractToRef(eye,forward).normalize();Vector3.CrossToRef(forward,Vector3.UpReadOnly,right);right.normalize();Vector3.CrossToRef(right,forward,up);
+  // wagon with canopy and driver, and the horse before it: to its right, up, ahead
+  const boxes=[[1.05,.35,2.9,0],[.4,.2,2.2,3.9]].map(([half,low,top,ahead])=>{const c=[[-half,low],[half,low],[-half,top],[half,top]].map(([x,y])=>see(wagon.x+fx*ahead-fz*x,y,wagon.z+fz*ahead+fx*x));return [Math.min(...c.map(v=>v[0])),Math.max(...c.map(v=>v[0])),Math.min(...c.map(v=>v[1])),Math.max(...c.map(v=>v[1])),c[0][2]];});
+  for(const [x0,x1,y0,y1] of boxes)assert.ok(x0>-.8&&x1<.8&&y0>-.8&&y1<.8,`${s.toFixed(1)} s: the wagon is in the picture`);
+  for(const rows of grown)for(const p of rows){const [x,y,far]=see(p.x,p.y,p.z);if(far<.05)continue;for(const [x0,x1,y0,,z] of boxes)if(far<z&&y>y0){const gap=x<x0?x0-x:x>x1?x-x1:0;if(gap<=0)assert.fail(`${s.toFixed(1)} s: a flower ${far.toFixed(1)} m from the lens stands before it (${x.toFixed(2)}, ${y.toFixed(2)})`);if(far<4)least=Math.min(least,gap);}}
+ }
+ assert.ok(least>.08,'and none at its edge: '+least.toFixed(3));
+});
 test('under the cover of a record that is being opened the prologue’s first words wait: they go on by themselves only once they are seen',async t=>{
  quiet(t);const {scene}=bareStage(t),{parseHTML}=await import('linkedom'),{createStageDirector}=await import('../src/v03/party/stage-director.js'),{document}=parseHTML('<html><head></head><body><main id="app"></main></body></html>');let cover=true;
  const director=createStageDirector({doc:document,hidden:()=>cover,api:{world:{scene,camera:scene.activeCamera,mapId:'great-plains'},input:{setSuspended(){}},getPlayer:()=>null},party:{on:true,active:'elena',body:()=>null,stage(){}}});t.after(()=>director.dispose());

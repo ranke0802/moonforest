@@ -144,7 +144,7 @@ export function create({kit,rig}){
   leave(){leaveSword();leaveSheath();leaveBelt();},
   rest(){this.leave();hold=armed=bare=belt.w=0;if(stage)stage.saddle.position.subtractInPlace(added);added.setAll(0);kept.setAll(0);w=wf=0;moving=wasMoving=false;since=still=9;vis=null;vel.setAll(0);acc.setAll(0);form=fast=0;for(const a of arms)a.r=0;tilt.set(0);bank.set(0);rise.set(0);drop.set(0);gap.set(0);for(const f of feet){f.held=false;f.step=null;f.off.setAll(0);f.up=0;f.on=0;f.p1=null;f.mem={};f.spun=0;f.down=0;f.dq=Quaternion.Identity();f.fresh=true;}for(const a of arms){a.mem=[{},{},{},{},{},{}];a.w=a.f=0;a.out.set(0);}},
   state:{feet,arms,RUN,FORM,w:()=>[form,hold,armed,...arms.map(a=>a.r??0),phase],phase:()=>phase,get vis(){return vis;}},
-  update(dt,s){
+  update(dt,s){s.belt=null;
    stage??=find()??false;if(!stage||!(dt>0))return;const {actor,saddle,root,from}=stage;step=dt;
    const plain=!s.airborne&&!s.ring&&s.rollT==null&&s.attackT==null&&(s.landed??9)>.25,going=plain&&(s.state==='run'||s.back&&s.moving),stands=plain&&!going&&s.state==='idle';
    if(going!==moving){moving=going;if(going){since=0;fromStand=Math.hypot(vel.x,vel.z)<1;}else{still=0;brake=Math.hypot(vel.x,vel.z)>2.2&&stands?clamp(Math.hypot(vel.x,vel.z)/5,0,1):0;}}else{since+=dt;still+=dt;}
@@ -239,6 +239,6 @@ export function create({kit,rig}){
    if(going)for(const f of feet)f.pin=null;
    if(going&&since===0)for(const f of feet){f.first=f.held=fromStand;f.anchor=f.point;const r=(f.point?f.mid:f.back).applyRotationQuaternion(f.last??f.q).addInPlace(f.p0).addInPlace(own(world(V()).add(f.off)));f.spot.copyFrom(world(r));f.yaw=yaw;f.pivot=0;f.air=0;f.kick=null;f.heel=f.fold=0;}
    wasMoving=going;
-   turnBelt();turnSheath();if(bare>0)showSword(arms[1],bare);
+   turnBelt();s.belt=swivel.on?swivel:null;/* (roll.js has to know) */turnSheath();if(bare>0)showSword(arms[1],bare);
   }};
 }

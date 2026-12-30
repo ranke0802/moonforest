@@ -91,7 +91,7 @@ export const ACT3=Object.freeze({
   ["엘레나",1,"저, 저는 아직 아무 말도 안 했는데요!","I-I haven’t said anything yet!","わ、私、まだ何も言ってません！","我、我还什么都没说呢！","T-tôi đã nói gì đâu ạ!"],
  ],
  'c2-promise':[
-  {set:"road",cam:"gateway",hold:2.2,then:"both",hour:18.6,e:{face:"smile",look:"out"},j:{face:"smile",look:"out"}},
+  {set:"road",cam:"gateway",hold:2.2,then:"both",hour:18.8,e:{face:"smile",look:"out"},j:{face:"smile",look:"out"}},
   ["요아힘",0,"저 길 끝이 꽃길이라고 했죠.","You said the blossoms are at the end of that road.","あの道の先が、花の道だと言いましたね。","你说过，那条路的尽头开满了花。","Em nói cuối con đường kia là đường hoa, phải không."],
   {before:{seconds:2.4,cam:"boughs"},cam:"her"},
   ["엘레나",1,"네. 지금은 가지만 있지만요.","Yes. It’s only branches now.","はい。今は枝だけですけど。","嗯。不过现在只剩枝子了。","Vâng. Nhưng giờ chỉ còn cành thôi."],

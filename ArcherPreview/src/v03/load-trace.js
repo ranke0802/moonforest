@@ -170,6 +170,8 @@ export function createLoadTrace({view=globalThis,doc=view?.document,storage=null
    this.mark('menu:shown');result=build(context);close();
    return result;
   },
+  // What comes after the measurement (when the two stand on the title, boot.js): among the marks of this page, not in the file.
+  after(name){try{if(marks.length<160)marks.push([name,Math.round(view?.performance?.now?.()??now())]);}catch{/* a page without marks */}},
   // The run left the title without showing the menu (a record was continued): nothing to report as a first wait.
   abandon(){if(!result)close();},
   // The file's content. Before the menu it is the run so far (and the run before it).

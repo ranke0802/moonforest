@@ -3,15 +3,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EDGE_IN,EDGE_OUT,FOOT_REACH,PLACE_N,WAY_N,askSite,createSite,siteMaps,trodden} from '../src/v03/look/ground-site.js';
-import {CLOVER,CORNERS,PART,ROWS_OF,SEED,TILE_SIZE,TUFT,TURF,farBlades,growTile,manyAt,nearBlades} from '../src/v03/look/ground-blades.js';
+import {CLOVER,PART,ROWS_OF,SEED,TILE_SIZE,TUFT,TURF,growTile,manyAt} from '../src/v03/look/ground-blades.js';
 import {BED,NUMBERS as FLOWER_NUMBERS,PATCH,SEASONS,STEMS,bedSteps,growBed} from '../src/v03/look/ground-flowers.js';
 import {FORMS,OLD_BOULDERS,OLD_CRAGS,growTable} from '../src/v03/look/ground-stones-grow.js';
 import {OLD_ROCKS,STONE_NUMBERS,layStones,pickStones,rockFoot,stampStones,stoneLists} from '../src/v03/look/ground-stones-place.js';
 import {RAMP_COUNT,ROWS,groundRamp} from '../src/v03/look/ground-colours.js';
-import {BUNCH,CLEARINGS,RICH,ROTTEN,blocksAround,pickMeadow,tileTable,turnOf} from '../src/v03/look/ground-grass.js';
+import {CLEARINGS,RICH,ROTTEN,blocksAround,tileTable,turnOf} from '../src/v03/look/ground-grass.js';
+import {BY_TUSSOCK,LIST_GLSL,createPicker} from '../src/v03/look/ground-pick.js';
+import {NOTHING} from '../src/v03/look/ground-list.js';
 import {LOW_FOR,createClearings} from '../src/v03/look/ground-clear.js';
 import {GROUND_BODY,GROUND_DEFINITIONS,SITE_GLSL,STAND_GLSL} from '../src/v03/look/ground-glsl.js';
-import {BLADE_GLSL} from '../src/v03/look/ground-grass-glsl.js';
+import {BLADE_GLSL,TURN_OF_GLSL} from '../src/v03/look/ground-grass-glsl.js';
 import {FLOWER_GLSL} from '../src/v03/look/ground-flower-glsl.js';
 import {STONE_FRAGMENT_GLSL,STONE_VERTEX_GLSL} from '../src/v03/look/ground-stones-glsl.js';
 import {LOOK_LIGHT_GLSL} from '../src/v03/look/sky-glsl.js';
@@ -31,6 +33,7 @@ import {netHeights,readVistaGround} from '../src/v03/village-plains-vista.js';
 import {settlementPlacements} from '../src/v03/settlement-scenery.js';
 import {VILLAGE_PLAINS_OUTSKIRTS_PLACEMENTS} from '../src/village-plains-outskirts.js';
 import {readFileSync} from 'node:fs';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector.js';
 
 const done=rows=>{let r;do r=rows.next();while(!r.done);return r.value;};   // what the game works out in pieces, at once
 const terrain=mapTerrainFactory('great-plains',true)(),site=createSite({id:'great-plains',terrain,placements:plains}),stones=layStones({placements:plains,terrain,site}),table=growTable();
@@ -69,25 +72,26 @@ test('a square of the meadow: broad blades that close over the ground, every beg
  assert.ok(none<40&&own>n*.85,`${none} ${own}`);assert.ok(far<.5,'never farther than half a metre: '+far.toFixed(2));assert.ok(tall<.16,'none shoots up: '+tall.toFixed(2));
  // seen from afar the first ones are as high as the whole
  const mean=m=>{let sum=0;for(let i=0;i<m;i++)sum+=high(i);return sum/m;};assert.ok(mean(40)>mean(n)*1.1);
- let before=Infinity;for(const grade of [0,1]){const {ids,faces}=nearBlades(tile,grade),each=faces.length/3/n;assert.equal(ids.length,n*CORNERS*2);assert.equal(faces.length%3,0);assert.ok(faces.every(v=>v<n*CORNERS));assert.ok(each<before&&each>1);before=each;}
- const {ids,faces}=farBlades(BUNCH);assert.equal(faces.length,BUNCH*3);assert.deepEqual([...ids.slice(6,12)],[1,0,1,1,1,6]);
  // the law of the distance: all near by, fewer and fewer beyond, without a step
  let was=Infinity;for(let m=1;m<120;m+=.5){const v=manyAt(m,7.5,28);assert.ok(v<was&&v>was*.4||was===Infinity);was=v;}assert.ok(manyAt(7.4,7.5,28)>1&&manyAt(7.6,7.5,28)<1);assert.ok(Math.abs(manyAt(27.999,7.5,28)-manyAt(28.001,7.5,28))<1e-4);
  for(const [c,r] of [[0,0],[3,7],[111,56],[55,111]]){const m=1n<<32n;let h=(BigInt(c)*374761393n%m)^(BigInt(r)*668265263n%m);h=((h^(h>>13n))*1274126177n)%m;assert.equal(turnOf(c,r),Number((h>>16n)&7n),'the shader turns a square as the processor does');}
 });
-test('the meadow stands to the end of what one sees, every square once, and how much of it is sent',()=>{
+// (which blades of a square are sent, and that none is missing that stands: v04-look-tufts.test.js)
+test('the meadow stands to the end of what one sees, and how much of it is sent',()=>{
  const t=tileTable(site,terrain);assert.equal(t.n,112);let empty=0;for(const v of t.grow)if(v<16)empty++;assert.ok(empty>150&&empty<t.n*t.n*.3,'squares of road, rock and water are never asked: '+empty);
- for(const [name,rich,shape,scale,most,middle] of [['a phone lying',RICH.touch,2.17,.62,125000,100000],['a phone upright',RICH.touch,.49,1,92000,80000],['desk',RICH.desk,1.78,1,330000,300000]]){
-  const law={count:rich.count,full:rich.full*scale,even:rich.even*(.4+.6*scale),end:rich.end,knees:rich.knees.map(v=>v*scale),blocks:rich.blocks.map(v=>v*scale)},tile=growTile(rich.count),order=blocksAround(rich.end),each=[nearBlades(tile,0).faces.length/3,nearBlades(tile,1).faces.length/3,BUNCH],parts=rich.room.map(room=>({room,laid:0,tiles:new Float32Array(room*4)})),all=[];
+ for(const [name,rich,shape,scale,most,middle] of [['a phone lying',RICH.touch,2.17,.62,106000,83000],['a phone upright',RICH.touch,.49,1,88000,74000],['desk',RICH.desk,1.78,1,318000,282000]]){
+  const law={count:rich.count,full:rich.full*scale,even:rich.even*(.4+.6*scale),end:rich.end,knees:rich.knees.map(v=>v*scale),blocks:rich.blocks.map(v=>v*scale),near:rich.blocks[0]*scale,around:blocksAround(rich.end)},picker=createPicker({table:t,tile:growTile(rich.count),site,noise:null,rooms:rich.room}),all=[];
   for(let i=0;i<60;i++){
    // the camera of the game: 5 m behind and over the shoulder
-   const x=(i*37)%170-85,z=(i*53)%170-85,yaw=i*1.7,pitch=.12+(i%5)*.07,k=Math.tan(.4),wide=k*shape,f=[Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)],r=[-Math.cos(yaw),0,Math.sin(yaw)],u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]],eye={x,y:terrain.heightAt(x,z)+1.3+5*Math.sin(pitch),z},m=[r[0],u[0],-f[0],0,r[1],u[1],-f[1],0,r[2],u[2],-f[2],0];
-   pickMeadow(t,order,law,parts,site.half,eye,m,k,wide);all.push(parts.reduce((s,p,q)=>s+p.laid*each[q],0));const laid=new Map();
-   for(const [q,p] of parts.entries()){assert.ok(p.laid<p.room,name+': no room left');for(let n=0;n<p.laid;n++){const [a,b,w,first]=p.tiles.subarray(n*4,n*4+4);if(q<2)assert.equal(w,1);for(let s=0;s<w*w;s++){const id=Math.floor((b+(s/w|0)*2+site.half)/2)*t.n+Math.floor((a+s%w*2+site.half)/2),key=id*8+(q<2?q:7);if(first===0){assert.ok(!laid.has(id),'a square laid twice');laid.set(id,key);}}}}
-   // and none is missing: whatever can grow something and has its middle in the picture
-   if(i<12)for(let id=0;id<t.grow.length;id++){if(t.grow[id]<16)continue;const X=(id%t.n+.5)*2-site.half,Z=(Math.floor(id/t.n)+.5)*2-site.half,dx=X-eye.x,dy=t.high[id]-eye.y,dz=Z-eye.z,ahead=dx*f[0]+dy*f[1]+dz*f[2];if(ahead<.5||Math.hypot(dx,dz)>rich.end||Math.abs(dx*r[0]+dz*r[2])>ahead*wide||Math.abs(dx*u[0]+dy*u[1]+dz*u[2])>ahead*k)continue;assert.ok(laid.has(id),`${name}: no grass ${Math.hypot(dx,dz).toFixed(0)} m away`);}
+   const x=(i*37)%170-85,z=(i*53)%170-85,yaw=i*1.7,pitch=.12+(i%5)*.07,f=[Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)],eye=new Vector3(x,terrain.heightAt(x,z)+1.3+5*Math.sin(pitch),z),m=Matrix.LookAtRH(eye,eye.add(new Vector3(...f)),Vector3.Up()).multiply(Matrix.PerspectiveFovRH(.8,shape,.1,900,false)).m;
+   picker.pick(m,eye,law);all.push(picker.lists.reduce((s,l,q)=>s+l.n*[20,12,4][q],0));const laid=new Set();
+   for(const l of picker.lists){assert.ok(l.n<l.room,name+': no room left');for(let k=0;k<l.n;k++){const w=l.numbers[l.at+k];assert.notEqual(w,NOTHING);const id=(w>>>8&255)*t.n+(w&255);if(w&BY_TUSSOCK)laid.add(id);else for(const q of [0,1,t.n,t.n+1])laid.add(id+q);}}
+   // none is missing: whatever can grow something and has its middle in the picture
+   if(i<12)for(let id=0;id<t.grow.length;id++){if(t.grow[id]<16)continue;const X=(id%t.n+.5)*2-site.half,Z=(Math.floor(id/t.n)+.5)*2-site.half,Y=t.high[id],w=X*m[3]+Y*m[7]+Z*m[11]+m[15];if(w<.5||Math.hypot(X-eye.x,Z-eye.z)>rich.end||Math.abs(X*m[0]+Y*m[4]+Z*m[8]+m[12])>w||Math.abs(X*m[1]+Y*m[5]+Z*m[9]+m[13])>w)continue;assert.ok(laid.has(id),`${name}: no grass ${Math.hypot(X-eye.x,Z-eye.z).toFixed(0)} m away`);}
   }
-  all.sort((a,b)=>a-b);assert.ok(all[59]<most,`${name}: up to ${Math.round(all[59])} triangles`);assert.ok(all[30]<middle,`${name}: ${Math.round(all[30])} triangles in the middle`);assert.ok(all[59]>20000);
+  // a told scene looks straight down from high above: every square under it has room
+  for(const up of [6,16,28,40])for(const [x,z] of [[0,0],[-55,37],[60,-40]]){const eye=new Vector3(x,terrain.heightAt(x,z)+up,z),m=Matrix.LookAtRH(eye,eye.add(new Vector3(.02,-1,.01)),Vector3.Up()).multiply(Matrix.PerspectiveFovRH(.8,shape,.1,900,false)).m;picker.pick(m,eye,law);for(const l of picker.lists)assert.ok(l.n<l.room,`${name}, ${up} m straight down: no room left`);}
+  all.sort((a,b)=>a-b);console.log(`  ${name}: ${Math.round(all[30])} triangles of grass in the middle, up to ${Math.round(all[59])}`);assert.ok(all[59]<most,`${name}: up to ${Math.round(all[59])} triangles`);assert.ok(all[30]<middle,`${name}: ${Math.round(all[30])} triangles in the middle`);assert.ok(all[59]>14000);
  }
 });
 test('flowers: families of four kinds, beds only where the shader puts some, none in autumn that do not bloom then',()=>{
@@ -163,7 +167,7 @@ test('snow: a dusting, a cover, deep snow, and nothing at all of it while none l
 test('the shaders know every word they use',()=>{
  const bare=t=>t.replace(/\/\/[^\n]*/g,''),base=LOOK_LIGHT_GLSL+SNOW_GLSL,texts={
   ground:LOOK_LIGHT_GLSL+TRACE_GLSL+WATER_GROUND_DECLARE+WATER_GROUND_PICTURES+WATER_GROUND_GLSL+GROUND_DEFINITIONS+GROUND_BODY,
-  meadow:'uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgOn;uniform vec4 lgHoldAt;uniform vec4 lgThin;uniform vec4 lgKnees;uniform vec4 lgHero;uniform vec4 lgWind;uniform vec4 lgWorm;uniform int lgCount;uniform int lgClearings;uniform vec4 lgClear[8];uniform vec4 lgRamp[1];uniform sampler2D lgNoise;uniform sampler2D lgWay;uniform sampler2D lgPlace;uniform sampler2D lgHold;uniform sampler2D lgTile;'+base+TRACE_GLSL+SITE_GLSL+BLADE_GLSL,
+  meadow:'uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgOn;uniform vec4 lgHoldAt;uniform vec4 lgThin;uniform vec4 lgKnees;uniform vec4 lgHero;uniform vec4 lgWind;uniform vec4 lgWorm;uniform int lgCount;uniform int lgClearings;uniform vec4 lgClear[8];uniform vec4 lgRamp[1];uniform sampler2D lgNoise;uniform sampler2D lgWay;uniform sampler2D lgPlace;uniform sampler2D lgHold;uniform sampler2D lgTile;uniform highp usampler2D lgList;'+base+TRACE_GLSL+SITE_GLSL+BLADE_GLSL+TURN_OF_GLSL+LIST_GLSL,
   flowers:'uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgHoldAt;uniform vec4 lgThin;uniform vec4 lgHero;uniform vec4 lgWind;uniform vec4 lgPatch;uniform float lgSeason[4];uniform float lgGlow;uniform float lgFar_;uniform int lgClearings;uniform vec4 lgClear[8];uniform vec4 lgRamp[1];uniform sampler2D lgNoise;uniform sampler2D lgWay;uniform sampler2D lgPlace;uniform sampler2D lgHold;'+base+SITE_GLSL+BLADE_GLSL.slice(0,BLADE_GLSL.indexOf('float lgMany'))+FLOWER_GLSL,
   stones:'uniform vec4 lgSite;uniform vec4 lgFrom;uniform vec4 lgOn;uniform vec4 lgHoldAt;uniform vec4 lgWorm;uniform vec4 lgRamp[1];uniform sampler2D lgLayers;uniform sampler2D lgNoise;uniform sampler2D lgHold;uniform sampler2D lgForms;'+base+SITE_GLSL+STAND_GLSL+STONE_VERTEX_GLSL+STONE_FRAGMENT_GLSL};
  for(const [name,raw] of Object.entries(texts)){

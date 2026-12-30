@@ -78,8 +78,8 @@ void main(void){
   // (what a cherry has kept in autumn is gone in winter)
   if(wintry&&!twig&&dress>5.5&&dress<6.5&&how>1.5)on=0.;}
  float worn=own<trSeason.z?trSeason.y:trSeason.x;if(layer>${CELL['bloom-a']-1}.5&&layer<${CELL['bloom-b']}.5)layer+=worn;${cut?`int nth=int(position.x+.5);
- // (snow lies above the outline of a fan: its card stays whole)
- vec2 me=fir&&lkSnow.x>0.?vec2(nth==1||nth==2?1.:-1.,nth>1?1.:-1.):trCorner(int(layer+.5),nth);`:'vec2 me=position.xy;'}bool rosy=!wintry&&dress>5.5&&dress<6.5&&worn>-.5;
+ // (a card that stays whole: a spray is narrow at its root already, and snow lies above the outline of a fan)
+ bool one=twig||fir&&lkSnow.x>0.;vec2 me=one&&!twig?vec2(nth==1||nth==2?1.:-1.,nth>1?1.:-1.):trCorner(int(layer+.5),nth);`:'vec2 me=position.xy;'}bool rosy=!wintry&&dress>5.5&&dress<6.5&&worn>-.5;
  // (a spray of twigs has its place at its root, and its root on a limb: it goes where the wood goes, woodVertex)
  float broad=wintry?mix(world2.y,world1.z,smoothstep(.55,2.2,length(a.xz))):world1.z;
  vec3 p=trTurn(vec3(a.x*broad,a.y,a.z*broad))*size;p.y+=wintry?trLift(a.y,1.4):world1.y;if(fir)p.y-=trSink(a.xz)*size;
@@ -109,11 +109,13 @@ void main(void){
 ${cut?` vec2 q=twig?vec2(side*me.x+(me.y*.5+.5)*shiver,me.y+1.):vec2(me.x+me.y*flutter,me.y-me.x*flutter)*wide;
  // The light is reckoned where the whole card has its corners and laid between them as the chip lays it over its two triangles: a card that is cut is as light and as dark as a whole one, dot by dot.
  // share: how much of the first of them (left, below), of the third (right, above) and of the one on this side of the diagonal counts here.
- float rise=me.y*.5+.5;bool low=nth<2;vec3 share=low?vec3(0.,rise,.5*(1.-rise+(me.x-rise)/slim)):vec3(1.-rise,.5*(rise+me.x+slim*(1.-rise)),0.);if(low)share.x=1.-share.y-share.z;else share.z=rise-share.y;
- vec2 beside=low?vec2(1.,-1.):vec2(-1.,1.);
- vec2 q0=twig?vec2(-side*slim,0.):vec2(-1.-flutter,-1.+flutter)*wide,q1=twig?vec2(side+shiver,2.):vec2(1.+flutter,1.-flutter)*wide,q2=twig?vec2(side*beside.x*(low?slim:1.)+(low?0.:shiver),beside.y+1.):vec2(beside.x+beside.y*flutter,beside.y-beside.x*flutter)*wide;
- float much=kept?.34:.62;vec3 n0=normalize(sky+(right*q0.x+up*q0.y)*much),n1=normalize(sky+(right*q1.x+up*q1.y)*much),n2=normalize(sky+(right*q2.x+up*q2.y)*much);
- mat3 nn=mat3(n0,n1,n2);`:` if(twig)me.x*=mix(slim,1.,me.y*.5+.5);
+ float much=kept?.34:.62;vec3 share=vec3(1.,0.,0.);mat3 nn;
+ if(one){nn[0]=normalize(sky+(right*q.x+up*q.y)*much);nn[1]=nn[2]=nn[0];}
+ else{
+  float rise=me.y*.5+.5;bool low=nth<2;if(low){share.y=rise;share.z=.5*(1.+me.x)-rise;share.x=1.-share.y-share.z;}else{share.x=1.-rise;share.y=.5*(1.+me.x);share.z=rise-share.y;}
+  vec2 beside=low?vec2(1.,-1.):vec2(-1.,1.),q0=vec2(-1.-flutter,-1.+flutter)*wide,q2=vec2(beside.x+beside.y*flutter,beside.y-beside.x*flutter)*wide;
+  nn[0]=normalize(sky+(right*q0.x+up*q0.y)*much);nn[1]=normalize(sky-(right*q0.x+up*q0.y)*much);nn[2]=normalize(sky+(right*q2.x+up*q2.y)*much);
+ }`:` if(twig)me.x*=mix(slim,1.,me.y*.5+.5);
  vec2 q=twig?vec2(side*me.x+(me.y*.5+.5)*shiver,me.y+1.):vec2(me.x+me.y*flutter,me.y-me.x*flutter)*wide;
  vec3 nn=normalize(sky+(right*q.x+up*q.y)*(kept?.34:.62));`}
  w+=(right*q.x+up*q.y)*(a.w*size*on*seen);
@@ -129,13 +131,13 @@ ${cut?` vec2 q=twig?vec2(side*me.x+(me.y*.5+.5)*shiver,me.y+1.):vec2(me.x+me.y*f
  vLight.w=trOn.y*sun*${cut?'dot(share,':'('}smoothstep(.86-.10*lkOut.w,.99,h)*smoothstep(.0,.35,l))*(rosy?0.:kept?.35:.75+.5*lkOut.w);
  vCell=vec3(me*.5+.5,layer+own*.4);
  vAir=lkAirOf(w);
- vSky=mix(vec3(1.),${cut?'trSky(nn[0])*share.x+trSky(nn[1])*share.y+trSky(nn[2])*share.z':'trSky(nn)'},.20*lkEye.w);
+ vSky=mix(vec3(1.),${cut?'one?trSky(nn[0]):trSky(nn[0])*share.x+trSky(nn[1])*share.y+trSky(nn[2])*share.z':'trSky(nn)'},.20*lkEye.w);
  if(rosy){vLight.x+=.05+.05*high;vSky=mix(vSky,vec3(1.),.75);}
  vWhite=vec3(0.);
  if(twig)vLight=vec4(${cut?'dot(share,':'('}clamp(.50+.40*l,0.,1.))*mix(.66,1.,open)*mix(.72,1.,sun)+(own-.5)*.16,0.,0.,0.);
  if(lkSnow.x>0.&&(twig||fir)){
   vLight.yz=lies;
-  trLit=vec2(sun*mix(.55,1.,open),mix(.6,1.,open));vWhite=${cut?'trSnowy(nn[0])*share.x+trSnowy(nn[1])*share.y+trSnowy(nn[2])*share.z':'trSnowy(nn)'};
+  trLit=vec2(sun*mix(.55,1.,open),mix(.6,1.,open));vWhite=trSnowy(${cut?'nn[0]':'nn'});
   // twigs: what one sees of it from above; boughs: how much there is on this one
   vLight.w=twig?smoothstep(.15,.75,v.y)*abs(face.y)*.7:hangs?-.80-(c.z<.2?9.:0.):-.10+.26*smoothstep(-.1,.7,look.y)+.45*(c.z-.75)+(own-.5)*.20;
  }
@@ -258,7 +260,10 @@ ${own?` // depth = x + y / distance, as this view reckons it
  gl_Position=viewProjection*vec4(w,1.);
 }
 `;
-export const woodFragment=(light,own=false)=>HEAD+`
+// lean (?fast-wood=0: not): the same picture, but no read that counts for nothing (a dot of a cherry's wood read 7.6 pictures, now 5.2, counted with the game's lens), and what says its own depth says as well that it only ever lies deeper:
+// where a browser knows that word (EXT_conservative_depth, turned on in program-queue.js: the iPhone, most computers, one Android phone in ten) the chip keeps its early test and leaves out what is hidden.
+// (One text for all of them, the start's list of programs compares letters. '# ifdef' with a gap, or Babylon answers the question itself.)
+export const woodFragment=(light,own=false,lean=true)=>(own&&lean?'#extension GL_EXT_conservative_depth : enable\n':'')+HEAD+(own&&lean?'# ifdef GL_EXT_conservative_depth\nlayout(depth_greater) out highp float gl_FragDepth;\n# endif\n':'')+`
 varying highp vec4 vBark;varying highp vec4 vAt;varying highp vec3 vNormal;varying highp vec4 vAir;varying highp vec3 vPlace;varying mediump vec4 vTint;flat varying highp ivec4 vKind;${own?'flat varying highp vec2 vDeep;':''}
 uniform highp sampler2DArray trCells;
 uniform highp vec3 trTones[${TONES*DRESSES}];
@@ -274,8 +279,10 @@ void main(void){
  vec3 n=normalize(vNormal),c,eye=lkEye.xyz-vPlace;float away=length(eye),cover;
 ${own?` // A bunch of leaves is a flat picture: a limb that runs through it would be cut off by a straight line, like a sawn stump. So the wood in a crown lies up to a hand's breadth deeper than it is, in spots of the size and shape
  // of leaves: at the cut the leaves lie over it one by one. Above everyone's head only, and not at a joint.
- float back=mix(.13,.36,smoothstep(.05,.18,vAt.z))*smoothstep(2.0,2.9,tall)*smoothstep(.90,1.,vAt.x)*smoothstep(.030,.060,vAt.z)*smoothstep(.42,.58,texture(trCells,vec3(vPlace.xy*1.3+vPlace.z*vec2(1.07,.53),${CELL.leaves}.)).r)*(1.-trBare(float(vKind.x),floor(trSeason.w*.25)));
- gl_FragDepth=back>.004?.5+.5*(vDeep.x+vDeep.y*gl_FragCoord.w/(1.+back*gl_FragCoord.w)):gl_FragCoord.z;`:''}
+${lean?` float back=mix(.13,.36,smoothstep(.05,.18,vAt.z))*smoothstep(2.0,2.9,tall)*smoothstep(.90,1.,vAt.x)*smoothstep(.030,.060,vAt.z)*(1.-trBare(float(vKind.x),floor(trSeason.w*.25)));vec3 ax=dFdx(vPlace),ay=dFdy(vPlace);
+ if(back>.004)back*=smoothstep(.42,.58,textureGrad(trCells,vec3(vPlace.xy*1.3+vPlace.z*vec2(1.07,.53),${CELL.leaves}.),ax.xy*1.3+ax.z*vec2(1.07,.53),ay.xy*1.3+ay.z*vec2(1.07,.53)).r);
+`:` float back=mix(.13,.36,smoothstep(.05,.18,vAt.z))*smoothstep(2.0,2.9,tall)*smoothstep(.90,1.,vAt.x)*smoothstep(.030,.060,vAt.z)*smoothstep(.42,.58,texture(trCells,vec3(vPlace.xy*1.3+vPlace.z*vec2(1.07,.53),${CELL.leaves}.)).r)*(1.-trBare(float(vKind.x),floor(trSeason.w*.25)));
+`} gl_FragDepth=back>.004?.5+.5*(vDeep.x+vDeep.y*gl_FragCoord.w/(1.+back*gl_FragCoord.w)):gl_FragCoord.z;`:''}
  if(vAt.y<0.){
   // the heart of a clump: leaves deep in the crown
   vec4 q=texture(trCells,vec3(vBark.xy,${CELL.leaves}.));float rim=abs(dot(n,eye/away));cover=trCover(trEdge(0.,rim*2.1+.12-q.g,.08),vKind.y);
@@ -287,23 +294,40 @@ ${own?` // A bunch of leaves is a flat picture: a limb that runs through it woul
   float own=clamp(vAt.x,0.,1.),layer=float(${CELL['bark-oak']}+vKind.z);bool cut=vBark.x>50.,aged=vKind.z==${CELL['bark-cherry']-CELL['bark-oak']}||vKind.z==${CELL['bark-birch']-CELL['bark-oak']};
   float open=mix(1.,vAt.y,trOn.z),more=step(1.5,trOn.w),grain=mod(trOn.w,2.),slim=smoothstep(.010,.045,vAt.z);
   vec3 px=dFdx(vPlace),py=dFdy(vPlace);vec4 ux=dFdx(vBark),uy=dFdy(vBark);
-  float cloud=texture2D(lkTile,vPlace.xz*.21+vPlace.y*vec2(.31,.23)).r,tuft=texture2D(lkTile,vPlace.xy*.83+vPlace.z*vec2(.61,.37)).r,wool=texture2D(lkTile,vPlace.xy*2.3+vPlace.z*vec2(1.7,1.1)).r;
-  // R tone (above .75: what is of another colour), G height (0 the ground of a furrow), B A its slope across and along. The same bark from another place takes turns with it, so that nothing is seen twice within
+${lean?`  // Every read only where it counts for something: a height at which no moss grows and no foot is stained needs no brush for them, bark that is not smooth none for its level bands.
+  // (A read inside a question says itself how its place runs over the picture, or the chip would guess it from dots that did not ask; that may cost it more than an ordinary read. So only where the height decides: what kind of bark it is
+  // is the same for all neighbours of a dot.)
+  float cloud=.5,tuft=.5,wool=.5;bool smooth_=aged||vKind.z==${CELL['bark-beech']-CELL['bark-oak']},white_=lkSnow.x>0.;
+  vec2 cloudAt=vPlace.xz*.21+vPlace.y*vec2(.31,.23),tuftAt=vPlace.xy*.83+vPlace.z*vec2(.61,.37),woolAt=vPlace.xy*2.3+vPlace.z*vec2(1.7,1.1);
+  if(!aged)cloud=texture2D(lkTile,cloudAt).r;else if(tall<(white_?3.1:1.56))cloud=textureGrad(lkTile,cloudAt,px.xz*.21+px.y*vec2(.31,.23),py.xz*.21+py.y*vec2(.31,.23)).r;
+  if(smooth_||white_)tuft=texture2D(lkTile,tuftAt).r;else if(tall<.29)tuft=textureGrad(lkTile,tuftAt,px.xy*.83+px.z*vec2(.61,.37),py.xy*.83+py.z*vec2(.61,.37)).r;
+  if(smooth_)wool=texture2D(lkTile,woolAt).r;else if(tall<1.4)wool=textureGrad(lkTile,woolAt,px.xy*2.3+px.z*vec2(1.7,1.1),py.xy*2.3+py.z*vec2(1.7,1.1)).r;
+`:`  float cloud=texture2D(lkTile,vPlace.xz*.21+vPlace.y*vec2(.31,.23)).r,tuft=texture2D(lkTile,vPlace.xy*.83+vPlace.z*vec2(.61,.37)).r,wool=texture2D(lkTile,vPlace.xy*2.3+vPlace.z*vec2(1.7,1.1)).r;
+`}  // R tone (above .75: what is of another colour), G height (0 the ground of a furrow), B A its slope across and along. The same bark from another place takes turns with it, so that nothing is seen twice within
   // reach of the eye, and one goes over into the other along the furrows; the feet of cherries and birches wear old, torn bark instead.
-  vec4 q=texture(trCells,vec3(vBark.xy,cut?${CELL.rings}.:layer)),q2=texture(trCells,vec3(aged?vBark.xy:vBark.xy*vec2(-1.,1.)+vec2(.37,.61),aged?${CELL['bark-old']}.:layer)),q3=texture(trCells,vec3(vBark.zw,layer));
+${lean?`  vec4 q=texture(trCells,vec3(vBark.xy,cut?${CELL.rings}.:layer));
+  float other=aged?1.-smoothstep(.30,1.10,tall+(cloud-.5)*.9):smoothstep(.40,.60,cloud);
+  if(cut||other<.01)other=0.;
+  else{
+   vec2 way=vec2(aged?1.:-1.,1.);vec4 q2=textureGrad(trCells,vec3(aged?vBark.xy:vBark.xy*way+vec2(.37,.61),aged?${CELL['bark-old']}.:layer),ux.xy*way,uy.xy*way);if(!aged)q2.b=1.-q2.b;
+   other=smoothstep(.34,.66,other+(q2.g-q.g)*.36*step(other,.99));q=mix(q,q2,other);
+  }
+`:`  vec4 q=texture(trCells,vec3(vBark.xy,cut?${CELL.rings}.:layer)),q2=texture(trCells,vec3(aged?vBark.xy:vBark.xy*vec2(-1.,1.)+vec2(.37,.61),aged?${CELL['bark-old']}.:layer)),q3=texture(trCells,vec3(vBark.zw,layer));
   if(!aged)q2.b=1.-q2.b;
   float other=aged?1.-smoothstep(.30,1.10,tall+(cloud-.5)*.9):smoothstep(.40,.60,cloud);other=cut?0.:smoothstep(.34,.66,other+(q2.g-q.g)*.36*step(.01,other)*step(other,.99));q=mix(q,q2,other);
-  // over a fork the bark of what carries it runs over into that of the limb
-  vec3 bump=trSlope(n,px,py,ux.xy,uy.xy,q.ba*2.-1.)*own+trSlope(n,px,py,ux.zw,uy.zw,q3.ba*2.-1.)*(1.-own);float joint=1.-own;q=mix(q3,q,own);
-  if(cut){bump=vec3(0.);q.g=.8;q.r=min(q.r,.74);}
+`}  // over a fork the bark of what carries it runs over into that of the limb
+${lean?`  vec3 bump=trSlope(n,px,py,ux.xy,uy.xy,q.ba*2.-1.);float joint=1.-own;
+  if(own<1.){vec4 q3=textureGrad(trCells,vec3(vBark.zw,layer),ux.zw,uy.zw);bump=bump*own+trSlope(n,px,py,ux.zw,uy.zw,q3.ba*2.-1.)*(1.-own);q=mix(q3,q,own);}
+`:`  vec3 bump=trSlope(n,px,py,ux.xy,uy.xy,q.ba*2.-1.)*own+trSlope(n,px,py,ux.zw,uy.zw,q3.ba*2.-1.)*(1.-own);float joint=1.-own;q=mix(q3,q,own);
+`}  if(cut){bump=vec3(0.);q.g=.8;q.r=min(q.r,.74);}
   if(grain<.5){q=vec4(.5,.75,.5,.5);bump=vec3(0.);}
   vec3 nb=normalize(n-bump*1.7*more*slim);float ndl=dot(nb,lkToward.xyz),round_=dot(n,lkToward.xyz);
   // The shade of the crown comes down over a metre and a half, broken by leaves; no line runs across the stem.
   float leaf=texture2D(lkTile,vBark.xy*vec2(.22,.30)+lkWind.xy*sin(lkWind.w*.6)*.010).r,lit=smoothstep(.30,.86,open+(leaf-.5)*.42)*mix(1.,vTint.w,.8);
   float t=clamp(.46+.40*ndl+.14*round_,0.,1.)+(min(q.r,.72)-.5)*.30+(q.g-.6)*.10;
   // On smooth bark, where no ridge breaks it, the line between light and shade is broken as a brush would do it: level bands on a cherry and a birch, clouds on a beech.
-  bool smooth_=aged||vKind.z==${CELL['bark-beech']-CELL['bark-oak']};
-  if(smooth_)t+=(1.-other*float(aged))*more*slim*((texture2D(lkTile,aged?vBark.xy*vec2(.16,.95)+.31:vBark.xy*vec2(.55,.60)).r-.5)*(aged?.34:.13)+(tuft-.5)*(aged?.10:.06)+(wool-.5)*(aged?.10:.05));
+${lean?'':`  bool smooth_=aged||vKind.z==${CELL['bark-beech']-CELL['bark-oak']};
+`}  if(smooth_)t+=(1.-other*float(aged))*more*slim*((texture2D(lkTile,aged?vBark.xy*vec2(.16,.95)+.31:vBark.xy*vec2(.55,.60)).r-.5)*(aged?.34:.13)+(tuft-.5)*(aged?.10:.06)+(wool-.5)*(aged?.10:.05));
   t=mix(min(t,.56),t,lit)*mix(.80,1.,open);
   float w=max(fwidth(t)*1.2,aged||!smooth_?.06:.15)+joint*.16;int k=vKind.z*5;
   vec3 s=mix(vec3(1.),clamp(lkSky(n)/max(lkSkyA.rgb,vec3(.02)),vec3(.70),vec3(1.3)),.22*lkEye.w),deep=trBarks[k]*s;

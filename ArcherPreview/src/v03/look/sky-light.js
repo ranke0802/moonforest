@@ -9,6 +9,8 @@ import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import * as options from './options.js';
 import {LOOK_LIGHT_GLSL,LOOK_SAMPLERS,LOOK_UNIFORMS} from './sky-glsl.js';
 import {createTile,turnTile} from './sky-tile.js';
+import {skyWay} from './sky-way.js';
+import {LOW_SUN_UNDER,lowSunAt,lowSunHides} from '../../low-sun.js';
 
 const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,lin=v=>Math.pow(Math.max(0,v),2.2),smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 // Directions spread evenly over the ball.
@@ -64,8 +66,9 @@ export function createSkyLight({scene,camera,map}){
  const outside=()=>map?.mapId==='village'?clamp(((map.villageVistaScale??1)-1)/.75):0;
  // Whether a number has moved by a step since the colours were last worked out. No text is put together for it: this is asked every frame.
  const moved=(i,v)=>{v|=0;if(seen[i]===v)return false;seen[i]=v;return true;};
- // A painted light of the sky on the side the real one comes from, as high as the hour has it.
- const hang=(sky,name,from,to)=>{if(!from||from[1]<-.5)return;const x=sun.toward.x,z=sun.toward.z,l=Math.sqrt(x*x+z*z)||1,flat=Math.sqrt(Math.max(0,1-from[1]*from[1]));to.copyFromFloats(x/l*flat,from[1],z/l*flat);sky.setVector3(name,to);};
+ // A painted light of the sky on the side the real one comes from, as high as the hour has it. stays: gone down it has no way of its own any more (straight down, remaster-theme.js), but its evening is still in the sky (low-sun.js): it stays on
+ // this side, just under the land, until that is over. (At 19.66 h the gold stood on the other side of the world from one picture to the next: the photographer, 2026-12-30.)
+ const hang=(sky,name,from,to,stays=false)=>{if(!from)return;let y=from[1];if(y<-.5){if(!stays)return;y=LOW_SUN_UNDER;}const x=sun.toward.x,z=sun.toward.z,l=Math.sqrt(x*x+z*z)||1,flat=Math.sqrt(Math.max(0,1-y*y));skyWay(map.sky.mesh,x/l*flat,y,z/l*flat,to);sky.setVector3(name,to);};
  u.lkShadeAt.set(0,0,1,0);u.lkNear.set(0,0,17,25);
  // The colours of hour and weather. lit: what a white surface facing the light gets now in the game (theme: sunTint), shade: what is left of it in the shade.
  function colours(st){
@@ -143,7 +146,7 @@ export function createSkyLight({scene,camera,map}){
   // the painted wood turns with the year (sky-far.js), as slowly as the trees near by do
   if(year!==toYear){const step=dt*.8;year=Math.abs(toYear-year)<=step?toYear:year+(toYear<year?-step:step);}u.lkSkyZ.w=year;
   // The painted sun and moon (sky.js) stand on the side the light and the shadows come from, as high as the hour has them: until now they were on the other side of the sky than their shadows (seen 2026-12-30).
-  const sky=map?.sky?.material;if(sky&&st?.active&&map.mapId!=='witch-cave'&&options.lookOn()){hang(sky,'sunDirection',st.sunDir,sunPlace);hang(sky,'moonDirection',st.moonDir,moonPlace);}
+  const sky=map?.sky?.material;if(sky&&st?.active&&map.mapId!=='witch-cave'&&options.lookOn()){hang(sky,'sunDirection',st.sunDir,sunPlace,lowSunAt(time.hour)>0);hang(sky,'moonDirection',st.moonDir,moonPlace);const night=sky._vectors4?.skyNight;if(night)night.w=lowSunHides(time.hour);}
   // one wind
   const want=clamp(.12+.10*Math.sin(clock*.31)+.10*Math.sin(clock*.113+1.7)+(st?.gust??0)*.7);gust+=(want-gust)*Math.min(1,dt*1.5);const strong=.55+1.1*gust;sun.wind.copyFromFloats(.82*strong,.57*strong,gust,clock);
   const f=map?.lighting?.focus,half=(map?.lighting?.key?.shadowFrustumSize??56)/2;if(f)u.lkNear.set(f.x,f.z,half*.62,half*.90);

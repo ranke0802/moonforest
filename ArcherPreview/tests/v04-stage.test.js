@@ -145,3 +145,8 @@ test('a villager asked where he looks when the picture is down already looks now
   }finally{g.dispose();}
  }
 });
+// 'lying/halian' is how Halian lies where the scene says `lying` (stage-villager.js poseOf). Who asks a pose by its name (who lies, who is asleep: the lens, the sword, the audit of who is seen) asks for the common one: in that the two may not differ.
+test('a pose made for one body is a version of a common one, and lies, sleeps and stands as that does',()=>{
+ const own=Object.keys(POSES).filter(name=>name.includes('/'));assert.ok(own.includes('lying/halian'));
+ for(const name of own){const [common]=name.split('/');assert.ok(POSES[common],name);for(const key of ['lay','asleep','clip','rest'])assert.deepEqual(POSES[name][key],POSES[common][key],name+' '+key);}
+});

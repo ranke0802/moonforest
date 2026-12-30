@@ -17,8 +17,9 @@ import {SNOW_GLSL} from './ground-snow-glsl.js';
 import {RAMP_COUNT} from './ground-colours.js';
 import {rampFor} from './ground-cover.js';
 import {STONE_FRAGMENT_GLSL,STONE_VERTEX_GLSL} from './ground-stones-glsl.js';
-import {GREAT_LIST,LEVEL_OF,OLD_ROCKS,STONE_NUMBERS,VEIL_LIST,pickStones,rockMemory,stoneLists} from './ground-stones-place.js';
+import {GREAT_LIST,LEVEL_OF,OLD_ROCKS,STONE_NUMBERS,VEIL_LIST,formBoxes,pickStones,rockMemory,stoneBeside,stoneLists} from './ground-stones-place.js';
 import {halves} from './ground-rocks.js';
+import {cropOn,rowsByStrip} from './kept-crop.js';
 
 // how many of each list at the most, and how high in the picture a rock is when it is drawn finer: a great one of thirteen metres from forty metres on in a thousand triangles, from eighty on in three hundred
 const ROOM=Object.freeze({touch:Object.freeze([14,56,300,4,14,44,80,3]),desk:Object.freeze([24,90,420,6,24,64,80,4])}),FINE=Object.freeze({touch:Object.freeze([.26,.040,.50,.25]),desk:Object.freeze([.16,.028,.36,.18])});
@@ -50,11 +51,14 @@ export function createStones({scene,engine,camera,map,touch,light,art,site,tone,
  };
  const material=dress('look-stones',false),veilMaterial=dress('look-stones-veil',true);
  const most=Math.max(...levels.map(l=>l.corners)),ids=new Float32Array(most),line=new Uint16Array(most);for(let i=0;i<most;i++)ids[i]=line[i]=i;const idBuffer=new Buffer(engine,ids,false,1);
+ // a strip of the kept land (kept-land.js) gets only the stones that reach into it; what gives way to the eye is clear, and never in one
+ const boxes=!cropOn()?null:table.boxes??(table.data?formBoxes(table):null);
  const parts=LEVEL_OF.slice(0,levels.length>3?8:GREAT_LIST).map((of,i)=>{
   const level=levels[of],glaze=i%GREAT_LIST===VEIL_LIST,name=i<GREAT_LIST?'look-stones-':'look-rocks-',mesh=new Mesh(name+(glaze?'veil':i%GREAT_LIST),scene),still=new Float32Array(room[i]*16);for(let k=0;k<room[i];k++)still[k*16]=still[k*16+5]=still[k*16+10]=still[k*16+15]=1;
   mesh.setVerticesBuffer(idBuffer.createVertexBuffer('aId',0,1,1));mesh.setIndices(line.subarray(0,level.corners),level.corners);mesh.material=glaze?veilMaterial:material;mesh.sideOrientation=scene.useRightHandedSystem?Material.CounterClockWiseSideOrientation:Material.ClockWiseSideOrientation;   // wound like a glTF model: counter-clockwise from outside
   mesh.isPickable=false;mesh.receiveShadows=false;mesh.alwaysSelectAsActiveMesh=true;mesh.doNotSyncBoundingInfo=true;mesh.freezeWorldMatrix();
-  mesh.thinInstanceSetBuffer('matrix',still,16,true);mesh.thinInstanceSetBuffer('aStone',out.stone[i],4,false);mesh.thinInstanceSetBuffer('aSize',out.size[i],4,false);mesh.thinInstanceSetBuffer('aKind',out.kind[i],4,false);mesh.thinInstanceCount=0;mesh.setEnabled(false);return mesh;
+  mesh.thinInstanceSetBuffer('matrix',still,16,true);mesh.thinInstanceSetBuffer('aStone',out.stone[i],4,false);mesh.thinInstanceSetBuffer('aSize',out.size[i],4,false);mesh.thinInstanceSetBuffer('aKind',out.kind[i],4,false);mesh.thinInstanceCount=0;mesh.setEnabled(false);
+  if(boxes&&!glaze)rowsByStrip(mesh,['aStone','aSize','aKind'],(k,wedge)=>stoneBeside(boxes,out.stone[i],out.size[i],k,wedge));return mesh;
  });
  // --- the map's own rocks: not drawn, but asked whether they are still there. Which of the new ones gives way to the eye, and how far, is decided for the whole look in sky-veil.js (ctx.rockVeil): only one that really hides her.
  const veiled=new Map(),rocks=[],old=[],TALL=.8;let known=-1,mine=null,wait=0,changed=true,told=-1,coming=false;

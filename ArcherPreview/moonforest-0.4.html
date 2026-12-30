@@ -280,7 +280,7 @@
       <dialog id="death-dialog" class="death-screen" aria-labelledby="death-title" aria-describedby="death-hint" data-ui>
         <button id="death-restart" type="button" aria-label="보스 소환 전으로 돌아가기">
           <span id="death-title">YOU DIED</span>
-          <span id="death-hint">화면을 터치하여 다시 시작</span>
+          <span id="death-hint"><span class="for-touch">화면을 터치하여 다시 시작</span><span class="for-mouse">클릭 또는 Enter로 다시 시작</span></span>
         </button>
       </dialog>
       <footer class="scene-footer" data-ui><span>MOONFOREST · ANIMATION REVIEW</span><span id="render-status">WEBGL</span></footer>
@@ -390,8 +390,9 @@
         // The logo never keeps a loaded game waiting: read for 1.2 s, it leaves at once, also when it was leaving already (until 2026-12-30 the last 1.4 s were
         // always seen to their end: 1.16 s of a black page with the game ready behind it, on the author's PC). Counted by the clock: a step of 50 ms takes
         // three times as long while the script is busy, and the logo stood that much longer.
-        let early=false;const loaded=()=>(window.__moonforestLoadMarks||[]).some(mark=>mark[0]==='load:complete');
-        const hold=async(ms,least=0)=>{const from=performance.now(),past=()=>performance.now()-from;while(past()<ms&&!skipped&&!early&&!removed){await sleep(50);if(past()>=least&&loaded()){early=true;layer.classList.add('is-skip');if(!text.classList.contains('is-in'))text.style.opacity='.001';}}};
+        // It takes a third of a second to go. That begins when the land stands (load:land): only the last pictures behind it are to come then, and the two end together.
+        let early=false;const loaded=()=>(window.__moonforestLoadMarks||[]).some(mark=>mark[0]==='load:complete'||mark[0]==='load:land');
+        const hold=async(ms,least=0)=>{const from=performance.now(),past=()=>performance.now()-from;while(past()<ms&&!skipped&&!early&&!removed){await sleep(20);if(past()>=least&&loaded()){early=true;layer.classList.add('is-skip');if(!text.classList.contains('is-in'))text.style.opacity='.001';}}};
         (async()=>{
           if(!known){await pick();layer.classList.remove('is-picking');layer.setAttribute('aria-hidden','true');}
           addEventListener('keydown',skip,{once:true});layer.addEventListener('pointerdown',skip,{once:true});

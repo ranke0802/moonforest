@@ -341,8 +341,8 @@ export function createStory({api,doc,save,content,createVisual,createGuide=null,
   // On a touch screen the card sits at the top, where the level-up banner plays: a card
   // steps back while it does (yieldTip) and comes back whole after (U13, 2026-11-29).
   if(tips.yieldFor>0){tips.yieldFor-=dt;if(!tips.showing)return;}
-  // On a phone the card and the name of a place one has come to stand on each other: first the name, then the card (2026-12-24).
-  const named=touch&&hud.placeUp===true&&tips.named<PLACE_FIRST;tips.named=hud.placeUp===true?tips.named+dt:0;
+  // The card and the name of a place one has come to stand on each other, on a phone (2026-12-24) and on a computer's window of 1280 x 720 (2026-12-31): first the name, then the card.
+  const named=hud.placeUp===true&&tips.named<PLACE_FIRST;tips.named=hud.placeUp===true?tips.named+dt:0;
   tips.questDoneWait=queuedQuestDone()?tips.questDoneWait+(named&&!tips.engaged?0:dt):0;
   const engaged=tips.engaged===true,boss=engaged&&(tips.showing!==null||tips.queue.length>0)&&hud.bossBarUp?.()===true;
   if(tips.showing){
@@ -2223,7 +2223,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
  // sleeps in the wagon. In chapter 2 she is not the one played.
  const lids={of:null,made:null};
  function heroLids(){
-  const model=content.PARTY?null:api.playerModel?.()??null;if((lids.of?.deref()??null)===model)return null;
+  const model=content.PARTY||api.world?.dressHero?null:api.playerModel?.()??null;/* (not dressed yet, rika-new/later.js: the lids are her new body's) */if((lids.of?.deref()??null)===model)return null;
   lids.made?.dispose();lids.made=null;lids.of=model?new WeakRef(model):null;if(!model?.meshes||!api.world?.scene)return null;
   return createHeroBlink({scene:api.world.scene,model}).then(made=>{if(disposed||lids.of?.deref()!==model)made?.dispose();else{lids.made=made;/* rika-new/face.js */made?.moods?.(content.DIALOGUES);}});
  }
@@ -2668,7 +2668,7 @@ const NOD=1.6,SNORES=Object.freeze([SCENE.sleepShot+.35]),SNORE_SECONDS=2.55;
   cancelRaidWarning,
   stop(){
    cancelOpeningCast();
-   if(!started)return false;dropLids();
+   if(!started)return false;dropLids();heldPlace=null;hud.leavePlace?.();
    cancelRaidWarning();lessons.leave();
    if(scene.active){try{endScene();}catch(error){console.warn('[MoonForest 0.4] scene left open',error);scene.active=false;showPlayer(true);api.input.setSuspended(false);}}
    scene.pending=false;scene.pendingFor=0;giveBack(true);holdHour(false);hourStep=null;

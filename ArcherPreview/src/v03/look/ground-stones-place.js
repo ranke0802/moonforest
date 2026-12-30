@@ -59,6 +59,20 @@ export function* stoneSteps({placements=[],terrain,site,kin=0,great=0}){
 export function layStones(spec){const steps=stoneSteps(spec);let r;do r=steps.next();while(!r.done);return r.value;}
 // How far a form reaches where it meets the ground, in 24 directions, as a share of its size: its corners and edges up to a third of its height (level 1 of ground-stones-grow.js stoneTable).
 const AROUND=24;
+/** The box of every form at every degree, by the corner at which it begins: how far its corners reach, in shares of the stone's size. */
+export function formBoxes({data,levels}){
+ const boxes=new Map();for(const {first,corners,triangles} of levels)for(let form=0;form<triangles.length;form++){
+  const from=first+form*corners,low={x:Infinity,y:Infinity,z:Infinity},high={x:-Infinity,y:-Infinity,z:-Infinity};
+  for(let i=from*8;i<(from+corners)*8;i+=8){const x=data[i],y=data[i+1],z=data[i+2];if(x<low.x)low.x=x;if(y<low.y)low.y=y;if(z<low.z)low.z=z;if(x>high.x)high.x=x;if(y>high.y)high.y=y;if(z>high.z)high.z=z;}boxes.set(from,{minimum:low,maximum:high});
+ }
+ return boxes;
+}
+/** Does stone i of a list (its place and turn, its size and form as put() writes them) lie beside a strip of the picture (kept-crop.js Wedge) altogether, as ground-stones-glsl.js will set it down? */
+const stood=new Float64Array(16);stood[15]=1;
+export function stoneBeside(boxes,place,size,i,wedge){
+ const o=i*4,c=Math.cos(place[o+3]),s=Math.sin(place[o+3]),w=size[o],h=size[o+1],d=size[o+2],box=boxes.get(size[o+3]);if(box===undefined)return false;
+ stood[0]=c*w;stood[2]=-s*w;stood[5]=h;stood[8]=s*d;stood[10]=c*d;stood[12]=place[o];stood[13]=place[o+1];stood[14]=place[o+2];return wedge.beside(box,stood);
+}
 export function outlines({data,levels}){
  const out=[];for(const [at,from,to] of [[1,-.15,.34],[4,.035,.12]]){   // (of a great one: where its wall comes out of the turf at its foot)
   if(!levels[at])continue;const {first,corners,triangles}=levels[at];

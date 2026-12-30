@@ -63,8 +63,10 @@ test('c2-fall: he is laid beside her out of the dark, her hand goes into his and
  const low=Math.min(...hand(j.body,'Left').pts.map(p=>p[1]));assert.ok(low>-.004&&low<.012,'the back of his hand on the stone: '+low);
 });
 test('c2-fall: he lies under his sheet with her ribbon across: nothing of him comes through it, his left hand is out of it, it lies on nothing of hers; it goes with the scene',async t=>{
- const s=await put(t),{before:{seconds,fade,...cue}}=cues('c2-fall').find(one=>one.before?.set==='laidBeside');await s.open(cue);await s.frames(6);
- const e=s.director.person('e'),j=s.director.person('j'),cloth=()=>s.scene.getMeshByName('v04-told-shroud'),mesh=cloth();assert.ok(mesh?.isEnabled(),'he is under it when the picture opens');
+ const s=await put(t),{before:{seconds,fade,...cue}}=cues('c2-fall').find(one=>one.before?.set==='laidBeside');
+ // as it is told: he lies on the stone, and out of the dark he lies beside her (opened by itself, this set has nobody's old mark: the sheet stayed on the stone, and only the running game showed it)
+ await s.open({set:'altarFall',cam:'low',e:{pose:'fallenReach'}});await s.frames(10);const stone={...s.director.person('j')};s.director.line({cue});for(let i=0;i<900&&s.director.inspect().set!=='laidBeside';i++)await s.frame();assert.equal(s.director.inspect().set,'laidBeside');await s.frames(6);
+ const e=s.director.person('e'),j=s.director.person('j'),cloth=()=>s.scene.getMeshByName('v04-told-shroud'),mesh=cloth();assert.ok(mesh?.isEnabled(),'he is under it when the picture opens');assert.ok(Math.hypot(stone.x-j.x,stone.z-j.z)>1,'he lay somewhere else before');assert.deepEqual([mesh.position.x,mesh.position.y,mesh.position.z,mesh.rotation.y].map(v=>+v.toFixed(4)),[j.x,j.y,j.z,j.yaw].map(v=>+v.toFixed(4)),'where he lies now');
  const shape=laidShape(),over=sheetOver(shape),m=mesh.computeWorldMatrix(true).clone().invert().m,his=p=>[p[0]*m[0]+p[1]*m[4]+p[2]*m[8]+m[12],p[0]*m[1]+p[1]*m[5]+p[2]*m[9]+m[13],p[0]*m[2]+p[1]*m[6]+p[2]*m[10]+m[14]];
  assert.deepEqual(Array.from(mesh.getVerticesData('position')).slice(0,60).map(v=>+v.toFixed(5)),shape.positions.slice(0,60).map(v=>+v.toFixed(5)));
  // every corner of him and the middle of every face: under it, or beyond its hem
@@ -94,6 +96,10 @@ test('c2-road, its last line: one wolf, past her and over the grass to the wagon
  for(let f=1;f<seen.length;f++){const a=seen[f-1],b=seen[f],d=Math.hypot(b.p.x-a.p.x,b.p.z-a.p.z);quick=Math.max(quick,d/dt);if(f<seen.length-60)back=Math.max(back,far(a.p)-far(b.p));if(f<150)high=Math.max(high,b.p.y);for(let k=0;k<4;k++)if(a.paws[k].y<.10&&b.paws[k].y<.10&&f>8)slip.push(Math.hypot(b.paws[k].x-a.paws[k].x,b.paws[k].z-a.paws[k].z)/dt);}
  slip.sort((a,b)=>a-b);assert.ok(quick<9.5,'nowhere does he jump on: '+quick.toFixed(1)+' m/s');assert.ok(back<.03,'nor back: '+back);assert.ok(slip.length>60&&slip[slip.length>>1]<.9,`what stands stays: ${slip[slip.length>>1].toFixed(2)} m/s of 6, ${slip.length}`);
  const up=Math.max(...seen.map(s=>s.p.y));assert.ok(up>high+.12,'he springs: '+up.toFixed(2)+' over '+high.toFixed(2));const end=seen.at(-1).p,left=Math.hypot(end.x-horse.x,end.z-horse.z);assert.ok(left>1.7&&left<3.2,'he lands before the horse, not in it: '+left.toFixed(2));
+ // on her right, where the lens has the open meadow (stage-director.js `near`: 1.25 m behind her, half a metre to her right): seen from half a second on, never behind her hood, clear of the trunk beside her and of the hand cart
+ {const ax=(horse.x-e.x)/l,az=(horse.z-e.z)/l,mine=p=>[(p.x-e.x)*ax+(p.z-e.z)*az,(p.x-e.x)*az-(p.z-e.z)*ax],wide=Math.tan(.4)*16/9,at=i=>{const [u,v]=mine(seen[i].p);return (-.5-v)/(u+1.25)/wide;};
+  const first=seen.findIndex((s,i)=>mine(s.p)[0]>-.6&&Math.abs(at(i))<1);assert.ok(first>0&&first*dt<.75,'he is in the picture after '+(first*dt).toFixed(2)+' s');for(let i=first;i<seen.length;i++)assert.ok(at(i)>-.2,'and nothing of her is before him: '+at(i).toFixed(2));
+  for(const [name,u,v,r] of [['the trunk',-.8,-1.6,.5],['the hand cart',4.5,1.3,1.6]])for(const s of seen){const [a,b]=mine(s.p);assert.ok(Math.hypot(a-u,b-v)>r+.28,name+' is in his way');}}
  assert.deepEqual(heard,['Horse_Nervous','Horse_Rear','Horse_Nervous']);assert.deepEqual(cues,[{cam:'eface',e:{face:'worried'}}]);play.close();assert.deepEqual(gone,['gray-wolf.r1'],'given back');
 });
 test('c2-hand: his hand between both of hers; two of his fingers stir, nothing else of the glove moves; his glove is given back; his last word is said in the dark',async t=>{

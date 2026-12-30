@@ -14,6 +14,8 @@ import {fastSwitch} from './fast-switch.js';
 // Off: ?fast-depth=0 (or ?fast=0).
 let on=fastSwitch('depth',value=>{on=value;});
 const bare=new WeakMap(); // frame buffer -> the coloured picture as it was
+/** Whose map a render target is, from the first time it is bound on: whoever is in the middle of a draw asks here which sun it is for (mesh-pieces.js). */
+export const sunOf=new WeakMap();
 
 function colourOf(engine,texture){return {inner:engine._getRGBABufferInternalSizedFormat(texture.type,texture.format),format:engine._getInternalFormat(texture.format),type:engine._getWebGLTextureType(texture.type),width:texture.width,height:texture.height};}
 function fill(engine,gl,texture,colour,width,height){
@@ -32,7 +34,8 @@ export function installDepthOnly(generator){
  if(!map||!gl||engine.isWebGPU||engine.webGLVersion<2||!map.onBeforeBindObservable)return null;
  const stats={bare:0,dressed:0,refused:0};
  const check=()=>{
-  const target=map.renderTarget,frame=target?._framebuffer,texture=map.getInternalTexture?.(),depth=map.depthStencilTexture;
+  const target=map.renderTarget;if(target&&sunOf.get(target)!==generator)sunOf.set(target,generator);
+  const frame=target?._framebuffer,texture=map.getInternalTexture?.(),depth=map.depthStencilTexture;
   if(!frame||!texture||!name(texture)||map.isCube||texture.samples>1||engine._contextWasLost)return;
   const wanted=on&&generator.filter===ShadowGenerator.FILTER_PCF&&!!depth,had=bare.get(frame);
   if(wanted===!!had)return;

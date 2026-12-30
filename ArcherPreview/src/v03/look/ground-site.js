@@ -33,9 +33,11 @@ const ROUND={'v04-cherry':.42,'rock-01-mossy-boulder':1.2,'tree-01-round-oak':.6
 const BOX={'rock-02-jagged-outcrop':[[3.2,2]],'forest-03-fallen-log':[[4.3,.72]],firewood:[[2.2,1.0]],'crate-barrel-cluster':[[1.6,1.6]],'covered-wagon':[[2.5,3.6,0,-.75],[.3,1.3,0,2]],handcart:[[1.95,1.6,0,-.5]],'market-stall':[[3.7,2.7]],'garden-bed':[[2.04,1.62]],
  'cave-01-eroded-wall':[[7.2,4.8]],'forest-06-witch-cave-mouth':[[3.1,5.1,-2.15,0],[2.8,5.3,2.3,0]]};
 const CROWN={'v04-cherry':3.1,'tree-01-round-oak':4.5,'tree-02-slender-pine':2.5,'forest-01-sickly-oak':2.5,'forest-02-dead-tree':1.1,bush:.95};
+// A wagon of the story comes and goes (../wagon-model.js STORY_WAGONS): the ground does not remember it. Where it had stood in chapter 1 lay a dark board of earth without grass on every title and in all of chapter 2 (2026-12-30).
+const passing=p=>p.asset==='covered-wagon'&&/^v0\d-/.test(p.id??'');
 /** the discs [x,z,r] and boxes [x,z,half,half,cos,sin] a placement stands on */
 export function feetOf(p,discs,boxes){
- if(p.asset==='grass-tuft'||p.asset==='village-approach')return;const own=BOX[p.asset];if(!own&&p.background&&p.kind==='landmark')return;
+ if(p.asset==='grass-tuft'||p.asset==='village-approach'||passing(p))return;const own=BOX[p.asset];if(!own&&p.background&&p.kind==='landmark')return;
  const k=p.scale??1,c=Math.cos(p.yaw??0),s=Math.sin(p.yaw??0),at=(x,z,r)=>discs.push([p.x+(x*c+z*s),p.z+(-x*s+z*c),r]);
  if(p.kind==='fence'){const half=(p.length??3.78*k)*.47;for(const q of [-half,0,half])at(q,0,.09*(p.length?1:k));return;}
  if(p.kind==='tree'){const [ox,oz]=p.colliderOffset??[0,0],t=p.asset==='tree-01-round-oak'?.55:.8;at(ox*t*k,oz*t*k,(ROUND[p.asset]??.45)*k);return;}

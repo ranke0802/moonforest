@@ -15,6 +15,7 @@ import {ACT4A_SETS} from '../src/v03/data/chapter2/stage-act4a.js';
 import {ACT4B_SETS} from '../src/v03/data/chapter2/stage-act4b.js';
 import {STREAM_SETS} from '../src/v03/data/chapter2/stage-stream.js';
 import {elenaJournal} from '../src/v03/data/chapter2.js';
+import {sunDirectionForHour} from '../src/v03/remaster-theme.js';
 import {bareCast} from './helpers/cast-rig.js';
 import {bareStage} from './helpers/party-stage.js';
 import {createChapter2,play,useFrameClock} from './helpers/chapter2-fixture.js';
@@ -67,6 +68,18 @@ test('in the tower his head sinks and comes down on her shoulder: slowly, never 
  d.line({cue:{cam:'moon'}});for(let i=0;i<30;i++)s.frame(1/30);
  const row=STAGE_SETS.moonlit.cams.moon.moon,[x,y,z]=s.sky.vectors.moonDirection,yaw=Math.atan2(x,z)*180/Math.PI,high=Math.asin(y)*180/Math.PI;assert.ok(Math.abs(yaw-row[0])<.01,'yaw '+yaw);assert.ok(high<row[1]&&high>row[1]-row[3],'high '+high);
  d.end();s.sky.vectors={};for(let i=0;i<3;i++)s.frame(1/30);assert.deepEqual(s.sky.vectors,{},'nobody hangs it when the picture is down');assert.deepEqual(said,[]);
+});
+// The first evening. "지금 저녁이에요", and under it stood the blue sky of an afternoon; the picture in which both look at the sun had none (canon, 2026-12-30).
+test('c2-meet is an evening: one light from the first word after the fight to Halian’s boots, the sun still up as they fight; in the picture where both look at it, it hangs over the palisade and beside their heads, and nowhere else',async t=>{
+ const {QUESTS,PARTY}=elenaJournal('ko'),said=quiet(t),hourOf=key=>{let row=null;for(const quest of QUESTS)for(const step of quest.steps){const at=quest.id+'/'+step.id;row=PARTY.find(one=>one.at===at)??row;if(at===key)return row.hour;}throw new Error(key);};
+ const evening=['wound','tend','meet','cover'].map(id=>hourOf('E22/'+id)),fight=['alarm','gate'].map(id=>hourOf('E22/'+id));assert.ok(evening.every(h=>h===evening[0]&&h>=18.8&&h<=19.2),evening.join());assert.ok(sunDirectionForHour(evening[0])[1]>0,'it is not down yet');assert.ok(fight.every(h=>h===fight[0]&&h>=18&&evening[0]-h<=.7),fight.join());
+ assert.ok(hourOf('E29/promise')>=18.8&&hourOf('E29/promise')<=19.2);
+ const s=await tower(t),{director:d,scene}=s;await s.open({set:'gate',cam:'ej',e:{pose:'kneel',at:[-.02,.72,170]},j:{pose:'sitOffer'}});for(let i=0;i<20;i++)s.frame(1/30);assert.equal(s.sky.vectors.sunDirection,undefined,'where the sky has it');
+ const camera=scene.activeCamera;d.line({cue:{cam:'dusk',e:{look:'out'},j:{look:'out'}}});for(let i=0;i<40;i++){s.frame(1/30);const f=d.cameraFocus;camera.target.set(f.x,f.y,f.z);camera.getViewMatrix(true);}
+ const eye=camera.globalPosition,to=new Vector3(...s.sky.vectors.sunDirection).normalize(),apart=(a,b)=>Math.acos(Math.min(1,Vector3.Dot(a,b)))*180/Math.PI,ahead=camera.target.subtract(eye).normalize();assert.ok(apart(to,ahead)<27,'in the picture: '+apart(to,ahead));
+ // the points of the palisade there: three metres and a half high, twenty-five metres off
+ assert.ok(Math.asin(to.y)*180/Math.PI>Math.atan2(3.6-eye.y,25)*180/Math.PI+1.6,'over the palisade: '+Math.asin(to.y)*180/Math.PI);for(const role of ['e','j']){const one=d.person(role),head=joint(one,'Head').add(new Vector3(0,.10,0)).subtract(eye),wide=Math.atan2(.17,head.length())*180/Math.PI;assert.ok(apart(to,head.normalize())>wide+1.8,role+' stands before it');}
+ d.line({cue:{cam:'j'}});s.sky.vectors={};s.frame(1/30);assert.equal(s.sky.vectors.sunDirection,undefined,'in no other picture');d.end();assert.deepEqual(said,[]);
 });
 // 2026-12-30: in c2-meet it lay on the side where she kneels, under her knees, and only its grip and pommel were seen past his leg; in the rain under the hem of her skirt; as he slept at the wall of the tower under his boots.
 test('his sword, taken off as he sits down, lies beside him and in nobody: at the gate, under the oak, up in the tower',async t=>{

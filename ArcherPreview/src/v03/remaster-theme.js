@@ -9,6 +9,7 @@
 // fog, river, meadow and weather particles receive the remastered palette.
 import {Color3,Vector2,Vector3,Vector4} from '@babylonjs/core';
 import {SKY_HORIZON} from '../sky.js';
+import {LOW_SUN_COLOURS,lowSunAt,lowSunSky,lowSunWay} from '../low-sun.js';
 import {setText} from '../dom-write.js';
 import {plainsRenderRange} from '../plains-view-distance.js';
 import {followVillageVista,villageVistaShare} from '../outdoor-vista.js';
@@ -570,6 +571,12 @@ export function createV03Remaster({
   const liveMoonBuf=[0,-1,0];
   const sunDirVec=new Vector3(0,-1,0);
   const liveSunBuf=[0,-1,0];
+  // The sky with the sun low (low-sun.js): its eight colours, and the way to the sun while it is just under the land (sunDirVec is straight down then).
+  const lowSun=new Float32Array(LOW_SUN_COLOURS*4),lowSunVec=new Vector3(0,-1,0);
+  function skySun(hour){
+    if(sunDirVec.y>-.999||!(lowSunAt(wrapHour(hour))>0))return sunDirVec;
+    lowSunWay(wrapHour(hour),liveSunBuf);return lowSunVec.set(liveSunBuf[0],liveSunBuf[1],liveSunBuf[2]).normalize();
+  }
   const horizonColor=new Color3();
   const baseFogColor=new Color3(0.55,0.73,0.83);
   const mountainColor=new Color3(1,1,1);
@@ -921,10 +928,12 @@ export function createV03Remaster({
         if(state.moonDir){state.moonDir[0]=moonDirVec.x;state.moonDir[1]=moonDirVec.y;state.moonDir[2]=moonDirVec.z;}
         sunDirectionForHour(h,liveSunBuf);
         sunDirVec.set(liveSunBuf[0],liveSunBuf[1],liveSunBuf[2]).normalize();
-        world.sky.material.setVector3('sunDirection',sunDirVec);
+        world.sky.material.setVector3('sunDirection',skySun(h));
         if(state.sunDir){state.sunDir[0]=sunDirVec.x;state.sunDir[1]=sunDirVec.y;state.sunDir[2]=sunDirVec.z;}
         skyNightVec4.set(preset.skyNight,skyNightVec.y,1,0);
         world.sky.material.setVector4('skyNight',skyNightVec4);
+        lowSunSky(wrapHour(h),preset.skyNight,clock.cloud,lowSun);
+        world.sky.material.setArray4?.('lowSun',lowSun);
         // Keep imageProcessing exposure/contrast constant across continuous 24h auto-clock
         // ticks (time-of-day brightness lives in zero-cost sunTint/groundTint uniforms) so
         // Babylon never invalidates all scene PBR materials every 0.25s.
@@ -1003,6 +1012,7 @@ export function createV03Remaster({
         world.sky.material.setVector3('skyGlow',Vector3.Zero());
         skyNightVec4.set(0,0,0,0);
         world.sky.material.setVector4('skyNight',skyNightVec4);
+        lowSun.fill(0);world.sky.material.setArray4?.('lowSun',lowSun);
         scene.clearColor?.set(SKY_HORIZON.r,SKY_HORIZON.g,SKY_HORIZON.b,1);
         const classicExp=world.forest?1.08:1.15,classicCon=1.08;
         syncImageProcessing(scene,classicExp,classicCon);
@@ -1165,7 +1175,7 @@ export function createV03Remaster({
         }
         sunDirectionForHour(clock.hour,liveSunBuf);
         sunDirVec.set(liveSunBuf[0],liveSunBuf[1],liveSunBuf[2]).normalize();
-        world.sky.material.setVector3('sunDirection',sunDirVec);
+        world.sky.material.setVector3('sunDirection',skySun(clock.hour));
         if(state.sunDir){state.sunDir[0]=sunDirVec.x;state.sunDir[1]=sunDirVec.y;state.sunDir[2]=sunDirVec.z;}
       }
     }

@@ -15,7 +15,7 @@ const CAVE_CAMS=Object.freeze({
  wolf:{eye:[1.05,7.75,.98],aim:[.42,4.70,.62],drift:.02},risen:{eye:[-1.5,18.6,1.95],aim:[.34,6.2,1.16],fov:.42,drift:.02}});
 export const ACT4A_SETS=Object.freeze({
  // c2-lab: the first days with the stone. things: the prayer book and the cup on its edge; figures: whom the play brings, and where [right, ahead, turn, size].
- lab:Object.freeze({...STONE,people:{...BESIDE,e:[.55,4.15,184]},pose:{j:'lying',h:'lying'},look:{e:'j',v:'e'},things:Object.freeze({up:2.125,book:[1.28,.56],turn:.42,cup:[1.05,.66]}),brow:Object.freeze({back:.240,up:.156,side:.046}),beast:Object.freeze({back:.14,up:.13}),
+ lab:Object.freeze({...STONE,people:{...BESIDE,e:[.55,4.15,184]},pose:{j:'lying',h:'lying'},look:{e:'j',v:'e'},things:Object.freeze({up:2.125,book:[1.28,.56],turn:-.45,cup:[1.05,.66]}),brow:Object.freeze({back:.240,up:.156,side:.046}),beast:Object.freeze({back:.14,up:.13}),
   figures:Object.freeze({wolf:[-.35,5.25,118],risen:[[-2.25,10.9,174],[-3.35,12.9,168],[-.10,11.7,187],[2.05,10.3,184]]}),cams:{...CAVE_CAMS,
    things:{eye:[2.10,1.72,2.60],aim:[.98,.26,2.22],fov:.5,drift:.03}}}),
  // c2-halian: the living one.

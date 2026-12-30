@@ -41,19 +41,24 @@ function numbersOf(hers,scene){
  const {over:o,nape:n,slit}=hers,p=scene.getProjectionMatrix().m,eye=scene.activeCamera?.globalPosition,on=eye&&p[15]===0&&(o[0]>0||o[3]>0||o[6]>0);
  row[0]=o[0];row[1]=o[1];row[2]=o[2];row[4]=o[3];row[5]=o[4];row[6]=o[5];row[8]=eye?.x??0;row[9]=eye?.y??0;row[10]=eye?.z??0;row[11]=on?p[14]:0;row[12]=n[0];row[13]=n[1];row[14]=n[2];row[15]=o[6];row.set(slit,16);return row;
 }
+// Whose sword a mesh is. The numbers go with the mesh that is held, not with its paint: whatever else wears that paint (the smith's bench and the view through her eyes draw a copy of the worn sword, a double has one of its own) is drawn whole,
+// or by its own sheath. Until 2026-12-31 a sword that was worn put away lay on the anvil as a hilt with a stub of steel, and the hammer fell on nothing (main and the filmer).
+const owner=new WeakMap(),heldBy=mesh=>owner.get(mesh)??NONE;
+/** The slit a mesh is drawn with (thingIn), for tests and tools: of a sword nobody holds, none. */
+export const slitOf=mesh=>heldBy(mesh).slit;
 class ArmOver extends MaterialPluginBase{
  constructor(material,hers,thing){super(material,'MoonforestArmOver',345,{MOONFOREST_ARM_OVER:true},true,false);this.doNotSerialize=true;this.registerForExtraEvents=true;this.hers=hers;this.thing=thing;this._enable(true);}
  getClassName(){return 'MoonforestArmOver';}
  getAttributes(attributes){if(!this.thing)attributes.push('armAt');}
  getUniforms(){return {ubo:NAMES.map(name=>({name,size:4,type:'vec4'})),vertex:''};}
- hardBindForSubMesh(buffer,scene){const r=numbersOf(this.hers,scene);for(let i=0;i<NAMES.length;i++)buffer.updateFloat4(NAMES[i],r[i*4],r[i*4+1],r[i*4+2],r[i*4+3]);}
+ hardBindForSubMesh(buffer,scene,engine,subMesh){const r=numbersOf(this.thing?heldBy(subMesh?.getMesh?.()):this.hers,scene);for(let i=0;i<NAMES.length;i++)buffer.updateFloat4(NAMES[i],r[i*4],r[i*4+1],r[i*4+2],r[i*4+3]);}
  getCustomCode(type){return type==='vertex'?{CUSTOM_VERTEX_DEFINITIONS:textOf(this).replace(/^uniform[^\n]*\n/gm,''),...things.has(this._material)?{CUSTOM_VERTEX_UPDATE_POSITION:'positionUpdated=thingIn(positionUpdated);'}:{},CUSTOM_VERTEX_MAIN_END:'gl_Position.z+=armPull(worldPos.xyz);'}:null;}
 }
 // (the code is asked for while the base class is still being made: a thing is known by its material then)
 const things=new WeakSet(),textOf=plugin=>things.has(plugin._material)?THING:ARM;
 // The same for a line round them (character-outlines.js, one material for all figures: this is a variant of it). The place is that of the body, before the line is made wider.
-const inkOf=(key,text,attributes,first='')=>Object.freeze({key,attributes,uniforms:NAMES,head:text,first,main:'gl_Position.z+=armPull(caveInkPosition);',bind(effect,mesh,scene){const r=numbersOf(mesh.metadata.armOver??NONE,scene);for(let i=0;i<NAMES.length;i++)effect.setFloat4(NAMES[i],r[i*4],r[i*4+1],r[i*4+2],r[i*4+3]);}});
-const ARM_INK=inkOf('arm',ARM,['armAt']),THING_INK=inkOf('thing',THING,[],'positionUpdated=thingIn(positionUpdated);');
+const inkOf=(key,text,attributes,first='',whose=mesh=>mesh.metadata.armOver??NONE)=>Object.freeze({key,attributes,uniforms:NAMES,head:text,first,main:'gl_Position.z+=armPull(caveInkPosition);',bind(effect,mesh,scene){const r=numbersOf(whose(mesh),scene);for(let i=0;i<NAMES.length;i++)effect.setFloat4(NAMES[i],r[i*4],r[i*4+1],r[i*4+2],r[i*4+3]);}});
+const ARM_INK=inkOf('arm',ARM,['armAt']),THING_INK=inkOf('thing',THING,[],'positionUpdated=thingIn(positionUpdated);',heldBy);
 
 /** Where each corner of her skin is along an arm, from how she was bound (the cape's own measure, /home/claude/cape4/arm-places.js). at(i): where joint i is bound. null: no arm in this mesh. */
 export function armPlaces(P,J,W,names,at,out=new Float32Array(P.length/3)){
@@ -79,11 +84,13 @@ export function createArmOver(){
     mesh.setVerticesBuffer(new VertexBuffer(mesh.getEngine(),places,'armAt',false,false,1));mesh.metadata={...mesh.metadata,armOver:hers,inkMore:ARM_INK};if(painted(mesh)&&!plugins.has(mesh.material))plugins.set(mesh.material,new ArmOver(mesh.material,hers,false));
    }
   },
+  // what else wears her paint and is no arm (the skirt's lining, its lid, the skirt laid on her thighs in a roll): said so, for a program that asks each corner. Without it they counted as a shoulder.
+  none(meshes){for(const mesh of meshes)if(mesh&&!mesh.isVerticesDataPresent('armAt'))mesh.setVerticesBuffer(new VertexBuffer(mesh.getEngine(),new Float32Array(mesh.getTotalVertices()).fill(-1),'armAt',false,false,1));},
   // her lines are made after that (character-outlines.js), as that variant: they have to know whose they are
   lines(meshes){for(const mesh of meshes)if(isRuntimeOutline(mesh)&&mesh.parent?.metadata?.armOver===hers)mesh.metadata.armOver=hers;},
   hold(mesh){
-   if(!mesh||held.some(h=>h.mesh===mesh))return;held.push({mesh});if(painted(mesh)){let plugin=plugins.get(mesh.material);if(!plugin){things.add(mesh.material);plugins.set(mesh.material,plugin=new ArmOver(mesh.material,hers,true));waits.push(mesh);}plugin.hers=hers;}
-   for(const line of mesh.getChildMeshes(true))if(isRuntimeOutline(line)&&line.material){const m=/^moonforest-character-outline(?:-(.+)-exterior)?$/.exec(line.material.name);if(!m)continue;line.metadata.armOver=hers;line.material=outlineMaterial(line.getScene(),m[1]??false,THING_INK);waits.push(line);}
+   if(!mesh||held.some(h=>h.mesh===mesh))return;held.push({mesh});owner.set(mesh,hers);if(painted(mesh)){let plugin=plugins.get(mesh.material);if(!plugin){things.add(mesh.material);plugins.set(mesh.material,plugin=new ArmOver(mesh.material,hers,true));waits.push(mesh);}plugin.hers=hers;}
+   for(const line of mesh.getChildMeshes(true))if(isRuntimeOutline(line)&&line.material){const m=/^moonforest-character-outline(?:-(.+)-exterior)?$/.exec(line.material.name);if(!m)continue;line.metadata.armOver=hers;owner.set(line,hers);line.material=outlineMaterial(line.getScene(),m[1]??false,THING_INK);waits.push(line);}
   },
   ready:()=>Promise.all(waits.splice(0).filter(mesh=>!mesh.isDisposed()&&mesh.material).map(mesh=>mesh.material.forceCompilationAsync(mesh).catch(()=>{}))),
   from(made){const o=hers.over;if(!made?.over||!made.nape){if(o[0]||o[3]||o[6])o.fill(0);return;}o.set(made.over);hers.nape.set(made.nape);},

@@ -150,7 +150,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
     entry.preparing=true;
     // Deferring to the next task in the visual builder lets the original finish installing
     // its bounds, materials and render registrations before any fracture is prepared.
-    Promise.resolve().then(()=>current===map&&map.visual.prepare(record,entry.target)).then(ready=>{
+    Promise.resolve(map.open.has(id)?null:map.after).then(()=>current===map&&map.visual.prepare(record,entry.target)).then(ready=>{
       if(current!==map)return;
       entry.preparing=false;entry.ready=!!ready;entry.failed=!ready;
       const restored=map.open.has(entry.target.id);
@@ -169,7 +169,8 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
     map?.dust?.dispose();map?.rubble.dispose();map?.visual.dispose();
   }
 
-  function enter(){
+  // after (a promise): what stands whole is cut for its fall only then. Before the title's menu nothing breaks, and the cuts of the plains take the script 0.4 s and more on the way to it (2026-12-30). What lies broken already is made at once.
+  function enter({after=null}={}){
     leave();
     const entries=new Map(),destroyed=new Set();
     for(const target of DESTRUCTIBLES){
@@ -188,7 +189,7 @@ export function createDestruction(world,{storage,preferences,onNavigationChanged
       if(progress.placed?.has(world.mapId,p.id))destroyed.add(p.id);
     }
     const map=current={id:world.mapId,worldVisit:{ground:world.ground},entries,rockFaces,index:placementIndex(),waveNav:null,destroyed,open:new Set(destroyed),blockers:new Map(),
-      visual:visualFactory(world),rubble:placedRubble(world,(...args)=>syncStructure(map,...args)),dust:world.scene?.getEngine?createRubbleDust(world.scene):null,initializing:true};
+      visual:visualFactory(world),rubble:placedRubble(world,(...args)=>syncStructure(map,...args)),dust:world.scene?.getEngine?createRubbleDust(world.scene):null,initializing:true,after};
     for(const record of world.villagePrepared?.records??[])recordInstalled(record);
     for(const record of world.authoredPlacements?.records?.values()??[])recordInstalled(record);
     for(const record of world.questDestructionRecords??[])recordInstalled(record);

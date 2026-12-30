@@ -1,6 +1,7 @@
 import { Vector3 } from '@babylonjs/core';
 // 0.3 spread: a hit on the same target within this many seconds of another one steps aside.
 export const SPREAD_RECENT=.45;
+const BESIDE=.5; // m squared: over one and the same person
 // keepOut (0.3, v03/damage-keep-out.js): moves a number's screen spot {x,y} out of the HUD
 // corners. Without it (0.2) numbers sit where their target is, as before.
 // spread (0.3): a burst's numbers sit one number-width apart (ch = a digit of the number's own font, so
@@ -29,6 +30,8 @@ export function createDamageNumbers(scene,host,{visibleAt=()=>true,keepOut=null,
         if(burstIndex)lane=burstIndex-2;
         else if(owner){let recent=0;for(let i=0;i<records.length;i++)if(records[i].owner===owner&&records[i].age<SPREAD_RECENT)recent++;lane=recent?(recent%2?1:-1)*Math.ceil(recent/2):0;}
         if(lane)shift=` translateX(${(lane*(text.length+.6)).toFixed(1)}ch)`;
+        // What is said over the player has no owner: a "+5" that comes while "BLOCK" still rises stands beside it, not in it (seen by a newcomer, 2026-12-31).
+        else if(!burstIndex&&!owner){let aside=0;for(let i=0;i<records.length;i++){const r=records[i];if(!r.owner&&r.age<SPREAD_RECENT&&Vector3.DistanceSquared(r.position,position)<BESIDE)aside=Math.max(aside,(r.element.textContent.length+text.length)/2+.6);}if(aside)shift=` translateX(${aside.toFixed(1)}ch)`;}
       }
       const at=near&&owner?.damageNumberNear?owner.damageNumberNear():position;
       records.push({element,position:at.clone(),owner,brain:owner?.brain,age:0,offsetX,shift,shown:false,opacity:1});
