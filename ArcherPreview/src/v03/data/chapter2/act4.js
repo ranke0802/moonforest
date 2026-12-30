@@ -74,7 +74,7 @@ export const ACT4=Object.freeze({
   ["엘레나",0,"자는 거야. 오래 못 잤으니까.","He’s sleeping. He hadn’t slept in so long.","眠ってるの。ずっと、眠れてなかったから。","他在睡觉。他好久没睡了。","Anh ấy đang ngủ. Lâu lắm rồi anh ấy không được ngủ."],
   {cam:"over",v:{look:"e"}},
   ["비비앙",0,"…일으키는 건 쉬워. 돌아오게 하는 게 어렵지. 마물로 먼저 해 봐.","…Raising them is easy. Bringing them back is hard. Try it on monsters first.","…起こすのは簡単。戻ってこさせるのが難しいの。まずは魔物で試しなさい。","……让他起来很容易，让他回来才难。先拿魔物试试吧。","…Làm cho đứng dậy thì dễ. Làm cho trở về mới khó. Thử với ma vật trước đi."],
-  {cam:"wolf",e:{at:[.98,4.42,298],pose:"onBeast",look:"down"},v:{at:[2.75,2.95,238],look:"e"}},
+  {cam:"wolf",e:{at:[.98,4.42,298],pose:"onBeast",look:"down"},v:{at:[2.10,3.02,228],look:"e"}},
   ["",0,"처음에는 숲에서 죽은 늑대로 해 보았다. 손을 얹고 돌아오라고 빌자, 손에서 예전과는 다른 색의 빛이 났다.","I tried first with a wolf that had died in the forest. I laid my hands on it and begged it to come back, and a light came from them. It was not the colour it used to be.","はじめは、森で死んだ狼で試した。手を置いて戻ってきてと願うと、手から光が出た。前とは違う色の光だった。","起初，我用的是一头死在林子里的狼。我把手放上去，求它回来，手上便亮起了光，颜色却和从前不一样。","Ban đầu tôi thử với một con sói chết trong rừng. Tôi đặt tay lên, cầu xin nó trở lại, và tay tôi phát sáng, một thứ ánh sáng khác màu với trước kia."],
   {sound:"heart",act:"rises"},
   ["",0,"늑대는 눈을 떴지만 초점이 없었다. 비틀거리며 일어서더니 나를 향해 이를 드러냈다.","The wolf opened its eyes, but there was nothing behind them. It staggered up and bared its teeth at me.","狼は目を開けたが、焦点が合っていなかった。ふらつきながら立ち上がり、私に牙をむいた。","狼睁开了眼，目光却是散的。它摇摇晃晃地站起来，朝我龇出了牙。","Con sói mở mắt, nhưng ánh mắt đờ đẫn. Nó lảo đảo đứng dậy rồi nhe răng về phía tôi."],

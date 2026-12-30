@@ -15,11 +15,11 @@ const CAVE_CAMS=Object.freeze({
  wolf:{eye:[1.05,7.75,.98],aim:[.42,4.70,.62],drift:.02},risen:{eye:[-1.5,18.6,1.95],aim:[.34,6.2,1.16],fov:.42,drift:.02}});
 export const ACT4A_SETS=Object.freeze({
  // c2-lab: the first days with the stone. things: the prayer book and the cup on its edge; figures: whom the play brings, and where [right, ahead, turn, size].
- lab:Object.freeze({...STONE,people:{...BESIDE,e:[.55,4.15,184]},pose:{j:'lying',h:'lying'},look:{e:'j',v:'e'},things:Object.freeze({up:2.125,book:[1.28,.56],turn:-.45,cup:[1.05,.66]}),brow:Object.freeze({back:.240,up:.156,side:.046}),beast:Object.freeze({back:.14,up:.13}),
+ lab:Object.freeze({...STONE,people:{...BESIDE,e:[.55,4.15,184]},pose:{j:'lying',h:'laidOut'},look:{e:'j',v:'e'},things:Object.freeze({up:2.125,book:[1.28,.56],turn:-.45,cup:[1.05,.66]}),brow:Object.freeze({back:.240,up:.156,side:.046}),beast:Object.freeze({back:.14,up:.13}),
   figures:Object.freeze({wolf:[-.35,5.25,118],risen:[[-2.25,10.9,174],[-3.35,12.9,168],[-.10,11.7,187],[2.05,10.3,184]]}),cams:{...CAVE_CAMS,
    things:{eye:[2.10,1.72,2.60],aim:[.98,.26,2.22],fov:.5,drift:.03}}}),
  // c2-halian: the living one.
- raised:Object.freeze({...STONE,people:{...BESIDE,e:[1.04,.38,270,2.12]},pose:{j:'lying',h:'lying',e:'atHead'},look:{e:'v',v:'h'},brow:Object.freeze({back:.225,up:.120,side:.046}),figures:Object.freeze({ghoul:[-1.42,5.5,8,.79]}),cams:{...CAVE_CAMS,
+ raised:Object.freeze({...STONE,people:{...BESIDE,e:[1.04,.38,270,2.12]},pose:{j:'lying',h:'laidOut',e:'atHead'},look:{e:'v',v:'h'},brow:Object.freeze({back:.225,up:.120,side:.046}),figures:Object.freeze({ghoul:[-1.42,5.5,8,.79]}),cams:{...CAVE_CAMS,
    gone:{eye:[-.70,9.10,1.45],aim:[.10,4.50,1.14],fov:.60,drift:.02},/* from before him: she who has called him stands beside him, not behind */hip:{eye:[-1.75,7.40,1.18],aim:[-1.12,5.55,1.02],fov:.58,drift:.02},
    // Vivian on the stone, looking down; the two of them on the floor, after it.
    v:{eye:[-.34,1.12,3.40],aim:[-1.76,-.02,3.52],drift:.02},vface:{eye:[1.10,4.85,1.46],aim:[2.45,4.35,1.42],drift:.02},eface:{eye:[.22,5.35,1.32],aim:[.62,3.95,1.30],drift:.02}}}),
