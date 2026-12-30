@@ -59,7 +59,7 @@ export function createBloom({scene,engine,camera,touch,light,sun,options,season,
   for(let i=0;i<parts.length;i++){const p=parts[i];p.mesh.thinInstanceCount=p.laid;p.mesh.setEnabled(p.laid>0);if(p.laid)p.mesh.thinInstanceBufferUpdated('aBed');}
  }
  return {
-  waiting,parts,material,get ready(){return ready;},
+  waiting,parts,material,get ready(){return ready;},get calm(){return !ready||to===null&&stamp===options.stamp();},
   // the season turns: what fades goes on standing until it is gone
   season(name){to=SEASONS[name]??SEASONS.summer;},rest(){for(const p of parts)p.mesh.setEnabled(false);last[0]=NaN;},show(seen){if(!seen)this.rest();last[0]=NaN;},
   update(dt=0){if(gone||!ready)return;if(to){let left=0;for(let i=0;i<4;i++){const d=to[i]-share[i],step=Math.min(Math.abs(d),dt*.5);share[i]+=Math.sign(d)*step;left+=Math.abs(d)-step;}bloom.copyFromFloats(share[0],share[1],share[2],share[3]);last[0]=NaN;if(left<1e-4)to=null;}paint();on.copyFromFloats(tone.on[0],tone.on[1],tone.on[2],tone.on[3]);material.setInt('lgClearings',clear.count);if(stamp!==options.stamp()){stamp=options.stamp();material.setFloat('lgGlow',options.amount('scatter'));}},

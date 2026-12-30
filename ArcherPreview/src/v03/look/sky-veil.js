@@ -33,7 +33,7 @@ export const LEAP=3;   // metres the lens goes from one frame to the next only w
 const COLS=20,ROWS=10;   // the lines of sight through the picture
 const PACE=8;            // metres a second: faster no lens goes with her
 export function createVeil({least=VEIL.least}={}){
- let trees=null,count=0,share=new Float32Array(0),want=new Uint8Array(0),rest=new Float32Array(0),full=new Uint8Array(0),stay=new Float32Array(0),took=new Float32Array(0),list=new Int16Array(0),n=0,changed=0;
+ let calm=0,trees=null,count=0,share=new Float32Array(0),want=new Uint8Array(0),rest=new Float32Array(0),full=new Uint8Array(0),stay=new Float32Array(0),took=new Float32Array(0),list=new Int16Array(0),n=0,changed=0;
  // Of a whole wood only those are asked that stand within the reach of the lens, picked anew when she has gone a few steps.
  let about=new Int16Array(0),close=0,pickX=NaN,pickZ=NaN,pickFar=0,lastX=NaN,lastY=NaN,lastZ=NaN;
  function pick(x,z,far){
@@ -106,14 +106,16 @@ export function createVeil({least=VEIL.least}={}){
   get share(){return share;},get list(){return list;},get count(){return n;},/* the trees themselves, eight numbers each, or null: what a lens of a talk keeps clear of (lens-things.js) */get spots(){return trees;},
   // goes up whenever any share has moved: whoever keeps lists of his own looks here first
   get changed(){return changed;},
+  // Every tree near her has been asked about since anything moved, none is on its way and no waiting time runs: with lens, she and the others where they were it would say the same again (index.js then does not ask).
+  get rests(){return !trees||calm>3;},
   trees(spots,c=spots?spots.length/8:0){
    trees=c>0?spots:null;count=trees?c:0;if(share.length<count){share=new Float32Array(count);want=new Uint8Array(count);rest=new Float32Array(count);full=new Uint8Array(count);stay=new Float32Array(count);took=new Float32Array(count);list=new Int16Array(count);about=new Int16Array(count);}pickX=lastX=NaN;close=0;
-   share.fill(1);want.fill(0);rest.fill(0);full.fill(0);crowd=false;n=0;changed++;
+   share.fill(1);want.fill(0);rest.fill(0);full.fill(0);crowd=false;n=0;changed++;calm=0;
   },
   /** eye: the lens; at: her feet {x,y,z}; tall: her height; other: the feet of whom she talks to, or null; foe: feet and height of whom she fights ({x,y,z,tall}), or null; lens: what the picture shows (crown-share.js readLens), with
    *  `deep`: how far before it that is which it looks at. Without it only she is asked about. */
   update(dt,eye,at,tall=1.7,other=null,foe=null,lens=null){
-   if(!trees||!eye||!at)return;const ex=eye.x,ey=eye.y,ez=eye.z;let m=0,moved=false;
+   if(!trees||!eye||!at)return;const ex=eye.x,ey=eye.y,ez=eye.z;let m=0,moved=false,waits=pace>.02;
    // after a cut of a told scene or an arrival nobody has seen the tree whole: it is as it has to be at once
    const leap=!(abs(ex-lastX)+abs(ey-lastY)+abs(ez-lastZ)<LEAP);
    if(leap)pace=0;else if(dt>.002)pace+=(min(PACE,sqrt((ex-lastX)*(ex-lastX)+(ey-lastY)*(ey-lastY)+(ez-lastZ)*(ez-lastZ))/dt)-pace)*min(1,dt*8);edge=VEIL.edge+pace*VEIL.ahead;lastX=ex;lastY=ey;lastZ=ez;
@@ -130,20 +132,20 @@ export function createVeil({least=VEIL.least}={}){
      const t=under?0:takes(o,deep*(full[i]?VEIL.behind:VEIL.front));if(inside)took[i]=2;else sum+=took[i]=t;}
     inside=false;
     crowd=sum>(crowd&&!leap?VEIL.fewer:VEIL.all);const go=crowd?VEIL.each:VEIL.much,back=crowd?VEIL.some:VEIL.little;
-    for(let q=0;q<close;q++){const i=about[q],t=took[i];if(t>=go||full[i]&&t>back){full[i]=1;stay[i]=VEIL.stays;}else if(full[i]&&(stay[i]-=dt)<=0)full[i]=0;}
+    for(let q=0;q<close;q++){const i=about[q],t=took[i];if(t>=go||full[i]&&t>back){full[i]=1;stay[i]=VEIL.stays;}else if(full[i]){waits=true;if((stay[i]-=dt)<=0)full[i]=0;}}
    }
    for(let q=0;q<close;q++){const i=about[q],o=i*8,reach=max(trees[o+4],trees[o+3])+.7;let covered=0;inside=false;if(leap)rest[i]=0;
     if(near(o,ex,ez,at.x,at.z,reach))covered=covers(o,ex,ey,ez,at.x,at.y,at.z,tall);
     if(other&&covered<VEIL.enter&&near(o,ex,ez,other.x,other.z,reach))covered=max(covered,covers(o,ex,ey,ez,other.x,other.y??at.y,other.z,tall));
     let stay=VEIL.hold;if(foe&&!inside&&covered<VEIL.enter&&near(o,ex,ez,foe.x,foe.z,reach)){const c=covers(o,ex,ey,ez,foe.x,foe.y,foe.z,foe.tall);if(c>covered){covered=c;stay=VEIL.fight;}}
-    if(inside){want[i]=2;rest[i]=VEIL.hold;}else if(covered>=VEIL.enter){if(want[i]!==2||(rest[i]-=dt)<=0){want[i]=1;rest[i]=max(stay,min(rest[i],VEIL.fight));}}else if(want[i]&&covered<=VEIL.leave&&(rest[i]-=dt)<=0)want[i]=0;
+    if(inside){want[i]=2;rest[i]=VEIL.hold;}else if(covered>=VEIL.enter){if(want[i]===2)waits=true;if(want[i]!==2||(rest[i]-=dt)<=0){want[i]=1;rest[i]=max(stay,min(rest[i],VEIL.fight));}}else if(want[i]&&covered<=VEIL.leave){waits=true;if((rest[i]-=dt)<=0)want[i]=0;}
     const to=full[i]||want[i]===2?min(least,VEIL.inside):want[i]?least:1,was=share[i];
     if(was!==to){const step=leap?1:to<was?(1-to)*dt/VEIL.away:dt/VEIL.back;share[i]=abs(to-was)<=step?to:was+(to<was?-step:step);moved=true;}
     if(share[i]<1)list[m++]=i;
    }
-   if(moved||m!==n)changed++;n=m;
+   if(moved||m!==n)changed++;n=m;calm=moved||waits?0:calm+1;
   },
   /** At once whole again: a new scene, a jump of the camera to another place. */
-  reset(){share.fill(1);want.fill(0);rest.fill(0);full.fill(0);crowd=false;n=0;changed++;},
+  reset(){share.fill(1);want.fill(0);rest.fill(0);full.fill(0);crowd=false;n=0;changed++;calm=0;},
  };
 }

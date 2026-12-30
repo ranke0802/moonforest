@@ -152,7 +152,7 @@ export function createMotes(ctx,{trees=()=>null}={}){
  const at=new Vector4(0,0,0,0),path=new Vector4(0,0,0,0),slots=new Float32Array(SLOTS*12),tones=new Float32Array(16);material.setVector4('moAt',at);material.setVector4('moPath',path);material.setVector4('lkWind',light.sun.wind);material.setArray4('moSlots',slots);material.setArray4('moTone',tones);
  const lie=most('lie'),total=most('pollen')+most('firefly')+most('fall')+most('drift')+lie*SLOTS+most('dust')+most('ember')+max(most('rain')+most('splash'),most('snow')),rows=new Float32Array(total*16);
  mesh.material=material;mesh.isPickable=false;mesh.doNotSyncBoundingInfo=true;mesh.alwaysSelectAsActiveMesh=true;mesh.alphaIndex=40;mesh.metadata={lookPart:'motes'};mesh.thinInstanceSetBuffer('matrix',rows,16,false);mesh.thinInstanceCount=0;mesh.setEnabled(false);
- let wanted=true,count=0,mode='',dustAt=0,dustFrom=0,emberFrom=0,emberAt=0,splashFrom=0,clock=0,stride=0,side=1,lastX=NaN,lastZ=NaN,speed=0,disposed=false,dirty=false,shown=false,wait=0,number=0,fires=[],emberDue=0,splashDue=0;
+ let wanted=true,count=0,mode='',dustAt=0,dustFrom=0,emberFrom=0,emberAt=0,splashFrom=0,clock=0,stride=0,side=1,lastX=NaN,lastZ=NaN,speed=0,disposed=false,dirty=false,shown=false,wait=0,number=0,fires=[],emberDue=0,splashDue=0,owed=0,quiet=false,known=-1,newest=null,sought='';
  let airy=0;const place=[],aim=new Float32Array(SLOTS);   // the tree each slot belongs to, how much it is to shed
  const put=(o,a)=>{rows.set(a,o*16);};
  // The list of what there is to draw now: written when night falls, rain begins, the season turns.
@@ -194,7 +194,9 @@ export function createMotes(ctx,{trees=()=>null}={}){
  // air: the old drifting things are put away; rain: the old rain too.
  function veil(air,rain=air){
   for(const [m,mask] of veiled)if(m.isDisposed?.())veiled.delete(m);else if(!(OLD_RAIN.test(m.name)?rain:air)){m.layerMask=mask;veiled.delete(m);}
-  if(air||rain)for(const m of scene.meshes)if((air&&OLD_AIR.test(m.name)||rain&&OLD_RAIN.test(m.name))&&!veiled.has(m)){veiled.set(m,m.layerMask);m.layerMask=0;}
+  // (looked through only when there are others than last time: two thousand names, two and a half times a second)
+  const list=scene.meshes,now=(air?'a':'')+(rain?'r':'');if(list.length===known&&list[known-1]===newest&&now===sought)return;known=list.length;newest=list[known-1];sought=now;
+  if(air||rain)for(const m of list)if((air&&OLD_AIR.test(m.name)||rain&&OLD_RAIN.test(m.name))&&!veiled.has(m)){veiled.set(m,m.layerMask);m.layerMask=0;}
  }
  // One puff. earth: colour of the ground there, linear.
  function puff(x,y,z,vx,vy,vz,size,life,solid,earth=[.36,.27,.16],falls=0){
@@ -233,21 +235,24 @@ export function createMotes(ctx,{trees=()=>null}={}){
   show(on){wanted=on;if(!on){shown=false;veil(false);mesh.setEnabled(false);wait=0;}},season(){wait=0;},
   setFires(list){named=list??null;fireWait=0;},
   update(dt){
-   if(disposed)return;clock+=dt;const on=wanted&&options.on('motes'),w=ctx.weather,p=ctx.focus?.()??scene.activeCamera?.target;
+   if(disposed)return;owed+=dt;
+   // Lens and people stand (index.js): petals, pollen and flakes go on with the wind in every picture, what looks after them comes in every fourth.
+   if(ctx.rests===true&&quiet&&shown&&owed<.06){const v=light.sun.wind;path.x+=v.x*dt;path.y+=v.y*dt;return;}
+   const now=dt;dt=owed;owed=0;clock+=dt;const on=wanted&&options.on('motes'),w=ctx.weather,p=ctx.focus?.()??scene.activeCamera?.target;
    if(!on||!p||map?.cave){
     if(shown){shown=false;mesh.setEnabled(false);wait=0;}if((wait-=dt)<=0){wait=.4;veil(wanted&&!map?.cave,false);}return;
    }
    if(!shown){shown=true;mode='';wait=0;mesh.setEnabled(true);}
    at.x=p.x;at.y=map.terrain?.heightAt?.(p.x,p.z)??p.y;at.z=p.z;at.w=max(w.rain,w.snow);
-   {const v=light.sun.wind;path.x+=v.x*dt;path.y+=v.y*dt;}burning(dt);const night=light.sun.night>.5,want=(night?(ctx.winter>.5?'':'f'):w.rain<.3&&!(ctx.winter>.5)&&!(w.snow>.02)?'p':'')+'l'+(ctx.season==='autumn'?'a':trees()?.bloom?.()?'b':'')+(w.rain>.02?'r':'')+(w.snow>.02&&!ctx.flakes?'s':'')+(fires.length?'e'+fires.length:'');
+   {const v=light.sun.wind;path.x+=v.x*now;path.y+=v.y*now;}burning(dt);const night=light.sun.night>.5,want=(night?(ctx.winter>.5?'':'f'):w.rain<.3&&!(ctx.winter>.5)&&!(w.snow>.02)?'p':'')+'l'+(ctx.season==='autumn'?'a':trees()?.bloom?.()?'b':'')+(w.rain>.02?'r':'')+(w.snow>.02&&!ctx.flakes?'s':'')+(fires.length?'e'+fires.length:'');
    if(want!==mode){mode=want;gather(want);}
    if((wait-=dt)<=0){wait=.4;shedding();veil(true);}ripen(dt);
    steps(dt,p);sift(dt);
    if(fires.length&&(emberDue-=dt)<=0){emberDue=.16;const f=fires[floor(hash(clock)*fires.length)];if((f.x-p.x)**2+(f.z-p.z)**2<400){const i=emberFrom+emberAt;emberAt=(emberAt+1)%most('ember');put(i,[f.x+(hash(clock+1)-.5)*.3,f.y+.1,f.z+(hash(clock+2)-.5)*.3,hash(clock+3),KIND.ember,light.sun.wind.w,.012+.012*hash(clock+4),1.1+1.3*hash(clock+5),0,0,0,0,1,.36,.07,1]);dirty=true;}}
    if(w.rain>.15&&(splashDue-=dt)<=0){splashDue=.055/max(.3,w.rain);const k=floor(clock*18)%most('splash'),a=hash(clock*1.3)*6.283,d=.8+sqrt(hash(clock*2.1))*7.5,x=p.x+cos(a)*d,z=p.z+sin(a)*d;put(splashFrom+k,[x,(map.terrain?.heightAt?.(x,z)??at.y)+.01,z,hash(clock),KIND.splash,light.sun.wind.w,.035+.035*hash(clock+7),.26+.10*hash(clock+8),0,0,0,0,1,1,1,1]);dirty=true;}
-   if(dirty){dirty=false;mesh.thinInstanceBufferUpdated('matrix');}
+   if(dirty){dirty=false;mesh.thinInstanceBufferUpdated('matrix');}quiet=!fires.length&&w.rain<=.15;
   },
   cost:()=>({draws:shown?1:0,motes:count,triangles:count*2,bytes:rows.byteLength}),
-  dispose(){if(disposed)return;disposed=true;veil(false);mesh.dispose();material.dispose();place.length=0;},
+  dispose(){if(disposed)return;disposed=true;veil(false);newest=null;mesh.dispose();material.dispose();place.length=0;},
  };
 }

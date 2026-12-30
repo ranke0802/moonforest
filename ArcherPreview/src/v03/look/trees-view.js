@@ -24,6 +24,8 @@ export function createTreeView({map,veil=()=>null,falls=null}){
   /** One tree gives way (share 0..1 of it stays) until it is asked again with 1. tree: its name in the map's list, or its row. */
   fade(tree,share){const row=typeof tree==='object'?tree:byName(tree);if(!row)return false;if(share>=1&&!asked.has(row))return true;asked.set(row,{to:Math.max(0,Math.min(1,share))});return true;},
   rest(on){worn=on;if(on)lull();else wake();},
+  /** No tree gives way or comes back just now (trees-part.js calm). */
+  get calm(){return asked.size===0&&(veil()?.changed??stamp)===stamp;},
   /** true when something has changed and the lists must be written again. at: where she stands: only near her can a tree be struck (trees-fall.js). */
   update(dt,at=null){
    if(disposed||!rows.length)return false;if((wait-=dt)<=0){wait=.5;if(worn)lull();}

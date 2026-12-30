@@ -57,7 +57,7 @@ export function createStones({scene,engine,camera,map,touch,light,art,site,tone,
   mesh.thinInstanceSetBuffer('matrix',still,16,true);mesh.thinInstanceSetBuffer('aStone',out.stone[i],4,false);mesh.thinInstanceSetBuffer('aSize',out.size[i],4,false);mesh.thinInstanceSetBuffer('aKind',out.kind[i],4,false);mesh.thinInstanceCount=0;mesh.setEnabled(false);return mesh;
  });
  // --- the map's own rocks: not drawn, but asked whether they are still there. Which of the new ones gives way to the eye, and how far, is decided for the whole look in sky-veil.js (ctx.rockVeil): only one that really hides her.
- const veiled=new Map(),rocks=[],old=[],TALL=.8;let known=-1,mine=null,wait=0,changed=true,told=-1;
+ const veiled=new Map(),rocks=[],old=[],TALL=.8;let known=-1,mine=null,wait=0,changed=true,told=-1,coming=false;
  const gone=r=>r.destructionHidden===true||r.authoredSuppressed===true||r.fogVisible===false||r.backdropReplaced===true;
  const hiding=[];for(let i=0;i<stones.own;i++)if(stones.rows[i*STONE_NUMBERS+5]>TALL)hiding.push(i);
  const spots=new Float32Array(hiding.length*8),shareOf=new Int32Array(stones.own).fill(-1);hiding.forEach((i,k)=>{const o=i*STONE_NUMBERS,q=stones.rows;spots.set([q[o],q[o+1],q[o+2],0,(q[o+4]+q[o+6])/4,0,q[o+5],5],k*8);shareOf[i]=k;});
@@ -80,13 +80,15 @@ export function createStones({scene,engine,camera,map,touch,light,art,site,tone,
  }
  return {
   waiting,parts,material,stones,levels,get ready(){return ready;},
+  // none fades in, none gives way (ground-part.js calm)
+  get calm(){return !coming&&told===(rockVeil?.changed??0);},
   /** the old rocks go only when the new ones can be drawn, and come back when these are taken off */
   show(on){if(on){worn=true;rockVeil?.trees(spots,hiding.length);survey();veil();changed=true;}else{worn=false;unveil();this.rest();}},
   rest(){for(const mesh of parts)mesh.setEnabled(false);changed=true;},
   update(dt){
    if(disposed||!ready||!worn)return;for(let i=0;i<paints.length;i++)paints[i]();if((wait-=dt)<=0){wait=.5;if((map.villageRenderRecords?.length??0)!==known||(map.authoredPlacementRecords??null)!==mine)survey();veil();told=-1;}
    if(told!==(rockVeil?.changed??0)){told=rockVeil?.changed??0;const share=rockVeil?.share;for(let i=0;i<rocks.length;i++){const r=rocks[i],seen=r.record&&gone(r.record)?0:share&&r.share>=0?share[r.share]:1;if(stones.rows[r.at]!==seen){stones.rows[r.at]=seen;changed=true;}}}
-   const over=memory.gone;for(let i=0;i<over.length;i++)if(over[i]<1){over[i]=Math.min(1,over[i]+dt/.35);changed=true;}
+   const over=memory.gone;coming=false;for(let i=0;i<over.length;i++)if(over[i]<1){over[i]=Math.min(1,over[i]+dt/.35);changed=coming=true;}
    on.copyFromFloats(tone.on[0],tone.on[1],tone.on[2],tone.on[3]);worm.copyFromFloats(tone.worm[0],tone.worm[1],tone.worm[2],tone.worm[3]);
   },
   /** which rocks are in the picture: asked when the frame is drawn (ground-part.js) */

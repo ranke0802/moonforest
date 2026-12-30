@@ -50,7 +50,7 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
  if(!finalPossible(engine))return null;
  const done=doneFor(engine),n=GRADE_SIZE,data=new Uint8Array(n*n*n*4),g={},want={};let slice=0,due=0,table=null,disposed=false;
  fillGrade(gradeFor({},g),data);table=new RawTexture3D(data,n,n,n,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Texture.BILINEAR_SAMPLINGMODE);table.name='look-grade';table.wrapU=table.wrapV=table.wrapR=Texture.CLAMP_ADDRESSMODE;
- const n0={share:[0,0,0,0],turn:[0,0,1,0],going:[0,0,0,1],hero:[.5,.5,8,3],sunAt:[0,0,0,1],rays:[1,.93,.78]},was={x:0,y:0,z:0,fx:0,fy:0,fz:1,seen:false},live={blur:0,rays:0,speed:0,leap:true};let span=0,shown=true;
+ const n0={share:[0,0,0,0],turn:[0,0,1,0],going:[0,0,0,1],hero:[.5,.5,8,3],sunAt:[0,0,0,1],rays:[1,.93,.78]},was={x:0,y:0,z:0,fx:0,fy:0,fz:1,seen:false},live={blur:0,rays:0,speed:0,leap:true};let span=0,shown=true,idle=0,steady=false;
  // For whoever comes after the colour. curve: from which light on a place counts as sky once the table has been over it, and how much a little light on a middle grey gains by it (sky-straight.js).
  // grounds: how dark, middling and bright the picture usually is under the light of this hour, before the table and after it, for what is clear (sky-done.js): earth and grass, thin grass and road, dry road and blossom; snow makes the
  // last two white. Compared with a fifth, the middle and four fifths of the picture by day, in the evening, at night and in the rain, 2026-12-30: at most .1 beside it.
@@ -110,12 +110,14 @@ export function createFinal({scene,engine,camera,map,options,light,touch,season=
  function sun(dt){
   const t=light.sun.toward,ahead=t.x*F.x+t.y*F.y+t.z*F.z,fov=Math.tan(camera.fov/2),aspect=engine.getAspectRatio(camera),w=light.weather;let s=0;
   if(options.on('shafts')&&map.mapId!=='witch-cave'&&ahead>.12){const x=(t.x*R.x+t.y*R.y+t.z*R.z)/ahead/(2*fov*aspect),y=(t.x*U.x+t.y*U.y+t.z*U.z)/ahead/(2*fov);n0.sunAt[0]=.5+x;n0.sunAt[1]=.5+y;s=smooth(.12,.55,ahead)*(.22+.78*light.sun.low)*(1-w.cloud)*(1-light.sun.night*.7);}
-  live.rays=live.leap?s:live.rays+(s-live.rays)*Math.min(1,dt*4);n0.sunAt[2]=live.rays;n0.sunAt[3]=aspect;const c=light.sun.color,m=Math.max(c.r,c.g,c.b,.01);n0.rays[0]=.55+.45*c.r/m;n0.rays[1]=.50+.45*c.g/m;n0.rays[2]=.42+.45*c.b/m;
+  live.rays=live.leap?s:live.rays+(s-live.rays)*Math.min(1,dt*4);steady=Math.abs(s-live.rays)<.004;n0.sunAt[2]=live.rays;n0.sunAt[3]=aspect;const c=light.sun.color,m=Math.max(c.r,c.g,c.b,.01);n0.rays[0]=.55+.45*c.r/m;n0.rays[1]=.50+.45*c.g/m;n0.rays[2]=.42+.45*c.b/m;
  }
  // What hangs on the eye is worked out when the picture is drawn (index.js calls this then): the game moves its camera after it has told the look of the frame, and after a cut the first picture was smeared with the way from the
  // old place to the new one (L1, 2026-12-30). A picture drawn without a frame told (a menu lies over the game, a blow stands still) has no motion in it.
- function see(){
+ // rests: lens and people stand where they stood (index.js).
+ function see(rests=false){
   if(disposed)return;const dt=span;span=0;if(dt<=0){n0.share[2]*=.6;return;}
+  if(rests&&steady&&live.blur===0&&(idle+=dt)<.25){n0.turn[0]=n0.turn[1]=n0.going[0]=n0.going[1]=n0.going[2]=0;n0.share[2]=0;return;}idle=0;
   motion(dt);sun(dt);n0.share[1]=shown?.38*(live.rays>.004?1:0):0;if(!shown)n0.sunAt[2]=0;n0.share[2]=shown?live.blur:0;
  }
  return {
