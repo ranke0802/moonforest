@@ -3,7 +3,7 @@
 // record in memory, save-slots.js memoryStorage), and lets the
 // user verify the Moonlit Sanctuary cave redesign or the full 4-stage Elena 2P climax
 // (1P->2P transformation -> Mirror of Sorrow Domain Expansion -> 2P fight -> 3s shatter finish).
-import {CAVE_BOSS} from '../witch-cave-layout.js';
+import {CAVE_BOSS} from '../cave-layout.js';
 import {CAVE_SPAWN} from '../map-route.js';
 import {caveSafeCameraRadius} from '../witch-cave-camera.js';
 import {ELENA_SIZE} from '../elena-spec.js';

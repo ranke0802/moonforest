@@ -13,9 +13,12 @@ import {TransformNode} from '@babylonjs/core/Meshes/transformNode.js';
 import {instantiateStaticMap} from '../static-map-instances.js';
 import {createPropVisual} from './placeholder-actor.js';
 import {syncCaveNavLayer,releaseCaveNavLayer} from './cave-nav-layers.js';
+import {CAVE_NEW} from './cave-new/switch.js';
+import {GATE} from './cave-new/places.js';
 
-export const CAVE_GATE=Object.freeze({
- map:'witch-cave',
+// yaw: the outer side looks along (sin, cos): 0 in the old cave, whose bars run along the world's x. The new cave bars its back stair with them (the winch at its foot).
+const OLD_GATE=Object.freeze({
+ map:'witch-cave',yaw:0,
  // The bars run across the corridor (local x = world x); the entrance side is +z.
  x:-34.85,z:32,halfWidth:2.6,halfDepth:.2,
  leaf:Object.freeze({asset:'cave-09-iron-gate-leaf',scale:.9,width:2.25,open:1.45,seconds:1.6}),
@@ -24,10 +27,13 @@ export const CAVE_GATE=Object.freeze({
  // Where E works (from the winch's middle), and where the bars are felt from outside.
  reach:2.1,feel:2.4,
 });
+export const CAVE_GATE=CAVE_NEW?Object.freeze({...OLD_GATE,x:GATE.x,z:GATE.z,yaw:GATE.yaw,halfWidth:GATE.halfWidth,leaf:Object.freeze({...OLD_GATE.leaf,scale:1.12,width:2.72}),winch:Object.freeze({...OLD_GATE.winch,...GATE.winch})}):OLD_GATE;
 const HINGES=[-1,1];
 
 export function createCaveGate({api,hud,t,storage,touch=false}){
- const G=CAVE_GATE;
+ const G=CAVE_GATE,turnC=Math.cos(G.yaw),turnS=Math.sin(G.yaw);
+ // A place by the gate: across (its own x) and out (its own z), in the world.
+ const gateX=(across,out)=>G.x+across*turnC+out*turnS,gateZ=(across,out)=>G.z-across*turnS+out*turnC,acrossOf=p=>(p.x-G.x)*turnC-(p.z-G.z)*turnS,outOf=p=>(p.x-G.x)*turnS+(p.z-G.z)*turnC;
  let key='v03-cave-gate-v1',opened=false,cleared=false;
  let visit=null;// {ground,root,leaves:[{hinge,side,model}],winch,winchModel,swing,blockState}
  let near=false,toldAt=-Infinity,clock=0,promptLang=null,prompt=null;
@@ -60,8 +66,8 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
  function dress(root,heightAt){
   const scene=root.getScene();
   const leaves=HINGES.map(side=>{
-   const hx=G.x+side*G.leaf.width,hinge=new TransformNode('v03-cave-gate-hinge'+side,scene);hinge.parent=root;
-   hinge.position.set(hx,Math.min(heightAt(hx,G.z),heightAt(G.x,G.z))-.03,G.z);
+   const hx=gateX(side*G.leaf.width,0),hz=gateZ(side*G.leaf.width,0),hinge=new TransformNode('v03-cave-gate-hinge'+side,scene);hinge.parent=root;
+   hinge.position.set(hx,Math.min(heightAt(hx,hz),heightAt(G.x,G.z))-.03,hz);
    const at=new TransformNode('v03-cave-gate-leaf'+side,scene);at.parent=hinge;at.position.x=-side*G.leaf.width/2;
    return {side,hinge,at,dress:dressNode(at,G.leaf.asset,'cave-gate-leaf',G.leaf.scale,'v03-cave-gate-leaf-model'+side)};
   });
@@ -84,7 +90,7 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
   // Each leaf swings about its wall hinge toward the entrance (+z): the left leaf's +x, the right
   // leaf's -x turn to +z (rotation.y maps local x to (cos, -sin)).
   const k=visit.swing,ease=k*k*(3-2*k);
-  for(const leaf of visit.leaves)leaf.hinge.rotation.y=leaf.side<0?-G.leaf.open*ease:G.leaf.open*ease;
+  for(const leaf of visit.leaves)leaf.hinge.rotation.y=G.yaw+(leaf.side<0?-G.leaf.open*ease:G.leaf.open*ease);
   if(visit.winch)visit.winch.rotation.y=G.winch.yaw+(visit.moving?Math.sin(k*Math.PI*6)*.08:0);
  }
  function release(){
@@ -100,9 +106,9 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
   const list=[box('v03-cave-gate-winch',G.winch.x,G.winch.z,G.winch.yaw,G.winch.halfWidth,G.winch.halfDepth)];
   // Open, both leaves stand along the walls in the wider hall: thin boxes where they are drawn.
   if(open){
-   list.push(box('v03-cave-gate-leaf-open',G.x-G.leaf.width,G.z+G.leaf.width/2,0,.12,G.leaf.width/2));
-   list.push(box('v03-cave-gate-leaf-open-e',G.x+G.leaf.width,G.z+G.leaf.width/2,0,.12,G.leaf.width/2));
-  }else list.push(box('v03-cave-gate-bars',G.x,G.z,0,G.halfWidth,G.halfDepth));
+   list.push(box('v03-cave-gate-leaf-open',gateX(-G.leaf.width,G.leaf.width/2),gateZ(-G.leaf.width,G.leaf.width/2),G.yaw,.12,G.leaf.width/2));
+   list.push(box('v03-cave-gate-leaf-open-e',gateX(G.leaf.width,G.leaf.width/2),gateZ(G.leaf.width,G.leaf.width/2),G.yaw,.12,G.leaf.width/2));
+  }else list.push(box('v03-cave-gate-bars',G.x,G.z,G.yaw,G.halfWidth,G.halfDepth));
   return list;
  }
  function collide(state){
@@ -151,9 +157,9 @@ export function createCaveGate({api,hud,t,storage,touch=false}){
    clock+=Math.max(0,dt||0);
    if(!player){setNear(false);return;}
    const closed=!isOpen()&&!visit.moving;
-   setNear(closed&&free&&player.z<G.z&&Math.hypot(player.x-G.winch.x,player.z-G.winch.z)<=G.reach);
+   setNear(closed&&free&&outOf(player)<0&&Math.hypot(player.x-G.winch.x,player.z-G.winch.z)<=G.reach);
    // From the entrance side, repeat at most every 12 s: the bars are shut and open from within.
-   if(closed&&clock-toldAt>=12&&player.z>G.z&&Math.abs(player.x-G.x)<G.halfWidth&&player.z-G.z<G.feel){toldAt=clock;hud.guide?.(t('caveGate.locked'),{seconds:3.4});}
+   if(closed&&clock-toldAt>=12&&outOf(player)>0&&Math.abs(acrossOf(player))<G.halfWidth&&outOf(player)<G.feel){toldAt=clock;hud.guide?.(t('caveGate.locked'),{seconds:3.4});}
   },
   // E at the winch: the bars swing open and stay open.
   turn(){

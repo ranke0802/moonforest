@@ -1,7 +1,7 @@
 import {createVillageTerrain} from './village-terrain.js';
 import {createMonsterForestTerrain} from './monster-forest-terrain.js';
 import {createGreatPlainsTerrain,createGreatPlainsV03Terrain} from './great-plains-terrain.js';
-import {createWitchCaveTerrain} from './witch-cave-terrain.js';
+import {createWitchCaveTerrain} from './cave-terrain.js';
 
 // The terrain a world map is built from. replaceWorldMap (world.js), the next-map
 // preparation (v03/next-map-prefetch.js) and its worker (v03/terrain-worker.js) must name

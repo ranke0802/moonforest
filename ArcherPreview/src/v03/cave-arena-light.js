@@ -6,7 +6,7 @@
 // - The carved edge is a few lines in the floor shader that is already there (witch-cave-surfaces.js), only read inside
 //   the ring: grooves darken the stone, they carry no colour, so a warning on the floor stays the only coloured thing.
 // Numbers are linear light; the floor shows their 1/2.2 power (a half is drawn as .73).
-import {CAVE_BOSS} from '../witch-cave-layout.js';
+import {CAVE_BOSS} from '../cave-layout.js';
 
 export const ARENA_LIGHT=Object.freeze({
  x:CAVE_BOSS.x,z:CAVE_BOSS.z,

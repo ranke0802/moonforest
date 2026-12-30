@@ -6,6 +6,8 @@ import {MapLoadLifetime,mapLoadAbortError,mapLoadSnapshot,checkMapLoadSnapshot} 
 import {releaseMapTexture} from './map-texture-lifetime.js';
 import {repairCachedResource} from './resource-repair.js';
 import {landIsNew} from './v03/look/sky-old.js';
+import {CAVE_NEW} from './v03/cave-new/switch.js';
+import {paintCaveFloor} from './v03/cave-new/view.js';
 
 // Hex tiling of the detail (2026-11-30, user asked whether the ground's repeat can be broken; shown
 // before/after first): each detail read becomes three reads at random offsets on a hex grid, blended
@@ -80,6 +82,7 @@ function plainGround(world){
   world.oldGround=ask;world.releaseGround=release;world.v03Remaster?.onGroundReady?.();
 }
 export async function applyVillageGround(world,{old=false,signal,lifetime,timeoutMs,timers,repairResource=repairCachedResource,createTexture=(scene,callbacks)=>new Texture(null,scene,{noMipmap:false,invertY:true,samplingMode:Texture.TRILINEAR_SAMPLINGMODE,...callbacks})}={}){
+  if(CAVE_NEW&&world.cave){paintCaveFloor(world);return;}
   if(!old&&landIsNew(world)){plainGround(world);return;}
   const ownLifetime=!lifetime;lifetime??=new MapLoadLifetime({signal,timeoutMs,timers,stage:'ground'});const snapshot=mapLoadSnapshot(world),scene=snapshot.scene,material=snapshot.floorMaterial,textures=new Set(),disposedTextures=new WeakSet();let released=false,installed=false;
   const disposeTexture=texture=>{if(disposedTextures.has(texture))return;disposedTextures.add(texture);releaseMapTexture(texture,scene);};

@@ -90,6 +90,7 @@ export default {
   'caveDungeon.seal1Locked':'第一道月光结界。必须先击败朝圣回廊的堕落魔物。',
   'caveDungeon.seal2Locked':'第二道月光结界。必须先击败水没广场与中央石桥的魔物。',
   'caveDungeon.seal3Locked':'最深处圣所结界。必须先在炼金工坊找到圣女最后的记录。',
+  'caveDungeon.clue1WhereNew':'艾莲娜的房间 · 床边','caveDungeon.clue2WhereNew':'魔石大厅 · 泉边的岩石','caveDungeon.clue3WhereNew':'哈利安的实验室 · 工作台前','caveNew.barred':'魔石挡住了去路。打倒这里的魔物，它们似乎就会崩散。','caveNew.opened':'魔石崩散，道路打开了。',
   'caveDungeon.clue1Title':'褪色的圣女祈祷书','caveDungeon.clue1Where':'第1区域 · 朝圣回廊石坛',
   'caveDungeon.clue1Desc':'受潮发黄的祈祷书，页页密布蒙特海姆村民的名字与治愈祷文，末页间夹着一朵蓝色的花。',
   'caveDungeon.clue1Thought':'（村里人的名字都写在上面。是圣女大人的。她来过这里。）',

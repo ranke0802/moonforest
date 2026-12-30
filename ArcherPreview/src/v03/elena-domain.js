@@ -23,7 +23,7 @@ import {
   Vector2,
   Vector3,
 } from '@babylonjs/core';
-import { CAVE_BOSS } from '../witch-cave-layout.js';
+import { CAVE_BOSS } from '../cave-layout.js';
 import { createBossPreparation } from '../boss-preparation.js';
 import { prepareModelShaders } from '../boss-shader-warmup.js';
 import {

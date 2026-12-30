@@ -12,6 +12,7 @@ import {PLAINS_ROUTES} from '../great-plains-layout-base.js';
 import {VISTA_GROUND_ASSET,villagePlainsThings,vistaGroundConfig} from './village-plains-vista.js';
 import outskirtsManifest from '../../public/assets/village-plains-outskirts-r2.json' with {type:'json'};
 import {STREAM} from './data/chapter2/stream.js';
+import {CAVE_NEW} from './cave-new/switch.js';
 
 // Seven cliff buttresses were planted at sea level. These four either pierce
 // the bear's fighting shelf or place an invisible solid underneath its path.
@@ -230,7 +231,7 @@ export function settlementPlacements(mapId,base) {
   if(cached)return cached.mapId===mapId?cached.placements:base;
   let placements;
   if(mapId==='witch-cave'){
-    if(!base.some(p=>p.asset===CAVE_BREACH_PLACEMENT.asset))return base;
+    if(!CAVE_NEW&&!base.some(p=>p.asset===CAVE_BREACH_PLACEMENT.asset))return base;
     placements=[...base,CAVE_BREACH_PLACEMENT];
   }else if(mapId==='monster-forest'){
     placements=[...base.map(clampForestOuterTree),...forestGoblinCamp,...forestCaveApproach];

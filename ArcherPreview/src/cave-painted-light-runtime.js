@@ -3,6 +3,8 @@ import {getCavePaintLight,caveRockPaintReceiver,CAVE_PAINT_LIGHT_CONFIG as CONFI
 import {caveFogFallback,readyShaderEffect} from './cave-fog-binding.js';
 import {CAVE_PLAYER_FILL,CAVE_PLAYER_FILL_GLSL} from './cave-player-fill.js';
 import {arenaLight} from './v03/cave-arena-light.js';
+import {CAVE_NEW} from './v03/cave-new/switch.js';
+import {paintedMap} from './v03/cave-new/paint-map.js';
 
 const INACTIVE_PAINT_PLAYER=new Vector4(0,0,0,0);
 
@@ -90,8 +92,8 @@ export function buildV03SanctuaryLightBytes(map,{arena=true}={}){
 
 export class CavePaintLightRuntime{
  constructor(world){
-  this.world=world;this.disposed=false;this.shaderDisposals=new Map();this.forward=new Vector4(0,0,1,0);this.map=getCavePaintLight(world.terrain,{receiverAt:caveRockPaintReceiver});this.rect=new Vector4(...this.map.rect);this.inactivePlayer=new Vector4(0,0,0,0);
-  const data=world.gameplayV03?buildV03SanctuaryLightBytes(this.map):this.map.data;
+  this.world=world;this.disposed=false;this.shaderDisposals=new Map();this.forward=new Vector4(0,0,1,0);this.map=CAVE_NEW?paintedMap():getCavePaintLight(world.terrain,{receiverAt:caveRockPaintReceiver});this.rect=new Vector4(...this.map.rect);this.inactivePlayer=new Vector4(0,0,0,0);
+  const data=world.gameplayV03&&!CAVE_NEW?buildV03SanctuaryLightBytes(this.map):this.map.data;
   this.texture=new RawTexture(data,this.map.width,this.map.height,Constants.TEXTUREFORMAT_RGBA,world.scene,false,false,Texture.BILINEAR_SAMPLINGMODE,Constants.TEXTURETYPE_UNSIGNED_BYTE);
   this.texture.name='cave-static-painted-light';this.texture.gammaSpace=false;this.texture.wrapU=this.texture.wrapV=Texture.CLAMP_ADDRESSMODE;
   this.texture.anisotropicFilteringLevel=1;

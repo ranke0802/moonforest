@@ -1,0 +1,133 @@
+// The new cave (?cave=new, src/v03/cave-new): one walks through all of it without falling, sticking or looking into rock; everything the game puts there can be reached; what is shut opens when it should.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.MOONFOREST_CAVE='new';
+const {NullEngine,Scene,ArcRotateCamera,Vector3}=await import('@babylonjs/core');
+const {CAVE_NEW}=await import('../src/v03/cave-new/switch.js');
+const {WAYS,ROOMS,BARS,FIXED}=await import('../src/v03/cave-new/plan.js');
+const {fields,at}=await import('../src/v03/cave-new/fields.js');
+const {columnAt,rockAt}=await import('../src/v03/cave-new/rock.js');
+const {prepareNewCave,newCave}=await import('../src/v03/cave-new/ready.js');
+const {createCaveDoors,SHUT_BODIES,pastBar}=await import('../src/v03/cave-new/doors.js');
+const {WAY_OUT}=await import('../src/v03/cave-new/way-out.js');
+const places=await import('../src/v03/cave-new/places.js');
+const {CaveNavigation}=await import('../src/witch-cave-navigation.js');
+const {caveObstacles,CAVE_ENTRY,CAVE_BOSS,CAVE_PLACEMENTS,CAVE_WATERFALLS,caveFlowRows}=await import('../src/cave-layout.js');
+const {createWitchCaveTerrain}=await import('../src/cave-terrain.js');
+const {CaveCameraGuard,caveCameraBlocked}=await import('../src/witch-cave-camera.js');
+const {CAVE_SPAWN,CAVE_RADIUS,MAP_PORTALS,mapPortals}=await import('../src/map-route.js');
+const {CAVE_GATE}=await import('../src/v03/cave-gate.js');
+const {CAVE_DUNGEON_CLUES}=await import('../src/v03/cave-dungeon.js');
+const {CHAPTER_CAMPS}=await import('../src/v03/chapter-wildlife.js');
+const {DEPTH_ROOMS}=await import('../src/v03/cave-depths.js');
+const {SUPPRESSORS}=await import('../src/v03/suppressor.js');
+const {CAVE_BREACH}=await import('../src/v03/data/destructibles.js');
+const {ELENA_SANCTUARY_WAYPOINT}=await import('../src/map-waypoints.js');
+
+const BODY=.34,terrain=createWitchCaveTerrain(),open=new CaveNavigation(caveObstacles()),made=await prepareNewCave({worker:false});
+const gateBox=()=>({id:'gate',shape:'box',x:CAVE_GATE.x,z:CAVE_GATE.z,yaw:CAVE_GATE.yaw,halfWidth:CAVE_GATE.halfWidth,halfDepth:CAVE_GATE.halfDepth,radius:Math.hypot(CAVE_GATE.halfWidth,CAVE_GATE.halfDepth),height:3});
+const wallBox=()=>({id:'breach',shape:'box',x:CAVE_BREACH.x,z:CAVE_BREACH.z,yaw:CAVE_BREACH.yaw,halfWidth:CAVE_BREACH.footprint[0]/2,halfDepth:CAVE_BREACH.footprint[1]/2,radius:3,height:3});
+const length=(from,path)=>path.reduce((sum,p,i)=>sum+Math.hypot(p.x-(path[i-1]??from).x,p.z-(path[i-1]??from).z),0);
+const reaches=(nav,from,to,near=.9)=>{const path=nav.path(from,{x:to.x,z:to.z},BODY,CAVE_RADIUS),end=path?.at(-1);return end&&Math.hypot(end.x-to.x,end.z-to.z)<=near?length(from,path):null;};
+
+test('the page has the new cave, grown whole: a skin without holes, the same everywhere',()=>{
+ assert.equal(CAVE_NEW,true);assert.deepEqual([CAVE_ENTRY.x,CAVE_ENTRY.z],[CAVE_SPAWN.x,CAVE_SPAWN.z]);
+ const rock=made.rock,edges=new Map(),idx=rock.indices;let own=0;
+ for(let t=0;t<idx.length;t+=3){if(idx[t]>=rock.own)continue;own++;for(let k=0;k<3;k++){const a=idx[t+k],b=idx[t+(k+1)%3],key=a<b?a*4194304+b:b*4194304+a;edges.set(key,(edges.get(key)??0)+(a<b?1:-1));}}
+ assert.ok(own>120000&&own<230000,'triangles of the rock '+own);
+ // Every edge has a face on both sides, turned the same way: no hole. (Only the frame of the lattice itself is open, far from any way.)
+ let holes=0;for(const [key,n] of edges){if(n===0)continue;const a=Math.floor(key/4194304),x=rock.positions[a*3],y=rock.positions[a*3+1],z=rock.positions[a*3+2];if(y<-2.4||x<-55||x>66||z<-55||z>59||y>32.6)continue;if(at(fields().air,x,z)<.6)holes++;}
+ assert.equal(holes,0,'open edges beside a way: '+holes);
+ for(const part of [rock,made.floor,made.stones,...made.plug])for(const name of ['positions','normals']){let bad=0;for(const v of part[name])if(!Number.isFinite(v))bad++;assert.equal(bad,0,name);}
+});
+
+test('along every way of the plan, in its middle and along both sides, a body walks through and never stands in rock',()=>{
+ const c={};
+ for(const way of WAYS)for(const side of [0,-1,1]){
+  const line=way.line.map(([x,z,,r],i,l)=>{const a=l[Math.max(0,i-1)],b=l[Math.min(l.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],n=Math.hypot(dx,dz)||1,o=side*Math.max(0,r-1.4);return {x:x-dz/n*o,z:z+dx/n*o};});
+  let p=open.findFree(line[0],BODY,CAVE_RADIUS),y=terrain.heightAt(p.x,p.z),steps=0;
+  for(let i=1;i<line.length;i++){
+   const goal=line[i],start=Math.hypot(goal.x-p.x,goal.z-p.z);let left=start,still=0;
+   while(left>.3&&still<20){
+    const s=.075/left,q=open.move(p,{x:p.x+(goal.x-p.x)*s,z:p.z+(goal.z-p.z)*s},BODY,CAVE_RADIUS),went=Math.hypot(q.x-p.x,q.z-p.z),h=terrain.heightAt(q.x,q.z);
+    if(went>.03)assert.ok(Math.abs(h-y)/went<.9,`${way.id} ${side}: steep ${((h-y)/went).toFixed(2)} at ${q.x.toFixed(1)},${q.z.toFixed(1)}`);
+    y=h;p={x:q.x,z:q.z};const now=Math.hypot(goal.x-p.x,goal.z-p.z);still=now>left-.01?still+1:0;left=now;
+    if(++steps%8===0){columnAt(p.x,p.z,c);for(const up of [.35,1,1.7])assert.ok(rockAt(c,h+up)>.12,`${way.id} ${side}: in rock ${rockAt(c,h+up).toFixed(2)} at ${p.x.toFixed(1)},${p.z.toFixed(1)} +${up}`);assert.ok(rockAt(c,h+.14)>0,`${way.id}: rock over the feet at ${p.x.toFixed(1)},${p.z.toFixed(1)}`);}
+   }
+   // A pillar or a thing in the way: round it.
+   if(left>.3){const path=open.path(p,goal,BODY,CAVE_RADIUS),end=path?.at(-1);assert.ok(end&&Math.hypot(end.x-goal.x,end.z-goal.z)<1.3,`${way.id} ${side}: stuck at ${p.x.toFixed(1)},${p.z.toFixed(1)} before ${goal.x.toFixed(1)},${goal.z.toFixed(1)}`);p={x:end.x,z:end.z};y=terrain.heightAt(p.x,p.z);}
+  }
+ }
+});
+
+test('the lens never ends in rock and never looks at her through rock, whichever way it is turned',t=>{
+ const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;t.after(()=>engine.dispose());
+ const camera=new ArcRotateCamera('lens',0,1.18,4.8,Vector3.Zero(),scene),world={scene,camera,terrain,cave:true},guard=new CaveCameraGuard(world),c={};camera.lowerRadiusLimit=1;camera.upperRadiusLimit=82;let near=0,all=0;
+ for(const way of WAYS)for(let i=1;i<way.line.length;i++){
+  const a=way.line[i-1],b=way.line[i],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/2.2));
+  for(let k=0;k<n;k++){const p=open.findFree({x:a[0]+(b[0]-a[0])*k/n,z:a[1]+(b[1]-a[1])*k/n},BODY,CAVE_RADIUS),h=terrain.heightAt(p.x,p.z);
+   for(const [beta,radius] of [[1.18,4.8],[1.42,6.5],[1.05,11]])for(let turn=0;turn<8;turn++){
+    camera.target.set(p.x,h+1.55,p.z);camera.alpha=turn*Math.PI/4+.2;camera.beta=beta;camera.radius=radius;guard.follow(new Vector3(p.x,h+1.55,p.z),1/60,{snap:true});guard.beginFrame();
+    const e=camera.globalPosition,r=guard.effectiveRadius,where=`${way.id} ${p.x.toFixed(1)},${p.z.toFixed(1)} turn ${turn} beta ${beta}: ${r.toFixed(2)} of ${radius}`;all++;if(r<2.2)near++;
+    for(let s=1;s<=8;s++){const q=s/8,x=p.x+(e.x-p.x)*q,yy=h+1.55+(e.y-h-1.55)*q,z=p.z+(e.z-p.z)*q;columnAt(x,z,c);assert.ok(rockAt(c,yy)>-.02,where+' rock at '+q);}
+    guard.endFrame();
+   }}
+ }
+ assert.ok(all>2500);assert.ok(near/all<.02,'a lens nearer than 2.2 m in '+(near/all*100).toFixed(1)+' % of all directions');
+});
+
+test('whatever the game puts into the cave stands on its floor, free of rock, and can be reached from the entrance',()=>{
+ const from={...CAVE_ENTRY},rows=[
+  ['the door',MAP_PORTALS['witch-cave'],3],['the dawn gap',places.DAWN_EXIT,2.5],['the way stone by the altar',ELENA_SANCTUARY_WAYPOINT.position,.6],['the saint',{x:29,z:-25.5},.6],
+  ['winch',{x:CAVE_GATE.winch.x,z:CAVE_GATE.winch.z},CAVE_GATE.reach],['small suppressor',SUPPRESSORS.small,2.2],['great suppressor',SUPPRESSORS.great,3],
+  ...CAVE_DUNGEON_CLUES.map(clue=>['relic '+clue.id,clue,1.6]),...places.CHESTS.map(([id,x,z])=>['chest '+id,{x,z},1.5]),
+  ...CHAPTER_CAMPS['witch-cave'].map(row=>['camp '+row.id,row,.8]),...Object.entries(DEPTH_ROOMS).map(([id,room])=>['depths '+id,room,1.2]),
+ ];
+ for(const [name,spot,near] of rows){const walk=reaches(open,from,spot,near);assert.ok(walk!==null,name+' cannot be reached');}
+ for(const row of CHAPTER_CAMPS['witch-cave'])assert.ok(open.free(row,.7,CAVE_RADIUS),'camp in rock '+row.id);
+ // What stands there stands on the ground (its foot no more than a hand off it) and not in the way in.
+ const c={};for(const p of CAVE_PLACEMENTS){if(p.elevation===undefined)continue;columnAt(p.x,p.z,c);if(p.kind!=='rock')assert.ok(rockAt(c,p.elevation+.4)>.08,p.id+' stands in rock');assert.ok(Math.abs(p.elevation-terrain.heightAt(p.x,p.z))<.32,p.id+' stands '+(p.elevation-terrain.heightAt(p.x,p.z)).toFixed(2)+' m off the floor');}
+ assert.ok(open.free(CAVE_ENTRY,BODY,CAVE_RADIUS));
+ // The circle she is fought in, and the place where everything is told, are as they were.
+ assert.deepEqual([CAVE_BOSS.x,CAVE_BOSS.z,CAVE_BOSS.r,CAVE_BOSS.height],[29,-30,14,6]);const altar=CAVE_PLACEMENTS.find(p=>p.asset==='cave-15-resurrection-altar');assert.deepEqual([altar.x,altar.z,altar.elevation,altar.scale],[FIXED.altar.x,FIXED.altar.z,6,1.25]);
+ for(let a=0;a<48;a++)for(const r of [4,9,13.4]){const x=29+Math.cos(a/48*6.2832)*r,z=-30+Math.sin(a/48*6.2832)*r;assert.ok(Math.abs(terrain.heightAt(x,z)-6)<.03,'the arena is flat at '+x.toFixed(1)+','+z.toFixed(1));}
+});
+
+test('the way is as long as planned, the back stair and the dawn gap shorten it, and no way crosses water',()=>{
+ const shut=new CaveNavigation([...caveObstacles(),gateBox(),wallBox(),...Object.values(SHUT_BODIES).filter(b=>/dawn/.test(b.id))]),first=reaches(shut,CAVE_ENTRY,ELENA_SANCTUARY_WAYPOINT.position),short=reaches(open,CAVE_ENTRY,ELENA_SANCTUARY_WAYPOINT.position),out=reaches(open,{x:29,z:-25.5},places.DAWN_EXIT,2.6),back=reaches(open,{x:29,z:-25.5},MAP_PORTALS['witch-cave'],3);
+ assert.ok(first>205&&first<255,'the first way '+first);assert.ok(short<100,'by the back stair '+short);assert.ok(out<50&&out<back*.6,'out by the dawn gap '+out+', by the mouth '+back);
+ assert.equal(reaches(shut,{x:29,z:-25.5},places.DAWN_EXIT,2.6),null,'the gap is shut before');
+ for(const f of CAVE_WATERFALLS)for(const [x,y,z] of caveFlowRows(f))assert.ok(Number.isFinite(x+y+z));
+});
+
+function visit(t){
+ const engine=new NullEngine(),scene=new Scene(engine);t.after(()=>engine.dispose());const kept=new Map(),storage={getItem:k=>kept.get(k)??null,setItem:(k,v)=>kept.set(k,String(v)),removeItem:k=>kept.delete(k)};
+ const base=new CaveNavigation([...caveObstacles(),gateBox()]),quiet=new Set(),seen=new Map(),world={scene,ground:{},terrain,navigation:base,mapId:'witch-cave',caveAtmosphere:{shut:{set:(id,k)=>seen.set(id,k)}},chapterResidents:{quiet:ids=>ids.every(id=>quiet.has(id))}},told=[],heard=[];
+ const make=()=>createCaveDoors({api:{world,playSound:(...a)=>heard.push(a[0])},hud:{guide:text=>told.push(text)},t:key=>key,storage:()=>storage});
+ return {world,quiet,seen,told,heard,kept,storage,make,run(doors,seconds,input){for(let i=0;i<Math.round(seconds*60);i++)doors.update(1/60,{mapId:'witch-cave',free:true,...input});}};
+}
+test('the hall of the mana stones and the laboratory let her on once they are quiet, the first time only, and never shut her in',t=>{
+ const v=visit(t),doors=v.make();doors.bind('slot',true);const hall={x:-31,z:19},lab={x:-35,z:-16},shore={x:20,z:-.4};
+ v.run(doors,.1,{player:hall});assert.equal(reaches(v.world.navigation,hall,lab),null,'the way down is barred');assert.equal(reaches(v.world.navigation,CAVE_ENTRY,shore),null);
+ assert.ok(caveCameraBlocked(terrain,BARS[0].x,terrain.heightAt(BARS[0].x,BARS[0].z)+1.5,BARS[0].z),'nor does the lens go into the stones');
+ v.run(doors,.2,{player:{x:BARS[0].x+.2,z:BARS[0].z+1.6}});assert.deepEqual(v.told,['caveNew.barred']);
+ v.quiet.add('black-wolf');v.run(doors,.2,{player:hall});assert.ok(doors.isShut('mine'),'the bear is still there');
+ v.quiet.add('black-bear');v.run(doors,1.6,{player:hall});assert.ok(!doors.isShut('mine')&&!doors.isShut('lip'));assert.equal(v.seen.get('mine'),1);assert.ok(reaches(v.world.navigation,hall,lab)>20);assert.ok(v.heard.includes('v04_emblem_shatter'));
+ assert.equal(reaches(v.world.navigation,lab,shore),null,'the laboratory keeps its own');v.quiet.add('ghoul-patrol');v.run(doors,1.6,{player:lab});assert.ok(reaches(v.world.navigation,lab,shore)>40);
+ assert.ok(!caveCameraBlocked(terrain,BARS[0].x,terrain.heightAt(BARS[0].x,BARS[0].z)+1.5,BARS[0].z));
+ // Another visit of the same record: nothing is in the way any more, and nothing falls.
+ v.run(doors,.1,{mapId:'monster-forest',player:null});v.quiet.clear();v.heard.length=0;const again=v.make();again.bind('slot');v.world.ground={};v.run(again,.2,{player:hall});assert.ok(reaches(v.world.navigation,CAVE_ENTRY,shore)>100);assert.deepEqual(v.heard,[]);again.dispose();
+ // A new game shuts them again; whoever stands behind them (the way stone by the altar) opens them.
+ const fresh=v.make();fresh.bind('slot',true);v.world.ground={};v.run(fresh,.1,{player:shore});assert.ok(fresh.isShut('drain'));const bar=BARS.find(b=>b.id==='drain'),behind={x:bar.x+bar.out[0]*1.4,z:bar.z+bar.out[1]*1.4};assert.ok(pastBar(bar,behind)>1);v.run(fresh,1.4,{player:behind});assert.ok(!fresh.isShut('drain')&&fresh.isShut('mine'));
+ // Once the saint has been found the whole cave is free.
+ v.run(fresh,.1,{player:shore,cleared:true});for(const b of BARS)assert.ok(!fresh.isShut(b.id));fresh.dispose();
+});
+
+test('the dawn gap opens in the moment the suppressor breaks, and then the way home leads through it',t=>{
+ const v=visit(t),doors=v.make(),altar={x:31,z:-31};doors.bind('slot',true);v.run(doors,.2,{player:altar});
+ assert.equal(reaches(v.world.navigation,altar,places.DAWN_EXIT,2.6),null);assert.deepEqual([WAY_OUT.x,WAY_OUT.z],[MAP_PORTALS['witch-cave'].x,MAP_PORTALS['witch-cave'].z]);assert.equal(v.seen.get('dawn'),0);
+ v.run(doors,1,{player:altar,broken:true});assert.ok(v.seen.get('dawn')>.2&&v.seen.get('dawn')<1,'it falls, it is not gone at once');assert.ok(v.heard.includes('boss_slam'));
+ v.run(doors,2.4,{player:altar,broken:true});assert.equal(v.seen.get('dawn'),1);assert.ok(reaches(v.world.navigation,altar,places.DAWN_EXIT,2.6)<45);assert.deepEqual([WAY_OUT.x,WAY_OUT.z],[places.DAWN_EXIT.x,places.DAWN_EXIT.z]);
+ v.run(doors,.1,{player:{x:34,z:40},broken:true});assert.deepEqual([WAY_OUT.x,WAY_OUT.z],[MAP_PORTALS['witch-cave'].x,MAP_PORTALS['witch-cave'].z],'by the entrance the mouth is nearer');
+ const ways=mapPortals('witch-cave');assert.equal(ways.length,2);assert.ok(ways.every(p=>p.destination==='warrior-v4'));doors.dispose();assert.equal(v.world.navigation.obstacles?.some(o=>/cave-new-doors/.test(o.id))??false,false);
+});

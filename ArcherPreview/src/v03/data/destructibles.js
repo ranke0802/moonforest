@@ -1,9 +1,12 @@
 // Whitelisted release placement IDs. Coordinates describe the standing object in map metres.
+// (Only where the breakable wall of the witch's cave stands differs in the new cave: v03/cave-new/places.js.)
+import {CAVE_NEW} from '../cave-new/switch.js';
+import {BREACH} from '../cave-new/places.js';
 // The local +Z axis gives the direction through it and local X gives the rubble's two sides.
 const target=(mapId,id,kind,x,z,yaw,width,depth)=>Object.freeze({
  mapId,id,kind,x,z,yaw,footprint:Object.freeze([width,depth]),
 });
-export const CAVE_BREACH=target('witch-cave','v03-fractured-crosscut-wall','cave-wall',-12,23.4,Math.atan2(13,3),7.8,1.8);
+export const CAVE_BREACH=CAVE_NEW?target('witch-cave','v03-fractured-crosscut-wall','cave-wall',BREACH.x,BREACH.z,BREACH.yaw,BREACH.width,BREACH.depth):target('witch-cave','v03-fractured-crosscut-wall','cave-wall',-12,23.4,Math.atan2(13,3),7.8,1.8);
 export const DESTRUCTIBLES=Object.freeze([
  target('village','home-03','house',4,-29,-.13706617431018764,6.21,7.14),
  target('village','tree-01-round-oak-132','tree',-15,26,2.7876999849595494,1,1),
@@ -23,7 +26,7 @@ export function getDestructible(mapId,id){const target=byId.get(id);return targe
 // closes the optional east-west crosscut between the entry branches. Both main routes stay open.
 export const CAVE_BREACH_PLACEMENT=Object.freeze({
  id:CAVE_BREACH.id,asset:'cave-01-eroded-wall',kind:'wall',x:CAVE_BREACH.x,z:CAVE_BREACH.z,yaw:CAVE_BREACH.yaw,
- scale:.66,length:CAVE_BREACH.footprint[0],depth:CAVE_BREACH.footprint[1],
+ scale:CAVE_NEW?BREACH.scale:.66,length:CAVE_BREACH.footprint[0],depth:CAVE_BREACH.footprint[1],
 });
 export function createCaveBreachOccluder(terrain){
  const {x,z,yaw,footprint:[width,depth]}=CAVE_BREACH,cos=Math.cos(yaw),sin=Math.sin(yaw);

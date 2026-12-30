@@ -6,6 +6,7 @@ import {CavePaintLightShade} from './cave-painted-light-runtime.js';
 import {groundTriangleKey,retiredLaboratoryGround,laboratoryEnabled,activeLaboratoryClip,CAVE_LABORATORY_CLIP_GLSL} from './cave-laboratory-geometry.js';
 import {restoreLaboratoryFloorNormals} from './cave-laboratory-terrain.js';
 import {ARENA_FLOOR_GLSL} from './v03/cave-arena-light.js';
+import {CAVE_NEW} from './v03/cave-new/switch.js';
 
 // One material and vertex buffer; bounded terrain patches only change index
 // submission. The sampled walking surface and its original triangles stay exact.
@@ -130,13 +131,14 @@ if(caveMoodActive>.5&&caveRockTone>.5){
  }
 }
 export function caveSurfaceStyle(world){
- partitionCaveGround(world.ground,world.terrain);
+ if(!CAVE_NEW)partitionCaveGround(world.ground,world.terrain);// (the floor of the new cave is cut and painted by itself: v03/cave-new/view.js)
  const openVista=world.gameplayV03===true;
  const activate=(material,ground=false)=>{const plugin=material.pluginManager?.getPlugin(ground?'CaveGroundMood':'CaveRockMood')??new CaveSurfaceShade(material,{ground,camera:world.camera,openVista});plugin.camera=world.camera;plugin.openVista=openVista;plugin.active=true;plugin.previousFogEnabled=material.fogEnabled;material.fogEnabled=false;const paint=material.pluginManager?.getPlugin('CavePaintLight')??new CavePaintLightShade(material,{ground,openVista});paint.openVista=openVista;paint.active=true;return plugin;};
- const plugins=new Map([[world.floorMaterial,activate(world.floorMaterial,true)]]),seen=new WeakSet(),pending=new Set(),watched=new Map(),dead=new WeakSet();
+ const plugins=new Map(CAVE_NEW?[]:[[world.floorMaterial,activate(world.floorMaterial,true)]]),seen=new WeakSet(),pending=new Set(),watched=new Map(),dead=new WeakSet();
  let disposed=false,activeLaboratory=null;
  const track=material=>{
   if(disposed||dead.has(material)||watched.has(material)||seen.has(material))return;
+  if(CAVE_NEW&&material===world.floorMaterial){seen.add(material);return;}
   if(material!==world.floorMaterial&&material.getClassName()!=='PBRMaterial'){seen.add(material);return;}
   watched.set(material,material.onDisposeObservable.addOnce(()=>{
    dead.add(material);pending.delete(material);plugins.delete(material);watched.delete(material);

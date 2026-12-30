@@ -36,9 +36,12 @@ import {gateDoorObstacles} from './v03/village-works.js';
 import {CAVE_BREACH_OBSTACLE,createCaveBreachOccluder} from './v03/data/destructibles.js';
 import {fitOutdoorRockBodies} from './scenery-rock-bodies.js';
 import {retainMapEffect} from './map-shader-cache.js';
-import {CAVE_PLACEMENTS,caveObstacles} from './witch-cave-layout.js';
-import {createWitchCaveTerrain} from './witch-cave-terrain.js';
+import {CAVE_PLACEMENTS,caveObstacles} from './cave-layout.js';
+import {createWitchCaveTerrain} from './cave-terrain.js';
 import {CaveNavigation} from './witch-cave-navigation.js';
+import {CAVE_NEW} from './v03/cave-new/switch.js';
+import {createCaveGround} from './v03/cave-new/view.js';
+import {TRAINING} from './v03/cave-new/places.js';
 import {configureCaveAtmosphere} from './witch-cave-atmosphere.js';
 import {cachedMapTerrain} from './map-terrain-cache.js';
 import {warmMapNavigation,warmMapNavigationAsync} from './map-navigation-cache.js';
@@ -66,7 +69,7 @@ function installSettlementLayout(world){
     world.terrain.destructibleWall=world.cave?createCaveBreachOccluder(world.terrain):null;
   }
 }
-const caveTrainingSpawn={x:-39,z:39};
+const caveTrainingSpawn=CAVE_NEW?TRAINING:{x:-39,z:39};
 // Cover the 240% desktop fog end from the playable rim plus the normal maximum
 // camera radius. Only stretch the non-playable outer ring; add no triangles.
 const PLAINS_GROUND_BORDER=310;
@@ -150,7 +153,7 @@ export function createWorld(engine, {village=false,forest=false,cave=false,plain
   const terrain=village?cachedMapTerrain(engine,plains?(gameplayV03?createGreatPlainsV03Terrain:createGreatPlainsTerrain):cave?createWitchCaveTerrain:forest?createMonsterForestTerrain:createVillageTerrain):new TerrainHeightField();
   // Casters whose shadow cannot come into the picture are left out of the moving map (shadow-sight.js). The cave lies in storeys: there everybody is drawn.
   if(gameplayV03&&village&&!cave)watchShadows(shadows,lowestGround(lighting,(x,z)=>terrain.heightAt(x,z)));
-  const ground = createTerrainGround(scene,terrain,{borderExtension:plains?PLAINS_GROUND_BORDER:SCENERY_VIEW_DISTANCE,borderHeight:village&&!plains&&!forest&&!cave?(gameplayV03?villageVistaSkirtHeight:villageOutskirtsSkirtHeight):null});
+  const ground = cave&&CAVE_NEW?createCaveGround(scene,terrain):createTerrainGround(scene,terrain,{borderExtension:plains?PLAINS_GROUND_BORDER:SCENERY_VIEW_DISTANCE,borderHeight:village&&!plains&&!forest&&!cave?(gameplayV03?villageVistaSkirtHeight:villageOutskirtsSkirtHeight):null});
   const material = new StandardMaterial('forest-floor-material', scene);
   material.diffuseColor = new Color3(.65, .68, .58);
   material.specularColor = new Color3(.03, .04, .05);
@@ -230,7 +233,7 @@ export function replaceWorldMap(world,character,{deferNavigationWarm=false}={}){
   const navWarmOptions={radii:mapId==='great-plains'?[.34,.7,1.7]:[.34,.7],limits:enemyWarmLimits(),character,villageExitCorridor:mapId==='village'&&enemyWarmLimits().length>0};
   world.warmNavigation=(signal)=>warmMapNavigationAsync(world.scene.getEngine(),world.navigation,mapId,ENEMY_ARENA_RADIUS,{...navWarmOptions,signal});
   if(!deferNavigationWarm)warmMapNavigation(world.scene.getEngine(),world.navigation,mapId,ENEMY_ARENA_RADIUS,navWarmOptions);
-  world.ground=createTerrainGround(world.scene,world.terrain,{borderExtension:plains?PLAINS_GROUND_BORDER:SCENERY_VIEW_DISTANCE,borderHeight:!plains&&!forest&&!cave?(world.gameplayV03?villageVistaSkirtHeight:villageOutskirtsSkirtHeight):null});
+  world.ground=cave&&CAVE_NEW?createCaveGround(world.scene,world.terrain):createTerrainGround(world.scene,world.terrain,{borderExtension:plains?PLAINS_GROUND_BORDER:SCENERY_VIEW_DISTANCE,borderHeight:!plains&&!forest&&!cave?(world.gameplayV03?villageVistaSkirtHeight:villageOutskirtsSkirtHeight):null});
   world.floorMaterial=new StandardMaterial('forest-floor-material',world.scene);
   world.floorMaterial.specularColor=Color3.Black();world.ground.material=world.floorMaterial;
   world.ground.isPickable=false;world.ground.freezeWorldMatrix();world.lighting.registerMeshes([world.ground]);

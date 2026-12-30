@@ -13,8 +13,8 @@
 //   -> Oculus Sanctuary Isle (-22.5, 10.1) -> leap directly UNDER the half-submerged Cathedral Arch
 //   -> Waterfall Vista Ledge -> Central Bridge Bank (-12.6, -10.5).
 import { TransformNode } from '@babylonjs/core';
-import { CAVE_POOLS } from '../witch-cave-layout.js';
-import { caveClearance } from '../witch-cave-terrain.js';
+import { CAVE_POOLS } from '../cave-layout.js';
+import { caveClearance } from '../cave-terrain.js';
 import { instantiateStaticMap } from '../static-map-instances.js';
 import { initializeVillageMeshopt } from '../village-meshopt.js';
 import { initializeVillageKtx2 } from '../village-ktx2.js';
@@ -23,6 +23,8 @@ import { createBossPreparation } from '../boss-preparation.js';
 import { prepareModelShaders } from '../boss-shader-warmup.js';
 import { loadOwnedModel } from './owned-model.js';
 import { syncCaveNavLayer, releaseCaveNavLayer } from './cave-nav-layers.js';
+import { CAVE_NEW } from './cave-new/switch.js';
+import { PLATFORMS, PLATFORM_LANE, SHRINE, PLATFORM_SHORE } from './cave-new/places.js';
 
 // Shared token placed in JumpSurfaces' `over` Set so ONLY the jumping/platform-walking
 // player receives lake-bridge corridor clearance; monsters & 0.2 navigation never see it.
@@ -30,9 +32,7 @@ export const CAVE_PLATFORM_CORRIDOR = Symbol('v03-cave-platform-corridor');
 
 export const CAVE_OCULUS_SHRINE = Object.freeze({
   id: 'oculus-blessing-shrine',
-  x: -22.5,
-  z: 10.1,
-  topY: 2.02,
+  ...(CAVE_NEW ? SHRINE : { x: -22.5, z: 10.1, topY: 2.02 }),
   reach: 2.8,
   goldReward: 250,
 });
@@ -51,7 +51,8 @@ const FALLBACK_DELAY_SECONDS = 1.25;
 //   - Gentle step rise: +0.16..+0.28m (Warrior 1st jump apex = 1.10m)
 //   - Deeply rooted submerged trunks: column base plunges >= 0.55m below lakebed (zero floating)
 //   - All open naturally from arrival (no artificial pop-up-from-water gimmick).
-export const CAVE_PLATFORM_SPECS = Object.freeze([
+// The rocks of the new cave are part of its one skin (cave-new/rock.js): only where one stands is said here, no model is set there.
+export const CAVE_PLATFORM_SPECS = CAVE_NEW ? Object.freeze(PLATFORMS.map((p, i) => Object.freeze({ id: 'v03-lake-step-' + (i + 1), course: 'mirror-lake', minStage: 0, overWater: true, ...p, inRock: true }))) : Object.freeze([
   Object.freeze({
     id: 'v03-lake-north-shelf',
     course: 'mirror-lake',
@@ -167,7 +168,10 @@ export const CAVE_PLATFORM_IDS = Object.freeze(CAVE_PLATFORM_SPECS.map(p => p.id
 
 // Minimal real Saint's votive lanterns (cave-13-votive-lantern) replacing all blue magic runes.
 // Exported so cave-sanctuary.js appends their flame glows into its single thin-instance draw call.
-export const CAVE_PILOT_LANTERNS = Object.freeze([
+export const CAVE_PILOT_LANTERNS = CAVE_NEW ? Object.freeze([
+  Object.freeze({ id: 'v03-lake-lantern-isle-nw', x: SHRINE.x - 1.75, y: SHRINE.topY - 0.03, z: SHRINE.z + 1.05, yaw: 0.9, scale: 0.9, violet: false }),
+  Object.freeze({ id: 'v03-lake-lantern-isle-se', x: SHRINE.x + 1.75, y: SHRINE.topY - 0.03, z: SHRINE.z - 1.05, yaw: -2.2, scale: 0.9, violet: false }),
+]) : Object.freeze([
   // North shore entry beacon on outer west edge of Island 1
   Object.freeze({ id: 'v03-lake-lantern-north', x: -19.55, y: 1.42, z: 18.85, yaw: 0.45, scale: 0.90, violet: false }),
   // Pair of votive lanterns framing the ancient stone slab on Oculus Sanctuary Isle
@@ -179,7 +183,7 @@ export const CAVE_PILOT_LANTERNS = Object.freeze([
 
 // Lake-crossing jump corridors: capsule segments connecting consecutive broad rock islands.
 // Generous halfWidth covers the entire walkable rock plateau while keeping players inside the lane.
-const LAKE_CORRIDORS = Object.freeze([
+const LAKE_CORRIDORS = CAVE_NEW ? Object.freeze(PLATFORM_LANE.slice(1).map(([bx, bz], i) => Object.freeze({ minStage: 0, ax: PLATFORM_LANE[i][0], az: PLATFORM_LANE[i][1], bx, bz, halfWidth: 2.6 }))) : Object.freeze([
   Object.freeze({ minStage: 0, ax: -16.6, az: 21.8, bx: -18.0, bz: 19.3, halfWidth: 2.9 }),
   Object.freeze({ minStage: 0, ax: -18.0, az: 19.3, bx: -20.6, bz: 15.2, halfWidth: 2.9 }),
   Object.freeze({ minStage: 0, ax: -20.6, az: 15.2, bx: -22.5, bz: 10.1, halfWidth: 3.4 }),
@@ -265,6 +269,7 @@ function unifyFallbackMaterials(world, meshes, { caveRockTone = false } = {}) {
 function buildInstanceSpecs() {
   const list = [];
   for (const spec of CAVE_PLATFORM_SPECS) {
+    if (spec.inRock) continue;
     // 1. Flat sculpted natural rock plateau (cave-02-rock-ledge)
     const ledgeY = spec.topY - LEDGE_TOP_AT_UNIT_SCALE * spec.ledgeScale;
     list.push({
@@ -352,7 +357,7 @@ export function createV03CavePlatforms(world, { ios = false, assetsBaseUrl = nul
   const fallbackSources = new Map(); // assetId -> { asset, normScale, frontYaw }
 
   // Safe fall-recovery tracking (zero HP loss on water fall)
-  const lastSafe = { valid: false, x: -42, y: 0, z: 43 };
+  const lastSafe = CAVE_NEW ? { valid: false, x: PLATFORM_SHORE.x, y: PLATFORM_SHORE.y, z: PLATFORM_SHORE.z } : { valid: false, x: -42, y: 0, z: 43 };
   let rescueCooldown = 0;
 
   function resolveAssetsBase() {
@@ -691,8 +696,8 @@ export function createV03CavePlatforms(world, { ios = false, assetsBaseUrl = nul
 
     if (fellIntoWater && rescueCooldown <= 0) {
       rescueCooldown = 0.75;
-      const rx = lastSafe.valid ? lastSafe.x : -16.6;
-      const rz = lastSafe.valid ? lastSafe.z : 21.8;
+      const rx = lastSafe.valid ? lastSafe.x : CAVE_NEW ? PLATFORM_SHORE.x : -16.6;
+      const rz = lastSafe.valid ? lastSafe.z : CAVE_NEW ? PLATFORM_SHORE.z : 21.8;
       const ry = lastSafe.valid ? lastSafe.y : (world.terrain?.heightAt?.(rx, rz) ?? 1.2);
       jump?.reset?.();
       jumpSurfaces?.reset?.();

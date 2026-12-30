@@ -1,8 +1,8 @@
 import {Vector3,VertexBuffer} from '@babylonjs/core';
 import {EDITOR_CAVE_COLLISION_DATA as data} from './editor-cave-collision-data.js';
 import {CAVE_COLLISION_DATA} from './witch-cave-collision-data.js';
-import {caveClearance} from './witch-cave-terrain.js';
-import {caveSurface} from './witch-cave-layout.js';
+import {caveClearance} from './cave-terrain.js';
+import {caveSurface} from './cave-layout.js';
 import {caveLaboratoryClearance} from './cave-laboratory-collision.js';
 import {laboratoryEnabled,laboratoryLegacySource,clipLaboratoryCeiling} from './cave-laboratory-geometry.js';
 import {rasterizeCaveGeometry,encodeCaveCells,fillCaveRuns,encodeCaveCamera,fillCaveCamera,caveDistanceField,sampleCaveDistance,caveSightBlocked,caveCameraCellsBlocked} from './editor-cave-grid.js';

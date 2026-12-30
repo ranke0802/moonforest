@@ -2,7 +2,7 @@ import {Color4,Constants,MaterialPluginBase,Mesh,RawTexture,ShaderMaterial,SubMe
 import {CaveFogMemory,CaveFogOfWar,CAVE_FOG_VISIBLE,caveFogAllowsRecord,caveFogRootEnabled} from './cave-fog-of-war.js';
 import {CAVE_FOG_GLSL,CAVE_FOG_COVER_FRAGMENT} from './cave-fog-cover.js';
 import {MOURNING_SIZE} from './elena-spec.js';
-import {caveSurface} from './witch-cave-layout.js';
+import {caveSurface} from './cave-layout.js';
 import {playerDimensions} from './player-dimensions.js';
 import {caveRockOccludes} from './witch-cave-sight.js';
 import {bindCaveFogMaterial,caveFogFallback,readyShaderEffect} from './cave-fog-binding.js';

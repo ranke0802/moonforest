@@ -1,4 +1,6 @@
 import {MOURNING_CAVE_CLEARANCE_DATA as data} from './mourning-cave-clearance-data.js';
+import {CAVE_NEW} from './v03/cave-new/switch.js';
+import {witchClearance} from './v03/cave-new/walls.js';
 let distance;
 function field(){
  if(distance)return distance;
@@ -20,6 +22,7 @@ function field(){
  */
 export function mourningCaveClearance(x,z){
  if(!Number.isFinite(x)||!Number.isFinite(z))return -data.step;
+ if(CAVE_NEW)return witchClearance(x,z);
  const {width,height,step,minX,minZ}=data,u=(x-minX)/step-.5,v=(z-minZ)/step-.5,a=Math.floor(u),b=Math.floor(v);
  if(a<0||b<0||a+1>=width||b+1>=height)return -step;
  const d=field();let lower=-Infinity;
